@@ -570,6 +570,29 @@ Module `SrvInv.lean` (defs tier); spec texts `Spec/.../etcdapi/{Server,etcdOptio
   which commits the create on configuration C); (3, statement) the top-level bounds `2 ^ 30`/`2 ^ 63` exceed `Open`'s
   `2 ^ 29`/`2 ^ 62` (pending Upamanyu). **Levels (B10, not landed)**: `s.mu` at level 0, `db` at 1, `sdb` at 2; no text
   here names a level yet.
+- **Ask (1) landed, `srvOpenAU.law` to restate (H21, 2026-12-06; pending review, not committed).** b4r-r4 (`a9044a91f7`) made
+  `openHold`'s `.inv` update an `osAUnc` at `boltAuMaskC N` (`Proof/os/SharedAu.lean`): each opening receives `notCrashed`
+  and gives it back at once; the commit gives `Q x.1 x.2.2` of the outcome `x = (γ, oc, i)`. The law as stated (`notCrashed -∗
+  AU <…> COMM notCrashed ∗ srvCell ½ (.opening γ i)`) holds the token across the whole update; `osAUnc_au` goes only from
+  `osAUnc` to that shape, not back, so `Server`'s proof cannot feed it to `Open.spec`. The restatement (its update is
+  `openHold (.inv (some ½) ½ (fun γ i => srvCell sn ½ (.opening γ i))) dbN sn.dir dbName h (stEnd evs)` less `osCrOwn`, by
+  `unfold`; `Server` needs no `notCrashed` of its own):
+  ```
+  abbrev srvOpenAU.law : Prop :=
+    ∀ (g : Nat) (sn : SrvNames) (evs : List Ev) (h : Fs.NamesH),
+      srvCtx (GF := GF) g sn ∗ srvCell sn (1 : Qp).half (.boot evs h) ⊢
+        Fs.osAUnc iprop(Fs.osNames sn.dir (.only [dbName]) (DFrac.own (1 : Qp).half) h ∗
+            bbolt.openFileC h dbName (stEnd evs))
+          (fun x : bbolt.BoltName × Option (Nat × Nat × Fs.Ino) × Fs.Ino =>
+            iprop(⌜x.1.ns = dbN ∧ crIno dbName h x.2.1 x.2.2⌝ ∗
+              bbolt.boltCrashRec x.1 x.2.2 (stEnd evs) (stEnd evs) ∗
+              crOut sn.dir dbName h (DFrac.own (1 : Qp).half) x.2.1))
+          (fun x => srvCell sn (1 : Qp).half (.opening x.1 x.2.2)) (bbolt.boltAuMaskC dbN)
+  ```
+  `srvOpenAU_holds_tl`'s proof carries over: `osAUnc_coiter` with `P := srvCell ½ (.boot evs h)`, then the same steps
+  inside the accessor (`inv_nc_acc` already returns the token; the abort closes the invariant and gives `P` back). Checked
+  on a scratch copy on the VM (`lake env lean`, no error, with the holder identity as an `example`). It still takes
+  `Timeless (fileHoldsMDurCI)`: bbolt exported `fileHoldsMDurC_timeless` (R4 point 1) but not `fileInitC`'s.
 - **`Server.spec`'s post is `True`**: `Listen`'s error is unconstrained, so "returns only if …" is no state fact; the
   spec's content is safety in every generation and the invariant kept for the crash.
 

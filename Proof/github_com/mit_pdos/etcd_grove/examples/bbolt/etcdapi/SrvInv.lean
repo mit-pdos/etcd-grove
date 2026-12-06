@@ -29,7 +29,7 @@ half is the server's thread's, then `s.mu`'s), and the phase's resources (`srvPh
   committed data at the version `c.ν0 + (n - c.n0)`, `boltIno`, `boltSyncs`, the claim naming `c.i`
   durably.
 - `lent c`: as `live c`, with the half of the committed data lent (to defragmentation's
-  crash-mode `DB.Close`, `DB.Close.specC`).
+  crash-mode `DB.Close`, `DB.Close.spec` at `CloseHold.inv`).
 - `closed evs h`: the database closed (by defragmentation): the name `db` names, after every crash,
   one of the files `I`, each holding `D_n` settled (`fileHoldsMDurC`); the rename of `db.tmp` over
   `db` moves the name within `I`; reopening goes to `opening` (via `Open`, as at the boot).
