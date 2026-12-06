@@ -22117,3 +22117,15 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   the real tree; etcd does not use it) is where the flag would be reconsidered if it is ever added.
 - **Decision.** Approved by coordinator-E (#88 7449895886: "OK to both as posted"; the ledger entry and the SpecPlan
   mirror required with it).
+
+## 2026-12-06: txnwork's `Gen.spec` and `Keys.spec` hold only once the package is initialized (kvscw-tw12, #84)
+
+- **Spec.** `Spec/github_com/mit_pdos/etcd_grove/examples/lib/txnwork/Gen.lean`, `Keys.lean` (no SpecPlan counterpart).
+- **Defect.** `Gen.spec` was `⊢ lintest.genSpec (functions Gen []) genInOk` and `Keys.spec`'s precondition `True`, but
+  `Gen` calls `genFrom` and `Keys` calls `workloadKeys`, whose specs (approved with the kv scw specs, like every txnwork
+  helper's) take `isPkgInit` of txnwork; neither proof can produce it from nothing. `Keys.spec` also named the old key
+  list `wks` (three keys), gone with the old model.
+- **Change (before → after).** `Gen.spec`: `⊢ lintest.genSpec …` → `isPkgInit txnwork ⊢ lintest.genSpec …` (the
+  callers, `Check`/`Orch`, hold it: their own specs take txnwork's initialized package through their package's).
+  `Keys.spec`: pre `True` → `isPkgInit txnwork`; post `out ↦* wks ∗ …` → `out ↦* wksL ∗ …`.
+- **Decision.** Taken by the helper as the minimal fix (the premise every sibling spec has); for the lead to confirm.

@@ -1,7 +1,9 @@
 /- Lean-first (no Rocq counterpart).
 
-`Keys()` (etcd_txnlin.go): the workload's keys (`workloadKeys()`), for another workload checked against
-`Model` over the same key space (etcd-dist's cache workload): a new slice of `wks`.
+`Keys()` (txnwork.go): the workload's keys (`workloadKeys()`), for another workload checked against
+`Model` over the same key space (etcd-dist's cache workload): a new slice of `wksL` (`k0000` to
+`k1023`). Changed (kv scw): the keys are `wksL` (was `wks`, three keys), and the package is
+initialized (`workloadKeys`' precondition).
 -/
 module
 
@@ -26,9 +28,9 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Assu
 
 /-- See the file header. -/
 abbrev Keys.spec : Prop :=
-  {{ (True : IProp GF) }}
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.txnwork }}
     (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Keys)) (Val #()))
-  {{ (out : GoSlice), RET #out; out ↦* wks ∗ ownSliceCap GoString out (DFrac.own 1) }}
+  {{ (out : GoSlice), RET #out; out ↦* wksL ∗ ownSliceCap GoString out (DFrac.own 1) }}
 
 end spec
 
