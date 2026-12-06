@@ -732,6 +732,32 @@ the same data, `s.db` the new database. `serve`'s proof waits for it (its `reqDe
      open question 5 (the file's errors as `http.errStrOk`) is unchecked.
 - `runOp` (callee of the above) uses `tx.Bucket`: blocked with `hashRead` on the pending `Tx.Bucket` change.
 
+## W3c after the texts' fix (2026-12-06, helper H29)
+
+The fixes proposed above (items 1-2) and the bounds landed as approved (#88 7454063464): `c.γ.lvl = 1` beside
+`c.γ.ns = dbN` in `srvGenCtx` and in the `live`/`lent` phases' `srvRec` (not in the opening phase: `openHold`'s
+update pins only `x.1.ns`; `Server` learns the level from `Open`'s post), the premise `3 ≤ threadBound GF` on `view`,
+`shared`, `oneShot`, `serveSession`, `serve` and `Server`, and `ThreadBoundLe GF (2 ^ 30 - 1)`/`ReceiptBoundLe GF
+(2 ^ 63)` (ledger entry of 2026-12-06).
+
+- **Proved over their callees' specs** (no axiom, no `sorry`): `server.view` (over `DB.View`, `runOp`, `srvRead`/
+  `srvRaise`/`srvVals`), `server.oneShot` (over `DB.Begin`, `runOp`, `«end»`, the same laws and `srvReset`),
+  `server.shared` (over `DB.Begin`, `runOp`, `rollback`, the laws, and Perennial's `WaitGroup` through
+  `sync.tokJoinL` at pending level 2). Listed in `etc/link-lean-first-etcdapi.txt`; `--skip-unproved` leaves them
+  out until `server.runOp` (blocked on `Tx.Bucket`) and `«end»` are proved (`runOp`'s and `end_`'s callee lists
+  there are provisional).
+- Shared lemmas: `SrvTxLemmas` (`srv_aupd_frame`, Rocq's `atomic_update_wand`, absent from the Lean port;
+  `readAUOf_frame`, `readAUOf_self`, `threadTokFrom_lend12`, `ResRel`, `srvValsDur`) and `SrvShared` (`dhalf`,
+  `ownSlice_replicate_acc`).
+- Proof facts worth knowing: `DB.View.spec` drops what `fn`'s wand captured on its error arm, so `view` frames the
+  slice and level 2 into the read update (`readAUOf_frame`) and commits it itself when `View` fails
+  (`readAUOf_self`); `srvReset.law` gives `evDur`, not `evLbG`, so the values' fact after a writer's reset comes from
+  `srvValsDur`; `shared`'s goroutines take half of what the server still holds of the transaction and of `ops`
+  (`dhalf`), the join's adder accumulating a wand back to the whole.
+- **Left**: `serveSession` (not started: the recv/decode loop over `reqP`'s frames, `ansOk` of each answer,
+  `commitAsked` to `askedCommit` for a committing `end`); `serve` and `Server` stop on `s.defrag`, which has no
+  spec (`serve`'s `reqDefrag` arm).
+
 ## W4 design (2026-12-06, helper H19: design only, nothing built)
 
 **No statement change is needed beyond T1.** T1 is already approved (Upamanyu, #88 7450872896) and lands with B10:
