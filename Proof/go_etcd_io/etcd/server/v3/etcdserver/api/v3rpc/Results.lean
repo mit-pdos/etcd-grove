@@ -779,7 +779,8 @@ theorem deleteRange_end_to_end_model (op op' : OpFull) (hm : apply.HeaderModel)
   · cases ha; exact ⟨hlog, rfl⟩
   · cases ha
 
-/-- **`AuthServer.AuthEnable` with auth on, end to end** (the auth plan's E3y, 2026-10-27): the handler's
+/-- **`AuthServer.AuthEnable` with auth on, end to end** (the auth plan's E3y, 2026-10-27; kvscw-r1d: the request's
+`unknownFields` read-only, as `EtcdServer.AuthEnable.spec`'s): the handler's
 contract discharged by the server's `AuthEnable` with auth on (`server_auth_enable_on`): the handler's `(resp, nil)` is
 the request applied at the committed prefix before its entry, its admin step succeeding there
 (`adminOutOn`'s `appliedOkM true`, `adminDoneM`); its error, `togRPCError`'s of the apply thread's
@@ -789,22 +790,25 @@ theorem authEnable_end_to_end_on (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
     (Qa : List auth.AuthState → IProp GF) (r : Loc) (F : mvcc.Log) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-        v3rpc.authServerIs p s ∗ ⌜r ≠ null⌝ ∗ adminPreOn s E ρ ctx tok cd F (adminHistAu s E ρ tok irrAuthEnable Qa) }}
+        v3rpc.authServerIs p s ∗ ⌜r ≠ null⌝ ∗ apply.ufRoIs etcdserverpb.AuthEnableRequest r ∗
+        adminPreOn s E ρ ctx tok cd F (adminHistAu s E ρ tok irrAuthEnable Qa) }}
       (App (App (Val (p @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty @!! go!"AuthEnable"))
         (Val #(GoInterface.ok ctx))) (Val #r))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
         v3rpc.authWrapOut (adminOutOn s E ρ tok irrAuthEnable F (adminQh ρ.kv irrAuthEnable Qa)
           etcdserverpb.AuthEnableResponse.ty) resp err }} := by
-  iintro %Φ ⟨#Pv, #Ps, #Has, %Hr, HP⟩ HΦ
+  iintro %Φ ⟨#Pv, #Ps, #Has, %Hr, #Huf, HP⟩ HΦ
   ihave #Hin : v3rpc.authInnerOk s go!"AuthEnable" (GoInterface.ok ctx) r
-      iprop(⌜r ≠ null⌝ ∗ adminPreOn s E ρ ctx tok cd F (adminHistAu s E ρ tok irrAuthEnable Qa))
+      iprop(⌜r ≠ null⌝ ∗ apply.ufRoIs etcdserverpb.AuthEnableRequest r ∗
+        adminPreOn s E ρ ctx tok cd F (adminHistAu s E ρ tok irrAuthEnable Qa))
       (adminOutOn s E ρ tok irrAuthEnable F (adminQh ρ.kv irrAuthEnable Qa) etcdserverpb.AuthEnableResponse.ty) $$ []
   · iunfold v3rpc.authInnerOk
-    iintro !> %Ψ ⟨%Hr', HP'⟩ HΨ
+    iintro !> %Ψ ⟨%Hr', #Huf', HP'⟩ HΨ
     iapply (server_auth_enable_on s E ρ ctx tok cd Qa r F) $$ [HP'] HΨ
     iframe # HP'
     try (ipureintro; assumption)
-  iapply (AuthServer.wp_AuthEnable p s ctx r iprop(⌜r ≠ null⌝ ∗ adminPreOn s E ρ ctx tok cd F (adminHistAu s E ρ tok irrAuthEnable Qa))
+  iapply (AuthServer.wp_AuthEnable p s ctx r iprop(⌜r ≠ null⌝ ∗ apply.ufRoIs etcdserverpb.AuthEnableRequest r ∗
+        adminPreOn s E ρ ctx tok cd F (adminHistAu s E ρ tok irrAuthEnable Qa))
       (adminOutOn s E ρ tok irrAuthEnable F (adminQh ρ.kv irrAuthEnable Qa) etcdserverpb.AuthEnableResponse.ty)) $$ [HP] HΦ
   iframe # HP
   try (ipureintro; assumption)
@@ -1285,6 +1289,10 @@ theorem etcd_authEnableHandlerOk (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
   ihave #Hspan := spanCtxOk_of_runCtx ci $$ Hrc
   ihave #Hlibc := libCtxOk_of_runCtx ci $$ Hrc
   ihave #Hst := startTimeOk_of_grpcRunCtx ci $$ Hrc
+  -- (kvscw-r1d) the decoded request's unknown fields, read-only (`pbAuthEnableRequest.recv`)
+  icases Hr with ⟨#Hrn, %u, %us, #Hu1, #Hu2⟩
+  ihave #Huf : apply.ufRoIs etcdserverpb.AuthEnableRequest r $$ []
+  · unfold apply.ufRoIs EtcdPb.pbUfRo; iexists u, us; iframe Hu1 Hu2
   iapply (authEnable_end_to_end_on p s E ρ ci (auth.mdTokenOf md) cd Qa r []) $$ [Hlt Hrd Hid]
   · unfold adminPreOn
     iframe; iframe #

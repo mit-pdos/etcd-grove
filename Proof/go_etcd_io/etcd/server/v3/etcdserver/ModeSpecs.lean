@@ -674,12 +674,13 @@ the outcome `authEntryOut` of `adminOutOn`: on success, the request applied at t
 `L` before its entry (`appliedOkM true`), the auth state after it published (`pubAfterM true`) and
 its step determinate there (`adminQh`), with (5b) the result `Q` of its client's update of the
 auth history (`histAu`) if its entry is recorded; else the apply thread's error, or the request
-perhaps proposed. -/
+perhaps proposed. (kvscw-r1d) The request's `unknownFields` read-only, as `spec`'s. -/
 abbrev EtcdServer.AuthEnable.specOn : Prop :=
   ∀ (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (ctx : GoInterfaceOk) (tok : Option GoString)
     (cd : context.ContextDesc (IProp GF))
     (Q : List auth.AuthState → IProp GF) (r : Loc) (F : mvcc.Log),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ ⌜r ≠ null⌝ ∗
+      apply.ufRoIs etcdserverpb.AuthEnableRequest r ∗
       adminPreOn s E ρ ctx tok cd F
         (adminHistAu s E ρ tok irrAuthEnable Q) }}
     (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"AuthEnable"))
@@ -695,7 +696,7 @@ theorem EtcdServer.AuthEnable.spec_on
     EtcdServer.AuthEnable.specOn (GF := GF) (hG := hG) := by
   intro s E ρ ctx tok cd Qa r F
   let Hh := adminHistAu (GF := GF) s E ρ tok irrAuthEnable Qa
-  wp_start_folded as ⟨%Hr, HP⟩
+  wp_start_folded as ⟨%Hr, #Hruf, HP⟩
   ihave #Hc : authRaftOk s ctx irrAuthEnable etcdserverpb.AuthEnableResponse.ty (adminPreOn s E ρ ctx tok cd F Hh)
       (adminOutOn s E ρ tok irrAuthEnable F (adminQh ρ.kv irrAuthEnable Qa) etcdserverpb.AuthEnableResponse.ty) $$ []
   · iapply authRaftOk_on hRR s E ρ ctx tok cd irrAuthEnable F _ _ Qa _ rfl rfl adminPropOk_authEnable

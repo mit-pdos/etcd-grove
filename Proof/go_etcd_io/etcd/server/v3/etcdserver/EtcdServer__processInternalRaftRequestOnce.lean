@@ -158,7 +158,7 @@ local macro "piro_tail" : tactic => `(tactic| (
   ipersist Username
   ipersist AuthRevision
   ipersist Hhdr
-  ihave #Hirrh : iprop(apply.internalRaftRequestIs p
+  ihave #Hirrh : iprop(apply.internalRaftRequestFullIs p
       (apply.withHeader rq ⟨id, hv.Username', hv.AuthRevision'⟩)) $$ []
   · iapply irrIs_of_noHdr
     iframe #

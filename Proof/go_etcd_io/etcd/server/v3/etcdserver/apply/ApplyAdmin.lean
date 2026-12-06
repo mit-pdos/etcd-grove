@@ -61,7 +61,7 @@ abbrev apply.uberApplier.Apply.adminSpec : Prop :=
     (Pre Q Post : IProp GF) (W : IProp GF) (γa : auth.AuthNames) (hs : List auth.AuthState)
     (Own : auth.AuthNames → List auth.AuthState → IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗ apply.uberIs E p opts ∗
-      apply.irrWrapperIs r rq skip ∗ apply.uberOwn E p x.chain ∗
+      apply.irrWrapperFullIs r rq skip ∗ apply.uberOwn E p x.chain ∗
       apply.kvOwnPre v3 E x.log Pre Q Post ∗ apply.applyTok E ∗
       (∃ base : GoInterface, structFieldRef uberApplier go!"applyV3base" p ↦□ base ∗
         apply.applierAdmin E (apply.baseChain E.authOn) base W Own) ∗
@@ -97,6 +97,8 @@ theorem apply.uberApplier.Apply.wp_admin
     apply.uberApplier.Apply.adminSpec (GF := GF) (hG := hG) := by
   intro E p opts x r rq skip v3 Pre Q Post W γa hs Own
   wp_start as ⟨#Hu, #Hw, Hown, Hkv, Htt, #Hst, %Hok, %Hskip, Ho, Hrc, Hwb, HW, Hx⟩
+  -- the chain's `Apply` takes the applier's view of the request (`irrWrapperIs`); `dispatch` the full one (`Hw`)
+  ihave #Hww := apply.irrWrapperFullIs_weak _ _ _ $$ Hw
   ihave #Hpkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply $$ []
   · iPkgInit
   iunfold apply.uberOwn at Hown
@@ -123,7 +125,7 @@ theorem apply.uberApplier.Apply.wp_admin
           ⌜apply.dispatchStep x.chain rq v3 x.log o⌝ ∗ apply.resTrace ar ∗
           apply.dispatchResult rq v3 x.log skip ar o ∗ W ∗ apply.adminDone Own γa E.authMode hs rq v3 ar k))
       [Ha Hkv Htt Ho Hrc Hwb HW Hx] as %ar Hpost
-  · iframe Hw Ha Hkv Htt Ho Hrc Hwb HW Hx
+  · iframe Hww Ha Hkv Htt Ho Hrc Hwb HW Hx
     isplitr
     · iapply apply.rdLend_kvOwnPre
     imodintro

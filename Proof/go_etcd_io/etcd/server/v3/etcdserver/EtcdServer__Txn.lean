@@ -993,7 +993,7 @@ theorem EtcdServer.Txn.wp_proof
       subst Htw
       ihave #HirrNo : irrNoHdrIs «$a1_ptr» (irrTxn tw) $$ []
       · iunfold irrNoHdrIs
-        simp only [irrTxn, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.irrField]
+        simp only [irrTxn, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.downgradeVersionTestIs, apply.presentUfIs, apply.irrField]
         isplitr
         · ipureintro; exact Hirrn
         isplitr
@@ -1218,7 +1218,7 @@ theorem EtcdServer.Txn.wp_proof
       subst Htw
       ihave #HirrNo : irrNoHdrIs «$a1_ptr» (irrTxn tw) $$ []
       · iunfold irrNoHdrIs
-        simp only [irrTxn, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.irrField]
+        simp only [irrTxn, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.downgradeVersionTestIs, apply.presentUfIs, apply.irrField]
         isplitr
         · ipureintro; exact Hirrn
         isplitr
