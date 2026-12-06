@@ -7,7 +7,7 @@ hand.
 `#print axioms` on a result is its trust base.
 
 Generated with `--skip-unproved`: not linked yet (no proof file, or reaching such a function):
-`etcdapi_end_`, `etcdapi_server__oneShot`, `etcdapi_server__runOp`,
+`etcdapi_end_`, `etcdapi_server__oneShot`, `etcdapi_server__runOp`, `etcdapi_server__serve`,
 `etcdapi_server__serveSession`, `etcdapi_server__shared`, `etcdapi_server__view`.
 -/
 module

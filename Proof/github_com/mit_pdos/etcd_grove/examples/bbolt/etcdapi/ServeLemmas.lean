@@ -154,6 +154,59 @@ theorem ans_snoc (cn : Nat) (γs : SlotNames) (k : ConvNames) (A : List Ans) (x 
   iapply BigSepL.bigSepL_snoc.2
   iframe Hoks Hx
 
+/-- `ans_snoc` with the answer's protocol fact under its bound (what `answer` takes; #88 7455642414). -/
+theorem ans_snoc_if (cn : Nat) (γs : SlotNames) (k : ConvNames) (A : List Ans) (x : Ans)
+    (rs : List Req) (r : Req)
+    (hA : ∀ y ∈ A, (encAns y).length < 2 ^ 63) (hr : rs[A.length]? = some r) :
+    ⊢ depSlotOf (Gg := hG.goose_globalGS) cn γs k -∗ monoListAuthOwn k.anss 1 A -∗
+      ([∗list] i ↦ y ∈ A, ansOk (GF := GF) k i y) -∗ monoListLbOwn k.reqs rs -∗
+      □ ansFor (GF := GF) k rs A.length r x ==∗
+      monoListAuthOwn k.anss 1 (A ++ [x]) ∗ ([∗list] i ↦ y ∈ A ++ [x], ansOk (GF := GF) k i y) ∗
+      (⌜(encAns x).length < 2 ^ 63⌝ → □ ansP (GF := GF) cn (frames (A.map encAns) ++ frame (encAns x))) := by
+  iintro #Hof Hauth #Hoks #Hlb #Hfor
+  imod monoListAuthOwn_update_app [x] $$ Hauth with ⟨Hauth, #Halb⟩
+  ihave #Hx : ansOk (GF := GF) k A.length x $$ []
+  · unfold ansOk
+    iexists rs, r
+    iframe Hlb Hfor
+    ipureintro; exact hr
+  imodintro
+  iframe Hauth
+  isplitr
+  · iapply BigSepL.bigSepL_snoc.2
+    iframe Hoks Hx
+  iintro %hx
+  imodintro
+  unfold ansP
+  iexists γs, k, A ++ [x]
+  iframe Hof Halb
+  isplitr
+  · ipureintro
+    refine ⟨by rw [List.map_append, List.map_singleton, frames_snoc], fun y hy => ?_⟩
+    rcases List.mem_append.1 hy with hy | hy
+    · exact hA y hy
+    · rw [List.mem_singleton.1 hy]; exact hx
+  iapply BigSepL.bigSepL_snoc.2
+  iframe Hoks Hx
+
+/-- `sendTok_connIs`, keeping the token (for the deferred `Close`). -/
+theorem sendTok_connIs_keep (cn : Nat) (s : Bool) (P : Proto GF) (W : List w8) :
+    sendTok (Gg := hG.goose_globalGS) cn s P W ⊢
+      sendTok (Gg := hG.goose_globalGS) cn s P W ∗ connIs (Gg := hG.goose_globalGS) cn := by
+  unfold sendTok
+  iintro ⟨%γ, %Pd, %Pa, #Hh, %hP, Hw⟩
+  isplitl [Hw]
+  · iexists γ, Pd, Pa
+    iframe Hh Hw
+    ipureintro; exact hP
+  unfold connH connIs
+  icases Hh with ⟨#He, #Hr, -⟩
+  iexists γ
+  iframe He Hr
+
+theorem convReady_slotReady : SlotReady convReady :=
+  ⟨fun _ _ ⟨b, hb⟩ h => ⟨b, hb.trans h⟩⟩
+
 /-- The levels `serveSession` gives back: a writable session's level 1 (kept), or a read-only
 session's (its transaction's reader slot, back from `Rollback`); levels 2 and up. -/
 theorem serve_levels (tok : Tok) (w rw : Bool) (lvl : Nat) (hrw : rw = w) (hl : lvl = 1)

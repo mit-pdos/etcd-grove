@@ -95,3 +95,5 @@ etcdapi_server__shared: bbolt_DB__Begin etcdapi_server__runOp etcdapi_rollback =
 etcdapi_server__defrag:
 # the session loop (W3d, H38; linked once `server.runOp` and `end` are proved)
 etcdapi_server__serveSession: etcdapi_recv etcdapi_send etcdapi_server__runOp etcdapi_end_ etcdapi_rollback etcdapi_dec__byte1 etcdapi_dec__op etcdapi_dec__bool1 etcdapi_enc__result etcdapi_enc__byte1
+# the connection's server (W3d, H38; linked once `server.oneShot`, `view`, `shared`, `serveSession` are)
+etcdapi_server__serve: etcdapi_recv etcdapi_send etcdapi_answer etcdapi_rollback etcdapi_dec__byte1 etcdapi_dec__bool1 etcdapi_dec__u64 etcdapi_dec__ops etcdapi_enc__byte1 etcdapi_server__defrag etcdapi_server__oneShot etcdapi_server__view etcdapi_server__shared etcdapi_server__serveSession bbolt_DB__Begin =srvRead_law_holds =srvRaise_law_holds =srvVals_law_holds =srvReset_law_holds =_root_.Perennial.net.Conn.Close.wp_proof
