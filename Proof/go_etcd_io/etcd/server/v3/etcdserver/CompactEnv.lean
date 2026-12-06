@@ -20,6 +20,7 @@ public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__Compact
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.Defs
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.KVStoreCore
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.CompactMode
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ApplyCmpArmOn
 
 @[expose] public section
 
@@ -139,11 +140,16 @@ theorem kvRevLb_of_srvRevLbM (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : Re
     icases H with ⟨#Hkv, -, #Hrl, -, -, %HNx, -⟩
     iapply (kvRevLb_of_srvRevLb γr.raft γr.kv E HNx ⊤ (fun _ _ => CoPset.mem_full)
       (fun _ _ => CoPset.mem_full) r) $$ Hkv Hrl Hlb
-  · iintro #H #Hlb
-    -- interim (the `cmp` removal's Stage B, 2026-12-06): the no-mode N3 lead's 3a-ii gives
-    -- `kvInvOn` the tie `γk.rlog = γ.raft.log` (`7a46316f6f`) and `kv_revLbZ_of_rlogLb_on`, over
-    -- which this is `kvCert_of_srvRevLb` then that lemma; replaced when B takes 3a-ii's commits
-    sorry
+  · -- (N3 3a-ii) the witness a committed log's model (`kvCert_of_srvRevLb`: `kvNxOn` is `kvNxOff`'s
+    -- body), its revision the KV's over `kvInvOn`'s tie (`kv_revLbZ_of_rlogLb_on`)
+    iintro #H #Hlb
+    ihave #H' := srvKVInvsM_true s E γr $$ H
+    iunfold srvKVInvsOn at H'
+    icases H' with ⟨#Hkv, -, #Hrl, -, -, -, %HNx, -⟩
+    have hNx : E.Nx = kvNxOff γr.raft γr.kv := by rw [HNx]; rfl
+    ihave ⟨%A, #HA, %HAr⟩ := kvCert_of_srvRevLb γr.raft γr.kv E hNx r $$ Hlb
+    iunfold kvRevLb
+    iapply (kv_revLbZ_of_rlogLb_on γr.raft γr.kv A (sint.Z r) HAr) $$ Hkv Hrl HA
 
 /-- **The server is the compactor's `Compactable`** (review round 1, S3-3), for any permit `P`
 that gives a positive revision the cluster's retention behind one the store has reached
