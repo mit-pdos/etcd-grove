@@ -81,8 +81,8 @@ This chain is proved, not assumed: `EtcdServer.applyAll`/`applyEntries`/`apply`/
 `apply.Apply.wp_proof` (+ `wp_admin`), which builds `irrWrapperFullIs` from the decoder's post and hands it to the
 method contract `uberKVC`/`uberAdmC` supplies (`srvUberOn_kv_win`/`srvUberOn_adm_win`,
 `EtcdServer__applyEntryNormal.lean`). The four axioms only carry `srvUberOn` in their pre (the server state); none
-of their Go bodies (lease and range RPCs, the peer handler, the serve loop: `Serve_dist` runs the server whose apply
-job is the chain above) calls `uberApplier.Apply` other than through it.
+of their Go bodies (lease and range RPCs, the peer handler, the serve loop: `Serve_dist` serves gRPC on a member already started,
+whose apply job, launched by the proved `Start`, is the chain above; fresh review F1) calls `uberApplier.Apply` other than through it.
 
 ## Verdict
 
