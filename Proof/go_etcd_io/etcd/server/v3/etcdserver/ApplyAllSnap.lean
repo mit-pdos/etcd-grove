@@ -108,8 +108,6 @@ theorem EtcdServer.applyAll.wp_proofSnapM
   iunfold srvKVInvs at Hkvi2
   icases Hkvi2 with ⟨#HkI0, -, #Hrli, -, -, %Hkvp, -, -, -⟩
   obtain ⟨⟨hw1, hw2, hw3, hw4⟩, -⟩ := Hkvp
-  -- the cluster runs auth on, the member's KV invariant says
-  imod (kvInvOn_authOn γr.raft γr.kv) $$ HkI0 with %hao
   -- the applied auth state is the applied log's
   icases kvAppliedOn_sa γr A x sa $$ Hka with ⟨Hka, %hsa⟩
   subst hsa
@@ -146,9 +144,9 @@ theorem EtcdServer.applyAll.wp_proofSnapM
     omega
   wp_auto_lc 1
   ihave #Hdinv' : snapDirInvB (config.snapDirOf cfg.DataDir') γd (srvImageOn γr.raft.raft) (snapRmM γt) $$ []
-  · iapply snapDirInvH_bare; rw [← srvImageM_on, ← hao]; iexact Hdinv
+  · iapply snapDirInvH_bare; rw [← srvImageM_on]; iexact Hdinv
   ihave #Hdinvo : snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImageOn γr.raft.raft) (snapRmM γt) $$ []
-  · rw [← srvImageM_on, ← hao]; iexact Hdinv
+  · rw [← srvImageM_on]; iexact Hdinv
   ihave Htake := snapRmM_take (GF := GF) γt sv.Metadata'.Index' nt hnt'
   icases Htake with ⟨Hno, Hup⟩
   -- (D6-T6) a crash-token update: the directory's invariant has a crash side
