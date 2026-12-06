@@ -11,6 +11,7 @@ module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.Proto
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.WireLemmas
+public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.ModelLemmas
 
 @[expose] public section
 
@@ -78,6 +79,58 @@ theorem results_init {bs rest1 rest2 : List w8} {code x0 : w8} {res : List ResA}
     rw [h]; simp only [encResults, List.length_append]; omega
   exact ⟨h1, h6.trans h3, h4, by omega, h5⟩
 
+/-! ### A session's requests -/
+
+theorem sessOk_ops {w : Bool} {tail : List Req} :
+    ∀ {ops : List EOp}, (∀ o ∈ ops, opOk w o) → sessOk w tail → sessOk w (ops.map .op ++ tail)
+  | [], _, ht => ht
+  | o :: ops, h, ht => by
+    simp only [List.map_cons, List.cons_append, sessOk]
+    exact ⟨h o (by simp), sessOk_ops (fun o' ho' => h o' (by simp [ho'])) ht⟩
+
+theorem reqsOk_sess {w : Bool} {ops : List EOp} (h : ∀ o ∈ ops, opOk w o) :
+    reqsOk (.begin w :: ops.map .op) := by
+  have := sessOk_ops (tail := []) h (by simp [sessOk])
+  rw [List.append_nil] at this
+  exact this
+
+theorem reqsOk_sess_fin {w c : Bool} {ops : List EOp} (h : ∀ o ∈ ops, opOk w o) :
+    reqsOk (.begin w :: (ops.map .op ++ [.fin c])) :=
+  sessOk_ops (tail := [.fin c]) h (by simp [sessOk])
+
+theorem sessOps_ops (ops : List EOp) : sessOps (ops.map .op) = ops := by
+  induction ops with
+  | nil => rfl
+  | cons o ops ih => simp only [sessOps, List.map_cons, List.filterMap_cons] at ih ⊢; rw [ih]
+
+theorem sessOps_begin (w : Bool) (L : List Req) : sessOps (.begin w :: L) = sessOps L := by
+  simp [sessOps]
+
+theorem sessOps_fin (c : Bool) (L : List Req) : sessOps (L ++ [.fin c]) = sessOps L := by
+  simp [sessOps, List.filterMap_append]
+
+theorem commitTxn_ops (w : Bool) (ops : List EOp) : commitTxn (.begin w :: ops.map .op) = none := by
+  cases w
+  · rfl
+  · simp only [commitTxn]
+    rcases h : (ops.map Req.op).getLast? with _ | r
+    · rfl
+    · obtain ⟨o, -, rfl⟩ := List.mem_map.1 (List.mem_of_getLast? h)
+      rfl
+
+theorem commitTxn_fin {w c : Bool} {ops : List EOp} {t : TxnA}
+    (h : commitTxn (.begin w :: (ops.map .op ++ [.fin c])) = some t) :
+    w = true ∧ c = true ∧ t = ⟨true, ops, true⟩ := by
+  cases w <;> cases c <;> simp [commitTxn, sessOps_fin, sessOps_ops] at h ⊢
+  exact h.symm
+
+theorem runOpsA_last {B : Data} {w : Bool} {ops : List EOp} {o : EOp} {y : ResA}
+    (h : (runOpsA B w (ops ++ [o])).2.getLast? = some y) :
+    (runOpsA B w ops).2 ++ [y] = (runOpsA B w (ops ++ [o])).2 := by
+  rw [runOpsA_snoc] at h ⊢
+  simp only [List.getLast?_append, List.getLast?_singleton, Option.some_or, Option.some.injEq] at h
+  rw [h]
+
 end pure
 
 section laws
@@ -123,6 +176,29 @@ theorem oneShot_answer {t : TxnA} {r : Req} (h : OneShotReq t r) (c : GoInterfac
       simp at hu; exact hu.1
   subst this
   iapply ansFor_oneShot h k rs' 0 x $$ Hfor
+
+/-- **The answer to a conversation's last request**: what it answers, the auth kept. -/
+theorem convC_ans (c : GoInterface) (k : ConvNames) (rs : List Req) (ans : List Ans) (i : Nat)
+    (x : Ans) (hl : rs.length = i + 1) :
+    convC (GF := GF) c k rs ans ∗ ansOk k i x ⊢
+      convC c k rs ans ∗ ∃ r, ⌜rs[i]? = some r⌝ ∗ □ ansFor k rs i r x := by
+  iintro ⟨Hc, Hok⟩
+  unfold convC
+  icases Hc with ⟨%cn, %a, %γs, %rb, #Hconn, #Hslot, Hreqs, %Hrok, #Hasked, Hend, Hrdl, %Hlen,
+    #Hanslb, #Hansok⟩
+  unfold ansOk
+  icases Hok with ⟨%rs', %r', #Hlb, %Hr', #Hfor⟩
+  ihave %Hv := mono_list_auth_lb_valid k.reqs 1 rs rs' $$ Hreqs Hlb
+  have hi : i < rs'.length := (List.getElem?_eq_some_iff.1 Hr').1
+  have : rs' = rs := Hv.2.eq_of_length (by have := Hv.2.length_le; omega)
+  subst this
+  isplitl [Hreqs Hend Hrdl]
+  · iexists cn, a, γs, rb
+    iframe Hreqs Hend Hrdl Hconn Hslot Hasked Hanslb Hansok
+    all_goals first | done | (ipureintro; exact ⟨Hrok, Hlen⟩) | (ipureintro; exact Hrok) | (ipureintro; exact Hlen) | skip
+  iexists r'
+  iframe Hfor
+  ipureintro; exact Hr'
 
 end laws
 
