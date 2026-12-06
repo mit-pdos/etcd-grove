@@ -212,6 +212,66 @@ theorem v3rpc.txnModelDepthOk_of_check {n : Int} {cs : List CmpModel} {ts es : L
     exact v3rpc.txnDepthOk_of_check h hn h1 h2
   · cases ht
 
+/-! ## The wire fact of a checked request (kvscw P5, #84, 2026-12-06) -/
+
+mutual
+/-- **Every put of a request operation, at any depth, names the lease `0` under `IgnoreLease`**
+(`txn.putWireOk`: what `checkPutRequest` checks, `key.go:189`). -/
+def v3rpc.ReqOp.wireOk : v3rpc.ReqOp → Prop
+  | .put o => txn.putWireOk o
+  | .txn _ ts es => v3rpc.ReqOp.opsWireOk ts ∧ v3rpc.ReqOp.opsWireOk es
+  | _ => True
+
+/-- Every request operation `wireOk`. -/
+def v3rpc.ReqOp.opsWireOk : List v3rpc.ReqOp → Prop
+  | [] => True
+  | u :: us => u.wireOk ∧ v3rpc.ReqOp.opsWireOk us
+end
+
+mutual
+/-- **A request operation the gRPC layer's check passes is `wireOk`** (`checkPutRequest`'s
+`ErrGRPCLeaseProvided`, at every depth through `checkTxnRequest`). -/
+theorem v3rpc.opCheck_wireOk : ∀ (n : Int) (u : v3rpc.ReqOp), v3rpc.opCheck n u = none → u.wireOk
+  | _, .range _, _ => trivial
+  | _, .put o, h => by
+    simp only [v3rpc.opCheck, v3rpc.putCheck] at h
+    simp only [v3rpc.ReqOp.wireOk, txn.putWireOk]
+    intro hl
+    by_contra hne
+    split at h
+    · cases h
+    · split at h
+      · cases h
+      · rename_i h3; exact h3 ⟨hl, hne⟩
+  | _, .delete _, _ => trivial
+  | n, .txn cs ts es, h => by
+    simp only [v3rpc.opCheck] at h
+    split at h
+    · cases h
+    split at h
+    · cases h
+    split at h
+    · cases h
+    · rename_i ht
+      exact ⟨v3rpc.opsCheck_wireOk _ ts ht, v3rpc.opsCheck_wireOk _ es h⟩
+  | _, .empty, _ => trivial
+
+theorem v3rpc.opsCheck_wireOk : ∀ (n : Int) (us : List v3rpc.ReqOp), v3rpc.opsCheck n us = none →
+    v3rpc.ReqOp.opsWireOk us
+  | _, [], _ => trivial
+  | n, u :: us, h => by
+    simp only [v3rpc.opsCheck] at h
+    split at h
+    · cases h
+    · rename_i hu
+      exact ⟨v3rpc.opCheck_wireOk n u hu, v3rpc.opsCheck_wireOk n us h⟩
+end
+
+/-- **A transaction the gRPC layer's check passes has its operations `wireOk`.** -/
+theorem v3rpc.txnCheck_wireOk (n : Int) (cs : List CmpModel) (ts es : List v3rpc.ReqOp)
+    (h : v3rpc.txnCheck n cs ts es = none) : v3rpc.ReqOp.opsWireOk ts ∧ v3rpc.ReqOp.opsWireOk es :=
+  v3rpc.opCheck_wireOk n (.txn cs ts es) h
+
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
@@ -259,8 +319,8 @@ mutual
 /-- A checked operation that is not empty (`toTxnOp` is `some`) denotes, in the txn package's
 terms (`txn.requestOpIs`), its transaction model (a put through `putTxnOp`). -/
 theorem v3rpc.reqOpIs_requestOpIs : ∀ (u : v3rpc.ReqOp) (p : Loc) (t : TxnOp),
-    v3rpc.ReqOp.toTxnOp u = some t → v3rpc.reqOpIs (GF := GF) p u ⊢ txn.requestOpIs p t
-  | .range o, p, t, h => by
+    v3rpc.ReqOp.toTxnOp u = some t → u.wireOk → v3rpc.reqOpIs (GF := GF) p u ⊢ txn.requestOpIs p t
+  | .range o, p, t, h, _ => by
     simp only [v3rpc.ReqOp.toTxnOp, Option.some.injEq] at h
     subst h
     unfold v3rpc.reqOpIs txn.requestOpIs
@@ -273,7 +333,7 @@ theorem v3rpc.reqOpIs_requestOpIs : ∀ (u : v3rpc.ReqOp) (p : Loc) (t : TxnOp),
     ileft
     iframe Hw Hr
     ipureintro; exact ⟨rfl, rfl⟩
-  | .put o, p, t, h => by
+  | .put o, p, t, h, hz => by
     simp only [v3rpc.ReqOp.toTxnOp, Option.some.injEq] at h
     subst h
     have hnt : ∀ cs ts es, txn.putTxnOp o ≠ .txn cs ts es := by
@@ -289,7 +349,7 @@ theorem v3rpc.reqOpIs_requestOpIs : ∀ (u : v3rpc.ReqOp) (p : Loc) (t : TxnOp),
        (⌜u = interface.mkOk (go.GoType.PointerType etcdserverpb.RequestOp_RequestPut.ty) #w ∧
           txn.putTxnOp o = txn.putTxnOp o'⌝ ∗
         structFieldRef etcdserverpb.RequestOp_RequestPut go!"RequestPut" w ↦□ r ∗
-        txn.putRequestIs r o') ∨
+        txn.putRequestIs r o' ∗ ⌜txn.putWireOk o'⌝) ∨
        (⌜u = interface.mkOk
             (go.GoType.PointerType etcdserverpb.RequestOp_RequestDeleteRange.ty) #w ∧
           txn.putTxnOp o = .delete o'⌝ ∗
@@ -302,12 +362,14 @@ theorem v3rpc.reqOpIs_requestOpIs : ∀ (u : v3rpc.ReqOp) (p : Loc) (t : TxnOp),
       iframe HR
       iright; ileft
       iframe Hw Hr
-      ipureintro; exact ⟨rfl, rfl⟩
+      isplitr
+      · ipureintro; exact ⟨rfl, rfl⟩
+      · ipureintro; exact hz
     generalize hpt : txn.putTxnOp o = pt
     cases pt with
     | txn cs ts es => exact absurd hpt (hnt cs ts es)
     | _ => unfold txn.requestOpIs; iexact H
-  | .delete o, p, t, h => by
+  | .delete o, p, t, h, _ => by
     simp only [v3rpc.ReqOp.toTxnOp, Option.some.injEq] at h
     subst h
     unfold v3rpc.reqOpIs txn.requestOpIs
@@ -320,7 +382,7 @@ theorem v3rpc.reqOpIs_requestOpIs : ∀ (u : v3rpc.ReqOp) (p : Loc) (t : TxnOp),
     iright; iright
     iframe Hw Hr
     ipureintro; exact ⟨rfl, rfl⟩
-  | .txn cs ts es, p, t, h => by
+  | .txn cs ts es, p, t, h, hz => by
     simp only [v3rpc.ReqOp.toTxnOp] at h
     cases hts : v3rpc.ReqOp.toTxnOps ts with
     | none => simp [hts] at h
@@ -333,8 +395,8 @@ theorem v3rpc.reqOpIs_requestOpIs : ∀ (u : v3rpc.ReqOp) (p : Loc) (t : TxnOp),
         unfold v3rpc.reqOpIs txn.requestOpIs
         iintro #⟨%Hpn, %w, %r, #HR, #Hw, %Hrn, %csl, %ssl, %fsl, %cps, %sps, %fps, #Hc, #Hcs,
           #Hcm, #Hs, #Hss, #Hsm, #Hf, #Hfs, #Hfm⟩
-        ihave #Hsm' := v3rpc.reqOpsIs_requestOpsIs ts sps ts' hts $$ Hsm
-        ihave #Hfm' := v3rpc.reqOpsIs_requestOpsIs es fps es' hes $$ Hfm
+        ihave #Hsm' := v3rpc.reqOpsIs_requestOpsIs ts sps ts' hts hz.1 $$ Hsm
+        ihave #Hfm' := v3rpc.reqOpsIs_requestOpsIs es fps es' hes hz.2 $$ Hfm
         imodintro
         isplitr
         · ipureintro; exact Hpn
@@ -344,19 +406,20 @@ theorem v3rpc.reqOpIs_requestOpIs : ∀ (u : v3rpc.ReqOp) (p : Loc) (t : TxnOp),
         · ipureintro; exact Hrn
         iexists csl, ssl, fsl, cps, sps, fps
         iframe #
-  | .empty, p, t, h => by simp [v3rpc.ReqOp.toTxnOp] at h
+  | .empty, p, t, h, _ => by simp [v3rpc.ReqOp.toTxnOp] at h
 
 /-- Checked operations none of which is empty denote, in the txn package's terms, their
 transaction models. -/
 theorem v3rpc.reqOpsIs_requestOpsIs : ∀ (us : List v3rpc.ReqOp) (ps : List Loc) (ts : List TxnOp),
-    v3rpc.ReqOp.toTxnOps us = some ts → v3rpc.reqOpsIs (GF := GF) ps us ⊢ txn.requestOpsIs ps ts
-  | [], ps, ts, h => by
+    v3rpc.ReqOp.toTxnOps us = some ts → v3rpc.ReqOp.opsWireOk us →
+      v3rpc.reqOpsIs (GF := GF) ps us ⊢ txn.requestOpsIs ps ts
+  | [], ps, ts, h, _ => by
     simp only [v3rpc.ReqOp.toTxnOps, Option.some.injEq] at h
     subst h
     cases ps with
     | nil => unfold v3rpc.reqOpsIs txn.requestOpsIs; iintro -; itrivial
     | cons _ _ => unfold v3rpc.reqOpsIs; iintro H; iexfalso; iexact H
-  | u :: us, ps, ts, h => by
+  | u :: us, ps, ts, h, hz => by
     simp only [v3rpc.ReqOp.toTxnOps] at h
     cases hu : v3rpc.ReqOp.toTxnOp u with
     | none => simp [hu] at h
@@ -372,22 +435,24 @@ theorem v3rpc.reqOpsIs_requestOpsIs : ∀ (us : List v3rpc.ReqOp) (ps : List Loc
           unfold v3rpc.reqOpsIs txn.requestOpsIs
           iintro ⟨H, Hs⟩
           isplitl [H]
-          · iapply v3rpc.reqOpIs_requestOpIs u p t hu $$ H
-          · iapply v3rpc.reqOpsIs_requestOpsIs us ps ts' hus $$ Hs
+          · iapply v3rpc.reqOpIs_requestOpIs u p t hu hz.1 $$ H
+          · iapply v3rpc.reqOpsIs_requestOpsIs us ps ts' hus hz.2 $$ Hs
 end
 
 /-- **A checked transaction request with no empty operation, in the txn package's terms**
-(`txn.txnRequestIs` of its transaction model). -/
+(`txn.txnRequestIs` of its transaction model), its puts `wireOk` (kvscw P5: `txnCheck_wireOk` of a
+request the check passed). -/
 theorem v3rpc.txnReqIs_txnRequestIs (r : Loc) (cs : List CmpModel) (ts es : List v3rpc.ReqOp)
     (ts' es' : List TxnOp) (hts : v3rpc.ReqOp.toTxnOps ts = some ts')
-    (hes : v3rpc.ReqOp.toTxnOps es = some es') :
+    (hes : v3rpc.ReqOp.toTxnOps es = some es')
+    (hz : v3rpc.ReqOp.opsWireOk ts ∧ v3rpc.ReqOp.opsWireOk es) :
     v3rpc.txnReqIs (GF := GF) r cs ts es ⊢
       txn.txnRequestIs r { cmps := cs, thenOps := ts', elseOps := es' } := by
   unfold v3rpc.txnReqIs txn.txnRequestIs txn.txnFieldsIs
   iintro ⟨%Hrn, %csl, %ssl, %fsl, %cps, %sps, %fps, #Hc, #Hcs, #Hcm, #Hs, #Hss, #Hsm, #Hf, #Hfs,
     #Hfm⟩
-  ihave #Hsm' := v3rpc.reqOpsIs_requestOpsIs ts sps ts' hts $$ Hsm
-  ihave #Hfm' := v3rpc.reqOpsIs_requestOpsIs es fps es' hes $$ Hfm
+  ihave #Hsm' := v3rpc.reqOpsIs_requestOpsIs ts sps ts' hts hz.1 $$ Hsm
+  ihave #Hfm' := v3rpc.reqOpsIs_requestOpsIs es fps es' hes hz.2 $$ Hfm
   isplitr
   · ipureintro; exact Hrn
   iexists csl, ssl, fsl, cps, sps, fps
