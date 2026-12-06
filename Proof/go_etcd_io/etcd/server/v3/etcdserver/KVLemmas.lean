@@ -409,7 +409,7 @@ theorem kv_prop_au_cmp (γ : ServerRaftNames) (γk : KVNames) (d : List w8)
       intro _ _ rq' h _
       rw [hed, hdec] at h
       cases h
-      refine ⟨hform.1, hform.2.1, fun r' hr' => ?_⟩
+      refine ⟨hform.2.1, fun r' hr' => ?_⟩
       rw [hr] at hr'
       cases hr'
       have h1 := HL0r
@@ -420,7 +420,7 @@ theorem kv_prop_au_cmp (γ : ServerRaftNames) (γk : KVNames) (d : List w8)
       intro _ _ rq' h
       rw [hed, hdec] at h
       cases h
-      exact Or.inr (Or.inl ⟨hform.1, hform.2.1⟩)
+      exact Or.inr (Or.inl hform.2.1)
     have hsh : entryShape γk.lm e :=
       ⟨fun _ => Or.inr ⟨rq, by rw [hed]; exact hdec, ⟨id, hid⟩, hform.2.2⟩, fun h => absurd het h⟩
     ihave #Hecl : entryClaim γk.ids e $$ []

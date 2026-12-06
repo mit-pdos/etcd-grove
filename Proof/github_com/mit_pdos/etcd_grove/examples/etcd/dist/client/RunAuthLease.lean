@@ -106,7 +106,7 @@ theorem RunAuthLease.wp_proof
   have hpos : 0 < addrs.length := List.length_pos_iff.2 hne
   ihave %Hok := addrOk_of_leaseMembers Γ addrs $$ Hms
   ihave #Hmem := membersAt_of_leaseMembers Γ addrs $$ Hms
-  imod (cell_alloc Γ.kv σ0 hx) $$ HkV with ⟨%γc, #Hinv, #Hi0, #Hp0, #Hg0, #Hd0, Ha, Hids⟩
+  imod (cell_alloc Γ.kv σ0 hx) $$ HkV with ⟨%γc, -, #Hinv, #Hi0, #Hp0, #Hg0, #Hd0, Ha, Hids⟩
   -- `a0, au, av := eps[0], eps[1%k], eps[2%k]`
   have hkl : uint.nat eps.len = addrs.length := by word
   have hk63 : addrs.length < 2 ^ 63 := by word

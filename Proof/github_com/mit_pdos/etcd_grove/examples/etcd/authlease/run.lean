@@ -117,7 +117,8 @@ theorem serve_member_lease [HasExt reflectExt] [HasExt idIssueExt]
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗ client.eofOk ∗
-        zapLoggerOk lg ∗ netAddrFree addr ∗ etcdstart.memberUpOn s ρ E₀ lg γn id γa .revocable }}
+        zapLoggerOk lg ∗ netAddrFree addr ∗ etcdstart.memberUpOn s ρ E₀ lg γn id γa .revocable ∗
+        kvReadAu ρ.rd.kv (fun σ => iprop(⌜etcd_auth.changesOnce σ.changes⌝)) }}
       (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Serve)) (Val #s))
         (Val #addr))
     {{ (err : GoInterface), RET #err; ⌜err ≠ GoInterface.nil⌝ ∨
@@ -129,7 +130,7 @@ theorem serve_member_lease [HasExt reflectExt] [HasExt idIssueExt]
             isGrpcRpc addr authnMethod (client.etcdAuthenticateSpec γa) ∗
             watchAddrFacts (akV addr ρ R) ∗ auth.modeTag R.tag (.on γa) ∗
             etcdstart.etcdLeaseServedOn addr s E { ρ with wait := γw }) }} := by
-  iintro %Φ ⟨#Pst, #Psrv, #Pv3, #Ppb, #Heo, #Hlgz, Haddr, Hup⟩ HΦ
+  iintro %Φ ⟨#Pst, #Psrv, #Pv3, #Ppb, #Heo, #Hlgz, Haddr, Hup, #Honce⟩ HΦ
   iapply wp_fupd
   wp_apply (serve_member wp_Serve wp_BcryptCost hP hR s lg addr ρ E₀ γn id γa .revocable
       Htb HLv Hrb48 Hbuq Hrf Hms hlog) $$ [Haddr Hup] as %err Hs
@@ -336,7 +337,7 @@ theorem run.wp_proof [HasExt reflectExt]
     (hlaw : lessor_keys_of_read_stmt (GF := GF)) :
     run.spec (GF := GF) (hG := hG) := by
   intro ES FS RS srvsl msl lg ss xs x0 γn σ0 hx0 hxl Hpe Htb HLv Hrb48 Hbuq Hrf Hms hAs hc0
-    hlog hlm hLp hns hsc hx
+    hlog hlm hLp hns hsc hx hx1
   have Htb31 : threadBound GF ≤ 2 ^ 31 := by omega
   have hk1 : 1 ≤ xs.length := by
     cases xs with
@@ -345,7 +346,7 @@ theorem run.wp_proof [HasExt reflectExt]
   have hlogx : ∀ x ∈ xs, x.2.ρ.rd.kv.log0 = [[], []] := fun x hx => by rw [(hsc x hx).2.2.2.1, hlog]
   wp_start as ⟨#Hlgz, Hss, #Hmsl, Htok, Hcfree, Hups, HkV, Hview⟩
   -- the driver's cell, over member 0's KV state (before the set-up)
-  imod (cell_alloc x0.2.ρ.rd.kv σ0 hx) $$ HkV with ⟨%γc, #Hinv, #Hi0, #Hp0, #Hg0, #Hd0, Ha, Hids⟩
+  imod (cell_alloc x0.2.ρ.rd.kv σ0 hx) $$ HkV with ⟨%γc, %Hγp0, #Hinv, #Hi0, #Hp0, #Hg0, #Hd0, Ha, Hids⟩
   ihave %Hlg := zapLoggerOk_ne_null lg $$ Hlgz
   ihave #Hcci : context.isClosedchanInit (GF := GF) $$ []
   · iapply context.isClosedchanInit_of_init
@@ -434,6 +435,8 @@ theorem run.wp_proof [HasExt reflectExt]
     ihave Hcfree := BigSepL.bigSepL_cons.1 $$ Hcfree
     icases Hcfree with ⟨Hcj, Hcfree⟩
     have hxj : xj ∈ xs := List.mem_of_getElem? Hxj_lookup
+    ihave #Honcej := cell_onceAu xj.2.ρ.rd.kv γc (by rw [Hγp0]; exact hx1) $$ []
+    · iapply cellInv_same x0.2.ρ.rd.kv xj.2.ρ.rd.kv γc (hsc xj hxj).1; iexact Hinv
     wp_apply (serve_member_lease wp_Serve wp_BcryptCost hP hR sj lg xj.1.Client' xj.2.ρ xj.2.E γn xj.2.id γa
         Htb HLv Hrb48 Hbuq Hrf Hms (hlogx xj hxj) (hlm xj hxj) hLp) $$ [Hcj Hupj] as %serr Hs
     · iframe; iframe #
