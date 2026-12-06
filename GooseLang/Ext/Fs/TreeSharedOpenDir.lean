@@ -120,7 +120,7 @@ theorem wp_osOpenDirGenSQ (R : Roots) (p : GoString) (j : Ino) (P : IProp GF) (k
     with ⟨Hq, Hcr⟩
   imod gAuth_delete _ _ _ _ _ $$ Hacs Hk with Hacs
   obtain ⟨-, hres⟩ := hres
-  rcases hres with ⟨-, st1, tgt, fd, heff, hfree, hst, rfl⟩ | ⟨e, he, hnoent, rfl, hst⟩
+  rcases hres with ⟨-, -, st1, tgt, fd, heff, hfree, hst, rfl⟩ | ⟨e, he, hnoent, rfl, hst⟩
   · unfold OpenEffect at heff
     rw [hl0] at heff
     obtain ⟨-, -, -, hst1, rfl⟩ := heff
