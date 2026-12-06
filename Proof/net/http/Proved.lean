@@ -240,7 +240,7 @@ theorem NewBuffer_ok : NewBuffer_spec (GF := GF) := by
   wp_auto
   iapply HΦ
   unfold readerHas bufferHas
-  iright
+  iright; ileft
   iexists _
   isplitr
   · ipureintro; rfl

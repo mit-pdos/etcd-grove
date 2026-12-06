@@ -18494,6 +18494,99 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   - `RenewHTTP.spec`'s and `promoteHTTPOk`'s host premise, at T5.
 - **Decision.** As cited in the header. FW and the `ctxDoneErr` form of the law's F1 fix were applied by the worker after their reviews; they are reported in the land request.
 
+## 2026-12-05 — T5(b) (i): the peer round tripper is one for every network (`NewTimeoutTransport.spec`, `NewRoundTripper.spec`: `□ ∀ H, roundTripperOk H rt`), and the server keeps it (`srvPeerRt`) (T5 of `notes/ttlhttp-plan.md`; decided, coordinator-E #89 7440624053, form (i), with a short `axiom` review)
+
+- **Specs.**
+  - `transport.NewTimeoutTransport.spec` (axiom `NewTimeoutTransport.wp_proof`);
+  - `rafthttp.NewRoundTripper.spec` (proved over it);
+  - `srvPeerRt` (`etcdserver/LeaseRead.lean`), and `bootOk`'s `"%Hprt"` (`InvBoot.lean`), which carries it from `bootstrap` to `NewServer`.
+- **Defect.** `LeaseRenew`/`leaseTimeToLive` forward over the server's `peerRt` at the peers' network `raftHttpNet Rh`. But `bootstrap` calls `NewRoundTripper` at `bootstrap.anyNet`, with the network bound outside the triple, and the server keeps only `peerRt`'s type. So no proof can use `peerRt` as a round tripper of `raftHttpNet Rh` (`RenewHTTP` over `ClientDo` needs it: #89 7439946139).
+- **Change.**
+  - `NewTimeoutTransport.spec`'s `∀ H` moves into the post: `□ ∀ H, http.roundTripperOk H rt`. Its `H` binder goes.
+  - New `transport.peerRtOk rt` (`transport/Defs.lean`): the `*http.Transport` type ∗ `□ ∀ H, http.roundTripperOk H rt`.
+  - It is `NewRoundTripper.spec`'s post, in place of `roundTripperOk H rt` ∗ the type; the `H` binder goes.
+  - It is `bootOk`'s `"#Hprt"` (was `"%Hprt"`, the type), and the same in `InvRestart`, `bootOk_of_parts`, `bootRestart.okR` and the core lemma.
+  - It is `srvPeerRt`'s fact (was the type).
+  - `newStreamRoundTripper.spec` is unchanged (its proof instantiates).
+- **Evidence (coordinator-E's two conditions).**
+  - `roundTripperOk H rt` is persistent in every conjunct: `∃ ti, ⌜rt = ok ti⌝ ∗ □ (…)`, with `roundTripperOk_persistent`.
+  - No Go value depends on `H`, which is ghost: `NewTimeoutTransport`'s Go code builds the same `*http.Transport` whatever the network. The old docstring already said "`roundTripperOk` holds of every `H`: … `httpProtoAt` ties `H` to the server". So it is the same Go claim with the quantifier moved.
+- **Reach.**
+  - `NewTimeoutTransport.wp_proof`, an axiom, claims more formally: one `rt` for every `H`.
+  - `bootstrap`'s post (`bootOk`) and `srvPeerRt` are stronger. Producers: `bootstrap`'s proofs (fresh and restart) and `NewServer`/`NewServerR`'s, which pass `"%Hprt"` on.
+  - Consumers that took `srvPeerRt`'s type only are unaffected.
+- **Decision.** Form (i) OK'd by coordinator-E, 7440624053; the review is to be reported at landing.
+
+## 2026-12-05 — T5(b): `leasehttp.TimeToLiveHTTP.spec`, its one canonical spec, at the host's protocol; `leaseTTLBodyOk` states the encoded reply's unknown fields valid (`notes/ttlhttp-plan.md` T5; decided, coordinator-E #89 7441115605)
+
+- **Specs.**
+  - New `leasehttp.TimeToLiveHTTP.spec` (`Spec/go_etcd_io/etcd/server/v3/lease/leasehttp/TimeToLiveHTTP.lean`). Until now there was no spec: `leaseTimeToLive`, an axiom, covered the call.
+  - `rafthttp.leaseTTLBodyOk` (`api/rafthttp/Stream.lean`, `raftProto`'s `/leases/internal` clause).
+  - New `leasehttp.ttlProtoOk P` (`leasehttp/Defs.lean`): a `200` of `P` at `POST /leases/internal` is `leaseTTLBodyOk`. `raftProto` meets it, by `raftProto_resp_leaseInternal`.
+- **Defect.**
+  - `TimeToLiveHTTP` had no spec, so `leaseTimeToLive`'s follower arm could not be proved.
+  - `leaseTTLBodyOk w` (`w = leaseIntRespEnc c`, `c.ttlResp` and its header set) does not let a client conclude that `proto.Unmarshal(w)` gives `c`. `UnmarshalPb`'s uniqueness clause needs `ufValid c`. Without it, the decoded `LeaseTimeToLiveResponse` may be nil, and Go's `lresp.LeaseTimeToLiveResponse.ID` panics on nil.
+- **Change.**
+  - `leaseTTLBodyOk w` adds `leaseIntRespUfValid c`. Its producer, the handler's `proto.Marshal`, has `roC` of `c`, which gives it (`leaseIntRespRoC_valid`).
+  - **`TimeToLiveHTTP.spec`, pre:** `doReq`'s context facts (`ctxDoneErr`, `netCtxOk`, `ctxCauseOk`); `transport.peerRtOk rt`; `url = urlOf host leaseInternalPath`; `urlHostOk host`; `httpProtoAt host P` with `leaseProtoOk P` and `ttlProtoOk P`.
+  - **`TimeToLiveHTTP.spec`, post** (SpecPlan's shape), one of:
+    - `nil`, with the decoded reply owned (`leaseIntRespOwnC resp c`) of lease `id`, with `LeaseTimeToLiveResponse` and its `Header` set, and `ufValid c`;
+    - `resp = null` and the lessor's `ErrLeaseNotFound` (`applyErrIs`);
+    - `resp = null` and `notLeaseNotFound`.
+- **Divergence from SpecPlan** (`SpecPlan/Spec/.../leasehttp/TimeToLiveHTTP.lean`):
+  - No `ltlView γ ep vi url id b`, the handler's view of the member, from the caller's bound: nothing yet gives this proof such a source. The view would have to come from the member's protocol (`raftProto`'s lease clause stating the leader's lessor), which T5's follower arm or a later stage adds. Convergence picks it up then.
+  - Context and round tripper are this tree's `doReq` facts and `peerRtOk`, not SpecPlan's `Context.ctxOk`/`rtOk`.
+  - No `threadTok`: `ClientDo` does not take one.
+- **Evidence.**
+  - Go `http.go` `TimeToLiveHTTP`: `Marshal`, `NewRequest(POST)`, `Header.Set("Content-Type")`, `WithContext`, the client with `ErrUseLastResponse`, `Do`, `readResponse`, `408`/`404`/other statuses, `Unmarshal`, the `ID` check.
+  - The handler's `200` on `/leases/internal` is `proto.Marshal` of a literal with nil unknown fields at every level (`leaseHandler.ServeHTTP`'s proof).
+- **Reach.**
+  - `raftProto`'s clause is stronger, which is a stronger obligation on the handler; `ServeHTTP` re-proved.
+  - `TimeToLiveHTTP` is wired in `Link` as an exported result until `leaseTimeToLive`'s follower arm uses it.
+  - `RenewHTTP`'s proof at the host's protocol is held on a branch until `memberNet` (coordinator-E (δ), 7441115605).
+- **Decision.** OK'd by coordinator-E, #89 7441115605, with the `ltlView` divergence recorded here.
+
+## 2026-12-05 — T5(b): `leasehttpInit` states `ErrLeaseHTTPTimeout`'s message cell; `readResponse.spec`'s too-large error names its message (for `TimeToLiveHTTP`'s `notLeaseNotFound` arms)
+
+- **Specs.**
+  - `leasehttpInit` (`lease/leasehttp/Base.lean`, the package's `isPkgInit` fact; proof generated by `etc/gen-init.py`).
+  - `leasehttp.readResponse.spec` (proved).
+- **Defect.** `TimeToLiveHTTP.spec`'s `notLeaseNotFound` arm needs each of these errors to be a pointer other than `ErrLeaseNotFound`'s, and neither fact gives one:
+  - the `408`'s `ErrLeaseHTTPTimeout`: `leasehttpInit` states `errorsNewVar` (a pointer and its `Error()`), but no message cell to compare with `lease`'s `errVarCell ErrLeaseNotFound`;
+  - `readResponse`'s body-too-large error: an `errStrCell x msg` with nothing of `msg`.
+- **Change.**
+  - `leasehttpInit` adds `errVarCell ErrLeaseHTTPTimeout "waiting for node to catch up its applied index has timed out"`. gen-init: `newvars_cfg(..., cell=True)` and the cell's step.
+  - `readResponse.spec`'s third arm adds `⌜fmt.litPrefix "lease: response body exceeds %d bytes limit" <+: msg⌝`, which its proof has from `ErrorfPlain`.
+- **Evidence.**
+  - Go `http.go`: `ErrLeaseHTTPTimeout = errors.New("waiting for node to catch up its applied index has timed out")`.
+  - `readResponse`'s `fmt.Errorf("lease: response body exceeds %d bytes limit", ...)`.
+- **Reach.** Both statements are stronger posts, and all their producers are proved: `readResponse.wp_proof`, and leasehttp's `wp_initialize'` (generated). No consumer is weakened.
+- **Decision.** Mine (proved definitions, no trusted text); reported in `TimeToLiveHTTP`'s land request (#89 7441260731).
+
+## 2026-12-05 — T5(b): `bytes.NewReader`'s one canonical spec (a new trust-boundary axiom) and `http.readerHas` of a `*bytes.Reader` (decided, coordinator-E #89 7441270222, (A))
+
+- **Specs.**
+  - New `bytes.NewReader.spec` (`Spec/bytes/NewReader.lean`; axiom `bytes.NewReader.wp_proof`, `Proof/bytes/NewReader.lean`).
+  - New `bytes.readerAt l bs` (`Proof/bytes/Reader.lean`).
+  - `http.readerHas` (`Proof/net/http/Boundary.lean`, trusted text: `NewRequest_ok`'s fixed-body premise).
+- **Defect.**
+  - `TimeToLiveHTTP` and `RenewHTTP` send `bytes.NewReader(lreq)`, but `readerHas` admits only `nil` and a `*bytes.Buffer`.
+  - `bytes.NewReader` is names-only in Perennial (`Code/bytes.lean:306`) and had no spec. `ClientDo`'s docstring assumed it.
+- **Change.**
+  - `bytes.readerAt l bs`: `l ↦ r ∗ r.s ↦*{dq} all`, with `0 ≤ r.i ≤ len all` and `bs = all[r.i:]`. The fields are Perennial's translated `bytes.Reader`'s (`s`, `i`, `prevRune`).
+  - `readerHas` gains a third case, `rd = *bytes.Reader l` with `readerAt l bs`.
+  - **`bytes.NewReader.spec`:**
+    - pre: `bytes`' package init and `b ↦*{dq} bs`;
+    - post: `RET #l`, `readerAt l bs`. The slice's share moves into the reader.
+- **Evidence** (go1.27.3):
+  - `bytes/reader.go`: `NewReader(b) = &Reader{b, 0, -1}`. The `Reader` aliases `b` and never writes it.
+  - `net/http/request.go`, `NewRequestWithContext`: a `*bytes.Reader` body gets `ContentLength = v.Len()` and a `GetBody` reading a snapshot, as a `*bytes.Buffer`'s does.
+  - The review and Go check are to follow, in `notes/axiom-review/bytes-newreader.md`, covering: the struct layout, the fraction and aliasing, `ContentLength`, the bytes sent, `GetBody` on a redirect or retry, and a reused request.
+- **Reach.**
+  - +1 axiom (`bytes.NewReader.wp_proof`).
+  - `NewRequest_ok` (axiom) admits one more body.
+  - The general fix, Perennial translating `bytes.Reader`/`NewReader`, retires the axiom (`notes/perennial-changes.md`).
+- **Decision.** (A), OK'd by coordinator-E #89 7441270222, with the review.
 ## 2026-12-05 — F2b-1: a snapshot body's `Close` error is `nil` or an `*errors.errorString` (`io.rcCloseOk`, `snap.Message.fields`, `rafthttp.rdCloseOk`, `http.streamCloseOk`) (F2b of `notes/axiom-review/http-stream-close.md`; (c) ordered by coordinator-E, #89 7440624053; split proposed 7440656140)
 
 - **Specs.**

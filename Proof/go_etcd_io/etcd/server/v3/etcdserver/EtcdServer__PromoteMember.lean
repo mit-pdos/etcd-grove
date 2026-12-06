@@ -135,7 +135,9 @@ theorem EtcdServer.PromoteMember.wp_proof
   ihave #Pctx : isPkgInit (PROP := IProp GF) pkg_id.context $$ []
   · iPkgInit
   iunfold srvPeerRt at Hprt
-  icases Hprt with ⟨%rt, #Hrtf, %Hrt⟩
+  icases Hprt with ⟨%rt, #Hrtf, #Hrt⟩
+  iunfold transport.peerRtOk at Hrt
+  icases Hrt with ⟨%Hrt, -⟩
   ihave Hinit : (srvInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hpkg
   icases Hinit with ⟨-, ⟨-, -, -, -, #HsEV⟩, ⟨-, -, -, -, ⟨%cS, #HcS, #HcSs⟩, ⟨%hvF, #HhvF, %HhvFl⟩, -⟩⟩

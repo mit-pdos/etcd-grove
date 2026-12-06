@@ -384,9 +384,12 @@ def leaseInternalPath : GoString := go!"/leases/internal"
 protobuf-go's encoding of a `leasepb.LeaseInternalResponse` (`EtcdPb.leaseIntRespEnc`, which is
 `pbEncC pbLeaseIntRespC`) whose `LeaseTimeToLiveResponse` and its `Header` are set, so `TimeToLiveHTTP`'s
 `proto.Unmarshal` gives a response it can dereference. etcd's lease handler meets it on its `200`
-(`proto.Marshal` of `&leasepb.LeaseInternalResponse{LeaseTimeToLiveResponse: {Header: {}, ...}}`). -/
+(`proto.Marshal` of `&leasepb.LeaseInternalResponse{LeaseTimeToLiveResponse: {Header: {}, ...}}`). (T5(b),
+2026-12-05, ledger) Its unknown fields valid at every level (`leaseIntRespUfValid`, what `proto.Marshal`'s `roC`
+gives), so that `proto.Unmarshal` of `w` gives `c` back (`UnmarshalPb`'s uniqueness clause) and the set
+`LeaseTimeToLiveResponse` is what the client dereferences. -/
 def leaseTTLBodyOk (w : List w8) : Prop :=
-  ∃ c : EtcdPb.LeaseIntRespC, w = EtcdPb.leaseIntRespEnc c ∧
+  ∃ c : EtcdPb.LeaseIntRespC, w = EtcdPb.leaseIntRespEnc c ∧ EtcdPb.leaseIntRespUfValid c ∧
     ∃ t h, c.ttlResp = some t ∧ t.header = some h
 
 end leaseInternal
