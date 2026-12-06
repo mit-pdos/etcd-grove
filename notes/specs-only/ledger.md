@@ -121,6 +121,41 @@ One entry per defect, newest first, in this format:
   `Start.lean` and `srvCrash_law_holds` hand out the halves (first start: the empty directory; a crash: `snap`'s
   entry read as `db`'s, through the invariant's half).
 - **Decision.** OK coordinator-E #88 7459993874 (the fact), 7460114673 (the db-shaped carrying); applied.
+## 2026-12-06: `txn.WarnOfExpensiveRequest.spec`/`WarnOfFailedRequest.spec` (trusted) are false: their pre `apply.internalRaftRequestIs` owns neither `DowngradeVersionTestRequest.Ver` nor `CompactionRequest.Physical`, which `String()` formats; their pre takes `apply.internalRaftRequestFullIs`, and the uber-applier's contracts the full wrapper, so four server axioms claim more (fix (a′), coordinator-E #84 7457326070, step 2; kvscw-r1a)
+
+- **Spec.** `Spec/go_etcd_io/etcd/server/v3/etcdserver/txn/WarnOf{Expensive,Failed}Request.lean` (axioms). With
+  them, the proved specs on the path from the decoder to `dispatch`: `pbutil.MustUnmarshalMessage.specIRR`,
+  `apply.Apply.spec`, `apply.uberApplier.Apply.spec`, `apply.uberApplier.dispatch.spec` (+ `Apply.kvSpecL`,
+  `adminSpec`, `adminSpecL`, `dispatch.kvSpecL`, `adminSpec`), and the server state's contracts `apply.uberKVC`,
+  `apply.uberAdmC`. SpecPlan: no predicate of the request's fields; nothing to converge.
+- **Defect.** The R1 entry below: the warnings' `String()` formats the whole request, `Ver` included; a torn
+  concurrent write of `Ver` crashes it (10/10). Recorded there, held for this fix.
+- **Evidence.** `notes/axiom-review/warn-torn-ver.md` (the counterexample, Go `warn-torn-ver-gotest/`);
+  `notes/axiom-review/warn-fix-full-wrapper.md` (the Go evidence for the new claim: the only call of
+  `uberApplier.Apply` is `apply/apply.go:46`, on a request `MustUnmarshalMessage` has just decoded into a fresh
+  local, from `applyEntryNormal` in both `ApplyBoth` and `ApplyV2storeOnly`; conf changes and empty entries never
+  reach it).
+- **Change (before → after).**
+  - `txn.WarnOfExpensiveRequest.spec`, `txn.WarnOfFailedRequest.spec` (axioms), the stringer conjunct of the pre:
+    `∃ rq, apply.internalRaftRequestIs p rq ∗ apply.irrUfIs p rq` → `∃ rq, apply.internalRaftRequestFullIs p rq ∗
+    apply.irrUfIs p rq`. Post unchanged. A stronger pre: **claims less**.
+  - New `apply.irrWrapperFullIs r rq skip` (`apply/InvRequest.lean`): `irrWrapperIs` with
+    `internalRaftRequestFullIs` in place of `internalRaftRequestIs`; `irrWrapperFullIs_weak` (full ⊢ weak).
+  - `apply.irrWrapperIs r rq skip` → `apply.irrWrapperFullIs r rq skip` in the pre of `uberApplier.Apply.spec`,
+    `dispatch.spec` and their variants (proved), in `apply.Apply.spec`'s method-contract triple (proved; the
+    contract is the caller's: its pre is weaker for `apply.Apply`'s caller to supply, which `Apply` meets from the
+    decoder), and in `apply.uberKVC`/`apply.uberAdmC` (defs, the triples `srvUberOn` packages).
+  - `pbutil.MustUnmarshalMessage.specIRR` (proved): post `apply.internalRaftRequestIs p rq` →
+    `apply.internalRaftRequestFullIs p rq` (claims more; proved from the decoder's frozen cells,
+    `apply/IrrDecoded.lean`'s `irrDecSt_is`, new `optDecO_presentUf`, `optDecO_dvt`, `compact_ro_full`, `dvt_ro`).
+  - Unchanged: `internalRaftRequestIs`, `irrWrapperIs`, `applierTriples`/`cmpTriple`, `authApplierV3.Apply.spec`.
+- **Polarity (the reach check, `etc/tcb-report.py` `nomention`).** Claims less: the two warnings (pre).
+  **Claims more**: `EtcdServer.leaseTimeToLive`, `EtcdServer.rangeStream`, `etcd_dist.NewPeerHandler_dist`,
+  `etcd_dist.Serve_dist`, which hold `srvUberOn` in their pre, so `uberKVC`/`uberAdmC`'s `Apply` triple in a
+  nested precondition: they now assume an uber-applier whose `Apply` needs the full wrapper. True of Go (the
+  evidence above); needs the non-author review. `proto.MarshalIRR` unchanged (already on the full predicate).
+- **Decision.** Option (a′), coordinator-E #84 7457326070, step 2, pending the fresh non-author review the kvscw
+  lead arranges. Supersedes the R1 entry's "Not changed: the warnings".
 
 ## 2026-12-06: `proto.MarshalIRR.spec` (trusted) still false after R1: its pre owned nothing of the five presence-only sub-messages, whose `unknownFields` `proto.Marshal` reads and `proto.UnmarshalPbReuse` (proved) writes; the pre now owns them read-only (`apply.presentUfIs`), and the five auth entry points that pass their caller's request take it of it (kvscw-r1d, the review of kvscw-r1c's F1)
 

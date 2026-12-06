@@ -1,0 +1,43 @@
+go version go1.27.3 linux/amd64
+$ go test -v -count=1 -run "^TestWarn(Before|After)$"
+=== RUN   TestWarnBefore
+    warnfix_test.go:127: before run 0: exit=exit status 2 panic: runtime error: unsafe.String: ptr is nil and len is not zero [recovered, repanicked] | 
+    warnfix_test.go:127: before run 1: exit=exit status 2 panic: runtime error: unsafe.String: ptr is nil and len is not zero [recovered, repanicked] | 
+    warnfix_test.go:127: before run 2: exit=exit status 2 panic: runtime error: unsafe.String: ptr is nil and len is not zero [recovered, repanicked] | 
+    warnfix_test.go:127: before run 3: exit=exit status 2 panic: runtime error: unsafe.String: ptr is nil and len is not zero [recovered, repanicked] | 
+    warnfix_test.go:127: before run 4: exit=exit status 2 panic: runtime error: unsafe.String: ptr is nil and len is not zero [recovered, repanicked] | 
+    warnfix_test.go:127: before run 5: exit=exit status 2 panic: runtime error: unsafe.String: ptr is nil and len is not zero [recovered, repanicked] | 
+    warnfix_test.go:127: before run 6: exit=exit status 2 panic: runtime error: unsafe.String: ptr is nil and len is not zero [recovered, repanicked] | 
+    warnfix_test.go:127: before run 7: exit=exit status 2 panic: runtime error: unsafe.String: ptr is nil and len is not zero [recovered, repanicked] | 
+    warnfix_test.go:127: before run 8: exit=exit status 2 panic: runtime error: unsafe.String: ptr is nil and len is not zero [recovered, repanicked] | 
+    warnfix_test.go:127: before run 9: exit=exit status 2 panic: runtime error: unsafe.String: ptr is nil and len is not zero [recovered, repanicked] | 
+--- PASS: TestWarnBefore (2.27s)
+=== RUN   TestWarnAfter
+    warnfix_test.go:127: after run 0: exit=<nil> WARN-RESULT returned | 
+    warnfix_test.go:127: after run 1: exit=<nil> WARN-RESULT returned | 
+    warnfix_test.go:127: after run 2: exit=<nil> WARN-RESULT returned | 
+    warnfix_test.go:127: after run 3: exit=<nil> WARN-RESULT returned | 
+    warnfix_test.go:127: after run 4: exit=<nil> WARN-RESULT returned | 
+    warnfix_test.go:127: after run 5: exit=<nil> WARN-RESULT returned | 
+    warnfix_test.go:127: after run 6: exit=<nil> WARN-RESULT returned | 
+    warnfix_test.go:127: after run 7: exit=<nil> WARN-RESULT returned | 
+    warnfix_test.go:127: after run 8: exit=<nil> WARN-RESULT returned | 
+    warnfix_test.go:127: after run 9: exit=<nil> WARN-RESULT returned | 
+--- PASS: TestWarnAfter (287.11s)
+PASS
+ok  	warnfix	289.395s
+$ go test -race -v -count=1 -timeout 30m -run "^TestWarnAfterRace$"
+=== RUN   TestWarnAfterRace
+    warnfix_test.go:127: after-race run 0: exit=<nil> WARN-RESULT returned | 
+    warnfix_test.go:127: after-race run 1: exit=<nil> WARN-RESULT returned | 
+    warnfix_test.go:127: after-race run 2: exit=<nil> WARN-RESULT returned | 
+    warnfix_test.go:127: after-race run 3: exit=<nil> WARN-RESULT returned | 
+    warnfix_test.go:127: after-race run 4: exit=<nil> WARN-RESULT returned | 
+    warnfix_test.go:127: after-race run 5: exit=<nil> WARN-RESULT returned | 
+    warnfix_test.go:127: after-race run 6: exit=<nil> WARN-RESULT returned | 
+    warnfix_test.go:127: after-race run 7: exit=<nil> WARN-RESULT returned | 
+    warnfix_test.go:127: after-race run 8: exit=<nil> WARN-RESULT returned | 
+    warnfix_test.go:127: after-race run 9: exit=<nil> WARN-RESULT returned | 
+--- PASS: TestWarnAfterRace (11.26s)
+PASS
+ok  	warnfix	12.300s
