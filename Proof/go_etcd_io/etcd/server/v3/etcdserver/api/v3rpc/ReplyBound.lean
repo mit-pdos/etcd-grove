@@ -20,10 +20,15 @@ post certifies is within it (`srvKVInvs_logIn`).
 `compactOut`'s cells; at most `hdrRecMax`, any workload). The contents' unknown fields are read off the runtime
 cells (`pbMsg … []`) by agreement (`pbMsg_uf_agree`).
 
-**Not here (stopped, step 3a's report)**: Range (`rangeAnsOkM`) and Txn (`txnReadAnsM`, `txnAppliedAns`). Their
-runtime cells (`txn.rangeRespRt`, `txn.respsRt`) freeze the key-values (resp. the `ResponseOp`s) at some contents
-whose unknown fields they leave at `ufWire` only, so no bound follows from the posts; the content-level bounds
-(`rangeResp_le_kvReplyMax`, `txnResp_le_kvReplyMax`) are here for when they pin them.
+**Range and read-only Txn** (step 3a continued, ledger 2026-12-06: the runtime cells `txn.rangeRespRt`,
+`txn.respsRt` pin their frozen contents' unknown fields): `rangeAnsOkM_replyLe` (Range: the key-values the server's
+answer of a state of the certified log, `srvRangeOk_in`, read off the shared view by `kvsRoC_kvsIs_kv`) and
+`txnReadAnsM_replyLe` (a read-only Txn, each branch at most `v3rpc.maxTxnOpsCap` operations: the handler's own checks;
+every member a get's answer, `respOpsRoC_gets_flat`, the members' size the runtime cells' by `respOpsFz_agree`).
+
+**Not here (stopped)**: a writing Txn (`txnAppliedAns`). Its shared view (`txn.responseOpIs`) leaves a put's
+previous key-value and a delete's previous key-values unconstrained (`∃ prev`, `∃ prevs`), so their keys, values and
+count are not bounded by its post; the `uf = []` facts alone do not give the bound.
 -/
 module
 
@@ -150,6 +155,114 @@ theorem txnResp_le_kvReplyMax (w : KVWl) (t : EtcdPb.TxnRespC)
 theorem findKey_in {ks : List GoString} {vm : Nat} (k : GoString) {s : List EtcdKv}
     (hs : ∀ v ∈ s, mvcc.KvIn ks vm v) : ∀ v, mvcc.findKey k s = some v → mvcc.KvIn ks vm v :=
   fun v h => hs v (List.mem_of_find?_eq_some h)
+
+/-! ## Range and read-only transaction answers within the workload -/
+
+/-- A related list's member has a related partner. -/
+theorem forall₂_mem {α β : Type} {R : α → β → Prop} :
+    ∀ {l1 : List α} {l2 : List β}, List.Forall₂ R l1 l2 → ∀ a ∈ l1, ∃ b ∈ l2, R a b
+  | _, _, .nil, _, h => by cases h
+  | _, _, .cons hab t, a, h => by
+    rcases List.mem_cons.1 h with rfl | h
+    · exact ⟨_, List.mem_cons_self .., hab⟩
+    · obtain ⟨b, hb, r⟩ := forall₂_mem t a h
+      exact ⟨b, List.mem_cons_of_mem _ hb, r⟩
+
+theorem respKv_in {ks : List GoString} {vm : Nat} (o : OpFull) (v : EtcdKv) (h : mvcc.KvIn ks vm v) :
+    mvcc.KvIn ks vm (txn.respKv o v) := by
+  unfold txn.respKv; split
+  · exact ⟨h.1, by simp⟩
+  · exact h
+
+theorem kvRead_in {ks : List GoString} {vm : Nat} (f : Bool) (v : EtcdKv) (h : mvcc.KvIn ks vm v) :
+    mvcc.KvIn ks vm (txn.kvRead f v) := by
+  unfold txn.kvRead; split
+  · exact ⟨h.1, by simp⟩
+  · exact h
+
+theorem leaseZ_in {ks : List GoString} {vm : Nat} (f : Bool) (v : EtcdKv) (h : mvcc.KvIn ks vm v) :
+    mvcc.KvIn ks vm (txn.leaseZ f v) := by
+  unfold txn.leaseZ; split
+  · exact ⟨h.1, h.2⟩
+  · exact h
+
+/-- **What `executeRange` sorts**, of a state within (`ks`, `vm`): at most the state's count, each within. -/
+theorem srvPre_in {ks : List GoString} {vm : Nat} (o : OpFull) (s : List EtcdKv)
+    (hs : ∀ v ∈ s, mvcc.KvIn ks vm v) :
+    (txn.srvPre o s).length ≤ s.length ∧ ∀ v ∈ txn.srvPre o s, mvcc.KvIn ks vm v := by
+  unfold txn.srvPre
+  split
+  · simp
+  · have hsub : ∀ (lim : Option Nat) (l : List EtcdKv), (mvcc.takeLimit lim l).Sublist l := by
+      intro lim l; unfold mvcc.takeLimit; split
+      · exact List.take_sublist _ _
+      · exact List.Sublist.refl _
+    have hs' := (hsub (mvcc.limitOf (txn.rangeLimitOf o)) (rangeIn s o)).trans List.filter_sublist
+    constructor
+    · refine Nat.le_trans (List.length_filter_le _ _) ?_
+      rw [List.length_map]; exact hs'.length_le
+    · intro v hv
+      obtain ⟨x, hx, rfl⟩ := List.mem_map.1 (List.mem_filter.1 hv).1
+      exact kvRead_in _ x (hs x (hs'.subset hx))
+
+/-- **A Range's answer of a state within (`ks`, `vm`)**: at most the state's count, each within. -/
+theorem srvRangeOk_in {ks : List GoString} {vm : Nat} (o : OpFull) (s kvs : List EtcdKv) (more : Bool)
+    (hs : ∀ v ∈ s, mvcc.KvIn ks vm v) (h : txn.srvRangeOk o s kvs more) :
+    kvs.length ≤ s.length ∧ ∀ v ∈ kvs, mvcc.KvIn ks vm v := by
+  obtain ⟨l, ⟨hp, -⟩, -, rfl⟩ := h
+  obtain ⟨hl, hm⟩ := srvPre_in o s hs
+  have htr : (txn.srvTrunc o l).Sublist l := by
+    unfold txn.srvTrunc; split
+    · exact List.take_sublist _ _
+    · exact List.Sublist.refl _
+  constructor
+  · rw [List.length_map]
+    exact Nat.le_trans htr.length_le (by rw [hp.length_eq]; exact hl)
+  · intro v hv
+    obtain ⟨u, hu, rfl⟩ := List.mem_map.1 hv
+    exact respKv_in o u (hm u (hp.mem_iff.1 (htr.subset hu)))
+
+/-- **A get's answer in a transaction, of a state within (`ks`, `vm`)**: at most the state's count, each
+within. -/
+theorem rangeKvsOk_in {ks : List GoString} {vm : Nat} (o : OpFull) (s kvs : List EtcdKv)
+    (hs : ∀ v ∈ s, mvcc.KvIn ks vm v)
+    (h : ∃ kvs', rangeKvsOk o (rangeSel s o) kvs' ∧ kvs = kvs'.map (txn.leaseZ (txn.fastKeysOnly o))) :
+    kvs.length ≤ s.length ∧ ∀ v ∈ kvs, mvcc.KvIn ks vm v := by
+  obtain ⟨kvs', ⟨l, hp, -, -, -, rfl⟩, rfl⟩ := h
+  have hsel : (rangeSel s o).Sublist s := List.filter_sublist.trans List.filter_sublist
+  have ht : (if 0 < sint.Z o.base.limit then l.take (sint.Z o.base.limit).toNat else l).Sublist l := by
+    split
+    · exact List.take_sublist _ _
+    · exact List.Sublist.refl _
+  split
+  · simp
+  · constructor
+    · simp only [List.length_map]
+      exact Nat.le_trans ht.length_le (by rw [hp.length_eq]; exact hsel.length_le)
+    · intro v hv
+      obtain ⟨u, hu, rfl⟩ := List.mem_map.1 hv
+      obtain ⟨x, hx, rfl⟩ := List.mem_map.1 hu
+      have := hs x (hsel.subset (hp.mem_iff.1 (ht.subset hx)))
+      apply leaseZ_in
+      split
+      · exact ⟨this.1, by simp⟩
+      · exact this
+
+/-- **A run of gets answers each at the start state** (a get changes nothing). -/
+theorem srvOps_gets_res (s0 : List EtcdKv) (r : w64) (s : List EtcdKv) : ∀ ops : List TxnOp,
+    (∀ op ∈ ops, txn.opIsGet op = true) →
+    List.Forall₂ (fun op res => ∃ o, op = .get o ∧ ∃ n, res = .range (rangeSel s o) n) ops
+      (txn.srvOps s0 r s ops).2
+  | [], _ => by rw [txn.srvOps_nil]; exact .nil
+  | op :: ops, h => by
+    rw [txn.srvOps_cons]
+    cases op with
+    | get o =>
+      simp only [txn.srvOp]
+      refine .cons ⟨o, rfl, _, rfl⟩ ?_
+      rw [txn.applyChanges_nil']
+      exact srvOps_gets_res s0 r s ops (fun op hop => h op (List.mem_cons_of_mem _ hop))
+    | _ => have := h _ (List.mem_cons_self ..); simp [txn.opIsGet] at this
 
 section lemmas
 variable [GooseExts] [GooseSemantics] [GooseInterp]
@@ -367,6 +480,324 @@ theorem compactResp_replyLe (resp h : Loc) (w : KVWl) :
   ihave %hh := optHdr_uf_nil ph c.header $$ Hpbh Hoh
   ipureintro
   exact compactResp_le_kvReplyMax w c ⟨hu, hh⟩
+
+/-! ## Range and read-only Txn -/
+
+/-- A frozen key-value and a read-only view of the same cells agree on the key and the value. -/
+theorem kvRoC_kvIs_kv (p : Loc) (k : EtcdPb.KvC) (v : EtcdKv) :
+    EtcdPb.kvRoC (GF := GF) p k ⊢ txn.kvIs p v -∗ ⌜k.key = v.key ∧ k.value = v.value⌝ := by
+  unfold EtcdPb.kvRoC EtcdPb.kvCells EtcdPb.kvFields txn.kvIs
+  iintro ⟨-, ⟨%ks, %vs, ⟨#H1, -, -, -, #H5, -⟩, #Hk, #Hv⟩, -, -⟩
+    ⟨%ks', %vs', #K, #KS, -, -, -, #V, #VS, -, -⟩
+  ihave %e1 := typedPointsto_agree_wand _ _ _ _ _ $$ H1 K
+  subst e1
+  ihave %e2 := ownSlice_agree _ _ _ _ _ $$ Hk KS
+  ihave %e3 := typedPointsto_agree_wand _ _ _ _ _ $$ H5 V
+  subst e3
+  ihave %e4 := ownSlice_agree _ _ _ _ _ $$ Hv VS
+  ipureintro; exact ⟨e2, e4⟩
+
+/-- Frozen key-values and a read-only view of the same cells agree on the keys and the values, in order. -/
+theorem kvsRoC_kvsIs_kv : ∀ (ps : List Loc) (cs : List EtcdPb.KvC) (kvs : List EtcdKv),
+    ([∗list] p;k ∈ ps;cs, EtcdPb.kvRoC (GF := GF) p k) ⊢ txn.kvsIs ps kvs -∗
+      ⌜List.Forall₂ (fun k v => k.key = v.key ∧ k.value = v.value) cs kvs⌝
+  | [], [], kvs => by
+    iintro - Hk
+    unfold txn.kvsIs
+    icases Hk with ⟨%Hl, -⟩
+    ipureintro
+    have : kvs = [] := List.eq_nil_of_length_eq_zero (by simpa using Hl.symm)
+    subst this; exact .nil
+  | p :: ps, k :: cs, kvs => by
+    iintro ⟨#Hp, #Ht⟩ #Hk
+    unfold txn.kvsIs
+    icases Hk with ⟨%Hl, #Hk⟩
+    cases kvs with
+    | nil => simp at Hl
+    | cons v vs =>
+      ihave #Hv := Hk $$ %0 %p %v %(by simp) %(by simp)
+      ihave %h1 := kvRoC_kvIs_kv p k v $$ Hp Hv
+      ihave #Hvs : txn.kvsIs ps vs $$ []
+      · unfold txn.kvsIs
+        isplitr
+        · ipureintro; simpa using Hl
+        imodintro
+        iintro %i %q %u %Hq %Hu
+        ihave H1 := Hk $$ %(i + 1) %q %u %(by simpa using Hq) %(by simpa using Hu)
+        iexact H1
+      ihave %h2 := kvsRoC_kvsIs_kv ps cs vs $$ Ht Hvs
+      ipureintro; exact .cons h1 h2
+  | [], _ :: _, _ => by
+    iintro H -
+    ihave %h := BigSepL2.bigSepL2_length $$ H
+    simp at h
+  | _ :: _, [], _ => by
+    iintro H -
+    ihave %h := BigSepL2.bigSepL2_length $$ H
+    simp at h
+
+/-- **A successful `Range`'s reply is at most `kvReplyMax w`** (the pin at `some w`): any frozen content at the
+post's response (`rangeRespRoC`, as the registered `send` holds it) has no unknown fields (the runtime cells,
+`txn.rangeRespRt`) and its key-values the server's answer of a state of the certified log (within the workload:
+`srvKVInvs_logIn`), so at most `w.keys.length` of them, each within its bounds. The post is given back. -/
+theorem rangeAnsOkM_replyLe (on : Bool) (E : apply.AEnv GF) (γr γq : ReadNames) (c : w64) (F : mvcc.Log)
+    (o : OpFull) (resp : Loc) (r : w64) (Q : List EntryModel → IProp GF) (w : KVWl) :
+    ⊢ srvKVInvs E γr -∗ kvWlIs γr.kv (some w) -∗ v3rpc.rangeAnsOkM on E γq c F o resp r Q ={⊤}=∗
+      v3rpc.rangeAnsOkM on E γq c F o resp r Q ∗
+      □ ∀ cc : EtcdPb.RangeRespC, EtcdPb.rangeRespRoC resp cc -∗
+        ⌜EtcdPb.rangeRespSize cc ≤ kvReplyMax w⌝ := by
+  iintro #Hinvs #Hpin Hans
+  ihave #Hinvs0 := Hinvs
+  iunfold srvKVInvs at Hinvs0
+  icases Hinvs0 with ⟨-, -, -, -, %Hew, -⟩
+  have : ∀ l, Persistent (E.Nx l) := Hew.2.2.1.1
+  iunfold v3rpc.rangeAnsOkM at Hans
+  icases Hans with ⟨%log, #Hlb, #Hnx, Hch, %Hwf, Hs1, Hs2, #Hres, #Hrt⟩
+  imod srvKVInvs_logIn E γr w log $$ Hinvs Hpin Hnx with %Hin
+  imodintro
+  isplitl [Hch Hs1 Hs2]
+  · iunfold v3rpc.rangeAnsOkM
+    iexists log
+    iframe Hlb Hnx Hch Hs1 Hs2 Hres Hrt
+    ipureintro; exact Hwf
+  iintro !> %cc #Hc
+  icases Hres with ⟨%crev, #Hres⟩
+  iunfold txn.rangeResult at Hres
+  icases Hres with (⟨-, %ef, -, %Heq⟩ | ⟨-, #He⟩ | ⟨-, %kvs, %more, #Hrr, %Hok⟩ | ⟨-, %ec, -, %Heq⟩)
+  · cases Heq
+  · ihave %He' := mvcc.rangeKeysErr_ne_nil _ $$ He
+    exact absurd rfl He'
+  rotate_left
+  · cases Heq
+  iunfold txn.rangeResponseIs at Hrr
+  icases Hrr with ⟨-, %h, %sl, %ps, -, -, -, #HS, #HL, #HK, -, -⟩
+  iunfold txn.rangeRespRt at Hrt
+  icases Hrt with ⟨#Hpb0, %h0, %sl0, %ps0, %cs, #HH0, #Hpbh, #HS0, #HL0, #Hok0, %Hcu⟩
+  iunfold EtcdPb.rangeRespRoC at Hc
+  icases Hc with ⟨-, Hs', #Hpb, -⟩
+  iunfold EtcdPb.rangeRespSubs at Hs'
+  icases Hs' with ⟨%ph, %ss, %ps1, #HH1, #HS1, #HL1, -, -, #Hoh, #Hks⟩
+  ihave %e1 := typedPointsto_agree_wand _ _ _ _ _ $$ HS HS0
+  ihave %e2 := typedPointsto_agree_wand _ _ _ _ _ $$ HS1 HS0
+  subst e1 e2
+  ihave %e3 := ownSlice_agree _ _ _ _ _ $$ HL HL0
+  ihave %e4 := ownSlice_agree _ _ _ _ _ $$ HL1 HL0
+  subst e3 e4
+  ihave %e5 := typedPointsto_agree_wand _ _ _ _ _ $$ HH1 HH0
+  subst e5
+  ihave %hu := pbMsg_uf_agree _ resp _ _ $$ Hpb Hpb0
+  ihave %hh := optHdr_uf_nil ph cc.header $$ Hpbh Hoh
+  ihave #Hf1 := EtcdPb.kvsRoC_fz _ cc.kvs $$ Hks
+  ihave #Hf2 := EtcdPb.kvsRoC_fz _ cs $$ Hok0
+  ihave %hkc := EtcdPb.kvsFz_agree _ _ _ $$ Hf1 Hf2
+  ihave %Hfa := kvsRoC_kvsIs_kv _ cs kvs $$ Hok0 HK
+  ipureintro
+  obtain ⟨hl, hin⟩ := srvRangeOk_in o _ kvs more (mvcc.stateAt_in Hin _) Hok
+  have Hsl := mvcc.stateAt_length_le Hin (sint.nat (mvcc.rangeRev (W64 ((log.length : Int) - 1)) o.base.rev))
+  apply rangeResp_le_kvReplyMax w cc ⟨hu, hh⟩
+  · intro k hk
+    rw [hkc] at hk
+    obtain ⟨v, hv, he1, he2⟩ := forall₂_mem Hfa k hk
+    have := hin v hv
+    exact ⟨by rw [he1]; exact w.length_le_keyMax this.1, by rw [he2]; exact this.2, Hcu k hk⟩
+  · rw [hkc, Hfa.length_eq]; exact Nat.le_trans hl Hsl
+
+/-- **A frozen element answering a get is flat within the bounds** (its key-values those of the get's answer). -/
+theorem respOpRoC_get_flat (km vm N : Nat) (o : OpFull) (sel : List EtcdKv) (n : Nat) (p : Loc)
+    (c : EtcdPb.RespOpC)
+    (hsel : ∀ kvs : List EtcdKv,
+      (∃ kvs', rangeKvsOk o sel kvs' ∧ kvs = kvs'.map (txn.leaseZ (txn.fastKeysOnly o))) →
+      kvs.length ≤ N ∧ ∀ v ∈ kvs, v.key.length ≤ km ∧ v.value.length ≤ vm) :
+    txn.responseOpIs (GF := GF) false p (.get o) (.range sel n) ⊢ EtcdPb.respOpRoC p c -∗
+      ⌜EtcdPb.respOpUfNil c → EtcdPb.respOpFlatIn km vm N c⌝ := by
+  simp only [txn.responseOpIs, ↓reduceIte, Bool.false_eq_true]
+  iintro #H #Hc
+  icases H with ⟨%Hn, %u, %w, %r, #Hu0, %Hu, #Hw, %rev, %kvs, %more, #Hrr, %Hk⟩
+  subst Hu
+  rcases c with ⟨oc, uf⟩
+  simp only [EtcdPb.respOpRoC]
+  icases Hc with ⟨-, ⟨%iv, #Hiv, #Ho⟩, -, -⟩
+  ihave %e := typedPointsto_agree_wand _ _ _ _ _ $$ Hu0 Hiv
+  subst e
+  rcases oc with _ | (rc | pc | dc | tc)
+  · simp only [EtcdPb.respOpURo]
+    icases Ho with %h
+    simp at h
+  · simp only [EtcdPb.respOpURo]
+    icases Ho with ⟨%w', %q, ⟨%h1, -⟩, #Hq, #Hrc⟩
+    obtain ⟨-, hw⟩ := EtcdPb.mkOk_inj (sem := sem) h1
+    subst hw
+    ihave %e2 := typedPointsto_agree_wand _ _ _ _ _ $$ Hw Hq
+    subst e2
+    iunfold EtcdPb.rangeRespRoC at Hrc
+    icases Hrc with ⟨-, Hs', -, -⟩
+    iunfold EtcdPb.rangeRespSubs at Hs'
+    icases Hs' with ⟨%ph, %ss, %ps1, -, #HS1, #HL1, -, -, -, #Hks⟩
+    iunfold txn.rangeResponseIs at Hrr
+    icases Hrr with ⟨-, %h, %sl, %ps, -, -, -, #HS, #HL, #HK, -, -⟩
+    ihave %e3 := typedPointsto_agree_wand _ _ _ _ _ $$ HS1 HS
+    subst e3
+    ihave %e4 := ownSlice_agree _ _ _ _ _ $$ HL1 HL
+    subst e4
+    ihave %Hf := kvsRoC_kvsIs_kv ps1 rc.kvs kvs $$ Hks HK
+    ipureintro
+    intro hu
+    obtain ⟨hl, hin⟩ := hsel kvs Hk
+    simp only [EtcdPb.respOpUfNil] at hu
+    simp only [EtcdPb.respOpFlatIn]
+    refine ⟨hu.1, hu.2.1, by rw [Hf.length_eq]; exact hl, ?_⟩
+    intro k hk
+    obtain ⟨v, hv, he1, he2⟩ := forall₂_mem Hf k hk
+    exact ⟨by rw [he1]; exact (hin v hv).1, by rw [he2]; exact (hin v hv).2, hu.2.2 k hk⟩
+  · simp only [EtcdPb.respOpURo]
+    icases Ho with ⟨%w', %q, ⟨%h1, -⟩, -, -⟩
+    obtain ⟨hT, -⟩ := EtcdPb.mkOk_inj (sem := sem) h1
+    respOp_ty_absurd hT
+  · simp only [EtcdPb.respOpURo]
+    icases Ho with ⟨%w', %q, ⟨%h1, -⟩, -, -⟩
+    obtain ⟨hT, -⟩ := EtcdPb.mkOk_inj (sem := sem) h1
+    respOp_ty_absurd hT
+  · simp only [EtcdPb.respOpURo]
+    icases Ho with ⟨%w', %q, ⟨%h1, -⟩, -, -⟩
+    obtain ⟨hT, -⟩ := EtcdPb.mkOk_inj (sem := sem) h1
+    respOp_ty_absurd hT
+
+/-- **Frozen elements answering a run of gets at `s` are flat within the bounds**, one per get. -/
+theorem respOpsRoC_gets_flat (km vm N : Nat) (s : List EtcdKv)
+    (hs : ∀ (o : OpFull) (kvs : List EtcdKv),
+      (∃ kvs', rangeKvsOk o (rangeSel s o) kvs' ∧ kvs = kvs'.map (txn.leaseZ (txn.fastKeysOnly o))) →
+      kvs.length ≤ N ∧ ∀ v ∈ kvs, v.key.length ≤ km ∧ v.value.length ≤ vm)
+    {ops : List TxnOp} {rs : List TxnOpResult}
+    (h : List.Forall₂ (fun op res => ∃ o, op = .get o ∧ ∃ n, res = .range (rangeSel s o) n) ops rs) :
+    ∀ (ps : List Loc) (cs : List EtcdPb.RespOpC),
+    txn.responseOpsIs (GF := GF) false ps ops rs ⊢ EtcdPb.respOpsRoC ps cs -∗
+      ⌜cs.length = ops.length ∧ (EtcdPb.respOpsUfNil cs → ∀ c ∈ cs, EtcdPb.respOpFlatIn km vm N c)⌝ := by
+  induction h with
+  | nil =>
+    intro ps cs
+    cases ps <;> cases cs
+    · iintro - -; ipureintro; simp
+    · simp only [EtcdPb.respOpsRoC]; iintro - H; iexfalso; iexact H
+    · iintro H; iunfold txn.responseOpsIs at H; iexfalso; iexact H
+    · iintro H; iunfold txn.responseOpsIs at H; iexfalso; iexact H
+  | cons hab t ih =>
+    obtain ⟨o, rfl, n, rfl⟩ := hab
+    intro ps cs
+    cases ps with
+    | nil => iintro H; iunfold txn.responseOpsIs at H; iexfalso; iexact H
+    | cons p ps =>
+      cases cs with
+      | nil => simp only [EtcdPb.respOpsRoC]; iintro - H; iexfalso; iexact H
+      | cons c cs =>
+        simp only [EtcdPb.respOpsRoC]
+        iintro #H ⟨#Hc1, #Hc2⟩
+        iunfold txn.responseOpsIs at H
+        icases H with ⟨#H1, #H2⟩
+        ihave %a := respOpRoC_get_flat km vm N o (rangeSel s o) n p c (hs o) $$ H1 Hc1
+        ihave %b := ih ps cs $$ H2 Hc2
+        ipureintro
+        refine ⟨by simp [b.1], fun hu c' hc' => ?_⟩
+        simp only [EtcdPb.respOpsUfNil] at hu
+        rcases List.mem_cons.1 hc' with rfl | hc'
+        · exact a hu.1
+        · exact b.2 hu.2 c' hc'
+
+/-- **A successful read-only `Txn`'s reply is at most `kvReplyMax w`** (the pin at `some w`; the handler's own
+checks: the transaction read-only, each branch at most `v3rpc.maxTxnOpsCap` operations, `maxTxnOpsOk`): any frozen
+content at the post's response (`txnRespRoC`, as the registered `send` holds it) has no unknown fields at its top
+level (the runtime cells, `txn.txnRespRt`) and its members' size is that of the frozen elements of the runtime cells
+(`respOpsFz_agree`), each a get's answer of the certified log's state, flat within the workload's bounds
+(`txn.respsRt`'s `respOpsUfNil`). The post is given back. -/
+theorem txnReadAnsM_replyLe (on : Bool) (E : apply.AEnv GF) (γr γq : ReadNames) (c : w64) (F : mvcc.Log)
+    (t : TxnModel) (Q : List EntryModel → IProp GF) (resp : Loc) (r : w64) (w : KVWl)
+    (hro : txn.txnReadonly t = true)
+    (hn : t.thenOps.length ≤ v3rpc.maxTxnOpsCap ∧ t.elseOps.length ≤ v3rpc.maxTxnOpsCap) :
+    ⊢ srvKVInvs E γr -∗ kvWlIs γr.kv (some w) -∗ v3rpc.txnReadAnsM on E γq c F t Q resp r ={⊤}=∗
+      v3rpc.txnReadAnsM on E γq c F t Q resp r ∗
+      □ ∀ cc : EtcdPb.TxnRespC, EtcdPb.txnRespRoC resp cc -∗ ⌜EtcdPb.txnRespSize cc ≤ kvReplyMax w⌝ := by
+  iintro #Hinvs #Hpin Hans
+  ihave #Hinvs0 := Hinvs
+  iunfold srvKVInvs at Hinvs0
+  icases Hinvs0 with ⟨-, -, -, -, %Hew, -⟩
+  have : ∀ l, Persistent (E.Nx l) := Hew.2.2.1.1
+  iunfold v3rpc.txnReadAnsM at Hans
+  icases Hans with ⟨%log, #Hlb, #Hnx, Hch, %Hwf, Hs1, Hs2, #Hres, #Hrt⟩
+  imod srvKVInvs_logIn E γr w log $$ Hinvs Hpin Hnx with %Hin
+  imodintro
+  isplitl [Hch Hs1 Hs2]
+  · iunfold v3rpc.txnReadAnsM
+    iexists log
+    iframe Hlb Hnx Hch Hs1 Hs2 Hres Hrt
+    ipureintro; exact Hwf
+  simp only [EtcdPb.txnRespRoC_eq]
+  iintro !> %cc #Hc
+  iunfold txn.txnResponseIs at Hres
+  icases Hres with ⟨-, Hf⟩
+  iunfold txn.txnRespFieldsIs at Hf
+  icases Hf with ⟨%h, -, -, -, -, Hrs⟩
+  iunfold txn.respsIs at Hrs
+  icases Hrs with ⟨%sl, %ps, #Hsl, #Hps, #Hops⟩
+  iunfold txn.txnRespRt at Hrt
+  icases Hrt with ⟨#Hpb0, %h0, #HH0, #Hpbh, #Hrst⟩
+  iunfold txn.respsRt at Hrst
+  icases Hrst with ⟨%sl', %ps', %cs, #Hsl', #Hps', #Hcs, %Hcu⟩
+  ihave %e1 := typedPointsto_agree_wand _ _ _ _ _ $$ Hsl Hsl'
+  subst e1
+  ihave %e2 := ownSlice_agree _ _ _ _ _ $$ Hps Hps'
+  subst e2
+  icases Hc with ⟨-, Hs', #Hpb, -⟩
+  iunfold EtcdPb.txnRespSubs at Hs'
+  icases Hs' with ⟨%ph, %s3, %ps3, #HH3, #Hoh, -, #HS3, #HL3, #Hcs3⟩
+  ihave %e3 := typedPointsto_agree_wand _ _ _ _ _ $$ HH3 HH0
+  subst e3
+  ihave %e4 := typedPointsto_agree_wand _ _ _ _ _ $$ HS3 Hsl
+  subst e4
+  ihave %e5 := ownSlice_agree _ _ _ _ _ $$ HL3 Hps
+  subst e5
+  ihave %hu := pbMsg_uf_agree _ resp _ _ $$ Hpb Hpb0
+  ihave %hh := optHdr_uf_nil ph cc.header $$ Hpbh Hoh
+  ihave #Fz1 := EtcdPb.respOpsRoC_fz ps3 cc.responses $$ Hcs3
+  ihave #Fz2 := EtcdPb.respOpsRoC_fz ps3 cs $$ Hcs
+  ihave %hsz := EtcdPb.respOpsFz_agree ps3 cc.responses cs $$ Fz1 Fz2
+  -- the run: every operation a get, answered at the certified log's state
+  have Hs := mvcc.stateAfter_in Hin
+  have Hsl := mvcc.stateAfter_length_le Hin
+  have hall : ∀ op ∈ t.branch (txn.srvRunTxn (W64 (log.length : Int)) (mvcc.stateAfter log) t).1,
+      txn.opIsGet op = true := by
+    intro op hop
+    unfold txn.txnReadonly at hro
+    rw [List.all_eq_true] at hro
+    apply hro
+    unfold TxnModel.branch at hop
+    split at hop
+    · exact List.mem_append_left _ hop
+    · exact List.mem_append_right _ hop
+  have hF : List.Forall₂ (fun op res => ∃ o, op = .get o ∧ ∃ n, res = .range (rangeSel (mvcc.stateAfter log) o) n)
+      (t.branch (txn.srvRunTxn (W64 (log.length : Int)) (mvcc.stateAfter log) t).1)
+      (txn.srvRunTxn (W64 (log.length : Int)) (mvcc.stateAfter log) t).2.2 :=
+    srvOps_gets_res (mvcc.stateAfter log) (W64 (log.length : Int)) (mvcc.stateAfter log) _ hall
+  have hsel : ∀ (o : OpFull) (kvs : List EtcdKv),
+      (∃ kvs', rangeKvsOk o (rangeSel (mvcc.stateAfter log) o) kvs' ∧
+        kvs = kvs'.map (txn.leaseZ (txn.fastKeysOnly o))) →
+      kvs.length ≤ w.keys.length ∧ ∀ v ∈ kvs, v.key.length ≤ w.keyMax ∧ v.value.length ≤ w.valMax := by
+    intro o kvs hk
+    obtain ⟨hl, hin⟩ := rangeKvsOk_in o _ kvs Hs hk
+    exact ⟨Nat.le_trans hl Hsl, fun v hv => ⟨w.length_le_keyMax (hin v hv).1, (hin v hv).2⟩⟩
+  ihave %hfl := respOpsRoC_gets_flat w.keyMax w.valMax w.keys.length (mvcc.stateAfter log) hsel hF ps3 cs
+    $$ Hops Hcs
+  ipureintro
+  have h1 := EtcdPb.optHdrSize_le cc.header hh
+  have h2 := EtcdPb.txnBoolSize_le cc.succeeded
+  have h3 := EtcdPb.respOpsSize_le_flat cs (hfl.2 Hcu)
+  have h4 : cs.length ≤ v3rpc.maxTxnOpsCap := by
+    rw [hfl.1]; unfold TxnModel.branch; split
+    · exact hn.1
+    · exact hn.2
+  have h5 := Nat.mul_le_mul_right (EtcdPb.msgLen (EtcdPb.respOpFlatMax w.keyMax w.valMax w.keys.length)) h4
+  have h6 := kvReplyMax_txn w
+  rw [EtcdPb.txnRespSize_eq, hu, List.length_nil, hsz]
+  unfold EtcdPb.hdrOptSize
+  omega
 
 end lemmas
 
