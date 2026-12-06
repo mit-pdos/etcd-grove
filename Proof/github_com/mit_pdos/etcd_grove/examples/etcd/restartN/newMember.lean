@@ -94,7 +94,7 @@ theorem newMember.wp_proof
   wp_auto
   iunfold etcdstart.memberBuilt at Hmb
   simp only [etcdstart.memberPeerServeRes, Bool.false_eq_true, ↓reduceIte]
-  icases Hmb with ⟨%γA, %ci, %TM, %E, %γrn, %b, %cfg, %γk, %τ, %HE, Hstk, #Hwb, Hsb, Hserve, Hsv, #Hoff,
+  icases Hmb with ⟨%γA, %ci, %TM, %E, %γrn, %b, %cfg, %γk, %τ, %γa, %HE, Hstk, #Hwb, Hsb, Hserve, Hsv, #Hoff,
     Hlgm, Hrc, #Hnm, Htokp, HServeR, #Hlr, Hkeep⟩
   -- the listener serves the peer address with the raft protocol
   imod (http.httpListenerAt_of_listener lis peerAddr (raftProto (netRh γn))) $$ Hlis Hpown with Hlis
@@ -136,7 +136,7 @@ theorem newMember.wp_proof
     $$ [Hstk Hsb Hserve Hsv Hlgm Hrc Htokp Hkeep Htok] as Hup
   · iframe Htok
     iunfold etcdstart.memberBuilt
-    iexists γA, ci, TM, E, γrn, b, cfg, γk, τ
+    iexists γA, ci, TM, E, γrn, b, cfg, γk, τ, γa
     simp only [etcdstart.memberPeerServeRes, ↓reduceIte]
     iframe; iframe #
     ipureintro; exact HE
@@ -182,7 +182,7 @@ theorem restartMember.wp_proof
   wp_auto
   iunfold etcdstart.memberBuiltR at Hmb
   simp only [etcdstart.memberPeerServeRes, Bool.false_eq_true, ↓reduceIte]
-  icases Hmb with ⟨%γA, %ci, %TM, %E, %γrn, %b, %cfg, %γk, %τ, %at₀, %A, %HE, Hstk, #Hwb, Hsb, Hserve,
+  icases Hmb with ⟨%γA, %ci, %TM, %E, %γrn, %b, %cfg, %γk, %τ, %at₀, %A, %γa, %HE, Hstk, #Hwb, Hsb, Hserve,
     Hsv, #Hoff, Hlgm, Hrc, #Hnm, Htokp, HServeR, Hrest⟩
   -- `m.sw.set(s.RaftHandler())`: the member owns its peer address (the directory's)
   have Hown : (netRh γn).owner peerAddr = id := by
@@ -199,7 +199,7 @@ theorem restartMember.wp_proof
     $$ [Hstk Hsb Hserve Hsv Hlgm Hrc Htokp Hrest Htok] as Hup
   · iframe Htok
     iunfold etcdstart.memberBuiltR
-    iexists γA, ci, TM, E, γrn, b, cfg, γk, τ, at₀, A
+    iexists γA, ci, TM, E, γrn, b, cfg, γk, τ, at₀, A, γa
     simp only [etcdstart.memberPeerServeRes, ↓reduceIte]
     iframe; iframe #
     ipureintro; exact HE
