@@ -95,7 +95,7 @@ theorem kv.Compact.wp_proof
     (wp_retry_Compact : retryKVClient.Compact.spec (GF := GF) (hG := hG))
     (wp_ContextError : ContextError.spec (GF := GF) (hG := hG)) :
     kv.Compact.spec (GF := GF) (hG := hG) := by
-  intro api γ dup ci cd rev Hr1 Hcmp
+  intro api γ dup ci cd rev Hr1
   iintro %Φ ⟨#Pc, Hlt, #Hkv, #Hctx, #Hce, #Hrv⟩ HΦ
   ihave #HctxO := ctxOk_outgoingC ci cd $$ Hctx
   iunfold metadata.outgoingCtxOkC at HctxO
@@ -108,7 +108,7 @@ theorem kv.Compact.wp_proof
   · iframe #
     iframe Hlt
     isplitl []
-    · iapply (kvRegsV_rpcCompact addrs γ Hcmp) $$ Hregs
+    · iapply (kvRegsV_rpcCompact addrs γ) $$ Hregs
     imodintro
     inext
     unfold attemptPre etcdCompactSpecV
@@ -116,7 +116,7 @@ theorem kv.Compact.wp_proof
     isplitr
     · imodintro; iintro %_; itrivial
     isplitr
-    · ipureintro; exact ⟨Hr1, rfl, Hcmp⟩
+    · ipureintro; exact ⟨Hr1, rfl⟩
     isplitr
     · iexact Hrv
     iintro %m

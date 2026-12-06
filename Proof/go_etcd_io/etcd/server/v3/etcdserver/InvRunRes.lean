@@ -36,6 +36,8 @@ public import Perennial.Proof.context
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v2stats.Defs
 public import Perennial.Ghost.Token
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.Defs
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ReqOn
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ReadOn
 
 @[expose] public section
 
@@ -297,16 +299,18 @@ instance compactorOk_persistent (c : GoInterface) : Persistent (compactorOk (GF 
   unfold compactorOk; infer_instance
 
 /-- **The compactor's run, once** (M2, S4; not persistent): what `start`'s `s.compactor.Run()`
-spends: nil, or (auth off) the compactor's contract with its run token `T` and how to make its run
-precondition `P` from the server's views, which `start` builds (`NewServer` makes the token, from
-`v3compactor.New`, and the wand: `P` is `v3compactor.runPre` of the server's `Rev` and `Compact`,
-whose contracts need the request and read views, `CompactEnv.lean`; the wand holds the rest, the
-reader slots the compactor's calls borrow). -/
+spends: nil, or the compactor's contract with its run token `T` and how to make its run
+precondition `P` from the server's views in the environment's auth mode, which `start` builds
+(`NewServer` makes the token, from `v3compactor.New`, and the wand: `P` is `v3compactor.runPre` of the
+server's `Rev` and `Compact`, whose contracts need the request and read views, `CompactEnv.lean`; the
+wand holds the rest, the reader slots the compactor's calls borrow). (The `cmp` removal's Stage B,
+2026-12-06: in either auth mode, `EtcdServer.Compact.spec`'s; until then auth off, `⌜E.authOn = false⌝`
+and the mode-off views.) -/
 def compactorRun (s : Loc) (E : apply.AEnv GF) (c : GoInterface) : IProp GF :=
-  iprop(⌜c = GoInterface.nil⌝ ∨ ⌜E.authOn = false⌝ ∗ ∃ (T P : IProp GF),
+  iprop(⌜c = GoInterface.nil⌝ ∨ ∃ (T P : IProp GF),
     v3compactor.compactorOk c T P ∗ T ∗
     (∀ ρ : ReqNames, isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-      isServerReq s E ρ ∗ isServerRead s E ρ.rd ∗ idCred ρ.ids 1 -∗ |={⊤}=> P))
+      isServerReqM E.authOn s E ρ ∗ isServerReadM E.authOn s E ρ.rd ∗ idCred ρ.ids 1 -∗ |={⊤}=> P))
 
 /-- The run's contract is the compactor's. -/
 theorem compactorRun_ok (s : Loc) (E : apply.AEnv GF) (c : GoInterface) :
@@ -314,7 +318,7 @@ theorem compactorRun_ok (s : Loc) (E : apply.AEnv GF) (c : GoInterface) :
   iintro H
   iunfold compactorRun at H
   iunfold compactorOk
-  icases H with (%H | ⟨-, %T, %P, #Hc, -, -⟩)
+  icases H with (%H | ⟨%T, %P, #Hc, -, -⟩)
   · ileft; ipureintro; exact H
   · iright; iexists T, P; iexact Hc
 

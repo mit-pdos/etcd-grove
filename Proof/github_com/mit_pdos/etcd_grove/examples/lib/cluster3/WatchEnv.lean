@@ -20,6 +20,7 @@ module
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.cluster3.Defs
 public import Proof.go_etcd_io.etcd.client.v3.WatchLawsHist
 public import Proof.go_etcd_io.etcd.client.v3.InvClientNewResult
+public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.OnceUpTo
 
 @[expose] public section
 
@@ -46,8 +47,9 @@ variable [v3rpc_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions
 /-- **A member's watch facts** (persistent): its read view at its apply environment, its watch
 server there, its names the history's (`memberOf`), its KV state variable the cluster's; and
 (R9, the `lean` merge) the laws of the server's watch facts (`srvWOf`, from `srvWOk`) and its watch
-condition (`srvOnce`: the store does not compact, `client.srvOnce_noCmp`, or no revision writes a
-key twice, a compacting cluster's workload's; until then mvcc's `watchNoDup`). -/
+condition (`srvOnce`: no revision writes a key twice, from the workload's plan, `memberOnce_of_plan`;
+until the `cmp` removal's Stage B also from a store that never compacts, `client.srvOnce_noCmp`;
+before R9 mvcc's `watchNoDup`). -/
 def memberWatch (γr : ReadNames) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
     (R : v3rpc.WSrv GF) : IProp GF :=
   iprop(isServerRead s E ρ.rd ∗ (∃ pw : Loc, v3rpc.isWatchServer pw R) ∗
@@ -57,6 +59,29 @@ def memberWatch (γr : ReadNames) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
 instance memberWatch_persistent (γr : ReadNames) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
     (R : v3rpc.WSrv GF) : Persistent (memberWatch γr s E ρ R) := by
   unfold memberWatch v3rpc.srvOnce; infer_instance
+
+/-- **A member's watch condition from the workload's plan** (the `cmp` removal's Stage B, in place
+of `client.srvOnce_noCmp`): a plan `Pw` under which no revision writes a key twice, read through
+`kvReadAu` of KV names whose state variable is the member's, gives the member's `srvOnce`
+(`etcdstart.srvOnce_of_plan` at the member's watch environment). -/
+theorem memberOnce_of_plan (R : v3rpc.WSrv GF) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames)
+    (hE : R.E = E) (hlog : γr.kv.log0 = [[], []]) (hrb : receiptBound GF ≤ 2 ^ 62)
+    (γ : KVNames) (hst : γ.st = γr.kv.st) (Pw : List (List mvcc.Change) → Prop)
+    (hP : ∀ ch, Pw ch → ∀ cs ∈ ch, (cs.map mvcc.Change.key).Nodup) :
+    isServerRead s E γr ∗ kvReadAu γ (fun σ => iprop(⌜Pw σ.changes⌝)) ⊢
+      v3rpc.srvOnce (etcdstart.srvWOf E γr false) := by
+  subst hE
+  iintro ⟨#Hrd, #Hau⟩
+  ihave #Hinvs := srvKVInvs_of_read s R.E γr $$ Hrd
+  ihave #Hkf : client.srvKVFacts
+      (client.srvWEnv R (etcdstart.srvWOf R.E γr false) γr go!"" [] null null go!"" null γr.kv) $$ []
+  · iapply client.srvKVFacts_of_off _ γr (kvSame_refl _) hlog hrb rfl rfl
+    iexact Hinvs
+  iapply (etcdstart.srvOnce_of_plan
+      (client.srvWEnv R (etcdstart.srvWOf R.E γr false) γr go!"" [] null null go!"" null γr.kv) γ hst Pw hP)
+  isplitl []
+  · iexact Hkf
+  iexact Hau
 
 /-- **A member's watch facts are its `watchMemberFacts`** at the history's model, at the member's
 server's watch facts. -/

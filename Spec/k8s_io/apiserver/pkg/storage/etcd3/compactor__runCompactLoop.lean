@@ -41,7 +41,7 @@ abbrev compactor.runCompactLoop.spec : Prop :=
     (c cl : Loc) (K : K8sEtcd GF) (γk : KVNames)
     (Seen : IProp GF) (recorded : w64 → IProp GF) [Persistent Seen] [∀ c, Persistent (recorded c)]
     (γc : CompactorNames) (sc : GoChan) (γs : ChanNames),
-  (∀ γ ∈ K.kvs, kvSame γ γk) → γk.cmp = true → γk.cret = 0 →
+  (∀ γ ∈ K.kvs, kvSame γ γk) → γk.cret = 0 →
   {{ isPkgInit (PROP := IProp GF) pkg_id.k8s_io.apiserver.pkg.storage.etcd3 ∗ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ (compactorCore c cl γk recorded γc ∗ compactorChanOk c sc γs ∗
       k8sClient K cl ∗
       clientKvOk cl γk ∗

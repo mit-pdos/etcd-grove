@@ -125,8 +125,8 @@ theorem cell_holds (hlaw : lessor_keys_of_read_stmt (GF := GF)) (s : Loc) (E : a
   have hkept : leaseKeptIn σ (F.length - 1) id k := by
     rw [← kvStateOf_rev F (lt := lt)]
     rcases hk with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
-    · rw [← hz]; exact keptZ_of_cell HF0.1 HS Hpp.2 Hvv.2 (by omega)
-    · rw [← hu]; exact keptA_of_cell HF0.1 HS Hpp.2 Hvv.2 (by omega) Hd0
+    · rw [← hz]; exact keptZ_of_cell HF0.1 HS.1 Hpp.2 Hvv.2 (by omega)
+    · rw [← hu]; exact keptA_of_cell HF0.1 HS.1 Hpp.2 Hvv.2 (by omega) Hd0
   imod Hclose $$ [Hσ Hids Hp Hg Hd Hv Hal] with -
   · inext
     iexists σ, ids, ps, gs, d
