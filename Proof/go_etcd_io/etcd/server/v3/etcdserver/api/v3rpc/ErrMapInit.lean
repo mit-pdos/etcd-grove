@@ -53,9 +53,13 @@ abbrev v3rpc.errMapInv (mref : Loc) (M : GMap GoInterface GoInterface) (kf kc ka
     (□ ∀ (k v : GoInterface), ⌜M !! k = some v⌝ →
       (∃ mv : GoString, go_etcd_io.etcd.cache.v3.descIs v mv ∗
         ⌜(mv = go_etcd_io.etcd.cache.v3.futureRevDesc → k = kf) ∧
-          (mv = go_etcd_io.etcd.cache.v3.compactedDesc → k = kc)⌝) ∗
+          (mv = go_etcd_io.etcd.cache.v3.compactedDesc → k = kc)⌝ ∗
+        ⌜mv ≠ go_etcd_io.etcd.cache.v3.dupKeyDesc ∧ mv ≠ go_etcd_io.etcd.cache.v3.tooManyOpsDesc⌝ ∗
+        (⌜mv = go_etcd_io.etcd.cache.v3.keyNotFoundDesc⌝ → globalAddr go_etcd_io.etcd.server.v3.etcdserver.errors.ErrKeyNotFound ↦□ k)) ∗
       (∃ mk : GoString, go_etcd_io.etcd.cache.v3.descIs k mk ∗
-        ⌜mk ≠ go_etcd_io.etcd.cache.v3.futureRevDesc ∧ mk ≠ go_etcd_io.etcd.cache.v3.compactedDesc⌝)) ∗
+        ⌜mk ≠ go_etcd_io.etcd.cache.v3.futureRevDesc ∧ mk ≠ go_etcd_io.etcd.cache.v3.compactedDesc⌝ ∗
+        ⌜mk ≠ go_etcd_io.etcd.cache.v3.dupKeyDesc ∧ mk ≠ go_etcd_io.etcd.cache.v3.tooManyOpsDesc⌝ ∗
+        (⌜mk = go_etcd_io.etcd.cache.v3.keyNotFoundDesc⌝ → globalAddr go_etcd_io.etcd.server.v3.etcdserver.errors.ErrKeyNotFound ↦□ k))) ∗
     (□ ∀ (k v : GoInterface), ⌜M !! k = some v⌝ →
       ∃ mv : GoString, go_etcd_io.etcd.cache.v3.descIs v mv ∗
         (⌜mv ∉ go_etcd_io.etcd.cache.v3.refusalDescs⌝ ∨
@@ -104,7 +108,9 @@ theorem v3rpc.wp_errMap_make (kf kc ka : GoInterface) :
 attribute [local instance 1100] v3rpc.errKeys in
 /-- **Inserting an entry of the literal**: the value `e` of the variable `X`, a key `k` with a
 description `mk` neither read error's, mapped to an error grpc's `status` accepts with a
-description `mv` that is a read error's only for that read error's own key. -/
+description `mv` that is a read error's only for that read error's own key; (kvscw, #84) neither
+description a duplicate-key or too-many-ops one, and the key-not-found one only for
+`errors.ErrKeyNotFound`. -/
 theorem v3rpc.wp_errMapInsert [bc_sem : _root_.Perennial.golang_org.x.crypto.bcrypt.Assumptions]
     [ctx_sem : _root_.Perennial.context.Assumptions]
     [impl_sem : google_golang_org.protobuf.internal.impl.Assumptions]
@@ -115,6 +121,10 @@ theorem v3rpc.wp_errMapInsert [bc_sem : _root_.Perennial.golang_org.x.crypto.bcr
     (hmk : mk ≠ go_etcd_io.etcd.cache.v3.futureRevDesc ∧ mk ≠ go_etcd_io.etcd.cache.v3.compactedDesc)
     (hmv : (mv = go_etcd_io.etcd.cache.v3.futureRevDesc → k = kf) ∧
       (mv = go_etcd_io.etcd.cache.v3.compactedDesc → k = kc))
+    (hmk2 : mk ≠ go_etcd_io.etcd.cache.v3.dupKeyDesc ∧ mk ≠ go_etcd_io.etcd.cache.v3.tooManyOpsDesc)
+    (hmv2 : mv ≠ go_etcd_io.etcd.cache.v3.dupKeyDesc ∧ mv ≠ go_etcd_io.etcd.cache.v3.tooManyOpsDesc)
+    (hkk : mk = go_etcd_io.etcd.cache.v3.keyNotFoundDesc → X = go_etcd_io.etcd.server.v3.etcdserver.errors.ErrKeyNotFound)
+    (hkv : mv = go_etcd_io.etcd.cache.v3.keyNotFoundDesc → X = go_etcd_io.etcd.server.v3.etcdserver.errors.ErrKeyNotFound)
     (hmkA : mk ≠ go_etcd_io.etcd.cache.v3.authNotEnabledDesc)
     (hmvA : mv = go_etcd_io.etcd.cache.v3.authNotEnabledDesc → k = ka)
     (hr : mv ∉ go_etcd_io.etcd.cache.v3.refusalDescs ∨
@@ -147,8 +157,14 @@ theorem v3rpc.wp_errMapInsert [bc_sem : _root_.Perennial.golang_org.x.crypto.bcr
   · iintro !> %k' %v' %h
     rcases v3rpc.lookup_insert_some h with ⟨rfl, rfl⟩ | h
     · isplitl
-      · iexists mv; iframe Hdv; ipureintro; exact hmv
-      · iexists mk; iframe Hdk; ipureintro; exact hmk
+      · iexists mv; iframe Hdv
+        isplitr; · ipureintro; exact hmv
+        isplitr; · ipureintro; exact hmv2
+        iintro %h; rw [← hkv h]; iexact HX
+      · iexists mk; iframe Hdk
+        isplitr; · ipureintro; exact hmk
+        isplitr; · ipureintro; exact hmk2
+        iintro %h; rw [← hkk h]; iexact HX
     · iapply HO; ipureintro; exact h
   isplitr
   · iintro !> %k' %v' %h

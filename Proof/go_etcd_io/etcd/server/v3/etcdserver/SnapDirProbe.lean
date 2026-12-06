@@ -64,7 +64,8 @@ theorem fileutil.IsDirWriteable.wp_snapPin
   (try wp_auto)
   wp_apply wp_string_to_bytes ([] : GoString) as %sl ⟨Hsl, -⟩
   (try wp_auto)
-  wp_apply os.WriteFile.wp_snapTouch wp_Close sd sl (DFrac.own 1) _ γd img Rm J h R (DFrac.own q) qc
+  wp_apply os.WriteFile.wp_snapTouch wp_Close sd sl (DFrac.own 1) (W32 384) γd img Rm J h R (DFrac.own q) qc
+      (by decide)
     $$ [Hp Hperm Hpin Hto Hsl] as %err ⟨-, Hp, Hperm, %hc, Hpin, #Hlbc, Hto, %hok⟩
   · iframe; (repeat' isplitl []) <;> iassumption
   cases err with

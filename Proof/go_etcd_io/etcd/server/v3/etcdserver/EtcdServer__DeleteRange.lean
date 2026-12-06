@@ -223,8 +223,9 @@ theorem EtcdServer.DeleteRange.wp_proof
         isplitr
         · ipureintro; exact ⟨rfl, Hne⟩
         iframe HaE
-        icases Hfail with (⟨%hm, %rq', %Hwire, Herr⟩ | Hdep)
-        · ileft; iexists hm, rq'; iframe Herr
+        icases Hfail with (⟨%hm, %rq', %Hwire, Herr⟩ | ⟨-, Hdep⟩)
+        · ihave Herr := appliedErr_of_M _ _ _ _ _ _ $$ Herr
+          ileft; iexists hm, rq'; iframe Herr
           isplitr
           · ipureintro; exact Hwire
           iunfold hdrBoundM; ipureintro; trivial
@@ -317,7 +318,7 @@ theorem EtcdServer.DeleteRange.wp_proof
         isplitr
         · ipureintro; exact ⟨rfl, Hne⟩
         iframe HaE
-        icases Hfail with (⟨%hm, %rq', %Hwire, Herr, #Hhb⟩ | Hdep)
+        icases Hfail with (⟨%hm, %rq', %Hwire, Herr, #Hhb⟩ | ⟨-, Hdep⟩)
         · ihave Herr := appliedErr_of_M _ _ _ _ _ _ $$ Herr
           ileft; iexists hm, rq'; iframe Herr
           isplitr
