@@ -1584,22 +1584,43 @@ end slotsG
 
 section start
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
-variable [sem : go.Semantics]
-variable [package_sem : github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Assumptions]
+variable {GF : BundledGFunctors} [Gg : GooseGlobalGS HasLC.hasLC GF]
+
+attribute [local instance] GooseGlobalGS.gooseInvGS
 
 /-! ### The start -/
 
+/-- `sysOut` at the global ghost state (the store as a machine's boot share sees it, `kvRG`: the same
+`sysState` as `cacheR`'s). -/
+theorem sysOutG (γkm : client.KMNames) (st : GSt) (l : List (List mvcc.Change)) :
+    (kvRG (GF := GF) cacheG (kvSysT γkm.kv (cacheT γkm.ch)) kvEop).sysState st ∗ monoListLbOwn γkm.ch l ⊢
+      ∃ σ : KVState, etcdKV γkm.kv σ ∗ monoListAuthOwn γkm.ch 1 σ.changes ∗
+        ⌜gstOf σ = st ∧ kvGood (gstOf σ) ∧ ChangesPut σ ∧ BootForm σ ∧ σ.rev < 2 ^ 63 ∧
+          l <+: σ.changes⌝ := by
+  show iprop(kvSysT γkm.kv (cacheT γkm.ch) st ∗ ⌜kvGood st⌝) ∗ _ ⊢ _
+  iintro ⟨⟨Hs, %Hg⟩, #Hl⟩
+  iunfold kvSysT at Hs
+  icases Hs with ⟨%σ, Hσ, HT, %Hst⟩
+  iunfold cacheT at HT
+  icases HT with ⟨Hch, %Hf⟩
+  ihave %Hp := mono_list_auth_lb_valid γkm.ch 1 σ.changes l $$ Hch Hl
+  iexists σ
+  iframe Hσ Hch
+  ipureintro
+  subst Hst
+  exact ⟨rfl, Hg, Hf.1, Hf.2.1, Hf.2.2, Hp.2⟩
+
 /-- **The invariant at the workload's start** (see the file header): from the far side's state at the
 model's start (with a lower bound of the boot's changes) and the slots `L`, the invariant, lintest's
-`libState` at the model's start, the slots' invariant and their tokens. -/
+`libState` at the model's start, the slots' invariant and their tokens. At the global ghost state (the
+workload's boot share is allocated there, `etcd_dist.cache_start`). -/
 theorem pendH_alloc (γkm : client.KMNames) (L : List (Nat × Nat)) (hL : L.Nodup) :
-    ⊢ (cacheR (GF := GF) γkm).sysState kvB.init -∗
+    ⊢ (kvRG (GF := GF) cacheG (kvSysT γkm.kv (cacheT γkm.ch)) kvEop).sysState kvB.init -∗
       monoListLbOwn γkm.ch ([[]] : List (List mvcc.Change)) ={⊤}=∗
       ∃ γ : PendHNames, pendCtxH γkm γ ∗ pendLibH γ tSeq.init ∗ slotsCtx γ L ∗
         [∗list] k ∈ L, slotTok γ k.1 k.2 := by
   iintro Hs #Hlb
-  icases sysOut γkm _ _ $$ [Hs] with ⟨%σ0, Hσ, Hch, %Hf⟩
+  icases sysOutG γkm _ _ $$ [Hs] with ⟨%σ0, Hσ, Hch, %Hf⟩
   · iframe Hs Hlb
   obtain ⟨habs, hk, hcg, hb, hr, hpre⟩ := Hf
   have hrev : σ0.rev = 1 := by
