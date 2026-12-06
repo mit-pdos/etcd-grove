@@ -56,6 +56,15 @@ theorem v3compactor.bootCfg_periodic (ret : w64) (cmp : Bool) (cret : Nat)
     v3compactor.bootCfg go!"periodic" ret cmp cret :=
   Or.inr (Or.inr ⟨rfl, hr, hc⟩)
 
+/-- At a cluster retention of `0` the slot holds whenever it holds at some retention (the token provider's
+deployments, which compact nothing but the compactor's own: `etcd/dist`'s `cmpOf`). -/
+theorem v3compactor.bootCfg_cret0 {mode : GoString} {ret : w64} {cmp : Bool} {cret : Nat} (cmp' : Bool)
+    (h : v3compactor.bootCfg mode ret cmp cret) : v3compactor.bootCfg mode ret cmp' 0 := by
+  rcases h with h | ⟨hm, hp, -⟩ | ⟨hm, hp, -⟩
+  · exact Or.inl h
+  · exact Or.inr (Or.inl ⟨hm, hp, by simp only [Nat.cast_zero]; omega⟩)
+  · exact Or.inr (Or.inr ⟨hm, hp, rfl⟩)
+
 /-- **What `NewServer` takes from the slot where it builds a compactor** (`ret ≠ 0`):
 `v3compactor.New`'s premise with its error arm refuted (a known mode), and the
 mode's permit against the cluster's retention (`compactableOk_server_mode`'s premise). -/

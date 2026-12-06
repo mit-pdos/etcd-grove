@@ -177,7 +177,7 @@ theorem wp_cliCompact (wp_Compact : kv.Compact.spec (GF := GF) (hG := hG)) [π :
   rw [go_etcd_io.etcd.client.v3.Client.TypeAssumptions.ptr_Compact_unfold.method_unfold]
   wp_pures
   wp_auto
-  wp_apply (wp_Compact api Γ.kv false ci cd rev hrev hcmp) $$ [Hlt] as %resp %err ⟨Hlt, -⟩
+  wp_apply (wp_Compact api Γ.kv false ci cd rev hrev) $$ [Hlt] as %resp %err ⟨Hlt, -⟩
   · (try iframe Hlt)
     iframe #
   iapply HΦ

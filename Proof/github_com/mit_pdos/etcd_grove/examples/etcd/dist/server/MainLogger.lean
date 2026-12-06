@@ -296,7 +296,7 @@ theorem MainLogger.wp_proof
           (show mvcc.batchLimitOk (W64 0) from ⟨by simp, by simp [mvcc.rangeLimitMax]⟩)
           (show v3rpc.etcdMaxRequestBytesOk (uint.nat (W64 1572864)) by
             simp [v3rpc.etcdMaxRequestBytesOk, v3rpc.etcdMaxRecvMsgSize, v3rpc.grpcOverheadBytes])
-          v3rpc.maxTxnOpsOk_default Hcmpcfg (fun _ => trivial) hcmp0 hNx Htb Hrb48 HrbN
+          v3rpc.maxTxnOpsOk_default Hcmpcfg hcmp0 hNx Htb Hrb48 HrbN
           hblen' hpfx hΦs ⟨fgp, Hfgp, rfl⟩ Hdok (peerURLsDir_httpURL _ idm m.peer Hdok Hdir)
           (etcdURLsFit_httpURL m.peer Hpf) (etcdURLsFit_httpURL m.client Hcf)
           (raftNode.bootCfg_of _ rfl) Hbc'
@@ -551,7 +551,7 @@ theorem MainLogger.wp_proof
         (show mvcc.batchLimitOk (W64 0) from ⟨by simp, by simp [mvcc.rangeLimitMax]⟩)
         (show v3rpc.etcdMaxRequestBytesOk (uint.nat (W64 1572864)) by
           simp [v3rpc.etcdMaxRequestBytesOk, v3rpc.etcdMaxRecvMsgSize, v3rpc.grpcOverheadBytes])
-        v3rpc.maxTxnOpsOk_default Hcmpcfg (by simp) hcmp0 hNx Htb Hrb48 HrbN
+        v3rpc.maxTxnOpsOk_default Hcmpcfg hcmp0 hNx Htb Hrb48 HrbN
         hblen' hpfx hΦs ⟨fgp, Hfgp, rfl⟩ Hdok (peerURLsDir_httpURL _ idm m.peer Hdok Hdir)
         (etcdURLsFit_httpURL m.peer Hpf) (etcdURLsFit_httpURL m.client Hcf)
         (raftNode.bootCfg_of _ rfl) Hbc'
