@@ -33,35 +33,20 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 theorem srvImageM_meta (on : Bool) (γ : SrvRaft) (j : w64) (D : backend.Data) :
     srvImageM (GF := GF) γ j D ⊢
       ⌜metaIs D (j, metaTermOf D)⌝ ∗ (⌜j = W64 0⌝ ∨ □ srvCIPair γ.cl j (metaTermOf D)) := by
-  cases on
-  · simp only [srvImageM]
-    unfold srvImage dbImage
-    iintro ⟨⟨%γk, -, %A, %u, -, %hp, -⟩, #Hp⟩
-    have hI := hp.2.1
-    unfold imageRestAt at hI
-    obtain ⟨hci, ⟨t, ht⟩, -⟩ := hI
-    have hm : metaIs D (j, t) := ⟨hci, ht⟩
-    isplitr
-    · ipureintro
-      rw [metaTermOf_of_metaIs hm]
-      exact hm
-    icases Hp with (%h | #h)
-    · ileft; ipureintro; exact h
-    · iright; imodintro; iexact h
-  · simp only [srvImageM]
-    unfold srvImageOn dbImageOn
-    iintro ⟨⟨%γk, -, %A, %u, -, %hp, -⟩, #Hp⟩
-    have hI := hp.2.1
-    unfold imageRestAtOn at hI
-    obtain ⟨hci, ⟨t, ht⟩, -⟩ := hI
-    have hm : metaIs D (j, t) := ⟨hci, ht⟩
-    isplitr
-    · ipureintro
-      rw [metaTermOf_of_metaIs hm]
-      exact hm
-    icases Hp with (%h | #h)
-    · ileft; ipureintro; exact h
-    · iright; imodintro; iexact h
+  simp only [srvImageM]
+  unfold srvImageOn dbImageOn
+  iintro ⟨⟨%γk, -, %A, %u, -, %hp, -⟩, #Hp⟩
+  have hI := hp.2.1
+  unfold imageRestAtOn at hI
+  obtain ⟨hci, ⟨t, ht⟩, -⟩ := hI
+  have hm : metaIs D (j, t) := ⟨hci, ht⟩
+  isplitr
+  · ipureintro
+    rw [metaTermOf_of_metaIs hm]
+    exact hm
+  icases Hp with (%h | #h)
+  · ileft; ipureintro; exact h
+  · iright; imodintro; iexact h
 
 /-- **The revival's take from the crash contract's snapshot directory** (`bootstrapBackend.specRestartAt`'s take, at
 the token `snapSaved γd`): the directory's bare handle (F1 option 2) at the member's images and removal counter `γm`, and the counter's

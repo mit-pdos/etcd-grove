@@ -134,10 +134,10 @@ theorem appliedTableM_ids_granted (on : Bool) (γr : ReadNames) (hpre : γr.raft
 on) keeps every lease of the applied table in the snapshot's. -/
 theorem appliedTableM_mono_mem (on : Bool) (γr : ReadNames) {A A' : List EntryModel}
     (hpre : A <+: A')
-    (hpl : if on then plainLogOn .mono A' else plainLogM .mono A') :
+    (hpl : plainLogOn .mono A') :
     ∀ p ∈ appliedTableM γr A, p ∈ appliedTableM γr A' := by
   obtain ⟨B, rfl⟩ := hpre
-  have hpl' : plainLogOn .mono (A ++ B) := by simpa using hpl
+  have hpl' : plainLogOn .mono (A ++ B) := hpl
   intro p hp
   rw [appliedTableM_true_append]
   rw [appliedTableM_true] at hp
@@ -145,7 +145,7 @@ theorem appliedTableM_mono_mem (on : Bool) (γr : ReadNames) {A A' : List EntryM
 
 theorem appliedTableM_mono_sub (on : Bool) (γr : ReadNames) {A A' : List EntryModel}
     (hpre : A <+: A')
-    (hpl : if on then plainLogOn .mono A' else plainLogM .mono A') :
+    (hpl : plainLogOn .mono A') :
     ∀ id ∈ (appliedTableM γr A).ids, id ∈ (appliedTableM γr A').ids := by
   intro id h
   obtain ⟨p, hp, rfl⟩ := List.mem_map.1 h

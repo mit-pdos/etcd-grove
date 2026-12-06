@@ -198,7 +198,7 @@ theorem kv_entry_claim_on (γ : ServerRaftNames) (γk : KVNames)
   · inext; iexists L; iframe HL Hσ Hh Hw HG; ipureintro; exact Hok
   imodintro
   ipureintro
-  obtain ⟨-, -, -, hc0, -, -, -, -, -, hcl⟩ := Hok
+  obtain ⟨-, -, -, hc0, -, -, -, -, hcl, -⟩ := Hok
   exact cmpEntryOk_transfer γ γk A L m HBi Hp.1 Hp.2.1 Hp.2.2 hc0 hcl
 
 /-- **A revision of the auth-on KV model of a committed prefix is reached** (N3 3a-ii;
