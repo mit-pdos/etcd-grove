@@ -82,7 +82,7 @@ with the update's carrier `A` (U11i: the caller's resource that gives the update
 def cpPost (K : BC) (C C' : CommitSt) (fl : FLPg) (b : Loc) (l : Nat)
     (v : View) (wl : Bool) (S : List Nat) (bs : Nat → List w8) (Fb : GMap Nat (List w8))
     (Dn : Data) (Q : Nat → IProp GF) (A : IProp GF) (j : Nat) : IProp GF :=
-  iprop((⌜j = 4096⌝ ∗ cpRes K C' fl b l v (C.txid + 1) true wl Dn ∗ receipt 1 ∗ Q (C.txid + 1)) ∨
+  iprop((⌜j = 4096⌝ ∗ cpRes K C' fl b l v (C.txid + 1) true wl Dn ∗ ⧖ (C.txid + 1) ∗ Q (C.txid + 1)) ∨
     (⌜j = 0⌝ ∗ cpRes K C fl b l v (C.txid + 1) false wl (treeData C) ∗
       slotsOwn (some (b, l)) K.p S bs ∗
       fbTok K.B C fl ((some v, some (C.txid + 1), false, wl) : WSt) Fb ∗ A))
@@ -464,6 +464,7 @@ theorem commitStep_commit (K : BC) (N' : Namespace) (C : CommitSt) (fl : FLPg) (
     iunfold cpRes
     rw [htx']
     iframe
+    try iexact Hrc1
 
 
 end step

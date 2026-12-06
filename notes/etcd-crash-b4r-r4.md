@@ -253,6 +253,8 @@ at `539aa9d7ae` (b4r-r5, imgrow7's B3, one-spec-m0), clean).**
   `specAtM` at `spec`'s/`specT`'s arguments, proved by `wp_proofM`/`wp_proofTM` (`wp_proofAtM` at
   `specFilesAt_R`/`_T`); no existing statement changed. Link: `etcdserver_recoverSnapshot+M`/`+TM` replace the plain and
   `+T` entries (`wp_recoverSnapshotM`, `wp_recoverSnapshotTM`; `wp_recoverSnapshot`/`T` were used by nothing else).
+  Then folded (the mode check counts `specM`/`wp_proofM` as twins): the old `spec`/`specT`/`wp_proof`/`wp_proofT`
+  deleted and the M names renamed to them; the Link's entries are the plain and `+T` ones again.
 - **Done (task 4): the dedup.** `bootstrapBackend.wp_proofRestartAt` is now `specRestartAt_of_M (wp_proofRestartAtM …)`,
   its hypothesis `recoverSnapshot.specAtM` (its 1100-line copy deleted); `bootstrapBackend.wp_proof` takes
   `recoverSnapshot.specM`, `wp_proofRestartT` takes `specTM`. So `wp_proofRestartAtM` is linked (through both).

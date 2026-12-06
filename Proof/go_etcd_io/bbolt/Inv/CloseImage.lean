@@ -116,7 +116,7 @@ private theorem mem_pendSlots_iff' (fl : FLPg) (s : Nat) :
 store's pages its bytes, the synced freelist page the writer side's `W` slots' and reloadable
 (`flCurOK`), the idle store's tree slots not pending and its pending slots below the mark. -/
 theorem closeBytes_fileOK (C : CommitSt) (fl : FLPg) (bs wb : Nat → List w8) (n : Nat)
-    (hmeta : C.metaOk) (htree : treeOK C) (htx1 : 1 ≤ C.txid) (htx2 : C.txid < 2 ^ 62)
+    (hmeta : C.metaOk) (htree : treeOK C) (htx1 : 1 ≤ C.txid) (htx2 : C.txid < 2 ^ 63)
     (hn : C.hwm ≤ n) (hpb : pagesFromBytes bs C.pages)
     (hbs : ∀ s ∈ slotsOf C fl, 2 ≤ s ∧ (bs s).length = 4096)
     (hwb : ∀ s, 2 ≤ s → s < n → s ∉ slotsOf C fl → (wb s).length = 4096)

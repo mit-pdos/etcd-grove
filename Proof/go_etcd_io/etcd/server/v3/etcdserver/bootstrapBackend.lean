@@ -1350,8 +1350,8 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
 /-- (bootstrap restart S6, 2026-12-03, the fold of P1; B4-R R6, 2026-12-06: derived) **`bootstrapBackend`'s restart
 arm at every files form** (`bootstrapBackend.specRestartAt nt Fw Ph Tk`), over `recoverSnapshot.specAtM nt Fw Ph Tk`:
 `wp_proofRestartAtM`'s plain instance (`specRestartAt_of_M`). Its instances: `bootstrapBackend.spec`'s restart arm
-(`wp_proof`, at the files not torn, over `recoverSnapshot.specM`) and `bootstrapBackend.wp_proofRestartT` (the crash
-contract's files, maybe torn, over `recoverSnapshot.specTM`). -/
+(`wp_proof`, at the files not torn, over `recoverSnapshot.spec`) and `bootstrapBackend.wp_proofRestartT` (the crash
+contract's files, maybe torn, over `recoverSnapshot.specT`). -/
 theorem bootstrapBackend.wp_proofRestartAt (nt : Bool)
     (Fw : WalA GF → w64 → w64 → StorContents → WalHist → IProp GF) (Ph : GoString → IProp GF)
     (Tk : w64 → IProp GF)
@@ -1414,7 +1414,7 @@ theorem bootstrapBackend.wp_proof
     (hWA : mvcc.api.mvccW_alloc.law (GF := GF))
     (hMS : bootstrapBackend.metaSnap.law (GF := GF))
     (hExH : bootstrapBackend.existHolds.law (GF := GF) (hG := hG))
-    (hRS : recoverSnapshot.specM (GF := GF) (hG := hG))
+    (hRS : recoverSnapshot.spec (GF := GF) (hG := hG))
     (hSize : backend.backend.Size.spec (GF := GF) (hG := hG))
     (hSIU : backend.backend.SizeInUse.spec (GF := GF) (hG := hG))
     (hHB : go_humanize.Bytes.spec (GF := GF) (hG := hG))
@@ -1678,7 +1678,7 @@ theorem bootstrapBackend.wp_proof
 
 
 /-- (bootstrap restart S6, 2026-12-03, P1) **`bootstrapBackend`'s restart arm on the crash contract's files, maybe torn**
-(`bootstrapBackend.specRestartT`): `wp_proofRestartAt`'s instance over `recoverSnapshot.specTM`. -/
+(`bootstrapBackend.specRestartT`): `wp_proofRestartAt`'s instance over `recoverSnapshot.specT`. -/
 theorem bootstrapBackend.wp_proofRestartT
     (hBP : config.ServerConfig.BackendPath.spec (GF := GF) (hG := hG))
     (hExF : bootstrapBackend.existFree.law (GF := GF) (hG := hG))
@@ -1701,7 +1701,7 @@ theorem bootstrapBackend.wp_proofRestartT
     (hWA : mvcc.api.mvccW_alloc.law (GF := GF))
     (hMS : bootstrapBackend.metaSnap.law (GF := GF))
     (hExH : bootstrapBackend.existHolds.law (GF := GF) (hG := hG))
-    (hRS : recoverSnapshot.specTM (GF := GF) (hG := hG))
+    (hRS : recoverSnapshot.specT (GF := GF) (hG := hG))
     (hSize : backend.backend.Size.spec (GF := GF) (hG := hG))
     (hSIU : backend.backend.SizeInUse.spec (GF := GF) (hG := hG))
     (hHB : go_humanize.Bytes.spec (GF := GF) (hG := hG))

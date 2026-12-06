@@ -46,16 +46,16 @@ failed `Begin` with `%v`; and (maintainer 12, item 6) `tx = nil` on an error (`b
 abbrev DB.Begin_err.spec : Prop :=
   ∀ (nc : Bool) (db : Loc) (γ : BoltName) (w : Bool) (Q : Data × Nat → IProp GF),
   {{ isBolt (GF := GF) db γ ∗
-      (if w then emp else iprop(threadTok ∗
+      (if w then emp else iprop(levelTok γ.lvl ∗
         ncAUd nc (fun Q' => iprop(AU <{ ∃∃ (q : Qp) (D : Data) (ν : Nat), boltStateV γ q D ν }> @ ⊤ \ ↑γ.ns, ∅
           <{ boltStateV γ q D ν, COMM Q' (D, ν) }>)) Q)) }}
     (App (Val (db @!! go.GoType.PointerType DB.ty @!! go!"Begin")) (Val #w))
   {{ (tx : Loc) (err : GoInterface), RET (PairV #tx #err);
       (⌜err = GoInterface.nil⌝ ∗ txDB tx γ db ∗ ∃ D : Data,
         (if w then boltTx tx γ 1 (TxView.wr D)
-         else iprop(boltTx tx γ 1 (TxView.ro D) ∗ ∃ ν, Q (D, ν) ∗ syncedB (bnsOf γ.gs) ν))) ∨
+         else iprop(boltTx tx γ 1 (TxView.ro D) ∗ ∃ ν, Q (D, ν) ∗ syncedB (bnsOf γ.gs γ.lvl) ν))) ∨
       (⌜err ≠ GoInterface.nil ∧ tx = null⌝ ∗ fmtErrorOk err ∗
-        (if w then emp else iprop(threadTok ∗
+        (if w then emp else iprop(levelTok γ.lvl ∗
           ncAUd nc (fun Q' => iprop(AU <{ ∃∃ (q : Qp) (D : Data) (ν : Nat), boltStateV γ q D ν }> @ ⊤ \ ↑γ.ns, ∅
             <{ boltStateV γ q D ν, COMM Q' (D, ν) }>)) Q))) }}
 
@@ -161,11 +161,11 @@ theorem DB.Begin_err.wp_proof (wp_beginTx : DB.beginTx.spec (GF := GF) (hG := hG
     DB.Begin_err.spec (GF := GF) (hG := hG) := by
   intro nc db γ w Q
   wp_start as ⟨#Hdb, Hpre⟩
-  ihave #Hdb' : isBoltDef (bnsOf γ.gs) γ.ns db $$ []
+  ihave #Hdb' : isBoltDef (bnsOf γ.gs γ.lvl) γ.ns db $$ []
   · unfold isBolt; iexact Hdb
   unfold isBoltDef
   icases Hdb' with ⟨%p, %sp, %t0, #HbP⟩
-  ihave #Hcore' : isBoltCoreP (bnsOf γ.gs) γ.ns db p sp t0 $$ []
+  ihave #Hcore' : isBoltCoreP (bnsOf γ.gs γ.lvl) γ.ns db p sp t0 $$ []
   · unfold isBoltP; icases HbP with ⟨$, -⟩
   unfold isBoltCoreP
   icases Hcore' with ⟨#Hdbl, #Ht0, %Ht0, #Hpkg, #Hos, #Hfix, -⟩
@@ -183,7 +183,7 @@ theorem DB.Begin_err.wp_proof (wp_beginTx : DB.beginTx.spec (GF := GF) (hG := hG
   wp_bind (App (Val (GoInstruction (Convert go.untypedBool go.bool))) _)
   wp_apply wp_logger_ne_discard lg Hlgty $$ [] as %bl -
   · iframe #; unfold dbLogger; iexact Hlgok
-  ihave #HK : BC.full (GF := GF) ⟨bnsOf γ.gs, γ.ns, db, p, sp, t0⟩ $$ []
+  ihave #HK : BC.full (GF := GF) ⟨bnsOf γ.gs γ.lvl, γ.ns, db, p, sp, t0⟩ $$ []
   · unfold BC.full; iexact HbP
   ihave #Hep : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt.errors $$ []
   · iPkgInit
@@ -195,7 +195,7 @@ theorem DB.Begin_err.wp_proof (wp_beginTx : DB.beginTx.spec (GF := GF) (hG := hG
     · simp only [Bool.false_eq_true, ↓reduceIte]
       icases Hpre with ⟨Htt, Hau⟩
       try wp_auto
-      wp_apply wp_beginTx nc ⟨bnsOf γ.gs, γ.ns, db, p, sp, t0⟩ Q $$ [Htt Hau] as %tx %err Hpost
+      wp_apply wp_beginTx nc ⟨bnsOf γ.gs γ.lvl, γ.ns, db, p, sp, t0⟩ Q $$ [Htt Hau] as %tx %err Hpost
       · iframe #; iframe
       try wp_auto
       iapply HΦ
@@ -222,7 +222,7 @@ theorem DB.Begin_err.wp_proof (wp_beginTx : DB.beginTx.spec (GF := GF) (hG := hG
         try iexact Hfe
     · simp only [↓reduceIte]
       try wp_auto
-      wp_apply wp_beginRWTx ⟨bnsOf γ.gs, γ.ns, db, p, sp, t0⟩ $$ [] as %tx %err Hpost
+      wp_apply wp_beginRWTx ⟨bnsOf γ.gs γ.lvl, γ.ns, db, p, sp, t0⟩ $$ [] as %tx %err Hpost
       · iframe #
       try wp_auto
       iapply HΦ
@@ -267,7 +267,7 @@ theorem DB.Begin_err.wp_proof (wp_beginTx : DB.beginTx.spec (GF := GF) (hG := hG
     · simp only [Bool.false_eq_true, ↓reduceIte]
       icases Hpre with ⟨Htt, Hau⟩
       try wp_auto
-      wp_apply wp_beginTx nc ⟨bnsOf γ.gs, γ.ns, db, p, sp, t0⟩ Q $$ [Htt Hau] as %tx %err Hpost
+      wp_apply wp_beginTx nc ⟨bnsOf γ.gs γ.lvl, γ.ns, db, p, sp, t0⟩ Q $$ [Htt Hau] as %tx %err Hpost
       · iframe #; iframe
       try wp_auto
       icases Hpost with (⟨%He, %b, %C, Hrd, HQ, #Hsy⟩ | ⟨%Htx, #Herr, Htt, Hau⟩)
@@ -333,7 +333,7 @@ theorem DB.Begin_err.wp_proof (wp_beginTx : DB.beginTx.spec (GF := GF) (hG := hG
         try iexact Hfe
     · simp only [↓reduceIte]
       try wp_auto
-      wp_apply wp_beginRWTx ⟨bnsOf γ.gs, γ.ns, db, p, sp, t0⟩ $$ [] as %tx %err Hpost
+      wp_apply wp_beginRWTx ⟨bnsOf γ.gs γ.lvl, γ.ns, db, p, sp, t0⟩ $$ [] as %tx %err Hpost
       · iframe #
       try wp_auto
       icases Hpost with (⟨%He, #Hd, %D, Ht⟩ | ⟨%Htx, #Herr⟩)

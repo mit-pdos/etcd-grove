@@ -79,7 +79,7 @@ structure RefImg (X : List w8) (C : CommitSt) : Prop where
   fl : flFileOK X C
   len : C.hwm * 4096 ≤ X.length
   tx1 : 1 ≤ C.txid
-  tx2 : C.txid < 2 ^ 62
+  tx2 : C.txid < 2 ^ 63
 
 /-- A reference image has zero meta tails (`metaOk`'s slot tails, `fileImage_tails`). -/
 theorem RefImg.tails {X : List w8} {C : CommitSt} (h : RefImg X C) : metaTailsZero X :=
