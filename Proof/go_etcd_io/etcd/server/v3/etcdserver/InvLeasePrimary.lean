@@ -1,0 +1,112 @@
+/-
+**The lessor's primacy decided by the log: the server's state of it** (#90, lease timing S5 stage B,
+2026-12-06; the fork's `lease_primary.go` at etcd `102a12b5d8`). Lean-first.
+
+The fix keeps, on `EtcdServer`, the latest applied lease-primary claim (`leaseClaimLatest`, an
+`atomic.Pointer[leaseClaim]`, nil for none), the claim under which this member's lessor is primary
+(`leaseClaimMine`, an `atomic.Uint64`, 0 while demoted), the lock that orders that field's changes
+with the lessor's `Promote`/`Demote` (`leasePrimaryMu`), the latest confirmation of this member's
+claim (`leaseConf`, an `atomic.Pointer[leaseConfirmation]`, whose `done` channel is closed once when a
+newer confirmation replaces it) and the loop's wake-up channel (`leasePrimaryKickC`, buffered, set by
+`start`).
+
+**This slice (the first):** the fields' ownership, enough for the fix's functions to be safe (no
+panic, no double close): `srvLeaseClaimInv s` (from `NewServer`: the latest claim, the own claim, the
+lock) and `srvLeaseConfInv s` (from `start`: the confirmation, the wake-up channel). What it does
+not hold yet, the next slice's (`notes/lease-timing-s5.md` §10; ledger 2026-12-06 "the fix's lease-primary
+functions"): the agreement of `leaseClaimLatest` with the log (a ghost variable the apply loop holds
+half of, so that `LeaseClaimCurrent` says which claim is the latest at its position in the log), the
+promotion records `(claim, τ_p)` and the confirmations `(k, τ_c, S)` in a promotion invariant, and the
+promises `leaseValidUntil id X`.
+
+- `claimPtrOk p`: `p` is nil or a read-only `leaseClaim`.
+- `confPtrOk p`: `p` is nil or a read-only `leaseConfirmation` whose `done` is a close-once channel
+  (`lease.onceRecv`) with its close token (`token γt`) still unspent.
+- `srvLeaseClaimInv s` (persistent), `srvLeaseConfInv s` (persistent).
+-/
+module
+
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeaseCheck
+public import Proof.go_etcd_io.etcd.server.v3.lease.InvLessor
+
+@[expose] public section
+
+set_option linter.unusedSectionVars false
+
+noncomputable section
+
+namespace Perennial
+namespace EtcdGrove
+
+open Iris Iris.BI go_etcd_io.etcd.server.v3.etcdserver
+
+section addrs
+variable [GooseExts] [GoGlobalContext] [GoSemanticsFunctions]
+
+abbrev srvClaimLatestAddr (s : Loc) : Loc := structFieldRef EtcdServer go!"leaseClaimLatest" s
+abbrev srvClaimMineAddr (s : Loc) : Loc := structFieldRef EtcdServer go!"leaseClaimMine" s
+abbrev srvLeasePrimaryMuAddr (s : Loc) : Loc := structFieldRef EtcdServer go!"leasePrimaryMu" s
+abbrev srvLeaseConfAddr (s : Loc) : Loc := structFieldRef EtcdServer go!"leaseConf" s
+abbrev srvLeaseKickCAddr (s : Loc) : Loc := structFieldRef EtcdServer go!"leasePrimaryKickC" s
+
+end addrs
+
+section defs
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+
+/-- The namespace of the lease-primary fields' invariants. -/
+def srvLeasePrimaryN : Namespace := nroot .@ "server_lease_primary"
+
+/-- **A claim pointer**: nil (no claim applied), or a read-only `leaseClaim` (`ApplyLeasePrimary` and
+`loadLeaseClaim` store a fresh one and never write it again). -/
+def claimPtrOk (p : Loc) : IProp GF :=
+  iprop(⌜p = null⌝ ∨ ∃ c : leaseClaim, p ↦□ c)
+
+instance claimPtrOk_persistent (p : Loc) : Persistent (claimPtrOk (GF := GF) p) := by
+  unfold claimPtrOk; infer_instance
+
+/-- **A confirmation pointer**: nil, or a read-only `leaseConfirmation` whose `done` is a close-once
+channel with its close token: `confirmLeaseClaim`'s `Swap` takes the token of the confirmation it
+replaces, and closes that one's `done` with it, once. -/
+def confPtrOk (p : Loc) : IProp GF :=
+  iprop(⌜p = null⌝ ∨ ∃ (c : leaseConfirmation) (γt : GName),
+    p ↦□ c ∗ lease.onceRecv c.done' γt ∗ token γt)
+
+/-- **The server's claim fields** (persistent, from `NewServer`): `leaseClaimLatest` and
+`leaseClaimMine` in an invariant, any values (this slice: their ownership only), and
+`leasePrimaryMu` a lock (its invariant `True` in this slice: the next slice's ties `leaseClaimMine` to
+the lessor's promotion under it). -/
+def srvLeaseClaimInv (s : Loc) : IProp GF :=
+  iprop(inv srvLeasePrimaryN iprop(∃ (pl : Loc) (m : w64),
+      sync.atomic.ownPointer (T' := leaseClaim) (srvClaimLatestAddr s) (DFrac.own 1) pl ∗ claimPtrOk pl ∗
+      sync.atomic.ownUint64 (srvClaimMineAddr s) (DFrac.own 1) m) ∗
+    sync.isMutex (srvLeasePrimaryMuAddr s) iprop(True))
+
+instance srvLeaseClaimInv_persistent (s : Loc) : Persistent (srvLeaseClaimInv (GF := GF) s) := by
+  unfold srvLeaseClaimInv; infer_instance
+
+/-- The wake-up channel's states: buffered (capacity 1), never closed (a send on a closed channel
+panics; nothing closes it). -/
+def kickStateOk : ChanState Unit → Prop
+  | .Buffered b => b.length ≤ 1
+  | _ => False
+
+/-- **The server's confirmation and wake-up fields** (persistent, from `start`): `leaseConf` in an
+invariant at a `confPtrOk` pointer, and `leasePrimaryKickC` a read-only buffered channel of
+`struct{}` (`make(chan struct{}, 1)`) any goroutine may send to and receive from. -/
+def srvLeaseConfInv (s : Loc) : IProp GF :=
+  iprop(inv srvLeasePrimaryN iprop(∃ pc : Loc,
+      sync.atomic.ownPointer (T' := leaseConfirmation) (srvLeaseConfAddr s) (DFrac.own 1) pc ∗ confPtrOk pc) ∗
+    ∃ (kc : GoChan) (γk : ChanNames), srvLeaseKickCAddr s ↦□ kc ∗ isChan kc γk Unit ∗
+      inv srvLeasePrimaryN iprop(∃ st : ChanState Unit, ownChan γk Unit st ∗ ⌜kickStateOk st⌝))
+
+instance srvLeaseConfInv_persistent (s : Loc) : Persistent (srvLeaseConfInv (GF := GF) s) := by
+  unfold srvLeaseConfInv; infer_instance
+
+end defs
+
+end EtcdGrove
+end Perennial

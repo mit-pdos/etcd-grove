@@ -8,6 +8,53 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-06: `leasehttp.NewHandler.spec` and `leasehttp.leaseHandlerOk` re-stated over the handler's function fields: the lease-timing fix moved the lessor calls into the server (`leaseRenewAsPrimary`, `leaseTimeToLiveAsPrimary`) (lease timing S5)
+
+- **Spec.** `Spec/go_etcd_io/etcd/server/v3/lease/leasehttp/NewHandler.lean`, the definitions `leasehttp.leaseHandlerOk`
+  (`Proof/.../lease/leasehttp/Defs.lean`) and, through it, `leasehttp.leaseHandler.ServeHTTP.spec` (its `γl` binder
+  only). New: `leasehttp.renewFnOk`, `leasehttp.ttlFnOk` (`Defs.lean`); `http.srvReqCtx` and `http.ReqContext_spec`
+  (`Proof/net/http/ReqContext.lean`, the trusted `r.Context()` of a request the server hands a handler, with its
+  axiom `http.ReqContext_ok`). SpecPlan's `leasehttp/Api.lean` names no handler predicate: no edit.
+- **Defect.** At the fix's pin, `NewHandler(waitch, renew, timeToLive)` keeps no lessor (`http.go:51-55`); `ServeHTTP`
+  calls `h.renew(r.Context(), id)` and `h.timeToLive(r.Context(), &pb.LeaseTimeToLiveRequest{ID, Keys})` and only
+  classifies their errors (`errors.Is(err, lease.ErrLeaseNotFound)`) and encodes the answer. The old spec took the
+  lessor (`lessorInv`, `lessorRdPool`, the thread bound) and `leaseHandlerOk h γl` named its `l` field, gone.
+- **Evidence.** The fork's `server/lease/leasehttp/http.go` at the pin; the regenerated translation (`leaseHandler`'s
+  fields `waitch`, `renew`, `timeToLive`).
+- **Change (before → after).** `∀ lp γl wc, {{ lessorInv lp γl ∗ lessorRdPool γl ∗ waitchOk wc ∗ ⌜threadBound …⌝ }}
+  NewHandler (lessorIface lp) wc {{ h, leaseHandlerOk h γl }}` → `∀ wc rf tf, {{ waitchOk wc ∗ renewFnOk rf ∗ ttlFnOk tf }}
+  NewHandler wc rf tf {{ h, leaseHandlerOk h }}`; `leaseHandlerOk h := ∃ hv, h ↦□ hv ∗ waitchOk hv.waitch' ∗
+  renewFnOk hv.renew' ∗ ttlFnOk hv.timeToLive'`. `renewFnOk`/`ttlFnOk` ask exactly what `ServeHTTP` needs: called at
+  a server request's context (`srvReqCtx`) with the request's `levelTok 0`, they return it, and an error that is
+  `nil` or has an `Error()` and an error tree (`errTreeOk`, for `errors.Is`); `ttlFnOk` takes the request struct
+  (owned, kept) and on success gives a response frozen at a value with its header set whose
+  `LeaseInternalResponse` encoding is below `proto.Marshal`'s `2^48` (the `Keys: true` size `sorry` of the old proof
+  moves to the server's function, which builds the response). `ServeHTTP.spec` loses `γl`, otherwise unchanged.
+- **Decision.** Taken (lease timing S5; the server's `EtcdServer.LeaseHandler` adapts to it).
+
+## 2026-12-06: the fix's lease-primary functions (`lease_primary.go`, etcd `102a12b5d8`) get specs, first slice: safety over the fields' ownership (`InvLeasePrimary.lean`); the §10 timing posts are the next slice (lease timing S5 stage B, #90)
+
+- **Spec.** New: `EtcdServer.{ApplyLeasePrimary, LeaseClaimCurrent, loadLeaseClaim, leasePromote, leaseDemote,
+  kickLeasePrimary, leasePrimaryLoop, claimLeasePrimary, confirmLeaseClaim, leaseFreshRead, waitLeaseAckWindow,
+  leaseRenewAsPrimary, leaseTimeToLiveAsPrimary, revokeExpiredLease}.spec`, `config.ServerConfig.{LeasePromoteExtensionOrDefault,
+  LeaseLocalAckWindow}.spec`, over `srvLeaseClaimInv s` (the claim fields and `leasePrimaryMu`, from `NewServer`) and
+  `srvLeaseConfInv s` (the confirmation and the wake-up channel, from `start`). SpecPlan has none of them (the fix
+  postdates it): no edit there until the slice below is reviewed.
+- **Defect.** The functions are new (the fix's); today's server specs and invariants have nothing of the fields.
+- **Evidence.** The fork's `server/etcdserver/lease_primary.go` and `server.go`'s fields (`leaseClaimLatest`,
+  `leaseClaimMine`, `leasePrimaryMu`, `leaseConf`, `leasePrimaryKickC`), set by `NewServer` (`loadLeaseClaim`) and `start`.
+- **Change.** First slice: each function's spec says it is safe (no panic, no double close of a confirmation's
+  `done`, no send on a closed channel) with the posts its callers need today; `LeaseLocalAckWindow`'s post is the
+  pure bound `δ·(1+ρ) ≤ D·(1−ρ)` (`notes/lease-timing-s5.md` §10's `δ/(1−ρ) ≤ D/(1+ρ)`). `claimLeasePrimary`'s and
+  `revokeExpiredLease`'s proofs are blocked on the KV model's claim (the ledger entry below: their proposals, a
+  `LeasePrimary` entry and a claimed revocation, are not `rqOk` in the interim model).
+- **Proposed (the next slice, §10).** A ghost variable of the latest applied claim, half the apply loop's
+  (`LeaseClaimCurrent`'s post then says whether `claim` is the latest at its position in the log); a promotion
+  invariant of records `(claim, τ_p)` (minted at `Promote`'s clock read) and confirmations `(k, τ_c, S)` (at
+  `leaseFreshRead`'s read); promises `leaseValidUntil id X` minted at `leaseRenewAsPrimary`'s acknowledgement and
+  `Grant`, retired by a claim-checked revocation's apply.
+- **Decision.** First slice open, for coordinator-E's review with the S5 stage B report.
+
 ## 2026-12-06: the lease-timing fix (etcd pin `102a12b5d8`) adds `InternalRaftRequest.LeaseRevokeClaim` and `.LeasePrimary`; the server's KV model admits only claim-0 revocations and no `LeasePrimary` entry until it tracks the latest claim (lease timing S5 stage B, #90; interim)
 
 - **Spec.** `apply.revokeKindOk` (`Proof/.../etcdserver/apply/Chain.lean`), through `rqOk`'s revoke arm and
