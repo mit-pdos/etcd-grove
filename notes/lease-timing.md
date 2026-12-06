@@ -34,6 +34,26 @@ fork's fixes of the three windows.
 
 Newest first, as `notes/specs-only/ledger.md`: what changed from #90's issue body, and why.
 
+### 2026-12-06: the live check's TTL bound ignores the drift between two clocks (open; decision asked)
+
+- **Now.** While live (`t2 < deadline`), `TimeToLive`'s `TTL ≥ ⌊deadline − t2⌋`. Here `deadline − t2` is on
+  the client's clock, while `TTL` is the answering primary's `Remaining()`, on its own clock.
+- **Defect.** It is not provable under the drift assumption with the current margin. Let E be the lease's
+  real-time expiry bound on the primary (§10 of `lease-timing-s5.md`), τ₂ the real time of `t2`, and τ_n ≤ τ₂ that
+  of the primary's `Remaining` read. The primary's remaining time is at least `(1−ρ)(E − τ₂)` on its clock. The
+  client's `deadline − t2` is at most `(1+ρ)(τ_dl − τ₂)`, with `τ_dl ≤ τ0 + TTL(1−m)/(1−ρ)` and `E ≥ τ0 + TTL/(1+ρ)`.
+  So the check holds in the worst case for every `τ₂` only if `(1−ρ)/(1+ρ) ≥ (1+ρ)(1−m)/(1−ρ)`, i.e.
+  `m ≥ 4ρ/(1+ρ)²`. That is 33.1% at ρ = 10%, against the workload's 22.2%. (At 500 ppm, 1999 ppm against
+  1001: it was never provable. My 2026-12-06 entry below assumed the two clocks agree.)
+- **Evidence.** The arithmetic above; worst case: the client's clock fast by ρ, the primary's slow by ρ.
+- **Proposed** (two ways, for coordinator-E):
+  - (a) The check accounts for the two clocks: `TTL ≥ ⌊(deadline − t2)·(1−ρ)/(1+ρ)⌋`, computed in integer
+    ppm. Provable with the current margin: `m ≥ 2ρ/(1+ρ)` gives `τ_dl ≤ E`, hence
+    `remaining ≥ (1−ρ)/(1+ρ)·(deadline − t2)`. Still stronger than the issue body's `TTL > 0`, which was false.
+  - (b) Keep the check and raise the margin to `⌈4ρ/(1+ρ)²⌉` (330 579 ppm at ρ = 10%: a 10 s lease is relied
+    on for about 6.7 s).
+- **Decision.** Pending: #90.
+
 ### 2026-12-06: ρ = 10%, the margin ⌈2ρ/(1−ρ)⌉ = 222223 ppm
 
 - **Before.** `rhoPpm = 500`, presented as "Linux's NTP slew bound", margin 1001 ppm.
