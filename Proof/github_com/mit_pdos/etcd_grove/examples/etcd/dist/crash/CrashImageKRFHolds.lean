@@ -556,7 +556,7 @@ theorem srvKeepRF_crash_law_holds (Q : OsState → OsState → Prop) : srvKeepRF
     isplitr; · iexact HosiA
     isplitr; · iexact Hsh'
     iframe Hp' Hcs' Hex
-  imod hlaw $$ Hlc Hsnap Hcr Hrm Himgg Hkf [Hrest] Hown Hslots with ⟨%Dk, Hsnap', -, -⟩
+  imod hlaw $$ Hlc Hsnap Hcr Hrm Himgg Hkf [Hrest] Hown Hslots with ⟨%Dk, Hsnap', Hspre, -⟩
   · isplitr
     · iexact Hsh
     · iexact Hrest
@@ -655,6 +655,13 @@ theorem srvKeepRF_crash_law_holds (Q : OsState → OsState → Prop) : srvKeepRF
         (srvImageM (hG := ⟨G, etcd_dist.atCtx L'⟩) ({ γ with reg := r } : SrvRaft).authOn { γ with reg := r })
         (fun j => monoNatLbOwn B.γm (uint.nat j + 1)) from .rfl)
     iexact Hsnap'
+  isplitl [Hspre]
+  · iapply (show snapDirPre (hG := ⟨G, etcd_dist.atCtx L'⟩) (config.snapDirOf dd) γd'
+        (srvImageM (hG := ⟨G, etcd_dist.atCtx L'⟩) γ.authOn γ) (fun j => monoNatLbOwn B.γm (uint.nat j + 1)) ⊢
+      snapDirPre (hG := ⟨G, etcd_dist.atCtx L'⟩) (config.snapDirOf dd) γd'
+        (srvImageM (hG := ⟨G, etcd_dist.atCtx L'⟩) ({ γ with reg := r } : SrvRaft).authOn { γ with reg := r })
+        (fun j => monoNatLbOwn B.γm (uint.nat j + 1)) from .rfl)
+    iexact Hspre
   iexact Hauth
 
 

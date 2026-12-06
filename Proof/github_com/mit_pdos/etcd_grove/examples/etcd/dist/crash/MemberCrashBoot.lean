@@ -738,7 +738,7 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
             -- generation slot closed at its booted arm
             icases Hb with ⟨%ρo, %ρ, %E₀, %Φs, %γ', %Hrn, Hrb, Himg⟩
             obtain ⟨⟨r, rfl⟩, Hrno, Hkc, Hgo⟩ := Hrn
-            iunfold srvCrashImage at Himg
+            iunfold srvCrashImageK at Himg
             icases Himg with ⟨%S, %σ, %ix, %A, %D, %mb, %Mi, Himg⟩
             imod srvCrashImage_splitK _ ρo (memberIdD d i) _ S σ ix A D mb Mi (⊤ \ ↑memberCrash.memberGenN) $$ Himg
               with ⟨%γm, %γd', %x, %Hsl, Hrest, Hva, Hrs, Hct, Hsk⟩

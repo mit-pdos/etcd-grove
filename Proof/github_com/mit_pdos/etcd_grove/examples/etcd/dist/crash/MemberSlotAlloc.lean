@@ -470,20 +470,20 @@ theorem srvKeepRestart_alloc (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GN
   iexists γph, γt
   iframe Hinv Hph Htk
 
-/-- **A restart image split for the slot** (P4-6): member `id`'s crash image `srvCrashImageAt` is the law's crash
+/-- **A restart image split for the slot** (P4-6): member `id`'s crash image `srvCrashImageAtK` is the law's crash
 arm's rest (`srvCrashImageRest`, at the image's removal counter `γm`), the vacancy armed at some `x`
 (`nodeVacant_arm`: `nodeVacantA` for `NewServer`, its crash token for the slot), raft's state `S` and the snapshot
 directory's keep at the member's snapshot names `γd'` and `γm` (`srvKeepRestart_alloc`'s inputs). -/
 theorem srvCrashImage_splitK (γ : SrvRaft) (ρo : ReqNames) (id : w64) (dd : GoString) (S : RaftState)
     (σ : StorContents) (i : w64) (A : List EntryModel) (D : backend.Data) (mb : Membership)
     (M : GMap Loc MemStorNamesRec) (E : CoPset) :
-    srvCrashImageAt γ ρo id dd S σ i A D mb M ⊢ |={E}=>
+    srvCrashImageAtK γ ρo id dd S σ i A D mb M ⊢ |={E}=>
       ∃ (γm γd' : GName) (x : CrashNames), ⌜γ.snapLoc id = some γd'⌝ ∗
         srvCrashImageRest γ ρo id dd S σ i A D mb M γm ∗ nodeVacantA γ.cl id x ∗
         raftState γ.cl id S ∗ nodeCrashTok γ.cl id x ∗
         snapDirKeep (config.snapDirOf dd) γd' (srvImageM γ.authOn γ) (fun j => monoNatLbOwn γm (uint.nat j + 1)) := by
   iintro Him
-  iunfold srvCrashImageAt at Him
+  iunfold srvCrashImageAtK at Him
   icases Him with ⟨Hv, Hrs, %hρ, Hlog, %hi, Hmv, Hci, Hconf, Hcw, Hwi, Hreg, Hfl, Hsn⟩
   icases Hsn with ⟨%γd', %γm, %c, %hsl, Hb2, Hsk, Hpre, Hmn⟩
   imod nodeVacant_arm γ.cl id E $$ Hv with ⟨%x, Hva, Hct⟩

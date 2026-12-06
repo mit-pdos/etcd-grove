@@ -113,7 +113,7 @@ abbrev memberGen_boot.law (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config
         (γ' : SrvRaft),
         ⌜(∃ r : GName, γ' = { C.γ with reg := r }) ∧ restartNames ρo ρ ∧ memberNmOk C.γk ρ ∧
           ρo.ids.gen = ρ.ids.gen⌝ ∗
-        etcdstart.memberRestartBoot γ' ρ E₀ Φs id ∗ srvCrashImage γ' ρo id cfg.DataDir')
+        etcdstart.memberRestartBoot γ' ρ E₀ Φs id ∗ srvCrashImageK γ' ρo id cfg.DataDir')
 
 end boot
 

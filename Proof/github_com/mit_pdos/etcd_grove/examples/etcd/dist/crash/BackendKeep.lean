@@ -134,25 +134,25 @@ from the WAL's snapshot hook (`srvSnapSd`: saved, or at most the floor `f ≤ i`
 theorem memberBackend_phase2 (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64)
     (L L' : GooseLocalGS GF) (V' : Hist) (k : SrvKN GF) (D : Data) (hfs : ∃ c, theFs GF = some c)
     (hdb : V'.now.entry k.J go!"db" = some (.file k.i0)) :
-    ⊢ fileHoldsMDur (hG := ⟨G, etcd_dist.atCtx L'⟩) k.i0 D -∗
+    ⊢ bbolt.fileHoldsMDurS (hG := ⟨G, etcd_dist.atCtx L'⟩) k.i0 D -∗
         (letI : HeapGS HasLC.hasLC GF := ⟨G, etcd_dist.atCtx L⟩; srvKB k D D) -∗
-        ∀ (S : RaftState) (σ : StorContents) (l : List LogEntry) (q qc : Qp),
+        ∀ (S : RaftState) (σ : StorContents) (l : List LogEntry),
           memberCrash.memberDurOut (hG := ⟨G, etcd_dist.atCtx L⟩) k.γ id k.νk S σ l -∗
-          osPathS (L := etcd_dist.atCtx L') k.h.R (config.snapDirOf cfg.DataDir') (DFrac.own q) k.J -∗
-          osCallPerm (L := etcd_dist.atCtx L') (callKey k.h.R (config.snapDirOf cfg.DataDir')) qc -∗
-          osNames (L := etcd_dist.atCtx L') k.J (.only [go!"db"]) (DFrac.own 1)
-            (namesOf V' k.J (.only [go!"db"])) -∗
-          osInv (L := etcd_dist.atCtx L') -∗ osSharedInv (L := etcd_dist.atCtx L') k.h.R -∗
-          ⌜PathFits (config.backendPathOf cfg.DataDir')⌝ ={⊤}=∗
+          bkNameF (hG := ⟨G, etcd_dist.atCtx L'⟩) k.h.R k.J k.i0 ={⊤}=∗
           ∃ (i : w64) (A : List EntryModel) (D : backend.Data) (m : Membership),
             memberCrash.memberDurOut (hG := ⟨G, etcd_dist.atCtx L⟩) k.γ id k.νk S σ l ∗
-            memberImageRowsR (hG := ⟨G, etcd_dist.atCtx L'⟩) k cfg.DataDir' σ i A D m := by
+            memberImageRowsR (hG := ⟨G, etcd_dist.atCtx L'⟩) k cfg.DataDir' σ k.i0 i A D m := by
   iintro Hf HKB
-  iintro %S %σ %l %q %qc Hdo Hp Hc Hnm #Hosi #Hsh' %hfit
+  iintro %S %σ %l Hdo Hnf
   iunfold srvKB at HKB
   icases HKB with ⟨HP, ⟨%c, Hauth, %hc⟩, ⟨%γf, %f, %hsd, Hfa, %hf⟩⟩
   iunfold bkPayload at HP
   icases HP with ⟨-, #Himg⟩
+  -- (B4-R (a′)) the file settled: the payload's image is not empty (`bkImgAny_not_fresh`)
+  by_cases hne : D = ∅
+  · iexfalso
+    iapply bkImgAny_not_fresh (hG := ⟨G, etcd_dist.atCtx L⟩) k.γ k.ρo D (Or.inl hne) $$ Himg
+  ihave Hf := bbolt.fileHoldsMDurS_C (hG := ⟨G, etcd_dist.atCtx L'⟩) k.i0 D hne $$ Hf
   iunfold bkImgAny at Himg
   icases Himg with ⟨%i, %A, %m, #Hi⟩
   iunfold bkImg at Hi
@@ -198,21 +198,11 @@ theorem memberBackend_phase2 (cfg : go_etcd_io.etcd.server.v3.config.ServerConfi
   have hSc : Sf = Sc := Hf.sem_eq.symm.trans hasc.sem_eq
   subst hSc
   have hfs' := backend.theFs_eq GF (S := Sf) (ok := Of) (has := Hf) (ne := nec)
-  ihave Hfh : backend.fileHolds (hG := ⟨G, etcd_dist.atCtx L'⟩) (config.backendPathOf cfg.DataDir') D
-      $$ [Hf Hp Hc Hnm]
-  · unfold backend.fileHolds
-    rw [backend.onFs_some hfs']
-    unfold backend.fileHoldsF
-    iexists k.h.R, config.snapDirOf cfg.DataDir', go!"db", DFrac.own q, k.J, qc, namesOf V' k.J (.only [go!"db"])
-    isplitr; · ipureintro; exact ⟨bootSnap.backendPathOf_child _, bootSnap.nameOk_db, hfit⟩
-    iframe Hosi Hsh' Hp Hc Hnm
-    unfold bbolt.nameHolds
-    ileft
-    iexists k.i0
-    ihave Hm := fileHoldsMDur_holds (hG := ⟨G, etcd_dist.atCtx L'⟩) k.i0 D $$ Hf
-    iframe Hm
-    ipureintro
-    rw [memberCrash.namesOf_only_cur]; exact hdb
+  ihave Hbk : bkImgRow (hG := ⟨G, etcd_dist.atCtx L'⟩) k.h.R k.J k.i0 D $$ [Hf Hnf]
+  · iunfold bkImgRow
+    rw [backend.onFs_some hfs', backend.onFs_some hfs']
+    isplitr; · ipureintro; exact ⟨_, hfs'⟩
+    iframe Hf Hnf
   imodintro
   iexists i, A, D, m
   isplitl [Hrs Hnv Hcert Hcl]
@@ -220,7 +210,7 @@ theorem memberBackend_phase2 (cfg : go_etcd_io.etcd.server.v3.config.ServerConfi
     iframe Hrs Hnv Hcert Hsd Hcl
     ipureintro; exact hdo
   iunfold memberImageRowsR
-  isplitr [Hfh Hrow2 Hauth]
+  isplitr [Hbk Hrow2 Hauth]
   · iunfold bkImg
     iframe Hlb Hconf
     isplitr; · ipureintro; exact hp
@@ -232,7 +222,7 @@ theorem memberBackend_phase2 (cfg : go_etcd_io.etcd.server.v3.config.ServerConfi
     iapply (show confRowW (hG := ⟨G, etcd_dist.atCtx L⟩) k.γ.cl i D m ⊢
       confRowW (hG := ⟨G, etcd_dist.atCtx L'⟩) k.γ.cl i D m from .rfl)
     iexact Hrow
-  iframe Hfh
+  iframe Hbk
   iexists c
   iframe Hrow2 Hauth
 
@@ -252,7 +242,7 @@ theorem memberBackend_law_KeepBc (cfg : go_etcd_io.etcd.server.v3.config.ServerC
   imod nameCrash_crash Q (etcd_dist.atCtx L) (etcd_dist.atCtx L') [] false V' k.h.R k.J go!"db" (DFrac.own 1) h
       (durNamed k.i0) ⊤ (by simp) $$ Hsh Hrest Hn Hnc with ⟨%hdb, Hrest, -⟩
   unfold durNamed at hdb
-  icases fileHoldsMDur_crash Q (etcd_dist.atCtx L) (etcd_dist.atCtx L') [] false V' k.i0 (by simp)
+  icases fileHoldsMDurS_crash Q (etcd_dist.atCtx L) (etcd_dist.atCtx L') [] false V' k.i0 (by simp)
       ⟨k.J, go!"db", hdb⟩ k.Dn $$ Hrest Hf with ⟨Hf, Hrest⟩
   imodintro
   iexists k.i0
@@ -351,7 +341,7 @@ theorem memberBackend_law_KeepB (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
   isplitr; · ipureintro; exact hdb
   isplitl [Hrest]; · iexact Hrest
   -- second phase
-  ihave Hf' := bbolt.fileHoldsMDurC_dur (hG := ⟨G, etcd_dist.atCtx L'⟩) k.i0 D' $$ Hf'
+  ihave Hf' := bbolt.fileHoldsMDurC_S (hG := ⟨G, etcd_dist.atCtx L'⟩) k.i0 D' $$ Hf'
   iapply memberBackend_phase2 cfg id L L' V' k D' hfs hdb $$ Hf' HKB
 
 /-- (B4 S24) **The first-phase law at the closed backend keep**: `memberBackend_law_KeepBc`'s first phase, at

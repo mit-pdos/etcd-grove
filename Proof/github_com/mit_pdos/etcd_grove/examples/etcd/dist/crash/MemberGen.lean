@@ -127,13 +127,13 @@ theorem memberFirst_L (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.Ser
 request names `ρo` of the incarnation that wrote the files (`memberRestartFacts`: the server's raft
 log invariant, the claims, the prefix's generators' facts `idPfxInv`, the mint, the read contexts, the
 KV invariant, a registered key of the prefix), and the image the last crash left in the data directory
-`dd` (`srvCrashImage`), both at the member's raft names `γ'` (the cluster's with some registry name:
+`dd` in keep form (`srvCrashImageK`; B4-R (a′), 2026-12-06: was `srvCrashImage`), both at the member's raft names `γ'` (the cluster's with some registry name:
 open question Q4 of the note), and the writer's KV names `kvCongr` to the cluster's (P3-2: the restarted names'
 `kvCongr`, through `restartNames`), its prefixes' map the cluster's (`memberNmOk`, B4 S8). `memberRestartFacts_alloc` (with `idIncarnation_alloc`) gives the new
 incarnation's names; `NewServer.specC` takes the rest. -/
 def memberRestart (C : MemberCl) (id : w64) (dd : GoString) : IProp GF :=
   iprop(∃ (ρo : ReqNames) (γ' : SrvRaft), ⌜(∃ r : GName, γ' = { C.γ with reg := r }) ∧ memberNmOk C.γk ρo⌝ ∗
-    etcdstart.memberRestartFacts γ' ρo id ∗ srvCrashImage γ' ρo id dd)
+    etcdstart.memberRestartFacts γ' ρo id ∗ srvCrashImageK γ' ρo id dd)
 
 /-- **What a generation of member `id` starts `NewServer(cfg)` from** (D6.1; see the file header):
 the cluster's persistent facts, and the first start's slice (B4 S3: over a first start's leftovers, `memberFirstL`)

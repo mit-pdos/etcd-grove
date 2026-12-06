@@ -4,7 +4,7 @@
 
 Draft texts (defs tier, nothing here is used yet) of design (d), and the four checks of §R1:
 
-* `memberRestartK`: `memberRestart` over `srvCrashImageK` (the keep-form rows `walImgRow`, `bkImgRow`,
+* (`memberRestartK` deleted, B4-R (a′) 2026-12-06: `memberRestart` itself is over `srvCrashImageK`) (the keep-form rows `walImgRow`, `bkImgRow`,
   `srvCrashImageAtK`, `srvFilesLent`, ... are etcdserver's, `InvCrashImage.lean`, since 2026-12-05);
 * `srvKBW`, `srvKBWF`, `srvKeepRF`: the slot's `.restart false b` contents (witness-free payload; R4 point 1: the rows
   over outer binders, lent, `srvKeepRF_lends`);
@@ -116,11 +116,6 @@ variable [sem : go.Semantics]
 -- `InvCrashImage.lean` (2026-12-05, the one-spec plan), with `bkRenNameF` (check c4's fix) and `srvFilesLent`.
 
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
-
-/-- **`memberRestart` over the keep-form image** (draft; `MemberGen.lean`'s `memberRestart` with `srvCrashImageK`). -/
-def memberRestartK (C : etcd_dist.MemberCl) (id : w64) (dd : GoString) : IProp GF :=
-  iprop(∃ (ρo : ReqNames) (γ' : SrvRaft), ⌜(∃ r : GName, γ' = { C.γ with reg := r }) ∧ kvCongr ρo.rd.kv C.γk⌝ ∗
-    etcdstart.memberRestartFacts γ' ρo id ∗ srvCrashImageK γ' ρo id dd)
 
 end rows
 
