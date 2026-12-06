@@ -402,6 +402,172 @@ theorem rangeLoop_cons_next (op : EOp) (acc l : List BoltEnt) (p : BoltEnt)
 
 end range
 
+/-! ## `apply` -/
+
+section applyS
+variable [GooseExts]
+
+/-- `applyA` once its operation is allowed. -/
+def applyOkA (D : Data) (op : EOp) : Data × ResA :=
+  if op.Kind' = kHash ∨ op.Kind' = kSnapshot then (D, { dump := dumpA D })
+  else if op.Kind' = kCreateBucket then
+    if (D !! op.Bucket').isSome then (D, {}) else (GMap.insert op.Bucket' ∅ D, {})
+  else if op.Kind' = kDeleteBucket then
+    if (D !! op.Bucket').isSome then (GMap.delete op.Bucket' D, { found := true }) else (D, {})
+  else
+    match D !! op.Bucket' with
+    | none => (D, { code := cNoBucket })
+    | some b =>
+      if op.Kind' = kGet then (D, { found := (b !! op.Key').isSome, val := (b !! op.Key').getD [] })
+      else if op.Kind' = kRange then (D, { pairs := rangeA b op })
+      else if op.Kind' = kUpTo then (D, { pairs := upToA b op })
+      else if op.Kind' = kForEach then (D, { pairs := bktEnts b })
+      else if op.Kind' = kPut then (GMap.insert op.Bucket' (GMap.insert op.Key' op.Val' b) D, {})
+      else if op.Kind' = kDelete then (GMap.insert op.Bucket' (GMap.delete op.Key' b) D, {})
+      else (D, { code := cBad })
+
+theorem applyA_bad (D : Data) (w : Bool) (op : EOp)
+    (h : (writesA op.Kind' = true ∧ w = false) ∨ (op.Kind' = kSnapshot ∧ w = true)) :
+    applyA D w op = (D, { code := cBad }) := by
+  unfold applyA; rw [if_pos h]
+
+theorem applyA_ok (D : Data) (w : Bool) (op : EOp)
+    (h : ¬((writesA op.Kind' = true ∧ w = false) ∨ (op.Kind' = kSnapshot ∧ w = true))) :
+    applyA D w op = applyOkA D op := by
+  unfold applyA applyOkA; rw [if_neg h]; rfl
+
+end applyS
+
+section resLits
+open Iris Iris.BI Iris.ProofMode
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+variable [package_sem : github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.Assumptions]
+
+/-- A fresh `Result` with nil slices. -/
+theorem resOwn_plain (r : EResult) (ra : ResA) :
+    (⌜r.Code' = ra.code ∧ r.Found' = ra.found ∧ r.Val' = ra.val ∧ r.Pairs' = slice.nil ∧
+      r.Dump' = slice.nil ∧ ra.pairs = [] ∧ ra.dump = []⌝ : IProp GF) ⊢ resOwn (DFrac.own 1) r ra := by
+  unfold resOwn pairsOwn dumpOwn
+  iintro %h
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7⟩ := h
+  rw [h4, h5, h6, h7]
+  isplitr
+  · ipureintro; exact ⟨h1, h2, h3⟩
+  isplitr
+  · iexists []
+    isplitr
+    · iapply ownSlice_nil
+    · ipureintro; rfl
+  · iexists []
+    isplitr
+    · iapply ownSlice_nil
+    · iapply BigSepL2.bigSepL2_nil.2; iempintro
+
+/-- A fresh `Result` holding entries. -/
+theorem resOwn_pairs (r : EResult) (ra : ResA) :
+    (⌜r.Code' = ra.code ∧ r.Found' = ra.found ∧ r.Val' = ra.val ∧
+      r.Dump' = slice.nil ∧ ra.dump = []⌝ ∗ pairsOwn (DFrac.own 1) r.Pairs' ra.pairs : IProp GF) ⊢
+      resOwn (DFrac.own 1) r ra := by
+  unfold resOwn dumpOwn
+  iintro ⟨%h, Hp⟩
+  obtain ⟨h1, h2, h3, h5, h7⟩ := h
+  rw [h5, h7]
+  isplitr
+  · ipureintro; exact ⟨h1, h2, h3⟩
+  isplitl [Hp]
+  · iexact Hp
+  · iexists []
+    isplitr
+    · iapply ownSlice_nil
+    · iapply BigSepL2.bigSepL2_nil.2; iempintro
+
+/-- A fresh `Result` holding a dump. -/
+theorem resOwn_dump (r : EResult) (ra : ResA) :
+    (⌜r.Code' = ra.code ∧ r.Found' = ra.found ∧ r.Val' = ra.val ∧
+      r.Pairs' = slice.nil ∧ ra.pairs = []⌝ ∗ dumpOwn (DFrac.own 1) r.Dump' ra.dump : IProp GF) ⊢
+      resOwn (DFrac.own 1) r ra := by
+  unfold resOwn pairsOwn
+  iintro ⟨%h, Hd⟩
+  obtain ⟨h1, h2, h3, h4, h6⟩ := h
+  rw [h4, h6]
+  isplitr
+  · ipureintro; exact ⟨h1, h2, h3⟩
+  isplitr
+  · iexists []
+    isplitr
+    · iapply ownSlice_nil
+    · ipureintro; rfl
+  · iexact Hd
+
+/-- A state value after inserting the bucket `b` (a read-only map `ml`) as `n`. -/
+theorem stateOwn_insert (c : Loc) (M : GMap GoString GoMap) (D : Data) (n : GoString) (ml : GoMap)
+    (b : BktData) :
+    (⌜∀ k, (M !! k).isSome = (D !! k).isSome⌝ ∗ c ↦$□ (GMap.insert n ml M) ∗ ml ↦$□ b ∗
+      □ (∀ (k : GoString) (ml' : GoMap), ⌜M !! k = some ml'⌝ → ∃ b', ⌜D !! k = some b'⌝ ∗ ml' ↦$□ b') :
+      IProp GF) ⊢ stateOwn DFrac.discard c (GMap.insert n b D) := by
+  unfold stateOwn
+  iintro ⟨%Hd, #Hc, #Hml, #Hb⟩
+  iexists (GMap.insert n ml M)
+  isplitr; · iexact Hc
+  isplitr
+  · ipureintro
+    intro k
+    rw [GMap.lookup_insert_eq_iff, GMap.lookup_insert_eq_iff]
+    by_cases h : n = k
+    · rw [if_pos h, if_pos h]; rfl
+    · rw [if_neg h, if_neg h]; exact Hd k
+  imodintro
+  iintro %k %ml' %hk
+  rw [GMap.lookup_insert_eq_iff] at hk
+  by_cases h : n = k
+  · rw [if_pos h] at hk
+    cases hk
+    iexists b
+    isplitr
+    · ipureintro; rw [GMap.lookup_insert_eq_iff, if_pos h]
+    iexact Hml
+  · rw [if_neg h] at hk
+    ihave Hx := Hb $$ %k %ml' %hk
+    icases Hx with ⟨%b', %hb', Hx⟩
+    iexists b'
+    isplitr
+    · ipureintro; rw [GMap.lookup_insert_eq_iff, if_neg h]; exact hb'
+    iexact Hx
+
+/-- A state value after deleting the bucket `n`. -/
+theorem stateOwn_delete (c : Loc) (M : GMap GoString GoMap) (D : Data) (n : GoString) :
+    (⌜∀ k, (M !! k).isSome = (D !! k).isSome⌝ ∗ c ↦$□ (GMap.delete n M) ∗
+      □ (∀ (k : GoString) (ml' : GoMap), ⌜M !! k = some ml'⌝ → ∃ b', ⌜D !! k = some b'⌝ ∗ ml' ↦$□ b') :
+      IProp GF) ⊢ stateOwn DFrac.discard c (GMap.delete n D) := by
+  unfold stateOwn
+  iintro ⟨%Hd, #Hc, #Hb⟩
+  iexists (GMap.delete n M)
+  isplitr; · iexact Hc
+  isplitr
+  · ipureintro
+    intro k
+    rw [GMap.lookup_delete_iff, GMap.lookup_delete_iff]
+    by_cases h : n = k
+    · rw [if_pos h, if_pos h]; rfl
+    · rw [if_neg h, if_neg h]; exact Hd k
+  imodintro
+  iintro %k %ml' %hk
+  rw [GMap.lookup_delete_iff] at hk
+  by_cases h : n = k
+  · rw [if_pos h] at hk; cases hk
+  · rw [if_neg h] at hk
+    ihave Hx := Hb $$ %k %ml' %hk
+    icases Hx with ⟨%b', %hb', Hx⟩
+    iexists b'
+    isplitr
+    · ipureintro; rw [GMap.lookup_delete_iff, if_neg h]; exact hb'
+    iexact Hx
+
+end resLits
+
 /-! ## `runTxn` -/
 
 theorem runOpsA_snoc [GooseExts] (w : Bool) (op : EOp) : ∀ (D : Data) (l : List EOp),
