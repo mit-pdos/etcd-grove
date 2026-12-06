@@ -286,7 +286,7 @@ theorem kvInvOn_congr (γs : ServerRaftNames) (γk γk' : KVNames)
   try unfold idRegdAt
   try unfold idWaitIs
   unfold kvFold admStates kvLogSmall
-  rw [propext h11, h1, h2, h3, h4, h6, h7, h8, h9, h10, h13, h14]
+  simp only [propext h11, h1, h2, h3, h4, h6, h7, h8, h9, h10, h13, h14]
 
 /-- **A member's names and share in the mode `on`** (`srvMemberBoot_alloc`'s): the mode-`on` KV
 invariant at its names, as `NewServer.specM true`'s `kvInvM true`. -/

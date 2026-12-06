@@ -246,7 +246,7 @@ theorem snapRecv_imageR (γ : SrvRaft) (γr : ReadNames) (E : apply.AEnv GF) (i 
   · ipureintro; exact hpeerI
   isplitr
   · ipureintro; exact hvotI
-  rw [Hcm.2.2.2]
+  rw [Hcm.2.2]
   iunfold kvCpOk
   iexact Hp
 

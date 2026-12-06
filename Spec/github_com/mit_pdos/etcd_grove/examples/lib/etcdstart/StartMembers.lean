@@ -6,8 +6,7 @@
 **The triple:** `StartMember`'s for every member of a list, each member `m` paired with its ghost
 names `g` (`xs : List (GMember × MemberG)`, the Go slice the members `xs.map (·.1)`), at one
 cluster (the peers `ps`, the bootstrap log, the peer-URL directory `dir`, the claimers' facts `Φs`,
-the network `γn`, the lease mode `lm`, the compaction mode `cmp`: `false` but for the compactor's
-k-member cluster, `notes/k8s-compactor-n-plan.md`), the members' names distinct and valid UTF-8, and each
+the network `γn`, the lease mode `lm`), the members' names distinct and valid UTF-8, and each
 member's URLs `urlsN` of the cluster's (its peer URL `http://Peer`, its client URL
 `http://Client`, the initial cluster's map of the members' names, `iuOf`): from the thread token and,
 per member, `bootstrap`'s contract (`bootPremise`), `memberBoot`, its network's HTTP side and its
@@ -64,7 +63,7 @@ abbrev StartMembers.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart ∗
       zapLoggerOk lg ∗ threadTok ∗ msl ↦*□ xs.map (·.1) ∗
       context.isClosedchanInit ∗
-      [∗list] x ∈ xs, memberPre N token (xs.map (·.1)) ps bootLog ctxs dir Φs γn lm x cmp }}
+      [∗list] x ∈ xs, memberPre N token (xs.map (·.1)) ps bootLog ctxs dir Φs γn lm x }}
     (App (App (App (App (App
       (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.StartMembers))
       (Val #msl)) (Val #token)) (Val #snapCount)) (Val #catchUp)) (Val #lg))

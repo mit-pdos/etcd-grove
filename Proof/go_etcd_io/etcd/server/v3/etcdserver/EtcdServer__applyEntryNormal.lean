@@ -798,7 +798,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOff
     ihave #Hkvi' := Hkvi
     iunfold srvKVInvs at Hkvi'
     icases Hkvi' with ⟨#HkI, -, #HrI, #HsI, %Hktie, %HNx, %Hlmt, -⟩
-    have HwOk := Hktie.2.2.1
+    have HwOk := Hktie.2.1
     have ⟨hNxP, hNxT, hCpP, hCpT⟩ := HwOk
     -- the committed entry's shape (the KV invariant's, `kv_log_plain`)
     imod kv_log_plain γr.raft γr.kv A₀ $$ HkI HrI HA0 with %Hpc0
@@ -984,7 +984,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOff
   ihave #Hkvi' := Hkvi
   iunfold srvKVInvs at Hkvi'
   icases Hkvi' with ⟨-, -, -, #HsI, %Hktie, %HNx, %Hlmt, #HwTie⟩
-  have HwOk := Hktie.2.2.1
+  have HwOk := Hktie.2.1
   have ⟨hNxP, hNxT, hCpP, hCpT⟩ := HwOk
   imod srvApplyKV_writer hPers hReach s E γr ρ.wait x $$ Hkvi HKV with ⟨HKV, #Hcx, -, -, %Hwf⟩
   obtain ⟨_, -, Hlx⟩ := Hwf

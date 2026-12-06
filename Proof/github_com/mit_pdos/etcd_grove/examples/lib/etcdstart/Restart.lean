@@ -212,7 +212,7 @@ def restartReqNames (ρ : ReqNames) (cursor applied committed notifier logs pend
 theorem restartReqNames_restartNames (ρ : ReqNames)
     (cursor applied committed notifier logs pend cok hi slot ipend : GName) (inc : Nat) :
     restartNames ρ (restartReqNames ρ cursor applied committed notifier logs pend cok hi slot ipend inc) :=
-  ⟨rfl, ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, Iff.rfl⟩, rfl, rfl⟩
+  ⟨rfl, ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, Iff.rfl⟩, rfl, rfl⟩
 
 open Iris.ProofMode in
 /-- **A restarted incarnation's names, allocated** (restart S7.4): from the cluster's persistent

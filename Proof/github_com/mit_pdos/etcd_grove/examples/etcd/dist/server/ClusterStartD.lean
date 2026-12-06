@@ -137,7 +137,7 @@ revision mode at a positive retention, or in periodic mode at a period of at lea
 some compaction mode and cluster retention meet `v3compactor.bootCfg` (off: no compaction; revision: the retention;
 periodic: retention `0`). -/
 theorem compactorCfg_of_wf {d : Deployment} (Hd : d.WellFormed) :
-    ∃ (cmp : Bool) (cret : Nat), v3compactor.bootCfg d.cfg.compactorMode d.cfg.retention cret := by
+    ∃ cret : Nat, v3compactor.bootCfg d.cfg.compactorMode d.cfg.retention cret := by
   obtain ⟨t, ⟨-, -, ⟨hc, -⟩, -, -⟩, hw⟩ := Hd
   -- `WellFormed`'s conjuncts by their statements, not their positions
   have hs' : t.cfg.Supported := by grind [typed.Deployment.WellFormed]
@@ -146,7 +146,7 @@ theorem compactorCfg_of_wf {d : Deployment} (Hd : d.WellFormed) :
   cases t.cfg.compactor with
   | off =>
     intro hc _
-    refine ⟨false, 0, v3compactor.bootCfg_off _ _ _ ?_⟩
+    refine ⟨0, v3compactor.bootCfg_off _ _ _ ?_⟩
     first
       | (apply BitVec.eq_of_toInt_eq; simp only [sint.Z] at hc; rw [hc]; try (first | rfl | decide); done)
       | word
@@ -154,27 +154,27 @@ theorem compactorCfg_of_wf {d : Deployment} (Hd : d.WellFormed) :
     intro hc hs
     obtain ⟨hm, hr, -⟩ := hc
     obtain ⟨h1, -⟩ := hs
-    refine ⟨true, r, ?_⟩
+    refine ⟨r, ?_⟩
     rw [hm]
     exact v3compactor.bootCfg_revision _ _ (by omega) (by omega)
   | periodic p =>
     intro hc hs
     obtain ⟨hm, hr, -⟩ := hc
     obtain ⟨h1, -⟩ := hs
-    refine ⟨true, 0, ?_⟩
+    refine ⟨0, ?_⟩
     rw [hm]
     exact v3compactor.bootCfg_periodic _ _ (by omega) rfl
 
 /-- **`compactorCfg_of_wf` with the token provider's tie** (#50 F7 S2 step 4): with auth on the slot is chosen as
-no compaction mode (`cmp = false`, `cret = 0`, `v3compactor.bootCfg_cret0`: the compactor, if on, needs no
-retention), what the auth-on allocation (`clusterAllocN`'s `Hon`) takes. -/
+the retention `0` (`v3compactor.bootCfg_cret0`: the compactor, if on, needs no retention), what the auth-on
+allocation (`clusterAllocN`'s `Hon`) takes. -/
 theorem compactorCfg_of_wf_auth {d : Deployment} (Hd : d.WellFormed) :
-    ∃ (cmp : Bool) (cret : Nat), v3compactor.bootCfg d.cfg.compactorMode d.cfg.retention cret ∧
-      (d.cfg.auth = true → cmp = false ∧ cret = 0) := by
-  obtain ⟨cmp, cret, h⟩ := compactorCfg_of_wf Hd
+    ∃ cret : Nat, v3compactor.bootCfg d.cfg.compactorMode d.cfg.retention cret ∧
+      (d.cfg.auth = true → cret = 0) := by
+  obtain ⟨cret, h⟩ := compactorCfg_of_wf Hd
   cases hau : d.cfg.auth
-  · exact ⟨cmp, cret, h, fun h' => nomatch h'⟩
-  · exact ⟨false, 0, v3compactor.bootCfg_cret0 h, fun _ => ⟨rfl, rfl⟩⟩
+  · exact ⟨cret, h, fun h' => nomatch h'⟩
+  · exact ⟨0, v3compactor.bootCfg_cret0 h, fun _ => rfl⟩
 
 end compactor
 
@@ -425,8 +425,8 @@ theorem names_members (c : ClusterNames) (d : Deployment) :
 /-- **Every member's share** (`memberShareD`) from the cluster's facts, the peer facts, the members' slices and their
 client address facts, at names `c` the allocation made true (`ClusterOk`) and a compactor slot the deployment's
 configuration meets. -/
-theorem memberShares_of (d : Deployment) (boot : List LogEntry) (c : ClusterNames) (lm : lease.Mode) (cmp : Bool)
-    (cret : Nat) (Hok : ClusterOk c (distPs d) boot lm cmp cret d.ids d.cfg.auth)
+theorem memberShares_of (d : Deployment) (boot : List LogEntry) (c : ClusterNames) (lm : lease.Mode)
+    (cret : Nat) (Hok : ClusterOk c (distPs d) boot lm cret d.ids d.cfg.auth)
     (Hcmp : v3compactor.bootCfg d.cfg.compactorMode d.cfg.retention cret) (Hinj : c.NamesInj) :
     ⊢ clusterFactsOf (GF := GF) c d.cfg.auth -∗ peerAddrFactsAt (GF := GF) c.net (dirD d) c.γ (cmsD d) -∗
       ([∗list] id ∈ d.ids, memberSliceOf (GF := GF) c d.ids (distPs d) (distCtxs d) (LogEntry.toEntries boot 0) id) -∗
@@ -456,7 +456,7 @@ theorem memberShares_of (d : Deployment) (boot : List LogEntry) (c : ClusterName
   obtain ⟨hid, hcl⟩ := members_getD_ids d k m hk
   iunfold memberShareD
   rw [hid, hcl]
-  iexists cmp, cret
+  iexists cret
   isplitr
   · ipureintro
     exact ⟨Hok, Hcmp, Hinj⟩
@@ -481,11 +481,11 @@ theorem lessorSlots_of (ids : List w64) (ls : w64 → GName) (au : w64 → EtcdG
     iexact Hsl
   · iexact Hsl
 
-/-- **The cluster's start at the members' shares, at the lease mode `lm` and the compaction setting `(cmp, cret)`**
+/-- **The cluster's start at the members' shares, at the lease mode `lm` and the retention `cret`**
 (see the file header; F8, `notes/etcd-dist-plan.md` §27.2 step 2): for a well-formed deployment `d` at the bootstrap log
 `boot` (`BootFacts`), a compaction mode and retention the deployment's compactor slot admits (`v3compactor.bootCfg`)
 and, with auth on, no compaction, from the protocol registry and every member's peer and client addresses unset, the
-cluster's names `c` (their KV start log the empty one, their lease mode `lm`, their compaction setting `(cmp, cret)`,
+cluster's names `c` (their KV start log the empty one, their lease mode `lm`, their retention `cret`,
 their lessor and auth names injective), the cluster's persistent facts (`clusterFactsOf`: with auth off its KV invariant
 `kvInv ⟨c.γ, [], 0⟩ c.γk`, `kvInv_of_clusterFacts`), with auth on (F7 S13) the KV names' raft log raft's
 (`c.γk.rlog = c.γ.log`) and the client's `etcdKV` and auth history view at the start, with auth off in the lease mode
@@ -493,11 +493,10 @@ their lessor and auth names injective), the cluster's persistent facts (`cluster
 member's share. -/
 theorem clusterStartDC (d : Deployment) (Hd : d.WellFormed) (boot : List LogEntry) (Hbf : BootFacts d boot)
     (Hrb : receiptBound GF ≤ 2 ^ 60) (lm : lease.Mode) (hap : lm = .revocable → leaseIdsApart d.ids)
-    (cmp : Bool) (cret : Nat) (Hcmp : v3compactor.bootCfg d.cfg.compactorMode d.cfg.retention cret)
-    (Hon : d.cfg.auth = true → cmp = false ∧ cret = 0) :
+    (cret : Nat) (Hcmp : v3compactor.bootCfg d.cfg.compactorMode d.cfg.retention cret)
+    (Hon : d.cfg.auth = true → cret = 0) :
     ⊢ regCtx -∗ ([∗list] a ∈ d.members.flatMap (fun m => [m.peer, m.client]), addrUnset a) ={⊤}=∗
-      ∃ c : ClusterNames, ⌜c.γk.log0 = [[], []] ∧ c.γk.lm = lm ∧ c.γk.cmp = cmp ∧ c.γk.cret = cret ∧
-          c.NamesInj⌝ ∗
+      ∃ c : ClusterNames, ⌜c.γk.log0 = [[], []] ∧ c.γk.lm = lm ∧ c.γk.cret = cret ∧ c.NamesInj⌝ ∗
         clusterFactsOf (GF := GF) c d.cfg.auth ∗
         -- (F7 S13) with auth on, the KV names' raft log raft's, the client's `etcdKV` and auth history view at
         -- the start (`clusterAllocN`'s auth arm)
@@ -531,7 +530,7 @@ theorem clusterStartDC (d : Deployment) (Hd : d.WellFormed) (boot : List LogEntr
   ihave Hp := peers_cms d $$ Hp
   ihave Hc := clients_cms d $$ Hc
   imod (clusterAllocN (GF := GF) d.ids (distPs d) hperm _ hid0 (distCtxs d) boot Hbc (by omega) (by omega)
-      lm hap cmp cret d.cfg.auth Hon)
+      lm hap cret d.cfg.auth Hon)
     with ⟨%γ, %γk, %issued, %cnt, %wn, %fs, %gen, %idx, %cok, %rev, %reg, %Hγ, #Hf, Hsl, Hetcd⟩
   imod (memberNames_alloc (GF := GF) d.ids Hd.idsNodup.1) with ⟨%ls, %au, %Hinj, Hnm⟩
   imod (peersAt_start (dirD d) γ (cmsD d)) $$ Hreg Hp with ⟨%gr, #Hpf⟩
@@ -542,8 +541,7 @@ theorem clusterStartDC (d : Deployment) (Hd : d.WellFormed) (boot : List LogEntr
   iexists ⟨γ, γk, issued, cnt, wn, fs, gen, idx, cok, rev, reg, ls, au, gr⟩
   isplitr
   · ipureintro
-    exact ⟨Hγ.2.2.2.2.2.1, Hγ.2.2.2.2.2.2.2.2.2.2.2.2.1, Hγ.2.2.2.2.2.2.2.2.2.2.1,
-      Hγ.2.2.2.2.2.2.2.2.2.2.2.1, Hinj⟩
+    exact ⟨Hγ.2.2.2.2.2.1, Hγ.2.2.2.2.2.2.2.2.2.2.2.1, Hγ.2.2.2.2.2.2.2.2.2.2.1, Hinj⟩
   isplitr
   · iexact Hf
   isplitl [Hetcd]
@@ -554,7 +552,7 @@ theorem clusterStartDC (d : Deployment) (Hd : d.WellFormed) (boot : List LogEntr
   icases Hnm with ⟨Hnm, #Hsl8⟩
   isplitr
   · iexact Hsl8
-  iapply (memberShares_of d boot ⟨γ, γk, issued, cnt, wn, fs, gen, idx, cok, rev, reg, ls, au, gr⟩ lm cmp cret Hγ Hcmp
+  iapply (memberShares_of d boot ⟨γ, γk, issued, cnt, wn, fs, gen, idx, cok, rev, reg, ls, au, gr⟩ lm cret Hγ Hcmp
     Hinj) $$ Hf Hpf Hsl Hcs Hnm
 
 /-- **The cluster's facts give its KV invariant** with auth off (`kvInvM false` is `kvInv`): what the compact
@@ -582,16 +580,16 @@ theorem clusterStartDL (d : Deployment) (Hd : d.WellFormed) (boot : List LogEntr
         clientSvcFacts (cmsD d) (c.view d.cfg.auth) ∗
         ([∗list] id ∈ d.ids, lease.lessorSlot (GF := GF) (c.ls id)) ∗
         [∗list] i ↦ _m ∈ d.members, memberShareD (GF := GF) c lm d (distPs d) (distCtxs d) boot i := by
-  obtain ⟨cmp, cret, Hcmp, Hon⟩ := compactorCfg_of_wf_auth Hd
+  obtain ⟨cret, Hcmp, Hon⟩ := compactorCfg_of_wf_auth Hd
   iintro #Hreg Hs
-  imod (clusterStartDC d Hd boot Hbf Hrb lm hap cmp cret Hcmp Hon) $$ Hreg Hs
+  imod (clusterStartDC d Hd boot Hbf Hrb lm hap cret Hcmp Hon) $$ Hreg Hs
     with ⟨%c, %Hc, -, Hetcd, #Hcs, #Hsl, Hms⟩
   ihave Hetcd := ite_drop_left d.cfg.auth _ _ $$ Hetcd
   imodintro
   iexists c
   isplitr
   · ipureintro
-    exact ⟨Hc.1, Hc.2.1, Hc.2.2.2.2⟩
+    exact ⟨Hc.1, Hc.2.1, Hc.2.2.2⟩
   iframe Hetcd Hms
   iframe #
 
