@@ -3,6 +3,7 @@ Proof of `Spec/go_etcd_io/etcd/client/v3/txn__Else.lean`. Lean-first (no Rocq co
 -/
 module
 
+public import Proof.go_etcd_io.etcd.client.v3.TxnFrozenLaws
 public import Spec.go_etcd_io.etcd.client.v3.txn__Else
 public import Spec.go_etcd_io.etcd.client.v3.Op__isWrite
 public import Spec.go_etcd_io.etcd.client.v3.Op__toRequestOp
@@ -49,7 +50,7 @@ local macro "else_tail" : tactic => `(tactic| (
     · rw [show sint.nat (n + W64 1) = sint.nat n + 1 by word, List.take_add_one, Hopi]
       simp only [Option.toList_some, ← List.append_assoc, List.map_append, List.map_cons,
         List.map_nil]
-      iapply reqOpsAt_snoc
+      iapply reqOpsFrozenAt_snoc
       iframe #
       rw [← OpT.wire_txnOp t op Hto]
       iexact Hp
@@ -83,7 +84,7 @@ theorem txn.Else.wp_proof (wp_isWrite : Op.isWrite.spec (GF := GF) (hG := hG))
         structFieldRef go_etcd_io.etcd.client.v3.txn go!"isWrite" tp ↦ iw' ∗
       "Hfas" ∷ structFieldRef go_etcd_io.etcd.client.v3.txn go!"fas" tp ↦ fsl' ∗
       "Hfsl" ∷ fsl' ↦* fps' ∗ "Hfcap" ∷ ownSliceCap Loc fsl' (DFrac.own 1) ∗
-      "#Hfpa" ∷ reqOpsAt fps' ((b.model.elseOps ++ ops.take (sint.nat n)).map opWire) ∗
+      "#Hfpa" ∷ reqOpsFrozenAt fps' ((b.model.elseOps ++ ops.take (sint.nat n)).map opWire) ∗
       "%Hn" ∷ ⌜0 ≤ sint.Z n ∧ sint.Z n ≤ (vs.length : Int)⌝) $$ [i op Hiw Hfas Hfsl Hfcap]
   · iexists W64 0, _, iw, fsl, fps
     simp only [named]

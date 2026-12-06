@@ -185,7 +185,7 @@ def memberBuiltOnL (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (
     srvReadyCloser s E ∗ srvNetMember γn s id τ ∗ srvTrTok γn τ ∗
     memberPeerServeRes γn τ served ∗
     srvLeaseRd s E m ∗ srvStop.keep s cfg E γrn γk ∗
-    □ (srvTLSId s -∗ False) ∗ srvAuthStoreOn s E.RD)
+    □ (srvTLSId s -∗ False) ∗ srvAuthStoreOn s E.authMode E.RD)
 
 /-- **A member started with auth on, with the lessor at `γl`, from its parts** (`memberUpOn_intro`'s, for
 `memberUpOnL`): its conjuncts, the views at the slot `AuthC.on γa`'s mode, and the lessor's name; (#85 h36) with the
@@ -200,7 +200,7 @@ theorem memberUpOnL_intro (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg :
       srvAuthLb s E ∗ srvWatchBuilt s E ∗ srvServeFacts s E cfg ∗
       srvGoRes s ∗ srvLgReader s ∗ srvBemuReader s ∗
       ([∗list] _x ∈ List.replicate memberReadN (), srvReadReader s ρ.rd) ∗
-      srvPeerCtl γn s id ∗ □ (srvTLSId s -∗ False) ∗ srvAuthStoreOn s E.RD ∗ srvLeaseRd s E m ⊢
+      srvPeerCtl γn s id ∗ □ (srvTLSId s -∗ False) ∗ srvAuthStoreOn s E.authMode E.RD ∗ srvLeaseRd s E m ⊢
     memberUpOnL (GF := GF) s ρ E₀ lg γn id γa m γl := by
   iintro ⟨%HEc, #Hrp, #Hrvb, #Hcvo, #Hreq, #Hrd, #Hlb, #Hwb, #Hsf, Hgo, Hlg3, Hbemu, Hrslots, Hctl, #Htls, #HBF, #Hlrd⟩
   iunfold memberUpOnL

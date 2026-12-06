@@ -5,6 +5,7 @@ the contract `EtcdServer.Authenticate` takes on `s.AuthStore()`. Lean-first (no 
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRequest
+public import Proof.go_etcd_io.etcd.server.v3.auth.Reads
 
 @[expose] public section
 
@@ -26,25 +27,27 @@ variable [sem : go.Semantics]
 `RD` (held and given back: the real method read-locks `enabledMu` and the backend), returns some
 revision and an error one the gRPC layer can take (`applyErrIs`); `GenTokenPrefix()` a prefix with
 no space (`auth.tokPrefixOk`, what the admission of an `Authenticate` entry needs) and no error;
-`Revision()` returns. Nothing of `CheckPassword`'s success (auth enabled, the user present at the
-revision) nor of `Revision`'s verdict: the server's spec needs neither (the token's issue is the
-apply thread's). Of the kind of `isReqAuth` (`InvRequest.lean`; a module of its own so that the
+`Revision()` returns. In the store's mode `M` (#84 part 2, (a1)/(a2), 2026-12-06), `CheckPassword`'s
+answer (`auth.passwordChecked`: on success auth enabled, the user present at the revision) and
+`auth.notEnabled` (its `ErrAuthNotEnabled` only with auth off at a recorded state); until then nothing of
+its success. Nothing of `Revision`'s verdict (the token's issue is the apply thread's). Of the kind of `isReqAuth` (`InvRequest.lean`; a module of its own so that the
 request path's modules do not rebuild); of the real store, `authnStoreOk_of_authInv`
 (`AuthReqDerive.lean`), exported with auth on only (with auth off the store is `NewAuthStore`'s
 axiom, which states no such clause). -/
-def authnStoreOk (st : GoInterface) (RD : IProp GF) : IProp GF :=
+def authnStoreOk (M : auth.AuthMode) (st : GoInterface) (RD : IProp GF) : IProp GF :=
   iprop(∃ ai : GoInterfaceOk, ⌜st = GoInterface.ok ai⌝ ∗
     □ (∀ (name pw : GoString),
       {{ RD }} (App (App (Val #(methods ai.ty go!"CheckPassword" ai.v)) (Val #name)) (Val #pw))
-      {{ (rev : w64) (err : GoInterface), RET (PairV #rev #err); RD ∗ applyErrIs err }}) ∗
+      {{ (rev : w64) (err : GoInterface), RET (PairV #rev #err); RD ∗ applyErrIs err ∗
+        auth.passwordChecked M name rev err ∗ auth.notEnabled M err }}) ∗
     □ ({{ True }} (App (Val #(methods ai.ty go!"GenTokenPrefix" ai.v)) (Val #()))
       {{ (pre : GoString) (err : GoInterface), RET (PairV #pre #err);
           ⌜err = GoInterface.nil ∧ auth.tokPrefixOk pre⌝ }}) ∗
     □ ({{ True }} (App (Val #(methods ai.ty go!"Revision" ai.v)) (Val #()))
       {{ (x : w64), RET #x; True }}))
 
-instance authnStoreOk_persistent (st : GoInterface) (RD : IProp GF) :
-    Persistent (authnStoreOk (GF := GF) st RD) := by
+instance authnStoreOk_persistent (M : auth.AuthMode) (st : GoInterface) (RD : IProp GF) :
+    Persistent (authnStoreOk (GF := GF) M st RD) := by
   unfold authnStoreOk; infer_instance
 
 end defs

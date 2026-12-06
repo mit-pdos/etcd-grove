@@ -81,8 +81,8 @@ WithIgnoreLease:
 OpGet: IsOptsWithPrefix IsOptsWithFromKey Op__applyOpts
 OpPut: Op__applyOpts
 OpDelete: IsOptsWithPrefix IsOptsWithFromKey Op__applyOpts
-proto_Clone:
-cloneCompare: proto_Clone
+proto_ClonePb:
+cloneCompare: proto_ClonePb =pbCmpC_codecOk_linked
 Cmp__Clone: cloneCompare
 mustInt64:
 mustInt64orLeaseID: mustInt64

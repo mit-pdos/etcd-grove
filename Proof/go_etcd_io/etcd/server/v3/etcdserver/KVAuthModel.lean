@@ -782,7 +782,7 @@ theorem kvWorkOn_of_kvWork (cfg : SrvRaft) (γk : KVNames) (L : List EntryModel)
     (hlg : γk.lg = false) :
     kvWork (GF := GF) cfg γk L ⊢ kvWorkOn cfg γk L := by
   unfold kvWork kvWorkOn
-  iintro ⟨%h, #H⟩
+  iintro ⟨%h, #H, -⟩
   iframe H
   ipureintro
   exact ⟨fun m hm => entryShapeOn_of_entryShape γk.lm m (h.1 m hm), h.2⟩
@@ -914,7 +914,7 @@ H-rr1) the start and requested logs' size facts (`kvLogSmall`, as `kvInv`'s). (A
 2026-11-15) The model on the triple state with its lease table (the state's half at the model's log and
 table, `kvLeases`), the log at the cluster's lease mode (`plainLogOn γk.lm`), the start log attaching
 no key to a lease (`mvcc.LogNoLease`), and the claim rights of the log's revocable-mode grant ids
-(`kvGrantIds`, as `kvInv`'s). The clients' half is kept whatever the mode, unlike `kvInv`'s `kvStQ`.
+(`kvGrantIds`, as `kvInv`'s). The clients' half is kept whatever the mode (as `kvInv`'s since the no-mode plan's N3 m4).
 (The no-mode plan's N3 m3b, 2026-12-04) The log at the cluster's compaction mode too (`plainLogOn γk.cmp`,
 which admits a compaction in M2's scope in compaction mode), and, last, each committed compaction's claims
 (`cmpLogOk`, as `kvInv`'s). At `γk.cmp = false` it means what it meant (`plainLogOn_of_false`,
@@ -1029,6 +1029,8 @@ theorem kvInv_authOn (γ : ServerRaftNames) (γk : KVNames) :
     ⊢ kvInv (GF := GF) γ γk ={⊤}=∗ ⌜γ.raft.authOn = false⌝ := by
   iintro #Hinv
   iunfold kvInv at Hinv
+  icases Hinv with ⟨#Hinv, #HinvSh⟩
+  have HkvM := kvMainN_sub
   iinv Hinv with >Hi Hclose
   icases Hi with ⟨%L, HL, Hσ, %Hok, #Hw, HG⟩
   imod Hclose $$ [HL Hσ HG] with -

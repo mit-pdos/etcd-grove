@@ -331,18 +331,62 @@ which grpc's server converts; why, `ctxPassed`: k8s etcd3 7c-2 part 2, G1-a′),
 (`status.Error(codes.Unknown, err.Error())`, of description `err.Error()`: `errMsgP err P`; errdesc
 stage 2b, 2026-11-21: some description `m`, `descIs e m`, until then the pure `errDesc e`). -/
 def grpcErrOut (P : GoString → Prop) (err e : GoInterface) : IProp GF :=
-  iprop(∃ (mp : Loc) (M : GMap GoInterface GoInterface) (kf kc : GoInterface),
+  iprop(∃ (mp : Loc) (M : GMap GoInterface GoInterface) (kf kc ka : GoInterface),
     globalAddr go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.toGRPCErrorMap ↦□ mp ∗
     (letI := EtcdGrove.v3rpc.errKeys; (mp ↦$□ M : IProp GF)) ∗
     globalAddr go_etcd_io.etcd.server.v3.storage.mvcc.ErrFutureRev ↦□ kf ∗
     globalAddr go_etcd_io.etcd.server.v3.storage.mvcc.ErrCompacted ↦□ kc ∗
     go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.grpcErrMapOk M kf kc ∗
+    globalAddr go_etcd_io.etcd.server.v3.auth.ErrAuthNotEnabled ↦□ ka ∗
+    go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.grpcErrMapAuthOk M kf kc ka ∗
     ((⌜e = err⌝ ∗ ctxPassed err) ∨ ⌜M !! err = some e⌝ ∨
       (⌜M !! err = none⌝ ∗ ∃ m : GoString, go_etcd_io.etcd.cache.v3.descIs e m ∗ ⌜P m⌝)))
 
 instance grpcErrOut_persistent (P : GoString → Prop) (err e : GoInterface) :
     Persistent (grpcErrOut (GF := GF) P err e) := by
   unfold grpcErrOut; infer_instance
+
+/-- **`err` is none of the three auth errors whose gRPC errors are refusals** (persistent; #84 (ii)
+step 2a, 2026-12-05; `authRefusalKeys`): what `togRPCError`'s map arm needs to give no refusal. -/
+def notAuthKey (err : GoInterface) : IProp GF :=
+  iprop(□ ∀ (X : GoString) (k : GoInterface),
+    ⌜X ∈ go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.authRefusalKeys⌝ → globalAddr X ↦□ k -∗
+      ⌜k ≠ err⌝)
+
+instance notAuthKey_persistent (err : GoInterface) : Persistent (notAuthKey (GF := GF) err) := by
+  unfold notAuthKey; infer_instance
+
+open Iris.ProofMode in
+/-- **What `togRPCError` made of an error that is no auth key has no refusal's description** (#84
+(ii) step 2a, 2026-12-05), when a passed-through `err` has none (`ctxPassed`: a context error) and the
+fallback's message avoids them (`P`): by `grpcErrOut`'s arm, `err` itself; the map's value, which has a
+refusal's description only at an auth key (`grpcErrMapOk_refusal`); or the fallback's. -/
+theorem grpcErrOut_notDescIn (P : GoString → Prop) (err e : GoInterface)
+    (hP : ∀ m, P m → m ∉ go_etcd_io.etcd.cache.v3.refusalDescs) (hne : e ≠ GoInterface.nil) :
+    grpcErrOut (GF := GF) P err e ⊢ notAuthKey err -∗
+      □ (ctxPassed err -∗ ∃ m : GoString, go_etcd_io.etcd.cache.v3.descIs err m ∗
+        ⌜m ∉ go_etcd_io.etcd.cache.v3.refusalDescs⌝) -∗
+      go_etcd_io.etcd.cache.v3.notDescIn go_etcd_io.etcd.cache.v3.refusalDescs e := by
+  iintro #G #Hna #Hct
+  iunfold grpcErrOut at G
+  icases G with ⟨%mp, %M, %kf, %kc, %ka, -, -, -, -, #HM, -, -, #Hbr⟩
+  iunfold go_etcd_io.etcd.cache.v3.notDescIn
+  isplitr
+  · ipureintro; exact hne
+  icases Hbr with (⟨%Hee, #Hcp⟩ | %Hmap | ⟨-, %mfb, #Dfb, %Hfb⟩)
+  · subst Hee
+    iapply Hct $$ Hcp
+  · ihave ⟨%mv, #Dv, Hr⟩ := go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.grpcErrMapOk_refusal $$ HM %Hmap
+    iexists mv
+    iframe Dv
+    icases Hr with (%Hr | ⟨%X, %HX, #Hk⟩)
+    · ipureintro; exact Hr
+    · iunfold notAuthKey at Hna
+      ihave %Hne := Hna $$ %X %err %HX Hk
+      exact absurd rfl Hne
+  · iexists mfb
+    iframe Dfb
+    ipureintro; exact hP _ Hfb
 
 /-- **A check's result** `err` for the outcome `c` of its pure check: `nil`, or the error the
 `rpctypes` variable of `c` holds. -/

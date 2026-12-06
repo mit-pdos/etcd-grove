@@ -42,14 +42,15 @@ def bkPhaseRow (L : GooseLocalGS GF) (R : Roots) (J i0 : Ino) (D : Data) (KB : D
     BkPhase → IProp GF
   | .closed => iprop(bkImgRow (hG := ⟨G, etcd_dist.atCtx L⟩) R J i0 D ∗ KB D D ∗ £ 1 ∗ £ 1)
   | .opened => bkOpenRow (hG := ⟨G, etcd_dist.atCtx L⟩) R J i0 D KB
-  | .renamed is j Ds => bkRenRow (hG := ⟨G, etcd_dist.atCtx L⟩) R J i0 is j D Ds KB
+  | .renamed is j Ds => bkRenRow (hG := ⟨G, etcd_dist.atCtx L⟩) R J i0 is j Ds KB
 
 /-- **The next start's backend image from each phase** (B4-R R5; the law `hNS`'s crash arm consumes; proved by
 `bkRowNext_law_holds`): at a crash of `L` (crash premise `hQ`, bbolt's), the slot's backend row in any phase, with the slot's
 payload `srvKBW`, and the next generation's name row for whatever file the crashed tree names `db` (a wand,
 from the tree split), give at `L'` the restart image's backend row `bkImgRow R' J i' D'` and the payload at
 `(D', D')` (the image's data `D := D'` of `srvCrashImageAtK`, `hNS`'s `.crash … D …`), the crash rest with `i'`
-taken, and back the old generation's shared mode and its claim on the row's names. -/
+taken, and back the old generation's shared mode and its claim on the row's names, at any fraction ((F), 2026-12-05,
+etcd-grove-03 #50 7437431476: the rows keep a fraction from `.open0` on; until then the whole claim). -/
 def bkRowNext.law : Prop :=
   ∀ (L L' : GooseLocalGS GF) (V' : Hist) (Q : OsState → OsState → Prop),
     (∀ st st', Q st st' → bbolt.BoltCrashDb st st') →
@@ -65,7 +66,7 @@ def bkRowNext.law : Prop :=
         srvKBW (hG := ⟨G, etcd_dist.atCtx L'⟩) γ ρo γm γf D' D' ∗
         crashRest Q (gooseOsGS (L := etcd_dist.atCtx L)) (gooseOsGS (L := etcd_dist.atCtx L')) (i' :: Dx) tt V' ∗
         osSharedInv (L := etcd_dist.atCtx L) R ∗
-        ∃ (N : NameSet) (h : NamesH), osNames (L := etcd_dist.atCtx L) J N (DFrac.own 1) h
+        ∃ (N : NameSet) (dq : DFrac) (h : NamesH), osNames (L := etcd_dist.atCtx L) J N dq h
 
 /-- `bkImgAny` is ghost state only: the same at every generation (mvcc's sealed image by `mvccImage_gen`,
 the rest by its global instances). -/
@@ -106,7 +107,7 @@ theorem bkRowNext_law_holds : bkRowNext.law (GF := GF) := by
     imod nameCrash_crash Q (etcd_dist.atCtx L) (etcd_dist.atCtx L') Dx tt V' R J go!"db" (DFrac.own 1) h
         (durNamed i0) ⊤ (by simp) $$ Hsh Hrest Hn Hnc with ⟨%hdb, Hrest, Hn⟩
     unfold durNamed at hdb
-    icases fileHoldsMDurC_crash Q (etcd_dist.atCtx L) (etcd_dist.atCtx L') Dx tt V' i0 (hDx _ hdb)
+    icases bbolt.fileHoldsMDurC_crash Q (etcd_dist.atCtx L) (etcd_dist.atCtx L') Dx tt V' i0 (hDx _ hdb)
         ⟨J, go!"db", hdb⟩ D $$ Hrest Hf0 with ⟨Hf', Hrest⟩
     ispecialize Hnm $$ %i0 %hdb
     imodintro
@@ -123,14 +124,14 @@ theorem bkRowNext_law_holds : bkRowNext.law (GF := GF) := by
     · iapply (srvKBW_ctx L L' γ ρo γm γf D D)
       iexact HK
     iframe Hrest Hsh
-    iexists _, h; iexact Hn
+    iexists _, _, h; iexact Hn
   | opened =>
     simp only [bkPhaseRow]
     iintro Hrow #Hcr Hrest Hnm
     iunfold bkOpenRow at Hrow
     icases Hrow with ⟨%hfs, Hr2⟩
     imod bkOpenRow_crash L L' V' Q hQ R J i0 D _ Dx hDx $$ [Hr2] Hcr Hrest
-      with ⟨%hdb, ⟨%D', %Dl, %Dn, %hD', Hf', HK⟩, Hrest, #Hsh, %h, Hn⟩
+      with ⟨%hdb, ⟨%D', %Dl, %Dn, %hD', Hf', HK⟩, Hrest, #Hsh, %dq, %h, Hn⟩
     · iunfold bkOpenRow
       isplitr
       · ipureintro; exact hfs
@@ -163,14 +164,14 @@ theorem bkRowNext_law_holds : bkRowNext.law (GF := GF) := by
     · iapply (srvKBW_ctx L L' γ ρo γm γf D' D')
       iexact HK
     iframe Hrest Hsh
-    iexists _, h; iexact Hn
+    iexists _, _, h; iexact Hn
   | renamed is j Ds =>
     simp only [bkPhaseRow]
     iintro Hrow - Hrest Hnm
     iunfold bkRenRow at Hrow
     icases Hrow with ⟨%hfs, Hr2⟩
-    imod bkRenRow_crash L L' V' Q R J i0 is j D Ds _ Dx hDx $$ [Hr2] Hrest
-      with ⟨%i', %D', %Dl, %Dn, %hp, Hf', HK, Hrest, #Hsh, %h, Hn⟩
+    imod bkRenRow_crash L L' V' Q R J i0 is j Ds _ Dx hDx $$ [Hr2] Hrest
+      with ⟨%i', %D', %Dl, %Dn, %hp, Hf', HK, Hrest, #Hsh, %dq, %h, Hn⟩
     · iunfold bkRenRow
       isplitr
       · ipureintro; exact hfs
@@ -196,7 +197,7 @@ theorem bkRowNext_law_holds : bkRowNext.law (GF := GF) := by
       iapply (srvKBW_at (hG := ⟨G, etcd_dist.atCtx L⟩) γ ρo γm γf Dl Dn D' hD')
       iexact HK
     iframe Hrest Hsh
-    iexists _, h; iexact Hn
+    iexists _, _, h; iexact Hn
 
 end law
 

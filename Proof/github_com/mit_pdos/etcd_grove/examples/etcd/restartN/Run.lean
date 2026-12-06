@@ -161,9 +161,10 @@ def stopCand (N : Nat) (m s : Loc) (γn : NetNames GF) (γ : SrvRaft) (γk : KVN
     (ids : List w64) (ps : List w64) (ctxs : List (List w8)) (boot : List LogEntry) : IProp GF :=
   iprop(∃ (x : GMember) (id : w64) (reg : GName) (ρ : ReqNames) (E : apply.AEnv GF) (dd : GoString)
       (γS : SwNames),
-    ⌜go!"http://" ++ x.Peer' ∈ dirN ms ids id ∧ x ∈ ms ∧ ρ.rd.kv.st = γk.st ∧ srvStop.scope E⌝ ∗
+    ⌜go!"http://" ++ x.Peer' ∈ dirN ms ids id ∧ x ∈ ms ∧ ρ.rd.kv.st = γk.st ∧ E.authOn = false⌝ ∗
     memberRec m γS γn x.Name' x.Peer' x.Client' ∗ srvAppliedInv s E ρ.rd ∗
-    srvDataDir s (memberDataDir x.Name') ∗ srvStopRight s E ρ.rd.raft.raft ρ id dd ∗ srvStopReaders E ∗
+    srvDataDir s (memberDataDir x.Name') ∗ srvCfgFieldAddr s go!"AutoCompactionRetention" ↦□ W64 0 ∗
+    srvStopRight s E ρ.rd.raft.raft ρ id dd ∗ srvStopReaders E ∗
     netHttpOk γn id ∗
     etcdstart.bootPremiseR N ps (LogEntry.toEntries boot 0) ctxs (dirN ms ids) token x.Name'
       (urlsN ms x) id ∗
@@ -187,7 +188,7 @@ theorem stopCand_of (hRS : mvcc.api.mvccReaders_split.law (GF := GF)) (N : Nat) 
   iintro Hst Htok Hrf #Hnet #HbR
   icases Hrf with ⟨#Hrf, %hc⟩
   iunfold memberStarted at Hst
-  icases Hst with ⟨Hup, ⟨%γS, Hrec⟩, #Hdd⟩
+  icases Hst with ⟨Hup, ⟨%γS, Hrec⟩, #Hdd, #Hret⟩
   ihave Hup := Hup $$ Htok
   icases etcd_restart1.memberUp_splitStop hRS _ _ _ _ _ _ .none $$ Hup with
     ⟨%Ea, %γw, %dd, %HE, #Hreq, #Hrd, -, Hgo, Hsr, Hrds⟩
@@ -207,7 +208,7 @@ theorem stopCand_of (hRS : mvcc.api.mvccReaders_split.law (GF := GF)) (N : Nat) 
   iframe Hrec Hsr Hrds
   iframe #
   ipureintro
-  exact ⟨hd, hxm, hst, HE.2, by rw [HE.1.2.2.2, hc]⟩
+  exact ⟨hd, hxm, hst, HE.2⟩
 
 /-- **The `j`-th started member's facts** (pure): its pair of the servers' and records' slices, its
 member and ghost names, its id. -/
@@ -243,7 +244,7 @@ theorem wp_put' (wp_put : put.spec (GF := GF) (hG := hG)) (s : Loc) (E : apply.A
     (ρ : ReqNames) (γc : GName) (j : w64) (h0 : 0 ≤ sint.Z j) (hj : sint.Z j < r3NPuts)
     [ReceiptBoundLe GF (2 ^ 48)] (hE : E.authOn = false) (hlv : srvLevels (GF := GF)) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.restartN ∗
-        isServerReq s E ρ ∗ srvRevokeBuilt s E ∗ threadTok ∗
+        isServerReq s E ρ ∗ kvWlIs ρ.kv none ∗ srvRevokeBuilt s E ∗ threadTok ∗
         r3Inv ρ.kv γc ∗ monoNatAuthOwn γc (1 : Qp).half (sint.nat j) }}
       (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.etcd.restartN.put))
         (Val #s)) (Val #j))
@@ -331,12 +332,12 @@ theorem Run.wp_proof
   ihave Hss : [∗list] m ∈ (members k).map (fun m => (m.Name', m.Peer', (none : Option GoString))),
       memberStartRes (GF := GF) m.1 ⟨some m.2.1, m.2.2⟩ $$ [Hss]
   · rw [BigSepL.bigSepL_map]; iexact Hss
-  imod (allocN hne ids ps Hbf.perm id0 hid0 ctxs boot Hbf.toBootCore (dirN (members k) ids)
+  imod (allocNW hne ids ps Hbf.perm id0 hid0 ctxs boot Hbf.toBootCore (dirN (members k) ids)
       ((members k).map (fun m => (m.Name', m.Peer', (none : Option GoString)))) Hdok.1
       (fun i h hm => by rw [List.map_map]; exact etcd_putgetN.dirN_host _ ids i h hm)
       (by omega) (by omega) .none lease.runCfg_none (fun h => nomatch h))
       $$ Hmarsh Hss
-    with ⟨%γ, %γk, %Φs, %γn, %gs, %Hal, #Hnet, Hbs, Hfrs, Hetcd⟩
+    with ⟨%γ, %γk, %Φs, %γn, %gs, #Hpin, %Hal, #Hnet, Hbs, Hfrs, Hetcd⟩
   isimp only [ne_eq, not_true_eq_false, decide_false, Bool.false_eq_true, ↓reduceIte] at Hetcd
   obtain ⟨hvs, hrule, hboot, hγn1, hγn2, hgids, hgok, hc0, hch, hlog, -, -⟩ := Hal
   have hglen : (members k).length = gs.length := by
@@ -442,6 +443,8 @@ theorem Run.wp_proof
   have hgok0 := hgok p0.2.2 (List.of_mem_zip (List.mem_of_getElem? hx0)).2
   ihave #Hinv₀ : r3Inv p0.2.2.ρ.rd.kv γc $$ []
   · rw [r3Inv_st p0.2.2.ρ.rd.kv γk hgok0.2.1 γc]; iexact Hinv
+  ihave #Hpin₀ : kvWlIs p0.2.2.ρ.rd.kv none $$ []
+  · rw [kvWlIs_congr hgok0.2.2.2.2.2.2]; iexact Hpin
   ihave %Hsll := ownSlice_len $$ Hssl
   have Hb0 : 0 ≤ sint.Z (W64 0) ∧ sint.Z (W64 0) < sint.Z ssl.len := by
     obtain ⟨h1, h2⟩ := Hsll; simp only [List.length_map, hzk] at h1; constructor <;> word
@@ -581,7 +584,7 @@ theorem Run.wp_proof
   subst Hv
   (try wp_auto)
   iunfold stopCand at Hc
-  icases Hc with ⟨%x, %id, %reg, %ρ, %E, %dd, %γS, ⟨%hd, %hxm, %hst, %hsc⟩, Hrec, #Hai, #Hdd, Hsr, Hrds,
+  icases Hc with ⟨%x, %id, %reg, %ρ, %E, %dd, %γS, ⟨%hd, %hxm, %hst, %hsc⟩, Hrec, #Hai, #Hdd, #Hret, Hsr, Hrds,
     #Hnetx, #HbR, #Hrfx⟩
   -- `stop(srvs[j], k)`
   ihave %Hρr : ⌜ρ.rd.raft.raft = { γ with reg := reg }⌝ $$ []

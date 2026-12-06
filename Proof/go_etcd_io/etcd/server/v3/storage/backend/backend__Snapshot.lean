@@ -67,15 +67,15 @@ private theorem bbolt.snapGlue_DBBegin (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSe
 , bbolt.DB.Begin.spec (GF := GF) (hG := hG)) :
   ∀ (db : Loc) (γ : BNames) (P : BParams) (W Pk : IProp GF) (path : GoString) (qo : Qp) (i n : Nat)
     (R : IProp GF) (Q : ObsQ),
-  γ.db.ns = dbNs path →
+  γ.db.ns = dbNs path → γ.db.lvl = 0 →
   {{ isDB db γ.db ∗ threadTok ∗ cmtInv γ P W Pk ∗ bOpen γ qo ∗ regTok γ P i n R Q ∗
       cntLb γ (n + 1) ∗ £ 1 ∗ £ 1 }}
     (App (Val (db @!! go.GoType.PointerType go_etcd_io.bbolt.DB.ty @!! go!"Begin")) (Val #false))
   {{ (tx : Loc) (err : GoInterface), RET (PairV #tx #err);
-      (⌜err = GoInterface.nil⌝ ∗ ∃ D : backend.Data, txLive tx γ.db 1 (bbolt.TxView.ro D) ∗
+      (⌜err = GoInterface.nil⌝ ∗ ∃ D : backend.Data, txLive tx γ.db 1 (bbolt.TxView.ro D) ∗ rdRest γ.db ∗
         bOpen γ qo ∗ R ∗ fkRd γ P (D, ⟨∅, W64 0⟩) ∗ ⌜obsAt P Q D⌝) ∨
       ⌜err ≠ GoInterface.nil⌝ }} := by
-  intro db γ P W Pk path qo i n R Q hns
+  intro db γ P W Pk path qo i n R Q hns hl0
   have hE : (↑cmtN : CoPset) ⊆ ⊤ \ ↑γ.db.ns := by rw [hns]; exact cmtN_dbNs path
   rcases hfs : theFs GF with _ | ⟨Sx, okx, hasx, nex⟩
   · simp only [backend.isDB, onFs_none hfs]
@@ -132,13 +132,14 @@ private theorem bbolt.snapGlue_DBBegin (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSe
     have h' := h false db γ.db false (fun p => iprop(bOpen γ qo ∗ R ∗ fkRd γ P (p.1, ⟨∅, W64 0⟩) ∗
       ⌜obsAt P Q p.1⌝))
     simp only [bbolt.ncAUd, Bool.false_eq_true, ↓reduceIte] at h'
+    icases rdRest_split γ.db hl0 $$ Htok with ⟨Htok, Hrr⟩
     wp_apply h' $$ [$Hdb $Htok $Hau] as %tx %err Hr
     icases Hr with (⟨%He, -, %D, Htx, %ν, Hq, -⟩ | ⟨%He, -, -⟩)
     · iapply HΦ
       ileft
       isplitr; · ipureintro; exact He
       iexists D
-      iframe Htx Hq
+      iframe Htx Hq Hrr
     · iapply HΦ
       iright; ipureintro; exact He.1
 
@@ -151,15 +152,15 @@ private theorem bbolt.snapGlue_DBBeginK (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsS
     (IC : Data → IProp GF) (gic : GName) (γt : GName) :
   ∀ (db : Loc) (γ : BNames) (P : BParams) (W Pk : IProp GF) (path : GoString) (qo : Qp) (i n : Nat)
     (R : IProp GF) (Q : ObsQ),
-  γ.db.ns = dbNs path →
+  γ.db.ns = dbNs path → γ.db.lvl = 0 →
   {{ isDB db γ.db ∗ threadTok ∗ cmtInvKc γ P W Pk i0 KB IC gic γt ∗ bOpen γ qo ∗ regTok γ P i n R Q ∗
       cntLb γ (n + 1) ∗ £ 1 ∗ £ 1 }}
     (App (Val (db @!! go.GoType.PointerType go_etcd_io.bbolt.DB.ty @!! go!"Begin")) (Val #false))
   {{ (tx : Loc) (err : GoInterface), RET (PairV #tx #err);
-      (⌜err = GoInterface.nil⌝ ∗ ∃ D : backend.Data, txLive tx γ.db 1 (bbolt.TxView.ro D) ∗
+      (⌜err = GoInterface.nil⌝ ∗ ∃ D : backend.Data, txLive tx γ.db 1 (bbolt.TxView.ro D) ∗ rdRest γ.db ∗
         bOpen γ qo ∗ R ∗ fkRd γ P (D, ⟨∅, W64 0⟩) ∗ ⌜obsAt P Q D⌝) ∨
       ⌜err ≠ GoInterface.nil⌝ }} := by
-  intro db γ P W Pk path qo i n R Q hns
+  intro db γ P W Pk path qo i n R Q hns hl0
   have hE : (↑cmtN : CoPset) ⊆ ⊤ \ ↑γ.db.ns := by rw [hns]; exact cmtN_dbNs path
   rcases hfs : theFs GF with _ | ⟨Sx, okx, hasx, nex⟩
   · simp only [backend.isDB, onFs_none hfs]
@@ -250,6 +251,7 @@ private theorem bbolt.snapGlue_DBBeginK (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsS
     have h' := h true db γ.db false (fun p => iprop(bOpen γ qo ∗ R ∗ fkRd γ P (p.1, ⟨∅, W64 0⟩) ∗
       ⌜obsAt P Q p.1⌝))
     simp only [bbolt.ncAUd, Bool.false_eq_true, ↓reduceIte] at h'
+    icases rdRest_split γ.db hl0 $$ Htok with ⟨Htok, Hrr⟩
     wp_apply h' $$ [$Hdb $Htok Hau] as %tx %err Hr
     · iintro Hnc
       iapply bbolt.readAU_of_unversioned γ.db (fun D => iprop(notCrashed ∗ bOpen γ qo ∗ R ∗
@@ -261,7 +263,7 @@ private theorem bbolt.snapGlue_DBBeginK (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsS
       ileft
       isplitr; · ipureintro; exact He
       iexists D
-      iframe Htx Hq
+      iframe Htx Hq Hrr
     · iapply HΦ
       iright; ipureintro; exact He.1
 
@@ -271,12 +273,12 @@ private theorem bbolt.snapGlue_DBBeginM (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsS
 , bbolt.DB.Begin.spec (GF := GF) (hG := hG)) (md : BMode HasLC.hasLC GF) :
   ∀ (db : Loc) (γ : BNames) (P : BParams) (W Pk : IProp GF) (path : GoString) (qo : Qp) (i n : Nat)
     (R : IProp GF) (Q : ObsQ),
-  γ.db.ns = dbNs path →
+  γ.db.ns = dbNs path → γ.db.lvl = 0 →
   {{ isDB db γ.db ∗ threadTok ∗ cmtInvM γ P W Pk md ∗ bOpen γ qo ∗ regTok γ P i n R Q ∗
       cntLb γ (n + 1) ∗ £ 1 ∗ £ 1 }}
     (App (Val (db @!! go.GoType.PointerType go_etcd_io.bbolt.DB.ty @!! go!"Begin")) (Val #false))
   {{ (tx : Loc) (err : GoInterface), RET (PairV #tx #err);
-      (⌜err = GoInterface.nil⌝ ∗ ∃ D : backend.Data, txLive tx γ.db 1 (bbolt.TxView.ro D) ∗
+      (⌜err = GoInterface.nil⌝ ∗ ∃ D : backend.Data, txLive tx γ.db 1 (bbolt.TxView.ro D) ∗ rdRest γ.db ∗
         bOpen γ qo ∗ R ∗ fkRd γ P (D, ⟨∅, W64 0⟩) ∗ ⌜obsAt P Q D⌝) ∨
       ⌜err ≠ GoInterface.nil⌝ }} := by
   cases md with
@@ -361,17 +363,16 @@ theorem backend.backend.Snapshot.wp_proof
   icases Hbm with ⟨%db2, #HdbAt2, Hbmu⟩
   iunfold bDB at HdbAt2
   icases HdbAt2 with ⟨%p2, #HdbAt2⟩
-  iunfold bDBAt at HdbAt HdbAt2
-  ihave %Hg := dghostVar_agree γ.dbf ((db, path') : Loc × GoString) _ ((db2, p2) : Loc × GoString) _
-    $$ HdbAt HdbAt2
-  simp only [Prod.mk.injEq] at Hg
+  ihave %Hg := bDBAt_agree γ db db2 path' p2 $$ [HdbAt HdbAt2]
+  · iframe HdbAt HdbAt2
   obtain ⟨hdb, -⟩ := Hg
   subst hdb
+  ihave %hl0 := bDBAt_lvl γ db path' $$ HdbAt
   wp_apply (lc := 2) sync.RWMutex.wp_RLock $$ [$Hbmu] as ⟨Hrl, Hdbf⟩
   -- (4) `b.db.Begin(false)`, its update fired from the commit invariant
-  wp_apply (hBegin db γ P W Pk path qo i n R Q hns) $$
+  wp_apply (hBegin db γ P W Pk path qo i n R Q hns hl0) $$
     [$Hisdb $Htok $Hcmt $Hopen $Hrg $Hlb' $Hlc1 $Hlc2] as %tx %err Hr
-  icases Hr with (⟨%Herr, %D, Htx, Hopen, HR, #Hfk, %HQ⟩ | %Herr)
+  icases Hr with (⟨%Herr, %D, Htx, Hrr, Hopen, HR, #Hfk, %HQ⟩ | %Herr)
   rotate_left
   · -- an error: `lg.Fatal`
     rcases err with ei | _
@@ -490,9 +491,9 @@ theorem backend.backend.Snapshot.wp_proof
   try wp_auto
   -- the snapshot's ghost variable, whole, and its invariant with `stopc`'s close right
   imod (ghostVar_alloc (GF := GF) ((tx, γ.db) : Loc × DBNames)) with ⟨%γs, Hg⟩
-  imod inv_alloc snapN ⊤ iprop(ownBroadcastChan (GF := GF) sc γsc iprop(True) .Pending ∨
-      ghostVar γs 1 (tx, γ.db)) $$ [Hspend] with #Hinv
-  · inext; ileft; iexact Hspend
+  imod inv_alloc snapN ⊤ iprop((ownBroadcastChan (GF := GF) sc γsc iprop(True) .Pending ∗ rdRest γ.db) ∨
+      ghostVar γs 1 (tx, γ.db)) $$ [Hspend Hrr] with #Hinv
+  · inext; ileft; iframe Hspend Hrr
   -- (8) the `*snapshot`, its fields read-only for good
   wp_alloc sp as Hsp
   iStructNamed Hsp
@@ -517,7 +518,7 @@ theorem backend.backend.Snapshot.wp_proof
     iframe Hrt2 Hrmu Hcr
     iexists db
     iframe Hbmu
-    unfold bDB bDBAt
+    unfold bDB
     iexists path'
     iexact HdbAt
   ipureintro; exact HQ

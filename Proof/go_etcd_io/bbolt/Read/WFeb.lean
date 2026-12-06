@@ -4,12 +4,12 @@ A writer's `Bucket.ForEachBucket` over `first_w`/`next_w`/`next_we` (final wave 
 nil; a top-level bucket's leaf entries are plain (`wEntKV`), so the callback never runs.
 `wp_proof'` is over `wCurCtx`, which `Bucket.ForEachBucket_w.spec`'s premises (`bktLocalOK`,
 `pmFresh`, plain entries) do not give (no `wOK`, no `nlocCur`, the root allowed): the spec has to be
-restated over `wCurCtx X n bl (X.rootPid bl).toNat` for `wp_proof` to be this.
+restated over `wCurCtx X (.bkt n) bl (X.rootPid bl).toNat` for `wp_proof` to be this.
 -/
 module
 
 public import Proof.go_etcd_io.bbolt.Read.WCur
-public import Proof.go_etcd_io.bbolt.Bucket__Cursor_i
+public import Proof.go_etcd_io.bbolt.Bucket__Cursor_iSpec
 public import Spec.go_etcd_io.bbolt.Cursor__first_w
 public import Spec.go_etcd_io.bbolt.Cursor__next_w
 public import Proof.go_etcd_io.bbolt.Read.PubWCur
@@ -48,7 +48,7 @@ variable [package_sem : go_etcd_io.bbolt.Assumptions]
 root bucket, so its leaf entries are plain): the callback never runs; nil, nothing changed. -/
 abbrev Bucket.ForEachBucket_w.spec : Prop :=
   ∀ (K : BC) (tx : Loc) (r : TxReg) (m : Bool) (X : WX) (n : GoString) (bl : Loc) (fn : GoFunc),
-  wCurCtx X n bl (X.rootPid bl).toNat →
+  wCurCtx X (.bkt n) bl (X.rootPid bl).toNat →
   {{ wtxW (GF := GF) K tx r m X }}
     (App (Val (bl @!! go.GoType.PointerType Bucket.ty @!! go!"ForEachBucket")) (Val #fn))
   {{ (err : GoInterface), RET #err; ⌜err = interface.nil⌝ ∗ wtxW K tx r m X }}
@@ -85,12 +85,12 @@ stack `next_w` (on an entry) or `next_we` (at the end) moves from, its flags pla
 def febAt (X : WX) (n : GoString) (bl : Loc) (rt : Nat) (nl : Loc → Option (Loc × Nat))
     (ipg : List w8) (els : List elemRef) (k : GoSlice) (fl : w32) : Prop :=
   k = slice.nil ∨ (¬ isBktFlag fl ∧ ∃ pids, sPathR nl X.v bl rt els pids ∧
-    sLeafOK X.v ipg (wEs X n) pids els ∧
-    (leafIdx els < leafCnt X.v (wEs X n) pids els ∨ wEndAt X.v (wEs X n) pids els))
+    sLeafOK false X.v ipg (wEs X (.bkt n)) pids els ∧
+    (leafIdx els < leafCnt X.v (wEs X (.bkt n)) pids els ∨ wEndAt X.v (wEs X (.bkt n)) pids els))
 
 theorem febAt_of_curAt (X : WX) (n : GoString) (bl : Loc) (rt : Nat) (nl : Loc → Option (Loc × Nat))
     (ipg : List w8) (els : List elemRef) (i : Nat) (k : GoSlice) (fl : w32)
-    (hc : wCurAt nl X.v (wEs X n) bl rt ipg els (some i)) (hfl : k ≠ slice.nil → ¬ isBktFlag fl) :
+    (hc : wCurAt false nl X.v (wEs X (.bkt n)) bl rt ipg els (some i)) (hfl : k ≠ slice.nil → ¬ isBktFlag fl) :
     febAt X n bl rt nl ipg els k fl := by
   by_cases hk : k = slice.nil
   · exact Or.inl hk
@@ -103,7 +103,7 @@ theorem febAt_of_curAt (X : WX) (n : GoString) (bl : Loc) (rt : Nat) (nl : Loc �
 theorem febAt_of_nextPost (X : WX) (n : GoString) (bl : Loc) (rt : Nat)
     (_nl nl' : Loc → Option (Loc × Nat)) (ipg : List w8) (els els' : List elemRef) (pids : List Nat)
     (t : Nat) (k : GoSlice) (fl : w32)
-    (hc : wNextPost nl' X.v (wEs X n) bl rt ipg els pids t els') (hfl : k ≠ slice.nil → ¬ isBktFlag fl) :
+    (hc : wNextPost false nl' X.v (wEs X (.bkt n)) bl rt ipg els pids t els') (hfl : k ≠ slice.nil → ¬ isBktFlag fl) :
     febAt X n bl rt nl' ipg els' k fl := by
   by_cases hk : k = slice.nil
   · exact Or.inl hk
@@ -114,8 +114,10 @@ theorem febAt_of_nextPost (X : WX) (n : GoString) (bl : Loc) (rt : Nat)
   · exact Or.inl h
   · exact Or.inr h
 
-theorem wEntKV_plain (v : View) (es : List BoltEnt) (i : Nat) (k vl : GoSlice) (fl : w32) :
-    wEntKV (GF := GF) v es i k vl fl ⊢ ⌜k ≠ slice.nil → ¬ isBktFlag fl⌝ := by
+theorem wEntKV_plain (md : Bool) (hmd : md = false) (v : View) (es : List BoltEnt) (i : Nat)
+    (k vl : GoSlice) (fl : w32) :
+    wEntKV (GF := GF) md v es i k vl fl ⊢ ⌜k ≠ slice.nil → ¬ isBktFlag fl⌝ := by
+  subst hmd
   unfold wEntKV
   split
   · iintro ⟨%h, -⟩; ipureintro; exact fun _ => h.2
@@ -129,7 +131,7 @@ theorem Bucket.ForEachBucket_w.wp_proof'
     (hnx : Cursor.next_w.specQ (GF := GF) (hG := hG))
     (hnxe : Cursor.next_we.specQ (GF := GF) (hG := hG)) :
     ∀ (K : BC) (tx : Loc) (r : TxReg) (m : Bool) (X : WX) (n : GoString) (bl : Loc) (fn : GoFunc),
-    wCurCtx X n bl (X.rootPid bl).toNat →
+    wCurCtx X (.bkt n) bl (X.rootPid bl).toNat →
     {{ wtxW (GF := GF) K tx r m X }}
       (App (Val (bl @!! go.GoType.PointerType Bucket.ty @!! go!"ForEachBucket")) (Val #fn))
     {{ (err : GoInterface), RET #err; ⌜err = interface.nil⌝ ∗ wtxW K tx r m X }} := by
@@ -140,7 +142,7 @@ theorem Bucket.ForEachBucket_w.wp_proof'
   icases wtxWQ_pkgInit K tx r m 1 X $$ Hw with ⟨Hw, #Hpkg⟩
   icases wtxWQ_heapOK K tx r m 1 X $$ Hw with ⟨Hw, %Hhok⟩
   obtain ⟨C, hC⟩ := PubW.bktLoc_rec X hctx.1 n bl hctx.2.1
-  icases wtxWQ_child_tx K tx r m 1 X bl C hC hctx.2.2.2.2 Hhok $$ Hw with ⟨Hw, #Hbtx⟩
+  icases wtxWQ_child_tx K tx r m 1 X bl C hC (wCurCtx_bkt_ne hctx) Hhok $$ Hw with ⟨Hw, #Hbtx⟩
   icases wtxWQ_db_acc K tx r m 1 X $$ Hw with ⟨Hdb, %Hdbn, Hwdb⟩
   wp_auto
   rw [decide_eq_false Hdbn]
@@ -151,10 +153,10 @@ theorem Bucket.ForEachBucket_w.wp_proof'
   · iframe; iframe #
   ihave Hw := Hwb $$ Hst
   try wp_auto
-  wp_apply hfst K tx r m 1 X n bl _ c stk [] hctx $$ [Hw Hc Hs Hcap]
+  wp_apply hfst K tx r m 1 X (.bkt n) bl _ c stk [] hctx $$ [Hw Hc Hs Hcap]
     as %k %vl %fl ⟨%stk1, %els1, %nl1, %ipg1, Hw, Hc, Hs, Hcap, #Hown, %Hcur, #Hkv⟩
   · iframe
-  ihave %Hpl := wEntKV_plain X.v (wEs X n) 0 k vl fl $$ Hkv
+  ihave %Hpl := wEntKV_plain (CurB.bkt n).isRoot rfl X.v (wEs X (.bkt n)) 0 k vl fl $$ Hkv
   have hat := febAt_of_curAt X n bl _ nl1 ipg1 els1 0 k fl Hcur Hpl
   try wp_auto
   ihave IH : (∃ (k : GoSlice) (fl : w32) (stk1 : GoSlice) (els1 : List elemRef)
@@ -190,19 +192,19 @@ theorem Bucket.ForEachBucket_w.wp_proof'
     wp_auto
     wp_for_post
     rcases hs with hli | hend
-    · have hstk : wStk nl1 X.v (wEs X n) bl (X.rootPid bl).toNat ipg1 els1 pids :=
+    · have hstk : wStk false nl1 X.v (wEs X (.bkt n)) bl (X.rootPid bl).toNat ipg1 els1 pids :=
         ⟨hp, hl, Nat.le_of_lt hli⟩
-      wp_apply hnx K tx r m 1 X n bl _ ipg1 nl1 c stk1 els1 pids hctx hstk
+      wp_apply hnx K tx r m 1 X (.bkt n) bl _ ipg1 nl1 c stk1 els1 pids hctx hstk
         $$ [Hw Hc Hs Hcap Hown] as %k' %vl' %fl' ⟨%stk2, %els2, %nl2, Hw, Hc, Hs, Hcap, #Hown', %Hpost, #Hkv'⟩
       · iframe
-      ihave %Hpl' := wEntKV_plain X.v (wEs X n) _ k' vl' fl' $$ Hkv'
+      ihave %Hpl' := wEntKV_plain (CurB.bkt n).isRoot rfl X.v (wEs X (.bkt n)) _ k' vl' fl' $$ Hkv'
       try wp_auto
       iframe
       iexists k', fl', stk2, els2, nl2, ipg1
       simp only [named]
       iframe; iframe #
       ipureintro; exact febAt_of_nextPost X n bl _ nl1 nl2 ipg1 els1 els2 pids _ k' fl' Hpost Hpl'
-    · wp_apply hnxe K tx r m 1 X n bl _ ipg1 nl1 c stk1 els1 pids hctx (Or.inr ⟨hp, hl, hend⟩)
+    · wp_apply hnxe K tx r m 1 X (.bkt n) bl _ ipg1 nl1 c stk1 els1 pids hctx (Or.inr ⟨hp, hl, hend⟩)
         $$ [Hw Hc Hs Hown] as ⟨Hw, Hc, Hs, Hown⟩
       · iframe
       try wp_auto

@@ -127,6 +127,39 @@ def delRangeRespUfNil (c : DelRangeRespC) : Prop := c.uf = [] ∧ ∀ h, c.heade
 /-- No unknown fields in a `CompactionResponse` and its header. -/
 def compactRespUfNil (c : CompactRespC) : Prop := c.uf = [] ∧ ∀ h, c.header = some h → h.uf = []
 
+mutual
+/-- **No unknown fields at any level of a `ResponseOp`** (what the server's `executeTxn` builds: every level a
+literal, every key-value mvcc's fresh one): its own, its member's and its member's header's, and every key-value's;
+a nested transaction's at every level. -/
+def respOpUfNil : RespOpC → Prop
+  | ⟨none, uf⟩ => uf = []
+  | ⟨some (.range r), uf⟩ => uf = [] ∧ rangeRespUfNil r ∧ ∀ k ∈ r.kvs, k.uf = []
+  | ⟨some (.put r), uf⟩ => uf = [] ∧ putRespUfNil r ∧ ∀ k, r.prevKv = some k → k.uf = []
+  | ⟨some (.delRange r), uf⟩ => uf = [] ∧ delRangeRespUfNil r ∧ ∀ k ∈ r.prevKvs, k.uf = []
+  | ⟨some (.txn t), uf⟩ => uf = [] ∧ txnRespUfNil t
+/-- **No unknown fields at any level of a `TxnResponse`**: its own, its header's, its members' (`respOpUfNil`). -/
+def txnRespUfNil : TxnRespC → Prop
+  | .mk h _ rs uf => uf = [] ∧ (∀ hc, h = some hc → hc.uf = []) ∧ respOpsUfNil rs
+/-- `respOpUfNil` of each. -/
+def respOpsUfNil : List RespOpC → Prop
+  | [] => True
+  | c :: cs => respOpUfNil c ∧ respOpsUfNil cs
+end
+
+theorem respOpsUfNil_nil : respOpsUfNil [] := trivial
+
+theorem respOpsUfNil_snoc : ∀ (cs : List RespOpC) (c : RespOpC), respOpsUfNil cs → respOpUfNil c →
+    respOpsUfNil (cs ++ [c])
+  | [], _, _, hc => ⟨hc, trivial⟩
+  | _ :: cs, c, h, hc => ⟨h.1, respOpsUfNil_snoc cs c h.2 hc⟩
+
+theorem respOpsUfNil_mem : ∀ (cs : List RespOpC), respOpsUfNil cs → ∀ c ∈ cs, respOpUfNil c
+  | [], _, _, hc => by cases hc
+  | _ :: cs, h, c, hc => by
+    rcases List.mem_cons.1 hc with rfl | hc
+    · exact h.1
+    · exact respOpsUfNil_mem cs h.2 c hc
+
 /-- **A `RangeResponse`** (no unknown fields; key-values within (`km`, `vm`)): a header, its key-values, `more`
 (2) and `count` (11). -/
 theorem rangeRespSize_le {km vm : Nat} (c : RangeRespC) (hu : rangeRespUfNil c)

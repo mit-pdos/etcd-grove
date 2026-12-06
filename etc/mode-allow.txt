@@ -16,11 +16,13 @@
 * corollary ^Proof/go_etcd_io/etcd/server/v3/etcdserver/ModeSpecs\.lean::
 lit-mode bridge ::[\w.']*_(false|true|off|on|of_on|onPart|nil_on|of_false)::
 lit-mode bridge ^Proof/go_etcd_io/etcd/client/v3/KVServiceOn\.lean::etcdRangeSpecE_M::  # (k8s 7e-1, registration (A), etcd-grove-81 2026-11-10) the client-side Range registration `etcdRangeSpecE` (auth off) gives the server's `etcdRangeSpecM false`: a bridge at its literal, as etcdRangeSpecM_false
+lit-mode bridge ^Proof/go_etcd_io/etcd/server/v3/etcdserver/MemberDir\.lean::restartKV_nil::  # (one-spec M2, 2026-12-06) a restart at an empty applied log is the first start's KV state at auth off (`kv.ch0 = alarmChain false …`): the restart core is proved only at auth off (`srvModeOk`), a bridge at that literal
+lit-mode bridge ^Proof/go_etcd_io/etcd/server/v3/etcdserver/NewServerOneProof\.lean::srvBuiltR_S::  # (one-spec M2, 2026-12-06) the restart core `NewServer.specRAt` is proved only at auth off (`specCase`'s `(solo, stopped w)` premise gives `on = false`, the plan's `srvModeOk` scope): its built part `srvBuiltR` is the one triple's `srvBuiltS false` via `startKV_false`, a bridge at that literal
 
 match-mode flag ::(hdrBoundM|infoBoundM|infoBoundTM|authnArM|authnAnsM|pubAfterM|appliedPubM|kvTieM|authFloorAt)::
 lit-mode flag ::(hdrBoundM|infoBoundM|pubAfterM|kvTieM)(\s*\(\w+\s*:=\s*\w+\))* (true|false)$
 
-match-mode model ::(srvImgRowM|kvAppliedM|entryOkM|kvNameTiesM|kvRunM|srvImageM|kvInvM|kvStM|srvKVCoreM|logShapeM|kvModelM|kvCertInvM|resultΨM|modelOutM|adminTieM|adminDoneM|reqPropOkM|putPermitM|deletePermitM|authHistTie|kvLogsPubM|kvNxM|leaseGrantPermitM|leaseRevokePermitM|leaseGrantResM|leaseRevokeResM)::
+match-mode model ::(srvImgRowM|kvAppliedM|entryOkM|kvNameTiesM|kvRunM|srvImageM|kvInvM|kvStM|srvKVCoreM|logShapeM|kvModelM|kvCertInvM|resultΨM|modelOutM|adminTieM|adminDoneM|reqPropOkM|putPermitM|deletePermitM|authHistTie|kvLogsPubM|kvNxM|leaseGrantPermitM|leaseRevokePermitM|leaseGrantResM|leaseRevokeResM|kvWlIsM)::
 
 # the resource rows and the mode-level vocabulary still over `on`/`M` (stage 3: over the slot,
 # or left over `M` as the auth package's verdict vocabulary)

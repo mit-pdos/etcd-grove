@@ -46,7 +46,9 @@ abbrev run.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.leaseN ∗
       zapLoggerOk lg ∗ srvsl ↦* ss ∗ msl ↦*□ xs.map (·.1) ∗ threadTok ∗
       ([∗list] x ∈ xs, netAddrFree x.1.Client') ∗
-      ([∗list] s; x ∈ ss; xs, (threadTok -∗ memberUp s x.2.ρ x.2.E lg γn x.2.id .none)) }}
+      ([∗list] s; x ∈ ss; xs, (threadTok -∗ memberUp s x.2.ρ x.2.E lg γn x.2.id .none)) ∗
+      -- (FIT (A) step 2, #81) each member's KV workload pinned at no restriction
+      □ ([∗list] x ∈ xs, kvWlIs x.2.ρ.rd.kv none) }}
     (App (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.etcd.leaseN.run))
       (Val #srvsl)) (Val #msl)) (Val #lg))
   {{ (r : w64), RET #r; ⌜r = W64 0 ∨ r = W64 1⌝ }}

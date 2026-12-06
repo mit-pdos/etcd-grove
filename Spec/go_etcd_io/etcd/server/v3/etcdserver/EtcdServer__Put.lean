@@ -41,16 +41,22 @@ the grant at the committed log `L` before the entry (`grantedAt`), the auth stat
 published (`pubAfterM`). Failure: no response and an error the gRPC layer can take
 (`applyErrIs`): the apply's (`appliedErr`, at a header bound to the context with auth on), or the
 proposal's (made or not; if made, deposited: it may still be applied). Its clients take it at
-`E.authOn` (the auth component's stage 4 deleted the two modes' former specs, `specOff`/`specOn`). -/
+`E.authOn` (the auth component's stage 4 deleted the two modes' former specs, `specOff`/`specOn`).
+(#81 D12kv, 2026-12-05, ledger of that date) On success, also the reply's runtime cells (`txn.putRespRt`: both
+levels' `pbMsg`, its `PrevKv` frozen; `apply.putAnswerIs`'s), so that the handler's reply can be frozen for the
+wire. -/
 abbrev EtcdServer.Put.spec : Prop :=
-  ∀ (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (ctx : GoInterfaceOk)
+  ∀ (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (wl : Option KVWl) (ctx : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF))
     (tok : Option GoString) (r : Loc) (op : OpFull)
     (Q : KVState → IProp GF) (F : mvcc.Log),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       isServerReqM E.authOn s E ρ ∗ srvLeadTimeReader s ∗ E.RD ∗ idCred ρ.ids 1 ∗ context.isContext ctx cd ∗ context.libCtxOk ctx ∗
       □ (⌜E.authOn = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) ∗ trace.spanCtxOk ctx ∗
-      txn.putRequestIs r op ∗ putPermitM E.authOn ρ.raft ρ.kv (hdrBoundM true s E tok) op Q ∗ srvApi.kvLogLb E.γs F }}
+      txn.putRequestIs r op ∗
+      -- (FIT (A) step 2, #81) the cluster's workload `wl` (auth off: its pin; on: `none`), the put within it
+      kvWlIsM E.authOn ρ.kv wl ∗ ⌜KVOp.inWO wl (.put op)⌝ ∗
+      putPermitM E.authOn ρ.raft ρ.kv (hdrBoundM true s E tok) op Q ∗ srvApi.kvLogLb E.γs F }}
     (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"Put"))
       (Val #(GoInterface.ok ctx))) (Val #r))
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); srvLeadTimeReader s ∗ E.RD ∗
@@ -60,6 +66,7 @@ abbrev EtcdServer.Put.spec : Prop :=
             (∃ log', o = .applied log' false) ∧ F <+: x.log⌝ ∗
           apply.putOutcomeIs x.log op resp GoInterface.nil o ∗
           apply.appliedHdr x.log (structFieldRef etcdserverpb.PutResponse go!"Header" resp) ∗
+          txn.putRespRt resp (if op.base.prevKV then mvcc.findKey op.key (mvcc.stateAfter x.log) else none) ∗
           srvApi.kvLogLb E.γs x'.log ∗ revMinted E x.log x'.log ∗ appliedWit ρ.rd x'.log ∗
           E.Nx x'.log ∗
           ⧖ (mvcc.logCh x'.log) ∗ ⌜mvcc.LogWf' x'.log ∧ x'.log.length + 3 ≤ 2 ^ 63⌝ ∗
@@ -71,7 +78,7 @@ abbrev EtcdServer.Put.spec : Prop :=
        (⌜resp = null ∧ err ≠ GoInterface.nil⌝ ∗ applyErrIs err ∗
          ((∃ hm : apply.HeaderModel, appliedErr E (apply.withHeader (irrPut op) hm) F err ∗
             hdrBoundM E.authOn s E tok hm) ∨
-          srvMaybeDeposited ρ (irrPut op)))) }}
+          (propFailIs err ∗ srvMaybeDeposited ρ (irrPut op))))) }}
 
 end spec
 

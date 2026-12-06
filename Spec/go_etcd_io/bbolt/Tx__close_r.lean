@@ -28,12 +28,13 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.bbolt.Assumptions]
 
 /-- `tx.close()` of a whole reader: `removeTx` (its registry entry and the pair given back), the
-transaction done (`txDone`), its pair source given back (`pairBack`). -/
+transaction done (`txDone`), its pair source given back (`pairBack`), and its `db` field, now nil
+(B2: `DB.View`'s deferred check reads it after its `Rollback`). -/
 abbrev Tx.close_r.spec : Prop :=
   ∀ (K : BC) (tx : Loc) (src : PairSrc) (T : TxView) (v : View),
   {{ rdTxK (GF := GF) K tx src 1 T v }}
     (App (Val (tx @!! go.GoType.PointerType Tx.ty @!! go!"close")) (Val #()))
-  {{ RET #(); txDoneDef tx ∗ pairBack K src }}
+  {{ RET #(); txDoneDef tx ∗ pairBack K src ∗ tx.[Tx, go!"db"] ↦ (null : Loc) }}
 
 end spec
 

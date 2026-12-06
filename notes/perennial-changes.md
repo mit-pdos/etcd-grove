@@ -5613,6 +5613,27 @@ under that later until the give-back; `giveBackL` takes `R`. Worked around local
 copies under its later anyway). **The general fix**: that lemma in `Perennial/Proof/ThreadPool.lean` beside
 `giveBackL` (and the same for `giveBack`, `giveBackC`), `giveBackL` a corollary.
 
+## A leveled wait-group join with the slot's level as a parameter (`tokJoinL` at slot level `s`) (2026-12-05, #84 cachelin bound (6))
+
+**Needed by** perclient's `History` (`Proof/.../lintest/perclient/History.lean`): it runs one goroutine per client,
+`wg.Add(1); go ...` (perclient.go:52-58). `WaitGroup`'s counter is an `int32` of the goroutines added and not done,
+and the cache workload has `2w` clients with no bound below `2^31` (`RunCache.spec`; coordinator-E/Upamanyu, #84
+7448747328, 7448942926). So the counter has to be bounded by the live goroutines (thread tokens), as Perennial's
+`sync.tokJoinL` does. But `tokJoinL`'s slot keeps the fresh token's level `0` (the goroutine runs with
+`threadTokFrom 1`), and `History`'s client goroutines lend `apply` their levels `0` and `1` (`perclient.applyTok`):
+the cache's `Get` (with the client v3 specs) takes level `0`, and the cache workload's reader pool level `1`.
+
+**Workaround** (temporary): `Proof/github_com/mit_pdos/etcd_grove/examples/lib/lintest/perclient/TokJoinLS.lean`, a proved
+copy of `Perennial/Proof/sync/WaitGroupTokJoinL.lean` (namespace `sync.tokJoinLS`) with the slot's level a
+parameter `s`. The invariant holds the started goroutines' level-`s` tokens, `start` takes a level-`s` token, and
+`Done` returns one. `start_threadTok`/`wp_fork` are not copied (the caller splits the fresh token). There is one new
+lemma, `pending_two`: a level-`p` token besides a pending one gives `2 < threadBound GF`, so a caller can split levels
+up to `2` off the fresh token. `History` uses it at pending level `0` (the adder's) and slot level `2`.
+
+**The general fix**: parametrize `sync.tokJoinL` by the slot level (`tokJoinL` today is `s = 0`), with `start` at
+level `s`, `wp_fork` splitting the fresh token at `s` (a `threadTok ⊣⊢ levelTok s ∗ (the other levels)` lemma in
+`GooseLang/Threads.lean`), and `pending_two`. Existing users are unchanged at `s = 0`. Then `TokJoinLS.lean` goes,
+and `History` names Perennial's join.
 ## `bytes.Reader`'s functions translated (`NewReader`, `Len`, `Read`) (2026-12-05, T5(b) of `notes/ttlhttp-plan.md`)
 
 **Needed by** `leasehttp.TimeToLiveHTTP` and `RenewHTTP`: each sends `http.NewRequest(POST, url, bytes.NewReader(lreq))`.
@@ -5628,3 +5649,14 @@ copies under its later anyway). **The general fix**: that lemma in `Perennial/Pr
 is the state. Worked around locally by `foldl_insert_lookup_nmem` (inserting a list's entries leaves a key not in it
 alone) and `foldl_insert_lookup_mem` (with distinct keys, each key maps to its entry's value), stated for `GoString`
 keys. **The general fix**: both lemmas in `Perennial/Std/GMap.lean` for any key type.
+## `ghostMapElem_op`: a ghost map entry splits at any `DFrac` composition (2026-12-06, B4-R (P1))
+
+**Needed by** the file extension's path claims at an unknown fraction (`GooseLang/Ext/Fs/TreeSharedClaims.lean`:
+`osNames_dfracHalf`, `osSpine_dfracHalf`, `osPathS_dfracHalf`), which B4-R (P1)'s `crashK.srvOpen0Lent` uses to keep a
+share of a `nameAtFQJ`'s directory side (whose `osPathS` is at an existential `DFrac`). Perennial's
+`Perennial/Ghost/GhostMap.lean` has the `own` case (`ghostMapElem_fractional`) and the joining direction at any `DFrac`
+(`ghostMapElem_combine`), not the splitting direction. Worked around locally by `Fs.gElem_op`
+(`GooseLang/Ext/Fs/Ghost.lean`, marked as a local copy): `gElem hL γ k (dq1 • dq2) v ⊣⊢ gElem hL γ k dq1 v ∗ gElem
+hL γ k dq2 v`, proved as `ghostMapElem_combine` is (`HeapView.frag_op_eqv`, `Agree.idemp`, `own_op`). **The general
+fix**: `ghostMapElem_op (k γ dq1 dq2 v) : k ↪[γ]{dq1 • dq2} v ⊣⊢ k ↪[γ]{dq1} v ∗ k ↪[γ]{dq2} v` in `GhostMap.lean`
+(perhaps with a `CombineSepAs`/`IntoSep` instance); `gElem_op` becomes a one-line corollary. Not proposed yet.

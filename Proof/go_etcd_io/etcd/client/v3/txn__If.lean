@@ -6,6 +6,7 @@ module
 public import Spec.go_etcd_io.etcd.client.v3.txn__If
 public import Spec.go_etcd_io.etcd.client.v3.Cmp__Clone
 public import Spec.go_etcd_io.etcd.client.v3.Cmp__GetCompare
+public import Proof.go_etcd_io.etcd.client.v3.TxnFrozenLaws
 public import Perennial.Proof.sync.Link
 
 @[expose] public section
@@ -54,7 +55,7 @@ theorem txn.If.wp_proof (wp_Clone : Cmp.Clone.spec (GF := GF) (hG := hG))
       "i" ∷ i_ptr ↦ n ∗ "gi" ∷ ig ↦ gv ∗
       "Hcmps" ∷ structFieldRef go_etcd_io.etcd.client.v3.txn go!"cmps" tp ↦ csl' ∗
       "Hcsl" ∷ csl' ↦* cps' ∗ "Hccap" ∷ ownSliceCap Loc csl' (DFrac.own 1) ∗
-      "#Hcpa" ∷ comparesAt cps' (b.model.cmps ++ ms.take (sint.nat n)) ∗
+      "#Hcpa" ∷ cmpsFrozenAt cps' (b.model.cmps ++ ms.take (sint.nat n)) ∗
       "%Hn" ∷ ⌜0 ≤ sint.Z n ∧ sint.Z n ≤ (cs.length : Int)⌝) $$ [i gi Hcmps Hcsl Hccap]
   · iexists W64 0, _, csl, cps
     simp only [named]
@@ -77,9 +78,7 @@ theorem txn.If.wp_proof (wp_Clone : Cmp.Clone.spec (GF := GF) (hG := hG))
     simp only [Hbnd, and_self, ↓reduceIte]
     wp_auto
     wp_apply wp_Clone $$ [$Hce0 $Hcm] as %c' ⟨-, %Hc'n, Hcown⟩
-    iunfold compareOwn at Hcown
-    icases Hcown with ⟨%ksl, %esl, %u, Hres, #Htgt, #Hkey, #Hks, Hre, #Hes, Htu, #Hu⟩
-    ipersist Hres; ipersist Hre; ipersist Htu
+    imod (compareOwnFresh_freeze (GF := GF) c'.c' m ⊤) $$ Hcown with #Hcf
     wp_apply wp_GetCompare $$ [$cmp]
     · ipureintro; exact Hc'n
     iintro -
@@ -96,16 +95,11 @@ theorem txn.If.wp_proof (wp_Clone : Cmp.Clone.spec (GF := GF) (hG := hG))
     iexists n + W64 1, _, sl', cps' ++ [c'.c']
     simp only [named]
     iframe
-    ihave #Hcmp : compareAt (GF := GF) c'.c' m $$ []
-    · unfold compareAt
-      iexists ksl, esl, u
-      iframe #
     isplitl []
     · rw [show sint.nat (n + W64 1) = sint.nat n + 1 by word, List.take_add_one, Hmi]
       simp only [Option.toList_some, ← List.append_assoc]
-      iapply comparesAt_snoc
+      iapply cmpsFrozenAt_snoc
       iframe #
-      ipureintro; exact Hc'n
     ipureintro; constructor <;> word
   · have Hge : sint.nat n = ms.length := by rw [← Hcl]; word
     rw [show ms.take (sint.nat n) = ms by rw [Hge, List.take_length]]

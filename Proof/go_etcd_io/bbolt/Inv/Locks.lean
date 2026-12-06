@@ -240,7 +240,7 @@ closed flag, halves of `opened`/`freelist`/`ops.writeAt`, the meta-borrow token 
 meta slots' page-cache bytes are the writer side's whole, `wdbCoreG`: only writer-side code writes
 or syncs them; readers copy the metas from the mapped cells, `meta_take`), the readers' txids `F` with the freelist's
 reader part, the persistent time receipt of the committed txid (session bbolt-inv: at least that
-many counted steps were taken, so the txid is below `receiptBound GF ≤ 2 ^ 62`, what `fileHolds`
+many counted steps were taken, so the txid is below `receiptBound GF ≤ 2 ^ 63`, what `fileHolds`
 and `boltImage` ask of a file's txid when `Close` and `Tx.WriteTo` give one out; `Commit`'s meta
 write raises it), and, while open, the committed state's well-formedness (session S4: with the
 high-water mark's pages inside `maxMapSize`, what a reader's `Tx.WriteTo` image asks); the txids are at least 1
@@ -455,18 +455,19 @@ def wdbCore (B : BNs) (db : Loc) (p : BFile) (w : WDb) : IProp GF :=
   wdbCoreG B db p null wIdle (1 : Qp).half w
 
 /-- **The writer side's resources** (design §3.5): `wdbCore`, its quarter of the data, the
-freelist object but its reader part, the spare reader-token pair, and the receipts
-`⧗ (C.txid - t0)`. -/
+freelist object but its reader part, the spare reader-token pair, and the persistent receipt of
+the committed txid, `⧖ C.txid` (B10, R1: `Commit` raises it by a step to bound the next txid; until
+then the exclusive receipts `⧗ (C.txid - t0)`, which needed `receiptBound GF ≤ 2 ^ 62`). -/
 def wdbOwn (B : BNs) (db : Loc) (p : BFile) (sp : Loc) (t0 : Nat) (w : WDb) : IProp GF :=
   iprop(wdbCore B db p w ∗ ghostVar B.st (1 : Qp).half.half (treeData w.C, w.C.txid) ∗
-    flPgOwn w.fli w.fl ∗ sparePair B db sp ∗ receipt (w.C.txid - t0))
+    flPgOwn w.fli w.fl ∗ sparePair B db sp ∗ ⧖ w.C.txid)
 
 /-- **A live writer's database side** (in its exclusive part, `txExcl`): `db.rwtx` is the
 transaction `tx`, the store's writer state `ws`; its quarter of the data is in `wtxFrac`. -/
 def wdbLive (B : BNs) (db : Loc) (p : BFile) (sp : Loc) (t0 : Nat) (tx : Loc) (ws : WSt)
     (w : WDb) : IProp GF :=
   iprop(wdbCoreG B db p tx ws (1 : Qp).half.half w ∗ flPgOwn w.fli w.fl ∗ sparePair B db sp ∗
-    receipt (w.C.txid - t0))
+    ⧖ w.C.txid)
 
 /-- **`Open`'s writer side before `loadFreelist`** (design §3.11, core phase): `wdbCore` and the
 data's quarter, with no freelist (`fl = ∅`, `db.freelist` nil). -/

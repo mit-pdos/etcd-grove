@@ -131,7 +131,7 @@ theorem wp_put' (wp_put : put.spec (GF := GF) (hG := hG)) (s : Loc) (E : apply.A
     (ρ : ReqNames) (γc : GName) (j : w64) (h0 : 0 ≤ sint.Z j) (hj : sint.Z j < r3NPuts)
     [ReceiptBoundLe GF (2 ^ 48)] (hE : E.authOn = false) (hlv : srvLevels (GF := GF)) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.restart ∗
-        isServerReq s E ρ ∗ srvRevokeBuilt s E ∗ threadTok ∗
+        isServerReq s E ρ ∗ kvWlIs ρ.kv none ∗ srvRevokeBuilt s E ∗ threadTok ∗
         r3Inv ρ.kv γc ∗ monoNatAuthOwn γc (1 : Qp).half (sint.nat j) }}
       (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.etcd.restart.put))
         (Val #s)) (Val #j))
@@ -153,9 +153,10 @@ def stopCand (N : Nat) (m s : Loc) (γn : NetNames GF) (γ : SrvRaft) (ρ₁ : R
     ⌜go!"http://" ++ peerAddr ∈ dir3 id₁ id₂ id₃ id ∧
       urlsOk peerAddr client ⟨[etcdstart.httpURL peerAddr], [etcdstart.httpURL client], M, initURLs3⟩ ∧
       etcdstart.addrFits peerAddr ∧ etcdstart.addrFits client ∧
-      ρ.rd.kv.st = ρ₁.rd.kv.st ∧ srvStop.scope E⌝ ∗
+      ρ.rd.kv.st = ρ₁.rd.kv.st ∧ E.authOn = false⌝ ∗
     memberRec m γS γn name peerAddr client ∗ srvAppliedInv s E ρ.rd ∗
-    srvDataDir s (memberDataDir name) ∗ srvStopRight s E ρ.rd.raft.raft ρ id dd ∗ srvStopReaders E ∗
+    srvDataDir s (memberDataDir name) ∗ srvCfgFieldAddr s go!"AutoCompactionRetention" ↦□ W64 0 ∗
+    srvStopRight s E ρ.rd.raft.raft ρ id dd ∗ srvStopReaders E ∗
     netHttpOk γn id ∗
     etcdstart.bootPremiseR N ps (LogEntry.toEntries boot 0) ctxs (dir3 id₁ id₂ id₃) token name
       (urlsOk peerAddr client) id ∗
@@ -268,12 +269,12 @@ theorem Run.wp_proof
     intro pa cl; rw [← hM]; exact ⟨rfl, rfl, ⟨_, _, _, rfl⟩, rfl⟩
   -- the ghost state of the cluster and its members (`alloc3`)
   have hblen0 : boot.length = 3 := by rw [Hbf.boot.1, Hbf.perm.length_eq]; rfl
-  imod (etcdstart.alloc3 hne id₁ id₂ id₃ ps Hbf.perm ctxs boot Hbf.toBootCore
+  imod (etcdstart.alloc3W hne id₁ id₂ id₃ ps Hbf.perm ctxs boot Hbf.toBootCore
       (dir3 id₁ id₂ id₃) peerAddr₁ peerAddr₂ peerAddr₃ (dir3_ok id₁ id₂ id₃ ps ctxs boot Hbf).1
       (dir3_host id₁ id₂ id₃) (by omega) (by omega) name₁ name₂ name₃ none none none
       .none lease.runCfg_none (fun h => nomatch h))
       $$ Hmarsh Hs₁ Hs₂ Hs₃
-    with ⟨%γ, %reg₁, %reg₂, %reg₃, %ρ₁, %ρ₂, %ρ₃, %E₁, %E₂, %E₃, %Φs, %γn, %Hal,
+    with ⟨%γ, %reg₁, %reg₂, %reg₃, %ρ₁, %ρ₂, %ρ₃, %E₁, %E₂, %E₃, %Φs, %γn, ⟨#Hpin₁, -, -⟩, %Hal,
     Hmb₁, ⟨#Hnet₁, Hfr₁⟩, Hmb₂, ⟨#Hnet₂, Hfr₂⟩, Hmb₃, ⟨#Hnet₃, Hfr₃⟩, Hetcd⟩
   isimp only [ne_eq, not_true_eq_false, decide_false, Bool.false_eq_true, ↓reduceIte] at Hetcd
   -- the peer addresses' listen rights and raft protocols, to `newMember`
@@ -314,7 +315,7 @@ theorem Run.wp_proof
       (dir3_ok id₁ id₂ id₃ ps ctxs boot Hbf) hd₁ (dir3_dirsOk id₁ id₂ id₃ ps ctxs boot Hbf)
       (hUok _ _) (by decide) (by decide) hU8 (by decide) Hbuq Hdbo) $$ [Htok Hmb₁ Hfr₁] as %s₁ %err Hr
   · iframe; iframe #
-  icases Hr with (⟨%Herr, -⟩ | ⟨%Herr, Htok, Hmb₁, #Hdd₁⟩)
+  icases Hr with (⟨%Herr, -⟩ | ⟨%Herr, Htok, Hmb₁, #Hdd₁, #Hret₁⟩)
   · cases err with
     | nil => exact absurd rfl Herr
     | ok ei => ?_
@@ -328,7 +329,7 @@ theorem Run.wp_proof
       (dir3_ok id₁ id₂ id₃ ps ctxs boot Hbf) hd₂ (dir3_dirsOk id₁ id₂ id₃ ps ctxs boot Hbf)
       (hUok _ _) (by decide) (by decide) hU8 (by decide) Hbuq Hdbo) $$ [Htok Hmb₂ Hfr₂] as %s₂ %err Hr
   · iframe; iframe #
-  icases Hr with (⟨%Herr, -⟩ | ⟨%Herr, Htok, Hmb₂, #Hdd₂⟩)
+  icases Hr with (⟨%Herr, -⟩ | ⟨%Herr, Htok, Hmb₂, #Hdd₂, #Hret₂⟩)
   · cases err with
     | nil => exact absurd rfl Herr
     | ok ei => ?_
@@ -342,7 +343,7 @@ theorem Run.wp_proof
       (dir3_ok id₁ id₂ id₃ ps ctxs boot Hbf) hd₃ (dir3_dirsOk id₁ id₂ id₃ ps ctxs boot Hbf)
       (hUok _ _) (by decide) (by decide) hU8 (by decide) Hbuq Hdbo) $$ [Htok Hmb₃ Hfr₃] as %s₃ %err Hr
   · iframe; iframe #
-  icases Hr with (⟨%Herr, -⟩ | ⟨%Herr, Htok, Hmb₃, #Hdd₃⟩)
+  icases Hr with (⟨%Herr, -⟩ | ⟨%Herr, Htok, Hmb₃, #Hdd₃, #Hret₃⟩)
   · cases err with
     | nil => exact absurd rfl Herr
     | ok ei => ?_
@@ -454,7 +455,7 @@ theorem Run.wp_proof
       iframe Hnet₂
       iframe #
       ipureintro
-      exact ⟨hd₂, hUok _ _, by decide, by decide, hst₂, HE₂.2, by rw [HE₂.1.2.2.2, hc₂]⟩
+      exact ⟨hd₂, hUok _ _, by decide, by decide, hst₂, HE₂.2⟩
     · -- member 3 is stopped
       isplitr; · itrivial
       iexists m₃, s₃
@@ -465,13 +466,13 @@ theorem Run.wp_proof
       iframe Hnet₃
       iframe #
       ipureintro
-      exact ⟨hd₃, hUok _ _, by decide, by decide, hst₃, HE₃.2, by rw [HE₃.1.2.2.2, hc₃]⟩
+      exact ⟨hd₃, hUok _ _, by decide, by decide, hst₃, HE₃.2⟩
   iintro %v ⟨%Hv, %mm, %ss, Hm, Hs, Hc⟩
   subst Hv
   wp_auto
   iunfold stopCand at Hc
   icases Hc with ⟨%name, %peerAddr, %client, %id, %reg, %ρ, %E, %dd, %γS, ⟨%hd, %hU, %hpf, %hcf, %hst, %hsc⟩,
-    Hrec, #Hai, #Hdd, Hsr, Hrds, #Hnet, #HbR, #Hrfs⟩
+    Hrec, #Hai, #Hdd, #Hret, Hsr, Hrds, #Hnet, #HbR, #Hrfs⟩
   -- `stop(s)`
   ihave %Hρr : ⌜ρ.rd.raft.raft = { γ with reg := reg }⌝ $$ []
   · ihave #Hf := Hrfs

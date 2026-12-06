@@ -119,6 +119,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.KVStoreApi
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BuiltRestart
 public import Proof.go_etcd_io.etcd.server.v3.lease.LessorRecover
 public import Proof.go_etcd_io.etcd.server.v3.lease.LessorSlot
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.MemberDir
 
 @[expose] public section
 
@@ -397,7 +398,7 @@ abbrev NewServer.specG (on cmp : Bool) : Prop :=
           -- auth on the auth store's cost field (`BcryptCost()`'s) and (C1's A4, 2026-10-31) its
           -- `Authenticate` side at the server's reader resource (`srvAuthStoreOn`)
           srvCfgFieldAddr srv go!"ClientCertAuthEnabled" ↦□ cfg.ClientCertAuthEnabled' ∗
-          □ (⌜on = true⌝ → srvAuthStoreOn srv E.RD) ∗
+          □ (⌜on = true⌝ → srvAuthStoreOn srv E.authMode E.RD) ∗
           -- (the restart plan's R2b-3d; 2026-11-05, the stop's slot, `StopApi.lean`: until then
           -- inline, `srvStopKeep`, `srvTrKeyOf`, the auth-off `srvCleanupOwn`) what the server's stop
           -- needs of the construction
@@ -499,7 +500,7 @@ abbrev NewServer.specGAt (on cmp : Bool) : Prop :=
           lease.srvInv on srv E m ∗
           leaseTTLRowR srv γ.vs ∗
           srvCfgFieldAddr srv go!"ClientCertAuthEnabled" ↦□ cfg.ClientCertAuthEnabled' ∗
-          □ (⌜on = true⌝ → srvAuthStoreOn srv E.RD) ∗
+          □ (⌜on = true⌝ → srvAuthStoreOn srv E.authMode E.RD) ∗
           srvStop.keep srv cfg E γrn γk }}
 
 /-- **`NewServer(cfg)` with the lessor and the auth names at the caller's** (#50 F7 S2, P-A1, 2026-11-26; as F2's P-L1
@@ -609,12 +610,14 @@ abbrev NewServer.specGAtA (on cmp : Bool) : Prop :=
           lease.srvInv on srv E m ∗
           leaseTTLRowR srv γ.vs ∗
           srvCfgFieldAddr srv go!"ClientCertAuthEnabled" ↦□ cfg.ClientCertAuthEnabled' ∗
-          □ (⌜on = true⌝ → srvAuthStoreOn srv E.RD) ∗
+          □ (⌜on = true⌝ → srvAuthStoreOn srv E.authMode E.RD) ∗
           srvStop.keep srv cfg E γrn γk) }}
 
 /-- **`NewServer(cfg)` with auth off**, in either compaction mode (the caller's): `NewServer.specG`
-at `on = false` (`NewServer.wp_proof`). -/
-abbrev NewServer.spec : Prop := ∀ cmp : Bool, NewServer.specG (GF := GF) (hG := hG) false cmp
+at `on = false` (`NewServer.wp_proofOff`). (One-spec M2 step 0, 2026-12-06: until then `NewServer.spec`,
+renamed so that the name is the one triple's below; the same text. Its users state `∀ cmp,
+NewServer.specG false cmp`; the name stays only for the generated Link, until M4 moves them.) -/
+abbrev NewServer.specOff : Prop := ∀ cmp : Bool, NewServer.specG (GF := GF) (hG := hG) false cmp
 
 /-- **`NewServer` with auth off and the lessor at the caller's name** (F7 step 2): `NewServer.specGAt` at
 `on = false`, in either compaction mode (`NewServer.wp_proofAt`; `etcdstart.newServerMode.specAt`'s callee). -/
@@ -628,6 +631,51 @@ abbrev NewServer.specAtA : Prop := ∀ cmp : Bool, NewServer.specGAtA (GF := GF)
 /-- **`NewServer(cfg)` in the auth mode `on`, the compactor off**: `NewServer.specG` at
 `cmp = false` (`NewServer.wp_proofM`; the auth plan's E2i). -/
 abbrev NewServer.specM (on : Bool) : Prop := NewServer.specG (GF := GF) (hG := hG) on false
+
+/-- **`NewServer(cfg)`, one case of the one triple** (one-spec M2, 2026-12-06; drafted as `NewServer.specOne`,
+M0): for the custody `κ` and the data directory's state `ds` (§1.1), in the
+auth mode `on` and the compaction mode `cmp` that `srvModeOk` admits. The precondition: the environment, the
+configuration, the bootstrap contract (until M2), the thread token, the data directory, raft's log invariant, the
+request ids, the KV state, the lessor's and the auth names, the network and its lent frame `R`. On success: the built
+part at the start point `dsStart ds A' D'` with the loop in `κ`'s keep mode, the served rows, the network, the lease
+subsystem, the stop's keep and the directory's keep row `srvDirRun κ`; on error, `srvDirErr κ`. -/
+abbrev NewServer.specCase (κ : SrvCustody GF) (ds : DirState) (on cmp : Bool) : Prop :=
+  ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft) (id : w64) (ρ : ReqNames)
+    (E₀ : apply.AEnv GF) (N : Nat) (γn : NetNames GF) (dir : w64 → List GoString) (m : lease.Mode) (γl : GName)
+    (γa : auth.AuthNames) (R : IProp GF),
+  srvModeOk ds on cmp →
+  {{ "#Henv" ∷ MemberDir.envOk ∗
+     "#Hcfg" ∷ MemberDir.cfgOk cfg U γ id dir ρ on cmp m N ∗
+     "#Hboot" ∷ MemberDir.bootContract R cfg U γ id N dir ds ∗
+     "Htok" ∷ threadTok ∗
+     "Hdir" ∷ srvMemberDir κ γ ρ id cfg.DataDir' ds ∗
+     "#Hsrl" ∷ srvRaftLogInv ρ.rd.raft ∗
+     "Hids" ∷ srvReqIds ρ E₀ id ∗
+     "Hkv" ∷ MemberDir.kvMember on ρ E₀ ∗
+     "Hlease" ∷ lease.lessorFresh γl ∗
+     "Hauth" ∷ auth.namesFresh on γa ∗
+     "Hnet" ∷ rafthttp.memberNet γn (srvNet γ) γ.vs id dir ∗ "HR" ∷ R }}
+    (App (Val (@! NewServer)) (Val #cfg))
+  {{ (srv : Loc) (err : GoInterface), RET (PairV #srv #err); R ∗ (
+      (⌜srv = null ∧ err ≠ GoInterface.nil⌝ ∗ threadTok ∗ srvDirErr κ) ∨
+      ⌜err = GoInterface.nil⌝ ∗ threadTok ∗
+        ∃ (γA : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (γrn : RNNames GF)
+          (b : GoInterface) (γk : GName) (τ : SrvTr GF) (at₀ : w64) (A' : List EntryModel) (D' : backend.Data),
+          ⌜envAgree E E₀ ∧ E.authOn = on ∧ (on = true → E.authMode = .on γa) ∧
+            mvcc.api.mvccLeases E.γ = γl ∧ dsStart ds A' D'⌝ ∗
+          MemberDir.srvBuiltS on γa srv γA ci TM E ρ E₀ id γn γk γrn b at₀ A' N
+            (rnWalTokLM κ.keeps γrn (srvRAddr srv)) ∗
+          MemberDir.srvServed srv E cfg on ∗
+          MemberDir.netUp γn srv id τ ∗
+          MemberDir.srvLeaseRun on srv E m γ.vs ds D' ∗
+          srvStop.keep srv cfg E γrn γk ∗
+          srvDirRun κ γ id cfg.DataDir' γrn) }}
+
+/-- **`NewServer(cfg)`** (the one-spec plan, `notes/etcd-one-spec-plan.md` §1): for every custody `κ`, data
+directory state `ds` and mode `on`, `cmp`, the case `NewServer.specCase κ ds on cmp` (`NewServer.wp_proof`, by
+cases: `(solo, fresh)` and `(solo, stopped)` proved, the others its gated law `NewServer.arm.law`). -/
+abbrev NewServer.spec : Prop :=
+  ∀ (κ : SrvCustody GF) (ds : DirState) (on cmp : Bool), NewServer.specCase (GF := GF) (hG := hG) κ ds on cmp
 
 end spec
 

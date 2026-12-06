@@ -11,13 +11,15 @@ server's handler (`LeaseServer.leaseKeepAlive`) uses of `pbLeaseKeepAliveRequest
   (WATCH-SB §6, S2).
 
 Proved here for the old texts (each unfolds the model it is about: the one place that does). Proved again for
-the restated `pbLeaseKeepAlive*U` in `LeaseKeepAliveIfaceU.lean`; at the switch those proofs replace these.
+the restated `pbLeaseKeepAlive*U` in `LeaseKeepAliveIfaceU.lean`; at the switch those proofs replace these. (#81
+S6R, 2026-12-05: K2's proof is now the restated one's, the registered `send` being the frozen `kaRespSend`.)
 The handler (`v3rpc/LeaseServer__leaseKeepAlive.lean`) uses these laws (step A', 2026-12-05).
 -/
 module
 
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.LeaseKeepAliveMsg
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbRespHeader
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.LeaseKeepAliveRespCodec
 
 @[expose] public section
 
@@ -50,17 +52,15 @@ theorem pbLeaseKeepAliveResponse_send_intro (l : Loc) (v : etcdserverpb.LeaseKee
     (hc : EtcdPb.HdrC) (_hu : v.unknownFields' = slice.nil) :
     l ↦ v ∗ EtcdPb.hdrRoC v.Header' hc ⊢
       |={⊤}=> (pbLeaseKeepAliveResponse (GF := GF)).send l (v.ID', v.TTL') := by
-  show _ ⊢ |={⊤}=> keepAliveRespMsg l (v.ID', v.TTL')
-  iintro ⟨Hl, -⟩
-  ihave %Hln := typedPointsto_not_null _ _ _ $$ Hl
-  iStructNamed Hl
-  ipersist Header; ipersist ID; ipersist TTL
-  imodintro
-  unfold keepAliveRespMsg
-  isplitr
-  · ipureintro; exact Hln
-  iexists v.Header'
-  iframe #
+  show _ ⊢ |={⊤}=> kaRespSend l (v.ID', v.TTL')
+  rw [← kaRespSendU_eq]
+  iintro ⟨Hl, Hh⟩
+  ihave Hu : v.unknownFields' ↦*{DFrac.own 1} ([] : List w8) $$ []
+  · rw [_hu]; iapply ownSlice_nil
+  iapply (kaRespSendU_of_lit l v (some hc) (DFrac.own 1) [] (ufWire_nil _))
+  rw [show EtcdPb.optHdr (GF := GF) v.Header' (some hc) = EtcdPb.hdrRoC v.Header' hc from rfl]
+  iframe Hl Hu
+  iexact Hh
 
 end laws
 

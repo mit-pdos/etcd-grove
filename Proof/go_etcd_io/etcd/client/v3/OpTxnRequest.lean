@@ -12,6 +12,7 @@ public import Spec.go_etcd_io.etcd.client.v3.Op__toRequestOp
 public import Spec.go_etcd_io.etcd.client.v3.Cmp__Clone
 public import Spec.go_etcd_io.etcd.client.v3.Cmp__GetCompare
 public import Proof.go_etcd_io.etcd.client.v3.InvTxnBuilder
+public import Proof.go_etcd_io.etcd.client.v3.TxnFrozenLaws
 
 @[expose] public section
 
@@ -35,7 +36,7 @@ abbrev Op.toRequestOp.specAt (opv : go_etcd_io.etcd.client.v3.Op) (t : OpT) : Pr
       ⌜∀ o ∈ t.leaves, (o.t = W64 1 ∨ o.t = W64 2 ∨ o.t = W64 3) ∧
         (o.t = W64 2 → o.ignoreValue = true → o.val = [])⌝ }}
     (App (Val (opv @!! go_etcd_io.etcd.client.v3.Op.ty @!! go!"toRequestOp")) (Val #()))
-  {{ (p : Loc), RET #p; reqOpAt p (OpT.wire t) }}
+  {{ (p : Loc), RET #p; reqOpFrozenAt p (OpT.wire t) }}
 
 theorem set_append_replicate {α : Type} (ps : List α) (m : Nat) (z p : α) (hm : 0 < m) :
     (ps ++ List.replicate m z).set ps.length p = (ps ++ [p]) ++ List.replicate (m - 1) z := by
@@ -52,7 +53,7 @@ theorem toTxnRequest_core (wp_Clone : Cmp.Clone.spec (GF := GF) (hG := hG))
       ⌜∀ x ∈ (OpT.txn o cs ts es).leaves, (x.t = W64 1 ∨ x.t = W64 2 ∨ x.t = W64 3) ∧
         (x.t = W64 2 → x.ignoreValue = true → x.val = [])⌝ }}
     (App (Val (opv @!! go_etcd_io.etcd.client.v3.Op.ty @!! go!"toTxnRequest")) (Val #()))
-  {{ (r : Loc), RET #r; ⌜r ≠ null⌝ ∗ txnReqFieldsAt r cs (OpT.wireL ts) (OpT.wireL es) }} := by
+  {{ (r : Loc), RET #r; ⌜r ≠ null⌝ ∗ txnReqFrozenFieldsAt r cs (OpT.wireL ts) (OpT.wireL es) }} := by
   wp_start as ⟨#Hat, HlvI⟩
   icases HlvI with %Hlv
   have Hlv' := Hlv
@@ -71,7 +72,7 @@ theorem toTxnRequest_core (wp_Clone : Cmp.Clone.spec (GF := GF) (hG := hG))
   ihave IH : iprop(∃ (k : w64) (ov : go_etcd_io.etcd.client.v3.Op) (uk : w64) (ps : List Loc),
       "i" ∷ i_ptr ↦ k ∗ "tOp" ∷ tOp_ptr ↦ ov ∗ "ui" ∷ ui_ptr ↦ uk ∗
       "Htsl" ∷ tsl ↦* (ps ++ List.replicate (sint.nat opv.thenOps'.len - ps.length) (zero_val Loc)) ∗
-      "#Hps" ∷ reqOpsAt ps (OpT.wireL (ts.take (sint.nat k))) ∗
+      "#Hps" ∷ reqOpsFrozenAt ps (OpT.wireL (ts.take (sint.nat k))) ∗
       "%Hk" ∷ ⌜0 ≤ sint.Z k ∧ sint.Z k ≤ (tvs.length : Int) ∧ ps.length = sint.nat k⌝)
       $$ [i tOp ui Htsl]
   · iexists W64 0, _, _, []
@@ -79,7 +80,7 @@ theorem toTxnRequest_core (wp_Clone : Cmp.Clone.spec (GF := GF) (hG := hG))
     iframe
     simp only [show sint.nat (W64 0) = 0 by rfl, List.take_zero]
     isplitl []
-    · rw [show OpT.wireL ([] : List OpT) = [] from rfl]; iapply reqOpsAt_nil
+    · rw [show OpT.wireL ([] : List OpT) = [] from rfl]; iapply reqOpsFrozenAt_nil
     ipureintro; exact ⟨by word, by word, by first | trivial | rfl | simp⟩
   wp_for IH
   wp_if_destruct
@@ -119,7 +120,7 @@ theorem toTxnRequest_core (wp_Clone : Cmp.Clone.spec (GF := GF) (hG := hG))
     isplitl []
     · rw [show sint.nat (k + W64 1) = sint.nat k + 1 by word, List.take_add_one, Hti]
       simp only [Option.toList_some, OpT.wireL_map, List.map_append, List.map_cons, List.map_nil]
-      iapply reqOpsAt_snoc
+      iapply reqOpsFrozenAt_snoc
       iframe #
     ipureintro; simp only [List.length_append, List.length_singleton]; refine ⟨by word, by word, by word⟩
   · have Hke : sint.nat k = ts.length := by rw [← Htll]; word
@@ -137,7 +138,7 @@ theorem toTxnRequest_core (wp_Clone : Cmp.Clone.spec (GF := GF) (hG := hG))
     ihave IH : iprop(∃ (j : w64) (ov : go_etcd_io.etcd.client.v3.Op) (uk : w64) (qs : List Loc),
         "i" ∷ i_ptr ↦ j ∗ "eOp" ∷ eOp_ptr ↦ ov ∗ "ue" ∷ ue_ptr ↦ uk ∗
         "Hesl" ∷ esl ↦* (qs ++ List.replicate (sint.nat opv.elseOps'.len - qs.length) (zero_val Loc)) ∗
-        "#Hes" ∷ reqOpsAt qs (OpT.wireL (es.take (sint.nat j))) ∗
+        "#Hes" ∷ reqOpsFrozenAt qs (OpT.wireL (es.take (sint.nat j))) ∗
         "%Hj" ∷ ⌜0 ≤ sint.Z j ∧ sint.Z j ≤ (evs.length : Int) ∧ qs.length = sint.nat j⌝)
         $$ [i eOp ue Hesl]
     · iexists W64 0, _, _, []
@@ -145,7 +146,7 @@ theorem toTxnRequest_core (wp_Clone : Cmp.Clone.spec (GF := GF) (hG := hG))
       iframe
       simp only [show sint.nat (W64 0) = 0 by rfl, List.take_zero]
       isplitl []
-      · rw [show OpT.wireL ([] : List OpT) = [] from rfl]; iapply reqOpsAt_nil
+      · rw [show OpT.wireL ([] : List OpT) = [] from rfl]; iapply reqOpsFrozenAt_nil
       ipureintro; exact ⟨by word, by word, by first | trivial | rfl | simp⟩
     wp_for IH
     wp_if_destruct
@@ -185,7 +186,7 @@ theorem toTxnRequest_core (wp_Clone : Cmp.Clone.spec (GF := GF) (hG := hG))
       isplitl []
       · rw [show sint.nat (j + W64 1) = sint.nat j + 1 by word, List.take_add_one, Hei]
         simp only [Option.toList_some, OpT.wireL_map, List.map_append, List.map_cons, List.map_nil]
-        iapply reqOpsAt_snoc
+        iapply reqOpsFrozenAt_snoc
         iframe #
       ipureintro; simp only [List.length_append, List.length_singleton]; refine ⟨by word, by word, by word⟩
     · have Hje : sint.nat j = es.length := by rw [← Hell]; word
@@ -204,7 +205,7 @@ theorem toTxnRequest_core (wp_Clone : Cmp.Clone.spec (GF := GF) (hG := hG))
       ihave IH : iprop(∃ (k : w64) (uk : w64) (rs : List Loc),
           "i" ∷ i_ptr ↦ k ∗ "uc" ∷ uc_ptr ↦ uk ∗
           "Hcsl" ∷ csl ↦* (rs ++ List.replicate (sint.nat opv.cmps'.len - rs.length) (zero_val Loc)) ∗
-          "#Hrs" ∷ comparesAt rs (cs.take (sint.nat k)) ∗
+          "#Hrs" ∷ cmpsFrozenAt rs (cs.take (sint.nat k)) ∗
           "%Hk" ∷ ⌜0 ≤ sint.Z k ∧ sint.Z k ≤ (cvs.length : Int) ∧ rs.length = sint.nat k⌝)
           $$ [i uc Hcsl]
       · iexists W64 0, _, []
@@ -212,7 +213,7 @@ theorem toTxnRequest_core (wp_Clone : Cmp.Clone.spec (GF := GF) (hG := hG))
         iframe
         simp only [show sint.nat (W64 0) = 0 by rfl, List.take_zero]
         isplitl []
-        · iapply comparesAt_nil
+        · iapply cmpsFrozenAt_nil
         ipureintro; exact ⟨by word, by word, by first | trivial | rfl | simp⟩
       wp_for IH
       wp_if_destruct
@@ -230,9 +231,7 @@ theorem toTxnRequest_core (wp_Clone : Cmp.Clone.spec (GF := GF) (hG := hG))
         simp only [Hbnd, _root_.and_self, ↓reduceIte]
         wp_auto
         wp_apply wp_Clone $$ [$Hce0 $Hcm] as %c' ⟨-, %Hc'n, Hcown⟩
-        iunfold compareOwn at Hcown
-        icases Hcown with ⟨%ksl, %esl', %u, Hres, #Htgt, #Hkey, #Hks, Hre, #Hesl', Htu, #Hu⟩
-        ipersist Hres; ipersist Hre; ipersist Htu
+        imod (compareOwnFresh_freeze (GF := GF) c'.c' m ⊤) $$ Hcown with #Hcf
         (try wp_auto)
         wp_apply wp_GetCompare $$ [$cmp]
         · ipureintro; exact Hc'n
@@ -252,16 +251,11 @@ theorem toTxnRequest_core (wp_Clone : Cmp.Clone.spec (GF := GF) (hG := hG))
         rw [show sint.nat opv.cmps'.len - rs.length - 1 = sint.nat opv.cmps'.len - (rs ++ [c'.c']).length
           by simp; omega]
         iframe
-        ihave #Hcmp : compareAt (GF := GF) c'.c' m $$ []
-        · unfold compareAt
-          iexists ksl, esl', u
-          iframe #
         isplitl []
         · rw [show sint.nat (k + W64 1) = sint.nat k + 1 by word, List.take_add_one, Hmi]
           simp only [Option.toList_some]
-          iapply comparesAt_snoc
+          iapply cmpsFrozenAt_snoc
           iframe #
-          ipureintro; exact Hc'n
         ipureintro; simp only [List.length_append, List.length_singleton]; refine ⟨by word, by word, by word⟩
       · have Hke' : sint.nat k = cs.length := by rw [← Hcl]; word
         rw [Hke', List.take_length]
@@ -269,16 +263,28 @@ theorem toTxnRequest_core (wp_Clone : Cmp.Clone.spec (GF := GF) (hG := hG))
           List.append_nil]
         irename «$r0» => Hr
         ihave %Hrn := typedPointsto_not_null _ _ _ $$ Hr
-        iStructNamed Hr
-        ipersist Compare; ipersist Success; ipersist Failure
-        ipersist Htsl; ipersist Hesl; ipersist Hcsl
+        imod (txnReqFrozenFieldsAt_intro (GF := GF) _ _ rs ps qs cs (OpT.wireL ts) (OpT.wireL es) _ _ _ ⊤)
+          $$ [Hr Hcsl Htsl Hesl] with #Hfz
+        · isplitl [Hr]
+          · iexact Hr
+          isplitl [Hcsl]
+          · iexact Hcsl
+          isplitl []
+          · iexact Hrs
+          isplitl [Htsl]
+          · iexact Htsl
+          isplitl []
+          · iexact Hps
+          isplitl [Hesl]
+          · iexact Hesl
+          isplitl []
+          · iexact Hes
+          ipureintro; rfl
         imodintro
         iapply HΦ
         isplitl []
         · ipureintro; exact Hrn
-        unfold txnReqFieldsAt
-        iexists csl, tsl, esl, rs, ps, qs
-        iframe #
+        iexact Hfz
 
 end proof
 

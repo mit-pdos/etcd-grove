@@ -83,7 +83,7 @@ theorem ak_served_kv [HasExt reflectExt] (addr : GoString) (gs q p pa s : Loc) (
         □ (|==> idCred ρ.ids 1) ∗
         v3rpc.quotaKVServerAt q
           ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.kvServer.ty, #p⟩ s ∗
-        v3rpc.authServerIs pa s ∗ srvAuthStoreOn s E.RD ∗
+        v3rpc.authServerIs pa s ∗ srvAuthStoreOn s E.authMode E.RD ∗
         (□ ∀ Q : GoInterface → IProp GF, srvInterceptorOk il (srvLgReader s) Q) ∗
         (□ ∀ Q : GoInterface → IProp GF, srvInterceptorOk im iprop(True) Q) ∗
         srvInterceptorOk iu (levelTok 0) v3rpc.learnerReqOk ∗

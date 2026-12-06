@@ -25,6 +25,7 @@ with its normalizing store `txnReqTree`, and `pbTxnRequestT_reqSat : pbTxnReques
 module
 
 public import Proof.go_etcd_io.etcd.client.v3.PerTypeKV
+public import Proof.go_etcd_io.etcd.client.v3.TxnFrozenView
 
 @[expose] public section
 
@@ -1248,7 +1249,8 @@ theorem pbTxnRequestT_reqSat : (pbTxnRequestT (GF := GF)).ReqSat := by
     exact absurd rfl H
   intro ls l (m : TxnModel)
   simp only [pbTxnRequestT, pbTxnRequest]
-  iintro ⟨⟨%req, Hp, #Hat, %Hu⟩, %Hw, Hl⟩
+  iintro ⟨⟨%req, Hp, #Hfz, %Hu⟩, %Hw, Hl⟩
+  ihave #Hat := txnReqFrozenAt_txnReqAt req m $$ Hfz
   simp only [txnWireLen, grpcMsgMax] at Hw
   ihave Hat' := Hat
   unfold txnReqAt
@@ -1281,7 +1283,7 @@ theorem pbTxnRequestT_reqSat : (pbTxnRequestT (GF := GF)).ReqSat := by
   imodintro
   isplitl [Hp]
   · iexists req
-    iframe Hp Hat
+    iframe Hp Hfz
     ipureintro; exact Hu
   isplitr
   · unfold txn.txnRequestIs txnWireOk

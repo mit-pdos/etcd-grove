@@ -1441,14 +1441,16 @@ abbrev applierV3backend.RoleRevokePermission.fuelSpecX : Prop :=
         apply.adminRespRo EtcdPb.pbAuthRoleRevokePermissionRespC resp err }}
 
 /-- **What an `Authenticate` returns, with auth on** (C1's A2, 2026-10-28): an error (one of the
-auth package's, `auth.authErrOf`) and no response; or no error and the response, frozen (the reply
+auth package's, `auth.authErrOf`; `ErrAuthNotEnabled` only with auth off at a recorded state,
+`auth.notEnabled`, #84 part 2 (a5)) and no response; or no error and the response, frozen (the reply
 is complete when the backend returns it: `resp.Header = a.newHeader()` is its last write, and
 nothing writes it later; #81 R-W D10, ledger 2026-12-05): its `Header`, the header's fields and
 its `Token` read-only, both levels' hidden cells in protobuf's invariant (`EtcdPb.authenticateRespRoC`),
 no unknown fields, its token issued to `name` (`auth.tokIssued`). (The margin: the token is
 `<prefix>.<x>` at the entry's index, `auth.simpleTok`; no client needs it.) -/
 def authnOut (γa : auth.AuthNames) (name : GoString) (resp : Loc) (err : GoInterface) : IProp GF :=
-  iprop((⌜err ≠ GoInterface.nil ∧ resp = null⌝ ∗ ∃ e : auth.AuthErr, auth.authErrOf e err) ∨
+  iprop((⌜err ≠ GoInterface.nil ∧ resp = null⌝ ∗ (∃ e : auth.AuthErr, auth.authErrOf e err) ∗
+      auth.notEnabled (.on γa) err) ∨
     ⌜err = GoInterface.nil⌝ ∗ ∃ c : EtcdPb.AuthenticateRespC,
       EtcdPb.authenticateRespRoC resp c ∗ ⌜c.uf = []⌝ ∗ auth.tokIssued γa c.token name)
 
@@ -1908,7 +1910,7 @@ theorem applierV3backend.Authenticate.wp_specX
   intro E γa X W p r log Pre Q Post info hs am x hM hpre
   wp_start as ⟨#Hb, #Hs, #Hr, #HSplit, Hfr, Ho, HX, HW, Htt, Hpre⟩
   iunfold apply.mPre at Hpre
-  icases Hpre with ⟨⟨%cr, Hsw⟩, Hll, HRD, Hres, %B, Hbk, #Hhook, Htie, Hcs⟩
+  icases Hpre with ⟨⟨%cr, Hsw⟩, Hll, HRD, Hres, %B, Hbk, Htk, #Hhook, Htie, Hcs⟩
   ihave #Hb' := Hb
   iunfold apply.backendIs at Hb'
   icases Hb' with ⟨%opts, #Hopts, #Hok⟩
@@ -2002,28 +2004,29 @@ theorem applierV3backend.Authenticate.wp_specX
   iunfold auth.authenticated at Hau
   wp_if_destruct
   · -- no response: an error
-    icases Hau with (⟨%Hne, -⟩ | ⟨-, %tok, %v, Hv, -⟩)
+    icases Hau with (⟨⟨%Hne, -⟩, #HnE⟩ | ⟨-, %tok, %v, Hv, -⟩)
     · iapply HΦ
       iframe Htt HeI Ho HX HW
-      isplitl [Hsw Hbk Htie Hll HRD HPP]
+      isplitl [Hsw Hbk Htk Htie Hll HRD HPP]
       · iapply apply.mPost_backend
         iframe HPP
         iapply (apply.kvOwn_of_split E log B cr)
         iframe Hsw Htie
         iunfold apply.kvRest
-        iframe Hbk Hll HRD
+        iframe Hbk Htk Hll HRD
         iexact Hhook
       iunfold apply.authnOut
       ileft
       isplitr
       · ipureintro; exact ⟨Hne, rfl⟩
+      iframe HnE
       icases He with (%He | He)
       · exact absurd He Hne
       iexact He
     · ihave %Hnn := typedPointsto_not_null _ _ _ $$ Hv
       exact absurd rfl Hnn
   · -- a response: the token issued, the header written; the reply frozen (#81 R-W D10)
-    icases Hau with (⟨-, %Hn⟩ | ⟨%He0, %tok, %v, Hv, %Htv, #Hiss, -⟩)
+    icases Hau with (⟨⟨-, %Hn⟩, -⟩ | ⟨%He0, %tok, %v, Hv, %Htv, #Hiss, -⟩)
     · exact absurd Hn Hif
     iapply wp_fupd
     wp_apply (hHdr E p log cr) $$ [$Hpkg $Hb $Htt $Hsw] as %h ⟨Htt, Hsw, %Hhn, Hhf, Hrev, -, -, -, #Hhpb⟩
@@ -2042,13 +2045,13 @@ theorem applierV3backend.Authenticate.wp_specX
     imodintro
     iapply HΦ
     iframe Htt HeI Ho HX HW
-    isplitl [Hsw Hbk Htie Hll HRD HPP]
+    isplitl [Hsw Hbk Htk Htie Hll HRD HPP]
     · iapply apply.mPost_backend
       iframe HPP
       iapply (apply.kvOwn_of_split E log B cr)
       iframe Hsw Htie
       iunfold apply.kvRest
-      iframe Hbk Hll HRD
+      iframe Hbk Htk Hll HRD
       iexact Hhook
     iunfold apply.authnOut
     iright

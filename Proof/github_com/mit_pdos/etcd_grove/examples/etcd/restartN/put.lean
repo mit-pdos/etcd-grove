@@ -103,7 +103,7 @@ theorem put.wp_proof
     put.spec (GF := GF) (hG := hG) := by
   intro s E ρ γc i RcB hi hE hlv
   have hrb := ReceiptBoundLe.le (GF := GF) (2 ^ 48)
-  wp_start as ⟨#Hreq, #Hb, Htok, #Hinv, Hd⟩
+  wp_start as ⟨#Hreq, #Hpin, #Hb, Htok, #Hinv, Hd⟩
   have hi256 : i < 256 := by simp only [r3NPuts] at hi; omega
   ihave #Pctx : isPkgInit (PROP := IProp GF) pkg_id.context $$ []
   · iPkgInit
@@ -160,15 +160,16 @@ theorem put.wp_proof
   -- `s.Put(ctx, &pb.PutRequest{Key: key(i), Value: value(i)})`
   ihave #HtokN : □ (⌜false = true⌝ → auth.ctxToken (GoInterface.ok ctx) none) $$ []
   · iintro !> %h; cases h
-  wp_apply (wp_Put s E ρ ctx cd none «$a1_ptr» (r1PutOp i)
+  wp_apply (wp_Put s E ρ none ctx cd none «$a1_ptr» (r1PutOp i)
       (fun _ => monoNatAuthOwn γc (1 : Qp).half (i + 1)) []) $$ [Hlt HRD Hau]
     as %resp %err ⟨Hlt, HRD, Hout⟩
   · rw [hE]
-    simp only [isServerReqM_false, putPermitM]
+    simp only [isServerReqM_false, putPermitM, kvWlIsM_false]
     iframe Hlt HRD
     iframe #
     isplitr
     · iunfold idCred; ipureintro; exact hrb
+    isplitr; · ipureintro; exact KVOp.inWO_none _
     iunfold putPermit
     isplitr; · ipureintro; rfl
     iexact Hau
@@ -181,7 +182,7 @@ theorem put.wp_proof
   (try wp_auto)
   iapply HΦ
   iframe Htok
-  icases Hout with (⟨%Herr, %hm, %x, %x', %o, %skip, %Hst, -, -, -, -, -, -, -, -, ⟨%lt, -, HQ⟩, -, -⟩ |
+  icases Hout with (⟨%Herr, %hm, %x, %x', %o, %skip, %Hst, -, -, -, -, -, -, -, -, -, ⟨%lt, -, HQ⟩, -, -⟩ |
     ⟨⟨-, %Herr⟩, -⟩)
   · ileft; iframe HQ; ipureintro; exact Herr
   · iright; ipureintro; exact Herr

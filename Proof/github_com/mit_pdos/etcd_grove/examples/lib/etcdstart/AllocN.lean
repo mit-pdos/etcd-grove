@@ -19,6 +19,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Alloc3
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.MembersDefs
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NewServerAllocOn
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Alloc3On
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.MemberNet
 import all Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.StartRes
 
 @[expose] public section
@@ -42,13 +43,14 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [v3rpc_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 
 /-- **Every address of a list reserved for the raft protocol** (`netHttp_reserve3` for any number
-of addresses; probe A): the network's HTTP side for every member, and for each address the right to listen at it
+of addresses; probe A): the network's HTTP side for every member, every listed peer URL answering the raft protocol
+(`peerAddrsOk`, for `rafthttp.memberNet`, M1 2026-12-06), and for each address the right to listen at it
 reserved for HTTP (its net protocols net/http's, 2026-11-24: `http.reserveAddr_at`) and its protocol (`http.httpProtoAtG`, #84 S3, 2026-12-04). -/
-theorem netHttp_reserveL (γn : NetNames GF) (As : List GoString) (hd0 : γn.dir 0 = [])
+theorem netHttp_reserveLP (γn : NetNames GF) (As : List GoString) (hd0 : γn.dir 0 = [])
     (hhost : ∀ (i : w64) (h : GoString), go!"http://" ++ h ∈ γn.dir i → h ∈ As) :
     ⊢ inv streamRegN iprop(∃ m : GMap GName StreamKey, ghostMapAuth γn.reg 1 m) -∗
       ([∗list] a ∈ As, netAddrFree a ∗ http.proxyOk a) ={⊤}=∗
-      (□ ∀ lid : w64, netHttpOk γn lid) ∗
+      (□ ∀ lid : w64, netHttpOk γn lid) ∗ peerAddrsOk γn ∗
         [∗list] a ∈ As, http.httpAddrFree a ∗ http.httpProtoAtG a (raftProto (netRh γn)) := by
   have hres : ∀ (L : List GoString),
       ⊢ ([∗list] a ∈ L, netAddrFree (GF := GF) a ∗ http.proxyOk (GF := GF) a) ={⊤}=∗
@@ -81,11 +83,29 @@ theorem netHttp_reserveL (γn : NetNames GF) (As : List GoString) (hd0 : γn.dir
   imod (hres As) $$ Hfs with ⟨#Hats, Hos⟩
   imodintro
   iframe Hos
-  iintro !> %lid
-  iapply netHttpOk_of_dir γn lid hd0 $$ [Hreg]
-  iframe Hreg
-  iintro !> %i %h %Hm
-  iapply Hats $$ %h %(hhost i h Hm.2)
+  isplitl
+  · iintro !> %lid
+    iapply netHttpOk_of_dir γn lid hd0 $$ [Hreg]
+    iframe Hreg
+    iintro !> %i %h %Hm
+    iapply Hats $$ %h %(hhost i h Hm.2)
+  · iunfold peerAddrsOk
+    iintro !> %i %h %Hm
+    iapply Hats $$ %h %(hhost i h Hm)
+
+/-- `netHttp_reserveLP` without the peer URLs' protocol (`peerAddrsOk`): today's `NewServer` arms' `#Hnet`. -/
+theorem netHttp_reserveL (γn : NetNames GF) (As : List GoString) (hd0 : γn.dir 0 = [])
+    (hhost : ∀ (i : w64) (h : GoString), go!"http://" ++ h ∈ γn.dir i → h ∈ As) :
+    ⊢ inv streamRegN iprop(∃ m : GMap GName StreamKey, ghostMapAuth γn.reg 1 m) -∗
+      ([∗list] a ∈ As, netAddrFree a ∗ http.proxyOk a) ={⊤}=∗
+      (□ ∀ lid : w64, netHttpOk γn lid) ∗
+        [∗list] a ∈ As, http.httpAddrFree a ∗ http.httpProtoAtG a (raftProto (netRh γn)) := by
+  iintro #Hreg Hfs
+  imod (netHttp_reserveLP γn As hd0 hhost) $$ Hreg Hfs with ⟨#Hn, -, Hos⟩
+  imodintro
+  isplitr [Hos]
+  · iexact Hn
+  · iexact Hos
 
 end alloc
 
@@ -179,7 +199,9 @@ server raft names the cluster's `γ` with its own registry, its KV names agreein
 cluster's KV names `γk`. -/
 def memberGOk (γ : SrvRaft) (γk : KVNames) (g : MemberG GF) : Prop :=
   (∃ r, g.γ = { γ with reg := r }) ∧ g.ρ.rd.kv.st = γk.st ∧ g.ρ.rd.kv.c0 = γk.c0 ∧
-    g.ρ.rd.kv.ch0 = γk.ch0 ∧ g.ρ.rd.kv.log0 = γk.log0 ∧ kvSame g.ρ.rd.kv γk
+    g.ρ.rd.kv.ch0 = γk.ch0 ∧ g.ρ.rd.kv.log0 = γk.log0 ∧ kvSame g.ρ.rd.kv γk ∧
+    -- (FIT (A) step 2, #81) the workload pin's name the cluster's (`kvWlIs_congr`)
+    g.ρ.rd.kv.wlg = γk.wlg
 
 end alloc
 
@@ -202,11 +224,18 @@ def clusterFacts (γ : SrvRaft) (γk : KVNames) (issued cnt wn fs gen : GName) (
   iprop(srvRaftLogInv (⟨γ, [], W64 0⟩ : ServerRaftNames) ∗
     idClusterInv issued cnt wn fs gen srvFloorFacts ∗ (W64 0) ↪[issued]□ (none : Option IdClaimV) ∗
     srvPropMint ⟨γ, [], W64 0⟩ γk.ids ∗ srvRdCtxInv ⟨γ, [], W64 0⟩ issued ∗
-    kvInvM on ⟨γ, [], W64 0⟩ γk)
+    kvInvM on ⟨γ, [], W64 0⟩ γk ∗
+    -- (FIT (A) step 2, #81) the cluster's KV workload pinned at no restriction (auth on: no pin)
+    kvWlIsM on γk none)
 
 instance clusterFacts_persistent (γ : SrvRaft) (γk : KVNames) (issued cnt wn fs gen : GName)
     (on : Bool) : Persistent (clusterFacts (GF := GF) γ γk issued cnt wn fs gen on) := by
   unfold clusterFacts; infer_instance
+
+/-- The cluster's workload pin, out of its facts. -/
+theorem clusterFacts_pin (γ : SrvRaft) (γk : KVNames) (issued cnt wn fs gen : GName) (on : Bool) :
+    clusterFacts (GF := GF) γ γk issued cnt wn fs gen on ⊢ kvWlIsM on γk none := by
+  iintro #H; iunfold clusterFacts at H; icases H with ⟨-, -, -, -, -, -, #Hp⟩; iexact Hp
 
 /-- **Member `id`'s slice of the cluster's allocation** (D7: what the deployment's start gives member
 `id` alone; heap-free): its prefix's claims entry and key fact (at its store's index `x`), its node's
@@ -270,10 +299,10 @@ theorem clusterAllocN (ids ps : List w64) (hperm : ps.Perm ids) (id0 : w64) (hid
   cases on
   · istart
     imod (newServerNames_allocL (GF := GF) ids Hidnd) with ⟨%idx, %cok, %rev, %reg, Hns⟩
-    imod (srvClusterBoot_allocG (GF := GF) ps ctxs boot (xsOf ids idx) (reg id0) Hrb Hrb2 Hbc Hpsnd
+    imod (srvClusterBoot_allocGW (GF := GF) ps ctxs boot (xsOf ids idx) (reg id0) Hrb Hrb2 Hbc Hpsnd
         Hpsne Hnz cmp cret lm (idPfxOf (W16 (uint.Z id0))) (idPfxsOf ids)
-        (gpsOk_of_apart lm ids id0 hid0 hap))
-      with ⟨%γ, %issued, %cnt, %wn, %fs, %gen, %γk, %Hγ, %HnoSnap, #Hsrl, #Hkv, Hetcd, #Hcl, #H0, #Hpm,
+        (gpsOk_of_apart lm ids id0 hid0 hap) false none)
+      with ⟨%γ, %issued, %cnt, %wn, %fs, %gen, %γk, #Hpin, %Hγ, %HnoSnap, #Hsrl, #Hkv, Hetcd, #Hcl, #H0, #Hpm,
         #Hrc, Hms, Hwns, Htoks⟩
     obtain ⟨hvs, hrule, hboot, -, hc0, hch, hlog, hiss, -, hwn, hfs, hgen, hkc, hkr, hklg, hgp, hgps⟩ := Hγ
     have HnoSnap : ¬ clusterNoSnap γ.cl := fun h => Bool.false_ne_true (HnoSnap.1 h)
@@ -292,7 +321,7 @@ theorem clusterAllocN (ids ps : List w64) (hperm : ps.Perm ids) (id0 : w64) (hid
         fun id hid _ => by rw [hgps]; exact idPfxOf_mem_idPfxsOf _ id hid, fun h => nomatch h⟩
     isplitr
     · iunfold clusterFacts
-      rw [kvInvM_false]
+      rw [kvInvM_false, kvWlIsM_false]
       iframe #
     iunfold memberSlice
     iapply BigSepL.bigSepL_sep_eqv.2
@@ -335,6 +364,7 @@ theorem clusterAllocN (ids ps : List w64) (hperm : ps.Perm ids) (id0 : w64) (hid
     · iunfold clusterFacts
       rw [kvInvM_true]
       iframe #
+      iunfold kvWlIsM; ipureintro; rfl
     iunfold memberSlice
     iapply BigSepL.bigSepL_sep_eqv.2
     isplitl [Hms]
@@ -419,7 +449,7 @@ theorem memberBoot_of_sliceK (γ : SrvRaft) (ps : List w64) (ctxs : List (List w
   letI := srvAnyStor (GF := GF)
   rw [clusterFacts, kvInvM_false]
   iintro #Hm #Hf Hs
-  icases Hf with ⟨#Hsrl, #Hcl, #H0, #Hpm, #Hrc, #Hkv⟩
+  icases Hf with ⟨#Hsrl, #Hcl, #H0, #Hpm, #Hrc, #Hkv, -⟩
   iunfold memberSliceK at Hs
   icases Hs with ⟨⟨Hp, Hkf, ⟨Hnb, Hrs⟩, Hsd⟩, Hw, ⟨Hi, Hc, Hr, Hg⟩, Ht⟩
   imod (idPfxInv_of_tokOrInv gen (idPfxOf (W16 (uint.Z id))) E) $$ Ht with #Hpi
@@ -488,7 +518,7 @@ theorem memberBootOn_of_slice (γ : SrvRaft) (ps : List w64) (ctxs : List (List 
   letI := srvAnyStor (GF := GF)
   rw [clusterFacts, kvInvM_true]
   iintro #Hm #Hf Hs
-  icases Hf with ⟨#Hsrl, #Hcl, #H0, #Hpm, #Hrc, #Hkv⟩
+  icases Hf with ⟨#Hsrl, #Hcl, #H0, #Hpm, #Hrc, #Hkv, -⟩
   iunfold memberSlice at Hs
   icases Hs with ⟨⟨Hp, Hkf, ⟨Hnb, Hrs⟩, Hsd⟩, Hw, ⟨Hi, Hc, Hr, Hg⟩, Ht⟩
   imod (idPfxInv_alloc gen (idPfxOf (W16 (uint.Z id))) ⊤) $$ Ht with #Hpi
@@ -546,7 +576,7 @@ theorem memberBoots_of (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8)) (b
     · ipureintro
       refine ⟨by simp [Hgs.1], fun g hg => ?_⟩
       rcases List.mem_cons.1 hg with rfl | hg
-      · exact ⟨⟨reg q, rfl⟩, Hρ.1, Hρ.2.1, Hρ.2.2.1, Hρ.2.2.2.1, Hρ.2.2.2.2.1⟩
+      · exact ⟨⟨reg q, rfl⟩, Hρ.1, Hρ.2.1, Hρ.2.2.1, Hρ.2.2.2.1, Hρ.2.2.2.2.1, Hρ.2.2.2.2.2.wlg⟩
       · exact Hgs.2 g hg
     iapply BigSepL.bigSepL_cons.2
     iframe
@@ -568,6 +598,71 @@ theorem memberStartRes_split (n p : GoString) (c : Option GoString) :
 /-- **What `Main` takes of the ghost state, for a cluster of any size** (see the file header):
 `alloc3` for the members `ms` (each its name, its peer address and its optional client address),
 whose ids are `ids` in the members' order, `id0` one of them. -/
+theorem allocNW (hne : mvcc.api.names_nonempty.law) (ids ps : List w64) (hperm : ps.Perm ids)
+    (id0 : w64) (hid0 : id0 ∈ ids)
+    (ctxs : List (List w8)) (boot : List LogEntry) (Hbc : BootCore ps ctxs boot)
+    (dir : w64 → List GoString) (ms : List (GoString × GoString × Option GoString))
+    (Hd0 : dir 0 = [])
+    (Hhost : ∀ (i : w64) (h : GoString), go!"http://" ++ h ∈ dir i → h ∈ ms.map (·.2.1))
+    (Hrb : receiptBound GF ≤ 2 ^ 64 - 2) (Hrb2 : receiptBound GF + boot.length ≤ 2 ^ 61)
+    (lm : lease.Mode) (hrun : lease.runCfg (GF := GF) lm lm)
+    (hap : lm = .revocable → leaseIdsApart ids)
+    (cmp : Bool := false) (cret : Nat := 0) :
+    ⊢ bootMarshal (GF := GF) ps ctxs (LogEntry.toEntries boot 0) -∗
+      ([∗list] m ∈ ms, memberStartRes (GF := GF) m.1 ⟨some m.2.1, m.2.2⟩) ={⊤}=∗
+      ∃ (γ : SrvRaft) (γk : KVNames) (Φs : w64 → w64 → List w8 → GName → IProp GF)
+        (γn : NetNames GF) (gs : List (MemberG GF)),
+      -- (FIT (A) step 2, #81) the cluster's KV workload pinned at no restriction
+      kvWlIs γk none ∗
+      ⌜γ.vs = ps ∧ γ.rule = srvRule (W64 0) (LogEntry.toEntries boot 0) ∧
+        γ.boot = LogEntry.toEntries boot 0 ∧ γn.N = srvNet γ ∧ γn.dir = dir ∧
+        gs.map (·.id) = ids ∧ (∀ g ∈ gs, memberGOk γ γk g) ∧
+        γk.c0 = W64 0 ∧ γk.ch0 = apply.alarmChain false false false ∧ γk.log0 = [[], []] ∧
+        γk.cmp = cmp ∧ γk.cret = cret⌝ ∗
+      (□ ∀ lid : w64, netHttpOk γn lid) ∗
+      ([∗list] g ∈ gs, memberBoot g.γ ctxs g.ρ g.E Φs g.id cmp lm) ∗
+      ([∗list] m ∈ ms, memberFreshRes m.1 ⟨some m.2.1, m.2.2⟩ γn) ∗
+      (if decide (lm ≠ .none) then iprop(True) else
+        etcdKV γk (kvModelSt γk (bootEntries (LogEntry.toEntries boot 0)))) := by
+  obtain ⟨Hpnd, -, -⟩ := idPfxsOf_ok ps Hbc.lowNodup Hbc.lowNz
+  have Hipnd : (idPfxsOf ids).Nodup := (hperm.map _).nodup_iff.1 Hpnd
+  iintro #Hmarsh Hss
+  -- each start bundle's HTTP protocol, apart
+  ihave Hss := BigSepL.bigSepL_mono (fun {k m} _ => memberStartRes_split (GF := GF) m.1 m.2.1 m.2.2) $$ Hss
+  ihave Hss := BigSepL.bigSepL_sep_eqv.1 $$ Hss
+  icases Hss with ⟨Hfs, Hws⟩
+  have γm : mvcc.api.MvccName := Classical.choice hne.1
+  -- (D7) the cluster's part, then each member's
+  imod (clusterAllocN (GF := GF) ids ps hperm id0 hid0 ctxs boot Hbc Hrb Hrb2 lm hap cmp cret)
+    with ⟨%γ, %γk, %issued, %cnt, %wn, %fs, %gen, %idx, %cok, %rev, %reg, %Hγ, #Hf, Hsl, Hetcd⟩
+  ihave #Hpin := clusterFacts_pin γ γk issued cnt wn fs gen false $$ Hf
+  obtain ⟨hvs, hrule, hboot, hc0, hch, hlog, hiss, hwn, hfs, hgen, hkc, hkr, hklg, hpo, HnoSnap, hgps, -⟩ := Hγ
+  isimp only [Bool.false_eq_true, ↓reduceIte] at Hetcd
+  imod (memberBoots_of γ ps ctxs (LogEntry.toEntries boot 0) issued cnt wn fs gen γk (ΦsOf ids idx) γm idx
+      cok rev reg (xsOf ids idx) hiss hwn hfs hgen hc0 hch hlog hvs cmp hkc lm hrun hklg hpo HnoSnap ids hgps
+      (fun id hid => ΦsOf_at ids idx Hipnd id hid) (fun id hid => xsOf_at ids idx Hipnd id hid))
+    $$ Hmarsh Hf Hsl with ⟨%gs, %Hgs, Hbs⟩
+  -- the raft network, each peer address reserved for the raft protocol
+  imod (netNames_alloc (srvNet γ) dir (∅ : GMap w64 Unit) ⊤) with ⟨%γn, %Hγn, -, #Hreg⟩
+  have Hd0' : γn.dir 0 = [] := by rw [Hγn.2]; exact Hd0
+  ihave Hfs : [∗list] a ∈ ms.map (·.2.1), netAddrFree (GF := GF) a ∗ http.proxyOk (GF := GF) a $$ [Hfs]
+  · rw [BigSepL.bigSepL_map]; iexact Hfs
+  imod (netHttp_reserveL γn (ms.map (·.2.1)) Hd0' (fun i h hm => Hhost i h (by rw [← Hγn.2]; exact hm)))
+    $$ Hreg Hfs with ⟨#Hnet, Hos⟩
+  rw [BigSepL.bigSepL_map] at *
+  ihave Hfr := BigSepL.bigSepL_wand $$ Hos [Hws]
+  · iapply BigSepL.bigSepL_mono (fun {k m} _ => forall_elim γn) $$ Hws
+  imodintro
+  iexists γ, γk, ΦsOf ids idx, γn, gs
+  iframe Hbs Hfr Hetcd
+  isplitr
+  · rw [← kvWlIsM_false]; iexact Hpin
+  isplitr
+  · ipureintro
+    exact ⟨hvs, hrule, hboot, Hγn.1, Hγn.2, Hgs.1, Hgs.2, hc0, hch, hlog, hkc, hkr⟩
+  iexact Hnet
+
+/-- `allocNW` without the workload pin. -/
 theorem allocN (hne : mvcc.api.names_nonempty.law) (ids ps : List w64) (hperm : ps.Perm ids)
     (id0 : w64) (hid0 : id0 ∈ ids)
     (ctxs : List (List w8)) (boot : List LogEntry) (Hbc : BootCore ps ctxs boot)
@@ -592,40 +687,12 @@ theorem allocN (hne : mvcc.api.names_nonempty.law) (ids ps : List w64) (hperm : 
       ([∗list] m ∈ ms, memberFreshRes m.1 ⟨some m.2.1, m.2.2⟩ γn) ∗
       (if decide (lm ≠ .none) then iprop(True) else
         etcdKV γk (kvModelSt γk (bootEntries (LogEntry.toEntries boot 0)))) := by
-  obtain ⟨Hpnd, -, -⟩ := idPfxsOf_ok ps Hbc.lowNodup Hbc.lowNz
-  have Hipnd : (idPfxsOf ids).Nodup := (hperm.map _).nodup_iff.1 Hpnd
   iintro #Hmarsh Hss
-  -- each start bundle's HTTP protocol, apart
-  ihave Hss := BigSepL.bigSepL_mono (fun {k m} _ => memberStartRes_split (GF := GF) m.1 m.2.1 m.2.2) $$ Hss
-  ihave Hss := BigSepL.bigSepL_sep_eqv.1 $$ Hss
-  icases Hss with ⟨Hfs, Hws⟩
-  have γm : mvcc.api.MvccName := Classical.choice hne.1
-  -- (D7) the cluster's part, then each member's
-  imod (clusterAllocN (GF := GF) ids ps hperm id0 hid0 ctxs boot Hbc Hrb Hrb2 lm hap cmp cret)
-    with ⟨%γ, %γk, %issued, %cnt, %wn, %fs, %gen, %idx, %cok, %rev, %reg, %Hγ, #Hf, Hsl, Hetcd⟩
-  obtain ⟨hvs, hrule, hboot, hc0, hch, hlog, hiss, hwn, hfs, hgen, hkc, hkr, hklg, hpo, HnoSnap, hgps, -⟩ := Hγ
-  isimp only [Bool.false_eq_true, ↓reduceIte] at Hetcd
-  imod (memberBoots_of γ ps ctxs (LogEntry.toEntries boot 0) issued cnt wn fs gen γk (ΦsOf ids idx) γm idx
-      cok rev reg (xsOf ids idx) hiss hwn hfs hgen hc0 hch hlog hvs cmp hkc lm hrun hklg hpo HnoSnap ids hgps
-      (fun id hid => ΦsOf_at ids idx Hipnd id hid) (fun id hid => xsOf_at ids idx Hipnd id hid))
-    $$ Hmarsh Hf Hsl with ⟨%gs, %Hgs, Hbs⟩
-  -- the raft network, each peer address reserved for the raft protocol
-  imod (netNames_alloc (srvNet γ) dir (∅ : GMap w64 Unit) ⊤) with ⟨%γn, %Hγn, -, #Hreg⟩
-  have Hd0' : γn.dir 0 = [] := by rw [Hγn.2]; exact Hd0
-  ihave Hfs : [∗list] a ∈ ms.map (·.2.1), netAddrFree (GF := GF) a ∗ http.proxyOk (GF := GF) a $$ [Hfs]
-  · rw [BigSepL.bigSepL_map]; iexact Hfs
-  imod (netHttp_reserveL γn (ms.map (·.2.1)) Hd0' (fun i h hm => Hhost i h (by rw [← Hγn.2]; exact hm)))
-    $$ Hreg Hfs with ⟨#Hnet, Hos⟩
-  rw [BigSepL.bigSepL_map] at *
-  ihave Hfr := BigSepL.bigSepL_wand $$ Hos [Hws]
-  · iapply BigSepL.bigSepL_mono (fun {k m} _ => forall_elim γn) $$ Hws
+  imod (allocNW hne ids ps hperm id0 hid0 ctxs boot Hbc dir ms Hd0 Hhost Hrb Hrb2 lm hrun hap cmp cret)
+    $$ Hmarsh Hss with ⟨%γ, %γk, %Φs, %γn, %gs, -, H⟩
   imodintro
-  iexists γ, γk, ΦsOf ids idx, γn, gs
-  iframe Hbs Hfr Hetcd
-  isplitr
-  · ipureintro
-    exact ⟨hvs, hrule, hboot, Hγn.1, Hγn.2, Hgs.1, Hgs.2, hc0, hch, hlog, hkc, hkr⟩
-  iexact Hnet
+  iexists γ, γk, Φs, γn, gs
+  iexact H
 
 end alloc
 

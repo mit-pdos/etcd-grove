@@ -1,0 +1,102 @@
+=== RUN   TestF10TxnCasesExcluded
+    s6t_test.go:558: .                                                          unknown compare              -> excluded by req.unknownFields' = slice.nil (outer)                         decode overridden (model changed: true)
+    s6t_test.go:558: .                                                          unknown success              -> excluded by req.unknownFields' = slice.nil (outer)                         decode overridden (model changed: true)
+    s6t_test.go:558: .                                                          unknown failure              -> excluded by req.unknownFields' = slice.nil (outer)                         decode overridden (model changed: true)
+    s6t_test.go:558: .compare[0].                                               unknown result               -> excluded by txnReqUfNil (Compare level, cmpRoC's pbMsg Compare l c.uf)     decode overridden (model changed: true)
+    s6t_test.go:558: .compare[0].                                               unknown target               -> excluded by txnReqUfNil (Compare level, cmpRoC's pbMsg Compare l c.uf)     decode overridden (model changed: true)
+    s6t_test.go:558: .compare[0].                                               unknown key                  -> excluded by txnReqUfNil (Compare level, cmpRoC's pbMsg Compare l c.uf)     decode overridden (model changed: true)
+    s6t_test.go:558: .compare[0].                                               unknown version              -> excluded by txnReqUfNil (Compare level, cmpRoC's pbMsg Compare l c.uf)     decode overridden (model changed: true)
+    s6t_test.go:558: .compare[0].                                               unknown create_revision      -> excluded by txnReqUfNil (Compare level, cmpRoC's pbMsg Compare l c.uf)     decode overridden (model changed: true)
+    s6t_test.go:558: .compare[0].                                               unknown mod_revision         -> excluded by txnReqUfNil (Compare level, cmpRoC's pbMsg Compare l c.uf)     decode overridden (model changed: true)
+    s6t_test.go:558: .compare[0].                                               unknown value                -> excluded by txnReqUfNil (Compare level, cmpRoC's pbMsg Compare l c.uf)     decode overridden (model changed: true)
+    s6t_test.go:558: .compare[0].                                               unknown lease                -> excluded by txnReqUfNil (Compare level, cmpRoC's pbMsg Compare l c.uf)     decode overridden (model changed: true)
+    s6t_test.go:558: .compare[0].                                               unknown range_end            -> excluded by txnReqUfNil (Compare level, cmpRoC's pbMsg Compare l c.uf)     decode overridden (model changed: true)
+    s6t_test.go:558: .success[0].                                               unknown request_range        -> excluded by txnReqUfNil (RequestOp level, reqOpRoC's pbMsg RequestOp l uf) decode overridden (model changed: true)
+    s6t_test.go:558: .success[0].                                               unknown request_put          -> excluded by txnReqUfNil (RequestOp level, reqOpRoC's pbMsg RequestOp l uf) decode overridden (model changed: true)
+    s6t_test.go:558: .success[0].                                               unknown request_delete_range -> excluded by txnReqUfNil (RequestOp level, reqOpRoC's pbMsg RequestOp l uf) decode overridden (model changed: true)
+    s6t_test.go:558: .success[0].                                               unknown request_txn          -> excluded by txnReqUfNil (RequestOp level, reqOpRoC's pbMsg RequestOp l uf) decode overridden (model changed: true)
+    s6t_test.go:558: .success[0].request_put.                                   unknown key                  -> excluded by txnReqUfNil (PutRequest member level)                          decode overridden (model changed: true)
+    s6t_test.go:558: .success[0].request_put.                                   unknown value                -> excluded by txnReqUfNil (PutRequest member level)                          decode overridden (model changed: true)
+    s6t_test.go:558: .success[0].request_put.                                   unknown lease                -> excluded by txnReqUfNil (PutRequest member level)                          decode overridden (model changed: true)
+    s6t_test.go:558: .success[0].request_put.                                   unknown prev_kv              -> excluded by txnReqUfNil (PutRequest member level)                          decode overridden (model changed: false)
+    s6t_test.go:558: .success[0].request_put.                                   unknown ignore_value         -> excluded by txnReqUfNil (PutRequest member level)                          decode overridden (model changed: true)
+    s6t_test.go:558: .success[0].request_put.                                   unknown ignore_lease         -> excluded by txnReqUfNil (PutRequest member level)                          decode overridden (model changed: true)
+    s6t_test.go:558: .success[1].                                               unknown request_range        -> excluded by txnReqUfNil (RequestOp level, reqOpRoC's pbMsg RequestOp l uf) decode overridden (model changed: true)
+    s6t_test.go:558: .success[1].                                               unknown request_put          -> excluded by txnReqUfNil (RequestOp level, reqOpRoC's pbMsg RequestOp l uf) decode overridden (model changed: true)
+    s6t_test.go:558: .success[1].                                               unknown request_delete_range -> excluded by txnReqUfNil (RequestOp level, reqOpRoC's pbMsg RequestOp l uf) decode overridden (model changed: true)
+    s6t_test.go:558: .success[1].                                               unknown request_txn          -> excluded by txnReqUfNil (RequestOp level, reqOpRoC's pbMsg RequestOp l uf) decode overridden (model changed: true)
+    s6t_test.go:558: .success[1].request_txn.                                   unknown compare              -> excluded by txnReqUfNil (nested TxnRequest level, pbMsg TxnRequest l uf)   decode overridden (model changed: true)
+    s6t_test.go:558: .success[1].request_txn.                                   unknown success              -> excluded by txnReqUfNil (nested TxnRequest level, pbMsg TxnRequest l uf)   decode overridden (model changed: true)
+    s6t_test.go:558: .success[1].request_txn.                                   unknown failure              -> excluded by txnReqUfNil (nested TxnRequest level, pbMsg TxnRequest l uf)   decode overridden (model changed: true)
+    s6t_test.go:558: .success[1].request_txn.compare[0].                        unknown result               -> excluded by txnReqUfNil (Compare level, cmpRoC's pbMsg Compare l c.uf)     decode overridden (model changed: true)
+    s6t_test.go:558: .success[1].request_txn.compare[0].                        unknown target               -> excluded by txnReqUfNil (Compare level, cmpRoC's pbMsg Compare l c.uf)     decode overridden (model changed: true)
+    s6t_test.go:558: .success[1].request_txn.compare[0].                        unknown key                  -> excluded by txnReqUfNil (Compare level, cmpRoC's pbMsg Compare l c.uf)     decode overridden (model changed: true)
+    s6t_test.go:558: .success[1].request_txn.compare[0].                        unknown version              -> excluded by txnReqUfNil (Compare level, cmpRoC's pbMsg Compare l c.uf)     decode overridden (model changed: true)
+    s6t_test.go:558: .success[1].request_txn.compare[0].                        unknown create_revision      -> excluded by txnReqUfNil (Compare level, cmpRoC's pbMsg Compare l c.uf)     decode overridden (model changed: true)
+    s6t_test.go:558: .success[1].request_txn.compare[0].                        unknown mod_revision         -> excluded by txnReqUfNil (Compare level, cmpRoC's pbMsg Compare l c.uf)     decode overridden (model changed: true)
+    s6t_test.go:558: .success[1].request_txn.compare[0].                        unknown value                -> excluded by txnReqUfNil (Compare level, cmpRoC's pbMsg Compare l c.uf)     decode overridden (model changed: true)
+    s6t_test.go:558: .success[1].request_txn.compare[0].                        unknown lease                -> excluded by txnReqUfNil (Compare level, cmpRoC's pbMsg Compare l c.uf)     decode overridden (model changed: true)
+    s6t_test.go:558: .success[1].request_txn.compare[0].                        unknown range_end            -> excluded by txnReqUfNil (Compare level, cmpRoC's pbMsg Compare l c.uf)     decode overridden (model changed: true)
+    s6t_test.go:558: .success[1].request_txn.success[0].                        unknown request_range        -> excluded by txnReqUfNil (RequestOp level, reqOpRoC's pbMsg RequestOp l uf) decode overridden (model changed: true)
+    s6t_test.go:558: .success[1].request_txn.success[0].                        unknown request_put          -> excluded by txnReqUfNil (RequestOp level, reqOpRoC's pbMsg RequestOp l uf) decode overridden (model changed: true)
+    s6t_test.go:558: .success[1].request_txn.success[0].                        unknown request_delete_range -> excluded by txnReqUfNil (RequestOp level, reqOpRoC's pbMsg RequestOp l uf) decode overridden (model changed: true)
+    s6t_test.go:558: .success[1].request_txn.success[0].                        unknown request_txn          -> excluded by txnReqUfNil (RequestOp level, reqOpRoC's pbMsg RequestOp l uf) decode overridden (model changed: true)
+    s6t_test.go:558: .success[1].request_txn.success[0].request_range.          unknown key                  -> excluded by txnReqUfNil (RangeRequest member level)                        decode overridden (model changed: true)
+    s6t_test.go:558: .success[1].request_txn.success[0].request_range.          unknown range_end            -> excluded by txnReqUfNil (RangeRequest member level)                        decode overridden (model changed: true)
+    s6t_test.go:558: .success[1].request_txn.success[0].request_range.          unknown limit                -> excluded by txnReqUfNil (RangeRequest member level)                        decode overridden (model changed: true)
+    s6t_test.go:558: .success[1].request_txn.success[0].request_range.          unknown revision             -> excluded by txnReqUfNil (RangeRequest member level)                        decode overridden (model changed: true)
+    s6t_test.go:558: .success[1].request_txn.success[0].request_range.          unknown sort_order           -> excluded by txnReqUfNil (RangeRequest member level)                        decode overridden (model changed: true)
+    s6t_test.go:558: .success[1].request_txn.success[0].request_range.          unknown sort_target          -> excluded by txnReqUfNil (RangeRequest member level)                        decode overridden (model changed: true)
+    s6t_test.go:558: .success[1].request_txn.success[0].request_range.          unknown serializable         -> excluded by txnReqUfNil (RangeRequest member level)                        decode overridden (model changed: true)
+    s6t_test.go:558: .success[1].request_txn.success[0].request_range.          unknown keys_only            -> excluded by txnReqUfNil (RangeRequest member level)                        decode overridden (model changed: true)
+    s6t_test.go:558: .success[1].request_txn.success[0].request_range.          unknown count_only           -> excluded by txnReqUfNil (RangeRequest member level)                        decode overridden (model changed: true)
+    s6t_test.go:558: .success[1].request_txn.success[0].request_range.          unknown min_mod_revision     -> excluded by txnReqUfNil (RangeRequest member level)                        decode overridden (model changed: true)
+    s6t_test.go:558: .success[1].request_txn.success[0].request_range.          unknown max_mod_revision     -> excluded by txnReqUfNil (RangeRequest member level)                        decode overridden (model changed: true)
+    s6t_test.go:558: .success[1].request_txn.success[0].request_range.          unknown min_create_revision  -> excluded by txnReqUfNil (RangeRequest member level)                        decode overridden (model changed: true)
+    s6t_test.go:558: .success[1].request_txn.success[0].request_range.          unknown max_create_revision  -> excluded by txnReqUfNil (RangeRequest member level)                        decode overridden (model changed: true)
+    s6t_test.go:558: .failure[0].                                               unknown request_range        -> excluded by txnReqUfNil (RequestOp level, reqOpRoC's pbMsg RequestOp l uf) decode overridden (model changed: true)
+    s6t_test.go:558: .failure[0].                                               unknown request_put          -> excluded by txnReqUfNil (RequestOp level, reqOpRoC's pbMsg RequestOp l uf) decode overridden (model changed: true)
+    s6t_test.go:558: .failure[0].                                               unknown request_delete_range -> excluded by txnReqUfNil (RequestOp level, reqOpRoC's pbMsg RequestOp l uf) decode overridden (model changed: true)
+    s6t_test.go:558: .failure[0].                                               unknown request_txn          -> excluded by txnReqUfNil (RequestOp level, reqOpRoC's pbMsg RequestOp l uf) decode overridden (model changed: true)
+    s6t_test.go:558: .failure[0].request_delete_range.                          unknown key                  -> excluded by txnReqUfNil (DeleteRangeRequest member level)                  decode overridden (model changed: true)
+    s6t_test.go:558: .failure[0].request_delete_range.                          unknown range_end            -> excluded by txnReqUfNil (DeleteRangeRequest member level)                  decode overridden (model changed: true)
+    s6t_test.go:558: .failure[0].request_delete_range.                          unknown prev_kv              -> excluded by txnReqUfNil (DeleteRangeRequest member level)                  decode overridden (model changed: true)
+    s6t_test.go:562: 11 levels, 62 injections, all excluded and all overriding the decode
+--- PASS: TestF10TxnCasesExcluded (0.00s)
+=== RUN   TestTxnEndToEndExcluded
+    s6t_test.go:623: sent inner compare version 1 (model), server decoded 9; excluded by txnReqUfNil (Compare level, cmpRoC's pbMsg Compare l c.uf)
+--- PASS: TestTxnEndToEndExcluded (0.00s)
+=== RUN   TestTxnSizeAmplifiedExcluded
+    s6t_test.go:657: n=1048576 uf=268435456: txnWireLen 270532608 < 2^32 = true; excluded by txnReqUfNil (PutRequest member level)
+    s6t_test.go:652: n=1024 uf=65536: txnWireLen 264192, proto.Size 67111936 (bound false), excluded by txnReqUfNil (PutRequest member level)
+--- PASS: TestTxnSizeAmplifiedExcluded (0.15s)
+=== RUN   TestTxnDepthBoundary
+    s6t_test.go:702: depth     2: admitted=true  encode ok (7 bytes); etcd codec decode err=<nil>; grpc Txn err=<nil>
+    s6t_test.go:702: depth     3: admitted=true  encode ok (7 bytes); etcd codec decode err=<nil>; grpc Txn err=<nil>
+    s6t_test.go:702: depth  9998: admitted=true  encode ok (34450 bytes); etcd codec decode err=<nil>; grpc Txn err=<nil>
+    s6t_test.go:702: depth  9999: admitted=true  encode ok (34450 bytes); etcd codec decode err=<nil>; grpc Txn err=<nil>
+    s6t_test.go:702: depth 10000: admitted=true  encode ok (34458 bytes); etcd codec decode err=<nil>; grpc Txn err=<nil>
+    s6t_test.go:702: depth 10001: admitted=false encode ok (34458 bytes); etcd codec decode err=proto: exceeded maximum recursion depth; grpc Txn err=rpc error: code = Internal desc = grpc: failed to unmarshal the received message: proto: exceeded maximum recursion depth
+    s6t_test.go:702: depth 10002: admitted=false encode ok (34466 bytes); etcd codec decode err=proto: exceeded maximum recursion depth; grpc Txn err=rpc error: code = Internal desc = grpc: failed to unmarshal the received message: proto: exceeded maximum recursion depth
+    s6t_test.go:702: depth 10003: admitted=false encode ok (34466 bytes); etcd codec decode err=proto: exceeded maximum recursion depth; grpc Txn err=rpc error: code = Internal desc = grpc: failed to unmarshal the received message: proto: exceeded maximum recursion depth
+--- PASS: TestTxnDepthBoundary (0.18s)
+=== RUN   TestFixedPartWorstCase
+    s6t_test.go:747: range              proto.Size 536871030, txnWireLen 536871168, slack left 138
+    s6t_test.go:747: put                proto.Size 536870951, txnWireLen 536871168, slack left 217
+    s6t_test.go:747: putIgnVal          proto.Size 268435489, txnWireLen 268435712, slack left 223
+    s6t_test.go:747: delete             proto.Size 536870938, txnWireLen 536871168, slack left 230
+    s6t_test.go:747: compare-version    proto.Size 536870944, txnWireLen 536871168, slack left 224
+    s6t_test.go:747: compare-value      proto.Size 805306397, txnWireLen 805306624, slack left 227
+    s6t_test.go:747: nested-txn         proto.Size 268435486, txnWireLen 268435968, slack left 482
+--- PASS: TestFixedPartWorstCase (0.07s)
+=== RUN   TestRandomFrozenDAGs
+    s6t_test.go:931: 20000 random admitted requests (15788 with a shared sub-message), max proto.Size 300030, min (txnWireLen - Size) 169; every decode read as recv reads it equals the sent model
+--- PASS: TestRandomFrozenDAGs (7.32s)
+=== RUN   TestGrpcEndToEndRandom
+    s6t_test.go:982: 500 random admitted requests through grpc (client default codec, server etcd codec): recv model = sent
+--- PASS: TestGrpcEndToEndRandom (0.47s)
+=== RUN   TestConcurrentSharedInvokes
+    s6t_test.go:1054: 800 concurrent Invokes over 6 shared compares and 20 shared ops: each decoded by the server to the sent model; no race reported; all unchanged and still admitted
+--- PASS: TestConcurrentSharedInvokes (0.31s)
+PASS
+ok  	s13r.test/s6t	8.521s

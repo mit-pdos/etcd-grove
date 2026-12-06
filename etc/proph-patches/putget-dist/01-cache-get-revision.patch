@@ -1,0 +1,20 @@
+diff --git a/client/watch.go b/client/watch.go
+index 1557b61ffe..d166a4da5d 100644
+--- a/client/watch.go
++++ b/client/watch.go
+@@ -144,11 +144,15 @@ func cacheGen(w int) func(int) any {
+ // version if it is found), Err on an error.
+ func cacheGet(c *cache.Cache, key string) txnwork.Output {
+ 	ctx, cancel := context.WithTimeout(context.Background(), etcdstart.RequestTimeout)
++	// prophecy-only: the header revision of the answer, the read's linearization point (cachelin's cacheGet.spec)
++	revProph := primitive.NewProph()
+ 	resp, err := c.Get(ctx, key)
+ 	cancel()
+ 	if err != nil {
++		revProph.ResolveU64(0)
+ 		return txnwork.Output{Err: true}
+ 	}
++	revProph.ResolveU64(uint64(resp.Header.Revision))
+ 	out := txnwork.Output{Rev: resp.Header.Revision}
+ 	if len(resp.Kvs) > 0 {
+ 		kv := resp.Kvs[0]
