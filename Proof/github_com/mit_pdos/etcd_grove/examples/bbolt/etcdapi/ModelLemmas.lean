@@ -1,0 +1,272 @@
+/-
+Lean-first (no Rocq counterpart).
+
+# etcdapi: pure lemmas of the model's proofs
+
+The string order's `≤` (`¬ b < a`), lists sorted by it, and the entries of a map sorted by key:
+a list of keys sorted and holding exactly a map's keys, paired with their values, is the map's
+`toList` sorted by key (`map_keys_sorted`), so `bktEnts` (`pairs`) and `dumpA` (`dump`) are what
+Go's "collect the keys, sort them, look each up" computes.
+-/
+module
+
+public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.ModelDefs
+
+@[expose] public section
+
+set_option linter.unusedSectionVars false
+
+noncomputable section
+
+namespace Perennial
+namespace EtcdGrove
+namespace bbolt_etcdapi
+
+open bbolt (Data BktData BoltEnt bktEnts)
+
+/-! ## The string order -/
+
+theorem notLt_trans {a b c : GoString} (h1 : ¬ go.GoStringLt b a) (h2 : ¬ go.GoStringLt c b) :
+    ¬ go.GoStringLt c a := by
+  intro h3
+  rcases Classical.em (go.GoStringLt a b) with h | h
+  · exact h2 (go.goStringLt_trans h3 h)
+  · have e := go.goStringLt_eq_of_not_lt h h1
+    subst e; exact h2 h3
+
+theorem lt_of_notLt_ne {a b : GoString} (h1 : ¬ go.GoStringLt b a) (h2 : a ≠ b) :
+    go.GoStringLt a b := by
+  rcases Classical.em (go.GoStringLt a b) with h | h
+  · exact h
+  · exact absurd (go.goStringLt_eq_of_not_lt h h1) h2
+
+/-- A list sorted by `≤` with no duplicate is sorted by `<`. -/
+theorem pairwise_lt_of_le {l : List GoString} (h : l.Pairwise fun a b => ¬ go.GoStringLt b a)
+    (hn : l.Nodup) : l.Pairwise go.GoStringLt :=
+  (h.and hn).imp fun ⟨h1, h2⟩ => lt_of_notLt_ne h1 h2
+
+/-! ## Entries sorted by key -/
+
+section sorted
+variable {V : Type}
+
+/-- Entries strictly increasing by key. -/
+def keySorted (es : List (GoString × V)) : Prop := es.Pairwise fun a b => go.GoStringLt a.1 b.1
+
+/-- A map's entries, sorted by key (`bktEnts`, `dumpA`). -/
+abbrev sortedEnts (m : GMap GoString V) : List (GoString × V) :=
+  m.toList.mergeSort (fun a b => !decide (go.GoStringLt b.1 a.1))
+
+theorem sortedEnts_sorted (m : GMap GoString V) : keySorted (sortedEnts m) := by
+  unfold sortedEnts keySorted
+  have hn : ((m.toList.mergeSort (fun a b => !decide (go.GoStringLt b.1 a.1))).map
+      Prod.fst).Nodup :=
+    (((List.mergeSort_perm m.toList _).map Prod.fst).nodup_iff).2 (GMap.toList_keys_nodup m)
+  have hle : (m.toList.mergeSort (fun a b => !decide (go.GoStringLt b.1 a.1))).Pairwise
+      (fun a b => (!decide (go.GoStringLt b.1 a.1)) = true) := by
+    apply List.pairwise_mergeSort
+    · intro a b c h1 h2
+      simp only [Bool.not_eq_eq_eq_not, Bool.not_true, decide_eq_false_iff_not] at *
+      exact notLt_trans h1 h2
+    · intro a b
+      simp only [Bool.not_eq_eq_eq_not, Bool.not_true, decide_eq_false_iff_not, Bool.or_eq_true]
+      rcases Classical.em (go.GoStringLt b.1 a.1) with h | h
+      · right; exact go.goStringLt_asymm h
+      · left; exact h
+  rw [List.Nodup, List.pairwise_map] at hn
+  refine (hle.and hn).imp (fun ⟨h1, h2⟩ => ?_)
+  simp only [Bool.not_eq_eq_eq_not, Bool.not_true, decide_eq_false_iff_not] at h1
+  exact lt_of_notLt_ne h1 h2
+
+theorem mem_sortedEnts (m : GMap GoString V) (e : GoString × V) :
+    e ∈ sortedEnts m ↔ m !! e.1 = some e.2 := by
+  unfold sortedEnts
+  rw [(List.mergeSort_perm _ _).mem_iff]
+  obtain ⟨k, v⟩ := e
+  exact GMap.mem_toList _ _ _
+
+/-- Entry lists sorted by key with the same members are equal. -/
+theorem keySorted_ext : ∀ (l1 l2 : List (GoString × V)), keySorted l1 → keySorted l2 →
+    (∀ e, e ∈ l1 ↔ e ∈ l2) → l1 = l2
+  | [], [], _, _, _ => rfl
+  | [], b :: _, _, _, h => absurd ((h b).2 List.mem_cons_self) (by simp)
+  | a :: _, [], _, _, h => absurd ((h a).1 List.mem_cons_self) (by simp)
+  | a :: t1, b :: t2, h1, h2, h => by
+    unfold keySorted at h1 h2
+    rw [List.pairwise_cons] at h1 h2
+    have hab : a = b := by
+      apply Classical.byContradiction
+      intro hne
+      have ha := (h a).1 List.mem_cons_self
+      have hb := (h b).2 List.mem_cons_self
+      rcases List.mem_cons.1 ha with e | ha'
+      · exact hne e
+      rcases List.mem_cons.1 hb with e | hb'
+      · exact hne e.symm
+      exact go.goStringLt_asymm (h2.1 a ha') (h1.1 b hb')
+    subst hab
+    congr 1
+    apply keySorted_ext t1 t2 h1.2 h2.2
+    intro e
+    constructor
+    · intro he
+      rcases List.mem_cons.1 ((h e).1 (List.mem_cons_of_mem _ he)) with e' | he'
+      · subst e'; exact absurd (h1.1 _ he) (go.goStringLt_irrefl _)
+      · exact he'
+    · intro he
+      rcases List.mem_cons.1 ((h e).2 (List.mem_cons_of_mem _ he)) with e' | he'
+      · subst e'; exact absurd (h2.1 _ he) (go.goStringLt_irrefl _)
+      · exact he'
+
+/-- **Go's "collect the keys, sort them, look each up"**: a sorted list of exactly the keys of
+`m`, each paired with its value, is `m`'s entries sorted by key. -/
+theorem map_keys_sorted (m : GMap GoString V) (ks : List GoString) (g : GoString → V)
+    (hmem : ∀ k, k ∈ ks ↔ (m !! k).isSome) (hnd : ks.Nodup)
+    (hs : ks.Pairwise fun a b => ¬ go.GoStringLt b a)
+    (hg : ∀ k v, m !! k = some v → g k = v) :
+    ks.map (fun k => (k, g k)) = sortedEnts m := by
+  apply keySorted_ext
+  · unfold keySorted
+    rw [List.pairwise_map]
+    exact pairwise_lt_of_le hs hnd
+  · exact sortedEnts_sorted m
+  · intro e
+    rw [mem_sortedEnts]
+    obtain ⟨k, v⟩ := e
+    simp only [List.mem_map, Prod.mk.injEq]
+    constructor
+    · rintro ⟨k', hk', rfl, rfl⟩
+      obtain ⟨v', hv'⟩ := Option.isSome_iff_exists.1 ((hmem k').1 hk')
+      rw [hv', hg k' v' hv']
+    · intro hv
+      exact ⟨k, (hmem k).2 (by rw [hv]; rfl), rfl, hg k v hv⟩
+
+end sorted
+
+theorem bktEnts_eq_sortedEnts (b : BktData) : bktEnts b = sortedEnts b := rfl
+
+theorem dumpA_eq (D : Data) : dumpA D = (sortedEnts D).map fun p => (p.1, bktEnts p.2) := rfl
+
+/-- A bucket's entries from its sorted keys. -/
+theorem bktEnts_of_keys (b : BktData) (ks : List GoString)
+    (hmem : ∀ k, k ∈ ks ↔ (b !! k).isSome) (hnd : ks.Nodup)
+    (hs : ks.Pairwise fun a b => ¬ go.GoStringLt b a) :
+    ks.map (fun k => (k, (b !! k).getD [])) = bktEnts b :=
+  map_keys_sorted b ks _ hmem hnd hs fun k v h => by rw [h]; rfl
+
+/-- A state's dump from its sorted bucket names. -/
+theorem dumpA_of_keys (D : Data) (ks : List GoString) (g : GoString → BktData)
+    (hmem : ∀ k, k ∈ ks ↔ (D !! k).isSome) (hnd : ks.Nodup)
+    (hs : ks.Pairwise fun a b => ¬ go.GoStringLt b a)
+    (hg : ∀ k v, D !! k = some v → g k = v) :
+    ks.map (fun k => (k, bktEnts (g k))) = dumpA D := by
+  rw [dumpA_eq, ← map_keys_sorted D ks g hmem hnd hs hg, List.map_map]
+  rfl
+
+/-! ## Maps -/
+
+/-- A map included in another of the same size is equal to it. -/
+theorem gmap_eq_of_sub_size {V : Type} (m1 m2 : GMap GoString V)
+    (hsub : ∀ k v, m1 !! k = some v → m2 !! k = some v) (hs : GMap.size m1 = GMap.size m2) :
+    m1 = m2 := by
+  apply GMap.map_eq; intro k
+  cases h1 : m1 !! k with
+  | some v => exact (hsub k v h1).symm
+  | none =>
+    cases h2 : m2 !! k with
+    | none => rfl
+    | some v =>
+      exfalso
+      have hsubl : m1.domList ⊆ m2.domList := fun x hx => by
+        rw [GMap.mem_dom_list] at hx ⊢
+        obtain ⟨w, hw⟩ := Option.isSome_iff_exists.1 hx
+        rw [hsub x w hw]; rfl
+      have hp := (List.subperm_of_subset (GMap.nodup_dom_list m1) hsubl).perm_of_length_le
+        (by rw [← GMap.size_eq_dom_list_length, ← GMap.size_eq_dom_list_length, hs]; exact Nat.le_refl _)
+      have hk : k ∈ m2.domList := by rw [GMap.mem_dom_list, h2]; rfl
+      have := (GMap.mem_dom_list m1 k).1 (hp.mem_iff.2 hk)
+      rw [h1] at this; exact Bool.false_ne_true this
+
+/-- Maps with the same keys have the same size. -/
+theorem gmap_size_eq {V W : Type} (m1 : GMap GoString V) (m2 : GMap GoString W)
+    (h : ∀ k, (m1 !! k).isSome = (m2 !! k).isSome) : GMap.size m1 = GMap.size m2 := by
+  rw [GMap.size_eq_dom_list_length m1]
+  exact (GMap.size_eq_length m2 m1.domList (GMap.nodup_dom_list m1)
+    (fun k => by rw [GMap.mem_dom_list, h k])).symm
+
+theorem w64_size_inj (n m : Nat) (hn : n < 2 ^ 63) (hm : m < 2 ^ 63) (h : W64 (n : Int) = W64 m) :
+    n = m := by
+  have := congrArg BitVec.toNat h
+  simp [W64] at this
+  omega
+
+/-! ## Go values -/
+
+theorem map_entOf_inj [GooseExts] : ∀ {pa pb : List EPair}, pa.map entOf = pb.map entOf → pa = pb
+  | [], [], _ => rfl
+  | [], _ :: _, h => by simp at h
+  | _ :: _, [], h => by simp at h
+  | p :: pa, q :: pb, h => by
+    simp only [List.map_cons, List.cons.injEq] at h
+    have hpq : p = q := by
+      cases p; cases q; simp only [entOf, Prod.mk.injEq] at h; rw [h.1.1, h.1.2]
+    rw [hpq, map_entOf_inj h.2]
+
+theorem w64_eq_of_nat (x y : w64) (hx : 0 ≤ sint.Z x) (hy : 0 ≤ sint.Z y)
+    (h : sint.nat x = sint.nat y) : x = y := by word
+
+/-! ## Insertion sort -/
+
+/-- The string order's `≤`. -/
+abbrev strLe (a b : GoString) : Prop := ¬ go.GoStringLt b a
+
+/-- The inner loop is done: `x` sorts after every element of `L`. -/
+theorem sorted_insert_done (L R : List GoString) (x : GoString) (hL : L.Pairwise strLe)
+    (hR : R.Pairwise strLe) (hLR : ∀ a ∈ L, ∀ c ∈ R, strLe a c) (hxR : ∀ c ∈ R, strLe x c)
+    (hLx : ∀ a ∈ L, strLe a x) : (L ++ x :: R).Pairwise strLe := by
+  rw [List.pairwise_append, List.pairwise_cons]
+  refine ⟨hL, ⟨hxR, hR⟩, ?_⟩
+  intro a ha c hc
+  rcases List.mem_cons.1 hc with rfl | hc
+  · exact hLx a ha
+  · exact hLR a ha c hc
+
+/-- `x` sorts after the last element of a sorted `L`, so after all of them. -/
+theorem le_last_all (L0 : List GoString) (b x : GoString) (hL : (L0 ++ [b]).Pairwise strLe)
+    (hbx : strLe b x) : ∀ a ∈ L0 ++ [b], strLe a x := by
+  intro a ha
+  rcases List.mem_append.1 ha with ha | ha
+  · exact notLt_trans ((List.pairwise_append.1 hL).2.2 a ha b (by simp)) hbx
+  · simp only [List.mem_singleton] at ha; subst ha; exact hbx
+
+/-- The inner loop's swap keeps its invariant. -/
+theorem swap_step (L0 R : List GoString) (b x : GoString) (hL : (L0 ++ [b]).Pairwise strLe)
+    (hR : R.Pairwise strLe) (hLR : ∀ a ∈ L0 ++ [b], ∀ c ∈ R, strLe a c)
+    (hxR : ∀ c ∈ R, strLe x c) (hlt : go.GoStringLt x b) :
+    L0.Pairwise strLe ∧ (b :: R).Pairwise strLe ∧ (∀ a ∈ L0, ∀ c ∈ b :: R, strLe a c) ∧
+      (∀ c ∈ b :: R, strLe x c) := by
+  have hL' := List.pairwise_append.1 hL
+  refine ⟨hL'.1, List.pairwise_cons.2 ⟨hLR b (by simp), hR⟩, ?_, ?_⟩
+  · intro a ha c hc
+    rcases List.mem_cons.1 hc with rfl | hc
+    · exact hL'.2.2 a ha c (by simp)
+    · exact hLR a (List.mem_append_left _ ha) c hc
+  · intro c hc
+    rcases List.mem_cons.1 hc with rfl | hc
+    · exact go.goStringLt_asymm hlt
+    · exact hxR c hc
+
+/-- Swapping two adjacent elements. -/
+theorem set_swap_adj {α : Type} (L : List α) (b a : α) (T : List α) :
+    ((L ++ b :: a :: T).set (L.length + 1) b).set L.length a = L ++ a :: b :: T := by
+  rw [List.set_append_right _ _ (by omega), List.set_append_right _ _ (by omega)]
+  simp
+
+theorem set_swap_adj' {α : Type} (L : List α) (b a : α) (T : List α) :
+    ((L ++ b :: a :: T).set L.length a).set (L.length + 1) b = L ++ a :: b :: T := by
+  rw [List.set_append_right _ _ (by omega), List.set_append_right _ _ (by omega)]
+  simp
+
+end bbolt_etcdapi
+end EtcdGrove
+end Perennial
