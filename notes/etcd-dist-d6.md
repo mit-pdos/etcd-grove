@@ -5899,8 +5899,44 @@ premise changes; every caller is still at `TLink.triv`.
 - **A Lean pitfall met:** an auto-param default `by exact lkMoveK_triv γ` resolves `γ` in the caller's context (in
   `NewServer` a `SrvRaft`), so the defaults are written `lkMoveK_triv _`, `lkStep_triv _ _ _ _`.
 
+**13.12.3 The server's instance: a survey, no Lean change (2026-12-06, branch `imgrow8/2026-12-06` off `lean`
+`539aa9d7ae`). START HERE.** The session stopped at its context budget after the survey below; the tree is `lean`'s.
+- **Steps 1-6 of 13.12's item 1 are one change, not six.** Once `NewServer` passes `Lk := srvLink γ γw` to
+  `bootstrap`, `bootOk`'s `#Hcons` is `inv applyN (consInv γA Rw (srvLink γ γw))`, so `isServerCI` (and the ~46
+  `consInv γ` mentions in the server's proofs, 25 files naming `isServerCI`, one of them a spec:
+  `Spec/.../EtcdServer__getTxPostLockInsideApplyHook.lean`) must move at the same time, and then every runtime
+  mover needs its `lkStep` at `srvLink`. Hook, skip, advance and `wp_ci_get` have theirs (`lkStep_srvLink_hook`,
+  `_skip`/`_skipId`, `_advance`, `lkMoveK_srvLink`; the skip's needs `pending = false`, `p < i`, which `skip_done`'s
+  callers have). **`writes_done` does not**: at the close the link is either in its pending disjunct (needs the bump
+  to have opened `consInv` and moved `A`: step 5, `au_end_tie`) or needs the entry's KV-identity fact (Q3, the
+  applier's per-entry contract); and `ci_swap_auR` needs the snapshot's prefix (step 6). The eighth for the link
+  (step 4, `stq`) is only usable once `au_end_tie` opens `consInv` (the store's update needs every fraction of
+  `γs.st`), and `stq = ¼` is a hypothesis of three lemmas of `WinTieApply.lean` (`envAus_tie` and two more), of `SnapApplyKV.lean:52`,
+  `SnapApplyWalk.lean:709`, `EtcdServer__applyEntryNormal.lean:649`. So an unpublished link cannot stand in either:
+  `lkStep` consumes its resource `R`, so the server's `½ none` cannot be used to refute the live arm at every step.
+- **Step 1 needs a spec change (first start only).** `bootstrapContract`/`bootstrapContractF` (`InvBoot.lean:654`,
+  `:685`) are at `bootOk`'s defaults (`TLink.triv`, `fun _ => True`), and `NewServer.specG`'s `#Hboot` takes
+  `bootstrapContract`, so `NewServer` cannot choose `srvLink γ γw` after allocating `γw`. Proposed text: `□ ∀ (Lk :
+  TLink GF) (Ir : backend.BNames → IProp GF), {{ …as now… ∗ Lk.B ∗ (∀ γB, Ir γB) }} bootstrap cfg {{ … bootOk cfg γ
+  id ctxs N dir b (Lk := Lk) (Ir := Ir) }}` (the four axioms are already stated so). Producers to generalize (each
+  instantiates the axiom at `TLink.triv` today, a one-line change plus the frame): `etcdstart.BootBridge:202`,
+  `BootOne:169`, `BootUnserved:96`, `dist.BootDist:103`; `bootstrapContractF_of`; the consumer `NewServer.lean:519-531`
+  passes its link. The texts reached: `NewServer.specG` and every example's `Main.spec` premises through
+  `etcdstart.bootPremise`/`bootPremiseF` (stronger premise, supplied from the axioms in their linking modules). Not
+  ledgered: no Lean change was made; ledger it before editing. **The restart side needs no spec change:**
+  `NewServer.specR` takes `bootstrapRestartContract` (already `∀ Lk Ir`); only the proof-internal `bootstrapAtR`
+  (`NewServerRAt.lean:48`, instantiated at `TLink.triv` at `:192`, `:206`) must quantify them too.
+- **Suggested order for the next session:** (i) the contract generalization above, `NewServer` still at
+  `TLink.triv` (small, green on its own; scan first); (ii) then steps 1-6 as one branch: `γw` before `bootstrap`,
+  `isServerCI` with `γw` (its invariant at `srvLink`), the movers' steps, `stq` ⅛ with the freed eighth into the
+  publication, `au_end_tie` opening `consInv` at the bump (the step that needs design: it must know the entry
+  index and the prefix `A ++ [m]`'s `srvRLogLb`, carried by the per-entry window token, §8 check 1), Q3's identity
+  fact at the non-bumped closes, `ci_swap_auR` at the snapshot's prefix; (iii) `srvRow`; (iv) `kbIcLaw_srvICF` (its
+  boot arm waits on 13.10.5.1).
+- **Checks** (VM, this branch = `lean` + notes): full build exit 0 (74289 jobs); `etc/tcb-report.py --check` exit 0 (312 axioms, 0 `sorry`s, 63 opaques: the baseline); `etc/axiom-tok-check.py --check` exit 0 (303 Prop axioms: 255 pass, 48 by an entry or pair). Reach (fresh, no `--reuse`; scratch collection `roots .`, `axioms ^$`, `nomention` of `consInv`, `TLink`, `bootstrapContract`, `bootstrapContractF`, `bootstrapAtR`, `bootstrapRestartContract`, `etcdstart.bootPremise`, `etcdstart.bootPremiseF`, `NewServer.specG`, `NewServer.spec`, `NewServer.specR`, `NewServer.specRAt`, `NewServer.specOff`, `isServerCI`, `isServer`, `srvLink`, `apply.AEnv.stq`, `srvBeOwn`; not committed): 13 pairs. `consInv`, `TLink`: the four `bootstrap.wp_proof*` (as 13.12); `bootstrapRestartContract`: `bootstrap.wp_proofRestart`; **`apply.AEnv.stq`: the four of 13.7** (`leaseTimeToLive`, `rangeStream`, `NewPeerHandler_dist`, `Serve_dist`, through `kvBk`/`kvOwn`): they quantify over `E`, so step 4 (the server's literal `stq := ⅛`) changes no axiom text, but it is a value those four are used at, to name in the step's ledger entry. **None** for `bootstrapContract`, `bootstrapContractF`, `bootstrapAtR`, `bootPremise`, `bootPremiseF`, `NewServer.spec*`, `isServerCI`, `isServer`, `srvLink`, `srvBeOwn`: the contract generalization (i) and the `isServerCI` move reach no axiom.
+
 **13.12.2 B3 built, green (2026-12-06, branch `imgrow7/2026-12-06`, on `4304ddaf7e`; WIP commit `83afd4d208`).
-START HERE.** Coordinator-E approved B3 with G1/G2 (conditional on a later fresh review, not yet run).
+(superseded as START HERE by 13.12.3.)** Coordinator-E approved B3 with G1/G2 (conditional on a later fresh review, not yet run).
 - **Built (texts):** `kvBk E := ∃ B, mvccBackend E.γ ½ B (E.Pk B) ∗ token E.γl ∗ hookIs B E.f ∗ E.BkTie B`, new field
   `AEnv.γl : GName := 0` (`apply/Chain.lean`; ledger 2026-12-06 "B3"). The apply package's internal defs (`mPre`,
   `mPreAt`, `mPreW`, `mPreV`, `kvOwnPre`, `kvRest`) carry the same `½ ∗ token E.γl`; their proofs pass `(1 : Qp).half`
