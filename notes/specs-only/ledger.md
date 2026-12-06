@@ -23484,10 +23484,15 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   dir i` in both arms (`HandleRoom.lean` retires). A covered `pwrite` that would start at or past `maxBytes` is now the
   stall the environment assumption `NoFileMax` excludes (`wp_pwFinish_stall`, `GooseLang/Ext/Fs/NoErrSpecsOpen.lean`; the
   12-05 decision, #50 7436803699, already in the top-level statements as `etcdEnvAssumption`'s `NoFileMax allIo`, the
-  proofs over `etcdFsSemStall` since step 2). The writers' specs take the instance `FsStepSat (NoFileMax Sio)` beside
-  `FsStepSat (NoIoErr Sio)` in place of the room, and `WalA` carries it (`satM`, discharged in `etcdWalArea` from
-  `etcdFsSemStall` by `fsStepSat_and_right`); a client off the stall semantics (WalTester, `¬ walCov`) has it vacuously
-  (`IoCovers` of an empty set). Posts unchanged.
-- **Decision.** etcd-grove-03 (plan step 3), on Frans's 12-05 approval of `NoFileMax` (`maxbytes-stall`). The added
-  instance premise is the form that approval takes in the specs: flagged to etcd-grove-03 by WHR-10 before the Spec texts
-  change.
+  proofs over `etcdFsSemStall` since step 2). `NoFileMax`'s step guarantee is **an area field, not a premise of each
+  spec**: `WalA.satM : Nonempty (FsStepSat (NoFileMax Sio))` beside `cov` (`storage/WalRecs.lean`), supplied in
+  `etcdWalArea` by `etcdFsExts_satM` (`lib/etcdstart/FsExts.lean`: `fsStepSat_and_right etcdSQ (NoFileMax allIo)` over
+  `etcdFsSemStall`; added WHR-11); the writers' room premises go where the area is at hand. Posts unchanged.
+  **Open (WHR-11, 2026-12-06):** the layer-0 writers' specs above (`specTailNoErr`, `saveEntry`/`encodeState`/
+  `saveState.specNoErr`, `sync.specNoErr`/`specCNoErr`/`specCut`, `cut.spec`) take no area: they range over `Sio` with
+  the section instance `[FsStepSat (NoIoErr Sio)]` and the coverage as a premise (`∀ st i, Sio.ino st i` /
+  `walCov Sio → …`), which their layer-1 callers supply from `a.cov`. Dropping their room premise there needs
+  `NoFileMax` as a premise of each (swap `… ≤ maxBytes →` for `Nonempty (FsStepSat (NoFileMax Sio)) →`, supplied from
+  `a.satM`), which the decision rules out; awaits a ruling (`notes/wal-hdl-room.md`, START HERE).
+- **Decision.** etcd-grove-03 (plan step 3), on Frans's 12-05 approval of `NoFileMax` (`maxbytes-stall`). Flagged by
+  WHR-10; ruled by etcd-grove-03 (2026-12-06): an area field (`WalA.satM`), not a premise of each spec.

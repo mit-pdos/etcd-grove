@@ -223,6 +223,14 @@ theorem etcdFsExts_satL : Fs.FsStepSat (Fs.NoMapLockErr allIo) (S := etcdFsSemSt
   haveI : Fs.FsStepSat etcdSQ := etcdFsSQSat
   Fs.fsStepSat_and_right (Fs.NoIoErr allIo) (Fs.NoMapLockErr allIo)
 
+/-- Every step of the restricted semantics leaves no file at ext4's largest file size (`NoFileMax allIo`,
+the environment assumption's second half: what the WAL's area carries for its writers, `WalA.satM`;
+wal-hdl-room step 3). -/
+theorem etcdFsExts_satM : Fs.FsStepSat (Fs.NoFileMax allIo) (S := etcdFsSemStall) :=
+  letI := etcdFsSemStall
+  haveI : Fs.FsStepSat (Fs.StepAssumption.and etcdSQ (Fs.NoFileMax allIo)) := Fs.fsSemStall_sat _ etcdCQ
+  Fs.fsStepSat_and_right etcdSQ (Fs.NoFileMax allIo)
+
 attribute [local instance] etcdFsExts_hasFs etcdFsSemOk etcdFsExts_hasReflect
 
 section start

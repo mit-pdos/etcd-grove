@@ -85,7 +85,7 @@ theorem progOk_walAreas [hG : HeapGS .hasLC GF] [go.BasicIntoValInj] (hPre : Abs
   refine ⟨getInit, I, Hinit, ?_⟩
   iintro HI Htok ⟨HB, Hl⟩
   imod etcdNetFs_start σ hfs $$ Hl with ⟨#Hinv, -, Ht⟩
-  iapply wp_walAreas hPre etcdFsExts_sat etcdFsExts_satL _ hfs Ds hDs hW hF ⟨hrb⟩ body hbody _ $$ Hinv Ht
+  iapply wp_walAreas hPre etcdFsExts_sat etcdFsExts_satL etcdFsExts_satM _ hfs Ds hDs hW hF ⟨hrb⟩ body hbody _ $$ Hinv Ht
   iintro Hw
   iapply Hbody $$ HI Htok [HB Hw]
   iframe

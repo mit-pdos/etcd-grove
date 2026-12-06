@@ -1,6 +1,36 @@
 # The WAL's layer-1 handle room: how far `wal.Reopen.specSrv.law` is from a theorem (scope probe, 2026-12-06)
 
-## START HERE (WHR-10, 2026-12-06: merge of `lean` + ledger + step 3's first brick, full build GREEN)
+## START HERE (WHR-11, 2026-12-06: `WalA.satM` in, full build GREEN; the spec drops STOPPED for a ruling)
+
+- **Done (task 1).** `WalA.satM : Nonempty (Fs.FsStepSat (Fs.NoFileMax Sio) (S := ext))` beside `cov`
+  (`storage/WalRecs.lean`); `etcdFsExts_satM` (`lib/etcdstart/FsExts.lean`, `fsStepSat_and_right etcdSQ (NoFileMax
+  allIo)` over `etcdFsSemStall`); `etcdWalArea`/`walAreasFresh_boot`/`wp_walAreas` (`WalAreas.lean`) and `walAreas_upd`
+  (`crash/MemberFirstShare.lean`) take `hsatM` after `hsatL`; the five callers pass `etcdFsExts_satM`; the positional
+  destructurings in `crash/MemberBoot.lean` and `crash/MemberFirstF0.lean` name `satM`. No other `WalA` builder (parts
+  have none). Ledger entry (last) updated: "an area field, not a premise of each spec", plus the open point below.
+  Full build GREEN (74553 jobs, `/shared/tmp/whr11-build2.log`); tier ok (191), bounds ok (380), copy-part 0 differ.
+- **STOP (task 2), needs a ruling.** The layer-0 writer specs take **no area**: each ranges over `{Sio}` with the
+  section instance `[FsStepSat (NoIoErr Sio)]` (and `cut.spec` `[FsStepSat (NoMapLockErr Sio)]`) and takes coverage
+  as a premise (`∀ st i, Sio.ino st i` / `walCov Sio → …`), which layer 1 supplies from `a.cov`. So "use `a.satM` as
+  they use `a.cov`" means a per-spec premise, which the brief forbids. Same for the bricks
+  (`wp_tailPWriteFinishWNE`/`wp_tailWriteWNE`: no area; their disjunction stays). Exact change needed, each spec:
+  - `encoder.encode.specTailNoErr`: `o0 + (out ++ pend ++ frame (walRecEnc ⟨t, hash.crc32.crc32c c d, d⟩)).length ≤
+    maxBytes →` becomes `Nonempty (FsStepSat (NoFileMax Sio)) →`.
+  - `WAL.saveEntry.specNoErr`: `h.o0 + h.out.length + h.pend.length + ((Mr.encEntry e).length + 64) ≤ maxBytes →`
+    becomes `Nonempty (FsStepSat (NoFileMax Sio)) →`; `encodeState`/`saveState.specNoErr` the same for their
+    `((Mr.encState hs).length + 64) ≤ maxBytes →`.
+  - `WAL.sync.specNoErr`/`specCNoErr`: `h.rest = 0 → h.o0 + h.out.length + h.pend.length ≤ maxBytes →` becomes
+    `h.rest = 0 → Nonempty (FsStepSat (NoFileMax Sio)) →`.
+  - `WAL.sync.specCut`, `WAL.cut.spec`: `(walCov Sio → h.o0 + h.out.length + h.pend.length ≤ maxBytes) →` becomes
+    `(walCov Sio → Nonempty (FsStepSat (NoFileMax Sio))) →` (or the unconditional premise).
+  Layer 1 (`CalleeCov`, `Save`, `SaveSnapshot`, `syncCut`) then passes `a.satM`; the alternative is the instance as a
+  section `variable` beside `NoIoErr` (also per spec). Either way the posts and every top-level text are unchanged
+  and `NoFileMax` is already in the statements.
+- **Then (unchanged from WHR-10):** `encodeTailNoErr`'s `< 2 ^ 62` (`tailOkW`) needs a source other than the room
+  (`sz ≤ 0xffffffff000`, `hrs`, the encoder's pending bound); `walHdl := walOpenWFI` (`HandleRoom.lean` retires);
+  `wal.Create.specSrv`'s docstring item 2; then step 4.
+
+### Earlier START HERE (WHR-10, 2026-12-06: merge of `lean` + ledger + step 3's first brick, full build GREEN)
 
 - **Done.** `13609ff3b3` merges `lean` (103 commits, no conflicts; `status-history.md` 20967 lines = lean's; lean's new
   files name the old `etcdFsSem`/`etcdNetExtsSemantics` only in comments). `6f8b17d981`: the step-3 ledger entry
