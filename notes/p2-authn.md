@@ -736,6 +736,17 @@ proof root. Five axioms mention them (definitions unfolded), 11 pairs:
 - **For coordinator-E (their condition, 7449032889): `Serve_dist.wp_proof` does reach `authnStoreOk` and
   `srvAuthStoreOn`.** It does so through `memberUpOn`'s `srvAuthStoreOn s E.authMode E.RD`, in its precondition, so the
   axiom claims less. The condition says to bring this back before landing; it is brought back with this record.
+- **A predicate inside a triple held in a precondition** (coordinator-E #84 7456728670, after the kvscw lead's R1 reach,
+  7456717525). Polarity follows the position inside the triple:
+  - a stronger predicate in the triple's **post** makes the triple stronger, so the precondition holding it claims less;
+  - a stronger predicate in the triple's **pre** makes the triple weaker, so the axiom **claims more**.
+
+  The applier's `cmpTriple`/`irrWrapperIs`, held by the server state's `applierTriples`, are the second case: R1 kept
+  their weaker predicate for this reason. This record's rows are the first case:
+  - (iii) narrows the post of `assign`'s triple in `tokenProviderOk`;
+  - (a1) strengthens `CheckPassword`'s post in `authnStoreOk`.
+
+  So "claims less" stands for them (rechecked 2026-12-06).
 
 ## 8. The second tranche, redrafted against `lean` (2026-12-06; pending coordinator-E)
 

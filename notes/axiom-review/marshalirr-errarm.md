@@ -9,7 +9,7 @@ went from `⌜err ≠ nil⌝ ∗ applyErrIs err` to
       v3rpc.errMsgP err proto.marshalErrMsg
 
 Pins: protobuf-go v1.36.12, etcd fork `a86c6b48653c` (`etc/goose.py:609`), Go 1.27.3. Go evidence:
-`marshalirr-errarm-gotest/` (module `marshalerrarm`; `errarm_test.go.txt`, `extra_test.go.txt`, `go.mod.txt`: rename to run), output `marshalirr-errarm-gotest/test-output.txt`
+`marshalirr-errarm-gotest/` (module `marshalerrarm`; `errarm_test.go.txt`, `extra_test.go.txt`, `followup_test.go.txt`, `go.mod.txt`: rename to run), output `marshalirr-errarm-gotest/test-output.txt`
 (`GOTOOLCHAIN=go1.27.3 go test -v -count=1 ./...`, PASS). No Lean was run (instructed not to); the
 counterexample's Lean proof is sketched, not written.
 
@@ -144,3 +144,47 @@ gives up "fails only on invalid UTF-8".
 
 A Lean proof of the counterexample (no `lake`); the reflective path in real etcd (unreachable: generated
 messages have fast-path methods, `encode.go:178`); prefix-variant control (decided by the binary's hash).
+
+## Follow-up: the arm on lean
+
+Question (coordinator-E): is the arm as on `lean` (`f59425298e`: success `d ↦* bs ∗ ownSliceCap … ∗
+⌜irrDecode bs = some rq ∧ (rq.header ≠ none → bs ≠ []) ∧ irrPutsLe bs.length rq⌝`, error
+`⌜err ≠ nil⌝ ∗ applyErrIs err`) already false, given the partial footprint? Evidence:
+`marshalirr-errarm-gotest/followup_test.go.txt`, output `marshalirr-errarm-gotest/followup-output.txt`.
+
+**Verdict: YES, but only through a two-word data race** (a torn string header), which Go's memory model
+leaves undefined ("may lead to memory corruption"). With single-word races the arm on lean holds.
+
+- **Footprint audit** (`TestFootprintAudit`): all 38 reachable messages, exported Go fields against the
+  predicates (`apply/InvRequest.lean:198-422`, `txn/Requests.lean:199-271,362-421`, `auth/Requests.lean:98-150`,
+  `auth/Buckets.lean:145-198`, `client/v3/InvCmp.lean:171-190`). Two exported fields have no owner:
+  `CompactionRequest.Physical` (bool) and `DowngradeVersionTestRequest.Ver` (string; `presentIs` owns
+  nothing of the struct). The five other presence-only structs have no exported fields. No predicate
+  owns any message's `unknownFields` or `state`, but plain Go code cannot write them.
+- **(1) Success arm under single-word races:** none falsified it. `irrDecode` (`IrrModel.lean:357`) is
+  `irrDecodeC` then `irrRepr`, read through `irrOfC` (`:297-336`), which drops `Physical` (`compaction :=
+  …map revision`) and `Ver` (`downgradeVersionTest := isSome`). Every nested message is framed by its
+  cached size and checked against the measured size (`codec_field.go:162-171`). So a successful encode
+  is well-formed, and differs from rq only in the dropped fields. Measured (`TestRaceSuccessArm`, 1M
+  marshals each, with a header and a put): Physical race 502952 successes, all decoding to rq, 497048
+  failures; `Ver` race (`"3.6.0"`/`"x"`) 507023 successes, all decoding to rq, 492977 failures; 0
+  successes with wrong bytes. `irrPutsLe` and the header clause are untouched (`Key`, `Value`, `Header`
+  are `↦□`).
+- **(2) The race error satisfies `applyErrIs`.** It is `fmt.Errorf("marshaling %s: %v")`
+  (`encode.go:202`), which is `errors.New(s)` at go1.27.3 (`fmt/errors.go:44-46`): an `*errors.errorString`
+  leaf with a fixed `Error()`. That is `applyErrIs`'s leaf case (`applyErrIs_leaf`).
+- **(3) Torn string, a crash inside Marshal** (`TestTornVer`, 5/5 child runs): `Ver` alternates
+  between `""` and a 64 MiB string while the main goroutine marshals. Every run died with
+  `unexpected fault address 0x3ffff80` / `fatal error: fault` (exit 2), because Marshal read an
+  inconsistent pointer/length pair. Minimal attack program (rq: `downgradeVersionTest = true`, all else
+  none; the writer owns `Ver`, which the model's Marshal does not read):
+
+      dv := &pb.DowngradeVersionTestRequest{}
+      r := &pb.InternalRaftRequest{DowngradeVersionTest: dv}
+      go func() { t := false; for { t = !t; if t { dv.Ver = long } else { dv.Ver = "" } } }()
+      for { proto.Marshal(r) }   // the axiom: returns, no panic; Go: fatal fault
+
+  Whether this counts depends on how torn multi-word races are judged: in Go it is undefined behaviour
+  of the program itself, while in the model it is no race, because the axiom has no footprint over `Ver`.
+  The fix also closes the refutation above: own `Physical` and `DowngradeVersionTestRequest.Ver` `↦□`
+  (`compactionIs`, and `presentIs` → a predicate for `DowngradeVersionTest`).

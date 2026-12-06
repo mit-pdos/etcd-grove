@@ -1,0 +1,225 @@
+package marshalerrarm
+
+// Follow-up (coordinator-E): is the arm on lean (f59425298e) already false? Its success arm says
+// the bytes decode (irrDecode) to rq, header ⇒ non-empty, irrPutsLe; its error arm applyErrIs err.
+
+import (
+	"fmt"
+	"os"
+	"os/exec"
+	"reflect"
+	"sort"
+	"strings"
+	"testing"
+
+	pb "go.etcd.io/etcd/api/v3/etcdserverpb"
+	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/reflect/protoreflect"
+	"google.golang.org/protobuf/reflect/protoregistry"
+)
+
+// The exported Go fields each per-request predicate owns (↦□), read off
+// apply/InvRequest.lean:198-422, txn/Requests.lean:199-271,362-421, auth/Requests.lean:98-150,
+// auth/Buckets.lean:145-198, client/v3/InvCmp.lean:171-190. "*" = every field.
+var owned = map[string][]string{
+	"etcdserverpb.InternalRaftRequest":            {"*"},
+	"etcdserverpb.RequestHeader":                  {"ID", "Username", "AuthRevision"},
+	"etcdserverpb.RangeRequest":                   {"Key", "RangeEnd", "Limit", "Revision", "SortOrder", "SortTarget", "Serializable", "KeysOnly", "CountOnly", "MinModRevision", "MaxModRevision", "MinCreateRevision", "MaxCreateRevision"},
+	"etcdserverpb.PutRequest":                     {"Key", "Value", "Lease", "PrevKv", "IgnoreValue", "IgnoreLease"},
+	"etcdserverpb.DeleteRangeRequest":             {"Key", "RangeEnd", "PrevKv"},
+	"etcdserverpb.TxnRequest":                     {"Compare", "Success", "Failure"},
+	"etcdserverpb.Compare":                        {"Result", "Target", "Key", "TargetUnion", "RangeEnd"},
+	"etcdserverpb.RequestOp":                      {"Request"},
+	"etcdserverpb.CompactionRequest":              {"Revision"},
+	"etcdserverpb.LeaseGrantRequest":              {"TTL", "ID"},
+	"etcdserverpb.LeaseRevokeRequest":             {"ID"},
+	"etcdserverpb.AlarmRequest":                   {"Action", "MemberID", "Alarm"},
+	"etcdserverpb.LeaseCheckpointRequest":         {"Checkpoints"},
+	"etcdserverpb.LeaseCheckpoint":                {"ID", "Remaining_TTL"},
+	"etcdserverpb.AuthEnableRequest":              {},
+	"etcdserverpb.AuthDisableRequest":             {},
+	"etcdserverpb.AuthStatusRequest":              {},
+	"etcdserverpb.AuthUserListRequest":            {},
+	"etcdserverpb.AuthRoleListRequest":            {},
+	"etcdserverpb.DowngradeVersionTestRequest":    {},
+	"etcdserverpb.InternalAuthenticateRequest":    {"Name", "Password", "SimpleToken"},
+	"etcdserverpb.AuthUserAddRequest":             {"Name", "Password", "HashedPassword", "Options"},
+	"authpb.UserAddOptions":                       {"NoPassword"},
+	"etcdserverpb.AuthUserDeleteRequest":          {"Name"},
+	"etcdserverpb.AuthUserGetRequest":             {"Name"},
+	"etcdserverpb.AuthUserChangePasswordRequest":  {"Name", "Password", "HashedPassword"},
+	"etcdserverpb.AuthUserGrantRoleRequest":       {"User", "Role"},
+	"etcdserverpb.AuthUserRevokeRoleRequest":      {"Name", "Role"},
+	"etcdserverpb.AuthRoleAddRequest":             {"Name"},
+	"etcdserverpb.AuthRoleDeleteRequest":          {"Role"},
+	"etcdserverpb.AuthRoleGetRequest":             {"Role"},
+	"etcdserverpb.AuthRoleGrantPermissionRequest": {"Name", "Perm"},
+	"authpb.Permission":                           {"PermType", "Key", "RangeEnd"},
+	"etcdserverpb.AuthRoleRevokePermissionRequest": {"Role", "Key", "RangeEnd"},
+	"membershippb.ClusterVersionSetRequest":       {"Ver"},
+	"membershippb.ClusterMemberAttrSetRequest":    {"Member_ID", "MemberAttributes"},
+	"membershippb.Attributes":                     {"Name", "ClientUrls"},
+	"membershippb.DowngradeInfoSetRequest":        {"Enabled", "Ver"},
+}
+
+// TestFootprintAudit: every message reachable from InternalRaftRequest, its exported Go fields
+// (oneof wrappers expanded: each wrapper's one field is owned with the oneof) against `owned`.
+func TestFootprintAudit(t *testing.T) {
+	seen := map[protoreflect.FullName]bool{}
+	var q []protoreflect.MessageDescriptor
+	q = append(q, irrDesc())
+	seen[irrDesc().FullName()] = true
+	var unowned []string
+	for len(q) > 0 {
+		md := q[0]
+		q = q[1:]
+		mt, err := protoregistry.GlobalTypes.FindMessageByName(md.FullName())
+		if err != nil {
+			t.Fatalf("%s: %v", md.FullName(), err)
+		}
+		gt := reflect.TypeOf(mt.Zero().Interface()).Elem()
+		own, ok := owned[string(md.FullName())]
+		if !ok {
+			t.Errorf("no entry for %s", md.FullName())
+		}
+		all := len(own) == 1 && own[0] == "*"
+		var ex []string
+		for i := 0; i < gt.NumField(); i++ {
+			f := gt.Field(i)
+			if !f.IsExported() {
+				continue
+			}
+			ex = append(ex, f.Name)
+			if !all && !contains(own, f.Name) {
+				unowned = append(unowned, fmt.Sprintf("%s.%s (%s)", md.FullName(), f.Name, f.Type))
+			}
+		}
+		t.Logf("%-46s exported=%v", md.FullName(), ex)
+		fs := md.Fields()
+		for i := 0; i < fs.Len(); i++ {
+			if m := fs.Get(i).Message(); m != nil && !seen[m.FullName()] {
+				seen[m.FullName()] = true
+				q = append(q, m)
+			}
+		}
+	}
+	sort.Strings(unowned)
+	t.Logf("exported fields no predicate owns: %v", unowned)
+	t.Logf("(and every message's unexported state, sizeCache, unknownFields, outside PutRequest's, UserAddOptions' and Permission's sizeCache invariants)")
+}
+
+func contains(l []string, s string) bool {
+	for _, x := range l {
+		if x == s {
+			return true
+		}
+	}
+	return false
+}
+
+// raceRun marshals r while `flip` runs in another goroutine; every successful encoding is decoded and
+// compared, outside the unowned field, with the request (`clear` removes the unowned field).
+func raceRun(r *pb.InternalRaftRequest, flip func(), clear func(*pb.InternalRaftRequest), n int) (ok, fail, bad int, errs map[string]int) {
+	errs = map[string]int{}
+	stop := make(chan struct{})
+	go func() {
+		for {
+			select {
+			case <-stop:
+				return
+			default:
+			}
+			flip()
+		}
+	}()
+	want := proto.Clone(r).(*pb.InternalRaftRequest)
+	clear(want)
+	for i := 0; i < n; i++ {
+		bs, err := proto.Marshal(r)
+		if err != nil {
+			fail++
+			errs[fmt.Sprintf("%T", err)+": "+strings.SplitN(err.Error(), ":", 3)[0]]++
+			continue
+		}
+		var d pb.InternalRaftRequest
+		if e := proto.Unmarshal(bs, &d); e != nil {
+			bad++
+			continue
+		}
+		clear(&d)
+		if !proto.Equal(&d, want) || len(bs) == 0 {
+			bad++
+			continue
+		}
+		ok++
+	}
+	close(stop)
+	return
+}
+
+func TestRaceSuccessArm(t *testing.T) {
+	// Physical, with a header and a put (so the header and irrPutsLe clauses are exercised).
+	c := &pb.CompactionRequest{Revision: 5}
+	r := &pb.InternalRaftRequest{ID: 7, Header: &pb.RequestHeader{ID: 1, Username: "u"},
+		Put: &pb.PutRequest{Key: []byte("k"), Value: []byte("v")}, Compaction: c}
+	ok, fail, bad, errs := raceRun(r, func() { c.Physical = !c.Physical },
+		func(x *pb.InternalRaftRequest) { x.Compaction.Physical = false }, 1_000_000)
+	t.Logf("Physical race: success+decodes-to-rq=%d failed=%d success-but-wrong=%d errors=%v", ok, fail, bad, errs)
+	if bad != 0 {
+		t.Errorf("a successful Marshal's bytes do not decode to rq")
+	}
+	// DowngradeVersionTest.Ver (an unowned string): two valid values of different lengths.
+	dv := &pb.DowngradeVersionTestRequest{}
+	r2 := &pb.InternalRaftRequest{ID: 8, Header: &pb.RequestHeader{ID: 2}, DowngradeVersionTest: dv}
+	tog := false
+	ok, fail, bad, errs = raceRun(r2, func() {
+		tog = !tog
+		if tog {
+			dv.Ver = "3.6.0"
+		} else {
+			dv.Ver = "x"
+		}
+	}, func(x *pb.InternalRaftRequest) { x.DowngradeVersionTest.Ver = "" }, 1_000_000)
+	t.Logf("Ver race (valid values): success+decodes-to-rq=%d failed=%d success-but-wrong=%d errors=%v", ok, fail, bad, errs)
+	if bad != 0 {
+		t.Errorf("a successful Marshal's bytes do not decode to rq")
+	}
+}
+
+// Torn string header (a two-word race): Ver alternates between "" and a 64 MiB string. A torn read
+// (the empty string's pointer with the long length) reads past the empty string. Run in a child; the
+// parent reports what happened (fatal signal / errors / garbage that decodes).
+func TestTornVerChild(t *testing.T) {
+	if os.Getenv("MARSHAL_TORN") != "1" {
+		t.Skip("child only")
+	}
+	long := strings.Repeat("a", 64<<20)
+	dv := &pb.DowngradeVersionTestRequest{}
+	r := &pb.InternalRaftRequest{ID: 9, DowngradeVersionTest: dv}
+	tog := false
+	ok, fail, bad, errs := raceRun(r, func() {
+		tog = !tog
+		if tog {
+			dv.Ver = long
+		} else {
+			dv.Ver = ""
+		}
+	}, func(x *pb.InternalRaftRequest) { x.DowngradeVersionTest.Ver = "" }, 3000)
+	fmt.Printf("TORN-RESULT ok=%d fail=%d bad=%d errs=%v\n", ok, fail, bad, errs)
+}
+
+func TestTornVer(t *testing.T) {
+	for i := 0; i < 5; i++ {
+		cmd := exec.Command(os.Args[0], "-test.run=^TestTornVerChild$", "-test.count=1", "-test.v")
+		cmd.Env = append(os.Environ(), "MARSHAL_TORN=1", "GOMAXPROCS=4")
+		out, err := cmd.CombinedOutput()
+		res := ""
+		for _, l := range strings.Split(string(out), "\n") {
+			if strings.HasPrefix(l, "TORN-RESULT") || strings.HasPrefix(l, "fatal error") ||
+				strings.HasPrefix(l, "panic:") || strings.HasPrefix(l, "unexpected fault") {
+				res += l + " | "
+			}
+		}
+		t.Logf("run %d: exit=%v %s", i, err, res)
+	}
+}
