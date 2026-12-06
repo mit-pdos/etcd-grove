@@ -237,8 +237,11 @@ theorem wp_osPWriteFinishKNE {Sio : IoSet} [FsStepSat (NoIoErr Sio)] (hS : ∀ s
     stallLoop (fun h st g e' h' st' g' ⟨c, hc, hk⟩ hs => pwFinish_noErr hS t c off data hoff h st g e' h' st' g'
       ⟨hc, hk⟩ hs) Φ (wp_stallLoop _) $$ Ht
   iintro Ht
-  iapply wp_osPWriteFinishK keep t p off data m xs n hE _ $$ Hinv Ht
-  iintro %k %e %zs %h %hpc %hcut Hm Hbs Hc %he
+  iapply wp_osPWriteFinishK keep t p off data m xs n hE _ $$ Hinv
+  iapply acc_trivial $$ Ht
+  iintro %k %e %zs %h %hpc %hcut Hm Hbs Hc
+  imodintro
+  iintro %he
   obtain ⟨r0, hr0⟩ := he
   injection hr0 with _ he0
   have he0 : e = 0 := go.intoVal_inj he0

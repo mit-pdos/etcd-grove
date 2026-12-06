@@ -741,6 +741,27 @@ theorem wp_os_stepS (o : String) (v : val) (Φ : val → IProp GF) (hv : v.isPan
   iintro %e' %h' %st' %Hst
   iapply Hc $$ %e' %h' %st' %Hst.1
 
+/-- A step's accessor that opens nothing (`Ei = E`): the caller's precondition `P` and commit `Q`,
+with an abort that drops `P` (the shape of a stall-aware spec's accessor, `wp_osPWriteFinishKG`). -/
+theorem acc_trivial (P Q : IProp GF) :
+    ⊢ P -∗ Q -∗ (notCrashed (GF := GF) -∗ |={E, E}=> notCrashed (GF := GF) ∗ P ∗
+      ((P ={E, E}=∗ True) ∧ Q)) := by
+  iintro HP HQ Hnc
+  imodintro
+  iframe Hnc HP
+  isplit
+  · iintro -; imodintro; itrivial
+  · iexact HQ
+
+/-- An accessor's commit on a value arm: closing it gives the value's WP. -/
+theorem wp_value_acc {Ei : CoPset} (Φ : val → IProp GF) (v : val) :
+    (|={Ei, E}=> Φ v) ⊢ |={Ei, E}=> WP (Val v) @ s; E {{ Φ }} := by
+  iintro H
+  imod H
+  imodintro
+  iapply wp_value'
+  iexact H
+
 /-- `wp_os_stepL`, whose continuation also gets the semantics' own step (as `wp_os_stepX`: what a
 premise on steps says of it, `FsStepSat`). -/
 theorem wp_os_stepLX (o : String) (v : val) (Φ : val → IProp GF) (hv : v.isPanic = false)

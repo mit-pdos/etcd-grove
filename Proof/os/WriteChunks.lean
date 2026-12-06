@@ -275,8 +275,10 @@ theorem wp_osPWriteFinishG (t : Nat) (p : Ino) (off : Nat) (data : List w8) (m :
         Φ (PairV (#(W64 k)) (#e))) -∗
       WP (ExternalOp fsExt.name "PWriteFinish" (Val (osTokV t))) @ s; E {{ Φ }} := by
   iintro #Hinv Ht HΦ
-  iapply wp_osPWriteFinishKG false t p off data m xs n hE Φ $$ Hinv Ht
+  iapply wp_osPWriteFinishKG false t p off data m xs n hE Φ $$ Hinv
+  iapply acc_trivial $$ Ht
   iintro %k %e %zs %h %- %hpc Hm Hbs Hc
+  imodintro
   rw [pwPostKG_false]
   iapply HΦ $$ %k %e %zs %h %hpc Hm Hbs Hc
 
