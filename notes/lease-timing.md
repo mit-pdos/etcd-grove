@@ -34,7 +34,7 @@ fork's fixes of the three windows.
 
 Newest first, as `notes/specs-only/ledger.md`: what changed from #90's issue body, and why.
 
-### 2026-12-06: the live check's TTL bound ignores the drift between two clocks (open; decision asked)
+### 2026-12-06: the live check's TTL bound accounts for the drift between two clocks
 
 - **Now.** While live (`t2 < deadline`), `TimeToLive`'s `TTL ≥ ⌊deadline − t2⌋`. Here `deadline − t2` is on
   the client's clock, while `TTL` is the answering primary's `Remaining()`, on its own clock.
@@ -52,7 +52,7 @@ Newest first, as `notes/specs-only/ledger.md`: what changed from #90's issue bod
     `remaining ≥ (1−ρ)/(1+ρ)·(deadline − t2)`. Still stronger than the issue body's `TTL > 0`, which was false.
   - (b) Keep the check and raise the margin to `⌈4ρ/(1+ρ)²⌉` (330 579 ppm at ρ = 10%: a 10 s lease is relied
     on for about 6.7 s).
-- **Decision.** Pending: #90.
+- **Decision.** (a), coordinator-E, #90 7462775359: asserting what correct etcd does not guarantee is the defect; (b) would shrink the core guarantee. Done: `ttlFloor` in `leasetiming.go`, its doc comment, `TestTTLFloor`; the non-vacuity test still reaches every check (about 2500 live checks per round).
 
 ### 2026-12-06: ρ = 10%, the margin ⌈2ρ/(1−ρ)⌉ = 222223 ppm
 

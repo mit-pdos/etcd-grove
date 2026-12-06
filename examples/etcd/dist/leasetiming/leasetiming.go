@@ -42,9 +42,15 @@
 //
 // The timing checks (the lease is live: t2 < deadline, and the client has not tried to revoke it):
 //   - every key whose Put or Txn succeeded is in the Get;
-//   - TimeToLive finds the lease, with TTL ≥ ⌊deadline − t2⌋ seconds. The leader answers
-//     int64(remaining.Seconds()), which truncates: in the lease's last second the guarantee allows
-//     TTL 0. Found is GrantedTTL > 0; not found is TTL -1 with GrantedTTL 0 (api/v3rpc/lease.go).
+//   - TimeToLive finds the lease, with TTL ≥ ⌊(deadline − t2)·(1 − ρ)/(1 + ρ)⌋ seconds (ttlFloor).
+//     The two sides are on two clocks: deadline − t2 on the client's, TTL on the primary's
+//     (int64(remaining.Seconds()), which truncates). Each clock runs within ρ of real time, so
+//     the primary's remaining time is at least (1 − ρ)/(1 + ρ) of the client's time to its
+//     deadline (since margin ≥ 2ρ/(1 + ρ), the deadline is no later in real time than the
+//     primary's expiry), and no more can be asserted. Corrected 2026-12-06: the check was
+//     TTL ≥ ⌊deadline − t2⌋, which compares the two clocks as if they agreed and is false of
+//     correct code under the drift assumption (it needs margin ≥ 4ρ/(1 + ρ)²; etcd-grove#90
+//     7462775359, notes/lease-timing.md). In the lease's last second the guarantee allows TTL 0. Found is GrantedTTL > 0; not found is TTL -1 with GrantedTTL 0 (api/v3rpc/lease.go).
 //     TTL alone does not say it: a lease past its expiry but not yet revoked answers TTL ≤ -1
 //     too, with its GrantedTTL.
 //
@@ -200,6 +206,19 @@ func guaranteed(t0 time.Time, ttl int64) (time.Time, bool) {
 	}
 	d := time.Duration(ttl) * time.Second
 	return t0.Add(d - d/1000000*marginPpm), true
+}
+
+// ttlFloor is the least TTL, in seconds, that TimeToLive may answer for a live lease when the client's
+// clock shows left until its deadline: ⌊left·(1 − ρ)/(1 + ρ)⌋ seconds, computed rounding down (the
+// division first, so no overflow at MaxLeaseTTL). The primary measures the lease's remaining time on
+// its own clock, the client its time to the deadline on its own, each within ρ of real time; the
+// primary's remaining time is at least (1 − ρ)/(1 + ρ) of the client's (package doc).
+func ttlFloor(left time.Duration) int64 {
+	if left <= 0 {
+		return 0
+	}
+	scaled := left / (1000000 + rhoPpm) * (1000000 - rhoPpm)
+	return int64(scaled / time.Second)
 }
 
 // uniform is a number drawn uniformly from [0, n), n > 0.
@@ -388,8 +407,7 @@ func check(cli *clientv3.Client, l *lease, n *Counts) {
 			}
 		}
 		if terr == nil {
-			left := int64(l.deadline.Sub(t2) / time.Second)
-			if !found(t) || t.TTL < left {
+			if !found(t) || t.TTL < ttlFloor(l.deadline.Sub(t2)) {
 				panic("dist leaseTiming: lease gone before its client-side deadline")
 			}
 		}

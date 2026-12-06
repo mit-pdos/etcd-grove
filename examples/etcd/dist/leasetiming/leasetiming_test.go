@@ -198,3 +198,28 @@ func TestCodec(t *testing.T) {
 		t.Errorf("Counts: %v %v", out, ok)
 	}
 }
+
+// TestTTLFloor checks the live check's two-clock bound: ⌊left·(1 − ρ)/(1 + ρ)⌋ seconds, never above
+// the exact value, no overflow at MaxLeaseTTL.
+func TestTTLFloor(t *testing.T) {
+	for _, c := range []struct {
+		left time.Duration
+		want int64
+	}{{0, 0}, {-time.Second, 0}, {10 * time.Second, 8}, {1100 * time.Millisecond, 0}, {1300 * time.Millisecond, 1}} {
+		if got := ttlFloor(c.left); got != c.want {
+			t.Errorf("ttlFloor(%v) = %d, want %d", c.left, got, c.want)
+		}
+	}
+	big := time.Duration(MaxLeaseTTL) * time.Second
+	if f := ttlFloor(big); f <= 0 || f > MaxLeaseTTL {
+		t.Errorf("ttlFloor(MaxLeaseTTL s) = %d", f)
+	}
+	// never above the exact bound: f·(1 + ρ)·10⁹ ≤ left·(1 − ρ), in exact integers
+	for ms := int64(0); ms < 30000; ms += 7 {
+		left := time.Duration(ms) * time.Millisecond
+		f := ttlFloor(left)
+		if f*1000*(1000000+rhoPpm) > ms*(1000000-rhoPpm) {
+			t.Errorf("ttlFloor(%v) = %d exceeds the exact bound", left, f)
+		}
+	}
+}
