@@ -406,7 +406,9 @@ theorem srvRaise_law_holds : srvRaise.law (GF := GF) := by
     iexists evs, max δ (nCommits es), SrvCell.live c
     iframe Hg Hc
     unfold srvPhase
-    icases Hp with ⟨Hrec, Hs⟩
+    icases Hp with ⟨Hrec, Hs, Hxc⟩
+    dsimp only
+    iframe Hxc
     iapply srvRec_raise sn.dir c evs δ (nCommits es) ν hk hν $$ [Hrec Hs Hsyn]
     iframe Hrec Hs Hsyn
   imodintro
@@ -498,7 +500,7 @@ theorem srvCommit_holds_ns (g : Nat) (sn : SrvNames) (c : DbCfg) (q : Qp) (tok :
   obtain ⟨-, hcc⟩ := hcc
   subst hcc
   unfold srvPhase srvRec
-  icases Hp with ⟨Hr, >Hs⟩
+  icases Hp with ⟨Hr, >Hs, Hxc⟩
   icases Hr with ⟨>%hc, Hx, #Hino, #Hsy, Hcl⟩
   imod later_exists_except0 $$ Hx with ⟨%jx, Hx⟩
   icases Hx with ⟨Hrec, >%hjx⟩
@@ -538,12 +540,12 @@ theorem srvCommit_holds_ns (g : Nat) (sn : SrvNames) (c : DbCfg) (q : Qp) (tok :
       iexists g, gs, γE, evs, δ
       iframe Hgs Hev Hdur Hg' Hoks Hsp
       ipureintro; exact ⟨hgs, hwf⟩
-    imod Hclose $$ [Hg Hc Hs Hh Hhole Hcl] with -
+    imod Hclose $$ [Hg Hc Hs Hh Hhole Hcl Hxc] with -
     · inext
       iexists evs, δ, SrvCell.live c
       iframe Hg Hc
       dsimp only
-      iframe Hs Hino Hsy Hcl
+      iframe Hs Hino Hsy Hcl Hxc
       isplitr
       · ipureintro; exact hc
       iexists jx
@@ -614,12 +616,12 @@ theorem srvCommit_holds_ns (g : Nat) (sn : SrvNames) (c : DbCfg) (q : Qp) (tok :
         iframe Hsp
         unfold evSpent; iexact Hlp
     have hn0 : c.n0 ≤ nCommits evs := Nat.le_trans hc.1 hwf.dur_le
-    imod Hclose $$ [Hg Hc Hs Hh Hhole Hcl] with -
+    imod Hclose $$ [Hg Hc Hs Hh Hhole Hcl Hxc] with -
     · inext
       iexists evs ++ [Ev.commit tok t cur], δ, SrvCell.live c
       iframe Hg Hc
       dsimp only
-      iframe Hino Hsy Hcl
+      iframe Hino Hsy Hcl Hxc
       rw [stEnd_snoc_commit, ← hS, nCommits_snoc_commit,
         show c.ν0 + (nCommits evs + 1 - c.n0) = c.ν0 + (nCommits evs - c.n0) + 1 by omega]
       iframe Hs
@@ -673,7 +675,7 @@ theorem srvRead_holds_ns (g : Nat) (sn : SrvNames) (c : DbCfg) (q : Qp) (tok : T
   obtain ⟨-, hcc⟩ := hcc
   subst hcc
   unfold srvPhase srvRec
-  icases Hp with ⟨Hr, >Hs⟩
+  icases Hp with ⟨Hr, >Hs, Hxc⟩
   icases Hr with ⟨>%hc, Hx, #Hino, #Hsy, Hcl⟩
   imod later_exists_except0 $$ Hx with ⟨%jx, Hx⟩
   icases Hx with ⟨Hrec, >%hjx⟩
@@ -702,12 +704,12 @@ theorem srvRead_holds_ns (g : Nat) (sn : SrvNames) (c : DbCfg) (q : Qp) (tok : T
       iexists g, gs, γE, evs, δ
       iframe Hgs Hev Hdur Hg' Hoks Hsp
       ipureintro; exact ⟨hgs, hwf⟩
-    imod Hclose $$ [Hg Hc Hs Hrec Hcl] with -
+    imod Hclose $$ [Hg Hc Hs Hrec Hcl Hxc] with -
     · inext
       iexists evs, δ, SrvCell.live c
       iframe Hg Hc
       dsimp only
-      iframe Hs Hino Hsy Hcl
+      iframe Hs Hino Hsy Hcl Hxc
       isplitr
       · ipureintro; exact hc
       iexists jx
@@ -767,13 +769,13 @@ theorem srvRead_holds_ns (g : Nat) (sn : SrvNames) (c : DbCfg) (q : Qp) (tok : T
         iframe Hsp
         unfold evSpent; iexact Hlp
     have hn0 : c.n0 ≤ nCommits evs := Nat.le_trans hc.1 hwf.dur_le
-    imod Hclose $$ [Hg Hc Hs Hrec Hcl] with -
+    imod Hclose $$ [Hg Hc Hs Hrec Hcl Hxc] with -
     · inext
       iexists evs ++ [Ev.read tok cur], δ, SrvCell.live c
       iframe Hg Hc
       dsimp only
       rw [stEnd_snoc_read, nCommits_snoc_read]
-      iframe Hs Hino Hsy Hcl
+      iframe Hs Hino Hsy Hcl Hxc
       isplitr
       · ipureintro; exact hc
       iexists jx
@@ -818,7 +820,7 @@ theorem srvReset_holds (g : Nat) (sn : SrvNames) (c : DbCfg) (q : Qp) (tok : Tok
   obtain ⟨-, hcc⟩ := hcc
   subst hcc
   unfold srvPhase srvRec
-  icases Hp with ⟨Hr, >Hs⟩
+  icases Hp with ⟨Hr, >Hs, Hxc⟩
   icases Hr with ⟨>%hc, Hx, >#HinoT, >#HsyT, Hcl⟩
   imod later_exists_except0 $$ Hx with ⟨%jx, Hx⟩
   icases Hx with ⟨Hrec, >%hjx⟩
@@ -902,13 +904,13 @@ theorem srvReset_holds (g : Nat) (sn : SrvNames) (c : DbCfg) (q : Qp) (tok : Tok
       iframe Hsp
       unfold evSpent; iexact Hlp
   have hn0 : c.n0 ≤ nCommits evs := Nat.le_trans hc.1 hwf.dur_le
-  imod Hclose $$ [Hg Hc Hh HrecN Hcl] with -
+  imod Hclose $$ [Hg Hc Hh HrecN Hcl Hxc] with -
   · inext
     iexists evs ++ [Ev.read tok cur], nCommits evs, SrvCell.live c
     iframe Hg Hc
     dsimp only
     rw [stEnd_snoc_read, nCommits_snoc_read]
-    iframe Hh HsyT HinoT Hcl
+    iframe Hh HsyT HinoT Hcl Hxc
     isplitr
     · ipureintro; exact ⟨hn0, hc.2⟩
     iexists nCommits evs

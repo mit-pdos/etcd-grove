@@ -22224,3 +22224,26 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   `Conn.Close` needs). The companion (B), the op branch ignoring `send`'s result, is the ninth entry of the W2 findings
   above (`reqP` waits for the answers); `server.go` is unchanged.
 - **Decision.** Decided: OK (coordinator-E, #88 7454609551 (A)).
+
+## 2026-12-06 — new: `server.defrag.spec`, an interim per-function axiom; `srvXcl` in the `live` phase; the directory and `PathFits (dir/db.tmp)` in `srvMu` (W3e; #88 workload lead, helpers H33/H36; decided, coordinator-E OK on #88 7454673781)
+
+- **Spec.** New `Spec/.../etcdapi/server__defrag.lean` (the text of the defrag draft §1,
+  `/shared/tmp/zeldovich-coordinator/issue88w/h33/defrag-spec.md`; `levelTok 1` kept); `Proof/.../etcdapi/server__defrag.lean`:
+  `axiom server.defrag.wp_proof : server.defrag.spec` (interim, on the workload's own code; W5 retires it). Definitions:
+  `SrvInv.lean` (`srvXcl j c`, conjoined to `srvPhase … (.live c)`), `SrvDefs.lean` (`srvMuR s g sn R dir qc q` with
+  `osPathS R dir (own q) sn.dir ∗ osCallPerm (callKey R dir) (QpMul q qc)`; `srvMu` with `∃ R dir qc, sDir s ↦□ dir ∗
+  osSharedInv R ∗ ⌜PathFits (child dir tmpName)⌝`, its signature unchanged).
+- **Defect.** `serve` and `Server` were blocked on a missing `defrag` spec. Over the old vocabulary any such triple was
+  false: R1, `boltCloser` and the claims on `db`/`db.tmp` were stranded in `Server`'s thread, so the triple held only under
+  a frame owning `db.tmp`, which could remove it between `tmpdb.Close()` (411) and `os.Rename` (414), `ENOENT`, panic at
+  415; R2, `NoIoErr` covers only paths that fit, so `bolt.Open(dir/db.tmp)` may succeed in the model and the rename fail
+  when `dir/db` fits and `dir/db.tmp` does not.
+- **Evidence.** The defrag draft §0–§3 (Go line references), the lead's post `w3-defrag.md`.
+- **Change.** As above. `srvMuR` stays fractional; the laws that open the `live` phase (`srvRaise`, `srvRead`, `srvCommit`,
+  `srvReset`; `srvPhase_crash` drops it) re-proved, threading `srvXcl` through. The step that deposits `srvXcl` is the
+  opening→live step, not stated yet (ask 2), which `Server` needs. R2 is open at the top: `Server.spec` and
+  `bbolt_etcd_robust` take no `PathFits (d.Dir/db.tmp)`, so `Server` cannot establish `srvMu` without a statement change
+  (a premise, or the Fs model answering `ENAMETOOLONG`), which is with Upamanyu; `Server` stays unproved, no premise added.
+  W5's obligations (R3 the crash assumption for the renamed copy, R4 the durable non-crash `Close`, R5 the copy's data
+  within bbolt's limits, R6 `Put` of borrowed bytes) are in the axiom's docstring.
+- **Decision.** Decided: OK, the text as a per-function axiom with (a) and (b), `levelTok 1` (coordinator-E, #88 7454673781).

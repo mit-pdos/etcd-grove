@@ -22,9 +22,12 @@ only: no law, no proof). Over `SrvInv.lean` (the generation's invariant and its 
   `q`): the field `s.db` at `q`, the database it holds open as `c.γ` (`isBolt`), and the fraction
   `q / 2` of the generation's cell at `live c` (the lock holds half of the cell, `srvCtx` the other).
 * `srvMu s g sn` (persistent): `s.mu` guards `srvMuR s g sn` (`isRWMutexGuard`), its reader tokens in
-  a thread pool at level 0 (B10's levels: `s.mu` at 0, `db` at 1, a snapshot's `sdb` at 2).
-  **Defragmentation is not covered**: `server.defrag`'s exclusive part (`boltCloser`, the claim on
-  `db.tmp`) is not in `srvMuR` yet; its spec will extend `srvMuR`, not the texts written over `srvMu`.
+  a thread pool at level 0 (B10's levels: `s.mu` at 0, `db` at 1, a snapshot's `sdb` at 2), with the
+  directory `s.dir`, OsFs's shared invariant and `PathFits (dir/db.tmp)` outside the guard and, inside
+  (`srvMuR`, fractional), shares of the directory's path and call permission: what `server.defrag`'s
+  path calls need. Defragmentation's exclusive part (`boltCloser`, the server's half of the claim on
+  `db`, the claim on `db.tmp`) is `srvXcl`, in the cell's `live` phase (`SrvInv.lean`), which only the
+  holder of the whole cell (the write lock's half and the invariant's) can take (#88 7454673781).
 * `convS c k rs ans`: the server's end of the conversation `k` on the accepted connection `c`: the
   requests `rs` read (a lower bound of the checker's list), the answers `ans` written (their
   authority, each `ansOk`), the read deadline's token.
@@ -122,15 +125,21 @@ def srvShare (s : Loc) (g : Nat) (sn : SrvNames) (c : DbCfg) (q : Qp) : IProp GF
   iprop(∃ db : Loc, sDb s ↦{DFrac.own q} db ∗ bbolt.isBolt db c.γ ∗ srvGenCtx g sn c ∗
     srvCell sn q.half (.live c))
 
-/-- **What `s.mu` guards** (fractional): a reader's share, at some open database. -/
-def srvMuR (s : Loc) (g : Nat) (sn : SrvNames) (q : Qp) : IProp GF :=
-  iprop(∃ c : DbCfg, srvShare s g sn c q)
+/-- **What `s.mu` guards** (fractional): a reader's share, at some open database, and the share `q` of
+the directory `dir`'s path (inode `sn.dir`, of the roots `R`) and `q * qc` of its call permission (what
+`server.defrag`'s path calls need, at the whole `q = 1` under the write lock; #88 7454673781, (b)). -/
+def srvMuR (s : Loc) (g : Nat) (sn : SrvNames) (R : Fs.Roots) (dir : GoString) (qc q : Qp) : IProp GF :=
+  iprop(∃ c : DbCfg, srvShare s g sn c q ∗ Fs.osPathS R dir (DFrac.own q) sn.dir ∗
+    Fs.osCallPerm (Fs.callKey R dir) (QpMul q qc))
 
-/-- **The server `s`'s lock** (persistent; see the file header): `s.mu` guards `srvMuR s g sn`, its
-reader tokens in a thread pool at level 0, borrowed with a `levelTok 0`. -/
+/-- **The server `s`'s lock** (persistent; see the file header): `s.mu` guards `srvMuR s g sn R dir qc`,
+its reader tokens in a thread pool at level 0, borrowed with a `levelTok 0`; the directory `s.dir`
+(`dir`, read-only), OsFs's shared invariant at `R`, and `dir/db.tmp` fits (`PathFits`: then so do `dir`
+and `dir/db`, its prefixes), which `server.defrag`'s path calls need (R2 of the defrag spec). -/
 def srvMu (s : Loc) (g : Nat) (sn : SrvNames) : IProp GF :=
-  iprop(sync.isRWMutexGuard (sMu s) (srvMuR s g sn) ∗
-    ∃ γp : GName, threadPool.isThreadPoolL srvMuN 0 γp (sync.ownRWMutex (sMu s) (srvMuR s g sn)))
+  iprop(∃ (R : Fs.Roots) (dir : GoString) (qc : Qp), sDir s ↦□ dir ∗ Fs.osSharedInv R ∗
+    ⌜Fs.PathFits (Fs.child dir tmpName)⌝ ∗ sync.isRWMutexGuard (sMu s) (srvMuR s g sn R dir qc) ∗
+    ∃ γp : GName, threadPool.isThreadPoolL srvMuN 0 γp (sync.ownRWMutex (sMu s) (srvMuR s g sn R dir qc)))
 
 /-- **The server's end of the conversation `k`** on `c` (see the file header): the end `true` of the
 connection `cn` to the address `a` (which speaks the protocol), registered with the key `k`; the

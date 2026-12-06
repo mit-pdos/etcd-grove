@@ -66,6 +66,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.sameRe
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.sameResults
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.sameState
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.send
+public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.server__defrag
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.session
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.sortStrings
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.stateOf
@@ -350,6 +351,10 @@ theorem wp_modelFrom :
 theorem wp_rollback :
     EtcdGrove.bbolt_etcdapi.rollback.spec (GF := GF) (hG := hG) :=
   EtcdGrove.bbolt_etcdapi.rollback.wp_proof bbolt.Tx.wp_Rollback
+
+theorem server.wp_defrag :
+    EtcdGrove.bbolt_etcdapi.server.defrag.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.bbolt_etcdapi.server.defrag.wp_proof
 
 theorem wp_unsafeRange :
     EtcdGrove.bbolt_etcdapi.unsafeRange.spec (GF := GF) (hG := hG) :=

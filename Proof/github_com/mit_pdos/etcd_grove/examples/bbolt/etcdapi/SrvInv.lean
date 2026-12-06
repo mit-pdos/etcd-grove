@@ -27,8 +27,9 @@ half is the server's thread's, then `s.mu`'s), and the phase's resources (`srvPh
 - `live c`: the database `c.γ` open (`DbCfg`: its file `c.i`, the version `c.ν0` it had when the
   log had `c.n0` commits): the record `(D_jx, D_n)` with `δ ≤ jx ≤ n ≤ jx + 1`, half of the
   committed data at the version `c.ν0 + (n - c.n0)`, `boltIno`, `boltSyncs`, the claim naming `c.i`
-  durably.
-- `lent c`: as `live c`, with the half of the committed data lent (to defragmentation's
+  durably, and what only defragmentation uses (`srvXcl`: `boltCloser`, the server's half of the claim on
+  `db`, the claim on `db.tmp`).
+- `lent c`: as `live c`, with the half of the committed data and `srvXcl` lent (to defragmentation's
   crash-mode `DB.Close`, `DB.Close.spec` at `CloseHold.inv`).
 - `closed evs h`: the database closed (by defragmentation): the name `db` names, after every crash,
   one of the files `I`, each holding `D_n` settled (`fileHoldsMDurC`); the rename of `db.tmp` over
@@ -284,6 +285,17 @@ def srvRec (j : Fs.Ino) (c : DbCfg) (evs : List Ev) (δ : Nat) : IProp GF :=
     ∃ h, dbClaim j h ∗ ⌜h.cur !! dbName = some (.file c.i)⌝ ∗
       dbNameCrash j h (· = some (.file c.i)))
 
+/-- **What only defragmentation uses**, in the `live` phase (#88 7454673781, (a)): the open database's
+closer token (`Open`'s `openGot` at `.inv`), the server's half of the claim on `db` (the invariant's half is
+`srvRec`'s; `Open`'s `openOut`), the whole claim on `db.tmp` (`srvBoot`'s). Taken by the holder of the whole
+cell (`s.mu` write-held: the lock's half at `q = 1` and the invariant's), through `live → lent`; deposited by
+the step from `opening` to `live` (not stated yet: the note's "Not stated yet", ask 2). Without it in the
+invariant, `server.defrag`'s triple would hold only under a frame owning `db.tmp`, which could remove it
+between `tmpdb.Close()` and `os.Rename` (R1 of the defrag spec). -/
+def srvXcl (j : Fs.Ino) (c : DbCfg) : IProp GF :=
+  iprop(bbolt.boltCloser c.γ ∗ ∃ (hd ht : Fs.NamesH),
+    Fs.osNames j (.only [dbName]) (DFrac.own (1 : Qp).half) hd ∗ Fs.osNames j (.only [tmpName]) (DFrac.own 1) ht)
+
 /-- **The phase's resources** (see the file header), of the log `evs` with `δ` commits durable. -/
 def srvPhase (j : Fs.Ino) (evs : List Ev) (δ : Nat) : SrvCell → IProp GF
   | .boot evs0 h => iprop(⌜evs = evs0 ∧ δ = nCommits evs ∧ ∀ J, h.cur !! dbName ≠ some (.dir J)⌝ ∗ dbClaim j h ∗
@@ -293,7 +305,7 @@ def srvPhase (j : Fs.Ino) (evs : List Ev) (δ : Nat) : SrvCell → IProp GF
       ∃ h, dbClaim j h ∗ ⌜h.cur !! dbName = some (.file i)⌝ ∗
         dbNameCrash j h (fun v => v = some (.file i) ∨ (v = none ∧ stEnd evs = ∅)))
   | .live c => iprop(srvRec j c evs δ ∗
-      bbolt.boltStateV c.γ (1 : Qp).half (stEnd evs) (c.ν0 + (nCommits evs - c.n0)))
+      bbolt.boltStateV c.γ (1 : Qp).half (stEnd evs) (c.ν0 + (nCommits evs - c.n0)) ∗ srvXcl j c)
   | .lent c => srvRec j c evs δ
   | .closed evs0 h => iprop(⌜evs = evs0⌝ ∗ ∃ I : List Fs.Ino, dbClaim j h ∗
       ⌜∃ i ∈ I, h.cur !! dbName = some (.file i)⌝ ∗
