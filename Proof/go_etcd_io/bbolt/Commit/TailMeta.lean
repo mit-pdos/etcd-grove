@@ -81,17 +81,6 @@ variable [ExtSemantics fsExt] [FsSemOk] [hos : HasExt fsExt]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 
-omit [GooseSemantics] go_gctx hos sem in
-/-- A receipt more, for the next txid. -/
-theorem receipt_succ_sub (a t0 : Nat) :
-    receipt (GF := GF) (a - t0) ∗ receipt 1 ⊢ receipt (a + 1 - t0) := by
-  iintro H
-  ihave H := (receipt_add (GF := GF) (a - t0) 1).2 $$ H
-  have e : a - t0 + 1 = (a + 1 - t0) + (a - t0 + 1 - (a + 1 - t0)) := by omega
-  rw [e]
-  icases (receipt_add (GF := GF) _ _).1 $$ H with ⟨H, -⟩
-  iexact H
-
 /-- **`tx.writeMeta()`'s part of the working state**: the core, the registration, the statistics
 token, `tx.db`, `tx.meta` (at `tx.db`'s fraction; its last quarter kept) and the meta copy; back
 with any meta. -/
@@ -232,8 +221,7 @@ theorem cm_meta_step (wp_writeMeta : Tx.writeMeta.spec (GF := GF) (hG := hG))
     ihave Hstq : ghostVar K.B.st (1 : Qp).half.half (Dn, w.C.txid + 1) $$ [Hstq]
     · rw [← hC'tx]; iexact Hstq
     iframe Hstq HQ Hsyn'
-    ihave Hrc := receipt_succ_sub (GF := GF) w.C.txid K.t0 $$ [Hrc Hrc1]
-    · iframe
+    iclear Hrc
     simp only [WDb.withC, WDb.reslot]
     rw [hC'tx, hms, Hom'.1]
     iframe

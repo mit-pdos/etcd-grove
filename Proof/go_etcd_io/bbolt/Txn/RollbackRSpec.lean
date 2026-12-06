@@ -32,7 +32,7 @@ variable [package_sem : go_etcd_io.bbolt.Assumptions]
 
 /-- `tx.Rollback()` of a whole reader (internal, any pair source; design §4.2 "reader
 `Tx.Rollback`/`Tx.close` over `rdTx`"): nil; the transaction is done, and its pair source given
-back (`pairBack`: the `threadTok` of a pool loan, or the spare pair), and its `db` field nil (B2). -/
+back (`pairBack`: the `levelTok K.B.lvl` of a pool loan, or the spare pair), and its `db` field nil (B2). -/
 abbrev Tx.Rollback_r.spec : Prop :=
   ∀ (K : BC) (tx : Loc) (src : PairSrc) (T : TxView) (v : View),
   {{ rdTxK (GF := GF) K tx src 1 T v }}

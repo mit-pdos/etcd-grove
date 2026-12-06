@@ -442,7 +442,7 @@ theorem Tx.WriteTo.wp_proof (wp_Pgid : internal.common.Meta.Pgid.spec (GF := GF)
         fun j x hx => hHd j x hx
       obtain ⟨hpgb, hys, hfl⟩ := wt_bridge C fx ys hCtree hfxC hyl hy
       ihave %htx := preceipt_lt _ $$ Hrc
-      have htx2 : C.txid < 2 ^ 62 := by have := Ht0.1.2; omega
+      have htx2 : C.txid < 2 ^ 63 := by have := Ht0.1.2; omega
       rw [hmvC, hD]
       obtain ⟨-, -, himg, hm, -, -, htxw, -⟩ :=
         writeTo_image C (wtG ys) ys hCok hCtree hCtx1 hyl hpgb hys hfl

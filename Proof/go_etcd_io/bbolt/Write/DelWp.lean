@@ -179,7 +179,7 @@ theorem Bucket.Delete.wp_writer [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
   obtain ⟨hrr, hhd⟩ := Hhd
   subst r'
   have hbl := hD1 X hgens b n hhd
-  icases delKey_keyR (bnsOf γ.gs) tx r X.v key kb dk own $$ [Hko] with ⟨%kr, Hkr, Hkback⟩
+  icases delKey_keyR (bnsOf γ.gs γ.lvl) tx r X.v key kb dk own $$ [Hko] with ⟨%kr, Hkr, Hkback⟩
   · iframe; iframe #
   icases wtxW_pkgInit K tx r true X $$ Hw with ⟨Hw, #Hpkg⟩
   icases putW_db_acc K tx r true X $$ Hw with ⟨#Hcore, Hdb, Hwdb⟩
@@ -392,7 +392,7 @@ theorem Bucket.Delete.wp_writer [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
       rw [GMap.delete_notin _ _ hnone]
       unfold TxView.setBkt
       rw [GMap.insert_id _ _ _ Hm]
-    ihave Ht : boltTxDef (GF := GF) (bnsOf γ.gs) γ.ns tx 1 T $$ [Hv Hw Hst]
+    ihave Ht : boltTxDef (GF := GF) (bnsOf γ.gs γ.lvl) γ.ns tx 1 T $$ [Hv Hw Hst]
     · iapply (boltTxDef_wtxW _ _ tx T hrw).2
       iexists K, r, c, X
       iframe; iframe #
@@ -400,10 +400,10 @@ theorem Bucket.Delete.wp_writer [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
     ihave Hko := Hkback $$ Hkr
     wp_bind (App (Val #f) (Val #()))
     iapply (wp_wand (Φ := fun v => iprop(⌜v = #()⌝ ∗ err_ptr ↦ GoInterface.nil ∗
-        (boltTxDef (GF := GF) (bnsOf γ.gs) γ.ns tx 1 T ∗
-          (if own then key ↦*{dk} kb else txBytesDef (bnsOf γ.gs) tx key kb))))) $$
+        (boltTxDef (GF := GF) (bnsOf γ.gs γ.lvl) γ.ns tx 1 T ∗
+          (if own then key ↦*{dk} kb else txBytesDef (bnsOf γ.gs γ.lvl) tx key kb))))) $$
       [err Hkp Hlgp Ht Hko]
-    · iapply Hdf $$ %GoInterface.nil %_ %(delR_lend (bnsOf γ.gs) γ.ns tx T key kb dk own) [] err Hkp
+    · iapply Hdf $$ %GoInterface.nil %_ %(delR_lend (bnsOf γ.gs γ.lvl) γ.ns tx T key kb dk own) [] err Hkp
         Hlgp [Ht Hko]
       · ileft; ipureintro; rfl
       · iframe
@@ -476,15 +476,15 @@ theorem Bucket.Delete.wp_writer [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
     ihave Hkr : keyR X.v key kr kb $$ [Hkr]
     · rw [← k3]; iexact Hkr
     ihave Hko := Hkback $$ Hkr
-    ihave Ht : boltTxDef (GF := GF) (bnsOf γ.gs) γ.ns tx 1 (T.setBkt n (m.delete kb)) $$ [Ht]
+    ihave Ht : boltTxDef (GF := GF) (bnsOf γ.gs γ.lvl) γ.ns tx 1 (T.setBkt n (m.delete kb)) $$ [Ht]
     · rw [hKB, hKN] at *; iexact Ht
     wp_bind (App (Val #f) (Val #()))
     iapply (wp_wand (Φ := fun v => iprop(⌜v = #()⌝ ∗ err_ptr ↦ GoInterface.nil ∗
-        (boltTxDef (GF := GF) (bnsOf γ.gs) γ.ns tx 1 (T.setBkt n (m.delete kb)) ∗
-          (if own then key ↦*{dk} kb else txBytesDef (bnsOf γ.gs) tx key kb))))) $$
+        (boltTxDef (GF := GF) (bnsOf γ.gs γ.lvl) γ.ns tx 1 (T.setBkt n (m.delete kb)) ∗
+          (if own then key ↦*{dk} kb else txBytesDef (bnsOf γ.gs γ.lvl) tx key kb))))) $$
       [err Hkp Hlgp Ht Hko]
     · iapply Hdf $$ %GoInterface.nil %_
-        %(delR_lend (bnsOf γ.gs) γ.ns tx (T.setBkt n (m.delete kb)) key kb dk own) [] err Hkp Hlgp
+        %(delR_lend (bnsOf γ.gs γ.lvl) γ.ns tx (T.setBkt n (m.delete kb)) key kb dk own) [] err Hkp Hlgp
         [Ht Hko]
       · ileft; ipureintro; rfl
       · iframe
@@ -521,15 +521,15 @@ theorem Bucket.Delete.wp_writer [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
     ihave Hkr : keyR X.v key kr kb $$ [Hkr]
     · rw [← k3]; iexact Hkr
     ihave Hko := Hkback $$ Hkr
-    ihave Ht : boltTxDef (GF := GF) (bnsOf γ.gs) γ.ns tx 1 (T.setBkt n (m.delete kb)) $$ [Ht]
+    ihave Ht : boltTxDef (GF := GF) (bnsOf γ.gs γ.lvl) γ.ns tx 1 (T.setBkt n (m.delete kb)) $$ [Ht]
     · rw [hKB, hKN] at *; iexact Ht
     wp_bind (App (Val #f) (Val #()))
     iapply (wp_wand (Φ := fun v => iprop(⌜v = #()⌝ ∗ err_ptr ↦ GoInterface.nil ∗
-        (boltTxDef (GF := GF) (bnsOf γ.gs) γ.ns tx 1 (T.setBkt n (m.delete kb)) ∗
-          (if own then key ↦*{dk} kb else txBytesDef (bnsOf γ.gs) tx key kb))))) $$
+        (boltTxDef (GF := GF) (bnsOf γ.gs γ.lvl) γ.ns tx 1 (T.setBkt n (m.delete kb)) ∗
+          (if own then key ↦*{dk} kb else txBytesDef (bnsOf γ.gs γ.lvl) tx key kb))))) $$
       [err Hkp Hlgp Ht Hko]
     · iapply Hdf $$ %GoInterface.nil %_
-        %(delR_lend (bnsOf γ.gs) γ.ns tx (T.setBkt n (m.delete kb)) key kb dk own) [] err Hkp Hlgp
+        %(delR_lend (bnsOf γ.gs γ.lvl) γ.ns tx (T.setBkt n (m.delete kb)) key kb dk own) [] err Hkp Hlgp
         [Ht Hko]
       · ileft; ipureintro; rfl
       · iframe

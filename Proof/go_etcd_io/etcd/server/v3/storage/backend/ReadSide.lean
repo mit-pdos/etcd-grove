@@ -478,9 +478,9 @@ theorem rtRes_cm_open (γ : BNames) (P : BParams) (rt : Loc) (C : Data) (R : RBu
   ihave Hbody := wgBody_later db γ rd.rtx C γwg rd.γw rd.γo rd.γt $$ Hdb Hbody
   imod Hbody
   iunfold wgBody at Hbody
-  icases Hbody with (⟨%n, %outs, %pool, Hwgo, Hoa, Hpool, Htoks, %Hn, Hwt⟩ | ⟨Hoa, Hwo', -⟩)
+  icases Hbody with (⟨%n, %outs, %pool, Hwgo, Hoa, Hpool, Htoks, Hrr, %Hn, Hwt⟩ | ⟨Hoa, Hwo', -⟩)
   · icases Hwt with (Hwt | Hwo')
-    · imod Hclose $$ [Hwgo Hoa Hpool Htoks Hwo] with -
+    · imod Hclose $$ [Hwgo Hoa Hpool Htoks Hrr Hwo] with -
       · inext
         unfold wgBody
         ileft
@@ -510,7 +510,7 @@ theorem rtRes_cm_open (γ : BNames) (P : BParams) (rt : Loc) (C : Data) (R : RBu
 theorem new_intv (γ : BNames) (P : BParams) (cm : GoMap) (D : Data) (tx wg : Loc) (idx : Nat)
     (stop cln : Bool) :
     (if stop then iprop(⌜tx = Loc.null⌝ ∗ bStopped γ)
-       else iprop(txLive tx γ.db 1 (bbolt.TxView.ro D) ∗ ∃ db, isDB db γ.db)) ∗
+       else iprop(txLive tx γ.db 1 (bbolt.TxView.ro D) ∗ rdRest γ.db ∗ ∃ db, isDB db γ.db)) ∗
       cm ↦$ (∅ : GMap w64 Loc) ∗ wg ↦ (zero_val sync.WaitGroup) ∗
       ownTokAuthDfrac (GF := GF) γ.rdt DFrac.discard rdMax ⊢
     |={⊤}=> ∃ rd' : RdSt, ⌜rd'.rtx = tx ∧ rd'.wg = wg ∧ rd'.idx = idx ∧ rd'.win = false ∧ rd'.cln = cln⌝ ∗
@@ -518,7 +518,7 @@ theorem new_intv (γ : BNames) (P : BParams) (cm : GoMap) (D : Data) (tx wg : Lo
   iintro ⟨Hn, Hcm, Hwg, #Hauth⟩
   cases stop
   · simp only [Bool.false_eq_true, ↓reduceIte]
-    icases Hn with ⟨Hlive, %db, #Hdb⟩
+    icases Hn with ⟨Hlive, Hrr, %db, #Hdb⟩
     imod sync.init_WaitGroup (bN.@"wg") wg $$ Hwg with ⟨%γwg, #Hisw, Hctr, Hwt⟩
     imod ghost_map_alloc_empty (K := Nat) (V := Qp) with ⟨%γo, Hoa⟩
     imod ghostVar_alloc () with ⟨%γw, Hwo⟩
@@ -528,7 +528,7 @@ theorem new_intv (γ : BNames) (P : BParams) (cm : GoMap) (D : Data) (tx wg : Lo
     · rw [Qp.half_add_half]; iexact Hlive
     icases ((txLive_fractional tx γ.db (bbolt.TxView.ro D)).fractional (1 : Qp).half (1 : Qp).half).1 $$ Hlive2
       with ⟨Hl1, Hl2⟩
-    imod inv_alloc (bN.@"wgi") ⊤ (wgBody γ tx D γwg γw γo γt) $$ [Hctr Hoa Hl2 H0 Hwt] with #Hi
+    imod inv_alloc (bN.@"wgi") ⊤ (wgBody γ tx D γwg γw γo γt) $$ [Hctr Hoa Hl2 H0 Hrr Hwt] with #Hi
     · inext
       unfold wgBody
       ileft
@@ -588,7 +588,7 @@ theorem rtRes_cm_close (γ : BNames) (P : BParams) (rt : Loc) (C C' : Data) (R :
       rwgOf (baseOf rt) ↦ wg ∗ wg ↦ (zero_val sync.WaitGroup) ∗
       ownRB (rbufOf (baseOf rt)) R.reset ∗
       (if stop then iprop(⌜tx = Loc.null⌝ ∗ bStopped γ)
-       else iprop(txLive tx γ.db 1 (bbolt.TxView.ro C') ∗ ∃ db, isDB db γ.db)) ∗ fkRd γ P (C', R.reset) ∗
+       else iprop(txLive tx γ.db 1 (bbolt.TxView.ro C') ∗ rdRest γ.db ∗ ∃ db, isDB db γ.db)) ∗ fkRd γ P (C', R.reset) ∗
       (if win then thinV γ (vData P (C', R.reset)) L'
        else thinV γ (vData P (C', R.reset)) (vData P (C, R))) ∗
       (rbrHalves γ P 1 (C, R) -∗ |={⊤}=> rbrHalves γ P 1 (C', R.reset) ∗ Rr) ⊢
@@ -822,7 +822,7 @@ theorem rtRes_cm_closeV (γ : BNames) (P : BParams) (rt : Loc) (C C' : Data) (R 
       rwgOf (baseOf rt) ↦ wg ∗ wg ↦ (zero_val sync.WaitGroup) ∗
       ownRB (rbufOf (baseOf rt)) R.reset ∗
       (if stop then iprop(⌜tx = Loc.null⌝ ∗ bStopped γ)
-       else iprop(txLive tx γ.db 1 (bbolt.TxView.ro C') ∗ ∃ db, isDB db γ.db)) ∗ fkRd γ P (C', R.reset) ∗
+       else iprop(txLive tx γ.db 1 (bbolt.TxView.ro C') ∗ rdRest γ.db ∗ ∃ db, isDB db γ.db)) ∗ fkRd γ P (C', R.reset) ∗
       thinV γ (vData P (C', R.reset)) L' ∗
       (rbrHalves γ P 1 (C, R) -∗ |={⊤}=> rbrHalves γ P 1 (C', R.reset) ∗ Rr)) ⊢
     |={⊤}=> iprop(rtRes γ P rt 1 ∗ ghostVar γ.rvs (1 : Qp).half ((C', R.reset), false) ∗ Rr ∗
@@ -945,7 +945,7 @@ theorem rtRes_cm_closeX (γ : BNames) (P : BParams) (rt : Loc) (C C' : Data) (R 
       rwgOf (baseOf rt) ↦ wg ∗ wg ↦ (zero_val sync.WaitGroup) ∗
       ownRB (rbufOf (baseOf rt)) R.reset ∗
       (if stop then iprop(⌜tx = Loc.null⌝ ∗ bStopped γ)
-       else iprop(txLive tx γ.db 1 (bbolt.TxView.ro C') ∗ ∃ db, isDB db γ.db)) ∗ fkRd γ P (C', R.reset) ∗
+       else iprop(txLive tx γ.db 1 (bbolt.TxView.ro C') ∗ rdRest γ.db ∗ ∃ db, isDB db γ.db)) ∗ fkRd γ P (C', R.reset) ∗
       (if win then thinV γ (vData P (C', R.reset)) L'
        else thinV γ (vData P (C', R.reset)) (vData P (C, R))) ∗
       (rbrHalves γ P 1 (C, R) -∗ |={⊤}=> rbrHalves γ P 1 (C', R.reset) ∗ Rr)) ⊢
@@ -971,11 +971,11 @@ theorem rtRes_cm_closeX (γ : BNames) (P : BParams) (rt : Loc) (C C' : Data) (R 
     iframe HX Hvr Hb Hvq Htx Hcmf Hcm0 Hwgf Hwg0 Hrb Hn Hfk' Hpre Hupd
 
 /-- The rollback goroutine's `wg.Wait()`: once every reader of the ended interval is done, the
-whole bbolt read transaction (for `Rollback`). -/
+whole bbolt read transaction (for `Rollback`), with the rest of its thread token (`rdRest`, B10). -/
 theorem wp_rollback_Wait (γ : BNames) (rtx wg : Loc) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.sync ∗ rollbackRes γ rtx wg }}
       (App (Val (wg @!! go.GoType.PointerType sync.WaitGroup.ty @!! go!"Wait")) (Val #()))
-    {{ RET #(); ∃ D : Data, txLive rtx γ.db 1 (bbolt.TxView.ro D) }} := by
+    {{ RET #(); ∃ D : Data, txLive rtx γ.db 1 (bbolt.TxView.ro D) ∗ rdRest γ.db }} := by
   iintro %Φ ⟨#Hsync, Hr⟩ HΦ
   unfold rollbackRes
   icases Hr with ⟨%γwg, %γw, %γo, %γt, %D, %db, #Hisw, #Hi, Hwt, Htk, Hl, #Hdb⟩
@@ -997,7 +997,7 @@ theorem wp_rollback_Wait (γ : BNames) (rtx wg : Loc) :
   iintro Hmask
   inext
   iunfold wgBody at Hb
-  icases Hb with (⟨%n, %outs, %pool, Hwgo, Hoa, Hpool, Htoks, %Hn, Hwo⟩ | ⟨Hoa, Hwo, Htk'⟩)
+  icases Hb with (⟨%n, %outs, %pool, Hwgo, Hoa, Hpool, Htoks, Hrr, %Hn, Hwo⟩ | ⟨Hoa, Hwo, Htk'⟩)
   rotate_left
   · ihave %Hv := ghostVar_valid_2 γt () 1 () 1 $$ Htk Htk'
     exfalso; have := Hv.1; simp only [Qp.le_iff, Qp.val_add, Qp.val_one] at this; grind
@@ -1029,6 +1029,7 @@ theorem wp_rollback_Wait (γ : BNames) (rtx wg : Loc) :
   iapply HΦ
   iexists D
   iframe #
+  iframe Hrr
   iapply ((txLive_fractional rtx γ.db (bbolt.TxView.ro D)).fractional (1 : Qp).half (1 : Qp).half |>.2).trans
     (by rw [Qp.half_add_half])
   iframe
