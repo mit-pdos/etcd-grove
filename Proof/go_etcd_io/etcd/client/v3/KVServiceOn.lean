@@ -923,6 +923,22 @@ theorem etcdPutSpecMWl_false (T : IProp GF) [Persistent T] (E : apply.AEnv GF)
   · unfold GrpcSpec.md; iframe H; iexact HΨe
   imodintro; iframe H; ipureintro; exact Hw
 
+/-- **A caller of `etcdDeleteSpec` within `wl` meets `etcdDeleteSpecMWl` in any mode where the unrestricted
+specs convert** (#81 7457510385; mode-generic: the mode's own conversion, e.g. `etcdDeleteSpecM_false`, is the
+hypothesis). -/
+theorem etcdDeleteSpecMWl_of_M (on : Bool) (T : IProp GF) (E : apply.AEnv GF)
+    (ρ : ReqNames) (wl : Option KVWl) (cid mid : w64)
+    (h : ∀ md o Φ Ψe, GrpcSpec.md (etcdDeleteSpec (GF := GF) E ρ.rd cid mid) md o Φ Ψe ⊢
+      |==> etcdDeleteSpecM on T E ρ cid mid md o Φ Ψe) :
+    ∀ md o Φ Ψe, GrpcSpec.md (etcdDeleteSpecWl (GF := GF) E ρ.rd wl cid mid) md o Φ Ψe ⊢
+      |==> etcdDeleteSpecMWl on T E ρ wl cid mid md o Φ Ψe := by
+  intro md o Φ Ψe
+  unfold GrpcSpec.md etcdDeleteSpecWl etcdDeleteSpecMWl
+  iintro ⟨⟨%Hw, H⟩, #HΨe⟩
+  imod (h md o Φ Ψe) $$ [H] with H
+  · unfold GrpcSpec.md; iframe H; iexact HΨe
+  imodintro; iframe H; ipureintro; exact Hw
+
 theorem etcdTxnSpecM_false [go_etcd_io.etcd.server.v3.etcdserver.Assumptions] (T : IProp GF) [Persistent T] (E : apply.AEnv GF)
     (ρ : ReqNames) (γr : ReadNames) (cid mid : w64) :
     ∀ md t Φ Ψe, GrpcSpec.md (etcdTxnSpec (GF := GF) E ρ.rd γr cid mid) md t Φ Ψe ⊢

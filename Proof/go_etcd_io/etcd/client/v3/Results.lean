@@ -2738,13 +2738,8 @@ theorem etcd_kv_served_with [HasExt reflectExt] (addr : GoString) (p q s : Loc)
   rw [hon]
   ihave #H1' := isGrpcRpcMd_mono_upd _ _ _ _ (etcdPutSpecMWl_false (srvTLSId s) E ρ wl cid mid) $$ H1
   ihave #H2' := isGrpcRpcMd_mono_upd _ _ _ _ (etcdRangeSpecE_M (srvTLSId s) E γr cid mid) $$ H2
-  -- (#81 7457510385) `etcdDeleteSpecM_false` within the workload, inline (no new mode literal)
-  ihave #H3' := isGrpcRpcMd_mono_upd _ _ _ _ (fun md o Φ Ψe => by
-    unfold GrpcSpec.md etcdDeleteSpecWl etcdDeleteSpecMWl
-    iintro ⟨⟨%Hw, H⟩, #HΨe⟩
-    imod (etcdDeleteSpecM_false (srvTLSId s) E ρ cid mid md o Φ Ψe) $$ [H] with H
-    · unfold GrpcSpec.md; iframe H; iexact HΨe
-    imodintro; iframe H; ipureintro; exact Hw) $$ H3
+  ihave #H3' := isGrpcRpcMd_mono_upd _ _ _ _
+    (etcdDeleteSpecMWl_of_M _ (srvTLSId s) E ρ wl cid mid (etcdDeleteSpecM_false (srvTLSId s) E ρ cid mid)) $$ H3
   ihave #H4' := isGrpcRpcMd_mono_upd _ _ _ _ (etcdTxnSpecMWl_false (srvTLSId s) E ρ γr wl cid mid) $$ H4
   ihave #H5' := isGrpcRpcMd_mono_upd _ _ _ _ (etcdCompactSpecM_false E ρ cid mid) $$ H5
   imodintro
