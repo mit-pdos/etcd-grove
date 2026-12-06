@@ -32,6 +32,8 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.StopCensus
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ApplyRDefs
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.CIPairLog
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.StopReadFacts
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.StopAuthOff
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AuthSrv
 
 @[expose] public section
 
@@ -375,6 +377,36 @@ abbrev stopCleanupImage.spec : Prop :=
       (App (Val (C.s @!! go.GoType.PointerType EtcdServer.ty @!! go!"Cleanup")) (Val #()))
     {{ RET #(); srvDiskImage C.ρ.rd.raft.raft C.ρ C.rn.id dd }}
 
+/-- `kvRunM`'s auth state is the committed log's, of revision at least 1 (`srvAuthAtLog_rev_pos`). -/
+theorem kvRunM_rev (γr : ReadNames) (ai₀ c₀ : w64) (A : List EntryModel) (x : apply.ApplyKV)
+    (st : auth.AuthState) :
+    kvRunM (GF := GF) γr ai₀ c₀ A x st ⊢ ⌜1 ≤ st.revision⌝ ∗ kvRunM γr ai₀ c₀ A x st := by
+  refine (persistent_entails_left ?_).trans sep_comm.1
+  unfold kvRunM kvRunAtOn kvAppliedOn kvAppliedLOn
+  iintro ⟨⟨⟨-, -, -, %Hl⟩, -⟩, -⟩
+  ipureintro
+  have hsa : st = kvAuth γr.kv A := by unfold kvAuth kvFold; rw [← Hl]
+  rw [hsa]; exact srvAuthAtLog_rev_pos γr.kv A
+
+/-- **The stopped backend's auth buckets** (no-mode N3 m5a, the stop at `.on γa`): an observation
+`RL` of `d`'s auth buckets at `st` (`stop_authOpen`'s, kept past the backend's `Close`), with the
+stopped lock's half of the tracked buckets (`bStopView`'s `rbOwn`), says the image `D` holds `st`
+(`authBucketsAt` reads only the auth buckets, tracked rest buckets). -/
+theorem stop_authObs (d : mvcc.KBReal) (W Pk RL : IProp GF) (D : backend.Data) (st : auth.AuthState) :
+    backend.bStopView d.γB d.P W Pk D ∗ RL ∗
+      □ (∀ r : GMap GoString backend.BktData, RL -∗ backend.rbOwn d.γB r -∗
+          ⌜authBucketsAt st r⌝ ∗ RL ∗ backend.rbOwn d.γB r) ⊢
+    backend.bStopView d.γB d.P W Pk D ∗ ⌜authBucketsAt st D⌝ := by
+  iintro ⟨Hsv, HRL, #Hlaw⟩
+  iunfold backend.bStopView at Hsv
+  icases Hsv with ⟨HW, HPk, HX, Hhk, Hrb, Hfkd, Hfk⟩
+  icases Hlaw $$ %(backend.rbData d.P D) HRL Hrb with ⟨%hab, -, Hrb⟩
+  isplitl [HW HPk HX Hhk Hrb Hfkd Hfk]
+  · iunfold backend.bStopView; iframe HW HPk Hhk Hrb Hfkd; iframe HX Hfk
+  ipureintro
+  exact authBucketsAt_congr st D (backend.rbData d.P D)
+    (fun n hn => (rbData_real_lookup d D n (authBkts_rest n hn)).symm) hab
+
 /-- The store's reader tokens the stop counts make all of them: those `NewServer` kept
 (`srvKeepRdN`), the compactor's slot's, the serving stocks' (`srvStopReaders`: per-type stage B2,
 with the gRPC run pool's raw stock) and the apply thread's. -/
@@ -407,48 +439,51 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
     (Hp : mvcc.api.persistent.law (GF := GF))
     (Hr : mvcc.api.mvccState_reachable.law (GF := GF))
     -- (keepfix (c) step 1, sub-goal 1; pending until the bootlaw merge) the hooks' `srvTermPos`
-    (hTP : srvTermPos_of_cluster.law (GF := GF)) :
+    (hTP : srvTermPos_of_cluster.law (GF := GF))
+    -- (no-mode N3 m5a, 2026-12-06) the auth store's `Close` (every server's auth applier is on)
+    [authSem : go_etcd_io.etcd.server.v3.auth.Assumptions]
+    (hAC : auth.authStore.Close.spec (GF := GF) (hG := hG)) :
     stopCleanupImage.spec (GF := GF) (hG := hG) := by
   intro K C rp A Er γg γcx v SP TM cfg dd hM hoff hEr hdisk
   iintro %Φ ⟨#Hpkg, #Hsrv0, #Hrn, #Hmidr, #Hrf, Hres, Hclp, Hcsp, Himp, #Hdd, #Hret0, Hrds, #Hba, Hvac,
     ⟨%S, %σ, Hrst, Hwc, %hσ, #Hbi, #Hσc, #Hdag⟩, #Hpool, #Hsa, Hlc, #Hreg, Hwd⟩ HΦ
-  -- auth off
+  -- (no-mode N3 m5a) every server's auth applier is on (`isServerC`'s), so the component is `on`
+  ihave %hon : ⌜C.E.authMode.isOn = true⌝ $$ [Hsrv0]
+  · iunfold isServerC at Hsrv0
+    icases Hsrv0 with ⟨-, -, -, -, -, -, -, %h⟩
+    ipureintro; exact h
   cases K with
-  | on γa =>
+  | off =>
     exfalso
-    simp [apply.AEnv.authOn, hM, AuthC.mode, auth.AuthMode.isOn] at hoff
-  | off => ?_
+    simp [hM, AuthC.mode, auth.AuthMode.isOn] at hon
+  | on γa => ?_
+  have hM' : C.E.authMode = .on γa := hM
   unfold applyResStopR
   icases Hres with ⟨%B, %st, %ai0g, %at', %a, %t, %cs, %x, %sa, %ai, %hB, #Hsrv, -, -, -, -, -, Hst,
     Hab, -, -, Hbr, -, Hrdk, HKV, Hao, #Hlog, Hkr, HRs, #HlbA0, #Hkv, -, -, Hso, %hp⟩
-  have hoffR : srvRestRM (GF := GF) B.E C.γr rp A = srvRestR B.E C.γr rp A :=
-    srvRestRM_false _ _ _ _
-  ihave HRs : srvRestR B.E C.γr rp A $$ [HRs]
-  · rw [← hoffR]; iexact HRs
   obtain ⟨hc0a, hpre, hai0⟩ := hEr.2.2
   have hc00 : C.c₀ = W64 0 := by rw [hai0] at hc0a; word
   -- the current backend's environment is the start's on another backend
   obtain ⟨-, pB, PB, fB, cB, ROB, RWB, γlB, hEB⟩ := hB
   have hBbe : B.E.γbe = C.E.γbe := by rw [hEB]; rfl
   have hBlv : B.E.γlv = C.E.γlv := by rw [hEB]; rfl
-  have hBam : B.E.authMode = .off := by rw [hEB]; exact hM
+  have hBam : B.E.authMode = .on γa := by rw [hEB]; exact hM'
   have hBγ : B.E.γ = C.E.γ := by rw [hEB]; rfl
   -- the apply thread's view of the server: its backend `d`, with its hooks
-  have hS : isServerC (GF := GF) AuthC.off C.s B.γ C.ci B.TM B.E C.ρ C.γr ⊢
-      isServer C.s B.γ C.ci B.TM B.E C.ρ C.γr :=
-    (isServerM_C AuthC.off C.s B.γ C.ci B.TM B.E C.ρ C.γr).2
-  ihave #HsrvI := hS $$ Hsrv
+  ihave #HsrvI := (isServerM_C (AuthC.on γa) C.s B.γ C.ci B.TM B.E C.ρ C.γr).2 $$ Hsrv
   ihave #Hsrv' := Hsrv
   iunfold isServerC at Hsrv'
   icases Hsrv' with ⟨%hρ, #HCI, ⟨%vf, #Hf⟩, -⟩
+  have hau : C.γr.kv.au = false := by rw [← hρ]; exact hoff
   -- (R2d'a swap batch 4) the ghost log `G` (`ghostOf rp A`, the ghost index `ai` at it): inside the
   -- window the backend's `A₀` (both committed, of one length), past it Go's; the rest buckets at an
   -- image `rG` with the model's buckets either way (inside, the replay's, `restReplay_bk`)
-  ihave ⟨#HlbG, Hkr⟩ := kvRunM_lbR AuthC.off.isOn C.γr C.ai₀ C.c₀ (ghostOf rp A) x sa $$ Hkr
+  ihave ⟨#HlbG, Hkr⟩ := kvRunM_lbR true C.γr C.ai₀ C.c₀ (ghostOf rp A) x sa $$ Hkr
+  ihave ⟨%hrev, Hkr⟩ := kvRunM_rev C.γr C.ai₀ C.c₀ (ghostOf rp A) x sa $$ Hkr
   ihave %hpc := srvRLogLb_prefix C.γr.raft (ghostOf rp A) rp.A₀ $$ [HlbG HlbA0]
   · rw [← hρ]; iframe HlbG HlbA0
-  obtain ⟨rG, hRG, hbk⟩ : ∃ rG : apply.RestM, srvRestR B.E C.γr rp A =
-      srvRestRp B.E C.γr (ghostOf rp A) rG ∧
+  obtain ⟨rG, hRG, hbk⟩ : ∃ rG : apply.RestM, srvRestRM B.E C.γr rp A =
+      srvRestRpM B.E C.γr (ghostOf rp A) rG ∧
       rG.bk = (restModel C.γr.kv.c0 C.γr.raft.raft.boot (C.γr.raft.pre ++ ghostOf rp A)).bk := by
     by_cases hwin : A.length < rp.A₀.length
     · have hl : (ghostOf rp A).length = rp.A₀.length := by
@@ -458,11 +493,11 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
         · exact h.eq_of_length hl
         · exact (h.eq_of_length hl.symm).symm
       refine ⟨restReplay C.γr rp A, ?_, ?_⟩
-      · rw [srvRestR_in B.E C.γr rp A hwin, hGA]
+      · rw [srvRestRM_in B.E C.γr rp A hwin, hGA]
       · rw [hGA]; exact restReplay_bk C.γr rp A
     · have hp' : rp.A₀.length ≤ A.length := by omega
       refine ⟨restModel C.γr.kv.c0 C.γr.raft.raft.boot (C.γr.raft.pre ++ ghostOf rp A), ?_, rfl⟩
-      rw [srvRestR_past B.E C.γr rp A hp', ghostOf_past rp A hp', srvRestRp_model]
+      rw [srvRestRM_past B.E C.γr rp A hp', ghostOf_past rp A hp', srvRestRpM_model]
   have hAG : A.length ≤ (ghostOf rp A).length := by
     simp only [ghostOf, List.length_append]; omega
   rw [hRG]
@@ -475,21 +510,23 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   obtain ⟨-, -, -, γB, HH, hRO, -, d', _al, _stl, _lp, hBT', hγB, -⟩ := Henv
   have hdd' : d' = d := srvBkTie_inj d' d (hBT'.symm.trans hBT)
   subst d' γB
-  -- the store invariant (`srvKVInvsOff`'s)
+  -- the store invariant, the raft log's, the KV's and the auth store's tie (`srvKVInvs`')
   ihave #HsrvI' := HsrvI
-  iunfold isServer at HsrvI'
+  iunfold isServerM at HsrvI'
   icases HsrvI' with ⟨-, -, -, Hat, -, -⟩
-  iunfold srvAtomics at Hat
+  iunfold srvAtomicsM at Hat
   icases Hat with ⟨-, -, Hki⟩
-  iunfold srvKVInvsOff at Hki
-  icases Hki with ⟨-, -, #Hrl, #Hks, %Hwit, -⟩
+  ihave #Hkis := srvKVInvsM_true C.s B.E C.γr $$ Hki
+  iunfold srvKVInvs at Hkis
+  icases Hkis with ⟨#Hkvi, -, #Hrl, #Htie, #Hks, -⟩
   -- (keepfix (c)) a committed entry's term is not 0 (the stop commit's hook keeps `metaTMR`)
   ihave #Htp := srvRaftLogInv_termPos hTP _ $$ Hrl
-  obtain ⟨-, ⟨hw1, hw2, hw3, hw4⟩, -⟩ := Hwit
-  -- the lessor's stop right and the auth store's closer (the slot's)
-  icases srvStop.cleanup_pieces C.s C.E $$ Hclp with ⟨⟨%lp, #Hlpa, Hlst⟩, #Hauth⟩
-  ihave Hac := Hauth $$ %hoff
-  icases Hac with ⟨%stl, #Hstla, #Hacl⟩
+  -- the lessor's stop right and the auth store's invariant at the server's field (the slot's)
+  icases srvStop.cleanup_pieces C.s C.E $$ Hclp with ⟨⟨%lp, #Hlpa, Hlst⟩, #Hcon⟩
+  iunfold srvCleanupOn at Hcon
+  ihave Hcon' := Hcon $$ %γa %hM'
+  icases Hcon' with ⟨%stl, %R, #Hstla, #HaInv⟩
+  ihave #Hacl := authCloser_of_inv hAC stl R (.on γa) $$ HaInv
   -- the snapshot path's resources at the current backend: its stop channels at the store's write
   -- invariant, the constructors' half of the open token, the backend's file and its directory entry
   iunfold srvSnapOwn at Hso
@@ -505,14 +542,11 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   icases Hsr with ⟨%d2, %al2, %dd2, %hd2, #Hsch, Hhalf, -, #Hdd2, Hpath, #Hbf⟩
   have hd2' : d2 = d := srvBkTie_inj d2 d (hd2.symm.trans hBT)
   subst d2
-  have hq : srvOpenQ B.E.authMode = (1 : Qp).half := by rw [hBam]; rfl
-  rw [hq]
-  -- the apply thread's KV resources
-  have hK := srvApplyKVM_C (GF := GF) AuthC.off C.s B.E C.γw x sa
-  simp only [AuthC.isOn, srvApplyKVM_false] at hK
-  ihave HKV := hK.2 $$ HKV
-  iunfold srvApplyKV at HKV
-  icases HKV with ⟨%ua, -, -, Hakv, Hbo, -, -, -, -⟩
+  -- the apply thread's KV resources, with its auth row (`srvAuthApplyResB`)
+  ihave HKV := (srvApplyKVM_C (AuthC.on γa) C.s B.E C.γw x sa).2 $$ HKV
+  iunfold srvApplyKVM at HKV
+  iunfold srvApplyKVOn at HKV
+  icases HKV with ⟨%ua, -, -, -, Hakv, Hbo, -, HAR, -, -⟩
   icases srvApplyKVW_open B.E ua x $$ Hakv with ⟨%p, %c, -, -, Hws, Hkb, Hcmo, -⟩
   iunfold apply.kvBk at Hkb
   icases Hkb with ⟨%B2, HmB, Htk, -, HtB⟩
@@ -552,6 +586,32 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   icases Hgok with ⟨%gch, %gc, -, -, -, #Hginv, -⟩
   imod stop_monitorRT C.E C.wt γg d $$ [Hlc1 Hg Hwd] with ⟨Hg, HoM⟩
   · iframe Hlc1 Hpool Hginv Hreg Hwd Hg
+  -- (no-mode N3 m5a, design (c)) the auth store closed off (`stop_authOpen`: the deployment's auth
+  -- setting `false`): the realization's share of the open token back, with an observation of the auth
+  -- buckets that outlives the backend's `Close`; the token provider's admin share for the store's `Close`
+  iunfold srvAuthApplyResB at HAR
+  icases HAR with ⟨%stl', %d4, %Pk4, %hd4, #Hsf, Har, -, -⟩
+  have hd4' : d4 = d := srvBkTie_inj d4 d (hd4.1.symm.trans hBT)
+  subst hd4'
+  ihave Har : authApplyResB (GF := GF) (.on γa) stl' sa d Pk4 B.E.f B.E.RD $$ [Har]
+  · rw [← hBam]; iexact Har
+  simp only [authApplyResB]
+  icases Har with ⟨%hs, %P0, %f0, %T, %be0, Hfu, -, -, Hwh, -, Hpub, Htpa, %Hl, -, -, #Hins, -⟩
+  iunfold auth.authOwnFu at Hfu
+  icases Hfu with ⟨Hown, -⟩
+  imod stop_authOpen B.E C.γr γa hs sa stl' T d B.E.RD hBam hau Hl hrev $$ [Hown Hwh Hpub]
+    with ⟨HoAuth, %RL, HRL, #Hlaw⟩
+  · iframe Hrl Hkvi Htie Hown Hwh Hpub Hins
+  ihave Hhalf : backend.bOpen d.γB (1 : Qp).half $$ [Hhalf HoAuth]
+  · iapply authOpenM_join B.E.authMode d
+    rw [hBam]
+    simp only [authOpenM]
+    iframe Hhalf HoAuth
+  icombine Hstla Hsf gives %Hstl
+  obtain rfl : stl' = stl := by
+    have h := Hstl.2
+    simp only [auth.authIface, interface.mkOk, GoInterface.ok.injEq] at h
+    first | exact h.symm | (simp at h; exact h.symm) | (cases h; rfl) | exact (to_val_inj h).symm
   -- the census (gap 4): the slot's reader tokens with the compactor's, the caller's, the apply
   -- thread's, every one of the store's
   iunfold srvRunFieldsAt at Hrf
@@ -604,13 +664,17 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   icases Hkv with ⟨%kv, #Hkva, #HisKV, %HkvE⟩
   -- `s.Cleanup()`
   iapply wp_fupd
-  wp_apply hCl C.s lp kv C.E.γ 1 (B.E.Pk d) stl iprop(True) C.E.γbe C.E.γlv d
+  wp_apply hCl C.s lp kv C.E.γ 1 (B.E.Pk d) stl (auth.tpAdmin stl (.on γa)) C.E.γbe C.E.γlv d
       (DFrac.own (1 : Qp).half.half.half) (mvcc.api.mvccW d.gx)
       (batchLockInv B.γ (metaTMR C.γr.raft.raft.cl B.γ.ph d.γB d.P)) v.compactor (applyThread B.γ st) (freezeY B.γ st)
-    $$ [Hlst Hop Hrs HmB Hbr Hbe Hg Hlv Hwand Hst]
+    $$ [Hlst Hop Hrs HmB Hbr Hbe Hg Hlv Hwand Hst Htpa]
     as ⟨-, HmB, -, -, -, HY, %D, Hsv, Hfile⟩
   · rw [hcp]
-    iframe Hlpa Hlst Hkva HisKV Hop Hrs HmB Hstla Hacl Hbr Hbe Hg Hlv HB HSC Hwand Hst Hreq Hcpa Hcpok
+    iframe Hlpa Hlst Hkva HisKV Hop Hrs HmB Hstla Hacl Htpa Hbr Hbe Hg Hlv HB HSC Hwand Hst Hreq Hcpa Hcpok
+  -- the image's auth buckets: the observation on the stopped lock's buckets
+  ihave ⟨Hsv, %habD⟩ := stop_authObs d (mvcc.api.mvccW d.gx)
+    (batchLockInv B.γ (metaTMR C.γr.raft.raft.cl B.γ.ph d.γB d.P)) RL D sa $$ [Hsv HRL]
+  · iframe Hsv HRL Hlaw
   -- the stopped backend's data: the image of the applied log at `ai`
   have hci : ciEff B.γ st.k = ai := by
     obtain ⟨-, -, hJ, hle, -⟩ := hp
@@ -619,9 +683,6 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
     · word
   have hRB : ∀ n ∈ restBuckets, d.P.RB n = true := fun n hn => by
     simp [mvcc.KBReal.P, hn]
-  have hBon : B.E.authOn = false := by unfold apply.AEnv.authOn; rw [hBam]; rfl
-  ihave HRs : srvRestRpM B.E C.γr G rG $$ [HRs]
-  · rw [hBon, srvRestRpM_false]; iexact HRs
   ihave ⟨%f, %Hfb, HRs, -, -, -⟩ := srvRestRpM_open B.E C.γr G rG $$ HRs
   rw [hRO]
   iunfold srvRestOwnH at HRs
@@ -652,20 +713,19 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
     · iexists u; iexact Him
     iexact Hpo
   -- the KV names' start values
-  have ekr : kvRunM (GF := GF) C.γr C.ai₀ C.c₀ G x sa = kvRun C.γr C.ai₀ C.c₀ G x :=
-    rfl
-  rw [ekr]
-  iunfold kvRun at Hkr
+  iunfold kvRunM at Hkr
+  iunfold kvRunAtOn at Hkr
   icases Hkr with ⟨Hka, %hk0⟩
   iunfold isServerApplyAll at Hsa
   icases Hsa with ⟨%wt0, %msc, %sc, -, -, -, -, -, -, -, -, -, -, -, %Hlog0⟩
   have hc0' : C.γr.kv.c0 = W64 0 := hk0.1.trans hc00
-  imod stop_imageAt C.s B.γ C.ci B.TM B.E C.ρ C.γr ai G x D hBam ⟨hc0', Hlog0⟩ $$ [HsrvI Hka]
+  imod stop_imageAt C.s B.γ C.ci B.TM B.E C.ρ C.γr γa ai G x sa D hBam hau ⟨hc0', Hlog0⟩ $$ [HsrvI Hka]
     with ⟨Hka, %himg, ⟨%u', #Him'⟩, #Hpair⟩
   · iframe HsrvI Hka Hmi
-  iunfold kvApplied at Hka
+    ipureintro; exact habD
+  iunfold kvAppliedOn at Hka
   icases Hka with ⟨Hka, -⟩
-  iunfold kvAppliedL at Hka
+  iunfold kvAppliedLOn at Hka
   icases Hka with ⟨#HA, -⟩
   -- raft's names: the raft wrapper's
   ihave #Hrn' := Hrn

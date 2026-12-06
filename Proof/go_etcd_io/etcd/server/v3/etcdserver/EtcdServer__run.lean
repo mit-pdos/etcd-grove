@@ -1804,10 +1804,13 @@ theorem EtcdServer.run.wp_proof
     (Hp : mvcc.api.persistent.law (GF := GF))
     (Hr : mvcc.api.mvccState_reachable.law (GF := GF))
     -- (keepfix (c) step 1, sub-goal 1; pending until the bootlaw merge) the stop commit's `srvTermPos`
-    (hTP : srvTermPos_of_cluster.law (GF := GF)) :
+    (hTP : srvTermPos_of_cluster.law (GF := GF))
+    -- (no-mode N3 m5a, 2026-12-06) the auth store's `Close` (the stop closes it at `.on γa`)
+    [authSem : go_etcd_io.etcd.server.v3.auth.Assumptions]
+    (hAC : auth.authStore.Close.spec (GF := GF) (hG := hG)) :
     EtcdServer.run.spec (GF := GF) (hG := hG) :=
   EtcdServer.run.wp_proofG hSStop hRStop
-    (stop_cleanup_image hCl hOn hSave hPut hUR hID hName hSafe hRdS hCR hStop hj Hp Hr hTP) hAA.1 hAA.2
+    (stop_cleanup_image hCl hOn hSave hPut hUR hID hName hSafe hRdS hCR hStop hj Hp Hr hTP hAC) hAA.1 hAA.2
     hLg hGI hGT hFifo
     hGL hSL hIL hN hBL hGCI hSCI hRS hRA hNJ hSch
 

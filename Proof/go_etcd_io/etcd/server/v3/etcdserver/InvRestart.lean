@@ -676,6 +676,17 @@ def srvCleanupOwn (s : Loc) : IProp GF :=
 instance srvCleanupOwn_persistent (s : Loc) : Persistent (srvCleanupOwn (GF := GF) s) := by
   unfold srvCleanupOwn; infer_instance
 
+/-- **What `Cleanup` closes the auth store with** (no-mode N3 m5a, 2026-12-06: every server's auth
+applier is on, `isServerM`): in the mode `on γa`, the store's invariant at the server's `authStore`
+field, which `authStore.Close.spec` takes (`authCloser_of_inv`, with the apply thread's admin share of
+the token provider); the store's history closed off is `stop_authOpen`'s. -/
+def srvCleanupOn (s : Loc) (E : apply.AEnv GF) : IProp GF :=
+  iprop(□ ∀ γa : auth.AuthNames, ⌜E.authMode = .on γa⌝ → ∃ (stl : Loc) (R : IProp GF),
+    srvAuthStoreAddr s ↦□ auth.authIface stl ∗ auth.authInv stl R (.on γa))
+
+instance srvCleanupOn_persistent (s : Loc) (E : apply.AEnv GF) : Persistent (srvCleanupOn (GF := GF) s E) := by
+  unfold srvCleanupOn; infer_instance
+
 /-- (2026-11-05, R2b-3d gap 4) **The store's reader tokens `NewServer` keeps for the stop**: of
 the `mvccReaderN` tokens `mvcc.New` gives, all but the compactor's and the apply thread's
 (`apply.applyTok`). With every other token, `mvccClosed_rest.law` gives the backend's `Close` the

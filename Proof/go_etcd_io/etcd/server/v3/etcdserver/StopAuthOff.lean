@@ -147,7 +147,9 @@ theorem stop_authOpen [authSem : go_etcd_io.etcd.server.v3.auth.Assumptions] (E 
     iframe Hh
     ipureintro; exact hdis
   imodintro
-  iframe HO HRL
+  isplitl [HO]
+  · iexact HO
+  iexact HRL
 
 end defs
 
