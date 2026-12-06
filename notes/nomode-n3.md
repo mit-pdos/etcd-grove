@@ -243,10 +243,21 @@ proofs that let B's deletions be deletions of unused hypotheses.
 - The compaction's claim over the auth-on invariant: `kv_entry_claim_on` (`ApplyCmpArmOn.lean`, `cmpEntryOk` from
   `kvInvOn`'s `cmpLogOk` through `cmpEntryOk_transfer`; the auto-compactor's entries, an empty principal, as any other).
 
-Interim (until item 3 below): `applyEntryNormal.wp_proofOn` still reads its `Hpe : plainEntryOn false` off
-`srvKVInvsOn`'s `γr.kv.cmp = false` (both its replay and its applied branch: no compaction arm yet), and the
-snapshot install's `E.Cp (crevOf γr.kv A')` (`snapRecv_imageOn`, `snapRecv_imageOnR`) off `crevOf_plainOn` at
-`cmp = false`: both need the compaction permit, which needs `kvInvOn` to carry `kvInv`'s `γk.rlog = γ.raft.log`.
+**Commit 2, the rlog tie (gate text, ledger 2026-12-06, approved by coordinator-E #84 7452913032).** `kvInvOn`'s pure
+conjunct gains `kvInv`'s `γk.rlog = γ.raft.log`, at its position (before `γ.raft.authOn = true`); allocation passes it
+(`kvInvOn_alloc_boot`'s `hrl`, by `rfl` at `NewServerAllocOn`'s names; `kvInvOn_alloc`'s `hrl`), `kvInvOn_congr` asks equal
+`rlog`. Reach check of the strengthened `kvInvOn` before the joint land request (the lead's).
+
+**Commit 3, the permit with auth on.** `kv_revLbZ_of_rlogLb_on` and `crevOf_cpOk_on` (`ApplyCmpArmOn.lean`: the committed
+log's compaction revision is `kvCpOk` whole, from `kv_entry_claim_on`); the snapshot install's `E.Cp (crevOf γr.kv A')`
+(`snapRecv_imageOn`, `snapRecv_imageOnR`) from it, no longer `crevOf_plainOn` at `cmp = false`.
+
+**Left: item 3, the compaction arm** (`/shared/tmp/zeldovich-coordinator/nomode-n3/3aii-HANDOFF.md`).
+`applyEntryNormal.wp_proofOn` still reads its `Hpe : plainEntryOn false` off `srvKVInvsOn`'s `γr.kv.cmp = false` (its
+replay and its applied branch: no compaction arm yet); the arm's pieces are ready (`kv_entry_claim_on`,
+`kv_revLbZ_of_rlogLb_on`, `cmpPermRq_of_entry`, `cmpAdmit_of_entry`, `ApplyCmpArmOn`'s step lemmas, `crevOf_applyStepOn`).
+After it, Stage B's deletions (`srvKVInvsOn`'s `cmp = false`, `kvCpOk`'s second conjunct) leave the auth-on apply side
+unchanged.
 
 ## Draft (no Lean): milestone 4's third holder, the trusted packet
 

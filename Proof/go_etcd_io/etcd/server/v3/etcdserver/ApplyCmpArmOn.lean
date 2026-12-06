@@ -176,6 +176,72 @@ theorem kv_entry_claim_on (γ : ServerRaftNames) (γk : KVNames)
   obtain ⟨-, -, -, hc0, -, -, -, -, -, hcl⟩ := Hok
   exact cmpEntryOk_transfer γ γk γk.cmp A L m HBi Hp.1 Hp.2.1 Hp.2.2 hc0 hcl
 
+/-- **A revision of the auth-on KV model of a committed prefix is reached** (N3 3a-ii;
+`kv_revLbZ_of_rlogLb`'s counterpart, over `kvInvOn`'s tie `γk.rlog = γ.raft.log` and `c0 ≤ ai0`). -/
+theorem kv_revLbZ_of_rlogLb_on (γ : ServerRaftNames) (γk : KVNames) (A : List EntryModel) (n : Int)
+    (hn : n < (kvModel γk A).length) :
+    ⊢ kvInvOn (GF := GF) γ γk -∗ srvRaftLogInv γ -∗ srvRLogLb γ A ={⊤}=∗ kvRevLbZ γk n := by
+  iintro #Hinv #Hr #HA
+  imod (srvReqLogLb_of_rlogLb γ ⊤ (fun _ _ => CoPset.mem_full) A) $$ Hr HA with ⟨%L₀, #HL0, %Heqv⟩
+  iunfold kvInvOn at Hinv
+  iinv Hinv with >Hi Hclose
+  icases Hi with ⟨%L, HL, Hσ, Hh, %Hok, #Hw, HG⟩
+  imod Hclose $$ [HL Hσ Hh HG] with -
+  · inext; iexists L; iframe HL Hσ Hh Hw HG; ipureintro; exact Hok
+  imodintro
+  have hm := (kvModel_eqv γ γk A L₀ Heqv Hok.2.2.2.1).1
+  iunfold kvRevLbZ
+  iexists L₀
+  isplitr
+  · rw [Hok.2.2.2.2.2.2.1]; iunfold srvReqLogLb at HL0; iexact HL0
+  ipureintro; rw [← hm]; exact hn
+
+/-- **The committed log's compaction revision is the store's permit, with auth on** (N3 3a-ii;
+`crevOf_permit`'s counterpart, `kvCpOk` whole): `-1`, or the revision of a committed compaction, whose
+claim (`kv_entry_claim_on`) puts it at a positive revision at least the retention below the model before
+it, which the cluster reached (`kv_revLbZ_of_rlogLb_on`), in the compaction mode (the claim's). -/
+theorem crevOf_cpOk_on (γ : ServerRaftNames) (γk : KVNames) (A : List EntryModel) :
+    ⊢ kvInvOn (GF := GF) γ γk -∗ srvRaftLogInv γ -∗ srvRLogLb γ A ={⊤}=∗ kvCpOk γk (crevOf γk A) := by
+  suffices h : ∀ L : List EntryModel, ⊢ kvInvOn (GF := GF) γ γk -∗ srvRaftLogInv γ -∗
+      srvRLogLb γ L.reverse ={⊤}=∗ kvCpOk γk (crevOf γk L.reverse) by
+    have := h A.reverse; rw [List.reverse_reverse] at this; exact this
+  intro L
+  induction L with
+  | nil =>
+    iintro - - -
+    imodintro
+    iunfold kvCpOk
+    isplitl
+    · ileft; ipureintro; rfl
+    · ipureintro; intro _; rfl
+  | cons m L ih =>
+    rw [List.reverse_cons]
+    generalize L.reverse = B at ih ⊢
+    iintro #Hinv #Hr #HA
+    ihave #HB : srvRLogLb (GF := GF) γ B $$ []
+    · iapply srvRLogLb_mono γ B (B ++ [m]) (List.prefix_append _ _) $$ HA
+    imod ih $$ Hinv Hr HB with Hih
+    imod kv_entry_claim_on γ γk B m $$ Hinv Hr HA with %Hcl
+    rw [crevOf_snoc]
+    rcases kvCrevEntry_cases γk.c0 γk.ch0 (crevOf γk B) m with heq | ⟨rq, r, ht, hd, hdec, hk, hrc, heq⟩
+    · rw [heq]; imodintro; iexact Hih
+    · obtain ⟨hcm, hc, hrl⟩ := Hcl ht hd rq hdec hk
+      have h1 : 1 ≤ sint.Z r := by
+        obtain ⟨⟨-, r', hr', h1⟩, -⟩ := hc
+        rw [hrc] at hr'; cases hr'; exact h1
+      have h2 := hrl r hrc
+      rw [heq]
+      imod kv_revLbZ_of_rlogLb_on γ γk B (sint.Z r + γk.cret) h2 $$ Hinv Hr HB with #Hlb
+      imodintro
+      iunfold kvCpOk
+      isplitl
+      · iright
+        iunfold kvCmpPermit
+        isplitr
+        · ipureintro; omega
+        iexact Hlb
+      · ipureintro; intro h; rw [hcm] at h; cases h
+
 end lemmas
 
 end EtcdGrove

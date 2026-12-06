@@ -19,6 +19,7 @@ module
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapRecvFacts
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ImageOn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.KVApplyOn
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ApplyCmpArmOn
 
 @[expose] public section
 
@@ -570,7 +571,7 @@ its applied raft log `A` at the applied index `ai` below the snapshot's `i`, at 
 log's length, and its rest resource on the real backend `d` of the cluster `cl` (`hRO`): a
 committed `A'` with `SnapImageFactsOn` at `memI` the model's members, mvcc's image of the mode-on
 model's history at `A'` and its compaction revision (`dbImageOn`'s) and that revision's permit
-(`E.Cp`: `-1`, a mode-on log compacts nothing, `crevOf_plainOn`), `kvAppliedOn` and `srvRest`
+(`E.Cp`: `crevOf_cpOk_on`, N3 3a-ii; until then `-1`, at `γr.kv.cmp = false`), `kvAppliedOn` and `srvRest`
 given back. (R4, 2026-11-07, as `snapRecv_image`'s strict M1 restatement: over the restated
 `dbImageOn`; until then the restored log's receipt `restoreRcptM` and the permits `crevPermAt`.) -/
 theorem snapRecv_imageOn (γ : SrvRaft) (γr : ReadNames) (E : apply.AEnv GF) (i ai : w64)
@@ -668,7 +669,8 @@ theorem snapRecv_imageOn (γ : SrvRaft) (γr : ReadNames) (E : apply.AEnv GF) (i
     rw [hT] at hf hb
     refine ⟨f, hf, fun n hn hna => ?_⟩
     rw [hb n hn hna, hpre0, hrr, hc0, h0', List.nil_append]
-  have hcrev : crevOf γr.kv A' = -1 := crevOf_plainOn γr.kv A' (Hrows1.1 ▸ Hpl)
+  -- (N3 3a-ii) the image's compaction revision the store's permit (`crevOf_cpOk_on`)
+  imod crevOf_cpOk_on γr.raft γr.kv A' $$ HkI HrI HA' with HCp
   -- (auth-lease S3a, Draft rev 5 §5) the image's leased keys' leases are live in the mode's table
   have hl0 : mvcc.LogNoLease ([[], []] : mvcc.Log) := by
     intro cs hcs c hc; simp only [List.mem_cons, List.not_mem_nil, _root_.or_false] at hcs
@@ -714,12 +716,9 @@ theorem snapRecv_imageOn (γ : SrvRaft) (γr : ReadNames) (E : apply.AEnv GF) (i
   · ipureintro; exact hfacts
   isplitr
   · rw [← hk, ← hcr]; iexact Him0
-  -- the compaction revision's permit: `-1`
-  rw [Hw.2, hcrev]
-  iunfold kvCpOk
-  isplitl
-  · ileft; ipureintro; rfl
-  ipureintro; intro _; rfl
+  -- the compaction revision's permit (`crevOf_cpOk_on`)
+  rw [Hw.2]
+  iexact HCp
 
 /-- **The apply thread's KV ghost state jumps to a longer committed log, in the mode `on`**
 (`kv_cert_jump`'s counterpart): certified, at the mode-on model's state after `A'`. -/
