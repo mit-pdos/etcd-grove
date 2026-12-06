@@ -167,66 +167,9 @@ def etcdRangeSpecOn (T : IProp GF) (E : apply.AEnv GF) (γr : ReadNames) (cid mi
     GrpcSpecMd (GF := GF) pbRangeRequest pbRangeResponse :=
   etcdRangeSpecOnW T E γr cid mid
 
-/-! ### Nested transactions' shape (`notes/txn-nested.md`, N2-N4) -/
+-- (kvscw P4, #84) The nested transactions' shape (`opPutKeys`, ..., `txnNestOk`) moved to
+-- `TxnRefusal.lean`, the view spec's vocabulary.
 
-mutual
-/-- The keys an operation puts, at any depth, both branches. -/
-def opPutKeys : TxnOp → List GoString
-  | .put k _ _ => [k]
-  | .putKeep k _ => [k]
-  | .putIgnVal k _ => [k]
-  | .txn _ ts es => opsPutKeys ts ++ opsPutKeys es
-  | _ => []
-
-/-- The keys a list of operations puts, at any depth. -/
-def opsPutKeys : List TxnOp → List GoString
-  | [] => []
-  | op :: ops => opPutKeys op ++ opsPutKeys ops
-end
-
-mutual
-/-- The deletes of an operation, at any depth, both branches. -/
-def opDelOps : TxnOp → List OpFull
-  | .delete o => [o]
-  | .txn _ ts es => opsDelOps ts ++ opsDelOps es
-  | _ => []
-
-/-- The deletes of a list of operations, at any depth. -/
-def opsDelOps : List TxnOp → List OpFull
-  | [] => []
-  | op :: ops => opDelOps op ++ opsDelOps ops
-end
-
-/-- A nested transaction `u` puts no key (at any depth) that a delete of `v` (at any depth)
-covers, in the model's sense of a range (`inRange`: the key alone, from the key on for `[0]`,
-`[key, rangeEnd)` otherwise). Constrains nothing unless `u` is a nested transaction. -/
-def sibOkT (u v : TxnOp) : Prop :=
-  match u with
-  | .txn _ _ _ => ∀ k ∈ opPutKeys u, ∀ o ∈ opDelOps v, inRange o.key o.base.rangeEnd k = false
-  | _ => True
-
-mutual
-/-- **No nested transaction puts a key a later sibling deletes**, at every level (the model's
-reading of the server's `ReqOp.siblingSafe`; `issues/etcd-txn-check-intervals-sibling.md`: the case
-`checkIntervals` does not check). -/
-def txnSibSafe : TxnOp → Prop
-  | .txn _ ts es => txnSibSafeL ts ∧ txnSibSafeL es
-  | _ => True
-
-/-- `txnSibSafe` of each operation, and `sibOkT` of each with every later sibling. -/
-def txnSibSafeL : List TxnOp → Prop
-  | [] => True
-  | u :: us => (∀ v ∈ us, sibOkT u v) ∧ txnSibSafe u ∧ txnSibSafeL us
-end
-
-/-- **A writing transaction's nested shape** (a premise; what the server's handler needs of a
-writing transaction beyond `txn.txnPlain`, inherited from its `kvDepPre`, D19c):
-no get at any depth a sort cut early by a limit (`txn.OpsNoCut`,
-`issues/etcd-range-sort-none-limit.md`), and no nested transaction putting a key a later sibling
-deletes (`txnSibSafeL`). A transaction of plain operations within the model has it
-(`txnNestOk_of_plain`). -/
-def txnNestOk (t : TxnModel) : Prop :=
-  txn.OpsNoCut t.thenOps ∧ txn.OpsNoCut t.elseOps ∧ txnSibSafeL t.thenOps ∧ txnSibSafeL t.elseOps
 
 /-- **A transaction of plain operations within the model has the nested shape** (L8). This is the
 one place a writing transaction's caller still meets `txnModelIn`: the source of `OpsNoCut` for a

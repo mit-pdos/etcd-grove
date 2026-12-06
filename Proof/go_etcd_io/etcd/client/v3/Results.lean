@@ -1814,8 +1814,8 @@ theorem etcd_txnHandlerM [HasExt reflectExt] (p s : Loc) (E : apply.AEnv GF) (ρ
     iframe
     iframe Hc0
     isplitr
-    · ipureintro; exact txnInModel_of t _ _ _ hin Hmod
-    ipureintro; exact Hdp
+    · ipureintro; exact fun _ => txnInModel_of t _ _ _ hin Hmod
+    ipureintro; exact fun _ => Hdp
   inext
   iintro %resp %err ⟨Hpost, #HSe⟩
   cases hc : v3rpc.txnAllCheck (sint.Z n) t.cmps ts es with

@@ -19065,3 +19065,24 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   `errors.ErrKeyNotFound`, then `putRefusedRes`; never a proposal's failure, `propErrIs_ne_keyNotFound`); the fallback,
   `errP`. The check arm: `checkErr_descIs` (`rpctypesInit`'s descriptions, `CheckErr.desc`) with `putCheck_desc`.
 - **Decision.** Proof-internal, the approved S1 plan's P4 (T2's text with T4 at auth on).
+
+## 2026-12-06 — `kvServer.Txn.spec`: the answers' premises only of a request the checks pass; the writing `Txn`'s error kept (#84 kvscw P4, helper srv8; proved, no trust change)
+
+- **Spec** (proved): `Spec/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/kvServer__Txn.lean`, pre
+  `⌜A.pre (.txn cs ts es)⌝` → `⌜v3rpc.txnAllCheck (sint.Z n) cs ts es = none → A.pre (.txn cs ts es)⌝` (the proof
+  discharges it at the passed check, `txnAllCheck_ok`). In the proof tree (`ServerKVOn.lean`, `Results.lean` of v3rpc):
+  `srvKVAnsM.err`'s writing-`Txn` arm `txnErrOk … ∗ (txnRefusedRes … ∨ propErrIs e)` gains `passSrcIs e`;
+  `txn_end_to_endML`/`M`'s pres `txnInModel`/`kvDepPreML` are asked only when `txnAllCheck (sint.Z n) cs ts es = none`, and
+  their error arm keeps the gRPC error's description: read-only, `∃ m, descIs err m ∗ ⌜m ∉ kvRefusalDescs⌝`
+  (`txnRoErrDesc_of_grpcErrOut`, from srv6's `txnRoErrIs`); writing, `txnErrDesc t (opDepQ d) err` (no KV refusal's
+  description, or key-not-found's with, for a plain transaction, the update fired at a refused state;
+  `txnErrDesc_of_grpcErrOut`, as `putErrDesc`).
+- **Defect.** T3's refused arm (`txnRefusal t = some e`) hands the handler no update and no model premise, so the caller of a
+  refused transaction owed `txnInModel`/`kvDepPre` it cannot give; and the writing `Txn`'s error said nothing, so T3's
+  key-not-found arm could not be met in process.
+- **Change (vocabulary).** `client/v3/TxnRefusal.lean` (new): `txnReqOp`, `etcdMaxTxnOps := 128`, `txnRefusal` and
+  `txnDepthOk` as T3's text (post-s1.md), the nested-shape definitions (`txnNestOk`, ...) moved there from `KVServiceOn`
+  unchanged, and `txnAllCheck_refusal`: on a decoded request of `t` (`txnModelOf … = some t`) at `n = 128`, the handler's
+  check is `txnRefusal t` but for an extra value/lease-provided error of a put (`txnCheckRel`; `checkRel_desc`: such an
+  error's description is no KV refusal's).
+- **Decision.** Proof-internal, the approved S1 plan's P4 (kvscw lead's brief to srv8).

@@ -27,6 +27,7 @@ name no member, `etcdPutSpecV γ`, ...).
 module
 
 public import Proof.go_etcd_io.etcd.client.v3.InvKVConn
+public import Proof.go_etcd_io.etcd.client.v3.TxnRefusal
 public import Proof.go_etcd_io.etcd.client.v3.InvTxnBuilder
 public import Proof.go_etcd_io.etcd.cache.v3.InvEtcd
 public import Proof.go_etcd_io.etcd.cache.v3.InvEtcdTxn
