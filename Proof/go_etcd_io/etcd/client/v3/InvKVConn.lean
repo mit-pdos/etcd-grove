@@ -57,6 +57,7 @@ module
 
 public import Proof.go_etcd_io.etcd.cache.v3.InvEtcdTxnOwn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.Requests
+public import Proof.go_etcd_io.etcd.client.v3.TxnReqModelBase
 public import Proof.go_etcd_io.etcd.client.v3.ClientErr
 public import Perennial.Proof.context
 public import Proof.google_golang_org.grpc.InvGrpc
@@ -1675,21 +1676,25 @@ def pbDeleteRangeResponse : ProtoMsg GF where
 
 /-- **A `*pb.TxnRequest`** on the wire (the vertical slice's unit V2; a trusted wire model, as
 `pbPutRequest`'s): a request's model is the transaction model `t` the server reads; the sender's
-message is the owned struct whose slices hold, read-only, the comparisons and the operations' wire
-requests of `t` (`txnReqAt`: what the client's `txn.Commit` builds; since 2026-10-30 with nested
-transactions, `notes/txn-nested.md`); the decoded copy denotes the same transaction
+message is the owned struct (its own unknown fields nil) whose slices hold the comparisons and
+operations of `t` frozen as protobuf's messages, with no unknown fields at any level and the old model's
+content facts (`txnReqFrozenAt`: what the client's `txn.Commit` builds, frozen at birth, ledger "Txn
+requests frozen at birth"; since 2026-10-30 with nested transactions, `notes/txn-nested.md`), nested
+within protobuf-go's recursion limit; the decoded copy denotes the same transaction
 (`txn.txnRequestIs`: the txn package's model of the server's request) and is as protobuf decodes it
 (`txnWireOk`: each delete's `RangeEnd`, at every depth, `nil` or not empty, an empty `bytes` field
 being decoded as `nil`; fewer than `2 ^ 63` deletes per branch, at every depth, each at least a byte
-of the message). Its `wireLen` (`txnWireLen`) is claimed for messages whose nested levels have no
-unknown fields: only the outer struct's are pinned (`send`), the nested levels' are neither pinned
-nor counted (`ProtoMsg.wireLen`'s scope). -/
+of the message). Its `wireLen` (`txnWireLen`) bounds the encoding of every message `send` holds, each
+reference counted (`pbTxnRequest_send_U`, `txnReqSize_le_wire`). Until 2026-12-05 the sender's held
+plain read-only cells (`txnReqAt`) with the nested levels' unknown fields free: `recv` and the bound
+were false of such a message (F10, `notes/axiom-review/f10-sweep.md`, Go-side; ledger "S6T: the Txn
+request model's `send` frozen"). -/
 def pbTxnRequest : ProtoMsg GF where
   ty := etcdserverpb.TxnRequest.ty
   M := TxnModel
   tree := txnReqTree
-  send inp t := iprop(∃ req : etcdserverpb.TxnRequest, inp ↦ req ∗ txnReqAt req t ∗
-    ⌜req.unknownFields' = slice.nil⌝)
+  send inp t := iprop(∃ req : etcdserverpb.TxnRequest, inp ↦ req ∗ txnReqFrozenAt req t ∗
+    ⌜req.unknownFields' = slice.nil ∧ txnModelDepth t ≤ EtcdPb.pbRecursionLimit⌝)
   wireLen := txnWireLen
   recv r t := iprop(txn.txnRequestIs r t ∗ txnWireOk r t)
   recv_persistent _ _ := inferInstance

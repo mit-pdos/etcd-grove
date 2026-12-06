@@ -19914,6 +19914,62 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
 - **Decision.** Decided: OK, prove as posted (coordinator-E, #88 7450568060, 2026-12-06), with four conditions: `roundWitness.law` proved (never assumed); `Check`'s receipt bound discharged in the linking; fork thread tokens as `Threads.lean`; `stateOf ∘ dump = id` proved (W1, `stateOfA_dumpA`).
 - **Amendments in the proof** (H10, 2026-12-06, the reviewer's OK, #88 7451779258): `convDeposit` also holds `∃ τ, tokCall k.tok τ` (the server's read linearization point needs it); `opFits` (bbolt's length limits) folded into `opOk`. The latter closes a protocol gap: `reqsOk` admitted a request that makes the server panic (a key over `MaxKeySize`, whose `Put` fails), though the checker never sends one (`genOp_opOk`). Also a vocabulary fix the lead decided: `histOpen`'s halves of `h.clock`/`h.ops` are lent to the lock's holder (`histFields`, `RoundNames.lend`), since the stores to them are not atomic and `history.now`/`add` were unprovable.
 
+## 2026-12-05 — S6T: the Txn request model's `send` frozen (`txnReqFrozenAt`), in place (`pbTxnRequest`, registered by `pbTxnRequestT_reg`) (#81, helper s12u of grpc lead 12; plan `grpc/s12t/S6T-PLAN.md`; decided, coordinator-E #81 7448567953)
+
+- **Spec.** `pbTxnRequest.send` (`client/v3/InvKVConn.lean`, the old trusted Txn request model, registered by the
+  axiom `pbTxnRequestT_reg`, `PerTypeTxn.lean`, through `pbTxnRequestT := { pbTxnRequest with wireLen := txnWireLen }`).
+  `ty`, `M := TxnModel`, `tree := txnReqTree`, `wireLen := txnWireLen`, `recv r t := txn.txnRequestIs r t ∗
+  txnWireOk r t`, `blank`, `own` and the registration's text do not change; nor does `txnReqAt` (it stays the
+  client-side old view).
+- **Defect.** F10 (`notes/axiom-review/f10-sweep.md`): the old `send` held the nested comparisons and operations as
+  plain read-only cells (`txnReqAt`) with their unknown fields free (only the outer struct's pinned). Unknown records
+  override declared fields at decode, so `recv` was false of such a message (`TestUnknownKnownField`'s Txn cases,
+  `TestTxnEndToEnd`); and `wireLen` did not count them, while shared nested requests repeat their unknown bytes at each
+  reference, so `grpc.ClientConn.Invoke`'s premise `wireLen m < grpcMsgMax` admitted a message whose encoding grpc's
+  codec cannot allocate (`TestTxnSizeAmplifiedByUnknownFields`: `makeslice` panics; `notes/audit.md`, "false again").
+- **Evidence.** The only producer of this `send` is `kVClient.Txn`'s proof, through `pbTxnRequest_send_intro`, whose
+  statement already takes `txnReqFrozenAt req t`, the outer `unknownFields` nil and the depth (since "Txn requests
+  frozen at birth"); its one caller chain is `retryKVClient.Txn` ← `txn.Commit` (`txnReqFrozenAt_intro` from
+  `txnObjAt`). Under the new `send` every level's unknown fields are `[]` (`pbMsg _ q c.uf` at each frozen level and
+  `txnReqUfNil c`), and both `txnWireLen` and protobuf's `txnReqSize` count each reference, so `txnReqSize_le_wire`
+  bounds the encoding: `pbTxnRequest_send_U` (old `send` + `wireLen t < grpcMsgMax` ⊢ `pbTxnRequestU.send`) with the
+  proved `pbTxnRequestU_sendMarshals` gives `txnReqSize c ≤ wireLen t` of the content held. `recv` at `t` is then true
+  of the decode (the instance's `CodecOk`, `PbTxnRequestCodecOkLinked`; `txnReqToM c = t`).
+- **Change.**
+  - Before:
+    ```
+      send inp t := iprop(∃ req : etcdserverpb.TxnRequest, inp ↦ req ∗ txnReqAt req t ∗
+        ⌜req.unknownFields' = slice.nil⌝)
+    ```
+  - After:
+    ```
+      send inp t := iprop(∃ req : etcdserverpb.TxnRequest, inp ↦ req ∗ txnReqFrozenAt req t ∗
+        ⌜req.unknownFields' = slice.nil ∧ txnModelDepth t ≤ EtcdPb.pbRecursionLimit⌝)
+    ```
+  - `txnReqFrozenAt req t` (unchanged text, now in the registration's closure): `∃ (c : TxnReqC) (ps1 ps2 ps3 : List
+    Loc), req.Compare' ↦*□ ps1 ∗ ([∗list] q;x ∈ ps1;c.compare, cmpRoC q x) ∗ req.Success' ↦*□ ps2 ∗ reqOpsRoC ps2
+    c.success ∗ req.Failure' ↦*□ ps3 ∗ reqOpsRoC ps3 c.failure ∗ ⌜txnReqToM c = t ∧ txnReqUfNil c ∧ txnReqOkM c⌝`.
+  - Moves, texts and names unchanged (to break the cycle `TxnFrozen → TxnReqCodec → KVRequestCodec → PerTypeKVRest →
+    PerTypeTxn → PerTypeKV → InvKVConn`): into the new defs module `client/v3/TxnReqModelBase.lean`, `putReqToM`,
+    `rangeReqToM`, `delRangeReqToM` (from `KVRequestCodec`), `txnReqToM`/`reqOpToM`/`reqOpsToM`,
+    `txnReqOkM`/`reqOpOkM`/`reqOpsOkM`, `txnReqUfNil` (from `TxnReqCodec`), `txnReqFrozenAt` and its persistence
+    instance (from `TxnFrozen`); into the new defs module `client/v3/TxnFrozenView.lean`, the old-view lemmas
+    `cmpsRoC_comparesAt` … `txnReqFrozenAt_txnReqAt` (from `TxnIface`).
+  - Docstrings of `pbTxnRequest` and `ProtoMsg.wireLen` (trusted): the request's bound is proved of every message
+    `send` holds, per reference.
+  - Direction. In `grpcInvokerOk`'s pre (`Req.send inp m ∗ ⌜Req.wireLen m < grpcMsgMax⌝`) the stronger `send` makes
+    the registration **claim less**, and the size premise now has a proved meaning. In its post (the request given
+    back, `R ∗ Req.send inp m ∗ …`) it **claims more, in form**: the added parts are persistent (`roC`/`pbMsg` of cells
+    the old post already pinned `↦□` through `txnReqAt`) and pure facts of the same content; the only Go fact needed is
+    the old one, that grpc's `Invoke` (its codec: `proto.Size`, `MarshalAppend`) writes only size caches. Flagged for
+    the fresh review.
+  - Reach (`reach4m.py pbTxnRequest`, at the plan's base): one axiom, `pbTxnRequestT_reg`. The dist axioms read only
+    `txnReqWire` (`ty`/`M`/`tree`, unchanged); `grpc.Server.Serve` reads `recv`, unchanged. `etc/tcb-baseline.txt`
+    unchanged.
+- **Decision.** OK: coordinator-E, #81 7448567953 (the text, the move into `TxnReqModelBase.lean`, the review scope:
+  the sweep's Txn cases, `TestTxnEndToEnd`, `TestTxnSizeAmplifiedByUnknownFields`, random shared-DAG size controls,
+  the 10001-deep rejection). On landing, `notes/audit.md` marks `grpc.ClientConn.Invoke` (the size) fixed and
+  `pbTxnRequestT_reg` fixed in the F10 row.
 ## 2026-12-05 — D12r/D12kv: the Revoke, Put, DeleteRange, Range and Txn answers keep the reply's runtime cells (`pbMsg`, frozen key-values, frozen `ResponseOp`s) up to the handler (#81 S6R, helper s12i of grpc lead 12; decided, coordinator-E #81 7447266530, the plan `grpc/s12p/S6R-PLAN.md` §2.2-2.4)
 
 - **Spec.** Proved specs and the definitions they name, none named by a trusted statement: `EtcdServer.Put.spec`,
@@ -20053,6 +20109,150 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
 - **Evidence.** The Go program; `notes/bbolt-etcdapi-proof.md`, "W1".
 - **Change.** Add the 20 texts. No axiom, no trusted text.
 - **Decision.** Pending (coordinator-E).
+## 2026-12-05 — (a1) `authStore.CheckPassword.spec`: `ErrAuthNotEnabled` carries `enabledVerdict M false` (#84 part 2 follow-up (a))
+
+- **Spec:** `Spec/go_etcd_io/etcd/server/v3/auth/authStore__CheckPassword.lean`.
+- **Defect:** the post's error arm (`passwordChecked`'s, `auth/Reads.lean:73`) says nothing of `ErrAuthNotEnabled`, so the
+  member's specs drop "auth was off" and the auth-on `Authenticate` entry cannot carry it (refutation
+  `notes/axiom-review/p2-AO3.md` §1).
+- **Evidence:** `server/auth/store.go:365-367`: `ErrAuthNotEnabled` exactly when `!as.IsAuthEnabled()`.
+- **Change:** the post gains `∗ notEnabled M err` (new helper beside `passwordChecked`, `auth/Reads.lean`:
+  `□ (authErrOf .authNotEnabled err -∗ enabledVerdict M false)`); `passwordChecked` unchanged (its nil arm is in
+  `New_user_dist`'s statement). No premise added.
+- **Decision:** approved by coordinator-E, #84 7447546812 ((P): the plain verdict; supersedes the floored drafts of 7444878029).
+
+## 2026-12-05 — (a2) `EtcdServer.Authenticate.spec`: the success's password check, the error's verdict (#84 part 2 follow-up (a))
+
+- **Spec:** `Spec/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__Authenticate.lean`.
+- **Defect:** the success arm lacks `passwordChecked … nil` and the error arm any verdict, so a served `Authenticate` cannot
+  back `New_user_dist`'s post.
+- **Evidence:** `v3_server.go:837-888` (local checkout): `CheckPassword` before the proposal, its error and `raftRequest`'s
+  returned as they are; `ErrAuthNotEnabled` only from `CheckPassword` or the apply's `authStore.Authenticate`.
+- **Change:** success `∗ ∃ rev, auth.passwordChecked (.on γa) name rev GoInterface.nil`; error `∗ auth.notEnabled (.on γa)
+  err`. From (a1), (a5), (a6).
+- **Decision:** approved by coordinator-E, #84 7447546812 ((P): the plain verdict; supersedes the floored drafts of 7444878029).
+
+## 2026-12-05 — (a3) the auth-on `Authenticate` contract and entry, in the metadata form (#84 part 2 follow-up (a))
+
+- **Spec:** `client/v3/AuthnSpec.lean`'s `etcdAuthenticateSpecW` → `etcdAuthenticateSpecWMd`; `dist/SvcOnDefs.lean`'s
+  `etcdAuthenticateSpecV Γ mid`; `S2Interim.lean`'s `Authenticate` arm (interim (b)'s `etcdSvcRest` → the entry).
+- **Defect:** interim (b) left the name undefined; the refuted entry allowed every error with no content.
+- **Evidence:** `v3rpc/util.go:88,98` (`togRPCError` → `rpctypes.ErrGRPCAuthNotEnabled`, `rpctypes/error.go:72`);
+  `client/v3/client.go:299` (`getToken` turns it into a success).
+- **Change:** success with `passwordChecked … nil`; the description `authNotEnabledDesc` only under
+  `enabledVerdict (.on γa) false`; other descriptions free. `New_user_dist` unchanged (a new `_D`).
+- **Decision:** approved by coordinator-E, #84 7447546812 ((P): the plain verdict; supersedes the floored drafts of 7444878029).
+
+## 2026-12-05 — (a4) `auth.authenticated`'s error arm: `ErrAuthNotEnabled` with the latest state disabled (#84 part 2 follow-up (a))
+
+- **Spec:** `Proof/go_etcd_io/etcd/server/v3/auth/InvAuth.lean:2971` (`authStore.Authenticate.spec`'s post).
+- **Defect:** the error arm is `⌜err ≠ nil ∧ resp = null⌝` only; the apply path's `ErrAuthNotEnabled` carries no verdict.
+- **Evidence:** `server/auth/store.go:337-340`.
+- **Change:** the error arm `∗ □ (authErrOf .authNotEnabled err -∗ ⌜∃ sta, histLast M hs sta ∧ sta.enabled = false⌝)`.
+  **Revised 2026-12-06:** `∗ auth.notEnabled M err` (`auth/Reads.lean`, (a1)'s helper: `□ (authErrOf .authNotEnabled err -∗
+  enabledVerdict M false)`). The `histLast` form needs the flag tied to `hs`, which `wp_core` does not have (the flag is in
+  its frame); the plain verdict is what (a5)'s approved (P) text needs, from the `IsAuthEnabled` read the proof makes.
+  **Correction:** the earlier claim that the other errors (the token provider's among them) are "distinct variables" was
+  wrong under the contract as it was: `tokenProviderOkA` let `assign` return `ErrAuthNotEnabled`. (a4) is provable only
+  with (iii), which narrows that contract.
+- **Decision:** approved by coordinator-E, #84 7447546812 ((P): the plain verdict; supersedes the floored drafts of 7444878029). (The N3 lead's yes to this worker: 7444875799.) The revised form approved by coordinator-E, #84 7449032889 (land with or after (iii)).
+
+## 2026-12-05 — (a5) `apply.authnOut`'s error arm and the proposer's verdict (#84 part 2 follow-up (a))
+
+- **Spec:** `etcdserver/apply/AuthStepsX.lean:1450` (`authnOut`); `etcdserver/ReqOn.lean` (the `authenticate` tie, in
+  `adminTieM`'s shape, carried by `appliedErrM`).
+- **Defect:** `raftRequest`'s `appliedErrM` arm has no tie for an `Authenticate` refused at apply.
+- **Evidence:** `apply/backend.go:157-161`; `v3_server.go:1019-1021` (`result.Err` returned).
+- **Change:** `authnOut`'s error arm gains the plain verdict `enabledVerdict (.on γa) false` (from the apply's authority
+  fragment of its latest state, no ordering); the tie in `appliedErrM` gives it to the proposer. Exact text:
+  `notes/p2-authn.md` §3 (a5).
+- **Decision:** approved by coordinator-E, #84 7447546812 ((P): the plain verdict; supersedes the floored drafts of 7444878029).
+
+## 2026-12-05 — (a6) `raftRequest.spec`'s `srvMaybeDeposited` arm: not `ErrAuthNotEnabled` (#84 part 2 follow-up (a))
+
+- **Spec:** `Spec/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__raftRequest.lean`, and
+  `EtcdServer__processInternalRaftRequestOnce.lean`'s same arm.
+- **Defect:** the arm says nothing of `err`, so (a2) cannot exclude an `ErrAuthNotEnabled` with no verdict there.
+- **Evidence:** `v3_server.go:1059-` (its returns: `ErrTooManyRequests`, `AuthInfoFromCtx`'s (skipped for `Authenticate`),
+  marshal, `ErrRequestTooLarge`, `Propose`, the context's, `ErrStopped`); `ErrAuthNotEnabled` only at `store.go:339,367`.
+- **Change:** `srvMaybeDeposited ρ rq` → `srvMaybeDeposited ρ rq ∗ (auth.authErrOf .authNotEnabled err -∗ False)`.
+- **Decision:** approved by coordinator-E, #84 7447546812 ((P): the plain verdict; supersedes the floored drafts of 7444878029).
+
+## 2026-12-05 — (a7) `raftRequest.spec`: the entry after a committed prefix the caller held (#84 part 2 follow-up (a); NOT TAKEN)
+
+- Drafted for the floored verdict (`notes/p2-authn.md`, superseded section). **Not taken, see #84 7447546812**: (P), the
+  plain verdict, needs no ordering; a floor goes in later, as a strengthening, if a client ever holds `n > 0`.
+
+## 2026-12-06 — (W) `togRPCError`'s table and the auth wrapper: `authNotEnabledDesc` only at `ErrAuthNotEnabled` (#84 part 2, (A))
+
+- **Spec:** `v3rpc/Base.lean`'s `grpcErrMapOk` (a third key `ka`), `grpcErrMap`; `InvKV.lean`'s `grpcErrOut` (vocabulary of
+  `Spec/…/api/v3rpc/togRPCError.lean`); `ctxErrDescs`; `Spec/…/api/v3rpc/AuthServer__Authenticate.lean` (a message
+  property `Pm`, post `authWrapOutP Pm Q`).
+- **Defect:** the wrapper's post keeps no relation between the gRPC status and the server's error (`togRPCError_plain`,
+  `P := True`); (a3)'s `authNotEnabledDesc` clause cannot be proved.
+- **Evidence:** `v3rpc/util.go:39-108` (one map entry with `rpctypes.ErrGRPCAuthNotEnabled`, `:88`); `rpctypes/error.go:72`.
+- **Change:** notes/p2-authn.md §6 (W1)-(W3), exact before/after.
+- **Decision:** approved by coordinator-E, #84 7448598929 (W1-W3, (ii), (iii) now; (iii) on condition of the `nomention tokenProviderOk` polarity record, notes/p2-authn.md).
+- **As built (2026-12-06; coordinator-E #84 7450086293: "the deviations are all fine"):**
+  - (W1) is a separate predicate `grpcErrMapAuthOk M kf kc ka` beside `grpcErrMapOk`, not a third key inside it. A
+    description fact is not unique, so the auth clause repeats the two read-error clauses. `grpcErrMap`/`grpcErrOut`
+    carry `ka`; `etc/gen-init.py` proves the clause per map entry.
+  - (W3) `AuthServer.Authenticate.spec`'s premise also gives the caller `srvErrIs e0`, which is easier to meet; the
+    table lemma `authNotEnabled_of_grpcErrOut` moves to (S2), since its pass-through case needs `authnErrIs`.
+  - `nomention` record (notes/p2-authn.md §7): `AuthInfoFromTLS`, `leaseTimeToLive`, `rangeStream`,
+    `NewPeerHandler_dist` and `Serve_dist` reach the changed contracts in preconditions only, so each claims less; no new
+    review (7450086293).
+
+## 2026-12-06 — (S) `processInternalRaftRequestOnce`, `raftRequest`, `EtcdServer.Authenticate`: which error (#84 part 2, (A))
+
+- **Spec:** `Spec/…/etcdserver/EtcdServer__processInternalRaftRequestOnce.lean`, `EtcdServer__raftRequest.lean` (error arm:
+  the (ii) lead's `propFailIs` on `i84ii-errmap`, `InvProposer.lean:566`, plus the message facts; no new `propErrIs`);
+  `EtcdServer__Authenticate.lean` ((a2)'s error arm `∗ authnErrIs err`).
+- **Defect:** the error arms keep only `applyErrIs` (some message), so no caller can tell the fallback's description.
+- **Evidence:** `v3_server.go` `processInternalRaftRequestOnce`'s returns; `Authenticate` (`v3_server.go:837-888`).
+- **Change:** notes/p2-authn.md §6 (S1), (S2). Waits until `i84ii-errmap` and the kvscw `marshalErrMsg` are on `lean`
+  (coordinator, 2026-12-06: option (a)).
+- **Decision:** pending coordinator-E.
+
+## 2026-12-06 — (i) protobuf marshal's message: the kvscw lead's `proto.MarshalIRR.spec`, a named law until it lands (#84 part 2, (A))
+
+- **Spec:** none edited here. `processInternalRaftRequestOnce.wp_proof` takes `marshalErrMsgL.law` (the kvscw lead's
+  error arm, #84 7447481106, 7447499653, `MarshalIRR.lean:112,121,162` on `kvscw-proof/2026-12-05`).
+- **Defect:** on `lean`, `MarshalIRR`'s error arm is `applyErrIs err` only.
+- **Change:** notes/p2-authn.md §6 (i). **Open:** the law has no proof on this branch before kvscw lands (§6 (i),
+  options (a)-(c)). Chosen: (a), wait for it on `lean`; no law here (coordinator, 2026-12-06).
+- **Decision:** pending coordinator-E.
+
+## 2026-12-06 — (ii) raft's `ErrStopped`/`ErrProposalDropped` messages: an API law (#84 part 2, (A))
+
+- **Spec:** `Spec/go_etcd_io/raft/v3/Api.lean`: new `raft.errVarMsgs` (a theorem from `isInitialized`, `Base.lean:278-279`).
+- **Defect:** raft's API exports the errors' identities (`ApiCtx.lean:35,107`) but not their messages.
+- **Evidence:** raft `raft.go` `ErrStopped = errors.New("raft: stopped")`, `node.go`
+  `ErrProposalDropped = errors.New("raft proposal dropped")`.
+- **Change:** notes/p2-authn.md §6 (ii).
+- **Decision:** approved by coordinator-E, #84 7448598929 (W1-W3, (ii), (iii) now; (iii) on condition of the `nomention tokenProviderOk` polarity record, notes/p2-authn.md).
+
+## 2026-12-06 — (iii) the token contract's `assign` error: not `ErrAuthNotEnabled` (#84 part 2, (A))
+
+- **Spec:** `auth/InvAuth.lean:776-823`, `tokenProviderOkA`/`tokenProviderOk` (a definition; met by the proved simple and
+  nop providers; no axiom).
+- **Defect:** the error clause `∃ e : AuthErr, authErrOf e err` allows `ErrAuthNotEnabled`, which (a4) must exclude.
+- **Evidence:** `simple_token.go:215-226` (no such error); `store.go:339,367` (its only sources).
+- **Change:** `∃ e : AuthErr, ⌜e ≠ .authNotEnabled⌝ ∗ authErrOf e err` (notes/p2-authn.md §6 (iii)).
+- **Decision:** approved by coordinator-E, #84 7448598929 (W1-W3, (ii), (iii) now; (iii) on condition of the `nomention tokenProviderOk` polarity record, notes/p2-authn.md).
+
+## 2026-12-06 — (a1)/(a2) consequence: `authnStoreOk` and `srvAuthStoreOn` take the store's mode (#84 part 2)
+
+- **Spec:** `etcdserver/AuthnStore.lean`'s `authnStoreOk M st RD` and `etcdserver/AuthSrv.lean`'s `srvAuthStoreOn s M RD`.
+  These are the vocabulary of `Spec/…/etcdserver/EtcdServer__Authenticate.lean`, `NewServer*.lean` and the dist
+  `NewServerDist*.lean`, where every use is `E.authMode E.RD`.
+- **Defect:** the server's view of the store's `CheckPassword` kept only `RD ∗ applyErrIs err`, so (a1)'s
+  `passwordChecked`/`notEnabled` could not reach (a2).
+- **Change:** `CheckPassword`'s post in `authnStoreOk` gains `∗ auth.passwordChecked M name rev err ∗ auth.notEnabled M err`.
+  It is proved (`authnStoreOk_of_authInv`, from (a1)), and no axiom states either predicate.
+- **Decision:** follows (a1)/(a2) (approved, #84 7447546812); approved by coordinator-E, #84 7449032889, on condition that
+  `nomention authnStoreOk` and `nomention srvAuthStoreOn` hold at the head (no axiom's statement reaches either; else back
+  to coordinator-E before landing).
 ## 2026-12-05 — The Watch request model's `send` pins the unknown fields to `[]` at every level (`v3rpc.watchReqSend`, `v3rpc.createReqSend`) (#81, grpc lead 12; decided, coordinator-E #81 7446942333)
 
 - **Spec.** `v3rpc.watchReqSend` and `v3rpc.createReqSend` (`v3rpc/InvWatchStream.lean`, the old trusted Watch request

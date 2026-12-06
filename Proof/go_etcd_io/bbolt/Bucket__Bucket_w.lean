@@ -11,7 +11,7 @@ miss for the code, which then opens over it; batch 37: `bktClean`'s last clause,
 -/
 module
 
-public import Proof.go_etcd_io.bbolt.Bucket__Cursor_i
+public import Proof.go_etcd_io.bbolt.Bucket__Cursor_iSpec
 public import Spec.go_etcd_io.bbolt.Cursor__seek_w
 public import Spec.go_etcd_io.bbolt.Bucket__openBucket_w
 public import Perennial.Spec.bytes.Equal

@@ -390,7 +390,7 @@ theorem tokenSimple_assign (p : Loc) (γt γf : GName) (γa : AuthNames) (hγt :
         (Val #ctx)) (Val #user)) (Val #rev))
     {{ (t : GoString) (err : GoInterface), RET (PairV #t #err);
         (⌜err = GoInterface.nil⌝ ∗ tokOk (.on γa) t user) ∨
-            (⌜err ≠ GoInterface.nil⌝ ∗ ∃ e : AuthErr, authErrOf e err) }} := by
+            (⌜err ≠ GoInterface.nil⌝ ∗ ∃ e : AuthErr, ⌜e ≠ .authNotEnabled⌝ ∗ authErrOf e err) }} := by
   wp_start as ⟨#Hok, Hctx⟩
   iunfold authnCtx at Hctx
   icases Hctx with ⟨%ci, %idx, %pre, %Hci, #HVi, #HVp, Hfr, %Hpre⟩

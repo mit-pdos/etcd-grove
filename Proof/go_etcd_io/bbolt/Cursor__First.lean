@@ -46,29 +46,29 @@ theorem Cursor.First.wp_reader [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
   wp_start as ⟨Ht, Hc⟩
   unfold boltTx boltCur
   icases rdCur_open _ _ tx c q T es pos hro $$ [Ht Hc] with
-    ⟨%K, %v, %r, %b, %stk, %els, %bv, %ibp, %pp, Hk, #Hb, Hc, Hs, Hcap, #Hreg, #Hvo, %Hf, Hcl⟩
+    ⟨%K, %v, %r, %b, %stk, %els, %bv, %ibp, %pp, %qk, %dq, Hk, Hb, Hc, Hs, Hcap, #Hreg, #Hvo, %Hf,
+      Hcl⟩
   · iframe
   obtain ⟨-, hfacts, -⟩ := Hf
-  ihave #Hpkg := (rdTxK_pkgInit _ tx .loan q T v) $$ Hk
+  ihave #Hpkg := (rdTxK_pkgInit _ tx .loan qk T v) $$ Hk
   ihave #Hcom : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt.internal.common $$ []
   · iPkgInit
-  icases rdTxK_flags_acc K tx .loan q T v $$ Hk with ⟨%mg, -, Hmg, Hdb, Hw, -, %Hdbn, Hkcl⟩
-  unfold rBktP
-  icases Hb with ⟨#HIB, #Htx, #Hbks, #Hpage, #Hroot, #Hnodes, #Hhdr, #Hil⟩
+  icases rdTxK_flags_acc K tx .loan qk T v $$ Hk with ⟨%mg, -, Hmg, Hdb, Hw, -, %Hdbn, Hkcl⟩
+  iunfold rBktP at Hb
+  icases Hb with ⟨HIB, Htx, Hbks, Hpage, Hroot, Hnodes, #Hhdr, Hil⟩
   wp_auto
   rw [decide_eq_false Hdbn]
   simp only [Bool.not_false]
   wp_apply hA
   try wp_auto
   ihave Hk := Hkcl $$ Hmg Hdb Hw
-  wp_apply hfirst K tx .loan q T v b DFrac.discard bv ibp pp c stk els hfacts.2.1
-    $$ [Hk Hc Hs Hcap] as %k %vl %fl ⟨%stk', %els', %vl', Hk, -, Hc, Hs, Hcap, Hcur, %Hvl⟩
-  · iframe; unfold rBktP; iframe #
-  icases rCurKV_pub γ tx r v bv pp els' 0 k vl' fl es hfacts $$ [Hcur] with ⟨#Hca, %Hfp⟩
+  ihave Hb : rBktP (GF := GF) v tx b dq bv ibp pp $$ [HIB Htx Hbks Hpage Hroot Hnodes Hil]
+  · unfold rBktP; iframe; iframe #
+  wp_apply hfirst K tx .loan qk T v b dq bv ibp pp c stk els hfacts.2.1
+    $$ [Hk Hb Hc Hs Hcap] as %k %vl %fl ⟨%stk', %els', %vl', Hk, Hb, Hc, Hs, Hcap, Hcur, %Hvl⟩
+  · iframe
+  icases rCurKV_pub γ tx r v bv pp els' 0 k vl' fl es hfacts $$ [Hcur] with ⟨#Hca, %hp⟩
   · iframe #; iexact Hcur
-  obtain ⟨hfl, hp⟩ := Hfp
-  have hvl := Hvl hfl
-  subst hvl
   have hcp : rCurPos v bv pp els' (some 0) := by
     rcases hp with h | ⟨hl, i, hi⟩
     · exact Or.inl ⟨1, h, fun h => by omega⟩
@@ -76,15 +76,27 @@ theorem Cursor.First.wp_reader [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
       · subst h; exact Or.inl ⟨0, hi, fun _ => by omega⟩
       · omega
   try wp_auto
-  rw [decide_eq_true hfl]
-  simp only [Bool.not_true]
-  wp_auto
-  iapply HΦ
-  ihave Hfin := Hcl $$ Hk Hc Hs Hcap
-  ihave Hfin := Hfin $$ []
-  · ipureintro; exact hcp
-  icases Hfin with ⟨Ht, Hc⟩
-  iframe; iframe #
+  by_cases hfl : fl &&& W32 1 = W32 0
+  · have hvl := Hvl hfl
+    subst hvl
+    rw [if_pos hfl, decide_eq_true hfl]
+    simp only [Bool.not_true]
+    wp_auto
+    iapply HΦ
+    ihave Hfin := Hcl $$ Hk Hb Hc Hs Hcap
+    ihave Hfin := Hfin $$ []
+    · ipureintro; exact hcp
+    icases Hfin with ⟨Ht, Hc⟩
+    iframe; iframe #
+  · rw [if_neg hfl, decide_eq_false hfl]
+    simp only [Bool.not_false]
+    wp_auto
+    iapply HΦ
+    ihave Hfin := Hcl $$ Hk Hb Hc Hs Hcap
+    ihave Hfin := Hfin $$ []
+    · ipureintro; exact hcp
+    icases Hfin with ⟨Ht, Hc⟩
+    iframe; iframe #
 
 /-- **A writer's `First`** (U6z): `Read/PubWFirst`'s, over `first_w`; `gensOK`'s third clause by
 `gensOK_handle_bktLoc` (the cursor's writer facts are `wtxFrac`'s). -/

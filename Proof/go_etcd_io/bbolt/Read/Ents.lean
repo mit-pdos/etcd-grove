@@ -126,6 +126,63 @@ theorem sorted_ext : ∀ (l1 l2 : List BoltEnt), esSorted l1 → esSorted l2 →
       · exact he'
 
 
+/-- A list of entries with distinct keys, sorted as `bktEnts` sorts, is strictly sorted. -/
+theorem mergeSort_esSorted (L : List BoltEnt) (hn0 : (L.map Prod.fst).Nodup) :
+    esSorted (L.mergeSort (fun a b => !decide (go.GoStringLt b.1 a.1))) := by
+  unfold esSorted
+  have hn : ((L.mergeSort (fun a b => !decide (go.GoStringLt b.1 a.1))).map Prod.fst).Nodup :=
+    (((List.mergeSort_perm L _).map Prod.fst).nodup_iff).2 hn0
+  have hle : (L.mergeSort (fun a b => !decide (go.GoStringLt b.1 a.1))).Pairwise
+      (fun a b => (!decide (go.GoStringLt b.1 a.1)) = true) := by
+    apply List.pairwise_mergeSort
+    · intro a b c h1 h2
+      simp only [Bool.not_eq_eq_eq_not, Bool.not_true, decide_eq_false_iff_not] at *
+      intro h3
+      rcases Classical.em (go.GoStringLt b.1 a.1) with h | h
+      · exact h1 h
+      · rcases Classical.em (go.GoStringLt c.1 b.1) with h' | h'
+        · exact h2 h'
+        · have e1 := Classical.byContradiction fun hne : ¬ (a.1 = b.1 ∨ go.GoStringLt a.1 b.1) => by
+            exact hne (by
+              rcases Classical.em (go.GoStringLt a.1 b.1) with h4 | h4
+              · exact Or.inr h4
+              · exact Or.inl (go.goStringLt_eq_of_not_lt h4 h))
+          rcases e1 with e1 | e1
+          · rw [e1] at h3; exact h2 h3
+          · exact h2 (go.goStringLt_trans h3 e1)
+    · intro a b
+      simp only [Bool.not_eq_eq_eq_not, Bool.not_true, decide_eq_false_iff_not, Bool.or_eq_true]
+      rcases Classical.em (go.GoStringLt b.1 a.1) with h | h
+      · right; exact go.goStringLt_asymm h
+      · left; exact h
+  rw [List.Nodup, List.pairwise_map] at hn
+  refine (hle.and hn).imp (fun ⟨h1, h2⟩ => ?_)
+  simp only [Bool.not_eq_eq_eq_not, Bool.not_true, decide_eq_false_iff_not] at h1
+  rcases Classical.em (go.GoStringLt _ _) with h | h
+  · exact h
+  · exact absurd (go.goStringLt_eq_of_not_lt h h1) h2
+
+/-- `rootCurEnts` is strictly sorted. -/
+theorem rootCurEnts_sorted (D : Data) : esSorted (rootCurEnts D) := by
+  unfold rootCurEnts
+  apply mergeSort_esSorted
+  rw [List.map_map]
+  exact GMap.toList_keys_nodup D
+
+/-- The members of `rootCurEnts D`: each bucket name of `D`, with the empty value. -/
+theorem mem_rootCurEnts (D : Data) (e : BoltEnt) :
+    e ∈ rootCurEnts D ↔ e.2 = [] ∧ ∃ m, D !! e.1 = some m := by
+  unfold rootCurEnts
+  rw [(List.mergeSort_perm _ _).mem_iff, List.mem_map]
+  constructor
+  · rintro ⟨⟨k, m⟩, hm, rfl⟩
+    exact ⟨rfl, m, (GMap.mem_toList D k m).1 hm⟩
+  · rintro ⟨h2, m, hm⟩
+    refine ⟨(e.1, m), (GMap.mem_toList D e.1 m).2 hm, ?_⟩
+    obtain ⟨e1, e2⟩ := e
+    simp only at h2 ⊢
+    rw [h2]
+
 end ents
 
 end Ents
