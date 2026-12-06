@@ -137,3 +137,63 @@ axioms are tracked in `etc/tcb-collections/lease-timing.txt` from the first Lean
   deferred item), the dynamic-mode `win_know` (doom-style witnesses, `rqRecOk_confirm_dyn`) is a named
   gap to close. S5a's plan (`notes/lease-timing-s5a.md`) is OK'd as design (C); its gates add
   `etc/gen-link.py --check` for raft's and RaftTla's Links.
+
+## 8. Re-plan without raft changes: log epochs (2026-12-06, after Upamanyu's ruling, #90 7461385912/7461396759)
+
+S5a is on hold (no edit to `Protocol/` was kept; the stopped attempt's diff is not on the branch). The
+argument is restated over the committed log, with epochs, not leaders. An epoch is the term `T` of the
+committed empty entry `e_T` whose apply ran a `Promote` (`leaseTerm`).
+
+**Windows 2 and 3 (renewal, TimeToLive): the chain.** A renewal on member A in epoch T is acknowledged
+after `confirmLeadership(T)`. Its links:
+
+1. Client `t0` → the renewal's reading `r` on A: the request carries `logLb` (§3).
+2. Before calling `LinearizableReadNotify`, A records `(T, logLb (r+1))` in the lease's own invariant, and
+   takes a persistent snapshot of the promotion records that exist then. Each promotion record of an
+   epoch `T′` carries `isCommittedLogLb l` with `e_T′ ∈ l`: the promoter applied `e_T′`, so it holds
+   the committed entries' bound.
+3. **No exact snapshot at the read point is needed.** `LinearizableReadNotify` takes
+   `committedAtLeast γr c`, whose second disjunct is any committed raft log at least `c` long held by
+   the caller (InvRequest.lean:2138), and returns `readIndexOk γr c`, i.e. applied ≥ `c`. So every
+   promotion record of a later epoch that existed before the call is applied when it returns. That is
+   exported linearizability.
+4. **The check, a fork tweak:** after the wait, fail if an entry of term above T was applied. Today the
+   check reads `raftStatus`, whose spec says nothing. The exact diff: keep the largest applied term in
+   `applyEntries` (`s.appliedMaxTerm`, set beside `s.setTerm`, **before** `setAppliedIndex`, so the
+   applied ghost never runs ahead of it), and in `confirmLeadership` replace the `raftStatus` test by
+   `if s.appliedMaxTerm.Load() > term { return lease.ErrNotPrimary }`. A maximum, not `s.Term()`, so
+   the check needs no law that terms are monotone along the committed log (raft exports none:
+   `isCommittedLogLb` has `mono`/`agree`/`nil`).
+5. So no later epoch's promotion record existed before the call. Every later promotion is created after
+   A's record, sees it, and records `logLb (r+1)`. Its reading `p > r`, which is `drift_chain`'s link.
+
+**The gap: two members in one epoch.** coordinator-E's re-promotion case (7460809385) is exactly this.
+Member B, already leader of `T2 > T`, applies `e_T` late with `isLeader()` true, so it `Promote`s with
+`leaseTerm = T`, while T's leader X has `leaseTerm = T` too.
+- A renewal on B in epoch T must fail. Otherwise X's lessor (epoch T) can expire the lease and its
+  revoke applies in epoch T, against a claim anchored on B.
+- In Go it does fail: B's ReadIndex, as leader of `T2`, waits for `T2`'s first entry to commit
+  (`committedEntryInCurrentTerm`, proved inside raft), so after the wait B has applied an entry of term
+  `T2 > T`.
+- The proof cannot get this from the committed log alone. What is exported (`readStateOk`: a committed
+  log as long as the one at the request) says nothing about B's own term. With the `raftStatus` check,
+  the same gap appears as `Status`'s missing meaning.
+- **The smallest raft-side fact** that closes it: an exported, proved law of the read API, with no
+  `Protocol/` ghost change. A `ReadState` served for a request made while the node's last `Ready` had
+  reported `SoftState{Lead: self}` in term T2 covers an entry of term ≥ T2. It is stated over
+  `softStateIs` and the read context, proved from `committedEntryInCurrentTerm` and the read records.
+- **Or a server change instead:** `Promote` only at the apply of this member's own first entry of its
+  leader term (recorded when its `Ready` reports leadership). The proof then needs "one leader per
+  term" from raft, which is the same kind of fact.
+
+**Window 1 (revoke by expiry), without termed proposals.**
+- A `MsgProp` with a term set needs `node.Step`'s premise widened, and its no-forwarding argument needs
+  "this member was leader of T", which is a raft change.
+- **Log-only alternative:** the revoke entry carries its proposer's epoch, and apply ignores a revoke
+  whose epoch is not the log's epoch at that point (the term of the last applied empty entry; every
+  member computes the same). A forwarded revoke lands after `e_T′` and is ignored; one that applies
+  precedes every later `Promote`.
+- The cost is a field in `InternalRaftRequest` (internal log format; old members ignore it, so a mixed
+  cluster could diverge during a rolling upgrade).
+- It has the same gap as above: a revoke decided by B in epoch T is ignored only if it lands after
+  `e_T2`, which holds because B is leader of T2, the same raft fact.
