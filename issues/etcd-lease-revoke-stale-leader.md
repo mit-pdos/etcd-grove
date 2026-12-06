@@ -2,8 +2,13 @@
 upstream: known
 checked: 2026-12-06
 links:
-  - etcd-io/etcd#15247 issue closed: this bug's first form (a stuck leader revokes every lease); closed by the fix below, which narrows the window this file reproduces
-  - etcd-io/etcd#16822 pr merged: the fix, `ensureLeadership` before revoking expired leases (backports #17425, #17465)
+  - etcd-io/etcd#22714 issue open: the same remnant, reported upstream with a different trigger (a partitioned leader, and revocations queued behind the `maxPendingRevokes` semaphore, proposed after it became a follower and forwarded)
+  - etcd-io/etcd#22850 pr open: related, confirms leadership with the cluster before revoking expired leases
+  - etcd-io/etcd#22730 pr open: related, skips expiry revokes proposed by a deposed leader
+  - etcd-io/etcd#15247 issue closed: this bug's first form (a stuck leader revokes every lease)
+  - etcd-io/etcd#16822 pr merged: added `ensureLeadership`, a linearizable-read leadership check, before revoking expired leases (backports #17425, #17465)
+  - etcd-io/etcd#18428 pr merged: added `ensureLeadership`'s `isActive` shortcut (no read while the raft loop ticks), for #18069's CPU cost, which reopened this class
+  - etcd-io/etcd#18069 issue closed: related, the leader's CPU cost that #18428 addressed
   - etcd-io/etcd#16285 pr closed: not merged, disabling proposal forwarding for lease revocations
   - etcd-io/raft#73 issue open: related, a message-level way to disable proposal forwarding
 blocks-proof: yes
@@ -21,13 +26,15 @@ granted runs out. The client never talks to the stalled member.
 **Expected:** a lease that the current leader renewed a second ago should not be revoked before
 its TTL runs out, as `LeaseKeepAliveResponse.TTL` is "the new time-to-live for the lease"
 ([`rpc.proto`](https://github.com/etcd-io/etcd/blob/ba12fade988899cbf8e708feb38d23b0954f4587/api/etcdserverpb/rpc.proto#L940))
-and etcd-io/etcd#16822 meant to stop old leaders from revoking leases.
+and etcd-io/etcd#16822 meant to stop old leaders from revoking leases. Reported upstream as
+etcd-io/etcd#22714, with a different trigger (a partition, and revocations queued behind the
+`maxPendingRevokes` semaphore).
 
 **Impact:** any cluster of three or more members using leases (locks, elections, Kubernetes'
 leases and events) whose leader pauses for longer than a lease's TTL, with the default
 configuration. Every lease that expired on the old leader's clock during the pause is revoked,
-whatever the new leader and the client did. The releases with etcd-io/etcd#16822 or its
-backports, and main.
+whatever the new leader and the client did. The releases with etcd-io/etcd#18428 (`isActive`),
+and main.
 
 **Reproduction:** `TestLeaseRevokedByStaleLeaderAfterRenewal` in
 [`issues/etcd-lease-revoke-stale-leader/lease_revoke_stale_leader_test.go`](etcd-lease-revoke-stale-leader/lease_revoke_stale_leader_test.go),
@@ -61,7 +68,9 @@ That function checks
 once, which returns true without asking anyone whenever the raft loop ticked in the last three
 ticks
 ([`isActive`](https://github.com/etcd-io/etcd/blob/ba12fade988899cbf8e708feb38d23b0954f4587/server/etcdserver/server.go#L904-L909)):
-after a pause the loop ticks again at once, so the check passes (as the reproduction shows). The `LeaseRevoke` proposals then go through
+after a pause the loop ticks again at once, so the check passes (as the reproduction shows).
+etcd-io/etcd#16822 made this check a linearizable read; etcd-io/etcd#18428 added the `isActive`
+shortcut, for etcd-io/etcd#18069's CPU cost, which reopened the window. The `LeaseRevoke` proposals then go through
 `raftRequest`, and by then the member is a follower: raft forwards them to the new leader, which
 commits them like any client revoke. A revocation the old leader appends while it still leads
 is lost, but holds one of the `maxPendingRevokes` (16) slots until it times out, and the
@@ -75,9 +84,11 @@ the clock assumption alone (no synchrony). No fork fix yet; the proof needs one 
 
 ## Fix
 
-Candidate fix in the etcd-grove fork, not upstream: branch `lease-fix/2026-12-06` of upamanyus/etcd, `ddf6873d5b3a3147f57c41d335b9a6c0fe0dbea8` on the fork pin `a86c6b48653c1cf564f9a9fd4d58735bbbc34494` (one change for the three stale-leader lease windows: `etcd-lease-revoke-stale-leader.md`, `etcd-lease-renew-stale-leader.md`, `etcd-lease-timetolive-stale-leader-not-found.md`). With it the three reproductions pass in every run (5 or 6 runs each), and the lease unit, integration and e2e tests pass. No wire format change.
+Candidate fix in the etcd-grove fork, not upstream: branch `lease-fix2/2026-12-06` of upamanyus/etcd, `102a12b5d8d9254e9b6a024a56790e6e87203e1a` on the fork pin `a86c6b48653c1cf564f9a9fd4d58735bbbc34494` (one change for the three stale-leader lease windows: `etcd-lease-revoke-stale-leader.md`, `etcd-lease-renew-stale-leader.md`, `etcd-lease-timetolive-stale-leader-not-found.md`; it supersedes `lease-fix/2026-12-06`). With it the three reproductions pass in every run, and the lease unit, integration and e2e tests pass.
 
-The fix: an expiry revocation is proposed by `Node.Step` with the raft term of the lessor's last promotion (`proposeInTerm`, `revokeExpiredLease` in `server/etcdserver/server.go`). Raft appends it only while this member is still the leader of that term: it ignores a proposal of a lower term, and a follower or candidate of that term, as after a CheckQuorum step-down, knows no leader of it and drops the proposal instead of forwarding it. So a revocation decided by a stale leader is dropped, and one that commits does so before the next leader's first entry, hence before that leader's `Promote` and before any renewal it acknowledges (ordered through the raft log). `lessor.Renew` also re-checks expiry under the lessor's lock, so a lease that the revoke loop saw expired is not renewed after it in the same term. This is #16285's and etcd-io/raft#73's direction (no forwarding of expiry revokes), done per proposal with the existing `Step` API. The wire alternative, a term field in `LeaseRevokeRequest` checked against the entry's term at apply, needs a proto change.
+The design: the lessor's primacy is decided by the log. A member that becomes the raft leader proposes a `LeasePrimary` entry naming itself (a claim, identified by its log index; a new `InternalRaftRequest` field); every member's lessor is primary exactly while the latest applied claim names it (promoted when it applies its own claim, by a new handover slack `LeasePromoteExtension`, no longer the election timeout; demoted when it applies another member's). It changes the raft log format (two new `InternalRaftRequest` fields, annotated 3.8) and adds a backend meta key, `leasePrimaryClaim`.
+
+For this window: a revocation of an expired lease carries the claim under which its lessor found the lease expired (`lease_revoke_claim`), and every member skips it at apply unless that claim is still the latest applied one. Forwarding is harmless: a revocation that commits is applied before any later claim, so before the next primary's promotion and before any renewal that primary acknowledges (ordered through the raft log). `lessor.Renew` also re-checks expiry under the lessor's lock, so a lease that the revoke loop saw expired is not renewed after it under the same claim. This is #16822's goal (no revocation by an old leader) made independent of timing; #22730 (skip revokes proposed by a deposed leader) is the nearest open upstream proposal.
 
 ## Notes
 

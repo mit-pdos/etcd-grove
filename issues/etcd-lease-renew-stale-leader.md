@@ -3,7 +3,8 @@ upstream: none
 checked: 2026-12-06
 links:
   - etcd-io/etcd#15247 issue closed: related, not this bug (a stuck leader revoking leases)
-  - etcd-io/etcd#16822 pr merged: related, added `ensureLeadership` to the leader's own `LeaseRenew`, which the forwarded path skips
+  - etcd-io/etcd#16822 pr merged: related, added `ensureLeadership` (a linearizable-read leadership check) to the leader's own `LeaseRenew`, which the forwarded path skips
+  - etcd-io/etcd#18428 pr merged: related, added `ensureLeadership`'s `isActive` shortcut (no read while the raft loop ticks), for #18069's CPU cost
   - etcd-io/etcd#14094 issue closed: related, renewing leases through raft
 blocks-proof: yes
 ---
@@ -71,11 +72,13 @@ that check under the clock assumption alone (no synchrony). No fork fix yet; the
 
 ## Fix
 
-Candidate fix in the etcd-grove fork, not upstream: branch `lease-fix/2026-12-06` of upamanyus/etcd, `ddf6873d5b3a3147f57c41d335b9a6c0fe0dbea8` on the fork pin `a86c6b48653c1cf564f9a9fd4d58735bbbc34494` (one change for the three stale-leader lease windows: `etcd-lease-revoke-stale-leader.md`, `etcd-lease-renew-stale-leader.md`, `etcd-lease-timetolive-stale-leader-not-found.md`). With it the three reproductions pass in every run (5 or 6 runs each), and the lease unit, integration and e2e tests pass. No wire format change.
+Candidate fix in the etcd-grove fork, not upstream: branch `lease-fix2/2026-12-06` of upamanyus/etcd, `102a12b5d8d9254e9b6a024a56790e6e87203e1a` on the fork pin `a86c6b48653c1cf564f9a9fd4d58735bbbc34494` (one change for the three stale-leader lease windows: `etcd-lease-revoke-stale-leader.md`, `etcd-lease-renew-stale-leader.md`, `etcd-lease-timetolive-stale-leader-not-found.md`; it supersedes `lease-fix/2026-12-06`). With it the three reproductions pass in every run, and the lease unit, integration and e2e tests pass.
 
-The fix: renewals, local and forwarded (the peer handler now calls the server's `leaseRenewAsLeader`), are acknowledged only once a linearizable read started after the lessor's refresh confirms this member's leadership of the term of its lessor's promotion (`confirmLeadership`): a quorum acknowledged a heartbeat of that term sent after the refresh, so every later leader is elected after it and its `Promote` extends the lease past it (ordered through the heartbeat and vote quorums). Cost: one batched ReadIndex round per renewal. A "not found" is answered only after such a confirmation, so a lease granted before the request is found.
+The design: the lessor's primacy is decided by the log. A member that becomes the raft leader proposes a `LeasePrimary` entry naming itself (a claim, identified by its log index; a new `InternalRaftRequest` field); every member's lessor is primary exactly while the latest applied claim names it (promoted when it applies its own claim, by a new handover slack `LeasePromoteExtension`, no longer the election timeout; demoted when it applies another member's). It changes the raft log format (two new `InternalRaftRequest` fields, annotated 3.8) and adds a backend meta key, `leasePrimaryClaim`.
 
-Alternative, ordered through the raft log (not implemented): a renewal proposes, by `proposeInTerm`, the `LeaseCheckpoint{ID, Remaining_TTL: 0}` entry that `Renew` already proposes when clearing a checkpoint, waits for it to apply, then refreshes and acknowledges; an entry of the lessor's term that commits does so before the next leader's first entry, so before its `Promote` (#14094's direction). No wire change, but a quorum WAL write per renewal, and log, WAL and snapshot growth with the keep-alive rate.
+For this window: a primary acknowledges a renewal (local, or forwarded over the peer lease handler, which now calls the server's `leaseRenewAsPrimary`) only within δ of a confirmation of its claim: a loop on the primary reads the clock (c), then makes a linearizable read, and records (claim, c) if the claim is still the latest applied one; the window is checked after the refresh, by the monotonic clock. The next claim commits after c, and the next primary's promotion extends every lease by D plus its TTL; δ = D·(1−ρ)/(1+ρ), with ρ the clock-drift bound (10%), so the extension covers every renewal acknowledged in the window. Cost: one linearizable read every δ/2 on the primary, none per renewal.
+
+Alternative, ordered through the raft log (not implemented): a renewal proposes a raft entry tagged with the primary's claim and is acknowledged once applied under that claim (#14094's direction): no window and no clock bound, but a quorum WAL write per renewal, and log, WAL and snapshot growth with the keep-alive rate.
 
 ## Notes
 
