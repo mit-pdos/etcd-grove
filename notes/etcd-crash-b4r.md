@@ -17,6 +17,35 @@ and t7's `etcd-crash-t7.md` (T7-S1, T7-M6, CS-26, GC-1).
 - **`walCrashWal`** gains a last conjunct, `walCrashCl`. A file that unfolds it gets one more slot.
 - **Before/after:** `notes/etcd-restart-axioms-packet.md` §3; the ledger, 2026-12-05.
 
+## START HERE (agent B4R-W5, stages 0-1, 2026-12-06; B4R-W4's below)
+
+- **Stage 0 DONE (green, no edits).** fk-lean2, pin e52e, targets `…dist.crash.MemberBootHolds`, `…MemberCrashBoot` on
+  `e23d47456e`: 28413 jobs, exit 0. So B4R-W4's stage 2b (treeSplitKW in `memberKeepR_crash_law_holds`) is green end to end.
+- **Stage 1 (coupled 3+4) STOPPED before any edit: it needs a statement change.** `memberKeepR_crash_law_holds` proves
+  `etcd_dist.memberGen_crash.law` (`MemberGen.lean:187`), whose conclusion is `memberGen`, whose restart arm is the
+  OLD `memberRestart` (`MemberGen.lean:134`, `srvCrashImage` = old `srvCrashImageAt`). It cannot "conclude with the
+  keep-form image" without switching `memberGen` to `memberRestartK` (stage 5). And the consumers of `memberGen`'s
+  restart arm (`MemberBootHolds.lean:65`, `MemberCrashBoot.lean:741`) hand `srvCrashImageAt` to `NewServer.specC`
+  (`Spec/…/etcdserver/NewServerCrash.lean:117`, `"Himg" ∷ srvCrashImageAt γ ρo id cfg.DataDir' S σ i A D mb M`).
+  Nothing in the tree consumes `srvCrashImageAtK`/`srvCrashImageK` on the NewServer side (grep: only
+  `CrashImageK*.lean`, `InvCrashImage.lean`). There is no lemma `srvCrashImageAtK ⊢ srvCrashImageAt` either.
+  `bkImgRow ⊢ backend.fileHolds` is not available: `bkNameF` hides the claim's history `h` in an existential with
+  only `nameCrash h J db (durNamed i0)`, and `nameHolds` needs `h.cur !! db = some (.file i0)`. `srvCrashImageAtK`
+  also lacks `snapDirPre`. So restating `memberBackend.law` to give `bkImgRow` alone breaks the old image's
+  `fileHolds` in `crashImage_ofR`. Restating `crashImage_ofR` to `srvCrashImageAtK` breaks `memberGen`.
+  - **Needed before/after (one of these, 03's call):**
+    (a) `NewServerCrash.lean:117` `srvCrashImageAt …` → `srvCrashImageAtK …` (plus `snapDirPre` beside or inside
+    `srvCrashImageAtK`), with `memberRestart` → `memberRestartK` in `memberGen`. This is a Spec precondition change,
+    the decision's stage 4 "arm over `srvCrashImageAtK`", which then has to land together with 3+4+5. Or
+    (b) an interim, statement-free route: restate `memberImageRowsR`'s file row to the unassembled pieces
+    `onFs (fileHoldsMDurC i0 D)` ∗ the raw claim `osNames J (.only [db]) 1 (namesOf V' J …)` with `⌜V'.now.entry J db =
+    some (.file i0)⌝` (and keep `osPathS`/call share/`osInv`/`osSharedInv`/`PathFits` beside them). Both `fileHolds`
+    (old image, now) and `bkImgRow` (via `bkNameF_fresh`, later) follow from that. `memberBackend.law` and
+    `BackendKeep.lean:243,271` get restated now, and `crashImage_ofR` stays old-form until stage 5.
+    `memberBackend_law_KeepBc` must then turn its `fileHoldsMDur` into `MDurC`: `fileHoldsMDurS_crash` in
+    place of `fileHoldsMDur_crash`, then `fileHoldsMDurS_C` with `D ≠ ∅` from the payload (`bkImgAny_not_fresh`).
+    `_KeepB` already has `fileHoldsMDurC`: drop its `fileHoldsMDurC_dur`.
+
 ## START HERE (agent B4R-W4, stages 1-2, 2026-12-06; B4R-W3's below)
 
 - **Stage 1 DONE (green).** `memberKeepR_crash_law_holds` converts `walFilesK`/`walFilesH` back to `walFilesC` at the new
