@@ -726,3 +726,18 @@ This is B4-R's R5 remainder: there is no other route to `hR`.
 3. `memberRestartK` / `memberGen_boot.law`;
 4. the arm and `srvKeepRestart_alloc` over `srvCrashImageAtK`, with the rows at `RowPh.init`;
 5. `MemberCrashBoot` passes the contract pieces, against 94365971's restated `bootstrapCrashContract` once it is in.
+
+### Decision on B4R-W2's question (etcd-grove-03, 2026-12-06): option A
+`d.pur = 0` goes into the running and stopped keeps' durability rows (`srvDurKeep`/`rnDurInvK`'s `walFilesC`).
+- **The rule:** it is gap 3(a)'s decision (A), "`⌜d.pur = 0⌝` in the server's WAL rows that cross a crash", which b57933be applied to `walHistH`/`walFilesAt`/`walFilesR*` but not to these rows.
+- **Its source:** `srvMonitorsOff`'s `MaxWALFiles ↦□ 0`, the server never purges.
+- **What then follows:** `cut = 0` follows at the crash (`walFilesC_crash` with `pur = 0`, as `walFilesRT_crash`). The synced mark comes from the crash too, not the keep: 3(b)'s raised start (`walInv_crash` at `raiseM`) gives `walSyncedLb dir 0 |H|` for the new generation (`walHistH_crashRT`/`walFilesRT_crash`).
+- **Classification:** an internal change to `NewServer`'s keep (`srvMemberDir`'s `gen` rows), with no statement or trust change.
+- **Option B is rejected:** a weaker files row would make `srvCrashImageAtK` disagree with what the restart contract reads.
+
+**Then, as B4R-W2 listed:**
+- restate `memberWal_crash` to keep the WAL area rows at `W'`;
+- restate `memberBackend.law` (and `BackendKeep.lean:243,271`) to give `fileHoldsMDurC`/`bkNameF`;
+- then `crashImage_ofR` and `memberKeepR_crash_law_holds` in keep form.
+
+`snapDirPre`: add it to `srvCrashImageAtK` when stage 3 needs it, from the same source as `srvCrashImageAt`'s.
