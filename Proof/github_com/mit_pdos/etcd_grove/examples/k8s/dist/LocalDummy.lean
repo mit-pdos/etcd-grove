@@ -23,7 +23,7 @@ attribute [local instance] etcdNetExts etcdNetExtsSemantics etcdNetExtsInterp
   gooseExtsLocalGS := by
     refine (?_, ?_, ?_, ?_, PUnit.unit)
     · exact ⟨etcd_dist.etcdDistGF_allG, default⟩
-    · exact ⟨etcd_dist.etcdDistGF_allG, default, default, default, default, default, default, default, default,
+    · exact ⟨etcd_dist.etcdDistGF_allG, default, default, default, default, default, default, default, default, default,
         default, default, default, default, default, default, default, default, fun _ => go!""⟩
     · exact ⟨etcd_dist.etcdDistGF_allG, default, default⟩
     · exact ()
