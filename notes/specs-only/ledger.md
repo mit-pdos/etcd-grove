@@ -8,6 +8,20 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-06: R7, for W5 (not this item): `server.defrag`'s proof needs a claim on what `dir/db.tmp` holds, or a fact that it is never a directory (#88 W3e; helper H46, from H47's re-review)
+
+- **Spec.** `server.defrag.spec` (`Spec/.../etcdapi/server__defrag.lean`) and the vocabulary behind it (`srvXcl`'s claim on
+  `db.tmp`, `SrvInv.lean`), unchanged here.
+- **Defect.** None in the axiom's truth: a provability caveat for W5, recorded by the non-author re-review
+  (`notes/axiom-review/etcdapi-defrag.md`, R7). defrag's `os.Remove(dir/db.tmp)` may find a directory there; removing an
+  empty directory needs its whole claim on its names (`os.Remove.specDirS`), which nothing defrag holds provides
+  (`srvXcl` holds only the claim on the name `db.tmp`).
+- **Evidence.** `os.Remove.specDirS`'s pre (`osNames J (.except []) 1 hJ`); `server.snapshot`'s proof needed the same for
+  `snap` (`snapDirClaim`, `SrvInv.lean`).
+- **Proposed change (W5).** Either a `snapDirClaim`-like disjunct beside `srvXcl`'s claim on `db.tmp` (the directory's
+  claim from the crash law's `Hall`, as for `snap`), or a fact that `db.tmp` never holds a directory.
+- **Decision.** For later (W5); nothing changes now.
+
 ## 2026-12-06: etcdapi's `s.dir` call key made whole for the snapshot: `srvMuR`'s share replaced by a key invariant borrowed under the read token or the write lock (#88 W3e, `server.snapshot`; helper H46; decided, OK coordinator-E #88 7460783217 (option 1), 7460858457 (with the reader token, entry below))
 
 - **Spec.** Definitions only, `Proof/github_com/mit_pdos/etcd_grove/examples/bbolt/etcdapi/` (`SrvInv.lean`,
