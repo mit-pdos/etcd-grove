@@ -297,7 +297,9 @@ variable [GooseExts] [GoGlobalContext]
 inode at the step: `flock` and `mmap` on an fd of the file, `munmap` and `madvise` (2026-11-17,
 pending the user's review) of a mapping of it, by its base; or an `open`
 of a path `S` covers (by path, its argument) from a state with **no free fd** (`FdFree`: every
-nonnegative fd taken; 2026-11-17, pending the user's review). -/
+nonnegative fd taken; 2026-11-17, pending the user's review); or, as that `open`, an `openat` of a
+directory (`Openat`) under an fd of a directory `S` covers (by inode at the step) from a state with no
+free fd (2026-12-06, #88, coordinator-E's decision, pending review). -/
 def MapLockCovers (S : IoSet) (o : String) (v : val) (st : OsState) : Prop :=
   match o with
   | "Flock" => ∃ (fd how : w64) (d : OsFd), v = PairV (#fd) (#how) ∧ FdOpen st fd d ∧ S.ino st d.ino
@@ -306,6 +308,8 @@ def MapLockCovers (S : IoSet) (o : String) (v : val) (st : OsState) : Prop :=
       st.proc.maps !! base = some m ∧ S.ino st m.ino
   | "Open" => (∃ (t : Nat) (p : GoString) (fl : w64), v = PairV (osTokV t) (PairV (#p) (#fl)) ∧
       S.path p) ∧ ∀ fd, ¬ FdFree st fd
+  | "Openat" => (∃ (fd : w64) (b : GoString) (df : OsDirFd), v = PairV (#fd) (#b) ∧
+      st.proc.dfds !! fd = some df ∧ S.ino st df.ino) ∧ ∀ fd, ¬ FdFree st fd
   | "Madvise" => ∃ (base : Loc) (w : val) (m : OsMap), v = PairV (#base) w ∧
       st.proc.maps !! base = some m ∧ S.ino st m.ino
   | _ => False
@@ -319,10 +323,11 @@ for `mmap`, also the step to itself with no room in the address space (`MmapStal
 call does not return, Go's out of memory; see `NoMapLockErr`); for `open` with no free fd,
 `EINTR` with the fd `-1`, which every model of `open` in `TrustedCode/os.lean` retries, so the Go
 call does not return (out of descriptors, as out of memory; see `NoMapLockErr`), or errno 0 (a
-success, which the semantics does not have with no free fd). -/
+success, which the semantics does not have with no free fd); the same for `openat` with no free fd
+(`os.RemoveAll`'s model retries its `EINTR`, `modelOpenDirAtLoop`; 2026-12-06, #88). -/
 def MapLockOk (o : String) (v : val) (e' : Expr) : Prop :=
   match o with
-  | "Open" => (∃ r : val, e' = osRes r 0) ∨ e' = osRes (#(-1 : w64)) EINTR
+  | "Open" | "Openat" => (∃ r : val, e' = osRes r 0) ∨ e' = osRes (#(-1 : w64)) EINTR
   | "Flock" => e' = Val (#(0 : w64)) ∨
       (∃ (fd how : w64) (ex : Bool), v = PairV (#fd) (#how) ∧ flockReq how.toNat = some (some ex, true) ∧
         e' = Val (#EAGAIN)) ∨
@@ -355,7 +360,11 @@ Go call does not return there: fd exhaustion is treated as memory exhaustion (`m
 covered `open` that resolves its path never fail. Linux's own limit is far below the model's
 (`EMFILE` at `RLIMIT_NOFILE`, `examples/osfs/semantics/assumption_no_map_lock_err.go`), and `NoIoErr`
 already excludes `EMFILE` on a covered path wherever the model has a free fd; the model's state with
-none takes `2 ^ 63` opens, more than a run's steps (`receiptBound`). With a free fd this clause says
+none takes `2 ^ 63` opens, more than a run's steps (`receiptBound`). The same of an `openat` of a
+directory under an fd of a covered directory (2026-12-06, #88, coordinator-E's decision, pending
+review: `os.RemoveAll`'s model, whose `nil` on `ENOENT` from `openat` must mean the name is gone):
+with no free fd it fails with `EINTR`, retried (`modelOpenDirAtLoop`); with a free fd `NoIoErr` and
+the environment's fd limits (`Impl.lean`'s "Environment") already exclude `EMFILE` there. With a free fd this clause says
 nothing (the two assumptions name disjoint steps, `noIoErr_noMapLockErr_keeps`).
 
 What it does **not** exclude: a blocking `flock` request's wait on a conflict (the semantics has no

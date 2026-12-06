@@ -239,6 +239,7 @@
 //	                              on chosen files (mmap: a mapping,  (NoMapLockErr.lean: noMapLockErr_keeps,
 //	                              or no return with no room left);   isFsStep_open_eintr)
 //	                              open with no free fd does not
-//	                              return (EINTR, retried)
+//	                              return (EINTR, retried); openat
+//	                              of a directory alike (#88)
 //	                              (assumed; pending review)
 package semantics
