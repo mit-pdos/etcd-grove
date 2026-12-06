@@ -335,10 +335,12 @@ end
 a transaction `t` (nested ones included), as decoded (`txnRequestIs`, `txnWireOk`), is the handler's
 request `txnReqIs r t.cmps ts es` with its wire facts, whose model is `t`. -/
 theorem txnReq_of_requestIs (r : Loc) (t : TxnModel) :
-    txn.txnRequestIs (GF := GF) r t ∗ txnWireOk r t ⊢
-      ∃ ts es : List v3rpc.ReqOp, v3rpc.txnReqIs r t.cmps ts es ∗ v3rpc.txnReqWire r ts es ∗
+    txn.txnRequestIsU (GF := GF) r t ∗ txnWireOk r t ⊢
+      ∃ ts es : List v3rpc.ReqOp, v3rpc.txnReqIsU r t.cmps ts es ∗ v3rpc.txnReqWire r ts es ∗
         ⌜v3rpc.txnModelOf t.cmps ts es = some t⌝ := by
-  iintro ⟨#Hreq, #Hw⟩
+  iintro ⟨#HreqU, #Hw⟩
+  iunfold txn.txnRequestIsU at HreqU
+  icases HreqU with ⟨#Hreq, %tc, #Htu⟩
   iunfold txn.txnRequestIs at Hreq
   icases Hreq with ⟨%Hrn, Hreq⟩
   iunfold txn.txnFieldsIs at Hreq
@@ -350,10 +352,13 @@ theorem txnReq_of_requestIs (r : Loc) (t : TxnModel) :
   iunfold txnWireOk at Hw
   icases Hw with ⟨%Hcnt, #Hw⟩
   isplitl
-  · unfold v3rpc.txnReqIs
-    isplitl; · ipureintro; exact Hrn
-    iexists csl, ssl, fsl, cps, sps, fps
-    iframe #
+  · unfold v3rpc.txnReqIsU v3rpc.txnReqIs
+    isplitl
+    · isplitl; · ipureintro; exact Hrn
+      iexists csl, ssl, fsl, cps, sps, fps
+      iframe #
+    iexists tc
+    iexact Htu
   isplitl
   · unfold v3rpc.txnReqWire
     isplitl
@@ -1099,7 +1104,7 @@ theorem etcd_putHandlerM [HasExt reflectExt] (p s : Loc) (E : apply.AEnv GF) (ρ
   unfold grpcHandlerOkMd
   iintro %o %Φ %Ψe %ci %cd %r !> %Ψ ⟨Hslot, #Hctx, #Hrc, #Hr, Hspec⟩ HΨ
   ihave #Htr := ctxTraceIs_none_of_runCtx ci $$ Hrc
-  rw [show (pbPutRequest (GF := GF)).recv r o = txn.putRequestIs r o from rfl]
+  rw [show (pbPutRequest (GF := GF)).recv r o = txn.putRequestIsU r o from rfl]
   iunfold grpcSpecAt at Hspec
   icases Hspec with ⟨%md, #Hmd, Hspec⟩
   ihave #HtokC0 := auth.ctxToken_of_ctxInMD ci md $$ Hmd
@@ -1494,7 +1499,7 @@ theorem etcd_deleteHandlerM [HasExt reflectExt] (p s : Loc) (E : apply.AEnv GF) 
   unfold grpcHandlerOkMd
   iintro %o %Φ %Ψe %ci %cd %r !> %Ψ ⟨Hslot, #Hctx, #Hrc, #Hr, Hspec⟩ HΨ
   ihave #Htr := ctxTraceIs_none_of_runCtx ci $$ Hrc
-  rw [show (pbDeleteRangeRequest (GF := GF)).recv r o = txn.deleteRangeRequestIs r o from rfl]
+  rw [show (pbDeleteRangeRequest (GF := GF)).recv r o = txn.deleteRangeRequestIsU r o from rfl]
   iunfold grpcSpecAt at Hspec
   icases Hspec with ⟨%md, #Hmd, Hspec⟩
   ihave #HtokC0 := auth.ctxToken_of_ctxInMD ci md $$ Hmd
@@ -1643,8 +1648,8 @@ theorem etcd_compactHandlerOk [HasExt reflectExt] (p s : Loc) (E : apply.AEnv GF
   ihave #Htr := ctxTraceIs_none_of_runCtx ci $$ Hrc
   rw [show (pbCompactionRequest (GF := GF)).recvOwn r o =
     iprop(∃ req : etcdserverpb.CompactionRequest, r ↦ req ∗
-      ⌜o = ⟨req.Revision', req.Physical'⟩⌝) from rfl]
-  icases Hown with ⟨%req, Hreq, %Ho⟩
+      ⌜o = ⟨req.Revision', req.Physical'⟩⌝ ∗ ∃ (du : DFrac) (u : List w8), req.unknownFields' ↦*{du} u) from rfl]
+  icases Hown with ⟨%req, Hreq, %Ho, Hru⟩
   subst Ho
   iunfold etcdCompactSpec, etcdCompactSpecW at Hspec
   icases Hspec with ⟨%Hpre, #Hrv, Hk⟩
@@ -1677,7 +1682,7 @@ theorem etcd_compactHandlerOk [HasExt reflectExt] (p s : Loc) (E : apply.AEnv GF
   · iexact Hrv
   -- the server's `Compact`, guarded: the caller's readers, credit and request in, back out
   let Pin : IProp GF := iprop(srvLeadTimeReader s ∗ srvLgReader s ∗ mvcc.api.mvccReaders E.γ 1 ∗
-    idCred ρ.ids 1 ∗ r ↦ req)
+    idCred ρ.ids 1 ∗ r ↦ req ∗ (∃ (du : DFrac) (u : List w8), req.unknownFields' ↦*{du} u))
   -- (#81 S6R) with the reply's and its header's hidden cells, for the frozen send
   let Q : Loc → IProp GF := fun resp =>
     iprop(srvLeadTimeReader s ∗ srvLgReader s ∗ mvcc.api.mvccReaders E.γ 1 ∗
@@ -1687,7 +1692,7 @@ theorem etcd_compactHandlerOk [HasExt reflectExt] (p s : Loc) (E : apply.AEnv GF
   ihave #Hcok : v3rpc.compactOk s E (v3rpc.srvKVAnsM ρ.kv.au s E ρ γr wl (W64 0) [] .none 0 none) Pin
       (GoInterface.ok ci) r Q $$ []
   · iunfold v3rpc.compactOk
-    iintro %ai !> %Ψ' ⟨⟨Hlt, Hlg, Hsr, Hid, Hreq⟩, Hrd, -⟩ HΨ'
+    iintro %ai !> %Ψ' ⟨⟨Hlt, Hlg, Hsr, Hid, Hreq, Hru⟩, Hrd, -⟩ HΨ'
     ihave #Hsrd' : isServerReadM ρ.kv.au s E ρ.rd $$ []
     · rw [hρ]; iexact Hsrd
     -- the server's views in its auth mode (`Compact.spec`'s, the `cmp` removal's Stage B): off here
@@ -1697,13 +1702,13 @@ theorem etcd_compactHandlerOk [HasExt reflectExt] (p s : Loc) (E : apply.AEnv GF
     · iexact Hsrd'
     iapply wp_fupd
     iapply (EtcdServer.wp_Compact s E ρ ci cd r (sint.Z req.Revision') Hr1) $$
-      [Hlt Hlg Hrd Hsr Hid Hreq]
+      [Hlt Hlg Hrd Hsr Hid Hreq Hru]
     · iframe #
       iframe Hlt Hlg Hrd Hid
       isplitl [Hsr]
       · iExactEq Hsr; rfl
       iapply compactReqIs_of r req (sint.Z req.Revision') ⟨rfl, Hph⟩
-      iexact Hreq
+      iframe Hreq Hru
     inext
     iintro %resp %err ⟨Hlt, Hlg, Hrd, Hsr, Hout⟩
     iunfold compactOutIs at Hout
@@ -1770,7 +1775,7 @@ theorem etcd_compactHandlerOk [HasExt reflectExt] (p s : Loc) (E : apply.AEnv GF
   ihave #HtokC : iprop(□ (⌜ρ.kv.au = true⌝ → auth.ctxToken (GoInterface.ok ci) tok)) $$ []
   · iintro !> -; iexact HtokC0
   iapply (v3rpc.kvServer.wp_Compact p s (v3rpc.srvKVAnsM ρ.kv.au s E ρ γr wl (W64 0) [] .none 0 none) cid mid n aa E
-    ci cd tok ρ.kv.au r Pin Q 0) $$ [Hrd Hlt Hlg Hsr Hid Hreq]
+    ci cd tok ρ.kv.au r Pin Q 0) $$ [Hrd Hlt Hlg Hsr Hid Hreq Hru]
   · iframe #
     iframe Hrd
     isplitr
@@ -1845,7 +1850,7 @@ theorem etcd_txnHandlerM [HasExt reflectExt] (p s : Loc) (E : apply.AEnv GF) (ρ
   unfold grpcHandlerOkMd
   iintro %t %Φ %Ψe %ci %cd %r !> %Ψ ⟨Hslot, #Hctx, #Hrc, #Hr, Hspec⟩ HΨ
   ihave #Htr := ctxTraceIs_none_of_runCtx ci $$ Hrc
-  rw [show (pbTxnRequest (GF := GF)).recv r t = iprop(txn.txnRequestIs r t ∗ txnWireOk r t)
+  rw [show (pbTxnRequest (GF := GF)).recv r t = iprop(txn.txnRequestIsU r t ∗ txnWireOk r t)
     from rfl]
   iunfold grpcSpecAt at Hspec
   icases Hspec with ⟨%md, #Hmd, Hspec⟩
@@ -2645,19 +2650,21 @@ theorem etcd_kvRunOksM [HasExt reflectExt] (p q s : Loc)
   ihave #Hqt := v3rpc.quotaKV_txnHandlerOkMd_of v3rpc.quotaKVServer.wp_Txn (etcdTxnSpecMWl ρ.kv.au (srvTLSId s) E ρ γr wl cid mid) q s
     ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.kvServer.ty, #p⟩ (etcdKVSlot s E γr)
     (by intro r m
-        change iprop(txn.txnRequestIs (GF := GF) r m ∗ txnWireOk r m) ⊢ _
+        change iprop(txn.txnRequestIsU (GF := GF) r m ∗ txnWireOk r m) ⊢ _
         iintro ⟨Hr, -⟩
         iunfold apply.quotaReqOk
         iright; ileft
         isplitr
         · ipureintro; rfl
-        iexists m; iexact Hr) $$ []
+        ihave Hb := txn.txnRequestIsU_base r m $$ Hr
+        iexists m; iexact Hb) $$ []
   · iframe #
   ihave #Hqp := v3rpc.quotaKV_putHandlerOkMd_of v3rpc.quotaKVServer.wp_Put (etcdPutSpecMWl ρ.kv.au (srvTLSId s) E ρ wl cid mid) q s
     ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.kvServer.ty, #p⟩ (etcdKVSlot s E γr)
     (by intro r m
-        change txn.putRequestIs (GF := GF) r m ⊢ _
-        iintro Hr
+        change txn.putRequestIsU (GF := GF) r m ⊢ _
+        iintro HrU
+        ihave Hr := txn.putRequestIsU_base r m $$ HrU
         iunfold apply.quotaReqOk
         ileft
         isplitr

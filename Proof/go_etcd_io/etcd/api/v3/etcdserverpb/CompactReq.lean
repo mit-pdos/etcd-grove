@@ -23,19 +23,36 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
-/-- A non-physical compaction request at revision `r`. -/
+/-- A non-physical compaction request at revision `r`, owned, with its unknown fields' bytes (at some fraction:
+F1's fix, 2026-12-06, `notes/specs-only/ledger.md`; the proposal reads them, `proto.MarshalIRR`). -/
 def compactReqIs (p : Loc) (r : Int) : IProp GF :=
-  iprop(∃ v : etcdserverpb.CompactionRequest, p ↦ v ∗ ⌜sint.Z v.Revision' = r ∧ v.Physical' = false⌝)
+  iprop(∃ v : etcdserverpb.CompactionRequest, p ↦ v ∗ ⌜sint.Z v.Revision' = r ∧ v.Physical' = false⌝ ∗
+    ∃ (du : DFrac) (u : List w8), v.unknownFields' ↦*{du} u)
 
-/-- The request a client builds: a points-to of a request with that revision, not physical. -/
+/-- A points-to of a request with that revision, not physical, and its unknown fields' bytes. -/
 theorem compactReqIs_of (p : Loc) (v : etcdserverpb.CompactionRequest) (r : Int)
     (h : sint.Z v.Revision' = r ∧ v.Physical' = false) :
+    p ↦ v ∗ (∃ (du : DFrac) (u : List w8), v.unknownFields' ↦*{du} u) ⊢ compactReqIs (GF := GF) p r := by
+  unfold compactReqIs
+  iintro ⟨H, Hu⟩
+  iexists v
+  iframe H Hu
+  ipureintro; exact h
+
+/-- The request a client builds: a points-to of a request with that revision, not physical, no unknown fields. -/
+theorem compactReqIs_of_nil (p : Loc) (v : etcdserverpb.CompactionRequest) (r : Int)
+    (h : sint.Z v.Revision' = r ∧ v.Physical' = false) (hu : v.unknownFields' = slice.nil) :
     p ↦ v ⊢ compactReqIs (GF := GF) p r := by
   unfold compactReqIs
   iintro H
+  ihave Hn := ownSlice_nil (V := w8) (GF := GF) (DFrac.own 1)
   iexists v
   iframe H
-  ipureintro; exact h
+  isplitr
+  · ipureintro; exact h
+  iexists (DFrac.own 1), []
+  rw [hu]
+  iexact Hn
 
 end defs
 

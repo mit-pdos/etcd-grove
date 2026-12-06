@@ -49,6 +49,20 @@ def pbUfRo (T : Type) (l : Loc) (uf : List w8) : IProp GF :=
 instance pbUfRo_persistent (T : Type) (l : Loc) (uf : List w8) : Persistent (pbUfRo (GF := GF) T l uf) := by
   unfold pbUfRo; infer_instance
 
+/-- **A message's nil `unknownFields` cell, read-only**: its unknown fields read-only at `[]` (a message the program
+allocates, or a decoder's fresh zero struct: a nil slice no one else holds). -/
+theorem pbUfRo_of_nil (T : Type) (l : Loc) :
+    (l.[T, go!"unknownFields"] ↦□ (slice.nil : GoSlice)) ⊢ pbUfRo (GF := GF) T l [] := by
+  iintro #HU
+  ihave #HUn := ownSlice_nil (V := w8) (GF := GF) DfracDiscarded
+  unfold pbUfRo
+  iexists _
+  iframe HU HUn
+
+theorem pbUfRo_of_eq_nil (T : Type) (l : Loc) (s : GoSlice) (hs : s = slice.nil) :
+    (l.[T, go!"unknownFields"] ↦□ s) ⊢ pbUfRo (GF := GF) T l [] := by
+  subst hs; exact pbUfRo_of_nil T l
+
 /-- An optional sub-message's tree `U`; if absent, its pointer nil (#81 F8: so the content's shape is the memory's,
 including where `irrOfC` forgets a level's presence). -/
 def optUfRo {C : Type} (U : Loc → C → IProp GF) (p : Loc) : Option C → IProp GF

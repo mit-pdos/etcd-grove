@@ -31,11 +31,13 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 response type `*pb.AuthRoleRevokePermissionResponse` (`AuthEntry.lean`: the proposal path is proved for the KV requests
 only, `reqPropOk`), over the caller's `P` answering `Q`; the outcome `authEntryOut`: the applied
 response (typed) with `Q resp nil`, or `nil` and the error with `Q null err`. The admin check of
-this request is the apply layer's (`apply.adminPass`, for the header's principal). -/
+this request is the apply layer's (`apply.adminPass`, for the header's principal).
+Its own `unknownFields` read-only (`apply.ufRoIs`; F1's fix, 2026-12-06, `notes/specs-only/ledger.md`: `proto.MarshalIRR` copies them when the request is proposed; its nested messages' are its predicate's). -/
 abbrev EtcdServer.RoleRevokePermission.spec : Prop :=
   ∀ (s : Loc) (ctx : GoInterfaceOk) (r : Loc) (role key rangeEnd : GoString) (P : IProp GF)
     (Q : Loc → GoInterface → IProp GF),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ apply.authRoleRevokePermissionIs r (role, key, rangeEnd) ∗ P ∗
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ apply.authRoleRevokePermissionIs r (role, key, rangeEnd) ∗
+      apply.ufRoIs etcdserverpb.AuthRoleRevokePermissionRequest r ∗ P ∗
       authRaftOk s ctx (irrRoleRevokePermission role key rangeEnd) etcdserverpb.AuthRoleRevokePermissionResponse.ty P Q }}
     (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"RoleRevokePermission"))
       (Val #(GoInterface.ok ctx))) (Val #r))

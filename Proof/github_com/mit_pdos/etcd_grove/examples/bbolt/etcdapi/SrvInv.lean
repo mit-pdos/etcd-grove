@@ -271,11 +271,12 @@ def dbClaim (j : Fs.Ino) (h : Fs.NamesH) : IProp GF :=
   Fs.osNames j (.only [dbName]) (DFrac.own (1 : Qp).half) h
 
 /-- **What every crash leaves at the name `db`** of the directory `j`, held against a committed
-bound of the file system's log (persistent; the backend's `nameCrash` at `db`, restated here so
-that the workload does not import the backend). -/
+bound of the file system's log and entries `X` committed one by one (persistent; the backend's
+`nameCrash` at `db`, restated here so that the workload does not import the backend; `X`, #88 ask 2:
+the entry that created the file, which `Open`'s sync commits, `osCommitted`). -/
 def dbNameCrash (j : Fs.Ino) (h : Fs.NamesH) (P : Option Fs.Node → Prop) : IProp GF :=
-  iprop(∃ n : Nat, Fs.osCommitLb n ∗
-    ⌜∀ K : Nat → Prop, (∀ xe ∈ h.ents, xe.1 < n → K xe.1) → P (h.valAfter j K dbName)⌝)
+  iprop(∃ (n : Nat) (X : List Nat), Fs.osCommitLb n ∗ ([∗list] x ∈ X, Fs.osCommitted x) ∗
+    ⌜∀ K : Nat → Prop, (∀ xe ∈ h.ents, xe.1 < n ∨ xe.1 ∈ X → K xe.1) → P (h.valAfter j K dbName)⌝)
 
 /-- **The open database's record** (`live`'s and `lent`'s): bbolt's crash record `(D_jx, D_n)` with
 `δ ≤ jx ≤ n ≤ jx + 1` (every commit sets `jx` to the old `n`), its file `c.i` named durably by
@@ -359,7 +360,9 @@ def srvBoot (sn : SrvNames) (dir : GoString) : IProp GF :=
 instance srvCtx_persistent g sn : Persistent (srvCtx (GF := GF) g sn) := by
   unfold srvCtx; infer_instance
 instance dbNameCrash_persistent j h P : Persistent (dbNameCrash (GF := GF) j h P) := by
-  unfold dbNameCrash Fs.osCommitLb; infer_instance
+  unfold dbNameCrash; infer_instance
+instance dbNameCrash_timeless j h P : Timeless (dbNameCrash (GF := GF) j h P) := by
+  unfold dbNameCrash; infer_instance
 
 /-! ## The laws (statements; proofs in the proof stage, W3c/W3d) -/
 
@@ -455,6 +458,22 @@ abbrev srvOpenAU.law : Prop :=
             bbolt.boltCrashRec x.1 x.2.2 (stEnd evs) (stEnd evs) ∗
             crOut sn.dir dbName h (DFrac.own (1 : Qp).half) x.2.1))
         (fun x => srvCell sn (1 : Qp).half (.opening x.1 x.2.2)) (bbolt.boltAuMaskC dbN)
+
+/-- **`Open`'s return** (opening to live, #88 ask 2): with `Open`'s post (the other half of the committed data
+`D`, the closer, `boltSyncs`, the file `i`, the server's half of the claim on `db` at `h`, now naming `i`),
+the claim on `db.tmp` (`srvBoot`'s) and the name's durable crash promise at `h` (the caller builds it: from
+the boot promise if `Open` found the file, from the create's commit if it created it), the cell moves from
+`opening γ i` to `live c` for a configuration `c` of `γ` and `i` (`c.ν0` the version of `D`, `c.n0` the log's
+commits). -/
+abbrev srvOpened.law : Prop :=
+  ∀ (g : Nat) (sn : SrvNames) (γ : bbolt.BoltName) (i : Fs.Ino) (D : Data) (h ht : Fs.NamesH),
+    γ.lvl = 1 → h.cur !! dbName = some (.file i) →
+    srvCtx (GF := GF) g sn ∗ srvCell sn (1 : Qp).half (.opening γ i) ∗
+      Fs.osNames sn.dir (.only [dbName]) (DFrac.own (1 : Qp).half) h ∗
+      dbNameCrash sn.dir h (· = some (.file i)) ∗
+      Fs.osNames sn.dir (.only [tmpName]) (DFrac.own 1) ht ∗
+      bbolt.boltIno γ i ∗ bbolt.boltState γ (1 : Qp).half D ∗ bbolt.boltCloser γ ∗ bbolt.boltSyncs γ ⊢
+      |NC={⊤}=> ∃ c : DbCfg, ⌜c.γ = γ ∧ c.i = i⌝ ∗ srvCell sn (1 : Qp).half (.live c)
 
 end defs
 

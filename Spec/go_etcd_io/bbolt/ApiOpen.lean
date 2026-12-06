@@ -10,6 +10,7 @@ public import Spec.go_etcd_io.bbolt.Options
 public import Spec.os.OpenFileS
 public import GooseLang.Ext.Fs.FsNoErr
 public import Spec.go_etcd_io.bbolt.ApiCrash
+public import GooseLang.Ext.Fs.TreeCommit
 
 @[expose] public section
 
@@ -113,6 +114,16 @@ def openGot (hd : OpenHold GF) (γ : BoltName) (i : Ino) (D : Data) : IProp GF :
   match hd with
   | .caller sy => iprop(boltState γ 1 D ∗ boltCloser γ ∗ (⌜sy = true⌝ -∗ boltSyncs γ))
   | .inv _ _ Q => iprop(boltState γ (1 : Qp).half D ∗ boltCloser γ ∗ boltSyncs γ ∗ Q γ i)
+
+/-- **The create made durable** (#88 ask 2): at the crash invariant's holder, if `os.OpenFile` created `b`
+(outcome `some (x, s, i)`), its log entry `x` is committed: `Open`'s `fdatasync` of the new file commits its
+creation (`Fsync`'s `commitCreated`, `examples/osfs/semantics/meta_file_fsync.go`), so a crash keeps the name.
+Nothing for the caller's holder (its options may not sync), nothing when the file existed. -/
+def openDur (hd : OpenHold GF) : Option (Nat × Nat × Ino) → IProp GF
+  | some (x, _, _) => match hd with
+    | .inv _ _ _ => osCommitted x
+    | .caller _ => emp
+  | none => emp
 
 end vocab
 

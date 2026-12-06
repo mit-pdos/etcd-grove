@@ -66,7 +66,8 @@ theorem v3rpc.kvServer.Txn.wp_proof
   iunfold v3rpc.raftKV at HKV
   icases HKV with ⟨-, -, -, #HTxn, -⟩
   iunfold v3rpc.kvTxnOk at HTxn
-  ihave #Hr' := Hr
+  ihave #Hr0 := v3rpc.txnReqIsU_base r cs ts es $$ Hr
+  ihave #Hr' := Hr0
   iunfold v3rpc.txnReqIs at Hr'
   icases Hr' with ⟨%Hrn, %csl, %ssl, %fsl, %cps, %sps, %fps, -, -, -, #Hs, #Hssl, #Hss, #Hf, #Hfsl, #Hfs⟩
   iunfold v3rpc.txnReqWire at Hwire

@@ -375,7 +375,7 @@ theorem v3compactor.Periodic.Run.wp_proof
         ihave #HC1 := HCT $$ %(sint.Z y0) %ctx %cd %«$a1_ptr»
         wp_apply +noauto HC1 $$ [HR Htok «$a1»] as %resp %err ⟨HR, Htok, #Herr⟩
         · iframe HR Htok #
-          iapply compactReqIs_of _ _ _ ⟨rfl, rfl⟩ $$ «$a1»
+          iapply compactReqIs_of_nil _ _ _ ⟨rfl, rfl⟩ rfl $$ «$a1»
         (try wp_auto)
         -- `err == nil || errors.Is(err, mvcc.ErrCompacted)`: `ErrCompacted` is an `errors.New` error
         ihave #Pmvcc : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc $$ []
