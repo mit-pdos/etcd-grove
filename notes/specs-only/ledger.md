@@ -23026,7 +23026,8 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   (`E err`); `Tx.WriteTo.spec`/`io.CopyN.spec`'s posts give `Wr true (bs₀ ++ bs)` on success and `Wr … ∨ B …` on an
   error. The old contract is the instance `B bs chunk := ∃ k ≤ chunk.length, Wr true (bs ++ chunk.take k)` (the
   backend's pipe writer, unchanged).
-- **Decision.** Pending (coordinator-E, #88).
+- **Decision.** Decided: OK (coordinator-E, #88 7458132819): `io.writerOkLe w L Wr B E` with the broken state `B`; the
+  old contract an instance by a law; when `io.writerOkLe` goes to Perennial, propose it in this W/B form.
 
 ## 2026-12-06 — `os.File.Write.wp_long`/`wp_empty` lack `osErrKnown` variants (#88 W3e, `server.snapshot`; helper H41; pending, lemma level)
 
@@ -23035,4 +23036,4 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   which `server.snapshot` gets the writer's `http.errStrOk`/`fmtErrorOkOrNil`.
 - **Proposed change.** `osErrKnown` variants of both, proved in `OffLong.lean` from `os.File.Write`'s spec (no spec
   text changes; lemmas).
-- **Decision.** Pending (coordinator-E, #88), after the item above.
+- **Decision.** Proof-only, fine (coordinator-E, #88 7458132819).
