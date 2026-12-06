@@ -44,7 +44,7 @@ and `srvKeepRestart_alloc` forming the rows at `RowPh.init` (`srvBkRow_init`/`bk
   red (no `sorry` allowed). Also `srvKeepAt` gaining `γp B` reaches `srvKeepInv` and `srvMemberDir`'s `gen` cases
   (`SrvCustody.gen` would carry `γp B` beside `γph γt kr`): NewServer.spec's vocabulary.
 - **Build state: the move (`702ada026f`) is UNBUILT** (stopped at budget; the only fk-lean2 build started was the seed of
-  the base `28ee45d838`). First step for the next agent: targeted build of `…etcdserver.SrvKeep`, `…dist.crash.CrashImageK`,
+  the base `28ee45d838`, which failed while seeding: `cp: cannot create directory '/home/ubuntu/grove/wt-b4r-wire-2026-12-06/.lake/build/ir': File exists`; remove that remote worktree before the next build so it re-seeds). First step for the next agent: targeted build of `…etcdserver.SrvKeep`, `…dist.crash.CrashImageK`,
   `…CrashImageKRFHolds`, `…KBStep`, `…MemberCrashBoot`, `…etcdstart.Restart`; then `etc/tier-check.py --check`.
   Likely fixes: opens/namespaces inside `SrvKeep.lean`'s `namespace crashK` block (it opens only `bkImage` beyond
   `keepDefs`' opens), and whether `memberRestartFacts` had taken `v3rpc_sem` (callers passing it explicitly).
