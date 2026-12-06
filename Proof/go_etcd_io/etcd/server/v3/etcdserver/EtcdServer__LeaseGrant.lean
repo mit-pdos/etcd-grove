@@ -55,7 +55,7 @@ theorem EtcdServer.LeaseGrant.wp_proof
   wp_start as ⟨%hg, #Hsrv, #Hau, #Hn, Hlt, Hrd, #Hcred, #Hctx, #Hlib, #HtokC, #Hspc, #Hst, Hreq, Hperm⟩
   obtain ⟨hlg, hrev⟩ := hg
   iunfold leaseGrantReqOwn at Hreq
-  icases Hreq with ⟨%hr, #HTTL, HID⟩
+  icases Hreq with ⟨%hr, #HTTL, HID, #HLU⟩
   ihave ⟨⟨%v, #Hf⟩, -⟩ := (isServerReqM_split _ s E ρ).1 $$ Hsrv
   iunfold srvReqFieldsAtM at Hf
   icases Hf with ⟨#Hgen, #HidG, -⟩

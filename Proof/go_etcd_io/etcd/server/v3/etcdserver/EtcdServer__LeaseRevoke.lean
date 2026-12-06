@@ -52,7 +52,7 @@ theorem EtcdServer.LeaseRevoke.wp_proof
   have hRR := hRR0 s E ρ
   wp_start as ⟨%hlm, #Hsrv, #Hau, #Hn, Hlt, Hrd, #Hcred, #Hctx, #Hlib, #HtokC, #Hspc, #Hst, #Hreq, Hperm⟩
   iunfold leaseRevokeReqRO at Hreq
-  icases Hreq with ⟨%hr, #HID⟩
+  icases Hreq with ⟨%hr, #HID, #HLU⟩
   ihave #Ppb : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb $$ []
   · iPkgInit
   wp_auto
