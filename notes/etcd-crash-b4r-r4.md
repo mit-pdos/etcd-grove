@@ -202,6 +202,30 @@ renStep src dst γ s1 s2 Qr` with `fracRest c s` (`c + s = 1`, or `c = 1` and no
 `fileAtI dst c2 is D ∗ fileFreeQ src c1`; `renStep`'s update is over code's lent `l` plus the caller's share `s`
 (`fracPlus`). `OpenSnapshotBackend.spec`/`rsbRecPreM` pass `none none`/`1` (plain) for now.
 
+**START HERE (2026-12-06, session b4r-r8; branch `b4r-r8-wip/2026-12-06`, on `b4r-r7/2026-12-06` `0b8bb7d659` with
+`origin/lean` `2009af5af1` merged, clean). STOPPED at task 1: nothing applied.**
+- **What was done:** etcd-grove-03's target (#50 7453997344) was written out as text, with its before/after:
+  `bootstrapCrashContract.kept`/`.recover` with the rows `srvFilesLent Nk Wt (srvRowsT id B KT KB) (srvRowsP dd B KP KB)` and
+  `Wt ⟨.files false, .settled⟩`, plus `walFilesH B.a`, code's `nameAtFQJ … srvRowShare B.i0 B.J`, `bootIcLaw` and `srvTermPos`.
+  The posts are `bootOkRK … (some B.i0) ∗ Wt ⟨.handle, .open0⟩` and `∃ is, bootOkRK … (some is) ∗ Wt ⟨.handle, .open1 j⟩`.
+  The text is in the worker's job dir, `tmp/b4r-r8/contract.md`, and was relayed in the session report. The reach scan
+  (scratch collection, `roots .`, no `--reuse`) is in the report.
+- **Why it stopped (three points, each needing a decision):**
+  - (1) **`bootOkRK`'s `Hwal` must move to the tag**, as B1's `Hpath` did: `none => wal.restartOk …`,
+    `some _ => ∃ h, wal.restartOkL … h … ∗ (∃ qp, walAreaHeld h.toWalA qp)`. After a crash-mode `bootstrap`, the WAL row
+    is at `.handle`, holding `walHistH h …`, so code cannot hold the whole `wal.restartOk`. `bootstrap.wp_proofRestart`
+    reaches the body through `bootOkR` (the meaning at `none` is unchanged by iota-reduction): coordinator-E's call, as B1.
+    Also open: whether the `some` arm ties `h` to the rows' handle (`h.toWalA = B.a …`).
+  - (2) **Layering.** The contract (etcdserver) cannot name dist/crash's `srvKBWF`/`srvICF`/`bkImgAny`, which
+    `srvOpen0Lent`/`srvRecLawK` are stated at. Proposed: the contract is generic in `KT KP KB IC0 gic0` and takes the kept
+    open's `newFileM`, the stop law and the recovery law as premises, as `specRestartAtM` does; the dist/crash caller
+    discharges them. The alternative is to move the payload and the lemmas down into etcdserver.
+  - (3) **The lent WAL callees do not exist:** `wal.Unsaved`, the directory probe, `openWALFromSnapshot`/`wal.Open` (the
+    `.files → .handle` step), `ReadAll` and `RecordSnapshotDrop`. Only `wal.Exist.wp_filesLent` exists. The crash-mode
+    cores (`bootstrap.specRestartBranchAt`/`RecoverAt` over `specRestartAtM` and the lent WAL) are several sessions' work.
+- **Next:** coordinator-E's decision on (1), and 03's on (2) and the `h` tie. Then the ledger entry (drafted in
+  `contract.md` §3), the contract text, the lent WAL specs (3), and the crash-mode cores.
+
 **START HERE (2026-12-06, session b4r-r7; branch `b4r-r7/2026-12-06`, on `b4r-r6/2026-12-06` `0df3102422`).**
 - **Gates (on `134148dd17`):** full VM build 74287 jobs exit 0; `tcb-report --check` 0 (312 axioms, 0 `sorry`s, 63
   opaques, unchanged); `axiom-tok-check --check` 0; tier ok (191), bounds ok (380). Reach scan (scratch collection,
