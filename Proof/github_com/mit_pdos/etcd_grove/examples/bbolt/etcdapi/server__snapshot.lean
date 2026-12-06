@@ -249,7 +249,7 @@ theorem server.snapshot.wp_proof
   · simp only [bbolt.openHold]
     isplitl [Hn]
     · iexact Hn
-    · iexact Hnh
+    · ileft; iexact Hnh
   wp_apply (hOpen (.caller false) snapDbN 2 R dir snapName (DFrac.own qd) j 1 h2 (W32 384) opts
       (DFrac.own 1) etcdOptsM D snapName_ok (by decide) trivial)
     $$ [$Pbolt $Hos $Hsi $Hpath $Hperm $Hhold $Hopts]

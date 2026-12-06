@@ -19,6 +19,7 @@ public import Proof.os.ErrorOk
 public import Proof.os.SharedExt
 public import Proof.os.UnlinkN
 public import Proof.os.IgnoringEINTR
+public import Proof.os.RemoveAllNE
 
 @[expose] public section
 
@@ -308,7 +309,7 @@ theorem os.Remove.wp_fileSncNFmt (d b : GoString) (j i : Ino) (N : NameSet) (R :
     iframe
     (try iexists o)
     (try iframe)
-    ipureintro; exact ⟨fun hc => by cases hc, fun hne => absurd (hw hne) h0⟩
+    ipureintro; exact ⟨(fun hc => by cases hc), fun hne => absurd (hw hne) h0⟩
   · try simp only [decide_eq_false h20, Bool.not_false]
     iapply wp_fupd
     try wp_auto
@@ -337,7 +338,7 @@ theorem os.Remove.wp_fileSncNFmt (d b : GoString) (j i : Ino) (N : NameSet) (R :
     iframe
     (try iexists o)
     (try iframe)
-    ipureintro; exact ⟨fun hc => by cases hc, fun hne => absurd (hw hne) h0⟩
+    ipureintro; exact ⟨(fun hc => by cases hc), fun hne => absurd (hw hne) h0⟩
 
 end proof
 

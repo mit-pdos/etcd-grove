@@ -1567,10 +1567,10 @@ theorem srv_dirClaims_gen (L : GooseLocalGS GF) (V : Fs.Hist) (j : Fs.Ino) :
     have hK0 : ∀ b' ∈ bs, ∀ J, V.now.entry j b' = some (.dir J) → J ∈ Ks :=
       fun b' hb' => hK b' (List.mem_cons_of_mem _ hb')
     cases he : V.now.entry j b with
-    | none => exact hrest Ks hK0 (fun J hJ => by cases hJ)
+    | none => exact hrest Ks hK0 (fun J hJ => by rw [he] at hJ; cases hJ)
     | some n =>
       cases n with
-      | file i => exact hrest Ks hK0 (fun J hJ => by cases hJ)
+      | file i => exact hrest Ks hK0 (fun J hJ => by rw [he] at hJ; cases hJ)
       | dir J =>
         have hJ : J ∈ Ks := hK b (List.mem_cons_self ..) J he
         have hK' : ∀ b' ∈ bs, ∀ J', V.now.entry j b' = some (.dir J') → J' ∈ Ks.erase J := by
