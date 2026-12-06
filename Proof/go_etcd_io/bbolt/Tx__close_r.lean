@@ -77,7 +77,7 @@ theorem Tx.close_r.wp_proof (wp_Txid : internal.common.Meta.Txid.spec (GF := GF)
   rw [hdb]
   -- batch 41: the spare reader's half of `B.spr`, for `removeTx`
   ihave ⟨Hpool, Hsp⟩ : (if src = .loan then
-      threadPool.isThreadPool (poolN K.N) K.B.pool (rdPair K.B K.db K.sp) else emp) ∗
+      threadPool.isThreadPoolL (poolN K.N) K.B.lvl K.B.pool (rdPair K.B K.db K.sp) else emp) ∗
       (if r.src = .loan then emp else ghostVar K.B.spr (1 : Qp).half (some k)) $$ [Hpool]
   · cases src
     · simp only [hsrc, ↓reduceIte]; iframe
@@ -89,7 +89,7 @@ theorem Tx.close_r.wp_proof (wp_Txid : internal.common.Meta.Txid.spec (GF := GF)
   ihave Hback : |={⊤}=> pairBack K src $$ [Hloan Hpool Hmtok Hstok Htok]
   · cases src
     · simp only [hsrc, ↓reduceIte, pairBack]
-      iapply threadPool.giveBack (poolN K.N) K.B.pool (rdPair K.B K.db K.sp) ⊤ CoPset.subseteq_top
+      iapply threadPool.giveBackL (poolN K.N) K.B.lvl K.B.pool (rdPair K.B K.db K.sp) ⊤ CoPset.subseteq_top
       iframe Hpool Hloan
       iunfold rdPair; iframe
     · simp only [hsrc, reduceCtorEq, ↓reduceIte, pairBack, sparePair, rdPair]

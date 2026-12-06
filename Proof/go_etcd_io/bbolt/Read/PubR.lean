@@ -268,7 +268,7 @@ key and value live while `tx` is). -/
 theorem rKV_curAt (γ : BoltName) (tx : Loc) (r : TxReg) (v : View) (bv : List w8)
     (es : List BoltEnt) (i : Nat) (pg : List w8) (idx : Nat) (k vl : GoSlice) (fl : w32)
     (hes : es = bktEntries v.pages bv) (hget : (rEnts v bv)[i]? = some (pg, idx)) :
-    reg tx (bnsOf γ.gs) r ∗ viewOf r v ∗ rKV (GF := GF) v pg idx k vl fl ⊢
+    reg tx (bnsOf γ.gs γ.lvl) r ∗ viewOf r v ∗ rKV (GF := GF) v pg idx k vl fl ⊢
       curAt tx γ es i k vl ∗ ⌜fl = (leafElem pg idx).flags'⌝ := by
   have hidx : idx < pageCount pg := by
     unfold rEnts at hget
@@ -330,7 +330,7 @@ its flags are plain (a bucket's), with nil (the empty value) when they are a buc
 theorem rKV_pub (γ : BoltName) (tx : Loc) (r : TxReg) (v : View) (bv : List w8)
     (es : List BoltEnt) (i : Nat) (pg : List w8) (idx : Nat) (k vl : GoSlice) (fl : w32)
     (hf : rdCurFacts v bv es) (hget : (rEnts v bv)[i]? = some (pg, idx)) :
-    reg tx (bnsOf γ.gs) r ∗ viewOf r v ∗ rKV (GF := GF) v pg idx k vl fl ⊢
+    reg tx (bnsOf γ.gs γ.lvl) r ∗ viewOf r v ∗ rKV (GF := GF) v pg idx k vl fl ⊢
       curAt tx γ es i k (if fl &&& W32 1 = W32 0 then vl else slice.nil) := by
   obtain ⟨-, -, hm⟩ := hf
   obtain ⟨hpgm, hidx⟩ := rEnts_mem v bv i pg idx hget
@@ -369,7 +369,7 @@ the cursor's `es` (nil, nil past the end; `rKV_pub`'s value), and where the stac
 theorem rCurKV_pub (γ : BoltName) (tx : Loc) (r : TxReg) (v : View) (bv : List w8) (pp : Loc)
     (els : List elemRef) (s : Nat) (k vl : GoSlice) (fl : w32) (es : List BoltEnt)
     (hf : rdCurFacts v bv es) :
-    reg tx (bnsOf γ.gs) r ∗ viewOf r v ∗ rCurKV (GF := GF) v bv pp els s k vl fl ⊢
+    reg tx (bnsOf γ.gs γ.lvl) r ∗ viewOf r v ∗ rCurKV (GF := GF) v bv pp els s k vl fl ⊢
       curAt tx γ es s k (if fl &&& W32 1 = W32 0 then vl else slice.nil) ∗
       ⌜rPosAt v bv pp els s (s + 1) ∨ (s = (rEnts v bv).length ∧ ∃ i, rPosAt v bv pp els i s)⌝ := by
   have hlen := rdCurFacts_len v bv es hf

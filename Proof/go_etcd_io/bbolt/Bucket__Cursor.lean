@@ -44,9 +44,9 @@ theorem Bucket.Cursor.wp_proof (hcur : ∀ [ExtSemantics fsExt] [FsSemOk] [HasEx
     icases Hreg' with ⟨#Hreg', -⟩
     icombine Hreg Hreg' gives %hr
     obtain ⟨-, rfl⟩ := hr
-    ihave #Hcore : BC.core (GF := GF) ⟨bnsOf γ.gs, γ.ns, db, p, sp, t0⟩ $$ []
+    ihave #Hcore : BC.core (GF := GF) ⟨bnsOf γ.gs γ.lvl, γ.ns, db, p, sp, t0⟩ $$ []
     · unfold BC.core; unfold isBoltP; icases HbP with ⟨$, -⟩
-    iapply hcur ⟨bnsOf γ.gs, γ.ns, db, p, sp, t0⟩ tx r true q b DFrac.discard $$ [Hex]
+    iapply hcur ⟨bnsOf γ.gs γ.lvl, γ.ns, db, p, sp, t0⟩ tx r true q b DFrac.discard $$ [Hex]
     · unfold statsTok; simp only [ite_true]; iframe; iframe #; unfold reg; iframe #
     inext
     iintro %cur ⟨%stk, Hc, Hs, Hcap, Hex, -⟩

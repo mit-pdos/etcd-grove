@@ -5,7 +5,7 @@ definitions `Spec/go_etcd_io/bbolt/Api.lean` seals its transaction predicates to
 over the core (`rdTx`, A2), their parts (`rtxFrac`, `wtxFrac`, `viewOf`, `nodeLoc`, `handleFrag`)
 and every `Api.lean` law restated over the definitions (U5, U6 prove them).
 
-Each takes the name's decoded names `B` and namespace `N` (`bnsOf γ.gs`, `γ.ns`) in place of `γ`.
+Each takes the name's decoded names `B` and namespace `N` (`bnsOf γ.gs γ.lvl`, `γ.ns`) in place of `γ`.
 -/
 module
 
@@ -285,7 +285,7 @@ state `C` the reader began on: its meta copy is `C`'s current meta, its view `C`
 formed (what `fileHolds` asks of a file's state: `metaOk`, `treeOK`, txid at least 1, the
 high-water mark's pages inside `maxMapSize`), its synced freelist page, if any, is the recorded
 `fx` (`fxOK`: the page and its valid bytes, which the store keeps while the reader is registered,
-S4a's blocker 2), and its txid's persistent time receipt (so below `receiptBound GF ≤ 2 ^ 62`:
+S4a's blocker 2), and its txid's persistent time receipt (so below `receiptBound GF ≤ 2 ^ 63`:
 `metaR`'s, copied at `Begin`). Persistent. -/
 def rdxC (v : View) (mv : Meta) (fx : Option (Nat × List w8)) : IProp GF :=
   iprop(∃ C : CommitSt, ⧖ C.txid ∗
@@ -452,7 +452,7 @@ def rdTx (B : BNs) (N : Namespace) (tx : Loc) (src : PairSrc) (q : Qp) (T : TxVi
     ⌜T = TxView.ofC c ∧ r.db = db ∧ r.rw = false ∧ r.src = src⌝ ∗ reg tx B r ∗
     isBoltCoreP B N db p sp t0 ∗ ghostVar r.n.v q.half (c, TxX.rd v mv k) ∗
     ghostVar r.n.ex q () ∗ rtxFrac B tx r q T v mv k ∗
-    (if src = .loan then threadPool.isThreadPool (poolN N) B.pool (rdPair B db sp)
+    (if src = .loan then threadPool.isThreadPoolL (poolN N) B.lvl B.pool (rdPair B db sp)
      else ghostVar B.spr q.half (some k)))
 
 /-- **`tx` is a transaction of `B`/`N` with the view `T` at fraction `q`** (design §3.10; what
