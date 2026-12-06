@@ -356,7 +356,7 @@ theorem Main.wp_proof [HasExt reflectExt]
     wp_apply wp_fork_level0 $$ [Hdone cli shared]
     · iintro Hlt
       (try wp_auto)
-      wp_apply (wp_apiserver cl [x] V ρ.rd.raft ρ.rd.kv γc _ hsame hkc hkr) $$ [$Hlt] as ⟨Hlt, -⟩
+      wp_apply (wp_apiserver cl [x] V ρ.rd.raft ρ.rd.kv γc _ hsame hkr) $$ [$Hlt] as ⟨Hlt, -⟩
       · iframe #
         rw [show List.map client.SrvAt.addr [x] = [clientAddr] from rfl]
         iframe #
