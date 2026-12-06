@@ -845,7 +845,7 @@ member's header. A compaction is not a state change of the clients' KV (M2's A4)
 def etcdCompactSpecW (E : apply.AEnv GF) (γr : ReadNames) (cid mid : w64) :
     CompactReqM → (CompactRespM → IProp GF) → IProp GF :=
   fun (o : CompactReqM) (Φ : CompactRespM → IProp GF) =>
-    iprop(⌜1 ≤ sint.Z o.revision ∧ o.physical = false ∧ γr.kv.cmp = true⌝ ∗
+    iprop(⌜1 ≤ sint.Z o.revision ∧ o.physical = false⌝ ∗
       kvRevLbZ γr.kv (sint.Z o.revision + γr.kv.cret) ∗
       ∀ m : CompactRespM, ⌜m.hdr.clusterId = cid ∧ m.hdr.memberId = mid⌝ -∗ Φ m)
 
@@ -2553,7 +2553,7 @@ gets a reply; the error outcome at every description. -/
 def etcdCompactSpecV (γk : KVNames) :
     GrpcMd → CompactReqM → (CompactRespM → IProp GF) → (GoString → IProp GF) → IProp GF :=
   fun _ (o : CompactReqM) (Φ : CompactRespM → IProp GF) (Ψe : GoString → IProp GF) =>
-    iprop((□ ∀ d, Ψe d) ∗ ⌜1 ≤ sint.Z o.revision ∧ o.physical = false ∧ γk.cmp = true⌝ ∗
+    iprop((□ ∀ d, Ψe d) ∗ ⌜1 ≤ sint.Z o.revision ∧ o.physical = false⌝ ∗
       kvRevLbZ γk (sint.Z o.revision + γk.cret) ∗ ∀ m : CompactRespM, Φ m)
 
 end viewHF
@@ -2619,8 +2619,8 @@ def kvRegsV (a : GoString) (γ : KVNames) : IProp GF :=
       go!"/etcdserverpb.KV/DeleteRange" (etcdDeleteSpecV γ) ∗
     isGrpcRpcMd (Req := pbTxnRequest) (Rep := pbTxnResponse) a go!"/etcdserverpb.KV/Txn"
       (etcdTxnSpecV γ) ∗
-    □ (⌜γ.cmp = true⌝ → isGrpcRpcMd (Req := pbCompactionRequest) (Rep := pbCompactionResponse) a
-      go!"/etcdserverpb.KV/Compact" (etcdCompactSpecV γ)))
+    isGrpcRpcMd (Req := pbCompactionRequest) (Rep := pbCompactionResponse) a
+      go!"/etcdserverpb.KV/Compact" (etcdCompactSpecV γ))
 
 instance kvRegsV_persistent (a : GoString) (γ : KVNames) : Persistent (kvRegsV (GF := GF) a γ) := by
   have := isGrpcRpcMd_persistent (Req := pbPutRequest (GF := GF)) (Rep := pbPutResponse (GF := GF)) a
@@ -2683,15 +2683,11 @@ theorem kvRegsV_rpcTxn (addrs : List GoString) (γ : KVNames) :
         (etcdTxnSpecV γ) :=
   isGrpcRpcsMd_of_each _ _ _ (fun a => by unfold kvRegsV; iintro ⟨-, -, -, H, -⟩; iexact H) addrs
 
-theorem kvRegsV_rpcCompact (addrs : List GoString) (γ : KVNames) (hc : γ.cmp = true) :
+theorem kvRegsV_rpcCompact (addrs : List GoString) (γ : KVNames) :
     ([∗list] a ∈ addrs, kvRegsV (GF := GF) a γ) ⊢
       isGrpcRpcsMd (Req := pbCompactionRequest) (Rep := pbCompactionResponse) addrs
         go!"/etcdserverpb.KV/Compact" (etcdCompactSpecV γ) :=
-  isGrpcRpcsMd_of_each _ _ _ (fun a => by
-    unfold kvRegsV
-    refine (sep_elim_right.trans (sep_elim_right.trans (sep_elim_right.trans
-      sep_elim_right))).trans (intuitionistically_elim.trans ?_)
-    exact (and_intro .rfl (pure_intro hc)).trans imp_elim_left) addrs
+  isGrpcRpcsMd_of_each _ _ _ (fun a => by unfold kvRegsV; iintro ⟨-, -, -, -, H⟩; iexact H) addrs
 
 /-- The `*kv`'s object. -/
 theorem isKv_kvObjAt (api : Loc) (γ : KVNames) (dup : Bool) :

@@ -62,3 +62,31 @@ Go's compaction handling is the auth-off one (auth checked at create only, `v3rp
 
 No etcd bug found on these paths. A design note, not a crash: with auth on, the peer `/members/hashkv` route serves
 `HashByRev` at any revision without authentication (only the cluster-ID header is checked).
+
+## Round 2: the addendum's definitions (#84 7453031176, OK 7453045847)
+
+Three more fresh non-author `axiom` passes, Go at the pin `a86c6b486`, against the addendum's edits: `srvApi.crevOk`
+loses `⌜cmp = false → c = -1⌝`; `etcdCompactSpecV/W` lose `cmp = true`; `reqPropOk`'s compaction form loses
+`cmp = true ∧`.
+
+- **`monitorClusterVersions`** (`reqPropOk`, premise side): SOUND. It proposes cluster-version updates only, never
+  a compaction, so the compaction form of its admission is never used.
+- **`Serve_dist`** (`etcdCompactSpecV` a promise; `srvApi.crevOk` in its premise through the KV invariants):
+  SOUND. The auth-off table's Compact entry is the only one (`S2Interim.lean:358`; `etcdSvcOn` has none). The Go
+  path `kvServer.Compact` (`v3rpc/key.go:139`) → `EtcdServer.Compact` (`v3_server.go:383-432`) →
+  `applierV3backend.Compaction` (`apply/backend.go:66-80`) → `store.Compact` (`mvcc/kvstore.go:197-222`) reads
+  nothing corresponding to the mode. `ErrCompacted`/`ErrFutureRev` are allowed errors, never refusals, and
+  `physical = false` keeps `<-Physc` unreached. The success header carries the ids (`header.go:40-61`). The watch
+  binding law `W.crevOk c -∗ c = -1 ∨ kvCmpPermit` (`S2Interim.lean:283`) keeps its conclusion.
+- **The 17 dist client axioms** (`RequestProgress_dist`, `Watch_dist`, the 15 `authd.*_dist`; both changed
+  definitions on the premise side): SOUND. `srvApi.crevOk` reaches them only inside the per-stream guard
+  `□ (watchSrvFacts V -∗ isWGS V G)` (`InvWatch.lean:1485`). The posts' compaction clause is `cmpOkOf` (`0 ∨
+  kvCmpPermit`, `WatchStateDefs.lean:160,322`), mode-free. A compacted watch start comes back as the error case
+  (`watcher_group.go:255`, `v3rpc/watch.go:457`, `client/v3/watch.go:740,127`). Progress goes to synced watchers
+  only (`watchable_store.go:528`). A compacted PrevKV is nil, which `prevKvOk` admits. The `authd.*` axioms assume
+  auth on, whose table has no Compact entry.
+
+No etcd bug found. (The tombstone-at-the-compaction-revision bug is fixed at the pin.)
+
+In-process, the deleted conjunct's only user was `client.srvOnce_noCmp`. Stage D replaces it by the workloads'
+plans (`etcdstart.srvOnce_of_plan`; authkv's history invariant and authlease's cell now carry `changesOnce`).

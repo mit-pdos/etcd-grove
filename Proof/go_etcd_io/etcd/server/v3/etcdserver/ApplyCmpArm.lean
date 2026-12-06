@@ -960,7 +960,7 @@ theorem cmpAdmit_of_entry (γk : KVNames) (cmp : Bool) (A : List EntryModel) (m 
     (hdec : apply.irrDecode m.data = some rq) (h : cmpEntryOk γk cmp A m) :
     apply.cmpAdmit log rq := by
   intro hk r hr
-  obtain ⟨-, hc, hrl⟩ := h ht hd rq hdec hk
+  obtain ⟨hc, hrl⟩ := h ht hd rq hdec hk
   subst hl
   have h0 : 0 < sint.Z r := by
     obtain ⟨⟨-, r', hr', h1⟩, -⟩ := hc
@@ -1004,21 +1004,19 @@ theorem cmpPermRq_of_entry (E : apply.AEnv GF) (γk : KVNames) (hCp : E.Cp = kvC
   iintro #Hlb
   iunfold apply.cmpPermRq
   iintro !> %hk %r %hr
-  obtain ⟨hcm, hc, hrl⟩ := hcl ht hd rq hdec hk
+  obtain ⟨hc, hrl⟩ := hcl ht hd rq hdec hk
   have h0 : 0 < sint.Z r := by
     obtain ⟨⟨-, r', hr', h1⟩, -⟩ := hc
     rw [hr] at hr'; cases hr'; omega
   have h1 := hrl r hr
   rw [hCp]
   iunfold kvCpOk
-  isplitl
-  · iright
-    iunfold kvCmpPermit
-    isplitr
-    · ipureintro; exact h0
-    iapply kvRevLbZ_mono γk (sint.Z r + γk.cret) ((kvModel γk A).length - 1) (by omega)
-    iexact Hlb
-  · ipureintro; intro h; rw [hcm] at h; cases h
+  iright
+  iunfold kvCmpPermit
+  isplitr
+  · ipureintro; exact h0
+  iapply kvRevLbZ_mono γk (sint.Z r + γk.cret) ((kvModel γk A).length - 1) (by omega)
+  iexact Hlb
 
 /-- **The transfer (S3-3, item 8)**: an entry `m` of the committed log after `A` (a lower bound of
 it, as `applyEntryNormal`'s proof holds) gets its claim from the KV invariant's, at the invariant's
@@ -1269,7 +1267,7 @@ theorem crevOf_permit (γ : ServerRaftNames) (γk : KVNames) (A : List EntryMode
     rw [crevOf_snoc]
     rcases kvCrevEntry_cases γk.c0 γk.ch0 (crevOf γk B) m with heq | ⟨rq, r, ht, hd, hdec, hk, hrc, heq⟩
     · rw [heq]; imodintro; iexact Hih
-    · obtain ⟨-, hc, hrl⟩ := Hcl ht hd rq hdec hk
+    · obtain ⟨hc, hrl⟩ := Hcl ht hd rq hdec hk
       have h1 : 1 ≤ sint.Z r := by
         obtain ⟨⟨-, r', hr', h1⟩, -⟩ := hc
         rw [hrc] at hr'; cases hr'; exact h1

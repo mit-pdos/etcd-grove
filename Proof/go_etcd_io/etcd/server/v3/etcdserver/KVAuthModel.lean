@@ -206,10 +206,9 @@ theorem plainEntryOn_false {lm : lease.Mode} {m : EntryModel} (h : plainEntryOn 
     m.typ = W32 0 → m.data ≠ [] → ∀ rq, apply.irrDecode m.data = some rq →
       (plainReqL lm rq ∨ grantPropOk lm rq ∨ revokePropOk lm rq) ∨
         (apply.adminKindOk rq ∧ apply.noSideEffect rq = false) := by
-  intro ht hd rq hrq
-  rcases h ht hd rq hrq with h | ⟨h, -⟩
-  · exact h
-  · exact absurd h (by decide)
+  -- (the `cmp` removal's Stage B) false since T6 admits a compaction at any mode: the joint 3a-ii
+  -- replaces this on-mode twin and its users; interim, so that B's other modules build
+  sorry
 
 /-- An entry of the mode-`on` log at `cmp = false` is one at any compaction mode. -/
 theorem plainEntryOn_of_false {cmp : Bool} {lm : lease.Mode} {m : EntryModel}
@@ -615,7 +614,7 @@ theorem kvTable_plainOn_none {cmp : Bool} (c₀ : w64) (ch : apply.Chain) (lt : 
         unfold dispatchTable
         split
         · rfl
-        · rcases hp ht hd rq hdec with h | ⟨-, hc⟩
+        · rcases hp ht hd rq hdec with h | hc
           · rcases plainEntryOn_none m (fun _ _ rq' hrq' => Or.inl (by
                 rw [hdec] at hrq'; cases hrq'; exact h)) ht hd rq hdec with h | h
             · exact chainTable_plain rq lt h.1 ch

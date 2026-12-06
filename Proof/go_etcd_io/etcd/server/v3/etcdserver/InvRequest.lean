@@ -1826,7 +1826,7 @@ theorem kvRevLb_same (γk γk' : KVNames) (h : kvSame γk γk') (r : w64) :
   unfold kvRevLb; exact kvRevLbZ_same γk γk' h _
 
 /-- **What a proposal of `rq` needs** (M2's apply side, item 6, 2026-10-31): the write forms
-(`reqPropOkW`); or, in the cluster's compaction mode, a compaction in M2's scope at a reached
+(`reqPropOkW`); or (at any mode since the `cmp` removal's Stage B) a compaction in M2's scope at a reached
 revision at least the cluster's retention behind a reached one (`kvRevLbZ`, C3's server stage),
 its result trivial. (The lease-grant stage's §2.7, 2026-11-03, the user's (C):) or, in a cluster
 that grants leases, a grant (`grantPropOk`), its result trivial and no client's update: the KV
@@ -1838,7 +1838,7 @@ KV invariant (`kvGrantIds`). -/
 def reqPropOk (γk : KVNames) (rq : apply.IRRModel) (Qr : List EntryModel → IProp GF) :
     IProp GF :=
   iprop(reqPropOkW γk rq Qr ∨
-    (⌜γk.cmp = true ∧ compactPropOk rq ∧ rqShape γk.lm rq ∧
+    (⌜compactPropOk rq ∧ rqShape γk.lm rq ∧
         Qr = fun _ => iprop(True)⌝ ∗
       ∃ r : w64, ⌜rq.compaction = some r⌝ ∗ kvRevLbZ γk (sint.Z r + γk.cret)) ∨
     ⌜(grantPropOk γk.lm rq ∨ revokePropOk γk.lm rq) ∧ rqShape γk.lm rq ∧

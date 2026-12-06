@@ -359,7 +359,7 @@ theorem kv_prop_au_cmp (γ : ServerRaftNames) (γk : KVNames) (d : List w8)
     (id : w64) (γf : GName) (hid : apply.irrId rq = some id)
     (ha : attrIdOk γ.raft.cfg rq) (E : CoPset) (hE1 : ↑kvcN ⊆ E) (hE2 : ↑srvRaftN ⊆ E)
     (r : w64) (hr : rq.compaction = some r)
-    (hform : γk.cmp = true ∧ compactPropOk rq ∧ rqShape γk.lm rq) :
+    (hform : compactPropOk rq ∧ rqShape γk.lm rq) :
     ⊢ kvInv (GF := GF) γ γk -∗ kvCertInv γ γk -∗ srvRaftLogInv γ -∗
       idClaim γk.ids id d γf -∗ idRegd γk.ids id -∗ kvRevLbZ γk (sint.Z r + γk.cret) ={E}=∗
       srvPropAu1 γ d (fun _ => iprop(True)) := by
@@ -403,13 +403,13 @@ theorem kv_prop_au_cmp (γ : ServerRaftNames) (γk : KVNames) (d : List w8)
       intro rq' h
       rw [hed, hdec] at h
       cases h
-      exact compactPropOk_nonwrite rq hform.2.1
+      exact compactPropOk_nonwrite rq hform.1
     -- the entry's claim: its revision one of the model's before it
     have hclaim : cmpEntryOk γk γk.cmp L e := by
       intro _ _ rq' h _
       rw [hed, hdec] at h
       cases h
-      refine ⟨hform.2.1, fun r' hr' => ?_⟩
+      refine ⟨hform.1, fun r' hr' => ?_⟩
       rw [hr] at hr'
       cases hr'
       have h1 := HL0r
@@ -420,9 +420,9 @@ theorem kv_prop_au_cmp (γ : ServerRaftNames) (γk : KVNames) (d : List w8)
       intro _ _ rq' h
       rw [hed, hdec] at h
       cases h
-      exact Or.inr (Or.inl hform.2.1)
+      exact Or.inr (Or.inl hform.1)
     have hsh : entryShape γk.lm e :=
-      ⟨fun _ => Or.inr ⟨rq, by rw [hed]; exact hdec, ⟨id, hid⟩, hform.2.2⟩, fun h => absurd het h⟩
+      ⟨fun _ => Or.inr ⟨rq, by rw [hed]; exact hdec, ⟨id, hid⟩, hform.2⟩, fun h => absurd het h⟩
     ihave #Hecl : entryClaim γk.ids e $$ []
     · iunfold entryClaim
       iright
@@ -433,7 +433,7 @@ theorem kv_prop_au_cmp (γ : ServerRaftNames) (γk : KVNames) (d : List w8)
       ipureintro; exact ⟨hdec, hid⟩
     ihave #Hw' := kvWork_snoc γ.raft γk L e hsh (fun h => absurd het h)
       (entryPutsOk_of_data e d rq hed hdec hk) (attrEntryOk_of _ e d rq hed hdec ha) $$ Hw Hecl
-    ihave Hgo := grantIdOwn_cmp (GF := GF) γk rq hform.2.1
+    ihave Hgo := grantIdOwn_cmp (GF := GF) γk rq hform.1
     ihave HG := kvGrantIds_snoc γk L e d rq het hed hdec $$ HG Hgo
     imod Hclose $$ [HL Hσ HG] with -
     · inext

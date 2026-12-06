@@ -21784,3 +21784,13 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   arm, its claim, `x.crev = crevOf γk A` in `kvAppliedOn`) is the no-mode plan's 3a-ii, joint (#84 7452749787).
 - **Decision.** coordinator-E #84 7452828035 ("OK to B's trusted part as drafted"; T7 approved by Upamanyu, #84 7450873051);
   the four `srvKVInvsOn` axioms reviewed before B's edits land.
+- **Addendum** (#84 7453031176, found by B's build). More definitions read the mode the same way, so each loses its
+  reading:
+  - `srvApi.crevOk` loses `⌜cmp = false → c = -1⌝`, as `kvCpOk` did; its law `crevOk_off.law` goes.
+  - `etcdCompactSpecV`/`etcdCompactSpecW` lose `cmp = true` from the Compact entry's precondition.
+  - `reqPropOk` loses `cmp = true ∧` from its compaction form.
+  - `kvRegsV` loses its `cmp = true` guard on the Compact registration.
+  - `client_Compact_kv.law` loses its `cmp = true` premise.
+  Decision: coordinator-E #84 7453045847, conditional on three fresh reviews. All three were SOUND:
+  `monitorClusterVersions`, `Serve_dist` and the 17 dist client axioms
+  (`notes/axiom-review/nocmp-b-srvkvinvson.md`, round 2).
