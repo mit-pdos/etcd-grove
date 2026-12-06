@@ -100,7 +100,8 @@ import (
 // search every ancestor of a root, search, read and write every covered
 // directory (read since 2026-12-06, #88 R2, F2 of fs-r2-pathfits.md: an open
 // or openat of a directory needs it; a statement about the tree at boot, the
-// program's own mkdirs granting their owner read, write and search), and read
+// program's own mkdirs granting their owner read, write and search under the
+// umask clause held with it, branch i88w-permenv), and read
 // and write every covered file (no EACCES, on the walk, on an open for
 // writing, or on an open or openat of a directory); no directory's sticky bit denies a removal or a rename; no
 // covered file or directory has the immutable or append-only attribute (EPERM

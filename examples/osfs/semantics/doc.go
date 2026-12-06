@@ -230,8 +230,8 @@
 //	                              2026-11-19; TestLocksProcReaderEagain,
 //	                              TestNoIoErrNameTooLong)
 //	                              + C's fd limits: no EMFILE/ENFILE  NoIoErr's docstring, Impl.lean's
-//	                              (open and openat)
-//	                              (assumed; contrast:                "Environment" (env_config.go)
+//	                              on open and openat (assumed;       "Environment" (env_config.go)
+//	                              contrast:
 //	                              TestNoIoErrEmfile; user, 2026-11-19)
 //	                              - flock (NoMapLockErr's: one       IoCovers (no "Flock")
 //	                              premise per call; user, 2026-11-20)

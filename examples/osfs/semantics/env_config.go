@@ -42,7 +42,9 @@ import (
 //   - no fd is closed while a lock call on it is in flight (2026-11-19, the
 //     user's decision on the attack's finding F1'): env_no_close_during_lock.go.
 //   - fds within the limits (2026-11-19, the user's decision on the attack's
-//     finding F2'): at every open(2) and openat(2) the process holds fewer fds than its
+//     finding F2'): at every open(2) and openat(2) (os.RemoveAll holds one
+//     fd per directory level below its target, so this also bounds the
+//     depth of the trees it removes) the process holds fewer fds than its
 //     RLIMIT_NOFILE soft limit (which Go's syscall init raises) and the
 //     system's open files are below fs.file-max, so open gives no EMFILE or
 //     ENFILE. The model always has a free fd (FdFree is unbounded), so
@@ -62,7 +64,9 @@ import (
 //     #88 R2, finding F2 of notes/axiom-review/fs-r2-pathfits.md,
 //     coordinator-E's decision, held for Upamanyu's and Frans's review; a
 //     statement about the tree at boot: the program's own mkdirs grant their
-//     owner read, write and search, meta_perm_owner.go; contrast measured as
+//     owner read, write and search, meta_perm_owner.go, given the umask
+//     clause held with this text on branch i88w-permenv (review R1: under
+//     umask 0o400 a mkdir(0o700) is not readable); contrast measured as
 //     nobody: TestNoIoErrPermDirRead, a 0o300 directory makes RemoveAll fail
 //     with EACCES); no
 //     directory's sticky bit denies a removal or rename in it; no entry has

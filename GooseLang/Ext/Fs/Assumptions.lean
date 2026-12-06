@@ -233,7 +233,8 @@ every ancestor of a root and search, read and write every covered directory, and
 covered file (no `EACCES`, on the walk, on an `open` for writing, or on an `open`/`openat` of a directory,
 which needs read; the read added 2026-12-06, #88 R2, finding F2 of
 `notes/axiom-review/fs-r2-pathfits.md`, held for Upamanyu's and Frans's review: a statement about the
-tree at boot, the program's own `mkdir`s granting their owner read, write and search), no covered directory's sticky bit denies a
+tree at boot, the program's own `mkdir`s granting their owner read, write and search under the umask
+clause held with it, branch `i88w-permenv`), no covered directory's sticky bit denies a
 removal or rename, no covered file or directory has the immutable or append-only attribute, the sysctls
 `fs.protected_symlinks` and `fs.protected_regular` deny nothing, an idmapped mount (if any) maps the
 process's fsuid and fsgid (no `EOVERFLOW` from `may_create`), and no Linux security module, seccomp
@@ -248,7 +249,8 @@ or search (`models/os/model.go`'s `modelCreatePerm`, `models/syscall/model.go`'s
 2026-12-06), and no translated code can `chmod` (`examples/osfs/semantics/meta_perm_owner.go`: measured as
 a non-root user, such modes give `EACCES` on the later `open` or walk).
 **Fds and locks** (configuration C's environment too; 2026-11-19, the user's decisions on the attack's
-findings F2' and F1'): at every `open` and `openat` the process holds fewer fds than its `RLIMIT_NOFILE` soft limit
+findings F2' and F1'): at every `open` and `openat` (`os.RemoveAll` holding one fd per directory level,
+this bounds the depth of the trees it removes) the process holds fewer fds than its `RLIMIT_NOFILE` soft limit
 and the system's open files are below `fs.file-max` (no `EMFILE`/`ENFILE`; measured as a contrast:
 `TestNoIoErrEmfile`); and no fd is closed while a lock call on it is in flight
 (`env_no_close_during_lock.go`).
