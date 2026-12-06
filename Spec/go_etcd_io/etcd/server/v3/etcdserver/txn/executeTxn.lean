@@ -62,7 +62,7 @@ abbrev txn.executeTxn.spec : Prop :=
       ((⌜err = GoInterface.nil ∧ n = W64 (txn.nestedCount s0 t : Int) ∧
             (txn.MTxn.isRead k = true → run.1 = [])⌝ ∗
         mvcc.api.mvccTxn tw γ trace (txn.MTxn.append k run.1) ∗
-        txn.respsIs skip tresp ops run.2 ∗ txn.respsRt tresp ∗
+        txn.respsIs skip s0 (W64 (k.state.log.length : Int)) (txn.mstate k) tresp ops run.2 ∗ txn.respsRt tresp ∗
         (if txn.MTxn.isRead k then iprop(True)
          else txn.leasesKnown L (txn.mstate (txn.MTxn.append k run.1))) ∗
         (⌜txn.MTxn.isRead k = true⌝ ∨ lease.leaseOwnW (mvccLeases γ) L
