@@ -1911,7 +1911,7 @@ theorem NewServer.wp_proofRG
       (by rw [Hrn1, Hrule, Hc0]) id (srvTrKey γn γk) (srvTrStopK γk)
       (by rw [Hrn5, Hrid]))
     iframe Hkvinv Hsrl
-    iapply clusterWorkloadOkM_of false ρ E₀
+    iapply clusterWorkloadOkM_of ρ E₀
     iframe Hkvinv Hsrl HNZ0
   -- (R2b-3d stage 5c) the `transport` field read-only before the install: the environment's
   -- `Stop` names it (`srvTrStop`)

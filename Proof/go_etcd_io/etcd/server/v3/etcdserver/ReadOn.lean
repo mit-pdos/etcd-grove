@@ -847,6 +847,80 @@ theorem kv_read_compose_on (γ : ServerRaftNames) (γk : KVNames)
     iintro !>
     iexact HQs
 
+/-- The clients' results are ones the server's two logs agree on, at the deposits' state function
+`kvStOff` (`readQs_qinv`'s over the one `kvInv`, through `kvRaftOfOn_eqv`). -/
+theorem readQs_qinv_off (γ : ServerRaftNames) (γk : KVNames) (gs : List GName) :
+    ⊢ kvInv (GF := GF) γ γk -∗ ([∗list] g ∈ gs, regOk γk g) -∗ srvQInv γ (readQs gs) := by
+  iintro #Hinv #Hgs
+  iunfold srvQInv
+  iintro !> %A %B %Hab #HA
+  iunfold kvInv at Hinv
+  icases Hinv with ⟨#Hinv, -⟩
+  have HkvM := kvMainN_sub
+  iinv Hinv with >Hi Hclose
+  icases Hi with ⟨%L, HL, Hσ, Hh, %Hok, #Hw, HG⟩
+  imod Hclose $$ [HL Hσ Hh HG] with -
+  · inext; iexists L; iframe HL Hσ Hh Hw HG; ipureintro; exact Hok
+  ihave HB := readQs_eqv γk (kvStOff γk) A B
+    (by simp only [kvStOff, kvModel, kvFold,
+      kvRaftOfOn_eqv γ γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) A B Hab Hok.2.2.2.1]) gs $$ Hgs HA
+  imodintro
+  inext
+  iintro !>
+  iexact HB
+
+/-- **One read update for the registered clients `gs`, from the KV invariant with auth off**
+(no-mode N3 m5a, 2026-12-06: `kv_read_compose`'s over the one `kvInv`, the deposits at `kvStOff`):
+with auth off (`γk.au = false`) the share invariant is there, and a client's half refutes a granting
+cluster (`kv_fire_reads`), so the model's state is `kvStOff`'s. -/
+theorem kv_read_compose_off (γ : ServerRaftNames) (γk : KVNames) (hau : γk.au = false)
+    (gs : List GName) :
+    ⊢ kvInv (GF := GF) γ γk -∗ ([∗list] g ∈ gs, regOk γk g) -∗ srvReadAu γ (readQs gs) := by
+  have Hdisj := kvN_raftN
+  iintro #Hinv #Hgs
+  unfold srvReadAu
+  isplitr
+  rotate_left
+  · iapply readQs_qinv_off γ γk gs $$ Hinv Hgs
+  iintro !>
+  iauintro
+  unfold atomic_acc
+  iunfold kvInv at Hinv
+  icases Hinv with ⟨#Hinv, #HinvSh0⟩
+  ihave #HinvSh : □ (⌜γk.lg = true⌝ → kvShareInv γk) $$ []
+  · iintro !> %h; iapply HinvSh0; ipureintro; exact ⟨h, hau⟩
+  have HkvM := kvMainN_sub
+  iinv Hinv with >Hi Hclose
+  icases Hi with ⟨%L, HL, Hσ, Hh, %Hok, #Hw, HG⟩
+  rw [show kvStateOf (kvModel γk L) (kvLeases γk L) = kvModelSt γk L from rfl]
+  imod kvShare_open γk (⊤ \ ↑srvRaftN) Hdisj $$ HinvSh with ⟨Hso, Hsb⟩
+  imod kv_fire_reads γk L
+    (fun h => by
+      show kvStateOf (kvModel γk L) (kvLeases γk L) = kvStateOf (kvModel γk L)
+      rw [kvLeasesOn_none γk L (KVNames.lm_of_lg_false h ▸ Hok.1)])
+    (kvRoom_modelOn γk L Hok.2.2.2.2.2.2.2.1) gs $$ Hso Hσ Hgs with ⟨Hso, Hσ, #HQs⟩
+  isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
+  iapply fupd_mask_intro (Std.LawfulSet.empty_subset)
+  iintro Hmask
+  iexists L
+  iframe HL
+  isplit
+  · iintro HL
+    imod Hmask with -
+    imod Hsb $$ Hso with -
+    imod Hclose $$ [HL Hσ Hh HG] with -
+    · inext; iexists L; iframe HL Hσ Hh Hw HG; ipureintro; exact Hok
+    imodintro
+    itrivial
+  · iintro HL
+    imod Hmask with -
+    imod Hsb $$ Hso with -
+    imod Hclose $$ [HL Hσ Hh HG] with -
+    · inext; iexists L; iframe HL Hσ Hh Hw HG; ipureintro; exact Hok
+    imodintro
+    iintro !>
+    iexact HQs
+
 /-- **The reader's view with auth on holds the auth history's tie** (H5; authkv's read half,
 2026-10-30): the KV invariants of the mode `on` (`srvKVInvsU`), with the raft log's invariant,
 the KV invariant and the tie, what the tie's read law `authStateAt_setup` takes. -/

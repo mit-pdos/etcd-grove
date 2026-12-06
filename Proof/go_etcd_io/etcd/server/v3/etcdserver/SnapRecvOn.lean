@@ -633,7 +633,7 @@ theorem snapRecv_imageOn (γ : SrvRaft) (γr : ReadNames) (E : apply.AEnv GF) (i
     iframe HA Hhi Hc
     ipureintro; exact ⟨Hl, Hch'⟩
   isplitl [Hrb Hrn Hmem HH HrL HrG HrQ HrE]
-  · iapply srvRestM_close
+  · iapply srvRestM_close true
     iexists f0
     iframe HrL HrG HrQ HrE
     isplitr

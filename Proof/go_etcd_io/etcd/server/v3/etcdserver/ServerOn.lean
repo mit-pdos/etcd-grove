@@ -230,13 +230,6 @@ def srvBuiltG (on : Bool) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI �
     -- (2026-10-26, D22 J1a) what the snapshot path takes of the construction (`SnapRO.lean`)
     "Hsnapb" ∷ srvSnapBoot s ci E γr γ)
 
-theorem srvBuiltG_false (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
-    (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (Er : RNEnv GF) (γn : RNNames GF)
-    (b : GoInterface) (ai₀ c₀ : w64) (x₀ : apply.ApplyKV) (N : Nat)
-    (LW : IProp GF := rnWalTokL γn (srvRAddr s)) :
-    srvBuiltG (GF := GF) false s γ ci TM E ρ γr Er γn b ai₀ c₀ x₀ N LW =
-      srvBuilt s γ ci TM E ρ γr Er γn b ai₀ c₀ x₀ N LW := rfl
-
 end defs
 
 section lemmas
@@ -248,32 +241,17 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 
 /-- **`applyBuiltNAM` from the mode-`on` row** (E3c): the mode-`on` row is the mode-off one with
 the auth resource at its latest state, which the mode-off row forgets (`srvAuthApplyResAt_of_B`, `srvAuthApplyRes_of_At`). -/
-theorem srvUberRowM_of_On (on : Bool) (s : Loc) (E : apply.AEnv GF) (x₀ : apply.ApplyKV) :
+theorem srvUberRowM_of_On (s : Loc) (E : apply.AEnv GF) (x₀ : apply.ApplyKV) :
     (∃ ua : GoInterface, srvUberApplyAddr s ↦ ua ∗ srvUberBase s ua E ∗ apply.applierFor ua E ∗
       srvApplyKVW E ua x₀) ⊢ srvUberRowM (GF := GF) s E x₀ := by
-  cases on
-  · unfold srvUberRowM
-    iintro ⟨%ua, Hua, -, #Hfor, Hakv⟩
-    iexists ua
-    iframe Hua Hfor Hakv
-  · unfold srvUberRowM
-    iintro H; iexact H
+  unfold srvUberRowM
+  iintro H; iexact H
 
-theorem applyBuiltNAM_of_On (on : Bool) (s : Loc) (γ : ApplyNames) (ci : Loc) (b : GoInterface)
+theorem applyBuiltNAM_of_On (s : Loc) (γ : ApplyNames) (ci : Loc) (b : GoInterface)
     (E : apply.AEnv GF) (γr : ReadNames) (ai₀ c₀ : w64) (x₀ : apply.ApplyKV) :
     applyBuiltNAOn (GF := GF) s γ ci b E γr ai₀ c₀ x₀ ⊢ applyBuiltNAM s γ ci b E γr ai₀ c₀ x₀ := by
-  cases on
-  · unfold applyBuiltNAM applyBuiltNAOn applyBuiltNA
-    iintro ⟨%st₀, %a, %t, %f, Hth, %Hok, Hbe, Hca, Hrt, Hlg, Hbm, Hrdk, Hbo, Hra, Har, Hrdat, Hao, Hal, Hkr, Hrs, Hap,
-      Hfs, -⟩
-    iexists st₀, a, t, f
-    iframe Hth Hbe Hca Hrt Hlg Hbm Hrdk Hbo Hra Hrdat Hao Hal Hkr Hrs Hap Hfs
-    isplitr
-    · ipureintro; exact Hok
-    iapply srvAuthApplyRes_of_At
-    iapply srvAuthApplyResAt_of_B $$ Har
-  · unfold applyBuiltNAM
-    iintro H; iexact H
+  unfold applyBuiltNAM
+  iintro H; iexact H
 
 end lemmas
 
@@ -464,7 +442,7 @@ theorem clusterWorkloadOkOn_of (ρ : ReqNames) (E : apply.AEnv GF) :
   imod Hclose $$ [HL' Hσ Hh HG] with -
   · inext; iexists L'; iframe HL' Hσ Hh Hw HG; ipureintro; exact Hok
   iunfold kvWork at Hw
-  icases Hw with ⟨%Hsh, #Hcl⟩
+  icases Hw with ⟨%Hsh, #Hcl, -⟩
   obtain ⟨Hsh, Hccl, Hpk, -, Hatt⟩ := Hsh
   -- (S1b) the committed log's puts are short (`clusterWorkloadOk_of`'s)
   have HpkL : logPutsOk L := srv_entry_transfer_nv _ L L' entryPutsOk
@@ -505,12 +483,10 @@ theorem clusterWorkloadOkOn_of (ρ : ReqNames) (E : apply.AEnv GF) :
   iapply batchWaitOk_of_claims ρ E L (logShapeM_cc true ρ.kv.lm L HshL) HcclL HatL $$ HclL HNZ HL
 
 /-- **The workload clause in the auth mode `on`**, from the mode's KV invariant. -/
-theorem clusterWorkloadOkM_of (on : Bool) (ρ : ReqNames) (E : apply.AEnv GF) :
+theorem clusterWorkloadOkM_of (ρ : ReqNames) (E : apply.AEnv GF) :
     kvInv (GF := GF) ρ.raft ρ.kv ∗ srvRaftLogInv ρ.raft ∗ idNoZero ρ.ids ⊢
-      clusterWorkloadOkM ρ E := by
-  cases on
-  · exact clusterWorkloadOk_of ρ E
-  · exact clusterWorkloadOkOn_of ρ E
+      clusterWorkloadOkM ρ E :=
+  clusterWorkloadOkOn_of ρ E
 
 /-- **The server's raft environment meets the wrapper's discharge in the mode `on`**
 (`rnEnvOk_of_cluster`'s, from `kvInv`). -/
@@ -578,7 +554,7 @@ theorem rnEnvOk_of_clusterOn (ρ : ReqNames) (E : apply.AEnv GF) (ai₀ c₀ : w
   · ipureintro; trivial
 
 /-- **The server's raft environment meets the wrapper's discharge in the auth mode `on`**. -/
-theorem rnEnvOk_of_clusterM (on : Bool) (ρ : ReqNames) (E : apply.AEnv GF) (ai₀ c₀ : w64)
+theorem rnEnvOk_of_clusterM (ρ : ReqNames) (E : apply.AEnv GF) (ai₀ c₀ : w64)
     (x₀ : apply.ApplyKV) (γw : RNNames GF)
     (hraft : γw.node = ρ.raft.raft) (hpre : γw.pre = ρ.raft.pre)
     (hai : uint.Z ρ.raft.ai0 = γw.pre.length) (hai0 : ρ.raft.ai0 = ai₀)
@@ -588,10 +564,8 @@ theorem rnEnvOk_of_clusterM (on : Bool) (ρ : ReqNames) (E : apply.AEnv GF) (ai�
     (id : w64) (S ST : IProp GF) (hid : γw.id = id) :
     kvInv (GF := GF) ρ.raft ρ.kv ∗ srvRaftLogInv ρ.raft ∗
         clusterWorkloadOkM ρ E ⊢
-      rnEnvOk (srvErM ρ E ai₀ c₀ x₀ id S ST) γw := by
-  cases on
-  · exact rnEnvOk_of_cluster ρ E ai₀ c₀ x₀ γw hraft hpre hai hai0 hdec id S ST hid
-  · exact rnEnvOk_of_clusterOn ρ E ai₀ c₀ x₀ γw hraft hpre hai hai0 hdec id S ST hid
+      rnEnvOk (srvErM ρ E ai₀ c₀ x₀ id S ST) γw :=
+  rnEnvOk_of_clusterOn ρ E ai₀ c₀ x₀ γw hraft hpre hai hai0 hdec id S ST hid
 
 /-- **The certificates' invariant in the mode `on`** (`kvCertInv_alloc`'s). -/
 theorem kvCertInvOn_alloc (γs : ServerRaftNames) (γk : KVNames)
@@ -651,21 +625,46 @@ theorem kvInvOn_alloc_boot (γs : ServerRaftNames) (γk : KVNames)
     (hcc : ∀ e ∈ γs.raft.boot, ccIdOf e.Data' = W64 0 ∧ ccBootOk γs.raft.cfg e.Data')
     (hc0 : γk.c0 = W64 0) (hch : γk.ch0 = apply.alarmChain true false false)
     (hlog : γk.log0 ≠ []) (hln : mvcc.LogNoLease γk.log0) (hlk : mvcc.LogPutsLe etcdKeyMax γk.log0)
-    (hao : γs.raft.authOn = true)
     (hsm : γk.log0.length ≤ 2 ^ 61 ∧ γs.raft.boot.length ≤ 2 ^ 61)
     -- (auth-lease S3a) the grant prefixes' condition of the names, as `kvInv_alloc_boot`'s
     (hpo : kvPfxOk γk)
     -- (N3 3a-ii) the KV names' requested log raft's (`kvInv`'s tie, as `kvInvOff`'s)
-    (hrl : γk.rlog = γs.raft.log := by first | rfl | assumption) :
+    (hrl : γk.rlog = γs.raft.log := by first | rfl | assumption)
+    -- (no-mode N3 m5a) the cluster's workload pin (FIT's, `kvInv_alloc_boot`'s), none with auth on
+    (wl : Option KVWl) (hwl : ∀ w, wl = some w → mvcc.LogIn w.keys w.valMax γk.log0)
+    (hwlau : γk.au = true → wl = none) :
     ⊢ srvRLog (GF := GF) γs (bootEntries γs.raft.boot) -∗
       ghostVar γk.st 1 (kvStateOf (kvModel γk (bootEntries γs.raft.boot))) -∗
-      monoListAuthOwn γk.hist 1 [srvAuthSt0] ={E}=∗
+      monoListAuthOwn γk.hist 1 [srvAuthSt0] -∗ kvWlIs γk wl ={E}=∗
       kvInv γs γk ∗
-        etcdKV γk (kvStateOf (kvModel γk (bootEntries γs.raft.boot))) ∗
+        (if γk.lg = true ∧ γk.au = false then iprop(True) else
+          etcdKV γk (kvStateOf (kvModel γk (bootEntries γs.raft.boot)))) ∗
         authHistView γk [srvAuthSt0] := by
   generalize hbl : γs.raft.boot = bootLog at hboot hcc hsm ⊢
-  iintro HL Hv Hh
+  iintro HL Hv Hh #Hpin
   icases onGhostVarHalves γk.st _ $$ Hv with ⟨Hv1, Hv2⟩
+  -- (the no-mode plan's N3 m4, m5a) the other half: the share invariant's in a granting cluster
+  -- with auth off, else the clients'
+  ihave Hsh : iprop(|={E}=> □ (⌜γk.lg = true ∧ γk.au = false⌝ → kvShareInv γk) ∗
+      (if γk.lg = true ∧ γk.au = false then iprop(True) else
+        etcdKV γk (kvStateOf (kvModel γk (bootEntries bootLog))))) $$ [Hv2]
+  · by_cases hg : γk.lg = true ∧ γk.au = false
+    · imod inv_alloc kvShN E (iprop(∃ σ : KVState, ghostVar γk.st (1 : Qp).half σ)) $$ [Hv2] with #Hs
+      · inext; iexists _; iexact Hv2
+      imodintro
+      isplitl []
+      · iintro !> -
+        iunfold kvShareInv
+        iexact Hs
+      · simp only [hg, and_self, ↓reduceIte]
+        itrivial
+    · imodintro
+      isplitr
+      · iintro !> %h
+        exact absurd h hg
+      · simp only [hg, ↓reduceIte]
+        iunfold etcdKV; iexact Hv2
+  imod Hsh with ⟨#Hsh, Hv2⟩
   icases authHist_split γk [srvAuthSt0] $$ Hh with ⟨Hhv, Hh⟩
   have hent : ∀ (n : Nat) (m : EntryModel), (bootEntries bootLog)[n]? = some m →
       uint.Z m.index = (n : Int) + 1 ∧ m.typ = W32 1 ∧ isConfChangeEncoding m.data ∧
@@ -695,10 +694,12 @@ theorem kvInvOn_alloc_boot (γs : ServerRaftNames) (γk : KVNames)
       detLogOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) (bootEntries bootLog) ∧
       srvIdxOkW γs.ai0 (bootEntries bootLog) ∧
       uint.Z γk.c0 ≤ uint.Z γs.ai0 ∧ γk.ch0 = apply.alarmChain true false false ∧
-      (γk.log0 ≠ [] ∧ mvcc.LogNoLease γk.log0) ∧ γk.rlog = γs.raft.log ∧ γs.raft.authOn = true ∧
-      kvLogSmall γk (bootEntries bootLog) ∧ cmpLogOk γk (bootEntries bootLog) := by
-    refine ⟨?_, ?_, ?_, ?_, hch, ⟨hlog, hln⟩, hrl, hao, ⟨hsm.1, by unfold bootEntries; simpa using hsm.2⟩,
-      fun i m hm h0 => absurd h0 (by rw [hty m (List.mem_of_getElem? hm)]; decide)⟩
+      (γk.log0 ≠ [] ∧ mvcc.LogNoLease γk.log0) ∧ γk.rlog = γs.raft.log ∧
+      kvLogSmall γk (bootEntries bootLog) ∧ cmpLogOk γk (bootEntries bootLog) ∧
+      (γk.au = false → noAuthEnable γk.c0 (bootEntries bootLog)) := by
+    refine ⟨?_, ?_, ?_, ?_, hch, ⟨hlog, hln⟩, hrl, ⟨hsm.1, by unfold bootEntries; simpa using hsm.2⟩,
+      fun i m hm h0 => absurd h0 (by rw [hty m (List.mem_of_getElem? hm)]; decide),
+      fun _ m hm _ h0 => absurd h0 (by rw [hty m hm]; decide)⟩
     · intro m hm h0
       rw [hty m hm] at h0
       exact absurd h0 (by decide)
@@ -732,14 +733,14 @@ theorem kvInvOn_alloc_boot (γs : ServerRaftNames) (γk : KVNames)
   ihave #Hcl := entryClaims_conf (GF := GF) γk.ids (bootEntries bootLog) (fun m hm => by
     rw [hty m hm]; decide)
   iunfold kvInv
-  imod inv_alloc kvN E (iprop(∃ L : List EntryModel,
+  imod inv_alloc kvMainN E (iprop(∃ L : List EntryModel,
       srvRLog γs L ∗
       ghostVar γk.st (1 : Qp).half (kvStateOf (kvModel γk L) (kvLeases γk L)) ∗
       monoListAuthOwn γk.hist (1 : Qp).half (admStates γk L) ∗
       ⌜plainLogOn γk.lm L ∧ detLogOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) L ∧ srvIdxOkW γs.ai0 L ∧
         uint.Z γk.c0 ≤ uint.Z γs.ai0 ∧ γk.ch0 = apply.alarmChain true false false ∧
-        (γk.log0 ≠ [] ∧ mvcc.LogNoLease γk.log0) ∧ γk.rlog = γs.raft.log ∧ γs.raft.authOn = true ∧
-        kvLogSmall γk L ∧ cmpLogOk γk L⌝ ∗
+        (γk.log0 ≠ [] ∧ mvcc.LogNoLease γk.log0) ∧ γk.rlog = γs.raft.log ∧ kvLogSmall γk L ∧
+        cmpLogOk γk L ∧ (γk.au = false → noAuthEnable γk.c0 L)⌝ ∗
       kvWork γs.raft γk L ∗ kvGrantIds γk L))
     $$ [HL Hv1 Hh] with #Hinv
   · inext
@@ -755,13 +756,15 @@ theorem kvInvOn_alloc_boot (γs : ServerRaftNames) (γk : KVNames)
     isplitr
     · iunfold kvWork
       iframe Hcl
-      ipureintro
-      exact ⟨hshape, hccl, fun m hm => entryPutsOk_conf m (by rw [hty m hm]; decide), hlk,
-        fun m hm => attrEntryOk_conf _ m (by rw [hty m hm]; decide)⟩
+      isplitr
+      · ipureintro
+        exact ⟨hshape, hccl, fun m hm => entryPutsOk_conf m (by rw [hty m hm]; decide), hlk,
+          fun m hm => attrEntryOk_conf _ m (by rw [hty m hm]; decide)⟩
+      · iexists wl; iframe Hpin; ipureintro
+        exact ⟨fun w hw => ⟨hwl w hw, fun m hm => entryInW_conf w m (hconf m hm)⟩, hwlau⟩
     · iapply kvGrantIds_nil γk _ (logRevGrantIds_none _ _ hconf) hpo
   imodintro
-  iframe Hinv Hhv
-  iunfold etcdKV; iexact Hv2
+  iframe Hinv Hsh Hhv Hv2
 
 end lemmasHF
 

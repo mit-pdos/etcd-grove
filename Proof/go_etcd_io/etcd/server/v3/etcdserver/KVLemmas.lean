@@ -880,7 +880,8 @@ theorem reqPropOk_qinv (γ : ServerRaftNames) (γk : KVNames) (rq : apply.IRRMod
 
 /-- Firing every registered read update at the state of `L`'s model, the KV authority's half
 agreeing. -/
-theorem kv_fire_reads (γk : KVNames) (L : List EntryModel) (hpl : plainLogM γk.lm L)
+theorem kv_fire_reads (γk : KVNames) (L : List EntryModel)
+    (hpl : γk.lg = false → kvModelSt γk L = kvStOff γk L)
     (hroom : kvRoom (kvModelSt γk L)) :
     ∀ gs : List GName,
       ⊢ kvShareOwn (GF := GF) γk -∗ ghostVar γk.st (1 : Qp).half (kvModelSt γk L) -∗
@@ -942,7 +943,7 @@ theorem kv_fire_reads (γk : KVNames) (L : List EntryModel) (hpl : plainLogM γk
       iframe HQ
       rw [HQeq]
       iintro !> !>
-      rw [kvStOff, ← kvModelSt_plain γk L (KVNames.lm_of_lg_false Hlg ▸ hpl), Hag]
+      rw [kvStOff, ← (show kvModelSt γk L = kvStateOf (kvModel γk L) from hpl Hlg), Hag]
       iexact HQ0
     · iexact Hrest
 
@@ -1029,7 +1030,7 @@ theorem kv_read_compose (γ : ServerRaftNames) (γk : KVNames) (gs : List GName)
   iinv Hinv with >Hi Hclose
   icases Hi with ⟨%L, HL, Hσ, %Hok, #Hw, HG⟩
   imod kvShare_open γk (⊤ \ ↑srvRaftN) Hdisj $$ HinvSh with ⟨Hso, Hsb⟩
-  imod kv_fire_reads γk L Hok.1 (kvRoom_model γk L Hok.2.2.2.2.2.2.2.2) gs $$ Hso Hσ Hgs with ⟨Hso, Hσ, #HQs⟩
+  imod kv_fire_reads γk L (fun h => kvModelSt_plain γk L (KVNames.lm_of_lg_false h ▸ Hok.1)) (kvRoom_model γk L Hok.2.2.2.2.2.2.2.2) gs $$ Hso Hσ Hgs with ⟨Hso, Hσ, #HQs⟩
   isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
   iapply fupd_mask_intro (Std.LawfulSet.empty_subset)
   iintro Hmask

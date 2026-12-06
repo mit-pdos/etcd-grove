@@ -63,7 +63,7 @@ theorem snap_srvRest {γL : GName} (E : apply.AEnv GF) (γ' : ApplyNames) (TM' :
     srvRestM (snapE E γ' TM' ci d' g γB al ast lp cl d'.be γL) γr A' := by
   subst hγB
   iintro ⟨H0, H1, H2, H3, H4, H5, H6, HLt, #HG, #HQ, HU⟩
-  iapply srvRestM_close
+  iapply srvRestM_close true
   iexists f
   isplitr
   · ipureintro; exact hf
