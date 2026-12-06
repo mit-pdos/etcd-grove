@@ -1236,6 +1236,24 @@ func step(c mcfg, in Input, out Output) []mcfg {
 // only a late effect reaches (a history with p failed writes that never took effect would
 // otherwise carry about p! configurations, each a copy of the store, in every state). An error's
 // step needs none: a failed write becomes pending, a failed read does nothing.
+//
+// Why this is the same model as closing every state (accepting exactly the same histories): let
+// R(S) be what the configurations S reach by late effects. The model's next state after (in, out)
+// is R of the steps of R(S). (1) An error: a failed write's step of a configuration c reached from
+// g in S is c with in pending, which g with in pending reaches (in waits); a failed read's is c;
+// so R of the steps of S is the same set. (2) An answer: a configuration steps by (in, out) only
+// if out is the model's answer, so out's revision is the revision after the call, at least the
+// configuration's (a refusal gives no bound: every configuration is kept); late effects never
+// lower the revision, so every configuration that can step, and every one on the way to it, is at
+// a revision of at most maxRev(out): closure(S, maxRev(out)) holds them all (up to the order of
+// the pending writes), and stepping it gives a list whose R is the model's next state. A state is
+// thus a list whose R is the eager model's state; the verdict is "the list is not empty", and R of
+// a list is empty exactly when the list is. Equal compares lists, so two equal states stand for
+// the same set (it may miss that two different lists do, which only costs porcupine a cache hit).
+// Proved in Lean (Model.spec, unchanged: Step's verdict and next state are the model's,
+// TxnModel.lean's; the argument above is step_lazy_ok, err_complete, ok_complete), and tested:
+// TestLazyClosure (20000 random histories against the eager model) and TestDifferential
+// (against etcd's robustness model).
 func Model() porcupine.Model {
 	return porcupine.Model{
 		Init: func() any { return state{mcfg{st: store{rev: 1}}} },

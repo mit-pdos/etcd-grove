@@ -6,7 +6,18 @@ configuration (`gok_init`). `Step` takes candidates (for an answer, `closure` of
 up to the answer's revision, `maxRev`: `ok_complete`; for an error, the configurations:
 `err_complete`; joined), runs `step` on each and `addConfig`s the results (`stepAllL`); the result
 represents `tpost S xm (ansOf ym)` (`step_lazy_ok`), the operation decoded through `L`
-(`linkvtxnS L`'s `ioOk`: `decL_of_find`), so its verdict is `tM (decL L)`'s (`step_result`). `Equal` compares the two lists configuration by configuration
+(`linkvtxnS L`'s `ioOk`: `decL_of_find`), so its verdict is `tM (decL L)`'s (`step_result`).
+
+**The lazy closure is the same model** (cacheoom, 2026-12-06): the eager `Model` (every state
+closed under late effects, `closure` with no bound) was proved against this same statement, so the
+two accept exactly the same histories: each `Step`'s verdict and next state are `tM (decL L)`'s.
+A state's list `gs` stands for `reachOf gs`. An error steps the configurations themselves
+(`err_complete`: a failed write's pending input waits, `reach_cons`). An answer steps `closure`'s
+list up to `maxRevL` (`ok_complete`): a configuration that steps by an answer that is not a refusal
+is at most at its revision (`outEqualL_rev`, `mrunL_out_rev`, `mrunL_rev`), and late effects never
+lower the revision (`reach_rev`), so the bounded closure holds every configuration that can step
+(`closedB_of_succ`); `step_lazy_ok` concludes. Tested in Go too: `TestLazyClosure`,
+`TestDifferential`. `Equal` compares the two lists configuration by configuration
 (`configEqual`): equal lists represent one state.
 -/
 module
