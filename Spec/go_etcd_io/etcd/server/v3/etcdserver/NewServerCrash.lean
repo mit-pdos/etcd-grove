@@ -56,14 +56,18 @@ abbrev NewServer.specC : Prop :=
     (γn : NetNames GF) (dir : w64 → List GoString) (m : lease.Mode)
     -- the image the crash left, at its witnesses (`srvCrashImage`'s)
     (S : RaftState) (σ : StorContents) (i : w64) (A : List EntryModel) (D : backend.Data)
-    (mb : Membership) (M : GMap Loc MemStorNamesRec),
+    (mb : Membership) (M : GMap Loc MemStorNamesRec)
+    -- (no-mode N3 m5a, 2026-12-06) the auth names, fresh (`srvAuthNamesFresh`), as `NewServer.specGAt`'s with auth on
+    (γa : auth.AuthNames),
   ρ.rd.raft = ⟨γ, [], W64 0⟩ →
   -- the restarted names the stopped ones where the cluster sees them
   restartNames ρo ρ →
   γ.rule = srvRule (W64 0) γ.boot →
   -- (auth-lease S4, 2026-11-16) a cluster outside raft's no-snapshot mode (`RestartNode`'s)
   ¬ clusterNoSnap γ.cl →
-  ρ.rd.kv.c0 = W64 0 → ρ.rd.kv.ch0 = apply.alarmChain false false false →
+  -- (no-mode N3 m5a) every server runs the auth applier (`kvInv`'s chain); the restart in the stop's scope, a
+  -- deployment that never enables auth (`srvStop.scope`)
+  ρ.rd.kv.c0 = W64 0 → ρ.rd.kv.ch0 = apply.alarmChain true false false → ρ.rd.kv.au = false →
   ρ.rd.kv.log0 = [[], []] →
   mvcc.batchLimitOk cfg.CompactionBatchLimit' →
   v3rpc.etcdMaxRequestBytesOk (uint.nat cfg.MaxRequestBytes') →
@@ -100,7 +104,9 @@ abbrev NewServer.specC : Prop :=
   id = bootGo.id cfg U → bootGo.idRaftOk cfg U →
   (∀ f ∈ γ.vs, ((memBoot γ.boot).lookup f).map apply.MemberM.peerURLs = some (dir f)) →
   letI : MemStorReg GF := ⟨γ.reg⟩
-  {{ "#Hpkg" ∷ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
+  {{ -- (no-mode N3 m5a) the auth names' fresh authorities
+      "Hγa" ∷ srvAuthNamesFresh γa ∗
+      "#Hpkg" ∷ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       "Htok" ∷ threadTok ∗
       "#Hfg" ∷ isFeatureGate cfg.ServerFeatureGate' ∗
       "#Hlcp" ∷ featureIs cfg.ServerFeatureGate' go!"LeaseCheckpoint" false ∗
@@ -150,12 +156,12 @@ abbrev NewServer.specC : Prop :=
           -- (R3-34 S2, 2026-11-29) the restarted apply state and backend data: the image's, or, after the
           -- `.snap.db` recovery (a revived WAL snapshot above the image's index), the snapshot file's, a
           -- longer committed log
-          ⌜envAgree E E₀ ∧ E.authOn = false ∧
+          ⌜envAgree E E₀ ∧ E.authMode = .on γa ∧
             ((A', D') = (A, D) ∨ (A <+: A' ∧ A.length < A'.length))⌝ ∗
           srvServeStock srv E ∗
           srvWatchBuilt srv E ∗
           -- the built part's restart form, at the restart's apply state (the KV model of `A`)
-          srvBuiltR srv γA ci TM E ρ ρ.rd
+          srvBuiltR γa srv γA ci TM E ρ ρ.rd
             (srvErM ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A') id (srvTrKey γn γk)
               (srvTrStopK γk))
             γrn b (W64 0) at₀ (W64 0) (restartKV ρ.rd.kv A') N ∗

@@ -14,6 +14,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AuthSrv
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapApplyRest
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapApplyKVLemmas
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RestPeers
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapRecvOn
 
 @[expose] public section
 
@@ -60,30 +61,94 @@ theorem tableReq_le_recs (T : LeaseTable) (recs : List (w64 × w64 × w64)) (hn 
   rw [← hp1, tableReq_of_mem hn hp]
   exact hge x hx p hp hp1
 
+/-- **The image's committed log passes `Recover`'s version check** (restart S6, CP2: the restart
+contract's `clusterVerLogOk L` at the image's `L = pre ++ A`, from the stopped incarnation's KV
+invariant, `kv_log_verOkOn` (no-mode N3 m5a: over the one `kvInv`; until then in `BuiltRestart`); see `bootstrapRestartContract`'s docstring, "The cluster version"). -/
+theorem restart_clusterVerLogOk (γ : ServerRaftNames) (γk : KVNames) (A : List EntryModel)
+    (hpre : γ.pre = []) :
+    ⊢ kvInv (GF := GF) γ γk -∗ srvRaftLogInv γ -∗ srvRLogLb γ A ={⊤}=∗
+      ⌜clusterVerLogOk (γ.pre ++ A)⌝ := by
+  iintro #HkI #HrI #HA
+  rw [hpre, List.nil_append]
+  iapply kv_log_verOkOn γ γk A $$ HkI HrI HA
+
+/-- (no-mode N3 m5a) **The applied index's published auth state at a restart** (`appliedPubM` at the image's
+index `i`, `uint.Z i = |A|`): the auth state the store published at its boot (`srvAuthSt0`, `authApplyResPre_publish`)
+is the committed log's (`kvAuth γr.kv A = srvAuthSt0`, at `au = false`: `kvAuth_st0_of_lb`). -/
+theorem appliedPubM_restart (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) (i : w64)
+    (hai : γr.raft.ai0 = W64 0) (hi : uint.Z i = A.length) (hst : kvAuth γr.kv A = srvAuthSt0) :
+    srvRLogLb (GF := GF) γr.raft A ⊢ authPubAt E.authMode srvAuthSt0 -∗ appliedPubM E γr i := by
+  iintro #HL #Hp
+  unfold appliedPubM
+  iexists A
+  iframe HL
+  isplitr
+  · ipureintro; rw [hai, hi]; word
+  unfold kvAuth kvFold at hst
+  rw [hst]; iexact Hp
+
+/-- (no-mode N3 m5a) **The committed log's compaction revision is the cluster's permit**, over the one `kvInv`
+(`crevOf_permit`'s proof, with `kv_entry_claim_on` and `kv_revLbZ_of_rlogLb_on`). -/
+theorem crevOf_permitOn (γ : ServerRaftNames) (γk : KVNames) (A : List EntryModel) :
+    ⊢ kvInv (GF := GF) γ γk -∗ srvRaftLogInv γ -∗ srvRLogLb γ A ={⊤}=∗
+      (⌜crevOf γk A = -1⌝ ∨ kvCmpPermit γk (crevOf γk A)) := by
+  suffices h : ∀ L : List EntryModel, ⊢ kvInv (GF := GF) γ γk -∗ srvRaftLogInv γ -∗
+      srvRLogLb γ L.reverse ={⊤}=∗ (⌜crevOf γk L.reverse = -1⌝ ∨ kvCmpPermit γk (crevOf γk L.reverse)) by
+    have := h A.reverse; rw [List.reverse_reverse] at this; exact this
+  intro L
+  induction L with
+  | nil =>
+    iintro - - -
+    imodintro; ileft; ipureintro; rfl
+  | cons m L ih =>
+    rw [List.reverse_cons]
+    generalize L.reverse = B at ih ⊢
+    iintro #Hinv #Hr #HA
+    ihave #HB : srvRLogLb (GF := GF) γ B $$ []
+    · iapply srvRLogLb_mono γ B (B ++ [m]) (List.prefix_append _ _) $$ HA
+    imod ih $$ Hinv Hr HB with Hih
+    imod kv_entry_claim_on γ γk B m $$ Hinv Hr HA with %Hcl
+    rw [crevOf_snoc]
+    rcases kvCrevEntry_cases γk.c0 γk.ch0 (crevOf γk B) m with heq | ⟨rq, r, ht, hd, hdec, hk, hrc, heq⟩
+    · rw [heq]; imodintro; iexact Hih
+    · obtain ⟨hc, hrl⟩ := Hcl ht hd rq hdec hk
+      have h1 : 1 ≤ sint.Z r := by
+        obtain ⟨⟨-, r', hr', h1⟩, -⟩ := hc
+        rw [hrc] at hr'; cases hr'; exact h1
+      have h2 := hrl r hrc
+      rw [heq]
+      imod kv_revLbZ_of_rlogLb_on γ γk B (sint.Z r + γk.cret) h2 $$ Hinv Hr HB with #Hlb
+      imodintro
+      iright
+      iunfold kvCmpPermit
+      isplitr
+      · ipureintro; omega
+      iexact Hlb
+
 /-- (The restarted lessor's guard) **A cluster that grants no lease has an empty applied table**:
 the image's lease bucket holds no record unless `lg`: with `lg = false` the committed log is plain in
 the lease mode `none` (`kv_log_plain`), which leaves the table (`kvTableOf_plainM`). -/
 theorem restart_noGrant (γr : ReadNames) (A : List EntryModel) (hpre : γr.raft.pre = []) :
-    ⊢ kvInvOff (GF := GF) γr.raft γr.kv -∗ srvRaftLogInv γr.raft -∗ srvRLogLb γr.raft A ={⊤}=∗
+    ⊢ kvInv (GF := GF) γr.raft γr.kv -∗ srvRaftLogInv γr.raft -∗ srvRLogLb γr.raft A ={⊤}=∗
       ⌜γr.kv.lg = false → (appliedTable γr A).ids = []⌝ := by
   iintro #Hkv #Hr #HA
-  imod kv_log_plain γr.raft γr.kv A $$ Hkv Hr HA with %Hpl
+  imod kv_log_plainOn γr.raft γr.kv A $$ Hkv Hr HA with %Hpl
   imodintro
   ipureintro
   intro hlg
   have hlm : γr.kv.lm = .none := by
     rw [KVNames.lg_eq] at hlg; simpa using hlg
-  have hp := Hpl.1
+  have hp := Hpl
   rw [hlm] at hp
   unfold appliedTable
-  rw [hpre, List.nil_append, kvTableOf_plainM _ _ A hp]
+  rw [hpre, List.nil_append, kvTableOf_plainOn _ _ A hp]
   rfl
 
 /-- (Probe P5; the restart contract's clause (G)) **The members' peer URLs at a committed log are the
 boot log's** (`committed_peerURLs`, with the KV invariant). -/
 theorem restart_peerURLs (γ : ServerRaftNames) (γk : KVNames) (A : List EntryModel)
     (hpre : γ.pre = []) :
-    ⊢ kvInvOff (GF := GF) γ γk -∗ srvRaftLogInv γ -∗ srvRLogLb γ A ={⊤}=∗
+    ⊢ kvInv (GF := GF) γ γk -∗ srvRaftLogInv γ -∗ srvRLogLb γ A ={⊤}=∗
       ⌜∀ f, ((restModel (W64 0) γ.raft.boot A).mem.lookup f).map apply.MemberM.peerURLs =
         ((memBoot γ.raft.boot).lookup f).map apply.MemberM.peerURLs⌝ := by
   iintro - #Hinv #HA
@@ -94,7 +159,7 @@ invariant): the restart contract's antecedent beside clause (G), which `Finalize
 cluster's lock invariant. -/
 theorem restart_voters (γ : ServerRaftNames) (γk : KVNames) (A : List EntryModel)
     (hpre : γ.pre = []) :
-    ⊢ kvInvOff (GF := GF) γ γk -∗ srvRaftLogInv γ -∗ srvRLogLb γ A ={⊤}=∗
+    ⊢ kvInv (GF := GF) γ γk -∗ srvRaftLogInv γ -∗ srvRLogLb γ A ={⊤}=∗
       ⌜membership.allVoters (restModel (W64 0) γ.raft.boot A).mem⌝ := by
   iintro - #Hinv #HA
   iapply committed_voters γ A hpre $$ Hinv HA
@@ -302,7 +367,8 @@ theorem srvMemOk_of_keys (γs : ServerRaftNames) (c0 : w64) (A : List EntryModel
 
 /-- (Restart S6 B2, P3) **The indices at a restart**: `srvIndices_allocM`'s at the mode off, the apply
 thread's ghost applied index at the image's `i` (`uint.Z i = |A|`), its log `kvModel A`'s (Go's
-atomic fields still `0`: `run` sets them, and the invariant asks only `v ≤ a`). -/
+atomic fields still `0`: `run` sets them, and the invariant asks only `v ≤ a`); (no-mode N3 m5a) the auth
+state at `i` published (`appliedPubM`, `appliedPubM_restart`), as `srvIndices_allocM`'s at `0`. -/
 theorem srvIndices_allocR (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (Ec : CoPset)
     (A : List EntryModel) (i : w64) (hai : γr.raft.ai0 = W64 0) (hi : uint.Z i = A.length) :
     ⊢ sync.atomic.ownUint64 (srvAppliedIndexAddr s) (DFrac.own 1) (W64 0) -∗
@@ -310,11 +376,11 @@ theorem srvIndices_allocR (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (Ec : 
       sync.atomic.ownUint64 (srvTermAddr s) (DFrac.own 1) (W64 0) -∗
       monoNatAuthOwn γr.applied 1 0 -∗ monoNatAuthOwn γr.committed 1 0 -∗
       ghostMapAuth γr.logs 1 (∅ : GMap w64 mvcc.Log) -∗ ghostVar γr.pend 1 false -∗
-      srvApi.kvLogLb E.γs (kvModel γr.kv A) -∗ srvRLogLb γr.raft A ={Ec}=∗
+      srvApi.kvLogLb E.γs (kvModel γr.kv A) -∗ srvRLogLb γr.raft A -∗ appliedPubM E γr i ={Ec}=∗
       srvAppliedInvM s E γr ∗ srvAppliedOwn γr i ∗ appliedLogAt γr i (kvModel γr.kv A) ∗
       srvCommittedInv s γr ∗ srvCommittedOwn γr (W64 0) ∗
       inv srvN (∃ t : w64, sync.atomic.ownUint64 (srvTermAddr s) (DFrac.own 1) t) := by
-  iintro Hai Hci Hti Hap Hcm Hlogs Hpend #Hcert #HL
+  iintro Hai Hci Hti Hap Hcm Hlogs Hpend #Hcert #HL #Hpub
   have h0 : uint.nat (W64 0) = 0 := rfl
   imod (mono_nat_own_update (uint.nat i) (Nat.zero_le _)) $$ Hap with ⟨Hap, -⟩
   icases buildMonoNatHalves γr.applied (uint.nat i) $$ Hap with ⟨Hap1, Hap2⟩
@@ -371,7 +437,7 @@ theorem srvIndices_allocR (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (Ec : 
       · refine ⟨A, List.prefix_refl _, ?_, rfl⟩
         rw [hai, hi]; word
       · simp at hk
-    iunfold appliedPubM; itrivial
+    iexact Hpub
   imodintro
   unfold srvAppliedInvM srvCommittedInv srvAppliedOwn srvCommittedOwn
   iframe Hainv Hcinv Hterm
@@ -385,13 +451,13 @@ theorem kvCertInv_allocR (γs : ServerRaftNames) (γk : KVNames) (E : CoPset) (A
     (h2 : 2 ≤ γk.log0.length) (hlen : (kvModel γk A).length < 2 ^ 63) :
     ⊢ ghostMapAuth (GF := GF) γk.cok 1 (∅ : GMap w64 mvcc.Log) -∗
       ghostVar γk.hi (1 : Qp).half (kvModel γk A).length -∗ srvRLogLb γs A ={E}=∗
-      kvCertInvOff γs γk ∗ kvCert γk (kvModel γk A) := by
+      kvCertInv γs γk ∗ kvCert γk (kvModel γk A) := by
   iintro HC Hhi #HL
   imod ghost_map_insert_persist (W64 ((kvModel γk A).length : Int)) (kvModel γk A)
     (GMap.lookup_empty _) $$ HC with ⟨HC, #Hc⟩
   imod inv_alloc kvcN E iprop(∃ (C : GMap w64 mvcc.Log) (hi : Nat) (Lb : List EntryModel),
     ghostMapAuth γk.cok 1 C ∗ ghostVar γk.hi (1 : Qp).half hi ∗ srvRLogLb γs Lb ∗
-    ⌜certMapOkOff γk C hi Lb ∧ 2 ≤ γk.log0.length⌝) $$ [HC Hhi] with #Hinv
+    ⌜certMapOk γk C hi Lb ∧ 2 ≤ γk.log0.length⌝) $$ [HC Hhi] with #Hinv
   · inext
     iexists _, (kvModel γk A).length, A
     iframe HC Hhi HL
@@ -403,7 +469,7 @@ theorem kvCertInv_allocR (γs : ServerRaftNames) (γk : KVNames) (E : CoPset) (A
     · exact ⟨Nat.le_refl _, rfl, hlen, A, List.prefix_refl _, rfl⟩
     · simp at hn
   imodintro
-  iunfold kvCertInvOff
+  iunfold kvCertInv
   iframe Hinv
   iunfold kvCert
   iright; iexact Hc
