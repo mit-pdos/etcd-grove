@@ -272,7 +272,7 @@ theorem kvInv_alloc_boot (γs : ServerRaftNames) (γk : KVNames) (ps : List w64)
     isplitr
     · ipureintro
       exact ⟨plainLogM_of _ _ hok.1, hok.2.1, hok.2.2.1, hok.2.2.2.1, hok.2.2.2.2,
-        cmpLogOk_plain _ _ _ hok.1, hrl, hao, ⟨hsm.1, by unfold bootEntries; simpa using hsm.2⟩⟩
+        cmpLogOk_plain _ _ hok.1, hrl, hao, ⟨hsm.1, by unfold bootEntries; simpa using hsm.2⟩⟩
     have hconf : ∀ m ∈ bootEntries bootLog, m.typ ≠ W32 0 := by
       intro m hm
       obtain ⟨n, hn⟩ := List.getElem?_of_mem hm

@@ -1299,7 +1299,7 @@ theorem srvApplyKV_writer [package_sem : go_etcd_io.etcd.server.v3.storage.mvcc.
   iunfold srvKVInvs at Hk
   icases Hk with ⟨-, -, -, #Hs, %Hwit, -⟩
   iunfold srvApplyKV at H
-  obtain ⟨-, -, ⟨h1, h2, h3, h4⟩, -⟩ := Hwit
+  obtain ⟨-, ⟨h1, h2, h3, h4⟩, -⟩ := Hwit
   icases H with ⟨%ua, Hua, #Hap, Hkv, Hrest⟩
   imod srvApplyKVW_writer Hp Hr E ⟨h1, h2, h3, h4⟩ ua x $$ Hs Hkv with ⟨Hkv, #Hlb, #Hnx, #Hrc, %Hre⟩
   imodintro

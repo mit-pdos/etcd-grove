@@ -54,7 +54,7 @@ theorem kvInvOn_facts_snoc (γ : ServerRaftNames) (γk : KVNames)
   obtain ⟨hp, hd, -, hc0, hch, h0, hrl, hao, hsm, hcl'⟩ := hok
   obtain ⟨hp', hd'⟩ := logOn_snoc γk.lm γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) L e hp hd hc
   exact ⟨hp', hd', hidx', hc0, hch, h0, hrl, hao, kvLogSmall_snoc γk L e hsm hsz,
-    cmpLogOk_snoc γk γk.cmp L e hcl' hcl⟩
+    cmpLogOk_snoc γk L e hcl' hcl⟩
 
 /-- **A granted request's commit fires its client's update** (the ghost step at the commit, in
 the mode `on`): the invariant's half of the state's ghost variable at the committed log `L`'s model
