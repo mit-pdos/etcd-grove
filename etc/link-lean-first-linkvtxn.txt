@@ -129,12 +129,14 @@ callRange: context_WithTimeoutBackground context_ErrAny rangeOpts kv__Get kvsFro
 # proved (kvscw-call9, 2026-12-06): callTxn, at the wire level, over the builder's `kv.Txn.spec` and
 # `txn.{If,Then,Else,Commit}.spec` through the `KV` field
 callTxn: context_WithTimeoutBackground context_ErrAny topTx cmpsFor opsOf kv__Txn txn__If txn__Then txn__Else txn__Commit txnRes failOf
-# not yet proved: `call` needs the model comparison of a transaction's results (`outEqualL` of
-# `txnResL` against `mrunL`; a nested range's `More` waits on the trusted More change)
-#   call: callRange callPut callDel callTxn
+# proved (kvscw-tw18, 2026-12-06): call, over the extended model (its premises from `GenIn`,
+# `GenWire.lean`; a transaction's results compared by `txn_outEqual`)
+call: callRange callPut callDel callTxn
+# not yet proved: `Apply` (over lintest's commit-then-answer `decApplySpec`; its invariant `Inv.lean`
+# is still the old model's)
 #   txnwork_Apply: call isWrite
 # remote's client machine (etcd-dist kv, examples/etcd/dist/kvremote): call without prophecies; isWrite exported
-# txnwork_Call: call
+txnwork_Call: call
 txnwork_IsWrite: isWrite
 #
 # the generator, `Check` (over the driver's, `@`) and `Main` (over the examples' shared start's,
