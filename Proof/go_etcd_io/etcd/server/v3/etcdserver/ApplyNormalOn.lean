@@ -450,8 +450,8 @@ theorem kv_certPre_keep (E : apply.AEnv GF) (γ : ServerRaftNames) (γk : KVName
     (hNx : E.Nx = kvNxOn γ γk)
     (c : apply.Chain) (rq : apply.IRRModel) (log : mvcc.Log) (hp : plainCover rq)
     (hw : ¬ writeKind (apply.dispatchKind rq)) :
-    kvNxOn (GF := GF) γ γk log ⊢ apply.certPre E c rq log := by
-  iintro #Hc
+    kvNxOn (GF := GF) γ γk log ∗ □ E.NxT (log) ⊢ apply.certPre E c rq log := by
+  iintro ⟨#Hc, #HcT⟩
   unfold apply.certPre
   imodintro
   iintro %oc %hs
@@ -460,7 +460,9 @@ theorem kv_certPre_keep (E : apply.AEnv GF) (γ : ServerRaftNames) (γk : KVName
     · rw [h, chainLog_nonwrite rq [] log hw c]
     · exact h
   rw [hl, hNx]
-  iexact Hc
+  isplitl []
+  · iexact Hc
+  · iexact HcT
 
 /-- `kvAppliedLOn`'s certificate and model equation. -/
 theorem kvAppliedLOn_cert (γ : ServerRaftNames) (γk : KVNames)

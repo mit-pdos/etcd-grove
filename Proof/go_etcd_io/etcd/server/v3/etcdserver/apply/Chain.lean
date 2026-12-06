@@ -848,6 +848,11 @@ structure AEnv (GF : BundledGFunctors) where
   /-- (item 7b K1, 2026-11-17) the apply thread's share of the store's state `γs.st` (`kvOwn`'s `wStQ E.γs E.stq`):
   `½` (the default, `wSt`), or `¼` at the server, whose lessor tie holds the other quarter of its half -/
   stq : Qp := (1 : Qp).half
+  /-- (d6 §13.12.5, step 5) the entry's target witness: what the end builder of `envAus` is given, beside `E.Nx`,
+  for the log a non-empty commit makes, and what the chain's certificates (`certPre`, `certPreT`, `certPreW`) give
+  with `E.Nx`. By default `E.Nx` (it adds nothing). The server's: a committed prefix with that model whose
+  last entry is the next to apply (`srvNxT`), from which its end builder moves the link to the commit's target -/
+  NxT : mvcc.Log → IProp GF := Nx
 
 omit package_sem in
 /-- **Whether the cluster grants leases** (the lease-expiry plan's X7 option (iii), 2026-11-04: until
@@ -1017,13 +1022,15 @@ the writer's floor: its log extends every floor `kvLogLb E.γs F` (`KVStoreCore.
 `newHeader`'s, so the lease responses' headers, `grantHdr`, whose `srvRevLb` needs both).
 (Auth-lease S4 item 7b, F4) The end builder takes the window token `E.Wt w`, the lessor's witness at `w` for the items
 after the commit and, for a commit that changes the log (`pend ≠ []`), that they are the window's target; an empty
-commit leaves the log, so the window has nothing to record (a context error's commit, before the backend runs). -/
+commit leaves the log, so the window has nothing to record (a context error's commit, before the backend runs).
+(d6 §13.12.5) and, for a non-empty commit, the entry's target witness `E.NxT`. -/
 def envAus (E : AEnv GF) : IProp GF :=
   iprop(□ (∀ log c (X : IProp GF), wStQ E.γs E.stq log c -∗ (wStQ E.γs E.stq log c -∗ X) -∗
         auBegin E.γ (stAt log c) X) ∗
     □ (∀ log c (X : IProp GF), wStQ E.γs E.stq log c -∗ (wStQ E.γs E.stq log c -∗ X) -∗
         auRead E.γ (fun σ => iprop(⌜σ = stAt log c⌝ ∗ X))) ∗
     □ (∀ log c pend (w : Option lease.LWin), wStQ E.γs E.stq log c -∗ E.Wt w -∗ E.Nx (mvcc.commitLog log pend) -∗
+        (⌜pend ≠ []⌝ -∗ E.NxT (mvcc.commitLog log pend)) -∗
         ⌜pend ≠ [] → ∀ (s : Nat) (T : GMap go_etcd_io.etcd.server.v3.lease.LeaseItem w64), w = some (s, T) →
           T = mvcc.leaseItemsOf (mvcc.stateAfter (mvcc.commitLog log pend))⌝ -∗
         lease.winWit (mvccLeases E.γ) w (mvcc.leaseItemsOf (mvcc.stateAfter (mvcc.commitLog log pend))) -∗
@@ -1718,7 +1725,7 @@ the end builder takes). The KV methods take it; a layer that passes `rq` on pass
 inner chain (`certPre_mono`). The etcd server's: the log after `rq` is the KV model of the committed
 raft log through `rq`'s entry. -/
 def certPre (E : AEnv GF) (c : Chain) (rq : IRRModel) (log : mvcc.Log) : IProp GF :=
-  iprop(□ ∀ oc : Outcome, ⌜chainStep backendStep c rq log oc⌝ -∗ E.Nx (oc.logAfter log))
+  iprop(□ ∀ oc : Outcome, ⌜chainStep backendStep c rq log oc⌝ -∗ E.Nx (oc.logAfter log) ∗ E.NxT (oc.logAfter log))
 
 instance certPre_persistent (E : AEnv GF) (c : Chain) (rq : IRRModel) (log : mvcc.Log) :
     Persistent (certPre E c rq log) := by
@@ -1766,12 +1773,24 @@ open Iris.ProofMode in
 /-- The backend's certificate of the log `log'` it commits. -/
 theorem certPre_backend_applied (E : AEnv GF) (rq : IRRModel) (log log' : mvcc.Log) (ns : Bool)
     (h : backendStep rq log (.applied log' ns)) :
-    certPre E .backend rq log ⊢ E.Nx log' := by
+    certPre E .backend rq log ⊢ E.Nx log' ∗ E.NxT log' := by
   unfold certPre
   iintro #H
   ihave Hc := H $$ %(Outcome.applied log' ns) %h
   simp only [Outcome.logAfter]
   iexact Hc
+
+omit package_sem in
+open Iris.ProofMode in
+/-- (d6 §13.12.5) A persistent chain witness `W l` (`E.Nx = W`) gives the entry's target witness too, where the
+environment's is its chain witness (`E.NxT = E.Nx`, the default): what a certificate's producer is given. -/
+theorem nxPair_of (E : AEnv GF) {W : mvcc.Log → IProp GF} (hNx : E.Nx = W) (hNxT : E.NxT = E.Nx) (l : mvcc.Log)
+    [Persistent (W l)] : W l ⊢ W l ∗ □ E.NxT l := by
+  rw [hNxT, hNx]
+  iintro #H
+  isplitl []
+  · iexact H
+  · imodintro; iexact H
 
 /-- **The certificates of the outcomes lease-exact at the live set `T`** (auth-lease S3a2, Draft §1): `certPre`
 narrowed to the outcomes of `chainStep` that are lease-exact (`leaseExactL`) at `T`. A put's and a
@@ -1779,7 +1798,7 @@ transaction's precondition carry it at the live set of their `mPreAt` (`putPre`,
 certifies only the logs the request can commit against the lessor's live set. -/
 def certPreT (E : AEnv GF) (c : Chain) (rq : IRRModel) (log : mvcc.Log) (T : List w64) : IProp GF :=
   iprop(□ ∀ oc : Outcome, ⌜chainStep backendStep c rq log oc ∧ leaseExactL T rq log oc⌝ -∗
-    E.Nx (oc.logAfter log))
+    E.Nx (oc.logAfter log) ∗ E.NxT (oc.logAfter log))
 
 instance certPreT_persistent (E : AEnv GF) (c : Chain) (rq : IRRModel) (log : mvcc.Log)
     (T : List w64) : Persistent (certPreT E c rq log T) := by

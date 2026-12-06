@@ -1,7 +1,7 @@
 /-
 `io.CopyN` of a `*SectionReader` (see `Spec/io/CopyN.lean`), proved over Perennial's translation of
 Go's `CopyN`, `Copy`, `copyBuffer`, `LimitReader` and the `Read`s of `LimitedReader` and
-`SectionReader`, from the `ReaderAt` and `Writer` contracts (`io.readerAtOk`, `io.writerOk`). An
+`SectionReader`, from the `ReaderAt` and `Writer` contracts (`io.readerAtOk`, `io.writerOkLe`). An
 axiom until 2026-11-21 (S4, 2026-11-18).
 -/
 module
@@ -208,18 +208,19 @@ theorem io.wp_limReader_Read (l sr : Loc) (r : GoInterfaceOk) (off n W : w64) (P
 
 -- (`io.wp_LimitReader`: in `Proof/io/LimitedReader.lean` since 2026-12-05)
 
-/-- A call of `Write`, with `writerOk` kept folded in the caller's context. -/
-theorem io.wp_writer_Write (w : GoInterfaceOk) (Wr : Bool → List w8 → IProp GF)
-    (E : GoInterface → IProp GF) (p : GoSlice) (dq : DFrac) (chunk bs : List w8) (c : Bool) :
-    {{ io.writerOk w Wr E ∗ p ↦*{dq} chunk ∗ Wr c bs }}
+/-- A call of `Write`, with `writerOkLe` kept folded in the caller's context. -/
+theorem io.wp_writer_Write (w : GoInterfaceOk) (L : Nat) (Wr : Bool → List w8 → IProp GF)
+    (E : GoInterface → IProp GF) (p : GoSlice) (dq : DFrac) (chunk bs : List w8) (c : Bool)
+    (hL : bs.length + chunk.length ≤ L) :
+    {{ io.writerOkLe w L Wr E ∗ p ↦*{dq} chunk ∗ Wr c bs }}
       (App (Val #(methods w.ty go!"Write" w.v)) (Val #p))
     {{ (n : w64) (err : GoInterface), RET (PairV #n #err);
         ∃ k : Nat, p ↦*{dq} chunk ∗ Wr true (bs ++ chunk.take k) ∗
           ⌜sint.Z n = k ∧ k ≤ chunk.length ∧ (err = GoInterface.nil → k = chunk.length)⌝ ∗
           fmtErrorOkOrNil err ∗ (⌜err = GoInterface.nil⌝ ∨ E err) }} := by
   iintro %Φ ⟨#Hw, Hp, HWr⟩ HΦ
-  unfold io.writerOk
-  iapply Hw $$ %p %dq %chunk %bs %c [Hp HWr] HΦ
+  unfold io.writerOkLe
+  iapply Hw $$ %p %dq %chunk %bs %c %hL [Hp HWr] HΦ
   iframe Hp HWr
 
 /-- The size of `copyBuffer`'s buffer for a limited reader of `n` bytes. -/
@@ -242,7 +243,7 @@ theorem io.wp_copyBuffer (w : GoInterfaceOk) (Wr : Bool → List w8 → IProp GF
     (bs₀ : List w8) (l sr : Loc) (r : GoInterfaceOk) (off n : w64) (P : IProp GF)
     (Hd : Nat → w8 → Prop) (E : GoInterface → IProp GF) (hplain : io.writerPlain w)
     (hn : 0 ≤ sint.Z n) (hsum : off.toNat + n.toNat < 2 ^ 63) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.io ∗ io.writerOk w Wr E ∗ Wr c bs₀ ∗
+    {{ isPkgInit (PROP := IProp GF) pkg_id.io ∗ io.writerOkLe w (bs₀.length + n.toNat) Wr E ∗ Wr c bs₀ ∗
         l ↦ io.limAt sr n (W64 0) ∗ sr ↦ io.secAt r off n (W64 0) ∗ io.readerAtOk r P Hd E ∗ P }}
       (App (App (App (Val (@! _root_.Perennial.io.copyBuffer)) (Val #(GoInterface.ok w)))
         (Val #(interface.mkOk (go.GoType.PointerType _root_.Perennial.io.LimitedReader.ty) #l)))
@@ -344,7 +345,11 @@ theorem io.wp_copyBuffer (w : GoInterfaceOk) (Wr : Bool → List w8 → IProp GF
       simp only [hb, _root_.and_self, ↓reduceIte]
       wp_auto
       icases (ownSlice_split_all k sl _ _ ⟨by omega, by omega⟩).1 $$ Hsl with ⟨Hs1, Hs2⟩
-      wp_apply io.wp_writer_Write w Wr E _ (DFrac.own 1) (bv'.take (sint.nat k)) (bs₀ ++ bs) c'
+      have hsk0 : sint.nat k = k.toNat := by
+        have : sint.nat k = (sint.Z k).toNat := rfl
+        rw [this, hkz]; simp
+      wp_apply io.wp_writer_Write w (bs₀.length + n.toNat) Wr E _ (DFrac.own 1) (bv'.take (sint.nat k))
+          (bs₀ ++ bs) c' (by rw [hsk0]; simp only [List.length_append, List.length_take]; omega)
         $$ [Hs1 HWr] as %nw %ew ⟨%m, Hs1, HWr, %Hm, -, HEw⟩
       · iframe Hw Hs1 HWr
       have hsk : sint.nat k = k.toNat := by
@@ -501,7 +506,7 @@ theorem io.wp_Copy (w : GoInterfaceOk) (Wr : Bool → List w8 → IProp GF) (c :
     (bs₀ : List w8) (l sr : Loc) (r : GoInterfaceOk) (off n : w64) (P : IProp GF)
     (Hd : Nat → w8 → Prop) (E : GoInterface → IProp GF) (hplain : io.writerPlain w)
     (hn : 0 ≤ sint.Z n) (hsum : off.toNat + n.toNat < 2 ^ 63) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.io ∗ io.writerOk w Wr E ∗ Wr c bs₀ ∗
+    {{ isPkgInit (PROP := IProp GF) pkg_id.io ∗ io.writerOkLe w (bs₀.length + n.toNat) Wr E ∗ Wr c bs₀ ∗
         l ↦ io.limAt sr n (W64 0) ∗ sr ↦ io.secAt r off n (W64 0) ∗ io.readerAtOk r P Hd E ∗ P }}
       (App (App (Val (@! _root_.Perennial.io.Copy)) (Val #(GoInterface.ok w)))
         (Val #(interface.mkOk (go.GoType.PointerType _root_.Perennial.io.LimitedReader.ty) #l)))

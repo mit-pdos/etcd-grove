@@ -50,6 +50,8 @@ private theorem bbolt.kvGlue_TxWriteTo (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSe
     iexfalso; iexact H
   · simp only [backend.txLive, onFs_some hfs]
     iintro %Φ ⟨Hl, #Hle, #Hw, HW⟩ HΦ
+    -- (#88 W3e) bbolt's `Tx.WriteTo` takes the writer bounded by the image's size: an unbounded one is
+    ihave #Hw := io.writerOk_le w (bs₀.length + bbolt.boltMaxMapSize) Wr http.errStrOk $$ Hw
     wp_apply (h tx γ q D w Wr c bs₀ T hw) $$ [$Hl $Hle $Hw $HW] as %n %err ⟨%bs, Hl, HW, Hr⟩
     iapply HΦ
     iexists bs
