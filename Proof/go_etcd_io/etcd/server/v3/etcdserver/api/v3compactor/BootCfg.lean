@@ -62,7 +62,7 @@ theorem v3compactor.bootCfg_cret0 {mode : GoString} {ret : w64} {cmp : Bool} {cr
     (h : v3compactor.bootCfg mode ret cmp cret) : v3compactor.bootCfg mode ret cmp' 0 := by
   rcases h with h | ⟨hm, hp, -⟩ | ⟨hm, hp, -⟩
   · exact Or.inl h
-  · exact Or.inr (Or.inl ⟨hm, hp, by simp only [Nat.cast_zero]; omega⟩)
+  · exact Or.inr (Or.inl ⟨hm, hp, by omega⟩)
   · exact Or.inr (Or.inr ⟨hm, hp, rfl⟩)
 
 /-- **What `NewServer` takes from the slot where it builds a compactor** (`ret ≠ 0`):

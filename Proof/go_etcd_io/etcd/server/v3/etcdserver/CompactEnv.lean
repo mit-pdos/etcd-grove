@@ -220,7 +220,7 @@ theorem compactableOk_server (hC : EtcdServer.Compact.spec (GF := GF) (hG := hG)
       v3compactor.compactableOk
         (interface.mkOk (go.GoType.PointerType EtcdServer.ty) #s)
         (v3compactor.revPermit (srvRevLb E) ret) (srvCompactR s E) := by
-  refine compactableOk_server_of hC Hp Hr s E ρ _ (fun r => ?_) hcmp
+  refine compactableOk_server_of hC Hp Hr s E ρ _ (fun r => ?_)
   iintro H
   iunfold v3compactor.revPermit at H
   icases H with ⟨%Hr, #Hlb⟩
@@ -240,7 +240,7 @@ theorem compactableOk_server_periodic (hC : EtcdServer.Compact.spec (GF := GF) (
       v3compactor.compactableOk
         (interface.mkOk (go.GoType.PointerType EtcdServer.ty) #s)
         (v3compactor.perPermit (srvRevLb E) period γf) (srvCompactR s E) := by
-  refine compactableOk_server_of hC Hp Hr s E ρ _ (fun r => ?_) hcmp
+  refine compactableOk_server_of hC Hp Hr s E ρ _ (fun r => ?_)
   iintro H
   iunfold v3compactor.perPermit at H
   icases H with ⟨%Hr, %T, #Hst, -⟩
