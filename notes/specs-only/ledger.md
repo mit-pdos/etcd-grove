@@ -23492,3 +23492,16 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   - pass 2 on the as-built text, before the land request, with a fresh `nomention` and polarity over the 24 plus `etcd_noOtherRefusal`, `bootstrap.wp_proofRestart`, `Serve_dist` and `memberUpL`'s `srvStopRight`;
   - `au = false → noAuthEnable` shown to be preserved, not assumed;
   - no `TopLevel*` text changes.
+- **Amendment (2026-12-06, coordinator-E OK #84 7462048013).** The restart port found two problems.
+  - `noAuthEnable` allows UserAdd/RoleAdd at `au = false`, so the fold's auth state there is not `srvAuthSt0`.
+  - The restart contract would need the applied log for the image's auth part.
+
+  Changes:
+  - (a) `kvInv`'s clause is now `γk.au = false → noAdminAbove γk.c0 L`.
+    - It is preserved because admin proposals require `γk.au = true` (E/ProposeOn), and the off permits propose only plain requests, compactions, grants and revocations (E/KVPropOff).
+    - It gives `kvAuth γk L = srvAuthSt0` at `au = false`.
+  - (b) `imageRestAt` stays 5-ary. Its body is `bkRestAtNAL (kvLeases γk L) γk.c0 boot L D ∧ authBucketsAt srvAuthSt0 D`, in place of `bkRestAtL`. That is a stronger restart precondition, so `bootstrap.wp_proofRestart` claims less.
+
+  Check made: no etcd_safe workload issues an admin request in an auth-off deployment.
+  - `examples/etcd/dist/deployment/deployment.go`'s `Validate` requires `Cfg.Auth` for every workload that `NeedsAuth` (auth, authLease: the only users of `examples/lib/authwork`'s set-up).
+  - The single-process auth drivers (auth, auth3, authN, authlease) run auth-on clusters.
