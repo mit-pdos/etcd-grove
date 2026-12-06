@@ -11,7 +11,7 @@ apply thread, the readers and the proposers in the mode `on` read.
 
 Then the server as the apply thread sees it (`isServer`): `isServerM`, with the wait in the mode
 (`waitInvM`, E3b) and the atomics' row in the mode (`srvAtomicsM`: `srvAppliedInvM` and
-`srvKVInvsM`, E2w's `srvKVInvsOn` at `true`); and the apply thread's applier state with auth on
+`srvKVInvsM`, E2w's `srvKVInvs` at `true`); and the apply thread's applier state with auth on
 (`srvApplyKVOn`): `srvApplyKV` with the auth resource at the model's latest auth state
 (`srvAuthApplyResB`, E3c/E3l) and the base applier's auth layer (`srvUberBase`, E3k; E3o), from
 which the server applier's latest-state facts (`apply.uberKVL`, E2y; `apply.uberAuthStepsL`, E3c)
@@ -301,11 +301,11 @@ theorem isServerM_termPos (hTP : srvTermPos_of_cluster.law (GF := GF)) (on : Boo
   icases Hat with ⟨-, -, #Hkvi⟩
   ihave #Hrl : srvRaftLogInv γr.raft $$ []
   · cases on
-    · rw [srvKVInvsM_false] at *; iunfold srvKVInvs at Hkvi
+    · rw [srvKVInvsM_false] at *; iunfold srvKVInvsOff at Hkvi
       icases Hkvi with ⟨-, -, #H, -⟩; iexact H
-    · ihave #Hkvi' : srvKVInvsOn E γr $$ []
+    · ihave #Hkvi' : srvKVInvs E γr $$ []
       · iapply srvKVInvsM_true; iexact Hkvi
-      iunfold srvKVInvsOn at Hkvi'
+      iunfold srvKVInvs at Hkvi'
       icases Hkvi' with ⟨-, -, #H, -⟩; iexact H
   iapply srvRaftLogInv_termPos hTP γr.raft $$ Hrl
 
@@ -323,11 +323,11 @@ theorem isServerM_ciPair (on : Bool) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM 
   icases Hat with ⟨-, -, #Hkvi⟩
   ihave #Hrl : srvRaftLogInv γr.raft $$ []
   · cases on
-    · rw [srvKVInvsM_false] at *; iunfold srvKVInvs at Hkvi
+    · rw [srvKVInvsM_false] at *; iunfold srvKVInvsOff at Hkvi
       icases Hkvi with ⟨-, -, #H, -⟩; iexact H
-    · ihave #Hkvi' : srvKVInvsOn E γr $$ []
+    · ihave #Hkvi' : srvKVInvs E γr $$ []
       · iapply srvKVInvsM_true; iexact Hkvi
-      iunfold srvKVInvsOn at Hkvi'
+      iunfold srvKVInvs at Hkvi'
       icases Hkvi' with ⟨-, -, #H, -⟩; iexact H
   ihave %hai := srvRaftLogInv_facts γr.raft $$ Hrl
   iapply srvRLogLb_ciPair γr.raft L m hai $$ HL
@@ -423,7 +423,7 @@ theorem authOn_false_of_off (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI 
   icases Hsrv with ⟨-, -, -, Hat, -, -⟩
   iunfold srvAtomics at Hat
   icases Hat with ⟨-, -, Hki⟩
-  iunfold srvKVInvs at Hki
+  iunfold srvKVInvsOff at Hki
   icases Hki with ⟨#Hki, -⟩
   imod (kvInv_ch0_off γr.raft γr.kv) $$ Hki with %Hch
   iunfold srvApplyKV at Hkv
@@ -447,10 +447,10 @@ theorem authOn_false_of_off (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI 
 thread's start, `kvRun`; the auth-mode merge, 2026-10-29: `start`'s reader view's gated row). -/
 theorem authOn_false_of_run (E : apply.AEnv GF) (γr : ReadNames) (ua : GoInterface)
     (x : apply.ApplyKV) (ai₀ c₀ : w64) (A : List EntryModel) :
-    srvKVInvs (GF := GF) E γr ∗ srvApplyKVW E ua x ∗ kvRun γr ai₀ c₀ A x ={⊤}=∗
+    srvKVInvsOff (GF := GF) E γr ∗ srvApplyKVW E ua x ∗ kvRun γr ai₀ c₀ A x ={⊤}=∗
       ⌜E.authOn = false⌝ ∗ srvApplyKVW E ua x ∗ kvRun γr ai₀ c₀ A x := by
   iintro ⟨#Hki, Hakv, Hkr⟩
-  iunfold srvKVInvs at Hki
+  iunfold srvKVInvsOff at Hki
   icases Hki with ⟨#Hki, -⟩
   imod (kvInv_ch0_off γr.raft γr.kv) $$ Hki with %Hch
   icases srvApplyKVW_authOn E ua x $$ Hakv with ⟨Hakv, %Hc⟩

@@ -359,15 +359,15 @@ variable [sem : go.Semantics]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 
 open Iris.ProofMode in
-/-- **A committed entry's grant id is new, auth on** (`kv_entry_grantFresh`'s, from `kvInvOn`'s
+/-- **A committed entry's grant id is new, auth on** (`kv_entry_grantFresh`'s, from `kvInv`'s
 `kvGrantIds`). -/
 theorem kv_entry_grantFresh_on (γ : ServerRaftNames) (γk : KVNames)
     (A : List EntryModel) (m : EntryModel) :
-    ⊢ kvInvOn (GF := GF) γ γk -∗ srvRaftLogInv γ -∗ srvRLogLb γ (A ++ [m]) ={⊤}=∗
+    ⊢ kvInv (GF := GF) γ γk -∗ srvRaftLogInv γ -∗ srvRLogLb γ (A ++ [m]) ={⊤}=∗
       ⌜m.data ≠ [] → ∀ gid, entryRevGrantId γk.lm m = some gid →
         gid ∉ logRevGrantIds γk.lm (A.filter fun m => decide (m.data ≠ []))⌝ := by
   iintro #Hinv #Hr #HB
-  iunfold kvInvOn at Hinv
+  iunfold kvInv at Hinv
   iinv Hinv with >Hi Hclose
   icases Hi with ⟨%L, HL, Hσ, Hh, %Hok, #Hw, HG⟩
   imod srvRLog_lb γ (⊤ \ ↑kvN) (mask_ndot_ne' nroot "raft_commit" "server_kv" (by decide))

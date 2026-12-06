@@ -13,7 +13,7 @@ and a lower bound `L₀` of the requested log:
    `A₀` (`srvRLogLb_intro`). The read index is `c = |A₀|`.
 2. **The floor above `L₀`**: a floor's committed log `A` reaches `c`, so it extends `A₀`; its requested log `L`
    (`srvReqLogLb_of_rlogLb`) then has at least `Lf`'s requested entries, so `L₀ <+: Lf <+: L`; its auth state is
-   `kvAuth` of `L` (`kvRaftOfOn_eqv`, `c0 ≤ ai0` from `kvInvOn`).
+   `kvAuth` of `L` (`kvRaftOfOn_eqv`, `c0 ≤ ai0` from `kvInv`).
 3. **The floor's `□` conjunct** (`authFloor_wand`): a state recorded at `j ≥ i` is in the cap, the history
    `srvHist γk Lc` of a requested log `Lc` (the tie's invariant, `capAuth_lb_prefixW`, `admStates_eqv`), and so
    is the floor's at `i`. With no state twice (`srvHist_nodup`), the floor's `L` has its last state at `i`;
@@ -188,9 +188,9 @@ variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
 /-- The KV invariant's start index is at or below raft's. -/
 theorem kvInvOn_c0 (γ : ServerRaftNames) (γk : KVNames) (E : CoPset) (hE : ↑kvN ⊆ E) :
-    ⊢ kvInvOn (GF := GF) γ γk ={E}=∗ ⌜uint.Z γk.c0 ≤ uint.Z γ.ai0⌝ := by
+    ⊢ kvInv (GF := GF) γ γk ={E}=∗ ⌜uint.Z γk.c0 ≤ uint.Z γ.ai0⌝ := by
   iintro #Hinv
-  iunfold kvInvOn at Hinv
+  iunfold kvInv at Hinv
   iinv Hinv with >Hi Hclose
   icases Hi with ⟨%L, HL, Hσ, Hh, %Hok, #Hw, HG⟩
   imod Hclose $$ [HL Hσ Hh HG] with -

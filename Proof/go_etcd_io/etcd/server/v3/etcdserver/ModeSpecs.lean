@@ -133,7 +133,7 @@ abbrev EtcdServer.applyEntryNormal.specOff : Prop :=
 
 /-- **`spec` in the auth mode `on`** (a corollary, `spec_on`) (the auth plan's E3o, 2026-10-27; `notes/decisions.md`, "E3o of
 the auth plan"): the server as the apply thread sees it with auth on (`isServerM true`: the wait's
-results `resultΨOn`, the applied logs the mode-`on` model's, `srvKVInvsOn`), the environment's
+results `resultΨOn`, the applied logs the mode-`on` model's, `srvKVInvs`), the environment's
 mode `on γa`; the applier state with the auth row at the model's auth state `sa`
 (`srvApplyKVOn`), the apply thread at the mode-`on` model of `A` (`kvAppliedOn`, from the server's
 start state `srvAuthSt0`); the entry's premise `entryOkOn` (an admitted admin request too) (auth-lease S3c: until then also the
@@ -266,7 +266,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 open Iris.ProofMode
 
 /-- **The start's consistent index at most raft's first index** (R2d'a, Q23 (a), 2026-11-06): the
-KV invariant's `c0 ≤ ai0`, in either mode (`kvInv`, `kvInvOn`). So every entry after the applied
+KV invariant's `c0 ≤ ai0`, in either mode (`kvInvOff`, `kvInv`). So every entry after the applied
 index is above `c0`: `applyEntryNormal.spec`'s `v3` case is the only one `apply` reaches. -/
 theorem isServerM_c0_le (on : Bool) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) :
@@ -278,9 +278,9 @@ theorem isServerM_c0_le (on : Bool) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM :
   icases Hat with ⟨-, -, #Hkvi⟩
   cases on
   · rw [srvKVInvsM_false] at *
-    iunfold srvKVInvs at Hkvi
+    iunfold srvKVInvsOff at Hkvi
     icases Hkvi with ⟨#HkI, -⟩
-    iunfold kvInv at HkI
+    iunfold kvInvOff at HkI
     icases HkI with ⟨#HkI, #HkISh⟩
     have HkvM := kvMainN_sub
     iinv HkI with >Hi Hclose
@@ -288,11 +288,11 @@ theorem isServerM_c0_le (on : Bool) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM :
     imod Hclose $$ [HL Hσ HG] with -
     · inext; iexists L; iframe HL Hσ Hw HG; ipureintro; exact Hok
     imodintro; ipureintro; exact Hok.2.2.1
-  · ihave #Hkvi : srvKVInvsOn E γr $$ []
+  · ihave #Hkvi : srvKVInvs E γr $$ []
     · iapply srvKVInvsM_true; iexact Hkvi
-    iunfold srvKVInvsOn at Hkvi
+    iunfold srvKVInvs at Hkvi
     icases Hkvi with ⟨#HkI, -⟩
-    iunfold kvInvOn at HkI
+    iunfold kvInv at HkI
     iinv HkI with >Hi Hclose
     icases Hi with ⟨%L, HL, Hσ, Hh, %Hok, #Hw, HG⟩
     imod Hclose $$ [HL Hσ Hh HG] with -

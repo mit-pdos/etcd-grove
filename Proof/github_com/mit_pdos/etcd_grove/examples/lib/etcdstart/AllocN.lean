@@ -218,7 +218,7 @@ attribute [local instance] GooseGlobalGS.gooseInvGS
 deployment's start gives every member; `memberBoot_of`'s persistent arguments; heap-free): the server's raft
 log invariant, the request ids' claims, the first claim's record, the proposals' mint, the read contexts
 and the KV invariant, at the cluster's raft names `γ` and KV names `γk`, in the auth mode `on` (`kvInvM`:
-`kvInv` at `on = false`, `kvInvOn` from the auth state `srvAuthSt0` at `on = true`; #50 F7 S2). -/
+`kvInv` at `on = false`, `kvInv` from the auth state `srvAuthSt0` at `on = true`; #50 F7 S2). -/
 def clusterFacts (γ : SrvRaft) (γk : KVNames) (issued cnt wn fs gen : GName) (on : Bool := false) :
     IProp GF :=
   iprop(srvRaftLogInv (⟨γ, [], W64 0⟩ : ServerRaftNames) ∗
@@ -492,7 +492,7 @@ theorem memberBoot_of_slice (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8
   exact ⟨Hρ.1, Hρ.2.1, Hρ.2.2.1, Hρ.2.2.2.1, Hρ.2.2.2.2.1, Hρ.2.2.2.2.2.1⟩
 
 /-- **A member's `memberBootOn` from the cluster's facts and its slice, auth on** (F7 S2, 2026-11-26;
-`memberBoot_of_slice`'s, over `memberBootOn_ofMC`): the facts at `on = true` (`kvInvOn`),
+`memberBoot_of_slice`'s, over `memberBootOn_ofMC`): the facts at `on = true` (`kvInv`),
 and in the revocable mode no lease expiring (`lease.bootCfg`'s auth row). -/
 theorem memberBootOn_of_slice (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8)) (bl : List EntryM)
     (reg : GName) (issued cnt wn fs gen : GName) (γk : KVNames)

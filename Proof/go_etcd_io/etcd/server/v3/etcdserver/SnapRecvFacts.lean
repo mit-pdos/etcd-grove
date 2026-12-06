@@ -3,7 +3,7 @@
 J7 and J0 decision 9): what `applySnapshot.specSnapM`'s pure premises about the snapshot's image
 (`EtcdServer__applySnapshot.lean`) follow from, on the receiver's side: the image's certificate
 `srvImage γ i D` (what the snapshot message carries, `srvNet`'s `img`), the apply thread's KV ghost
-state (`kvApplied`) and rest buckets (`srvRest`), the server's KV invariants (`srvKVInvs`: the
+state (`kvApplied`) and rest buckets (`srvRest`), the server's KV invariants (`srvKVInvsOff`: the
 workload facts of the committed log) and its cluster (`isRaftCluster`). Lemmas, outside the
 spec/proof discipline (no code). Lean-first (no Rocq counterpart).
 
@@ -371,9 +371,9 @@ theorem clusterVerEntryOk_of_entryShape (lm : lease.Mode) (m : EntryModel) (h : 
 (`clusterVerLogOk`, of the KV invariant's workload fact `logShape`, transferred to the committed
 prefix `B` as `kv_log_plain`). -/
 theorem kv_log_verOk (γ : ServerRaftNames) (γk : KVNames) (B : List EntryModel) :
-    ⊢ kvInv (GF := GF) γ γk -∗ srvRaftLogInv γ -∗ srvRLogLb γ B ={⊤}=∗ ⌜clusterVerLogOk B⌝ := by
+    ⊢ kvInvOff (GF := GF) γ γk -∗ srvRaftLogInv γ -∗ srvRLogLb γ B ={⊤}=∗ ⌜clusterVerLogOk B⌝ := by
   iintro #Hinv #Hr #HB
-  iunfold kvInv at Hinv
+  iunfold kvInvOff at Hinv
   icases Hinv with ⟨#Hinv, #HinvSh⟩
   have HkvM := kvMainN_sub
   iinv Hinv with >Hi Hclose
@@ -383,7 +383,7 @@ theorem kv_log_verOk (γ : ServerRaftNames) (γk : KVNames) (B : List EntryModel
   ihave %HBi := srvRLogLb_idx γ B $$ HB
   ihave %Hsh : iprop(⌜logShape γk.lm L⌝) $$ []
   · ihave #Hw' := Hw
-    iunfold kvWork at Hw'; icases Hw' with ⟨%h, -⟩; ipureintro; exact h.1
+    iunfold kvWorkOff at Hw'; icases Hw' with ⟨%h, -⟩; ipureintro; exact h.1
   imod Hclose $$ [HL Hσ HG] with -
   · inext; iexists L; iframe HL Hσ Hw HG; ipureintro; exact Hok
   imodintro
@@ -399,9 +399,9 @@ theorem kv_log_verOk (γ : ServerRaftNames) (γk : KVNames) (B : List EntryModel
   · intro m ht _ h0; rw [ht] at h0; exact absurd h0 (by decide)
 
 /-- **Every conf change of a committed prefix is one the server's `applyConfChange` takes**
-(`ccLogOk`, the KV invariant's workload fact `kvWork`; as `kv_log_plain` for `plainLog`). -/
+(`ccLogOk`, the KV invariant's workload fact `kvWorkOff`; as `kv_log_plain` for `plainLog`). -/
 theorem kv_log_ccOk (γ : ServerRaftNames) (γk : KVNames) (B : List EntryModel) :
-    ⊢ kvInv (GF := GF) γ γk -∗ srvRaftLogInv γ -∗ srvRLogLb γ B ={⊤}=∗
+    ⊢ kvInvOff (GF := GF) γ γk -∗ srvRaftLogInv γ -∗ srvRLogLb γ B ={⊤}=∗
       ⌜ccLogOk γ.raft B⌝ := by
   iintro #Hinv #Hr #HB
   -- (2026-10-30, the repair) no empty `ConfChangeV2` committed (`srv_committed_noV2`)
@@ -414,7 +414,7 @@ theorem kv_log_ccOk (γ : ServerRaftNames) (γk : KVNames) (B : List EntryModel)
     rintro m hm ⟨ht, hd⟩
     apply Hv2 m.toLE (by unfold srvLE; exact List.mem_map_of_mem (List.mem_append_right _ hm))
     exact ⟨hd, ht⟩
-  iunfold kvInv at Hinv
+  iunfold kvInvOff at Hinv
   icases Hinv with ⟨#Hinv, #HinvSh⟩
   have HkvM := kvMainN_sub
   iinv Hinv with >Hi Hclose
@@ -423,7 +423,7 @@ theorem kv_log_ccOk (γ : ServerRaftNames) (γk : KVNames) (B : List EntryModel)
     L B $$ Hr HL HB with ⟨HL, %Hp⟩
   ihave %HBi := srvRLogLb_idx γ B $$ HB
   ihave %Hcc : iprop(⌜ccLogOk γ.raft L⌝) $$ []
-  · iunfold kvWork at Hw; icases Hw with ⟨%h, -⟩; ipureintro; exact h.2.1
+  · iunfold kvWorkOff at Hw; icases Hw with ⟨%h, -⟩; ipureintro; exact h.2.1
   imod Hclose $$ [HL Hσ HG] with -
   · inext; iexists L; iframe HL Hσ Hw HG; ipureintro; exact Hok
   imodintro
@@ -458,7 +458,7 @@ theorem snapRecv_image (γ : SrvRaft) (γr : ReadNames) (E : apply.AEnv GF) (i a
     (hai : uint.Z ai = uint.Z γr.raft.ai0 + A.length) (hi : uint.Z ai < uint.Z i)
     (hboot : (γ.boot.length : Int) ≤ uint.Z i)
     (hRO : E.RO = srvRestOwnH E.authMode d.γB cl H) :
-    ⊢ srvKVInvs E γr -∗ srvImage γ i D -∗ kvApplied γr.raft γr.kv A x -∗ srvRest E γr A -∗
+    ⊢ srvKVInvsOff E γr -∗ srvImage γ i D -∗ kvApplied γr.raft γr.kv A x -∗ srvRest E γr A -∗
       membership.isRaftCluster cl ={⊤}=∗
       kvApplied γr.raft γr.kv A x ∗ srvRest E γr A ∗
       ∃ (A' : List EntryModel) (u : Bool), srvRLogLb γr.raft A' ∗
@@ -469,7 +469,7 @@ theorem snapRecv_image (γ : SrvRaft) (γr : ReadNames) (E : apply.AEnv GF) (i a
   have hai0 : γr.raft.ai0 = W64 0 := by rw [hraft]
   have hrr : γr.raft.raft = γ := by rw [hraft]
   iintro #Hinvs #Himg Hka Hrest #Hrc
-  iunfold srvKVInvs at Hinvs
+  iunfold srvKVInvsOff at Hinvs
   icases Hinvs with ⟨#HkI, -, #HrI, -, %Hcm, -⟩
   ihave #Hdb0 := (dbImage_of_srvImage (γ := γ) (γk := γr.kv) (i := i) (D := D) hc0 hch hlog0)
     $$ Himg
@@ -580,10 +580,10 @@ sender's writer's). (Strict M1, 2026-11-06: no store certificate `certOk` of the
 restored store's raft witness is `E.Nx`'s, the KV model's of a committed log.) -/
 theorem snapRecv_kv_jump (E : apply.AEnv GF) (γr : ReadNames) (A A' : List EntryModel)
     (x : apply.ApplyKV) (hA : A <+: A') (hlen : (kvModel γr.kv A').length < 2 ^ 63) :
-    ⊢ srvKVInvs E γr -∗ kvApplied γr.raft γr.kv A x -∗ srvRLogLb γr.raft A' ={⊤}=∗
+    ⊢ srvKVInvsOff E γr -∗ kvApplied γr.raft γr.kv A x -∗ srvRLogLb γr.raft A' ={⊤}=∗
       ⌜x.chain = γr.kv.ch0⌝ ∗ kvAppliedL γr.raft γr.kv A' (kvModel γr.kv A') := by
   iintro #Hinvs Ha #Hlb
-  iunfold srvKVInvs at Hinvs
+  iunfold srvKVInvsOff at Hinvs
   icases Hinvs with ⟨-, #HcI, -⟩
   iunfold kvApplied at Ha
   icases Ha with ⟨Ha, %Hch⟩

@@ -268,21 +268,21 @@ def srvUberOn (s : Loc) : IProp GF :=
 instance srvUberOn_persistent (s : Loc) : Persistent (srvUberOn (GF := GF) s) := by
   unfold srvUberOn; infer_instance
 
-/-- **The apply thread's KV invariants in the auth mode `on`**: `srvKVInvs`, or at `on = true`
-`srvKVInvsOn` from `srvAuthSt0` (the mode's KV and certificates' invariants, and the auth history's
+/-- **The apply thread's KV invariants in the auth mode `on`**: `srvKVInvsOff`, or at `on = true`
+`srvKVInvs` from `srvAuthSt0` (the mode's KV and certificates' invariants, and the auth history's
 tie to the log, `authHistTie`) with (step 6 of the auth-mode merge, 2026-10-30) the server's
 uber-applier contracts (`srvUberOn s`). -/
 def srvKVInvsM (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) : IProp GF :=
   match on with
-  | false => srvKVInvs E γr
-  | true => iprop(srvKVInvsOn E γr ∗ srvUberOn s)
+  | false => srvKVInvsOff E γr
+  | true => iprop(srvKVInvs E γr ∗ srvUberOn s)
 
 instance srvKVInvsM_persistent (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
     Persistent (srvKVInvsM (GF := GF) on s E γr) := by
   cases on <;> unfold srvKVInvsM <;> infer_instance
 
 theorem srvKVInvsM_false (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
-    srvKVInvsM (GF := GF) false s E γr = srvKVInvs E γr := rfl
+    srvKVInvsM (GF := GF) false s E γr = srvKVInvsOff E γr := rfl
 
 /-- **A committed raft prefix's model has short keys, at the server's KV invariants in either auth
 mode** (R8, 2026-11-07: `kvInv_keysA`/`kvInvOn_keysA`; what the restore's witness needs). -/
@@ -293,28 +293,28 @@ theorem srvKVInvsM_keysA (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNa
   cases on
   · iintro #Hk #HA
     iunfold srvKVInvsM at Hk
-    iunfold srvKVInvs at Hk
+    iunfold srvKVInvsOff at Hk
     icases Hk with ⟨#HkI, -, #HrI, -⟩
     iapply (kvInv_keysA γr A) $$ HkI HrI HA
   · iintro #Hk #HA
     iunfold srvKVInvsM at Hk
     icases Hk with ⟨#Hk, -⟩
-    iunfold srvKVInvsOn at Hk
+    iunfold srvKVInvs at Hk
     icases Hk with ⟨#HkI, -, #HrI, -⟩
     iapply (kvInvOn_keysA γr A) $$ HkI HrI HA
 
 /-- `srvKVInvsM true`'s KV invariants. -/
 theorem srvKVInvsM_true (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
-    srvKVInvsM (GF := GF) true s E γr ⊢ srvKVInvsOn E γr := by
+    srvKVInvsM (GF := GF) true s E γr ⊢ srvKVInvs E γr := by
   unfold srvKVInvsM; iintro ⟨#H, -⟩; iexact H
 
-/-- **`srvKVInvsOn`'s rows** (auth-lease S3a, Draft rev 5 §3): with auth on, the model's lease mode the
+/-- **`srvKVInvs`'s rows** (auth-lease S3a, Draft rev 5 §3): with auth on, the model's lease mode the
 environment's and the raft prefix empty. -/
 theorem srvKVInvsM_rows (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
     srvKVInvsM (GF := GF) on s E γr ⊢ ⌜on = true → γr.kv.lm = E.lm ∧ γr.raft.pre = []⌝ := by
   cases on
   · iintro -; ipureintro; intro h; cases h
-  · unfold srvKVInvsM srvKVInvsOn
+  · unfold srvKVInvsM srvKVInvs
     iintro ⟨⟨-, -, -, -, -, -, -, %h, -⟩, -⟩
     ipureintro; intro _; exact ⟨h.1, h.2.1⟩
 
@@ -351,12 +351,12 @@ theorem srvUberOn_adm (s : Loc) (E : apply.AEnv GF) (γa : auth.AuthNames) (ua :
   ihave ⟨-, #Had⟩ := H $$ %E %γa %ua %hM Hb
   iapply Had $$ %stl %bel %T %Pk %Wb %hPk Hc Hf Hsteps
 
-/-- **The certificates' invariant in the auth mode `on`**: `kvCertInv` off, `kvCertInvOn` on. -/
+/-- **The certificates' invariant in the auth mode `on`**: `kvCertInvOff` off, `kvCertInv` on. -/
 def kvCertInvM (on : Bool) (γ : ServerRaftNames) (γk : KVNames) :
     IProp GF :=
   match on with
-  | false => kvCertInv γ γk
-  | true => kvCertInvOn γ γk
+  | false => kvCertInvOff γ γk
+  | true => kvCertInv γ γk
 
 instance kvCertInvM_persistent (on : Bool) (γ : ServerRaftNames) (γk : KVNames)
     : Persistent (kvCertInvM (GF := GF) on γ γk) := by

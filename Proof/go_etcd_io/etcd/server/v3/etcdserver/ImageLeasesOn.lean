@@ -191,14 +191,14 @@ variable [sem : go.Semantics]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 
 open Iris.ProofMode in
-/-- **The applied log's grant ids have no repeat**, auth on (`kv_grantLog_nodup`'s, from `kvInvOn`'s
+/-- **The applied log's grant ids have no repeat**, auth on (`kv_grantLog_nodup`'s, from `kvInv`'s
 `kvGrantIds`). -/
 theorem kv_grantLog_nodup_on (γ : ServerRaftNames) (γk : KVNames)
     (A : List EntryModel) :
-    ⊢ kvInvOn (GF := GF) γ γk -∗ srvRaftLogInv γ -∗ srvRLogLb γ A ={⊤}=∗
+    ⊢ kvInv (GF := GF) γ γk -∗ srvRaftLogInv γ -∗ srvRLogLb γ A ={⊤}=∗
       ⌜γk.lm = .revocable → (srvGrantLog A).Nodup⌝ := by
   iintro #Hinv #Hr #HB
-  iunfold kvInvOn at Hinv
+  iunfold kvInv at Hinv
   iinv Hinv with >Hi Hclose
   icases Hi with ⟨%L, HL, Hσ, Hh, %Hok, #Hw, HG⟩
   imod srvRLog_lb γ (⊤ \ ↑kvN) (mask_ndot_ne' nroot "raft_commit" "server_kv" (by decide))

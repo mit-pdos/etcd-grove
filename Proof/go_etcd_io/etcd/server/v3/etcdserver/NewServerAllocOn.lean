@@ -1,11 +1,11 @@
 /-
 **The ghost allocations `NewServer.specM true` takes** (the auth plan's E2z, 2026-10-26;
 `notes/decisions.md`, "E2z of the auth plan"): `NewServerAlloc.lean`'s, with the mode-`on` KV
-invariant (`kvInvOn`, E2q) at the start chain with auth on, so a caller of `server_new_auth_on`
+invariant (`kvInv`, E2q) at the start chain with auth on, so a caller of `server_new_auth_on`
 can build its precondition: the cluster's resources (`srvClusterBootOn_alloc`: the KV invariant
 allocated at the bootstrap log by `kvInvOn_alloc_boot`) and a member's names
-(`srvMemberBootOn_alloc`), each the mode-off one's with `kvInv` replaced by
-`kvInvOn _ _` and the start chain `alarmChain true false false`. (2026-10-27: over raft's
+(`srvMemberBootOn_alloc`), each the mode-off one's with `kvInvOff` replaced by
+`kvInv _ _` and the start chain `alarmChain true false false`. (2026-10-27: over raft's
 node API; raft's allocation continuation and its standing update for raft's own entries are gone:
 the server's log holds the requested entries only.)
 
@@ -72,12 +72,12 @@ theorem srvClusterBootOn_alloc (ps : List w64) (ctxs : List (List w8)) (boot : L
           γk.c0 = W64 0 ∧ γk.ch0 = apply.alarmChain true false false ∧ γk.log0 = [[], []] ∧
           γk.ids.issued = issued ∧ γk.ids.cnt = cnt ∧ γk.ids.wn = wn ∧ γk.ids.fs = fs ∧ γk.ids.gen = gen ∧
           γk.lm = lm ∧ γk.ids.pfx = gp ∧ γk.gps = gps ∧
-          -- (F7 S13) the KV names' raft log is raft's (`kvInvOn` does not say it)
+          -- (F7 S13) the KV names' raft log is raft's (`kvInv` does not say it)
           γk.rlog = γ.log⌝ ∗
         -- (auth-lease S4, D-k) in raft's no-snapshot mode exactly when `ns` (`cluster_alloc_ns`'s)
         ⌜clusterNoSnap γ.cl ↔ ns = true⌝ ∗
         srvRaftLogInv (⟨γ, [], W64 0⟩ : ServerRaftNames) ∗
-        kvInvOn ⟨γ, [], W64 0⟩ γk ∗
+        kvInv ⟨γ, [], W64 0⟩ γk ∗
         etcdKV γk (kvStateOf (kvModel γk (bootEntries γ.boot))) ∗
         -- (5b) the client's view of the auth history, at the start
         authHistView γk [srvAuthSt0] ∗
@@ -278,11 +278,11 @@ theorem kvInvOn_congr (γs : ServerRaftNames) (γk γk' : KVNames)
       γk.lm = γk'.lm ∧ γk.gps = γk'.gps ∧ (kvPfxOk γk ↔ kvPfxOk γk') ∧
       -- (N3 m3b) the retention (`cmpLogOk`)
       γk.cret = γk'.cret ∧
-      -- (N3 3a-ii) the requested log (`kvInvOn`'s tie)
+      -- (N3 3a-ii) the requested log (`kvInv`'s tie)
       γk.rlog = γk'.rlog) :
-    kvInvOn (GF := GF) γs γk = kvInvOn γs γk' := by
+    kvInv (GF := GF) γs γk = kvInv γs γk' := by
   obtain ⟨h1, h2, h3, h4, h6, h7, h8, h9, h10, h11, h13, h14⟩ := h
-  unfold kvInvOn cmpLogOk cmpEntryOk kvWorkOn kvGrantIds idUnclaimed entryClaim kvModel kvLeases idRegdAt
+  unfold kvInv cmpLogOk cmpEntryOk kvWork kvGrantIds idUnclaimed entryClaim kvModel kvLeases idRegdAt
     idWaitIs kvFold admStates kvLogSmall
   simp only [propext h11, h1, h2, h3, h4, h6, h7, h8, h9, h10, h13, h14]
 
@@ -290,11 +290,11 @@ theorem kvInvOn_congr (γs : ServerRaftNames) (γk γk' : KVNames)
 invariant at its names, as `NewServer.specM true`'s `kvInvM true`. -/
 theorem srvMemberBootOn_alloc (γ : SrvRaft) (cnt : GName) (γk : KVNames) (id : w64)
     (cok : GName)
-    -- (auth-lease S3a, as `srvMemberBoot_alloc`'s since lease-mono3 step 2: `kvInvOn` keeps the grant
+    -- (auth-lease S3a, as `srvMemberBoot_alloc`'s since lease-mono3 step 2: `kvInv` keeps the grant
     -- ids' claim rights) in the revocable mode the member's prefix is one of the cluster's grant
     -- prefixes, and the cluster's names meet the grant prefixes' condition
     (hpfx : γk.lm = .revocable → idPfxOf (W16 (uint.Z id)) ∈ γk.gps) (hpo : kvPfxOk γk) :
-    ⊢ kvInvOn (GF := GF) ⟨γ, [], W64 0⟩ γk -∗
+    ⊢ kvInv (GF := GF) ⟨γ, [], W64 0⟩ γk -∗
       (idPfxOf (W16 (uint.Z id)), 0) ↪[cnt] ((([] : List w64), (none : Option Loc)) : IdKeyEntry) -∗
       idWaitTokAt γk.ids.wn (idPfxOf (W16 (uint.Z id)), 0) ==∗
       ∃ ρ : ReqNames,
@@ -375,13 +375,13 @@ theorem srvClusterBootOn_allocG (ps : List w64) (ctxs : List (List w8)) (boot : 
           γk.c0 = W64 0 ∧ γk.ch0 = apply.alarmChain true false false ∧ γk.log0 = [[], []] ∧
           γk.ids.issued = issued ∧ γk.ids.cnt = cnt ∧ γk.ids.wn = wn ∧ γk.ids.fs = fs ∧ γk.ids.gen = gen ∧
           γk.cret = 0 ∧ γk.lm = lm ∧ γk.ids.pfx = gp ∧ γk.gps = gps ∧
-          -- (F7 S13) the KV names' raft log is raft's (`kvInvOn` does not say it)
+          -- (F7 S13) the KV names' raft log is raft's (`kvInv` does not say it)
           γk.rlog = γ.log⌝ ∗
         -- (auth-lease S4, D-k) in raft's no-snapshot mode exactly when `ns` (`cluster_alloc_ns`'s;
         -- until then `¬ clusterNoSnap γ.cl`, the `ns = false` instance)
         ⌜clusterNoSnap γ.cl ↔ ns = true⌝ ∗
         srvRaftLogInv (⟨γ, [], W64 0⟩ : ServerRaftNames) ∗
-        kvInvOn ⟨γ, [], W64 0⟩ γk ∗
+        kvInv ⟨γ, [], W64 0⟩ γk ∗
         etcdKV γk (kvStateOf (kvModel γk (bootEntries γ.boot))) ∗
         -- (5b) the client's view of the auth history, at the start
         authHistView γk [srvAuthSt0] ∗

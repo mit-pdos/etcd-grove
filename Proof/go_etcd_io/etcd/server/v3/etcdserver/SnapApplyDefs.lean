@@ -152,13 +152,13 @@ theorem srvKVInvsM_kvStoreInvW (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : 
   cases on
   · iintro #H
     iunfold srvKVInvsM at H
-    iunfold srvKVInvs at H
+    iunfold srvKVInvsOff at H
     icases H with ⟨-, -, -, #Hk, %Hm, %HNx, -⟩
     iframe Hk
     ipureintro; exact ⟨Hm.2.2, HNx⟩
   · iintro #H
     ihave #H' := srvKVInvsM_true s E γr $$ H
-    iunfold srvKVInvsOn at H'
+    iunfold srvKVInvs at H'
     icases H' with ⟨-, -, -, -, #Hk, %Hm, %HNx, -⟩
     iframe Hk
     ipureintro; exact ⟨Hm.2, HNx⟩
@@ -171,13 +171,13 @@ theorem srvKVInvsM_winTie (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadN
   cases on
   · iintro #H
     iunfold srvKVInvsM at H
-    iunfold srvKVInvs at H
+    iunfold srvKVInvsOff at H
     icases H with ⟨-, -, -, -, %Hm, -, -, #Ht⟩
     iframe Ht
     ipureintro; exact Hm.2.1
   · iintro #H
     ihave #H' := srvKVInvsM_true s E γr $$ H
-    iunfold srvKVInvsOn at H'
+    iunfold srvKVInvs at H'
     icases H' with ⟨-, -, -, -, -, %Hm, -, -, #Ht⟩
     iframe Ht
     ipureintro; exact Hm.1

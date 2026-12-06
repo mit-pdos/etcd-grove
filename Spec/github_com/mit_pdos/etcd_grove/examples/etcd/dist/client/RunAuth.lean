@@ -10,7 +10,7 @@ watch of `[a, b)`, whose every event must be a key u may read.
 with the token provider), the members' auth names distinct, each endpoint a valid address serving etcd's table for
 a member of `Γ` (`leaseMember`), at least one; the orchestrator's shares from the start (`notes/etcd-dist-f7.md`,
 "How the workloads link"): the client half of `etcdKV Γ.kv σ0` at a state with no change (the boot state) and of
-`authHistView Γ.kv [srvAuthSt0]`, the KV invariant `kvInvOn γR Γ.kv` and the empty requested log's lower
+`authHistView Γ.kv [srvAuthSt0]`, the KV invariant `kvInv γR Γ.kv` and the empty requested log's lower
 bound; and the principals' share at the members' and the node addresses. It does not panic: the history check from the history
 invariant every write keeps, u's check from its watch's range. It returns a `Result`, `levelTok 0` kept.
 Lean-first (no Rocq counterpart).
@@ -69,7 +69,7 @@ abbrev RunAuth.specWith
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client ∗
       levelTok 0 ∗ eps ↦*□ addrs ∗ nodes ↦*□ ns ∗
       ([∗list] a ∈ addrs, leaseMember (Gg := hG.goose_globalGS) Γ a) ∗
-      readySpec ready ∗ kvInvOn γR Γ.kv ∗ srvReqLogLb γR [] ∗ etcdKV Γ.kv σ0 ∗
+      readySpec ready ∗ kvInv γR Γ.kv ∗ srvReqLogLb γR [] ∗ etcdKV Γ.kv σ0 ∗
       authHistView Γ.kv [srvAuthSt0] ∗ PS Γ γR addrs ns }}
     (App (App (App (Val (@! client.RunAuth)) (Val #eps)) (Val #nodes)) (Val #ready))
   {{ (r : client.Result), RET #r; levelTok 0 }}

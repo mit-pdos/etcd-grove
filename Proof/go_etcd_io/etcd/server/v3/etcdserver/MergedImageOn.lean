@@ -76,7 +76,7 @@ theorem merged_imageOn (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → I
   icases Hat with ⟨-, -, Hki⟩
   ihave %Hrw := srvKVInvsM_rows true s E γr $$ Hki
   ihave #Hinvs := srvKVInvsM_true s E γr $$ Hki
-  iunfold srvKVInvsOn at Hinvs
+  iunfold srvKVInvs at Hinvs
   icases Hinvs with ⟨#HkI, -, #HrI, -, -, -, %Hrows0, %Hrows1, -⟩
   have Hrows := And.intro Hrows0 Hrows1
   ihave %hraft := srvRaftLogInv_fresh γr.raft $$ HrI

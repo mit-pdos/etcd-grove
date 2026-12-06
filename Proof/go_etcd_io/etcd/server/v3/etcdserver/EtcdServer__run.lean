@@ -536,15 +536,15 @@ theorem isServerC_ch0 (K : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : M
   icases Hatm with ⟨-, -, #Hki⟩
   cases K with
   | off =>
-    ihave #Hki := (show srvKVInvsM (GF := GF) AuthC.off.isOn s E γr ⊢ srvKVInvs E γr from .rfl) $$ Hki
-    iunfold srvKVInvs at Hki
+    ihave #Hki := (show srvKVInvsM (GF := GF) AuthC.off.isOn s E γr ⊢ srvKVInvsOff E γr from .rfl) $$ Hki
+    iunfold srvKVInvsOff at Hki
     icases Hki with ⟨#Hkv, -⟩
     imod (kvInv_ch0_off γr.raft γr.kv) $$ Hkv with %h
     imodintro; ipureintro; exact h
   | on γa =>
-    ihave #Hki := (show srvKVInvsM (GF := GF) (AuthC.on γa).isOn s E γr ⊢ srvKVInvsOn E γr
+    ihave #Hki := (show srvKVInvsM (GF := GF) (AuthC.on γa).isOn s E γr ⊢ srvKVInvs E γr
       from srvKVInvsM_true s E γr) $$ Hki
-    iunfold srvKVInvsOn at Hki
+    iunfold srvKVInvs at Hki
     icases Hki with ⟨#Hkv, -⟩
     imod (kvInvOn_ch0 γr.raft γr.kv) $$ Hkv with %h
     imodintro; ipureintro; exact h

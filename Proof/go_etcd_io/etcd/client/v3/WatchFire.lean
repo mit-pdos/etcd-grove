@@ -160,7 +160,7 @@ theorem srvKVCoreM_someNx (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) :
     ipureintro; exact ⟨rfl, Hk⟩
   · rw [srvKVCoreM_true]
     icases H with ⟨#HkI, #Hci, #HrI, -⟩
-    iunfold kvCertInvOn at Hci
+    iunfold kvCertInv at Hci
     imod inv_acc (E := ⊤) (show ↑kvcN ⊆ (⊤ : CoPset) from CoPset.subseteq_top) $$ Hci
       with ⟨Hi, Hclose⟩
     icases Hi with ⟨%C, %hi, %Lb, >HC, >Hhi', >#HLb, >%Hok⟩

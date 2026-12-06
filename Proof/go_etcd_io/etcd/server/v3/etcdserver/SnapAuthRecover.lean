@@ -506,7 +506,7 @@ abbrev authRecoverOn.spec : Prop :=
       authBeOn ast dO.be ∗ authApplyResB (.on γa) ast sa dO PkO fO RD ∗
       auth.authInv ast R (.on γa) ∗ authSchemaSnap γa R ∗ ⌜RD = auth.authRd ast R (.on γa)⌝ ∗
       authHistTie E γr ∗ srvRLogLb γr.raft A' ∗
-      -- (review R1's F2) the image's committed log a mode-on log (`kvInvOn`'s), whose admin entries
+      -- (review R1's F2) the image's committed log a mode-on log (`kvInv`'s), whose admin entries
       -- are bounded (`adminKindOk`)
       ⌜A <+: A' ∧ sa = kvAuth γr.kv A ∧ A'.length < 2 ^ 61 ∧ plainLogOn γr.kv.lm A'⌝ ∗
       ⌜lg ≠ null⌝ ∗ ablOn abl dn.be lg ∗

@@ -1210,7 +1210,7 @@ end boot
 
 /-- **A restarted incarnation's names agree with the stopped one's where the cluster sees them**
 (see the file header): raft's names, the KV names wherever the KV invariant reads them
-(`kvCongr`, R2d-1, Q8 (a), 2026-11-06: so the restarted member reuses the cluster's `kvInv`,
+(`kvCongr`, R2d-1, Q8 (a), 2026-11-06: so the restarted member reuses the cluster's `kvInvOff`,
 `kvInv_restartNames`; until then the state's variable, the model and `c0` only), and the claims'
 map and prefix of the request ids. -/
 def restartNames [GooseExts] (ρ ρ' : ReqNames) : Prop :=
@@ -1235,9 +1235,9 @@ variable [sem : go.Semantics]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 
 /-- **A restarted member reuses the cluster's KV invariant** (R2d-1, Q8 (a), the Scope's easy
-probe): `kvInv` reads only the fields `restartNames` keeps (`kvCongr`, `kvInv_congr`). -/
+probe): `kvInvOff` reads only the fields `restartNames` keeps (`kvCongr`, `kvInv_congr`). -/
 theorem kvInv_restartNames (γs : ServerRaftNames) {ρ ρ' : ReqNames} (h : restartNames ρ ρ') :
-    kvInv (GF := GF) γs ρ'.rd.kv = kvInv γs ρ.rd.kv :=
+    kvInvOff (GF := GF) γs ρ'.rd.kv = kvInvOff γs ρ.rd.kv :=
   (kvInv_congr γs _ _ h.2.1).symm
 
 end restartKV

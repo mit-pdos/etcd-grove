@@ -103,7 +103,7 @@ contract's `clusterVerLogOk L` at the image's `L = pre ++ A`, from the stopped i
 invariant, `kv_log_verOk`; see `bootstrapRestartContract`'s docstring, "The cluster version"). -/
 theorem restart_clusterVerLogOk (γ : ServerRaftNames) (γk : KVNames) (A : List EntryModel)
     (hpre : γ.pre = []) :
-    ⊢ kvInv (GF := GF) γ γk -∗ srvRaftLogInv γ -∗ srvRLogLb γ A ={⊤}=∗
+    ⊢ kvInvOff (GF := GF) γ γk -∗ srvRaftLogInv γ -∗ srvRLogLb γ A ={⊤}=∗
       ⌜clusterVerLogOk (γ.pre ++ A)⌝ := by
   iintro #HkI #HrI #HA
   rw [hpre, List.nil_append]

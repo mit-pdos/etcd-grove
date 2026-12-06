@@ -1636,11 +1636,11 @@ theorem etcdReached_of_hdr (E : apply.AEnv GF) (γr : ReadNames) (on : Bool) (lo
     srvApi.kvNx γr on log ⊢ etcdReached (EM := etcdModelOfServer E γr on) r :=
   etcdReached_of_nx E γr on log r h
 
-/-- The off server's witness is the off model's (`srvKVInvs`' tie). -/
+/-- The off server's witness is the off model's (`srvKVInvsOff`' tie). -/
 theorem srvKVInvs_kvNx (E : apply.AEnv GF) (γr : ReadNames) :
-    srvKVInvs E γr ⊢ ⌜E.Nx = srvApi.kvNx γr false⌝ := by
+    srvKVInvsOff E γr ⊢ ⌜E.Nx = srvApi.kvNx γr false⌝ := by
   iintro #H
-  iunfold srvKVInvs at H
+  iunfold srvKVInvsOff at H
   icases H with ⟨-, -, -, -, -, %h, -⟩
   ipureintro; rw [h]; rfl
 

@@ -11,7 +11,7 @@ server-construction unit; statements placed at stage N0, 2026-10-16; D13 and D13
 * `isServerBuilt_of_gap`: `NewServer`'s built part and the residual give `start`'s construction
   premise.
 * `clusterWorkloadOk_of` (D19c, 2026-10-18): the workload clause from the KV invariant's workload
-  facts (`kvWork`) and the reserved id `0` (`idNoZero`) (until D19c's move, also the residual
+  facts (`kvWorkOff`) and the reserved id `0` (`idNoZero`) (until D19c's move, also the residual
   size bound `clusterLogBound`, gone: the apply thread checks the size clauses at execution).
 -/
 module
@@ -116,9 +116,9 @@ theorem entryClaims_transfer (γi : IdNames) (ai₀ : w64) (A L : List EntryMode
 
 /-- **The workload clause, proved** (D19c, 2026-10-18; until then a premise of `NewServer.spec`):
 a committed log is a prefix of the KV invariant's, whose entries have good shapes and claimed ids
-(`kvWork`); with the reserved id `0` the claims give the ids (`batchWaitOk_of_work`). -/
+(`kvWorkOff`); with the reserved id `0` the claims give the ids (`batchWaitOk_of_work`). -/
 theorem clusterWorkloadOk_of (ρ : ReqNames) (E : apply.AEnv GF) :
-    kvInv (GF := GF) ρ.raft ρ.kv ∗ srvRaftLogInv ρ.raft ∗ idNoZero ρ.ids ⊢
+    kvInvOff (GF := GF) ρ.raft ρ.kv ∗ srvRaftLogInv ρ.raft ∗ idNoZero ρ.ids ⊢
       clusterWorkloadOk ρ E := by
   iintro ⟨#Hkv, #Hr, #HNZ⟩
   iunfold clusterWorkloadOk
@@ -133,7 +133,7 @@ theorem clusterWorkloadOk_of (ρ : ReqNames) (E : apply.AEnv GF) :
     rintro m hm ⟨ht, hd⟩
     apply Hv2 m.toLE (by unfold srvLE; exact List.mem_map_of_mem (List.mem_append_right _ hm))
     exact ⟨hd, ht⟩
-  iunfold kvInv at Hkv
+  iunfold kvInvOff at Hkv
   icases Hkv with ⟨#Hkv, #HkvSh⟩
   have HkvM := kvMainN_sub
   iinv Hkv with >Hi Hclose
@@ -143,7 +143,7 @@ theorem clusterWorkloadOk_of (ρ : ReqNames) (E : apply.AEnv GF) :
   ihave %HLi := srvRLogLb_idx ρ.raft L $$ HL
   imod Hclose $$ [HL' Hσ HG] with -
   · inext; iexists L'; iframe HL' Hσ Hw HG; ipureintro; exact Hok
-  iunfold kvWork at Hw
+  iunfold kvWorkOff at Hw
   icases Hw with ⟨%Hsh, #Hcl, -⟩
   obtain ⟨Hsh, Hccl, Hpk, -, Hatt⟩ := Hsh
   -- (S1b) the committed log's puts are short: the server's log's entries, or fillers without data
@@ -216,7 +216,7 @@ theorem rnEnvOk_of_cluster (ρ : ReqNames) (E : apply.AEnv GF) (ai₀ c₀ : w64
     -- (2026-10-24, rafthttp stage 6d) the member's id, its messages' sender, and the transport's
     -- `Send`'s borrow
     (id : w64) (S ST : IProp GF) (hid : γw.id = id) :
-    kvInv (GF := GF) ρ.raft ρ.kv ∗ srvRaftLogInv ρ.raft ∗ clusterWorkloadOk ρ E ⊢
+    kvInvOff (GF := GF) ρ.raft ρ.kv ∗ srvRaftLogInv ρ.raft ∗ clusterWorkloadOk ρ E ⊢
       rnEnvOk (srvEr ρ E ai₀ c₀ x₀ id S ST) γw := by
   iintro ⟨#Hkv, #Hr, #Hwl⟩
   unfold rnEnvOk srvEr

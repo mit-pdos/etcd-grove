@@ -210,7 +210,7 @@ open Iris.ProofMode
 
 /-- **A lease answer's revision is reached in the server's model** (strict M1): the header's
 `srvRevLb E r` (`leaseHdrAns`'s) gives `etcdReached` in `etcdModelOfServer E γr on` at the server's
-tie of its witness, `E.Nx = srvApi.kvNx γr on` (`srvKVInvs`', `srvKVCoreM`'s). -/
+tie of its witness, `E.Nx = srvApi.kvNx γr on` (`srvKVInvsOff`', `srvKVCoreM`'s). -/
 theorem etcdReached_of_srvRevLb (E : apply.AEnv GF) (γr : ReadNames) (on : Bool) (r : w64)
     (hNx : E.Nx = srvApi.kvNx γr on) :
     srvRevLb E (sint.Z r) ⊢ etcdReached (EM := etcdModelOfServer E γr on) r := by

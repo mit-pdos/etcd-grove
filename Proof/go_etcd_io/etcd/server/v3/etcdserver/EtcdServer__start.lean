@@ -559,7 +559,7 @@ theorem EtcdServer.start.wp_proof
     have hmint : srvMintInv (GF := GF) { ρ with wait := γw } = srvMintInv ρ := rfl
     rw [hmint]
     iframe Q17
-    -- (M2's apply side, item 19) the certificates' invariant, the apply side's (`srvKVInvs`)
+    -- (M2's apply side, item 19) the certificates' invariant, the apply side's (`srvKVInvsOff`)
     ihave #Hkvt := Hkvi
     iunfold srvKVInvsC at Hkvt
     icases Hkvt with ⟨-, #HkcI, -, -, -, -, -, -, -⟩

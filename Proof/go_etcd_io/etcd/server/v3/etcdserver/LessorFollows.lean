@@ -86,7 +86,7 @@ caller's view holds (`etcdKV`) keeps `k` on `id` at every revision from `F`'s on
 rev 2's threshold `log.length` over `readLogOk γr c log` was false: `log` may extend what the member had
 applied; the floor is member-local.)
 
-Mode-generic (over `isServerReadM E.authOn`; L3). At auth off, or wherever `kvInv` holds the whole model
+Mode-generic (over `isServerReadM E.authOn`; L3). At auth off, or wherever `kvInvOff` holds the whole model
 state, the law's proof must show the hypothesis contradictory or the conclusion direct; if it cannot, the
 law is restated at `isServerReadM true` (a literal the mode gate counts) and comes back for review (r2's S6).
 
@@ -138,9 +138,9 @@ theorem srvKVCoreM_st (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (σ : KV
   cases on
   · rw [srvKVCoreM_false]
     iintro #Hinvs Hc
-    iunfold srvKVInvs at Hinvs
+    iunfold srvKVInvsOff at Hinvs
     icases Hinvs with ⟨#HkI, -⟩
-    iunfold kvInv at HkI
+    iunfold kvInvOff at HkI
     icases HkI with ⟨#HkI, #HkISh⟩
     have HkvM := kvMainN_sub
     iinv HkI with >Hi Hclose
@@ -159,7 +159,7 @@ theorem srvKVCoreM_st (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (σ : KV
   · rw [srvKVCoreM_true]
     iintro #Hinvs Hc
     icases Hinvs with ⟨#HkI, -⟩
-    iunfold kvInvOn at HkI
+    iunfold kvInv at HkI
     iinv HkI with >Hi Hclose
     icases Hi with ⟨%Lf, HLf, Hσ', Hh, %Hok', #Hw, HG⟩
     iunfold etcdKV at Hc
@@ -186,14 +186,14 @@ theorem srvKVCoreM_nx_st (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (L1 L
   cases on
   · rw [srvKVCoreM_false]
     iintro #Hinvs H1 H2 Hc
-    iunfold srvKVInvs at Hinvs
+    iunfold srvKVInvsOff at Hinvs
     icases Hinvs with ⟨#HkI, -, #HrI, -, -, %HNx, -⟩
     rw [HNx]
     iunfold kvNxOff at H1
     iunfold kvNxOff at H2
     icases H1 with ⟨%A1, #HA1, %hA1⟩
     icases H2 with ⟨%A2, #HA2, %hA2⟩
-    iunfold kvInv at HkI
+    iunfold kvInvOff at HkI
     icases HkI with ⟨#HkI, #HkISh⟩
     have HkvM := kvMainN_sub
     iinv HkI with >Hi Hclose
@@ -236,7 +236,7 @@ theorem srvKVCoreM_nx_st (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (L1 L
     iunfold kvNxOn at H2
     icases H1 with ⟨%A1, #HA1, %hA1⟩
     icases H2 with ⟨%A2, #HA2, %hA2⟩
-    iunfold kvInvOn at HkI
+    iunfold kvInv at HkI
     iinv HkI with >Hi Hclose
     icases Hi with ⟨%Lf, HLf, Hσ', Hh, %Hok', #Hw, HG⟩
     imod srvRLog_lb γr.raft (Em \ ↑kvN) hr Lf A1 $$ HrI HLf HA1 with ⟨HLf, %Hp1⟩
@@ -295,14 +295,14 @@ theorem srvKVInvsM_lawParts (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : Rea
   cases on
   · iintro #H
     iunfold srvKVInvsM at H
-    iunfold srvKVInvs at H
+    iunfold srvKVInvsOff at H
     icases H with ⟨-, -, -, #Hk, %Hm, %HNx, %Hlm, #Ht⟩
     iframe Hk Ht
     ipureintro; exact ⟨Hm.2.2, HNx, Hlm⟩
   · iintro #H
     iunfold srvKVInvsM at H
     icases H with ⟨#H', -⟩
-    iunfold srvKVInvsOn at H'
+    iunfold srvKVInvs at H'
     icases H' with ⟨-, -, -, -, #Hk, %Hm, %HNx, %Hm2, #Ht⟩
     iframe Hk Ht
     ipureintro; exact ⟨Hm.2, HNx, Hm2.1⟩

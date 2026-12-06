@@ -475,13 +475,13 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   obtain ⟨-, -, -, γB, HH, hRO, -, d', _al, _stl, _lp, hBT', hγB, -⟩ := Henv
   have hdd' : d' = d := srvBkTie_inj d' d (hBT'.symm.trans hBT)
   subst d' γB
-  -- the store invariant (`srvKVInvs`'s)
+  -- the store invariant (`srvKVInvsOff`'s)
   ihave #HsrvI' := HsrvI
   iunfold isServer at HsrvI'
   icases HsrvI' with ⟨-, -, -, Hat, -, -⟩
   iunfold srvAtomics at Hat
   icases Hat with ⟨-, -, Hki⟩
-  iunfold srvKVInvs at Hki
+  iunfold srvKVInvsOff at Hki
   icases Hki with ⟨-, -, #Hrl, #Hks, %Hwit, -⟩
   -- (keepfix (c)) a committed entry's term is not 0 (the stop commit's hook keeps `metaTMR`)
   ihave #Htp := srvRaftLogInv_termPos hTP _ $$ Hrl

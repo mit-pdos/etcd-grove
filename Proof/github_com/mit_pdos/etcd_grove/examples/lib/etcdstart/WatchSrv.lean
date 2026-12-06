@@ -123,7 +123,7 @@ theorem srvWOk_of_read (Hp : mvcc.api.persistent.law (GF := GF))
   iapply (srvWOk_of_store Hp Hr E γr false wsl hkv (by rw [HNx]; rfl) (by rw [Hm.2.2]; rfl) hrb)
   iexact Hs
 
-/-- **`srvWOk_of_store` from the auth-on read view** (`srvKVInvsOn`: the store invariant, the
+/-- **`srvWOk_of_store` from the auth-on read view** (`srvKVInvs`: the store invariant, the
 witness `kvNxOn` at the auth store's start, the permit `kvCpOk`). -/
 theorem srvWOk_of_readOn (Hp : mvcc.api.persistent.law (GF := GF))
     (Hr : mvcc.api.mvccState_reachable.law (GF := GF)) (s : Loc) (E : apply.AEnv GF)
@@ -139,7 +139,7 @@ theorem srvWOk_of_readOn (Hp : mvcc.api.persistent.law (GF := GF))
   iunfold srvReadFieldsAtM at Hsrd
   icases Hsrd with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hkvi, -⟩
   ihave #Hon := srvKVInvsM_true s E γr $$ Hkvi
-  iunfold srvKVInvsOn at Hon
+  iunfold srvKVInvs at Hon
   icases Hon with ⟨-, -, -, -, -, %Hw, -, -⟩
   iapply (srvWOk_of_store Hp Hr E γr true wsl hkv (by rw [HNx]; rfl) (by rw [Hw.2]; rfl) hrb)
   iexact Hs

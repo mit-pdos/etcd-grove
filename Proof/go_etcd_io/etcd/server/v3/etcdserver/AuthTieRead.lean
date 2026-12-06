@@ -75,7 +75,7 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 start's applied index. -/
 theorem authHistFrozen_adm (γ : ServerRaftNames) (γk : KVNames) (γz : GName)
     (hs : List auth.AuthState) (E : CoPset) (hE1 : ↑kvN ⊆ E) (hE2 : ↑authHistN ⊆ E) :
-    ⊢ kvInvOn (GF := GF) γ γk -∗ authHistFrozen γk γz hs ={E}=∗
+    ⊢ kvInv (GF := GF) γ γk -∗ authHistFrozen γk γz hs ={E}=∗
       ⌜∃ L, hs = admStates γk L ∧ uint.Z γk.c0 ≤ uint.Z γ.ai0⌝ := by
   have h2' : (↑authHistN : CoPset) ⊆ E \ ↑kvN := fun p hp => by
     rw [Iris.Std.LawfulSet.mem_diff]
@@ -83,7 +83,7 @@ theorem authHistFrozen_adm (γ : ServerRaftNames) (γk : KVNames) (γz : GName)
   iintro #Hinv #Hf
   iunfold authHistFrozen at Hf
   icases Hf with ⟨#Hc, #Hmk⟩
-  iunfold kvInvOn at Hinv
+  iunfold kvInv at Hinv
   iinv Hinv with >Hi Hclose
   icases Hi with ⟨%L, HL, Hσ, Hh, %Hok, #Hw, HG⟩
   iunfold authHistCell at Hc
@@ -109,7 +109,7 @@ store's state `last hs` at the index `k`, the store's state at an index `m ≥ k
 theorem authStateAt_setup (E : apply.AEnv GF) (ρ : ReadNames) (γa : auth.AuthNames) (γz : GName)
     (hs : List auth.AuthState) (k m : Nat) (st : auth.AuthState) (E' : CoPset)
     (hγa : E.authMode = .on γa) (hE : authTieReadMask ⊆ E') :
-    srvRaftLogInv ρ.raft ∗ kvInvOn ρ.raft ρ.kv ∗ authHistTie E ρ ∗
+    srvRaftLogInv ρ.raft ∗ kvInv ρ.raft ρ.kv ∗ authHistTie E ρ ∗
         authHistFrozen ρ.kv γz hs ∗ auth.authStateAt γa k (hs.getLastD srvAuthSt0) ∗ ⌜k ≤ m⌝ ∗
         auth.authStateAt γa m st ={E'}=∗
       ⌜st = hs.getLastD srvAuthSt0⌝ := by

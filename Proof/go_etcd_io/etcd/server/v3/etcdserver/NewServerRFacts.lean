@@ -64,7 +64,7 @@ theorem tableReq_le_recs (T : LeaseTable) (recs : List (w64 × w64 × w64)) (hn 
 the image's lease bucket holds no record unless `lg`: with `lg = false` the committed log is plain in
 the lease mode `none` (`kv_log_plain`), which leaves the table (`kvTableOf_plainM`). -/
 theorem restart_noGrant (γr : ReadNames) (A : List EntryModel) (hpre : γr.raft.pre = []) :
-    ⊢ kvInv (GF := GF) γr.raft γr.kv -∗ srvRaftLogInv γr.raft -∗ srvRLogLb γr.raft A ={⊤}=∗
+    ⊢ kvInvOff (GF := GF) γr.raft γr.kv -∗ srvRaftLogInv γr.raft -∗ srvRLogLb γr.raft A ={⊤}=∗
       ⌜γr.kv.lg = false → (appliedTable γr A).ids = []⌝ := by
   iintro #Hkv #Hr #HA
   imod kv_log_plain γr.raft γr.kv A $$ Hkv Hr HA with %Hpl
@@ -83,7 +83,7 @@ theorem restart_noGrant (γr : ReadNames) (A : List EntryModel) (hpre : γr.raft
 boot log's** (`committed_peerURLs`, with the KV invariant). -/
 theorem restart_peerURLs (γ : ServerRaftNames) (γk : KVNames) (A : List EntryModel)
     (hpre : γ.pre = []) :
-    ⊢ kvInv (GF := GF) γ γk -∗ srvRaftLogInv γ -∗ srvRLogLb γ A ={⊤}=∗
+    ⊢ kvInvOff (GF := GF) γ γk -∗ srvRaftLogInv γ -∗ srvRLogLb γ A ={⊤}=∗
       ⌜∀ f, ((restModel (W64 0) γ.raft.boot A).mem.lookup f).map apply.MemberM.peerURLs =
         ((memBoot γ.raft.boot).lookup f).map apply.MemberM.peerURLs⌝ := by
   iintro - #Hinv #HA
@@ -94,7 +94,7 @@ invariant): the restart contract's antecedent beside clause (G), which `Finalize
 cluster's lock invariant. -/
 theorem restart_voters (γ : ServerRaftNames) (γk : KVNames) (A : List EntryModel)
     (hpre : γ.pre = []) :
-    ⊢ kvInv (GF := GF) γ γk -∗ srvRaftLogInv γ -∗ srvRLogLb γ A ={⊤}=∗
+    ⊢ kvInvOff (GF := GF) γ γk -∗ srvRaftLogInv γ -∗ srvRLogLb γ A ={⊤}=∗
       ⌜membership.allVoters (restModel (W64 0) γ.raft.boot A).mem⌝ := by
   iintro - #Hinv #HA
   iapply committed_voters γ A hpre $$ Hinv HA
@@ -388,13 +388,13 @@ theorem kvCertInv_allocR (γs : ServerRaftNames) (γk : KVNames) (E : CoPset) (A
     (h2 : 2 ≤ γk.log0.length) (hlen : (kvModel γk A).length < 2 ^ 63) :
     ⊢ ghostMapAuth (GF := GF) γk.cok 1 (∅ : GMap w64 mvcc.Log) -∗
       ghostVar γk.hi (1 : Qp).half (kvModel γk A).length -∗ srvRLogLb γs A ={E}=∗
-      kvCertInv γs γk ∗ kvCert γk (kvModel γk A) := by
+      kvCertInvOff γs γk ∗ kvCert γk (kvModel γk A) := by
   iintro HC Hhi #HL
   imod ghost_map_insert_persist (W64 ((kvModel γk A).length : Int)) (kvModel γk A)
     (GMap.lookup_empty _) $$ HC with ⟨HC, #Hc⟩
   imod inv_alloc kvcN E iprop(∃ (C : GMap w64 mvcc.Log) (hi : Nat) (Lb : List EntryModel),
     ghostMapAuth γk.cok 1 C ∗ ghostVar γk.hi (1 : Qp).half hi ∗ srvRLogLb γs Lb ∗
-    ⌜certMapOk γk C hi Lb ∧ 2 ≤ γk.log0.length⌝) $$ [HC Hhi] with #Hinv
+    ⌜certMapOkOff γk C hi Lb ∧ 2 ≤ γk.log0.length⌝) $$ [HC Hhi] with #Hinv
   · inext
     iexists _, (kvModel γk A).length, A
     iframe HC Hhi HL
@@ -406,7 +406,7 @@ theorem kvCertInv_allocR (γs : ServerRaftNames) (γk : KVNames) (E : CoPset) (A
     · exact ⟨Nat.le_refl _, rfl, hlen, A, List.prefix_refl _, rfl⟩
     · simp at hn
   imodintro
-  iunfold kvCertInv
+  iunfold kvCertInvOff
   iframe Hinv
   iunfold kvCert
   iright; iexact Hc

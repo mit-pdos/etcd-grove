@@ -52,7 +52,7 @@ reads `Γ.ls` is ungated. A change that breaks any of these (a lease axiom at `.
 
 Open (AR-6's S4, about the approved `Serve_dist` as much as this draft): mixed clusters, where an auth-off and an
 auth-on member share raft names. If one could be built, an auth-on member's committed `AuthEnable` would falsify the
-auth-off member's never-refusing KV entries in real etcd; AR-6 believes `kvInv` and `kvInvOn` cannot both hold over
+auth-off member's never-refusing KV entries in real etcd; AR-6 believes `kvInv` and `kvInv` cannot both hold over
 one raft log's ghost state (unverified). -/
 abbrev Serve_dist.specCanon : Prop :=
   ∀ [ThreadBoundLe GF (2 ^ 28)] [ReceiptBoundLe GF (2 ^ 48)]

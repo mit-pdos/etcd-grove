@@ -39,7 +39,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
-/-- **The KV names' ties to the environment with auth off** (`srvKVInvs`'s): the compaction mode
+/-- **The KV names' ties to the environment with auth off** (`srvKVInvsOff`'s): the compaction mode
 and retention, and the lease-granting mode, the environment's. Nothing with auth on, where they
 have no producer (`kvTieM`, ReqOn, is a different row: the request side's). -/
 def kvNameTiesM (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) : Prop :=
@@ -47,8 +47,8 @@ def kvNameTiesM (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) : Prop :=
   | false => γr.kv.cret = E.cret ∧ γr.kv.lm = E.lm
   | true => True
 
-/-- **The store's witness in the auth mode `on`** (R6, 2026-11-07, the `lean` merge: `srvKVInvs`'
-`kvNxOff`, `srvKVInvsOn`'s `kvNxOn` from `srvAuthSt0`). -/
+/-- **The store's witness in the auth mode `on`** (R6, 2026-11-07, the `lean` merge: `srvKVInvsOff`'
+`kvNxOff`, `srvKVInvs`'s `kvNxOn` from `srvAuthSt0`). -/
 def kvNxM (on : Bool) (γr : ReadNames) : mvcc.Log → IProp GF :=
   match on with
   | false => kvNxOff γr.raft γr.kv
@@ -77,17 +77,17 @@ def srvApplyKVC (C : AuthC) (s : Loc) (E : apply.AEnv GF) (γw : GName) (x : app
 invariants from `srvAuthSt0`, the raft log's, the KV names' ties (off's, `kvNameTiesM`), the modes
 the component needs (`acModesOk`: on, compaction off), and the component's
 invariants (`acInv`). (R6, 2026-11-07, the `lean` merge: `lean`'s tie `E.γ.cok = γr.kv.cok` and
-mvcc's permit invariant `crevPermIs` replaced, as in `srvKVInvs`/`srvKVInvsOn`, by the store
+mvcc's permit invariant `crevPermIs` replaced, as in `srvKVInvsOff`/`srvKVInvs`, by the store
 invariant at the chain's witness and permit, `envWitOk`, the permit `kvCpOk` and the witness the
-mode's model's, `kvNxM`; `acModesOk` at the KV names' compaction mode, `srvKVInvsOn`'s.) -/
+mode's model's, `kvNxM`; `acModesOk` at the KV names' compaction mode, `srvKVInvs`'s.) -/
 def srvKVInvsC (C : AuthC) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) : IProp GF :=
   iprop(kvInvM C.isOn γr.raft γr.kv ∗ kvCertInvM C.isOn γr.raft γr.kv ∗
     srvRaftLogInv γr.raft ∗ □ srvApi.kvStoreInvG E.kv E.γ E.Nx E.Cp E.γs ∗
     ⌜envWitOk E ∧ E.Cp = kvCpOk γr.kv⌝ ∗ ⌜E.Nx = kvNxM C.isOn γr⌝ ∗
     ⌜kvNameTiesM C.isOn E γr⌝ ∗ ⌜acModesOk C γr.kv.lg⌝ ∗
-    -- (auth-lease S3a) on, `srvKVInvsOn`'s lease-mode and empty-prefix rows
+    -- (auth-lease S3a) on, `srvKVInvs`'s lease-mode and empty-prefix rows
     ⌜C.isOn = true → γr.kv.lm = E.lm ∧ γr.raft.pre = [] ∧ γr.kv.cret = E.cret⌝ ∗ acInv C s E γr ∗
-    -- (auth-lease S4 item 7b F4) the lessor-window tie (`srvKVInvs`'s, `srvKVInvsOn`'s)
+    -- (auth-lease S4 item 7b F4) the lessor-window tie (`srvKVInvsOff`'s, `srvKVInvs`'s)
     srvApi.winTieRes E (clusterNoSnap γr.raft.raft.cl → E.lg = false))
 
 instance srvKVInvsC_persistent (C : AuthC) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
@@ -467,7 +467,7 @@ theorem srvKVInvsM_C (C : AuthC) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames)
     srvKVInvsM (GF := GF) C.isOn s E γr ⊣⊢ srvKVInvsC C s E γr := by
   cases C with
   | off =>
-    dsimp only [AuthC.isOn, srvKVInvsM, srvKVInvsC, srvKVInvs, kvInvM, kvCertInvM, kvNameTiesM,
+    dsimp only [AuthC.isOn, srvKVInvsM, srvKVInvsC, srvKVInvsOff, kvInvM, kvCertInvM, kvNameTiesM,
       acModesOk, kvNxM]
     constructor
     · iintro ⟨#H1, #H2, #H3, #Hs, %Hc, %HNx, %Hlm, #Hw⟩
@@ -495,7 +495,7 @@ theorem srvKVInvsM_C (C : AuthC) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames)
       · ipureintro; exact Ht.2
       iexact Hw
   | on γa =>
-    dsimp only [AuthC.isOn, srvKVInvsM, srvKVInvsC, srvKVInvsOn, kvInvM, kvCertInvM, kvNameTiesM,
+    dsimp only [AuthC.isOn, srvKVInvsM, srvKVInvsC, srvKVInvs, kvInvM, kvCertInvM, kvNameTiesM,
       acModesOk, kvNxM]
     constructor
     · iintro ⟨⟨#H1, #H2, #H3, #Htie, #Hs, %Hc, %HNx, %Hm, #Hw⟩, #Hu⟩
@@ -854,7 +854,7 @@ theorem readCompose_C (C : AuthC) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames
     rw [srvKVInvsM_false] at *
     iunfold readCompose
     iintro !> %gs #Hgs
-    iunfold srvKVInvs at H'
+    iunfold srvKVInvsOff at H'
     icases H' with ⟨#HkvI, -⟩
     iapply kv_read_compose γr.raft γr.kv gs $$ HkvI Hgs
   | on γa =>
@@ -981,7 +981,7 @@ theorem isServerC_lm (K : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : Me
     refine (isServer_lm s γ ci TM E ρ γr).trans ?_
     iintro %h; ipureintro; exact h
   | on γa =>
-    -- (auth-lease S3a) on, `srvKVInvsOn`'s lease-mode row
+    -- (auth-lease S3a) on, `srvKVInvs`'s lease-mode row
     iintro H
     simp only [AuthC.isOn]
     iunfold isServerM at H
@@ -989,7 +989,7 @@ theorem isServerC_lm (K : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : Me
     iunfold srvAtomicsM at Hat
     icases Hat with ⟨-, -, #HkM⟩
     ihave #Hkvi := srvKVInvsM_true s E γr $$ HkM
-    iunfold srvKVInvsOn at Hkvi
+    iunfold srvKVInvs at Hkvi
     icases Hkvi with ⟨-, -, -, -, -, -, -, %Hrows, -⟩
     ipureintro; exact ⟨h, Hrows.1⟩
 

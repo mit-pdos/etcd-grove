@@ -58,7 +58,7 @@ theorem authFloorD_frozen (Γ : DistView) (γR : ServerRaftNames) (mid : w64) (L
     (hadm : admStates Γ.kv Lset = hs)
     (hst : kvAuth Γ.kv Lset = etcd_auth.setupSt r)
     (E : CoPset) (hE : authTieReadMask ⊆ E) :
-    ⊢ kvInvOn (GF := GF) γR Γ.kv -∗ authHistFrozen Γ.kv γz hs -∗ authFloorD Γ γR mid L₀ m -∗
+    ⊢ kvInv (GF := GF) γR Γ.kv -∗ authHistFrozen Γ.kv γz hs -∗ authFloorD Γ γR mid L₀ m -∗
       ∃ i : Nat, ⌜i ≤ m⌝ ∗ □ (∀ (j : Nat) (st : auth.AuthState), ⌜i ≤ j⌝ -∗
         auth.authStateAt (Γ.au mid) j st ={E}=∗ ⌜st = etcd_auth.setupSt r⌝) := by
   obtain ⟨-, hE1, hE2, -, -⟩ := authTieReadMask_sub E hE

@@ -2544,7 +2544,7 @@ theorem NewServer.wp_proofGAtA_keeps (on : Bool)
   · -- `#Hkvi`
     unfold Perennial.named
     cases on
-    · simp only [srvKVInvsM, srvKVInvs, kvInvM, kvCertInvM]
+    · simp only [srvKVInvsM, srvKVInvsOff, kvInvM, kvCertInvM]
       iframe Hkci Hsrl Hkvinv
       isplitr
       · iexact HkvSG
@@ -2565,7 +2565,7 @@ theorem NewServer.wp_proofGAtA_keeps (on : Bool)
       isplitr
       · iexact HwTie
       iexact Hlrdinv
-    · simp only [srvKVInvsM, srvKVInvsOn, kvInvM, kvCertInvM]
+    · simp only [srvKVInvsM, srvKVInvs, kvInvM, kvCertInvM]
       isplit
       · iframe Hkci Hsrl Hkvinv Htie
         isplitr

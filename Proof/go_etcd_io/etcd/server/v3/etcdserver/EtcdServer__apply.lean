@@ -336,7 +336,7 @@ theorem EtcdServer.apply.wp_proofOff
   ihave #HainvM : srvAppliedInvM E.authOn s E γr $$ []
   · rw [hAuthOff, srvAppliedInvM_false]; iexact Hainv
   ihave #Hkvi2 := Hkvi
-  iunfold srvKVInvs at Hkvi2
+  iunfold srvKVInvsOff at Hkvi2
   icases Hkvi2 with ⟨-, -, #Hrli, -⟩
   ihave %Hai0 := srvRaftLogInv_facts _ $$ Hrli
   iunfold kvBatchR at Hkb
@@ -1343,10 +1343,10 @@ theorem EtcdServer.apply.wp_proofOn
   icases Hat' with ⟨#Hainv, -, #Hkvi⟩
   ihave #HatM : srvAtomicsM E.authOn s E γr $$ []
   · rw [hAuthOn]; iexact Hat
-  ihave #Hkvi : srvKVInvsOn E γr $$ []
+  ihave #Hkvi : srvKVInvs E γr $$ []
   · iapply srvKVInvsM_true; iexact Hkvi
   ihave #Hkvi2 := Hkvi
-  iunfold srvKVInvsOn at Hkvi2
+  iunfold srvKVInvs at Hkvi2
   icases Hkvi2 with ⟨-, -, #Hrli, -⟩
   ihave %Hai0 := srvRaftLogInv_facts _ $$ Hrli
   iunfold kvBatchR at Hkb

@@ -294,7 +294,7 @@ theorem wp_authRecoverM
     icases Hat with ⟨-, -, #Hkvi⟩
     simp only [srvKVInvsM]
     icases Hkvi with ⟨#Hkvi, -⟩
-    iunfold srvKVInvsOn at Hkvi
+    iunfold srvKVInvs at Hkvi
     icases Hkvi with ⟨#HkI, -, #HrI, #Htie, -, -⟩
     imod kv_log_plainOn γr.raft γr.kv A' $$ HkI HrI HA' with %Hpl
     -- the new backend's half: the apply thread's quarter and the realization's

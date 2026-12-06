@@ -364,7 +364,7 @@ increasing and at most the current revision; today's `IdxWf (kvModel γk A) []` 
 `imageAt`, proved by the sender from its store, now of the model). -/
 abbrev kvModel_reachable.law : Prop :=
   ∀ (γr : ReadNames) (on : Bool) (A : List EntryModel),
-  kvInv (GF := GF) γr.raft γr.kv ∗ srvRLogLb γr.raft A ={⊤}=∗
+  kvInvOff (GF := GF) γr.raft γr.kv ∗ srvRLogLb γr.raft A ={⊤}=∗
     ⌜MvccReachable (stAt (kvModel γr.kv A) (crevOf γr.kv A))⌝
 
 end image
@@ -463,12 +463,12 @@ variable [sem : go.Semantics]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
 
-/-- **The server's KV invariants, restated** (`srvKVInvs`): the KV invariant and raft's committed
+/-- **The server's KV invariants, restated** (`srvKVInvsOff`): the KV invariant and raft's committed
 log's; the store invariant; the chain's witness and permit the server's; the mode tie the KV
 names'; and (xreview §6c) the store handle the watchable store at `wsl` (`New`'s; `shapes.law`'s
 `PW` conjunct then gives `NewWatchStream`'s contract, which `isMvcc` alone does not). -/
 def srvKVInvsA (on : Bool) (E : AEnvA GF) (γr : ReadNames) (wsl : Loc) : IProp GF :=
-  iprop(kvInv γr.raft γr.kv ∗ srvRaftLogInv γr.raft ∗ kvStoreInv E.kv E.γ γr on E.γs ∗
+  iprop(kvInvOff γr.raft γr.kv ∗ srvRaftLogInv γr.raft ∗ kvStoreInv E.kv E.γ γr on E.γs ∗
     ⌜E.kv = wsIfaceA wsl ∧ E.Nx = kvNx γr on ∧ E.Cp = crevOk γr ∧
       γr.kv.cret = E.cret⌝)
 

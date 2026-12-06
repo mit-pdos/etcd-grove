@@ -110,7 +110,7 @@ theorem snapRecv_imageR (γ : SrvRaft) (γr : ReadNames) (E : apply.AEnv GF) (i 
     -- (B6′, 2026-12-04: until then the ids only) the image's members the model's, by id and peer URLs
     (hpeers : ∀ k, (r0.mem !! k).map apply.MemberM.peerURLs =
       ((restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A)).mem !! k).map apply.MemberM.peerURLs) :
-    ⊢ srvKVInvs E γr -∗ srvImage γ i D -∗ kvApplied γr.raft γr.kv A x -∗ srvRestRp E γr A r0 -∗
+    ⊢ srvKVInvsOff E γr -∗ srvImage γ i D -∗ kvApplied γr.raft γr.kv A x -∗ srvRestRp E γr A r0 -∗
       membership.isRaftCluster cl ={⊤}=∗
       kvApplied γr.raft γr.kv A x ∗ srvRestRp E γr A r0 ∗
       ∃ (A' : List EntryModel) (u : Bool), srvRLogLb γr.raft A' ∗
@@ -129,7 +129,7 @@ theorem snapRecv_imageR (γ : SrvRaft) (γr : ReadNames) (E : apply.AEnv GF) (i 
       ((restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A)).mem !! k).isSome := fun k => by
     have := congrArg Option.isSome (hpeers k); simpa only [Option.isSome_map] using this
   iintro #Hinvs #Himg Hka Hrest #Hrc
-  iunfold srvKVInvs at Hinvs
+  iunfold srvKVInvsOff at Hinvs
   icases Hinvs with ⟨#HkI, -, #HrI, -, %Hcm, -⟩
   ihave #Hdb0 := (dbImage_of_srvImage (γ := γ) (γk := γr.kv) (i := i) (D := D) hc0 hch hlog0)
     $$ Himg
@@ -263,7 +263,7 @@ theorem snapRecv_imageOnR (γ : SrvRaft) (γr : ReadNames) (E : apply.AEnv GF) (
     -- (B6′, 2026-12-04: until then the ids only) the image's members the model's, by id and peer URLs
     (hpeers : ∀ k, (r0.mem !! k).map apply.MemberM.peerURLs =
       ((restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A)).mem !! k).map apply.MemberM.peerURLs) :
-    ⊢ srvKVInvsOn E γr -∗ srvImageOn γ i D -∗
+    ⊢ srvKVInvs E γr -∗ srvImageOn γ i D -∗
       kvAppliedOn γr.raft γr.kv A x sa (kvLeases γr.kv A) -∗ srvRestRpM true E γr A r0 -∗
       membership.isRaftCluster cl ={⊤}=∗
       kvAppliedOn γr.raft γr.kv A x sa (kvLeases γr.kv A) ∗ srvRestRpM true E γr A r0 ∗
@@ -286,7 +286,7 @@ theorem snapRecv_imageOnR (γ : SrvRaft) (γr : ReadNames) (E : apply.AEnv GF) (
   have hz : uint.Z (W64 0) = 0 := rfl
   iintro #Hinvs #Himg Hka Hrest #Hrc
   ihave ⟨%f0, %Hf0, Hrest, HrL, HrG, HrQ, HrE⟩ := srvRestRpM_open true E γr A r0 $$ Hrest
-  iunfold srvKVInvsOn at Hinvs
+  iunfold srvKVInvs at Hinvs
   icases Hinvs with ⟨#HkI, #HcI, #HrI, -, -, %Hw, %Hrows0, %Hrows1, -⟩
   have Hrows := And.intro Hrows0 Hrows1
   -- the certificate's KV names agree with the member's on the start values

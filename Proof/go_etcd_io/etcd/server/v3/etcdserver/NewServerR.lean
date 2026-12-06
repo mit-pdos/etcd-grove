@@ -324,7 +324,7 @@ theorem NewServer.wp_proofRG
   have HiA : uint.nat i₀ = A₀.length := by simp at Hiz; word
   icases wal.stopImage_readFacts _ _ _ _ $$ Hwsi with ⟨Hwsi, %Hwrf⟩
   icases wal.stopImage_elim _ _ _ _ $$ Hwsi with ⟨%Hsw, #Hcert, ⟨%l', #Hl', %Hl'b, %Hag⟩⟩
-  ihave #HkvI : kvInv ρ.rd.raft ρ.rd.kv $$ []
+  ihave #HkvI : kvInvOff ρ.rd.raft ρ.rd.kv $$ []
   · rw [← kvInvM_false]; iexact Hkvinv
   -- (A-1, 2026-11-28) raft's `TermPos` of the durable state, in the server's cluster (non-empty boot log)
   icases srvRaftLogInv_bootLen_pos _ $$ Hsrl with %Hbp
@@ -2570,7 +2570,7 @@ theorem NewServer.wp_proofRG
   · -- `#Hkvi` (`srvKVInvsM false`'s, as the component's)
     iapply (srvKVInvsM_C (GF := GF) .off s _ ρ.rd).1
     dsimp only [AuthC.isOn]
-    simp only [srvKVInvsM, srvKVInvs, kvInvM, kvCertInvM]
+    simp only [srvKVInvsM, srvKVInvsOff, kvInvM, kvCertInvM]
     iframe Hkci Hsrl Hkvinv
     isplitr
     · iexact HkvSG

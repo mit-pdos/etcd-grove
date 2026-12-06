@@ -548,7 +548,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   imod ltHalf_agree_upd E Ll L0 Lr $$ HlLt HL0 with ⟨%HLeq, HLt1, HLt2⟩
   iunfold lease.lessorUserW at HlUser
   icases HlUser with ⟨HlOwn, HlRd, HlRv⟩
-  -- the store invariant and the store's handle (`isServer`'s `srvKVInvs`)
+  -- the store invariant and the store's handle (`isServer`'s `srvKVInvsOff`)
   ihave #Hsrv3 := Hsrv
   iunfold isServerM at Hsrv3
   icases Hsrv3 with ⟨-, -, -, #Hat3, -⟩

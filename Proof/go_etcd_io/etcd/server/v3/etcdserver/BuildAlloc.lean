@@ -155,7 +155,7 @@ until then the client's half of raft's committed log), each a conf change of id 
 `applyConfChange` takes (`hcc`), and the KV state's variable at the bootstrap log's model, the
 invariant and the client's `etcdKV` (the lease-grant stage's §2.3, the user's (C): in a cluster that
 grants leases, `γk.lg`, the invariant takes the variable whole and no client's `etcdKV` is
-returned; since the no-mode plan's N3 m4 a half each to `kvInv`'s own invariant and to the share
+returned; since the no-mode plan's N3 m4 a half each to `kvInvOff`'s own invariant and to the share
 invariant `kvShareInv`). (2026-11-05, H-rr1) The start log and the bootstrap log at most `2 ^ 61` long (`hsm`:
 the invariant's size facts, `kvLogSmall`). -/
 theorem kvInv_alloc_boot (γs : ServerRaftNames) (γk : KVNames) (ps : List w64) (E : CoPset)
@@ -171,7 +171,7 @@ theorem kvInv_alloc_boot (γs : ServerRaftNames) (γk : KVNames) (ps : List w64)
     (wl : Option KVWl) (hwl : ∀ w, wl = some w → mvcc.LogIn w.keys w.valMax γk.log0) :
     ⊢ srvRLog (GF := GF) γs (bootEntries γs.raft.boot) -∗
       ghostVar γk.st 1 (kvModelSt γk (bootEntries γs.raft.boot)) -∗ kvWlIs γk wl ={E}=∗
-      kvInv γs γk ∗
+      kvInvOff γs γk ∗
         (if γk.lg then iprop(True) else etcdKV γk (kvModelSt γk (bootEntries γs.raft.boot))) := by
   generalize hbl : γs.raft.boot = bootLog at hboot hcc hsm ⊢
   iintro HL Hv #Hpin
@@ -256,13 +256,13 @@ theorem kvInv_alloc_boot (γs : ServerRaftNames) (γk : KVNames) (ps : List w64)
     obtain ⟨n, hn⟩ := List.getElem?_of_mem hm
     obtain ⟨-, ht, -, -⟩ := hent' n m hn
     rw [ht]; decide)
-  iunfold kvInv
+  iunfold kvInvOff
   imod inv_alloc kvMainN E (iprop(∃ L : List EntryModel,
       srvRLog γs L ∗ ghostVar γk.st (1 : Qp).half (kvModelSt γk L) ∗
       ⌜plainLogM γk.lm L ∧ srvIdxOkW γs.ai0 L ∧ uint.Z γk.c0 ≤ uint.Z γs.ai0 ∧
         γk.ch0 = apply.alarmChain false false false ∧ (γk.log0 ≠ [] ∧ mvcc.LogNoLease γk.log0) ∧ cmpLogOk γk L ∧
         γk.rlog = γs.raft.log ∧ γs.raft.authOn = false ∧ kvLogSmall γk L⌝ ∗
-        kvWork γs.raft γk L ∗ kvGrantIds γk L))
+        kvWorkOff γs.raft γk L ∗ kvGrantIds γk L))
     $$ [HL Hv1] with #Hinv
   · inext
     iexists bootEntries bootLog
@@ -281,7 +281,7 @@ theorem kvInv_alloc_boot (γs : ServerRaftNames) (γk : KVNames) (ps : List w64)
     isplitr
     rotate_left
     · iapply kvGrantIds_nil γk _ (logRevGrantIds_none _ _ hconf) hpo
-    iunfold kvWork
+    iunfold kvWorkOff
     isplitr
     · ipureintro
       exact ⟨logShape_mono _ _ hshape, hccl, fun m hm => entryPutsOk_conf m (hconf m hm), hlk,
@@ -310,9 +310,9 @@ theorem kvCertInv_alloc (γs : ServerRaftNames) (γk : KVNames) (E : CoPset)
     (h2 : 2 ≤ γk.log0.length) :
     ⊢ ghostMapAuth (GF := GF) γk.cok 1 (∅ : GMap w64 mvcc.Log) -∗
       ghostVar γk.hi (1 : Qp).half γk.log0.length -∗ srvRLogLb γs [] ={E}=∗
-      kvCertInv γs γk := by
+      kvCertInvOff γs γk := by
   iintro HC Hhi #HL
-  iunfold kvCertInv
+  iunfold kvCertInvOff
   iapply inv_alloc kvcN E
   inext
   iexists ∅, γk.log0.length, []

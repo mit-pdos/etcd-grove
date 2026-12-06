@@ -138,7 +138,7 @@ revived log `Ls'` is bound there with only that lower bound; each case keeps the
 own log (`L`, `Ls`), for which it holds no `srvRLogLb`. Its first argument is the form the revival arm binds
 (`dbImage`'s `⟨γ, [], 0⟩`), the `ServerRaftNames` `restart_clusterVerLogOk` takes (with `pre = []`, so its
 `clusterVerLogOk ([] ++ L')` is this law's `clusterVerLogOk L'`), at its mask `⊤`. dist/crash discharges it
-(`MemberCrashBoot`) from the stopped incarnation's `kvInv`, `srvRaftLogInv`: `restart_clusterVerLogOk`, and the vote
+(`MemberCrashBoot`) from the stopped incarnation's `kvInvOff`, `srvRaftLogInv`: `restart_clusterVerLogOk`, and the vote
 facts as `ApplyAllSnapLemmas`'s `hvotI`. -/
 def srvLogFactsLaw (γ : SrvRaft) : IProp GF :=
   iprop(∀ L' : List EntryModel, srvRLogLb ⟨γ, [], W64 0⟩ L' ={⊤}=∗

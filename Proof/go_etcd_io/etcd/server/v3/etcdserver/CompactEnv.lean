@@ -112,39 +112,39 @@ theorem isServerReadM_kvInvs (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : Re
   iintro ⟨%v, ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #H, -⟩⟩
   iexact H
 
-/-- The KV names' retention is the environment's, in either auth mode (`srvKVInvs`'s tie off,
-`srvKVInvsOn`'s on: the `cmp` removal's Stage B, 2026-12-06). -/
+/-- The KV names' retention is the environment's, in either auth mode (`srvKVInvsOff`'s tie off,
+`srvKVInvs`'s on: the `cmp` removal's Stage B, 2026-12-06). -/
 theorem srvKVInvsM_cret (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
     srvKVInvsM (GF := GF) on s E γr ⊢ ⌜γr.kv.cret = E.cret⌝ := by
   cases on
   · iintro #H
     iunfold srvKVInvsM at H
-    iunfold srvKVInvs at H
+    iunfold srvKVInvsOff at H
     icases H with ⟨-, -, -, -, %Hm, -⟩
     ipureintro; exact Hm.1
   · iintro #H
     ihave #H' := srvKVInvsM_true s E γr $$ H
-    iunfold srvKVInvsOn at H'
+    iunfold srvKVInvs at H'
     icases H' with ⟨-, -, -, -, -, -, -, %Hm2, -⟩
     ipureintro; exact Hm2.2.2
 
 /-- **A revision the store has reached is the KV's, in either auth mode** (`kvRevLb_of_srvRevLb` off;
-on, over `kvInvOn`'s tie `γk.rlog = γ.raft.log`: the `cmp` removal's Stage B, 2026-12-06, for the
+on, over `kvInv`'s tie `γk.rlog = γ.raft.log`: the `cmp` removal's Stage B, 2026-12-06, for the
 compactor with auth on). -/
 theorem kvRevLb_of_srvRevLbM (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (r : w64) :
     ⊢ srvKVInvsM (GF := GF) on s E γr -∗ srvRevLb E (sint.Z r) ={⊤}=∗ kvRevLb γr.kv r := by
   cases on
   · iintro #H #Hlb
     iunfold srvKVInvsM at H
-    iunfold srvKVInvs at H
+    iunfold srvKVInvsOff at H
     icases H with ⟨#Hkv, -, #Hrl, -, -, %HNx, -⟩
     iapply (kvRevLb_of_srvRevLb γr.raft γr.kv E HNx ⊤ (fun _ _ => CoPset.mem_full)
       (fun _ _ => CoPset.mem_full) r) $$ Hkv Hrl Hlb
   · -- (N3 3a-ii) the witness a committed log's model (`kvCert_of_srvRevLb`: `kvNxOn` is `kvNxOff`'s
-    -- body), its revision the KV's over `kvInvOn`'s tie (`kv_revLbZ_of_rlogLb_on`)
+    -- body), its revision the KV's over `kvInv`'s tie (`kv_revLbZ_of_rlogLb_on`)
     iintro #H #Hlb
     ihave #H' := srvKVInvsM_true s E γr $$ H
-    iunfold srvKVInvsOn at H'
+    iunfold srvKVInvs at H'
     icases H' with ⟨#Hkv, -, #Hrl, -, -, -, %HNx, -⟩
     have hNx : E.Nx = kvNxOff γr.raft γr.kv := by rw [HNx]; rfl
     ihave ⟨%A, #HA, %HAr⟩ := kvCert_of_srvRevLb γr.raft γr.kv E hNx r $$ Hlb

@@ -444,7 +444,7 @@ theorem kvApplied_nextOn (γr : ReadNames) (A : List EntryModel) (m : EntryModel
 
 /-- **The certificates `apply.Apply` asks of a request that writes nothing** (a cluster request,
 `kv_certPre`'s): every outcome leaves the log, which has the mode's raft witness (strict M1,
-2026-11-06: `kvNxOn`, which `srvKVInvsOn` ties `E.Nx` to; until then `kvCert` and mvcc's
+2026-11-06: `kvNxOn`, which `srvKVInvs` ties `E.Nx` to; until then `kvCert` and mvcc's
 `certOk`). -/
 theorem kv_certPre_keep (E : apply.AEnv GF) (γ : ServerRaftNames) (γk : KVNames)
     (hNx : E.Nx = kvNxOn γ γk)
@@ -738,16 +738,16 @@ theorem srvApplyKVOn_authOn (s : Loc) (E : apply.AEnv GF) (γw : GName) (x : app
     iexact Hw
   ipureintro; exact Ha
 
-/-- **The apply thread's writer facts, with auth on** (`srvApplyKV_writer`'s, at `srvKVInvsOn`). -/
+/-- **The apply thread's writer facts, with auth on** (`srvApplyKV_writer`'s, at `srvKVInvs`). -/
 theorem srvApplyKVOn_writer [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
     (Hp : mvcc.api.persistent.law (GF := GF)) (Hr : mvcc.api.mvccState_reachable.law (GF := GF))
     (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (γw : GName)
     (x : apply.ApplyKV) (st : auth.AuthState) :
-    srvKVInvsOn E γr ⊢ srvApplyKVOn s E γw x st ={⊤}=∗ srvApplyKVOn s E γw x st ∗
+    srvKVInvs E γr ⊢ srvApplyKVOn s E γw x st ={⊤}=∗ srvApplyKVOn s E γw x st ∗
       srvApi.kvLogLb E.γs x.log ∗ E.Nx x.log ∗ ⧖ (mvcc.logCh x.log) ∗
       ⌜∃ c, MvccReachable (srvApi.stAt x.log c) ∧ x.log.length + 3 ≤ 2 ^ 63⌝ := by
   iintro #Hk H
-  iunfold srvKVInvsOn at Hk
+  iunfold srvKVInvs at Hk
   icases Hk with ⟨-, -, -, -, #Hs, %Hwit, -⟩
   obtain ⟨⟨h1, h2, h3, h4⟩, -⟩ := Hwit
   iunfold srvApplyKVOn at H
@@ -843,7 +843,7 @@ theorem srvApplyKVOn_small [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
     (hrb : receiptBound GF ≤ 2 ^ 48)
     (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (γw : GName)
     (x : apply.ApplyKV) (st : auth.AuthState) :
-    srvKVInvsOn E γr ⊢ srvApplyKVOn s E γw x st ={⊤}=∗
+    srvKVInvs E γr ⊢ srvApplyKVOn s E γw x st ={⊤}=∗
       ⌜x.log.length ≤ mvcc.logCh x.log + 2 ∧ mvcc.logCh x.log < 2 ^ 48⌝ ∗
         srvApplyKVOn s E γw x st := by
   iintro #Hk H

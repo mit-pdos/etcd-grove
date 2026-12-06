@@ -11,9 +11,9 @@
 * The cluster's ghost state, as `NodeStartSpec`'s: raft's names `γ` with this node's ghost state
   at the bootstrap log's state, the committed bootstrap log, raft's commit invariant, the budget;
   and the outputs of `allocClientBoot`'s continuation for this server (the fresh-token
-  authorities and, since D19g (a), 2026-10-18, the KV invariant `kvInv` at the bootstrap log, which
+  authorities and, since D19g (a), 2026-10-18, the KV invariant `kvInvOff` at the bootstrap log, which
   holds the client's half of the committed log and gives raft its standing update `noopAu`:
-  until then `NewServer` took `rLog γ bootLog` and allocated `kvInv` itself, which no caller of
+  until then `NewServer` took `rLog γ bootLog` and allocated `kvInvOff` itself, which no caller of
   raft's allocation could meet) and raft's read credits (`ownRaftGhost_alloc_boot`; all of it
   `srvRaftBoot_alloc`, `NewServerAlloc.lean`). **Since stage M4 of D21 (2026-10-19) the cluster's
   resources are allocated once for the cluster and the member takes its share**

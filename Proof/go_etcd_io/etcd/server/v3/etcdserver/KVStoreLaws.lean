@@ -79,21 +79,21 @@ theorem bootStore_holds (Hp : persistent.law (GF := GF)) : bootStore.law (GF := 
 theorem kvNx_off (γr : ReadNames) : kvNx (GF := GF) γr false = kvNxOff γr.raft γr.kv := rfl
 
 /-- **The server's witness and permit are persistent and timeless** (`envWitOk`, which the
-apply thread's `srvKVInvs` carries). -/
+apply thread's `srvKVInvsOff` carries). -/
 theorem envWitOk_srv (E : apply.AEnv GF) (γr : ReadNames) (on : Bool)
     (hNx : E.Nx = kvNx γr on) (hCp : E.Cp = crevOk γr) : envWitOk E := by
   unfold envWitOk; rw [hNx, hCp]
   exact ⟨fun _ => inferInstance, fun _ => inferInstance, fun _ => inferInstance,
     fun _ => inferInstance⟩
 
-/-- **The draft's `srvKVInvsA` from the apply thread's `srvKVInvs`** and the ties of the store
-handle, the witness and the permit (strict M1, 2026-11-05: `srvKVInvs`, below the KV model, has
+/-- **The draft's `srvKVInvsA` from the apply thread's `srvKVInvsOff`** and the ties of the store
+handle, the witness and the permit (strict M1, 2026-11-05: `srvKVInvsOff`, below the KV model, has
 no tie naming it; the server's mode-level facts carry them). -/
 theorem srvKVInvsA_of (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (wsl : Loc)
     (h : E.kv = wsIfaceA wsl ∧ E.Nx = kvNx γr on ∧ E.Cp = crevOk γr) :
-    srvKVInvs (GF := GF) E γr ⊢ srvKVInvsA on E γr wsl := by
+    srvKVInvsOff (GF := GF) E γr ⊢ srvKVInvsA on E γr wsl := by
   iintro H
-  iunfold srvKVInvs at H
+  iunfold srvKVInvsOff at H
   icases H with ⟨#Hk, -, #Hr, #Hs, %Hm, -⟩
   iunfold srvKVInvsA
   iframe Hk Hr
@@ -101,18 +101,18 @@ theorem srvKVInvsA_of (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (wsl : L
   · rw [kvStoreInv_eq, ← h.2.1, ← h.2.2]; iexact Hs
   · ipureintro; exact ⟨h.1, h.2.1, h.2.2, Hm.1⟩
 
-/-- **The apply thread's `srvKVInvs` from the store invariant**, the KV and raft invariants and the
-KV certificates' (`kvCertInv`, the server's own), at the server's witness and permit (the mode
-off: `srvKVInvs` ties `E.Nx` to `kvNxOff`, 2026-11-06), and the lessor-window tie (F4). -/
+/-- **The apply thread's `srvKVInvsOff` from the store invariant**, the KV and raft invariants and the
+KV certificates' (`kvCertInvOff`, the server's own), at the server's witness and permit (the mode
+off: `srvKVInvsOff` ties `E.Nx` to `kvNxOff`, 2026-11-06), and the lessor-window tie (F4). -/
 theorem srvKVInvs_of (Hp : persistent.law (GF := GF)) (E : apply.AEnv GF)
     (γr : ReadNames) (hNx : E.Nx = kvNx γr false) (hCp : E.Cp = crevOk γr)
     (hm : γr.kv.cret = E.cret) (hlm : γr.kv.lm = E.lm) :
-    kvInv (GF := GF) γr.raft γr.kv ∗ kvCertInv γr.raft γr.kv ∗ srvRaftLogInv γr.raft ∗
-      kvStoreInv E.kv E.γ γr false E.γs ∗ winTieRes E (clusterNoSnap γr.raft.raft.cl → E.lg = false) ⊢ srvKVInvs E γr := by
+    kvInvOff (GF := GF) γr.raft γr.kv ∗ kvCertInvOff γr.raft γr.kv ∗ srvRaftLogInv γr.raft ∗
+      kvStoreInv E.kv E.γ γr false E.γs ∗ winTieRes E (clusterNoSnap γr.raft.raft.cl → E.lg = false) ⊢ srvKVInvsOff E γr := by
   haveI : Persistent (kvStoreInv (GF := GF) E.kv E.γ γr false E.γs) := by
     rw [kvStoreInv_eq]; exact kvStoreInvG_persistent Hp E.kv E.γ (kvNx γr false) (crevOk γr) E.γs
   iintro ⟨#Hk, #Hc, #Hr, #Hs, #Ht⟩
-  iunfold srvKVInvs
+  iunfold srvKVInvsOff
   iframe Hk Hc Hr
   isplitl
   · rw [hNx, hCp, ← kvStoreInv_eq]; iexact Hs

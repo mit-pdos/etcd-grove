@@ -796,7 +796,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOff
     iunfold srvAtomics at Hat'
     icases Hat' with ⟨-, -, #Hkvi⟩
     ihave #Hkvi' := Hkvi
-    iunfold srvKVInvs at Hkvi'
+    iunfold srvKVInvsOff at Hkvi'
     icases Hkvi' with ⟨#HkI, -, #HrI, #HsI, %Hktie, %HNx, %Hlmt, -⟩
     have HwOk := Hktie.2.1
     have ⟨hNxP, hNxT, hCpP, hCpT⟩ := HwOk
@@ -982,7 +982,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOff
   ihave #Hmono := appliedMono_of_inv s E γr $$ Hainv
   -- the KV model (unit T1): the entry plain, the log after it the model's, certified
   ihave #Hkvi' := Hkvi
-  iunfold srvKVInvs at Hkvi'
+  iunfold srvKVInvsOff at Hkvi'
   icases Hkvi' with ⟨-, -, -, #HsI, %Hktie, %HNx, %Hlmt, #HwTie⟩
   have HwOk := Hktie.2.1
   have ⟨hNxP, hNxT, hCpP, hCpT⟩ := HwOk
@@ -993,7 +993,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOff
   obtain ⟨Hpe, Hxch, Hoff, Hxcr, Hnl⟩ := Hpe
   -- the start's chain (D19k: no NOSPACE outcome there)
   ihave #Hkvi'' := Hkvi
-  iunfold srvKVInvs at Hkvi''
+  iunfold srvKVInvsOff at Hkvi''
   icases Hkvi'' with ⟨#HkI, -, #HrI, -⟩
   imod kv_log_plain γr.raft γr.kv (A ++ [m]) $$ HkI HrI HAm with %Hpc0
   have Hch0 := Hpc0.2
@@ -1019,7 +1019,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOff
       apply.cmpAdmit x.log rq :=
     fun rq hd hdec => cmpAdmit_of_entry γr.kv A m rq x.log Hxl Htyp hd hdec Hcl
   -- (C3's server stage) a compaction's permit: the claim's revision the cluster's permit, which is
-  -- the store's (`srvKVInvs`'s `crevPermIs`)
+  -- the store's (`srvKVInvsOff`'s `crevPermIs`)
   ihave #HA0 := srvRLogLb_mono γr.raft A (A ++ [m]) (List.prefix_append _ _) $$ HAm
   imod (kv_revLbZ_of_rlogLb γr.raft γr.kv A ((kvModel γr.kv A).length - 1) (by omega))
     $$ HkI HrI HA0 with #HlbA
@@ -1571,16 +1571,16 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn
     iunfold srvAtomicsM at Hat'
     icases Hat' with ⟨-, -, #Hkvi⟩
     ihave #Huon := srvKVInvsM_uberOn _ _ _ $$ Hkvi
-    ihave #Hkvi : srvKVInvsOn E γr $$ []
+    ihave #Hkvi : srvKVInvs E γr $$ []
     · iapply srvKVInvsM_true; iexact Hkvi
     ihave #Hkvi' := Hkvi
-    iunfold srvKVInvsOn at Hkvi'
+    iunfold srvKVInvs at Hkvi'
     icases Hkvi' with ⟨#HkI, -, #HrI, #Htie0, #HsI, %Hktie, %HNx, %Hrows, -⟩
     have HwOk := Hktie.1
     have ⟨hNxP, hNxT, hCpP, hCpT⟩ := HwOk
     -- the committed entry's shape (the KV invariant's, `kv_log_plain_on`)
     imod kv_log_plain_on γr.raft γr.kv A₀ $$ HkI HrI HA0 with %Hpc0
-    -- (auth-lease S3a rev 7) the entry at the environment's lease mode (`srvKVInvsOn`'s `lm = E.lm`)
+    -- (auth-lease S3a rev 7) the entry at the environment's lease mode (`srvKVInvs`'s `lm = E.lm`)
     have Hpe : plainEntryOn E.lm m := by
       obtain ⟨hlmE, -⟩ := Hrows; have h := Hpc0.1 m HmA; rw [hlmE] at h; exact h
     have Hch : x.chain = apply.alarmChain true false false := Hxch.trans Hpc0.2.2
@@ -1795,10 +1795,10 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn
   icases Hat' with ⟨#Hainv, -, #Hkvi⟩
   ihave #Hmono := appliedMono_of_invM true s E γr $$ Hainv
   ihave #Huon := srvKVInvsM_uberOn _ _ _ $$ Hkvi
-  ihave #Hkvi : srvKVInvsOn E γr $$ []
+  ihave #Hkvi : srvKVInvs E γr $$ []
   · iapply srvKVInvsM_true; iexact Hkvi
   ihave #Hkvi' := Hkvi
-  iunfold srvKVInvsOn at Hkvi'
+  iunfold srvKVInvs at Hkvi'
   icases Hkvi' with ⟨-, -, -, #Htie0, #HsI, %Hktie, %HNx, -, #HwTie⟩
   have HwOk := Hktie.1
   have ⟨hNxP, hNxT, hCpP, hCpT⟩ := HwOk
@@ -1817,9 +1817,9 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn
     $$ Hkvi Hka HAm with ⟨%Hpe, Hka⟩
   obtain ⟨Hpe, Hdet, Hxch, Hch, Hxcr⟩ := Hpe
   ihave #Hkvi' := Hkvi
-  iunfold srvKVInvsOn at Hkvi'
+  iunfold srvKVInvs at Hkvi'
   icases Hkvi' with ⟨#HkI', -, #HrI', -, -, -, -, %Hrows', -⟩
-  -- (auth-lease S3a rev 7) the entry at the environment's lease mode (`srvKVInvsOn`'s `lm = E.lm`)
+  -- (auth-lease S3a rev 7) the entry at the environment's lease mode (`srvKVInvs`'s `lm = E.lm`)
   have hlmE : γr.kv.lm = E.lm := Hrows'.1
   have hpreE : γr.raft.pre = [] := Hrows'.2.1
   have Hpe : plainEntryOn E.lm m := by have h := Hpe; rw [hlmE] at h; exact h
@@ -2249,7 +2249,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn
         · rw [← HEo.1]; iexact HFS
         ihave HEv := srvEver_snoc E A m $$ HEv
         ihave Hrdat := Hrdb $$ Hrv
-        -- the auth-on table before and after: the model's (an empty raft prefix, `srvKVInvsOn`)
+        -- the auth-on table before and after: the model's (an empty raft prefix, `srvKVInvs`)
         have hpre0 : γr.raft.pre = [] := hpreE
         have hTA : appliedTableM true γr A = kvLeases γr.kv A := by
           rw [appliedTableM_true, hpre0, List.nil_append]

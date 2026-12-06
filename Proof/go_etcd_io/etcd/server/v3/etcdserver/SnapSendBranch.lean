@@ -525,7 +525,7 @@ theorem bkLendW_none (E : apply.AEnv GF) :
   imodintro
   iexact Hl
 
-/-- **The store invariant of a server, in either auth mode** (`srvKVInvs`', `srvKVInvsOn`'s), with
+/-- **The store invariant of a server, in either auth mode** (`srvKVInvsOff`', `srvKVInvs`'s), with
 its witness and permit persistent and timeless (`envWitOk`). -/
 theorem isServerM_kvStoreInv (on : Bool) (s : Loc) (γ : ApplyNames) (ci : Loc)
     (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) :
@@ -538,13 +538,13 @@ theorem isServerM_kvStoreInv (on : Bool) (s : Loc) (γ : ApplyNames) (ci : Loc)
   icases Hat with ⟨-, -, #Hk⟩
   cases on
   · iunfold srvKVInvsM at Hk
-    iunfold srvKVInvs at Hk
+    iunfold srvKVInvsOff at Hk
     icases Hk with ⟨-, -, -, #Hk, %Hw, -⟩
     iframe Hk
     ipureintro; exact Hw.2.1
   · iunfold srvKVInvsM at Hk
     icases Hk with ⟨#Hk, -⟩
-    iunfold srvKVInvsOn at Hk
+    iunfold srvKVInvs at Hk
     icases Hk with ⟨-, -, -, -, #Hk, %Hw, -⟩
     iframe Hk
     ipureintro; exact Hw.1
@@ -1001,7 +1001,7 @@ theorem merged_image (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IPr
   icases Hsrv with ⟨-, -, -, Hat, -, -⟩
   iunfold srvAtomics at Hat
   icases Hat with ⟨-, -, Hki⟩
-  iunfold srvKVInvs at Hki
+  iunfold srvKVInvsOff at Hki
   icases Hki with ⟨#Hki, -, #Hrl, -, -, -, %Hlmk, -⟩
   ihave %hraft := srvRaftLogInv_fresh γr.raft $$ Hrl
   imod (kvInv_ch0_off γr.raft γr.kv) $$ Hki with %hch

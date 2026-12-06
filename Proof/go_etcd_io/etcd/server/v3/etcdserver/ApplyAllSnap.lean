@@ -102,7 +102,7 @@ theorem EtcdServer.applyAll.wp_proofSnapM
     iunfold srvAtomics at Hatm'
     icases Hatm' with ⟨#Hainv, -, #Hkvi⟩
     ihave #Hkvi2 := Hkvi
-    iunfold srvKVInvs at Hkvi2
+    iunfold srvKVInvsOff at Hkvi2
     icases Hkvi2 with ⟨#HkI0, -, #Hrli, -, %Hkvp, -⟩
     obtain ⟨-, ⟨hw1, hw2, hw3, hw4⟩, -⟩ := Hkvp
     -- (the auth-on pair's F8) the cluster runs auth off, the member's KV invariant says
@@ -333,7 +333,7 @@ theorem EtcdServer.applyAll.wp_proofSnapM
       rw [hraft]; simp only [List.nil_append]
       have := Hif.len; have := uint_nat_eq sv.Metadata'.Index'; omega
     ihave #Hkvi3 := Hkvi
-    iunfold srvKVInvs at Hkvi3
+    iunfold srvKVInvsOff at Hkvi3
     icases Hkvi3 with ⟨#Hkinv, -⟩
     imod kv_log_ccOk γr.raft γr.kv A' $$ Hkinv Hrli HA' with %Hcc
     have hmo : srvMemOk γr.raft γr.kv.c0 A' := by
@@ -645,7 +645,7 @@ theorem EtcdServer.applyAll.wp_proofSnapM
   icases Hatm' with ⟨#Hainv, -, #HkiM⟩
   ihave #Hkvi := srvKVInvsM_true s E γr $$ HkiM
   ihave #Hkvi2 := Hkvi
-  iunfold srvKVInvsOn at Hkvi2
+  iunfold srvKVInvs at Hkvi2
   icases Hkvi2 with ⟨#HkI0, -, #Hrli, -, -, %Hkvp, -, -, -⟩
   obtain ⟨⟨hw1, hw2, hw3, hw4⟩, -⟩ := Hkvp
   -- the cluster runs auth on, the member's KV invariant says

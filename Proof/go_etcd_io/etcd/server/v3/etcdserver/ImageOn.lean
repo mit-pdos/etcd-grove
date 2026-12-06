@@ -134,7 +134,7 @@ otherwise (by `rfl`). Keyed on the **cluster's** mode, not a member's `E.authMod
 travels in the cluster's network payload (`srvNet`), which every member's transport and snapshot
 directory share. The mode is a field of `SrvRaft` (`authOn`, set by the allocator
 `srvLogInv_alloc`, whose callers `NewServerAlloc`/`NewServerAllocOn` know it), and the member's KV
-invariant ties it to the member's (`kvInv`: off, `kvInvOn`: on): every member of a cluster runs in
+invariant ties it to the member's (`kvInvOff`: off, `kvInv`: on): every member of a cluster runs in
 its mode. -/
 def srvImageM (on : Bool) (γ : SrvRaft) (i : w64) (D : backend.Data) : IProp GF :=
   match on with

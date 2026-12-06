@@ -2,8 +2,8 @@
 **The request path in either auth mode** (the auth plan's E3b, 2026-10-26; `notes/decisions.md`,
 "E3b of the auth plan"). The wait's results (`entryWit`, `resultΨ`, `reqWaitR`, `waitInv`), the
 proposer's view of the server (`srvReqFieldsAt`, `isServerReq`) and the proposal's permission
-(`reqPropOk`) name the mode-off KV model (`kvModel`, `kvInv`); E2z found that the mode-`on` server
-needs each over the mode-`on` model (`kvModel`, `kvInvOn`, E2q). Here are their mode-indexed
+(`reqPropOk`) name the mode-off KV model (`kvModel`, `kvInvOff`); E2z found that the mode-`on` server
+needs each over the mode-`on` model (`kvModel`, `kvInv`, E2q). Here are their mode-indexed
 counterparts, each today's at `on = false` by definition (`resultΨM_false`, ...:
 the match reduces), so nothing mode-off changes:
 
@@ -679,7 +679,7 @@ theorem isServerReq_authOn (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
 on, for every header `hm` the server may stamp, `reqPropOkOn` of `withHeader rq hm` with the result
 `Qh hm` (one resource: the client's update is spent once, at the header actually stamped).
 In either mode (2026-11-02, the cluster-rows stage) an attribute request names a voter of raft's
-configuration (`attrIdOk`), which the KV invariant keeps of the committed log (`kvWork`'s
+configuration (`attrIdOk`), which the KV invariant keeps of the committed log (`kvWorkOff`'s
 `attrLogOk`). -/
 def reqPropOkM (on : Bool) (γ : ServerRaftNames) (γk : KVNames) (Gb : apply.HeaderModel → IProp GF)
     (rq : apply.IRRModel) (Qh : apply.HeaderModel → List EntryModel → IProp GF) : IProp GF :=

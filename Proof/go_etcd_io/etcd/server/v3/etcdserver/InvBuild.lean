@@ -261,7 +261,7 @@ log where the size clauses hold, `rqShape`), and every entry's id is claimed und
 generator (`batchWaitOk`): what the raft contract's `E.C` asks beyond the KV invariant
 (`rnEnvOk_of_cluster`). A premise of `NewServer.spec` until D19c (2026-10-18, D13c); since then
 proved (`clusterWorkloadOk_of`, `BuildGap.lean`) from the KV invariant, which keeps every
-committed entry's shape and id claim (`kvWork`), and the reserved id `0` (`idNoZero`); at an
+committed entry's shape and id claim (`kvWorkOff`), and the reserved id `0` (`idNoZero`); at an
 update, as it opens the KV invariant. Until D19c's move (2026-10-18) it asked the apply premises
 themselves over every run from `x₀` at the consistent index `c₀` (`entriesOk`), whose size
 clauses were the residual premise `clusterLogBound`; the apply thread now checks those at the log
@@ -347,7 +347,7 @@ def srvBuilt (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
     "Hcrun" ∷ (∃ c : GoInterface, srvCompactorAddr s ↦□ c ∗ compactorRun s E c) ∗
     "#Hsab" ∷ srvApplyAllBuilt s γr ∗
     "#Hai" ∷ srvAppliedInv s E γr ∗
-    "#Hkvi" ∷ srvKVInvs E γr ∗
+    "#Hkvi" ∷ srvKVInvsOff E γr ∗
     "#Hti" ∷ inv srvN (∃ t : w64, sync.atomic.ownUint64 (srvTermAddr s) (DFrac.own 1) t) ∗
     "#Hci'" ∷ srvCommittedInv s γr ∗
     "#Hrn" ∷ isRaftNode Er γn (srvRAddr s) ∗

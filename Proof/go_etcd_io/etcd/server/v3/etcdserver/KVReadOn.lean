@@ -1,7 +1,7 @@
 /-
 **The KV invariant's readers in the auth mode `on`** (the auth plan's E2u, 2026-10-26;
 `notes/decisions.md`, "E2u of the auth plan"): the counterparts over E2q's mode-`on` invariants
-(`kvInvOn`, `kvCertInvOn`, `KVApplyOn.lean`) of what the server's readers learn from the mode-off
+(`kvInv`, `kvCertInv`, `KVApplyOn.lean`) of what the server's readers learn from the mode-off
 ones: the KV invariant's step at a commit (`kvInvOn_facts_snoc`,
 `kvInvOn_commit_granted`, `kvInvOn_commit_keep`), where a client's update fires: a granted plain
 write steps the KV state by its request, an admin entry or a refused one keeps it. (The `lean`

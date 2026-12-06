@@ -1,6 +1,6 @@
 /-
 **The KV invariant in the auth mode `on`** (the auth plan's E2q, 2026-10-26; `notes/decisions.md`,
-"E2p of the auth plan" and "E2q of the auth plan"). The KV invariant `kvInv` keeps the start chain
+"E2p of the auth plan" and "E2q of the auth plan"). The KV invariant `kvInvOff` keeps the start chain
 with the auth layer off (`KVChainOff.lean`), and its model `kvModel` folds `kvEntry` at that one
 chain, where the auth layer lets every request through. With auth on, a committed entry's effect
 depends on the auth store's state when the entry is applied, so the mode `on` has a model of its
@@ -40,8 +40,8 @@ the model's (`adminNext_of_det`, `kvEntryOn_of_granted`, `kvEntryOn_of_refused`)
 `base.rangeEnd`); the checks see the request's bytes, which are the model's end: the request
 predicates hold of a `nil` or non-empty `RangeEnd` only (`apply.authEnd_eq`, nomode N1b-4).
 
-**Additive.** Nothing here changes `kvInv`, `kvModel`, `plainLog` or `kvWork`: the mode `on` has its
-own (`kvInvOn`, `kvModel`, `plainLogOn`, `kvWorkOn`), and `kvInvM on` is `kvInv` at `on = false`
+**Additive.** Nothing here changes `kvInvOff`, `kvModel`, `plainLog` or `kvWorkOff`: the mode `on` has its
+own (`kvInv`, `kvModel`, `plainLogOn`, `kvWork`), and `kvInvM on` is `kvInvOff` at `on = false`
 by definition (`kvInvM_false`), so every mode-`off` statement keeps its text.
 
 Lean-first (no Rocq counterpart).
@@ -730,25 +730,29 @@ theorem kvStOn_merged (γk : KVNames) (L : List EntryModel) :
     kvStateOf (kvRaftOfOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) L).2.1
       (kvRaftOfOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) L).2.2 = kvModelSt γk L := rfl
 
-/-- **The workload facts of the committed log in the mode `on`** (`kvWork` with `logShapeOn`). -/
-def kvWorkOn (cfg : SrvRaft) (γk : KVNames) (L : List EntryModel) : IProp GF :=
+/-- **The workload facts of the committed log** (no-mode N3 m5a: the auth-on body, `logShapeOn`, with
+FIT (A)'s workload pin): every entry of a good shape, its id claimed; and (FIT (A) step 2, #81) the
+cluster's workload pin `kvWlIs γk wl`, the start log and every entry within it (`kvWlOk`), `none`
+in a deployment that may enable auth (Q5 pass 1's D1: the auth-on clients' unrestricted writes). -/
+def kvWork (cfg : SrvRaft) (γk : KVNames) (L : List EntryModel) : IProp GF :=
   iprop(⌜logShapeOn γk.lm L ∧ ccLogOk cfg L ∧ logPutsOk L ∧ mvcc.LogPutsLe etcdKeyMax γk.log0 ∧
       attrLogOk cfg.cfg L⌝ ∗
-    [∗list] m ∈ L, entryClaim γk.ids m)
+    ([∗list] m ∈ L, entryClaim γk.ids m) ∗
+    ∃ wl : Option KVWl, kvWlIs γk wl ∗ ⌜kvWlOk wl γk.log0 L ∧ (γk.au = true → wl = none)⌝)
 
 instance kvWorkOn_persistent (cfg : SrvRaft) (γk : KVNames) (L : List EntryModel) :
-    Persistent (kvWorkOn (GF := GF) cfg γk L) := by
-  unfold kvWorkOn; infer_instance
+    Persistent (kvWork (GF := GF) cfg γk L) := by
+  unfold kvWork; infer_instance
 
 instance kvWorkOn_timeless (cfg : SrvRaft) (γk : KVNames) (L : List EntryModel) :
-    Timeless (kvWorkOn (GF := GF) cfg γk L) := by
-  unfold kvWorkOn; infer_instance
+    Timeless (kvWork (GF := GF) cfg γk L) := by
+  unfold kvWork; infer_instance
 
-/-- `kvWork` gives `kvWorkOn`. -/
+/-- `kvWorkOff` gives `kvWork`. -/
 theorem kvWorkOn_of_kvWork (cfg : SrvRaft) (γk : KVNames) (L : List EntryModel)
     (hlg : γk.lg = false) :
-    kvWork (GF := GF) cfg γk L ⊢ kvWorkOn cfg γk L := by
-  unfold kvWork kvWorkOn
+    kvWorkOff (GF := GF) cfg γk L ⊢ kvWork cfg γk L := by
+  unfold kvWorkOff kvWork
   iintro ⟨%h, #H, -⟩
   iframe H
   ipureintro
@@ -767,7 +771,7 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 /-- **A client's view of the auth history** (the auth-mode merge's 5b): half of the mono-list
-authority of the history along the requested log (`admStates`; `kvInvOn` holds the other half).
+authority of the history along the requested log (`admStates`; `kvInv` holds the other half).
 Its holder is the only one who can give the update an admin request recorded in the history needs
 (`histAu`), so no such request commits without it. -/
 def authHistView (γk : KVNames) (hs : List auth.AuthState) : IProp GF :=
@@ -870,53 +874,47 @@ variable [sem : go.Semantics]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
-/-- **The KV invariant in the mode `on`** (`kvInv`'s, with the mode-`on` model, see the header):
-the server's half of the committed log `L` (after `ai0`, consecutive, every entry of the mode-`on`
-log and determinate at the state it is applied at, every entry above the start's consistent index)
-and the other half of the state's ghost variable at the state of `L`'s mode-`on` model; the start's
-chain the base chain with auth **enabled** and no alarm, the start log not empty; the workload
-facts (`kvWorkOn`); (5b) the other half of the auth history along `L` (`authHistView`); (the
-auth-on pair's F8) the cluster's auth mode on (`SrvRaft.authOn`, `kvInvOn_authOn`); (2026-11-05,
-H-rr1) the start and requested logs' size facts (`kvLogSmall`, as `kvInv`'s). (Auth-lease S3a,
-2026-11-15) The model on the triple state with its lease table (the state's half at the model's log and
-table, `kvLeases`), the log at the cluster's lease mode (`plainLogOn γk.lm`), the start log attaching
-no key to a lease (`mvcc.LogNoLease`), and the claim rights of the log's revocable-mode grant ids
-(`kvGrantIds`, as `kvInv`'s). The clients' half is kept whatever the mode (as `kvInv`'s since the no-mode plan's N3 m4).
-(The no-mode plan's N3 m3b, 2026-12-04) The log plain too (`plainLogOn`, which admits a
-compaction in M2's scope; until the `cmp` removal's Stage B′ only in compaction mode), and, last, each committed compaction's claims
-(`cmpLogOk`, as `kvInv`'s). (N3 3a-ii, 2026-12-06) `kvInv`'s tie `γk.rlog = γ.raft.log`, at its position,
-for the compaction permit (`kvRevLbZ` of a committed log's revision). -/
-def kvInvOn (γ : ServerRaftNames) (γk : KVNames) : IProp GF :=
-  inv kvN iprop(∃ L : List EntryModel,
-    srvRLog γ L ∗
-    ghostVar γk.st (1 : Qp).half (kvStateOf (kvModel γk L) (kvLeases γk L)) ∗
+/-- **The KV invariant** (no-mode N3 m5a, 2026-12-06: one invariant, the auth-on body; until then
+`kvInvOn`, beside the auth-off `kvInv`): the server's half of the committed log `L` (after `ai0`,
+consecutive, every entry of the log's kinds, `plainLogOn`, and determinate at the state it is applied
+at, `detLogOn`, every entry above the start's consistent index) and the other half of the state's
+ghost variable at the state of `L`'s model (the fold, `kvModelSt`); the start's chain the base chain
+with auth on and no alarm (every server runs the auth applier), the start log not empty and attaching
+no key to a lease; the workload facts (`kvWork`, with FIT (A)'s pin); the other half of the auth
+history along `L` (`admStates`, 5b); the start and requested logs' size facts (`kvLogSmall`); the
+claim rights of the log's revocable-mode grant ids (`kvGrantIds`); each committed compaction's claims
+(`cmpLogOk`); the tie `γk.rlog = γ.raft.log`; and, in a deployment that never enables auth
+(`γk.au = false`, F1 option B′), no `AuthEnable` committed (`noAuthEnable`), so the fold's auth
+state stays disabled. At `kvMainN`; beside it (m4) the share invariant, in a cluster whose server
+may revoke without a client (`lg`, auth never enabled: Q5 pass 1's D2). -/
+def kvInv (γ : ServerRaftNames) (γk : KVNames) : IProp GF :=
+  iprop(inv kvMainN iprop(∃ L : List EntryModel,
+    srvRLog γ L ∗ ghostVar γk.st (1 : Qp).half (kvModelSt γk L) ∗
     monoListAuthOwn γk.hist (1 : Qp).half (admStates γk L) ∗
     ⌜plainLogOn γk.lm L ∧ detLogOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) L ∧ srvIdxOkW γ.ai0 L ∧
       uint.Z γk.c0 ≤ uint.Z γ.ai0 ∧ γk.ch0 = apply.alarmChain true false false ∧
-      (γk.log0 ≠ [] ∧ mvcc.LogNoLease γk.log0) ∧ γk.rlog = γ.raft.log ∧ γ.raft.authOn = true ∧
-      kvLogSmall γk L ∧ cmpLogOk γk L⌝ ∗
-    kvWorkOn γ.raft γk L ∗ kvGrantIds γk L)
+      (γk.log0 ≠ [] ∧ mvcc.LogNoLease γk.log0) ∧ γk.rlog = γ.raft.log ∧ kvLogSmall γk L ∧ cmpLogOk γk L ∧
+      (γk.au = false → noAuthEnable γk.c0 L)⌝ ∗
+    kvWork γ.raft γk L ∗ kvGrantIds γk L) ∗
+  □ (⌜γk.lg = true ∧ γk.au = false⌝ → kvShareInv γk))
 
 instance kvInvOn_persistent (γ : ServerRaftNames) (γk : KVNames) :
-    Persistent (kvInvOn (GF := GF) γ γk) := by
-  unfold kvInvOn; infer_instance
+    Persistent (kvInv (GF := GF) γ γk) := by
+  unfold kvInv; infer_instance
 
-/-- **The KV invariant in the auth mode `on`**: `kvInv` at `on = false` (by definition:
-`kvInvM_false`), `kvInvOn` at `on = true`. -/
-def kvInvM (on : Bool) (γ : ServerRaftNames) (γk : KVNames) : IProp GF :=
-  match on with
-  | false => kvInv γ γk
-  | true => kvInvOn γ γk
-
-theorem kvInvM_false (γ : ServerRaftNames) (γk : KVNames) :
-    kvInvM (GF := GF) false γ γk = kvInv γ γk := rfl
+/-- **The KV invariant, the auth mode an unused argument** (no-mode N3 m5a: one invariant; the
+argument goes with the dispatcher's last callers). -/
+def kvInvM (_on : Bool) (γ : ServerRaftNames) (γk : KVNames) : IProp GF := kvInv γ γk
 
 theorem kvInvM_true (γ : ServerRaftNames) (γk : KVNames) :
-    kvInvM (GF := GF) true γ γk = kvInvOn γ γk := rfl
+    kvInvM (GF := GF) true γ γk = kvInv γ γk := rfl
+
+theorem kvInvM_eq (on : Bool) (γ : ServerRaftNames) (γk : KVNames) :
+    kvInvM (GF := GF) on γ γk = kvInv γ γk := rfl
 
 instance kvInvM_persistent (on : Bool) (γ : ServerRaftNames) (γk : KVNames)
     : Persistent (kvInvM (GF := GF) on γ γk) := by
-  cases on <;> unfold kvInvM <;> infer_instance
+  unfold kvInvM; infer_instance
 
 end defsHF
 
@@ -964,11 +962,13 @@ variable [sem : go.Semantics]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 
 /-- **The mode-`on` KV invariant's start chain has the auth layer on** (`kvInv_ch0_off`'s
-counterpart): unlike `kvInv`, it agrees with `NewServer.specM true`'s premise on the start chain. -/
+counterpart): unlike `kvInvOff`, it agrees with `NewServer.specM true`'s premise on the start chain. -/
 theorem kvInvOn_ch0 (γ : ServerRaftNames) (γk : KVNames) :
-    ⊢ kvInvOn (GF := GF) γ γk ={⊤}=∗ ⌜γk.ch0 = apply.alarmChain true false false⌝ := by
+    ⊢ kvInv (GF := GF) γ γk ={⊤}=∗ ⌜γk.ch0 = apply.alarmChain true false false⌝ := by
   iintro #Hinv
-  iunfold kvInvOn at Hinv
+  iunfold kvInv at Hinv
+  icases Hinv with ⟨#Hinv, -⟩
+  have HkvM := kvMainN_sub
   iinv Hinv with >Hi Hclose
   icases Hi with ⟨%L, HL, Hσ, Hh, %Hok, #Hw, HG⟩
   imod Hclose $$ [HL Hσ Hh HG] with -
@@ -977,57 +977,26 @@ theorem kvInvOn_ch0 (γ : ServerRaftNames) (γk : KVNames) :
   ipureintro
   exact Hok.2.2.2.2.1
 
-/-- **The mode-`on` KV invariant's cluster runs auth on** (the auth-on pair's F8): the member's mode
-the cluster's (`SrvRaft.authOn`, the image certificate the network carries). -/
-theorem kvInvOn_authOn (γ : ServerRaftNames) (γk : KVNames) :
-    ⊢ kvInvOn (GF := GF) γ γk ={⊤}=∗ ⌜γ.raft.authOn = true⌝ := by
-  iintro #Hinv
-  iunfold kvInvOn at Hinv
-  iinv Hinv with >Hi Hclose
-  icases Hi with ⟨%L, HL, Hσ, Hh, %Hok, #Hw, HG⟩
-  imod Hclose $$ [HL Hσ Hh HG] with -
-  · inext; iexists L; iframe HL Hσ Hh Hw HG; ipureintro; exact Hok
-  imodintro
-  ipureintro
-  exact Hok.2.2.2.2.2.2.2.1
-
-/-- **The KV invariant's cluster runs auth off** (the auth-on pair's F8; `kvInvOn_authOn`'s). -/
-theorem kvInv_authOn (γ : ServerRaftNames) (γk : KVNames) :
-    ⊢ kvInv (GF := GF) γ γk ={⊤}=∗ ⌜γ.raft.authOn = false⌝ := by
-  iintro #Hinv
-  iunfold kvInv at Hinv
-  icases Hinv with ⟨#Hinv, #HinvSh⟩
-  have HkvM := kvMainN_sub
-  iinv Hinv with >Hi Hclose
-  icases Hi with ⟨%L, HL, Hσ, %Hok, #Hw, HG⟩
-  imod Hclose $$ [HL Hσ HG] with -
-  · inext; iexists L; iframe HL Hσ Hw HG; ipureintro; exact Hok
-  imodintro
-  ipureintro
-  exact Hok.2.2.2.2.2.2.2.1
-
-/-- **The member's KV invariant in the mode `on` ties the cluster's mode to it**. -/
-theorem kvInvM_authOn (on : Bool) (γ : ServerRaftNames) (γk : KVNames) :
-    ⊢ kvInvM (GF := GF) on γ γk ={⊤}=∗ ⌜γ.raft.authOn = on⌝ := by
-  cases on
-  · exact kvInv_authOn γ γk
-  · exact kvInvOn_authOn γ γk
-
-/-- **The mode-`on` KV invariant can be allocated** at the empty committed log (as `kvInv`'s, at
+/-- **The mode-`on` KV invariant can be allocated** at the empty committed log (as `kvInvOff`'s, at
 the server's start): the server's half of the empty log, the state's half at the start log, the
 start chain with auth on, the start log not empty and the consistent index within the start's; (5b)
 the history's half at the start's state. So
-`kvInvOn` is satisfiable, unlike `kvInv` at a mode-`on` chain (`kvInv_ch0_on_false`). -/
+`kvInv` is satisfiable, unlike `kvInvOff` at a mode-`on` chain (`kvInv_ch0_on_false`). -/
 theorem kvInvOn_alloc (γ : ServerRaftNames) (γk : KVNames) (E : CoPset)
     (hch : γk.ch0 = apply.alarmChain true false false) (hlog : γk.log0 ≠ [])
     (hln : mvcc.LogNoLease γk.log0)
     (hlk : mvcc.LogPutsLe etcdKeyMax γk.log0)
-    (hc : uint.Z γk.c0 ≤ uint.Z γ.ai0) (hao : γ.raft.authOn = true)
-    (hl0 : γk.log0.length ≤ 2 ^ 61) (hpo : kvPfxOk γk) (hrl : γk.rlog = γ.raft.log) :
+    (hc : uint.Z γk.c0 ≤ uint.Z γ.ai0)
+    (hl0 : γk.log0.length ≤ 2 ^ 61) (hpo : kvPfxOk γk) (hrl : γk.rlog = γ.raft.log)
+    (wl : Option KVWl) (hwl : kvWlOk wl γk.log0 [] ∧ (γk.au = true → wl = none)) :
     ⊢ srvRLog (GF := GF) γ [] -∗ ghostVar γk.st (1 : Qp).half (kvStateOf γk.log0 []) -∗
-      monoListAuthOwn γk.hist (1 : Qp).half [srvAuthSt0] ={E}=∗ kvInvOn γ γk := by
-  iintro HL Hσ Hh
-  iunfold kvInvOn
+      monoListAuthOwn γk.hist (1 : Qp).half [srvAuthSt0] -∗ kvWlIs γk wl -∗
+      □ (⌜γk.lg = true ∧ γk.au = false⌝ → kvShareInv γk) ={E}=∗ kvInv γ γk := by
+  iintro HL Hσ Hh #Hpin #Hsh
+  iunfold kvInv
+  isplitl [HL Hσ Hh]
+  rotate_left
+  · imodintro; iexact Hsh
   iapply inv_alloc
   inext
   iexists []
@@ -1040,17 +1009,19 @@ theorem kvInvOn_alloc (γ : ServerRaftNames) (γk : KVNames) (E : CoPset)
   · rw [show admStates γk [] = [srvAuthSt0] from rfl]; iexact Hh
   isplitr
   · ipureintro
-    refine ⟨fun m hm => by simp at hm, detLogOn_nil _ _ _, ?_, hc, hch, ⟨hlog, hln⟩, hrl, hao, ⟨hl0,
-      by simp⟩, fun i m hm => by simp at hm⟩
+    refine ⟨fun m hm => by simp at hm, detLogOn_nil _ _ _, ?_, hc, hch, ⟨hlog, hln⟩, hrl, ⟨hl0,
+      by simp⟩, fun i m hm => by simp at hm, fun _ m hm => by simp at hm⟩
     intro n m hm; simp at hm
   isplitr
-  · iunfold kvWorkOn
+  · iunfold kvWork
     isplitr
     · ipureintro
       exact ⟨fun m hm => by simp at hm, fun m hm => by simp at hm, fun m hm => by simp at hm, hlk,
         fun m hm => by simp at hm⟩
+    isplitr
     · iapply BigSepL.bigSepL_nil.2
       iempintro
+    · iexists wl; iframe Hpin; ipureintro; exact hwl
   · iapply kvGrantIds_nil γk [] (logRevGrantIds_none _ _ (fun m hm => by simp at hm)) hpo
 
 /-- **One entry on that is no revocable-mode grant** (`kvGrantIds_snoc` without a grant id). -/
@@ -1253,9 +1224,9 @@ theorem authHistFrozen_lb (γk : KVNames) (γz : GName) (hs : List auth.AuthStat
 /-- **A view is exclusive** (against the KV invariant's half, `↑kvN ⊆ E`). -/
 theorem authHistView_excl (γ : ServerRaftNames) (γk : KVNames)
     (hs hs' : List auth.AuthState) (E : CoPset) (hE : ↑kvN ⊆ E) :
-    ⊢ kvInvOn (GF := GF) γ γk -∗ authHistView γk hs -∗ authHistView γk hs' ={E}=∗ False := by
+    ⊢ kvInv (GF := GF) γ γk -∗ authHistView γk hs -∗ authHistView γk hs' ={E}=∗ False := by
   iintro #Hinv H1 H2
-  iunfold kvInvOn at Hinv
+  iunfold kvInv at Hinv
   iinv Hinv with >Hi Hclose
   icases Hi with ⟨%L, HL, Hσ, Hh, %Hok, #Hw, HG⟩
   unfold authHistView at *
@@ -1270,10 +1241,10 @@ theorem authHistView_excl (γ : ServerRaftNames) (γk : KVNames)
 /-- **A lower bound of the requested log gives one of its history** (`↑kvN ⊆ E`). -/
 theorem authHistLb_of_reqLogLb (γ : ServerRaftNames) (γk : KVNames)
     (L₀ : List EntryModel) (E : CoPset) (hE : ↑kvN ⊆ E) :
-    ⊢ kvInvOn (GF := GF) γ γk -∗ srvReqLogLb γ L₀ ={E}=∗
+    ⊢ kvInv (GF := GF) γ γk -∗ srvReqLogLb γ L₀ ={E}=∗
       authHistLb γk (admStates γk L₀) := by
   iintro #Hinv #H0
-  iunfold kvInvOn at Hinv
+  iunfold kvInv at Hinv
   iinv Hinv with >Hi Hclose
   icases Hi with ⟨%L, HL, Hσ, Hh, %Hok, #Hw, HG⟩
   ihave ⟨HL, %Hp⟩ := srvReqLogLb_prefix γ L L₀ $$ [HL H0]
@@ -1433,11 +1404,11 @@ mode-`on` invariant's; `kv_log_plain`'s counterpart): what the apply thread read
 prefix `B` before applying its last entry. -/
 theorem kv_log_plain_on (γ : ServerRaftNames) (γk : KVNames)
     (B : List EntryModel) :
-    ⊢ kvInvOn (GF := GF) γ γk -∗ srvRaftLogInv γ -∗ srvRLogLb γ B ={⊤}=∗
+    ⊢ kvInv (GF := GF) γ γk -∗ srvRaftLogInv γ -∗ srvRLogLb γ B ={⊤}=∗
       ⌜plainLogOn γk.lm B ∧ detLogOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) B ∧
         γk.ch0 = apply.alarmChain true false false⌝ := by
   iintro #Hinv #Hr #HB
-  iunfold kvInvOn at Hinv
+  iunfold kvInv at Hinv
   iinv Hinv with >Hi Hclose
   icases Hi with ⟨%L, HL, Hσ, Hh, %Hok, #Hw, HG⟩
   imod srvRLog_lb γ (⊤ \ ↑kvN) (mask_ndot_ne' nroot "raft_commit" "server_kv" (by decide))
@@ -1457,12 +1428,12 @@ theorem kv_log_plain_on (γ : ServerRaftNames) (γk : KVNames)
   · intro m _ hd _ h; exact absurd hd h
   · intro m ht _ h0; rw [ht] at h0; exact absurd h0 (by decide)
 
-/-- **The mode-`on` KV invariant's start log attaches no key to a lease** (`kvInvOn`'s `LogNoLease γk.log0`,
+/-- **The mode-`on` KV invariant's start log attaches no key to a lease** (`kvInv`'s `LogNoLease γk.log0`,
 the keys' invariants' base, auth-lease S3a). -/
 theorem kvInvOn_log0 (γ : ServerRaftNames) (γk : KVNames) :
-    ⊢ kvInvOn (GF := GF) γ γk ={⊤}=∗ ⌜mvcc.LogNoLease γk.log0⌝ := by
+    ⊢ kvInv (GF := GF) γ γk ={⊤}=∗ ⌜mvcc.LogNoLease γk.log0⌝ := by
   iintro #Hinv
-  iunfold kvInvOn at Hinv
+  iunfold kvInv at Hinv
   iinv Hinv with >Hi Hclose
   icases Hi with ⟨%L, HL, Hσ, Hh, %Hok, #Hw, HG⟩
   imod Hclose $$ [HL Hσ Hh HG] with -
@@ -1473,7 +1444,7 @@ theorem kvInvOn_log0 (γ : ServerRaftNames) (γk : KVNames) :
 /-- **The keys' leases are live in the model of a committed log** (auth-lease S3a, Draft rev 5 §5:
 `specSnapM`'s `hnl` at auth on). -/
 theorem kvInvOn_keysLive (γ : ServerRaftNames) (γk : KVNames) (B : List EntryModel) :
-    ⊢ kvInvOn (GF := GF) γ γk ={⊤}=∗
+    ⊢ kvInv (GF := GF) γ γk ={⊤}=∗
       ⌜keysLeasesLive (kvRaftOfOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) B)⌝ := by
   iintro #Hinv
   imod (kvInvOn_log0 γ γk) $$ Hinv with %h0
