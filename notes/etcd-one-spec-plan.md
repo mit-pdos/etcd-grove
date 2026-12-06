@@ -130,6 +130,19 @@ definitions). The CS-1..CS-8 plan (`specCanon`, a `match` of arms) is superseded
   `(solo, fresh)` arm should come from `wp_proofGAtA` (`srvBuiltG`, loop at `rnWalTokL` = `rnWalTokLM false`), not
   `wp_proofGAtA_keeps` (`srvBuiltGK`, keep mode). Rebuild budget (step 0): `Spec/…/NewServer.lean` 1630 modules (286k
   lines); `MemberDir.lean` 2 modules.
+- **M2c (2026-12-06, agent OS-M2c): task 1 built green, task 2 RED (one error, unfixed: budget).**
+  Task 1 (commit `5c02b64ff5`, fk-lean2 e52e, target `NewServerOne`, green): decision (a), `MemberDir.srvLeaseRun … ds D'`
+  has `leaseTTLRowR srv vs` only at `.fresh _` (`True` otherwise); `specOne` passes `ds`; `MemberDir.restartKV_nil`
+  (`restartKV kv [] = bootKVOf false` from `log0 = [[], []]` and `ch0 = alarmChain false false false`).
+  Task 2 (commit `3617bc3391`, WIP): decision (b). `NewServer.specRAt` (NewServerRAt, defs) takes `(γl : GName)` after `M`,
+  `"Hlslot" ∷ (ghostMapAuth γl ½ ∅ ∗ lease.lessorSlot γl)` first in the pre, and `∧ mvcc.api.mvccLeases E.γ = γl` last in
+  the post's pure conjunct; `wp_proofRG` (and `wp_proofRAt`/`wp_proofR`) take `lease.NewLessor.specAt`, pass `γl`, frame
+  `Hlslot`, and prove the post with `Hγl`; `specR_of_RAt` and `wp_proofC` allocate the slot (`lessorSlot_alloc`) and drop
+  the new conjunct; Link regenerated (`etcdserver_NewServer+R`/`+RAt` take `lease_NewLessor+At`). `specR`'s text unchanged.
+  **Build red** (targets server `Link`, `NewServerCrash`): `NewServerRAt.lean:479:19`, `iintro %srv %err Hpost`: the
+  goal is `▷ (…)`. Fix: `inext` before that `iintro` (as `wp_proofC` does). `NewServerR`/`NewServerCrash` not reached
+  yet (they import `NewServerRAt`); wp_proofC's same post code already has its `inext`.
+  Next: that fix and a rebuild of the same targets; then task 3 (M2 steps 0–1) and step 2 as planned above.
 - Open checks, before M2: §1.5.
 - **Modes** (§Modes, 2026-12-04, for Upamanyu's #50 7420414025): none of `on`/`cmp`/`m` is cheap to remove now (`on`:
   no-mode N3–N5 in progress; `m`'s `mono`: #89; `cmp`: 3–5 weeks, no owner). The triple binds none of them: they are read
