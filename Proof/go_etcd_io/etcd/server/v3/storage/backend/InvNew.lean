@@ -19,6 +19,7 @@ module
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.InvStop
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.DelKeys
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.DbOpts
+public import Proof.os.SharedAu
 
 @[expose] public section
 
@@ -252,7 +253,7 @@ theorem bkRecAt_crash (i0 : Fs.Ino) (D : Data) (KB : Data → Data → IProp GF)
     · iexfalso
       iapply token_exclusive γt $$ Htok Ht
     iunfold cmtBodyK at Hb
-    icases Hb with (⟨%Dc, %Dl, Hrec, HK, -, -, -⟩ | ⟨-, (⟨%Dl, %Dn, Hrec, HK⟩ | ⟨-, %Dl, %Dn, Hfd, HK⟩)⟩)
+    icases Hb with (⟨%Dc, %Dl, Hrec, HK, -, -, -⟩ | ⟨-, (⟨%Dl, %Dn, Hrec, HK, -⟩ | ⟨-, (⟨%Dl, %Dn, Hfd, HK⟩ | Ht)⟩)⟩)
     · imod Hclose2 $$ [Htok] with -
       · inext; iright; iframe Hcr Htok
       imodintro
@@ -271,8 +272,129 @@ theorem bkRecAt_crash (i0 : Fs.Ino) (D : Data) (KB : Data → Data → IProp GF)
       iright
       iexists Dl, Dn
       iframe Hfd HK
+    · iexfalso
+      iapply token_exclusive γt $$ Htok Ht
   · iexfalso
     iapply token_exclusive γt $$ Htok Ht
+
+/-- (T1, B4-R R4 point 3, gap 1, decided by etcd-grove-03 #50 7438529639, 2026-12-05) **The take**: after the
+crash-mode `Close` (its witness `recClosed γ`), the holder of the crashed side's token takes the durable file `Close`
+left and the payload out of the commit invariant, leaving the token in the taken arm (`bStopped γ ∗ recClosed γ ∗
+token γt`), so that a later crash finds them wherever the taker put them. The witness refutes the running side
+(`recTokF`) and the stopped side before `Close` (`recTok`); the token refutes the taken arm; `notCrashed` the crashed
+side. -/
+theorem cmtKc_take (γ : BNames) (P : BParams) (W Pk : IProp GF) (i0 : Fs.Ino) (KB : Data → Data → IProp GF)
+    (IC : Data → IProp GF) (gic γt : GName) (E : CoPset) (hKBt : ∀ Dl Dn, Timeless (KB Dl Dn))
+    (hE : (↑cmtN : CoPset) ⊆ E) :
+    cmtInvKc γ P W Pk i0 KB IC gic γt ∗ recClosed γ ∗ token γt ∗ notCrashed ⊢
+      |={E}=> notCrashed ∗ bStopped γ ∗ ∃ Dl Dn : Data, dbFileDurC i0 Dn ∗ KB Dl Dn := by
+  iintro ⟨#Hinv, #Hrc, Htok, Hnc⟩
+  iunfold cmtInvKc at Hinv
+  icases Hinv with ⟨-, -, -, -, #Hinv⟩
+  iinv Hinv with Hb Hclose <;> try exact hE
+  imod notCrashed_or_crashed $$ [$Hnc $Hb] with ⟨Hnc, Hb⟩
+  iunfold cmtBodyK at Hb
+  icases Hb with (⟨%Dc, %Dl, -, -, -, -, >Hct⟩ | ⟨>#Hst, Hb⟩)
+  · iexfalso
+    iapply recTokF_recClosed γ
+    iframe Hct Hrc
+  icases Hb with (⟨%Dl, %Dn, -, -, >Hct⟩ | ⟨-, Hb⟩)
+  · iexfalso
+    iapply recTok_recClosed γ
+    iframe Hct Hrc
+  icases Hb with (⟨%Dl, %Dn, >Hfd, HK⟩ | >Ht)
+  rotate_left
+  · iexfalso
+    iapply token_exclusive γt $$ Htok Ht
+  haveI := hKBt Dl Dn
+  icases HK with >HK
+  imod Hclose $$ [Htok] with -
+  · inext
+    ileft
+    iunfold cmtBodyK
+    iright
+    iframe Hst
+    iright
+    iframe Hrc
+    iright
+    iexact Htok
+  imodintro
+  iframe Hnc Hst
+  iexists Dl, Dn
+  iframe Hfd HK
+
+/-- (B4-R R4 step 4, 2026-12-05) Two settled crash-mode files at one inode: impossible, the file system present (each
+holds the inode's whole meta). -/
+theorem dbFileDurC_excl (i0 : Fs.Ino) (D1 D2 : Data) (hfs : ∃ c, theFs GF = some c) :
+    dbFileDurC (GF := GF) i0 D1 ∗ dbFileDurC i0 D2 ⊢ False := by
+  obtain ⟨⟨S, ok, has, ne⟩, hc⟩ := hfs
+  letI := S; letI := ok; letI := has
+  unfold dbFileDurC
+  simp only [onFs_some hc]
+  unfold bbolt.fileHoldsMDurC
+  iintro ⟨⟨%m1, %bs1, H1, -⟩, ⟨%m2, %bs2, H2, -⟩⟩
+  unfold Fs.osMeta
+  icases Fs.gElem_valid_2 _ _ _ _ _ _ _ $$ H1 H2 with %hv
+  exfalso
+  have := DFrac.valid_own_op hv.1
+  simp at this
+
+/-- (B4-R R4 step 4, 2026-12-05) **The take undone** (the lent rename's abort): `notCrashed` reaches the lent update only at
+its opening (`osAUncPre` hands it back there), so the update takes at the opening (`cmtKc_take`) and, on an abort, puts
+the file and payload back, recovering the token. The witness refutes the running side and the stopped side before
+`Close`, the file system present (the row's `⌜∃ c, theFs GF = some c⌝`) the closed side still holding the file
+(`dbFileDurC_excl`); on the crashed side (`crashed ∗ token γt`), the content goes back on the stopped side (`bStopped γ`,
+`cmtKc_take`'s output). No `notCrashed` needed. -/
+theorem cmtKc_untake (γ : BNames) (P : BParams) (W Pk : IProp GF) (i0 : Fs.Ino) (KB : Data → Data → IProp GF)
+    (IC : Data → IProp GF) (gic γt : GName) (E : CoPset) (Dl Dn : Data)
+    (hE : (↑cmtN : CoPset) ⊆ E) (hfs : ∃ c, theFs GF = some c) :
+    cmtInvKc γ P W Pk i0 KB IC gic γt ∗ bStopped γ ∗ recClosed γ ∗ dbFileDurC i0 Dn ∗ KB Dl Dn ⊢
+      |={E}=> token γt := by
+  iintro ⟨#Hinv, #Hst, #Hrc, Hfd, HK⟩
+  iunfold cmtInvKc at Hinv
+  icases Hinv with ⟨-, -, -, -, #Hinv⟩
+  iinv Hinv with Hb Hclose <;> try exact hE
+  icases Hb with (Hb | ⟨-, >Ht⟩)
+  rotate_left
+  · imod Hclose $$ [Hfd HK] with -
+    · inext
+      ileft
+      iunfold cmtBodyK
+      iright
+      iframe Hst
+      iright
+      iframe Hrc
+      ileft
+      iexists Dl, Dn
+      iframe Hfd HK
+    imodintro
+    iexact Ht
+  iunfold cmtBodyK at Hb
+  icases Hb with (⟨%Dc, %Dl', -, -, -, -, >Hct⟩ | ⟨-, Hb⟩)
+  · iexfalso
+    iapply recTokF_recClosed γ
+    iframe Hct Hrc
+  icases Hb with (⟨%Dl', %Dn', -, -, >Hct⟩ | ⟨-, Hb⟩)
+  · iexfalso
+    iapply recTok_recClosed γ
+    iframe Hct Hrc
+  icases Hb with (⟨%Dl', %Dn', >Hfd', -⟩ | >Ht)
+  · iexfalso
+    iapply dbFileDurC_excl i0 Dn Dn' hfs
+    iframe Hfd Hfd'
+  imod Hclose $$ [Hfd HK] with -
+  · inext
+    ileft
+    iunfold cmtBodyK
+    iright
+    iframe Hst
+    iright
+    iframe Hrc
+    ileft
+    iexists Dl, Dn
+    iframe Hfd HK
+  imodintro
+  iexact Ht
 
 open Fs in
 /-- (B4-R N1, 2026-12-05) **The directory's side of the claim on the name `path` = `d/b`** (`nameAtF` without
@@ -319,8 +441,11 @@ theorem newPostK_hvV (γ : BNames) (P : BParams) (W Pk K : BNames → IProp GF) 
   (bbolt's `Open` takes the file at its commit point) and hands the caller the record's handoff (`bkRecAt`, B4-R
   route R, 2026-12-05: what the caller's invariant holds in the file's place, which a crash consumes), at a mask
   without OsFs's namespaces (B4-R N1: bbolt's crash-mode `Open` lends the name's claim from its update to `os.OpenFile`'s);
-  and the client's crash payload at `(D, D)`, which goes
-  beside bbolt's crash record in the backend's commit invariant. (B4-R N1, 2026-12-05) The claim on the name
+  and, inside the same update (B4-R (P1), 2026-12-05: the caller's invariant keeps it until the commit takes it), the
+  client's crash payload at `(D, D)`, which goes beside bbolt's crash record in the record's handoff and then the
+  backend's commit invariant. (B4-R (C1′), 2026-12-05) The update is an `osAUnc` (each opening takes the
+  generation's `notCrashed` and gives it back at once), so that it can open the caller's crash-aware invariant
+  (the restart's lent rows, `srvFilesLent`). (B4-R N1, 2026-12-05) The claim on the name
   (`osNames j {b} 1 h`, the entry `b` of the directory `j` naming `i0`) is inside the update, beside the file, and
   comes back to the caller's invariant at the commit (with `bkRecAt`); outside it only the directory's side
   (`nameDirF`), which the constructor gives back (`newOutM`). -/
@@ -330,9 +455,9 @@ def newFileM (path : GoString) (noFsync : Bool) (D : Data) (Qc : IProp GF) (P : 
   | .crash i0 KB IC gic γt _ _ => iprop(⌜noFsync = false⌝ ∗
       onFs iprop(∃ (j : Fs.Ino) (b : GoString) (h : Fs.NamesH), ⌜h.cur !! b = some (.file i0)⌝ ∗
         nameDirF path j b ∗
-        AU <{ Fs.osNames j (.only [b]) (DFrac.own 1) h ∗ bbolt.fileHoldsMDurCI i0 D }>
-            @ (((⊤ : CoPset) \ ↑(dbNs path)) \ ↑Fs.osN) \ ↑Fs.osShN, ∅
-          <{ bkRecAt i0 D KB IC gic γt P W Pk ∗ Fs.osNames j (.only [b]) (DFrac.own 1) h, COMM Qc }>) ∗ KB D D ∗
+        Fs.osAUnc iprop(Fs.osNames j (.only [b]) (DFrac.own 1) h ∗ bbolt.fileHoldsMDurCI i0 D ∗ KB D D)
+          (fun _ : Unit => iprop(bkRecAt i0 D KB IC gic γt P W Pk ∗ Fs.osNames j (.only [b]) (DFrac.own 1) h))
+          (fun _ => Qc) ((((⊤ : CoPset) \ ↑(dbNs path)) \ ↑Fs.osN) \ ↑Fs.osShN)) ∗
       -- (K-15) the payload's step law and the certificate predicate saved at the mode's name `gic`
       kbStepI KB IC ∗ savedPredOwn gic DFrac.discard IC)
 

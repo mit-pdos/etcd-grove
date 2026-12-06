@@ -149,6 +149,7 @@ theorem bootFs.walExist_law_holds
   icases (WalFs.walDirIs_inc (W := a.W) a.dir none).1 $$ Habs with ⟨%ia, Habs⟩
   ihave Hau := bootFs.walAbsent_au (W := a.W) a.dir ia $$ [Habs]
   · iunfold WalFs.walAbsentI; iexact Habs
+  ihave Hau := (letI := a.ext; letI := a.semOk; letI := a.has; wal.Exist.au_nc (W := a.W) a.dir ia _) $$ Hau
   wp_apply (@hE a.ext a.semOk a.has a.W a.R a.jr a.r a.dir go!"wal" 1
       (fun o => iprop(⌜o = none⌝ ∗ WalFs.walAbsentI (W := a.W) a.dir ia)) ia hin hnm)
     $$ [Hp Hres Hperm Hu Hau] as %b ⟨Hp, Hres, Hperm, Hu, %o, ⟨%ho, Habs⟩, -, %hf⟩

@@ -71,6 +71,13 @@ keeps it after `Close` (`cmtBodyK`), so that a crash after `Close` finds it ther
 def dbFileDurC [hG : HeapGS hlc GF] [sem : go.Semantics] (i0 : Fs.Ino) (D : Data) : IProp GF :=
   onFs (GF := GF) iprop(bbolt.fileHoldsMDurC i0 D)
 
+instance dbFileDurC_timeless [hG : HeapGS hlc GF] [sem : go.Semantics] (i0 : Fs.Ino) (D : Data) :
+    Timeless (dbFileDurC (GF := GF) i0 D) := by
+  unfold dbFileDurC
+  rcases hfs : theFs GF with _ | ⟨S, ok, has, ne⟩
+  · simp only [onFs_none hfs]; infer_instance
+  · simp only [onFs_some hfs]; infer_instance
+
 /-- (C-I1) **The record with its half lent at version `ν`** (`dbCrashKeep_take`), for one update of
 `Tx.Commit`: bbolt's `boltCrashHole`. -/
 def dbCrashHole [hG : HeapGS hlc GF] [sem : go.Semantics] (γ : DBNames) (i0 : Fs.Ino) (Dl Dn : Data) (ν : Nat) :
