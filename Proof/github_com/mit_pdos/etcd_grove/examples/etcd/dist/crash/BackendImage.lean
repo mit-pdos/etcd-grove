@@ -52,16 +52,7 @@ variable [sem : go.Semantics]
 
 open go_etcd_io.raft.v3 go_etcd_io.etcd.server.v3.etcdserver
 
-/-- **The backend's stored term is the term of the committed entry at its stored index** (T10s3b-12,
-`notes/keepguard-optD/t10-t4-impact.md` §3 item 6): of the last entry of the committed prefix `A` the image
-is of (`A`'s indices run `ai0 + 1 … i`, so its last entry is the one at `i`). Vacuous for `A = []` (`i = ai0`:
-the data this incarnation booted from, whose term row is the crash image's, §3 item 3). Supplied at each
-commit by the cindex pair's predicate (§3 item 5: the stored `(k, t)` with `t` the term of committed entry
-`k`) and Log Matching between the two committed prefixes. Entry terms are at least 1, so `encMeta` is the
-written key. -/
-def bkTermRow (A : List EntryModel) (D : Data) : Prop :=
-  ∀ e, A.getLast? = some e → dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
-    go_etcd_io.etcd.server.v3.storage.schema.termKeyBytes = encMeta e.term
+-- `bkTermRow`: moved to etcdserver's `InvCrashImage.lean` (same name; `srvCrashImageAtK` carries it, B4R-W8, 2026-12-06)
 
 /-- **The image facts of the backend data `D` at index `i`** (T10): a committed prefix `A` of the
 server's log reaching `i`, `D`'s rest buckets and stored index (`imageRestAt`), its `Key` bucket mvcc's
