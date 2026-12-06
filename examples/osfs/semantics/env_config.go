@@ -38,7 +38,7 @@ import (
 //   - no Linux security module denies a file lock on the roots' files
 //     (security_file_lock, called by flock(2) and fcntl's lock commands
 //     before any lock; 2026-11-19): a lock request that the lock rule lets
-//     succeed is refused only by an error NoIoErr names (premise_no_io_err.go).
+//     succeed is refused only by an error NoIoErr names (assumption_no_io_err.go).
 //   - no fd is closed while a lock call on it is in flight (2026-11-19, the
 //     user's decision on the attack's finding F1'): env_no_close_during_lock.go.
 //   - fds within the limits (2026-11-19, the user's decision on the attack's
@@ -46,7 +46,7 @@ import (
 //     RLIMIT_NOFILE soft limit (which Go's syscall init raises) and the
 //     system's open files are below fs.file-max, so open gives no EMFILE or
 //     ENFILE. The model always has a free fd (FdFree is unbounded), so
-//     NoIoErr lets no covered open fail on it (premise_no_io_err.go; the
+//     NoIoErr lets no covered open fail on it (assumption_no_io_err.go; the
 //     contrast measured: TestNoIoErrEmfile, EMFILE with the soft limit at 64;
 //     ENFILE from the kernel source, alloc_empty_file, not measured). etcd's
 //     own files are few (the WAL's locked segments, bbolt's db), but its
@@ -70,7 +70,7 @@ import (
 //     EPERM/EACCES; no SECCOMP_RET_ERRNO; no FAN_DENY): the errnos PathErrno
 //     names come from the lookup, not from a check that precedes it, and a
 //     call NoIoErr lets succeed is refused by none of these
-//     (premise_no_io_err.go; contrasts measured: TestNoIoErrPermissions,
+//     (assumption_no_io_err.go; contrasts measured: TestNoIoErrPermissions,
 //     TestNoIoErrPermAncestor, TestNoIoErrPermFileWrite,
 //     TestNoIoErrProtectedSymlinks, TestNoIoErrProtectedRegular; the
 //     idmapped mount, seccomp and fanotify: from the kernel source

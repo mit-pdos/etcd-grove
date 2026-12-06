@@ -3,16 +3,16 @@
 # The members' WAL areas premise is satisfiable
 
 `etcdWalAreasInit st Ds` (`WalAreasInit.lean`), the etcd examples' `HWal` premise on the file
-extension's start state, holds of `fsRoots (etcdAreaRoots Ds)` (`Robustness/FsStart.lean`): one empty
+extension's start state, holds of `fsRoots (etcdAreaRoots Ds)` (`GooseLang/Ext/Fs/Start.lean`): one empty
 root per member's WAL area and per data directory, nothing else, whenever each directory of `Ds` is a
-member's. A building block of the etcd statements' satisfiability witnesses (`Robustness/PremiseSat.lean`,
+member's. A building block of the etcd statements' satisfiability witnesses (`Robustness/AssumptionSat.lean`,
 `etc/premise-witness.py`); those statements stay in `etc/premise-witness-baseline.txt` for their other
 premises (`BootFacts`, the opaque environment propositions). Untrusted: nothing uses it but witnesses.
 -/
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.WalAreasInit
-public import Robustness.FsStart
+public import GooseLang.Ext.Fs.Start
 
 @[expose] public section
 
@@ -21,7 +21,7 @@ noncomputable section
 namespace Perennial
 namespace EtcdGrove
 
-open Robustness
+open Robustness Fs
 
 section premise
 variable [GooseExts]

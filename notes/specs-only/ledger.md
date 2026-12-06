@@ -8,6 +8,55 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-05: the environment assumption is one predicate on every step, crashes read off the configurations, with the boot programs as an argument; split it into a step part and a crash part along `DistCrashStep`'s constructors (Upamanyu's review, coordinator-E #50 7444775035)
+
+- **Spec.** The trusted vocabulary of `RobustWithAssumption` (`Robustness/Statement.lean`): `EnvAssumption`, `CrashesNode`,
+  `DistCrashNstepsBelowWith`, `RobustWithAssumption`; `Fs.EnvAssumption` (`GooseLang/Ext/Fs/EnvAssumption.lean`) and
+  `etcdEnvAssumption` (`etcdstart/FsExts.lean`), and so the 13 statements over them. No SpecPlan counterpart.
+- **Defect.** A step assumption `List Expr → DistCfg → DistCfg → Prop` reads a crash off the two configurations under every
+  reading (`CrashesNode`), which needs the boot programs as an argument and makes a reader check that no thread step is
+  misread as a crash; Perennial's relation already tells the two apart (`DistCrashStep.step`/`.crash`).
+- **Evidence.** Upamanyu's review (#50 7444775035); the two deviations from PHASE1 recorded in 7426923548 (the `boots`
+  argument, the `c' = c` clause) existed only for the crash reading.
+- **Change (before → after).** `structure Assumption` with `step : DistCfg → DistCfg → Prop` (on a thread step, a
+  `DistStep`) and `crash : state → state → Prop` (on a crash's local states); `DistCrashNstepsBelowWith A boots T` with
+  constructors `refl`, `step` (`DistStep c₁ κ c₂ → A.step c₁ c₂`) and `crash` (Perennial's crash rule, with
+  `A.crash σ σ'` one more hypothesis); `CrashesNode` and `EnvAssumption`'s crash half removed; the step part keeps the
+  extension-step reading under every reading (`TakesExtStep`) and the `c' = c` exemption (`ExtStepAssumption extA`);
+  `Fs.EnvAssumption SQ Q := ⟨Fs.extReading SQ, fun σ σ' => Q (extLocal fsExt σ.world) (extLocal fsExt σ'.world)⟩`. Every
+  statement covers at least the executions it covered (a crash's own reading was its `Crash σ σ'`; the old form also asked
+  `crashA` of a thread step that could be read as a crash, and of a crash under readings at other machines, which the new
+  form no longer asks); the theorems are no weaker.
+- **Decision.** Approved by Upamanyu (7444775035); on `robust-assume/2026-12-04`.
+
+## 2026-12-05: `NewPeerHandler_dist.spec` and the dist top-level statements lack the launch condition `godebugHttpmuxgo121 ≠ "1"` the peer mux needs (#85 S4; approved by Upamanyu, coordinator-E #85 7436961410)
+
+- **Spec.** The interim trusted `axiom etcd_dist.NewPeerHandler_dist.wp_proof`'s statement `NewPeerHandler_dist.spec`
+  (`Spec/.../examples/etcd/dist/NewPeerHandlerDist.lean`, its marked line, #85 S2); the specs between it and the top
+  level, `MainLogger.spec`, `MainDeploymentLogger.spec`, `MainDeployment.spec` (`Spec/.../etcd/dist/server/`); the top-level
+  statements `etcd_robust.spec`, `etcd_robust_nocrash.spec` (`etcd/dist`), and, since they run the same member boot
+  (`member_boot_dist`), `etcd_kv_safe_nocrash.spec` (`etcd/dist/kvremote`) and `k8s_robust_nocrash.spec` (`k8s/dist`).
+  No SpecPlan counterpart.
+- **Defect.** `NewPeerHandler_dist.spec` claims the peer handler for every run, but the mux's axioms and
+  `RaftHandler.spec` (which its proof `wp_proofG` applies) hold only when `GODEBUG` does not set `httpmuxgo121=1`
+  (under `1` net/http's `ServeMux` routes by Go 1.21's rules and redirects with `301`,
+  `notes/axiom-review/http-handlefunc.md`); S2 left the premise out (marked) because the dist line's callers could not
+  discharge it (#85 7430678351).
+- **Evidence.** `NewPeerHandler_dist.specG` (`Proof/.../dist/NewPeerHandlerDistProof.lean`) needed exactly this one
+  premise more; etcd/all's and k8s/all's statements already carry the line (`Hmux`, #85 7401319480).
+- **Change (before → after).** `NewPeerHandler_dist.spec`: `… dirHostsDistinct γn.dir → go!"http://" ++ pa ∈ γn.dir id →
+  {{…}}` → `… go!"http://" ++ pa ∈ γn.dir id → net.http.godebugHttpmuxgo121 ≠ go!"1" → {{…}}` (an axiom narrowed: one more
+  premise); `specG` becomes `NewPeerHandler_dist.spec` itself. `MainLogger.spec`, `MainDeploymentLogger.spec`,
+  `MainDeployment.spec`: `net.http.godebugHttpmuxgo121 ≠ go!"1" →` after `crypto.fips140.GodebugFips140Off →`. The four
+  statements: the binder `(Hmux : net.http.godebugHttpmuxgo121 ≠ go!"1")` after `Hfips`, described in their headers as
+  a condition on the machines' initial state (how they are launched). The proofs pass `Hmux` down (`EtcdBootNC`,
+  `EtcdBootNCAt`, `EtcdBootC`, `EtcdBootCAt`, `EtcdKvBootNC`, `K8sBootNC`, `K8sBootNCBad` (whose well-formed cluster boots its members) take it after `Hfips`; `member_boot_dist`,
+  `member_crash_boot`, `clusterStartDCC`, `etcdBootCOff_holds`, `kvMemberBoot`, `MainLogger.wp_runC` take it).
+- **Decision.** S4 approved by Upamanyu (#85 7436961410) for `etcd_robust`/`etcd_robust_nocrash` and the axiom; carried on
+  `robust-assume/2026-12-04` (one branch for both statement changes). `etcd_kv_safe_nocrash` and `k8s_robust_nocrash`
+  need the same line (their proofs reach `NewPeerHandler_dist` through `member_boot_dist`): asked on #50/#85 with the
+  diffs. `NewPeerHandler_dist.wp_proofG` stays unlinked (the lease route's `sorry`s).
+
 ## <date>: <spec> -- <one-line defect>
 ## 2026-12-05: `v3rpc.checkIntervals`, `txn.IsTxnSerializable`, `txn.rangeLimit` (and `executeRange`/`sortRangeResults` through them) -- their models describe the code before the fork's three kv fixes (#84 7445988085; fork-fixes lead)
 
@@ -8275,7 +8324,7 @@ coordinator, and those marked [user] for the user. `Sp/` = `LinuxFs/Spec/go_etcd
   reach `maxBytes` (ext4's `s_maxbytes`, `fsExt`'s file size bound) fails with `EFBIG`, which `NoIoErr` keeps
   (no success exists at that offset), and `walOpenWF` bounds only `o0 + |out| ≤ sz ≤ maxBytes`, not the
   pending bytes; `SaveSnapshot` adds a frame.
-- **Evidence.** `GooseLang/Ext/Fs/Premises.lean` (`NoIoErr`: a covered call succeeds when a success exists);
+- **Evidence.** `GooseLang/Ext/Fs/Premises.lean` (renamed 2026-12-05: `GooseLang/Ext/Fs/Assumptions.lean`) (`NoIoErr`: a covered call succeeds when a success exists);
   `examples/osfs/semantics/data_maxbytes.go`; the ledger's 2026-11-14 entries (the stream-end fact withdrawn).
 - **Change (made).** The no-error specs that write take a sealed handle with room, `walOpenWFR P Mr w dir k`
   (`HandleRoom.lean`: `o0 + |out| + |pend| + k ≤ maxBytes`; `walOpenWFR_wf`); `sync`'s internal no-error
@@ -9234,7 +9283,7 @@ One entry for the frozen, exported and hub texts S3c changes (Draft §10's table
 - **Spec.** `WalA`/`WalH` (`Proof/go_etcd_io/etcd/server/v3/storage/WalRecs.lean`), `WAL.cut.specNoErr`
   (`Spec/.../storage/wal/WAL__cutNoErr.lean`, premise `∀ st i, Sio.ino st i`).
 - **Defect.** `NoIoErr Sio` covers a path call (`open`, `rename`, `mkdir`, `unlink`, `rmdir`) only when
-  `Sio.path p ∧ PathFits p` (`IoCovers`, `Premises.lean`). `cut` makes three: the pipeline's `OpenFile(dir/<n>.tmp,
+  `Sio.path p ∧ PathFits p` (`IoCovers`, `Premises.lean` (renamed 2026-12-05: `Assumptions.lean`)). `cut` makes three: the pipeline's `OpenFile(dir/<n>.tmp,
   O_CREATE)` (`filePipeline.alloc`), `os.Rename(dir/<n>.tmp, dir/<seq>-<idx>.wal)` and `LockFile`'s
   `OpenFile(dir/<seq>-<idx>.wal, O_WRONLY)`; the low-level no-error lemmas take it (`wp_osOpenCreateSNE`,
   `wp_osOpenFileSNE`: `Sio.path (child d b)`; `wp_osRenameFileSNE`: `∀ p, Sio.path p`). `WalA.cov` (`walCov Sio`)
@@ -9906,7 +9955,7 @@ One entry for the frozen, exported and hub texts S3c changes (Draft §10's table
   directory of files, and the tester bridges the rest with the premise `BootFoNmTmp` on every crashed tree, which
   no premise on the initial state can discharge.
 - **Evidence.** `TrustedCode/os.lean` (`RemoveAll.impl`, `model.removeAllFrom`, `model.stat`) and `NoIoErr`/`PathErrno`
-  (`GooseLang/Ext/Fs/Premises.lean`): with `dir.tmp` and its parent covered and fitting, every `nil` exit of
+  (`GooseLang/Ext/Fs/Premises.lean` (renamed 2026-12-05: `GooseLang/Ext/Fs/Assumptions.lean`)): with `dir.tmp` and its parent covered and fitting, every `nil` exit of
   `RemoveAll(dir.tmp)` is an `unlink`/`rmdir` of `dir.tmp` answering 0 or `ENOENT`, the parent's `open`
   answering `ENOENT`, or a read of `dir.tmp` answering `ENOENT`, each only with `dir.tmp` gone; `Stat` of an
   existing covered path succeeds. Notes: `notes/wal-units/tester.md`, handoffs of sessions 5 and 6.
@@ -16611,7 +16660,7 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   `filepath.Join(sd, name)` of a name `ReadDir` returns is specified only when the joined length fits, and nothing
   bounds `name`.
 - **Evidence.** `filepath.Join.spec` (`Spec/path/filepath/Join.lean`: `(es.map length).sum + es.length ≤
-  strings.joinMax`); the file extension does not bound a name's length (`GooseLang/Ext/Fs/Premises.lean`, `PathFits`'s
+  strings.joinMax`); the file extension does not bound a name's length (`GooseLang/Ext/Fs/Premises.lean` (renamed 2026-12-05: `GooseLang/Ext/Fs/Assumptions.lean`), `PathFits`'s
   note: a longer path is given the outcomes of a short one). The names `ReadDir` returns outside the claim are
   `snapDirNames` (`db`, `<16 hex>.snap.db`), short; the claim's are its current entries (`ReadDir`'s post).
 - **Change.** `snapDirOwnAt` gains, beside the no-directory fact and in the same form (at the claim's committed bound

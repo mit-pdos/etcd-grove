@@ -7,7 +7,7 @@ success arms over a semantics with no I/O error on the covered files (`FsStepSat
 module
 
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.WAL__encodeState
-public import GooseLang.Ext.Fs.Premises
+public import GooseLang.Ext.Fs.Assumptions
 public import GooseLang.Ext.Fs.FilteredSem
 
 @[expose] public section

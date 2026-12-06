@@ -230,7 +230,7 @@
 - **Branch** `wal-link` in `/shared/etcd-grove-wallink`, head a50580df93 (+ handoff commit); pin f551a1b46,
   `--packages=/shared/tmp/manifest-f55.json` (`.lake/package-overrides.json` its copy). Last green full build
   `20261119-080329-2994864` (b5ba70baa2); since then only lean-checks (NoIoErr, NoIoErrSpecs: 0 errors).
-- **Done (a50580df93):** item 3 narrowed: `PathErrno` (`Premises.lean`; ENOENT/EISDIR/ENOTEMPTY, asked only
+- **Done (a50580df93):** item 3 narrowed: `PathErrno` (`Premises.lean` (renamed 2026-12-05: `Assumptions.lean`); ENOENT/EISDIR/ENOTEMPTY, asked only
   when no errno-0 outcome exists), `noIoErr_good`/`noIoErr_keeps` (`NoIoErr.lean`), `noIoErr_pathErrno`
   (`NoIoErrSpecs.lean`); Go example `NoIoErrPathErrno` + `TestNoIoErrPathErrno` (passes here, not on C), doc.go;
   C's environment: no LSM denies a lock (`Impl.lean`, `env_config.go`); F1/F2 rows in `notes/audit.md`; F2 a known
@@ -255,7 +255,7 @@
 - **Done:** 7934a6240e Hm1 (A) reverted (CloneConfState conjunct, callers' .2.1, its Go test; RaftNoAx copies
   stay regenerated); 3778c95957 `NoIoErr` (a): `IoCovers` + `Flock`/`OfdLock`/`DirReadNext`, `ErrnoZero
   "DirReadNext"` keeps `ENOENT`, `noIoErr_keeps` extended (lean-check 0 errors), Go example + measurement
-  `premise_no_io_err_test.go` (passes here, not C); d9fd3d9ae6 noioerr.md session 4 (item 3 needed by Create).
+  `premise_no_io_err_test.go` (renamed 2026-12-05: `assumption_no_io_err_test.go`) (passes here, not C); d9fd3d9ae6 noioerr.md session 4 (item 3 needed by Create).
 - **Attack** (noioerr.md, "The independent attack on (a)"): F1 refutation (lock outlives close under a live
   mmap; pre-existing in `Impl.lean`, (a) makes any error excluded); F2 premise false of real runs (RemoveAll
   chunking vs `Unlink` coverage; pre-existing). No proof uses (a).

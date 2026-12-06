@@ -10,6 +10,7 @@ module
 
 public import Spec.github_com.mit_pdos.etcd_grove.examples.mvccfull.TopLevelRobustness
 public import Proof.github_com.mit_pdos.etcd_grove.examples.mvccfull.Results
+public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.EnvTransfer
 
 @[expose] public section
 
@@ -38,6 +39,7 @@ variable [go_gctx : GoGlobalContext]
 (`Spec/github_com/mit_pdos/etcd_grove/examples/mvccfull/TopLevelRobustness.lean`). -/
 theorem mvccfull_robust : mvccfull_robust.spec := by
   intro lctx sem package_sem srv_sem r σ g Hfs HEnv Hbinlog j0 Hr hfips
+  refine etcdFsExts_robust ?_
   exact
     Robustness.Robust.of_single_below fun hf n κs t2 σ2 hn Hsteps =>
       (mvccfull_adequate_below

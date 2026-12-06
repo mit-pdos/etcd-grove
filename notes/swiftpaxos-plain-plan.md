@@ -331,7 +331,7 @@ machine, as each command's did.)
 | `Proof/.../swiftnet/BootCmdsLinked.lean` (586), `Mains.lean` (425), `cmd/<n>/{Base,Init,PkgTable}.lean` (39 generated files) | gone: one boot of swiftnet's program (`BootLinked.lean`, 418 today, adapted to four entry points: `wp_orchProg`, `wp_clientProg`, `wp_masterProg`, `wp_replicaProg`, and the `_bad` ones) |
 | `Code`/`GeneratedProof` `.../swiftnet/cmd/*` (goose's, 26 files) | gone with the regeneration |
 | `Proof/.../swiftnet/Addrs.lean` (kitgen's: `swAddrs`, `replicaAddrs`, `confAddrs`, …, 91 lines of literals) | gone: the address lists become functions of `d` (`Deployment.addrs`, `replicaAddrs d`, `rpcAddrs d`, …) in a defs module `Deployment.lean`, and the proofs take them from a class (vr's `VsrWire.Cfg`: here `SwCfg` with `cfgD : Deployment`, `cfgWF : d.WF`) |
-| `TopLevelWitness.lean` (`premise_sat%` of `DistDeploy swAddrs`) | kept, trivial (no premise), as vr's |
+| `TopLevelWitness.lean` (`premise_sat%` (renamed 2026-12-05: `assumption_sat%`) of `DistDeploy swAddrs`) | kept, trivial (no premise), as vr's |
 | `Bridge.lean` (`robust_of_distProtoLisRBTT_sha`) | kept (swiftpaxos's own bridge over `netShaExts`), called at `d.addrs` and the wildcard listeners `rpcLis d`/`replicaLis d`, or at no address for a malformed `d` |
 | `KitDeps.lean`, `KitLike.lean`, `KitModel.lean` | renamed by content (`DriverDeps`, `ClientLike`, `Model…`); "the kit" in docstrings becomes "the driver" |
 | `InitFirst.lean` (swiftnet's copy of the first-run lemma) | gone: `Proof/runtime/PkgInitFirst.lean` (main tree, `EtcdGrove.wp_package_init_first`; vr's) |

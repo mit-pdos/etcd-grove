@@ -21,6 +21,7 @@ module
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.putgetk.TopLevelRobustness
 public import Net.Statement.DistBridgeExts
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RevokeLevels
+public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.EnvTransfer
 
 @[expose] public section
 
@@ -82,6 +83,7 @@ theorem system_fsInit [GoGlobalContext] [GoSemanticsFunctions] {peers clients : 
 theorem putgetK_safe_of_boot (HS : PutgetKBoot) : putgetK_safe.spec := by
   intro _ _ _ _ peers clients ps ctxs boot Hbl Hbuq Hrf Hdbo Hbgo σs σc g Hm Hc
     Hd HEnv Hbinlog Hfips
+  refine etcdNetExts_robust ?_
   refine Net.robust_of_distBootIL (GF := putgetGF) (addrs peers clients) (system peers clients σs σc) g
     (2 ^ 28) (2 ^ 28 - 1) srvLevelK (by unfold srvLevelK srvRevokeK; omega) ?_
     (fun hlo hb => HS peers clients ps ctxs boot Hbl Hbuq Hrf Hdbo Hbgo σs σc Hm Hc Hfips

@@ -2421,7 +2421,7 @@ branch, not queued.
 - A (`crash/EtcdBootCOff.lean`): hypothesis `hQ` dropped; P6 gets `(fun _ _ h => h.2)` (W1) and `(fun _ _ h => h.1)`
   (bbolt's `hA1`). A is no longer vacuous through `hQ`; its open hypotheses: `hB4`, `hNS`, `hServe` (+ `hCrashC`,
   proved on lean).
-- Semantics example `examples/osfs/semantics/premise_w1_one_moment.go` (+ `doc.go` row): the 2026-12-03 decision;
+- Semantics example `examples/osfs/semantics/premise_w1_one_moment.go` (renamed 2026-12-05: `examples/osfs/semantics/assumption_w1_one_moment.go`) (+ `doc.go` row): the 2026-12-03 decision;
   review `notes/axiom-review/w1-etcdfssem.md` § "2026-12-03". Docstrings updated: `NetExtsCrash`, `BootSkel`,
   `MemberBoot`, `BackendImage`, `CrashLaws`.
 - **Not applied (asks Frans):** `etcd_robust.spec`'s docstring (`Spec/.../etcd/dist/TopLevelRobustness.lean`
@@ -2437,7 +2437,7 @@ START HERE. lean `abe9f7d187` (Perennial pin `a8bbc4845`, a fast-forward of `3d7
 `strings.Builder.writeSpec`) merged into the branch at `3319ed83df`. Env: `/shared/tmp/infa8bb-README.md`
 (`--packages=/shared/tmp/manifest-a8bb.json`, `PERENNIAL_DIR=/shared/perennial-a8bbc4845`). No conflicts but the
 STATUS/history drivers (history rebuilt as lean's text whole plus our lines: a diff against lean only adds lines).
-No Lean fix needed. The approved trusted change (`etcdCQ`'s W1 in `FsExts.lean`, `premise_w1_one_moment.go`/`doc.go`,
+No Lean fix needed. The approved trusted change (`etcdCQ`'s W1 in `FsExts.lean`, `premise_w1_one_moment.go` (renamed 2026-12-05: `assumption_w1_one_moment.go`)/`doc.go`,
 `etcd_robust.spec`'s docstring) is byte-identical to `3319ed83df`. Verified: `etc/goose.py --check`,
 `etc/gen-init.py --check`, every `etc/gen-link.py` mode and the btree link equal; full build 20261203-131501-2759898
 green (66017 jobs); `etc/tcb-report.py --check`, `etc/tier-check.py --check`; `etc/gates.sh` (see the commit /

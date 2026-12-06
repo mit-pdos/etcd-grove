@@ -23,7 +23,7 @@ import (
 // go and then succeeds, which the model has as a later success.
 //
 // Lean: Impl.lean: LockStep (the failure arm: no condition on EAGAIN), the
-// header's "Locks", IsFsStep "Close"'s comment. Premises.lean: IoCovers covers
+// header's "Locks", IsFsStep "Close"'s comment. Assumptions.lean: IoCovers covers
 // an OFD lock call only when it is blocking (F_OFD_SETLKW), so NoIoErr promises
 // success only to those; flock is NoMapLockErr's (MapLockOk "Flock": success
 // for a blocking request, EAGAIN allowed for a non-blocking one; 2026-11-20).

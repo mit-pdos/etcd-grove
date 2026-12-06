@@ -1,5 +1,5 @@
 /-
-**Paths that fit** (`PathFits`, `Premises.lean`): the window property of a directory (`WinOk`: every
+**Paths that fit** (`PathFits`, `Assumptions.lean`): the window property of a directory (`WinOk`: every
 256-byte infix holds a `/`) and the facts that build it up, a component at a time, so that a client
 proves `PathFits` of `d/b` from a bound on `d` and `b` (`pathFits_child`), and of a literal prefix by
 its length (`winOk_short`). `DirFits d`: `d`'s window property, with room for a 255-byte component
@@ -7,7 +7,7 @@ and more below it (`d.length < 3800`). Untrusted.
 -/
 module
 
-public import GooseLang.Ext.Fs.Premises
+public import GooseLang.Ext.Fs.Assumptions
 public import GooseLang.Ext.Fs.TreeLemmas
 
 @[expose] public section

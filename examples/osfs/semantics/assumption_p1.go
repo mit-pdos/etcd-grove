@@ -18,7 +18,7 @@ import (
 // Lean: Proof/github_com/mit_pdos/etcd_grove/examples/osfs/bboltfs/BootP1.lean:
 // P1, BootCrashSafety; P1Sat.lean: p1_crash_exists (a crash satisfying it always
 // exists), p1_untouched (a file no change touched never makes it fail); valAt
-// (Premises.lean).
+// (Assumptions.lean).
 //
 // Allowed under the premise: after the crash below, the slot holds the old meta
 // (valid), the new meta (valid), or any mix of the two that fails validate.
