@@ -163,6 +163,18 @@ theorem dumpA_of_keys (D : Data) (ks : List GoString) (g : GoString → BktData)
   rw [dumpA_eq, ← map_keys_sorted D ks g hmem hnd hs hg, List.map_map]
   rfl
 
+/-! ## Results -/
+
+theorem resA_eq_iff (ra rb : ResA) : ra = rb ↔ ra.code = rb.code ∧ ra.found = rb.found ∧
+    ra.val = rb.val ∧ ra.pairs = rb.pairs ∧ ra.dump = rb.dump := by
+  constructor
+  · rintro rfl; exact ⟨rfl, rfl, rfl, rfl, rfl⟩
+  · obtain ⟨_, _, _, _, _⟩ := ra
+    obtain ⟨_, _, _, _, _⟩ := rb
+    rintro ⟨h1, h2, h3, h4, h5⟩
+    simp only at h1 h2 h3 h4 h5
+    subst h1 h2 h3 h4 h5; rfl
+
 /-! ## Maps -/
 
 /-- A map included in another of the same size is equal to it. -/
@@ -214,6 +226,43 @@ theorem map_entOf_inj [GooseExts] : ∀ {pa pb : List EPair}, pa.map entOf = pb.
 
 theorem w64_eq_of_nat (x y : w64) (hx : 0 ≤ sint.Z x) (hy : 0 ≤ sint.Z y)
     (h : sint.nat x = sint.nat y) : x = y := by word
+
+theorem set_self_of_get {α : Type} (l : List α) (i : Nat) (v : α) (h : l[i]? = some v) :
+    l.set i v = l := by
+  apply List.ext_getElem?; intro j
+  rw [List.getElem?_set]
+  by_cases hij : i = j
+  · subst hij
+    have hi : i < l.length := (List.getElem?_eq_some_iff.1 h).1
+    simp only [hi, ↓reduceIte, List.getElem?_eq_getElem hi, Option.some.injEq]
+    rw [List.getElem?_eq_getElem hi] at h; exact (Option.some.inj h).symm
+  · simp [hij]
+
+section acc
+open Iris Iris.BI
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+variable [package_sem : github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.Assumptions]
+
+/-- A `Bkt`'s `Name` field, through its points-to. -/
+theorem bktName_acc (l : Loc) (v : EBkt) (dq : DFrac) :
+    (l ↦{dq} v : IProp GF) ⊢
+      l.[github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.Bkt, go!"Name"] ↦{dq} v.Name' ∗
+      (l.[github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.Bkt, go!"Name"] ↦{dq} v.Name' -∗
+        l ↦{dq} v) :=
+  AccessStrict.access_strict
+
+/-- A `Bkt`'s `Pairs` field, through its points-to. -/
+theorem bktPairs_acc (l : Loc) (v : EBkt) (dq : DFrac) :
+    (l ↦{dq} v : IProp GF) ⊢
+      l.[github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.Bkt, go!"Pairs"] ↦{dq} v.Pairs' ∗
+      (l.[github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.Bkt, go!"Pairs"] ↦{dq} v.Pairs' -∗
+        l ↦{dq} v) :=
+  AccessStrict.access_strict
+
+end acc
 
 /-! ## Insertion sort -/
 
