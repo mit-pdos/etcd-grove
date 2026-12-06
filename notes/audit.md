@@ -914,3 +914,9 @@ must be revisited if `Defragment` is ever served under `Serve_dist`. Also in `no
 | axiom | verdict | reason |
 |---|---|---|
 | `GooseLang/Ext/Fs/Impl.lean`'s `IsFsStep` `"Open"` with `O_CREAT\|O_EXCL` (`O_EXCL`, `OpenExclOk`; success only where the path does not resolve at the step; an existing file or directory fails with no effect; `O_EXCL` without `O_CREAT`, or with `O_TRUNC`, stuck) | **survives** (2026-12-06, fresh non-author review) | matches Linux on C (the last component checked and created under the parent's lock: races measured, one winner); failures more permissive than Linux (create-then-fail allowed, `EEXIST` not pinned); `NoIoErr`'s `IoCovers` excludes no real outcome; caveats not specific to `O_EXCL`: no symlinks (environment assumption), `perm` ignored |
+
+### The file model ignores `perm`: a program can falsify `NoIoErr`'s permissions clause (2026-12-06, #88 W3e; review `notes/axiom-review/fs-open-excl.md`, caveat 2; coordinator-E #88 7460073313, 7460198442)
+
+| axiom | verdict | reason |
+|---|---|---|
+| `NoIoErr`'s permissions clause (`GooseLang/Ext/Fs/Assumptions.lean`; `examples/osfs/semantics/env_config.go`), with the os model's `OpenFile`/`Mkdir` ignoring `perm` (`models/os/model.go`, `models/syscall/model.go`, `TrustedCode/os.lean`'s `fsOpen`) | **vacuity gap** (found 2026-12-06; not specific to `O_EXCL`) | a non-root program creating a file whose `perm` lacks owner `rw` (a directory lacking owner `rwx`), or running under a umask with owner bits, gets a later `EACCES` the clause excludes: a theorem under `NoIoErr` then says nothing of that run. Configuration C does not say "runs as root" (all measurements ran as root). Sweep: no verified program does it (`/shared/tmp/zeldovich-coordinator/issue88w/h45/SWEEP.md`). Fix decided: the os model gets stuck on such creates and mkdirs (branch `i88w-perm`, its own review); C's environment states `umask & 0o700 = 0` (environment text, with R2, for Upamanyu and Frans). |
