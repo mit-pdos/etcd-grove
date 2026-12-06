@@ -27,8 +27,9 @@ on an error and with no crash story. Now the file is named once per generation (
 `boltState` is the client's across opens, and an error gives the closed token back. Relaxed: `nil`
 options (`DefaultOptions`), a custom `OpenFile` (etcd's defrag, the old round-6 margin), `NoSync`
 (a mode). Kept (D13, scope restrictions of the model): read-write, default page size, `Mlock` off,
-`MmapFlags` `0`/`MAP_POPULATE`, a pointer-typed logger; the bounds `2 ^ 29` threads and `2 ^ 62`
-receipts (owner's bounds, `notes/bounds-plan.md`).
+`MmapFlags` `0`/`MAP_POPULATE`, a pointer-typed logger; the bounds `2 ^ 30 - 1` threads and a
+receipt bound of at most `2 ^ 63` (owner's bounds, `notes/bounds-plan.md`; until B10, #88, ledger
+2026-12-06, `2 ^ 29` threads and `2 ^ 62` receipts).
 
 **Changes (verify-round, A11 F4).** The custom `OpenFile`'s contract is one-shot (`openFileOk`
 was persistent, which etcd's defrag closure, returning the one file it created, cannot meet), and
@@ -107,7 +108,7 @@ options say, or an error and the file still closed (and, with a custom `OpenFile
 back). With `NoSync` off, the file is synced before anything is committed: the client's sync
 update fires with the outcome (a failure is an error). The options are read and given back. -/
 def Open.spec : Prop :=
-  ∀ [HasExt osFsExt] [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 62)]
+  ∀ [HasExt osFsExt] [ThreadBoundLe GF (2 ^ 30 - 1)] [ReceiptBoundLe GF (2 ^ 63)]
     (γ : BoltName) (mode : w32) (opts : Loc) (dq : DFrac) (o : OptsM) (R : IProp GF)
     (Sf : Bool → Bool → Bool → Bool → IProp GF) (Ss : Bool → IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt ∗ osInv ∗ boltFile γ ∗ boltClosed γ ∗

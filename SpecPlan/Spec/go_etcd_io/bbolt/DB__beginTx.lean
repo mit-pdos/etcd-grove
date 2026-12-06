@@ -31,9 +31,9 @@ variable [package_sem : go_etcd_io.bbolt.Assumptions]
 /-- (internal) as `DB.Begin.spec` (read). -/
 def DB.beginTx.spec : Prop :=
   ∀ [HasExt osFsExt] (db : Loc) (γ : BoltName) (ns : Bool) (Q : BoltSt → IProp GF),
-  {{ isBolt (GF := GF) db γ ns ∗ threadTok ∗ AU <{ ∃∃ (q : Qp) (σ : BoltSt), boltState γ q σ }> @ ⊤ \ ↑γ.ns, ∅ <{ boltState γ q σ, COMM Q σ }> }}
+  {{ isBolt (GF := GF) db γ ns ∗ levelTok γ.lvl ∗ AU <{ ∃∃ (q : Qp) (σ : BoltSt), boltState γ q σ }> @ ⊤ \ ↑γ.ns, ∅ <{ boltState γ q σ, COMM Q σ }> }}
     (App (Val (db @!! go.GoType.PointerType DB.ty @!! go!"beginTx")) (Val #()))
-  {{ (tx : Loc) (err : GoInterface), RET (PairV #tx #err); (⌜err = GoInterface.nil⌝ ∗ txDB tx db ∗ txLive tx 1 ∗ ∃ σ : BoltSt, boltTx tx γ 1 (TxView.ro σ.data false ns) ∗ Q σ) ∨ (⌜err ≠ GoInterface.nil⌝ ∗ threadTok ∗ AU <{ ∃∃ (q : Qp) (σ : BoltSt), boltState γ q σ }> @ ⊤ \ ↑γ.ns, ∅ <{ boltState γ q σ, COMM Q σ }>) }}
+  {{ (tx : Loc) (err : GoInterface), RET (PairV #tx #err); (⌜err = GoInterface.nil⌝ ∗ txDB tx db ∗ txLive tx 1 ∗ ∃ σ : BoltSt, boltTx tx γ 1 (TxView.ro σ.data false ns) ∗ Q σ) ∨ (⌜err ≠ GoInterface.nil⌝ ∗ levelTok γ.lvl ∗ AU <{ ∃∃ (q : Qp) (σ : BoltSt), boltState γ q σ }> @ ⊤ \ ↑γ.ns, ∅ <{ boltState γ q σ, COMM Q σ }>) }}
 
 end spec
 

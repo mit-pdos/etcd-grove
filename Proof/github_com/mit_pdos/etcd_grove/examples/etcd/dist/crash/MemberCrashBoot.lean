@@ -275,7 +275,15 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
       have Hlm : (c.view false).kv.lm = .none := Hcok.2.2.2.2.2.2.2.2.1
       wp_start_folded as ⟨#Hzlg, Htok, #Hcfg, HRg⟩
       iunfold Rg at HRg
-      icases HRg with ⟨#Hdf, Hcf', Hslot', Htkb, Hlc4⟩
+      icases HRg with ⟨#Hdf, #Hcf', Hslot', Htkb, Hlc4⟩
+      -- (FIT (A) step 2) the cluster's workload pin, out of its facts
+      ihave #HpinV : kvWlIs (GF := etcdDistGF) (c.view false).kv none $$ []
+      · rw [show (c.view false).kv = (memberClD c d boot).γk from rfl, ← kvWlIsM_false]
+        iunfold memberCrash.memberClusterFacts at Hcf'
+        iapply (etcdstart.clusterFacts_pin (memberClD c d boot).γ (memberClD c d boot).γk
+          (memberClD c d boot).issued (memberClD c d boot).cnt (memberClD c d boot).wn (memberClD c d boot).fs
+          (memberClD c d boot).gen false)
+        iexact Hcf'
       iunfold memberDistFacts at Hdf
       icases Hdf with ⟨#Hpaf, #Hat, #Hnbg⟩
       -- (#84 S4) the member's network names (`memberNet` at the cluster's stream registry `c.net`; `srvNet` reads no
@@ -292,8 +300,8 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
       have hServeC : ∀ γl : GName, True → server.MainLogger.serveStepC (GF := etcdDistGF) (hG := hG) true γl lg m
           (memberIdD d i) .none (c.view false) := by
         intro γl _ s ρ' E₀' γn' Hcg'
-        wp_start_folded as ⟨#Hz, Hup, #Ha⟩
-        wp_apply ((hServe ⟨fl, lctx, nh, gs, th, cr⟩) s m.client ρ' E₀' lg γn' (memberIdD d i) (c.view false) γl
+        wp_start_folded as ⟨#Hz, Hup, #Hpin, #Ha⟩
+        wp_apply ((hServe ⟨fl, lctx, nh, gs, th, cr⟩) s m.client ρ' E₀' lg γn' (memberIdD d i) (c.view false) none γl
             true (fun h => False.elim (h.elim (fun h' => Bool.false_ne_true h') (fun h' => h' Hlm)))
             (fun h => absurd h Bool.false_ne_true)) $$ [Hup] as %serr -
         · isplitr
@@ -304,12 +312,14 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
           · simp only [ClusterNames.view, Bool.false_eq_true, ↓reduceIte]
             rw [show c.γk.lm = .none from Hlm]
             iexact Hup
-          iexact Ha
+          isplitr
+          · iapply kvWlIsM_none; iexact Hpin
+          rw [← etcdAddrAt_eq_W]; iexact Ha
         iapply HΦ; itrivial
       -- P4's remaining goal (P4-18): the `NewServer` step at `K = true`, `γl`, from the lessor half and slot and
       -- the generation slot (P4-15 (b): open the slot, `hboot`, the keep slot by arm, `hNS`, close at booted)
       ihave HNS : server.MainLogger.nsStepC (GF := etcdDistGF) (hG := hG) true (fun _ => True) cv lg
-          (d.members.map peerOf) γn (memberIdD d i) .none (c.view false) $$ [Hcf' Hslot' Htkb Hlc4]
+          (d.members.map peerOf) γn (memberIdD d i) .none (c.view false) $$ [Hslot' Htkb Hlc4]
       · -- (P4-21) P4-15 (b): at `NewServer`'s step, with `notCrashed`, open the generation slot; the booted arm is
         -- excluded by the run's token `γb`, the crashed arm by `notCrashed`; the unbooted arm's later stripped by
         -- a credit, then P3's boot `hboot` at `⊤ \ memberGenN`

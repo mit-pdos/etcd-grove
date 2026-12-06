@@ -65,7 +65,7 @@ updates are `⊤ \ ↑γ.ns`).
 * **`isBolt db γ ns`** (persistent): `db` is an open (or closed by a `Close`, after which `Begin`
   fails) `*DB` of `γ`'s file, opened with `NoSync = ns`. It carries bbolt's package initialization
   and its invariants (the locks, the mapping, the freelist, the readers' pool of `mmaplock` reader
-  slots lent for a `threadTok`, one spare kept for the writer's `freepages`, the commit counter
+  slots lent for a `levelTok γ.lvl`, one spare kept for the writer's `freepages`, the commit counter
   backed by time receipts). It owns `DB`'s exported fields (`StrictMode`, `NoSync`, `MaxSize`,
   `AllocSize`, ...): a client must not write them after `Open` (no client holds their
   points-to; etcd writes none).
@@ -76,7 +76,7 @@ updates are `⊤ \ ↑γ.ns`).
   nothing).
 * **`boltTx tx γ q T`** (fractional): `tx` is a live transaction of `γ` with the view `T`
   (`TxView`). A read transaction's whole holds the reader slot its `Begin` took for the caller's
-  `threadTok`; a write transaction holds `rwlock`. Read operations take any fraction; a write
+  `levelTok γ.lvl`; a write transaction holds `rwlock`. Read operations take any fraction; a write
   transaction's operations that change it, or its node cache, take all of it. It owns `Tx`'s
   exported field `WriteFlag` (at `0`).
 * **`txDone tx`** (persistent): `tx` was committed or rolled back (its statistics can be read).
@@ -234,6 +234,11 @@ opaque BoltName.ns : BoltName → Namespace
 
 /-- The path of `γ`'s file. -/
 opaque BoltName.path : BoltName → GoString
+
+/-- The level of `γ`'s readers' tokens (B10, #88, ledger 2026-12-06): a read transaction lends
+`levelTok γ.lvl` (the client's choice), so that a goroutine can hold read transactions of databases
+at different levels, and other levels' tokens, at once. -/
+opaque BoltName.lvl : BoltName → Nat
 
 /-! ## Resources -/
 
@@ -431,7 +436,7 @@ def curAt [HasExt osFsExt] [hG : HeapGS HasLC.hasLC GF] (tx : Loc) (γ : BoltNam
   | none => iprop(⌜k = slice.nil ∧ v = slice.nil⌝)
 
 /-- What pays for `statlock`'s reader slot in `DB.Stats` (the old `statSlot`, D2): the caller's
-`threadTok` (`none`), or the whole of a transaction (`some (tx, T)`): a read transaction's reader
+`levelTok γ.lvl` (`none`; until B10 a `threadTok`), or the whole of a transaction (`some (tx, T)`): a read transaction's reader
 slot covers `statlock` too (the reader pool lends a pair per token); a write transaction's holder
 holds `rwlock`, so it is the only writer, and `isBolt` keeps one spare `statlock` reader slot for
 it (as one spare `mmaplock` slot for its `freepages`; verify-round A11-completeness F4: the
@@ -439,7 +444,7 @@ backend's `begin(true)` calls `db.Stats()` holding only its write transaction,
 `backend.go:1086-1098`). -/
 def statSlot [HasExt osFsExt] [hG : HeapGS HasLC.hasLC GF] (γ : BoltName) :
     Option (Loc × TxView) → IProp GF
-  | none => threadTok
+  | none => levelTok γ.lvl
   | some (tx, T) => boltTx tx γ 1 T
 
 /-- **An update, crash-aware or not** (the realization's `ncAU`, ledger 2026-12-03): with `nc = false`

@@ -145,6 +145,28 @@ theorem txn.Commit.wp_members (wp_retry_Txn : retryKVClient.Txn.spec (GF := GF) 
       (attemptPre_md conn om (kvTxnSpec ms) _ _)))
   iframe Hk Hu
 
+/-- `txn.Commit.wp_members` within the workload `wl` (FIT (A) step 2, #81): the members' bounded spec
+(`kvTxnSpecWl`, `kvRegsW_rpcTxn`, `txnSpecW_of`). -/
+theorem txn.Commit.wp_membersW (wp_retry_Txn : retryKVClient.Txn.spec (GF := GF) (hG := hG))
+    (wp_ContextError : ContextError.spec (GF := GF) (hG := hG)) :
+    txn.Commit.specMW (GF := GF) (hG := hG) := by
+  intro tp ms wl ci cd b c F Q
+  iintro %Φ ⟨#Pc, Hlt, Hobj, #Hregs, %Hp, #Hk, Hu, %Hsz⟩ HΦ
+  icases txnObjAt_kv tp (ms.map SrvAt.addr) ci cd b $$ Hobj with ⟨%api, %conn, #Hkv, #Hkc, Hobj⟩
+  icases txnObjAt_outMD tp (ms.map SrvAt.addr) ci cd b $$ Hobj with ⟨Hobj, %om, #Hom⟩
+  iapply (txn.Commit.wp_generic wp_retry_Txn wp_ContextError tp api conn (ms.map SrvAt.addr) ci om cd b
+    (GrpcSpec.md (kvTxnSpecWl ms wl)) (txnAns ms c F (txnWireOf b.model) Q)) $$ [Hlt Hobj Hu] HΦ
+  iframe #
+  iframe Hlt Hobj
+  isplitl []
+  · iapply (isGrpcRpcs_md _ _ _).1; iapply (kvRegsW_rpcTxn wl ms) $$ Hregs
+  isplitl [Hu]; rotate_left
+  · ipureintro; exact ⟨Hsz, txnModelDepth_wire_plain_limit _ Hp.1⟩
+  iapply (txnReqPre_wand tp (ms.map SrvAt.addr) (knownAt ms c F) _ _
+    ((txnSpecW_of ms wl c F (txnWireOf b.model) Q (txnWireOf_plain _ Hp.1) Hp.2.1 Hp.2.2).trans
+      (attemptPre_md conn om (kvTxnSpecWl ms wl) _ _)))
+  iframe Hk Hu
+
 /-- `t.Commit()` on a builder over a `*kv` of etcd's KV `γ` (D44; stage A, 2026-11-27):
 `txn.Commit.wp_generic` at the view spec the `*kv`'s endpoints register (`isKv`,
 `kvRegsV_rpcTxn`; the builder's connection the `*kv`'s, `txnObjAt_conn`), met by the caller's update
@@ -152,25 +174,26 @@ at `γ` (`txnPre_V`); the reply facts are the spec's (`txnStOk`). -/
 theorem txn.Commit.wp_proof (wp_retry_Txn : retryKVClient.Txn.spec (GF := GF) (hG := hG))
     (wp_ContextError : ContextError.spec (GF := GF) (hG := hG)) :
     txn.Commit.spec (GF := GF) (hG := hG) := by
-  intro tp addr api γ dup ci cd b Q
+  intro tp addr api γ wl dup ci cd b Q
   iintro %Φ ⟨#Pc, Hlt, Hobj, #Hkt, #Hkv, %Hp, Hu, %Hsz⟩ HΦ
+  ihave ⟨Hu, %Hw⟩ := txnAu_W dup γ wl (txnWireOf b.model) Q $$ Hu
   ihave Hu := txnAu_upd dup γ (txnWireOf b.model) Q $$ Hu
-  iunfold isKv at Hkv
+  iunfold isKvW at Hkv
   icases Hkv with ⟨%addrs, #Hko, #Hregs, #Hnr⟩
   ihave Hobj := txnObjAt_conn tp api addr addrs ci cd b $$ [Hobj]
   · iframe Hobj; iframe #
   icases txnObjAt_kv tp addrs ci cd b $$ Hobj with ⟨%api', %conn, #Hkv', #Hkc, Hobj⟩
   icases txnObjAt_outMD tp addrs ci cd b $$ Hobj with ⟨Hobj, %om, #Hom⟩
   iapply (txn.Commit.wp_generic wp_retry_Txn wp_ContextError tp api' conn addrs ci om cd b
-    (etcdTxnSpecV γ) (txnStOk γ (txnWireOf b.model) Q)) $$ [Hlt Hobj Hu]
+    (etcdTxnSpecVW γ wl) (txnStOk γ (txnWireOf b.model) Q)) $$ [Hlt Hobj Hu]
   · iframe #
     iframe Hlt Hobj
     isplitl []
-    · iapply (kvRegsV_rpcTxn addrs γ) $$ Hregs
+    · iapply (kvRegsVW_rpcTxn addrs γ wl) $$ Hregs
     isplitl [Hu]; rotate_left
     · ipureintro; exact ⟨Hsz, txnModelDepth_wire_plain_limit _ Hp.1⟩
     iapply (txnReqPre_of_upd tp addrs dup _ _
-      (txnPre_V conn om γ (txnWireOf b.model) Q (txnWireOf_plain _ Hp.1) Hp.2))
+      (txnPre_VW conn om γ wl (txnWireOf b.model) Q (txnWireOf_plain _ Hp.1) Hp.2 Hw))
     isplitl []
     · iexact Hnr
     · iexact Hu

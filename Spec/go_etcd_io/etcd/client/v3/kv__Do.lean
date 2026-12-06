@@ -27,13 +27,13 @@ is one) with the caller's persistent atomic read of `γ`'s state or, `Q` trivial
 no lease or a delete (any range end since N1b-4, `WithFromKey`'s included), with the caller's atomic update of `γ`'s state by it (`kvOpStep`), persistent if the
 client's writes may be delivered more than once (`□?dup`), all of the request the server reads (`rangeWireOf o`, `putWireOf o`, `deleteWireOf o`); a transaction
 (`OpTxn`, `Op.toTxnRequest`) is not specified here (`kv.Txn`'s builder sends one:
-`txn.Commit`). -/
-def doRunOk (γ : KVNames) (dup : Bool) (o : OpFull) (Q : KVState → IProp GF) : IProp GF :=
+`txn.Commit`). (FIT (A) step 2, #81, S-4) A put within the cluster's workload `wl` (`KVOp.inWO`). -/
+def doRunOk (γ : KVNames) (wl : Option KVWl) (dup : Bool) (o : OpFull) (Q : KVState → IProp GF) : IProp GF :=
   iprop((⌜o.t = W64 1⌝ ∗ sortNamesIf o.base.sortSet ∗
       □ (⌜Q = fun _ => iprop(True)⌝ ∨ (⌜(rangeWireOf o).base.serializable = false⌝ ∗
         AU <{ ∃∃ (σ : KVState), etcdKV γ σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
         <{ etcdKV γ σ ∗ ⌜kvRoom σ⌝, COMM □ Q σ }>))) ∨
-    (⌜o.t = W64 2 ∧ (putWireOf o).leaseID = W64 0⌝ ∗
+    (⌜o.t = W64 2 ∧ (putWireOf o).leaseID = W64 0 ∧ KVOp.inWO wl (.put (putWireOf o))⌝ ∗
       □?dup (AU <{ ∃∃ (σ : KVState), etcdKV γ σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
         <{ etcdKV γ (kvOpStep (.put (putWireOf o)) σ) ∗ ⌜kvRoom σ⌝, COMM Q σ }>)) ∨
     (⌜o.t = W64 3⌝ ∗
@@ -46,13 +46,14 @@ that is a range, a put or a delete (`doRunOk`): the request `op.toRangeRequest()
 or `DeleteRange`, with the client's call options; `doOut` with the reply's fields as functions of
 the state the update fired at (`rangeStOk`, `putStOk`, `delStOk`). The request fits a gRPC message
 (`opSizeOk`; 2026-10-30, `grpcInvokerOk`).
+(FIT (A) step 2, #81, S-4) `isKvW kv γ wl dup`: members registered at the workload `wl` (`isKv` at `none`, `isKv_W`).
 The update's commit is told the revision's room (`kvRoom σ`; 2026-11-05, H-rr1). -/
 abbrev kv.Do.spec : Prop :=
-  ∀ (kv : Loc) (γ : KVNames) (dup : Bool) (ctx : GoInterfaceOk)
+  ∀ (kv : Loc) (γ : KVNames) (wl : Option KVWl) (dup : Bool) (ctx : GoInterfaceOk)
     (ctx_desc : context.ContextDesc (IProp GF)) (op : go_etcd_io.etcd.client.v3.Op) (op_m : OpFull)
     (Q : KVState → IProp GF),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ (isKv kv γ dup ∗
-      ctxOk ctx ctx_desc ∗ ctxErrClient ctx ctx_desc ∗ opFullAt op op_m ∗ doRunOk γ dup op_m Q ∗
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ (isKvW kv γ wl dup ∗
+      ctxOk ctx ctx_desc ∗ ctxErrClient ctx ctx_desc ∗ opFullAt op op_m ∗ doRunOk γ wl dup op_m Q ∗
       ⌜opSizeOk op_m⌝) }}
     (App (App (Val (kv @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.kv.ty @!! go!"Do"))
       (Val #(GoInterface.ok ctx))) (Val #op))

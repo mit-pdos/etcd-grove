@@ -515,15 +515,25 @@ theorem Member.wp_proof
     show clients[sint.nat (W64 i)]? = some ci
     rw [hsi]; exact hci
   (try wp_auto)
+  -- (FIT (A) step 2) the cluster's workload pin (out of its facts) and the address at `none`
+  ihave #HpinM : kvWlIsM (GF := GF) c.view.auth c.view.kv none $$ []
+  · simp only [etcd_dist.ClusterNames.view]
+    iapply kvWlIsM_none
+    rw [← kvWlIsM_false]
+    iapply (etcdstart.clusterFacts_pin c.γ c.γk c.issued c.cnt c.wn c.fs c.gen false)
+    iexact Hcf
+  ihave #HaddrW : etcd_dist.etcdAddrAtW (Gg := hG.goose_globalGS) ci c.view none (memberIdOf pi) $$ []
+  · rw [← etcd_dist.etcdAddrAt_eq_W]; iexact Hat
   wp_apply (wp_Serve_dist s ci ρ
       (etcdstart.env₀ γm (c.idx (memberIdOf pi)) (c.rev (memberIdOf pi)) (srvApi.kvNx ρ.rd false) false)
-      lg γn (memberIdOf pi) c.view (fun h => absurd h Bool.false_ne_true)) $$ [Hup] as %serr -
+      lg γn (memberIdOf pi) c.view none (fun h => absurd h Bool.false_ne_true)) $$ [Hup] as %serr -
   · iframe; iframe #
     isplitr
     · ipureintro; exact ⟨Hms, Hbuq, Hrf, HLv, Hcg, Or.inl rfl⟩
     -- the auth-off branch at the view's lessor `c.ls` and mode `c.γk.lm = .none` (`ClusterOk`'s)
     simp only [etcd_dist.ClusterNames.view, Bool.false_eq_true, ↓reduceIte, hklg]
     iexact Hup
+
   cases serr with
   | ok ei =>
     (try wp_auto)

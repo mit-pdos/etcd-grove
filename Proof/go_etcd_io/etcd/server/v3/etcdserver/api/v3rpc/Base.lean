@@ -131,13 +131,26 @@ other errors). -/
 def grpcErrMapKeys (M : GMap GoInterface GoInterface) (kf kc : GoInterface) : Prop :=
   (∀ k v, M !! k = some v → v ≠ GoInterface.nil) ∧ (M !! kf).isSome ∧ (M !! kc).isSome
 
+/-- **The three auth errors whose gRPC errors are refusals** (#84 (ii) step 2a, 2026-12-05):
+`togRPCError`'s map sends `auth.ErrUserEmpty`, `ErrInvalidAuthToken` and `ErrAuthOldRevision` to
+`rpctypes.ErrGRPCUserEmpty`, `ErrGRPCInvalidAuthToken` and `ErrGRPCAuthOldRevision` (`util.go:78,89,91`),
+whose descriptions are three of `refusalDescs`; no other entry's value has a refusal's description. -/
+def authRefusalKeys : List GoString :=
+  [go_etcd_io.etcd.server.v3.auth.ErrUserEmpty, go_etcd_io.etcd.server.v3.auth.ErrInvalidAuthToken,
+    go_etcd_io.etcd.server.v3.auth.ErrAuthOldRevision]
+
 def grpcErrMapOk (M : GMap GoInterface GoInterface) (kf kc : GoInterface) : IProp GF :=
   iprop(⌜grpcErrMapKeys M kf kc⌝ ∗
     □ (∀ (k v : GoInterface), ⌜M !! k = some v⌝ →
       (∃ mv : GoString, go_etcd_io.etcd.cache.v3.descIs v mv ∗
         ⌜(mv = go_etcd_io.etcd.cache.v3.futureRevDesc → k = kf) ∧ (mv = go_etcd_io.etcd.cache.v3.compactedDesc → k = kc)⌝) ∗
       (∃ mk : GoString, go_etcd_io.etcd.cache.v3.descIs k mk ∗
-        ⌜mk ≠ go_etcd_io.etcd.cache.v3.futureRevDesc ∧ mk ≠ go_etcd_io.etcd.cache.v3.compactedDesc⌝)))
+        ⌜mk ≠ go_etcd_io.etcd.cache.v3.futureRevDesc ∧ mk ≠ go_etcd_io.etcd.cache.v3.compactedDesc⌝)) ∗
+    -- (#84 (ii) step 2a, 2026-12-05) a value with a refusal's description is at an auth key
+    □ (∀ (k v : GoInterface), ⌜M !! k = some v⌝ →
+      ∃ mv : GoString, go_etcd_io.etcd.cache.v3.descIs v mv ∗
+        (⌜mv ∉ go_etcd_io.etcd.cache.v3.refusalDescs⌝ ∨
+          ∃ X : GoString, ⌜X ∈ authRefusalKeys⌝ ∗ globalAddr X ↦□ k)))
 
 instance grpcErrMapOk_persistent (M : GMap GoInterface GoInterface) (kf kc : GoInterface) :
     Persistent (grpcErrMapOk (GF := GF) M kf kc) := by
@@ -196,7 +209,7 @@ theorem grpcErrMapOk_key {M : GMap GoInterface GoInterface} {kf kc k v : GoInter
       ∃ mk : GoString, go_etcd_io.etcd.cache.v3.descIs k mk ∗
         ⌜mk ≠ go_etcd_io.etcd.cache.v3.futureRevDesc ∧ mk ≠ go_etcd_io.etcd.cache.v3.compactedDesc⌝ := by
   unfold grpcErrMapOk
-  iintro ⟨-, #H⟩ %hk
+  iintro ⟨-, #H, -⟩ %hk
   ihave ⟨-, H2⟩ := H $$ %k %v %hk
   iexact H2
 
@@ -207,9 +220,20 @@ theorem grpcErrMapOk_val {M : GMap GoInterface GoInterface} {kf kc k v : GoInter
         ⌜(mv = go_etcd_io.etcd.cache.v3.futureRevDesc → k = kf) ∧
           (mv = go_etcd_io.etcd.cache.v3.compactedDesc → k = kc)⌝ := by
   unfold grpcErrMapOk
-  iintro ⟨-, #H⟩ %hk
+  iintro ⟨-, #H, -⟩ %hk
   ihave ⟨H1, -⟩ := H $$ %k %v %hk
   iexact H1
+
+/-- A value of the gRPC error map has a description that is no refusal's, unless its key is one of
+the three auth errors (#84 (ii) step 2a). -/
+theorem grpcErrMapOk_refusal {M : GMap GoInterface GoInterface} {kf kc k v : GoInterface} :
+    grpcErrMapOk (GF := GF) M kf kc ⊢ ⌜M !! k = some v⌝ -∗
+      ∃ mv : GoString, go_etcd_io.etcd.cache.v3.descIs v mv ∗
+        (⌜mv ∉ go_etcd_io.etcd.cache.v3.refusalDescs⌝ ∨
+          ∃ X : GoString, ⌜X ∈ authRefusalKeys⌝ ∗ globalAddr X ↦□ k) := by
+  unfold grpcErrMapOk
+  iintro ⟨-, -, #H⟩ %hk
+  iapply H $$ %k %v %hk
 
 /-- A key of the gRPC error map has a description none of the read errors' nor `authNotEnabledDesc`. -/
 theorem grpcErrMapAuthOk_key {M : GMap GoInterface GoInterface} {kf kc ka k v : GoInterface} :
@@ -350,15 +374,55 @@ instance _root_.Perennial.EtcdGrove.v3rpc.watchPkgVars_persistent :
     Persistent (EtcdGrove.v3rpc.watchPkgVars (GF := GF)) := by
   unfold EtcdGrove.v3rpc.watchPkgVars; infer_instance
 
+/-- **The package variable `g` holds an error whose description is `m`** (persistent; #84 (ii) S8,
+2026-12-05): what a handler that returns the variable's error as it is (not through `togRPCError`)
+needs to tell its description from the refusals'. -/
+def errVarDesc (g m : GoString) : IProp GF :=
+  iprop(∃ e : GoInterfaceOk, globalAddr g ↦□ GoInterface.ok e ∗
+    go_etcd_io.etcd.cache.v3.descIs (GoInterface.ok e) m)
+
+instance errVarDesc_persistent (g m : GoString) : Persistent (errVarDesc (GF := GF) g m) := by
+  unfold errVarDesc; infer_instance
+
+/-- **The descriptions of the `rpctypes` errors the checks and interceptors return** (#84 (ii) S8,
+2026-12-05; `rpctypes`' facts, `error.go`): the seven of `checkErrVars` and the four of
+`interceptorVars` but the learner's (`ErrGRPCNoSpace`, `ErrGRPCNotCapable`,
+`ErrGRPCInvalidClientAPIVersion`, `ErrGRPCNoLeader`), each with its literal description, none a
+refusal's. -/
+abbrev errVarDescs : IProp GF :=
+  iprop(errVarDesc go_etcd_io.etcd.api.v3.v3rpc.rpctypes.ErrGRPCEmptyKey
+      go!"etcdserver: key is not provided" ∗
+    errVarDesc go_etcd_io.etcd.api.v3.v3rpc.rpctypes.ErrGRPCInvalidSortOption
+      go!"etcdserver: invalid sort option" ∗
+    errVarDesc go_etcd_io.etcd.api.v3.v3rpc.rpctypes.ErrGRPCValueProvided
+      go!"etcdserver: value is provided" ∗
+    errVarDesc go_etcd_io.etcd.api.v3.v3rpc.rpctypes.ErrGRPCLeaseProvided
+      go!"etcdserver: lease is provided" ∗
+    errVarDesc go_etcd_io.etcd.api.v3.v3rpc.rpctypes.ErrGRPCTooManyOps
+      go!"etcdserver: too many operations in txn request" ∗
+    errVarDesc go_etcd_io.etcd.api.v3.v3rpc.rpctypes.ErrGRPCDuplicateKey
+      go!"etcdserver: duplicate key given in txn request" ∗
+    errVarDesc go_etcd_io.etcd.api.v3.v3rpc.rpctypes.ErrGRPCKeyNotFound
+      go!"etcdserver: key not found" ∗
+    errVarDesc go_etcd_io.etcd.api.v3.v3rpc.rpctypes.ErrGRPCNoSpace
+      go!"etcdserver: mvcc: database space exceeded" ∗
+    errVarDesc go_etcd_io.etcd.api.v3.v3rpc.rpctypes.ErrGRPCNotCapable
+      go!"etcdserver: not capable" ∗
+    errVarDesc go_etcd_io.etcd.api.v3.v3rpc.rpctypes.ErrGRPCInvalidClientAPIVersion
+      go!"etcdserver: invalid client api version" ∗
+    errVarDesc go_etcd_io.etcd.api.v3.v3rpc.rpctypes.ErrGRPCNoLeader
+      go!"etcdserver: no leader")
+
 /-- The package's facts: the error map, the checks' errors, the sort-name maps,
 `context.Canceled`, (unit P3b) what the quota wrapper and the interceptors read, and (item 8,
 2026-10-17: until then premises of `getServerMetrics` and `Server`) `metricsServerLock` and what it
 guards (`metricsVars`) and `etcdserverpb`'s six `ServiceDesc`s (`svcDescsOk`), and (D19j,
-2026-10-18) what `watch.go` reads but `io.EOF` (`watchPkgVars`). -/
+2026-10-18) what `watch.go` reads but `io.EOF` (`watchPkgVars`), the context errors' descriptions
+(`ctxErrDescs`) and (#84 (ii) S8) the checks' and interceptors' errors' descriptions (`errVarDescs`). -/
 abbrev v3rpcInit : IProp GF :=
   iprop(grpcErrMap ∗ checkErrVars ∗ sortNameMaps ∗ ctxCanceledPtr ∗ interceptorVars ∗
     EtcdGrove.v3rpc.metricsVars ∗ EtcdGrove.v3rpc.svcDescsOk ∗ EtcdGrove.v3rpc.watchPkgVars ∗
-    ctxErrDescs)
+    ctxErrDescs ∗ errVarDescs)
 
 instance isPkgInit_inst :
     IsPkgInit (IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc :=

@@ -87,6 +87,8 @@ abbrev StartMember.spec : Prop :=
       bootPremise cfg N ps bootLog ctxs dir name peerAddr client id ∗
       context.isClosedchanInit ∗
       memberBoot γ ctxs ρ E₀ Φs id cmp lm ∗
+      -- (FIT (A) step 2, #81) the cluster's KV workload pinned at no restriction
+      kvWlIs ρ.kv none ∗
       -- (2026-10-24, rafthttp stage 6d; until then the member's network slot) the network's HTTP
       -- side for it
       netHttpOk γn id ∗
