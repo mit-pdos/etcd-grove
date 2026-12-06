@@ -1,6 +1,7 @@
 /- Lean-first (no Rocq counterpart).
 
-`decLen(d)` (kvremote.go): reads a length, at most the bytes left after it (else the flag goes false). New.
+`decLen(d)` (kvremote.go): reads a length, at most the bytes left after it (else the flag goes false); never
+negative (its callers `make` a slice of that capacity). New.
 -/
 module
 
@@ -28,7 +29,7 @@ abbrev decLen.spec : Prop :=
   ∀ (d : Loc) (bs : List w8) (ok : Bool),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote ∗ ownDec d bs ok }}
     (App (Val (@! github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.decLen)) (Val #d))
-  {{ (n : w64), RET #n; (∃ r, ⌜ok = true ∧ bs = encU64 n ++ r ∧ 0 ≤ sint.Z n ∧ sint.Z n ≤ r.length⌝ ∗ ownDec d r true) ∨ ∃ r, ownDec d r false }}
+  {{ (n : w64), RET #n; (∃ r, ⌜ok = true ∧ bs = encU64 n ++ r ∧ 0 ≤ sint.Z n ∧ sint.Z n ≤ r.length⌝ ∗ ownDec d r true) ∨ ∃ r, ⌜0 ≤ sint.Z n⌝ ∗ ownDec d r false }}
 
 end spec
 

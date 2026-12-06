@@ -47,18 +47,24 @@ theorem decLen.wp_proof (wp_Int : Dec.Int.spec (GF := GF) (hG := hG)) :
   · iapply HΦ
     iright
     iexists r
+    isplitr
+    · ipureintro; word
     iexists s, dq
     iframe
   wp_if_destruct
   · iapply HΦ
     iright
     iexists r
+    isplitr
+    · ipureintro; word
     iexists s, dq
     iframe
   cases ok1
   · iapply HΦ
     iright
     iexists r
+    isplitr
+    · ipureintro; word
     iexists s, dq
     iframe
   obtain ⟨h1, h2⟩ := H1 rfl
