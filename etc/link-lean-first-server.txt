@@ -1182,6 +1182,8 @@ schema_CreateMetaBucket: batchTxBuffered__LockOutsideApply batchTxBuffered__Unsa
 # 2026-12-04: proved, `bootstrapBackendExistHolds.wp_proof`, over the WAL Link's `fileutil.wp_Exist`), `recoverSnapshot` (proved, not linked
 # here: its WAL callees are linked in the WAL Link only, above) and `schema.Validate` (PROPOSED)
 etcdserver_bootstrapBackendExistHolds: =_root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_Exist
+# (B4-R R4 task 4, 2026-12-06) `Exist` of the backend path at code's fraction of its claim (the crash-mode arm's)
+etcdserver_bootstrapBackendExistNamed: =_root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_Exist
 # (B1 bridge, 2026-12-04) `recoverSnapshot`, linked: `ValidSnapshotEntries` on the restart's files from the WAL
 # Link's result (`OpenWalLinked.lean`, `=srvWalVSEFilesR_linked`), walpb's getters' proofs; pending (`?`), each a
 # hypothesis here: `proto.Clone` of the record's conf state and `proto.Size` of the snapshot (PROPOSED, S4-A,

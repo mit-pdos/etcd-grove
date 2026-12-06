@@ -113,7 +113,13 @@ One entry per defect, newest first, in this format:
   precondition reaches `srvStopReq` through `memberUpL`'s `srvStopRight` (its stop channel's message); `etcdstart.Serve`
   never uses that channel (review: `notes/axiom-review/stop-scope-retention.md`).
   (T4) `etcdBootCOff_holds`'s `(cmpOf d).1 = false` becomes `sint.Z d.cfg.retention = 0` (compacting clients, kind 3, come
-  in).
+  in). As done (A2, branch `nocmp-a2/2026-12-06`), the same class in `clusterStartDCC` and `member_crash_boot`, and
+  below them, all defs- or linking-tier, none trusted: `clusterStartDCC`'s post `c.γk.cmp = false` becomes `c.γk.cmp =
+  (cmpOf d).1`; `memberClOk` drops `C.γk.cmp = false`; P3's `memberGen_boot.law` boots a first start at the names' mode
+  (`memberBoot … C.γk.cmp .none`, was `false`); `etcdstart.memberRestartFacts` drops `ρ.rd.kv.cmp = false` and
+  `memberRestartBoot`'s `E₀.cmp = false ∧ ρ.rd.kv.cmp = false` becomes `E₀.cmp = ρ.rd.kv.cmp` (`memberRestartFacts_alloc`
+  picks the stand-in at the KV names' mode); `memberBoot_restartFacts` at any mode. `member_crash_boot`'s fresh arm
+  uses `crashAware_dist.law` at the names' mode (`v3compactor.bootCfg_off` holds at any mode with the retention 0).
 - **Decision.** Stage A OK'd by coordinator-E (#84 7448274403); T1 in this form OK'd (#84 7448388749), with a fresh non-author
   review that checks in Go that `etcdstart.Serve` never reaches `s.stop` or `HardStop` (done: SOUND,
   `notes/axiom-review/stop-scope-retention.md`). Lands in two pieces (#84 7448713416): A1 = T1–T3, then A2 = T4.
@@ -18243,6 +18249,58 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   `walSyncedLb dir 0 I.length` in place of `n` (both callers discard it). No trusted definition changes.
 - **Decision.** OK: etcd-grove-03 (#50 7435433612, with the check answered in 7435452987) and fd2397cc (#50 7435437060).
 
+## 2026-12-05 — `wal.Exist.spec`'s client update made crash-aware, in place (B4-R R4 item A; no twin spec, coordinator after etcd-grove-03's OK #50 7435240546)
+
+- **Spec.** `wal.Exist.spec` (`Spec/go_etcd_io/etcd/server/v3/storage/wal/Exist.lean`). SpecPlan: no counterpart
+  (its `Exist` has no update over a crash-aware invariant).
+- **Defect.** The update was a plain `AU`: its accessor gets no `notCrashed`, so a client whose WAL row rests on a
+  crash-aware invariant (the server's keep slot, opened through `srvFilesLent`, whose opening takes `notCrashed`) cannot
+  open it inside the update, and nothing else the code holds refutes the slot's crashed side.
+- **Evidence.** `Exist` linearizes at a ghost step under `wp_notCrashed_acc` (`walInv_existStartNc`, `ExistPin.lean`),
+  where the token is held; the lent probe `wal.Exist.wp_filesLent` (`RestartWalProbeLent.lean`) needs it.
+- **Change.** The update is `notCrashed -∗ AU <{…}> @ walAuMask, ∅ <{…, COMM notCrashed ∗ Q o}>` (bbolt's `ncAU`
+  shape); the post is unchanged. A plain update gives one (`au_frameR`, `wal.Exist.au_nc`, in the spec file): the plain
+  callers (`BootFsLaws`, `RestartWalProbe.wp_filesFw`, the WAL tester's `Boot`) add one line. The R4 twin
+  `wal.Exist.specNc` (`ExistNc.lean`) is deleted; `wal.Exist.wp_proof` proves the new form, the Link unchanged.
+- **Decision.** Directed by the coordinator (no twin spec); the statement before/after is in the R4 report.
+
+## 2026-12-05 — the restart's rows lent from the keep slot: `srvKeepRF` in `srvArmLends`' shape, `walImgRow` over `walFilesK` (B4-R R4 point 1, `b4r-r4/2026-12-05` `483dea933f`; decided, etcd-grove-03 #50 7436436528)
+
+- **Spec.** `crashK.srvKeepRF` (`dist/crash/CrashImageK.lean`, the slot's `.restart false o` contents, draft: no user),
+  `walImgRow` and `srvCrashImageAtK` (`etcdserver/InvCrashImage.lean`), and new: `walFilesK`, `walFilesH` (moved from
+  `RestartWalProbeLent.lean`), `SrvRowsB`, `srvRowsT`/`srvRowsP` (`InvCrashImage.lean`), `wal.restartOkL` (`WalApi.lean`,
+  sealed, beside `wal.restartOk`, which is unchanged). `bootstrapCrashContract` is not touched. SpecPlan: no counterpart.
+- **Defect.** (1) `srvFilesLent_keep` needs `srvArmLends (srvKeepAt …) phOf γp RowsT RowsP` for *fixed* row families
+  `RowsT RowsP : RowPh → IProp`, but `srvKeepRF` rebinds every binder of its rows (`a`, `J`, `i0`, `Dn`, `σ`, `Hs`, the
+  payload's `ρo γm γf`) existentially, and `walImgRow` rebinds `cid` and the incarnation at each opening: no fixed family
+  can be the arm's rows, and the probes cannot name the incarnation before the call (#50 7430584424 (1)). (2) The arm
+  holds no phase witness, so a take-back cannot be tied to the slot's phase. (3) `srvFilesLent` gives `RowsT` now only
+  if it is timeless; `srvKeepRF`'s rows mix invariants (`osSharedInv`, `walAreaOk`, `bkRecAt`, the payload's `bkImgAny`)
+  with the exclusive parts, and `bkOpenRow` binds the crashed side's token name `γt` existentially, shared between the
+  token (timeless) and `bkRecAt` (persistent), so the row cannot be split into `RowsT ∗ □ RowsP` as is. (4) The WAL row
+  carries the code-held lock token and half call permission, and the area's share, which the probes hold across their
+  non-atomic calls.
+- **Evidence.** `SrvFilesLent.lean` (`srvArmLends`, `srvArmLends_template`); `RestartWalProbe.lean:59-72` (the AU is
+  built at the files' incarnation); `wal.Exist.wp_filesLent` (`walFilesH` code-held).
+- **Change.** The rows' binders become one record `SrvRowsB` (`ρo γm γf Dn σ Hs a J i0 cid iw γt`), a parameter of
+  `srvKeepRF` (so of `srvKeepAt` once 03 wires the arm, as `Sr` and `kr` are today), with the rows' phase name `γp`.
+  `srvKeepRF γ id dd Sr kr γp B b := ∃ o : RowPh, ⌜o.slotPh = .restart false b⌝ ∗ ghostVar γp ½ o ∗ srvRowsT id B KT o ∗
+  □ srvRowsP dd B KP KB o ∗ srvKeepRest γ id dd Sr kr B` (the template's shape; `KT`/`KP` the closed payload's counters and
+  images, `KB := srvKBWF … Dn`, point 4). Rows by phase: WAL `.files dr` = `walFilesK … dr` and the crash token, `.handle`
+  = the history handle and the token, with `walAreaOk` and the durable spine persistent; backend `.settled` = the settled
+  file, the name's claim, the counters, `£ 2`, `token γt`, persistent `osSharedInv` and the images; `.open0` = the name's
+  claim, `£ 2`, `token γt`, persistent `osSharedInv` and `∃ IC gic P W Pk, bkRecAt … γt …`; `.recover`'s phases `False`
+  until point 3. `γt` is an outer binder (the crash-mode open's mode names it; its token sits in the rows from the slot's
+  allocation). `walFilesK a id cid iw σ Hs dr` = `walFilesRT` at the fixed incarnation `iw` without `walFilesH`, with
+  `d.cut = 0`, `d.pur = 0` and the synced mark `walSyncedLb a.dir iw |Hs|`; `walFilesK ∗ walFilesH ⊢ walFilesRT`.
+  `walImgRow dd id cid iw σ Hs dr a J := walFilesK … ∗ walAreaOk … ∗ srvCrashRowsK dd a J` (no share, no `a.dir`); the image
+  `srvCrashImageAtK` keeps `⌜a.dir = srvWalDirOf dd⌝`, `walFilesH a` and the share beside it. Proved: `srvKeepRF_lends`
+  (the arm meets `srvArmLends`), the rows' conversions to `walImgRow`/`bkImgRow`/`bkOpenRow`, `walFilesK_crash`.
+- **New API law.** `fileHoldsMDurC_timeless` (bbolt's API module `Spec/go_etcd_io/bbolt/ApiCrash.lean`): the durable
+  crash-mode file predicate is timeless, so the backend rows of `srvRowsT` are (`srvRowsT_timeless`).
+- **Decision.** OK'd as posted: etcd-grove-03, #50 7436436528. `srvKeepRF_crash.law`'s statement gains the binders
+  `γp B` (forced by the new parameters). The `.recover` phases' `False`/`True` placeholders are filled by R4 point 3
+  before B4-R goes to the land queue.
 ## 2026-12-05 — the WAL callees of the restart route: the update in the `Nc` form (B4-R item 3; R4 point 2, etcd-grove-03 #50 7435240546, list #50 7435610035)
 
 - **Spec.** `Spec/go_etcd_io/etcd/server/v3/storage/wal/`: `{openAtIndex,Open,OpenForRead}.lean` (commit lemma
@@ -18263,6 +18321,644 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   of raft's `aupd_wand_post`, `notes/perennial-changes.md`): `openWALFromSnapshot`, `RestartSnaps`, `RestartWalProbe`,
   WalTester's `restartRead`, and inside the WAL `HandleAppend` and `SaveSnapshot` before `walTail_append`.
 - **Decision.** OK: etcd-grove-03 (the `Nc` form as THE spec, #50 7435240546); fd2397cc (#50 7435620466, "take them all").
+## 2026-12-05 — the certificate law needs an image row in the batch lock and mvcc's `mvccImage_commit.law` (B4-R R4 point 4, remaining piece; PROPOSED, not applied, stopped for a decision)
+
+- **Spec.** `kbIcLaw γ P W Pk (srvICF γ ρo D0)` (`backend/InvBackend.lean:1982`, K-15/K-17) at the bootstrap backend's
+  instance: `W := fun _ => mvcc.api.mvccW gx`, `Pk := fun γB => batchLockInv (γ0.withPh (futPhys π0 γB)) (metaTMR cl
+  (futPhys π0 γB) γB P)` (`bootstrapBackend.lean:165-168`), with the apply protocol's row `Rw := TRow.triv`
+  (`:161`). The certificate `srvICF γ ρo D0 S := □ bkImgAny γ ρo S ∗ ⌜metaIdxOf D0 ≤ metaIdxOf S⌝` (`KBStep.lean`).
+- **Defect.** Not provable over today's definitions. `kbIcLaw` is a wand with no update (K-17), so the image must be
+  read off `obsIn γ P W Pk S` (`W ∗ Pk ∗ viewAtD … (sData P S) X ∗ dlsOwn ∗ hkOwn (hkData P S) ∗ rbOwn (rbData P S) ∗
+  fkdOwn (fkVals S)`) or `obsInW`, and none of it says anything of the image facts: `mvccW gx = lateW gx` (sealed)
+  gives no `mvccImage` of `sData P S`; `metaTMR` gives only `metaIs S' m` of a data `S'` agreeing with `S` on the hook
+  keys, the stored pair a committed one (`srvCIPair`) and the raft-term row; nothing gives `srvRLogLb A` with
+  `i = ai0 + |A|`, `imageRestAt`, `imageStOk`, `bkTermRow`, `confAt`, `confRowW`; and nothing bounds the stored index
+  below by `D0`'s. The image row the apply protocol keeps (`consInv γA Rw`) is in an invariant the wand cannot open,
+  and the bootstrap's is the trivial one. R1-c1 (the meta writes of `CreateMetaBucket`/`UnsafeSave` keep an image:
+  `imageRestAt_putRT` …) covers only the boot window; the commit invariant keeps `kbIcLaw` for the backend's whole
+  life, through every apply's `Unlock`, so the law is `etcd-dist-d6.md`'s "riskiest step" (the image row of
+  `batchLockInv` at every unlock, estimated there at 1000-1600 lines plus 300-600 for the mvcc law).
+- **Evidence.** `InvBackend.lean:1714` (`obsIn`), `:1971` (`obsInW`), `:1982` (`kbIcLaw`); `CindexBackend.lean:317`
+  (`metaTMR`); `InvApply.lean:586` (`batchLockInv`, no image row), `:437-475` (`TRow`, `consInv`'s `□ Rw.IR s.eff
+  s.p`); `mvcc/EtcdBackend.lean:103` (`mvccW`); `grep mvccImage_commit` finds no law (only `BackendImage.lean`'s
+  comment, "proposed").
+- **Proposed change** (no axiom; three shared statements, so for etcd-grove-03 and the owners named):
+  1. mvcc API (`Spec/go_etcd_io/etcd/server/v3/storage/mvcc/EtcdBackend.lean`), new law, proved inside mvcc:
+     `mvccImage_commit.law`: `mvccW gx ∗ viewAtD γ P (sData P S) X ∗ dlsOwn γ X ⊢ ∃ σ u, □ mvccImage S σ.log σ.crev u ∗
+     mvccStLb gx σ` with `σ.pending = none` (mvcc's state at the batch lock's free point; `mvccStLb` a new persistent
+     fragment of the store's state, or the existing one if mvcc has it), the generalization of
+     `mvccImage_snapshot.law`.
+  2. `batchLockInv γ TM` (`InvApply.lean:586`) gains the image row, kept by every `Unlock` (the apply thread's
+     entries, conf changes, the deferred `SetConsistentIndex`, the compactor):
+     `∗ □ (∃ (A : List EntryModel) (m : Membership), srvRLogLb ρ.rd.raft A ∗ ⌜uint.Z mm.1 = uint.Z ρ.rd.raft.ai0 +
+     A.length⌝ ∗ mvccStAt gx (kvModel ρ.rd.kv A) (crevOf ρ.rd.kv A) ∗ restRow γ P A ∗ confAt cl (uint.nat mm.1) m ∗
+     confRowRow γ P mm.1 m)`, where `restRow`/`confRowRow` read `imageRestAt`, `bkTermRow` and `confRowW` off the
+     tracked buckets the backend's `rbOwn`/`hkOwn` fix, so that with (1) and `obsIn`'s own rows they give
+     `bkImg γ ρo mm.1 A S m`; or, for the crash instance only, `metaTMR`'s data `S'` replaced by a persistent image row
+     of the hook-and-tracked part.
+  3. The floor: `batchLockInv`'s (or `metaTMR`'s) `∗ ⌜uint.nat (metaIdxOf D0) ≤ uint.nat mm.1⌝` at the crash instance's
+     opening data `D0` (the stored index never moves down within one backend), with `metaIdxOf S = mm.1` from `metaIs`.
+  The law is then `kbIcLaw_srvICF`, one file beside `KBStep.lean`. The alternative, `kbIcLaw` with an invariant access
+  (`={E}=∗ □ IC S`, reopening `consInv`), reverses K-17 and still needs (1) and a non-trivial `Rw`.
+- **Decision.** Pending (etcd-grove-03; mvcc's API owner for (1)). Nothing applied.
+## 2026-12-05 — the snapshot backend's rename lent to the caller, the new open in any mode: `os.Rename.spec`, `OpenSnapshotBackend.spec`, `RecoverSnapshotBackend.spec` generalized in place (B4-R R4 point 3, Q3; decided, etcd-grove-03 #50 7435969234)
+
+- **Spec.** `Spec/os/Rename.lean` (`os.Rename.spec`, the server's path-level rename, whose only caller is
+  `OpenSnapshotBackend`), `Spec/go_etcd_io/etcd/server/v3/storage/OpenSnapshotBackend.lean`,
+  `Spec/go_etcd_io/etcd/server/v3/storage/RecoverSnapshotBackend.lean` (`rsbRecPre` → `rsbRecPreM`). SpecPlan:
+  `SpecPlan/Spec/.../storage/OpenSnapshotBackend.lean` is over opaque predicates and names no rename step; no change.
+- **Defect.** The `.recover` restart (`bootstrap` → `recoverSnapshot` → `RecoverSnapshotBackend` →
+  `OpenSnapshotBackend`) renames `<j>.snap.db` onto `db` while the keep slot's rows are lent (`srvFilesLent`). The
+  rows' crash promise must change at the step that logs the rename (`stopped → renamed j`, minting the joint
+  `nameCrash2`, Q2); the path-level `os.Rename.spec` holds the whole claims across the call and has no commit
+  point, so a crash between the logging step and any later ghost step finds the rows at `stopped` while the log has
+  the rename. And the new open is plain-only (`openPre … .plain`), where the restart opens in crash mode.
+- **Evidence.** `Proof/os/Rename.lean` (`rename_fileNE`: whole claims, `wp_osRenameFileSNE`, no update);
+  `Spec/os/RenameS.lean` (`specFileSnc`: the same step with a caller's `osAUnc`, proved,
+  `Proof/os/RenameS.lean:65`); `OpenSnapshotBackend.lean:82-111` (rename, then `syncDir`, then `OpenBackend.spec_plain`).
+- **Change** (no twin: each spec generalized in place, the plain callers through derived corollaries).
+  1. New defs module `Proof/go_etcd_io/etcd/server/v3/storage/backend/RenStep.lean`:
+     ```lean
+     /-- the caller's update at the rename's commit, given the inode-level values the rename finds -/
+     def renStep (src dst : GoString) (γ : DBNames) (Qr : Fs.Ino → IProp GF) : IProp GF :=
+       onFs iprop(∀ (R : Roots) (d bs bt : GoString) (j j' is i0 : Ino) (h h' : NamesH) (r1 r2 : Qp),
+         ⌜src = child d bs ∧ dst = child d bt ∧ h.cur !! bs = some (.file is) ∧ h'.cur !! bt = some (.file i0)⌝ -∗
+         bbolt.boltIno γ i0 -∗ osNames j (.only [bs]) (DFrac.own r1) h -∗ osNames j' (.only [bt]) (DFrac.own r2) h' -∗
+         osAUnc iprop(osNames j (.only [bs]) (DFrac.own r1) h ∗ osNames j' (.only [bt]) (DFrac.own r2) h')
+           (renFileOut j j' is (.only [bs]) (.only [bt]) bs bt h h' (DFrac.own r1) (DFrac.own r2))
+           (fun o => renFileOut j j' is (.only [bs]) (.only [bt]) bs bt h h' (DFrac.own r1) (DFrac.own r2) o ∗
+             (⌜o.isSome⌝ -∗ Qr is)))
+     /-- the file at `path` holding `D`, at the inode `i` -/
+     def fileAtI (path : GoString) (i : Fs.Ino) (D : Data) : IProp GF :=
+       onFs iprop(nameAtF path i ∗ bbolt.fileHoldsM i D)
+     ```
+     with `renStep_plain : ⊢ renStep src dst γ (fun _ => True)` (the update that keeps its fractions and commits
+     unchanged) and `fileAtI_fileAt : fileAtI path i D ⊢ fileAt path D`.
+  2. `os.Rename.spec`: before `∀ src dst D γ, parentOf src = parentOf dst → {{ fileAt src D ∗ bPath γ dst }} … {{ err,
+     ⌜err = nil⌝ ∗ fileAt dst D ∗ fileFree src ∗ renamed src dst }}`; after
+     `∀ src dst D γ (Qr : Fs.Ino → IProp GF), parentOf src = parentOf dst → {{ fileAt src D ∗ bPath γ dst ∗
+     renStep src dst γ Qr }} … {{ err, ⌜err = nil⌝ ∗ ∃ is, fileAtI dst is D ∗ fileFree src ∗ renamed src dst ∗ Qr is }}`.
+     Proof: `specFileSnc`'s, with each claim split in halves (the update's `r1`, `r2` from `renStep`); its body moves
+     to a lemma of a defs module (`Proof/os/RenameFileCore.lean`, `rename_fileSnc_core`) that both proofs use (a
+     proof module cannot import the other).
+  3. `OpenSnapshotBackend.spec`: new binders `(bm : BMode HasLC.hasLC GF) (Qc : IProp GF) (Qr : Fs.Ino → IProp GF)`;
+     the pre's `openPre … P D W Pk K .plain` becomes `openPre … P D W Pk K bm ∗ renStep src dst γo Qr ∗
+     (∀ is, Qr is -∗ fileAtI dst is D -∗ renamedDur src dst -∗ newFileM dst cfg.UnsafeNoFsync' D Qc P W Pk bm)`
+     (`src`/`dst` the snapshot's and backend's paths, as today); the success post's `newPostK γ P W Pk K b D ∗ … ∗
+     bPath γ.db dst ∗ …` becomes `newPostKM γ P W Pk K b D bm.tagOf ∗ … ∗ openOutM dst γ P W Pk cfg.UnsafeNoFsync'
+     Qc bm ∗ …` (`openOutM .plain` is `bPath γ.db dst ∗ (⌜noFsync = false⌝ -∗ dbOpts γ.db)`). The error case is
+     unchanged (the error is before the rename). Derived (defs module `OpenSnapshotBackendPlain.lean`):
+     `OpenSnapshotBackend.spec_plain`, today's statement exactly, from `renStep_plain`.
+  4. `RecoverSnapshotBackend.spec`: its wand gives `rsbRecPreM … bm Qc Qr` (`rsbRecPre`'s conjuncts with `openPre …
+     bm`, `renStep`, and the open's continuation above), the success post as in 3. `rsbRecPre` stays (the plain
+     bundle, used by `recoverSnapshot.spec`, unchanged), and `RecoverSnapshotBackend.spec_plain` derives today's
+     statement exactly.
+- **Callers.** `EtcdServer.applySnapshot.wp_proof` (the apply path): its `OpenSnapshotBackend` call goes through
+  `OpenSnapshotBackend.spec_plain hOSB` (one line); no statement of the apply path changes. `recoverSnapshot.wp_proof`:
+  through `RecoverSnapshotBackend.spec_plain hRSB`. The crash instance (`bootstrap`'s restart) is the wiring's.
+- **Decision.** Q3 decided by etcd-grove-03 (#50 7435969234): generalize both storage specs in place, inode-level
+  binders, a caller-built `osAUnc`, the open's mode a binder, `applySnapshot` passing an update that commits unchanged.
+## 2026-12-05 — `bootOkR` from one source with the open's mode tag: `bootOkRK`, `bootNewPoolM` (B4-R R4 point 3, Q4; decided, etcd-grove-03 #50 7435969234; signed off by coordinator-E, #50 7436969112: goes to `lean` with B4-R, the reach note in the land request)
+
+- **Spec.** `Proof/go_etcd_io/etcd/server/v3/etcdserver/InvRestart.lean` (`bootOkR`, reached by `axiom
+  bootstrap.wp_proofRestart`), `BootBackend.lean` (`bootNewPool`, its `Hnew`).
+- **Defect.** The old backend's crash-mode open leaves `newPostKM … (some i0)` (its stop channels `isStopChansM … (some
+  i0)`), which `bootOkR`'s `Hnew` (`bootNewPool`, at `isStopChans`, the tag `none`) cannot take.
+- **Change** (meaning unchanged at the plain tag). `bootNewPoolM γ P W Pk K b D t` is `bootNewPool`'s body with
+  `isStopChansM … t` in place of `isStopChans`; `bootNewPool … := bootNewPoolM … none` (`abbrev`; `isStopChans` is the
+  `abbrev` `isStopChansM … none`). `bootOkRK cfg γ id N dir σ Hs i L D M b t Rw` is `bootOkR`'s body with
+  `"Hnew" ∷ bootNewPoolM … t`; `bootOkR cfg γ id N dir σ Hs i L D M b Rw := bootOkRK … none Rw`, and
+  `bootOkR_eq : bootOkR … = bootOkRK … none … := rfl` (checked). Proof edits: an extra `iunfold` at the three sites
+  that unfolded `bootNewPool` and the one that unfolded `bootOkR`.
+- **Decision.** Q4 decided by etcd-grove-03 (#50 7435969234): one source, the `rfl` check, then the `nomention` reach
+  scan, then coordinator-E's sign-off before landing. Scan: see the notes (`notes/etcd-crash-b4r-r4.md`, "Point 3").
+  Signed off by coordinator-E (#50 7436969112): `bootOkR := bootOkRK … none` and `bootNewPool := bootNewPoolM … none`
+  go to `lean` with B4-R, the reach note in the land request.
+
+## 2026-12-05 — `BkPh` without `settledS`; `nameCrash2` over the rename's two claims (B4-R R4 point 3, Q1 and Q2's vocabulary; decided, etcd-grove-03 #50 7435969234; texts OK'd, #50 7437431476; `bkRenNameF`'s claims: (F) fractions, #50 7437431476, next entry)
+
+- **Spec.** `Proof/go_etcd_io/etcd/server/v3/etcdserver/InvCrashImage.lean` (defs: `BkPh`, `CrashLeaves2`, `nameCrash2`,
+  `bkRenNameF`), `dist/crash/CrashImageK.lean` (`crashLeaves2_entry`, `nameCrash2_crash`, `bkRenRow_crash`'s post).
+  SpecPlan: none of these is in `SpecPlan/` (the crash vocabulary is B4-R's); no change.
+- **Defect.** (Q1) `BkPh.settledS j` was a phase after the directory sync, but the sync has no atomic step and the renamed
+  phase's old-or-new promise stays true after it: unused. (Q2) `nameCrash2`/`CrashLeaves2` were over one claim on both
+  names (`.only [db, <j>.snap.db]`), but the rename (`renStep`, Q3) has two claims, `.only [<j>.snap.db]` and `.only [db]`.
+- **Change (applied).**
+  - `inductive BkPh | settled | open0 | stopped | renamed (j : w64) | settledS (j : w64) | open1 (j : w64)` →
+    `inductive BkPh | settled | open0 | stopped | renamed (j : w64) | open1 (j : w64)`; `BkPh.rank`: `open1` 5 → 4;
+    `BkPh.idx`: `.settledS j` dropped; the instances' proofs unchanged; docstring.
+  - `CrashLeaves2 (h : NamesH) (j : Ino) (b b' : GoString) P n := ∀ K, (∀ xe ∈ h.ents, xe.1 < n → K xe.1) →
+    P (h.valAfter j K b) (h.valAfter j K b')` →
+    `CrashLeaves2 (h h' : NamesH) (j j' : Ino) (b b' : GoString) P n := ∀ K, (∀ xe ∈ h.ents ++ h'.ents, xe.1 < n →
+    K xe.1) → P (h.valAfter j K b) (h'.valAfter j' K b')`.
+  - `nameCrash2 h j b b' P := ∃ n, osCommitLb n ∗ ⌜CrashLeaves2 h j b b' P n⌝` →
+    `nameCrash2 h h' j j' b b' P := ∃ n, osCommitLb n ∗ ⌜CrashLeaves2 h h' j j' b b' P n⌝` (persistent, as before).
+  - `bkRenNameF R J i0 is j`: `osSharedInv R ∗ ∃ h, osNames J (.only [db, <j>.snap.db]) 1 h ∗ nameCrash2 h J db
+    <j>.snap.db Pren` → `osSharedInv R ∗ ∃ h h', osNames J (.only [db]) 1 h ∗ osNames J (.only [<j>.snap.db]) 1 h' ∗
+    nameCrash2 h h' J J db <j>.snap.db Pren` (`Pren v v' := (v = i0 ∧ v' = is) ∨ (v = is ∧ v' = none)`, unchanged).
+  - `nameCrash2_crash` takes the two claims (any fractions `dq dq'`, `crashRest_region'` over a list of two) and gives
+    both back; `bkRenRow_crash` gives back both claims (`bkRowNext.law`'s post takes `db`'s, its statement unchanged).
+- **Open (stopped for etcd-grove-03).** Q2's ruling (#50 7436041173) has `bkRenNameF` hold **no** claims. Then no crash
+  law can read the renamed row: `crashRest_region'` (so `nameCrash_crash`/`nameCrash2_crash`) needs the old
+  generation's claim, at some fraction, to know that the claim's history `h` is the authority's (`claims_lookup`); a
+  persistent promise over a history excludes nothing logged after it. `bkRowNext.law`'s post also returns the claim
+  (`∃ N h, osNames J N (own 1) h`). The same holds of `.stopped` (and of any phase while the claims are out of the
+  rows), and today `os.Rename.spec`'s pre (`fileAt src D ∗ bPath γ dst`) holds both claims whole in code across the
+  call. The premise of the ruling ("`newFileM` needs the whole `db` claim from code") no longer holds since B4-R N1:
+  the crash-mode `newFileM` takes the claim inside its update. Candidate fixes in the notes ("Point 3", Q2's question).
+- **New lemmas (defs, no statement elsewhere changes).** `NamesH.valAfter_log`, `crashLeaves2_rename`, `nameCrash2_rename`
+  (`InvCrashImage.lean`): the mint at the rename's commit, from the two names' durable `nameCrash` facts and the rename's
+  entry. **Reach scan** (fresh, every root): no axiom mentions `BkPh`, `RowPh`, `CrashLeaves2`, `nameCrash2`,
+  `bkRenNameF`, `bkRenRow`, `srvBkRowT`, `srvBkRowP`.
+## 2026-12-05 — the WAL row's `.handle` arm keeps the files' synced mark and read facts (B4-R item 5, `srvWalRowT`; OK 94365971 #50 7437780657; OK'd, etcd-grove-03 #50 7438461753)
+
+- **Spec.** `srvWalRowT id B .handle` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/InvCrashImage.lean`, R4 point 1's
+  rows; a definition the restart crash contract `srvFilesLent` and `srvKeepRF` are written in). SpecPlan: no counterpart.
+- **Defect.** The arm held `∃ h, ⌜h.toWalA = B.a⌝ ∗ walHistH h (walRestartHist B.Hs) true` and the area's crash token,
+  but no synced mark and no fact tying the history to `B.σ`. A crash in this phase may then leave any prefix of the
+  history (`walHistH_crashRT` at mark 0), reading to some `σ'` other than `B.σ`, while the next start's image needs
+  `StorageHoldsHF Sr σ` at the slot's raft state: `srvKeepRF_crash.law`'s `.handle` arm was unprovable
+  (`walHandleK_crash`, a `sorry`).
+- **Evidence.** The `.files` arm's `walFilesK` carries `walSyncedLb B.a.dir B.iw |Hs|` and `walFilesFactsC` (gap 3(b));
+  the `.files → .handle` step dropped both. `wal.Open.spec` keeps the incarnation (`walDirIsI dir ic o` before and after,
+  `walOpeningF w dir s ic`), so the opened WAL is at the files' incarnation `B.iw`; the restart's post
+  `wal.restartOkL` gives `walSyncedLb h.dir h.γ.inc |walRestartHist Hs|`, `walRead Hs = some σ` and `walMetaIs h id cid`.
+- **Change.** `| .handle => iprop((∃ h : WalH GF, ⌜h.toWalA = B.a⌝ ∗ walHistH h (walRestartHist B.Hs) true) ∗ tok)` →
+  `| .handle => iprop((∃ h : WalH GF, ⌜h.toWalA = B.a ∧ h.γ.inc = B.iw ∧ h.md = walMetaEnc id B.cid⌝ ∗
+  walHistH h (walRestartHist B.Hs) true) ∗ walSyncedLb B.a.dir B.iw (walRestartHist B.Hs).length ∗
+  ⌜walRead B.Hs = some B.σ ∧ walCommitLe B.Hs ∧ walCommitMono B.Hs ∧ walIdxLe (2 ^ 61 - 1) B.Hs⌝ ∗ tok)`. The pure facts
+  are what the kept files `walFilesK` need of the history a crash leaves (the read, and the three bounds of
+  `walFilesFactsC`; its metadata conjunct is `h.md`'s; the rest, `sized`/`walEntsSized`, `walHistH … true` has), not
+  `walFilesFactsC` whole. No producer of `.handle` exists yet; `walHandleK_crash` is proved over it.
+- **Decision.** OK 94365971 #50 7437780657; etcd-grove-03 #50 7438461753 (the definition; "OK to the `.handle` arm's strengthening as posted").
+
+## 2026-12-05 — (F): the rename's claims at code's fraction, the caller's update adding its row's share: `os.Rename.spec`, `renStep`, `fileAtI` revised in place (B4-R R4 point 3; decided, etcd-grove-03 #50 7437431476, withdrawing 7436041173)
+
+- **Spec.** `Spec/os/Rename.lean` (`os.Rename.spec`), `backend/RenStep.lean` (`renStep`, `fileAtI`; new `fracPlus`,
+  `fracRest`, `nameAtFQ`, `fileFreeFQ`, `fileAtQ`, `bPathQ`, `fileFreeQ` with their `_one` laws (`rfl`), `fracRest_half`);
+  `OpenSnapshotBackend.spec`/`RecoverSnapshotBackend.spec` (`rsbRecPreM`) pass the plain instance (text: `none none`, `1`).
+  SpecPlan: no rename step there; no change.
+- **Defect.** Q2 (above): a row without the claims has no crash law, and `os.Rename.spec` held both claims whole in code
+  across the call, so the keep slot's rows could not keep a fraction (the commit needs the whole claim, code's part and
+  the update's together).
+- **Change (applied).**
+  - `os.Rename.spec`, before:
+    ```lean
+    ∀ (src dst : GoString) (D : Data) (γ : DBNames) (Qr : Fs.Ino → IProp GF), parentOf src = parentOf dst →
+    {{ fileAt src D ∗ bPath γ dst ∗ renStep src dst γ Qr }} os.Rename src dst
+    {{ err, RET #err; ⌜err = nil⌝ ∗ ∃ is, fileAtI dst is D ∗ fileFree src ∗ renamed src dst ∗ Qr is }}
+    ```
+    after:
+    ```lean
+    ∀ (src dst : GoString) (D : Data) (γ : DBNames) (c1 c2 : Qp) (s1 s2 : Option Qp) (Qr : Fs.Ino → IProp GF),
+    parentOf src = parentOf dst → src ≠ dst → fracRest c1 s1 → fracRest c2 s2 →
+    {{ fileAtQ src c1 D ∗ bPathQ γ dst c2 ∗ renStep src dst γ s1 s2 Qr }} os.Rename src dst
+    {{ err, RET #err; ⌜err = nil⌝ ∗ ∃ is, fileAtI dst c2 is D ∗ fileFreeQ src c1 ∗ renamed src dst ∗ Qr is }}
+    ```
+    (`fracRest c none := c = 1`, `fracRest c (some s) := c + s = 1`; `fileAtQ`/`bPathQ`/`fileFreeQ` are `fileAt`/`bPath`/
+    `fileFree` with the claim at `own q`, equal to them at `q = 1` by `rfl`.) `src ≠ dst` is new: with fractions the
+    claims' validity no longer separates the two keys (the caller's: `snapDBPath_ne_backendPath`, by length).
+  - `renStep src dst γ Qr`, before: `⌜theFs = none⌝ ∨ onFs (∀ R d bs bt j j' is i0 h h' (r1 r2 : Qp), ⌜…⌝ -∗ boltIno γ i0 -∗
+    osNames j {bs} r1 h -∗ osNames j' {bt} r2 h' -∗ osAUnc (osNames j {bs} r1 h ∗ osNames j' {bt} r2 h') (renFileOut … r1 r2)
+    (fun o => renFileOut … r1 r2 o ∗ (⌜o.isSome⌝ -∗ Qr is)))`; after: `renStep src dst γ s1 s2 Qr`, the same with code's
+    lent fractions `l1 l2` and the update's α and atomic post at `fracPlus l1 s1`, `fracPlus l2 s2` (`fracPlus l none :=
+    l`, `fracPlus l (some s) := l + s`: the caller's row share added), its private post still at `l1 l2` (code's back).
+  - `fileAtI path i D := onFs (nameAtF path i ∗ fileHoldsM i D)` → `fileAtI path q i D := onFs (nameAtFQ path q i ∗
+    fileHoldsM i D)`; `fileAtI_fileAt` at `q = 1`.
+  - `OpenSnapshotBackend.spec`/`rsbRecPreM`: `renStep … γo Qr` → `renStep … γo none none Qr`, `fileAtI … is D` →
+    `fileAtI … 1 is D` (their own fractional generalization, `snapHeld`/`bPath` at code's fraction, is the next step).
+  - Proofs: `os.Rename.wp_proof` splits code's `c` in halves and gives `specFileS` `c/2` and `fracPlus (c/2) s`
+    (`fracRest_half`); `OpenSnapshotBackend`'s call at `1 1 none none`; `renStep_plain` at `none none`.
+- **Decision.** (F) by etcd-grove-03 (#50 7437431476). No extension-spec change (`specFileS` as is).
+- **Reach scan** (fresh, every root, after the full build): no axiom mentions `renStep`, `fileAtI`, `fileAtQ`, `bPathQ`,
+  `fileFreeQ`, `nameAtFQ`, `fileFreeFQ`, `fracPlus`, `fracRest`, `os.Rename.spec`, `rsbRecPreM`.
+
+## 2026-12-05 — (F) through the snapshot backend's storage specs: the backend path's claim at code's fraction, the caller's share (B4-R R4 point 3, step 1; the backend path's side applied under (F), etcd-grove-03 #50 7437431476; the snapshot file's side STOPPED for a decision)
+
+- **Spec.** `Spec/go_etcd_io/etcd/server/v3/storage/OpenSnapshotBackend.lean` (`OpenSnapshotBackend.spec`),
+  `RecoverSnapshotBackend.lean` (`rsbRecPreM`, `RecoverSnapshotBackend.spec`). SpecPlan: no rename step there; no change.
+- **Defect.** After (F)'s rename layer the two storage specs still passed the plain instance (`bPath`, `renStep … none
+  none`, `fileAtI … 1`): the keep slot's rows could keep no fraction of the backend path's claim across the open.
+- **Change (applied), the backend path's side.**
+  - `OpenSnapshotBackend.spec`: new binders `(c2 : Qp) (s2 : Option Qp)` (after `R'`) and premise `fracRest c2 s2`;
+    `bPath γo (backendPathOf …)` → `bPathQ γo (backendPathOf …) c2` (pre and error post); `renStep … γo none none Qr` →
+    `renStep … γo none s2 Qr`; the continuation's `fileAtI (backendPathOf …) 1 is D` → `fileAtI (backendPathOf …) c2 is D`.
+  - `rsbRecPreM … γd R' bm Qc Qr` → `rsbRecPreM … γd R' c2 s2 bm Qc Qr`, the same three replacements in its body;
+    `RecoverSnapshotBackend.spec`: binders `(c2 : Qp) (s2 : Option Qp)`, premise `fracRest c2 s2`, the wand's
+    `rsbRecPreM … c2 s2 …`, the error post's `bPath γd` → `bPathQ γd … c2`.
+  - Plain: `rsbRecPre_M` at `1 none` (`bPathQ_one`), `spec_plain` of both at `1 none rfl`: their statements unchanged.
+  - Proofs: `os.Rename.spec` at `1 c2 none s2`; `RecoverSnapshotBackend` passes `c2 s2` through.
+- **The snapshot file's side (not applied; for etcd-grove-03).** Code cannot hold the `<j>.snap.db` claim at a fraction
+  `c1 < 1` across `OpenSnapshotBackend`: its first call, `ss.DBFilePath(index)`, is the axiom
+  `snap.Snapshotter.DBFilePath.wp_proof`, whose pre and post are `backend.fileAt (snapDBPath sd id) D` (the whole claim).
+  `fracRest 1 s1` forces `s1 = none`, so the rename's update has no row share of the source, and its private post gives
+  code all it lent: a `.renamed j` row cannot get a fraction of `<j>.snap.db`'s claim at the commit. Candidates:
+  (A) `DBFilePath.spec` over `fileAtQ (snapDBPath sd id) q D` (an axiom's statement: a directory read needs only a share
+  of the name's claim; needs the user's / coordinator's sign-off and the axiom review); (B) the rename's update keeps a
+  part of code's lent source claim (code drops `fileFree src` after the open anyway): `renStep`'s private post at
+  `l1 - t` and `os.Rename.spec`'s `fileFreeQ src` at less than `c1` (Q3's text again); (C) the `.stopped`/`.renamed j`
+  rows hold only `db`'s claim, with a per-name promise for `db` (old or new file) projected from the joint one, and the
+  `<j>.snap.db` side of the crash left to the snapshot directory's row.
+
+## 2026-12-05 — (F) in the crash rows: `bkOpenRow`'s and `bkRenNameF`'s claims at fractions, `bkRowNext.law`'s post at any fraction (B4-R R4 point 3, step 2; decided, etcd-grove-03 #50 7437431476)
+
+- **Spec (defs).** `InvCrashImage.lean` (`bkNameFQ`, new, with `bkNameFQ_one : bkNameFQ R J i0 1 = bkNameF R J i0`;
+  `bkOpenRow`, `bkRenNameF`); `dist/crash/CrashImageK.lean` (`bkOpenRow_crash`, `bkRenRow_crash`);
+  `dist/crash/CrashImageKLaw.lean` (`bkRowNext.law`). SpecPlan: none.
+- **Defect.** The rows held the claims whole, so code could hold no fraction across the rename and the open ((F)).
+- **Change (applied).**
+  - `bkOpenRow`: `… ∗ £ 1 ∗ £ 1 ∗ onFs (bkNameF R J i0)` → `… ∗ £ 1 ∗ £ 1 ∗ onFs iprop(∃ r : Qp, bkNameFQ R J i0 r)`.
+  - `bkRenNameF`: `∃ h h' : NamesH, osNames J {db} (own 1) h ∗ osNames J {<j>.snap.db} (own 1) h' ∗ nameCrash2 …` →
+    `∃ (r r' : Qp) (h h' : NamesH), osNames J {db} (own r) h ∗ osNames J {<j>.snap.db} (own r') h' ∗ nameCrash2 …`.
+  - `bkOpenRow_crash`'s last conjunct `∃ h, osNames J {db} (own 1) h` → `∃ (dq : DFrac) (h : NamesH), osNames J {db} dq h`;
+    `bkRenRow_crash`'s `∃ h h', osNames … (own 1) h ∗ osNames … (own 1) h'` → `∃ (dq dq' : DFrac) (h h' : NamesH),
+    osNames … dq h ∗ osNames … dq' h'`.
+  - `bkRowNext.law`'s last conjunct, before: `∃ (N : NameSet) (h : NamesH), osNames (L := etcd_dist.atCtx L) J N
+    (DFrac.own 1) h`; after: `∃ (N : NameSet) (dq : DFrac) (h : NamesH), osNames (L := etcd_dist.atCtx L) J N dq h`.
+  - `srvBkRow_open0` gives `bkOpenRow` at `r := 1` (the `.open0` row still holds `bkNameH` whole until step 3).
+- **Decision.** (F), etcd-grove-03 (#50 7437431476). If the snapshot file's side (previous entry) goes to (C),
+  `bkRenNameF` changes again.
+- **Reach scan (steps 1-2)** (fresh, every root: 10189, on the VM after the full build at `53e2fb1116`, 73919 jobs, exit 0):
+  no axiom mentions `bkNameFQ`, `bkOpenRow`, `bkRenNameF`, `bkRowNext.law`, `rsbRecPreM`, `OpenSnapshotBackend.spec`,
+  `RecoverSnapshotBackend.spec`, `bkOpenRow_crash`, `bkRenRow_crash`.
+
+## 2026-12-05 — the `.recover` rows (`srvBkRowT`/`srvBkRowP` at `.stopped`, `.renamed j`, `.open1 j`) at the row's `½`: PROPOSED, not applied, STOPPED for a decision (B4-R R4 point 3, step 3; etcd-grove-03 #50 7438061588: A′, the share `½`)
+
+- **Spec (defs).** `InvCrashImage.lean` (`SrvRowsB`, `BkPh`, `srvBkRowT`, `srvBkRowP`, `srvRowsT_timeless`), `SrvFilesLent.lean`
+  (`srvKeepRF_lends`).
+- **Blocker found while designing (why stopped).** After the old backend's crash-mode `Close`, its durable file and its
+  payload stay in the commit invariant's stopped side: `cmtBodyK`'s `bStopped γ ∗ (recTok γ ∗ ∃ Dl Dn, dbFileDurC i0 Dn ∗
+  KB Dl Dn)` (`InvBackend.lean:2004`), inside `cmtInvKc`'s `inv cmtN (cmtBodyK … ∨ crashed ∗ token γt)`. Nothing takes them
+  out short of a crash: every disjunct holds the content, and the only other side needs `crashed`. The payload
+  (`srvKBWF`) holds the exclusive counters `monoNatAuthOwn γm 1 c`, `monoNatAuthOwn γf 1 f`. So
+  - `.renamed j` cannot hold `bkRenRow`'s settled old file `fileHoldsMDurC i0 D` and one payload `KB D Ds`;
+  - more seriously, `.open1 j` cannot exist at all: the snapshot backend's crash-mode open (`newFileM`'s update) makes a
+    record at `(is, Ds)` with a payload `KB`, and the counters it needs are locked in the old invariant.
+  Keeping the old record in the rows through `.renamed j` (crash through `bkRecAt_crash`) handles a crash, but not the
+  new open's payload.
+- **Proposal (a backend-package change; for etcd-grove-03).** A taken side for the crash-mode commit invariant, with a
+  take law: `cmtInvKc`'s body `cmtBodyK … ∨ (crashed ∗ token γt) ∨ (bStopped γ ∗ recTok γ ∗ token γt)`, and
+  `bkRecAt_take : bkRecAt i0 D KB IC gic γt P W Pk ∗ token γt ∗ <Close's crash-mode witness> ∗ notCrashed ={E}=∗
+  notCrashed ∗ ∃ Dl Dn, dbFileDurC i0 Dn ∗ KB Dl Dn` (`bkRecAt_crash` unchanged: with the token taken, a crash finds the
+  file in the rows). `Close`'s crash-mode post (`bClosedM γ (some i0) _ := onFs (boltIno γ i0)`) gives no witness that
+  its commit moved the content to the `recTok` side; the take needs one (e.g. `Close`'s post carrying a persistent
+  `bStoppedLb γ`, or `bClosedM … (some i0)` a fraction of a closed flag). The step `open0 → stopped j` (a ghost step after
+  `Close`, `wp_notCrashed_acc`) takes them.
+- **The rows, assuming the take (texts proposed).** `SrvRowsB` gains `is : Fs.Ino` (the snapshot file), `Ds : Data` (its
+  data), `γt1 : GName` (the new open's crashed-side token); `BkPh.stopped` becomes `stopped (j : w64)` (the snapshot name
+  needs `j` from `.stopped` on; rank 2, `idx = some j`). New: `bkNameHQ J i r` (`bkNameH` at `own r`), `snapNameHQ J j is r
+  := ∃ h, osNames J {snapDBName j} (own r) h ∗ nameCrash h J (snapDBName j) (durNamed is)`, `bkRenNameHQ J i0 is j r r'`
+  (`bkRenNameF` without `osSharedInv`, at `r r'`).
+  - `.open0`: T `⌜fs⌝ ∗ onFs (bkNameHQ J i0 ½) ∗ £ 1 ∗ £ 1 ∗ token γt`; P unchanged.
+  - `.stopped j`: T `⌜fs⌝ ∗ onFs (fileHoldsMDurC i0 Dn) ∗ onFs (bkNameHQ J i0 ½) ∗ onFs (fileHoldsMDurC is Ds) ∗
+    onFs (snapNameHQ J j is ½) ∗ KT ∗ £ 1 ∗ £ 1`; P `onFs (osSharedInv R) ∗ KP`, where the payload over both images is
+    the closed payload's `KT`/`KP` at `(Dn, Ds)` (the take gives `KB Dl Dn` with `Dl = Dn = B.Dn` only if the old backend
+    is not written between `.open0` and `Close`; else `Dn` becomes a binder).
+  - `.renamed j`: T as `.stopped j` with `onFs (bkRenNameHQ J i0 is j ½ ½)` for the two names (`bkRenRow`'s parts);
+    P the same.
+  - `.open1 j`: T `⌜fs⌝ ∗ onFs (bkNameHQ J is ½) ∗ £ 1 ∗ £ 1 ∗ token γt1`; P `onFs (osSharedInv R) ∗ ∃ IC gic P W Pk,
+    bkRecAt is Ds KB IC gic γt1 P W Pk` (`.open0`'s at `is`, `Ds`, `γt1`).
+- **Also open:** where the snapshot file's durable `fileHoldsMDurC is Ds` comes from at `open0 → stopped j` (code holds
+  `snapHeld`, i.e. `fileAt` with the plain `fileHoldsM`; the crash-mode open takes `fileHoldsMDurC` inside its update):
+  A′'s side or step 4.
+- **Nothing applied.**
+
+## 2026-12-05 — option C: `bkRenNameF` over `db`'s claim only, with a one-claim old-or-new promise; the `.open0`/`.stopped` rows at `½` (B4-R R4 point 3; decided, etcd-grove-03 #50 7438107634 (C, A′ blocked) and 7438061588 (`½`); supersedes the snapshot-file parts of the two entries above)
+
+- **Spec (defs).** `InvCrashImage.lean`, `dist/crash/CrashImageK.lean`, `dist/crash/CrashImageKLaw.lean` (proof only).
+- **Change (applied).**
+  - `bkRenNameF`, before: `bkRenNameF R J i0 is j := osSharedInv R ∗ ∃ (r r' : Qp) (h h' : NamesH), osNames J {db} (own r) h
+    ∗ osNames J {<j>.snap.db} (own r') h' ∗ nameCrash2 h h' J J db (snapDBName j) (fun v v' => (v = some (.file i0) ∧
+    v' = some (.file is)) ∨ (v = some (.file is) ∧ v' = none))`; after: `bkRenNameF R J i0 is := osSharedInv R ∗ ∃ (r :
+    Qp) (h : NamesH), osNames J {db} (own r) h ∗ nameCrash h J db (durOldNew i0 is)` (`j` dropped; `bkRenRow R J i0 is j
+    D Ds KB` keeps its binders, its body `onFs (bkRenNameF R J i0 is)`).
+  - The promise is the existing one-claim `nameCrash` at the new `durOldNew i0 is v := v = some (.file i0) ∨ v = some
+    (.file is)`, minted by `crashLeaves_rename`/`nameCrash_rename` (from `nameCrash hd J db (durNamed i0)`, the rename's
+    entry writing `db`, `cd !! db = some (.file is)`) and read by `nameCrash_crash`: simpler than a one-claim
+    `nameCrash2`. Removed (unused under C): `CrashLeaves2`, `nameCrash2`, `crashLeaves2_rename`, `nameCrash2_rename`,
+    `crashLeaves2_entry`, `nameCrash2_crash`.
+  - `bkRenRow_crash`'s last conjunct: `∃ (dq dq' : DFrac) (h h' : NamesH), osNames J {db} dq h ∗ osNames J {<j>.snap.db}
+    dq' h'` → `∃ (dq : DFrac) (h : NamesH), osNames J {db} dq h`. `bkRowNext.law`: statement unchanged (proof pattern).
+  - Rows: new `bkNameHQ J i0 r` (`bkNameH` at `own r`), `srvRowShare : Qp := (1 : Qp).half`. `srvBkRowT … .open0`:
+    `onFs (bkNameH B.J B.i0)` → `onFs (bkNameHQ B.J B.i0 srvRowShare)`; `.stopped` (was `False`): `⌜∃ c, theFs GF = some
+    c⌝ ∗ onFs (bkNameHQ B.J B.i0 srvRowShare) ∗ £ 1 ∗ £ 1 ∗ token B.γt` (`.open0`'s); `srvBkRowP … .stopped` (was
+    `True`): `.open0`'s (`onFs (osSharedInv B.a.R) ∗ ∃ IC gic P W Pk, bkRecAt B.i0 B.Dn KB IC gic B.γt P W Pk`). New
+    `srvBkRow_stopped` (`.stopped` gives `bkOpenRow`, so its crash is `.opened`'s). `srvRowsT_timeless`,
+    `srvKeepRF_lends` re-proved (built).
+  - `.renamed j`, `.open1 j`: still `False`/`True`: the locked payload (the PROPOSED entry above, which still applies under
+    C without the snapshot claim: a taken side for `cmtInvKc` and `bkRecAt_take`; then `.renamed j` T `⌜fs⌝ ∗ onFs
+    (fileHoldsMDurC i0 Dn) ∗ onFs (fileHoldsMDurC is Ds) ∗ onFs (bkRenNameHQ J i0 is ½) ∗ KT ∗ £ 1 ∗ £ 1`, `.open1 j`
+    `.open0`'s at `is`, `Ds`, `γt1`; `BkPh.stopped` keeps no index under C).
+- **Build and reach scan (option C)** (full VM build at `ffcd5d80d8`, 73919 jobs, exit 0; fresh scan, every root, 10189):
+  no axiom mentions `bkRenNameF`, `durOldNew`, `nameCrash_rename`, `bkNameHQ`, `srvRowShare`, `srvBkRowT`, `srvBkRowP`,
+  `bkRenRow`, `bkRenRow_crash`; no root reaches a `sorry`.
+## 2026-12-05 — the WAL row's `.handle` arm keeps the files' synced mark and read facts (B4-R item 5, `srvWalRowT`; OK 94365971 #50 7437780657; etcd-grove-03's OK on the definition pending)
+
+- **Spec.** `srvWalRowT id B .handle` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/InvCrashImage.lean`, R4 point 1's
+  rows; a definition the restart crash contract `srvFilesLent` and `srvKeepRF` are written in). SpecPlan: no counterpart.
+- **Defect.** The arm held `∃ h, ⌜h.toWalA = B.a⌝ ∗ walHistH h (walRestartHist B.Hs) true` and the area's crash token,
+  but no synced mark and no fact tying the history to `B.σ`. A crash in this phase may then leave any prefix of the
+  history (`walHistH_crashRT` at mark 0), reading to some `σ'` other than `B.σ`, while the next start's image needs
+  `StorageHoldsHF Sr σ` at the slot's raft state: `srvKeepRF_crash.law`'s `.handle` arm was unprovable
+  (`walHandleK_crash`, a `sorry`).
+- **Evidence.** The `.files` arm's `walFilesK` carries `walSyncedLb B.a.dir B.iw |Hs|` and `walFilesFactsC` (gap 3(b));
+  the `.files → .handle` step dropped both. `wal.Open.spec` keeps the incarnation (`walDirIsI dir ic o` before and after,
+  `walOpeningF w dir s ic`), so the opened WAL is at the files' incarnation `B.iw`; the restart's post
+  `wal.restartOkL` gives `walSyncedLb h.dir h.γ.inc |walRestartHist Hs|`, `walRead Hs = some σ` and `walMetaIs h id cid`.
+- **Change.** `| .handle => iprop((∃ h : WalH GF, ⌜h.toWalA = B.a⌝ ∗ walHistH h (walRestartHist B.Hs) true) ∗ tok)` →
+  `| .handle => iprop((∃ h : WalH GF, ⌜h.toWalA = B.a ∧ h.γ.inc = B.iw ∧ h.md = walMetaEnc id B.cid⌝ ∗
+  walHistH h (walRestartHist B.Hs) true) ∗ walSyncedLb B.a.dir B.iw (walRestartHist B.Hs).length ∗
+  ⌜walRead B.Hs = some B.σ ∧ walCommitLe B.Hs ∧ walCommitMono B.Hs ∧ walIdxLe (2 ^ 61 - 1) B.Hs⌝ ∗ tok)`. The pure facts
+  are what the kept files `walFilesK` need of the history a crash leaves (the read, and the three bounds of
+  `walFilesFactsC`; its metadata conjunct is `h.md`'s; the rest, `sized`/`walEntsSized`, `walHistH … true` has), not
+  `walFilesFactsC` whole. No producer of `.handle` exists yet; `walHandleK_crash` is proved over it.
+- **Decision.** OK 94365971 #50 7437780657; etcd-grove-03's OK on the definition pending.
+
+## 2026-12-05 — the take side and the snapshot file's settled form: two gaps found before any text (B4-R R4 point 3, step 3; take side OK'd, etcd-grove-03 #50 7438323290; STOPPED for a decision, nothing applied)
+
+- **Spec (defs, proposed).** `cmtInvKc`, `cmtBodyK`, `bClosedM`, `stopOutM`, `recTok` (`storage/backend/InvBackend.lean`,
+  `InvStop.lean`), a new `bkRecAt_take`; `srvBkRowT`/`srvBkRowP` `.renamed j`/`.open1 j` (`InvCrashImage.lean`).
+- **Gap 1: a closed witness from `Close` cannot be tied to the row's record.** `bkRecAt i0 D KB IC gic γt P W Pk` is
+  `∃ γd gh, recInv γd …`; its forward arm reaches `cmtInvKc γ' …` at some `γ'` with `γ'.db = γd`. `Close` runs on the
+  code's backend `γo` (`RecoverSnapshotBackend`'s `isBackend γo …`, whose mode is existential: `∃ md, cmtInvM γo … md ∗
+  bModeTag γo md.tagOf`). Any witness `Close` can give is about `γo` (e.g. a persistent `recClosed γo`), and nothing
+  says `γo = γ'`, nor refutes `recInv`'s first arm (`dbCrashKeep γd i0 D D ∗ KB D D`) from a fact about `γo`. The tag
+  (`(t, gk, gic)`), `bModeGic` and `γt` do not identify a backend (all caller-chosen or shared). So `bkRecAt_take` as
+  OK'd is not provable from `Close`'s post, whatever the witness. (The witness itself is easy: the record token as a
+  `dghostVar gk` of `Bool`, half kept in the stopped arm, half handed out by `stopOutM`, both flipped to a discarded
+  `true` at `Close`'s commit; then `recClosed γ` refutes the running and stopped-unclosed arms.)
+  Candidates:
+  - **(T1) the old backend's mode reaches `Close`'s caller.** The crash-mode open's post (`newPostKM`, through
+    `OpenBackend.spec`/`bootstrapBackend`'s and `RecoverSnapshotBackend`'s pre) states `cmtInvM γ P (W γ) (Pk γ) md` at
+    the caller's `md`; `Close`'s crash post gives `recClosed γ`; the take is over the commit invariant itself,
+    `cmtKc_take : cmtInvKc γ P W Pk i0 KB IC gic γt ∗ recClosed γ ∗ token γt ∗ notCrashed ={E}=∗ notCrashed ∗ ∃ Dl Dn,
+    dbFileDurC i0 Dn ∗ KB Dl Dn` (no `bkRecAt`); the row from `.open0` on holds that `cmtInvKc` (a `SrvRowsB` field for
+    `γ`, filled by a ghost step after the open returns), and `RecoverSnapshotBackend` hands `Close`'s witness to the
+    caller's `renStep` (`rsbRecPreM`'s `renStep` under `recClosed γo -∗`). Wide: four storage specs, `bootOkRK`'s
+    content if the open's post changes there.
+  - **(T2) the link at the handoff.** `newFileM`'s update commits `∀ γd gh` instead of `bkRecAt`'s existentials (the row
+    binds them), the handoff leaves a persistent `recLinked gh γ` (the forward arm's token as a discarded `dghostVar gh
+    γ`), the crash-mode open's post gives it, and `Close`'s post `recClosed γ`. Also wide (newFileM, the open's posts).
+- **Gap 2: no source for the snapshot file's `fileHoldsMDurC is Ds`.** (etcd-grove-03's check (b).) The snapshot
+  directory's row keeps a saved index's file as `fileAtDur` (`snapFileAt`, `fileAtCrashF … durNamed`: `fileHoldsMDur i
+  D`, bytes and name durable), but not the settled `fileHoldsMDurC` (also `m.cut = none` and the crash sizes known).
+  `snapDir_take` hands out only `snapHeld` (`fileAtDur_fileAt`: the plain `fileAt`), dropping durability; and nothing
+  in a running generation turns `fileHoldsMDur` into `fileHoldsMDurC` (its only producers are bbolt's crash-mode
+  `Close` and the crash laws). Missing: (i) a durable take (`snapHeld` keeping `fileAtDur`, or a durable twin of the
+  token), and (ii) either a law `fileHoldsMDur ⊢ fileHoldsMDurC` after `SaveDBFrom`'s sync (a file-extension fact: the
+  sync leaves no cut and known crash sizes?) or the crash-mode open (`Open.specC`) taking `fileHoldsMDur`.
+- **Check (a), `Dl = Dn = B.Dn`:** does not hold syntactically. `Close`'s final commit (`CreateMetaBucket`'s batch,
+  point 4) steps the payload by `kbStepI`, so the take gives `KB Dl Dn` at unknown `Dl Dn`; the only pin is
+  `srvKBWF … B.Dn Dl Dn`'s floor (`metaIdxOf B.Dn ≤` both indices, the counters bounded by `B.Dn`'s). So `.renamed j`
+  binds `∃ Dl Dn` with `fileHoldsMDurC i0 Dn ∗ KB Dl Dn` (`KB := srvKBWF … B.Dn`).
+- **Nothing applied.**
+
+## 2026-12-05 — T1: the record token as a `Bool`, `recClosed` from the crash-mode `Close`, the taken arm and `cmtKc_take`; the witness to `renStep` (B4-R R4 point 3, gap 1; decided, etcd-grove-03 #50 7438529639)
+
+- **Spec (defs and proved storage specs, generalized in place).** `storage/backend/InvBackend.lean` (`recTok`, new
+  `recTokD`/`recTokF`/`recClosed`, `cmtBodyK`, `cmtInvKc`, new `cmtKc_take`), `NewAlloc.lean` (`cmtFresh`),
+  `InvStop.lean` (`bClosedM`, new `recClosedM`), `Spec/.../storage/backend/backend__Close.lean` (through `bClosedM`),
+  `Spec/.../storage/RecoverSnapshotBackend.lean` (`rsbRecPreM`; the post through `bClosedM`),
+  `Spec/.../etcdserver/{EtcdServer__Cleanup,recoverSnapshot}.lean` (through `bClosedM`). SpecPlan: none.
+- **Defect.** Gap 1 (the entry above): no witness tied `Close`'s commit to the backend whose record a row holds, so
+  the payload could not leave `cmtInvKc`'s stopped side without `crashed`.
+- **The open's post: no change needed.** The crash-mode opens already state the commit invariant at the caller's
+  mode: `backend.New.spec`'s `newOutM … (.crash i0 KB IC gic γt _ _) = cmtInvKc γ P (W γ) (Pk γ) i0 KB IC gic γt ∗ Qc ∗
+  …`, and `OpenBackend.spec`/`OpenSnapshotBackend.spec`/`RecoverSnapshotBackend.spec`'s `openOutM … bm` the same. So
+  T1's identity is already where the backend is made; nothing in the open's posts moves.
+- **`bootOkRK`'s content does not change.** Nothing instantiates it at a crash tag yet (only `bootOkR := bootOkRK …
+  none`); the crash contract that will (`bootOkRK … (some i0)`) must carry `openOutM`'s `cmtInvKc γB …` (or the row
+  must), which is a statement of that contract, not of `bootOkRK` today.
+- **Change.**
+  - `recTok`, before: `∃ (gm gc gt : GName) (t : Option Fs.Ino) (gk gic : GName), dghostVar γ.txb DFrac.discard (gm, gc,
+    gt) ∗ dghostVar gt DFrac.discard (t, gk, gic) ∗ ghostVar gk 1 ()`; after: `recTok γ := recTokD γ (DFrac.own (1 :
+    Qp).half) false`, with `recTokD γ dq b := ∃ (gm gc gt : GName) (t : Option Fs.Ino) (gk gic : GName), dghostVar γ.txb
+    DFrac.discard (gm, gc, gt) ∗ dghostVar gt DFrac.discard (t, gk, gic) ∗ dghostVar gk dq b` (the token a `Bool`
+    `dghostVar`), `recTokF γ := recTokD γ (DFrac.own 1) false` (whole, the running arm's), `recClosed γ := recTokD γ
+    DFrac.discard true` (persistent).
+  - `cmtBodyK γ P W Pk i0 KB`, before: `(∃ Dc Dl, dbCrashKeep γ.db i0 Dl Dc ∗ KB Dl Dc ∗ fkRd γ P (Dc, ⟨∅, W64 0⟩) ∗ cmtRegs
+    γ P W Pk Dc ∗ recTok γ) ∨ (bStopped γ ∗ ((∃ Dl Dn, dbCrashKeep γ.db i0 Dl Dn ∗ KB Dl Dn) ∨ (recTok γ ∗ ∃ Dl Dn,
+    dbFileDurC i0 Dn ∗ KB Dl Dn)))`; after, `cmtBodyK γ P W Pk i0 KB γt`: `(∃ Dc Dl, … ∗ cmtRegs γ P W Pk Dc ∗ recTokF γ)
+    ∨ (bStopped γ ∗ ((∃ Dl Dn, dbCrashKeep γ.db i0 Dl Dn ∗ KB Dl Dn ∗ recTok γ) ∨ (recClosed γ ∗ ((∃ Dl Dn, dbFileDurC i0
+    Dn ∗ KB Dl Dn) ∨ token γt))))`. The stop keeps one half of the token beside the record and hands out the other
+    (`stopOutM … (some _) = recTok γ`, text unchanged); `Close`'s commit joins them, flips them to `true` and discards
+    them (`recClosed`); the last arm is the taken one (`cmtKc_take` put the token `γt` there).
+  - `cmtInvKc`: its invariant `inv cmtN (cmtBodyK γ P W Pk i0 KB ∨ (crashed ∗ token γt))` →
+    `inv cmtN (cmtBodyK γ P W Pk i0 KB γt ∨ (crashed ∗ token γt))`.
+  - `cmtFresh`'s last conjunct `recTok γ` → `recTokF γ`.
+  - New law `cmtKc_take (hKBt : ∀ Dl Dn, Timeless (KB Dl Dn)) (hE : ↑cmtN ⊆ E) : cmtInvKc γ P W Pk i0 KB IC gic γt ∗
+    recClosed γ ∗ token γt ∗ notCrashed ⊢ |={E}=> notCrashed ∗ ∃ Dl Dn, dbFileDurC i0 Dn ∗ KB Dl Dn` (the taken arm
+    left: `bStopped γ ∗ recClosed γ ∗ token γt`).
+  - `bClosedM`, before: `bClosedM (γ : DBNames) : Option Fs.Ino → Data → IProp GF | none, D => bClosed γ D | some i0, _
+    => onFs (bbolt.boltIno γ i0)`; after: `bClosedM (γ : BNames) : … | none, D => bClosed γ.db D | some i0, _ => onFs
+    (bbolt.boltIno γ.db i0) ∗ recClosed γ`. Its users pass `γ` for `γ.db`: `backend.Close.spec`'s success
+    branch `⌜err = nil⌝ ∗ bClosedM γ.db t D` → `⌜err = nil⌝ ∗ bClosedM γ t D` (so `Close`'s crash-mode post gains
+    `recClosed γ`), and the same in `RecoverSnapshotBackend.spec`'s, `recoverSnapshot`'s and `EtcdServer.Cleanup`'s posts.
+    New `recClosedM γ : Option Fs.Ino → IProp GF` (`none` ⇒ `True`, `some _` ⇒ `recClosed γ`) and `bClosedM_recClosedM`.
+  - `rsbRecPreM`'s update, before: `renStep src dst γd none s2 Qr`; after: `recClosedM γo t -∗ renStep src dst γd none s2
+    Qr` (`RecoverSnapshotBackend` hands `Close`'s witness to the caller's update; the plain bundle `rsbRecPre_M` ignores it).
+- **Decision.** T1, etcd-grove-03 (#50 7438529639).
+- **Build and reach scan.** Full VM build after merging `b4r-item5` (`662f3a9def`): 73921 jobs, exit 0
+  (`CrashImageKRFHolds` included). Fresh scan, all 10189 roots, `nomention` of `recTok recTokD recTokF recClosed
+  recClosedM cmtBodyK cmtInvKc cmtKc_take bClosedM rsbRecPreM backend.Close.spec RecoverSnapshotBackend.spec cmtFresh
+  snapHeld`:
+  - No axiom mentions `bClosedM`, `recClosedM`, `rsbRecPreM`, `cmtKc_take`, `cmtFresh` or either spec.
+  - The same 34 axioms mention `cmtInvKc`, `cmtBodyK`, `recTok`, `recTokD`, `recTokF` and `recClosed`. They reach them
+    all one way: `isBackend`'s `∃ md, cmtInvM γ … md ∗ bModeTag …` unfolds to `cmtInvKc` at `md = .crash …`. They are
+    the bootstrap axioms (`wp_proofOne`, `wp_proofRestart`, `wp_proofUnserved`, `wp_proof_dist`), the 27 dist client
+    axioms (`etcd_dist.*`, `etcd_dist.authd.*`, `etcd_dist.view.*`), `EtcdServer.leaseTimeToLive`,
+    `EtcdServer.monitorStorageVersion`, `EtcdServer.rangeStream`, `auth.NewAuthStore` and
+    `schema.membershipBackend.MustReadMembersFromBackend`.
+  - The route existed before T1: `cmtInvKc`, `cmtBodyK` and `recTok` were already on it. What changed is the crash arm's
+    body under an existential mode. In a post, `.plain` witnesses it, so no post claims more. In a pre, the arm is only
+    assumed. So no axiom's statement strengthens.
+  - `snapHeld`: one axiom, `bootstrap.wp_proofRestart` (see the durable take's entry).
+
+## 2026-12-05 — the durable take: `snapHeld` keeps `fileAtDur` (B4-R R4 point 3, gap 2; PROPOSED, not applied; OK'd in principle by etcd-grove-03 #50 7438529639, the contract-level before/after to them first)
+
+- **Spec (defs, proposed).** `storage.snapHeld` and `storage.snapHeld_intro` (`Proof/.../storage/SnapHeld.lean`, sealed:
+  `@[no_expose]`, opened only by `OpenSnapshotBackend`'s proof); `snapRowB2` (`InvRestart.lean`), whose plain-file arm
+  `NewServerR` seals. SpecPlan: none.
+- **Defect.** `snapDir_take(Q)` hands out the snapshot's `.snap.db` as `snapHeld p D R' := fileAt p D ∗ R'`, dropping the
+  durability the directory's row had (`snapFileAt`'s saved arm, `fileAtDur`: `fileAtCrashF … durNamed`, bytes and name
+  durable). The `.renamed j` row needs the snapshot file durable (gap 2), and nothing gets durability back from `fileAt`.
+- **Proposed change (generalized in place, no twin).**
+  - `snapHeld`, before: `@[no_expose] def snapHeld (p : GoString) (D : backend.Data) (R' : IProp GF) : IProp GF :=
+    iprop(backend.fileAt p D ∗ R')`; after: `@[no_expose] def snapHeld (p : GoString) (D : backend.Data) (R' : IProp GF) :
+    IProp GF := iprop(backend.fileAtDur p D ∗ R')`.
+  - `snapHeld_intro`, before: `backend.fileAt p D ∗ R' ⊢ snapHeld p D R'`; after: `backend.fileAtDur p D ∗ R' ⊢ snapHeld p
+    D R'`.
+  - `snapDir_take`'s and `snapDir_takeQ`'s posts: text unchanged (`∃ D, storage.snapHeld (snap.snapDBPath sd i) D R' ∗ □
+    img i D`); their proofs drop the final `backend.fileAtDur_fileAt` (the row's saved arm is already `fileAtDur`).
+  - `snapRowB2`'s second arm, before: `backend.fileAt (snap.snapDBPath (config.snapDirOf dd) j) Ds ∗ □ srvImageM γ.authOn γ j
+    Ds`; after: `backend.fileAtDur (snap.snapDBPath (config.snapDirOf dd) j) Ds ∗ □ srvImageM γ.authOn γ j Ds` (the file an
+    install took before the stop or crash, which `NewServerR` seals with `snapHeld_intro`); its producers give the durable
+    form (to check: they take it from `snapDir_take`'s unsealed predecessor or from a crash, `fileHoldsMDur` either way).
+  - `OpenSnapshotBackend`'s proof (the only opener): `backend.fileAtDur_fileAt` where it unseals, until gap 2's option
+    lets the rename keep the durable form for the caller's update.
+  - The settled `C` form (gap 2's (ii)/(iii), pending etcd-grove-03) is not part of this change: `snapHeld` keeps
+    `fileAtDur` (`fileHoldsMDur`), which (iii) would strengthen to the `C` form in `fileAtCrashF`'s saved variant.
+- **Who names `snapHeld` (polarity).**
+  - **Axioms** (`nomention` scan, all roots, 2026-12-05): one, `bootstrap.wp_proofRestart`, through
+    `bootstrapRestartContract`/`bootstrapCrashContract` (`InvRestart.lean:1147`, `InvCrashImage.lean:873`). It is in the
+    contract's `.recover` case: given in the pre (the contract hands the sealed token to `OpenSnapshotBackend`), and
+    returned in the error branch's post. In the pre, a durable `snapHeld` is a stronger assumption, so the axiom asks
+    for more and asserts nothing new. In the post, the axiom would claim the durable form back.
+  - **Proved contracts that name it:** `OpenSnapshotBackend.spec` (pre: taken; post: the error branch gives it back);
+    `RecoverSnapshotBackend.spec` (pre through `rsbRecPreM`; post: error branch); `bootstrapBackend.spec`,
+    `bootstrapBackendRestartAt.spec`, `bootstrapRestartBranch` (pre and error posts); `EtcdServer.applySnapshot.spec` (the
+    install's take, post side); `ReleaseSnapDBs`'s spec (docstring only).
+  - In every error post the token comes back as it went in, so the durable form has to survive the error path. Today's
+    proofs return the sealed token untouched, so this holds.
+- **Decision.** Pending: the contract-level before/after goes to etcd-grove-03 first (#50 7438529639).
+
+## 2026-12-05 — the `.recover` rows' last two phases: `.renamed j` in the `if` form, `.open1 j` at the snapshot backend (B4-R R4 point 3, step 3; (3a) decided, etcd-grove-03 #50 7439004809; landing condition, 7436436528)
+
+- **Spec (defs).** `etcdserver/InvCrashImage.lean`: `SrvRowsB` (new fields), `bkRenRow`, `srvBkRowT`, `srvBkRowP`,
+  `srvRowsT` (new parameter), new `bkRenNameHQ`, `srvBkRow_renamed`, `srvBkRow_open1`; `dist/crash/CrashImageK.lean`:
+  `srvKeepRF`, `srvKeepRF_lends` (pass the payload), `bkRenRow_crash` (post); `dist/crash/CrashImageKLaw.lean`:
+  `bkPhaseRow`'s renamed arm (so `bkRowNext.law`'s renamed case). SpecPlan: none. Trusted text: none.
+- **Defect.** `srvBkRowT`/`srvBkRowP` were `False`/`True` at `.renamed j`/`.open1 j` (landing condition); `bkRenRow`
+  wanted one payload `KB D Ds` at the old file's data, which the take (`cmtKc_take`: `KB Dl Dn` at unknown `Dl Dn`,
+  check (a)) stepped by `kbStepI` with `Ds`'s certificate gives only as `KB (if Ds = Dn then Dl else Dn) Ds`.
+- **Change.**
+  - `SrvRowsB`: new fields `is : Fs.Ino`, `Ds : backend.Data`, `γt1 : GName` (the snapshot backend's file, data and
+    open token name). No `γb` field (see Open below).
+  - `bkRenRow`, before: `bkRenRow R J i0 is j D Ds KB := ⌜∃ c, theFs GF = some c⌝ ∗ onFs (fileHoldsMDurC i0 D) ∗
+    onFs (fileHoldsMDurC is Ds) ∗ onFs (bkRenNameF R J i0 is) ∗ KB D Ds`; after: `bkRenRow R J i0 is j Ds KB :=
+    ⌜∃ c, theFs GF = some c⌝ ∗ ∃ Dl Dn, onFs (fileHoldsMDurC i0 Dn) ∗ onFs (fileHoldsMDurC is Ds) ∗ onFs (bkRenNameF
+    R J i0 is) ∗ KB (if Ds = Dn then Dl else Dn) Ds` (the parameter `D` gone, `Dl Dn` bound).
+  - `bkPhaseRow`'s renamed arm: `bkRenRow … R J i0 is j D Ds KB` → `bkRenRow … R J i0 is j Ds KB` (`bkRowNext.law`'s text
+    otherwise unchanged; its proof unchanged but for the call).
+  - `bkRenRow_crash`'s post, before: `∃ i' D' Dl Dn, ⌜db = i' ∧ (i' = i0 ∧ D' = D ∨ i' = is ∧ D' = Ds) ∧ (D' = Dl ∨ D' =
+    Dn)⌝ ∗ fileHoldsMDurC i' D' ∗ KB Dl Dn ∗ …`; after: `∃ i' D' Ka Kb, ⌜db = i' ∧ (i' = i0 ∨ i' = is ∧ D' = Ds) ∧ (D' = Ka
+    ∨ D' = Kb)⌝ ∗ fileHoldsMDurC i' D' ∗ KB Ka Kb ∗ …` (rest unchanged).
+  - new `bkRenNameHQ J i0 is r := ∃ h, osNames J (.only [db]) (own r) h ∗ nameCrash h J db (durOldNew i0 is)`.
+  - `srvBkRowT B KT` → `srvBkRowT B KT KB` (the open backend's payload, which `.renamed` holds); new arms:
+    `.renamed _ => ⌜∃ c, theFs GF = some c⌝ ∗ (∃ Dl Dn, onFs (fileHoldsMDurC B.i0 Dn) ∗ onFs (fileHoldsMDurC B.is B.Ds) ∗
+    onFs (bkRenNameHQ B.J B.i0 B.is srvRowShare) ∗ KB (if B.Ds = Dn then Dl else Dn) B.Ds) ∗ £ 2`;
+    `.open1 _ => ⌜∃ c, theFs GF = some c⌝ ∗ onFs (bkNameHQ B.J B.is srvRowShare) ∗ £ 1 ∗ £ 1 ∗ token B.γt1`
+    (before: both `False`).
+  - `srvBkRowP`: `.renamed _ => onFs (osSharedInv B.a.R)`; `.open1 _ => onFs (osSharedInv B.a.R) ∗ ∃ IC gic P W Pk,
+    bkRecAt B.is B.Ds KB IC gic B.γt1 P W Pk` (before: both `True`).
+  - `srvRowsT id B KT o` → `srvRowsT id B KT KB o := srvWalRowT id B o.w ∗ srvBkRowT B KT KB o.b`; `srvRowsT_timeless`
+    takes `[∀ Dl Dn, Timeless (KB Dl Dn)]` (the slot's `srvKBWF`'s timelessness is an open obligation: no instance yet,
+    `bkImgAny` is over sealed predicates; the crash-mode `BMode.crash` needs the same `hKBt`).
+  - New laws `srvBkRow_renamed : srvBkRowT B KT KB (.renamed j) ∗ srvBkRowP B KP KB (.renamed j) ⊢ bkRenRow B.a.R B.J
+    B.i0 B.is j B.Ds KB ∗ £ 2` and `srvBkRow_open1 : … (.open1 j) ⊢ bkOpenRow B.a.R B.J B.is B.Ds KB`.
+- **Open.** (1) The `γb` field cannot be an outer binder: `SrvRowsB` is fixed when the lent rows are made (the
+  restart's start, from the crash image), before `backend.New` allocates the old backend's names. Proposed instead: no
+  row field; the step `stopped → renamed j` (the lent `renStep` instance, step 4) uses code's own `cmtInvKc γo …`
+  (`openOutM … bm`, at `bm = .crash B.i0 (srvKBWF … B.Dn) IC gic B.γt …`), `Close`'s `recClosed γo` (`rsbRecPreM`'s
+  wand), and the row's `token B.γt` with `cmtKc_take`. (2) The certificate's `metaIdxOf B.Dn ≤ metaIdxOf Ds` at the step:
+  `metaIdxOf Ds = j` follows from the snapshot's image (`metaIdxOf_encMeta`, `imageRestAt`'s first row); `metaIdxOf
+  B.Dn = c` is not in the rows: it must come from the caller's `View` (`RecoverSnapshotBackend.spec`'s `isMetaBackend`
+  view reading `c`) being the old backend's at `B.Dn`, to check in step 4. (3) The success path still loses the
+  snapshot file's settled form at `os.Rename` (`fileAtQ`): step 4.
+- **Decision.** (3a) etcd-grove-03 #50 7439004809; the rows' contents per the brief of 2026-12-05 (session 94365971).
+  `CrashImageKRFHolds.lean` (worker-b57933be's) breaks at its `.renamed j`/`.open1 j` cases (it refuted them as
+  `False`) and at `srvBkRowT`'s/`srvRowsT`'s new parameter: theirs to redo via `srvBkRow_renamed`/`bkRenRow_crash` and
+  `srvBkRow_open1`/`bkOpenRow_crash`.
+
+## 2026-12-05 — decision (4), a retired disjunct in the certificate: the path check done; the witness's text STOPPED for a design question (B4-R R4 point 3; decided in principle, etcd-grove-03 #50 7439281788; nothing applied)
+
+- **Spec (defs, proposed).** `srvICF` (`dist/crash/KBStep.lean`), so `kbIcLaw … (srvICF …)` (the certificate law B4-R takes
+  as an explicit hypothesis), and the payload `srvKBWF` (`CrashImageK.lean`), whose step law `srvKBWF_step` must still
+  hold at the new `IC`.
+- **The server's paths (pinned fork; the Go of the stale `.lake/go-src/etcd` checkout, whose `OpenSnapshotBackend` lacks
+  the pin's `syncDir` after the rename, read for the rest).**
+  - `storage.RecoverSnapshotBackend` (`server/storage/backend.go`, pin `:113`): `oldbe.Close()` **before**
+    `OpenSnapshotBackend`'s rename, so `db` still names the old file: this `Close`'s commit must keep the image (its
+    pre-commit hook writes the consistent index the old backend already stores: `ci.SetBackend(be)` at
+    `bootstrap.go:265`, `unsafeUpdateConsistentIndex` never decreases). Proof: `RecoverSnapshotBackend.lean:168`.
+  - `bootstrapBackend`'s deferred `be.Close()` on error (`bootstrap.go:262`): the old backend (`maybeDefragBackend`'s,
+    `ValidSnapshotEntries`' errors) or the new one (the `kvindex < snapshot index` error after a recovery); `db` names it
+    in both: image. Proof: `bootstrapBackend.lean:479,631,891`.
+  - `bootstrap`'s `backend.Close()` on `bootstrapCluster`/`Finalize` errors (`bootstrap.go:95,103` →
+    `bootstrappedBackend.Close`, `:181`): `db` names it: image. Proof: `bootstrappedBackend__Close.lean:42`.
+  - `EtcdServer.Cleanup` (`server.go:957`), under `bemu`: `applySnapshot` holds `bemu` from before the rename until
+    `s.be = newbe`, so `s.be` is what `db` names: image. Proof: `EtcdServer__Cleanup.lean:56`.
+  - `applySnapshot` (`server.go:1032-1158`): `OpenSnapshotBackend` (rename, then the pin's `syncDir`), `SetBackend(newbe)`,
+    `Restore`, `s.be = newbe`, then `oldbe.Close()` in a goroutine (`:1155`): `db` names the new inode and the rename is
+    durable: **the retired case**. Also every old-backend commit after `SetBackend(newbe)` writes the new index (the
+    shared hooks), so all of them are retired, not only `Close`'s. No error path closes `newbe` (its open's and
+    `Restore`'s errors panic), and none closes a backend before its rename but `RecoverSnapshotBackend`'s, above.
+  - So the condition holds on every path: the only commits that are not images come after a durable rename.
+- **The design question (stopped).** The retired disjunct must be refutable wherever `db` still names the backend:
+  `srvKBWF` has to admit retired data (the step at a retired `S` makes `S` the payload's second data), so
+  `srvKBWF_srvKBW` (the crash lemma's read, `CrashImageKRFHolds.lean:316`, worker-b57933be's) must refute it at every
+  crash reading the old file, e.g. from the `.open0`/`.stopped` rows' `bkNameHQ B.J B.i0 ½` (`nameCrash h0 J db
+  (durNamed i0)`). A witness "from the rename's log entry" (`nameCrash h J db (durNamed is)`, `is ≠ i0`, after the pin's
+  `syncDir`; or `osLogEnt x e ∗ osCommitLb (x+1)` with `e` writing `db := is`) is about another history `h`, and the file
+  extension has no law relating two `nameCrash` facts at different histories, nor a logged entry to a claim's history,
+  nor "an unlinked inode is never relinked". Candidates:
+  - (R1) a file-extension law (Perennial's extension, its own change): a committed entry writing `(J, b)` lies in every
+    later claim's history on `b`, plus "an inode a rename unlinked is never named again"; the witness the committed
+    rename entry.
+  - (R2) a witness minted at the rename's commit point by the lent `renStep` instance, exclusive with a half the backend
+    row holds while `db` names `i0` (a `dghostVar gR` of `Bool`, `gR` an outer, caller-chosen name like `γt`): not a
+    bare flag, since only the rename's commit can mint it, but not a file-extension fact either.
+  - (R3) keep the image everywhere and handle `applySnapshot`'s late commits otherwise (the old backend's commit
+    invariant at a frozen certificate once its file is unlinked).
+- **Nothing applied.**
+- **Build and reach (the rows' entry above, at `351c7e9f50`).** Full VM build: 45436 jobs reached, the one failure
+  `CrashImageKRFHolds.lean` (lines 152, 153, 227, 328: the new `srvBkRowT` parameter and its `False` cases; nothing
+  imports it). `tcb-report --check`: matches (316 axioms, 0 `sorry`s, 62 opaques); tier ok (202); bounds 384. Fresh
+  scan, all 10189 roots, `nomention bkRenRow srvBkRowT srvBkRowP srvRowsT SrvRowsB bkRenNameHQ bkPhaseRow fileAtPend
+  fileAtCrashFS`: no axiom mentions the rows' definitions; `fileAtPend`/`fileAtCrashFS` (the pending arm, split off)
+  are mentioned by the five axioms of the (iii′) scan through the snapshot directory's invariant handle
+  (`SaveDBFrom`, `ReleaseSnapDBs`, `bootstrap.wp_proofRestart`, `Serve_dist`, `NewPeerHandler_dist`).
+
+## 2026-12-05 — R2: the retired disjunct in the certificate and the payload, the generations' live tokens in the rows, the rename's row step (B4-R R4 point 3/step 4; decided, etcd-grove-03 #50 7440349588: R2, no `γb` field)
+
+- **Spec (defs).** `dist/crash/KBStep.lean`: `srvICF` (so `kbIcLaw … (srvICF …)`, the certificate law B4-R takes as an
+  explicit hypothesis), `srvKBWF_step`; `dist/crash/CrashImageK.lean`: `srvKBWF`, `srvKBWF_srvKBW` (replaced by
+  `srvKBWF_notRetired`), `srvKBWF_open`, `srvKeepRF`/`srvKeepRF_lends` (the payload family); `etcdserver/InvCrashImage.lean`:
+  `SrvRowsB` (two fields), `srvBkRowT`, `srvBkRowP`, `srvRowsT`, `srvRowsP`, `srvRowsT_timeless`, `srvBkRow_settled/open0/
+  stopped/renamed/open1`; mvcc's API (`Spec/.../mvcc/EtcdBackend.lean`): new instance `mvccImage_timeless`. SpecPlan: none.
+  Trusted text: none.
+- **Defect.** `srvICF` asked an image of every committed data, which `applySnapshot`'s late `oldbe.Close()` (`server.go:1155`,
+  after the rename and its `syncDir`, the only such commit: previous entry's path check) does not give; `srvKBWF` was not
+  timeless (`srvRowsT_timeless`'s and `BMode.crash`'s `hKBt`, `cmtKc_take`'s).
+- **Change (before → after).**
+  - `srvICF γ ρo D0 S := □ bkImgAny γ ρo S ∗ ⌜metaIdxOf D0 ≤ metaIdxOf S⌝` → `srvICF γ ρo γr D0 S := srvRetired γr ∨
+    □ bkImgAny γ ρo S ∗ ⌜metaIdxOf D0 ≤ metaIdxOf S⌝` (the `uint.nat` casts as before).
+  - `srvKBWF γ ρo γm γf D0 Dl Dn := bkPayload γ ρo Dl Dn ∗ ⌜floors⌝ ∗ counters` → `srvKBWF γ ρo γm γf γr D0 Dl Dn :=
+    (srvRetired γr ∨ bkPayload γ ρo Dl Dn ∗ ⌜floors⌝) ∗ counters` (counters unchanged).
+  - `kbIcLaw` itself unchanged (generic in `IC`); at `srvICF` its text is now `kbIcLaw γ P W Pk (srvICF γs ρo γr D0)`.
+  - New (`InvCrashImage.lean`): `srvLive γr := dghostVar γr (own 1) false` (timeless), `srvRetired γr := dghostVar γr
+    □ true` (persistent, timeless), `srvLive_retired : srvLive γr ∗ srvRetired γr ⊢ False`, `srvLive_retire : srvLive γr
+    ⊢ |==> srvRetired γr`, `srvLive_alloc`.
+  - `SrvRowsB`: new fields `γr γr1 : GName` (the old backend's generation, the snapshot backend's).
+  - The rows' payload is a family over the generation: `KB : Data → Data → IProp` → `KB : GName → Data → Data → IProp` in
+    `srvBkRowT`, `srvBkRowP`, `srvRowsT`, `srvRowsP` (`srvKeepRF` passes `fun g => srvKBWF γ B.ρo B.γm B.γf g B.Dn`);
+    `.open0`/`.stopped`'s record at `KB B.γr`, `.open1`'s at `KB B.γr1`, `.renamed`'s payload `KB B.γr1 (if …) B.Ds`.
+  - `srvBkRowT`: `.settled`, `.open0`, `.stopped` gain `∗ srvLive B.γr ∗ srvLive B.γr1`; `.renamed j`, `.open1 j` gain
+    `∗ srvLive B.γr1`.
+  - Laws' posts gain the tokens: `srvBkRow_settled … ∗ token B.γt ∗ srvLive B.γr ∗ srvLive B.γr1`; `srvBkRow_open0`/
+    `_stopped`: `bkOpenRow … (KB B.γr) ∗ srvLive B.γr ∗ srvLive B.γr1`; `srvBkRow_renamed`: `bkRenRow … (KB B.γr1) ∗ £ 2 ∗
+    srvLive B.γr1`; `srvBkRow_open1`: `bkOpenRow … B.is B.Ds (KB B.γr1) ∗ srvLive B.γr1`.
+  - `srvKBWF_srvKBW : srvKBWF … ⊢ srvKBW …` (false now) → `srvKBWF_notRetired : srvKBWF γ ρo γm γf γr D0 Dl Dn ∗ srvLive γr
+    ⊢ srvKBW γ ρo γm γf Dl Dn ∗ srvLive γr`; new `srvKBWF_regen` (a live generation's payload at another name),
+    `srvKBWF_timeless`, `bkImgAny_timeless`.
+  - New `srvBkRow_renameStep` (`KBStep.lean`): the stopped row's tokens and credits, the take's file and payload at `B.γr`,
+    the snapshot file settled at `B.Ds` with `□ bkImgAny B.Ds` and `metaIdxOf B.Dn ≤ metaIdxOf B.Ds`, and `db`'s renamed
+    claim give `|={E}=>` the `.renamed j` row (payload regenerated to `B.γr1` and stepped) and `srvRetired B.γr`.
+- **Why two generations.** The rename retires the old backend (`db` names `is` from then on), so the snapshot backend's
+  payload cannot be at the same name (its crash read at `.open1` must refute the retired arm): `γr1`, live from the
+  rows' start; `applySnapshot` later retires it (the running server's row, not the restart's).
+- **For worker-b57933be (`CrashImageKRFHolds.lean`).** The read at `:316` uses `srvKBWF_notRetired` with the row's
+  `srvLive` (`srvBkRow_open0`/`_stopped` give `srvLive B.γr` for the payload `KB B.γr`; `_open1` and `_renamed` give
+  `srvLive B.γr1` for `KB B.γr1`); the new outputs of `srvBkRow_*` are to be destructured; the next generation's rows need
+  `srvLive` of fresh `γr γr1` (`srvLive_alloc`, under the law's update) in `.settled`.
+- **Build and reach (at this entry's commit).** Full VM build: the one failure is `CrashImageKRFHolds.lean` (worker-b57933be's;
+  lines 152, 153, 227, 228, 280, 316, 328, 329: the rows' new outputs, `KB` a family, `srvKBWF_srvKBW` gone; nothing imports
+  it). `tcb-report --check`: matches (316 axioms, 0 `sorry`s, 62 opaques); tier ok (202); bounds ok (384). Fresh scan, all
+  10189 roots, `nomention srvICF srvKBWF srvBkRowT srvBkRowP srvRowsT srvRowsP SrvRowsB srvLive srvRetired bkRenRow
+  srvKeepRF`: no axiom mentions any of them (either polarity). `mvccImage_timeless` adds an instance and changes no statement.
+- **Stopped (for 03): the settled snapshot file into the `.renamed` row at the rename's commit.** See
+  `notes/etcd-crash-b4r-r4.md` START HERE: `os.Rename.spec` (one user) generalizes over the framed file predicate, but
+  `renStep`'s update sees only the names' fractions; proposed (a): the update also receives the file `F is` and returns `F' is`.
 
 ## 2026-12-05 — `wal.Create.spec`'s post records the fresh incarnation clean, `walCleanI dir i` (`hNT`, WT-1's route (1), item 4(a); OK'd, etcd-grove-03 #50 7436806235)
 
@@ -18543,6 +19239,332 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   **Decision.** OK: coordinator-E, #89 7444500563, 2026-12-05 ("a premise on the spec or `UserRec`'s invariant,
   whichever reads cleaner").
 
+## 2026-12-05 — (a): the moved file through `renStep`'s update; `os.Rename.spec` over the file predicate (B4-R R4 step 4; decided, etcd-grove-03 #50 7440876005)
+
+- **Spec.** `os.Rename.spec` (`Spec/os/Rename.lean`; its `wp_proof` is a proof, `Proof/os/Rename.lean`, not an axiom);
+  `backend.renStep`, `backend.fileAtQ`, `backend.fileAtI`, `renStep_plain`, `fileAtQ_one`, `fileAtI_fileAt`
+  (`Proof/.../storage/backend/RenStep.lean`, defs); `storage.OpenSnapshotBackend.spec` and `storage.rsbRecPreM`
+  (`RecoverSnapshotBackend.spec`'s bundle), which pass `renStep` and the continuation through. SpecPlan: none (no
+  counterpart of the lent rename). Trusted text: none (`DBFilePath`'s axiom is over `nameAtFQH` since (α), untouched).
+- **Defect.** The `.renamed j` row (`srvBkRow_renameStep`) needs the snapshot backend's settled file
+  (`fileHoldsMDurC B.is B.Ds`, exclusive) at the rename's commit, but `renStep`'s update saw only the names' fractions:
+  the file stayed framed in `os.Rename`'s proof (`Hf`) and came back to code after the call.
+- **Change (before → after).**
+  - `renStep src dst γ s1 s2 Qr` → `renStep src dst γ s1 s2 F Qr` (new `F : Ino → IProp GF`, the moved file's predicate):
+    the update's binder list gains `F is -∗` after the two lent claims (`… -∗ osNames j' … l2 h' -∗ F is -∗ osAUnc …`);
+    its commit output is unchanged in form (`renFileOut … l1 l2 o ∗ (⌜o.isSome⌝ -∗ Qr is)`), `Qr is` now being what the
+    update leaves of the file (and whatever else it gives code).
+  - `fileAtQ path q D := onFs (∃ i, nameAtFQ path q i ∗ bbolt.fileHoldsM i D)` → `fileAtQ path q F := onFs (∃ i,
+    nameAtFQ path q i ∗ F i)`; `fileAtI path q i D := onFs (nameAtFQ path q i ∗ bbolt.fileHoldsM i D)` → `fileAtI path q i
+    F := onFs (nameAtFQ path q i ∗ F i)` (generalized in place: today's at `F := fun i => onFs (bbolt.fileHoldsM i D)`,
+    `F` carrying its own `onFs`, since the file predicates need the extension's instances);
+    `fileAtI_fileAt : fileAtI path 1 i (fun i => onFs (bbolt.fileHoldsM i D)) ⊢ fileAt path D`; `fileAtQ_one` removed (its
+    one use, `OpenSnapshotBackend`'s, gone). New: `fileAtDurS_fileAtQ : fileAtDurS path D ⊢ fileAtQ path 1 (fun i => onFs
+    (bbolt.fileHoldsMDurS i D))`, `fileAtI_durS_fileAt : fileAtI path 1 i (fun i => onFs (bbolt.fileHoldsMDurS i D)) ⊢
+    fileAt path D`; `KBStep.lean`: `bkImg_fileHoldsMDurS_C`, `srvBkRow_renameStepS` (`srvBkRow_renameStep` from the
+    settled `fileHoldsMDurS B.is B.Ds`).
+  - `renStep_plain src dst γ : ⊢ renStep src dst γ none none (fun _ => True)` → `renStep_plain src dst γ F : ⊢ renStep src
+    dst γ none none F F` (the plain update passes the file through).
+  - `os.Rename.spec`, before:
+    ```
+    ∀ src dst D γ c1 c2 s1 s2 Qr, parentOf src = parentOf dst → src ≠ dst → fracRest c1 s1 → fracRest c2 s2 →
+    {{ fileAtQ src c1 D ∗ bPathQ γ dst c2 ∗ renStep src dst γ s1 s2 Qr }} os.Rename #src #dst
+    {{ err, ⌜err = nil⌝ ∗ ∃ is, fileAtI dst c2 is D ∗ fileFreeQ src c1 ∗ renamed src dst ∗ Qr is }}
+    ```
+    after (one spec, generalized in place over the file predicate `F`):
+    ```
+    ∀ src dst (F : Ino → IProp GF) γ c1 c2 s1 s2 Qr, parentOf src = parentOf dst → src ≠ dst → fracRest c1 s1 → fracRest c2 s2 →
+    {{ fileAtQ src c1 F ∗ bPathQ γ dst c2 ∗ renStep src dst γ s1 s2 F Qr }} os.Rename #src #dst
+    {{ err, ⌜err = nil⌝ ∗ ∃ is, fileAtI dst c2 is Qr ∗ fileFreeQ src c1 ∗ renamed src dst }}
+    ```
+    (`os.Rename` passes the file part to the update at the commit; today's is `F := fun i => onFs (bbolt.fileHoldsM i D)` with
+    `renStep_plain`, `Qr := F`.)
+  - `storage.OpenSnapshotBackend.spec` and `rsbRecPreM`: the update `renStep (snapDBPath …) (backendPathOf …) γ none s2 Qr`
+    → `renStep … γ none s2 (fun i => bbolt.fileHoldsMDurS i D) Qr` (the snapshot file as `snapHeld` keeps it: settled,
+    `fileAtDurS`'s file part); the continuation `∀ is, Qr is -∗ fileAtI (backendPathOf …) c2 is D -∗ renamedDur … -∗
+    newFileM …` → `∀ is, fileAtI (backendPathOf …) c2 is Qr -∗ renamedDur … -∗ newFileM …`. Everything else unchanged.
+    The plain callers' statements (`OpenSnapshotBackend.spec_plain`, `RecoverSnapshotBackend.spec_plain`, `rsbRecPre_M`)
+    unchanged: `Qr := (bbolt.fileHoldsMDurS · D)`, `renStep_plain`, the continuation by `fileHoldsMDurS_dur`.
+- **Why.** The restart's `.recover` row takes the snapshot file at the rename's commit (where `db` starts naming it), and
+  the crash-mode open of the snapshot backend borrows it back from the row at `renamed → open1`.
+- **Decision.** (a), etcd-grove-03 #50 7440876005 (R2 accepted as built).
+- **Build and reach (merge `c9dca0bc79`, with `origin/lean` and `b4r-item5` @ `e0d7515121`).** Full VM build 73961 jobs,
+  exit 0. `tcb-report --check`: matches (309 axioms, 0 `sorry`s, 62 opaques); tier ok (202); bounds ok (379). Fresh scan,
+  all 10196 roots, `nomention renStep fileAtQ fileAtI os.Rename.spec OpenSnapshotBackend.spec
+  RecoverSnapshotBackend.spec rsbRecPreM rsbRecPre renStep_plain srvBkRow_renameStepS bkImg_fileHoldsMDurS_C bootNewPoolM
+  bootNewPool`: one axiom, `bootstrap.wp_proofRestart`, through `bootNewPoolM` (post only, as at Q4); its body changed
+  only by the `lean` merge (lean's `rbNoClaim` conjunct, which lean's `bootNewPool` already had: mrm-noax, coordinator-E
+  #50 7433436655). None of (a)'s names reaches an axiom.
+
+## 2026-12-05 — (A): the snapshot file's identity as a one-shot agreement `γs` in the rows, in place of `SrvRowsB.is`/`.Ds` (B4-R R4 step 4; decided, etcd-grove-03 #50 7441459898)
+
+- **Spec.** `SrvRowsB`, `srvBkRowT`, `srvBkRowP`, `srvBkRow_renamed`, `srvBkRow_open1` (`InvCrashImage.lean`, defs);
+  `srvBkRow_renameStep`, `srvBkRow_renameStepS` (`KBStep.lean`, defs). New: `srvSnapPending`, `srvSnapShot` and their
+  laws (`InvCrashImage.lean`). SpecPlan: none (no counterpart of the crash rows). Trusted text: none.
+- **Defect.** `SrvRowsB`'s `is` and `Ds` are fixed when the rows are formed (the restart's start), but the restart learns
+  them only later: `Ds` at the snapshot directory's take (`snapHeld`, sealed) and `is` at the rename (`os.Rename`'s
+  update's `is`). The lent update could not show `is = B.is` nor `D = B.Ds`, which the `.renamed j` row
+  (`srvBkRow_renameStepS`) needed.
+- **Change (before → after).**
+  - `SrvRowsB`: the fields `is : Fs.Ino`, `Ds : backend.Data` → one field `γs : GName` (the other fields unchanged).
+  - New (a `dghostVar` over `Option (Ino × Data)`, pending → shot):
+    ```
+    def srvSnapPending (γs : GName) : IProp GF := dghostVar γs (DFrac.own 1) (none : Option (Fs.Ino × backend.Data))
+    def srvSnapShot (γs : GName) (is : Fs.Ino) (Ds : backend.Data) : IProp GF := dghostVar γs DFrac.discard (some (is, Ds))
+    srvSnapPending_alloc : ⊢ |==> ∃ γs, srvSnapPending γs
+    srvSnap_shoot is Ds : srvSnapPending γs ⊢ |==> srvSnapShot γs is Ds
+    srvSnapShot_agree : srvSnapShot γs is Ds ∗ srvSnapShot γs is' Ds' ⊢ ⌜is = is' ∧ Ds = Ds'⌝
+    srvSnapPending_shot : srvSnapPending γs ∗ srvSnapShot γs is Ds ⊢ False
+    ```
+    (timeless; `srvSnapShot` persistent.)
+  - `srvBkRowT`'s `.settled`, `.open0`, `.stopped` arms: `… ∗ srvLive B.γr ∗ srvLive B.γr1` → `… ∗ srvLive B.γr ∗
+    srvLive B.γr1 ∗ srvSnapPending B.γs` (the pending half; no law reads it: `srvBkRow_settled`/`_open0`/`_stopped`'s
+    statements unchanged, their proofs drop it).
+  - `srvBkRowT`'s `.renamed _` arm, before:
+    ```
+    ⌜∃ c, theFs GF = some c⌝ ∗ (∃ Dl Dn : Data, onFs (bbolt.fileHoldsMDurC B.i0 Dn) ∗
+      onFs (bbolt.fileHoldsMDurC B.is B.Ds) ∗ onFs (bkRenNameHQ B.J B.i0 B.is srvRowShare) ∗
+      KB B.γr1 (if B.Ds = Dn then Dl else Dn) B.Ds) ∗ £ 2 ∗ srvLive B.γr1
+    ```
+    after:
+    ```
+    ⌜∃ c, theFs GF = some c⌝ ∗ (∃ (is : Fs.Ino) (Ds Dl Dn : Data), srvSnapShot B.γs is Ds ∗
+      onFs (bbolt.fileHoldsMDurC B.i0 Dn) ∗ onFs (bbolt.fileHoldsMDurC is Ds) ∗
+      onFs (bkRenNameHQ B.J B.i0 is srvRowShare) ∗ KB B.γr1 (if Ds = Dn then Dl else Dn) Ds) ∗ £ 2 ∗ srvLive B.γr1
+    ```
+  - `srvBkRowT`'s `.open1 _` arm: `⌜…⌝ ∗ onFs (bkNameHQ B.J B.is srvRowShare) ∗ £ 1 ∗ £ 1 ∗ token B.γt1 ∗ srvLive B.γr1`
+    → `⌜…⌝ ∗ (∃ (is : Fs.Ino) (Ds : Data), srvSnapShot B.γs is Ds ∗ onFs (bkNameHQ B.J is srvRowShare)) ∗ £ 1 ∗ £ 1 ∗
+    token B.γt1 ∗ srvLive B.γr1`.
+  - `srvBkRowP`'s `.open1 _` arm: `onFs (osSharedInv B.a.R) ∗ ∃ IC gic P W Pk, bkRecAt B.is B.Ds (KB B.γr1) IC gic B.γt1 P
+    W Pk` → `onFs (osSharedInv B.a.R) ∗ ∃ (is : Fs.Ino) (Ds : Data) IC gic P W Pk, srvSnapShot B.γs is Ds ∗ bkRecAt is Ds
+    (KB B.γr1) IC gic B.γt1 P W Pk` (T's and P's `is`/`Ds` tied by `srvSnapShot_agree`). `.renamed _`'s P unchanged.
+  - `srvBkRow_renamed`: `… ⊢ bkRenRow B.a.R B.J B.i0 B.is j B.Ds (KB B.γr1) ∗ £ 2 ∗ srvLive B.γr1` → `… ⊢ ∃ (is : Fs.Ino)
+    (Ds : Data), srvSnapShot B.γs is Ds ∗ bkRenRow B.a.R B.J B.i0 is j Ds (KB B.γr1) ∗ £ 2 ∗ srvLive B.γr1`.
+  - `srvBkRow_open1`: `… ⊢ bkOpenRow B.a.R B.J B.is B.Ds (KB B.γr1) ∗ srvLive B.γr1` → `… ⊢ ∃ (is : Fs.Ino) (Ds : Data),
+    srvSnapShot B.γs is Ds ∗ bkOpenRow B.a.R B.J is Ds (KB B.γr1) ∗ srvLive B.γr1`.
+  - `srvBkRow_renameStep`/`srvBkRow_renameStepS`: new explicit `(is : Ino) (Ds : Data)` after `j`; pre: `B.is`/`B.Ds` →
+    `is`/`Ds` throughout, and `srvSnapPending B.γs` after `srvLive B.γr1`; post: `… (.renamed j) ∗ srvRetired B.γr` → `…
+    (.renamed j) ∗ srvRetired B.γr ∗ srvSnapShot B.γs is Ds` (the update shoots `γs` at the commit).
+- **Requirement (03).** `γs` is unset (`srvSnapPending`) until the rename and shot once (`srvSnap_shoot` consumes the
+  pending half, `srvSnapPending_shot` refutes a second); no phase before `.renamed j` reads it, and the crash laws at
+  `.settled`/`.open0`/`.stopped` (`srvBkRow_settled`/`_open0`/`_stopped`) keep their statements.
+- **Consumers.** `CrashImageKRFHolds.lean` (worker-b57933be): `bkRowK_next`'s `.renamed`/`.open1` cases and
+  `bkRowK_next_ren` read `(is, Ds)` from `srvBkRow_renamed`/`_open1`'s existential; the rows' creator allocates `γs` by
+  `srvSnapPending_alloc` (with `srvLive_alloc`).
+- **Decision.** (A), etcd-grove-03 #50 7441459898.
+
+## 2026-12-05 — the take at the lent update's opening: `cmtKc_take` returns `bStopped`, `cmtKc_untake` for the abort (B4-R R4 step 4, item 4's groundwork; no spec, no trusted text)
+
+- **Spec.** `cmtKc_take` (`Proof/.../storage/backend/InvNew.lean`, defs; no users before). New: `cmtKc_untake`,
+  `dbFileDurC_excl` (same file). SpecPlan: none. Trusted text: none.
+- **Defect.** Item 4's plan took the old backend's file and payload at the rename's *commit*; but `osAUnc`'s accessor
+  (`osAUncPre`) hands `notCrashed` back at the opening, so the commit branch holds no `notCrashed`, which `cmtKc_take`
+  needs (it refutes the commit invariant's crashed side). So the lent update takes at the opening and, on an abort,
+  puts the file and payload back to recover `token B.γt` for the `.stopped` row.
+- **Change (before → after).**
+  - `cmtKc_take`'s post: `|={E}=> notCrashed ∗ ∃ Dl Dn, dbFileDurC i0 Dn ∗ KB Dl Dn` → `|={E}=> notCrashed ∗ bStopped γ ∗
+    ∃ Dl Dn, dbFileDurC i0 Dn ∗ KB Dl Dn` (the stopped side's persistent mark, for the untake).
+  - New `cmtKc_untake γ P W Pk i0 KB IC gic γt E Dl Dn (hE : ↑cmtN ⊆ E) (hfs : ∃ c, theFs GF = some c) :
+    cmtInvKc γ P W Pk i0 KB IC gic γt ∗ bStopped γ ∗ recClosed γ ∗ dbFileDurC i0 Dn ∗ KB Dl Dn ⊢ |={E}=> token γt`
+    (no `notCrashed`: on the crashed side the content goes back on the stopped side).
+  - New `dbFileDurC_excl i0 D1 D2 (hfs : ∃ c, theFs GF = some c) : dbFileDurC i0 D1 ∗ dbFileDurC i0 D2 ⊢ False`.
+- **Decision.** Within (A)'s and step 4's scope (etcd-grove-03 #50 7441459898, 7440876005); for 03's review with the
+  stop below.
+- **Build and reach ((A) and the take, 2026-12-05).** Full VM build: exit 1, failing only in `CrashImageKRFHolds.lean`
+  (worker-b57933be's; lines 338, 352: `B.is`/`B.Ds` gone; 418, 424: `srvBkRow_renamed`/`_open1`'s new existential).
+  With a trial patch of those lines (not committed; texts in `notes/etcd-crash-b4r-r4.md` START HERE) the full build is
+  green, 73961 jobs, exit 0, and `tcb-report --check` matches (309 axioms, 0 `sorry`s, 62 opaques); tier ok (202);
+  bounds ok (379). Fresh scan, all 10196 roots, `nomention SrvRowsB srvBkRowT srvBkRowP srvRowsT srvRowsP
+  srvSnapPending srvSnapShot srvBkRow_renamed srvBkRow_open1 srvBkRow_renameStep srvBkRow_renameStepS cmtKc_take
+  cmtKc_untake dbFileDurC_excl srvKeepRF`: no axiom mentions any of them (no polarity to report).
+
+## 2026-12-05 — (J1): the destination's directory named in `os.Rename.spec`, `bPathQ`, `fileAtI`, `renStep` (B4-R R4 step 4; decided, etcd-grove-03 #50 7442029890)
+
+- **Spec.** `os.Rename.spec` (`Spec/os/Rename.lean`; its `wp_proof` a proof, not an axiom); `storage.OpenSnapshotBackend.spec`;
+  `storage.rsbRecPreM` (`RecoverSnapshotBackend.spec`'s bundle) and `storage.RecoverSnapshotBackend.spec`'s error post;
+  `backend.bPathQ`, `backend.fileAtI`, `backend.renStep`, `renStep_plain`, `fileAtI_fileAt`, `fileAtI_durS_fileAt`
+  (`Proof/.../storage/backend/RenStep.lean`, defs). New: `backend.nameAtFQJ`, `nameAtFQ_J`, `bPath_bPathQ`; removed:
+  `bPathQ_one` (replaced by `bPath_bPathQ`). SpecPlan: none (no counterpart of the lent rename). Trusted text: none.
+- **Defect.** `renStep`'s update received its lent claim on `dst` as `osNames j' (.only [bt]) l2 h'` with `j'` its own
+  binder (`nameAtFQ`'s existential directory inside code's `bPathQ γ dst c2`), while the restart's `.stopped` row keeps
+  its share of the same claim at the directory it knows, `osNames B.J (.only [db]) ½ h`. The update must join the two
+  (its `osAUnc`'s `α` is `fracPlus l2 (some ½)` of one claim), and nothing it received said `j' = B.J`. The same at
+  `renamed → open1`: the continuation's `fileAtI dst c2 is Qr` named no directory, so `newFileM`'s crash update could not
+  join code's `c2` with the row's share.
+- **Change (before → after).**
+  - New `nameAtFQJ path q i J`: `nameAtFQ`'s body with the directory `J` a parameter (`∃ R d b dq qc h, ⌜…⌝ ∗ osInv ∗
+    osSharedInv R ∗ osPathS R d dq J ∗ osCallPerm … ∗ osNames J (.only [b]) (DFrac.own q) h`); `nameAtFQ_J : nameAtFQ path q
+    i ⊣⊢ ∃ J, nameAtFQJ path q i J`. `nameAtFQ` itself unchanged.
+  - `bPathQ γ path q := onFs (∃ i, boltIno γ i ∗ nameAtFQ path q i)` → `bPathQ γ path q J := onFs (∃ i, boltIno γ i ∗
+    nameAtFQJ path q i J)` (generalized in place); `bPathQ_one : bPathQ γ path 1 = bPath γ path` (rfl) → `bPath_bPathQ :
+    bPath γ path ⊣⊢ ∃ J, bPathQ γ path 1 J`.
+  - `fileAtI path q i F := onFs (nameAtFQ path q i ∗ F i)` → `fileAtI path q i J F := onFs (nameAtFQJ path q i J ∗ F i)`;
+    `fileAtI_fileAt`, `fileAtI_durS_fileAt` gain `J` (statements otherwise unchanged).
+  - `renStep src dst γ s1 s2 F Qr` → `renStep src dst γ s1 s2 j' F Qr`: the update's binder `j'` becomes the parameter
+    (`∀ R d bs bt j j' is i0 h h' l1 l2, …` → `∀ R d bs bt j is i0 h h' l1 l2, …`, the body unchanged, its `j'` now the
+    parameter): the update's claim on `dst` is at the directory code's `bPathQ` names. (Equivalent to the decision's
+    `⌜j' = J⌝` over the old binder, without the equation.) And the update's pure facts gain the two names' validity:
+    `⌜src = child d bs ∧ dst = child d bt ∧ h.cur !! bs = … ∧ h'.cur !! bt = …⌝` → `⌜src = child d bs ∧ dst = child d bt ∧
+    NameOk bs ∧ NameOk bt ∧ h.cur !! bs = … ∧ h'.cur !! bt = …⌝` (found by the instance's proof: without `NameOk bt` the
+    update cannot learn `bt = db` from `dst = dsn/db`, `child` being injective only on valid names; `os.Rename`'s proof
+    has both, from the claims' `nameAtFQ`). `renStep_plain src dst γ F` → `renStep_plain src dst γ J F : ⊢ renStep … none
+    none J F F`.
+  - `os.Rename.spec`, before:
+    ```
+    ∀ src dst F γ c1 c2 s1 s2 Qr, parentOf src = parentOf dst → src ≠ dst → fracRest c1 s1 → fracRest c2 s2 →
+    {{ fileAtQ src c1 F ∗ bPathQ γ dst c2 ∗ renStep src dst γ s1 s2 F Qr }} os.Rename #src #dst
+    {{ err, ⌜err = nil⌝ ∗ ∃ is, fileAtI dst c2 is Qr ∗ fileFreeQ src c1 ∗ renamed src dst }}
+    ```
+    after:
+    ```
+    ∀ src dst F γ c1 c2 s1 s2 (J : Ino) Qr, parentOf src = parentOf dst → src ≠ dst → fracRest c1 s1 → fracRest c2 s2 →
+    {{ fileAtQ src c1 F ∗ bPathQ γ dst c2 J ∗ renStep src dst γ s1 s2 J F Qr }} os.Rename #src #dst
+    {{ err, ⌜err = nil⌝ ∗ ∃ is, fileAtI dst c2 is J Qr ∗ fileFreeQ src c1 ∗ renamed src dst }}
+    ```
+  - `storage.OpenSnapshotBackend.spec`: new binder `(J : Fs.Ino)` after `s2`; pre `bPathQ γo (backendPathOf …) c2` →
+    `bPathQ γo (backendPathOf …) c2 J`, `renStep … γo none s2 (fun i => …) Qr` → `renStep … γo none s2 J (fun i => …) Qr`,
+    the continuation `∀ is, fileAtI (backendPathOf …) c2 is Qr -∗ …` → `∀ is, fileAtI (backendPathOf …) c2 is J Qr -∗ …`;
+    error post `bPathQ γo (backendPathOf …) c2` → `bPathQ γo (backendPathOf …) c2 J`. Everything else unchanged.
+  - `storage.rsbRecPreM`: no new parameter (its maker, the caller's recovery wand, picks the directory once it holds the
+    claim, after the call's binders are fixed): `… ∗ snapHeld … ∗ bPathQ γd (backendPathOf …) c2 ∗ openPre … bm ∗
+    (recClosedM γo t -∗ renStep … γd none s2 (fun i => …) Qr) ∗ (∀ is, fileAtI … c2 is Qr -∗ …)` → `… ∗ snapHeld … ∗ openPre
+    … bm ∗ ∃ J, bPathQ γd (backendPathOf …) c2 J ∗ (recClosedM γo t -∗ renStep … γd none s2 J (fun i => …) Qr) ∗ (∀ is,
+    fileAtI … c2 is J Qr -∗ …)` (`openPre` moved before the existential).
+  - `storage.RecoverSnapshotBackend.spec`: error post `bPathQ γd (backendPathOf …) c2` → `∃ J, bPathQ γd (backendPathOf
+    …) c2 J` (the same assertion as before, `nameAtFQ`'s directory existential); nothing else.
+  - The plain statements (`OpenSnapshotBackend.spec_plain`, `RecoverSnapshotBackend.spec_plain`, `rsbRecPre_M`)
+    unchanged: their proofs take `J` from `bPath_bPathQ` and give `bPath` back by it.
+- **Why.** The restart's lent `renStep` instance joins the `.stopped` row's `½` of `db`'s claim at `B.J` with code's lent
+  half (`osNames_agree`, same directory); code passes `J := B.J`, known since the claim was split at `.open0`. The same tie
+  serves `renamed → open1`: the continuation's `fileAtI … c2 is B.J Qr` lets `newFileM`'s crash update join code's `c2`
+  with the row's share. (J2), a file-extension law tying a path fact to the rows' durable spine, and (J3), a ghost tie at
+  the `.open0` split, rejected by 03 (trusted law for one proof; ghost state for a fact the path already knows).
+- **Decision.** (J1), etcd-grove-03 #50 7442029890.
+- **The instance (item 2).** New `srvRenStepLent` (`KBStep.lean`, defs; proved): the `.recover` rename's `renStep … none
+  (some srvRowShare) B.J (fun i => onFs (fileHoldsMDurS i Ds)) (fun is => Wt ⟨w, .renamed j⟩ ∗ srvSnapShot B.γs is Ds)`
+  from `srvFilesLent` over the slot's rows, code's `cmtInvKc γo …`/`recClosed γo`, `□ bkImgAny γ B.ρo Ds`, the index
+  fact and `Wt ⟨w, .stopped⟩` (`notes/etcd-crash-b4r-r4.md` START HERE). No statement of anything else changes.
+- **Build and reach (2026-12-05, the branch at `9a0444221e` plus (J1) and the instance).** Full VM build 73961 jobs, exit
+  0. `tcb-report --check`: matches (309 axioms, 0 `sorry`s, 62 opaques); tier ok (202); bounds ok (379). Fresh scan, all
+  10196 roots, `nomention bPathQ nameAtFQJ fileAtI renStep renStep_plain os.Rename.spec OpenSnapshotBackend.spec
+  RecoverSnapshotBackend.spec rsbRecPreM rsbRecPre bPath_bPathQ nameAtFQ_J srvRenStepLent`: no axiom mentions any of them.
+
+## 2026-12-05 — (P1): the payload inside `newFileM`'s crash update (B4-R R4 step 4; decided, etcd-grove-03 #50 7442867425)
+
+- **Spec.** `backend.newFileM` (`Proof/.../storage/backend/InvNew.lean`, defs), the file input of `backend.New.spec`,
+  `backend.newBackend.spec`, `storage.newBackend.spec`, `storage.OpenBackend.spec`, `storage.OpenSnapshotBackend.spec`
+  and `storage.RecoverSnapshotBackend.spec` (each generic in the mode, so none of their texts changes: only the crash
+  arm of the definition they name); the private glue `bbolt.kvGlue_OpenC` (`newBackend.lean`, not a spec) follows.
+  SpecPlan: none (no crash-mode open there). Trusted text: none.
+- **Defect.** The crash arm handed the client's payload `KB D D` over **outside** the caller's atomic update, as a
+  conjunct of `newFileM` itself, so a caller had to give it up when it built `newFileM`, before the constructor ran.
+  The restart's `renamed → open1` (and `.kept`'s `settled → open0`) keeps the payload in the slot's row, where the row's
+  crash law (`bkRenRow_crash`) reads it: taking it out before bbolt's commit point leaves a window in which a crash finds
+  the row without its payload.
+- **Check (the decision's condition).** The crash-mode `New` (`newBackend.wp_proof`'s crash case → `newBackend.wp_core`
+  over `bbolt.kvGlue_OpenC`) uses `KB D D` only at bbolt's commit point: `kvGlue_OpenC` builds bbolt's update from the
+  caller's, and its commit branch allocates `recInv` with `dbCrashKeep γ i0 D D ∗ KB D D` (from there `cmt_alloc_crash`
+  moves it into `cmtInvKc`); its abort branch hands `KB D D` back unused. Nothing before the commit reads it. So the
+  change is a restatement in place of proved specs.
+- **Change (before → after).** `newFileM path noFsync D Qc P W Pk (.crash i0 KB IC gic γt _ _)`, before:
+  ```
+  ⌜noFsync = false⌝ ∗ onFs (∃ j b h, ⌜h.cur !! b = some (.file i0)⌝ ∗ nameDirF path j b ∗
+      AU <{ osNames j (.only [b]) (DFrac.own 1) h ∗ fileHoldsMDurC i0 D }> @ (((⊤ \ ↑(dbNs path)) \ ↑osN) \ ↑osShN), ∅
+        <{ bkRecAt i0 D KB IC gic γt P W Pk ∗ osNames j (.only [b]) (DFrac.own 1) h, COMM Qc }>) ∗ KB D D ∗
+    kbStepI KB IC ∗ savedPredOwn gic DFrac.discard IC
+  ```
+  after:
+  ```
+  ⌜noFsync = false⌝ ∗ onFs (∃ j b h, ⌜h.cur !! b = some (.file i0)⌝ ∗ nameDirF path j b ∗
+      AU <{ osNames j (.only [b]) (DFrac.own 1) h ∗ fileHoldsMDurC i0 D ∗ KB D D }> @ (((⊤ \ ↑(dbNs path)) \ ↑osN) \ ↑osShN), ∅
+        <{ bkRecAt i0 D KB IC gic γt P W Pk ∗ osNames j (.only [b]) (DFrac.own 1) h, COMM Qc }>) ∗
+    kbStepI KB IC ∗ savedPredOwn gic DFrac.discard IC
+  ```
+  The payload is in the update's `α`, beside the file: the caller's invariant keeps it until bbolt's commit takes it
+  (into `recInv`, which `bkRecAt` names), as N1 did for the claim on the name. The plain arm unchanged.
+  `kvGlue_OpenC`'s precondition `onFs (… AU <{ osNames … ∗ fileHoldsMDurC i0 D }> …) ∗ KB D D ∗ Z` becomes `onFs (… AU
+  <{ osNames … ∗ fileHoldsMDurC i0 D ∗ KB D D }> …) ∗ Z` (its post unchanged).
+- **Why.** One change for both opens of the restart's slot (`renamed → open1`, `.kept`'s `settled → open0`), which use
+  the same `newFileM`. (P2), the counters moving out of the payload into the rows, changes `srvKBWF`, the crash law's
+  reader and `.kept`'s rows; (P3), a sub-phase whose crash case tolerates the payload's absence, still needs the
+  payload's data at a crash. 03 chose (P1), conditional on the check above.
+- **Decision.** (P1), etcd-grove-03 #50 7442867425.
+- **Build and reach (2026-12-05, the branch at `262c05b3c4`, (P1) on the `lean` merge `9c177ff257`).** Full VM build 73961
+  jobs, exit 0. `tcb-report --check`: matches (309 axioms, 0 `sorry`s, 61 opaques); tier ok (202); bounds ok (379). Fresh
+  scan, all 10196 roots, `nomention newFileM kvGlue_OpenC New.spec newBackend.spec OpenBackend.spec OpenSnapshotBackend.spec
+  RecoverSnapshotBackend.spec recInv bkRecAt Open.specC open_commit specCreateSnc openFileDbC`: the only hits are
+  `reflect.New.wp_proof` and `bridge.New.wp_proof`, through the name suffix `New.spec` of their own packages' specs; no
+  axiom mentions any changed name.
+
+## 2026-12-05 — (C1′): bbolt's crash-mode `Open.specC` and `newFileM`'s crash update as `osAUnc`-shaped updates (each opening takes `notCrashed` and gives it back); `osAUnc`'s mask a parameter; `os.OpenFile.specCreateSnc`'s error arm as `specCreateS`'s (B4-R R4 step 4; proposed to etcd-grove-03, pending its confirmation; nothing lands before review)
+
+- **Specs.** `bbolt.Open.specC` (`Spec/go_etcd_io/bbolt/Open.lean`, proved: `Open.wp_proofC`); `backend.newFileM`'s crash
+  arm (`Proof/.../storage/backend/InvNew.lean`, defs; the file input of `backend.New.spec`, `backend.newBackend.spec`,
+  `storage.newBackend.spec`, `storage.OpenBackend.spec`, `storage.OpenSnapshotBackend.spec`,
+  `storage.RecoverSnapshotBackend.spec`, each generic in the mode, so none of their texts changes); `Fs.osAUnc`,
+  `Fs.osAUncPre`, `Fs.osAUnc_unfold`, `Fs.osAUnc_coiter` (`Proof/os/SharedAu.lean`, defs); `os.OpenFile.specCreateSnc`
+  (`Spec/os/OpenFileS.lean`, proved: `wp_proofCreateSnc`). Not specs: bbolt's private `openFileDbC_shared`,
+  `Open.wp_proofGC` (`Proof/go_etcd_io/bbolt/Open.lean`), the private glue `bbolt.kvGlue_OpenC` (`newBackend.lean`).
+  `Open.wp_proofC`'s callee `hCS` becomes `specCreateSnc` (bbolt's `Link`, regenerated: `bbolt.os.wp_OpenFileCreateSnc`).
+  SpecPlan: none (no crash-mode open there). Trusted text: none.
+- **Defect.** `Open.specC`'s update, and `newFileM`'s crash update which feeds it, were plain `AU`s: an accessor never
+  receives `notCrashed`, so the restart's `renamed → open1` (and `.kept`'s `settled → open0`) update cannot open the
+  lent rows (`srvFilesLent`, whose opening takes the token: `notes/etcd-crash-b4r-r4.md`, "The decision"). (C1) in
+  `wal.Exist.spec`'s shape (`notCrashed -∗ AU … COMM notCrashed ∗ Q`) hands the token over once, for good; `Open`'s
+  proof opens and aborts the caller's update at the log-bound peek and at each opening of `os.OpenFile`'s update, where
+  the wand form has no token to give.
+- **Change (before → after).**
+  - `Fs.osAUncPre α β Q Ψ u` → `Fs.osAUncPre α β Q M Ψ u` (the mask a parameter, `osAuMask` → `M` in the body);
+    `Fs.osAUnc α β Q := bi_greatest_fixpoint (osAUncPre α β Q) ()` → `Fs.osAUnc α β Q (M := osAuMask) :=
+    bi_greatest_fixpoint (osAUncPre α β Q M) ()` (an explicit argument with default `osAuMask`, last: every existing
+    `osAUnc α β Q` is the same term as before); `osAUnc_unfold`, `osAUnc_coiter` take `M` (default `osAuMask`, last).
+    New lemmas: `osAUnc_mask_weaken` (`M1 ⊆ M2 → osAUnc α β Q M1 ⊢ osAUnc α β Q M2`) and `osAUnc_au` (`notCrashed ∗
+    osAUnc α β Q M ⊢ AU <{ α }> @ M, ∅ <{ ∀∀ o, β o, COMM notCrashed ∗ Q o }>`).
+  - `bbolt.Open.specC`'s update, before:
+    ```
+    AU <{ osNames j (.only [b]) (DFrac.own 1) h ∗ fileHoldsMDurC i D }> @ boltAuMaskC N, ∅
+      <{ ∀∀ (γ : BoltName), ⌜γ.ns = N⌝ ∗ boltCrashRec γ i D D ∗ osNames j (.only [b]) (DFrac.own 1) h, COMM Q γ }>
+    ```
+    after:
+    ```
+    osAUnc iprop(osNames j (.only [b]) (DFrac.own 1) h ∗ fileHoldsMDurC i D)
+      (fun γ : BoltName => iprop(⌜γ.ns = N⌝ ∗ boltCrashRec γ i D D ∗ osNames j (.only [b]) (DFrac.own 1) h))
+      Q (boltAuMaskC N)
+    ```
+    The rest of the triple unchanged (docstring: one more item).
+  - `newFileM path noFsync D Qc P W Pk (.crash i0 KB IC gic γt _ _)`'s update, before:
+    ```
+    AU <{ Fs.osNames j (.only [b]) (DFrac.own 1) h ∗ bbolt.fileHoldsMDurC i0 D ∗ KB D D }>
+        @ (((⊤ : CoPset) \ ↑(dbNs path)) \ ↑Fs.osN) \ ↑Fs.osShN, ∅
+      <{ bkRecAt i0 D KB IC gic γt P W Pk ∗ Fs.osNames j (.only [b]) (DFrac.own 1) h, COMM Qc }>
+    ```
+    after:
+    ```
+    Fs.osAUnc iprop(Fs.osNames j (.only [b]) (DFrac.own 1) h ∗ bbolt.fileHoldsMDurC i0 D ∗ KB D D)
+      (fun _ : Unit => iprop(bkRecAt i0 D KB IC gic γt P W Pk ∗ Fs.osNames j (.only [b]) (DFrac.own 1) h))
+      (fun _ => Qc) ((((⊤ : CoPset) \ ↑(dbNs path)) \ ↑Fs.osN) \ ↑Fs.osShN)
+    ```
+    The rest of the arm, and the plain arm, unchanged. `kvGlue_OpenC`'s precondition follows (the same text at its
+    `path`); its post unchanged.
+  - `os.OpenFile.specCreateSnc`'s error arm, before `⌜err ≠ interface.nil ∧ f = null⌝ ∗ fmtErrorOkOrNil err`, after
+    `⌜err ≠ interface.nil ∧ f = null ∧ (¬ FsNoErr ∨ ¬ PathFits (child d b))⌝ ∗ fmtErrorOkOrNil err` (a stronger post:
+    `specCreateS`'s error arm word for word, which `openFileDbC_shared` needs for `Open.specC`'s error post). Proof:
+    the case split `wp_proofCreateS` had, over the no-error triple (generalized to `osAUnc`: its proofs converted the
+    `osAU` to one first) and the old `osAUnc` proof (now the private `wp_oldCreateSnc`); `wp_proofCreateS` is now
+    `wp_proofCreateSnc` through `osAU_osAUnc`. Its one other client, the WAL's `createNewWALFile` (`CreateSeg.lean`),
+    reads two of the three conjuncts.
+- **Proofs.** `openFileDbC_shared`: the log-bound peek under `wp_ncfupd` (the update opened with the token and
+  aborted); `os.OpenFile`'s `osAUnc` built from bbolt's by `osAUnc_coiter` (each opening passes its token to bbolt's
+  update's opening; abort and the outcome `none` abort bbolt's), at `boltAuMaskC N`, then `osAUnc_mask_weaken` to
+  `osAuMask`. `Open.wp_proofGC`: the commit under `wp_ncfupd`, `osAUnc_au` turning the update and the token into the
+  plain `AU` `open_commit` takes (its `Q` := `notCrashed ∗ Q`). `kvGlue_OpenC`: bbolt's update from `newFileM`'s by
+  `osAUnc_coiter` (the token passed through; abort puts the payload back; commit as before).
+- **Why (i), the mask a parameter of `osAUnc` in place** (03's placement): the existing users are unchanged (the
+  default argument), no second fixpoint to keep in step; a separate `boltAUnc` in bbolt's `Api.lean` (ii) would copy
+  the definition and its laws.
+- **Decision.** (C1′) and placement (i) proposed by 94365971; pending etcd-grove-03's confirmation (worked on the
+  branch; nothing lands before review).
+- **Build and reach (2026-12-05).** Full VM build (`vmlake -j 40 build`, at `3f281d010f` plus notes) 74011 jobs, exit 0. `tcb-report --check`: matches (309 axioms, 0 `sorry`s, 61 opaques); tier ok (202); bounds ok (379). Fresh reach scan, all 10199 roots, `nomention osAUnc osAUncPre osAUnc_mask_weaken osAUnc_au Open.specC newFileM specCreateSnc specCreateS kvGlue_OpenC openFileDbC boltAuMaskC`: no axiom mentions any of them.
 ## 2026-12-05 — the cluster's members keep their boot peer URLs (`rcUrlsIs`), `RaftCluster.Member`/`waitLeader` say so, and `peerAddrsOk` (T4 of `notes/ttlhttp-plan.md`; decided, coordinator-E #89 7438601593)
 
 - **Specs.**
@@ -19950,6 +20972,218 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   the sweep's Txn cases, `TestTxnEndToEnd`, `TestTxnSizeAmplifiedByUnknownFields`, random shared-DAG size controls,
   the 10001-deep rejection). On landing, `notes/audit.md` marks `grpc.ClientConn.Invoke` (the size) fixed and
   `pbTxnRequestT_reg` fixed in the F10 row.
+## 2026-12-05 — (O2′): `OpenSnapshotBackend`/`RecoverSnapshotBackend` hand the renamed name back durable (the continuation's `fileAtI` also carries the name's crash promise `nameCrash h J b (durNamed is)` at code's own history `h`) (B4-R R4 item 2, `renamed → open1`; proposed by 94365971, pending etcd-grove-03's confirmation; nothing lands before review)
+
+- **Specs.** `storage.OpenSnapshotBackend.spec` (`Spec/go_etcd_io/etcd/server/v3/storage/OpenSnapshotBackend.lean`,
+  proved: `OpenSnapshotBackend.wp_proof`), `storage.rsbRecPreM` (`Spec/.../storage/RecoverSnapshotBackend.lean`, defs
+  inside the spec file), and through it `storage.RecoverSnapshotBackend.spec` (proved: `RecoverSnapshotBackend.wp_proof`,
+  which passes the continuation through). New defs `backend.nameAtFQJD`, `backend.fileAtID` and the weakening
+  `backend.fileAtID_fileAtI` (`Proof/.../storage/backend/RenStep.lean`). The plain corollaries
+  `OpenSnapshotBackend.spec_plain`, `RecoverSnapshotBackend.spec_plain` and `rsbRecPre_M` keep their texts (their proofs
+  weaken `fileAtID` to `fileAtI` first). SpecPlan: none (no crash-mode open there). Trusted text: none.
+- **Defect.** The restart's `renamed → open1` update (item 2) closes the row at `.open1 j`, whose `bkNameHQ B.J is
+  srvRowShare` needs `nameCrash h J db (durNamed is)` at the row's history `h`. The continuation got `renamedDur src dst
+  = ∃ x', renameEntF src dst x' ∗ osCommitLb (x' + 1)`, whose `x'` is tied neither to the row's `h` nor to code's half's
+  history from `fileAtI`: no commit bound past every entry of `h`, so no `crashLeaves_of_coh`. The callee is where the
+  bound is known: before `syncDir` code holds its share of the claim, whose `osNames_next` gives `osLogLb h.next`.
+- **Change (before → after).**
+  - New (`RenStep.lean`, defs):
+    ```
+    def nameAtFQJD (path : GoString) (q : Qp) (i J : Ino) : IProp GF :=
+      iprop(∃ (R : Roots) (d b : GoString) (dq : DFrac) (qc : Qp) (h : NamesH),
+        ⌜path = child d b ∧ NameOk b ∧ h.cur !! b = some (.file i) ∧ PathFits path⌝ ∗ osInv ∗ osSharedInv R ∗
+        osPathS R d dq J ∗ osCallPerm (callKey R d) qc ∗ osNames J (.only [b]) (DFrac.own q) h ∗
+        nameCrash h J b (durNamed i))
+    def fileAtID (path : GoString) (q : Qp) (i J : Ino) (F : Ino → IProp GF) : IProp GF :=
+      onFs iprop(nameAtFQJD path q i J ∗ F i)
+    theorem fileAtID_fileAtI : fileAtID path q i J F ⊢ fileAtI path q i J F
+    ```
+    (`nameAtFQJ`'s body with the one more conjunct `nameCrash h J b (durNamed i)` at the claim's own `h`.)
+  - `storage.OpenSnapshotBackend.spec`'s continuation, before:
+    ```
+    (∀ is : Fs.Ino, fileAtI (config.backendPathOf cfg.DataDir') c2 is J Qr -∗
+      renamedDur (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index') (config.backendPathOf cfg.DataDir') -∗
+      newFileM (config.backendPathOf cfg.DataDir') cfg.UnsafeNoFsync' D Qc P W Pk bm)
+    ```
+    after:
+    ```
+    (∀ is : Fs.Ino, fileAtID (config.backendPathOf cfg.DataDir') c2 is J Qr -∗
+      renamedDur (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index') (config.backendPathOf cfg.DataDir') -∗
+      newFileM (config.backendPathOf cfg.DataDir') cfg.UnsafeNoFsync' D Qc P W Pk bm)
+    ```
+    The rest of the triple unchanged (docstring: one more item).
+  - `storage.rsbRecPreM`'s continuation: the same change, `fileAtI` → `fileAtID` (its last conjunct); the rest
+    unchanged. `RecoverSnapshotBackend.spec`'s text unchanged (it names `rsbRecPreM`).
+- **Proof.** `OpenSnapshotBackend.wp_proof`: after the rename, before `syncDir`, `osNames_next` on code's share of the
+  destination's claim gives `osLogLb h.next`; `syncDir` is called at `max (x + 1) h.next` (Go: the directory
+  `fileutil.Fsync` after `os.Rename`; `syncDir`'s spec takes any log bound held), its `osCommitLb` weakened to `x + 1`
+  for `renamedDur` and used whole for `osNames_histCoh` + `crashLeaves_of_coh` (every entry of `h` below `h.next`),
+  `crashLeaves_mono` to `durNamed is` (`h.cur !! b = some (.file is)`).
+- **Decision.** (O2′) proposed by 94365971 (from the (C1′) session's stop, `notes/etcd-crash-b4r-r4.md`); pending
+  etcd-grove-03's confirmation (worked on the branch; nothing lands before review).
+
+## 2026-12-05 — (T3a): code holds `½` of `db`'s claim from the restart's start; `srvBkRowT .settled` keeps the rows' share (`bkNameHQ … srvRowShare`, as `.open0` on) (B4-R R4 item 3, `.kept`'s `settled → open0`; proposed by 94365971; provisional OK coordinator-E #50 7446561541, etcd-grove-03 may still redirect; nothing lands before review)
+
+- **Defs (no spec, no trusted text).** `srvBkRowT` (`Proof/.../etcdserver/InvCrashImage.lean`, defs), its `.settled` arm;
+  `srvBkRow_settled` (same file), its conclusion; new `bkImgRowQ` (same file). Readers outside: b57933be's
+  `CrashImageKRFHolds.lean` (`bkRowK_next_settled`), not edited here: a tested patch,
+  `notes/etcd-crash-b4r-r4-krf.patch`. SpecPlan: none.
+- **Defect.** `newFileM`'s crash arm fixes the claim's history `h` outside its update (`∃ j b h, … ∗ osAUnc
+  iprop(osNames j {b} 1 h ∗ …)`). At `.settled` the row held the whole claim (`bkNameH`), code none: the `h` code names
+  when it builds `newFileM` cannot be shown equal to the one the update's opening finds (no persistent witness of a
+  claim's history). With code holding the other half from the start, `osNames_agree` ties them, as at `.renamed`.
+- **Change (before → after).**
+  - `srvBkRowT B KT KB .settled`, before:
+    ```
+    iprop(⌜∃ c, theFs GF = some c⌝ ∗ onFs (bbolt.fileHoldsMDurC B.i0 B.Dn) ∗ onFs (bkNameH B.J B.i0) ∗
+      KT ∗ £ 1 ∗ £ 1 ∗ token B.γt ∗ srvLive B.γr ∗ srvLive B.γr1 ∗ srvSnapPending B.γs)
+    ```
+    after:
+    ```
+    iprop(⌜∃ c, theFs GF = some c⌝ ∗ onFs (bbolt.fileHoldsMDurC B.i0 B.Dn) ∗ onFs (bkNameHQ B.J B.i0 srvRowShare) ∗
+      KT ∗ £ 1 ∗ £ 1 ∗ token B.γt ∗ srvLive B.γr ∗ srvLive B.γr1 ∗ srvSnapPending B.γs)
+    ```
+  - New: `def bkImgRowQ (R : Roots) (J i0 : Fs.Ino) (D : Data) (r : Qp) : IProp GF :=
+    iprop(⌜∃ c, theFs GF = some c⌝ ∗ onFs (bbolt.fileHoldsMDurC i0 D) ∗ onFs (bkNameFQ R J i0 r))` and
+    `bkImgRowQ_one : bkImgRowQ R J i0 D 1 = bkImgRow R J i0 D` (`rfl`).
+  - `srvBkRow_settled`'s conclusion, before `bkImgRow B.a.R B.J B.i0 B.Dn ∗ KT ∗ KP ∗ £ 1 ∗ £ 1 ∗ token B.γt ∗ srvLive
+    B.γr ∗ srvLive B.γr1`, after `bkImgRowQ B.a.R B.J B.i0 B.Dn srvRowShare ∗ KT ∗ KP ∗ £ 1 ∗ £ 1 ∗ token B.γt ∗ srvLive
+    B.γr ∗ srvLive B.γr1` (the crash law's `nameCrash_crash` takes the claim at any fraction).
+- **Uses.** The `.kept` `settled → open0` update `crashK.srvOpen0Lent` (`KBStep.lean`): code's half
+  (`nameAtFQJ … srvRowShare B.i0 B.J`) joins the row's at the opening. Where code's half comes from (the split of the
+  image's whole claim when the slot's rows are minted at `RowPh.init`) is the wiring's (item 4 / the slot's minting).
+- **Decision.** (T3a) proposed by 94365971 (the (C1′) session's stop, `notes/etcd-crash-b4r-r4.md`); provisional OK
+  coordinator-E #50 7446561541 (etcd-grove-03 may still redirect); b57933be gets the texts and a VM-tested patch.
+- **Build and reach ((O2′) and (T3a), 2026-12-05).** Full VM build (merge with `lean` + both changes + `srvOpen1Lent`,
+  `srvOpen0Lent`, with `notes/etcd-crash-b4r-r4-krf.patch` applied in scratch, then reverted) 74013 jobs, exit 0;
+  `tcb-report --check` exit 0 (matches); tier ok (202); bounds ok (379). Fresh reach scan, all 10199 roots, `nomention
+  nameAtFQJD fileAtID fileAtID_fileAtI OpenSnapshotBackend.spec RecoverSnapshotBackend.spec rsbRecPreM rsbRecPre
+  srvBkRowT srvBkRowP srvRowsT bkImgRowQ srvBkRow_settled srvOpen1Lent srvOpen0Lent srvKBWF_top srvKBWF_counters bootOkR
+  bootOkRK`: only `bootstrap.wp_proofRestart` through `bootOkR`/`bootOkRK` (Q4's, signed off); no axiom mentions a name
+  of (O2′) or (T3a).
+
+## 2026-12-05 — (M1): the snapshot backend's open mode a family over the renamed inode (`bm : Fs.Ino → BMode`) in `OpenSnapshotBackend.spec`, `rsbRecPreM` and `RecoverSnapshotBackend.spec`; the success post under `∃ is` (B4-R R4 task 4, design question 1; decided: coordinator-E #50 7447471832, (Q1) = (M1))
+
+- **Specs (proved, no trusted text).** `storage.OpenSnapshotBackend.spec` (`Spec/go_etcd_io/etcd/server/v3/storage/
+  OpenSnapshotBackend.lean`), `storage.rsbRecPreM` and `storage.RecoverSnapshotBackend.spec` (`Spec/.../storage/
+  RecoverSnapshotBackend.lean`). Their plain corollaries (`OpenSnapshotBackend.spec_plain`,
+  `RecoverSnapshotBackend.spec_plain`) and `rsbRecPre` keep their text (at `bm := fun _ => .plain`). SpecPlan: none
+  (SpecPlan's `OpenSnapshotBackend` has no mode).
+- **Defect.** The crash-mode open's mode `BMode.crash i0 …` names the file's inode. `.recover` opens the renamed file,
+  whose inode `is` code learns only from `os.Rename.spec`'s `∃ is` inside `OpenSnapshotBackend` (`snapHeld` hides the
+  snapshot file's inode), but the three specs fix `bm` before the call: the continuation `∀ is, fileAtID … is … -∗
+  renamedDur … -∗ newFileM … bm` cannot be met at `bm := .crash is …` (`crashK.srvRecLent`'s, `notes/etcd-crash-b4r-r4.md`).
+- **Change (before → after).** In each of the three, the binder `(bm : BMode HasLC.hasLC GF)` becomes `(bm : Fs.Ino →
+  BMode HasLC.hasLC GF)`, and:
+  - the open's pre, before `openPre cfg (…#hk) P D W Pk K bm`, after `(∀ is : Fs.Ino, openPre cfg (…#hk) P D W Pk K (bm
+    is))` (the mode enters `openPre` only through `kbIcM`, i.e. its certificate predicate; the caller instantiates it at
+    the renamed inode inside the call);
+  - the continuation, before `∀ is : Fs.Ino, fileAtID … c2 is J Qr -∗ renamedDur … -∗ newFileM … D Qc P W Pk bm`,
+    after `… -∗ newFileM … D Qc P W Pk (bm is)`;
+  - the success post, before
+    ```
+    ⌜err = GoInterface.nil⌝ ∗ ∃ (b : Loc) (γ : BNames), ⌜be = …⌝ ∗ newPostKM γ P W Pk K b D bm.tagOf ∗ hooksAt … ∗
+      openOutM (config.backendPathOf cfg.DataDir') γ P W Pk cfg.UnsafeNoFsync' Qc bm ∗ R' ∗ bFile … ∗ renamedDur …
+    ```
+    after
+    ```
+    ⌜err = GoInterface.nil⌝ ∗ ∃ (is : Fs.Ino) (b : Loc) (γ : BNames), ⌜be = …⌝ ∗ newPostKM γ P W Pk K b D (bm is).tagOf ∗
+      hooksAt … ∗ openOutM (config.backendPathOf cfg.DataDir') γ P W Pk cfg.UnsafeNoFsync' Qc (bm is) ∗ R' ∗ bFile … ∗
+      renamedDur …
+    ```
+    (`RecoverSnapshotBackend.spec`'s the same, with `⌜be = rsbBe b⌝`). The error post is unchanged.
+  - `rsbRecPre_M`'s conclusion, before `rsbRecPreM … 1 none .plain iprop(True) (fun i => …)`, after `rsbRecPreM … 1 none
+    (fun _ => .plain) iprop(True) (fun i => …)`.
+- **Uses.** `crashK.srvRecLent` (`KBStep.lean`) gives the continuation at the family `fun is => .crash is (srvKBWF …
+  B.γr1 B.Dn) (srvICF …) gic B.γt1 …`; the crash-mode `recoverSnapshot`/`bootstrapBackend` restart arms get the
+  post's tag `some is` under the `∃` (`bootOkRK`'s `t` chosen by the caller; `bootOkRK`'s text unchanged).
+- **Not (M2):** `snapHeld` unchanged.
+- **Decision.** (M1), coordinator-E #50 7447471832 (Q1). The `∀ is` on `openPre` is (M1)'s reading for the one other
+  place the mode occurs in the pre (94365971's session; flagged in the report).
+
+## 2026-12-05 — `recoverSnapshot.specAtM`: `recoverSnapshot` with the recovery's open in any mode family (new proved spec; `recoverSnapshot.specAt` its plain instance, text unchanged) (B4-R R4 task 4, the crash-mode restart arm of `recoverSnapshot`; follows (M1), coordinator-E #50 7447471832)
+
+- **Specs (proved, no trusted text).** New, `Spec/go_etcd_io/etcd/server/v3/etcdserver/recoverSnapshot.lean`:
+  `recSnapPreM` (`recSnapPre` over `rsbRecPreM`), `recSnapNewM` (`recSnapNew` at a mode tag), `recoverSnapshot.specAtM`.
+  `recoverSnapshot.specAt` (and so `spec`, `specT`) keeps its text; `recoverSnapshot.wp_proofAt` becomes the corollary
+  of `recoverSnapshot.wp_proofAtM` (`recoverSnapshot.specAt_of_M`, the plain modes). SpecPlan: none.
+- **Defect.** `recoverSnapshot.specAt` calls `RecoverSnapshotBackend` only at the plain mode (`spec_plain`): the
+  crash-mode restart (the keep slot's `.recover` rows, `srvRecLent`) needs the recovery's open in crash mode, its
+  update at the rename's commit and its continuation (`rsbRecPreM`), and the post at the renamed inode's tag.
+- **Change (new text; `specAt`'s unchanged).**
+  - `recSnapPreM … CP rt Kr c2 s2 bm Qc Qr (Ir := fun _ => True) := iprop(rsbRecPreM cfg bo hk md γo P0 W0 Pk0 X Y t Pn
+    D W (fun γB => batchLockInv …) (snapOpenK cl γA π0 Pn Ir) γd R' c2 s2 bm Qc Qr ∗ ghostVar π0.mt ½ π0.m0.1 ∗
+    dghostVar π0.wr 1 false ∗ □ (…) ∗ Kr)` (`recSnapPre`'s with `rsbRecPreM` for `rsbRecPre`).
+  - `recSnapNewM γ' γB Pn W Pk b D tg := iprop(newPostKM γB Pn W Pk (fun γB => bOpen γB 1 ∗ ownToks γB.wb wbInit) b D tg ∗
+    bootMetaAt γ' γB Pn b (rsbBe b))`; `recSnapNew … = recSnapNewM … none` (`rfl`).
+  - `recoverSnapshot.specAtM nt Fw Ph Tk`: `specAt`'s binders plus the base recovery's mode `(c2 : Qp) (s2 : Option Qp)
+    (bm : Fs.Ino → BMode) (Qc : IProp GF) (Qr : Fs.Ino → IProp GF)` and the revival's, as functions of the revival's
+    pair `p` and data `D1` (the revival makes `D1`): `(bmR : w64 × w64 → Data → Fs.Ino → BMode) (QcR : w64 × w64 → IProp
+    GF) (QrR : w64 × w64 → Data → Fs.Ino → IProp GF)` (at the same `c2 s2`). Against `specAt`:
+    - the recovery wand's `recSnapPre … CP rt Kr Ir` → `recSnapPreM … CP rt Kr c2 s2 bm Qc Qr Ir` (and in the error
+      post's returned wand);
+    - the revival wand's `recSnapPre … γd1 R1 CP rt K1` → `recSnapPreM … γd1 R1 CP rt K1 c2 s2 (bmR p D1) (QcR p)
+      (QrR p D1)`;
+    - the recovery post's `∃ (b : Loc) (γB : BNames), … recSnapNew (γA.withPh (futPhys π0 γB)) γB Pn W (…) b D ∗
+      hooksAt … ∗ bPath γB.db (config.backendPathOf cfg.DataDir') ∗ R' ∗ …` → `∃ (is : Fs.Ino) (b : Loc) (γB : BNames),
+      … recSnapNewM (γA.withPh (futPhys π0 γB)) γB Pn W (…) b D (bm is).tagOf ∗ hooksAt … ∗ openOutM
+      (config.backendPathOf cfg.DataDir') γB Pn W (fun γB => batchLockInv …) cfg.UnsafeNoFsync' Qc (bm is) ∗ R' ∗ …`;
+    - the revival recovery post's the same at `π1 D1 W1 R1`, `(bmR p D1 is)`, `(QcR p)`.
+    - one premise more, after `π0.m0.1 = σ.base.index' →`: `fracRest c2 s2 →` (`RecoverSnapshotBackend.spec`'s).
+    The rest (premises, files, skip and error posts) is `specAt`'s word for word.
+- **Uses.** The crash-mode restart arm of `bootstrapBackend` (to come): the recovery wand from `srvRecLent` (its
+  `open0 → stopped` step `srvStopLent` done by the caller before the call, on the recovery branch, which it knows
+  from `m0.1 < σ.base.index'`: the two phases' rows are the same text), the post's tag `some is`.
+- **Decision.** Proposed by 94365971 (the recovery's open in crash mode is task 4's, decided as (M1) by coordinator-E
+  #50 7447471832); new statement of a proved spec, nothing trusted; flagged in the report.
+
+## 2026-12-06 — `bootstrapBackend.existNamed.law`: `fileutil.Exist` of the backend path at code's fraction of its claim answers `true` (new proved spec; B4-R R4 task 4, the crash-mode `bootstrapBackend` arm's `Exist`)
+
+- **Spec.** New: `bootstrapBackend.existNamed.law`, `bootstrapBackendExistNamed.spec`
+  (`Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrapBackendExistNamed.lean`), proved by
+  `bootstrapBackendExistNamed.wp_proof` over the WAL Link's `fileutil.wp_Exist`. SpecPlan: none.
+- **Defect.** The restart arm's first file step is `fileutil.Exist(cfg.BackendPath())` (`bootstrap.go:256`); its law
+  `bootstrapBackend.existHolds.law` takes the whole `backend.fileHolds`. In the crash-mode arm code holds only its half
+  of the backend path's claim, `onFs (nameAtFQJ (backendPathOf dd) srvRowShare B.i0 B.J)` ((T3a); the slot's rows hold
+  the other half), so no law covers the call.
+- **Change (new text).** `∀ p q i J, {{ isPkgInit fileutil ∗ onFs (nameAtFQJ p q i J) }} Exist p {{ RET #true; onFs
+  (nameAtFQJ p q i J) }}`.
+- **Evidence.** `os.Stat.wp_fileAnySW` takes any fraction of the entry's claim and fails only off `FsNoErrAt`, which
+  `theFs`'s `FsNoErrAll` gives on the fitting path (`existHolds`' file case, at a fraction).
+- **Decision.** Proposed by 94365971; new statement of a proved spec, nothing trusted.
+## 2026-12-06 — `bootstrapBackend.specRestartAtM`: `bootstrapBackend`'s restart arm with the backend's opens in any mode (new spec, to be proved; `bootstrapBackend.specRestartAt` its plain instance, text unchanged) (B4-R R4, the crash-mode `bootstrapBackend` arm; follows (M1), (P1), (G1) = (B1))
+
+- **Spec.** New: `bootstrapBackend.specRestartAtM nt Fw Ph Tk` and its vocabulary `bootBackendRowsRX` (`bootBackendRowsR`
+  with the path row a parameter, `bootBackendRowsR_X` rfl), `bootBackendNewM` (`bootBackendNew` at a mode tag,
+  `bootBackendNew_M` rfl), `bootIcLaw` (the opens' certificate law at the server's batch lock, every protocol name the
+  arm allocates), `bkRecParts` (`rsbRecPreM`'s mode-specific row) in
+  `Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrapBackendRestartAt.lean`. Not yet proved (no theorem uses it, so
+  nothing rests on it); the proof generalizes `wp_proofRestartAt`, and `specRestartAt` is then derived
+  (`specRestartAt_of_M`) so that `Link` is unchanged. SpecPlan: none.
+- **Defect.** `specRestartAt` takes the whole `backend.fileHolds (backendPathOf dd) D` and opens the backend plain
+  (`OpenBackend.spec_plain`); its posts carry the whole claim `bPath` (`bootBackendRowsR`'s `Hpath`) and the plain tag.
+  The crash-mode arm holds code's half of the claim (`nameAtFQJ … srvRowShare B.i0 B.J`, (T3a)), opens in crash mode
+  (`srvOpen0Lent`), stops the old backend before the recovery (`srvStopLent`), recovers through
+  `recoverSnapshot.specAtM` (`srvRecBundleK`), and its caller ends at `bootOkRK … (some _)` ((B1)). No spec covers it.
+- **Change (new text).** `specRestartAt`'s binders plus `(Fx : IProp) (md0 : BMode) (Qc0 Qs Kp : IProp) (c2 : Qp)
+  (s2 : Option Qp) (bmJ : w64 → Data → Fs.Ino → BMode) (QcJ : w64 → IProp) (QrJ : w64 → Data → Fs.Ino → IProp)`;
+  premises `fracRest c2 s2` and `Fx`'s `Exist` triple (`RET #b; Fx ∗ ⌜b = false → D = ∅⌝`); pre: `Fx` in place of
+  `fileHolds`, `Fx -∗ ∀ P W Pk, newFileM … D Qc0 P W Pk md0`, `bootIcLaw … md0`, `□ ∀ j Dj is, bootIcLaw … (bmJ j Dj
+  is)`, `□ (Qc0 -∗ |NC={⊤}=> Qs)`, `Kp`, the recovery law `□ ∀ γo P0 W0 Pk0 P W Pk, ⌜m0.1 < base⌝ -∗ Kp -∗ openOutM … Qs
+  md0 -∗ bkRecParts cfg base Ds γo md0.tagOf c2 s2 (bmJ base Ds) (QcJ base) (QrJ base Ds) P W Pk`, and the take's
+  update returning also `∀ γo P0 W0 Pk0 P W Pk, Kp -∗ openOutM … Qs md0 -∗ bkRecParts cfg j Dj …`. Posts: the
+  write-back token and snapshot as before; kept: `Kp`, `bootBackendRowsRX … (openOutM … Qc0 md0)`, `bootBackendNewM …
+  md0.tagOf`; recovered: `∃ is, bootBackendRowsRX … (openOutM … (QcJ base) (bmJ base Ds is)) ∗ bootBackendNewM …
+  (bmJ base Ds is).tagOf`; the torn case unchanged.
+- **Evidence.** The plain instance (`Fx := fileHolds`, every mode `.plain`, `Qc0 = Qs = Kp = True`, `c2 = 1`, `s2 =
+  none`) is `specRestartAt`: `newFileM … .plain = fileHolds`, `kbIcM … .plain = emp`, `openOutM … .plain` is `bPath ∗
+  (nf = false -∗ dbOpts)` and `bkRecParts` at it follows from `bPath` as in `rsbRecPre_M`. The crash instance's pieces
+  are proved: `bootstrapBackendExistNamed` (`Exist`), `srvOpen0Lent` (file input; `Qc0 = Wt ⟨w, .open0⟩ ∗ onFs
+  (nameAtFQJ …)`), `srvStopLent` (stop; `Qs` at `.stopped`), `srvRecLent` with `srvBPathQ_of_open0` (`bkRecParts`), and
+  `openOutM … md0`'s `Qc0` gives (B1)'s `bPathQ … srvRowShare B.J` on the kept path (`srvBPathQ_of_open0`). The stop runs
+  before `recoverSnapshot` on the recovery branch (a pure fact, `m0.1 < base`) because `recoverSnapshot.specAtM`'s
+  recovery wand is not an update.
+- **Decision.** Proposed by 94365971; new statement of a spec to be proved, nothing trusted.
 ## 2026-12-05 — D12r/D12kv: the Revoke, Put, DeleteRange, Range and Txn answers keep the reply's runtime cells (`pbMsg`, frozen key-values, frozen `ResponseOp`s) up to the handler (#81 S6R, helper s12i of grpc lead 12; decided, coordinator-E #81 7447266530, the plan `grpc/s12p/S6R-PLAN.md` §2.2-2.4)
 
 - **Spec.** Proved specs and the definitions they name, none named by a trusted statement: `EtcdServer.Put.spec`,
@@ -20279,6 +21513,22 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   Go checks: the sweep's injections at each level no longer admitted by `send`, `watchReqWireLen` bounds `proto.Size`
   of every admitted message).
 
+## 2026-12-06 — `bootOkRK`'s `Hpath` at the open's mode tag: the crash-mode open keeps code's half of the backend path's claim (B4-R R4 (G1) = (B1); decided, coordinator-E #50 7448393024)
+
+- **Spec.** `Proof/go_etcd_io/etcd/server/v3/etcdserver/InvRestart.lean` (`bootOkRK`, its row `Hpath`; reached by `axiom
+  bootstrap.wp_proofRestart` only through `bootOkR := bootOkRK … none`). `srvRowShare` moves from `InvCrashImage.lean`
+  down to `InvRestart.lean` (name, namespace and body unchanged), so that `bootOkRK` can name it.
+- **Defect.** `"Hpath" ∷ backend.bPath d.γB.db (config.backendPathOf cfg.DataDir')` is the whole claim on `db`
+  (`nameAtF` at fraction 1). After a crash-mode open the slot's rows keep `½` of that claim (`srvOpen0Lent`'s commit
+  closes the `.open0` row with it, and `bkRowNext.law` needs it through the restart), so code never holds the whole
+  claim: `bootOkRK … (some _)` was unprovable, and `bootstrap`'s crash-mode caller could not end there.
+- **Change** (meaning unchanged at `none`). Before: `"Hpath" ∷ backend.bPath d.γB.db (config.backendPathOf
+  cfg.DataDir')`. After: `"Hpath" ∷ (match t with | none => backend.bPath d.γB.db (config.backendPathOf cfg.DataDir') |
+  some _ => ∃ J, backend.bPathQ d.γB.db (config.backendPathOf cfg.DataDir') srvRowShare J)`. `bootOkR … = bootOkRK …
+  none …` stays `rfl` (`bootOkR_eq`), and the `none` arm reduces by `rfl` to the old row, so the axiom's text is
+  unchanged.
+- **Decision.** (B1) decided by coordinator-E (#50 7448393024); a non-author `axiom` review before landing, arranged by
+  coordinator-E. Reach: see `notes/etcd-crash-b4r-r4.md` (START HERE).
 ## 2026-12-06 — bbolt's `DB.Close` has two specs (`DB.Close.spec`, crash-mode `DB.Close.specC`) and its internal `fdatasync` eight (`spec`, `specC`, `specPz`, `specR`, `specI`, `specID`, `specW`, `specS`) (#88 lead, step after B7; pending coordinator-E)
 
 - **Spec.** `Spec/go_etcd_io/bbolt/DB__Close.lean`: `DB.Close.spec` (the caller holds all of the committed data,
@@ -20439,6 +21689,52 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   `commitAU_of_unversioned` (moved to `ApiCrash.lean`, which defines `boltSynced`) gives the new shape. Not (b) (a law
   for a mark one version late): the hole's evidence does not carry it, and it would be a second rule.
 - **Decision.** Pending coordinator-E (#88 7448289931). Implemented on `i88-b8p/2026-12-06`, not landed.
+## 2026-12-06 — (C1′) folded onto B7′'s one `Open.spec`: the holder `inv`'s update an `osAUnc` (each opening takes the generation's `notCrashed` and gives it back) (B4-R R4, the merge of `lean` at `deab4ab773` into `b4r-r4/2026-12-05`; nothing lands before review)
+
+- **Specs.** `bbolt.Open.spec` through its vocabulary `bbolt.openHold`'s `inv` case (`Spec/go_etcd_io/bbolt/ApiOpen.lean`,
+  B7′'s, proved: `Open.wp_proof`); `Open.spec`'s docstring (one item). Not specs: bbolt's `openedC`'s first case and
+  `open_au_create` (`Proof/go_etcd_io/bbolt/Open/CommitInit.lean`, defs), the private `openFileDbC_shared`,
+  `openFileDbCN_shared`, `openFile_specCreateS_of_Snc` and `Open.wp_proofGC`'s commit (`Proof/go_etcd_io/bbolt/Open.lean`);
+  the private glue `bbolt.kvGlue_OpenC` (`newBackend.lean`); `srvKBWF_live_ne` (new, `KBStep.lean`). `Open.wp_proof`'s
+  callee `hCS` becomes `os.OpenFile.specCreateSnc` (bbolt's `Link`: `bbolt.os.wp_OpenFileCreateSnc`; the plain holder
+  gets `specCreateS` from it, `openFile_specCreateS_of_Snc`). `Open.specC` stays deleted (B7′): its (C1′) text, ledger
+  2026-12-05 "(C1′)", is not restated; its shape moves into the holder `inv`. `backend.newFileM`'s crash arm: (C1′)'s
+  `osAUnc` and (P1)'s payload inside the update kept, at B7′'s `bbolt.fileHoldsMDurCI` (the file as a crash leaves it).
+  SpecPlan: none. Trusted text: none.
+- **Defect.** B7′'s `openHold … (.inv qo r Q)` is a plain `AU`: an accessor never receives `notCrashed`, so the
+  restart's lent updates (`srvOpen0Lent`, `srvOpen1Lent`, which open `srvFilesLent`, whose opening takes the token)
+  cannot be fed to it through `newFileM`; `notes/etcd-crash-b4r-r4.md`, "The decision", and ledger 2026-12-05 "(C1′)".
+- **Change (before → after).** `bbolt.openHold`'s `inv` case, before (B7′, `deab4ab773`):
+  ```
+  | .inv qo r Q => iprop(osCrOwn j b h qo ∗
+      AU <{ osNames j (.only [b]) (DFrac.own r) h ∗ openFileC h b D }> @ boltAuMaskC N, ∅
+        <{ ∀∀ (γ : BoltName) (oc : Option (Nat × Nat × Ino)) (i : Ino), ⌜γ.ns = N ∧ crIno b h oc i⌝ ∗
+             boltCrashRec γ i D D ∗ crOut j b h (DFrac.own r) oc, COMM Q γ i }>)
+  ```
+  after:
+  ```
+  | .inv qo r Q => iprop(osCrOwn j b h qo ∗
+      osAUnc iprop(osNames j (.only [b]) (DFrac.own r) h ∗ openFileC h b D)
+        (fun x : BoltName × Option (Nat × Nat × Ino) × Ino => iprop(⌜x.1.ns = N ∧ crIno b h x.2.1 x.2.2⌝ ∗
+          boltCrashRec x.1 x.2.2 D D ∗ crOut j b h (DFrac.own r) x.2.1))
+        (fun x => Q x.1 x.2.2) (boltAuMaskC N))
+  ```
+  The outcome's three binders become one triple (`osAUnc` takes one outcome type); B7′'s mask `boltAuMaskC N`, N1's
+  whole claim inside the update at `qo = none` (`osCrSplit`), the caller's `osCrOwn`, `openFileC`, the commit's
+  payload and `Q γ i` unchanged; the rest of `Open.spec` unchanged. (An `osAU`-holding caller still fits: `osAU_osAUnc`
+  at the mask `osAuMask`; an `AU` at `boltAuMaskC N` with no token is one by `osAUnc_coiter`.)
+- **Proofs.** `Open.wp_proofGC`: the existing file's commit under `wp_ncfupd`, `osAUnc_au` turning `openedC`'s update and
+  the token into the plain `AU` `open_commitC` takes (its `Q` := `notCrashed ∗ Q γ i`); the created file's commit at
+  `os.OpenFile`'s create inside `open_au_create`, now `osAUnc` to `osAUnc` by `osAUnc_coiter` (each opening of
+  `os.OpenFile`'s passes its token to the caller's, at `boltAuMaskC N ⊆ osAuMask`). `openFileDbC_shared`: `A` adapted to
+  `openedC`'s form and `os.OpenFile`'s update built from it by `osAUnc_coiter`, widened by `osAUnc_mask_weaken`.
+  `kvGlue_OpenC`: the log's bound (`osCrOwn … none`, which B7′ moved to the caller) read off the caller's `osAUnc` under
+  `wp_ncfupd`; bbolt's update from `newFileM`'s by `osAUnc_coiter` at the triple outcome. `srvOpen0Lent`/`srvOpen1Lent`:
+  the opening hands the open `fileHoldsMDurCI` (the settled file, its left case); the abort gets the file back as
+  `fileHoldsMDurC`, the empty-data case refuted by the payload's images (`bkPayload`; `srvKBWF_live_ne`, with the live
+  token), as B7′'s own `BackendKeep` does.
+- **Decision.** Fold done by 94365971 on the branch, as the (C1′) review asked (one `Open.spec`, B7′'s, with (C1′)'s
+  shape); pending etcd-grove-03's confirmation with (C1′) itself (nothing lands before review).
 
 ## 2026-12-06 — Q3 at skipped entries: `skip_doneR` re-links (option (a)); B3's placement gaps (branch `imgrow7/2026-12-06`; design `notes/etcd-dist-d6.md` §13.5, §13.12.1)
 

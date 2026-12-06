@@ -241,6 +241,77 @@ theorem walInvBody_existUnpin (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr :
   · iexists K, cp; iframe HKa Hca; ipureintro; exact HDK
   ipureintro; exact ⟨hAt, Hbd⟩
 
+/-- **`walInv_step` with the generation's `notCrashed` handed to the step** (R4 item A, 2026-12-05): the step may
+run a client update that opens a crash-aware invariant of its own (`wal.Exist.spec`). -/
+theorem walInv_stepNc (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString)
+    (P Q : IProp GF) (E : CoPset) (hE : ↑walN ⊆ E)
+    (hstep : ∀ s, ⊢ walInvBody (L := L) (W := W) C Mr R jr r s -∗ P -∗ notCrashed (hC := L.goose_crashGS) ={E \ ↑walN}=∗
+      notCrashed (hC := L.goose_crashGS) ∗ walInvBody (L := L) (W := W) C Mr R jr r s ∗ Q) :
+    ⊢ walInv (L := L) (W := W) C Mr R jr r -∗ notCrashed (hC := L.goose_crashGS) -∗ P ={E}=∗
+      notCrashed (hC := L.goose_crashGS) ∗ Q := by
+  iintro #Hinv Hnc HP
+  imod walInv_open C Mr R jr r E hE $$ Hinv Hnc with ⟨Hb, Hnc, Hcl⟩
+  icases Hb with ⟨%s, Hb⟩
+  ihave Hs := hstep s $$ Hb HP Hnc
+  imod Hs with ⟨Hnc, Hb, HQ⟩
+  imod Hcl $$ [Hb] with -
+  · iexists s; iexact Hb
+  imodintro
+  iframe
+
+/-- **`Exist`'s start step with a crash-aware update** (R4 item A, 2026-12-05): `walInv_existStart` with the update
+`A` run given the generation's `notCrashed` (`hA` takes it and gives it back), for `wal.Exist.spec`. -/
+theorem walInv_existStartNc (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString)
+    (dir nm : GoString) (N : NameSet) (h : NamesH) (Wn : List GoString) (A : IProp GF)
+    (Lin : Option WalDur → IProp GF)
+    (hA : ∀ s, ⊢ A -∗ notCrashed (hC := L.goose_crashGS) -∗ walInvBody (L := L) (W := W) C Mr R jr r s ={⊤ \ ↑walN}=∗
+      notCrashed (hC := L.goose_crashGS) ∗ walInvBody (L := L) (W := W) C Mr R jr r s ∗ Lin (s.wal !! dir))
+    (hin : InArea r dir nm) (hN : N.Mem nm ∨ nm ∈ Wn) :
+    ⊢ walInv (L := L) (W := W) C Mr R jr r -∗ osSharedInv (L := L) R -∗
+      notCrashed (hC := L.goose_crashGS) -∗ A -∗
+      osNames (L := L) jr N (DFrac.own (1 : Qp).half) h -∗ walSplitFrag (W := W) Wn -∗
+      walUnlockedTok (W := W) ={⊤}=∗
+      notCrashed (hC := L.goose_crashGS) ∗ osNames (L := L) jr N (DFrac.own (1 : Qp).half) h ∗
+      walSplitFrag (W := W) Wn ∗ ∃ od, Lin od ∗
+      ((⌜od = none ∧ N.Mem nm ∧ h.cur !! nm = none ∧ nm ∉ Wn⌝ ∗ walUnlockedTok (W := W)) ∨
+       (⌜od ≠ none⌝ ∗ ∃ (J : Ino) (X : List GoString) (hj : NamesH) (q1 q2 : Qp) (hn : NamesH)
+          (I : GMap GoString Nat),
+          ⌜hn.cur !! nm = some (.dir J) ∧ (∀ b ∈ X, walNameP b = false) ∧
+            ∃ b, walNameP b = true ∧ (hj.cur !! b).isSome⌝ ∗
+          osNames (L := L) jr (.only [nm]) (DFrac.own q1) hn ∗ osPathS (L := L) R r (DFrac.own q2) jr ∗
+          walDirKey (W := W) dir (incOf I dir) J X ∗ walLockedTokI (W := W) I ∗
+          (walTailsFrag (W := W) ∅ ∗ walNamesFragS (W := W) ⟨none, none, [(nm, q1)]⟩) ∗
+          walOutFrag (W := W) (WalOut.empty.addClaim (J, .except X)) ∗
+          osNames (L := L) J (.except X) (DFrac.own (1 : Qp).half) hj)) := by
+  iintro #Hinv #Hsi Hnc HA H Hsf Hu
+  iapply walInv_stepNc C Mr R jr r
+    iprop(osSharedInv (L := L) R ∗ A ∗ osNames (L := L) jr N (DFrac.own (1 : Qp).half) h ∗
+      walSplitFrag (W := W) Wn ∗ walUnlockedTok (W := W))
+    iprop(osNames (L := L) jr N (DFrac.own (1 : Qp).half) h ∗ walSplitFrag (W := W) Wn ∗
+      ∃ od, Lin od ∗
+      ((⌜od = none ∧ N.Mem nm ∧ h.cur !! nm = none ∧ nm ∉ Wn⌝ ∗ walUnlockedTok (W := W)) ∨
+       (⌜od ≠ none⌝ ∗ ∃ (J : Ino) (X : List GoString) (hj : NamesH) (q1 q2 : Qp) (hn : NamesH)
+          (I : GMap GoString Nat),
+          ⌜hn.cur !! nm = some (.dir J) ∧ (∀ b ∈ X, walNameP b = false) ∧
+            ∃ b, walNameP b = true ∧ (hj.cur !! b).isSome⌝ ∗
+          osNames (L := L) jr (.only [nm]) (DFrac.own q1) hn ∗ osPathS (L := L) R r (DFrac.own q2) jr ∗
+          walDirKey (W := W) dir (incOf I dir) J X ∗ walLockedTokI (W := W) I ∗
+          (walTailsFrag (W := W) ∅ ∗ walNamesFragS (W := W) ⟨none, none, [(nm, q1)]⟩) ∗
+          walOutFrag (W := W) (WalOut.empty.addClaim (J, .except X)) ∗
+          osNames (L := L) J (.except X) (DFrac.own (1 : Qp).half) hj)))
+    ⊤ CoPset.subseteq_top (fun s => by
+      iintro Hb ⟨#Hsi, HA, H, Hsf, Hu⟩ Hnc
+      imod hA s $$ HA Hnc Hb with ⟨Hnc, Hb, HL⟩
+      imod walInvBody_existPin C Mr R jr r s dir nm N h Wn hin hN walN_osShN_top $$ Hb Hsi H Hsf Hu
+        with ⟨Hb, H, Hsf, Hc⟩
+      imodintro
+      iframe Hnc Hb H Hsf
+      iexists s.wal !! dir
+      iframe HL
+      iexact Hc)
+    $$ Hinv Hnc [HA H Hsf Hu]
+  iframe HA H Hsf Hu; iexact Hsi
+
 /-- **`Exist`'s start step** (see the file header), at a program step: the update `A` run (`hA`),
 what the area holds at `nm`, the claim pinned and the name claim lent if a WAL is there. -/
 theorem walInv_existStart (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString)
@@ -266,33 +337,11 @@ theorem walInv_existStart (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino
           walOutFrag (W := W) (WalOut.empty.addClaim (J, .except X)) ∗
           osNames (L := L) J (.except X) (DFrac.own (1 : Qp).half) hj)) := by
   iintro #Hinv #Hsi Hnc HA H Hsf Hu
-  iapply walInv_step C Mr R jr r
-    iprop(osSharedInv (L := L) R ∗ A ∗ osNames (L := L) jr N (DFrac.own (1 : Qp).half) h ∗
-      walSplitFrag (W := W) Wn ∗ walUnlockedTok (W := W))
-    iprop(osNames (L := L) jr N (DFrac.own (1 : Qp).half) h ∗ walSplitFrag (W := W) Wn ∗
-      ∃ od, Lin od ∗
-      ((⌜od = none ∧ N.Mem nm ∧ h.cur !! nm = none ∧ nm ∉ Wn⌝ ∗ walUnlockedTok (W := W)) ∨
-       (⌜od ≠ none⌝ ∗ ∃ (J : Ino) (X : List GoString) (hj : NamesH) (q1 q2 : Qp) (hn : NamesH)
-          (I : GMap GoString Nat),
-          ⌜hn.cur !! nm = some (.dir J) ∧ (∀ b ∈ X, walNameP b = false) ∧
-            ∃ b, walNameP b = true ∧ (hj.cur !! b).isSome⌝ ∗
-          osNames (L := L) jr (.only [nm]) (DFrac.own q1) hn ∗ osPathS (L := L) R r (DFrac.own q2) jr ∗
-          walDirKey (W := W) dir (incOf I dir) J X ∗ walLockedTokI (W := W) I ∗
-          (walTailsFrag (W := W) ∅ ∗ walNamesFragS (W := W) ⟨none, none, [(nm, q1)]⟩) ∗
-          walOutFrag (W := W) (WalOut.empty.addClaim (J, .except X)) ∗
-          osNames (L := L) J (.except X) (DFrac.own (1 : Qp).half) hj)))
-    ⊤ CoPset.subseteq_top (fun s => by
-      iintro Hb ⟨#Hsi, HA, H, Hsf, Hu⟩
+  iapply (walInv_existStartNc C Mr R jr r dir nm N h Wn A Lin (fun s => by
+      iintro HA Hnc Hb
       imod hA s $$ HA Hb with ⟨Hb, HL⟩
-      imod walInvBody_existPin C Mr R jr r s dir nm N h Wn hin hN walN_osShN_top $$ Hb Hsi H Hsf Hu
-        with ⟨Hb, H, Hsf, Hc⟩
       imodintro
-      iframe Hb H Hsf
-      iexists s.wal !! dir
-      iframe HL
-      iexact Hc)
-    $$ Hinv Hnc [HA H Hsf Hu]
-  iframe HA H Hsf Hu; iexact Hsi
+      iframe) hin hN) $$ Hinv Hsi Hnc HA H Hsf Hu
 
 /-- **`Exist`'s end step** (a WAL present; see the file header), at a program step. -/
 theorem walInv_existEnd (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString)

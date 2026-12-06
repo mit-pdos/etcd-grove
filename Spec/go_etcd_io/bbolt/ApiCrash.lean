@@ -339,6 +339,11 @@ def fileHoldsMDurC (i : Ino) (D : Data) : IProp GF :=
       m.cut = none ∧ (∃ l, m.xs = some l ∧ ∀ x ∈ l, x = bs.length) ∧ bbolt.boltImage bs D ∧
       bs.length ≤ bbolt.boltMaxMapSize⌝ ∗ bbolt.boltImageRcpt bs)
 
+/-- (B4-R R4 point 1, 2026-12-05) The settled file is ghost state only (timeless): a keep slot lends it to a step
+that consumes it, out from under the slot's later (`srvFilesLent`'s `RowsT`). -/
+instance fileHoldsMDurC_timeless (i : Ino) (D : Data) : Timeless (fileHoldsMDurC (GF := GF) i D) := by
+  unfold fileHoldsMDurC boltImageRcpt fileRcpt; infer_instance
+
 /-- The settled file is a durable one. -/
 theorem fileHoldsMDurC_dur (i : Ino) (D : Data) :
     fileHoldsMDurC (GF := GF) i D ⊢ fileHoldsMDur i D := by

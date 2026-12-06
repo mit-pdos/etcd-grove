@@ -58,8 +58,8 @@ theorem storage.OpenSnapshotBackend.wp_proof
     (wp_syncDir : storage.syncDir.spec (GF := GF) (hG := hG))
     (wp_OpenBackend : storage.OpenBackend.spec (GF := GF) (hG := hG)) :
     storage.OpenSnapshotBackend.spec (GF := GF) (hG := hG) := by
-  intro _ _ cfg ss sn mp hk dq dq' md o P D W Pk K γo R' hdd hmo
-  wp_start as ⟨#Hss, Hmdp, Hsm, Hhd, Hpo, Hpre⟩
+  intro _ _ cfg ss sn mp hk dq dq' md o P D W Pk K γo R' c2 s2 J bm Qc Qr hdd hmo hc2
+  wp_start as ⟨#Hss, Hmdp, Hsm, Hhd, Hpo, Hpre, Hst, Hkn⟩
   iunfold snapHeld at Hhd
   icases Hhd with ⟨Hf, HR'⟩
   -- ((α), the durable take, 2026-12-05) the snapshot file's name claim lent to `DBFilePath`; its crash promise
@@ -76,16 +76,23 @@ theorem storage.OpenSnapshotBackend.wp_proof
   ihave Hf := Hback $$ Hnm
   icases Hp with (%Hp | ⟨%Herr, Hok⟩)
   · obtain ⟨rfl, rfl⟩ := Hp
-    -- the plain file for the rename (`os.Rename.spec` takes `fileAt`)
-    icases Hf with ⟨-, Hf⟩
+    -- ((a)) the settled file for the rename (`os.Rename.spec` takes `fileAtQ` over the file predicate), passed to the
+    -- caller's update at the commit
+    icases Hf with ⟨Hf, -⟩
+    ihave Hf := backend.fileAtDurS_fileAtQ _ _ $$ Hf
     wp_auto
     ipersist cfg
     ihave #Hcf := cfg
     iStructNamed Hcf
     wp_apply (wp_BackendPath _ _ _ hdd) $$ [$DataDir] as -
-    -- (S5) the rename, with no error: the file at the backend path, the snapshot's name free
+    -- (S5) the rename, with no error: the file at the backend path, the snapshot's name free; (B4-R R4 point 3)
+    -- the caller's update run at its commit
     have hpar := snap.snapDBPath_parent cfg.DataDir' md.Index'
-    wp_apply (wp_Rename _ _ _ _ hpar) $$ [$Hf $Hpo] as %err2 ⟨%Hr, Hf, -, Hrn⟩
+    -- ((F)) the snapshot file's claim whole in code (`1`, no share; since (α) `DBFilePath` takes the name at any fraction), the backend
+    -- path's at code's `c2` with the caller's share `s2`
+    have hRn := wp_Rename _ _ (fun i => onFs (bbolt.fileHoldsMDurS i D)) γo 1 c2 none s2 J Qr hpar
+      (snap.snapDBPath_ne_backendPath cfg.DataDir' md.Index') rfl hc2
+    wp_apply hRn $$ [$Hf $Hpo $Hst] as %err2 ⟨%Hr, %is, Hf, -, Hrn⟩
     subst Hr
     wp_auto
     -- (pin e94f33b50) the snapshot directory synced after the rename, with no error (`theFs`'s
@@ -96,12 +103,12 @@ theorem storage.OpenSnapshotBackend.wp_proof
     rw [config.dirModel_backendPathOf] at hdr
     subst hdr
     rcases hfs : theFs GF with _ | ⟨Sx, okx, hasx, nex⟩
-    · isimp only [backend.fileAt, onFs_none hfs] at Hf
+    · isimp only [backend.fileAtI, onFs_none hfs] at Hf
       iexfalso; iexact Hf
-    isimp only [backend.fileAt, onFs_some hfs, backend.fileAtF, backend.nameAtF] at Hf
+    isimp only [backend.fileAtI, onFs_some hfs, backend.nameAtFQJ] at Hf
     isimp only [backend.renamed, onFs_some hfs] at Hrn
-    icases Hf with ⟨%i, ⟨%R, %d, %b, %dq0, %j, %qc, %h, %hp, #Hinv, #Hsh, Hp, Hcp, Hn⟩, Hfh⟩
-    icases Hrn with ⟨%x, Hent, #Hlb⟩
+    icases Hf with ⟨⟨%R, %d, %b, %dq0, %qc, %h, %hp, #Hinv, #Hsh, Hp, Hcp, Hn⟩, Hfh⟩
+    icases Hrn with ⟨%x, #Hent, #Hlb⟩
     obtain ⟨hpath, hb, hi, hfit⟩ := hp
     have hd := snap.backendPath_dir hb hpath
     subst hd
@@ -109,30 +116,56 @@ theorem storage.OpenSnapshotBackend.wp_proof
       Fs.pathFits_of_child (by rw [← hpath]; exact hfit)
     obtain ⟨Sio, hino, hpS, h1, h2⟩ := nex.ok
     have hne : Fs.FsNoErrOn (· = config.snapDirOf cfg.DataDir') := ⟨Sio, hino, h1, h2, fun p _ => hpS p⟩
-    wp_apply (wp_syncDir (config.snapDirOf cfg.DataDir') R j dq0 qc (x + 1) hne hfd)
-      $$ [$Hpkg $Hinv $Hsh $Hp $Hcp $Hlb] as ⟨Hp, Hcp, #Hcm⟩
+    -- ((O2′)) the log past every entry of code's claim on the backend path's name, so that the sync below commits
+    -- them all (Go: `syncDir` after `os.Rename`, `server/storage/backend.go:75`)
+    imod Fs.osNames_next R J _ _ h CoPset.subseteq_top $$ Hsh Hn with ⟨Hn, #Hlbh⟩
+    ihave #Hlbm : Fs.osLogLb (max (x + 1) h.next) $$ [Hlb Hlbh]
+    · rcases Nat.le_total (x + 1) h.next with hle | hle
+      · rw [Nat.max_eq_right hle]; iexact Hlbh
+      · rw [Nat.max_eq_left hle]; iexact Hlb
+    wp_apply (wp_syncDir (config.snapDirOf cfg.DataDir') R J dq0 qc (max (x + 1) h.next) hne hfd)
+      $$ [$Hpkg $Hinv $Hsh $Hp $Hcp $Hlbm] as ⟨Hp, Hcp, #Hcm⟩
     (try wp_auto)
+    ihave #Hcm1 : Fs.osCommitLb (x + 1) $$ [Hcm]
+    · iapply Fs.osCommitLb_le (x + 1) (Nat.le_max_left _ _) $$ Hcm
+    -- ((O2′)) the renamed name durable at code's history: every entry of `h` committed
+    imod Fs.osNames_histCoh R J (.only [b]) (DFrac.own c2) h CoPset.subseteq_top $$ Hsh Hn with ⟨Hn, %hcoh⟩
+    ihave #Hnc : backend.nameCrash h J b (backend.durNamed is) $$ [Hcm]
+    · unfold backend.nameCrash
+      iexists max (x + 1) h.next
+      iframe Hcm
+      ipureintro
+      exact backend.crashLeaves_mono (backend.crashLeaves_of_coh hcoh (by simp [Fs.NameSet.Mem])
+        (fun xe hxe => Nat.lt_of_lt_of_le (hcoh.1 xe hxe) (Nat.le_max_right _ _)))
+        (fun v hv => hv.trans hi)
     ihave Hdur : backend.renamedDur (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index')
-        (config.backendPathOf cfg.DataDir') $$ [Hent]
+        (config.backendPathOf cfg.DataDir') $$ []
     · simp only [backend.renamedDur, onFs_some hfs]
       iexists x
-      iframe Hent Hcm
-    ihave Hf : backend.fileAt (config.backendPathOf cfg.DataDir') D $$ [Hp Hcp Hn Hfh]
-    · simp only [backend.fileAt, onFs_some hfs, backend.fileAtF, backend.nameAtF]
-      iexists i
+      iframe Hent Hcm1
+    ihave Hdur2 : backend.renamedDur (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index')
+        (config.backendPathOf cfg.DataDir') $$ []
+    · simp only [backend.renamedDur, onFs_some hfs]
+      iexists x
+      iframe Hent Hcm1
+    ihave Hf : backend.fileAtID (config.backendPathOf cfg.DataDir') c2 is J Qr $$ [Hp Hcp Hn Hfh]
+    · simp only [backend.fileAtID, onFs_some hfs, backend.nameAtFQJD]
       iframe Hfh
-      iexists R, config.snapDirOf cfg.DataDir', b, dq0, j, qc, h
-      iframe Hinv Hsh Hp Hcp Hn
+      iexists R, config.snapDirOf cfg.DataDir', b, dq0, qc, h
+      iframe Hinv Hsh Hp Hcp Hn Hnc
       ipureintro; exact ⟨hpath, hb, hi, hfit⟩
-    ihave Hf := backend.fileAt_fileHolds _ _ $$ Hf
-    wp_apply (storage.OpenBackend.spec_plain wp_OpenBackend cfg _ P D W Pk K) $$ [$Hpkg $Hf $Hpre] as %b %γ ⟨Hnew, #Hhka, #Hbf, Hpo, -⟩
+    -- (B4-R R4 point 3) the caller's continuation makes the open's file input
+    ihave Hnf := Hkn $$ %is Hf Hdur2
+    -- ((M1)) the open at the renamed inode's mode
+    ihave Hpre := Hpre $$ %is
+    wp_apply (wp_OpenBackend cfg _ P D W Pk K (bm is) Qc) $$ [$Hpkg $Hnf $Hpre] as %b %γ ⟨Hnew, #Hhka, #Hbf, Hout⟩
     iapply HΦ
     iframe Hmdp Hsm
     ileft
     isplitr
     · ipureintro; rfl
-    iexists b, γ
-    iframe Hnew Hhka Hpo Hbf HR' Hdur
+    iexists is, b, γ
+    iframe Hnew Hhka Hout Hbf HR' Hdur
     ipureintro; rfl
   · obtain ⟨ei, rfl⟩ : ∃ ei, err = GoInterface.ok ei := by
       cases err with

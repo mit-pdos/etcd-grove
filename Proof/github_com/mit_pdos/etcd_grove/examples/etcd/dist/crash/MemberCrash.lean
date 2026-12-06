@@ -455,8 +455,8 @@ theorem memberRestartFacts_gen (L L' : GooseLocalGS GF) (γ : SrvRaft) (ρ : Req
   iintro ⟨⟨%hp, %hns, #H1, #H2, -, #H4, #H5, #H6, #H7, %x, #H8⟩, #H3⟩
   isplitr
   · ipureintro
-    obtain ⟨a, b, c, d, e, f, g⟩ := hp
-    refine ⟨a, b, c, d, e, f, ?_⟩
+    obtain ⟨a, b, c, d, e, g⟩ := hp
+    refine ⟨a, b, c, d, e, ?_⟩
     rw [lease.runCfg_lm (hG := ⟨G, etcd_dist.atCtx L⟩) g]
     exact lease.runCfg_none (hG := ⟨G, etcd_dist.atCtx L'⟩)
   isplitr; · ipureintro; exact hns
@@ -855,8 +855,8 @@ theorem memberRestartFacts_reg (γ : SrvRaft) (ρ : ReqNames) (id : w64) (r : GN
   unfold etcdstart.memberRestartFacts
   rw [hr]
   refine BI.sep_mono (BI.pure_mono ?_) .rfl
-  rintro ⟨-, a, b, c, d, e, f⟩
-  exact ⟨rfl, a, b, c, d, e, f⟩
+  rintro ⟨-, a, b, c, d, e⟩
+  exact ⟨rfl, a, b, c, d, e⟩
 
 end restartImage
 

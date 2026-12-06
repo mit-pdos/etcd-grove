@@ -191,6 +191,8 @@ def scan_file(path, mod, out, want_all):
                 k = len(name.split(".")) if name and stack[-1][0] == "ns" else 1
                 del stack[len(stack) - k:]
         else:
+            if re.search(r"\bprivate\s", m.group(0)):
+                continue  # a private declaration cannot be named from the Link
             kind = m.group(2)
             ns = ".".join(c for t, c in stack if t == "ns")
             full = name[len("_root_."):] if name.startswith("_root_.") else (
