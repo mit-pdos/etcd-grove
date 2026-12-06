@@ -19387,3 +19387,60 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   (the plan `grpc/s11b/LU-PLAN.md`: route (i) in place, `ufWire` (P1), `send` frozen only (P2), D11g, the dist axioms
   on the shared argument). Fresh non-author review by the grpc lead, with s11l's Unknown tests, F9's
   `TestTTLKeysElementRace` and a `WithAttachedKeys` keys check as regressions.
+
+## 2026-12-05 — S6T: the Txn request model's `send` frozen (`txnReqFrozenAt`), in place (`pbTxnRequest`, registered by `pbTxnRequestT_reg`) (#81, helper s12u of grpc lead 12; plan `grpc/s12t/S6T-PLAN.md`; decided, coordinator-E #81 7448567953)
+
+- **Spec.** `pbTxnRequest.send` (`client/v3/InvKVConn.lean`, the old trusted Txn request model, registered by the
+  axiom `pbTxnRequestT_reg`, `PerTypeTxn.lean`, through `pbTxnRequestT := { pbTxnRequest with wireLen := txnWireLen }`).
+  `ty`, `M := TxnModel`, `tree := txnReqTree`, `wireLen := txnWireLen`, `recv r t := txn.txnRequestIs r t ∗
+  txnWireOk r t`, `blank`, `own` and the registration's text do not change; nor does `txnReqAt` (it stays the
+  client-side old view).
+- **Defect.** F10 (`notes/axiom-review/f10-sweep.md`): the old `send` held the nested comparisons and operations as
+  plain read-only cells (`txnReqAt`) with their unknown fields free (only the outer struct's pinned). Unknown records
+  override declared fields at decode, so `recv` was false of such a message (`TestUnknownKnownField`'s Txn cases,
+  `TestTxnEndToEnd`); and `wireLen` did not count them, while shared nested requests repeat their unknown bytes at each
+  reference, so `grpc.ClientConn.Invoke`'s premise `wireLen m < grpcMsgMax` admitted a message whose encoding grpc's
+  codec cannot allocate (`TestTxnSizeAmplifiedByUnknownFields`: `makeslice` panics; `notes/audit.md`, "false again").
+- **Evidence.** The only producer of this `send` is `kVClient.Txn`'s proof, through `pbTxnRequest_send_intro`, whose
+  statement already takes `txnReqFrozenAt req t`, the outer `unknownFields` nil and the depth (since "Txn requests
+  frozen at birth"); its one caller chain is `retryKVClient.Txn` ← `txn.Commit` (`txnReqFrozenAt_intro` from
+  `txnObjAt`). Under the new `send` every level's unknown fields are `[]` (`pbMsg _ q c.uf` at each frozen level and
+  `txnReqUfNil c`), and both `txnWireLen` and protobuf's `txnReqSize` count each reference, so `txnReqSize_le_wire`
+  bounds the encoding: `pbTxnRequest_send_U` (old `send` + `wireLen t < grpcMsgMax` ⊢ `pbTxnRequestU.send`) with the
+  proved `pbTxnRequestU_sendMarshals` gives `txnReqSize c ≤ wireLen t` of the content held. `recv` at `t` is then true
+  of the decode (the instance's `CodecOk`, `PbTxnRequestCodecOkLinked`; `txnReqToM c = t`).
+- **Change.**
+  - Before:
+    ```
+      send inp t := iprop(∃ req : etcdserverpb.TxnRequest, inp ↦ req ∗ txnReqAt req t ∗
+        ⌜req.unknownFields' = slice.nil⌝)
+    ```
+  - After:
+    ```
+      send inp t := iprop(∃ req : etcdserverpb.TxnRequest, inp ↦ req ∗ txnReqFrozenAt req t ∗
+        ⌜req.unknownFields' = slice.nil ∧ txnModelDepth t ≤ EtcdPb.pbRecursionLimit⌝)
+    ```
+  - `txnReqFrozenAt req t` (unchanged text, now in the registration's closure): `∃ (c : TxnReqC) (ps1 ps2 ps3 : List
+    Loc), req.Compare' ↦*□ ps1 ∗ ([∗list] q;x ∈ ps1;c.compare, cmpRoC q x) ∗ req.Success' ↦*□ ps2 ∗ reqOpsRoC ps2
+    c.success ∗ req.Failure' ↦*□ ps3 ∗ reqOpsRoC ps3 c.failure ∗ ⌜txnReqToM c = t ∧ txnReqUfNil c ∧ txnReqOkM c⌝`.
+  - Moves, texts and names unchanged (to break the cycle `TxnFrozen → TxnReqCodec → KVRequestCodec → PerTypeKVRest →
+    PerTypeTxn → PerTypeKV → InvKVConn`): into the new defs module `client/v3/TxnReqModelBase.lean`, `putReqToM`,
+    `rangeReqToM`, `delRangeReqToM` (from `KVRequestCodec`), `txnReqToM`/`reqOpToM`/`reqOpsToM`,
+    `txnReqOkM`/`reqOpOkM`/`reqOpsOkM`, `txnReqUfNil` (from `TxnReqCodec`), `txnReqFrozenAt` and its persistence
+    instance (from `TxnFrozen`); into the new defs module `client/v3/TxnFrozenView.lean`, the old-view lemmas
+    `cmpsRoC_comparesAt` … `txnReqFrozenAt_txnReqAt` (from `TxnIface`).
+  - Docstrings of `pbTxnRequest` and `ProtoMsg.wireLen` (trusted): the request's bound is proved of every message
+    `send` holds, per reference.
+  - Direction. In `grpcInvokerOk`'s pre (`Req.send inp m ∗ ⌜Req.wireLen m < grpcMsgMax⌝`) the stronger `send` makes
+    the registration **claim less**, and the size premise now has a proved meaning. In its post (the request given
+    back, `R ∗ Req.send inp m ∗ …`) it **claims more, in form**: the added parts are persistent (`roC`/`pbMsg` of cells
+    the old post already pinned `↦□` through `txnReqAt`) and pure facts of the same content; the only Go fact needed is
+    the old one, that grpc's `Invoke` (its codec: `proto.Size`, `MarshalAppend`) writes only size caches. Flagged for
+    the fresh review.
+  - Reach (`reach4m.py pbTxnRequest`, at the plan's base): one axiom, `pbTxnRequestT_reg`. The dist axioms read only
+    `txnReqWire` (`ty`/`M`/`tree`, unchanged); `grpc.Server.Serve` reads `recv`, unchanged. `etc/tcb-baseline.txt`
+    unchanged.
+- **Decision.** OK: coordinator-E, #81 7448567953 (the text, the move into `TxnReqModelBase.lean`, the review scope:
+  the sweep's Txn cases, `TestTxnEndToEnd`, `TestTxnSizeAmplifiedByUnknownFields`, random shared-DAG size controls,
+  the 10001-deep rejection). On landing, `notes/audit.md` marks `grpc.ClientConn.Invoke` (the size) fixed and
+  `pbTxnRequestT_reg` fixed in the F10 row.
