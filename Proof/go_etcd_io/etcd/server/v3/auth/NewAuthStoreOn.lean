@@ -258,7 +258,10 @@ theorem newAuthStore_on
         □ ({{ T ∗ Wb }} (App (Val #(methods bi.ty go!"CreateAuthBuckets" bi.v)) (Val #()))
           {{ RET #(); T }}) ∗
         T ∗ Wb ∗ Wb ∗ Wb ∗ Wb ∗ srvApi.csContractA P f Pre Q Post ∗ tokenProviderOkA tp (.on γa) A ∗ A ∗
-        authOwn (.on γa) hs ∗ authStoreInit γa hs stl ∗ capNext (.on γa) hs (bump stl) }}
+        authOwn (.on γa) hs ∗ authStoreInit γa hs stl ∗
+        -- (no-mode N3 m5a) the cap's permission for the revision's commit, needed only when the
+        -- buckets' revision is `0` (a restart's buckets hold `1`: no commit)
+        (∀ _h : stl.revision = 0, capNext (.on γa) hs (bump stl)) }}
       (App (App (App (App (Val (@! go_etcd_io.etcd.server.v3.auth.NewAuthStore)) (Val #lg))
         (Val #ab)) (Val #tp)) (Val #cost))
     {{ (st : GoInterface), RET #st; ∃ (stp : Loc) (hs' : List AuthState),
@@ -524,6 +527,7 @@ theorem newAuthStore_on
     with [HL Hown tx «as»] as ⟨%sta, %hs', tx, «as», HL, Hown, %Hsta⟩
   · -- revision `0` (the buckets were empty): the first revision committed
     have h0 : st0.revision = 0 := by rw [← hxr]; rfl
+    ihave #Hcn0 := Hcn $$ %h0
     (try wp_auto)
     wp_apply (h_commit «$r0_ptr» R (.on γa) P f T Wb ti Lk Sw st0 Post hs st0) $$ [HL Hown]
       as ⟨%rev, %Hrev, HL, Hown⟩

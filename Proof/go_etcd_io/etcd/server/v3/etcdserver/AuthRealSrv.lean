@@ -198,7 +198,7 @@ theorem real_srv
       authSchemaSrv (GF := GF) := by
   iintro ⟨#Hp1, #Hp2⟩
   iunfold authSchemaSrv
-  iintro !> %γa %lg %abl %d %W %Pk %qo %r %- %Hr #Habl %hT #Hb Hqo Hq Hsl Hhk Hro Hs HI Hpub
+  iintro !> %γa %lg %abl %d %W %Pk %qo %r %st %- %Hr #Habl %hT #Hb Hqo Hq Hsl Hhk Hro Hs HI Hpub
   -- the tickets: `ticketN` of them, the authority discarded
   imod (ownTokAuth_alloc (GF := GF)) with ⟨%γt, Ha⟩
   imod ownTokAuth_add ticketN γt 0 $$ Ha with ⟨Ha, Htk⟩
@@ -219,7 +219,11 @@ theorem real_srv
   ihave Hlq := (show auth.authLockShare (GF := GF) (.on γa) hs ⊢ auth.authLockQ γa hs from .rfl) $$ Hlq
   simp only [auth.histLast] at hl
   obtain ⟨q0, s0, hq⟩ := authOpenQ_rep
-  imod real_create γa γt γv d s0 q0 hq auth.bootState hs 0 r hl (getLast_len hl) (viewAt_boot Hr) hT
+  have hv : viewAt ⟨st, st, st⟩ ⟨bktOf r go!"auth", bktOf r go!"authUsers", bktOf r go!"authRoles"⟩ := by
+    rcases Hr with ⟨rfl, Hr⟩ | Hr
+    · exact viewAt_boot Hr
+    · exact bucketsAt_viewAt Hr
+  imod real_create γa γt γv d s0 q0 hq st hs 0 r hl (getLast_len hl) hv hT
     $$ [$Ha $Hpq $Hlv $Hq $Hsl $Hro $Hlq] with ⟨%γ, %hγ, #Hinv, HT, Hcur⟩
   obtain ⟨ha, ht, hv⟩ := hγ
   subst ha ht hv

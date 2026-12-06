@@ -219,6 +219,11 @@ def imageRestAt (γk : KVNames) (bootLog : List EntryM) (i : w64) (L : List Entr
     (∃ t : w64, dget D schema.metaName schema.termKeyBytes = encMeta t) ∧
     bkRestAtNAL (kvLeases γk L) γk.c0 bootLog L D ∧ authBucketsAt srvAuthSt0 D
 
+end defs
+
+section imgLem
+variable [GooseExts]
+
 /-- An image's rest buckets but the auth ones (`bkRestAtNAL`). -/
 theorem imageRestAt_rest {γk : KVNames} {bootLog : List EntryM} {i : w64} {L : List EntryModel}
     {D : Data} (h : imageRestAt γk bootLog i L D) :
@@ -254,6 +259,15 @@ theorem authBucketsAt_st0_empty {r : GMap GoString BktData} (h : authBucketsAt s
 theorem imageRestAt_authAt {γk : KVNames} {bootLog : List EntryM} {i : w64} {L : List EntryModel}
     {D : Data} (h : imageRestAt γk bootLog i L D) : authBucketsAt srvAuthSt0 D :=
   h.2.2.2
+
+end imgLem
+
+section defs
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 
 /-- **The image's state is one the store reaches, its history short** (pure; strict M1,
 2026-11-06): the writer's facts at the sender (`writer_facts`), carried by the certificate to the
