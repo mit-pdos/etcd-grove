@@ -29,11 +29,14 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptio
 
 /-- **`kvServer.Txn(ctx, r)`** of the transaction (comparisons `cs`, branches `ts`, `es`): `checkTxnRequest`'s error
 at the server's budget `n`, or `ErrGRPCDuplicateKey` from `checkIntervals` of a branch
-(`txnAllCheck`), or the server's `Txn` answer with the header filled (`kvOut`). -/
+(`txnAllCheck`), or the server's `Txn` answer with the header filled (`kvOut`). The answers' premises
+(`A.pre`) are needed only of a request the checks pass (kvscw P4, #84: a refused request's caller
+owes none). -/
 abbrev v3rpc.kvServer.Txn.spec : Prop :=
   ∀ (p s : Loc) (A : v3rpc.KVAns GF) (cid mid n : w64) (ctx : GoInterface) (r : Loc) (cs : List CmpModel) (ts es : List v3rpc.ReqOp),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗ v3rpc.kvServerIs p s A cid mid n ∗ A.call ctx ∗ v3rpc.txnReqIs r cs ts es ∗
-      v3rpc.txnReqWire r ts es ∗ ⌜A.pre (.txn cs ts es)⌝ }}
+      v3rpc.txnReqWire r ts es ∗
+      ⌜v3rpc.txnAllCheck (sint.Z n) cs ts es = none → A.pre (.txn cs ts es)⌝ }}
     (App (App (Val (p @!! go.GoType.PointerType v3rpc.kvServer.ty @!! go!"Txn")) (Val #ctx))
       (Val #r))
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);

@@ -86,6 +86,8 @@
 //	meta_readdir.go               readdir racing changes             OsDirRead, DirReadNext
 //	meta_enoent.go                ENOENT only for a missing path     ENOENT, Open, DirReadNext (pending review)
 //	                              or a removed directory
+//	meta_open_excl.go             O_CREAT|O_EXCL: create or fail     O_EXCL, OpenExclOk, Open (pending review)
+//	                              with no effect, atomically
 //
 // link(2), which the semantics does not model (no Link step): the assumptions
 // of the trust-boundary axiom snap.Snapshotter.SaveDBFrom.wp_proof and of

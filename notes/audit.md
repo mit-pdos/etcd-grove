@@ -897,6 +897,15 @@ snapshot directory invariant's `snapDirOwn` claim. Not covered today (no spec; `
 must be revisited if `Defragment` is ever served under `Serve_dist`. Also in `notes/rafthttp-plan.md`, after
 `SaveDBFrom`'s paragraph.
 
+### The KV entries' deterministic refusals (#84 kvscw S1, 2026-12-05; OK coordinator-E #84 7447263748; ledger 2026-12-05 "etcd's KV entries say nothing on error")
+
+The auth-off view entries `etcdPutSpecV`/`etcdTxnSpecV` (`client/v3/KVService.lean`) carry etcd's three deterministic
+refusals (`ErrKeyNotFound` at the apply, `ErrDuplicateKey`/`ErrTooManyOps` from v3rpc's checks), and grpc's relay
+`handlerDescs` (`grpc/InvGrpcBase.lean`) their descriptions. **Open item: the auth-on KV entries don't yet carry the
+refusals.** `etcd*SpecVOn` (`dist/SvcOnDefs.lean`) and the auth-on client axioms `KV_PutOn_dist`/`Txn_CommitOn_dist` keep
+`□ ∀ d, Ψe d` and `err ≠ nil`: sound, only weaker. No auth-on workload relies on a refusal; `nomode` N4's single KV
+model brings them to the auth-off text.
+
 ### `SaveDBFrom` mints a time receipt for any stream (2026-12-06, #88 B10's review; reviews `notes/axiom-review/b10.md` §1.3 and `savedbfrom-rcpt.md`; coordinator-E #88 7453045710)
 
 | axiom | verdict | reason |
@@ -909,6 +918,17 @@ must be revisited if `Defragment` is ever served under `Serve_dist`. Also in `no
 |---|---|---|
 | `bbolt_etcdapi.server.defrag.wp_proof` (`s.defrag(limit)` under `srvMu`'s guard, `srvSnap`, `levelTok 1`, `FsNoErr`; post `levelTok 1 ∗ code ∈ {cOK, cErr}`; the data and the log unchanged through `srvCtx`'s phases, `srvXcl` in `live`) | **survives** (2026-12-06, non-author review H37; interim, W5 proves it) | no Go program found that panics while the axiom proves it panic-free: `defrag` locks `s.mu` itself, every other user of `s.db` reads under `RLock`, the copy is the database exactly, every panic after `Close` is an fs failure `FsNoErr` excludes; tests in `notes/axiom-review/etcdapi-defrag/` |
 
+### The Linux file extension's `O_EXCL` (2026-12-06, #88 W3e; review `notes/axiom-review/fs-open-excl.md`; coordinator-E #88 7459086646)
+
+| axiom | verdict | reason |
+|---|---|---|
+| `GooseLang/Ext/Fs/Impl.lean`'s `IsFsStep` `"Open"` with `O_CREAT\|O_EXCL` (`O_EXCL`, `OpenExclOk`; success only where the path does not resolve at the step; an existing file or directory fails with no effect; `O_EXCL` without `O_CREAT`, or with `O_TRUNC`, stuck) | **survives** (2026-12-06, fresh non-author review) | matches Linux on C (the last component checked and created under the parent's lock: races measured, one winner); failures more permissive than Linux (create-then-fail allowed, `EEXIST` not pinned); `NoIoErr`'s `IoCovers` excludes no real outcome; caveats not specific to `O_EXCL`: no symlinks (environment assumption), `perm` ignored |
+
+### The file model ignores `perm`: a program can falsify `NoIoErr`'s permissions clause (2026-12-06, #88 W3e; review `notes/axiom-review/fs-open-excl.md`, caveat 2; coordinator-E #88 7460073313, 7460198442)
+
+| axiom | verdict | reason |
+|---|---|---|
+| `NoIoErr`'s permissions clause (`GooseLang/Ext/Fs/Assumptions.lean`; `examples/osfs/semantics/env_config.go`), with the os model's `OpenFile`/`Mkdir` ignoring `perm` (`models/os/model.go`, `models/syscall/model.go`, `TrustedCode/os.lean`'s `fsOpen`) | **vacuity gap** (found 2026-12-06; not specific to `O_EXCL`) | a non-root program creating a file whose `perm` lacks owner `rw` (a directory lacking owner `rwx`), or running under a umask with owner bits, gets a later `EACCES` the clause excludes: a theorem under `NoIoErr` then says nothing of that run. Configuration C does not say "runs as root" (all measurements ran as root). Sweep: no verified program does it (`/shared/tmp/zeldovich-coordinator/issue88w/h45/SWEEP.md`). Fix decided: the os model gets stuck on such creates and mkdirs (branch `i88w-perm`, its own review); C's environment states `umask & 0o700 = 0` (environment text, with R2, for Upamanyu and Frans). |
 ### `proto.Marshal` and the warnings read two request fields the pre does not own (2026-12-06, #84 R1; reviews `notes/axiom-review/marshalirr-errarm.md` (branch `p2-a3/2026-12-06`), follow-up (3), and `warn-torn-ver.md`; coordinator-E #84 7455878479, 7457326070)
 
 | axiom | verdict | reason |

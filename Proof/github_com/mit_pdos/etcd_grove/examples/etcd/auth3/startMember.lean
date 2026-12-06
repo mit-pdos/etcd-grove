@@ -63,7 +63,7 @@ theorem startMember.wp_proof
   iunfold etcdstart.memberBootOn at Hmb
   icases Hmb with ⟨%Hρ, Hnboot, #Hsrl, #Hidc, #Hpfxi, #Hidk, #HNZ0, #Hpmint, #Hrdctx,
     Hids, Hwtok, Hidx, Hcok, Hrev, Hnk, #Hkvinv, Hreg, %γd, %Hsloc, Hsdir⟩
-  obtain ⟨hraft, hc0, hch, hlog, hpfx, hΦs, hcmp0, hkcmp, hNx, hslg, -⟩ := Hρ
+  obtain ⟨hraft, hc0, hch, hlog, hpfx, hΦs, hNx, hslg, -⟩ := Hρ
   ihave #Pfeat : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.features $$ []
   · iPkgInit
   ihave #Psrv : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver $$ []
@@ -86,11 +86,11 @@ theorem startMember.wp_proof
   have Hcu48 : (2 : Int) ^ 48 ≤ uint.Z (W64 281474976710656) := by word
   wp_apply (wp_NewServer _ ⟨[etcdstart.httpURL peerAddr], [etcdstart.httpURL client], M, iu⟩
       γ id ctxs ρ E₀ N Φs γn dir γd .none hraft (by rw [hboot]; exact hrule)
-      (fun _ => Hcu48) hc0 hch hlog hkcmp
+      (fun _ => Hcu48) hc0 hch hlog
       ⟨by simp, by simp [mvcc.rangeLimitMax]⟩
       (by simp [v3rpc.etcdMaxRequestBytesOk, v3rpc.etcdMaxRecvMsgSize, v3rpc.grpcOverheadBytes])
-      v3rpc.maxTxnOpsOk_default (v3compactor.bootCfg_off _ _ _ _ (by first | rfl | simp))
-      hcmp0 hNx Htb Hrb48 HrbN
+      v3rpc.maxTxnOpsOk_default (v3compactor.bootCfg_off _ _ _ (by first | rfl | simp))
+      hNx Htb Hrb48 HrbN
       hblen' hpfx hΦs ⟨fgp, Hfgp, rfl⟩ Hdirok
       (etcdstart.peerURLsDir_httpURL dir id peerAddr Hdirok Hdir)
       (etcdstart.etcdURLsFit_httpURL peerAddr Hpf) (etcdstart.etcdURLsFit_httpURL client Hcf)
@@ -251,7 +251,7 @@ theorem startMember.wp_proof
       iExactEq Hcca; rfl
     -- (auth-lease S4) the lessor's reader side `Hlr` is framed by `iframe #` above
     iapply HBF; ipureintro; first | rfl | trivial
-  ipureintro; exact ⟨hagree, hγa, rfl, rfl, rfl⟩
+  ipureintro; exact ⟨hagree, hγa, rfl, rfl, rfl, rfl⟩
 
 end proof
 

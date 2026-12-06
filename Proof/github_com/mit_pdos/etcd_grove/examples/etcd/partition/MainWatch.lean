@@ -199,7 +199,7 @@ theorem MainWatch.wp_proof [HasExt reflectExt]
   iunfold cluster3.clusterAt at Hcl
   icases Hcl with ⟨#Hsrvs, #Hbrs, #Hm₁, #Hm₂, #Hm₃, Hctl₁, Hctl₂, Hctl₃, Hob₁, Hob₂, Hob₃, Hetcd,
     %Hal⟩
-  obtain ⟨hst₂, hst₃, -, -⟩ := Hal
+  obtain ⟨hst₂, hst₃, -⟩ := Hal
   isimp only [cluster3.memberAt_none] at Hm₁ Hm₂ Hm₃
   icases Hm₁ with ⟨#Hmb₁, %Hb₁, #Hrd₁, #HPut₁, #HRange₁, #HDel₁, #HTxn₁, #HCmp₁, %Hnr₁, ⟨%pw₁, #Hws₁⟩,
     %HR₁, #Hwl₁, #Hstr₁, %Hp₁⟩
@@ -220,9 +220,9 @@ theorem MainWatch.wp_proof [HasExt reflectExt]
   icases Hmb₃ with ⟨#Hsb₃, #Hb₃⟩
   isimp only [cluster3.servedRegs, etcdstart.etcdKVAt_eq] at Hsb₃
   icases Hsb₃ with ⟨#BPut₃, #BRange₃, #BDel₃, #BTxn₃, #BCmp₃⟩
-  obtain ⟨hr₁, hc₁, hch₁, hlog₁, hoff₁⟩ := Hp₁
-  obtain ⟨hr₂, hc₂, hch₂, hlog₂, hoff₂⟩ := Hp₂
-  obtain ⟨hr₃, hc₃, hch₃, hlog₃, hoff₃⟩ := Hp₃
+  obtain ⟨hr₁, hc₁, hch₁, hlog₁⟩ := Hp₁
+  obtain ⟨hr₂, hc₂, hch₂, hlog₂⟩ := Hp₂
+  obtain ⟨hr₃, hc₃, hch₃, hlog₃⟩ := Hp₃
   -- the members' names are the history's (the first member's)
   -- (2026-10-27, the server port) the members' raft names are the cluster's but for each one's
   -- storage registry
