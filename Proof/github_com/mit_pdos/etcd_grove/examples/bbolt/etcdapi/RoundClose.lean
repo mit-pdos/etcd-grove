@@ -700,6 +700,38 @@ theorem next_closed (rounds : List RoundNames) (γr : RoundNames) (ps ps' : List
     iapply HS $$ %tok
     ipureintro; exact Option.isSome_iff_exists.2 ⟨u, hu⟩
 
+/-- What the checker's clients hold between them, when the checker keeps `histOwn h ρ q`: nothing
+(`q = 1`), or the rest `qg` of the handle. -/
+def cliRest (h : Loc) (ρ : Nat) (q : Qp) : IProp GF :=
+  iprop(⌜q = 1⌝ ∨ ∃ qg : Qp, ⌜qg + q = 1⌝ ∗ histOwn h ρ qg)
+
+/-- One more client, given half of the checker's handle. -/
+theorem cliRest_step (h : Loc) (ρ : Nat) (q : Qp) :
+    cliRest (GF := GF) h ρ q ∗ histOwn h ρ q.half ⊢ cliRest h ρ q.half := by
+  iintro ⟨Hr, Ho⟩
+  unfold cliRest
+  icases Hr with (%Hq | ⟨%qg, %Hg, Hg⟩)
+  · iright; iexists q.half; iframe Ho; ipureintro; rw [Qp.half_add_half]; exact Hq
+  · iright; iexists (qg + q.half)
+    isplitr
+    · ipureintro
+      rw [show (qg + q.half) + q.half = qg + (q.half + q.half) from Subtype.ext (Rat.add_assoc _ _ _),
+        Qp.half_add_half]
+      exact Hg
+    iapply (histOwn_split h ρ qg q.half).2
+    iframe Hg Ho
+
+/-- The clients done, the whole handle. -/
+theorem cliRest_done (h : Loc) (ρ : Nat) (q : Qp) :
+    cliRest (GF := GF) h ρ q ∗ histOwn h ρ q ⊢ histOwn h ρ 1 := by
+  iintro ⟨Hr, Ho⟩
+  unfold cliRest
+  icases Hr with (%Hq | ⟨%qg, %Hg, Hg⟩)
+  · subst Hq; iexact Ho
+  · rw [← Hg]
+    iapply (histOwn_split h ρ qg q).2
+    iframe Hg Ho
+
 end ghost
 
 end bbolt_etcdapi
