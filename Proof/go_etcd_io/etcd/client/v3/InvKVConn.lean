@@ -1564,7 +1564,7 @@ def pbPutRequest : ProtoMsg GF where
   send inp o := iprop(∃ (req : etcdserverpb.PutRequest) (k v : GoString), inp ↦ req ∗
     req.Key' ↦*□ k ∗ req.Value' ↦*□ v ∗ ⌜o = putReqOp req k v ∧ req.unknownFields' = slice.nil⌝)
   wireLen := opWireLen
-  recv r o := txn.putRequestIs r o
+  recv r o := txn.putRequestIsU r o
   recv_persistent _ _ := inferInstance
   blank l := iprop(l ↦ (zero_val etcdserverpb.PutRequest))
   own l := iprop(∃ v : etcdserverpb.PutRequest, l ↦ v)
@@ -1654,7 +1654,7 @@ def pbDeleteRangeRequest : ProtoMsg GF where
     req.Key' ↦*□ k ∗ req.RangeEnd' ↦*□ e ∗
     ⌜o = deleteReqOp req k e ∧ req.unknownFields' = slice.nil⌝)
   wireLen := opWireLen
-  recv r o := txn.deleteRangeRequestIs r o
+  recv r o := txn.deleteRangeRequestIsU r o
   recv_persistent _ _ := inferInstance
   blank l := iprop(l ↦ (zero_val etcdserverpb.DeleteRangeRequest))
   own l := iprop(∃ v : etcdserverpb.DeleteRangeRequest, l ↦ v)

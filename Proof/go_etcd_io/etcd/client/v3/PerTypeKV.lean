@@ -86,7 +86,9 @@ theorem pbPutRequestT_reqSat : (pbPutRequestT (GF := GF)).ReqSat := by
   ihave %Hnn := typedPointsto_not_null $$ Hl
   icases typedPointsto_split _ _ _ $$ Hl with Hl
   simp only [TypedPointsto.typedPointstoDef]
-  icases Hl with ⟨-, HK, HV, HL, HP, HIV, HIL, -, HSC, -⟩
+  icases Hl with ⟨-, HK, HV, HL, HP, HIV, HIL, HU, HSC, -⟩
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HU with #HU
+  ihave #Hpu := EtcdPb.pbUfRo_of_nil etcdserverpb.PutRequest l $$ HU
   imod (typedPointsto_dfractional (GF := GF) _ ksl).dfractional_persist _ $$ HK with #HK
   imod (typedPointsto_dfractional (GF := GF) _ vsl).dfractional_persist _ $$ HV with #HV
   imod (typedPointsto_dfractional (GF := GF) _ req.Lease').dfractional_persist _ $$ HL with #HL
@@ -104,23 +106,27 @@ theorem pbPutRequestT_reqSat : (pbPutRequestT (GF := GF)).ReqSat := by
   imod Hinv with #Hinv
   imodintro
   isplitl
-  · unfold txn.putRequestIs
+  · unfold txn.putRequestIsU
     isplitr
-    · ipureintro; exact Hnn
-    iexists ksl, vsl, (putReqOp req k v).key, (putReqOp req k v).val, req.Lease', req.PrevKv',
-      req.IgnoreValue', req.IgnoreLease'
-    iframe HK Hks HV Hvs HL HP HIV HIL Hinv
-    ipureintro
-    refine ⟨by simp [putReqOp, txn.putOpOf], ?_⟩
-    have : (putReqOp req k v).key.length < 2 ^ 32 := by
-      have := Hw; simp only [opWireLen, grpcMsgMax] at this; omega
-    have hfin : sint.Z ksl.len < 2 ^ 63 - 1 := by
-      obtain ⟨h1, h2⟩ := Hkl
-      have e : sint.nat ksl.len = (sint.Z ksl.len).toNat := rfl
-      rw [e] at h1
-      generalize sint.Z ksl.len = n at h1 h2 ⊢
-      omega
-    exact hfin
+    · unfold txn.putRequestIs
+      isplitr
+      · ipureintro; exact Hnn
+      iexists ksl, vsl, (putReqOp req k v).key, (putReqOp req k v).val, req.Lease', req.PrevKv',
+        req.IgnoreValue', req.IgnoreLease'
+      iframe HK Hks HV Hvs HL HP HIV HIL Hinv
+      ipureintro
+      refine ⟨by simp [putReqOp, txn.putOpOf], ?_⟩
+      have : (putReqOp req k v).key.length < 2 ^ 32 := by
+        have := Hw; simp only [opWireLen, grpcMsgMax] at this; omega
+      have hfin : sint.Z ksl.len < 2 ^ 63 - 1 := by
+        obtain ⟨h1, h2⟩ := Hkl
+        have e : sint.nat ksl.len = (sint.Z ksl.len).toNat := rfl
+        rw [e] at h1
+        generalize sint.Z ksl.len = n at h1 h2 ⊢
+        omega
+      exact hfin
+    iexists []
+    iexact Hpu
   · ipureintro; trivial
 
 /-- **`pbRangeResponse` with its store.** -/

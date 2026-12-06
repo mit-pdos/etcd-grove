@@ -335,10 +335,12 @@ end
 a transaction `t` (nested ones included), as decoded (`txnRequestIs`, `txnWireOk`), is the handler's
 request `txnReqIs r t.cmps ts es` with its wire facts, whose model is `t`. -/
 theorem txnReq_of_requestIs (r : Loc) (t : TxnModel) :
-    txn.txnRequestIs (GF := GF) r t ∗ txnWireOk r t ⊢
-      ∃ ts es : List v3rpc.ReqOp, v3rpc.txnReqIs r t.cmps ts es ∗ v3rpc.txnReqWire r ts es ∗
+    txn.txnRequestIsU (GF := GF) r t ∗ txnWireOk r t ⊢
+      ∃ ts es : List v3rpc.ReqOp, v3rpc.txnReqIsU r t.cmps ts es ∗ v3rpc.txnReqWire r ts es ∗
         ⌜v3rpc.txnModelOf t.cmps ts es = some t⌝ := by
-  iintro ⟨#Hreq, #Hw⟩
+  iintro ⟨#HreqU, #Hw⟩
+  iunfold txn.txnRequestIsU at HreqU
+  icases HreqU with ⟨#Hreq, %tc, #Htu⟩
   iunfold txn.txnRequestIs at Hreq
   icases Hreq with ⟨%Hrn, Hreq⟩
   iunfold txn.txnFieldsIs at Hreq
@@ -350,10 +352,13 @@ theorem txnReq_of_requestIs (r : Loc) (t : TxnModel) :
   iunfold txnWireOk at Hw
   icases Hw with ⟨%Hcnt, #Hw⟩
   isplitl
-  · unfold v3rpc.txnReqIs
-    isplitl; · ipureintro; exact Hrn
-    iexists csl, ssl, fsl, cps, sps, fps
-    iframe #
+  · unfold v3rpc.txnReqIsU v3rpc.txnReqIs
+    isplitl
+    · isplitl; · ipureintro; exact Hrn
+      iexists csl, ssl, fsl, cps, sps, fps
+      iframe #
+    iexists tc
+    iexact Htu
   isplitl
   · unfold v3rpc.txnReqWire
     isplitl
@@ -1071,7 +1076,7 @@ theorem etcd_putHandlerM [HasExt reflectExt] (p s : Loc) (E : apply.AEnv GF) (ρ
   unfold grpcHandlerOkMd
   iintro %o %Φ %Ψe %ci %cd %r !> %Ψ ⟨Hslot, #Hctx, #Hrc, #Hr, Hspec⟩ HΨ
   ihave #Htr := ctxTraceIs_none_of_runCtx ci $$ Hrc
-  rw [show (pbPutRequest (GF := GF)).recv r o = txn.putRequestIs r o from rfl]
+  rw [show (pbPutRequest (GF := GF)).recv r o = txn.putRequestIsU r o from rfl]
   iunfold grpcSpecAt at Hspec
   icases Hspec with ⟨%md, #Hmd, Hspec⟩
   ihave #HtokC0 := auth.ctxToken_of_ctxInMD ci md $$ Hmd
@@ -1428,7 +1433,7 @@ theorem etcd_deleteHandlerM [HasExt reflectExt] (p s : Loc) (E : apply.AEnv GF) 
   unfold grpcHandlerOkMd
   iintro %o %Φ %Ψe %ci %cd %r !> %Ψ ⟨Hslot, #Hctx, #Hrc, #Hr, Hspec⟩ HΨ
   ihave #Htr := ctxTraceIs_none_of_runCtx ci $$ Hrc
-  rw [show (pbDeleteRangeRequest (GF := GF)).recv r o = txn.deleteRangeRequestIs r o from rfl]
+  rw [show (pbDeleteRangeRequest (GF := GF)).recv r o = txn.deleteRangeRequestIsU r o from rfl]
   iunfold grpcSpecAt at Hspec
   icases Hspec with ⟨%md, #Hmd, Hspec⟩
   ihave #HtokC0 := auth.ctxToken_of_ctxInMD ci md $$ Hmd
@@ -1775,7 +1780,7 @@ theorem etcd_txnHandlerM [HasExt reflectExt] (p s : Loc) (E : apply.AEnv GF) (ρ
   unfold grpcHandlerOkMd
   iintro %t %Φ %Ψe %ci %cd %r !> %Ψ ⟨Hslot, #Hctx, #Hrc, #Hr, Hspec⟩ HΨ
   ihave #Htr := ctxTraceIs_none_of_runCtx ci $$ Hrc
-  rw [show (pbTxnRequest (GF := GF)).recv r t = iprop(txn.txnRequestIs r t ∗ txnWireOk r t)
+  rw [show (pbTxnRequest (GF := GF)).recv r t = iprop(txn.txnRequestIsU r t ∗ txnWireOk r t)
     from rfl]
   iunfold grpcSpecAt at Hspec
   icases Hspec with ⟨%md, #Hmd, Hspec⟩
@@ -2443,19 +2448,21 @@ theorem etcd_kvRunOksM [HasExt reflectExt] (p q s : Loc)
   ihave #Hqt := v3rpc.quotaKV_txnHandlerOkMd_of v3rpc.quotaKVServer.wp_Txn (etcdTxnSpecMWl E.authOn (srvTLSId s) E ρ γr wl cid mid) q s
     ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.kvServer.ty, #p⟩ (etcdKVSlot s E γr)
     (by intro r m
-        change iprop(txn.txnRequestIs (GF := GF) r m ∗ txnWireOk r m) ⊢ _
+        change iprop(txn.txnRequestIsU (GF := GF) r m ∗ txnWireOk r m) ⊢ _
         iintro ⟨Hr, -⟩
         iunfold apply.quotaReqOk
         iright; ileft
         isplitr
         · ipureintro; rfl
-        iexists m; iexact Hr) $$ []
+        ihave Hb := txn.txnRequestIsU_base r m $$ Hr
+        iexists m; iexact Hb) $$ []
   · iframe #
   ihave #Hqp := v3rpc.quotaKV_putHandlerOkMd_of v3rpc.quotaKVServer.wp_Put (etcdPutSpecMWl E.authOn (srvTLSId s) E ρ wl cid mid) q s
     ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.kvServer.ty, #p⟩ (etcdKVSlot s E γr)
     (by intro r m
-        change txn.putRequestIs (GF := GF) r m ⊢ _
-        iintro Hr
+        change txn.putRequestIsU (GF := GF) r m ⊢ _
+        iintro HrU
+        ihave Hr := txn.putRequestIsU_base r m $$ HrU
         iunfold apply.quotaReqOk
         ileft
         isplitr

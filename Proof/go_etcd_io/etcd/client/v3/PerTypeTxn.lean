@@ -428,15 +428,6 @@ Each message the store allocates is a fresh zero struct, so its `unknownFields` 
 one else holds: read-only at `[]` once persisted. The content records below are only witnesses for
 `EtcdPb.reqOpUfRo`'s and `EtcdPb.txnReqUfRo`'s existentials, of which only `.uf` is read. -/
 
-/-- **A message's nil `unknownFields` cell, read-only**: its unknown fields read-only at `[]`. -/
-theorem pbUfRo_of_nil (T : Type) (p : Loc) :
-    (structFieldRef T go!"unknownFields" p ↦□ (slice.nil : GoSlice)) ⊢ EtcdPb.pbUfRo (GF := GF) T p [] := by
-  iintro #HU
-  ihave #HUn := ownSlice_nil (V := w8) (GF := GF) DfracDiscarded
-  unfold EtcdPb.pbUfRo
-  iexists _
-  iframe HU HUn
-
 def cmpUf0 : EtcdPb.CmpC := ⟨0, 0, [], [], none, []⟩
 def rangeUf0 : EtcdPb.RangeReqC := ⟨[], [], 0, 0, 0, 0, false, false, false, 0, 0, 0, 0, []⟩
 def putUf0 : EtcdPb.PutReqC := ⟨[], [], 0, false, false, false, []⟩
@@ -544,7 +535,7 @@ theorem treeWp_cmp (c : CmpModel) (hk : c.key.length < 2 ^ 32 ∧ c.wireNorm) (�
     simp only [TypedPointsto.typedPointstoDef]
     icases Hp with ⟨-, HR, HT, HK, HTU, HRE, HU, -, -⟩
     imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HU with #HU
-    ihave #Hpu := pbUfRo_of_nil etcdserverpb.Compare p $$ HU
+    ihave #Hpu := EtcdPb.pbUfRo_of_nil etcdserverpb.Compare p $$ HU
     imod (typedPointsto_dfractional (GF := GF) _ c.op.code).dfractional_persist _ $$ HR with #HR
     imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HT with #HT
     imod (typedPointsto_dfractional (GF := GF) _ ksl).dfractional_persist _ $$ HK with #HK
@@ -598,7 +589,7 @@ theorem treeWp_get (o : OpFull) (hg : GetOk o) (hk : o.key.length < 2 ^ 32) (Φ 
   simp only [TypedPointsto.typedPointstoDef]
   icases Hp with ⟨-, HK, HE, HL, HR, HSO, HST, HS, HKO, HCO, H1, H2, H3, H4, HU, -, -⟩
   imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HU with #HU
-  ihave #Hpu := pbUfRo_of_nil etcdserverpb.RangeRequest p $$ HU
+  ihave #Hpu := EtcdPb.pbUfRo_of_nil etcdserverpb.RangeRequest p $$ HU
   imod (typedPointsto_dfractional (GF := GF) _ ksl).dfractional_persist _ $$ HK with #HK
   imod (typedPointsto_dfractional (GF := GF) _ esl).dfractional_persist _ $$ HE with #HE
   imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HL with #HL
@@ -656,7 +647,7 @@ theorem treeWp_del (o : OpFull) (hd : DelOk o) (hk : o.key.length < 2 ^ 32) (Φ 
   simp only [TypedPointsto.typedPointstoDef]
   icases Hp with ⟨-, HK, HE, HP, HU, -, -⟩
   imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HU with #HU
-  ihave #Hpu := pbUfRo_of_nil etcdserverpb.DeleteRangeRequest p $$ HU
+  ihave #Hpu := EtcdPb.pbUfRo_of_nil etcdserverpb.DeleteRangeRequest p $$ HU
   imod (typedPointsto_dfractional (GF := GF) _ ksl).dfractional_persist _ $$ HK with #HK
   imod (typedPointsto_dfractional (GF := GF) _ esl).dfractional_persist _ $$ HE with #HE
   imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HP with #HP
@@ -713,7 +704,7 @@ theorem treeWp_put (op : TxnOp) (hk : (putOfOp op).key.length < 2 ^ 32) (Φ : va
   simp only [TypedPointsto.typedPointstoDef]
   icases Hp with ⟨-, HK, HV, HL, HP, HIV, HIL, HU, HSC, -⟩
   imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HU with #HU
-  ihave #Hpu := pbUfRo_of_nil etcdserverpb.PutRequest p $$ HU
+  ihave #Hpu := EtcdPb.pbUfRo_of_nil etcdserverpb.PutRequest p $$ HU
   imod (typedPointsto_dfractional (GF := GF) _ ksl).dfractional_persist _ $$ HK with #HK
   imod (typedPointsto_dfractional (GF := GF) _ vsl).dfractional_persist _ $$ HV with #HV
   imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HL with #HL
@@ -785,7 +776,7 @@ theorem treeWp_wrapRequestRange (inner : VTree) (Q : Loc → IProp GF)
   icases Hp with ⟨-, HR, HU, -, -⟩
   imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HR with #HR
   imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HU with #HU
-  ihave #Hpu := pbUfRo_of_nil etcdserverpb.RequestOp p $$ HU
+  ihave #Hpu := EtcdPb.pbUfRo_of_nil etcdserverpb.RequestOp p $$ HU
   imodintro
   iapply H $$ %p %w %r %Hnn HR HW Hpu Hr
 
@@ -834,7 +825,7 @@ theorem treeWp_wrapRequestPut (inner : VTree) (Q : Loc → IProp GF)
   icases Hp with ⟨-, HR, HU, -, -⟩
   imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HR with #HR
   imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HU with #HU
-  ihave #Hpu := pbUfRo_of_nil etcdserverpb.RequestOp p $$ HU
+  ihave #Hpu := EtcdPb.pbUfRo_of_nil etcdserverpb.RequestOp p $$ HU
   imodintro
   iapply H $$ %p %w %r %Hnn HR HW Hpu Hr
 
@@ -883,7 +874,7 @@ theorem treeWp_wrapRequestDeleteRange (inner : VTree) (Q : Loc → IProp GF)
   icases Hp with ⟨-, HR, HU, -, -⟩
   imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HR with #HR
   imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HU with #HU
-  ihave #Hpu := pbUfRo_of_nil etcdserverpb.RequestOp p $$ HU
+  ihave #Hpu := EtcdPb.pbUfRo_of_nil etcdserverpb.RequestOp p $$ HU
   imodintro
   iapply H $$ %p %w %r %Hnn HR HW Hpu Hr
 
@@ -932,7 +923,7 @@ theorem treeWp_wrapRequestTxn (inner : VTree) (Q : Loc → IProp GF)
   icases Hp with ⟨-, HR, HU, -, -⟩
   imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HR with #HR
   imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HU with #HU
-  ihave #Hpu := pbUfRo_of_nil etcdserverpb.RequestOp p $$ HU
+  ihave #Hpu := EtcdPb.pbUfRo_of_nil etcdserverpb.RequestOp p $$ HU
   imodintro
   iapply H $$ %p %w %r %Hnn HR HW Hpu Hr
 
@@ -1137,7 +1128,7 @@ theorem treeWp_txnStrct (cs : List CmpModel) (ts es : List TxnOp) (tsT esT : VTr
   simp only [TypedPointsto.typedPointstoDef]
   icases Hp with ⟨-, HC, HS, HF, HU, -, -⟩
   imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HU with #HU
-  ihave #Hpu := pbUfRo_of_nil etcdserverpb.TxnRequest p $$ HU
+  ihave #Hpu := EtcdPb.pbUfRo_of_nil etcdserverpb.TxnRequest p $$ HU
   imod (typedPointsto_dfractional (GF := GF) _ csl).dfractional_persist _ $$ HC with #HC
   imod (typedPointsto_dfractional (GF := GF) _ ssl).dfractional_persist _ $$ HS with #HS
   imod (typedPointsto_dfractional (GF := GF) _ fsl).dfractional_persist _ $$ HF with #HF
