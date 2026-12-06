@@ -38,6 +38,7 @@ theorem v3rpc.togRPCError_plain (hTog : v3rpc.togRPCError.spec (GF := GF) (hG :=
     {{ (e : GoInterface), RET #e; ⌜e ≠ GoInterface.nil⌝ ∗ go_etcd_io.etcd.cache.v3.srvErrOk e }} := by
   wp_start_folded as #Herr
   ihave #HP := v3rpc.errMsgP_of_srvErrIs err $$ Herr
+  ihave #HP := v3rpc.errMsgUnlisted_of_errMsgP err _ $$ HP
   wp_apply hTog (fun _ => True) err $$ [] as %e ⟨%Hne, #Hse, -⟩
   · iframe #
   iapply HΦ
@@ -55,6 +56,7 @@ theorem v3rpc.togRPCError_out (hTog : v3rpc.togRPCError.spec (GF := GF) (hG := h
         v3rpc.grpcErrOut (fun _ => True) err e }} := by
   wp_start_folded as #Herr
   ihave #HP := v3rpc.errMsgP_of_srvErrIs err $$ Herr
+  ihave #HP := v3rpc.errMsgUnlisted_of_errMsgP err _ $$ HP
   wp_apply hTog (fun _ => True) err $$ [] as %e ⟨%Hne, #Hse, #Hgo⟩
   · iframe #
   iapply HΦ

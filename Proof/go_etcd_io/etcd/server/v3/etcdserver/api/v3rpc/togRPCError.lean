@@ -234,6 +234,13 @@ theorem v3rpc.togRPCError.wp_proof
     simp only [Option.getD_none, Option.isSome_none]
     wp_auto
     subst Hei
+    -- (kvscw, #84) unmapped, so the value of no variable of `grpcErrKeyGlobals` (each a key)
+    ihave #HP : v3rpc.errMsgP (GF := GF) (GoInterface.ok ei) P $$ []
+    · iunfold v3rpc.errMsgUnlisted at HP
+      iapply HP
+      iintro %g %hg #Hg
+      ihave %Hin := HMK $$ %g %(GoInterface.ok ei) %hg Hg
+      simp [hk] at Hin
     iunfold v3rpc.errMsgP at HP
     icases HP with ⟨%ei', %Hei', #HPM⟩
     cases Hei'

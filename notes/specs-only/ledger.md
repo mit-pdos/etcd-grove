@@ -18984,3 +18984,20 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   (the plan `grpc/s11b/LU-PLAN.md`: route (i) in place, `ufWire` (P1), `send` frozen only (P2), D11g, the dist axioms
   on the shared argument). Fresh non-author review by the grpc lead, with s11l's Unknown tests, F9's
   `TestTTLKeysElementRace` and a `WithAttachedKeys` keys check as regressions.
+
+## 2026-12-05 — `togRPCError.spec` and `kvAnswer`: the message is asked only of an error the map does not have (`errMsgUnlisted`; #84 kvscw, helper srv4; proved, no trust change; the kvscw lead's errP decision)
+
+- **Spec.** `Spec/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/togRPCError.lean` (proved, `togRPCError.wp_proof` a
+  theorem): pre `v3rpc.errMsgP err P` → `v3rpc.errMsgUnlisted err P`; the KV contract's `kvAnswer` (`InvKV.lean`) error
+  branch likewise; `srvKVAnsM.errP` for put and writing txns `True` → `m ∉ kvRefusalDescs`. SpecPlan: its
+  `togRPCError` sketch is over other vocabulary (`srvErrShape`, `indefMsg`); unchanged.
+- **Defect.** A put/txn error answer may be `errors.ErrKeyNotFound` itself, whose message is the key-not-found refusal's
+  description, so `errMsgP err (∉ kvRefusalDescs)` is false of it and `errP` could not exclude the KV refusals; yet that
+  error is a key of `toGRPCErrorMap`, and `togRPCError` reads `err.Error()` only in its fallback (`util.go`, unmapped
+  errors), so the fallback's description is never that error's message.
+- **Change.** `errMsgUnlisted err P := □ ((∀ g ∈ grpcErrKeyGlobals, globalAddr g ↦□ err -∗ False) -∗ errMsgP err P)`
+  (the map has every variable of `grpcErrKeyGlobals` as a key: `grpcErrMap`). A weaker pre (stronger spec); every old
+  caller passes `errMsgUnlisted_of_errMsgP`. The put/txn apply errors are all such variables but the auth package's
+  (`auth: …`): `errMsgUnlisted_of_appliedErrPut`/`Txn`, `txnErrOkM_unlisted` (`ServerKVOn.lean`).
+- **Decision.** The kvscw lead's (P4 errP): "grpcErrOut's fallback records the description as the error's own
+  message"; realized at the pre, where the fallback's message comes from, instead of in `grpcErrOut`.

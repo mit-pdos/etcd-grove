@@ -311,6 +311,59 @@ theorem errMsgP_mono (err : GoInterface) (P P' : GoString → Prop) (hP : ∀ m,
   iapply HΦ
   ipureintro; exact hP msg Hm
 
+/-- **`err.Error()` returns a message with `P`, if `err` is no key of `togRPCError`'s map**
+(persistent; kvscw, #84, 2026-12-05): what `togRPCError` needs of its argument's message, which it
+reads only in its fallback (`status.Error(codes.Unknown, err.Error())`, for an error the map does
+not have), so that the description `grpcErrOut`'s fallback records is the error's own message. The
+map's keys include the values of `grpcErrKeyGlobals` (`grpcErrMap`), so an error that is the value
+of one of them never reaches the fallback: the premise. (A KV error answer may be
+`errors.ErrKeyNotFound` itself, whose message is the key-not-found refusal's description; it is a
+key, so `KVAns.errP` can exclude the KV refusals' descriptions.) -/
+def errMsgUnlisted (err : GoInterface) (P : GoString → Prop) : IProp GF :=
+  iprop(□ ((∀ g : GoString,
+      ⌜g ∈ go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.grpcErrKeyGlobals⌝ →
+        (globalAddr g ↦□ err : IProp GF) -∗ False) -∗ errMsgP err P))
+
+instance errMsgUnlisted_persistent (err : GoInterface) (P : GoString → Prop) :
+    Persistent (errMsgUnlisted (GF := GF) err P) := by
+  unfold errMsgUnlisted; infer_instance
+
+open Iris.ProofMode in
+theorem errMsgUnlisted_of_errMsgP (err : GoInterface) (P : GoString → Prop) :
+    errMsgP (GF := GF) err P ⊢ errMsgUnlisted err P := by
+  iintro #H
+  iunfold errMsgUnlisted
+  iintro !> -
+  iexact H
+
+open Iris.ProofMode in
+/-- `errMsgUnlisted` is monotone in its property. -/
+theorem errMsgUnlisted_mono (err : GoInterface) (P P' : GoString → Prop) (hP : ∀ m, P m → P' m) :
+    errMsgUnlisted (GF := GF) err P ⊢ errMsgUnlisted err P' := by
+  iintro #H
+  iunfold errMsgUnlisted at H
+  iunfold errMsgUnlisted
+  iintro !> Hn
+  iapply errMsgP_mono err P P' hP
+  iapply H $$ Hn
+
+/-- `errMsgUnlisted` of an error `togRPCError` can take, at a property that always holds. -/
+theorem errMsgUnlisted_of_srvErrIs_of (err : GoInterface) (P : GoString → Prop) (hP : ∀ m, P m) :
+    srvErrIs (GF := GF) err ⊢ errMsgUnlisted err P :=
+  (errMsgP_of_srvErrIs_of err P hP).trans (errMsgUnlisted_of_errMsgP err P)
+
+open Iris.ProofMode in
+/-- An error that is the value of a variable of `grpcErrKeyGlobals` has `errMsgUnlisted` at any
+property (its premise fails). -/
+theorem errMsgUnlisted_of_listed (g : GoString) (err : GoInterface) (P : GoString → Prop)
+    (hg : g ∈ go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.grpcErrKeyGlobals) :
+    (globalAddr g ↦□ err : IProp GF) ⊢ errMsgUnlisted err P := by
+  iintro #Hg
+  iunfold errMsgUnlisted
+  iintro !> Hn
+  iexfalso
+  iapply Hn $$ %g %hg Hg
+
 /-- **Why `togRPCError` passed `err` through** (persistent; k8s etcd3 7c-2 part 2, G1-a′): its
 `errors.Is` checks said `err` is (wraps) `context.Canceled` or `DeadlineExceeded`; for a leaf
 without an `Is` method (an error tree of itself alone) that is: `err` is one of the two values. -/
@@ -433,12 +486,12 @@ variable [sem : go.Semantics]
 
 /-- **The server's answer** to `q` (`hf`: the address of the response's `Header` field): no
 error and a response whose header the handler can fill, or an error `togRPCError` can take
-whose `Error()` returns a message with `A.errP q` (and any response: the handler returns `nil`; a read-only `Txn` whose context is done returns
+whose `Error()` returns a message with `A.errP q` if it is no key of the error map (`errMsgUnlisted`) (and any response: the handler returns `nil`; a read-only `Txn` whose context is done returns
 its partly filled response with the error, 2026-10-12, unit 3b). -/
 def kvAnswer (A : KVAns GF) (q : KVReq) (hf resp : Loc) (err : GoInterface) : IProp GF :=
   iprop((⌜err = GoInterface.nil ∧ resp ≠ null⌝ ∗ ∃ (h : Loc) (r : w64),
       hf ↦□ h ∗ hdrW h ∗ hdrRevIn A.revR h r ∗ A.ok q resp h r) ∨
-    (srvErrIs err ∗ errMsgP err (A.errP q) ∗ A.err q err))
+    (srvErrIs err ∗ errMsgUnlisted err (A.errP q) ∗ A.err q err))
 
 /-- **The handler's answer** to `q` past its check (`cid`, `mid`: its header's ids): the
 server's answer with the header filled, or `nil` and a non-nil error: what `togRPCError` made of
