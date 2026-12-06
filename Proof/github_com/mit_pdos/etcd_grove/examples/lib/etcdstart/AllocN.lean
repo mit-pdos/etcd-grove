@@ -635,7 +635,7 @@ theorem allocNW (hne : mvcc.api.names_nonempty.law) (ids ps : List w64) (hperm :
   imod (clusterAllocN (GF := GF) ids ps hperm id0 hid0 ctxs boot Hbc Hrb Hrb2 lm hap cret)
     with ⟨%γ, %γk, %issued, %cnt, %wn, %fs, %gen, %idx, %cok, %rev, %reg, %Hγ, #Hf, Hsl, Hetcd⟩
   ihave #Hpin := clusterFacts_pin γ γk issued cnt wn fs gen false $$ Hf
-  obtain ⟨hvs, hrule, hboot, hc0, hch, hlog, hiss, hwn, hfs, hgen, hkr, hklg, hpo, HnoSnap, hgps, -⟩ := Hγ
+  obtain ⟨hvs, hrule, hboot, hc0, hch, hlog, hiss, hwn, hfs, hgen, hkr, hklg, hpo, HnoSnap, hgps⟩ := Hγ
   isimp only [Bool.false_eq_true, ↓reduceIte] at Hetcd
   imod (memberBoots_of γ ps ctxs (LogEntry.toEntries boot 0) issued cnt wn fs gen γk (ΦsOf ids idx) γm idx
       cok rev reg (xsOf ids idx) hiss hwn hfs hgen hc0 hch hlog hvs lm hrun hklg hpo HnoSnap ids hgps

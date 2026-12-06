@@ -97,8 +97,8 @@ theorem run.wp_proof
   iunfold cluster3.clusterAt at Hcl
   icases Hcl with ⟨#Hsrvs, #Hbrs, #Hm₁, -, #Hm₃, Hctl₁, Hctl₂, Hctl₃, -, -, -, -⟩
   -- members 1 and 3: the grant and the listing at their lessors' histories, at their bridges
-  ihave ⟨#HG₁b, -⟩ := cluster3.memberAt_mono _ _ _ _ _ _ _ _ _ _ _ _ $$ Hm₁
-  ihave ⟨#HG₃b, #HL₃b⟩ := cluster3.memberAt_mono _ _ _ _ _ _ _ _ _ _ _ _ $$ Hm₃
+  ihave ⟨#HG₁b, -⟩ := cluster3.memberAt_mono _ _ _ _ _ _ _ _ _ _ _ $$ Hm₁
+  ihave ⟨#HG₃b, #HL₃b⟩ := cluster3.memberAt_mono _ _ _ _ _ _ _ _ _ _ _ $$ Hm₃
   icases (threadTok_level0 (GF := GF)).1 $$ Htok with ⟨Hlt, -⟩
   -- `c3, err := etcdstart.NewClients([]string{cfg.Bridge3}, lg)`
   wp_apply wp_slice_literal (V := GoString) (l := [clusterCfg.Bridge3'])

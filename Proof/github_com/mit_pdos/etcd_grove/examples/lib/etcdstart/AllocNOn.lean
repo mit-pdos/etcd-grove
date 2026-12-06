@@ -293,7 +293,7 @@ theorem memberBootsOn_lm (ctxs : List (List w8)) (Φs : w64 → w64 → List w8 
     · ipureintro
       intro g' hg'
       rcases List.mem_cons.1 hg' with rfl | hg'
-      · exact lease.runCfg_lm Hp.2.2.2.2.2.2.2.2.2.1
+      · exact lease.runCfg_lm Hp.2.2.2.2.2.2.2.1
       · exact Hr g' hg'
     iapply BigSepL.bigSepL_cons.2
     iframe H

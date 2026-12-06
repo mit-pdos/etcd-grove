@@ -105,7 +105,7 @@ theorem memberBoot_lm (ctxs : List (List w8)) (Φs : w64 → w64 → List w8 →
   unfold memberBoot
   iintro ⟨%Hp, H⟩
   isplitr
-  · ipureintro; exact lease.runCfg_lm Hp.2.2.2.2.2.2.2.2.2
+  · ipureintro; exact lease.runCfg_lm Hp.2.2.2.2.2.2.2
   isplitr
   · ipureintro; exact Hp
   iexact H

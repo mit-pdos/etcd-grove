@@ -104,7 +104,7 @@ theorem Main.wp_proof
   icases Hmb₃ with ⟨#Hsb₃, #Hwb₃⟩
   isimp only [cluster3.servedRegs, etcdstart.etcdKVAt_eq] at Hsb₃
   icases Hsb₃ with ⟨#BPut₃, #BRange₃, #BDel₃, #BTxn₃, #BCmp₃⟩
-  obtain ⟨-, -, -, hlog₁, -⟩ := Hp₁
+  obtain ⟨-, -, -, hlog₁⟩ := Hp₁
   -- `go cluster3.Partitioner(srvs, brs, sched)`: every member's place in the network
   ihave Hmem : ([∗list] s ∈ [s₁, s₂, s₃], ∃ id : w64, etcdstart.srvPeerCtl γn s id) $$ [Hctl₁ Hctl₂ Hctl₃]
   · iapply (BigSepL.bigSepL_cons

@@ -98,7 +98,7 @@ theorem StartMember.wp_proof [HasExt reflectExt]
   -- (lease-mono3) the KV names' lease mode, out of the boot bundle (`kv_lease_served_watch`'s)
   iunfold memberBoot at Hmb
   icases Hmb with ⟨%Hp, Hmb⟩
-  have hm : ρ.rd.kv.lm = lm := lease.runCfg_lm Hp.2.2.2.2.2.2.2.2.2
+  have hm : ρ.rd.kv.lm = lm := lease.runCfg_lm Hp.2.2.2.2.2.2.2
   ihave Hmb : memberBoot γ ctxs ρ E₀ Φs id lm $$ [Hmb]
   · iunfold memberBoot; iframe; ipureintro; exact Hp
   -- the client address's listen right, out of the fresh bundle (to the client listener); the rest
