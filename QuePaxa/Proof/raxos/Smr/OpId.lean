@@ -65,8 +65,7 @@ theorem bstr_inj {s t : String} (h : bstr s = bstr t) : s = t := by
 theorem bstr_ofList (l : List Char) :
     bstr (String.ofList l) = (l.flatMap String.utf8EncodeChar).map (fun b => BitVec.ofNat 8 b.toNat) := by
   unfold bstr
-  rw [ba_toList, String.toUTF8_eq_toByteArray, String.toByteArray_ofList, List.utf8Encode,
-    List.toList_data_toByteArray]
+  rw [ba_toList, String.toUTF8_eq_toByteArray, String.toByteArray_ofList, List.utf8Encode]
 
 theorem bstr_digits (n : Nat) : ∀ b ∈ bstr (toString n), 48 ≤ b.toNat ∧ b.toNat ≤ 57 := by
   rw [Nat.toString_eq_ofList_toDigits, bstr_ofList]
