@@ -103,6 +103,7 @@ theorem wp_decode (s : GoSlice) (dq : DFrac) (c : Conf) (cs : List Change) (n : 
   rw [ite_eq_left_of_eq_true _ _ (eq_true ⟨by decide, by rw [hs]; decide⟩)]
   wp_apply wp_load_slice_index s (sint.Z (W64 3)) _ dq _ (by decide) $$ [$Hs] as Hs
   · ipureintro; exact h3
+  wp_auto
   rw [W64_W8 c.n hlt.1, W64_W8 c.fastRead hlt.2.1, W64_W8 c.pool hlt.2.2.1,
     W64_W8 c.desc hlt.2.2.2]
   have hneq := W64_n_eq_iff hc n hn
