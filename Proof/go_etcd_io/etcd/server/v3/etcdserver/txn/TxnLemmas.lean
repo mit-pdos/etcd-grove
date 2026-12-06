@@ -151,27 +151,10 @@ theorem requestOpIs_put (p : Loc) (op : TxnOp)
   have hnt : ∀ cs ts es, op ≠ .txn cs ts es := by
     intro cs ts es h; subst h
     rcases hop with ⟨_, _, _, h⟩ | ⟨_, _, h⟩ | ⟨_, _, h⟩ <;> cases h
-  have hu : requestOpIs (GF := GF) p op = iprop(□ (⌜p ≠ null⌝ ∗ ∃ (u : GoInterface) (w r : Loc) (o : OpFull),
-      structFieldRef etcdserverpb.RequestOp go!"Request" p ↦□ u ∗
-      ((⌜u = interface.mkOk (go.GoType.PointerType etcdserverpb.RequestOp_RequestRange.ty) #w ∧
-          op = .get o⌝ ∗
-        structFieldRef etcdserverpb.RequestOp_RequestRange go!"RequestRange" w ↦□ r ∗
-        rangeRequestIs r o) ∨
-       (⌜u = interface.mkOk (go.GoType.PointerType etcdserverpb.RequestOp_RequestPut.ty) #w ∧
-          op = putTxnOp o⌝ ∗
-        structFieldRef etcdserverpb.RequestOp_RequestPut go!"RequestPut" w ↦□ r ∗
-        putRequestIs r o) ∨
-       (⌜u = interface.mkOk
-            (go.GoType.PointerType etcdserverpb.RequestOp_RequestDeleteRange.ty) #w ∧
-          op = .delete o⌝ ∗
-        structFieldRef etcdserverpb.RequestOp_RequestDeleteRange go!"RequestDeleteRange" w ↦□ r ∗
-        deleteRangeRequestIs r o)))) := by
-    cases op with
-    | txn cs ts es => exact absurd rfl (hnt cs ts es)
-    | _ => rfl
+  have hu := requestOpIs_nontxn (GF := GF) p op hnt
   rw [hu]
   iintro #⟨%Hp, %u, %w, %r, %o', #Hu, H⟩
-  icases H with (⟨%Hc, -, -⟩ | ⟨%Hc, #Hw, #Hr⟩ | ⟨%Hc, -, -⟩)
+  icases H with (⟨%Hc, -, -⟩ | ⟨%Hc, #Hw, #Hr, -⟩ | ⟨%Hc, -, -⟩)
   · obtain ⟨-, Ho⟩ := Hc
     subst Ho
     exfalso; rcases hop with ⟨_, _, _, h⟩ | ⟨_, _, h⟩ | ⟨_, _, h⟩ <;> cases h

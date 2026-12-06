@@ -646,13 +646,27 @@ theorem internalRaftRequestFullIs_weak (p : Loc) (rq : IRRModel) :
   unfold internalRaftRequestFullIs; iintro ⟨H, -⟩; iexact H
 
 /-- **The request's `Txn` field, in the model's terms** (E3e): the wire transaction's
-`txnRequestIsW` gives its model's `txnRequestIs`. -/
-theorem optReqIs_txnW (l : Loc) (rq : IRRModel) :
+`txnRequestIsW` gives its model's `txnRequestIs`, when its puts name the lease `0` under `IgnoreLease`
+(`wireOk`, kvscw P5: of a committed entry, `rqOk`'s). -/
+theorem optReqIs_txnW (l : Loc) (rq : IRRModel) (hz : ∀ tw, rq.txnW = some tw → tw.wireOk) :
     optReqIs (GF := GF) l rq.txnW txn.txnRequestIsW ⊢ optReqIs l rq.txn txn.txnRequestIs := by
   unfold IRRModel.txn
-  cases rq.txnW with
+  cases h : rq.txnW with
   | none => simp only [optReqIs, Option.map]; iintro H; iexact H
-  | some tw => simp only [optReqIs, Option.map]; iapply txn.txnRequestIsW_plain
+  | some tw => simp only [optReqIs, Option.map]; iapply txn.txnRequestIsW_plain _ _ (hz tw h)
+
+/-- **The request's `Txn` field is `nil` exactly when it has none** (of the wire's `txnRequestIsW`; what
+the type switches read, without `optReqIs_txnW`'s premise). -/
+theorem optReqIs_txnW_null (l : Loc) (rq : IRRModel) :
+    optReqIs (GF := GF) l rq.txnW txn.txnRequestIsW ⊢ ⌜l = null ↔ rq.txn = none⌝ := by
+  unfold IRRModel.txn
+  cases rq.txnW with
+  | none => simp only [optReqIs, Option.map]; iintro %h; ipureintro; simp [h]
+  | some tw =>
+    simp only [optReqIs, Option.map]
+    unfold txn.txnRequestIsW
+    iintro ⟨%h, -⟩
+    ipureintro; simp [h]
 
 /-- **Every level's unknown fields of the request `rq` at `p`, read-only, as decoded** (#81 F7, 2026-12-05):
 the decoded content `c` of `rq` (`irrOfC c = rq`), each of its messages' unknown fields read-only at `c`'s bytes,
