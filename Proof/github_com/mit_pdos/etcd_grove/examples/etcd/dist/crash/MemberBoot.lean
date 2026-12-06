@@ -389,9 +389,10 @@ theorem memberKeepR_crash_law_holds (C : etcd_dist.MemberCl)
     iexact Hdo
   isplitl [Himg]; · iexact Himg
   isplitl [Hwf Hwh]
-  · ihave Hwf := walFilesK_RT _ id cid 0 σ Hc false $$ [Hwf Hwh]
+  · ihave Hwf := walFilesK_RT (hG := ⟨G, etcd_dist.atCtx ⟨fl', lc', nh', gs', th', cr'⟩⟩) _ id cid 0 σ Hc false
+      $$ [Hwf Hwh]
     · iframe Hwf Hwh
-    iapply walFilesRT_walFilesC
+    ihave Hwf := walFilesRT_walFilesC (hG := ⟨G, etcd_dist.atCtx ⟨fl', lc', nh', gs', th', cr'⟩⟩) _ id cid σ _ $$ Hwf
     iexact Hwf
   isplitl [Hdg]
   · iapply (show walDanglingValid (hG := ⟨G, etcd_dist.atCtx ⟨fl, lc', nh, gs, th, cr⟩⟩) γ.cl (γ.snapLoc id) Hc ⊢
