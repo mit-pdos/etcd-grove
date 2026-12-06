@@ -2,25 +2,33 @@
 `etc/model-param-check.py` and `etc/tcb-report.py`'s `etc/proof_roots.py`).
 
 A run's key (`KeyContext.key`) is a SHA-256 of: its command line after the script (options and
-modules, in order); the content of every built module it imports, transitively (the import
-closure read off Lake's `.trace` files; for each module the SHA-256 of its `.olean`,
-`.olean.server`, `.olean.private` and `.ilean`, missing ones recorded as missing, whichever
-package it is in; a module of a package with no `.trace`, other than the toolchain's, refuses the
-cache); the toolchain (`lean --version`, the `lean` binary, every `.olean` of its `lib/lean`); the
-check's scripts, `lakefile.toml`, `lake-manifest.json`, `lean-toolchain`, the manifest Lake reads
-(`--packages=` in `$LAKE_OPTS`) and the Perennial checkout's `HEAD`; the environment variables of
-the check's prefixes and `LEAN*` but `LEAN_PATH`. File hashes are memoized per worktree by path,
-size, inode, mtime and ctime. An entry is written to a temporary file and renamed into place,
-carries the SHA-256 of its body (checked on read), and a failed run is never cached.
+modules, in order); the content of every built module it imports, transitively (for each module the
+SHA-256 of its `.olean`, `.olean.server`, `.olean.private`, `.ilean` and `.ir`, missing ones
+recorded as missing, whichever package it is in); the toolchain (`lean --version`, the `lean`
+binary, every `.olean` of its `lib/lean`); the check's scripts, `lakefile.toml`,
+`lake-manifest.json`, `lean-toolchain`, the manifest Lake reads (`--packages=` in `$LAKE_OPTS`) and
+the Perennial checkout's `HEAD`; the environment variables of the check's prefixes and `LEAN*` but
+`LEAN_PATH`.
+
+The import closure is read off each module's `.ilean` (`directImports`: every import Lean compiled
+the module with, public or not, `import all` and `meta` ones too), which Lean writes with the
+`.olean` in the same compile: not off Lake's `.trace` files, which list no imports when Lake
+restored the build from its artifact cache (`{"synthetic": true}`: 34196 of 34244 traces of a
+VM worktree, 2026-12-03, so the key covered a group's roots only and a stale entry was served after
+an imported module changed). The `.ilean` parsed is the one hashed (its bytes' SHA-256 must be the
+key's); a module without `.olean` or `.ilean`, other than the toolchain's, refuses the cache. File
+hashes are memoized per worktree by path, size, inode, mtime and ctime. An entry is written to a
+temporary file and renamed into place, carries the SHA-256 of its body (checked on read), and a
+failed run is never cached.
 """
 import concurrent.futures
 import hashlib
 import json
 import os
-import re
 import subprocess
 import sys
 import tempfile
+import time
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 sys.dont_write_bytecode = True
@@ -28,7 +36,7 @@ sys.path.insert(0, os.path.join(ROOT, "etc"))
 import proof_roots  # noqa: E402
 
 CORE_ROOTS = ("Init", "Lean", "Std", "Lake")
-OLEAN_EXTS = (".olean", ".olean.server", ".olean.private", ".ilean")
+OLEAN_EXTS = (".olean", ".olean.server", ".olean.private", ".ilean", ".ir")
 
 
 class NoCache(Exception):
@@ -46,10 +54,24 @@ class Hasher:
         except (OSError, ValueError):
             self.memo = {}
         self.used = {}
+        self.dirs = {}  # realpath of the directories (os.path.realpath per file was most of a key's time)
+
+    def real(self, p):
+        d, f = os.path.split(os.path.abspath(p))
+        r = self.dirs.get(d)
+        if r is None:
+            r = self.dirs[d] = os.path.realpath(d)
+        return os.path.join(r, f)
 
     @staticmethod
     def _stat_key(st):
         return f"{st.st_size}:{st.st_ino}:{st.st_mtime_ns}:{st.st_ctime_ns}"
+
+    @staticmethod
+    def _content_key(st):
+        # what a write changes (the ctime also moves when another worktree hard-links the same
+        # artifact from Lake's cache: not a change of the content)
+        return (st.st_size, st.st_ino, st.st_mtime_ns)
 
     @staticmethod
     def _sha(path):
@@ -63,29 +85,36 @@ class Hasher:
         return h.hexdigest()
 
     def hash_many(self, paths):
-        """{path: "<size>:<sha256>" or "missing"} for every path."""
+        """{path: "<size>:<sha256>" or "missing"} for every path (memoized by its directory's
+        realpath and its name)."""
         out, todo = {}, []
-        for p in paths:
-            p = os.path.realpath(p)
+        for q in paths:
+            p = self.real(q)
             try:
                 st = os.stat(p)
             except FileNotFoundError:
-                out[p] = "missing"
+                out[q] = "missing"
                 continue
             k = self._stat_key(st)
             m = self.memo.get(p)
             if m and m[0] == k:
-                out[p] = f"{st.st_size}:{m[1]}"
+                out[q] = f"{st.st_size}:{m[1]}"
                 self.used[p] = m
             else:
-                todo.append((p, k, st.st_size))
+                todo.append((p, k, self._content_key(st), q))
+        def sha(t):
+            return self._content_key(os.stat(t[0])), self._sha(t[0])
         with concurrent.futures.ThreadPoolExecutor(16) as ex:
-            for (p, k, size), h in zip(todo, ex.map(lambda t: self._sha(t[0]), todo)):
+            for (p, k, ck0, q), (ck, h) in zip(todo, ex.map(sha, todo)):
                 # the file must not have changed while it was read
-                if self._stat_key(os.stat(p)) != k:
+                if not ck0 == ck == self._content_key(os.stat(p)):
                     raise NoCache(f"{p} changed while it was hashed")
-                self.memo[p] = self.used[p] = [k, h]
-                out[p] = f"{size}:{h}"
+                # memoized only once its mtime is in the past by more than a timestamp's
+                # granularity (a file rewritten within the same tick, same size and inode, would
+                # keep the stat key: "racy git")
+                if ck[2] < time.time_ns() - 2_000_000_000:
+                    self.memo[p] = self.used[p] = [k, h]
+                out[q] = f"{ck0[0]}:{h}"
         return out
 
     def save(self):
@@ -137,73 +166,115 @@ class KeyContext:
         self.common = {
             "version": version,
             "lean --version": out("lean", "--version"),
-            "lean binary": hashes[os.path.realpath(lean_bin)],
+            "lean binary": hashes[lean_bin],
             "core olean": _sha_text("\n".join(
-                f"{os.path.relpath(p, self.core_lib)} {hashes[os.path.realpath(p)]}" for p in core)),
+                f"{os.path.relpath(p, self.core_lib)} {hashes[p]}" for p in core)),
             "files": {os.path.relpath(f, ROOT) if f.startswith(ROOT) else f:
-                      hashes[os.path.realpath(f)] for f in files},
+                      hashes[f] for f in files},
             "perennial HEAD": perennial_head,
             # the check's own variables (`MPC_ONLY` filters model-param's walk); Lean's own (but
             # the per-worktree LEAN_PATH, whose modules are hashed) may change what it loads
             "env": {k: v for k, v in sorted(os.environ.items())
                     if k.startswith((*env_prefixes, "LEAN")) and k != "LEAN_PATH"},
         }
-        self.trace_memo = {}
+        self.ilean_memo = {}
+        self.locate_memo = {}
 
     def locate(self, mod):
-        """The library directory holding `mod`'s build (its `.trace`), or None for the toolchain's."""
+        """The library directory holding `mod`'s build (its `.olean`), or None for the toolchain's."""
+        if mod not in self.locate_memo:
+            self.locate_memo[mod] = self._locate(mod)
+        return self.locate_memo[mod]
+
+    def _locate(self, mod):
         rel = os.path.join(*mod.split("."))
         for d in self.lean_path:
-            if os.path.exists(os.path.join(d, rel + ".trace")):
+            if os.path.exists(os.path.join(d, rel + ".olean")):
                 return os.path.join(d, rel)
         if mod.split(".")[0] in CORE_ROOTS and os.path.exists(os.path.join(self.core_lib, rel + ".olean")):
             return None
-        raise NoCache(f"no .trace for {mod} on LEAN_PATH")
+        raise NoCache(f"no .olean for {mod} on LEAN_PATH")
 
     def imports(self, base):
-        if base not in self.trace_memo:
+        """The modules `base`'s module imports (its `.ilean`'s `directImports`), and the SHA-256
+        of the `.ilean` bytes they were read from."""
+        if base not in self.ilean_memo:
             try:
-                with open(base + ".trace") as f:
-                    t = json.load(f)
-            except (OSError, ValueError) as e:
-                raise NoCache(f"cannot read {base}.trace: {e}")
-            mods = set()
+                with open(base + ".ilean", "rb") as f:
+                    data = f.read()
+            except OSError as e:
+                raise NoCache(f"cannot read {base}.ilean: {e}")
+            self.ilean_memo[base] = (_ilean_imports(data, base), _sha_text(data))
+        return self.ilean_memo[base]
 
-            def walk(x):
-                if isinstance(x, list) and len(x) == 2 and isinstance(x[0], str):
-                    if x[0] == "imports" and isinstance(x[1], list):
-                        for lab, _ in x[1]:
-                            mods.add(re.split(r"[ :]", lab, maxsplit=1)[0])
-                    elif isinstance(x[1], list):
-                        walk(x[1])
-                elif isinstance(x, list):
-                    for y in x:
-                        walk(y)
-            walk(t.get("inputs", []))
-            self.trace_memo[base] = sorted(mods)
-        return self.trace_memo[base]
+    def closure(self, mods):
+        """{module: its library directory} for every module `mods` import, transitively, but the
+        toolchain's (in `core olean`)."""
+        seen, bases, frontier = set(), {}, list(dict.fromkeys(mods))
+        with concurrent.futures.ThreadPoolExecutor(16) as ex:
+            while frontier:
+                new = []
+                for m in frontier:
+                    if m in seen:
+                        continue
+                    seen.add(m)
+                    b = self.locate(m)
+                    if b is not None:
+                        bases[m] = b
+                        new.append(b)
+                # the `.ilean`s of a level read in parallel (file reads and hashlib release the GIL)
+                frontier = [i for imp, _ in ex.map(self.imports, new) for i in imp if i not in seen]
+        return bases
+
+    def keys(self, jobs):
+        """[(key, number of modules in its import closure)] of every run `(argv, mods)` of `jobs`:
+        the cache key of each, its closure's files hashed once for all."""
+        closures = [self.closure(mods) for _, mods in jobs]
+        allb = {b for c in closures for b in c.values()}
+        hashes = self.hasher.hash_many([b + e for b in sorted(allb) for e in OLEAN_EXTS])
+        for b in allb:
+            if hashes[b + ".olean"] == "missing":
+                raise NoCache(f"{b} has no .olean")
+            # the imports followed are those of the `.ilean` hashed
+            if hashes[b + ".ilean"].partition(":")[2] != self.ilean_memo[b][1]:
+                raise NoCache(f"{b}.ilean changed while the key was computed")
+        out = []
+        for (argv, _), bases in zip(jobs, closures):
+            closure = "\n".join(
+                m + " " + " ".join(hashes[bases[m] + e] for e in OLEAN_EXTS)
+                for m in sorted(bases))
+            doc = dict(self.common, argv=argv, closure=_sha_text(closure))
+            out.append((_sha_text(json.dumps(doc, sort_keys=True)), len(bases)))
+        return out
 
     def key(self, argv, mods):
         """The run's cache key, and the number of modules in its import closure."""
-        seen, todo, bases = set(), list(mods), {}
-        while todo:
-            m = todo.pop()
-            if m in seen:
-                continue
-            seen.add(m)
-            b = self.locate(m)
-            if b is None:
-                continue  # the toolchain's: in `core olean`
-            bases[m] = b
-            todo += self.imports(b)
-        hashes = self.hasher.hash_many([b + e for b in bases.values() for e in OLEAN_EXTS])
-        if any(hashes[os.path.realpath(b + ".olean")] == "missing" for b in bases.values()):
-            raise NoCache("a module of the closure has no .olean")
-        closure = "\n".join(
-            m + " " + " ".join(hashes[os.path.realpath(bases[m] + e)] for e in OLEAN_EXTS)
-            for m in sorted(bases))
-        doc = dict(self.common, argv=argv, closure=_sha_text(closure))
-        return _sha_text(json.dumps(doc, sort_keys=True)), len(bases)
+        return self.keys([(argv, mods)])[0]
+
+
+_DIRECT_IMPORTS = b'"directImports":'
+
+
+def _ilean_imports(data, what):
+    """The module names of an `.ilean`'s `directImports` (`[[name, isExported, isAll, isMeta],
+    ...]`). Read from the key on without parsing the rest (the references are most of the file);
+    the whole JSON when that fails or the key occurs more than once (a declaration of that name)."""
+    imps = None
+    if data.count(_DIRECT_IMPORTS) == 1:
+        rest = data[data.index(_DIRECT_IMPORTS) + len(_DIRECT_IMPORTS):].lstrip()
+        end = 2 if rest.startswith(b"[]") else rest.find(b"]]") + 2
+        try:
+            imps = json.loads(rest[:end]) if end >= 2 else None
+        except ValueError:
+            imps = None
+    if imps is None:
+        try:
+            imps = json.loads(data).get("directImports")
+        except (ValueError, AttributeError):
+            imps = None
+    if not (isinstance(imps, list) and all(isinstance(x, list) and x and isinstance(x[0], str) for x in imps)):
+        raise NoCache(f"{what}.ilean has no directImports")
+    return [x[0] for x in imps]
 
 
 def cache_get(cache_dir, key, tag):
