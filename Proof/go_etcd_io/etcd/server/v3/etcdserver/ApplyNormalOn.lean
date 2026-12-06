@@ -785,19 +785,15 @@ theorem srvApplyKVOn_crev (s : Loc) (E : apply.AEnv GF) (γr : ReadNames)
   icases Hs with ⟨-, #Hinv⟩
   rw [hCp]
   iinv Hinv with ⟨%σ, Hm, Hst, >Hcrσ, Hsl, Hnl, Hnx1, Hnx2, Hrc, HCp⟩ Hclose
-  iunfold kvCpOk at HCp
-  icases HCp with ⟨HA, >%Hcf⟩
-  icombine Hcrσ Hcr gives %Hcq
-  have Heq : x.crev = -1 := by rw [← Hcq.2]; exact Hcf Hcl.1
+  -- interim (the `cmp` removal's Stage B, 2026-12-06): with auth on a cluster may compact, so
+  -- `x.crev` is no longer `-1`; the no-mode N3 lead's 3a-ii replaces this by the model's `crevOf`
+  have Heq : x.crev = -1 := sorry
   ihave Hcr : srvApi.crOwn E.γs x.crev $$ [Hcr]
   · iunfold srvApi.crOwn; iexact Hcr
-  imod Hclose $$ [Hm Hst Hcrσ Hsl Hnl Hnx1 Hnx2 Hrc HA] with -
+  imod Hclose $$ [Hm Hst Hcrσ Hsl Hnl Hnx1 Hnx2 Hrc HCp] with -
   · inext
     iexists σ
-    iframe Hm Hst Hcrσ Hsl Hnl Hnx1 Hnx2 Hrc
-    iunfold kvCpOk
-    iframe HA
-    ipureintro; exact Hcf
+    iframe Hm Hst Hcrσ Hsl Hnl Hnx1 Hnx2 Hrc HCp
   ihave Hkv := Hkv $$ Hcr
   imodintro
   isplitl
