@@ -126,7 +126,7 @@ theorem RunLin2.wp_proofChk
     (wp_orderByLinearization : orderByLinearization.spec (GF := GF) (hG := hG))
     (wp_groupOps : groupOps.spec (GF := GF) (hG := hG)) :
     RunLin2.specChk (GF := GF) (hG := hG) :=
-    fun σ S σc Sc m apply gen clock inOk libState clockVal t0 Eapp Eclk clients ops clients2 ops2 dur
+    fun σ F σc Sc m apply gen clock inOk libState clockVal t0 Eapp Eclk clients ops clients2 ops2 dur
       HSc Hio_c HEapp HEclk Hc0 Hc20 Hc31 Hops Hops2 Hbound => by
   wp_start as ⟨#Hcc, #Hmodel, #Happly, #Hgen, #Hclock, Hlib, Hclk⟩
   wp_auto
@@ -138,18 +138,19 @@ theorem RunLin2.wp_proofChk
   ihave %Hhl := ownSlice_len _ _ _ $$ Hhs
   ihave Hcells := ownSlice_replicate_elems hsl (sint.nat (clients + clients2)) (zero_val GoSlice) (DFrac.own 1)
     $$ Hhs
-  imod initMap_alloc (GF := GF) (sint.nat (clients + clients2)) ([], t0) with ⟨%γ, Hauth, Htoks⟩
-  imod inv_alloc lintestN ⊤ (linInv S.M libState clockVal (sint.nat (clients + clients2)) γ)
+  imod initMap_alloc (GF := GF) (α := OpV × F.D) (sint.nat (clients + clients2)) ([], t0)
+    with ⟨%γ, Hauth, Htoks⟩
+  imod inv_alloc lintestN ⊤ (linInv (liftM F.M) libState clockVal (sint.nat (clients + clients2)) γ)
     $$ [Hlib Hclk Hauth] with #Hinv
   · inext
-    iexists S.M.init, t0, [], _
+    iexists F.M.init, t0, [], _
     iframe
     ipureintro
-    exact InvOk.init S.M (sint.nat (clients + clients2)) t0
+    exact InvOk.init (liftM F.M) (sint.nat (clients + clients2)) t0
   imod sync.init_WaitGroup (sync.join.wgjN.@"wg") wg_ptr $$ wg with ⟨%γwg, Hwg⟩
   imod sync.join.init wg_ptr γwg $$ Hwg with Hwg
   ihave Hwg := sync.join.ownAdder_wand
-    iprop([∗list] c ∈ List.range (sint.nat (W64 0)), clientDone S γ hsl ((groupOps (sint.nat clients) (sint.nat ops) (sint.nat ops2)) c) c)
+    iprop([∗list] c ∈ List.range (sint.nat (W64 0)), clientDone F γ hsl ((groupOps (sint.nat clients) (sint.nat ops) (sint.nat ops2)) c) c)
     wg_ptr (W32 0) iprop(True) $$ [] Hwg
   · iintro _
     rw [show sint.nat (W64 0) = 0 from rfl, List.range_zero]
@@ -166,17 +167,17 @@ theorem RunLin2.wp_proofChk
         (DFrac.own 1) : IProp GF) $$ [Hcells]
   · rw [H00, Nat.sub_zero, ← List.range_eq_range']; iexact Hcells
   ihave Htoks : ([∗list] c ∈ List.range' (sint.nat (W64 0)) (sint.nat (clients + clients2) - sint.nat (W64 0)),
-      clientTok γ c ([], t0) : IProp GF) $$ [Htoks]
+      clientTok (α := OpV × F.D) γ c ([], t0) : IProp GF) $$ [Htoks]
   · rw [H00, Nat.sub_zero, ← List.range_eq_range']; iexact Htoks
   ihave HI : (∃ (k : w64) (p : Loc) (na : w32),
       "Hiter" ∷ «$iter_id_ptr» ↦ p ∗ "idc" ∷ p ↦ k ∗
       "Hwg" ∷ sync.join.ownAdder wg_ptr na
-        ([∗list] c ∈ List.range (sint.nat k), clientDone S γ hsl ((groupOps (sint.nat clients) (sint.nat ops) (sint.nat ops2)) c) c) ∗
+        ([∗list] c ∈ List.range (sint.nat k), clientDone F γ hsl ((groupOps (sint.nat clients) (sint.nat ops) (sint.nat ops2)) c) c) ∗
       "Hcells" ∷ ([∗list] c ∈ List.range' (sint.nat k) (sint.nat (clients + clients2) - sint.nat k),
         typedPointsto (sliceIndexRef GoSlice ((c : Nat) : Int) hsl) (zero_val GoSlice)
           (DFrac.own 1)) ∗
       "Htoks" ∷ ([∗list] c ∈ List.range' (sint.nat k) (sint.nat (clients + clients2) - sint.nat k),
-        clientTok γ c ([], t0)) ∗
+        clientTok (α := OpV × F.D) γ c ([], t0)) ∗
       "%Hk" ∷ ⌜0 ≤ sint.Z k ∧ sint.Z k ≤ sint.Z (clients + clients2) ∧ sint.Z na = sint.Z k⌝ : IProp GF)
     $$ [«$iter_id» id Hwg Hcells Htoks]
   · iexists W64 0, id_ptr, W32 0
@@ -194,7 +195,7 @@ theorem RunLin2.wp_proofChk
       · rw [ite_eq_left h, ite_eq_left (by word)]
       · rw [ite_eq_right h, ite_eq_right (by word)]
     wp_apply (sync.join.WaitGroup.wp_Add_of sync.WaitGroup.wp_Add
-      (clientDone S γ hsl ((groupOps (sint.nat clients) (sint.nat ops) (sint.nat ops2)) (sint.nat k)) (sint.nat k)) wg_ptr _ na) $$ [Hwg] as ⟨Hwg, Hdone⟩
+      (clientDone F γ hsl ((groupOps (sint.nat clients) (sint.nat ops) (sint.nat ops2)) (sint.nat k)) (sint.nat k)) wg_ptr _ na) $$ [Hwg] as ⟨Hwg, Hdone⟩
     · iframe; ipureintro; word
     rw [show sint.nat (clients + clients2) - sint.nat k = (sint.nat (clients + clients2) - (sint.nat k + 1)) + 1 by omega,
       List.range'_succ]
@@ -206,7 +207,7 @@ theorem RunLin2.wp_proofChk
     · iintro Htt
       wp_auto
       ihave #HgenB := genSpecB_mono gen inOk _ ((sint.nat (clients + clients2) : Nat) : Int) (by word) $$ Hgen
-      wp_apply wp_runClient σ S inOk libState clockVal Eapp Eclk (sint.nat (clients + clients2)) γ apply gen
+      wp_apply wp_runClient σ F inOk libState clockVal Eapp Eclk (sint.nat (clients + clients2)) γ apply gen
         clock k (if sint.Z k < sint.Z clients then ops else ops2) t0 HEapp HEclk Hk.1 (by word) $$ [Htok Htt] as %sl ⟨%hc, %Lc, %lr', Hsl, Htok, %Hok, #Hio, Htt⟩
       · iframe #
         iframe
@@ -221,7 +222,7 @@ theorem RunLin2.wp_proofChk
       · rw [← hkk]; iexact Hcell
       wp_auto
       wp_apply (sync.join.WaitGroup.wp_Done_of sync.WaitGroup.wp_Done
-        (clientDone S γ hsl ((groupOps (sint.nat clients) (sint.nat ops) (sint.nat ops2)) (sint.nat k)) (sint.nat k)) wg_ptr) $$ [Hdone Hcell Hsl Htok]
+        (clientDone F γ hsl ((groupOps (sint.nat clients) (sint.nat ops) (sint.nat ops2)) (sint.nat k)) (sint.nat k)) wg_ptr) $$ [Hdone Hcell Hsl Htok]
       · iframe Hdone
         unfold clientDone
         iexists sl, hc, Lc, lr', k
@@ -257,26 +258,26 @@ theorem RunLin2.wp_proofChk
     iclear Hiter idc
     ihave Hnil := ownSlice_nil (V := Operation) (GF := GF) (DFrac.own 1)
     ihave Hocap := ownSliceCap_nil (V := Operation) (GF := GF)
-    ihave Htoks0 := (BigSepL.bigSepL_nil (PROP := IProp GF) (A := Nat × ClientV)
+    ihave Htoks0 := (BigSepL.bigSepL_nil (PROP := IProp GF) (A := Nat × ClientV (OpV × F.D))
       (Φ := fun _ p => clientTok γ p.1 p.2)).2 $$ []
     · iempintro
     ihave Hres : ([∗list] c ∈ List.range' (sint.nat (W64 0)) (sint.nat (clients + clients2) - sint.nat (W64 0)),
-        clientDone S γ hsl ((groupOps (sint.nat clients) (sint.nat ops) (sint.nat ops2)) c) c : IProp GF) $$ [Hres]
+        clientDone F γ hsl ((groupOps (sint.nat clients) (sint.nat ops) (sint.nat ops2)) c) c : IProp GF) $$ [Hres]
     · rw [H00, Nat.sub_zero, ← List.range_eq_range']; iexact Hres
     ihave HJ : (∃ (j : w64) (osl : GoSlice) (hs : List (List Operation))
-        (ps : List (Nat × ClientV)) (hv : GoSlice),
+        (ps : List (Nat × ClientV (OpV × F.D))) (hv : GoSlice),
         "i" ∷ i_ptr ↦ j ∗ "operations" ∷ operations_ptr ↦ osl ∗ "Hops" ∷ osl ↦* hs.flatten ∗
         "Hocap" ∷ ownSliceCap Operation osl (DFrac.own 1) ∗ "h" ∷ h_ptr ↦ hv ∗
         "Hres" ∷ ([∗list] c ∈ List.range' (sint.nat j) (sint.nat (clients + clients2) - sint.nat j),
-          clientDone S γ hsl ((groupOps (sint.nat clients) (sint.nat ops) (sint.nat ops2)) c) c) ∗
+          clientDone F γ hsl ((groupOps (sint.nat clients) (sint.nat ops) (sint.nat ops2)) c) c) ∗
         "Htoks" ∷ ([∗list] p ∈ ps, clientTok γ p.1 p.2) ∗
         "%Hj" ∷ ⌜0 ≤ sint.Z j ∧ sint.Z j ≤ sint.Z (clients + clients2) ∧ hs.length = sint.nat j ∧
-          ClientsOk (groupOps (sint.nat clients) (sint.nat ops) (sint.nat ops2)) hs ps⌝ ∗
-        "#Hio" ∷ opsIoOk S hs.flatten : IProp GF) $$ [i operations Hnil Hocap h Hres Htoks0]
+          ClientsOk (groupOps (sint.nat clients) (sint.nat ops) (sint.nat ops2)) hs (ps.map prjP)⌝ ∗
+        "#Hio" ∷ decsOk F (dsOf ps) : IProp GF) $$ [i operations Hnil Hocap h Hres Htoks0]
     · iexists W64 0, slice.nil, [], [], zero_val GoSlice
       simp only [List.flatten_nil]
       iframe
-      unfold named opsIoOk
+      unfold named decsOk
       isplitr
       · iexact Hnil
       isplitr
@@ -284,6 +285,7 @@ theorem RunLin2.wp_proofChk
       isplitr
       · ipureintro
         exact ⟨by decide, by word, rfl, ClientsOk.nil (groupOps (sint.nat clients) (sint.nat ops) (sint.nat ops2))⟩
+      rw [show dsOf ([] : List (Nat × ClientV (OpV × F.D))) = [] from rfl]
       iapply (BigSepL.bigSepL_nil (PROP := IProp GF)).2
       iempintro
     wp_for HJ
@@ -318,8 +320,11 @@ theorem RunLin2.wp_proofChk
         iexact Htok
       isplitr
       · ipureintro
-        exact ⟨by word, by word, by simp [hlen], Hj.2.2.2.snoc cid hc Lc lr Hok.1 (by rw [Hok.2, hlen])⟩
-      unfold opsIoOk
+        rw [List.map_append, List.map_singleton]
+        exact ⟨by word, by word, by simp [hlen], Hj.2.2.2.snoc cid hc (Lc.map prjRec) lr Hok.1
+          (by rw [List.length_map, Hok.2, hlen])⟩
+      unfold decsOk
+      rw [dsOf_snoc]
       iapply BigSepL.bigSepL_append.2
       iframe #
     · have Hge : ¬ sint.Z j < sint.Z hsl.len := by simpa [intoVal_eq_iff] using Hif
@@ -340,7 +345,17 @@ theorem RunLin2.wp_proofChk
         exact Hok
       imodintro
       have Hhn : hs.length = sint.nat (clients + clients2) := by rw [Hj.2.2.1, hjn]
-      have Hlin := final_linearizable Hok Hj.2.2.2 Hhn Hlook
+      -- the table: the clients' operations with their decodings
+      iunfold decsOk at Hio
+      ihave ⟨%LT, %Hst, #HioT⟩ := F.tab (dsOf ps) $$ Hio
+      have Hcov := Hj.2.2.2.cover Hhn prjP ps rfl
+      have Hmem := Hok.io_mem (ps := ps) (fun c hc => by
+        obtain ⟨q, hq, hqc⟩ := Hcov c hc; exact ⟨q, hq, hqc⟩) Hlook
+      have HokT := Hok.prj (M' := (F.S LT).M) (F.init LT) (fun e he s => Hst e.io (Hmem e he) s)
+      have Hlin := final_linearizable HokT Hj.2.2.2 Hhn (lookup_prjP Hlook)
+      ihave #HioS : (opsIoOk (F.S LT) hs.flatten : IProp GF) $$ []
+      · iapply opsIoOk_of_ds (F.S LT) (dsOf ps) hs.flatten Hj.2.2.2.op_mem
+        iexact HioT
       have Hflen : (hs.flatten.length : Int) =
           sint.Z clients * sint.Z ops + sint.Z clients2 * sint.Z ops2 := by
         rw [final_length Hj.2.2.2 Hhn, HNn, sum_groupOps]
@@ -352,14 +367,15 @@ theorem RunLin2.wp_proofChk
         rw [h1, h2, h3, h4]
       have HhistOk := final_histOk Hj.2.2.2 (by rw [Hflen]; exact Hbound)
       imod ownSlice_persist osl _ _ $$ Hops with #Hops
-      ihave #Hioc : (opsIoOk Sc hs.flatten : IProp GF) $$ []
+      ihave #Hioc : (opsIoOk (Sc LT) hs.flatten : IProp GF) $$ []
       · unfold opsIoOk
-        iapply BigSepL.bigSepL_mono (fun {_ o} _ => Hio_c (Operation.Input' o) (Operation.Output' o))
-        iexact Hio
-      wp_apply wp_CheckOperationsVerbose σc Sc m osl hs.flatten DFrac.discard dur $$ [$Hops]
+        iapply BigSepL.bigSepL_mono (fun {_ o} _ => Hio_c LT (Operation.Input' o) (Operation.Output' o))
+        iexact HioS
+      ihave #HmT := Hmodel $$ %LT
+      wp_apply wp_CheckOperationsVerbose σc (Sc LT) m osl hs.flatten DFrac.discard dur $$ [$Hops]
         as %r %info ⟨%Hr, Hli⟩
       · iframe #; ipureintro; exact HhistOk
-      have Hres := checkResult_complete Hr (HSc _ Hlin)
+      have Hres := checkResult_complete Hr (HSc LT _ Hlin)
       have Hpost : r ≠ go!"Illegal" ∧ (sint.Z dur ≤ 0 → r = go!"Ok") := by
         rcases Hres with rfl | ⟨rfl, Hd⟩
         · exact ⟨by decide, fun _ => rfl⟩
@@ -404,7 +420,7 @@ theorem RunLin2.wp_proofChk
           iapply HΦ
           isplitr
           · ipureintro; exact Hpost
-          iexists []
+          iexists [], LT
           isplitr
           · iapply ownSlice_nil
           isplitr
@@ -413,7 +429,8 @@ theorem RunLin2.wp_proofChk
           have he : (([] : List Operation).length : Int) =
               sint.Z clients * sint.Z ops + sint.Z clients2 * sint.Z ops2 := by
             rw [← Hflen, hh0]
-          exact ⟨fun _ => ⟨he, isLinearization_nil Sc.M⟩, Int.le_of_eq he, ⟨_, isLinearization_nil S.M⟩, by simp [HistOk]⟩
+          exact ⟨fun _ => ⟨he, isLinearization_nil (Sc LT).M⟩, Int.le_of_eq he,
+            ⟨_, isLinearization_nil (F.S LT).M⟩, by simp [HistOk]⟩
         · obtain ⟨lsl0, lrest, rfl⟩ : ∃ a t, lsls = a :: t := by
             cases lsls with
             | nil => exfalso; apply Hif; have := Hll.1; simp at this; word
@@ -439,13 +456,13 @@ theorem RunLin2.wp_proofChk
           iapply HΦ
           isplitr
           · ipureintro; exact Hpost
-          iexists _
+          iexists _, LT
           iframe Hr
           isplitr
-          · iapply opsIoOk_sub S hs.flatten _ (fun o ho => by
+          · iapply opsIoOk_sub (F.S LT) hs.flatten _ (fun o ho => by
               obtain ⟨x, -, hx⟩ := List.mem_filterMap.1 ho
               exact List.mem_of_getElem? hx)
-            iexact Hio
+            iexact HioS
           ipureintro
           refine ⟨fun _ => ⟨?_, hlinc⟩, Int.le_of_eq ?_, hlin, ⟨by rw [hlen]; exact HhistOk.1, fun o ho => HhistOk.2 o (by
             obtain ⟨x, -, hx⟩ := List.mem_filterMap.1 ho
@@ -456,13 +473,13 @@ theorem RunLin2.wp_proofChk
         isplitr
         · ipureintro; exact Hpost
         -- not `Ok`: `RunLin2` returns `nil` (K8-43)
-        iexists []
+        iexists [], LT
         isplitr
         · iapply ownSlice_nil
         isplitr
         · unfold opsIoOk; iapply BigSepL.bigSepL_nil.2; iempintro
         ipureintro
-        refine ⟨fun Hk => absurd Hk Hif, ?_, ⟨_, isLinearization_nil S.M⟩, by simp [HistOk]⟩
+        refine ⟨fun Hk => absurd Hk Hif, ?_, ⟨_, isLinearization_nil (F.S LT).M⟩, by simp [HistOk]⟩
         have := Int.add_nonneg (Int.mul_nonneg Hc0 Hops) (Int.mul_nonneg Hc20 Hops2)
         simpa using this
 

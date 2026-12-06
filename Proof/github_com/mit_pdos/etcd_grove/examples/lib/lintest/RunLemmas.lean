@@ -37,15 +37,15 @@ variable [GooseExts] {σ : Type}
 /-- The clients' traces `hs` and ghost values `ps` (client `c`'s at index `c`): client `c`'s
 records match its trace (`ClientOk`), and there are `mf c` of them (`RunLin2`: `ops` for the
 first group, `ops2` for the second). -/
-def ClientsOk (mf : Nat → Nat) (hs : List (List Operation)) (ps : List (Nat × ClientV)) : Prop :=
-  hs.length = ps.length ∧ ∀ (c : Nat) (h : List Operation) (p : Nat × ClientV),
+def ClientsOk (mf : Nat → Nat) (hs : List (List Operation)) (ps : List (Nat × ClientV OpV)) : Prop :=
+  hs.length = ps.length ∧ ∀ (c : Nat) (h : List Operation) (p : Nat × ClientV OpV),
     hs[c]? = some h → ps[c]? = some p →
       p.1 = c ∧ (∃ cid, ClientOk cid h p.2.1) ∧ p.2.1.length = mf c
 
 theorem ClientsOk.nil (mf : Nat → Nat) : ClientsOk mf [] [] :=
   ⟨rfl, fun c h p hh _ => by simp at hh⟩
 
-theorem ClientsOk.snoc {mf : Nat → Nat} {hs : List (List Operation)} {ps : List (Nat × ClientV)}
+theorem ClientsOk.snoc {mf : Nat → Nat} {hs : List (List Operation)} {ps : List (Nat × ClientV OpV)}
     (H : ClientsOk mf hs ps) (cid : w64) (h : List Operation) (Lc : List (OpV × w64)) (lr : w64)
     (hok : ClientOk cid h Lc) (hl : Lc.length = mf hs.length) :
     ClientsOk mf (hs ++ [h]) (ps ++ [(hs.length, (Lc, lr))]) := by
@@ -69,7 +69,7 @@ theorem ClientsOk.snoc {mf : Nat → Nat} {hs : List (List Operation)} {ps : Lis
       cases hh
 
 /-- Client `c`'s trace has `mf c` operations. -/
-theorem ClientsOk.length {mf : Nat → Nat} {hs : List (List Operation)} {ps : List (Nat × ClientV)}
+theorem ClientsOk.length {mf : Nat → Nat} {hs : List (List Operation)} {ps : List (Nat × ClientV OpV)}
     (hc : ClientsOk mf hs ps) {c : Nat} {h : List Operation} (hh : hs[c]? = some h) :
     h.length = mf c := by
   have hcl : c < ps.length := by
@@ -79,7 +79,7 @@ theorem ClientsOk.length {mf : Nat → Nat} {hs : List (List Operation)} {ps : L
   rw [hok.1, hl]
 
 /-- The records of the clients, as `LinTheory`'s `Lcs`. -/
-def recsList (ps : List (Nat × ClientV)) : List (List (OpV × Int)) :=
+def recsList (ps : List (Nat × ClientV OpV)) : List (List (OpV × Int)) :=
   ps.map fun p => p.2.1.map fun q => (q.1, sint.Z q.2)
 
 theorem histOf_flatten (hs : List (List Operation)) :
@@ -89,7 +89,7 @@ theorem histOf_flatten (hs : List (List Operation)) :
 
 theorem final_logOk {M : SeqModel σ OpV} {n : Nat} {mf : Nat → Nat} {s : σ} {t : w64}
     {L : List (LinRec OpV)}
-    {Ls : GMap Nat ClientV} {hs : List (List Operation)} {ps : List (Nat × ClientV)}
+    {Ls : GMap Nat (ClientV OpV)} {hs : List (List Operation)} {ps : List (Nat × ClientV OpV)}
     (H : InvOk M n s t L Ls) (hc : ClientsOk mf hs ps) (hn : hs.length = n)
     (hlook : ∀ p ∈ ps, Ls.lookup p.1 = some p.2) :
     LogOk M (hs.map histOf) (recsList ps) L where
@@ -170,8 +170,8 @@ theorem final_logOk {M : SeqModel σ OpV} {n : Nat} {mf : Nat → Nat} {s : σ} 
 
 /-- **The traced history is linearizable.** -/
 theorem final_linearizable {M : SeqModel σ OpV} {n : Nat} {mf : Nat → Nat} {s : σ} {t : w64}
-    {L : List (LinRec OpV)} {Ls : GMap Nat ClientV} {hs : List (List Operation)}
-    {ps : List (Nat × ClientV)}
+    {L : List (LinRec OpV)} {Ls : GMap Nat (ClientV OpV)} {hs : List (List Operation)}
+    {ps : List (Nat × ClientV OpV)}
     (H : InvOk M n s t L Ls) (hc : ClientsOk mf hs ps) (hn : hs.length = n)
     (hlook : ∀ p ∈ ps, Ls.lookup p.1 = some p.2) :
     Linearizable M (histOf hs.flatten) := by
@@ -179,7 +179,7 @@ theorem final_linearizable {M : SeqModel σ OpV} {n : Nat} {mf : Nat → Nat} {s
   exact (final_logOk H hc hn hlook).linearizable
 
 /-- **The traced history satisfies porcupine's premise.** -/
-theorem final_histOk {mf : Nat → Nat} {hs : List (List Operation)} {ps : List (Nat × ClientV)}
+theorem final_histOk {mf : Nat → Nat} {hs : List (List Operation)} {ps : List (Nat × ClientV OpV)}
     (hc : ClientsOk mf hs ps) (hb : (hs.flatten.length : Int) < 2 ^ 60) :
     HistOk hs.flatten := by
   refine ⟨hb, ?_⟩
@@ -198,12 +198,12 @@ theorem final_histOk {mf : Nat → Nat} {hs : List (List Operation)} {ps : List 
   exact Int.le_trans h1 h2
 
 /-- The clients' initial ghost values: `v0` for clients `0, ..., n - 1`. -/
-def initMap (n : Nat) (v0 : ClientV) : GMap Nat ClientV :=
+def initMap {α : Type} (n : Nat) (v0 : ClientV α) : GMap Nat (ClientV α) :=
   match n with
   | 0 => ∅
   | k + 1 => (initMap k v0).insert k v0
 
-theorem initMap_lookup (n c : Nat) (v0 : ClientV) :
+theorem initMap_lookup {α : Type} (n c : Nat) (v0 : ClientV α) :
     (initMap n v0).lookup c = if c < n then some v0 else none := by
   induction n with
   | zero => simp [initMap]
@@ -217,7 +217,7 @@ theorem initMap_lookup (n c : Nat) (v0 : ClientV) :
       · simp [hc, show c < n + 1 by omega]
       · simp [hc, show ¬ c < n + 1 by omega]
 
-theorem InvOk.init (M : SeqModel σ OpV) (n : Nat) (t0 : w64) :
+theorem InvOk.init {α : Type} (M : SeqModel σ α) (n : Nat) (t0 : w64) :
     InvOk M n M.init t0 [] (initMap n ([], t0)) where
   runs := rfl
   sorted := List.Pairwise.nil
@@ -238,7 +238,7 @@ theorem InvOk.init (M : SeqModel σ OpV) (n : Nat) (t0 : w64) :
 
 /-- The traces' concatenation has `mf 0 + ... + mf (n - 1)` operations. -/
 theorem final_length {n : Nat} {mf : Nat → Nat} {hs : List (List Operation)}
-    {ps : List (Nat × ClientV)}
+    {ps : List (Nat × ClientV OpV)}
     (hc : ClientsOk mf hs ps) (hn : hs.length = n) :
     hs.flatten.length = ((List.range n).map mf).sum := by
   rw [List.length_flatten]
@@ -371,6 +371,66 @@ theorem isLinearization_order {M : SeqModel σ OpV} {os : List Operation} {xs : 
       rw [← hh]; simp [histOf]
     rw [hh, hl2]; exact h2
 
+/-! ### Forgetting the decodings (`LinFam`) -/
+
+/-- A client's index and ghost value, without its decodings. -/
+def prjP {D : Type} (p : Nat × ClientV (OpV × D)) : Nat × ClientV OpV := (p.1, prjV p.2)
+
+/-- The clients' operations with their decodings. -/
+def dsOf {D : Type} (ps : List (Nat × ClientV (OpV × D))) : List (OpV × D) :=
+  (ps.map fun p => p.2.1.map Prod.fst).flatten
+
+theorem dsOf_snoc {D : Type} (ps : List (Nat × ClientV (OpV × D))) (p : Nat × ClientV (OpV × D)) :
+    dsOf (ps ++ [p]) = dsOf ps ++ p.2.1.map Prod.fst := by
+  simp [dsOf]
+
+/-- `ps` holds every client below `n`. -/
+theorem ClientsOk.cover {mf : Nat → Nat} {hs : List (List Operation)} {ps : List (Nat × ClientV OpV)}
+    (hc : ClientsOk mf hs ps) {n : Nat} (hn : hs.length = n) {β : Type} (f : β → Nat × ClientV OpV)
+    (qs : List β) (hq : ps = qs.map f) : ∀ c < n, ∃ q ∈ qs, (f q).1 = c := by
+  intro c hcn
+  have hcl : c < ps.length := by rw [← hc.1, hn]; exact hcn
+  obtain ⟨h, hh⟩ : ∃ h, hs[c]? = some h := ⟨_, List.getElem?_eq_getElem (by rw [hn]; exact hcn)⟩
+  obtain ⟨p, hp⟩ : ∃ p, ps[c]? = some p := ⟨_, List.getElem?_eq_getElem hcl⟩
+  obtain ⟨hpc, -, -⟩ := hc.2 c h p hh hp
+  rw [hq, List.getElem?_map, Option.map_eq_some_iff] at hp
+  obtain ⟨q, hq', rfl⟩ := hp
+  exact ⟨q, List.mem_of_getElem? hq', hpc⟩
+
+/-- Every operation of the clients' traces is one of their records'. -/
+theorem ClientsOk.op_mem {mf : Nat → Nat} {hs : List (List Operation)} {D : Type}
+    {ps : List (Nat × ClientV (OpV × D))} (hc : ClientsOk mf hs (ps.map prjP)) :
+    ∀ o ∈ hs.flatten, ∃ e ∈ dsOf ps, e.1 = (o.Input', o.Output') := by
+  intro o ho
+  obtain ⟨h, hh, hoh⟩ := List.mem_flatten.1 ho
+  obtain ⟨c, hc'⟩ := List.getElem?_of_mem hh
+  have hcl : c < (ps.map prjP).length := by
+    rw [← hc.1]; exact (List.getElem?_eq_some_iff.1 hc').1
+  obtain ⟨p, hp⟩ : ∃ p, (ps.map prjP)[c]? = some p := ⟨_, List.getElem?_eq_getElem hcl⟩
+  obtain ⟨-, ⟨cid, hok⟩, -⟩ := hc.2 c h p hc' hp
+  obtain ⟨j, hj⟩ := List.getElem?_of_mem hoh
+  have hjl : j < p.2.1.length := by
+    rw [← hok.1]; exact (List.getElem?_eq_some_iff.1 hj).1
+  obtain ⟨q, hq⟩ : ∃ q, p.2.1[j]? = some q := ⟨_, List.getElem?_eq_getElem hjl⟩
+  obtain ⟨-, hio, -, -⟩ := hok.2 j o q hj hq
+  rw [List.getElem?_map, Option.map_eq_some_iff] at hp
+  obtain ⟨p0, hp0, rfl⟩ := hp
+  simp only [prjP, prjV, List.getElem?_map, Option.map_eq_some_iff] at hq
+  obtain ⟨r, hr, rfl⟩ := hq
+  refine ⟨r.1, ?_, hio.symm⟩
+  rw [dsOf, List.mem_flatten]
+  exact ⟨p0.2.1.map Prod.fst, List.mem_map.2 ⟨p0, List.mem_of_getElem? hp0, rfl⟩,
+    List.mem_map.2 ⟨r, List.mem_of_getElem? hr, rfl⟩⟩
+
+theorem lookup_prjP {D : Type} {Ls : GMap Nat (ClientV (OpV × D))} {ps : List (Nat × ClientV (OpV × D))}
+    (hlook : ∀ p ∈ ps, Ls.lookup p.1 = some p.2) :
+    ∀ p ∈ ps.map prjP, (Ls.fmap prjV).lookup p.1 = some p.2 := by
+  intro p hp
+  obtain ⟨p0, hp0, rfl⟩ := List.mem_map.1 hp
+  show (Ls.lookup p0.1).map prjV = some (prjV p0.2)
+  rw [hlook p0 hp0]
+  rfl
+
 end pure
 
 section heap
@@ -378,6 +438,7 @@ variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
+variable {α : Type} [Pos.Countable α]
 
 theorem bigSepL_replicate_range {A : Type} (n : Nat) (v : A) (Φ : Nat → A → IProp GF) :
     ([∗list] k ↦ x ∈ List.replicate n v, Φ k x) ⊢ [∗list] k ∈ List.range n, Φ k v := by
@@ -418,8 +479,8 @@ theorem ownSlice_replicate_elems {V : Type} [ZeroVal V] [TypedPointsto (GF := GF
       (fun (k : Nat) (x : V) => typedPointsto (GF := GF) (arrayIndexRef V (k : Int) s.ptr) x dq)
     iexact Hsl
 
-theorem initMap_alloc_from (γ : GName) (n : Nat) (v0 : ClientV) :
-    ghostMapAuth (GF := GF) γ 1 (∅ : GMap Nat ClientV) ⊢
+theorem initMap_alloc_from (γ : GName) (n : Nat) (v0 : ClientV α) :
+    ghostMapAuth (GF := GF) γ 1 (∅ : GMap Nat (ClientV α)) ⊢
       |==> (ghostMapAuth γ 1 (initMap n v0) ∗ [∗list] c ∈ List.range n, clientTok γ c v0) := by
   induction n with
   | zero =>
@@ -441,10 +502,10 @@ theorem initMap_alloc_from (γ : GName) (n : Nat) (v0 : ClientV) :
     iapply BigSepL.bigSepL_snoc.2
     iframe
 
-theorem initMap_alloc (n : Nat) (v0 : ClientV) :
+theorem initMap_alloc (n : Nat) (v0 : ClientV α) :
     ⊢ |==> ∃ γ, (ghostMapAuth (GF := GF) γ 1 (initMap n v0) ∗
       [∗list] c ∈ List.range n, clientTok γ c v0) := by
-  imod ghost_map_alloc_empty (GF := GF) (K := Nat) (V := ClientV) with ⟨%γ, H⟩
+  imod ghost_map_alloc_empty (GF := GF) (K := Nat) (V := ClientV α) with ⟨%γ, H⟩
   imod initMap_alloc_from γ n v0 $$ H with ⟨H, Hs⟩
   imodintro
   iexists γ
@@ -453,15 +514,16 @@ theorem initMap_alloc (n : Nat) (v0 : ClientV) :
 /-- What client `c` hands back to `Run` (through the wait group): its trace `hc` in its cell of
 `histories` (`hsl`), its ghost value, its records matching its trace, `m` of them, and what
 porcupine's `Step` needs of the trace. -/
-def clientDone {σ : Type} (S : ModelSpec GF σ) (γ : GName) (hsl : GoSlice) (m : Nat) (c : Nat) :
+def clientDone {σ : Type} (F : LinFam GF σ) (γ : GName) (hsl : GoSlice) (m : Nat) (c : Nat) :
     IProp GF :=
-  iprop(∃ (sl : GoSlice) (hc : List Operation) (Lc : List (OpV × w64)) (lr cid : w64),
+  iprop(∃ (sl : GoSlice) (hc : List Operation) (Lc : List ((OpV × F.D) × w64)) (lr cid : w64),
     typedPointsto (sliceIndexRef GoSlice ((c : Nat) : Int) hsl) sl (DFrac.own 1) ∗ sl ↦* hc ∗
-    clientTok γ c (Lc, lr) ∗ ⌜ClientOk cid hc Lc ∧ Lc.length = m⌝ ∗ opsIoOk S hc)
+    clientTok γ c (Lc, lr) ∗ ⌜ClientOk cid hc (Lc.map prjRec) ∧ Lc.length = m⌝ ∗
+    decsOk F (Lc.map Prod.fst))
 
 /-- The ghost map agrees with the clients' ghost values. -/
-theorem toks_lookup (γ : GName) (q : Qp) (Ls : GMap Nat ClientV) :
-    ∀ ps : List (Nat × ClientV), ghostMapAuth (GF := GF) γ q Ls ⊢
+theorem toks_lookup (γ : GName) (q : Qp) (Ls : GMap Nat (ClientV α)) :
+    ∀ ps : List (Nat × ClientV α), ghostMapAuth (GF := GF) γ q Ls ⊢
       ([∗list] p ∈ ps, clientTok γ p.1 p.2) -∗ ⌜∀ p ∈ ps, Ls.lookup p.1 = some p.2⌝
   | [] => by
     iintro _ _
@@ -494,6 +556,21 @@ theorem opsIoOk_sub {σ : Type} (S : ModelSpec GF σ) (os lops : List Operation)
 theorem isLinearization_nil {σ : Type} (M : SeqModel σ OpV) :
     IsLinearization M ([] : List (Op OpV)) (List.range 0) :=
   ⟨List.nodup_nil, fun k => by simp, by simp [vals, run], List.Pairwise.nil⟩
+
+/-- What porcupine's `Step` needs, for operations each with a table entry among `ds`. -/
+theorem opsIoOk_of_ds {σ : Type} (S : ModelSpec GF σ) {D : Type} (ds : List (OpV × D))
+    (os : List Operation) (h : ∀ o ∈ os, ∃ e ∈ ds, e.1 = (o.Input', o.Output')) :
+    ([∗list] e ∈ ds, S.ioOk e.1.1 e.1.2) ⊢ opsIoOk S os := by
+  unfold opsIoOk
+  iintro #H
+  iapply (BigSepL.bigSepL_intro (P := iprop(□ [∗list] e ∈ ds, S.ioOk e.1.1 e.1.2))
+    (fun k x hx => by
+      obtain ⟨e, he, hex⟩ := h x (List.mem_of_getElem? hx)
+      iintro #H'
+      ihave Hx := BigSepL.bigSepL_mem he $$ H'
+      rw [hex]
+      iexact Hx))
+  iexact H
 
 end heap
 

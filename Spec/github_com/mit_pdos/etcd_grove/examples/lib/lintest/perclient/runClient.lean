@@ -39,7 +39,7 @@ abbrev runClient.spec : Prop :=
   (↑lintestN : CoPset) ⊆ ⊤ \ Eapp → (↑lintestN : CoPset) ⊆ ⊤ \ Eclk → 0 ≤ sint.Z id → sint.Z id < sint.Z clients →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.lintest.perclient ∗
       applySpecId S inOk Q libState Eapp clients P apply ∗ genSpecId gen inOk ∗ clockSpec clockVal Eclk clock ∗
-      inv lintestN (linInv S.M libState clockVal n γ) ∗ clientTok γ (sint.nat id) ([], lr) ∗
+      inv lintestN (linInv S.M libState clockVal n γ) ∗ clientTok (α := OpV) γ (sint.nat id) ([], lr) ∗
       calls (P (sint.nat id)) (sint.nat ops) ∗ applyTok }}
     (App (App (App (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.lintest.perclient.runClient))
       (Val #id)) (Val #ops)) (Val #gen)) (Val #apply)) (Val #clock))
