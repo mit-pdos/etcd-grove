@@ -6,7 +6,7 @@ Over pb37's size functions (`eventSize`, `PbEventWire.lean`; `watchRespSize`, `e
 `PbWatchResponseWire.lean`), as `ReplySize.lean`'s KV bounds: an `Event` with no unknown fields whose key-value and
 previous key-value are within (`km`, `vm`) is at most `eventRecMax km vm` as a record (`eventRecSize_le`); a
 `WatchResponse` with no unknown fields (its own, its header's) whose cancel reason is at most `cancelReasonMax`
-bytes is at most `watchRespFixedMax` plus its events' count times `eventRecMax km vm` (`watchRespSize_le`).
+bytes (`CancelReasonMax.lean`) is at most `watchRespFixedMax` plus its events' count times `eventRecMax km vm` (`watchRespSize_le`).
 
 The constants, checked against the wire definitions: an `Event`'s type is an `int32` enum written sign-extended
 (`varSize (W64 (sint.Z type))`, at most 11 bytes: a one-byte tag and a varint of at most 10), its two key-values
@@ -21,6 +21,7 @@ module
 
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.ReplySize
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbWatchResponseWire
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.CancelReasonMax
 
 @[expose] public section
 
@@ -31,10 +32,6 @@ namespace EtcdGrove
 namespace EtcdPb
 
 /-! ## The bounds -/
-
-/-- **The longest cancel reason the bound admits**: the server's literal error texts are under 64 bytes; at most
-127, the length's varint is one byte. -/
-@[word_unfold] def cancelReasonMax : Nat := 127
 
 /-- **An `Event` record's bound** at keys of at most `km` bytes and values of at most `vm`: its type (at most 11),
 its key-value and its previous one (each at most `kvRecMax km vm`), as a record. -/
