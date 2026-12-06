@@ -69,7 +69,7 @@ theorem wp_StartServer1_slice (wp_StartServer : StartServer.specAt (GF := GF) (h
     (Htb : threadBound GF ≤ 2 ^ 28) (Hrb48 : receiptBound GF ≤ 2 ^ 48)
     (HrbN : receiptBound GF ≤ N + 1) (HwbN : N + 7 + bootWB ≤ backend.wbInit)
     (Hbuq : apply.backendUnderQuota) (Hdbo : storage.diskOk)
-    (c : ClusterNames) (Hcok : ClusterOk c [id] boot .none false 0 [id]) (γl : GName) :
+    (c : ClusterNames) (Hcok : ClusterOk c [id] boot .none 0 [id]) (γl : GName) :
     {{ (ghostMapAuth γl (1 : Qp).half (∅ : GMap Bool lease.LessorGV) ∗ lease.lessorSlot γl) ∗
         isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart ∗
         zapLoggerOk lg ∗ threadTok ∗ premises (GF := GF) name peer client N id ctxs boot ∗

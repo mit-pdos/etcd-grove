@@ -165,7 +165,7 @@ theorem startCluster.wp_proof [HasExt reflectExt]
   (try wp_auto)
   wp_apply (wp_StartMembers N k8s_compactorN.token (W64 1) (W64 1) msl lg ((members k).zip gs) ps
       (LogEntry.toEntries boot 0) ctxs
-      (etcd_putgetN.dirN (members k) ids) Φs γn .none true Htb Hrb48 HrbN HwbN
+      (etcd_putgetN.dirN (members k) ids) Φs γn .none Htb Hrb48 HrbN HwbN
       (by simp [LogEntry.toEntries, hblen]; omega)
       hγn2 Hdok Hbc hnd hutf hnlen haf hxok Hbuq Hdbo Hmux) $$ [Htok Hpres] as %ssl %serr Hsr
   · rw [hxs1]
