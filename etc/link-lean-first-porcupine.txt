@@ -12,6 +12,8 @@ makeEntries: sort_Sort byTime__Len byTime__Less byTime__Swap
 # fillDefault: the model's defaults
 noPartition:
 fillDefault: noPartition
+# a model with a Partition (PartDefs.lean, isModelP)
+fillDefault+P:
 # checkSingle: the search, over the bitset, the cache and the linked list
 bitsetIndex:
 newBitset:
@@ -33,5 +35,7 @@ checkOperations: fillDefault makeEntries checkParallel
 CheckOperations: checkOperations
 CheckOperationsTimeout: checkOperations
 CheckOperationsVerbose: checkOperations
+checkOperations+P: fillDefault+P makeEntries checkParallel
+CheckOperationsVerbose+P: checkOperations+P
 # the linearization an Ok verbose check found (what lintest.RunLin reads)
 LinearizationInfo__PartialLinearizations:

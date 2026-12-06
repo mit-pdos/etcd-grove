@@ -8,6 +8,37 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-06: no client-level spec says how long a lease's keys stay; new interim client-level lease spec for the lease-timing workload (#90 S5 stage C, `notes/lease-timing-scw-proof.md`; pending review)
+
+- **Spec.** None yet in `Spec/`. SpecPlan's `ApiLease.lean` says of `KeepAlive` "a keep-alive tells nothing about
+  the lease's state" and of `Grant` only the id and TTL; `KeepAliveOnce` "a response about `id` with a positive
+  TTL, or with TTL `≤ 0` and `ErrLeaseNotFound`". No spec in either tree gives a lease a lifetime in real time.
+- **Defect.** What a lease-based cache (`client/v3/leasing`'s pattern, `examples/etcd/dist/leasetiming`) relies
+  on is not stated: that a lease granted or renewed by a request sent after real time `τ0` keeps its keys until
+  `τ0 + TTL/(1+ρ)` unless a client revokes it. Without it the workload's cached reads (assertion 1) and its
+  gone-before-deadline check (assertion 2) are unprovable.
+- **Evidence.** The workload's package doc and `notes/lease-timing.md` (the fault test: the unfixed pin fails
+  both assertions; the fork's fix passes); `notes/lease-timing-s5.md` §10 (the server side as Iris invariants).
+- **Proposed change.** At the lease-timing cluster view (its KV share `etcdKV γ σ` whole at the workload, which
+  `Compatible` makes possible: leaseTiming runs beside `leaseRead` only), stage-B interim axioms, Iris-style, no
+  trace reasoning; `leaseValidUntil γ L X` a new persistent predicate (lease `L`'s keys stay until real time `X`
+  unless a client revokes `L`):
+  - `Grant(ctx, ttl)`, the caller holding `realTimeLb τ0` and a persistent update `□ kvAu γ (kvOpStep (.leaseGrant
+    id t))` for every `id`, `t` (retried: may fire more than once): `nil` and `{ID: L, TTL: t}` with `0 < t ≤
+    MaxLeaseTTL` and `leaseValidUntil γ L (τ0 + t·10⁹/(1+ρ))`; or an error.
+  - `KeepAliveOnce(ctx, L)`, with `realTimeLb τ0` and a persistent read update: TTL `t > 0` and
+    `leaseValidUntil γ L (τ0 + t·10⁹/(1+ρ))`; or TTL `≤ 0`, fired at a state `σ` with `L ∉ σ.leases`; or an error.
+  - `Revoke(ctx, L)`: a persistent update by `kvOpStep (.leaseRevoke L)`; the reply as SpecPlan's.
+  - **Expiry**: the cluster fires a revocation of `L` only through the workload's registered persistent update
+    `ltExpiryUpd γ` (`kvOpStep (.leaseRevoke L)`), handing it `□ ∀ X, leaseValidUntil γ L X -∗ realTimeLb X`:
+    every promise of `L` has passed.
+  - `Txn(...).Commit()` of a transaction plain but for its puts' leases (`txn.txnLeased`, the auth-lease path's
+    form) and `Get`: `txn.Commit.spec`'s and `kv.Get`'s, at the view.
+  Stage B (the server: the lessor's promises, `Renew`'s wait for a pending revoke, the fork's stale-leader
+  fixes) discharges them. Smaller than a TTL-value spec: no claim on `TimeToLive`, on `Remaining`, or on
+  streaming `KeepAlive` (the workload's known coverage gap).
+- **Decision.** Pending (coordinator-E, Upamanyu).
+
 ## 2026-12-06: `snap.Snapshotter.SaveDBFrom.spec` (trusted, #88 F1) is false for a reader `io.Copy` reads other than through `Read`; new `http.copyReadsOnly`, in its pre and in `http.bodyStream` once a byte is read (option (a) of coordinator-E #88 7454061123, widened by its review)
 
 - **Spec.** `Spec/go_etcd_io/etcd/server/v3/etcdserver/api/snap/Snapshotter__SaveDBFrom.lean` (axiom); the definition
