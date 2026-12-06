@@ -402,6 +402,7 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
     (hRS : mvcc.api.mvccReaders_split.law (GF := GF))
     (hCR : mvcc.api.mvccClosed_rest.law (GF := GF))
     (hStop : mvcc.api.mvccImage_stop.law (GF := GF))
+    (hj : mvcc.api.mvccBackend_join.law (GF := GF))
     (Hp : mvcc.api.persistent.law (GF := GF))
     (Hr : mvcc.api.mvccState_reachable.law (GF := GF))
     -- (keepfix (c) step 1, sub-goal 1; pending until the bootlaw merge) the hooks' `srvTermPos`
@@ -513,7 +514,7 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   icases HKV with ⟨%ua, -, -, Hakv, Hbo, -, -, -, -⟩
   icases srvApplyKVW_open B.E ua x $$ Hakv with ⟨%p, %c, -, -, Hws, Hkb, Hcmo, -⟩
   iunfold apply.kvBk at Hkb
-  icases Hkb with ⟨%B2, HmB, -, HtB⟩
+  icases Hkb with ⟨%B2, HmB, Htk, -, HtB⟩
   ihave %HB2 : ⌜B2 = d⌝ $$ [HtB]
   · rw [hBT]; iunfold srvBkTie at HtB; iexact HtB
   subst B2
@@ -529,9 +530,11 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   ihave Hws : srvApi.wStQ B.E.γs B.E.stq x.log x.crev $$ [Hws1 Hws2]
   · iunfold srvApi.wStQ; iframe Hws1 Hws2
   iunfold srvBeOwn at Hbo
-  icases Hbo with ⟨%d3, %hd3, Hbe, Hg, -, HbPl, Hrt, Hlv⟩
+  icases Hbo with ⟨%d3, %hd3, Hbe, Hg, -, HbPl, Hrt, Hlv, #Hsh⟩
   have hd3' : d3 = d := srvBkTie_inj d3 d (hd3.symm.trans hBT)
   subst d3
+  -- (B3, d6 §13.12.1) the stop takes the whole share: the share invariant's half, lent for good
+  imod srvShare_lend hj B.E.γ d B.E.γl (B.E.Pk d) $$ Hsh HmB Htk with HmB
   -- (2026-11-29, the meta-read fix) with the apply thread's meta reader's share (`applyMeta`)
   iunfold applyBackend at Hab
   icases Hab with ⟨-, Hmo⟩

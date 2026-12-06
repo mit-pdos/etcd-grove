@@ -19826,3 +19826,26 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   (`AEnv.onBe` takes a fresh `γl`, review (b)'s first F1 fix), dropping the retired arm. `kvBk`'s approved text is
   unchanged by either.
 - **Decision.** Q3 (a): approved (coordinator-E, 2026-12-06), built. B3: stopped for coordinator-E (G1/G2).
+
+## 2026-12-06 — B3: `kvBk` holds half the backend's share and a lend token; the share invariant beside the backend (branch `imgrow7/2026-12-06`; design `notes/etcd-dist-d6.md` §13.10.4, §13.12.1 G1/G2; approved by coordinator-E on condition of a later fresh review)
+
+- **Spec.** `apply.kvBk` (`etcdserver/apply/Chain.lean`), reached by four axioms (`EtcdServer.leaseTimeToLive.wp_proof`,
+  `EtcdServer.rangeStream.wp_proof`, `etcd_dist.NewPeerHandler_dist.wp_proof`, `etcd_dist.Serve_dist.wp_proof`; 13.7),
+  and the structure `apply.AEnv` (24 axioms name it, 13.12.1's scan). Before:
+  `kvBk E := ∃ B, mvccBackend E.γ 1 B (E.Pk B) ∗ hookIs B E.f ∗ E.BkTie B`. After:
+  `kvBk E := ∃ B, mvccBackend E.γ (1 : Qp).half B (E.Pk B) ∗ token E.γl ∗ hookIs B E.f ∗ E.BkTie B`, with a new field
+  `AEnv.γl : GName := 0` (the lend token's name; the default keeps every stand-in environment as it was). No axiom's
+  text changes: the four mention `kvBk` by name and quantify over `E`.
+- **Defect.** B3's row (13.10.4) needs the server to own half of the backend's share; `kvBk` held all of it.
+- **Evidence.** 13.6, 13.10.4; review (b) found the four axioms sound with the half (`b1-b-server.md` §3.2).
+- **Change (as built).** Server-internal, untrusted: `shareN`, `srvShare γm bk γl := (∃ Pk', mvccBackend γm ½
+  (etcdStorage bk) Pk') ∨ token γl` (no retired arm, G2), `srvBeOwn` gains `inv shareN (srvShare E.γ d E.γl)` (G1),
+  `srvShare_alloc` (where `kvBk` is built: `NewServer`/`NewServerR` after `mvcc.New`, and `srvSnapApplied_of_walk`
+  after `Restore`, at a fresh `token_alloc` name), `srvShare_lend` (the whole share for `Restore`, the merged
+  snapshot's freeze and the stop), `srvShare_return` (the freeze gives the half back); `AEnv.onBe` and `snapE` take the
+  new backend's `γl`. Two new mvcc API laws, proved (`mvcc/Api/SnapLaws.lean`, linked in `ApiResults.lean`):
+  `mvccBackend_join.law : mvccBackend γ q1 B P1 ∗ ▷ mvccBackend γ q2 B P2 ⊢ ◇ mvccBackend γ (q1+q2) B P1` and
+  `mvccBackend_excl.law : mvccBackend γ 1 B P ∗ ▷ mvccBackend γ q B' P' ⊢ ◇ False` (the later absorbed by the timeless
+  token and fragment, so no window needs a credit), taken by `applySnapshot`, `applyAll` and `run`.
+- **Decision.** Approved (coordinator-E, 2026-12-06), conditional on a later fresh review. Built on
+  `imgrow7/2026-12-06`.

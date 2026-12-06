@@ -1908,7 +1908,7 @@ theorem applierV3backend.Authenticate.wp_specX
   intro E γa X W p r log Pre Q Post info hs am x hM hpre
   wp_start as ⟨#Hb, #Hs, #Hr, #HSplit, Hfr, Ho, HX, HW, Htt, Hpre⟩
   iunfold apply.mPre at Hpre
-  icases Hpre with ⟨⟨%cr, Hsw⟩, Hll, HRD, Hres, %B, Hbk, #Hhook, Htie, Hcs⟩
+  icases Hpre with ⟨⟨%cr, Hsw⟩, Hll, HRD, Hres, %B, Hbk, Htk, #Hhook, Htie, Hcs⟩
   ihave #Hb' := Hb
   iunfold apply.backendIs at Hb'
   icases Hb' with ⟨%opts, #Hopts, #Hok⟩
@@ -2005,13 +2005,13 @@ theorem applierV3backend.Authenticate.wp_specX
     icases Hau with (⟨%Hne, -⟩ | ⟨-, %tok, %v, Hv, -⟩)
     · iapply HΦ
       iframe Htt HeI Ho HX HW
-      isplitl [Hsw Hbk Htie Hll HRD HPP]
+      isplitl [Hsw Hbk Htk Htie Hll HRD HPP]
       · iapply apply.mPost_backend
         iframe HPP
         iapply (apply.kvOwn_of_split E log B cr)
         iframe Hsw Htie
         iunfold apply.kvRest
-        iframe Hbk Hll HRD
+        iframe Hbk Htk Hll HRD
         iexact Hhook
       iunfold apply.authnOut
       ileft
@@ -2042,13 +2042,13 @@ theorem applierV3backend.Authenticate.wp_specX
     imodintro
     iapply HΦ
     iframe Htt HeI Ho HX HW
-    isplitl [Hsw Hbk Htie Hll HRD HPP]
+    isplitl [Hsw Hbk Htk Htie Hll HRD HPP]
     · iapply apply.mPost_backend
       iframe HPP
       iapply (apply.kvOwn_of_split E log B cr)
       iframe Hsw Htie
       iunfold apply.kvRest
-      iframe Hbk Hll HRD
+      iframe Hbk Htk Hll HRD
       iexact Hhook
     iunfold apply.authnOut
     iright

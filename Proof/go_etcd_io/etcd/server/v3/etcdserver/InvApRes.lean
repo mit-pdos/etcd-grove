@@ -564,11 +564,11 @@ theorem applyKV_hookRO (E : apply.AEnv GF) (ua : GoInterface) (x : apply.ApplyKV
   iunfold apply.kvOwn at Hko
   icases Hko with ⟨Hsw, Hbk, Hll, Hrd⟩
   iunfold apply.kvBk at Hbk
-  icases Hbk with ⟨%B, Hmb, #Hhk, Htie⟩
+  icases Hbk with ⟨%B, Hmb, Htk, #Hhk, Htie⟩
   ihave %HB : ⌜B = d⌝ $$ [Htie]
   · rw [hd]; iunfold srvBkTie at Htie; iexact Htie
   subst HB
-  isplitl [Huo Hcmp Hsw Hll Hrd Hmb]
+  isplitl [Huo Hcmp Hsw Hll Hrd Hmb Htk]
   · iunfold apply.applyKV
     iexists p
     isplitr
@@ -578,7 +578,7 @@ theorem applyKV_hookRO (E : apply.AEnv GF) (ua : GoInterface) (x : apply.ApplyKV
     iframe Hsw Hll Hrd
     iunfold apply.kvBk
     iexists B
-    iframe Hmb Hhk
+    iframe Hmb Htk Hhk
     rw [hd]; iunfold srvBkTie; ipureintro; rfl
   rw [← mvcc.api.etcdStorage_hookIs]
   iexact Hhk

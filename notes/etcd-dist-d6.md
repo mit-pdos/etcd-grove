@@ -5554,11 +5554,11 @@ def srvLink (γ : SrvRaft) (γw : GName) : TLink GF :=
   ⟨fun s => iprop(dghostVar γw (DFrac.own (1 : Qp).half) none ∨ ∃ nm, latePub γw nm ∗ ixLinkAt γ nm s),
    fun _ => inferInstance⟩
 
-/-- B3's share (13.6's `srvShare`), with the self-reference broken (`∃ Pk'`) and F1's retired arm: the share's
-half, or the apply thread's lend token, or the backend's retire token (put here at the backend's `Close`, so
-that the lend token comes back). -/
-def srvShare (γm : MvccName) (bk : mvcc.KBReal) (γl γx : GName) : IProp GF :=
-  iprop((∃ Pk' : IProp GF, mvccBackend γm (1 : Qp).half (etcdStorage bk) Pk') ∨ token γl ∨ token γx)
+/-- B3's share (13.6's `srvShare`), with the self-reference broken (`∃ Pk'`): the share's half, or the apply
+thread's lend token. (As built, 13.12.1 G2: one lend token per backend, no retired arm, no `γx`; built in
+`InvApplier.lean` with `shareN := nroot .@ "srvShare"`.) -/
+def srvShare (γm : MvccName) (bk : mvcc.KBReal) (γl : GName) : IProp GF :=
+  iprop((∃ Pk' : IProp GF, mvccBackend γm (1 : Qp).half (etcdStorage bk) Pk') ∨ token γl)
 
 /-- B3's persistent row of a published backend `bk` (13.6's `srvImgIr`, without `consInv` and `srvRowN`):
 the store and the share's invariant, held directly, with no invariant around them, so that the law reads them
@@ -5600,18 +5600,21 @@ name `γp0`, allocated before `bootstrap` (`fun _ => γp0`). A snapshot backend 
     `□ srvImgIr …`, with the share's invariant allocated at this point.
   - Before this first `writes_done`, no apply write has reached the backend. Under (O5) the close runs before
     `End`'s `Unlock`, so no commit sees an apply write while the row is pending.
-- **F1.** `Close` of a retired backend gives back its `Pk` (`bStopView`).
-  - The apply thread takes `token γx` out of the row, puts it into that backend's share invariant (the retired arm)
-    and takes `token E.γl` back. It can leave the share arm because it holds the whole share for `Close`.
-  - One `E.γl` serves for the server's life, and `kvBk` keeps 13.6's form (`mvccBackend E.γ ½ B (E.Pk B) ∗
-    token E.γl`).
-- **Joining the halves** (the apply thread's whole-share windows: `Restore` at `server.go:1106`, `Close` at
-  `:955`).
+- **F1, as built (13.12.1 G2: superseded the retire token).** One lend token per backend: `AEnv.onBe` (and
+  `snapE`) take the new backend's `γl`, allocated fresh (`token_alloc`) right after `Restore`. The old backend's share
+  invariant stays in its lent arm for good (`Restore` lends it; its law there is (2b)'s retired case). `kvBk` keeps
+  13.6's form (`mvccBackend E.γ ½ B (E.Pk B) ∗ token E.γl`). Where the invariant lives (G1): allocated where `kvBk` is
+  built (`srvShare_alloc`: `NewServer`/`NewServerR` after `mvcc.New`; `srvSnapApplied_of_walk` after `Restore`), kept
+  in `srvBeOwn` beside the current backend until the row is published (then into `srvRow`, not built yet).
+- **Joining the halves, as built** (the apply thread's whole-share windows: `Restore` at `server.go:1106`, the
+  merged snapshot's freeze, which `mvccImage_snapshot.law` takes at the whole share, and the stop's `Cleanup`).
   - The apply thread's half is at `E.Pk B`, and the invariant's at some `Pk'`.
-  - A proved mvcc law joins them, `mvccBackend_join.law`: `mvccBackend γ q1 B P1 ∗ mvccBackend γ q2 B P2 ∗ £ 1
-    ={E}=∗ mvccBackend γ (q1+q2) B P1`, by `hookP`'s agreement (as `storeTxnWrite.End`'s `hookP_agree_lc2`).
-  - The windows are program code, so a credit is at hand.
-  - It is a new (untrusted) mvcc API law, ledgered with (2b).
+  - A proved mvcc law joins them, `mvccBackend_join.law : mvccBackend γ q1 B P1 ∗ ▷ mvccBackend γ q2 B P2 ⊢
+    ◇ mvccBackend γ (q1+q2) B P1`: the second share's `Pk`-dependent parts are persistent facts the first carries, and
+    its token and fragment are timeless, so no `hookP` agreement and no credit are needed (`srvShare_lend`).
+  - The freeze gives the half back (`srvShare_return`), finding the invariant lent by `mvccBackend_excl.law :
+    mvccBackend γ 1 B P ∗ ▷ mvccBackend γ q B' P' ⊢ ◇ False`.
+  - Both are new (untrusted, proved) mvcc API laws (`SnapLaws.lean`, `ApiResults.lean`), ledgered with B3.
 - **T10's row.** `Rw` can stay at `TRow.triv` for good. `ixLinkAt`'s published arm may also carry `srvImgRowM on
   γr` at `(eff, p)` (timeless), the row T10 step 3 (A) stopped on.
 
@@ -5896,8 +5899,46 @@ premise changes; every caller is still at `TLink.triv`.
 - **A Lean pitfall met:** an auto-param default `by exact lkMoveK_triv γ` resolves `γ` in the caller's context (in
   `NewServer` a `SrvRaft`), so the defaults are written `lkMoveK_triv _`, `lkStep_triv _ _ _ _`.
 
+**13.12.2 B3 applied, WIP (2026-12-06, branch `imgrow7-wip/2026-12-06`, on `imgrow7/2026-12-06` `4304ddaf7e`).
+START HERE.** Coordinator-E approved B3 with G1/G2 (conditional on a later fresh review, not yet run). Not green yet.
+- **Built (texts):** `kvBk E := ∃ B, mvccBackend E.γ ½ B (E.Pk B) ∗ token E.γl ∗ hookIs B E.f ∗ E.BkTie B`, new field
+  `AEnv.γl : GName := 0` (`apply/Chain.lean`; ledger 2026-12-06 "B3"). The apply package's internal defs (`mPre`,
+  `mPreAt`, `mPreW`, `mPreV`, `kvOwnPre`, `kvRest`) carry the same `½ ∗ token E.γl`; their proofs pass `(1 : Qp).half`
+  to mvcc (any share).
+- **G1:** `shareN`, `srvShare γm bk γl := (∃ Pk', mvccBackend γm ½ (etcdStorage bk) Pk') ∨ token γl` and `srvBeOwn` gains
+  `inv shareN (srvShare E.γ d E.γl)` (`InvApplier.lean`); `srvShare_alloc` (whole share → half + invariant),
+  `srvShare_lend` (half + token + invariant → whole), `srvShare_return` (whole → half + token), `srvBeOwn_share`.
+  Allocated in `NewServer.lean` and `NewServerR.lean` right after `mvcc.New` (proof bodies only: the
+  `clear hNew hsv` line, `γlk` from `token_alloc`; `γl := γlk` in the literal environments; the `kvBk`/`srvBeOwn`
+  builds; the error path's `stop_census_open` at `½`). No spec statement there changed, and `env₀` is unchanged (merge
+  points with A2 and `one-spec-m0`: only these proof-body lines).
+- **G2:** `AEnv.onBe … (γl)` and `snapE … (γL)` take the new backend's lend token; `beSucc` quantifies it.
+  `srvSnapApplied_of_walk` (`SnapApplyPost.lean`) allocates `γL` and the new invariant after `Restore`; the snap lemmas
+  take `{γL}`. The retired arm and `γx` are gone.
+- **The windows:** `Restore` (`SnapApplyWalk.lean`, lend for good), the merged-snapshot freeze (`SnapSendBranch.lean`,
+  lend then return: `mvccImage_snapshot.law` takes the whole share, so the freeze is a window too, which 13.12.1 had
+  missed) and the stop (`StopShutdown.lean`, lend for good). New proved mvcc laws `mvccBackend_join.law` (with `▷` on the
+  second share, `◇` result: no credits) and `mvccBackend_excl.law`, passed to `applySnapshot`, `applyAll`, `run`
+  (`etc/link-lean-first-server.txt`, `Link.lean` regenerated).
+- **Where the other ½ is:** boot: `inv shareN` beside the backend in `srvBeOwn` (allocated after `mvcc.New`); before
+  publication: same; after publication: not built (the row `Ir` is still `fun _ => True`; `srvRow` not built);
+  across `applySnapshot`: the old backend's invariant is lent (holds `token E.γl`) for good at `Restore`, the new
+  backend's is allocated after `Restore` at a fresh `γL`, half in it, and goes into the new `srvBeOwn`.
+- **State:** VM build of `etcdserver.Link` (before the two fixes below): the mvcc laws, `InvApplier`, `Chain` and the
+  apply package's modules it reached built; first errors: `SnapApply.lean:147` (`srv_be_swap`'s `srvBeOwn` pattern lacked
+  the new conjunct) and `SnapSendBranch.lean:756` (a script slip passed `hj hx` to `snapImageG`). Both fixed in this
+  commit, **not rebuilt**. Modules downstream of those were not reached: expect more errors in `SnapApplyKV`,
+  `SnapApplyPost`, `SnapApplyWalk`, `StopShutdown`, `NewServer`, `NewServerR`, `EtcdServer__applySnapshot/applyAll/run`,
+  the apply method proofs (`applierV3backend__*`, `AuthStepsX`, ...).
+- **Remaining steps:** (1) `vmlake build Proof.go_etcd_io.etcd.server.v3.etcdserver.Link`, fix errors; (2) full VM
+  build, `etc/tcb-report.py --check`, `etc/axiom-tok-check.py --check`, tier/bounds; (3) the reach scan (scratch
+  collection: `roots .`, `axioms ^$`, `nomention` of `apply.kvBk`, `apply.AEnv`, `apply.AEnv.onBe`, `srvShare`,
+  `shareN`, `srvBeOwn`, `snapE`, `mvcc.api.mvccBackend_join.law`, `mvcc.api.mvccBackend_excl.law`, `apply.mPre*`,
+  `apply.kvOwnPre`, `apply.kvRest`); (4) push to `imgrow7/2026-12-06`; (5) then the row's other ½ (`srvRow`).
+- **TopLevel grep:** no `Spec/**/TopLevelRobustness.lean` or `TopLevelDefs.lean` mentions `AEnv`.
+
 **13.12.1 Update (2026-12-06, branch `imgrow7/2026-12-06` off `206f35de04`, imgrow6 with `lean` `deab4ab773`).
-START HERE.**
+(superseded as START HERE by 13.12.2.)**
 - **Q3, option (a), built** (coordinator-E's approval; 13.5's text updated). `skip_doneR` takes a caller resource
   `(R := True)` with `hL : lkStep γ Lk R s {s with p := i}` and the premise `R -∗` (as `writes_doneR`; its one caller
   `skip_done` passes `True`). New `lkStep_srvLink_skipId` (`SrvLink.lean`, over `lkStep_srvLink_relink`): with `R`
