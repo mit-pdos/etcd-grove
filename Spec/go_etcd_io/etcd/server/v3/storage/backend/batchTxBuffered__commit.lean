@@ -50,10 +50,9 @@ abbrev backend.batchTxBuffered.commit.spec : Prop :=
        else iprop(∃ (st' : BSess) (db : Loc), sync.ownMutex (muOf t) ∗ batchPhys γ b t db st' ∗
          batchGhostAt γ P st' true ∗
          ⌜freeOk P st' ∧ vData P (st'.C, st'.R) = sData P st.S ∧ st'.pend = W64 0 ∧
-           rbData P st'.S = rbData P st.S⌝ ∗
-         (if win then bView γ 1 L' else iprop(True)))) ∗
-      (if stop then (if win then iprop(bView γ 1 L' -∗ W ∗ Qw) else W) else iprop(cntLb γ (n + 1) ∗
-        (if win then iprop(bView γ 1 L' -∗ W ∗ Qw) else W))) }}
+           rbData P st'.S = rbData P st.S⌝)) ∗
+      (if stop then (if win then iprop(W ∗ Qw) else W) else iprop(cntLb γ (n + 1) ∗
+        (if win then iprop(W ∗ Qw) else W))) }}
 
 end spec
 
