@@ -31,6 +31,8 @@ module
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BuildAlloc
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.KVLemmas
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.KVStoreApi
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.snap.DirFresh
+public import Proof.go_etcd_io.raft.v3.NodeStartAt
 
 @[expose] public section
 
@@ -455,11 +457,12 @@ theorem srvClusterBoot_alloc (ps : List w64) (ctxs : List (List w8)) (boot : Lis
         ([∗list] id ∈ ps, ((idPfxOf (W16 (uint.Z id)), 0) ↪[cnt] ((([] : List w64), (none : Option Loc)) : IdKeyEntry) ∗
           idKeyFactAt fs (idPfxOf (W16 (uint.Z id)), 0) (xs (idPfxOf (W16 (uint.Z id)))) ∗
           -- (2026-11-01, durability layer 4) with its durable state at `RaftState.init` and its
-          -- vacant id (`cluster_alloc`'s, `StartNode`'s premises)
-          (nodeBoot γ.cl srvClusterN ps ctxs id ∗ raftState γ.cl id RaftState.init ∗
-            nodeVacant γ.cl id) ∗
-          -- (2026-10-26, D22 J2) and its snapshot directory, empty (`SrvRaft.snapLoc`)
-          ∃ γd : GName, ⌜γ.snapLoc id = some γd⌝ ∗ ghostMapAuth γd 1 (∅ : GMap w64 Unit))) ∗
+          -- vacant id (`cluster_alloc`'s, `StartNode`'s premises); (one-spec M1, 2026-12-06) as raft's
+          -- sealed start state `raft.nodeStartAt … (.boot ctxs)`
+          raft.nodeStartAt γ.cl srvClusterN ps id (.boot ctxs) ∗
+          -- (2026-10-26, D22 J2) and its snapshot directory, empty (`SrvRaft.snapLoc`); (one-spec M1)
+          -- as snap's sealed `snap.dirFresh`
+          snap.dirFresh (γ.snapLoc id))) ∗
         -- (linkv-txn stage B1, 2026-10-20) each member's entry of the registries' map
         ([∗list] id ∈ ps, idWaitTokAt wn (idPfxOf (W16 (uint.Z id)), 0)) ∗
         -- (etcd-dist D7) each member's prefix's facts' invariant (one process: here)
@@ -483,9 +486,36 @@ theorem srvClusterBoot_alloc (ps : List w64) (ctxs : List (List w8)) (boot : Lis
   iapply BigSepL.bigSepL_impl $$ Hms
   imodintro
   iintro %k %id %_ ⟨Hp, Hkf, ⟨Hnb, Hrs⟩, Hsd⟩
-  iframe Hp Hkf Hrs Hsd
-  iapply (nodeBoot_of_G γ.cl srvClusterN ps ctxs id (LogEntry.toEntries boot 0))
-  iframe Hnb Hmarsh
+  iframe Hp Hkf
+  isplitl [Hnb Hrs]
+  · iapply (raft.nodeStartAt_boot_iff γ.cl srvClusterN ps id ctxs).2
+    iframe Hrs
+    iapply (nodeBoot_of_G γ.cl srvClusterN ps ctxs id (LogEntry.toEntries boot 0))
+    iframe Hnb Hmarsh
+  · icases Hsd with ⟨%γd, %hd, Hd⟩
+    iapply (snap.dirFresh_intro (γ.snapLoc id) γd hd)
+    iexact Hd
+
+/-- (one-spec M1, 2026-12-06) **A member's row of `srvClusterBoot_alloc`, unbundled** to today's pieces (raft's
+`nodeBoot`, `raftState`, `nodeVacant`; the snapshot directory's name and empty map), for the users that still take
+them (until M4). -/
+theorem srvBootRow_unbundle (γ : SrvRaft) (cnt fs : GName) (ps : List w64) (ctxs : List (List w8)) (id : w64)
+    (x : GName) :
+    (idPfxOf (W16 (uint.Z id)), 0) ↪[cnt] ((([] : List w64), (none : Option Loc)) : IdKeyEntry) ∗
+      idKeyFactAt (GF := GF) fs (idPfxOf (W16 (uint.Z id)), 0) x ∗
+      raft.nodeStartAt γ.cl srvClusterN ps id (.boot ctxs) ∗ snap.dirFresh (γ.snapLoc id) ⊢
+    (idPfxOf (W16 (uint.Z id)), 0) ↪[cnt] ((([] : List w64), (none : Option Loc)) : IdKeyEntry) ∗
+      idKeyFactAt fs (idPfxOf (W16 (uint.Z id)), 0) x ∗
+      (nodeBoot γ.cl srvClusterN ps ctxs id ∗ raftState γ.cl id RaftState.init ∗ nodeVacant γ.cl id) ∗
+      ∃ γd : GName, ⌜γ.snapLoc id = some γd⌝ ∗ ghostMapAuth γd 1 (∅ : GMap w64 Unit) := by
+  letI := srvAnyStor (GF := GF)
+  iintro ⟨Hp, Hkf, Hn, Hd⟩
+  iframe Hp Hkf
+  isplitl [Hn]
+  · iapply (raft.nodeStartAt_boot_iff γ.cl srvClusterN ps id ctxs).1
+    iexact Hn
+  · iapply (snap.dirFresh_elim (γ.snapLoc id))
+    iexact Hd
 
 /-- **A member's names and share** (D21e (A), stage M4; see the file header): for the member
 `id` of a cluster allocated by `srvClusterBoot_alloc` (its KV names `γk`, its claims' names), the

@@ -284,18 +284,21 @@ private theorem alloc3Http (hne : mvcc.api.names_nonempty.law) (id₁ id₂ id�
   ihave Hms' := (BigSepL.bigSepL_perm hperm).1 $$ Hms
   ihave Hwns' := (BigSepL.bigSepL_perm hperm).1 $$ Hwns
   icases Hms' with ⟨Hm₁, Hm₂, Hm₃, -⟩
+  ihave Hu₁ := srvBootRow_unbundle γ cnt fs ps ctxs id₁ _ $$ Hm₁
+  ihave Hu₂ := srvBootRow_unbundle γ cnt fs ps ctxs id₂ _ $$ Hm₂
+  ihave Hu₃ := srvBootRow_unbundle γ cnt fs ps ctxs id₃ _ $$ Hm₃
   icases Hwns' with ⟨Hw₁, Hw₂, Hw₃, -⟩
   imod (memberBoot_of γ ps ctxs reg₁ issued cnt wn fs gen γk Φs id₁ γm idx₁ cok₁ rev₁
       (xs (idPfxOf (W16 (uint.Z id₁)))) Hx₁ hiss hwn hfs hgen hc0 hch hlog
-      hvs cmp hkc lm hrun hklg (hmem id₁ (by simp)) hpo HΦ₁ HnoSnap) $$ Hsrl Hcl H0 Hpm Hrc Hkv Hm₁ Hw₁ Hreg₁ Hidx₁ Hcok₁ Hrev₁ Hpi₁
+      hvs cmp hkc lm hrun hklg (hmem id₁ (by simp)) hpo HΦ₁ HnoSnap) $$ Hsrl Hcl H0 Hpm Hrc Hkv Hu₁ Hw₁ Hreg₁ Hidx₁ Hcok₁ Hrev₁ Hpi₁
     with ⟨%ρ₁, %Hρ₁, Hb₁⟩
   imod (memberBoot_of γ ps ctxs reg₂ issued cnt wn fs gen γk Φs id₂ γm idx₂ cok₂ rev₂
       (xs (idPfxOf (W16 (uint.Z id₂)))) Hx₂ hiss hwn hfs hgen hc0 hch hlog
-      hvs cmp hkc lm hrun hklg (hmem id₂ (by simp)) hpo HΦ₂ HnoSnap) $$ Hsrl Hcl H0 Hpm Hrc Hkv Hm₂ Hw₂ Hreg₂ Hidx₂ Hcok₂ Hrev₂ Hpi₂
+      hvs cmp hkc lm hrun hklg (hmem id₂ (by simp)) hpo HΦ₂ HnoSnap) $$ Hsrl Hcl H0 Hpm Hrc Hkv Hu₂ Hw₂ Hreg₂ Hidx₂ Hcok₂ Hrev₂ Hpi₂
     with ⟨%ρ₂, %Hρ₂, Hb₂⟩
   imod (memberBoot_of γ ps ctxs reg₃ issued cnt wn fs gen γk Φs id₃ γm idx₃ cok₃ rev₃
       (xs (idPfxOf (W16 (uint.Z id₃)))) Hx₃ hiss hwn hfs hgen hc0 hch hlog
-      hvs cmp hkc lm hrun hklg (hmem id₃ (by simp)) hpo HΦ₃ HnoSnap) $$ Hsrl Hcl H0 Hpm Hrc Hkv Hm₃ Hw₃ Hreg₃ Hidx₃ Hcok₃ Hrev₃ Hpi₃
+      hvs cmp hkc lm hrun hklg (hmem id₃ (by simp)) hpo HΦ₃ HnoSnap) $$ Hsrl Hcl H0 Hpm Hrc Hkv Hu₃ Hw₃ Hreg₃ Hidx₃ Hcok₃ Hrev₃ Hpi₃
     with ⟨%ρ₃, %Hρ₃, Hb₃⟩
   -- the raft network (rafthttp stage 6d; until then a slot per member): each peer address
   -- reserved for the raft protocol, so every member's transport may post to the others'

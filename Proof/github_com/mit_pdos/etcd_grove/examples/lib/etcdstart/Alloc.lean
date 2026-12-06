@@ -76,7 +76,8 @@ theorem alloc1 (hne : mvcc.api.names_nonempty.law) (id : w64) (ctxs : List (List
   obtain ⟨hvs, hrule, hboot, hreg, hc0, hch, hlog, hiss, -, hwn, hfs, hgen, hkc, hkr, hklg, hgp, hgps⟩ := Hγ
   icases BigSepL.bigSepL_cons.1 $$ Hpis with ⟨#Hpi, -⟩
   have HnoSnap : ¬ clusterNoSnap γ.cl := fun h => Bool.false_ne_true (HnoSnap.1 h)
-  icases BigSepL.bigSepL_cons.1 $$ Hms with ⟨⟨Hp, #Hkf, Hnb, Hsd⟩, -⟩
+  icases BigSepL.bigSepL_cons.1 $$ Hms with ⟨Hm, -⟩
+  icases srvBootRow_unbundle γ cnt fs [id] ctxs id _ $$ Hm with ⟨Hp, #Hkf, Hnb, Hsd⟩
   icases BigSepL.bigSepL_cons.1 $$ Hwns with ⟨Hwn, -⟩
   -- (lease-mono3 step 2) one member: the grant prefixes its own
   imod (srvMemberBoot_alloc (GF := GF) γ cnt γk id cok
