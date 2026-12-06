@@ -82,7 +82,7 @@ theorem rafthttp.Transport.SendSnapshot.wp_proof
   icases Hri with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
     -, -, -, -, -, -, ⟨%enf, #Henf⟩, -⟩
   iunfold netSnapBundle at Hb
-  icases Hb with ⟨%st, %sn, %D, #Hml, #Hsw, #HP, HO, %Hst', Hrs, #Himg⟩
+  icases Hb with ⟨%st, %sn, %D, %Tb, #Hml, #Hsw, #HP, HO, %Hst', #HTb, Hrs, #Himg⟩
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
   wp_apply wp_with_defer as %defer defer
@@ -117,7 +117,7 @@ theorem rafthttp.Transport.SendSnapshot.wp_proof
     · iframe #
       rw [show (netRh γn).γn = γn from rfl]
       iunfold snapBundleTo
-      iexists st, sn, D
+      iexists st, sn, D, Tb
       iframe; iframe #
       ipureintro; exact ⟨Hst'.1, Hst'.2.1, Hst'.2.2, rfl⟩
     unlock_ret

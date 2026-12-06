@@ -246,7 +246,7 @@ theorem EtcdServer.createMergedSnapshotMessage.wp_proof
   (try wp_auto)
   -- `newSnapshotReaderCloser(lg, dbsnap)`, with half of the snapshot (its `Size` read after)
   icases (backend.snapOpenQ_half sp D γd 1).1 $$ Hsn with ⟨Hsn1, Hsn2⟩
-  wp_apply hNSR lg sp D γd $$ [Hsn1] as %rc ⟨Htok, Hrc⟩
+  wp_apply hNSR lg sp D γd $$ [Hsn1] as %rc ⟨Htok, %Tb, #HTb, Hrc⟩
   · iframe #; iframe Hsn1
   (try wp_auto)
   ihave #Pproto : isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.proto $$ []
@@ -347,7 +347,10 @@ theorem EtcdServer.createMergedSnapshotMessage.wp_proof
   simp only [mergedSt]
   iframe Hlr HRS' Hbef Htok
   iexists rc, D, c
-  iframe Hm HszC Hrs HQ
+  ihave Hrs' : (∃ T : Nat, ⧖ T ∗
+      backend.readerStreams rc (fun bs => backend.boltImage bs D ∧ backend.boltImageLe bs T)) $$ [Hrs]
+  · iexists Tb; iframe HTb Hrs
+  iframe Hm HszC Hrs' HQ
   isplitl
   · iunfold mergedMsg
     iframe Hmi

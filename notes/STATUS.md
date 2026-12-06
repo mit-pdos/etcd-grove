@@ -26,7 +26,7 @@ that moved, so a reference `notes/STATUS.md, "..."` to one of them resolves ther
 record is `notes/decisions.md`; the Rocq development's notes are on branch `main`
 (`git show main:notes/STATUS.md`).
 
-## Soundness bug: `snap.Snapshotter.SaveDBFrom` mints a time receipt for any stream (found 2026-12-06, #88 B10's review; open, fix owned by the #88 lead)
+## Soundness bug: `snap.Snapshotter.SaveDBFrom` mints a time receipt for any stream (found 2026-12-06, #88 B10's review; FIXED by narrowing on branch `i88-savedb/2026-12-06`, not landed)
 
 **What is false.** `snap.Snapshotter.SaveDBFrom.wp_proof` restores the snapshot directory's new file as
 `fileHoldsMDurS`, which holds `bbolt.boltImageRcpt` (a persistent `⧖ t`, the image's txid `≤ t`), while its pre has no
@@ -38,9 +38,15 @@ receipt (only the pure `∀ t, Φ (r0 ++ t) → boltImage t D`). A crafted `byte
 - **Exposure:** every theorem using `SaveDBFrom` (collections `server`, `etcd-all-single-process`,
   `k8s-all-single-process`). etcd's own caller (`netSnapBundle`'s `readerStreams`) carries no receipt either.
   Older than B10, which widens the crafted-txid window from `[receiptBound, 2^62)` to `[receiptBound, 2^63)`.
-- **Fix (coordinator-E #88 7453045710):** the receipt in `SaveDBFrom`'s pre, sourced from something proved if possible,
-  else from the snapshot message's network contract (trusted text: its before/after and a review that receipts are global
-  across machines go to coordinator-E first).
+- **Fix (coordinator-E #88 7453045710, the T-form approved 7453319411; ledger 2026-12-06):** `SaveDBFrom.spec` takes a
+  bound `T` (premise `∀ t, Φ (r0 ++ t) → boltImage t D ∧ boltImageLe t T`) and `⧖ T` in its pre; post unchanged; it only
+  narrows. `bbolt.boltImageLe` is new sealed vocabulary (the bound inside `fileRcpt`), `boltImageRcpt_of_le` a proved law.
+  etcd's caller gets `⧖ T` from the sender's read transaction through proved code only (bbolt `boltTxLe`/`boltTx_le`,
+  `Tx.WriteTo`, backend `snapOpenLe`/`snapshot.WriteTo`, `newSnapshotReaderCloser`, `createMergedSnapshotMessage`,
+  `netSnapBundle`, `snapBundleTo`, `SendSnapshot`, `send`, `snapSReq`, `ServeHTTP`); `snapSReq` binds `T` with the
+  stream's `Φ` (never a free-standing `∃ T, ⧖ T`); the globality review's five conditions are in the docstrings of
+  `SaveDBFrom.spec` and `snapSReq` (`notes/axiom-review/savedbfrom-rcpt.md`, "Fix"). Same axioms (no tcb baseline
+  change). Before landing: a fresh non-author review of the narrowed axiom (coordinator-E's condition).
 
 ## mvcc's image at a commit: `mvccImage_commit.law` and companions (2026-12-05, branch `mvcc-imgcommit/2026-12-05`)
 

@@ -30,6 +30,31 @@ so the ghost step "nothing at a kept file" would have been false. The fork's `2e
 (`os.Link`, which never replaces a file) and treats `ErrExist` as the kept file, then removes the
 temporary file: exactly one save of an index puts its file in place, and the ghost steps above are
 those of the code.
+
+(#88, 2026-12-06, coordinator-E 7453319411; `notes/specs-only/ledger.md`, the entry of 2026-12-06)
+**The saved file's receipt is the caller's.** The file the ghost step puts in the directory
+(`fileHoldsMDurS`) carries the time receipt of its image's txid (`bbolt.boltImageRcpt`). The stream is
+any reader's and `SaveDBFrom` parses nothing, so the receipt cannot come from the bytes: the caller
+gives a bound `T` of the txid of every complete image (`backend.boltImageLe t T`, beside `boltImage t D`
+in the premise) and `⧖ T`. For etcd it is the sender's read transaction's receipt, carried by the
+snapshot request (`snapSReq`). Until then the axiom minted it for any stream, false of Go
+(`notes/axiom-review/savedbfrom-rcpt.md`, `examples/axiomcx/savedbrcpt`: a reader of a crafted image of
+txid `2^61` under `ReceiptBoundLe GF (2^60)`). The change only narrows: the spec before implies this one.
+A receipt carried from another machine is sound under the conditions of the non-author review of
+receipts' globality (also in `snapSReq`'s docstring):
+1. **One distributed adequacy**: every machine of the theorem is proved under one `GooseGlobalGS`
+   (`goose_dist_*`/`dist_soundness`, or one process), so `⧖` is the one counter of the steps of all
+   machines and `receiptBound GF` one number; per-machine adequacy results composed would make a
+   transferred `⧖` meaningless.
+2. **Only counted steps mint `⧖`**: this axiom only consumes `⧖ T`; no axiom produces `⧖ T` or
+   `boltImageRcpt` from data or on receipt of a message.
+3. **`T` is tied to the bytes by the sender** (the one that matters most): `T` is bound together with
+   the stream's `Φ` (this premise; `snapSReq`'s clause), never a free-standing `∃ T, ⧖ T` with the
+   txid relation supplied elsewhere.
+4. **Kept persistently**: the saved file's receipt is `fileRcpt`'s "txid ≤ c with `⧖ c`"; `⧖` is
+   never converted to `⧗`.
+5. **A lower bound only**: `⧖ T` says the run's step count reached `T`, not a bound on the receiver's
+   own steps or on the time since its restart.
 -/
 module
 
@@ -56,10 +81,10 @@ variable [sem : go.Semantics]
 abbrev snap.Snapshotter.SaveDBFrom.spec : Prop :=
   ∀ (ss : Loc) (sd : GoString) (rd : GoInterface) (Src : List w8 → IProp GF) (Pre Φ : List w8 → Prop)
     (e : GoInterface) (r0 : List w8) (id : w64) (D : backend.Data) (γd : GName)
-    (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF),
-  (∀ t, Φ (r0 ++ t) → backend.boltImage t D) →
+    (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF) (T : Nat),
+  (∀ t, Φ (r0 ++ t) → backend.boltImage t D ∧ backend.boltImageLe t T) →
   {{ isSnapshotter (GF := GF) ss sd ∗ snapDirInvH sd γd img Rm ∗
-      http.streamReaderOk rd Src Pre Φ e ∗ http.ioEOF e ∗ Src r0 ∗ □ img id D }}
+      http.streamReaderOk rd Src Pre Φ e ∗ http.ioEOF e ∗ Src r0 ∗ □ img id D ∗ ⧖ T }}
     (App (App (Val (ss @!! go.GoType.PointerType
         _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Snapshotter.ty @!!
         go!"SaveDBFrom")) (Val #rd)) (Val #id))

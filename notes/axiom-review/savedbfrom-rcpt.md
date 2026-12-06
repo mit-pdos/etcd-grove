@@ -88,3 +88,31 @@ the bytes it writes (`boltImageRcpt`'s docstring). To check before adopting: whe
 shared across the machines of a distributed run (the sender's `⧖ t` valid at the receiver); if not, the
 receiver needs another way to bound a received snapshot's txid (e.g. `snapFileAt` without the receipt and
 the snapshot backend's `Open` taking a weaker bound), which is a statement change for the owner.
+
+## Fix (2026-12-06, branch `i88-savedb/2026-12-06`; approved by coordinator-E, #88 7453319411)
+
+Design: `/shared/tmp/zeldovich-coordinator/issue88/savedb/FIX.md` (option (B): nothing on the receive path bounds the
+image's txid, so the receipt travels with the snapshot request); globality review
+`/shared/tmp/zeldovich-coordinator/issue88/savedb/review-rcpt-global.md` (sound under five conditions, now in the
+docstrings of `SaveDBFrom.spec` and `snapSReq`). Ledger entry 2026-12-06 in `notes/specs-only/ledger.md`.
+
+**The trusted text** (`Spec/.../snap/Snapshotter__SaveDBFrom.lean`), the "T-form": one more binder `T : Nat`; the
+premise `∀ t, Φ (r0 ++ t) → backend.boltImage t D` becomes `∀ t, Φ (r0 ++ t) → backend.boltImage t D ∧
+backend.boltImageLe t T`; the pre gains `⧖ T`; the post is unchanged. It only narrows (the old spec implies the new:
+stronger premise, stronger pre). `boltImageLe bs T` (`∀ C, fileImage bs C → C.metaOk → C.txid ≤ T`) is new sealed
+vocabulary in bbolt's API, the bound `fileRcpt` already contains; `boltImageRcpt_of_le : ⧖ T ⊢ boltImageRcpt bs` (given
+`boltImageLe bs T`) is a proved theorem in bbolt, not an axiom. So the axiom now passes on a receipt its caller has:
+the saved bytes `t` satisfy `Φ (r0 ++ t)`, hence `boltImageLe t T`, and `⧖ T` with it is `boltImageRcpt t`.
+
+**The counterexample dies**: `bytes.NewReader(X)` with `X`'s txid `2^61` needs `⧖ T` with `T ≥ 2^61`, which
+`preceipt_lt` and `ReceiptBoundLe GF (2^60)` refute. `examples/axiomcx/savedbrcpt` is kept as regression evidence
+(`go test` passes: it panics as before, which the new spec no longer contradicts).
+
+**etcd's caller** gets `⧖ T` through proved code, `T` tied to the stream's own predicate all the way: bbolt
+`boltTxLe tx γ T` (persistent: the reader's registration and view, `v.txid ≤ T`) and `boltTx_le` (a read transaction
+names `T` = its txid with `⧖ T`, from `rdxC`), `Tx.WriteTo` (pre `boltTxLe`, success `boltImageLe bs T`), backend
+`snapOpenLe`/`snapOpenQ_le` and `snapshot.WriteTo`, `newSnapshotReaderCloser` (`∃ T, ⧖ T ∗` the pipe's reader at
+`fun bs => boltImage bs D ∧ boltImageLe bs T`), `createMergedSnapshotMessage` (`spec`, `specCaughtUp`),
+`srvMerged_bundle`, `netSnapBundle`, `snapBundleTo`, `Transport.SendSnapshot`, `snapshotSender.send`, `snapSReq` (the
+raft protocol's streamed-request contract: `T` in the same existential as `Φ`'s clause, with `⧖ T`), and the receiver
+`snapshotHandler.ServeHTTP`, which passes `T` and `⧖ T` to `SaveDBFrom`.

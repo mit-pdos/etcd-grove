@@ -398,21 +398,22 @@ theorem srvMerged_bundle (γ : SrvRaft) (ml : Loc) (rc : GoInterface) (st : MsgS
     letI := srvStor (GF := GF) γ
     msgOwn ml DFrac.discard (mergedSt st c ai at') ∗ msgSzC False ml (mergedSt st c ai at') ∗
       sentMsg γ.cl srvClusterN sid { st with snap := some (memSnapMade ai at' c []) } ∗
-      backend.readerStreams rc (fun bs => backend.boltImage bs D) ∗
+      (∃ T : Nat, ⧖ T ∗
+        backend.readerStreams rc (fun bs => backend.boltImage bs D ∧ backend.boltImageLe bs T)) ∗
       □ (srvNet (GF := GF) γ).img ai D ⊢ |==> netSnapBundle (srvNet γ) ml rc := by
   have hP : (mergedSt st c ai at').msg.Type' ≠ MsgProp := by
     simp only [mergedSt]; rw [hty]; simp [MsgSnap, MsgProp]
   letI := srvStor (GF := GF) γ
   rw [show ({ st with snap := some (memSnapMade ai at' c []) } : MsgSt) = mergedSt st c ai at'
     from rfl]
-  iintro ⟨#Hm, #Hsw, #Hs, Hrs, #Himg⟩
+  iintro ⟨#Hm, #Hsw, #Hs, ⟨%T, #HT, Hrs⟩, #Himg⟩
   ihave %Hsh := sentMsg_shape γ.cl srvClusterN sid _ $$ Hs
   imod msgCredits_intro γ.cl srvClusterN (mergedSt st c ai at')
     hP with HO
   imodintro
   iunfold netSnapBundle
-  iexists mergedSt st c ai at', SnapshotM.mk [] (SnapshotMetadataM.mk c ai at'), D
-  iframe Hm Hsw Hrs Himg
+  iexists mergedSt st c ai at', SnapshotM.mk [] (SnapshotMetadataM.mk c ai at'), D, T
+  iframe Hm Hsw HT Hrs Himg
   isplitr
   · iintro !>
     simp only [srvNet]

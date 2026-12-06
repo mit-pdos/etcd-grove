@@ -28,6 +28,7 @@ public import Spec.go_etcd_io.bbolt.Data
 public import Perennial.Ghost.DGhostVar
 import Proof.go_etcd_io.bbolt.Inv.FileHolds
 import Proof.go_etcd_io.bbolt.Inv.TxSize
+import Proof.go_etcd_io.bbolt.Inv.TxLe
 
 @[expose] public section
 
@@ -144,6 +145,15 @@ transaction's whole (`q = 1`) holds the reader slot `Begin(false)` took for the 
 reads. A write transaction's operations that change it need all of it. -/
 @[no_expose] def boltTx [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (tx : Loc) (γ : BoltName) (q : Qp) (T : TxView) : IProp GF :=
   boltTxDef (bnsOf γ.gs γ.lvl) γ.ns tx q T
+
+/-- **`tx`'s txid is at most `T`** (persistent; #88, the fix of `SaveDBFrom`'s receipt): `tx` is a
+transaction of `γ` whose view's txid (the txid of the committed state it began on) is at most `T`.
+A read transaction gives one with its receipt `⧖ T` (`boltTx_le`), and `Tx.WriteTo` turns it into a
+bound of the bytes it writes (`boltImageLe`): so a client fixes the bound of a stream of the bytes
+before they are written (the snapshot's pipe, whose reader's contract is fixed when the pipe is
+made). -/
+@[no_expose] def boltTxLe [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (tx : Loc) (γ : BoltName) (T : Nat) : IProp GF :=
+  boltTxLeDef (bnsOf γ.gs γ.lvl) tx T
 
 -- Round 6: `txSnap` (and `boltTx_snap`, `txSnap_agree`) dropped (review 5, finding 5): with no
 -- name it needs a registry keyed by `tx`, which D19 rejected, and no caller needs it (the backend
@@ -318,6 +328,14 @@ each a counted step of the program, so it is below the bound on the program's st
 @[no_expose] def boltImageRcpt [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (bs : List w8) : IProp GF :=
   fileRcpt bs
 
+/-- **The txid of the committed state the bytes `bs` are an image of is at most `T`** (pure; #88,
+the fix of `SaveDBFrom`'s receipt): `boltImageRcpt`'s bound without its receipt (`fileRcpt` is
+`… ∨ ∃ t, ⧖ t ∗ ⌜boltImageLe bs t⌝`). What a reader of a stream of `Tx.WriteTo`'s bytes knows of them
+before they are written (`boltTxLe`); with `⧖ T` it is their receipt (`boltImageRcpt_of_le`). Sealed:
+a client relates it only through `Tx.WriteTo`'s post and that law. -/
+@[no_expose] def boltImageLe (bs : List w8) (T : Nat) : Prop :=
+  ∀ C, fileImage bs C → C.metaOk → C.txid ≤ T
+
 /-! ## Laws -/
 
 @[instance] theorem isBolt_persistent (db : Loc) (γ : BoltName) :
@@ -354,6 +372,35 @@ theorem boltCloser_excl (γ : BoltName) :
 @[instance] theorem boltImageRcpt_persistent (bs : List w8) :
     Persistent (boltImageRcpt (GF := GF) bs) := by
   unfold boltImageRcpt; infer_instance
+
+/-- **A receipt of a bound of the bytes' txid is their receipt** (#88): `⧖ T` with `boltImageLe bs T`
+is `boltImageRcpt bs` (`fileRcpt`'s right case). Proved: no new trust. -/
+theorem boltImageRcpt_of_le (bs : List w8) (T : Nat) (h : boltImageLe bs T) :
+    ⧖ T ⊢ boltImageRcpt (GF := GF) bs := by
+  unfold boltImageRcpt fileRcpt
+  iintro #H
+  iright
+  iexists T
+  iframe H
+  ipureintro
+  exact h
+
+/-- A bound of the bytes' txid bounds it by any larger number. -/
+theorem boltImageLe_mono {bs : List w8} {T T' : Nat} (h : boltImageLe bs T) (hT : T ≤ T') :
+    boltImageLe bs T' :=
+  fun C hi hm => Nat.le_trans (h C hi hm) hT
+
+@[instance] theorem boltTxLe_persistent (tx : Loc) (γ : BoltName) (T : Nat) :
+    Persistent (boltTxLe (GF := GF) tx γ T) := by
+  unfold boltTxLe; infer_instance
+
+/-- **A read transaction names a bound of its txid, with its receipt** (#88): the txid of the
+committed state it began on, whose receipt bbolt's invariant keeps (every commit is a counted step).
+The transaction is kept. -/
+theorem boltTx_le (tx : Loc) (γ : BoltName) (q : Qp) (D : Data) :
+    boltTx (GF := GF) tx γ q (TxView.ro D) ⊢
+      boltTx tx γ q (TxView.ro D) ∗ ∃ T : Nat, ⧖ T ∗ boltTxLe tx γ T := by
+  unfold boltTx boltTxLe; exact boltTxDef_le _ _ _ _ _
 @[instance] theorem boltState_timeless (γ : BoltName) (q : Qp) (D : Data) :
     Timeless (boltState (GF := GF) γ q D) := by
   unfold boltState; infer_instance

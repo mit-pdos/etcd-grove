@@ -61,13 +61,14 @@ instance snapSenderOk_persistent (Rh : RaftHttp GF) (pid : w64) (s : Loc) :
 raft message `ml`, a `MsgSnap` of a snapshot `sn` to `pid`, read-only for good, with its bundle,
 and the right to read the merged message's reader `rc`, whose complete streams are bbolt images
 of some `D` with the payload's certificate at the snapshot's index. What `send` takes.
-(raft-entsize [r3c]) Frozen at a content below `2^47` bytes (`msgSzC False`, `netSnapBundle`'s). -/
+(raft-entsize [r3c]) Frozen at a content below `2^47` bytes (`msgSzC False`, `netSnapBundle`'s).
+(#88) With `netSnapBundle`'s bound `T` of the images' txid, in the reader's contract, and `⧖ T`. -/
 def snapBundleTo (N : NetPayload GF) (pid : w64) (ml : Loc) (rc : GoInterface) : IProp GF :=
-  iprop(∃ (st : MsgSt) (sn : SnapshotM) (D : backend.Data), msgOwn ml DFrac.discard st ∗
+  iprop(∃ (st : MsgSt) (sn : SnapshotM) (D : backend.Data) (T : Nat), msgOwn ml DFrac.discard st ∗
     msgSzC False ml st ∗
     (□ N.P st) ∗ N.O st ∗
     ⌜st.msg.Type' = MsgSnap ∧ st.snap = some sn ∧ st.resps = [] ∧ st.msg.To' = pid⌝ ∗
-    backend.readerStreams rc (fun bs => backend.boltImage bs D) ∗
+    ⧖ T ∗ backend.readerStreams rc (fun bs => backend.boltImage bs D ∧ backend.boltImageLe bs T) ∗
     □ N.img sn.Metadata'.Index' D)
 
 /-- **The snapshot body's prefixes** (D42): comparable with the envelope's frame `msgFrame bs`. -/
