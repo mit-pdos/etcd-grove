@@ -195,7 +195,7 @@ theorem Client.wp_OptimisticPutV :
 
 theorem Client.wp_OptimisticPut [HasExt reflectExt] :
     EtcdGrove.kubernetes.Client.OptimisticPut.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.kubernetes.Client.OptimisticPut.wp_proof Client.wp_OptimisticPutV client.v3.kv.wp_Txn client.v3.txn.wp_If client.v3.txn.wp_Then client.v3.txn.wp_Else etcd_txnlin.txn_Commit_st_law_holds
+  EtcdGrove.kubernetes.Client.OptimisticPut.wp_proof Client.wp_OptimisticPutV client.v3.kv.wp_Txn client.v3.txn.wp_If client.v3.txn.wp_Then client.v3.txn.wp_Else etcd_txnlin.txn_Commit_stW_law_holds
 
 theorem wp_New [HasExt reflectExt] [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions] :
     EtcdGrove.kubernetes.New.spec (GF := GF) (hG := hG) :=
