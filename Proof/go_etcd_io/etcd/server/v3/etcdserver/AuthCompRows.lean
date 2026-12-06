@@ -473,11 +473,11 @@ theorem srvKVInvsM_C (C : AuthC) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames)
     · iintro ⟨#H1, #H2, #H3, #Hs, %Hc, %HNx, %Hlm, #Hw⟩
       iframe H1 H2 H3 Hs
       isplitr
-      · ipureintro; exact ⟨Hc.2.2.1, Hc.2.2.2⟩
+      · ipureintro; exact ⟨Hc.2.1, Hc.2.2⟩
       isplitr
       · ipureintro; exact HNx
       isplitr
-      · ipureintro; exact ⟨Hc.1, Hc.2.1, Hlm⟩
+      · ipureintro; exact ⟨Hc.1, Hlm⟩
       isplitr
       · ipureintro; trivial
       isplitr
@@ -488,11 +488,11 @@ theorem srvKVInvsM_C (C : AuthC) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames)
     · iintro ⟨#H1, #H2, #H3, #Hs, %Hc, %HNx, %Ht, -, -, -, #Hw⟩
       iframe H1 H2 H3 Hs
       isplitr
-      · ipureintro; exact ⟨Ht.1, Ht.2.1, Hc.1, Hc.2⟩
+      · ipureintro; exact ⟨Ht.1, Hc.1, Hc.2⟩
       isplitr
       · ipureintro; exact HNx
       isplitl []
-      · ipureintro; exact Ht.2.2
+      · ipureintro; exact Ht.2
       iexact Hw
   | on γa =>
     dsimp only [AuthC.isOn, srvKVInvsM, srvKVInvsC, srvKVInvsOn, kvInvM, kvCertInvM, kvNameTiesM,
