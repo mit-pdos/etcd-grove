@@ -174,6 +174,78 @@ theorem cmpLogOn_snoc (γk : KVNames) {cmp : Bool} (lm : lease.Mode) (c₀ : w64
 
 end cmpSnoc
 
+/-- **A compaction of the mode-`on` log is in M2's scope** (N3 m3a-ii; any compaction mode `cmp`): the
+other disjuncts of `plainEntryOn` compact nothing. -/
+theorem plainEntryOn_cmpOk {cmp : Bool} {lm : lease.Mode} {m : EntryModel} (h : plainEntryOn cmp lm m)
+    (ht : m.typ = W32 0) (hd : m.data ≠ []) (rq : apply.IRRModel) (hrq : apply.irrDecode m.data = some rq)
+    (hk : apply.dispatchKind rq = .compaction) : compactPropOk rq := by
+  rcases h ht hd rq hrq with ((hp | ⟨-, hg, -⟩ | ⟨-, hr, -⟩) | ⟨ha, -⟩) | ⟨-, hc⟩
+  · exact absurd hk (plainReqL_nonCmp _ rq hp)
+  · rw [hg] at hk; cases hk
+  · rw [hr] at hk; cases hk
+  · exfalso
+    unfold apply.adminKindOk at ha
+    split at ha <;> simp_all
+  · exact hc
+
+/-- **The apply thread's compaction revision after `apply.Apply` on an entry's request, in the mode
+`on`** (N3 m3a-ii; `crevOf_batchStep`'s counterpart): `Apply` of the decoded request `rq` (with
+`v3` the entry above the start's index), if a compaction one in M2's scope (`plainEntryOn_cmpOk`:
+neither skipped nor rejected), moves the revision as the committed log's (`crevOf`). -/
+theorem crevOf_applyStepOn (γk : KVNames) (A : List EntryModel) (m : EntryModel) (rq : apply.IRRModel)
+    (v3 : Bool) (x x' : apply.ApplyKV) (out : apply.ApplyOut)
+    (hok : apply.dispatchKind rq = .compaction → compactPropOk rq)
+    (ht : m.typ = W32 0) (hd : m.data ≠ []) (hdec : apply.irrDecode m.data = some rq)
+    (hv : decide (uint.Z γk.c0 < uint.Z m.index) = v3) (h : apply.applyStep rq v3 x x' out)
+    (hch : x.chain = γk.ch0) (hcr : x.crev = crevOf γk A) : x'.crev = crevOf γk (A ++ [m]) := by
+  rw [crevOf_snoc, ← hcr, ← hch]
+  unfold kvCrevEntry
+  rw [if_pos ht, if_neg hd, hdec, hv]
+  cases out with
+  | dispatched o skip => exact h.2.2.2.2
+  | skipped =>
+    by_cases hk : apply.dispatchKind rq = .compaction
+    · have h1 := (hok hk).2.1; have h2 := h.1; rw [h1] at h2; cases h2
+    · rw [h.2]; exact (apply.dispatchCrev_nonCmp _ _ _ _ hk).symm
+  | rejected =>
+    by_cases hk : apply.dispatchKind rq = .compaction
+    · have h1 := (hok hk).2.2; have h2 := h.1; rw [h1] at h2; cases h2
+    · rw [h.2]; exact (apply.dispatchCrev_nonCmp _ _ _ _ hk).symm
+
+/-- `crevOf_applyStepOn` at `applyEntryNormal`'s step (`entryStep`), above the start's index. -/
+theorem crevOf_entryStepOn (γk : KVNames) (A : List EntryModel) (m : EntryModel) (x x' : apply.ApplyKV)
+    (out : apply.ApplyOut)
+    (hok : m.data ≠ [] → ∀ rq, apply.irrDecode m.data = some rq →
+      apply.dispatchKind rq = .compaction → compactPropOk rq)
+    (ht : m.typ = W32 0) (hv : uint.Z γk.c0 < uint.Z m.index) (h : entryStep m true x x' out)
+    (hch : x.chain = γk.ch0) (hcr : x.crev = crevOf γk A) : x'.crev = crevOf γk (A ++ [m]) := by
+  unfold entryStep at h
+  by_cases hd : m.data = []
+  · rw [if_pos hd] at h
+    rw [h.1, crevOf_snoc, ← hcr, ← hch]
+    unfold kvCrevEntry; rw [if_pos ht, if_pos hd]
+  · rw [if_neg hd] at h
+    obtain ⟨rq, -, hdec, -, hst⟩ := h
+    exact crevOf_applyStepOn γk A m rq true x x' out (hok hd rq hdec) ht hd hdec (decide_eq_true hv) hst hch hcr
+
+/-- A raft entry that is not a normal one (a conf change) leaves the committed log's compaction
+revision. -/
+theorem crevOf_snoc_nonNormal (γk : KVNames) (A : List EntryModel) (m : EntryModel)
+    (ht : m.typ ≠ W32 0) : crevOf γk (A ++ [m]) = crevOf γk A := by
+  rw [crevOf_snoc]; unfold kvCrevEntry; rw [if_neg ht]
+
+/-- A normal entry with no data leaves the committed log's compaction revision. -/
+theorem crevOf_snoc_nodata (γk : KVNames) (A : List EntryModel) (m : EntryModel)
+    (hd : m.data = []) : crevOf γk (A ++ [m]) = crevOf γk A := by
+  rw [crevOf_snoc]; unfold kvCrevEntry; split <;> simp [hd]
+
+/-- `crevOf_entryStepOn` for an entry of the mode-`on` log (`plainEntryOn`, any compaction mode). -/
+theorem crevOf_entryStepOn_plain {cmp : Bool} {lm : lease.Mode} (γk : KVNames) (A : List EntryModel)
+    (m : EntryModel) (x x' : apply.ApplyKV) (out : apply.ApplyOut) (hp : plainEntryOn cmp lm m)
+    (ht : m.typ = W32 0) (hv : uint.Z γk.c0 < uint.Z m.index) (h : entryStep m true x x' out)
+    (hch : x.chain = γk.ch0) (hcr : x.crev = crevOf γk A) : x'.crev = crevOf γk (A ++ [m]) :=
+  crevOf_entryStepOn γk A m x x' out (fun hd rq hrq hk => plainEntryOn_cmpOk hp ht hd rq hrq hk) ht hv h hch hcr
+
 /-- The auth layer does not change an entry's write (`chainLog`): the start's chain with auth on
 writes as the one with auth off. -/
 theorem kvEntry_alarmChain_on (c₀ : w64) (lt : LeaseTable) (log : mvcc.Log) (e : EntryModel) :
@@ -375,10 +447,12 @@ def kvAppliedLOn (γ : ServerRaftNames) (γk : KVNames) (A : List EntryModel)
     ⌜s = kvRaftOfOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) A⌝)
 
 /-- `kvAppliedLOn` of the apply thread's state `x`, its latest auth state `st` and the model's lease
-table `lt` (auth-lease S3a), at the start's chain (`kvApplied`'s). -/
+table `lt` (auth-lease S3a), at the start's chain (`kvApplied`'s); (the no-mode plan's N3 m3a-ii,
+2026-12-06) its compaction revision the committed log's (`crevOf`, as `kvApplied`'s): the snapshot's
+image and the store's permit read it there, not from a cluster that never compacts. -/
 def kvAppliedOn (γ : ServerRaftNames) (γk : KVNames) (A : List EntryModel)
     (x : apply.ApplyKV) (st : auth.AuthState) (lt : LeaseTable) : IProp GF :=
-  iprop(kvAppliedLOn γ γk A (st, x.log, lt) ∗ ⌜x.chain = γk.ch0⌝)
+  iprop(kvAppliedLOn γ γk A (st, x.log, lt) ∗ ⌜x.chain = γk.ch0 ∧ x.crev = crevOf γk A⌝)
 
 /-- The namespace of the server's tie of the auth store's history to the log (H5). -/
 def authTieN : Namespace := nroot .@ "auth_tie"
@@ -525,14 +599,15 @@ theorem kv_applied_step_on (E : apply.AEnv GF) (γr : ReadNames)
     (hlen : (kvEntryOn γr.kv.c0 x.chain (st, x.log, lt) m).2.1.length < 2 ^ 63) :
     ⊢ srvKVInvsOn (GF := GF) E γr -∗ kvAppliedOn γr.raft γr.kv A x st lt -∗
       srvRLogLb γr.raft (A ++ [m]) ={⊤}=∗
-      ⌜plainEntryOn false γr.kv.lm m ∧ entryDetOn γr.kv.c0 (st, x.log, lt) m ∧ x.chain = γr.kv.ch0 ∧
-        x.chain = apply.alarmChain true false false⌝ ∗
+      ⌜plainEntryOn γr.kv.cmp γr.kv.lm m ∧ entryDetOn γr.kv.c0 (st, x.log, lt) m ∧ x.chain = γr.kv.ch0 ∧
+        x.chain = apply.alarmChain true false false ∧ x.crev = crevOf γr.kv A⌝ ∗
       kvAppliedLOn γr.raft γr.kv (A ++ [m]) (kvEntryOn γr.kv.c0 x.chain (st, x.log, lt) m) := by
   iintro #Hinvs Ha #Hlb
   iunfold srvKVInvsOn at Hinvs
-  icases Hinvs with ⟨#HkI, #HcI, #HrI, -, -, -, -, %Hcm, -⟩
+  icases Hinvs with ⟨#HkI, #HcI, #HrI, -⟩
   iunfold kvAppliedOn at Ha
-  icases Ha with ⟨Ha, %Hch⟩
+  icases Ha with ⟨Ha, %Hchc⟩
+  obtain ⟨Hch, Hcr⟩ := Hchc
   imod kv_log_plain_on γr.raft γr.kv (A ++ [m]) $$ HkI HrI Hlb with %Hpc
   obtain ⟨Hpl, Hdet, Hch0⟩ := Hpc
   ihave %Hl : iprop(⌜(st, x.log, lt) = kvRaftOfOn γr.kv.c0 γr.kv.ch0 (srvAuthSt0, γr.kv.log0, []) A⌝) $$ [Ha]
@@ -549,9 +624,7 @@ theorem kv_applied_step_on (E : apply.AEnv GF) (γr : ReadNames)
   imodintro
   iframe Ha
   ipureintro
-  have Hpm := Hpl m (by simp)
-  rw [Hcm.1] at Hpm
-  exact ⟨Hpm, hd, Hch, Hch.trans Hch0⟩
+  exact ⟨Hpl m (by simp), hd, Hch, Hch.trans Hch0, Hcr⟩
 
 /-- **The apply thread's outcome is the model's** (`kv_applied_step_on` with the auth applier's
 outcome, E2s): any outcome `o` the apply thread reaches on `m` (`outcomeOn`) is the next state of
@@ -564,11 +637,11 @@ theorem kv_applied_out_on (E : apply.AEnv GF) (γr : ReadNames)
       outcomeOn γr.kv.c0 x.chain (st, x.log, lt) m o) :
     ⊢ srvKVInvsOn (GF := GF) E γr -∗ kvAppliedOn γr.raft γr.kv A x st lt -∗
       srvRLogLb γr.raft (A ++ [m]) ={⊤}=∗
-      ⌜plainEntryOn false γr.kv.lm m ∧ x.chain = apply.alarmChain true false false⌝ ∗
+      ⌜plainEntryOn γr.kv.cmp γr.kv.lm m ∧ x.chain = apply.alarmChain true false false⌝ ∗
       kvAppliedLOn γr.raft γr.kv (A ++ [m]) o := by
   iintro #Hinvs Ha #Hlb
   imod kv_applied_step_on E γr A m x st lt hlen $$ Hinvs Ha Hlb with ⟨%Hp, Ha⟩
-  obtain ⟨Hpl, hd, -, hch⟩ := Hp
+  obtain ⟨Hpl, hd, -, hch, -⟩ := Hp
   have ho := hout hd
   rw [outcomeOn_eq γr.kv.c0 x.chain (st, x.log, lt) o m hd ho]
   imodintro

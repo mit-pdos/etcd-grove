@@ -819,7 +819,7 @@ theorem snapRecv_kv_jumpOn (E : apply.AEnv GF) (γr : ReadNames) (A A' : List En
     $$ HcI Ha Hlb with Ha
   imodintro
   isplitr
-  · ipureintro; exact Hch
+  · ipureintro; exact Hch.1
   iexact Ha
 
 end lemmas

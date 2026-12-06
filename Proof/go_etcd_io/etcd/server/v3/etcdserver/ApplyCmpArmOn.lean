@@ -153,6 +153,29 @@ theorem applyResultIs_notNoSpace_cmpOn (rq : apply.IRRModel) (x x' : apply.Apply
     iapply apply.result_err_ro
     iexact Hvv
 
+/-- **The compaction's claim from the auth-on KV invariant** (N3 m3a-ii; `kv_entry_claim`'s
+counterpart over `kvInvOn`'s `cmpLogOk`): an entry `m` of the committed log after `A` gets its claim
+(`cmpEntryOk`), at the invariant's compaction mode. The auto-compactor's entries (an empty principal:
+the auth layer checks no permission of a compaction) are covered as any other: the claim is the
+committer's, not the requester's. At `⊤`, as `kv_log_plain_on`. -/
+theorem kv_entry_claim_on (γ : ServerRaftNames) (γk : KVNames)
+    (A : List EntryModel) (m : EntryModel) :
+    ⊢ kvInvOn (GF := GF) γ γk -∗ srvRaftLogInv γ -∗ srvRLogLb γ (A ++ [m]) ={⊤}=∗
+      ⌜cmpEntryOk γk γk.cmp A m⌝ := by
+  iintro #Hinv #Hr #HB
+  iunfold kvInvOn at Hinv
+  iinv Hinv with >Hi Hclose
+  icases Hi with ⟨%L, HL, Hσ, Hh, %Hok, #Hw, HG⟩
+  imod srvRLog_lb γ (⊤ \ ↑kvN) (mask_ndot_ne' nroot "raft_commit" "server_kv" (by decide))
+    L (A ++ [m]) $$ Hr HL HB with ⟨HL, %Hp⟩
+  ihave %HBi := srvRLogLb_idx γ (A ++ [m]) $$ HB
+  imod Hclose $$ [HL Hσ Hh HG] with -
+  · inext; iexists L; iframe HL Hσ Hh Hw HG; ipureintro; exact Hok
+  imodintro
+  ipureintro
+  obtain ⟨-, -, -, hc0, -, -, -, -, hcl⟩ := Hok
+  exact cmpEntryOk_transfer γ γk γk.cmp A L m HBi Hp.1 Hp.2.1 Hp.2.2 hc0 hcl
+
 end lemmas
 
 end EtcdGrove

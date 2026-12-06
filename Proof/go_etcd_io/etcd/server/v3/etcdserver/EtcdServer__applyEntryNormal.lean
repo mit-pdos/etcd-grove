@@ -457,7 +457,9 @@ local macro "tail_on" sa':term:max lt':term:max : tactic => `(tactic| (
   ihave Hka : kvAppliedLOn γr.raft γr.kv (A ++ [m]) ($sa', x'.log, $lt') $$ [Hka]
   · rw [hmod]; iexact Hka
   ihave ⟨Hka, -, %Hafter⟩ := kvAppliedLOn_cert _ _ _ _ $$ Hka
-  ihave ⟨Hka, #HkL⟩ := kvApplied_nextOn γr A m x' $sa' _ m.index hiA (hc'.trans Hxch) $$ Hka
+  ihave ⟨Hka, #HkL⟩ := kvApplied_nextOn γr A m x' $sa' _ m.index hiA (hc'.trans Hxch)
+    (crevOf_applyStepOn γr.kv A m rq true x x' out (fun hk => plainEntryOn_cmpOk Hpe Htyp hdata rq hdec hk)
+      Htyp hdata hdec (decide_eq_true hv) Hstep0.1 Hxch Hxcr) $$ Hka
   -- (E3t) the auth state after the entry published, for the waiter
   imod srvAuthApplyResB_publish s ua E γa $sa' hM $$ Hb HAR with ⟨HAR, #HpA⟩
   imod applied_predepositM true s E γr v m.index x.log x'.log Hvi
@@ -1837,14 +1839,15 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn
   -- the model's step (E2 of the auth plan): the entry admitted and determinate, its state after
   imod kv_applied_step_on E γr A m x sa _ (kvEntryOn_len _ _ sa x _ m Hok Hlx)
     $$ Hkvi Hka HAm with ⟨%Hpe, Hka⟩
-  obtain ⟨Hpe, Hdet, Hxch, Hch⟩ := Hpe
+  obtain ⟨Hpe, Hdet, Hxch, Hch, Hxcr⟩ := Hpe
   ihave #Hkvi' := Hkvi
   iunfold srvKVInvsOn at Hkvi'
   icases Hkvi' with ⟨#HkI', -, #HrI', -, -, -, -, %Hrows', -⟩
   -- (auth-lease S3a rev 7) the entry at the environment's lease mode (`srvKVInvsOn`'s `lm = E.lm`)
   have hlmE : γr.kv.lm = E.lm := Hrows'.2.1
   have hpreE : γr.raft.pre = [] := Hrows'.2.2
-  have Hpe : plainEntryOn false E.lm m := by rw [← hlmE]; exact Hpe
+  -- (N3 m3a-ii, interim: until the compaction arm, the entry outside the compaction mode)
+  have Hpe : plainEntryOn false E.lm m := by have h := Hpe; rw [Hrows'.1, hlmE] at h; exact h
   imod (kvInvOn_keysA γr (A ++ [m])) $$ HkI' HrI' HAm with %HkeysA
   icases kvAppliedLOn_nx _ _ _ _ HkeysA $$ Hka with ⟨Hka, #Hkc⟩
   have hiA : uint.Z m.index = uint.Z γr.raft.ai0 + A.length + 1 := by omega
@@ -1891,7 +1894,8 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn
       ihave Hka : kvAppliedLOn γr.raft γr.kv (A ++ [m]) (sa, x.log, kvLeases γr.kv A) $$ [Hka]
       · irevert Hka; rw [kvEntryOn_nodata γr.kv.c0 x.chain (sa, x.log, kvLeases γr.kv A) m hnil]; iintro Hka
         iexact Hka
-      ihave ⟨Hka, #HkL⟩ := kvApplied_nextOn γr A m x sa _ m.index hiA Hxch $$ Hka
+      ihave ⟨Hka, #HkL⟩ := kvApplied_nextOn γr A m x sa _ m.index hiA Hxch
+        (by rw [crevOf_snoc_nodata γr.kv A m hnil]; exact Hxcr) $$ Hka
       imod applied_predepositM true s E γr v m.index x.log x.log Hvi (List.prefix_refl _)
         $$ Hainv Hao HLv HkL with Hpre
       ihave HKV : iprop(∃ (x' : apply.ApplyKV) (out : apply.ApplyOut) (sa' : auth.AuthState),
