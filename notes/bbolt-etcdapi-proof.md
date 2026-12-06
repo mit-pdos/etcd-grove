@@ -529,6 +529,10 @@ checkRound,Check}.lean`. What differs from the design above, and why:
 - **One receipt per record** (H15, 2026-12-06): `histR` holds `⧗ (c + |ops|)`, not `⧗ (c + 8·|ops|)`:
   `add` reaches three resolutions (`Lock`, `append`, `Unlock`), not eight, and nothing needs `|ops| < 2^60`
   (only `c < 2^63`, for the clock).
+  **Wrong** (H31, 2026-12-06): `checkRound`'s `porcupine.CheckOperations` needs `HistOk h.ops`, whose first
+  conjunct is `|ops| < 2^60`; one receipt per record under `receiptBound GF ≤ 2^63` gives only `|ops| < 2^63`, and
+  `histOpen` keeps no bound on `|ops|` at all. Open (for the reviewer): the step bound `2^60` (`checkRound.spec`,
+  `Check.spec`, `etcdapiStepBound`), with `histOpen` keeping `c + |ops| < receiptBound GF` from `history.add`'s receipts.
 
 - **Four blockers found at the proof stage** (H15, 2026-12-06; OK'd by coordinator-E, #88 7452361133,
   applied by H17, ledger entry of 2026-12-06): (1) `roundTrip` is unprovable over `recv.spec`: its failure post says nothing of `dv.b'`
