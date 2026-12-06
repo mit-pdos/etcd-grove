@@ -358,3 +358,9 @@ Total **4-6 sessions**; steps 1-3 are sequential and are the critical path; 4 ne
 - **What it needs:** a `wp_aunc_step` with an abort case (generalized in place, no twin), and a replacement for the `wp_atomic` uses on `cfInv`. Then the call sites follow.
 - **Why not (b):** keeping `EFBIG` in the WAL proofs keeps the room premises, and with them the unprovable 2^43 tail bound, which is the reason for this branch.
 - **Soundness (WHR-3, task 0):** the stall exists only in the untrusted `fsSemStall`. The statements stay over the real semantics, transferred by `etcdFsExts_robust_stall` / `etcdNetExts_robust_stall` (`RobustWithAssumption.of_filtered_ex`). Where the stall steps to doesn't matter.
+
+### Approved (Frans, 2026-12-06): k8s/all's `Hprem₁`/`Hprem₂` over `etcdNetExtsStall`
+- **The text change:** in `Spec/github_com/mit_pdos/etcd_grove/examples/k8s/all/TopLevelRobustness.lean` (lines 141–147), `letI := etcdNetExtsSemantics;` becomes `letI := etcdNetExtsStall;`, twice. The comments at lines 59 and 141 are updated, and an import of `lib/etcdstart/EnvTransfer` is added.
+- **What stays:** the conclusion stays over the real semantics, and nothing else changes.
+- **Why:** this is step 2 of the plan. Once the WAL writers drop their room premises (step 3), their specs hold only over the stall semantics.
+- **Still needed:** Upamanyu's sign-off via coordinator-E.
