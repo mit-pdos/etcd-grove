@@ -8,9 +8,13 @@ The ghost laws `checkRound` needs around its clients, beside `Ghost.lean`'s (the
   (`round_alloc`), and an earlier round's pending transaction is issued again, unrecorded, while the
   checker holds the whole permission (`tok_reissue`: no other token is issued yet, and the
   transaction's `recTok` is the checker's, so its token is in neither map);
+- **the seal** (after `wg.Wait`, before the audit): with the whole permission and the whole commit
+  permission back, every issued token is recorded; the commit permission goes into the invariant, and
+  the checker's half of the seal names the records then (`hist_seal`), so the audit, holding only
+  `histView`, issues only tokens that never ask to commit;
 - **the close**: with the whole permission back, the history's invariant is closed (`hist_close`): its
   fields are at rest (for the unlocked read of `h.ops`), and no token is parked, so the issued ones are
-  the recorded ones.
+  the recorded ones, each recorded before the seal or never asking to commit.
 -/
 module
 

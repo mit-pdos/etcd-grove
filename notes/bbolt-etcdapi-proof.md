@@ -555,6 +555,21 @@ checkRound,Check}.lean`. What differs from the design above, and why:
   again while the checker holds the whole permission), `hist_close`; pure and family lemmas for
   `RoundFacts` (`commit_not_after`, the window's step; `fn_of_agree`, `callOf`/`decided` from agreeing
   persistent facts; `auth_lbs`).
+- **`checkRound`, the handle split** (H27, H30, 2026-12-06; #88 7454098821, ledger W2 "Seventh"): `audit.spec`
+  on `histOwn` let the audit record a committing transaction after its prefix; now `histView`/`histCommit`, a
+  view's token decided `noCommit` at its issue, and the round's commits sealed after `wg.Wait`
+  (`Round.hist_seal`; `hist_close` gives every issued token recorded before the seal or `noCommit`;
+  `tok_reissue` gives the persistent `ghostMapElem γr.iss tok`, takes the checker's unsealed half).
+- **`checkRound`, still blocked** (H30, 2026-12-06), two more gaps, both in its spec's vocabulary, for the
+  reviewer: (1) `pendRep` needs `askedCommit` of every pending transaction, while `recOk` allows a record of
+  a writable committing transaction whose token decided `noCommit` (a client meeting `client.spec` may record
+  one; the checker then puts it in `next.pending`, and `askedCommit` is exclusive of `noCommit`); fix:
+  `pendRep`'s `askedCommit p.1 p.2` → `askedCommit p.1 p.2 ∨ noCommit p.1`, or `recOk`'s `noCommit` disjunct
+  with `⌜¬(t.writable ∧ t.commit)⌝`. (2) `checkRound`'s `wg.Add(1)` runs in a loop of unbounded length; the
+  counter is bounded only by the live goroutines (`sync.tokJoinL`: `2 * threadBound GF ≤ 2 ^ 31` and the
+  caller's `levelTok 0` at each `Add`), and `checkRound.spec`/`Check.spec` have neither (only
+  `receiptBound`); fix: both take `threadBound GF ≤ 2 ^ 30` (or `[ThreadBoundLe GF (2 ^ 30)]`) and `levelTok 0`
+  in the pre and post, as `etcd/dist/client`'s `CallAll.spec`.
 
 Laws left for the proof stage (W2a/W2c): allocation (`EtcdapiGS`, `logInv`, `clkInv`, round 0), the clock's bump
 (`now`, the round's start), a token's issue (`histOwn q ⊢ histOwn (q/2) ∗ tokFresh … (q/2)`), the decisions

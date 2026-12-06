@@ -50,6 +50,13 @@ once closed. A client holds `histOwn h ρ q` (a fraction `q` of the permission);
 whole permission back (`wg.Wait`), closes `histInv`: no token is issued and unrecorded (a parked
 fraction with the whole would exceed `1`), so the issued set is the recorded one, and it reads
 `h.ops` without the lock.
+
+The handle `histOwn h ρ q` is two rights (2026-12-06, #88 7454098821): `histView h ρ q` (the fraction `q`
+of `γr.w`: to record transactions that never commit; a view's token is decided `noCommit` at its issue,
+`tok_issue_view_avoid`) and `histCommit h ρ q` (the fraction `q` of the commit permission `γr.cw`: a token
+that may commit is issued only with a share of it, `tok_issue_avoid`). After `wg.Wait` the checker, with
+the whole of both, seals the round's commits (`histSeal`, `Round.hist_seal`): the commit permission goes
+into the invariant, so the audit, which holds only `histView`, adds no record that may commit.
 -/
 module
 
