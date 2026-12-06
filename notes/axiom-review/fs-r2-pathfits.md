@@ -234,3 +234,195 @@ creating every directory with mode `0o700` or more is the companion that the `pe
 - Go: neither program was run. F1 needs ext4's hash order (C), and F2 needs a non-root uid.
 - Crashes in the middle of a `RemoveAll` over the `*at` calls: the log entries are the same
   `.remove j b n` as before, with `j = df.ino`.
+
+## Re-review (2026-12-06): the chunked passes (101c4af339) and the directory-read text (e92fdf5473)
+
+Reviewer: a fresh reviewer who is not an author (`axiom` skill; read-only apart from this section and
+its index row). No Lean was run, no Go test was run (configuration C was not used). The raw
+measurements of this round are absent: `/shared/tmp/zeldovich-coordinator/issue88w/h52/` holds only
+`LOG.md` (no `measure-*.txt`), so the "measured" claims of `TestAtRemoveAllChunks` and
+`TestNoIoErrPermDirRead` are unchecked here; the tests were read and their logic is right (below).
+
+Target: `git show 101c4af339 -- models/os/model.go Code/os.lean examples/osfs/semantics/` (the model
+of `os.RemoveAll`/`removeAllFrom`), against go1.27.3 `src/os/removeall_at.go` (`removeAll`,
+`removeAllFrom`, `openDirAt`), `root_unix.go` (`rootOpenDir`, `removefileat`, `removedirat`) and
+`dir_unix.go` (`readdir`'s buffer); and the held text commit `e92fdf5473` (`Impl.lean`'s
+"Environment", `Assumptions.lean`'s `NoIoErr` docstring, `env_config.go`, `assumption_no_io_err.go`,
+`doc.go`).
+
+### Verdict
+
+**The model change is sound, and F1 is resolved. The held text `e92fdf5473` fixes F2 and C1, but its
+argument that the read clause concerns only the boot tree is wrong on this branch (R1).**
+
+- Q1, every run of Go's `removeAllFrom` (on C, under `NoIoErr` with every inode covered): **yes**.
+  The model's run for each case is below.
+- RemoveAll's exits are **unchanged**. `RemoveAll` itself is untouched by the diff. In
+  `modelRemoveAllFrom` the returns are the same, in the same conditions: unlinkat's
+  `nil`/`unlinkat` error, openat's `nil`/`unlinkat uErr`/`openfdat` (the last overwrites `rerr`, as
+  Go's assignment does), the readdir's `nil` on `ENOENT` or `readdirnames(readdirent)` error after
+  closing the fd, and rmdirat's `nil`/`rerr`/`unlinkat`. `rerr` keeps the first recursive error
+  across chunks and passes, as Go's `recurseErr`. The one difference: a readdir error can now come
+  after a chunk's removals in the same pass. Go has that run too, and the return value is the same.
+- F1 (previous review): **resolved** (below).
+- **R1 (unsound relative to the stated environment, on this branch; text only).** Details below.
+- Caveats R2–R5 (sound; to note or tidy).
+
+### Q1: Go's runs, case by case, in the model
+
+1. **A chunk is a prefix of the read.** Go's `Readdirnames(1024)` returns exactly 1024 names unless
+   a `getdents` returns 0 (EOF) or an error (`dir_unix.go`: the loop runs `for n != 0`, and stops at
+   1024 without another `getdents`).
+   - The model calls `gomodel.Choose()` before every `fsDirReadNext`, EINTR retries included.
+   - So the model's chunk can stop at Go's 1024th name (no `done` read), at EOF (the `done` read:
+     `end`), or at an error.
+   - Go never returns a short chunk that is not at EOF. The model can, which only adds runs.
+2. **Names that come from `getdents` buffering.** Go's `getdents` at time T fills an 8 KiB buffer
+   (about 340 entries). Its names reach the caller later, and the ones beyond the 1024th are kept
+   in `dirInfo` for the next `Readdirnames` on the same fd.
+   - Go uses that buffer again only in the inner loop, when all 1024 removals of a full chunk
+     failed. Then the next chunk's first names are names read at T, before this thread's failed
+     removals and before whatever other threads did meanwhile (removes, renames, creates).
+   - In the model, the read begins at the first `DirReadNext` of the pass. That step can be placed
+     at Go's first `getdents`, since nothing else of this thread happens between them.
+   - `DirReadNext` returns any name in `seen` (present when the read began, or added since; the set
+     never shrinks) that is not in `returned`.
+   - A name in the buffer from T was present at T, which is no earlier than when the read began, so
+     it is in `seen`. It is not in `returned`: it was never returned, or it was touched since (a
+     removal, a rename, a re-create), which `note` clears.
+   - So a stale buffered name is allowed, even one removed since T. So is a name returned again
+     from a later `getdents` after a re-create.
+   - The outer loop closes the fd, so the buffer is dropped (`file.Close()`). The model's next pass
+     opens a new `idle` fd.
+3. **Inner loop** (another chunk on the same fd only when `numErr == 1024`). In the model, after
+   any chunk not at its end, `!gomodel.Choose()` decides whether to read another chunk, so the model
+   has more runs than Go. After `end` the model leaves the loop, so it never makes the read that
+   would be stuck (`OsDirRead.done`). Go never reads past EOF either: a chunk ending at EOF has
+   `respSize < 1024`, so `numErr != reqSize`.
+   - Go's empty chunk at EOF (a full chunk, then `io.EOF` with no names) is the model's chunk whose
+     first read is `done`.
+4. **Outer loop** (another pass when `respSize == 1024`). The model makes another pass or not, by
+   choice. Any extra stop leaves entries, and then `Rmdirat` gives `ENOTEMPTY` (`PathErrno`) and an
+   error: more runs than Go, not fewer.
+5. **Concurrent creates, removes and renames by other threads.** Each one is a `metaDo` that
+   `note`s every open dfd, so a touched name leaves `untouched` and `returned`, and an added name
+   enters `seen`.
+   - The model has the F1 run. Pass 1 reads Go's 1024 names in Go's order (any `seen` name may come
+     next), removes them (`NoIoErr` forces those removals, as Go's succeed), does not read another
+     chunk, and closes the fd. Pass 2 opens a new fd (`idle`, so `untouched` is the present set,
+     with `x`) and returns `x` and the old names in Go's hash order.
+   - A name another thread renamed into the directory, or out of it, is covered the same way.
+6. **`NoIoErr` with every inode covered.** It forces only:
+   - errno 0 (or `ENOENT` of a dead directory) on `DirReadNext`. Both the name answer and `done` have
+     errno 0, so neither is forced over the other;
+   - success of a covered `Unlinkat` of a present file, `Openat` of a present directory, and
+     `Rmdirat` of an empty one;
+   - `EISDIR`/`ENOTEMPTY` where Linux gives them.
+
+   Go's runs in C's environment have the same outcomes. An absent name (removed by another thread)
+   has no success, so any errno, `ENOENT` included, is allowed: Go's `IsNotExist` path. The
+   inner-loop case (`numErr == 1024`) under `NoIoErr` needs 1024 failed recursive removals, for
+   example of subdirectories that other threads keep filling. The model has those runs.
+7. **The translation.** The regenerated `modelRemoveAllFrom.impl` in `Code/os.lean` has the new
+   `end` cell, the `Choose` before each read, the `end || !Choose()` exit and the moved
+   `fsDirClose`, matching the Go. It was read in the diff, not re-run (`etc/goose.py --check` is
+   CI's).
+
+What this rests on and was not re-attacked: `DirReadNext`'s own claims about ext4. The end comes
+only once every name that was present when the read began, is present now and was untouched since
+has been returned. A name is not returned twice without a touch in between. Both claims are older
+than this change, and the change does not add to them.
+
+### F1: resolved
+
+The previous review's run (an `x` created once `f0` is gone, then removed before an old name) is now
+a run of the model under `NoIoErr` (item 5). The model no longer depends on failures with no effect:
+the "load-bearing" sentence is gone from `model.go`, from `Code/os.lean`'s docstring and from
+`meta_at_calls.go`. `TestAtRemoveAllChunks` is the right test:
+- it counts the old names still present after `x` is seen gone, so each of them was removed after
+  `x`;
+- it tolerates `x` being left behind (`f0` in the second, last pass, with `ENOTEMPTY`) and `d` being
+  gone first;
+- it fails only if no trial in 40 shows the run. At about 1/2 per trial (`f0` in the first chunk),
+  a false failure has probability about 2^-40.
+
+Its output on C was not available to check.
+
+### R1 (unsound relative to the stated environment on this branch): mkdirs give the owner read only with an umask clause the branch does not have
+
+**What the text says.** `e92fdf5473` adds "read" to the directory permission clause, and says (in
+`Impl.lean`'s "Environment", `Assumptions.lean`, `env_config.go` and `assumption_no_io_err.go`) that
+this is "a statement about the tree at boot, since the program's own `mkdir`s grant their owner
+read, write and search: the models are stuck on a mode that does not".
+
+**Why that is not enough.** The models check the *requested* mode (`mode&0o700 == 0o700`). The
+kernel applies the process umask. The branch's own `meta_perm_owner.go` says so: "the clause also
+needs the process umask to have none (umask&0o700 == 0)", measured with umask 0o200 in
+`TestPermOwnerUmask`. That umask clause (`33ece06905`) was reverted on this line (`deabf5cf90`) and is
+held on `i88w-permenv/2026-12-06`, together with the default-ACL clause (G1 of `fs-perm-owner.md`).
+Neither is in this branch's environment text, which never mentions the umask.
+
+**Counter-program** (not run, not proved). Run it as a non-root uid with umask 0o400 (owner read
+masked; the boot root `dir` is mode 0o700, so it satisfies every stated clause), under
+`FsNoErrOn {dir/b, dir}` (every inode covered):
+
+```go
+func Main(dir string) {
+	b := dir + "/b"
+	if os.Mkdir(b, 0o700) != nil { return }      // mode 0o300 on disk
+	if os.Mkdir(b+"/s", 0o700) != nil { return } // needs search+write on b: 0o300 has them
+	if os.WriteFile(b+"/s/f", nil, 0o600) != nil { return }
+	if os.RemoveAll(b) != nil { panic("RemoveAll") }
+}
+```
+
+- **The model.** `Remove(b)` gives `EISDIR`, then `ENOTEMPTY`. The parent's `open` is forced to
+  succeed. `Unlinkat(b)` gives `EISDIR`, and `Openat(b)` is forced to succeed (`IoCovers "Openat"`,
+  `ErrnoZero`). Everything below is then removed, so the result is `nil`.
+- **Go.** `openat(b, O_RDONLY|O_DIRECTORY)` gives `EACCES` (`may_open` needs read), so `recurseErr`
+  is `openfdat`. `removedirat(b)` gives `ENOTEMPTY`, and `RemoveAll` returns `openfdat b: permission
+  denied`, so the program panics.
+
+The program meets the clause as the new text explains it: the boot tree is readable, and the program
+only makes `mkdir`s the models allow.
+
+**Scope.** The same gap already exists for search and write: under umask 0o200 or 0o100, the second
+`Mkdir` or the create gets `EACCES`, while `NoIoErr` forces it on a covered path. `e92fdf5473`
+extends it to read, and its sentence is the argument that should close it.
+
+**Fix (not applied).** Either land the held umask clause (`umask & 0o700 = 0`) and G1's
+default-ACL clause together with `e92fdf5473` (they are held on `i88w-permenv` for the same
+reviewers), and cite them in the sentence. Or drop "a statement about the tree at boot" and state
+the clause of every directory of the roots' trees at every step. Until then the sentence is false.
+
+### Caveats (sound; to note or tidy)
+
+- **R2. The fd-limit clause now also bounds tree depth.** "At every `open` and `openat` the process
+  holds fewer fds than its `RLIMIT_NOFILE` soft limit" now has to hold inside `RemoveAll`. Go's
+  `removeAllFrom` keeps one directory fd open per level of recursion, plus the parent's. A tree
+  deeper than the soft limit makes a covered `openat` give `EMFILE`, which `NoIoErr` excludes.
+  - `mkdir` alone, with `PathFits`, cannot build a tree deeper than about 2048 levels, below C's
+    raised limit.
+  - Repeated `rename`s of a directory into a deeper one can build any depth.
+  - The clause is "the deployment's" (a premise on the program as much as on the environment). It
+    should say that it covers `RemoveAll`'s depth.
+- **R3. `model_os_removeall.go`'s new phrase "except under NoIoErr on the path and its parent".** The
+  calls below the top level are covered by inode (`S.ino`), not by path. The phrase is right only
+  because every `FsNoErrOn`/`FsNoErr` covers every inode. Better: "under `FsNoErrOn` with the path
+  and its parent in `Ps`".
+- **R4. `doc.go`'s fd-limit row.** `e92fdf5473` inserts "(open and openat)" as a line of its own in
+  the left column, between "+ C's fd limits: no EMFILE/ENFILE" and "(assumed; contrast:", which
+  splits the right column's "NoIoErr's docstring, Impl.lean's" / "\"Environment\"
+  (env_config.go)". Cosmetic.
+- **R5. Still open from the previous review.** C3 (`Openat` has no `ENOENT` premise; now stated in
+  `meta_at_calls.go`) and C4 (a parent that is a file is stuck) are unchanged, and both are sound.
+  `TestNoIoErrPermDirRead` (as nobody: `RemoveAll` of `b` holding a 0o300 `s` gives `EACCES`; with
+  0o700 it succeeds) is the right contrast for F2. Its output was not available.
+
+### Not tried
+
+- Lean: the R1 program was neither translated nor proved. The argument rests on `IoCovers "Openat"`
+  and `ErrnoZero` with every inode covered, as in F2.
+- Go: nothing was run. R1 needs a non-root uid and umask 0o400 on C.
+- The older `DirReadNext` claims on ext4 htree under concurrent change (completeness at the end, no
+  duplicate without a touch), including a directory that becomes indexed during a read.
