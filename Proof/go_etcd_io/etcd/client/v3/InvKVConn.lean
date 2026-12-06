@@ -1681,7 +1681,7 @@ operations of `t` frozen as protobuf's messages, with no unknown fields at any l
 content facts (`txnReqFrozenAt`: what the client's `txn.Commit` builds, frozen at birth, ledger "Txn
 requests frozen at birth"; since 2026-10-30 with nested transactions, `notes/txn-nested.md`), nested
 within protobuf-go's recursion limit; the decoded copy denotes the same transaction
-(`txn.txnRequestIs`: the txn package's model of the server's request) and is as protobuf decodes it
+(`txn.txnRequestIs0`: the txn package's model of the server's request, without `requestOpIs`'s wire fact, which a sender need not meet: kvscw P5) and is as protobuf decodes it
 (`txnWireOk`: each delete's `RangeEnd`, at every depth, `nil` or not empty, an empty `bytes` field
 being decoded as `nil`; fewer than `2 ^ 63` deletes per branch, at every depth, each at least a byte
 of the message). Its `wireLen` (`txnWireLen`) bounds the encoding of every message `send` holds, each
@@ -1696,7 +1696,7 @@ def pbTxnRequest : ProtoMsg GF where
   send inp t := iprop(∃ req : etcdserverpb.TxnRequest, inp ↦ req ∗ txnReqFrozenAt req t ∗
     ⌜req.unknownFields' = slice.nil ∧ txnModelDepth t ≤ EtcdPb.pbRecursionLimit⌝)
   wireLen := txnWireLen
-  recv r t := iprop(txn.txnRequestIs r t ∗ txnWireOk r t)
+  recv r t := iprop(txn.txnRequestIs0 r t ∗ txnWireOk r t)
   recv_persistent _ _ := inferInstance
   blank l := iprop(l ↦ (zero_val etcdserverpb.TxnRequest))
   own l := iprop(∃ v : etcdserverpb.TxnRequest, l ↦ v)

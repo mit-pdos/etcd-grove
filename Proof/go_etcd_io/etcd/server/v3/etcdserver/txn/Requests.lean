@@ -381,6 +381,75 @@ instance txnRequestIs_persistent (rt : Loc) (t : TxnModel) :
   unfold txnRequestIs; infer_instance
 
 mutual
+/-- **`requestOpIs` without the wire fact** (kvscw P5, #84, 2026-12-06: `requestOpIs` until P5): what a
+receiver of any sender's request has (the codec registry's `pbTxnRequest.recv`: a sender may set `IgnoreLease`
+with a lease, which `checkPutRequest` then refuses). -/
+def requestOpIs0 (p : Loc) : TxnOp → IProp GF
+  | .txn cs ts es => iprop(□ (⌜p ≠ null⌝ ∗ ∃ (w r : Loc),
+      structFieldRef etcdserverpb.RequestOp go!"Request" p ↦□
+        (interface.mkOk (go.GoType.PointerType etcdserverpb.RequestOp_RequestTxn.ty) #w :
+          GoInterface) ∗
+      structFieldRef etcdserverpb.RequestOp_RequestTxn go!"RequestTxn" w ↦□ r ∗ ⌜r ≠ null⌝ ∗
+      ∃ (csl ssl fsl : GoSlice) (cps sps fps : List Loc),
+        structFieldRef etcdserverpb.TxnRequest go!"Compare" r ↦□ csl ∗ csl ↦*□ cps ∗
+        comparesIs cps cs ∗
+        structFieldRef etcdserverpb.TxnRequest go!"Success" r ↦□ ssl ∗ ssl ↦*□ sps ∗
+        requestOpsIs0 sps ts ∗
+        structFieldRef etcdserverpb.TxnRequest go!"Failure" r ↦□ fsl ∗ fsl ↦*□ fps ∗
+        requestOpsIs0 fps es))
+  | op => iprop(□ (⌜p ≠ null⌝ ∗ ∃ (u : GoInterface) (w r : Loc) (o : OpFull),
+      structFieldRef etcdserverpb.RequestOp go!"Request" p ↦□ u ∗
+      ((⌜u = interface.mkOk (go.GoType.PointerType etcdserverpb.RequestOp_RequestRange.ty) #w ∧
+          op = .get o⌝ ∗
+        structFieldRef etcdserverpb.RequestOp_RequestRange go!"RequestRange" w ↦□ r ∗
+        rangeRequestIs r o) ∨
+       (⌜u = interface.mkOk (go.GoType.PointerType etcdserverpb.RequestOp_RequestPut.ty) #w ∧
+          op = putTxnOp o⌝ ∗
+        structFieldRef etcdserverpb.RequestOp_RequestPut go!"RequestPut" w ↦□ r ∗
+        putRequestIs r o) ∨
+       (⌜u = interface.mkOk
+            (go.GoType.PointerType etcdserverpb.RequestOp_RequestDeleteRange.ty) #w ∧
+          op = .delete o⌝ ∗
+        structFieldRef etcdserverpb.RequestOp_RequestDeleteRange go!"RequestDeleteRange" w ↦□ r ∗
+        deleteRangeRequestIs r o))))
+
+/-- The `*pb.RequestOp`s `ps` denote, in order, the operations `ops`. -/
+def requestOpsIs0 : List Loc → List TxnOp → IProp GF
+  | [], [] => iprop(True)
+  | p :: ps, op :: ops => iprop(requestOpIs0 p op ∗ requestOpsIs0 ps ops)
+  | _, _ => iprop(False)
+
+end
+
+/-- The fields of the `*pb.TxnRequest` `r` (read-only): its comparisons denote `cs`, its
+`Success` and `Failure` operations `ts` and `es`. -/
+def txnFieldsIs0 (r : Loc) (cs : List CmpModel) (ts es : List TxnOp) : IProp GF :=
+  iprop(∃ (csl ssl fsl : GoSlice) (cps sps fps : List Loc),
+    structFieldRef etcdserverpb.TxnRequest go!"Compare" r ↦□ csl ∗ csl ↦*□ cps ∗
+    comparesIs cps cs ∗
+    structFieldRef etcdserverpb.TxnRequest go!"Success" r ↦□ ssl ∗ ssl ↦*□ sps ∗
+    requestOpsIs0 sps ts ∗
+    structFieldRef etcdserverpb.TxnRequest go!"Failure" r ↦□ fsl ∗ fsl ↦*□ fps ∗
+    requestOpsIs0 fps es)
+instance requestOpIs0_persistent (p : Loc) (op : TxnOp) :
+    Persistent (requestOpIs0 (GF := GF) p op) := by
+  cases op <;> unfold requestOpIs0 <;> infer_instance
+
+instance requestOpsIs0_persistent (ps : List Loc) (ops : List TxnOp) :
+    Persistent (requestOpsIs0 (GF := GF) ps ops) := by
+  induction ops generalizing ps with
+  | nil => cases ps <;> unfold requestOpsIs0 <;> infer_instance
+  | cons op ops ih => cases ps <;> unfold requestOpsIs0 <;> infer_instance
+
+/-- **`txnRequestIs` without the wire fact** (`requestOpIs0`'s; kvscw P5). -/
+def txnRequestIs0 (rt : Loc) (t : TxnModel) : IProp GF :=
+  iprop(⌜rt ≠ null⌝ ∗ txnFieldsIs0 rt t.cmps t.thenOps t.elseOps)
+
+instance txnRequestIs0_persistent (rt : Loc) (t : TxnModel) :
+    Persistent (txnRequestIs0 (GF := GF) rt t) := by
+  unfold txnRequestIs0 txnFieldsIs0; infer_instance
+
+mutual
 /-- **The `*pb.RequestOp` `p` denotes the wire operation `op`** (read-only; E3e): as
 `requestOpIs`, with the request the wrapper holds (a put's whole `OpFull`, its `PrevKv` included)
 pinned by the heap. -/

@@ -160,10 +160,10 @@ mutual
 included, recursively): the txn package's `requestOpIs` of an operation is `v3rpc.reqOpIs` of a
 request operation whose model it is. -/
 theorem reqOp_of_requestOp (p : Loc) : ∀ op : TxnOp,
-    txn.requestOpIs (GF := GF) p op ⊢ ∃ u : v3rpc.ReqOp, v3rpc.reqOpIs p u ∗ ⌜v3rpc.ReqOp.toTxnOp u = some op⌝
+    txn.requestOpIs0 (GF := GF) p op ⊢ ∃ u : v3rpc.ReqOp, v3rpc.reqOpIs p u ∗ ⌜v3rpc.ReqOp.toTxnOp u = some op⌝
   | .txn cs ts es => by
     iintro #H
-    iunfold txn.requestOpIs at H
+    iunfold txn.requestOpIs0 at H
     icases H with ⟨%Hn, %w, %r, #Hu, #Hw, %Hr, %csl, %ssl, %fsl, %cps, %sps, %fps, #Hc, #Hcs, #Hcm,
       #Hs, #Hss, #Hsm, #Hf, #Hfs, #Hfm⟩
     ihave ⟨%ts', #Hts, %Hts'⟩ := reqOps_of_requestOps sps ts $$ Hsm
@@ -183,7 +183,7 @@ theorem reqOp_of_requestOp (p : Loc) : ∀ op : TxnOp,
     · ipureintro; simp [v3rpc.ReqOp.toTxnOp, Hts', Hes']
   | .get o => by
     iintro #H
-    iunfold txn.requestOpIs at H
+    iunfold txn.requestOpIs0 at H
     icases H with ⟨%Hn, %u, %w, %r, %o', #Hu, (⟨%Hx, #Hw, #Hr⟩ | ⟨%Hx, -⟩ | ⟨%Hx, -⟩)⟩
     · obtain ⟨rfl, Ho⟩ := Hx
       cases Ho
@@ -198,7 +198,7 @@ theorem reqOp_of_requestOp (p : Loc) : ∀ op : TxnOp,
     · cases Hx.2
   | .delete o => by
     iintro #H
-    iunfold txn.requestOpIs at H
+    iunfold txn.requestOpIs0 at H
     icases H with ⟨%Hn, %u, %w, %r, %o', #Hu, (⟨%Hx, -⟩ | ⟨%Hx, -⟩ | ⟨%Hx, #Hw, #Hr⟩)⟩
     · cases Hx.2
     · exfalso
@@ -213,7 +213,7 @@ theorem reqOp_of_requestOp (p : Loc) : ∀ op : TxnOp,
       · ipureintro; rfl
   | .put k v l => by
     iintro #H
-    iunfold txn.requestOpIs at H
+    iunfold txn.requestOpIs0 at H
     icases H with ⟨%Hn, %u, %w, %r, %o', #Hu, (⟨%Hx, -⟩ | ⟨%Hx, #Hw, #Hr⟩ | ⟨%Hx, -⟩)⟩
     · cases Hx.2
     · obtain ⟨rfl, Ho⟩ := Hx
@@ -225,7 +225,7 @@ theorem reqOp_of_requestOp (p : Loc) : ∀ op : TxnOp,
     · cases Hx.2
   | .putKeep k l => by
     iintro #H
-    iunfold txn.requestOpIs at H
+    iunfold txn.requestOpIs0 at H
     icases H with ⟨%Hn, %u, %w, %r, %o', #Hu, (⟨%Hx, -⟩ | ⟨%Hx, #Hw, #Hr⟩ | ⟨%Hx, -⟩)⟩
     · cases Hx.2
     · obtain ⟨rfl, Ho⟩ := Hx
@@ -237,7 +237,7 @@ theorem reqOp_of_requestOp (p : Loc) : ∀ op : TxnOp,
     · cases Hx.2
   | .putIgnVal k l => by
     iintro #H
-    iunfold txn.requestOpIs at H
+    iunfold txn.requestOpIs0 at H
     icases H with ⟨%Hn, %u, %w, %r, %o', #Hu, (⟨%Hx, -⟩ | ⟨%Hx, #Hw, #Hr⟩ | ⟨%Hx, -⟩)⟩
     · cases Hx.2
     · obtain ⟨rfl, Ho⟩ := Hx
@@ -250,7 +250,7 @@ theorem reqOp_of_requestOp (p : Loc) : ∀ op : TxnOp,
 
 /-- **The operations of the server's copy are the handler's request operations** (in order). -/
 theorem reqOps_of_requestOps : ∀ (ps : List Loc) (ops : List TxnOp),
-    txn.requestOpsIs (GF := GF) ps ops ⊢
+    txn.requestOpsIs0 (GF := GF) ps ops ⊢
       ∃ us : List v3rpc.ReqOp, v3rpc.reqOpsIs ps us ∗ ⌜v3rpc.ReqOp.toTxnOps us = some ops⌝
   | [], [] => by
     iintro -
@@ -260,7 +260,7 @@ theorem reqOps_of_requestOps : ∀ (ps : List Loc) (ops : List TxnOp),
     ipureintro; rfl
   | p :: ps, op :: ops => by
     iintro H
-    iunfold txn.requestOpsIs at H
+    iunfold txn.requestOpsIs0 at H
     icases H with ⟨H1, H2⟩
     ihave ⟨%u, H1, %Hu⟩ := reqOp_of_requestOp p op $$ H1
     ihave ⟨%us, H2, %Hus⟩ := reqOps_of_requestOps ps ops $$ H2
@@ -269,8 +269,8 @@ theorem reqOps_of_requestOps : ∀ (ps : List Loc) (ops : List TxnOp),
     iframe H1 H2
     ipureintro
     simp [v3rpc.ReqOp.toTxnOps, Hu, Hus]
-  | [], _ :: _ => by iintro H; iunfold txn.requestOpsIs at H; iexfalso; iexact H
-  | _ :: _, [] => by iintro H; iunfold txn.requestOpsIs at H; iexfalso; iexact H
+  | [], _ :: _ => by iintro H; iunfold txn.requestOpsIs0 at H; iexfalso; iexact H
+  | _ :: _, [] => by iintro H; iunfold txn.requestOpsIs0 at H; iexfalso; iexact H
 end
 
 /-- `delWireAtT` is persistent. -/
@@ -335,13 +335,13 @@ end
 a transaction `t` (nested ones included), as decoded (`txnRequestIs`, `txnWireOk`), is the handler's
 request `txnReqIs r t.cmps ts es` with its wire facts, whose model is `t`. -/
 theorem txnReq_of_requestIs (r : Loc) (t : TxnModel) :
-    txn.txnRequestIs (GF := GF) r t ∗ txnWireOk r t ⊢
+    txn.txnRequestIs0 (GF := GF) r t ∗ txnWireOk r t ⊢
       ∃ ts es : List v3rpc.ReqOp, v3rpc.txnReqIs r t.cmps ts es ∗ v3rpc.txnReqWire r ts es ∗
         ⌜v3rpc.txnModelOf t.cmps ts es = some t⌝ := by
   iintro ⟨#Hreq, #Hw⟩
-  iunfold txn.txnRequestIs at Hreq
+  iunfold txn.txnRequestIs0 at Hreq
   icases Hreq with ⟨%Hrn, Hreq⟩
-  iunfold txn.txnFieldsIs at Hreq
+  iunfold txn.txnFieldsIs0 at Hreq
   icases Hreq with ⟨%csl, %ssl, %fsl, %cps, %sps, %fps, #Hc, #Hcs, #Hcm, #Hs, #Hss, #Hsm,
     #Hf, #Hfs, #Hfm⟩
   ihave ⟨%ts, #Hts, %Hts'⟩ := reqOps_of_requestOps sps t.thenOps $$ Hsm
@@ -1845,7 +1845,7 @@ theorem etcd_txnHandlerM [HasExt reflectExt] (p s : Loc) (E : apply.AEnv GF) (ρ
   unfold grpcHandlerOkMd
   iintro %t %Φ %Ψe %ci %cd %r !> %Ψ ⟨Hslot, #Hctx, #Hrc, #Hr, Hspec⟩ HΨ
   ihave #Htr := ctxTraceIs_none_of_runCtx ci $$ Hrc
-  rw [show (pbTxnRequest (GF := GF)).recv r t = iprop(txn.txnRequestIs r t ∗ txnWireOk r t)
+  rw [show (pbTxnRequest (GF := GF)).recv r t = iprop(txn.txnRequestIs0 r t ∗ txnWireOk r t)
     from rfl]
   iunfold grpcSpecAt at Hspec
   icases Hspec with ⟨%md, #Hmd, Hspec⟩
