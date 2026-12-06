@@ -175,6 +175,17 @@ theorem resA_eq_iff (ra rb : ResA) : ra = rb ↔ ra.code = rb.code ∧ ra.found 
     simp only at h1 h2 h3 h4 h5
     subst h1 h2 h3 h4 h5; rfl
 
+/-! ## `stateOf` -/
+
+theorem bktOfA_take_succ (es : List BoltEnt) (k : Nat) (p : BoltEnt) (h : es[k]? = some p) :
+    bktOfA (es.take (k + 1)) = GMap.insert p.1 p.2 (bktOfA (es.take k)) := by
+  unfold bktOfA; rw [List.take_add_one, h]; simp [List.foldl_append]
+
+theorem stateOfA_take_succ (d : List (GoString × List BoltEnt)) (j : Nat)
+    (e : GoString × List BoltEnt) (h : d[j]? = some e) :
+    stateOfA (d.take (j + 1)) = GMap.insert e.1 (bktOfA e.2) (stateOfA (d.take j)) := by
+  unfold stateOfA; rw [List.take_add_one, h]; simp [List.foldl_append]
+
 /-! ## Maps -/
 
 /-- A map included in another of the same size is equal to it. -/
