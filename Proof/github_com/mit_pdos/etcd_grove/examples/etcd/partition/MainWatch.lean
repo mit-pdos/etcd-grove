@@ -199,7 +199,7 @@ theorem MainWatch.wp_proof [HasExt reflectExt]
   iunfold cluster3.clusterAt at Hcl
   icases Hcl with ⟨#Hsrvs, #Hbrs, #Hm₁, #Hm₂, #Hm₃, Hctl₁, Hctl₂, Hctl₃, Hob₁, Hob₂, Hob₃, Hetcd,
     %Hal⟩
-  obtain ⟨hst₂, hst₃, -, -⟩ := Hal
+  obtain ⟨hst₂, hst₃, -⟩ := Hal
   isimp only [cluster3.memberAt_none] at Hm₁ Hm₂ Hm₃
   icases Hm₁ with ⟨#Hmb₁, %Hb₁, #Hrd₁, #HPut₁, #HRange₁, #HDel₁, #HTxn₁, #HCmp₁, %Hnr₁, ⟨%pw₁, #Hws₁⟩,
     %HR₁, #Hwl₁, #Hstr₁, %Hp₁⟩

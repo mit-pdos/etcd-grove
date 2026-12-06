@@ -115,7 +115,7 @@ theorem memberBootOn_ofMC (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8))
   isplitr
   · ipureintro
     exact ⟨hst, hc0', hch', hlog', hhist, hraft,
-      ⟨hst, hc0', hch', hlog', hcg.2.2.2.2.2.2.2.1, hcg.2.2.2.2.2.2.1, hcg.2.2.2.2.2.2.2.2.1⟩, hcg⟩
+      ⟨hst, hc0', hch', hlog', hcg.2.2.2.2.2.2.1, hcg.2.2.2.2.2.2.2.1⟩, hcg⟩
   iunfold memberBootOn
   simp only [env₀]
   rw [hiss', hcnt, hraft, Hiss]

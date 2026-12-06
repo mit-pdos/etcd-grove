@@ -987,7 +987,7 @@ theorem envWitOk_of_readM (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadN
   · rw [srvKVCoreM_false]
     iunfold srvKVInvs at Hc
     icases Hc with ⟨-, -, -, -, %h, -⟩
-    ipureintro; exact h.2.2.1
+    ipureintro; exact h.2.1
   · rw [srvKVCoreM_true]
     icases Hc with ⟨-, -, -, -, %h, -⟩
     ipureintro; exact h
@@ -1646,7 +1646,7 @@ theorem etcd_compactHandlerOk [HasExt reflectExt] (p s : Loc) (E : apply.AEnv GF
       ihave #Hkvi2 := srvKVInvs_of_read s E ρ.rd $$ Hsrd'
       iunfold srvKVInvs at Hkvi2
       icases Hkvi2 with ⟨-, -, -, #Hks, %Hks2, -⟩
-      obtain ⟨-, -, ⟨hNxP, hNxT, hCpP, hCpT⟩, -⟩ := Hks2
+      obtain ⟨-, ⟨hNxP, hNxT, hCpP, hCpT⟩, -⟩ := Hks2
       imod (kvLogLb_len mvcc.api.mvccApi_persistent_law_holds
         mvcc.api.mvccApi_mvccState_reachable_law_holds E.kv E.γ E.Nx E.Cp E.γs log) $$ Hks Hlc
         with %Hlp
