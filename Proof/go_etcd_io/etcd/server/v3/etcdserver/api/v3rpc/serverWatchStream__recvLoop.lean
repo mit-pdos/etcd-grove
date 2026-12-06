@@ -21,6 +21,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.InvWatch
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.WatchIface
 public import Proof.go_etcd_io.raft.v3.FrameH
 public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.StartLaws
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.WatchReasons
 
 @[expose] public section
 
@@ -44,12 +45,12 @@ macro "ws_rev" : tactic => `(tactic| (
   · iframe #))
 
 set_option hygiene false in
-/-- `e.Error()` of an error whose `Error()` returns (`errorStringSpec e` as `Hm`), into `%msg`. -/
-macro "err_msg" e:term:max Hm:ident : tactic => `(tactic| (
+/-- `e.Error()` of an error whose `Error()` returns `m` on every call (`errorMsgIs e m` as `Hm`): `m`. -/
+macro "err_msg_is" e:term:max Hm:ident : tactic => `(tactic| (
   wp_bind (App (Val #(methods ($e).ty go!"Error" ($e).v)) (Val #()))
-  iunfold go_etcd_io.etcd.cache.v3.errorStringSpec at $Hm:ident
+  iunfold go_etcd_io.etcd.cache.v3.errorMsgIs at $Hm:ident
   iapply $Hm:ident
-  iintro !> %msg))
+  inext))
 
 set_option hygiene false in
 /-- The receive loop's next iteration: the invariant back (the request recorded, the control
@@ -112,8 +113,8 @@ theorem v3rpc.wp_Is_applyErr (hIs : errors.Is.spec (GF := GF) (hG := hG)) (err :
 set_option hygiene false in
 /-- A refused create's response (`Created` and `Canceled`, watch id `-1`, `CancelReason = msg`) sent on
 `sws.ctrlStream`, or the return on `sws.closec`: after a negative start revision (the compacted
-response), the watcher's creation refused and permission denied (`msg` the reason). -/
-local macro "create_refused" msg:term:max : tactic => `(tactic| (
+response), the watcher's creation refused and permission denied (`msg` the reason, `hl` its length bound). -/
+local macro "create_refused" msg:term:max hl:term:max : tactic => `(tactic| (
     wp_auto_lc 3
     irename «$r0» => Hwr
     let m : v3rpc.WatchRespM := ⟨⟨r.srv.cid, r.srv.mid, rv, t, ld⟩, W64 (-1), true, true, 0,
@@ -142,6 +143,8 @@ local macro "create_refused" msg:term:max : tactic => `(tactic| (
         iframe Hmsg
         isplitr
         · ipureintro; exact ⟨rfl, rfl, rfl⟩
+        isplitr
+        · ipureintro; exact $hl
         iunfold v3rpc.ctrlOk
         iexists L.length, (.create c)
         iframe Hat Hans
@@ -186,7 +189,10 @@ theorem v3rpc.serverWatchStream.recvLoop.wp_proof
     (hAI64 : «attribute».Int64.spec (GF := GF) (hG := hG))
     (hABool : «attribute».Bool.spec (GF := GF) (hG := hG))
     (hZErr : zap.Logger.Error.spec (GF := GF) (hG := hG))
-    (hZE : zap.Error.spec (GF := GF) (hG := hG)) :
+    (hZE : zap.Error.spec (GF := GF) (hG := hG))
+    (hEE : rpctypes.EtcdError.Error.spec (GF := GF) (hG := hG))
+    (hSprintf : _root_.Perennial.fmt.Sprintf.spec (GF := GF) (hG := hG))
+    (hCodeStr : codes.Code.String.spec (GF := GF) (hG := hG)) :
     v3rpc.serverWatchStream.recvLoop.spec (GF := GF) (hG := hG) := by
   intro sws r Up Dn st ci tok cd L0 sent0
   have := v3rpc.swsIs_persistent (GF := GF) hP
@@ -233,11 +239,27 @@ theorem v3rpc.serverWatchStream.recvLoop.wp_proof
   icases HeEmpty with ⟨%aEmp, #HaEmpg, %HaEmpL, -⟩
   icases HeDenied with ⟨%aDen, #HaDeng, %HaDenL, -⟩
   iunfold v3rpc.msgErrVar at HmCompacted HmInv HmOld HmEmpty HmDenied
-  icases HmCompacted with ⟨%eC, #HeCg, #HeCm⟩
-  icases HmInv with ⟨%eInv, #HeInvg, #HeInvm⟩
-  icases HmOld with ⟨%eOld, #HeOldg, #HeOldm⟩
-  icases HmEmpty with ⟨%eEmp, #HeEmpg, #HeEmpm⟩
-  icases HmDenied with ⟨%eDen, #HeDeng, #HeDenm⟩
+  icases HmCompacted with ⟨%eC, #HeCg, -⟩
+  icases HmInv with ⟨%eInv, #HeInvg, -⟩
+  icases HmOld with ⟨%eOld, #HeOldg, -⟩
+  icases HmEmpty with ⟨%eEmp, #HeEmpg, -⟩
+  icases HmDenied with ⟨%eDen, #HeDeng, -⟩
+  -- (#81 W6) the reasons a refused create carries are short (`v3rpc.watchReasons`)
+  ihave #Pfmt : isPkgInit (PROP := IProp GF) pkg_id.fmt $$ []
+  · iPkgInit
+  ihave #Pcodes : isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc.codes $$ []
+  · iPkgInit
+  ihave #Prpc : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.v3rpc.rpctypes $$ []
+  · iPkgInit
+  ihave Hrs := v3rpc.watchReasons hEE hSprintf hCodeStr $$ []
+  · iframe #
+  icases Hrs with ⟨#RC, #RIT, #ROR, #RUE, #RPD, #REW⟩
+  iunfold v3rpc.reasonVar at RC RIT ROR RUE RPD REW
+  ihave ⟨%mC, #HmC, %HlC⟩ := RC $$ HeCg
+  ihave ⟨%mInv, #HmInv', %HlInv⟩ := RIT $$ HeInvg
+  ihave ⟨%mOld, #HmOld', %HlOld⟩ := ROR $$ HeOldg
+  ihave ⟨%mEmp, #HmEmp', %HlEmp⟩ := RUE $$ HeEmpg
+  ihave ⟨%mDen, #HmDen', %HlDen⟩ := RPD $$ HeDeng
   wp_auto
   ihave Hinv : iprop(∃ (L : List v3rpc.WatchReqM) (sent : List Loc),
       "Hrt" ∷ v3rpc.srvRecvTok (Req := v3rpc.pbWatchRequest) r.γs L ∗
@@ -313,8 +335,8 @@ theorem v3rpc.serverWatchStream.recvLoop.wp_proof
         ws_rev
         wp_apply (hHdr sws r Up Dn _ ci tok cd) $$ [] as %h ⟨%t, %ld, %hc, #Hh, %Hhc⟩
         · iframe #
-        err_msg eC HeCm
-        create_refused msg
+        err_msg_is eC HmC
+        create_refused mC HlC
       -- the permission check
       have hsr0 : 0 ≤ sint.Z c.startRev := by
         have := Hif; simp only [show sint.Z (W64 0) = 0 from rfl] at this; omega
@@ -596,6 +618,8 @@ theorem v3rpc.serverWatchStream.recvLoop.wp_proof
               iframe Hmsg
               isplitr
               · ipureintro; exact ⟨rfl, rfl, rfl⟩
+              isplitr
+              · ipureintro; exact Nat.zero_le _
               iunfold v3rpc.ctrlOk
               iexists L.length, (.create c)
               iframe Hat Hans
@@ -654,40 +678,50 @@ theorem v3rpc.serverWatchStream.recvLoop.wp_proof
           iapply BigAndL.bigAndL_nil.2
           itrivial
         · -- refused (the empty range, or the stream closed)
-          ihave ⟨%ei, %Hwei, #Heim⟩ : ∃ ei : GoInterfaceOk, ⌜werr = GoInterface.ok ei⌝ ∗ errMsgOk ei $$ []
+          ihave ⟨%ei, %mE, %Hwei, #Heim, %HlE⟩ : ∃ (ei : GoInterfaceOk) (mE : GoString),
+              ⌜werr = GoInterface.ok ei⌝ ∗ go_etcd_io.etcd.cache.v3.errorMsgIs ei mE ∗
+                ⌜mE.length ≤ EtcdPb.cancelReasonMax⌝ $$ []
           · icombine Hge HeEWRg gives %Heq
-            iexists eEWR; iframe #; ipureintro; exact Heq
+            ihave ⟨%mE, #HmE, %HlE⟩ := REW $$ HeEWRg
+            iexists eEWR, mE
+            isplitr
+            · ipureintro; exact Heq
+            iframe HmE
+            ipureintro; exact HlE
           subst Hwei
-          ihave #Heim := errMsgOk_errorStringSpec _ $$ Heim
           wp_auto
           ws_rev
           wp_apply (hHdr sws r Up Dn _ ci tok cd) $$ [] as %h ⟨%t, %ld, %hc, #Hh, %Hhc⟩
           · iframe #
           (try wp_auto)
-          err_msg ei Heim
-          create_refused msg
+          err_msg_is ei Heim
+          create_refused mE HlE
       -- not permitted: the denied response
       wp_auto
       wp_join iprop(∃ reason : GoString, cancelReason_ptr ↦ reason ∗ err_ptr ↦ GoInterface.ok pi ∗
-          sws_ptr ↦ sws) at next with [cancelReason err sws] as ⟨%reason, cancelReason, err, sws⟩
+          sws_ptr ↦ sws ∗ ⌜reason.length ≤ EtcdPb.cancelReasonMax⌝) at next with [cancelReason err sws]
+          as ⟨%reason, cancelReason, err, sws, %Hlr⟩
       · wp_apply v3rpc.wp_Is_applyErr hIs (GoInterface.ok pi) aInv HaInvL $$ [] as %b1 -
         · iframe #
         wp_if_destruct
-        · err_msg eInv HeInvm
+        · err_msg_is eInv HmInv'
           wp_auto
           wp_join_done
+          all_goals (iexists _; iframe; ipureintro; exact HlInv)
         wp_apply v3rpc.wp_Is_applyErr hIs (GoInterface.ok pi) aOld HaOldL $$ [] as %b2 -
         · iframe #
         wp_if_destruct
-        · err_msg eOld HeOldm
+        · err_msg_is eOld HmOld'
           wp_auto
           wp_join_done
+          all_goals (iexists _; iframe; ipureintro; exact HlOld)
         wp_apply v3rpc.wp_Is_applyErr hIs (GoInterface.ok pi) aEmp HaEmpL $$ [] as %b3 -
         · iframe #
         wp_if_destruct
-        · err_msg eEmp HeEmpm
+        · err_msg_is eEmp HmEmp'
           wp_auto
           wp_join_done
+          all_goals (iexists _; iframe; ipureintro; exact HlEmp)
         wp_apply v3rpc.wp_Is_applyErr hIs (GoInterface.ok pi) aDen HaDenL $$ [] as %b4 -
         · iframe #
         cases b4
@@ -700,17 +734,19 @@ theorem v3rpc.serverWatchStream.recvLoop.wp_proof
           wp_auto
           wp_apply hZErr $$ []
           · iframe #
-          err_msg eDen HeDenm
+          err_msg_is eDen HmDen'
           wp_auto
           wp_join_done
+          all_goals (iexists _; iframe; ipureintro; exact HlDen)
         · wp_auto
-          err_msg eDen HeDenm
+          err_msg_is eDen HmDen'
           wp_auto
           wp_join_done
+          all_goals (iexists _; iframe; ipureintro; exact HlDen)
       ws_rev
       wp_apply +noauto (hHdr sws r Up Dn _ ci tok cd) $$ [] as %h ⟨%t, %ld, %hc, #Hh, %Hhc⟩
       · iframe #
-      create_refused reason
+      create_refused reason Hlr
     · -- cancel
       ihave ⟨Hrt, #Hat⟩ := v3rpc.srvRecvTok_upAtW r.γs L (.cancel cid) $$ Hrt
       icases Hm with ⟨%cr, %Hcrn, Hon, #Hcid⟩
@@ -763,6 +799,8 @@ theorem v3rpc.serverWatchStream.recvLoop.wp_proof
             iframe Hmsg
             isplitr
             · ipureintro; exact ⟨rfl, rfl, rfl⟩
+            isplitr
+            · ipureintro; exact Nat.zero_le _
             iunfold v3rpc.ctrlOk
             iexists L.length, (.cancel cid)
             iframe Hat Hans
