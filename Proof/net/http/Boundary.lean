@@ -1118,11 +1118,13 @@ returns `(0, io.EOF)` short of `R.body` (go1.27.3 `net/http/transfer.go:861-885`
 `examples/axiomcx/bodyreadfail`), where `bodyReader` promises `EOF` only at its end. -/
 opaque bodyFailed (rd : GoInterface) (R : HReq) (r : List w8) : IProp GF
 
-/-- (#88 F1, 2026-12-06) **`io.Copy(dst, rd)` reads `rd` only through its `Read`**, whatever the
-destination (go1.27.3, Linux): `copyBuffer` calls the source's `WriteTo` when it has one (`io/io.go:410`);
+/-- (#88 F1, 2026-12-06) **`io.Copy(dst, rd)` into an `*os.File` reads `rd` only through its `Read`**
+(go1.27.3, Linux; a destination with its own `ReadFrom` could do anything, so this is for a file
+destination, as `snap.Snapshotter.SaveDBFrom`'s): `copyBuffer` calls the source's `WriteTo` when it has one (`io/io.go:410`);
 an `*os.File` destination's `ReadFrom` (`io/io.go:414`) unwraps an `*io.LimitedReader`
-(`os/zero_copy_posix.go:26`) and splices from a source with `SyscallConn` (`os/zero_copy_linux.go:68,
-124-129`), never calling its `Read`. A reader with neither method that is not an `*io.LimitedReader`
+(`os/zero_copy_posix.go:26`), tries `copy_file_range` only from an `*os.File` source (or its
+`fileWithoutWriteTo` wrapper, `zero_copy_linux.go:99-103`: both have `WriteTo`), and splices from a
+source with `SyscallConn` (`os/zero_copy_linux.go:68,124-129`), never calling its `Read`. A reader with neither method that is not an `*io.LimitedReader`
 falls through to `genericReadFrom`/the buffer loop, which only `Read`s (review
 `notes/axiom-review/savedbfrom-copyreads.md`; Go tests `examples/axiomcx/savedbwriteto`,
 `savedbcopyreads`, `srvbodytypes`). -/

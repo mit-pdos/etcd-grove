@@ -216,3 +216,21 @@ predicate `http.copyReadsOnly rd` (no `WriteTo`, no `SyscallConn`, not an `*io.L
 cite this review, and list HTTP/2's `*http2.requestBody`. The client side's `streamHas` (a Content-Length
 streamed body reaching `net/sendfile.go`'s `SyscallConn`) is reported to coordinator-E for `NewRequest_spec`'s
 owner, not changed here.
+
+## Appendix: a short fresh look at the final text (`902a133ec4`, 2026-12-06, a second non-author subagent)
+
+Coordinator-E (#88 7454361458) accepted this review as the `bodyStream` clause's provided it covered the
+final text; the text at `902a133ec4` was written after it, so its changed part got a fresh look.
+**Verdict: nothing refutes it.**
+- `copyReadsOnly` suffices for go1.27.3's Linux `io.Copy` into an `*os.File`: `io.go:410` (`WriteTo`),
+  `:414` → `File.ReadFrom`: `copy_file_range` (unwraps `*io.LimitedReader`; only an `*os.File` or
+  `fileWithoutWriteTo` source, both with `WriteTo`), splice (`SyscallConn`), then `genericReadFrom`, `Read`
+  only. `io.LimitedReader.ty` is the type Perennial's `io.Copy` asserts on (`Code/io.lean:135,625`); a
+  named pointer type has no methods; an embedded `LimitedReader` is not unwrapped; an `*os.File` source has
+  `WriteTo` (`os/file.go:265`). `methodSet` is the dynamic type's, as Go's assertion checks.
+- The `bodyStream` clause: `*http.body`, `*expectContinueReader`, `*http2.requestBody` have only `Read`,
+  `Close` and unexported methods; `srvbodytypes` re-run on HTTP/1.0, 1.1, h2, h2c.
+- Tests: `savedbcopyreads` reproduces; a positive test (a `Read`-only type, value type with pointer-receiver
+  `WriteTo`/`SyscallConn`, a struct embedding a `LimitedReader`: saved through `Read` only) passes.
+- Nits N1 ("whatever the destination" overclaims: a file destination only), N2 (the `copy_file_range`
+  case), N3 (`bodyStreamRead_ok`'s docstring), N4 (Linux in the Spec docstring): applied, docstrings only.

@@ -98,7 +98,9 @@ axiom bodyRead_ok : bodyRead_spec (GF := GF)
 /-- (D42, rafthttp stage 7e: the snapshot handler's) A streamed request body's `Read`
 (`bodyStreamRead_spec`): Go's server reader of a chunked body, whose bytes are a prefix of what the
 client's reader yielded, `EOF` only where its stream ended (the file header's physical assumption,
-`Boundary.lean`). -/
+`Boundary.lean`). (#88 F1, 2026-12-06) It also keeps `bodyStream`'s `copyReadsOnly` clause: a body that
+has yielded a byte is read by `io.Copy` only through `Read` (true of go1.27.3's server bodies:
+`bodyStream`'s docstring; `examples/axiomcx/srvbodytypes`). -/
 axiom bodyStreamRead_ok : bodyStreamRead_spec (GF := GF)
 
 
