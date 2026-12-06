@@ -119,6 +119,17 @@ theorem walFilesFactsC_restartHist {id cid : w64} {σ : StorContents} {Hs : WalH
   exact ⟨hH, by rw [walRead_restartHist]; exact h2, (walCommitLe_restartHist Hs).2 h3,
     walCommitMono_restartHist h4, walIdxLe_restartHist.2 h5, hm.trans h6, hs, he⟩
 
+/-- (B4R-W12) The converse of `walCommitMono_restartHist`: the drop record only appends, and `walCommitMono` is closed
+under prefixes. -/
+theorem walCommitMono_of_restartHist {I : WalHist} (h : walCommitMono (walRestartHist I)) : walCommitMono I := by
+  unfold walRestartHist at h
+  split at h
+  · intro j hj
+    have := h j (by simp only [List.length_append, List.length_singleton]; omega)
+    rw [List.getElem_append_left hj, List.take_append_of_le_length (Nat.le_of_lt hj)] at this
+    exact this
+  · exact h
+
 end c2
 
 section defs
@@ -871,7 +882,12 @@ structure SrvRowsB (GF : BundledGFunctors) where
 /-- The WAL row's timeless part at phase `w`: the kept files (or, after `openWALFromSnapshot`, the open WAL's
 history, at the files' incarnation `B.iw`, which `wal.Open` keeps, with the files' synced mark and their read to
 `B.σ`: what a crash in this phase reads back, ledger 2026-12-05), and the area's crash token. (B4R-W11) The handle is
-the one-shot choice `srvHdlShot B.γhw h` (the `.files` phases hold its pending half, which the open's commit shoots). -/
+the one-shot choice `srvHdlShot B.γhw h` (the `.files` phases hold its pending half, which the open's commit shoots).
+(B4R-W12) **What `.files true` holds beyond `.files false`** (`RecordSnapshotDrop`'s target): nothing but the files'
+facts at the dropped history, `walFilesFactsC id B.cid B.σ (walRestartHist B.Hs) d` in place of `… B.Hs d` (of the
+durable state `d` then on disk, still with `d.cut = 0 ∧ d.pur = 0`); the synced mark stays at `B.Hs.length` (not
+`(walRestartHist B.Hs).length`, which `.handle` holds), and the name, the crash token and `srvHdlPending B.γhw` are the
+same. The handle step's lens: `srvWalRow_filesHandle`. -/
 def srvWalRowT (id : w64) (B : SrvRowsB GF) : WalPh → IProp GF
   | .files dr => iprop(walFilesK B.a id B.cid B.iw B.σ B.Hs dr ∗
       (letI := B.a.ext; letI := B.a.semOk; letI := B.a.has; WalFs.walCrashTok (W := B.a.W)) ∗ srvHdlPending B.γhw)
@@ -969,6 +985,42 @@ theorem srvWalRow_files (dd : GoString) (id : w64) (B : SrvRowsB GF) (dr : Bool)
   unfold srvWalRowT srvWalRowP walImgRow srvCrashRowsK
   iintro ⟨⟨Hf, Ht, -⟩, Hok, Hsp⟩
   iframe Hf Hok Ht Hsp
+
+/-- (B4R-W12) **Lens for the handle step** (`.files true → .handle`, the lent `wal.Open`'s commit), in R9's `walRowAt`
+style: the `.files true` row opens to the kept files (`walFilesK … true`) and the pending handle name
+`srvHdlPending B.γhw` (which the commit shoots, `srvHdl_shoot`); the crash token stays in the row. The wand closes the
+`.handle` row given the shot handle, its history at `walRestartHist B.Hs`, the synced mark at that history's length and
+the handle's three facts; the read facts `.handle` holds at `B.Hs` come from the files' facts at the dropped history
+(`walRead_restartHist`, `walCommitLe_restartHist`, `walCommitMono_of_restartHist`, `walIdxLe_restartHist`). -/
+theorem srvWalRow_filesHandle (id : w64) (B : SrvRowsB GF) :
+    srvWalRowT id B (.files true) ⊢
+      walFilesK B.a id B.cid B.iw B.σ B.Hs true ∗ srvHdlPending B.γhw ∗
+      (∀ h : WalH GF, srvHdlShot B.γhw h -∗ walHistH h (walRestartHist B.Hs) true -∗
+        (letI := B.a.ext; letI := B.a.semOk; letI := B.a.has; letI := B.a.W
+         WalFs.walSyncedLb B.a.dir B.iw (walRestartHist B.Hs).length) -∗
+        ⌜h.toWalA = B.a ∧ h.γ.inc = B.iw ∧ h.md = walMetaEnc id B.cid⌝ -∗ srvWalRowT id B .handle) := by
+  letI := B.a.ext; letI := B.a.semOk; letI := B.a.has; letI := B.a.W
+  simp only [srvWalRowT]
+  iintro ⟨Hf, Ht, Hp⟩
+  iunfold walFilesK at Hf
+  icases Hf with ⟨%d, Hd, Hn, Hs, %hf⟩
+  have ⟨⟨_, h2, h3, h4, h5, _⟩, _⟩ := hf
+  simp only [if_true] at h2 h3 h4 h5
+  iframe Hp
+  isplitl [Hd Hn Hs]
+  · iunfold walFilesK
+    iexists d
+    iframe Hd Hn Hs
+    ipureintro; exact hf
+  iintro %h Hsh Hh Hsy %hh
+  iframe Ht Hsy
+  isplitl [Hsh Hh]
+  · iexists h
+    iframe Hsh Hh
+    ipureintro; exact hh
+  ipureintro
+  exact ⟨by rw [← walRead_restartHist]; exact h2, (walCommitLe_restartHist _).1 h3,
+    walCommitMono_of_restartHist h4, walIdxLe_restartHist.1 h5⟩
 
 /-- **The settled backend row is the image's backend row** (`bkImgRowQ` at the rows' share, (T3a); until then
 `bkImgRow`), with the closed payload's two parts, the
