@@ -63,16 +63,16 @@ theorem getModel_size (k e : GoString) (o : ROpt) (hk : k ≠ []) :
   unfold rangeOptsM endOptsM
   by_cases h1 : e = fromKeyS
   · subst h1
-    by_cases hl : 0 < sint.Z o.Limit' <;> cases hko : o.KeysOnly' <;>
-      simp [hl, hko, opGetModel, opFold, OpFull.getInit, withFromKeyM, withSortM,
+    by_cases hl : 0 < sint.Z o.Limit' <;> cases o.KeysOnly' <;>
+      simp [hl, opGetModel, opFold, OpFull.getInit, withFromKeyM, withSortM,
         withLimitM, withKeysOnlyM, hk, fromKeyS, OpFull.newOp, OpModel.zero]
   · by_cases h2 : e = []
     · subst h2
-      by_cases hl : 0 < sint.Z o.Limit' <;> cases hko : o.KeysOnly' <;>
-        simp [hl, hko, opGetModel, opFold, OpFull.getInit, withSortM,
+      by_cases hl : 0 < sint.Z o.Limit' <;> cases o.KeysOnly' <;>
+        simp [hl, opGetModel, opFold, OpFull.getInit, withSortM,
           withLimitM, withKeysOnlyM, OpFull.newOp, OpModel.zero, fromKeyS]
-    · by_cases hl : 0 < sint.Z o.Limit' <;> cases hko : o.KeysOnly' <;>
-        simp [h1, h2, hl, hko, opGetModel, opFold, OpFull.getInit, withRangeM, withSortM,
+    · by_cases hl : 0 < sint.Z o.Limit' <;> cases o.KeysOnly' <;>
+        simp [h1, h2, hl, opGetModel, opFold, OpFull.getInit, withRangeM, withSortM,
           withLimitM, withKeysOnlyM, OpFull.newOp, OpModel.zero] <;> omega
 
 theorem genIn_range (m : InM) (h : GenIn m) (hk : m.kind = W64 0) :
@@ -629,6 +629,272 @@ theorem genIn_depth (m : InM) (hx : GenShape m) (hk : m.kind = W64 3) : txnDepth
 /-- **A generated transaction fits a gRPC message.** -/
 theorem genIn_size (m : InM) (hx : GenShape m) (hk : m.kind = W64 3) : txnSizeOk (txW m) :=
   txnSizeOk_of_bounds (genIn_bytes m hx hk) (genIn_nodes m hx hk) (by omega)
+
+/-! ## No nested transaction puts a key a later sibling deletes -/
+
+theorem opsPutKeys_mem (k : GoString) : ∀ l : List TxnOp, k ∈ opsPutKeys l ↔ ∃ u ∈ l, k ∈ opPutKeys u
+  | [] => by simp [opsPutKeys]
+  | u :: l => by simp [opsPutKeys, opsPutKeys_mem k l]
+
+theorem opsDelOps_mem (o : OpFull) : ∀ l : List TxnOp, o ∈ opsDelOps l ↔ ∃ u ∈ l, o ∈ opDelOps u
+  | [] => by simp [opsDelOps]
+  | u :: l => by simp [opsDelOps, opsDelOps_mem o l]
+
+/-- What an operation's wire form and its model item share. -/
+def OpFacts (x : InM) (fr : Int) (op : TOp) : Prop :=
+  txnSibSafe (wOne x fr op) ∧
+  (∀ k ∈ opPutKeys (wOne x fr op), k ≠ [] ∧ ∃ w, mItem x fr op = some w ∧ k ∈ w.puts) ∧
+  (∀ o ∈ opDelOps (wOne x fr op), ∀ k, k ≠ [] → inRange o.key o.base.rangeEnd k = true →
+    ∃ w, mItem x fr op = some w ∧ delCovL w k = true) ∧
+  (∀ w, mItem x fr op = some w → ∀ k ∈ w.puts, k ≠ [])
+
+/-- What a branch's wire form and its model writes share. -/
+def BrFacts (x : InM) (fr : Int) (ops : List TOp) : Prop :=
+  txnSibSafeL (wOpsL x fr ops) ∧
+  (∀ k ∈ opsPutKeys (wOpsL x fr ops), k ≠ [] ∧ k ∈ (branchOkL x fr ops).1.puts) ∧
+  (∀ o ∈ opsDelOps (wOpsL x fr ops), ∀ k, k ≠ [] → inRange o.key o.base.rangeEnd k = true →
+    delCovL (branchOkL x fr ops).1 k = true) ∧
+  (∀ k ∈ (branchOkL x fr ops).1.puts, k ≠ [])
+
+theorem putTxnOp_facts (o : OpFull) :
+    txnSibSafe (txn.putTxnOp o) ∧ opPutKeys (txn.putTxnOp o) = [o.key] ∧
+      opDelOps (txn.putTxnOp o) = [] ∧ ∀ v, sibOkT (txn.putTxnOp o) v := by
+  unfold txn.putTxnOp
+  split
+  · simp [txnSibSafe, opPutKeys, opDelOps, sibOkT]
+  · split <;> simp [txnSibSafe, opPutKeys, opDelOps, sibOkT]
+
+theorem leaf_facts (x : InM) (fr : Int) (op : TOp) (hg : opOkG op) (k3 : op.Kind' ≠ W64 3) :
+    OpFacts x fr op ∧ ∀ v, sibOkT (wOne x fr op) v := by
+  unfold OpFacts
+  rcases wOne_leaf x fr op hg k3 with ⟨k1, h⟩ | ⟨k2, h⟩ | ⟨k0, h⟩
+  · obtain ⟨n1, n2, n3, n4⟩ := putTxnOp_facts (putWireOf (opPutModel op.Key' op.Val' (putOptsM op.Ign')))
+    have hkey : (putWireOf (opPutModel op.Key' op.Val' (putOptsM op.Ign'))).key = op.Key' := by
+      rw [putWireOf_putOpts]; simp [txn.putOpOf]
+    have hm : mItem x fr op = some ⟨[op.Key'], [], []⟩ := by unfold mItem; rw [if_pos k1]
+    have hne := wks_ne _ (hg.2.2.2.1 k1).1
+    rw [h]
+    refine ⟨⟨n1, ?_, ?_, ?_⟩, n4⟩
+    · rw [n2, hkey]; intro k hk
+      rw [List.mem_singleton] at hk; subst hk
+      exact ⟨hne, _, hm, List.mem_singleton_self _⟩
+    · rw [n3]; intro o ho; cases ho
+    · rw [hm]; intro w hw k hk; cases hw
+      rw [List.mem_singleton] at hk; subst hk; exact hne
+  · obtain ⟨hkey, he⟩ := hg.2.2.2.2 k2
+    have hne := wks_ne _ hkey
+    obtain ⟨e1, e2⟩ := deleteWireOf_delOpts op.Key' op.End' hne
+    have hm : mItem x fr op = some ⟨[], [op.Key'], [op.End']⟩ := by
+      unfold mItem; rw [if_neg (by rw [k2]; decide), if_pos k2]
+    rw [h]
+    refine ⟨⟨by simp [txnSibSafe], by simp [opPutKeys], ?_, ?_⟩, fun v => by simp [sibOkT]⟩
+    · intro o ho k _ hin
+      simp only [opDelOps, List.mem_singleton] at ho
+      subst ho
+      refine ⟨_, hm, ?_⟩
+      simp only [delW] at hin
+      rw [e1, e2] at hin
+      simp [delCovL, inRangeL_eq, hin]
+    · rw [hm]; intro w hw k hk; cases hw; cases hk
+  · have hm : mItem x fr op = none := by
+      unfold mItem
+      rw [if_neg (by rw [k0]; decide), if_neg (by rw [k0]; decide), if_neg (by rw [k0]; decide)]
+    rw [h]
+    refine ⟨⟨by simp [txnSibSafe], by simp [opPutKeys], by simp [opDelOps], ?_⟩,
+      fun v => by simp [sibOkT]⟩
+    rw [hm]; intro w hw; cases hw
+
+theorem wsOk_mItem (x : InM) (fr : Int) (op : TOp) (w : WSetM) (h : mItem x fr op = some w) :
+    WsOk w := by
+  unfold mItem at h
+  split at h
+  · cases h; rfl
+  split at h
+  · cases h; rfl
+  split at h
+  · cases h; exact wsOk_union _ _ (branchOkL_ok _ _ _) (branchOkL_ok _ _ _)
+  · cases h
+
+theorem node_facts (x : InM) (fr : Int) (op : TOp) (k3 : op.Kind' = W64 3)
+    (ht : BrFacts x (nodeTxL x fr (sint.Z op.Sub')).idx (nodeTxL x fr (sint.Z op.Sub')).thn)
+    (he : BrFacts x (nodeTxL x fr (sint.Z op.Sub')).idx (nodeTxL x fr (sint.Z op.Sub')).els) :
+    OpFacts x fr op := by
+  unfold OpFacts
+  obtain ⟨t, htd⟩ : ∃ t, t = nodeTxL x fr (sint.Z op.Sub') := ⟨_, rfl⟩
+  rw [← htd] at ht he
+  have hm : mItem x fr op = some (unionL (branchOkL x t.idx t.thn).1 (branchOkL x t.idx t.els).1) := by
+    unfold mItem
+    rw [if_neg (by rw [k3]; decide), if_neg (by rw [k3]; decide), if_pos k3, ← htd]
+  have hw := wOne_txnW x fr op k3
+  rw [← htd] at hw
+  obtain ⟨a1, b1, c1, d1⟩ := ht
+  obtain ⟨a2, b2, c2, d2⟩ := he
+  refine ⟨?_, ?_, ?_, ?_⟩
+  · rw [hw]; exact ⟨a1, a2⟩
+  · rw [hw]; intro k hk
+    simp only [opPutKeys, List.mem_append] at hk
+    refine ⟨?_, _, hm, ?_⟩
+    · rcases hk with hk | hk
+      · exact (b1 k hk).1
+      · exact (b2 k hk).1
+    · rw [unionL_puts]
+      rcases hk with hk | hk
+      · exact Or.inl (b1 k hk).2
+      · exact Or.inr (b2 k hk).2
+  · rw [hw]; intro o ho k hk hin
+    simp only [opDelOps, List.mem_append] at ho
+    refine ⟨_, hm, ?_⟩
+    rw [delCovL_union _ _ (branchOkL_ok _ _ _), Bool.or_eq_true]
+    rcases ho with ho | ho
+    · exact Or.inl (c1 o ho k hk hin)
+    · exact Or.inr (c2 o ho k hk hin)
+  · rw [hm]; intro w hw k hk; cases hw
+    rcases (unionL_puts _ _ k).1 hk with hk | hk
+    · exact d1 k hk
+    · exact d2 k hk
+
+theorem branch_items (x : InM) (fr : Int) (ops : List TOp) (h : (branchOkL x fr ops).2 = true) :
+    (∀ op ∈ ops, subOk x fr op) ∧ pairsBad (ops.filterMap (mItem x fr)) = false ∧
+      (branchOkL x fr ops).1 = (ops.filterMap (mItem x fr)).foldl unionL zW := by
+  rw [branchOkL_unfold] at h ⊢
+  by_cases hall : ∀ op ∈ ops, subOk x fr op
+  · rw [boFold_some x fr ops [] hall, List.nil_append] at h ⊢
+    cases hp : pairsBad (ops.filterMap (mItem x fr))
+    · refine ⟨hall, rfl, ?_⟩
+      simp [boFin, hp]
+    · simp [boFin, hp] at h
+  · rw [boFold_none x fr ops [] (Classical.byContradiction fun hc =>
+      hall (fun op hop => Classical.byContradiction fun hn => hc ⟨op, hop, hn⟩))] at h
+    cases h
+
+theorem sib_list (x : InM) (hok : ∀ op ∈ allOpsL x, opOkG op) (fr : Int) : ∀ l : List TOp,
+    (∀ o ∈ l, o ∈ allOpsL x) → (∀ op ∈ l, OpFacts x fr op) →
+    ((l.filterMap (mItem x fr)).map wIt).Pairwise compat → txnSibSafeL (wOpsL x fr l)
+  | [], _, _, _ => by rw [wOpsL_nil]; simp [txnSibSafeL]
+  | op :: l, hl, hf, hp => by
+    have hl' : ∀ o ∈ l, o ∈ allOpsL x := fun o h => hl o (List.mem_cons_of_mem _ h)
+    have hf' : ∀ o ∈ l, OpFacts x fr o := fun o h => hf o (List.mem_cons_of_mem _ h)
+    have hop := hf op List.mem_cons_self
+    rw [List.filterMap_cons] at hp
+    have hpt : ((l.filterMap (mItem x fr)).map wIt).Pairwise compat := by
+      cases hm : mItem x fr op with
+      | none => rw [hm] at hp; exact hp
+      | some w =>
+        simp only [hm] at hp
+        rw [List.map_cons, List.pairwise_cons] at hp
+        exact hp.2
+    rw [wOpsL_cons x hok fr op l hl]
+    simp only [txnSibSafeL]
+    refine ⟨?_, hop.1, sib_list x hok fr l hl' hf' hpt⟩
+    intro v hv
+    by_cases k3 : op.Kind' = W64 3
+    · have hu := wOne_txnW x fr op k3
+      rw [hu]
+      simp only [sibOkT]
+      intro k hk o ho
+      rw [← hu] at hk
+      obtain ⟨hk0, w, hw, hkw⟩ := hop.2.1 k hk
+      obtain ⟨op', hop', rfl⟩ := mem_wOpsL x hok fr l hl' v hv
+      cases hin : inRange o.key o.base.rangeEnd k
+      · rfl
+      · exfalso
+        obtain ⟨w', hw', hcov⟩ := (hf' op' hop').2.2.1 o ho k hk0 hin
+        simp only [hw] at hp
+        rw [List.map_cons, List.pairwise_cons] at hp
+        have hc := hp.1
+        have hmem : w' ∈ l.filterMap (mItem x fr) := List.mem_filterMap.2 ⟨op', hop', hw'⟩
+        have := ((hc (wIt w') (List.mem_map.2 ⟨w', hmem, rfl⟩)) k hk0).1
+          (by simp [wIt, hkw])
+        simp [wIt] at this
+        rw [this.2] at hcov
+        cases hcov
+    · exact (leaf_facts x fr op (hok op (hl op List.mem_cons_self)) k3).2 v
+
+/-- **A branch the model's `branchOk` accepts has its facts**, at every depth. -/
+theorem br_facts (x : InM) (hx : ChkOk x) : ∀ (n : Nat) (fr : Int) (ops : List TOp),
+    brMeasure x fr ops = n → (∀ o ∈ ops, o ∈ allOpsL x) → (branchOkL x fr ops).2 = true →
+    BrFacts x fr ops := by
+  intro n
+  induction n using Nat.strongRecOn with
+  | _ n IH =>
+  intro fr ops hn hops hok
+  obtain ⟨hsub, hpb, heq⟩ := branch_items x fr ops hok
+  have hfacts : ∀ op ∈ ops, OpFacts x fr op := by
+    intro op hop
+    by_cases k3 : op.Kind' = W64 3
+    · have hne : ops ≠ [] := List.ne_nil_of_mem hop
+      have hs := nodeTx_ops_sub x fr (sint.Z op.Sub')
+      obtain ⟨a, b⟩ := hsub op hop k3
+      exact node_facts x fr op k3
+        (IH _ (by rw [← hn]; exact brMeasure_lt x fr _ ops hne _ (Or.inl rfl)) _ _ rfl
+          (fun o h => hs o (List.mem_append_left _ h)) a)
+        (IH _ (by rw [← hn]; exact brMeasure_lt x fr _ ops hne _ (Or.inr rfl)) _ _ rfl
+          (fun o h => hs o (List.mem_append_right _ h)) b)
+    · exact (leaf_facts x fr op (hx.ops op (hops op hop)) k3).1
+  have hws : ∀ w ∈ ops.filterMap (mItem x fr), WsOk w := by
+    intro w hw
+    obtain ⟨op, _, hm⟩ := List.mem_filterMap.1 hw
+    exact wsOk_mItem x fr op w hm
+  have hputs : ∀ w ∈ ops.filterMap (mItem x fr), ∀ k ∈ w.puts, k ≠ [] := by
+    intro w hw
+    obtain ⟨op, hop, hm⟩ := List.mem_filterMap.1 hw
+    exact (hfacts op hop).2.2.2 w hm
+  obtain ⟨hU1, hU2⟩ := foldl_union_res _ zW wsOk_zW hws
+  refine ⟨?_, ?_, ?_, ?_⟩
+  · exact sib_list x hx.ops fr ops hops hfacts ((pairsBad_false_iff _ hputs).1 hpb)
+  · intro k hk
+    obtain ⟨u, hu, hku⟩ := (opsPutKeys_mem k _).1 hk
+    obtain ⟨op, hop, rfl⟩ := mem_wOpsL x hx.ops fr ops hops u hu
+    obtain ⟨hk0, w, hw, hkw⟩ := (hfacts op hop).2.1 k hku
+    refine ⟨hk0, ?_⟩
+    rw [heq, hU1]
+    exact Or.inr (List.any_eq_true.2 ⟨w, List.mem_filterMap.2 ⟨op, hop, hw⟩, decide_eq_true hkw⟩)
+  · intro o ho k hk hin
+    obtain ⟨u, hu, hou⟩ := (opsDelOps_mem o _).1 ho
+    obtain ⟨op, hop, rfl⟩ := mem_wOpsL x hx.ops fr ops hops u hu
+    obtain ⟨w, hw, hcov⟩ := (hfacts op hop).2.2.1 o hou k hk hin
+    rw [heq, hU2, Bool.or_eq_true]
+    exact Or.inr (List.any_eq_true.2 ⟨w, List.mem_filterMap.2 ⟨op, hop, hw⟩, hcov⟩)
+  · intro k hk
+    rw [heq, hU1] at hk
+    rcases hk with hk | hk
+    · cases hk
+    · obtain ⟨w, hw, hkw⟩ := List.any_eq_true.1 hk
+      exact hputs w hw k (of_decide_eq_true hkw)
+
+/-- **A generated transaction the handler accepts has no nested transaction putting a key a later
+sibling deletes.** -/
+theorem genIn_sib (m : InM) (hx : ChkOk m) (htm : tooManyOpsL m (topTxL m) (W64 128) = false)
+    (hr : txnRefusal (txW m) = none) :
+    txnSibSafeL (txW m).thenOps ∧ txnSibSafeL (txW m).elseOps := by
+  have h := txnRefusal_iff m hx htm
+  change txnRefusal (txW m) = _ at h
+  rw [hr] at h
+  split at h
+  · rename_i hb
+    rw [Bool.and_eq_true] at hb
+    rw [show txW m = _ from txnWireOf_txnOfIn m]
+    exact ⟨(br_facts m hx _ (-1) m.thn rfl (fun o h => top_ops_sub m o (List.mem_append_left _ h)) hb.1).1,
+      (br_facts m hx _ (-1) m.els rfl (fun o h => top_ops_sub m o (List.mem_append_right _ h)) hb.2).1⟩
+  · cases h
+
+/-! ## A generated transaction -/
+
+/-- **A generated transaction meets `callTxn`'s premises.** -/
+theorem genIn_txn (m : InM) (h : GenIn m) (hk : m.kind = W64 3) :
+    ChkOk m ∧ txnDepthOk (txW m) ∧
+    (txnRefusal (txW m) = none →
+      txnNestOk (txW m) ∧ (txn.txnReadonly (txW m) = true → txnModelIn (txW m))) ∧
+    txnSizeOk (txW m) ∧ txn.txnSerializable (txW m) = false ∧
+    tooManyOpsL m (topTxL m) (W64 128) = false := by
+  obtain ⟨hc, htm⟩ := genIn_chk m h hk
+  have hne : m.thn ++ m.els ≠ [] := by
+    obtain ⟨⟨-, -, -, -, -, -, h3⟩, -⟩ := h
+    exact (h3 hk).2.2.2.1
+  refine ⟨hc, genIn_depth m h.1 hk, fun hr => ?_, genIn_size m h.1 hk, genIn_serializable m hc hne, htm⟩
+  obtain ⟨n1, n2⟩ := genIn_noCut m hc
+  obtain ⟨s1, s2⟩ := genIn_sib m hc htm hr
+  exact ⟨⟨n1, n2, s1, s2⟩, fun _ => genIn_modelIn m hc⟩
 
 end pure
 
