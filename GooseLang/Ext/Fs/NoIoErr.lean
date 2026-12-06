@@ -141,6 +141,15 @@ theorem isFsStep_maps {S : IoSet} {o : String} {v : val} {st : OsState} {e' : Ex
   · -- DirReadNext
     obtain ⟨fd, df, u, s, r, -, -, -, h⟩ := hs
     rcases h with ⟨b, -, -, rfl, -⟩ | ⟨-, rfl, -⟩ | ⟨e, -, -, rfl, -⟩ <;> rfl
+  · -- Unlinkat
+    obtain ⟨fd, b, df, k, start, p, -, -, -, -, h⟩ := hs
+    rcases h with ⟨-, i, -, ⟨rfl, -⟩ | ⟨e, -, -, rfl | rfl⟩⟩ | ⟨e, -, -, rfl⟩ <;> rfl
+  · -- Rmdirat
+    obtain ⟨fd, b, df, k, start, p, -, -, -, -, h⟩ := hs
+    rcases h with ⟨-, j', -, -, ⟨rfl, -⟩ | ⟨e, -, -, rfl | rfl⟩⟩ | ⟨e, -, -, rfl⟩ <;> rfl
+  · -- Openat
+    obtain ⟨fd, b, df, -, -, -, h⟩ := hs
+    rcases h with ⟨-, j', fd', -, -, rfl, -⟩ | ⟨e, -, rfl, -⟩ <;> rfl
   · exact hc.elim
 
 /-- A covered call has an outcome satisfying what `NoIoErr` asks of it. -/
@@ -208,12 +217,29 @@ theorem noIoErr_good {S : IoSet} {o : String} {v : val} {st : OsState} {e' : Exp
       simp only [IsFsStep]
       exact .inr ⟨p, fl, t, start, hv, hntp, hab, hfl, hc, .inr ⟨ENOENT, by decide, rfl, rfl⟩⟩
     · exact ⟨e', st', hs0, fun h => hno h _, fun _ => ⟨t, p, fl, hv, fun h => absurd h hA⟩⟩
+  by_cases hua : o = "Unlinkat"
+  · subst hua
+    simp only [IsFsStep] at hs
+    obtain ⟨fd, b, df, k, start, p, hv, hb, hdf, hc, -⟩ := hs
+    refine ⟨Val (#EISDIR), st.metaEnd k, ?_, fun h => hno h _, fun _ => ⟨k, fd, b, df, hv, hdf, fun _ => rfl⟩⟩
+    simp only [IsFsStep]
+    exact ⟨fd, b, df, k, start, p, hv, hb, hdf, hc, .inr ⟨EISDIR, by decide, rfl, rfl⟩⟩
+  by_cases hra : o = "Rmdirat"
+  · subst hra
+    simp only [IsFsStep] at hs
+    obtain ⟨fd, b, df, k, start, p, hv, hb, hdf, hc, -⟩ := hs
+    refine ⟨Val (#ENOTEMPTY), st.metaEnd k, ?_, fun h => hno h _,
+      fun _ => ⟨k, fd, b, df, hv, hdf, fun _ => rfl⟩⟩
+    simp only [IsFsStep]
+    exact ⟨fd, b, df, k, start, p, hv, hb, hdf, hc, .inr ⟨ENOTEMPTY, by decide, rfl, rfl⟩⟩
   refine ⟨e', st', hs, fun h => hno h _, fun _ => ?_⟩
   unfold PathErrno
   split
   · exact absurd rfl hu
   · exact absurd rfl hr
   · exact absurd rfl ho
+  · exact absurd rfl hua
+  · exact absurd rfl hra
   · trivial
 
 end keeps

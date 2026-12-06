@@ -96,7 +96,10 @@ are covered on an fd of a covered inode (since 2026-11-19), a lock call only whe
 (`LockStep`, `locks_spurious_eagain.go`); a covered blocking one ends with errno 0 or waits (its wait, a
 step since 2026-11-20, counts as `ErrnoZero`: the user's approval of option (A)). `flock` is not covered here: `NoMapLockErr` covers it (in the
 same form, its non-blocking `EAGAIN` allowed; the user's decision of 2026-11-20: one assumption per call, but for an `open` with no free fd, which both may name, `noIoErr_noMapLockErr_keeps`). A path call is covered only on
-paths that fit (`PathFits`, each of `rename`'s two). -/
+paths that fit (`PathFits`, each of `rename`'s two). The calls relative to a directory fd (`unlinkat`,
+with or without `AT_REMOVEDIR`, and `openat` of a directory: `Unlinkat`, `Rmdirat`, `Openat`; 2026-12-06,
+#88, pending review) are covered as the other calls on a directory fd, on an fd of a covered directory
+(by inode), and only on a name that fits (`PathFits`, at most 255 bytes). -/
 def IoCovers (S : IoSet) (o : String) (v : val) (st : OsState) : Prop :=
   match o with
   | "Fsync" | "Close" | "Fstat" =>
@@ -116,6 +119,11 @@ def IoCovers (S : IoSet) (o : String) (v : val) (st : OsState) : Prop :=
       FdOpen st fd d ∧ S.ino st d.ino ∧ cmd.toNat = F_OFD_SETLKW
   | "DirReadNext" => ∃ (fd : w64) (df : OsDirFd), v = #fd ∧ st.proc.dfds !! fd = some df ∧
       S.ino st df.ino
+  | "Unlinkat" | "Rmdirat" => ∃ (k : Nat) (fd : w64) (b : GoString) (df : OsDirFd),
+      v = PairV (osTokV k) (PairV (#fd) (#b)) ∧ st.proc.dfds !! fd = some df ∧ S.ino st df.ino ∧
+      PathFits b
+  | "Openat" => ∃ (fd : w64) (b : GoString) (df : OsDirFd), v = PairV (#fd) (#b) ∧
+      st.proc.dfds !! fd = some df ∧ S.ino st df.ino ∧ PathFits b
   | _ => False
 
 /-- The outcome `e'` of the operation `o` has errno 0: a success. For a directory read
@@ -126,7 +134,7 @@ the user's approval of option (A)): so a covered blocking request ends with errn
 fails (the semantics' only step to a call is the same call's wait). -/
 def ErrnoZero (o : String) (e' : Expr) : Prop :=
   match o with
-  | "PWriteFinish" | "Fstat" | "PRead" | "Open" => ∃ r : val, e' = osRes r 0
+  | "PWriteFinish" | "Fstat" | "PRead" | "Open" | "Openat" => ∃ r : val, e' = osRes r 0
   | "OfdLock" => e' = Val (#(0 : w64)) ∨ ∃ w : val, e' = ExternalOp fsExt.name "OfdLock" (Val w)
   | "DirReadNext" => ∃ (b : GoString) (dn e : w64), e' = Val (PairV (#b) (PairV (#dn) (#e))) ∧
       (e = 0 ∨ e = ENOENT)
@@ -145,7 +153,10 @@ since 2026-11-23, the user's approval for claim #34, `wal.Exist`): of the call `
 `v`, from `st`: `ENOENT` when the path has no entry and its parent is a directory (the last
 component's lookup finds nothing: `unlink(2)`, `rmdir(2)`, and `open(2)` without `O_CREAT` from a
 state with a free fd, the result fd `-1`); `EISDIR` for an `unlink` of a directory; `ENOTEMPTY` for an
-`rmdir` of a directory with an entry. Nothing for any other case or call (an `open` with no free fd
+`rmdir` of a directory with an entry; and the same two of the calls relative to a directory fd
+(2026-12-06, #88, pending review): `EISDIR` for an `unlinkat` without `AT_REMOVEDIR` of a name holding
+a directory, `ENOTEMPTY` for an `unlinkat` with it of a name holding a directory with an entry
+(`examples/osfs/semantics/meta_at_calls.go`, measured). Nothing for any other case or call (an `open` with no free fd
 included: Linux takes the fd first, `EMFILE`, and `NoMapLockErr` speaks of it). Each case is one
 where the semantics has no success (`Impl.lean`: `Unlink` succeeds only on a file, `Rmdir` only on an
 empty directory, both only where the entry exists; `Open` without `O_CREAT` only where the path
@@ -162,6 +173,13 @@ def PathErrno (o : String) (v : val) (st : OsState) (e' : Expr) : Prop :=
   | "Open" => ∃ (k : Nat) (p : GoString) (fl : w64), v = PairV (osTokV k) (PairV (#p) (#fl)) ∧
       ((fl.toNat / O_CREAT % 2 = 0 ∧ st.lookup p = none ∧ st.ParentDir p ∧ ∃ fd, FdFree st fd) →
         e' = osRes (#(-1 : w64)) ENOENT)
+  | "Unlinkat" => ∃ (k : Nat) (fd : w64) (b : GoString) (df : OsDirFd),
+      v = PairV (osTokV k) (PairV (#fd) (#b)) ∧ st.proc.dfds !! fd = some df ∧
+      ((∃ j, st.tree.entry df.ino b = some (.dir j)) → e' = Val (#EISDIR))
+  | "Rmdirat" => ∃ (k : Nat) (fd : w64) (b : GoString) (df : OsDirFd),
+      v = PairV (osTokV k) (PairV (#fd) (#b)) ∧ st.proc.dfds !! fd = some df ∧
+      ((∃ j c n, st.tree.entry df.ino b = some (.dir j) ∧ st.tree.entry j c = some n) →
+        e' = Val (#ENOTEMPTY))
   | _ => True
 
 end noIoErr
@@ -172,8 +190,10 @@ from that state (`ErrnoZero`). It excludes, on those files: a failing `fsync`/`f
 `ENOSPC`, `EDQUOT`); a `pwrite` ending with an errno (`EIO`, `ENOSPC`, `EDQUOT`, `EINTR`) where a write
 of at least one byte could land (its offset below `maxBytes`, or no data); a failing `ftruncate` or
 `fallocate` of a size up to `maxBytes`; a failing `fstat`, `pread` or `close` of a covered file, or
-`fsync`/`close` of a covered directory; and a failing `open`, `rename`, `mkdir`, `unlink` or `rmdir`
-on a covered path that fits (`PathFits`) where the call can succeed (the path resolves as the call
+`fsync`/`close` of a covered directory; a failing `open`, `rename`, `mkdir`, `unlink` or `rmdir`
+on a covered path that fits (`PathFits`), and (since 2026-12-06, #88, pending review) a failing
+`unlinkat` (with or without `AT_REMOVEDIR`) or `openat` of a directory, on a name that fits under an fd
+of a covered directory, where the call can succeed (the path resolves as the call
 needs; the model always has a free fd for `open`, so `EMFILE`/`ENFILE` are excluded too, which the
 environment's fd limits make true: `Impl.lean`'s "Environment", `env_config.go`). Since 2026-11-19 also: a failing blocking OFD lock request (`fcntl` with
 `F_OFD_SETLKW`) on a covered file that no other description conflicts with (`LockConflict`: another
