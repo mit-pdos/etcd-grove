@@ -480,6 +480,24 @@ two frame laws, and the lent `specFilesAt` instance from the restated law.
 5. G-R13a's restatement and the re-proof of `bootstrapBackend`/`recoverSnapshot`; the lent `ValidSnapshotEntries`.
 6. `wp_proofRestartBranchK`, then `wp_proofRestartRecoverK`.
 
+**START HERE (2026-12-06, session b4r-r21; branch `b4r-r21-wip/2026-12-06`, WIP; DRAFT pending coordinator-E's OK,
+#50 7461129737). `tornLaw` restated in the update form; the plain form re-derived and building; `RestartSnapLent.lean`
+written but NOT green (budget).**
+- **Done (builds: `recoverSnapshot` VM exit 0):** `wal.ValidSnapshotEntries.tornLaw` (`Spec/.../etcdserver/
+  ValidSnapshotEntriesTorn.lean:98`) restated in the update form (binders `ic`, `Q`; the AU's commit certifies
+  `walFilesRT`'s facts and `walNamed a.dir ic`; post `Q o`, the torn arm with `walTornI a.dir ic`; why it claims no more:
+  its docstring); the old statement kept as `tornLawRT` (`:129`) and derived, `tornLawRT_of_tornLaw`
+  (`Proof/.../etcdserver/recoverSnapshot.lean`), which `specFilesAt_T` now uses (its only user; the `Link` unchanged).
+  Ledger R20 entry amended with the before/after.
+- **Not green:** `RestartSnapLent.lean` (`fwCap`, `fwCap_files`, `srvFw`, `srvFwT`, `srvFw_swap`, `srvRowsT_named`,
+  `wal.ValidSnapshotEntries.specFilesAt_lent`, over the torn law alone). VM build exit 1, errors: (1) `:110`
+  `srvRowsT_named`'s `iframe Hd Hn` cannot frame `walNamed B.a.dir B.iw` (probably the instance under `letI`: try
+  `iexact`/`iframe` with `(W := B.a.W)` or frame after `iunfold`); (2) `:139`, `:148`, `:173` `Unknown identifier id0`:
+  `obtain ⟨rfl, rfl, …⟩` on `id = id0` substitutes `id0` away, so write `id` there.
+- **Next:** fix those two, VM build of `RestartSnapLent`, then the full build, tcb `--check`, axiom-tok, mode, tier,
+  bounds and the fresh reach scan (`nomention wal.ValidSnapshotEntries.tornLaw tornLawRT srvFw srvFwT fwCap`), then push
+  `b4r-r21/2026-12-06` (not landed until coordinator-E's OK).
+
 **START HERE (2026-12-06, session b4r-r20; branch `b4r-r20/2026-12-06`, off `origin/lean` `29445bdaa1`). R13's step 5
 STOPPED at the torn arm (section "R20" above). The crash-mode files form `Fw` and the two frame laws are designed and
 provable, and so are the non-torn arms of the lent `specFilesAt`. The torn arm needs `tornLaw`'s claim (the torn read's
