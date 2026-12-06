@@ -1,7 +1,8 @@
 /-
 **The etcd replies' models read off their protobuf contents** (#81 K-a2, step S6 preparation, 2026-12-04):
 the pure maps from the instances' content records to the grpc models' records (`hdrMOfC`: a
-`ResponseHeader`'s content to `HdrM`; `kvOfC`: a `KeyValue`'s to `EtcdKv`), and the laws that read the old
+`ResponseHeader`'s content to `HdrM`; `kvOfC`: a `KeyValue`'s to `EtcdKv`; moved to `InvKVConn.lean` at #81 S6R,
+2026-12-05, where the registered models' frozen `send`s use them), and the laws that read the old
 models' frozen fields off the instances' frozen sub-messages (`optHdr_hdrFull`, `kvRoC_kvIs`,
 `kvsRoC_kvsIs`): what the restated replies' `recv ⊢ old recv` lemmas use (`KVRespCodec.lean`,
 `LeaseRespCodec.lean`).
@@ -21,16 +22,6 @@ namespace Perennial
 namespace EtcdGrove
 
 open Iris Iris.BI go_etcd_io.etcd.api.v3 EtcdPb
-
-/-- **A `ResponseHeader`'s model, read off its content** (its unknown fields dropped). -/
-def hdrMOfC (h : HdrC) : HdrM := ⟨h.clusterId, h.memberId, h.revision, h.raftTerm, h.leaderId⟩
-
-/-- **The header model of an optional `ResponseHeader`** (the empty header's if absent; the restated
-replies' `recv` says it is present). -/
-def optHdrM (o : Option HdrC) : HdrM := hdrMOfC (o.getD hdrEmpty)
-
-/-- **A `KeyValue`'s model, read off its content.** -/
-def kvOfC (k : KvC) : EtcdKv := ⟨k.key, k.createRevision, k.modRevision, k.version, k.value, k.lease⟩
 
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp]
