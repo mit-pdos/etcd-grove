@@ -207,18 +207,21 @@ instance clkInv_timeless : Timeless (clkInv (GF := GF)) := by
 /-- Every recorded time is a reading of the clock. -/
 theorem evOks_clk (L : List Clk) : ∀ evs : List Ev,
     monoListAuthOwn (GF := GF) eg.clk 1 L ∗ ([∗list] e ∈ evs, evOk e) ⊢
-      monoListAuthOwn eg.clk 1 L ∗ ⌜∀ e ∈ evs, evClk e ∈ L⌝
+      monoListAuthOwn eg.clk 1 L ∗ ([∗list] e ∈ evs, evOk e) ∗ ⌜∀ e ∈ evs, evClk e ∈ L⌝
   | [] => by
-    iintro ⟨Ha, -⟩; iframe Ha; ipureintro; intro e he; cases he
+    iintro ⟨Ha, Hl⟩; iframe Ha Hl; ipureintro; intro e he; cases he
   | e :: evs => by
     iintro ⟨Ha, Hl⟩
-    icases BigSepL.bigSepL_cons.1 $$ Hl with ⟨He, Hl⟩
-    icases evOks_clk L evs $$ [Ha Hl] with ⟨Ha, %hl⟩
+    icases BigSepL.bigSepL_cons.1 $$ Hl with ⟨#He, Hl⟩
+    icases evOks_clk L evs $$ [Ha Hl] with ⟨Ha, Hl, %hl⟩
     · iframe Ha Hl
+    ihave #He' := He
     unfold evOk clkLb
-    icases He with ⟨⟨%L', Hlb, %hm⟩, -⟩
+    icases He' with ⟨⟨%L', Hlb, %hm⟩, -⟩
     icases mono_list_auth_lb_valid eg.clk 1 L L' $$ Ha Hlb with %hv
     iframe Ha
+    isplitl
+    · iapply BigSepL.bigSepL_cons.2; iframe He Hl
     ipureintro
     intro e' he'
     rcases List.mem_cons.1 he' with rfl | he'
@@ -410,6 +413,201 @@ theorem srvRaise_law_holds : srvRaise.law (GF := GF) := by
     iframe Hrec Hs Hsyn
   imodintro
   iframe Hnc Hcell Hes
+
+
+/-- A fact read off resources, keeping them. -/
+theorem keep_pure {P : IProp GF} {φ : Prop} (h : P ⊢ ⌜φ⌝) : P ⊢ P ∗ ⌜φ⌝ :=
+  (and_intro .rfl h).trans persistent_and_sep_mp
+
+/-- All of the committed data is its two halves. -/
+theorem boltStateV_halves (γ : bbolt.BoltName) (X : Data) (μ : Nat) :
+    bbolt.boltStateV (GF := GF) γ 1 X μ ⊣⊢
+      bbolt.boltStateV γ (1 : Qp).half X μ ∗ bbolt.boltStateV γ (1 : Qp).half X μ := by
+  conv => lhs; rw [← Qp.half_add_half 1]
+  exact (bbolt.boltStateV_fractional γ X μ).fractional _ _
+
+theorem srvN_sub_db : (↑srvN : CoPset) ⊆ ⊤ \ ↑dbN := by
+  unfold srvN dbN etcdapiN; solve_ndisj
+theorem logN_sub_db : (↑logN : CoPset) ⊆ (⊤ \ ↑dbN) \ ↑srvN := by
+  unfold logN srvN dbN etcdapiN; solve_ndisj
+theorem clkN_sub_db : (↑clkN : CoPset) ⊆ ((⊤ \ ↑dbN) \ ↑srvN) \ ↑logN := by
+  unfold clkN logN srvN dbN etcdapiN; solve_ndisj
+
+/-- **The commit LP** (`srvCommit.law`) given the database's namespace, `c.γ.ns = dbN` (what `Open` returns,
+`γ.ns = N`): the update's outer mask `⊤ \ ↑c.γ.ns` must hold the server's, the log's and the clock's invariants,
+and `c.γ.ns` is known only inside `srvCtx` otherwise. -/
+theorem srvCommit_holds_ns (g : Nat) (sn : SrvNames) (c : DbCfg) (q : Qp) (tok : Tok) (t : TxnA)
+    (Db S : Data) (hns : c.γ.ns = dbN) (hwc : t.writable = true ∧ t.commit = true)
+    (hS : S = (runTxnA Db t).1) (hv : valsNE S) :
+    srvCtx (GF := GF) g sn ∗ logCtx ∗ clkCtx ∗ srvCell sn q (.live c) ∗ lpC tok ∗ askedCommit tok t ⊢
+      commitAUOf c.γ Db S (commitPost sn g c q tok t Db) := by
+  unfold commitAUOf srvCtx srvInv
+  dsimp only [bbolt.ncAUd]
+  iintro ⟨#Hsrv, #Hlog, #Hclk, Hcell, Hlp, #Hask⟩ Hnc
+  iauintro
+  unfold atomic_acc
+  rw [hns]
+  ihave Hacc := inv_nc_acc (P := srvLive g sn) (Q := srvDead sn) srvN_sub_db $$ Hsrv
+  imod Hacc $$ Hnc with ⟨Hnc, Hl, Hclose⟩
+  unfold srvLive srvCell
+  imod later_exists_except0 $$ Hl with ⟨%evs, Hl⟩
+  imod later_exists_except0 $$ Hl with ⟨%δ, Hl⟩
+  imod later_exists_except0 $$ Hl with ⟨%cc, Hl⟩
+  icases Hl with ⟨>Hg, >Hc, Hp⟩
+  icombine Hcell Hc gives %hcc
+  obtain ⟨-, hcc⟩ := hcc
+  subst hcc
+  unfold srvPhase srvRec
+  icases Hp with ⟨Hr, >Hs⟩
+  icases Hr with ⟨>%hc, Hx, #Hino, #Hsy, Hcl⟩
+  imod later_exists_except0 $$ Hx with ⟨%jx, Hx⟩
+  icases Hx with ⟨Hrec, >%hjx⟩
+  ihave Hrec := later_mono (bbolt.boltCrashRec_take c.γ c.i (stOf evs jx) (stEnd evs)) $$ Hrec
+  icases Hrec with ⟨%ν, Hh, Hhole⟩
+  icases Hh with >Hh
+  ihave %hag := bbolt.boltStateV_agree c.γ _ _ _ _ _ ν $$ [Hs Hh]
+  · iframe Hs Hh
+  obtain ⟨-, hνe⟩ := hag
+  subst hνe
+  ihave Hw := (boltStateV_halves c.γ (stEnd evs) _).2 $$ [Hs Hh]
+  · iframe Hs Hh
+  -- the log and the clock
+  unfold logCtx clkCtx
+  imod inv_acc logN_sub_db $$ Hlog with ⟨>Hli, Hlclose⟩
+  imod inv_acc clkN_sub_db $$ Hclk with ⟨>Hci, Hcclose⟩
+  unfold logInv
+  icases Hli with ⟨%g', %gs, %γE, %evs', %δ', Hgs, %hgs, Hev, Hdur, Hg', %hwf, Hoks, Hsp⟩
+  icombine Hg Hg' gives %hgg
+  obtain ⟨-, hgg⟩ := hgg
+  simp only [Prod.mk.injEq] at hgg
+  obtain ⟨rfl, rfl, rfl⟩ := hgg
+  iapply fupd_mask_intro Std.LawfulSet.empty_subset
+  iintro Hmc
+  isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
+  iexists stEnd evs, c.ν0 + (nCommits evs - c.n0)
+  iframe Hw
+  isplit
+  · -- abort: the halves back, the record whole again
+    iintro Hw
+    imod Hmc with -
+    icases (boltStateV_halves c.γ (stEnd evs) _).1 $$ Hw with ⟨Hs, Hh⟩
+    imod Hcclose $$ [Hci] with -
+    · inext; iexact Hci
+    imod Hlclose $$ [Hgs Hev Hdur Hg' Hoks Hsp] with -
+    · inext
+      iexists g, gs, γE, evs, δ
+      iframe Hgs Hev Hdur Hg' Hoks Hsp
+      ipureintro; exact ⟨hgs, hwf⟩
+    imod Hclose $$ [Hg Hc Hs Hh Hhole Hcl] with -
+    · inext
+      iexists evs, δ, SrvCell.live c
+      iframe Hg Hc
+      dsimp only
+      iframe Hs Hino Hsy Hcl
+      isplitr
+      · ipureintro; exact hc
+      iexists jx
+      isplitl
+      · iapply bbolt.boltCrashRec_putSame c.γ c.i (stOf evs jx) (stEnd evs) _
+        iframe Hhole Hh
+      ipureintro; exact hjx
+    imodintro
+    iframe Hnc Hcell Hlp
+  · -- commit: the record stepped to `(D_n, S)`, the commit appended
+    iintro ⟨%hD, #Hsyn, Hw⟩
+    imod Hmc with -
+    icases (boltStateV_halves c.γ S _).1 $$ Hw with ⟨Hs, Hh⟩
+    -- the clock's current reading
+    unfold clkInv
+    icases Hci with ⟨%L, %cur, HL, Hcur, %hL⟩
+    ihave #HLlb := monoListLbOwn_get eg.clk 1 L $$ HL
+    have hcurL : cur ∈ L := List.mem_of_getLast? hL.1
+    icases evOks_clk L evs $$ [HL Hoks] with ⟨HL, Hoks, %hτ⟩
+    · iframe HL Hoks
+    unfold askedCommit
+    icases Hask with ⟨#Hai, %τ0, #Hcall⟩
+    ihave #Hcall' := Hcall
+    iunfold tokCall at Hcall'
+    icases Hcall' with ⟨-, #Hlb0, -⟩
+    icases clkLb_mem L τ0 $$ [HL Hlb0] with ⟨HL, %hτ0⟩
+    · iframe HL Hlb0
+    icases lpC_fresh tok evs $$ [Hlp Hsp] with ⟨Hlp, Hsp, %hfr⟩
+    · iframe Hlp Hsp
+    have hDb : Db = stEnd evs := hD.symm
+    subst hDb
+    have hwf' := LogWf_snoc_commit hwf tok t cur hfr
+      (fun e he => clk_le_last hL.1 hL.2 (hτ e he)) hwc (hS ▸ hv)
+    -- the log's updates
+    imod monoListAuthOwn_update_app [Ev.commit tok t cur] $$ Hev with ⟨Hev, #Hevlb⟩
+    imod monoListAuthOwn_update (durPre (evs ++ [Ev.commit tok t cur]) δ)
+      (durPre_prefix_mono (List.prefix_append _ _) δ) $$ Hdur with ⟨Hdur, -⟩
+    imod ghostVar_update_halves ((g, evs ++ [Ev.commit tok t cur], δ) : Nat × List Ev × Nat) eg.gen _ _
+      $$ Hg Hg' with ⟨Hg, Hg'⟩
+    ihave #Hgslb := monoListLbOwn_get eg.gens 1 gs $$ Hgs
+    ihave #Hgi := monoListIdxOwn_get (γ := eg.gens) g γE hgs.2 $$ Hgslb
+    imod Hcclose $$ [HL Hcur] with -
+    · inext
+      iexists L, cur
+      iframe HL Hcur
+      ipureintro; exact hL
+    imod Hlclose $$ [Hgs Hev Hdur Hg' Hoks Hsp Hlp] with -
+    · inext
+      iexists g, gs, γE, evs ++ [Ev.commit tok t cur], δ
+      iframe Hgs Hev Hdur Hg'
+      isplitr
+      · ipureintro; exact hgs
+      isplitr
+      · ipureintro; exact hwf'
+      isplitl [Hoks]
+      · iapply BigSepL.bigSepL_snoc.2
+        iframe Hoks
+        unfold evOk clkLb askedCommit
+        dsimp only [evClk, evTok]
+        isplitr
+        · iexists L; iframe HLlb; ipureintro; exact hcurL
+        isplitr
+        · iexists τ0; iframe Hcall
+          ipureintro; exact clk_le_last hL.1 hL.2 hτ0
+        iframe Hai
+        iexists τ0; iframe Hcall
+      · iapply BigSepL.bigSepL_snoc.2
+        iframe Hsp
+        unfold evSpent; iexact Hlp
+    have hn0 : c.n0 ≤ nCommits evs := Nat.le_trans hc.1 hwf.dur_le
+    imod Hclose $$ [Hg Hc Hs Hh Hhole Hcl] with -
+    · inext
+      iexists evs ++ [Ev.commit tok t cur], δ, SrvCell.live c
+      iframe Hg Hc
+      dsimp only
+      iframe Hino Hsy Hcl
+      rw [stEnd_snoc_commit, ← hS, nCommits_snoc_commit,
+        show c.ν0 + (nCommits evs + 1 - c.n0) = c.ν0 + (nCommits evs - c.n0) + 1 by omega]
+      iframe Hs
+      isplitr
+      · ipureintro; exact hc
+      iexists nCommits evs
+      isplitl
+      · rw [stOf_snoc_commit_le _ _ _ _ _ (Nat.le_refl _), stOf_nCommits]
+        icases bbolt.boltCrashHole_synced c.γ c.i (stOf evs jx) (stEnd evs) _ $$ [Hhole Hsyn]
+          with Hhole
+        · iframe Hhole Hsyn
+        ihave Hr := bbolt.boltCrashRec_putStep c.γ c.i (stEnd evs) (stEnd evs) S _ $$ [Hhole Hh]
+        · iframe Hhole Hh
+        rw [ite_self]
+        iexact Hr
+      ipureintro; omega
+    imodintro
+    iframe Hnc
+    unfold commitPost srvCell
+    iframe Hcell
+    iexists evs, cur
+    isplitr
+    · unfold evLbG
+      iexists γE
+      iframe Hgi Hevlb
+    isplitr
+    · unfold clkLb; iexists L; iframe HLlb; ipureintro; exact hcurL
+    ipureintro; exact ⟨rfl, by omega⟩
 
 end laws
 
