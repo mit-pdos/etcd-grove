@@ -2378,8 +2378,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn
           ipureintro; exact Hgo
         ihave ⟨HRes, #Hnn⟩ := applyResultIs_notNoSpace_cmpOn rq x x' ar out hcp Hch Hstep0.1
           $$ Hev HRes
-        ihave HAu : authnArM true E ar rq out $$ []
-        · iapply (authnArM_of_ne true E ar rq out (by rw [hk]; decide))
+        ihave HAu := authnArM_of_ne true E ar rq out (by rw [hk]; decide)
         ihave HGA0 := grantArM_of_resW E ar rq out $$ HGr
         ihave HVA0 := revokeArM_of_resW E ar rq out $$ HVr
         tail_on sa (kvLeases γr.kv A)
