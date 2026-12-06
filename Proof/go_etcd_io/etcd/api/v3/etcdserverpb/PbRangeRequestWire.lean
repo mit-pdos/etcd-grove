@@ -508,12 +508,15 @@ theorem rangeReqStep_drop {c c' : RangeReqC} {num wt : Nat} {bs r : List w8}
       obtain ⟨-, rfl⟩ := h
       exact ⟨Wire.skip_drop hk, Wire.skip_suffix _ _ _ _ _ _ hk⟩
 
-set_option maxHeartbeats 4000000 in
 theorem known_rangeReq (num wt : Nat) :
     Wire.known rangeReqSchema num wt = true ↔ ((num = 1 ∨ num = 2) ∧ wt = 2) ∨ ((num = 3 ∨ num = 4 ∨ num = 5 ∨ num = 6 ∨ num = 7 ∨ num = 8 ∨ num = 9 ∨ num = 10 ∨ num = 11 ∨ num = 12 ∨ num = 13) ∧ wt = 0) := by
   simp only [Wire.known, rangeReqSchema, List.any_cons, List.any_nil, Bool.or_false, Bool.or_eq_true,
     Bool.and_eq_true, beq_iff_eq, List.contains_cons, List.contains_nil]
-  constructor <;> intro h <;> omega
+  -- each side split into its cases and the variables substituted (one `omega` over all 13 fields'
+  -- disjunctions took minutes)
+  constructor
+  · rintro (⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩) <;> decide
+  · rintro (⟨rfl | rfl, rfl⟩ | ⟨rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl, rfl⟩) <;> decide
 
 /-! ## `rangeReqStep` field by field (`PbModelDecodeField`'s cases) -/
 

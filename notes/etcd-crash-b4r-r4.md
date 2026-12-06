@@ -202,7 +202,86 @@ renStep src dst γ s1 s2 Qr` with `fracRest c s` (`c + s = 1`, or `c = 1` and no
 `fileAtI dst c2 is D ∗ fileFreeQ src c1`; `renStep`'s update is over code's lent `l` plus the caller's share `s`
 (`fracPlus`). `OpenSnapshotBackend.spec`/`rsbRecPreM` pass `none none`/`1` (plain) for now.
 
-**START HERE (2026-12-06, session b4r-r5; branch `b4r-r5/2026-12-06`, on `b4r-r4/2026-12-05` `8cb520dff3`; merged `lean` at
+**START HERE (2026-12-06, session b4r-r7; branch `b4r-r7/2026-12-06`, on `b4r-r6/2026-12-06` `0df3102422`).**
+- **Gates (on `134148dd17`):** full VM build 74287 jobs exit 0; `tcb-report --check` 0 (312 axioms, 0 `sorry`s, 63
+  opaques, unchanged); `axiom-tok-check --check` 0; tier ok (191), bounds ok (380). Reach scan (scratch collection,
+  roots `.`, no `--reuse`): `nomention` `bootstrapBackend.specRestartAtM`, `bkRecParts`, `isStopChansM_tagIno`,
+  `srvOpen1Qc`, `srvOpen1Lent`, `srvRecLent`, `srvRsbRecPreK`, `srvRecBundleK`, `srvRecLawK`: no axiom mentions any.
+  `etc/mode-check.py --check` fails only on R6's inherited twins `recoverSnapshot.specM`/`wp_proofM` (483 vs 481),
+  which the fix on `b4r-r6/2026-12-06` removes; this branch adds none.
+- **Done (gap 1): `specRestartAtM`'s recovery laws take `tagIno γo.db md0.tagOf -∗`** (ledger 2026-12-06
+  "`bootstrapBackend.specRestartAtM`'s recovery laws take the old backend's inode tag"; adopted by the worker, no
+  axiom reaches the spec): the `□` law and the take's wand, after `Kp -∗`. `True` at `.plain`, so
+  `specRestartAt_of_M` only gains a `-` in its two law intros. `wp_proofRestartAtM` passes it from the open's `HnSC`
+  through `isStopChansM_tagIno` (in `Proof/…/etcdserver/bootstrapBackend.lean`, by unfolding).
+- **Done (gap 2): (P1)'s treatment for `srvOpen1Lent`** (lemma statements only): its `Qc` is `srvOpen1Qc Wt B w j dst`
+  (`KBStep.lean`) = `Wt ⟨w, .open1 j⟩ ∗ ∃ i D, srvSnapShot B.γs i D ∗ onFs (nameAtFQJ dst srvRowShare i B.J)`: code
+  keeps half of the directory's side through the open (as `srvOpen0Lent`), and the commit hands back code's half of
+  the claim. The inode and data are under `∃` because `rsbRecPreM`'s `Qc` and `specRestartAtM`'s `QcJ j` are fixed
+  before the call learns them; the shot names the inode, so a caller holding the shot at the recovered tag's `is`
+  (the rows' `.open1` persistent part holds `srvSnapShot B.γs is Ds` with the open's record) gets `i = is`
+  (`srvSnapShot_agree`) and with the tag's `boltIno γB.db is` the `bPathQ` of `bootOkRK`'s `Hpath`. `srvRecLent`,
+  `srvRsbRecPreK`, `srvRecBundleK` restated over it, re-proved.
+- **Done (task 3, part): `crashK.srvRecLawK`** (`RecPreK.lean`, now importing `bootstrapBackendRestartAt`): the
+  crash-mode instance of `specRestartAtM`'s recovery law at `md0 := .crash B.i0 (srvKBWF … B.γr B.Dn) IC0 gic0 B.γt`,
+  `Qs := Wt ⟨w, .stopped⟩ ∗ onFs (nameAtFQJ path srvRowShare B.i0 B.J)`, `Kp := token B.γt1`: from `srvFilesLent`,
+  `□ bkImgAny γ B.ρo Dj`, the saved `srvICF … B.γr1 B.Dn` at `gic`, the tag and the stopped open's output, to
+  `bkRecParts cfg j Dj γo (some B.i0) srvRowShare (some srvRowShare) (srvRecMode γ B gic) (srvOpen1Qc …) (fun is =>
+  Wt ⟨w, .renamed j⟩ ∗ srvSnapShot B.γs is Dj)`, given `metaIdxOf B.Dn < metaIdxOf Dj = j` (pure). The `□` law is
+  its instance at `(σ.base.index', Ds)` (index facts from `metaIs D m0`, `metaIs Ds ms`); the take's law is its
+  instance at the take's `(j, Dj)`, given the take also yields `□ bkImgAny γ B.ρo Dj` (the caller's take, gap 3).
+  Not yet done: the
+  whole `specRestartAtM` instantiation (the file input `Fx` with `srvOpen0Lent`, the stop law by `srvStopLent`, the
+  `bootIcLaw`s, the take), shaped to the target below.
+- **Next (gap 3, target from etcd-grove-03, #50 7453997344; coordinator):** not a new contract:
+  `bootstrapCrashContract`'s `.kept`/`.recover`, generalized in place. Pre: `srvFilesLent Nk` (rows at `B`) with the
+  rows' witness half `Wt ⟨.files false, .settled⟩`; code's `nameAtFQJ (backendPathOf dd) srvRowShare B.i0 B.J`;
+  `bootIcLaw`; `srvTermPos`. Post: `bootOkRK … (some is)`, the witness at `.open0`, or at `.open1 j` on `.recover`.
+  The plain instance: `bootOkR` stays `rfl`-equal, for `wp_proofRestart`. The rows: 03 forms them in
+  `srvKeepRestart_alloc` after their M3, so the contract takes them as a premise. (Another session is generalizing
+  `bootstrapCrashContract*`; hands off until then.) Also: R6's `recoverSnapshot.specM`/`wp_proofM` failed the land
+  queue's mode ratchet (`etc/mode-check.py`); the fix (renaming the M forms over the old names) is on
+  `b4r-r6/2026-12-06` by another session: merge it when it moves.
+
+**Earlier START HERE (2026-12-06, session b4r-r6; branch `b4r-r6/2026-12-06`, on `b4r-r5/2026-12-06` `0bdd7616d8`; merged `lean`
+at `539aa9d7ae` (b4r-r5, imgrow7's B3, one-spec-m0), clean).**
+- **Gates (on the merge):** full VM build 74287 jobs exit 0; `tcb-report --check` 0; `axiom-tok-check --check` 0; tier ok
+  (191), bounds ok (380). Reach scan (scratch collection, all 10221 roots, no `--reuse`): `nomention`
+  `recoverSnapshot.specM`, `specTM`, `specAtM`, `bootstrapBackend.specRestartAtM`: no axiom mentions any.
+- **Done (task 1): `recoverSnapshot`'s M instances, linked** (ledger 2026-12-06 "`recoverSnapshot.specM`,
+  `recoverSnapshot.specTM`"): `recoverSnapshot.specM`/`specTM` (`Spec/…/etcdserver/recoverSnapshot.lean`) are
+  `specAtM` at `spec`'s/`specT`'s arguments, proved by `wp_proofM`/`wp_proofTM` (`wp_proofAtM` at
+  `specFilesAt_R`/`_T`); no existing statement changed. Link: `etcdserver_recoverSnapshot+M`/`+TM` replace the plain and
+  `+T` entries (`wp_recoverSnapshotM`, `wp_recoverSnapshotTM`; `wp_recoverSnapshot`/`T` were used by nothing else).
+  Then folded (the mode check counts `specM`/`wp_proofM` as twins): the old `spec`/`specT`/`wp_proof`/`wp_proofT`
+  deleted and the M names renamed to them; the Link's entries are the plain and `+T` ones again.
+- **Done (task 4): the dedup.** `bootstrapBackend.wp_proofRestartAt` is now `specRestartAt_of_M (wp_proofRestartAtM …)`,
+  its hypothesis `recoverSnapshot.specAtM` (its 1100-line copy deleted); `bootstrapBackend.wp_proof` takes
+  `recoverSnapshot.specM`, `wp_proofRestartT` takes `specTM`. So `wp_proofRestartAtM` is linked (through both).
+- **STOPPED (task 2), a statement gap in `bootstrapBackend.specRestartAtM`: its recovery laws cannot be met in crash
+  mode.** Both laws (the `□` recovery law and the take's returned wand) are `∀ γo P0 W0 Pk0 P W Pk, … Kp -∗ openOutM …
+  Qs md0 -∗ bkRecParts cfg j Dj γo md0.tagOf …`, and `bkRecParts` starts with `bPathQ γo.db path c2 J` = `onFs (∃ i,
+  boltIno γo.db i ∗ nameAtFQJ path c2 i J)`. In crash mode (`md0 = .crash B.i0 …`) `openOutM` is `cmtInvKc γo … ∗ Qs ∗
+  onFs (∃ j b, nameDirF path j b)`: nothing in it, nor in `Kp`/`Qs` (fixed before `γo` is allocated), names
+  `boltIno γo.db _`; `srvBPathQ_of_open0` needs `tagIno γo.db (some B.i0)`, which only the open's `newPostKM`
+  (`isStopChansM … md0.tagOf` → `bModeTag` → `tagIno`) holds, and the laws do not receive it. Proposed fix (a change
+  to `specRestartAtM`'s text, so not done): give both laws `tagIno γo.db md0.tagOf -∗` (persistent; `True` at
+  `.plain`, so `specRestartAt_of_M` is unaffected); the proof passes it from `HnSC` (a lemma `isStopChansM_tagIno`,
+  by unfolding). Everything else the crash instance needs is available: `srvFilesLent` and `cmtInvKc` persistent,
+  `token B.γt1` in `Kp`, `Wt ⟨w, .stopped⟩` ∗ code's half in `Qs` (`srvStopLent` as the stop law), the index premise
+  from pure facts (`metaIs D m0`, `metaIs Ds ms`), `bmJ := fun _ _ => srvRecMode γ B gic`.
+- **Also found (task 2, for the recovered branch's `bootOkRK … (some is)`):** `srvOpen1Lent`'s `Qc` is `Wt ⟨w, .open1
+  j⟩` only: code's half of the renamed name (`fileAtID dst srvRowShare is B.J …`, consumed into the open) does not come
+  back, so `bootOkRK`'s `Hpath` (`∃ J, bPathQ d.γB.db path srvRowShare J`) has no source after a recovery. (P1)'s
+  treatment of `srvOpen0Lent` is needed for `srvOpen1Lent` too (lemma statements only: `srvOpen1Lent`, `srvRecLent`,
+  `srvRsbRecPreK`, `srvRecBundleK`; no spec). And no crash-mode contract of `bootstrap` exists yet whose post is
+  `bootOkRK … (some _)` (the crash contract `bootstrapCrashContract` posts `bootOkR`, the tag `none`, over the whole
+  `backend.fileHolds`): the caller of task 2 needs that contract (new spec text, over `srvFilesLent`, the rows'
+  `B`, code's `nameAtFQJ`, `bootIcLaw`) first.
+- **Next:** the decision on the `tagIno` premise of `specRestartAtM`'s laws (ledger first); then the crash instance
+  of `wp_proofRestartAtM` (a lemma over the crash bundle), (P1) for `srvOpen1Lent`, and the crash-mode contract.
+
+**Earlier START HERE (2026-12-06, session b4r-r5; branch `b4r-r5/2026-12-06`, on `b4r-r4/2026-12-05` `8cb520dff3`; merged `lean` at
 `48fde23594` (B4-R landed, nocmp-a/a2), clean).**
 - **Done: `bootstrapBackend.specRestartAt_of_M`** (`Spec/…/etcdserver/bootstrapBackendRestartAt.lean`, from the draft, now
   deleted): `specRestartAtM`'s plain instance (`Fx := fileHolds`, modes `.plain`, `Qc0 = Qs = Kp = True`, `c2 = 1`, `s2 =

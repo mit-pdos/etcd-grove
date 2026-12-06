@@ -61,12 +61,13 @@ instance txn.delRangeRespRt_persistent (resp : Loc) (prevs : List EtcdKv) :
 
 /-- **A fresh `*pb.RangeResponse`'s runtime cells** (persistent; beside `txn.rangeResponseIs`): both
 levels' hidden cells in protobuf's invariant, unknown fields nil, and its `Kvs` frozen as protobuf's
-`KeyValue`s (at some contents: the shared view gives the model's). -/
+`KeyValue`s (at some contents: the shared view gives the model's) with no unknown fields (#81 FIT (A) step 3a,
+ledger 2026-12-06: what bounds the reply's size). -/
 def txn.rangeRespRt (resp : Loc) : IProp GF :=
   iprop(pbMsg etcdserverpb.RangeResponse resp [] ∗ ∃ (h : Loc) (sl : GoSlice) (ps : List Loc) (cs : List KvC),
     resp.[etcdserverpb.RangeResponse, go!"Header"] ↦□ h ∗ pbMsg etcdserverpb.ResponseHeader h [] ∗
     resp.[etcdserverpb.RangeResponse, go!"Kvs"] ↦□ sl ∗ sl ↦*□ ps ∗
-    [∗list] p;k ∈ ps;cs, kvRoC p k)
+    ([∗list] p;k ∈ ps;cs, kvRoC p k) ∗ ⌜∀ k ∈ cs, k.uf = []⌝)
 
 instance txn.rangeRespRt_persistent (resp : Loc) :
     Persistent (txn.rangeRespRt (GF := GF) resp) := by
@@ -386,7 +387,7 @@ theorem txn.rangeRespFz_lent (resp : Loc) (rev : w64) (kvs : List EtcdKv) (more 
   iunfold txn.rangeResponseIs at Hv
   icases Hv with ⟨%Hn, %h, %sl, %ps, #HH, %Hhn, #HR, #HS, #HL, -, #HM, #HC⟩
   iunfold txn.rangeRespRt at Hrt
-  icases Hrt with ⟨#Hpb, %h2, %sl2, %ps2, %cs, #HH2, #Hpbh, #HS2, #HL2, #Hok⟩
+  icases Hrt with ⟨#Hpb, %h2, %sl2, %ps2, %cs, #HH2, #Hpbh, #HS2, #HL2, #Hok, -⟩
   ihave %e1 := typedPointsto_agree_wand _ _ _ _ _ $$ HH HH2
   ihave %e2 := typedPointsto_agree_wand _ _ _ _ _ $$ HS HS2
   subst e1 e2

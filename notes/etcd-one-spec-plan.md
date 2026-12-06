@@ -21,6 +21,120 @@ definitions). The CS-1..CS-8 plan (`specCanon`, a `match` of arms) is superseded
   copy of each declaration, the `srvMemberBoot_alloc` with `x` and the `idMember` output), then rebuild. No other
   module reached yet (the build stopped at NewServerAlloc's importers).
 
+- **M3e (2026-12-06, agent OS-M3e): tasks 1-3 written, build RED at one name (the crash post), budget; WIP commit
+  `773d6de2e8`.** Done: (1) M3 decision 2 in `MemberDir` (`srvModeOk`: `.stopped` `on = false ∧ cmp = false`,
+  `.crashed` `on = false`; `cfg.AutoCompactionRetention' = W64 0` last of `bootContract … (.crashed _)`'s ties);
+  `MemberDir` built green. (2) The crash use (MemberCrashBoot l.~860-1130) rewritten as the fresh use: lessor by
+  `lessorSlot_allocH` after `iframe Hnc`; `hNS … (srvKeyR ρo γm D) (.crashed ⟨ρo, S, σ, ix, A, D, mb, Mi⟩) false
+  ρ.rd.kv.cmp` (cmp is the names' own, so `hkcmp := rfl`; no `Hkc` needed), `srvModeOk` by `rfl`; `hCCi` now proves
+  `isPkgInit ⊢ MemberDir.bootContract emp … (.crashed _)` (crash contract from `hCrashC` plus the ten ties, the last
+  from `Hret`); `#Henv`/`#Hcfg` by the intro laws (`HU8`, `HnL` added to the crash branch); `Hdir` by `simp only
+  [srvMemberDir]` + ⌜Hrno, Hnsn⌝ + γm γd' ⌜rfl, Hsl⌝ Hrest x Hva Hkinv Hph; `srvReqIds_intro`; `kvMember_intro false ρ E₀
+  hc0' hch' hlog' hcmp0 hNx` from Hkvinv Hkvs Hcokm Hrev Hrd; post as the fresh one with `startKV false ρ.rd.kv A'` as
+  `memberBuiltLK`'s x₀ and `HEl`/`γl`. (3) `hNS` restated in `ClusterStartCC` (l.130) and `EtcdBootCOff` (theorem A,
+  l.83) to M3b's form. Build fk-lean2 e52e (targets MemberCrashBoot, ClusterStartCC, EtcdBootCOff), exit 1, 569s:
+  first errors MemberCrashBoot.lean:1078:45 and 1080:43 `Unknown identifier startKV` (in `ihave Hsb`; also used at
+  l.1113-1114): **fix = `MemberDir.startKV`** (4 places). Every later error (1085 isDefEq timeout, 1082/1088/1147/1156
+  tactic timeouts, 264:31 and 131:0 whnf timeouts) is downstream of it (the theorem's end). No error before l.1078, so
+  the fresh use and the crash use's precondition elaborated, but are not verified until the theorem closes.
+  ClusterStartCC/EtcdBootCOff not reached. Next: the 4-name fix, one build of the three targets; then step 4 (delete
+  the draft corollaries once unused; `etc/tier-check.py --check`). Process note: one command of this session wrote a
+  `/dev/stdin` heredoc path (sed `r`), against the brief's rule; no other effect.
+- **M3d (2026-12-06, agent OS-M3d): STOPPED at a second mismatch (crash use, `cmp`), budget. WIP commit `ae90f5f51c`.**
+  Done: (1) `MemberDir.bootContract`'s `.crashed` case is `bootstrapCrashContract … ∗ ⌜ties⌝` (M3 decision b;
+  `NewServerOneProof` needed nothing: `(solo, crashed)` is `hU`); (2) M3c's two fresh-use fixes (MemberCrashBoot
+  l.554 `simp only [MemberDir.bootContract]` before `iapply bootstrapContractF_of`; l.572 `⟨trivial, Hsloc⟩`).
+  Build: fk-lean2 e52e, exit 1; `MemberDir`, `MemberDirLaws`, `NewServerOneProof` built green; the only errors
+  MemberCrashBoot.lean:851:46 `Unknown constant Iris.GName.crash` / `Nat.crash` (the crash use's old `hNS … (.crash …)`).
+  MemberCrashBoot failed in 6.5s, so the theorem's tactic block was likely not elaborated: the fresh use (both fixes
+  and everything M3c listed as unverified) is still UNVERIFIED; rewrite the crash use, then rebuild.
+  Crash use (l.~850) NOT rewritten. **Mismatch (hard stop, decision needed):** `srvModeOk (.crashed _) on cmp` is
+  `on = false ∧ cmp = false`, and `cfgOk` ties `ρ.rd.kv.cmp = cmp` (`hkcmp`), so the crash use needs
+  `ρ.rd.kv.cmp = false`, i.e. `(memberClD c d boot).γk.cmp = false` (via `Hkc.1`'s `kvCongr`). Nothing gives it:
+  theorem A sets `c.γk.cmp = (cmpOf d).1`, which is `true` for a deployment with a `compact` workload (kind 3) even at
+  retention 0 (`Hcls` has only `auth = false`, `lmOf d = .none`, retention 0). The old crash arm
+  (`specArmC_distK`) took any `ρ.rd.kv.cmp` with `cfg.AutoCompactionRetention' = W64 0`. Proposed (no premise added,
+  coverage = the old law's): `srvModeOk`'s `.crashed` case `on = false` (cmp free; `.stopped` unchanged, so the proved
+  `(solo, stopped)` is untouched), and `cfg.AutoCompactionRetention' = W64 0` added to `bootContract … (.crashed _)`'s
+  ⌜ties⌝ (the compactor off, which the old law required). Before: `| _, on, cmp => on = false ∧ cmp = false`; after:
+  `| .stopped _, on, cmp => on = false ∧ cmp = false | .crashed _, on, _ => on = false`. Alternative: add a premise
+  `¬ d.hasKind 3` (rejected by the rules here: a premise). Then the crash use per M3b's map (lessor: allocate as the
+  fresh use does, `lessorSlot_allocH`, l.374; `kvMember_intro … Hkvs … Hrd`; `cmp := (memberClD c d boot).γk.cmp`,
+  `hkcmp := Hkc.1.2.2.2.2.2.2.1`). Steps 3 (`EtcdBootCOff`/`ClusterStartCC` hNS) and 4 not started.
+- **M3c (2026-12-06, agent OS-M3c): STOPPED at a mismatch (crash use), budget. WIP commit `01fb808afe`, RED.**
+  Written: `member_crash_boot`'s `hNS` restated (MemberCrashBoot.lean l.181: `∀ L γph γt kr (ds : DirState) on cmp,
+  NewServer.arm.law (hG := ⟨G, atCtx L⟩) (.gen ⟨inferInstance, inferInstance, inferInstance⟩ L γph γt kr (memberKbOf …)
+  (memberKbcOf …)) ds on cmp`); imports `NewServerArm`, `MemberDirLaws` added (`NewServerDistCanonical` kept); the fresh
+  use rewired (l.462-715) over the intro laws, post over `srvBuiltS`/`srvServed`/`netUp`/`srvLeaseRun`
+  (`srvLeaseRd_of_srvInvAt`, `isServerBuiltC` unfolded, `srvStop.slot_intro`). Build (fk-lean2 e52e, exit 1), errors:
+  (1) l.554 `iapply bootstrapContractF_of` against `MemberDir.bootContract emp … (.fresh _)`: unfold it first
+  (`simp only [MemberDir.bootContract]` or `iunfold`); (2) l.571 `⟨rfl, Hsloc⟩` in `srvMemberDir`'s pure: `simp only
+  [srvMemberDir]` made `srvKeyF ρ = srvKeyF ρ` into `True`, so `⟨trivial, Hsloc⟩`; (3) l.850 the crash use, not rewired
+  (still the old law). Verified: `envOk`/`cfgOk` rows (no error in their bullets). Unverified: everything after the two
+  errors in their bullets (the dir's other rows, `srvReqIds`, `kvMember`, `lessorFresh`, `namesFresh`, `memberNet`/
+  `peerAddrsOk_of_facts`, the whole post).
+  **Mismatch (crash use, hard stop):** `MemberDir.bootContract R … (.crashed _)` is `bootstrapRestartContract cfg U γ id N
+  dir ∗ ⌜ties⌝` (the graceful contract), but `member_crash_boot` has only `hCrashC : bootstrap.specCrashContract`
+  (giving `bootstrapCrashContract`, which does not entail the graceful one; M3b's note "from `hCCi`" is wrong). Options
+  (decision needed): (a) add a premise `hRestartC : ∀ L, ∀ [MemStorReg …], bootstrap.specRestartContract (hG := ⟨G, atCtx
+  L⟩)` (the server Link proves it, `wp_bootstrapRestartContract`), passed by the linking modules as `hCrashC` is; or
+  (b) change `MemberDir.bootContract`'s `.crashed` case to `bootstrapCrashContract ∗ ⌜ties⌝` (what the old law took),
+  which moves the graceful contract into the `(solo, crashed)` core's own obligation. Steps 2 (crash use) and 3
+  (`EtcdBootCOff`/`ClusterStartCC`) not started.
+- **M3b (2026-12-06, agent OS-M3b): step 2 stage 1 done, **built green** (fk-lean2 e52e, exit 0); stages 2-4 not started
+  (budget).** New defs module `Proof/go_etcd_io/etcd/server/v3/etcdserver/MemberDirLaws.lean` (imports `MemberDir`,
+  `NewServerRAt`; nothing imports it yet): instances `MemberDir.envOk_persistent`, `cfgOk_persistent`,
+  `bootContract_persistent` (by `cases ds`); `MemberDir.envOk_intro hvoff htb hrb hbuq hdisk : isPkgInit ∗
+  context.isClosedchanInit ⊢ envOk`; `MemberDir.cfgOk_intro cfg U γ id dir ρ on cmp m N` + 28 pure premises in
+  `cfgOk`'s conjunct order (hbco hbcf hbl hmrb hmto hrn hmmap hfnc hwd hsce hfg | hcmpc hcmpon hkcmp hauth hlease |
+  hraft hrule hbootl hpd hpf hcf | hrbN hwb) `: isFeatureGate ∗ featureIs … "LeaseCheckpoint" false ∗ zapLoggerOk ∗
+  bootCfgRO ⊢ cfgOk`; `MemberDir.kvMember_intro on ρ E₀ hc0 hch hlog hcmp hNx : kvInvM ∗ newServerStoreFreshA ∗ cok ∗
+  rev ∗ srvReadNamesFreshNK ⊢ kvMember`. Build: fk-lean2, target `…etcdserver.MemberDirLaws`.
+  **What stages 2-3 need (read nothing else first):**
+  - New `hNS` (MemberCrashBoot.lean l.177, EtcdBootCOff.lean l.83, ClusterStartCC.lean l.130 with `(i : Nat)` first):
+    `∀ (L : GooseLocalGS etcdDistGF) (γph γt : GName) (kr : SrvKeepKey etcdDistGF) (ds : DirState) (on cmp : Bool),
+    NewServer.arm.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) (.gen ⟨inferInstance, inferInstance, inferInstance⟩ L γph
+    γt kr (memberCrash.memberKbOf (memberIdD d i) KeepB) (memberCrash.memberKbcOf (memberIdD d i) KeepBc)) ds on cmp`
+    (the generation tied to the instance's `L`, as both use sites already apply it; weaker than today's). Import
+    `Proof.go_etcd_io.etcd.server.v3.etcdserver.NewServerArm` + `MemberDirLaws` in place of `NewServerDistCanonical`.
+  - Fresh use (MemberCrashBoot.lean l.466-700): `hNS ⟨fl, lctx, nh, gs, th, cr⟩ γph γt (srvKeyF ρ) (.fresh (distCtxs
+    d)) false (memberClD c d boot).γk.cmp`, applied to cfg U γ id ρ E₀ (2^48-1) γn (dirD d) .none γl (c.au id)
+    (R := emp) and `trivial` (srvModeOk fresh). Keep the `rw`/`generalize hcfgv` dance (P4-29/30). Pre: `#Henv` by
+    `envOk_intro HEnvOff Htb Hrb48 Henv.underQuota Henv.disk` $$ Pesrv Hcci; `#Hcfg` by `cfgOk_intro` (premises are
+    today's l.494-508 args, plus hfnc/hwd from `bootCfgOk_of`'s facts) $$ Hfg Hflc Hzlg (bootCfgRO as l.548-556);
+    `#Hboot` = `bootstrapContractF_of emp …` $$ Hbp-proof (l.530-538, unchanged); `Hdir` = `srvMemberDir (.gen …)
+    (.fresh ctxs)`: iexists γd, ⌜rfl, Hsloc⌝, Hwa (the 3-way disjunction, l.564), Hva, Hkinv, Hph, Hnb, Hreg;
+    `Hids` by `srvReqIds_intro ρ E₀ id hpfx` $$ Hidc Hpfxi Hidk HNZ0 Hids Hwtok Hpmint Hrdctx (old `Φs`/`hΦs` drop);
+    `Hkv` by `kvMember_intro false ρ E₀ hc0' hch' hlog' hcmp0 hNx` $$ Hkvinv Hidx Hcokm Hrev Hnk; `Hlease` by
+    `lease.lessorFresh_intro γl` $$ Hlh Hls; `Hauth` by `auth.namesFresh_off`; `Hnet` by `rafthttp.memberNet_intro γn
+    (srvNet γ) γ.vs id (dirD d) Hγn0.1 Hγn0.2 Hdok Hbc` $$ Hnet Hpeers (Hpeers is the `bootRTOk` row, l.536).
+    Post (l.616-): destructure `R ∗ (err | ok)`; ok gives `⌜envAgree… ∧ dsStart (.fresh _) A' D'⌝` (so A' = [], D' = ∅),
+    `srvBuiltS false γa srv … (W64 0)?at₀ [] N (rnWalTokLM true …)`, `srvServed`, `netUp`, `srvLeaseRun`, `srvStop.keep`,
+    `srvDirRun (.gen …)`. Replace `isServerBuiltC_of_gapK` by: unfold `isServerBuiltC`, `srvBuiltS`; `startKV false []`
+    = `bootKVOf false` = `bootKV` (`bootKVOf_false`, `srvErM_false`); the slot by `srvStop.slot_intro … $$ Hkeep`.
+    Lease: `srvLeaseRun` gives `∃ recs ls mt, … ∗ lease.srvInvAt false srv E .none σ` then `srvLeaseRd_of_srvInvAt`
+    (etcdstart/Defs.lean:380) — no `srvInv` needed. `memberBuiltLK`'s at₀/c₀/x₀ are existential, so `at₀` is fine.
+  - Crash use (l.824-1030): same with `(.crashed ⟨ρo, S, σ, ix, A, D, mb, Mi⟩)`, `srvModeOk` = `⟨rfl, rfl⟩`, `Hboot` =
+    `bootstrapRestartContract ∗ ⌜bootGo ties⌝` (from `hCCi`/the crash contract, l.902), `Hdir` = ⌜restartNames, ¬noSnap⌝
+    ∗ ∃ γm γd, ⌜kr = srvKeyR ρo γm D ∧ Hsloc⌝ ∗ Hrest ∗ Hva ∗ Hkinv ∗ Hph; post as fresh but `dsStart` is
+    the image's or a longer log (startKV/A' general: memberBuiltLK takes x₀ existential).
+  - Stage 4 (unchanged from the task): delete `NewServerDistCanonical`'s, `NewServerCanonical`'s, `NewServerDistK`,
+    `NewServerCDist`, `DataDir`'s corollaries once unused; `etc/tier-check.py --check`.
+- **M3a (2026-12-06, agent OS-M3a): step 1 done, step 2 STOPPED (not definitional).** Step 1 (commit `13a88d37cd` on
+  `one-spec-m3/2026-12-06`, **built green**, fk-lean2 seed e52e, target `NewServerOneLinked`, exit 0): `srvMemberDir (gen …) (fresh ctxs)` now holds a first start's leftovers, `wal.bootResLeftK`'s
+  three-way disjunction less its tie (`walAreaFreshK ∗ dataAreaLeftK dd false ∨ walAreaBlankK ∗ dataAreaLeftK dd true ∨
+  walAreaUnnamedK ∗ dataAreaLeftK dd false`), in place of `walAreaFreshK ∗ dataAreaFresh dd` (`wal.bootResK`'s rows), so
+  the case is the crash-aware law's fresh `Pre` as lean has it since B4 S3. Step 2 is not the "definitional" 0.5 of §4:
+  `member_crash_boot`'s two `hNS` uses (`MemberCrashBoot.lean` ~466-700 fresh, ~824-950 crash) apply
+  `specArmF_distK`/`specArmC_distK` with ~45 explicit premises and ~30 named rows; `NewServer.specCase` takes them
+  bundled (`envOk`, `cfgOk`, `bootContract R`, `srvReqIds`, `kvMember`, `lessorFresh`, `namesFresh`, `memberNet`), and its
+  post is `srvBuiltS` (`srvBuiltRC`, after the gap) and `srvLeaseRun` where the continuation now takes `srvBuiltGK ∗
+  srvBuildGap` (then `isServerBuiltC_of_gapK`) and `lease.srvInv`. So each use site needs M4's work: the bundles' intro
+  laws (only `srvReqIds_intro`, `memberNet_intro`, `lessorFresh_intro`, `namesFresh_off` exist; and `bootstrapContractF_of`;
+  `envOk`/`cfgOk`/`kvMember` are unfolded in place or get intros) and the continuation over `srvBuiltS` (drop
+  `isServerBuiltC_of_gapK`; `lease.srvInvAt` at the empty history to `lease.srvInv`). No design mismatch found in the
+  statements (every old premise has a home in a bundle); estimate 1-1.5 sessions, as one M4 user. Theorem A's `hNS`
+  unchanged (still `crashAware_dist.law`).
 - **The triple** (§1): `NewServer.spec`, ∀ `κ ds on cmp`. `ds : DirState` is the data directory's state (`fresh` |
   `stopped w` | `crashed w`, where `w` is the image's witnesses). `κ : SrvCustody` says who holds the directory:
   `solo` (the caller, no crash) or `gen L γph γt kr` (the generation's keep slot `srvKeepInv`). The precondition
@@ -1418,3 +1532,17 @@ the proof in the proof tier; the Link passes `wp_proofGAtA …`/`wp_proofRG …`
 variants: they exist today, and they live until M5 deletes them with the cores' merge. `isServerBuiltM_RC`'s copy
 moves into `AuthCompRows` at M5, with `_C` derived from it. Add the three `Persistent` instances for
 `#Henv`/`#Hcfg`/`#Hboot` when `MemberDir` is next edited.
+
+### M3 decision (etcd-grove-03, 2026-12-06): the `.crashed` case's contract
+(b): `MemberDir.bootContract`'s `.crashed` case is `bootstrapCrashContract … ∗ ⌜ties⌝`, the crash contract, which is
+what the old law took. A crashed directory is restarted under the crash contract, not the graceful one. The
+`.stopped` case keeps `bootstrapRestartContract`. `(solo, crashed)` is gated (`hU`) today, so nothing has to supply it
+yet. When 94365971's in-place restatement of `bootstrapCrashContract` over `srvFilesLent` lands (Q5, #50 7453997344),
+this case follows it. No premise is added to theorem A: (a)'s `hRestartC` would have been one.
+
+### M3 decision 2 (etcd-grove-03, 2026-12-06): `srvModeOk` at a crashed directory
+As OS-M3d proposed, exactly the old crash law's coverage, with no premise:
+`| .stopped _, on, cmp => on = false ∧ cmp = false | .crashed _, on, _ => on = false`, and
+`cfg.AutoCompactionRetention' = W64 0` added to `bootContract … (.crashed _)`'s ties (the old law's compactor-off
+condition). The proved `(solo, stopped)` case is unchanged. A premise `¬ d.hasKind 3` is the alternative we don't take.
+`nocmp` Stage B revisits both cases.

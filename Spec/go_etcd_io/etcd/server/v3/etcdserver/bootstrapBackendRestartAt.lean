@@ -222,14 +222,16 @@ backend's opens in any mode**: `specRestartAt`'s with
 * the certificate laws of the opens (`bootIcLaw` at `md0` and at every mode `bmJ j Dj is` of a snapshot open);
 * the backend's stop on the recovery branch: `□ (Qc0 -∗ |NC={⊤}=> Qs)` (crash: `srvStopLent`), run before
   `recoverSnapshot` (`srvRecLent` needs the stopped witness when the recovery wand is applied, which is not an update);
-* the recovery's mode-specific bundle from the stopped open's output and a caller's resource `Kp` (`□` law, at the
+* the recovery's mode-specific bundle from the stopped open's output, a caller's resource `Kp` and (R7, ledger
+  "`specRestartAtM`'s recovery laws take the old backend's inode tag") the old backend's inode tag `tagIno γo.db
+  md0.tagOf` (`True` at `.plain`; crash mode's `bPathQ γo.db …` needs it) (`□` law, at the
   base pair `(σ.base.index', Ds)` and its mode `bmJ … Ds`, `QcJ`, `QrJ`; crash: `srvRecLent` with `srvBPathQ_of_open0`),
   and the revival's from the take (the take's update also returns it, for its pair's index `j` and data `Dj`);
 * `fracRest c2 s2` (`RecoverSnapshotBackend.spec`'s);
 * posts: the kept backend at the tag `md0.tagOf` with `openOutM … Qc0 md0` as its path row (`bootBackendRowsRX`) and
   `Kp` back; the recovered one at `∃ is`, the tag `(bmJ … is).tagOf` and `openOutM … (QcJ σ.base.index') (bmJ … is)`.
 `specRestartAt` is its plain instance (`Fx := fileHolds`, `md0`, `bmJ` plain, `Qc0 = Qs = Kp = True`, `c2 = 1`,
-`s2 = none`). Not yet proved: `notes/etcd-crash-b4r-r4.md` START HERE. -/
+`s2 = none`). Proved: `bootstrapBackend.wp_proofRestartAtM`, linked through `wp_proofRestartAt` (R6). -/
 abbrev bootstrapBackend.specRestartAtM (nt : Bool)
     (Fw : WalA GF → w64 → w64 → StorContents → WalHist → IProp GF) (Ph : GoString → IProp GF)
     (Tk : w64 → IProp GF) : Prop :=
@@ -264,7 +266,7 @@ abbrev bootstrapBackend.specRestartAtM (nt : Bool)
       □ (∀ (j : w64) (Dj : Data) (is : Fs.Ino), bootIcLaw cl (bootP (storage.openLimit cfg)) (bmJ j Dj is)) ∗
       □ (Qc0 -∗ |NC={⊤}=> Qs) ∗ Kp ∗
       □ (∀ (γo : BNames) (P0 : BParams) (W0 Pk0 : BNames → IProp GF) (P : BParams) (W Pk : BNames → IProp GF),
-          ⌜uint.Z m0.1 < uint.Z σ.base.index'⌝ -∗ Kp -∗
+          ⌜uint.Z m0.1 < uint.Z σ.base.index'⌝ -∗ Kp -∗ tagIno γo.db md0.tagOf -∗
           openOutM (config.backendPathOf cfg.DataDir') γo P0 W0 Pk0 cfg.UnsafeNoFsync' Qs md0 -∗
           bkRecParts cfg σ.base.index' Ds γo md0.tagOf c2 s2 (bmJ σ.base.index' Ds) (QcJ σ.base.index')
             (QrJ σ.base.index' Ds) P W Pk) ∗
@@ -280,7 +282,8 @@ abbrev bootstrapBackend.specRestartAtM (nt : Bool)
           snapHeld (snap.snapDBPath (config.snapDirOf cfg.DataDir') j) Dj Rj ∗
           ⌜metaIs Dj (j, metaTermOf Dj)⌝ ∗ (⌜j = W64 0⌝ ∨ □ srvCIPair cl j (metaTermOf Dj)) ∗
           (∀ (γo : BNames) (P0 : BParams) (W0 Pk0 : BNames → IProp GF) (P : BParams) (W Pk : BNames → IProp GF),
-            Kp -∗ openOutM (config.backendPathOf cfg.DataDir') γo P0 W0 Pk0 cfg.UnsafeNoFsync' Qs md0 -∗
+            Kp -∗ tagIno γo.db md0.tagOf -∗
+              openOutM (config.backendPathOf cfg.DataDir') γo P0 W0 Pk0 cfg.UnsafeNoFsync' Qs md0 -∗
             bkRecParts cfg j Dj γo md0.tagOf c2 s2 (bmJ j Dj) (QcJ j) (QrJ j Dj) P W Pk)) ∗
       Lk.B ∗ (∀ γB : backend.BNames, Ir γB) }}
     (App (App (Val (@! bootstrapBackend)) (Val #cfg)) (Val #true))
@@ -376,7 +379,7 @@ theorem bootstrapBackend.specRestartAt_of_M (nt : Bool)
     all_goals try (iunfold bootIcLaw; iintro !> %_ %_ %_ %_ %_; simp only [kbIcM]; itrivial)
     all_goals try (iintro !> %_ %_ %_; iunfold bootIcLaw; iintro !> %_ %_ %_ %_ %_; simp only [kbIcM]; itrivial)
     all_goals try (iintro !> - Hnc; imodintro; iframe Hnc; try itrivial; done)
-    all_goals try (iintro !> %γo %P0 %W0 %Pk0 %P %W %Pk %_ - Ho; simp only [openOutM, BMode.tagOf]; icases Ho with ⟨Hp, -⟩; iapply bkRecParts_plain $$ Hp; done)
+    all_goals try (iintro !> %γo %P0 %W0 %Pk0 %P %W %Pk %_ - - Ho; simp only [openOutM, BMode.tagOf]; icases Ho with ⟨Hp, -⟩; iapply bkRecParts_plain $$ Hp; done)
     all_goals try itrivial
     iintro %j %hj Htk HRk Hlc Hnc
     ihave Htk := Htw $$ %j %hj Htk HRk Hlc Hnc
@@ -387,7 +390,7 @@ theorem bootstrapBackend.specRestartAt_of_M (nt : Bool)
     iframe Hheld Hpr
     isplitr
     · ipureintro; exact hm
-    iintro %γo %P0 %W0 %Pk0 %P %W %Pk - Ho
+    iintro %γo %P0 %W0 %Pk0 %P %W %Pk - - Ho
     simp only [openOutM, BMode.tagOf]
     icases Ho with ⟨Hp, -⟩
     iapply bkRecParts_plain $$ Hp

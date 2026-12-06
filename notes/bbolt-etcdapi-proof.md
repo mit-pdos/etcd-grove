@@ -226,7 +226,8 @@ New modules under `Proof/.../examples/bbolt/etcdapi/`, all in the defs tier: `Gh
   `histInv` and keeps `h.ops` read-only, and `γcur ½`.
 - **`recOk ρ (tok, t, call, out, ret)`:**
   - `tokCall tok (ρ, call)`, or `call = 0` for a pending operation;
-  - if `out` is known: `ret ≠ never`, `knownEv tok t out.results`, and the event's `τ < (ρ, ret)`;
+  - if `out` is known: `knownEv tok t out.results`, and the event's `τ < (ρ, ret)` (or no operation, no result, and
+    `call < ret`: a defragmentation);
   - if not: `ret = never`, and `t.writable ∧ t.commit` or `noCommit tok`.
 - **Bounds, by CounterClock's receipt mechanism** (`wp_go_step_receipt'`, `receipt_add_one_lt`).
   - `DistCrashAdequacy` gives both machines `lo ≤ receiptBound GF ≤ bound`, with `bound = etcdapiStepBound = 2^63`.
@@ -489,3 +490,94 @@ W2 needs nothing new from bbolt: the server's side of the protocol is stated in 
 - **`fileWriter`:** check that its `os` errors meet `Tx.WriteTo`'s `http.errStrOk`.
 - **No case is assumed away:** under `FsNoErr`, the workload handles every error arm `Begin`, `Commit` and `Open`
   have left.
+
+## W2, the checker's side, as built (2026-12-06, helper H6: definitions and spec texts, no proofs)
+
+Modules (defs tier, `Proof/.../examples/bbolt/etcdapi/`): `WireDefs` (pure encoders: `encU64` ... `encResult`,
+`encOps`, `Req`/`encReq`, `Ans`/`encAns`, `frame`/`frames` = `remote`'s), `Ghost` (§A), `Proto` (§D), `Witness` (§C).
+Spec texts: `Spec/.../etcdapi/{history__now,history__add,dial,roundTrip,oneShot,randomOneShot,session,defrag,client,audit,
+checkRound,Check}.lean`. What differs from the design above, and why:
+
+- **A commit event stores no state** (`Ev.commit tok t τ`): `stOf es k`/`stEnd es` are `runTxnA`'s fold over the
+  commits, so `LogWf` has no state clause, and indices are derived (`durPre` is the prefix before the `δ+1`-th commit).
+- **`askedCommit tok t` names the transaction** (the decision `tok.a` is a one-element list of `Option TxnA`,
+  `noCommit` is `none`). A pending transaction's commit can land in a later round's window; the witness must run the
+  recorded `t`, which nothing tied to the event's `t` before.
+- **The round's issued tokens** (`RoundNames.iss`, keys persistent; `tokCall` includes `issuedIn tok τ.1`) **and the
+  parked fractions** (`RoundNames.un`, `tokUnrec ρ tok q`): issuing a token parks a fraction `q` of the client's
+  permission in `histInv`; `history.add` gives it back. With the whole permission back, no token is issued and
+  unrecorded, so the closed round's issued set is its recorded set, which `roundInv` keeps for good
+  (`roundClosed`: each issued token settled). The note's `issuedLb S` had no such completeness argument. An earlier
+  round's pending transaction is issued again by the checker at the round's start, so every record spends a `tokUnrec`.
+- **No `chk ρ`**: `roundInv` holds the checker's exclusive parts (the rounds' names' authority, half of the clock);
+  `Check` starts from `chkStart`.
+- **`isHist` owns the receipt bound** (`receiptBound GF ≤ 2^63`, `notes/bounds-plan.md`): `history.now` takes no
+  premise; `checkRound` and `Check` take it.
+- **`Check`'s address**: `⌜addrOk d.Server' = false⌝ ∨ etcdapiAddr d.Server'` (a case split on the input), post
+  `⌜addrOk d.Server' = false⌝`.
+
+- **The history's fields are lent, not split for good** (H10, 2026-12-06, the lead's decision): the
+  stores to `h.clock` (`now`) and `h.ops` (`add`) are not atomic (GooseLang's `PrepareWrite` and
+  `FinishStore`), so the lock's holder needs the whole points-tos across each, which a half kept in
+  `histInv` for good forbade (`history.now`/`add` were unprovable). `histOpen` now holds its halves as
+  `histFields`: at rest, or lent to the lock's holder (`RoundNames.lend`, `ghostVar` of
+  `Option (Qp × Nat × GoSlice)`, halves in `histR` and `histOpen`), which parks a fraction of its share
+  of the round's permission; the checker, with the whole permission, finds them at rest for its unlocked
+  read of `h.ops`. `histOpen` also keeps `c < 2^63` (the receipts' bound, so that the lent clock's
+  value is the lock's). Laws: `hist_lend`, `hist_return_now` (with `clk_bump`), `hist_return_add` (the
+  record appended, its token's parked fraction back).
+- **One receipt per record** (H15, 2026-12-06): `histR` holds `⧗ (c + |ops|)`, not `⧗ (c + 8·|ops|)`:
+  `add` reaches three resolutions (`Lock`, `append`, `Unlock`), not eight, and nothing needs `|ops| < 2^60`
+  (only `c < 2^63`, for the clock).
+  **Wrong** (H31, 2026-12-06): `checkRound`'s `porcupine.CheckOperations` needs `HistOk h.ops`, whose first
+  conjunct is `|ops| < 2^60`; one receipt per record under `receiptBound GF ≤ 2^63` gives only `|ops| < 2^63`, and
+  `histOpen` keeps no bound on `|ops|` at all. Open (for the reviewer): the step bound `2^60` (`checkRound.spec`,
+  `Check.spec`, `etcdapiStepBound`), with `histOpen` keeping `c + |ops| < receiptBound GF` from `history.add`'s receipts.
+
+- **Four blockers found at the proof stage** (H15, 2026-12-06; OK'd by coordinator-E, #88 7452361133,
+  applied by H17, ledger entry of 2026-12-06): (1) `roundTrip` is unprovable over `recv.spec`: its failure post says nothing of `dv.b'`
+  (the code returns `dec{}`), while `roundTrip`'s failure post needs `a.b' ↦* []`; fix: `recv`'s `ok =
+  false` case gives `dv.b' ↦* []`. (2) `roundWitness.law` is false: `RoundFacts` relates an event-less
+  known record's (a defragmentation's) call and return not at all (two such records at call 10, return
+  1 are not linearizable); fix: `r.call < r.ret` in `recOut`'s and `rec_known`'s defrag case. (3) A
+  known record's `ret ≠ neverN` (`recOut`) does not follow from `history.now`'s post (`t = 2^63-1` is
+  allowed); fix: drop it from `recOut` and `rec_known` (the witness never uses it). (4) `WellFormed` has
+  no spec, which `Check` needs.
+- **Proved over their callees' specs** (H17, 2026-12-06): `roundTrip` (with `ansP`'s bound on the answers'
+  bodies, the fifth finding of the ledger entry), `defrag`, `oneShot`, `session`, `WellFormed`; with
+  `randomOneShot`, `audit` and `client` they link (`--skip-unproved` still drops `checkRound`, `Check`).
+  `roundWitness_law_holds` is H23's (`WitnessLaw.lean`). Left: `checkRound` and `Check` (W2f), which need the
+  laws of the round's start and close (below), never written.
+- **Proved over their callees' specs** (H15): `client`, `randomOneShot`, `audit`; laws `tok_issue`,
+  `tok_noCommit`, `tok_askCommit` (Ghost), `conv_register` (Proto), `hist_return_add`.
+- **`checkRound`** (H25, 2026-12-06): blocked on `audit.spec`, whose `es` is any durable prefix (nothing ties
+  it to the audit's read event), while `roundInv (ρ+1)` needs every issued token settled at `nCommits es`
+  (counter-model: `es = []`); proposed fix for the reviewer: `audit` and `oneShot` take `evDur es0` and
+  return `es0 <+: es`. `histOpen` now keeps `∀ r ∈ abs, r.call < neverN` (`RoundFacts.rec_bound`, which
+  `c < 2^63` alone did not give; `hist_return_add` derives it from the clock, `opRec_call_le`). Laws of the
+  start and close in `Round.lean`: `clk_round`, `round_alloc`, `tok_reissue` (a pending transaction issued
+  again while the checker holds the whole permission), `hist_close`; pure and family lemmas for
+  `RoundFacts` (`commit_not_after`, the window's step; `fn_of_agree`, `callOf`/`decided` from agreeing
+  persistent facts; `auth_lbs`).
+- **`checkRound`, the handle split** (H27, H30, 2026-12-06; #88 7454098821, ledger W2 "Seventh"): `audit.spec`
+  on `histOwn` let the audit record a committing transaction after its prefix; now `histView`/`histCommit`, a
+  view's token decided `noCommit` at its issue, and the round's commits sealed after `wg.Wait`
+  (`Round.hist_seal`; `hist_close` gives every issued token recorded before the seal or `noCommit`;
+  `tok_reissue` gives the persistent `ghostMapElem γr.iss tok`, takes the checker's unsealed half).
+- **`checkRound`, still blocked** (H30, 2026-12-06), two more gaps, both in its spec's vocabulary, for the
+  reviewer: (1) `pendRep` needs `askedCommit` of every pending transaction, while `recOk` allows a record of
+  a writable committing transaction whose token decided `noCommit` (a client meeting `client.spec` may record
+  one; the checker then puts it in `next.pending`, and `askedCommit` is exclusive of `noCommit`); fix:
+  `pendRep`'s `askedCommit p.1 p.2` → `askedCommit p.1 p.2 ∨ noCommit p.1`, or `recOk`'s `noCommit` disjunct
+  with `⌜¬(t.writable ∧ t.commit)⌝`. (2) `checkRound`'s `wg.Add(1)` runs in a loop of unbounded length; the
+  counter is bounded only by the live goroutines (`sync.tokJoinL`: `2 * threadBound GF ≤ 2 ^ 31` and the
+  caller's `levelTok 0` at each `Add`), and `checkRound.spec`/`Check.spec` have neither (only
+  `receiptBound`); fix: both take `threadBound GF ≤ 2 ^ 30` (or `[ThreadBoundLe GF (2 ^ 30)]`) and `levelTok 0`
+  in the pre and post, as `etcd/dist/client`'s `CallAll.spec`.
+
+Laws left for the proof stage (W2a/W2c): allocation (`EtcdapiGS`, `logInv`, `clkInv`, round 0), the clock's bump
+(`now`, the round's start), a token's issue (`histOwn q ⊢ histOwn (q/2) ∗ tokFresh … (q/2)`), the decisions
+(`tokUndecided ⊢ askedCommit`/`noCommit`, `askedCommit ∗ noCommit ⊢ False`, `askedCommit_agree`), the event appends
+(read LP, commit LP, raise, the writer's reset, truncation: §B), `durPre` monotone (`durPre (durPre evs j') δ = durPre
+evs δ` for `δ ≤ j'`), the round's close, the slot's registration (`dialed` with `tokFresh` to `convC c k [] []`), the
+conversation steps (`reqP`/`ansP` over `send`/`recv`), and `roundWitness.law`.
