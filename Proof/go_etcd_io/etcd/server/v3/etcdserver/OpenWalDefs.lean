@@ -284,38 +284,6 @@ theorem walFilesRT_crash (a : WalA GF) (W' : WalFs.WalGS GF) (i : Nat) (d : WalD
   show min d.pur (d.H.take j).length = 0
   rw [hpur]; exact Nat.zero_min _
 
-/-- (B4-R gap 3(a), (A), 2026-12-05) **The history across a crash, nothing purged** (`walHistH_crash` at
-`walFilesRT`): `walHistH`'s `pur = 0` (the server never purges) makes the files a crash leaves `walFilesRT`'s
-(`walFilesRT_crash`). -/
-theorem walHistH_crashRT (h : WalH GF) (W' : WalFs.WalGS GF) (Hs : WalHist) (n : Nat)
-    (id cid : w64) (hmd : h.md = walMetaEnc id cid) :
-    letI := h.ext; letI := h.semOk; letI := h.has
-    WalFs.walCrashWal h.W W' ∗ walHistH h Hs true ∗ WalFs.walSyncedLb (W := h.W) h.dir h.γ.inc n ∗
-      WalFs.walUnlockedTok (W := W') ∗ Fs.osCallPerm (Fs.callKey h.R h.dir) (1 : Qp).half ⊢
-      walHistH h Hs true ∗ ∃ j : Nat, ⌜n ≤ j ∧ j ≤ Hs.length⌝ ∗
-        WalFs.walSyncedLb (W := W') h.dir 0 j ∗ ∀ σ' : StorContents, ⌜walRead (Hs.take j) = some σ' ∧ walCommitLe (Hs.take j) ∧
-            walCommitMono (Hs.take j) ∧ walIdxLe (2 ^ 61 - 1) (Hs.take j)⌝ -∗
-          walFilesRT { h.toWalA with W := W' } id cid σ' (Hs.take j) := by
-  letI := h.ext; letI := h.semOk; letI := h.has
-  unfold walHistH
-  iintro ⟨Hcs, ⟨%d, Hd, Ha, #Hn, %hf⟩, #Hs, Hu, Hc⟩
-  obtain ⟨hm, hsz, hes, hH, hcut⟩ := hf
-  icases walFilesRT_crash h.toWalA W' h.γ.inc d n id cid (by rw [hm]; exact hmd) hsz (hes rfl) hcut.2 $$
-    [Hcs Hd Hs Hn Hu Hc] with ⟨Hd, %j, %hj, #Hs', Hf⟩
-  · iframe Hcs Hd Hs Hn Hu Hc
-  isplitl [Hd Ha]
-  · iexists d
-    iframe Hd Ha Hn
-    ipureintro; exact ⟨hm, hsz, hes, hH, hcut⟩
-  iexists j
-  isplitr
-  · ipureintro; rw [← hH]; simpa [walSrvHist] using hj
-  iframe Hs'
-  iintro %σ' %hr
-  rw [← hH]
-  iapply Hf
-  ipureintro; rw [← hH] at hr; exact hr
-
 /-- (S5, 2026-12-03, eighth session) **A form of the files that opens at an incarnation and closes back at it**: the
 pieces of `walFilesRT` at some `i`, `d`, and the wand that gives the form back from the pieces a probe returns
 (`wal.Exist`, `wal.Unsaved` keep `i` and `d`). What `bootstrap.specRestartBranch` asks of its files' form, so that the

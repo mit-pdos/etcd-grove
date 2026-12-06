@@ -39,6 +39,7 @@ module
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRestart
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvCrash
 public import Spec.os.OpenFileTruncS
+import all Proof.go_etcd_io.etcd.server.v3.storage.WalRecsH
 
 @[expose] public section
 
@@ -274,6 +275,38 @@ theorem walFilesK_crash (a : WalA GF) (W' : WalFs.WalGS GF) (i : Nat) (d : WalDu
   refine ⟨⟨walSrvHist_take_eq d.H j, hr, hcl, hmono, hidx, hmd, hsz, walEntsSized_take hes j⟩, rfl, ?_⟩
   show min d.pur (d.H.take j).length = 0
   rw [hpur]; exact Nat.zero_min _
+
+/-- (B4-R gap 3(a), (A), 2026-12-05; B4R-W3 2026-12-06: at `walFilesK`, moved here from `OpenWalDefs.lean`) **The
+history across a crash, nothing purged** (`walFilesK_crash` on the history, as `walHistH_crash`): `walHistH`'s
+`pur = 0` (the server never purges, `MaxWALFiles = 0`, `srvMonitorsOff`) makes the files a crash leaves the kept files
+(`walFilesK`) at the new generation's first incarnation `0`, synced to their end (gap 3(b)). The lock token and the call
+permission stay the caller's (`walFilesH`). What T2's crash law's callback runs (`memberDur_crash`). -/
+theorem walHistH_crashRT (h : WalH GF) (W' : WalFs.WalGS GF) (Hs : WalHist) (n : Nat)
+    (id cid : w64) (hmd : h.md = walMetaEnc id cid) :
+    letI := h.ext; letI := h.semOk; letI := h.has
+    WalFs.walCrashWal h.W W' ∗ walHistH h Hs true ∗ WalFs.walSyncedLb (W := h.W) h.dir h.γ.inc n ⊢
+      walHistH h Hs true ∗ ∃ j : Nat, ⌜n ≤ j ∧ j ≤ Hs.length⌝ ∗
+        ∀ σ' : StorContents, ⌜walRead (Hs.take j) = some σ' ∧ walCommitLe (Hs.take j) ∧
+            walCommitMono (Hs.take j) ∧ walIdxLe (2 ^ 61 - 1) (Hs.take j)⌝ -∗
+          walFilesK { h.toWalA with W := W' } id cid 0 σ' (Hs.take j) false := by
+  letI := h.ext; letI := h.semOk; letI := h.has
+  unfold walHistH
+  iintro ⟨Hcs, ⟨%d, Hd, Ha, #Hn, %hf⟩, #Hs⟩
+  obtain ⟨hm, hsz, hes, hH, hcut⟩ := hf
+  icases walFilesK_crash h.toWalA W' h.γ.inc d n id cid (by rw [hm]; exact hmd) hsz (hes rfl) hcut.2 $$
+    [Hcs Hd Hs Hn] with ⟨Hd, %j, %hj, Hf⟩
+  · iframe Hcs Hd Hs Hn
+  isplitl [Hd Ha]
+  · iexists d
+    iframe Hd Ha Hn
+    ipureintro; exact ⟨hm, hsz, hes, hH, hcut⟩
+  iexists j
+  isplitr
+  · ipureintro; rw [← hH]; simpa [walSrvHist] using hj
+  iintro %σ' %hr
+  rw [← hH]
+  iapply Hf
+  ipureintro; rw [← hH] at hr; exact hr
 
 /-- **The durable spine of the snapshot directory** (`srvCrashRowsK`'s persistent part, R4 point 1): the spine
 `member/snap` from the data directory's root `jd` to `J`, with the WAL area's root geometry. -/

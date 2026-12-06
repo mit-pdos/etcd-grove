@@ -354,8 +354,10 @@ theorem memberDurOut_gen (L L' : GooseLocalGS GF) (γn : SrvRaft) (id : w64) (ν
 assembly): from the old generation `L`'s `srvDurKeep`, the cluster, a later credit, `crashed`, and
 the WAL's crash at the new generation `L'` (`memberWalCrash`, from `walInv_crash`; both at the
 statement's Go context, `atCtx`): raft's durable state `memberDurOut` and the new generation's WAL files
-holding its records (`walFilesC`). T2's callback runs T5's `walHistH_crash` at the new generation
-(`walHistH_gen`); T2's stop case is refuted by the stop's token (`rnTakenK_stop`). -/
+holding its records (B4R-W3, 2026-12-06: kept, `walFilesK` at the first incarnation `0`, nothing purged and synced
+to their end, with the code-held part `walFilesH`; until then `walFilesC`). T2's callback runs `walHistH_crashRT` at
+the new generation (`walHistH_gen`; `walHistH`'s `pur = 0`, the server never purges); T2's stop case is refuted by the
+stop's token (`rnTakenK_stop`). -/
 theorem memberDur_crash (L L' : GooseLocalGS GF) (γn : SrvRaft) (id cid : w64) (νk : WalNamesK GF)
     (h : WalH GF) (W' : WalFs.WalGS GF) (hmd : h.md = walMetaEnc id cid) (E : CoPset)
     (hE : ↑rnDurKN ⊆ E) (hE' : ↑srvClusterN ⊆ E \ ↑rnDurKN) :
@@ -364,24 +366,26 @@ theorem memberDur_crash (L L' : GooseLocalGS GF) (γn : SrvRaft) (id cid : w64) 
       crashed (hC := (etcd_dist.atCtx L).goose_crashGS) -∗
       memberWalCrash (hG := ⟨G, etcd_dist.atCtx L'⟩) h W' ={E}=∗
       ∃ (S : RaftState) (σ : StorContents) (l : List LogEntry) (Hc : WalHist),
-        walFilesC (hG := ⟨G, etcd_dist.atCtx L'⟩) { h.toWalA with W := W' } id cid σ Hc true ∗
+        walFilesK (hG := ⟨G, etcd_dist.atCtx L'⟩) { h.toWalA with W := W' } id cid 0 σ Hc false ∗
+        walFilesH (hG := ⟨G, etcd_dist.atCtx L'⟩) { h.toWalA with W := W' } ∗
         walDanglingValid (hG := ⟨G, etcd_dist.atCtx L⟩) γn.cl (γn.snapLoc id) Hc ∗
         memberDurOut (hG := ⟨G, etcd_dist.atCtx L⟩) γn id νk S σ l := by
   iintro Hk #Hcl Hlc1 Hcr Hw
   iunfold srvDurKeep at Hk
   icases Hk with ⟨#Hinv, Htk, Hx, Hst⟩
   imod rnDurK_crash_law_holds (hG := ⟨G, etcd_dist.atCtx L⟩) γn id νk h E
-    (fun Hc σ => walFilesC (hG := ⟨G, etcd_dist.atCtx L'⟩) { h.toWalA with W := W' } id cid σ Hc true) hE hE' $$
-    Hinv Hcl Hlc1 Hcr Htk Hx [Hw] with (⟨%S, %σ, %l, %Hc, Hf, HrS, Hvac, %hp, #Hsc, #Hsd, Hdg, #Hl⟩ | Htaken)
+    (fun Hc σ => iprop(walFilesK (hG := ⟨G, etcd_dist.atCtx L'⟩) { h.toWalA with W := W' } id cid 0 σ Hc false ∗
+      walFilesH (hG := ⟨G, etcd_dist.atCtx L'⟩) { h.toWalA with W := W' })) hE hE' $$
+    Hinv Hcl Hlc1 Hcr Htk Hx [Hw] with (⟨%S, %σ, %l, %Hc, ⟨Hf, Hfh⟩, HrS, Hvac, %hp, #Hsc, #Hsd, Hdg, #Hl⟩ | Htaken)
   · iintro %Hs %n Hr Hsy
     ihave Hr := (walHistH_gen (G := G) L L' h Hs true).1 $$ Hr
     iunfold memberWalCrash at Hw
     icases Hw with ⟨Hw, Hc⟩
     iunfold memberWalCrashW at Hw
     icases Hw with ⟨Hcw, Hu⟩
-    icases walHistH_crash (hG := ⟨G, etcd_dist.atCtx L'⟩) h W' Hs n id cid hmd $$
-      [Hcw Hr Hsy Hu Hc] with ⟨Hr, %j, %hj, Hf⟩
-    · iframe Hcw Hr Hsy Hu Hc
+    icases walHistH_crashRT (hG := ⟨G, etcd_dist.atCtx L'⟩) h W' Hs n id cid hmd $$
+      [Hcw Hr Hsy] with ⟨Hr, %j, %hj, Hf⟩
+    · iframe Hcw Hr Hsy
     ihave Hr := (walHistH_gen (G := G) L L' h Hs true).2 $$ Hr
     imodintro
     iframe Hr
@@ -389,11 +393,16 @@ theorem memberDur_crash (L L' : GooseLocalGS GF) (γn : SrvRaft) (id cid : w64) 
     isplitr
     · ipureintro; exact hj
     iintro %σ' %hr
-    iapply Hf
-    ipureintro; exact hr
+    isplitl [Hf]
+    · iapply Hf
+      ipureintro; exact hr
+    iunfold walFilesH
+    isplitl [Hu]
+    · iexact Hu
+    · iexact Hc
   · imodintro
     iexists S, σ, l, Hc
-    iframe Hf Hdg
+    iframe Hf Hfh Hdg
     iunfold memberDurOut
     iframe HrS Hvac Hsc Hsd Hl
     ipureintro; exact ⟨hp.1, hp.2.1, hp.2.2.1, hp.2.2.2.1⟩
