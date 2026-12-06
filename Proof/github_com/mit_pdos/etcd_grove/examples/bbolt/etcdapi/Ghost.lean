@@ -18,7 +18,8 @@ truncation at a crash, the round's close) are the proof stage's (W2a), listed in
   `runTxnA`'s (a deviation from the note's `commit tok t D τ`: `D` would only repeat `stOf`).
 - `logInv`: the log `evs` of the current generation `g` (a monotone list of generation `g`'s own
   name, `gs[g]`), the durable prefix `durPre evs δ` (a monotone list for good: `evDur`), the
-  generation `g` (half; the server's `srvInv` the other, W3), `LogWf evs δ`, each event's persistent
+  triple `(g, evs, δ)` (half; the server's `srvInv` the other, `SrvInv.lean`: W3a widened it from `g`
+  alone, so that the server's phase names the log it is tied to), `LogWf evs δ`, each event's persistent
   facts (`evOk`: its time was a clock reading, its token was called no later, a commit's token asked
   to commit) and the token it spent (`evSpent`: `lpR` or `lpC`). A crash truncates `evs` to
   `durPre evs j'` with `j' ≥ δ` and moves to a fresh generation (§B): `durPre` is unchanged, so every
@@ -312,7 +313,8 @@ class EtcdapiGS where
   cur : GName
   /-- each generation's log name (a monotone list) -/
   gens : GName
-  /-- the current generation (`ghostVar`, halves: `logInv`, the server's `srvInv`) -/
+  /-- the current generation, with its log and its durable count (`ghostVar` of `(g, evs, δ)`,
+  halves: `logInv`, the server's `srvInv`, so that the server's phase is tied to the log; W3a) -/
   gen : GName
   /-- the durable log (a monotone list) -/
   dur : GName
@@ -415,7 +417,7 @@ def logInv : IProp GF :=
   iprop(∃ (g : Nat) (gs : List GName) (γE : GName) (evs : List Ev) (δ : Nat),
     monoListAuthOwn eg.gens 1 gs ∗ ⌜gs.length = g + 1 ∧ gs[g]? = some γE⌝ ∗
     monoListAuthOwn γE 1 evs ∗ monoListAuthOwn eg.dur 1 (durPre evs δ) ∗
-    ghostVar eg.gen (1 : Qp).half g ∗ ⌜LogWf evs δ⌝ ∗
+    ghostVar eg.gen (1 : Qp).half ((g, evs, δ) : Nat × List Ev × Nat) ∗ ⌜LogWf evs δ⌝ ∗
     ([∗list] e ∈ evs, evOk e) ∗ [∗list] e ∈ evs, evSpent e)
 
 /-- The event log's invariant (persistent). -/
