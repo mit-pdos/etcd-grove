@@ -252,7 +252,7 @@ theorem Main.wp_proof [HasExt reflectExt]
   -- the ghost state `NewServer` takes (`alloc1`)
   have hblen0 : boot.length = 1 := by rw [Hbf.boot.1]; rfl
   imod (etcdstart.alloc1_falseW hne id ctxs boot Hbf (ckDir id) (dirOne_member id _)
-      (by omega) (by omega) (cmp := true)) $$ Hmarsh
+      (by omega) (by omega)) $$ Hmarsh
     with ⟨%γ, %ρ, %E₀, %Φs, %γn, #Hpin, %Hal, Hmb, #Hnet, Hetcd⟩
   obtain ⟨hvs, hrule, hboot, hγn1, hγn2, hlog, -, hkr⟩ := Hal
   -- (D48) the adapter's invariant over the KV state's half, at the plan's fact: the bootstrap log

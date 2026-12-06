@@ -1206,7 +1206,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOff
       have Hrr := restReqOk_of_attr γr.raft γr.kv.c0 A m rq Hmc (by rw [← Hrd]; exact Hat) Htyp
         hdata hdec
       ihave ⟨Hrv, Hrdb⟩ := revokeOwn_take E rq (Or.inl (Hpl rq hdata hdec)) $$ [$Hrdat $HGI]
-      ihave #Hcpq := cmpPermRq_of_entry E γr.kv Hktie.2.2.2 A m rq Hcl Htyp hdata hdec $$ HlbA
+      ihave #Hcpq := cmpPermRq_of_entry E γr.kv Hktie.2.2 A m rq Hcl Htyp hdata hdec $$ HlbA
       ihave #Hcpq := apply.v3Gate true _ $$ Hcpq
       ihave #HGf := apply.v3Gate true _ $$ HGf
       ihave #Hgpq := apply.v3Gate true _ $$ Hgpq

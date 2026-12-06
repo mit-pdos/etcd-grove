@@ -279,7 +279,7 @@ theorem Member.wp_proof
   iunfold memberShareK at Hshare
   icases Hshare with ⟨%Hsh, Hmss⟩
   obtain ⟨Hcok, Hand, Haok⟩ := Hsh
-  obtain ⟨hvs, hrule, hboot, hc0, hch, hlog, hiss, hwn, hfs, hgen, hkc, hkr, hklg, hpo, hns, -⟩ := Hcok
+  obtain ⟨hvs, hrule, hboot, hc0, hch, hlog, hiss, hwn, hfs, hgen, hkr, hklg, hpo, hns, -⟩ := Hcok
   have hcm := cms_getD peers clients i pi ci hpi hci
   iunfold etcd_dist.memberStartShare at Hmss
   isimp only [hcm] at Hmss
@@ -353,7 +353,7 @@ theorem Member.wp_proof
       (memberIdOf pi) γm (c.idx (memberIdOf pi)) (c.cok (memberIdOf pi)) (c.rev (memberIdOf pi))
       (xsOf ((cmsOf (membersOf peers clients) (idsOf peers)).map (·.id)) c.idx
         (idPfxOf (W16 (uint.Z (memberIdOf pi)))))
-      Hx hiss hwn hfs hgen hc0 hch hlog hvs false hkc .none lease.runCfg_none hklg (fun h => nomatch h)
+      Hx hiss hwn hfs hgen hc0 hch hlog hvs .none lease.runCfg_none hklg (fun h => nomatch h)
       hpo rfl hns) $$ Hmarsh Hcf Hsl with ⟨%ρ, %Hρ, Hmb⟩
   have Hcg : kvCongr ρ.rd.kv c.view.kv := Hρ.2.2.2.2.2
   -- the initial cluster's map

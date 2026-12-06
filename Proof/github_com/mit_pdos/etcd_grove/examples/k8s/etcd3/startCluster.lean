@@ -120,7 +120,7 @@ theorem startCluster.wp_proof [HasExt reflectExt]
   -- every member's client address's listen right, out of its fresh bundle (to `Serve`)
   icases freshRes_split (members k) γn $$ Hfrs with ⟨Hcfree, Hfrs⟩
   -- each member's raft read names its boot names' (for `memberOf`)
-  ihave ⟨%Hraft, Hbs⟩ := memberBoots_raft ctxs Φs false .none gs $$ Hbs
+  ihave ⟨%Hraft, Hbs⟩ := memberBoots_raft ctxs Φs .none gs $$ Hbs
   -- each member with its ghost names and its premises
   ihave Hbps' : [∗list] m; id ∈ members k; ids, etcdstart.bootPremise N ps (LogEntry.toEntries boot 0)
       ctxs (etcd_putgetN.dirN (members k) ids) k8s_etcd3N.token m.Name' (urlsN (members k) m) id $$ []

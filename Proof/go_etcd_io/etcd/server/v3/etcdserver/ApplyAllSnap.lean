@@ -104,7 +104,7 @@ theorem EtcdServer.applyAll.wp_proofSnapM
     ihave #Hkvi2 := Hkvi
     iunfold srvKVInvs at Hkvi2
     icases Hkvi2 with ⟨#HkI0, -, #Hrli, -, %Hkvp, -⟩
-    obtain ⟨-, -, ⟨hw1, hw2, hw3, hw4⟩, -⟩ := Hkvp
+    obtain ⟨-, ⟨hw1, hw2, hw3, hw4⟩, -⟩ := Hkvp
     -- (the auth-on pair's F8) the cluster runs auth off, the member's KV invariant says
     imod (kvInv_authOn γr.raft γr.kv) $$ HkI0 with %hao
     -- the snapshot path's resources: the bundle, the counter, the backend's own

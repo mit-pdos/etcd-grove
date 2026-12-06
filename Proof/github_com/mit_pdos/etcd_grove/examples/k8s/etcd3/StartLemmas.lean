@@ -49,19 +49,18 @@ theorem freshRes_split (ms : List GMember) (γn : NetNames GF) :
     memberFreshRes_client (GF := GF) m.Name' ⟨some m.Peer', some m.Client'⟩ γn m.Client' rfl).trans ?_
   exact BigSepL.bigSepL_sep_eqv.1
 
-/-- **Each member with its ghost names and its premises** (putgetN's `memberPres_of`), in the
-compaction mode `cmp` (`false` but for the compactor's cluster). -/
+/-- **Each member with its ghost names and its premises** (putgetN's `memberPres_of`). -/
 theorem memberPres_of (N : Nat) (tok : GoString) (ms0 : List GMember) (ps : List w64)
     (bootLog : List EntryM) (ctxs : List (List w8)) (dir : w64 → List GoString)
     (Φs : w64 → w64 → List w8 → GName → IProp GF) (γn : NetNames GF) (lm : lease.Mode)
     (ms : List GMember) (gs : List (MemberG GF)) (ids : List w64)
-    (hids : gs.map (·.id) = ids) (hlen : ms.length = gs.length) (cmp : Bool := false) :
+    (hids : gs.map (·.id) = ids) (hlen : ms.length = gs.length) :
     ⊢ ([∗list] m; id ∈ ms; ids,
         etcdstart.bootPremise N ps bootLog ctxs dir tok m.Name' (urlsN ms0 m) id) -∗
       (□ ∀ lid : w64, netHttpOk γn lid) -∗
       ([∗list] g ∈ gs, memberBoot g.γ ctxs g.ρ g.E Φs g.id lm) -∗
       ([∗list] m ∈ ms, memberFreshRes m.Name' ⟨some m.Peer', none⟩ γn) -∗
-      [∗list] x ∈ ms.zip gs, memberPre N tok ms0 ps bootLog ctxs dir Φs γn lm x cmp := by
+      [∗list] x ∈ ms.zip gs, memberPre N tok ms0 ps bootLog ctxs dir Φs γn lm x := by
   induction ms generalizing gs ids with
   | nil =>
     iintro _ _ _ _
@@ -90,7 +89,7 @@ theorem memberPres_of (N : Nat) (tok : GoString) (ms0 : List GMember) (ps : List
 
 /-- A member's raft read names are its boot names' (`memberBoot`'s first fact). -/
 theorem memberBoot_raft (γ : SrvRaft) (ctxs : List (List w8)) (ρ : ReqNames) (E₀ : apply.AEnv GF)
-    (Φs : w64 → w64 → List w8 → GName → IProp GF) (id : w64) (cmp : Bool) (m : lease.Mode) :
+    (Φs : w64 → w64 → List w8 → GName → IProp GF) (id : w64) (m : lease.Mode) :
     memberBoot γ ctxs ρ E₀ Φs id m ⊢
       ⌜ρ.rd.raft = ⟨γ, [], W64 0⟩⌝ ∗ memberBoot γ ctxs ρ E₀ Φs id m := by
   unfold memberBoot
@@ -102,7 +101,7 @@ theorem memberBoot_raft (γ : SrvRaft) (ctxs : List (List w8)) (ρ : ReqNames) (
 
 /-- **Every member's raft read names are its boot names'** (`memberBoot_raft` over the list). -/
 theorem memberBoots_raft (ctxs : List (List w8)) (Φs : w64 → w64 → List w8 → GName → IProp GF)
-    (cmp : Bool) (m : lease.Mode) :
+    (m : lease.Mode) :
     ∀ gs : List (MemberG GF), ([∗list] g ∈ gs, memberBoot g.γ ctxs g.ρ g.E Φs g.id m) ⊢
       ⌜∀ g ∈ gs, g.ρ.rd.raft = ⟨g.γ, [], W64 0⟩⌝ ∗
         [∗list] g ∈ gs, memberBoot g.γ ctxs g.ρ g.E Φs g.id m
@@ -114,8 +113,8 @@ theorem memberBoots_raft (ctxs : List (List w8)) (Φs : w64 → w64 → List w8 
   | g :: gs => by
     iintro H
     ihave ⟨Hg, H⟩ := BigSepL.bigSepL_cons.1 $$ H
-    ihave ⟨%h, Hg⟩ := memberBoot_raft g.γ ctxs g.ρ g.E Φs g.id cmp m $$ Hg
-    ihave ⟨%hs, H⟩ := memberBoots_raft ctxs Φs cmp m gs $$ H
+    ihave ⟨%h, Hg⟩ := memberBoot_raft g.γ ctxs g.ρ g.E Φs g.id m $$ Hg
+    ihave ⟨%hs, H⟩ := memberBoots_raft ctxs Φs m gs $$ H
     isplitr
     · ipureintro
       intro g' hg'

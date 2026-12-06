@@ -2,7 +2,7 @@
 # `k8s/dist`: the deployment's start (K12 S8, `notes/k8s-dist-k12-scope.md`, "K12 S1: the start design" D5, D6)
 
 `k8s_startG`: for a well-formed k8s deployment, from the registry and every address unset, every machine's
-share: the members' (`memberShareD`, by `clusterStartDC` at `lm := .none`, `cmp := true`, `cret := 0`), the two
+share: the members' (`memberShareD`, by `clusterStartDC` at `lm := .none`, `cret := 0`), the two
 orchestrators' (`orchShareK cO`, at every compactor registry `reg`) and the client machines' (`nodeShareK sN cN`,
 at every `reg`, from that registry's authority `regAuth ∅`).
 
@@ -96,10 +96,10 @@ theorem k8s_startG [G : GooseGlobalGS HasLC.hasLC GF] (L₀ : GooseLocalGS GF)
   icases BigSepL.bigSepL_append.1 $$ Hs with ⟨Hs, Hca⟩
   icases BigSepL.bigSepL_append.1 $$ Hs with ⟨Hm, Hsa⟩
   -- steps 0-3: the cluster (as `etcd_start`)
-  imod (clusterStartDC (G := hG.goose_globalGS) d.cluster Hd.1 boot Hbf (by omega) .none (nomatch ·) true 0
+  imod (clusterStartDC (G := hG.goose_globalGS) d.cluster Hd.1 boot Hbf (by omega) .none (nomatch ·) 0
       (v3compactor.bootCfg_off _ _ _ hret) (fun h => by rw [hauth] at h; cases h)) $$ Hreg Hm
     with ⟨%c, %Hc, #Hcf, Hetcd, #Hcs, -, Hms⟩
-  obtain ⟨hlog, -, hcmp, hcret, -⟩ := Hc
+  obtain ⟨hlog, -, hcret, -⟩ := Hc
   obtain ⟨hkvs, hch, hrev⟩ := bootSt_facts c.γk hlog (distPs d.cluster) _ hbl
   have hc0 := compacted_boot _ hch hrev
   simp only [hauth]
@@ -280,7 +280,7 @@ theorem k8s_startG [G : GooseGlobalGS HasLC.hasLC GF] (L₀ : GooseLocalGS GF)
       imodintro
       iexists π, ρC, c.view, ⟨c.γ, [], W64 0⟩
       simp only [show c.view.kv = c.γk from rfl]
-      isplitr; · ipureintro; exact ⟨rfl, hcmp, hcret, hpl, by omega, hlen⟩
+      isplitr; · ipureintro; exact ⟨rfl, hcret, hpl, by omega, hlen⟩
       isplitr
       · iintro %ad %had
         iapply (BigSepL.bigSepL_lookup (Φ := fun _ ad => svcAddr (Gg := G) (ρ := ρC)
