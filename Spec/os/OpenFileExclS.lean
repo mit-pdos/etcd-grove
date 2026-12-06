@@ -19,6 +19,10 @@ effect aborts it. An attempt that created the file and returned `EINTR` is retri
   not pinned (Linux's is `EEXIST` for an existing name; the semantics allows any nonzero errno but
   `ENOENT`), and the error carries no witness that the file system failed (unlike `specCreateS`: under
   `NoMapLockErr` an attempt may create the file and return `EINTR`, and its retry then fails).
+  **So a non-nil error does not mean that nothing was created**: the outcome may be `some` (the model
+  allows create-then-fail: an attempt that creates the file and returns `EINTR`, then a failing retry;
+  conservative, Linux's `open` does not return `EINTR` after creating on C), and a caller that must
+  not leave the file behind reads the outcome, not the error.
 * `os.OpenFile.specCreateExclSnc`: the same with `osAUnc` (`Proof/os/SharedAu.lean`).
 
 Proved in `Proof/os/OpenFileExclS.lean`, over `wp_osOpenExclAbsentS`
