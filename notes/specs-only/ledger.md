@@ -18574,3 +18574,21 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   `2^30 - 2` readers), and gives it back after `cacheGet`. Per-slot tickets let `RunCache` close the pool after
   `History` (its token and a reader back for its own `Get`).
 - **Decision.** Proof-internal (cachelin helper E); reported to the lead.
+
+## 2026-12-05 — perclient `History`/`Run`: the trace's `2^60` from the step bound as well (cachelin bound (6), first half)
+
+- **Spec.** `perclient.History.spec` and `perclient.Run.spec` (`Spec/.../lintest/perclient/{History,Run}.lean`): the
+  premise `sint.Z clients * sint.Z ops < 2^60` becomes `sint.Z clients * sint.Z ops < 2^60 ∨ receiptBound GF ≤ 2^60`.
+  `runClient.spec`'s post also returns `⧗ (sint.nat ops)` (a receipt per operation). `cacheHistory.spec`
+  (`Spec/.../dist/client/cacheHistory.lean`) relays the same disjunction at `2w` clients.
+- **Defect (too strong, not false).** The `2^60` is porcupine's (`HistOk`, the trace's length, which its check takes), not
+  the Go code's: perclient.go computes no product `clients * ops`, and its `append`s get their own `< 2^63`. A trace
+  as long as the step bound is beyond the executions the theorems cover, so `receiptBound GF ≤ 2^60` gives it too.
+  `RunCache.spec` gives `ns.length * nops < 2^63` (and `receiptBound GF ≤ 2^56`), not `2 * ns.length * nops < 2^60`.
+- **Evidence.** In `runClient`'s loop, each iteration's `append` resolution step gives a time receipt
+  (`wp_take_receipt`). `History` collects `⧗ hs.length`, and `receipt_lt` gives `hs.length < receiptBound GF`.
+- **Change.** As above. This is a weaker pre (every old caller's proof passes `Or.inl`: `remote.Run`'s spec is
+  unchanged). `RunCache` passes `Or.inr` from `receiptBound GF ≤ 2^56`. Its held `sorry` is now only
+  `2 * ns.length < 2^31`, which is `wg.Add`'s (perclient.go:53, `WaitGroup`'s `int32` counter over-approximated by
+  the `Add`s). That is still open (#84 7448922102).
+- **Decision.** A generalization per coordinator-E/Upamanyu, #84 7448747328 (cachelin helper F).

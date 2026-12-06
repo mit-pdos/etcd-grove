@@ -149,7 +149,7 @@ theorem Run.wp_proof
         · ipureintro; intro s; rw [Hvu]
         · rw [Hvu]; iapply HS.ioOk_err
     ipureintro
-    exact ⟨HlE, mask_ndot_ne' nroot "lintest" "remoteClock" (by decide), Hal.2, H31, Hops, Hmul⟩
+    exact ⟨HlE, mask_ndot_ne' nroot "lintest" "remoteClock" (by decide), Hal.2, H31, Hops, Or.inl Hmul⟩
   iintro %r %Hr
   wp_auto
   iapply HΦ

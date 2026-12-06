@@ -138,8 +138,9 @@ theorem RunCache.wp_proof
   ihave #Hall := client.ctxErrClientAllW_of wp_ErrAny hAs $$ Pctx
   ihave %Hnl := ownSlice_len $$ Hnodes
   have hnl : sint.Z nodes.len = (ns.length : Int) := by have := Hnl.1; word
-  -- held: cache bound (6), #84 7445125091
-  have hbound : 2 * ns.length < 2 ^ 31 ∧ 2 * (ns.length : Int) * sint.Z nops < 2 ^ 60 := sorry
+  have hrb60 : receiptBound GF ≤ 2 ^ 60 := by omega
+  -- held: clients < 2^31 (perclient.go:53 wg.Add), #84 7448922102
+  have hbound : 2 * ns.length < 2 ^ 31 := sorry
   icases (threadTok_level0 (GF := GF)).1 $$ Htok with ⟨Hlt, Htok1⟩
   wp_auto_lc 1
   wp_apply wp_with_defer as %defer defer
@@ -305,7 +306,7 @@ theorem RunCache.wp_proof
   ihave Hst := BigSepL.bigSepL_sep_eqv_symm.1 $$ [Htoks Htks]
   · iframe Htoks Htks
   wp_apply (wp_cacheHistory c cf γrd γd _ nodes ns nops γkm γ γp (maxReaders - 1)
-      (fun k hk => by rw [Hcfe.1]; exact (lf_keys k hk).1) hAs hrb63 hbound.1 H0 hbound.2)
+      (fun k hk => by rw [Hcfe.1]; exact (lf_keys k hk).1) hAs hrb63 hbound H0 (Or.inr hrb60))
     $$ [Hlib Hst Hns] as %sl %hs ⟨Hsl, -, #Hio, HQ, %Hh⟩
   · iframe; iframe #
   obtain ⟨hhist, hlin, hlen, hcid⟩ := Hh

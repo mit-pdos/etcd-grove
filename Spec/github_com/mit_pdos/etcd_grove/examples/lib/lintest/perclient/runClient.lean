@@ -5,7 +5,9 @@
 `apply(id, i)` (`applySpecId`), each given one of the client's per-call resources `P id`: it
 starts with `ops` of them (`calls`); its inputs come from `gen(id)` (`genSpecId`), and the post
 keeps the generator's fact `inOk id` on each of its operations' inputs, and each call's
-resource `Q id i o` (`applySpecId`'s, exclusive) on each of its operations.
+resource `Q id i o` (`applySpecId`'s, exclusive) on each of its operations, and a time receipt
+`⧗ ops`, one per operation (each iteration's `append` resolution step), which bounds the
+operations by the step bound (`History.spec`).
 -/
 module
 
@@ -46,7 +48,7 @@ abbrev runClient.spec : Prop :=
         sl ↦* hc ∗ clientTok γ (sint.nat id) (Lc, lr') ∗
         ⌜ClientOk id hc Lc ∧ Lc.length = sint.nat ops⌝ ∗ opsIoOk S hc ∗
         ([∗list] o ∈ hc, □ inOk id o.Input') ∗ ([∗list] o ∈ hc, Q id o.Input' o.Output') ∗
-        threadTok }}
+        threadTok ∗ ⧗ (sint.nat ops) }}
 
 end spec
 

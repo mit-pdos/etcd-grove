@@ -8,7 +8,8 @@ concatenated traces (`final_linearizable`, `final_histOk`, `final_length`). Clie
 `id < clients` for `runClient`'s `applySpecId`, and hands back (`clientDoneId`, lintest's `clientDone`
 with the client's index) the generator's facts `inOk id` on its operations' inputs and its calls'
 resources `Q id i o`, all of client `id`
-(`ClientOk.clientId`).
+(`ClientOk.clientId`), with `runClient`'s time receipts, one per operation: the trace's length is below
+`receiptBound GF` (`receipt_lt`), which gives porcupine's `2^60` when the premise's product does not.
 -/
 module
 
@@ -53,7 +54,7 @@ theorem ClientOk.clientId_mem {id : w64} {hc : List Operation} {Lc : List (OpV �
   exact ClientOk.clientId h hk
 
 /-- What client `c` hands back to `History` (through the wait group): lintest's `clientDone`, with
-its index `cid < clients` and the generator's facts on its inputs. -/
+its index `cid < clients`, the generator's facts on its inputs, and a time receipt per operation. -/
 def clientDoneId {σ : Type} (S : ModelSpec GF σ) (inOk : w64 → GoInterface → IProp GF)
     (Q : w64 → GoInterface → GoInterface → IProp GF) (γ : GName)
     (hsl : GoSlice) (clients : w64) (m : Nat) (c : Nat) : IProp GF :=
@@ -61,7 +62,8 @@ def clientDoneId {σ : Type} (S : ModelSpec GF σ) (inOk : w64 → GoInterface �
     typedPointsto (sliceIndexRef GoSlice ((c : Nat) : Int) hsl) sl (DFrac.own 1) ∗ sl ↦* hc ∗
     clientTok γ c (Lc, lr) ∗
     ⌜ClientOk cid hc Lc ∧ Lc.length = m ∧ 0 ≤ sint.Z cid ∧ sint.Z cid < sint.Z clients⌝ ∗
-    opsIoOk S hc ∗ ([∗list] o ∈ hc, □ inOk cid o.Input') ∗ [∗list] o ∈ hc, Q cid o.Input' o.Output')
+    opsIoOk S hc ∗ ([∗list] o ∈ hc, □ inOk cid o.Input') ∗ ([∗list] o ∈ hc, Q cid o.Input' o.Output') ∗
+    ⧗ hc.length)
 
 theorem History.wp_proof
     (wp_runClient : runClient.spec (GF := GF) (hG := hG)) :
@@ -142,7 +144,7 @@ theorem History.wp_proof
     · iintro Htt
       wp_auto
       wp_apply wp_runClient σ S inOk Q libState P clockVal Eapp Eclk (sint.nat clients) γ apply gen
-        clock k ops t0 clients HEapp HEclk Hk.1 Hlt $$ [Htok Htt Hcall] as %sl ⟨%hc, %Lc, %lr', Hsl, Htok, %Hok, #Hio, #Hins, HQ, Htt⟩
+        clock k ops t0 clients HEapp HEclk Hk.1 Hlt $$ [Htok Htt Hcall] as %sl ⟨%hc, %Lc, %lr', Hsl, Htok, %Hok, #Hio, #Hins, HQ, Htt, Hrc⟩
       · iframe #
         iframe
       have Hb : 0 ≤ sint.Z k ∧ sint.Z k < sint.Z hsl.len := by
@@ -154,9 +156,11 @@ theorem History.wp_proof
       ihave Hcell : (typedPointsto (sliceIndexRef GoSlice (sint.Z k) hsl) (zero_val GoSlice)
           (DFrac.own 1) : IProp GF) $$ [Hcell]
       · rw [← hkk]; iexact Hcell
+      ihave Hrc : (⧗ hc.length : IProp GF) $$ [Hrc]
+      · rw [Hok.1.1, Hok.2]; iexact Hrc
       wp_auto
       wp_apply (sync.join.WaitGroup.wp_Done_of sync.WaitGroup.wp_Done
-        (clientDoneId S inOk Q γ hsl clients ((fun _ : Nat => sint.nat ops) (sint.nat k)) (sint.nat k)) wg_ptr) $$ [Hdone Hcell Hsl Htok HQ]
+        (clientDoneId S inOk Q γ hsl clients ((fun _ : Nat => sint.nat ops) (sint.nat k)) (sint.nat k)) wg_ptr) $$ [Hdone Hcell Hsl Htok HQ Hrc]
       · iframe Hdone
         unfold clientDoneId
         iexists sl, hc, Lc, lr', k
@@ -198,6 +202,7 @@ theorem History.wp_proof
     ihave Hres : ([∗list] c ∈ List.range' (sint.nat (W64 0)) (sint.nat clients - sint.nat (W64 0)),
         clientDoneId S inOk Q γ hsl clients ((fun _ : Nat => sint.nat ops) c) c : IProp GF) $$ [Hres]
     · rw [H00, Nat.sub_zero, ← List.range_eq_range']; iexact Hres
+    imod receipt_zero (GF := GF) with Hr0
     ihave HJ : (∃ (j : w64) (osl : GoSlice) (hs : List (List Operation))
         (ps : List (Nat × ClientV)) (hv : GoSlice),
         "i" ∷ i_ptr ↦ j ∗ "operations" ∷ operations_ptr ↦ osl ∗ "Hops" ∷ osl ↦* hs.flatten ∗
@@ -210,10 +215,11 @@ theorem History.wp_proof
         "#Hio" ∷ opsIoOk S hs.flatten ∗
         "#Hins" ∷ ([∗list] o ∈ hs.flatten, □ inOk o.ClientId' o.Input') ∗
         "HQ" ∷ ([∗list] o ∈ hs.flatten, Q o.ClientId' o.Input' o.Output') ∗
-        "%Hcid" ∷ ⌜∀ o ∈ hs.flatten, 0 ≤ sint.Z o.ClientId' ∧ sint.Z o.ClientId' < sint.Z clients⌝ :
-        IProp GF) $$ [i operations Hnil Hocap h Hres Htoks0]
+        "%Hcid" ∷ ⌜∀ o ∈ hs.flatten, 0 ≤ sint.Z o.ClientId' ∧ sint.Z o.ClientId' < sint.Z clients⌝ ∗
+        "Hr" ∷ ⧗ hs.flatten.length :
+        IProp GF) $$ [i operations Hnil Hocap h Hres Htoks0 Hr0]
     · iexists W64 0, slice.nil, [], [], zero_val GoSlice
-      simp only [List.flatten_nil]
+      simp only [List.flatten_nil, List.length_nil]
       iframe
       unfold named opsIoOk
       isplitr
@@ -248,7 +254,7 @@ theorem History.wp_proof
         List.range'_succ]
       icases BigSepL.bigSepL_cons.1 $$ Hres with ⟨Hc, Hres⟩
       iunfold clientDoneId at Hc
-      icases Hc with ⟨%sl, %hc, %Lc, %lr, %cid, Hcell, Hsl, Htok, %Hok, #Hio', #Hins', HQ'⟩
+      icases Hc with ⟨%sl, %hc, %Lc, %lr, %cid, Hcell, Hsl, Htok, %Hok, #Hio', #Hins', HQ', Hrc⟩
       ihave #Hins' := (BigSepL.bigSepL_mono (Φ := fun _ o => iprop(□ inOk cid o.Input'))
         (Ψ := fun _ o => iprop(□ inOk o.ClientId' o.Input')) (l := hc)
         (fun hk => by rw [ClientOk.clientId Hok.1 hk])) $$ Hins'
@@ -264,6 +270,10 @@ theorem History.wp_proof
       wp_for_post
       have hj1 : sint.nat (j + W64 1) = sint.nat j + 1 := by word
       have hlen : hs.length = sint.nat j := Hj.2.2.1
+      ihave Hr : (⧗ (hs.flatten ++ hc).length : IProp GF) $$ [Hr Hrc]
+      · rw [List.length_append]
+        iapply (receipt_add (GF := GF) _ _).2
+        iframe
       iframe
       iexists (j + W64 1), osl', hs ++ [hc], ps ++ [(hs.length, (Lc, lr))], sl
       rw [hj1, List.flatten_append, List.flatten_singleton]
@@ -296,6 +306,7 @@ theorem History.wp_proof
       imod lc_fupd_elim_later $$ Hlc2 Hi with Hi
       icases Hi with ⟨%s, %t, %L, %Ls, Hlib, Hcv, Hauth, %Hok⟩
       ihave %Hlook := toks_lookup γ 1 Ls ps $$ Hauth Htoks
+      ihave %Hrl := receipt_lt (GF := GF) _ $$ Hr
       imod Hclose $$ [Hlib Hcv Hauth] with -
       · inext
         iexists s, t, L, Ls
@@ -316,7 +327,11 @@ theorem History.wp_proof
         have h1 : ((sint.nat clients : Nat) : Int) = sint.Z clients := by word
         have h3 : ((sint.nat ops : Nat) : Int) = sint.Z ops := by word
         rw [h1, h3]
-      have HhistOk := final_histOk Hj.2.2.2 (by rw [Hflen]; exact Hbound)
+      have Hlen60 : (hs.flatten.length : Int) < 2 ^ 60 := by
+        rcases Hbound with h | h
+        · rw [Hflen]; exact h
+        · omega
+      have HhistOk := final_histOk Hj.2.2.2 Hlen60
       iapply HΦ
       iframe
       iframe #

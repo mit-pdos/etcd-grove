@@ -54,7 +54,8 @@ abbrev cacheHistory.spec : Prop :=
   (∀ k ∈ wks, cf.pfx <+: k) →
   errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty →
   receiptBound GF ≤ 2 ^ 63 →
-  2 * ns.length < 2 ^ 31 → 0 ≤ sint.Z nops → 2 * ns.length * sint.Z nops < 2 ^ 60 →
+  2 * ns.length < 2 ^ 31 → 0 ≤ sint.Z nops →
+  (2 * ns.length * sint.Z nops < 2 ^ 60 ∨ receiptBound GF ≤ 2 ^ 60) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client ∗
       nodes ↦*□ ns ∗
       isCacheFields (EM := client.etcdModelOfKV γkm) c cf γr γd cap ∗
