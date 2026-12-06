@@ -59,12 +59,13 @@ the run lends the handler (given back) and each goroutine takes from its own thr
 abbrev v3rpc.watchServer.Watch.spec : Prop :=
   ∀ (p : Loc) (R : v3rpc.WSrv GF) (W : v3rpc.SrvW GF) (st : GoInterface) (γs : v3rpc.StreamNames)
     (Up : Nat → v3rpc.WatchReqM → IProp GF) (Dn : Nat → v3rpc.WatchRespM → IProp GF)
-    (ci : GoInterfaceOk) (tok : Option GoString) (cd : context.ContextDesc (IProp GF)) (N₂ N₃ : Namespace) (γ₂ γ₃ : GName)
+    (ci : GoInterfaceOk) (tok : Option GoString) (au : Bool) (cd : context.ContextDesc (IProp GF)) (N₂ N₃ : Namespace) (γ₂ γ₃ : GName)
     (F₂ F₃ : IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
       v3rpc.isWatchServer p R ∗ v3rpc.srvWOk W R.wsl v3rpc.wsN ∗
       v3rpc.srvStreamIs st γs v3rpc.pbWatchRequest v3rpc.pbWatchResponse Up Dn ci cd ∗
-      □ (⌜R.E.authMode.isOn = true⌝ → auth.ctxToken (GoInterface.ok ci) tok) ∗
+      □ (⌜au = true⌝ → auth.ctxToken (GoInterface.ok ci) tok) ∗
+      □ (⌜au = false⌝ → ∀ i : Nat, auth.enabledVerdictFrom R.E.authMode i true ={⊤}=∗ False) ∗
       v3rpc.watchStreamSpec γs R W tok Dn ∗
       v3rpc.upOk R.E.authMode Up ∗
       v3rpc.srvRecvTok (Req := v3rpc.pbWatchRequest) γs [] ∗

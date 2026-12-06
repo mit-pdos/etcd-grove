@@ -49,7 +49,7 @@ abbrev EtcdServer.waitLeader.spec : Prop :=
   ∀ (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (ctx : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF)),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-      isServerReqM E.authOn s E ρ ∗ isServerReadM E.authOn s E γr ∗ v3rpc.ctxDoneErr ctx cd }}
+      isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗ v3rpc.ctxDoneErr ctx cd }}
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"waitLeader"))
       (Val #(GoInterface.ok ctx)))
   {{ (m : Loc) (err : GoInterface), RET (PairV #m #err);

@@ -298,7 +298,7 @@ theorem MainLogger.wp_proof
       (try wp_auto)
       wp_apply (wpNS _ ⟨[httpURL m.peer], [httpURL m.client], M, iuOf (gmsD d)⟩
           { c.γ with reg := c.reg idm } idm ctxs ρ
-          (env₀ γm (c.idx idm) (c.rev idm) (srvApi.kvNx ρ.rd false)) (2 ^ 48 - 1)
+          (env₀ γm (c.idx idm) (c.rev idm) (srvApi.kvNx ρ.rd)) (2 ^ 48 - 1)
           (fun _ => srvFloorFacts (GF := GF) (c.idx idm).slog) γn (dirD d) γd lm (c.au idm) (c.ls idm)
           hraft hrule' (fun h => absurd h Hnsn) hc0' hch' hlog'
           (show mvcc.batchLimitOk (W64 0) from ⟨by simp, by simp [mvcc.rangeLimitMax]⟩)
@@ -394,7 +394,7 @@ theorem MainLogger.wp_proof
       -- (#84 part 2, B) the TLS fallback off: `memberCfg` leaves `ClientCertAuthEnabled` false
       ihave #Hcca0' : srvCfgFieldAddr srv go!"ClientCertAuthEnabled" ↦□ false $$ []
       · iExactEq Hcca0 <;> rfl
-      ihave Hmb : memberBuiltL srv ρ (env₀ γm (c.idx idm) (c.rev idm) (srvApi.kvNx ρ.rd false)) lg γn idm
+      ihave Hmb : memberBuiltL srv ρ (env₀ γm (c.idx idm) (c.rev idm) (srvApi.kvNx ρ.rd)) lg γn idm
           (2 ^ 48 - 1) false lm (c.ls idm) $$ [Hstk Hsb Hserve Hsv Hlgm Hrc Htokp HServeR Hkeep]
       · iunfold memberBuiltL
         iexists γA, ci, TM, E, γrn, b, _, γk, τ
@@ -431,7 +431,7 @@ theorem MainLogger.wp_proof
         ipureintro; exact ⟨HEa, HEon, rfl, rfl, rfl, HEl, rfl⟩
       -- the run at the keep mode `K = false` (P4-9): `memberBuiltLK false` (`memberBuiltL_K`), `Start` and `Serve` over
       -- `memberUpLK false`
-      imod (memberBuiltL_K srv ρ (env₀ γm (c.idx idm) (c.rev idm) (srvApi.kvNx ρ.rd false)) lg γn idm (2 ^ 48 - 1) false lm (c.ls idm)) $$ Hmb with Hmb
+      imod (memberBuiltL_K srv ρ (env₀ γm (c.idx idm) (c.rev idm) (srvApi.kvNx ρ.rd)) lg γn idm (2 ^ 48 - 1) false lm (c.ls idm)) $$ Hmb with Hmb
       (try wp_auto)
       imodintro
       iapply HΦ'
@@ -552,7 +552,7 @@ theorem MainLogger.wp_proof
           (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp))
         ⟨[httpURL m.peer], [httpURL m.client], M, iuOf (gmsD d)⟩
         { c.γ with reg := c.reg idm } idm ctxs ρ
-        (env₀ γm (c.idx idm) (c.rev idm) (srvApi.kvNx ρ.rd true)) (2 ^ 48 - 1)
+        (env₀ γm (c.idx idm) (c.rev idm) (srvApi.kvNx ρ.rd)) (2 ^ 48 - 1)
         (fun _ => srvFloorFacts (GF := GF) (c.idx idm).slog) γn (dirD d) γd lm (c.au idm) (c.ls idm)
         hraft hrule' (fun h => absurd h hns) hc0' hch' hlog'
         (show mvcc.batchLimitOk (W64 0) from ⟨by simp, by simp [mvcc.rangeLimitMax]⟩)
@@ -622,7 +622,7 @@ theorem MainLogger.wp_proof
     subst Herr
     obtain ⟨HEa, HEon, HEam, HEl⟩ := HE
     -- `NewServer`'s post as `memberBuiltOnL`
-    ihave Hsb := isServerBuilt_of_gapM true srv γA ci TM E ρ ρ.rd _ γrn b (W64 0) (W64 0) (W64 0)
+    ihave Hsb := isServerBuilt_of_gapM srv γA ci TM E ρ ρ.rd _ γrn b (W64 0) (W64 0) (W64 0)
         _ (2 ^ 48 - 1) $$ [Hbuilt Hgap]
     · iframe
     iunfold srvMonitorCfg at Hmon
@@ -652,7 +652,7 @@ theorem MainLogger.wp_proof
     ihave #Hbon : srvAuthStoreOn srv E.authMode E.RD $$ []
     · iapply HBF
       ipureintro; trivial
-    ihave Hmb : memberBuiltOnL srv ρ (env₀ γm (c.idx idm) (c.rev idm) (srvApi.kvNx ρ.rd true)) lg γn idm
+    ihave Hmb : memberBuiltOnL srv ρ (env₀ γm (c.idx idm) (c.rev idm) (srvApi.kvNx ρ.rd)) lg γn idm
         (2 ^ 48 - 1) false (c.au idm) lm (c.ls idm) $$ [Hstk Hsb Hserve Hsv Hlgm Hrc Htokp HServeR Hkeep]
     · iunfold memberBuiltOnL
       iexists γA, ci, TM, E, γrn, b, _, γk, τ
@@ -690,11 +690,11 @@ theorem MainLogger.wp_proof
       iexact Hbon
       ipureintro; exact ⟨HEa, HEam trivial, rfl, rfl, rfl, HEl⟩
     -- split before `Start`: the ready channel's receiver share, the peer handler's server's resources
-    icases memberBuiltOnL_split srv ρ (env₀ γm (c.idx idm) (c.rev idm) (srvApi.kvNx ρ.rd true)) lg γn idm
+    icases memberBuiltOnL_split srv ρ (env₀ γm (c.idx idm) (c.rev idm) (srvApi.kvNx ρ.rd)) lg γn idm
       (2 ^ 48 - 1) (c.au idm) lm (c.ls idm) $$ Hmb with ⟨Hmb, #Hrr, %τ', #Hnm', Hsr⟩
     (try wp_auto)
     -- `s.Start()`
-    wp_apply (wp_Start_builtOnL wp_Start srv ρ (env₀ γm (c.idx idm) (c.rev idm) (srvApi.kvNx ρ.rd true)) lg
+    wp_apply (wp_Start_builtOnL wp_Start srv ρ (env₀ γm (c.idx idm) (c.rev idm) (srvApi.kvNx ρ.rd)) lg
         γn idm (2 ^ 48 - 1) true HrbN (c.au idm) lm (c.ls idm) Hrb48) $$ [Hmb Htok] as Hup
     · isplitl [Hmb]
       · iexact Hmb
@@ -718,7 +718,7 @@ theorem MainLogger.wp_proof
     subst Hle
     (try wp_auto)
     -- `go http.Serve(pl, etcdhttp.NewPeerHandler(lg, s))`, the request view at auth on
-    icases memberUpOnL_req srv ρ (env₀ γm (c.idx idm) (c.rev idm) (srvApi.kvNx ρ.rd true)) lg γn idm
+    icases memberUpOnL_req srv ρ (env₀ γm (c.idx idm) (c.rev idm) (srvApi.kvNx ρ.rd)) lg γn idm
       (c.au idm) lm (c.ls idm) $$ Hup with ⟨Hup, Hlg, %onr, %Er, %ρr, #Hreq, #Hpso⟩
     -- (#85 h39) the thread bound `2 ^ 29` (the `haveI` above, from the dist line's `2 ^ 28`), `srvLevels`, and the
     -- directory's distinct hosts (`dirD_ok`)
@@ -758,7 +758,7 @@ theorem MainLogger.wp_proof
     (try wp_auto)
     -- `etcdstart.Serve(s, c.Client)` on a member machine, at the view `c.view true` (distinct auth names from
     -- the start's `NamesInj`, the request names' history the view's)
-    wp_apply (wp_Serve_dist srv m.client ρ (env₀ γm (c.idx idm) (c.rev idm) (srvApi.kvNx ρ.rd true)) lg γn
+    wp_apply (wp_Serve_dist srv m.client ρ (env₀ γm (c.idx idm) (c.rev idm) (srvApi.kvNx ρ.rd)) lg γn
         idm (c.view true) none (fun _ => Hinj.2)) $$ [Hup] as %serr -
     · isplitr
       · iexact Hzlg

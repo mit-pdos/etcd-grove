@@ -109,7 +109,7 @@ structure SrvRaft [GooseExts] where
   pend : GName
   /-- (2026-11-03, the auth-on pair's F8) whether the cluster runs auth on: the image certificate
   its snapshots carry (`srvNet`'s `srvImageM authOn`); every member's KV invariant ties its own mode
-  to it (`kvInv`: off, `kvInvOn`: on) -/
+  to it (`kvInvOff`: off, `kvInv`: on) -/
   authOn : Bool
 
 /-- The voters the cluster started with, as a set (raft's `reCfg` until 2026-10-27). -/

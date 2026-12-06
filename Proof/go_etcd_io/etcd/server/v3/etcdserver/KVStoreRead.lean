@@ -51,7 +51,7 @@ floor, the model of a committed raft log, well formed, with its receipt (from `k
 after the read index unless serializable, the caller's result as today. -/
 def rangeReadOkA (on : Bool) (E : AEnvA GF) (γr : ReadNames) (c : w64) (F : mvcc.Log)
     (o : OpFull) (resp : Loc) (Q : List EntryModel → IProp GF) : IProp GF :=
-  iprop(∃ (log : mvcc.Log) (crev : Int), kvLogLb E.γs log ∗ kvNx γr on log ∗
+  iprop(∃ (log : mvcc.Log) (crev : Int), kvLogLb E.γs log ∗ kvNx γr log ∗
     ⧖ (mvcc.logCh log) ∗ ⌜mvcc.LogWf' log ∧ 2 ≤ log.length ∧ log.length + 3 ≤ 2 ^ 63 ∧ F <+: log⌝ ∗
     (if o.base.serializable then iprop(True) else readLogOk γr c log) ∗
     (if o.base.serializable then iprop(True) else
@@ -62,7 +62,7 @@ def rangeReadOkA (on : Bool) (E : AEnvA GF) (γr : ReadNames) (c : w64) (F : mvc
 /-- `newHeader`'s post, restated (xreview §5): a floor, the model's, well formed, its receipt. -/
 def newHeaderPostA (E : AEnvA GF) (γr : ReadNames) (on : Bool) (log : mvcc.Log) (rev : w64) :
     IProp GF :=
-  iprop(kvLogLb E.γs log ∗ kvNx γr on log ∗ ⧖ (mvcc.logCh log) ∗
+  iprop(kvLogLb E.γs log ∗ kvNx γr log ∗ ⧖ (mvcc.logCh log) ∗
     ⌜mvcc.LogWf' log ∧ log ≠ [] ∧ rev = W64 ((log.length : Int) - 1)⌝)
 
 /-- **client/v3's `idxCert_logOk` (`KVService.lean:1515`), restated** over what `rangeReadOkA` and
@@ -88,7 +88,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 /-- **The compactor's revision lower bound** (`srvRevLb`, restated): raft-only. -/
-def srvRevLbA (γr : ReadNames) (on : Bool) (n : Int) : IProp GF :=
+def srvRevLbA (γr : ReadNames) (n : Int) : IProp GF :=
   iprop(∃ A : List EntryModel, srvRLogLb γr.raft A ∗ ⌜n < (kvModel γr.kv A).length⌝)
 
 end serverHF

@@ -4,7 +4,7 @@ Scope's A1, `notes/auth3-scope.md`, 2026-11-14). Lean-first (no Rocq counterpart
 
 `alloc3On`: `alloc3`'s allocation (`Alloc3.lean`) with the mode-`on` cluster and members, as
 authkv's `ak_alloc` does for one member: the cluster's resources once (`srvClusterBootOn_alloc`:
-the mode-`on` KV invariant `kvInvOn` at the bootstrap log, the start chain with auth on, the
+the mode-`on` KV invariant `kvInv` at the bootstrap log, the start chain with auth on, the
 client's view of the auth history at the start), each member's names and share
 (`srvMemberBootOn_alloc`, `memberBootOn_of`) at its own storage registry, the raft network with the
 directory `dir`, its HTTP side ready for each member, and the client's `etcdKV` at the bootstrap
@@ -54,8 +54,8 @@ variable [v3rpc_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions
 
 /-- The mode-`on` KV invariant does not read the storage registry's name (`kvInv_reg`'s). -/
 theorem kvInvOn_reg (γ : SrvRaft) (r : GName) (γk : KVNames) :
-    kvInvOn (GF := GF) (⟨γ, [], W64 0⟩ : ServerRaftNames) γk ⊢
-      kvInvOn ⟨{ γ with reg := r }, [], W64 0⟩ γk := BI.entails_refl
+    kvInv (GF := GF) (⟨γ, [], W64 0⟩ : ServerRaftNames) γk ⊢
+      kvInv ⟨{ γ with reg := r }, [], W64 0⟩ γk := BI.entails_refl
 
 /-- **`memberBootOn` from the allocations, at the lease mode `lm`**, for one member (`memberBoot_of`'s,
 with auth on; authkv's `ak_alloc`'s framing; auth-lease S4, 2026-11-16: at any lease mode, until then
@@ -79,7 +79,7 @@ theorem memberBootOn_ofMC (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8))
     ⊢ srvRaftLogInv (⟨γ, [], W64 0⟩ : ServerRaftNames) -∗
       idClusterInv issued cnt wn fs gen srvFloorFacts -∗ (W64 0) ↪[issued]□ (none : Option IdClaimV) -∗
       srvPropMint ⟨γ, [], W64 0⟩ γk.ids -∗ srvRdCtxInv ⟨γ, [], W64 0⟩ issued -∗
-      kvInvOn ⟨γ, [], W64 0⟩ γk -∗
+      kvInv ⟨γ, [], W64 0⟩ γk -∗
       ((idPfxOf (W16 (uint.Z id)), 0) ↪[cnt] ((([] : List w64), (none : Option Loc)) : IdKeyEntry) ∗
         idKeyFactAt fs (idPfxOf (W16 (uint.Z id)), 0) x ∗
         (nodeBoot γ.cl srvClusterN ps ctxs id ∗ raftState γ.cl id RaftState.init ∗
@@ -94,7 +94,7 @@ theorem memberBootOn_ofMC (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8))
       ∃ ρ : ReqNames, ⌜ρ.rd.kv.st = γk.st ∧ ρ.rd.kv.c0 = γk.c0 ∧ ρ.rd.kv.ch0 = γk.ch0 ∧
         ρ.rd.kv.log0 = γk.log0 ∧ ρ.rd.kv.hist = γk.hist ∧
         ρ.rd.raft = ⟨{ γ with reg := reg }, [], W64 0⟩ ∧ kvSame ρ.rd.kv γk ∧ kvCongr ρ.rd.kv γk⌝ ∗
-        memberBootOn { γ with reg := reg } ctxs ρ (env₀ γm γs rev (srvApi.kvNx ρ.rd true)) Φs id lm := by
+        memberBootOn { γ with reg := reg } ctxs ρ (env₀ γm γs rev (srvApi.kvNx ρ.rd)) Φs id lm := by
   subst Hx
   iintro #Hsrl #Hcl #H0 #Hpm #Hrc #Hkv ⟨Hp, #Hkf, Hnb, Hsd⟩ Hwt0 Hreg Hidx Hcok Hrev #Hpi
   ihave #Hkv' := kvInvOn_reg γ reg γk $$ Hkv
@@ -155,7 +155,7 @@ theorem memberBootOn_ofM (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8)) 
     ⊢ srvRaftLogInv (⟨γ, [], W64 0⟩ : ServerRaftNames) -∗
       idClusterInv issued cnt wn fs gen srvFloorFacts -∗ (W64 0) ↪[issued]□ (none : Option IdClaimV) -∗
       srvPropMint ⟨γ, [], W64 0⟩ γk.ids -∗ srvRdCtxInv ⟨γ, [], W64 0⟩ issued -∗
-      kvInvOn ⟨γ, [], W64 0⟩ γk -∗
+      kvInv ⟨γ, [], W64 0⟩ γk -∗
       ((idPfxOf (W16 (uint.Z id)), 0) ↪[cnt] ((([] : List w64), (none : Option Loc)) : IdKeyEntry) ∗
         idKeyFactAt fs (idPfxOf (W16 (uint.Z id)), 0) x ∗
         (nodeBoot γ.cl srvClusterN ps ctxs id ∗ raftState γ.cl id RaftState.init ∗
@@ -170,7 +170,7 @@ theorem memberBootOn_ofM (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8)) 
       ∃ ρ : ReqNames, ⌜ρ.rd.kv.st = γk.st ∧ ρ.rd.kv.c0 = γk.c0 ∧ ρ.rd.kv.ch0 = γk.ch0 ∧
         ρ.rd.kv.log0 = γk.log0 ∧ ρ.rd.kv.hist = γk.hist ∧
         ρ.rd.raft = ⟨{ γ with reg := reg }, [], W64 0⟩⌝ ∗
-        memberBootOn { γ with reg := reg } ctxs ρ (env₀ γm γs rev (srvApi.kvNx ρ.rd true)) Φs id lm := by
+        memberBootOn { γ with reg := reg } ctxs ρ (env₀ γm γs rev (srvApi.kvNx ρ.rd)) Φs id lm := by
   iintro #Hsrl #Hcl #H0 #Hpm #Hrc #Hkv Hm Hw Hg Hi Hc Hr #Hpi
   imod (memberBootOn_ofMC γ ps ctxs reg issued cnt wn fs gen γk Φs id γm γs cok rev x Hx Hiss Hwn Hfs Hgen
       Hc0 Hch Hlog Hvs lm hrun hne Hklm hpfx hpo HΦ) $$ Hsrl Hcl H0 Hpm Hrc Hkv Hm Hw Hg Hi Hc Hr Hpi
@@ -196,7 +196,7 @@ theorem memberBootOn_of (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8)) (
     ⊢ srvRaftLogInv (⟨γ, [], W64 0⟩ : ServerRaftNames) -∗
       idClusterInv issued cnt wn fs gen srvFloorFacts -∗ (W64 0) ↪[issued]□ (none : Option IdClaimV) -∗
       srvPropMint ⟨γ, [], W64 0⟩ γk.ids -∗ srvRdCtxInv ⟨γ, [], W64 0⟩ issued -∗
-      kvInvOn ⟨γ, [], W64 0⟩ γk -∗
+      kvInv ⟨γ, [], W64 0⟩ γk -∗
       ((idPfxOf (W16 (uint.Z id)), 0) ↪[cnt] ((([] : List w64), (none : Option Loc)) : IdKeyEntry) ∗
         idKeyFactAt fs (idPfxOf (W16 (uint.Z id)), 0) x ∗
         (nodeBoot γ.cl srvClusterN ps ctxs id ∗ raftState γ.cl id RaftState.init ∗
@@ -211,7 +211,7 @@ theorem memberBootOn_of (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8)) (
       ∃ ρ : ReqNames, ⌜ρ.rd.kv.st = γk.st ∧ ρ.rd.kv.c0 = γk.c0 ∧ ρ.rd.kv.ch0 = γk.ch0 ∧
         ρ.rd.kv.log0 = γk.log0 ∧ ρ.rd.kv.hist = γk.hist ∧
         ρ.rd.raft = ⟨{ γ with reg := reg }, [], W64 0⟩⌝ ∗
-        memberBootOn { γ with reg := reg } ctxs ρ (env₀ γm γs rev (srvApi.kvNx ρ.rd true)) Φs id := by
+        memberBootOn { γ with reg := reg } ctxs ρ (env₀ γm γs rev (srvApi.kvNx ρ.rd)) Φs id := by
   have hlm : γk.lm = .none := by simpa [KVNames.lg_eq] using Hklg
   exact memberBootOn_ofM γ ps ctxs reg issued cnt wn fs gen γk Φs id γm γs cok rev x Hx Hiss Hwn Hfs Hgen Hc0
     Hch Hlog Hvs .none lease.runCfg_none (fun h => nomatch h) hlm (fun h => nomatch h)
@@ -322,8 +322,8 @@ private theorem alloc3OnHttp (hne : mvcc.api.names_nonempty.law) (id₁ id₂ id
       by rw [h5, hhist₁], ?_, ?_, ?_, ?_⟩ <;> rw [h6, hraft₁]
   imodintro
   iexists γ, reg₁, reg₂, reg₃, ρ₁, ρ₂, ρ₃,
-    env₀ γm idx₁ rev₁ (srvApi.kvNx ρ₁.rd true), env₀ γm idx₂ rev₂ (srvApi.kvNx ρ₂.rd true),
-    env₀ γm idx₃ rev₃ (srvApi.kvNx ρ₃.rd true), Φs, γn
+    env₀ γm idx₁ rev₁ (srvApi.kvNx ρ₁.rd), env₀ γm idx₂ rev₂ (srvApi.kvNx ρ₂.rd),
+    env₀ γm idx₃ rev₃ (srvApi.kvNx ρ₃.rd), Φs, γn
   iframe Hb₁ Hb₂ Hb₃ Hs₁ Hs₂ Hs₃ Hq₁ Ho₁ Hq₂ Ho₂ Hq₃ Ho₃
   isplitr
   · ipureintro

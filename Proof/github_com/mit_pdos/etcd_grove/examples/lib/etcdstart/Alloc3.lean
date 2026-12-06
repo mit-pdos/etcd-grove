@@ -139,7 +139,7 @@ theorem memberBoot_ofK (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8)) (r
       idPfxInv gen (idPfxOf (W16 (uint.Z id))) ==∗
       ∃ ρ : ReqNames, ⌜ρ.rd.kv.st = γk.st ∧ ρ.rd.kv.c0 = γk.c0 ∧ ρ.rd.kv.ch0 = γk.ch0 ∧
         ρ.rd.kv.log0 = γk.log0 ∧ kvSame ρ.rd.kv γk ∧ kvCongr ρ.rd.kv γk ∧ ρ.ids.gen = γk.ids.gen⌝ ∗
-        memberBoot { γ with reg := reg } ctxs ρ (env₀ γm γs rev (srvApi.kvNx ρ.rd false)) Φs id
+        memberBoot { γ with reg := reg } ctxs ρ (env₀ γm γs rev (srvApi.kvNx ρ.rd)) Φs id
           lm := by
   subst Hx
   iintro #Hsrl #Hcl #H0 #Hpm #Hrc #Hkv ⟨Hp, #Hkf, Hnb, Hsd⟩ Hwt0 Hreg Hidx Hcok Hrev #Hpi
@@ -222,7 +222,7 @@ theorem memberBoot_of (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8)) (re
       idPfxInv gen (idPfxOf (W16 (uint.Z id))) ==∗
       ∃ ρ : ReqNames, ⌜ρ.rd.kv.st = γk.st ∧ ρ.rd.kv.c0 = γk.c0 ∧ ρ.rd.kv.ch0 = γk.ch0 ∧
         ρ.rd.kv.log0 = γk.log0 ∧ kvSame ρ.rd.kv γk ∧ kvCongr ρ.rd.kv γk⌝ ∗
-        memberBoot { γ with reg := reg } ctxs ρ (env₀ γm γs rev (srvApi.kvNx ρ.rd false)) Φs id
+        memberBoot { γ with reg := reg } ctxs ρ (env₀ γm γs rev (srvApi.kvNx ρ.rd)) Φs id
           lm := by
   iintro #H1 #H2 #H3 #H4 #H5 #H6 Hs Hw Hr Hi Hc Hv #Hp
   imod (memberBoot_ofK γ ps ctxs reg issued cnt wn fs gen γk Φs id γm γs cok rev x Hx Hiss Hwn Hfs Hgen Hc0 Hch
@@ -365,8 +365,8 @@ private theorem alloc3Http (hne : mvcc.api.names_nonempty.law) (id₁ id₂ id�
   obtain ⟨hst₃, hc0₃, hch₃, hlog₃, hs₃, hkg₃⟩ := Hρ₃
   imodintro
   iexists γ, reg₁, reg₂, reg₃, ρ₁, ρ₂, ρ₃,
-    env₀ γm idx₁ rev₁ (srvApi.kvNx ρ₁.rd false), env₀ γm idx₂ rev₂ (srvApi.kvNx ρ₂.rd false),
-    env₀ γm idx₃ rev₃ (srvApi.kvNx ρ₃.rd false), Φs, γn
+    env₀ γm idx₁ rev₁ (srvApi.kvNx ρ₁.rd), env₀ γm idx₂ rev₂ (srvApi.kvNx ρ₂.rd),
+    env₀ γm idx₃ rev₃ (srvApi.kvNx ρ₃.rd), Φs, γn
   iframe Hb₁ Hb₂ Hb₃ Hs₁ Hs₂ Hs₃ Hq₁ Ho₁ Hq₂ Ho₂ Hq₃ Ho₃
   isplitr
   · simp only [ReqNames.kv]

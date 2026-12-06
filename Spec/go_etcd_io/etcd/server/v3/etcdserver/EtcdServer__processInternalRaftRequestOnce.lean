@@ -75,9 +75,9 @@ abbrev EtcdServer.processInternalRaftRequestOnce.spec : Prop :=
   -- `issues/etcd-txn-nested-depth-apply-panic.md`)
   apply.irrDepthOk rq →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-      isServerReqM E.authOn s E ρ ∗ srvLeadTimeReader s ∗ E.RD ∗ idCred ρ.ids 1 ∗
+      isServerReqM ρ.kv.au s E ρ ∗ srvLeadTimeReader s ∗ E.RD ∗ idCred ρ.ids 1 ∗
       context.isContext ctx cd ∗ context.libCtxOk ctx ∗
-      □ (⌜E.authOn = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) ∗ trace.spanCtxOk ctx ∗ irrNoHdrIs p rq ∗ reqPropOkM E.authOn ρ.raft ρ.kv (hdrBoundM true s E tok) rq Qh ∗
+      □ (⌜ρ.kv.au = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) ∗ trace.spanCtxOk ctx ∗ irrNoHdrIs p rq ∗ reqPropOkM ρ.kv.au ρ.raft ρ.kv (hdrBoundM true s E tok) rq Qh ∗
       (∃ h0 : Loc, structFieldRef etcdserverpb.InternalRaftRequest go!"Header" p ↦ h0) ∗
       srvApi.kvLogLb E.γs F }}
     (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"processInternalRaftRequestOnce"))
@@ -85,8 +85,8 @@ abbrev EtcdServer.processInternalRaftRequestOnce.spec : Prop :=
   {{ (res : Loc) (err : GoInterface), RET (PairV #res #err); srvLeadTimeReader s ∗ E.RD ∗
       ((⌜err = GoInterface.nil⌝ ∗ ∃ (hm : apply.HeaderModel) (rq' : apply.IRRModel),
           ⌜rq' = apply.withHeader rq hm⌝ ∗ apply.resTrace res ∗
-          ∃ L : List EntryModel, srvRLogLb ρ.raft L ∗ resPostM E.authOn E ρ rq' F res L ∗
-            pubAfterM E.authOn E ρ rq' L ∗ □ Qh hm L ∗ hdrBoundM E.authOn s E tok hm) ∨
+          ∃ L : List EntryModel, srvRLogLb ρ.raft L ∗ resPostM ρ.kv.au E ρ rq' F res L ∗
+            pubAfterM ρ.kv.au E ρ rq' L ∗ □ Qh hm L ∗ hdrBoundM ρ.kv.au s E tok hm) ∨
        (⌜res = null ∧ err ≠ GoInterface.nil⌝ ∗ applyErrIs err ∗ propErrIs err ∗ propFailIs err ∗
          srvMaybeDeposited ρ rq)) }}
 

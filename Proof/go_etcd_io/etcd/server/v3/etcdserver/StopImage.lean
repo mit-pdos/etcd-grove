@@ -100,20 +100,20 @@ of the applied log (`bkRestAtM`, `mergedImgM`'s). -/
 theorem stop_obs (cl : Cluster) (γA : ApplyNames) (E : apply.AEnv GF) (γr : ReadNames) (ai : w64)
     (A : List EntryModel) (d : mvcc.KBReal) (f : w64 → w64) (st : ApplyState) (W : IProp GF)
     (D : backend.Data) (hcK : ciKeys d.P) (hRB : ∀ n ∈ restBuckets, d.P.RB n = true)
-    (hci : ciEff γA st.k = ai) (hfb : E.lg = true → leaseTTLsGeReq (appliedTableM E.authOn γr A) f) :
+    (hci : ciEff γA st.k = ai) (hfb : E.lg = true → leaseTTLsGeReq (appliedTableM γr A) f) :
     freezeY γA st ∗
       backend.rbOwnIn d.γB membership.clusterBkts
-        (apply.restLeasesWith f (srvIds E (appliedTableM E.authOn γr A).ids)
+        (apply.restLeasesWith f (srvIds E (appliedTableM γr A).ids)
           (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A))).bk ∗
       backend.rbPart d.γB (restSet E.authMode)
-        (apply.restLeasesWith f (srvIds E (appliedTableM E.authOn γr A).ids)
+        (apply.restLeasesWith f (srvIds E (appliedTableM γr A).ids)
           (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A))).bk ∗
       backend.bStopView d.γB d.P W (batchLockInv γA (metaTMR cl γA.ph d.γB d.P)) D ⊢
     ⌜backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
         go_etcd_io.etcd.server.v3.storage.schema.ciKeyBytes = encMeta ai ∧
       (∃ t : w64, backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
         go_etcd_io.etcd.server.v3.storage.schema.termKeyBytes = encMeta t) ∧
-      bkRestAtM E.authMode (if E.lg then appliedTableM E.authOn γr A else []) γr.kv.c0
+      bkRestAtM E.authMode (if E.lg then appliedTableM γr A else []) γr.kv.c0
         γr.raft.raft.boot (γr.raft.pre ++ A) D⌝ ∗
     -- (keepfix (c) step 1) the stored pair a committed entry, or the index 0 (`metaTMR`'s S5 row, `snapObsAR`)
     □ (⌜ai = W64 0⌝ ∨ srvCIPair cl ai (metaTermOf D)) := by
@@ -122,7 +122,7 @@ theorem stop_obs (cl : Cluster) (γA : ApplyNames) (E : apply.AEnv GF) (γr : Re
   icases Hsv with ⟨-, HPk, -, Hhk, Hr, -, -⟩
   ihave Hnone := backend.rbPart_none (GF := GF) d.γB (∅ : GMap GoString backend.BktData)
   icases snapObsAR cl γA d.γB d.P hcK st (restSet E.authMode)
-    (apply.restLeasesWith f (srvIds E (appliedTableM E.authOn γr A).ids)
+    (apply.restLeasesWith f (srvIds E (appliedTableM γr A).ids)
       (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A))).bk (fun _ => False) ∅
     (backend.hkData d.P D) (backend.rbData d.P D) $$ [HY Hrc Hrn Hnone] HPk Hhk Hr
     with ⟨%h, %t, %htk, #Hpr⟩
@@ -166,7 +166,7 @@ theorem stop_imageAt (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IPr
   icases Hsrv with ⟨-, -, -, Hat, -, -⟩
   iunfold srvAtomics at Hat
   icases Hat with ⟨-, -, Hki⟩
-  iunfold srvKVInvs at Hki
+  iunfold srvKVInvsOff at Hki
   icases Hki with ⟨#Hki, -, #Hrl, -, -, -, %Hlmk, -⟩
   ihave %hraft := srvRaftLogInv_fresh γr.raft $$ Hrl
   iunfold kvApplied at Hka

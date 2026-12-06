@@ -284,7 +284,7 @@ def memberBoot (γ : SrvRaft) (ctxs : List (List w8))
       ρ.ids.pfx = idPfxOf (W16 (uint.Z id)) ∧ Φs ρ.ids.pfx = srvFloorFact E₀ ∧
       -- (R9, 2026-11-07, the `lean` merge) the stand-in's store witness the server's at the read
       -- names (`NewServer.specG`'s premise)
-      E₀.Nx = srvApi.kvNx ρ.rd false ∧
+      E₀.Nx = srvApi.kvNx ρ.rd ∧
       -- (2026-11-02, the lease-grant plan's D2) `NewServer`'s premise on a cluster that grants
       -- leases (the open cases, `srvGrantOpen`): `alloc1`'s names grant none; (2026-11-04, the
       -- lease-expiry plan's Part C) as the lease subsystem's sealed premise, (X2) at the mode `m`
@@ -327,8 +327,8 @@ reader side only (`srvLessorRd`, `lessorRdPool`), which the served lease reads t
 read the first snapshot (`lease.srvInv_first`, the lease-expiry example's `revocable`) keep a first
 start's empty one. -/
 def srvLeaseRd (s : Loc) (E : apply.AEnv GF) (m : lease.Mode) : IProp GF :=
-  iprop(∃ on : Bool, lease.srvInv on s E m ∨
-    (⌜m = .none⌝ ∗ ∃ σ₀ : lease.LSnap, lease.srvInvAt on s E m σ₀))
+  iprop(∃ on : Bool, lease.srvInv s E m ∨
+    (⌜m = .none⌝ ∗ ∃ σ₀ : lease.LSnap, lease.srvInvAt s E m σ₀))
 
 instance srvLeaseRd_persistent (s : Loc) (E : apply.AEnv GF) (m : lease.Mode) :
     Persistent (srvLeaseRd (GF := GF) s E m) := by
@@ -340,12 +340,12 @@ theorem srvLeaseRd_lessorRd (s : Loc) (E : apply.AEnv GF) (m : lease.Mode) :
       srvLessorRd s (mvcc.api.mvccLeases E.γ) ∗ lease.lessorRdPool (mvcc.api.mvccLeases E.γ) := by
   unfold srvLeaseRd
   iintro ⟨%on, #H | ⟨-, %σ₀, #H⟩⟩
-  · iapply lease.srvInv_lessorRd on s E m $$ H
-  · iapply lease.srvInvAt_lessorRd on s E m σ₀ $$ H
+  · iapply lease.srvInv_lessorRd s E m $$ H
+  · iapply lease.srvInvAt_lessorRd s E m σ₀ $$ H
 
 /-- **`srvLeaseRd` from a first start's lessor** (`NewServer.spec`'s `lease.srvInv`). -/
 theorem srvLeaseRd_of_srvInv (s : Loc) (E : apply.AEnv GF) (m : lease.Mode) (on : Bool) :
-    lease.srvInv on s E m ⊢ srvLeaseRd (GF := GF) s E m := by
+    lease.srvInv s E m ⊢ srvLeaseRd (GF := GF) s E m := by
   unfold srvLeaseRd
   iintro #H
   iexists on
@@ -355,7 +355,7 @@ theorem srvLeaseRd_of_srvInv (s : Loc) (E : apply.AEnv GF) (m : lease.Mode) (on 
 /-- **`srvLeaseRd` from a restarted lessor, in the mode `none`** (`NewServer.specR`'s
 `lease.srvInvAt` at the recovered snapshot). -/
 theorem srvLeaseRd_of_srvInvAt (s : Loc) (E : apply.AEnv GF) (on : Bool) (σ₀ : lease.LSnap) :
-    lease.srvInvAt on s E .none σ₀ ⊢ srvLeaseRd (GF := GF) s E .none := by
+    lease.srvInvAt s E .none σ₀ ⊢ srvLeaseRd (GF := GF) s E .none := by
   unfold srvLeaseRd
   iintro #H
   iexists on
@@ -368,7 +368,7 @@ theorem srvLeaseRd_of_srvInvAt (s : Loc) (E : apply.AEnv GF) (on : Bool) (σ₀ 
 /-- **A lease mode other than `none` reads a first start's lessor** (the lease-expiry example's
 `lease.srvInv_first`). -/
 theorem srvLeaseRd_srvInv (s : Loc) (E : apply.AEnv GF) (m : lease.Mode) (hm : m ≠ .none) :
-    srvLeaseRd (GF := GF) s E m ⊢ ∃ on : Bool, lease.srvInv on s E m := by
+    srvLeaseRd (GF := GF) s E m ⊢ ∃ on : Bool, lease.srvInv s E m := by
   unfold srvLeaseRd
   iintro ⟨%on, #H | ⟨%h, -⟩⟩
   · iexists on; iexact H
@@ -545,7 +545,7 @@ def grpcUp (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (wl :
     (lis : GoInterface) (addr : GoString) (cid mid : w64) (R : v3rpc.WSrv GF) : IProp GF :=
   iprop(∃ (C : v3rpc.GrpcCfg GF) (q p pw : Loc) (il im iu ims is : GoFunc) (svcs : List GoString)
       (regs sregs : List (GoString × GoFunc × GoInterface)),
-    ⌜C.A = v3rpc.srvKVAns s E ρ γr wl (W64 0) [] .none ∧ C.E = E ∧
+    ⌜C.A = v3rpc.srvKVAnsM ρ.kv.au s E ρ γr wl (W64 0) [] .none 0 none ∧ C.E = E ∧
       (∀ x ∈ v3rpc.kvRegs q, x ∈ regs) ∧ v3rpc.watchSReg pw ∈ sregs ∧
       R.s = s ∧ R.E = E ∧ R.wsl = C.wsl ∧ R.tag = C.tag ∧
       ((regs ++ sregs).map Prod.fst).Nodup ∧ C.n = W64 128⌝ ∗
@@ -577,7 +577,7 @@ theorem grpcSrvUp_lis (gs : Loc) (lis : GoInterface) (addr : GoString) (ics sics
 
 /-- **What member `id`'s `NewServer` takes of the ghost state, with auth on** (the auth plan's
 E3zb, 2026-10-28; `memberBoot`'s, `NewServer.specM true`'s): the start chain with the auth layer
-enabled and the KV invariant in the mode `on` from the auth store's start state (`kvInvM true`, at
+enabled and the KV invariant in the mode `on` from the auth store's start state (`kvInv`, at
 `srvAuthSt0`). -/
 def memberBootOn (γ : SrvRaft) (ctxs : List (List w8))
     (ρ : ReqNames) (E₀ : apply.AEnv GF) (Φs : w64 → w64 → List w8 → GName → IProp GF) (id : w64)
@@ -588,7 +588,7 @@ def memberBootOn (γ : SrvRaft) (ctxs : List (List w8))
       ρ.ids.pfx = idPfxOf (W16 (uint.Z id)) ∧ Φs ρ.ids.pfx = srvFloorFact E₀ ∧
       -- (R9, 2026-11-07, the `lean` merge) the stand-in's store witness the server's at the read
       -- names (`NewServer.specG`'s premise)
-      E₀.Nx = srvApi.kvNx ρ.rd true ∧
+      E₀.Nx = srvApi.kvNx ρ.rd ∧
       -- (2026-11-02, the lease-grant plan's D2) `NewServer`'s premise on a cluster that grants
       -- leases (the open cases, `srvGrantOpen`): `alloc1`'s names grant none; (2026-11-04, the
       -- lease-expiry plan's Part C) as the lease subsystem's sealed premise, (auth-lease S4,
@@ -611,7 +611,7 @@ def memberBootOn (γ : SrvRaft) (ctxs : List (List w8))
     srvApi.newServerStoreFreshA E₀.γs ∗
     ghostMapAuth ρ.rd.kv.cok 1 (∅ : GMap w64 mvcc.Log) ∗
     ghostMapAuth E₀.γrev 1 (∅ : GMap w64 Unit) ∗
-    srvReadNamesFreshNK ρ.rd ∗ kvInvM true ρ.rd.raft ρ.rd.kv ∗
+    srvReadNamesFreshNK ρ.rd ∗ kvInv ρ.rd.raft ρ.rd.kv ∗
     ghostMapAuth γ.reg 1 (∅ : GMap Loc MemStorNamesRec) ∗
     ∃ γd : GName, ⌜γ.snapLoc id = some γd⌝ ∗ ghostMapAuth γd 1 (∅ : GMap w64 Unit))
 
@@ -726,12 +726,12 @@ def grpcUpMAt (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : R
     v3rpc.etcdUnaryIcs s [il, im, iu])
 
 open Iris.ProofMode in
-/-- **`grpcUpM` with auth off is `grpcUp`** (a bridge): the configuration, the `*kvServer` and the
-Lease service moved to the off answers (`grpcCfgOk_A`, `kvServerIs_mono`, `leaseServerAt_revR`,
-through `raftKV_srvKVAnsM_false`); the Auth service dropped. -/
+/-- **`grpcUpM` at the deployment's auth setting is `grpcUp`** (a bridge; no-mode N3 m5a: both at
+the KV answers `srvKVAnsM ρ.kv.au`, until then `grpcUpM false` moved to the off answers): the Auth
+service dropped. -/
 theorem grpcUpM_false (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (wl : Option KVWl) (gs : Loc)
     (lis : GoInterface) (addr : GoString) (cid mid : w64) (R : v3rpc.WSrv GF) :
-    grpcUpM false s E ρ γr wl gs lis addr cid mid R ⊢ grpcUp s E ρ γr wl gs lis addr cid mid R := by
+    grpcUpM ρ.kv.au s E ρ γr wl gs lis addr cid mid R ⊢ grpcUp s E ρ γr wl gs lis addr cid mid R := by
   iintro H
   iunfold grpcUpM at H
   icases H with ⟨%C, %q, %p, %pw, %pa, %il, %im, %iu, %ims, %is, %svcs, %regs, %sregs, %HC, #Hc,
@@ -741,25 +741,11 @@ theorem grpcUpM_false (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadN
       (grpcSrvAtLis gs lis addr [il, im, iu] [ims, is] svcs regs sregs ∗ ⌜noRefusalAt addr⌝))
     $$ [Hn Hlis]
   · ileft; iframe Hn Hlis
-  have hk : v3rpc.raftKV s C.A ⊢ v3rpc.raftKV s (v3rpc.srvKVAns s E ρ γr wl (W64 0) [] .none) := by
-    rw [hA]; exact v3rpc.raftKV_srvKVAnsM_false s E ρ γr wl (W64 0) [] .none
-  have hR : C.A.revR = (v3rpc.srvKVAns (GF := GF) s E ρ γr wl (W64 0) [] .none).revR := by
-    rw [hA]; rfl
   iunfold grpcUp
-  iexists { C with A := v3rpc.srvKVAns s E ρ γr wl (W64 0) [] .none }, q, p, pw, il, im, iu, ims, is,
-    svcs, regs, sregs
+  iexists C, q, p, pw, il, im, iu, ims, is, svcs, regs, sregs
   isplitr
-  · ipureintro; exact ⟨rfl, hE, hkv, hw, h6, h7, h8, h9⟩
-  isplitr
-  · iapply v3rpc.grpcCfgOk_A s C _ hk $$ Hc
-  ihave #Hk' := v3rpc.kvServerIs_mono p s C.A _ cid mid C.n hR hk $$ Hk
+  · ipureintro; exact ⟨hA, hE, hkv, hw, h6, h7, h8, h9⟩
   iframe; iframe #
-  have hl : ∀ pl lcid lmid, v3rpc.leaseServerAt (GF := GF) pl s C.A lcid lmid =
-      v3rpc.leaseServerAt pl s (v3rpc.srvKVAns s E ρ γr wl (W64 0) [] .none) lcid lmid :=
-    fun pl lcid lmid => v3rpc.leaseServerAt_revR pl s _ _ lcid lmid hR
-  unfold grpcLeaseUp
-  simp only [hl]
-  iexact Hlu
 
 open Iris.ProofMode in
 /-- **`grpcUpM` with auth on is `grpcUpOn`** (a bridge): the configuration, the `*kvServer` and
@@ -794,24 +780,6 @@ theorem grpcUpM_true (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNa
   simp only [hl]
   iexact Hlu
 
-
-open Iris.ProofMode in
-/-- **An auth-off server's views in its mode** (what `Serve.spec` takes of an auth-off member,
-`memberUp`'s): auth off, the mode not `.any`, the views at `E.authOn` and the store's range check
-(`srvAuthLb_off`). -/
-theorem serveViews_off (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) :
-    isServerReq s E ρ ∗ isServerRead s E γr ⊢
-      ⌜E.authOn = false ∧ E.authMode ≠ .any⌝ ∗ isServerReqM E.authOn s E ρ ∗
-        isServerReadM E.authOn s E γr ∗ srvAuthLb s E := by
-  iintro ⟨#Hq, #Hd⟩
-  ihave %hon := isServerReq_authOn s E ρ $$ Hq
-  ihave #Hlb := srvAuthLb_off s E ρ $$ Hq
-  have hM : E.authMode = .off := by
-    unfold apply.AEnv.authOn at hon
-    first | exact E.authOff (by assumption) | exact E.authOff (by simp_all [apply.AEnv.authOn])
-  rw [hon, isServerReqM_false, isServerReadM_false]
-  iframe #
-  ipureintro; exact ⟨rfl, by rw [hM]; simp⟩
 
 /-! ### A served address's table, for its bridges (phase 7's switch, SW1, 2026-11-24)
 

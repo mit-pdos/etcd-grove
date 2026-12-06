@@ -50,11 +50,12 @@ error variables (`authErrVarIs`: `AuthInfoFromCtx`'s or `IsAdminPermitted`'s; wi
 2026-11-20, decided by etcd-grove-03: `PromoteMember`'s metric label needs it valid UTF-8). -/
 abbrev EtcdServer.checkMembershipOperationPermission.spec : Prop :=
   ∀ (s : Loc) (E : apply.AEnv GF) (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF))
-    (tok : Option GoString)
+    (tok : Option GoString) (au : Bool)
     (n : Nat),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       srvAuthAt s E ∗ □ auth.authPubLbM E.authMode n ∗ mvcc.txnCtx ctx cd ∗ context.libCtxOk ctx ∗
-      □ (⌜E.authMode.isOn = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) ∗
+      □ (⌜au = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) ∗
+      □ (⌜au = false⌝ → ∀ i : Nat, auth.enabledVerdictFrom E.authMode i true ={⊤}=∗ False) ∗
       E.RD }}
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!!
       go!"checkMembershipOperationPermission")) (Val #(GoInterface.ok ctx)))

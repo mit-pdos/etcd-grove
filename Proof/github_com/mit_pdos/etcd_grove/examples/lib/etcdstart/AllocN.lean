@@ -217,14 +217,14 @@ attribute [local instance] GooseGlobalGS.gooseInvGS
 /-- **The cluster's persistent facts a member's boot takes** (D7, `notes/etcd-dist-plan.md`: what the
 deployment's start gives every member; `memberBoot_of`'s persistent arguments; heap-free): the server's raft
 log invariant, the request ids' claims, the first claim's record, the proposals' mint, the read contexts
-and the KV invariant, at the cluster's raft names `γ` and KV names `γk`, in the auth mode `on` (`kvInvM`:
-`kvInv` at `on = false`, `kvInvOn` from the auth state `srvAuthSt0` at `on = true`; #50 F7 S2). -/
+and the KV invariant, at the cluster's raft names `γ` and KV names `γk`, in the auth mode `on` (`kvInv`:
+`kvInv` at `on = false`, `kvInv` from the auth state `srvAuthSt0` at `on = true`; #50 F7 S2). -/
 def clusterFacts (γ : SrvRaft) (γk : KVNames) (issued cnt wn fs gen : GName) (on : Bool := false) :
     IProp GF :=
   iprop(srvRaftLogInv (⟨γ, [], W64 0⟩ : ServerRaftNames) ∗
     idClusterInv issued cnt wn fs gen srvFloorFacts ∗ (W64 0) ↪[issued]□ (none : Option IdClaimV) ∗
     srvPropMint ⟨γ, [], W64 0⟩ γk.ids ∗ srvRdCtxInv ⟨γ, [], W64 0⟩ issued ∗
-    kvInvM on ⟨γ, [], W64 0⟩ γk ∗
+    kvInv ⟨γ, [], W64 0⟩ γk ∗
     -- (FIT (A) step 2, #81) the cluster's KV workload pinned at no restriction (auth on: no pin)
     kvWlIsM on γk none)
 
@@ -262,7 +262,7 @@ store names, certificate and revisions' maps and storage registry (`newServerNam
 cluster's resources (`srvClusterBoot_allocG`), returned as the cluster's facts, each member's slice
 (over the members' ids `ids`, in their order) and, in the lease mode `none`, the client's `etcdKV`. In the
 auth mode `on` (#50 F7 S2; `on = true` only without a compactor, `Hon`): the alarm chain's auth bit is `on`,
-the facts' KV invariant `kvInvM on`, and at `on = true` the client's `etcdKV` (at `kvModel`, in every lease
+the facts' KV invariant `kvInv`, and at `on = true` the client's `etcdKV` (at `kvModel`, in every lease
 mode) comes with the auth history's view (`srvClusterBootOn_allocG`). -/
 theorem clusterAllocN (ids ps : List w64) (hperm : ps.Perm ids) (id0 : w64) (hid0 : id0 ∈ ids)
     (ctxs : List (List w8)) (boot : List LogEntry) (Hbc : BootCore ps ctxs boot)
@@ -443,7 +443,7 @@ theorem memberBoot_of_sliceK (γ : SrvRaft) (ps : List w64) (ctxs : List (List w
       memberSliceK γ ps ctxs bl cnt wn fs gen n x γs cok rev reg id ={E}=∗
       ∃ ρ : ReqNames, ⌜ρ.rd.kv.st = γk.st ∧ ρ.rd.kv.c0 = γk.c0 ∧ ρ.rd.kv.ch0 = γk.ch0 ∧
         ρ.rd.kv.log0 = γk.log0 ∧ kvSame ρ.rd.kv γk ∧ kvCongr ρ.rd.kv γk ∧ ρ.ids.gen = γk.ids.gen⌝ ∗
-        memberBoot { γ with reg := reg } ctxs ρ (env₀ γm γs rev (srvApi.kvNx ρ.rd false)) Φs id
+        memberBoot { γ with reg := reg } ctxs ρ (env₀ γm γs rev (srvApi.kvNx ρ.rd)) Φs id
           lm := by
   letI := srvAnyStor (GF := GF)
   rw [clusterFacts, kvInvM_false]
@@ -479,7 +479,7 @@ theorem memberBoot_of_slice (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8
       memberSlice γ ps ctxs bl cnt wn fs gen x γs cok rev reg id ={E}=∗
       ∃ ρ : ReqNames, ⌜ρ.rd.kv.st = γk.st ∧ ρ.rd.kv.c0 = γk.c0 ∧ ρ.rd.kv.ch0 = γk.ch0 ∧
         ρ.rd.kv.log0 = γk.log0 ∧ kvSame ρ.rd.kv γk ∧ kvCongr ρ.rd.kv γk⌝ ∗
-        memberBoot { γ with reg := reg } ctxs ρ (env₀ γm γs rev (srvApi.kvNx ρ.rd false)) Φs id
+        memberBoot { γ with reg := reg } ctxs ρ (env₀ γm γs rev (srvApi.kvNx ρ.rd)) Φs id
           lm := by
   iintro #Hm #Hf Hs
   ihave Hs := memberSlice_K $$ Hs
@@ -492,7 +492,7 @@ theorem memberBoot_of_slice (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8
   exact ⟨Hρ.1, Hρ.2.1, Hρ.2.2.1, Hρ.2.2.2.1, Hρ.2.2.2.2.1, Hρ.2.2.2.2.2.1⟩
 
 /-- **A member's `memberBootOn` from the cluster's facts and its slice, auth on** (F7 S2, 2026-11-26;
-`memberBoot_of_slice`'s, over `memberBootOn_ofMC`): the facts at `on = true` (`kvInvOn`),
+`memberBoot_of_slice`'s, over `memberBootOn_ofMC`): the facts at `on = true` (`kvInv`),
 and in the revocable mode no lease expiring (`lease.bootCfg`'s auth row). -/
 theorem memberBootOn_of_slice (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8)) (bl : List EntryM)
     (reg : GName) (issued cnt wn fs gen : GName) (γk : KVNames)
@@ -512,7 +512,7 @@ theorem memberBootOn_of_slice (γ : SrvRaft) (ps : List w64) (ctxs : List (List 
       ∃ ρ : ReqNames, ⌜ρ.rd.kv.st = γk.st ∧ ρ.rd.kv.c0 = γk.c0 ∧ ρ.rd.kv.ch0 = γk.ch0 ∧
         ρ.rd.kv.log0 = γk.log0 ∧ ρ.rd.kv.hist = γk.hist ∧
         ρ.rd.raft = ⟨{ γ with reg := reg }, [], W64 0⟩ ∧ kvSame ρ.rd.kv γk ∧ kvCongr ρ.rd.kv γk⌝ ∗
-        memberBootOn { γ with reg := reg } ctxs ρ (env₀ γm γs rev (srvApi.kvNx ρ.rd true)) Φs id
+        memberBootOn { γ with reg := reg } ctxs ρ (env₀ γm γs rev (srvApi.kvNx ρ.rd)) Φs id
           lm := by
   letI := srvAnyStor (GF := GF)
   rw [clusterFacts, kvInvM_true]
@@ -570,7 +570,7 @@ theorem memberBoots_of (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8)) (b
     imod (ih (fun id h => hpfx id (List.mem_cons_of_mem _ h)) (fun id h => HΦ id (List.mem_cons_of_mem _ h))
         (fun id h => Hx id (List.mem_cons_of_mem _ h))) $$ Hm Hf Hss with ⟨%gs, %Hgs, Hbs⟩
     imodintro
-    iexists ⟨q, { γ with reg := reg q }, ρ, env₀ γm (idx q) (rev q) (srvApi.kvNx ρ.rd false)⟩ :: gs
+    iexists ⟨q, { γ with reg := reg q }, ρ, env₀ γm (idx q) (rev q) (srvApi.kvNx ρ.rd)⟩ :: gs
     isplitr
     · ipureintro
       refine ⟨by simp [Hgs.1], fun g hg => ?_⟩

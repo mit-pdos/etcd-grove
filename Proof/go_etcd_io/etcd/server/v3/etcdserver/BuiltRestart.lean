@@ -7,7 +7,7 @@ cluster version, `restart_clusterVerLogOk`). Lean-first (no Rocq counterpart).
 
 `srvBuiltR` is `isServerBuiltC .off`'s rows less the stop's slot (`srvStop.slot`, which the post's
 `srvStop.keep` gives, as at a first start), `srvBuiltRC .off` (one text since CP2's review, finding
-3g): a first start's `srvBuiltG false` and `srvBuildGap` reach `isServerBuiltC` only through
+3g): a first start's `srvBuiltG` and `srvBuildGap` reach `isServerBuiltC` only through
 `isServerBuiltC_of_gap`, which completes their KV rows (the uber-applier's field into `#Hfb`,
 `srv.kv` into `#Hrdb`) and moves the first-start snapshot, token and snapshot-path rows into `HBr` at
 `P = []`; at a restart the construction gives the completed rows and `HBr` at the restart point
@@ -103,7 +103,7 @@ contract's `clusterVerLogOk L` at the image's `L = pre ++ A`, from the stopped i
 invariant, `kv_log_verOk`; see `bootstrapRestartContract`'s docstring, "The cluster version"). -/
 theorem restart_clusterVerLogOk (γ : ServerRaftNames) (γk : KVNames) (A : List EntryModel)
     (hpre : γ.pre = []) :
-    ⊢ kvInv (GF := GF) γ γk -∗ srvRaftLogInv γ -∗ srvRLogLb γ A ={⊤}=∗
+    ⊢ kvInvOff (GF := GF) γ γk -∗ srvRaftLogInv γ -∗ srvRLogLb γ A ={⊤}=∗
       ⌜clusterVerLogOk (γ.pre ++ A)⌝ := by
   iintro #HkI #HrI #HA
   rw [hpre, List.nil_append]

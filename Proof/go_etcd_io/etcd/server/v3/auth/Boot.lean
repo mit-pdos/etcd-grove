@@ -136,6 +136,52 @@ theorem authBoot_given (γa : AuthNames) :
     iexists ((null : Loc), 0); iframe Hk
   · simp only [capNext, List.cons_append, List.nil_append]; iexact Hcl
 
+/-- **`authBoot_given` at a restart** (no-mode N3 m5a, item 2): the boot authorities moved on to the
+history `[bootState, bump bootState]`, what a first start leaves (`NewAuthStore`'s committed revision `1`),
+for a store constructed over buckets already at `bump bootState` (`Revision() ≠ 0`, so no
+`commitRevision`). The cap is the boot's; no permission for a further step is needed (`newAuthStore_on`
+takes `capNext` only at revision `0`). -/
+theorem authBoot_givenR (γa : AuthNames) :
+    authBootFresh (GF := GF) γa ⊢ |==> (
+      authOwn (.on γa) [bootState, bump bootState] ∗
+      authStoreInit γa [bootState, bump bootState] (bump bootState) ∗
+      authLockI (.on γa) (bump bootState) ∗ capAuth γa [bootState, bump bootState] ∗
+      (∃ γ0 : GName × GName × GName, ghostVar γa.bk 1 γ0) ∗ token γa.succ ∗
+      authPubQ γa (1 : Qp).half 0) := by
+  unfold authBootFresh
+  iintro ⟨Hh0, Hc, Hp, He, Hk, Hcap, Hbk, Hsucc, Hrt⟩
+  imod (monoListAuthOwn_update (γ := γa.hist) (l := [bootState]) [bootState, bump bootState]
+    (List.prefix_append [bootState] [bump bootState])) $$ Hh0 with ⟨Hh0, -⟩
+  imod (ghostVar_update (bump bootState) γa.cur bootState) $$ Hc with Hc
+  icases (authHist_full γa [bootState, bump bootState]).1 $$ Hh0 with ⟨Hh0, Hq⟩
+  icases (ghostVar_split_half γa.cur 1 (bump bootState)).1 $$ Hc with ⟨Hc1, Hc2⟩
+  icases capAuth_lb γa _ $$ Hcap with ⟨Hcap, #Hcl⟩
+  ihave Hh : authHist γa [bootState, bump bootState] $$ [Hh0]
+  · unfold authHist; iframe Hh0; ipureintro
+    intro st h
+    simp only [List.mem_cons, List.not_mem_nil, _root_.or_false] at h
+    rcases h with rfl | rfl
+    · exact bootState_permKeysOk
+    · exact permKeysOk_bump _ bootState_permKeysOk
+  ihave Hc1 : authCurHalf γa (bump bootState) $$ [Hc1]
+  · unfold authCurHalf; iexact Hc1
+  ihave Hc2 : authCurHalf γa (bump bootState) $$ [Hc2]
+  · unfold authCurHalf; iexact Hc2
+  imodintro
+  ihave HF : authOwnF (.on γa) [bootState, bump bootState] $$ [Hh Hc1]
+  · simp only [authOwnF]
+    iframe Hh
+    iexists bump bootState; iframe Hc1; ipureintro; rfl
+  icases authOwnF_lockI_split (.on γa) [bootState, bump bootState] (bump bootState) rfl $$ HF
+    with ⟨Hown, HI⟩
+  icases authPubAuth_halves γa 0 $$ Hp with ⟨Hp, Hp'⟩
+  iframe Hown HI Hcap Hbk Hsucc Hp'
+  iunfold authStoreInit; iframe Hc2 Hp Hq Hrt; isplitr
+  · iapply (capLb_le γa [bootState, bump bootState] List.prefix_rfl) $$ Hcl
+  isplitl [He]
+  · iexists false; iframe He
+  iexists ((null : Loc), 0); iframe Hk
+
 /-- **A right to issue a token, minted** from the rights' authority (`tokenSimple_new` gives it,
 empty, with the provider): one for any token not minted before. The server's apply thread, which
 runs `Authenticate`, would hold the authority and mint the right of the token it is about to issue
@@ -243,11 +289,13 @@ theorem newAuthStore_boot
   iunfold tokenProviderBoot at Htp
   ihave #HtpA := Htp $$ %γa []
   · ipureintro; exact Hγ
+  ihave #Hcn' : ∀ _h : bootState.revision = 0, capNext (.on γa) [bootState] (bump bootState) $$ []
+  · iintro %_; iexact Hcn
   wp_apply (newAuthStore_on h_Warn h_Int h_Revision h_commit h_metrics h_refresh lg ab tp cost bi
       γa γc R P f T Wb A Pre Q Post [bootState] bootState rfl bootState_permsFit
       ⟨bootState, List.mem_singleton_self _, rfl⟩ (Int.toNat sync.rwmutex.actualMaxReaders)
       (Nat.le_refl _))
-      $$ [$Hpkg $Hrd Hbk $Hcu $Hw $Hcr $HT $Hw1 $Hw2 $Hw3 $Hw4 $Hcs $HtpA $HA $Hown $Hcur $Hcn]
+      $$ [$Hpkg $Hrd Hbk $Hcu $Hw $Hcr $HT $Hw1 $Hw2 $Hw3 $Hw4 $Hcs $HtpA $HA $Hown $Hcur $Hcn']
     as %st ⟨%stp, %hs', %Hst, #Hinv, HWR, HtpAd, HPost, Hown', %Hhs, -, -, Hslots⟩
   · iframe; isplitr
     · iexact Hlg

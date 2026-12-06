@@ -49,9 +49,9 @@ abbrev v3rpc.ClusterServer.MemberPromote.spec : Prop :=
     (n : Nat),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
       v3rpc.clusterServerIs p s cl ∗ v3rpc.clusterHdrOk s cl ∗
-      isServerReqM E.authOn s E ρ ∗ isServerReadM E.authOn s E γr ∗ srvPeerRt s ∗ srvAuthAt s E ∗
+      isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗ srvPeerRt s ∗ srvAuthAt s E ∗
       □ auth.authPubLbM E.authMode n ∗ context.isContext ctx cd ∗ context.libCtxOk ctx ∗
-      □ (⌜E.authMode.isOn = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) ∗ E.RD ∗ Pin ∗ Pm ∗
+      □ (⌜ρ.kv.au = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) ∗ E.RD ∗ Pin ∗ Pm ∗
       structFieldRef etcdserverpb.MemberPromoteRequest go!"ID" r ↦{dq} id ∗
       mayPromoteOk s id Pm (memChkAns Qm) ∗
       configureCcOk s E ctx (W32 0) id Pin (memChkAns Qm GoInterface.nil) (memCfgAns Qin) ∗

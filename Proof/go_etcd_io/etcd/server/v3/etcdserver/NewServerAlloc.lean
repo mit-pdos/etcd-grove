@@ -10,7 +10,7 @@ calling `NewServer`. Lean-first (no Rocq counterpart).
   raft's committed log `rLog γ bootLog`) inside the continuation, at the cluster's KV names (no
   member's read names: a member's are its own, `srvMemberBoot_alloc`), and builds raft's standing
   update `noopAu` from it (`kv_noop_au`, `srvNoopAu_to_noopAu_of`). Its output (`srvBootOut`):
-  `kvInv`, the client's `etcdKV` at the bootstrap log's model and the fresh-token authorities.
+  `kvInvOff`, the client's `etcdKV` at the bootstrap log's model and the fresh-token authorities.
 * `srvClusterBoot_alloc`: that, with the cluster's claims (`idCluster_alloc`, under the pure
   premise that the members' ids' 16 low bits are distinct and not `0`: D21e (A),
   `nonissues/etcd-request-id-member-prefix.md`), the proposals' mint (`srvPropMint`), the read
@@ -21,9 +21,9 @@ calling `NewServer`. Lean-first (no Rocq counterpart).
 reads only those, `kvInv_congr`), its wait slots (`idShare`), and the names chosen before the
 call (`newServerNames_alloc`: the store's index names, its certificate map, the revisions' map).
 
-**`NewServer.spec`'s premises** (D19g (a), 2026-10-18): `NewServer.spec` takes `kvInv ρ.rd.raft
+**`NewServer.spec`'s premises** (D19g (a), 2026-10-18): `NewServer.spec` takes `kvInvOff ρ.rd.raft
 ρ.rd.kv` and `srvReadNamesFreshNK ρ.rd` (`InvBuild.lean`); until then it took `rLog γ bootLog`
-owned and allocated `kvInv` itself, which no caller could meet: raft's allocation needs `noopAu`
+owned and allocated `kvInvOff` itself, which no caller could meet: raft's allocation needs `noopAu`
 from its continuation, which only an invariant holding `rLog` gives.
 -/
 module
@@ -226,7 +226,7 @@ theorem srvClusterBoot_allocGW (ps : List w64) (ctxs : List (List w8)) (boot : L
         -- until then `¬ clusterNoSnap γ.cl`, the `ns = false` instance)
         ⌜clusterNoSnap γ.cl ↔ ns = true⌝ ∗
         srvRaftLogInv (⟨γ, [], W64 0⟩ : ServerRaftNames) ∗
-        kvInv ⟨γ, [], W64 0⟩ γk ∗
+        kvInvOff ⟨γ, [], W64 0⟩ γk ∗
         (if γk.lg then iprop(True) else etcdKV γk (kvModelSt γk (bootEntries γ.boot))) ∗
         idClusterInv issued cnt wn fs gen srvFloorFacts ∗ (W64 0) ↪[issued]□ (none : Option IdClaimV) ∗
         srvPropMint ⟨γ, [], W64 0⟩ γk.ids ∗ srvRdCtxInv ⟨γ, [], W64 0⟩ issued ∗
@@ -341,7 +341,7 @@ theorem srvClusterBoot_allocGW (ps : List w64) (ctxs : List (List w8)) (boot : L
     rw [hvs, hbt]; exact ⟨Hne, Hnd, hboot, by omega⟩
   -- the KV invariant at the bootstrap log
   let γk00 : KVNames := ⟨0, W64 0, apply.alarmChain false false false, [[], []], 0, 0,
-    ⟨issued, cnt, 0, gp, wn, 0, fs, 0, gen⟩, 0, γ.log, cret, lm, gps, 0⟩
+    ⟨issued, cnt, 0, gp, wn, 0, fs, 0, gen⟩, 0, γ.log, cret, lm, gps, 0, false⟩
   -- (FIT (A) step 2) the cluster's workload pin
   imod (kvWlIs_alloc (GF := GF) γk00 wl) with ⟨%gw, #Hpin⟩
   let γk0 : KVNames := { γk00 with wlg := gw }
@@ -439,7 +439,7 @@ theorem srvClusterBoot_allocG (ps : List w64) (ctxs : List (List w8)) (boot : Li
         -- until then `¬ clusterNoSnap γ.cl`, the `ns = false` instance)
         ⌜clusterNoSnap γ.cl ↔ ns = true⌝ ∗
         srvRaftLogInv (⟨γ, [], W64 0⟩ : ServerRaftNames) ∗
-        kvInv ⟨γ, [], W64 0⟩ γk ∗
+        kvInvOff ⟨γ, [], W64 0⟩ γk ∗
         (if γk.lg then iprop(True) else etcdKV γk (kvModelSt γk (bootEntries γ.boot))) ∗
         idClusterInv issued cnt wn fs gen srvFloorFacts ∗ (W64 0) ↪[issued]□ (none : Option IdClaimV) ∗
         srvPropMint ⟨γ, [], W64 0⟩ γk.ids ∗ srvRdCtxInv ⟨γ, [], W64 0⟩ issued ∗
@@ -507,7 +507,7 @@ theorem srvClusterBoot_alloc (ps : List w64) (ctxs : List (List w8)) (boot : Lis
         -- until then `¬ clusterNoSnap γ.cl`, the `ns = false` instance)
         ⌜clusterNoSnap γ.cl ↔ ns = true⌝ ∗
         srvRaftLogInv (⟨γ, [], W64 0⟩ : ServerRaftNames) ∗
-        kvInv ⟨γ, [], W64 0⟩ γk ∗
+        kvInvOff ⟨γ, [], W64 0⟩ γk ∗
         -- (FIT (A) step 2, #81) the cluster's KV workload pinned at no restriction
         kvWlIs γk none ∗
         (if γk.lg then iprop(True) else etcdKV γk (kvModelSt γk (bootEntries γ.boot))) ∗
@@ -590,7 +590,7 @@ theorem srvMemberBoot_allocK (γ : SrvRaft) (cnt : GName) (γk : KVNames) (id : 
     -- revocable mode the member's prefix is one of the cluster's grant prefixes, and the cluster's
     -- names meet the grant prefixes' condition
     (hpfx : γk.lm = .revocable → idPfxOf (W16 (uint.Z id)) ∈ γk.gps) (hpo : kvPfxOk γk) :
-    ⊢ kvInv (GF := GF) ⟨γ, [], W64 0⟩ γk -∗
+    ⊢ kvInvOff (GF := GF) ⟨γ, [], W64 0⟩ γk -∗
       idClusterInv γk.ids.issued cnt γk.ids.wn γk.ids.fs γk.ids.gen srvFloorFacts -∗
       idPfxInv γk.ids.gen (idPfxOf (W16 (uint.Z id))) -∗
       idKeyFactAt γk.ids.fs (idPfxOf (W16 (uint.Z id)), n) x -∗
@@ -606,7 +606,7 @@ theorem srvMemberBoot_allocK (γ : SrvRaft) (cnt : GName) (γk : KVNames) (id : 
           ρ.ids.gen = γk.ids.gen ∧
           -- (O1-B, 2026-11-25) the read names' KV names `kvCongr` to the cluster's: what `Serve_dist` takes
           kvCongr ρ.rd.kv γk⌝ ∗
-        kvInv ⟨γ, [], W64 0⟩ ρ.rd.kv ∗ srvReadNamesFreshNK ρ.rd ∗
+        kvInvOff ⟨γ, [], W64 0⟩ ρ.rd.kv ∗ srvReadNamesFreshNK ρ.rd ∗
         idutil.idMember ρ.ids x (idPfxOf (W16 (uint.Z id))) srvFloorFacts := by
   unfold idNoZero
   iintro #Hkv #Hcl #Hpi #Hkf #H0 Hp Hwt
@@ -623,7 +623,7 @@ theorem srvMemberBoot_allocK (γ : SrvRaft) (cnt : GName) (γk : KVNames) (id : 
   iexists ⟨0, ⟨cursor, γa, γc, γn, γl, γp, ⟨γ, [], W64 0⟩,
     ⟨γk.st, γk.c0, γk.ch0, γk.log0, cok, γhi,
       ⟨γk.ids.issued, cnt, γsl, idPfxOf (W16 (uint.Z id)), γk.ids.wn, n, γk.ids.fs, γpd, γk.ids.gen⟩, γk.hist, γk.rlog,
-      γk.cret, γk.lm, γk.gps, γk.wlg⟩⟩⟩
+      γk.cret, γk.lm, γk.gps, γk.wlg, γk.au⟩⟩⟩
   isplitr
   · ipureintro
     exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl,
@@ -633,7 +633,7 @@ theorem srvMemberBoot_allocK (γ : SrvRaft) (cnt : GName) (γk : KVNames) (id : 
   · dsimp only
     rw [kvInv_congr _ ⟨γk.st, γk.c0, γk.ch0, γk.log0, cok, γhi,
       ⟨γk.ids.issued, cnt, γsl, idPfxOf (W16 (uint.Z id)), γk.ids.wn, n, γk.ids.fs, γpd, γk.ids.gen⟩, γk.hist, γk.rlog,
-      γk.cret, γk.lm, γk.gps, γk.wlg⟩ γk
+      γk.cret, γk.lm, γk.gps, γk.wlg, γk.au⟩ γk
       ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl,
         ⟨fun _ => hpo, fun _ h => ⟨hpfx h, (hpo h).2⟩⟩⟩]
     iexact Hkv
@@ -663,7 +663,7 @@ theorem srvMemberBoot_allocK (γ : SrvRaft) (cnt : GName) (γk : KVNames) (id : 
 theorem srvMemberBoot_alloc (γ : SrvRaft) (cnt : GName) (γk : KVNames) (id : w64)
     (cok : GName) (x : GName)
     (hpfx : γk.lm = .revocable → idPfxOf (W16 (uint.Z id)) ∈ γk.gps) (hpo : kvPfxOk γk) :
-    ⊢ kvInv (GF := GF) ⟨γ, [], W64 0⟩ γk -∗
+    ⊢ kvInvOff (GF := GF) ⟨γ, [], W64 0⟩ γk -∗
       idClusterInv γk.ids.issued cnt γk.ids.wn γk.ids.fs γk.ids.gen srvFloorFacts -∗
       idPfxInv γk.ids.gen (idPfxOf (W16 (uint.Z id))) -∗
       idKeyFactAt γk.ids.fs (idPfxOf (W16 (uint.Z id)), 0) x -∗
@@ -677,7 +677,7 @@ theorem srvMemberBoot_alloc (γ : SrvRaft) (cnt : GName) (γk : KVNames) (id : w
           ρ.ids.pfx = idPfxOf (W16 (uint.Z id)) ∧ ρ.rd.kv.rlog = γk.rlog ∧
           ρ.rd.kv.cret = γk.cret ∧ ρ.rd.kv.lm = γk.lm ∧ ρ.ids.wn = γk.ids.wn ∧ ρ.ids.fs = γk.ids.fs ∧ ρ.ids.inc = 0 ∧
           ρ.ids.gen = γk.ids.gen ∧ kvCongr ρ.rd.kv γk⌝ ∗
-        kvInv ⟨γ, [], W64 0⟩ ρ.rd.kv ∗ srvReadNamesFreshNK ρ.rd ∗
+        kvInvOff ⟨γ, [], W64 0⟩ ρ.rd.kv ∗ srvReadNamesFreshNK ρ.rd ∗
         idutil.idMember ρ.ids x (idPfxOf (W16 (uint.Z id))) srvFloorFacts :=
   srvMemberBoot_allocK γ cnt γk id cok x 0 hpfx hpo
 

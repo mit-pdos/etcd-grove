@@ -1,7 +1,7 @@
 /-
 **A compaction's proposer's facts** (M2; the stage-4c switch of the apply side, 2026-10-31: until then
 the compaction mode's family of statements beside the compaction-off ones, `kvInvC`,
-`isServerReqC`, `reqPropOkC`, ...; the one KV invariant `kvInv` admits compactions in the cluster's
+`isServerReqC`, `reqPropOkC`, ...; the one KV invariant `kvInvOff` admits compactions in the cluster's
 compaction mode, and `reqPropOk` has their form).
 
 * `srvRevLb`: a revision the store has reached (a certified log longer than it): what a compaction's
@@ -93,7 +93,7 @@ theorem srvRevLb_mono (E : apply.AEnv GF) (n m : Int) (h : n ≤ m) :
 /-- **G2, the proposer's reach** (Q3's (a'), the user's, 2026-10-31): a revision the server's store has
 reached (`srvRevLb`, the compactor's `RevLb` and `EtcdServer.Compact.spec`'s premise) is a
 committed raft log's model longer than it: the store's witness, tied to the KV model's (`kvNxOff`,
-`srvKVInvs`'s). (The `lean` merge, 2026-11-06: until then a KV certificate, `kvCert`, from mvcc's
+`srvKVInvsOff`'s). (The `lean` merge, 2026-11-06: until then a KV certificate, `kvCert`, from mvcc's
 `certOk`.) -/
 theorem kvCert_of_srvRevLb (γ : ServerRaftNames) (γk : KVNames) (Ev : apply.AEnv GF)
     (hNx : Ev.Nx = kvNxOff γ γk) (r : w64) :
@@ -119,12 +119,12 @@ cluster's requested log (`srvReqLogLb_of_rlogLb`), whose name the KV invariant t
 theorem kvRevLb_of_srvRevLb (γ : ServerRaftNames) (γk : KVNames) (Ev : apply.AEnv GF)
     (hNx : Ev.Nx = kvNxOff γ γk) (E : CoPset) (hE1 : ↑kvN ⊆ E) (hE3 : ↑srvRaftN ⊆ E)
     (r : w64) :
-    ⊢ kvInv (GF := GF) γ γk -∗ srvRaftLogInv γ -∗ srvRevLb Ev (sint.Z r) ={E}=∗
+    ⊢ kvInvOff (GF := GF) γ γk -∗ srvRaftLogInv γ -∗ srvRevLb Ev (sint.Z r) ={E}=∗
       kvRevLb γk r := by
   iintro #Hkv #Hrl #Hlb
   ihave ⟨%A, #HA, %HAr⟩ := kvCert_of_srvRevLb γ γk Ev hNx r $$ Hlb
   imod (srvReqLogLb_of_rlogLb γ E hE3 A) $$ Hrl HA with ⟨%L₀, #HL0, %Heqv⟩
-  iunfold kvInv at Hkv
+  iunfold kvInvOff at Hkv
   icases Hkv with ⟨#Hkv, #HkvSh⟩
   have HkvM := kvMainN_sub
   iinv Hkv with >Hi Hclose

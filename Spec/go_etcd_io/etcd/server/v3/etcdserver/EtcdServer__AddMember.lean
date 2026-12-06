@@ -41,12 +41,13 @@ for the admin class's reason `adminWhy` relative to the caller's lower bound `n`
 published index, with `Pm` kept; or the check's `Qm err`). -/
 abbrev EtcdServer.AddMember.spec : Prop :=
   ∀ (s : Loc) (E : apply.AEnv GF) (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF))
-    (tok : Option GoString) (memb : go_etcd_io.etcd.server.v3.etcdserver.api.membership.Member)
+    (tok : Option GoString) (au : Bool) (memb : go_etcd_io.etcd.server.v3.etcdserver.api.membership.Member)
     (dp dc : DFrac) (ps cs : List GoString) (Pin Pm : IProp GF) (Qm : GoInterface → IProp GF)
     (Qin : GoSlice → GoInterface → IProp GF) (n : Nat),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       srvAuthAt s E ∗ □ auth.authPubLbM E.authMode n ∗ mvcc.txnCtx ctx cd ∗ context.libCtxOk ctx ∗
-      □ (⌜E.authMode.isOn = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) ∗ E.RD ∗ Pin ∗ Pm ∗
+      □ (⌜au = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) ∗
+      □ (⌜au = false⌝ → ∀ i : Nat, auth.enabledVerdictFrom E.authMode i true ={⊤}=∗ False) ∗ E.RD ∗ Pin ∗ Pm ∗
       memberSlices memb dp dc ps cs ∗ mayAddOk s memb dp dc ps cs Pm Qm ∗
       configureCcOk s E ctx (addChangeType memb.RaftAttributes'.IsLearner') memb.ID' Pin
         (Qm GoInterface.nil) Qin }}

@@ -149,5 +149,57 @@ theorem authPubLbM_zero (M : auth.AuthMode) : ⊢ |==> auth.authPubLbM (GF := GF
 
 end zero
 
+section tokgate
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+
+/-- **The token gate keyed on the store's own verdict** (no-mode N3 m5a, 2026-12-06): the context
+carries the token `tok` once `IsAuthEnabled` has answered `true` (`authStore.AuthInfoFromCtx` reads
+the metadata only past that read, `store.go:1073`). A caller that gives the token whenever the mode is
+on gives it there (`enabledVerdictFrom_true_isOn`). -/
+theorem auth.tokGate_of_isOn (M : auth.AuthMode) (ctx : GoInterface) (tok : Option GoString) :
+    □ (⌜M.isOn = true⌝ → auth.ctxToken (GF := GF) ctx tok) ⊢
+      □ (∀ i : Nat, auth.enabledVerdictFrom M i true ={⊤}=∗ auth.ctxToken ctx tok) := by
+  iintro #H !> %i #Hv
+  ihave %h := auth.enabledVerdictFrom_true_isOn M i $$ Hv
+  imodintro
+  iapply H; ipureintro; exact h
+
+/-- **The gate from the deployment's auth setting `au`** (no-mode N3 m5a): the token when `au` is
+on; when it is off, a store that never answers `true` (the deployment's `noAuthEnable`). -/
+theorem auth.tokGate_of_au (au : Bool) (M : auth.AuthMode) (ctx : GoInterface)
+    (tok : Option GoString) :
+    □ (⌜au = true⌝ → auth.ctxToken (GF := GF) ctx tok) ∗
+      □ (⌜au = false⌝ → ∀ i : Nat, auth.enabledVerdictFrom M i true ={⊤}=∗ False) ⊢
+      □ (∀ i : Nat, auth.enabledVerdictFrom M i true ={⊤}=∗ auth.ctxToken ctx tok) := by
+  iintro ⟨#Ht, #Hd⟩ !> %i #Hv
+  cases au
+  · ihave Hf := Hd $$ %rfl %i Hv
+    imod Hf with %hf
+    exact hf.elim
+  · imodintro; iapply Ht; ipureintro; rfl
+
+/-- The token at a verdict `true` from the gate. -/
+theorem auth.tokGate_use (M : auth.AuthMode) (ctx : GoInterface) (tok : Option GoString) (i : Nat) :
+    □ (∀ i : Nat, auth.enabledVerdictFrom M i true ={⊤}=∗ auth.ctxToken (GF := GF) ctx tok) ∗
+      auth.enabledVerdictFrom M i true ={⊤}=∗ auth.ctxToken ctx tok := by
+  iintro ⟨#H, #Hv⟩
+  iapply H $$ %i Hv
+
+/-- A verdict is a verdict no older than `0`. -/
+theorem auth.enabledVerdictFrom_zero (M : auth.AuthMode) (b : Bool) :
+    auth.enabledVerdict (GF := GF) M b ⊢ auth.enabledVerdictFrom M 0 b := by
+  cases M with
+  | on γa =>
+    simp only [auth.enabledVerdictFrom, auth.enabledVerdict]
+    iintro ⟨%j, %st, #H, %Hp⟩
+    iexists j, st; iframe H; ipureintro; exact ⟨Nat.zero_le _, Hp⟩
+  | offN _ => simp only [auth.enabledVerdictFrom, auth.enabledVerdict]; iintro H; iexact H
+  | any => simp only [auth.enabledVerdictFrom, auth.enabledVerdict]; iintro -; itrivial
+
+end tokgate
+
 end EtcdGrove
 end Perennial

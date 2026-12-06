@@ -36,8 +36,9 @@ theorem EtcdServer.checkLeaseRenew.wp_proof
     (hLk : lease.lessor.Lookup.spec (GF := GF) (hG := hG))
     (hK : lease.Lease.Keys.spec (GF := GF) (hG := hG)) :
     EtcdServer.checkLeaseRenew.spec (GF := GF) (hG := hG) := by
-  intro s E γl ctx cd tok id n m
-  wp_start as ⟨#Hau, #Hlb, #Hlr, #Hpub, #Hmlb, #Hctx, #Hlib, #HtokC, HRD, #Hpool, Htok, %Hbound⟩
+  intro s E γl ctx cd tok au id n m
+  wp_start as ⟨#Hau, #Hlb, #Hlr, #Hpub, #Hmlb, #Hctx, #Hlib, #HtokA, #Hdis, HRD, #Hpool, Htok, %Hbound⟩
+  ihave #HtokC := auth.tokGate_of_au au E.authMode (GoInterface.ok ctx) tok $$ [$HtokA $Hdis]
   ihave ⟨%st, %cca, #Has, #Hreq, #Hreqb, #Hcca, #HLb⟩ := leaseCheckSetup s E n $$ [$Hau $Hlb $Hpub]
   iunfold isAuthStoreLeaseLb at HLb
   icases HLb with ⟨%ai, %Hai, #HEn, #HRev, #HAdm, #HPut, -⟩

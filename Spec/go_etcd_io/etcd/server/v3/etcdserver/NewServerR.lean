@@ -78,7 +78,7 @@ abbrev NewServer.specR : Prop :=
   v3rpc.etcdMaxRequestBytesOk (uint.nat cfg.MaxRequestBytes') →
   v3rpc.maxTxnOpsOk (sint.Z cfg.MaxTxnOps') →
   cfg.AutoCompactionRetention' = W64 0 →
-  E₀.Nx = srvApi.kvNx ρ.rd false →
+  E₀.Nx = srvApi.kvNx ρ.rd →
   threadBound GF ≤ backend.rdPoolN →
   receiptBound GF ≤ 2 ^ 48 → receiptBound GF ≤ N + 1 →
   γ.boot.length ≤ 2 ^ 60 →
@@ -120,7 +120,7 @@ abbrev NewServer.specR : Prop :=
       "Hrev" ∷ ghostMapAuth E₀.γrev 1 (∅ : GMap w64 Unit) ∗
       "Hrd" ∷ srvReadNamesFreshNK ρ.rd ∗
       -- the cluster's KV invariant (the caller has it at `ρo`: `kvInv_restartNames`)
-      "#Hkvinv" ∷ kvInvM false ρ.rd.raft ρ.rd.kv ∗
+      "#Hkvinv" ∷ kvInv ρ.rd.raft ρ.rd.kv ∗
       "#Hnet" ∷ netHttpOk γn id ∗ "%Hγn" ∷ ⌜γn.N = srvNet γ ∧ γn.dir = dir⌝ ∗
       "%Hbuq" ∷ ⌜apply.backendUnderQuota⌝ ∗
       "%Hdisk" ∷ ⌜storage.diskOk⌝ ∗
@@ -143,7 +143,7 @@ abbrev NewServer.specR : Prop :=
           srvWatchBuilt srv E ∗
           -- the built part's restart form, at the restart's apply state (the KV model of `A`)
           srvBuiltR srv γA ci TM E ρ ρ.rd
-            (srvErM false ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A') id (srvTrKey γn γk)
+            (srvErM ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A') id (srvTrKey γn γk)
               (srvTrStopK γk))
             γrn b (W64 0) at₀ (W64 0) (restartKV ρ.rd.kv A') N ∗
           srvServeBuilt srv E cfg ∗
@@ -157,7 +157,7 @@ abbrev NewServer.specR : Prop :=
           (∃ (recs : List (w64 × w64 × w64)) (ls : List Loc) (mt : w64),
             ⌜backend.bktEnts ((D'.lookup go!"lease").getD ∅) = recs.map lease.leaseRecEnc ∧
               ls.length = recs.length⌝ ∗
-            lease.srvInvAt false srv E m (lease.recMap (recs.zip ls), ∅, lease.recTTLs mt recs)) ∗
+            lease.srvInvAt srv E m (lease.recMap (recs.zip ls), ∅, lease.recTTLs mt recs)) ∗
           srvCfgFieldAddr srv go!"ClientCertAuthEnabled" ↦□ cfg.ClientCertAuthEnabled' ∗
           srvStop.keep srv cfg E γrn γk }}
 

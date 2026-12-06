@@ -1,7 +1,7 @@
 /-
 **The server's store invariant's laws** (strict M1, 2026-11-05): the draft's `kvAus.law`,
 `kvPeek.law`, `histLb_boot.law` and `bootStore.law` (`KVStoreApi.lean`), each the
-generic one of `KVStoreCore.lean` at the raft witness `kvNx γr on` and the compaction permit
+generic one of `KVStoreCore.lean` at the raft witness `kvNx γr` and the compaction permit
 `crevOk γr` (`kvStoreInv_eq`, by `rfl`), over mvcc's API laws as hypotheses (`persistent.law`,
 `mvccState_reachable.law`).
 -/
@@ -36,7 +36,7 @@ theorem kvAus_holds (Hp : persistent.law (GF := GF)) (Hr : mvccState_reachable.l
   intro kv γ γr on γs
   rw [kvStoreInv_eq]
   simp only [cmpRevAfter_eq, kvReadAt_eq]
-  exact kvAusG (kvNx γr on) (crevOk γr) Hp Hr kv γ γs
+  exact kvAusG (kvNx γr) (crevOk γr) Hp Hr kv γ γs
 
 /-- **The watch path's peek** (`kvPeek.law`). -/
 theorem kvPeek_holds (Hp : persistent.law (GF := GF)) (Hr : mvccState_reachable.law (GF := GF)) :
@@ -44,14 +44,14 @@ theorem kvPeek_holds (Hp : persistent.law (GF := GF)) (Hr : mvccState_reachable.
   intro kv γ γr on γs E hE
   rw [kvStoreInv_eq]
   simp only [histLb_eq]
-  exact kvPeekG (kvNx γr on) (crevOk γr) Hp Hr kv γ γs E hE
+  exact kvPeekG (kvNx γr) (crevOk γr) Hp Hr kv γ γs E hE
 
 /-- **The boot's bound** (`histLb_boot.law`). -/
 theorem histLb_boot_holds (Hp : persistent.law (GF := GF))
     (Hr : mvccState_reachable.law (GF := GF)) : histLb_boot.law (GF := GF) := by
   intro kv γ γr on γs
   rw [kvStoreInv_eq, histLb_eq]
-  exact histLb_bootG (kvNx γr on) (crevOk γr) Hp Hr kv γ γs
+  exact histLb_bootG (kvNx γr) (crevOk γr) Hp Hr kv γ γs
 
 /-- **The boot's store invariant** (`bootStore.law`): the witness of the empty history from the
 committed raft log's empty prefix, the permit of `-1`. -/
@@ -62,7 +62,7 @@ theorem bootStore_holds (Hp : persistent.law (GF := GF)) : bootStore.law (GF := 
   iintro ⟨#Hm, Hs, Hf, #Hlb⟩
   iunfold newServerStoreFreshA at Hf
   icases Hf with ⟨Hst, Hcr, Hsl, Hnl⟩
-  iapply bootStoreG (kvNx γr on) (crevOk γr) Hp kv γ γs
+  iapply bootStoreG (kvNx γr) (crevOk γr) Hp kv γ γs
   iframe Hm Hs Hst Hcr Hsl Hnl
   isplitl []
   · iunfold kvNx
@@ -76,24 +76,24 @@ theorem bootStore_holds (Hp : persistent.law (GF := GF)) : bootStore.law (GF := 
   ileft; ipureintro; rfl
 
 /-- The mode-off raft witness is `KVApply`'s `kvNxOff` (by `rfl`). -/
-theorem kvNx_off (γr : ReadNames) : kvNx (GF := GF) γr false = kvNxOff γr.raft γr.kv := rfl
+theorem kvNx_off (γr : ReadNames) : kvNx (GF := GF) γr = kvNxOff γr.raft γr.kv := rfl
 
 /-- **The server's witness and permit are persistent and timeless** (`envWitOk`, which the
-apply thread's `srvKVInvs` carries). -/
+apply thread's `srvKVInvsOff` carries). -/
 theorem envWitOk_srv (E : apply.AEnv GF) (γr : ReadNames) (on : Bool)
-    (hNx : E.Nx = kvNx γr on) (hCp : E.Cp = crevOk γr) : envWitOk E := by
+    (hNx : E.Nx = kvNx γr) (hCp : E.Cp = crevOk γr) : envWitOk E := by
   unfold envWitOk; rw [hNx, hCp]
   exact ⟨fun _ => inferInstance, fun _ => inferInstance, fun _ => inferInstance,
     fun _ => inferInstance⟩
 
-/-- **The draft's `srvKVInvsA` from the apply thread's `srvKVInvs`** and the ties of the store
-handle, the witness and the permit (strict M1, 2026-11-05: `srvKVInvs`, below the KV model, has
+/-- **The draft's `srvKVInvsA` from the apply thread's `srvKVInvsOff`** and the ties of the store
+handle, the witness and the permit (strict M1, 2026-11-05: `srvKVInvsOff`, below the KV model, has
 no tie naming it; the server's mode-level facts carry them). -/
 theorem srvKVInvsA_of (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (wsl : Loc)
-    (h : E.kv = wsIfaceA wsl ∧ E.Nx = kvNx γr on ∧ E.Cp = crevOk γr) :
-    srvKVInvs (GF := GF) E γr ⊢ srvKVInvsA on E γr wsl := by
+    (h : E.kv = wsIfaceA wsl ∧ E.Nx = kvNx γr ∧ E.Cp = crevOk γr) :
+    srvKVInvsOff (GF := GF) E γr ⊢ srvKVInvsA on E γr wsl := by
   iintro H
-  iunfold srvKVInvs at H
+  iunfold srvKVInvsOff at H
   icases H with ⟨#Hk, -, #Hr, #Hs, %Hm, -⟩
   iunfold srvKVInvsA
   iframe Hk Hr
@@ -101,18 +101,18 @@ theorem srvKVInvsA_of (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (wsl : L
   · rw [kvStoreInv_eq, ← h.2.1, ← h.2.2]; iexact Hs
   · ipureintro; exact ⟨h.1, h.2.1, h.2.2, Hm.1⟩
 
-/-- **The apply thread's `srvKVInvs` from the store invariant**, the KV and raft invariants and the
-KV certificates' (`kvCertInv`, the server's own), at the server's witness and permit (the mode
-off: `srvKVInvs` ties `E.Nx` to `kvNxOff`, 2026-11-06), and the lessor-window tie (F4). -/
+/-- **The apply thread's `srvKVInvsOff` from the store invariant**, the KV and raft invariants and the
+KV certificates' (`kvCertInvOff`, the server's own), at the server's witness and permit (the mode
+off: `srvKVInvsOff` ties `E.Nx` to `kvNxOff`, 2026-11-06), and the lessor-window tie (F4). -/
 theorem srvKVInvs_of (Hp : persistent.law (GF := GF)) (E : apply.AEnv GF)
-    (γr : ReadNames) (hNx : E.Nx = kvNx γr false) (hCp : E.Cp = crevOk γr)
+    (γr : ReadNames) (hNx : E.Nx = kvNx γr) (hCp : E.Cp = crevOk γr)
     (hm : γr.kv.cret = E.cret) (hlm : γr.kv.lm = E.lm) :
-    kvInv (GF := GF) γr.raft γr.kv ∗ kvCertInv γr.raft γr.kv ∗ srvRaftLogInv γr.raft ∗
-      kvStoreInv E.kv E.γ γr false E.γs ∗ winTieRes E (clusterNoSnap γr.raft.raft.cl → E.lg = false) ⊢ srvKVInvs E γr := by
+    kvInvOff (GF := GF) γr.raft γr.kv ∗ kvCertInvOff γr.raft γr.kv ∗ srvRaftLogInv γr.raft ∗
+      kvStoreInv E.kv E.γ γr false E.γs ∗ winTieRes E (clusterNoSnap γr.raft.raft.cl → E.lg = false) ⊢ srvKVInvsOff E γr := by
   haveI : Persistent (kvStoreInv (GF := GF) E.kv E.γ γr false E.γs) := by
-    rw [kvStoreInv_eq]; exact kvStoreInvG_persistent Hp E.kv E.γ (kvNx γr false) (crevOk γr) E.γs
+    rw [kvStoreInv_eq]; exact kvStoreInvG_persistent Hp E.kv E.γ (kvNx γr) (crevOk γr) E.γs
   iintro ⟨#Hk, #Hc, #Hr, #Hs, #Ht⟩
-  iunfold srvKVInvs
+  iunfold srvKVInvsOff
   iframe Hk Hc Hr
   isplitl
   · rw [hNx, hCp, ← kvStoreInv_eq]; iexact Hs
@@ -196,9 +196,9 @@ theorem senderImage_holds (Hp : persistent.law (GF := GF))
     (Hr : mvccState_reachable.law (GF := GF)) : senderImage.law (GF := GF) := by
   intro hSnap hImg _ _ kv γ γr γs i A B Pk qo R Q hQ hi
   rw [kvStoreInv_eq]
-  haveI := kvStoreInvG_persistent Hp kv γ (kvNx γr false) (crevOk γr) γs
+  haveI := kvStoreInvG_persistent Hp kv γ (kvNx γr) (crevOk γr) γs
   iintro %Ψ ⟨#Hpkg, #Hk, Hw, #Hlb, HB, Ho, Hwb, Htok, Hrd, HR, #HQ⟩ HΨ
-  iapply (snapImageG Hp Hr hImg hSnap (kvNx γr false) (crevOk γr) kv γ γs (kvModel γr.kv A)
+  iapply (snapImageG Hp Hr hImg hSnap (kvNx γr) (crevOk γr) kv γ γs (kvModel γr.kv A)
     (crevOf γr.kv A) B Pk qo R Q) $$ [Hw HB Ho Hwb Htok Hrd HR]
   · iframe #; iframe
   iintro !> %sp %D ⟨Hsn, Ho, Hrd, HR, HB, Hw, %HQD, %Hre, %u, #Him⟩
@@ -236,7 +236,7 @@ theorem restorePreA_of_au (Hp : persistent.law (GF := GF)) (kv : GoInterface) (�
   ipureintro; exact hit
 
 /-- **The Restore builder, proved** (`restoreArgs.law`): `au_restore` at the raft witness
-`kvNx γr on` of the snapshot's log `A'` and the permit `crevOk γr` of its compaction revision, the
+`kvNx γr` of the snapshot's log `A'` and the permit `crevOk γr` of its compaction revision, the
 restored state extending the apply thread's (`kvModel_prefix`, `crevOf_mono`); the store's handle
 from the store invariant, the commit request `True ⇒ True` (`backend.commitReq_true`). -/
 theorem restoreArgs_holds (Hp : persistent.law (GF := GF)) : restoreArgs.law (GF := GF) := by
@@ -244,18 +244,18 @@ theorem restoreArgs_holds (Hp : persistent.law (GF := GF)) : restoreArgs.law (GF
   dsimp only
   intro hlog hc hAA hre hkey hit
   rw [kvStoreInv_eq]
-  haveI := kvStoreInvG_persistent Hp kv γ (kvNx γr on) (crevOk γr) γs
+  haveI := kvStoreInvG_persistent Hp kv γ (kvNx γr) (crevOk γr) γs
   simp only [stAt_log, stAt_crev] at hit ⊢
   iintro ⟨#Hk, Hw, Hc, #Hlb, #Hcp, Ho, HB, HB', Hh, HPre, Hrun, HQ', Hl⟩
   have hl : log <+: kvModel γr.kv A' := by
     rw [hlog]; exact kvModel_prefix γr.kv A A' hAA
   have hcc : c ≤ crevOf γr.kv A' := by
     rw [hc]; exact crevOf_mono γr.kv A A' hAA
-  ihave #Hnx : kvNx (GF := GF) γr on (kvModel γr.kv A') $$ []
+  ihave #Hnx : kvNx (GF := GF) γr (kvModel γr.kv A') $$ []
   · iunfold kvNx; iexists A'; iframe Hlb; ipureintro; exact ⟨rfl, hkey⟩
-  ihave HAU := au_restore (kvNx γr on) (crevOk γr) Hp kv γ γs log (kvModel γr.kv A') c
+  ihave HAU := au_restore (kvNx γr) (crevOk γr) Hp kv γ γs log (kvModel γr.kv A') c
     (crevOf γr.kv A') hl hcc $$ Hk Hw Hc Hnx Hcp
-  iapply (restorePreA_of_au Hp kv γ (kvNx γr on) (crevOk γr) γs B B' Pk Pk'
+  iapply (restorePreA_of_au Hp kv γ (kvNx γr) (crevOk γr) γs B B' Pk Pk'
     (stAt (kvModel γr.kv A') (crevOf γr.kv A')) u Ls dq f Pre Q' Post _ hre rfl
     (by simp only [stAt_log]; exact hit))
   simp only [stAt_log, stAt_crev]

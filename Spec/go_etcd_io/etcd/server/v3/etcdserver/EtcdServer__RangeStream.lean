@@ -33,16 +33,19 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 /-- **The streamed range `o` passed the permission check** on the server `s` (persistent): the auth
 store's `IsRangePermitted` of `o`'s `[key, end)` passed for some auth info at states no older than
 some `m ≥ n` (`apply.rangeClassFrom`: with auth off, a pass), the info the caller's (`infoBoundM`:
-with auth on, the empty user or one bound to the context's token `tok`), the store published through
-`m` (`auth.authPubLbM`). What `Range`'s success states of its check. -/
-def rangeStreamPassed (s : Loc) (E : apply.AEnv GF) (n : Nat) (tok : Option GoString) (o : OpFull) :
-    IProp GF :=
+at the deployment's auth setting `au = true`, the empty user or one bound to the context's token
+`tok`), the store published through `m` (`auth.authPubLbM`). What `Range`'s success states of its
+check. (No-mode N3 m5a, 2026-12-06: `infoBoundM` keyed on `au`, `ρ.kv.au` at the spec; until then on
+`E.authOn`.) -/
+def rangeStreamPassed (au : Bool) (s : Loc) (E : apply.AEnv GF) (n : Nat) (tok : Option GoString)
+    (o : OpFull) : IProp GF :=
   iprop(∃ (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (m : Nat), ⌜n ≤ m⌝ ∗
-    apply.rangeClassFrom E.authMode m info o ∗ infoBoundM E.authOn s E tok info ∗
+    apply.rangeClassFrom E.authMode m info o ∗ infoBoundM au s E tok info ∗
     auth.authPubLbM E.authMode m)
 
-instance rangeStreamPassed_persistent (s : Loc) (E : apply.AEnv GF) (n : Nat)
-    (tok : Option GoString) (o : OpFull) : Persistent (rangeStreamPassed (GF := GF) s E n tok o) := by
+instance rangeStreamPassed_persistent (au : Bool) (s : Loc) (E : apply.AEnv GF) (n : Nat)
+    (tok : Option GoString) (o : OpFull) :
+    Persistent (rangeStreamPassed (GF := GF) au s E n tok o) := by
   unfold rangeStreamPassed; infer_instance
 
 /-- **`s.RangeStream(r, rs)`**, any goroutine, **in the environment's auth mode** (`E.authOn`, at a
@@ -53,7 +56,7 @@ resources (`srvRdCall`) and the server's range check at a lower bound `n` of the
 published index (`srvAuthLb`, `auth.authPubLbM`), as `Range`'s.
 
 **Every chunk it sends passed the check** (auth-mediation M3): `Send`'s precondition `Ψ resp` is
-given, through the caller's `□ (∀ resp, rangeChunkIs o resp -∗ rangeStreamPassed s E n tok o -∗ Ψ
+given, through the caller's `□ (∀ resp, rangeChunkIs o resp -∗ rangeStreamPassed ρ.kv.au s E n tok o -∗ Ψ
 resp)`, for a chunk of `o`'s range (`rangeChunkIs`) and the passed check of `o`'s `[key, end)`
 (`rangeStreamPassed`, what `Range`'s success states). The check is made once, before the first page
 (`doSerialize`'s `chk`); a revocation during the stream is seen only by `doSerialize`'s revision
@@ -72,14 +75,14 @@ abbrev EtcdServer.RangeStream.spec : Prop :=
     (ot : Option Loc) (te : Bool) (n : Nat),
   E.authMode ≠ .any →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-      isServerReqM E.authOn s E ρ ∗ isServerReadM E.authOn s E γr ∗ srvAuthLb s E ∗
+      isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗ srvAuthLb s E ∗
       auth.authPubLbM E.authMode n ∗ srvRdCall s E γr c ∗
       rangeStreamCtx rs ctx ∗ context.isContext ctx cd ∗ context.libCtxOk ctx ∗
-      □ (⌜E.authOn = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) ∗
+      □ (⌜ρ.kv.au = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) ∗
       traceutil.ctxTraceIs ctx ot ∗ traceutil.ownTraceOpt ot te ∗
       rangeRequestOwn r o ∗ ⌜txn.validSortTarget o⌝ ∗
       rangeSendOk rs Ψ Ξ ∗
-      □ (∀ resp : Loc, rangeChunkIs o resp -∗ rangeStreamPassed s E n tok o -∗ Ψ resp) }}
+      □ (∀ resp : Loc, rangeChunkIs o resp -∗ rangeStreamPassed ρ.kv.au s E n tok o -∗ Ψ resp) }}
     (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"RangeStream")) (Val #r))
       (Val #rs))
   {{ (err : GoInterface), RET #err; srvRdCall s E γr c ∗ rangeRequestBack r ∗

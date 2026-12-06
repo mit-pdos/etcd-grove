@@ -161,7 +161,7 @@ theorem rangeResult_errIs [_root_.Perennial.errors.Assumptions] (resp : Loc) (er
 
 /-- **A range's error, identified** (`rangeErrOut`; k8s etcd3 7c-2 part 2, S3): from the store's
 `rangeResult` at the error, with the read's facts at the log read (`rangeErrAt`). -/
-theorem rangeErrOut_of_result (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (c : w64)
+theorem rangeErrOut_of_result (E : apply.AEnv GF) (γr : ReadNames) (c : w64)
     (F : mvcc.Log) (o : OpFull) (Q : List EntryModel → IProp GF) (resp : Loc) (ei : GoInterfaceOk)
     (log : mvcc.Log) (crev : Int)
     (hl : mvcc.LogWf' log ∧ 2 ≤ log.length ∧ log.length + 3 ≤ 2 ^ 63 ∧ F <+: log ∧ -1 ≤ crev ∧
@@ -171,7 +171,7 @@ theorem rangeErrOut_of_result (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) 
       (if o.base.serializable then iprop(True) else
         ∃ L : List EntryModel, srvRLogLb γr.raft L ∗ ⌜kvModel γr.kv L = log⌝ ∗ □ Q L) -∗
       txn.rangeResult resp (GoInterface.ok ei) log (W64 ((log.length : Int) - 1)) crev o true -∗
-      rangeErrOut on E γr c F o Q (GoInterface.ok ei) := by
+      rangeErrOut E γr c F o Q (GoInterface.ok ei) := by
   iintro #Hc #Hok #Hrc #Hlb #Hrl #HQ
   iunfold txn.rangeResult
   iintro (⟨%H, %ef, #Hef, %He⟩ | ⟨%H, #He⟩ | ⟨%H, -⟩ | ⟨%H, %ec, #Hec, %He⟩)
@@ -203,9 +203,9 @@ theorem rangeErrOut_of_result (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) 
     exact ⟨hl.1, hl.2.1, hl.2.2.1, hl.2.2.2.1, hl.2.2.2.2.1, hl.2.2.2.2.2, H.1, H.2.1⟩
 
 /-- An auth check's error identified (`rangeErrOut`'s auth case). -/
-theorem rangeErrOut_auth (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (c : w64)
+theorem rangeErrOut_auth (E : apply.AEnv GF) (γr : ReadNames) (c : w64)
     (F : mvcc.Log) (o : OpFull) (Q : List EntryModel → IProp GF) (err : GoInterface) :
-    authApplyErrIs (GF := GF) err ⊢ rangeErrOut on E γr c F o Q err := by
+    authApplyErrIs (GF := GF) err ⊢ rangeErrOut E γr c F o Q err := by
   iunfold authApplyErrIs
   iintro ⟨-, #H⟩
   iunfold rangeErrOut
@@ -213,9 +213,9 @@ theorem rangeErrOut_auth (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (c : 
   iexact H
 
 /-- The read index's error identified (`rangeErrOut`'s read case). -/
-theorem rangeErrOut_read (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (c : w64)
+theorem rangeErrOut_read (E : apply.AEnv GF) (γr : ReadNames) (c : w64)
     (F : mvcc.Log) (o : OpFull) (Q : List EntryModel → IProp GF) (err : GoInterface) :
-    readErrIs (GF := GF) err ⊢ rangeErrOut on E γr c F o Q err := by
+    readErrIs (GF := GF) err ⊢ rangeErrOut E γr c F o Q err := by
   iintro #H
   iunfold rangeErrOut
   iright; iright; iright; ileft
@@ -290,235 +290,8 @@ local macro "range_defer" : tactic => `(tactic| (
   range_defer_b))
 
 set_option hygiene false in
-/-- From `doSerialize` on (`HriO`: the read index if linearizable). -/
-local macro "range_tail" : tactic => `(tactic| (
-  wp_apply (hDS s E ρ γr ctx2 _ _ _
-    iprop(resp_ptr ↦ (null : Loc) ∗ err_ptr ↦ GoInterface.nil ∗
-      mvcc.api.mvccReaders E.γ 1 ∗ srvLgReader s)
-    iprop(∃ (respv : Loc) (errv : GoInterface) (log : mvcc.Log) (crev : Int), resp_ptr ↦ respv ∗
-      err_ptr ↦ errv ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvLgReader s ∗
-      srvApi.kvLogLb E.γs log ∗ E.Nx log ∗ ⧖ (mvcc.logCh log) ∗ E.Cp crev ∗
-      ⌜logR <+: log ∧ log.length + 0 + 3 ≤ 2 ^ 63 ∧ log ≠ [] ∧ mvcc.LogWf' log ∧ -1 ≤ crev ∧
-        crev ≤ (log.length : Int) - 1⌝ ∗
-      txn.rangeResult respv errv log (W64 ((log.length : Int) - 1)) crev o true ∗
-      txn.rangeHdr respv errv ∗ txn.rangeRtIf respv errv ∗ (∃ te, traceutil.ownTrace trc te))
-    (fun info => apply.rangeClass E.authMode info o) trc false)
-      $$ [resp err Hsr Hlr Hown0 Hard] as %serr Hds
-  · iframe #
-    isplitr
-    · iintro %a %info %dq !> %Φ' ⟨Ha, Hard⟩ HΦ'
-      wp_auto
-      rw [Haui]
-      (try wp_auto)
-      wp_bind (App (App (App (Val _) (Val #a)) (Val #ksl)) (Val #esl))
-      iapply HIRP $$ [Ha Hard]
-      · iframe Ha Hks Hes Hard; ipureintro; exact Hkb
-      inext
-      iintro %perr ⟨Ha, -, -, Hard, #HpE0, -, #Hpv⟩
-      ihave #HpE := authApplyErrIs_apply perr $$ HpE0
-      wp_auto
-      iapply HΦ'
-      iframe Ha Hard HpE0
-      iintro %Hpn
-      subst Hpn
-      ihave %Hel := ownSlice_len _ _ _ $$ Hes
-      unfold apply.rangeClass
-      iexists e
-      isplitl []
-      · ipureintro; rw [Ho]; simp only [txn.rangeOpOf.proj_base]
-        exact apply.authEnd_eq esl e Hel.1 Hend
-      · rw [Ho]; simp only [txn.rangeOpOf.proj_key]
-        iapply (apply.classRes_of_permVerdict E.authMode info k e .read) $$ Hpv
-    isplitr
-    · iintro !> %Φ' ⟨⟨Hresp, Herr, Hsr, Hlr⟩, Hown0⟩ HΦ'
-      wp_auto
-      wp_apply hLg s w.lg $$ [Hlr] as ⟨-, Hlr⟩
-      · iframe #; iframe Hlr
-      (try wp_auto)
-      wp_apply hKV s w.kv $$ []
-      · iframe #
-      (try wp_auto)
-      -- (the `lean` merge, R6) `txn.Range` over mvcc's API, at the store invariant's read
-      -- update from the read's floor `logR`, with the call's reader token
-      irename Hsr => Hmr
-      ihave HAU := srvApi.au_read (Nx := E.Nx) (Cp := E.Cp) HpL HrL E.kv E.γ E.γs logR $$ HkS HcR
-      wp_apply (hRange ctx2 _ false w.lg w.kv E.γ r o true (some trc) false
-          (srvApi.kvReadAtG E.Nx E.Cp E.γs logR)) $$ [Hmr Hown0 HAU]
-        as %respv %trv %errv ⟨Hmr, %Htrv, Hown, %Hteq, %σ, Hq, -, #Hres, Hhdr, #Hrti, -⟩
-      · iframe # Hmr
-        isplitl [Hown0]
-        · simp only [traceutil.ownTraceOpt]; iexact Hown0
-        simp only [Bool.false_eq_true, ↓reduceIte]
-        isplitr
-        · itrivial
-        isplitr
-        · ipureintro; exact Hvst
-        iunfold srvApi.auRead at HAU
-        iexact HAU
-      iunfold srvApi.kvReadAtG at Hq
-      icases Hq with ⟨%Hpre, #Hcert, #Hrok, #Hrc, #Hcp, %Hσ⟩
-      have Hwf := (mvcc.api.reach_logWf σ Hσ.1).1
-      have Hst2 : 2 ≤ σ.log.length := by
-        have := (srvApi.reach_prefix σ Hσ.1).1.length_le
-        simpa [mvcc.api.mvccStart] using this
-      have hrev : (W64 (σ.rev : Int) : w64) = W64 ((σ.log.length : Int) - 1) := by
-        rw [mvcc.api.MvccState.rev]
-        show W64 ((σ.log.length - 1 : Nat) : Int) = W64 ((σ.log.length : Int) - 1)
-        congr 1
-        omega
-      ihave #Hres' : txn.rangeResult respv errv σ.log (W64 ((σ.log.length : Int) - 1)) σ.crev o true
-        $$ []
-      · rw [← hrev]; iexact Hres
-      have htv := Hteq trc rfl rfl
-      subst htv
-      ihave Hsr : iprop(mvcc.api.mvccReaders E.γ 1) $$ [Hmr]
-      · iexact Hmr
-      iapply HΦ'
-      iexists respv, errv, σ.log, σ.crev
-      iframe Hres' Hcert Hrok Hrc Hcp Hrti
-      iframe
-      ipureintro
-      refine ⟨Hpre, by have := Hσ.2; omega, ?_, Hwf, (txn.reach_crev σ Hσ.1).1, ?_⟩
-      rotate_left
-      · have hc := (txn.reach_crev σ Hσ.1).2
-        rw [mvcc.api.MvccState.rev] at hc
-        omega
-      intro h; rw [h] at Hst2; simp at Hst2
-    iframe
-  icases Hds with ⟨Hard, (⟨%Hs0, ⟨%infoc, #Hcls⟩, %respv, %errv, %log, %crev, resp, err, Hsr, Hlr, #Hcert, #Hrok, #Hrc, #Hcp, %Hlog, #Hres, Hhdr, #Hrti, Hown⟩ |
-    ⟨%Hs0, #HsE, Hg⟩)⟩
-  · subst Hs0
-    ihave #Hshow := rangeResult_show _ _ _ _ _ _ _ $$ Hres
-    rcases errv with ei | _
-    · wp_auto_lc 6
-      ihave HQf : iprop(|={⊤}=> (if o.base.serializable then iprop(True) else
-          ∃ L : List EntryModel, srvRLogLb γr.raft L ∗ ⌜kvModel γr.kv L = log⌝ ∗ □ Q L)) $$
-          [Hlc1 Hlc2 Hlc3 Hlc4 Hlc5 Hlc6]
-      · cases hso : o.base.serializable
-        · simp only [hso, Bool.false_eq_true, ↓reduceIte]
-          icases HwO with ⟨%g', #Hw'⟩
-          ihave #Hw'' := readWitAt_mono γr Q g' logR log Hlog.1 $$ Hw'
-          iapply readWit_fire s E γr Q g' log $$ Hainv Hkvi Hw'' Hrok
-          iapply lc_join6 $$ Hlc1 Hlc2 Hlc3 Hlc4 Hlc5 Hlc6
-        · simp only [hso, ↓reduceIte]
-          imodintro; itrivial
-      imod HQf with #HQf
-      range_defer
-      ihave ⟨%Hrn0, #HeE⟩ := rangeResult_errIs _ _ _ _ _ _ _ (by intro h; cases h) Hleaf $$ HFut HCmp HCtxE Hres
-      ihave #HrlL := (readLogOk_if_mono _ γr c logR log Hlog.1) $$ HriO
-      have hlL : mvcc.LogWf' log ∧ 2 ≤ log.length ∧ log.length + 3 ≤ 2 ^ 63 ∧ F <+: log ∧
-          -1 ≤ crev ∧ crev ≤ (log.length : Int) - 1 := by
-        have := Hlog.1.length_le
-        exact ⟨Hlog.2.2.2.1, by omega, by omega, HFR.trans Hlog.1, Hlog.2.2.2.2⟩
-      ihave #HeO := rangeErrOut_of_result false E γr c F o Q respv ei log crev hlL $$
-        Hcert Hrok Hrc Hcp HrlL [] Hres
-      · iexact HQf
-      iapply HΦ
-      isplitl [Hsr Hlr Hrr Hard]
-      · iunfold srvRdCall; iframe Hsr Hlr Hcal Hrr Hard
-      iright
-      ihave #HeW := rangeWhyOut_off s E.authMode n tok o (GoInterface.ok ei) hon
-      iframe HeE HeO HeW
-      ipureintro; exact ⟨Hrn0, by intro h; cases h⟩
-    · wp_auto_lc 6
-      ihave HQf : iprop(|={⊤}=> (if o.base.serializable then iprop(True) else
-          ∃ L : List EntryModel, srvRLogLb γr.raft L ∗ ⌜kvModel γr.kv L = log⌝ ∗ □ Q L)) $$
-          [Hlc1 Hlc2 Hlc3 Hlc4 Hlc5 Hlc6]
-      · cases hso : o.base.serializable
-        · simp only [hso, Bool.false_eq_true, ↓reduceIte]
-          icases HwO with ⟨%g', #Hw'⟩
-          ihave #Hw'' := readWitAt_mono γr Q g' logR log Hlog.1 $$ Hw'
-          iapply readWit_fire s E γr Q g' log $$ Hainv Hkvi Hw'' Hrok
-          iapply lc_join6 $$ Hlc1 Hlc2 Hlc3 Hlc4 Hlc5 Hlc6
-        · simp only [hso, ↓reduceIte]
-          imodintro; itrivial
-      imod HQf with #HQf
-      range_defer
-      ihave %Hrn1 := rangeResult_nil_ne _ _ _ _ _ _ $$ Hres
-      iapply HΦ
-      isplitl [Hsr Hlr Hrr Hard]
-      · iunfold srvRdCall; iframe Hsr Hlr Hcal Hrr Hard
-      ileft
-      isplitr
-      · ipureintro; exact ⟨rfl, Hrn1⟩
-      isplitl [Hcls]
-      · -- (the auth-mode merge) the class with auth off, no older than any `n`
-        iexists infoc, n
-        isplitr
-        · ipureintro; exact Nat.le_refl _
-        rw [hMoff]
-        isplitl [Hcls]
-        · iapply apply.rangeClassFrom_off n infoc o $$ Hcls
-        isplitr
-        · iunfold infoBoundM; ipureintro; trivial
-        isplitr
-        · unfold auth.authPubLbM; ipureintro; trivial
-        rw [authFloorAt_off]; split <;> (ipureintro; trivial)
-      iunfold rangeReadOk
-      ihave #Hres2 : iprop(∃ crev' : Int,
-          txn.rangeResult respv GoInterface.nil log (W64 ((log.length : Int) - 1)) crev' o true) $$ []
-      · iexists crev; iexact Hres
-      iexists log
-      iframe Hcert Hrok Hrc Hres2
-      isplitr
-      · ipureintro
-        have := Hlog.1.length_le
-        exact ⟨Hlog.2.2.2.1, by omega, by omega, HFR.trans Hlog.1⟩
-      isplitr
-      · iapply (readLogOk_if_mono _ γr c logR log Hlog.1) $$ HriO
-      isplitr
-      · iexact HQf
-      isplitl [Hhdr]
-      · iunfold txn.rangeHdr at Hhdr
-        iapply Hhdr
-        ipureintro; rfl
-      iunfold txn.rangeRtIf at Hrti
-      icases Hrti with (%He | #Hrt)
-      · exact absurd rfl He
-      iexact Hrt
-  · cases serr with
-    | nil => exact absurd rfl Hs0
-    | ok sei =>
-      icases Hg with (⟨⟨resp, err, Hsr, Hlr⟩, Hown0⟩ |
-        ⟨%respv, %errv, %log, %crev, resp, err, Hsr, Hlr, #Hcert, #Hrok, #Hrc, #Hcp, %Hlog, #Hres, Hhdr, #Hrti, Hown⟩)
-      · wp_auto
-        ihave Hown : iprop(∃ te, traceutil.ownTrace trc te) $$ [Hown0]
-        · iexists false; iexact Hown0
-        wp_apply hLg s w.lg $$ [Hlr] as ⟨-, Hlr⟩
-        · iframe #; iframe Hlr
-        (try wp_auto)
-        wp_apply (hWarn _ _ _ _ null _ iprop(True)) $$ []
-        · isplitr; · iexact Hlgn
-          isplitr; · iexact Hstr
-          isplitr; · itrivial
-          ileft; ipureintro; rfl
-        (try wp_auto)
-        range_defer_c
-        iapply HΦ
-        isplitl [Hsr Hlr Hrr Hard]
-        · iunfold srvRdCall; iframe Hsr Hlr Hcal Hrr Hard
-        iright
-        ihave #HsE1 := authApplyErrIs_apply _ $$ HsE
-        ihave #HsO := rangeErrOut_auth _ E γr c F o Q _ $$ HsE
-        ihave #HsW := rangeWhyOut_off s E.authMode n tok o (GoInterface.ok sei) hon
-        iframe HsE1 HsO HsW
-        ipureintro; exact ⟨rfl, by intro h; cases h⟩
-      · ihave #Hshow := rangeResult_show _ _ _ _ _ _ _ $$ Hres
-        wp_auto
-        range_defer
-        iapply HΦ
-        isplitl [Hsr Hlr Hrr Hard]
-        · iunfold srvRdCall; iframe Hsr Hlr Hcal Hrr Hard
-        iright
-        ihave #HsE1 := authApplyErrIs_apply _ $$ HsE
-        ihave #HsO := rangeErrOut_auth _ E γr c F o Q _ $$ HsE
-        ihave #HsW := rangeWhyOut_off s E.authMode n tok o (GoInterface.ok sei) hon
-        iframe HsE1 HsO HsW
-        ipureintro; exact ⟨rfl, by intro h; cases h⟩))
-
-set_option hygiene false in
-/-- `range_tail` with auth on (E3s): the check at the reader's lower bound (`HIRP` a
-`permCheck3Lb`), the read at the mode-`on` model. -/
+/-- From `doSerialize` on (E3s): the check at the reader's lower bound (`HIRP` a `permCheck3Lb`), the
+read at the model (no-mode N3 m5a: at either auth setting; until then also `range_tail`, auth off). -/
 local macro "range_tailOn" : tactic => `(tactic| (
   wp_apply (hDS ctx2 _ tok _ _
     iprop(resp_ptr ↦ (null : Loc) ∗ err_ptr ↦ GoInterface.nil ∗
@@ -643,7 +416,7 @@ local macro "range_tailOn" : tactic => `(tactic| (
           -1 ≤ crev ∧ crev ≤ (log.length : Int) - 1 := by
         have := Hlog.1.length_le
         exact ⟨Hlog.2.2.2.1, by omega, by omega, HFR.trans Hlog.1, Hlog.2.2.2.2⟩
-      ihave #HeO := rangeErrOut_of_result true E γr c F o Q respv ei log crev hlL $$
+      ihave #HeO := rangeErrOut_of_result E γr c F o Q respv ei log crev hlL $$
         Hcert Hrok Hrc Hcp HrlL [] Hres
       · iexact HQf
       iapply HΦ
@@ -736,7 +509,7 @@ local macro "range_tailOn" : tactic => `(tactic| (
         · iunfold srvRdCall; iframe Hsr Hlr Hcal Hrr Hard
         iright
         ihave #HsE1 := authApplyErrIs_apply _ $$ HsE
-        ihave #HsO := rangeErrOut_auth _ E γr c F o Q _ $$ HsE
+        ihave #HsO := rangeErrOut_auth E γr c F o Q _ $$ HsE
         iframe HsE1 HsO HsW
         ipureintro; exact ⟨rfl, by intro h; cases h⟩
       · ihave #Hshow := rangeResult_show _ _ _ _ _ _ _ $$ Hres
@@ -747,7 +520,7 @@ local macro "range_tailOn" : tactic => `(tactic| (
         · iunfold srvRdCall; iframe Hsr Hlr Hcal Hrr Hard
         iright
         ihave #HsE1 := authApplyErrIs_apply _ $$ HsE
-        ihave #HsO := rangeErrOut_auth _ E γr c F o Q _ $$ HsE
+        ihave #HsO := rangeErrOut_auth E γr c F o Q _ $$ HsE
         iframe HsE1 HsO HsW
         ipureintro; exact ⟨rfl, by intro h; cases h⟩))
 
@@ -793,7 +566,7 @@ theorem EtcdServer.Range.wp_proof
     #Hlgn, #Hwad, #Hterm, ⟨%log₀', #Hc0', %Hl0'⟩, #Hainv, #Hkvi, -⟩
   ihave #HlgnO := zapLoggerOk_orNil _ $$ Hlgn
   -- (the `lean` merge, R6) the store invariant, for `txn.Range`'s read update
-  ihave ⟨#HkS, %Hwit⟩ := srvKVInvsM_kvStoreInv E.authOn s E γr $$ Hkvi
+  ihave ⟨#HkS, %Hwit⟩ := srvKVInvsM_kvStoreInv s E γr $$ Hkvi
   haveI := Hwit.1
   haveI := Hwit.2.1
   haveI := Hwit.2.2.1
@@ -914,273 +687,159 @@ theorem EtcdServer.Range.wp_proof
     exact traceutil.fieldsWf_cons_string _ _ _
       (traceutil.fieldsWf_cons_string _ _ _ traceutil.fieldsWf_nil)
   ihave #Hlib2 := Hlibw2 $$ Hlib1
-  ihave #HtokC2 : □ (⌜E.authOn = true⌝ → auth.ctxToken (GoInterface.ok ctx2) tok) $$ []
-  · ihave #Htok1 := auth.ctxToken_transfer_gate E.authOn ctx ctx1 tok $$ [$Hmd1 $HtokC]
-    iapply auth.ctxToken_transfer_gate E.authOn ctx1 ctx2 tok $$ [$Hmd2 $Htok1]
+  ihave #HtokC2 : □ (⌜ρ.kv.au = true⌝ → auth.ctxToken (GoInterface.ok ctx2) tok) $$ []
+  · ihave #Htok1 := auth.ctxToken_transfer_gate ρ.kv.au ctx ctx1 tok $$ [$Hmd1 $HtokC]
+    iapply auth.ctxToken_transfer_gate ρ.kv.au ctx1 ctx2 tok $$ [$Hmd2 $Htok1]
   (try wp_auto)
   wp_apply time.wp_Now as %start -
   (try wp_auto)
   ipersist s
   ipersist r
   ipersist ctx
-  -- the two modes differ from the auth check on
-  cases hon : E.authOn
-  · -- auth off
-    have hMoff : E.authMode = .off := by
-      unfold apply.AEnv.authOn at hon
-      first | exact E.authOff (by assumption) | exact E.authOff (by simp_all [apply.AEnv.authOn])
-    have hDS := EtcdServer.doSerialize.spec_off hDS
-    simp only [rangeReadOkM_false, srvAppliedInvM_false, srvKVInvsM_false, kvStM_false,
-      isServerReqM_false, isServerReadM_false]
-    ihave #Hau' := Hau
-    iunfold apply.isAuthStore at Hau'
-    icases Hau' with ⟨%aui, %Haui, -, #HIRP, -⟩
-    iunfold apply.permCheck3 at HIRP
-    ihave #HisRead' := HisRead
-    iunfold isReadNotify at HisRead'
-    have Hser : o.base.serializable = ser := by subst Ho; rfl
-    -- `if !r.Serializable { err = s.read.LinearizableReadNotify(ctx); trace.Step(..); if err != nil
-    -- { return nil, err } }`, joined (`wp_join`): falling through, at a log `logR` the read opens at
-    -- (the read index's if linearizable, the floor's `log₀` if serializable), or returning the read
-    -- index's error; the rest of `Range` (`range_tail`) is verified once, not once per mode
-    wp_join (Q := fun v => iprop(
-        (⌜v = executeVal⌝ ∗ ∃ logR : mvcc.Log, ⌜2 ≤ logR.length ∧ F <+: logR⌝ ∗
-          srvApi.kvLogLb E.γs logR ∗
-          (if o.base.serializable then iprop(True) else readLogOk γr c logR) ∗
-          (if o.base.serializable then iprop(True) else ∃ g' : GName, readWitAt γr Q g' logR) ∗
-          err_ptr ↦ GoInterface.nil ∗ trace_ptr ↦ trc ∗ srvReadReader s γr ∗
-          traceutil.ownTrace trc false ∗ «$res0_ptr» ↦ Loc.null ∗ «$res1_ptr» ↦ GoInterface.nil) ∨
-        (∃ rei : GoInterfaceOk, ⌜v = returnVal #()⌝ ∗
-          err_ptr ↦ GoInterface.ok rei ∗ trace_ptr ↦ trc ∗ srvReadReader s γr ∗
-          traceutil.ownTrace trc false ∗ applyErrIs (GoInterface.ok rei) ∗
-          readErrIs (GoInterface.ok rei) ∗
-          «$res0_ptr» ↦ Loc.null ∗ «$res1_ptr» ↦ (GoInterface.ok rei : GoInterface))))
-      at next with [err Hrr Hown0 trace «$res0» «$res1»]
-    · cases ser
-      · -- linearizable: the read index first
-        (try wp_auto)
-        iunfold srvReadReader at Hrr
-        icases Hrr with ⟨%rd, #Hrd0, Hrr⟩
-        icombine Hread Hrd0 gives %Hrdeq
-        subst Hrdeq
-        imod saved_pred_alloc Q DFrac.discard trivial with ⟨%g, #Hg⟩
-        wp_apply HisRead' $$ %ctx2 %_ %c %g %Q [Hrr] as %rerr ⟨Hrr, #HrE, #HrdE, Hri⟩
-        · iframe #; iframe Hrr
-        ihave Hrr : srvReadReader s γr $$ [Hrr]
-        · iunfold srvReadReader; iexists _; iframe Hread Hrr
-        (try wp_auto)
-        wp_apply hStep trc false _ slice.nil $$ [$Hown0] as Hown0
-        · iapply traceutil.ownFields_nil
-        (try wp_auto)
-        cases rerr with
-        | ok rei =>
-          wp_auto
-          iright
-          iexists rei
-          isplitr
-          · ipureintro; rfl
-          iframe err trace Hrr Hown0 HrE HrdE «$res0» «$res1»
-        | nil =>
-          ihave #Hri' := Hri $$ %rfl
-          icases Hri' with ⟨-, #Hsv⟩
-          imod readServed_logR s E γr c g Q log₀ $$ Hainv Hsv Hg Hc0
-            with ⟨%logR, #HcR, %HpR, #HrlR, #HwR⟩
-          wp_auto
-          ileft
-          isplitr
-          · ipureintro; rfl
-          iexists logR
-          isplitr
-          · ipureintro; exact ⟨Nat.le_trans Hl0 HpR.length_le, HL0.2.trans HpR⟩
-          iframe HcR err trace Hrr Hown0 «$res0» «$res1»
-          isplitr
-          · rw [Hser]; simp only [Bool.false_eq_true, ↓reduceIte]; iexact HrlR
-          rw [Hser]; simp only [Bool.false_eq_true, ↓reduceIte]; iexists g; iexact HwR
-      · (try wp_auto)
+  -- (no-mode N3 m5a, 2026-12-06) one path at either auth setting `ρ.kv.au`: the store runs at
+  -- `.on γa` (every built server: the proposer's view, and `Range`'s premise excludes `.any`); with
+  -- `ρ.kv.au = false` no token is needed (`doSerialize.spec`'s gate, `infoBoundM false`)
+  ihave %hEon := isServerReqM_authOn _ s E ρ $$ Hsrv
+  obtain ⟨γa, hM⟩ : ∃ γa, E.authMode = .on γa := by
+    cases hM : E.authMode with
+    | offN γo => rw [apply.AEnv.authOn_eq, hM] at hEon; cases hEon
+    | any => exact absurd hM hany
+    | on γa => exact ⟨γa, rfl⟩
+  have hDS := hDS s E ρ γr
+  -- (E3s) the store's range check at the reader's lower bound `n`
+  ihave #HaLbS := HaLb
+  iunfold srvAuthLb at HaLb
+  icases HaLb with ⟨%au, #Hauf2, #HLb⟩
+  icombine Hauf Hauf2 gives %Hau2
+  subst Hau2
+  ihave #HLb' : iprop(□ ∀ n : Nat, auth.authPubLbM (.on γa) n -∗
+      apply.isAuthStoreRangeLbR w.auth E.RD (.on γa) n) $$ []
+  · iapply authStoreLbM_rangeR γa w.auth E.RD
+    rw [← hM]; iexact HLb
+  ihave #Hpub' : auth.authPubLbM (GF := GF) (.on γa) n $$ []
+  · rw [← hM]; iexact Hpub
+  ihave #HisRead' := HisRead
+  iunfold isReadNotify at HisRead'
+  have Hser : o.base.serializable = ser := by subst Ho; rfl
+  -- `if !r.Serializable { err = s.read.LinearizableReadNotify(ctx); trace.Step(..); if err != nil
+  -- { return nil, err } }`, joined (`wp_join`): falling through, at a log `logR` the read opens at
+  -- (the read index's if linearizable, the floor's `log₀` if serializable), or returning the read
+  -- index's error; the rest of `Range` (`range_tailOn`) is verified once
+  wp_join (Q := fun v => iprop(
+      (⌜v = executeVal⌝ ∗ ∃ logR : mvcc.Log, ⌜2 ≤ logR.length ∧ F <+: logR⌝ ∗
+        srvApi.kvLogLb E.γs logR ∗
+        (if o.base.serializable then iprop(True) else readLogOk γr c logR) ∗
+        (if o.base.serializable then iprop(True) else ∃ g' : GName, readWitAt γr Q g' logR) ∗
+        err_ptr ↦ GoInterface.nil ∗ trace_ptr ↦ trc ∗ srvReadReader s γr ∗
+        traceutil.ownTrace trc false ∗
+        (∃ nA : Nat, ⌜n ≤ nA⌝ ∗ auth.authPubLbM (.on γa) nA ∗
+          (if o.base.serializable then iprop(True) else authFloorAt (.on γa) γr c nA)) ∗
+        «$res0_ptr» ↦ Loc.null ∗ «$res1_ptr» ↦ GoInterface.nil) ∨
+      (∃ rei : GoInterfaceOk, ⌜v = returnVal #()⌝ ∗
+        err_ptr ↦ GoInterface.ok rei ∗ trace_ptr ↦ trc ∗ srvReadReader s γr ∗
+        traceutil.ownTrace trc false ∗ applyErrIs (GoInterface.ok rei) ∗
+        readErrIs (GoInterface.ok rei) ∗
+        «$res0_ptr» ↦ Loc.null ∗ «$res1_ptr» ↦ (GoInterface.ok rei : GoInterface))))
+    at next with [err Hrr Hown0 trace «$res0» «$res1»]
+  · cases ser
+    · -- linearizable: the read index first
+      (try wp_auto)
+      iunfold srvReadReader at Hrr
+      icases Hrr with ⟨%rd, #Hrd0, Hrr⟩
+      icombine Hread Hrd0 gives %Hrdeq
+      subst Hrdeq
+      imod saved_pred_alloc Q DFrac.discard trivial with ⟨%g, #Hg⟩
+      wp_apply HisRead' $$ %ctx2 %_ %c %g %Q [Hrr] as %rerr ⟨Hrr, #HrE, #HrdE, Hri⟩
+      · iframe #; iframe Hrr
+      ihave Hrr : srvReadReader s γr $$ [Hrr]
+      · iunfold srvReadReader; iexists _; iframe Hread Hrr
+      (try wp_auto)
+      wp_apply hStep trc false _ slice.nil $$ [$Hown0] as Hown0
+      · iapply traceutil.ownFields_nil
+      (try wp_auto)
+      cases rerr with
+      | ok rei =>
+        wp_auto
+        iright
+        iexists rei
+        isplitr
+        · ipureintro; rfl
+        iframe err trace Hrr Hown0 HrE HrdE «$res0» «$res1»
+      | nil =>
+        ihave #Hri' := Hri $$ %rfl
+        icases Hri' with ⟨-, #Hsv⟩
+        imod readServed_logRM s E γr c g Q log₀ $$ Hainv Hsv Hg Hc0
+          with ⟨%logR, #HcR, %HpR, #HrlR, #HwR, #HpF⟩
+        -- (E3u) the check's floor: the auth state at the applied log through the read index
+        ihave ⟨%nA, %HnA, #HnAlb, #Hfl⟩ := authFloor_of_pubFrom E γr γa c n hM $$ Hpub' HpF
+        wp_auto
         ileft
         isplitr
         · ipureintro; rfl
-        iexists log₀
+        iexists logR
         isplitr
-        · ipureintro; exact ⟨Hl0, HL0.2⟩
-        iframe Hc0 err trace Hrr Hown0 «$res0» «$res1»
+        · ipureintro; exact ⟨Nat.le_trans Hl0 HpR.length_le, HL0.2.trans HpR⟩
+        iframe HcR err trace Hrr Hown0 «$res0» «$res1»
         isplitr
-        · rw [Hser]; simp only [↓reduceIte]; itrivial
-        rw [Hser]; simp only [↓reduceIte]; itrivial
-    iintro (⟨%Hv, %logR, %HlF, #HcR, #HriO, #HwO, err, trace, Hrr, Hown0, «$res0», «$res1»⟩ |
-      ⟨%rei, %Hv, err, trace, Hrr, Hown0, #HrE, #HrdE, «$res0», «$res1»⟩)
-    · subst Hv
-      obtain ⟨HlR, HFR⟩ := HlF
-      wp_auto
-      range_tail
-    · -- the read index's error: return
-      subst Hv
-      wp_auto
-      ihave Hown : iprop(∃ te, traceutil.ownTrace trc te) $$ [Hown0]
-      · iexists false; iexact Hown0
-      wp_apply hLg s w.lg $$ [Hlr] as ⟨-, Hlr⟩
-      · iframe #; iframe Hlr
-      (try wp_auto)
-      wp_apply (hWarn _ _ _ _ null _ iprop(True)) $$ []
-      · isplitr; · iexact Hlgn
-        isplitr; · iexact Hstr
-        isplitr; · itrivial
-        ileft; ipureintro; rfl
-      (try wp_auto)
-      range_defer_c
-      iapply HΦ
-      isplitl [Hsr Hlr Hrr Hard]
-      · iunfold srvRdCall; iframe Hsr Hlr Hcal Hrr Hard
-      iright
-      ihave #HrO := rangeErrOut_read _ E γr c F o Q _ $$ HrdE
-      ihave #HrW := rangeWhyOut_read s E.authMode n tok o _ $$ HrdE
-      iframe HrE HrO HrW
-      ipureintro; exact ⟨rfl, by intro h; cases h⟩
-  · -- auth on
-    obtain ⟨γa, hM⟩ : ∃ γa, E.authMode = .on γa := by
-      unfold apply.AEnv.authOn at hon
-      cases hM : E.authMode with
-      | offN γo => obtain rfl := E.offN_default hM; simp_all [auth.AuthMode.isOn]
-      | any => exact absurd hM hany
-      | on γa => exact ⟨γa, rfl⟩
-    have hDS := hDS s E ρ γr
-    rw [hon] at hDS
-    ihave #HtokR : □ (⌜true = true⌝ → auth.ctxToken (GoInterface.ok ctx2) tok) $$ []
-    · iintro !> -; iapply HtokC2; ipureintro; first | rfl | exact hon
-    -- (E3s) the store's range check at the reader's lower bound `n`
-    ihave #HaLbS := HaLb
-    iunfold srvAuthLb at HaLb
-    icases HaLb with ⟨%au, #Hauf2, #HLb⟩
-    icombine Hauf Hauf2 gives %Hau2
-    subst Hau2
-    ihave #HLb' : iprop(□ ∀ n : Nat, auth.authPubLbM (.on γa) n -∗
-        apply.isAuthStoreRangeLbR w.auth E.RD (.on γa) n) $$ []
-    · iapply authStoreLbM_rangeR γa w.auth E.RD
-      rw [← hM]; iexact HLb
-    ihave #Hpub' : auth.authPubLbM (GF := GF) (.on γa) n $$ []
-    · rw [← hM]; iexact Hpub
-    ihave #HisRead' := HisRead
-    iunfold isReadNotify at HisRead'
-    have Hser : o.base.serializable = ser := by subst Ho; rfl
-    -- `if !r.Serializable { err = s.read.LinearizableReadNotify(ctx); trace.Step(..); if err != nil
-    -- { return nil, err } }`, joined (`wp_join`): falling through, at a log `logR` the read opens at
-    -- (the read index's if linearizable, the floor's `log₀` if serializable), or returning the read
-    -- index's error; the rest of `Range` (`range_tail`) is verified once, not once per mode
-    wp_join (Q := fun v => iprop(
-        (⌜v = executeVal⌝ ∗ ∃ logR : mvcc.Log, ⌜2 ≤ logR.length ∧ F <+: logR⌝ ∗
-          srvApi.kvLogLb E.γs logR ∗
-          (if o.base.serializable then iprop(True) else readLogOk γr c logR) ∗
-          (if o.base.serializable then iprop(True) else ∃ g' : GName, readWitAt γr Q g' logR) ∗
-          err_ptr ↦ GoInterface.nil ∗ trace_ptr ↦ trc ∗ srvReadReader s γr ∗
-          traceutil.ownTrace trc false ∗
-          (∃ nA : Nat, ⌜n ≤ nA⌝ ∗ auth.authPubLbM (.on γa) nA ∗
-            (if o.base.serializable then iprop(True) else authFloorAt (.on γa) γr c nA)) ∗
-          «$res0_ptr» ↦ Loc.null ∗ «$res1_ptr» ↦ GoInterface.nil) ∨
-        (∃ rei : GoInterfaceOk, ⌜v = returnVal #()⌝ ∗
-          err_ptr ↦ GoInterface.ok rei ∗ trace_ptr ↦ trc ∗ srvReadReader s γr ∗
-          traceutil.ownTrace trc false ∗ applyErrIs (GoInterface.ok rei) ∗
-          readErrIs (GoInterface.ok rei) ∗
-          «$res0_ptr» ↦ Loc.null ∗ «$res1_ptr» ↦ (GoInterface.ok rei : GoInterface))))
-      at next with [err Hrr Hown0 trace «$res0» «$res1»]
-    · cases ser
-      · -- linearizable: the read index first
-        (try wp_auto)
-        iunfold srvReadReader at Hrr
-        icases Hrr with ⟨%rd, #Hrd0, Hrr⟩
-        icombine Hread Hrd0 gives %Hrdeq
-        subst Hrdeq
-        imod saved_pred_alloc Q DFrac.discard trivial with ⟨%g, #Hg⟩
-        wp_apply HisRead' $$ %ctx2 %_ %c %g %Q [Hrr] as %rerr ⟨Hrr, #HrE, #HrdE, Hri⟩
-        · iframe #; iframe Hrr
-        ihave Hrr : srvReadReader s γr $$ [Hrr]
-        · iunfold srvReadReader; iexists _; iframe Hread Hrr
-        (try wp_auto)
-        wp_apply hStep trc false _ slice.nil $$ [$Hown0] as Hown0
-        · iapply traceutil.ownFields_nil
-        (try wp_auto)
-        cases rerr with
-        | ok rei =>
-          wp_auto
-          iright
-          iexists rei
-          isplitr
-          · ipureintro; rfl
-          iframe err trace Hrr Hown0 HrE HrdE «$res0» «$res1»
-        | nil =>
-          ihave #Hri' := Hri $$ %rfl
-          icases Hri' with ⟨-, #Hsv⟩
-          imod readServed_logRM true s E γr c g Q log₀ $$ Hainv Hsv Hg Hc0
-            with ⟨%logR, #HcR, %HpR, #HrlR, #HwR, #HpF⟩
-          -- (E3u) the check's floor: the auth state at the applied log through the read index
-          ihave ⟨%nA, %HnA, #HnAlb, #Hfl⟩ := authFloor_of_pubFrom E γr γa c n hM $$ Hpub' HpF
-          wp_auto
-          ileft
-          isplitr
-          · ipureintro; rfl
-          iexists logR
-          isplitr
-          · ipureintro; exact ⟨Nat.le_trans Hl0 HpR.length_le, HL0.2.trans HpR⟩
-          iframe HcR err trace Hrr Hown0 «$res0» «$res1»
-          isplitr
-          · rw [Hser]; simp only [Bool.false_eq_true, ↓reduceIte]; iexact HrlR
-          isplitr
-          · rw [Hser]; simp only [Bool.false_eq_true, ↓reduceIte]; iexists g; iexact HwR
-          iexists nA
-          iframe HnAlb
-          isplitr
-          · ipureintro; exact HnA
-          rw [Hser]; simp only [Bool.false_eq_true, ↓reduceIte]; iexact Hfl
-      · (try wp_auto)
-        ileft
+        · rw [Hser]; simp only [Bool.false_eq_true, ↓reduceIte]; iexact HrlR
         isplitr
-        · ipureintro; rfl
-        iexists log₀
+        · rw [Hser]; simp only [Bool.false_eq_true, ↓reduceIte]; iexists g; iexact HwR
+        iexists nA
+        iframe HnAlb
         isplitr
-        · ipureintro; exact ⟨Hl0, HL0.2⟩
-        iframe Hc0 err trace Hrr Hown0 «$res0» «$res1»
-        isplitr
-        · rw [Hser]; simp only [↓reduceIte]; itrivial
-        isplitr
-        · rw [Hser]; simp only [↓reduceIte]; itrivial
-        iexists n
-        iframe Hpub'
-        isplitr
-        · ipureintro; exact Nat.le_refl _
-        rw [Hser]; simp only [↓reduceIte]; itrivial
-    iintro (⟨%Hv, %logR, %HlF, #HcR, #HriO, #HwO, err, trace, Hrr, Hown0, ⟨%nA, %HnA, #HnAlb, #Hfl⟩,
-      «$res0», «$res1»⟩ | ⟨%rei, %Hv, err, trace, Hrr, Hown0, #HrE, #HrdE, «$res0», «$res1»⟩)
-    · subst Hv
-      obtain ⟨HlR, HFR⟩ := HlF
-      -- (E3s, E3u) the store's range check at the bound `nA ≥ n`
-      ihave #Hau' := HLb' $$ %nA HnAlb
-      iunfold apply.isAuthStoreRangeLbR at Hau'
-      icases Hau' with ⟨%aui, %Haui, #HIRP⟩
-      iunfold apply.permCheck3LbR at HIRP
-      wp_auto
-      range_tailOn
-    · -- the read index's error: return
-      subst Hv
-      wp_auto
-      ihave Hown : iprop(∃ te, traceutil.ownTrace trc te) $$ [Hown0]
-      · iexists false; iexact Hown0
-      wp_apply hLg s w.lg $$ [Hlr] as ⟨-, Hlr⟩
-      · iframe #; iframe Hlr
-      (try wp_auto)
-      wp_apply (hWarn _ _ _ _ null _ iprop(True)) $$ []
-      · isplitr; · iexact Hlgn
-        isplitr; · iexact Hstr
-        isplitr; · itrivial
-        ileft; ipureintro; rfl
-      (try wp_auto)
-      range_defer_c
-      iapply HΦ
-      isplitl [Hsr Hlr Hrr Hard]
-      · iunfold srvRdCall; iframe Hsr Hlr Hcal Hrr Hard
-      iright
-      ihave #HrO := rangeErrOut_read _ E γr c F o Q _ $$ HrdE
-      ihave #HrW := rangeWhyOut_read s E.authMode n tok o _ $$ HrdE
-      iframe HrE HrO HrW
-      ipureintro; exact ⟨rfl, by intro h; cases h⟩
+        · ipureintro; exact HnA
+        rw [Hser]; simp only [Bool.false_eq_true, ↓reduceIte]; iexact Hfl
+    · (try wp_auto)
+      ileft
+      isplitr
+      · ipureintro; rfl
+      iexists log₀
+      isplitr
+      · ipureintro; exact ⟨Hl0, HL0.2⟩
+      iframe Hc0 err trace Hrr Hown0 «$res0» «$res1»
+      isplitr
+      · rw [Hser]; simp only [↓reduceIte]; itrivial
+      isplitr
+      · rw [Hser]; simp only [↓reduceIte]; itrivial
+      iexists n
+      iframe Hpub'
+      isplitr
+      · ipureintro; exact Nat.le_refl _
+      rw [Hser]; simp only [↓reduceIte]; itrivial
+  iintro (⟨%Hv, %logR, %HlF, #HcR, #HriO, #HwO, err, trace, Hrr, Hown0, ⟨%nA, %HnA, #HnAlb, #Hfl⟩,
+    «$res0», «$res1»⟩ | ⟨%rei, %Hv, err, trace, Hrr, Hown0, #HrE, #HrdE, «$res0», «$res1»⟩)
+  · subst Hv
+    obtain ⟨HlR, HFR⟩ := HlF
+    -- (E3s, E3u) the store's range check at the bound `nA ≥ n`
+    ihave #Hau' := HLb' $$ %nA HnAlb
+    iunfold apply.isAuthStoreRangeLbR at Hau'
+    icases Hau' with ⟨%aui, %Haui, #HIRP⟩
+    iunfold apply.permCheck3LbR at HIRP
+    wp_auto
+    range_tailOn
+  · -- the read index's error: return
+    subst Hv
+    wp_auto
+    ihave Hown : iprop(∃ te, traceutil.ownTrace trc te) $$ [Hown0]
+    · iexists false; iexact Hown0
+    wp_apply hLg s w.lg $$ [Hlr] as ⟨-, Hlr⟩
+    · iframe #; iframe Hlr
+    (try wp_auto)
+    wp_apply (hWarn _ _ _ _ null _ iprop(True)) $$ []
+    · isplitr; · iexact Hlgn
+      isplitr; · iexact Hstr
+      isplitr; · itrivial
+      ileft; ipureintro; rfl
+    (try wp_auto)
+    range_defer_c
+    iapply HΦ
+    isplitl [Hsr Hlr Hrr Hard]
+    · iunfold srvRdCall; iframe Hsr Hlr Hcal Hrr Hard
+    iright
+    ihave #HrO := rangeErrOut_read E γr c F o Q _ $$ HrdE
+    ihave #HrW := rangeWhyOut_read s E.authMode n tok o _ $$ HrdE
+    iframe HrE HrO HrW
+    ipureintro; exact ⟨rfl, by intro h; cases h⟩
 
 end proof
 

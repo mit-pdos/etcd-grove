@@ -1,7 +1,7 @@
 /-
 **`start`'s construction premise in the auth mode `on`** (the auth plan's E2z, 2026-10-26;
 `notes/decisions.md`, "E2z of the auth plan"): `isServerBuilt`'s counterpart over the mode-`on`
-rows of `srvBuiltG true` (E2w), what `start`'s mode-`on` proof will take.
+rows of `srvBuiltG` (E2w), what `start`'s mode-`on` proof will take.
 
 - `kvRunOn`: the apply thread's KV ghost state at the applied log `A`, over the mode-`on` model
   (`kvAppliedOn`, E2t), at some auth state the model reaches (the apply thread's tie of that state
@@ -9,10 +9,10 @@ rows of `srvBuiltG true` (E2w), what `start`'s mode-`on` proof will take.
   `kvRun_nil_on`: at the empty log the mode-off `kvRun` gives it (both models start at the start's
   log, `kvRaftOf_nil`, `kvRaftOfOn_nil`).
 - `applyBuiltOn`, `isServerBuiltOn`: `applyBuilt` and `isServerBuilt` with `kvRunOn`,
-  `srvReqBuiltM true`, `srvKVInvsM true` and `srvCM true`; `isServerBuiltM` the mode's
+  `srvReqBuiltM`, `srvKVInvsU` and `srvCM`; `isServerBuiltM` the mode's
   (`isServerBuilt` at `on = false` by definition, `isServerBuiltM_false`).
 - `isServerBuilt_of_gapM`: `NewServer.specM on`'s built part and the residual give
-  `isServerBuiltM on` (`isServerBuilt_of_gap`'s), so `server_new_auth_on`'s post reaches `start`'s
+  `isServerBuiltM` (`isServerBuilt_of_gap`'s), so `server_new_auth_on`'s post reaches `start`'s
   mode-`on` premise.
 
 **Additive.** Nothing mode-off changes.
@@ -65,10 +65,10 @@ def applyBuiltOn (s : Loc) (γ : ApplyNames) (ci : Loc) (b : GoInterface) (E : a
     -- (2026-11-04, the lease-expiry plan's step 2) the lessor's range deleter (`srvApplyKVOn`'s)
     (∃ rd : GoFunc, lease.rdOwn (mvcc.api.mvccLeases E.γ) rd ∗ mvcc.api.mvccDeleter rd E.γ) ∗
     srvAppliedOwn γr ai₀ ∗ appliedLogAt γr ai₀ x₀.log ∗ kvRunOn γr ai₀ c₀ [] x₀ ∗
-    srvRestM true E γr [] ∗ srvApRes s γr [] ∗ srvForceSnapAddr s ↦ f ∗ srvTokRights E (ciEff γ st₀.k))
+    srvRestM E γr [] ∗ srvApRes s γr [] ∗ srvForceSnapAddr s ↦ f ∗ srvTokRights E (ciEff γ st₀.k))
 
 /-- **`start`'s construction premise in the mode `on`** (`isServerBuilt` with the mode-`on` rows:
-`srvReqBuiltM true`, `srvKVInvsM true`, `srvCM true`, `applyBuiltOn`). -/
+`srvReqBuiltM`, `srvKVInvsU`, `srvCM`, `applyBuiltOn`). -/
 def isServerBuiltOn (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (Er : RNEnv GF) (γn : RNNames GF)
     (b : GoInterface) (ai₀ at₀ c₀ : w64) (x₀ : apply.ApplyKV) (N : Nat)
@@ -76,18 +76,18 @@ def isServerBuiltOn (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IPro
     IProp GF :=
   iprop("#Hci" ∷ isServerCI s γ ci γr.raft.raft.cl ∗
     "#Hfb" ∷ (∃ v : SrvFields, srvFieldsBuilt s γ ci γr.raft.raft.cl TM E v) ∗
-    "#Hreqb" ∷ (∃ v : ReqFields, srvReqBuiltM true s E ρ v) ∗
+    "#Hreqb" ∷ (∃ v : ReqFields, srvReqBuiltM s E ρ v) ∗
     "#Hrdb" ∷ (∃ v : ReadFields, srvReadBuilt s E v) ∗
     "#Hrunb" ∷ (∃ v : RunFields, srvRunBuilt s v) ∗
     -- (M2, S4) the compactor's run, once (`start` spends it)
     "Hcrun" ∷ (∃ c : GoInterface, srvCompactorAddr s ↦□ c ∗ compactorRun s E c) ∗
     "#Hsab" ∷ srvApplyAllBuilt s γr ∗
-    "#Hai" ∷ srvAppliedInvM true s E γr ∗
-    "#Hkvi" ∷ srvKVInvsM true s E γr ∗
+    "#Hai" ∷ srvAppliedInvM s E γr ∗
+    "#Hkvi" ∷ srvKVInvsU s E γr ∗
     "#Hti" ∷ inv srvN (∃ t : w64, sync.atomic.ownUint64 (srvTermAddr s) (DFrac.own 1) t) ∗
     "#Hci'" ∷ srvCommittedInv s γr ∗
     "#Hrn" ∷ isRaftNode Er γn (srvRAddr s) ∗
-    "%HEr" ∷ ⌜Er.C = srvCM true ρ E ai₀ c₀ x₀ ∧ Er.γr = γr ∧
+    "%HEr" ∷ ⌜Er.C = srvCM ρ E ai₀ c₀ x₀ ∧ Er.γr = γr ∧
       (uint.Z c₀ ≤ uint.Z ai₀ ∧ γn.pre = [] ∧ ai₀ = W64 0) ∧
       -- (R2d'a A6, DRAFT) a first start: the restart point's backend log `γn.a0` empty; (keepfix (c)
       -- step 1, T2) and its start term `0`
@@ -155,26 +155,18 @@ def isServerBuiltOn (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IPro
 
 /-- **`start`'s construction premise in the auth mode `on`**: `isServerBuilt` at `on = false` (by
 definition: `isServerBuiltM_false`), `isServerBuiltOn` at `on = true`. -/
-def isServerBuiltM (on : Bool) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
+def isServerBuiltM (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (Er : RNEnv GF) (γn : RNNames GF)
     (b : GoInterface) (ai₀ at₀ c₀ : w64) (x₀ : apply.ApplyKV) (N : Nat)
     (LW : IProp GF := rnWalTokL γn (srvRAddr s)) : IProp GF :=
-  match on with
-  | false => isServerBuilt s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N LW
-  | true => isServerBuiltOn s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N LW
+  isServerBuiltOn s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N LW
 
-theorem isServerBuiltM_false (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
-    (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (Er : RNEnv GF) (γn : RNNames GF)
-    (b : GoInterface) (ai₀ at₀ c₀ : w64) (x₀ : apply.ApplyKV) (N : Nat)
-    (LW : IProp GF := rnWalTokL γn (srvRAddr s)) :
-    isServerBuiltM (GF := GF) false s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N LW =
-      isServerBuilt s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N LW := rfl
 
 theorem isServerBuiltM_true (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (Er : RNEnv GF) (γn : RNNames GF)
     (b : GoInterface) (ai₀ at₀ c₀ : w64) (x₀ : apply.ApplyKV) (N : Nat)
     (LW : IProp GF := rnWalTokL γn (srvRAddr s)) :
-    isServerBuiltM (GF := GF) true s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N LW =
+    isServerBuiltM (GF := GF) s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N LW =
       isServerBuiltOn s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N LW := rfl
 
 end defs
@@ -207,7 +199,7 @@ theorem isServerBuilt_of_gapOn (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : Meta
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (Er : RNEnv GF) (γn : RNNames GF)
     (b : GoInterface) (ai₀ at₀ c₀ : w64) (x₀ : apply.ApplyKV) (N : Nat)
     (LW : IProp GF := rnWalTokL γn (srvRAddr s)) :
-    srvBuiltG true s γ ci TM E ρ γr Er γn b ai₀ c₀ x₀ N LW ∗ srvBuildGap s γn γr.cursor ai₀ at₀ ⊢
+    srvBuiltG s γ ci TM E ρ γr Er γn b ai₀ c₀ x₀ N LW ∗ srvBuildGap s γn γr.cursor ai₀ at₀ ⊢
       isServerBuiltOn s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N LW := by
   unfold srvBuiltG srvBuildGap isServerBuiltOn srvUberRowM
   iintro ⟨⟨#Hci, ⟨%v, #Hfb⟩, #Hreqb, ⟨%vr, #Hrdb⟩, #Hrunb, Hcrun, #Hsab, #Hai, #Hkvi, #Hti, #Hci',
@@ -243,7 +235,7 @@ theorem isServerBuilt_of_gapOn (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : Meta
   · ipureintro; exact Hbound
   ihave %Hrw := srvKVInvsM_rows true s E γr $$ Hkvi
   unfold applyBuiltNAM applyBuiltNAOn applyBuiltOn
-  rw [srvRestM_nil true E γr (Hrw rfl).2]
+  rw [srvRestM_nil E γr (Hrw rfl).2]
   icases Happ with ⟨%st₀, %a, %t, %f, Hth, %Hok, Hbe, Hca, Hrt, Hlg, Hbm, Hrdk, Hbo, Hra, Har, Hrdat, Hao, Hal, Hkr,
     Hfs⟩
   iexists st₀, a, t, f
@@ -257,17 +249,14 @@ theorem isServerBuilt_of_gapOn (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : Meta
 
 /-- **`start`'s construction premise in the auth mode `on`, from `NewServer.specM on`'s built
 part** (`isServerBuilt_of_gap` at `on = false`, `isServerBuilt_of_gapOn` at `on = true`). -/
-theorem isServerBuilt_of_gapM (on : Bool) (s : Loc) (γ : ApplyNames) (ci : Loc)
+theorem isServerBuilt_of_gapM (s : Loc) (γ : ApplyNames) (ci : Loc)
     (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (Er : RNEnv GF)
     (γn : RNNames GF) (b : GoInterface) (ai₀ at₀ c₀ : w64) (x₀ : apply.ApplyKV) (N : Nat)
     (LW : IProp GF := rnWalTokL γn (srvRAddr s)) :
-    srvBuiltG on s γ ci TM E ρ γr Er γn b ai₀ c₀ x₀ N LW ∗ srvBuildGap s γn γr.cursor ai₀ at₀ ⊢
-      isServerBuiltM on s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N LW := by
-  cases on
-  · rw [srvBuiltG_false (LW := LW), isServerBuiltM_false (LW := LW)]
-    exact isServerBuilt_of_gap s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N LW
-  · rw [isServerBuiltM_true (LW := LW)]
-    exact isServerBuilt_of_gapOn s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N LW
+    srvBuiltG s γ ci TM E ρ γr Er γn b ai₀ c₀ x₀ N LW ∗ srvBuildGap s γn γr.cursor ai₀ at₀ ⊢
+      isServerBuiltM s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N LW := by
+  rw [isServerBuiltM_true (LW := LW)]
+  exact isServerBuilt_of_gapOn s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N LW
 
 /-- **The server's member id field, a voter** (2026-11-02, the cluster-rows stage): what `Start`
 reads off its construction premise for the monitors' permission (`srvMonitorPermitM_of`). -/

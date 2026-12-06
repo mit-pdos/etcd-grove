@@ -107,7 +107,7 @@ theorem alloc1W (hne : mvcc.api.names_nonempty.law) (id : w64) (ctxs : List (Lis
   ihave #Hnet := netHttpOk_single γn id
     (fun f hf => Hone f (by rw [Hγn.2] at hf; exact hf)) $$ HregN
   imodintro
-  iexists γ, ρ, env₀ γm γs rev (srvApi.kvNx ρ.rd false), Φs, γn
+  iexists γ, ρ, env₀ γm γs rev (srvApi.kvNx ρ.rd), Φs, γn
   iframe Hnet
   isplitr
   · simp only [ReqNames.kv]; rw [kvWlIs_congr hkcg.wlg]; iexact Hpin

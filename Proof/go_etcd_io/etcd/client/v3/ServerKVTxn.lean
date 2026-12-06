@@ -1011,13 +1011,13 @@ theorem kv_txn_commit [HasExt reflectExt] (tp : Loc) (addr : List GoString) (E :
 
 /-- **A real `*kv` meets the recipes' transaction contract** (`isEtcdTxnKVTodo`) at the server's
 model (see the file header). Premises: the registration of etcd's `Txn` at `addr`, the server's
-read side (`isServerRead`), that `errors.As` can take `*rpctypes.EtcdError` (`hAs`), and that the
+read side (`isServerReadM`), that `errors.As` can take `*rpctypes.EtcdError` (`hAs`), and that the
 client's errors are client errors as `errors.Is` sees them (`clientErrsIs`). -/
-theorem isEtcdTxnKVTodo_of_kv [HasExt reflectExt] (api : Loc) (addr : List GoString) (s : Loc) (E : apply.AEnv GF)
+theorem isEtcdTxnKVTodo_of_kv [HasExt reflectExt] (api : Loc) (addr : List GoString) (s : Loc) (E : apply.AEnv GF) (au : Bool)
     (γr : ReadNames) (cid mid : w64) (pfx : GoString)
     (hAs : errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty)
     (hrb : receiptBound GF ≤ 2 ^ 62) :
-    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ isServerRead s E γr ∗
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ isServerReadM au s E γr ∗
         kvObjAt api addr ∗ kvRegs (srvsAt addr E γr cid mid) ∗
         clientErrsIs ∗ kvAnyAu E γr ∗ kvLeasedCommitTodo E γr γr cid mid addr ⊢
       isEtcdTxnKVTodo (EM := v3rpc.etcdModelOfServer E γr false) (kvIfaceOf api) pfx := by
@@ -1035,7 +1035,7 @@ theorem isEtcdTxnKVTodo_of_kv [HasExt reflectExt] (api : Loc) (addr : List GoStr
   -- the commit at a floor, for both `Commit` triples
   have hcommit : ∀ (b : TxnBuild) (lo : w64), b.model.Under pfx → b.model.exactGets →
       txnSizeOk b.model →
-      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ isServerRead s E γr ∗
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ isServerReadM au s E γr ∗
         kvRegs (srvsAt addr E γr cid mid) ∗
         kvAnyAu E γr ∗ kvLeasedCommitTodo E γr γr cid mid addr ⊢
       {{ levelTok 0 ∗ txnB tp addr cd b ∗ etcdReached (EM := v3rpc.etcdModelOfServer E γr false) lo }}
@@ -1062,10 +1062,10 @@ theorem isEtcdTxnKVTodo_of_kv [HasExt reflectExt] (api : Loc) (addr : List GoStr
       iframe Hlt Hobj Hlo
     -- the floor (unit W-M3): a certified log longer than `lo`, the update's result at the state
     -- the transaction linearized at
-    ihave #Hinvs := srvKVInvs_of_read s E γr $$ Hsrd
+    ihave #Hinvs := srvKVInvs_of_readM au s E γr $$ Hsrd
     ihave %HNx := srvKVInvs_nx E γr $$ Hinvs
     imod (nx_of_reached E γr lo) $$ [$Hinvs $Hlo] with ⟨%lf, Hcl, %Hll⟩
-    ihave ⟨%F, #HF, -⟩ := floor0_of_read s E γr $$ Hsrd
+    ihave ⟨%F, #HF, -⟩ := floor0_of_readM au s E γr $$ Hsrd
     iapply (kv_txn_commit tp addr E γr cid mid todoCtxVal cd b F lf hp hx hk hsz) $$ [Hlt Hobj Hcl]
     · iframe
       iframe #
@@ -1161,7 +1161,7 @@ theorem isEtcdTxnKVTodo_of_kv [HasExt reflectExt] (api : Loc) (addr : List GoStr
         ihave ⟨-, #Ht⟩ := Hlc $$ %tp %todoCtxVal %cd %b %(⟨hp, hx, hk1, hk2⟩)
         iapply Ht $$ [Hlt Hobj] HΦ'
         iframe Hlt Hobj
-      ihave ⟨%F, #HF, -⟩ := floor0_of_read s E γr $$ Hsrd
+      ihave ⟨%F, #HF, -⟩ := floor0_of_readM au s E γr $$ Hsrd
       ihave Hcl : iprop(nxOrNil E ([] : mvcc.Log)) $$ []
       · iunfold nxOrNil; ileft; ipureintro; rfl
       iapply (kv_txn_commit tp addr E γr cid mid todoCtxVal cd b F [] hp hx hk hsz) $$ [Hlt Hobj Hcl]

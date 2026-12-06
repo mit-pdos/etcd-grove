@@ -5,7 +5,7 @@ E3zb, 2026-10-28). Lean-first (no Rocq counterpart).
 The steps (`etcdstart.StartServer`'s, `etcdstart.newServer`'s and `etcdstart.wp_Start_built`'s, with auth on):
 the peer URL slice and the cluster's map `{authkv ↦ peer}` (read-only from here on, D19r (F)); the
 configuration's client URLs and feature gate; `NewServer` with auth on (`NewServer.specM true`: the
-simple provider, the TTL `300`), whose post gives the mode `.on γa` and the built part with auth on (`isServerBuilt_of_gapM true`); on success
+simple provider, the TTL `300`), whose post gives the mode `.on γa` and the built part with auth on (`isServerBuilt_of_gapM`); on success
 `s.Start()` at the auth slot's `on γa` (`Start.spec`). An error of `NewServer` returns it, with the thread token.
 -/
 module
@@ -156,7 +156,7 @@ theorem startServer.wp_proof
   -- what `Start` takes: the built part with auth on (at the boot state `x₀` and the read loop's
   -- environment `Er`, named once), the monitors off
   obtain ⟨x₀, hx₀⟩ : ∃ x, x = bootKVOf true := ⟨_, rfl⟩
-  obtain ⟨Er, hEr⟩ : ∃ Er, Er = srvErM true ρ E₀ (W64 0) (W64 0) x₀ id (srvTrKey γn γk) (srvTrStopK γk) := ⟨_, rfl⟩
+  obtain ⟨Er, hEr⟩ : ∃ Er, Er = srvErM ρ E₀ (W64 0) (W64 0) x₀ id (srvTrKey γn γk) (srvTrStopK γk) := ⟨_, rfl⟩
   ihave Hsb : isServerBuiltOn srv γA ci TM E ρ ρ.rd Er γrn b (W64 0) (W64 0) (W64 0) x₀ N
       $$ [Hbuilt Hgap]
   · subst hEr hx₀
@@ -177,7 +177,7 @@ theorem startServer.wp_proof
   iunfold srvServeBuilt at Hserve
   icases Hserve with ⟨#Hsf, Hbemu, Hlg1, Hlg2⟩
   -- `s.Start()` at the auth slot's `on γa`: the built part as the slot's row
-  have hB := isServerBuiltM_C (GF := GF) (.on γa) srv γA ci TM E ρ ρ.rd Er γrn b (W64 0) (W64 0)
+  have hB := isServerBuiltM_C (GF := GF) γa srv γA ci TM E ρ ρ.rd Er γrn b (W64 0) (W64 0)
     (W64 0) x₀ N (hC := hγa)
   dsimp only [AuthC.isOn] at hB
   rw [isServerBuiltM_true] at hB

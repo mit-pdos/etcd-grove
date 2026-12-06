@@ -136,8 +136,8 @@ def applyResR (K : AuthC) (C : ApplyCtx GF) (rp : RestartPt) (A : List EntryMode
     srvSnapState C.s C.ep C.ms C.γs ai (W64 0) ∗ applyThread B.γ st ∗ applyBackend B.γ C.ci B.b ∗ ciApplying C.ci a t ∗
     srvLgReader C.s ∗ srvBemuReaderAt C.s C.E.γbe C.E.γlv ∗ srvWgReader C.s ∗ mvcc.api.mvccReaders B.E.γ 1 ∗
     srvApplyKVC K C.s B.E C.γw x sa ∗
-    srvAppliedOwn C.γr g ∗ appliedLogAt C.γr g x.log ∗ kvRunM K.isOn C.γr C.ai₀ C.c₀ (ghostOf rp A) x sa ∗
-    srvRestRM K.isOn B.E C.γr rp A ∗ srvApRes C.s C.γr (ghostOf rp A) ∗ srvRLogLb C.ρ.raft rp.A₀ ∗
+    srvAppliedOwn C.γr g ∗ appliedLogAt C.γr g x.log ∗ kvRunM C.γr C.ai₀ C.c₀ (ghostOf rp A) x sa ∗
+    srvRestRM B.E C.γr rp A ∗ srvApRes C.s C.γr (ghostOf rp A) ∗ srvRLogLb C.ρ.raft rp.A₀ ∗
     (∃ kv : GoInterface, srvKVAddr C.s ↦□ kv ∗ □ mvcc.api.isMvcc kv B.E.γ ∗ ⌜kv = B.E.kv⌝) ∗
     rnWalTokA C.rn (srvRAddr C.s) (1 : Qp).half ∗
     -- (auth-lease S4, 2026-11-16, L1 option 1) in the cluster's no-snapshot mode the applied index
@@ -178,7 +178,7 @@ theorem run_job_body (hAA : EtcdServer.applyAll.specBatch (GF := GF) (hG := hG))
     (K : AuthC) (hM : C.E.authMode = K.mode) (hRB : receiptBound GF ≤ 2 ^ 48)
     (apL : Loc) (es : GoSlice) (ceL : List Loc) (rac nc : GoChan) (γs : schedule.SchedNames)
     (dv : Option NodeH) (γnc : NotifyNames)
-    (hidx : srvIdxOk C.ai₀ (A ++ ce)) (hok : logShapeM K.isOn C.ρ.kv.lm (A ++ ce))
+    (hidx : srvIdxOk C.ai₀ (A ++ ce)) (hok : logShapeM C.ρ.kv.lm (A ++ ce))
     (hpk : logPutsOk (A ++ ce))
     (hw : C.γw = C.ρ.wait)
     -- (D43 M3, 2026-10-25) the driver's view, `applyAll`'s (`dvOk`): without one, no conf entry;
@@ -247,7 +247,7 @@ theorem run_job_body (hAA : EtcdServer.applyAll.specBatch (GF := GF) (hG := hG))
       (uint.Z (ciEff B.γ st.k) < uint.Z m.index ↔ uint.Z C.c₀ < uint.Z m.index) :=
     fun m hm h => ciJ_iff _ _ _ HJ m (by have := habove m hm; omega)
   ihave %Hlgt := isServerC_lm K C.s B.γ C.ci B.TM B.E C.ρ C.γr $$ Hsrv
-  have hok' : logShapeM K.isOn B.E.lm (unapplied ai ce) := by
+  have hok' : logShapeM B.E.lm (unapplied ai ce) := by
     rw [hun]
     cases hK : K.isOn
     · rw [hK, logShapeM_false] at hok
@@ -277,7 +277,7 @@ theorem run_job_body (hAA : EtcdServer.applyAll.specBatch (GF := GF) (hG := hG))
     iapply Hbw
     ipureintro; exact List.mem_append_right A hm
   have Hρr := Hlgt.1
-  ihave Hkr : iprop(kvAppliedM K.isOn C.γr.raft C.γr.kv (ghostOf rp A) x sa ∗
+  ihave Hkr : iprop(kvAppliedM C.γr.raft C.γr.kv (ghostOf rp A) x sa ∗
       ⌜C.γr.kv.c0 = C.c₀ ∧ C.γr.raft.ai0 = C.ai₀⌝) $$ [Hkr]
   · rw [← kvRunM_split]; iexact Hkr
   icases Hkr with ⟨Hka, %Hkc⟩
@@ -391,15 +391,15 @@ theorem run_job_body (hAA : EtcdServer.applyAll.specBatch (GF := GF) (hG := hG))
   isplitr [Hrh]
   rotate_left
   · iExactEq Hrh; cases dv <;> rfl
-  ihave Hkr : iprop(kvRunM K.isOn C.γr C.ai₀ C.c₀ (ghostOf rp (A ++ ce)) x' sa') $$ [Hka]
+  ihave Hkr : iprop(kvRunM C.γr C.ai₀ C.c₀ (ghostOf rp (A ++ ce)) x' sa') $$ [Hka]
   · rw [kvRunM_split]
     isplitl [Hka]
-    · iapply (show kvAppliedM (GF := GF) K.isOn C.γr.raft C.γr.kv
+    · iapply (show kvAppliedM (GF := GF) C.γr.raft C.γr.kv
           (ghostOf rp (A ++ unapplied ai ce)) x' sa' ⊢
-        kvAppliedM K.isOn C.γr.raft C.γr.kv (ghostOf rp (A ++ ce)) x' sa' from by rw [hun]) $$ Hka
+        kvAppliedM C.γr.raft C.γr.kv (ghostOf rp (A ++ ce)) x' sa' from by rw [hun]) $$ Hka
     ipureintro; exact Hkc
-  ihave HRS : iprop(srvRestRM K.isOn E' C.γr rp (A ++ ce)) $$ [HRS]
-  · iapply (show srvRestRM (GF := GF) K.isOn E' C.γr rp (A ++ unapplied ai ce) ⊢ srvRestRM K.isOn E' C.γr rp (A ++ ce)
+  ihave HRS : iprop(srvRestRM E' C.γr rp (A ++ ce)) $$ [HRS]
+  · iapply (show srvRestRM (GF := GF) E' C.γr rp (A ++ unapplied ai ce) ⊢ srvRestRM E' C.γr rp (A ++ ce)
       from by rw [hun]) $$ HRS
   ihave HAR : iprop(srvApRes C.s C.γr (ghostOf rp (A ++ ce))) $$ [HAR]
   · iapply (show srvApRes (GF := GF) C.s C.γr (ghostOf rp (A ++ unapplied ai ce)) ⊢
@@ -508,20 +508,20 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 /-- **The rest buckets at an image of the ghost log**: inside the window (Go's log a prefix
 of the backend's) the replay's image of `A₀`, past it the model of Go's log; either way its members
 have the model's ids and (B6′, 2026-12-04) peer URLs. -/
-theorem srvRestR_img (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (rp : RestartPt) (A : List EntryModel)
+theorem srvRestR_img (E : apply.AEnv GF) (γr : ReadNames) (rp : RestartPt) (A : List EntryModel)
     (h : A <+: rp.A₀ ∨ rp.A₀ <+: A) :
     ∃ r0 : apply.RestM, (∀ k, (r0.mem !! k).map apply.MemberM.peerURLs =
         ((restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ ghostOf rp A)).mem !! k).map
           apply.MemberM.peerURLs) ∧
-      srvRestRM on E γr rp A = srvRestRpM on E γr (ghostOf rp A) r0 := by
+      srvRestRM E γr rp A = srvRestRpM E γr (ghostOf rp A) r0 := by
   by_cases hl : A.length < rp.A₀.length
   · have hp : A <+: rp.A₀ := h.resolve_right (fun h' => by have := h'.length_le; omega)
     refine ⟨restReplay γr rp A, ?_, ?_⟩
     · intro k; rw [ghostOf_in rp A hp]; exact restReplay_memPeers γr rp A k
-    · rw [srvRestRM_in on E γr rp A hl, ghostOf_in rp A hp]
+    · rw [srvRestRM_in E γr rp A hl, ghostOf_in rp A hp]
   · have hp : rp.A₀.length ≤ A.length := by omega
     refine ⟨restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ ghostOf rp A), fun _ => rfl, ?_⟩
-    rw [srvRestRM_past on E γr rp A hp, ghostOf_past rp A hp, srvRestRpM_model]
+    rw [srvRestRM_past E γr rp A hp, ghostOf_past rp A hp, srvRestRpM_model]
 
 /-- **The start chain's auth layer is the component's** (`kvInv_ch0_off`/`kvInvOn_ch0` over the
 server's view). -/
@@ -536,15 +536,15 @@ theorem isServerC_ch0 (K : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : M
   icases Hatm with ⟨-, -, #Hki⟩
   cases K with
   | off =>
-    ihave #Hki := (show srvKVInvsM (GF := GF) AuthC.off.isOn s E γr ⊢ srvKVInvs E γr from .rfl) $$ Hki
-    iunfold srvKVInvs at Hki
+    ihave #Hki := (show srvKVInvsU (GF := GF) s E γr ⊢ srvKVInvsOff E γr from .rfl) $$ Hki
+    iunfold srvKVInvsOff at Hki
     icases Hki with ⟨#Hkv, -⟩
     imod (kvInv_ch0_off γr.raft γr.kv) $$ Hkv with %h
     imodintro; ipureintro; exact h
   | on γa =>
-    ihave #Hki := (show srvKVInvsM (GF := GF) (AuthC.on γa).isOn s E γr ⊢ srvKVInvsOn E γr
+    ihave #Hki := (show srvKVInvsU (GF := GF) s E γr ⊢ srvKVInvs E γr
       from srvKVInvsM_true s E γr) $$ Hki
-    iunfold srvKVInvsOn at Hki
+    iunfold srvKVInvs at Hki
     icases Hki with ⟨#Hkv, -⟩
     imod (kvInvOn_ch0 γr.raft γr.kv) $$ Hkv with %h
     imodintro; ipureintro; exact h
@@ -610,7 +610,7 @@ theorem run_job_snapC (hAA : EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG)
   ihave Hwal : rnWalTokA γn (srvRAddr C.s) (1 : Qp).half $$ [Hwal]
   · rw [← hrn]; iexact Hwal
   obtain ⟨Hloop, Hai0, HJ, Hci, Hlt, Hg0, Hb, Hty, HA0b⟩ := Hpure
-  ihave Hkr : iprop(kvAppliedM K.isOn C.γr.raft C.γr.kv (ghostOf rp A) x sa ∗
+  ihave Hkr : iprop(kvAppliedM C.γr.raft C.γr.kv (ghostOf rp A) x sa ∗
       ⌜C.γr.kv.c0 = C.c₀ ∧ C.γr.raft.ai0 = C.ai₀⌝) $$ [Hkr]
   · rw [← kvRunM_split]; iexact Hkr
   icases Hkr with ⟨Hka, %Hkc⟩
@@ -648,8 +648,8 @@ theorem run_job_snapC (hAA : EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG)
   -- (R2d'a task 4) the rest buckets at an image of the ghost log with the model's ids
   ihave %HpA := srvRLogLb_prefix C.γr.raft A rp.A₀ $$ [HlbA HlbA0]
   · rw [← hρ]; iframe HlbA HlbA0
-  obtain ⟨r0, hids, hRS⟩ := srvRestR_img K.isOn B.E C.γr rp A HpA
-  ihave HRS : srvRestRpM K.isOn B.E C.γr (ghostOf rp A) r0 $$ [HRS]
+  obtain ⟨r0, hids, hRS⟩ := srvRestR_img B.E C.γr rp A HpA
+  ihave HRS : srvRestRpM B.E C.γr (ghostOf rp A) r0 $$ [HRS]
   · rw [← hRS]; iexact HRS
   ihave #Hsa' := Hsa
   iunfold isServerApplyAll at Hsa'
@@ -677,9 +677,9 @@ theorem run_job_snapC (hAA : EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG)
       snapshotCert C.γr.raft.raft.cl srvClusterN (snapTrip sv sv.Metadata'.ConfState'.lists) ∗
       nodeSnapLocal C.γr.raft.raft.cl γn.id sv.Metadata'.Index')) $$ []
   · rw [← hγn]; iexact Hcl
-  ihave #HsrvM : isServerM K.isOn C.s B.γ C.ci B.TM B.E C.ρ C.γr $$ []
+  ihave #HsrvM : isServerM C.s B.γ C.ci B.TM B.E C.ρ C.γr $$ []
   · iapply (isServerM_C K C.s B.γ C.ci B.TM B.E C.ρ C.γr).2 $$ Hsrv
-  ihave HKV : srvApplyKVM K.isOn C.s B.E C.ρ.wait x sa $$ [HKV]
+  ihave HKV : srvApplyKVM C.s B.E C.ρ.wait x sa $$ [HKV]
   · rw [← hγw]; iapply (srvApplyKVM_C K C.s B.E C.γw x sa).2 $$ HKV
   ihave HbootRaw : (∃ p : Loc, epReplayConfAddr C.ep ↦ p : IProp GF) $$ [HbootField]
   · iunfold epReplayCfg at HbootField
@@ -749,13 +749,13 @@ theorem run_job_snapC (hAA : EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG)
   · iapply (isServerM_C K C.s γ' C.ci TM' E' C.ρ C.γr).1; rw [← hon]; iexact Hsrv''
   ihave HKV : srvApplyKVC K C.s E' C.γw x' (kvAuth C.γr.kv A'') $$ [HKV]
   · iapply (srvApplyKVM_C K C.s E' C.γw x' _).1; rw [hγw, ← hon]; iexact HKV
-  ihave Hkr : kvRunM K.isOn C.γr C.ai₀ C.c₀ (ghostOf rp A'') x' (kvAuth C.γr.kv A'')
+  ihave Hkr : kvRunM C.γr C.ai₀ C.c₀ (ghostOf rp A'') x' (kvAuth C.γr.kv A'')
     $$ [Hka]
   · rw [kvRunM_split, hgA, ← hon]
     iframe Hka
     ipureintro; exact Hkc
-  ihave HRS : srvRestRM K.isOn E' C.γr rp A'' $$ [HRS]
-  · rw [srvRestRM_past K.isOn E' C.γr rp A'' hpast]; iexact HRS
+  ihave HRS : srvRestRM E' C.γr rp A'' $$ [HRS]
+  · rw [srvRestRM_past E' C.γr rp A'' hpast]; iexact HRS
   ihave HAR : srvApRes C.s C.γr (ghostOf rp A'') $$ [HAR]
   · rw [hgA]; iexact HAR
   ihave #Hcv'' : epCsAt C.ρ.raft (ghostOf rp A'') cs' $$ []
@@ -805,17 +805,17 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- **The rest buckets at the restart's start**: `srvRest` at the backend's log is `srvRestR` at
 Go's handed log `P` (`rp = ⟨|P|, A₀⟩`; inside the window, the replay arm at the model's image). -/
-theorem srvRestR_start (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (P A₀ : List EntryModel)
-    (hP : P <+: A₀) : srvRestM (GF := GF) on E γr A₀ = srvRestRM on E γr ⟨P.length, A₀⟩ P := by
+theorem srvRestR_start (E : apply.AEnv GF) (γr : ReadNames) (P A₀ : List EntryModel)
+    (hP : P <+: A₀) : srvRestM (GF := GF) E γr A₀ = srvRestRM E γr ⟨P.length, A₀⟩ P := by
   by_cases h : P.length < A₀.length
-  · rw [srvRestRM_in _ _ _ _ _ h]
+  · rw [srvRestRM_in _ _ _ _ h]
     unfold restReplay
     simp only [List.drop_length, List.foldl_nil]
     rw [srvRestRpM_model]
   · have hl := hP.length_le
     have he : P = A₀ := hP.eq_of_length (by omega)
     subst he
-    rw [srvRestRM_past _ _ _ _ _ (Nat.le_refl _)]
+    rw [srvRestRM_past _ _ _ _ (Nat.le_refl _)]
 
 /-- (restart S4) **Go's start index `|P|`**, the storage snapshot's, is `ai₀ + |P|` at `ai₀ = 0`: room
 past the backend's log `A₀` (row 6) and `P <+: A₀`. -/
@@ -858,7 +858,7 @@ theorem applyResR_start (K : AuthC) (C : ApplyCtx GF) (TM : MetaCI → IProp GF)
   iunfold applyResR
   iexists ⟨C.γ, TM, C.E, C.b⟩, st₀, ai, at', a, t, cs, C.x₀, sa₀, g₀
   simp only [hgh]
-  rw [← srvRestR_start K.isOn _ _ P A₀ hP]
+  rw [← srvRestR_start _ _ P A₀ hP]
   isplitr
   · ipureintro; exact beSucc_refl C.γ C.E
   ihave Hcs : epConfState C.ep cs $$ [Hcsa]
@@ -1274,11 +1274,11 @@ theorem EtcdServer.run.wp_proofG
   · iunfold srvRestartAtR at Hstart
     icases Hstart with ⟨%st₀, %a₀, %t₀, %f₀, %g₀, %sa₀, Hst, %Hst0, Hbe, Happ, Hrt₀, Hlr', Hbr, Hwr, Hrdk,
       HKV, Hao, Hal, Hkr, HRS, HAR, Hfs, HtokR, Hso, #Hsup⟩
-    ihave Hkr : iprop(kvAppliedM C.isOn γr.raft γr.kv A₀ x₀ sa₀ ∗
+    ihave Hkr : iprop(kvAppliedM γr.raft γr.kv A₀ x₀ sa₀ ∗
         ⌜γr.kv.c0 = c₀ ∧ γr.raft.ai0 = ai₀⌝) $$ [Hkr]
     · rw [← kvRunM_split]; iexact Hkr
     icases Hkr with ⟨Hka0, %Hkc0⟩
-    ihave Hkr : kvRunM C.isOn γr ai₀ c₀ A₀ x₀ sa₀ $$ [Hka0]
+    ihave Hkr : kvRunM γr ai₀ c₀ A₀ x₀ sa₀ $$ [Hka0]
     · rw [kvRunM_split]; iframe Hka0; ipureintro; exact Hkc0
     icases kvRunM_lbR _ _ _ _ _ _ _ $$ Hkr with ⟨#HlbA0, Hkr⟩
     isplitl [Hst Hbe Happ Hrt₀ Hlr' Hbr Hwr Hrdk HKV Hao Hal Hkr HRS HAR Hfs HtokR Hso]
@@ -1397,7 +1397,7 @@ theorem EtcdServer.run.wp_proofG
           have := ghostOf_length ⟨P.length, A₀⟩ A
           simp only at this
           omega
-      ihave #HC' : iprop(srvCM C.isOn ρ E ai₀ c₀ x₀ A') $$ []
+      ihave #HC' : iprop(srvCM ρ E ai₀ c₀ x₀ A') $$ []
       · rw [← HEC]; iexact HC
       (try wp_auto)
       wp_func_lits
@@ -1488,7 +1488,7 @@ theorem EtcdServer.run.wp_proofG
       refine ⟨hc, ?_, by rw [← hpre]; exact hp0, ?_⟩
       · rw [hnd0, Hmd, HEγr]
       · rw [hρ, HEγr, Hkc0.2]; exact ha0
-    ihave #HC' : iprop(srvCM C.isOn ρ E ai₀ c₀ x₀ (A ++ ce)) $$ []
+    ihave #HC' : iprop(srvCM ρ E ai₀ c₀ x₀ (A ++ ce)) $$ []
     · rw [← HEC]; iexact HC
     (try wp_auto)
     wp_func_lits

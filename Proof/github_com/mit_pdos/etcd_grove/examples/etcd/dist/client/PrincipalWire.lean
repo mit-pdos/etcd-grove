@@ -124,7 +124,7 @@ def watchFloorsDG [NetProtoGS] (eps : List GoString) (Γ : DistView) (γR : Serv
 /-- **The principals' environment at the global ghost state** (`akDistEnv`'s body; `akDistEnv_eq_G`). -/
 def akDistEnvG [NetProtoGS] (addrs : List GoString) (Γ : DistView) (γR : ServerRaftNames) : IProp GF :=
   iprop(∃ (γz : GName) (hs : List auth.AuthState) (Lset : List EntryModel) (r : Nat),
-    kvInvOn γR Γ.kv ∗ akHistInvG Γ.kv ∗ authHistFrozenG Γ.kv γz hs ∗
+    kvInv γR Γ.kv ∗ akHistInvG Γ.kv ∗ authHistFrozenG Γ.kv γz hs ∗
     srvReqLogLb γR Lset ∗ watchFloorsDG addrs Γ γR Lset ∗
     ⌜admStates Γ.kv Lset = hs ∧ kvAuth Γ.kv Lset = etcd_auth.setupSt r ∧
       γR.raft.log = Γ.kv.rlog⌝)

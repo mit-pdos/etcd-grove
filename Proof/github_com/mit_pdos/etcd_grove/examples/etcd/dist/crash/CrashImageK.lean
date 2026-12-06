@@ -240,7 +240,7 @@ def srvKeepRest (γ : SrvRaft) (id : w64) (dd : GoString) (Sr : RaftState) (kr :
   iprop(∃ (γd' : GName) (i : w64) (A : List EntryModel) (m : Membership),
     ⌜γ.snapLoc id = some γd' ∧ ∀ b, srvKeyAt kr (.restart false b) B.ρo B.γm B.Dn⌝ ∗
     raftState γ.cl id Sr ∗ (∃ x, nodeCrashTok γ.cl id x) ∗
-    snapDirKeep (config.snapDirOf dd) γd' (srvImageM γ.authOn γ) (fun j => monoNatLbOwn B.γm (uint.nat j + 1)) ∗
+    snapDirKeep (config.snapDirOf dd) γd' (srvImageM γ) (fun j => monoNatLbOwn B.γm (uint.nat j + 1)) ∗
     ⌜B.ρo.rd.raft.raft = γ ∧ uint.Z i = uint.Z B.ρo.rd.raft.ai0 + A.length ∧
       imageRestAt B.ρo.rd.kv γ.boot i (B.ρo.rd.raft.pre ++ A) B.Dn⌝ ∗
     srvRLogLb B.ρo.rd.raft A ∗ confAt γ.cl (uint.nat i) m ∗ wal.crashImageR γ.cl Sr B.σ ∗

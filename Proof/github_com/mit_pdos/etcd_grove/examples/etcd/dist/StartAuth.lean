@@ -7,7 +7,7 @@ one workload is `auth` (`class_auth`: auth on, one node list of the four princip
 - the cluster (`clusterStartDC` at `lmOf d` and `cretOf d`), whose auth-on arm gives the KV names' raft log tie
   (`c.γk.rlog = c.γ.log`), the client's `etcdKV` at the boot state and the auth history view at `[srvAuthSt0]`;
 - at the view `Γ := c.view true` and the raft names `γR := ⟨c.γ, [], W64 0⟩`: the members' `membersAt` and
-  `leaseMember`s (`leaseMembers_of` at `on = true`), the KV invariant `kvInvOn` (`kvInvOn_of_clusterFacts`), the empty
+  `leaseMember`s (`leaseMembers_of` at `on = true`), the KV invariant `kvInv` (`kvInvOn_of_clusterFacts`), the empty
   log's lower bound, the boot state with every change empty (`bootStOn_changes`);
 - the principals (as `watch_start` the writers): the remote library's slot map with one call per principal machine
   (`mapCtx_alloc`), every principal machine's address set to the principal service `principalSvcG Γ γR eps`
@@ -89,9 +89,9 @@ variable {GF : BundledGFunctors} [Gg : GooseGlobalGS .hasLC GF] [π : NetProtoGS
 
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
-/-- **The cluster's facts give its KV invariant** with auth on (`kvInvM true` is `kvInvOn`): `authShare`'s. -/
+/-- **The cluster's facts give its KV invariant** with auth on (`kvInv` is `kvInv`): `authShare`'s. -/
 theorem kvInvOn_of_clusterFacts (c : ClusterNames) :
-    clusterFactsOf (G := Gg) c true ⊢ kvInvOn (GF := GF) ⟨c.γ, [], W64 0⟩ c.γk := by
+    clusterFactsOf (G := Gg) c true ⊢ kvInv (GF := GF) ⟨c.γ, [], W64 0⟩ c.γk := by
   unfold clusterFactsOf etcdstart.clusterFacts
   rw [kvInvM_true]
   iintro ⟨-, -, -, -, -, H, -⟩

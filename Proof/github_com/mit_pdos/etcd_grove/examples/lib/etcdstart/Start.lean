@@ -165,7 +165,7 @@ theorem wp_Start_builtL (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG))
 
 /-- **`memberBuiltL` with auth on, at the auth names `γa`** (#50 F7 S2 step 4): `memberBuiltL`'s body with
 `E.authMode = .on γa` for `E.authOn = false`, the built part in the mode of the auth slot `AuthC.on γa`
-(`isServerBuiltM (AuthC.on γa).isOn`, at the boot state `bootKVOf (AuthC.on γa).isOn`: the auth-on mode, as
+(`isServerBuiltM`, at the boot state `bootKVOf (AuthC.on γa).isOn`: the auth-on mode, as
 `isServerBuiltM_C` takes it), and what `memberUpOnL` takes besides: the TLS fallback off and the auth store's
 `Authenticate` side. `Start` turns it into `memberUpOnL` (`wp_Start_builtOnL`). -/
 def memberBuiltOnL (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF)
@@ -177,8 +177,8 @@ def memberBuiltOnL (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (
       cfg.WatchProgressNotifyInterval' = 0 ∧ mvcc.api.mvccLeases E.γ = γl⌝ ∗
     srvServeStock s E ∗
     srvWatchBuilt s E ∗
-    isServerBuiltM (AuthC.on γa).isOn s γA ci TM E ρ ρ.rd
-      (srvErM (AuthC.on γa).isOn ρ E₀ (W64 0) (W64 0) (bootKVOf (AuthC.on γa).isOn) id (srvTrKey γn γk)
+    isServerBuiltM s γA ci TM E ρ ρ.rd
+      (srvErM ρ E₀ (W64 0) (W64 0) (bootKVOf (AuthC.on γa).isOn) id (srvTrKey γn γk)
         (srvTrStopK γk))
       γrn b (W64 0) (W64 0) (W64 0) (bootKVOf (AuthC.on γa).isOn) N ∗
     srvServeBuilt s E cfg ∗ srvSVRes s E ∗ srvMonitorsOff s ∗ srvMonitorRes s ∗
@@ -227,27 +227,27 @@ theorem wp_Start_builtOnL (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG
   iunfold srvServeBuilt at Hserve
   icases Hserve with ⟨#Hsf, Hbemu, Hlg1, Hlg2⟩
   -- `Start.spec` at the slot's `on γa`: the built part as the slot's row
-  have hB := isServerBuiltM_C (GF := GF) (.on γa) s γA ci TM E ρ ρ.rd
-    (srvErM (AuthC.on γa).isOn ρ E₀ (W64 0) (W64 0) (bootKVOf (AuthC.on γa).isOn) id (srvTrKey γn γk)
+  have hB := isServerBuiltM_C (GF := GF) γa s γA ci TM E ρ ρ.rd
+    (srvErM ρ E₀ (W64 0) (W64 0) (bootKVOf (AuthC.on γa).isOn) id (srvTrKey γn γk)
       (srvTrStopK γk)) γrn b (W64 0) (W64 0) (W64 0) (bootKVOf (AuthC.on γa).isOn) N (hC := hγa)
   ihave Hsb := hB $$ [Hsb Hkeep]
   · iframe Hsb
     iapply (srvStop.slot_intro (γk := γk)
-      (Er := srvErM (AuthC.on γa).isOn ρ E₀ (W64 0) (W64 0) (bootKVOf (AuthC.on γa).isOn) id (srvTrKey γn γk)
+      (Er := srvErM ρ E₀ (W64 0) (W64 0) (bootKVOf (AuthC.on γa).isOn) id (srvTrKey γn γk)
         (srvTrStopK γk))
       (h := by rfl)) $$ Hkeep
   have h' := wp_Start false s γA ci TM (.on γa) E ρ ρ.rd
-    (srvErM (AuthC.on γa).isOn ρ E₀ (W64 0) (W64 0) (bootKVOf (AuthC.on γa).isOn) id (srvTrKey γn γk)
+    (srvErM ρ E₀ (W64 0) (W64 0) (bootKVOf (AuthC.on γa).isOn) id (srvTrKey γn γk)
       (srvTrStopK γk)) γrn b (W64 0) (W64 0) (W64 0) (bootKVOf (AuthC.on γa).isOn) N
   simp only [srvStopReqK, rnWalTokLM, cond_false] at h'
   -- the server's member id is the member's (`srvNetMember`'s)
   icases isServerBuiltC_mid (.on γa) s γA ci TM E ρ ρ.rd
-    (srvErM (AuthC.on γa).isOn ρ E₀ (W64 0) (W64 0) (bootKVOf (AuthC.on γa).isOn) id (srvTrKey γn γk)
+    (srvErM ρ E₀ (W64 0) (W64 0) (bootKVOf (AuthC.on γa).isOn) id (srvTrKey γn γk)
       (srvTrStopK γk)) γrn b (W64 0) (W64 0) (W64 0) (bootKVOf (AuthC.on γa).isOn) N $$ Hsb
     with ⟨Hsb, #HmidS, -⟩
   -- (#85 h36) the server's `ClusterVersion()` contract, kept for the peer `/version` route
   icases isServerBuiltC_cv (.on γa) s γA ci TM E ρ ρ.rd
-    (srvErM (AuthC.on γa).isOn ρ E₀ (W64 0) (W64 0) (bootKVOf (AuthC.on γa).isOn) id (srvTrKey γn γk)
+    (srvErM ρ E₀ (W64 0) (W64 0) (bootKVOf (AuthC.on γa).isOn) id (srvTrKey γn γk)
       (srvTrStopK γk)) γrn b (W64 0) (W64 0) (W64 0) (bootKVOf (AuthC.on γa).isOn) N $$ Hsb
     with ⟨Hsb, #Hcvo⟩
   ihave #Hnm' := Hnm

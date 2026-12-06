@@ -548,12 +548,12 @@ theorem leaseEnts_served (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : Re
   · rw [hoff, isServerReadM_false]; iexact Hrd
   ihave #HreqM : isServerReqM E.authOn s E ρ $$ []
   · rw [hoff, isServerReqM_false]; iexact Hreq
-  ihave %hNx : ⌜E.Nx = srvApi.kvNx γr false⌝ $$ []
+  ihave %hNx : ⌜E.Nx = srvApi.kvNx γr⌝ $$ []
   · ihave #Hinvs := srvKVInvs_of_read s E γr $$ Hrd
     iunfold srvKVInvs at Hinvs
     icases Hinvs with ⟨-, -, -, -, -, %h, -⟩
     ipureintro; rw [h]; rfl
-  ihave #HaLL := srvAuthLeaseLb_of_server s E γr (Or.inl hM) $$ []
+  ihave #HaLL := srvAuthLeaseLb_of_server E.authOn s E γr (Or.inl hM) $$ []
   · iframe #
   icases v3rpc.srvHeaderFacts_server E.authOn s E ρ $$ HreqM with ⟨%cs, %ms, #Hhf⟩
   ihave ⟨#Hlrd, #Hpool⟩ := etcdstart.srvLeaseRd_lessorRd s E lm $$ Hlr

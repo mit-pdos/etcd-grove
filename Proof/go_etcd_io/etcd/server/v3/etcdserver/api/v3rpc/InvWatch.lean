@@ -628,7 +628,8 @@ def swsIs (sws : Loc) (r : WRun GF) (Up : Nat → WatchReqM → IProp GF)
     swsF sws go!"closec" ↦□ r.cc ∗
     watchSrvOk r.srv.s r.srv.E r.srv.tag ∗
     srvStreamIs st r.γs pbWatchRequest pbWatchResponse Up Dn ci cd ∗
-    □ (⌜r.srv.E.authMode.isOn = true⌝ → auth.ctxToken (GoInterface.ok ci) tok) ∗
+    □ (∀ i : Nat, auth.enabledVerdictFrom r.srv.E.authMode i true ={⊤}=∗
+      auth.ctxToken (GoInterface.ok ci) tok) ∗
     watchStreamSpec r.γs r.srv r.W tok Dn ∗
     streamAuxIs r.γs (auxOf r) ∗
     upOk r.srv.E.authMode Up ∗

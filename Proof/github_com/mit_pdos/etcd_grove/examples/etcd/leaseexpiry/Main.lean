@@ -161,8 +161,8 @@ theorem Main.wp_proof [HasExt reflectExt]
   -- the lease-TTL row of the first start
   ihave #HLR' := HLR
   icases etcdstart.srvLeaseRd_srvInv srv E .revocable (by decide) $$ HLR' with ⟨%on, #Hsi⟩
-  ihave #Hfirst := lease.srvInv_first on srv E .revocable $$ Hsi
-  ihave #Hlrd := lease.srvInv_lessorRd on srv E .revocable $$ Hsi
+  ihave #Hfirst := lease.srvInv_first srv E .revocable $$ Hsi
+  ihave #Hlrd := lease.srvInv_lessorRd srv E .revocable $$ Hsi
   icases Hlrd with ⟨#Hslr, -⟩
   iunfold srvLessorRd at Hslr
   icases Hslr with ⟨%lpl, -, #Hlinv⟩

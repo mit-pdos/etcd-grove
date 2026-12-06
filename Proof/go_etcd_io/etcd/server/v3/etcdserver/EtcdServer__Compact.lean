@@ -237,10 +237,10 @@ theorem EtcdServer.Compact.wp_proof
   intro s E ρ ctx cd p r Hr1
   haveI := Hp.1
   wp_start as ⟨#Hsrv, #Hsrd, Hlt, Hlr, Hrd, Hmr, #Hcred, #Hctx, #Hlib, #Hspc, #Htrc, #Hlb, Hreq⟩
-  ihave ⟨%logS, #Hc0, %HlogS⟩ := isServerReadM_log0 E.authOn s E ρ.rd $$ Hsrd
+  ihave ⟨%logS, #Hc0, %HlogS⟩ := isServerReadM_log0 ρ.kv.au s E ρ.rd $$ Hsrd
   -- the store invariant (the readers' view's KV invariants, either mode), for `s.kv.Rev()`
-  ihave #Hkvi := isServerReadM_kvInvs E.authOn s E ρ.rd $$ Hsrd
-  ihave ⟨#HkS, %Hew⟩ := srvKVInvsM_kvStoreInv E.authOn s E ρ.rd $$ Hkvi
+  ihave #Hkvi := isServerReadM_kvInvs ρ.kv.au s E ρ.rd $$ Hsrd
+  ihave ⟨#HkS, %Hew⟩ := srvKVInvsM_kvStoreInv s E ρ.rd $$ Hkvi
   haveI := Hew.1
   haveI := Hew.2.1
   haveI := Hew.2.2.1
@@ -401,11 +401,11 @@ theorem EtcdServer.Compact.wp_proof
   iunfold metadata.incomingCtxOk at Hin
   icases Hin with ⟨%md, #Hmd⟩
   ihave #Htok := auth.ctxToken_of_ctxInMD ctx2 md $$ Hmd
-  ihave #HtokM : □ (⌜E.authOn = true⌝ → auth.ctxToken (GoInterface.ok ctx2) (auth.mdTokenOf md)) $$ []
+  ihave #HtokM : □ (⌜ρ.kv.au = true⌝ → auth.ctxToken (GoInterface.ok ctx2) (auth.mdTokenOf md)) $$ []
   · iintro !> %_; iexact Htok
-  ihave Hprop : reqPropOkM E.authOn ρ.raft ρ.kv (hdrBoundM true s E (auth.mdTokenOf md))
+  ihave Hprop : reqPropOkM ρ.kv.au ρ.raft ρ.kv (hdrBoundM true s E (auth.mdTokenOf md))
       (irrCompaction rv.Revision') (fun _ _ => iprop(True)) $$ []
-  · cases E.authOn
+  · cases ρ.kv.au
     · iunfold reqPropOkM
       isplitl
       · iexists (fun _ => iprop(True))
@@ -444,7 +444,7 @@ theorem EtcdServer.Compact.wp_proof
   icases Hres with (⟨%Herr, %hm, %rq', %Hw, Htrr0, %L, -, Hres0, -⟩ | ⟨⟨%Hrn, %Hne⟩, #HaE, -⟩)
   · -- proposed: the apply thread's result, with its trace
     subst Herr
-    ihave Hcr := compactResultIs_ofM E.authOn E ρ (irrCompaction rv.Revision') rq' hm [] res L hcp Hw
+    ihave Hcr := compactResultIs_ofM ρ.kv.au E ρ (irrCompaction rv.Revision') rq' hm [] res L hcp Hw
       $$ [$Htrr0 $Hres0]
     iunfold compactResultIs at Hcr
     icases Hcr with ⟨%Hresnn, %av, #Hav, Htrr, Hbr⟩

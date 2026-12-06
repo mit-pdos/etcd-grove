@@ -41,13 +41,13 @@ abbrev EtcdServer.DeleteRange.spec : Prop :=
     (tok : Option GoString) (r : Loc) (op : OpFull) (Q : KVState → IProp GF)
     (F : mvcc.Log),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-      isServerReqM E.authOn s E ρ ∗ srvLeadTimeReader s ∗ E.RD ∗ idCred ρ.ids 1 ∗ context.isContext ctx cd ∗ context.libCtxOk ctx ∗
-      □ (⌜E.authOn = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) ∗ trace.spanCtxOk ctx ∗
+      isServerReqM ρ.kv.au s E ρ ∗ srvLeadTimeReader s ∗ E.RD ∗ idCred ρ.ids 1 ∗ context.isContext ctx cd ∗ context.libCtxOk ctx ∗
+      □ (⌜ρ.kv.au = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) ∗ trace.spanCtxOk ctx ∗
       context.startTimeOk ctx ∗
       txn.deleteRangeRequestIs r op ∗
       -- (FIT (A), #81 7457510385) the cluster's workload `wl` (auth off: its pin; on: `none`), the delete within it
-      kvWlIsM E.authOn ρ.kv wl ∗ ⌜KVOp.inWO wl (.deleteRange op)⌝ ∗
-      deletePermitM E.authOn ρ.raft ρ.kv (hdrBoundM true s E tok) op Q ∗ srvApi.kvLogLb E.γs F }}
+      kvWlIsM ρ.kv.au ρ.kv wl ∗ ⌜KVOp.inWO wl (.deleteRange op)⌝ ∗
+      deletePermitM ρ.kv.au ρ.raft ρ.kv (hdrBoundM true s E tok) op Q ∗ srvApi.kvLogLb E.γs F }}
     (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"DeleteRange"))
       (Val #(GoInterface.ok ctx))) (Val #r))
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); srvLeadTimeReader s ∗ E.RD ∗
@@ -63,12 +63,12 @@ abbrev EtcdServer.DeleteRange.spec : Prop :=
           srvApi.kvLogLb E.γs x'.log ∗ revMinted E x.log x'.log ∗ appliedWit ρ.rd x'.log ∗
           E.Nx x'.log ∗
           ⧖ (mvcc.logCh x'.log) ∗ ⌜mvcc.LogWf' x'.log ∧ x'.log.length + 3 ≤ 2 ^ 63⌝ ∗
-          (∃ lt, ⌜E.authOn = false ∨ ρ.kv.lm = .none → lt = []⌝ ∗ Q (kvStateOf x.log lt)) ∗ hdrBoundM E.authOn s E tok hm ∗
-          □ (⌜E.authOn = true⌝ → ∃ L, ⌜grantedAt ρ.kv rq' L⌝ ∗ pubAfterM true E ρ rq' L)) ∨
+          (∃ lt, ⌜ρ.kv.au = false ∨ ρ.kv.lm = .none → lt = []⌝ ∗ Q (kvStateOf x.log lt)) ∗ hdrBoundM ρ.kv.au s E tok hm ∗
+          □ (⌜ρ.kv.au = true⌝ → ∃ L, ⌜grantedAt ρ.kv rq' L⌝ ∗ pubAfterM true E ρ rq' L)) ∨
        (⌜resp = null ∧ err ≠ GoInterface.nil⌝ ∗ applyErrIs err ∗
          ((∃ (hm : apply.HeaderModel) (rq' : apply.IRRModel),
             ⌜rq' = apply.withHeader (irrDeleteRange op) hm⌝ ∗ appliedErr E rq' F err ∗
-            hdrBoundM E.authOn s E tok hm) ∨
+            hdrBoundM ρ.kv.au s E tok hm) ∨
           (propFailIs err ∗ srvMaybeDeposited ρ (irrDeleteRange op))))) }}
 
 end spec

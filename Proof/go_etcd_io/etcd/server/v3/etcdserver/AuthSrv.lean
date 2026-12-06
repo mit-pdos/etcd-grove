@@ -139,10 +139,11 @@ theorem authOpenM_join (M : auth.AuthMode) (d : mvcc.KBReal) :
 
 /-- **The auth store's construction in the mode `M`** with the token provider `tp` (see the file
 header): `NewAuthStore`'s axiom's triple, the apply contract in the mode `M`, at a resource `K`
-the kit holds (`True` in the mode `off`; the admin side's authority, the batch lock's half and the
-provider's admin resource in the mode `on`). The auth bucket is empty (a first start) or, in the mode
-`off`, at `authBoot` (a restart, restart S5: `NewServer.wp_proofRG`'s; the mode `on`'s proof needs it
-empty, and no auth-on restart is claimed). -/
+the kit holds (`True` in the mode `off`; the boot authorities `authBootFresh` and the provider's admin
+resource in the mode `on`). The auth bucket is empty (a first start) or, in the mode `off`, at `authBoot`
+(a restart, restart S5), or, in the mode `on`, the auth buckets hold the start's state (a restart's image,
+`imageRestAt`'s `authBucketsAt srvAuthSt0`: no-mode N3 m5a, item 2; `authStoreKit_on` moves the boot
+authorities on to the history `[bootState, bump bootState]`, `auth.authBoot_givenR`). -/
 def authStoreKit (M : auth.AuthMode) (tp : GoInterface) : IProp GF :=
   iprop(∃ K : IProp GF, K ∗ □ ∀ (lg : Loc) (ab : GoInterface) (abl : Loc)
       (d : mvcc.KBReal) (W Pk : IProp GF) (qo : Qp) (r : GMap GoString backend.BktData) (cost : w64),
@@ -162,8 +163,9 @@ def authStoreKit (M : auth.AuthMode) (tp : GoInterface) : IProp GF :=
         authKitIn M d ∗
         -- (restart S5, 2026-11-14) the auth bucket a first start finds (empty), or, with auth off, the
         -- one a restart finds (`authBoot`, what a first start leaves: `NewAuthStore`'s axiom since HS1)
-        ⌜((r.lookup go!"auth").getD ∅ = ∅ ∨ (M = auth.AuthMode.off ∧ (r.lookup go!"auth").getD ∅ = authBoot)) ∧
-          (r.lookup go!"authUsers").getD ∅ = ∅ ∧ (r.lookup go!"authRoles").getD ∅ = ∅⌝ ∗
+        ⌜(((r.lookup go!"auth").getD ∅ = ∅ ∨ (M = auth.AuthMode.off ∧ (r.lookup go!"auth").getD ∅ = authBoot)) ∧
+          (r.lookup go!"authUsers").getD ∅ = ∅ ∧ (r.lookup go!"authRoles").getD ∅ = ∅) ∨
+          (M.isOn = true ∧ authBucketsAt srvAuthSt0 r)⌝ ∗
         -- (2026-11-02, the backend-auth-split stage) the auth buckets in the backend's table, as
         -- `NewAuthStore`'s axiom now takes them
         ⌜d.P.has mvcc.authBI ∧ d.P.has mvcc.authUsersBI ∧ d.P.has mvcc.authRolesBI⌝ }}
@@ -337,6 +339,7 @@ theorem authStoreKit_off (h30 : auth.NewAuthStore.spec (GF := GF) (hG := hG)) (t
   · iframe Hpkg Habbe Hablg HB Ho Hh Hwb Hrb Htpo
     isplitr
     · iapply zapLoggerOk_orNil; iexact Hlg
+    have Hr := Hr.resolve_right (fun h => absurd h.1 (by decide))
     ipureintro; exact ⟨Hab, Hr.1.imp_right And.right, Hr.2⟩
   iintro !> %st ⟨Ho, Hh, Hr, %RD, %stl, %Hst, Hbe, Hsl, #Hreq, #Hok, #HauR, #HauC⟩
   iapply HΦ
@@ -576,25 +579,49 @@ theorem authStoreKit_on
     (rLO : backend.batchTxBuffered.LockOutsideApply.spec (GF := GF) (hG := hG))
     (rCB : backend.batchTxBuffered.UnsafeCreateBucket.spec (GF := GF) (hG := hG))
     (tp : GoInterface) (γa : auth.AuthNames) (A : IProp GF) :
-    auth.tokenProviderOkA tp (.on γa) A ∗ A ∗ auth.authOwn (.on γa) [auth.bootState] ∗
-      auth.authStoreInit γa [auth.bootState] auth.bootState ∗ auth.authLockI (.on γa) auth.bootState ∗
-      ghostMapAuth γa.fresh 1 (∅ : GMap GoString Unit) ∗
-      auth.capAuth γa [auth.bootState, auth.bump auth.bootState] ∗
-      auth.capNext (.on γa) [auth.bootState] (auth.bump auth.bootState) ∗
-      auth.authSucc γa ∗ (∃ γ0 : auth.AuthBkNames, ghostVar γa.bk 1 γ0) ∗
-      auth.authPubQ γa (1 : Qp).half 0 ⊢
+    auth.tokenProviderOkA tp (.on γa) A ∗ A ∗ auth.authBootFresh γa ∗
+      ghostMapAuth γa.fresh 1 (∅ : GMap GoString Unit) ⊢
       authStoreKit (GF := GF) (.on γa) tp := by
-  iintro ⟨#HtpA, HA, Hown, Hcur, HI, Hfr, Hcap, #Hcn, Hsucc, ⟨%γ0, Hbk⟩, HpubQ⟩
+  iintro ⟨#HtpA, HA, Hboot, Hfr⟩
   iunfold authStoreKit
-  iexists iprop(A ∗ auth.authOwn (.on γa) [auth.bootState] ∗
-    auth.authStoreInit γa [auth.bootState] auth.bootState ∗
-    auth.authLockI (.on γa) auth.bootState ∗ ghostMapAuth γa.fresh 1 (∅ : GMap GoString Unit) ∗
-    auth.capAuth γa [auth.bootState, auth.bump auth.bootState] ∗
-    auth.authSucc γa ∗ ghostVar γa.bk 1 γ0 ∗ auth.authPubQ γa (1 : Qp).half 0)
-  iframe HA Hown Hcur HI Hfr Hcap Hsucc Hbk HpubQ
-  iintro !> %lg %ab %abl %d %W %Pk %qo %r %cost %Φ !> ⟨⟨HA, Hown, Hcur, HI, Hfr, Hcap, Hsucc, Hbk,
-    HpubQ⟩, #Hpkg, #Hlg, #Hbpkg, #Hspkg, %HRB, %Htp, %Hab, #Habbe, #Hablg, #HB, Hopen, Hhook, Hwb,
-    Hrbo, HkIn, %Hr, %Hhas⟩ HΦ
+  iexists iprop(A ∗ auth.authBootFresh γa ∗ ghostMapAuth γa.fresh 1 (∅ : GMap GoString Unit))
+  iframe HA Hboot Hfr
+  iintro !> %lg %ab %abl %d %W %Pk %qo %r %cost %Φ !> ⟨⟨HA, Hboot, Hfr⟩, #Hpkg, #Hlg, #Hbpkg, #Hspkg, %HRB,
+    %Htp, %Hab, #Habbe, #Hablg, #HB, Hopen, Hhook, Hwb, Hrbo, HkIn, %Hr, %Hhas⟩ HΦ
+  -- (no-mode N3 m5a, item 2) the boot authorities at the history the buckets hold: `[bootState]` over
+  -- empty buckets (a first start), `[bootState, bump bootState]` over a restart's (`authBucketsAt srvAuthSt0`)
+  ihave Hst : |==> ∃ (hs0 : List auth.AuthState) (st0 : auth.AuthState),
+        ⌜hs0.getLast? = some st0 ∧ ((hs0 = [auth.bootState] ∧ st0 = auth.bootState ∧
+            (r.lookup go!"auth").getD ∅ = ∅ ∧ (r.lookup go!"authUsers").getD ∅ = ∅ ∧
+            (r.lookup go!"authRoles").getD ∅ = ∅) ∨
+          (hs0 = [auth.bootState, auth.bump auth.bootState] ∧ st0 = auth.bump auth.bootState ∧
+            authBucketsAt st0 r))⌝ ∗
+        auth.authOwn (.on γa) hs0 ∗ auth.authStoreInit γa hs0 st0 ∗ auth.authLockI (.on γa) st0 ∗
+        auth.capAuth γa [auth.bootState, auth.bump auth.bootState] ∗
+        (∀ _h : st0.revision = 0, auth.capNext (.on γa) hs0 (auth.bump st0)) ∗
+        (∃ γ0 : auth.AuthBkNames, ghostVar γa.bk 1 γ0) ∗ auth.authSucc γa ∗
+        auth.authPubQ γa (1 : Qp).half 0 $$ [Hboot]
+  · rcases Hr with ⟨Hr1, Hr2, Hr3⟩ | ⟨-, Hr⟩
+    · imod (auth.authBoot_given (GF := GF) γa) $$ Hboot with ⟨Hown, Hcur, HI, Hcap, #Hcn, Hbk, Hsucc, HpubQ⟩
+      imodintro
+      iexists [auth.bootState], auth.bootState
+      iframe Hown Hcur HI Hcap Hbk HpubQ
+      isplitr
+      · ipureintro
+        exact ⟨rfl, Or.inl ⟨rfl, rfl, Hr1.resolve_right (fun h => nomatch h.1), Hr2, Hr3⟩⟩
+      isplitr
+      · iintro %_; iexact Hcn
+      unfold auth.authSucc; iexact Hsucc
+    · imod (auth.authBoot_givenR (GF := GF) γa) $$ Hboot with ⟨Hown, Hcur, HI, Hcap, Hbk, Hsucc, HpubQ⟩
+      imodintro
+      iexists [auth.bootState, auth.bump auth.bootState], auth.bump auth.bootState
+      iframe Hown Hcur HI Hcap Hbk HpubQ
+      isplitr
+      · ipureintro; exact ⟨rfl, Or.inr ⟨rfl, rfl, Hr⟩⟩
+      isplitr
+      · iintro %h; exfalso; simp [auth.bump] at h
+      unfold auth.authSucc; iexact Hsucc
+  imod Hst with ⟨%hs0, %st0, %Hst0, Hown, Hcur, HI, Hcap, #Hcn, ⟨%γ0, Hbk⟩, Hsucc, HpubQ⟩
   simp only [authKitIn]
   icases HkIn with ⟨HopQ, Hslots0, Hwb3, Hwb4⟩
   -- (auth-schema-fix F1) the boot's four write-back tokens: the kit's two and `authKitIn`'s two
@@ -611,10 +638,13 @@ theorem authStoreKit_on
   ihave Hfu := auth.authFuel_boot (GF := GF)
   imod Hfu
   iunfold authSchemaSrv at HD
-  ihave HD' := HD $$ %γa %lg %abl %d %W %Pk %qo %r [] [] [] [] HB Hopen HopQ Hslots0 Hhook Hrbo
+  ihave HD' := HD $$ %γa %lg %abl %d %W %Pk %qo %r %st0 [] [] [] [] HB Hopen HopQ Hslots0 Hhook Hrbo
     Hsucc HI HpubQ
   · iapply zapLoggerOk_ne_null; iexact Hlg
-  · ipureintro; exact ⟨Hr.1.resolve_right (fun h => nomatch h.1), Hr.2⟩
+  · ipureintro
+    rcases Hst0 with ⟨-, ⟨-, rfl, H1, H2, H3⟩ | ⟨-, -, H⟩⟩
+    · exact Or.inl ⟨rfl, H1, H2, H3⟩
+    · exact Or.inr H
   · iunfold ablOn; iframe Habbe Hablg
   · ipureintro; exact Hhas
   imod HD' with ⟨%R, %P, %f, %Pre, %Q, %Post, %γc, #Hrdok, Hcu, #HwokR, #HwAt, #HLend, #HCreate, HT, Hpt,
@@ -631,8 +661,11 @@ theorem authStoreKit_on
   wp_apply (auth.newAuthStore_on h_Warn h_Int h_Revision h_commit h_metrics h_refresh lg
       (authBkIface abl) tp cost
       (interface.mk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.schema.authBackend.ty)
-        #abl) γa γc R P f (iprop(auth.authWTok γc ∗ backend.plHook d.γB func.nil)) (backend.wbTok d.γB) A Pre Q Post [auth.bootState] auth.bootState rfl
-      auth.bootState_permsFit ⟨auth.bootState, List.mem_singleton_self _, rfl⟩
+        #abl) γa γc R P f (iprop(auth.authWTok γc ∗ backend.plHook d.γB func.nil)) (backend.wbTok d.γB) A Pre Q Post hs0 st0 Hst0.1
+      (by rcases Hst0 with ⟨-, ⟨-, rfl, -⟩ | ⟨-, rfl, -⟩⟩
+          · exact auth.bootState_permsFit
+          · intro u roles h; simp [auth.bump, auth.bootState] at h)
+      ⟨auth.bootState, by rcases Hst0 with ⟨-, ⟨rfl, -⟩ | ⟨rfl, -⟩⟩ <;> simp, rfl⟩
       (backend.authRdN - 1) hR)
     $$ [$Hpkg $Hrdok Hbk $Hcu $HwokR $HCreate $HT $Hwb1 $Hwb2 $Hwb3 $Hwb4 $Hcs $HtpA $HA $Hown $Hcur $Hcn]
     as %st ⟨%stp, %hs', %Hst, #Hinv, HWR, HtpAd, HPost, Hown', %Hhs', #Hbc, #Htot, Hslots⟩
@@ -647,9 +680,11 @@ theorem authStoreKit_on
   icases HWR with ⟨⟨Hbe, -⟩, ⟨HT', Hhook⟩, Hen, Hca⟩
   -- (E2k) the boot state's revision is `0`: the history `[bootState, bump bootState]`, its fuel
   have hhs' : hs' = [auth.bootState, auth.bump auth.bootState] := by
-    rcases Hhs' with ⟨h, -⟩ | ⟨-, h⟩
-    · exact absurd rfl h
+    rcases Hst0 with ⟨-, ⟨rfl, rfl, -⟩ | ⟨rfl, rfl, -⟩⟩ <;> rcases Hhs' with ⟨h1, h⟩ | ⟨h1, h⟩
+    · exact absurd rfl h1
     · exact h
+    · exact h
+    · exact absurd h1 (by simp [auth.bump])
   ihave ⟨#HisReq, #HisAuth⟩ := authSrvContracts_on hCtx hTLS hPut hRange hDel hAdmin hEn h_Revision
     stp R γa $$ [$Hpkg $Hinv]
   -- (E3l) the store's checks at the latest state, of its invariant

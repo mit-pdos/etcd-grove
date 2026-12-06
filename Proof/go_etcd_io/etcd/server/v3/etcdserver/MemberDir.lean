@@ -267,8 +267,8 @@ def kvFresh (γr : ReadNames) (E₀ : apply.AEnv GF) : IProp GF :=
 /-- **The KV and apply state** (§2.4). -/
 def kvMember (on : Bool) (ρ : ReqNames) (E₀ : apply.AEnv GF) : IProp GF :=
   iprop(⌜ρ.rd.kv.c0 = W64 0 ∧ ρ.rd.kv.ch0 = apply.alarmChain on false false ∧ ρ.rd.kv.log0 = [[], []] ∧
-      E₀.Nx = srvApi.kvNx ρ.rd on⌝ ∗
-    kvInvM on ρ.rd.raft ρ.rd.kv ∗ kvFresh ρ.rd E₀)
+      E₀.Nx = srvApi.kvNx ρ.rd⌝ ∗
+    kvInv ρ.rd.raft ρ.rd.kv ∗ kvFresh ρ.rd E₀)
 
 /-! The lessor's name (§2.5) and the auth names (§2.6) are their owners' sealed `lease.lessorFresh` and
 `auth.namesFresh` (M1, `LessorFresh.lean`, `NamesFresh.lean`). -/
@@ -304,7 +304,7 @@ def srvBuiltS (on : Bool) (γa : auth.AuthNames) (srv : Loc) (γA : ApplyNames) 
     (γn : NetNames GF) (γk : GName) (γrn : RNNames GF) (b : GoInterface) (at₀ : w64) (A' : List EntryModel)
     (N : Nat) (LW : IProp GF) : IProp GF :=
   srvBuiltRC (if on then .on γa else .off) srv γA ci TM E ρ ρ.rd
-    (srvErM on ρ E₀ (W64 0) (W64 0) (startKV on ρ.rd.kv A') id (srvTrKey γn γk) (srvTrStopK γk))
+    (srvErM ρ E₀ (W64 0) (W64 0) (startKV on ρ.rd.kv A') id (srvTrKey γn γk) (srvTrStopK γk))
     γrn b (W64 0) at₀ (W64 0) (startKV on ρ.rd.kv A') N LW
 
 /-- **The served rows** (§1.2's `srvServed`): the serve stock, watch, serve-built, storage version, monitors, ready
@@ -326,11 +326,11 @@ def netUp (γn : NetNames GF) (srv : Loc) (id : w64) (τ : SrvTr GF) : IProp GF 
 history from the `lease` bucket of the start point's data `D'`; at a first start `D' = ∅`), and, at a first start
 only, `leaseTTLRowR` ("M2 decisions" (a): its `nodeStartedFresh` is `StartNode`'s; a restarted node is `RestartNode`'s,
 and `specR`'s post never had the row). -/
-def srvLeaseRun (on : Bool) (srv : Loc) (E : apply.AEnv GF) (m : lease.Mode) (vs : List w64)
+def srvLeaseRun (srv : Loc) (E : apply.AEnv GF) (m : lease.Mode) (vs : List w64)
     (ds : DirState) (D' : backend.Data) : IProp GF :=
   iprop((∃ (recs : List (w64 × w64 × w64)) (ls : List Loc) (mt : w64),
       ⌜backend.bktEnts ((D'.lookup go!"lease").getD ∅) = recs.map lease.leaseRecEnc ∧ ls.length = recs.length⌝ ∗
-      lease.srvInvAt on srv E m (lease.recMap (recs.zip ls), ∅, lease.recTTLs mt recs)) ∗
+      lease.srvInvAt srv E m (lease.recMap (recs.zip ls), ∅, lease.recTTLs mt recs)) ∗
     match ds with
     | .fresh _ => leaseTTLRowR srv vs
     | _ => True)
