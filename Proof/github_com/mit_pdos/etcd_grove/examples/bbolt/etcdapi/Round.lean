@@ -41,23 +41,6 @@ open bbolt (Data BktData BoltEnt bktEnts)
 section pure
 variable [GooseExts]
 
-/-- The durable prefix is a prefix of the log. -/
-theorem durPre_prefix : ∀ (evs : List Ev) (δ : Nat), durPre evs δ <+: evs
-  | [], _ => List.prefix_refl _
-  | .read tok τ :: es, δ => by
-    simp only [durPre]; exact List.prefix_cons_inj _ |>.2 (durPre_prefix es δ)
-  | .commit tok t τ :: es, δ => by
-    simp only [durPre]
-    split
-    · exact List.nil_prefix
-    · exact List.prefix_cons_inj _ |>.2 (durPre_prefix es (δ - 1))
-
-theorem commitToks_append (es es' : List Ev) :
-    commitToks (es ++ es') = commitToks es ++ commitToks es' := by
-  induction es with
-  | nil => rfl
-  | cons e es ih => cases e <;> simp [commitToks, ih]
-
 theorem mem_commitToks {es : List Ev} {tok : Tok} {t : TxnA} {τ : Clk} (h : Ev.commit tok t τ ∈ es) :
     tok ∈ commitToks es := by
   induction es with
@@ -85,9 +68,6 @@ theorem nCommits_zero_not_mem {es : List Ev} (h : nCommits es = 0) (tok : Tok) (
       rcases List.mem_cons.1 hm with hm | hm
       · cases hm
       · exact ih h hm (by simpa [commitToks] using this)
-
-theorem nCommits_append (es es' : List Ev) : nCommits (es ++ es') = nCommits es + nCommits es' := by
-  unfold nCommits; rw [commitsOf_append, List.length_append]
 
 theorem nCommits_prefix {es es' : List Ev} (h : es <+: es') : nCommits es ≤ nCommits es' := by
   obtain ⟨r, rfl⟩ := h; rw [nCommits_append]; omega

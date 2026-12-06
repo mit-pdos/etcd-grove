@@ -10,6 +10,7 @@ module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.Check
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.WellFormed
+public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.answer
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.apply
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.audit
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.bucket
@@ -35,7 +36,10 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.enc__p
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.enc__result
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.enc__str
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.enc__u64
+public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.etcdOptions
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.failed
+public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.fileWriter__Write
+public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.forEach
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.hashState
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.hashString
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.history__add
@@ -50,6 +54,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.random
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.rangeOf
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.readFull
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.recv
+public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.rollback
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.roundTrip
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.runTxn
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.sameBucket
@@ -59,10 +64,13 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.sameRe
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.sameResults
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.sameState
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.send
+public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.server__defrag
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.session
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.sortStrings
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.stateOf
+public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.unsafeRange
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.upTo
+public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.upToKey
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.writes
 public import Net.Proof.net.Conn__Read
 public import Net.Proof.net.Conn__Write
@@ -76,6 +84,7 @@ public import Perennial.Proof.sync.Link
 public import Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.scw.Link
 public import Proof.github_com.anishathalye.porcupine.Link
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.WitnessLaw
+public import Proof.go_etcd_io.bbolt.Link
 
 @[expose] public section
 
@@ -317,6 +326,18 @@ theorem wp_Check :
     EtcdGrove.bbolt_etcdapi.Check.spec (GF := GF) (hG := hG) :=
   EtcdGrove.bbolt_etcdapi.Check.wp_proof wp_WellFormed wp_checkRound
 
+theorem enc.wp_pairs :
+    EtcdGrove.bbolt_etcdapi.enc.pairs.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.bbolt_etcdapi.enc.pairs.wp_proof enc.wp_u64 enc.wp_str
+
+theorem enc.wp_result :
+    EtcdGrove.bbolt_etcdapi.enc.result.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.bbolt_etcdapi.enc.result.wp_proof enc.wp_byte1 enc.wp_bool1 enc.wp_str enc.wp_pairs enc.wp_u64
+
+theorem wp_answer :
+    EtcdGrove.bbolt_etcdapi.answer.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.bbolt_etcdapi.answer.wp_proof enc.wp_byte1 enc.wp_u64 enc.wp_result wp_send
+
 theorem dec.wp_op :
     EtcdGrove.bbolt_etcdapi.dec.op.spec (GF := GF) (hG := hG) :=
   EtcdGrove.bbolt_etcdapi.dec.op.wp_proof dec.wp_byte1 dec.wp_str dec.wp_u64
@@ -325,13 +346,33 @@ theorem dec.wp_ops :
     EtcdGrove.bbolt_etcdapi.dec.ops.spec (GF := GF) (hG := hG) :=
   EtcdGrove.bbolt_etcdapi.dec.ops.wp_proof dec.wp_u64 dec.wp_op
 
-theorem enc.wp_pairs :
-    EtcdGrove.bbolt_etcdapi.enc.pairs.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.bbolt_etcdapi.enc.pairs.wp_proof enc.wp_u64 enc.wp_str
+theorem wp_etcdOptions :
+    EtcdGrove.bbolt_etcdapi.etcdOptions.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.bbolt_etcdapi.etcdOptions.wp_proof
 
-theorem enc.wp_result :
-    EtcdGrove.bbolt_etcdapi.enc.result.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.bbolt_etcdapi.enc.result.wp_proof enc.wp_byte1 enc.wp_bool1 enc.wp_str enc.wp_pairs enc.wp_u64
+theorem fileWriter.wp_Write :
+    EtcdGrove.bbolt_etcdapi.fileWriter.Write.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.bbolt_etcdapi.fileWriter.Write.wp_proof
+
+theorem wp_forEach :
+    EtcdGrove.bbolt_etcdapi.forEach.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.bbolt_etcdapi.forEach.wp_proof bbolt.Bucket.wp_ForEach
+
+theorem wp_rollback :
+    EtcdGrove.bbolt_etcdapi.rollback.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.bbolt_etcdapi.rollback.wp_proof bbolt.Tx.wp_Rollback
+
+theorem server.wp_defrag :
+    EtcdGrove.bbolt_etcdapi.server.defrag.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.bbolt_etcdapi.server.defrag.wp_proof
+
+theorem wp_unsafeRange :
+    EtcdGrove.bbolt_etcdapi.unsafeRange.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.bbolt_etcdapi.unsafeRange.wp_proof bbolt.Cursor.wp_Seek bbolt.Cursor.wp_Next
+
+theorem wp_upToKey :
+    EtcdGrove.bbolt_etcdapi.upToKey.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.bbolt_etcdapi.upToKey.wp_proof bbolt.Cursor.wp_First bbolt.Cursor.wp_Next
 
 end links_hasLC
 
