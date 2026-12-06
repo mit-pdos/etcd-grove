@@ -5899,8 +5899,40 @@ premise changes; every caller is still at `TLink.triv`.
 - **A Lean pitfall met:** an auto-param default `by exact lkMoveK_triv γ` resolves `γ` in the caller's context (in
   `NewServer` a `SrvRaft`), so the defaults are written `lkMoveK_triv _`, `lkStep_triv _ _ _ _`.
 
+**13.12.7 Option (A) green, and `lkStep` an update (2026-12-06, branch `imgrow12` off `imgrow11-wip/2026-12-06`
+`0545fb8605` with `imgrow9/2026-12-06` `241c7ccbf5` merged). START HERE.**
+- **Option (A) green** (13.12.6's WIP, unchanged: its three projection fixes and `ApplyEntryOn.lean`'s `omit package_sem
+  in` were all it needed): full VM build exit 0 (74285 jobs); `etc/tcb-report.py --check` exit 0 (312 axioms, 0
+  `sorry`s, 63 opaques: the baseline); `etc/axiom-tok-check.py --check` exit 0 (303 Prop axioms: 255 pass, 48 by an
+  entry or pair); `etc/mode-check.py --check` ok (480); tier ok (191); bounds ok (380). Pushed `imgrow11/2026-12-06`
+  `cd05f5a4f3`.
+- **Reach** (fresh, no `--reuse`; scratch collection `roots .`, `axioms ^$`, one `nomention` per name; not committed):
+  44 pairs, exactly the ledger's prediction. `apply.AEnv.NxT`, `apply.envAus`, `apply.certPre`, `apply.certPreT`,
+  `certPreW`: each in the four of §13.7 (`EtcdServer.leaseTimeToLive.wp_proof`, `EtcdServer.rangeStream.wp_proof`,
+  `etcd_dist.NewPeerHandler_dist.wp_proof`, `etcd_dist.Serve_dist.wp_proof`): 20 pairs. `apply.AEnv`: 24 axioms (the
+  four, `EtcdServer.monitorClusterVersions`/`monitorStorageVersion`, `etcd_dist.RequestProgress_dist`/`Watch_dist`, the
+  15 `etcd_dist.authd.*_dist`, `etcd_noRefusal`). **None** for `srvEnvOk`, `srvEnvOk_nxT`, `kv_entry_pre_on`,
+  `apply_kv_entry_pre_on`, `snapE_NxT`, `apply.nxPair_of` and the eight producers (`kv_certPre`, `kv_certPre_M`,
+  `kv_certPre_G`, `kv_certPre_keep`, `kv_certPreW_on`, `kv_certPreVW_on`, `kv_certPre_grantOn`,
+  `kv_certPreVW_revoke_on`). The changed linking restatement is `apply_kv_entry_pre_on` (server `Results.lean`, its
+  new `hNxT : E.NxT = E.Nx`; used by no proof), as the ledger entry says.
+- **`lkStep` an update** (13.12.6's draft patch, applied as written; it built on the first try): `lkStep γ Lk R s s' :=
+  R ∗ consLk γ Lk s ⊢ |==> consLk γ Lk s'`, `lkStep_of_IL`'s premise with `|==>`, the four users in `InvApply.lean`
+  `imod hL`; `SrvLink.lean`: `SrvLate.γp`, `ixLinkAt` holds `monoNatAuthOwn nm.γp 1 (uint.nat s.p)`,
+  `srvLink_IL_mono` takes `s'.p = s.p`, the new `srvLink_IL_step` (`p` non-decreasing, `mono_nat_own_update`), the
+  movers' `p`-monotonicity (`lkStep_srvLink` and `_relink` take `hp`), and `srvNxT` (persistent, timeless). All
+  untrusted, server-internal. Full VM build exit 0 (74285 jobs); tcb `--check` exit 0 (312/0/63), axiom-tok exit 0, mode 480, tier 191, bounds 380; reach (fresh, the scan above plus `nomention` of `lkStep`, `lkStep_of_IL`, `SrvLate`, `SrvLate.γp`, `ixLinkAt`, `srvLink_IL_step`, `srvNxT`, `srvLink`): the same 44 pairs, none for the new names.
+- **Steps left (13.12.6's list, all together, since passing `srvLink` to `bootstrap` moves `isServerCI` (45 mentions,
+  25 files) and forces every mover's link step):** `NewServer`/`NewServerR` allocate `γw` (and `γp` at publication)
+  and pass `srvLink γ γw` (`NewServer.lean:522` passes `TLink.triv` to `bootstrapContractF` today; `NewServerRAt.lean:192`,
+  `:206` the same); `isServerCI`/`consInv` onto `srvLink`; the apply loop's link steps (`writes_done` included); `stq`
+  ⅛ (ledgered, naming the four axioms); replace `srvEnvOk`'s `E.NxT = E.Nx` by `E.NxT = srvNxT γ.raft γw` and the
+  literals' `NxT := srvNxT …`; the producers' callers build `srvNxT`; `au_end_tie_srv` in `envAus_tie`; `ci_swap_auR`
+  at the snapshot's prefix; tighten `ixLinkOk`'s first disjunct to `e = p` (this retires `lkStep_srvLink_skip`, which
+  then holds only for KV-identity skips: `_skipId`'s); check `KVStoreCore.lean:656`/`:815`. Then `srvRow`.
+
 **13.12.6 Option (A)'s text and the apply package, built (2026-12-06, branch `imgrow11/2026-12-06` off
-`imgrow10/2026-12-06` `58cef0855f`; ledger "d6 §13.12.5 option (A)"). START HERE.** Approved by coordinator-E (#50
+`imgrow10/2026-12-06` `58cef0855f`; ledger "d6 §13.12.5 option (A)"). (superseded as START HERE by 13.12.7.)** Approved by coordinator-E (#50
 7455811135). Steps 1-6 under (A) are **not** started in this commit.
 - **Built.** `AEnv.NxT : mvcc.Log → IProp GF := Nx` (`apply/Chain.lean`, after `stq`); `envAus`'s end builder takes
   `(⌜pend ≠ []⌝ -∗ E.NxT (commitLog log pend))` after `E.Nx …`; `certPre`, `certPreT` (`apply/Chain.lean`) and
