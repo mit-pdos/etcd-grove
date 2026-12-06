@@ -292,6 +292,17 @@ func Keys() []string {
 	return workloadKeys()
 }
 
+// Vals are the workload's values (valName: v0 to v7), for another workload checked against Model over
+// the same value space (the cache workload's Puts, whose values must be values of the model's inputs):
+// a new slice.
+func Vals() []string {
+	out := make([]string, 0, NVals)
+	for i := uint64(0); i < NVals; i++ {
+		out = append(out, valName(i))
+	}
+	return out
+}
+
 // ---------------------------------------------------------------------------------------------
 // The model (TxnModel.lean's mStep, over configurations with pending failed writes)
 
