@@ -48,7 +48,7 @@ theorem StartCompactorPerEndpoint.wp_proof
     (wp_V : klog.V.spec (GF := GF) (hG := hG))
     (wp_Infof : klog.Verbose.Infof.spec (GF := GF) (hG := hG)) :
     StartCompactorPerEndpoint.spec (GF := GF) (hG := hG) := by
-  intro _ cl K γk Seen recorded _ _ iv hsame hcmp hcret hiv
+  intro _ cl K γk Seen recorded _ _ iv hsame hcret hiv
   wp_start as ⟨Hlt, #HK, #Hko, #Hwo, #Hcas, #Hkr, #Hclaims⟩
   ihave #Psync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
@@ -166,7 +166,7 @@ theorem StartCompactorPerEndpoint.wp_proof
   · -- no endpoint is registered: a new compactor, registered at each
     ipersist client
     simp only [recv_eq_func_mk]
-    wp_apply (wp_NewCompactor cl K γk Seen recorded iv _ _ hsame hcmp hcret hiv)
+    wp_apply (wp_NewCompactor cl K γk Seen recorded iv _ _ hsame hcret hiv)
       $$ [] as %c %γc ⟨#Hc, #H0⟩
     · iframe #
       -- `onClose`: under the lock, delete the client's endpoints (dropping their entries)

@@ -507,7 +507,6 @@ theorem snapRecv_image (γ : SrvRaft) (γr : ReadNames) (E : apply.AEnv GF) (i a
     rw [kvModel_offM _ A' Hpl]; exact (kvRaftOf_restorable _ _ _ A' Hpl hl0).1
   -- the compaction revision's permit
   imod crevOf_permit γr.raft γr.kv A' $$ HkI HrI HA' with Hp
-  imod crevOf_offM γr.raft γr.kv A' $$ HkI HrI HA' with %Hoff
   -- the cluster's in-memory members, from the rest resource (S2–S4 Probe: in either lease mode,
   -- `srvRest_open`; the records leave the members, `restLeasesWith_mem`)
   ihave ⟨%f, %Hf, Hrest, HL, HG, #HRq, HU⟩ := srvRest_open E γr A $$ Hrest
@@ -572,8 +571,7 @@ theorem snapRecv_image (γ : SrvRaft) (γr : ReadNames) (E : apply.AEnv GF) (i a
       hA' := ⟨restModel_bk_of_NL d hrest, rfl⟩ }
   rw [Hcm.2.2.2]
   iunfold kvCpOk
-  iframe Hp
-  ipureintro; exact Hoff
+  iexact Hp
 
 /-- **The apply thread's KV ghost state jumps to the image's log** (`kv_cert_jump`): from its state
 at the applied `A` and the image's committed `A'` extending it, its state at `A'` with the model

@@ -185,7 +185,7 @@ theorem convC_ans (c : GoInterface) (k : ConvNames) (rs : List Req) (ans : List 
   iintro ⟨Hc, Hok⟩
   unfold convC
   icases Hc with ⟨%cn, %a, %γs, %rb, #Hconn, #Hslot, Hreqs, %Hrok, #Hasked, Hend, Hrdl, %Hlen,
-    #Hanslb, #Hansok⟩
+    #Hanslb, #Hansok, %Hbnd⟩
   unfold ansOk
   icases Hok with ⟨%rs', %r', #Hlb, %Hr', #Hfor⟩
   ihave %Hv := mono_list_auth_lb_valid k.reqs 1 rs rs' $$ Hreqs Hlb
@@ -195,7 +195,7 @@ theorem convC_ans (c : GoInterface) (k : ConvNames) (rs : List Req) (ans : List 
   isplitl [Hreqs Hend Hrdl]
   · iexists cn, a, γs, rb
     iframe Hreqs Hend Hrdl Hconn Hslot Hasked Hanslb Hansok
-    all_goals first | done | (ipureintro; exact ⟨Hrok, Hlen⟩) | (ipureintro; exact Hrok) | (ipureintro; exact Hlen) | skip
+    all_goals first | done | (ipureintro; exact ⟨Hrok, Hlen, Hbnd⟩) | (ipureintro; exact Hbnd) | (ipureintro; exact ⟨Hrok, Hlen⟩) | (ipureintro; exact Hrok) | (ipureintro; exact Hlen) | skip
   iexists r'
   iframe Hfor
   ipureintro; exact Hr'

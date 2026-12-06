@@ -94,7 +94,7 @@ attribute [local instance] GooseGlobalGS.gooseInvGS
 
 /-- `etcd_auth.akHistInv`'s body at the global ghost state (`akDistEnv_eq_G`). -/
 def akHistInvG (γk : KVNames) : IProp GF :=
-  inv etcd_auth.akHistN iprop(∃ σ : KVState, etcdKV γk σ ∗ ⌜etcd_auth.stateHistOk σ⌝)
+  inv etcd_auth.akHistN iprop(∃ σ : KVState, etcdKV γk σ ∗ ⌜etcd_auth.stateHistOk σ ∧ etcd_auth.changesOnce σ.changes⌝)
 
 /-- `authHistMark`'s body at the global ghost state. -/
 def authHistMarkG (γz : GName) (hs : List auth.AuthState) : IProp GF :=

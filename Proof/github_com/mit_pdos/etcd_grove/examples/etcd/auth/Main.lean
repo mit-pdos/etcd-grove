@@ -79,8 +79,8 @@ theorem Main.wp_proof
   have hblen0 : boot.length = 1 := by rw [Hbf.boot.1]; rfl
   imod (ak_alloc hne id ctxs boot Hbf (by omega) (by omega)) $$ Hmarsh
     with ⟨%γ, %ρ, %E₀, %Φs, %γn, %σ₀, %Hal, Hmb, #Hnet, Hetcd, Hview⟩
-  obtain ⟨hvs, hrule, hboot, hγn1, hγn2, hσ₀, hc0, hlog⟩ := Hal
-  imod (akHist_alloc ρ.rd.kv σ₀ hσ₀) $$ Hetcd with #Hhist
+  obtain ⟨hvs, hrule, hboot, hγn1, hγn2, hσ₀, hσ₁, hc0, hlog⟩ := Hal
+  imod (akHist_alloc ρ.rd.kv σ₀ hσ₀ hσ₁) $$ Hetcd with #Hhist
   have hblen : (LogEntry.toEntries boot 0).length ≤ 2 ^ 60 := by
     simp [LogEntry.toEntries, hblen0]
   have Hdirok : netDirOk (akDir id) :=

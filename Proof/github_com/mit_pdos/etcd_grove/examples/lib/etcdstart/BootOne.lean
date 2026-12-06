@@ -165,14 +165,13 @@ theorem premises_of_specOne [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 
   rw [← hdir, ← hctxs, ← hid']
   iunfold bootstrapContract
   imodintro
-  iintro %Φ !> Hpre HΦ
-  iapply (hb cfg U γ N TLink.triv (fun _ => iprop(True)) hmap hone hnf hidr hune hplain hfips hiok (by rw [hvs, hps])
+  iintro %Lk %Ir %Φ !> Hpre HΦ
+  iapply (hb cfg U γ N Lk Ir hmap hone hnf hidr hune hplain hfips hiok (by rw [hvs, hps])
     ⟨boot, by rw [hps, hctxs]; exact hf.log, hboot⟩ (by rw [hboot]; exact hmem)) $$ [Hpre] HΦ
   isplitr
   · iexact Hpkg
-  · icases Hpre with ⟨H0, H1, H2, H3, H4, H5, H6, H7⟩
-    iframe H0 H1 H2 H3 H4 H5 H6 H7
-    first | (iintro %_; itrivial) | (isplitr; (· itrivial); iintro %_; itrivial)
+  · icases Hpre with ⟨H0, H1, H2, H3, H4, H5, H6, H7, H8, H9⟩
+    iframe H0 H1 H2 H3 H4 H5 H6 H7 H8 H9
 
 end bridge
 

@@ -194,10 +194,11 @@ theorem kv_entry_pre_on (E : apply.AEnv GF) (γr : ReadNames)
   iunfold srvKVInvsOn at Hinvs'
   icases Hinvs' with ⟨-, -, -, -, -, -, %HNx, %Hrows, -⟩
   imod kv_applied_step_on E γr A m x st _ hlen $$ Hinvs Ha Hlb with ⟨%Hp, Ha⟩
-  obtain ⟨Hpl, hdet, -, hch⟩ := Hp
-  -- (auth-lease S3a2) a KV request of the auth-on log at its lease mode (a leased put or transaction too)
+  obtain ⟨Hpl, hdet, -, hch, -⟩ := Hp
+  -- (auth-lease S3a2) a KV request of the auth-on log at its lease mode (a leased put or transaction too;
+  -- N3 m3a-ii: a compaction is no KV request)
   have hp : plainReqL γr.kv.lm rq := by
-    rcases plainEntryOn_false Hpl ht hd rq hdec with ((h1 | h | h) | h)
+    rcases Hpl ht hd rq hdec with ((h1 | h | h) | h) | h
     · exact h1
     · exfalso; rw [h.2.1] at hk; simp [apply.isKVKind] at hk
     · exfalso; rw [h.2.1] at hk; simp [apply.isKVKind] at hk
@@ -205,9 +206,10 @@ theorem kv_entry_pre_on (E : apply.AEnv GF) (γr : ReadNames)
       obtain ⟨h, -⟩ := h
       unfold apply.adminKindOk at h
       split at h <;> rename_i hkd <;> simp_all [apply.isKVKind]
+    · exfalso; rw [h.1.1] at hk; simp [apply.isKVKind] at hk
   have hna : apply.needAdminPermission rq = false := (plainReqL_facts _ rq hp).2.1
   have hlm : E.lg = false → γr.kv.lm = .none := fun hg => by
-    rw [Hrows.2.1]; exact apply.AEnv.lm_of_lg_false hg
+    rw [Hrows.1]; exact apply.AEnv.lm_of_lg_false hg
   ihave #Hinvs'' := Hinvs
   iunfold srvKVInvsOn at Hinvs''
   icases Hinvs'' with ⟨#HkI, -, #HrI, -⟩
@@ -233,7 +235,7 @@ theorem kv_entry_post_on (γr : ReadNames) (A : List EntryModel)
     (m : EntryModel) (x x' : apply.ApplyKV) (st : auth.AuthState)
     (lt' : LeaseTable) (hc : x'.chain = x.chain)
     (hx : (st, x'.log, lt') = kvEntryOn γr.kv.c0 x.chain (st, x.log, kvLeases γr.kv A) m)
-    (hch : x.chain = γr.kv.ch0) :
+    (hch : x.chain = γr.kv.ch0) (hcr : x'.crev = crevOf γr.kv (A ++ [m])) :
     kvAppliedLOn (GF := GF) γr.raft γr.kv (A ++ [m])
         (kvEntryOn γr.kv.c0 x.chain (st, x.log, kvLeases γr.kv A) m) ⊢
       kvAppliedOn γr.raft γr.kv (A ++ [m]) x' st (kvLeases γr.kv (A ++ [m])) := by
@@ -245,7 +247,7 @@ theorem kv_entry_post_on (γr : ReadNames) (A : List EntryModel)
   rw [hl]
   iunfold kvAppliedOn
   iframe Ha
-  ipureintro; rw [hc, hch]
+  ipureintro; exact ⟨by rw [hc, hch], hcr⟩
 
 end lemmas
 

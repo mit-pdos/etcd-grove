@@ -79,7 +79,7 @@ theorem StartCompactingServer.wp_proof
       hvs hrule hboot hblen Hγn1 Hγn2 Hdirok Hdir Hdirps ⟨rfl, rfl, ⟨_, rfl⟩, rfl⟩ Hpf Hcf
       (utf8Keys_insert _ _ _ Hname8 utf8Keys_empty) HnL
       (if h : retention = W64 0 then v3compactor.bootCfg_off _ _ _ _ h
-       else v3compactor.bootCfg_revision _ _ (by
+       else v3compactor.bootCfg_revision _ _ _ (by
          have : sint.Z retention ≠ 0 := fun h0 => h (by word)
          omega) Hcret) Hbuq
       Hdbo) $$ [Htok Hmb Hfresh] as %s %err Hres

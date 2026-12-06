@@ -227,6 +227,34 @@ renStep src dst γ s1 s2 Qr` with `fracRest c s` (`c + s = 1`, or `c = 1` and no
   `bootIcLaw`.
 - **Next:** the review of (W)+(H); the revival's take in crash mode (open, ledger); R9's lent WAL callees; crash-mode
   cores; then prove `bootstrapCrashContractK` and switch `bootContract`'s `.crashed` arm to it.
+**Earlier START HERE (2026-12-06, session b4r-r9fin; branch `b4r-r9/2026-12-06`, the WIP below finished, `origin/lean` `597721db39`
+merged). Green.**
+- **Fixed** the two errors below as proposed (proof-internal); nothing else followed.
+- **Gates (on `0a88293493`):** full VM build 74451 jobs exit 0; `tcb-report --check` 0 (312 axioms, 0 `sorry`s, 63
+  opaques, unchanged); `axiom-tok-check --check` 0; `mode-check --check` 0 (480); tier ok (191); bounds ok (380). Reach
+  scan (scratch collection, all 10259 roots, no `--reuse`): `nomention` `IsDirWriteable.specWal`, `walRowAt`,
+  `walRowAt_auNc`, `wal.Unsaved.wp_filesLent`, `bootstrapWalDirWriteable.wp_filesLent`, `walDiskAtI_auNc`,
+  `bootstrapWalDirWriteable.spec`: no axiom mentions any.
+
+**Earlier START HERE (2026-12-06, session b4r-r9; branch `b4r-r9-wip/2026-12-06`, on `b4r-r8-wip/2026-12-06` with `origin/lean`
+`2009af5af1` merged). WIP: NOT green; stopped at the context budget.**
+- **What is written** (ledger 2026-12-06 "`fileutil.IsDirWriteable.specWal`'s caller view made a crash-aware update"):
+  `IsDirWriteable.specWal` restated in place with `wal.Exist.spec`'s crash-aware update (COMM `notCrashed ∗ ⌜o ≠ none⌝ ∗
+  Q o`, post `∃ o, Q o`), `wp_proofWal` re-proved over `walInv_existStartNc` (**builds**); `walDiskAtI_auNc` and
+  `bootstrapWalDirWriteable.wp_proof` through it; in `RestartWalProbeLent.lean`: `walRowAt` gives `¬ walBlank`,
+  `walRowAt_auNc`, `walHist_ne_nil_of_not_blank`, `wal.Exist.wp_filesLent` over the lemma, new `wal.Unsaved.wp_filesLent`
+  and `bootstrapWalDirWriteable.wp_filesLent`. `RecordSnapshotDrop` runs after `Open` (a method of the open WAL in
+  `openWALFromSnapshot`): no lent form before `Open`.
+- **First errors (VM module build, log in the job dir `tmp/b4r-r9/b1.log`):**
+  (1) `bootstrapWalDirWriteable.lean:50`, `walDiskAtI_auNc`'s abort branch: the AU's private part is `walDiskAtI ∗
+  notCrashed` (both were in context at `iauintro`): `iframe Hnc; iunfold WalFs.walDiskAtI; iexact Hd`.
+  (2) `RestartWalProbeLent.lean:99`, `walHist_ne_nil_of_not_blank`: the binder is `{H : List (WalOpG WalEnt)}` (the
+  `d.H` type), not `WalHist`. Then the rest of `RestartWalProbeLent.lean` is unchecked.
+- **Steps left:** fix (1), (2); build the three modules (`…storage.wal.IsDirWriteableWal`,
+  `…etcdserver.RestartWalProbeLent`, `…etcdserver.bootstrapWalDirWriteable`), then the full build; gates (tcb `--check`,
+  axiom-tok `--check`, `etc/mode-check.py --check`, tier, bounds); the reach scan (`nomention` of
+  `IsDirWriteable.specWal`, `walRowAt`, `walRowAt_auNc`, `wal.Unsaved.wp_filesLent`,
+  `bootstrapWalDirWriteable.wp_filesLent`, `walDiskAtI_auNc`); STATUS; push `b4r-r9/2026-12-06`.
 
 **START HERE (2026-12-06, session b4r-r8; branch `b4r-r8-wip/2026-12-06`, on `b4r-r7/2026-12-06` `0b8bb7d659` with
 `origin/lean` `2009af5af1` merged, clean). STOPPED at task 1: nothing applied.**

@@ -64,10 +64,11 @@ def kvNx (γr : ReadNames) (on : Bool) (log : mvcc.Log) : IProp GF :=
   iprop(∃ A : List EntryModel, srvRLogLb γr.raft A ∗ ⌜kvModel γr.kv A = log ∧
     mvcc.LogPutsLe etcdKeyMax log⌝)
 
-/-- **The compaction revision is permitted** (persistent): never compacted, or a cluster permit;
-and `-1` in a cluster that never compacts. Downward closed by `kvCmpPermit_le`. -/
+/-- **The compaction revision is permitted** (persistent): never compacted, or a cluster permit
+(`kvCpOk γr.kv`'s; the `cmp` removal's Stage B, 2026-12-06: no longer `-1` in a cluster of compaction mode
+`false`, `crevOk_off.law` gone). Downward closed by `kvCmpPermit_le`. -/
 def crevOk (γr : ReadNames) (c : Int) : IProp GF :=
-  iprop((⌜c = -1⌝ ∨ kvCmpPermit γr.kv c) ∗ ⌜γr.kv.cmp = false → c = -1⌝)
+  iprop(⌜c = -1⌝ ∨ kvCmpPermit γr.kv c)
 
 /-- **A certified lower bound of the notified log** (persistent; the watch path's `histLb`): `L` a
 prefix of the notified log, and of a log that is the KV model of a committed raft log, well formed,
@@ -203,10 +204,6 @@ abbrev kvPeek.law : Prop :=
   kvStoreInv (GF := GF) kv γ γr on γs ⊢ |={E, E \ ↑kvsN}=> ∃ σ : MvccState, mvccState γ σ ∗
     histLb γr on γs σ.notifiedLog ∗ crevOk γr σ.crev ∗ kvLogLb γs σ.log ∗
     (mvccState γ σ ={E \ ↑kvsN, E}=∗ True)
-
-/-- **The never-compacting cluster**: its compaction revision `-1`. -/
-abbrev crevOk_off.law : Prop :=
-  ∀ (γr : ReadNames) (c : Int), γr.kv.cmp = false → crevOk (GF := GF) γr c ⊢ ⌜c = -1⌝
 
 /-- The boot's bound. -/
 abbrev histLb_boot.law : Prop :=

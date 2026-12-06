@@ -132,7 +132,7 @@ theorem NewServer.wp_proof_stopped (hR : NewServer.specRAt (GF := GF) (hG := hG)
   iunfold MemberDir.cfgOk at Hcfg
   icases Hcfg with ⟨%hc1, %hc2, %hc3, %hc4, #Hfg, #Hlcp, #Hzlg, #Hcfgro⟩
   obtain ⟨Hbco, -, Hcbl, Hmrb, Hmto, Hrnc, Hmmap, Hfnc, Hdwd, -, Hfgp⟩ := hc1
-  obtain ⟨Hcb, -, -, -, Hlbc⟩ := hc2
+  obtain ⟨Hcb, Hcrc, -, -, -, Hlbc⟩ := hc2
   obtain ⟨HρRaft, Hrule, Hblen, HpU, HfU, HfC⟩ := hc3
   obtain ⟨HrbN, Hbwb⟩ := hc4
   ihave #HbootR := (bootContract_stopped R cfg U γ id N dir w).trans
@@ -149,8 +149,9 @@ theorem NewServer.wp_proof_stopped (hR : NewServer.specRAt (GF := GF) (hG := hG)
   have Hγn : γn.N = srvNet γ ∧ γn.dir = dir := ⟨Hγn1, Hγn2⟩
   have h' := hR cfg U γ id ρ w.ρo E₀ N (fun _ => srvFloorFact E₀) γn dir m w.S w.σ w.i w.A w.D w.mb w.M γl
     HρRaft HrN Hrule Hnsm Hc0 Hch0 Hlog0 Hcbl Hmrb Hmto
-    -- (the `cmp` removal's Stage A1) the auto-compactor off: a compactor needs compaction mode (`srvModeOk`)
-    (Classical.byContradiction fun hr => Bool.false_ne_true (v3compactor.bootCfg_build Hcb hr).1)
+    -- (the `cmp` removal's Stage A1) the auto-compactor off: a compactor needs compaction mode (`srvModeOk`;
+    -- `cfgOk`'s coupling since Stage B)
+    (Classical.byContradiction fun hr => Bool.false_ne_true (Hcrc hr))
     HEcmp HNx0 Hbnd Hrb HrbN Hblen
     Hpfx rfl Hfgp Hdirok HpU HfU HfC Hrnc Hrdirs Hlbc Hbco Hfnc Hdwd Hbwb
   iapply h' $$ [-HΦ HR]
@@ -341,7 +342,7 @@ theorem NewServer.wp_proof_fresh (hF : ∀ on cmp : Bool, NewServer.specGAtA (GF
   iunfold MemberDir.cfgOk at Hcfg
   icases Hcfg with ⟨%hc1, %hc2, %hc3, %hc4, #Hfg, #Hlcp, #Hzlg, #Hcfgro⟩
   obtain ⟨Hbco, Hbcf, Hcbl, Hmrb, Hmto, Hrnc, Hmmap, -, Hdwd, Hnsc, Hfgp⟩ := hc1
-  obtain ⟨Hcb, Hcmpon, Hkcmp, Hatok, Hlbc⟩ := hc2
+  obtain ⟨Hcb, -, -, Hkcmp, Hatok, Hlbc⟩ := hc2
   obtain ⟨HρRaft, Hrule, Hblen, HpU, HfU, HfC⟩ := hc3
   obtain ⟨HrbN, Hbwb⟩ := hc4
   ihave #Hboot := bootContract_fresh R cfg U γ id N dir ctxs $$ Hboot
@@ -359,7 +360,7 @@ theorem NewServer.wp_proof_fresh (hF : ∀ on cmp : Bool, NewServer.specGAtA (GF
   obtain ⟨Hγn1, Hγn2, Hdirok, Hrdirs⟩ := hn
   have Hγn : γn.N = srvNet γ ∧ γn.dir = dir := ⟨Hγn1, Hγn2⟩
   have h' := hF on cmp cfg U γ id ctxs ρ E₀ N (fun _ => srvFloorFact E₀) γn dir γd m γl γa R
-    HρRaft Hrule Hnsc Hc0 Hch0 Hlog0 Hkcmp Hcbl Hmrb Hmto Hcb Hcmpon (HEcmp.trans Hkcmp) HNx0 Hbnd Hrb HrbN Hblen
+    HρRaft Hrule Hnsc Hc0 Hch0 Hlog0 Hkcmp Hcbl Hmrb Hmto Hcb (HEcmp.trans Hkcmp) HNx0 Hbnd Hrb HrbN Hblen
     Hpfx rfl Hfgp Hdirok HpU HfU HfC Hrnc Hrdirs Hatok Hlbc Hbco Hbcf Hbwb
   iapply h' $$ [-HΦ]
   · isplitl [Hγa]
