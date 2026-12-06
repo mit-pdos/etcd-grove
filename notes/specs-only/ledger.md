@@ -21771,7 +21771,7 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   floor to `-1` outside it (`kvCpOk`'s `γk.cmp = false → c = -1`), and with `cmp = true → on = false` in every `NewServer`
   variant and `srvKVInvsOn`'s `γr.kv.cmp = false` excludes compaction under auth. Real etcd decides per request (a compaction
   at or below the floor errs `ErrCompacted`, above the store's revision `ErrFutureRev`), and composes auth with compaction:
-  the auto-compactor's `srv.Compact` (`server.go:384`, `v3_server.go:382`) proposes with no token, and `Compaction` is in
+  the auto-compactor's `srv.Compact` (`server.go:381`, `v3_server.go:383` at the pin `a86c6b486`) proposes with no token, and `Compaction` is in
   neither `needAdminPermission` nor `authApplierV3`'s overrides. So the auth workloads of the dist example cannot run beside
   a compactor (`deployment.go:437-442`).
 - **Evidence.** The design (#84 7448245266 §1, §3); Stage A (the restart, crash and stop arms at any mode); the bound against

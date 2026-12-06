@@ -1200,11 +1200,11 @@ theorem NewServer.wp_proofGAtA_keeps (on cmp : Bool)
     isplitr
     · iunfold compactorOk; ileft; ipureintro; rfl
     ileft; ipureintro; rfl
-  · -- `num != 0`: by the compactor's slot (`v3compactor.bootCfg_build`), the compaction mode on,
-    -- `v3compactor.New` in revision or periodic mode, and the mode's permit
-    obtain ⟨hcmpT, Hmode', hPer, Hcrm⟩ := v3compactor.bootCfg_build Hcb
+  · -- `num != 0`: by the compactor's slot (`v3compactor.bootCfg_build`), `v3compactor.New` in
+    -- revision or periodic mode, and the mode's permit (at any compaction mode since the `cmp`
+    -- removal's Stage B)
+    obtain ⟨Hmode', hPer, Hcrm⟩ := v3compactor.bootCfg_build Hcb
       (by first | exact Hif | simpa using Hif | (intro h; exact Hif (by simp [h])))
-    subst hcmpT
     ihave #Hcppkg : isPkgInit (PROP := IProp GF)
         pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor $$ []
     · iPkgInit

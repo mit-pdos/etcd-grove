@@ -8,7 +8,7 @@ Stage A (T1–T4) landed at `5f1f2125f5` and `48fde23594`. Paths: `E/` is
 ## 0. What the survey changed in the plan
 
 1. **T7 needs on-mode compaction, which is 3a-ii.** With auth on and the auto-compactor on, etcd's
-   compactor calls `srv.Compact` (`v3compactor.New(…, srv)`), which proposes a compaction through
+   compactor calls `srv.Compact` (`v3compactor.New(…, srv)`, `server.go:381` at the pin), which proposes a compaction through
    `processInternalRaftRequestOnce`; Compaction is not in `needAdminPermission` and `authApplierV3` has no
    `Compaction` override (fork `a86c6b486`, `uber_applier.go:143`), so the entry commits and applies under
    auth. A deployment T7 admits therefore commits compactions in the auth-on log. Today nothing on-mode
