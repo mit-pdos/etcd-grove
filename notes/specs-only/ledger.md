@@ -16421,7 +16421,7 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   entry's rendering. (2) Wait for #85's T3a (escape decoding), after which the fold is defined over the full decoder.
   (3) A Perennial change modelling `reflect.New`/`Zero`/`Value.Set` (and a slice grow) over `reflectcore`, or jsongen
   per-target methods (`JSONModelUnmarshalPtr` on `*T` for `**T`; nothing found for `*[]*T` without a registry).
-- **Decision.** Pending (coordinator-E). Nothing applied.
+- **Decision.** OK: coordinator-E, #88 7447875331 (`hashState`'s post stays "some `w64`": its only use is porcupine's `Hash`, whose cache is sound for any hash). Nothing applied.
 ## 2026-12-04: `grpcFieldsMd`'s `-bin` clause stated through the server's decoder (H2)
 
 - **Spec.** `grpcFieldsMd` (`Proof/google_golang_org/grpc/InvGrpcWire.lean`), and through it `callDeposit`,
@@ -20022,6 +20022,17 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
 - **Decision.** OK: coordinator-E, #81 7447266530 (§1.3 texts, P1 `ufWire` = the instance's `roC`, P2 `send` only, the
   trust effect). The fresh non-author review (the sweep's `TestUnknownKnownField` cases for the seven types and s11rb's
   mirror test) gates the landing.
+## 2026-12-05 — new: the specs of `examples/bbolt/etcdapi`'s model (`model.go`), stage W1 of the workload proof (#88 7447368476, workload lead; awaiting coordinator-E)
+
+- **Spec.** New texts, no existing spec changes: `Spec/github_com/mit_pdos/etcd_grove/examples/bbolt/etcdapi/` `writes`,
+  `copyState`, `copyBucket`, `sortStrings`, `pairs`, `dump`, `stateOf`, `rangeOf`, `upTo`, `apply`, `runTxn`, `samePairs`,
+  `sameDump`, `sameResult`, `sameResults`, `sameBucket`, `sameState`, `hashString`, `hashState`, `modelFrom`, over the
+  vocabulary of `Proof/.../etcdapi/ModelDefs.lean` (the model's state is bbolt's `Data`; `TxnA`/`ResA`/`OutA`; a decoder
+  `dec` of porcupine's operations, since a boxed `Txn` holds slice headers). SpecPlan: none (no etcdapi specs there).
+- **Defect.** None: no spec existed.
+- **Evidence.** The Go program; `notes/bbolt-etcdapi-proof.md`, "W1".
+- **Change.** Add the 20 texts. No axiom, no trusted text.
+- **Decision.** Pending (coordinator-E).
 ## 2026-12-05 — The Watch request model's `send` pins the unknown fields to `[]` at every level (`v3rpc.watchReqSend`, `v3rpc.createReqSend`) (#81, grpc lead 12; decided, coordinator-E #81 7446942333)
 
 - **Spec.** `v3rpc.watchReqSend` and `v3rpc.createReqSend` (`v3rpc/InvWatchStream.lean`, the old trusted Watch request
