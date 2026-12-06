@@ -5,7 +5,7 @@ given back at whatever the deadline now is), then reads one frame on the end `s`
 of its 8-byte header, then of its body), for a reader that has read `R`. It returns `ok = true` with a
 fresh `dec` on the body `bd` of a frame it read whole, at most `maxFrame` bytes (a longer length
 ends the read, unread); whatever it returns, the reader has read `got` after `R`, and the `dec`'s
-flag is `ok`. What the frame means is the protocol's: `recvTokL`'s laws give `protoPrefix P cn
+flag is `ok`; on a failure the `dec` is `dec{}`, its slice nil (empty). What the frame means is the protocol's: `recvTokL`'s laws give `protoPrefix P cn
 (R ++ got)` (`recvTokL_proto`, `recvTokL_later`).
 -/
 module
@@ -40,7 +40,7 @@ abbrev recv.spec : Prop :=
     (App (Val (@! github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.recv)) (Val #c))
   {{ (dv : EDec) (ok : Bool), RET (PairV #dv #ok); ∃ (got : List w8) (rb' : Bool),
       recvTokL (Gg := hG.goose_globalGS) cn s P (R ++ got) ∗ rdlTok (Gg := hG.goose_globalGS) cn s rb' ∗ ⌜dv.ok' = ok⌝ ∗
-      (⌜ok = false⌝ ∨ ∃ bd, ⌜ok = true ∧ got = frame bd ∧ bd.length ≤ maxFrame⌝ ∗ dv.b' ↦* bd) }}
+      (⌜ok = false⌝ ∗ dv.b' ↦* ([] : List w8) ∨ ∃ bd, ⌜ok = true ∧ got = frame bd ∧ bd.length ≤ maxFrame⌝ ∗ dv.b' ↦* bd) }}
 
 end spec
 

@@ -70,14 +70,7 @@ open bbolt (Data BktData BoltEnt bktEnts)
 section pure
 variable [GooseExts]
 
-theorem commitsOf_append (a b : List Ev) : commitsOf (a ++ b) = commitsOf a ++ commitsOf b := by
-  induction a with
-  | nil => rfl
-  | cons e a ih => cases e <;> simp [commitsOf, ih]
-
-theorem nCommits_append (a b : List Ev) : nCommits (a ++ b) = nCommits a + nCommits b := by
-  simp [nCommits, commitsOf_append]
-
+-- (`commitsOf_append`: Ghost.lean)
 theorem nCommits_le_of_prefix {es evs : List Ev} (h : es <+: evs) : nCommits es ≤ nCommits evs := by
   obtain ⟨t, rfl⟩ := h
   rw [nCommits_append]; omega
@@ -110,17 +103,6 @@ theorem stOf_nCommits (evs : List Ev) : stOf evs (nCommits evs) = stEnd evs := b
 theorem stOf_durPre (evs : List Ev) (δ k : Nat) (hk : k ≤ δ) :
     stOf (durPre evs δ) k = stOf evs k := by
   unfold stOf; rw [commitsOf_durPre, List.take_take, Nat.min_eq_left hk]
-
-theorem durPre_prefix (evs : List Ev) (δ : Nat) : durPre evs δ <+: evs := by
-  induction evs generalizing δ with
-  | nil => simp [durPre]
-  | cons e evs ih =>
-    cases e with
-    | read tok τ => simpa [durPre] using ih δ
-    | commit tok t τ =>
-      by_cases h : δ = 0
-      · simp [durPre, h]
-      · simpa [durPre, h] using ih (δ - 1)
 
 /-- The durable prefix grows with `δ`. -/
 theorem durPre_mono (evs : List Ev) {δ δ' : Nat} (h : δ ≤ δ') : durPre evs δ <+: durPre evs δ' := by
@@ -169,11 +151,6 @@ theorem readToks_append (a b : List Ev) : readToks (a ++ b) = readToks a ++ read
   induction a with
   | nil => rfl
   | cons e a ih => cases e <;> simp [readToks, ih]
-
-theorem commitToks_append (a b : List Ev) : commitToks (a ++ b) = commitToks a ++ commitToks b := by
-  induction a with
-  | nil => rfl
-  | cons e a ih => cases e <;> simp [commitToks, ih]
 
 /-- **The raise**: more of the log durable, up to its commits. -/
 theorem LogWf.raise {evs : List Ev} {δ : Nat} (h : LogWf evs δ) (δ' : Nat) (hδ : δ' ≤ nCommits evs) :

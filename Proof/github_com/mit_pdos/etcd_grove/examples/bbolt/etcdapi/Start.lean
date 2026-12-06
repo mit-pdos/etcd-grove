@@ -85,7 +85,9 @@ theorem etcdapiGS_alloc (E : CoPset) :
   imod ghostVar_alloc (GF := GF) () with ⟨%γw, -⟩
   imod ghostVar_alloc (GF := GF) () with ⟨%γabs, -⟩
   imod ghostVar_alloc (GF := GF) () with ⟨%γlend, -⟩
-  let γ0 : RoundNames := ⟨γiss, γun, γw, γabs, γlend⟩
+  imod ghostVar_alloc (GF := GF) () with ⟨%γcw, -⟩
+  imod ghostVar_alloc (GF := GF) () with ⟨%γcseal, -⟩
+  let γ0 : RoundNames := ⟨γiss, γun, γw, γabs, γlend, γcw, γcseal⟩
   imod mono_list_own_alloc (GF := GF) ([γ0] : List RoundNames) with ⟨%γrounds, Hrounds, -⟩
   let eg : EtcdapiGS := ⟨γclk, γcur, γgens, γgen, γdur, γrounds⟩
   imod inv_alloc logN E (logInv (eg := eg)) $$ [HE0 Hgens Hdur Hgen1] with #Hlog

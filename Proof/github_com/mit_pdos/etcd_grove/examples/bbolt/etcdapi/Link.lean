@@ -7,15 +7,17 @@ hand.
 `#print axioms` on a result is its trust base.
 
 Generated with `--skip-unproved`: not linked yet (no proof file, or reaching such a function):
-`etcdapi_client`, `etcdapi_defrag`, `etcdapi_end_`, `etcdapi_oneShot`, `etcdapi_randomOneShot`,
-`etcdapi_roundTrip`, `etcdapi_server__oneShot`, `etcdapi_server__runOp`,
-`etcdapi_server__shared`, `etcdapi_server__view`, `etcdapi_session`.
+`etcdapi_Check`, `etcdapi_checkRound`, `etcdapi_end_`, `etcdapi_server__oneShot`,
+`etcdapi_server__runOp`, `etcdapi_server__shared`, `etcdapi_server__view`.
 -/
 module
 
+public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.WellFormed
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.answer
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.apply
+public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.audit
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.bucket
+public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.client
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.copyBucket
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.copyState
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.dec__bool1
@@ -26,6 +28,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.dec__p
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.dec__result
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.dec__str
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.dec__u64
+public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.defrag
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.dial
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.dump
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.enc__bool1
@@ -45,13 +48,16 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.histor
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.history__now
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.key
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.modelFrom
+public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.oneShot
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.pairs
+public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.randomOneShot
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.randomOp
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.randomValue
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.rangeOf
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.readFull
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.recv
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.rollback
+public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.roundTrip
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.runTxn
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.sameBucket
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.sameDump
@@ -60,6 +66,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.sameRe
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.sameResults
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.sameState
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.send
+public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.session
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.sortStrings
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.stateOf
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.unsafeRange
@@ -73,7 +80,9 @@ public import Net.Proof.net.Conn__SetReadDeadline
 public import Perennial.Proof.time.Link
 public import Perennial.Proof.math.rand.Link
 public import Net.Proof.net.DialTimeout
+public import Net.Proof.net.Conn__Close
 public import Perennial.Proof.sync.Link
+public import Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.scw.Link
 public import Proof.go_etcd_io.bbolt.Link
 
 @[expose] public section
@@ -105,6 +114,10 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.Assumptions]
 variable [π : Net.NetProtoGS] [package_sem_net : net.Assumptions] [eg : EtcdGrove.bbolt_etcdapi.EtcdapiGS] [σ : Net.NetSlotGS]
+
+theorem wp_WellFormed :
+    EtcdGrove.bbolt_etcdapi.WellFormed.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.bbolt_etcdapi.WellFormed.wp_proof _root_.Perennial.EtcdGrove.scw.wp_AddrOk
 
 theorem enc.wp_byte1 :
     EtcdGrove.bbolt_etcdapi.enc.byte1.spec (GF := GF) (hG := hG) :=
@@ -174,9 +187,41 @@ theorem wp_apply :
     EtcdGrove.bbolt_etcdapi.apply.spec (GF := GF) (hG := hG) :=
   EtcdGrove.bbolt_etcdapi.apply.wp_proof wp_writes wp_dump wp_copyState wp_copyBucket wp_rangeOf wp_upTo wp_pairs
 
-theorem wp_bucket :
-    EtcdGrove.bbolt_etcdapi.bucket.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.bbolt_etcdapi.bucket.wp_proof _root_.Perennial.math.rand.wp_Intn
+theorem wp_dial :
+    EtcdGrove.bbolt_etcdapi.dial.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.bbolt_etcdapi.dial.wp_proof _root_.Perennial.net.DialTimeout.wp_proof
+
+theorem history.wp_now :
+    EtcdGrove.bbolt_etcdapi.history.now.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.bbolt_etcdapi.history.now.wp_proof _root_.Perennial.sync.Mutex.wp_Lock _root_.Perennial.sync.Mutex.wp_Unlock
+
+theorem wp_readFull :
+    EtcdGrove.bbolt_etcdapi.readFull.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.bbolt_etcdapi.readFull.wp_proof net.Conn.Read.wp_proof
+
+theorem dec.wp_u64 :
+    EtcdGrove.bbolt_etcdapi.dec.u64.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.bbolt_etcdapi.dec.u64.wp_proof
+
+theorem wp_recv :
+    EtcdGrove.bbolt_etcdapi.recv.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.bbolt_etcdapi.recv.wp_proof _root_.Perennial.time.wp_Now _root_.Perennial.time.Time.wp_Add _root_.Perennial.net.Conn.SetReadDeadline.wp_proof wp_readFull dec.wp_u64
+
+theorem wp_roundTrip :
+    EtcdGrove.bbolt_etcdapi.roundTrip.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.bbolt_etcdapi.roundTrip.wp_proof wp_send wp_recv
+
+theorem history.wp_add :
+    EtcdGrove.bbolt_etcdapi.history.add.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.bbolt_etcdapi.history.add.wp_proof _root_.Perennial.sync.Mutex.wp_Lock _root_.Perennial.sync.Mutex.wp_Unlock
+
+theorem wp_failed :
+    EtcdGrove.bbolt_etcdapi.failed.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.bbolt_etcdapi.failed.wp_proof
+
+theorem enc.wp_op :
+    EtcdGrove.bbolt_etcdapi.enc.op.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.bbolt_etcdapi.enc.op.wp_proof enc.wp_byte1 enc.wp_str enc.wp_u64
 
 theorem dec.wp_byte1 :
     EtcdGrove.bbolt_etcdapi.dec.byte1.spec (GF := GF) (hG := hG) :=
@@ -186,21 +231,9 @@ theorem dec.wp_bool1 :
     EtcdGrove.bbolt_etcdapi.dec.bool1.spec (GF := GF) (hG := hG) :=
   EtcdGrove.bbolt_etcdapi.dec.bool1.wp_proof dec.wp_byte1
 
-theorem dec.wp_u64 :
-    EtcdGrove.bbolt_etcdapi.dec.u64.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.bbolt_etcdapi.dec.u64.wp_proof
-
 theorem dec.wp_str :
     EtcdGrove.bbolt_etcdapi.dec.str.spec (GF := GF) (hG := hG) :=
   EtcdGrove.bbolt_etcdapi.dec.str.wp_proof dec.wp_u64
-
-theorem dec.wp_op :
-    EtcdGrove.bbolt_etcdapi.dec.op.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.bbolt_etcdapi.dec.op.wp_proof dec.wp_byte1 dec.wp_str dec.wp_u64
-
-theorem dec.wp_ops :
-    EtcdGrove.bbolt_etcdapi.dec.ops.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.bbolt_etcdapi.dec.ops.wp_proof dec.wp_u64 dec.wp_op
 
 theorem dec.wp_pairs :
     EtcdGrove.bbolt_etcdapi.dec.pairs.spec (GF := GF) (hG := hG) :=
@@ -210,21 +243,61 @@ theorem dec.wp_result :
     EtcdGrove.bbolt_etcdapi.dec.result.spec (GF := GF) (hG := hG) :=
   EtcdGrove.bbolt_etcdapi.dec.result.wp_proof dec.wp_byte1 dec.wp_bool1 dec.wp_str dec.wp_pairs dec.wp_u64
 
-theorem wp_dial :
-    EtcdGrove.bbolt_etcdapi.dial.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.bbolt_etcdapi.dial.wp_proof _root_.Perennial.net.DialTimeout.wp_proof
+theorem wp_oneShot :
+    EtcdGrove.bbolt_etcdapi.oneShot.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.bbolt_etcdapi.oneShot.wp_proof wp_dial history.wp_now wp_roundTrip history.wp_add wp_failed enc.wp_byte1 enc.wp_bool1 enc.wp_u64 enc.wp_op dec.wp_byte1 dec.wp_u64 dec.wp_result _root_.Perennial.net.Conn.Close.wp_proof
 
-theorem enc.wp_op :
-    EtcdGrove.bbolt_etcdapi.enc.op.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.bbolt_etcdapi.enc.op.wp_proof enc.wp_byte1 enc.wp_str enc.wp_u64
+theorem wp_stateOf :
+    EtcdGrove.bbolt_etcdapi.stateOf.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.bbolt_etcdapi.stateOf.wp_proof
+
+theorem wp_audit :
+    EtcdGrove.bbolt_etcdapi.audit.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.bbolt_etcdapi.audit.wp_proof wp_oneShot wp_stateOf
+
+theorem wp_bucket :
+    EtcdGrove.bbolt_etcdapi.bucket.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.bbolt_etcdapi.bucket.wp_proof _root_.Perennial.math.rand.wp_Intn
+
+theorem wp_key :
+    EtcdGrove.bbolt_etcdapi.key.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.bbolt_etcdapi.key.wp_proof _root_.Perennial.math.rand.wp_Intn
+
+theorem wp_randomValue :
+    EtcdGrove.bbolt_etcdapi.randomValue.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.bbolt_etcdapi.randomValue.wp_proof _root_.Perennial.math.rand.wp_Intn
+
+theorem wp_randomOp :
+    EtcdGrove.bbolt_etcdapi.randomOp.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.bbolt_etcdapi.randomOp.wp_proof _root_.Perennial.math.rand.wp_Intn wp_bucket wp_key wp_randomValue
+
+theorem wp_randomOneShot :
+    EtcdGrove.bbolt_etcdapi.randomOneShot.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.bbolt_etcdapi.randomOneShot.wp_proof _root_.Perennial.math.rand.wp_Intn wp_randomOp wp_oneShot
+
+theorem wp_session :
+    EtcdGrove.bbolt_etcdapi.session.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.bbolt_etcdapi.session.wp_proof _root_.Perennial.math.rand.wp_Intn wp_dial history.wp_now wp_roundTrip history.wp_add wp_randomOp enc.wp_byte1 enc.wp_bool1 enc.wp_op dec.wp_byte1 dec.wp_result _root_.Perennial.net.Conn.Close.wp_proof
+
+theorem wp_defrag :
+    EtcdGrove.bbolt_etcdapi.defrag.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.bbolt_etcdapi.defrag.wp_proof _root_.Perennial.math.rand.wp_Intn wp_dial history.wp_now wp_roundTrip history.wp_add enc.wp_byte1 enc.wp_u64 dec.wp_byte1 _root_.Perennial.net.Conn.Close.wp_proof
+
+theorem wp_client :
+    EtcdGrove.bbolt_etcdapi.client.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.bbolt_etcdapi.client.wp_proof _root_.Perennial.math.rand.wp_Intn wp_randomOneShot wp_session wp_defrag
+
+theorem dec.wp_op :
+    EtcdGrove.bbolt_etcdapi.dec.op.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.bbolt_etcdapi.dec.op.wp_proof dec.wp_byte1 dec.wp_str dec.wp_u64
+
+theorem dec.wp_ops :
+    EtcdGrove.bbolt_etcdapi.dec.ops.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.bbolt_etcdapi.dec.ops.wp_proof dec.wp_u64 dec.wp_op
 
 theorem wp_etcdOptions :
     EtcdGrove.bbolt_etcdapi.etcdOptions.spec (GF := GF) (hG := hG) :=
   EtcdGrove.bbolt_etcdapi.etcdOptions.wp_proof
-
-theorem wp_failed :
-    EtcdGrove.bbolt_etcdapi.failed.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.bbolt_etcdapi.failed.wp_proof
 
 theorem fileWriter.wp_Write :
     EtcdGrove.bbolt_etcdapi.fileWriter.Write.spec (GF := GF) (hG := hG) :=
@@ -241,18 +314,6 @@ theorem wp_hashString :
 theorem wp_hashState :
     EtcdGrove.bbolt_etcdapi.hashState.spec (GF := GF) (hG := hG) :=
   EtcdGrove.bbolt_etcdapi.hashState.wp_proof wp_hashString
-
-theorem history.wp_add :
-    EtcdGrove.bbolt_etcdapi.history.add.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.bbolt_etcdapi.history.add.wp_proof _root_.Perennial.sync.Mutex.wp_Lock _root_.Perennial.sync.Mutex.wp_Unlock
-
-theorem history.wp_now :
-    EtcdGrove.bbolt_etcdapi.history.now.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.bbolt_etcdapi.history.now.wp_proof _root_.Perennial.sync.Mutex.wp_Lock _root_.Perennial.sync.Mutex.wp_Unlock
-
-theorem wp_key :
-    EtcdGrove.bbolt_etcdapi.key.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.bbolt_etcdapi.key.wp_proof _root_.Perennial.math.rand.wp_Intn
 
 theorem wp_runTxn :
     EtcdGrove.bbolt_etcdapi.runTxn.spec (GF := GF) (hG := hG) :=
@@ -286,29 +347,9 @@ theorem wp_modelFrom :
     EtcdGrove.bbolt_etcdapi.modelFrom.spec (GF := GF) (hG := hG) :=
   EtcdGrove.bbolt_etcdapi.modelFrom.wp_proof wp_runTxn wp_sameResults wp_sameState wp_hashState
 
-theorem wp_randomValue :
-    EtcdGrove.bbolt_etcdapi.randomValue.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.bbolt_etcdapi.randomValue.wp_proof _root_.Perennial.math.rand.wp_Intn
-
-theorem wp_randomOp :
-    EtcdGrove.bbolt_etcdapi.randomOp.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.bbolt_etcdapi.randomOp.wp_proof _root_.Perennial.math.rand.wp_Intn wp_bucket wp_key wp_randomValue
-
-theorem wp_readFull :
-    EtcdGrove.bbolt_etcdapi.readFull.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.bbolt_etcdapi.readFull.wp_proof net.Conn.Read.wp_proof
-
-theorem wp_recv :
-    EtcdGrove.bbolt_etcdapi.recv.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.bbolt_etcdapi.recv.wp_proof _root_.Perennial.time.wp_Now _root_.Perennial.time.Time.wp_Add _root_.Perennial.net.Conn.SetReadDeadline.wp_proof wp_readFull dec.wp_u64
-
 theorem wp_rollback :
     EtcdGrove.bbolt_etcdapi.rollback.spec (GF := GF) (hG := hG) :=
   EtcdGrove.bbolt_etcdapi.rollback.wp_proof bbolt.Tx.wp_Rollback
-
-theorem wp_stateOf :
-    EtcdGrove.bbolt_etcdapi.stateOf.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.bbolt_etcdapi.stateOf.wp_proof
 
 theorem wp_unsafeRange :
     EtcdGrove.bbolt_etcdapi.unsafeRange.spec (GF := GF) (hG := hG) :=

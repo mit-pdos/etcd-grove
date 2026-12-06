@@ -1,7 +1,7 @@
 /- Lean-first (no Rocq counterpart).
 
-`history.now()`: the next reading of the round's clock. Over a client's handle of round `ρ`'s history
-(`histOwn h ρ q`, `Ghost.lean`) and any earlier reading `τ0`: the reading `t` is positive, a reading of
+`history.now()`: the next reading of the round's clock. Over a client's right to record in round `ρ`'s
+history (`histView h ρ q`, `Ghost.lean`: the view part of its handle suffices) and any earlier reading `τ0`: the reading `t` is positive, a reading of
 the clock (`clkLb (ρ, t)`), and after `τ0`. (The clock does not wrap: the history's time receipts,
 `isHist`'s bound.)
 -/
@@ -33,9 +33,9 @@ variable [eg : EtcdapiGS] [π : NetProtoGS] [σ : NetSlotGS]
 /-- See the file header. -/
 abbrev history.now.spec : Prop :=
   ∀ (h : Loc) (ρ : Nat) (q : Qp) (τ0 : Clk),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi ∗ histOwn h ρ q ∗ clkLb τ0 }}
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi ∗ histView h ρ q ∗ clkLb τ0 }}
     (App (h @!! go.GoType.PointerType github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.history.ty @!! go!"now") (Val #()))
-  {{ (t : w64), RET #t; histOwn h ρ q ∗ clkLb ((ρ, t.toNat) : Clk) ∗
+  {{ (t : w64), RET #t; histView h ρ q ∗ clkLb ((ρ, t.toNat) : Clk) ∗
       ⌜0 < sint.Z t ∧ clkLt τ0 (ρ, t.toNat)⌝ }}
 
 end spec

@@ -43,7 +43,7 @@ theorem history.add.wp_proof (wp_Lock : sync.Mutex.Lock.spec (GF := GF) (hG := h
     history.add.spec (GF := GF) (hG := hG) := by
   intro h ρ q q' x y call ret r
   wp_start as ⟨Hh, #Hx, #Hy, %Hcr, #Hrec, Htok, Hun⟩
-  unfold histOwn
+  unfold histView
   icases Hh with ⟨%γr, #Hi, Hw⟩
   unfold isHist
   icases Hi with ⟨%Hrb, #Hround, #Hmu, #Hinv, #Hclk⟩
@@ -54,7 +54,7 @@ theorem history.add.wp_proof (wp_Lock : sync.Mutex.Lock.spec (GF := GF) (hG := h
   icases HR with ⟨%c, %sl, %ops, %abs, Hcl, Hops, #Hsl, Hcap, Hrc, Habs, Hl⟩
   icases receipt_add_one_lt (c + ops.length) $$ [$Hr $Hrc] with ⟨%Hlt, Hrc⟩
   have hc : c < 2 ^ 63 := by have := Hrb; omega
-  wp_auto_lc 2
+  wp_auto_lc 3
   iapply fupd_wp
   imod hist_lend ⊤ (fun _ _ => CoPset.mem_full) ρ h γr q c sl hc $$ [$Hlc1 $Hinv $Hw $Hl $Hcl $Hops]
     with ⟨Hcl, Hops, Hw, Hl⟩
@@ -65,8 +65,8 @@ theorem history.add.wp_proof (wp_Lock : sync.Mutex.Lock.spec (GF := GF) (hG := h
   iintro %sl2 ⟨Hsl2, -⟩
   wp_apply wp_slice_append_persistent (V := Operation) sl ops _ _ (DFrac.own 1) $$ [$Hsl $Hcap $Hsl2] as %sl' ⟨#Hsl', Hcap, -⟩
   iapply fupd_wp
-  imod hist_return_add ρ h γr q.half q.half q' c sl sl' ops abs _ r
-    $$ [$Hlc2 $Hinv $Hround $Hw $Hl $Hcl $Hops $Hsl $Hsl' $Habs $Htok $Hun] with ⟨Hw, Hl, Hcl, Hops, Habs⟩
+  imod hist_return_add ρ h γr q.half q.half q' c sl sl' ops abs _ r (by have := Hrb; omega)
+    $$ [$Hlc2 $Hlc3 $Hinv $Hclk $Hround $Hw $Hl $Hcl $Hops $Hsl $Hsl' $Habs $Htok $Hun] with ⟨Hw, Hl, Hcl, Hops, Habs⟩
   · unfold opRec
     isplitr
     · unfold ioRep

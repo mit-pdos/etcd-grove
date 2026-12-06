@@ -108,10 +108,6 @@ theorem stOf_snoc_read (es : List Ev) (tok : Tok) (τ : Clk) (k : Nat) :
     stOf (es ++ [Ev.read tok τ]) k = stOf es k := by
   unfold stOf; rw [commitsOf_snoc_read]
 
-theorem stEnd_snoc_read (es : List Ev) (tok : Tok) (τ : Clk) :
-    stEnd (es ++ [Ev.read tok τ]) = stEnd es := by
-  unfold stEnd; rw [commitsOf_snoc_read]
-
 theorem stOf_snoc_commit_le (es : List Ev) (tok : Tok) (t : TxnA) (τ : Clk) (k : Nat)
     (hk : k ≤ nCommits es) : stOf (es ++ [Ev.commit tok t τ]) k = stOf es k := by
   unfold stOf; rw [commitsOf_snoc_commit, List.take_append_of_le_length hk]

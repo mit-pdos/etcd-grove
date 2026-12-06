@@ -436,6 +436,14 @@ theorem applyA_ok (D : Data) (w : Bool) (op : EOp)
     applyA D w op = applyOkA D op := by
   unfold applyA applyOkA; rw [if_neg h]; rfl
 
+/-- The whole-database read (`audit`'s one `opHash`, the other fields empty). -/
+def hashOp : EOp := { Kind' := W8 4, Bucket' := [], Key' := [], Val' := [], End' := [], Limit' := 0 }
+
+/-- `audit`'s view reads the dump of the state. -/
+theorem runTxnA_hash (D : Data) : (runTxnA D ⟨false, [hashOp], false⟩).2 = [{ dump := dumpA D }] := by
+  simp [runTxnA, runOpsA, applyA, hashOp, writesA, kHash, kSnapshot, kPut, kDelete, kCreateBucket,
+    kDeleteBucket]
+
 end applyS
 
 section resLits
@@ -733,6 +741,14 @@ theorem bktPairs_acc (l : Loc) (v : EBkt) (dq : DFrac) :
         l ↦{dq} v) :=
   AccessStrict.access_strict
 
+/-- A `Result`'s `Dump` field, through its points-to. -/
+theorem resDump_acc (l : Loc) (v : EResult) (dq : DFrac) :
+    (l ↦{dq} v : IProp GF) ⊢
+      l.[github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.Result, go!"Dump"] ↦{dq} v.Dump' ∗
+      (l.[github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.Result, go!"Dump"] ↦{dq} v.Dump' -∗
+        l ↦{dq} v) :=
+  AccessStrict.access_strict
+
 end acc
 
 /-! ## Insertion sort -/
@@ -786,6 +802,96 @@ theorem set_swap_adj' {α : Type} (L : List α) (b a : α) (T : List α) :
     ((L ++ b :: a :: T).set L.length a).set (L.length + 1) b = L ++ a :: b :: T := by
   rw [List.set_append_right _ _ (by omega), List.set_append_right _ _ (by omega)]
   simp
+
+
+section persist
+open Iris Iris.BI Iris.ProofMode
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+variable [package_sem : github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.Assumptions]
+
+/-- A result's entries made read-only for good. -/
+theorem pairsOwn_persist (sl : GoSlice) (es : List BoltEnt) :
+    pairsOwn (GF := GF) (DFrac.own 1) sl es ⊢ |==> pairsOwn DFrac.discard sl es := by
+  unfold pairsOwn
+  iintro ⟨%ps, Hs, %h⟩
+  imod ownSlice_persist _ _ _ $$ Hs with Hs
+  imodintro
+  iexists ps
+  iframe Hs
+  ipureintro; exact h
+
+theorem bktOwns_persist : ∀ (bs : List EBkt) (d : List (GoString × List BoltEnt)),
+    ([∗list] b;e ∈ bs;d, bktOwn (GF := GF) (DFrac.own 1) b e) ⊢
+      |==> [∗list] b;e ∈ bs;d, bktOwn DFrac.discard b e
+  | [], [] => by iintro -; imodintro; iapply BigSepL2.bigSepL2_nil.2; iempintro
+  | [], _ :: _ => by iintro H; ihave %Hl := BigSepL2.bigSepL2_length $$ H; simp at Hl
+  | _ :: _, [] => by iintro H; ihave %Hl := BigSepL2.bigSepL2_length $$ H; simp at Hl
+  | b :: bs, e :: d => by
+    iintro H
+    icases BigSepL2.bigSepL2_cons.1 $$ H with ⟨H1, H2⟩
+    ihave ⟨%h1, Hp⟩ : (⌜b.Name' = e.1⌝ ∗ pairsOwn (DFrac.own 1) b.Pairs' e.2 : IProp GF) $$ [H1]
+    · unfold bktOwn; iexact H1
+    imod pairsOwn_persist _ _ $$ Hp with Hp
+    imod bktOwns_persist bs d $$ H2 with H2
+    imodintro
+    iapply BigSepL2.bigSepL2_cons.2
+    iframe H2
+    unfold bktOwn
+    iframe Hp
+    ipureintro; exact h1
+
+theorem dumpOwn_persist (sl : GoSlice) (d : List (GoString × List BoltEnt)) :
+    dumpOwn (GF := GF) (DFrac.own 1) sl d ⊢ |==> dumpOwn DFrac.discard sl d := by
+  unfold dumpOwn
+  iintro ⟨%bs, Hs, Hb⟩
+  imod ownSlice_persist _ _ _ $$ Hs with Hs
+  imod bktOwns_persist bs d $$ Hb with Hb
+  imodintro
+  iexists bs
+  iframe
+
+theorem resOwn_persist (r : EResult) (ra : ResA) :
+    resOwn (GF := GF) (DFrac.own 1) r ra ⊢ |==> resOwn DFrac.discard r ra := by
+  unfold resOwn
+  iintro ⟨%h, Hp, Hd⟩
+  imod pairsOwn_persist _ _ $$ Hp with Hp
+  imod dumpOwn_persist _ _ $$ Hd with Hd
+  imodintro
+  iframe
+  ipureintro; exact h
+
+theorem resOwns_persist : ∀ (xs : List EResult) (ras : List ResA),
+    ([∗list] r;ra ∈ xs;ras, resOwn (GF := GF) (DFrac.own 1) r ra) ⊢
+      |==> [∗list] r;ra ∈ xs;ras, resOwn DFrac.discard r ra
+  | [], [] => by iintro -; imodintro; iapply BigSepL2.bigSepL2_nil.2; iempintro
+  | [], _ :: _ => by iintro H; ihave %Hl := BigSepL2.bigSepL2_length $$ H; simp at Hl
+  | _ :: _, [] => by iintro H; ihave %Hl := BigSepL2.bigSepL2_length $$ H; simp at Hl
+  | x :: xs, y :: ys => by
+    iintro H
+    icases BigSepL2.bigSepL2_cons.1 $$ H with ⟨H1, H2⟩
+    imod resOwn_persist _ _ $$ H1 with H1
+    imod resOwns_persist xs ys $$ H2 with H2
+    imodintro
+    iapply BigSepL2.bigSepL2_cons.2
+    iframe
+
+instance pairsOwn_discard_persistent sl es : Persistent (pairsOwn (GF := GF) DFrac.discard sl es) := by
+  unfold pairsOwn; infer_instance
+instance bktOwn_discard_persistent b e : Persistent (bktOwn (GF := GF) DFrac.discard b e) := by
+  unfold bktOwn; infer_instance
+instance dumpOwn_discard_persistent sl d : Persistent (dumpOwn (GF := GF) DFrac.discard sl d) := by
+  unfold dumpOwn; infer_instance
+instance resOwn_discard_persistent r ra : Persistent (resOwn (GF := GF) DFrac.discard r ra) := by
+  unfold resOwn; infer_instance
+instance resultsOwn_discard_persistent sl rs : Persistent (resultsOwn (GF := GF) DFrac.discard sl rs) := by
+  unfold resultsOwn; infer_instance
+instance outOwn_discard_persistent y out : Persistent (outOwn (GF := GF) DFrac.discard y out) := by
+  unfold outOwn; infer_instance
+
+end persist
 
 end bbolt_etcdapi
 end EtcdGrove

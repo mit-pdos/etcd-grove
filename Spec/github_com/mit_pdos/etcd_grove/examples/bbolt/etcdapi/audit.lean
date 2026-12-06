@@ -1,8 +1,10 @@
 /- Lean-first (no Rocq counterpart).
 
-`audit(d, h)`: reads the whole database by views of one `opHash`, until one is answered. Over a
-client's handle of round `ρ`'s history and the server's address: a fresh state map holding the state
-`stEnd es` a durable prefix `es` of the log ends in (the answered view's read event ends `es`).
+`audit(d, h)`: reads the whole database by views of one `opHash`, until one is answered. Over the
+right to record, in round `ρ`'s history, transactions that never commit (`histView`: the audit records
+only views) and the server's address: a fresh state map holding the state
+`stEnd es` a durable prefix `es` of the log ends in (the answered view's read event ends `es`), which
+extends `es0`, any prefix durable at the call.
 -/
 module
 
@@ -31,10 +33,11 @@ variable [eg : EtcdapiGS] [π : NetProtoGS] [σ : NetSlotGS]
 
 /-- See the file header. -/
 abbrev audit.spec : Prop :=
-  ∀ (d : EDeployment) (h : Loc) (ρ : Nat) (q : Qp),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi ∗ etcdapiAddr d.Server' ∗ histOwn h ρ q }}
+  ∀ (d : EDeployment) (h : Loc) (ρ : Nat) (q : Qp) (es0 : List Ev),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi ∗ etcdapiAddr d.Server' ∗ histView h ρ q ∗ evDur es0 }}
     (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.audit)) (Val #d)) (Val #h))
-  {{ (l : Loc), RET #l; histOwn h ρ q ∗ ∃ es : List Ev, stateOwn (DFrac.own 1) l (stEnd es) ∗ evDur es }}
+  {{ (l : Loc), RET #l; histView h ρ q ∗ ∃ es : List Ev, stateOwn (DFrac.own 1) l (stEnd es) ∗ evDur es ∗
+      ⌜es0 <+: es⌝ }}
 
 end spec
 

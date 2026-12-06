@@ -3,11 +3,13 @@
 `Check(d)`: the checker's machine. Over the log's and the clock's invariants and the checker's start
 (`chkStart`: round `0`'s names, an empty round, and half of the clock at `(0, 0)`), and, if the server's
 address is valid, its protocol: it never panics, and returns only if the address is not valid (Go's
-`WellFormed`), under the time receipts' bound.
+`WellFormed`), under the time receipts' bound, with the live threads bounded and the caller's level token
+`0` (`checkRound`'s).
 -/
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.Witness
+public import Perennial.ProgramLogic.Bounds
 
 @[expose] public section
 
@@ -32,11 +34,11 @@ variable [eg : EtcdapiGS] [π : NetProtoGS] [σ : NetSlotGS]
 
 /-- See the file header. -/
 abbrev Check.spec : Prop :=
-  ∀ (d : EDeployment),
+  ∀ [ThreadBoundLe GF (2 ^ 30)] (d : EDeployment),
   receiptBound GF ≤ 2 ^ 63 →
-  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi ∗ logCtx ∗ clkCtx ∗ chkStart ∗ (⌜addrOk d.Server' = false⌝ ∨ etcdapiAddr d.Server') }}
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi ∗ logCtx ∗ clkCtx ∗ chkStart ∗ (⌜addrOk d.Server' = false⌝ ∨ etcdapiAddr d.Server') ∗ levelTok 0 }}
     (App (Val (@! github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.Check)) (Val #d))
-  {{ RET #(); ⌜addrOk d.Server' = false⌝ }}
+  {{ RET #(); ⌜addrOk d.Server' = false⌝ ∗ levelTok 0 }}
 
 end spec
 

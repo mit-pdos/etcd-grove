@@ -51,6 +51,13 @@ once closed. A client holds `histOwn h ρ q` (a fraction `q` of the permission);
 whole permission back (`wg.Wait`), closes `histInv`: no token is issued and unrecorded (a parked
 fraction with the whole would exceed `1`), so the issued set is the recorded one, and it reads
 `h.ops` without the lock.
+
+The handle `histOwn h ρ q` is two rights (2026-12-06, #88 7454098821): `histView h ρ q` (the fraction `q`
+of `γr.w`: to record transactions that never commit; a view's token is decided `noCommit` at its issue,
+`tok_issue_view_avoid`) and `histCommit h ρ q` (the fraction `q` of the commit permission `γr.cw`: a token
+that may commit is issued only with a share of it, `tok_issue_avoid`). After `wg.Wait` the checker, with
+the whole of both, seals the round's commits (`histSeal`, `Round.hist_seal`): the commit permission goes
+into the invariant, so the audit, which holds only `histView`, adds no record that may commit.
 -/
 module
 
@@ -150,6 +157,14 @@ theorem clk_le_last {L : List Clk} {cur τ : Clk} (hl : L.getLast? = some cur)
 
 /-- `never` (`1<<63 - 1`), the return time of an operation whose outcome is unknown. -/
 def neverN : Nat := 2 ^ 63 - 1
+
+/-- Go's `never` is `neverN`. -/
+theorem sint_never : sint.Z (W64 9223372036854775807) = ((neverN : Nat) : Int) := by
+  unfold neverN; rfl
+
+/-- A non-negative `int64` is its `Nat`. -/
+theorem sint_eq_toNat (w : w64) (h : 0 ≤ sint.Z w) : sint.Z w = ((w.toNat : Nat) : Int) := by
+  word
 
 /-! ## Tokens and events -/
 
@@ -271,6 +286,39 @@ def knownEvP (tok : Tok) (t : TxnA) (rs : List ResA) (es : List Ev) (τ : Clk) :
   ∃ es0, rs = (runTxnA (stEnd es0) t).2 ∧
     es = es0 ++ [if t.writable && t.commit then Ev.commit tok t τ else Ev.read tok τ]
 
+/-- The commits of `es ++ es'`. -/
+theorem commitsOf_append (es es' : List Ev) : commitsOf (es ++ es') = commitsOf es ++ commitsOf es' := by
+  induction es with
+  | nil => rfl
+  | cons e es ih => cases e <;> simp [commitsOf, ih]
+
+theorem nCommits_append (es es' : List Ev) : nCommits (es ++ es') = nCommits es + nCommits es' := by
+  unfold nCommits; rw [commitsOf_append, List.length_append]
+
+theorem commitToks_append (es es' : List Ev) :
+    commitToks (es ++ es') = commitToks es ++ commitToks es' := by
+  induction es with
+  | nil => rfl
+  | cons e es ih => cases e <;> simp [commitToks, ih]
+
+/-- The durable prefix is a prefix of the log. -/
+theorem durPre_prefix : ∀ (evs : List Ev) (δ : Nat), durPre evs δ <+: evs
+  | [], _ => List.prefix_refl _
+  | .read tok τ :: es, δ => by
+    simp only [durPre]; exact List.prefix_cons_inj _ |>.2 (durPre_prefix es δ)
+  | .commit tok t τ :: es, δ => by
+    simp only [durPre]
+    split
+    · exact List.nil_prefix
+    · exact List.prefix_cons_inj _ |>.2 (durPre_prefix es (δ - 1))
+
+/-- A read appended changes no state. -/
+theorem stEnd_snoc_read (es : List Ev) (tok : Tok) (τ : Clk) :
+    stEnd (es ++ [.read tok τ]) = stEnd es := by
+  unfold stEnd
+  rw [commitsOf_append]
+  simp [commitsOf]
+
 end events
 
 /-! ## The round's records -/
@@ -289,16 +337,23 @@ structure RoundNames where
   `histOpen`): `some (q, c, sl)` while the lock's holder borrows `histOpen`'s halves of `h.clock`
   (at `c`) and `h.ops` (at `sl`), parking `q` of the round's permission -/
   lend : GName
+  /-- the round's commit permission (`ghostVar _ q ()`): a token that may commit is issued only with
+  a share of it (`histCommit`) -/
+  cw : GName
+  /-- the seal (`ghostVar` of `Option (List Rec)`, halves: the checker's, `histOpen`'s): `some pre`
+  once the checker, with the whole permission (`wg.Wait`), has put the whole commit permission in the
+  invariant, the records then being `pre`: no token that may commit is issued after it -/
+  cseal : GName
 deriving DecidableEq
 
 instance RoundNames.countable : Pos.Countable RoundNames :=
-  .ofInjective (fun t => Pos.Countable.encode (t.iss, t.un, t.w, t.abs, t.lend))
+  .ofInjective (fun t => Pos.Countable.encode (t.iss, t.un, t.w, t.abs, t.lend, t.cw, t.cseal))
     (fun a b h => by
       have h := Pos.encode_inj h
       cases a; cases b
       simp only [Prod.mk.injEq] at h
-      obtain ⟨h1, h2, h3, h4, h5⟩ := h
-      subst h1 h2 h3 h4 h5; rfl)
+      obtain ⟨h1, h2, h3, h4, h5, h6, h7⟩ := h
+      subst h1 h2 h3 h4 h5 h6 h7; rfl)
 
 section recs
 variable [GooseExts]
@@ -462,13 +517,13 @@ def knownEvB (tok : Tok) (t : TxnA) (rs : List ResA) (τmax : Clk) : IProp GF :=
 
 /-! ### The round's history -/
 
-/-- A record's outcome facts: a known one returned before `never`, after its event (or it is a
-read-only transaction with no operation and no result: a defragmentation, which has no event); an
-unknown one returns at `never`. -/
+/-- A record's outcome facts: a known one returned after its event (or it is a read-only
+transaction with no operation and no result, called before it returned: a defragmentation, which has
+no event); an unknown one returns at `never`. -/
 def recOut (ρ : Nat) (r : Rec) : IProp GF :=
   if r.out.known then
-    iprop(⌜r.ret ≠ neverN⌝ ∗ (knownEvB r.tok r.t r.out.results (ρ, r.ret) ∨
-      ⌜r.t.writable = false ∧ r.t.ops = [] ∧ r.out.results = []⌝))
+    iprop(knownEvB r.tok r.t r.out.results (ρ, r.ret) ∨
+      ⌜r.t.writable = false ∧ r.t.ops = [] ∧ r.out.results = [] ∧ r.call < r.ret⌝)
   else iprop(⌜r.ret = neverN⌝)
 
 /-- **A record of round `ρ`'s history** (persistent): called in the round (or an earlier round's
@@ -502,16 +557,26 @@ def histFields (h : Loc) (γr : RoundNames) (c : Nat) (sl : GoSlice) : IProp GF 
       ghostVar γr.lend (1 : Qp).half (none : Option (Qp × Nat × GoSlice))) ∨
     (∃ q : Qp, ghostVar γr.lend (1 : Qp).half (some (q, c, sl)) ∗ ghostVar γr.w q ()))
 
+/-- **The seal of the round's commits** (`histOpen`'s half of `γr.cseal`): unsealed, or sealed at the
+records `pre` (still a prefix of the records `abs`), with the whole commit permission, and every issued
+token recorded in `pre` or issued after the seal (`post`), which never asks to commit. -/
+def histSeal (γr : RoundNames) (abs : List Rec) (I : GMap Tok Unit) : IProp GF :=
+  iprop(ghostVar γr.cseal (1 : Qp).half (none : Option (List Rec)) ∨
+    ∃ (pre : List Rec) (post : List Tok), ghostVar γr.cseal (1 : Qp).half (some pre) ∗
+      ghostVar γr.cw 1 () ∗ ⌜pre <+: abs ∧ ∀ tok, (I !! tok).isSome → tok ∈ pre.map Rec.tok ∨ tok ∈ post⌝ ∗
+      [∗list] tok ∈ post, noCommit tok)
+
 /-- The round's open state: the other halves, the clock's current value `(ρ, c)`, every record's
-facts and `recTok`, the issued tokens (each recorded or parked). -/
+facts and `recTok`, the issued tokens (each recorded or parked), the seal; every call is before
+`never` (the time receipts' bound, kept from `history.add`). -/
 def histOpen (ρ : Nat) (h : Loc) (γr : RoundNames) : IProp GF :=
   iprop(∃ (c : Nat) (sl : GoSlice) (ops : List Operation) (abs : List Rec)
       (I : GMap Tok Unit) (U : GMap Tok Qp),
-    ⌜c < 2 ^ 63⌝ ∗ histFields h γr c sl ∗
+    ⌜c < 2 ^ 63⌝ ∗ ⌜∀ r ∈ abs, r.call < neverN⌝ ∗ histFields h γr c sl ∗
     sl ↦*□ ops ∗ ghostVar eg.cur (1 : Qp).half ((ρ, c) : Clk) ∗ ghostVar γr.abs (1 : Qp).half abs ∗
     ([∗list] o;r ∈ ops;abs, opRec ρ o r) ∗ ([∗list] r ∈ abs, recTok r.tok) ∗
     ghostMapAuth γr.iss 1 I ∗ ghostMapAuth γr.un 1 U ∗ ([∗map] _tok ↦ q ∈ U, ghostVar γr.w q ()) ∗
-    ⌜∀ tok, (I !! tok).isSome → tok ∈ abs.map Rec.tok ∨ (U !! tok).isSome⌝)
+    ⌜∀ tok, (I !! tok).isSome → tok ∈ abs.map Rec.tok ∨ (U !! tok).isSome⌝ ∗ histSeal γr abs I)
 
 /-- **Round `ρ`'s history invariant**: open, or closed (the whole permission). -/
 def histInv (ρ : Nat) (h : Loc) (γr : RoundNames) : IProp GF :=
@@ -524,9 +589,20 @@ def isHist (h : Loc) (ρ : Nat) (γr : RoundNames) : IProp GF :=
   iprop(⌜receiptBound GF ≤ 2 ^ 63⌝ ∗ roundIs ρ γr ∗ sync.isMutex (hMu h) (histR h γr) ∗
     inv histN (histInv ρ h γr) ∗ clkCtx)
 
-/-- **A client's handle of round `ρ`'s history `h`**: the fraction `q` of the round's permission. -/
-def histOwn (h : Loc) (ρ : Nat) (q : Qp) : IProp GF :=
+/-- **The right to record, in round `ρ`'s history `h`, transactions that never commit**: the fraction
+`q` of the round's permission. -/
+def histView (h : Loc) (ρ : Nat) (q : Qp) : IProp GF :=
   iprop(∃ γr, isHist h ρ γr ∗ ghostVar γr.w q ())
+
+/-- **The right to record, in round `ρ`'s history `h`, a writable transaction that commits**: the
+fraction `q` of the round's commit permission (a token that may commit is issued only with a share of
+it; the checker, with all of it, seals the round's commits before its audit). -/
+def histCommit (h : Loc) (ρ : Nat) (q : Qp) : IProp GF :=
+  iprop(∃ γr, isHist h ρ γr ∗ ghostVar γr.cw q ())
+
+/-- **A client's handle of round `ρ`'s history `h`**: the fraction `q` of both rights. -/
+def histOwn (h : Loc) (ρ : Nat) (q : Qp) : IProp GF :=
+  iprop(histView h ρ q ∗ histCommit h ρ q)
 
 /-- A token issued in round `ρ` and not yet recorded (exclusive): the fraction `q` of the round's
 permission its client parked in the round's invariant, which its record gives back. Every record
@@ -539,6 +615,11 @@ def tokUnrec (ρ : Nat) (tok : Tok) (q : Qp) : IProp GF :=
 to its record: its call, both events still to come, its decision open, its record still to make. -/
 def tokFresh (ρ : Nat) (tok : Tok) (τ : Clk) (q : Qp) : IProp GF :=
   iprop(⌜τ.1 = ρ⌝ ∗ tokCall tok τ ∗ lpR tok ∗ lpC tok ∗ tokUndecided tok ∗ recTok tok ∗
+    tokUnrec ρ tok q)
+
+/-- **A view's fresh token**: `tokFresh` with its decision made at its issue, never to commit. -/
+def tokFreshV (ρ : Nat) (tok : Tok) (τ : Clk) (q : Qp) : IProp GF :=
+  iprop(⌜τ.1 = ρ⌝ ∗ tokCall tok τ ∗ lpR tok ∗ lpC tok ∗ noCommit tok ∗ recTok tok ∗
     tokUnrec ρ tok q)
 
 instance clkLb_persistent τ : Persistent (clkLb (GF := GF) τ) := by unfold clkLb; infer_instance
@@ -558,6 +639,13 @@ instance evLbG_persistent g es : Persistent (evLbG (GF := GF) g es) := by
   unfold evLbG; infer_instance
 instance evDur_persistent es : Persistent (evDur (GF := GF) es) := by
   unfold evDur; infer_instance
+/-- Two durable prefixes are ordered. -/
+theorem evDur_cmp (es1 es2 : List Ev) :
+    ⊢ evDur (GF := GF) es1 -∗ evDur es2 -∗ ⌜es1 <+: es2 ∨ es2 <+: es1⌝ := by
+  unfold evDur
+  iintro H1 H2
+  ihave %H := mono_list_lb_valid (GF := GF) eg.dur es1 es2 $$ H1 H2
+  ipureintro; exact H
 instance knownEv_persistent tok t rs : Persistent (knownEv (GF := GF) tok t rs) := by
   unfold knownEv; infer_instance
 instance knownEvB_persistent tok t rs τ : Persistent (knownEvB (GF := GF) tok t rs τ) := by
@@ -632,6 +720,53 @@ variable [eg : EtcdapiGS]
 
 /-! ### Laws: the lend of the history's fields -/
 
+/-- A reading of the clock is at most its current value. -/
+theorem clkLb_le_cur (E : CoPset) (hE : ↑clkN ⊆ E) (cur τ : Clk) :
+    £ 1 ∗ clkCtx (GF := GF) ∗ ghostVar eg.cur (1 : Qp).half cur ∗ clkLb τ ⊢ |={E}=>
+      ghostVar eg.cur (1 : Qp).half cur ∗ ⌜clkLe τ cur⌝ := by
+  iintro ⟨Hlc, #Hclk, Hc', #Hlb⟩
+  unfold clkCtx
+  imod inv_acc (E := E) hE $$ Hclk with ⟨Hci, Hclose⟩
+  imod lc_fupd_elim_later $$ Hlc Hci with Hci
+  unfold clkInv clkLb
+  icases Hci with ⟨%L, %cur', Ha, Hc, %hL⟩
+  icases Hlb with ⟨%L0, Hlb, %hτ⟩
+  ihave %Hpre := mono_list_auth_lb_valid eg.clk 1 L L0 $$ Ha Hlb
+  ihave %Hcur := ghostVar_agree eg.cur cur' (1 : Qp).half cur (1 : Qp).half $$ Hc Hc'
+  subst Hcur
+  imod Hclose $$ [Ha Hc] with -
+  · inext
+    iexists L, cur'
+    iframe
+    ipureintro; exact hL
+  imodintro
+  iframe Hc'
+  ipureintro
+  rcases clk_le_last hL.1 hL.2 (Hpre.2.subset hτ) with h | h
+  · subst h; unfold clkLe; omega
+  · unfold clkLe; unfold clkLt at h; omega
+
+/-- A record's call is at most the clock's current value (a reading of the round, or `0`). -/
+theorem opRec_call_le (E : CoPset) (hE : ↑clkN ⊆ E) (ρ c : Nat) (o : Operation) (r : Rec) :
+    £ 1 ∗ clkCtx (GF := GF) ∗ ghostVar eg.cur (1 : Qp).half ((ρ, c) : Clk) ∗ opRec ρ o r ⊢ |={E}=>
+      ghostVar eg.cur (1 : Qp).half ((ρ, c) : Clk) ∗ ⌜r.call ≤ c⌝ := by
+  iintro ⟨Hlc, #Hclk, Hc, #Hrec⟩
+  unfold opRec recOk
+  icases Hrec with ⟨-, -, (Hcall | %Hz), -, -⟩
+  · unfold tokCall
+    icases Hcall with ⟨-, #Hlb, -⟩
+    imod clkLb_le_cur E hE _ _ $$ [$Hlc $Hclk $Hc $Hlb] with ⟨Hc, %Hle⟩
+    imodintro
+    iframe Hc
+    ipureintro
+    unfold clkLe at Hle
+    simp only at Hle
+    omega
+  · imodintro
+    iframe Hc
+    ipureintro
+    omega
+
 /-- **The lend** (the lock's holder, with its share `q` of the round's permission and the lock's
 halves of the fields, borrows `histOpen`'s halves, parking `q/2`). -/
 theorem hist_lend (E : CoPset) (hE : ↑histN ⊆ E) (ρ : Nat) (h : Loc) (γr : RoundNames) (q : Qp)
@@ -647,7 +782,7 @@ theorem hist_lend (E : CoPset) (hE : ↑histN ⊆ E) (ρ : Nat) (h : Loc) (γr :
   unfold histInv
   icases Hi with (Hi | Hcl)
   · unfold histOpen
-    icases Hi with ⟨%c', %sl', %ops, %abs, %I, %U, %hc', Hf, Hrest⟩
+    icases Hi with ⟨%c', %sl', %ops, %abs, %I, %U, %hc', %hcb, Hf, Hrest⟩
     unfold histFields
     icases Hf with (⟨Hc', Ho', Hl'⟩ | ⟨%q', Hl', Hw'⟩)
     · ihave ⟨%Heq, Hc⟩ := typedPointsto_half_combine (hClock h) (W64 c') (W64 c) 1 $$ [Hc' Hc]
@@ -668,6 +803,8 @@ theorem hist_lend (E : CoPset) (hE : ↑histN ⊆ E) (ρ : Nat) (h : Loc) (γr :
         iexists c', sl', ops, abs, I, U
         isplitr
         · ipureintro; exact hc'
+        isplitr
+        · ipureintro; exact hcb
         iframe Hrest
         iright
         iexists q.half
@@ -695,7 +832,7 @@ theorem hist_return_now (ρ : Nat) (h : Loc) (γr : RoundNames) (q q' : Qp) (c :
   unfold histInv
   icases Hi with (Hi | Hcl)
   · unfold histOpen
-    icases Hi with ⟨%c', %sl', %ops, %abs, %I, %U, %hc', Hf, Hsl, Hcur, Hrest⟩
+    icases Hi with ⟨%c', %sl', %ops, %abs, %I, %U, %hc', %hcb, Hf, Hsl, Hcur, Hrest⟩
     unfold histFields
     icases Hf with (⟨Hc', Ho', Hl'⟩ | ⟨%q'', Hl', Hw'⟩)
     · ihave %Hag := ghostVar_agree γr.lend _ _ _ _ $$ Hl Hl'
@@ -718,6 +855,8 @@ theorem hist_return_now (ρ : Nat) (h : Loc) (γr : RoundNames) (q q' : Qp) (c :
         iexists c + 1, _, ops, abs, I, U
         isplitr
         · ipureintro; exact hc
+        isplitr
+        · ipureintro; exact hcb
         iframe
         ileft
         iframe
@@ -733,22 +872,23 @@ theorem hist_return_now (ρ : Nat) (h : Loc) (γr : RoundNames) (q q' : Qp) (c :
 `ops ++ [o]`): the record `r` of `o` appended to the abstract records, its `recTok` kept, its token's
 parked fraction `q''` back (out of the unrecorded map: recorded now). -/
 theorem hist_return_add (ρ : Nat) (h : Loc) (γr : RoundNames) (q q' q'' : Qp) (c : Nat)
-    (sl0 sl : GoSlice) (ops : List Operation) (abs : List Rec) (o : Operation) (r : Rec) :
-    £ 1 ∗ inv histN (histInv (GF := GF) ρ h γr) ∗ roundIs ρ γr ∗ ghostVar γr.w q () ∗
+    (sl0 sl : GoSlice) (ops : List Operation) (abs : List Rec) (o : Operation) (r : Rec)
+    (hc : c + 1 < 2 ^ 63) :
+    £ 1 ∗ £ 1 ∗ inv histN (histInv (GF := GF) ρ h γr) ∗ clkCtx ∗ roundIs ρ γr ∗ ghostVar γr.w q () ∗
       ghostVar γr.lend (1 : Qp).half (some (q', c, sl0)) ∗
       hClock h ↦ (W64 (c : Int)) ∗ hOps h ↦ sl ∗ sl0 ↦*□ ops ∗ sl ↦*□ (ops ++ [o]) ∗
       ghostVar γr.abs (1 : Qp).half abs ∗ opRec ρ o r ∗ recTok r.tok ∗ tokUnrec ρ r.tok q'' ⊢ |={⊤}=>
     ghostVar γr.w (q + q' + q'') () ∗ ghostVar γr.lend (1 : Qp).half (none : Option (Qp × Nat × GoSlice)) ∗
       hClock h ↦{DFrac.own (1 : Qp).half} (W64 (c : Int)) ∗
       hOps h ↦{DFrac.own (1 : Qp).half} sl ∗ ghostVar γr.abs (1 : Qp).half (abs ++ [r]) := by
-  iintro ⟨Hlc1, #Hinv, #Hround, Hw, Hl, Hc, Ho, #Hsl0, #Hsl, Habs, #Hrec, Htok, Hun⟩
+  iintro ⟨Hlc1, Hlc2, #Hinv, #Hclk, #Hround, Hw, Hl, Hc, Ho, #Hsl0, #Hsl, Habs, #Hrec, Htok, Hun⟩
   iinv Hinv with Hi Hclose
   imod lc_fupd_elim_later $$ Hlc1 Hi with Hi
   unfold histInv
   icases Hi with (Hi | Hcl)
   · unfold histOpen
-    icases Hi with ⟨%c', %sl', %ops', %abs', %I, %U, %hc', Hf, #Hsl', Hcur, Habs', Hrecs, Htoks,
-      HI, HU, HUw, %HIU⟩
+    icases Hi with ⟨%c', %sl', %ops', %abs', %I, %U, %hc', %hcb, Hf, #Hsl', Hcur, Habs', Hrecs, Htoks,
+      HI, HU, HUw, %HIU, Hseal⟩
     unfold histFields
     icases Hf with (⟨Hc', Ho', Hl'⟩ | ⟨%q3, Hl', Hw'⟩)
     · ihave %Hag := ghostVar_agree γr.lend _ _ _ _ $$ Hl Hl'
@@ -759,6 +899,7 @@ theorem hist_return_add (ρ : Nat) (h : Loc) (γr : RoundNames) (q q' q'' : Qp) 
       subst Hops
       ihave %Habs := ghostVar_agree γr.abs _ _ _ _ $$ Habs Habs'
       subst Habs
+      imod opRec_call_le (⊤ \ ↑histN) clkN_sub ρ c o r $$ [$Hlc2 $Hclk $Hcur $Hrec] with ⟨Hcur, %Hcle⟩
       unfold tokUnrec
       icases Hun with ⟨%γr', #Hround', Hun⟩
       unfold roundIs
@@ -771,12 +912,19 @@ theorem hist_return_add (ρ : Nat) (h : Loc) (γr : RoundNames) (q q' q'' : Qp) 
       icases (typedPointsto_half_split (hOps h) _ 1).1 $$ Ho with ⟨Ho1, Ho2⟩
       imod ghostVar_update_halves (none : Option (Qp × Nat × GoSlice)) γr.lend _ _ $$ Hl Hl' with ⟨Hl, Hl'⟩
       imod ghostVar_update_halves (abs ++ [r]) γr.abs _ _ $$ Habs Habs' with ⟨Habs, Habs'⟩
-      imod Hclose $$ [Hcur Hrecs Htoks HI HU HUw Hl' Hc2 Ho2 Habs' Htok] with -
+      imod Hclose $$ [Hcur Hrecs Htoks HI HU HUw Hl' Hc2 Ho2 Habs' Htok Hseal] with -
       · inext
         ileft
         iexists c, sl, ops ++ [o], abs ++ [r], I, U.delete r.tok
         isplitr
         · ipureintro; exact hc'
+        isplitr
+        · ipureintro
+          intro r' hr'
+          rw [List.mem_append, List.mem_singleton] at hr'
+          rcases hr' with hr' | hr'
+          · exact hcb r' hr'
+          · subst hr'; unfold neverN; omega
         isplitl [Hl' Hc2 Ho2]
         · ileft; iframe
         isplitr
@@ -789,19 +937,379 @@ theorem hist_return_add (ρ : Nat) (h : Loc) (γr : RoundNames) (q q' q'' : Qp) 
         isplitl [Htoks Htok]
         · iapply BigSepL.bigSepL_snoc.2
           iframe
-        ipureintro
-        intro tok htok
-        rcases HIU tok htok with h1 | h1
-        · left; simp only [List.map_append, List.mem_append]; exact Or.inl h1
-        · by_cases ht : tok = r.tok
-          · subst ht; left; simp
-          · right; rw [GMap.lookup_delete_ne _ (Ne.symm ht)]; exact h1
+        isplitr
+        · ipureintro
+          intro tok htok
+          rcases HIU tok htok with h1 | h1
+          · left; simp only [List.map_append, List.mem_append]; exact Or.inl h1
+          · by_cases ht : tok = r.tok
+            · subst ht; left; simp
+            · right; rw [GMap.lookup_delete_ne _ (Ne.symm ht)]; exact h1
+        unfold histSeal
+        icases Hseal with (Hns | ⟨%pre, %post, Hs, Hcw1, %Hsp, Hpost⟩)
+        · ileft; iexact Hns
+        · iright
+          iexists pre, post
+          iframe Hs Hcw1 Hpost
+          ipureintro
+          exact ⟨Hsp.1.trans (List.prefix_append _ _), Hsp.2⟩
       imodintro
       iframe Hl Hc1 Ho1 Habs
       iframe Hw''
       iframe Hw Hw'
   · ihave %Hv := ghostVar_valid_2 γr.w () q () 1 $$ Hw Hcl
     exact (qp_add_one_not_le q Hv.1).elim
+
+/-- A fresh token's names avoid those of the keys of `I` and `U`. -/
+theorem tok_fresh_none {V W : Type} (I : GMap Tok V) (U : GMap Tok W) (tok : Tok)
+    (h : tok.h ∉ I.toList.map (fun p => p.1.h) ++ U.toList.map (fun p => p.1.h)) :
+    I !! tok = none ∧ U !! tok = none := by
+  constructor
+  · cases hI : I !! tok with
+    | none => rfl
+    | some v =>
+      exact absurd (List.mem_append_left _ (List.mem_map.2 ⟨(tok, v), (GMap.mem_toList I tok v).2 hI, rfl⟩)) h
+  · cases hU : U !! tok with
+    | none => rfl
+    | some v =>
+      exact absurd (List.mem_append_right _ (List.mem_map.2 ⟨(tok, v), (GMap.mem_toList U tok v).2 hU, rfl⟩)) h
+
+/-- **A token's issue** (after the call reading `τ`, of round `ρ`): fresh names, issued in the round,
+unrecorded, parking half of the client's share `q` of the round's permission; its record name `tok.h`
+is none of `avoid` (so the token is none of a given list's: `oneShot`'s events durable at its call). A
+token that may commit (its decision open): the client holds a share of the commit permission, so the
+round's commits are not sealed. -/
+theorem tok_issue_avoid (avoid : List GName) (E : CoPset) (hE : ↑histN ⊆ E) (ρ : Nat) (h : Loc)
+    (γr : RoundNames) (q qc : Qp) (τ : Clk) (hτ : τ.1 = ρ) :
+    £ 1 ∗ inv histN (histInv (GF := GF) ρ h γr) ∗ roundIs ρ γr ∗ ghostVar γr.w q () ∗
+      histCommit h ρ qc ∗ clkLb τ ⊢ |={E}=>
+    ∃ tok, ⌜tok.h ∉ avoid⌝ ∗ ghostVar γr.w q.half () ∗ histCommit h ρ qc ∗ tokFresh ρ tok τ q.half := by
+  iintro ⟨Hlc, #Hinv, #Hround, Hw, Hhc, #Hτ⟩
+  ihave Hcw : ghostVar (GF := GF) γr.cw qc () ∗ (ghostVar γr.cw qc () -∗ histCommit h ρ qc) $$ [Hhc]
+  · unfold histCommit
+    icases Hhc with ⟨%γc, #Hic, Hcw⟩
+    unfold isHist
+    icases Hic with ⟨%Hrb, #Hrc, #Hmu, #Hinvc, #Hclk⟩
+    unfold roundIs
+    ihave %Hγ := mono_list_idx_agree eg.rounds ρ γr γc $$ Hround Hrc
+    subst Hγ
+    iframe Hcw
+    iintro Hcw
+    iexists γr
+    iframe Hcw Hrc Hmu Hinvc Hclk
+    ipureintro; exact Hrb
+  icases Hcw with ⟨Hcw, Hhc⟩
+  iinv Hinv with Hi Hclose
+  imod lc_fupd_elim_later $$ Hlc Hi with Hi
+  unfold histInv
+  icases Hi with (Hi | Hcl)
+  · unfold histOpen
+    icases Hi with ⟨%c', %sl', %ops', %abs', %I, %U, %hc', %hcb, Hf, #Hsl', Hcur, Habs', Hrecs, Htoks,
+      HI, HU, HUw, %HIU, Hseal⟩
+    unfold histSeal
+    icases Hseal with (Hns | ⟨%pre, %post, -, Hcw1, -, -⟩)
+    rotate_left
+    · ihave %Hv := ghostVar_valid_2 γr.cw () qc () 1 $$ Hcw Hcw1
+      exact (qp_add_one_not_le qc Hv.1).elim
+    imod mono_list_own_alloc (GF := GF) [τ] with ⟨%γc, -, #Hc⟩
+    imod token_alloc (GF := GF) with ⟨%γlr, Hlr⟩
+    imod token_alloc (GF := GF) with ⟨%γlc, Hlcm⟩
+    imod mono_list_own_alloc (GF := GF) ([] : List (Option TxnA)) with ⟨%γa, Ha, -⟩
+    imod token_alloc_strong (GF := GF)
+      (· ∉ (I.toList.map (fun p => p.1.h) ++ U.toList.map (fun p => p.1.h)) ++ avoid)
+      (pred_infinite_not_mem _) with ⟨%γh, %Hfresh, Hh⟩
+    have hn := tok_fresh_none I U ⟨γc, γlr, γlc, γa, γh⟩ (fun hm => Hfresh (List.mem_append_left _ hm))
+    have hav : γh ∉ avoid := fun hm => Hfresh (List.mem_append_right _ hm)
+    imod ghost_map_insert_persist (⟨γc, γlr, γlc, γa, γh⟩ : Tok) () hn.1 $$ HI with ⟨HI, #Hiss⟩
+    imod ghost_map_insert (⟨γc, γlr, γlc, γa, γh⟩ : Tok) q.half hn.2 $$ HU with ⟨HU, Hun⟩
+    icases ghostVar_split γr.w () q.half q.half $$ [Hw] with ⟨Hw1, Hw2⟩
+    · rw [Qp.half_add_half]; iexact Hw
+    imod Hclose $$ [Hf Hcur Habs' Hrecs Htoks HI HU HUw Hw2 Hns] with -
+    · inext
+      ileft
+      iexists c', sl', ops', abs', I.insert ⟨γc, γlr, γlc, γa, γh⟩ (),
+        U.insert ⟨γc, γlr, γlc, γa, γh⟩ q.half
+      isplitr
+      · ipureintro; exact hc'
+      isplitr
+      · ipureintro; exact hcb
+      iframe Hf Hcur Habs' Hrecs Htoks HI HU
+      isplitr
+      · iexact Hsl'
+      isplitl [HUw Hw2]
+      · iapply (BigSepM.bigSepM_insert hn.2).2
+        iframe
+      isplitr
+      · ipureintro
+        intro tok htok
+        by_cases ht : tok = ⟨γc, γlr, γlc, γa, γh⟩
+        · subst ht; right; rw [GMap.lookup_insert]; rfl
+        · rw [GMap.lookup_insert_ne _ _ (Ne.symm ht)] at htok
+          rcases HIU tok htok with h1 | h1
+          · left; exact h1
+          · right; rw [GMap.lookup_insert_ne _ _ (Ne.symm ht)]; exact h1
+      ileft; iexact Hns
+    imodintro
+    iexists ⟨γc, γlr, γlc, γa, γh⟩
+    isplitr
+    · ipureintro; exact hav
+    iframe Hw1
+    isplitl [Hhc Hcw]
+    · iapply Hhc; iexact Hcw
+    unfold tokFresh tokCall issuedIn tokUnrec lpR lpC tokUndecided recTok
+    isplitr
+    · ipureintro; exact hτ
+    isplitr
+    · isplitr
+      · unfold monoListIdxOwn
+        iexists [τ]
+        iframe Hc
+        ipureintro; rfl
+      iframe Hτ
+      iexists γr
+      rw [hτ]
+      iframe Hround Hiss
+    iframe
+    iexact Hround
+  · ihave %Hv := ghostVar_valid_2 γr.w () q () 1 $$ Hw Hcl
+    exact (qp_add_one_not_le q Hv.1).elim
+
+/-- **A token's issue** (after the call reading `τ`, of round `ρ`): fresh names, issued in the round,
+unrecorded, parking half of the client's share `q` of the round's permission. -/
+theorem tok_issue (E : CoPset) (hE : ↑histN ⊆ E) (ρ : Nat) (h : Loc) (γr : RoundNames) (q qc : Qp)
+    (τ : Clk) (hτ : τ.1 = ρ) :
+    £ 1 ∗ inv histN (histInv (GF := GF) ρ h γr) ∗ roundIs ρ γr ∗ ghostVar γr.w q () ∗
+      histCommit h ρ qc ∗ clkLb τ ⊢ |={E}=>
+    ∃ tok, ghostVar γr.w q.half () ∗ histCommit h ρ qc ∗ tokFresh ρ tok τ q.half := by
+  iintro H
+  imod tok_issue_avoid [] E hE ρ h γr q qc τ hτ $$ H with ⟨%tok, -, Hw, Hhc, Hf⟩
+  imodintro
+  iexists tok
+  iframe
+
+/-- **A token's issue** (after the call reading `τ`, of round `ρ`): fresh names, issued in the round,
+unrecorded, parking half of the client's share `q` of the round's permission; its record name `tok.h`
+is none of `avoid`. **A view's token**: it never asks to commit (`noCommit`, decided at its issue), so it
+needs no share of the commit permission, and is issued after the seal too. -/
+theorem tok_issue_view_avoid (avoid : List GName) (E : CoPset) (hE : ↑histN ⊆ E) (ρ : Nat) (h : Loc)
+    (γr : RoundNames) (q : Qp) (τ : Clk) (hτ : τ.1 = ρ) :
+    £ 1 ∗ inv histN (histInv (GF := GF) ρ h γr) ∗ roundIs ρ γr ∗ ghostVar γr.w q () ∗ clkLb τ ⊢ |={E}=>
+    ∃ tok, ⌜tok.h ∉ avoid⌝ ∗ ghostVar γr.w q.half () ∗ tokFreshV ρ tok τ q.half := by
+  iintro ⟨Hlc, #Hinv, #Hround, Hw, #Hτ⟩
+  iinv Hinv with Hi Hclose
+  imod lc_fupd_elim_later $$ Hlc Hi with Hi
+  unfold histInv
+  icases Hi with (Hi | Hcl)
+  · unfold histOpen
+    icases Hi with ⟨%c', %sl', %ops', %abs', %I, %U, %hc', %hcb, Hf, #Hsl', Hcur, Habs', Hrecs, Htoks,
+      HI, HU, HUw, %HIU, Hseal⟩
+    imod mono_list_own_alloc (GF := GF) [τ] with ⟨%γc, -, #Hc⟩
+    imod token_alloc (GF := GF) with ⟨%γlr, Hlr⟩
+    imod token_alloc (GF := GF) with ⟨%γlc, Hlcm⟩
+    imod mono_list_own_alloc (GF := GF) ([(none : Option TxnA)]) with ⟨%γa, -, #Ha⟩
+    imod token_alloc_strong (GF := GF)
+      (· ∉ (I.toList.map (fun p => p.1.h) ++ U.toList.map (fun p => p.1.h)) ++ avoid)
+      (pred_infinite_not_mem _) with ⟨%γh, %Hfresh, Hh⟩
+    have hn := tok_fresh_none I U ⟨γc, γlr, γlc, γa, γh⟩ (fun hm => Hfresh (List.mem_append_left _ hm))
+    have hav : γh ∉ avoid := fun hm => Hfresh (List.mem_append_right _ hm)
+    imod ghost_map_insert_persist (⟨γc, γlr, γlc, γa, γh⟩ : Tok) () hn.1 $$ HI with ⟨HI, #Hiss⟩
+    imod ghost_map_insert (⟨γc, γlr, γlc, γa, γh⟩ : Tok) q.half hn.2 $$ HU with ⟨HU, Hun⟩
+    icases ghostVar_split γr.w () q.half q.half $$ [Hw] with ⟨Hw1, Hw2⟩
+    · rw [Qp.half_add_half]; iexact Hw
+    imod Hclose $$ [Hf Hcur Habs' Hrecs Htoks HI HU HUw Hw2 Hseal] with -
+    · inext
+      ileft
+      iexists c', sl', ops', abs', I.insert ⟨γc, γlr, γlc, γa, γh⟩ (),
+        U.insert ⟨γc, γlr, γlc, γa, γh⟩ q.half
+      isplitr
+      · ipureintro; exact hc'
+      isplitr
+      · ipureintro; exact hcb
+      iframe Hf Hcur Habs' Hrecs Htoks HI HU
+      isplitr
+      · iexact Hsl'
+      isplitl [HUw Hw2]
+      · iapply (BigSepM.bigSepM_insert hn.2).2
+        iframe
+      isplitr
+      · ipureintro
+        intro tok htok
+        by_cases ht : tok = ⟨γc, γlr, γlc, γa, γh⟩
+        · subst ht; right; rw [GMap.lookup_insert]; rfl
+        · rw [GMap.lookup_insert_ne _ _ (Ne.symm ht)] at htok
+          rcases HIU tok htok with h1 | h1
+          · left; exact h1
+          · right; rw [GMap.lookup_insert_ne _ _ (Ne.symm ht)]; exact h1
+      unfold histSeal
+      icases Hseal with (Hns | ⟨%pre, %post, Hs, Hcw1, %Hsp, Hpost⟩)
+      · ileft; iexact Hns
+      · iright
+        iexists pre, ⟨γc, γlr, γlc, γa, γh⟩ :: post
+        iframe Hs Hcw1
+        isplitr
+        · ipureintro
+          refine ⟨Hsp.1, fun tok htok => ?_⟩
+          by_cases ht : tok = ⟨γc, γlr, γlc, γa, γh⟩
+          · subst ht; right; exact List.mem_cons_self ..
+          · rw [GMap.lookup_insert_ne _ _ (Ne.symm ht)] at htok
+            rcases Hsp.2 tok htok with h1 | h1
+            · left; exact h1
+            · right; exact List.mem_cons_of_mem _ h1
+        iapply BigSepL.bigSepL_cons.2
+        iframe Hpost
+        unfold noCommit monoListIdxOwn
+        iexists [(none : Option TxnA)]
+        iframe Ha
+        ipureintro; rfl
+    imodintro
+    iexists ⟨γc, γlr, γlc, γa, γh⟩
+    isplitr
+    · ipureintro; exact hav
+    iframe Hw1
+    unfold tokFreshV tokCall issuedIn tokUnrec lpR lpC noCommit recTok
+    isplitr
+    · ipureintro; exact hτ
+    isplitr
+    · isplitr
+      · unfold monoListIdxOwn
+        iexists [τ]
+        iframe Hc
+        ipureintro; rfl
+      iframe Hτ
+      iexists γr
+      rw [hτ]
+      iframe Hround Hiss
+    isplitl [Hlr]
+    · iexact Hlr
+    isplitl [Hlcm]
+    · iexact Hlcm
+    isplitr
+    · unfold monoListIdxOwn
+      iexists [(none : Option TxnA)]
+      iframe Ha
+      ipureintro; rfl
+    iframe
+    iexact Hround
+  · ihave %Hv := ghostVar_valid_2 γr.w () q () 1 $$ Hw Hcl
+    exact (qp_add_one_not_le q Hv.1).elim
+
+/-- **The decision never to commit** (`tok`'s client sends no commit request). -/
+theorem tok_noCommit (tok : Tok) : tokUndecided (GF := GF) tok ⊢ |==> noCommit tok := by
+  unfold tokUndecided noCommit
+  iintro Ha
+  imod monoListAuthOwn_update_app (GF := GF) [(none : Option TxnA)] $$ Ha with ⟨-, #Hlb⟩
+  imodintro
+  unfold monoListIdxOwn
+  iexists [] ++ [(none : Option TxnA)]
+  iframe Hlb
+  ipureintro; rfl
+
+/-- **The decision to commit `t`** (`tok`'s client asks to commit it). -/
+theorem tok_askCommit (tok : Tok) (t : TxnA) (τ : Clk) :
+    tokUndecided (GF := GF) tok ∗ tokCall tok τ ⊢ |==> askedCommit tok t := by
+  unfold tokUndecided askedCommit
+  iintro ⟨Ha, #Hc⟩
+  imod monoListAuthOwn_update_app (GF := GF) [(some t : Option TxnA)] $$ Ha with ⟨-, #Hlb⟩
+  imodintro
+  isplitr
+  · unfold monoListIdxOwn
+    iexists [] ++ [(some t : Option TxnA)]
+    iframe Hlb
+    ipureintro; rfl
+  · iexists τ
+    iexact Hc
+
+/-- **Some reading of the clock** (a client's first `history.now` needs an earlier reading). -/
+theorem clk_lb_any :
+    £ 1 ∗ clkCtx (GF := GF) ⊢ |={⊤}=> ∃ τ, clkLb (GF := GF) τ := by
+  iintro ⟨Hlc, #Hclk⟩
+  unfold clkCtx
+  imod inv_acc (E := ⊤) (fun _ _ => CoPset.mem_full) $$ Hclk with ⟨Hci, Hclose⟩
+  imod lc_fupd_elim_later $$ Hlc Hci with Hci
+  unfold clkInv
+  icases Hci with ⟨%L, %cur, Ha, Hc, %hL⟩
+  ihave #Hlb := monoListLbOwn_get eg.clk 1 L $$ Ha
+  imod Hclose $$ [Ha Hc] with -
+  · inext
+    iexists L, cur
+    iframe
+    ipureintro; exact hL
+  imodintro
+  iexists cur
+  unfold clkLb
+  iexists L
+  iframe Hlb
+  ipureintro
+  exact List.mem_of_getLast? hL.1
+
+/-! ### Laws: the handle's parts -/
+
+/-- A round's history has one round's names. -/
+theorem isHist_agree (h : Loc) (ρ : Nat) (γ1 γ2 : RoundNames) :
+    isHist (GF := GF) h ρ γ1 ∗ isHist h ρ γ2 ⊢ ⌜γ1 = γ2⌝ := by
+  unfold isHist roundIs
+  iintro ⟨⟨-, #H1, -⟩, ⟨-, #H2, -⟩⟩
+  ihave %H := mono_list_idx_agree eg.rounds ρ γ1 γ2 $$ H1 H2
+  ipureintro; exact H
+
+/-- **The handle is its two rights.** -/
+theorem histOwn_eq (h : Loc) (ρ : Nat) (q : Qp) :
+    histOwn (GF := GF) h ρ q ⊣⊢ histView h ρ q ∗ histCommit h ρ q := by
+  unfold histOwn; exact .rfl
+
+/-- `histView`'s fractions. -/
+theorem histView_split (h : Loc) (ρ : Nat) (q1 q2 : Qp) :
+    histView (GF := GF) h ρ (q1 + q2) ⊣⊢ histView h ρ q1 ∗ histView h ρ q2 := by
+  unfold histView
+  constructor
+  · iintro ⟨%γr, #Hi, Hw⟩
+    icases ghostVar_split γr.w () q1 q2 $$ [Hw] with ⟨Hw1, Hw2⟩
+    · iexact Hw
+    isplitl [Hw1]
+    · iexists γr; iframe Hi Hw1
+    · iexists γr; iframe Hi Hw2
+  · iintro ⟨⟨%γ1, #Hi1, Hw1⟩, ⟨%γ2, #Hi2, Hw2⟩⟩
+    ihave %Hγ := isHist_agree h ρ γ1 γ2 $$ [Hi1 Hi2]
+    · iframe Hi1 Hi2
+    subst Hγ
+    iexists γ1
+    iframe Hi1
+    iapply ((ghostVar_fractional γ1.w ()).fractional q1 q2).2
+    iframe Hw1 Hw2
+
+/-- `histCommit`'s fractions. -/
+theorem histCommit_split (h : Loc) (ρ : Nat) (q1 q2 : Qp) :
+    histCommit (GF := GF) h ρ (q1 + q2) ⊣⊢ histCommit h ρ q1 ∗ histCommit h ρ q2 := by
+  unfold histCommit
+  constructor
+  · iintro ⟨%γr, #Hi, Hw⟩
+    icases ghostVar_split γr.cw () q1 q2 $$ [Hw] with ⟨Hw1, Hw2⟩
+    · iexact Hw
+    isplitl [Hw1]
+    · iexists γr; iframe Hi Hw1
+    · iexists γr; iframe Hi Hw2
+  · iintro ⟨⟨%γ1, #Hi1, Hw1⟩, ⟨%γ2, #Hi2, Hw2⟩⟩
+    ihave %Hγ := isHist_agree h ρ γ1 γ2 $$ [Hi1 Hi2]
+    · iframe Hi1 Hi2
+    subst Hγ
+    iexists γ1
+    iframe Hi1
+    iapply ((ghostVar_fractional γ1.cw ()).fractional q1 q2).2
+    iframe Hw1 Hw2
+
+/-- **The handle's fractions** (split and merge). -/
+theorem histOwn_split (h : Loc) (ρ : Nat) (q1 q2 : Qp) :
+    histOwn (GF := GF) h ρ (q1 + q2) ⊣⊢ histOwn h ρ q1 ∗ histOwn h ρ q2 := by
+  unfold histOwn
+  constructor
+  · iintro ⟨Hv, Hc⟩
+    icases (histView_split h ρ q1 q2).1 $$ Hv with ⟨Hv1, Hv2⟩
+    icases (histCommit_split h ρ q1 q2).1 $$ Hc with ⟨Hc1, Hc2⟩
+    iframe
+  · iintro ⟨⟨Hv1, Hc1⟩, ⟨Hv2, Hc2⟩⟩
+    isplitl [Hv1 Hv2]
+    · iapply (histView_split h ρ q1 q2).2; iframe
+    · iapply (histCommit_split h ρ q1 q2).2; iframe
 
 end lend
 

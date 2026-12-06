@@ -41,7 +41,7 @@ theorem history.now.wp_proof (wp_Lock : sync.Mutex.Lock.spec (GF := GF) (hG := h
     history.now.spec (GF := GF) (hG := hG) := by
   intro h ρ q τ0
   wp_start as ⟨Hh, #Hτ0⟩
-  unfold histOwn
+  unfold histView
   icases Hh with ⟨%γr, #Hi, Hw⟩
   unfold isHist
   icases Hi with ⟨%Hrb, #Hround, #Hmu, #Hinv, #Hclk⟩

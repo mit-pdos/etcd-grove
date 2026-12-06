@@ -42,6 +42,8 @@ etcdapi_dec__ops: etcdapi_dec__u64 etcdapi_dec__op
 etcdapi_readFull: =net.Conn.Read.wp_proof
 etcdapi_send: etcdapi_enc__u64 =_root_.Perennial.time.wp_Now =_root_.Perennial.time.Time.wp_Add =_root_.Perennial.net.Conn.SetWriteDeadline.wp_proof =_root_.Perennial.net.Conn.Write.wp_proof
 etcdapi_recv: =_root_.Perennial.time.wp_Now =_root_.Perennial.time.Time.wp_Add =_root_.Perennial.net.Conn.SetReadDeadline.wp_proof etcdapi_readFull etcdapi_dec__u64
+# the deployment check (etcdapi.go)
+etcdapi_WellFormed: =_root_.Perennial.EtcdGrove.scw.wp_AddrOk
 # the generators and failed (check.go)
 etcdapi_failed:
 etcdapi_bucket: =_root_.Perennial.math.rand.wp_Intn
@@ -54,11 +56,16 @@ etcdapi_history__now: =_root_.Perennial.sync.Mutex.wp_Lock =_root_.Perennial.syn
 etcdapi_history__add: =_root_.Perennial.sync.Mutex.wp_Lock =_root_.Perennial.sync.Mutex.wp_Unlock
 # the requests (check.go; the callees of those not proved yet are provisional)
 etcdapi_roundTrip: etcdapi_send etcdapi_recv
-etcdapi_oneShot: etcdapi_dial etcdapi_history__now etcdapi_roundTrip etcdapi_history__add etcdapi_failed
+etcdapi_oneShot: etcdapi_dial etcdapi_history__now etcdapi_roundTrip etcdapi_history__add etcdapi_failed etcdapi_enc__byte1 etcdapi_enc__bool1 etcdapi_enc__u64 etcdapi_enc__op etcdapi_dec__byte1 etcdapi_dec__u64 etcdapi_dec__result =_root_.Perennial.net.Conn.Close.wp_proof
 etcdapi_randomOneShot: =_root_.Perennial.math.rand.wp_Intn etcdapi_randomOp etcdapi_oneShot
-etcdapi_session: =_root_.Perennial.math.rand.wp_Intn etcdapi_dial etcdapi_history__now etcdapi_roundTrip etcdapi_history__add etcdapi_randomOp
-etcdapi_defrag: =_root_.Perennial.math.rand.wp_Intn etcdapi_dial etcdapi_history__now etcdapi_roundTrip etcdapi_history__add
+etcdapi_session: =_root_.Perennial.math.rand.wp_Intn etcdapi_dial etcdapi_history__now etcdapi_roundTrip etcdapi_history__add etcdapi_randomOp etcdapi_enc__byte1 etcdapi_enc__bool1 etcdapi_enc__op etcdapi_dec__byte1 etcdapi_dec__result =_root_.Perennial.net.Conn.Close.wp_proof
+etcdapi_defrag: =_root_.Perennial.math.rand.wp_Intn etcdapi_dial etcdapi_history__now etcdapi_roundTrip etcdapi_history__add etcdapi_enc__byte1 etcdapi_enc__u64 etcdapi_dec__byte1 =_root_.Perennial.net.Conn.Close.wp_proof
 etcdapi_client: =_root_.Perennial.math.rand.wp_Intn etcdapi_randomOneShot etcdapi_session etcdapi_defrag
+etcdapi_audit: etcdapi_oneShot etcdapi_stateOf
+# the checker's machine (check.go; checkRound not proved yet, its callees provisional: Link is
+# generated with --skip-unproved, which leaves out both until checkRound's proof file exists)
+etcdapi_checkRound: etcdapi_history__add etcdapi_client etcdapi_audit etcdapi_modelFrom =_root_.Perennial.math.rand.wp_Intn
+etcdapi_Check: etcdapi_WellFormed etcdapi_checkRound
 # the server (W3a)
 etcdapi_etcdOptions:
 # the server's readers (W3b, H14): bbolt's canonical specs (`@`, linked in Proof/go_etcd_io/bbolt/Link.lean)
