@@ -202,6 +202,28 @@ renStep src dst γ s1 s2 Qr` with `fracRest c s` (`c + s = 1`, or `c = 1` and no
 `fileAtI dst c2 is D ∗ fileFreeQ src c1`; `renStep`'s update is over code's lent `l` plus the caller's share `s`
 (`fracPlus`). `OpenSnapshotBackend.spec`/`rsbRecPreM` pass `none none`/`1` (plain) for now.
 
+**START HERE (2026-12-06, session b4r-r16; branch `b4r-r16/2026-12-06`, off `origin/lean` `bf49d5b698`). The lent `Open`,
+`ReadAll` and `Repair` (R13's call table: `openWALFromSnapshot`'s calls before `RecordSnapshotDrop`, the torn arm's
+`Repair` included).**
+- **New defs module** `Proof/go_etcd_io/etcd/server/v3/etcdserver/RestartWalOpenLent.lean` (ledger 2026-12-06 "new lent
+  forms `wal.Open.wp_filesLent`, …"; not linked yet; the plain specs unchanged, the lent forms proved from them):
+  - `walRowUnl RowsT a iw P o`: the lens, R9's `walRowAt` with an `unl`-updating put-back (`∀ u, walDiskAtI a.dir iw
+    { d with unl := u } -∗ RowsT o`) and a pure fact `P d`. `Open`'s and `ReadAll`'s commits only raise `unl` (R12),
+    `Repair`'s commits unchanged: all three close at the same phase `o`.
+  - `srvWalRowT_unl id B dr`, `srvRowsT_unl id B KT KB dr b`: the restart rows at `⟨.files dr, b⟩` give it, with `P d :=
+    walFilesFactsC id B.cid B.σ (if dr then walRestartHist B.Hs else B.Hs) d ∧ d.cut = 0 ∧ d.pur = 0` (none reads `unl`;
+    named, synced and the crash token carried). `walFilesFactsC_commitMono`: `ReadAll`'s `walCommitMono (d.H.map toM)`
+    from it.
+  - `walRowUnl_auNcOpen`/`_auNcRead`/`_auNcRepair`: the crash-aware updates the three plain specs take.
+  - `wal.Open.wp_filesLent`, `wal.WAL.ReadAll.wp_filesLent`, `wal.Repair.wp_filesLent`: the plain pre with `Wt o ∗
+    srvFilesLent …` in place of the update (the plain resources as the plain spec has them, at `a.R a.jr a.r a.dir`), the
+    plain post at `Q x := ⌜∃ d, x = some d ∧ P d⌝ ∗ Wt o` (`ReadAll`: `⌜P d⌝ ∗ Wt o`), `Wt o` back at the same phase.
+    `ReadAll`'s other premise, the newest pair `s` or `walTornI a.dir iw`, is the caller's: `□ (⌜∀ d, P d → some s =
+    walNewestPair …⌝ ∨ walTornI a.dir iw)` in the lent pre (no row holds it; R11's note: a lent
+    `recoverSnapshot`/`ValidSnapshotEntries`, or the torn arm's `walTornI`).
+- **Next:** a lent `openWALFromSnapshot` over these and R13a's `RecordSnapshotDrop` (`srvRowsT_drop`), once R13a's base is
+  green; the `.files true → .handle` step (R11's (1)).
+
 **START HERE (2026-12-06, session b4r-r12; branch `b4r-r12/2026-12-06`, on `b4r-r11-wip/2026-12-06` `6bc04bbe3c` with
 `origin/lean` `d1e520954a` merged). R11's finding (2) fixed by option (b): `WAL.ReadAll.spec`'s update raises `unl`
 itself (ledger 2026-12-06 "`WAL.ReadAll.spec`: the update raises `unl` itself", coordinator-E's (S2), #50 7457181938).**
