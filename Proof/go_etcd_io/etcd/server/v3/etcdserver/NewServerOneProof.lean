@@ -110,7 +110,7 @@ theorem srvBuiltR_S (γa : auth.AuthNames) (srv : Loc) (γA : ApplyNames) (ci : 
     (E : apply.AEnv GF) (ρ : ReqNames) (E₀ : apply.AEnv GF) (id : w64) (γn : NetNames GF) (γk : GName)
     (γrn : RNNames GF) (b : GoInterface) (at₀ : w64) (A' : List EntryModel) (N : Nat)
     (hlog : ρ.rd.kv.log0 = [[], []]) (hch : ρ.rd.kv.ch0 = apply.alarmChain true false false) :
-    srvBuiltR srv γA ci TM E ρ ρ.rd
+    srvBuiltR γa srv γA ci TM E ρ ρ.rd
         (srvErM ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A') id (srvTrKey γn γk) (srvTrStopK γk))
         γrn b (W64 0) at₀ (W64 0) (restartKV ρ.rd.kv A') N ⊢
       MemberDir.srvBuiltS γa srv γA ci TM E ρ E₀ id γn γk γrn b at₀ A' N
@@ -242,7 +242,7 @@ theorem isServerBuiltM_RC (γa : auth.AuthNames) (s : Loc) (γ : ApplyNames) (ci
       srvBuiltRC (.on γa) s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N LW := by
   have hK := srvKVInvsM_C (GF := GF) (.on γa) s E γr
   have hA := applyBuiltOn_C (GF := GF) γa s γ ci b E γr ai₀ c₀ x₀ hC
-  dsimp only [AuthC.isOn] at hK
+  try dsimp only [AuthC.isOn] at hK
   unfold isServerBuiltM isServerBuiltOn srvBuiltRC
   simp only [AuthC.isOn]
   iintro ⟨#Hci, #Hfb, #Hreqb, #Hrdb, #Hrunb, Hcrun, #Hsab, #Hai, #Hkvi, #Hti, #Hci', #Hrn, %HEr, Hrunh, Hwth, Hwtl, #Hdisk, #Hslg, #Hρrd, #Hmid, #Hmidc, #HmetaSnap, Hsnap, Hloop, Hsend, Happly, Hrdone, #HNR, #Hcv, #Hcci, #Hwci, #Hbound, #Hrvkb, Hw, Haw, Htpp, Hdone, Hstop, Hstopping, Hctx, Hcancel, Hread, Hlc, Hsc, Hscu, Hwg, HwgMu, Hcomm, Hnot, Happ, Hlr, Hlrl, Hfcr, HWB, Hwtok, Hsnapb⟩

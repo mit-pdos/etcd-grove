@@ -77,8 +77,8 @@ theorem snap_isServer {γL : GName} (on : Bool) (s : Loc) (γ : ApplyNames) (ci 
     simp only
     rw [show waitInvM v.w ρ (snapE E (snapγ γ π0 d'.γB) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d'.P) ci d' g d'.γB al ast lp
       v.cluster d'.be γL) = waitInvM v.w ρ E from rfl]
-    -- (the lease-expiry plan's X4) `lessorOk` at the environment's flag and auth mode, unchanged
-    rw [snapE_lg, snapE_authMode]
+    -- (the lease-expiry plan's X4) `lessorOk` at the environment's flag and the deployment's auth setting, unchanged
+    rw [snapE_lg]
     iframe #
     ipureintro
     exact ⟨⟨rfl, rfl, hgnn⟩, hok⟩
