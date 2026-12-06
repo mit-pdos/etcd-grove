@@ -2117,7 +2117,7 @@ theorem v3rpc.serverWatchStream.sendLoop.wp_proof
     simp only [↓reduceIte]
     icases Hres with ⟨HP, Hcons⟩
     iunfold v3rpc.ctrlP at HP
-    icases HP with ⟨%m, #Hmsg, %Hm, Hco⟩
+    icases HP with ⟨%m, #Hmsg, %Hm, -, Hco⟩
     iunfold v3rpc.ctrlOk at Hco
     icases Hco with ⟨%ireq, %req, #Hupat, %Hans, Hcw, Hat⟩
     wp_auto
