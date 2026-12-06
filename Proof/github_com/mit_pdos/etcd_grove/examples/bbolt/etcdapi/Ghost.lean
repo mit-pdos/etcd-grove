@@ -561,6 +561,13 @@ instance evLbG_persistent g es : Persistent (evLbG (GF := GF) g es) := by
   unfold evLbG; infer_instance
 instance evDur_persistent es : Persistent (evDur (GF := GF) es) := by
   unfold evDur; infer_instance
+/-- Two durable prefixes are ordered. -/
+theorem evDur_cmp (es1 es2 : List Ev) :
+    ⊢ evDur (GF := GF) es1 -∗ evDur es2 -∗ ⌜es1 <+: es2 ∨ es2 <+: es1⌝ := by
+  unfold evDur
+  iintro H1 H2
+  ihave %H := mono_list_lb_valid (GF := GF) eg.dur es1 es2 $$ H1 H2
+  ipureintro; exact H
 instance knownEv_persistent tok t rs : Persistent (knownEv (GF := GF) tok t rs) := by
   unfold knownEv; infer_instance
 instance knownEvB_persistent tok t rs τ : Persistent (knownEvB (GF := GF) tok t rs τ) := by
@@ -898,11 +905,12 @@ theorem tok_fresh_none {V W : Type} (I : GMap Tok V) (U : GMap Tok W) (tok : Tok
       exact absurd (List.mem_append_right _ (List.mem_map.2 ⟨(tok, v), (GMap.mem_toList U tok v).2 hU, rfl⟩)) h
 
 /-- **A token's issue** (after the call reading `τ`, of round `ρ`): fresh names, issued in the round,
-unrecorded, parking half of the client's share `q` of the round's permission. -/
-theorem tok_issue (E : CoPset) (hE : ↑histN ⊆ E) (ρ : Nat) (h : Loc) (γr : RoundNames) (q : Qp)
-    (τ : Clk) (hτ : τ.1 = ρ) :
+unrecorded, parking half of the client's share `q` of the round's permission; its record name `tok.h`
+is none of `avoid` (so the token is none of a given list's: `oneShot`'s events durable at its call). -/
+theorem tok_issue_avoid (avoid : List GName) (E : CoPset) (hE : ↑histN ⊆ E) (ρ : Nat) (h : Loc)
+    (γr : RoundNames) (q : Qp) (τ : Clk) (hτ : τ.1 = ρ) :
     £ 1 ∗ inv histN (histInv (GF := GF) ρ h γr) ∗ roundIs ρ γr ∗ ghostVar γr.w q () ∗ clkLb τ ⊢ |={E}=>
-    ∃ tok, ghostVar γr.w q.half () ∗ tokFresh ρ tok τ q.half := by
+    ∃ tok, ⌜tok.h ∉ avoid⌝ ∗ ghostVar γr.w q.half () ∗ tokFresh ρ tok τ q.half := by
   iintro ⟨Hlc, #Hinv, #Hround, Hw, #Hτ⟩
   iinv Hinv with Hi Hclose
   imod lc_fupd_elim_later $$ Hlc Hi with Hi
@@ -916,9 +924,10 @@ theorem tok_issue (E : CoPset) (hE : ↑histN ⊆ E) (ρ : Nat) (h : Loc) (γr :
     imod token_alloc (GF := GF) with ⟨%γlc, Hlcm⟩
     imod mono_list_own_alloc (GF := GF) ([] : List (Option TxnA)) with ⟨%γa, Ha, -⟩
     imod token_alloc_strong (GF := GF)
-      (· ∉ I.toList.map (fun p => p.1.h) ++ U.toList.map (fun p => p.1.h))
+      (· ∉ (I.toList.map (fun p => p.1.h) ++ U.toList.map (fun p => p.1.h)) ++ avoid)
       (pred_infinite_not_mem _) with ⟨%γh, %Hfresh, Hh⟩
-    have hn := tok_fresh_none I U ⟨γc, γlr, γlc, γa, γh⟩ Hfresh
+    have hn := tok_fresh_none I U ⟨γc, γlr, γlc, γa, γh⟩ (fun hm => Hfresh (List.mem_append_left _ hm))
+    have hav : γh ∉ avoid := fun hm => Hfresh (List.mem_append_right _ hm)
     imod ghost_map_insert_persist (⟨γc, γlr, γlc, γa, γh⟩ : Tok) () hn.1 $$ HI with ⟨HI, #Hiss⟩
     imod ghost_map_insert (⟨γc, γlr, γlc, γa, γh⟩ : Tok) q.half hn.2 $$ HU with ⟨HU, Hun⟩
     icases ghostVar_split γr.w () q.half q.half $$ [Hw] with ⟨Hw1, Hw2⟩
@@ -948,6 +957,8 @@ theorem tok_issue (E : CoPset) (hE : ↑histN ⊆ E) (ρ : Nat) (h : Loc) (γr :
         · right; rw [GMap.lookup_insert_ne _ _ (Ne.symm ht)]; exact h1
     imodintro
     iexists ⟨γc, γlr, γlc, γa, γh⟩
+    isplitr
+    · ipureintro; exact hav
     iframe Hw1
     unfold tokFresh tokCall issuedIn tokUnrec lpR lpC tokUndecided recTok
     isplitr
@@ -966,6 +977,18 @@ theorem tok_issue (E : CoPset) (hE : ↑histN ⊆ E) (ρ : Nat) (h : Loc) (γr :
     iexact Hround
   · ihave %Hv := ghostVar_valid_2 γr.w () q () 1 $$ Hw Hcl
     exact (qp_add_one_not_le q Hv.1).elim
+
+/-- **A token's issue** (after the call reading `τ`, of round `ρ`): fresh names, issued in the round,
+unrecorded, parking half of the client's share `q` of the round's permission. -/
+theorem tok_issue (E : CoPset) (hE : ↑histN ⊆ E) (ρ : Nat) (h : Loc) (γr : RoundNames) (q : Qp)
+    (τ : Clk) (hτ : τ.1 = ρ) :
+    £ 1 ∗ inv histN (histInv (GF := GF) ρ h γr) ∗ roundIs ρ γr ∗ ghostVar γr.w q () ∗ clkLb τ ⊢ |={E}=>
+    ∃ tok, ghostVar γr.w q.half () ∗ tokFresh ρ tok τ q.half := by
+  iintro H
+  imod tok_issue_avoid [] E hE ρ h γr q τ hτ $$ H with ⟨%tok, -, Hw, Hf⟩
+  imodintro
+  iexists tok
+  iframe
 
 /-- **The decision never to commit** (`tok`'s client sends no commit request). -/
 theorem tok_noCommit (tok : Tok) : tokUndecided (GF := GF) tok ⊢ |==> noCommit tok := by

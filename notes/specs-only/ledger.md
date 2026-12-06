@@ -19858,3 +19858,13 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   did not give `bd = encAns x` (`|encAns x| = |bd| + 2^64` was consistent). Change: `ansP` carries
   `⌜∀ x ∈ ans, (encAns x).length < 2 ^ 63⌝` (true of the code: the server sends a Go slice; W3's `answer` discharges
   it); `roundTrip` then follows by `remote.frame_prefix_eq`. Decided: OK (coordinator-E, #88 7452457262).
+- **Sixth (H25, H27; request #88 7453812904).** `checkRound` was unprovable over `audit.spec`: its post gave
+  `∃ es, stateOwn l (stEnd es) ∗ evDur es` with `es` any durable prefix, so the next round could not have every
+  token of this one settled at `nCommits es` (counter-model: `audit` returning `es = []`); `oneShot.spec`'s `knownEv`,
+  through which `audit` reads, had the same gap. Change: `audit.spec` and `oneShot.spec` take `(es0 : List Ev)` with
+  `evDur es0` in the pre and give `⌜es0 <+: es⌝` in the post (in `oneShot`, of `knownEv`'s list, written out:
+  `∃ tok es τ, evDur es ∗ clkLb τ ∗ ⌜knownEvP tok t out.results es τ ∧ es0 <+: es⌝`); `randomOneShot` passes
+  `es0 := []`, `checkRound` the durable log at the audit's call. Proof (simpler than the request's clock argument,
+  which needed `logCtx`, not in `oneShot`'s pre): the token is issued with its name `tok.h` none of `es0`'s events'
+  (`Ghost.tok_issue_avoid`, `token_alloc_strong`), and two durable prefixes are ordered (`evDur_cmp`), so the answered
+  event, last of `es`, not in `es0`, puts `es0 <+: es`. Decided: OK (coordinator-E, #88 7453827416).

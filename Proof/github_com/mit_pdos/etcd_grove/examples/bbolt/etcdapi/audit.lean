@@ -49,8 +49,8 @@ private theorem hashOp_opOk : opOk false hashOp := by
 theorem audit.wp_proof (wp_oneShot : oneShot.spec (GF := GF) (hG := hG))
     (wp_stateOf : stateOf.spec (GF := GF) (hG := hG)) :
     audit.spec (GF := GF) (hG := hG) := by
-  intro d h ρ q
-  wp_start as ⟨#Ha, Hh⟩
+  intro d h ρ q es0
+  wp_start as ⟨#Ha, Hh, #Hd0⟩
   wp_auto
   wp_for
   wp_apply wp_slice_literal_exprs_ex (V := EOp)
@@ -64,8 +64,8 @@ theorem audit.wp_proof (wp_oneShot : oneShot.spec (GF := GF) (hG := hG))
   iapply fupd_wp
   imod (ownSlice_persist _ _ _) $$ Hsl with #Hsl
   imodintro
-  wp_apply wp_oneShot d h ρ q _ ⟨false, [hashOp], false⟩ (Or.inr ⟨Or.inl rfl, rfl, rfl⟩)
-      (fun o ho => by rw [List.mem_singleton] at ho; rw [ho]; exact hashOp_opOk) $$ [$Ha $Hh]
+  wp_apply wp_oneShot d h ρ q es0 _ ⟨false, [hashOp], false⟩ (Or.inr ⟨Or.inl rfl, rfl, rfl⟩)
+      (fun o ho => by rw [List.mem_singleton] at ho; rw [ho]; exact hashOp_opOk) $$ [$Ha $Hh $Hd0]
     as %y ⟨Hh, %out, #Hy, #Hk⟩
   · unfold txnOwn hashOp
     iframe Hsl
@@ -78,10 +78,8 @@ theorem audit.wp_proof (wp_oneShot : oneShot.spec (GF := GF) (hG := hG))
   · try wp_auto
     wp_for_post
     iframe
-  · ihave ⟨%tok, #Hev⟩ := Hk $$ %rfl
-    unfold knownEv
-    icases Hev with ⟨%es, %τ, #Hdur, -, %Hkp⟩
-    obtain ⟨es0, Hrs, Hes⟩ := Hkp
+  · ihave ⟨%tok, %es, %τ, #Hdur, -, %Hkp2⟩ := Hk $$ %rfl
+    obtain ⟨⟨es1, Hrs, Hes⟩, Hpre⟩ := Hkp2
     simp only [Bool.and_self, Bool.false_eq_true, ↓reduceIte] at Hes
     subst Hes
     rw [runTxnA_hash] at Hrs
@@ -106,15 +104,16 @@ theorem audit.wp_proof (wp_oneShot : oneShot.spec (GF := GF) (hG := hG))
     ihave Hx := resDump_acc _ x0 DFrac.discard $$ Hel
     icases Hx with ⟨Hd, -⟩
     try wp_auto
-    wp_apply wp_stateOf x0.Dump' (dumpA (stEnd es0)) DFrac.discard $$ [$Hdump] as %l ⟨-, Hst⟩
+    wp_apply wp_stateOf x0.Dump' (dumpA (stEnd es1)) DFrac.discard $$ [$Hdump] as %l ⟨-, Hst⟩
     try wp_auto
     wp_for_post
     iapply HΦ
     iframe Hh
-    iexists es0 ++ [Ev.read tok τ]
+    iexists es1 ++ [Ev.read tok τ]
     rw [stEnd_snoc_read]
     rw [stateOfA_dumpA]
     iframe Hst Hdur
+    ipureintro; exact Hpre
 
 end proof
 

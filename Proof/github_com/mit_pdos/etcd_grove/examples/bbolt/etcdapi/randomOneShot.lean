@@ -86,9 +86,13 @@ theorem randomOneShot.wp_proof (wp_Intn : math.rand.Intn.spec (GF := GF) (hG := 
     try wp_auto
     iapply fupd_wp
     imod (ownSlice_persist _ _ _) $$ Hsl with #Hsl
+    ihave Hd0 := monoListLbOwn_nil (GF := GF) (A := Ev) eg.dur
+    imod Hd0 with #Hd0
     imodintro
-    wp_apply wp_oneShot d h ρ q (Txn.mk w sl c how) ⟨w, ops, c⟩ Hhow Hops $$ [$Ha $Hh] as %y ⟨Hh, -⟩
-    · unfold txnOwn
+    wp_apply wp_oneShot d h ρ q [] (Txn.mk w sl c how) ⟨w, ops, c⟩ Hhow Hops $$ [$Ha $Hh] as %y ⟨Hh, -⟩
+    · unfold evDur
+      iframe Hd0
+      unfold txnOwn
       iframe Hsl
       ipureintro; exact ⟨rfl, rfl⟩
     try wp_auto

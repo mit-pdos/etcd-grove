@@ -52,6 +52,19 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.As
 variable [package_sem' : net.Assumptions]
 variable [eg : EtcdapiGS] [π : NetProtoGS] [σ : NetSlotGS]
 
+/-- The answered event of a fresh token (none of `es0`'s) is in a prefix extending `es0`, of two
+comparable prefixes. -/
+private theorem prefix_of_fresh {tok : Tok} {t : TxnA} {rs : List ResA} {es es0 : List Ev} {τ : Clk}
+    (hk : knownEvP tok t rs es τ) (hf : tok.h ∉ es0.map (fun e => (evTok e).h))
+    (hc : es0 <+: es ∨ es <+: es0) : es0 <+: es := by
+  rcases hc with h | h
+  · exact h
+  · exfalso
+    obtain ⟨es1, -, rfl⟩ := hk
+    apply hf
+    refine List.mem_map.2 ⟨_, h.subset (List.mem_append_right _ (List.mem_singleton_self _)), ?_⟩
+    split <;> rfl
+
 set_option maxHeartbeats 4000000 in
 theorem oneShot.wp_proof (wp_dial : dial.spec (GF := GF) (hG := hG))
     (wp_now : history.now.spec (GF := GF) (hG := hG))
@@ -67,8 +80,8 @@ theorem oneShot.wp_proof (wp_dial : dial.spec (GF := GF) (hG := hG))
     (wp_dresult : dec.result.spec (GF := GF) (hG := hG))
     (wp_Close : net.Conn.Close.spec (GF := GF) (hG := hG)) :
     oneShot.spec (GF := GF) (hG := hG) := by
-  intro d h ρ q x t Hhow Hops
-  wp_start as ⟨#Ha, Hh, #Hx⟩
+  intro d h ρ q es0 x t Hhow Hops
+  wp_start as ⟨#Ha, Hh, #Hd0, #Hx⟩
   ihave ⟨#Hxo, %Hxwc⟩ : (x.Ops' ↦*□ t.ops ∗ ⌜x.Writable' = t.writable ∧ x.Commit' = t.commit⌝ : IProp GF) $$ []
   · unfold txnOwn at *; iexact Hx
   ihave %Hlo := ownSlice_len $$ Hxo
@@ -198,8 +211,8 @@ theorem oneShot.wp_proof (wp_dial : dial.spec (GF := GF) (hG := hG))
     iexists cn
     iframe Hconn Hend Hfresh Hrdl
   iapply fupd_wp
-  imod tok_issue ⊤ (fun _ _ => CoPset.mem_full) ρ h γr' q ((ρ, call.toNat) : Clk) rfl
-    $$ [$Hlc1 $Hinv' $Hround' $Hw $Hcall] with ⟨%tok, Hw, Hf⟩
+  imod tok_issue_avoid (es0.map (fun e => (evTok e).h)) ⊤ (fun _ _ => CoPset.mem_full) ρ h γr' q
+    ((ρ, call.toNat) : Clk) rfl $$ [$Hlc1 $Hinv' $Hround' $Hw $Hcall] with ⟨%tok, %Htokf, Hw, Hf⟩
   unfold tokFresh
   icases Hf with ⟨-, #Htc, HlpR, HlpC, Hund, HrecT, Hunrec⟩
   ihave Hdc' : (|==> ((□ (∀ t', ⌜commitTxn [r] = some t'⌝ → askedCommit tok t')) ∗
@@ -494,17 +507,20 @@ theorem oneShot.wp_proof (wp_dial : dial.spec (GF := GF) (hG := hG))
       · ihave ⟨%es, %τ, #Hdur, #Hτ, %Hkp⟩ : (∃ es τ, evDur es ∗ clkLb τ ∗ ⌜knownEvP tok t ras es τ⌝ : IProp GF) $$ []
         · ihave H := Hg $$ %hgood
           unfold knownEv; iexact H
+        ihave %Hcmp := evDur_cmp (GF := GF) es0 es $$ Hd0 Hdur
+        have Hpre := prefix_of_fresh Hkp Htokf Hcmp
         wp_apply wp_now h ρ q.half τ $$ [Hw] as %ret ⟨Hh, -, %Hretp⟩
         · iframe Hτ
           unfold histOwn isHist
           iexists γr'
           iframe Hw Hround' Hmu' Hinv' Hclk'
           ipureintro; exact Hrb'
-        ihave #HKB : (⌜txnGood x0 t.ops ras⌝ → knownEvB tok t ras (ρ, ret.toNat) ∗ knownEv tok t ras : IProp GF) $$ []
+        ihave #HKB : (⌜txnGood x0 t.ops ras⌝ → knownEvB tok t ras (ρ, ret.toNat) ∗
+            ∃ (es : List Ev) (τ : Clk), evDur es ∗ clkLb τ ∗ ⌜knownEvP tok t ras es τ ∧ es0 <+: es⌝ : IProp GF) $$ []
         · iintro -
           isplitr
           · unfold knownEvB; iexists es, τ; iframe Hdur; ipureintro; exact ⟨Hkp, Hretp.2⟩
-          · unfold knownEv; iexists es, τ; iframe Hdur Hτ; ipureintro; exact Hkp
+          · iexists es, τ; iframe Hdur Hτ; ipureintro; exact ⟨Hkp, Hpre⟩
         have hret := sint_eq_toNat ret (by omega)
         try wp_auto
         wp_if_destruct
@@ -712,7 +728,8 @@ theorem oneShot.wp_proof (wp_dial : dial.spec (GF := GF) (hG := hG))
           iexists γr'
           iframe Hw Hround' Hmu' Hinv' Hclk'
           ipureintro; exact Hrb'
-        ihave #HKB : (⌜txnGood x0 t.ops ras⌝ → knownEvB tok t ras (ρ, ret.toNat) ∗ knownEv tok t ras : IProp GF) $$ []
+        ihave #HKB : (⌜txnGood x0 t.ops ras⌝ → knownEvB tok t ras (ρ, ret.toNat) ∗
+            ∃ (es : List Ev) (τ : Clk), evDur es ∗ clkLb τ ∗ ⌜knownEvP tok t ras es τ ∧ es0 <+: es⌝ : IProp GF) $$ []
         · iintro %hg; exact absurd hg hgood
         have hret := sint_eq_toNat ret (by omega)
         try wp_auto

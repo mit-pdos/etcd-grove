@@ -5,7 +5,7 @@ client's handle of round `ρ`'s history, the server's address, and the transacti
 good, holding `t` (a one-shot transaction, or a view or shared view of a read-only one, `oneShotHow`;
 every operation one the server may be sent, `opOk`): the outcome `y`, read-only, holding `out`; if
 `out` is known, its event (`knownEv`: durable, its results `t`'s run on the state it read, or committed
-from).
+from), in a durable prefix that extends `es0`, any prefix durable at the call.
 -/
 module
 
@@ -34,12 +34,13 @@ variable [eg : EtcdapiGS] [π : NetProtoGS] [σ : NetSlotGS]
 
 /-- See the file header. -/
 abbrev oneShot.spec : Prop :=
-  ∀ (d : EDeployment) (h : Loc) (ρ : Nat) (q : Qp) (x : ETxn) (t : TxnA),
+  ∀ (d : EDeployment) (h : Loc) (ρ : Nat) (q : Qp) (es0 : List Ev) (x : ETxn) (t : TxnA),
   oneShotHow x.How' t → (∀ o ∈ t.ops, opOk t.writable o) →
-  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi ∗ etcdapiAddr d.Server' ∗ histOwn h ρ q ∗ txnOwn DFrac.discard x t }}
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi ∗ etcdapiAddr d.Server' ∗ histOwn h ρ q ∗ evDur es0 ∗ txnOwn DFrac.discard x t }}
     (App (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.oneShot)) (Val #d)) (Val #h)) (Val #x))
   {{ (y : EOutcome), RET #y; histOwn h ρ q ∗ ∃ out : OutA, outOwn DFrac.discard y out ∗
-      (⌜out.known = true⌝ → ∃ tok, knownEv tok t out.results) }}
+      (⌜out.known = true⌝ → ∃ (tok : Tok) (es : List Ev) (τ : Clk), evDur es ∗ clkLb τ ∗
+        ⌜knownEvP tok t out.results es τ ∧ es0 <+: es⌝) }}
 
 end spec
 
