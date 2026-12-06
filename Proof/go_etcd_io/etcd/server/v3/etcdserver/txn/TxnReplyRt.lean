@@ -331,9 +331,9 @@ theorem txn.txnRespRoC_nested (r h : Loc) (b : Bool) :
 
 /-- **A transaction's reply, lent** (the shared view, the runtime cells, the header's owned ids, as
 `txnRespLent` at full fractions for the ids, the revision read-only), with the way back to the ids. -/
-theorem txn.txnRespRt_lent (skip : Bool) (resp : Loc) (rev : w64) (t : TxnModel) (ok : Bool)
-    (rs : List TxnOpResult) :
-    txn.txnResponseIs (GF := GF) skip resp rev t ok rs ∗ txn.txnRespRt resp ∗
+theorem txn.txnRespRt_lent (skip : Bool) (rv : w64) (s : List EtcdKv) (resp : Loc) (rev : w64) (t : TxnModel)
+    (ok : Bool) (rs : List TxnOpResult) :
+    txn.txnResponseIs (GF := GF) skip rv s resp rev t ok rs ∗ txn.txnRespRt resp ∗
       txn.respHdrOwn (resp.[etcdserverpb.TxnResponse, go!"Header"]) ⊢
     ∃ c : TxnRespC, txnRespLent resp (DFrac.own 1) DFrac.discard c ∗
       (txnRespLent resp (DFrac.own 1) DFrac.discard c -∗

@@ -194,7 +194,7 @@ local macro "txn_tail" : tactic => `(tactic| (
       ⌜logR <+: log ∧ log.length + 0 + 3 ≤ 2 ^ 63 ∧ log ≠ [] ∧ mvcc.LogWf' log⌝ ∗
       ((⌜respv = null ∧ errv ≠ GoInterface.nil⌝ ∗ txn.checkErrIs errv) ∨
        (⌜errv = GoInterface.nil⌝ ∗
-         txn.txnResponseIs false respv (W64 ((log.length : Int) - 1)) t
+         txn.txnResponseIs false (W64 (log.length : Int)) (mvcc.stateAfter log) respv (W64 ((log.length : Int) - 1)) t
            (txn.srvRunTxn (W64 (log.length : Int)) (mvcc.stateAfter log) t).1
            (txn.srvRunTxn (W64 (log.length : Int)) (mvcc.stateAfter log) t).2.2 ∗
          txn.respHdrOwn (structFieldRef etcdserverpb.TxnResponse go!"Header" respv) ∗ txn.txnRespRt respv) ∨
@@ -331,7 +331,7 @@ local macro "txn_tail" : tactic => `(tactic| (
         rotate_left
         · ihave %Hne := mvcc.ctxErrorfAt_ne_nil _ _ $$ He
           exact absurd rfl Hne
-        ihave #Hrd := txn.roTxnRespRd_of _ _ _ t _ _ hro $$ Hr
+        ihave #Hrd := txn.roTxnRespRd_of _ _ _ _ _ t _ _ hro $$ Hr
         -- the read deposit's result at the log read (unit W-M3, as `Range`'s)
         ihave HQf : iprop(|={⊤}=> (if txn.txnSerializable t then iprop(True) else
             ∃ L : List EntryModel, srvRLogLb γr.raft L ∗ ⌜kvModel γr.kv L = log⌝ ∗ □ Qr L)) $$
@@ -407,7 +407,7 @@ local macro "txn_tail" : tactic => `(tactic| (
             · replace Hnull := Hnull.1
               txn_ret_null
               txn_close_err
-            · ihave #Hrd := txn.roTxnRespRd_of _ _ _ t _ _ hro $$ Hr
+            · ihave #Hrd := txn.roTxnRespRd_of _ _ _ _ _ t _ _ hro $$ Hr
               txn_ret_rd
               txn_close_err
             · txn_ret_rd
@@ -416,7 +416,7 @@ local macro "txn_tail" : tactic => `(tactic| (
             · replace Hnull := Hnull.1
               txn_ret_null
               txn_close_err
-            · ihave #Hrd := txn.roTxnRespRd_of _ _ _ t _ _ hro $$ Hr
+            · ihave #Hrd := txn.roTxnRespRd_of _ _ _ _ _ t _ _ hro $$ Hr
               txn_ret_rd
               txn_close_err
             · txn_ret_rd
@@ -452,7 +452,7 @@ local macro "txn_tailOnR" : tactic => `(tactic| (
       ⌜logR <+: log ∧ log.length + 0 + 3 ≤ 2 ^ 63 ∧ log ≠ [] ∧ mvcc.LogWf' log⌝ ∗
       ((⌜respv = null ∧ errv ≠ GoInterface.nil⌝ ∗ txn.checkErrIs errv) ∨
        (⌜errv = GoInterface.nil⌝ ∗
-         txn.txnResponseIs false respv (W64 ((log.length : Int) - 1)) t
+         txn.txnResponseIs false (W64 (log.length : Int)) (mvcc.stateAfter log) respv (W64 ((log.length : Int) - 1)) t
            (txn.srvRunTxn (W64 (log.length : Int)) (mvcc.stateAfter log) t).1
            (txn.srvRunTxn (W64 (log.length : Int)) (mvcc.stateAfter log) t).2.2 ∗
          txn.respHdrOwn (structFieldRef etcdserverpb.TxnResponse go!"Header" respv) ∗ txn.txnRespRt respv) ∨
@@ -597,7 +597,7 @@ local macro "txn_tailOnR" : tactic => `(tactic| (
         rotate_left
         · ihave %Hne := mvcc.ctxErrorfAt_ne_nil _ _ $$ He
           exact absurd rfl Hne
-        ihave #Hrd := txn.roTxnRespRd_of _ _ _ t _ _ hro $$ Hr
+        ihave #Hrd := txn.roTxnRespRd_of _ _ _ _ _ t _ _ hro $$ Hr
         -- the read deposit's result at the log read (unit W-M3, as `Range`'s)
         ihave HQf : iprop(|={⊤}=> (if txn.txnSerializable t then iprop(True) else
             ∃ L : List EntryModel, srvRLogLb γr.raft L ∗ ⌜kvModel γr.kv L = log⌝ ∗ □ Qr L)) $$
@@ -671,7 +671,7 @@ local macro "txn_tailOnR" : tactic => `(tactic| (
             · replace Hnull := Hnull.1
               txn_ret_null
               txn_close_err
-            · ihave #Hrd := txn.roTxnRespRd_of _ _ _ t _ _ hro $$ Hr
+            · ihave #Hrd := txn.roTxnRespRd_of _ _ _ _ _ t _ _ hro $$ Hr
               txn_ret_rd
               txn_close_err
             · txn_ret_rd
@@ -680,7 +680,7 @@ local macro "txn_tailOnR" : tactic => `(tactic| (
             · replace Hnull := Hnull.1
               txn_ret_null
               txn_close_err
-            · ihave #Hrd := txn.roTxnRespRd_of _ _ _ t _ _ hro $$ Hr
+            · ihave #Hrd := txn.roTxnRespRd_of _ _ _ _ _ t _ _ hro $$ Hr
               txn_ret_rd
               txn_close_err
             · txn_ret_rd

@@ -233,7 +233,7 @@ theorem txn_runTxn (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (
             mvcc.stateAfter (mvcc.commitLog log (txnChs log t)) =
               (runTxn (W64 (log.length : Int)) (mvcc.stateAfter log) t).2.1 ∧
             (txnReadonly t = true → txnChs log t = [])⌝ ∗
-          txnResponseIs skip resp (W64 (mvcc.writeRev log (txnChs log t) : Int)) t
+          txnResponseIs skip (W64 (log.length : Int)) (mvcc.stateAfter log) resp (W64 (mvcc.writeRev log (txnChs log t) : Int)) t
             (runTxn (W64 (log.length : Int)) (mvcc.stateAfter log) t).1
             (runTxn (W64 (log.length : Int)) (mvcc.stateAfter log) t).2.2 ∗
           leasesKnown L (runTxn (W64 (log.length : Int)) (mvcc.stateAfter log) t).2.1 ∗

@@ -22269,6 +22269,28 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   becomes `specRestartAt_of_M (wp_proofRestartAtM …)` (its hypothesis `specAtM`), its duplicate proof deleted. Link:
   `etcdserver_recoverSnapshot+M`, `+TM` in `etc/link-lean-first-server.txt`.
 - **Decision.** Proposed by 94365971 (B4-R R6 task 1); instances of a proved spec, nothing trusted.
+
+## 2026-12-06 — `bootstrapBackend.specRestartAtM`'s recovery laws take the old backend's inode tag (`tagIno γo.db md0.tagOf -∗`) (B4-R R7, gap 1 of R6's START HERE; spec text change)
+
+- **Spec.** `bootstrapBackend.specRestartAtM` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrapBackendRestartAt.lean`),
+  its two recovery laws: the `□` law at the base pair and the wand the revival's take returns.
+- **Defect.** Both laws must produce `bkRecParts cfg j Dj γo md0.tagOf …`, which starts with `bPathQ γo.db path c2 J` =
+  `onFs (∃ i, boltIno γo.db i ∗ nameAtFQJ path c2 i J)`. In crash mode (`md0 = .crash B.i0 …`) the laws receive only
+  `Kp` and `openOutM … Qs md0` = `cmtInvKc γo … ∗ Qs ∗ onFs (∃ j b, nameDirF path j b)`; `Kp` and `Qs` are fixed before
+  `γo` is allocated, so nothing names `boltIno γo.db _`, and the law cannot be met (`srvBPathQ_of_open0` needs `tagIno
+  γo.db (some B.i0)`).
+- **Evidence.** R6 task 2 (`notes/etcd-crash-b4r-r4.md`, R6's START HERE): the crash instance stops at `bPathQ`. The
+  fact is there in the proof: the open's `newPostKM … md0.tagOf` holds `isStopChansM γo … md0.tagOf`, whose `bModeTag`
+  holds `tagIno γo.db md0.tagOf` (persistent).
+- **Before/after.** Before: `□ (∀ γo P0 W0 Pk0 P W Pk, ⌜m0 < idx⌝ -∗ Kp -∗ openOutM … Qs md0 -∗ bkRecParts …)` and the
+  take's `∀ γo P0 W0 Pk0 P W Pk, Kp -∗ openOutM … Qs md0 -∗ bkRecParts …`. After: each with `tagIno γo.db md0.tagOf -∗`
+  after `Kp -∗` (the rest unchanged). At `.plain` the tag is `none` and `tagIno _ none = True`, so
+  `specRestartAt_of_M` (`specRestartAt` its plain instance) holds as before (its laws ignore the new premise).
+- **Proof.** `bootstrapBackend.wp_proofRestartAtM` passes it from the open's `HnSC` through `isStopChansM_tagIno`
+  (by unfolding `isStopChansM`, `isStopChansAtM`, `bModeTag`).
+- **Decision.** Adopted by the worker (94365971, B4-R R7): a premise of a law the caller supplies (it weakens what the
+  caller must prove), persistent, from the backend's own state; no axiom reaches the spec (R6's `nomention` scan, and
+  R7's again).
 - **Folded (2026-12-06, the land queue's mode check: `specM`/`wp_proofM` count as twins).** One spec: the old
   `spec`/`specT` (over `specAt`) and `wp_proof`/`wp_proofT` deleted (nothing else used them), and `specM`→`spec`,
   `specTM`→`specT`, `wp_proofM`→`wp_proof`, `wp_proofTM`→`wp_proofT`. So **`recoverSnapshot.spec`'s and `specT`'s text
@@ -22323,3 +22345,73 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   porcupine's `HistOk` to its Go code's limit `|ops| < 2 ^ 62` (`makeEntries`' slice of `2·|ops|` entries, #88
   7454555138), with `2·|ops| ≤ receipts` (each record costs a `now` at its call), and bring the bound back to `2 ^ 63`
   (bounds at the code's limits). `notes/STATUS.md` records it.
+## 2026-12-06 — FIT (A) step 3a, the writing Txn: `txn.responseOpIs` ties a put's `prev` and a delete's `prevs` to the state the operation ran on (#81; branch `grpc-fit3c/2026-12-06`; decision coordinator-E #81 7454609716)
+
+- **Spec.** The definitions `txn.responseOpIs`/`txn.responseOpsIs`/`txn.respsIs`/`txn.txnRespFieldsIs`/
+  `txn.txnResponseIs` (`etcdserver/txn/InvTxn.lean`), used by the posts of `txn.executeTxn.spec`, `txn.txn.spec`,
+  `txn.Txn.spec` (`specSole`, `specRead`) and through `txnResponseIs` by `apply.txnOutcomeIs`, `v3rpc.txnReadAnsM`,
+  `v3rpc.txnAppliedAns`, `txnReadOk`/`ReadOn`'s, `EtcdServer.Txn`'s. Before:
+  `responseOpIs skip p op res`, its put arm `∃ rev prev, putResponseIs r rev prev`, its delete arm
+  `∃ rev prevs, deleteRangeResponseIs r rev n prevs`; `responseOpsIs skip ps ops rs` (each element at no state);
+  `respsIs skip resp ops rs`, `txnRespFieldsIs skip resp rev ok ops rs`, `txnResponseIs skip resp rev t ok rs`.
+  After: one new parameter, the state the operation ran on, threaded as the server's run threads it:
+  `responseOpIs skip s0 rv s p op res` — put arm (`.put k _ _`/`.putKeep k _`/`.putIgnVal k _`)
+  `∃ rev prev, putResponseIs r rev prev ∗ ⌜prev = none ∨ prev = mvcc.findKey k s⌝`, delete arm (`.delete o`)
+  `∃ rev, deleteRangeResponseIs r rev n (if o.base.prevKV then rangeIn s o else [])`, the other arms unchanged (a
+  nested transaction's responses at the same `s`); `responseOpsIs skip s0 rv s` (the element `op` at `s`, the rest at
+  `mvcc.applyChanges rv s (srvOp s0 rv s op).1`, as `srvOps`); `respsIs skip s0 rv s resp ops rs`,
+  `txnRespFieldsIs skip s0 rv s resp rev ok ops rs`, and `txnResponseIs skip rv s resp rev t ok rs` (the run of
+  `srvRunTxn rv s t`: `txnRespFieldsIs skip s rv s …`). Every use site passes the `rv`/`s` of the `srvRunTxn` it
+  already names (`executeTxn.spec`: `s0`, `W64 k.state.log.length`, `txn.mstate k`). The cache's shared
+  `TxnOpResult` model is unchanged. A put's `PrevKv` flag is not in `TxnOp` (`putTxnOp` drops it), so the put arm
+  says `none` or the entry, not which.
+- **Defect.** The put arm's `prev` and the delete arm's `prevs` were unconstrained (`∃`), so a writing Txn's post
+  bounded neither their keys, values nor number, and the reply bound `txnAppliedAns_replyLe` (FIT (A) step 3a) did
+  not follow (`grpc/lead13/p81-m.md`).
+- **Evidence.** What etcd returns: `put.go:51` (`PrevKv` the key's entry read before the write, only when requested),
+  `delete.go:41` (`PrevKvs` the deleted range's entries, only when requested). The producers are proved code:
+  `executeTxn` (its put from `txn.put.spec`'s post `if o.base.prevKV then findKey o.key (pendState σ.log pend) else
+  none`, its delete from `txn.deleteRange.spec`'s `if o.base.prevKV then rangeIn (pendState σ.log pend) o else []`,
+  `pendState … = stn` the run's state), and `txn`/`Txn` from it.
+- **Direction.** A stronger pure fact in the posts of proved code (`executeTxn`, `txn`, `Txn`, and through them
+  every handler post that carries `txnResponseIs`); inside the server's invariants (via `txnOutcomeIs →
+  apply.txnAnswerIs → … → applyResultIs`, and the read paths' `txnReadOk`) the stored results get the same stronger
+  fact.
+- **Reach.** 9 axioms. The `tcb-report` `nomention` report over all roots at the gated head (`76d9847266`) lists 7,
+  each through `responseOpsIs`/`respsIs`/`txnRespFieldsIs`/`txnResponseIs` (none names `responseOpIs` directly):
+  `EtcdServer.leaseTimeToLive`, `rangeStream`, `monitorClusterVersions`, `monitorStorageVersion`, `etcd_noRefusal`,
+  `NewPeerHandler_dist`, `Serve_dist`; `reach4m.py` finds the same 7. Two more axioms, which no root reaches (so
+  neither the report nor `etc/tcb-baseline.txt` has them), name the definitions through `isServerReqM` in a premise:
+  `etcd_noOtherRefusal` and `etcdhttp.peerMemberPromoteHandler.ServeHTTP.wp_proofRaft`.
+  Non-author check (helper s13k2, 2026-12-06): all 9 OK. The changed definitions sit in premise position only (the
+  wait route `resultIsW → waitInv → isServerReq(M)`, where only proved code triggers with a result, and the applier
+  route, `uberKVC`'s post inside `srvUberOn`, established by proved code); no axiom's post hands out a Txn response,
+  result or wait registration; the producers are proved (`executeTxn`, `txn`, `Txn`, `EtcdServer.Txn`) and each use
+  site passes the state its `srvRunTxn` runs on; against Go, `getPrevKV` reads through the txn's write view
+  (`put.go:51`, `PrevKv` only when asked and present: hence `none ∨ findKey`) and `delete.go:44-55` ranges before
+  deleting only when `PrevKv` is set; no top-level statement changes meaning.
+- **Decision.** OK to (A), (B) only if (A) proves infeasible (coordinator-E, #81 7454609716).
+## 2026-12-06 — `recoverSnapshot.specM`, `recoverSnapshot.specTM`: `recoverSnapshot.specAtM`'s instances at the restart's files (not torn) and at the crash contract's files (new proved specs, instances only; B4-R R6, so that `recoverSnapshot.wp_proofAtM` is linked)
+
+- **Specs (proved, no trusted text).** New, `Spec/go_etcd_io/etcd/server/v3/etcdserver/recoverSnapshot.lean`, beside
+  `spec`/`specT`, each `specAtM` at the arguments `spec`/`specT` give `specAt` (nothing else):
+  - `recoverSnapshot.specM := recoverSnapshot.specAtM true walFilesR (fun _ => True) (fun _ => False)`;
+  - `recoverSnapshot.specTM := ∀ γd img Rm, recoverSnapshot.specAtM false walFilesRT (fun dd => snapDirInvB
+    (config.snapDirOf dd) γd img Rm) (snapSaved γd)`.
+  Proved by `recoverSnapshot.wp_proofM`/`wp_proofTM` (`wp_proofAtM` at `specFilesAt_R`/`specFilesAt_T`, as
+  `wp_proof`/`wp_proofT` are `wp_proofAt`'s). No existing statement changes: `spec`, `specT`, `specAt`, `specAtM` keep
+  their text. SpecPlan: none.
+- **Defect.** Nothing in the server's `Link` provides `recoverSnapshot.specAtM` at any files form: the Link has
+  `wp_recoverSnapshot`/`wp_recoverSnapshotT` (`specAt`'s instances), so `bootstrapBackend.wp_proofRestartAtM` (over
+  `specAtM`) cannot be linked, and `wp_proofRestartAt` (over `specAt`) stays a second copy of its proof.
+- **Before/after.** Before: `spec := specAt true walFilesR …`, `specT := ∀ γd img Rm, specAt false walFilesRT …`. After:
+  the same two, plus `specM`/`specTM`, the same arguments at `specAtM`.
+- **Uses.** `bootstrapBackend.wp_proof` takes `specM` and `wp_proofRestartT` takes `specTM`; `wp_proofRestartAt`
+  becomes `specRestartAt_of_M (wp_proofRestartAtM …)` (its hypothesis `specAtM`), its duplicate proof deleted. Link:
+  `etcdserver_recoverSnapshot+M`, `+TM` in `etc/link-lean-first-server.txt`.
+- **Decision.** Proposed by 94365971 (B4-R R6 task 1); instances of a proved spec, nothing trusted.
+- **Folded (2026-12-06, the land queue's mode check: `specM`/`wp_proofM` count as twins).** One spec: the old
+  `spec`/`specT` (over `specAt`) and `wp_proof`/`wp_proofT` deleted (nothing else used them), and `specM`→`spec`,
+  `specTM`→`specT`, `wp_proofM`→`wp_proof`, `wp_proofTM`→`wp_proofT`. So **`recoverSnapshot.spec`'s and `specT`'s text
+  changes**: `specAtM` in place of `specAt` at the same arguments (stronger: `specAt` is `specAtM`'s plain instance,
+  `specAt_of_M`, kept). Link: the plain and `+T` entries again.
