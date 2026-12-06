@@ -178,6 +178,9 @@ noncomputable def step [GooseExts] [GoGlobalContext] : GoString :=
 noncomputable def regEqual [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/mit-pdos/etcd-grove/examples/etcd/dist/leasetiming.regEqual"
 
+noncomputable def partition [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/mit-pdos/etcd-grove/examples/etcd/dist/leasetiming.partition"
+
 noncomputable def Model [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/mit-pdos/etcd-grove/examples/etcd/dist/leasetiming.Model"
 
@@ -189,6 +192,9 @@ noncomputable def Attempt [GooseExts] [GoGlobalContext] : GoString :=
 
 noncomputable def Gen [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/mit-pdos/etcd-grove/examples/etcd/dist/leasetiming.Gen"
+
+noncomputable def RunSized [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/mit-pdos/etcd-grove/examples/etcd/dist/leasetiming.RunSized"
 
 noncomputable def RunPrefix [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/mit-pdos/etcd-grove/examples/etcd/dist/leasetiming.RunPrefix"
@@ -1683,18 +1689,105 @@ noncomputable def regEqual.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #())))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0"))))))
 
+/-- partition splits a history by key. Sound and complete for Model: each operation reads or
+    writes one key's register only, and linearizability is compositional (Herlihy and Wing 1990,
+    Theorem 1: a history is linearizable iff its restriction to each object is), so the history is
+    linearizable iff every key's part is. It keeps porcupine's search per key: unpartitioned, a long
+    history's search exhausted memory (32 GB, OOM-killed).
+
+    go: leasetiming.go:525:6 -/
+noncomputable def partition.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "h"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType (go.GoType.SliceType _root_.Perennial.github_com.anishathalye.porcupine.Operation.ty))))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType (go.GoType.SliceType _root_.Perennial.github_com.anishathalye.porcupine.Operation.ty))))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "h" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType _root_.Perennial.github_com.anishathalye.porcupine.Operation.ty)))) (Var "h"))
+  (Let "$r0" (App (App (Val (GoInstruction (FuncResolve go.make1 [(go.GoType.MapType go.string go.int)]))) (Val #())) (Val #()))
+  (Let "idx" (App (Val (GoInstruction (GoAlloc (go.GoType.MapType go.string go.int)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.MapType go.string go.int)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "parts" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType (go.GoType.SliceType _root_.Perennial.github_com.anishathalye.porcupine.Operation.ty))))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType (go.GoType.SliceType _root_.Perennial.github_com.anishathalye.porcupine.Operation.ty))))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.SliceType _root_.Perennial.github_com.anishathalye.porcupine.Operation.ty))))) (Var "parts"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType (go.GoType.SliceType _root_.Perennial.github_com.anishathalye.porcupine.Operation.ty))))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (Let "$range" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.github_com.anishathalye.porcupine.Operation.ty)))) (Var "h"))
+  (Let "op" (App (Val (GoInstruction (GoAlloc _root_.Perennial.github_com.anishathalye.porcupine.Operation.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.github_com.anishathalye.porcupine.Operation.ty))) (Val #())))
+  (App (App (Val (slice.forRange _root_.Perennial.github_com.anishathalye.porcupine.Operation.ty)) (Var "$range"))
+  (Lam "$key"
+  (Lam "$value"
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (StructFieldGet Input.ty go!"Key"))) (App (Val (GoInstruction (TypeAssert Input.ty))) (App (Val (GoInstruction (GoLoad (go.GoType.InterfaceType [])))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.github_com.anishathalye.porcupine.Operation.ty go!"Input"))) (Var "op")))))
+  (Let "k" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "__p" (App (App (Val (map.lookup2 go.string go.int)) (App (Val (GoInstruction (GoLoad (go.GoType.MapType go.string go.int)))) (Var "idx"))) (App (Val (GoInstruction (GoLoad go.string))) (Var "k")))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "ok" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (Let "i" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.github_com.anishathalye.porcupine.Operation.ty)))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType (go.GoType.SliceType _root_.Perennial.github_com.anishathalye.porcupine.Operation.ty))))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.SliceType _root_.Perennial.github_com.anishathalye.porcupine.Operation.ty))))) (Var "parts")) (App (Val (GoInstruction (GoLoad go.int))) (Var "i")))))
+  (Let "p" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType _root_.Perennial.github_com.anishathalye.porcupine.Operation.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType _root_.Perennial.github_com.anishathalye.porcupine.Operation.ty)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.github_com.anishathalye.porcupine.Operation.ty)))) (Var "p"))
+  (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (GoLoad _root_.Perennial.github_com.anishathalye.porcupine.Operation.ty))) (Var "op"))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType _root_.Perennial.github_com.anishathalye.porcupine.Operation.ty)))) (LiteralValue [(KeyedElement none (ElementExpression _root_.Perennial.github_com.anishathalye.porcupine.Operation.ty (Var "$sl0")))])))
+  (App (App (App (Val (GoInstruction (FuncResolve go.append [(go.GoType.SliceType _root_.Perennial.github_com.anishathalye.porcupine.Operation.ty)]))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType _root_.Perennial.github_com.anishathalye.porcupine.Operation.ty)))) (Pair (App (Val (GoInstruction (IndexRef (go.GoType.SliceType (go.GoType.SliceType _root_.Perennial.github_com.anishathalye.porcupine.Operation.ty))))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.SliceType _root_.Perennial.github_com.anishathalye.porcupine.Operation.ty))))) (Var "parts")) (App (Val (GoInstruction (GoLoad go.int))) (Var "i")))) (Var "$r0")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType _root_.Perennial.github_com.anishathalye.porcupine.Operation.ty)))) (Pair (Var "p") (Var "$r0")))))))))
+  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoLoad go.bool))) (Var "ok")))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.SliceType _root_.Perennial.github_com.anishathalye.porcupine.Operation.ty))))) (Var "parts"))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType (go.GoType.SliceType _root_.Perennial.github_com.anishathalye.porcupine.Operation.ty))]))) (Val #())) (Var "$a0")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.int))) (Var "i"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.SliceType _root_.Perennial.github_com.anishathalye.porcupine.Operation.ty))))) (Var "parts"))
+  (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.SliceType _root_.Perennial.github_com.anishathalye.porcupine.Operation.ty)))) (Val UntypedNil))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType (go.GoType.SliceType _root_.Perennial.github_com.anishathalye.porcupine.Operation.ty))))) (LiteralValue [(KeyedElement none (ElementExpression (go.GoType.SliceType _root_.Perennial.github_com.anishathalye.porcupine.Operation.ty) (Var "$sl0")))])))
+  (App (App (App (Val (GoInstruction (FuncResolve go.append [(go.GoType.SliceType (go.GoType.SliceType _root_.Perennial.github_com.anishathalye.porcupine.Operation.ty))]))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType (go.GoType.SliceType _root_.Perennial.github_com.anishathalye.porcupine.Operation.ty))))) (Pair (Var "parts") (Var "$r0")))))))
+  (App (Val doExecute)
+  (App (App (App (Val (map.insert go.string)) (App (Val (GoInstruction (GoLoad (go.GoType.MapType go.string go.int)))) (Var "idx"))) (App (Val (GoInstruction (GoLoad go.string))) (Var "k"))) (Var "$r0")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "i") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "ok") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "i") (Var "$r0"))))))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "k") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (Var "$key")))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.github_com.anishathalye.porcupine.Operation.ty))) (Pair (Var "op") (Var "$value"))))))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.MapType go.string go.int)))) (Pair (Var "idx") (Var "$r0")))))))))
+  (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.SliceType _root_.Perennial.github_com.anishathalye.porcupine.Operation.ty))))) (Var "$res0")))))
+
 /-- Model is the registers as a porcupine model: every key starts as ""; a Get reads its key; a
     write that applied writes it; a write of unknown outcome may take effect later, at most once, or
     never; a read of unknown outcome constrains nothing; every other operation does nothing.
     (lintest's register models have no unknown outcomes, and txnwork's models etcd's revisions,
     which the ownership keys' writes move: neither fits.)
 
-    go: leasetiming.go:525:6 -/
+    go: leasetiming.go:547:6 -/
 noncomputable def Model.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.github_com.anishathalye.porcupine.Model.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.github_com.anishathalye.porcupine.Model.ty))) (Val #())))
   (Seq (App (Val exceptionDo)
-  (Let "$r0" (Let "$v0" (Lam BAnon
+  (Let "$r0" (Let "$v0" (App (Val (GoInstruction (FuncResolve partition []))) (Val #()))
+  (Let "$v1" (Lam BAnon
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.any))) (App (Val (GoInstruction (GoZeroVal go.any))) (Val #())))
   (Seq (App (Val exceptionDo)
   (Let "$r0" (App (Val (GoInstruction (Convert (go.GoType.SliceType reg.ty) go.any))) (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType reg.ty)))) (LiteralValue [])))
@@ -1704,7 +1797,7 @@ noncomputable def Model.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.any))) (Pair (Var "$res0") (Var "$r0")))))))
   (App (Val (GoInstruction (GoLoad go.any))) (Var "$res0")))))
-  (Let "$v1" (Lam "st"
+  (Let "$v2" (Lam "st"
   (Lam "input"
   (Lam "output"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
@@ -1740,7 +1833,7 @@ noncomputable def Model.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "ok") (Var "$r0"))))))))))))))))
   (Pair (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.any))) (Var "$res1")))))))))
-  (Let "$v2" (Lam "a"
+  (Let "$v3" (Lam "a"
   (Lam "b"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
   (Seq (App (Val exceptionDo)
@@ -1795,7 +1888,7 @@ noncomputable def Model.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType reg.ty)))) (Pair (Var "sa") (Var "$r0"))))))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0"))))))
-  (App (Val (GoInstruction (CompositeLiteral _root_.Perennial.github_com.anishathalye.porcupine.Model.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"Init")) (ElementExpression (go.GoType.FunctionType (go.signature.Signature [] false [go.any])) (Var "$v0"))), (KeyedElement (some (KeyField go!"Step")) (ElementExpression (go.GoType.FunctionType (go.signature.Signature [go.any, go.any, go.any] false [go.bool, go.any])) (Var "$v1"))), (KeyedElement (some (KeyField go!"Equal")) (ElementExpression (go.GoType.FunctionType (go.signature.Signature [go.any, go.any] false [go.bool])) (Var "$v2")))])))))
+  (App (Val (GoInstruction (CompositeLiteral _root_.Perennial.github_com.anishathalye.porcupine.Model.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"Partition")) (ElementExpression (go.GoType.FunctionType (go.signature.Signature [(go.GoType.SliceType _root_.Perennial.github_com.anishathalye.porcupine.Operation.ty)] false [(go.GoType.SliceType (go.GoType.SliceType _root_.Perennial.github_com.anishathalye.porcupine.Operation.ty))])) (Var "$v0"))), (KeyedElement (some (KeyField go!"Init")) (ElementExpression (go.GoType.FunctionType (go.signature.Signature [] false [go.any])) (Var "$v1"))), (KeyedElement (some (KeyField go!"Step")) (ElementExpression (go.GoType.FunctionType (go.signature.Signature [go.any, go.any, go.any] false [go.bool, go.any])) (Var "$v2"))), (KeyedElement (some (KeyField go!"Equal")) (ElementExpression (go.GoType.FunctionType (go.signature.Signature [go.any, go.any] false [go.bool])) (Var "$v3")))]))))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
@@ -1806,7 +1899,7 @@ noncomputable def Model.impl [GooseExts] [GoGlobalContext] : val :=
 /-- Codec is the machines' calls: inputs and outputs field by field; a Get is a read; the unknown
     output is Output{Unknown: true}.
 
-    go: leasetiming.go:553:6 -/
+    go: leasetiming.go:576:6 -/
 noncomputable def Codec.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.remote.Codec.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.remote.Codec.ty))) (Val #())))
@@ -2009,7 +2102,7 @@ noncomputable def Codec.impl [GooseExts] [GoGlobalContext] : val :=
     seconds, or an acquisition's two requests), so that an attempt fails only on the network's
     faults. maxTTL is clamped to [1, MaxLeaseTTL] (no overflow: 9·10¹⁸ ns and the rest fit an int64).
 
-    go: leasetiming.go:600:6 -/
+    go: leasetiming.go:623:6 -/
 noncomputable def Attempt.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "maxTTL"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.time.Duration.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.time.Duration.ty))) (Val #())))
@@ -2024,24 +2117,36 @@ noncomputable def Attempt.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore _root_.Perennial.time.Duration.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "$res0")))))
 
-/-- Gen is machine c's next operation, of the keys pfx + "k0" .. and TTLs from [1, maxTTL] (clamped):
-    for a cache machine (c < caches) Get, Put, Renew, Release or Idle, for a writer Get, Put or Idle,
-    drawn uniformly, on a key drawn uniformly; a Put's value is fresh (the machine and a random
-    number); an Idle's wait is drawn uniformly from [0, maxTTL] seconds.
+/-- Gen is machine c's next operation, of nkeys keys pfx + "k0" .. and TTLs from [1, maxTTL]
+    (clamped): for a cache machine (c < caches) Get, Put, Renew, Release or Idle, for a writer Get,
+    Put or Idle, drawn uniformly, on a key drawn uniformly; a Put's value is fresh (the machine and a
+    random number); an Idle's wait is drawn uniformly from [0, maxWait] nanoseconds.
 
-    go: leasetiming.go:608:6 -/
+    go: leasetiming.go:631:6 -/
 noncomputable def Gen.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "pfx"
+  (Lam "nkeys"
   (Lam "caches"
   (Lam "maxTTL"
+  (Lam "maxWait"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.FunctionType (go.signature.Signature [go.int] false [go.any]))))) (App (Val (GoInstruction (GoZeroVal (go.GoType.FunctionType (go.signature.Signature [go.int] false [go.any]))))) (Val #())))
   (Seq (App (Val exceptionDo)
+  (Let "maxWait" (App (Val (GoInstruction (GoAlloc go.int64))) (Var "maxWait"))
   (Let "maxTTL" (App (Val (GoInstruction (GoAlloc go.int64))) (Var "maxTTL"))
   (Let "caches" (App (Val (GoInstruction (GoAlloc go.int))) (Var "caches"))
+  (Let "nkeys" (App (Val (GoInstruction (GoAlloc go.int))) (Var "nkeys"))
   (Let "pfx" (App (Val (GoInstruction (GoAlloc go.string))) (Var "pfx"))
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.int64))) (Var "maxTTL"))
   (App (App (Val (GoInstruction (FuncResolve clampTTL []))) (Val #())) (Var "$a0")))
   (Let "m" (App (Val (GoInstruction (GoAlloc go.int64))) (App (Val (GoInstruction (GoZeroVal go.int64))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Val #(W64 1))
+  (Let "nk" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Val #(W64 0))
+  (Let "w" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Lam "c"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.any))) (App (Val (GoInstruction (GoZeroVal go.any))) (Val #())))
@@ -2056,7 +2161,7 @@ noncomputable def Gen.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "kind" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (App (Val (GoInstruction (GoLoad go.string))) (Var "pfx")) (Val #(go!"k")))) (Let "$a0" (App (Val (GoInstruction (Convert go.uint64 go.int))) (Let "$a0" (App (Val (GoInstruction (Convert go.untypedInt go.uint64))) (Val NKeys))
+  (Let "$r0" (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (App (Val (GoInstruction (GoLoad go.string))) (Var "pfx")) (Val #(go!"k")))) (Let "$a0" (App (Val (GoInstruction (Convert go.uint64 go.int))) (Let "$a0" (App (Val (GoInstruction (GoLoad go.uint64))) (Var "nk"))
   (App (App (Val (GoInstruction (FuncResolve uniform []))) (Val #())) (Var "$a0"))))
   (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.strconv.Itoa []))) (Val #())) (Var "$a0")))))
   (Let "key" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
@@ -2070,7 +2175,7 @@ noncomputable def Gen.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val (GoInstruction (FuncResolve uniform []))) (Val #())) (Var "$a0"))))))
   (Let "ttl" (App (Val (GoInstruction (GoAlloc go.int64))) (App (Val (GoInstruction (GoZeroVal go.int64))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (Convert go.uint64 go.int64))) (Let "$a0" (App (Val (GoInstruction (GoOp GoPlus go.uint64))) (Pair (App (Val (GoInstruction (GoOp GoMul go.uint64))) (Pair (App (Val (GoInstruction (Convert go.int64 go.uint64))) (App (Val (GoInstruction (GoLoad go.int64))) (Var "m"))) (Val #(W64 1000000000)))) (Val #(W64 1))))
+  (Let "$r0" (App (Val (GoInstruction (Convert go.uint64 go.int64))) (Let "$a0" (App (Val (GoInstruction (GoOp GoPlus go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "w")) (Val #(W64 1))))
   (App (App (Val (GoInstruction (FuncResolve uniform []))) (Val #())) (Var "$a0"))))
   (Let "wait" (App (Val (GoInstruction (GoAlloc go.int64))) (App (Val (GoInstruction (GoZeroVal go.int64))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -2115,18 +2220,37 @@ noncomputable def Gen.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #()))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.FunctionType (go.signature.Signature [go.int] false [go.any]))))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoGt go.int64))) (Pair (App (Val (GoInstruction (GoLoad go.int64))) (Var "maxWait")) (Val #(W64 0)))))
+  (Let "$r0" (App (Val (GoInstruction (Convert go.int64 go.uint64))) (App (Val (GoInstruction (GoLoad go.int64))) (Var "maxWait")))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int64))) (Pair (Var "m") (Var "$r0")))))))))))
-  (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [go.int] false [go.any]))))) (Var "$res0")))))))
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "w") (Var "$r0")))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "w") (Var "$r0")))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoGt go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "nkeys")) (Val #(W64 1)))))
+  (Let "$r0" (App (Val (GoInstruction (Convert go.int go.uint64))) (App (Val (GoInstruction (GoLoad go.int))) (Var "nkeys")))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "nk") (Var "$r0")))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "nk") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int64))) (Pair (Var "m") (Var "$r0")))))))))))))
+  (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [go.int] false [go.any]))))) (Var "$res0")))))))))
 
-/-- RunPrefix is the orchestrator on the keys under pfx: every machine nodes[c] (the caches first,
-    then the writers) makes ops operations, all machines at once, each a call (remote.Do), recorded
-    with the orchestrator's counter clock (perclient.History). It panics if porcupine finds the
-    history not linearizable (assertion 1), and otherwise returns it.
+/-- RunSized is the orchestrator on nkeys keys under pfx, idle waits of at most maxWait nanoseconds:
+    every machine nodes[c] (the caches first, then the writers) makes ops operations, all machines
+    at once, each a call (remote.Do), recorded with the orchestrator's counter clock
+    (perclient.History). It panics if porcupine finds the history not linearizable (assertion 1),
+    and otherwise returns it. maxWait is at most maxTTL seconds (Attempt's bound).
 
-    go: leasetiming.go:631:6 -/
-noncomputable def RunPrefix.impl [GooseExts] [GoGlobalContext] : val :=
+    go: leasetiming.go:663:6 -/
+noncomputable def RunSized.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "pfx"
+  (Lam "nkeys"
+  (Lam "maxWait"
   (Lam "nodes"
   (Lam "caches"
   (Lam "ops"
@@ -2137,6 +2261,8 @@ noncomputable def RunPrefix.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "ops" (App (Val (GoInstruction (GoAlloc go.int))) (Var "ops"))
   (Let "caches" (App (Val (GoInstruction (GoAlloc go.int))) (Var "caches"))
   (Let "nodes" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.string)))) (Var "nodes"))
+  (Let "maxWait" (App (Val (GoInstruction (GoAlloc go.int64))) (Var "maxWait"))
+  (Let "nkeys" (App (Val (GoInstruction (GoAlloc go.int))) (Var "nkeys"))
   (Let "pfx" (App (Val (GoInstruction (GoAlloc go.string))) (Var "pfx"))
   (Let "$r0" (App (App (Val (GoInstruction (FuncResolve Codec []))) (Val #())) (Val #()))
   (Let "codec" (App (Val (GoInstruction (GoAlloc _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.remote.Codec.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.remote.Codec.ty))) (Val #())))
@@ -2166,9 +2292,11 @@ noncomputable def RunPrefix.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [go.int, go.any] false [go.any]))))) (Var "apply"))
   (Let "$a1" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "pfx"))
-  (Let "$a1" (App (Val (GoInstruction (GoLoad go.int))) (Var "caches"))
-  (Let "$a2" (App (Val (GoInstruction (GoLoad go.int64))) (Var "maxTTL"))
-  (App (App (App (App (Val (GoInstruction (FuncResolve Gen []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")))))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.int))) (Var "nkeys"))
+  (Let "$a2" (App (Val (GoInstruction (GoLoad go.int))) (Var "caches"))
+  (Let "$a3" (App (Val (GoInstruction (GoLoad go.int64))) (Var "maxTTL"))
+  (Let "$a4" (App (Val (GoInstruction (GoLoad go.int64))) (Var "maxWait"))
+  (App (App (App (App (App (App (Val (GoInstruction (FuncResolve Gen []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3")) (Var "$a4")))))))
   (Let "$a2" (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.lintest.CounterClock []))) (Val #())) (Val #()))
   (Let "$a3" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "nodes"))
   (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType go.string)]))) (Val #())) (Var "$a0")))
@@ -2211,12 +2339,44 @@ noncomputable def RunPrefix.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore _root_.Perennial.time.Duration.ty))) (Pair (Var "d") (Var "$r0")))))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.remote.Codec.ty))) (Pair (Var "codec") (Var "$r0")))))))))))))
+  (App (Val (GoInstruction (GoStore _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.remote.Codec.ty))) (Pair (Var "codec") (Var "$r0")))))))))))))))
+  (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.github_com.anishathalye.porcupine.Operation.ty)))) (Var "$res0")))))))))))
+
+/-- RunPrefix is RunSized on NKeys keys under pfx, idle waits of at most maxTTL seconds.
+
+    go: leasetiming.go:680:6 -/
+noncomputable def RunPrefix.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "pfx"
+  (Lam "nodes"
+  (Lam "caches"
+  (Lam "ops"
+  (Lam "maxTTL"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType _root_.Perennial.github_com.anishathalye.porcupine.Operation.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType _root_.Perennial.github_com.anishathalye.porcupine.Operation.ty)))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "maxTTL" (App (Val (GoInstruction (GoAlloc go.int64))) (Var "maxTTL"))
+  (Let "ops" (App (Val (GoInstruction (GoAlloc go.int))) (Var "ops"))
+  (Let "caches" (App (Val (GoInstruction (GoAlloc go.int))) (Var "caches"))
+  (Let "nodes" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.string)))) (Var "nodes"))
+  (Let "pfx" (App (Val (GoInstruction (GoAlloc go.string))) (Var "pfx"))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "pfx"))
+  (Let "$a1" (App (Val (GoInstruction (Convert go.untypedInt go.int))) (Val NKeys))
+  (Let "$a2" (App (Val (GoInstruction (GoOp GoMul go.int64))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad go.int64))) (Var "maxTTL"))
+  (App (App (Val (GoInstruction (FuncResolve clampTTL []))) (Val #())) (Var "$a0"))) (Val #(W64 1000000000))))
+  (Let "$a3" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "nodes"))
+  (Let "$a4" (App (Val (GoInstruction (GoLoad go.int))) (Var "caches"))
+  (Let "$a5" (App (Val (GoInstruction (GoLoad go.int))) (Var "ops"))
+  (Let "$a6" (App (Val (GoInstruction (GoLoad go.int64))) (Var "maxTTL"))
+  (App (App (App (App (App (App (App (App (Val (GoInstruction (FuncResolve RunSized []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3")) (Var "$a4")) (Var "$a5")) (Var "$a6")))))))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType _root_.Perennial.github_com.anishathalye.porcupine.Operation.ty)))) (Pair (Var "$res0") (Var "$r0"))))))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.github_com.anishathalye.porcupine.Operation.ty)))) (Var "$res0")))))))))
 
 /-- Run is the orchestrator (RunPrefix on Prefix's keys).
 
-    go: leasetiming.go:646:6 -/
+    go: leasetiming.go:685:6 -/
 noncomputable def Run.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "nodes"
   (Lam "caches"
@@ -2243,7 +2403,7 @@ noncomputable def Run.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- Rotate is xs rotated left by i (client.Rotate's, copied: machine c prefers member c).
 
-    go: leasetiming.go:651:6 -/
+    go: leasetiming.go:690:6 -/
 noncomputable def Rotate.impl [GooseExts] [GoGlobalContext] (T : go.GoType) : val :=
   (LamV "xs"
   (Lam "i"
@@ -2293,7 +2453,7 @@ noncomputable def Rotate.impl [GooseExts] [GoGlobalContext] (T : go.GoType) : va
     c < caches, else a writer, with a client of its own (eps rotated by c). It never returns, except
     at once when its client fails to be made (no retry: the orchestrator's calls then go unanswered).
 
-    go: leasetiming.go:664:6 -/
+    go: leasetiming.go:703:6 -/
 noncomputable def Node.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam "caches"
@@ -2395,7 +2555,7 @@ noncomputable def Node.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- String is n for the logs.
 
-    go: leasetiming.go:702:17 -/
+    go: leasetiming.go:741:17 -/
 noncomputable def Counts.String.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "n"
   (Lam BAnon
@@ -2422,7 +2582,7 @@ noncomputable def Counts.String.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- Tally is what the history h of RunPrefix exercised (the first caches machines the caches).
 
-    go: leasetiming.go:719:6 -/
+    go: leasetiming.go:758:6 -/
 noncomputable def Tally.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "h"
   (Lam "caches"
@@ -2986,10 +3146,12 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   without_unfold : FuncUnfold without [] without.impl
   step_unfold : FuncUnfold step [] step.impl
   regEqual_unfold : FuncUnfold regEqual [] regEqual.impl
+  partition_unfold : FuncUnfold partition [] partition.impl
   Model_unfold : FuncUnfold Model [] Model.impl
   Codec_unfold : FuncUnfold Codec [] Codec.impl
   Attempt_unfold : FuncUnfold Attempt [] Attempt.impl
   Gen_unfold : FuncUnfold Gen [] Gen.impl
+  RunSized_unfold : FuncUnfold RunSized [] RunSized.impl
   RunPrefix_unfold : FuncUnfold RunPrefix [] RunPrefix.impl
   Run_unfold : FuncUnfold Run [] Run.impl
   Rotate_unfold : ∀ (T : go.GoType), FuncUnfold Rotate [T] (Rotate.impl T)
@@ -3029,10 +3191,12 @@ attribute [instance] Assumptions.Input_instance
   Assumptions.without_unfold
   Assumptions.step_unfold
   Assumptions.regEqual_unfold
+  Assumptions.partition_unfold
   Assumptions.Model_unfold
   Assumptions.Codec_unfold
   Assumptions.Attempt_unfold
   Assumptions.Gen_unfold
+  Assumptions.RunSized_unfold
   Assumptions.RunPrefix_unfold
   Assumptions.Run_unfold
   Assumptions.Rotate_unfold

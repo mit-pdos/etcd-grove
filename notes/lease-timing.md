@@ -64,18 +64,28 @@ Newest first, as `notes/specs-only/ledger.md`: what changed from #90's issue bod
 - **Non-vacuity** (3 members, 2 caches, 2 writers, 100 operations each, maxTTL 2; three rounds, ~35 s each,
   porcupine Ok in each): cached reads 9/14/10, writers' writes refused 13/12/23, applied after expiry 8/5/5,
   after release 7/3/6, renewals 9/6/11 (of 400 operations).
-- **Fault test, unfixed pin** (`a86c6b48653c`): `TestFaultStaleLeader` (members as processes; leadership moved
-  to member 0, which is SIGSTOPped 3 s per cycle, TTL 2 s; machines talk to members 1 and 2 only) **found
-  nothing**: 14 cycles (16 caches, 4 writers, 400 operations each), 5 cycles (40 caches, 120 operations), and
-  a 53-cycle run (40 caches, 300 operations) killed by SIGKILL before porcupine finished (cause not
-  identified; no OOM line visible). Why the workload rarely meets the window: at most `NKeys` = 3 leases are
-  owned at once; an owned lease is a victim only if its owner's renewal is sent in the ~1.5 s before the
-  resume, after the followers learned the new leader, with no Get of the key past the deadline before it;
-  and the stale leader's first `maxPendingRevokes` (16) revocations are lost, only later ones forwarded
-  (`issues/etcd-lease-revoke-stale-leader.md`). Not confirmed either way: whether the stale revocation fired
-  in these runs (the members log nothing). Open: member logs (or a revoke counter) to confirm the
-  revocations, then decide with coordinator-E between longer runs and deployment sizes that make the
-  window likely (S4's own reproduction renews 40 leases every second).
+- **Fault test, unfixed pin** (`a86c6b48653c`; coordinator's follow-up, same day). `TestFaultStaleLeader`
+  (`LT_FAULT=1`): members as processes with warn-level etcd logs; leadership moved to member 0, which is
+  SIGSTOPped 3 s per cycle (TTL 1-2 s); machines talk to members 1 and 2 only. Sizes only (driver
+  unchanged): `RunSized` takes the key count and the idle bound; fault mode uses 40 keys, idle ≤ 10 ms
+  (renewals about every second), rounds of 1500 operations per machine checked one by one. `Model` gains a
+  per-key `Partition` (sound by compositionality): the earlier 53-cycle run was OOM-killed (kernel log:
+  32.9 GB RSS, porcupine on one unpartitioned history). Instrumentation (test only): the caches' entries
+  copied after each operation, and a watch of the ownership keys' deletions with their previous lease: an
+  **early removal** is a deletion under a lease a cache still owned, its deadline not passed.
+  - 40 caches, 4 writers: 25 cycles, 0 early removals, every round linearizable (a first version counted a
+    Release's own Revoke as early; fixed by marking the copy released before the Revoke).
+  - 1 cache, 4 writers (fewer leases granted and left to expire, so the owned leases are not queued behind
+    hundreds of others in the stale leader's revocations): run A **failed in cycle 10: assertion 2 in Renew**
+    (`KeepAliveOnce` answered TTL ≤ 0 before the deadline), just after member 0 resumed; cycles 0-9 had 0
+    early removals. Run B: 25 cycles, 0 early removals, passed.
+  - Reading: in 60 instrumented cycles the watch never saw an ownership key deleted early, so the stale
+    leader's revocation never hit a served lease; the one failure is a renewal answered "not found" with the
+    lease's key still in place, most likely the follower forwarding the KeepAlive to the resumed ex-leader
+    (`issues/etcd-lease-renew-stale-leader.md`'s and `...-timetolive-stale-leader-not-found.md`'s path), not
+    a revocation. Not a gap in the workload's checks: no stale revoke of a served lease occurred to catch.
+    Open: why the revocation path does not fire here (S4's reproduction: TTL 5 s, 8 s pause, all leases
+    renewed through the new leader); the next sizes to try are S4's (TTL 5, pause 8 s).
 
 ### 2026-12-06: the live check's TTL bound accounts for the drift between two clocks
 

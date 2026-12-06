@@ -517,6 +517,28 @@ func regEqual(a reg, b reg) bool {
 	return true
 }
 
+// partition splits a history by key. Sound and complete for Model: each operation reads or
+// writes one key's register only, and linearizability is compositional (Herlihy and Wing 1990,
+// Theorem 1: a history is linearizable iff its restriction to each object is), so the history is
+// linearizable iff every key's part is. It keeps porcupine's search per key: unpartitioned, a long
+// history's search exhausted memory (32 GB, OOM-killed).
+func partition(h []porcupine.Operation) [][]porcupine.Operation {
+	idx := make(map[string]int)
+	var parts [][]porcupine.Operation
+	for _, op := range h {
+		k := op.Input.(Input).Key
+		i, ok := idx[k]
+		if !ok {
+			i = len(parts)
+			idx[k] = i
+			parts = append(parts, nil)
+		}
+		p := parts[i]
+		parts[i] = append(p, op)
+	}
+	return parts
+}
+
 // Model is the registers as a porcupine model: every key starts as ""; a Get reads its key; a
 // write that applied writes it; a write of unknown outcome may take effect later, at most once, or
 // never; a read of unknown outcome constrains nothing; every other operation does nothing.
@@ -524,7 +546,8 @@ func regEqual(a reg, b reg) bool {
 // which the ownership keys' writes move: neither fits.)
 func Model() porcupine.Model {
 	return porcupine.Model{
-		Init: func() any { return []reg{} },
+		Partition: partition,
+		Init:      func() any { return []reg{} },
 		Step: func(st, input, output any) (bool, any) {
 			ok, next := step(st.([]reg), input.(Input), output.(Output))
 			return ok, next
@@ -601,12 +624,20 @@ func Attempt(maxTTL int64) time.Duration {
 	return time.Duration(clampTTL(maxTTL))*time.Second + 2*etcdstart.RequestTimeout + 5*time.Second
 }
 
-// Gen is machine c's next operation, of the keys pfx + "k0" .. and TTLs from [1, maxTTL] (clamped):
-// for a cache machine (c < caches) Get, Put, Renew, Release or Idle, for a writer Get, Put or Idle,
-// drawn uniformly, on a key drawn uniformly; a Put's value is fresh (the machine and a random
-// number); an Idle's wait is drawn uniformly from [0, maxTTL] seconds.
-func Gen(pfx string, caches int, maxTTL int64) func(int) any {
+// Gen is machine c's next operation, of nkeys keys pfx + "k0" .. and TTLs from [1, maxTTL]
+// (clamped): for a cache machine (c < caches) Get, Put, Renew, Release or Idle, for a writer Get,
+// Put or Idle, drawn uniformly, on a key drawn uniformly; a Put's value is fresh (the machine and a
+// random number); an Idle's wait is drawn uniformly from [0, maxWait] nanoseconds.
+func Gen(pfx string, nkeys int, caches int, maxTTL int64, maxWait int64) func(int) any {
 	m := clampTTL(maxTTL)
+	nk := uint64(1)
+	if nkeys > 1 {
+		nk = uint64(nkeys)
+	}
+	w := uint64(0)
+	if maxWait > 0 {
+		w = uint64(maxWait)
+	}
 	return func(c int) any {
 		kinds := uint64(3)
 		if c < caches {
@@ -616,30 +647,38 @@ func Gen(pfx string, caches int, maxTTL int64) func(int) any {
 		if c >= caches && kind == 2 {
 			kind = KIdle
 		}
-		key := pfx + "k" + strconv.Itoa(int(uniform(NKeys)))
+		key := pfx + "k" + strconv.Itoa(int(uniform(nk)))
 		val := "v" + strconv.Itoa(c) + "-" + strconv.Itoa(int(primitive.RandomUint64()>>1))
 		ttl := 1 + int64(uniform(uint64(m)))
-		wait := int64(uniform(uint64(m)*1000000000 + 1))
+		wait := int64(uniform(w + 1))
 		return Input{Kind: kind, Key: key, Val: val, TTL: ttl, Wait: wait}
 	}
 }
 
-// RunPrefix is the orchestrator on the keys under pfx: every machine nodes[c] (the caches first,
-// then the writers) makes ops operations, all machines at once, each a call (remote.Do), recorded
-// with the orchestrator's counter clock (perclient.History). It panics if porcupine finds the
-// history not linearizable (assertion 1), and otherwise returns it.
-func RunPrefix(pfx string, nodes []string, caches int, ops int, maxTTL int64) []porcupine.Operation {
+// RunSized is the orchestrator on nkeys keys under pfx, idle waits of at most maxWait nanoseconds:
+// every machine nodes[c] (the caches first, then the writers) makes ops operations, all machines
+// at once, each a call (remote.Do), recorded with the orchestrator's counter clock
+// (perclient.History). It panics if porcupine finds the history not linearizable (assertion 1),
+// and otherwise returns it. maxWait is at most maxTTL seconds (Attempt's bound).
+func RunSized(pfx string, nkeys int, maxWait int64, nodes []string, caches int, ops int,
+	maxTTL int64) []porcupine.Operation {
 	codec := Codec()
 	d := Attempt(maxTTL)
 	apply := func(c int, in any) any {
 		return remote.Do(nodes[c], in, codec, d)
 	}
-	h := perclient.History(apply, Gen(pfx, caches, maxTTL), lintest.CounterClock(), len(nodes), ops)
+	h := perclient.History(apply, Gen(pfx, nkeys, caches, maxTTL, maxWait), lintest.CounterClock(),
+		len(nodes), ops)
 	r, _ := porcupine.CheckOperationsVerbose(Model(), h, 0)
 	if r == porcupine.Illegal {
 		panic("dist leaseTiming: porcupine found the history not linearizable")
 	}
 	return h
+}
+
+// RunPrefix is RunSized on NKeys keys under pfx, idle waits of at most maxTTL seconds.
+func RunPrefix(pfx string, nodes []string, caches int, ops int, maxTTL int64) []porcupine.Operation {
+	return RunSized(pfx, NKeys, clampTTL(maxTTL)*1000000000, nodes, caches, ops, maxTTL)
 }
 
 // Run is the orchestrator (RunPrefix on Prefix's keys).
