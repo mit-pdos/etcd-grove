@@ -52,18 +52,21 @@ definitions). The CS-1..CS-8 plan (`specCanon`, a `match` of arms) is superseded
   modules. `namesFresh` restates `srvAuthNamesFresh`'s body, because auth cannot import etcdserver. The bridge is
   `MemberDir.namesFresh_true_iff_srv`; M5 moves/deletes `srvAuthNamesFresh` and `authNamesFreshD`. `specOne` uses both.
   No trust or statement change; tier check ok.
-  **`rafthttp.memberNet` NOT done: design mismatch with §2.7.** rafthttp is below etcdserver (etcdserver's `InvApRes`
-  imports `rafthttp.TransportState`), so `TransportState.lean` cannot name `SrvRaft`, `srvNet γ` (etcdserver
-  `InvApplyAll`) or `netDirOk` (etcdserver `InvApRes`). `memberNetUp`'s `srvNetMember` (etcdserver `InvRaftHandler`) is
-  stated over the server's fields (`srvProcOk`, `srvRAddr s`). Proposed: rafthttp owns
-  `rafthttp.memberNet γn N vs id dir := netHttpOk γn id ∗ peerAddrsOk γn ∗ ⌜γn.N = N ∧ γn.dir = dir ∧ netDirOk dir ∧
-  rafthttp.bootCfg dir vs⌝`, with `netDirOk` moved down (its parts `dirHostsDistinct` and `types.plainPeerURL` are below
-  rafthttp already); the triple writes `rafthttp.memberNet γn (srvNet γ) γ.vs id dir`. `memberNetUp` stays etcdserver's
-  (`InvRaftHandler`), or is split into a rafthttp part (`trState`, the `transportTok` rows) and the server's rows.
-  Needs coordinator-E's decision. **`peerAddrsOk` fits without a new premise**: both producers already prove each
-  listed host's `httpProtoAt` for every member, not only `id ≠ lid`. `MemberSplit.netHttpOk_of_facts` uses
-  `peerFactAt … hh.2` with `noProxyEnv`, and `AllocN`'s `netHttpOk_of_dir` use takes `Hats … (hhost i h Hm.2)`. Both
-  use only the membership half of the hypothesis.
+  `rafthttp.memberNet`: done in M1b (below).
+- **M1b (2026-12-06, agent OS-M1b), built green** (fk-lean2, seed e52e, commit `0d5c3b16c4`; targets `MemberNet`,
+  `InvBoot`, `NewServerOne`, `MemberSplit`, `AllocNOn`; other importers of `InvApRes` not rebuilt, names unchanged):
+  rafthttp's new `MemberNet.lean` holds `netDirOk` (moved from `InvApRes`, same statement), `peerAddrsOk`,
+  `rafthttp.memberNet γn N vs id dir` (sealed) with `memberNet_intro`/`_elim`; `peerAddrsOk` at the producers:
+  `etcd_dist.peerAddrsOk_of_facts` (MemberSplit) and `etcdstart.netHttp_reserveLP` (AllocN; `netHttp_reserveL` its
+  corollary, callers unchanged). `MemberDir.memberNet` deleted, `memberNetUp` renamed `MemberDir.netUp`; `specOne` writes
+  `rafthttp.memberNet γn (srvNet γ) γ.vs id dir`. No trust/premise/statement change; tier check ok.
+  **Left of M1, three layering mismatches with §2's text (need E's decision)**: (1) §2.3's `idutil.idMember` bakes in
+  `srvFloorFacts` (etcdserver, `InvRequest`): idutil cannot name it; proposed `idutil.idMember ids key pfx Φs`, etcdserver
+  instantiating `srvFloorFacts`. (2) §2.1's `snap.dirFresh γ id` takes `γ : SrvRaft` (etcdserver `SrvRaftLog`); proposed
+  snap/rafthttp owns `dirFresh (loc : Option GName) := ∃ γd, ⌜loc = some γd⌝ ∗ ghostMapAuth γd 1 ∅`, the server writes
+  `dirFresh (γ.snapLoc id)`. (3) §2.1's `raft.nodeStartAt cl id st` names `srvClusterN` (etcdserver) and `vs`; proposed
+  `raft.nodeStartAt cl N vs id st` (an `etc/api/raft.txt` change). Then `srvReqIds`, and the alloc lemmas restated to
+  return the bundles.
 - Open checks, before M2: §1.5.
 - **Modes** (§Modes, 2026-12-04, for Upamanyu's #50 7420414025): none of `on`/`cmp`/`m` is cheap to remove now (`on`:
   no-mode N3–N5 in progress; `m`'s `mono`: #89; `cmp`: 3–5 weeks, no owner). The triple binds none of them: they are read
