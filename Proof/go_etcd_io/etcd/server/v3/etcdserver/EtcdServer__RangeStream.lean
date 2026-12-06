@@ -411,7 +411,7 @@ theorem EtcdServer.RangeStream.wp_proof
           isplitl []
           · iapply apply.rangeClassFrom_off n infoc o $$ Hcls
           iframe Hib
-          unfold auth.authPubLbM; ipureintro; trivial
+          iunfold auth.authPubLbM; ipureintro; trivial
         rs_get
       iframe
     rs_out

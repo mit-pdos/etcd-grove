@@ -674,7 +674,9 @@ def check (env : Environment) (parts : List Name) (emit : String → IO Unit) (o
   let mut bad := 0
   let mut st : St := {}
   let mut regs : Array (Name × Name × Name × Name × Name) := #[]  -- axiom, registry, key, value, module
-  let consts := env.constants.map₁.toList ++ env.constants.map₂.toList
+  -- (`map₁` by a fold, the order `toList` gave: Lean v4.37's `map₁` is a trie without `toList`)
+  let consts := (env.constants.map₁.fold (fun acc n ci => (n, ci) :: acc) []).reverse ++
+    env.constants.map₂.toList
   -- `isProject`, by module, computed once per module rather than once per constant
   let projMod : Array Bool := env.header.moduleNames.map (isProjectMod parts)
   for (n, ci) in consts do

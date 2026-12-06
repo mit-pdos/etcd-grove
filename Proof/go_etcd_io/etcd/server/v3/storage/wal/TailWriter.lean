@@ -381,7 +381,7 @@ theorem tw_len (len : w64) (L : Nat) (h : sint.Z len = (L : Int)) (hL : L < 2 ^ 
     len = W64 (L : Int) := by
   apply BitVec.eq_of_toInt_eq
   simp only [sint.Z] at h
-  rw [h, W64, BitVec.toInt_ofInt, Int.bmod]; split <;> omega
+  rw [h, W64, BitVec.toInt_ofInt, Int.bmod]; first | (split <;> omega) | (dsimp only; split <;> omega)
 
 theorem tw_addk (x : w64) (k : Nat) (h : x.toNat + k < 2 ^ 63) :
     (x + W64 (k : Int)).toNat = x.toNat + k := by

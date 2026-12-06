@@ -1,0 +1,302 @@
+// Package authn: Go evidence for the review of #84 part 2 (a3) (notes/p2-authn.md §9.3), the auth-on
+// Authenticate entry of etcdSvcOn. A real 3-member etcd cluster (embed, the pinned fork, simple tokens
+// as the dist deployment configures), auth enabled, then concurrent Authenticate calls at every member
+// (raw gRPC, so the status description is what the server sent) racing AuthDisable/AuthEnable and
+// Puts. Afterwards every member's WAL is read and folded:
+//
+//   - tokLogD: every returned token "<pre>.<N>" has, at raft index N+1, an Authenticate entry of the
+//     requested user with SimpleToken <pre>; and N+1 >= 2.
+//   - passwordChecked (success): the entry at N+1 was applied with auth enabled (the fold), and wrong
+//     passwords never succeed.
+//   - plain verdict: every error whose description is "etcdserver: authentication is not enabled"
+//     (authNotEnabledDesc) is counted; the fold counts Authenticate entries applied while auth was
+//     disabled (the apply-path ErrAuthNotEnabled, the race the review asks about), and the log's
+//     first state is auth disabled (the boot state: enabledVerdict false always has a witness).
+package authn
+
+import (
+	"context"
+	"fmt"
+	"net/url"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	pb "go.etcd.io/etcd/api/v3/etcdserverpb"
+	clientv3 "go.etcd.io/etcd/client/v3"
+	"go.etcd.io/etcd/server/v3/embed"
+	"go.etcd.io/etcd/server/v3/storage/wal"
+	"go.etcd.io/etcd/server/v3/storage/wal/walpb"
+	"go.etcd.io/raft/v3/raftpb"
+	"go.uber.org/zap"
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials/insecure"
+	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/proto"
+)
+
+const authNotEnabledDesc = "etcdserver: authentication is not enabled"
+
+type result struct {
+	member int
+	pw     string
+	token  string
+	desc   string // "" on success
+	code   string
+}
+
+func startCluster(t *testing.T, base int) ([]*embed.Etcd, []string, []string) {
+	n := 3
+	var initial []string
+	for i := 0; i < n; i++ {
+		initial = append(initial, fmt.Sprintf("m%d=http://127.0.0.1:%d", i, base+100+i))
+	}
+	var es []*embed.Etcd
+	var cl, dirs []string
+	var wg sync.WaitGroup
+	es = make([]*embed.Etcd, n)
+	errs := make([]error, n)
+	for i := 0; i < n; i++ {
+		cfg := embed.NewConfig()
+		cfg.Name = fmt.Sprintf("m%d", i)
+		cfg.Dir = filepath.Join(t.TempDir(), cfg.Name)
+		dirs = append(dirs, cfg.Dir)
+		cu, _ := url.Parse(fmt.Sprintf("http://127.0.0.1:%d", base+i))
+		pu, _ := url.Parse(fmt.Sprintf("http://127.0.0.1:%d", base+100+i))
+		cfg.ListenClientUrls = []url.URL{*cu}
+		cfg.AdvertiseClientUrls = []url.URL{*cu}
+		cfg.ListenPeerUrls = []url.URL{*pu}
+		cfg.AdvertisePeerUrls = []url.URL{*pu}
+		cfg.InitialCluster = strings.Join(initial, ",")
+		cfg.AuthToken = "simple"
+		cfg.SnapshotCount = 1 << 30 // keep the whole log in the WAL
+		cfg.LogLevel = "error"
+		cfg.BcryptCost = 4
+		cl = append(cl, cu.Host)
+		wg.Add(1)
+		go func(i int, cfg *embed.Config) {
+			defer wg.Done()
+			e, err := embed.StartEtcd(cfg)
+			es[i], errs[i] = e, err
+			if err == nil {
+				<-e.Server.ReadyNotify()
+			}
+		}(i, cfg)
+	}
+	wg.Wait()
+	for _, err := range errs {
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	return es, cl, dirs
+}
+
+type walEnt struct {
+	index   uint64
+	authn   *pb.InternalAuthenticateRequest
+	enabled bool // auth enabled when this entry is applied (fold of the log before it)
+}
+
+// foldWAL reads a stopped member's WAL and folds the auth enabled flag along it.
+func foldWAL(t *testing.T, dir string) (map[uint64]walEnt, int, int, bool) {
+	w, err := wal.OpenForRead(zap.NewNop(), filepath.Join(dir, "member", "wal"), &walpb.Snapshot{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer w.Close()
+	_, _, ents, err := w.ReadAll()
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := map[uint64]walEnt{}
+	enabled := false
+	firstEnabled := enabled
+	disabledAuthn, authnTotal := 0, 0
+	for _, e := range ents {
+		we := walEnt{index: e.GetIndex(), enabled: enabled}
+		if e.GetType() == raftpb.EntryNormal && len(e.GetData()) > 0 {
+			var r pb.InternalRaftRequest
+			if err := proto.Unmarshal(e.GetData(), &r); err == nil {
+				switch {
+				case r.GetAuthenticate() != nil:
+					we.authn = r.GetAuthenticate()
+					authnTotal++
+					if !enabled {
+						disabledAuthn++
+					}
+				case r.GetAuthEnable() != nil:
+					enabled = true // root exists with the root role in this test
+				case r.GetAuthDisable() != nil:
+					enabled = false
+				}
+			}
+		}
+		m[e.GetIndex()] = we
+	}
+	return m, disabledAuthn, authnTotal, firstEnabled
+}
+
+func TestAuthenticateEntry(t *testing.T) {
+	es, eps, dirs := startCluster(t, 26379)
+	ctx := context.Background()
+	adm, err := clientv3.New(clientv3.Config{Endpoints: eps})
+	if err != nil {
+		t.Fatal(err)
+	}
+	must := func(_ any, err error) {
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	must(adm.UserAdd(ctx, "root", "rpw"))
+	must(adm.UserGrantRole(ctx, "root", "root"))
+	must(adm.UserAdd(ctx, "alice", "apw"))
+	must(adm.AuthEnable(ctx))
+	adm.Close()
+
+	// raw gRPC Auth clients, one per member
+	var acs []pb.AuthClient
+	for _, ep := range eps {
+		cc, err := grpc.NewClient(ep, grpc.WithTransportCredentials(insecure.NewCredentials()))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer cc.Close()
+		acs = append(acs, pb.NewAuthClient(cc))
+	}
+	// the toggler authenticates as root with a raw client too (auth on: needs a token)
+	toggle := func(enable bool) {
+		cctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+		defer cancel()
+		if enable {
+			// auth off: no token needed
+			_, err := acs[0].AuthEnable(cctx, &pb.AuthEnableRequest{})
+			if err != nil {
+				t.Logf("enable: %v", err)
+			}
+			return
+		}
+		// clientv3 with credentials re-authenticates itself; use it for AuthDisable
+		rc, err := clientv3.New(clientv3.Config{Endpoints: eps[:1], Username: "root", Password: "rpw"})
+		if err != nil {
+			t.Logf("root client: %v", err)
+			return
+		}
+		defer rc.Close()
+		if _, err := rc.AuthDisable(cctx); err != nil {
+			t.Logf("disable: %v", err)
+		}
+	}
+
+	var mu sync.Mutex
+	var res []result
+	var wg sync.WaitGroup
+	stop := make(chan struct{})
+	for g := 0; g < 12; g++ {
+		wg.Add(1)
+		go func(g int) {
+			defer wg.Done()
+			for k := 0; ; k++ {
+				select {
+				case <-stop:
+					return
+				default:
+				}
+				mbr := (g + k) % len(acs)
+				pw := "apw"
+				if k%7 == 3 {
+					pw = "wrong"
+				}
+				cctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+				r, err := acs[mbr].Authenticate(cctx, &pb.AuthenticateRequest{Name: "alice", Password: pw})
+				cancel()
+				rr := result{member: mbr, pw: pw}
+				if err != nil {
+					st := status.Convert(err)
+					rr.desc, rr.code = st.Message(), st.Code().String()
+				} else {
+					rr.token = r.GetToken()
+				}
+				mu.Lock()
+				res = append(res, rr)
+				mu.Unlock()
+			}
+		}(g)
+	}
+	for round := 0; round < 8; round++ {
+		time.Sleep(150 * time.Millisecond)
+		toggle(false)
+		time.Sleep(150 * time.Millisecond)
+		toggle(true)
+	}
+	time.Sleep(200 * time.Millisecond)
+	close(stop)
+	wg.Wait()
+	for _, e := range es {
+		e.Close()
+	}
+
+	// fold every member's WAL; they must agree on the Authenticate entries
+	logs := make([]map[uint64]walEnt, len(dirs))
+	for i, d := range dirs {
+		var dis, tot int
+		var first bool
+		logs[i], dis, tot, first = foldWAL(t, d)
+		t.Logf("member %d WAL: %d entries, %d Authenticate entries, %d of them applied with auth disabled; first state enabled=%v",
+			i, len(logs[i]), tot, dis, first)
+	}
+	descs := map[string]int{}
+	succ, notEn, wrongOK := 0, 0, 0
+	for _, r := range res {
+		if r.token == "" {
+			descs[r.code+": "+r.desc]++
+			if r.desc == authNotEnabledDesc {
+				notEn++
+			}
+			continue
+		}
+		succ++
+		if r.pw != "apw" {
+			wrongOK++
+		}
+		parts := strings.Split(r.token, ".")
+		if len(parts) != 2 || len(parts[0]) != 16 {
+			t.Errorf("token %q not of the simple shape", r.token)
+			continue
+		}
+		n, err := strconv.ParseUint(parts[1], 10, 64)
+		if err != nil {
+			t.Errorf("token %q index: %v", r.token, err)
+			continue
+		}
+		if n+1 < 2 {
+			t.Errorf("token %q: entry index %d < 2", r.token, n+1)
+		}
+		for i, lg := range logs {
+			we, ok := lg[n+1]
+			if !ok || we.authn == nil || we.authn.GetName() != "alice" || we.authn.GetSimpleToken() != parts[0] {
+				t.Errorf("member %d: token %q (from member %d) not bound at entry %d: %+v", i, r.token, r.member, n+1, we)
+				continue
+			}
+			if !we.enabled {
+				t.Errorf("member %d: token %q's entry %d applied with auth disabled", i, r.token, n+1)
+			}
+		}
+	}
+	if wrongOK > 0 {
+		t.Errorf("%d successes with a wrong password", wrongOK)
+	}
+	t.Logf("%d calls: %d successes (each bound at entry index+1 in all 3 WALs), %d errors with authNotEnabledDesc", len(res), succ, notEn)
+	for d, c := range descs {
+		t.Logf("  error %6d  %s", c, d)
+	}
+	if succ == 0 || notEn == 0 {
+		t.Errorf("the run did not exercise both outcomes")
+	}
+	_ = os.Stderr
+}
