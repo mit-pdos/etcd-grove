@@ -21,6 +21,21 @@ definitions). The CS-1..CS-8 plan (`specCanon`, a `match` of arms) is superseded
   copy of each declaration, the `srvMemberBoot_alloc` with `x` and the `idMember` output), then rebuild. No other
   module reached yet (the build stopped at NewServerAlloc's importers).
 
+- **M3a (2026-12-06, agent OS-M3a): step 1 done, step 2 STOPPED (not definitional).** Step 1 (commit `13a88d37cd` on
+  `one-spec-m3/2026-12-06`, **built green**, fk-lean2 seed e52e, target `NewServerOneLinked`, exit 0): `srvMemberDir (gen …) (fresh ctxs)` now holds a first start's leftovers, `wal.bootResLeftK`'s
+  three-way disjunction less its tie (`walAreaFreshK ∗ dataAreaLeftK dd false ∨ walAreaBlankK ∗ dataAreaLeftK dd true ∨
+  walAreaUnnamedK ∗ dataAreaLeftK dd false`), in place of `walAreaFreshK ∗ dataAreaFresh dd` (`wal.bootResK`'s rows), so
+  the case is the crash-aware law's fresh `Pre` as lean has it since B4 S3. Step 2 is not the "definitional" 0.5 of §4:
+  `member_crash_boot`'s two `hNS` uses (`MemberCrashBoot.lean` ~466-700 fresh, ~824-950 crash) apply
+  `specArmF_distK`/`specArmC_distK` with ~45 explicit premises and ~30 named rows; `NewServer.specCase` takes them
+  bundled (`envOk`, `cfgOk`, `bootContract R`, `srvReqIds`, `kvMember`, `lessorFresh`, `namesFresh`, `memberNet`), and its
+  post is `srvBuiltS` (`srvBuiltRC`, after the gap) and `srvLeaseRun` where the continuation now takes `srvBuiltGK ∗
+  srvBuildGap` (then `isServerBuiltC_of_gapK`) and `lease.srvInv`. So each use site needs M4's work: the bundles' intro
+  laws (only `srvReqIds_intro`, `memberNet_intro`, `lessorFresh_intro`, `namesFresh_off` exist; and `bootstrapContractF_of`;
+  `envOk`/`cfgOk`/`kvMember` are unfolded in place or get intros) and the continuation over `srvBuiltS` (drop
+  `isServerBuiltC_of_gapK`; `lease.srvInvAt` at the empty history to `lease.srvInv`). No design mismatch found in the
+  statements (every old premise has a home in a bundle); estimate 1-1.5 sessions, as one M4 user. Theorem A's `hNS`
+  unchanged (still `crashAware_dist.law`).
 - **The triple** (§1): `NewServer.spec`, ∀ `κ ds on cmp`. `ds : DirState` is the data directory's state (`fresh` |
   `stopped w` | `crashed w`, where `w` is the image's witnesses). `κ : SrvCustody` says who holds the directory:
   `solo` (the caller, no crash) or `gen L γph γt kr` (the generation's keep slot `srvKeepInv`). The precondition
