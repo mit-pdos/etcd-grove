@@ -17,6 +17,55 @@ and t7's `etcd-crash-t7.md` (T7-S1, T7-M6, CS-26, GC-1).
 - **`walCrashWal`** gains a last conjunct, `walCrashCl`. A file that unfolds it gets one more slot.
 - **Before/after:** `notes/etcd-restart-axioms-packet.md` §3; the ledger, 2026-12-05.
 
+## START HERE (agent B4R-W7, restart slot wiring, 2026-12-06; B4R-W6's below)
+
+- **RED, stopped at budget (03's order: no fix, no rebuild).** WIP `13bcdf828a`, fk-lean2 pin e52e: SrvKeep, SrvFilesLent,
+  MemberDir, NewServerOneProof, CrashImageK, MemberKeepSlot, MemberFirstF0, MemberBootHolds, CrashImageKRFHolds build.
+  **First error:** `MemberSlotAlloc.lean:421:38: unexpected identifier; expected ','`: `srvKeepFirst_alloc`'s conclusion
+  `∃ (γp : GName) (B : SrvRowsB GF) γph γt, …` mixes bracketed and bare binders; write `∃ (γp : GName) (B : SrvRowsB GF)
+  (γph γt : GName), …`. Everything after it (rest of MemberSlotAlloc, MemberCrashBoot, ClusterStartCC, EtcdBootCOff)
+  is unchecked. No axiom, `sorry`, opaque, premise or statement added; tier-check not run on the red tree.
+- **Written (step 1, done but for the parse fix):** `srvKeepAt` takes `(γp : GName) (B : SrvRowsB GF)` after `kr`; its
+  `.restart false o` arm is `crashK.srvKeepRF γ id dd Sr kr γp B o` (so `srvKeepRF_lends` applies by `rfl`). `srvKeepInv`,
+  `srvKeepBody`, `_eq`, `_persistent`, `_alloc`, `_crash`, `_acc`, `srvFilesLent_keep` (slot binders `γpk Bk`) take them.
+  `SrvCustody.gen X L γph γt kr γp B KbL KbcL`; `srvMemberDir`'s `gen` cases, `srvDirRun`/`srvDirErr`,
+  `NewServerOneProof` follow. The keeps (`memberKeepFOf`, `memberGenSlot`, `memberKeepFT/FF/F0/RF`, `memberKeepF0e`)
+  bind `γp B` after `kr`; the lemmas over them take them. `hNS` in `MemberCrashBoot`/`ClusterStartCC`/`EtcdBootCOff`
+  quantifies `γp B` (internal: what NewServer's one triple is applied at).
+  `srvKeepFirst_alloc` takes `ρo` and returns `∃ γp B`: a first start never reaches `.restart false`, so `B` is
+  arbitrary (`h.toWalA`, `walFresh`, `γd`, ...). `MemberCrashBoot`'s fresh branch passes `ρ` and threads `γrp Brw` into
+  the gen slot and `hNSa`.
+- **Written, unverified (step 2, partial):** `srvKeepRestart_alloc (… kr B E)`: `£ 2 ∗ srvRowsT id B (srvKBC …) (srvKBWF …)
+  RowPh.init ∗ □ srvRowsP dd B (bkPayload …) (srvKBWF …) RowPh.init ∗ srvKeepRest γ id dd S kr B ⊢ |={E}=> ∃ γp γph γt,
+  srvKeepInv … kr γp B γph γt ∗ srvKeepPh γph ½ (.restart false false) ∗ token γt ∗ ghostVar γp ½ RowPh.init`. It
+  allocates `γp` and leaves forming the rows to the caller.
+- **Not done:** forming the rows from `srvCrashImageAtK`, and `MemberCrashBoot`'s restart branch. It still calls the old
+  signature (`MemberCrashBoot.lean` ~746, "`srvKeepRestart_alloc { … } … (srvKeyR ρo γm D) ρo γm γd' D x …`"), and its
+  `hNSa` (~872) lacks the `γp B` arguments.
+- **The meeting point with today's contract (the blocker for step 3):**
+  - The image's one files row (`walImgRow … a J`, `bkImgRow a.R J i0 D`, `walFilesH a`, `∃ qp, walAreaHeld a qp`) and the
+    snap counter `monoNatAuthOwn γm 1 c` go to `srvCrashImageRest` today. That is `srvMemberDir (gen, crashed w)`, which
+    feeds today's `bootstrap.specCrashContract`.
+  - The new arm needs the same row (`walFilesK` + crash token, and `srvBkRow_init`'s settled row) and the counter
+    (`srvKBC`'s `monoNatAuthOwn B.γm 1 c`) in the slot.
+  - Both cannot hold them. So step 3 needs, at once:
+    - `srvCrashImageRest` minus the files row and the counter, plus code's `nameAtFQJ (backendPathOf dd) srvRowShare B.i0
+      B.J`, `walFilesH B.a`, `∃ qp, walAreaHeld B.a qp` and `ghostVar γp ½ RowPh.init`;
+    - the restated `bootstrapCrashContract` (94365971's) reading those plus `srvFilesLent` (`srvFilesLent_keep` +
+      `srvKeepRF_lends`).
+- **Left for `hR`:**
+  - fix the parse error and build;
+  - form the `RowPh.init` rows from `srvCrashImageAtK`:
+    - `srvWalRow_files`;
+    - `srvBkRow_init`, which needs code's `nameDirF (backendPathOf dd) J db`: source not found in the image, find it;
+    - fresh `token γt`, `srvLive γr/γr1`, `srvSnapPending γs`, `γf` (at 0);
+    - `srvKBC` from the snap counter (needs `c ≤ metaIdxOf D + 1`);
+    - `bkPayload` (`bkImgAny D` needs `bkTermRow A D`, which the image states only as `i = 0 ∨ srvCIPair`);
+    - `srvKeepRest`: `memberRestartFacts` from `Hrb`, which today is destructured after the alloc (reorder), and
+      `walSnapDur (srvSnapSd γd' γf) σ`;
+  - supply `srvKNOk`'s `InArea`/`cleanAbsPath` from `srvKeepRest`'s `walAreaFacts` at the `.restart true` move;
+  - then the contract switch above, and `hNS`'s crash arm.
+
 ## START HERE (agent B4R-W6, (a′) wiring, 2026-12-06; B4R-W5's (a′) entry below)
 
 - **Green.** fk-lean2, pin e52e, targets `…crash.{MemberBoot, MemberBootHolds, MemberCrashBoot}` on `6d53d7278a`:
