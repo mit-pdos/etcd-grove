@@ -670,3 +670,19 @@ the create disjunct refuted by the claim's `hi`. The begin/end tokens (`osCallS`
 > that read becomes a phase-invariant pure fact of `srvRowsLent`); (2) the `.recover` case's old backend `Close`: crash mode
 > too, or plain (the old backend was opened plain before the rename)? We propose crash mode, so the slot keeps `bkRecAt`
 > throughout.
+
+### Decision on B4R-W1's blocker 2 (etcd-grove-03, 2026-12-06)
+**Yes: switch the restart line to the keep-form image.**
+- `memberRestart` → `memberRestartK`, and `memberGen_boot.law`'s restart arm with it.
+- Every crash law produces `srvCrashImageK`: the `.restart true` and stopped keeps' laws, today T7's `crashImage_ofR`. `srvKeepRF_crash.law` already does.
+
+This is B4-R's R5 remainder: there is no other route to `hR`.
+
+**`SrvCustody.gen` carries `γp B`** beside `γph γt kr`. That is internal vocabulary of the one triple: no statement or trust change.
+
+**Stages, one build each:**
+1. build the `srvKeepRF` move (`702ada026f`);
+2. the crash laws onto `srvCrashImageK` (one law per stage if needed);
+3. `memberRestartK` / `memberGen_boot.law`;
+4. the arm and `srvKeepRestart_alloc` over `srvCrashImageAtK`, with the rows at `RowPh.init`;
+5. `MemberCrashBoot` passes the contract pieces, against 94365971's restated `bootstrapCrashContract` once it is in.
