@@ -8,7 +8,7 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
-## 2026-12-06: `bootstrapContract`/`bootstrapContractF` fixed at the trivial link and row -- `NewServer` cannot hand `bootstrap` its own link (d6 §13.12.3 step (i); approved by coordinator-E, #50 7453905614)
+## 2026-12-06: `bootstrapContract`/`bootstrapContractF` fixed at the trivial link and row -- `NewServer` cannot hand `bootstrap` its own link (d6 §13.12.3 step (i); a top-level change, accepted by Upamanyu, #50 7454979599)
 
 - **Spec.** `bootstrapContract`, `bootstrapContractF` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/InvBoot.lean`, defs:
   the premise `bootstrap`'s contract, D13b). Texts that name them and so change meaning, not text: `NewServer.specG`/
@@ -36,15 +36,18 @@ One entry per defect, newest first, in this format:
   `NewServer` still instantiates it at `TLink.triv` (step (ii) moves it to `srvLink`), so no runtime proof changes.
   `bootstrapLeftContract` (`CrashInterim.lean`, a law's statement, not an axiom, used by nothing) stays at the trivial
   link: to generalize when it becomes an axiom.
-- **Decision.** Approved by coordinator-E (#50 7453905614) on the condition that no top-level statement file or the
-  trusted definitions it names mention `bootstrapContract*`/`bootPremise*`. **The condition fails (stopped, not
-  landed; WIP on `imgrow8-wip/2026-12-06`):** `k8s_robust_single_process.spec` (`Spec/.../k8s/all/TopLevelRobustness.lean:142-148`)
-  takes `Hprem₁`/`Hprem₂ : ⊢ k8s_etcd3N.premises …`/`k8s_compactorN.premises …` (`k8s/etcd3/ClusterN.lean:88`,
-  `k8s/compactor/ClusterN.lean:76`), which unfold to `etcdstart.bootPremise` and so `bootstrapContract`: there the
-  generalization strengthens a top-level hypothesis, i.e. weakens the theorem (still dischargeable from the axioms, as
-  its `Results` proof does). Back to coordinator-E. Every other top-level statement: no reach (`etc/theorem-loc.py
-  --list-tcb`, the 54 statements of `Spec/**/TopLevelRobustness.lean`). The edits build (InvBoot, NewServer and the
-  four producers, VM exit 0); the full build was not run.
+- **Decision.** Accepted by Upamanyu 2026-12-06 (#50 7454979599, relayed by coordinator-E), as a **top-level change**.
+  coordinator-E's first approval (#50 7453905614) was conditional on no top-level statement file or trusted definition it
+  names mentioning `bootstrapContract*`/`bootPremise*`; the condition fails at one statement: `k8s_robust_single_process.spec`
+  (`Spec/.../k8s/all/TopLevelRobustness.lean:142-148`) takes `Hprem₁`/`Hprem₂ : ⊢ k8s_etcd3N.premises …`/
+  `k8s_compactorN.premises …` (`k8s/etcd3/ClusterN.lean:88`, `k8s/compactor/ClusterN.lean:76`), which unfold to
+  `etcdstart.bootPremise` and so `bootstrapContract`. There the generalization strengthens a top-level hypothesis (weakens
+  that theorem); the stronger premise is discharged from the same four axioms (`bootstrap.wp_proof`, `_dist`, `One`,
+  `Unserved`, texts unchanged), as its `Results` proof does. The statement file's text does not change (sha256 equal to
+  `lean`'s). Restating that example's premises onto the axioms (so it takes no `bootPremise` hypothesis) is deferred to
+  #76's conversion of the example. Every other top-level statement: no reach (`etc/theorem-loc.py --list-tcb`, the 54
+  statements of `Spec/**/TopLevelRobustness.lean`). To land from `imgrow9/2026-12-06` with the statement diff in the land
+  request.
 ## 2026-12-06: `snap.Snapshotter.SaveDBFrom.spec` (trusted, #88) mints the saved file's time receipt (`boltImageRcpt`, inside `fileHoldsMDurS`) for any stream, false of Go; narrowed to take `⧖ T` and a bound `boltImageLe t T` of every complete image (the "T-form"; approved by coordinator-E, #88 7453319411)
 
 - **Spec.** `Spec/go_etcd_io/etcd/server/v3/etcdserver/api/snap/Snapshotter__SaveDBFrom.lean` (its proof file is an

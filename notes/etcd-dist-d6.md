@@ -5899,17 +5899,28 @@ premise changes; every caller is still at `TLink.triv`.
 - **A Lean pitfall met:** an auto-param default `by exact lkMoveK_triv γ` resolves `γ` in the caller's context (in
   `NewServer` a `SrvRaft`), so the defaults are written `lkMoveK_triv _`, `lkStep_triv _ _ _ _`.
 
-**13.12.4 Step (i), the contract generalization: built, stopped on a top-level reach (2026-12-06, WIP branch
-`imgrow8-wip/2026-12-06`, not landed). START HERE.** `bootstrapContract`/`bootstrapContractF` quantify `∀ Lk Ir` (pre
+**13.12.4 Step (i), the contract generalization: accepted as a top-level change, for landing (2026-12-06, branch
+`imgrow9/2026-12-06`, off `imgrow8-wip/2026-12-06` merged with `lean`). START HERE.** `bootstrapContract`/`bootstrapContractF` quantify `∀ Lk Ir` (pre
 `Lk.B ∗ ∀ γB, Ir γB`, post `bootOk … (Lk := Lk) (Ir := Ir)`); the producers (`BootBridge`, `BootOne`, `BootUnserved`,
 `BootDist`) pass the caller's `Lk Ir` to the axioms; `bootstrapContractF_of` passes them through; `NewServer` specializes at
 `TLink.triv`/`fun _ => True`. Those modules build on the VM (exit 0); no full build. Ledger 2026-12-06 "`bootstrapContract`/
 `bootstrapContractF` fixed at the trivial link". **Stopped by coordinator-E's condition (#50 7453905614):**
 `k8s_robust_single_process.spec`'s hypotheses `Hprem₁`/`Hprem₂` are `⊢ k8s_etcd3N.premises …`/`k8s_compactorN.premises …`,
 which unfold to `etcdstart.bootPremise`, so the change strengthens a top-level hypothesis (weakens that theorem, though the
-axioms still discharge it). No other top-level statement reaches the contracts (`etc/theorem-loc.py --list-tcb`). Decision
-for coordinator-E: accept that (ledgered as a top-level change), or keep a trivial-link contract for the premise (e.g. the
-statement's `premises` stays at `TLink.triv`, a new `bootstrapContractL` for the server) and convert the premise later.
+axioms still discharge it). No other top-level statement reaches the contracts (`etc/theorem-loc.py --list-tcb`).
+**Decision (Upamanyu, #50 7454979599, relayed by coordinator-E): accepted**, ledgered as a top-level change to
+`k8s_robust_single_process` (through `k8s_etcd3N.premises`/`k8s_compactorN.premises` → `etcdstart.bootPremise` →
+`bootstrapContract`); the stronger premise is discharged from the same four `bootstrap.wp_proof*` axioms; restating that
+example's premises onto the axioms is deferred to #76's conversion of the example. The statement diff (the contracts' before/
+after text and the chain, file:line) went with the land request. imgrow9's checks (VM; no Go change, so no Go test step): full build
+exit 0 (74293 jobs); every other check of `etc/gates.sh` run alone, exit 0 (tcb `--check` 312 axioms, 0 `sorry`s, 63
+opaques; 78 collections; axiom-tok 303 (255 pass, 48 by an entry or pair); mode 485; bounds 380; tier 191 known; api,
+links, gen-*, copy-part, goose; locally merge-status selftest, log-new, cachedsize, iris-premise). The sha256 of all 137
+`TopLevelRobustness`/`TopLevelDefs` files equals `lean`'s. Reach (fresh, scratch collection `roots .`, `axioms ^$`,
+`nomention` of the two contracts, `etcdstart.bootPremise`/`bootPremiseF`, `etcd_dist.bootPremiseDist`,
+`MemberDir.bootContract`, `NewServer.specG`/`specCanon`, controls `consInv`, `TLink`; not committed): 8 pairs, only the
+controls, in `bootstrap.wp_proofOne`/`wp_proofRestart`/`wp_proofUnserved`/`wp_proof_dist`; none of the changed names. **Next:** step (ii)
+of §13.12.3 (`NewServer` passes `srvLink γ γw`), i.e. steps 1-6 of 13.12's item 1, one change.
 
 **13.12.3 The server's instance: a survey, no Lean change (2026-12-06, branch `imgrow8/2026-12-06` off `lean`
 `539aa9d7ae`). (superseded as START HERE by 13.12.4.)** The session stopped at its context budget after the survey below; the tree is `lean`'s.
