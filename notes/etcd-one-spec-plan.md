@@ -112,6 +112,24 @@ definitions). The CS-1..CS-8 plan (`specCanon`, a `match` of arms) is superseded
   5. `etc/tier-check.py --check`, `etc/api-check.py etc/api/raft.txt --check`, the server's tcb collection. M3–M5 as §4.
   Open before step 2: `MemberDir.bootContract … ds` vs the cores' own bootstrap premises (decision 5: the `bootGo` ties
   move into `cfgOk` in M2); `startKV`'s two cases (§1.5.1).
+- **M2b (2026-12-06, agent OS-M2b): STOPPED before any Lean change, at a design mismatch in `(solo, stopped)`.**
+  Open checks: (1) `MemberDir.bootContract` matches the cores: `.fresh ctxs` is `specGAtA`'s `bootstrapContractF R … ctxs
+  N dir`; `.stopped _` is `specR`'s `bootstrapRestartContract` (`wp_proofRG` proves `specRAt`, `specR_of_RAt` converts).
+  Decision 5's move of the `bootGo` ties into `cfgOk` would edit those contract definitions, which the cores take as they
+  are, so `bootContract` stays a conjunct through M2. (2) `startKV`: no mismatch. `restartKV kv [] = ⟨kvModel kv [],
+  kv.ch0, crevOf kv []⟩` equals `bootKVOf false` under `kvMember`'s `log0 = [[], []]` and `ch0 = alarmChain false false
+  false` (a lemma is needed for the stopped case at `A' = []`, not definitional).
+  **The mismatch**: `specOne`'s post cannot come from `wp_proofRG` at `(solo, stopped)`. (a) `MemberDir.srvLeaseRun` holds
+  `leaseTTLRowR srv γ.vs`, whose `nodeStartedFresh` (raft `InvNodeRule`: `nodeBoot` and `nodeStartTag n γ true`) is a
+  first start's. A restarted node is `RestartNode`'s, and `specRAt`'s post has no such row. So the row is false of Go's
+  restart, not just unproved. (b) The post's `mvcc.api.mvccLeases E.γ = γl` (with `lease.lessorFresh γl` in the pre):
+  `wp_proofRG` takes `lease.NewLessor.spec` (its own name), not `.specAt`. That is a proof edit inside the 3305-line
+  core (switch `h24` to `specAt`, which covers the recovered `recs`, and carry `γl` to the post), not a prelude.
+  Proposed: `srvLeaseRun`'s `leaseTTLRowR` only at a first start (e.g. `⌜ds.isFresh⌝ → leaseTTLRowR srv vs`, or
+  `srvLeaseRun` taking `ds`), a statement change for the coordinator; (b) as proof work in `wp_proofRG`. Also: the
+  `(solo, fresh)` arm should come from `wp_proofGAtA` (`srvBuiltG`, loop at `rnWalTokL` = `rnWalTokLM false`), not
+  `wp_proofGAtA_keeps` (`srvBuiltGK`, keep mode). Rebuild budget (step 0): `Spec/…/NewServer.lean` 1630 modules (286k
+  lines); `MemberDir.lean` 2 modules.
 - Open checks, before M2: §1.5.
 - **Modes** (§Modes, 2026-12-04, for Upamanyu's #50 7420414025): none of `on`/`cmp`/`m` is cheap to remove now (`on`:
   no-mode N3–N5 in progress; `m`'s `mono`: #89; `cmp`: 3–5 weeks, no owner). The triple binds none of them: they are read
