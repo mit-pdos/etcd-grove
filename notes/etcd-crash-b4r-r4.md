@@ -362,6 +362,67 @@ Wt ⟨.files false, b⟩ ∗ (Wt ⟨.files false, b⟩ -∗ Q)) ∗ …` (the fr
 witness at `.files false`, so the two `□` laws hold), `FwT := walFilesH a ∗ srvFilesLent … ∗ walTornI …`. A lent
 `specFilesAt` at that form is the next step (G-R13a's "lent `ValidSnapshotEntries`").
 
+### R18: the lent `openWALFromSnapshot`/`bootstrapWALFromSnapshot` (step 4; design, 2026-12-06, session b4r-r18)
+
+Ledger 2026-12-06 "new lent forms `openWALFromSnapshot.wp_filesLent`, `bootstrapWALFromSnapshot.wp_filesLent`, and the
+hypothesis law `bootstrap.walHandleStepK.law`". The plain specs are unchanged. No stop: the plain pre's `walFilesSnapT`
+splits as the row's `walFilesK … false` (lent), the code-held `walFilesH B.a` and the persistent newest-or-torn fact,
+and the plain loop invariant (`openWALFromSnapshot.lean:179`) holds the files only as `Hdisk`, which the lent form
+replaces by `Wt ⟨.files false, b⟩` (the lent `Open`/`ReadAll`/`Repair` give it back at the same phase).
+
+**The law** (`Proof/.../etcdserver/CrashCoreLaws.lean`, defs tier; R13's (H2); a hypothesis of the lent forms, never a
+`Link` variable or an axiom; etcd-grove-03's `wal-hdl-room` proves it, their step 5):
+
+```
+abbrev bootstrap.walHandleStepK.law : Prop :=
+  ∀ [inj : go.BasicIntoValInj] (cfg : ServerConfig) (a : WalA GF) (id cid : w64) (iw : Nat) (w : Loc)
+    (σ : StorContents) (Hs : WalHist) (qp : Qp) (E : CoPset),
+  a.dir = cfg.DedicatedWALDir' → walReadFacts σ →
+  walFilesK a id cid iw σ Hs true ∗
+    (walOpenWFI walSrvP walSrvMr w a.dir iw ∗ walPurgeW w a.dir ∗ walSyncedLb a.dir iw |walRestartHist Hs| ∗
+     walLenLb w a.dir iw |walRestartHist Hs| ∗ walAreaOk walCodec walSrvMr a.R a.jr a.r ∗
+     osCallPerm (callKey a.R a.r) ½ ∗ osPathS a.R a.r (own qp) a.jr ∗ walAreaRes a.jr) ⊢
+  |={E}=> ∃ h : WalH GF, walHistH h (walRestartHist Hs) true ∗ ⌜h.toWalA = a ∧ h.γ.inc = iw ∧ h.md = walMetaEnc id cid⌝ ∗
+    wal.restartOkL cfg id cid w h σ Hs ∗ osPathS a.R a.r (own qp) a.jr ∗ walAreaRes a.jr
+```
+
+It is exactly what `srvWalRow_filesHandle`'s wand needs beyond what code already has:
+- the wand takes `srvHdlShot B.γhw h`, which the proof makes from the row's `srvHdlPending` (`srvHdl_shoot`), so the law
+  does not mention the one-shot;
+- `walHistH h (walRestartHist B.Hs) true` and the three-fact tie are the law's;
+- the synced mark at `|walRestartHist B.Hs|` is persistent and code's (`RecordSnapshotDrop`'s post, or `ReadAll`'s when
+  no drop is pending); the law gets a copy.
+
+Its inputs are `wal.Reopen.specSrv.law`'s `walReopened`, with the durable state, name and old synced mark as the
+`.files true` row's `walFilesK` (the lens's output). The area's two pieces are lent and returned, as in the plain law.
+The plain law's area share in `wal.restartOk` stays code's, outside `wal.restartOkL`. The law holds at any mask: the
+step allocates the shared handle's invariant.
+
+**The lent forms** (`Proof/.../etcdserver/RestartWalBootLent.lean`, defs tier; callee specs and the law as hypotheses;
+at the restart rows `srvRowsT id B KT KB`/`srvRowsP dd B KP KB`, phase type `RowPh`, a backend phase `b` kept; `hNk :
+↑Nk ⊆ walAuMask`). Notation: `Pf d := walFilesFactsC id B.cid B.σ B.Hs d ∧ d.cut = 0 ∧ d.pur = 0` (`srvRowsT_unl`'s fact
+at `.files false`), `s := snapPairOf (so.map SnapC.model)`.
+
+- `openWALFromSnapshot.wp_filesLent` (`openWALFromSnapshot.wp_proof`'s callee hypotheses, then `hStep`): the plain
+  spec at `a := B.a`, `cid := B.cid`, `σ := B.σ`, `Hs := B.Hs`, with `walReadFacts B.σ` added to the pure premises.
+  - Pre: `walFilesSnapT …` replaced by `walFilesH B.a ∗ □ (⌜∀ d, Pf d → some s = walNewestPair (walValidSnaps (d.H.map
+    toM) d.cut)⌝ ∨ walTornI B.a.dir B.iw) ∗ Wt ⟨.files false, b⟩ ∗ srvFilesLent Nk Wt (srvRowsT …) (srvRowsP …)`.
+  - Post: the plain post with `walReopened …` replaced by `⌜∃ d, Pf d ∧ walReadAllOk (d.H.map toM) d.cut s σr⌝ ∗
+    Wt ⟨.handle, b⟩ ∗ ∃ h, srvHdlShot B.γhw h ∗ ⌜h.toWalA = B.a ∧ h.γ.inc = B.iw ∧ h.md = walMetaEnc id B.cid⌝ ∗
+    wal.restartOkL cfg id B.cid w h B.σ B.Hs`.
+- `bootstrapWALFromSnapshot.wp_filesLent` (`bootstrapWALFromSnapshot.wp_proof`'s callee hypotheses, with `hOpen` the
+  lent form above): the plain spec with the same swap in the pre. The post's `walReopened … ∗ ⌜σr facts⌝` is replaced
+  by `⌜σr.hs = B.σ.hs ∧ σr.ents.map walEntUnwrap = B.σ.ents⌝ ∗ ⌜∃ d, Pf d ∧ walReadAllOk …⌝ ∗ Wt ⟨.handle, b⟩ ∗ ∃ h,
+  srvHdlShot B.γhw h ∗ ⌜tie⌝ ∗ wal.restartOkL …`.
+- The proof of the first follows the plain loop, with these swaps:
+  - `Hdisk` becomes `Wt ⟨.files false, b⟩`;
+  - `Open`, `ReadAll` and `Repair` become their lent forms (`srvRowsT_unl … false b`);
+  - `RecordSnapshotDrop` becomes its lent form (`srvRowsT_drop`, to `⟨.files true, b⟩`); `pd = walPendDrop B.Hs` by
+    `walPendDrop_srvHist` and the row's `walSrvHist d.H = B.Hs`;
+  - then, at the next program step (`wp_notCrashed_acc`), the handle step `walHandleStepLent`: open `srvFilesLent` at
+    `⟨.files true, b⟩`, apply `srvWalRow_filesHandle`, the law and `srvHdl_shoot`, and close at `⟨.handle, b⟩` (the
+    persistent rows read no WAL phase).
+
 ### Order of work
 
 1. Decisions on G-R13a (the spec restatement) and G-R13b (the fourth law); the `srvHdlShot` post (ledger, edit, scan).
