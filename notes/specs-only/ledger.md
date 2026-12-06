@@ -22762,6 +22762,49 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   `specTM`→`specT`, `wp_proofM`→`wp_proof`, `wp_proofTM`→`wp_proofT`. So **`recoverSnapshot.spec`'s and `specT`'s text
   changes**: `specAtM` in place of `specAt` at the same arguments (stronger: `specAt` is `specAtM`'s plain instance,
   `specAt_of_M`, kept). Link: the plain and `+T` entries again.
+
+## 2026-12-06 — d6 §13.12.5 option (A): `AEnv.NxT`, the end builder's target premise in `envAus`, the certificates give `E.NxT` (branch `imgrow11/2026-12-06`; design `notes/etcd-dist-d6.md` §13.12.5, option A's text `optionA-keep.md`; approved by coordinator-E, #50 7455811135)
+
+- **Definitions (axiom-reached; untrusted, server- and apply-internal).** `apply/Chain.lean`: `AEnv` (a new field),
+  `envAus` (its end builder), `certPre`, `certPreT`; `apply/AuthApplyLatest.lean`: `certPreW`.
+- **Defect.** Step 5 of §13.12.3 (the bump: the server's end builder moves the link's eighth of `γs.st` from the
+  applied prefix `A₀` to the entry's committed prefix `At = A₀ ++ [m]`) needs `kvModel At = commitLog log pend` and
+  `|At| = |A₀| + 1`. The end builder gets only `E.Nx (commitLog log pend)` (the server's `kvNxOff`: some committed
+  prefix with that model, of unknown length) and the window's lease items, so it cannot tell `At` from a longer
+  prefix whose extra entries are KV identities (§13.12.5, `optionA-keep.md` §0). Every existing carrier is
+  axiom-reached (`srvKVInvs` pins `E.Nx`, `winTieRes` pins `E.Wt`).
+- **Change (before → after).**
+  - `AEnv`: after `stq : Qp := (1 : Qp).half`, a new field `NxT : mvcc.Log → IProp GF := Nx` (the entry's target
+    witness; by default the chain witness, adding nothing).
+  - `envAus`'s end builder: before `∀ log c pend w, wStQ E.γs E.stq log c -∗ E.Wt w -∗ E.Nx (commitLog log pend) -∗
+    ⌜pend ≠ [] → …⌝ -∗ winWit … -∗ auEnd …`; after, one premise more after `E.Nx …`: `(⌜pend ≠ []⌝ -∗ E.NxT
+    (commitLog log pend))` (an empty commit moves nothing, so it needs none). Weaker (one more wand premise).
+  - `certPre E c rq log := □ ∀ oc, ⌜chainStep backendStep c rq log oc⌝ -∗ E.Nx (oc.logAfter log)` becomes `… -∗
+    E.Nx (oc.logAfter log) ∗ E.NxT (oc.logAfter log)`; `certPreT` and `certPreW` the same (`E.Nx (oc.logAfter log)`
+    becomes `E.Nx (oc.logAfter log) ∗ E.NxT (oc.logAfter log)`). Stronger.
+  - Server-only (not reached, 13.12.3's scan: `isServer`, `srvEnvOk` reach no axiom): `srvEnvOk`'s window clause
+    `(E.win = none ∧ E.stq = ¼)` gains `∧ E.NxT = E.Nx` in this first commit (the server's literals leave `NxT` at
+    its default); steps 1-6 replace it by the server's own witness `srvNxT γ γw` (`optionA-keep.md` §1d), a value of
+    the field the four §13.7 axioms are used at, as `stq := ⅛` is (no axiom text changes for it: they quantify over
+    `E`).
+  - Proof-internal: `apply.nxPair_of` (a persistent chain witness gives the target witness where `E.NxT = E.Nx`); the
+    certificate producers (`kv_certPre`, `kv_certPre_M`, `kv_certPre_G`, `kv_certPre_keep`, `kv_certPreW_on`,
+    `kv_certPreVW_on`, `kv_certPre_grantOn`, `kv_certPreVW_revoke_on`) take `□ E.NxT X` beside their witness of `X`;
+    `kv_entry_pre_on` (and its restatement `apply_kv_entry_pre_on` in the server's `Results.lean`, used by no proof)
+    takes `hNxT : E.NxT = E.Nx`.
+- **Reach** (`optionA-keep.md` §2, fresh scan at `58cef0855f`, 181 pairs over 24 axioms; the path BFS is B3's,
+  `notes/axiom-review/b3-kvbk-half.md` §2). `envAus`, `certPre`, `certPreT`, `certPreW` (and `backendOptsOk`,
+  `uberIs`, `srvKVInvsM`, which hold them) are mentioned by exactly the four axioms of §13.7/B3:
+  `EtcdServer.leaseTimeToLive.wp_proof`, `EtcdServer.rangeStream.wp_proof`, `etcd_dist.NewPeerHandler_dist.wp_proof`,
+  `etcd_dist.Serve_dist.wp_proof`, through `isServerReadM → srvReadFieldsAtM → srvKVInvsM (on = true) → srvUberOn →
+  apply.uberKVC`'s triples (the uber-applier's contracts, held in a persistent hypothesis of their pre; `certPre*` in
+  the applier triples' pres `putPre`/`txnPre`/`deletePre`). Their Go never runs the uber-applier's `Apply`, so the held
+  triple is inert (B3's argument). `AEnv` (the new field) re-indexes all 24 (`AEnv`-quantified; the other 20 read
+  neither `envAus` nor a certificate, as B3's `γl`). No axiom's post hands out `envAus` or a certificate.
+- **Decision.** Approved (coordinator-E, #50 7455811135): `AEnv.NxT` defaulting to `Nx`, the end builder's extra
+  premise, the three certificates giving `E.Nx … ∗ E.NxT …`, and the server's instance `srvNxT γ γw` (a monotone lower
+  bound on the link's applied index in `ixLinkAt`, server-only). Conditions: this entry first; a fresh non-author
+  review of the final text; the `nomention` scan at the built head.
 ## 2026-12-06 — `fileutil.IsDirWriteable.specWal`'s caller view made a crash-aware update, in place; new lent forms `wal.Unsaved.wp_filesLent`, `bootstrapWalDirWriteable.wp_filesLent`; the lens `walRowAt` gives a history that is not blank (B4-R R9, the restart path's WAL callees before `Open`)
 
 - **Spec.** `go_etcd_io.etcd.client.pkg.v3.fileutil.IsDirWriteable.specWal`
@@ -23006,3 +23049,28 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   `(⌜(encAns (Ans.txn code rs)).length < 2 ^ 63⌝ → □ P cn (W ++ frame (encAns (Ans.txn code rs))))` (persistent);
   `answer.wp_proof` discharges it from the encoded slice (`ownSlice_len`, as `serveSession` does). No other caller.
 - **Decision.** Decided: OK (coordinator-E, #88 7455642414); applied, `answer` re-proved.
+
+## 2026-12-06 — `WAL.ReadAll.spec`: the update raises `unl` itself, in place of the premise `walOpenPos … ≤ unl` (B4-R R12; #50 7457181938 (S2), coordinator-E)
+
+- **Spec.** `Spec/go_etcd_io/etcd/server/v3/storage/wal/WAL__ReadAll.lean` (`WAL.ReadAll.spec`); proofs
+  `Proof/.../storage/wal/ReadAllRegCommit.lean` (`walInv_readCommitReg`), `Proof/.../storage/wal/WAL__ReadAll.lean`,
+  the caller `Proof/.../etcdserver/openWALFromSnapshot.lean`.
+- **Defect.** The atomic precondition asked the client for `⌜walOpenPos (d.H.map WalOpG.toM) s.1 ≤ d.unl ∧
+  walCommitMono (d.H.map WalOpG.toM)⌝` at its commit. `Open(s)`'s update makes the first conjunct true, but a crash
+  between `Open` and `ReadAll` sets `unl := min d.unl |H|`, and the lent rows (the `.files false` row, `walFilesK`)
+  hold `∃ d` with no fact on `unl`, so a lent `ReadAll` could not supply it (R11's finding (2),
+  `notes/etcd-crash-b4r-r4.md`).
+- **Evidence.** `walInv_readCommitReg` used the premise only to register the read segments' range below `unl`
+  (`walInvBody_lksSet`, `segStart … ≤ d.unl`); no part of `walInv` reads `unl` (`OpenUnl.lean`'s header), so the
+  raise is the same legitimate update `Open`'s is (`walInvBody_unl`, `unl` monotone: `unlMono_upd`).
+- **Before.** `AU <{ ∃∃ d, walDiskAtI dir i d ∗ ⌜walOpenPos (d.H.map WalOpG.toM) s.1 ≤ d.unl ∧ walCommitMono …⌝ ∗
+  (⌜newest pair⌝ ∨ walTornI dir i) }> <{ walDiskAtI dir i d, COMM notCrashed ∗ Q d }>`.
+- **After.** `AU <{ ∃∃ d, walDiskAtI dir i d ∗ ⌜walCommitMono …⌝ ∗ (⌜newest pair⌝ ∨ walTornI dir i) }>
+  <{ walDiskAtI dir i { d with unl := max d.unl (walOpenPos (d.H.map WalOpG.toM) s.1) }, COMM notCrashed ∗ Q d }>`
+  (stronger: the pre asks less; the post's state differs from the read one in `unl` only, as `Open`'s update; `Q`
+  of the state read, as `Open`'s; the RET unchanged).
+- **Proposed change.** As above; `walInv_readCommitReg` raises `unl` (`walInvBody_unl`) before the registration,
+  taking `pf` (the raise) and `hPre` bounding the range by `pf dc`; `readAll_success1` takes the history, cut and
+  metadata equalities in place of `walDurLe`; `openWALFromSnapshot` passes the raise at `d1`, which it fixes
+  (`au_ownPorPfix`, `OpenWalDefs.lean`). No axiom mentions `WAL.ReadAll.spec` (reach scan in STATUS/START HERE).
+- **Decision.** Decided: coordinator-E's (S2) on #50 7457181938 (option (b) of R11's finding (2)); applied.

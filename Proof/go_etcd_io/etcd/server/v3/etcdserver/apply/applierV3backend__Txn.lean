@@ -113,8 +113,10 @@ theorem apply.applierV3backend.Txn.wp_proof
           intro t' ht'; rw [ht] at ht'; cases ht'
           exact ⟨fun _ => hig.2, fun _ h => by cases h⟩)
       simp only [apply.Outcome.logAfter]
-      ihave He := HauE $$ %log %c %_ %E.win Hw HWt Hnx
+      icases Hnx with ⟨Hnx, HnxT⟩
+      ihave He := HauE $$ %log %c %_ %E.win Hw HWt Hnx [HnxT]
         %(fun _ => apply.txnWinTgt E.win rq t log L Hwt ht hk hro hig) Hwit'
+      · iintro -; iexact HnxT
       iapply apply.auEnd_wand $$ He
       iintro HY
       isplitr
