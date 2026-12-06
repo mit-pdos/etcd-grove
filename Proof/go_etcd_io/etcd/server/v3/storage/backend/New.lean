@@ -35,13 +35,13 @@ theorem backend.New.wp_proof
   · iframe
     iframe #
     ipureintro; exact HP
-  icases Hr with (⟨%b, %γ, %Hr, Hp, #Hhka, #Hbf, Hbp, Htok, Hout⟩ | %Hpan)
+  icases Hr with (⟨%b, %γ, %Hr, Hp, #Hhka, #Hbf, Htok, Hout⟩ | %Hpan)
   · subst Hr
     wp_auto
     iapply HΦ
     ileft
     iexists b, γ
-    iframe Hp Hhka Hbf Hbp Htok Hout
+    iframe Hp Hhka Hbf Htok Hout
     ipureintro; rfl
   · obtain ⟨Hno, pv, rfl⟩ := Hpan
     wp_auto

@@ -154,7 +154,10 @@ theorem bootstrappedCluster.Finalize.wp_proof
     icases membership.memAt_halve bc.cl' ms _ $$ Hmem0 with ⟨HmemL, HmemA⟩
     imod membership.rcDgSlot_fresh bc.cl' dp _ $$ [Hdgf Hdgp] with Hdg
     · iframe Hdgf Hdgp
-    imod membership.rcLockInv_boot bc.cl' ms _ rp hsz (bootGo.memMap_voters _ _) $$ [HmemL Hrm Hrmm Hver Hdg] with ⟨%γcv, Hinv, Hhalf⟩
+    imod membership.rcLockInv_boot bc.cl' ms _
+        (membership.memUrls (bootGo.memMap U cfg.InitialClusterToken')) rp
+        ⟨hsz, membership.memUrlsOk_self _⟩ (bootGo.memMap_voters _ _)
+        $$ [HmemL Hrm Hrmm Hver Hdg] with ⟨%γcv, Hinv, Hhalf⟩
     · isplitl [HmemL]
       · iexact HmemL
       isplitr
@@ -170,12 +173,14 @@ theorem bootstrappedCluster.Finalize.wp_proof
       isplitl [Hver]
       · iexact Hver
       iexact Hdg
-    imod sync.init_Mutex (membership.rcLockInv (GF := GF) bc.cl' γcv) ⊤ (membership.rcMutexAddr bc.cl')
+    imod sync.init_Mutex (membership.rcLockInv (GF := GF) bc.cl' γcv
+        (membership.memUrls (bootGo.memMap U cfg.InitialClusterToken'))) ⊤ (membership.rcMutexAddr bc.cl')
       $$ Hmu [Hinv] with #Hmtx
     · inext; iexact Hinv
     ihave #Hrc : membership.isRaftCluster (GF := GF) bc.cl' $$ []
     · iunfold membership.isRaftCluster
-      iexists γcv
+      iunfold membership.isRaftClusterU
+      iexists _, γcv
       iunfold membership.isRaftClusterV
       iexact Hmtx
     -- (AR-8) the cluster's `be` field with the apply thread's half of the version slot
@@ -186,6 +191,7 @@ theorem bootstrappedCluster.Finalize.wp_proof
       iexists γcv, false
       iunfold membership.rcVerAppAt
       iframe Hhalf
+      iexists _
       iunfold membership.isRaftClusterV
       iexact Hmtx
     -- `membership.ValidateMaxLearnerConfig(cfg.MaxLearners, c.cl.Members(), false)`
@@ -402,7 +408,8 @@ theorem bootstrappedCluster.Finalize.wp_proof
     icases membership.memAt_halve bc.cl' ms' _ $$ Hmem with ⟨HmemL, HmemA⟩
     imod membership.rcVerSlot_recovered bc.cl' vp' $$ [Hver Hvx] with ⟨%γcv, %nv, Hslot, Hhalf⟩
     · iframe Hver Hvx
-    imod sync.init_Mutex (membership.rcLockInv (GF := GF) bc.cl' γcv) ⊤ (membership.rcMutexAddr bc.cl')
+    imod sync.init_Mutex (membership.rcLockInv (GF := GF) bc.cl' γcv (membership.memUrls mem')) ⊤
+        (membership.rcMutexAddr bc.cl')
       $$ Hmu [HmemL Hrm Hrmm Hslot Hdg] with #Hmtx
     · inext
       iunfold membership.rcLockInv
@@ -410,7 +417,7 @@ theorem bootstrappedCluster.Finalize.wp_proof
       isplitl [HmemL]
       · iexact HmemL
       isplitr
-      · ipureintro; exact Hms'.2
+      · ipureintro; exact ⟨Hms'.2, membership.memUrlsOk_self mem'⟩
       isplitr
       · ipureintro; exact Hvot
       isplitr
@@ -423,7 +430,7 @@ theorem bootstrappedCluster.Finalize.wp_proof
       iframe Hrm Hrmm Hslot
       iapply membership.rcDgSlot_null
       iexact Hdg
-    ihave #HrcV : membership.isRaftClusterV (GF := GF) bc.cl' γcv $$ []
+    ihave #HrcV : membership.isRaftClusterV (GF := GF) bc.cl' γcv (membership.memUrls mem') $$ []
     · iunfold membership.isRaftClusterV
       iexact Hmtx
     -- (AR-8) the apply thread's half of the version slot
@@ -431,10 +438,13 @@ theorem bootstrappedCluster.Finalize.wp_proof
     · iunfold membership.rcVerApp
       iexists γcv, nv
       iunfold membership.rcVerAppAt
-      iframe Hhalf HrcV
+      iframe Hhalf
+      iexists _
+      iexact HrcV
     ihave #Hrc : membership.isRaftCluster (GF := GF) bc.cl' $$ []
     · iunfold membership.isRaftCluster
-      iexists γcv
+      iunfold membership.isRaftClusterU
+      iexists _, γcv
       iexact HrcV
     ihave #Hcvm := clusterVersionMono_of hV bc.cl' Hclnn $$ [$Hmpkg $Hrc]
     -- `if c.databaseFileMissing(s) { ... }`: false, the backend's file existed

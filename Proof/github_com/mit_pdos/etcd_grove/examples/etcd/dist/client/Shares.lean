@@ -177,9 +177,9 @@ variable [github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.Assumptions
 variable {GF : BundledGFunctors} [Gg : GooseGlobalGS .hasLC GF] [π : NetProtoGS] [ρ : RemoteGS]
 
 /-- **A lease workload's share**: a view `Γ` of the cluster whose lease facts hold at every client address
-(`leaseMember`). -/
+(`leaseMember`), with auth off (#84 part 2, group L: the lease entries of `etcdSvc` are the auth-off ones). -/
 def leaseShare (P : DistView → Prop) (eps : List GoString) : IProp GF :=
-  iprop(∃ Γ : DistView, ⌜P Γ⌝ ∗ [∗list] a ∈ eps, leaseMember (Gg := Gg) Γ a)
+  iprop(∃ Γ : DistView, ⌜Γ.auth = false ∧ P Γ⌝ ∗ [∗list] a ∈ eps, leaseMember (Gg := Gg) Γ a)
 
 /-- **A writer machine's share** (watch's and cache's client machines, at the global ghost state): a view `Γ`
 with auth off whose members serve every endpoint, and `addr` serving the writer service at `Γ`. The machine's

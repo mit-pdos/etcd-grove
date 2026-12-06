@@ -33,7 +33,9 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
   `LeaseTimeToLiveRequest` dereferences the nil field. With the panic modelled, `net/http`'s recover
   (`http.handlerDone`'s `v.isPanic`) closes the case with no premise. A `raftProto` premise was ruled out: the only
   sender, `TimeToLiveHTTP`, is names-only (coordinator-E, #85 7430828538).
-- **Workaround.** None: the case is a `sorry`, and the handler stays unlinked.
+- **Workaround.** No Perennial change (coordinator-E, #85 7436767608): `raftProto`'s `/leases/internal` clause asks
+  that the body decode with `LeaseTimeToLiveRequest` set. The handler is proved over it, and `leasehttp.TimeToLiveHTTP`
+  is translated with its body and proved to meet the clause.
 - **Proposed change** (#85 7430849203; Perennial's `fix-semantics`, the sibling of its Case 16):
   `⟦StructFieldRef t f, #l⟧ ⤳[under] (if #l = #null then Panic "nil pointer dereference" else #(structFieldRef V f l))`.
   - Mitigations, proof side only: `iStructNamed` keeps `⌜l ≠ null⌝`, and the field-address step discharges the
@@ -42,8 +44,8 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
     before any decision.
   - It does not give the law of the entry below (a field address of a non-nil base is non-nil): the guard says
     nothing of `structFieldRef`'s value at a non-nil base.
-- **Status.** Prototype and measurement approved, steps 1–3 (coordinator-E, #85 7430857462). Whether to land is
-  Upamanyu's decision.
+- **Status.** Open as a general soundness item. The prototype branch `fieldref-nil-panic` was deleted unlanded
+  (2026-12-05, #85 7436767608). A fix goes to Perennial's `fix-semantics` on its own, not shaped by the lease handler.
 
 ### A field address of a non-nil struct pointer is non-nil (2026-12-04, msm-noax)
 
@@ -4005,9 +4007,11 @@ zero `Once`; local: U11d's `Proof/go_etcd_io/bbolt/Open/OnceOwn.lean` (`Once.wp_
   chaining `TraceFire` (`TraceFireN`) use.
 - **Local workaround.** `aupd_wand_post` (`Proof/go_etcd_io/raft/v3/TracedHooksDraft.lean`), proved
   from `aupd_intro`, `aupd_aacc` and `atomic_acc_wand`, the update before the wand so that
-  `iapply` fixes the postcondition first.
+  `iapply` fixes the postcondition first. (Now in `Proof/go_etcd_io/raft/v3/TracedCap.lean`.) A second copy,
+  `walAupd_wand_post` (`Proof/go_etcd_io/etcd/server/v3/storage/wal/AuFrame.lean`, 2026-12-05, B4-R item 3: the
+  WAL callees' `Nc` updates, `au_frameComm`), because the WAL does not import raft's internals.
 - **Proposed (general).** Port `atomic_update_wand` to Iris-Lean (upstream of Perennial's pin), with
-  `rocq_alias`; then drop the local copy.
+  `rocq_alias`; then drop the local copies.
 - **Status.** Recorded only.
 
 ## `cleanup_bool_decide`'s `decide_true` became ambiguous, and the macro's `try` hides it (2026-11-10, trace-check Q8 slice 14)
@@ -5608,3 +5612,12 @@ under that later until the give-back; `giveBackL` takes `R`. Worked around local
 (`isThreadPoolL N l γ R ∗ ownThreadLoan γ ∗ ▷ R ⊢ |={E}=> levelTok l`, `giveBackL`'s proof: the invariant keeps its
 copies under its later anyway). **The general fix**: that lemma in `Perennial/Proof/ThreadPool.lean` beside
 `giveBackL` (and the same for `giveBack`, `giveBackC`), `giveBackL` a corollary.
+
+## `bytes.Reader`'s functions translated (`NewReader`, `Len`, `Read`) (2026-12-05, T5(b) of `notes/ttlhttp-plan.md`)
+
+**Needed by** `leasehttp.TimeToLiveHTTP` and `RenewHTTP`: each sends `http.NewRequest(POST, url, bytes.NewReader(lreq))`.
+- Perennial translates `bytes.Reader`'s type (fields `s`, `i`, `prevRune`), but `NewReader` is names-only (`Perennial/Code/bytes.lean:306`, no body).
+- Worked around locally by the trust-boundary axiom `bytes.NewReader.wp_proof` (`Spec/bytes/NewReader.lean`, `Proof/bytes/NewReader.lean`; post `bytes.readerAt l bs`, `Proof/bytes/Reader.lean`).
+- Review: `notes/axiom-review/bytes-newreader.md`. Coordinator-E, #89 7441270222.
+
+**The general fix** (a Perennial change on its own): translate `bytes/reader.go` with its bodies (at least `NewReader`, `Len`, `Read`, `Size`), as `bytes.Buffer`'s are since mit-pdos/perennial#670. With it, `bytes.NewReader.wp_proof` is proved over the translation (`&Reader{b, 0, -1}`), and the axiom retires.

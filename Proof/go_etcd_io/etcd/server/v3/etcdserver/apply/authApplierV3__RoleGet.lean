@@ -37,7 +37,7 @@ theorem apply.authApplierV3.RoleGet.wp_proof :
   ihave ⟨Hinfo, Hres⟩ := apply.chainRes_auth_out c p inner info $$ Happ Hres
   ihave #Hst' := Hst
   iunfold apply.isAuthStore at Hst'
-  icases Hst' with ⟨%sti, %Hsti, -, -, -, #HAdmin, #HHas, -⟩
+  icases Hst' with ⟨%sti, %Hsti, -, -, -, #HAdmin, -⟩
   subst Hsti
   ihave #Hr' := Hr
   iunfold apply.authRoleGetIs at Hr'
@@ -49,7 +49,7 @@ theorem apply.authApplierV3.RoleGet.wp_proof :
   iunfold apply.applierTriples at Ht
   icases Ht with ⟨-, -, -, -, -, -, #HResp, -⟩
   wp_auto
-  wp_apply HAdmin $$ [$Hinfo $Hard] as %err ⟨Hinfo, Hard, #HeI, -⟩
+  wp_apply HAdmin $$ [$Hinfo $Hard] as %err ⟨Hinfo, Hard, #HeI, %Hnil, -⟩
   ihave Hkv := Hkv $$ Hard
   cases err with
   | nil =>
@@ -79,50 +79,11 @@ theorem apply.authApplierV3.RoleGet.wp_proof :
     iframe Hkv HPP
     iapply apply.chainResAny_auth_in c p (.ok bi) _ $$ Happ Hinfo Hres
   | ok e' =>
-    wp_auto
-    wp_apply HHas as %b -
-    · iexact Hgate
-    cases b
-    · wp_auto
-      irename «$r0» => Hresp
-      generalize «$r0_ptr» = resp at *
-      iapply HΦ
-      iframe Htt
-      isplitl; rotate_left
-      · first | iexact HeI' | iexact HeI | iapply applyErrIs_nil
-      icases apply.mPreWRest_reject _ _ _ _ _ $$ Hkv with ⟨Hkv, HPre, Hrt⟩
-      iunfold apply.mPostW
-      iframe Hrt
-      iunfold apply.mPost
-      iframe Hkv
-      isplitl [Hinfo Hres]
-      · iapply apply.chainResAny_auth_in c p (.ok bi) _ $$ Happ Hinfo Hres
-      iright; iexact HPre
-    wp_auto
-    iunfold apply.chainResAny at Hres
-    icases Hres with ⟨%info', Hres⟩
-    ihave Hkv : apply.mPreW E c (.ok bi) info' log Pre Q Post $$ [Hkv Hres]
-    · iapply apply.mPreW_of_rest; iframe
-    wp_apply HResp $$ %go!"RoleGet" %r %log %Pre %Q %Post %info' [] [Htt Hkv HRW] as %resp %err' ⟨Htt, Hpost, #HeI'⟩
-    · ipureintro; simp [apply.respMethods]
-    · simp [apply.reqFacts]
-      iframe
-      iframe Hsp
-      iframe Hgate
-      iexists _; iexact Hr
-    iapply HΦ
-    iframe Htt
-    isplitl; rotate_left
-    · first | iexact HeI' | iexact HeI | iapply applyErrIs_nil
-    iunfold apply.mPostW at Hpost
-    icases Hpost with ⟨Hpost, Hrt⟩
-    iunfold apply.mPost at Hpost
-    iunfold apply.mPostW
-    iframe Hrt
-    iunfold apply.mPost
-    icases Hpost with ⟨Hkv, Hres, HPP⟩
-    iframe Hkv HPP
-    iapply apply.chainResAny_auth_in c p (.ok bi) _ $$ Happ Hinfo Hres
+    -- (#89 step 1c) `HasRole` is not reached: the request is admitted in no mode (`adminAdmitted`,
+    -- `False` since #89 step 1d.0; until then only in the mode `off`, where `IsAdminPermitted`
+    -- returns `nil`)
+    icases Hgate with %Hg
+    exact (show False from Hg).elim
 
 end proof
 

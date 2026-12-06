@@ -2248,7 +2248,7 @@ theorem isWatchTxnWrite_bt (tw s st : Loc) (γ : WsNames) (trace : Loc) (ilog : 
     simp only [named]
     iframe
     iframe #
-    ipureintro; exact ⟨Hbudget, Hps, Hne, Htrnn, Hcrev⟩
+    ipureintro; exact ⟨Hbudget, Hps, Hne, Hsh, Htrnn, Hcrev⟩
   iexists bt; iexact HbtB
 
 /-- **The range deleter `rd`** of the watchable store `s` (inner store `st`, names `γ`;
@@ -2294,6 +2294,17 @@ theorem isWatchableStore_agree
   ipureintro
   simp only [interface.mkOk, GoInterface.ok.injEq, GoInterfaceOk.mk.injEq, true_and] at Heq2
   exact GoGlobalContext.intoVal_inj_loc Heq2
+
+
+/-- **A key-value a range returned, fixed for good** (`sendWatch`'s `PrevKv`): `kvPtrIs true` (fresh, owned,
+its unknown fields nil) as `kvPtrFixed`. -/
+theorem kvPtrIs_fixed (p : Loc) (kv : EtcdKv) (E : CoPset) :
+    kvPtrIs (GF := GF) true p kv ⊢ |={E}=> kvPtrFixed p kv := by
+  unfold kvPtrIs
+  simp only [↓reduceIte]
+  iintro ⟨%ks, %st, %sc, #Hks, %vs, #Hvs, Hp⟩
+  iapply (kvPtrFixed_intro p st ks vs sc kv DFrac.discard DFrac.discard E)
+  iframe Hp Hks Hvs
 
 end reprs
 

@@ -95,7 +95,7 @@ theorem k8s_safe_single_process [lctx : GoLocalContext] [sem : go.Semantics]
     (Hbf' : k8s_compactorN.BootFacts ids' ps' ctxs' boot')
     -- the process's every member: their ids' 16 low bits distinct (idutil's trusted model)
     (_Hlow : ((ids ++ ids').map (fun id => uint.Z id % 2 ^ 16)).Nodup)
-    (Haf : authRecordsFit) (Hbuq : apply.backendUnderQuota) (Hrf : grpcRepliesFit)
+    (Hbuq : apply.backendUnderQuota) (Hrf : grpcRepliesFit)
     (Hdbo : storage.diskOk)
     -- the store's workload and the two schedules' lengths (any values: `MainChecked` checks them)
     (clients ops watchers wops n₁ n₂ : w64)
@@ -129,7 +129,7 @@ theorem k8s_safe_single_process [lctx : GoLocalContext] [sem : go.Semantics]
     (∀ e2, e2 ∈ t2 → RealNotStuck e2 σ2) ∧
     (∀ e2, e2 ∈ t2 → ¬ UnrecoveredPanic e2) :=
   k8s_adequate k₁ ids ps ctxs boot Hlen Hbf k₂ ids' ps' ctxs' boot' Hlen' Hbf'
-    Haf Hbuq Hrf Hdbo clients ops watchers wops n₁ n₂ HAs HDs hfips hmux n Hprem₁ Hprem₂ σ g Hg Hfs HEnv Hbinlog HWal
+    Hbuq Hrf Hdbo clients ops watchers wops n₁ n₂ HAs HDs hfips hmux n Hprem₁ Hprem₂ σ g Hg Hfs HEnv Hbinlog HWal
     Hlctx Hinit Hthreads κs t2 σ2 Hsteps' Hn
 
 end adequacy

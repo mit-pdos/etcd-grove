@@ -1,0 +1,15 @@
+=== RUN   TestRecvKeysStable
+    recv_test.go:179: served 4050 replies; 50 saved replies unchanged, pairwise disjoint
+--- PASS: TestRecvKeysStable (10.88s)
+=== RUN   TestRecvIntoOwnedReply
+--- PASS: TestRecvIntoOwnedReply (1.37s)
+=== RUN   TestRecvNilAndEmptyKeys
+    recv_test.go:241: nil Keys decodes as: Keys==nil true len 0
+    recv_test.go:248: key 0: nil false len 0 cap 0
+    recv_test.go:248: key 1: nil false len 0 cap 0
+    recv_test.go:248: key 2: nil false len 1 cap 8
+--- PASS: TestRecvNilAndEmptyKeys (0.01s)
+=== RUN   TestSendKeysOnlyRead
+--- PASS: TestSendKeysOnlyRead (2.92s)
+PASS
+ok  	s11r9.test/ttlrecv	16.211s

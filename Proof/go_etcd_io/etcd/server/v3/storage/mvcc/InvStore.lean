@@ -3383,6 +3383,27 @@ theorem bucketViewL_join (γ : StoreNames) (q : Qp) (L1 L2 : Log) :
   iapply (bucketView_halves γ q m1).2
   iframe H1 H2
 
+/-- **The shape of a store's log** (`mvccImage_commit.law`, 2026-12-05): two empty revisions (the
+log's revision 0 and the store's first revision 1), then revisions with a change each (a write
+transaction commits a revision only with a change, `storeTxnWrite.End`). What the image of a
+backend's data needs of the writer's log (`imageOk_of_snapObsOk`'s use of reachability); kept in the
+writer's resource and state. -/
+def LogShape (L : Log) : Prop := ∃ R : Log, L = [[], []] ++ R ∧ ∀ cs ∈ R, cs ≠ []
+
+theorem LogShape.ne {L : Log} (h : LogShape L) : L ≠ [] := by
+  obtain ⟨R, rfl, -⟩ := h; simp
+
+theorem LogShape.init {R : Log} (h : ∀ cs ∈ R, cs ≠ []) : LogShape ([[], []] ++ R) := ⟨R, rfl, h⟩
+
+theorem LogShape.append {L : Log} {cs : List Change} (h : LogShape L) (hc : cs ≠ []) :
+    LogShape (L ++ [cs]) := by
+  obtain ⟨R, rfl, hR⟩ := h
+  refine ⟨R ++ [cs], by simp, ?_⟩
+  intro c hm
+  rcases List.mem_append.1 hm with h' | h'
+  · exact hR c h'
+  · rw [List.mem_singleton.1 h']; exact hc
+
 /-- **The writer's pin's view the store keeps in its batch lock's resource** (track A, request 3,
 2026-11-06; for a watchable store too since the watchable lock holds the whole notified log,
 2026-11-06): a quarter of the bucket's view at the log. -/
@@ -3403,6 +3424,7 @@ def writerRes (s : Loc) (γ : StoreNames) : IProp GF :=
     "Hbv" ∷ bucketViewL γ (1 : Qp).half.half.half L ∗
     "#Hcert" ∷ idxCert γ.idx L ∗
     "%Hne" ∷ ⌜L ≠ []⌝ ∗
+    "%Hsh" ∷ ⌜LogShape L⌝ ∗
     "Hcres" ∷ compactRes γ L ∗
     "Hpin" ∷ wrPin γ L)
 
@@ -3481,6 +3503,7 @@ def writerL (s : Loc) (γ : StoreNames) : IProp GF :=
       (W64 ((ilog.length : Int) - 1) : w64) : IProp GF) ∗
     "#Hcert" ∷ idxCert γ.idx ilog ∗
     "%Hne" ∷ ⌜ilog ≠ []⌝ ∗
+    "%Hsh" ∷ ⌜LogShape ilog⌝ ∗
     "Hlrd" ∷ lease.lessorRdOf γ.leases ∗
     "HY" ∷ slotY γ ilog ∗
     "Hrtk" ∷ wrState γ (2 ^ 63 - 3 - ilog.length) ilog)
@@ -6059,6 +6082,7 @@ def storeTxnWriteIs (tw s : Loc) (γ : StoreNames) (trace : Loc) (ilog : Log) (p
     "Htko" ∷ ownToks γ.tko 1 ∗
     "#Hcert" ∷ idxCert γ.idx ilog ∗
     "%Hne" ∷ ⌜ilog ≠ []⌝ ∗
+    "%Hsh" ∷ ⌜LogShape ilog⌝ ∗
     "Hmu" ∷ muHeld s γ crev ti ∗
     "HrevMu" ∷ sync.ownRWMutex (revMuAddr s) (revMuInv s γ) ∗
     "Hti" ∷ idxReader ti γ.idx ∗
@@ -6106,6 +6130,7 @@ def storeTxnWriteCore (tw s : Loc) (γ : StoreNames) (trace : Loc) (ilog : Log) 
     "Htko" ∷ ownToks γ.tko 1 ∗
     "#Hcert" ∷ idxCert γ.idx ilog ∗
     "%Hne" ∷ ⌜ilog ≠ []⌝ ∗
+    "%Hsh" ∷ ⌜LogShape ilog⌝ ∗
     "Hmu" ∷ muHeld s γ crev ti ∗
     "HrevMu" ∷ sync.ownRWMutex (revMuAddr s) (revMuInv s γ) ∗
     "Hti" ∷ idxReader ti γ.idx ∗
@@ -6165,7 +6190,7 @@ theorem storeTxnWriteIs_split (tw s : Loc) (γ : StoreNames) (ilog : Log) (pend 
   simp only [named, idxWriterB_false]
   iframe Htoks Htok Htw Hcap Hlocked Hw Hclog Hcur Hbv Hwv HY Htko Hmu HrevMu Hti Hrt Hcres Hlrd
   iframe #
-  ipureintro; exact ⟨Hbudget, ⟨Hps, Hlen.1, Hlen.2⟩, Hne, Htrnn, Hcrev⟩
+  ipureintro; exact ⟨Hbudget, ⟨Hps, Hlen.1, Hlen.2⟩, Hne, Hsh, Htrnn, Hcrev⟩
 
 theorem storeTxnWriteIs_join (tw s : Loc) (γ : StoreNames) (ilog : Log) (pend : List Change)
     (chs : GoSlice) (ps : List Loc) (crev : Int) (Z : IProp GF := iprop(True))
@@ -6181,7 +6206,7 @@ theorem storeTxnWriteIs_join (tw s : Loc) (γ : StoreNames) (ilog : Log) (pend :
   simp only [named]
   iframe Htoks Htok Htw Hchs Hcap Hkvs Hlocked Hw Hclog Hcur Hbv Hwv HY Htko Hmu HrevMu Hti Hrt Hcres Hlrd
   iframe #
-  ipureintro; exact ⟨Hbudget, Hps.1, Hne, Htrnn, Hcrev⟩
+  ipureintro; exact ⟨Hbudget, Hps.1, Hne, Hsh, Htrnn, Hcrev⟩
 
 /-- **The lessor's delete under the write transaction's lock** (leases T3, 2026-10-25): the
 transaction's batch transaction `bt` deletes a key of the `Lease` bucket (`batchTxSpecG`'s last
@@ -6219,7 +6244,7 @@ theorem storeTxnWriteIs_leaseDel (tw s : Loc) (γ : StoreNames) (ilog : Log) (pe
   simp only [named]
   iframe
   iframe #
-  ipureintro; exact ⟨Hbudget, Hps, Hne, Htrnn, Hcrev⟩
+  ipureintro; exact ⟨Hbudget, Hps, Hne, Hsh, Htrnn, Hcrev⟩
 
 /-- **Seal** the write transaction's pending revision (not empty): the log with the revision
 committed is sealed (`idxSealed`: its history's lower bound and its well-formedness),
@@ -6242,7 +6267,7 @@ theorem storeTxnWriteCore_seal (tw s : Loc) (γ : StoreNames) (ilog : Log) (pend
   simp only [named, idxWriterB_true]
   iframe Htoks Htok Htw Hcap Hlocked Hw Hclog Hcur Hbv Hwv HY Htko Hmu HrevMu Hti Hrt Hcres Hlrd
   iframe #
-  ipureintro; exact ⟨Hbudget, Hps, Hne, Htrnn, Hcrev⟩
+  ipureintro; exact ⟨Hbudget, Hps, Hne, Hsh, Htrnn, Hcrev⟩
 
 /-- The write transaction's facts: the writer's log is well formed, and its committed log is
 the store's view of `currentRev` (kept). -/
@@ -6263,7 +6288,7 @@ theorem storeTxnWriteCore_wf (tw s : Loc) (γ : StoreNames) (ilog : Log) (pend :
     simp only [named]
     iframe Htoks Htok Htw Hcap Hlocked Hw Hclog Hcur Hbv Hwv HY Htko Hmu HrevMu Hti Hrt Hcres Hlrd
     iframe #
-    ipureintro; exact ⟨Hbudget, Hps, Hne, Htrnn, Hcrev⟩
+    ipureintro; exact ⟨Hbudget, Hps, Hne, Hsh, Htrnn, Hcrev⟩
   ipureintro; exact ⟨Hwf, Hps.1, Hps.2.1, Hps.2.2, Hne⟩
 
 /-- The write transaction `store.Write` returns, as the caller sees it: the `metricsTxnWrite`
@@ -6382,7 +6407,7 @@ theorem isTxnWrite_cert (mw s : Loc) (γ : StoreNames) (trace : Loc) (ilog : Log
   simp only [named]
   iframe
   iframe #
-  ipureintro; exact ⟨Hbudget, Hps, Hne, Htrnn, Hcrev⟩
+  ipureintro; exact ⟨Hbudget, Hps, Hne, Hsh, Htrnn, Hcrev⟩
 
 theorem isTxnWriteCore_seal (mw s : Loc) (γ : StoreNames) (ilog : Log) (pend : List Change)
     (puts deletes putSize : w64) (chs : GoSlice) (ps : List Loc) (hne : pend ≠ [])
@@ -6421,7 +6446,7 @@ theorem isTxnWrite_frozen (mw s : Loc) (γ : StoreNames) (trace : Loc) (ilog : L
     simp only [named]
     iframe
     iframe #
-    ipureintro; exact ⟨Hbudget, Hps, Hne, Htrnn, Hcrev⟩
+    ipureintro; exact ⟨Hbudget, Hps, Hne, Hsh, Htrnn, Hcrev⟩
   ipureintro; exact Hc
 
 /-- The log a write transaction commits at `End`: the pending revision appended, if it has a
@@ -6882,7 +6907,7 @@ theorem writerInv_checkoutG (s : Loc) (γ : StoreNames) (G : IProp GF)
   icases HP with (⟨Hfz, (⟨HL, Hrg⟩ | ⟨Hk', -, #Hreg'⟩)⟩ | ⟨-, HF⟩)
   · imod writerReg_get s γ _ (by solve_ndisj) $$ [$HW $Hrg $Hfz] with ⟨HWr, #Hreg, Hfz⟩
     iunfold writerRes at HWr
-    icases HWr with ⟨%L, Hwk, Hwv, Hbv, #Hcert, %Hne, Hcres, Hpin'⟩
+    icases HWr with ⟨%L, Hwk, Hwv, Hbv, #Hcert, %Hne, %Hsh, Hcres, Hpin'⟩
     imod Hclose $$ [Hc Hwk Hd Hfz] with -
     · inext; iunfold writerInvBody; ileft; iexists γ.phys, o'; rw [StoreNames.withPhys_self]
       iframe Hc; ileft; iframe Hfz; iright; iframe Hwk Hd Hreg

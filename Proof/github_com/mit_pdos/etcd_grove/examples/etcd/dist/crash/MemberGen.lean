@@ -33,6 +33,7 @@ module
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvCrashImage
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.AllocN
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Restart
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootLeftS
 public import GooseLang.Ext.Fs.CrashTok
 public import GooseLang.Ext.IdIssue.Crash
 
@@ -71,6 +72,12 @@ theorem kvCongr_trans {a b c : KVNames} (h : kvCongr a b) (h' : kvCongr b c) : k
   exact ⟨h1.trans g1, h2.trans g2, h3.trans g3, h4.trans g4, h5.trans g5, h6.trans g6, h7.trans g7,
     h8.trans g8, h9.trans g9, h10.trans g10, h11.trans g11, h12.trans g12⟩
 
+/-- **Request names the cluster's KV names `γk` cover** (P3-2; B4 S8, 2026-12-04: with the prefixes' map): their KV
+names `kvCongr` to `γk` and their ids' prefixes' map `γk`'s (`memberRestart`'s writer, the keep slot's key
+`memberKrOk`; the generation slot's `idPfxInv` is at the cluster's map). -/
+abbrev memberNmOk [GooseExts] (γk : KVNames) (ρ : ReqNames) : Prop :=
+  kvCongr ρ.rd.kv γk ∧ ρ.ids.gen = γk.ids.gen
+
 section gen
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
@@ -83,12 +90,38 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 vacancy, its snapshot directory's map, its wait slot, its store's fresh names), at some store index
 names, its prefix's first key at the store's log name (`x = γs.slog`, `memberBoot_of_slice`'s `Hx`; P3-2), and
 its WAL area fresh (`wal.bootRes cfg`, from the file extension's start resources: the
-`WalAreasInit` start). `memberBoot_of_slice` turns the slice into `NewServer.specG`'s rows. -/
+`WalAreasInit` start; B4 S10: settled, `wal.bootRes0`, its data directory's claim with nothing logged). `memberBoot_of_slice` turns the slice into `NewServer.specG`'s rows. -/
 def memberFirst (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64) :
     IProp GF :=
   iprop(∃ (x : GName) (γs : srvApi.KVSNames) (cok rev reg : GName), ⌜x = γs.slog⌝ ∗
     etcdstart.memberSlice C.γ C.ps C.ctxs C.bl C.cnt C.wn C.fs C.gen x γs cok rev reg id ∗
-    wal.bootRes cfg)
+    wal.bootRes0 cfg)
+
+/-- **A member's first start after crashes of earlier first starts** (B4 S3, `notes/etcd-crash-b4.md` §3.1): as
+`memberFirst`, but at any incarnation key `(pfx, n)` of its prefix (`memberSliceK`: a crash before `NewServer`'s
+first `Save` spends the key's entry and wait token, and the next generation takes a fresh key,
+`idIncarnation_alloc`), its prefix's names or their invariant (`idPfxInv`, which the crashed generation allocated),
+and the member's areas with a first start's leftovers (`wal.bootResLeftD`; B4 S10: settled, `wal.bootResLeftD0`, so
+that the keep slot's allocation can put the data directory's claims in a crash-stable shape: the WAL area fresh or holding `Create`'s
+blank WAL, the data directory holding what a crash inside an earlier first start left). `memberFirst` is its
+instance at the first key, the prefix's token and fresh areas (`memberFirst_L`). -/
+def memberFirstL (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64) :
+    IProp GF :=
+  iprop(∃ (n : Nat) (x : GName) (γs : srvApi.KVSNames) (cok rev reg : GName), ⌜x = γs.slog⌝ ∗
+    etcdstart.memberSliceK C.γ C.ps C.ctxs C.bl C.cnt C.wn C.fs C.gen n x γs cok rev reg id ∗
+    wal.bootResLeftD0 cfg)
+
+/-- A first start is a first start over leftovers (at the first key, with no leftover). -/
+theorem memberFirst_L (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64) :
+    memberFirst (GF := GF) C cfg id ⊢ memberFirstL C cfg id := by
+  unfold memberFirst memberFirstL
+  iintro ⟨%x, %γs, %cok, %rev, %reg, %Hx, Hsl, Hwal⟩
+  iexists 0, x, γs, cok, rev, reg
+  isplitr
+  · ipureintro; exact Hx
+  isplitl [Hsl]
+  · iapply etcdstart.memberSlice_K $$ Hsl
+  iapply wal.bootRes0_bootResLeftD0 $$ Hwal
 
 /-- **A member's later generation, before `NewServer`** (D6.1): the restart's persistent facts at the
 request names `ρo` of the incarnation that wrote the files (`memberRestartFacts`: the server's raft
@@ -96,19 +129,20 @@ log invariant, the claims, the prefix's generators' facts `idPfxInv`, the mint, 
 KV invariant, a registered key of the prefix), and the image the last crash left in the data directory
 `dd` (`srvCrashImage`), both at the member's raft names `γ'` (the cluster's with some registry name:
 open question Q4 of the note), and the writer's KV names `kvCongr` to the cluster's (P3-2: the restarted names'
-`kvCongr`, through `restartNames`). `memberRestartFacts_alloc` (with `idIncarnation_alloc`) gives the new
+`kvCongr`, through `restartNames`), its prefixes' map the cluster's (`memberNmOk`, B4 S8). `memberRestartFacts_alloc` (with `idIncarnation_alloc`) gives the new
 incarnation's names; `NewServer.specC` takes the rest. -/
 def memberRestart (C : MemberCl) (id : w64) (dd : GoString) : IProp GF :=
-  iprop(∃ (ρo : ReqNames) (γ' : SrvRaft), ⌜(∃ r : GName, γ' = { C.γ with reg := r }) ∧ kvCongr ρo.rd.kv C.γk⌝ ∗
+  iprop(∃ (ρo : ReqNames) (γ' : SrvRaft), ⌜(∃ r : GName, γ' = { C.γ with reg := r }) ∧ memberNmOk C.γk ρo⌝ ∗
     etcdstart.memberRestartFacts γ' ρo id ∗ srvCrashImage γ' ρo id dd)
 
 /-- **What a generation of member `id` starts `NewServer(cfg)` from** (D6.1; see the file header):
-the cluster's persistent facts, and the first start's slice or a restart's image. The files decide
+the cluster's persistent facts, and the first start's slice (B4 S3: over a first start's leftovers, `memberFirstL`)
+or a restart's image. The files decide
 which (`bootstrap`'s `haveWAL`): a WAL in the member's WAL directory is a restart. -/
 def memberGen (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64) :
     IProp GF :=
   iprop(etcdstart.clusterFacts C.γ C.γk C.issued C.cnt C.wn C.fs C.gen ∗
-    (memberFirst C cfg id ∨ memberRestart C id cfg.DataDir'))
+    (memberFirstL C cfg id ∨ memberRestart C id cfg.DataDir'))
 
 end gen
 

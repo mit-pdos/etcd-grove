@@ -83,6 +83,7 @@ def storeTxnWriteCoreY (tw s : Loc) (γ : StoreNames) (trace : Loc) (ilog : Log)
     "Htko" ∷ ownToks γ.tko 1 ∗
     "#Hcert" ∷ idxCert γ.idx ilog ∗
     "%Hne" ∷ ⌜ilog ≠ []⌝ ∗
+    "%Hsh" ∷ ⌜LogShape ilog⌝ ∗
     "Hmu" ∷ muHeld s γ crev ti ∗
     "HrevMu" ∷ sync.ownRWMutex (revMuAddr s) (revMuInv s γ) ∗
     "Hti" ∷ idxReader ti γ.idx ∗
@@ -141,7 +142,7 @@ theorem isTxnWriteCore_takeY (mw s : Loc) (γ : StoreNames) (trace : Loc) (ilog 
   simp only [named]
   iframe Htoks Htok Htw Hcap Hlocked Hw Hclog Hcur Hbv Hwv HY' Htko Hmu HrevMu Hti Hrt Hcres Hlrd
   iframe #
-  ipureintro; exact ⟨Hbudget, Hps, Hne, Htrnn, Hcrev⟩
+  ipureintro; exact ⟨Hbudget, Hps, Hne, Hsh, Htrnn, Hcrev⟩
 
 /-- **`isTxnRead` with its trace part `Tr`** (M4, track B, 2026-11-06: the API's transaction holds
 none, `Tr := True`; the methods that use no trace, `End`, `Rev`, `FirstRev`, are stated at any

@@ -14,8 +14,9 @@
 
 pair bootstrap.wp_proof_dist Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrapDist.lean bootstrap.specDist Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrap.lean bootstrap.spec
 dev bootstrap.wp_proof_dist <<<  ||| [ π : Net.NetProtoGS ] >>> the net extension's protocol ghost state (`bootRTOk`'s `httpProtoAtG`)
-dev bootstrap.wp_proof_dist <<<  ||| ( ∀ k , ( U.initMap.lookup k ) .isSome → ( U.initURLs k ) .length = 1 ) → GMap.size U.initMap ≤ etcd_dist.typed.maxMembers → U.peer = U.initURLs cfg.Name' → U.client.length = 1 → >>> `etcd_safe`'s shape: one URL per entry, at most `typed.maxMembers` (1000) entries, the peer URLs the map's, one client URL (more premises: a weaker axiom; `bootstrap.specDist_of_spec` proves the axiom from `bootstrap.spec`)
+dev bootstrap.wp_proof_dist <<<  ||| ( ∀ k , ( U.initMap.lookup k ) .isSome → ( U.initURLs k ) .length = 1 ) → GMap.size U.initMap ≤ etcd_dist.typed.maxMembers → U.peer = U.initURLs cfg.Name' → U.client.length = 1 → >>> `etcd_safe`'s shape: one URL per entry, at most `typed.maxMembers` (1000) entries, the peer URLs the map's, one client URL (more premises: a weaker axiom; until the B4 widening `bootstrap.specDist_of_spec` proved the axiom from `bootstrap.spec`)
 dev bootstrap.wp_proof_dist <<<  ||| etcd_dist.bootRTOk ( hG := hG ) γ ( bootGo.id cfg U ) ( bootGo.dir U cfg.InitialClusterToken' ) ∗ >>> the round-tripper contract: the other members' peer addresses (`bootRTOk`; more precondition: a weaker axiom; review notes/axiom-review/bootstrap-dist.md)
+dev bootstrap.wp_proof_dist <<< wal.bootRes ||| wal.bootResLeftD >>> (B4 S1, 2026-12-04, INTERIM: retired by #85's proof of the first-start path over `bootResLeftD`; approved by the project lead and Upamanyu, #50) a first start's leftovers: the WAL area fresh or holding `Create`'s blank WAL, the data directory's leftovers (`BootLeft.lean`); a WIDER precondition than `bootstrap.spec`'s (`wal.bootRes_bootResLeftD`), so a stronger axiom, argued in its docstring and notes/etcd-crash-b4-trusted.md §3; (B4 S17, 2026-12-04, Frans; Upamanyu #50 7416967665, conditional; a widening of the 2026-12-04 text, INTERIM until #85's proof of the fresh branch) a third case, a blank WAL whose name may not be durable (`walAreaUnnamedA`) with pre-`Create` data leftovers
 
 nosource Serve_dist.wp_proof `etcdstart.Serve.spec` is its in-process analogue, not its source: it consumes `etcdstart.memberUp` and serves the view's table `etcdSvc Γ mid` at `etcdAddrAt` (N2 review, notes/axiom-review/n2-kv-dist.md); nothing to compare token by token
 nosource NewPeerHandler_dist.wp_proof `etcdhttp` is untranslated: no in-process spec of `NewPeerHandler` exists (plan §17.3 review: sound; #84 S4 track B: its post `http.handlerOk`, track A's `specH`, with the promote gap #85 7397578144)
@@ -393,70 +394,8 @@ dev Txn_CommitOn_dist.wp_proof <<< txnWriteOnce tp [ addr ] ∗ txnUpdAtOn T E �
 dev Txn_CommitOn_dist.wp_proof <<<  ||| = true ∧ txn.txnSerializable ( txnWireOf b.model ) = false ⌝ ∗ □ AU < { ∃∃ ( σ : KVState ) , etcdKV Γ.kv σ } > @ ( ⊤ \ ↑srvRaftN ) \ ↑kvN , ∅ < { etcdKV Γ.kv σ ∗ ⌜ kvRoom σ ⌝ , COMM □ Q σ } > ) ∨ ( ⌜ txn.txnReadonly ( txnWireOf b.model ) = false ∧ ( txn.txnPlain ( txnWireOf b.model ) ∨ ( Γ.kv.lm = .revocable ∧ txnPlainL ( txnWireOf b.model ) ) ) ∧ txnNoZeroEnd ( txnWireOf b.model ) ∧ txnNestOk ( txnWireOf b.model ) ⌝ ∗ writeAuD Γ.kv ( principalOf cfg ) ( .txn ( txnWireOf b.model ) ) L₀ >>> (N1b-1, 2026-11-28: `client_txn_on` lost its `hsh` hypothesis and `etcdTxnSpecOnW` its shape conjunct, which moves the token alignment) `txnUpdAtOn`'s arms at the cluster: read-only linearizable (`□ AU` over the cluster's KV state), or the write arm (plain or leased at the revocable mode, `txnNoZeroEnd`, `txnNestOk`) and `writeAuD Γ.kv (principalOf cfg)`. (N5 item 1, 2026-11-28: the shape premise `kvShapeAll (irrTxn tw)` dropped, as `client_txn_on` since N1b-1; `notes/axiom-review/n5-item1.md`)
 dev Txn_CommitOn_dist.wp_proof <<<  ||| ∗ ⌜ txnSizeOk ( txnWireOf b.model ) ∧ txnModelDepth ( txnWireOf b.model ) ≤ EtcdPb.pbRecursionLimit ⌝ >>> (N1b-1, 2026-11-28: `client_txn_on` lost its `hsh` hypothesis and `etcdTxnSpecOnW` its shape conjunct, which moves the token alignment) the theorem's `hsz` and `hdp` (2026-12-05) as the pre's `⌜txnSizeOk … ∧ txnModelDepth …⌝`
 
-pair Client_LeaseLeases_dist.wp_proof Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/ClientLeaseLeasesDist.lean Client_LeaseLeases_dist.spec Spec/go_etcd_io/etcd/client/v3/lessor__Leases.lean lessor.Leases.spec
-dev Client_LeaseLeases_dist.wp_proof <<<  ||| [ π : NetProtoGS ] >>> the net extension's protocol ghost state (the address facts `etcdAddrAt`/`servedBy` are over it)
-dev Client_LeaseLeases_dist.wp_proof <<< l conn ||| cl lp >>> binders: the client `cl` and its `Lease` field's `*lessor` `lp` (`leaseClientAt`) in place of the lessor `l` and its connection `conn`
-dev Client_LeaseLeases_dist.wp_proof <<< addr ||| ep >>> binders: the one endpoint `ep` of member `mid` in place of the registered addresses `addr`
-dev Client_LeaseLeases_dist.wp_proof <<< List |||  >>> binders: one endpoint (`ep : GoString`), not a list
-dev Client_LeaseLeases_dist.wp_proof <<< Spec ||| V >>> binders: the client's environment `V` (`isNewClient`) in place of the service spec `Spec` (no registration)
-dev Client_LeaseLeases_dist.wp_proof <<< GrpcSpecMd ( GF := GF ) pbLeaseLeasesRequest pbLeaseLeasesResponse ) ( Q : LeaseLeasesRespM → IProp ||| WEnv >>> binders: `V`'s type; no `Spec`, no `Q` (the post is `etcdLeaseLeasesSpecAnyW`'s)
-dev Client_LeaseLeases_dist.wp_proof <<< ctx ||| Γ : DistView ) ( mid : w64 ) ( ci >>> binders: the view `Γ` and member `mid` (`leaseClientAt`); the context renamed `ci`
-dev Client_LeaseLeases_dist.wp_proof <<< ) ( om : GrpcMd |||  >>> `metadata.outMD ctx om` follows from the kept `ctxOk` (its `outgoingCtxOkC` is `∃ md, outMD ctx md`), and `om` served only `attemptPre`, gone with the registration. On the lease paths, metadata (`hasleader`, `token`/`authorization`, `client-api-version`) only produces errors (the error arm claims nothing); reviewed SOUND in notes/axiom-review/f7-distdiff-review.md, Go test in notes/axiom-review/f7-distdiff-gotest/
-dev Client_LeaseLeases_dist.wp_proof <<< ( lessorRemoteAtC l conn addr ∗ isGrpcRpcsMd addr go!"/etcdserverpb.Lease/LeaseLeases" Spec ∗ metadata.outMD ctx om ∗ □ ▷ attemptPre conn om Spec ( ) Q ||| leaseClientAt cl lp ep V Γ mid >>> the registration (`isGrpcRpcsMd` of etcd's service spec at `addr`, `attemptPre`) replaced by the address facts of the view (`leaseClientAt`, re-indexed by the view); `metadata.outMD` dropped with it (see the `om` line)
-dev Client_LeaseLeases_dist.wp_proof <<< ctx ||| ci >>> the context's name (renamed)
-dev Client_LeaseLeases_dist.wp_proof <<< ) |||  >>> layout: a parenthesis of the in-process grouping
-dev Client_LeaseLeases_dist.wp_proof <<< l ||| lp >>> the receiver: the `*lessor` `lp`
-dev Client_LeaseLeases_dist.wp_proof <<< m ||| ids >>> the reply's model: its listed ids `ids` (the post's only use of `m`)
-dev Client_LeaseLeases_dist.wp_proof <<< LeaseLeasesRespM ) ( h : Loc ||| List w64 >>> binders: `ids`' type; no header `h` (dropped, below)
-dev Client_LeaseLeases_dist.wp_proof <<< structFieldRef go_etcd_io.etcd.client.v3.LeaseLeasesResponse go!"ResponseHeader" resp ↦□ h ∗ hdrFull h m.hdr ∗ |||  >>> the reply's `ResponseHeader` and `hdrFull` dropped from the post (the service spec's `etcdReached` not claimed; a weaker post)
-dev Client_LeaseLeases_dist.wp_proof <<< m.ids.map ||| ids.map >>> the reply's ids (as above)
-dev Client_LeaseLeases_dist.wp_proof <<< Q m ||| ⌜ ids.Nodup ⌝ >>> `Q` at `etcdLeaseLeasesSpecAnyW`'s reply: no id twice (view-free, any lease mode)
-dev Client_LeaseLeases_dist.wp_proof <<< ( |||  >>> layout: a parenthesis of the in-process grouping
-dev Client_LeaseLeases_dist.wp_proof <<< clientErr err ∧ |||  >>> the error arm without `clientErr`/`statusErrOk` (nothing claimed of a remote call's error; a weaker post)
-dev Client_LeaseLeases_dist.wp_proof <<< ∗ go_etcd_io.etcd.cache.v3.statusErrOk err ) |||  >>> the error arm without `clientErr`/`statusErrOk` (nothing claimed of a remote call's error; a weaker post); its closing parenthesis
 
-pair Client_LeaseTimeToLive_dist.wp_proof Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/ClientLeaseTTLDist.lean Client_LeaseTimeToLive_dist.spec Spec/go_etcd_io/etcd/client/v3/lessor__TimeToLive.lean lessor.TimeToLive.spec
-dev Client_LeaseTimeToLive_dist.wp_proof <<<  ||| [ π : NetProtoGS ] >>> the net extension's protocol ghost state (the address facts `etcdAddrAt`/`servedBy` are over it)
-dev Client_LeaseTimeToLive_dist.wp_proof <<< l conn ||| cl lp >>> binders: the client `cl` and its `Lease` field's `*lessor` `lp` (`leaseClientAt`) in place of the lessor `l` and its connection `conn`
-dev Client_LeaseTimeToLive_dist.wp_proof <<< addr ||| ep >>> binders: the one endpoint `ep` of member `mid` in place of the registered addresses `addr`
-dev Client_LeaseTimeToLive_dist.wp_proof <<< List |||  >>> binders: one endpoint (`ep : GoString`), not a list
-dev Client_LeaseTimeToLive_dist.wp_proof <<< Spec ||| V >>> binders: the client's environment `V` (`isNewClient`) in place of the service spec `Spec` (no registration)
-dev Client_LeaseTimeToLive_dist.wp_proof <<< GrpcSpecMd ( GF := GF ) pbLeaseTimeToLiveRequest pbLeaseTimeToLiveResponse ) ( Q : LeaseTTLRespM → IProp ||| WEnv >>> binders: `V`'s type; no `Spec`, no `Q` (the post is `etcdLeaseTTLSpecW`'s)
-dev Client_LeaseTimeToLive_dist.wp_proof <<< ctx ||| Γ : DistView ) ( mid : w64 ) ( ci >>> binders: the view `Γ` and member `mid` (`leaseClientAt`); the context renamed `ci`
-dev Client_LeaseTimeToLive_dist.wp_proof <<< ) ( om : GrpcMd |||  >>> `metadata.outMD ctx om` follows from the kept `ctxOk` (its `outgoingCtxOkC` is `∃ md, outMD ctx md`), and `om` served only `attemptPre`, gone with the registration. On the lease paths, metadata (`hasleader`, `token`/`authorization`, `client-api-version`) only produces errors (the error arm claims nothing); reviewed SOUND in notes/axiom-review/f7-distdiff-review.md, Go test in notes/axiom-review/f7-distdiff-gotest/
-dev Client_LeaseTimeToLive_dist.wp_proof <<< ) ( sl : GoSlice ) ( gs : List ( Bool → Bool ) |||  >>> binders: no options (the call without options, `slice.nil`, per the docstring)
-dev Client_LeaseTimeToLive_dist.wp_proof <<< ( lessorRemoteAtC l conn addr ∗ isGrpcRpcsMd addr go!"/etcdserverpb.Lease/LeaseTimeToLive" Spec ∗ metadata.outMD ctx om ∗ □ ▷ attemptPre conn om Spec ( id , leaseKeysFold gs false ) Q ∗ leaseOptsAt sl gs ||| leaseClientAt cl lp ep V Γ mid >>> the registration (`isGrpcRpcsMd` of etcd's service spec at `addr`, `attemptPre`) replaced by the address facts of the view (`leaseClientAt`, re-indexed by the view); `leaseOptsAt` gone with the options (`slice.nil`); `metadata.outMD` dropped with the registration (see the `om` line)
-dev Client_LeaseTimeToLive_dist.wp_proof <<< ctx ||| ci >>> the context's name (renamed)
-dev Client_LeaseTimeToLive_dist.wp_proof <<< ) |||  >>> layout: a parenthesis of the in-process grouping
-dev Client_LeaseTimeToLive_dist.wp_proof <<< l ||| lp >>> the receiver: the `*lessor` `lp`
-dev Client_LeaseTimeToLive_dist.wp_proof <<< #sl ||| #slice.nil >>> the call without options (the docstring)
-dev Client_LeaseTimeToLive_dist.wp_proof <<< ∃ ( m : LeaseTTLRespM ) ( h : Loc ) ( ks : GoSlice ) , structFieldRef go_etcd_io.etcd.client.v3.LeaseTimeToLiveResponse go!"ResponseHeader" resp ↦□ h ∗ hdrFull h m.hdr ∗ |||  >>> the reply's header, `TTL`, `GrantedTTL` and `Keys` not claimed (`etcdLeaseTTLSpecW` says nothing of them; a weaker post)
-dev Client_LeaseTimeToLive_dist.wp_proof <<< m.id ∗ structFieldRef go_etcd_io.etcd.client.v3.LeaseTimeToLiveResponse go!"TTL" resp ↦□ m.ttl ∗ structFieldRef go_etcd_io.etcd.client.v3.LeaseTimeToLiveResponse go!"GrantedTTL" resp ↦□ m.grantedTtl ∗ structFieldRef go_etcd_io.etcd.client.v3.LeaseTimeToLiveResponse go!"Keys" resp ↦□ ks ∗ Q m ||| id >>> `Q` at `etcdLeaseTTLSpecW`'s reply: the echoed `ID` is the request's `id` (`m.id = req.1`); the other fields not claimed (a weaker post)
-dev Client_LeaseTimeToLive_dist.wp_proof <<< ( |||  >>> layout: a parenthesis of the in-process grouping
-dev Client_LeaseTimeToLive_dist.wp_proof <<< clientErr err ∧ |||  >>> the error arm without `clientErr`/`statusErrOk` (nothing claimed of a remote call's error; a weaker post)
-dev Client_LeaseTimeToLive_dist.wp_proof <<< ∗ go_etcd_io.etcd.cache.v3.statusErrOk err ) |||  >>> the error arm without `clientErr`/`statusErrOk` (nothing claimed of a remote call's error; a weaker post); its closing parenthesis
 
-pair Lease_GrantLive_dist.wp_proof Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/LeaseGrantLiveDist.lean Lease_GrantLive_dist.spec Spec/go_etcd_io/etcd/client/v3/lessor__Grant.lean lessor.Grant.spec
-dev Lease_GrantLive_dist.wp_proof <<<  ||| [ π : NetProtoGS ] >>> the net extension's protocol ghost state (the address facts `etcdAddrAt`/`servedBy` are over it)
-dev Lease_GrantLive_dist.wp_proof <<< l conn ||| cl lp >>> binders: the client `cl` and its `Lease` field's `*lessor` `lp` (`leaseClientAt`) in place of the lessor `l` and its connection `conn`
-dev Lease_GrantLive_dist.wp_proof <<< addr ||| ep >>> binders: the one endpoint `ep` of member `mid` in place of the registered addresses `addr`
-dev Lease_GrantLive_dist.wp_proof <<< List |||  >>> binders: one endpoint (`ep : GoString`), not a list
-dev Lease_GrantLive_dist.wp_proof <<< Spec ||| V >>> binders: the client's environment `V` (`isNewClient`) in place of the service spec `Spec` (no registration)
-dev Lease_GrantLive_dist.wp_proof <<< GrpcSpecMd ( GF := ||| WEnv >>> binders: `V`'s type in place of `Spec`'s
-dev Lease_GrantLive_dist.wp_proof <<< pbLeaseGrantRequest pbLeaseGrantResponse ||| ( Γ : DistView >>> binders: the cluster's view `Γ`
-dev Lease_GrantLive_dist.wp_proof <<< Q ||| mid >>> binders: the member `mid` in place of the caller's `Q` (the post is the service spec's at `Γ.ls mid`)
-dev Lease_GrantLive_dist.wp_proof <<< LeaseGrantRespM → IProp GF ||| w64 >>> binders: `mid`'s type
-dev Lease_GrantLive_dist.wp_proof <<< ) ( om : GrpcMd |||  >>> `metadata.outMD ctx om` follows from the kept `ctxOk` (its `outgoingCtxOkC` is `∃ md, outMD ctx md`), and `om` served only `attemptPre`, gone with the registration. On the lease paths, metadata (`hasleader`, `token`/`authorization`, `client-api-version`) only produces errors (the error arm claims nothing); reviewed SOUND in notes/axiom-review/f7-distdiff-review.md, Go test in notes/axiom-review/f7-distdiff-gotest/
-dev Lease_GrantLive_dist.wp_proof <<<  ||| Γ.kv.lm = .revocable → ( ∀ a b : w64 , Γ.ls a = Γ.ls b → a = b ) → >>> revocable lease mode (`Γ.kv.lm = .revocable`, the `Live` service spec's) and (F2 axiom review) the members' lessor names distinct (`Γ.ls`, P-L1); a weaker axiom: one more premise
-dev Lease_GrantLive_dist.wp_proof <<< ( lessorRemoteAtC l conn addr ∗ isGrpcRpcsMd addr go!"/etcdserverpb.Lease/LeaseGrant" Spec ∗ metadata.outMD ctx om ∗ □ ▷ attemptPre conn om Spec ( ttl , W64 0 ) Q ||| leaseClientAt cl lp ep V Γ mid >>> the registration (`isGrpcRpcsMd` of etcd's service spec at `addr`, `attemptPre`) replaced by the address facts of the view (`leaseClientAt`: one endpoint served by member `mid`); `metadata.outMD` dropped with it (see the `om` line)
-dev Lease_GrantLive_dist.wp_proof <<< ) |||  >>> layout: a parenthesis of the in-process grouping
-dev Lease_GrantLive_dist.wp_proof <<< l ||| lp >>> the receiver: the `*lessor` `lp`
-dev Lease_GrantLive_dist.wp_proof <<< ( |||  >>> layout: a parenthesis of the in-process grouping
-dev Lease_GrantLive_dist.wp_proof <<< ) ( h : Loc ) |||  >>> binders: the header's `h` (its fact dropped, below)
-dev Lease_GrantLive_dist.wp_proof <<< structFieldRef go_etcd_io.etcd.client.v3.LeaseGrantResponse go!"ResponseHeader" resp ↦□ h ∗ hdrFull h m.hdr ∗ |||  >>> the reply's `ResponseHeader` and `hdrFull` dropped from the post (the service spec's `etcdReached` not claimed; a weaker post)
-dev Lease_GrantLive_dist.wp_proof <<< Q m ||| ⌜ m.id ≠ W64 0 ⌝ ∗ ∃ ( i : Nat ) ( l : Loc ) , lease.leaseLiveFrom ( Γ.ls mid ) i m.id l ∗ lease.leaseReqIs ( Γ.ls mid ) m.id ttl >>> `Q` at `etcdLeaseGrantSpecLiveW (Γ.ls mid)`'s reply (clientv3 sends `ID = 0`, the filter's request): a non-zero id live at the member's lessor, its requested TTL; `etcdReached` not claimed (a weaker post)
-dev Lease_GrantLive_dist.wp_proof <<< clientErr err ∧ |||  >>> the error arm without `clientErr`/`statusErrOk` (nothing claimed of a remote call's error; a weaker post)
-dev Lease_GrantLive_dist.wp_proof <<< ∗ go_etcd_io.etcd.cache.v3.statusErrOk err ) |||  >>> the error arm without `clientErr`/`statusErrOk` (nothing claimed of a remote call's error; a weaker post); its closing parenthesis
 
 # (2026-11-27, notes/axiom-review/onpairs-deleteon.md) paired with its in-process AUTH-ON contract, the proved
 # theorem `client.client_lease_grant_on` (`ResultsOn.lean`), not the auth-off spec (onrevlb-weakening.md's blind spot).
@@ -500,80 +439,8 @@ dev Lease_GrantOn_dist.wp_proof <<< auth.mdTokenOf md ||| Γ.au mid ) ( principa
 dev Lease_GrantOn_dist.wp_proof <<< clientErr err ∧ |||  >>> the error arm without `clientErr` (a weaker post)
 dev Lease_GrantOn_dist.wp_proof <<< ∗ go_etcd_io.etcd.cache.v3.statusErrOk err ) |||  >>> the error arm without `statusErrOk` (nothing claimed of a remote call's error; a weaker post)
 
-pair Lease_Grant_dist.wp_proof Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/LeaseGrantDist.lean Lease_Grant_dist.spec Spec/go_etcd_io/etcd/client/v3/lessor__Grant.lean lessor.Grant.spec
-dev Lease_Grant_dist.wp_proof <<<  ||| [ π : NetProtoGS ] >>> the net extension's protocol ghost state (the address facts `etcdAddrAt`/`servedBy` are over it)
-dev Lease_Grant_dist.wp_proof <<< l conn ||| cl lp >>> binders: the client `cl` and its `Lease` field's `*lessor` `lp` (`leaseClientAt`) in place of the lessor `l` and its connection `conn`
-dev Lease_Grant_dist.wp_proof <<< addr ||| ep >>> binders: the one endpoint `ep` of member `mid` in place of the registered addresses `addr`
-dev Lease_Grant_dist.wp_proof <<< List |||  >>> binders: one endpoint (`ep : GoString`), not a list
-dev Lease_Grant_dist.wp_proof <<< Spec ||| V >>> binders: the client's environment `V` (`isNewClient`) in place of the service spec `Spec` (no registration)
-dev Lease_Grant_dist.wp_proof <<< GrpcSpecMd ( GF := ||| WEnv >>> binders: `V`'s type in place of `Spec`'s
-dev Lease_Grant_dist.wp_proof <<< pbLeaseGrantRequest pbLeaseGrantResponse ||| ( Γ : DistView >>> binders: the cluster's view `Γ`
-dev Lease_Grant_dist.wp_proof <<< Q ||| mid >>> binders: the member `mid` in place of the caller's `Q` (the post is the service spec's at `Γ.ls mid`)
-dev Lease_Grant_dist.wp_proof <<< LeaseGrantRespM → IProp GF ||| w64 >>> binders: `mid`'s type
-dev Lease_Grant_dist.wp_proof <<< ) ( om : GrpcMd |||  >>> `metadata.outMD ctx om` follows from the kept `ctxOk` (its `outgoingCtxOkC` is `∃ md, outMD ctx md`), and `om` served only `attemptPre`, gone with the registration. On the lease paths, metadata (`hasleader`, `token`/`authorization`, `client-api-version`) only produces errors (the error arm claims nothing); reviewed SOUND in notes/axiom-review/f7-distdiff-review.md, Go test in notes/axiom-review/f7-distdiff-gotest/
-dev Lease_Grant_dist.wp_proof <<<  ||| Γ.kv.lm = .mono → ( ∀ a b : w64 , Γ.ls a = Γ.ls b → a = b ) → >>> monotone lease mode (`Γ.kv.lm = .mono`; the service spec `etcdLeaseGrantSpecW`'s) and (F2 axiom review) the members' lessor names distinct (`Γ.ls`, P-L1); a weaker axiom: one more premise
-dev Lease_Grant_dist.wp_proof <<< ( lessorRemoteAtC l conn addr ∗ isGrpcRpcsMd addr go!"/etcdserverpb.Lease/LeaseGrant" Spec ∗ metadata.outMD ctx om ∗ □ ▷ attemptPre conn om Spec ( ttl , W64 0 ) Q ||| leaseClientAt cl lp ep V Γ mid >>> the registration (`isGrpcRpcsMd` of etcd's service spec at `addr`, `attemptPre`) replaced by the address facts of the view (`leaseClientAt`: one endpoint served by member `mid`); `metadata.outMD` dropped with it (see the `om` line)
-dev Lease_Grant_dist.wp_proof <<< ) |||  >>> layout: a parenthesis of the in-process grouping
-dev Lease_Grant_dist.wp_proof <<< l ||| lp >>> the receiver: the `*lessor` `lp`
-dev Lease_Grant_dist.wp_proof <<< ( |||  >>> layout: a parenthesis of the in-process grouping
-dev Lease_Grant_dist.wp_proof <<< ) ( h : Loc ) |||  >>> binders: the header's `h` (its fact dropped, below)
-dev Lease_Grant_dist.wp_proof <<< structFieldRef go_etcd_io.etcd.client.v3.LeaseGrantResponse go!"ResponseHeader" resp ↦□ h ∗ hdrFull h m.hdr ∗ |||  >>> the reply's `ResponseHeader` and `hdrFull` dropped from the post (the service spec's `etcdReached` not claimed; a weaker post)
-dev Lease_Grant_dist.wp_proof <<< Q m ||| ⌜ m.id ≠ W64 0 ⌝ ∗ ∃ i : Nat , lease.leaseGrantedAt ( Γ.ls mid ) i m.id >>> `Q` at `etcdLeaseGrantSpecW (Γ.ls mid)`'s reply: a non-zero id granted at the member's lessor; `etcdReached` dropped (no workload reads it; a weaker post)
-dev Lease_Grant_dist.wp_proof <<< clientErr err ∧ |||  >>> the error arm without `clientErr`/`statusErrOk` (nothing claimed of a remote call's error; a weaker post)
-dev Lease_Grant_dist.wp_proof <<< ∗ go_etcd_io.etcd.cache.v3.statusErrOk err ) |||  >>> the error arm without `clientErr`/`statusErrOk` (nothing claimed of a remote call's error; a weaker post); its closing parenthesis
 
-pair Lease_LeasesGranted_dist.wp_proof Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/LeaseLeasesGrantedDist.lean Lease_LeasesGranted_dist.spec Spec/go_etcd_io/etcd/client/v3/lessor__Leases.lean lessor.Leases.spec
-dev Lease_LeasesGranted_dist.wp_proof <<<  ||| [ π : NetProtoGS ] >>> the net extension's protocol ghost state (the address facts `etcdAddrAt`/`servedBy` are over it)
-dev Lease_LeasesGranted_dist.wp_proof <<< l conn ||| cl lp >>> binders: the client `cl` and its `Lease` field's `*lessor` `lp` (`leaseClientAt`) in place of the lessor `l` and its connection `conn`
-dev Lease_LeasesGranted_dist.wp_proof <<< addr ||| ep >>> binders: the one endpoint `ep` of member `mid` in place of the registered addresses `addr`
-dev Lease_LeasesGranted_dist.wp_proof <<< List |||  >>> binders: one endpoint (`ep : GoString`), not a list
-dev Lease_LeasesGranted_dist.wp_proof <<< Spec ||| V >>> binders: the client's environment `V` (`isNewClient`) in place of the service spec `Spec` (no registration)
-dev Lease_LeasesGranted_dist.wp_proof <<< GrpcSpecMd ( GF := ||| WEnv >>> binders: `V`'s type in place of `Spec`'s
-dev Lease_LeasesGranted_dist.wp_proof <<< pbLeaseLeasesRequest pbLeaseLeasesResponse ||| ( Γ : DistView >>> binders: the cluster's view `Γ`
-dev Lease_LeasesGranted_dist.wp_proof <<< Q ||| mid >>> binders: the member `mid` in place of the caller's `Q` (the post is the service spec's at `Γ.ls mid`)
-dev Lease_LeasesGranted_dist.wp_proof <<< LeaseLeasesRespM → IProp GF ||| w64 >>> binders: `mid`'s type
-dev Lease_LeasesGranted_dist.wp_proof <<< ) ( om : GrpcMd |||  >>> `metadata.outMD ctx om` follows from the kept `ctxOk` (its `outgoingCtxOkC` is `∃ md, outMD ctx md`), and `om` served only `attemptPre`, gone with the registration. On the lease paths, metadata (`hasleader`, `token`/`authorization`, `client-api-version`) only produces errors (the error arm claims nothing); reviewed SOUND in notes/axiom-review/f7-distdiff-review.md, Go test in notes/axiom-review/f7-distdiff-gotest/
-dev Lease_LeasesGranted_dist.wp_proof <<<  ||| ( G : List w64 ) >>> binders: the caller's grants `G` (`etcdLeaseLeasesSpecW`'s `∃ G`)
-dev Lease_LeasesGranted_dist.wp_proof <<<  ||| Γ.kv.lm = .mono → ( ∀ a b : w64 , Γ.ls a = Γ.ls b → a = b ) → >>> monotone lease mode and (F2 axiom review) the members' lessor names distinct (`Γ.ls`, P-L1); a weaker axiom: one more premise
-dev Lease_LeasesGranted_dist.wp_proof <<< ( lessorRemoteAtC l conn addr ∗ isGrpcRpcsMd addr go!"/etcdserverpb.Lease/LeaseLeases" Spec ∗ metadata.outMD ctx om ∗ □ ▷ attemptPre conn om Spec ( ) Q ||| leaseClientAt cl lp ep V Γ mid >>> the registration (`isGrpcRpcsMd` of etcd's service spec at `addr`, `attemptPre`) replaced by the address facts of the view (`leaseClientAt`); `metadata.outMD` dropped with it (see the `om` line)
-dev Lease_LeasesGranted_dist.wp_proof <<<  ||| ∗ [ ∗ list ] id ∈ G , ∃ i : Nat , lease.leaseGrantedAt ( Γ.ls mid >>> `etcdLeaseLeasesSpecW (Γ.ls mid)`'s premise: the grants of `G` at the member's lessor
-dev Lease_LeasesGranted_dist.wp_proof <<<  ||| i id >>> the rest of that premise
-dev Lease_LeasesGranted_dist.wp_proof <<< l ||| lp >>> the receiver: the `*lessor` `lp`
-dev Lease_LeasesGranted_dist.wp_proof <<< m ||| ids >>> the reply's model: its listed ids `ids` (the post's only use of `m`)
-dev Lease_LeasesGranted_dist.wp_proof <<< LeaseLeasesRespM ) ( h : Loc ||| List w64 >>> binders: `ids`' type; no header `h` (dropped, below)
-dev Lease_LeasesGranted_dist.wp_proof <<< structFieldRef go_etcd_io.etcd.client.v3.LeaseLeasesResponse go!"ResponseHeader" resp ↦□ h ∗ hdrFull h m.hdr ∗ |||  >>> the reply's `ResponseHeader` and `hdrFull` dropped from the post (the service spec's `etcdReached` not claimed; a weaker post)
-dev Lease_LeasesGranted_dist.wp_proof <<< m.ids.map ||| ids.map >>> the reply's ids (as above)
-dev Lease_LeasesGranted_dist.wp_proof <<< Q m ||| ⌜ ids.Nodup ∧ ∀ id ∈ G , id ∈ ids ⌝ >>> `Q` at `etcdLeaseLeasesSpecW`'s reply: no id twice, every grant of `G` listed
-dev Lease_LeasesGranted_dist.wp_proof <<< ( |||  >>> layout: a parenthesis of the in-process grouping
-dev Lease_LeasesGranted_dist.wp_proof <<< clientErr err ∧ |||  >>> the error arm without `clientErr`/`statusErrOk` (nothing claimed of a remote call's error; a weaker post)
-dev Lease_LeasesGranted_dist.wp_proof <<< ∗ go_etcd_io.etcd.cache.v3.statusErrOk err ) |||  >>> the error arm without `clientErr`/`statusErrOk` (nothing claimed of a remote call's error; a weaker post); its closing parenthesis
 
-pair Lease_LeasesLive_dist.wp_proof Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/LeaseLeasesLiveDist.lean Lease_LeasesLive_dist.spec Spec/go_etcd_io/etcd/client/v3/lessor__Leases.lean lessor.Leases.spec
-dev Lease_LeasesLive_dist.wp_proof <<<  ||| [ π : NetProtoGS ] >>> the net extension's protocol ghost state (the address facts `etcdAddrAt`/`servedBy` are over it)
-dev Lease_LeasesLive_dist.wp_proof <<< l conn ||| cl lp >>> binders: the client `cl` and its `Lease` field's `*lessor` `lp` (`leaseClientAt`) in place of the lessor `l` and its connection `conn`
-dev Lease_LeasesLive_dist.wp_proof <<< addr ||| ep >>> binders: the one endpoint `ep` of member `mid` in place of the registered addresses `addr`
-dev Lease_LeasesLive_dist.wp_proof <<< List |||  >>> binders: one endpoint (`ep : GoString`), not a list
-dev Lease_LeasesLive_dist.wp_proof <<< Spec ||| V >>> binders: the client's environment `V` (`isNewClient`) in place of the service spec `Spec` (no registration)
-dev Lease_LeasesLive_dist.wp_proof <<< GrpcSpecMd ( GF := ||| WEnv >>> binders: `V`'s type in place of `Spec`'s
-dev Lease_LeasesLive_dist.wp_proof <<< pbLeaseLeasesRequest pbLeaseLeasesResponse ||| ( Γ : DistView >>> binders: the cluster's view `Γ`
-dev Lease_LeasesLive_dist.wp_proof <<< Q ||| mid >>> binders: the member `mid` in place of the caller's `Q` (the post is the service spec's at `Γ.ls mid`)
-dev Lease_LeasesLive_dist.wp_proof <<< LeaseLeasesRespM → IProp GF ||| w64 >>> binders: `mid`'s type
-dev Lease_LeasesLive_dist.wp_proof <<< ) ( om : GrpcMd |||  >>> `metadata.outMD ctx om` follows from the kept `ctxOk` (its `outgoingCtxOkC` is `∃ md, outMD ctx md`), and `om` served only `attemptPre`, gone with the registration. On the lease paths, metadata (`hasleader`, `token`/`authorization`, `client-api-version`) only produces errors (the error arm claims nothing); reviewed SOUND in notes/axiom-review/f7-distdiff-review.md, Go test in notes/axiom-review/f7-distdiff-gotest/
-dev Lease_LeasesLive_dist.wp_proof <<<  ||| ( n : Nat ) >>> binders: the caller's lower bound `n` of the lessor history (`etcdLeaseLeasesSpecLiveW`'s `∃ m`)
-dev Lease_LeasesLive_dist.wp_proof <<<  ||| Γ.kv.lm = .revocable → ( ∀ a b : w64 , Γ.ls a = Γ.ls b → a = b ) → >>> revocable lease mode (`Γ.kv.lm = .revocable`, the `Live` service spec's) and (F2 axiom review) the members' lessor names distinct (`Γ.ls`, P-L1); a weaker axiom: one more premise
-dev Lease_LeasesLive_dist.wp_proof <<< ( lessorRemoteAtC l conn addr ∗ isGrpcRpcsMd addr go!"/etcdserverpb.Lease/LeaseLeases" Spec ∗ metadata.outMD ctx om ∗ □ ▷ attemptPre conn om Spec ( ) Q ||| leaseClientAt cl lp ep V Γ mid >>> the registration (`isGrpcRpcsMd` of etcd's service spec at `addr`, `attemptPre`) replaced by the address facts of the view (`leaseClientAt`); `metadata.outMD` dropped with it (see the `om` line)
-dev Lease_LeasesLive_dist.wp_proof <<<  ||| ∗ lease.lessorLb ( Γ.ls mid >>> `etcdLeaseLeasesSpecLiveW (Γ.ls mid)`'s premise: the lessor's lower bound
-dev Lease_LeasesLive_dist.wp_proof <<<  ||| n >>> the rest of that premise
-dev Lease_LeasesLive_dist.wp_proof <<< l ||| lp >>> the receiver: the `*lessor` `lp`
-dev Lease_LeasesLive_dist.wp_proof <<< m ||| ids >>> the reply's model: its listed ids `ids` (the post's only use of `m`)
-dev Lease_LeasesLive_dist.wp_proof <<< LeaseLeasesRespM ) ( h : Loc ||| List w64 >>> binders: `ids`' type; no header `h` (dropped, below)
-dev Lease_LeasesLive_dist.wp_proof <<<  ||| ( j : Nat ) >>> binders: the snapshot's index `j` (`etcdLeaseLeasesSpecLiveW`'s)
-dev Lease_LeasesLive_dist.wp_proof <<< structFieldRef go_etcd_io.etcd.client.v3.LeaseLeasesResponse go!"ResponseHeader" resp ↦□ h ∗ hdrFull h m.hdr ∗ |||  >>> the reply's `ResponseHeader` and `hdrFull` dropped from the post (the service spec's `etcdReached` not claimed; a weaker post)
-dev Lease_LeasesLive_dist.wp_proof <<< m.ids.map ||| ids.map >>> the reply's ids (as above)
-dev Lease_LeasesLive_dist.wp_proof <<< Q m ||| ⌜ n ≤ j ⌝ ∗ lease.leaseIdsAt ( Γ.ls mid ) j ids >>> `Q` at `etcdLeaseLeasesSpecLiveW`'s reply: the ids of the lessor's snapshot at `j ≥ n`
-dev Lease_LeasesLive_dist.wp_proof <<< ( |||  >>> layout: a parenthesis of the in-process grouping
-dev Lease_LeasesLive_dist.wp_proof <<< clientErr err ∧ |||  >>> the error arm without `clientErr`/`statusErrOk` (nothing claimed of a remote call's error; a weaker post)
-dev Lease_LeasesLive_dist.wp_proof <<< ∗ go_etcd_io.etcd.cache.v3.statusErrOk err ) |||  >>> the error arm without `clientErr`/`statusErrOk` (nothing claimed of a remote call's error; a weaker post); its closing parenthesis
 
 pair Lease_LeasesOn_dist.wp_proof Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/LeaseLeasesOnDist.lean Lease_LeasesOn_dist.spec Spec/go_etcd_io/etcd/client/v3/lessor__Leases.lean lessor.Leases.spec
 dev Lease_LeasesOn_dist.wp_proof <<<  ||| [ π : NetProtoGS ] >>> the net extension's protocol ghost state (the address facts `etcdAddrAt`/`servedBy` are over it)

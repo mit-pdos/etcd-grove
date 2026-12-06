@@ -128,7 +128,9 @@ abbrev bootstrapBackend.spec : Prop :=
     (rp : Option (BootRestartArgs GF)) (N : Nat)
     -- (keepfix (c)) the server's cluster: the consistent index's triple predicate `srvCITriple0 cl` and
     -- the batch lock's resource `metaTMR cl` (until then any pair predicate `CP`)
-    (cl : Cluster),
+    (cl : Cluster)
+    -- (d6 §13.10) the caller's link and row, which the post's protocol invariant and boot backend carry
+    (Lk : TLink GF) (Ir : backend.BNames → IProp GF),
   cfg.DataDir'.length < 2 ^ 60 →
   bootCfgOk cfg → N + 7 + bootWB ≤ backend.wbInit → storage.dbOpensOk →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
@@ -137,7 +139,7 @@ abbrev bootstrapBackend.spec : Prop :=
       ⌜EtcdVerifyOff (GF := GF)⌝ ∗
       -- (keepfix (c)) a committed entry's term is not 0: what the hooks need to keep `metaTMR`
       srvTermPos cl ∗
-      match haveWAL, rp with
+      (match haveWAL, rp with
       | false, none => iprop(backend.fileFree (config.backendPathOf cfg.DataDir'))
       | true, some ⟨a, id, cid, σ, Hs, qp, D, m0, Ds, ms, R'⟩ => iprop(
         ⌜a.dir = cfg.DedicatedWALDir' ∧ a.dir ≠ [] ∧ WalFs.InArea a.r a.dir go!"wal" ∧ cleanAbsPath a.r ∧
@@ -149,7 +151,8 @@ abbrev bootstrapBackend.spec : Prop :=
         (⌜uint.Z m0.1 < uint.Z σ.base.index'⌝ -∗
           snapHeld (snap.snapDBPath (config.snapDirOf cfg.DataDir') σ.base.index') Ds R') ∗
         □ (⌜uint.Z m0.1 < uint.Z σ.base.index'⌝ -∗ ⌜ms.1 = W64 0⌝ ∨ □ srvCIPair cl ms.1 ms.2))
-      | _, _ => iprop(False) }}
+      | _, _ => iprop(False)) ∗
+      Lk.B ∗ (∀ γB : backend.BNames, Ir γB) }}
     (App (App (Val (@! bootstrapBackend)) (Val #cfg)) (Val #haveWAL))
   {{ (bkl : Loc) (err : GoInterface), RET (PairV #bkl #err);
       match haveWAL, rp with
@@ -157,7 +160,8 @@ abbrev bootstrapBackend.spec : Prop :=
         ⌜err = GoInterface.nil⌝ ∗
         ∃ (bk : bootstrappedBackend) (γA : ApplyNames) (cil : Loc) (d : mvcc.KBReal) (D : backend.Data),
           bkl ↦ bk ∗ ⌜bk.snapshot' = null ∧ bootBackendData γA d D⌝ ∗
-          bootBackendRows cfg bk γA cil d cl ∗ bootBackendNew cl N γA d D ∗ backend.wbTok d.γB)
+          bootBackendRows cfg bk γA cil d cl (Lk := Lk) ∗ bootBackendNew cl N γA d D (Ir := Ir) ∗
+          backend.wbTok d.γB)
       | true, some ⟨a, id, cid, σ, Hs, qp, D, m0, Ds, ms, R'⟩ => iprop(
         ⌜err ≠ GoInterface.nil⌝ ∨
         (⌜err = GoInterface.nil⌝ ∗ walAreaHeld a qp ∗ walFilesR a id cid σ Hs ∗
@@ -165,7 +169,8 @@ abbrev bootstrapBackend.spec : Prop :=
             bkl ↦ bk ∗ ⌜(bk.beExist' = false → D = ∅) ∧ bootBackendDataR γA Dn⌝ ∗
             (∃ co : Option CSC, ownSnapCC bk.snapshot' (DFrac.own 1)
               ⟨none, some ⟨co, some σ.base.index', some σ.base.term', []⟩, []⟩) ∗
-            bootBackendRowsR cfg bk γA cil d cl ∗ bootBackendNew cl N γA d Dn ∗ backend.wbTok d.γB ∗
+            bootBackendRowsR cfg bk γA cil d cl (Lk := Lk) ∗ bootBackendNew cl N γA d Dn (Ir := Ir) ∗
+            backend.wbTok d.γB ∗
             ((⌜uint.Z σ.base.index' ≤ uint.Z m0.1 ∧ Dn = D ∧ γA.m0 = m0⌝ ∗
                 (⌜uint.Z m0.1 < uint.Z σ.base.index'⌝ -∗
                   snapHeld (snap.snapDBPath (config.snapDirOf cfg.DataDir') σ.base.index') Ds R')) ∨
@@ -178,21 +183,24 @@ abbrev bootstrapBackend.spec : Prop :=
 start uses. -/
 theorem bootstrapBackend.spec_fresh (h : bootstrapBackend.spec (GF := GF) (hG := hG)) :
     ∀ [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
-      (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (N : Nat) (cl : Cluster),
+      (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (N : Nat) (cl : Cluster)
+      (Lk : TLink GF) (Ir : backend.BNames → IProp GF),
     cfg.DataDir'.length < 2 ^ 60 →
     bootCfgOk cfg → N + 7 + bootWB ≤ backend.wbInit → storage.dbOpensOk →
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         zapLoggerOk cfg.Logger' ∗
         (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
-        ⌜EtcdVerifyOff (GF := GF)⌝ ∗ srvTermPos cl ∗ backend.fileFree (config.backendPathOf cfg.DataDir') }}
+        ⌜EtcdVerifyOff (GF := GF)⌝ ∗ srvTermPos cl ∗ backend.fileFree (config.backendPathOf cfg.DataDir') ∗
+        Lk.B ∗ (∀ γB : backend.BNames, Ir γB) }}
       (App (App (Val (@! bootstrapBackend)) (Val #cfg)) (Val #false))
     {{ (bkl : Loc) (err : GoInterface), RET (PairV #bkl #err);
         ⌜err = GoInterface.nil⌝ ∗
         ∃ (bk : bootstrappedBackend) (γA : ApplyNames) (cil : Loc) (d : mvcc.KBReal) (D : backend.Data),
           bkl ↦ bk ∗ ⌜bk.snapshot' = null ∧ bootBackendData γA d D⌝ ∗
-          bootBackendRows cfg bk γA cil d cl ∗ bootBackendNew cl N γA d D ∗ backend.wbTok d.γB }} := by
-  intro _ _ cfg N cl h1 h2 h3 h4
-  exact h cfg false none N cl h1 h2 h3 h4
+          bootBackendRows cfg bk γA cil d cl (Lk := Lk) ∗ bootBackendNew cl N γA d D (Ir := Ir) ∗
+          backend.wbTok d.γB }} := by
+  intro _ _ cfg N cl Lk Ir h1 h2 h3 h4
+  exact h cfg false none N cl Lk Ir h1 h2 h3 h4
 
 end spec
 

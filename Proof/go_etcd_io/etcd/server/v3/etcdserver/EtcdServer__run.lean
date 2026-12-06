@@ -262,14 +262,6 @@ theorem run_job_body (hAA : EtcdServer.applyAll.specBatch (GF := GF) (hG := hG))
     push_cast at h1
     have : (0 : Int) ≤ ce.length := by omega
     omega
-  -- (D43 M3) the view's premise: a fresh start's consistent index is at most the applied one
-  have hdv : dvOk C.ρ.raft C.γr.kv.c0 dv (ciEff B.γ st.k) (g + 1) (unapplied ai ce) := by
-    rw [hun]
-    refine ⟨hdvn, fun γn h => ⟨?_, (hdvs γn h).2⟩⟩
-    have hg1 : uint.Z (g + 1) = uint.Z g + 1 := by
-      have := hidx.1; simp only [List.length_append] at this; push_cast at this; word
-    rw [hg1]
-    omega
   have hms : ce = [] ∨ (entriesFrom (ai + 1) ce ∧ uint.Z (ai + 1) ≤ uint.Z ai + 1) := by
     by_cases hne : ce = []
     · left; exact hne
@@ -289,6 +281,19 @@ theorem run_job_body (hAA : EtcdServer.applyAll.specBatch (GF := GF) (hG := hG))
       ⌜C.γr.kv.c0 = C.c₀ ∧ C.γr.raft.ai0 = C.ai₀⌝) $$ [Hkr]
   · rw [← kvRunM_split]; iexact Hkr
   icases Hkr with ⟨Hka, %Hkc⟩
+  -- (D43 M3) the view's premise: a fresh start's consistent index is at most the applied one
+  have hdv : dvOk C.ρ.raft C.γr.kv.c0 dv (ciEff B.γ st.k) (g + 1) (unapplied ai ce) := by
+    rw [hun]
+    refine ⟨hdvn, fun γn h => ⟨?_, (hdvs γn h).2.1, (hdvs γn h).2.2.1, (hdvs γn h).2.2.2, ?_⟩⟩
+    rotate_left
+    · -- (T4) a fresh start's consistent index is `0`
+      have h1 := (hdvs γn h).1
+      have h2 : uint.Z C.ai₀ = 0 := by have := ha00; word
+      rw [Hkc.1]; word
+    have hg1 : uint.Z (g + 1) = uint.Z g + 1 := by
+      have := hidx.1; simp only [List.length_append] at this; push_cast at this; word
+    rw [hg1]
+    omega
   ihave #Hkb : iprop(kvBatchR C.γr (ciEff B.γ st.k) ai rp A ce) $$ []
   · iunfold kvBatchR
     isplitr

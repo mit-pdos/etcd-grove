@@ -103,6 +103,27 @@ theorem imageOk_of_snapObsOk (σ : api.MvccState) (hr : api.MvccReachable σ) (h
   exact ⟨rc.resumes, rc, ents, hkey, hfin, hsch, hrec, hpos, hcut, hrc, rfl,
     restoreCur_cut' R hne hb rc hrec ents (hrc ▸ hcut), hb, hwf, R, rfl, hne⟩
 
+/-- **The image from the observation at a certified log of the store's shape** (2026-12-05,
+`mvccImage_commit.law`): `imageOk_of_snapObsOk` with the log's shape and well-formedness in place of
+a reachable state's (the shape is the writer's, `writerRes`'s `LogShape`). -/
+theorem imageOk_of_snapObsOkS (L : Log) (c : Int) (hsh : LogShape L) (hwf : LogWf' L) (hb : LogB L)
+    (P : backend.BParams) (hhb : P.HB keyName = false) (D : backend.Data)
+    (h : snapObsOk L c (backend.sData P D) (backend.fkVals D)) :
+    ∃ u : Bool, snap.imageOk D L c u := by
+  obtain ⟨rc, ents, hk, hv, hrec, hpos, hcut, hrc⟩ := h
+  obtain ⟨R, hR, hne⟩ := hsh
+  have hkey : ∀ k, backend.dget D keyName k = (bucketOfEnts ents).lookup k := by
+    intro k
+    rw [← hk k, backend.sData_lookup]
+    simp only [hhb, Bool.false_eq_true, ↓reduceIte]
+  have hfin : backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName finKeyBytes =
+      recBytes rc.fin := congrArg Prod.fst hv
+  have hsch : backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName schedKeyBytes =
+      recBytes rc.sched := congrArg Prod.snd hv
+  subst hR
+  exact ⟨rc.resumes, rc, ents, hkey, hfin, hsch, hrec, hpos, hcut, hrc, rfl,
+    restoreCur_cut' R hne hb rc hrec ents (hrc ▸ hcut), hb, hwf, R, rfl, hne⟩
+
 /-- The writer's state but its view of the log, its slot and its certificate, at the log `L`. -/
 def writerLR (s : Loc) (γ : StoreNames) (L : Log) : IProp GF :=
   iprop(∃ ntok : Nat,
@@ -110,7 +131,7 @@ def writerLR (s : Loc) (γ : StoreNames) (L : Log) : IProp GF :=
     idxWriter γ.idx L [] ∗ ghostVar γ.clog (1 : Qp).half L ∗
     (s.[store, go!"currentRev"] ↦{DFrac.own (1 : Qp).half} (W64 ((L.length : Int) - 1) : w64) :
       IProp GF) ∗
-    ⌜L ≠ []⌝ ∗ lease.lessorRdOf γ.leases ∗ wrState γ (2 ^ 63 - 3 - L.length) L)
+    ⌜L ≠ []⌝ ∗ ⌜LogShape L⌝ ∗ lease.lessorRdOf γ.leases ∗ wrState γ (2 ^ 63 - 3 - L.length) L)
 
 /-- **The writer's state, split** at its log: the view of the log, the API's slot and the
 certificate (timeless: the freezer holds them out of the later), and the rest. -/
@@ -120,17 +141,17 @@ theorem writerL_split (s : Loc) (γ : StoreNames) :
   unfold writerL writerLR
   simp only [named]
   constructor
-  · iintro ⟨%L, %n, Ht, %Hb, Hw, Hcl, Hwv, Hcur, #Hc, %Hne, Hl, HY, Hrt⟩
+  · iintro ⟨%L, %n, Ht, %Hb, Hw, Hcl, Hwv, Hcur, #Hc, %Hne, %Hsh, Hl, HY, Hrt⟩
     iexists L
     iframe Hwv HY Hc
     iexists n
     iframe
-    ipureintro; exact ⟨Hb, Hne⟩
-  · iintro ⟨%L, Hwv, HY, #Hc, %n, Ht, %Hb, Hw, Hcl, Hcur, %Hne, Hl, Hrt⟩
+    ipureintro; exact ⟨Hb, Hne, Hsh⟩
+  · iintro ⟨%L, Hwv, HY, #Hc, %n, Ht, %Hb, Hw, Hcl, Hcur, %Hne, %Hsh, Hl, Hrt⟩
     iexists L, n
     iframe
     iframe #
-    ipureintro; exact ⟨Hb, Hne⟩
+    ipureintro; exact ⟨Hb, Hne, Hsh⟩
 
 /-- **The freezer's quarter of the right to register** (the snapshot image's (d)): the real
 backend's lock resource unregistered while the freezer holds the pending registration's writer's
@@ -444,7 +465,7 @@ theorem snapObs_writerRes (s' : Loc) (γ : StoreNames) (d : KBReal) (hk : γ.kb 
       ⌜snapObsOk L c vd v⌝ := by
   iintro ⟨HW, Hwv, Hrc, Hva, Hdl, Hfk⟩
   iunfold writerRes at HW
-  icases HW with ⟨%L', -, Hwv', -, -, -, Hcres, -⟩
+  icases HW with ⟨%L', -, Hwv', -, -, -, -, Hcres, -⟩
   ihave %HL := ghostVar_agree γ.wv _ _ _ _ $$ Hwv Hwv'
   subst HL
   iunfold compactRes at Hcres
@@ -530,6 +551,54 @@ theorem snapObs (s s' : Loc) (γ : StoreNames) (d : KBReal) (hk : γ.kb = some d
           ihave %Hc := dghostVar_agree d.gx _ _ _ _ $$ Hr Ht
           cases Hc
     ipureintro; exact ⟨by simp, H⟩
+
+/-- **The batch lock's writer's resource gives the observation at its own history** (2026-12-05,
+`mvccImage_commit.law`; `snapObs_writerRes` without a freezer): the writer's history `L`, of the
+store's shape, certified, and its records' compaction revision `c` (the tracked compaction's, read
+off `compactRes`), with the lock's quarter of the readers' view, its halves of the deleted entries
+and of the compaction keys' values, give the observation at `L` and `c`, and the lower bound of the
+records' compaction revision. -/
+theorem snapObs_writerResC (s' : Loc) (γ : StoreNames) (d : KBReal) (hk : γ.kb = some d)
+    (hc : d.cm = true) (vd X : backend.VData) (v : backend.FkVals) :
+    writerRes (GF := GF) s' γ ∗ backend.viewAtD d.γB d.P vd X ∗ backend.dlsOwn d.γB X ∗
+      backend.fkdOwn d.γB v ⊢
+      ∃ (L : Log) (c : Int), ⌜snapObsOk L c vd v ∧ LogShape L⌝ ∗ idxCert γ.idx L ∗
+        monoNatLbOwn γ.rcl (crevN c) := by
+  iintro ⟨HW, Hva, Hdl, Hfk⟩
+  iunfold writerRes at HW
+  icases HW with ⟨%L, HW⟩
+  iNamed HW
+  iunfold compactRes at Hcres
+  icases Hcres with ⟨%sched, %fin, %n, %m, -, -, -, -, Hbv, Htr⟩
+  icases (cmpTrack_some γ d hk hc L m _).1 $$ Htr with ⟨Hfk', -, Hrl, %X', %jc, Hdl', -, %Hok⟩
+  ihave #Hlb := monoNatLbOwn_get γ.rcl 1 _ $$ Hrl
+  iunfold backend.fkdOwn at Hfk Hfk'
+  iunfold backend.dlsOwn at Hdl Hdl'
+  ihave %Hv := ghostVar_agree d.γB.fkd _ _ _ _ $$ Hfk Hfk'
+  ihave %HX := ghostVar_agree d.γB.dls _ _ _ _ $$ Hdl Hdl'
+  subst HX
+  ihave Hbv := (bucketView_some γ d hk _ m).1 $$ Hbv
+  iunfold bkView at Hbv
+  icases Hbv with ⟨%vd', Hbv, %Hkv⟩
+  iunfold backend.viewAtD at Hva
+  icases Hva with ⟨%Lv, Hq, %Hdlv⟩
+  iunfold backend.viewQ at Hq
+  icases Hq with ⟨Hq, #Hthin⟩
+  iunfold backend.bView at Hbv
+  iunfold backend.bViewC at Hbv
+  icases Hbv with ⟨%cc, Hbv, -, -⟩
+  ihave %HLv := ghostVar_agree d.γB.view _ _ _ _ $$ Hq Hbv
+  subst HLv
+  iunfold backend.thinV at Hthin
+  icases Hthin with ⟨%Hsub, -⟩
+  iexists L, (⟨fin, sched⟩ : CmpRecs).crev
+  isplitr
+  · ipureintro
+    obtain ⟨ents, hcut, hB, hrec, hpos, -, -⟩ := Hok
+    refine ⟨⟨⟨fin, sched⟩, ents, ?_, Hv, hrec, hpos, hcut, rfl⟩, Hsh⟩
+    refine vd_of_cut d.P (by simp [KBReal.P]) (by simp [KBReal.P]) vd Lv X m ents ?_ Hsub Hdlv hB
+    intro k; rw [Hkv keyName k]; simp
+  iframe Hcert Hlb
 
 end frozen
 

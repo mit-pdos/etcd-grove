@@ -361,7 +361,7 @@ theorem v3rpc.Server.wp_proof
     exact v3rpc.ServerMethodSets.kv_impl
   (try wp_auto)
   wp_apply (hNewW s C.E C.tag C.wsl C.lg0 C.m d)
-    as %ws ⟨%pw, %lgw, %cidw, %midw, %Hws', #Hpw⟩
+    as %ws ⟨%pw, %lgw, %cidw, %midw, %Hws', #Hpw, #Hmw⟩
   · iframe #; ipureintro; exact Hdb
   subst Hws'
   (try wp_auto)
@@ -441,6 +441,8 @@ theorem v3rpc.Server.wp_proof
   -- (2026-11-24) the chain is etcd's, by identity (what the members' axiom reads)
   ihave #Hics := v3rpc.etcdUnaryIcs_intro s il im iu Himid $$ [Hilid Hiuid]
   · iframe #
+  -- the watch server's member id is the configuration's (both the server's `memberID` field)
+  ihave %Hmeq := typedPointsto_agree_wand _ _ _ _ _ $$ Hmw Hmid
   iapply HΦ
   iexists q, p, pw, pa, ql, lp, pc, pmt, il, im, iu, ims, is, _, _, _, cid, mid', lcid, lmid,
     ⟨s, C.E, C.wsl, C.tag, cidw, midw, lgw, C.m + W64 (512 * 1024)⟩
@@ -470,7 +472,7 @@ theorem v3rpc.Server.wp_proof
   iframe
   iframe #
   ipureintro
-  exact ⟨rfl, rfl, rfl, rfl⟩
+  exact ⟨rfl, rfl, rfl, rfl, Hmeq⟩
 
 end proof
 

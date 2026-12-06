@@ -105,7 +105,7 @@ theorem Serve.wp_proof
   subst Hlerr
   wp_auto
   -- the caller's ghost step, between `Listen` and `go gs.Serve(l)`
-  obtain ⟨hRs, hRE, hRw, hRγ⟩ := HR
+  obtain ⟨hRs, hRE, hRw, hRγ, -⟩ := HR
   ihave #Hlu : grpcLeaseUp s C.A regs $$ []
   · iunfold grpcLeaseUp
     iexists ql, pl, lcid, lmid

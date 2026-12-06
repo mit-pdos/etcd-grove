@@ -39,7 +39,8 @@ context, `srvStreamInterceptorWOk`), the unary interceptors transparent (etcd's 
 level-0 thread token as their resource, `IsCapabilityEnabled`'s; prove-ps2-cap, 2026-11-23), and
 etcd's services registered: among them the KV service's `Put`, `Range`, `DeleteRange`, `Txn` on
 the `*quotaKVServer` `q` over the `*kvServer` `p` (`kvRegs`) and the `Watch` stream on the
-`*watchServer` `pw` (`watchSReg`), and the Auth service's five admin methods on the `*AuthServer`
+`*watchServer` `pw` (`watchSReg`; its values `R` the configuration's, its member id `C.mid` among them, #84 part 2,
+ledger 2026-12-05), and the Auth service's five admin methods on the `*AuthServer`
 `pa` over the server (`authRegs`, `authServerIs`), and (the lease-src plan, 2026-11-02) the Lease
 service's four methods and its `LeaseKeepAlive` stream on the `*quotaLeaseServer` `ql` over the
 `*LeaseServer` `pl` (`leaseRegs`, `leaseSReg`; `NewQuotaLeaseServer`'s objects), all registrations with distinct full names (stage B: what
@@ -72,7 +73,7 @@ abbrev v3rpc.Server.spec : Prop :=
       v3rpc.leaseServerAt pl s C.A lcid lmid ∗
       v3rpc.quotaKVServerAt q ⟨go.GoType.PointerType v3rpc.kvServer.ty, #p⟩ s ∗
       v3rpc.kvServerIs p s C.A cid mid C.n ∗
-      v3rpc.isWatchServer pw R ∗ ⌜R.s = s ∧ R.E = C.E ∧ R.wsl = C.wsl ∧ R.tag = C.tag⌝ ∗
+      v3rpc.isWatchServer pw R ∗ ⌜R.s = s ∧ R.E = C.E ∧ R.wsl = C.wsl ∧ R.tag = C.tag ∧ R.mid = C.mid⌝ ∗
       (□ ∀ Q : GoInterface → IProp GF, srvInterceptorOk il (srvLgReader s) Q) ∗
       (□ ∀ Q : GoInterface → IProp GF, srvInterceptorOk im iprop(True) Q) ∗
       srvInterceptorOk iu (levelTok 0) v3rpc.learnerReqOk ∗

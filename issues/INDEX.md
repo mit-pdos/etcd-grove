@@ -4,7 +4,7 @@
 
 The bugs with a valid failing Go test (format: [README.md](README.md)); the findings without one are in [../nonissues/](../nonissues/INDEX.md).
 
-## Not reported (102)
+## Not reported (103)
 
 | Issue | Blocks proof | Upstream links |
 |---|---|---|
@@ -23,7 +23,7 @@ The bugs with a valid failing Go test (format: [README.md](README.md)); the find
 | [rafthttp: a raft message the member rejects makes the peer handler panic and answer 500 instead of 403](etcd-rafthttp-pipeline-process-error-panic.md) | yes | etcd-io/etcd#10569 issue closed; etcd-io/etcd#17078 pr merged; etcd-io/etcd#3579 pr merged |
 | [storage: a storage downgrade can panic, and lose WAL files, when the WAL purge runs during the WAL reopen](etcd-storage-downgrade-reopen-purge-panic.md) | yes | etcd-io/etcd@2e2963af6 |
 | [etcdserver: a Txn with comparisons and no operations returns a stale result from a member that is behind](etcd-txn-empty-serializable.md) | yes | etcd-io/etcd#20418 issue closed |
-| [etcdserver: a Txn of nested keys-only whole-range reads makes every member build a huge reply, and the member that answers it panics (with --max-request-bytes of about 10 MiB or more)](etcd-txn-keysonly-reply-alloc-panic.md) | yes |  |
+| [etcdserver: a Txn of nested keys-only whole-range reads makes the member that answers it allocate the reply's whole encoding and die (out of memory at the defaults; a makeslice panic above 2^48 with --max-request-bytes of about 10 MiB or more)](etcd-txn-keysonly-reply-alloc-panic.md) | yes |  |
 | [etcdserver: a transaction nested about 5000 deep panics every member, permanently (with --max-txn-ops of 5000 or more)](etcd-txn-nested-depth-apply-panic.md) | yes |  |
 | [wal: Sync races with ReleaseLockTo on a follower that receives a snapshot while it takes its own](etcd-wal-sync-releaselockto-race.md) | yes |  |
 | [watch: a progress notification requested before a watch is created can reach that watch before its events](etcd-watch-progress-before-created.md) | yes | etcd-io/etcd#15220 issue closed; etcd-io/etcd#15237 pr merged; etcd-io/etcd#20229 pr merged |
@@ -74,6 +74,7 @@ The bugs with a valid failing Go test (format: [README.md](README.md)); the find
 | [mvcc: HashKV of a compacted revision during a snapshot restore reports current revision 1](etcd-mvcc-hashbyrev-restore-rev1.md) | no | etcd-io/etcd#22608 issue closed; etcd-io/etcd#22609 pr merged |
 | [mvcc: after a compaction at revision 0, HashKV of the latest revision returns the hash of revision 0](etcd-mvcc-hashbyrev-zero-stored.md) | no |  |
 | [watch: after a follower restores a snapshot, a watch told by a progress notification that it is current at revision P is cancelled as compacted at P](etcd-mvcc-watch-compacted-after-progress-restore.md) | no | etcd-io/etcd#20262 issue closed |
+| [rafthttp: closing a snapshot that is still being sent races with the HTTP transport reading it](etcd-rafthttp-snapshot-close-races-body-read.md) | no |  |
 | [etcdserver: a streamed range keeps sending keys after the user's read permission is revoked, then fails](etcd-rangestream-auth-revoked-midstream.md) | no |  |
 | [mvcc: a physical compaction request hangs if the member installs a snapshot while its compaction waits behind another](etcd-restore-pending-compaction-unclosed.md) | no | etcd-io/etcd#11817 pr merged; etcd-io/etcd#10079 pr closed |
 | [mvcc: a member that crashes during a compaction at revision 0 restarts with compact revision -1, and the corruption check then alarms](etcd-restore-scheduled-compact-zero.md) | no | etcd-io/etcd#17780 issue closed |
@@ -128,7 +129,7 @@ The bugs with a valid failing Go test (format: [README.md](README.md)); the find
 | [cache: the cache never becomes ready again after a compaction cancels its upstream watch](cache-ready-after-retry.md) | no | etcd-io/etcd#22614 issue open; etcd-io/etcd#22618 pr open; etcd-io/etcd#22408 pr open; etcd-io/etcd#21536 issue closed; etcd-io/etcd#20691 pr merged |
 | [Go: `x.(T)` and `==` fail on an interface value read through a `*I1` to `*I2` conversion](go-itab-reinterpret-assert.md) | no | golang/go#82470 issue open; golang/go#18595 issue closed; golang/go#26094 issue closed |
 
-## Reported by others (34)
+## Reported by others (35)
 
 | Issue | Blocks proof | Upstream links |
 |---|---|---|
@@ -141,6 +142,7 @@ The bugs with a valid failing Go test (format: [README.md](README.md)); the find
 | [etcdserver: a txn may put a key in one nested txn and delete it in a later sibling, though it may not modify a key twice](etcd-txn-check-intervals-sibling.md) | yes | etcd-io/etcd#16380 issue closed; etcd-io/etcd#16395 pr closed; etcd-io/etcd#22395 pr open |
 | [etcdserver: a txn that deletes from a key on and then puts it with IgnoreValue panics every member, permanently](etcd-txn-delete-then-ignore-put.md) | yes | etcd-io/etcd#22395 pr open; etcd-io/etcd#22445 issue closed; etcd-io/etcd#22446 pr closed |
 | [server: a request arriving as the member's own removal is applied can crash the member](etcd-unary-interceptor-learner-removed.md) | yes | etcd-io/etcd#21966 issue open; etcd-io/etcd#22188 pr open; etcd-io/etcd#22205 pr open; etcd-io/etcd#21967 pr closed; etcd-io/etcd#18606 pr merged |
+| [wal: a member restarted after its own snapshot can vote out a committed write](etcd-wal-own-snapshot-resurrects-truncated-tail.md) | yes | etcd-io/etcd#22442 issue open; etcd-io/etcd#22443 pr open |
 | [clientv3: a progress notification right after a watch is canceled can crash the client with "send on closed channel"](etcd-watch-progress-closed-substream.md) | yes | etcd-io/etcd#21969 issue closed; etcd-io/etcd#22191 pr open; etcd-io/etcd#21981 pr closed |
 | [clientv3: a reconnect right after a watch is canceled can crash the client with "send on closed channel"](etcd-watch-resume-closing-substream.md) | yes | etcd-io/etcd#21969 issue closed; etcd-io/etcd#22191 pr open |
 | [raft: a crash inside `InstallSnapshot` keeps the log the install was to discard, and a restarted leader replicates conflicting entries](hraft-installsnapshot-crash-keeps-log.md) | yes | hashicorp/raft#721 issue open; hashicorp/raft#735 pr open |

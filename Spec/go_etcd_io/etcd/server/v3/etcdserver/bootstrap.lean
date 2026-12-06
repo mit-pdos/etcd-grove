@@ -60,7 +60,8 @@ member's id not one of raft's local targets (`bootGo.idRaftOk`): raft's `StartNo
 And with every initial-cluster entry holding a peer URL (`bootGo.urlsNe`; ledger, "`bootstrapRaftFromCluster`: a
 member with no peer URL"): the contexts `bootGo.ctxs` write each member's peer URLs as an array. -/
 abbrev bootstrap.spec : Prop :=
-  ∀ [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)] (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft) (N : Nat),
+  ∀ [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)] (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft) (N : Nat)
+    (Lk : TLink GF) (Ir : backend.BNames → IProp GF),
   cfg.UnsafeNoFsync' = false → bootGo.idRaftOk cfg U → bootGo.urlsNe U →
   bootGo.bootURLsPlain U →
   -- (claim #34, stage 2, 2026-11-25) `bootstrapCluster`'s two new premises
@@ -78,12 +79,16 @@ abbrev bootstrap.spec : Prop :=
       -- (keepfix (c), 2026-11-28) a committed entry of the cluster has a non-zero term (`srvTermPos`, from
       -- raft's `isCommittedLogLb_term_pos` at the caller's `isCluster`): what the backend hooks `bootstrap`
       -- builds need to keep the batch lock's resource `metaTMR γ.cl` across a save
-      srvTermPos γ.cl }}
+      srvTermPos γ.cl ∗
+      -- (d6 §13.10, 2026-12-05) the caller's link (its boot part) and row (at every backend's names):
+      -- `bootstrap` puts the link into the apply protocol's invariant and the row into the boot backend's
+      -- batch-lock resource
+      Lk.B ∗ (∀ γB : backend.BNames, Ir γB) }}
     (App (Val (@! bootstrap)) (Val #cfg))
   {{ (b : Loc) (err : GoInterface), RET (PairV #b #err);
       ⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗
         bootOk cfg γ (bootGo.id cfg U) (bootGo.ctxs U cfg.InitialClusterToken') N
-          (bootGo.dir U cfg.InitialClusterToken') b }}
+          (bootGo.dir U cfg.InitialClusterToken') b (Lk := Lk) (Ir := Ir) }}
 
 end spec
 

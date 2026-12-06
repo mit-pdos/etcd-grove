@@ -66,12 +66,14 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 
 /-- **What the store's construction takes beside the backend, in the mode `M`** (the auth-on
 snapshot plan's Prove step, 2026-11-03; `authSchemaSrv`'s): in `on γa`, the realization's open share
-`authOpenQ` and the store's share of the backend's reader slots (`authRdSlots`); nothing otherwise. -/
+`authOpenQ` and the store's share of the backend's reader slots (`authRdSlots`); in every mode two
+write-back tokens beyond the kit's two (auth-schema-fix F1 in `on γa`; #89 step 1d.1, 2026-12-05, in
+the others: `NewAuthStore`'s axiom takes four, until then two, the extra ones dropped). -/
 def authKitIn (M : auth.AuthMode) (d : mvcc.KBReal) : IProp GF :=
   match M with
   | .on _ => iprop(backend.bOpen d.γB authOpenQ ∗ authRdSlots d ∗ backend.wbTok d.γB ∗
       backend.wbTok d.γB)
-  | _ => iprop(True)
+  | _ => iprop(backend.wbTok d.γB ∗ backend.wbTok d.γB)
 
 /-- **What the store's construction gives back of the auth buckets, in the mode `M`** (the Prove
 step): in `on γa` nothing (their write authority stays with the realization, `authSchemaSrv`); in
@@ -150,7 +152,7 @@ def authStoreKit (M : auth.AuthMode) (tp : GoInterface) : IProp GF :=
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
         ⌜receiptBound GF ≤ 2 ^ 48⌝ ∗
-        ⌜tp ≠ GoInterface.nil⌝ ∗ ⌜authRecordsFit⌝ ∗ ⌜ab = authBkIface abl⌝ ∗
+        ⌜tp ≠ GoInterface.nil⌝ ∗ ⌜ab = authBkIface abl⌝ ∗
         structFieldRef go_etcd_io.etcd.server.v3.storage.schema.authBackend go!"be" abl ↦□
           (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty)
             #d.be : GoInterface) ∗
@@ -306,23 +308,34 @@ theorem authCloser_of_inv (hAC : auth.authStore.Close.spec (GF := GF) (hG := hG)
   · iframe Hpkg Hinv Ht
   iexact HΦ
 
-/-- **The kit in the mode `off`**, of `NewAuthStore`'s axiom. -/
+/-- **The kit in the mode `off`**, of `NewAuthStore`'s axiom, holding the token provider a disabled
+store needs (`auth.tokenProviderOff tp`, #89 step 1c: the axiom's premise, `NewTokenProvider`'s). -/
 theorem authStoreKit_off (h30 : auth.NewAuthStore.spec (GF := GF) (hG := hG)) (tp : GoInterface) :
-    ⊢ authStoreKit (GF := GF) .off tp := by
+    auth.tokenProviderOff tp ⊢ authStoreKit (GF := GF) .off tp := by
+  iintro Htpo
   iunfold authStoreKit
-  iexists iprop(True)
-  isplitr
-  · itrivial
-  iintro !> %lg %ab %abl %d %W %Pk %qo %r %cost %Φ !> ⟨-, #Hpkg, #Hlg, -, -, -, %Htp, %Hfit, %Hab, #Habbe,
-    #Hablg, #HB, Ho, Hh, Hwb, Hrb, -, %Hr, %Hhas⟩ HΦ
+  iexists (auth.tokenProviderOff tp)
+  iframe Htpo
+  iintro !> %lg %ab %abl %d %W %Pk %qo %r %cost %Φ !> ⟨Htpo, #Hpkg, #Hlg, -, -, -, -, %Hab, #Habbe,
+    #Hablg, #HB, Ho, Hh, Hwb, Hrb, HkIn, %Hr, %Hhas⟩ HΦ
+  -- (#89 step 1d.1) the axiom's four write-back tokens: the kit's two and `authKitIn`'s two
+  simp only [authKitIn]
+  icases HkIn with ⟨Hw3, Hw4⟩
+  ihave Hwb : ownToks d.γB.wb 4 $$ [Hwb Hw3 Hw4]
+  · rw [show (4 : Nat) = 2 + (1 + 1) from rfl]
+    iapply (ownToks_add (1 + 1) 2 d.γB.wb).2
+    iframe Hwb
+    iapply (ownToks_add 1 1 d.γB.wb).2
+    iunfold backend.wbTok at Hw3 Hw4
+    iframe Hw3 Hw4
   -- (the auth-on snapshot plan's Prove step) the axiom at the auth buckets, idle
   ihave Hrb := backend.rbOwnIn_part _ _ _ $$ Hrb
   iapply (h30 lg ab tp cost abl d W Pk qo authBkts r (fun _ h => h) Hhas.1 Hhas.2.1
-    Hhas.2.2) $$ [Ho Hh Hwb Hrb]
-  · iframe Hpkg Habbe Hablg HB Ho Hh Hwb Hrb
+    Hhas.2.2) $$ [Ho Hh Hwb Hrb Htpo]
+  · iframe Hpkg Habbe Hablg HB Ho Hh Hwb Hrb Htpo
     isplitr
     · iapply zapLoggerOk_orNil; iexact Hlg
-    ipureintro; exact ⟨Htp, Hfit, Hab, Hr.1.imp_right And.right, Hr.2⟩
+    ipureintro; exact ⟨Hab, Hr.1.imp_right And.right, Hr.2⟩
   iintro !> %st ⟨Ho, Hh, Hr, %RD, %stl, %Hst, Hbe, Hsl, #Hreq, #Hok, #HauR, #HauC⟩
   iapply HΦ
   iframe Ho Hh
@@ -377,16 +390,22 @@ theorem authSrvTP_off (h25 : auth.NewTokenProvider.spec (GF := GF) (hG := hG))
   iintro %Φ ⟨#Hpkg, #Hlg, -, -⟩ HΦ
   iapply (h25 lg opts iw ttl) $$ [Hpkg]
   · iframe Hpkg; iapply zapLoggerOk_orNil; iexact Hlg
-  iintro !> %tp %err ⟨%Htp, -⟩
+  iintro !> %tp %err ⟨%Htp, Hres⟩
   iapply HΦ
   isplitr
   · ipureintro; exact Htp
-  iintro -
+  iintro %Herr
+  -- (#89 step 1c) the provider a disabled store needs, of either case of `NewTokenProvider`'s post
+  ihave Htpo : auth.tokenProviderOff tp $$ [Hres]
+  · icases Hres with (⟨-, Hoff⟩ | ⟨%p, %γt, %γf, ⟨%Herr', %Htp'⟩, -, #Hok, Had, -⟩)
+    · iapply Hoff; ipureintro; exact Herr
+    · subst Htp'
+      iapply auth.tokenProviderOff_simple p γt γf $$ [$Hok $Had]
   imodintro
   iexists .off
   isplitr
   · ipureintro; exact ⟨rfl, fun h => absurd h (by decide), fun _ h => by cases h⟩
-  iapply (authStoreKit_off h30 tp)
+  iapply (authStoreKit_off h30 tp) $$ Htpo
 
 /-- **`authSrvTPAt` at auth off, of `authSrvTP`** (#50 F7 S2, P-A1; until the F9 AuthC-slot refactor,
 2026-11-26, `authSrvTPAt_off`, a copy of `authSrvTP_off`'s proof): with auth off the names `γa` are unused, the
@@ -572,7 +591,7 @@ theorem authStoreKit_on
     auth.authSucc γa ∗ ghostVar γa.bk 1 γ0 ∗ auth.authPubQ γa (1 : Qp).half 0)
   iframe HA Hown Hcur HI Hfr Hcap Hsucc Hbk HpubQ
   iintro !> %lg %ab %abl %d %W %Pk %qo %r %cost %Φ !> ⟨⟨HA, Hown, Hcur, HI, Hfr, Hcap, Hsucc, Hbk,
-    HpubQ⟩, #Hpkg, #Hlg, #Hbpkg, #Hspkg, %HRB, %Htp, %Hfit, %Hab, #Habbe, #Hablg, #HB, Hopen, Hhook, Hwb,
+    HpubQ⟩, #Hpkg, #Hlg, #Hbpkg, #Hspkg, %HRB, %Htp, %Hab, #Habbe, #Hablg, #HB, Hopen, Hhook, Hwb,
     Hrbo, HkIn, %Hr, %Hhas⟩ HΦ
   simp only [authKitIn]
   icases HkIn with ⟨HopQ, Hslots0, Hwb3, Hwb4⟩
@@ -777,7 +796,8 @@ theorem kitSet_of (M : auth.AuthMode) (n : GoString) (h : ¬ authBkts n) : kitSe
 /-- **The kit's pre from the constructors' half of the open token, the auth share of the
 reader slots and two write-back tokens**: in `on` a quarter of the token, the slots and the tokens
 (auth-schema-fix F1: the boot's two beyond the kit's) to the kit, the apply thread keeping
-`srvOpenQ` (a quarter); in the others the half kept, the slots and the tokens dropped. -/
+`srvOpenQ` (a quarter); in the others the half kept, the slots dropped and the tokens to the kit
+(#89 step 1d.1, 2026-12-05; until then dropped). -/
 theorem authKitIn_take (M : auth.AuthMode) (d : mvcc.KBReal) :
     backend.bOpen (GF := GF) d.γB (1 : Qp).half ∗ authRdSlots d ∗ backend.wbTok d.γB ∗
         backend.wbTok d.γB ⊢
@@ -792,8 +812,8 @@ theorem authKitIn_take (M : auth.AuthMode) (d : mvcc.KBReal) :
     iframe Ho1 Hs Ho2 Hw1 Hw2
   | _ =>
     simp only [authKitIn, srvOpenQ]
-    iintro ⟨Ho, -⟩
-    iframe Ho
+    iintro ⟨Ho, -, Hw1, Hw2⟩
+    iframe Ho Hw1 Hw2
 
 /-- **The idle buckets after the store's construction, by the mode**: the other buckets the
 constructing thread kept, with what the kit gives back (`authKitOut`), at the buckets after

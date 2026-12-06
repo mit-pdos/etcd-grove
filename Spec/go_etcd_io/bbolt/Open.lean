@@ -35,6 +35,11 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.bbolt.Assumptions]
 
+/-- The outer mask of `Open.specC`'s update: `⊤` less the database's namespace `N` and OsFs's
+(`osN`, `osShN`: `os.OpenFile`'s update, which takes the claim on the name from this one, has them
+out of its mask). -/
+abbrev boltAuMaskC (N : Namespace) : CoPset := (((⊤ : CoPset) \ ↑N) \ ↑osN) \ ↑osShN
+
 /-- `bolt.Open(d/b, mode, opts)`: the database the file at `b` holds, open, or an error of the
 environment.
 - The directory `d`'s shared path (`osPathS R d dq j`), a call permission and the whole claim on the
@@ -87,13 +92,17 @@ file in bbolt's crash invariant), so that a crash before it finds the file, one 
 (C-I1's `dbCrash`).
 - Pre as `Open.spec`'s, for an existing file: the name `b` holds the inode `i` in the claim, and no
   `nameHolds` (the file is the update's).
+- (B4-R N1, 2026-12-05) The whole claim on `b` is the update's too, lent to `os.OpenFile` one step at
+  a time (its `qo := none`; the log's bound read off the update before the call) and given back at the
+  commit, so a caller keeping the name in a crash slot never holds it outside. Hence the update's mask
+  `boltAuMaskC N` excludes OsFs's namespaces (`osN`, `osShN`), as `os.OpenFile`'s updates' do.
 - `FsNoErr` (the file system does not fail, a premise): every crash-mode caller has it (its records
   live under `onFs`); without it `Open` could not commit (the record carries it) and, the file being
   the caller's, could not run without committing.
 - On success, as `Open.spec`'s, but the client holds half of the committed data (`boltState γ ½ D`;
   the record holds the other half), and the update's `Q γ`.
 - On an error, only the path that does not fit (before `OpenFile`, the update not fired).
-The claim on `b` comes back unchanged (the file exists: `OpenFile` creates nothing). -/
+The claim on `b` comes back unchanged at the commit (the file exists: `OpenFile` creates nothing). -/
 abbrev Open.specC : Prop :=
   ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] [ThreadBoundLe GF (2 ^ 29)]
     [ReceiptBoundLe GF (2 ^ 62)] (N : Namespace) (R : Roots) (d b : GoString) (dq : DFrac) (j : Ino)
@@ -102,13 +111,13 @@ abbrev Open.specC : Prop :=
   NameOk b → h.cur !! b = some (.file i) → FsNoErr →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt ∗ osInv ∗ ⌜↑N ## ↑osN⌝ ∗
       osSharedInv R ∗ osPathS R d dq j ∗ osCallPerm (callKey R d) qc ∗
-      osNames j (.only [b]) (DFrac.own 1) h ∗
       optsAtSyncs opts dqo o ∗ ⌜o.ok⌝ ∗ (⌜o.logger = GoInterface.nil⌝ ∨ boltLogger o.logger) ∗
-      AU <{ fileHoldsMDurC i D }> @ ⊤ \ ↑N, ∅
-        <{ ∀∀ (γ : BoltName), ⌜γ.ns = N⌝ ∗ boltCrashRec γ i D D, COMM Q γ }> }}
+      AU <{ osNames j (.only [b]) (DFrac.own 1) h ∗ fileHoldsMDurC i D }> @ boltAuMaskC N, ∅
+        <{ ∀∀ (γ : BoltName), ⌜γ.ns = N⌝ ∗ boltCrashRec γ i D D ∗ osNames j (.only [b]) (DFrac.own 1) h,
+           COMM Q γ }> }}
     (App (App (App (Val (@! go_etcd_io.bbolt.Open)) (Val #(child d b))) (Val #mode)) (Val #opts))
   {{ (db : Loc) (err : GoInterface), RET (PairV #db #err); optsAtSyncs opts dqo o ∗
-      osPathS R d dq j ∗ osCallPerm (callKey R d) qc ∗ osNames j (.only [b]) (DFrac.own 1) h ∗
+      osPathS R d dq j ∗ osCallPerm (callKey R d) qc ∗
       ((⌜err = GoInterface.nil⌝ ∗ ∃ γ : BoltName, ⌜γ.ns = N⌝ ∗ isBolt db γ ∗ boltIno γ i ∗
           boltState γ (1 : Qp).half D ∗ boltCloser γ ∗ Q γ) ∨
        ⌜err ≠ GoInterface.nil ∧ ¬ PathFits (child d b)⌝) }}

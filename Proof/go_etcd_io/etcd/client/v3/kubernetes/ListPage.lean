@@ -136,7 +136,7 @@ theorem srvRangeOk_page (pfx start : GoString) (rev lim : w64) (s : KVStore)
     rw [hlim]
     have hrl : txn.rangeLimitOf (pageOp pfx start rev lim) =
         (if 0 < sint.Z lim ∧ sint.Z lim < 2 ^ 63 - 1 then lim + W64 1 else lim) := by
-      simp [txn.rangeLimitOf, txn.isDefaultOrd, txn.hasRevFilters]
+      simp [txn.rangeLimitOf, txn.rangeSortOrderOf, txn.isDefaultOrd, txn.hasRevFilters]
     rw [hrl]
     unfold limN
     by_cases h0 : 0 < sint.Z lim

@@ -371,6 +371,8 @@ local macro "txn_tail" : tactic => `(tactic| (
             iapply txnClassFrom_off n infoc tw (apply.readonlyW_of_txnReadonly tw hro)
           isplitr
           · iunfold infoBoundM; ipureintro; trivial
+          isplitr
+          · unfold auth.authPubLbM; ipureintro; trivial
           rw [authFloorAt_off]; split <;> (ipureintro; trivial)
         iunfold txnReadOk
         iexists log
@@ -628,7 +630,7 @@ local macro "txn_tailOnR" : tactic => `(tactic| (
           isplitr
           · ipureintro; exact HnA
           rw [hM]
-          iframe Hcl1
+          iframe Hcl1 HnAlb
           isplitr
           · iexact Hib
           iexact Hfl
@@ -1323,7 +1325,7 @@ theorem EtcdServer.Txn.wp_proof
               applyErrIs (GoInterface.ok rei) ∗ readErrIs (GoInterface.ok rei) ∗ «$res0_ptr» ↦ Loc.null ∗
               «$res1_ptr» ↦ (GoInterface.ok rei : GoInterface)))))
         at (if: _ then _ else _) with [trace Hrr Hown0 Hnp «$res0» «$res1»]
-      · cases hs : txn.txnSerializable t
+      · cases hsl : txn.txnServedLocally t
         · (try wp_auto)
           iunfold srvReadReader at Hrr
           icases Hrr with ⟨%rd, #Hrd0, Hrr⟩
@@ -1361,14 +1363,17 @@ theorem EtcdServer.Txn.wp_proof
             isplitr
             · ipureintro; rfl
             iexists logR
-            simp only [Bool.false_eq_true, ↓reduceIte]
             isplitr
             · ipureintro; exact ⟨Nat.le_trans Hl0 HpR.length_le, HL0.2.trans HpR⟩
             isplitr
             · iexact HcR
-            isplitr
-            · imodintro; iexact HrlR
-            imodintro; iexists g; iexact HwR
+            -- (the fork's `35bf587b6`) a transaction without operations takes the read index too,
+            -- though `txnSerializable` holds of it: then the posts need nothing
+            cases txn.txnSerializable t <;> simp only [Bool.false_eq_true, ↓reduceIte]
+            · isplitr
+              · imodintro; iexact HrlR
+              imodintro; iexists g; iexact HwR
+            · isplitr <;> imodintro <;> itrivial
         · (try wp_auto)
           iframe trace Hrr Hown0
           ileft
@@ -1376,7 +1381,7 @@ theorem EtcdServer.Txn.wp_proof
           isplitr
           · ipureintro; rfl
           iexists log₀
-          simp only [↓reduceIte]
+          simp only [txn.txnSerializable_of_servedLocally t hsl, ↓reduceIte]
           isplitr
           · ipureintro; exact ⟨Hl0, HL0.2⟩
           isplitr
@@ -1451,7 +1456,7 @@ theorem EtcdServer.Txn.wp_proof
               applyErrIs (GoInterface.ok rei) ∗ readErrIs (GoInterface.ok rei) ∗ «$res0_ptr» ↦ Loc.null ∗
               «$res1_ptr» ↦ (GoInterface.ok rei : GoInterface)))))
         at (if: _ then _ else _) with [trace Hrr Hown0 Hnp «$res0» «$res1»]
-      · cases hs : txn.txnSerializable t
+      · cases hsl : txn.txnServedLocally t
         · (try wp_auto)
           iunfold srvReadReader at Hrr
           icases Hrr with ⟨%rd, #Hrd0, Hrr⟩
@@ -1491,19 +1496,29 @@ theorem EtcdServer.Txn.wp_proof
             isplitr
             · ipureintro; rfl
             iexists logR
-            simp only [Bool.false_eq_true, ↓reduceIte]
             isplitr
             · ipureintro; exact ⟨Nat.le_trans Hl0 HpR.length_le, HL0.2.trans HpR⟩
             isplitr
             · iexact HcR
-            isplitr
-            · imodintro; iexact HrlR
-            isplitr
-            · imodintro; iexists g; iexact HwR
-            imodintro
-            iexists nA
-            iframe HnAlb Hfl
-            ipureintro; exact HnA
+            -- (the fork's `35bf587b6`) a transaction without operations takes the read index too,
+            -- though `txnSerializable` holds of it: then the posts need nothing but the floor's bound
+            cases txn.txnSerializable t <;> simp only [Bool.false_eq_true, ↓reduceIte]
+            · isplitr
+              · imodintro; iexact HrlR
+              isplitr
+              · imodintro; iexists g; iexact HwR
+              imodintro
+              iexists nA
+              iframe HnAlb Hfl
+              ipureintro; exact HnA
+            · isplitr
+              · imodintro; itrivial
+              isplitr
+              · imodintro; itrivial
+              imodintro
+              iexists nA
+              iframe HnAlb
+              ipureintro; exact HnA
         · (try wp_auto)
           iframe trace Hrr Hown0
           ileft
@@ -1511,7 +1526,7 @@ theorem EtcdServer.Txn.wp_proof
           isplitr
           · ipureintro; rfl
           iexists log₀
-          simp only [↓reduceIte]
+          simp only [txn.txnSerializable_of_servedLocally t hsl, ↓reduceIte]
           isplitr
           · ipureintro; exact ⟨Hl0, HL0.2⟩
           isplitr

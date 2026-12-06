@@ -59,7 +59,7 @@ theorem lessor.TimeToLive.wp_proof
   · subst Herr
     wp_auto
     iunfold leaseTTLRespMsg at Hm
-    icases Hm with ⟨%Hnn, %h, %ks, #Hh, #Hhdr, #Hid, #Httl, #Hgttl, #Hks⟩
+    icases Hm with ⟨%Hnn, %h, %ks, %ss, #Hh, #Hhdr, #Hid, #Httl, #Hgttl, #Hks, -⟩
     ihave #Hpkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb $$ []
     · iPkgInit
     iapply wp_fupd

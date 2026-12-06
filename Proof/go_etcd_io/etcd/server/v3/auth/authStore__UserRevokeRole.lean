@@ -342,7 +342,7 @@ theorem auth.authStore.UserRevokeRole.wp_tieB
     simp only [userRevokeRoleF, hnr, Hlook, this, if_false, if_true, hroles', Hurr]
   ihave HL : Lk (putUser st0 name roles') Post $$ [HL]
   · iExactEq HL
-    rw [putUserRec_same st0 ({ ur with roles := roles' } : UserRec) (by show ur.noPassword = _; rw [Hunp, Hurn])]
+    rw [putUserRec_same st0 ({ ur with roles := roles' } : UserRec) (by show ur.noPassword = st0.noPw ur.name; rw [Hunp, Hurn])]
     rw [Hurn]
   obtain ⟨Hrevfit, Hfit, -⟩ := Hstep
   have Hfit' := (Hfit _ _ rfl hstep).1

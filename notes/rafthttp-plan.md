@@ -896,6 +896,17 @@ directory's invariant (`snapDirInv`, D22 S-i), on success the index is saved (`s
 with a file holding some `D'` with `□ img i D'` (its own `D` when it wrote the file, another
 sender's when one was there: D22's finding 7, harmless, both are the committed state at `i`).
 This is D22's interface: its statement was to be agreed with the D22 owner; the user settled it for them (2026-10-25).
+(2026-12-05, the trusted diff (α)+(iii′), `notes/specs-only/ledger.md`) The directory's saved and pending files are
+settled (`backend.fileAtDurS`, `backend.fileAtPend`, both over `bbolt.fileHoldsMDurS`: no sync cut, the crash sizes
+known), and `DBFilePath` takes only the name's claim (`backend.nameAtFQH`); `SaveDBFrom`'s docstring says why each is
+true of Go (review #50 7439833775: `db.go:42,50,62`).
+
+**Not covered: the backend's defragmentation in the snapshot directory** (open, found by the review of #50
+7439833775). `Defragment` (`storage/backend/backend.go:519,591`) creates `db.tmp.*` in `member/snap` and renames it
+onto `db`, names that fall under the snapshot directory invariant's `snapDirOwn` claim (the claim on the directory's
+names but `db` and the canonical ones). No spec or proof covers it today, and nothing served calls it: `Serve_dist`
+serves no `Defragment`. Must be revisited if `Defragment` is ever served under `Serve_dist` (its body's steps on
+`db.tmp.*` would need that claim, held by the invariant). Listed in `notes/audit.md`'s open items.
 
 **Stages.**
 - **7a. Scope** (this section), D42: (A), the user's choice. *The D22 owner's agreement on

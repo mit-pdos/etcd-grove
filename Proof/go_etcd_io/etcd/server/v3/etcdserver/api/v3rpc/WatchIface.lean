@@ -17,12 +17,12 @@ what the server's loops (`serverWatchStream.{recv,send}Loop`) and the client's (
   requests that need no premise.
 
 Proved here for the old texts (each unfolds the model it is about: the one place that does). Proved again for
-the restated `pbWatch*U` in `WatchIfaceU.lean` (step D, after mvcc's events are protobuf's: D-W, and #37's
+the restated `pbWatch*U` in `WatchIfaceU.lean` (step D, and W1 since mvcc's events are protobuf's, D-W; #37's
 E1-E8); at the switch those proofs replace these and no consumer changes.
 -/
 module
 
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.WatchWire
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.InvWatchStream
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbRespHeaderIntro
 
 @[expose] public section
@@ -64,24 +64,25 @@ theorem hdrRoC_hdrFull_old (h : Loc) (c : EtcdPb.HdrC) (hm : HdrM) (hh : watchHd
 /-- mvcc's fixed key-value, as a received one's fields. -/
 theorem kvPtrFixed_watchKvRd_old (k : Loc) (kv : EtcdKv) :
     mvcc.kvPtrFixed (GF := GF) k kv ⊢ watchKvRd k kv := by
-  unfold mvcc.kvPtrFixed watchKvRd
-  iintro ⟨%ks, %vs, %st, %uf, %sc, #Hks, #Hvs, #Hp⟩
-  iStructNamed Hp
+  iintro #H
+  icases mvcc.kvPtrFixed_fields k kv $$ H with ⟨-, %ks, %vs, #H1, #Hks, #H2, #H3, #H4, #H5, #Hvs, #H6⟩
+  unfold watchKvRd
   iexists ks, vs
   iframe #
 
 /-- mvcc's event, as a received one's fields. -/
 theorem evIs_watchEvRd_old (e : Loc) (ev : mvcc.EvM) :
     mvcc.evIs (GF := GF) e ev ⊢ watchEvRd e ev := by
-  unfold mvcc.evIs watchEvRd
-  iintro ⟨%k, %q, %st, %uf, %sc, %Hn, #He, #Hk, Hq⟩
-  iStructNamed He
+  iintro #H
+  icases mvcc.evIs_fields e ev $$ H with ⟨%k, %q, %Hn, #HT, #HK, #HP, #Hk, #Hq⟩
   ihave #Hk' := kvPtrFixed_watchKvRd_old k ev.kv $$ Hk
+  unfold watchEvRd
   iexists k, q
   iframe #
   isplitr
   · ipureintro; exact Hn
   unfold watchPkRd
+  iunfold mvcc.prevKvIs at Hq
   cases ev.prevKv with
   | none => iexact Hq
   | some pk => iapply kvPtrFixed_watchKvRd_old q pk $$ Hq
@@ -92,7 +93,7 @@ theorem evIs_watchEvRd_old (e : Loc) (ev : mvcc.EvM) :
 message (the literal consumed). -/
 theorem pbWatchResponse_send_intro (l : Loc) (v : etcdserverpb.WatchResponse) (hc : EtcdPb.HdrC)
     (ps : List Loc) (ds : DFrac) (m : WatchRespM)
-    (_hu : v.unknownFields' = slice.nil) (hh : watchHdrToM hc = m.hdr)
+    (hu : v.unknownFields' = slice.nil) (hh : watchHdrToM hc = m.hdr) (hhu : hc.uf = [])
     (h1 : v.WatchId' = m.watchId) (h2 : v.Created' = m.created) (h3 : v.Canceled' = m.canceled)
     (h4 : v.CompactRevision' = m.compactRev) (h5 : v.CancelReason' = m.cancelReason)
     (h6 : v.Fragment' = m.fragment) (hlen : ps.length = m.evs.length) :
@@ -102,29 +103,29 @@ theorem pbWatchResponse_send_intro (l : Loc) (v : etcdserverpb.WatchResponse) (h
   iintro ⟨Hl, #Hh, Hs, #Hevs⟩
   ihave %Hln := typedPointsto_not_null _ _ _ $$ Hl
   ipersist Hs
-  ihave #Hhf := hdrRoC_hdrFull_old v.Header' hc m.hdr hh $$ Hh
   iStructNamed Hl
   ipersist Header; ipersist WatchId; ipersist Created; ipersist Canceled; ipersist CompactRevision
-  ipersist CancelReason; ipersist Fragment; ipersist Events
+  ipersist CancelReason; ipersist Fragment; ipersist Events; ipersist unknownFields
   imodintro
   unfold watchRespMsg
   isplitr
   · ipureintro; exact Hln
-  iexists v.Header', v.Events', ps
-  rw [← h1, ← h2, ← h3, ← h4, ← h5, ← h6]
+  iexists v.Header', v.Events', ps, hc
+  rw [← h1, ← h2, ← h3, ← h4, ← h5, ← h6, ← hu]
   iframe #
-  ipureintro; exact hlen
+  ipureintro; exact ⟨⟨hhu, hh⟩, hlen⟩
 
 /-- **(W1c) A control reply** (no events): W1 with `Events = nil`. -/
 theorem pbWatchResponse_send_ctrl (l : Loc) (v : etcdserverpb.WatchResponse) (hc : EtcdPb.HdrC)
     (m : WatchRespM) (hu : v.unknownFields' = slice.nil) (he : v.Events' = slice.nil) (hev : m.evs = [])
-    (hh : watchHdrToM hc = m.hdr)
+    (hh : watchHdrToM hc = m.hdr) (hhu : hc.uf = [])
     (h1 : v.WatchId' = m.watchId) (h2 : v.Created' = m.created) (h3 : v.Canceled' = m.canceled)
     (h4 : v.CompactRevision' = m.compactRev) (h5 : v.CancelReason' = m.cancelReason)
     (h6 : v.Fragment' = m.fragment) :
     l ↦ v ∗ EtcdPb.hdrRoC v.Header' hc ⊢ |={⊤}=> (pbWatchResponse (GF := GF)).send l m := by
   iintro ⟨Hl, #Hh⟩
-  iapply (pbWatchResponse_send_intro l v hc [] DFrac.discard m hu hh h1 h2 h3 h4 h5 h6 (by rw [hev]; rfl))
+  iapply (pbWatchResponse_send_intro l v hc [] DFrac.discard m hu hh hhu h1 h2 h3 h4 h5 h6
+    (by rw [hev]; rfl))
   iframe Hl Hh
   rw [he, hev]
   isplitl
@@ -143,7 +144,7 @@ theorem pbWatchResponse_send_fz (l : Loc) (m : WatchRespM) :
     (pbWatchResponse (GF := GF)).send l m ⊢ watchRespFz l m := by
   simp only [pbWatchResponse]
   unfold watchRespMsg watchRespFz
-  iintro ⟨%Hn, %h, %sl, %ps, #H0, -, #H1, #H2, #H3, #H4, #H5, #H6, #H7, #H8, %Hlen, -⟩
+  iintro ⟨%Hn, %h, %sl, %ps, %hc, #H0, -, -, -, #H1, #H2, #H3, #H4, #H5, #H6, #H7, #H8, %Hlen, -⟩
   isplitr
   · ipureintro; exact Hn
   iexists h, sl, ps
@@ -184,24 +185,29 @@ theorem pbWatchRequest_send_intro (l : Loc) (m : WatchReqM) (_hb : (pbWatchReque
     watchReqLit l m ⊢ |={⊤}=> (pbWatchRequest (GF := GF)).send l m := by
   simp only [pbWatchRequest]
   unfold watchReqLit watchReqSend
-  iintro ⟨%v, Hl, -, Hm⟩
+  iintro ⟨%v, Hl, %Huf, Hm⟩
   ihave %Hln := typedPointsto_not_null _ _ _ $$ Hl
   iStructNamed Hl
   ipersist RequestUnion
-  iclear state unknownFields sizeCache
+  ipersist unknownFields
+  irename unknownFields => Huf0
+  iclear state sizeCache
   cases m with
   | create c =>
     icases Hm with ⟨%w, %q, %cv, %dk, %de, %df, %Hc, Hw, Hq, Hk, He, Hf⟩
-    obtain ⟨hu, -, h1, h2, h3, h4, h5⟩ := Hc
+    obtain ⟨hu, hcu, h1, h2, h3, h4, h5⟩ := Hc
     ihave %Hqn := typedPointsto_not_null _ _ _ $$ Hq
     iStructNamed Hw
     iStructNamed Hq
     ipersist CreateRequest; ipersist Key; ipersist RangeEnd; ipersist StartRevision
     ipersist ProgressNotify; ipersist Filters; ipersist PrevKv; ipersist WatchId; ipersist Fragment
+    ipersist unknownFields
     ipersist Hk; ipersist He; ipersist Hf
     imodintro
     isplitr
     · ipureintro; exact Hln
+    isplitr
+    · rw [← Huf]; iexact Huf0
     iexists v.RequestUnion'
     iframe RequestUnion
     iexists q
@@ -213,19 +219,23 @@ theorem pbWatchRequest_send_intro (l : Loc) (m : WatchReqM) (_hb : (pbWatchReque
     unfold createReqSend
     isplitr
     · ipureintro; exact Hqn
+    isplitr
+    · rw [← hcu]; iexact unknownFields
     iexists cv.Key', cv.RangeEnd', cv.Filters'
     rw [← h1, ← h2, ← h3, ← h4, ← h5]
     iframe #
   | cancel id =>
     icases Hm with ⟨%w, %q, %xv, %Hc, Hw, Hq⟩
-    obtain ⟨hu, -, h1⟩ := Hc
+    obtain ⟨hu, hcu, h1⟩ := Hc
     ihave %Hqn := typedPointsto_not_null _ _ _ $$ Hq
     iStructNamed Hw
     iStructNamed Hq
-    ipersist CancelRequest; ipersist WatchId
+    ipersist CancelRequest; ipersist WatchId; ipersist unknownFields
     imodintro
     isplitr
     · ipureintro; exact Hln
+    isplitr
+    · rw [← Huf]; iexact Huf0
     iexists v.RequestUnion'
     iframe RequestUnion
     iexists q
@@ -236,31 +246,40 @@ theorem pbWatchRequest_send_intro (l : Loc) (m : WatchReqM) (_hb : (pbWatchReque
       iexists w
       iframe CancelRequest
       ipureintro; exact hu
+    isplitr
+    · rw [← hcu]; iexact unknownFields
     rw [← h1]
     iexact WatchId
   | progress =>
     icases Hm with ⟨%w, %q, %pv, %Hc, Hw, Hq⟩
-    obtain ⟨hu, -⟩ := Hc
+    obtain ⟨hu, hcu⟩ := Hc
     ihave %Hqn := typedPointsto_not_null _ _ _ $$ Hq
     iStructNamed Hw
-    ipersist ProgressRequest
+    iStructNamed Hq
+    ipersist ProgressRequest; ipersist unknownFields
     imodintro
     isplitr
     · ipureintro; exact Hln
+    isplitr
+    · rw [← Huf]; iexact Huf0
     iexists v.RequestUnion'
     iframe RequestUnion
     iexists q
     isplitr
     · ipureintro; exact Hqn
-    unfold oneofProgress
-    iexists w
-    iframe ProgressRequest
-    ipureintro; exact hu
+    isplitr
+    · unfold oneofProgress
+      iexists w
+      iframe ProgressRequest
+      ipureintro; exact hu
+    rw [← hcu]; iexact unknownFields
   | other =>
     icases Hm with %Hu
     imodintro
     isplitr
     · ipureintro; exact Hln
+    isplitr
+    · rw [← Huf]; iexact Huf0
     iexists v.RequestUnion'
     iframe RequestUnion
     ipureintro; exact Hu

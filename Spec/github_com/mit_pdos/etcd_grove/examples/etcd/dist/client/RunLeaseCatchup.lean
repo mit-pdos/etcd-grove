@@ -5,7 +5,7 @@ member, `ready()`, fillers granted through the first, then the last member's lis
 the last filler, when it must list the first lease too.
 
 **The triple** (leasecatchup's argument, at the cluster view `Γ`): in monotone lease mode
-(`Γ.kv.lm = .mono`: no lease of the program expires, the deployment's `EtcdEnv.noExpiry` at a deployment with
+(`Γ.kv.lm = .mono`: no lease of the program expires, the deployment's interim premise `Hexp` (#89; until then `EtcdEnv.noExpiry`) at a deployment with
 leaseCatchup), with at least one endpoint, each a valid address serving etcd's table for a member of `Γ`
 (`leaseMember`), and `ready` a call that returns, it does not panic: the first lease is granted at the last
 member's lessor (`Lease_Grant_dist`), so every listing of that member has it (`Lease_LeasesGranted_dist`),
@@ -48,6 +48,8 @@ abbrev RunLeaseCatchup.spec : Prop :=
   Nonempty (WEnv GF) →
   threadBound GF ≤ 2 ^ 30 →
   errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty →
+  -- (#84 part 2, group L, 2026-12-04) an auth-off view (the lease calls' theorems need it)
+  Γ.auth = false →
   Γ.kv.lm = .mono →
   -- (F2 axiom review, 2026-11-26) the members' lessor names distinct (the lessor axioms' premise)
   (∀ a b : w64, Γ.ls a = Γ.ls b → a = b) →

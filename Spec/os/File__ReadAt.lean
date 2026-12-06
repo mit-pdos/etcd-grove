@@ -12,6 +12,7 @@ module
 public import Proof.os.Base
 public import Proof.os.HeldAcc
 public import Spec.fmt.ErrorOk
+public import Proof.errors.ErrKnown
 public import GooseLang.Ext.Fs.FsNoErr
 
 @[expose] public section
@@ -108,7 +109,8 @@ abbrev os.File.ReadAt.specRacy : Prop :=
 
 /-- **`specRacy`, sharpened**: `io.EOF` only with fewer bytes than asked (`n < len(b)`: the model
 returns it only when a `pread` reads nothing with `len(b) > 0`), and a failure's `*PathError`
-(wrapping the errno) is one `fmt` formats (`fmtErrorOk`), and witnesses that **the file system
+(wrapping the errno) is one `fmt` formats (`fmtErrorOk`), of a known tree (`osErrKnown`: a
+`*PathError` of a nonzero errno; F2b-2 (d), 2026-12-05), and witnesses that **the file system
 can fail** (`⌜¬ FsNoErr⌝`: under the premises `FsNoErr` names a `pread` returns errno 0; session S6
 folded the former `specRacyLtNoErr`/`specRacyLtW` into it). The held bytes are behind an accessor
 (S4, 2026-11-18): the client's `P` and `os.heldAcc d.ino rs P E` (`Proof/os/HeldAcc.lean`), which
@@ -138,7 +140,7 @@ abbrev os.File.ReadAt.specRacyLt : Prop :=
            (err = eof ∧ n.toNat < vs.length ∧ ∀ i b, os.heldByte rs i b → off.toNat ≤ i →
               i < off.toNat + vs.length → i < off.toNat + n.toNat)⌝ ∨
          (∃ pe : Loc, ⌜err = interface.mkOk (go.GoType.PointerType io.fs.PathError.ty) #pe⌝ ∗
-           fmtErrorOk err ∗ ⌜¬ FsNoErr⌝)) }}
+           fmtErrorOk err ∗ osErrKnown err ∗ ⌜¬ FsNoErr⌝)) }}
 
 end spec
 

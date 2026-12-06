@@ -41,21 +41,23 @@ variable [package_sem : go_etcd_io.bbolt.Assumptions]
 `fmtErrorOk err` in its error branch (every error it returns is an `errors.New` one:
 `ErrDatabaseNotOpen`, `ErrInvalidMapping`, `ErrDatabaseReadOnly`), what `Open` needs to log a
 failed `Begin` with `%v`; and (maintainer 12, item 6) `tx = nil` on an error (`beginTx` and
-`beginRWTx` return `nil, err`; `Open` calls `tx.Commit()` only if `tx != nil`). The frozen `DB.Begin.spec` is its weakening. -/
+`beginRWTx` return `nil, err`; `Open` calls `tx.Commit()` only if `tx != nil`). The read post's synced mark is
+`syncedB` (B9), which `DB.Begin.spec` seals as `boltSynced`. -/
 abbrev DB.Begin_err.spec : Prop :=
-  ∀ (nc : Bool) (db : Loc) (γ : BoltName) (w : Bool) (Q : Data → IProp GF),
+  ∀ (nc : Bool) (db : Loc) (γ : BoltName) (w : Bool) (Q : Data × Nat → IProp GF),
   {{ isBolt (GF := GF) db γ ∗
       (if w then emp else iprop(threadTok ∗
-        ncAUd nc (fun Q' => iprop(AU <{ ∃∃ (q : Qp) (D : Data), boltState γ q D }> @ ⊤ \ ↑γ.ns, ∅
-          <{ boltState γ q D, COMM Q' D }>)) Q)) }}
+        ncAUd nc (fun Q' => iprop(AU <{ ∃∃ (q : Qp) (D : Data) (ν : Nat), boltStateV γ q D ν }> @ ⊤ \ ↑γ.ns, ∅
+          <{ boltStateV γ q D ν, COMM Q' (D, ν) }>)) Q)) }}
     (App (Val (db @!! go.GoType.PointerType DB.ty @!! go!"Begin")) (Val #w))
   {{ (tx : Loc) (err : GoInterface), RET (PairV #tx #err);
       (⌜err = GoInterface.nil⌝ ∗ txDB tx γ db ∗ ∃ D : Data,
-        (if w then boltTx tx γ 1 (TxView.wr D) else iprop(boltTx tx γ 1 (TxView.ro D) ∗ Q D))) ∨
+        (if w then boltTx tx γ 1 (TxView.wr D)
+         else iprop(boltTx tx γ 1 (TxView.ro D) ∗ ∃ ν, Q (D, ν) ∗ syncedB (bnsOf γ.gs) ν))) ∨
       (⌜err ≠ GoInterface.nil ∧ tx = null⌝ ∗ fmtErrorOk err ∗
         (if w then emp else iprop(threadTok ∗
-          ncAUd nc (fun Q' => iprop(AU <{ ∃∃ (q : Qp) (D : Data), boltState γ q D }> @ ⊤ \ ↑γ.ns, ∅
-            <{ boltState γ q D, COMM Q' D }>)) Q))) }}
+          ncAUd nc (fun Q' => iprop(AU <{ ∃∃ (q : Qp) (D : Data) (ν : Nat), boltStateV γ q D ν }> @ ⊤ \ ↑γ.ns, ∅
+            <{ boltStateV γ q D ν, COMM Q' (D, ν) }>)) Q))) }}
 
 end spec
 
@@ -185,7 +187,7 @@ theorem DB.Begin_err.wp_proof (wp_beginTx : DB.beginTx.spec (GF := GF) (hG := hG
   · unfold BC.full; iexact HbP
   ihave #Hep : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt.errors $$ []
   · iPkgInit
-  unfold boltState txDB boltTx
+  unfold boltStateV txDB boltTx
   cases bl
   · -- the logger is `discardLogger`: no logging
     wp_auto
@@ -197,14 +199,18 @@ theorem DB.Begin_err.wp_proof (wp_beginTx : DB.beginTx.spec (GF := GF) (hG := hG
       · iframe #; iframe
       try wp_auto
       iapply HΦ
-      icases Hpost with (⟨%He, %b, %C, Hrd, HQ⟩ | ⟨%Htx, #Herr, Htt, Hau⟩)
+      icases Hpost with (⟨%He, %b, %C, Hrd, HQ, #Hsy⟩ | ⟨%Htx, #Herr, Htt, Hau⟩)
       · ileft
         icases rdTxK_boltTx _ tx (TxView.ro (treeData C)) _ rfl $$ [Hrd] with ⟨#Hd, Ht⟩
         · iframe #; iframe
         isplitr
         · ipureintro; exact He
         iframe Hd
-        iexists treeData C; iframe
+        iexists treeData C
+        try simp only [Bool.false_eq_true, ↓reduceIte]
+        iframe Ht
+        iexists C.txid
+        iframe HQ Hsy
       · iright
         ihave #Hfe := beginErr_fmtErrorOk err $$ [Hep Herr]
         · iframe #
@@ -264,7 +270,7 @@ theorem DB.Begin_err.wp_proof (wp_beginTx : DB.beginTx.spec (GF := GF) (hG := hG
       wp_apply wp_beginTx nc ⟨bnsOf γ.gs, γ.ns, db, p, sp, t0⟩ Q $$ [Htt Hau] as %tx %err Hpost
       · iframe #; iframe
       try wp_auto
-      icases Hpost with (⟨%He, %b, %C, Hrd, HQ⟩ | ⟨%Htx, #Herr, Htt, Hau⟩)
+      icases Hpost with (⟨%He, %b, %C, Hrd, HQ, #Hsy⟩ | ⟨%Htx, #Herr, Htt, Hau⟩)
       · -- success: the debug line
         subst He
         wp_auto
@@ -288,7 +294,11 @@ theorem DB.Begin_err.wp_proof (wp_beginTx : DB.beginTx.spec (GF := GF) (hG := hG
         isplitr
         · ipureintro; rfl
         iframe Hd
-        iexists treeData C; iframe
+        iexists treeData C
+        try simp only [Bool.false_eq_true, ↓reduceIte]
+        iframe Ht
+        iexists C.txid
+        iframe HQ Hsy
       · -- an error: the error line
         ihave #Hfe := beginErr_fmtErrorOk err $$ [Hep Herr]
         · iframe #
