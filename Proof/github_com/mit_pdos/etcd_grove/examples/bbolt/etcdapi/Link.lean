@@ -20,6 +20,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.dec__p
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.dec__result
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.dec__str
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.dec__u64
+public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.dial
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.dump
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.enc__bool1
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.enc__byte1
@@ -57,6 +58,7 @@ public import Net.Proof.net.Conn__SetWriteDeadline
 public import Net.Proof.net.Conn__SetReadDeadline
 public import Perennial.Proof.time.Link
 public import Perennial.Proof.math.rand.Link
+public import Net.Proof.net.DialTimeout
 
 @[expose] public section
 
@@ -74,7 +76,7 @@ variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.Assumptions]
-variable [π : Net.NetProtoGS]
+variable [π : Net.NetProtoGS] [package_sem_net : net.Assumptions] [eg : EtcdGrove.bbolt_etcdapi.EtcdapiGS] [σ : Net.NetSlotGS]
 
 end links
 
@@ -86,7 +88,7 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.Assumptions]
-variable [π : Net.NetProtoGS]
+variable [π : Net.NetProtoGS] [package_sem_net : net.Assumptions] [eg : EtcdGrove.bbolt_etcdapi.EtcdapiGS] [σ : Net.NetSlotGS]
 
 theorem wp_writes :
     EtcdGrove.bbolt_etcdapi.writes.spec (GF := GF) (hG := hG) :=
@@ -159,6 +161,10 @@ theorem dec.wp_pairs :
 theorem dec.wp_result :
     EtcdGrove.bbolt_etcdapi.dec.result.spec (GF := GF) (hG := hG) :=
   EtcdGrove.bbolt_etcdapi.dec.result.wp_proof dec.wp_byte1 dec.wp_bool1 dec.wp_str dec.wp_pairs dec.wp_u64
+
+theorem wp_dial :
+    EtcdGrove.bbolt_etcdapi.dial.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.bbolt_etcdapi.dial.wp_proof _root_.Perennial.net.DialTimeout.wp_proof
 
 theorem enc.wp_byte1 :
     EtcdGrove.bbolt_etcdapi.enc.byte1.spec (GF := GF) (hG := hG) :=

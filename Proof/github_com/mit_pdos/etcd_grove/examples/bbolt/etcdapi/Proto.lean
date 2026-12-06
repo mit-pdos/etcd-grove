@@ -43,6 +43,7 @@ module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.Ghost
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.WireDefs
+public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.WireBuf
 public import GooseLang.Ext.Net.Slot
 
 @[expose] public section
@@ -66,8 +67,6 @@ variable [GooseExts]
 
 /-- Go's `etcdapi.Deployment`. -/
 abbrev EDeployment := github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.Deployment
-/-- Go's `etcdapi.dec`. -/
-abbrev EDec := github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.dec
 
 /-- How a transaction runs (`Txn.How`: `howOneShot`, ..., `howDefrag`, `iota` from 0). -/
 def hwOneShot : w8 := W8 0

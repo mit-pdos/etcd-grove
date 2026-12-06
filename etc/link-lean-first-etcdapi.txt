@@ -48,3 +48,5 @@ etcdapi_bucket: =_root_.Perennial.math.rand.wp_Intn
 etcdapi_key: =_root_.Perennial.math.rand.wp_Intn
 etcdapi_randomValue: =_root_.Perennial.math.rand.wp_Intn
 etcdapi_randomOp: =_root_.Perennial.math.rand.wp_Intn etcdapi_bucket etcdapi_key etcdapi_randomValue
+# the conversation (check.go)
+etcdapi_dial: =_root_.Perennial.net.DialTimeout.wp_proof
