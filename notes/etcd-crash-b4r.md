@@ -878,3 +878,8 @@ Not by editing `NewServer.specC`: it is the old crash spec, which M5 deletes.
 - **Landing:** stages 3–5 land together.
 - **Classification:** `srvMemberDir` is the triple's own predicate and `NewServer.spec`'s text names it abstractly, so this is no Go function's spec text, no statement and no trust change.
 - **Not (b):** an interim reshaping of `memberImageRowsR` would be undone at stage 5.
+
+### Decision on B4R-W5's question (etcd-grove-03, 2026-12-06)
+Add the WAL area's two facts, `InArea` (`dir = r/wal`) and `cleanAbsPath r`, to `srvKNOk`, the member's keep facts. It is an internal keep change.
+- **Producers:** `MemberSlotAlloc` already holds them, from `walAreaFacts`/`walAreaHeld_facts`, as `srvKeepRest` does.
+- **Classification:** no statement or trust change.
