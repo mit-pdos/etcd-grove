@@ -17,6 +17,20 @@ and t7's `etcd-crash-t7.md` (T7-S1, T7-M6, CS-26, GC-1).
 - **`walCrashWal`** gains a last conjunct, `walCrashCl`. A file that unfolds it gets one more slot.
 - **Before/after:** `notes/etcd-restart-axioms-packet.md` §3; the ledger, 2026-12-05.
 
+## START HERE (agent B4R-W10, lean merged, 2026-12-06; B4R-W9's below)
+
+- **Merged `lean` `7f0502a174`** (imgrow9, nocmp Stage B + N3 3a-ii, i88w-w3, p2-iv) as `24fdc81a7c`: no conflicts
+  (MemberCrashBoot, MemberDir, NewServerOneProof auto-merged; `status-history.md` identical to lean's; baselines lean's).
+  Perennial pin unchanged (e52e). **Build (fk-lean2):** green SrvRowsFromImage, MemberBoot, CrashImageKRFHolds,
+  MemberSlotAlloc, MemberBootHolds; red only `MemberCrashBoot.lean:751` (the restart branch's old `srvKeepRestart_alloc`
+  call, on purpose until 94365971's contract); ClusterStartCC and EtcdBootCOff import MemberCrashBoot, unchecked.
+  tier-check, bounds-check, mode-check: ok.
+- **`srvModeOk`'s `.stopped` `cmp = false` stays:** `NewServer.wp_proof_stopped` applies `NewServer.specRAt`, which
+  takes `cfg.AutoCompactionRetention' = 0`; the stopped `bootContract` (`bootstrapRestartContract`) has no retention
+  tie (the crashed one has), so the proof gets retention 0 only from `cfgOk`'s `retention ≠ 0 → cmp = true` at
+  `cmp = false`. Dropping it needs a compactor-on restart proof or a retention tie in the stopped contract (a premise).
+  `srvModeOk` is named in `NewServer.specCase`'s text (Spec), so it is a spec premise, not internal.
+
 ## START HERE (agent B4R-W9, nameDirF route (3), 2026-12-06; B4R-W8's below)
 
 - **RED, stopped at budget (03's order: no fix, no rebuild).** Head `243b0e42e8`, fk-lean2 pin e52e. **Green:**
