@@ -744,7 +744,7 @@ def grpcUpMAt (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : R
     ⌜C.A = v3rpc.srvKVAnsM on s E ρ γr (W64 0) [] .none 0 none ∧ C.E = E ∧
       (∀ x ∈ v3rpc.kvRegs q, x ∈ regs) ∧ (∀ x ∈ v3rpc.authRegs pa, x ∈ regs) ∧
       v3rpc.watchSReg pw ∈ sregs ∧ R.s = s ∧ R.E = E ∧ R.wsl = C.wsl ∧ R.tag = C.tag ∧ R.mid = C.mid ∧
-      ((regs ++ sregs).map Prod.fst).Nodup⌝ ∗
+      ((regs ++ sregs).map Prod.fst).Nodup ∧ C.n = W64 128⌝ ∗
     v3rpc.grpcCfgOk s C ∗
     grpcSrvNew gs [il, im, iu] [ims, is] svcs regs sregs ∗
     v3rpc.quotaKVServerAt q

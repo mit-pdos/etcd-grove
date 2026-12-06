@@ -695,7 +695,7 @@ theorem Serve_dist.servesOff_law_holds [HasExt netExt] [HasExt reflectExt]
   iunfold etcdstart.grpcUpMAt at Hup
   icases Hup with ⟨%C, %q, %p, %pw, %pa, %il, %im, %iu, %ims, %is, %svcs, %regs, %sregs, %HC, #Hcfg,
     Hgsn, #Hq, #Hkvs, -, #Hws, #Hil, #Him, #Hiu, #Hims, #His, -, -, -, Hlis, #Hlu, #Hics⟩
-  obtain ⟨hA, hE, Hkv, -, Hwreg, hRs, hRE, hRw, -, hRm, hnd⟩ := HC
+  obtain ⟨hA, hE, Hkv, -, Hwreg, hRs, hRE, hRw, -, hRm, hnd, hn⟩ := HC
   -- the member id: the peer control's and the configuration's
   iunfold etcdstart.srvPeerCtl at Hpc
   icases Hpc with ⟨%τ, #Hnm, -⟩
@@ -722,7 +722,7 @@ theorem Serve_dist.servesOff_law_holds [HasExt netExt] [HasExt reflectExt]
   · iframe #
   -- the KV entries
   ihave #Hkva := client.kvServerAt_of_is p s C.A cid mid' C.n $$ Hkvs
-  ihave #Hkvr := h_kvNR p q s E ρ ρ.rd cid mid' C.n il im iu Γ.kv hoff rfl hks Hrb62 HL $$ []
+  ihave #Hkvr := h_kvNR p q s E ρ ρ.rd cid mid' C.n il im iu Γ.kv hoff rfl hks Hrb62 HL (client.sint_etcdMaxTxnOps hn) $$ []
   · iframe #
     isplitr
     · ipureintro; rw [hM]; intro h; cases h

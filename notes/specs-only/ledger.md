@@ -19157,3 +19157,14 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   literal configuration where they are built: `newServerMode.wp_proofAt`, `MainLogger`, `MemberCrashBoot`);
   `wp_Start_builtL`/`wp_Start_builtLK` pass it on; `Serve_dist.wp_proofOff` ignores it for now.
 - **Decision.** Approved trusted change (the T3 budget for `Serve_dist`'s auth-off half).
+
+## 2026-12-06 — the budget through `Serve.specAt` to `grpcUpMAt`; `Serve_dist.kvNR.law` at the budget (#84 kvscw, helper srv10)
+
+- **Spec** (proved): `Spec/github_com/mit_pdos/etcd_grove/examples/lib/etcdstart/ServeAt.lean`, `Serve.specAt`'s pre
+  ⌜… ∧ threadBound GF ≤ 2 ^ 28⌝ → ⌜… ∧ threadBound GF ≤ 2 ^ 28 ∧ cfg.MaxTxnOps' = W64 128⌝ (as `Serve.spec`'s,
+  2026-12-06 srv9); `Serve_dist.wp_proofOff` supplies it from `memberUpL`'s new conjunct.
+- **Proof tree:** `etcdstart.grpcUpMAt` ends its ⌜…⌝ with `C.n = W64 128` (from `grpcCfgOk_of_startedM`'s
+  `C.n = cfg.MaxTxnOps'`); `Serve_dist.kvNR.law` (an unproved, unlinked law, `ServeOffLaws.lean`) gains the premise
+  `sint.Z n = (client.etcdMaxTxnOps : Int) →` (after `srvLevels`), which `servesOff_law_holds` passes from
+  `grpcUpMAt` (`client.sint_etcdMaxTxnOps`). Without it the law's Txn conjunct is unprovable at T3's view entry.
+- **Decision.** post-budget.md's "Follows from it" (approved with the trusted change).
