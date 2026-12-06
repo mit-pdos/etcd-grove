@@ -94,11 +94,12 @@ context_ErrAny: @
 txn__If: @
 txn__Then: @
 txn__Else: @
-# not yet proved (kvscw-call2, 2026-12-06): the calls, over the client's `kv.{Get,Put,Delete}.spec`
+# proved (kvscw-call3, 2026-12-06): callPut, callDel
+callPut: context_WithTimeoutBackground context_ErrAny putOpts @kv.Put failOf
+callDel: context_WithTimeoutBackground context_ErrAny delOpts @kv.Delete
+# not yet proved (kvscw-call2, 2026-12-06): the other calls, over the client's `kv.{Get,Put,Delete}.spec`
 # and the builder's `kv.Txn.spec`/`txn.{If,Then,Else,Commit}.spec` (`@`), through the `KV` field:
 #   callRange: context_WithTimeoutBackground rangeOpts kvsFrom @kv.Get
-#   callPut: context_WithTimeoutBackground putOpts failOf @kv.Put
-#   callDel: context_WithTimeoutBackground delOpts @kv.Delete
 #   callTxn: topTx context_WithTimeoutBackground cmpsFor opsOf txnRes failOf @kv.Txn txn__If txn__Then txn__Else @txn.Commit
 #   call: callRange callPut callDel callTxn
 #   txnwork_Apply: call isWrite
