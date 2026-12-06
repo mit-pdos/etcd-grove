@@ -8,6 +8,46 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-06: `bootstrapContract`/`bootstrapContractF` fixed at the trivial link and row -- `NewServer` cannot hand `bootstrap` its own link (d6 §13.12.3 step (i); a top-level change, accepted by Upamanyu, #50 7454979599)
+
+- **Spec.** `bootstrapContract`, `bootstrapContractF` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/InvBoot.lean`, defs:
+  the premise `bootstrap`'s contract, D13b). Texts that name them and so change meaning, not text: `NewServer.specG`/
+  `specGAt`/`specGAtA`/`specCanon`'s `"#Hboot"` (through `bootstrapContractF R`), `NewServerDist`/`NewServerDistK`/
+  `NewServerDistCanonical`'s `"#Hboot"` (through `bootstrapContract`), `MemberDir.bootContract`'s fresh case,
+  `etcdstart.bootPremise`/`bootPremiseF` (`examples/lib/etcdstart/Defs.lean`), `etcd_dist.bootPremiseDist`, and every
+  example's `Main.spec`/`startMember*.spec` that takes `bootPremise*`. No SpecPlan counterpart (SpecPlan's `bootstrap`
+  spec has no link). No axiom's text changes; no `TopLevelRobustness`/`TopLevelDefs` file changes (the one mention,
+  `dist/putget/TopLevelRobustness.lean:33`, is a docstring).
+- **Defect.** Both contracts were at `bootOk`'s defaults (`Lk := TLink.triv`, `Ir := fun _ => True`), while the four
+  first-start axioms (`bootstrap.wp_proof`, `_dist`, `One`, `Unserved`, whose statements `bootstrap.spec*` take
+  `Lk.B ∗ (∀ γB, Ir γB)` and give `bootOk … (Lk := Lk) (Ir := Ir)`) and `bootstrapRestartContract` already quantify
+  over them. So `NewServer`, which allocates its link's names (`γw`) before calling `bootstrap`, cannot obtain
+  `bootOk` at `srvLink γ γw` (§13.12.3, step 1 of 13.12's item 1).
+- **Evidence.** §13.12.3's survey; the producers (`BootBridge:202`, `BootOne:169`, `BootUnserved:96`, `BootDist:103`)
+  each instantiated an axiom at `TLink.triv` and dropped its generality.
+- **Change (before → after).** Before: `□ {{ pre }} bootstrap cfg {{ b err, ⌜err ≠ nil⌝ ∨ ⌜err = nil⌝ ∗ bootOk cfg γ
+  id ctxs N dir b }}` (`bootstrapContractF R`: `R ∗ pre`, `R ∗ (…)`). After: `□ ∀ (Lk : TLink GF) (Ir : backend.BNames
+  → IProp GF), {{ pre ∗ Lk.B ∗ (∀ γB, Ir γB) }} bootstrap cfg {{ b err, ⌜err ≠ nil⌝ ∨ ⌜err = nil⌝ ∗ bootOk cfg γ id
+  ctxs N dir b (Lk := Lk) (Ir := Ir) }}` (and the same for `bootstrapContractF R`, `R` framed as before). The direction:
+  the contract, and so every premise built from it (`#Hboot`, `bootPremise*`, `bootPremiseDist`, the examples'
+  `Main.spec` premises), gets **stronger** (its instance at `TLink.triv`/`fun _ => True` is the old contract, the
+  trivial link's `B` and row being `True`); each is discharged, as before, from the axioms in its linking module, which
+  already quantify over `Lk Ir` (the producers now pass the caller's `Lk Ir` through instead of `TLink.triv`).
+  `NewServer` still instantiates it at `TLink.triv` (step (ii) moves it to `srvLink`), so no runtime proof changes.
+  `bootstrapLeftContract` (`CrashInterim.lean`, a law's statement, not an axiom, used by nothing) stays at the trivial
+  link: to generalize when it becomes an axiom.
+- **Decision.** Accepted by Upamanyu 2026-12-06 (#50 7454979599, relayed by coordinator-E), as a **top-level change**.
+  coordinator-E's first approval (#50 7453905614) was conditional on no top-level statement file or trusted definition it
+  names mentioning `bootstrapContract*`/`bootPremise*`; the condition fails at one statement: `k8s_robust_single_process.spec`
+  (`Spec/.../k8s/all/TopLevelRobustness.lean:142-148`) takes `Hprem₁`/`Hprem₂ : ⊢ k8s_etcd3N.premises …`/
+  `k8s_compactorN.premises …` (`k8s/etcd3/ClusterN.lean:88`, `k8s/compactor/ClusterN.lean:76`), which unfold to
+  `etcdstart.bootPremise` and so `bootstrapContract`. There the generalization strengthens a top-level hypothesis (weakens
+  that theorem); the stronger premise is discharged from the same four axioms (`bootstrap.wp_proof`, `_dist`, `One`,
+  `Unserved`, texts unchanged), as its `Results` proof does. The statement file's text does not change (sha256 equal to
+  `lean`'s). Restating that example's premises onto the axioms (so it takes no `bootPremise` hypothesis) is deferred to
+  #76's conversion of the example. Every other top-level statement: no reach (`etc/theorem-loc.py --list-tcb`, the 54
+  statements of `Spec/**/TopLevelRobustness.lean`). To land from `imgrow9/2026-12-06` with the statement diff in the land
+  request.
 ## 2026-12-06: `snap.Snapshotter.SaveDBFrom.spec` (trusted, #88 F1) is false for a reader `io.Copy` reads other than through `Read`; new `http.copyReadsOnly`, in its pre and in `http.bodyStream` once a byte is read (option (a) of coordinator-E #88 7454061123, widened by its review)
 
 - **Spec.** `Spec/go_etcd_io/etcd/server/v3/etcdserver/api/snap/Snapshotter__SaveDBFrom.lean` (axiom); the definition
