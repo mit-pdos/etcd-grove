@@ -408,7 +408,7 @@ def run_groups(fn, groups, size=len):
     return out
 
 
-TCB_CACHE_VERSION = "tcb-report-cache 2"
+TCB_CACHE_VERSION = "tcb-report-cache 3"  # 3: the closure from the .ileans
 TCB_CACHE_SCRIPTS = ("tcb-report.lean", "proof_roots.py", "goose.py", "lean_cache.py")
 TCB_CACHE_MAX_BYTES = 40 << 30  # the largest group's entry is 560 MB
 TCB_GROUP_LINE = b'{"t":"group"}\n'
@@ -450,8 +450,7 @@ def run(json_path, prog):
         try:
             ctx = lean_cache.KeyContext(env, TCB_CACHE_VERSION, TCB_CACHE_SCRIPTS, ("TCB_",),
                                         os.path.join(ROOT, ".lake", "tcb-report-hashes.json"))
-            for i, mods in enumerate(runs):
-                keys[i] = ctx.key([*tcb_args(), *mods], mods)[0]
+            keys = [k for k, _ in ctx.keys([([*tcb_args(), *mods], mods) for mods in runs])]
         except lean_cache.NoCache as e:
             print(f"{prog}: not using the cache: {e}", file=sys.stderr)
             ctx = None
