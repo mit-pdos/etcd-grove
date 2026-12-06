@@ -33,6 +33,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ProposeOn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvProposer
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AuthBound
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__AuthInfoFromCtx
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.KVRefused
 
 @[expose] public section
 
@@ -562,17 +563,7 @@ instance infoBoundM_persistent (on : Bool) (s : Loc) (E : apply.AEnv GF) (tok : 
     Persistent (infoBoundM (GF := GF) on s E tok info) := by
   cases on <;> unfold infoBoundM <;> infer_instance
 
-/-- **A put refused at the state `σ`** (kvscw, #84; T2's `putRefusedAt`): a flagged put
-(`IgnoreValue`/`IgnoreLease`) of a key missing at `σ` (etcd's `checkAndGetPrevKV`: `ErrKeyNotFound`,
-at the apply; `kvOpStep` leaves `σ`). -/
-def putRefusedAt (o : OpFull) (σ : KVState) : Prop :=
-  txn.needsPrev o = true ∧ (mvcc.findKey o.key σ.kvs).isNone
-
-/-- **A transaction refused at the state `σ`** (kvscw, #84; T3's `txnRefusedAt`): a writing
-transaction whose taken branch has a flagged put of a key missing at `σ` (`checkTxn`:
-`ErrKeyNotFound`). -/
-def txnRefusedAt (t : TxnModel) (σ : KVState) : Prop :=
-  txn.txnReadonly t = false ∧ ¬ txn.PathsIgnOk σ.kvs (t.branch (txn.txnOk σ.kvs t))
+-- (`putRefusedAt`, `txnRefusedAt`: in `KVRefused.lean`.)
 
 /-- **What a transaction's apply error says of its update** (kvscw P3, #84, 2026-12-05): of a
 plain transaction, if the error is `etcdserver/errors.ErrKeyNotFound`'s, the client's update fired at

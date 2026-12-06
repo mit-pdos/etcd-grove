@@ -19103,3 +19103,21 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   (`Serve.specAt`, `Serve_dist`'s auth-off half) is not changed: its member comes from `Serve_dist`'s trusted pre
   (`memberUpL`/`memberUpLK`), so the budget there needs a trusted change (reported to the lead).
 - **Decision.** Proof-internal, the kvscw lead's brief to srv9 (`C.n = W64 128` in `grpcUp*`).
+
+## 2026-12-06 — T2 in process: `etcdPutSpecV` at the approved text, the members' `Put` registered in the E form (#84 kvscw P4, helper srv9)
+
+- **Trusted (approved T2, post-s1.md):** `client.etcdPutSpecV` is T2's text verbatim (`kvRefusalDescs`/`keyNotFoundDesc`
+  opened in its section); `putStOkV` gains `¬ putRefusedAt o σ` as the last conjunct of its ⌜…⌝. `putRefusedAt` and
+  `txnRefusedAt` moved unchanged from `ReqOn.lean` to `etcdserver/KVRefused.lean` (so the client's view can name them).
+- **Spec** (proved): `Spec/github_com/mit_pdos/etcd_grove/examples/etcd/txnlin/Check.lean`, premise
+  `isGrpcRpc ep go!"/etcdserverpb.KV/Put" (EtcdGrove.client.etcdPutSpec E γr cid mid)` →
+  `isGrpcRpcMd ep go!"/etcdserverpb.KV/Put" (EtcdGrove.client.etcdPutSpecE E γr cid mid)` (as its `Range` premise): its
+  proof builds `kvRegsAt`, whose `Put` is now the E form, and a plain registration does not give an E one (the
+  registration is contravariant in the caller's error outcome).
+- **Proof tree:** `etcdPutSpecEW`/`etcdPutSpecE` (`KVService.lean`, `etcdPutSpecMW false`'s arms without auth),
+  `etcdPutSpec_E`, `etcdPutSpecE_M` (`KVServiceOn`), `etcdPutSpecV_E` (replaces `etcdPutSpecV_plain`), `putAns_stV`
+  (from `kvs_put_applied_found`: `backendStep`'s applied arm), `kvRegs_putE`; `kvRegsAt`, `etcdstart.etcdKVAt`,
+  `cluster3`'s registrations and `client.etcd_kv_served*`'s posts hold `Put` as `isGrpcRpcMd … etcdPutSpecE`
+  (`kvRegs_put` derives the plain one).
+- **Decision.** The approved S1 plan's P4/T2 (kvscw lead's brief to srv9). The Check premise change departs from the
+  brief's "keep it plain" (impossible, above): for the lead.

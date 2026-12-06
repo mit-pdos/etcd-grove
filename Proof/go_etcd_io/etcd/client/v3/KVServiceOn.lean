@@ -791,6 +791,40 @@ theorem etcdPutSpecM_false (T : IProp GF) [Persistent T] (E : apply.AEnv GF)
     ipureintro; rfl
   · iintro -; iapply HΨe
 
+/-- `etcdPutSpecE`'s caller meets the spec over the mode with auth off (T2's arms; the auth gate
+`on = true` vacuous). -/
+theorem etcdPutSpecE_M (T : IProp GF) [Persistent T] (E : apply.AEnv GF)
+    (ρ : ReqNames) (cid mid : w64) :
+    ∀ md o Φ Ψe, etcdPutSpecE (GF := GF) E ρ.rd cid mid md o Φ Ψe ⊢
+      |==> etcdPutSpecM false T E ρ cid mid md o Φ Ψe := by
+  intro md o Φ Ψe
+  unfold etcdPutSpecE etcdPutSpecEW etcdPutSpecM etcdPutSpecMW
+  iintro ⟨#HΨe, %F, #HF, %Q, %Hl, Hau, Hk⟩
+  imod (kvOpAuM_of_au1 _ T E ρ (auth.mdTokenOf md) (.put o) Q) $$ Hau with Hau
+  imodintro
+  isplitr
+  · iintro !> %d %hd
+    iapply HΨe
+    ipureintro
+    rcases hd with hd | hd
+    · cases hd
+    · exact hd
+  iexists F
+  iframe HF
+  iexists Q
+  isplitr
+  · ipureintro; exact Or.inl Hl
+  isplitl [Hau]
+  · iexact Hau
+  isplit
+  · iintro %m Hm Hr -
+    icases Hk with ⟨Hk, -⟩
+    iapply Hk $$ Hm
+    iapply Hr
+    ipureintro; rfl
+  · icases Hk with ⟨-, Hk⟩
+    iexact Hk
+
 theorem etcdDeleteSpecM_false (T : IProp GF) [Persistent T] (E : apply.AEnv GF)
     (ρ : ReqNames) (cid mid : w64) :
     ∀ md o Φ Ψe, GrpcSpec.md (etcdDeleteSpec (GF := GF) E ρ.rd cid mid) md o Φ Ψe ⊢

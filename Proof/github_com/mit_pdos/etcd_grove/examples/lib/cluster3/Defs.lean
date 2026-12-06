@@ -250,7 +250,7 @@ theorem memberServed_none (γn : NetNames GF) (s : Loc) (id : w64) (ρ : ReqName
     ⌜envAgree E E₀ ∧ E.authOn = false⌝ ∗
     isServerReq s E { ρ with wait := γw } ∗ isServerRead s E ρ.rd ∗ srvGoRes s ∗
     etcdstart.srvPeerCtl γn s id ∗
-    isGrpcRpc client go!"/etcdserverpb.KV/Put" (EtcdGrove.client.etcdPutSpec E ρ.rd cid mid) ∗
+    isGrpcRpcMd client go!"/etcdserverpb.KV/Put" (EtcdGrove.client.etcdPutSpecE E ρ.rd cid mid) ∗
     isGrpcRpcMd client go!"/etcdserverpb.KV/Range" (EtcdGrove.client.etcdRangeSpecE E ρ.rd cid mid) ∗
     isGrpcRpc client go!"/etcdserverpb.KV/DeleteRange"
       (EtcdGrove.client.etcdDeleteSpec E ρ.rd cid mid) ∗
@@ -336,7 +336,7 @@ theorem memberAt_none (γn : NetNames GF) (s : Loc) (id : w64) (ρ : ReqNames) (
     (cid mid : w64) (R : v3rpc.WSrv GF) (b c : GoString) (γ : SrvRaft) (cmp : Bool) :
     memberAt γn s id ρ E cid mid R b c γ cmp .none =
   iprop(memberRegs .none b s E ρ cid mid R ∗ ⌜noRefusalAt b⌝ ∗ isServerRead s E ρ.rd ∗
-    isGrpcRpc c go!"/etcdserverpb.KV/Put" (EtcdGrove.client.etcdPutSpec E ρ.rd cid mid) ∗
+    isGrpcRpcMd c go!"/etcdserverpb.KV/Put" (EtcdGrove.client.etcdPutSpecE E ρ.rd cid mid) ∗
     isGrpcRpcMd c go!"/etcdserverpb.KV/Range" (EtcdGrove.client.etcdRangeSpecE E ρ.rd cid mid) ∗
     isGrpcRpc c go!"/etcdserverpb.KV/DeleteRange"
       (EtcdGrove.client.etcdDeleteSpec E ρ.rd cid mid) ∗

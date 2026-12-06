@@ -4,7 +4,7 @@
 
 The view specs (`etcdPutSpecV`, ...: heap-free, at the cluster's KV names `γk` alone, in the
 client's own terms) are `KVService.lean`'s, where the client's `isKv` registers them; with the
-conversions from the member's auth-off specs (`etcdPutSpecV_plain`, ...). Here:
+conversions from the member's auth-off specs (`etcdPutSpecV_E`, ...). Here:
 
 * **The messages' wire parts** (heap-free, `putReqWire`, ...; `pbPutRequest_wire`, ... at a machine's
   heap, `rfl`), as `grpcdriver/SvcG.lean`'s.
@@ -114,15 +114,15 @@ variable [mvcc_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
 variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- **The view's `Put` meets a member's auth-off spec over the mode** (after an update; through
-`etcdPutSpecV_plain`): at names of the same KV (`kvSame`), with the store's receipts bounded. -/
+`etcdPutSpecV_E`, `etcdPutSpecE_M`): at names of the same KV (`kvSame`), with the store's receipts bounded. -/
 theorem etcdPutSpecV_M (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (ρ : ReqNames)
     (cid mid : w64) (γk : KVNames) (hk : kvSame ρ.rd.kv γk) (hrb : receiptBound GF ≤ 2 ^ 62) :
     ∀ md o Φ Ψe, etcdPutSpecV (GF := GF) γk md o Φ Ψe ⊢
       |==> etcdPutSpecM false T E ρ cid mid md o Φ Ψe := by
   intro md o Φ Ψe
   iintro H
-  imod (etcdPutSpecV_plain E ρ.rd cid mid γk hk hrb md o Φ Ψe) $$ H with H
-  iapply (etcdPutSpecM_false T E ρ cid mid md o Φ Ψe) $$ H
+  imod (etcdPutSpecV_E E ρ.rd cid mid γk hk hrb md o Φ Ψe) $$ H with H
+  iapply (etcdPutSpecE_M T E ρ cid mid md o Φ Ψe) $$ H
 
 /-- **The view's `Range` meets a member's spec in either auth mode** (after an update): at names
 of the same KV, with the store's receipts bounded; the auth index's lower bound `0`

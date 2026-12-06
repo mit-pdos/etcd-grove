@@ -2792,7 +2792,7 @@ theorem etcd_kv_served_with [HasExt reflectExt] (addr : GoString) (p q s : Loc)
         srvInterceptorOk iu (levelTok 0) v3rpc.learnerReqOk ∗
         grpcServerAt addr [il, im, iu] regs etcdTys sms ∗ srvRevokeBuilt s E ∗ srvRunPool s E γr ∗
         (□ [∗list] m ∈ ms, grpcRunOkMd #m.handler m.srv [il, im, iu] m.spec) ⊢
-      |={⊤}=> isGrpcRpc addr go!"/etcdserverpb.KV/Put" (etcdPutSpec E ρ.rd cid mid) ∗
+      |={⊤}=> isGrpcRpcMd addr go!"/etcdserverpb.KV/Put" (etcdPutSpecE E ρ.rd cid mid) ∗
         isGrpcRpcMd addr go!"/etcdserverpb.KV/Range" (etcdRangeSpecE E γr cid mid) ∗
         isGrpcRpc addr go!"/etcdserverpb.KV/DeleteRange" (etcdDeleteSpec E ρ.rd cid mid) ∗
         isGrpcRpc addr go!"/etcdserverpb.KV/Txn" (etcdTxnSpec E ρ.rd γr cid mid) ∗
@@ -2812,7 +2812,7 @@ theorem etcd_kv_served_with [HasExt reflectExt] (addr : GoString) (p q s : Loc)
     iframe; iframe #
     ipureintro; rw [hM]; simp
   rw [hon]
-  ihave #H1' := isGrpcRpcMd_mono_upd _ _ _ _ (etcdPutSpecM_false (srvTLSId s) E ρ cid mid) $$ H1
+  ihave #H1' := isGrpcRpcMd_mono_upd _ _ _ _ (etcdPutSpecE_M (srvTLSId s) E ρ cid mid) $$ H1
   ihave #H2' := isGrpcRpcMd_mono_upd _ _ _ _ (etcdRangeSpecE_M (srvTLSId s) E γr cid mid) $$ H2
   ihave #H3' := isGrpcRpcMd_mono_upd _ _ _ _ (etcdDeleteSpecM_false (srvTLSId s) E ρ cid mid) $$ H3
   ihave #H4' := isGrpcRpcMd_mono_upd _ _ _ _ (etcdTxnSpecM_false (srvTLSId s) E ρ γr cid mid) $$ H4
@@ -2820,7 +2820,7 @@ theorem etcd_kv_served_with [HasExt reflectExt] (addr : GoString) (p q s : Loc)
   imodintro
   iframe Hle
   isplitl []
-  · iapply (isGrpcRpc_md _ _ _).2; iexact H1'
+  · iexact H1'
   isplitl []
   · iexact H2'
   isplitl []
@@ -2858,7 +2858,7 @@ theorem etcd_kv_served [HasExt reflectExt] (addr : GoString) (p q s : Loc)
         srvInterceptorOk im iprop(True) v3rpc.learnerReqOk ∗
         srvInterceptorOk iu (levelTok 0) v3rpc.learnerReqOk ∗
         grpcServerAt addr [il, im, iu] regs etcdTys sms ∗ srvRevokeBuilt s E ∗ srvRunPool s E γr ⊢
-      |={⊤}=> isGrpcRpc addr go!"/etcdserverpb.KV/Put" (etcdPutSpec E ρ.rd cid mid) ∗
+      |={⊤}=> isGrpcRpcMd addr go!"/etcdserverpb.KV/Put" (etcdPutSpecE E ρ.rd cid mid) ∗
         isGrpcRpcMd addr go!"/etcdserverpb.KV/Range" (etcdRangeSpecE E γr cid mid) ∗
         isGrpcRpc addr go!"/etcdserverpb.KV/DeleteRange" (etcdDeleteSpec E ρ.rd cid mid) ∗
         isGrpcRpc addr go!"/etcdserverpb.KV/Txn" (etcdTxnSpec E ρ.rd γr cid mid) ∗
@@ -3870,7 +3870,7 @@ theorem etcd_kv_started_with [HasExt reflectExt] (addr : GoString) (gs q p s : L
           □ ∀ md γ, m.spec md γ (m.dn md γ)) ⊢
       |={⊤}=> grpcServeTok gs lis addr (grpcStartSvc [il, im, iu] regs etcdTys sms) ∗
         ([∗list] m ∈ sms, isGrpcStreamMd addr m.name m.Up m.spec) ∗
-        isGrpcRpc addr go!"/etcdserverpb.KV/Put" (etcdPutSpec E ρ.rd cid mid) ∗
+        isGrpcRpcMd addr go!"/etcdserverpb.KV/Put" (etcdPutSpecE E ρ.rd cid mid) ∗
         isGrpcRpcMd addr go!"/etcdserverpb.KV/Range" (etcdRangeSpecE E γr cid mid) ∗
         isGrpcRpc addr go!"/etcdserverpb.KV/DeleteRange" (etcdDeleteSpec E ρ.rd cid mid) ∗
         isGrpcRpc addr go!"/etcdserverpb.KV/Txn" (etcdTxnSpec E ρ.rd γr cid mid) ∗
@@ -3879,7 +3879,7 @@ theorem etcd_kv_started_with [HasExt reflectExt] (addr : GoString) (gs q p s : L
         grpcServerAt addr [il, im, iu] regs etcdTys sms ∗
         □ (∀ a, grpcServerAt a [il, im, iu] regs etcdTys sms ={⊤}=∗
           ([∗list] m ∈ sms, isGrpcStreamMd a m.name m.Up m.spec) ∗
-          isGrpcRpc a go!"/etcdserverpb.KV/Put" (etcdPutSpec E ρ.rd cid mid) ∗
+          isGrpcRpcMd a go!"/etcdserverpb.KV/Put" (etcdPutSpecE E ρ.rd cid mid) ∗
           isGrpcRpcMd a go!"/etcdserverpb.KV/Range" (etcdRangeSpecE E γr cid mid) ∗
           isGrpcRpc a go!"/etcdserverpb.KV/DeleteRange" (etcdDeleteSpec E ρ.rd cid mid) ∗
           isGrpcRpc a go!"/etcdserverpb.KV/Txn" (etcdTxnSpec E ρ.rd γr cid mid) ∗
@@ -3896,7 +3896,7 @@ theorem etcd_kv_started_with [HasExt reflectExt] (addr : GoString) (gs q p s : L
   -- bridge's), then at `addr`
   ihave #Htab : iprop(□ ∀ a, grpcServerAt a [il, im, iu] regs etcdTys sms ={⊤}=∗
       ([∗list] m ∈ sms, isGrpcStreamMd a m.name m.Up m.spec) ∗
-      isGrpcRpc a go!"/etcdserverpb.KV/Put" (etcdPutSpec E ρ.rd cid mid) ∗
+      isGrpcRpcMd a go!"/etcdserverpb.KV/Put" (etcdPutSpecE E ρ.rd cid mid) ∗
       isGrpcRpcMd a go!"/etcdserverpb.KV/Range" (etcdRangeSpecE E γr cid mid) ∗
       isGrpcRpc a go!"/etcdserverpb.KV/DeleteRange" (etcdDeleteSpec E ρ.rd cid mid) ∗
       isGrpcRpc a go!"/etcdserverpb.KV/Txn" (etcdTxnSpec E ρ.rd γr cid mid) ∗
@@ -3952,7 +3952,7 @@ theorem etcd_kv_started [HasExt reflectExt] (addr : GoString) (gs q p s : Loc)
           □ ∀ md γ, m.spec md γ (m.dn md γ)) ⊢
       |={⊤}=> grpcServeTok gs lis addr (grpcStartSvc [il, im, iu] regs etcdTys sms) ∗
         ([∗list] m ∈ sms, isGrpcStreamMd addr m.name m.Up m.spec) ∗
-        isGrpcRpc addr go!"/etcdserverpb.KV/Put" (etcdPutSpec E ρ.rd cid mid) ∗
+        isGrpcRpcMd addr go!"/etcdserverpb.KV/Put" (etcdPutSpecE E ρ.rd cid mid) ∗
         isGrpcRpcMd addr go!"/etcdserverpb.KV/Range" (etcdRangeSpecE E γr cid mid) ∗
         isGrpcRpc addr go!"/etcdserverpb.KV/DeleteRange" (etcdDeleteSpec E ρ.rd cid mid) ∗
         isGrpcRpc addr go!"/etcdserverpb.KV/Txn" (etcdTxnSpec E ρ.rd γr cid mid) ∗
@@ -3960,7 +3960,7 @@ theorem etcd_kv_started [HasExt reflectExt] (addr : GoString) (gs q p s : Loc)
         grpcServerAt addr [il, im, iu] regs etcdTys sms ∗
         □ (∀ a, grpcServerAt a [il, im, iu] regs etcdTys sms ={⊤}=∗
           ([∗list] m ∈ sms, isGrpcStreamMd a m.name m.Up m.spec) ∗
-          isGrpcRpc a go!"/etcdserverpb.KV/Put" (etcdPutSpec E ρ.rd cid mid) ∗
+          isGrpcRpcMd a go!"/etcdserverpb.KV/Put" (etcdPutSpecE E ρ.rd cid mid) ∗
           isGrpcRpcMd a go!"/etcdserverpb.KV/Range" (etcdRangeSpecE E γr cid mid) ∗
           isGrpcRpc a go!"/etcdserverpb.KV/DeleteRange" (etcdDeleteSpec E ρ.rd cid mid) ∗
           isGrpcRpc a go!"/etcdserverpb.KV/Txn" (etcdTxnSpec E ρ.rd γr cid mid) ∗
@@ -4535,7 +4535,7 @@ theorem etcd_kv_lease_served [HasExt reflectExt] (addr : GoString) (p q lp ql s 
         srvInterceptorOk im iprop(True) v3rpc.learnerReqOk ∗
         srvInterceptorOk iu (levelTok 0) v3rpc.learnerReqOk ∗
         grpcServerAt addr [il, im, iu] regs etcdTys sms ∗ srvRevokeBuilt s E ∗ srvRunPool s E γr ⊢
-      |={⊤}=> isGrpcRpc addr go!"/etcdserverpb.KV/Put" (etcdPutSpec E ρ.rd cid mid) ∗
+      |={⊤}=> isGrpcRpcMd addr go!"/etcdserverpb.KV/Put" (etcdPutSpecE E ρ.rd cid mid) ∗
         isGrpcRpcMd addr go!"/etcdserverpb.KV/Range" (etcdRangeSpecE E γr cid mid) ∗
         isGrpcRpc addr go!"/etcdserverpb.KV/DeleteRange" (etcdDeleteSpec E ρ.rd cid mid) ∗
         isGrpcRpc addr go!"/etcdserverpb.KV/Txn" (etcdTxnSpec E ρ.rd γr cid mid) ∗

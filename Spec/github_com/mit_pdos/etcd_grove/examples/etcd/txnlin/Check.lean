@@ -49,7 +49,7 @@ abbrev Check.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.txnlin ∗
       context.isClosedchanInit ∗
       isNewClient cl [ep] V ∗ EtcdGrove.client.clientWriteOnce cl [ep] ∗
-      isGrpcRpc ep go!"/etcdserverpb.KV/Put" (EtcdGrove.client.etcdPutSpec E γr cid mid) ∗
+      isGrpcRpcMd ep go!"/etcdserverpb.KV/Put" (EtcdGrove.client.etcdPutSpecE E γr cid mid) ∗
       isGrpcRpcMd ep go!"/etcdserverpb.KV/Range" (EtcdGrove.client.etcdRangeSpecE E γr cid mid) ∗
       isGrpcRpc ep go!"/etcdserverpb.KV/DeleteRange" (EtcdGrove.client.etcdDeleteSpec E γr cid mid) ∗
       isGrpcRpc ep go!"/etcdserverpb.KV/Txn" (EtcdGrove.client.etcdTxnSpec E γr γr cid mid) ∗
