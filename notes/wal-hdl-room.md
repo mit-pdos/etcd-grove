@@ -1,6 +1,37 @@
 # The WAL's layer-1 handle room: how far `wal.Reopen.specSrv.law` is from a theorem (scope probe, 2026-12-06)
 
-## START HERE (WHR-8, 2026-12-06: plan step 1 COMPLETE, full build GREEN)
+## START HERE (WHR-9, 2026-12-06: step 2 WRITTEN, build RED at its first file; task 0 OK)
+
+- **Task 0 (`bootstrap.walHandleStepK.law`, `b4r-r18` `6a42801f7f`, `CrashCoreLaws.lean:46`): OK for `walOpenWS_alloc`.**
+  Mask: any `E`, no later; `walOpenWS_alloc` allocates its invariant at any `E` (its `inext` is the allocation's own).
+  Inputs: once step 3 makes `walHdl`'s covered arm `walOpenWFI`, the law's `walOpenWFI` gives `walHdl a.Sio`; `walFilesK … true`
+  gives `walDiskAtI`/`walNamed` and (`walFilesFactsC` at `walRestartHist Hs`) metadata, `sized`, `walEntsSized`, `walRead`, so
+  `walHistH h (walRestartHist Hs) true` with a fresh `γh` (`monoListAuth` allocated); `walPurgeW` is `walPurgeRight`; the synced
+  bound at `|walRestartHist Hs|` is `restartOkL`'s; `walLenLb … 0` from the length bound (`walLenLb_mono`); `walAreaOk` is
+  persistent and goes into `storage.walOpen`. One remark, not a blocker: the **half call permission** is consumed and nothing in
+  the post uses it (`restartOkL` has no call permission; `walAreaHeld`, which `wal.restartOkL_bundle` needs, does). Either give it
+  back in the post beside the path share and `walAreaRes`, or drop it from the inputs.
+- **Step 2, commit `7fc0624583` (WIP), UNBUILT past its first file.** Written: `FsExts.lean` defines `etcdFsSemStall`
+  (`Fs.fsSemStall (etcdSQ ∧ NoFileMax allIo) etcdCQ`) and `etcdFsExtsStall` in place of `etcdFsSem`/`etcdFsExtsSemantics`;
+  `etcdFsSemOk` from `Fs.fsSemStall_ok` + `Fs.stepKeepsNS_noFileMax` (new, `Stall.lean`); new `etcdFsSQSat` (from `fsSemStall_sat`
+  by `fsStepSat_and_left`) feeds `etcdFsNoErr`/`etcdFsExts_sat{,L}` (names kept). `NetExts.lean`: `etcdNetExtsStall` in place of
+  `etcdNetExtsSemantics`. `EnvTransfer.lean`: only the stall transfers (the duplicate defs, `etcdNetExts_robust`/`etcdFsExts_robust`
+  and their helpers are gone). `FilteredSem.fs_crash_interpS` generalized in place: `(S) (Q) (hc : S.crash → OsCrash ∧ Q)`;
+  callers `AdequacyS`, `NetFs/EnvTransfer`, `NetExtsCrash` (at `etcdFsSemStall`) pass `fun _ _ h => h`. 48 Proof files were
+  renamed mechanically (`etcdFsSem`→`etcdFsSemStall`, `etcd{Net,Fs}ExtsSemantics`→`…Stall`, `…_robust`→`…_robust_stall`).
+  `TopLevelDefs.lean` files: only their `attribute [local instance]` lines (no definition there takes `GooseSemantics`; `HeapGS`
+  depends on `GooseExts`/`GooseInterp` only, so this changes no meaning); their docstrings, and those of the trusted defs in
+  `FsExts`/`NetExts` (`etcdSQ`, `etcdCQ`, `etcdEnvAssumption`, `etcdNetExtsReal`), are left alone (stale names in comments).
+  The approved k8s/all Spec change is applied: `Hprem₁`/`Hprem₂` `letI := etcdNetExtsStall;`, the import of `EnvTransfer`, the
+  comments at 59/62 and 141 (62: `Fs.fsSemWithS etcdSQ etcdCQ` → `etcdFsSemStall`, the same header sentence).
+- **Full build: RED at its first changed file**: `GooseLang/Ext/Fs/Stall.lean:84:17` Unknown constant
+  `Perennial.Fs.StepAssumption.and` (and `:88:8` follows from it). Fix: add `public import GooseLang.Ext.Fs.NoMapLockErr`
+  to `Stall.lean` (and `GooseLang.Ext.Fs.FilteredSem` if `StepKeeps` is also missing). Nothing downstream of `Stall` was
+  checked: every other edit is unverified. Then the full build again, `tier-check`/`bounds-check`/`tcb-report --check`.
+- **What step 3 needs first:** a green step 2. Then the ledger entry (`notes/specs-only/ledger.md`) for dropping the room premises,
+  before editing the WAL Spec files.
+
+### Earlier START HERE (WHR-8, 2026-12-06: plan step 1 COMPLETE, full build GREEN)
 
 - **Step 1 done.** Full `lake build` green (74537 jobs, after `e59c15df18`); `etc/tier-check.py --check` ok (191 known),
   `etc/bounds-check.py --check` ok (380). Fixes: `ed8e7e937d` (TailWriter/W/WNE: the commit arm's `Hclose` takes
