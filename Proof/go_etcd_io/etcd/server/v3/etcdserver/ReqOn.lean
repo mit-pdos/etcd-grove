@@ -1499,7 +1499,7 @@ theorem putKn_of_appliedErrM (on : Bool) (E : apply.AEnv GF) (ρ : ReqNames) (op
   have Hk : apply.dispatchKind (apply.withHeader (irrPut op) hm) = .put := by
     rw [dispatchKind_withHeader, irrPut_kind]
   iunfold appliedErrM at H
-  icases H with ⟨%ar, %v, %L, #Hv, %He, -, Hr, #HQ⟩
+  icases H with ⟨%ar, %v, %L, #Hv, %He, -, Hr, #HQ, -⟩
   iunfold resultIsM at Hr
   icases Hr with ⟨%Hnn, %y, %y', %out, %Hs, %Hao, Hres, -⟩
   obtain ⟨Hstep, -, -, Hmo⟩ := Hs
@@ -1929,7 +1929,7 @@ theorem txnKn_of_appliedErrM (on : Bool) (E : apply.AEnv GF) (ρ : ReqNames) (tw
   have Hk : apply.dispatchKind (apply.withHeader (irrTxn tw) hm) = .txn := by
     rw [dispatchKind_withHeader, irrTxn_kind]
   iunfold appliedErrM at H
-  icases H with ⟨%ar, %v, %L, #Hv, %He, -, Hr, #HQ⟩
+  icases H with ⟨%ar, %v, %L, #Hv, %He, -, Hr, #HQ, -⟩
   iunfold resultIsM at Hr
   icases Hr with ⟨%Hnn, %y, %y', %out, %Hs, %Hao, Hres, -⟩
   obtain ⟨Hstep, -, -, Hmo⟩ := Hs

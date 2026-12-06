@@ -224,7 +224,7 @@ theorem authnRaft_on (hRR : EtcdServer.raftRequest.spec (GF := GF) (hG := hG))
     · ipureintro; exact Hre
     ihave #Pauth : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth $$ []
     · iPkgInit
-    icases Hx with (⟨%hm, %rq', %Hw, Happ, -⟩ | ⟨#HpF, -, #HnA⟩)
+    icases Hx with (⟨%hm, %rq', %Hw, Happ, -⟩ | ⟨-, #HpF, -, #HnA⟩)
     · have hk : apply.dispatchKind rq' = .authenticate := by
         rw [Hw]; exact dispatchKind_irrAuthenticate name pre hm
       have hn : apply.needAdminPermission rq' = false := by

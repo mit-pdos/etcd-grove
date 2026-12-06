@@ -536,7 +536,7 @@ local macro "piro_tail" : tactic => `(tactic| (
       iapply HΦ
       iframe Hrd Hard Hpost
   · ihave #HpE := propErrIs_marshal _ HmIs $$ HmNc HmMsg
-  · rcases merr with mei | _
+    rcases merr with mei | _
     · ihave #HpF := propFailIs_marshal _ HmIs $$ []
       · iframe #
       ihave #HnA := authNA_marshal rq _ HmIs $$ Pauth
