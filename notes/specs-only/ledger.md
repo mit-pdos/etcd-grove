@@ -10,8 +10,9 @@ One entry per defect, newest first, in this format:
 ```
 ## 2026-12-06: `auth.authStore.lockedReadTx.spec`/`.specLb`/`.specL` and the auth store's currency invariant `curInv`: an auth-on server's stop could not release the auth store's share of the backend (no proof of a stop at `.on γa`); the reads take the caller's `enabledVerdict M true`, and `curInv` gains a "closed off" branch (no-mode N3 m5a, design (c))
 
-- **Spec.** `Spec/go_etcd_io/etcd/server/v3/auth/authStore__lockedReadTx.lean` (proved), and the variants
-  `auth.authStore.lockedReadTx.specLb` (`Proof/.../auth/ReadLb.lean`) and `.specL` (`Proof/.../auth/Latest.lean`);
+- **Spec.** `Spec/go_etcd_io/etcd/server/v3/auth/authStore__lockedReadTx.lean` (proved), and the variant
+  `auth.authStore.lockedReadTx.specLb` (`Proof/.../auth/ReadLb.lean`); not `.specL` (`Proof/.../auth/Latest.lean`:
+  its caller, the apply thread, holds the write side `authWHeldM` and lends no currency, so it is unchanged);
   the store's currency invariant `auth.curInv` (`Proof/.../auth/InvAuth.lean`, a definition no axiom names).
   SpecPlan: `SpecPlan/Spec/go_etcd_io/etcd/server/v3/auth/authStore__lockedReadTx.lean` is an unexported helper's
   spec, over opaque predicates; nothing to change there.
@@ -26,7 +27,7 @@ One entry per defect, newest first, in this format:
   `CheckPassword`, `isOpPermitted`, `IsAdminPermitted`, calls `lockedReadTx` only after `IsAuthEnabled()` answered
   true; Q5: with auth never enabled, nothing reads the auth backend after `be.Close`; with auth enabled, a request
   can, the auth-store variant of `issues/etcd-read-after-backend-close-panic.md`).
-- **Change (before → after).** The three `lockedReadTx` specs' pre gain `enabledVerdict M true` (the caller's
+- **Change (before → after).** The two `lockedReadTx` specs' pre replace `⌜M.isOn = true⌝` by `enabledVerdict M true` (which implies it) (the caller's
   `IsAuthEnabled` answer; every caller holds it: a stronger pre, it claims less). `curInv` gains (i) the conjunct
   `⌜n = 0⌝ ∨ enabledVerdict (.on γa) true` (a reader in its section was let in by an enabled state) and (ii) in the
   abandoned branch, beside its every token, the alternative `authHistOff γa` (the admin side's half of the history,
@@ -34,7 +35,7 @@ One entry per defect, newest first, in this format:
   `n = 0` from (i) and the frozen disabled history) gives the backend's lifecycle share back; the server's stop, at
   the deployment's auth setting `ρ.rd.kv.au = false` (`srvStop.scope`), proves `authHistOff` from the KV invariant
   (`authStateAt_disabled`'s argument). An auth-on (`au = true`) stop still has no proof (design (a), the census).
-- **Decision.** Lead's choice (design (c)), pending coordinator-E's OK (#84).
+- **Decision.** OK coordinator-E #84 7462969780 (design (c)).
 
 ## 2026-12-06: `proto.MarshalIRR.spec` (trusted) still false after R1: its pre owned nothing of the five presence-only sub-messages, whose `unknownFields` `proto.Marshal` reads and `proto.UnmarshalPbReuse` (proved) writes; the pre now owns them read-only (`apply.presentUfIs`), and the five auth entry points that pass their caller's request take it of it (kvscw-r1d, the review of kvscw-r1c's F1)
 

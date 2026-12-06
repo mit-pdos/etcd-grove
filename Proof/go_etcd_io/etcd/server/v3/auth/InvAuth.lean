@@ -1145,8 +1145,12 @@ def curInv (γa : AuthNames) : IProp GF :=
     (authCur γc (curFrac K n) ∨
       (authBkCur γa (1 : Qp).half γc ∗ (ownToks γa.rdt K ∨ authHistOff γa) ∗ ⌜n = 0⌝)))
 
+instance enabledVerdict_on_timeless (γa : AuthNames) (b : Bool) :
+    Timeless (enabledVerdict (GF := GF) (.on γa) b) := by
+  simp only [enabledVerdict, authStateAt]; infer_instance
+
 instance curInv_timeless (γa : AuthNames) : Timeless (curInv (GF := GF) γa) := by
-  unfold curInv authBkCur authCur enabledVerdict authStateAt authHistOff authHistHalf; infer_instance
+  unfold curInv authBkCur authCur authHistOff authHistHalf; infer_instance
 
 /-- The currency's invariant (persistent). -/
 def authCurInv (γa : AuthNames) : IProp GF := inv curN (curInv γa)
@@ -3341,12 +3345,10 @@ history does not have, so none is in; the currency's invariant gives the whole c
 left closed off (no reader enters it again, and `Recover` is impossible, the apply thread's half of
 the name kept there). Go: with auth never enabled, `CheckPassword`, `isOpPermitted` and
 `IsAdminPermitted` return at `IsAuthEnabled()` before `lockedReadTx` (`server/auth/store.go`). -/
-theorem authRd_abandon_off (γa : AuthNames) (N : Nat) (T : AuthBkNames) (K : IProp GF) :
-    ⊢ authRdTotal γa N -∗ authHistOff γa -∗ authWHeld γa T -∗ authPubTok γa -∗ authBkLife γa T K
+theorem authRd_abandon_off (γa : AuthNames) (T : AuthBkNames) (K : IProp GF) :
+    ⊢ authCurInv γa -∗ authHistOff γa -∗ authWHeld γa T -∗ authPubTok γa -∗ authBkLife γa T K
       ={⊤}=∗ K := by
-  iintro #Htot Hoff HW Hpt #Hlife
-  iunfold authRdTotal at Htot
-  icases Htot with ⟨-, #Hci⟩
+  iintro #Hci Hoff HW Hpt #Hlife
   iunfold authWHeld at HW
   icases HW with ⟨HT, Hb⟩
   iunfold authCurInv at Hci

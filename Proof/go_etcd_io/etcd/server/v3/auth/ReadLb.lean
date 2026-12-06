@@ -52,7 +52,8 @@ variable [package_sem : go_etcd_io.etcd.server.v3.auth.Assumptions]
 
 /-- `as.lockedReadTx()` for a reader holding a lower bound `i` of the published index: the locked
 read transaction is at a state no older than `i` (`authReadTxLockedFrom`). Only after `IsAuthEnabled()`
-answered true (`enabledVerdict M true`; no-mode N3 m5a, 2026-12-06, until then `⌜M.isOn = true⌝`, #89 1d.2
+answered true (`enabledVerdict M true`, which every caller already holds: `isOpPermitted`'s and
+`IsAdminPermitted`'s fresh variants return before it when auth is disabled; no-mode N3 m5a, 2026-12-06, until then `⌜M.isOn = true⌝`, #89 1d.2
 N1: see `lockedReadTx.spec`). -/
 abbrev auth.authStore.lockedReadTx.specLb : Prop :=
   ∀ (st : Loc) (R : IProp GF) (M : auth.AuthMode) (i : Nat),

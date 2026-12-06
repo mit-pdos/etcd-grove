@@ -197,11 +197,13 @@ instance authStepsAny_persistent (stl : Loc) (γa : auth.AuthNames) (RD : IProp 
 snapshot plan's P6.2, 2026-11-03): the current backend `d`'s lifecycle at the realization's open
 share of `d` (`authOpenQ`: retiring and releasing it gives the share back, for the old backend's
 close), the write contract at `d`'s frozen hook (`authWAtHook`), and the admin steps at any backend
-(`authStepsAny`). -/
+(`authStepsAny`); and (no-mode N3 m5a, 2026-12-06, design (c)) the store's currency invariant
+(`auth.authCurInv`), for the stop's closing of a store that never enabled auth
+(`auth.authRd_abandon_off`). -/
 def authInstallPre (stl : Loc) (γa : auth.AuthNames) (T : auth.AuthBkNames) (d : mvcc.KBReal)
     (RD : IProp GF) : IProp GF :=
   iprop(auth.authBkLife γa T (backend.bOpen d.γB authOpenQ) ∗ authWAtHook γa d T ∗
-    authStepsAny stl γa RD ∗ authBkLend γa T d)
+    authStepsAny stl γa RD ∗ authBkLend γa T d ∗ auth.authCurInv γa)
 
 instance authInstallPre_persistent (stl : Loc) (γa : auth.AuthNames) (T : auth.AuthBkNames)
     (d : mvcc.KBReal) (RD : IProp GF) : Persistent (authInstallPre (GF := GF) stl γa T d RD) := by
@@ -667,7 +669,7 @@ theorem srvAuthApplyResB_lend (s : Loc) (E : apply.AEnv GF) (st : auth.AuthState
     Hsteps, #Hins, HRD⟩
   ihave #Hins' := Hins
   iunfold authInstallPre at Hins'
-  icases Hins' with ⟨-, -, -, #Hlend⟩
+  icases Hins' with ⟨-, -, -, #Hlend, -⟩
   iunfold auth.authOwnFu at Hfu
   icases Hfu with ⟨Hown, Hfuel⟩
   simp only [auth.authOwn]
