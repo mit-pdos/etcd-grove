@@ -8,6 +8,30 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-06: `snap.Snapshotter.SaveDBFrom.spec` (trusted, #88 F1) is false for a reader `io.Copy` reads other than through `Read`; new `http.copyReadsOnly`, in its pre and in `http.bodyStream` once a byte is read (option (a) of coordinator-E #88 7454061123, widened by its review)
+
+- **Spec.** `Spec/go_etcd_io/etcd/server/v3/etcdserver/api/snap/Snapshotter__SaveDBFrom.lean` (axiom); the definition
+  `http.bodyStream` (`Proof/net/http/Boundary.lean`), the handler pre of `http.Serve_ok` (through `reqBody`) and
+  pre/post of `http.bodyStreamRead_ok`. SpecPlan's `SaveDBFrom` is over an opaque `dbReader`: no edit.
+- **Defect.** `SaveDBFrom` copies with `io.Copy` (`db.go:47`), which calls the source's `WriteTo` when it has one
+  (go1.27.3 `io/io.go:410`), and whose `*os.File` destination's `ReadFrom` (`:414`) unwraps an `*io.LimitedReader`
+  and splices from a source with `SyscallConn` (`os/zero_copy_posix.go:26`, `os/zero_copy_linux.go:68,124-129`);
+  the pre's `http.streamReaderOk` specifies only `Read`. A panicking method, a `(-1, nil)` `WriteTo` (`0 ≤ n`
+  false), or bytes other than the stream's saved (a receipt minted again) refute the triple.
+- **Evidence.** `examples/axiomcx/savedbwriteto` (3 Go tests), `examples/axiomcx/savedbcopyreads` (3, `SyscallConn`
+  and `*io.LimitedReader`), reviews `notes/axiom-review/savedbfrom-tform.md` (F1) and `savedbfrom-copyreads.md`
+  (F2: the first fix, `WriteTo` only, still false).
+- **Change (before → after).** New `http.copyReadsOnly rd := ∀ ri, rd = GoInterface.ok ri → methodSet ri.ty !!
+  "WriteTo" = none ∧ methodSet ri.ty !! "SyscallConn" = none ∧ ri.ty ≠ *io.LimitedReader`. `SaveDBFrom.spec`'s pre
+  `… ∗ ⧖ T` → `… ∗ ⧖ T ∗ ⌜http.copyReadsOnly rd⌝`. `http.bodyStream rd Pre Φ r`'s pure part `Pre r ∧ rd ≠ nil` →
+  `Pre r ∧ rd ≠ nil ∧ (r ≠ [] → copyReadsOnly rd)`: `bodyStreamRead_ok` now claims a read keeps it (`Serve_ok`
+  hands `r = []`, vacuous). True of go1.27.3's server (`*http.body`, `*expectContinueReader`,
+  `*http2.requestBody`: none of the three; `http.NoBody` has `WriteTo` but yields no byte;
+  `examples/axiomcx/srvbodytypes`, HTTP/1.0, 1.1, 2). `snapshotHandler.ServeHTTP` (proved) gets the premise at
+  `msgFrame bs ≠ []` (`http.bodyStream_copyReadsOnly`, proved).
+- **Decision.** Option (a), coordinator-E #88 7454061123 (`WriteTo` only); its widening to `copyReadsOnly` after the
+  review's F2 sent to coordinator-E for OK.
+
 ## 2026-12-06: `snap.Snapshotter.SaveDBFrom.spec` (trusted, #88) mints the saved file's time receipt (`boltImageRcpt`, inside `fileHoldsMDurS`) for any stream, false of Go; narrowed to take `⧖ T` and a bound `boltImageLe t T` of every complete image (the "T-form"; approved by coordinator-E, #88 7453319411)
 
 - **Spec.** `Spec/go_etcd_io/etcd/server/v3/etcdserver/api/snap/Snapshotter__SaveDBFrom.lean` (its proof file is an
@@ -22101,6 +22125,30 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
 - **Decision.** Approved by coordinator-E (#88 7449895886: "OK to both as posted"; the ledger entry and the SpecPlan
   mirror required with it).
 
+## 2026-12-06 — `recoverSnapshot.specM`, `recoverSnapshot.specTM`: `recoverSnapshot.specAtM`'s instances at the restart's files (not torn) and at the crash contract's files (new proved specs, instances only; B4-R R6, so that `recoverSnapshot.wp_proofAtM` is linked)
+
+- **Specs (proved, no trusted text).** New, `Spec/go_etcd_io/etcd/server/v3/etcdserver/recoverSnapshot.lean`, beside
+  `spec`/`specT`, each `specAtM` at the arguments `spec`/`specT` give `specAt` (nothing else):
+  - `recoverSnapshot.specM := recoverSnapshot.specAtM true walFilesR (fun _ => True) (fun _ => False)`;
+  - `recoverSnapshot.specTM := ∀ γd img Rm, recoverSnapshot.specAtM false walFilesRT (fun dd => snapDirInvB
+    (config.snapDirOf dd) γd img Rm) (snapSaved γd)`.
+  Proved by `recoverSnapshot.wp_proofM`/`wp_proofTM` (`wp_proofAtM` at `specFilesAt_R`/`specFilesAt_T`, as
+  `wp_proof`/`wp_proofT` are `wp_proofAt`'s). No existing statement changes: `spec`, `specT`, `specAt`, `specAtM` keep
+  their text. SpecPlan: none.
+- **Defect.** Nothing in the server's `Link` provides `recoverSnapshot.specAtM` at any files form: the Link has
+  `wp_recoverSnapshot`/`wp_recoverSnapshotT` (`specAt`'s instances), so `bootstrapBackend.wp_proofRestartAtM` (over
+  `specAtM`) cannot be linked, and `wp_proofRestartAt` (over `specAt`) stays a second copy of its proof.
+- **Before/after.** Before: `spec := specAt true walFilesR …`, `specT := ∀ γd img Rm, specAt false walFilesRT …`. After:
+  the same two, plus `specM`/`specTM`, the same arguments at `specAtM`.
+- **Uses.** `bootstrapBackend.wp_proof` takes `specM` and `wp_proofRestartT` takes `specTM`; `wp_proofRestartAt`
+  becomes `specRestartAt_of_M (wp_proofRestartAtM …)` (its hypothesis `specAtM`), its duplicate proof deleted. Link:
+  `etcdserver_recoverSnapshot+M`, `+TM` in `etc/link-lean-first-server.txt`.
+- **Decision.** Proposed by 94365971 (B4-R R6 task 1); instances of a proved spec, nothing trusted.
+- **Folded (2026-12-06, the land queue's mode check: `specM`/`wp_proofM` count as twins).** One spec: the old
+  `spec`/`specT` (over `specAt`) and `wp_proof`/`wp_proofT` deleted (nothing else used them), and `specM`→`spec`,
+  `specTM`→`specT`, `wp_proofM`→`wp_proof`, `wp_proofTM`→`wp_proofT`. So **`recoverSnapshot.spec`'s and `specT`'s text
+  changes**: `specAtM` in place of `specAt` at the same arguments (stronger: `specAt` is `specAtM`'s plain instance,
+  `specAt_of_M`, kept). Link: the plain and `+T` entries again.
 ## 2026-12-06 — FIT (A) step 3a for Range and Txn: `txn.rangeRespRt` and `txn.respsRt` pin the unknown fields of their frozen contents (#81; branch `grpc-fit3b/2026-12-06`; decision coordinator-E #81 7454307679)
 
 - **Spec.** The definitions `txn.rangeRespRt` (`etcdserver/txn/ReplyRt.lean`) and `txn.respsRt`
