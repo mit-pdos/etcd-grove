@@ -126,7 +126,7 @@ theorem Client.OptimisticDelete.wp_proofV
       as %resp %err ⟨Hlt, Hout⟩
     · iframe #
       iframe
-      done
+      first | done | (ipureintro; exact KVOp.inWO_none _)
     icases Hout with (⟨%Herr, %m, %σ, #Hm, HQ, %Hσ⟩ | ⟨%Herr, #Hke⟩)
     · subst Herr
       obtain ⟨hok, -, hrev, hb, -⟩ := Hσ
@@ -207,6 +207,7 @@ theorem Client.OptimisticDelete.wp_proofV
       as %resp %err ⟨Hlt, Hout⟩
     · iframe #
       iframe
+      first | done | (ipureintro; exact KVOp.inWO_none _)
     icases Hout with (⟨%Herr, %m, %σ, #Hm, HQ, %Hσ⟩ | ⟨%Herr, #Hke⟩)
     · subst Herr
       obtain ⟨hok, hrel, hrev, hb, -⟩ := Hσ

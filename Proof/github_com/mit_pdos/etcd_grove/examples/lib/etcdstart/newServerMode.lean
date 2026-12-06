@@ -45,12 +45,12 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Assumptions]
 
-/-- `newServerMode`: the glue over `NewServer.spec` in the compaction mode `cmp` (M2's item 14: one
+/-- `newServerMode`: the glue over `NewServer.specG false cmp` in the compaction mode `cmp` (M2's item 14: one
 spec in both modes; periodic mode, 2026-11-02). -/
 theorem newServerMode.wp_proof
     (wp_FG : features.NewDefaultServerFeatureGate.spec (GF := GF) (hG := hG))
     (wp_NewServer :
-      NewServer.spec (GF := GF) (hG := hG)) :
+      ∀ cmp : Bool, NewServer.specG (GF := GF) (hG := hG) false cmp) :
     newServerMode.spec (GF := GF) (hG := hG) := by
   intro N name peerAddr client token mode retention snapCount catchUp peer cluster lg M iu Uok ps
     bootLog ctxs dir id γ ρ E₀ Φs γn cmp lm Htb Hrb48 HrbN HwbN hvs hrule hboot hblen Hγn1 Hγn2 Hdirok Hdir Hdirps

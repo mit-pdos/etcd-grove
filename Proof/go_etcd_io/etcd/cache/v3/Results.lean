@@ -238,7 +238,7 @@ these are what `cache_end_to_end_new` takes (and `isServerRead`, `sortNamesOk`, 
 `grpcRepliesFit` (`grpc.start'`'s, 2026-10-31). -/
 theorem etcd_cache_served [HasExt reflectExt] [mvcc_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
     (V : client.WEnv GF) (addr : GoString)
-    (gs q p pw s : Loc) (lis : GoInterface) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
+    (gs q p pw s : Loc) (lis : GoInterface) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (wl : Option KVWl)
     (cid mid n : w64) (il im iu ims is : GoFunc) (svcs : List GoString)
     (regs sregs : List (GoString × GoFunc × GoInterface))
     (hregs : ∀ x ∈ v3rpc.kvRegs q, x ∈ regs) (hnd : ((regs ++ sregs).map Prod.fst).Nodup)
@@ -261,7 +261,7 @@ theorem etcd_cache_served [HasExt reflectExt] [mvcc_sem : go_etcd_io.etcd.server
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗
         isServerReq s E ρ ∗ isServerRead s E γr ∗
-        v3rpc.kvServerAt p s (v3rpc.srvKVAns s E ρ γr (W64 0) [] .none) cid mid n ∗
+        v3rpc.kvServerAt p s (v3rpc.srvKVAns s E ρ γr wl (W64 0) [] .none) cid mid n ∗
         □ (|==> idCred ρ.ids 1) ∗
         v3rpc.quotaKVServerAt q
           ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.kvServer.ty, #p⟩ s ∗
@@ -276,14 +276,14 @@ theorem etcd_cache_served [HasExt reflectExt] [mvcc_sem : go_etcd_io.etcd.server
         -- (watches across a compaction, 2026-11-01; until then `hoff : V.R.E.γ.cm = false`) the
         -- watch condition (R8, 2026-11-08: R7's restatement, `v3rpc.srvOnce`, in place of the
         -- store's `mvcc.watchNoDup`)
-        v3rpc.srvOnce V.W ⊢
+        v3rpc.srvOnce V.W ∗ kvWlIs ρ.kv wl ⊢
       |={⊤}=> grpcServeTok gs lis addr
           (grpcStartSvc [il, im, iu] regs etcdTys [v3rpc.watchMethod pw V.R V.W]) ∗
-        client.kvRegs (client.srvsAt [addr] E γr cid mid) ∗ watchAddrFacts V := by
+        client.kvRegsW wl (client.srvsAt [addr] E γr cid mid) ∗ watchAddrFacts V := by
   have := v3rpc.srvWOk_persistent (mvcc.api.mvccApi_persistent_law_holds (GF := GF)) V.W V.R.wsl
     v3rpc.wsN
   iintro ⟨#Pv, #Ps, #Ppb, #Hsrv, #Hsrd, #Hat, #HNR, #Hq, #Hil, #Him, #Hiu, Hgs, Hlis, Hleft, #Hb, #Hrp,
-    #Hws, #HWok, #Hims, #His, #Hkf, #Heof, #Honce⟩
+    #Hws, #HWok, #Hims, #His, #Hkf, #Heof, #Honce, #Hpin⟩
   subst hs hE
   -- (phase 7's switch, SW1) the `Watch` stream's run contract, which the start registers
   ihave #Hwr := v3rpc.etcd_watch_served_chain pw V.R V.W ims is γr hγ Htb HL hset $$ []
@@ -291,7 +291,7 @@ theorem etcd_cache_served [HasExt reflectExt] [mvcc_sem : go_etcd_io.etcd.server
   ihave Hgs : iprop((grpcSrvNew gs [il, im, iu] [ims, is] svcs regs sregs ∗ netListenerAt lis addr) ∨
       grpcSrvAtLis gs lis addr [il, im, iu] [ims, is] svcs regs sregs) $$ [Hgs Hlis]
   · ileft; iframe Hgs Hlis
-  imod (client.etcd_kv_started addr gs q p V.R.s lis V.R.E ρ γr cid mid n il im iu ims is svcs regs
+  imod (client.etcd_kv_started addr gs q p V.R.s lis V.R.E ρ γr wl cid mid n il im iu ims is svcs regs
     sregs [v3rpc.watchMethod pw V.R V.W] hregs
     (by intro m hm; simp only [List.mem_singleton] at hm; subst hm; exact hwreg) (by simp)
     Hrf hnd hrd HL) $$ [Hgs Hleft]
@@ -304,8 +304,8 @@ theorem etcd_cache_served [HasExt reflectExt] [mvcc_sem : go_etcd_io.etcd.server
   imodintro
   iframe Htok'
   isplitl []
-  · iapply client.kvRegs_one
-    unfold client.kvRegsAt
+  · iapply client.kvRegsW_one
+    unfold client.kvRegsAtW
     subst hrd
     iframe #
   unfold watchAddrFacts

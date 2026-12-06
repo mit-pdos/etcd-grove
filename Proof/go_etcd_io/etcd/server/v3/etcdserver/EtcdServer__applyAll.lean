@@ -77,6 +77,7 @@ theorem EtcdServer.applyAll.wp_proofBatch
     (hPers : mvcc.api.persistent.law (GF := GF) (hG := hG))
     (hReach : mvcc.api.mvccState_reachable.law (GF := GF) (hG := hG))
     (hImg : mvcc.api.mvccImage_snapshot.law (GF := GF) (hG := hG))
+    (hj : mvcc.api.mvccBackend_join.law (GF := GF)) (hx : mvcc.api.mvccBackend_excl.law (GF := GF))
     (hSnap : backend.backend.Snapshot.spec (GF := GF) (hG := hG))
     (hOn : storage.BackendHooks.OnPreCommitUnsafe.spec (GF := GF) (hG := hG))
     (hSave : consistentIndex.UnsafeSave.spec (GF := GF) (hG := hG))
@@ -578,7 +579,7 @@ theorem EtcdServer.applyAll.wp_proofBatch
               ihave ⟨%tk, #Hpair⟩ := srvRLogLb_ciRow γr.raft (A ++ unapplied ai ms) (ciEff γ st''.k)
                 (by rw [hciE, hpre]; have := uint_nat_eq ai'; simp only [List.length_nil, Nat.zero_add]; omega)
                 $$ HlbB
-              imod mergedCreate_window hsh hPers hReach hImg hSnap hOn hSave hPut hUR hID hName hSafe C.isOn
+              imod mergedCreate_window hsh hPers hReach hImg hj hx hSnap hOn hSave hPut hUR hID hName hSafe C.isOn
                   s γ ci TM E ρ γr b st'' ai' a' t' (A ++ unapplied ai ms) x' ρ.wait γp ua kv Hst''.1 srvTermPos_of_cluster_holds tk
                   (acBkts C) (acImg C sa') (acRes C s E ua sa') (acBkts_rest C)
                 $$ [Hst Hbe Happ HKVc HRS Hr1 Hl1 HthT HL]
@@ -688,7 +689,7 @@ theorem EtcdServer.applyAll.wp_proofBatch
                 (by rw [hpre]; have := uint_nat_eq (ciEff γ st''.k); simp only [List.length_nil, Nat.zero_add]
                     omega)
                 $$ HlbDisk
-              imod mergedCreate_window_replay hsh hPers hReach hImg hSnap hOn hSave hPut hUR hID hName hSafe
+              imod mergedCreate_window_replay hsh hPers hReach hImg hj hx hSnap hOn hSave hPut hUR hID hName hSafe
                   C.isOn s γ ci TM E ρ γr b st'' ai' a' t' rp.A₀ x' ρ.wait γp ua kv _
                   (restReplay_bk γr rp _) Hst''.1 srvTermPos_of_cluster_holds tk (acBkts C) (acImg C sa') (acRes C s E ua sa') (acBkts_rest C)
                 $$ [Hst Hbe Happ HKVc HRS Hr1 Hl1 HthT HL]
@@ -823,6 +824,7 @@ theorem EtcdServer.applyAll.wp_proof
     (hPers : mvcc.api.persistent.law (GF := GF) (hG := hG))
     (hReach : mvcc.api.mvccState_reachable.law (GF := GF) (hG := hG))
     (hImg : mvcc.api.mvccImage_snapshot.law (GF := GF) (hG := hG))
+    (hj : mvcc.api.mvccBackend_join.law (GF := GF)) (hx : mvcc.api.mvccBackend_excl.law (GF := GF))
     (hSnap : backend.backend.Snapshot.spec (GF := GF) (hG := hG))
     (hOn : storage.BackendHooks.OnPreCommitUnsafe.spec (GF := GF) (hG := hG))
     (hSave : consistentIndex.UnsafeSave.spec (GF := GF) (hG := hG))
@@ -834,9 +836,9 @@ theorem EtcdServer.applyAll.wp_proof
     (hIES : IsEmptySnap.spec (GF := GF) (hG := hG))
     (hSRT : consistentIndex.SetRaftTerm.spec (GF := GF) (hG := hG)) :
     EtcdServer.applyAll.spec (GF := GF) (hG := hG) :=
-  ⟨EtcdServer.applyAll.wp_proofBatch hASnap hAE hBk hLg hV hSINC hGT hCM hSMS hGTo hRSn hsh hPers hReach hImg hSnap hOn hSave
+  ⟨EtcdServer.applyAll.wp_proofBatch hASnap hAE hBk hLg hV hSINC hGT hCM hSMS hGTo hRSn hsh hPers hReach hImg hj hx hSnap hOn hSave
       hPut hUR hID hName hSafe hIES hSRT,
-    EtcdServer.applyAll.wp_proofSnapM hASnap.2 hAE.2 hBk hLg hV hSINC.2 hGT (EtcdServer.createMergedSnapshotMessage.caughtUp_of_spec hCM) hSMS hGTo hRSn hsh hPers hReach hImg hSnap hOn hSave hPut hUR hID hName
+    EtcdServer.applyAll.wp_proofSnapM hASnap.2 hAE.2 hBk hLg hV hSINC.2 hGT (EtcdServer.createMergedSnapshotMessage.caughtUp_of_spec hCM) hSMS hGTo hRSn hsh hPers hReach hImg hj hx hSnap hOn hSave hPut hUR hID hName
       hSafe hIES hSRT⟩
 
 end proof

@@ -35,6 +35,10 @@ importable Proof.go_etcd_io.raft.v3.NodeApiVocab
 # (2026-11-22, kvraft's checker) `readCtxAfter_agree`: a read context's log is unique (a law of
 # `InvNode`'s sealed `readCtxAfter`, in a module of its own so that it rebuilds no importer)
 importable Proof.go_etcd_io.raft.v3.ReadCtxLaws
+# (2026-12-06, the one-`NewServer`-spec plan's M1, "M1 decisions 2") a node's start state, sealed:
+# `raft.nodeStartAt cl N vs id st` (`.boot ctxs`: `nodeBoot`, `raftState` at init, `nodeVacant`; `.restart S`), with
+# its intro/elim laws; the server's data directory (`srvMemberDir`) names it
+importable Proof.go_etcd_io.raft.v3.NodeStartAt
 # (2026-10-28, stage U1) the unified API's configuration vocabulary: `ConfDecision`, `ConfRule`,
 # `SnapRec`, with their laws (over `InvNode`'s sealed `Valid`/`applyChange`); (the decision switch)
 # `Membership.fold`, `RaftLeave`, `opsOfRule` gone

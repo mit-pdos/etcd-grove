@@ -56,6 +56,7 @@ theorem newSnapshotReaderCloser.wp_proof
     newSnapshotReaderCloser.spec (GF := GF) (hG := hG) := by
   intro lg sp D γ
   wp_start as ⟨#Hlg, Hsn⟩
+  icases backend.snapOpenQ_le sp D γ _ $$ Hsn with ⟨%T, #HT, Hsn⟩
   ihave #Pbe : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend $$ []
   · iPkgInit
   ihave #Pzap : isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap $$ []
@@ -63,7 +64,8 @@ theorem newSnapshotReaderCloser.wp_proof
   ihave #Phum : isPkgInit (PROP := IProp GF) pkg_id.github_com.dustin.go_humanize $$ []
   · iPkgInit
   wp_auto
-  wp_apply hPipe (fun bs => backend.boltImage bs D) (backend.snapOpenQ sp D γ (1 : Qp).half)
+  wp_apply hPipe (fun bs => backend.boltImage bs D ∧ backend.boltImageLe bs T)
+      (backend.snapOpenQ sp D γ (1 : Qp).half)
     as %pr %pw ⟨#Hwok, Hpw, Hrs⟩
   (try wp_auto)
   -- (2026-11-06, `notes/begin-tok-plan.md`) the fork's fresh token comes back to the caller; the
@@ -72,8 +74,9 @@ theorem newSnapshotReaderCloser.wp_proof
   · -- the goroutine: `snapshot.WriteTo(pw)`, the log line, `pw.CloseWithError(err)` (which hands
     -- it the sender's half), `snapshot.Close()` (nil: no panic)
     wp_auto
-    wp_apply hWT sp D γ _ _ _ false [] (io.writerPlain_pipeWriter _) $$ [Hsn Hwok Hpw] as %n %err ⟨%bs, Hsn, Hpw, %Himg, #HE⟩
+    wp_apply hWT sp D γ _ _ _ false [] T (io.writerPlain_pipeWriter _) $$ [Hsn Hwok Hpw] as %n %err ⟨%bs, Hsn, Hpw, %Himg, #HE⟩
     · iframe #; iframe
+    ihave Hsn := backend.snapOpenLe_snapOpenQ sp D γ _ T $$ Hsn
     (try wp_auto)
     rcases err with ei | _
     · -- `WriteTo` failed: the warning, the pipe closed with the error
@@ -122,6 +125,8 @@ theorem newSnapshotReaderCloser.wp_proof
   · (try wp_auto)
     iapply HΦ
     iframe Htok
+    iexists T
+    iframe HT
     iexact Hrs
 
 end proof

@@ -274,6 +274,8 @@ local macro "trig" : tactic => `(tactic| (
   iframe HRes Hcert HMint Hcx' Hrcx' HGA HVA
   isplitr
   · ipureintro; exact ⟨Hstep0.1, Hstep0.2, rfl, Hwvf hpx⟩
+  isplitr
+  · ipureintro; exact HaOn
   isplitl [Hcm HLpre Hmono]
   · iunfold appliedWit
     iexists m.index
@@ -385,6 +387,8 @@ local macro "trig_on" : tactic => `(tactic| (
   iframe HRes Hcert HMint Hcx' Hrcx' HGA HVA
   isplitr
   · ipureintro; exact ⟨Hstep0.1, Hstep0.2, rfl, Hwvf hpx, Htie⟩
+  isplitr
+  · ipureintro; exact HaOn
   isplitr [HAu]; rotate_left
   · isplitr
     · iexact HtA

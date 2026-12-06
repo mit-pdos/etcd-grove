@@ -133,6 +133,31 @@ theorem etcdLeaseServedAt_mono (addr : GoString) (s : Loc) (E : apply.AEnv GF) (
     (γr : ReadNames) (cid mid : w64) :
     etcdLeaseServedAt .mono addr s E ρ γr cid mid = etcdLeaseGrantAt addr E γr := rfl
 
+/-- **`etcdLeaseServedAt` within the cluster's workload `wl`** (FIT (A) step 2, #81): the KV calls at their
+specs within `wl` (`etcdKVAtW`) in the mode `none`, the other modes' registrations as `etcdLeaseServedAt`'s
+(they register no KV write). What a server whose handlers run at `wl` registers. At `none`,
+`etcdLeaseServedAt` (`etcdLeaseServedAtW_none`). -/
+def etcdLeaseServedAtW (wl : Option KVWl) (m : lease.Mode) (addr : GoString) (s : Loc) (E : apply.AEnv GF)
+    (ρ : ReqNames) (γr : ReadNames) (cid mid : w64) : IProp GF :=
+  match m with
+  | .none => etcdKVAtW wl addr E ρ γr cid mid
+  | .mono => etcdLeaseGrantAt addr E γr
+  | .revocable => etcdLeaseGrantLiveAt addr s E γr
+
+instance etcdLeaseServedAtW_persistent (wl : Option KVWl) (m : lease.Mode) (addr : GoString) (s : Loc)
+    (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (cid mid : w64) :
+    Persistent (etcdLeaseServedAtW wl m addr s E ρ γr cid mid) := by
+  cases m <;> unfold etcdLeaseServedAtW <;> infer_instance
+
+/-- At `none`, `etcdLeaseServedAtW` gives `etcdLeaseServedAt`. -/
+theorem etcdLeaseServedAtW_none (m : lease.Mode) (addr : GoString) (s : Loc) (E : apply.AEnv GF)
+    (ρ : ReqNames) (γr : ReadNames) (cid mid : w64) :
+    etcdLeaseServedAtW (GF := GF) none m addr s E ρ γr cid mid ⊢ etcdLeaseServedAt m addr s E ρ γr cid mid := by
+  cases m
+  · exact etcdKVAtW_none addr E ρ γr cid mid
+  · exact .rfl
+  · exact .rfl
+
 end served
 
 end etcdstart

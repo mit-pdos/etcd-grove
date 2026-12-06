@@ -197,7 +197,7 @@ def adminOutOn (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option GoStr
      (⌜err ≠ GoInterface.nil⌝ ∗
        ((∃ (hm : apply.HeaderModel) (rq' : apply.IRRModel),
           ⌜rq' = apply.withHeader rq hm⌝ ∗ appliedErrM E.authOn E ρ rq' F err) ∨
-        srvMaybeDeposited ρ rq))))
+        (propFailIs err ∗ srvMaybeDeposited ρ rq)))))
 
 end defs
 

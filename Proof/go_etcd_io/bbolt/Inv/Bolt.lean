@@ -195,12 +195,13 @@ theorem bfile_out_dur (gbq gcn : GName) (N : Namespace) (db : Loc) (p : BFile) (
 /-- **The core of an open database** at `db` (design §3.8, round 2 F1), with its path `p`,
 statistics pointer `sp` and receipts' base `t0`; its namespace disjoint from OsFs's (batch 37:
 `Open`'s premise; `store_cells_agree` opens `pagesInv` around an OsFs step); the receipts' bound
-at most `2 ^ 62` (maintainer 12, item 1: `Open`'s `ReceiptBoundLe GF (2 ^ 62)`, recorded so that
-`Commit` bounds the next txid, `receipt_txid_lt`); the file's mode (`bMode`, W1). -/
+at most `2 ^ 63` (maintainer 12, item 1, B10: `Open`'s `ReceiptBoundLe GF (2 ^ 63)`, recorded so that
+`Commit` bounds the next txid from a raised receipt, `isBoltCoreP_preceipt_lt`); the file's mode
+(`bMode`, W1). -/
 def isBoltCoreP (B : BNs) (N : Namespace) (db : Loc) (p : BFile) (sp : Loc) (t0 : Nat) :
     IProp GF :=
   iprop(dblAt B db ∗ t0At B t0 p.ino ∗
-    ⌜(t0 < 2 ^ 62 ∧ receiptBound GF ≤ 2 ^ 62) ∧ db ≠ null ∧ (↑N : CoPset) ## ↑osN⌝ ∗
+    ⌜(t0 < 2 ^ 63 ∧ receiptBound GF ≤ 2 ^ 63) ∧ db ≠ null ∧ (↑N : CoPset) ## ↑osN⌝ ∗
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt ∗ osInv ∗ dbFixed B.bq N db sp ∗
     sync.isMutex db.[DB, go!"metalock"] (metaR B db p) ∗
     sync.isRWMutexGuard db.[DB, go!"mmaplock"] (Pm B db) ∗
@@ -216,38 +217,32 @@ def isBoltCore (B : BNs) (N : Namespace) (db : Loc) : IProp GF :=
 def isBoltP (B : BNs) (N : Namespace) (db : Loc) (p : BFile) (sp : Loc) (t0 : Nat) :
     IProp GF :=
   iprop(isBoltCoreP B N db p sp t0 ∗ sync.isMutex db.[DB, go!"rwlock"] (rwR B db p sp t0) ∗
-    threadPool.isThreadPool (poolN N) B.pool (rdPair B db sp) ∗ opnShot B)
+    threadPool.isThreadPoolL (poolN N) B.lvl B.pool (rdPair B db sp) ∗ opnShot B)
 
 /-- **`db` is the database `B`/`N`** (design §3.8): what `isBolt db γ` is sealed to, with
-`B = bnsOf γ.gs`, `N = γ.ns`. -/
+`B = bnsOf γ.gs γ.lvl`, `N = γ.ns`. -/
 def isBoltDef (B : BNs) (N : Namespace) (db : Loc) : IProp GF :=
   iprop(∃ (p : BFile) (sp : Loc) (t0 : Nat), isBoltP B N db p sp t0)
 
 /-! ## Lemma statements (U5) -/
 
-omit [GooseSemantics] go_gctx hos sem in
-/-- **The writer's next txid does not wrap** (maintainer 12, item 1): the writer side's receipts
-`⧗ (c - t0)` (`wdbOwn`, `wdbLive`) number fewer than `receiptBound GF ≤ 2 ^ 62`, and `t0 < 2 ^ 62`
-(both in `isBoltCoreP`), so `c + 1 < 2 ^ 63`. -/
-theorem receipt_txid_lt (t0 c : Nat) (ht0 : t0 < 2 ^ 62) (hrb : receiptBound GF ≤ 2 ^ 62) :
-    receipt (GF := GF) (c - t0) ⊢ receipt (c - t0) ∗ ⌜c + 1 < 2 ^ 63⌝ :=
-  persistent_entails_left ((receipt_lt (GF := GF) (c - t0)).trans (pure_mono fun h => by omega))
-
-/-- The core's receipt facts: `t0 < 2 ^ 62` and `receiptBound GF ≤ 2 ^ 62`. -/
+/-- The core's receipt facts: `t0 < 2 ^ 63` and `receiptBound GF ≤ 2 ^ 63`. -/
 theorem isBoltCoreP_receipts (B : BNs) (N : Namespace) (db : Loc) (p : BFile) (sp : Loc)
-    (t0 : Nat) : isBoltCoreP (GF := GF) B N db p sp t0 ⊢ ⌜t0 < 2 ^ 62 ∧ receiptBound GF ≤ 2 ^ 62⌝ := by
+    (t0 : Nat) : isBoltCoreP (GF := GF) B N db p sp t0 ⊢ ⌜t0 < 2 ^ 63 ∧ receiptBound GF ≤ 2 ^ 63⌝ := by
   unfold isBoltCoreP
   iintro ⟨-, -, %H, -⟩
   ipureintro; exact H.1
 
-/-- **`receipt_txid_lt` from the core**: the receipts `⧗ (c - t0)` of the core's `t0`. -/
-theorem isBoltCoreP_txid_lt (B : BNs) (N : Namespace) (db : Loc) (p : BFile) (sp : Loc)
+/-- **The writer's next txid does not wrap** (maintainer 12, item 1; B10, R1): the writer's
+receipt `⧖ c` (`wdbOwn`, `wdbLive`) raised by a step (`wp_raise_receipt`) is below
+`receiptBound GF ≤ 2 ^ 63` (`isBoltCoreP`), so `c + 1 < 2 ^ 63`. -/
+theorem isBoltCoreP_preceipt_lt (B : BNs) (N : Namespace) (db : Loc) (p : BFile) (sp : Loc)
     (t0 c : Nat) :
-    isBoltCoreP (GF := GF) B N db p sp t0 ∗ receipt (c - t0) ⊢ receipt (c - t0) ∗ ⌜c + 1 < 2 ^ 63⌝ := by
+    isBoltCoreP (GF := GF) B N db p sp t0 ∗ ⧖ (c + 1) ⊢ ⌜c + 1 < 2 ^ 63⌝ := by
   iintro ⟨Hc, Hr⟩
   ihave %H := isBoltCoreP_receipts B N db p sp t0 $$ Hc
-  iapply receipt_txid_lt t0 c H.1 H.2
-  iexact Hr
+  ihave %h := preceipt_lt (c + 1) $$ Hr
+  ipureintro; omega
 
 instance isBoltCoreP_persistent (B : BNs) (N : Namespace) (db : Loc) (p : BFile) (sp : Loc)
     (t0 : Nat) : Persistent (isBoltCoreP (GF := GF) B N db p sp t0) := by

@@ -258,7 +258,7 @@ theorem bkRowK_next_settled (L L' : GooseLocalGS GF) (V' : Hist) (Q : OsState �
   imod nameCrash_crash Q (etcd_dist.atCtx L) (etcd_dist.atCtx L') Dx tt V' B.a.R B.J go!"db" (DFrac.own srvRowShare) h
       (durNamed B.i0) ⊤ (by simp) $$ Hsh Hrest Hn Hnc with ⟨%hdb, Hrest, -⟩
   unfold durNamed at hdb
-  icases fileHoldsMDurC_crash Q (etcd_dist.atCtx L) (etcd_dist.atCtx L') Dx tt V' B.i0 (hDx _ hdb)
+  icases bbolt.fileHoldsMDurC_crash Q (etcd_dist.atCtx L) (etcd_dist.atCtx L') Dx tt V' B.i0 (hDx _ hdb)
       ⟨B.J, go!"db", hdb⟩ B.Dn $$ Hrest Hf0 with ⟨Hf', Hrest⟩
   ispecialize Hnm $$ %B.i0 %hdb
   imodintro

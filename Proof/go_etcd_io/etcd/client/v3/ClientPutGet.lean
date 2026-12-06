@@ -588,13 +588,14 @@ theorem client_Put_kv [HasExt reflectExt] (cl api : Loc) (γ : KVNames) (dup : B
   rw [go_etcd_io.etcd.client.v3.Client.TypeAssumptions.ptr_Put_unfold.method_unfold]
   wp_pures
   wp_auto
-  wp_apply (v3.kv.wp_Put api γ dup ci cd key val sl [] Q) $$ [Hlt Hau] as %resp %err ⟨Hlt, Hout⟩
+  ihave #HkvW := isKv_W api γ none dup $$ Hkv
+  wp_apply (v3.kv.wp_Put api γ none dup ci cd key val sl [] Q) $$ [Hlt Hau] as %resp %err ⟨Hlt, Hout⟩
   · (try iframe Hlt)
     iframe #
     iframe Hau
     isplitl []
     · ipureintro
-      refine ⟨?_, rfl, rfl⟩
+      refine ⟨?_, rfl, rfl, KVOp.inWO_none _⟩
       unfold opPutModel OpFull.putPanics opFold OpFull.putInit OpFull.newOp OpModel.zero
       simp
     ipureintro; exact hsz

@@ -282,13 +282,13 @@ theorem initC_treeData : treeData initC = ∅ := by
 /-- **`fileOK`'s facts of the image `init` writes.** -/
 theorem initImg_ok :
     fileImage initImg initC ∧ initC.metaOk ∧ treeOK initC ∧ flFileOK initImg initC ∧
-      initC.hwm * 4096 ≤ initImg.length ∧ 1 ≤ initC.txid ∧ initC.txid < 2 ^ 62 ∧
+      initC.hwm * 4096 ≤ initImg.length ∧ 1 ≤ initC.txid ∧ initC.txid < 2 ^ 63 ∧
       treeData initC = ∅ := by
   refine ⟨initC_fileImage, initC_metaOk, initC_treeOK, initC_flFileOK, ?_, ?_, ?_,
     initC_treeData⟩
   · rw [initImg_length]; show 4 * 4096 ≤ 16384; omega
   · show 1 ≤ 1; omega
-  · show 1 < 2 ^ 62; omega
+  · show 1 < 2 ^ 63; omega
 
 end image
 

@@ -658,7 +658,7 @@ theorem wp_rdAdd (γ : BNames) (rtx : Loc) (D : Data) (wg : Loc) (γw γo γt : 
   iintro Hmask
   inext
   iunfold wgBody at Hb
-  icases Hb with (⟨%n, %outs, %pool, Hwgo, Hoa, Hpool, Htoks, %Hn, Hw⟩ | ⟨Hoa, Hwo', Htk⟩)
+  icases Hb with (⟨%n, %outs, %pool, Hwgo, Hoa, Hpool, Htoks, Hrr, %Hn, Hw⟩ | ⟨Hoa, Hwo', Htk⟩)
   rotate_left
   · iexfalso; iapply wgOpen_excl γw q $$ [$Hwo $Hwo']
   icases Hw with (Hw0 | Hwo')
@@ -689,7 +689,7 @@ theorem wp_rdAdd (γ : BNames) (rtx : Loc) (D : Data) (wg : Loc) (γw γo γt : 
   · rw [Qp.half_add_half]; iexact Hpool
   icases ((txLive_fractional rtx γ.db (bbolt.TxView.ro D)).fractional pool.half pool.half).1 $$ Hpool2
     with ⟨Hp1, Hp2⟩
-  imod Hclose $$ [Hwgo Hoa Hp1 Htoks Hw0] with -
+  imod Hclose $$ [Hwgo Hoa Hp1 Htoks Hrr Hw0] with -
   · inext
     unfold wgBody
     ileft

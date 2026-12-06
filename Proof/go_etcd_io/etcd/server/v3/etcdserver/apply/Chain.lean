@@ -280,6 +280,51 @@ theorem leaseExactL_other (ids : List w64) (rq : IRRModel) (log : mvcc.Log) (oc 
   · rename_i h; exact absurd h ht
   · trivial
 
+/-- **With auth off, the auth layer rejects no KV request** (#84 (ii) S2, 2026-12-05): through a
+chain whose auth layer is disabled (`c.authOn = false`), a put, a range, a delete or a transaction
+that needs no admin permission never comes to the auth store's rejection (`authMayReject` is false,
+and the backend's relation rejects only with its own errors). -/
+theorem chainStep_noAuthRej (c : Chain) (rq : IRRModel) (log : mvcc.Log)
+    (hc : c.authOn = false) (hk : isKVKind (dispatchKind rq) = true)
+    (hna : needAdminPermission rq = false) :
+    ¬ chainStep backendStep c rq log (.rejected .auth) := by
+  have hkv : dispatchKind rq = .put ∨ dispatchKind rq = .range ∨ dispatchKind rq = .deleteRange ∨
+      dispatchKind rq = .txn := by
+    revert hk; cases dispatchKind rq <;> simp [isKVKind]
+  induction c with
+  | backend =>
+    simp only [chainStep, backendStep]
+    rcases hkv with h | h | h | h <;> simp [h]
+  | corrupt c ih =>
+    simp only [Chain.authOn] at hc
+    simp only [chainStep]; split
+    · intro h; cases h
+    · exact ih hc
+  | capped c ih =>
+    simp only [Chain.authOn] at hc
+    simp only [chainStep]; split
+    · intro h; cases h
+    · split
+      · rintro (h | h)
+        · cases h
+        · exact ih hc h
+      · exact ih hc
+  | auth on c ih =>
+    simp only [Chain.authOn, Bool.or_eq_false_iff] at hc
+    obtain ⟨hon, hc⟩ := hc
+    simp only [chainStep]; split
+    · rintro (⟨hm, -⟩ | h)
+      · unfold authMayReject at hm
+        rcases hm with h | h | ⟨h1, h2, h3, h4, -⟩
+        · rw [hon] at h; cases h
+        · rw [hna] at h; cases h
+        · rcases hkv with h | h | h | h <;> simp_all
+      · exact ih hc h
+    · exact ih hc
+  | quota c ih =>
+    simp only [Chain.authOn] at hc
+    simp only [chainStep]; exact ih hc
+
 /-! ## The per-request premises -/
 
 /-- A put's premise at the sole writer's log: room for one more revision. -/
@@ -770,6 +815,11 @@ structure AEnv (GF : BundledGFunctors) where
   /-- (2026-12-05, `/version`'s item 1) the server's live flag (`bemuP`'s closed case: `true` once `Cleanup` closed
   the backend; the apply thread holds it whole at `false`, `srvBeOwn`), which the apply package does not use -/
   γlv : GName := 0
+  /-- (d6 §13.10.4, B3, 2026-12-06) the lend token of the current backend's share (`kvBk` holds it): the server keeps the
+  backend's other half in a share invariant (`srvShare`), whose lent arm is this token, so that the apply thread can
+  take the whole share in its windows (`Restore`, the stop); one per backend (`AEnv.onBe` takes a fresh one). The apply
+  package does not read it beyond `kvBk` -/
+  γl : GName := 0
   /-- the compaction permit of a revision (the server's `crevOk`) -/
   Cp : Int → IProp GF
   /-- the backend tie (the server's: `B` is its current backend) -/
@@ -992,10 +1042,11 @@ instance envAus_persistent (E : AEnv GF) : Persistent (envAus E) := by
   unfold envAus; infer_instance
 
 /-- **The store's backend, as the apply thread holds it** (the draft's `kvBk`): the current
-backend `B` at its batch lock's invariant `E.Pk B`, the whole share, its hook `E.f` frozen, the
-server's tie. -/
+backend `B` at its batch lock's invariant `E.Pk B`, half the share (B3, d6 §13.10.4, 2026-12-06: until then
+the whole share; the server keeps the other half in its share invariant), the backend's lend token `E.γl`
+(which takes that half out of the invariant), its hook `E.f` frozen, the server's tie. -/
 def kvBk (E : AEnv GF) : IProp GF :=
-  iprop(∃ B : mvcc.KBReal, mvccBackend E.γ 1 B (E.Pk B) ∗ hookIs B E.f ∗ E.BkTie B)
+  iprop(∃ B : mvcc.KBReal, mvccBackend E.γ (1 : Qp).half B (E.Pk B) ∗ token E.γl ∗ hookIs B E.f ∗ E.BkTie B)
 
 /-- **The lessor's range deleter, held** (the merge of `lean`, 2026-11-06: `lean`'s
 `lease.rdAt E.γ.leases E.s`, a deleter that is the `Write` of every watchable store over `E.s`,
@@ -1854,7 +1905,7 @@ def mPre (E : AEnv GF) (c : Chain) (a : GoInterface) (info : go_etcd_io.etcd.ser
     (log : mvcc.Log) (Pre Q Post : IProp GF) : IProp GF :=
   iprop((∃ cr : Int, wStQ E.γs E.stq log cr) ∗ leasesLive E (mvcc.stateAfter log) ∗ E.RD ∗
     chainRes c a info ∗
-    ∃ B : mvcc.KBReal, mvccBackend E.γ 1 B (E.Pk B) ∗ hookIs B E.f ∗ E.BkTie B ∗
+    ∃ B : mvcc.KBReal, mvccBackend E.γ (1 : Qp).half B (E.Pk B) ∗ token E.γl ∗ hookIs B E.f ∗ E.BkTie B ∗
       csContractA (E.Pk B) E.f Pre Q Post)
 
 /-- **`mPre` at the live set `T`** (auth-lease S3a2, Draft §1): `mPre`'s resources with `leasesLive`'s live set
@@ -1863,7 +1914,7 @@ def mPreAt (E : AEnv GF) (c : Chain) (a : GoInterface) (info : go_etcd_io.etcd.s
     (log : mvcc.Log) (T : List w64) (Pre Q Post : IProp GF) : IProp GF :=
   iprop((∃ cr : Int, wStQ E.γs E.stq log cr) ∗ leasesLiveAt E (mvcc.stateAfter log) T ∗ E.RD ∗
     chainRes c a info ∗
-    ∃ B : mvcc.KBReal, mvccBackend E.γ 1 B (E.Pk B) ∗ hookIs B E.f ∗ E.BkTie B ∗
+    ∃ B : mvcc.KBReal, mvccBackend E.γ (1 : Qp).half B (E.Pk B) ∗ token E.γl ∗ hookIs B E.f ∗ E.BkTie B ∗
       csContractA (E.Pk B) E.f Pre Q Post)
 
 open Iris.ProofMode in
@@ -1903,7 +1954,7 @@ def mPreW (E : AEnv GF) (c : Chain) (a : GoInterface)
     IProp GF :=
   iprop((∃ cr : Int, wStQ E.γs E.stq log cr) ∗ leasesLive E (mvcc.stateAfter log) ∗ E.RD ∗
     chainRes c a info ∗
-    ∃ B : mvcc.KBReal, mvccBackend E.γ 1 B (E.Pk B) ∗ hookIs B E.f ∗ E.BkTie B ∗ bkWT B ∗ bkRT B ∗
+    ∃ B : mvcc.KBReal, mvccBackend E.γ (1 : Qp).half B (E.Pk B) ∗ token E.γl ∗ hookIs B E.f ∗ E.BkTie B ∗ bkWT B ∗ bkRT B ∗
       csContractA (E.Pk B) E.f Pre Q Post)
 
 /-- Its postcondition: `mPost`'s, and the reader token back. -/
@@ -1918,7 +1969,7 @@ def mPreV (v3 : Bool) (E : AEnv GF) (c : Chain) (a : GoInterface)
     (Pre Q Post : IProp GF) : IProp GF :=
   iprop((∃ cr : Int, wStQ E.γs E.stq log cr) ∗ leasesLive E (mvcc.stateAfter log) ∗ E.RD ∗
     chainRes c a info ∗
-    ∃ B : mvcc.KBReal, mvccBackend E.γ 1 B (E.Pk B) ∗ hookIs B E.f ∗ E.BkTie B ∗ bkWT B ∗ bkRT B ∗
+    ∃ B : mvcc.KBReal, mvccBackend E.γ (1 : Qp).half B (E.Pk B) ∗ token E.γl ∗ hookIs B E.f ∗ E.BkTie B ∗ bkWT B ∗ bkRT B ∗
       cPre v3 (E.Pk B) E.f Pre Q Post)
 
 /-- Its postcondition: `cPost v3` (`Post ∨ (Pre ∗ ⌜φ⌝)` with `v3`, else `Pre`: no write; `φ` the
@@ -1933,7 +1984,7 @@ def mPostV (v3 : Bool) (E : AEnv GF) (c : Chain) (a : GoInterface)
 batch lock of the backend `kvBk` holds, and the backend's tokens for the components' writes). -/
 def kvOwnPre (v3 : Bool) (E : AEnv GF) (log : mvcc.Log) (Pre Q Post : IProp GF) : IProp GF :=
   iprop((∃ cr : Int, wStQ E.γs E.stq log cr) ∗ leasesLive E (mvcc.stateAfter log) ∗ E.RD ∗
-    ∃ B : mvcc.KBReal, mvccBackend E.γ 1 B (E.Pk B) ∗ hookIs B E.f ∗ E.BkTie B ∗ bkWT B ∗ bkRT B ∗
+    ∃ B : mvcc.KBReal, mvccBackend E.γ (1 : Qp).half B (E.Pk B) ∗ token E.γl ∗ hookIs B E.f ∗ E.BkTie B ∗ bkWT B ∗ bkRT B ∗
       cPre v3 (E.Pk B) E.f Pre Q Post)
 
 /-- The postcondition of a KV method on `rq`: an outcome of the chain, its answer `R`, the log

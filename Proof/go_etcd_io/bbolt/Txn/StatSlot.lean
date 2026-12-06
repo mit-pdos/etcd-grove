@@ -1,6 +1,6 @@
 /-
 The `statlock` reader token a `DB.Stats` caller pays with (`statSlot`, U5 of
-`notes/bbolt-proof-plan.md`): a pool loan for its `threadTok`, or its whole read transaction's
+`notes/bbolt-proof-plan.md`): a pool loan for its `levelTok γ.lvl`, or its whole read transaction's
 own token (taken from the transaction's exclusive part in `txsInv`), or its whole write
 transaction's: the spare pair's `statlock` token, in the writer's database side (`wdbLive`).
 -/
@@ -43,32 +43,35 @@ instance isBoltP_persistent' (B : BNs) (N : Namespace) (db : Loc) (p : BFile) (s
 statistics pointer `sp`, the token (after a step) and its way back. -/
 theorem statSlot_tok (db : Loc) (γ : BoltName) (o : Option (Loc × TxView)) (p : BFile) (sp : Loc)
     (t0 : Nat) :
-    isBoltP (GF := GF) (bnsOf γ.gs) γ.ns db p sp t0 ∗ statSlot γ o ⊢
+    isBoltP (GF := GF) (bnsOf γ.gs γ.lvl) γ.ns db p sp t0 ∗ statSlot γ o ⊢
     |={⊤}=> ▷ (sync.ownRWMutex db.[DB, go!"statlock"] (Ps sp) ∗
       (sync.ownRWMutex db.[DB, go!"statlock"] (Ps sp) ={⊤}=∗ statSlot γ o)) := by
   iintro ⟨#Hb, Hslot⟩
   rcases o with _ | ⟨tx, D⟩
-  · unfold statSlot
+  · simp only [statSlot.eq_1]
     unfold isBoltP
     icases Hb with ⟨-, -, #Hpool, -⟩
-    imod threadPool.borrow (poolN γ.ns) _ _ ⊤ CoPset.subseteq_top $$ [Hpool Hslot] with ⟨Hpair, Hloan⟩
-    · iframe Hpool Hslot
+    rw [bnsOf_lvl]
+    imod threadPool.borrowL (poolN γ.ns) γ.lvl _ _ ⊤ CoPset.subseteq_top $$ [Hpool Hslot] with ⟨Hpair, Hloan⟩
+    · isplitl []
+      · iexact Hpool
+      · iexact Hslot
     imodintro
     inext
     unfold rdPair
     icases Hpair with ⟨Hm, Hs⟩
     iframe Hs
     iintro Hs
-    iapply threadPool.giveBack (poolN γ.ns) _ _ ⊤ CoPset.subseteq_top
+    iapply threadPool.giveBackL (poolN γ.ns) γ.lvl _ _ ⊤ CoPset.subseteq_top
     iframe Hpool Hloan Hm Hs
   · unfold statSlot boltTx boltTxDef
     by_cases hrwT : D.rw = true
     · simp only [hrwT, ↓reduceIte]
       icases Hslot with ⟨%db1, %p1, %sp1, %t01, %r, %c, %X, %Hc, #Hreg, #Hb1, Hv, Hex, Hw⟩
-      ihave #Hcore1 : isBoltCoreP (GF := GF) (bnsOf γ.gs) γ.ns db1 p1 sp1 t01 $$ []
+      ihave #Hcore1 : isBoltCoreP (GF := GF) (bnsOf γ.gs γ.lvl) γ.ns db1 p1 sp1 t01 $$ []
       · unfold isBoltP; icases Hb1 with ⟨$, -⟩
       ihave %hdb : ⌜db = db1⌝ $$ []
-      · iapply isBolt_db_agree (bnsOf γ.gs) γ.ns db db1
+      · iapply isBolt_db_agree (bnsOf γ.gs γ.lvl) γ.ns db db1
         isplitl
         · unfold isBoltDef; iexists p, sp, t0; iexact Hb
         · unfold isBoltCore; iexists p1, sp1, t01; iexact Hcore1
@@ -77,10 +80,10 @@ theorem statSlot_tok (db : Loc) (γ : BoltName) (o : Option (Loc × TxView)) (p 
       · iframe Hb Hcore1
       obtain ⟨rfl, rfl⟩ := hag
       obtain ⟨hT, hrdb, hrw⟩ := Hc
-      ihave #Hinv1 : inv (txsN γ.ns) (txsInv (GF := GF) (bnsOf γ.gs) p1 sp t0) $$ []
+      ihave #Hinv1 : inv (txsN γ.ns) (txsInv (GF := GF) (bnsOf γ.gs γ.lvl) p1 sp t0) $$ []
       · unfold isBoltCoreP
         icases Hcore1 with ⟨-, -, -, -, -, -, -, -, -, -, $, -⟩
-      imod txExcl_take (bnsOf γ.gs) γ.ns p1 sp t0 ⊤ CoPset.subseteq_top tx r $$ [Hex] with Hx
+      imod txExcl_take (bnsOf γ.gs γ.lvl) γ.ns p1 sp t0 ⊤ CoPset.subseteq_top tx r $$ [Hex] with Hx
       · iframe Hinv1 Hreg Hex
       imodintro
       inext
@@ -95,7 +98,7 @@ theorem statSlot_tok (db : Loc) (γ : BoltName) (o : Option (Loc × TxView)) (p 
       subst hrdb
       iframe Hst
       iintro Hst
-      imod txExcl_put' (bnsOf γ.gs) γ.ns p1 sp t0 ⊤ CoPset.subseteq_top tx r $$
+      imod txExcl_put' (bnsOf γ.gs γ.lvl) γ.ns p1 sp t0 ⊤ CoPset.subseteq_top tx r $$
         [Hv' Hd Hrwl Hcls Hcore Hfl Hmm Hst Hspt Hrec Hshape] with Hex
       · iframe Hinv1 Hreg
         unfold txExcl
@@ -118,7 +121,7 @@ theorem statSlot_tok (db : Loc) (γ : BoltName) (o : Option (Loc × TxView)) (p 
     icases Hrd with ⟨%db1, %p1, %sp1, %t01, %r, %c, %v, %mv, %k, %Hc, #Hreg, #Hcore1, Hv, Hex, Hrt,
       Hpool1⟩
     ihave %hdb : ⌜db = db1⌝ $$ []
-    · iapply isBolt_db_agree (bnsOf γ.gs) γ.ns db db1
+    · iapply isBolt_db_agree (bnsOf γ.gs γ.lvl) γ.ns db db1
       isplitl
       · unfold isBoltDef; iexists p, sp, t0; iexact Hb
       · unfold isBoltCore; iexists p1, sp1, t01; iexact Hcore1
@@ -127,10 +130,10 @@ theorem statSlot_tok (db : Loc) (γ : BoltName) (o : Option (Loc × TxView)) (p 
     · iframe Hb Hcore1
     obtain ⟨rfl, rfl⟩ := hag
     obtain ⟨hT, hrdb, hrw, hsrc⟩ := Hc
-    ihave #Hinv1 : inv (txsN γ.ns) (txsInv (GF := GF) (bnsOf γ.gs) p1 sp t0) $$ []
+    ihave #Hinv1 : inv (txsN γ.ns) (txsInv (GF := GF) (bnsOf γ.gs γ.lvl) p1 sp t0) $$ []
     · unfold isBoltCoreP
       icases Hcore1 with ⟨-, -, -, -, -, -, -, -, -, -, $, -⟩
-    imod txExcl_take (bnsOf γ.gs) γ.ns p1 sp t0 ⊤ CoPset.subseteq_top tx r $$ [Hex] with Hx
+    imod txExcl_take (bnsOf γ.gs γ.lvl) γ.ns p1 sp t0 ⊤ CoPset.subseteq_top tx r $$ [Hex] with Hx
     · iframe Hinv1 Hreg Hex
     imodintro
     inext
@@ -143,7 +146,7 @@ theorem statSlot_tok (db : Loc) (γ : BoltName) (o : Option (Loc × TxView)) (p 
     subst hrdb
     iframe Hst
     iintro Hst
-    imod txExcl_put' (bnsOf γ.gs) γ.ns p1 sp t0 ⊤ CoPset.subseteq_top tx r $$ [Hv' Hd Hmm Hloan Hst Hk]
+    imod txExcl_put' (bnsOf γ.gs γ.lvl) γ.ns p1 sp t0 ⊤ CoPset.subseteq_top tx r $$ [Hv' Hd Hmm Hloan Hst Hk]
       with Hex
     · iframe Hinv1 Hreg
       unfold txExcl

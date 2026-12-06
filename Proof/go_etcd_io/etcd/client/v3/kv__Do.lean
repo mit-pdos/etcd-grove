@@ -347,17 +347,17 @@ theorem kv.Do.wp_proof
     (wp_retry_DeleteRange : retryKVClient.DeleteRange.spec (GF := GF) (hG := hG))
     (wp_ContextError : ContextError.spec (GF := GF) (hG := hG)) :
     kv.Do.spec (GF := GF) (hG := hG) := by
-  intro api γ dup ci cd opv o Q
+  intro api γ wl dup ci cd opv o Q
   iintro %Φ ⟨#Pc, Hlt, #Hkv, #Hctx, #Hce, Hat, Hrun, %Hsz⟩ HΦ
   ihave #HctxO := ctxOk_outgoingC ci cd $$ Hctx
   iunfold metadata.outgoingCtxOkC at HctxO
   icases HctxO with ⟨%om, #Hom⟩
-  iunfold isKv at Hkv
+  iunfold isKvW at Hkv
   icases Hkv with ⟨%addrs, #Hobj, #Hregs, #Hnr⟩
   icases (kvObjAt_conn api addrs).1 $$ Hobj with ⟨%conn, #Hobj⟩
   iapply (kv.Do.wp_generic wp_IsSortOptionValid wp_toRangeRequest wp_retry_Range wp_retry_Put
     wp_retry_DeleteRange wp_ContextError api conn addrs ci om cd opv o
-    (etcdPutSpecV γ) (putStOk γ (putWireOf o) Q)
+    (etcdPutSpecVW γ wl) (putStOk γ (putWireOf o) Q)
     (etcdRangeSpecV γ) (rangeStOk (rangeWireOf o) Q)
     (etcdDeleteSpecV γ) (delStOk (deleteWireOf o) Q) (fun _ => iprop(True))) $$ [Hlt Hat Hrun]
   · iframe #
@@ -372,7 +372,7 @@ theorem kv.Do.wp_proof
       · ipureintro; exact Ht
       iframe Hsn
       isplitl []
-      · iapply (kvRegsV_rpcRange addrs γ) $$ Hregs
+      · iapply (kvRegsVW_rpcRange addrs γ wl) $$ Hregs
       ihave #Hu := readAu_upd γ (rangeWireOf o) Q $$ Hu
       imodintro
       inext
@@ -382,10 +382,10 @@ theorem kv.Do.wp_proof
       isplitl []
       · ipureintro; exact Hp.1
       isplitl []
-      · iapply (kvRegsV_rpcPut addrs γ) $$ Hregs
+      · iapply (kvRegsVW_rpcPut addrs γ wl) $$ Hregs
       ihave Hu := writeAu_upd dup γ _ Q $$ Hu
       iapply (kvReqPre_of_upd api addrs dup _ _
-        (putPre_V conn om γ (putWireOf o) Q Hp.2))
+        (putPre_VW conn om γ wl (putWireOf o) Q Hp.2.1 Hp.2.2))
       isplitl []
       · iexact Hnr
       · iexact Hu
@@ -394,7 +394,7 @@ theorem kv.Do.wp_proof
       isplitl []
       · ipureintro; exact Hd
       isplitl []
-      · iapply (kvRegsV_rpcDelete addrs γ) $$ Hregs
+      · iapply (kvRegsVW_rpcDelete addrs γ wl) $$ Hregs
       ihave Hu := writeAu_upd dup γ _ Q $$ Hu
       iapply (kvReqPre_of_upd api addrs dup _ _
         (delPre_V conn om γ (deleteWireOf o) Q))

@@ -61,7 +61,7 @@ theorem apply.applierV3backend.Compaction.wp_proof
   iunfold apply.backendOptsOk at Hok'
   icases Hok' with ⟨#Hlg, #Hkv, %HkvE, #Haus, -⟩
   iunfold apply.mPre at Hpre
-  icases Hpre with ⟨⟨%cr0, Hw⟩, Hll, Hrd, -, %B, Hbk, #Hhk, Htie, Hcs⟩
+  icases Hpre with ⟨⟨%cr0, Hw⟩, Hll, Hrd, -, %B, Hbk, Htk, #Hhk, Htie, Hcs⟩
   iunfold apply.cmpOwn at Hc
   icases Hc with ⟨Hopen, Hcro⟩
   icases apply.wSt_crOwn_agree E.γs log cr0 crev $$ [$Hw $Hcro] with ⟨%Hcc, Hw, Hcro⟩
@@ -116,7 +116,7 @@ theorem apply.applierV3backend.Compaction.wp_proof
   icases Hkv' with #Hkv'
   rw [Hkveq]
   simp only [interface.mkOk]
-  wp_apply (hCompactC E.γ trc false rev 1 B (E.Pk B) E.f Pre Q Post iprop(True) iprop(True) _)
+  wp_apply (hCompactC E.γ trc false rev (1 : Qp).half B (E.Pk B) E.f Pre Q Post iprop(True) iprop(True) _)
     $$ [$Hkv' $Hopen $Htrc $Hbk $HPre $Hhr $Hfin $Hau]
     as %ch %err ⟨Hopen, Htrc, Hbk, %σ, ⟨%Hσ, Hw, Hcro⟩, Hout⟩
   · iframe #
@@ -183,10 +183,10 @@ theorem apply.applierV3backend.Compaction.wp_proof
     iapply HΦ
     iunfold apply.applyTok
     iframe Hmr
-    isplitl [Hw Htie Hbk Hll Hrd]
+    isplitl [Hw Htie Hbk Htk Hll Hrd]
     · iapply (apply.kvOwn_of_split E log B (apply.cmpRevAfter crev rev))
       iframe Hw Htie
-      iunfold apply.kvRest; iframe Hbk Hll Hrd Hhk
+      iunfold apply.kvRest; iframe Hbk Htk Hll Hrd Hhk
     isplitl [HPost]
     · ileft; iexact HPost
     isplitl [Hopen Hcro]
@@ -221,10 +221,10 @@ theorem apply.applierV3backend.Compaction.wp_proof
     iapply HΦ
     iunfold apply.applyTok
     iframe Hmr
-    isplitl [Hw Htie Hbk Hll Hrd]
+    isplitl [Hw Htie Hbk Htk Hll Hrd]
     · iapply (apply.kvOwn_of_split E log B (apply.cmpRevAfter crev rev))
       iframe Hw Htie
-      iunfold apply.kvRest; iframe Hbk Hll Hrd Hhk
+      iunfold apply.kvRest; iframe Hbk Htk Hll Hrd Hhk
     isplitl [HPre]
     · iright; iframe HPre; ipureintro; exact hra
     isplitl [Hopen Hcro]

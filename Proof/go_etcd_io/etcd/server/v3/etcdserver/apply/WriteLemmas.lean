@@ -34,7 +34,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.apply.Assumptions]
 /-- **The thread's KV resources but the writer's half and the tie**, at the backend `B`: the
 backend's whole share and its hook, the live leases, the auth store's reader resource. -/
 def kvRest (E : AEnv GF) (log : mvcc.Log) (B : mvcc.KBReal) : IProp GF :=
-  iprop(mvccBackend E.γ 1 B (E.Pk B) ∗ hookIs B E.f ∗ leasesLive E (mvcc.stateAfter log) ∗ E.RD)
+  iprop(mvccBackend E.γ (1 : Qp).half B (E.Pk B) ∗ token E.γl ∗ hookIs B E.f ∗ leasesLive E (mvcc.stateAfter log) ∗ E.RD)
 
 /-- `mPreW`, split (see the file header). -/
 theorem mPreW_split (E : AEnv GF) (c : Chain) (a : GoInterface)
@@ -44,23 +44,23 @@ theorem mPreW_split (E : AEnv GF) (c : Chain) (a : GoInterface)
       chainRes c a info ∗ kvRest E log B := by
   iintro H
   iunfold mPreW at H
-  icases H with ⟨⟨%cr, Hw⟩, Hll, Hrd, Hres, %B, Hbk, Hhk, Htie, Hwt, Hrt, Hcs⟩
+  icases H with ⟨⟨%cr, Hw⟩, Hll, Hrd, Hres, %B, Hbk, Htk, Hhk, Htie, Hwt, Hrt, Hcs⟩
   iexists cr, B
   iframe Hw Hcs Hwt Hrt Htie Hres
   iunfold kvRest
-  iframe Hbk Hhk Hll Hrd
+  iframe Hbk Htk Hhk Hll Hrd
 
 /-- The thread's KV resources from the split. -/
 theorem kvOwn_of_split (E : AEnv GF) (log : mvcc.Log) (B : mvcc.KBReal) (cr : Int) :
     srvApi.wStQ E.γs E.stq log cr ∗ E.BkTie B ∗ kvRest E log B ⊢ kvOwn E log := by
   iintro ⟨Hw, Htie, Hr⟩
   iunfold kvRest at Hr
-  icases Hr with ⟨Hbk, Hhk, Hll, Hrd⟩
+  icases Hr with ⟨Hbk, Htk, Hhk, Hll, Hrd⟩
   iunfold kvOwn
   isplitl [Hw]
   · iexists cr; iexact Hw
-  isplitl [Hbk Hhk Htie]
-  · iunfold kvBk; iexists B; iframe Hbk Hhk Htie
+  isplitl [Hbk Htk Hhk Htie]
+  · iunfold kvBk; iexists B; iframe Hbk Htk Hhk Htie
   iframe Hll Hrd
 
 /-- A put's pending changes at the writer's state: none (the key missing for an ignore flag), else
@@ -205,16 +205,16 @@ theorem txnWinOps (w : Option lease.LWin) (rq : IRRModel) (t : TxnModel) (log : 
 
 /-- The thread's KV resources at the live set `L`, from the split's pieces (auth-lease S3a). -/
 theorem kvOwnAt_of_split (E : AEnv GF) (log : mvcc.Log) (B : mvcc.KBReal) (cr : Int) (L : List w64) :
-    (srvApi.wStQ E.γs E.stq log cr ∗ E.Wt E.win) ∗ E.BkTie B ∗ mvccBackend E.γ 1 B (E.Pk B) ∗ hookIs B E.f ∗
+    (srvApi.wStQ E.γs E.stq log cr ∗ E.Wt E.win) ∗ E.BkTie B ∗ mvccBackend E.γ (1 : Qp).half B (E.Pk B) ∗ token E.γl ∗ hookIs B E.f ∗
       txn.leasesKnown L (mvcc.stateAfter log) ∗
       lease.lessorUserW (mvccLeases E.γ) L (mvcc.leaseItemsOf (mvcc.stateAfter log)) E.win ∗ ltHalf E L ∗
       E.RD ⊢ kvOwnAt E log L := by
-  iintro ⟨⟨Hw, HWt⟩, Htie, Hbk, Hhk, Hk, Hu, Hlt, Hrd⟩
+  iintro ⟨⟨Hw, HWt⟩, Htie, Hbk, Htk, Hhk, Hk, Hu, Hlt, Hrd⟩
   iunfold kvOwnAt
   isplitl [Hw]
   · iexists cr; iexact Hw
-  isplitl [Hbk Hhk Htie]
-  · iunfold kvBk; iexists B; iframe Hbk Hhk Htie
+  isplitl [Hbk Htk Hhk Htie]
+  · iunfold kvBk; iexists B; iframe Hbk Htk Hhk Htie
   iframe Hk Hu Hlt HWt Hrd
 
 /-- **Two writer halves at different logs are impossible** (each holds a half of `γs.st`). -/
@@ -252,11 +252,11 @@ theorem mPreV_split (v3 : Bool) (E : AEnv GF) (c : Chain) (a : GoInterface)
       chainRes c a info ∗ kvRest E log B := by
   iintro H
   iunfold mPreV at H
-  icases H with ⟨⟨%cr, Hw⟩, Hll, Hrd, Hres, %B, Hbk, Hhk, Htie, Hwt, Hrt, Hcs⟩
+  icases H with ⟨⟨%cr, Hw⟩, Hll, Hrd, Hres, %B, Hbk, Htk, Hhk, Htie, Hwt, Hrt, Hcs⟩
   iexists cr, B
   iframe Hw Hcs Hwt Hrt Htie Hres
   iunfold kvRest
-  iframe Hbk Hhk Hll Hrd
+  iframe Hbk Htk Hhk Hll Hrd
 
 /-- **`mPostV`** from the split's pieces, the writer's outcome and the reader token back. -/
 theorem mPostV_of (v3 : Bool) (E : AEnv GF) (c : Chain) (a : GoInterface)
@@ -277,7 +277,7 @@ theorem mPostV_of (v3 : Bool) (E : AEnv GF) (c : Chain) (a : GoInterface)
 unchanged, or gives back with `Pre` when it rejects (`mPreRest_reject`). -/
 def mPreRest (E : AEnv GF) (log : mvcc.Log) (Pre Q Post : IProp GF) : IProp GF :=
   iprop((∃ cr : Int, srvApi.wStQ E.γs E.stq log cr) ∗ leasesLive E (mvcc.stateAfter log) ∗ E.RD ∗
-    ∃ B : mvcc.KBReal, mvccBackend E.γ 1 B (E.Pk B) ∗ hookIs B E.f ∗ E.BkTie B ∗
+    ∃ B : mvcc.KBReal, mvccBackend E.γ (1 : Qp).half B (E.Pk B) ∗ token E.γl ∗ hookIs B E.f ∗ E.BkTie B ∗
       srvApi.csContractA (E.Pk B) E.f Pre Q Post)
 
 /-- `mPre` is `mPreRest` and the chain's resources. -/
@@ -303,7 +303,7 @@ theorem mPre_of_rest (E : AEnv GF) (c : Chain) (a : GoInterface)
 /-- **`mPreRest` at the live set `T`** (auth-lease S3a2): `mPreAt` without the chain's resources. -/
 def mPreRestAt (E : AEnv GF) (log : mvcc.Log) (T : List w64) (Pre Q Post : IProp GF) : IProp GF :=
   iprop((∃ cr : Int, srvApi.wStQ E.γs E.stq log cr) ∗ leasesLiveAt E (mvcc.stateAfter log) T ∗ E.RD ∗
-    ∃ B : mvcc.KBReal, mvccBackend E.γ 1 B (E.Pk B) ∗ hookIs B E.f ∗ E.BkTie B ∗
+    ∃ B : mvcc.KBReal, mvccBackend E.γ (1 : Qp).half B (E.Pk B) ∗ token E.γl ∗ hookIs B E.f ∗ E.BkTie B ∗
       srvApi.csContractA (E.Pk B) E.f Pre Q Post)
 
 /-- `mPreAt` is `mPreRestAt` and the chain's resources. -/
@@ -439,7 +439,7 @@ theorem mPreRest_reject (E : AEnv GF) (log : mvcc.Log) (Pre Q Post : IProp GF) :
     mPreRest E log Pre Q Post ⊢ kvOwn E log ∗ Pre := by
   iintro H
   iunfold mPreRest at H
-  icases H with ⟨Hw, Hll, Hrd, %B, Hbk, Hhk, Htie, Hcs⟩
+  icases H with ⟨Hw, Hll, Hrd, %B, Hbk, Htk, Hhk, Htie, Hcs⟩
   iunfold srvApi.csContractA at Hcs
   icases Hcs with ⟨HPre, -, -⟩
   iframe HPre
@@ -469,7 +469,7 @@ theorem mPreW_reject (E : AEnv GF) (c : Chain) (a : GoInterface)
 /-- **`mPreW` without the chain's resources** (as `mPreRest`). -/
 def mPreWRest (E : AEnv GF) (log : mvcc.Log) (Pre Q Post : IProp GF) : IProp GF :=
   iprop((∃ cr : Int, srvApi.wStQ E.γs E.stq log cr) ∗ leasesLive E (mvcc.stateAfter log) ∗ E.RD ∗
-    ∃ B : mvcc.KBReal, mvccBackend E.γ 1 B (E.Pk B) ∗ hookIs B E.f ∗ E.BkTie B ∗ bkWT B ∗ bkRT B ∗
+    ∃ B : mvcc.KBReal, mvccBackend E.γ (1 : Qp).half B (E.Pk B) ∗ token E.γl ∗ hookIs B E.f ∗ E.BkTie B ∗ bkWT B ∗ bkRT B ∗
       srvApi.csContractA (E.Pk B) E.f Pre Q Post)
 
 theorem mPreW_split_chain (E : AEnv GF) (c : Chain) (a : GoInterface)
@@ -496,7 +496,7 @@ theorem mPreRest_reject_cs (E : AEnv GF) (log : mvcc.Log) (Pre Q Post : IProp GF
       kvOwn E log ∗ ∃ B : mvcc.KBReal, srvApi.csContractA (E.Pk B) E.f Pre Q Post := by
   iintro H
   iunfold mPreRest at H
-  icases H with ⟨Hw, Hll, Hrd, %B, Hbk, Hhk, Htie, Hcs⟩
+  icases H with ⟨Hw, Hll, Hrd, %B, Hbk, Htk, Hhk, Htie, Hcs⟩
   isplitr [Hcs]
   · iunfold kvOwn
     iframe Hw Hll Hrd
@@ -554,7 +554,7 @@ theorem mPreWRest_reject (E : AEnv GF) (log : mvcc.Log) (Pre Q Post : IProp GF) 
     mPreWRest E log Pre Q Post ⊢ kvOwn E log ∗ Pre ∗ bkRTOf E := by
   iintro H
   iunfold mPreWRest at H
-  icases H with ⟨Hw, Hll, Hrd, %B, Hbk, Hhk, Htie, -, Hrt, Hcs⟩
+  icases H with ⟨Hw, Hll, Hrd, %B, Hbk, Htk, Hhk, Htie, -, Hrt, Hcs⟩
   icases bkRTOf_intro E B $$ [$Htie $Hrt] with ⟨Htie, Hrt⟩
   iunfold srvApi.csContractA at Hcs
   icases Hcs with ⟨HPre, -, -⟩
@@ -570,7 +570,7 @@ theorem mPreWRest_reject (E : AEnv GF) (log : mvcc.Log) (Pre Q Post : IProp GF) 
 /-- **`mPreV` without the chain's resources** (as `mPreRest`). -/
 def mPreVRest (v3 : Bool) (E : AEnv GF) (log : mvcc.Log) (Pre Q Post : IProp GF) : IProp GF :=
   iprop((∃ cr : Int, srvApi.wStQ E.γs E.stq log cr) ∗ leasesLive E (mvcc.stateAfter log) ∗ E.RD ∗
-    ∃ B : mvcc.KBReal, mvccBackend E.γ 1 B (E.Pk B) ∗ hookIs B E.f ∗ E.BkTie B ∗ bkWT B ∗ bkRT B ∗
+    ∃ B : mvcc.KBReal, mvccBackend E.γ (1 : Qp).half B (E.Pk B) ∗ token E.γl ∗ hookIs B E.f ∗ E.BkTie B ∗ bkWT B ∗ bkRT B ∗
       cPre v3 (E.Pk B) E.f Pre Q Post)
 
 theorem mPreV_split_chain (v3 : Bool) (E : AEnv GF) (c : Chain) (a : GoInterface)
@@ -610,14 +610,14 @@ theorem kvOwnPre_kvOwn (v3 : Bool) (E : AEnv GF) (log : mvcc.Log) (Pre Q Post : 
     kvOwnPre v3 E log Pre Q Post ⊢ kvOwn E log ∗ bkRTOf E ∗ Pre := by
   iintro H
   iunfold kvOwnPre at H
-  icases H with ⟨Hw, Hll, Hrd, %B, Hbk, Hhk, Htie, -, Hrt, Hc⟩
+  icases H with ⟨Hw, Hll, Hrd, %B, Hbk, Htk, Hhk, Htie, -, Hrt, Hc⟩
   icases bkRTOf_intro E B $$ [$Htie $Hrt] with ⟨Htie, Hrt⟩
-  isplitl [Hw Hll Hrd Hbk Hhk Htie]
+  isplitl [Hw Hll Hrd Hbk Htk Hhk Htie]
   · iunfold kvOwn
     iframe Hw Hll Hrd
     iunfold kvBk
     iexists B
-    iframe Hbk Hhk Htie
+    iframe Hbk Htk Hhk Htie
   isplitl [Hrt]
   · iexact Hrt
   iapply cPre_pre; iexact Hc
@@ -631,13 +631,13 @@ theorem kvOwnPre_mPre (E : AEnv GF) (c : Chain) (a : GoInterface)
       mPre E c a info log Pre Q Post ∗ bkRTOf E := by
   iintro ⟨H, Hres⟩
   iunfold kvOwnPre at H
-  icases H with ⟨Hw, Hll, Hrd, %B, Hbk, Hhk, Htie, -, Hrt, Hc⟩
+  icases H with ⟨Hw, Hll, Hrd, %B, Hbk, Htk, Hhk, Htie, -, Hrt, Hc⟩
   icases bkRTOf_intro E B $$ [$Htie $Hrt] with ⟨Htie, Hrt⟩
   isplitr [Hrt]
   · iunfold mPre
     iframe Hw Hll Hrd Hres
     iexists B
-    iframe Hbk Hhk Htie
+    iframe Hbk Htk Hhk Htie
     simp only [cPre, ↓reduceIte]
     iexact Hc
   iexact Hrt
@@ -649,11 +649,11 @@ theorem kvOwnPre_mPreW (E : AEnv GF) (c : Chain) (a : GoInterface)
     kvOwnPre true E log Pre Q Post ∗ chainRes c a info ⊢ mPreW E c a info log Pre Q Post := by
   iintro ⟨H, Hres⟩
   iunfold kvOwnPre at H
-  icases H with ⟨Hw, Hll, Hrd, %B, Hbk, Hhk, Htie, Hwt, Hrt, Hc⟩
+  icases H with ⟨Hw, Hll, Hrd, %B, Hbk, Htk, Hhk, Htie, Hwt, Hrt, Hc⟩
   iunfold mPreW
   iframe Hw Hll Hrd Hres
   iexists B
-  iframe Hbk Hhk Htie Hwt Hrt
+  iframe Hbk Htk Hhk Htie Hwt Hrt
   simp only [cPre, ↓reduceIte]
   iexact Hc
 

@@ -476,7 +476,7 @@ theorem txn.Txn_read
           (srvRunTxn (W64 (σr.log.length : Int)) (mvcc.stateAfter σr.log) t).1
           (srvRunTxn (W64 (σr.log.length : Int)) (mvcc.stateAfter σr.log) t).2.2 ∗
         respHdrOwn (structFieldRef etcdserverpb.TxnResponse go!"Header" resp) ∗ txnRespRt resp) ∨
-       (mvcc.ctxErrorf err ∗ roTxnRespRd resp ∗
+       (mvcc.ctxErrorfAt go!"applyTxn: failed Range: " err ∗ roTxnRespRd resp ∗
         respHdrOwn (structFieldRef etcdserverpb.TxnResponse go!"Header" resp)))) $$ [Hres]
   · icases Hres with (⟨⟨%Herr, -⟩, Hro, #Hresp, Hhdr, #Hrtc, -⟩ | ⟨-, #He, Hro, #Hshell, #Hrd, Hhdr⟩)
     · iframe Hro

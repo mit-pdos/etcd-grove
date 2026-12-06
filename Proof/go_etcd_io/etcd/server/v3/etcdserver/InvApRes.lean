@@ -8,7 +8,7 @@ transport's peers. What it needs beyond the apply environment:
   (`isRaftCluster`) and (D22 J-T, 2026-10-27: until then frozen, with its stop token) the live
   transport (`trLive`, the peers' ids `rs`: `AddPeer` of a known peer returns, `AddPeer_known`,
   and the snapshot path's `RemoveAllPeers` and `AddPeer`s take it), and (2026-11-01, J8a) the
-  network's directory, well formed (`netDirOk`, moved here from `InvBoot.lean`), with the
+  network's directory, well formed (`netDirOk`, rafthttp's `MemberNet.lean` since 2026-12-06), with the
   cluster's `Members()` of it (`srvMembersDir`, from `SnapRO.lean`), what the snapshot path's
   `AddPeer`s need of the members' URLs (`applySnapshot`'s `hdir`/`hdok`); in the dynamic mode the live
   transport, with no pool (`c.L = []`: no remote is ever started, so `RemovePeer` needs no
@@ -21,6 +21,7 @@ module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvApplier
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.TransportState
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.MemberNet
 public import Proof.go_etcd_io.etcd.server.v3.storage.InvHooks
 public import Proof.go_etcd_io.etcd.client.pkg.v3.types.URLs
 
@@ -365,14 +366,6 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 
-/-- **The network's directory, well formed** (rafthttp stage 6d, 2026-10-24; a premise of
-`NewServer.spec`, of the caller's directory): no member `0` (raft's ids are not `0`; the directory
-gives an unknown host the owner `0`, `netOwner`), each host of one member's URLs only
-(`dirHostsDistinct`), every peer URL a plain `http://` URL (`types.plainPeerURL`: what the
-transport's `AddPeer` parses). -/
-def netDirOk (dir : w64 → List GoString) : Prop :=
-  dir 0 = [] ∧ dirHostsDistinct dir ∧ ∀ (id : w64) (s : GoString), s ∈ dir id → types.plainPeerURL s
-
 /-- **A member returned by `Members()`, its URLs the directory's** (D21 M2, 2026-10-19): owned
 (`membership.memberIs`'s fields), with id `id`, its peer URLs `dir id`. -/
 def memberDirIs (dir : w64 → List GoString) (m : Loc) (id : w64) : IProp GF :=
@@ -564,11 +557,11 @@ theorem applyKV_hookRO (E : apply.AEnv GF) (ua : GoInterface) (x : apply.ApplyKV
   iunfold apply.kvOwn at Hko
   icases Hko with ⟨Hsw, Hbk, Hll, Hrd⟩
   iunfold apply.kvBk at Hbk
-  icases Hbk with ⟨%B, Hmb, #Hhk, Htie⟩
+  icases Hbk with ⟨%B, Hmb, Htk, #Hhk, Htie⟩
   ihave %HB : ⌜B = d⌝ $$ [Htie]
   · rw [hd]; iunfold srvBkTie at Htie; iexact Htie
   subst HB
-  isplitl [Huo Hcmp Hsw Hll Hrd Hmb]
+  isplitl [Huo Hcmp Hsw Hll Hrd Hmb Htk]
   · iunfold apply.applyKV
     iexists p
     isplitr
@@ -578,7 +571,7 @@ theorem applyKV_hookRO (E : apply.AEnv GF) (ua : GoInterface) (x : apply.ApplyKV
     iframe Hsw Hll Hrd
     iunfold apply.kvBk
     iexists B
-    iframe Hmb Hhk
+    iframe Hmb Htk Hhk
     rw [hd]; iunfold srvBkTie; ipureintro; rfl
   rw [← mvcc.api.etcdStorage_hookIs]
   iexact Hhk

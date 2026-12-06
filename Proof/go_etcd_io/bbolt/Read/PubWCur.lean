@@ -309,7 +309,7 @@ sources (persistent bytes, or the writer's view) is `curAt`'s, the value Go's (`
 are a bucket's: a root cursor's entries, whose values are empty). -/
 theorem wEntKV_curAt (md : Bool) (γ : BoltName) (tx : Loc) (r : TxReg) (X : WX) (es : List BoltEnt)
     (i : Nat) (k vl : GoSlice) (fl : w32) :
-    reg tx (bnsOf γ.gs) r ∗ viewOf r X.v ∗ wEntKV (GF := GF) md X.v es i k vl fl ⊢
+    reg tx (bnsOf γ.gs γ.lvl) r ∗ viewOf r X.v ∗ wEntKV (GF := GF) md X.v es i k vl fl ⊢
       curAt tx γ es i k (if fl &&& W32 1 = W32 0 then vl else slice.nil) := by
   unfold curAt wEntKV txBytes txBytesDef
   cases he : es[i]? with

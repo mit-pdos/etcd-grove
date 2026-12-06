@@ -91,7 +91,7 @@ theorem compactResultIs_of (E : apply.AEnv GF) (γr : ReadNames) (rq rq' : apply
   have hna : apply.needAdminPermission (apply.withHeader rq hm) = false := hc.2.2
   iintro ⟨Htr, Hres⟩
   iunfold resultIsW at Hres
-  icases Hres with ⟨%Hnn, %y, %y', %out, %Hst, Hres, -⟩
+  icases Hres with ⟨%Hnn, %y, %y', %out, %Hst, -, Hres, -⟩
   obtain ⟨hstep, -, -, hwv⟩ := Hst
   cases out with
   | skipped => simp [apply.ApplyOut.waived] at hwv

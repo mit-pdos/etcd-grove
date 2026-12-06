@@ -79,6 +79,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.KVModelDefs
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.KVAuthModelDefs
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.WorkloadDefs
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.KVKeys
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.KVWorkload
 public import Proof.go_etcd_io.etcd.server.v3.auth.WhyDefs
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.RestoreChunks
 public import Spec.google_golang_org.protobuf.proto.MarshalIRR
@@ -226,6 +227,10 @@ structure KVNames where
   invariant requires to be one of these, and these to be distinct once `LeaseGrant`'s mask clears
   bit 63 (`kvPfxOk`). `[]` (the default) in a cluster that boots no member in the revocable mode. -/
   gps : List w64 := []
+  /-- (FIT (A) step 2, #81 7450193460, 7450481623) **The name of the cluster's workload pin** (`kvWlIs`): one
+  for every member, as `cmp`. A ghost name, not the workload: the workload is the binder `wl` of the specs that
+  depend on it, which they tie to the cluster's by `kvWlIs γk wl`. -/
+  wlg : GName := 0
 
 
 /-- **Whether the cluster's requests may grant leases** (the lease-expiry plan's X7 option (iii),
@@ -358,6 +363,12 @@ def kvFold (γk : KVNames) (L : List EntryModel) : OnState :=
 /-- **The KV model of the committed log `L`**: the fold's log (until N1b-2, the auth-free
 `kvRaftOf γk.c0 γk.ch0 γk.log0 L`, which it equals on a log with no `AuthEnable`: `kvModel_off`). -/
 def kvModel (γk : KVNames) (L : List EntryModel) : mvcc.Log := (kvFold γk L).2.1
+
+/-- **The KV model of a log within the shape is within it** (FIT (A) step 2: the start log and every entry
+within `w`, `kvWlOk`; `kvRaftOfOn_in`). -/
+theorem kvModel_in (γk : KVNames) (L : List EntryModel) (w : KVWl)
+    (h : kvWlOk (some w) γk.log0 L) : mvcc.LogIn w.keys w.valMax (kvModel γk L) :=
+  kvRaftOfOn_in w γk.c0 γk.ch0 _ L (h w rfl).2 (h w rfl).1
 
 /-- **The auth state after the committed log `L`**: the fold's. -/
 def kvAuth (γk : KVNames) (L : List EntryModel) : auth.AuthState := (kvFold γk L).1
@@ -573,15 +584,87 @@ variable [sem : go.Semantics]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
+/-- **The cluster's KV workload is `wl`** (persistent; FIT (A) step 2, #81): the agreement at `γk.wlg`,
+allocated with the KV invariant (`srvClusterBoot_allocG`'s `wl`, default `none`), whose `kvWork` keeps every
+committed entry's writes within `wl` (`kvWlOk`). -/
+def kvWlIs (γk : KVNames) (wl : Option KVWl) : IProp GF := dghostVar γk.wlg DfracDiscarded wl
+
+instance kvWlIs_persistent (γk : KVNames) (wl : Option KVWl) : Persistent (kvWlIs (GF := GF) γk wl) := by
+  unfold kvWlIs; infer_instance
+
+instance kvWlIs_timeless (γk : KVNames) (wl : Option KVWl) : Timeless (kvWlIs (GF := GF) γk wl) := by
+  unfold kvWlIs; infer_instance
+
+/-- The pin agrees. -/
+theorem kvWlIs_agree (γk : KVNames) (a b : Option KVWl) :
+    ⊢ kvWlIs (GF := GF) γk a -∗ kvWlIs γk b -∗ ⌜a = b⌝ := by
+  unfold kvWlIs
+  iintro H1 H2
+  iapply (dghostVar_agree γk.wlg a _ b _) $$ H1 H2
+
+/-- Two names with the same pin's name agree on the pin. -/
+theorem kvWlIs_agree' (γk γk' : KVNames) (h : γk.wlg = γk'.wlg) (a b : Option KVWl) :
+    ⊢ kvWlIs (GF := GF) γk a -∗ kvWlIs γk' b -∗ ⌜a = b⌝ := by
+  have : kvWlIs (GF := GF) γk' b = kvWlIs γk b := by unfold kvWlIs; rw [h]
+  rw [this]; exact kvWlIs_agree γk a b
+
+
+/-- The pin reads only the names' `wlg` (so it carries over to KV names `kvCongr` to the cluster's). -/
+theorem kvWlIs_congr {γk γk' : KVNames} (h : γk.wlg = γk'.wlg) (wl : Option KVWl) :
+    kvWlIs (GF := GF) γk wl = kvWlIs γk' wl := by
+  unfold kvWlIs; rw [h]
+
+/-- **A fresh pin** at `wl`: the names `γk` with a new `wlg`. -/
+theorem kvWlIs_alloc (γk : KVNames) (wl : Option KVWl) :
+    ⊢ |==> ∃ g : GName, kvWlIs (GF := GF) { γk with wlg := g } wl := by
+  iintro
+  imod (dghostVar_alloc (GF := GF) wl) with ⟨%g, Hg⟩
+  imod dghostVar_persist g 1 wl $$ Hg with #Hg
+  iexists g
+  unfold kvWlIs
+  iexact Hg
+
+/-- **The pin by auth mode**: off, `kvWlIs`; on, no restriction (`kvInvOn` keeps none, and the auth-on permits
+take none). -/
+def kvWlIsM (on : Bool) (γk : KVNames) (wl : Option KVWl) : IProp GF :=
+  match on with
+  | false => kvWlIs γk wl
+  | true => iprop(⌜wl = none⌝)
+
+@[simp] theorem kvWlIsM_false (γk : KVNames) (wl : Option KVWl) :
+    kvWlIsM (GF := GF) false γk wl = kvWlIs γk wl := rfl
+
+/-- The pin at no restriction gives it in either auth mode. -/
+theorem kvWlIsM_none (on : Bool) (γk : KVNames) :
+    kvWlIs (GF := GF) γk none ⊢ kvWlIsM on γk none := by
+  cases on
+  · exact .rfl
+  · iintro -; unfold kvWlIsM; ipureintro; rfl
+
+/-- With auth on, the pin is `none`, which holds outright. -/
+theorem kvWlIsM_on_none {on : Bool} (h : on = true) (γk : KVNames) :
+    ⊢ kvWlIsM (GF := GF) on γk none := by
+  subst h; unfold kvWlIsM; iintro; ipureintro; rfl
+
+instance kvWlIsM_persistent (on : Bool) (γk : KVNames) (wl : Option KVWl) :
+    Persistent (kvWlIsM (GF := GF) on γk wl) := by
+  cases on <;> unfold kvWlIsM <;> infer_instance
+
+instance kvWlIsM_timeless (on : Bool) (γk : KVNames) (wl : Option KVWl) :
+    Timeless (kvWlIsM (GF := GF) on γk wl) := by
+  cases on <;> unfold kvWlIsM <;> infer_instance
+
 /-- **The workload facts of the committed log `L`** (persistent; D19c): every entry of a good
 shape (`logShape`: a request's premise at every log but for its size clauses; a conf change's id
 `0`), every conf change one `applyConfChange` takes at raft's configuration `cfg` (`ccLogOk`,
 audit phase B3), and every id claimed; (2026-11-02, the cluster-rows stage) every attribute
-request names a voter of `cfg` (`attrLogOk`). -/
+request names a voter of `cfg` (`attrLogOk`); (FIT (A) step 2, #81, 2026-12-06) and the cluster's pinned
+workload, every committed entry's writes within it (`kvWlIs`, `kvWlOk`; `none`: no restriction). -/
 def kvWork (cfg : SrvRaft) (γk : KVNames) (L : List EntryModel) : IProp GF :=
   iprop(⌜logShape γk.lm L ∧ ccLogOk cfg L ∧ logPutsOk L ∧ mvcc.LogPutsLe etcdKeyMax γk.log0 ∧
       attrLogOk cfg.cfg L⌝ ∗
-    [∗list] m ∈ L, entryClaim γk.ids m)
+    ([∗list] m ∈ L, entryClaim γk.ids m) ∗
+    ∃ wl : Option KVWl, kvWlIs γk wl ∗ ⌜kvWlOk wl γk.log0 L⌝)
 
 instance kvWork_persistent (cfg : SrvRaft) (γk : KVNames) (L : List EntryModel) :
     Persistent (kvWork (GF := GF) cfg γk L) := by
@@ -1152,14 +1235,18 @@ keeps of the KV names: a restarted member reuses the cluster's invariant. -/
 abbrev kvCongr (γk γk' : KVNames) : Prop :=
   γk.st = γk'.st ∧ γk.c0 = γk'.c0 ∧ γk.ch0 = γk'.ch0 ∧ γk.log0 = γk'.log0 ∧
     γk.ids.issued = γk'.ids.issued ∧ γk.ids.wn = γk'.ids.wn ∧ γk.cmp = γk'.cmp ∧
-    γk.rlog = γk'.rlog ∧ γk.cret = γk'.cret ∧ γk.lm = γk'.lm ∧ γk.gps = γk'.gps ∧
+    γk.rlog = γk'.rlog ∧ γk.cret = γk'.cret ∧ γk.lm = γk'.lm ∧ γk.gps = γk'.gps ∧ γk.wlg = γk'.wlg ∧
     (kvPfxOk γk ↔ kvPfxOk γk')
 
 /-- `kvCongr` is symmetric. -/
 theorem kvCongr.symm {γk γk' : KVNames} (h : kvCongr γk γk') : kvCongr γk' γk := by
-  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12⟩ := h
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, hw, h12⟩ := h
   exact ⟨h1.symm, h2.symm, h3.symm, h4.symm, h5.symm, h6.symm, h7.symm, h8.symm, h9.symm,
-    h10.symm, h11.symm, h12.symm⟩
+    h10.symm, h11.symm, hw.symm, h12.symm⟩
+
+/-- `kvCongr` keeps the workload pin's name (so the pin, `kvWlIs_congr`). -/
+theorem kvCongr.wlg {γk γk' : KVNames} (h : kvCongr γk γk') : γk.wlg = γk'.wlg :=
+  h.2.2.2.2.2.2.2.2.2.2.2.1
 
 /-- **The KV invariant reads only the cluster's KV names** (stage M4; R2d-1: from `NewServerAlloc`, over `kvCongr`): the state's variable, the
 start values and the claims' map; not a member's certificate map, its applied
@@ -1167,10 +1254,10 @@ height or its slots and prefix. -/
 theorem kvInv_congr (γs : ServerRaftNames) (γk γk' : KVNames)
     (h : kvCongr γk γk') :
     kvInv (GF := GF) γs γk = kvInv γs γk' := by
-  obtain ⟨h1, h2, h3, h4, h6, h7, h8, h9, h10, h11, h12, h13⟩ := h
+  obtain ⟨h1, h2, h3, h4, h6, h7, h8, h9, h10, h11, h12, hw, h13⟩ := h
   unfold kvInv kvWork kvGrantIds idUnclaimed entryClaim kvModelSt kvLeases kvModel kvFold idRegdAt idWaitIs cmpLogOk
-    cmpEntryOk kvModel kvFold KVNames.lg kvLogSmall kvShareInv
-  rw [propext h13, h1, h2, h3, h4, h6, h7, h8, h9, h10, h11, h12]
+    cmpEntryOk kvModel kvFold KVNames.lg kvLogSmall kvShareInv kvWlIs
+  rw [propext h13, h1, h2, h3, h4, h6, h7, h8, h9, h10, h11, h12, hw]
 
 end kvGhost
 
@@ -1562,13 +1649,14 @@ def reqPropOkW (γk : KVNames) (rq : apply.IRRModel) (Qr : List EntryModel → I
       Qr = fun _ => iprop(True)⌝) ∨
     (∃ (op : KVOp) (Q : KVState → IProp GF), ⌜plainReq rq ∧ reqKVOp rq = some op ∧
         rqShape γk.lm rq ∧ Qr = fun L => iprop(□ Q (kvStateOf (kvModel γk L)))⌝ ∗
-      kvOpAu γk op Q) ∨
+      -- (FIT (A) step 2, #81) the cluster's workload, the request within it
+      (∃ wl, kvWlIs γk wl ∗ ⌜reqInWO wl rq⌝) ∗ kvOpAu γk op Q) ∨
     -- (2026-10-19, D21 M6) its client's update fired at most once, the result left at the
     -- token `γc` (`kvRes`)
     (∃ (op : KVOp) (Q : KVState → IProp GF) (γc : GName), ⌜plainReq rq ∧
         reqKVOp rq = some op ∧ rqShape γk.lm rq ∧
         Qr = fun L => kvRes γc Q (kvStateOf (kvModel γk L))⌝ ∗
-      kvOpAu1 γk op Q))
+      (∃ wl, kvWlIs γk wl ∗ ⌜reqInWO wl rq⌝) ∗ kvOpAu1 γk op Q))
 
 end kvGhost
 
@@ -2527,11 +2615,15 @@ instance srvFloorFact_timeless (E : apply.AEnv GF) (id : w64) (d : List w8) (γf
 at some KV state `y`, to `y'` (`apply.applyStep`, `apply.applyResultIs`), with mvcc's
 certificate of the log after, and what the step minted (`revMinted`: the token of the revision
 it appended, if it appended one; the vertical slice's unit V1); and (unit V2) a KV write met the
-floor `F` (`apply.applyFloorOk`: it ran at a log `y.log` extending `F`). -/
+floor `F` (`apply.applyFloorOk`: it ran at a log `y.log` extending `F`). (#84 (ii) S2, 2026-12-05)
+And the chain the step ran through is in the environment's auth mode (`y.chain.authOn = E.authOn`,
+the apply thread's `applyKV_authOn`): with auth off its auth layer rejects no KV request
+(`apply.chainStep_noAuthRej`). `resultIsW`, `resultIsWOn`, `resultIsM` and `resPostM` carry it too. -/
 def resultIs (E : apply.AEnv GF) (rq : apply.IRRModel) (F : mvcc.Log) (ar : Loc) : IProp GF :=
   iprop(⌜ar ≠ null⌝ ∗
     ∃ (y y' : apply.ApplyKV) (out : apply.ApplyOut),
       ⌜apply.applyStep rq true y y' out ∧ apply.applyFloorOk rq true F y.log out⌝ ∗
+      ⌜y.chain.authOn = E.authOn⌝ ∗
       apply.applyResultIs rq true y.log ar out ∗
       srvApi.kvLogLb E.γs y'.log ∗ revMinted E y.log y'.log)
 
@@ -2700,6 +2792,7 @@ def resultIsW (E : apply.AEnv GF) (γr : ReadNames) (rq : apply.IRRModel) (F : m
     ∃ (y y' : apply.ApplyKV) (out : apply.ApplyOut),
       ⌜apply.applyStep rq true y y' out ∧ apply.applyFloorOk rq true F y.log out ∧ y.log = lb ∧
         out.waived = false⌝ ∗
+      ⌜y.chain.authOn = E.authOn⌝ ∗
       apply.applyResultIs rq true y.log ar out ∗
       srvApi.kvLogLb E.γs y'.log ∗ revMinted E y.log y'.log ∗ appliedWit γr y'.log ∗
       E.Nx y'.log ∗
@@ -2833,6 +2926,16 @@ instance batchWaitOk_persistent (ρ : ReqNames) (E : apply.AEnv GF) (ms : List E
 
 /-! ## The raft contract -/
 
+/-- **The error raft's `Propose` returns, identified** (persistent; #84 (ii) S1, 2026-12-05): `nil`, raft's
+`ErrStopped` or `ErrProposalDropped`, or a done context's error (`node.Propose`'s `propErr`). -/
+def raftPropErrIs (err : GoInterface) : IProp GF :=
+  iprop(⌜err = GoInterface.nil⌝ ∨ (globalAddr go_etcd_io.raft.v3.ErrStopped ↦□ err : IProp GF) ∨
+    (globalAddr go_etcd_io.raft.v3.ErrProposalDropped ↦□ err : IProp GF) ∨
+    _root_.Perennial.context.isCtxErr err)
+
+instance raftPropErrIs_persistent (err : GoInterface) : Persistent (raftPropErrIs (GF := GF) err) := by
+  unfold raftPropErrIs; infer_instance
+
 /-- **The server's raft node `n`** (persistent; the `Node` field of the server's `raftNode`):
 its `Propose(ctx, data)`, from any goroutine, at any context, with `data`'s slice read-only, is
 the verified `node.Propose`'s statement over the server's ghost names (see the file header), and
@@ -2854,7 +2957,7 @@ def raftPropose (γ : ServerRaftNames) (n : GoInterface) : IProp GF :=
           srvPropArg γ data Q ∗ £ 1 }}
         (App (App (Val #(methods ni.ty go!"Propose" ni.v)) (Val #(GoInterface.ok ctx)))
           (Val #data_sl))
-      {{ (err : GoInterface), RET #err; srvPropRes γ data Q ∗ applyErrIs err }}))
+      {{ (err : GoInterface), RET #err; srvPropRes γ data Q ∗ applyErrIs err ∗ raftPropErrIs err }}))
 
 instance raftPropose_persistent (γ : ServerRaftNames) (n : GoInterface) :
     Persistent (raftPropose (GF := GF) γ n) := by

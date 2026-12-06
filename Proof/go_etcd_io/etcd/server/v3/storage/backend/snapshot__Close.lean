@@ -36,25 +36,30 @@ open Iris Iris.BI Iris.ProofMode go_etcd_io.bbolt backend Fs in
 private theorem bbolt.kvGlue_TxRollback_ro (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
 , bbolt.Tx.Rollback.spec (GF := GF) (hG := hG)) :
   ∀ (tx : Loc) (γ : DBNames) (D : backend.Data),
-  {{ txLive (GF := GF) tx γ 1 (bbolt.TxView.ro D) }}
+  {{ txLive (GF := GF) tx γ 1 (bbolt.TxView.ro D) ∗ rdRest γ }}
     (App (Val (tx @!! go.GoType.PointerType go_etcd_io.bbolt.Tx.ty @!! go!"Rollback")) (Val #()))
   {{ RET #GoInterface.nil; threadTok }} := by
   intro tx γ D
   rcases hfs : theFs GF with _ | ⟨Sx, okx, hasx, nex⟩
   · simp only [backend.txLive, onFs_none hfs]
-    iintro %Φ H HΦ
+    iintro %Φ ⟨H, -⟩ HΦ
     iexfalso; iexact H
   · simp only [backend.txLive, onFs_some hfs]
-    iintro %Φ Hl HΦ
+    iintro %Φ ⟨Hl, Hrs⟩ HΦ
     have h' := h tx γ (TxView.ro D)
     try simp only [TxView.ro.proj_rw] at h'
     wp_apply h' $$ [$Hl] as ⟨-, Ht⟩
-    iapply HΦ; iexact Ht
+    iapply HΦ
+    iapply rdRest_join γ
+    isplitl [Ht]
+    · iexact Ht
+    · iexact Hrs
 
 /-- `Close`'s take of `stopc`'s close right from the snapshot's invariant, with the whole of `γ`. -/
 private theorem snap_take (sc : GoChan) (γsc : ChanNames) (γ : GName) (tx : Loc) (γd : DBNames) :
-    inv snapN iprop(ownBroadcastChan (GF := GF) sc γsc iprop(True) .Pending ∨ ghostVar γ 1 (tx, γd)) ∗
-      ghostVar γ 1 (tx, γd) ∗ £ 1 ⊢ |={⊤}=> ownBroadcastChan sc γsc iprop(True) .Pending := by
+    inv snapN iprop((ownBroadcastChan (GF := GF) sc γsc iprop(True) .Pending ∗ rdRest γd) ∨
+        ghostVar γ 1 (tx, γd)) ∗
+      ghostVar γ 1 (tx, γd) ∗ £ 1 ⊢ |={⊤}=> ownBroadcastChan sc γsc iprop(True) .Pending ∗ rdRest γd := by
   iintro ⟨#Hinv, Hg, Hlc⟩
   iinv Hinv with Hi Hclose
   imod lc_fupd_elim_later (E := ⊤ \ ↑snapN) $$ Hlc Hi with Hi
@@ -84,7 +89,7 @@ theorem backend.snapshot.Close.wp_proof
   icases Ha' with ⟨%sc, %dc, %γsc, %γdc, #Htx, #Hscf, #Hdcf, #Hscb, #Hdcb, #Hinv⟩
   ihave #Hdcc := ownBroadcastChan_is_chan _ _ _ _ $$ Hdcb
   wp_auto_lc 1
-  imod (snap_take sc γsc γ tx γd) $$ [$Hinv $Hg $Hlc1] with Hpend
+  imod (snap_take sc γsc γ tx γd) $$ [$Hinv $Hg $Hlc1] with ⟨Hpend, Hrs⟩
   wp_apply (wp_broadcast_chan_close (ty := go.GoType.ChannelType go.ChanDir.sendrecv (go.GoType.StructType []))
     sc γsc iprop(True)) $$ [$Hpend] as -
   · imodintro; itrivial
@@ -93,7 +98,7 @@ theorem backend.snapshot.Close.wp_proof
   iapply broadcast_chan_receive _ _ _ _ _ $$ Hdcb
   iintro -
   wp_auto
-  wp_apply (hRollback tx γd D) $$ [$Hl] as Htok
+  wp_apply (hRollback tx γd D) $$ [$Hl $Hrs] as Htok
   iapply HΦ
   iexact Htok
 
