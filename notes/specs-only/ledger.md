@@ -140,6 +140,47 @@ One entry per defect, newest first, in this format:
   `Start.lean` and `srvCrash_law_holds` hand out the halves (first start: the empty directory; a crash: `snap`'s
   entry read as `db`'s, through the invariant's half).
 - **Decision.** OK coordinator-E #88 7459993874 (the fact), 7460114673 (the db-shaped carrying); applied.
+## 2026-12-06: `txn.opPlain` (kvscw P5, #84): admitting `putKeep`/`putIgnVal _ none` needs a wire fact the apply cannot see, and moves trusted axioms (decided: (a), after (a′), with conditions)
+
+- **Spec.** `txn.opPlain`/`opsPlain`/`txnPlain`, `txn.opLeased`/`opsLeased`/`txnLeased` (`Proof/go_etcd_io/etcd/server/v3/
+  etcdserver/txn/TxnRun.lean`), `txn.requestOpIs` (`txn/Requests.lean`), and through them `checkTxn.spec`/`Txn.spec`'s
+  `txnLeased` tie, `apply.backendStep`/`leaseExactL`, `plainCover`, `txnPlainL`, the client's `etcdTxnSpecV`/`txn.Commit`.
+- **Defect.** txnwork's Gen puts with `IgnoreLease` (`txnOpOf` gives `.putKeep`, `.putIgnVal _ none`), which are not
+  `opPlain`, so `txn.Commit.spec`'s writing arm gives no update for them (tw18).
+- **Go evidence** (fork `a86c6b48653c`). `txn/put.go`: `checkLease` looks up `p.Lease` whatever `IgnoreLease` says (skipped
+  only at `0`); `checkAndGetPrevKV` refuses a missing key under either flag (`ErrKeyNotFound`); `put` writes the previous
+  key-value's lease (`leaseID = prevKV.KVs[0].Lease`) and value (`IgnoreValue`). `txn.go`: `checkTxn` runs `checkPut` on
+  the path at the read view, `executeTxn` re-reads `getPrevKV` at the write view before `put`. `api/v3rpc/key.go:189`:
+  `checkPutRequest` refuses `IgnoreLease && Lease != 0` (`ErrGRPCLeaseProvided`). So the model's step for the two
+  operations (`srvOp`: the key's lease at the current state, `PathIgnOk` at the path's start) is right, and `checkTxn` is a
+  function of the state for them **exactly when the request's `Lease` is `0`**, which the model's `TxnOp` forgets.
+- **Proposed change (P5 as planned).** `opPlain (.putKeep _ _) := True`, `opPlain (.putIgnVal _ l) := l = some 0 ∨ l = none`;
+  `opLeased` of both `True`; `requestOpIs`'s put case gains `o.ignoreLease = true → o.leaseID = 0`; `putTxnOp_plain_lease`
+  and `putTxnOp_leaseOk` take that fact. Draft of the pure part: `/shared/tmp/zeldovich-coordinator/kvscw/p5-txnrun-draft.patch`.
+- **Why it stops.** (1) `requestOpIs` is also produced by the **apply**, from the decoded entry (`optReqIs_txnW` via
+  `requestOpIsW_plain`, in `uberApplier.dispatch`, `DispatchKVL`, `DispatchAdmin`, `Apply`, `ApplyFnAdmin`,
+  `getRequestType`), where the bytes carry no such fact: it would have to enter `apply.rqOk`'s txn arm (a wire fact on
+  `rq.txnW`) and every txn proposer's `rqShape`, and `plainCover` (the auth model's `txnPutsW_plain` reads the wire lease).
+  The plan names only `kvServer.Txn` and the client as producers. (2) Rule #8 (`nomention`, all roots, base `d6d6c72161`,
+  log `kvscw/p5-nomention.log`): 30 axioms mention the changed names. A stronger `txnRequestIs` sits in `apply.txnPre`, the
+  applier `Txn` triple's pre inside `applierTriples` (the R1 path): `EtcdServer.leaseTimeToLive`, `EtcdServer.rangeStream`,
+  `etcd_dist.NewPeerHandler_dist`, `etcd_dist.Serve_dist` **claim more**. A wider `txnPlain` is a caller premise of
+  `etcd_dist.authd.Txn_CommitOn_dist` (**claims more**: auth-on now admits keep-lease puts, against T4 "auth-on
+  unchanged"); the other 24 (`authd.*_dist`, `Watch_dist`, `RequestProgress_dist`, `monitor*`, `etcd_noRefusal`) reach
+  `txnPlain`/`rqOk`/`plainCover` through the server's shared state, polarity unread. `NewLoggableTxnRequest`,
+  `storage.NewBackendQuota` (nested `Cost` triple in its post) claim less; `pbTxnRequestT_reg` (the registry's
+  `TxnRequest` model) moves its `recv`, backed by the proved send (`putOfOp` sends lease `0`).
+- **Decision.** (a), after (a′), with these conditions (coordinator-E, #84 7460644670): P5 in full, under one review with
+  (a′)'s claims on the same applier triple, coordinated with m5a; (c) is out, not even as an interim. 1. The wire fact
+  (lease `0` under `IgnoreLease`) comes from code: on the client the proved send; on the server `checkPutRequest` on every
+  path to a proposal, carried through `rqOk`: an obligation the proposers discharge, never assumed at the apply. 2. The
+  five "claim more" axioms get a non-author review with Go: for `leaseTimeToLive`, `rangeStream`, `NewPeerHandler_dist`,
+  `Serve_dist`, does every applied txn op with `IgnoreLease` carry wire lease `0`, including entries from peers through raft
+  and from restart replay? For `Txn_CommitOn_dist`: admitting keep-lease puts at auth-on contradicts T4 ("auth-on
+  unchanged"): key the new admission to `au = false` (m5a's `KVNames.au`), or show Go's auth-on path accepts the same
+  requests and come back to coordinator-E; T4 does not move silently. 3. The 20 axioms of unread polarity are all read, in
+  the same `nomention` pass as (a′)'s. 4. This Decision.
+
 ## 2026-12-06: `txn.WarnOfExpensiveRequest.spec`/`WarnOfFailedRequest.spec` (trusted) are false: their pre `apply.internalRaftRequestIs` owns neither `DowngradeVersionTestRequest.Ver` nor `CompactionRequest.Physical`, which `String()` formats; their pre takes `apply.internalRaftRequestFullIs`, and the uber-applier's contracts the full wrapper, so four server axioms claim more (fix (a′), coordinator-E #84 7457326070, step 2; kvscw-r1a)
 
 - **Spec.** `Spec/go_etcd_io/etcd/server/v3/etcdserver/txn/WarnOf{Expensive,Failed}Request.lean` (axioms). With
