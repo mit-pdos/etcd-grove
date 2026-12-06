@@ -68,11 +68,50 @@ definitions). The CS-1..CS-8 plan (`specCanon`, a `match` of arms) is superseded
   `(solo, fresh)` case and `specOne` use them; `MemberDir.reqIds`/`snapDirFresh` deleted. `srvClusterBoot_alloc`'s
   member row now returns `raft.nodeStartAt … (.boot ctxs) ∗ snap.dirFresh (γ.snapLoc id)`; today's users (`Alloc`,
   `Alloc3`) unbundle it with `srvBootRow_unbundle` (NewServerAlloc). Tier check ok. No trust/premise/statement change.
-  **Left of M1**: `srvMemberBoot_alloc` returning `srvReqIds` is not done: it needs the cluster's persistent rows as
-  inputs and an `E₀` whose `γs.slog` is the key's fact, and its users build `E₀ = env₀ … (srvApi.kvNx ρ.rd …)`
-  from the `ρ` the lemma returns (circular); proposed: state it over the key `x : GName` and let M4's users apply
-  `srvReqIds_intro`, or take `E₀.γs` only. The `gen` cases still name `nodeBoot`/`nodeVacantA` and the raw `γd`.
-  **M2 needs**: the triple and one proof over these bundles (elim laws in the solo arms' preludes).
+  `srvMemberBoot_alloc`: done in M1d (below).
+- **M1d (2026-12-06, agent OS-M2a), built green** (fk-lean2, seed e52e, commit `1c11c53a0a`; targets `NewServerAlloc`,
+  `Alloc`, `Alloc3`): `srvMemberBoot_alloc` per decision 3, over the key `x : GName`: it takes the cluster's rows at
+  `γk.ids` (`idClusterInv … srvFloorFacts`, `idPfxInv`, `idKeyFactAt … x`, `idNoZero`, all persistent) and returns
+  `idutil.idMember ρ.ids x (idPfxOf id) srvFloorFacts` in place of `idShare ∗ idWaitTok`. `Alloc`/`Alloc3` rewrite their
+  cluster rows to `γk.ids` before the call and `idMember_elim` after it (their own `ihave` conversions gone). Left as is:
+  `srvMemberBootOn_alloc` (NewServerAllocOn, the mode-`on` sibling, old form; M4 folds it when its users move).
+  **The `gen` cases (M1's last piece): no change, the bundles do not fit.** `raft.nodeStartAt (.boot ctxs)` is
+  `nodeBoot ∗ raftState init ∗ nodeVacant`, but the `gen` cases hold the armed `∃ x, nodeVacantA γ.cl id x`, and the raft
+  state is inside the keep slot (`srvKeepInv … γd Sr …` holds `srvKeepAt … Sr`). Likewise `snap.dirFresh` holds
+  `ghostMapAuth γd 1 ∅`, which the `gen` cases keep inside `srvKeepInv` too (only `γ.snapLoc id = some γd` is outside).
+  A `gen` bundle would be a raft-owned armed form (`nodeBoot ∗ ∃ x, nodeVacantA`); not made: no second user yet.
+  Tier check ok. No trust/premise/statement change. **M1 is done.**
+- **M2's concrete plan** (not started; OS-M2a, 2026-12-06). Order, one build per step:
+  0. `etc/importers.py --count` on `Spec/…/NewServer.lean` and `MemberDir.lean` first (the rebuild budget). The current
+     `NewServer.spec` (`∀ cmp, specG false cmp`) has users (`wp_NewServer`: etcdstart `newServerMode`,
+     `StartMemberAuth`, grpcdriver `Server`, auth `startServer`, auth3 `startMember`, etcdserver `Results`; the k8s
+     apimodel's `wp_NewServer` is another function's). Repoint them to `NewServer.specG false cmp` (`wp_NewServerG`, already
+     a theorem) so the name `NewServer.spec` is free; no text changes.
+  1. Spec: move `specOne`'s body into `Spec/…/NewServer.lean` as `NewServer.spec := ∀ κ ds on cmp, NewServer.specCase κ ds
+     on cmp`, `specCase` its body (the instance a gated law and a user name; it is the one spec's body, not a variant).
+     Delete `NewServerOne.lean`. Defs module `NewServerArm.lean` (beside `MemberDir`): `dsProved κ ds := κ = .solo ∧ ¬
+     ds.isCrashed` and `abbrev NewServer.arm.law κ ds on cmp : Prop := NewServer.specCase κ ds on cmp`.
+  2. Proof (new proof-tier file, e.g. `Proof/…/etcdserver/NewServerOneProof.lean`): `NewServer.wp_proof (callees: the union
+     of `wp_proofGAtA_keeps`'s and `wp_proofRG`'s, i.e. today's list plus `lease.NewLessor.spec`) (κ ds on cmp) (hU : ¬
+     dsProved κ ds → NewServer.arm.law κ ds on cmp) : NewServer.specCase κ ds on cmp`. Cases on `κ, ds`:
+     `(solo, fresh ctxs)`: prelude `iNamed`; `srvMemberDir`'s case reduces (`simp only [srvMemberDir]`), then
+     `raft.nodeStartAt_boot_iff`, `snap.dirFresh_elim`, `srvReqIds_elim`, `lessorFresh`'s elim, `namesFresh_on_iff`/`_off`,
+     `memberNet_elim`, `MemberDir.cfgOk`/`envOk`/`kvMember`/`bootContract` unfolded; apply `wp_proofGAtA_keeps`'s triple
+     (`wp_apply`), post: `srvBuiltS` from `srvBuiltG` (`isServerBuiltM_C`), the keep row dropped (`srvDirRun .solo = emp`,
+     `rnWalTokLM false`), `dsStart (fresh _) [] D'`. `(solo, stopped w)`: the same prelude over `wp_proofRG`
+     (`NewServer.specRAt`, graceful contract). `(gen, stopped)`: `srvMemberDir` is `False`. `(solo, crashed)`,
+     `(gen, fresh)`, `(gen, crashed)`: `hU (by simp [dsProved])`. Write the `(solo, fresh)` arm first, the others `hU`
+     temporarily only where `dsProved` fails (never a `sorry`); build; then `(solo, stopped)`.
+  3. Link: the linked result takes `hU` (`wp_NewServer (κ ds on cmp) hU`). Check first whether `etc/gen-link.py` can emit a
+     linked theorem with a hypothesis; if not, the Link exports the theorem at `hU` and a hand-written linking module
+     (listed in `etc/tier-linking.txt`) gives solo users `NewServer.specCase .solo ds on cmp` for `¬ ds.isCrashed`.
+     `etc/link-lean-first-server.txt`: `etcdserver_NewServer` gets `lease_NewLessor` beside `lease_NewLessor+At`.
+  4. `wp_proofC` (NewServerCrash.lean, not linked, two `sorry`s) deleted: its case is `arm.law (.solo, .crashed _)`; the
+     `sorry` lines leave `etc/tcb-baseline.txt` (`--check --update`, a decrease). Its users (if any outside the file) take
+     the law.
+  5. `etc/tier-check.py --check`, `etc/api-check.py etc/api/raft.txt --check`, the server's tcb collection. M3–M5 as §4.
+  Open before step 2: `MemberDir.bootContract … ds` vs the cores' own bootstrap premises (decision 5: the `bootGo` ties
+  move into `cfgOk` in M2); `startKV`'s two cases (§1.5.1).
 - Open checks, before M2: §1.5.
 - **Modes** (§Modes, 2026-12-04, for Upamanyu's #50 7420414025): none of `on`/`cmp`/`m` is cheap to remove now (`on`:
   no-mode N3–N5 in progress; `m`'s `mono`: #89; `cmp`: 3–5 weeks, no owner). The triple binds none of them: they are read
