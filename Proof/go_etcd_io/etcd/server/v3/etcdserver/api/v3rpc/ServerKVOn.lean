@@ -1251,6 +1251,147 @@ theorem rangeErrOther_ne_keyNotFound (e kn : GoInterface) (hne : e ≠ GoInterfa
     intro h; simp only [interface.mkOk] at h; injection h with h; subst h
     exact absurd Hm.2.1 (EtcdGrove.ErrorStringLeaf.leaf #xk).2.1
 
+open Iris.ProofMode in
+/-- **raft's `ErrStopped` and `ErrProposalDropped` message cells** (kvscw P2, #84): from raft's
+package facts. -/
+theorem raftPropErrCells :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 ⊢
+      EtcdGrove.errVarCell go_etcd_io.raft.v3.ErrStopped go!"raft: stopped" ∗
+      EtcdGrove.errVarCell go_etcd_io.raft.v3.ErrProposalDropped go!"raft proposal dropped" := by
+  iintro #Praft
+  ihave #Hrinit := go_etcd_io.raft.v3.isInitialized_access $$ Praft
+  unfold go_etcd_io.raft.v3.isInitialized
+  icases Hrinit with ⟨%e1, %e2, %e3, %e4, %e5, %_, %_, %_, %_, %_, #Hrinit⟩
+  iNamed Hrinit
+  isplitl
+  · iexact ErrStoppedCell
+  · iexact ErrPropDroppedCell
+
+/-- **The messages of `propErrVars`**: each an `etcdserver/errors` message other than the key-not-found
+one and no KV refusal's description. -/
+theorem propErrVars_msg (X : GoString) (hX : X ∈ propErrVars) :
+    ∃ m, (X, m) ∈ go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs ∧ m ≠ go!"etcdserver: key not found" ∧
+      m ∉ go_etcd_io.etcd.cache.v3.kvRefusalDescs := by
+  simp only [propErrVars, List.mem_cons, List.not_mem_nil, or_false] at hX
+  rcases hX with rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  · exact ⟨go!"etcdserver: too many requests", by unfold go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs; mem_tac,
+      by decide, by unfold go_etcd_io.etcd.cache.v3.kvRefusalDescs go_etcd_io.etcd.cache.v3.keyNotFoundDesc go_etcd_io.etcd.cache.v3.dupKeyDesc go_etcd_io.etcd.cache.v3.tooManyOpsDesc; decide⟩
+  · exact ⟨go!"etcdserver: request is too large", by unfold go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs; mem_tac,
+      by decide, by unfold go_etcd_io.etcd.cache.v3.kvRefusalDescs go_etcd_io.etcd.cache.v3.keyNotFoundDesc go_etcd_io.etcd.cache.v3.dupKeyDesc go_etcd_io.etcd.cache.v3.tooManyOpsDesc; decide⟩
+  · exact ⟨go!"etcdserver: server stopped", by unfold go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs; mem_tac,
+      by decide, by unfold go_etcd_io.etcd.cache.v3.kvRefusalDescs go_etcd_io.etcd.cache.v3.keyNotFoundDesc go_etcd_io.etcd.cache.v3.dupKeyDesc go_etcd_io.etcd.cache.v3.tooManyOpsDesc; decide⟩
+  · exact ⟨go!"etcdserver: request cancelled", by unfold go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs; mem_tac,
+      by decide, by unfold go_etcd_io.etcd.cache.v3.kvRefusalDescs go_etcd_io.etcd.cache.v3.keyNotFoundDesc go_etcd_io.etcd.cache.v3.dupKeyDesc go_etcd_io.etcd.cache.v3.tooManyOpsDesc; decide⟩
+  · exact ⟨go!"etcdserver: request timed out", by unfold go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs; mem_tac,
+      by decide, by unfold go_etcd_io.etcd.cache.v3.kvRefusalDescs go_etcd_io.etcd.cache.v3.keyNotFoundDesc go_etcd_io.etcd.cache.v3.dupKeyDesc go_etcd_io.etcd.cache.v3.tooManyOpsDesc; decide⟩
+  · exact ⟨go!"etcdserver: request timed out, possibly due to previous leader failure", by unfold go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs; mem_tac,
+      by decide, by unfold go_etcd_io.etcd.cache.v3.kvRefusalDescs go_etcd_io.etcd.cache.v3.keyNotFoundDesc go_etcd_io.etcd.cache.v3.dupKeyDesc go_etcd_io.etcd.cache.v3.tooManyOpsDesc; decide⟩
+  · exact ⟨go!"etcdserver: request timed out, possibly due to connection lost", by unfold go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs; mem_tac,
+      by decide, by unfold go_etcd_io.etcd.cache.v3.kvRefusalDescs go_etcd_io.etcd.cache.v3.keyNotFoundDesc go_etcd_io.etcd.cache.v3.dupKeyDesc go_etcd_io.etcd.cache.v3.tooManyOpsDesc; decide⟩
+
+open Iris.ProofMode in
+/-- **A proposal's failure is not `errors.ErrKeyNotFound`** (kvscw P2, #84): each of `propErrIs`'
+errors differs from it, by its message cell (raft's two, `etcdserver/errors`' own, the auth
+package's, `context.Canceled`), or its type (`DeadlineExceeded`, protobuf's marshal errors). -/
+theorem propErrIs_ne_keyNotFound (e kn : GoInterface) (hne : e ≠ GoInterface.nil) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 ⊢
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth -∗
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.errors -∗
+      (globalAddr go_etcd_io.etcd.server.v3.etcdserver.errors.ErrKeyNotFound ↦□ kn : IProp GF) -∗
+      propErrIs e -∗ ⌜e ≠ kn⌝ := by
+  iintro #Pr #Pa #Pe #Hkn #H
+  ihave #CK := errKeyNotFound_cell $$ Pe
+  ihave #Hei : (go_etcd_io.etcd.server.v3.etcdserver.errors.errorsInit : IProp GF) $$ []
+  · iapply isPkgInit_access $$ Pe
+  icases Hei with ⟨-, -, #Hcells⟩
+  iunfold propErrIs at H
+  icases H with (#Hn | #Hau | ⟨%Hm, -⟩ | ⟨%X, %HX, #HXe⟩)
+  · iunfold nodePropErrIs at Hn
+    icases Hn with (%Hn | #Hs | #Hd | #Hc)
+    · exact absurd Hn hne
+    · ihave ⟨#CS, -⟩ := raftPropErrCells $$ Pr
+      iapply errVarCell_val_ne _ _ _ _ (by decide) _ kn $$ CS CK Hs Hkn
+    · ihave ⟨-, #CD⟩ := raftPropErrCells $$ Pr
+      iapply errVarCell_val_ne _ _ _ _ (by decide) _ kn $$ CD CK Hd Hkn
+    · iapply rangeErrOther_ne_keyNotFound e kn hne $$ Pa Pe Hkn
+      iright; ileft
+      iunfold readErrIs
+      iright; ileft; iexact Hc
+  · iapply rangeErrOther_ne_keyNotFound e kn hne $$ Pa Pe Hkn
+    ileft; iexact Hau
+  · iunfold EtcdGrove.errVarCell at CK
+    icases CK with ⟨%xk, #HK, -⟩
+    icombine Hkn HK gives %h1
+    subst h1
+    ipureintro
+    rcases Hm with Hm | ⟨t, l, Hm, ht⟩
+    · subst Hm; intro h; injection h with h; injection h with h
+      unfold google_golang_org.protobuf.internal.impl.errInvalidUTF8.ty at h; cases h
+    · subst Hm; intro h; injection h with h; injection h with h
+      injection h with h; exact ht h
+  · obtain ⟨m, hm, hm1, -⟩ := propErrVars_msg X HX
+    ihave #CX := EtcdGrove.errVarCells_mem hm $$ Hcells
+    iapply errVarCell_val_ne _ _ _ _ hm1 _ kn $$ CX CK HXe Hkn
+
+open Iris.ProofMode in
+/-- **A proposal's failure's `Error()` is no KV refusal's description** (kvscw P2, #84): raft's
+(`raft: …`), the context's (`context …`), the auth package's (`auth: …`), protobuf's marshal
+errors' (`proto.marshalErrMsg`), `etcdserver/errors`' own (`etcdserver: …`, none of the three). So
+`togRPCError`'s fallback never makes a KV refusal's description of it. -/
+theorem errMsgP_of_propErrIs (e : GoInterface) (hne : e ≠ GoInterface.nil) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 ⊢
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth -∗
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.errors -∗
+      propErrIs e -∗ errMsgP e (fun m => m ∉ go_etcd_io.etcd.cache.v3.kvRefusalDescs) := by
+  iintro #Pr #Pa #Pe #H
+  ihave #Hei : (go_etcd_io.etcd.server.v3.etcdserver.errors.errorsInit : IProp GF) $$ []
+  · iapply isPkgInit_access $$ Pe
+  icases Hei with ⟨-, #Hev, -⟩
+  iunfold propErrIs at H
+  icases H with (#Hn | #Hau | ⟨%Hm, #HM⟩ | ⟨%X, %HX, #HXe⟩)
+  · iunfold nodePropErrIs at Hn
+    icases Hn with (%Hn | #Hs | #Hd | #Hc)
+    · exact absurd Hn hne
+    · ihave ⟨#CS, -⟩ := raftPropErrCells $$ Pr
+      ihave #Hnv := errorsNewVar_of_errVarCell _ _ $$ CS
+      iapply errMsgP_of_newVar _ _ _ (by unfold go_etcd_io.etcd.cache.v3.kvRefusalDescs go_etcd_io.etcd.cache.v3.keyNotFoundDesc go_etcd_io.etcd.cache.v3.dupKeyDesc go_etcd_io.etcd.cache.v3.tooManyOpsDesc; decide) $$ Hnv Hs
+    · ihave ⟨-, #CD⟩ := raftPropErrCells $$ Pr
+      ihave #Hnv := errorsNewVar_of_errVarCell _ _ $$ CD
+      iapply errMsgP_of_newVar _ _ _ (by unfold go_etcd_io.etcd.cache.v3.kvRefusalDescs go_etcd_io.etcd.cache.v3.keyNotFoundDesc go_etcd_io.etcd.cache.v3.dupKeyDesc go_etcd_io.etcd.cache.v3.tooManyOpsDesc; decide) $$ Hnv Hd
+    · iapply errMsgP_of_isCtxErr _ (by unfold go_etcd_io.etcd.cache.v3.kvRefusalDescs go_etcd_io.etcd.cache.v3.keyNotFoundDesc go_etcd_io.etcd.cache.v3.dupKeyDesc go_etcd_io.etcd.cache.v3.tooManyOpsDesc; decide) $$ Hc
+  · iunfold authErrVarIs at Hau
+    icases Hau with (%Hn | ⟨%g, %ea, %Hg, #Hge, %He⟩)
+    · exact absurd Hn hne
+    subst He
+    obtain ⟨⟨g', m⟩, hmem, rfl⟩ := List.mem_map.1 Hg.1
+    ihave #Ha : (go_etcd_io.etcd.server.v3.auth.authInit : IProp GF) $$ []
+    · iapply isPkgInit_access $$ Pa
+    icases Ha with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #HAC⟩
+    ihave #Hcell := EtcdGrove.errVarCells_mem hmem $$ HAC
+    ihave #Hnv := errorsNewVar_of_errVarCell _ _ $$ Hcell
+    have hm1 : m ∉ go_etcd_io.etcd.cache.v3.kvRefusalDescs := by
+      intro h
+      simp only [go_etcd_io.etcd.cache.v3.kvRefusalDescs, List.mem_cons, List.not_mem_nil,
+        or_false] at h
+      rcases h with h | h | h
+      · exact go_etcd_io.etcd.server.v3.auth.authErrMsgs_ne_of _
+          (by unfold go_etcd_io.etcd.cache.v3.keyNotFoundDesc; decide) _ hmem h
+      · exact go_etcd_io.etcd.server.v3.auth.authErrMsgs_ne_of _
+          (by unfold go_etcd_io.etcd.cache.v3.dupKeyDesc; decide) _ hmem h
+      · exact go_etcd_io.etcd.server.v3.auth.authErrMsgs_ne_of _
+          (by unfold go_etcd_io.etcd.cache.v3.tooManyOpsDesc; decide) _ hmem h
+    iapply errMsgP_of_newVar _ _ _ hm1 $$ Hnv Hge
+  · iapply errMsgP_mono _ _ _ ?_ $$ HM
+    intro m hm
+    rcases hm with rfl | ⟨s, rfl⟩
+    · unfold go_etcd_io.etcd.cache.v3.kvRefusalDescs go_etcd_io.etcd.cache.v3.keyNotFoundDesc go_etcd_io.etcd.cache.v3.dupKeyDesc go_etcd_io.etcd.cache.v3.tooManyOpsDesc; decide
+    · intro h
+      exact (by unfold go_etcd_io.etcd.cache.v3.kvRefusalDescs go_etcd_io.etcd.cache.v3.keyNotFoundDesc go_etcd_io.etcd.cache.v3.dupKeyDesc go_etcd_io.etcd.cache.v3.tooManyOpsDesc; decide :
+        ∀ d ∈ go_etcd_io.etcd.cache.v3.kvRefusalDescs, ¬ go!"proto:" <+: d) _ h ⟨s, rfl⟩
+  · obtain ⟨m, hm, -, hm2⟩ := propErrVars_msg X HX
+    ihave #Hnv := EtcdGrove.errorsNewVars_mem hm $$ Hev
+    iapply errMsgP_of_newVar _ _ _ hm2 $$ Hnv HXe
+
 /-- **A map entry's description is no KV refusal's** (kvscw, #84): the map's facts on it
 (`grpcErrMapOk_valKV`/`_keyKV`), at a key other than `errors.ErrKeyNotFound`'s. -/
 theorem notKvRefusal_of_map (k kn : GoInterface) (m : GoString) (hk : k ≠ kn)
