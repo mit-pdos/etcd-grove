@@ -26,6 +26,22 @@ that moved, so a reference `notes/STATUS.md, "..."` to one of them resolves ther
 record is `notes/decisions.md`; the Rocq development's notes are on branch `main`
 (`git show main:notes/STATUS.md`).
 
+## Soundness bug: `snap.Snapshotter.SaveDBFrom` mints a time receipt for any stream (found 2026-12-06, #88 B10's review; open, fix owned by the #88 lead)
+
+**What is false.** `snap.Snapshotter.SaveDBFrom.wp_proof` restores the snapshot directory's new file as
+`fileHoldsMDurS`, which holds `bbolt.boltImageRcpt` (a persistent `⧖ t`, the image's txid `≤ t`), while its pre has no
+receipt (only the pure `∀ t, Φ (r0 ++ t) → boltImage t D`). A crafted `bytes.NewReader(X)` of a valid image at txid
+`2^61` gets `⧖ 2^61` after a few thousand steps; under `ReceiptBoundLe GF (2^60)` that is `False`.
+- **Counterexample:** `examples/axiomcx/savedbrcpt` (Go: panics on the saved file's txid `≥ 2^60`, deterministically);
+  Lean triple outlined, not built. Branch `axiom/savedbfrom-rcpt` (`612b06659c`), review
+  `notes/axiom-review/savedbfrom-rcpt.md`; audit row in `notes/audit.md`.
+- **Exposure:** every theorem using `SaveDBFrom` (collections `server`, `etcd-all-single-process`,
+  `k8s-all-single-process`). etcd's own caller (`netSnapBundle`'s `readerStreams`) carries no receipt either.
+  Older than B10, which widens the crafted-txid window from `[receiptBound, 2^62)` to `[receiptBound, 2^63)`.
+- **Fix (coordinator-E #88 7453045710):** the receipt in `SaveDBFrom`'s pre, sourced from something proved if possible,
+  else from the snapshot message's network contract (trusted text: its before/after and a review that receipts are global
+  across machines go to coordinator-E first).
+
 ## mvcc's image at a commit: `mvccImage_commit.law` and companions (2026-12-05, branch `mvcc-imgcommit/2026-12-05`)
 
 For the server's image certificate (B4-R R4, its item (1), #50 7436522641): the batch lock's holder reads,
