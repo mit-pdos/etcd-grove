@@ -44,10 +44,11 @@ theorem wrCurFacts_congr (T T' : TxView) (X X' : WX) (hnl : X'.nloc = X.nloc)
     (hrp : ∀ b, X'.rootPid b = X.rootPid b) (hloc : ∀ n, bktLoc X' n = bktLoc X n)
     (hwr : ∀ n, wRoot X'.v T' n = wRoot X.v T n) (hR : ∀ n, rootEntRef X' n = rootEntRef X n)
     (hbo : ∀ b, (X.t.bobjs !! b).isSome → (X'.t.bobjs !! b).isSome)
+    (hrl : X'.rl = X.rl) (hvr : X'.v.root = X.v.root)
     (h : wrCurFacts T X) : wrCurFacts T' X' := by
-  obtain ⟨⟨h1, h2⟩, h3, h4, h5⟩ := h
+  obtain ⟨⟨h1, h2⟩, h3, h4, h5, h6⟩ := h
   refine ⟨⟨fun l b p hl hb => ?_, fun b B c l hB hb hc => ?_⟩, fun n b hn => ?_, fun n => ?_,
-    fun l b p hl => ?_⟩
+    fun l b p hl => ?_, ?_⟩
   · rw [hnl] at hl; rw [hlb] at hb
     obtain ⟨B, hB, hm⟩ := h1 l b p hl hb
     have e := hnm b
@@ -70,6 +71,7 @@ theorem wrCurFacts_congr (T T' : TxView) (X X' : WX) (hnl : X'.nloc = X.nloc)
   · rw [hrp, hwr]; rw [hloc] at hn; exact h3 n b hn
   · rw [hR, hwr]; exact h4 n
   · rw [hnl] at hl; exact hbo b (h5 l b p hl)
+  · rw [hrl, hrp, hvr]; exact h6
 
 /-- The root's entries kept, the root's entries' roots kept. -/
 theorem rootEntRef_of_rootEnts (X X' : WX) (h : rootEnts X' = rootEnts X) (n : GoString) :
@@ -89,7 +91,7 @@ theorem wrCurFacts_nodeAdded (T : TxView) (X X' : WX) (bl l : Loc) (pgid : w64) 
   obtain ⟨B, pa, pg, r, ns', bv', hB, -, hnm0, -, hlo, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
     -, -, hX'⟩ := h
   have hlo' : X.t.objs !! l = none := by simpa using hlo
-  obtain ⟨⟨h1, h2⟩, h3, h4, h5⟩ := hw
+  obtain ⟨⟨h1, h2⟩, h3, h4, h5, h6⟩ := hw
   have hbs : ∀ b, X'.t.bs !! b = if bl = b then
       some ({ B with nm := B.nm.insert pgid l, ns := ns', bv := bv' } : BRec) else X.t.bs !! b := by
     intro b; rw [hX']; simp only [GMap.lookup_insert_eq_iff]
@@ -104,7 +106,7 @@ theorem wrCurFacts_nodeAdded (T : TxView) (X X' : WX) (bl l : Loc) (pgid : w64) 
     have := objs_isSome_node X.t b B0 l0 hB0 (by simp [hr0])
     rw [hlo'] at this; cases this
   refine ⟨⟨fun l' b p hl hb => ?_, fun b B' c l' hB' hb hc => ?_⟩, fun n b hn => ?_, fun n => ?_,
-    fun l' b p hl => ?_⟩
+    fun l' b p hl => ?_, ?_⟩
   · rw [hlb] at hb
     rw [hnl] at hl
     split at hl
@@ -155,6 +157,7 @@ theorem wrCurFacts_nodeAdded (T : TxView) (X X' : WX) (bl l : Loc) (pgid : w64) 
         rw [GMap.lookup_union, hb] at this
         rw [GMap.lookup_union, hd]
         cases hb' : X'.t.bs !! b <;> simp_all
+  · rw [show X'.rl = X.rl by rw [hX'], hrp, hv]; exact h6
 
 /-- **Materializations keep `wrCurFacts`.** -/
 theorem wrCurFacts_matGrow (T : TxView) (X X' : WX) (bl : Loc) (hok : wOK X)
@@ -188,7 +191,7 @@ theorem wrCurFacts_setNode (T T' : TxView) (X : WX) (b l : Loc) (B : BRec) (r' :
     · rfl
   refine wrCurFacts_congr T T' X _ (by rw [hX]; rfl) (by rw [hX]; rfl)
     (hmap BRec.nm (fun _ => rfl)) (fun c => ?_) (fun n => ?_) (fun n => by rw [hX]; exact hwr n)
-    hR (fun c hc => ?_) hw
+    hR (fun c hc => ?_) (by rw [hX]; rfl) (by rw [hX]; rfl) hw
   · have := hmap (fun D => D.ib.root') (fun _ => rfl) c
     unfold WX.rootPid; rw [this]
   · have hrl : (X.setNode b l r').rl = X.rl := by rw [hX]; rfl
@@ -305,9 +308,9 @@ theorem wrCurFacts_bktOpened (T : TxView) (X X' : WX) (c : Loc) (name : List w8)
     split
     · rename_i e; subst e; rw [hB]; rfl
     · rfl
-  obtain ⟨⟨h1, h2⟩, h3, h4, h5⟩ := hw
+  obtain ⟨⟨h1, h2⟩, h3, h4, h5, h6⟩ := hw
   refine ⟨⟨fun l b p hl hb => ?_, fun b B' cc l hB' hb hcc => ?_⟩, fun n b hn => ?_, fun n => ?_,
-    fun l b p hl => ?_⟩
+    fun l b p hl => ?_, ?_⟩
   · rw [hnl] at hl
     have hcb : c ≠ b := by
       intro e; subst e
@@ -342,6 +345,7 @@ theorem wrCurFacts_bktOpened (T : TxView) (X X' : WX) (c : Loc) (name : List w8)
       rw [hrp b hcb]; exact h3 n b hn
   · rw [rootEntRef_of_rootEnts X X' hre, hv']; exact h4 n
   · rw [hnl] at hl; exact hbo b (h5 l b p hl)
+  · rw [hrl', hrp X.rl hcrl, hv']; exact h6
 
 /-! ## `CreateBucket`'s put -/
 
@@ -435,7 +439,7 @@ theorem wrCurFacts_wx0 (T : TxView) (C : CommitSt) (b rl : Loc) (t : Tx) (mv : M
     (bv : go_etcd_io.bbolt.Bucket) (ib : InBucket) (htree : treeOK C) (hi : Init0 C t mv bv ib)
     (hgen : ∀ n, T.gen n = 0) : wrCurFacts T (wx0 rl t mv bv ib (View.ofC b C)) := by
   refine ⟨⟨fun l b p hl _ => ?_, fun b' B c l hB _ hc => ?_⟩, fun n b' hn => ?_, fun n => ?_,
-    fun l b p hl => ?_⟩
+    fun l b p hl => ?_, ?_⟩
   · simp [wx0] at hl
   · obtain ⟨-, rfl⟩ := wx0_bs_some rl t mv bv ib _ b' B hB
     simp [brec0] at hc
@@ -446,6 +450,7 @@ theorem wrCurFacts_wx0 (T : TxView) (C : CommitSt) (b rl : Loc) (t : Tx) (mv : M
     rw [if_pos (hgen n), rootEnts_wx0 C b rl t mv bv ib htree hi]
     rfl
   · simp [wx0] at hl
+  · exact wx0_rootPid_root C b rl t mv bv ib htree hi
 
 /-! ## For the closers -/
 
@@ -453,8 +458,8 @@ theorem wrCurFacts_wx0 (T : TxView) (C : CommitSt) (b rl : Loc) (t : Tx) (mv : M
 theorem wrCurFacts_gen (T T' : TxView) (X : WX) (hg : T'.gen = T.gen) (h : wrCurFacts T X) :
     wrCurFacts T' X := by
   have e : ∀ n, wRoot X.v T' n = wRoot X.v T n := fun n => by unfold wRoot; rw [hg]
-  obtain ⟨h1, h2, h3, h4⟩ := h
-  exact ⟨h1, fun n b hn => (e n).symm ▸ h2 n b hn, fun n => (e n).symm ▸ h3 n, h4⟩
+  obtain ⟨h1, h2, h3, h4, h5⟩ := h
+  exact ⟨h1, fun n b hn => (e n).symm ▸ h2 n b hn, fun n => (e n).symm ▸ h3 n, h4, h5⟩
 
 /-- **`Put`'s and `Delete`'s records** (materializations in the handle's bucket `b`, not the root,
 then its leaf's record replaced) keep `wrCurFacts`. -/

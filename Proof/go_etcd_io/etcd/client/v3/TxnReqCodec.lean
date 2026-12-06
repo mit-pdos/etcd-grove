@@ -27,8 +27,9 @@ content (`txnReqOkM`, recursive), in the encodings' `ok` and in both restated me
   pbRecursionLimit⌝`), by the
   instance's freeze law (a hypothesis, `txnReqFreezeLaw`, #37's).
 
-**The compat lemmas are false** (neither is stated):
-- *old `send` ⊢ new `send`*: the old message's nested comparisons and operations are plain read-only cells
+**The compat lemmas.**
+- *old `send` ⊢ new `send`*: true since 2026-12-05 (`pbTxnRequest_send_U`, `TxnIfaceU.lean`: the old model's
+  `send` is now `txnReqFrozenAt`, ledger "S6T: the Txn request model's `send` frozen"). Before, false: the old message's nested comparisons and operations are plain read-only cells
   (`txnReqAt`: `comparesAt`, `reqOpsAt`), without protobuf's runtime invariant (`pbMsg`, which the instance's
   `ownC` asks of each element: `cmpRoC`, `reqOpsRoC`), and their unknown fields are not pinned (only the outer
   struct's are, the old model's docstring). A frozen message cannot be made of them; as for the frozen replies,
@@ -37,7 +38,7 @@ content (`txnReqOkM`, recursive), in the encodings' `ok` and in both restated me
   `txnReqOwnC_intro` (a struct literal with frozen elements is an owned `TxnRequest`), `reqOpOwnC_intro` (one
   per member), and the freeze laws of `RequestOp` and `Compare` (`reqOpOwnC ⊢ reqOpRoC`, `cmpOwnC ⊢ cmpRoC`;
   `cmpOwnC_intro` exists). Asks for #37.
-- *new `recv` ⊢ old `recv`* (`txn.txnRequestIs ∗ txnWireOk`), for the reasons `KVRequestCodec.lean` gives for
+- *new `recv` ⊢ old `recv`* (false, not stated; `txn.txnRequestIs ∗ txnWireOk`), for the reasons `KVRequestCodec.lean` gives for
   Put, Range and DeleteRange, now at every depth: a nested put's `txn.putRequestIs` holds its size cache in the
   model's own invariant (`inv (nroot .@ "txn.putSizeCache") …`), which the frozen message holds in protobuf's
   (`pbMsg`); a comparison's, a range's and a delete's (`compareIs`, `rangeRequestIs`, `deleteRangeRequestIs`,
@@ -65,44 +66,6 @@ namespace EtcdGrove
 open Iris Iris.BI go_etcd_io.etcd.api.v3 EtcdPb
 
 /-! ## The model read off the content (heap-free) -/
-
-mutual
-/-- **A `*pb.TxnRequest`'s model, read off its content.** -/
-def txnReqToM : TxnReqC → TxnModel
-  | .mk cs ss fs _ => ⟨cs.map cmpToM, reqOpsToM ss, reqOpsToM fs⟩
-/-- **A `*pb.RequestOp`'s model, read off its content** (one without a member, which the old model has no
-case for, read as an empty nested transaction: `reqOpOkM` rules it out). -/
-def reqOpToM : ReqOpC → TxnOp
-  | ⟨none, _⟩ => .txn [] [] []
-  | ⟨some (.range r), _⟩ => .get (rangeReqToM r)
-  | ⟨some (.put r), _⟩ => txn.putTxnOp (putReqToM r)
-  | ⟨some (.delRange r), _⟩ => .delete (delRangeReqToM r)
-  | ⟨some (.txn t), _⟩ => .txn (txnReqToM t).cmps (txnReqToM t).thenOps (txnReqToM t).elseOps
-/-- Each operation's model. -/
-def reqOpsToM : List ReqOpC → List TxnOp
-  | [] => []
-  | c :: cs => reqOpToM c :: reqOpsToM cs
-end
-
-mutual
-/-- **The content facts the old model holds**, at every level: comparisons `cmpOkM`, every `RequestOp` with a
-member, no put that ignores the value and carries one. -/
-def txnReqOkM : TxnReqC → Prop
-  | .mk cs ss fs _ => (∀ c ∈ cs, cmpOkM c) ∧ reqOpsOkM ss ∧ reqOpsOkM fs
-def reqOpOkM : ReqOpC → Prop
-  | ⟨none, _⟩ => False
-  | ⟨some (.range _), _⟩ => True
-  | ⟨some (.put r), _⟩ => r.ignoreValue = true → r.value = []
-  | ⟨some (.delRange _), _⟩ => True
-  | ⟨some (.txn t), _⟩ => txnReqOkM t
-def reqOpsOkM : List ReqOpC → Prop
-  | [] => True
-  | c :: cs => reqOpOkM c ∧ reqOpsOkM cs
-end
-
-/-- **No unknown fields at any level** (the outer request's, each comparison's, each operation's and its
-member's, recursively). -/
-def txnReqUfNil (t : TxnReqC) : Prop := ∀ p ∈ txnReqLevels t, p.2 = []
 
 theorem txnReqUfOk_of_nil {t : TxnReqC} (h : txnReqUfNil t) : txnReqUfOk t := by
   intro p hp

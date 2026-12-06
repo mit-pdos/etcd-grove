@@ -36,6 +36,7 @@ set_option pp.fullNames true
 #print axioms Perennial.EtcdGrove.bbolt.Tx.wp_Commit
 #print axioms Perennial.EtcdGrove.bbolt.Tx.wp_CreateBucket
 #print axioms Perennial.EtcdGrove.bbolt.Tx.wp_CreateBucketIfNotExists
+#print axioms Perennial.EtcdGrove.bbolt.Tx.wp_Cursor
 #print axioms Perennial.EtcdGrove.bbolt.Tx.wp_DB
 #print axioms Perennial.EtcdGrove.bbolt.Tx.wp_DeleteBucket
 #print axioms Perennial.EtcdGrove.bbolt.Tx.wp_Rollback

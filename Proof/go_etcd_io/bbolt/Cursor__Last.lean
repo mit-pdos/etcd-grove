@@ -57,22 +57,23 @@ theorem Cursor.Last.wp_reader [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
   wp_start as ⟨Ht, Hc⟩
   unfold boltTx boltCur
   icases rdCur_open _ _ tx c q T es pos hro $$ [Ht Hc] with
-    ⟨%K, %v, %r, %b, %stk, %els, %bv, %ibp, %pp, Hk, #Hb, Hc, Hs, Hcap, #Hreg, #Hvo, %Hf, Hcl⟩
+    ⟨%K, %v, %r, %b, %stk, %els, %bv, %ibp, %pp, %qk, %dq, Hk, Hb, Hc, Hs, Hcap, #Hreg, #Hvo, %Hf,
+      Hcl⟩
   · iframe
   obtain ⟨-, hfacts, -⟩ := Hf
   have hok := hfacts.2.1
-  icases (persistent_entails_left (rdTxK_view K tx .loan q T v)) $$ Hk with ⟨Hk, %Hvw⟩
+  icases (persistent_entails_left (rdTxK_view K tx .loan qk T v)) $$ Hk with ⟨Hk, %Hvw⟩
   obtain ⟨-, C, hokC, hvC⟩ := Hvw
   have hpv : v.pages = C.pages := by rw [← hvC]; rfl
   obtain ⟨-, -, -, pht, hpht⟩ := hokC.1
   rw [← hpv] at hpht
   obtain ⟨hrt, hrh⟩ := rRoot_ok pht hpht hok
-  ihave #Hpkg := (rdTxK_pkgInit _ tx .loan q T v) $$ Hk
+  ihave #Hpkg := (rdTxK_pkgInit _ tx .loan qk T v) $$ Hk
   ihave #Hcom : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt.internal.common $$ []
   · iPkgInit
-  icases rdTxK_flags_acc K tx .loan q T v $$ Hk with ⟨%mg, -, Hmg, Hdb, Hw, -, %Hdbn, Hkcl⟩
-  unfold rBktP
-  icases Hb with ⟨#HIB, #Htx, #Hbks, #Hpage, #Hroot, #Hnodes, #Hhdr, #Hil⟩
+  icases rdTxK_flags_acc K tx .loan qk T v $$ Hk with ⟨%mg, -, Hmg, Hdb, Hw, -, %Hdbn, Hkcl⟩
+  iunfold rBktP at Hb
+  icases Hb with ⟨HIB, Htx, Hbks, Hpage, Hroot, Hnodes, #Hhdr, Hil⟩
   wp_auto
   rw [decide_eq_false Hdbn]
   simp only [Bool.not_false]
@@ -92,21 +93,23 @@ theorem Cursor.Last.wp_reader [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
   wp_auto
   wp_method_call; wp_call
   wp_auto
-  wp_apply wp_rd_rootPage hRP K tx .loan q T v bv ibp hok.1 $$ [Hk Hhdr] as ⟨Hk, -⟩
+  wp_apply wp_rd_rootPage hRP K tx .loan qk T v bv ibp hok.1 $$ [Hk Hhdr] as ⟨Hk, -⟩
   · iframe; iframe #
   rw [show (decode (List.take 8 (bytesAt bv 0 16)) : w64) = (inBucketOf bv).root' from rfl]
   have hroot : (inBucketOf bv).root'.toNat = inBucketRoot bv := rfl
   obtain ⟨l, pg, hpa, h16, hpg⟩ := rTree_page v bv pp (inBucketRoot bv) hrt
-  wp_apply hpn K tx .loan q T v b DFrac.discard bv ibp pp (inBucketOf bv).root' l pg hok.1
-    (by rw [hroot]; exact hpa) $$ [Hk] as ⟨Hk, -⟩
-  · iframe; unfold rBktP; iframe #
+  ihave Hb : rBktP (GF := GF) v tx b dq bv ibp pp $$ [HIB Htx Hbks Hpage Hroot Hnodes Hil]
+  · unfold rBktP; iframe; iframe #
+  wp_apply hpn K tx .loan qk T v b dq bv ibp pp (inBucketOf bv).root' l pg hok.1
+    (by rw [hroot]; exact hpa) $$ [Hk Hb] as ⟨Hk, Hb⟩
+  · iframe
   try wp_auto
   -- `ref.count()`: the root page's count
   wp_method_call; wp_call
   wp_auto
-  icases rd_hdr_acc K tx .loan q T v b DFrac.discard bv ibp pp (inBucketRoot bv) l pg hpa h16
-    $$ [Hk] with ⟨%dqh, Hh, Hhb⟩
-  · iframe; unfold rBktP; iframe #
+  icases rd_hdr_acc K tx .loan qk T v b dq bv ibp pp (inBucketRoot bv) l pg hpa h16
+    $$ [Hk Hb] with ⟨%dqh, Hh, Hhb⟩
+  · iframe
   obtain ⟨hd, hH⟩ : ∃ hd, pageHdr pg = hd := ⟨_, rfl⟩
   have hcz : uint.Z hd.count' = (pageCount pg : Int) := by unfold pageCount; rw [hH]
   have hcnt16 := pageCount_lt pg
@@ -114,7 +117,7 @@ theorem Cursor.Last.wp_reader [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
   wp_apply hCnt l hd dqh $$ [Hh] as Hh
   · iexact Hh
   ihave Hkb := Hhb $$ Hh
-  icases Hkb with ⟨Hk, -⟩
+  icases Hkb with ⟨Hk, Hb⟩
   have hci : W64 (uint.Z hd.count') - W64 1 = W64 ((pageCount pg : Int) - 1) := by
     rw [hcz]; word
   rw [hci]
@@ -160,10 +163,10 @@ theorem Cursor.Last.wp_reader [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
     by_cases h : pageFlags pg = leafPageFlag ∧ pageCount pg = 0
     · exact Or.inr (hcase.2 h)
     · exact Or.inl (hcase.1 h)
-  wp_apply hlast K tx .loan q T v b DFrac.discard bv ibp pp c s1 [] _ (rFuel v bv) (inBucketRoot bv) 0
-    (rEnts v bv).length hok (by simp [rPreF]) hm hcase' $$ [Hk Hc Hs Hcap]
-    as ⟨%stk2, %els2, Hk, -, Hc, Hs, Hcap, %Hpost⟩
-  · iframe; unfold rBktP; iframe #
+  wp_apply hlast K tx .loan qk T v b dq bv ibp pp c s1 [] _ (rFuel v bv) (inBucketRoot bv) 0
+    (rEnts v bv).length hok (by simp [rPreF]) hm hcase' $$ [Hk Hb Hc Hs Hcap]
+    as ⟨%stk2, %els2, Hk, Hb, Hc, Hs, Hcap, %Hpost⟩
+  · iframe
   have hnil : els2 ≠ [] ∧ (1 < els2.length → ∃ e2 pid2 pg2, els2.getLast? = some e2 ∧
       rPageAt v bv pp pid2 = some (e2.page', pg2) ∧ e2.node' = null ∧ 16 ≤ pg2.length ∧
       0 < pageCount pg2) := by
@@ -174,7 +177,7 @@ theorem Cursor.Last.wp_reader [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
       refine ⟨(fun h => by rw [h] at hl; cases hl), fun _ => ⟨e2, pid2, pg2, hl, hlf.1, hlf.2.1, h16', ?_⟩⟩
       split at hsl <;> omega
   ihave %Hsl2 := ownSlice_len _ _ _ $$ Hs
-  ihave IH : ("Hk" ∷ rdTxK K tx .loan q T v ∗ "Hcc" ∷ c ↦ Cursor.mk b stk2 ∗
+  ihave IH : ("Hk" ∷ rdTxK K tx .loan qk T v ∗ "Hcc" ∷ c ↦ Cursor.mk b stk2 ∗
       "Hs" ∷ stk2 ↦* els2 : IProp GF) $$ [Hk Hc Hs]
   · simp only [named]; iframe
   wp_for IH
@@ -204,9 +207,9 @@ theorem Cursor.Last.wp_reader [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
   wp_auto
   rw [hn2]
   wp_auto
-  icases rd_hdr_acc K tx .loan q T v b DFrac.discard bv ibp pp pid2 e2.page' pg2 hpa2 h162
-    $$ [Hk] with ⟨%dqh2, Hh, Hhb⟩
-  · iframe; unfold rBktP; iframe #
+  icases rd_hdr_acc K tx .loan qk T v b dq bv ibp pp pid2 e2.page' pg2 hpa2 h162
+    $$ [Hk Hb] with ⟨%dqh2, Hh, Hhb⟩
+  · iframe
   obtain ⟨hd2, hH2⟩ : ∃ hd, pageHdr pg2 = hd := ⟨_, rfl⟩
   have hcz2 : uint.Z hd2.count' = (pageCount pg2 : Int) := by unfold pageCount; rw [hH2]
   have hcL := pageCount_lt pg2
@@ -214,7 +217,7 @@ theorem Cursor.Last.wp_reader [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
   wp_apply hCnt e2.page' hd2 dqh2 $$ [Hh] as Hh
   · iexact Hh
   ihave Hkb := Hhb $$ Hh
-  icases Hkb with ⟨Hk, -⟩
+  icases Hkb with ⟨Hk, Hb⟩
   ihave Hs := Hsback $$ He
   rw [show (els2.dropLast ++ [e2]).set (sint.Z (stk2.len - W64 1)).toNat e2 =
     els2.dropLast ++ [e2] by rw [hidx2]; simp, hsp2]
@@ -237,14 +240,13 @@ theorem Cursor.Last.wp_reader [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
       exact hnil.1 (List.eq_nil_of_length_eq_zero this)
     rw [decide_eq_false hne]
     wp_auto
-    obtain ⟨-, -, hes, hplain⟩ := hfacts
     by_cases hc0 : pageFlags pg = leafPageFlag ∧ pageCount pg = 0
     · -- the empty root leaf, at index `-1`
       have hel := Hpost.2 (hcase.2 hc0)
       rw [hel]
-      wp_apply hkv0 K tx .loan q T v b DFrac.discard bv ibp pp c stk2 [] ⟨l, null, W64 ((pageCount pg : Int) - 1)⟩ (inBucketRoot bv) pg
-        hpa rfl h16 hc0.2 $$ [Hk Hcc Hs] as ⟨Hk, -, Hcc, Hs⟩
-      · iframe; unfold rBktP; iframe #
+      wp_apply hkv0 K tx .loan qk T v b dq bv ibp pp c stk2 [] ⟨l, null, W64 ((pageCount pg : Int) - 1)⟩ (inBucketRoot bv) pg
+        hpa rfl h16 hc0.2 $$ [Hk Hb Hcc Hs] as ⟨Hk, Hb, Hcc, Hs⟩
+      · iframe
       try wp_auto
       try rw [decide_eq_true (show (W32 0 : w32) &&& W32 1 = W32 0 by decide)]
       try simp only [Bool.not_true]
@@ -254,9 +256,11 @@ theorem Cursor.Last.wp_reader [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
         rw [← rLeaves_root, hn0, rLeaves_leaf v bv pp n0 _ l pg hpa hc0.1]
         simp [lEnts, hc0.2]
       have hes0 : es = [] := by
-        rw [hes, ← rEnts_bktEntries, hre]; rfl
+        have := rdCurFacts_len v bv es hfacts
+        rw [hre] at this
+        exact List.eq_nil_of_length_eq_zero this
       iapply HΦ
-      ihave Hfin := Hcl $$ %stk2 %([] ++ [⟨l, null, W64 ((pageCount pg : Int) - 1)⟩]) %(some (es.length - 1)) Hk Hcc Hs Hcap
+      ihave Hfin := Hcl $$ %stk2 %([] ++ [⟨l, null, W64 ((pageCount pg : Int) - 1)⟩]) %(some (es.length - 1)) Hk Hb Hcc Hs Hcap
       ihave Hfin := Hfin $$ []
       · ipureintro
         rw [hes0]
@@ -280,30 +284,27 @@ theorem Cursor.Last.wp_reader [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
       have hix : sint.Z e2.index' = (idx : Int) := by
         rw [hlf.2.2.2.2]; have := pageCount_lt pg2; word
       rw [← hsp2]
-      wp_apply hkv K tx .loan q T v b DFrac.discard bv ibp pp c stk2 els2.dropLast e2 pid2 pg2 hlf.1
-        hlf.2.1 hlf.2.2.1 hlwf h16' (by omega) $$ [Hk Hcc Hs] as %k %vl %fl ⟨Hk, -, Hcc, Hs, Hkv⟩
-      · iframe; unfold rBktP; iframe #
+      wp_apply hkv K tx .loan qk T v b dq bv ibp pp c stk2 els2.dropLast e2 pid2 pg2 hlf.1
+        hlf.2.1 hlf.2.2.1 hlwf h16' (by omega) $$ [Hk Hb Hcc Hs] as %k %vl %fl ⟨Hk, Hb, Hcc, Hs, Hkv⟩
+      · iframe
       rw [hix, Int.toNat_natCast]
       have hent := rPosAt_ent' _ _ _ hpos (by omega) e2 pid2 pg2 idx hl hlf
-      icases rKV_curAt γ tx r v bv es i pg2 idx k vl fl hes hent $$ [Hkv] with ⟨#Hca, %Hfl⟩
+      ihave #Hca := rKV_pub γ tx r v bv es i pg2 idx k vl fl hfacts hent $$ [Hkv]
       · iframe #; iexact Hkv
-      have hflb : fl &&& W32 1 = W32 0 := by
-        obtain ⟨hpgm, -⟩ := rEnts_mem v bv i pg2 idx hent
-        have := hplain pg2 hpgm idx hil
-        unfold leafFlags at this; rw [← Hfl] at this; exact (w32_and_one fl).2 this
-      try wp_auto
-      rw [decide_eq_true hflb]
-      simp only [Bool.not_true]
-      wp_auto
       have hlen : es.length - 1 = i := by
-        rw [hes, rEnts_length]; omega
+        rw [rdCurFacts_len v bv es hfacts]; omega
+      try wp_auto
+      by_cases hflb : fl &&& W32 1 = W32 0
+      case' pos => rw [if_pos hflb, decide_eq_true hflb]; simp only [Bool.not_true]; wp_auto
+      case' neg => rw [if_neg hflb, decide_eq_false hflb]; simp only [Bool.not_false]; wp_auto
+      all_goals (
       iapply HΦ
-      ihave Hfin := Hcl $$ %stk2 %(els2.dropLast ++ [e2]) %(some (es.length - 1)) Hk Hcc Hs Hcap
+      ihave Hfin := Hcl $$ %stk2 %(els2.dropLast ++ [e2]) %(some (es.length - 1)) Hk Hb Hcc Hs Hcap
       ihave Hfin := Hfin $$ []
       · ipureintro; rw [hlen, hsp2]; exact Or.inl ⟨_, hpos, fun h => by omega⟩
       icases Hfin with ⟨Ht, Hc⟩
       rw [hlen]
-      iframe; iframe #)
+      iframe; iframe #))
 
 /-- **A writer's `Last`** (U6aa): `Read/PubWLast`'s, over `pageNode_w`, `last_w`, `prev_w` and
 `keyValue_ws`; `gensOK`'s third clause by `gensOK_handle_bktLoc` (the cursor's writer facts are `wtxFrac`'s). -/

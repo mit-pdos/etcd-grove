@@ -66,22 +66,6 @@ instance txnReqFrozenFieldsAt_persistent (r : Loc) (cs : List CmpModel) (ts es :
     Persistent (txnReqFrozenFieldsAt (GF := GF) r cs ts es) := by
   unfold txnReqFrozenFieldsAt; infer_instance
 
-/-- **The `pb.TxnRequest` value `req` holds the transaction `t`, its elements frozen as protobuf's messages**
-(the literal form the restated `pbTxnRequestU`'s send needs, `txnReqOwnC_intro`): its three slices read-only
-at frozen comparisons (`cmpRoC`) and operations (`reqOpsRoC`, nested transactions frozen too), a content `c`
-with no unknown fields at any level (`txnReqUfNil`), the old model's content facts (`txnReqOkM`) and the
-model `txnReqToM c = t`. The outer struct's own unknown fields are the caller's (`req.unknownFields'`). -/
-def txnReqFrozenAt (req : etcdserverpb.TxnRequest) (t : TxnModel) : IProp GF :=
-  iprop(∃ (c : TxnReqC) (ps1 ps2 ps3 : List Loc),
-    req.Compare' ↦*□ ps1 ∗ ([∗list] q;x ∈ ps1;c.compare, cmpRoC q x) ∗
-    req.Success' ↦*□ ps2 ∗ reqOpsRoC ps2 c.success ∗
-    req.Failure' ↦*□ ps3 ∗ reqOpsRoC ps3 c.failure ∗
-    ⌜txnReqToM c = t ∧ txnReqUfNil c ∧ txnReqOkM c⌝)
-
-instance txnReqFrozenAt_persistent (req : etcdserverpb.TxnRequest) (t : TxnModel) :
-    Persistent (txnReqFrozenAt (GF := GF) req t) := by
-  unfold txnReqFrozenAt; infer_instance
-
 end defs
 
 end EtcdGrove

@@ -70,16 +70,8 @@ theorem sPrefix_sPathR (nl : Loc → Option (Loc × Nat)) (v : View) (b : Loc) (
   · rw [List.getLast?_eq_getElem?, h2]; exact hpj
 
 /-- The opened bucket's record. -/
-theorem wCurCtx_B (X : WX) (n : GoString) (bl : Loc) (rt : Nat) (hc : wCurCtx X n bl rt) :
-    ∃ B, X.t.bs !! bl = some B := by
-  obtain ⟨hok, hb, -⟩ := hc
-  unfold bktLoc at hb
-  cases hR : X.t.bs !! X.rl with
-  | none => rw [hR] at hb; cases hb
-  | some R =>
-    rw [hR] at hb
-    have := (hok.1.2.2.2.2.2 X.rl R hR).2 n bl hb
-    exact Option.isSome_iff_exists.1 this
+theorem wCurCtx_B (X : WX) (S : CurB) (bl : Loc) (rt : Nat) (hc : wCurCtx X S bl rt) :
+    ∃ B, X.t.bs !! bl = some B := WBridge.wCurCtx_rec hc
 
 /-- A prefix's positions: the root, or view pages. -/
 theorem sPrefix_pids (nl : Loc → Option (Loc × Nat)) (v : View) (hv : viewWF v) (b : Loc)
@@ -102,7 +94,7 @@ theorem sPrefix_pids (nl : Loc → Option (Loc × Nat)) (v : View) (hv : viewWF 
     exact ⟨viewWF_child _ hv _ _ hpg hf _ hi, branchPgid_lt _ _⟩
 
 /-- A writer prefix's positions are below `2 ^ 64`. -/
-theorem sPrefix_lt (X : WX) (n : GoString) (bl : Loc) (rt : Nat) (hc : wCurCtx X n bl rt)
+theorem sPrefix_lt (X : WX) (S : CurB) (bl : Loc) (rt : Nat) (hc : wCurCtx X S bl rt)
     (nl : Loc → Option (Loc × Nat)) (els : List elemRef) (pids : List Nat)
     (hp : sPrefix nl X.v bl rt els pids) (j p : Nat) (hj : pids[j]? = some p) : p < 2 ^ 64 := by
   rcases sPrefix_pids nl X.v hc.1.2.2.2.2.2.2.2 bl rt els pids hp j p hj with ⟨-, rfl⟩ | ⟨-, h⟩
@@ -110,8 +102,8 @@ theorem sPrefix_lt (X : WX) (n : GoString) (bl : Loc) (rt : Nat) (hc : wCurCtx X
   · exact h
 
 /-- An inline bucket's prefix is its root alone. -/
-theorem sPrefix_root0 (X : WX) (n : GoString) (bl : Loc) (rt : Nat) (B : BRec)
-    (hc : wCurCtx X n bl rt) (hB : X.t.bs !! bl = some B) (nl : Loc → Option (Loc × Nat))
+theorem sPrefix_root0 (X : WX) (S : CurB) (bl : Loc) (rt : Nat) (B : BRec)
+    (hc : wCurCtx X S bl rt) (hB : X.t.bs !! bl = some B) (nl : Loc → Option (Loc × Nat))
     (els : List elemRef) (pids : List Nat) (hp : sPrefix nl X.v bl rt els pids)
     (h0 : B.ib.root' = W64 0) : els.length = 1 ∧ pids = [0] := by
   have hv : viewWF X.v := hc.1.2.2.2.2.2.2.2
@@ -132,8 +124,8 @@ theorem sPrefix_root0 (X : WX) (n : GoString) (bl : Loc) (rt : Nat) (B : BRec)
   | [x], _, h => simp at h; rw [h]
 
 /-- A prefix position `0` is an inline bucket's root. -/
-theorem sPrefix_pid0 (X : WX) (n : GoString) (bl : Loc) (rt : Nat) (B : BRec)
-    (hc : wCurCtx X n bl rt) (hB : X.t.bs !! bl = some B) (nl : Loc → Option (Loc × Nat))
+theorem sPrefix_pid0 (X : WX) (S : CurB) (bl : Loc) (rt : Nat) (B : BRec)
+    (hc : wCurCtx X S bl rt) (hB : X.t.bs !! bl = some B) (nl : Loc → Option (Loc × Nat))
     (els : List elemRef) (pids : List Nat) (hp : sPrefix nl X.v bl rt els pids) (j : Nat)
     (hj : pids[j]? = some 0) : B.ib.root' = W64 0 := by
   rcases sPrefix_pids nl X.v hc.1.2.2.2.2.2.2.2 bl rt els pids hp j 0 hj with ⟨-, h⟩ | ⟨⟨pg, hpg⟩, -⟩
@@ -148,8 +140,8 @@ theorem flag_ne {pg : List w8} (h1 : pageFlags pg = branchPageFlag) (h2 : pageFl
 
 /-- **A node at the top of a writer prefix**: a live node of the bucket; a leaf makes the prefix a
 path; a branch is at a branch page of the view, its entries the page's children. -/
-theorem top_node (X : WX) (n : GoString) (bl : Loc) (rt : Nat) (B : BRec)
-    (hc : wCurCtx X n bl rt) (hB : X.t.bs !! bl = some B) (els : List elemRef) (pids : List Nat)
+theorem top_node (X : WX) (S : CurB) (bl : Loc) (rt : Nat) (B : BRec)
+    (hc : wCurCtx X S bl rt) (hB : X.t.bs !! bl = some B) (els : List elemRef) (pids : List Nat)
     (hp : sPrefix (nlX X) X.v bl rt els pids) (e : elemRef) (p : Nat)
     (he : els.getLast? = some e) (hpl : pids.getLast? = some p) (hn : e.node' ≠ null) :
     ∃ rn, B.ns !! e.node' = some rn ∧ e.node' ∈ X.live ∧
@@ -166,11 +158,11 @@ theorem top_node (X : WX) (n : GoString) (bl : Loc) (rt : Nat) (B : BRec)
   have hpj : pids[els.length - 1]? = some p := by rw [← hlen]; exact getLast_idx pids p hpl
   obtain ⟨h1, -, -, h4⟩ := hp.2.2.2 _ e p he' hpj
   have hx : X.nloc !! e.node' = some (bl, p) := h1 hn
-  have hres := nodeRef_current X n bl rt B hc hB _ p hn hx
-  have hP : (W64 (p : Int)).toNat = p := W64_toNat_lt p (sPrefix_lt X n bl rt hc _ els pids hp _ p hpj)
+  have hres := nodeRef_current X S bl rt B hc hB _ p hn hx
+  have hP : (W64 (p : Int)).toNat = p := W64_toNat_lt p (sPrefix_lt X S bl rt hc _ els pids hp _ p hpj)
   have hnm : B.nm !! W64 (p : Int) = some e.node' := by
     by_cases hin : B.ib.root' = W64 0
-    · obtain ⟨-, hP0⟩ := sPrefix_root0 X n bl rt B hc hB _ els pids hp hin
+    · obtain ⟨-, hP0⟩ := sPrefix_root0 X S bl rt B hc hB _ els pids hp hin
       rw [hP0] at hpl; simp at hpl; subst hpl
       unfold resolve at hres; rw [if_pos hin] at hres
       by_cases hrn : B.bv.rootNode' = null
@@ -186,7 +178,7 @@ theorem top_node (X : WX) (n : GoString) (bl : Loc) (rt : Nat) (B : BRec)
     rw [hpl] at h2; cases h2
     by_cases hin : B.ib.root' = W64 0
     · left
-      obtain ⟨-, hP0⟩ := sPrefix_root0 X n bl rt B hc hB _ els pids hp hin
+      obtain ⟨-, hP0⟩ := sPrefix_root0 X S bl rt B hc hB _ els pids hp hin
       rw [hP0] at hpl; simpa using hpl.symm
     · obtain ⟨pg, hpg, hf⟩ := (hnp.1 hleaf).2 hin
       rw [hpgid, hP] at hpg
@@ -199,7 +191,7 @@ theorem top_node (X : WX) (n : GoString) (bl : Loc) (rt : Nat) (B : BRec)
     rw [hpgid, hP] at hpg
     refine ⟨hin, pg, hpg, hf, ?_, hwl, hwp⟩
     rcases h4 (by omega) with h | ⟨pg', hpg', hk⟩
-    · subst h; exact absurd (sPrefix_pid0 X n bl rt B hc hB _ els pids hp _ hpj) hin
+    · subst h; exact absurd (sPrefix_pid0 X S bl rt B hc hB _ els pids hp _ hpj) hin
     · rw [hpg] at hpg'; cases hpg'
       rcases hk with h | ⟨-, h⟩
       · exact (flag_ne hf h).elim
@@ -207,8 +199,8 @@ theorem top_node (X : WX) (n : GoString) (bl : Loc) (rt : Nat) (B : BRec)
 
 /-- **A page at the top of a writer prefix**: the inline root (the stack its root alone, a path),
 or a view page at its location, a leaf (the prefix a path) or a branch on an entry. -/
-theorem top_page (X : WX) (n : GoString) (bl : Loc) (rt : Nat) (B : BRec)
-    (hc : wCurCtx X n bl rt) (hB : X.t.bs !! bl = some B) (els : List elemRef) (pids : List Nat)
+theorem top_page (X : WX) (S : CurB) (bl : Loc) (rt : Nat) (B : BRec)
+    (hc : wCurCtx X S bl rt) (hB : X.t.bs !! bl = some B) (els : List elemRef) (pids : List Nat)
     (hp : sPrefix (nlX X) X.v bl rt els pids) (e : elemRef) (p : Nat)
     (he : els.getLast? = some e) (hpl : pids.getLast? = some p) (hn : e.node' = null) :
     (p = 0 ∧ els = [e] ∧ rt = 0 ∧ e.page' ≠ null ∧ sPathR (nlX X) X.v bl rt els pids) ∨
@@ -223,8 +215,8 @@ theorem top_page (X : WX) (n : GoString) (bl : Loc) (rt : Nat) (B : BRec)
   obtain ⟨hpnn, hpl'⟩ := h2 hn
   by_cases hp0 : p = 0
   · subst hp0
-    have hin := sPrefix_pid0 X n bl rt B hc hB _ els pids hp _ hpj
-    obtain ⟨hl1, hP0⟩ := sPrefix_root0 X n bl rt B hc hB _ els pids hp hin
+    have hin := sPrefix_pid0 X S bl rt B hc hB _ els pids hp _ hpj
+    obtain ⟨hl1, hP0⟩ := sPrefix_root0 X S bl rt B hc hB _ els pids hp hin
     have hrt : rt = 0 := by
       have := hp.2.2.1; rw [hP0] at this; simpa using this.symm
     have hels : els = [e] := by
@@ -234,7 +226,7 @@ theorem top_page (X : WX) (n : GoString) (bl : Loc) (rt : Nat) (B : BRec)
     rw [hpl] at h2; cases h2; exact Or.inl rfl
   · have hin : B.ib.root' ≠ W64 0 := by
       intro h0
-      obtain ⟨-, hP0⟩ := sPrefix_root0 X n bl rt B hc hB _ els pids hp h0
+      obtain ⟨-, hP0⟩ := sPrefix_root0 X S bl rt B hc hB _ els pids hp h0
       rw [hP0] at hpl; simp at hpl; exact hp0 hpl.symm
     rcases h4 (by omega) with h | ⟨pg, hpg, hk⟩
     · exact absurd h hp0
@@ -264,8 +256,8 @@ theorem viewWF_branchWF (v : View) (hv : viewWF v) (id : Nat) (pg : List w8)
     | branch _ _ _ hbw _ => exact ⟨_, hbw⟩
 
 /-- **`pageNode`'s premises at a view page position** of a bucket with a root page. -/
-theorem pn_pre (X : WX) (n : GoString) (bl : Loc) (rt : Nat) (B : BRec)
-    (hc : wCurCtx X n bl rt) (hB : X.t.bs !! bl = some B)
+theorem pn_pre (X : WX) (S : CurB) (bl : Loc) (rt : Nat) (B : BRec)
+    (hc : wCurCtx X S bl rt) (hB : X.t.bs !! bl = some B)
     (hmax : ∀ id pg, X.v.pages !! id = some pg → id * 4096 < 0xFFFFFFFFFFFF)
     (h0 : B.ib.root' ≠ W64 0) (c : Nat) (pgc : List w8) (hpgc : X.v.pages !! c = some pgc)
     (hcl : c < 2 ^ 64) :
@@ -291,8 +283,8 @@ theorem pn_pre (X : WX) (n : GoString) (bl : Loc) (rt : Nat) (B : BRec)
 /-- **Pushing the first child**: from a branch top at view page `pg` on an entry, the reference
 `pageNode` returns for its child keeps a prefix, whose leaf page, once a path, holds its bounds'
 entries. -/
-theorem push (X : WX) (n : GoString) (bl : Loc) (rt : Nat) (B : BRec)
-    (hc : wCurCtx X n bl rt) (hB : X.t.bs !! bl = some B) (hbase : 0 < X.v.base.addr)
+theorem push (X : WX) (S : CurB) (bl : Loc) (rt : Nat) (B : BRec)
+    (hc : wCurCtx X S bl rt) (hB : X.t.bs !! bl = some B) (hbase : 0 < X.v.base.addr)
     (ipg : List w8) (els : List elemRef) (pids : List Nat)
     (hp : sPrefix (nlX X) X.v bl rt els pids) (e : elemRef) (p : Nat)
     (he : els.getLast? = some e) (hpl : pids.getLast? = some p) (pg : List w8)
@@ -305,7 +297,7 @@ theorem push (X : WX) (n : GoString) (bl : Loc) (rt : Nat) (B : BRec)
           some (e'.page', pg2)) :
     sPrefix (nlX X) X.v bl rt (els ++ [e']) (pids ++ [branchPgid pg e.index'.toNat]) ∧
     (sPathR (nlX X) X.v bl rt (els ++ [e']) (pids ++ [branchPgid pg e.index'.toNat]) →
-      sLeafOK X.v ipg (wEs X n) (pids ++ [branchPgid pg e.index'.toNat]) (els ++ [e'])) := by
+      sLeafOK S.isRoot X.v ipg (wEs X S) (pids ++ [branchPgid pg e.index'.toNat]) (els ++ [e'])) := by
   have hok := hc.1
   have hv : viewWF X.v := hok.2.2.2.2.2.2.2
   have hcl := wOK_bktClean X hok bl B hB
@@ -388,7 +380,7 @@ theorem push (X : WX) (n : GoString) (bl : Loc) (rt : Nat) (B : BRec)
     rw [hlast] at h1; cases h1
     rw [hplast] at h2; cases h2
     obtain ⟨ws0, hL0, hents, -, hplain, -⟩ :=
-      wStk_top X n bl rt B hc hB hbase (nlX X) _ _ hpath (fun _ _ _ => rfl) e' c hlast hplast
+      wStk_top X S bl rt B hc hB hbase (nlX X) _ _ hpath (fun _ _ _ => rfl) e' c hlast hplast
     rw [hL] at hL0
     simp only [Option.some.injEq, Prod.mk.injEq] at hL0
     obtain ⟨-, rfl⟩ := hL0

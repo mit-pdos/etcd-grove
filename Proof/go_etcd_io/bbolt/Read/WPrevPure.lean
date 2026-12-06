@@ -175,8 +175,8 @@ theorem tail_root (v : View) (es : List BoltEnt) (E : List elemRef) (lf : elemRe
 
 /-- **`first`'s stack on an empty bucket is `Last`'s invariant.** -/
 theorem lastInv_first (nl : Loc → Option (Loc × Nat)) (v : View) (b : Loc) (rt : Nat)
-    (ipg : List w8) (els : List elemRef) (h : wCurAt nl v [] b rt ipg els (some 0)) :
-    ∃ pids, wLastInv nl v [] b rt ipg els pids := by
+    (ipg : List w8) (els : List elemRef) (h : wCurAt md nl v [] b rt ipg els (some 0)) :
+    ∃ pids, wLastInv md nl v [] b rt ipg els pids := by
   obtain ⟨pids, hp, hlo, hc⟩ := h
   have hc0 : leafCnt v [] pids els = 0 := by simp [leafCnt, entsIn]
   refine ⟨pids, hp, hlo, by simp [sTailEmpty, leafCnt, entsIn], ?_⟩
@@ -192,10 +192,10 @@ theorem lastInv_first (nl : Loc → Option (Loc × Nat)) (v : View) (b : Loc) (r
 every entry after it in it, at its leaf's last index. -/
 theorem lastInv_new (nl : Loc → Option (Loc × Nat)) (v : View) (hv : viewWF v) (es : List BoltEnt)
     (b : Loc) (rt : Nat) (ipg : List w8) (els : List elemRef) (pids : List Nat)
-    (hp : sPathR nl v b rt els pids) (hlo : sLeafOK v ipg es pids els)
+    (hp : sPathR nl v b rt els pids) (hlo : sLeafOK md v ipg es pids els)
     (ht : sTailEmpty v es pids els) (htop : sTopLast v es pids els)
     (hcnt : leafCnt v es pids els < 2 ^ 63) :
-    wLastInv nl v es b rt ipg els pids := by
+    wLastInv md nl v es b rt ipg els pids := by
   refine ⟨hp, hlo, ht, ?_⟩
   obtain ⟨e, he⟩ := WNext.getLast_some els hp.1
   obtain ⟨pid, hpid⟩ : ∃ pid, pids.getLast? = some pid := by

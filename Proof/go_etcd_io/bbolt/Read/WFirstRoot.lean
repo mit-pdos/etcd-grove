@@ -32,8 +32,8 @@ section pure
 variable [GooseExts]
 
 /-- **`pageNode`'s page premise at the bucket's root id** (and the inline page's location). -/
-theorem root_pn_pre (X : WX) (n : GoString) (bl : Loc) (rt : Nat) (B : BRec)
-    (hc : wCurCtx X n bl rt) (hB : X.t.bs !! bl = some B)
+theorem root_pn_pre (X : WX) (S : CurB) (bl : Loc) (rt : Nat) (B : BRec)
+    (hc : wCurCtx X S bl rt) (hB : X.t.bs !! bl = some B)
     (hmax : ∀ id pg, X.v.pages !! id = some pg → id * 4096 < 0xFFFFFFFFFFFF) :
     resolve B B.ib.root' = none → ∃ pa pg, wpageAt X.v B B.ib.root' = some (pa, pg) ∧
       (B.ib.root' = W64 0 → B.pst = PageSt.view ∨ ∃ dq, B.isrc = Src.own dq) ∧
@@ -55,24 +55,24 @@ theorem root_pn_pre (X : WX) (n : GoString) (bl : Loc) (rt : Nat) (B : BRec)
     exact ⟨pa, pg, hw, h1, h2, h3⟩
 
 /-- The root id as a position. -/
-theorem root_rt (X : WX) (n : GoString) (bl : Loc) (rt : Nat) (B : BRec)
-    (hc : wCurCtx X n bl rt) (hB : X.t.bs !! bl = some B) : B.ib.root'.toNat = rt := by
+theorem root_rt (X : WX) (S : CurB) (bl : Loc) (rt : Nat) (B : BRec)
+    (hc : wCurCtx X S bl rt) (hB : X.t.bs !! bl = some B) : B.ib.root'.toNat = rt := by
   have := hc.2.2.2.1; simpa [WX.rootPid, hB] using this
 
 /-- **The root reference at index `0`** (what `first` pushes on the emptied stack). -/
-theorem root_push (X : WX) (n : GoString) (bl : Loc) (rt : Nat) (B : BRec)
-    (hc : wCurCtx X n bl rt) (hB : X.t.bs !! bl = some B) (hbase : 0 < X.v.base.addr)
+theorem root_push (X : WX) (S : CurB) (bl : Loc) (rt : Nat) (B : BRec)
+    (hc : wCurCtx X S bl rt) (hB : X.t.bs !! bl = some B) (hbase : 0 < X.v.base.addr)
     (e : elemRef) (hi : e.index' = W64 0)
     (hpn : match resolve B B.ib.root' with
       | some l => e.page' = null ∧ e.node' = l
       | none => e.node' = null ∧ ∃ pg2, wpageAt X.v B B.ib.root' = some (e.page', pg2)) :
     sPrefix (nlX X) X.v bl rt [e] [rt] ∧
-    (sPathR (nlX X) X.v bl rt [e] [rt] → sLeafOK X.v B.ipg (wEs X n) [rt] [e]) ∧
+    (sPathR (nlX X) X.v bl rt [e] [rt] → sLeafOK S.isRoot X.v B.ipg (wEs X S) [rt] [e]) ∧
     (e.node' ≠ null → X.nloc !! e.node' = some (bl, rt)) := by
   have hok := hc.1
   have hv : viewWF X.v := hok.2.2.2.2.2.2.2
   have hcl := wOK_bktClean X hok bl B hB
-  have hrt := root_rt X n bl rt B hc hB
+  have hrt := root_rt X S bl rt B hc hB
   obtain ⟨lf, ws, hra, hL⟩ : ∃ lf ws, refAt X bl B.ib.root' e ∧
       ltree X bl B.ib.root' = some (lf, ws) := by
     cases hr : resolve B B.ib.root' with
@@ -115,7 +115,7 @@ theorem root_push (X : WX) (n : GoString) (bl : Loc) (rt : Nat) (B : BRec)
     simp only [List.getLast?_singleton, Option.some.injEq] at h1 h2
     subst h1; subst h2
     obtain ⟨ws0, hL0, hents, -, hplain, -⟩ :=
-      wStk_top X n bl rt B hc hB hbase (nlX X) _ _ hpath (fun _ _ _ => rfl) e rt (by simp) (by simp)
+      wStk_top X S bl rt B hc hB hbase (nlX X) _ _ hpath (fun _ _ _ => rfl) e rt (by simp) (by simp)
     have hrw : (W64 (rt : Int)) = B.ib.root' := by rw [← hrt]; exact w64_cast_toNat _
     rw [hrw, hL] at hL0
     simp only [Option.some.injEq, Prod.mk.injEq] at hL0
@@ -142,15 +142,15 @@ theorem srcLoc_locOwn (v : View) (p : Loc) (s : Src) (bs : List w8) :
 
 /-- **The root reference's persistent part** (`wStkOwn`): its registry fragment, its inline page's
 bytes. -/
-theorem root_own (K : BC) (tx : Loc) (r : TxReg) (m : Bool) (q : Qp) (X : WX) (n : GoString)
-    (bl : Loc) (rt : Nat) (B : BRec) (hc : wCurCtx X n bl rt) (hB : X.t.bs !! bl = some B)
+theorem root_own (K : BC) (tx : Loc) (r : TxReg) (m : Bool) (q : Qp) (X : WX) (S : CurB)
+    (bl : Loc) (rt : Nat) (B : BRec) (hc : wCurCtx X S bl rt) (hB : X.t.bs !! bl = some B)
     (hmax : ∀ id pg, X.v.pages !! id = some pg → id * 4096 < 0xFFFFFFFFFFFF) (e : elemRef)
     (hnl : e.node' ≠ null → X.nloc !! e.node' = some (bl, rt))
     (hpn : match resolve B B.ib.root' with
       | some l => e.page' = null ∧ e.node' = l
       | none => e.node' = null ∧ ∃ pg2, wpageAt X.v B B.ib.root' = some (e.page', pg2)) :
     wtxWQ (GF := GF) K tx r m q X ⊢ wtxWQ K tx r m q X ∗ wStkOwn r (nlX X) X.v rt B.ipg [e] := by
-  have hrt := root_rt X n bl rt B hc hB
+  have hrt := root_rt X S bl rt B hc hB
   have hlive : bl ∈ X.liveB := hc.1.2.2.2.2.2.1.2.2.1 bl B hB
   unfold wStkOwn
   have hI : wInlOwn (GF := GF) X.v rt B.ipg [e] =
@@ -176,7 +176,7 @@ theorem root_own (K : BC) (tx : Loc) (r : TxReg) (m : Bool) (q : Qp) (X : WX) (n
     by_cases hr0 : rt = 0
     · have h0 : B.ib.root' = W64 0 := by
         apply BitVec.eq_of_toNat_eq; rw [hrt, hr0]; rfl
-      obtain ⟨pa, pg, hw', hsrc, hpa, -⟩ := root_pn_pre X n bl rt B hc hB hmax hres
+      obtain ⟨pa, pg, hw', hsrc, hpa, -⟩ := root_pn_pre X S bl rt B hc hB hmax hres
       have hpg : pg2 = B.ipg := by
         unfold wpageAt at hw; rw [if_pos h0, if_pos h0] at hw
         simp only [Option.some.injEq, Prod.mk.injEq] at hw; exact hw.2.symm
