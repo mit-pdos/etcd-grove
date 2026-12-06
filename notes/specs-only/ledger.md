@@ -22116,3 +22116,23 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   `srvOpenAU_holds_tl` and `srvCrash_holds_bb` discharged; the local `fileHoldsMDurCI_crash.law` removed). No axiom
   or `sorry`.
 - **Decision.** Decided: option (b) (coordinator-E, #88 7451183404: "Once they land, drop (a)'s premise").
+
+## 2026-12-06 — the server's texts after B10: `c.γ.lvl = 1`, `3 ≤ threadBound GF`, Open's bounds (W3; #88 workload lead, helper H29; decided, coordinator-E OK on #88 7454063464)
+
+- **Spec.** `Proof/.../etcdapi/SrvDefs.lean` (`srvGenCtx`), `SrvInv.lean` (`srvRec`, the `live`/`lent` phases' record);
+  `Spec/.../etcdapi/{server__view,server__shared,server__oneShot,server__serveSession,server__serve,Server,
+  server__runOp,server__snapshot}.lean`.
+- **Defect.** (1) `View`/`Begin(false)` take `levelTok c.γ.lvl`, and nothing related `c.γ.lvl` to the level 1 the texts
+  lend (`threadTokFrom 1`): `srvGenCtx`/`srvShare` carried only `c.γ.ns = dbN`. (2) `runOp` takes `levelTok 2` beside
+  the transaction's level 1; `threadTokFrom 1` has it only if `2 < threadBound GF` (`ThreadGS` gives `1 <`).
+  (3) `snapshot`, `view`, `shared`, `runOp` (and `oneShot`, `serveSession`, `serve`) were at B10's earlier
+  `ThreadBoundLe GF (2 ^ 29)`/`ReceiptBoundLe GF (2 ^ 62)`; `Server.spec` is at `Open.spec`'s `2 ^ 30 - 1`/`2 ^ 63`.
+- **Evidence.** H28's findings (`notes/bbolt-etcdapi-proof.md`, "W3 after B10"); `Open.spec`'s post `γ.lvl = l`.
+- **Change.** (1) `c.γ.lvl = 1` beside `c.γ.ns = dbN` in `srvGenCtx` and in `srvRec` (`live`, `lent`); `srvRec_raise`
+  re-proved. Not in the `opening` phase: it is entered by `Open`'s update (`srvOpenAU.law`), whose outcome bbolt's
+  `openHold` pins only by `x.1.ns = N`; `Server` learns `γ.lvl = 1` from `Open`'s post, where it moves `opening` to
+  `live`. (2) The premise `3 ≤ threadBound GF` on `view`, `shared`, `oneShot`, `serveSession`, `serve`, `Server`
+  (as the restart example's `threadTok_lend2`); the `-- B10:` markers resolved (levels 1 and 2 stay as written).
+  (3) All of them at `ThreadBoundLe GF (2 ^ 30 - 1)`/`ReceiptBoundLe GF (2 ^ 63)` (weakenings).
+- **Decision.** Decided: OK to 1–3 (coordinator-E, #88 7454063464; W4 discharges `3 ≤ threadBound GF` from the
+  statement's `2 ^ 30 - 1`, with no new premise in `bbolt_etcd_robust`).

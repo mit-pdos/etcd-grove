@@ -344,7 +344,7 @@ theorem srvRec_raise (j : Fs.Ino) (c : DbCfg) (evs : List Ev) (δ k ν : Nat)
       bbolt.boltStateV c.γ (1 : Qp).half (stEnd evs) (c.ν0 + (nCommits evs - c.n0)) := by
   unfold srvRec
   iintro ⟨⟨%hc, ⟨%jx, Hrec, %hjx⟩, #Hino, #Hsy, Hcl⟩, Hs, #Hsyn⟩
-  have hc' : c.n0 ≤ max δ k ∧ c.γ.ns = dbN := ⟨by have := hc.1; omega, hc.2⟩
+  have hc' : c.n0 ≤ max δ k ∧ c.γ.ns = dbN ∧ c.γ.lvl = 1 := ⟨by have := hc.1; omega, hc.2⟩
   by_cases hkn : k = nCommits evs
   · have hνe : ν = c.ν0 + (nCommits evs - c.n0) := by have := hc.1; omega
     subst hνe

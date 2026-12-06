@@ -113,7 +113,8 @@ def srvSnap (s : Loc) : IProp GF :=
 laws open (`srvCtx`, `logCtx`, `clkCtx`), the database's namespace (`srvRead.law`'s and
 `srvCommit.law`'s premise), its syncing and its file (no law's premise since 2026-12-06). -/
 def srvGenCtx (g : Nat) (sn : SrvNames) (c : DbCfg) : IProp GF :=
-  iprop(srvCtx g sn ∗ logCtx ∗ clkCtx ∗ ⌜c.γ.ns = dbN⌝ ∗ bbolt.boltSyncs c.γ ∗ bbolt.boltIno c.γ c.i)
+  iprop(srvCtx g sn ∗ logCtx ∗ clkCtx ∗ ⌜c.γ.ns = dbN ∧ c.γ.lvl = 1⌝ ∗ bbolt.boltSyncs c.γ ∗
+    bbolt.boltIno c.γ c.i)
 
 /-- **A reader's share of the server `s`**, at `q` (see the file header): `s.db` at `q`, holding the
 database open as `c.γ`, generation `g`'s context, and the fraction `q / 2` of its cell at `live c`. -/

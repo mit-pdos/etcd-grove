@@ -8,7 +8,7 @@ commits (a writable session, if asked: `end` over the commit LP, with the sessio
 `lpC`) or rolls back, and is answered; any other request, or a failed or idle connection, rolls back.
 Within a reader's share of `s`. Levels (B10): the thread holds its levels from 2 (a snapshot's
 database), and a writable session's level 1 (a read-only session's is the transaction's reader slot,
-which its `Rollback` gives back): levels from 1 come back. The conversation is left at some state.
+which its `Rollback` gives back): levels from 1 come back; `3 ≤ threadBound GF`: level 2 exists (#88 7454063464). The conversation is left at some state.
 -/
 module
 
@@ -36,15 +36,15 @@ variable [eg : EtcdapiGS] [π : NetProtoGS] [σ : NetSlotGS]
 
 /-- See the file header. -/
 abbrev server.serveSession.spec : Prop :=
-  ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [ThreadBoundLe GF (2 ^ 29)]
-    [ReceiptBoundLe GF (2 ^ 62)] (s tx : Loc) (w : Bool) (c : GoInterface) (g : Nat) (sn : SrvNames)
+  ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [ThreadBoundLe GF (2 ^ 30 - 1)]
+    [ReceiptBoundLe GF (2 ^ 63)] (s tx : Loc) (w : Bool) (c : GoInterface) (g : Nat) (sn : SrvNames)
     (cfg : DbCfg) (q : Qp) (k : ConvNames) (B : Data),
-  Fs.FsNoErr → valsNE B →
+  3 ≤ threadBound GF → Fs.FsNoErr → valsNE B →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi ∗
       srvShare s g sn cfg q ∗ srvSnap s ∗
       bbolt.boltTx tx cfg.γ 1 (if w then bbolt.TxView.wr B else bbolt.TxView.ro B) ∗ baseIs k B ∗
       convS c k [Req.begin w] [Ans.code cOK] ∗
-      (if w then iprop(lpC k.tok ∗ levelTok 1) else emp) ∗ -- B10: level 1 is `cfg.γ.lvl`
+      (if w then iprop(lpC k.tok ∗ levelTok 1) else emp) ∗ -- level 1 is `cfg.γ.lvl`
       threadTokFrom 2 }}
     (App (App (App (Val (s @!! go.GoType.PointerType github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.server.ty @!!
       go!"serveSession")) (Val #tx)) (Val #w)) (Val #c))

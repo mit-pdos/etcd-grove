@@ -5,7 +5,7 @@ goroutine of its own (`Server` forks it with its thread token, given back). It r
 (`recv`), claims the conversation's slot (`depSlot_claim`: the deposit of the operation's tokens and
 the answers' and base's authorities), then: a `reqDefrag` is passed to `server.defrag` (no spec yet:
 **the proof waits for `server.defrag`'s**); any other request is served with `s.mu` read-held (its reader
-token borrowed from `srvMu`'s pool with the thread's level 0, B10): `oneShot`, `view` or `shared` and
+token borrowed from `srvMu`'s pool with the thread's level 0, B10; `3 ≤ threadBound GF`: level 2 exists (#88 7454063464)): `oneShot`, `view` or `shared` and
 `answer`; or a session's `Begin(w)` (the read LP and raise, or the writer's reset), its answer and
 `serveSession`. Every answer meets `ansOk`. Generation `g`'s server: `s.mu`'s guard and pool
 (`srvMu`), the snapshot side (`srvSnap`). **The proof needs more than the laws and the protocol give**:
@@ -39,9 +39,9 @@ variable [eg : EtcdapiGS] [π : NetProtoGS] [σ : NetSlotGS]
 
 /-- See the file header. -/
 abbrev server.serve.spec : Prop :=
-  ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [ThreadBoundLe GF (2 ^ 29)]
-    [ReceiptBoundLe GF (2 ^ 62)] (s : Loc) (g : Nat) (sn : SrvNames) (c : GoInterface) (a : GoString),
-  Fs.FsNoErr →
+  ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [ThreadBoundLe GF (2 ^ 30 - 1)]
+    [ReceiptBoundLe GF (2 ^ 63)] (s : Loc) (g : Nat) (sn : SrvNames) (c : GoInterface) (a : GoString),
+  3 ≤ threadBound GF → Fs.FsNoErr →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi ∗
       srvMu s g sn ∗ srvSnap s ∗ etcdapiAddr a ∗ acceptedS c a ∗ threadTok }}
     (App (Val (s @!! go.GoType.PointerType github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.server.ty @!!

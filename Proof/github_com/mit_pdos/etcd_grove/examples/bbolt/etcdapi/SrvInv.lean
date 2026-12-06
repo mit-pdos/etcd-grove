@@ -300,7 +300,7 @@ def dbNameCrash (j : Fs.Ino) (h : Fs.NamesH) (P : Option Fs.Node → Prop) : IPr
 `δ ≤ jx ≤ n ≤ jx + 1` (every commit sets `jx` to the old `n`), its file `c.i` named durably by
 `db`, the database syncing. -/
 def srvRec (j : Fs.Ino) (c : DbCfg) (evs : List Ev) (δ : Nat) : IProp GF :=
-  iprop(⌜c.n0 ≤ δ ∧ c.γ.ns = dbN⌝ ∗
+  iprop(⌜c.n0 ≤ δ ∧ c.γ.ns = dbN ∧ c.γ.lvl = 1⌝ ∗
     (∃ jx : Nat, bbolt.boltCrashRec c.γ c.i (stOf evs jx) (stEnd evs) ∗
       ⌜δ ≤ jx ∧ jx ≤ nCommits evs ∧ nCommits evs ≤ jx + 1⌝) ∗
     bbolt.boltIno c.γ c.i ∗ bbolt.boltSyncs c.γ ∗

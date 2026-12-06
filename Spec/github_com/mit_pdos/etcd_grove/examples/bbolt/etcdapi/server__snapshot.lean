@@ -35,11 +35,11 @@ variable [eg : EtcdapiGS] [π : NetProtoGS] [σ : NetSlotGS]
 
 /-- See the file header. -/
 abbrev server.snapshot.spec : Prop :=
-  ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [ThreadBoundLe GF (2 ^ 29)]
-    [ReceiptBoundLe GF (2 ^ 62)] (s tx : Loc) (γ : bbolt.BoltName) (q : Qp) (D : Data),
+  ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [ThreadBoundLe GF (2 ^ 30 - 1)]
+    [ReceiptBoundLe GF (2 ^ 63)] (s tx : Loc) (γ : bbolt.BoltName) (q : Qp) (D : Data),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi ∗
       srvSnap s ∗ bbolt.boltTx tx γ q (bbolt.TxView.ro D) ∗
-      levelTok 2 -- B10: sdb's level (`Open`'s caller-chosen level 2); `View` takes `threadTok` until B10
+      levelTok 2 -- sdb's level (`Open`'s caller-chosen level 2)
       }}
     (App (Val (s @!! go.GoType.PointerType github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.server.ty @!!
       go!"snapshot")) (Val #tx))

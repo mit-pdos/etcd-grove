@@ -6,7 +6,7 @@ the operation's read token `lpR` and its call: the code (`codeErr` if `View` fai
 `[]Result` of `rs`, whose success carries the read event (`knownEv` of the read-only transaction
 `⟨false, ops, false⟩`: durable, `ops` run on the data read). `fn` runs `runOp` on half of the
 transaction (`View` lends `fn` half); the raise is inside `fn`, with `View`'s synced mark. The thread
-lends levels from 1 (B10), given back. On `View`'s error arm the returned read update is committed by the server itself (the cell
+lends levels from 1 (B10), given back; `3 ≤ threadBound GF`: level 2 exists (#88 7454063464). On `View`'s error arm the returned read update is committed by the server itself (the cell
 comes back, with a harmless read event). **The proof needs a law for `valsNE`** of the data read (open
 question 3).
 -/
@@ -36,13 +36,13 @@ variable [eg : EtcdapiGS] [π : NetProtoGS] [σ : NetSlotGS]
 
 /-- See the file header. -/
 abbrev server.view.spec : Prop :=
-  ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [ThreadBoundLe GF (2 ^ 29)]
-    [ReceiptBoundLe GF (2 ^ 62)] (s : Loc) (g : Nat) (sn : SrvNames) (c : DbCfg) (q : Qp) (tok : Tok)
+  ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [ThreadBoundLe GF (2 ^ 30 - 1)]
+    [ReceiptBoundLe GF (2 ^ 63)] (s : Loc) (g : Nat) (sn : SrvNames) (c : DbCfg) (q : Qp) (tok : Tok)
     (opsl : GoSlice) (ops : List EOp) (dq : DFrac),
-  (∀ o ∈ ops, opOk false o) →
+  3 ≤ threadBound GF → (∀ o ∈ ops, opOk false o) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi ∗
       srvShare s g sn c q ∗ srvSnap s ∗ lpR tok ∗ (∃ τc : Clk, tokCall tok τc) ∗ opsl ↦*{dq} ops ∗
-      threadTokFrom 1 -- B10: `db`'s reader slot at level 1 (`c.γ.lvl`), a snapshot's at 2
+      threadTokFrom 1 -- `db`'s reader slot at level 1 (`c.γ.lvl`), a snapshot's at 2
       }}
     (App (Val (s @!! go.GoType.PointerType github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.server.ty @!!
       go!"view")) (Val #opsl))

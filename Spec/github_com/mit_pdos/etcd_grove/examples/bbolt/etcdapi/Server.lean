@@ -20,7 +20,7 @@ panic, no stuck step, in every generation, and the server's invariant kept for t
 The proof's steps (W3d): `Open` at the holder `.inv (some ½) ½ _` over `srvOpenAU.law` (the boot phase
 becomes `opening`, then `live` once `Open` returns its half of the committed data; that step needs the name's
 durability, the B11 ask), `Listen`, and each accepted connection forked to `server.serve` (its own thread
-token; `s.mu`'s reader slots at level 0, the database at level 1, B10).
+token; `s.mu`'s reader slots at level 0, the database at level 1, a snapshot's at 2, B10; `3 ≤ threadBound GF`: level 2 exists (#88 7454063464), which the top level discharges).
 -/
 module
 
@@ -50,7 +50,7 @@ variable [eg : EtcdapiGS] [π : NetProtoGS] [σ : NetSlotGS]
 abbrev Server.spec : Prop :=
   ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [ThreadBoundLe GF (2 ^ 30 - 1)]
     [ReceiptBoundLe GF (2 ^ 63)] (d : EDeployment) (g : Nat) (sn : SrvNames),
-  Fs.FsNoErr →
+  3 ≤ threadBound GF → Fs.FsNoErr →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi ∗
       logCtx ∗ clkCtx ∗ srvCtx g sn ∗ srvBoot sn d.Dir' ∗
       (⌜addrOk d.Server' = false⌝ ∨ etcdapiAddr d.Server') }}

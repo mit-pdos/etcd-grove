@@ -10,7 +10,7 @@ for a commit, `askedCommit` of the transaction: the code and a fresh `[]Result` 
 read-only transaction: the read LP at `Begin(false)`'s update and the raise at its return), started from
 (a writable one that does not commit: the writer's reset after `Begin(true)`), or committed from (one
 that commits: the commit LP and the raise in `end`). The thread lends levels from 1 (B10: the
-database's reader slot at level 1, a snapshot's at 2), given back. `Fs.FsNoErr` is `srvReset.law`'s
+database's reader slot at level 1, a snapshot's at 2), given back; `3 ≤ threadBound GF`: level 2 exists (#88 7454063464). `Fs.FsNoErr` is `srvReset.law`'s
 premise. On `Begin(false)`'s error arm the returned read update is committed by the server itself (a read
 update's commit gives back what it took: the cell comes back, with a harmless read event of `tok`).
 **The proof needs more than the laws give**: on `Commit`'s error arm the cell's fraction is inside the
@@ -42,14 +42,14 @@ variable [eg : EtcdapiGS] [π : NetProtoGS] [σ : NetSlotGS]
 
 /-- See the file header. -/
 abbrev server.oneShot.spec : Prop :=
-  ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [ThreadBoundLe GF (2 ^ 29)]
-    [ReceiptBoundLe GF (2 ^ 62)] (s : Loc) (g : Nat) (sn : SrvNames) (c : DbCfg) (q : Qp) (tok : Tok)
+  ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [ThreadBoundLe GF (2 ^ 30 - 1)]
+    [ReceiptBoundLe GF (2 ^ 63)] (s : Loc) (g : Nat) (sn : SrvNames) (c : DbCfg) (q : Qp) (tok : Tok)
     (w cm : Bool) (opsl : GoSlice) (ops : List EOp) (dq : DFrac),
-  Fs.FsNoErr → (∀ o ∈ ops, opOk w o ∧ opFits o) →
+  3 ≤ threadBound GF → Fs.FsNoErr → (∀ o ∈ ops, opOk w o ∧ opFits o) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi ∗
       srvShare s g sn c q ∗ srvSnap s ∗ lpR tok ∗ lpC tok ∗ (∃ τc : Clk, tokCall tok τc) ∗
       (⌜w = true ∧ cm = true⌝ → askedCommit tok ⟨true, ops, true⟩) ∗ opsl ↦*{dq} ops ∗
-      threadTokFrom 1 -- B10: `db`'s reader slot at level 1 (`c.γ.lvl`), a snapshot's at 2
+      threadTokFrom 1 -- `db`'s reader slot at level 1 (`c.γ.lvl`), a snapshot's at 2
       }}
     (App (App (App (Val (s @!! go.GoType.PointerType github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.server.ty @!!
       go!"oneShot")) (Val #w)) (Val #cm)) (Val #opsl))
