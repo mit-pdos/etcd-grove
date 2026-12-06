@@ -30,7 +30,7 @@ abbrev boltAuMaskC (N : Namespace) : CoPset := (((⊤ : CoPset) \ ↑N) \ ↑osN
 /-- **Who holds the database's file while `Open` runs** (`Open.spec`'s case split on the input).
 - `caller sy`: the caller alone, with the whole claim on the name and the file (`nameHolds`); the
   options' sync index `sy`.
-- `inv qo r Q`: the caller's crash invariant, through `Open`'s atomic update: the invariant's share
+- `inv qo r Q`: the caller's crash invariant, through `Open`'s atomic update (an `osAUnc`, B4-R (C1′)): the invariant's share
   `r` of the claim on the name and the file as a crash leaves it (`openFileC`) are the update's; the
   caller holds `qo` of the claim outside it (`osCrOwn`: a share `q`, `q + r = 1`, or none, `r = 1`,
   when the name already holds a file: `osCrSplit`); the update's commit gives `Q γ i`. -/
@@ -83,15 +83,20 @@ file (`nameHolds`); or the caller's part of the claim (`osCrOwn`) and the atomic
 invariant's share `r` of it and the file as a crash leaves it (`openFileC`), at `boltAuMaskC N`,
 committed (by `Open`'s first use of an existing file, or by `os.OpenFile`'s create of an absent one)
 with the database's crash record at `(D, D)` and the invariant's share of the claim as the outcome
-`oc` left it. -/
+`oc` left it (the outcome `(γ, oc, i)`). (B4-R (C1′), folded into B7′'s spec 2026-12-06) The update is an
+`osAUnc` (`Proof/os/SharedAu.lean`): each opening receives the generation's `notCrashed` and gives it back at
+once, so that the caller's update can open an invariant whose crash branch only `notCrashed` excludes (the
+restart's lent rows, `srvFilesLent`); `Open` opens it at each of `os.OpenFile`'s attempts
+(`os.OpenFile.specCreateSnc`) and at the commit. -/
 def openHold (hd : OpenHold GF) (N : Namespace) (j : Ino) (b : GoString) (h : NamesH) (D : Data) :
     IProp GF :=
   match hd with
   | .caller _ => iprop(osNames j (.only [b]) (DFrac.own 1) h ∗ nameHolds h b D)
   | .inv qo r Q => iprop(osCrOwn j b h qo ∗
-      AU <{ osNames j (.only [b]) (DFrac.own r) h ∗ openFileC h b D }> @ boltAuMaskC N, ∅
-        <{ ∀∀ (γ : BoltName) (oc : Option (Nat × Nat × Ino)) (i : Ino), ⌜γ.ns = N ∧ crIno b h oc i⌝ ∗
-             boltCrashRec γ i D D ∗ crOut j b h (DFrac.own r) oc, COMM Q γ i }>)
+      osAUnc iprop(osNames j (.only [b]) (DFrac.own r) h ∗ openFileC h b D)
+        (fun x : BoltName × Option (Nat × Nat × Ino) × Ino => iprop(⌜x.1.ns = N ∧ crIno b h x.2.1 x.2.2⌝ ∗
+          boltCrashRec x.1 x.2.2 D D ∗ crOut j b h (DFrac.own r) x.2.1))
+        (fun x => Q x.1 x.2.2) (boltAuMaskC N))
 
 /-- **The caller's claim after `Open`, by the holder**, at the outcome `oc` of `os.OpenFile`: the whole
 claim (`crOut`), or the caller's part (`osCrOutO`). -/

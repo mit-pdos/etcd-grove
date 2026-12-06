@@ -323,6 +323,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrapRestartBranch
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrapBackend
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrapBackendExistFree
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrapBackendExistHolds
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrapBackendExistNamed
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrapCluster
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrapClusterWithWAL
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrapNewClusterNoWAL
@@ -4398,6 +4399,10 @@ theorem wp_bootstrapWALFromSnapshot :
 theorem wp_bootstrapWALFromSnapshotTorn :
     bootstrapWALFromSnapshot.specTorn (GF := GF) (hG := hG) :=
   bootstrapWALFromSnapshot.wp_proofTorn wp_openWALFromSnapshot
+
+theorem wp_bootstrapBackendExistNamed :
+    bootstrapBackendExistNamed.spec (GF := GF) (hG := hG) :=
+  bootstrapBackendExistNamed.wp_proof _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_Exist
 
 theorem encoding.json.wp_UnmarshalMembers [HasExt reflectExt] :
     encoding.json.UnmarshalMembers.spec (GF := GF) (hG := hG) :=

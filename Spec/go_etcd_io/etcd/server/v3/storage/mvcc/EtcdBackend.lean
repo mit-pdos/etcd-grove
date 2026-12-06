@@ -63,6 +63,12 @@ instance mvccImage_persistent (D : backend.Data) (L : Log) (c : Int) (u : Bool) 
     Persistent (mvccImage (GF := GF) D L c u) := by
   unfold mvccImage; infer_instance
 
+/-- (B4-R R4 step 4, 2026-12-05) Timeless: a persistent receipt and a pure fact. (The crash-mode backend's payload
+`srvKBWF`, over images, must be timeless to leave its commit invariant, `cmtKc_take`.) -/
+instance mvccImage_timeless (D : backend.Data) (L : Log) (c : Int) (u : Bool) :
+    Timeless (mvccImage (GF := GF) D L c u) := by
+  unfold mvccImage; infer_instance
+
 end vocabG
 
 section vocab

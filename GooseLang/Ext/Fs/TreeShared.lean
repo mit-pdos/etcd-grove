@@ -70,6 +70,12 @@ theorem osCallPerm_split (r : GoString) (q1 q2 : Qp) :
     osCallPerm (L := L) r (q1 + q2) ⊣⊢ osCallPerm (L := L) r q1 ∗ osCallPerm (L := L) r q2 := by
   unfold osCallPerm; exact gElem_split _ _ _ q1 q2 ()
 
+/-- A call permission's fraction in two halves (B4-R (P1), 2026-12-06). -/
+theorem osCallPerm_halves (r : GoString) (q : Qp) :
+    osCallPerm (L := L) r q ⊣⊢ osCallPerm (L := L) r q.half ∗ osCallPerm (L := L) r q.half := by
+  conv => lhs; rw [← Qp.half_add_half q]
+  exact osCallPerm_split r q.half q.half
+
 theorem osCallPerm_valid (r : GoString) (q : Qp) : osCallPerm (L := L) r q ⊢ ⌜q ≤ 1⌝ := by
   unfold osCallPerm
   iintro H
