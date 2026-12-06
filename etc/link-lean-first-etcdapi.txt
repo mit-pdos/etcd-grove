@@ -36,3 +36,4 @@ etcdapi_dec__byte1:
 etcdapi_dec__bool1: etcdapi_dec__byte1
 etcdapi_dec__str: etcdapi_dec__u64
 etcdapi_dec__op: etcdapi_dec__byte1 etcdapi_dec__str etcdapi_dec__u64
+etcdapi_dec__pairs: etcdapi_dec__u64 etcdapi_dec__str

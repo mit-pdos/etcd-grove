@@ -32,6 +32,17 @@ theorem uint_nat_succ_of_lt (i : w64) (n : Nat) (hn : n < 2 ^ 63) (h : uint.nat 
     uint.nat (i + W64 1) = uint.nat i + 1 := by word
 
 open encoding.binary in
+/-- An unsigned loop counter below a bound steps by one. -/
+theorem uint_nat_succ_of_ltw (i n : w64) (h : uint.Z i < uint.Z n) :
+    uint.nat (i + W64 1) = uint.nat i + 1 := by word
+
+theorem uint_nat_lt_of_Z (i n : w64) (h : uint.Z i < uint.Z n) : uint.nat i < uint.nat n := by
+  word
+
+theorem uint_nat_W64_len {α : Type} (y : List α) (h : y.length < 2 ^ 63) :
+    uint.nat (W64 y.length : w64) = y.length := by word
+
+open encoding.binary in
 /-- `u64Le x`'s byte `i` is `byte(x >> (8*i))`. -/
 theorem u64Le_getElem' (x i : w64) (hi : uint.nat i < 8) :
     (u64Le x)[uint.nat i]? = some (W8 (uint.Z (x >>> (W64 8 * i)))) := by
@@ -160,6 +171,49 @@ theorem u64_step {bs rest1 : List w8} {n : w64} {ok ok1 : Bool}
   refine ⟨?_, ?_, h3⟩
   · rw [h1, h, encU64, List.take_left' hl, u64Le_to_word]
   · rw [h2, h, encU64, List.drop_left' hl]
+
+theorem encEnts_cons (a : BoltEnt) (t : List BoltEnt) :
+    encEnts (a :: t) = encStr a.1 ++ (encStr a.2 ++ encEnts t) := by
+  simp [encEnts]
+
+theorem encStr_length_ge (s : GoString) : 8 ≤ (encStr s).length := by
+  simp [encStr, encU64, u64Le_length]
+
+theorem encEnts_length_ge (y : List BoltEnt) : y.length ≤ (encEnts y).length := by
+  induction y with
+  | nil => simp
+  | cons a t ih =>
+    rw [encEnts_cons]; simp only [List.length_append, List.length_cons]
+    have := encStr_length_ge a.1; omega
+
+/-- `dec.pairs`'s loop: one more entry read (two `str`s) on an encoding. -/
+theorem pairs_step {r r1 r2 rest : List w8} {y E : List BoltEnt} {k : Nat} {okc o1 o2 : Bool}
+    {s1 s2 : GoString} (hk : k < y.length) (hE : E = y.take k) (hr : r = encEnts (y.drop k) ++ rest)
+    (D1 : DecStep encStr r okc s1 r1 o1) (D2 : DecStep encStr r1 o1 s2 r2 o2) :
+    o2 = okc ∧ E ++ [(s1, s2)] = y.take (k + 1) ∧ r2 = encEnts (y.drop (k + 1)) ++ rest := by
+  have hd : y.drop k = y[k] :: y.drop (k + 1) := List.drop_eq_getElem_cons hk
+  rw [hd, encEnts_cons] at hr
+  simp only [List.append_assoc] at hr
+  obtain ⟨rfl, rfl, rfl⟩ := D1.2.2 _ _ hr
+  obtain ⟨rfl, rfl, rfl⟩ := D2.2.2 _ _ rfl
+  refine ⟨rfl, ?_, rfl⟩
+  rw [hE, List.take_add_one, List.getElem?_eq_getElem hk]; rfl
+
+/-- `dec.pairs`'s loop, ended after the count. -/
+theorem pairs_exit {r rest : List w8} {y E : List BoltEnt} {k : Nat} (hk : k = y.length)
+    (hE : E = y.take k) (hr : r = encEnts (y.drop k) ++ rest) : E = y ∧ r = rest := by
+  subst hk; rw [List.take_length] at hE; rw [List.drop_length] at hr
+  exact ⟨hE, by simpa [encEnts] using hr⟩
+
+/-- `dec.pairs`'s count, on an encoding. -/
+theorem pairs_init {bs rest1 rest : List w8} {y : List BoltEnt} {n : w64} {ok ok1 : Bool}
+    (D : DecStep encU64 bs ok n rest1 ok1) (hb : bs.length < 2 ^ 63) (h : bs = encPairs y ++ rest) :
+    ok1 = ok ∧ n = W64 y.length ∧ rest1 = encEnts y ++ rest ∧ y.length < 2 ^ 63 := by
+  have hl := encEnts_length_ge y
+  have hbl : (encEnts y).length ≤ bs.length := by rw [h]; simp [encPairs]; omega
+  simp only [encPairs, List.append_assoc] at h
+  obtain ⟨h1, h2, h3⟩ := D.2.2 _ _ h
+  exact ⟨h3, h1, h2, by omega⟩
 
 end bbolt_etcdapi
 end EtcdGrove
