@@ -33,7 +33,7 @@ set_option linter.unusedSectionVars false
 (`OsMeta` `m`) are an image of `C`, which holds `D`. -/
 def openOK (C : CommitSt) (D : Data) (m : OsMeta) (xs : List ByteG) : Prop :=
   fileImage (xs.map Prod.fst) C ∧ C.metaOk ∧ treeOK C ∧ flFileOK (xs.map Prod.fst) C ∧
-    C.hwm * 4096 ≤ m.size ∧ 1 ≤ C.txid ∧ C.txid < 2 ^ 62 ∧ treeData C = D
+    C.hwm * 4096 ≤ m.size ∧ 1 ≤ C.txid ∧ C.txid < 2 ^ 63 ∧ treeData C = D
 
 theorem openOK_init (m : OsMeta) (xs : List ByteG) (hx : xs.map Prod.fst = initImg)
     (hl : xs.length = m.size) : openOK initC ∅ m xs := by

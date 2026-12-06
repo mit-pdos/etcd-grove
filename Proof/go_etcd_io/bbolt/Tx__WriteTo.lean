@@ -59,17 +59,21 @@ theorem Tx.WriteTo.wp_proof (wp_Pgid : internal.common.Meta.Pgid.spec (GF := GF)
     (hRead : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt],
       os.File.ReadAt.specRacyLt (GF := GF) (hG := hG)) :
     Tx.WriteTo.spec (GF := GF) (hG := hG) := by
-  intro _ _ _ tx γ q D w Wr c bs₀ hplain
-  wp_start as ⟨Ht, #Hwr, HWr⟩
+  intro _ _ _ tx γ q D w Wr c bs₀ Tb hplain
+  wp_start as ⟨Ht, #Hle, #Hwr, HWr⟩
   ihave Ht : boltTx tx γ (q.half + q.half) (TxView.ro D) $$ [Ht]
   · rw [Qp.half_add_half]; iexact Ht
   icases ((boltTx_fractional (GF := GF) tx γ (TxView.ro D)).fractional q.half q.half).1 $$ Ht
     with ⟨Ht1, Ht2⟩
   iunfold boltTx at Ht2
   icases (boltTx_rdTx _ _ tx _ _ rfl).1 $$ Ht2 with ⟨%db', Hr, #Hdb'⟩
-  icases rdTx_wt_acc _ _ tx _ _ $$ Hr with ⟨%K, %v, %mv, %k, %m, %l, %fx, %HK, #Hcore, Hwf, Hme,
+  icases rdTx_wt_acc _ _ tx _ _ $$ Hr with ⟨%K, %v, %mv, %k, %m, %l, %fx, %HK, #Hcore, ⟨%rg, #Hreg, #Hvo⟩, Hwf, Hme,
     Hmv, Hdb, #HC, Hk, Hfile, Hmap, Hcl⟩
   obtain ⟨hKB, hKN, hTv⟩ := HK
+  ihave %hvle : ⌜v.txid ≤ Tb⌝ $$ []
+  · iunfold boltTxLe at Hle
+    iapply boltTxLeDef_agree _ tx Tb rg v
+    iframe Hle Hreg Hvo
   ihave #Hcore' : isBoltCoreP K.B K.N K.db K.p K.sp K.t0 $$ []
   · unfold BC.core; iexact Hcore
   unfold isBoltCoreP
@@ -442,18 +446,19 @@ theorem Tx.WriteTo.wp_proof (wp_Pgid : internal.common.Meta.Pgid.spec (GF := GF)
         fun j x hx => hHd j x hx
       obtain ⟨hpgb, hys, hfl⟩ := wt_bridge C fx ys hCtree hfxC hyl hy
       ihave %htx := preceipt_lt _ $$ Hrc
-      have htx2 : C.txid < 2 ^ 62 := by have := Ht0.1.2; omega
+      have htx2 : C.txid < 2 ^ 63 := by have := Ht0.1.2; omega
       rw [hmvC, hD]
       obtain ⟨-, -, himg, hm, -, -, htxw, -⟩ :=
         writeTo_image C (wtG ys) ys hCok hCtree hCtx1 hyl hpgb hys hfl
-      isplitr
-      · ipureintro
-        refine ⟨rfl, ?_⟩
-        unfold boltImage
+      have hvtx : v.txid = C.txid := by rw [hvC]; rfl
+      ipureintro
+      refine ⟨rfl, ?_, ?_⟩
+      · unfold boltImage
         exact writeTo_fileOK C (wtG ys) ys hCok hCtree hCtx1 htx2 (by omega) hyl hpgb hys hfl
-      unfold boltImageRcpt
-      iapply fileRcpt_intro _ (wtSt C) himg hm
-      rw [htxw]; iexact Hrc
+      · unfold boltImageLe
+        intro C' h' hm'
+        have := fileImage_txid_le _ (wtSt C) C' himg hm h' hm'
+        omega
 
 end proof
 

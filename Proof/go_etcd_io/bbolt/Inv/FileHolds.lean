@@ -57,7 +57,7 @@ theorem fileHolds_decode (i : Ino) (D : Data) :
         fileRcpt (xs.map Prod.fst) ∗
         (⌜m.size = 0 ∧ D = ∅⌝ ∨
          ∃ C, ⌜fileImage (xs.map Prod.fst) C ∧ C.metaOk ∧ treeOK C ∧
-           flFileOK (xs.map Prod.fst) C ∧ C.hwm * 4096 ≤ m.size ∧ 1 ≤ C.txid ∧ C.txid < 2 ^ 62 ∧
+           flFileOK (xs.map Prod.fst) C ∧ C.hwm * 4096 ≤ m.size ∧ 1 ≤ C.txid ∧ C.txid < 2 ^ 63 ∧
            treeData C = D⌝)) := by
   unfold fileHoldsDef
   iintro ⟨%m, %xs, Hm, Hb, %h, #Hr⟩

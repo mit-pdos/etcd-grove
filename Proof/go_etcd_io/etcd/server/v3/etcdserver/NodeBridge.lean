@@ -222,6 +222,36 @@ theorem applyErrIs_of_propErr (cd : context.ContextDesc (IProp GF)) (err : GoInt
   · iapply applyErrIs_of_nodeErr cd err $$ Hpkg Hn
   · iapply applyErrIs_of_stepErr err $$ Hpkg Hs
 
+/-- **The error of a proposal, identified** (#84 (ii) S1, 2026-12-05): `propErr`'s cases, as
+`raftPropErrIs` names them (`nodeReadErrIs_of_nodeErr`'s, and `ErrProposalDropped`). -/
+theorem raftPropErrIs_of_propErr (cd : context.ContextDesc (IProp GF)) (err : GoInterface) :
+    ⊢ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver -∗
+      propErr cd err -∗ raftPropErrIs err := by
+  iintro #Hpkg #Herr
+  ihave #Pctx : isPkgInit (PROP := IProp GF) pkg_id.context $$ []
+  · iPkgInit
+  iunfold raftPropErrIs
+  iunfold propErr at Herr
+  icases Herr with (#Hn | #Hs)
+  · iunfold nodeErr at Hn
+    icases Hn with (%Hnil | #Hstop | #Hcerr)
+    · ileft; ipureintro; exact Hnil
+    · iunfold errStopped at Hstop
+      icases Hstop with ⟨#He, -⟩
+      iright; ileft; iexact He
+    · iunfold ctxErr at Hcerr
+      icases Hcerr with ⟨-, -, -, #Hval⟩
+      iunfold ctxErrVal at Hval
+      icases Hval with ⟨-, (#Hc | #Hd)⟩
+      · iright; iright; iright; iapply context.isCtxErr_of_Canceled $$ Pctx Hc
+      · iright; iright; iright; iapply context.isCtxErr_of_DeadlineExceeded $$ Pctx Hd
+  · iunfold stepErr at Hs
+    icases Hs with (%Hnil | #Hpd)
+    · ileft; ipureintro; exact Hnil
+    · iunfold errProposalDropped at Hpd
+      icases Hpd with ⟨#He, -⟩
+      iright; iright; ileft; iexact He
+
 /-! ## The entries -/
 
 /-- The server's `entriesAt` as raft's list of read-only entries (the converse of
@@ -357,7 +387,9 @@ theorem raftPropose_of_isNode (E : RNEnv GF) (γ : RNNames GF)
     iexists γQ, γt
     iframe Hel HQ HQinv
   · ihave #Herr' := propErrS_propErr _ _ _ cd err $$ Herr
-    iapply applyErrIs_of_propErr cd err $$ Hpkg Herr'
+    isplitr
+    · iapply applyErrIs_of_propErr cd err $$ Hpkg Herr'
+    iapply raftPropErrIs_of_propErr cd err $$ Hpkg Herr'
 
 /-- **The node meets `raftApplyCC`** (D43 M3; 2026-10-27: over the node API; 2026-10-30, the
 repair: `node.ApplyConfChange.spec`, the decision the cluster's rule's by `confPolicy_decide`

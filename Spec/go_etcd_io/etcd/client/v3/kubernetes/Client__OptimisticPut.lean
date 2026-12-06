@@ -39,14 +39,16 @@ variable [package_sem : go_etcd_io.etcd.client.v3.kubernetes.Assumptions]
 /-- See the file header. -/
 abbrev Client.OptimisticPut.spec : Prop :=
   ∀ [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
-    (kc : go_etcd_io.etcd.client.v3.kubernetes.Client) (ms : List (client.SrvAt GF))
+    (kc : go_etcd_io.etcd.client.v3.kubernetes.Client) (ms : List (client.SrvAt GF)) (wl : Option KVWl)
     (V : client.WEnv GF) (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF))
     (key : GoString) (vsl : GoSlice) (val : GoString) (rev : w64)
     (opts : go_etcd_io.etcd.client.v3.kubernetes.PutOptions) (Q : KVState → IProp GF),
+  -- (FIT (A) step 2, #81, S-6) the members registered at the workload `wl`, the write within it
+  KVOp.inWO wl (.txn (optPutTxn key val rev opts.GetOnFailure')) →
   opts.LeaseID' = W64 0 → key.length ≤ opKeyMax → val.length ≤ opValMax →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3.kubernetes ∗ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ (isNewClient kc.Client' (ms.map client.SrvAt.addr) V ∗
       client.clientWriteOnce kc.Client' (ms.map client.SrvAt.addr) ∗
-      ([∗list] x ∈ ms, client.kvRegsAt x) ∗ ctxOk ci cd ∗ ctxErrClient ci cd ∗ vsl ↦*□ val ∗
+      ([∗list] x ∈ ms, client.kvRegsAtW wl x) ∗ ctxOk ci cd ∗ ctxErrClient ci cd ∗ vsl ↦*□ val ∗
       ([∧list] x ∈ ms, kvOpAu1 x.γr.kv (.txn (optPutTxn key val rev opts.GetOnFailure')) Q)) }}
     (App (App (App (App (App (Val (kc @!! go_etcd_io.etcd.client.v3.kubernetes.Client.ty @!!
       go!"OptimisticPut")) (Val #(GoInterface.ok ci))) (Val #key)) (Val #vsl)) (Val #rev))

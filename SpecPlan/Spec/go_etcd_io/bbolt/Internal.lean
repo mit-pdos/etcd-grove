@@ -288,8 +288,8 @@ it, while `Open` still owns the database). What those realizations keep, so that
 * **readers** (`readersOk`, `R.length < 2 ^ 62`): `R` is the txids of the registered read
   transactions, each a committed meta's txid: at least 1 (`fileHolds`: `init` writes txid 1 on its
   second meta, and the txid only grows) and at most the current txid, below `2 ^ 63` (the file's
-  bound plus at most `2 ^ 62` commits, one receipt each, `Open`'s `ReceiptBoundLe`); one per
-  `threadTok` (`2 ^ 29`).
+  bound plus the commit counter below `Open`'s receipt bound `2 ^ 63`); one per
+  `levelTok γ.lvl` (`2 ^ 30 - 1`).
 * **counts** (`F.count < flMaxIds`): every free or pending id is below the high-water mark,
   at most `2 ^ 36`.
 * **frees** (`canFree`, then `canRollback`): a page freed by the writer `txid` is a page of the

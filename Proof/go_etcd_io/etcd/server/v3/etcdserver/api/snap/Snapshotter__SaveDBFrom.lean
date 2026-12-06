@@ -34,7 +34,25 @@ Go's `Sync`, the one holding the bytes, not its alternative `wp_osFsyncB`, which
 `OsMeta`. A kept file (`ErrExist`) is one an earlier save made so, or one a crash left (`initMeta`: no cut, the crash
 sizes the size). (coordinator-E #50 7439731848) The pending arm is settled too (`backend.fileAtPend` over
 `fileHoldsMDurS`): the link's step puts the file there settled (true by the same reasons, before the link), and the
-kept-file path's step from the pending arm to the saved one keeps the settled facts the pending file already has. It claims no `0 < length`: an empty stream of `∅` (`boltImage [] ∅`) saves an empty file. -/
+kept-file path's step from the pending arm to the saved one keeps the settled facts the pending file already has. It claims no `0 < length`: an empty stream of `∅` (`boltImage [] ∅`) saves an empty file.
+
+(#88, 2026-12-06, coordinator-E 7453319411) **The saved file's receipt.** The file the ghost step puts in the
+directory carries the receipt of its image's txid (`fileHoldsMDurS`'s `boltImageRcpt`). **Why true of Go:** the
+saved bytes are the stream's rest `t`, read to its end through `Read` (a reader with a `WriteTo` method is not
+covered, F1 below), with `Φ (r0 ++ t)`, so (the premise) `boltImage t D` and
+`boltImageLe t T`; with the caller's `⧖ T` that is `boltImageRcpt t` (`bbolt.boltImageRcpt_of_le`, proved): the
+axiom passes on a receipt the caller has, it mints none. A kept file's receipt is the invariant's already (in its pending arm too: a
+file a crash left pending carries the receipt of the save that linked it). Until
+then the premise asked only `boltImage t D` and the axiom minted the receipt for any stream, false
+(`notes/axiom-review/savedbfrom-rcpt.md`, `examples/axiomcx/savedbrcpt`).
+
+**Known false, fix pending (F1, 2026-12-06; `notes/axiom-review/savedbfrom-tform.md`,
+`examples/axiomcx/savedbwriteto`; coordinator-E #88 7454061123).** `io.Copy` (`db.go:47`) calls the
+source's `WriteTo` when it has one (go1.27.3 `io/io.go:410`), in place of `Read`, and
+`http.streamReaderOk` specifies only `Read`: a reader whose `WriteTo` panics, returns a negative count, or
+writes bytes other than the stream's refutes the triple (the last brings back the minted receipt). etcd's
+caller is not hit (the server's request bodies have no `WriteTo`). The fix, a `WriteTo`-free premise as
+`http.streamHas` has, is on branch `i88-savedb-f1`. -/
 axiom snap.Snapshotter.SaveDBFrom.wp_proof : snap.Snapshotter.SaveDBFrom.spec (GF := GF) (hG := hG)
 
 end proof

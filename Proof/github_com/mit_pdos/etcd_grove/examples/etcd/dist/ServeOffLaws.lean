@@ -16,8 +16,8 @@ be proved:
   `etcd_watch_served_chain`). Stated as a law over `kvNR.law` so that what it uses of the KV handlers is only
   that interface.
 * `Serve_dist.unaryNR.law` (#84 part 2, B, 2026-12-05; ledger): etcd's own unary interceptor at the member
-  (`v3rpc.isUnaryIc iu s`) refuses nothing on its own (`srvInterceptorNR`, the (ii) lead's S9 statement, copied in
-  `SrvInterceptorNRTmp.lean` until (ii) lands). A hypothesis of `servesOff.law` and `wp_proofOff`, discharged by
+  (`v3rpc.isUnaryIc iu s`) refuses nothing on its own (`srvInterceptorNR`, `InvGrpcBase.lean`: the (ii) lead's S9,
+  #84 7442885421). A hypothesis of `servesOff.law` and `wp_proofOff`, discharged by
   `newUnaryInterceptor.spec`'s post once S9 lands (#84 7442943734; `notes/p2-serve.md` §8).
 
 `kvNR.law` also takes the member's TLS fallback off (`srvCfgFieldAddr s "ClientCertAuthEnabled" ↦□ false`), which
@@ -27,7 +27,7 @@ module
 
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.ServeDist
 public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.ServeAt
-public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.SrvInterceptorNRTmp
+public import Proof.google_golang_org.grpc.InvGrpcBase
 
 @[expose] public section
 
@@ -50,14 +50,14 @@ variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 /-- **The KV entries' no-refusal interface** (see the file header): `etcd_kvRunOksV`'s statement, each
 `grpcRunOkMd` a `grpcRunNRMd`. -/
 abbrev Serve_dist.kvNR.law : Prop :=
-  ∀ (p q s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (cid mid n : w64) (il im iu : GoFunc)
-    (γk : KVNames), E.authOn = false → ρ.rd = γr → kvSame γr.kv γk →
+  ∀ (p q s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (wl : Option KVWl) (cid mid n : w64)
+    (il im iu : GoFunc) (γk : KVNames), E.authOn = false → ρ.rd = γr → kvSame γr.kv γk →
     receiptBound GF ≤ 2 ^ 62 → srvLevels (GF := GF) →
     (isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         ⌜E.authMode ≠ .any⌝ ∗ isServerReqM E.authOn s E ρ ∗ isServerReadM E.authOn s E γr ∗
         srvAuthLb s E ∗
-        v3rpc.kvServerAt p s (v3rpc.srvKVAnsM E.authOn s E ρ γr (W64 0) [] .none 0 none) cid mid n ∗
+        v3rpc.kvServerAt p s (v3rpc.srvKVAnsM E.authOn s E ρ γr wl (W64 0) [] .none 0 none) cid mid n ∗
         □ (|==> idCred ρ.ids 1) ∗
         v3rpc.quotaKVServerAt q
           ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.kvServer.ty, #p⟩ s ∗
@@ -66,11 +66,12 @@ abbrev Serve_dist.kvNR.law : Prop :=
         srvInterceptorOk iu (levelTok 0) v3rpc.learnerReqOk ∗
         srvCfgFieldAddr s go!"ClientCertAuthEnabled" ↦□ false ∗
         srvInterceptorNR iu (levelTok 0) v3rpc.learnerReqOk ∗
-        srvRevokeBuilt s E ∗ srvRunPool s E γr ⊢
+        srvRevokeBuilt s E ∗ srvRunPool s E γr ∗
+        kvWlIsM E.authOn ρ.kv wl ⊢
       □ (grpcRunNRMd (Req := pbPutRequest) (Rep := pbPutResponse) (@! etcdserverpb._KV_Put_Handler)
           (interface.mkOk (go.GoType.PointerType
             go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty) #q) [il, im, iu]
-          (client.etcdPutSpecV (GF := GF) γk) ∗
+          (client.etcdPutSpecVW (GF := GF) γk wl) ∗
         grpcRunNRMd (Req := pbRangeRequest) (Rep := pbRangeResponse) (@! etcdserverpb._KV_Range_Handler)
           (interface.mkOk (go.GoType.PointerType
             go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty) #q) [il, im, iu]
@@ -83,7 +84,7 @@ abbrev Serve_dist.kvNR.law : Prop :=
         grpcRunNRMd (Req := pbTxnRequest) (Rep := pbTxnResponse) (@! etcdserverpb._KV_Txn_Handler)
           (interface.mkOk (go.GoType.PointerType
             go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty) #q) [il, im, iu]
-          (client.etcdTxnSpecV (GF := GF) γk) ∗
+          (client.etcdTxnSpecVW (GF := GF) γk wl) ∗
         grpcRunNRMd (Req := pbCompactionRequest) (Rep := pbCompactionResponse)
           (@! etcdserverpb._KV_Compact_Handler)
           (interface.mkOk (go.GoType.PointerType
@@ -109,22 +110,22 @@ abbrev Serve_dist.servesOff.law : Prop :=
   v3rpc.ServerMethodSets →
   ∀ [ThreadBoundLe GF (2 ^ 28)] [ReceiptBoundLe GF (2 ^ 48)] [π : NetProtoGS]
     (s : Loc) (a : GoString) (ρ : ReqNames) (E : apply.AEnv GF)
-    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (mid : w64) (Γ : DistView) (γn : NetNames GF)
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (mid : w64) (Γ : DistView) (wl : Option KVWl) (γn : NetNames GF)
     (gs : Loc) (lis : GoInterface) (cid mid' : w64) (R : v3rpc.WSrv GF),
   Γ.auth = false → leasePeersOk → E.authOn = false → mvcc.api.mvccLeases E.γ = Γ.ls mid →
   kvCongr ρ.rd.kv Γ.kv → srvLevels (GF := GF) → grpcRepliesFit →
   (isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-      etcdAddrAt (Gg := hG.goose_globalGS) a Γ mid ∗
+      etcdAddrAtW (Gg := hG.goose_globalGS) a Γ wl mid ∗ kvWlIs ρ.kv wl ∗
       isServerReqM E.authOn s E ρ ∗ isServerReadM E.authOn s E ρ.rd ∗ srvAuthLb s E ∗
       srvRunPool s E ρ.rd ∗ srvRevokeBuilt s E ∗ srvServeFacts s E cfg ∗ etcdstart.srvLeaseRd s E Γ.kv.lm ∗
       srvCfgFieldAddr s go!"ClientCertAuthEnabled" ↦□ false ∗
       ([∗list] _x ∈ List.replicate etcdstart.memberReadN (), srvReadReader s ρ.rd) ∗
       etcdstart.srvPeerCtl γn s mid ∗
-      etcdstart.grpcUpMAt E.authOn s E ρ ρ.rd gs lis a cid mid' R ={⊤}=∗
+      etcdstart.grpcUpMAt E.authOn s E ρ ρ.rd wl gs lis a cid mid' R ={⊤}=∗
     ∃ (c : GrpcSrvCfg GF) (svcs : List GoString),
       grpcSrvNew gs c.ics c.sics svcs c.regs c.sregs ∗ netListenerOpen lis a ∗ ⌜grpcSrvNodup c⌝ ∗
-      grpcServes (etcdSvc (GF := GF) Γ mid) c.ics c.sics c.regs c.sregs)
+      grpcServes (etcdSvcW (GF := GF) Γ wl mid) c.ics c.sics c.regs c.sregs)
 
 end laws
 

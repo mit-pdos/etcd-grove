@@ -122,9 +122,9 @@ theorem Main.wp_proof [HasExt reflectExt]
   (try wp_auto)
   -- the ghost state `NewServer` takes, in compaction mode at retention `0`
   have hblen0 : boot.length = 1 := by rw [Hbf.boot.1]; rfl
-  imod (etcdstart.alloc1_false hne id ctxs boot Hbf (etcdstart.dir1 peerAddr id)
+  imod (etcdstart.alloc1_falseW hne id ctxs boot Hbf (etcdstart.dir1 peerAddr id)
       (dirOne_member id _) (by omega) (by omega) (cmp := true) (cret := 0)) $$ Hmarsh
-    with ⟨%γ, %ρ, %E₀, %Φs, %γn, %Hal, Hmb, #Hnet, Hetcd⟩
+    with ⟨%γ, %ρ, %E₀, %Φs, %γn, #Hpin, %Hal, Hmb, #Hnet, Hetcd⟩
   obtain ⟨hvs, hrule, hboot, hγn1, hγn2, hlog, hkc, hkr⟩ := Hal
   have hblen : (LogEntry.toEntries boot 0).length ≤ 2 ^ 60 := by
     simp [LogEntry.toEntries, hblen0]
@@ -151,6 +151,7 @@ theorem Main.wp_proof [HasExt reflectExt]
   icases etcdstart.memberUp_served _ _ _ _ _ _ _ $$ Hup with ⟨%E, %cfg, %γw, %HEc, #Hreq, #Hrd,
     #Hsf, Hgo, Hlg3, Hbemu, #Hwb, Hstk, -, -⟩
   obtain ⟨HEa, HEo, HElg, HEtr, HEw⟩ := HEc
+  ihave #HpinM := kvWlIsM_none E.authOn ρ.kv $$ Hpin
   -- the example's invariant, at the member's start state (no key)
   have hboot0 : kvModelSt ρ.rd.kv (bootEntries (LogEntry.toEntries boot 0)) = kvStateOf [[], []] := by
     rw [kvModelSt_boot _ (fun _ _ => True) _ (LogEntry.toEntries boot 0)
@@ -167,7 +168,7 @@ theorem Main.wp_proof [HasExt reflectExt]
   · iframe #
   ihave #HzlgC : zapLoggerOk cfg.Logger' $$ []
   · rw [HElg]; iexact Hlgz
-  wp_apply (wp_Serve srv clientAddr E { ρ with wait := γw } ρ.rd cfg
+  wp_apply (wp_Serve srv clientAddr E { ρ with wait := γw } ρ.rd none cfg
       (fun cid mid R => iprop(⌜R.E = E ∧ noRefusalAt clientAddr⌝ ∗ srvGoRes srv ∗
         client.kvRegsAt (⟨clientAddr, E, ρ.rd, cid, mid⟩ : client.SrvAt GF) ∗
         watchAddrFacts (EtcdGrove.client.srvWEnv R (etcdstart.srvWOf R.E ρ.rd false) ρ.rd clientAddr [] null null go!"k" null ρ.rd.kv))))

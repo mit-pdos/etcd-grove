@@ -275,7 +275,7 @@ def txnErrOk (E : apply.AEnv GF) (ρ : ReqNames) (F : mvcc.Log) (t : TxnModel) (
   iprop(∃ tw : txn.TxnModelW, ⌜tw.toModel = t⌝ ∗
     ((∃ (hm : apply.HeaderModel) (rq' : apply.IRRModel),
       ⌜rq' = apply.withHeader (irrTxn tw) hm⌝ ∗ appliedErr E rq' F err) ∨
-    srvMaybeDeposited ρ (irrTxn tw)))
+    (propFailIs err ∗ srvMaybeDeposited ρ (irrTxn tw))))
 
 /-- The future revision at the log `log` (`txn.rangeResult`'s first case): the request's revision
 above the log's last. -/

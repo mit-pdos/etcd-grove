@@ -229,7 +229,7 @@ backend's opens in any mode**: `specRestartAt`'s with
 * posts: the kept backend at the tag `md0.tagOf` with `openOutM … Qc0 md0` as its path row (`bootBackendRowsRX`) and
   `Kp` back; the recovered one at `∃ is`, the tag `(bmJ … is).tagOf` and `openOutM … (QcJ σ.base.index') (bmJ … is)`.
 `specRestartAt` is its plain instance (`Fx := fileHolds`, `md0`, `bmJ` plain, `Qc0 = Qs = Kp = True`, `c2 = 1`,
-`s2 = none`). Not yet proved: `notes/etcd-crash-b4r-r4.md` START HERE. -/
+`s2 = none`). Proved: `bootstrapBackend.wp_proofRestartAtM`, linked through `wp_proofRestartAt` (R6). -/
 abbrev bootstrapBackend.specRestartAtM (nt : Bool)
     (Fw : WalA GF → w64 → w64 → StorContents → WalHist → IProp GF) (Ph : GoString → IProp GF)
     (Tk : w64 → IProp GF) : Prop :=

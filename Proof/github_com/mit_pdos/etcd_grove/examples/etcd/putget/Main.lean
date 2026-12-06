@@ -101,7 +101,7 @@ theorem Main.wp_proof [HasExt reflectExt]
       go!"127.0.0.1:23790" lg id ctxs boot Hbf (by decide) (by decide) (by decide) (by decide) (by decide) Htb Hrb48 HrbN HwbN
       Hbuq Hdbo) $$ [Htok Hstart] as %srv %err Hr
   · iframe; iframe #
-  icases Hr with (⟨%Herr, -⟩ | ⟨%Herr, %ρ, %E₀, %γn, Hup, Hetcd⟩)
+  icases Hr with (⟨%Herr, -⟩ | ⟨%Herr, %ρ, %E₀, %γn, #Hpin, Hup, Hetcd⟩)
   · cases err with
     | nil => exact absurd rfl Herr
     | ok ei => ?_
@@ -112,6 +112,7 @@ theorem Main.wp_proof [HasExt reflectExt]
   icases etcdstart.memberUp_served _ _ _ _ _ _ _ $$ Hup with ⟨%E, %cfg, %γw, %HEc, #Hreq, #Hrd,
     #Hsf, Hgo, Hlg3, Hbemu, #Hwb, Hstk, -, -⟩
   obtain ⟨HEa, HEo, HElg, HEtr, HEw⟩ := HEc
+  ihave #HpinM := kvWlIsM_none E.authOn ρ.kv $$ Hpin
   -- `Serve(s, clientAddr)`, with etcd's KV calls registered at the address
   haveI := Hms
   ihave ⟨%HsvOff, #HreqM, #HrdM, #Hlb⟩ := etcdstart.serveViews_off srv E { ρ with wait := γw } ρ.rd
@@ -119,7 +120,7 @@ theorem Main.wp_proof [HasExt reflectExt]
   · iframe #
   ihave #HzlgC : zapLoggerOk cfg.Logger' $$ []
   · rw [HElg]; iexact Hlgz
-  wp_apply (wp_Serve srv go!"127.0.0.1:23790" E { ρ with wait := γw } ρ.rd cfg
+  wp_apply (wp_Serve srv go!"127.0.0.1:23790" E { ρ with wait := γw } ρ.rd none cfg
       (fun cid mid _ => iprop(etcdstart.etcdKVAt go!"127.0.0.1:23790" E { ρ with wait := γw } ρ.rd cid mid ∗
         srvGoRes srv)))
     $$ [Haddr Hlg3 Hbemu Hgo Hstk] as %serr Hs
@@ -129,7 +130,7 @@ theorem Main.wp_proof [HasExt reflectExt]
     iintro %gs %lis %cid %mid %R Hg
     rw [HsvOff.1]
     ihave Hg := etcdstart.grpcUpM_false _ _ _ _ _ _ _ _ _ _ $$ Hg
-    iapply (etcdstart.kv_served_go srv E { ρ with wait := γw } ρ.rd gs lis go!"127.0.0.1:23790" cid mid
+    iapply (etcdstart.kv_served_go0 srv E { ρ with wait := γw } ρ.rd gs lis go!"127.0.0.1:23790" cid mid
       R Hrb48 Hrf rfl HLv)
     iframe; iframe #
   icases Hs with (%Hserr | ⟨%Hserr, %cid, %mid, %R, #Hkv, Hgo⟩)

@@ -6,7 +6,7 @@
 batch commit: holding only the write transaction), and the backend's metrics. Snippets:
 `ReqBackendRead`, `ReqBackendBatch`.
 
-**Proof sketch.** `statlock.RLock` on a reader slot: the caller's `threadTok`, or the slot pair a
+**Proof sketch.** `statlock.RLock` on a reader slot: the caller's `levelTok γ.lvl`, or the slot pair a
 read transaction's token bought (`statSlot`, the old D2), or, for a write transaction, the spare
 `statlock` slot `isBolt` keeps for the writer (it holds `rwlock`: no other writer can use it);
 copy the struct; release.

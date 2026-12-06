@@ -34,8 +34,8 @@ variable [sem : go.Semantics]
 /-- **Crash mode is on** (see the file header). -/
 theorem crashMode_of (db : Loc) (γ : BoltName) :
     boltSyncs (GF := GF) γ ∗ ⌜FsNoErr⌝ ∗ isBolt db γ ⊢
-      ∃ (p : BFile) (sp : Loc) (t0 : Nat), isBoltP (bnsOf γ.gs) γ.ns db p sp t0 ∗
-        ⌜∃ c, p.cs = some c ∧ c.N = crashN γ.ns ∧ c.gc = (bnsOf γ.gs).bq⌝ := by
+      ∃ (p : BFile) (sp : Loc) (t0 : Nat), isBoltP (bnsOf γ.gs γ.lvl) γ.ns db p sp t0 ∗
+        ⌜∃ c, p.cs = some c ∧ c.N = crashN γ.ns ∧ c.gc = (bnsOf γ.gs γ.lvl).bq⌝ := by
   unfold boltSyncs isBolt isBoltDef
   iintro ⟨⟨%db', Hdl', Hns, Hngs⟩, %hfs, %p, %sp, %t0, Hb⟩
   iunfold isBoltP at Hb
@@ -43,7 +43,7 @@ theorem crashMode_of (db : Loc) (γ : BoltName) :
   iexists p, sp, t0
   isplitr [Hdl' Hns Hngs]
   · unfold isBoltP; iframe #
-  ihave Hdl : dblAt (GF := GF) (bnsOf γ.gs) db $$ []
+  ihave Hdl : dblAt (GF := GF) (bnsOf γ.gs γ.lvl) db $$ []
   · unfold isBoltCoreP; icases Hc with ⟨$, -⟩
   unfold dblAt
   icombine Hdl Hdl' gives %hdb

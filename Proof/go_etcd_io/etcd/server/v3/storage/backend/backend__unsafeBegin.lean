@@ -41,7 +41,7 @@ private theorem bbolt.kvGlue_DB__Begin_kv (h : ∀ [ExtSemantics Fs.fsExt] [Fs.F
   {{ (tx : Loc) (err : GoInterface), RET (PairV #tx #err); ownDB db γ D ∗ isDB db γ ∗
       ((⌜err ≠ GoInterface.nil⌝ ∗ (if w then wrTok γ else threadTok)) ∨
        (⌜err = GoInterface.nil⌝ ∗ backend.txDB tx γ db ∗
-        (if w then ownWTx tx γ D D else txLive tx γ 1 (bbolt.TxView.ro D)))) }} := by
+        (if w then ownWTx tx γ D D else txLive tx γ 1 (bbolt.TxView.ro D) ∗ rdRest γ))) }} := by
   intro db γ D w
   rcases hfs : theFs GF with _ | ⟨Sx, okx, hasx, nex⟩
   · simp only [backend.ownDB, onFs_none hfs]
@@ -51,7 +51,9 @@ private theorem bbolt.kvGlue_DB__Begin_kv (h : ∀ [ExtSemantics Fs.fsExt] [Fs.F
       backend.txDB, onFs_some hfs]
     cases w <;> simp only [Bool.false_eq_true, ↓reduceIte] <;>
       iintro %Φ ⟨-, ⟨#Hdb, Hs, Hrest⟩, Htok⟩ HΦ
-    · ihave Hau := backend.boltState_read_au_q γ (1 : Qp).half D $$ Hs
+    · icases dbRestF_lvl γ $$ Hrest with ⟨Hrest, %hl0⟩
+      icases rdRest_split γ hl0 $$ Htok with ⟨Htok, Hrr⟩
+      ihave Hau := backend.boltState_read_au_q γ (1 : Qp).half D $$ Hs
       ihave Hau := bbolt.readAU_of_unversioned γ _ $$ Hau
       have h' := h false db γ false (fun p => iprop(bbolt.boltState γ (1 : Qp).half D ∗ ⌜p.1 = D⌝))
       simp only [bbolt.ncAUd, Bool.false_eq_true, ↓reduceIte] at h'
@@ -62,8 +64,9 @@ private theorem bbolt.kvGlue_DB__Begin_kv (h : ∀ [ExtSemantics Fs.fsExt] [Fs.F
         imodintro
         iapply HΦ; iframe Hs Hdb Hrest
         iright; isplitr; · ipureintro; exact He
-        iframe Htd Htx
+        iframe Htd Htx Hrr
       · imod (backend.boltStateV_au_back_q γ (1 : Qp).half D) $$ Hau with Hs
+        ihave Htok := rdRest_join γ $$ [$Htok $Hrr]
         imodintro
         iapply HΦ; iframe Hs Hdb Hrest
         ileft; iframe Htok; ipureintro; exact He.1

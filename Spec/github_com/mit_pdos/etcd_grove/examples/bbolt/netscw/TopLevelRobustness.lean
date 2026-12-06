@@ -30,7 +30,7 @@ The machines (`bbolt_netscw.crashing d σs`, `bbolt_netscw.stable d σc`; `TopLe
   durability of every earlier round's acknowledged commits, through the audit chain.
 
 So in every execution of fewer than `netscwStepBound` (`2 ^ 63`) steps along which each machine keeps
-fewer than `netscwThreads` (`2 ^ 30`) live threads and every step satisfies the environment assumptions below, no thread of either machine is
+fewer than `netscwThreads` (`2 ^ 30 - 1`) live threads and every step satisfies the environment assumptions below, no thread of either machine is
 stuck and none has an unrecovered panic (`RobustWithAssumption`, `Robustness/Statement.lean`, judged
 against the extensions' own semantics): every round's history is strictly
 serializable, every acknowledged commit survives the server's crashes (power losses included), and
@@ -39,9 +39,10 @@ the net extension allows.
 Safety only: a round whose client never gets an answer keeps the checker waiting, which the theorem allows.
 
 **The bounds** (`TopLevelDefs.lean`): steps below `2 ^ 63`, where the checker's `int64` history clock
-would wrap; threads below `Robustness.rwmutexMaxReaders` (`2 ^ 30`), the readers bbolt's `mmaplock` (a
-`sync.RWMutex`, held by every read transaction) admits, a limit of the code since both programs fork
-without end.
+would wrap; threads below `Robustness.rwmutexMaxReaders - 1` (`2 ^ 30 - 1`): bbolt's `mmaplock` (a
+`sync.RWMutex`, held by every read transaction) admits `2 ^ 30 - 1` readers, a limit of the code since
+both programs fork without end, and one fewer for bbolt's writer's own read lock of `mmaplock`
+(`freepages`), which Perennial's `RWMutex` model counts.
 
 **The start condition** (the one line before the conclusion): on the server's machine, `d.dir` is a root
 of its file system with nothing in it. `Robust` itself requires every machine to be a fresh Go process
