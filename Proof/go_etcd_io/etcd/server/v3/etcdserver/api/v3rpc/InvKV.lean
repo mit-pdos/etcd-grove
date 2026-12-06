@@ -402,6 +402,48 @@ instance grpcErrOut_persistent (P : GoString → Prop) (err e : GoInterface) (L 
     Persistent (grpcErrOut (GF := GF) P err e L) := by
   unfold grpcErrOut; infer_instance
 
+/-- **`err` is none of the three auth errors whose gRPC errors are refusals** (persistent; #84 (ii)
+step 2a, 2026-12-05; `authRefusalKeys`): what `togRPCError`'s map arm needs to give no refusal. -/
+def notAuthKey (err : GoInterface) : IProp GF :=
+  iprop(□ ∀ (X : GoString) (k : GoInterface),
+    ⌜X ∈ go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.authRefusalKeys⌝ → globalAddr X ↦□ k -∗
+      ⌜k ≠ err⌝)
+
+instance notAuthKey_persistent (err : GoInterface) : Persistent (notAuthKey (GF := GF) err) := by
+  unfold notAuthKey; infer_instance
+
+open Iris.ProofMode in
+/-- **What `togRPCError` made of an error that is no auth key has no refusal's description** (#84
+(ii) step 2a, 2026-12-05), when a passed-through `err` has none (`ctxPassed`: a context error) and the
+fallback's message avoids them (`P`): by `grpcErrOut`'s arm, `err` itself; the map's value, which has a
+refusal's description only at an auth key (`grpcErrMapOk_refusal`); or the fallback's. -/
+theorem grpcErrOut_notDescIn (P : GoString → Prop) (err e : GoInterface) {L : Prop}
+    (hP : ∀ m, P m → m ∉ go_etcd_io.etcd.cache.v3.refusalDescs) (hne : e ≠ GoInterface.nil) :
+    grpcErrOut (GF := GF) P err e L ⊢ notAuthKey err -∗
+      □ (ctxPassed err -∗ ∃ m : GoString, go_etcd_io.etcd.cache.v3.descIs err m ∗
+        ⌜m ∉ go_etcd_io.etcd.cache.v3.refusalDescs⌝) -∗
+      go_etcd_io.etcd.cache.v3.notDescIn go_etcd_io.etcd.cache.v3.refusalDescs e := by
+  iintro #G #Hna #Hct
+  iunfold grpcErrOut at G
+  icases G with ⟨%mp, %M, %kf, %kc, %ka, -, -, -, -, #HM, -, -, #Hbr⟩
+  iunfold go_etcd_io.etcd.cache.v3.notDescIn
+  isplitr
+  · ipureintro; exact hne
+  icases Hbr with (⟨%Hee, #Hcp, -⟩ | %Hmap | ⟨-, %mfb, #Dfb, %Hfb⟩)
+  · subst Hee
+    iapply Hct $$ Hcp
+  · ihave ⟨%mv, #Dv, Hr⟩ := go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.grpcErrMapOk_refusal $$ HM %Hmap
+    iexists mv
+    iframe Dv
+    icases Hr with (%Hr | ⟨%X, %HX, #Hk⟩)
+    · ipureintro; exact Hr
+    · iunfold notAuthKey at Hna
+      ihave %Hne := Hna $$ %X %err %HX Hk
+      exact absurd rfl Hne
+  · iexists mfb
+    iframe Dfb
+    ipureintro; exact hP _ Hfb
+
 /-- **A check's result** `err` for the outcome `c` of its pure check: `nil`, or the error the
 `rpctypes` variable of `c` holds. -/
 def checkRes : Option CheckErr → GoInterface → IProp GF

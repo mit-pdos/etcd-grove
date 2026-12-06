@@ -107,20 +107,20 @@ theorem startCluster.wp_proof [HasExt reflectExt]
   ihave #Ppb : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb $$ []
   · iPkgInit
   -- the ghost state of the cluster and its members (`allocN`)
-  imod (allocN hne ids ps Hbf.perm id0 hid0 ctxs boot Hbf.toBootCore (etcd_putgetN.dirN (members k) ids)
+  imod (allocNW hne ids ps Hbf.perm id0 hid0 ctxs boot Hbf.toBootCore (etcd_putgetN.dirN (members k) ids)
       (startOf (members k)) Hdok.1
       (fun i h hm => by rw [startOf_peers]; exact etcd_putgetN.dirN_host _ ids i h hm)
       (by omega) (by omega) .none lease.runCfg_none (fun h => nomatch h))
       $$ Hmarsh Hss
-    with ⟨%γ, %γk, %Φs, %γn, %gs, %Hal, #Hnet, Hbs, Hfrs, Hetcd⟩
+    with ⟨%γ, %γk, %Φs, %γn, %gs, #Hpin, %Hal, #Hnet, Hbs, Hfrs, Hetcd⟩
   isimp only [ne_eq, not_true_eq_false, decide_false, Bool.false_eq_true, ↓reduceIte] at Hetcd
-  obtain ⟨hvs, hrule, hboot, hγn1, hγn2, hgids, hgok, hc0, hch, hlog, -, -⟩ := Hal
+  obtain ⟨hvs, hrule, hboot, hγn1, hγn2, hgids, hgok, hc0, hch, hlog, -⟩ := Hal
   have hglen : (members k).length = gs.length := by
     rw [Hmlen, ← hgids, List.length_map]
   -- every member's client address's listen right, out of its fresh bundle (to `Serve`)
   icases freshRes_split (members k) γn $$ Hfrs with ⟨Hcfree, Hfrs⟩
   -- each member's raft read names its boot names' (for `memberOf`)
-  ihave ⟨%Hraft, Hbs⟩ := memberBoots_raft ctxs Φs false .none gs $$ Hbs
+  ihave ⟨%Hraft, Hbs⟩ := memberBoots_raft ctxs Φs .none gs $$ Hbs
   -- each member with its ghost names and its premises
   ihave Hbps' : [∗list] m; id ∈ members k; ids, etcdstart.bootPremise N ps (LogEntry.toEntries boot 0)
       ctxs (etcd_putgetN.dirN (members k) ids) k8s_etcd3N.token m.Name' (urlsN (members k) m) id $$ []
@@ -167,7 +167,7 @@ theorem startCluster.wp_proof [HasExt reflectExt]
   (try wp_auto)
   wp_apply (wp_StartMembers N k8s_etcd3N.token (W64 1) (W64 1) msl lg ((members k).zip gs) ps
       (LogEntry.toEntries boot 0) ctxs
-      (etcd_putgetN.dirN (members k) ids) Φs γn .none false Htb Hrb48 HrbN HwbN
+      (etcd_putgetN.dirN (members k) ids) Φs γn .none Htb Hrb48 HrbN HwbN
       (by simp [LogEntry.toEntries, hblen]; omega)
       hγn2 Hdok Hbc hnd hutf hnlen haf hxok Hbuq Hdbo Hmux) $$ [Htok Hpres] as %ssl %serr Hsr
   · rw [hxs1]
@@ -262,10 +262,14 @@ theorem startCluster.wp_proof [HasExt reflectExt]
     isimp only [drop_cons_of_getElem? (members k) _ xj.1 hmj] at Hcfree
     ihave Hcfree := BigSepL.bigSepL_cons.1 $$ Hcfree
     icases Hcfree with ⟨Hcj, Hcfree⟩
-    obtain ⟨⟨r, hr⟩, -, -, -, -, hstj⟩ := hgok xj.2 (List.mem_of_getElem? hgj)
+    obtain ⟨⟨r, hr⟩, -, -, -, -, hstj, -⟩ := hgok xj.2 (List.mem_of_getElem? hgj)
     icases etcdstart.memberUp_served _ _ _ _ _ _ _ $$ Hupj with ⟨%E, %cfg, %γw, %HEc, #Hreq, #Hrd,
       #Hsf, Hgo, Hlg3, Hbemu, #Hwb, Hstk, Hctlj, -⟩
     obtain ⟨HEa, HEo, HElg, HEtr, HEw, HEmto⟩ := HEc
+    -- (FIT (A) step 2) the member's workload pin, the cluster's (`memberGOk`'s name)
+    ihave #Hpinj : kvWlIs xj.2.ρ.rd.kv none $$ []
+    · rw [kvWlIs_congr (hgok xj.2 (List.mem_of_getElem? hgj)).2.2.2.2.2.2]; iexact Hpin
+    ihave #HpinM := kvWlIsM_none E.authOn xj.2.ρ.rd.kv $$ Hpinj
     -- `srvs[i]`, `ms[i].Client`
     have Hbs : 0 ≤ sint.Z j ∧ sint.Z j < sint.Z ssl.len := by
       obtain ⟨h1, h2⟩ := Hssl
@@ -295,7 +299,7 @@ theorem startCluster.wp_proof [HasExt reflectExt]
     · iframe #
     ihave #HzlgC : zapLoggerOk cfg.Logger' $$ []
     · rw [HElg]; iexact Hlgz
-    wp_apply (wp_Serve sj xj.1.Client' E { xj.2.ρ with wait := γw } xj.2.ρ.rd cfg
+    wp_apply (wp_Serve sj xj.1.Client' E { xj.2.ρ with wait := γw } xj.2.ρ.rd none cfg
         (fun cid mid R => iprop(etcdstart.tableAt xj.1.Client' (fun a =>
           iprop(etcdstart.etcdKVAt a E { xj.2.ρ with wait := γw } xj.2.ρ.rd cid mid ∗
             etcdstart.watchRegAt a sj E xj.2.ρ.rd R)) ∗ ⌜noRefusalAt xj.1.Client'⌝)))
@@ -306,10 +310,10 @@ theorem startCluster.wp_proof [HasExt reflectExt]
       iintro %gs' %lis %cid %mid %R Hg
       rw [HsvOff.1]
       ihave Hg := etcdstart.grpcUpM_false _ _ _ _ _ _ _ _ _ _ $$ Hg
-      ihave ⟨Hg, %Hnr⟩ := etcdstart.grpcUp_noRefusal sj E { xj.2.ρ with wait := γw } xj.2.ρ.rd gs'
+      ihave ⟨Hg, %Hnr⟩ := etcdstart.grpcUp_noRefusal sj E { xj.2.ρ with wait := γw } xj.2.ρ.rd none gs'
         lis xj.1.Client' cid mid R HEo $$ [Hg]
       · iframe; iframe #
-      imod (etcdstart.kvWatch_served_tbl Hp Hr sj E { xj.2.ρ with wait := γw } xj.2.ρ.rd cfg gs' lis
+      imod (etcdstart.kvWatch_served_tbl0 Hp Hr sj E { xj.2.ρ with wait := γw } xj.2.ρ.rd cfg gs' lis
         xj.1.Client' cid mid R Hrb48 Hrf rfl HLv Hms
         (by rw [sync.rwmutex.actualMaxReaders_unseal]; omega)) $$ [Hg Hstk] with ⟨Htk, #Htb, -⟩
       · iframe; iframe #
@@ -511,7 +515,7 @@ theorem startCluster.wp_proof [HasExt reflectExt]
     iunfold clusterUp
     iexists γk, γn, ss, bs, cl, V, svs, ws, g0.ρ.rd, m0
     iframe; iframe #
-    obtain ⟨-, -, -, -, hlog0, hks0⟩ := hgok g0 hg0
+    obtain ⟨-, -, -, -, hlog0, hks0, -⟩ := hgok g0 hg0
     ipureintro
     exact ⟨⟨hssk, hsvk, hlog, hsv⟩, hks0, by rw [hlog0, hlog], hmo, hV⟩
 

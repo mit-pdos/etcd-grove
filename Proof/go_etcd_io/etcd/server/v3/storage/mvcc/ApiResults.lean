@@ -184,6 +184,12 @@ theorem mvccApi_mvccImage_fresh_law_holds : mvccImage_fresh.law (GF := GF) :=
 theorem mvccApi_mvccBackend_agree_law_holds : mvccBackend_agree.law (GF := GF) :=
   mvccBackend_agree.law_holds
 
+theorem mvccApi_mvccBackend_join_law_holds : mvccBackend_join.law (GF := GF) :=
+  mvccBackend_join.law_holds
+
+theorem mvccApi_mvccBackend_excl_law_holds : mvccBackend_excl.law (GF := GF) :=
+  mvccBackend_excl.law_holds
+
 theorem mvccApi_mvccBackend_isBackend_law_holds : mvccBackend_isBackend.law (GF := GF) :=
   mvccBackend_isBackend.law_holds
 
@@ -394,6 +400,8 @@ set_option pp.fullNames true
 #print axioms Perennial.EtcdGrove.mvcc.api.mvccApi_txnReadWrite_DeleteRange_wp_api
 #print axioms Perennial.EtcdGrove.mvcc.api.mvccApi_mvccImage_fresh_law_holds
 #print axioms Perennial.EtcdGrove.mvcc.api.mvccApi_mvccBackend_agree_law_holds
+#print axioms Perennial.EtcdGrove.mvcc.api.mvccApi_mvccBackend_join_law_holds
+#print axioms Perennial.EtcdGrove.mvcc.api.mvccApi_mvccBackend_excl_law_holds
 #print axioms Perennial.EtcdGrove.mvcc.api.mvccApi_mvccBackend_isBackend_law_holds
 #print axioms Perennial.EtcdGrove.mvcc.api.mvccApi_mvccW_alloc_law_holds
 #print axioms Perennial.EtcdGrove.mvcc.api.mvccApi_backendRest_open_law_holds

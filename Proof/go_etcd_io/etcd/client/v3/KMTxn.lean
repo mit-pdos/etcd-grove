@@ -333,11 +333,14 @@ theorem kv_txn_commit_km [HasExt reflectExt] (api tp : Loc) (addr : List GoStrin
   · -- read-only, linearizable: the read update after the floor
     have hs : txn.txnSerializable (txnWireOf b.model) = false := by rw [hser, hlin]; rfl
     ihave #Hau := km_read_au γ lf $$ [$Hinv $Hlf]
-    iapply (v3.txn.wp_Commit tp addr api γ.kv false ci cd b (kmSeenQ γ lf)) $$ [Hlt Hobj]
+    ihave #HkvW := client.isKv_W api γ.kv none false $$ Hkv
+    iapply (v3.txn.wp_Commit tp addr api γ.kv none false ci cd b (kmSeenQ γ lf)) $$ [Hlt Hobj]
     · iframe
       iframe #
       isplitl []
       · ipureintro; exact txnCommitPre_of_plain _ hp (txnModelIn_wire _ hx)
+      isplitl []
+      · ipureintro; exact fun _ => KVOp.inWO_none _
       isplitl []; rotate_left
       · ipureintro; exact txnSizeOk_wireOf hsz
       simp only [intuitionisticallyIf, Bool.false_eq_true, ↓reduceIte]
@@ -375,12 +378,15 @@ theorem kv_txn_commit_km [HasExt reflectExt] (api tp : Loc) (addr : List GoStrin
   · -- writing, covered: the write's update after the floor
     have hl := kmFree_leaseFree _ hfree
     ihave Hau := km_write_au γ lf (.txn (txnWireOf b.model)) (KMWritable.keep _) $$ [$Hinv $Hlf]
-    iapply (v3.txn.wp_Commit tp addr api γ.kv false ci cd b
+    ihave #HkvW := client.isKv_W api γ.kv none false $$ Hkv
+    iapply (v3.txn.wp_Commit tp addr api γ.kv none false ci cd b
       (kmWriteQ γ lf (.txn (txnWireOf b.model)))) $$ [Hlt Hobj Hau]
     · iframe
       iframe #
       isplitl []
       · ipureintro; exact txnCommitPre_of_plain _ hp (txnModelIn_wire _ hx)
+      isplitl []
+      · ipureintro; exact fun _ => KVOp.inWO_none _
       isplitl [Hau]; rotate_left
       · ipureintro; exact txnSizeOk_wireOf hsz
       simp only [intuitionisticallyIf, Bool.false_eq_true, ↓reduceIte]
@@ -465,13 +471,16 @@ theorem kv_txn_commit_any_km [HasExt reflectExt] (api tp : Loc) (addr : List GoS
     · iexists (fun _ => iprop(True))
       ileft; ipureintro; exact ⟨rfl, rfl⟩
   icases Hupd with ⟨%Q, Hu⟩
-  iapply (v3.txn.wp_Commit tp addr api γ.kv false ci cd b Q) $$ [Hlt Hobj Hu]
+  ihave #HkvW := client.isKv_W api γ.kv none false $$ Hkv
+  iapply (v3.txn.wp_Commit tp addr api γ.kv none false ci cd b Q) $$ [Hlt Hobj Hu]
   · simp only [intuitionisticallyIf, Bool.false_eq_true, ↓reduceIte]
     iframe Hlt
     iframe
     iframe #
     isplitl []
     · ipureintro; exact txnCommitPre_of_plain _ hp (txnModelIn_wire _ hx)
+    isplitl []
+    · ipureintro; exact fun _ => KVOp.inWO_none _
     ipureintro; exact txnSizeOk_wireOf hsz
   inext
   iintro %resp %err ⟨Hlt, Hout⟩

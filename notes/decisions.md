@@ -20411,6 +20411,8 @@ restricted to its plan's puts to get `srvNoDupKeys`).
   proof needs of committed entries follows from that, not from a configurable workload. So
   `SrvWorkload` goes: D44 removed `writes`; `admits` and `grant` follow (the grant guard is the
   lessor's fact that no lease is granted, which no supported request does).
+  *Amended 2026-12-06 (FIT (A) step 2, #81): the cluster's KV workload is stated in the specs'
+  premises; see "D45 amended: the KV workload restriction stated in the specs' premises" below.*
 
 **Why.** An arbitrary predicate in a ghost-name record (`γ.wl`), with separate obligations that it
 let the expected operations through, made the specs say less than they seemed to and was hard to
@@ -45641,6 +45643,27 @@ premise added, no statement's text changed (`specIRR` is as 2a left it: post `ap
   `userOptsUfOk_some`, `optReqIs_{none,some}_intro`; the model's equations in `apply/IrrModelEqs` (`irrOfC_<field>`,
   `rangeOfC_eq`, `cmpOfC`'s projections, the cases of `txnOfC`/`reqOpOfC`/`reqOpCOk`/`cmpNumOf`/…, `irrRepr`'s
   conjuncts). No definition, statement or trusted text changed.
+
+## D45 amended: the KV workload restriction stated in the specs' premises (2026-12-06 · Upamanyu)
+
+*Amends* D45's third bullet ("no built-in restriction on the requests that enter the raft log"); D45 is not
+superseded. Decided by Upamanyu (#81 7450193460, the direct route for FIT (A)'s D1), the text coordinator-E's
+(#81 7450481623, Q2).
+
+2026-12-06, Upamanyu: the restriction is stated in the specs' premises (direct). `kvWork` may keep the pinned
+workload internally, tied to those premises by `kvWlIs`. The pin's name is a ghost name, the workload never a field.
+
+- *What it is.* A workload shape `KVWl` (plain data: the keys writes may name, the longest value they may write;
+  `KVWorkload.lean`). A cluster's is chosen at its allocation (`srvClusterBoot_allocG`'s `wl`, default `none`: no
+  restriction) and pinned by the persistent agreement `kvWlIs γk wl` at the ghost name `KVNames.wlg`, which holds no
+  data. The KV invariant's `kvWork` keeps every committed entry's writes within the pinned workload (`kvWlOk`).
+- *Where a reader sees it.* Every spec whose meaning depends on it takes the workload as a binder `wl : Option KVWl`
+  and states `kvWlIsM … wl ∗ ⌜KVOp.inWO wl op⌝` (proposers), `isKvW … wl` / `kvRegsAtW wl` (clients), or the pin
+  and a service at `wl` (the server producers, `Serve_dist`). No spec reads the workload off the name except through
+  `kvWlIs` in a visible premise.
+- *Kept names.* The predicates not generalized now (`isKv`, `kvRegsAt`, `etcdAddrAt`, `etcdPutSpecV`, ...) are the
+  bounded forms at `none`, which mean what they meant (`KVOp.inWO none op ⊣⊢ True`); their generalization (FIT step
+  5) is a separate trusted review. Auth on stays unrestricted (`kvWlIsM true _ wl := ⌜wl = none⌝`).
 
 ## Nested transactions with auth off too: Q2 lifted (2026-12-06 · kvscw, #84)
 

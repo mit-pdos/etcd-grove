@@ -136,7 +136,7 @@ theorem DurFs.durTmpOpen (wp_OpenCT : os.OpenFile.specCreateTruncSnc (GF := GF) 
     (perm : w32) (hf : f.Ok) (hok : DurOk f s p)
     (hfl : OpenFlagsOk (flag ||| W64 0x80000).toNat)
     (hcr : (flag ||| W64 0x80000).toNat / O_CREAT % 2 = 1)
-    (htr : (flag ||| W64 0x80000).toNat / O_TRUNC % 2 = 1) :
+    (htr : (flag ||| W64 0x80000).toNat / O_TRUNC % 2 = 1) (hpm : perm &&& W32 0o600 = W32 0o600) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.os ∗ osInv (GF := GF) ∗ osSharedInv R ∗ durInv γ f ∗ durPhys γ p ∗
         osNames f.J (.only [f.tb]) (DFrac.own (1 : Qp).half) p.ht ∗ tmpRes f p.ht ∗
         osPathS R f.d (DFrac.own qd) f.J ∗ osCallPerm (callKey R f.d) qc }}
@@ -157,7 +157,7 @@ theorem DurFs.durTmpOpen (wp_OpenCT : os.OpenFile.specCreateTruncSnc (GF := GF) 
   | none =>
     ihave Hau := durCreate_osAUnc γ f p $$ Hdi Hp
     wp_apply wp_OpenCT f.d f.tb flag perm R f.J (DFrac.own qd) p.ht (1 : Qp).half (1 : Qp).half qc _
-      hfl hcr htr htbn hx (Qp.half_add_half 1) $$ [Hinv Hsi Hpath Hperm Hnt Hau]
+      hfl hcr htr hpm htbn hx (Qp.half_add_half 1) $$ [Hinv Hsi Hpath Hperm Hnt Hau]
       as %fl %err ⟨Hpath, Hperm, %o, Hq, Hcr, Htr, Hres⟩
     · iframe; iframe #
     iapply HΦ
@@ -194,7 +194,7 @@ theorem DurFs.durTmpOpen (wp_OpenCT : os.OpenFile.specCreateTruncSnc (GF := GF) 
     | file i =>
       icases (tmpRes_file f p.ht i hx).1 $$ Htmp with Htmp
       wp_apply os.OpenFile.wp_truncS f.d f.tb flag perm R f.J i (.only [f.tb]) (DFrac.own qd)
-        (DFrac.own (1 : Qp).half) p.ht qc hfl htr htbn hNt hx $$ [Hinv Hsi Hpath Hnt Hperm Htmp]
+        (DFrac.own (1 : Qp).half) p.ht qc hfl htr (os.CreatePermOk_of_perm _ hpm) htbn hNt hx $$ [Hinv Hsi Hpath Hnt Hperm Htmp]
         as %fl %err ⟨Hpath, Hnt, Hperm, Htr, Hres⟩
       · iframe; iframe #
       iapply HΦ

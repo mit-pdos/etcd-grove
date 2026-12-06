@@ -96,16 +96,24 @@ end programs
 
 /-! ## The bounds -/
 
-/-- **The step bound** (`2 ^ 63`): the checker's history clock (`history.clock`, an `int64` read and
-incremented once per reading) wraps at `2 ^ 63` readings, which no execution of fewer steps reaches. -/
-def etcdapiStepBound : Nat := 2 ^ 63
+/-- **The step bound** (`2 ^ 60`): porcupine's verified `CheckOperations` needs a history of fewer than
+`2 ^ 60` operations (`HistOk`), and a round's history grows by at most one operation per step (the time
+receipts). Interim (Upamanyu, #88 7454979800): the checker's own limit is its `int64` history clock's
+`2 ^ 63`, and porcupine's Go code's `|ops| < 2 ^ 62`; raising `HistOk` to that limit (with `2·|ops| ≤`
+receipts) brings the bound back to `2 ^ 63`, a tracked follow-up (`notes/STATUS.md`). -/
+def etcdapiStepBound : Nat := 2 ^ 60
 
-/-- **The thread bound** (`Robustness.rwmutexMaxReaders`, `2 ^ 30`): every read transaction holds a
-reader's slot of bbolt's `DB.mmaplock`, and every connection's transaction one of the server's `mu`,
-both `sync.RWMutex`es, which admit fewer than `2 ^ 30` readers at once; the server serves each
+/-- **The thread bound** (`Robustness.rwmutexMaxReaders - 1`, `2 ^ 30 - 1`): every read transaction
+holds a reader's slot of bbolt's `DB.mmaplock`, and every connection's transaction one of the server's
+`mu`, both `sync.RWMutex`es, which admit fewer than `2 ^ 30` readers at once; the server serves each
 connection in a goroutine of its own and the checker forks clients without end, so the code's own
-limit is Go's. -/
-def etcdapiThreads : Nat := Robustness.rwmutexMaxReaders
+limit is Go's. One fewer than Go's limit, an artifact of Perennial's `RWMutex` model: bbolt's writer
+takes one more reader slot of `mmaplock` beyond the live threads (the read lock of `freepages`' internal
+read transaction, at a rollback under `NoFreelistSync`), which the model counts against the readers
+although Go admits it (no writer can be pending then; B10, #88, approved by Upamanyu). That read
+transaction is `db.freepages()`'s (bbolt `db.go:1492`), reached from `Tx.rollback` when the freelist is
+not synced (`tx.go:343`, `NoSyncReload`) and from `loadFreelist` at `Open` (`db.go:517`). -/
+def etcdapiThreads : Nat := Robustness.rwmutexMaxReaders - 1
 
 end bbolt_etcdapi
 end EtcdGrove

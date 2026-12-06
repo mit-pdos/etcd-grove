@@ -58,8 +58,7 @@ error's `srvErrOk`). -/
 local macro "error_return" e:term : tactic => `(tactic| (
   icases Hk with ⟨-, Hk⟩;
   iapply Hk $$ HR %(GoInterface.ok $e);
-  · unfold notHandlerErr handlerDescs; iassumption
-  iassumption))
+  all_goals first | iassumption | (unfold notHandlerErr handlerDescs; iassumption)))
 
 theorem v3rpc.newUnaryInterceptor.wp_proof
     (wp_IsCap : api.IsCapabilityEnabled.spec (GF := GF) (hG := hG))
@@ -78,7 +77,7 @@ theorem v3rpc.newUnaryInterceptor.wp_proof
   wp_start as ⟨#Hmid, #Hlead, #Hcl, #Hrc', #Hkept⟩
   ihave Hinit : (go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.v3rpcInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hpkg
-  icases Hinit with ⟨-, -, -, -, #Hiv, -, -⟩
+  icases Hinit with ⟨-, -, -, -, #Hiv, -, -, -, -, #Hed⟩
   iunfold go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.interceptorVars at Hiv
   icases Hiv with ⟨#HeNS, #HeNC, #HeNL, #HeIV, #HeNoL, ⟨%kv, #Hkv⟩, ⟨%kl, #Hkl⟩, ⟨%hl, #Hhl⟩,
     ⟨%cv, #Hcv, %Hcvl⟩⟩
@@ -101,6 +100,40 @@ theorem v3rpc.newUnaryInterceptor.wp_proof
   icombine HeIV HaIV gives %QIV
   icombine HeNoL HaNoL gives %QNoL
   cases QNC; cases QNL; cases QIV; cases QNoL
+  -- (#84 (ii) S9, 2026-12-05) nor a refusal: their descriptions (S8's `errVarDescs`)
+  icases Hed with ⟨-, -, -, -, -, -, -, -, #HdNC, #HdIV, #HdNoL⟩
+  iunfold go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.errVarDesc at HdNC HdIV HdNoL
+  icases HdNC with ⟨%dNC, #HdNC, #DdNC⟩
+  icases HdIV with ⟨%dIV, #HdIV, #DdIV⟩
+  icases HdNoL with ⟨%dNoL, #HdNoL, #DdNoL⟩
+  icombine HeNC HdNC gives %RNC0
+  icombine HeIV HdIV gives %RIV0
+  icombine HeNoL HdNoL gives %RNoL0
+  cases RNC0; cases RIV0; cases RNoL0
+  ihave #RNC : go_etcd_io.etcd.cache.v3.notDescIn go_etcd_io.etcd.cache.v3.refusalDescs
+      (GoInterface.ok eNC) $$ []
+  · unfold go_etcd_io.etcd.cache.v3.notDescIn
+    isplitr
+    · ipureintro; nofun
+    iexists go!"etcdserver: not capable"
+    iframe DdNC
+    ipureintro; unfold go_etcd_io.etcd.cache.v3.refusalDescs; decide
+  ihave #RIV : go_etcd_io.etcd.cache.v3.notDescIn go_etcd_io.etcd.cache.v3.refusalDescs
+      (GoInterface.ok eIV) $$ []
+  · unfold go_etcd_io.etcd.cache.v3.notDescIn
+    isplitr
+    · ipureintro; nofun
+    iexists go!"etcdserver: invalid client api version"
+    iframe DdIV
+    ipureintro; unfold go_etcd_io.etcd.cache.v3.refusalDescs; decide
+  ihave #RNoL : go_etcd_io.etcd.cache.v3.notDescIn go_etcd_io.etcd.cache.v3.refusalDescs
+      (GoInterface.ok eNoL) $$ []
+  · unfold go_etcd_io.etcd.cache.v3.notDescIn
+    isplitr
+    · ipureintro; nofun
+    iexists go!"etcdserver: no leader"
+    iframe DdNoL
+    ipureintro; unfold go_etcd_io.etcd.cache.v3.refusalDescs; decide
   wp_pures
   wp_alloc_auto
   wp_pures
@@ -109,6 +142,7 @@ theorem v3rpc.newUnaryInterceptor.wp_proof
   ipersist Hs
   wp_auto
   iapply HΦ
+  iapply srvInterceptorNR_ok_sep
   isplitr
   rotate_left
   · -- (2026-11-24) the closure is the function's code over `s_ptr`, which holds `s` for good
@@ -116,7 +150,7 @@ theorem v3rpc.newUnaryInterceptor.wp_proof
     iexists s_ptr
     iframe Hs
     ipureintro; rfl
-  unfold srvInterceptorOk
+  unfold srvInterceptorNR
   iintro !> %ci %cd %req %info %h %Ψ HR #Hctx #Hrc #Hinfo #HQ Hk
   iunfold srvInterceptorCall
   wp_auto
@@ -125,7 +159,7 @@ theorem v3rpc.newUnaryInterceptor.wp_proof
   cases b
   · wp_auto
     icases Hk with ⟨-, Hk⟩
-    iapply Hk $$ HR %(GoInterface.ok eNC) [] SeNC
+    iapply Hk $$ HR %(GoInterface.ok eNC) [] SeNC RNC
     unfold notHandlerErr handlerDescs; iassumption
   wp_auto
   irename : (req_ptr ↦ req : IProp GF) => Hreqp
@@ -138,7 +172,9 @@ theorem v3rpc.newUnaryInterceptor.wp_proof
             go_etcd_io.etcd.cache.v3.srvErrOk err ∗ levelTok 0 ∗ (levelTok 0 -∗ Ψ v) }}) ∧
         (levelTok 0 -∗ ∀ err : GoInterface,
           notHandlerErr err -∗
-          go_etcd_io.etcd.cache.v3.srvErrOk err -∗ Ψ (PairV #GoInterface.nil #err)))) ∨
+          go_etcd_io.etcd.cache.v3.srvErrOk err -∗
+          go_etcd_io.etcd.cache.v3.notDescIn go_etcd_io.etcd.cache.v3.refusalDescs err -∗
+          Ψ (PairV #GoInterface.nil #err)))) ∨
       ∃ e : GoInterface, ⌜v = returnVal #()⌝ ∗ «$res0_ptr» ↦ GoInterface.nil ∗
         «$res1_ptr» ↦ e ∗ Ψ (PairV #GoInterface.nil #e))) at next with [HR Hk «$res0» «$res1»]
   · wp_apply wp_MemberID s mid $$ []

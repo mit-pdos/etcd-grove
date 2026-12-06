@@ -2,7 +2,9 @@
 `s.createMergedSnapshotMessage(m, snapt, snapi, confState, terms, boot)` (`snapshot_merge.go`): the merged
 snapshot message. Lean-first (no Rocq counterpart); D22 S-h, 2026-10-20 (`notes/decisions.md`, "D22
 S-h carried out"); the vocabulary is `InvSnapSend.lean`. (A `True`-postcondition axiom until D19p,
-2026-10-18, which removed it as false.)
+2026-10-18, which removed it as false.) (#88, the fix of `SaveDBFrom`'s receipt) The reader's complete
+streams have their txid at most a bound `T` with its receipt `⧖ T` (`newSnapshotReaderCloser`'s), `T`
+inside the reader's contract.
 -/
 module
 
@@ -48,7 +50,9 @@ abbrev EtcdServer.createMergedSnapshotMessage.specCaughtUp : Prop :=
         msgSzC False ml (mergedSt st c snapi snapt) ∗
         csOpt cs DFrac.discard c ∗
         ⌜(c.Voters' ++ c.Learners' ++ c.VotersOutgoing' ++ c.LearnersNext').length ≤ 2 ^ 20⌝ ∗
-        backend.readerStreams rc (fun bs => backend.boltImage bs D) ∗ Qd D }}
+        (∃ T : Nat, ⧖ T ∗
+          backend.readerStreams rc (fun bs => backend.boltImage bs D ∧ backend.boltImageLe bs T)) ∗
+        Qd D }}
 
 /-- The IDs and learner bits of a legacy member map determine the configuration
 for every permissible map iteration order. -/
@@ -127,7 +131,9 @@ abbrev EtcdServer.createMergedSnapshotMessage.spec : Prop :=
         msgSzC False ml (mergedSt st c labelIndex labelTerm) ∗
         (⌜¬ahead⌝ -∗ csOpt cs DFrac.discard c) ∗ ⌜confStateIs c (Membership.simple γs.raft.cfg)⌝ ∗
         ⌜(c.Voters' ++ c.Learners' ++ c.VotersOutgoing' ++ c.LearnersNext').length ≤ 2 ^ 20⌝ ∗
-        backend.readerStreams rc (fun bs => backend.boltImage bs D) ∗ Qd D }}
+        (∃ T : Nat, ⧖ T ∗
+          backend.readerStreams rc (fun bs => backend.boltImage bs D ∧ backend.boltImageLe bs T)) ∗
+        Qd D }}
 
 end spec
 

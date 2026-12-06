@@ -134,15 +134,17 @@ theorem clusterWorkloadOk_of (ρ : ReqNames) (E : apply.AEnv GF) :
     apply Hv2 m.toLE (by unfold srvLE; exact List.mem_map_of_mem (List.mem_append_right _ hm))
     exact ⟨hd, ht⟩
   iunfold kvInv at Hkv
+  icases Hkv with ⟨#Hkv, #HkvSh⟩
+  have HkvM := kvMainN_sub
   iinv Hkv with >Hi Hclose
   icases Hi with ⟨%L', HL', Hσ, %Hok, #Hw, HG⟩
-  imod srvRLog_lb ρ.raft (⊤ \ ↑kvN) (mask_ndot_ne' nroot "raft_commit" "server_kv" (by decide))
+  imod srvRLog_lb ρ.raft (⊤ \ ↑kvMainN) srvRaftN_kvMainN
     L' L $$ Hr HL' HL with ⟨HL', %Hp⟩
   ihave %HLi := srvRLogLb_idx ρ.raft L $$ HL
   imod Hclose $$ [HL' Hσ HG] with -
   · inext; iexists L'; iframe HL' Hσ Hw HG; ipureintro; exact Hok
   iunfold kvWork at Hw
-  icases Hw with ⟨%Hsh, #Hcl⟩
+  icases Hw with ⟨%Hsh, #Hcl, -⟩
   obtain ⟨Hsh, Hccl, Hpk, -, Hatt⟩ := Hsh
   -- (S1b) the committed log's puts are short: the server's log's entries, or fillers without data
   have hpkL : logPutsOk L := by

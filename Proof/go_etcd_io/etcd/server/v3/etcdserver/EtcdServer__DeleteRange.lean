@@ -48,8 +48,8 @@ theorem EtcdServer.DeleteRange.wp_proof
     (hAS : «attribute».String.spec (GF := GF) (hG := hG))
   :
     EtcdServer.DeleteRange.spec (GF := GF) (hG := hG) := by
-  intro s E ρ ctx cd tok r op Q F
-  wp_start as ⟨#Hsrv, Hrd, Hard, Hcred, #Hctx, #Hlib, #HtokC, #Hspc, #Hst, #Hdel, Hnp, #HF⟩
+  intro s E ρ wl ctx cd tok r op Q F
+  wp_start as ⟨#Hsrv, Hrd, Hard, Hcred, #Hctx, #Hlib, #HtokC, #Hspc, #Hst, #Hdel, #Hpin, %Hwl, Hnp, #HF⟩
   wp_auto
   wp_apply wp_with_defer as %defer defer
   ihave Hinit : (srvInit : IProp GF) $$ []
@@ -134,7 +134,7 @@ theorem EtcdServer.DeleteRange.wp_proof
   ipersist DowngradeVersionTest
   ihave #HirrNo : irrNoHdrIs «$a1_ptr» (irrDeleteRange op) $$ []
   · iunfold irrNoHdrIs
-    simp only [irrDeleteRange, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.irrField]
+    simp only [irrDeleteRange, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.downgradeVersionTestIs, apply.presentUfIs, apply.irrField]
     isplitr
     · ipureintro; exact Hirrn
     isplitr
@@ -158,7 +158,10 @@ theorem EtcdServer.DeleteRange.wp_proof
       isplitr
       · rw [← isServerReqM_false]; iexact Hsrv
       isplitl [Hnp]
-      · iapply deletePermit_reqPropOk ρ.kv op Q γc $$ Hnp
+      · iapply deletePermit_reqPropOk ρ.kv op Q γc wl
+        iunfold kvWlIsM at Hpin
+        iframe Hpin Hnp
+        ipureintro; exact Hwl
       iexists _; iexact Header
     (try wp_auto)
     icases Hres with (⟨%Herr, %hm, %rq', %lb, %Hwire, Hok, %Lq, #HLq, %HLlb, #HQq⟩ | ⟨%Hre, #HaE, Hfail⟩)

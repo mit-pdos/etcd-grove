@@ -51,7 +51,7 @@ abbrev StartMember.spec : Prop :=
     (peer : GoSlice) (cluster lg : Loc) (sl₁ sl₂ sl₃ : GoSlice)
     (ps : List w64) (bootLog : List EntryM) (ctxs : List (List w8)) (dir : w64 → List GoString)
     (id : w64) (γ : SrvRaft) (ρ : ReqNames) (E₀ : apply.AEnv GF)
-    (Φs : w64 → w64 → List w8 → GName → IProp GF) (γn : NetNames GF) (cmp : Bool)
+    (Φs : w64 → w64 → List w8 → GName → IProp GF) (γn : NetNames GF)
     (lm : lease.Mode),
   cfgOk cfg →
   -- (W4 of `notes/watch-cut-plan.md`) the members' workload
@@ -86,7 +86,9 @@ abbrev StartMember.spec : Prop :=
       sl₃ ↦*□ initURLs3 cfg cfg.Name3' ∗
       bootPremise cfg N ps bootLog ctxs dir name peerAddr client id ∗
       context.isClosedchanInit ∗
-      memberBoot γ ctxs ρ E₀ Φs id cmp lm ∗
+      memberBoot γ ctxs ρ E₀ Φs id lm ∗
+      -- (FIT (A) step 2, #81) the cluster's KV workload pinned at no restriction
+      kvWlIs ρ.kv none ∗
       -- (2026-10-24, rafthttp stage 6d; until then the member's network slot) the network's HTTP
       -- side for it
       netHttpOk γn id ∗

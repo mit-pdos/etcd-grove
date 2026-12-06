@@ -91,7 +91,7 @@ theorem apply.applierV3backend.LeaseRevoke.wp_proof
   iunfold apply.revokePre at Hpre
   icases Hpre with ⟨%Hrq, #Hcp, #Hr, Hpre, Hrr, %Hwt⟩
   iunfold apply.mPre at Hpre
-  icases Hpre with ⟨⟨%c, Hw⟩, Hlive, Hard, Hres, %B, Hbk, #Hhk, Htie, Hcs⟩
+  icases Hpre with ⟨⟨%c, Hw⟩, Hlive, Hard, Hres, %B, Hbk, Htk, #Hhk, Htie, Hcs⟩
   iunfold apply.revokeRes at Hrr
   icases Hrr with ⟨Hrdat, #Hrev, HltT, HRO, %Hlm⟩
   have Hlgt : E.lg = true := apply.AEnv.lg_true_of_lm (by rw [Hlm]; decide)
@@ -116,6 +116,7 @@ theorem apply.applierV3backend.LeaseRevoke.wp_proof
   have hstep : apply.backendStep rq log (.applied (apply.revokeLog log id) false) := by
     unfold apply.backendStep; rw [Hrq.2.1]; exact ⟨id, Hrq.1, rfl⟩
   ihave Hnx := apply.certPre_backend_applied E rq log (apply.revokeLog log id) false hstep $$ Hcp
+  icases Hnx with ⟨Hnx, HnxT⟩
   -- the writer's facts: its state reachable
   imod Hfacts $$ %log %c Hw with ⟨Hw, -, -, -, %Hreach⟩
   -- the revocation's update, for a live lease only: the deleter's begin, its payload the end of
@@ -126,7 +127,7 @@ theorem apply.applierV3backend.LeaseRevoke.wp_proof
         srvApi.auEnd E.γ (srvApi.stAt log c)
         (mvcc.leaseDels (mvcc.stateAfter (srvApi.stAt log c).log) id)
         iprop(srvApi.wStQ E.γs E.stq (apply.revokeLog log id) c ∗ E.Wt E.win)) else iprop(True)) ∗
-      (if decide (id ∈ L) then iprop(True) else iprop(srvApi.wStQ E.γs E.stq log c ∗ E.Wt E.win)) $$ [Hw Hnx HWt]
+      (if decide (id ∈ L) then iprop(True) else iprop(srvApi.wStQ E.γs E.stq log c ∗ E.Wt E.win)) $$ [Hw Hnx HnxT HWt]
   · by_cases hid : id ∈ L
     · simp only [hid, decide_true, ↓reduceIte]
       isplitl
@@ -134,8 +135,9 @@ theorem apply.applierV3backend.LeaseRevoke.wp_proof
         iintro Hw
         rw [show (srvApi.stAt log c).log = log from rfl]
         iintro #Hwit
-        iapply HauE $$ %log %c %_ %E.win Hw HWt Hnx
+        iapply HauE $$ %log %c %_ %E.win Hw HWt Hnx [HnxT]
           %(fun _ => apply.revokeWinTgt E.win rq id log L Hwt Hrq.1 Hrq.2.1) Hwit
+        · iintro -; iexact HnxT
       itrivial
     · simp only [hid, decide_false, Bool.false_eq_true, ↓reduceIte]
       isplitr
@@ -249,7 +251,7 @@ theorem apply.applierV3backend.LeaseRevoke.wp_proof
     · iapply (apply.kvOwn_of_split E log B c)
       iframe Hw Htie
       iunfold apply.kvRest
-      iframe Hbk Hhk Hard
+      iframe Hbk Htk Hhk Hard
       iunfold apply.leasesLive
       iexists L
       iframe Hknown HltL HWt
@@ -334,7 +336,7 @@ theorem apply.applierV3backend.LeaseRevoke.wp_proof
     · iapply (apply.kvOwn_of_split E _ B c)
       iframe Hw Htie
       iunfold apply.kvRest
-      iframe Hbk Hhk Hard
+      iframe Hbk Htk Hhk Hard
       iunfold apply.leasesLive
       iexists (L.filter (· != id))
       iframe Hknown' HltL HWt

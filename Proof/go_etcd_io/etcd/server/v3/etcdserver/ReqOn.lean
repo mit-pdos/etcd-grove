@@ -145,6 +145,7 @@ def resultIsWOn (E : apply.AEnv GF) (γr : ReadNames) (rq : apply.IRRModel) (F :
     ∃ (y y' : apply.ApplyKV) (out : apply.ApplyOut),
       ⌜apply.applyStep rq true y y' out ∧ apply.applyFloorOk rq true F y.log out ∧ y.log = lb ∧
         out.waived = false ∧ authTie st lb lt rq out⌝ ∗
+      ⌜y.chain.authOn = E.authOn⌝ ∗
       apply.applyResultIs rq true y.log ar out ∗
       srvApi.kvLogLb E.γs y'.log ∗ revMinted E y.log y'.log ∗ appliedWit γr y'.log ∗
       E.Nx y'.log ∗ adminTieAr ar rq st (adminNext rq st) out ∗
@@ -158,13 +159,15 @@ theorem resultIsW_of_on (E : apply.AEnv GF) (γr : ReadNames) (rq : apply.IRRMod
     resultIsWOn (GF := GF) E γr rq F ar lb st lt ⊢ resultIsW E γr rq F ar lb := by
   iunfold resultIsWOn
   iunfold resultIsW
-  iintro ⟨%Hnn, %y, %y', %out, %Hs, Hr, Hc, Hm, Hw, Hk, -, -, #Hrc, %Hwf, Hg, Hv⟩
+  iintro ⟨%Hnn, %y, %y', %out, %Hs, %Hao, Hr, Hc, Hm, Hw, Hk, -, -, #Hrc, %Hwf, Hg, Hv⟩
   isplitr
   · ipureintro; exact Hnn
   iexists y, y', out
   iframe Hr Hc Hm Hw Hk Hrc Hg Hv
   isplitr
   · ipureintro; exact ⟨Hs.1, Hs.2.1, Hs.2.2.1, Hs.2.2.2.1⟩
+  isplitr
+  · ipureintro; exact Hao
   ipureintro; exact Hwf
 
 /-- **The committed entry a result is of, in the mode `on`** (`entryWit`'s, see the file header):
@@ -256,6 +259,7 @@ def resPostM (on : Bool) (E : apply.AEnv GF) (ρ : ReqNames) (rq : apply.IRRMode
     ∃ (y y' : apply.ApplyKV) (out : apply.ApplyOut),
       ⌜apply.applyStep rq true y y' out ∧ apply.applyFloorOk rq true F y.log out ∧
         out.waived = false ∧ modelOutM on ρ.kv rq L y.log out⌝ ∗
+      ⌜y.chain.authOn = E.authOn⌝ ∗
       apply.applyResultIs rq true y.log ar out ∗
       srvApi.kvLogLb E.γs y'.log ∗ revMinted E y.log y'.log ∗ appliedWit ρ.rd y'.log ∗
       E.Nx y'.log ∗ adminTieM on ρ.kv rq L ar out ∗ authnArM on E ar rq out ∗
@@ -381,6 +385,7 @@ def resultIsM (on : Bool) (E : apply.AEnv GF) (ρ : ReqNames) (rq : apply.IRRMod
     ∃ (y y' : apply.ApplyKV) (out : apply.ApplyOut),
       ⌜apply.applyStep rq true y y' out ∧ apply.applyFloorOk rq true F y.log out ∧
         out.waived = false ∧ modelOutM on ρ.kv rq L y.log out⌝ ∗
+      ⌜y.chain.authOn = E.authOn⌝ ∗
       apply.applyResultIs rq true y.log ar out ∗
       srvApi.kvLogLb E.γs y'.log ∗ revMinted E y.log y'.log ∗ adminTieM on ρ.kv rq L ar out)
 
@@ -407,12 +412,14 @@ theorem appliedErr_of_M (on : Bool) (E : apply.AEnv GF) (ρ : ReqNames) (rq' : a
   · ipureintro; exact He
   iunfold resultIsM at Hr
   iunfold resultIs
-  icases Hr with ⟨%Hnn, %y, %y', %out, %Hs, Hres, Hc, Hm, -⟩
+  icases Hr with ⟨%Hnn, %y, %y', %out, %Hs, %Hao, Hres, Hc, Hm, -⟩
   isplitr
   · ipureintro; exact Hnn
   iexists y, y', out
   iframe Hres Hc Hm
-  ipureintro; exact ⟨Hs.1, Hs.2.1⟩
+  isplitr
+  · ipureintro; exact ⟨Hs.1, Hs.2.1⟩
+  ipureintro; exact Hao
 
 /-- **`appliedErrM` from the pieces of `resPostM`** (the error branch of `raftRequest`): the result
 `ar` read with the error `err`, the committed prefix `L`, and the step's outcome `out` with its
@@ -422,7 +429,7 @@ theorem appliedErrM_intro (on : Bool) (E : apply.AEnv GF) (ρ : ReqNames) (rq' :
     (v : go_etcd_io.etcd.server.v3.etcdserver.apply.Result) (L : List EntryModel)
     (y y' : apply.ApplyKV) (out : apply.ApplyOut) (hv : v.Err' = err) (hnn : ar ≠ null)
     (hs : apply.applyStep rq' true y y' out ∧ apply.applyFloorOk rq' true F y.log out ∧
-      out.waived = false ∧ modelOutM on ρ.kv rq' L y.log out) :
+      out.waived = false ∧ modelOutM on ρ.kv rq' L y.log out) (hao : y.chain.authOn = E.authOn) :
     srvRLogLb ρ.raft L -∗ ar ↦□ v -∗ apply.applyResultIs rq' true y.log ar out -∗
       srvApi.kvLogLb E.γs y'.log -∗ revMinted E y.log y'.log -∗ adminTieM on ρ.kv rq' L ar out -∗
       □ Q L -∗ appliedErrM (GF := GF) on E ρ rq' F err Q := by
@@ -437,7 +444,9 @@ theorem appliedErrM_intro (on : Bool) (E : apply.AEnv GF) (ρ : ReqNames) (rq' :
   · ipureintro; exact hnn
   iexists y, y', out
   iframe Hres Hc Hm Ht
-  ipureintro; exact hs
+  isplitr
+  · ipureintro; exact hs
+  ipureintro; exact hao
 
 /-- **The server's registration condition, in the auth mode `on`** (`reqWaitR` with `resultΨM`). -/
 def reqWaitRM (on : Bool) (ρ : ReqNames) (E : apply.AEnv GF) (id : w64)
@@ -473,20 +482,9 @@ instance srvIndexInvsM_persistent (on : Bool) (s : Loc) (E : apply.AEnv GF) :
 theorem srvIndexInvsM_false (s : Loc) (E : apply.AEnv GF) :
     srvIndexInvsM (GF := GF) false s E = srvIndexInvs s E := rfl
 
-/-- **The tie of the KV names' compaction mode, by the auth mode** (M2's apply side, item 19;
-review round 6's R6-1): the server's with auth off; nothing with auth on (auth-on servers keep
-retention `0`, and `start.spec` at `.on γa` has no producer for it). -/
-def kvTieM (on : Bool) (cmp : Bool) (E : apply.AEnv GF) : Prop :=
-  match on with
-  | false => cmp = E.cmp
-  | true => True
-
-theorem kvTieM_off (cmp : Bool) (E : apply.AEnv GF) : kvTieM (GF := GF) false cmp E = (cmp = E.cmp) :=
-  rfl
-
 /-- **The server as a proposer sees it, in the auth mode `on`** (`srvReqFieldsAt` with `waitInvM`,
 `kvInvM` from the server's start state, `srvAuthSt0`, and (E3r) `srvIndexInvsM`; M2's apply side, item 19:
-the mode's tie `kvTieM` and certificates' invariant `kvCertInvM`). -/
+the certificates' invariant `kvCertInvM`; the compaction mode's tie `kvTieM` went with the field, Stage B′). -/
 def srvReqFieldsAtM (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (v : ReqFields) :
     IProp GF :=
   iprop(structFieldRef EtcdServer go!"reqIDGen" s ↦□ v.gen ∗ idGen ρ.ids v.gen (srvFloorFact E) ∗
@@ -506,7 +504,7 @@ def srvReqFieldsAtM (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (v
       (structFieldRef raftNode go!"raftNodeConfig" (structFieldRef EtcdServer go!"r" s)) ↦□ v.tr ∗
     srvPeersOk v.cluster v.cid v.tr ∗
     srvIndexInvsM on s E ∗
-    srvMintInv ρ ∗ kvInvM on ρ.raft ρ.kv ∗ ⌜kvTieM on ρ.kv.cmp E⌝ ∗
+    srvMintInv ρ ∗ kvInvM on ρ.raft ρ.kv ∗
     kvCertInvM on ρ.raft ρ.kv ∗ ⌜structFieldRef EtcdServer go!"Cfg" s ≠ null ∧
       v3rpc.etcdMaxRequestBytesOk (uint.nat v.maxReq)⌝)
 
@@ -598,7 +596,7 @@ def txnErrOkM (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (tok : O
     ((∃ (hm : apply.HeaderModel) (rq' : apply.IRRModel),
       ⌜rq' = apply.withHeader (irrTxn tw) hm⌝ ∗ appliedErr E rq' F err ∗
         hdrBoundM on s E tok hm ∗ txnRefusedRes t Q err) ∨
-    (propErrIs err ∗ srvMaybeDeposited ρ (irrTxn tw))))
+    (propErrIs err ∗ propFailIs err ∗ srvMaybeDeposited ρ (irrTxn tw))))
 
 theorem txnErrOkM_elim (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option GoString)
     (F : mvcc.Log) (t : TxnModel) (Q : KVState → IProp GF) (err : GoInterface) :
@@ -1401,7 +1399,7 @@ theorem putKn_of_appliedErrM (on : Bool) (E : apply.AEnv GF) (ρ : ReqNames) (op
   iunfold appliedErrM at H
   icases H with ⟨%ar, %v, %L, #Hv, %He, -, Hr, #HQ⟩
   iunfold resultIsM at Hr
-  icases Hr with ⟨%Hnn, %y, %y', %out, %Hs, Hres, -⟩
+  icases Hr with ⟨%Hnn, %y, %y', %out, %Hs, %Hao, Hres, -⟩
   obtain ⟨Hstep, -, -, Hmo⟩ := Hs
   rcases out with _ | _ | ⟨o, skip⟩
   · simp only [apply.applyResultIs]
@@ -1410,7 +1408,7 @@ theorem putKn_of_appliedErrM (on : Bool) (E : apply.AEnv GF) (ρ : ReqNames) (op
   · exfalso
     have h1 := Hstep.1
     simp [apply.needAdminPermission, apply.withHeader, irrPut, apply.irrEmpty] at h1
-  simp only [apply.applyResultIs, apply.dispatchResult, or_true, ↓reduceIte]
+  simp only [apply.applyResultIs, apply.dispatchResult, _root_.or_true, ↓reduceIte]
   icases Hres with ⟨-, %v', #Hv', Hans, -⟩
   icombine Hv Hv' gives %hvv
   subst hvv
@@ -1831,7 +1829,7 @@ theorem txnKn_of_appliedErrM (on : Bool) (E : apply.AEnv GF) (ρ : ReqNames) (tw
   iunfold appliedErrM at H
   icases H with ⟨%ar, %v, %L, #Hv, %He, -, Hr, #HQ⟩
   iunfold resultIsM at Hr
-  icases Hr with ⟨%Hnn, %y, %y', %out, %Hs, Hres, -⟩
+  icases Hr with ⟨%Hnn, %y, %y', %out, %Hs, %Hao, Hres, -⟩
   obtain ⟨Hstep, -, -, Hmo⟩ := Hs
   rcases out with _ | _ | ⟨o, skip⟩
   · simp only [apply.applyResultIs]
@@ -1840,7 +1838,7 @@ theorem txnKn_of_appliedErrM (on : Bool) (E : apply.AEnv GF) (ρ : ReqNames) (tw
   · exfalso
     have h1 := Hstep.1
     simp [apply.needAdminPermission, apply.withHeader, irrTxn, apply.irrEmpty] at h1
-  simp only [apply.applyResultIs, apply.dispatchResult, or_true, ↓reduceIte]
+  simp only [apply.applyResultIs, apply.dispatchResult, _root_.or_true, ↓reduceIte]
   icases Hres with ⟨-, %v', #Hv', Hans, -⟩
   icombine Hv Hv' gives %hvv
   subst hvv

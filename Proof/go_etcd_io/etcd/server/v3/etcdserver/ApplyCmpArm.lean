@@ -33,10 +33,10 @@ variable [GooseExts]
 decodes to. -/
 def plainOrCmp (rq : apply.IRRModel) : Prop := plainCover rq ∨ compactPropOk rq
 
-theorem plainOrCmp_of_entryM (cmp : Bool) (m : EntryModel) (h : plainEntryM cmp .none m)
+theorem plainOrCmp_of_entryM (m : EntryModel) (h : plainEntryM .none m)
     (ht : m.typ = W32 0) (hd : m.data ≠ []) (rq : apply.IRRModel)
     (hdec : apply.irrDecode m.data = some rq) : plainOrCmp rq := by
-  rcases plainEntryM_lg_false cmp m h ht hd rq hdec with h | ⟨-, h⟩
+  rcases plainEntryM_lg_false m h ht hd rq hdec with h | h
   · exact Or.inl h.1
   · exact Or.inr h
 
@@ -83,8 +83,8 @@ theorem kvEntry_cmp (c₀ : w64) (ch : apply.Chain) (lt : LeaseTable) (log : mvc
 
 /-- **A raft entry's step on an entry plain in the mode**, at a `kvExact` chain: the chain
 unchanged and the log as `kvEntry` says (a compaction: unchanged). -/
-theorem batchStep_plainM (c₀ : w64) (lt : LeaseTable) (cmp : Bool) (m : EntryModel)
-    (x x' : apply.ApplyKV) (hp : plainEntryM cmp .none m) (hoff : x.chain.kvExact = true)
+theorem batchStep_plainM (c₀ : w64) (lt : LeaseTable) (m : EntryModel)
+    (x x' : apply.ApplyKV) (hp : plainEntryM .none m) (hoff : x.chain.kvExact = true)
     (h : batchStep c₀ m x x') :
     x'.chain = x.chain ∧ x'.log = kvEntry c₀ x.chain lt x.log m := by
   by_cases hcm : ∃ rq, m.typ = W32 0 ∧ m.data ≠ [] ∧ apply.irrDecode m.data = some rq ∧
@@ -102,7 +102,7 @@ theorem batchStep_plainM (c₀ : w64) (lt : LeaseTable) (cmp : Bool) (m : EntryM
     exact applyStep_cmp rq hc _ x x' out h
   · have hpl : plainEntry m := by
       intro ht hd rq hdec
-      rcases plainEntryM_lg_false cmp m hp ht hd rq hdec with h | ⟨-, hc⟩
+      rcases plainEntryM_lg_false m hp ht hd rq hdec with h | hc
       · exact h
       · exact absurd ⟨rq, ht, hd, hdec, hc⟩ hcm
     exact batchStep_plain c₀ lt m x x' hpl hoff h
@@ -124,13 +124,13 @@ theorem dispatchStep_start_cmp (rq : apply.IRRModel) (hc : compactPropOk rq) (lo
 a prefix of the server's log `L`'s (no fillers in `L`) gets the entry's claim from `L`'s claims:
 `m`, if a compaction, is one of `L`'s entries, at the position after the prefix `A'` of `L` with
 `A`'s requested entries, and the model of `A'` is `A`'s (`kvModel_eqv`). -/
-theorem cmpEntryOk_transfer (γ : ServerRaftNames) (γk : KVNames) (cmp : Bool)
+theorem cmpEntryOk_transfer (γ : ServerRaftNames) (γk : KVNames)
     (A L : List EntryModel) (m : EntryModel)
     (hAm : srvIdxOkW γ.ai0 (A ++ [m])) (hL : srvIdxOkW γ.ai0 L)
     (hnf : ∀ e ∈ L, ¬ e.toLE.isFiller ∧ ¬ e.toLE.isEmptyV2)
     (h : opsOf ((A ++ [m]).map EntryModel.toLE) <+: L.map EntryModel.toLE)
-    (hc : uint.Z γk.c0 ≤ uint.Z γ.ai0) (hcl : cmpLogOk γk cmp L) :
-    cmpEntryOk γk cmp A m := by
+    (hc : uint.Z γk.c0 ≤ uint.Z γ.ai0) (hcl : cmpLogOk γk L) :
+    cmpEntryOk γk A m := by
   intro ht hd rq hdec hk
   have hA : srvIdxOkW γ.ai0 A := srvIdxOkW_prefix _ A _ hAm (List.prefix_append _ _)
   have hf : ¬ m.toLE.isFiller := fun hf => hd hf.1
@@ -174,10 +174,10 @@ lease-grant stage, §2.9's `srvRest_applyG` premise): what a committed entry pla
 def plainOrCmpG (lm : lease.Mode) (rq : apply.IRRModel) : Prop :=
   plainOrCmp rq ∨ grantPropOk lm rq ∨ revokePropOk lm rq
 
-theorem plainOrCmpG_of_entryM (cmp : Bool) (lm : lease.Mode) (m : EntryModel) (h : plainEntryM cmp lm m)
+theorem plainOrCmpG_of_entryM (lm : lease.Mode) (m : EntryModel) (h : plainEntryM lm m)
     (ht : m.typ = W32 0) (hd : m.data ≠ []) (rq : apply.IRRModel)
     (hdec : apply.irrDecode m.data = some rq) : plainOrCmpG lm rq := by
-  rcases h ht hd rq hdec with h | ⟨-, h⟩ | h | h
+  rcases h ht hd rq hdec with h | h | h | h
   · exact Or.inl (Or.inl h.1)
   · exact Or.inl (Or.inr h)
   · exact Or.inr (Or.inl h)
@@ -363,8 +363,8 @@ theorem kvEntry_grant (c₀ : w64) (ch : apply.Chain) (lt : LeaseTable) (log : m
 /-- **`batchStep_plainM` at `lg`**: a raft entry's step on an entry plain in the modes, at a
 `kvExact` chain: the chain unchanged and the log as `kvEntry` says (a compaction or a grant:
 unchanged). -/
-theorem batchStep_plainMG (c₀ : w64) (lt : LeaseTable) (cmp : Bool) (lm : lease.Mode) (m : EntryModel)
-    (x x' : apply.ApplyKV) (hp : plainEntryM cmp lm m) (hoff : x.chain.kvExact = true)
+theorem batchStep_plainMG (c₀ : w64) (lt : LeaseTable) (lm : lease.Mode) (m : EntryModel)
+    (x x' : apply.ApplyKV) (hp : plainEntryM lm m) (hoff : x.chain.kvExact = true)
     (hz : mvcc.LogNoLease x.log) (h0 : W64 0 ∉ lt.ids)
     (h : batchStep c₀ m x x') :
     x'.chain = x.chain ∧ x'.log = kvEntry c₀ x.chain lt x.log m := by
@@ -394,27 +394,27 @@ theorem batchStep_plainMG (c₀ : w64) (lt : LeaseTable) (cmp : Bool) (lm : leas
     rw [hdec] at hdec'
     cases hdec'
     exact applyStep_grant rq hg.2 _ x x' out h
-  · have hpl : plainEntryM cmp .none m := by
+  · have hpl : plainEntryM .none m := by
       intro ht hd rq hdec
       rcases hp ht hd rq hdec with h | h | h | h
       · exact Or.inl h
       · exact Or.inr (Or.inl h)
       · exact absurd ⟨rq, ht, hd, hdec, h⟩ hgm
       · exact absurd ⟨rq, ht, hd, hdec, h⟩ hrm
-    exact batchStep_plainM c₀ lt cmp m x x' hpl hoff h
+    exact batchStep_plainM c₀ lt m x x' hpl hoff h
 
 
 /-- **Every backend outcome of an entry plain in the modes leaves the model's log** (auth-lease S4 item 7b F4,
 the window's target in the auth-off arm): at the start's chain, above the consistent index, at a lease-free log
 and a table without `0`, the log after any outcome of the backend on the entry's request is `kvEntry`'s. -/
-theorem backendStep_kvEntryM (c₀ : w64) (lt : LeaseTable) (cmp : Bool) (lm : lease.Mode) (m : EntryModel)
-    (log : mvcc.Log) (rq : apply.IRRModel) (oc : apply.Outcome) (hp : plainEntryM cmp lm m)
+theorem backendStep_kvEntryM (c₀ : w64) (lt : LeaseTable) (lm : lease.Mode) (m : EntryModel)
+    (log : mvcc.Log) (rq : apply.IRRModel) (oc : apply.Outcome) (hp : plainEntryM lm m)
     (ht : m.typ = W32 0) (hd : m.data ≠ []) (hdec : apply.irrDecode m.data = some rq)
     (hv : decide (uint.Z c₀ < uint.Z m.index) = true) (hz : mvcc.LogNoLease log) (h0 : W64 0 ∉ lt.ids)
     (hb : apply.backendStep rq log oc) :
     oc.logAfter log = kvEntry c₀ (apply.alarmChain false false false) lt log m := by
   have hb' : apply.chainStep apply.backendStep .backend rq log oc := hb
-  rcases hp ht hd rq hdec with hpl | ⟨-, hc⟩ | hg | hr
+  rcases hp ht hd rq hdec with hpl | hc | hg | hr
   · rw [backendStep_plain lt rq log oc hpl.1 hb]
     have hng : apply.dispatchKind rq ≠ .leaseGrant := by
       intro hk; have h := hpl.1; unfold plainCover at h; rw [hk] at h; exact h
@@ -576,11 +576,11 @@ theorem kv_certPre_M (E : apply.AEnv GF) (γ : ServerRaftNames) (γk : KVNames)
     (lt : LeaseTable) (x : apply.ApplyKV) (m : EntryModel) (rq : apply.IRRModel) (v3 : Bool)
     (hp : plainOrCmp rq) (hoff : x.chain.kvExact = true) (ht : m.typ = W32 0) (hd : m.data ≠ [])
     (hdec : apply.irrDecode m.data = some rq) (hv : v3 = decide (uint.Z c₀ < uint.Z m.index)) :
-    kvNxOff (GF := GF) γ γk (kvEntry c₀ x.chain lt x.log m) ⊢ apply.certPreV v3 E x.chain rq x.log := by
+    kvNxOff (GF := GF) γ γk (kvEntry c₀ x.chain lt x.log m) ∗ □ E.NxT (kvEntry c₀ x.chain lt x.log m) ⊢ apply.certPreV v3 E x.chain rq x.log := by
   rcases hp with hp | hc
   · exact kv_certPre E γ γk hNx c₀ lt x m rq v3 hp hoff ht hd hdec hv
   rw [kvEntry_cmp c₀ x.chain lt x.log m rq hdec hc]
-  iintro #Hc
+  iintro ⟨#Hc, #HcT⟩
   cases v3
   · simp only [apply.certPreV, Bool.false_eq_true, ↓reduceIte]; itrivial
   · simp only [apply.certPreV, ↓reduceIte]
@@ -588,7 +588,9 @@ theorem kv_certPre_M (E : apply.AEnv GF) (γ : ServerRaftNames) (γk : KVNames)
     imodintro
     iintro %oc %hs
     rw [apply.chainStep_cmp_log rq hc.1.1 hc.2.2 x.log x.chain oc hs, hNx]
-    iexact Hc
+    isplitl []
+    · iexact Hc
+    · iexact HcT
 
 theorem plainOrCmp_nonLease (rq : apply.IRRModel) (hp : plainOrCmp rq) :
     apply.dispatchKind rq ≠ .leaseGrant ∧ apply.dispatchKind rq ≠ .leaseRevoke := by
@@ -700,12 +702,12 @@ theorem kv_certPre_G (E : apply.AEnv GF) (γ : ServerRaftNames) (γk : KVNames)
     (hp : plainOrCmpG lm rq) (hoff : x.chain.kvExact = true) (ht : m.typ = W32 0) (hd : m.data ≠ [])
     (hdec : apply.irrDecode m.data = some rq) (hv : v3 = decide (uint.Z c₀ < uint.Z m.index))
     (hz : mvcc.LogNoLease x.log) (h0 : W64 0 ∉ lt.ids) :
-    kvNxOff (GF := GF) γ γk (kvEntry c₀ x.chain lt x.log m) ⊢ apply.certPreV v3 E x.chain rq x.log := by
+    kvNxOff (GF := GF) γ γk (kvEntry c₀ x.chain lt x.log m) ∗ □ E.NxT (kvEntry c₀ x.chain lt x.log m) ⊢ apply.certPreV v3 E x.chain rq x.log := by
   rcases hp with hp | hg | hr
   · exact kv_certPre_M E γ γk hNx c₀ lt x m rq v3 hp hoff ht hd hdec hv
   rotate_left
   · rw [kvEntry_revoke c₀ x.chain lt x.log m rq hdec hr.2 hz h0]
-    iintro #Hc
+    iintro ⟨#Hc, #HcT⟩
     cases v3
     · simp only [apply.certPreV, Bool.false_eq_true, ↓reduceIte]; itrivial
     · simp only [apply.certPreV, ↓reduceIte]
@@ -713,9 +715,11 @@ theorem kv_certPre_G (E : apply.AEnv GF) (γ : ServerRaftNames) (γk : KVNames)
       imodintro
       iintro %oc %hs
       rw [chainStep_revoke_logAfter rq hr.2.1 x.log (mvcc.stateAfter_leaseZero _ hz) x.chain oc hs, hNx]
-      iexact Hc
+      isplitl []
+      · iexact Hc
+      · iexact HcT
   rw [kvEntry_grant c₀ x.chain lt x.log m rq hdec hg.2]
-  iintro #Hc
+  iintro ⟨#Hc, #HcT⟩
   cases v3
   · simp only [apply.certPreV, Bool.false_eq_true, ↓reduceIte]; itrivial
   · simp only [apply.certPreV, ↓reduceIte]
@@ -723,7 +727,9 @@ theorem kv_certPre_G (E : apply.AEnv GF) (γ : ServerRaftNames) (γk : KVNames)
     imodintro
     iintro %oc %hs
     rw [apply.chainStep_grant_logAfter rq hg.2.1 x.log x.chain oc hs, hNx]
-    iexact Hc
+    isplitl []
+    · iexact Hc
+    · iexact HcT
 
 open Iris.ProofMode in
 /-- **`srvRest_applyP` at `lm`**: a covered request, a compaction, or a grant the cluster admits. -/
@@ -954,13 +960,13 @@ theorem srvGrantIf_permPG [go_etcd_io.etcd.server.v3.etcdserver.apply.Assumption
 the apply thread's log the model's of the applied log `A` (`kvApplied`); a compaction's revision
 positive (`compactPropOk`) and below the log (its claim, `cmpEntryOk`). (Strict M1, 2026-11-06: the
 store's compaction mode gone from `cmpAdmit`, the API's backend always compacting.) -/
-theorem cmpAdmit_of_entry (γk : KVNames) (cmp : Bool) (A : List EntryModel) (m : EntryModel)
+theorem cmpAdmit_of_entry (γk : KVNames) (A : List EntryModel) (m : EntryModel)
     (rq : apply.IRRModel) (log : mvcc.Log) (hl : log = kvModel γk A)
     (ht : m.typ = W32 0) (hd : m.data ≠ [])
-    (hdec : apply.irrDecode m.data = some rq) (h : cmpEntryOk γk cmp A m) :
+    (hdec : apply.irrDecode m.data = some rq) (h : cmpEntryOk γk A m) :
     apply.cmpAdmit log rq := by
   intro hk r hr
-  obtain ⟨-, hc, hrl⟩ := h ht hd rq hdec hk
+  obtain ⟨hc, hrl⟩ := h ht hd rq hdec hk
   subst hl
   have h0 : 0 < sint.Z r := by
     obtain ⟨⟨-, r', hr', h1⟩, -⟩ := hc
@@ -978,6 +984,8 @@ theorem kv_revLbZ_of_rlogLb (γ : ServerRaftNames) (γk : KVNames) (A : List Ent
   iintro #Hinv #Hr #HA
   imod (srvReqLogLb_of_rlogLb γ ⊤ (fun _ _ => CoPset.mem_full) A) $$ Hr HA with ⟨%L₀, #HL0, %Heqv⟩
   iunfold kvInv at Hinv
+  icases Hinv with ⟨#Hinv, #HinvSh⟩
+  have HkvM := kvMainN_sub
   iinv Hinv with >Hi Hclose
   icases Hi with ⟨%L, HL, Hσ, %Hok, #Hw, HG⟩
   imod Hclose $$ [HL Hσ HG] with -
@@ -996,27 +1004,25 @@ before it, which the cluster has reached, `kv_revLbZ_of_rlogLb`) is the cluster'
 (`kvCmpPermit`), which the chain's permit is (strict M1, 2026-11-06: `E.Cp = kvCpOk γk`,
 `srvKVInvs`'s; until then mvcc's `crevPermIs`). -/
 theorem cmpPermRq_of_entry (E : apply.AEnv GF) (γk : KVNames) (hCp : E.Cp = kvCpOk γk)
-    (A : List EntryModel) (m : EntryModel) (rq : apply.IRRModel) (hcl : cmpEntryOk γk γk.cmp A m)
+    (A : List EntryModel) (m : EntryModel) (rq : apply.IRRModel) (hcl : cmpEntryOk γk A m)
     (ht : m.typ = W32 0) (hd : m.data ≠ []) (hdec : apply.irrDecode m.data = some rq) :
     kvRevLbZ (GF := GF) γk ((kvModel γk A).length - 1) ⊢ apply.cmpPermRq E rq := by
   iintro #Hlb
   iunfold apply.cmpPermRq
   iintro !> %hk %r %hr
-  obtain ⟨hcm, hc, hrl⟩ := hcl ht hd rq hdec hk
+  obtain ⟨hc, hrl⟩ := hcl ht hd rq hdec hk
   have h0 : 0 < sint.Z r := by
     obtain ⟨⟨-, r', hr', h1⟩, -⟩ := hc
     rw [hr] at hr'; cases hr'; omega
   have h1 := hrl r hr
   rw [hCp]
   iunfold kvCpOk
-  isplitl
-  · iright
-    iunfold kvCmpPermit
-    isplitr
-    · ipureintro; exact h0
-    iapply kvRevLbZ_mono γk (sint.Z r + γk.cret) ((kvModel γk A).length - 1) (by omega)
-    iexact Hlb
-  · ipureintro; intro h; rw [hcm] at h; cases h
+  iright
+  iunfold kvCmpPermit
+  isplitr
+  · ipureintro; exact h0
+  iapply kvRevLbZ_mono γk (sint.Z r + γk.cret) ((kvModel γk A).length - 1) (by omega)
+  iexact Hlb
 
 /-- **The transfer (S3-3, item 8)**: an entry `m` of the committed log after `A` (a lower bound of
 it, as `applyEntryNormal`'s proof holds) gets its claim from the KV invariant's, at the invariant's
@@ -1024,12 +1030,14 @@ mode. At `⊤`, as `kv_log_plain`. -/
 theorem kv_entry_claim (γ : ServerRaftNames) (γk : KVNames)
     (A : List EntryModel) (m : EntryModel) :
     ⊢ kvInv (GF := GF) γ γk -∗ srvRaftLogInv γ -∗ srvRLogLb γ (A ++ [m]) ={⊤}=∗
-      ⌜cmpEntryOk γk γk.cmp A m⌝ := by
+      ⌜cmpEntryOk γk A m⌝ := by
   iintro #Hinv #Hr #HB
   iunfold kvInv at Hinv
+  icases Hinv with ⟨#Hinv, #HinvSh⟩
+  have HkvM := kvMainN_sub
   iinv Hinv with >Hi Hclose
   icases Hi with ⟨%L, HL, Hσ, %Hok, #Hw, HG⟩
-  imod srvRLog_lb γ (⊤ \ ↑kvN) (mask_ndot_ne' nroot "raft_commit" "server_kv" (by decide))
+  imod srvRLog_lb γ (⊤ \ ↑kvMainN) srvRaftN_kvMainN
     L (A ++ [m]) $$ Hr HL HB with ⟨HL, %Hp⟩
   ihave %HBi := srvRLogLb_idx γ (A ++ [m]) $$ HB
   imod Hclose $$ [HL Hσ HG] with -
@@ -1037,7 +1045,7 @@ theorem kv_entry_claim (γ : ServerRaftNames) (γk : KVNames)
   imodintro
   ipureintro
   obtain ⟨-, -, hc0, -, -, hcl, -⟩ := Hok
-  exact cmpEntryOk_transfer γ γk γk.cmp A L m HBi Hp.1 Hp.2.1 Hp.2.2 hc0 hcl
+  exact cmpEntryOk_transfer γ γk A L m HBi Hp.1 Hp.2.1 Hp.2.2 hc0 hcl
 
 /-- The revocable-mode grant id of a raft log entry with data (`entryRevGrantId`'s, E3 (c)). -/
 def leRevGrantId (lm : lease.Mode) (e : LogEntry) : Option w64 :=
@@ -1138,9 +1146,11 @@ theorem kv_entry_grantFresh (γ : ServerRaftNames) (γk : KVNames)
         gid ∉ logRevGrantIds γk.lm (A.filter fun m => decide (m.data ≠ []))⌝ := by
   iintro #Hinv #Hr #HB
   iunfold kvInv at Hinv
+  icases Hinv with ⟨#Hinv, #HinvSh⟩
+  have HkvM := kvMainN_sub
   iinv Hinv with >Hi Hclose
   icases Hi with ⟨%L, HL, Hσ, %Hok, #Hw, HG⟩
-  imod srvRLog_lb γ (⊤ \ ↑kvN) (mask_ndot_ne' nroot "raft_commit" "server_kv" (by decide))
+  imod srvRLog_lb γ (⊤ \ ↑kvMainN) srvRaftN_kvMainN
     L (A ++ [m]) $$ Hr HL HB with ⟨HL, %Hp⟩
   iunfold kvGrantIds at HG
   icases HG with ⟨%U, %HU, HUs⟩
@@ -1165,9 +1175,11 @@ theorem kv_grantLog_nodup (γ : ServerRaftNames) (γk : KVNames) (A : List Entry
       ⌜γk.lm = .revocable → (srvGrantLog A).Nodup⌝ := by
   iintro #Hinv #Hr #HB
   iunfold kvInv at Hinv
+  icases Hinv with ⟨#Hinv, #HinvSh⟩
+  have HkvM := kvMainN_sub
   iinv Hinv with >Hi Hclose
   icases Hi with ⟨%L, HL, Hσ, %Hok, #Hw, HG⟩
-  imod srvRLog_lb γ (⊤ \ ↑kvN) (mask_ndot_ne' nroot "raft_commit" "server_kv" (by decide))
+  imod srvRLog_lb γ (⊤ \ ↑kvMainN) srvRaftN_kvMainN
     L A $$ Hr HL HB with ⟨HL, %Hp⟩
   iunfold kvGrantIds at HG
   icases HG with ⟨%U, %HU, HUs⟩
@@ -1234,26 +1246,6 @@ theorem srvEver_applyPreN (E : apply.AEnv GF) (A : List EntryModel) (rq : apply.
   · iapply apply.grantFresh_of_not_grant E rq U hk
   ipureintro; exact Hok
 
-/-- **Off, a committed log has no compaction** (`kv_log_plain`, `crevOf_plain`). -/
-theorem crevOf_off (γ : ServerRaftNames) (γk : KVNames) (A : List EntryModel) (hcm : γk.cmp = false) :
-    ⊢ kvInv (GF := GF) γ γk -∗ srvRaftLogInv γ -∗ srvRLogLb γ A ={⊤}=∗ ⌜crevOf γk A = -1⌝ := by
-  iintro #Hinv #Hr #HA
-  imod kv_log_plain γ γk A $$ Hinv Hr HA with %Hp
-  imodintro
-  ipureintro
-  rw [hcm] at Hp
-  exact crevOf_plainM_off γk _ A Hp.1
-
-/-- The mode-off fact for a committed log, in either mode. -/
-theorem crevOf_offM (γ : ServerRaftNames) (γk : KVNames) (A : List EntryModel) :
-    ⊢ kvInv (GF := GF) γ γk -∗ srvRaftLogInv γ -∗ srvRLogLb γ A ={⊤}=∗
-      ⌜γk.cmp = false → crevOf γk A = -1⌝ := by
-  iintro #Hinv #Hr #HA
-  cases hm : γk.cmp
-  · imod crevOf_off γ γk A hm $$ Hinv Hr HA with %h
-    imodintro; ipureintro; exact fun _ => h
-  · imodintro; ipureintro; intro h; cases h
-
 /-- **The committed log's compaction revision is the cluster's permit** (#7-cmp's Freeze, the
 user's approval of the review's `CrevPermitLaw`): `-1`, or the revision of a committed compaction,
 whose claim (`cmpEntryOk`, `kv_entry_claim`) puts it at a positive revision at least the retention
@@ -1281,7 +1273,7 @@ theorem crevOf_permit (γ : ServerRaftNames) (γk : KVNames) (A : List EntryMode
     rw [crevOf_snoc]
     rcases kvCrevEntry_cases γk.c0 γk.ch0 (crevOf γk B) m with heq | ⟨rq, r, ht, hd, hdec, hk, hrc, heq⟩
     · rw [heq]; imodintro; iexact Hih
-    · obtain ⟨-, hc, hrl⟩ := Hcl ht hd rq hdec hk
+    · obtain ⟨hc, hrl⟩ := Hcl ht hd rq hdec hk
       have h1 : 1 ≤ sint.Z r := by
         obtain ⟨⟨-, r', hr', h1⟩, -⟩ := hc
         rw [hrc] at hr'; cases hr'; exact h1

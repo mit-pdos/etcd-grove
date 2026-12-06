@@ -363,7 +363,9 @@ abbrev NewServer.specRAt : Prop :=
     (γn : NetNames GF) (dir : w64 → List GoString) (m : lease.Mode)
     -- the stopped member's image, at its witnesses (`srvDiskImage`'s)
     (S : RaftState) (σ : StorContents) (i : w64) (A : List EntryModel) (D : backend.Data)
-    (mb : Membership) (M : GMap Loc MemStorNamesRec),
+    (mb : Membership) (M : GMap Loc MemStorNamesRec)
+    -- ("M2 decisions" (b), 2026-12-06) the lessor at the caller's name, as `NewServer.specGAt`'s
+    (γl : GName),
   ρ.rd.raft = ⟨γ, [], W64 0⟩ →
   -- the restarted names the stopped ones where the cluster sees them
   restartNames ρo ρ →
@@ -376,7 +378,6 @@ abbrev NewServer.specRAt : Prop :=
   v3rpc.etcdMaxRequestBytesOk (uint.nat cfg.MaxRequestBytes') →
   v3rpc.maxTxnOpsOk (sint.Z cfg.MaxTxnOps') →
   cfg.AutoCompactionRetention' = W64 0 →
-  E₀.cmp = ρ.rd.kv.cmp →
   E₀.Nx = srvApi.kvNx ρ.rd false →
   threadBound GF ≤ backend.rdPoolN →
   receiptBound GF ≤ 2 ^ 48 → receiptBound GF ≤ N + 1 →
@@ -395,7 +396,10 @@ abbrev NewServer.specRAt : Prop :=
   bootCfgOk cfg → cfg.ForceNewCluster' = false → cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir' →
   N + 7 + bootWB ≤ backend.wbInit →
   letI : MemStorReg GF := ⟨γ.reg⟩
-  {{ "#Hpkg" ∷ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
+  {{ -- ("M2 decisions" (b)) half of `γl`'s ghost map authority at `∅` and the slot holding the other half
+      -- (what `lease.NewLessor.specAt` takes)
+      "Hlslot" ∷ (ghostMapAuth γl (1 : Qp).half (∅ : GMap Bool lease.LessorGV) ∗ lease.lessorSlot γl) ∗
+      "#Hpkg" ∷ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       "Htok" ∷ threadTok ∗
       "#Hfg" ∷ isFeatureGate cfg.ServerFeatureGate' ∗
       "#Hlcp" ∷ featureIs cfg.ServerFeatureGate' go!"LeaseCheckpoint" false ∗
@@ -437,7 +441,7 @@ abbrev NewServer.specRAt : Prop :=
           -- `.snap.db` recovery (a revived WAL snapshot above the image's index), the snapshot file's, a
           -- longer committed log
           ⌜envAgree E E₀ ∧ E.authOn = false ∧
-            ((A', D') = (A, D) ∨ (A <+: A' ∧ A.length < A'.length))⌝ ∗
+            ((A', D') = (A, D) ∨ (A <+: A' ∧ A.length < A'.length)) ∧ mvcc.api.mvccLeases E.γ = γl⌝ ∗
           srvServeStock srv E ∗
           srvWatchBuilt srv E ∗
           -- the built part's restart form, at the restart's apply state (the KV model of `A`)
@@ -463,23 +467,45 @@ abbrev NewServer.specRAt : Prop :=
 /-- **The graceful restart's spec from `specRAt`**: the restart contract's instance at the image. -/
 theorem NewServer.specR_of_RAt (h : NewServer.specRAt (GF := GF) (hG := hG)) :
     NewServer.specR (GF := GF) (hG := hG) := by
+  -- ("M2 decisions" (b)) the lessor's slot allocated first (`lease.lessorSlot_alloc`), as `NewServer.wp_proofG`'s
   intro cfg U γ id ρ ρo E₀ N Φs γn dir m S σ i A D mb M HρRaft HrN Hrule Hnsm Hc0 Hch0 Hlog0 Hcbl
-    Hmrb Hmto Hcb Hcmp0 HNx0 Hbnd Hrb HrbN Hboot Hpfx HΦs Hfgp Hdirok HpU HfU HfC Hrnc Hdirs Hlbc Hbco Hfnc
+    Hmrb Hmto Hcb HNx0 Hbnd Hrb HrbN Hboot Hpfx HΦs Hfgp Hdirok HpU HfU HfC Hrnc Hdirs Hlbc Hbco Hfnc
     Hdwd Hbwb
   letI : MemStorReg GF := ⟨γ.reg⟩
-  have h' := h cfg U γ id ρ ρo E₀ N Φs γn dir m S σ i A D mb M HρRaft HrN Hrule Hnsm Hc0 Hch0 Hlog0
-    Hcbl Hmrb Hmto Hcb Hcmp0 HNx0 Hbnd Hrb HrbN Hboot Hpfx HΦs Hfgp Hdirok HpU HfU HfC Hrnc Hdirs Hlbc
-    Hbco Hfnc Hdwd Hbwb
   iintro %Φ Hpre HΦ
   iNamed Hpre
+  have hA : ⊢ |={⊤}=> ∃ γl : GName, ⌜γl ∉ ([] : List GName)⌝ ∗
+      ghostMapAuth (GF := GF) γl (1 : Qp).half (∅ : GMap Bool lease.LessorGV) ∗ lease.lessorSlot γl :=
+    lease.lessorSlot_alloc (Gg := hG.goose_globalGS) ⊤ []
+  imod hA with ⟨%γl, -, Hl, Hslot⟩
+  have h' := h cfg U γ id ρ ρo E₀ N Φs γn dir m S σ i A D mb M γl HρRaft HrN Hrule Hnsm Hc0 Hch0 Hlog0
+    Hcbl Hmrb Hmto Hcb HNx0 Hbnd Hrb HrbN Hboot Hpfx HΦs Hfgp Hdirok HpU HfU HfC Hrnc Hdirs Hlbc
+    Hbco Hfnc Hdwd Hbwb
   ihave #HbootA := bootstrapAtR_of_restart cfg U γ id N dir σ i A D M $$ HbootR
-  iapply h' $$ [-HΦ] HΦ
-  iframe
-  iframe %Hγn
-  iframe %Hbuq
-  iframe %Hdisk
-  iframe %Hmmap
-  iframe #
+  iapply h' $$ [-HΦ]
+  · isplitl [Hl Hslot]
+    · isplitl [Hl]
+      · iexact Hl
+      iexact Hslot
+    iframe
+    iframe %Hγn
+    iframe %Hbuq
+    iframe %Hdisk
+    iframe %Hmmap
+    iframe #
+  inext
+  iintro %srv %err Hpost
+  iapply HΦ
+  icases Hpost with (Hl | ⟨%He, Htok, %γA, %ci, %TM, %E, %γrn, %b, %γk, %τ, %at₀, %A', %D', %Hq, Hrest⟩)
+  · ileft; iexact Hl
+  iright
+  isplitr
+  · ipureintro; exact He
+  iframe Htok
+  iexists γA, ci, TM, E, γrn, b, γk, τ, at₀, A', D'
+  isplitr
+  · ipureintro; exact ⟨Hq.1, Hq.2.1, Hq.2.2.1⟩
+  iexact Hrest
 
 end spec
 

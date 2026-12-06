@@ -62,7 +62,7 @@ Brief for the prover: as `NewServer.lean:1040-1110` (the lessor's and the auth s
   `srvFieldsAt`'s `srvMemberIDAddr s ↦□ v.memberID`), `hLead` (`srvLeadInv s`), `hTerm` (the old
   `srvAtomics`' term invariant), `hFS` (`E'.FS = E.FS = srvFS s`, the old `srvEnvOk`), and
   `wp_ci_get hCIg` at `γ'` (`isServerCI s γ' ci`'s `isCI`, `consInv`; `iPkgInit` for `cindex`). -/
-theorem snap_backendOptsOk
+theorem snap_backendOptsOk {γL : GName}
     (hGL : lease.lessor.GetLease.spec (GF := GF) (hG := hG))
     (hAt : lease.lessor.Attach.spec (GF := GF) (hG := hG))
     (hDt : lease.lessor.Detach.spec (GF := GF) (hG := hG))
@@ -99,7 +99,7 @@ theorem snap_backendOptsOk
       alarmApplyOk al ∗ authApplyOkM E.authMode ast E.RD ∗ lessorApplyOk lp ∗ clusterApplyOk cl ∗
       lease.lessorCfg lp ∗ (∃ n : Loc, membership.rcVersionChangedAddr cl ↦□ n) ∗
       lease.lessorInv lp (mvcc.api.mvccLeases E.γ) ⊢
-    apply.backendOptsOk (snapE E (snapγ γ π0 γB) (metaTMR γr.raft.raft.cl (futPhys π0 γB) γB P) ci d' g γB al ast lp cl d'.be)
+    apply.backendOptsOk (snapE E (snapγ γ π0 γB) (metaTMR γr.raft.raft.cl (futPhys π0 γB) γB P) ci d' g γB al ast lp cl d'.be γL)
       opts' := by
   subst hγB
   obtain ⟨Hu1, Hu2, Hu3, Hu4, Hu5, Hu6, Hu7, Hu8, Hu9⟩ := hopts
@@ -117,7 +117,7 @@ theorem snap_backendOptsOk
   · ipureintro; rfl
   isplitr
   · iunfold apply.envAus
-    simp only [snapE_γ, snapE_γs, snapE_Nx, snapE_Cp, snapE_Wt, snapE_stq]
+    simp only [snapE_γ, snapE_γs, snapE_Nx, snapE_Cp, snapE_Wt, snapE_stq, snapE_NxT]
     iunfold apply.envAus at Haus
     iexact Haus
   isplitr

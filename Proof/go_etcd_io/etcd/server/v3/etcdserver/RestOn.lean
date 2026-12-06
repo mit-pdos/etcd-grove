@@ -393,13 +393,15 @@ theorem kv_certPre_grantOn (E : apply.AEnv GF) (γ : ServerRaftNames) (γk : KVN
     (hNx : E.Nx = kvNxOn γ γk)
     (c : apply.Chain) (rq : apply.IRRModel) (log : mvcc.Log)
     (hk : apply.dispatchKind rq = .leaseGrant) :
-    kvNxOn (GF := GF) γ γk log ⊢ apply.certPre E c rq log := by
-  iintro #Hc
+    kvNxOn (GF := GF) γ γk log ∗ □ E.NxT (log) ⊢ apply.certPre E c rq log := by
+  iintro ⟨#Hc, #HcT⟩
   unfold apply.certPre
   imodintro
   iintro %oc %hs
   rw [apply.chainStep_grant_logAfter rq hk log c oc hs, hNx]
-  iexact Hc
+  isplitl []
+  · iexact Hc
+  · iexact HcT
 
 open Iris.ProofMode in
 /-- **The certificates a revocation's latest-state outcomes need, in the mode `on`**
@@ -412,12 +414,12 @@ theorem kv_certPreVW_revoke_on (E : apply.AEnv GF) (γ : ServerRaftNames) (γk :
     (γa : auth.AuthNames) (hs : List auth.AuthState) (hl : hs.getLast? = some s.1)
     (hlive : liveSt s.2.2.ids (mvcc.stateAfter s.2.1)) (h0 : W64 0 ∉ s.2.2.ids)
     (hdet : entryDetOn c₀ s m) :
-    kvNxOn (GF := GF) γ γk (kvEntryOn c₀ (apply.alarmChain true false false) s m).2.1 ⊢
+    kvNxOn (GF := GF) γ γk (kvEntryOn c₀ (apply.alarmChain true false false) s m).2.1 ∗ □ E.NxT ((kvEntryOn c₀ (apply.alarmChain true false false) s m).2.1) ⊢
       apply.certPreVW true E (apply.alarmChain true false false) rq s.2.1
         (apply.kvOutL (.on γa) hs (auth.authInfoM (apply.principalOf rq)) (.quota .backend) rq
           s.2.1) := by
   simp only [apply.certPreVW, ↓reduceIte]
-  iintro #Hc
+  iintro ⟨#Hc, #HcT⟩
   iunfold apply.certPreW
   iintro !> %oc %h
   have ho := outcomeOn_of_kvOutL_revoke c₀ s m rq ht hd hdec hv hr.2.1 hr.1 γa hs hl
@@ -426,7 +428,9 @@ theorem kv_certPreVW_revoke_on (E : apply.AEnv GF) (γ : ServerRaftNames) (γk :
   have hlog : oc.logAfter s.2.1 = (kvEntryOn c₀ (apply.alarmChain true false false) s m).2.1 := by
     rw [← he]
   rw [hlog, hNx]
-  iexact Hc
+  isplitl []
+  · iexact Hc
+  · iexact HcT
 
 open Iris.ProofMode in
 /-- **`srvRestT` one entry later through `Apply`'s post** (`srvRest_applyG` at any table: the table

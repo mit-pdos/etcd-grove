@@ -76,7 +76,7 @@ theorem github_com.mit_pdos.etcd_grove.examples.lib.durable.tryWrite.wp_proof
   subst htmp
   (try wp_auto)
   wp_apply durTmpOpen wp_OpenCT γ f R qc qd p s0 (W64 2 ||| W64 64 ||| W64 512) (W32 384) hf hok
-      durOpenFlag_ok.1 durOpenFlag_ok.2.1 durOpenFlag_ok.2.2 $$ [Hinv Hsi Hdi Hp Hnt Htmp Hpath Hperm]
+      durOpenFlag_ok.1 durOpenFlag_ok.2.1 durOpenFlag_ok.2.2 (by decide) $$ [Hinv Hsi Hdi Hp Hnt Htmp Hpath Hperm]
       as %fl %err ⟨Hpath, Hperm, %ht1, Hp, Hnt, Hres⟩
   · iframe; iframe #
   icases Hres with (⟨%herr, Htmp⟩ | ⟨%fd, %i, %hres, Htr, Hf, Hoff, Hfd⟩)

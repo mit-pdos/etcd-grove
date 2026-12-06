@@ -47,7 +47,7 @@ theorem apply.applierV3backend.Txn.wp_proof
   icases Hpre with ⟨%Hrq, #Hr, %L, %Hwn, #Hcp, Hpre⟩
   obtain ⟨Hwt, hnd⟩ := Hwn
   iunfold apply.mPreAt at Hpre
-  icases Hpre with ⟨⟨%c, Hw⟩, Hlive, Hard, Hres, %B, Hbk, Hhk, Htie, Hcs⟩
+  icases Hpre with ⟨⟨%c, Hw⟩, Hlive, Hard, Hres, %B, Hbk, Htk, Hhk, Htie, Hcs⟩
   iunfold apply.leasesLiveAt at Hlive
   icases Hlive with ⟨#Hknown, Hu, HltL, HWt⟩
   ihave #Hb' := Hb
@@ -113,8 +113,10 @@ theorem apply.applierV3backend.Txn.wp_proof
           intro t' ht'; rw [ht] at ht'; cases ht'
           exact ⟨fun _ => hig.2, fun _ h => by cases h⟩)
       simp only [apply.Outcome.logAfter]
-      ihave He := HauE $$ %log %c %_ %E.win Hw HWt Hnx
+      icases Hnx with ⟨Hnx, HnxT⟩
+      ihave He := HauE $$ %log %c %_ %E.win Hw HWt Hnx [HnxT]
         %(fun _ => apply.txnWinTgt E.win rq t log L Hwt ht hk hro hig) Hwit'
+      · iintro -; iexact HnxT
       iapply apply.auEnd_wand $$ He
       iintro HY
       isplitr
@@ -122,7 +124,7 @@ theorem apply.applierV3backend.Txn.wp_proof
       iexact HY
     · simp only [↓reduceIte]; itrivial
   iunfold srvApi.auRead at Hau
-  ihave Hkb : txn.kvBackend E.γ 1 B (E.Pk B) E.f $$ [Hbk Hhk]
+  ihave Hkb : txn.kvBackend E.γ (1 : Qp).half B (E.Pk B) E.f $$ [Hbk Hhk]
   · iunfold txn.kvBackend; iframe Hbk Hhk
   ihave Hcs : txn.csA (E.Pk B) E.f Pre Q Post $$ [Hcs]
   · iunfold srvApi.csContractA at Hcs; iunfold txn.csA; iexact Hcs
@@ -131,7 +133,7 @@ theorem apply.applierV3backend.Txn.wp_proof
   wp_apply hTODO
   ihave #HlgN := zapLoggerOk_orNil _ $$ Hlg
   wp_apply (hTxn.1 todoCtxVal mvcc.neverCd opts.Logger' r opts.TxnModeWriteWithSharedBuffer'
-      opts.KV' opts.Lessor' skip E.γ log t 1 B (E.Pk B) Pre Q Post E.f L none false _ _ E.win)
+      opts.KV' opts.Lessor' skip E.γ log t (1 : Qp).half B (E.Pk B) Pre Q Post E.f L none false _ _ E.win)
       $$ [$Hkv $Hmr $Hkb $Hle $Hr $Hu $HlgN $Hcs $Hau $Hwand]
     as %resp %trace %err ⟨Hmr, Hkb, %σr, -, Hout⟩
   · isplitr
@@ -167,7 +169,7 @@ theorem apply.applierV3backend.Txn.wp_proof
     iframe Hres He
     isplitl []
     · ipureintro; exact Herr.1
-    isplitl [Hw Hbk Hhk Htie Hu Hard HltL]
+    isplitl [Hw Hbk Htk Hhk Htie Hu Hard HltL]
     · iexists L
       isplitl []
       · ipureintro
@@ -175,7 +177,7 @@ theorem apply.applierV3backend.Txn.wp_proof
         intro t' ht'; rw [ht] at ht'; cases ht'
         exact ⟨fun h => absurd rfl h, fun hl _ => Herr.2.2.2 hl⟩
       iapply (apply.kvOwnAt_of_split E log B c L)
-      iframe Hw Htie Hbk Hhk Hard Hknown Hu HltL
+      iframe Hw Htie Hbk Htk Hhk Hard Hknown Hu HltL
     iright; iframe HPre; ipureintro
     (first | exact ⟨rfl, trivial⟩ | (simp only [apply.Outcome.logAfter]; exact ⟨rfl, trivial⟩) | simp_all [apply.Outcome.logAfter, apply.revokeIds_rejected, apply.grantRest_rejected, apply.revokeRest_rejected])
   · -- the run committed
@@ -205,7 +207,7 @@ theorem apply.applierV3backend.Txn.wp_proof
     cases hro : txn.txnReadonly t
     · simp only [Bool.false_eq_true, ↓reduceIte]
       icases HPP with ⟨HPost, %σw, -, ⟨%Hσ, Hw⟩⟩
-      isplitl [Hw Hbk Hhk Htie Hu Hard HltL]
+      isplitl [Hw Hbk Htk Hhk Htie Hu Hard HltL]
       · iexists L
         isplitl []
         · ipureintro
@@ -213,14 +215,14 @@ theorem apply.applierV3backend.Txn.wp_proof
           intro t' ht'; rw [ht] at ht'; cases ht'
           exact ⟨fun _ => Hok.2.2.2.2, fun _ h => by cases h⟩
         iapply (apply.kvOwnAt_of_split E _ B c L)
-        iframe Hw Htie Hbk Hhk Hard Hknown' Hu HltL
+        iframe Hw Htie Hbk Htk Hhk Hard Hknown' Hu HltL
       ileft; iexact HPost
     · simp only [↓reduceIte]
       icases HPP with ⟨HPre, ⟨%Hσ, Hw⟩⟩
       have hchs : txn.txnChs log t = [] := Hok.2.2.1 hro
       have hcl : mvcc.commitLog log (txn.txnChs log t) = log := by
         rw [hchs]; unfold mvcc.commitLog; simp
-      isplitl [Hw Hbk Hhk Htie Hu Hard HltL]
+      isplitl [Hw Hbk Htk Hhk Htie Hu Hard HltL]
       · simp only [txn.txnChs] at hcl
         rw [hcl]
         iexists L
@@ -231,7 +233,7 @@ theorem apply.applierV3backend.Txn.wp_proof
           exact ⟨fun _ => Hok.2.2.2.2, fun _ h => by cases h⟩
         iapply (apply.kvOwnAt_of_split E _ B c L)
         rw [hcl] at *
-        iframe Hw Htie Hbk Hhk Hard Hknown' Hu HltL
+        iframe Hw Htie Hbk Htk Hhk Hard Hknown' Hu HltL
       iright; iframe HPre; ipureintro
       have h' := hchs
       simp only [txn.txnChs] at h'

@@ -225,7 +225,13 @@ process's fsuid and fsgid (no `EOVERFLOW` from `may_create`), and no Linux secur
 filter or fanotify permission event denies or fails a call on them (no `EPERM`/`EACCES` from
 `may_delete`, `may_create`, `inode_permission` or an LSM hook; no `SECCOMP_RET_ERRNO`; no `FAN_DENY`);
 measured as contrasts in `assumption_no_io_err_test.go` (`TestNoIoErrPermissions`, `TestNoIoErrPermAncestor`,
-`TestNoIoErrPermFileWrite`, `TestNoIoErrProtectedSymlinks`, `TestNoIoErrProtectedRegular`).
+`TestNoIoErrPermFileWrite`, `TestNoIoErrProtectedSymlinks`, `TestNoIoErrProtectedRegular`). The clause is
+stated for covered files and directories whose modes grant the owner that access (read and write; read,
+write and search), which the program's own calls cannot undo: the trusted models are stuck on an
+`O_CREAT` open whose `perm` lacks owner read or write and on a `mkdir` whose mode lacks owner read, write
+or search (`models/os/model.go`'s `modelCreatePerm`, `models/syscall/model.go`'s `Mkdir`; etcd-grove#88,
+2026-12-06), and no translated code can `chmod` (`examples/osfs/semantics/meta_perm_owner.go`: measured as
+a non-root user, such modes give `EACCES` on the later `open` or walk).
 **Fds and locks** (configuration C's environment too; 2026-11-19, the user's decisions on the attack's
 findings F2' and F1'): at every `open` the process holds fewer fds than its `RLIMIT_NOFILE` soft limit
 and the system's open files are below `fs.file-max` (no `EMFILE`/`ENFILE`; measured as a contrast:

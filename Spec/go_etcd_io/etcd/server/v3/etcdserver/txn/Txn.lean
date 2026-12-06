@@ -86,7 +86,7 @@ abbrev txn.Txn.specSole : Prop :=
           txn.PathsIgnOk (mvcc.stateAfter log) (t.branch (txn.txnOk (mvcc.stateAfter log) t)) ∧
           txn.PathsLeaseOk (mvcc.stateAfter log) L (t.branch (txn.txnOk (mvcc.stateAfter log) t))⌝ ∗
         (∃ te' : Bool, traceutil.ownTrace trace te') ∗ ⌜∀ t0, ot = some t0 → te = false → trace = t0⌝ ∗
-        txn.txnResponseIs skip resp
+        txn.txnResponseIs skip (W64 (log.length : Int)) (mvcc.stateAfter log) resp
           (W64 (mvcc.writeRev log (txn.txnChs log t) : Int)) t
           (txn.srvRunTxn (W64 (log.length : Int)) (mvcc.stateAfter log) t).1
           (txn.srvRunTxn (W64 (log.length : Int)) (mvcc.stateAfter log) t).2.2 ∗
@@ -126,13 +126,13 @@ abbrev txn.Txn.specRead : Prop :=
             ⌜∀ t0, ot = some t0 → te = false → t' = t0⌝)) ∨
          (⌜err = GoInterface.nil ∧ trace ≠ null⌝ ∗
            (∃ te' : Bool, traceutil.ownTrace trace te') ∗ ⌜∀ t0, ot = some t0 → te = false → trace = t0⌝ ∗
-           txn.txnResponseIs skip resp (W64 (σ.rev : Int)) t
+           txn.txnResponseIs skip (W64 (σ.log.length : Int)) (mvcc.stateAfter σ.log) resp (W64 (σ.rev : Int)) t
              (txn.srvRunTxn (W64 (σ.log.length : Int)) (mvcc.stateAfter σ.log) t).1
              (txn.srvRunTxn (W64 (σ.log.length : Int)) (mvcc.stateAfter σ.log) t).2.2 ∗
            txn.respHdrOwn (structFieldRef etcdserverpb.TxnResponse go!"Header" resp) ∗ txn.txnRespRt resp) ∨
          (⌜trace ≠ null⌝ ∗ (∃ te' : Bool, traceutil.ownTrace trace te') ∗
            ⌜∀ t0, ot = some t0 → te = false → trace = t0⌝ ∗
-           txn.txnRangeErr err ∗ txn.roTxnRespRd resp ∗
+           txn.txnRangeErr err ∗ mvcc.ctxErrorfAt go!"applyTxn: failed Range: " err ∗ txn.roTxnRespRd resp ∗
            txn.respHdrOwn (structFieldRef etcdserverpb.TxnResponse go!"Header" resp))) }}
 
 /-- **`Txn`'s spec**: at the sole writer (`specSole`, the apply thread) and at a reader

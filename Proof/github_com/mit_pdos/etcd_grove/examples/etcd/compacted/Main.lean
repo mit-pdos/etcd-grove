@@ -111,10 +111,10 @@ theorem Main.wp_proof [HasExt reflectExt]
   (try wp_auto)
   -- the ghost state `NewServer` takes (`alloc1`)
   have hblen0 : boot.length = 1 := by rw [Hbf.boot.1]; rfl
-  imod (etcdstart.alloc1_false hne id ctxs boot Hbf (putgetcDir id) (dirOne_member id _)
-      (by omega) (by omega) (cmp := true)) $$ Hmarsh
-    with ⟨%γ, %ρ, %E₀, %Φs, %γn, %Hal, Hmb, #Hnet, Hetcd⟩
-  obtain ⟨hvs, hrule, hboot, hγn1, hγn2, hlog, -, hkr⟩ := Hal
+  imod (etcdstart.alloc1_falseW hne id ctxs boot Hbf (putgetcDir id) (dirOne_member id _)
+      (by omega) (by omega)) $$ Hmarsh
+    with ⟨%γ, %ρ, %E₀, %Φs, %γn, #Hpin, %Hal, Hmb, #Hnet, Hetcd⟩
+  obtain ⟨hvs, hrule, hboot, hγn1, hγn2, hlog, hkr⟩ := Hal
   have hblen : (LogEntry.toEntries boot 0).length ≤ 2 ^ 60 := by
     simp [LogEntry.toEntries, hblen0]
   -- `StartPeriodicServer("putgetc", "127.0.0.1:23801", clientAddr, period, lg)` (periodic mode,
@@ -142,6 +142,7 @@ theorem Main.wp_proof [HasExt reflectExt]
   icases etcdstart.memberUp_served _ _ _ _ _ _ _ $$ Hup with ⟨%E, %cfg, %γw, %HEc, #Hreq, #Hrd,
     #Hsf, Hgo, Hlg3, Hbemu, #Hwb, Hstk, -, -⟩
   obtain ⟨HEa, HEo, HElg, HEtr, HEw, HEmto⟩ := HEc
+  ihave #HpinM := kvWlIsM_none E.authOn ρ.kv $$ Hpin
   -- `Serve(s, clientAddr)`, with etcd's KV calls registered at the address
   haveI := Hms
   ihave ⟨%HsvOff, #HreqM, #HrdM, #Hlb⟩ := etcdstart.serveViews_off srv E { ρ with wait := γw } ρ.rd
@@ -149,7 +150,7 @@ theorem Main.wp_proof [HasExt reflectExt]
   · iframe #
   ihave #HzlgC : zapLoggerOk cfg.Logger' $$ []
   · rw [HElg]; iexact Hlgz
-  wp_apply (wp_Serve srv go!"127.0.0.1:23791" E { ρ with wait := γw } ρ.rd cfg
+  wp_apply (wp_Serve srv go!"127.0.0.1:23791" E { ρ with wait := γw } ρ.rd none cfg
       (fun cid mid _ => iprop(etcdstart.etcdKVAt go!"127.0.0.1:23791" E { ρ with wait := γw } ρ.rd cid mid ∗ srvGoRes srv)))
     $$ [Haddr Hlg3 Hbemu Hgo Hstk] as %serr Hs
   · iframe; iframe #
@@ -158,7 +159,7 @@ theorem Main.wp_proof [HasExt reflectExt]
     iintro %gs %lis %cid %mid %R Hg
     rw [HsvOff.1]
     ihave Hg := etcdstart.grpcUpM_false _ _ _ _ _ _ _ _ _ _ $$ Hg
-    iapply (etcdstart.kv_served_go srv E { ρ with wait := γw } ρ.rd gs lis go!"127.0.0.1:23791" cid mid
+    iapply (etcdstart.kv_served_go0 srv E { ρ with wait := γw } ρ.rd gs lis go!"127.0.0.1:23791" cid mid
       R Hrb48 Hrf rfl HLv)
     iframe; iframe #
   icases Hs with (%Hserr | ⟨%Hserr, %cid, %mid, %R, #Hkv, Hgo⟩)

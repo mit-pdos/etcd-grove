@@ -94,7 +94,7 @@ theorem Member.wp_proof
   -- the cluster's lease mode is `.none` (`ClusterOk`'s): `Serve_dist` takes the member at the view's mode
   -- `c.view.kv.lm`, the slice's `.none`
   have Hlm : c.view.kv.lm = .none := by
-    obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, hlm, -⟩ := Hcok
+    obtain ⟨-, -, -, -, -, -, -, -, -, -, -, hlm, -⟩ := Hcok
     exact hlm
   iunfold etcd_dist.memberNamesShare at Hnames
   icases Hnames with ⟨Hlh, Hlslot, -⟩
@@ -131,7 +131,16 @@ theorem Member.wp_proof
   subst Herr
   wp_auto
   -- `Serve(s, client)` on a member machine, at the cluster's view (`Serve_dist`)
-  wp_apply (wp_Serve_dist srv client ρ E₀ lg γn id c.view (fun h => absurd h Bool.false_ne_true)) $$ [Hup] as %serr -
+  -- (FIT (A) step 2) the cluster's workload pin (out of its facts) and the address at `none`
+  ihave #HpinM : kvWlIsM (GF := GF) c.view.auth c.view.kv none $$ []
+  · simp only [etcd_dist.ClusterNames.view]
+    iapply kvWlIsM_none
+    rw [← kvWlIsM_false]
+    iapply (etcdstart.clusterFacts_pin c.γ c.γk c.issued c.cnt c.wn c.fs c.gen false)
+    iexact Hcf
+  ihave #HaddrW : etcd_dist.etcdAddrAtW (Gg := hG.goose_globalGS) client c.view none id $$ []
+  · rw [← etcd_dist.etcdAddrAt_eq_W]; iexact Haddr
+  wp_apply (wp_Serve_dist srv client ρ E₀ lg γn id c.view none (fun h => absurd h Bool.false_ne_true)) $$ [Hup] as %serr -
   · iframe; iframe #
     isplitr
     · ipureintro; exact ⟨Hms, Hbuq, Hrf, HLv, Hcg, Or.inl rfl⟩

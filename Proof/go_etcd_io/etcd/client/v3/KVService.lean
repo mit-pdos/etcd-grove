@@ -91,7 +91,8 @@ message `m` of the server's response of the operation `op` with result `res` (th
 zeroed by a fast keys-only read) and `More` as a top-level range's (`srvMore` of the selection;
 false if count-only), or nothing if header-only; a put's; a delete's count; a nested
 transaction's verdict and its branch's responses. The inner headers' revisions and a put's or
-delete's previous key-values are unconstrained (the server's `responseOpIs` leaves them so). -/
+delete's previous key-values are unconstrained here (the server's `responseOpIs` ties them to the state the
+operation ran on, since 2026-12-06; this relation does not need it). -/
 def opRespRel (skip : Bool) : TxnOp → TxnOpResult → OpRespM → Prop
   | .get o, .range sel n, .range _ kvs more count =>
       if skip then kvs = [] ∧ more = false ∧ count = W64 0
@@ -424,6 +425,17 @@ def etcdTxnSpec (E : apply.AEnv GF) (γw γr : ReadNames) (cid mid : w64) :
     GrpcSpec (GF := GF) pbTxnRequest pbTxnResponse :=
   etcdTxnSpecW E γw γr cid mid
 
+/-- **`etcdTxnSpec` within the cluster's workload `wl`** (FIT (A) step 2, #81): a writing transaction's writes
+within `wl` (`KVOp.inWO`), what the server's handler at `wl` asks (`v3rpc.srvKVAns … wl …`). At `none`,
+`etcdTxnSpec` (`etcdTxnSpecWl_none`). -/
+def etcdTxnSpecWl (E : apply.AEnv GF) (γw γr : ReadNames) (wl : Option KVWl) (cid mid : w64) :
+    GrpcSpec (GF := GF) pbTxnRequest pbTxnResponse :=
+  fun t Φ => iprop(⌜txn.txnReadonly t = false → KVOp.inWO wl (.txn t)⌝ ∗ etcdTxnSpec E γw γr cid mid t Φ)
+
+theorem etcdTxnSpecWl_none (E : apply.AEnv GF) (γw γr : ReadNames) (cid mid : w64) t Φ :
+    etcdTxnSpec (GF := GF) E γw γr cid mid t Φ ⊢ etcdTxnSpecWl E γw γr none cid mid t Φ := by
+  iintro H; unfold etcdTxnSpecWl; iframe H; ipureintro; exact fun _ => KVOp.inWO_none _
+
 end reply
 
 section defs
@@ -572,6 +584,16 @@ types). -/
 def etcdPutSpec (E : apply.AEnv GF) (γr : ReadNames) (cid mid : w64) :
     GrpcSpec (GF := GF) pbPutRequest pbPutResponse :=
   etcdPutSpecW E γr cid mid
+
+/-- **`etcdPutSpec` within the cluster's workload `wl`** (FIT (A) step 2, #81): the put within `wl`
+(`KVOp.inWO`), what the server's handler at `wl` asks. At `none`, `etcdPutSpec` (`etcdPutSpecWl_none`). -/
+def etcdPutSpecWl (E : apply.AEnv GF) (γr : ReadNames) (wl : Option KVWl) (cid mid : w64) :
+    GrpcSpec (GF := GF) pbPutRequest pbPutResponse :=
+  fun o Φ => iprop(⌜KVOp.inWO wl (.put o)⌝ ∗ etcdPutSpec E γr cid mid o Φ)
+
+theorem etcdPutSpecWl_none (E : apply.AEnv GF) (γr : ReadNames) (cid mid : w64) o Φ :
+    etcdPutSpec (GF := GF) E γr cid mid o Φ ⊢ etcdPutSpecWl E γr none cid mid o Φ := by
+  iintro H; unfold etcdPutSpecWl; iframe H; ipureintro; exact KVOp.inWO_none _
 
 end defs
 
@@ -917,6 +939,80 @@ theorem etcdTxnSpec_E (E : apply.AEnv GF) (γw γr : ReadNames) (cid mid : w64) 
   · iexact Hk
   · iintro -; iapply HΨe
 
+
+/-- **etcd's `Put` with the caller's error outcome, within the cluster's workload `wl`** (persistent
+registration's spec; the union of kvscw's error outcome, #84, and FIT (A) step 2's bound, #81, decided by
+coordinator-E, #84 7457786392): `etcdPutSpecE`'s, the put within `wl` (`KVOp.inWO`, where `etcdPutSpecWl`
+has it). What a server whose handlers run at `wl` registers. At `none`, `etcdPutSpecE`
+(`etcdPutSpecEWl_none`, `etcdPutSpecEWl_E`). -/
+def etcdPutSpecEWl (E : apply.AEnv GF) (γr : ReadNames) (wl : Option KVWl) (cid mid : w64) :
+    GrpcSpecMd (GF := GF) pbPutRequest pbPutResponse :=
+  fun md o Φ Ψe => iprop(⌜KVOp.inWO wl (.put o)⌝ ∗ etcdPutSpecE E γr cid mid md o Φ Ψe)
+
+/-- `etcdPutSpecE`'s caller meets `etcdPutSpecEWl` at `none`. -/
+theorem etcdPutSpecEWl_none (E : apply.AEnv GF) (γr : ReadNames) (cid mid : w64) :
+    ∀ md o Φ Ψe, etcdPutSpecE (GF := GF) E γr cid mid md o Φ Ψe ⊢
+      |==> etcdPutSpecEWl E γr none cid mid md o Φ Ψe := by
+  intro md o Φ Ψe
+  unfold etcdPutSpecEWl
+  iintro H; imodintro; iframe H; ipureintro; exact KVOp.inWO_none _
+
+/-- `etcdPutSpecEWl`'s caller meets `etcdPutSpecE`, at any `wl`. -/
+theorem etcdPutSpecEWl_E (E : apply.AEnv GF) (γr : ReadNames) (wl : Option KVWl) (cid mid : w64) :
+    ∀ md o Φ Ψe, etcdPutSpecEWl (GF := GF) E γr wl cid mid md o Φ Ψe ⊢
+      |==> etcdPutSpecE E γr cid mid md o Φ Ψe := by
+  intro md o Φ Ψe
+  unfold etcdPutSpecEWl
+  iintro ⟨-, H⟩; imodintro; iexact H
+
+/-- `etcdPutSpecWl`'s caller, giving the error outcome at every description, meets `etcdPutSpecEWl`. -/
+theorem etcdPutSpecWl_EWl (E : apply.AEnv GF) (γr : ReadNames) (wl : Option KVWl) (cid mid : w64) :
+    ∀ md o Φ Ψe, GrpcSpec.md (etcdPutSpecWl (GF := GF) E γr wl cid mid) md o Φ Ψe ⊢
+      |==> etcdPutSpecEWl E γr wl cid mid md o Φ Ψe := by
+  intro md o Φ Ψe
+  unfold GrpcSpec.md etcdPutSpecWl etcdPutSpecEWl
+  iintro ⟨⟨%Hw, H⟩, #HΨe⟩
+  imod (etcdPutSpec_E E γr cid mid md o Φ Ψe) $$ [H] with H
+  · unfold GrpcSpec.md; iframe H; iexact HΨe
+  imodintro; iframe H; ipureintro; exact Hw
+
+/-- **etcd's `Txn` with the caller's error outcome, within the cluster's workload `wl`** (the union of
+kvscw's error outcome, #84, and FIT (A) step 2's bound, #81, decided by coordinator-E, #84 7457786392):
+`etcdTxnSpecE`'s, a writing transaction's writes within `wl` (where `etcdTxnSpecWl` has it). What a server
+whose handlers run at `wl` registers. At `none`, `etcdTxnSpecE` (`etcdTxnSpecEWl_none`,
+`etcdTxnSpecEWl_E`). -/
+def etcdTxnSpecEWl (E : apply.AEnv GF) (γw γr : ReadNames) (wl : Option KVWl) (cid mid : w64) :
+    GrpcSpecMd (GF := GF) pbTxnRequest pbTxnResponse :=
+  fun md t Φ Ψe => iprop(⌜txn.txnReadonly t = false → KVOp.inWO wl (.txn t)⌝ ∗
+    etcdTxnSpecE E γw γr cid mid md t Φ Ψe)
+
+/-- `etcdTxnSpecE`'s caller meets `etcdTxnSpecEWl` at `none`. -/
+theorem etcdTxnSpecEWl_none (E : apply.AEnv GF) (γw γr : ReadNames) (cid mid : w64) :
+    ∀ md t Φ Ψe, etcdTxnSpecE (GF := GF) E γw γr cid mid md t Φ Ψe ⊢
+      |==> etcdTxnSpecEWl E γw γr none cid mid md t Φ Ψe := by
+  intro md t Φ Ψe
+  unfold etcdTxnSpecEWl
+  iintro H; imodintro; iframe H; ipureintro; exact fun _ => KVOp.inWO_none _
+
+/-- `etcdTxnSpecEWl`'s caller meets `etcdTxnSpecE`, at any `wl`. -/
+theorem etcdTxnSpecEWl_E (E : apply.AEnv GF) (γw γr : ReadNames) (wl : Option KVWl) (cid mid : w64) :
+    ∀ md t Φ Ψe, etcdTxnSpecEWl (GF := GF) E γw γr wl cid mid md t Φ Ψe ⊢
+      |==> etcdTxnSpecE E γw γr cid mid md t Φ Ψe := by
+  intro md t Φ Ψe
+  unfold etcdTxnSpecEWl
+  iintro ⟨-, H⟩; imodintro; iexact H
+
+/-- `etcdTxnSpecWl`'s caller, giving the error outcome at every description, meets `etcdTxnSpecEWl`. -/
+theorem etcdTxnSpecWl_EWl (E : apply.AEnv GF) (γw γr : ReadNames) (wl : Option KVWl) (cid mid : w64) :
+    ∀ md t Φ Ψe, GrpcSpec.md (etcdTxnSpecWl (GF := GF) E γw γr wl cid mid) md t Φ Ψe ⊢
+      |==> etcdTxnSpecEWl E γw γr wl cid mid md t Φ Ψe := by
+  intro md t Φ Ψe
+  unfold GrpcSpec.md etcdTxnSpecWl etcdTxnSpecEWl
+  iintro ⟨⟨%Hw, H⟩, #HΨe⟩
+  imod (etcdTxnSpec_E E γw γr cid mid md t Φ Ψe) $$ [H] with H
+  · unfold GrpcSpec.md; iframe H; iexact HΨe
+  imodintro; iframe H; ipureintro; exact Hw
+
 end defs
 
 section defsHF
@@ -1041,6 +1137,17 @@ def etcdDeleteSpec (E : apply.AEnv GF) (γr : ReadNames) (cid mid : w64) :
     GrpcSpec (GF := GF) pbDeleteRangeRequest pbDeleteRangeResponse :=
   etcdDeleteSpecW E γr cid mid
 
+/-- **`etcdDeleteSpec` within the cluster's workload `wl`** (FIT (A), #81 7457510385): the delete within `wl`
+(`KVOp.inWO`: the keys it removes), what the server's handler at `wl` asks. At `none`, `etcdDeleteSpec`
+(`etcdDeleteSpecWl_none`). -/
+def etcdDeleteSpecWl (E : apply.AEnv GF) (γr : ReadNames) (wl : Option KVWl) (cid mid : w64) :
+    GrpcSpec (GF := GF) pbDeleteRangeRequest pbDeleteRangeResponse :=
+  fun o Φ => iprop(⌜KVOp.inWO wl (.deleteRange o)⌝ ∗ etcdDeleteSpec E γr cid mid o Φ)
+
+theorem etcdDeleteSpecWl_none (E : apply.AEnv GF) (γr : ReadNames) (cid mid : w64) o Φ :
+    etcdDeleteSpec (GF := GF) E γr cid mid o Φ ⊢ etcdDeleteSpecWl E γr none cid mid o Φ := by
+  iintro H; unfold etcdDeleteSpecWl; iframe H; ipureintro; exact KVOp.inWO_none _
+
 end defs
 
 section defsHF
@@ -1054,12 +1161,12 @@ attribute [local instance] GooseGlobalGS.gooseInvGS
 /-- **etcd's spec of the KV service's `Compact`** (the client's `kv.Compact`, 2026-11-01): a caller
 asking a compaction at a revision past `0` (M2's scope) at least the cluster's retention behind
 one the KV has reached (`kvRevLbZ`, C3's server stage, 2026-11-02), not
-physical, on a compacting server (`γr.kv.cmp`, M2's scope), gets a reply message with the
+physical (M2's scope), gets a reply message with the
 member's header. A compaction is not a state change of the clients' KV (M2's A4): no update. -/
 def etcdCompactSpecW (E : apply.AEnv GF) (γr : ReadNames) (cid mid : w64) :
     CompactReqM → (CompactRespM → IProp GF) → IProp GF :=
   fun (o : CompactReqM) (Φ : CompactRespM → IProp GF) =>
-    iprop(⌜1 ≤ sint.Z o.revision ∧ o.physical = false ∧ γr.kv.cmp = true⌝ ∗
+    iprop(⌜1 ≤ sint.Z o.revision ∧ o.physical = false⌝ ∗
       kvRevLbZ γr.kv (sint.Z o.revision + γr.kv.cret) ∗
       ∀ m : CompactRespM, ⌜m.hdr.clusterId = cid ∧ m.hdr.memberId = mid⌝ -∗ Φ m)
 
@@ -1247,6 +1354,47 @@ def kvRegsAt (x : SrvAt GF) : IProp GF :=
 instance kvRegsAt_persistent (x : SrvAt GF) : Persistent (kvRegsAt x) := by
   unfold kvRegsAt; infer_instance
 
+/-- **`kvRegsAt` within the cluster's workload `wl`** (persistent; FIT (A) step 2, #81): `Put`, `DeleteRange`
+(#81 7457510385) and `Txn` registered at their specs within `wl` (`etcdPutSpecEWl`, `etcdDeleteSpecWl`,
+`etcdTxnSpecEWl`, `Put`'s and `Txn`'s with the error outcome: what a server whose handlers run at `wl`
+registers); the other methods as in `kvRegsAt`, which is the form at `none` (`kvRegsAtW_none`). -/
+def kvRegsAtW (wl : Option KVWl) (x : SrvAt GF) : IProp GF :=
+  iprop(isGrpcRpcMd x.addr go!"/etcdserverpb.KV/Put" (etcdPutSpecEWl x.E x.γr wl x.cid x.mid) ∗
+    isGrpcRpcMd x.addr go!"/etcdserverpb.KV/Range" (etcdRangeSpecE x.E x.γr x.cid x.mid) ∗
+    isGrpcRpc x.addr go!"/etcdserverpb.KV/DeleteRange"
+      (etcdDeleteSpecWl x.E x.γr wl x.cid x.mid) ∗
+    isGrpcRpcMd x.addr go!"/etcdserverpb.KV/Txn" (etcdTxnSpecEWl x.E x.γr x.γr wl x.cid x.mid) ∗
+    isGrpcRpc x.addr go!"/etcdserverpb.KV/Compact" (etcdCompactSpec x.E x.γr x.cid x.mid))
+
+instance kvRegsAtW_persistent (wl : Option KVWl) (x : SrvAt GF) : Persistent (kvRegsAtW wl x) := by
+  unfold kvRegsAtW; infer_instance
+
+/-- The registrations at `none` are `kvRegsAt`'s. -/
+theorem kvRegsAtW_none (x : SrvAt GF) : kvRegsAtW none x ⊢ kvRegsAt x := by
+  iintro #H
+  iunfold kvRegsAtW at H
+  icases H with ⟨#H1, #H2, #H3, #H4, #H5⟩
+  unfold kvRegsAt
+  iframe #
+  isplitl []
+  · iapply (isGrpcRpcMd_mono_upd _ _ _ _ (etcdPutSpecEWl_none x.E x.γr x.cid x.mid)) $$ H1
+  isplitl []
+  · iapply (isGrpcRpc_mono _ _ _ _ (etcdDeleteSpecWl_none x.E x.γr x.cid x.mid)) $$ H3
+  iapply (isGrpcRpcMd_mono_upd _ _ _ _ (etcdTxnSpecEWl_none x.E x.γr x.γr x.cid x.mid)) $$ H4
+
+/-- **The members' unrestricted registrations are ones within any `wl`**. -/
+theorem kvRegsAt_W (wl : Option KVWl) (x : SrvAt GF) : kvRegsAt x ⊢ kvRegsAtW wl x := by
+  iintro #H
+  iunfold kvRegsAt at H
+  icases H with ⟨#H1, #H2, #H3, #H4, #H5⟩
+  unfold kvRegsAtW
+  iframe #
+  isplitl []
+  · iapply (isGrpcRpcMd_mono_upd _ _ _ _ (etcdPutSpecEWl_E x.E x.γr wl x.cid x.mid)) $$ H1
+  isplitl []
+  · iapply (isGrpcRpc_mono _ _ _ _ (fun o Φ => by unfold etcdDeleteSpecWl; iintro ⟨-, H⟩; iexact H)) $$ H3
+  iapply (isGrpcRpcMd_mono_upd _ _ _ _ (etcdTxnSpecEWl_E x.E x.γr x.γr wl x.cid x.mid)) $$ H4
+
 /-! ## A `*kv` of the members: the client's side of etcd's KV service (D44, 2026-10-25)
 
 **`isKV api ms`** (persistent) is what the client's KV calls take: its `*kv` over a connection to
@@ -1342,6 +1490,27 @@ theorem kvRegs_one (a : GoString) (E : apply.AEnv GF) (γr : ReadNames) (cid mid
   unfold kvRegs srvsAt
   exact (BigSepL.bigSepL_singleton (PROP := IProp GF) (Φ := fun _ x => kvRegsAt x)).2
 
+/-- **`kvRegs` within the cluster's workload `wl`** (persistent; FIT (A) step 2, #81): `kvRegsAtW` at each
+member. -/
+def kvRegsW (wl : Option KVWl) (ms : List (SrvAt GF)) : IProp GF :=
+  iprop([∗list] x ∈ ms, kvRegsAtW wl x)
+
+instance kvRegsW_persistent (wl : Option KVWl) (ms : List (SrvAt GF)) : Persistent (kvRegsW wl ms) := by
+  unfold kvRegsW; infer_instance
+
+theorem kvRegsW_one (wl : Option KVWl) (a : GoString) (E : apply.AEnv GF) (γr : ReadNames) (cid mid : w64) :
+    kvRegsAtW wl (⟨a, E, γr, cid, mid⟩ : SrvAt GF) ⊢ kvRegsW wl (srvsAt [a] E γr cid mid) := by
+  unfold kvRegsW srvsAt
+  exact (BigSepL.bigSepL_singleton (PROP := IProp GF) (Φ := fun _ x => kvRegsAtW wl x)).2
+
+/-- At `none`, `kvRegsW` is `kvRegs`. -/
+theorem kvRegsW_none (ms : List (SrvAt GF)) : kvRegsW none ms ⊢ kvRegs ms := by
+  unfold kvRegsW kvRegs
+  iintro #H
+  iapply BigSepL.bigSepL_mono ?_ $$ H
+  intro _ x _
+  exact kvRegsAtW_none x
+
 /-- **etcd's `Put` at a connection to the members `ms`**: the members' specs' conjunction. -/
 def kvPutSpec (ms : List (SrvAt GF)) : GrpcSpec (GF := GF) pbPutRequest pbPutResponse :=
   anySpec ms fun x => etcdPutSpec x.E x.γr x.cid x.mid
@@ -1390,6 +1559,21 @@ theorem kvRegs_rpcDelete (ms : List (SrvAt GF)) :
 theorem kvRegs_rpcTxn (ms : List (SrvAt GF)) :
     kvRegs ms ⊢ isGrpcRpcs (ms.map SrvAt.addr) go!"/etcdserverpb.KV/Txn" (kvTxnSpec ms) :=
   (kvRegs_txn ms).trans (isGrpcRpcs_anySpec ms SrvAt.addr _ _)
+
+/-- **etcd's `Txn` at a connection to the members `ms`, within the workload `wl`** (FIT (A) step 2, #81):
+the members' bounded specs' conjunction. -/
+def kvTxnSpecWl (ms : List (SrvAt GF)) (wl : Option KVWl) : GrpcSpec (GF := GF) pbTxnRequest pbTxnResponse :=
+  anySpec ms fun x => etcdTxnSpecWl x.E x.γr x.γr wl x.cid x.mid
+
+/-- The members' registrations within `wl` register `Txn` at the bounded conjunction. -/
+theorem kvRegsW_rpcTxn (wl : Option KVWl) (ms : List (SrvAt GF)) :
+    kvRegsW wl ms ⊢ isGrpcRpcs (ms.map SrvAt.addr) go!"/etcdserverpb.KV/Txn" (kvTxnSpecWl ms wl) := by
+  refine .trans ?_ (isGrpcRpcs_anySpec ms SrvAt.addr _ _)
+  unfold kvRegsW
+  exact BigSepL.bigSepL_mono fun _ => by
+    iintro #H; iunfold kvRegsAtW at H; icases H with ⟨-, -, -, #H1, -⟩
+    iapply (isGrpcRpc_md _ _ _).2
+    iapply (isGrpcRpcMd_mono_upd _ _ _ _ (etcdTxnSpecWl_EWl _ _ _ _ _ _)) $$ H1
 
 /-- **The caller's floor at the members** (persistent): each member's certificate of the log
 `F` (`[]` is free, `monoListLbOwn_nil`). -/
@@ -1709,6 +1893,21 @@ theorem txnSpec_of (ms : List (SrvAt GF)) (c : w64) (F : mvcc.Log) (t : TxnModel
       iexists x
       iframe Hm Hrv
       ipureintro; exact hx)
+
+/-- `txnSpec_of` within the workload `wl`: a writing transaction's writes within it. -/
+theorem txnSpecW_of (ms : List (SrvAt GF)) (wl : Option KVWl) (c : w64) (F : mvcc.Log) (t : TxnModel)
+    (Q : KVState → IProp GF) (hn : txnNestOk t) (hin : txn.txnReadonly t = true → txnModelIn t)
+    (hw : txn.txnReadonly t = false → KVOp.inWO wl (.txn t)) :
+    knownAt ms c F ∗ txnUpd ms t Q ⊢ kvTxnSpecWl ms wl t (txnAns ms c F t Q) := by
+  refine (txnSpec_of ms c F t Q hn hin).trans ?_
+  unfold kvTxnSpec kvTxnSpecWl anySpec
+  refine BigAndL.bigAndL_mono fun _ x _ => ?_
+  show etcdTxnSpec x.E x.γr x.γr x.cid x.mid t _ ⊢ etcdTxnSpecWl x.E x.γr x.γr wl x.cid x.mid t _
+  unfold etcdTxnSpecWl
+  iintro H
+  isplitl []
+  · ipureintro; exact hw
+  iexact H
 
 /-! ### One server over its endpoints (`srvsAt`)
 
@@ -2289,6 +2488,7 @@ theorem txnAu_updR (dup : Bool) (γ : KVNames) (t : TxnModel) (Q : KVState → I
       iright
       iexact Hu
 
+
 /-- A write's update, by the client's kind, is a `*kv`'s precondition at the endpoints `addrs`. -/
 theorem kvReqPre_of_upd (api : Loc) (addrs : List GoString) (dup : Bool) (P P' : IProp GF)
     (h : P ⊢ P') : kvDupNR dup addrs ∗ writeUpd (!dup) P ⊢ kvReqPre api addrs P' := by
@@ -2825,8 +3025,41 @@ gets a reply; the error outcome at every description. -/
 def etcdCompactSpecV (γk : KVNames) :
     GrpcMd → CompactReqM → (CompactRespM → IProp GF) → (GoString → IProp GF) → IProp GF :=
   fun _ (o : CompactReqM) (Φ : CompactRespM → IProp GF) (Ψe : GoString → IProp GF) =>
-    iprop((□ ∀ d, Ψe d) ∗ ⌜1 ≤ sint.Z o.revision ∧ o.physical = false ∧ γk.cmp = true⌝ ∗
+    iprop((□ ∀ d, Ψe d) ∗ ⌜1 ≤ sint.Z o.revision ∧ o.physical = false⌝ ∗
       kvRevLbZ γk (sint.Z o.revision + γk.cret) ∗ ∀ m : CompactRespM, Φ m)
+
+/-- **`etcdPutSpecV` within the cluster's workload `wl`** (FIT (A) step 2, #81): the put within `wl`. At
+`none`, `etcdPutSpecV` (`etcdPutSpecVW_none`). -/
+def etcdPutSpecVW (γk : KVNames) (wl : Option KVWl) :
+    GrpcMd → OpFull → (PutRespM → IProp GF) → (GoString → IProp GF) → IProp GF :=
+  fun md (o : OpFull) (Φ : PutRespM → IProp GF) (Ψe : GoString → IProp GF) =>
+    iprop(⌜KVOp.inWO wl (.put o)⌝ ∗ etcdPutSpecV γk md o Φ Ψe)
+
+theorem etcdPutSpecVW_none (γk : KVNames) md o Φ Ψe :
+    etcdPutSpecV (GF := GF) γk md o Φ Ψe ⊢ etcdPutSpecVW γk none md o Φ Ψe := by
+  iintro H; unfold etcdPutSpecVW; iframe H; ipureintro; exact KVOp.inWO_none _
+
+/-- **`etcdDeleteSpecV` within the cluster's workload `wl`** (FIT (A), #81 7457510385): the delete within
+`wl`. At `none`, `etcdDeleteSpecV` (`etcdDeleteSpecVW_none`). -/
+def etcdDeleteSpecVW (γk : KVNames) (wl : Option KVWl) :
+    GrpcMd → OpFull → (DelRespM → IProp GF) → (GoString → IProp GF) → IProp GF :=
+  fun md (o : OpFull) (Φ : DelRespM → IProp GF) (Ψe : GoString → IProp GF) =>
+    iprop(⌜KVOp.inWO wl (.deleteRange o)⌝ ∗ etcdDeleteSpecV γk md o Φ Ψe)
+
+theorem etcdDeleteSpecVW_none (γk : KVNames) md o Φ Ψe :
+    etcdDeleteSpecV (GF := GF) γk md o Φ Ψe ⊢ etcdDeleteSpecVW γk none md o Φ Ψe := by
+  iintro H; unfold etcdDeleteSpecVW; iframe H; ipureintro; exact KVOp.inWO_none _
+
+/-- **`etcdTxnSpecV` within the cluster's workload `wl`** (FIT (A) step 2, #81): a writing transaction's
+writes within `wl`. At `none`, `etcdTxnSpecV` (`etcdTxnSpecVW_none`). -/
+def etcdTxnSpecVW (γk : KVNames) (wl : Option KVWl) :
+    GrpcMd → TxnModel → (TxnRespM → IProp GF) → (GoString → IProp GF) → IProp GF :=
+  fun md (t : TxnModel) (Φ : TxnRespM → IProp GF) (Ψe : GoString → IProp GF) =>
+    iprop(⌜txn.txnReadonly t = false → KVOp.inWO wl (.txn t)⌝ ∗ etcdTxnSpecV γk md t Φ Ψe)
+
+theorem etcdTxnSpecVW_none (γk : KVNames) md t Φ Ψe :
+    etcdTxnSpecV (GF := GF) γk md t Φ Ψe ⊢ etcdTxnSpecVW γk none md t Φ Ψe := by
+  iintro H; unfold etcdTxnSpecVW; iframe H; ipureintro; exact fun _ => KVOp.inWO_none _
 
 end viewHF
 
@@ -3005,8 +3238,8 @@ def kvRegsV (a : GoString) (γ : KVNames) : IProp GF :=
       go!"/etcdserverpb.KV/DeleteRange" (etcdDeleteSpecV γ) ∗
     isGrpcRpcMd (Req := pbTxnRequest) (Rep := pbTxnResponse) a go!"/etcdserverpb.KV/Txn"
       (etcdTxnSpecV γ) ∗
-    □ (⌜γ.cmp = true⌝ → isGrpcRpcMd (Req := pbCompactionRequest) (Rep := pbCompactionResponse) a
-      go!"/etcdserverpb.KV/Compact" (etcdCompactSpecV γ)))
+    isGrpcRpcMd (Req := pbCompactionRequest) (Rep := pbCompactionResponse) a
+      go!"/etcdserverpb.KV/Compact" (etcdCompactSpecV γ))
 
 instance kvRegsV_persistent (a : GoString) (γ : KVNames) : Persistent (kvRegsV (GF := GF) a γ) := by
   have := isGrpcRpcMd_persistent (Req := pbPutRequest (GF := GF)) (Rep := pbPutResponse (GF := GF)) a
@@ -3017,6 +3250,8 @@ instance kvRegsV_persistent (a : GoString) (γ : KVNames) : Persistent (kvRegsV 
     go!"/etcdserverpb.KV/DeleteRange" (etcdDeleteSpecV (GF := GF) γ)
   have := isGrpcRpcMd_persistent (Req := pbTxnRequest (GF := GF)) (Rep := pbTxnResponse (GF := GF)) a
     go!"/etcdserverpb.KV/Txn" (etcdTxnSpecV (GF := GF) γ)
+  have := isGrpcRpcMd_persistent (Req := pbCompactionRequest (GF := GF)) (Rep := pbCompactionResponse (GF := GF)) a
+    go!"/etcdserverpb.KV/Compact" (etcdCompactSpecV (GF := GF) γ)
   unfold kvRegsV; infer_instance
 
 /-- **The `*kv` `api` is a client of etcd's KV `γ`** (persistent; see the section header). -/
@@ -3027,6 +3262,100 @@ def isKv (api : Loc) (γ : KVNames) (dup : Bool) : IProp GF :=
 instance isKv_persistent (api : Loc) (γ : KVNames) (dup : Bool) :
     Persistent (isKv (GF := GF) api γ dup) := by
   unfold isKv; infer_instance
+
+/-- **`kvRegsV` within the cluster's workload `wl`** (persistent; FIT (A) step 2, #81): `Put`, `DeleteRange`
+(#81 7457510385) and `Txn` at their view specs within `wl` (`etcdPutSpecVW`, `etcdDeleteSpecVW`,
+`etcdTxnSpecVW`). At `none`, `kvRegsV` (`kvRegsVW_none`). (Its
+`Compact` at any compaction mode, as `kvRegsV`'s since the `cmp` removal's Stage B.) -/
+def kvRegsVW (a : GoString) (γ : KVNames) (wl : Option KVWl) : IProp GF :=
+  iprop(isGrpcRpcMd (Req := pbPutRequest) (Rep := pbPutResponse) a go!"/etcdserverpb.KV/Put"
+      (etcdPutSpecVW γ wl) ∗
+    isGrpcRpcMd (Req := pbRangeRequest) (Rep := pbRangeResponse) a go!"/etcdserverpb.KV/Range"
+      (etcdRangeSpecV γ) ∗
+    isGrpcRpcMd (Req := pbDeleteRangeRequest) (Rep := pbDeleteRangeResponse) a
+      go!"/etcdserverpb.KV/DeleteRange" (etcdDeleteSpecVW γ wl) ∗
+    isGrpcRpcMd (Req := pbTxnRequest) (Rep := pbTxnResponse) a go!"/etcdserverpb.KV/Txn"
+      (etcdTxnSpecVW γ wl) ∗
+    isGrpcRpcMd (Req := pbCompactionRequest) (Rep := pbCompactionResponse) a
+      go!"/etcdserverpb.KV/Compact" (etcdCompactSpecV γ))
+
+instance kvRegsVW_persistent (a : GoString) (γ : KVNames) (wl : Option KVWl) :
+    Persistent (kvRegsVW (GF := GF) a γ wl) := by
+  have := isGrpcRpcMd_persistent (Req := pbPutRequest (GF := GF)) (Rep := pbPutResponse (GF := GF)) a
+    go!"/etcdserverpb.KV/Put" (etcdPutSpecVW (GF := GF) γ wl)
+  have := isGrpcRpcMd_persistent (Req := pbRangeRequest (GF := GF)) (Rep := pbRangeResponse (GF := GF)) a
+    go!"/etcdserverpb.KV/Range" (etcdRangeSpecV (GF := GF) γ)
+  have := isGrpcRpcMd_persistent (Req := pbDeleteRangeRequest (GF := GF)) (Rep := pbDeleteRangeResponse (GF := GF)) a
+    go!"/etcdserverpb.KV/DeleteRange" (etcdDeleteSpecVW (GF := GF) γ wl)
+  have := isGrpcRpcMd_persistent (Req := pbTxnRequest (GF := GF)) (Rep := pbTxnResponse (GF := GF)) a
+    go!"/etcdserverpb.KV/Txn" (etcdTxnSpecVW (GF := GF) γ wl)
+  have := isGrpcRpcMd_persistent (Req := pbCompactionRequest (GF := GF)) (Rep := pbCompactionResponse (GF := GF)) a
+    go!"/etcdserverpb.KV/Compact" (etcdCompactSpecV (GF := GF) γ)
+  unfold kvRegsVW; infer_instance
+
+theorem kvRegsVW_none (a : GoString) (γ : KVNames) : kvRegsVW (GF := GF) a γ none ⊢ kvRegsV a γ := by
+  iintro #H
+  iunfold kvRegsVW at H
+  icases H with ⟨#H1, #H2, #H3, #H4, #H5⟩
+  unfold kvRegsV
+  iframe #
+  isplitl []
+  · iapply (isGrpcRpcMd_mono (Req := pbPutRequest) (Rep := pbPutResponse) _ _ _ _ (etcdPutSpecVW_none γ)) $$ H1
+  isplitl []
+  · iapply (isGrpcRpcMd_mono (Req := pbDeleteRangeRequest) (Rep := pbDeleteRangeResponse) _ _ _ _
+      (etcdDeleteSpecVW_none γ)) $$ H3
+  iapply (isGrpcRpcMd_mono (Req := pbTxnRequest) (Rep := pbTxnResponse) _ _ _ _ (etcdTxnSpecVW_none γ)) $$ H4
+
+/-- **`isKv` within the cluster's workload `wl`** (persistent; FIT (A) step 2, #81): the endpoints'
+registrations within `wl` (`kvRegsVW`). At `none`, `isKv` (`isKvW_none`). -/
+def isKvW (api : Loc) (γ : KVNames) (wl : Option KVWl) (dup : Bool) : IProp GF :=
+  iprop(∃ addrs : List GoString, kvObjAt api addrs ∗ ([∗list] a ∈ addrs, kvRegsVW a γ wl) ∗
+    kvDupNR dup addrs)
+
+instance isKvW_persistent (api : Loc) (γ : KVNames) (wl : Option KVWl) (dup : Bool) :
+    Persistent (isKvW (GF := GF) api γ wl dup) := by
+  unfold isKvW; infer_instance
+
+/-- **A client of the members' unrestricted registrations is one within any `wl`** (a handler serving every
+request serves those within `wl`): what lets `isKv`'s holders call the bounded client specs (at `none`). -/
+theorem isKv_W (api : Loc) (γ : KVNames) (wl : Option KVWl) (dup : Bool) :
+    isKv (GF := GF) api γ dup ⊢ isKvW api γ wl dup := by
+  iintro #H
+  iunfold isKv at H
+  icases H with ⟨%addrs, #Ho, #Hr, #Hd⟩
+  unfold isKvW
+  iexists addrs
+  iframe #
+  iapply BigSepL.bigSepL_mono ?_ $$ Hr
+  intro _ a _
+  iintro #H
+  iunfold kvRegsV at H
+  icases H with ⟨#H1, #H2, #H3, #H4, #H5⟩
+  unfold kvRegsVW
+  iframe #
+  isplitl []
+  · have hp : ∀ md o Φ Ψe, etcdPutSpecVW (GF := GF) γ wl md o Φ Ψe ⊢ etcdPutSpecV γ md o Φ Ψe := by
+      intro md o Φ Ψe; unfold etcdPutSpecVW; iintro ⟨-, H⟩; iexact H
+    iapply (isGrpcRpcMd_mono (Req := pbPutRequest) (Rep := pbPutResponse) _ _ _ _ hp) $$ H1
+  isplitl []
+  · have hd : ∀ md o Φ Ψe, etcdDeleteSpecVW (GF := GF) γ wl md o Φ Ψe ⊢ etcdDeleteSpecV γ md o Φ Ψe := by
+      intro md o Φ Ψe; unfold etcdDeleteSpecVW; iintro ⟨-, H⟩; iexact H
+    iapply (isGrpcRpcMd_mono (Req := pbDeleteRangeRequest) (Rep := pbDeleteRangeResponse) _ _ _ _ hd) $$ H3
+  have ht : ∀ md t Φ Ψe, etcdTxnSpecVW (GF := GF) γ wl md t Φ Ψe ⊢ etcdTxnSpecV γ md t Φ Ψe := by
+    intro md t Φ Ψe; unfold etcdTxnSpecVW; iintro ⟨-, H⟩; iexact H
+  iapply (isGrpcRpcMd_mono (Req := pbTxnRequest) (Rep := pbTxnResponse) _ _ _ _ ht) $$ H4
+
+/-- At `none`, `isKvW` is `isKv`. -/
+theorem isKvW_none (api : Loc) (γ : KVNames) (dup : Bool) : isKvW (GF := GF) api γ none dup ⊢ isKv api γ dup := by
+  iintro #H
+  iunfold isKvW at H
+  icases H with ⟨%addrs, #Ho, #Hr, #Hd⟩
+  unfold isKv
+  iexists addrs
+  iframe #
+  iapply BigSepL.bigSepL_mono ?_ $$ Hr
+  intro _ a _
+  exact kvRegsVW_none a γ
 
 /-- A registration at each endpoint is one at the endpoints. -/
 theorem isGrpcRpcsMd_of_each {Req Rep : ProtoMsg GF} (name : GoString) (S : GrpcSpecMd Req Rep)
@@ -3069,15 +3398,11 @@ theorem kvRegsV_rpcTxn (addrs : List GoString) (γ : KVNames) :
         (etcdTxnSpecV γ) :=
   isGrpcRpcsMd_of_each _ _ _ (fun a => by unfold kvRegsV; iintro ⟨-, -, -, H, -⟩; iexact H) addrs
 
-theorem kvRegsV_rpcCompact (addrs : List GoString) (γ : KVNames) (hc : γ.cmp = true) :
+theorem kvRegsV_rpcCompact (addrs : List GoString) (γ : KVNames) :
     ([∗list] a ∈ addrs, kvRegsV (GF := GF) a γ) ⊢
       isGrpcRpcsMd (Req := pbCompactionRequest) (Rep := pbCompactionResponse) addrs
         go!"/etcdserverpb.KV/Compact" (etcdCompactSpecV γ) :=
-  isGrpcRpcsMd_of_each _ _ _ (fun a => by
-    unfold kvRegsV
-    refine (sep_elim_right.trans (sep_elim_right.trans (sep_elim_right.trans
-      sep_elim_right))).trans (intuitionistically_elim.trans ?_)
-    exact (and_intro .rfl (pure_intro hc)).trans imp_elim_left) addrs
+  isGrpcRpcsMd_of_each _ _ _ (fun a => by unfold kvRegsV; iintro ⟨-, -, -, -, H⟩; iexact H) addrs
 
 /-- The `*kv`'s object. -/
 theorem isKv_kvObjAt (api : Loc) (γ : KVNames) (dup : Bool) :
@@ -3248,6 +3573,79 @@ theorem txnPre_V (conn : Loc) (om : GrpcMd) (γ : KVNames) (t : TxnModel) (Q : K
         revert he
         unfold go_etcd_io.etcd.cache.v3.keyNotFoundDesc go_etcd_io.etcd.cache.v3.tooManyOpsDesc
         decide
+
+/-! ### Within the cluster's workload `wl` (FIT (A) step 2, #81: `isKvW`'s registrations) -/
+
+theorem kvRegsVW_rpcPut (addrs : List GoString) (γ : KVNames) (wl : Option KVWl) :
+    ([∗list] a ∈ addrs, kvRegsVW (GF := GF) a γ wl) ⊢
+      isGrpcRpcsMd (Req := pbPutRequest) (Rep := pbPutResponse) addrs go!"/etcdserverpb.KV/Put"
+        (etcdPutSpecVW γ wl) :=
+  isGrpcRpcsMd_of_each _ _ _ (fun a => by unfold kvRegsVW; iintro ⟨H, -, -, -, -⟩; iexact H) addrs
+
+theorem kvRegsVW_rpcRange (addrs : List GoString) (γ : KVNames) (wl : Option KVWl) :
+    ([∗list] a ∈ addrs, kvRegsVW (GF := GF) a γ wl) ⊢
+      isGrpcRpcsMd (Req := pbRangeRequest) (Rep := pbRangeResponse) addrs
+        go!"/etcdserverpb.KV/Range" (etcdRangeSpecV γ) :=
+  isGrpcRpcsMd_of_each _ _ _ (fun a => by unfold kvRegsVW; iintro ⟨-, H, -, -, -⟩; iexact H) addrs
+
+theorem kvRegsVW_rpcDelete (addrs : List GoString) (γ : KVNames) (wl : Option KVWl) :
+    ([∗list] a ∈ addrs, kvRegsVW (GF := GF) a γ wl) ⊢
+      isGrpcRpcsMd (Req := pbDeleteRangeRequest) (Rep := pbDeleteRangeResponse) addrs
+        go!"/etcdserverpb.KV/DeleteRange" (etcdDeleteSpecVW γ wl) :=
+  isGrpcRpcsMd_of_each _ _ _ (fun a => by unfold kvRegsVW; iintro ⟨-, -, H, -, -⟩; iexact H) addrs
+
+theorem kvRegsVW_rpcTxn (addrs : List GoString) (γ : KVNames) (wl : Option KVWl) :
+    ([∗list] a ∈ addrs, kvRegsVW (GF := GF) a γ wl) ⊢
+      isGrpcRpcsMd (Req := pbTxnRequest) (Rep := pbTxnResponse) addrs go!"/etcdserverpb.KV/Txn"
+        (etcdTxnSpecVW γ wl) :=
+  isGrpcRpcsMd_of_each _ _ _ (fun a => by unfold kvRegsVW; iintro ⟨-, -, -, H, -⟩; iexact H) addrs
+
+/-- A put's update at `γ`, within `wl`, is the bounded view's `Put` precondition at every attempt. -/
+theorem putPre_VW (conn : Loc) (om : GrpcMd) (γ : KVNames) (wl : Option KVWl) (o : OpFull)
+    (Q : KVState → IProp GF) (hl : o.leaseID = W64 0) (hw : KVOp.inWO wl (.put o)) :
+    kvOpAu1 γ (.put o) Q ⊢ attemptPre (Req := pbPutRequest) (Rep := pbPutResponse) conn om
+      (etcdPutSpecVW γ wl) o (putStOk γ o Q) (putErrV o Q) := by
+  iintro Hau
+  ihave H := putPre_V conn om γ o Q hl $$ Hau
+  unfold attemptPre etcdPutSpecVW
+  iintro %md Hc
+  isplitr
+  · ipureintro; exact hw
+  ispecialize H $$ %md Hc
+  iexact H
+
+/-- A delete's update at `γ`, within `wl`, is the bounded view's `DeleteRange` precondition at every attempt
+(#81 7457510385). -/
+theorem delPre_VW (conn : Loc) (om : GrpcMd) (γ : KVNames) (wl : Option KVWl) (o : OpFull)
+    (Q : KVState → IProp GF) (hw : KVOp.inWO wl (.deleteRange o)) :
+    kvOpAu1 γ (.deleteRange o) Q ⊢ attemptPre (Req := pbDeleteRangeRequest) (Rep := pbDeleteRangeResponse) conn om
+      (etcdDeleteSpecVW γ wl) o (delStOk o Q) := by
+  iintro Hau
+  ihave H := delPre_V conn om γ o Q $$ Hau
+  unfold attemptPre etcdDeleteSpecVW
+  iintro %md Hc
+  isplitr
+  · ipureintro; exact hw
+  ispecialize H $$ %md Hc
+  iexact H
+
+/-- A transaction's update at `γ`, its writes within `wl`, is the bounded view's `Txn` precondition at
+every attempt. -/
+theorem txnPre_VW (conn : Loc) (om : GrpcMd) (γ : KVNames) (wl : Option KVWl) (t : TxnModel)
+    (Q : KVState → IProp GF)
+    (hok : txnRefusal t = none →
+      txnNestOk t ∧ txnDepthOk t ∧ (txn.txnReadonly t = true → txnModelIn t))
+    (hw : txn.txnReadonly t = false → KVOp.inWO wl (.txn t)) :
+    iprop(⌜txnRefusal t ≠ none⌝ ∨ txnUpdK γ t Q) ⊢ attemptPre (Req := pbTxnRequest) (Rep := pbTxnResponse) conn om
+      (etcdTxnSpecVW γ wl) t (txnStOk γ t Q) (txnErrV t Q) := by
+  iintro Hu
+  ihave H := txnPre_V conn om γ t Q hok $$ Hu
+  unfold attemptPre etcdTxnSpecVW
+  iintro %md Hc
+  isplitr
+  · ipureintro; exact hw
+  ispecialize H $$ %md Hc
+  iexact H
 
 end view
 
@@ -3466,11 +3864,9 @@ theorem etcdCompactSpecV_plain (E : apply.AEnv GF) (γr : ReadNames) (cid mid : 
   imodintro
   isplitl [Hk]
   · isplitr
-    · ipureintro
-      obtain ⟨h1, h2, h3⟩ := Ho
-      exact ⟨h1, h2, by rw [hk.2.2.2.2.2.1]; exact h3⟩
+    · ipureintro; exact Ho
     isplitr [Hk]
-    · rw [hk.2.2.2.2.2.2]
+    · rw [hk.2.2.2.2.2]
       iapply (kvRevLbZ_same γk γr.kv (kvSame_symm hk))
       iexact Hr
     iintro %m -
@@ -3495,8 +3891,6 @@ theorem kvRegsV_of_regsAt (x : SrvAt GF) (γk : KVNames) (hk : kvSame x.γr.kv �
   isplitr
   · iapply (isGrpcRpcMd_mono_upd (Req := pbTxnRequest) (Rep := pbTxnResponse) _ _ _ _ (etcdTxnSpecV_E x.E x.γr x.cid x.mid γk hk hrb))
     iexact Ht
-  imodintro
-  iintro %_
   iapply (isGrpcRpcMd_mono_upd (Req := pbCompactionRequest) (Rep := pbCompactionResponse) _ _ _ _ (etcdCompactSpecV_plain x.E x.γr x.cid x.mid γk hk))
   iapply (isGrpcRpc_md _ _ _).1; iexact Hc
 

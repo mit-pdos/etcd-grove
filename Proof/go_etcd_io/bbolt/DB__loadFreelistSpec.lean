@@ -54,7 +54,7 @@ def lfOK (N : Namespace) (db : Loc) (C : CommitSt) (b : Loc) (L : Nat) (m : OsMe
     (xs : List ByteG) : Prop :=
   fileImage (xs.map Prod.fst) C ∧ C.metaOk ∧ treeOK C ∧ flFileOK (xs.map Prod.fst) C ∧
     C.hwm * 4096 ≤ xs.length ∧ 8192 ≤ xs.length ∧ xs.length = m.size ∧ m.size ≤ L ∧
-    wdbSz m (some (b, L)) ∧ m.maps = GMap.singleton b L ∧ 1 ≤ C.txid ∧ C.txid < 2 ^ 62 ∧
+    wdbSz m (some (b, L)) ∧ m.maps = GMap.singleton b L ∧ 1 ≤ C.txid ∧ C.txid < 2 ^ 63 ∧
     (↑N : CoPset) ## ↑osN ∧ db ≠ null
 
 /-- **What `loadFreelist` takes at `Open`**: `open_core`'s inputs, the mapping's client halves
@@ -88,7 +88,7 @@ def lfPost (B : BNs) (N : Namespace) (db sp f : Loc) (fd : w64) (p : BFile)
     (C : CommitSt) (b : Loc) (L : Nat) (m : OsMeta) (xs : List ByteG) : IProp GF :=
   iprop(∃ (fl : FLPg) (fli : GoInterface),
     isBoltCoreP B N db p sp C.txid ∗
-    threadPool.isThreadPool (poolN N) B.pool (rdPair B db sp) ∗
+    threadPool.isThreadPoolL (poolN N) B.lvl B.pool (rdPair B db sp) ∗
     wdbCore B db p (lfW C b L m xs f fd fl fli) ∗ ghostVar B.st (1 : Qp).half.half (treeData C, C.txid) ∗
     flPgOwn fli fl ∗ sparePair B db sp ∗ ghostVar B.cls (1 : Qp).half false ∗
     dghostVar B.opn (DFrac.own 1) false ∗ ghostVar B.clo 1 () ∗
@@ -96,7 +96,7 @@ def lfPost (B : BNs) (N : Namespace) (db sp f : Loc) (fd : w64) (p : BFile)
 
 /-- **`db.loadFreelist()` at `Open`**. -/
 abbrev DB.loadFreelist.spec_open : Prop :=
-  ∀ [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 62)] (B : BNs) (N : Namespace)
+  ∀ [ThreadBoundLe GF (2 ^ 30 - 1)] [ReceiptBoundLe GF (2 ^ 63)] (B : BNs) (N : Namespace)
     (db sp f : Loc) (fd : w64) (p : BFile)
     (C : CommitSt) (b : Loc) (L : Nat) (m : OsMeta) (xs : List ByteG),
   lfOK N db C b L m xs → 0 ≤ fd.toInt →

@@ -156,6 +156,23 @@ abbrev txn.Commit.specM : Prop :=
       (Val #()))
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ (txnCallOut (txnAns ms c F (txnWireOf b.model) Q) resp err) }}
 
+/-- `txn.Commit.specM` over the members' registrations within the workload `wl` (`kvRegsW`; FIT (A) step 2,
+#81), for a transaction whose writes are within `wl` if it writes (kvscw's merge, 2026-12-06: the
+transaction's premise `txn.Commit.specM`'s, nested, Q2 lifted). -/
+abbrev txn.Commit.specMW : Prop :=
+  ∀ (tp : Loc) (ms : List (SrvAt GF)) (wl : Option KVWl) (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF))
+    (b : TxnBuild) (c : w64) (F : mvcc.Log) (Q : KVState → IProp GF),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ (txnObjAt tp (ms.map SrvAt.addr) ci cd b ∗ kvRegsW wl ms ∗
+      ⌜txnNestOk (txnWireOf b.model) ∧ txnDepthOk (txnWireOf b.model) ∧
+        (txn.txnReadonly (txnWireOf b.model) = true → txnModelIn (txnWireOf b.model)) ∧
+        (txn.txnReadonly (txnWireOf b.model) = false → KVOp.inWO wl (.txn (txnWireOf b.model)))⌝ ∗
+      knownAt ms c F ∗
+      txnReqPre tp (ms.map SrvAt.addr) (txnUpd ms (txnWireOf b.model) Q) ∗
+      ⌜txnSizeOk (txnWireOf b.model)⌝) }}
+    (App (Val (tp @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.txn.ty @!! go!"Commit"))
+      (Val #()))
+  {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ (txnCallOut (txnAns ms c F (txnWireOf b.model) Q) resp err) }}
+
 /-- **What `kv.Do` needs of its `Op`, for specs `Sp`, `Sr`, `Sd` registered at the connection**
 (the transport's terms, as the retry client's specs take them; `kv.Do.wp_proof` instantiates
 them with the members' specs, `kvPutSpec`, ...): a range, the method registered with `Sr` and the

@@ -3,7 +3,7 @@ The proof of `Spec/github_com/mit_pdos/etcd_grove/examples/k8s/compactor/MainPar
 `notes/k8s-compactor-plan.md`, step 5; on `k` members since `notes/k8s-compactor-n-plan.md`). Lean-first.
 
 The cluster side as the k8s etcd3 driver's `MainPartition`, the compactor side as the one-member
-`Main`'s. The cluster (`startCluster`, in compaction mode, the KV names at retention `0`), with the
+`Main`'s. The cluster (`startCluster`, the KV names at retention `0`), with the
 example's invariant allocated at its start store (no key; `cinv_alloc`), at the first member's KV
 names `γK`. The writer's client of the `k` bridges (`etcdstart.NewClients`) and its readiness check,
 the partitioner forked on the schedule, the writer forked, and the five API servers, each with its own
@@ -121,7 +121,7 @@ theorem MainPartition.wp_proof
     Hetcd, #Hwregs, %Hwf⟩
   imod ownSlice_persist _ _ _ $$ Hbs with #Hbs
   imod ownSlice_persist _ _ _ $$ Hba with #Hba
-  obtain ⟨-, Hsva, hlog₁, hkc₀, hkr₀, Hsv⟩ := Hal
+  obtain ⟨-, Hsva, hlog₁, hkr₀, Hsv⟩ := Hal
   obtain ⟨hsrc, hlogc, hmem⟩ := Hwf
   have hnr : ∀ a ∈ k8s_compactorN.bridges k, noRefusalAt a := by
     intro a ha
@@ -148,8 +148,7 @@ theorem MainPartition.wp_proof
   have hs0 : kvSame sv0.γr.kv γk := (Hsv sv0 hsv0m).1
   have hsame : ∀ x ∈ ms, kvSame x.γr.kv sv0.γr.kv :=
     fun x hx => kvSame_trans (Hsv x hx).1 (kvSame_symm hs0)
-  have hkc : sv0.γr.kv.cmp = true := by rw [hs0.2.2.2.2.2.1]; exact hkc₀
-  have hkr : sv0.γr.kv.cret = 0 := by rw [hs0.2.2.2.2.2.2]; exact hkr₀
+  have hkr : sv0.γr.kv.cret = 0 := by rw [hs0.2.2.2.2.2]; exact hkr₀
   have hrb : receiptBound GF ≤ 2 ^ 62 := by omega
   have htb : threadBound GF ≤ 2 ^ 30 := by omega
   ihave ⟨-, #Hrd0⟩ := k8s_etcd3N.regs_lookup ms ws 0 sv0 w0 hsv0 hw0 $$ Hwregs
@@ -282,7 +281,7 @@ theorem MainPartition.wp_proof
     wp_apply wp_fork_level0 $$ [Hdone cli shared]
     · iintro Hlt
       (try wp_auto)
-      wp_apply (wp_apiserver cl ms V sv0.γr.raft sv0.γr.kv γc _ hsame hkc hkr) $$ [$Hlt] as ⟨Hlt, -⟩
+      wp_apply (wp_apiserver cl ms V sv0.γr.raft sv0.γr.kv γc _ hsame hkr) $$ [$Hlt] as ⟨Hlt, -⟩
       · iframe #
         rw [Hsva]
         iframe #

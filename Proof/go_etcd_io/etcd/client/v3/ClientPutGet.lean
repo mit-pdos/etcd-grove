@@ -588,13 +588,14 @@ theorem client_Put_kv [HasExt reflectExt] (cl api : Loc) (γ : KVNames) (dup : B
   rw [go_etcd_io.etcd.client.v3.Client.TypeAssumptions.ptr_Put_unfold.method_unfold]
   wp_pures
   wp_auto
-  wp_apply (v3.kv.wp_Put api γ dup ci cd key val sl [] Q) $$ [Hlt Hau] as %resp %err ⟨Hlt, Hout⟩
+  ihave #HkvW := isKv_W api γ none dup $$ Hkv
+  wp_apply (v3.kv.wp_Put api γ none dup ci cd key val sl [] Q) $$ [Hlt Hau] as %resp %err ⟨Hlt, Hout⟩
   · (try iframe Hlt)
     iframe #
     iframe Hau
     isplitl []
     · ipureintro
-      refine ⟨?_, rfl, rfl⟩
+      refine ⟨?_, rfl, rfl, KVOp.inWO_none _⟩
       unfold opPutModel OpFull.putPanics opFold OpFull.putInit OpFull.newOp OpModel.zero
       simp
     ipureintro; exact hsz
@@ -621,7 +622,7 @@ past `0` at least the cluster's retention behind a revision the KV has reached (
 retention `0` a `Put`'s reply's `kvRevLb`), no options: `nil` and the reply's
 message, or a client error. -/
 theorem client_Compact_kv [HasExt reflectExt] (cl api : Loc) (γ : KVNames) (dup : Bool) (ci : GoInterfaceOk)
-    (cd : context.ContextDesc (IProp GF)) (rev : w64) (hr : 1 ≤ sint.Z rev) (hc : γ.cmp = true) :
+    (cd : context.ContextDesc (IProp GF)) (rev : w64) (hr : 1 ≤ sint.Z rev) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗
         structFieldRef go_etcd_io.etcd.client.v3.Client go!"KV" cl ↦□ GoInterface.ok (kvIfaceOf api) ∗
         isKv api γ dup ∗ ctxOk ci cd ∗ ctxErrClient ci cd ∗ kvRevLbZ γ (sint.Z rev + γ.cret) }}
@@ -634,7 +635,7 @@ theorem client_Compact_kv [HasExt reflectExt] (cl api : Loc) (γ : KVNames) (dup
   rw [go_etcd_io.etcd.client.v3.Client.TypeAssumptions.ptr_Compact_unfold.method_unfold]
   wp_pures
   wp_auto
-  wp_apply (v3.kv.wp_Compact api γ dup ci cd rev hr hc) $$ [Hlt] as %resp %err ⟨Hlt, Hout⟩
+  wp_apply (v3.kv.wp_Compact api γ dup ci cd rev hr) $$ [Hlt] as %resp %err ⟨Hlt, Hout⟩
   · (try iframe Hlt)
     iframe #
   iapply HΦ

@@ -113,27 +113,27 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [v3rpc_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 
 open Iris.ProofMode in
-/-- **The restart's facts, out of a first start's boot bundle** (auth off, the lease mode `none`, at any
-compaction mode `cmp`), the bundle kept. -/
+/-- **The restart's facts, out of a first start's boot bundle** (auth off, the lease mode `none`), the
+bundle kept. -/
 theorem memberBoot_restartFacts (γ : SrvRaft) (ctxs : List (List w8)) (ρ : ReqNames)
-    (E₀ : apply.AEnv GF) (Φs : w64 → w64 → List w8 → GName → IProp GF) (id : w64) {cmp : Bool} :
-    memberBoot γ ctxs ρ E₀ Φs id cmp .none ⊢
-      memberRestartFacts γ ρ id ∗ memberBoot γ ctxs ρ E₀ Φs id cmp .none := by
+    (E₀ : apply.AEnv GF) (Φs : w64 → w64 → List w8 → GName → IProp GF) (id : w64) :
+    memberBoot γ ctxs ρ E₀ Φs id .none ⊢
+      memberRestartFacts γ ρ id ∗ memberBoot γ ctxs ρ E₀ Φs id .none := by
   iintro H
   iunfold memberBoot at H
   icases H with ⟨%Hρ, %Hnsn, Hnb, #Hsrl, #Hidc, #Hpfxi, #Hkf, #Hnz, #Hpm, #Hrc, Hsh, Hwt, Hfr, Hcok, Hrev,
     Hrdf, #Hkv, Hreg, Hsd⟩
-  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10⟩ := Hρ
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8⟩ := Hρ
   isplitr
   · iunfold memberRestartFacts
     isplitr
-    · ipureintro; exact ⟨h1, h2, h3, h4, h5, h10⟩
+    · ipureintro; exact ⟨h1, h2, h3, h4, h5, h8⟩
     isplitr
     · ipureintro; exact Hnsn
     iframe #
   iunfold memberBoot
   isplitr
-  · ipureintro; exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10⟩
+  · ipureintro; exact ⟨h1, h2, h3, h4, h5, h6, h7, h8⟩
   isplitr
   · ipureintro; exact Hnsn
   iframe
@@ -159,7 +159,7 @@ def memberRestartBoot (γ : SrvRaft) (ρ : ReqNames) (E₀ : apply.AEnv GF)
   iprop(⌜ρ.rd.raft = ⟨γ, [], W64 0⟩ ∧
       ρ.rd.kv.c0 = W64 0 ∧ ρ.rd.kv.ch0 = apply.alarmChain false false false ∧
       ρ.rd.kv.log0 = [[], []] ∧ ρ.ids.pfx = idPfxOf (W16 (uint.Z id)) ∧
-      Φs ρ.ids.pfx = srvFloorFact E₀ ∧ E₀.cmp = ρ.rd.kv.cmp ∧
+      Φs ρ.ids.pfx = srvFloorFact E₀ ∧
       E₀.Nx = srvApi.kvNx ρ.rd false ∧ lease.runCfg (GF := GF) ρ.rd.kv.lm .none⌝ ∗
     -- (auth-lease S4, 2026-11-16) the cluster outside raft's no-snapshot mode (`RestartNode`'s)
     ⌜¬ clusterNoSnap γ.cl⌝ ∗
@@ -207,7 +207,7 @@ def restartReqNames (ρ : ReqNames) (cursor applied committed notifier logs pend
     (inc : Nat) : ReqNames :=
   let ids : IdNames := ⟨ρ.ids.issued, ρ.ids.cnt, slot, ρ.ids.pfx, ρ.ids.wn, inc, ρ.ids.fs, ipend, ρ.ids.gen⟩
   let kv : KVNames := ⟨ρ.rd.kv.st, ρ.rd.kv.c0, ρ.rd.kv.ch0, ρ.rd.kv.log0, cok, hi, ids, ρ.rd.kv.hist,
-    ρ.rd.kv.cmp, ρ.rd.kv.rlog, ρ.rd.kv.cret, ρ.rd.kv.lm, ρ.rd.kv.gps⟩
+    ρ.rd.kv.rlog, ρ.rd.kv.cret, ρ.rd.kv.lm, ρ.rd.kv.gps, ρ.rd.kv.wlg⟩
   ⟨ρ.wait, ⟨cursor, applied, committed, notifier, logs, pend, ρ.rd.raft, kv⟩⟩
 
 theorem restartReqNames_restartNames (ρ : ReqNames)
@@ -252,7 +252,7 @@ theorem memberRestartFacts_alloc (hne : mvcc.api.names_nonempty.law) (γ : SrvRa
   have hR := restartReqNames_restartNames ρ cursor γa γc γn γl γp cok γhi γsl γpd inc
   imodintro
   iexists restartReqNames ρ cursor γa γc γn γl γp cok γhi γsl γpd inc,
-    env₀ γm γs rev (srvApi.kvNx (restartReqNames ρ cursor γa γc γn γl γp cok γhi γsl γpd inc).rd false) ρ.rd.kv.cmp,
+    env₀ γm γs rev (srvApi.kvNx (restartReqNames ρ cursor γa γc γn γl γp cok γhi γsl γpd inc).rd false),
     (fun _ => srvFloorFacts γs.slog)
   isplitr
   · ipureintro; exact ⟨hR, rfl⟩
@@ -262,7 +262,7 @@ theorem memberRestartFacts_alloc (hne : mvcc.api.names_nonempty.law) (γ : SrvRa
   simp only [restartReqNames, env₀, ReqNames.ids, ReqNames.kv, IdNames.key]
   isplitr
   · ipureintro
-    refine ⟨h1, h2, h3, h4, h5, ?_, ?_, ?_, h7⟩ <;> first | trivial | rfl
+    refine ⟨h1, h2, h3, h4, h5, ?_, ?_, h7⟩ <;> first | trivial | rfl
   isplitr
   · ipureintro; exact Hnsn
   iframe Hsrl Hidc Hpfxi Hkf' Hpm Hrc Hkv Hidx Hcok Hrev

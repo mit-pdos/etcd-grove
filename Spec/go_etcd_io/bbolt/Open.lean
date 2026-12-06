@@ -45,9 +45,13 @@ file** while `Open` runs (`hd : OpenHold`, `Spec/go_etcd_io/bbolt/ApiOpen.lean`)
   (`boltIno γ i`, `crIno b h oc i`: the file the name held, or the one `os.OpenFile` created, outcome `oc`),
   and `openGot`; on an error, `¬ FsNoErr ∨ ¬ PathFits (child d b)` (a step of the file model failed in a
   way `NoIoErr`/`NoMapLockErr` exclude, `Fs.fsNoErr_of`; or the path does not fit, wal-fsfix 2026-11-20).
-  The bounds the owner needs (`notes/bounds-plan.md`, B1): fewer than `2 ^ 29` live threads (the read
-  transactions plus `Commit`'s spare reader slot fit `mmaplock`'s readers), fewer than `2 ^ 62` receipts
-  (the commits' txids stay below `2 ^ 63`).
+  The bounds the owner needs (`notes/bounds-plan.md`, B1): fewer than `2 ^ 30 - 1` live threads
+  (`mmaplock` admits `2 ^ 30 - 1` readers: a slot for each read transaction, lent for the reader's
+  level-`l` token, and the writer's spare for `freepages`' read transaction), and a receipt bound of at
+  most `2 ^ 63` (the committed txids stay below it, and `Commit` takes a counted step before it writes the
+  next one, so that does too). The caller picks the database's readers' level `l` (`γ.lvl = l`): a read
+  transaction lends `levelTok l` (B10, #88), so a goroutine can hold read transactions of databases at
+  different levels, and other levels' tokens, at once.
 - **`caller sy`** (the plain open, S3f, over the shared mode of the tree): the whole claim on the name
   (`osNames j (.only [b]) 1 h`) and `nameHolds h b D` (a mappable file holding `D` at `b`, `fileHoldsM`:
   at most `maxMapSize` bytes, else `mmap` fails with "mmap too large"; or nothing, `D = ∅`, and `Open`
@@ -90,11 +94,11 @@ file** while `Open` runs (`hd : OpenHold`, `Spec/go_etcd_io/bbolt/ApiOpen.lean`)
   - On an error the claim's part `qo` as some outcome left it (`os.OpenFile`'s error arm does not exclude a
     create); `¬ FsNoErr` is refuted by the premise. -/
 abbrev Open.spec : Prop :=
-  ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] [ThreadBoundLe GF (2 ^ 29)]
-    [ReceiptBoundLe GF (2 ^ 62)] (hd : OpenHold GF) (N : Namespace) (R : Roots) (d b : GoString)
+  ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] [ThreadBoundLe GF (2 ^ 30 - 1)]
+    [ReceiptBoundLe GF (2 ^ 63)] (hd : OpenHold GF) (N : Namespace) (l : Nat) (R : Roots) (d b : GoString)
     (dq : DFrac) (j : Ino) (qc : Qp) (h : NamesH) (mode : w32) (opts : Loc) (dqo : DFrac) (o : OptsM)
     (D : Data),
-  NameOk b → openPrem hd h b →
+  NameOk b → mode &&& W32 0o600 = W32 0o600 → openPrem hd h b →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt ∗ osInv ∗ ⌜↑N ## ↑osN⌝ ∗
       osSharedInv R ∗ osPathS R d dq j ∗ osCallPerm (callKey R d) qc ∗ openHold hd N j b h D ∗
       openOpts hd opts dqo o ∗ ⌜o.ok⌝ ∗ (⌜o.logger = GoInterface.nil⌝ ∨ boltLogger o.logger) }}
@@ -103,7 +107,7 @@ abbrev Open.spec : Prop :=
       osPathS R d dq j ∗ osCallPerm (callKey R d) qc ∗
       (∃ oc : Option (Nat × Nat × Ino), openOut hd j b h oc ∗
         ((⌜err = GoInterface.nil⌝ ∗ ∃ (γ : BoltName) (i : Ino),
-            ⌜γ.ns = N ∧ crIno b h oc i⌝ ∗ isBolt db γ ∗ boltIno γ i ∗ openGot hd γ i D) ∨
+            ⌜γ.ns = N ∧ γ.lvl = l ∧ crIno b h oc i⌝ ∗ isBolt db γ ∗ boltIno γ i ∗ openGot hd γ i D) ∨
          ⌜err ≠ GoInterface.nil ∧ (¬ FsNoErr ∨ ¬ PathFits (child d b))⌝)) }}
 
 end spec

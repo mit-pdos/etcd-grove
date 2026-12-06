@@ -59,17 +59,21 @@ theorem Tx.WriteTo.wp_proof (wp_Pgid : internal.common.Meta.Pgid.spec (GF := GF)
     (hRead : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt],
       os.File.ReadAt.specRacyLt (GF := GF) (hG := hG)) :
     Tx.WriteTo.spec (GF := GF) (hG := hG) := by
-  intro _ _ _ tx γ q D w Wr c bs₀ hplain
-  wp_start as ⟨Ht, #Hwr, HWr⟩
+  intro _ _ _ tx γ q D w Wr B c bs₀ Tb hplain
+  wp_start as ⟨Ht, #Hle, #Hwr, HWr⟩
   ihave Ht : boltTx tx γ (q.half + q.half) (TxView.ro D) $$ [Ht]
   · rw [Qp.half_add_half]; iexact Ht
   icases ((boltTx_fractional (GF := GF) tx γ (TxView.ro D)).fractional q.half q.half).1 $$ Ht
     with ⟨Ht1, Ht2⟩
   iunfold boltTx at Ht2
   icases (boltTx_rdTx _ _ tx _ _ rfl).1 $$ Ht2 with ⟨%db', Hr, #Hdb'⟩
-  icases rdTx_wt_acc _ _ tx _ _ $$ Hr with ⟨%K, %v, %mv, %k, %m, %l, %fx, %HK, #Hcore, Hwf, Hme,
+  icases rdTx_wt_acc _ _ tx _ _ $$ Hr with ⟨%K, %v, %mv, %k, %m, %l, %fx, %HK, #Hcore, ⟨%rg, #Hreg, #Hvo⟩, Hwf, Hme,
     Hmv, Hdb, #HC, Hk, Hfile, Hmap, Hcl⟩
   obtain ⟨hKB, hKN, hTv⟩ := HK
+  ihave %hvle : ⌜v.txid ≤ Tb⌝ $$ []
+  · iunfold boltTxLe at Hle
+    iapply boltTxLeDef_agree _ tx Tb rg v
+    iframe Hle Hreg Hvo
   ihave #Hcore' : isBoltCoreP K.B K.N K.db K.p K.sp K.t0 $$ []
   · unfold BC.core; iexact Hcore
   unfold isBoltCoreP
@@ -117,6 +121,8 @@ theorem Tx.WriteTo.wp_proof (wp_Pgid : internal.common.Meta.Pgid.spec (GF := GF)
   icases HC' with ⟨%C, #Hrc, %HCf⟩
   obtain ⟨hCok, hCtree, hCtx1, hChwm, hmvC, hvC, hfxC⟩ := HCf
   have hmvtx : mv.txid'.toNat = C.txid := by rw [hmvC]; exact hCok.2.2.2.2.2.2.1.1
+  -- (#88 W3e) the image fits in `boltMaxMapSize`: every prefix written is within the writer's bound
+  have hhwm : C.hwm * 4096 ≤ boltMaxMapSize := hChwm
   ihave IH : (∃ (i : Nat), "id" ∷ id_ptr ↦ W64 (i : Int) ∗ "%hk" ∷ ⌜i ≤ 2⌝ ∗
       "n" ∷ n_ptr ↦ W64 ((4096 * i : Nat) : Int) ∗
       "Hbuf" ∷ (∃ (hid : w64) (mm : Meta),
@@ -200,13 +206,27 @@ theorem Tx.WriteTo.wp_proof (wp_Pgid : internal.common.Meta.Pgid.spec (GF := GF)
       · rw [flatMap_encode_w8]; iexact Hb
       icases HWr with ⟨%cw, HWr, %hcw⟩
       ihave #Hwr' := Hwr
-      iunfold io.writerOk at Hwr'
-      wp_apply Hwr' $$ [Hsl HWr] as %nn %werr ⟨%kk, Hsl, HWr, %Hkk, #Hwe, -⟩
+      iunfold io.writerOkLe at Hwr'
+      have hLm : (bs₀ ++ wtPre mv i).length + (metaBuf (wtM mv i)).length ≤
+          bs₀.length + boltMaxMapSize := by
+        have hpl : (wtPre mv i).length ≤ 4096 := by
+          unfold wtPre
+          split
+          · simp
+          · split
+            · exact Nat.le_of_eq (wtMeta0_length mv)
+            · exact absurd hi (by omega)
+        have h8 : 8192 ≤ boltMaxMapSize := by unfold boltMaxMapSize; decide
+        rw [List.length_append, metaBuf_length, Nat.add_assoc]
+        exact Nat.add_le_add_left (Nat.le_trans (Nat.add_le_add_right hpl 4096) h8) _
+      wp_apply Hwr' $$ %_ %_ %_ %_ %_ %hLm [Hsl HWr] as %nn %werr ⟨Hsl, Hres⟩
       · iframe
-      obtain ⟨hnn, hkkl, hkerr⟩ := Hkk
-      rw [metaBuf_length] at hkkl
-      rcases werr with wi | _
+      icases Hres with (⟨%hok, HWr⟩ | ⟨%hne, #Hwe, -, Hres⟩)
+      rotate_left
       · -- the meta page's write failed
+        rcases werr with wi | _
+        rotate_left
+        · exact absurd rfl hne
         try wp_auto
         wp_apply wp_slice_literal
         isplitr
@@ -261,16 +281,22 @@ theorem Tx.WriteTo.wp_proof (wp_Pgid : internal.common.Meta.Pgid.spec (GF := GF)
           rw [Qp.half_add_half]
         ihave Ht := hqq $$ Ht
         iapply HΦ
-        iexists (wtPre mv i ++ List.take kk (metaBuf (wtM mv i)))
-        rw [← List.append_assoc]
-        iframe
+        iframe Ht
         iright
         isplitr
         · ipureintro; simp
-        iapply http.errorString_errStrOk $$ HeM
+        isplitr
+        · iapply http.errorString_errStrOk $$ HeM
+        icases Hres with (⟨-, HB⟩ | ⟨-, HWr⟩)
+        · iright; iexists _, _; iexact HB
+        · ileft
+          iexists (wtPre mv i ++ metaBuf (wtM mv i))
+          rw [← List.append_assoc]
+          iexact HWr
       · -- the page written
-        have hkk : kk = 4096 := by rw [metaBuf_length] at hkerr; exact hkerr rfl
-        subst hkk
+        obtain ⟨hew, hnn⟩ := hok
+        subst hew
+        rw [metaBuf_length] at hnn
         try wp_auto
         wp_for_post
         iframe
@@ -294,8 +320,7 @@ theorem Tx.WriteTo.wp_proof (wp_Pgid : internal.common.Meta.Pgid.spec (GF := GF)
           iexact Hsl
         iexists true
         isplitl [HWr]
-        · have hpre : wtPre mv i ++ List.take 4096 (metaBuf (wtM mv i)) = wtPre mv (i + 1) := by
-            rw [List.take_of_length_le (by rw [metaBuf_length]; omega)]
+        · have hpre : wtPre mv i ++ metaBuf (wtM mv i) = wtPre mv (i + 1) := by
             rcases hi01 with rfl | rfl
             · simp only [wtPre, ↓reduceIte, List.nil_append, wtMeta0_eq]; rfl
             · simp only [wtPre, wtMetas, wtMeta1_eq]; rfl
@@ -379,19 +404,19 @@ theorem Tx.WriteTo.wp_proof (wp_Pgid : internal.common.Meta.Pgid.spec (GF := GF)
     subst hcw'
     rw [show wtPre mv 2 = wtMetas mv from rfl]
     rw [← fileOwn_eq] at *
-    wp_apply wp_CopyN w Wr true (bs₀ ++ wtMetas mv) sr _ (W64 8192) _
+    ihave #HwrC := io.writerOkLe_mono w (bs₀.length + boltMaxMapSize)
+      ((bs₀ ++ wtMetas mv).length + (mv.pgid' * W64 4096 - W64 8192 : w64).toNat) Wr B http.errStrOk
+      (by rw [List.length_append, wtMetas_length, hsz]; omega) $$ Hwr
+    wp_apply wp_CopyN w Wr B true (bs₀ ++ wtMetas mv) sr _ (W64 8192) _
       iprop(os.ownFile f fn.1 fn.2 (DFrac.own (QpMul q.half sync.rfrac).half) ∗
         osFd fn.1 (DFrac.own (QpMul q.half sync.rfrac).half) (dbFd K.p.ino) ∗
         (k ↪[K.B.rds]{DFrac.own q.half.half} (⟨v, fx⟩ : RdInfo) ∗
           ghostVar K.B.map (QpMul q.half sync.rfrac).half.half (some (v.base, l) : MapSt)))
       (fun i x => ∀ b, os.heldByte (wtRs C.pages fx) i b → x = b) http.errStrOk hplain
       (by rw [hszZ]; omega)
-      $$ [HWr Hsr Hfo Hfd Hk Hmap] as %wn %cerr ⟨%c', %ys, ⟨Hfo, Hfd, Hk, Hmap⟩, HWr, %Hys, #HcE⟩
+      $$ [HWr Hsr Hfo Hfd Hk Hmap] as %wn %cerr ⟨⟨Hfo, Hfd, Hk, Hmap⟩, #HcE, Hres⟩
     · rw [← fileOwn_eq]; simp only; iframe; iframe #
     try wp_auto
-    obtain ⟨hwnl, hylen, hHd, herr, hc'⟩ := Hys
-    have hc'' : c' = true := by rcases hc' with h | ⟨h, -⟩ <;> exact h
-    subst hc''
     -- the reader back
     ihave Ht2 := Hcl $$ Hwf Hme Hmv Hdb Hk [Hff Hfo Hfd] Hmap
     · iunfold rdxFile
@@ -415,25 +440,47 @@ theorem Tx.WriteTo.wp_proof (wp_Pgid : internal.common.Meta.Pgid.spec (GF := GF)
     have hqq : boltTx (GF := GF) tx γ (q.half + q.half) (TxView.ro D) ⊢ boltTx tx γ q (TxView.ro D) := by
       rw [Qp.half_add_half]
     ihave Ht := hqq $$ Ht
+    icases Hres with (⟨%c', %ys, HWr, %Hys⟩ | ⟨%hne, HB⟩)
+    rotate_left
+    · -- a `Write` failed, the writer broken
+      rcases cerr with ci | _
+      rotate_left
+      · exact absurd rfl hne
+      try wp_auto
+      iapply HΦ
+      iframe Ht
+      iright
+      isplitr
+      · ipureintro; simp
+      isplitr
+      · icases HcE with (#H | #H) <;> iexact H
+      iright; iexact HB
+    obtain ⟨hwnl, hylen, hHd, herr, hc'⟩ := Hys
+    have hc'' : c' = true := by rcases hc' with h | ⟨h, -⟩ <;> exact h
+    subst hc''
     rcases cerr with ci | _
     · -- the copy failed
       try wp_auto
       iapply HΦ
-      iexists (wtMetas mv ++ ys)
-      rw [← List.append_assoc]
-      iframe
+      iframe Ht
       iright
       isplitr
       · ipureintro; simp
-      icases HcE with (#H | #H) <;> iexact H
+      isplitr
+      · icases HcE with (#H | #H) <;> iexact H
+      ileft
+      iexists (wtMetas mv ++ ys)
+      rw [← List.append_assoc]
+      iexact HWr
     · -- the copy succeeded
       have hyl : ys.length = (C.hwm - 2) * 4096 := by rw [← hsz]; exact herr.1 rfl
       try wp_auto
       iapply HΦ
+      iframe Ht
+      ileft
       iexists (wtMetas mv ++ ys)
       rw [← List.append_assoc]
-      iframe
-      ileft
+      iframe HWr
       have hD : D = treeData C := by
         have h := congrArg TxView.base hTv
         simp only [TxView.ro] at h
@@ -442,18 +489,23 @@ theorem Tx.WriteTo.wp_proof (wp_Pgid : internal.common.Meta.Pgid.spec (GF := GF)
         fun j x hx => hHd j x hx
       obtain ⟨hpgb, hys, hfl⟩ := wt_bridge C fx ys hCtree hfxC hyl hy
       ihave %htx := preceipt_lt _ $$ Hrc
-      have htx2 : C.txid < 2 ^ 62 := by have := Ht0.1.2; omega
+      have htx2 : C.txid < 2 ^ 63 := by have := Ht0.1.2; omega
       rw [hmvC, hD]
       obtain ⟨-, -, himg, hm, -, -, htxw, -⟩ :=
         writeTo_image C (wtG ys) ys hCok hCtree hCtx1 hyl hpgb hys hfl
-      isplitr
-      · ipureintro
-        refine ⟨rfl, ?_⟩
-        unfold boltImage
+      have hvtx : v.txid = C.txid := by rw [hvC]; rfl
+      have hbnd : ∀ m : Meta, (wtMetas m ++ ys).length ≤ boltMaxMapSize := by
+        intro m
+        rw [List.length_append, wtMetas_length, hyl]
+        unfold boltMaxMapSize; omega
+      ipureintro
+      refine ⟨rfl, ?_, ?_, hbnd _⟩
+      · unfold boltImage
         exact writeTo_fileOK C (wtG ys) ys hCok hCtree hCtx1 htx2 (by omega) hyl hpgb hys hfl
-      unfold boltImageRcpt
-      iapply fileRcpt_intro _ (wtSt C) himg hm
-      rw [htxw]; iexact Hrc
+      · unfold boltImageLe
+        intro C' h' hm'
+        have := fileImage_txid_le _ (wtSt C) C' himg hm h' hm'
+        omega
 
 end proof
 

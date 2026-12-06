@@ -55,12 +55,13 @@ theorem client_Put_dist_law_holds (hPut : kv.Put.spec (GF := GF) (hG := hG)) : c
   rw [go_etcd_io.etcd.client.v3.Client.TypeAssumptions.ptr_Put_unfold.method_unfold]
   wp_pures
   wp_auto
-  wp_apply (hPut api Γ.kv false ci cd key val sl [] Q) $$ [Hlt Hau] as %resp %err ⟨Hlt, Hout⟩
+  ihave #HkvW := client.isKv_W api Γ.kv none false $$ Hkv
+  wp_apply (hPut api Γ.kv none false ci cd key val sl [] Q) $$ [Hlt Hau] as %resp %err ⟨Hlt, Hout⟩
   · iframe Hlt
     iframe #
     isplitl []
     · ipureintro
-      refine ⟨?_, rfl, rfl⟩
+      refine ⟨?_, rfl, rfl, KVOp.inWO_none _⟩
       unfold opPutModel OpFull.putPanics opFold OpFull.putInit OpFull.newOp OpModel.zero
       simp
     isplitl [Hau]
@@ -196,12 +197,13 @@ theorem client_Delete_dist_law_holds (hDel : kv.Delete.spec (GF := GF) (hG := hG
   rw [go_etcd_io.etcd.client.v3.Client.TypeAssumptions.ptr_Delete_unfold.method_unfold]
   wp_pures
   wp_auto
-  wp_apply (hDel api Γ.kv false ci cd key sl [] Q) $$ [Hlt Hau] as %resp %err ⟨Hlt, Hout⟩
+  ihave #HkvW := client.isKv_W api Γ.kv none false $$ Hkv
+  wp_apply (hDel api Γ.kv none false ci cd key sl [] Q) $$ [Hlt Hau] as %resp %err ⟨Hlt, Hout⟩
   · iframe Hlt
     iframe #
     isplitl []
     · ipureintro
-      refine ⟨?_, rfl⟩
+      refine ⟨?_, rfl, KVOp.inWO_none _⟩
       simp [op_simps, opDeletePanics, opGetPanics, OpFull.deletePanics]
     isplitl [Hau]
     · iunfold kvOpAu1 at Hau
@@ -255,12 +257,15 @@ theorem txn_Commit_dist_law_holds (hCommit : txn.Commit.spec (GF := GF) (hG := h
   have hro := txnReadonly_txnOf cs t e
   have hser := txnSerializable_txnOf cs t e hne
   ihave #Hkv := isKv_of_kvClientAt cl api eps V Γ hauth $$ Hkc
-  wp_apply (hCommit tp eps api Γ.kv false ci cd b Q) $$ [Hlt Hobj Hau]
+  ihave #HkvW := client.isKv_W api Γ.kv none false $$ Hkv
+  wp_apply (hCommit tp eps api Γ.kv none false ci cd b Q) $$ [Hlt Hobj Hau]
     as %resp %err ⟨Hlt, Hout⟩
   · iframe Hlt Hobj
     iframe #
     isplitl []
     · ipureintro; exact txnCommitPre_of_plain _ hp hin
+    isplitl []
+    · ipureintro; exact fun _ => KVOp.inWO_none _
     isplitl [Hau]; rotate_left
     · ipureintro; exact hsz
     simp only [intuitionisticallyIf, Bool.false_eq_true, ↓reduceIte]

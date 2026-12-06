@@ -373,6 +373,18 @@ writer's to write: it commits the put's one change, or nothing. -/
 theorem opHistOk_txn_put_get (k v : GoString) (og : OpFull) (h : permittedK (writerK k) k) :
     opHistOk (.txn (txnWireOf
       { cmps := [], thenOps := [.put k v (W64 0), .get og], elseOps := [] })) := by
+  refine ⟨?hist, fun σ hσ => ?once⟩
+  case once =>
+    simp only [kvOpStep]
+    split
+    · have hc : (txn.srvRunTxn (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs (txnWireOf
+          { cmps := [], thenOps := [.put k v (W64 0), .get og], elseOps := [] })).2.1 =
+          [.put k v (W64 0)] := by
+        simp [txn.srvRunTxn, txnWireOf, opWire, TxnModel.branch, txn.srvOps_cons, txn.srvOps_nil,
+          txn.srvOp]
+      rw [hc]
+      exact changesOnce_commit σ _ hσ (by simp)
+    · exact hσ
   intro σ r hr ev hev
   simp only [kvOpStep] at hev
   split at hev
@@ -382,7 +394,7 @@ theorem opHistOk_txn_put_get (k v : GoString) (og : OpFull) (h : permittedK (wri
       simp [txn.srvRunTxn, txnWireOf, opWire, TxnModel.branch, txn.srvOps_cons, txn.srvOps_nil,
         txn.srvOp]
     rw [hc, ← kvOpStep_putKeyOp] at hev
-    exact opHistOk_putKey k v (Or.inl h) σ r hr ev hev
+    exact (opHistOk_putKey k v (Or.inl h)).1 σ r hr ev hev
   · rw [revEvents_after σ r hr] at hev; cases hev
 
 /-- An event of one revision is of one of its changes' keys. -/
@@ -430,6 +442,7 @@ theorem revEvents_commit_key (σ : KVState) (cs : List mvcc.Change) (r : Nat) (h
 /-- **A point delete of a key its writer may write keeps the history.** -/
 theorem opHistOk_delete_point (k : GoString) (h : permittedK (writerK k) k) :
     opHistOk (.deleteRange (txn.deleteOpOf k [] false)) := by
+  refine ⟨?_, opOnce_delete _⟩
   intro σ r hr ev hev
   simp only [kvOpStep] at hev
   obtain ⟨c, hc, hk⟩ := revEvents_commit_key σ _ r hr ev hev

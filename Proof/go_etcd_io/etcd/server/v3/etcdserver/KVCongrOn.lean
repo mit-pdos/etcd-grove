@@ -91,7 +91,7 @@ values and the lease mode; `hist` is a member's own name, so its equality is a h
 theorem writeGrantG_kvCongr {γk γk' : KVNames} (h : kvCongr γk γk') (hh : γk.hist = γk'.hist)
     (Gb : apply.HeaderModel → IProp GF) (rq₀ : apply.IRRModel) (L₀ : List EntryModel)
     (σ : KVState) : writeGrantG (GF := GF) γk Gb rq₀ L₀ σ = writeGrantG γk' Gb rq₀ L₀ σ := by
-  have hlm : γk.lm = γk'.lm := h.2.2.2.2.2.2.2.2.2.1
+  have hlm : γk.lm = γk'.lm := h.2.2.2.2.2.2.2.2.1
   unfold writeGrantG
   simp only [admStates_kvCongr h, authHistLb_hist hh, kvModel_kvCongr h, kvLeases_kvCongr h,
     grantedAt_kvCongr_eq h, hlm]

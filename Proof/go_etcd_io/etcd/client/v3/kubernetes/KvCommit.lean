@@ -68,12 +68,15 @@ theorem txnCommitKv_of (hCommit : txn.Commit.spec (GF := GF) (hG := hG)) :
   have hin : txnModelIn (txnWireOf b.model) := by rw [hw]; exact txnModelIn_txnOf cs t e
   have hro := txnReadonly_txnOf cs t e
   have hser := txnSerializable_txnOf cs t e hne
-  wp_apply (hCommit tp addrs api γ false ci cd b Q) $$ [Hlt Hobj Hau]
+  ihave #HkvW := client.isKv_W api γ none false $$ Hkv
+  wp_apply (hCommit tp addrs api γ none false ci cd b Q) $$ [Hlt Hobj Hau]
     as %resp %err ⟨Hlt, Hout⟩
   · iframe Hlt Hobj
     iframe #
     isplitl []
     · ipureintro; exact txnCommitPre_of_plain _ hp hin
+    isplitl []
+    · ipureintro; exact fun _ => KVOp.inWO_none _
     isplitl [Hau]; rotate_left
     · ipureintro; exact hsz
     simp only [intuitionisticallyIf, Bool.false_eq_true, ↓reduceIte]
@@ -95,7 +98,8 @@ theorem txnCommitKv_of (hCommit : txn.Commit.spec (GF := GF) (hG := hG)) :
       simp only [↓reduceIte]
       iright; iright; iright
       isplitl []
-      · ipureintro; exact ⟨hro, (linkv.txnPlain_txnOf cs t e).1, (linkv.txnPlain_txnOf cs t e).2⟩
+      · ipureintro
+        exact ⟨hro, ⟨(linkv.txnPlain_txnOf cs t e).1, (linkv.txnPlain_txnOf cs t e).2⟩⟩
       iunfold kvOpAu1 at Hau
       iunfold kvAu1 at Hau
       iExactEq Hau; rfl

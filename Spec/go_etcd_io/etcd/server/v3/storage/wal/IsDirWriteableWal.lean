@@ -12,6 +12,14 @@ non-`.wal` name, which a crash between the create and the remove, or an error, m
 truncates). Proved in `Proof/go_etcd_io/etcd/server/v3/storage/wal/IsDirWriteableWal.lean` (the claim
 taken out as `wal.Exist` does, the create and the remove committed inside the `os` calls' updates with the
 invariant open, as `Repair`'s `.broken` file and the purge's leftover removal). Lean-first.
+
+(B4-R R9, 2026-12-06, `notes/specs-only/ledger.md`) **The caller's view of the WAL is a crash-aware update**, in
+`wal.Exist.spec`'s shape (bbolt's `ncAU`), in place of `walDiskAtI dir i d` held through the call: the probe reads
+the WAL's state once, at its start step (the claim pinned, `walInv_existStartNc`), where it fires the update; the
+update commits the state unchanged and says a WAL is there (`o ≠ none`). So a client whose WAL rests on a
+crash-aware invariant (the server's keep slot, `srvFilesLent`) can open it inside (`bootstrapWalDirWriteable.
+wp_filesLent`), and a client holding `walDiskAtI` builds the update at once (`walDiskAtI_auNc`, the plain instance
+`bootstrapWalDirWriteable.wp_proof`).
 -/
 module
 
@@ -39,14 +47,17 @@ variable [sem : go.Semantics]
 
 /-- See the file header. -/
 abbrev go_etcd_io.etcd.client.pkg.v3.fileutil.IsDirWriteable.specWal (Mr : WalMarshal) : Prop :=
-  ∀ (R : Roots) (jr : Ino) (r dir nm : GoString) (i : Nat) (d : WalDur) (qc : Qp),
+  ∀ (R : Roots) (jr : Ino) (r dir nm : GoString) (ic : Nat) (qc : Qp) (Q : Option WalDur → IProp GF),
   InArea r dir nm → dir.length < 2 ^ 60 →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil ∗
       WalFs.walAreaOk walCodec Mr R jr r ∗ walAreaRes jr ∗ osCallPerm (callKey R dir) qc ∗
-      WalFs.walUnlockedTok ∗ WalFs.walDiskAtI dir i d }}
+      WalFs.walUnlockedTok ∗
+      (notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
+        AU <{ ∃∃ o : Option WalDur, WalFs.walDirIsI dir ic o }> @ walAuMask, ∅
+          <{ WalFs.walDirIsI dir ic o, COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ ⌜o ≠ none⌝ ∗ Q o }>) }}
     (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.IsDirWriteable)) (Val #dir))
   {{ (err : GoInterface), RET #err; fmtErrorOkOrNil err ∗ walAreaRes jr ∗ osCallPerm (callKey R dir) qc ∗
-      WalFs.walUnlockedTok ∗ WalFs.walDiskAtI dir i d }}
+      WalFs.walUnlockedTok ∗ ∃ o : Option WalDur, Q o }}
 
 end spec
 

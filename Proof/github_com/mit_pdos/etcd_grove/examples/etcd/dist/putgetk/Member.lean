@@ -279,7 +279,7 @@ theorem Member.wp_proof
   iunfold memberShareK at Hshare
   icases Hshare with ⟨%Hsh, Hmss⟩
   obtain ⟨Hcok, Hand, Haok⟩ := Hsh
-  obtain ⟨hvs, hrule, hboot, hc0, hch, hlog, hiss, hwn, hfs, hgen, hkc, hkr, hklg, hpo, hns, -⟩ := Hcok
+  obtain ⟨hvs, hrule, hboot, hc0, hch, hlog, hiss, hwn, hfs, hgen, hkr, hklg, hpo, hns, -⟩ := Hcok
   have hcm := cms_getD peers clients i pi ci hpi hci
   iunfold etcd_dist.memberStartShare at Hmss
   isimp only [hcm] at Hmss
@@ -353,7 +353,7 @@ theorem Member.wp_proof
       (memberIdOf pi) γm (c.idx (memberIdOf pi)) (c.cok (memberIdOf pi)) (c.rev (memberIdOf pi))
       (xsOf ((cmsOf (membersOf peers clients) (idsOf peers)).map (·.id)) c.idx
         (idPfxOf (W16 (uint.Z (memberIdOf pi)))))
-      Hx hiss hwn hfs hgen hc0 hch hlog hvs false hkc .none lease.runCfg_none hklg (fun h => nomatch h)
+      Hx hiss hwn hfs hgen hc0 hch hlog hvs .none lease.runCfg_none hklg (fun h => nomatch h)
       hpo rfl hns) $$ Hmarsh Hcf Hsl with ⟨%ρ, %Hρ, Hmb⟩
   have Hcg : kvCongr ρ.rd.kv c.view.kv := Hρ.2.2.2.2.2
   -- the initial cluster's map
@@ -495,7 +495,7 @@ theorem Member.wp_proof
       (iuOf (membersOf peers clients)) (urlsN (membersOf peers clients) ⟨nameOf i, pi, ci⟩) ps
       (LogEntry.toEntries boot 0) ctxs (etcd_putgetN.dirN (membersOf peers clients) (idsOf peers))
       (memberIdOf pi) { c.γ with reg := c.reg (memberIdOf pi) } ρ
-      (etcdstart.env₀ γm (c.idx (memberIdOf pi)) (c.rev (memberIdOf pi)) (srvApi.kvNx ρ.rd false) false)
+      (etcdstart.env₀ γm (c.idx (memberIdOf pi)) (c.rev (memberIdOf pi)) (srvApi.kvNx ρ.rd false))
       (fun _ => srvFloorFacts (GF := GF) (c.idx (memberIdOf pi)).slog) .none (c.ls (memberIdOf pi))
       Htb Hrb48 HrbN HwbN hvs hrule hboot Hbl Hdok Hdir Hbc ⟨rfl, rfl, Hdom, rfl⟩ Hpf Hcf hutf (nameOf_len i)
       Hbuq Hdbo) $$ [Htok Hmb Hvoff Hwa] as %s %err Hr
@@ -515,15 +515,25 @@ theorem Member.wp_proof
     show clients[sint.nat (W64 i)]? = some ci
     rw [hsi]; exact hci
   (try wp_auto)
+  -- (FIT (A) step 2) the cluster's workload pin (out of its facts) and the address at `none`
+  ihave #HpinM : kvWlIsM (GF := GF) c.view.auth c.view.kv none $$ []
+  · simp only [etcd_dist.ClusterNames.view]
+    iapply kvWlIsM_none
+    rw [← kvWlIsM_false]
+    iapply (etcdstart.clusterFacts_pin c.γ c.γk c.issued c.cnt c.wn c.fs c.gen false)
+    iexact Hcf
+  ihave #HaddrW : etcd_dist.etcdAddrAtW (Gg := hG.goose_globalGS) ci c.view none (memberIdOf pi) $$ []
+  · rw [← etcd_dist.etcdAddrAt_eq_W]; iexact Hat
   wp_apply (wp_Serve_dist s ci ρ
-      (etcdstart.env₀ γm (c.idx (memberIdOf pi)) (c.rev (memberIdOf pi)) (srvApi.kvNx ρ.rd false) false)
-      lg γn (memberIdOf pi) c.view (fun h => absurd h Bool.false_ne_true)) $$ [Hup] as %serr -
+      (etcdstart.env₀ γm (c.idx (memberIdOf pi)) (c.rev (memberIdOf pi)) (srvApi.kvNx ρ.rd false))
+      lg γn (memberIdOf pi) c.view none (fun h => absurd h Bool.false_ne_true)) $$ [Hup] as %serr -
   · iframe; iframe #
     isplitr
     · ipureintro; exact ⟨Hms, Hbuq, Hrf, HLv, Hcg, Or.inl rfl⟩
     -- the auth-off branch at the view's lessor `c.ls` and mode `c.γk.lm = .none` (`ClusterOk`'s)
     simp only [etcd_dist.ClusterNames.view, Bool.false_eq_true, ↓reduceIte, hklg]
     iexact Hup
+
   cases serr with
   | ok ei =>
     (try wp_auto)

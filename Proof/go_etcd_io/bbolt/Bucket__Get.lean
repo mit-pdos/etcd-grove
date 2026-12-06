@@ -215,7 +215,7 @@ theorem Bucket.Get.wp_writer [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
   icases Ht with ⟨%K, %r, %c, %X, %HK, #Hfull, #Hvo, Hv, Hw, Hst, %Hf⟩
   obtain ⟨hKB, hKN, hTc⟩ := HK
   obtain ⟨hok, hcur', hbase, hgens, hwr, hwc⟩ := Hf
-  ihave Hcl : wtxWQ (GF := GF) K tx r true q X -∗ boltTxDef (bnsOf γ.gs) γ.ns tx q T $$ [Hv Hst]
+  ihave Hcl : wtxWQ (GF := GF) K tx r true q X -∗ boltTxDef (bnsOf γ.gs γ.lvl) γ.ns tx q T $$ [Hv Hst]
   · iintro Hw
     iapply (boltTxDef_wtxWQ _ _ tx q T hrw).2
     iexists K, r, c, X

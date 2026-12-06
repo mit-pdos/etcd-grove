@@ -2,7 +2,7 @@
 Proof of `Spec/go_etcd_io/etcd/server/v3/etcdserver/recoverSnapshot.lean` (bootstrap restart S4-A, claim #34,
 2026-12-02): `recoverSnapshot` over its callees' specs, three of them PROPOSED (`proto.CloneWalCs.spec`,
 `proto.SizeSnapshot.spec`, `raftpb.ConfState.String.spec`). Lean-first. (Bootstrap restart S6, 2026-12-03, P2) One proof
-for every files form (`recoverSnapshot.wp_proofAt`, over `wal.ValidSnapshotEntries.specFilesAt`): the canonical spec
+for every files form (`recoverSnapshot.wp_proofAtM`, over `wal.ValidSnapshotEntries.specFilesAt`): the canonical spec
 at the files not torn (`recoverSnapshot.wp_proof`, over `specFilesR`) and the crash contract's files maybe torn
 (`recoverSnapshot.wp_proofT`, over the server's `?` law `wal.ValidSnapshotEntries.tornLaw`).
 -/
@@ -85,14 +85,14 @@ private theorem rs_wp_ci_reset (hSB : consistentIndex.SetBackend.spec (GF := GF)
 
 /-- (S6, P2) **The files not torn: `specFilesR`'s instance of `specFilesAt`** (the torn case never given). -/
 theorem wal.ValidSnapshotEntries.specFilesAt_R (h : wal.ValidSnapshotEntries.specFilesR (GF := GF) (hG := hG)) :
-    wal.ValidSnapshotEntries.specFilesAt (GF := GF) (hG := hG) true walFilesR (fun _ => iprop(True))
-      (fun _ => iprop(False)) := by
-  intro _inj lg a id cid σ Hs qp dd beExist γA γB P bl be _ hia hca hpf
-  iintro %Φ ⟨#Hpkg, Hzap, Hfiles, Harea, -, -⟩ HΦ
+    wal.ValidSnapshotEntries.specFilesAt (GF := GF) (hG := hG) true (fun _ => walFilesR) walFilesTorn
+      (fun _ => iprop(True)) (fun _ => iprop(False)) := by
+  intro _inj lg a id cid σ Hs qp dd beExist γA γB P bl be Q _ hia hca hpf
+  iintro %Φ ⟨#Hpkg, Hzap, Hfiles, HQ, Harea, -, -⟩ HΦ
   wp_apply (h lg a id cid σ Hs qp hia hca hpf) $$ [$Hpkg $Hzap $Hfiles $Harea]
     as %sl %err ⟨Harea, Hfiles, Hr⟩
   iapply HΦ
-  iframe Harea
+  iframe Harea HQ
   icases Hr with (%hne | ⟨%ps, %snaps, #Hsl, #Hsn, %hs⟩)
   · ileft; iframe Hfiles; ipureintro; exact hne
   · iright
@@ -108,16 +108,16 @@ theorem wal.ValidSnapshotEntries.specFilesAt_R (h : wal.ValidSnapshotEntries.spe
 handle, the revival's token `snapSaved γd` (`wal.ValidSnapshotEntries.tornLaw`, the server's `?` law). -/
 theorem wal.ValidSnapshotEntries.specFilesAt_T (hT : wal.ValidSnapshotEntries.tornLaw (GF := GF) (hG := hG))
     (γd : GName) (img : w64 → Data → IProp GF) (Rm : w64 → IProp GF) :
-    wal.ValidSnapshotEntries.specFilesAt (GF := GF) (hG := hG) false walFilesRT
+    wal.ValidSnapshotEntries.specFilesAt (GF := GF) (hG := hG) false (fun _ => walFilesRT) walFilesTorn
       (fun dd => snapDirInvB (config.snapDirOf dd) γd img Rm) (snapSaved γd) := by
-  intro _inj lg a id cid σ Hs qp dd beExist γA γB P bl be hnt hia hca hpf
+  intro _inj lg a id cid σ Hs qp dd beExist γA γB P bl be Q hnt hia hca hpf
   obtain ⟨rfl, hdir⟩ := hnt rfl
   simp only [↓reduceIte]
-  iintro %Φ ⟨#Hpkg, Hzap, Hfiles, Harea, #Hph, #Hbm⟩ HΦ
+  iintro %Φ ⟨#Hpkg, Hzap, Hfiles, HQ, Harea, #Hph, #Hbm⟩ HΦ
   wp_apply (hT lg a id cid σ Hs qp dd γA γB P bl be γd img Rm hdir hia hca hpf)
     $$ [$Hpkg $Hzap $Hfiles $Harea $Hbm $Hph] as %sl %err ⟨Harea, Hr⟩
   iapply HΦ
-  iframe Harea
+  iframe Harea HQ
   icases Hr with (⟨%hne, Hf⟩ | ⟨%ps, %snaps, #Hsl, #Hsn, %hsne, Hr⟩)
   · ileft
     isplitr
@@ -148,10 +148,11 @@ caller's recovery names) or, the files torn, a pair above the base; in the latte
 backend's index, the caller's revival wand makes the recovery's names before `RecoverSnapshotBackend` (with the crash
 token, `wp_ncfupd`, and a later credit). -/
 theorem recoverSnapshot.wp_proofAtM (nt : Bool)
-    (Fw : WalA GF → w64 → w64 → StorContents → WalHist → IProp GF) (Ph : GoString → IProp GF)
+    (Fw : IProp GF → WalA GF → w64 → w64 → StorContents → WalHist → IProp GF)
+    (FwT : WalA GF → w64 → w64 → StorContents → WalHist → IProp GF) (Ph : GoString → IProp GF)
     (Tk : w64 → IProp GF)
     (hWALDir : config.ServerConfig.WALDir.spec (GF := GF) (hG := hG))
-    (hVSE : wal.ValidSnapshotEntries.specFilesAt (GF := GF) (hG := hG) nt Fw Ph Tk)
+    (hVSE : wal.ValidSnapshotEntries.specFilesAt (GF := GF) (hG := hG) nt Fw FwT Ph Tk)
     (hNSE : newestSnapshotEntry.spec (GF := GF) (hG := hG))
     (hGT : ∀ [go.BasicIntoValInj],
       go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.GetTerm.spec (GF := GF) (hG := hG))
@@ -167,10 +168,10 @@ theorem recoverSnapshot.wp_proofAtM (nt : Bool)
     (hRSB : storage.RecoverSnapshotBackend.spec (GF := GF) (hG := hG))
     (hSB : consistentIndex.SetBackend.spec (GF := GF) (hG := hG))
     (hCIg : consistentIndex.ConsistentIndex.spec (GF := GF) (hG := hG)) :
-    recoverSnapshot.specAtM (GF := GF) (hG := hG) nt Fw Ph Tk := by
+    recoverSnapshot.specAtM (GF := GF) (hG := hG) nt Fw FwT Ph Tk := by
   intro _ _ _inj cfg bo hk cil beExist a id cid σ Hs qp CP γA s rt γo Po P0 W0 Pk0 X Y t cl π0 Pn D W γd R' Kr Rh Lk Ir
-    c2 s2 bm Qc Qr bmR QcR QrR hdd hdir hdne hia hca hpf hws hbe hsok hntb hπ0 hc2
-  wp_start as ⟨#Hzlg, Hfiles, Harea, #HisCI, #Hinv, Hst, Hown, Hrt, Htok, #HW0, #Hsup, Hslot, HRh, Hwand, #HPh,
+    Q c2 s2 bm Qc Qr bmR QcR QrR hdd hdir hdne hia hca hpf hws hbe hsok hntb hπ0 hc2
+  wp_start as ⟨#Hzlg, Hfiles, Harea, #HisCI, #Hinv, Hst, Hown, Hrt, Htok, #HW0, #Hsup, Hslot, HRh, HQl, Hwand, #HPh,
     Hrev⟩
   -- the old backend's reader slot apart from its meta reads (persistent)
   ihave ⟨Hslot, #HbM⟩ : iprop((if beExist then metaSlot γo Po bo else iprop(True)) ∗
@@ -207,16 +208,19 @@ theorem recoverSnapshot.wp_proofAtM (nt : Bool)
   wp_apply (hWALDir cfg_ptr DFrac.discard cfg.DedicatedWALDir' (by rw [← hdir]; exact hdne))
     $$ [$Hcfgpkg $DedicatedWALDirF] as -
   rw [← hdir]
-  wp_apply (hVSE cfg.Logger' a id cid σ Hs qp cfg.DataDir' beExist γA γo Po bo (rsbBe bo)
-      (fun h => ⟨(hntb h).1, (hntb h).2.1⟩) hia hca hpf) $$ [Hfiles Harea]
-    as %sl %err ⟨Harea, Hr⟩
-  · iframe Hfiles Harea
+  -- (R14) the frame the files are read through, lent by `Rh` for the call
+  ihave ⟨HQ, HRhb⟩ := HQl $$ HRh
+  wp_apply (hVSE cfg.Logger' a id cid σ Hs qp cfg.DataDir' beExist γA γo Po bo (rsbBe bo) Q
+      (fun h => ⟨(hntb h).1, (hntb h).2.1⟩) hia hca hpf) $$ [Hfiles HQ Harea]
+    as %sl %err ⟨Harea, HQ, Hr⟩
+  · iframe Hfiles HQ Harea
     iframe #
+  ihave HRh := HRhb $$ HQ
   cases err with
   | ok ti =>
     -- `ValidSnapshotEntries`' error: `nil, be, err`
     wp_auto
-    ihave Hfe : iprop(Fw a id cid σ Hs ∨ ⌜nt = false⌝ ∗ walFilesTorn a id cid σ Hs) $$ [Hr]
+    ihave Hfe : iprop(Fw Q a id cid σ Hs ∨ ⌜nt = false⌝ ∗ FwT a id cid σ Hs) $$ [Hr]
     · icases Hr with (⟨-, Hf⟩ | ⟨%ps, %snaps, -, -, -, Hr⟩)
       · ileft; iexact Hf
       icases Hr with (⟨-, Hf⟩ | ⟨%p, %hp, Hf, -⟩)
@@ -236,8 +240,8 @@ theorem recoverSnapshot.wp_proofAtM (nt : Bool)
   · exact absurd rfl hne
   -- (S6) the newest pair `p`: the files' base pair with the files back, or (the files torn) above the base
   ihave ⟨%p, %hsnp, Hfin⟩ : iprop(∃ p : w64 × w64, ⌜walNewestPair snaps = some p⌝ ∗
-      ((⌜p = basePair σ⌝ ∗ Fw a id cid σ Hs) ∨
-       (⌜nt = false ∧ uint.Z σ.base.index' < uint.Z p.1⌝ ∗ walFilesTorn a id cid σ Hs ∗
+      ((⌜p = basePair σ⌝ ∗ Fw Q a id cid σ Hs) ∨
+       (⌜nt = false ∧ uint.Z σ.base.index' < uint.Z p.1⌝ ∗ FwT a id cid σ Hs ∗
          (Tk p.1 ∨ ⌜uint.Z p.1 ≤ uint.Z γA.m0.1⌝)))) $$ [Hr]
   · icases Hr with (⟨%hb, Hf⟩ | ⟨%p, %hp, Hf, HT⟩)
     · iexists basePair σ
@@ -444,10 +448,10 @@ theorem recoverSnapshot.wp_proofAtM (nt : Bool)
       ⌜(uint.Z γA.m0.1 < uint.Z p.1 → π1.m0.1 = p.1) ∧ (p = basePair σ ∨ nt = false)⌝ ∗
       ((⌜p = basePair σ ∧ π1 = π0 ∧ D1 = D ∧ W1 = W ∧ γd1 = γd ∧ R1 = R' ∧ K1 = Kr ∧ Rh1 = Rh ∧ Ir1 = Ir ∧
             bm1 = bm ∧ Qc1 = Qc ∧ Qr1 = Qr⌝ ∗
-          Fw a id cid σ Hs) ∨
+          Fw Q a id cid σ Hs) ∨
         (⌜nt = false ∧ uint.Z σ.base.index' < uint.Z p.1 ∧ (uint.Z p.1 ≤ uint.Z γA.m0.1 → Rh1 = Rh) ∧
             (Ir1 = fun _ => iprop(True)) ∧ bm1 = bmR p D1 ∧ Qc1 = QcR p ∧ Qr1 = QrR p D1⌝ ∗
-          walFilesTorn a id cid σ Hs)) ∗
+          FwT a id cid σ Hs)) ∗
       Rh1 ∗
       (⌜uint.Z γA.m0.1 < uint.Z p.1⌝ -∗ (if beExist then metaSlot γo Po bo else iprop(True)) -∗ Rh1 -∗
         recSnapPreM cfg bo hk (SnapMetaC.model (⟨co, some p.1, some p.2, []⟩ : SnapMetaC)) γo P0 W0 Pk0 X Y t
@@ -937,18 +941,25 @@ theorem recSnapPreM_plain (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) 
 `recSnapNewM … none` `recSnapNew` (`recSnapNew_eq`). -/
 theorem recoverSnapshot.specAt_of_M (nt : Bool)
     (Fw : WalA GF → w64 → w64 → StorContents → WalHist → IProp GF) (Ph : GoString → IProp GF)
-    (Tk : w64 → IProp GF) (h : recoverSnapshot.specAtM (GF := GF) (hG := hG) nt Fw Ph Tk) :
+    (Tk : w64 → IProp GF)
+    (h : recoverSnapshot.specAtM (GF := GF) (hG := hG) nt (fun _ => Fw) walFilesTorn Ph Tk) :
     recoverSnapshot.specAt (GF := GF) (hG := hG) nt Fw Ph Tk := by
   intro _ _ _inj cfg bo hk cil beExist a id cid σ Hs qp CP γA s rt γo Po P0 W0 Pk0 X Y t cl π0 Pn D W γd R' Kr Rh Lk Ir
     hdd hdir hdne hia hca hpf hws hbe hsok hntb hπ0
   have h' := h cfg bo hk cil beExist a id cid σ Hs qp CP γA s rt γo Po P0 W0 Pk0 X Y t cl π0 Pn D W γd R' Kr Rh Lk Ir
-    1 none (fun _ => .plain) iprop(True) (fun i => onFs (bbolt.fileHoldsMDurS i D))
+    iprop(True) 1 none (fun _ => .plain) iprop(True) (fun i => onFs (bbolt.fileHoldsMDurS i D))
     (fun _ _ _ => .plain) (fun _ => iprop(True)) (fun _ D1 i => onFs (bbolt.fileHoldsMDurS i D1))
     hdd hdir hdne hia hca hpf hws hbe hsok hntb hπ0 rfl
   simp only [openOutM, BMode.tagOf] at h'
   iintro %Φ ⟨Hpkg, Hzlg, Hfiles, Harea, HisCI, Hinv, Hst, Hown, Hrt, Htok, HW0, Hsup, Hslot, HRh, Hwand, HPh, Hrev⟩ HΦ
   iapply h' $$ [Hpkg Hzlg Hfiles Harea HisCI Hinv Hst Hown Hrt Htok HW0 Hsup Hslot HRh Hwand HPh Hrev]
   · iframe Hpkg Hzlg Hfiles Harea HisCI Hinv Hst Hown Hrt Htok HW0 Hsup Hslot HRh HPh
+    isplitr
+    · iintro HRh
+      isplitr
+      · itrivial
+      iintro -
+      iexact HRh
     isplitl [Hwand]
     · iintro %hlt Hsl HRh %md %hmd
       iapply recSnapPre_M
@@ -1018,7 +1029,7 @@ theorem recoverSnapshot.wp_proofAt (nt : Bool)
     (Fw : WalA GF → w64 → w64 → StorContents → WalHist → IProp GF) (Ph : GoString → IProp GF)
     (Tk : w64 → IProp GF)
     (hWALDir : config.ServerConfig.WALDir.spec (GF := GF) (hG := hG))
-    (hVSE : wal.ValidSnapshotEntries.specFilesAt (GF := GF) (hG := hG) nt Fw Ph Tk)
+    (hVSE : wal.ValidSnapshotEntries.specFilesAt (GF := GF) (hG := hG) nt (fun _ => Fw) walFilesTorn Ph Tk)
     (hNSE : newestSnapshotEntry.spec (GF := GF) (hG := hG))
     (hGT : ∀ [go.BasicIntoValInj],
       go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.GetTerm.spec (GF := GF) (hG := hG))
@@ -1035,10 +1046,11 @@ theorem recoverSnapshot.wp_proofAt (nt : Bool)
     (hSB : consistentIndex.SetBackend.spec (GF := GF) (hG := hG))
     (hCIg : consistentIndex.ConsistentIndex.spec (GF := GF) (hG := hG)) :
     recoverSnapshot.specAt (GF := GF) (hG := hG) nt Fw Ph Tk :=
-  recoverSnapshot.specAt_of_M nt Fw Ph Tk (recoverSnapshot.wp_proofAtM nt Fw Ph Tk hWALDir hVSE hNSE hGT hGI hClone
+  recoverSnapshot.specAt_of_M nt Fw Ph Tk (recoverSnapshot.wp_proofAtM nt (fun _ => Fw) walFilesTorn Ph Tk hWALDir hVSE hNSE hGT hGI hClone
     hMGI hSize hCSS hU64 hInt hStr hInfo hRSB hSB hCIg)
 
-/-- **`recoverSnapshot` at the files not torn** (the canonical spec): `wp_proofAt`'s instance, over `specFilesR`. -/
+/-- **`recoverSnapshot` at the files not torn** (the canonical spec; B4-R R6, 2026-12-06: the recovery's open in any
+mode): `wp_proofAtM`'s instance, over `specFilesR`. -/
 theorem recoverSnapshot.wp_proof
     (hWALDir : config.ServerConfig.WALDir.spec (GF := GF) (hG := hG))
     (hVSE : wal.ValidSnapshotEntries.specFilesR (GF := GF) (hG := hG))
@@ -1058,11 +1070,11 @@ theorem recoverSnapshot.wp_proof
     (hSB : consistentIndex.SetBackend.spec (GF := GF) (hG := hG))
     (hCIg : consistentIndex.ConsistentIndex.spec (GF := GF) (hG := hG)) :
     recoverSnapshot.spec (GF := GF) (hG := hG) :=
-  recoverSnapshot.wp_proofAt true walFilesR (fun _ => iprop(True)) (fun _ => iprop(False)) hWALDir (wal.ValidSnapshotEntries.specFilesAt_R hVSE) hNSE hGT hGI
+  recoverSnapshot.wp_proofAtM true (fun _ => walFilesR) walFilesTorn (fun _ => iprop(True)) (fun _ => iprop(False)) hWALDir (wal.ValidSnapshotEntries.specFilesAt_R hVSE) hNSE hGT hGI
     hClone hMGI hSize hCSS hU64 hInt hStr hInfo hRSB hSB hCIg
 
-/-- (S6, P2) **`recoverSnapshot` at the crash contract's files, maybe torn**: `wp_proofAt`'s instance, over the
-server's `?` law `wal.ValidSnapshotEntries.tornLaw` (`specFilesAt_T`). -/
+/-- (S6, P2) **`recoverSnapshot` at the crash contract's files, maybe torn** (B4-R R6, 2026-12-06: the recovery's open
+in any mode): `wp_proofAtM`'s instance, over the server's `?` law `wal.ValidSnapshotEntries.tornLaw`. -/
 theorem recoverSnapshot.wp_proofT
     (hWALDir : config.ServerConfig.WALDir.spec (GF := GF) (hG := hG))
     (hT : wal.ValidSnapshotEntries.tornLaw (GF := GF) (hG := hG))
@@ -1082,7 +1094,7 @@ theorem recoverSnapshot.wp_proofT
     (hSB : consistentIndex.SetBackend.spec (GF := GF) (hG := hG))
     (hCIg : consistentIndex.ConsistentIndex.spec (GF := GF) (hG := hG)) :
     recoverSnapshot.specT (GF := GF) (hG := hG) := fun γd img Rm =>
-  recoverSnapshot.wp_proofAt false walFilesRT
+  recoverSnapshot.wp_proofAtM false (fun _ => walFilesRT) walFilesTorn
     (fun dd => snapDirInvB (config.snapDirOf dd) γd img Rm) (snapSaved γd) hWALDir (wal.ValidSnapshotEntries.specFilesAt_T hT γd img Rm) hNSE
     hGT hGI hClone hMGI hSize hCSS hU64 hInt hStr hInfo hRSB hSB hCIg
 

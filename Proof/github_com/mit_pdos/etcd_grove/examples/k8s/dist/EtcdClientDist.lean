@@ -122,8 +122,9 @@ theorem distEtcd_laws [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumption
       (kv_rangeLaw h_get _ Γ.kv rfl (fun _ => rfl)) h1 h2 h3 h4 h5
   optimisticPut := by
     intro _ _ kc ci cd key vsl val rev opts Q h1 h2 h3
-    have h := wp_OptimisticPutV kc (distEtcd eps V Γ).view ci cd key vsl val rev opts Q
-      (distEtcd_kvField eps V Γ) (distEtcd_txnLaws wp_Txn wp_If wp_Then wp_Else wp_Commit eps V Γ) h1 h2 h3
+    have h := wp_OptimisticPutV kc (distEtcd eps V Γ).view none ci cd key vsl val rev opts Q
+      (distEtcd_kvField eps V Γ) (distEtcd_txnLaws wp_Txn wp_If wp_Then wp_Else wp_Commit eps V Γ) h1
+      (KVOp.inWO_none _) h2 h3
     simp only [K8sEtcd.view, distEtcd] at h ⊢
     iintro %Φ ⟨#P1, #P2, Hlt, ⟨⟨%api, #Hkc⟩, %Hauth⟩, #Hctx, #Hce, #Hv, Hau⟩ HΦ
     iapply h $$ [Hlt Hau] HΦ
@@ -232,19 +233,22 @@ theorem distEtcd_laws [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumption
     have hro : txn.txnReadonly (casTxn ev rev) = false := by
       rw [etcd_txnlin.txnReadonly_txnOf]; rfl
     ihave Hau1 := (BigAndL.bigAndL_singleton).1 $$ Hau
-    wp_apply (wp_Commit tp addrs api Γ.kv false ci cd b Q) $$ [$Hlt Hobj Hau1]
+    ihave #HkvW := client.isKv_W api Γ.kv none false $$ Hkv
+    wp_apply (wp_Commit tp addrs api Γ.kv none false ci cd b Q) $$ [$Hlt Hobj Hau1]
       as %resp %err ⟨Hlt, Hout⟩
     · iframe Hobj
       iframe #
       isplitr
       · ipureintro; exact client.txnCommitPre_of_plain _ hp hin
+      isplitr
+      · ipureintro; exact fun _ => KVOp.inWO_none _
       isplitl [Hau1]
       · rw [hw]
         simp only [intuitionisticallyIf, Bool.false_eq_true, ↓reduceIte]
         iright; iright; iright
         isplitr
         · ipureintro
-          exact ⟨hro, (linkv.txnPlain_txnOf _ _ _).1, (linkv.txnPlain_txnOf _ _ _).2⟩
+          exact ⟨hro, ⟨(linkv.txnPlain_txnOf _ _ _).1, (linkv.txnPlain_txnOf _ _ _).2⟩⟩
         iunfold kvOpAu1 at Hau1
         iunfold kvAu1 at Hau1
         iexact Hau1

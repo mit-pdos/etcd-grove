@@ -94,7 +94,7 @@ theorem pres_restartFacts (N : Nat) (ms : List GMember) (ps : List w64)
     (xs : List (GMember × MemberG GF)) :
     ([∗list] x ∈ xs, memberPreU N ms ps bootLog ctxs dir Φs γn x) ⊢
       ([∗list] x ∈ xs, memberPreU N ms ps bootLog ctxs dir Φs γn x) ∗
-      [∗list] x ∈ xs, iprop(memberRestartFacts x.2.γ x.2.ρ x.2.id ∗ ⌜x.2.E.cmp = false⌝) := by
+      [∗list] x ∈ xs, memberRestartFacts x.2.γ x.2.ρ x.2.id := by
   induction xs with
   | nil =>
     iintro _
@@ -106,7 +106,6 @@ theorem pres_restartFacts (N : Nat) (ms : List GMember) (ps : List w64)
     icases ih $$ H with ⟨H, Hr⟩
     iunfold memberPreU at H1
     icases H1 with ⟨#Hbp, Hmb, #Hnet, Hfr⟩
-    icases etcdstart.memberBoot_cmp _ _ _ _ _ _ false $$ Hmb with ⟨%hc, Hmb⟩
     icases etcdstart.memberBoot_restartFacts _ _ _ _ _ _ $$ Hmb with ⟨#Hrf, Hmb⟩
     isplitl [Hmb Hfr H]
     · iapply BigSepL.bigSepL_cons.2
@@ -116,7 +115,7 @@ theorem pres_restartFacts (N : Nat) (ms : List GMember) (ps : List w64)
       iexact H
     · iapply BigSepL.bigSepL_cons.2
       isplitr
-      · iframe #; ipureintro; exact hc
+      · iexact Hrf
       iexact Hr
 
 /-- **A started server's leader and member-id fields** (restart3's). -/
@@ -179,14 +178,13 @@ theorem stopCand_of (hRS : mvcc.api.mvccReaders_split.law (GF := GF)) (N : Nat) 
     (hgok : memberGOk γ γk x.2) (hd : go!"http://" ++ x.1.Peer' ∈ dirN ms ids x.2.id)
     (hxm : x.1 ∈ ms) :
     memberStarted (GF := GF) lg γn z x -∗ threadTok -∗
-      iprop(memberRestartFacts x.2.γ x.2.ρ x.2.id ∗ ⌜x.2.E.cmp = false⌝) -∗ netHttpOk γn x.2.id -∗
+      memberRestartFacts x.2.γ x.2.ρ x.2.id -∗ netHttpOk γn x.2.id -∗
       etcdstart.bootPremiseR N ps (LogEntry.toEntries boot 0) ctxs (dirN ms ids) token x.1.Name'
         (urlsN ms x.1) x.2.id -∗
       threadTok ∗ srvLeadInv z.1 ∗ (∃ mid : w64, srvMemberIDAddr z.1 ↦□ mid) ∗
         stopCand N z.2 z.1 γn γ γk ms ids ps ctxs boot := by
   obtain ⟨⟨r, hr⟩, hst, -⟩ := hgok
-  iintro Hst Htok Hrf #Hnet #HbR
-  icases Hrf with ⟨#Hrf, %hc⟩
+  iintro Hst Htok #Hrf #Hnet #HbR
   iunfold memberStarted at Hst
   icases Hst with ⟨Hup, ⟨%γS, Hrec⟩, #Hdd, #Hret⟩
   ihave Hup := Hup $$ Htok
@@ -244,7 +242,7 @@ theorem wp_put' (wp_put : put.spec (GF := GF) (hG := hG)) (s : Loc) (E : apply.A
     (ρ : ReqNames) (γc : GName) (j : w64) (h0 : 0 ≤ sint.Z j) (hj : sint.Z j < r3NPuts)
     [ReceiptBoundLe GF (2 ^ 48)] (hE : E.authOn = false) (hlv : srvLevels (GF := GF)) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.restartN ∗
-        isServerReq s E ρ ∗ srvRevokeBuilt s E ∗ threadTok ∗
+        isServerReq s E ρ ∗ kvWlIs ρ.kv none ∗ srvRevokeBuilt s E ∗ threadTok ∗
         r3Inv ρ.kv γc ∗ monoNatAuthOwn γc (1 : Qp).half (sint.nat j) }}
       (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.etcd.restartN.put))
         (Val #s)) (Val #j))
@@ -332,14 +330,14 @@ theorem Run.wp_proof
   ihave Hss : [∗list] m ∈ (members k).map (fun m => (m.Name', m.Peer', (none : Option GoString))),
       memberStartRes (GF := GF) m.1 ⟨some m.2.1, m.2.2⟩ $$ [Hss]
   · rw [BigSepL.bigSepL_map]; iexact Hss
-  imod (allocN hne ids ps Hbf.perm id0 hid0 ctxs boot Hbf.toBootCore (dirN (members k) ids)
+  imod (allocNW hne ids ps Hbf.perm id0 hid0 ctxs boot Hbf.toBootCore (dirN (members k) ids)
       ((members k).map (fun m => (m.Name', m.Peer', (none : Option GoString)))) Hdok.1
       (fun i h hm => by rw [List.map_map]; exact etcd_putgetN.dirN_host _ ids i h hm)
       (by omega) (by omega) .none lease.runCfg_none (fun h => nomatch h))
       $$ Hmarsh Hss
-    with ⟨%γ, %γk, %Φs, %γn, %gs, %Hal, #Hnet, Hbs, Hfrs, Hetcd⟩
+    with ⟨%γ, %γk, %Φs, %γn, %gs, #Hpin, %Hal, #Hnet, Hbs, Hfrs, Hetcd⟩
   isimp only [ne_eq, not_true_eq_false, decide_false, Bool.false_eq_true, ↓reduceIte] at Hetcd
-  obtain ⟨hvs, hrule, hboot, hγn1, hγn2, hgids, hgok, hc0, hch, hlog, -, -⟩ := Hal
+  obtain ⟨hvs, hrule, hboot, hγn1, hγn2, hgids, hgok, hc0, hch, hlog, -⟩ := Hal
   have hglen : (members k).length = gs.length := by
     rw [Hmlen, ← hgids, List.length_map]
   ihave Hfrs : [∗list] m ∈ members k, memberFreshRes m.Name' ⟨some m.Peer', none⟩ γn $$ [Hfrs]
@@ -443,6 +441,8 @@ theorem Run.wp_proof
   have hgok0 := hgok p0.2.2 (List.of_mem_zip (List.mem_of_getElem? hx0)).2
   ihave #Hinv₀ : r3Inv p0.2.2.ρ.rd.kv γc $$ []
   · rw [r3Inv_st p0.2.2.ρ.rd.kv γk hgok0.2.1 γc]; iexact Hinv
+  ihave #Hpin₀ : kvWlIs p0.2.2.ρ.rd.kv none $$ []
+  · rw [kvWlIs_congr hgok0.2.2.2.2.2.2]; iexact Hpin
   ihave %Hsll := ownSlice_len $$ Hssl
   have Hb0 : 0 ≤ sint.Z (W64 0) ∧ sint.Z (W64 0) < sint.Z ssl.len := by
     obtain ⟨h1, h2⟩ := Hsll; simp only [List.length_map, hzk] at h1; constructor <;> word
@@ -494,7 +494,7 @@ theorem Run.wp_proof
   have hxm1 : p1.2.1 ∈ members k := List.mem_of_getElem? hm1
   have hgok1 := hgok p1.2.2 (List.of_mem_zip (List.mem_of_getElem? hx1)).2
   ihave #Hrf1 := (BigSepL.bigSepL_lookup (Φ := fun _ (x : GMember × MemberG GF) =>
-    iprop(memberRestartFacts x.2.γ x.2.ρ x.2.id ∗ ⌜x.2.E.cmp = false⌝)) hx1) $$ Hrfs
+    memberRestartFacts x.2.γ x.2.ρ x.2.id) hx1) $$ Hrfs
   ihave #HbR1 := bootR_at k N ids ps ctxs boot (k - 1) p1.2.1 p1.2.2.id (by unfold nStop; omega)
     hm1 hi1 $$ HbRs
   ihave #Hnet1 : netHttpOk γn p1.2.2.id $$ []
@@ -546,7 +546,7 @@ theorem Run.wp_proof
         ihave H2 := H2 $$ %(by omega : k - 2 ≠ k - 1)
         ihave H2 := H2 $$ %(by omega : k - 2 ≠ 0)
         ihave #Hrf2 := (BigSepL.bigSepL_lookup (Φ := fun _ (x : GMember × MemberG GF) =>
-          iprop(memberRestartFacts x.2.γ x.2.ρ x.2.id ∗ ⌜x.2.E.cmp = false⌝)) hx2) $$ Hrfs
+          memberRestartFacts x.2.γ x.2.ρ x.2.id) hx2) $$ Hrfs
         ihave #HbR2 := bootR_at k N ids ps ctxs boot (k - 2) p2.2.1 p2.2.2.id (by unfold nStop; omega)
           hm2 hi2 $$ HbRs
         ihave #Hnet2 : netHttpOk γn p2.2.2.id $$ []

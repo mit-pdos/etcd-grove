@@ -47,8 +47,8 @@ resource `E.RD` (`AuthInfoFromCtx`):
   key, with a message; 2026-10-12, unit 3a), and the proposal, if made, deposited (`srvMaybeDeposited`: it may
   still be applied: the request limit, the auth store's error, the marshal's error, the size
   limit come before the proposal; `Propose`'s error, the context's (`parseProposeCtxErr`) and the
-  server's stop (`ErrStopped`) after it); which error (`propErrIs`: kvscw P2, #84, 2026-12-05),
-  never the apply's `errors.ErrKeyNotFound`.
+  server's stop (`ErrStopped`) after it); (#84 (ii) S1, 2026-12-05) that error identified (`propFailIs`),
+  and which error (`propErrIs`: kvscw P2, #84, 2026-12-05), never the apply's `errors.ErrKeyNotFound`.
 
 **In the environment's auth mode** (the auth-mode merge's step 5, 2026-10-29: one spec,
 the mode `E.authOn`; the mode-off form, `specOff`, is a
@@ -87,7 +87,7 @@ abbrev EtcdServer.processInternalRaftRequestOnce.spec : Prop :=
           ⌜rq' = apply.withHeader rq hm⌝ ∗ apply.resTrace res ∗
           ∃ L : List EntryModel, srvRLogLb ρ.raft L ∗ resPostM E.authOn E ρ rq' F res L ∗
             pubAfterM E.authOn E ρ rq' L ∗ □ Qh hm L ∗ hdrBoundM E.authOn s E tok hm) ∨
-       (⌜res = null ∧ err ≠ GoInterface.nil⌝ ∗ applyErrIs err ∗ propErrIs err ∗
+       (⌜res = null ∧ err ≠ GoInterface.nil⌝ ∗ applyErrIs err ∗ propErrIs err ∗ propFailIs err ∗
          srvMaybeDeposited ρ rq)) }}
 
 

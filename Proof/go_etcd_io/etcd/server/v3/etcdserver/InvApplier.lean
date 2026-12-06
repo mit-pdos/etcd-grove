@@ -448,7 +448,7 @@ a window, `E.lg = false → E.win = none` being the applier's). -/
 def srvKVInvs (E : apply.AEnv GF) (γr : ReadNames) : IProp GF :=
   iprop(kvInv γr.raft γr.kv ∗ kvCertInv γr.raft γr.kv ∗ srvRaftLogInv γr.raft ∗
     □ srvApi.kvStoreInvG E.kv E.γ E.Nx E.Cp E.γs ∗
-    ⌜γr.kv.cmp = E.cmp ∧ γr.kv.cret = E.cret ∧ envWitOk E ∧ E.Cp = kvCpOk γr.kv⌝ ∗
+    ⌜γr.kv.cret = E.cret ∧ envWitOk E ∧ E.Cp = kvCpOk γr.kv⌝ ∗
     ⌜E.Nx = kvNxOff γr.raft γr.kv⌝ ∗ ⌜γr.kv.lm = E.lm⌝ ∗
     srvApi.winTieRes E (clusterNoSnap γr.raft.raft.cl → E.lg = false))
 
@@ -727,10 +727,10 @@ alarm store's, the auth store's, the lessor's and (S7e) the cluster's, on the st
 (`srvObjsOn`). (Question 5's core stage, part (1), the user's Q5-4 and review round 16's M1,
 2026-10-29: the store's backend did not compact, `d.cm = false`.) (M2's apply side, 2026-10-31, the
 user's (a): the snapshot track's draft `srvEnvOkD` in place) The store's backend compacts in the
-server's compaction mode (`d.cm = E.cmp`); a snapshot is installed only with the mode off (the
+server's compaction mode (until the `cmp` removal's Stage B′, 2026-12-06, `d.cm = E.cmp`); a snapshot is installed only with the mode off (the
 interim restriction: `applySnapshot.specSnapM`'s `d.cm = false`, until restore in compaction mode).
-(2026-11-01, `restorePre_of_apply`) And the store's logical mode is the server's (`E.γ.cm = E.cmp`,
-`envAgree`'s at `NewServer`; a restore keeps both): what makes a compaction-off store frozen
+(2026-11-01, `restorePre_of_apply`) And the store's logical mode was the server's (`E.γ.cm = E.cmp`,
+`envAgree`'s at `NewServer`; a restore keeps both; gone with the field, Stage B′): what makes a compaction-off store frozen
 (`isWatchableStore_frozen`) for `Restore`. (Strict M1, 2026-11-05: over mvcc's API the backend is
 a `mvcc.KBReal`, the epoch's `B`, which the chain's tie `E.BkTie` names (`srvBkTie B`, in place of the
 store's names' `E.γ.kb = some d`); the two mode clauses gone, the API's backend always compacting
@@ -738,12 +738,17 @@ and the store having no mode.) (Auth-lease S4 item 7b) No lessor window open (`E
 entry, on a copy of `E`; and (K1, F4) the apply thread's share of the store's state a quarter (`E.stq = ¼`), the
 lessor-window tie (`srvApi.winTieRes`, in `srvKVInvs`) holding the other quarter. (msm-noax,
 2026-12-04) The backend's table has the `members` bucket (`bootOk`'s `hmbP`; a snapshot's backend has
-the old one's parameters), which `applyConfChange`'s member save takes. -/
+the old one's parameters), which `applyConfChange`'s member save takes. (d6 §13.12.5, option A) The entry's target
+witness `E.NxT` is the chain's `E.Nx` (the default). -/
 def srvEnvOk (s : Loc) (γ : ApplyNames) (ci : Loc) (E : apply.AEnv GF) (cl : Loc) : Prop :=
-  E.FS = srvFS s ∧ E.ciC = srvCiC γ ci ∧ (E.win = none ∧ E.stq = (1 : Qp).half.half) ∧
+  E.FS = srvFS s ∧ E.ciC = srvCiC γ ci ∧ (E.win = none ∧ E.stq = (1 : Qp).half.half ∧ E.NxT = E.Nx) ∧
     ∃ (γB : backend.BNames) (H : IProp GF), E.RO = srvRestOwnH E.authMode γB cl H ∧ E.RW = srvRestRWH γB H ∧
       ∃ (B : mvcc.KBReal) (al st lp : Loc), E.BkTie = srvBkTie B ∧ B.γB = γB ∧
         H = srvObjsOn al st lp cl B.be ∧ B.P.has mvcc.membersBI
+
+/-- The server's entry target witness is its chain witness (`srvEnvOk`). -/
+theorem srvEnvOk_nxT {s : Loc} {γ : ApplyNames} {ci : Loc} {E : apply.AEnv GF} {cl : Loc}
+    (h : srvEnvOk s γ ci E cl) : E.NxT = E.Nx := h.2.2.1.2.2
 
 /-- **The server's current backend, with its hooks** (persistent; 2026-11-02, the user's approval,
 branch `snap-window`): the store's backend `d` (`E.γ.kb`) is the real backend whose batch lock has
@@ -920,6 +925,17 @@ theorem srvBeRO_etcdVerifyOff (d : mvcc.KBReal) : srvBeRO (GF := GF) d ⊢ ⌜Et
   icases H with ⟨%gx, %Pk, #Hb, -⟩
   iapply backend.isBackend_etcdVerifyOff $$ Hb
 
+/-- **The share invariant's namespace** (d6 §13.10.4, B3, 2026-12-06). -/
+def shareN : Namespace := nroot .@ "srvShare"
+
+/-- **The server's half of a backend's share** (d6 §13.10.4, B3, 2026-12-06; §13.12.1's G1/G2): the backend `bk`'s
+other half (the apply thread's `kvBk` holds one), at some batch-lock invariant `Pk'` (the self-reference to `E.Pk`
+broken: the invariant is to go inside the row `Pk` holds), or, lent, the apply thread's lend token `γl` (`kvBk`'s
+`token E.γl`), which the apply thread leaves in its place when it takes the half for a whole-share window
+(`Restore`, the stop). One per backend: a retired backend's stays lent for good (G2). -/
+def srvShare (γm : mvcc.api.MvccName) (bk : mvcc.KBReal) (γl : GName) : IProp GF :=
+  iprop((∃ Pk' : IProp GF, mvcc.api.mvccBackend γm (1 : Qp).half (mvcc.api.etcdStorage bk) Pk') ∨ token γl)
+
 /-- **The apply thread's part of the server's backend** (D22 receiver epochs, S7b, 2026-10-23;
 until then `NewServer` kept half of `s.be` read-only for good): half of `s.be` (the other half is
 `s.bemu`'s lock invariant's, `bemuP`), at the real backend `d` of the store's names `E.γ`, and a
@@ -937,12 +953,14 @@ the new backend's at `applySnapshot`), lent to each entry's `Apply`/`dispatch` (
 `applyConfChange`, given back through `apply.bkRTOf E` (`bkRTOf_srv`). Until then mvcc's
 `storeRT` was in the sole writer's `writerOwn`. (2026-12-05, `/version`'s item 1, option B, coordinator-E #85
 7434609142) And the server's whole live flag `E.γlv` at `false` (`bemuP`'s closed case), which the stop hands to
-`Cleanup`, the one to flip it. -/
+`Cleanup`, the one to flip it. (B3, d6 §13.12.1 G1, 2026-12-06) And the share invariant of `d` (`srvShare` at the
+environment's lend token `E.γl`), allocated where the backend's `kvBk` is built (`NewServer`, `Restore`). -/
 def srvBeOwn (s : Loc) (E : apply.AEnv GF) : IProp GF :=
   iprop(∃ d : mvcc.KBReal, ⌜E.BkTie = srvBkTie d⌝ ∗
     srvBeAddr s ↦{DFrac.own (1 : Qp).half} srvBeIface d.be ∗
     dghostVar E.γbe (DFrac.own (1 : Qp).half.half) (bkKey d) ∗
-    srvBeRO d ∗ backend.bkRPool d.γB d.P d.be ∗ apply.bkRT d ∗ dghostVar E.γlv (DFrac.own 1) false)
+    srvBeRO d ∗ backend.bkRPool d.γB d.P d.be ∗ apply.bkRT d ∗ dghostVar E.γlv (DFrac.own 1) false ∗
+    inv shareN (srvShare E.γ d E.γl))
 
 /-- **The apply thread's applier state at its current lessor window** (auth-lease S4 item 7b F4, option (A)): the apply
 package's `applyKV` at a copy of `E` with the window `w` the apply thread holds open between entries (the server's base
@@ -1286,7 +1304,7 @@ theorem srvApplyKV_writer [package_sem : go_etcd_io.etcd.server.v3.storage.mvcc.
   iunfold srvKVInvs at Hk
   icases Hk with ⟨-, -, -, #Hs, %Hwit, -⟩
   iunfold srvApplyKV at H
-  obtain ⟨-, -, ⟨h1, h2, h3, h4⟩, -⟩ := Hwit
+  obtain ⟨-, ⟨h1, h2, h3, h4⟩, -⟩ := Hwit
   icases H with ⟨%ua, Hua, #Hap, Hkv, Hrest⟩
   imod srvApplyKVW_writer Hp Hr E ⟨h1, h2, h3, h4⟩ ua x $$ Hs Hkv with ⟨Hkv, #Hlb, #Hnx, #Hrc, %Hre⟩
   imodintro
@@ -1555,7 +1573,7 @@ theorem srvBeOwn_frag (s : Loc) (E : apply.AEnv GF) :
       (dghostVar E.γbe (DFrac.own (1 : Qp).half.half) (bkKey d) -∗ srvBeOwn s E) := by
   iintro H
   iunfold srvBeOwn at H
-  icases H with ⟨%d, %Hd, Hbe, Hg, #Hro, Hpl, Hrt, Hlv⟩
+  icases H with ⟨%d, %Hd, Hbe, Hg, #Hro, Hpl, Hrt, Hlv, #Hsh⟩
   iexists d
   isplitr
   · ipureintro; exact Hd
@@ -1563,7 +1581,7 @@ theorem srvBeOwn_frag (s : Loc) (E : apply.AEnv GF) :
   iintro Hg
   iunfold srvBeOwn
   iexists d
-  iframe Hbe Hg Hro Hpl Hrt Hlv
+  iframe Hbe Hg Hro Hpl Hrt Hlv Hsh
   ipureintro; exact Hd
 
 /-- **The apply thread's backend facts and pool of readers, lent from its part of `s.be`**
@@ -1575,7 +1593,7 @@ theorem srvBeOwn_pool (s : Loc) (E : apply.AEnv GF) :
       (backend.bkRPool d.γB d.P d.be -∗ apply.bkRT d -∗ srvBeOwn s E) := by
   iintro H
   iunfold srvBeOwn at H
-  icases H with ⟨%d, %Hd, Hbe, Hg, #Hro, Hpl, Hrt, Hlv⟩
+  icases H with ⟨%d, %Hd, Hbe, Hg, #Hro, Hpl, Hrt, Hlv, #Hsh⟩
   iexists d
   isplitr
   · ipureintro; exact Hd
@@ -1583,8 +1601,91 @@ theorem srvBeOwn_pool (s : Loc) (E : apply.AEnv GF) :
   iintro Hpl Hrt
   iunfold srvBeOwn
   iexists d
-  iframe Hbe Hg Hro Hpl Hrt Hlv
+  iframe Hbe Hg Hro Hpl Hrt Hlv Hsh
   ipureintro; exact Hd
+
+/-- **The share invariant of the apply thread's backend** (B3, d6 §13.12.1 G1), read off its part of `s.be`. -/
+theorem srvBeOwn_share (s : Loc) (E : apply.AEnv GF) :
+    srvBeOwn (GF := GF) s E ⊢ srvBeOwn s E ∗ ∃ d : mvcc.KBReal, ⌜E.BkTie = srvBkTie d⌝ ∗
+      inv shareN (srvShare E.γ d E.γl) := by
+  iintro H
+  iunfold srvBeOwn at H
+  icases H with ⟨%d, %Hd, Hbe, Hg, #Hro, Hpl, Hrt, Hlv, #Hsh⟩
+  isplitl
+  · iunfold srvBeOwn
+    iexists d
+    iframe Hbe Hg Hro Hpl Hrt Hlv Hsh
+    ipureintro; exact Hd
+  iexists d
+  iframe Hsh
+  ipureintro; exact Hd
+
+/-- **A backend's share invariant, allocated from its whole share** (B3, d6 §13.12.1 G1/G2): where the apply thread's
+`kvBk` is built (`mvcc.New` in `NewServer`, `Restore` in `applySnapshot`), half the share goes into `srvShare` at the
+backend's lend token `γl`, half stays with the apply thread. -/
+theorem srvShare_alloc (hP : mvcc.api.persistent.law (GF := GF)) (γm : mvcc.api.MvccName) (bk : mvcc.KBReal)
+    (γl : GName) (P : IProp GF) :
+    mvcc.api.mvccBackend γm 1 (mvcc.api.etcdStorage bk) P ⊢
+      |={⊤}=> mvcc.api.mvccBackend γm (1 : Qp).half (mvcc.api.etcdStorage bk) P ∗ inv shareN (srvShare γm bk γl) := by
+  iintro HmB
+  ihave HmB : mvcc.api.mvccBackend γm ((1 : Qp).half + (1 : Qp).half) (mvcc.api.etcdStorage bk) P $$ [HmB]
+  · rw [Qp.half_add_half]; iexact HmB
+  icases ((hP.2.2.2.2.2.2.2.2.2 γm (mvcc.api.etcdStorage bk) P).fractional (1 : Qp).half (1 : Qp).half).1
+    $$ HmB with ⟨HmB, HmS⟩
+  imod inv_alloc shareN ⊤ (srvShare γm bk γl) $$ [HmS] with #Hi
+  · inext; iunfold srvShare; ileft; iexists P; iexact HmS
+  imodintro
+  iframe HmB Hi
+
+/-- **The whole share for a window** (B3, d6 §13.12.1; the apply thread's whole-share windows: `Restore`, the merged
+snapshot's freeze and the stop): the apply thread's half and lend token, with the backend's share invariant, give the
+whole share, the token left in the invariant. The two halves are at different batch-lock invariants (the invariant's
+is some `Pk'`), so they join by `mvccBackend_join.law`, at the apply thread's (its later absorbed by the timeless
+parts it reads). -/
+theorem srvShare_lend (hj : mvcc.api.mvccBackend_join.law (GF := GF)) (γm : mvcc.api.MvccName) (bk : mvcc.KBReal)
+    (γl : GName) (P : IProp GF) :
+    inv shareN (srvShare γm bk γl) ⊢ mvcc.api.mvccBackend γm (1 : Qp).half (mvcc.api.etcdStorage bk) P -∗
+      token γl -∗ |={⊤}=> mvcc.api.mvccBackend γm 1 (mvcc.api.etcdStorage bk) P := by
+  iintro #Hi HmB Htk
+  iinv Hi with Hs Hclose
+  iunfold srvShare at Hs
+  icases Hs with (Hs | Htk2)
+  · imod later_exists_except0 $$ Hs with ⟨%Pk', HmS⟩
+    imod (hj γm (1 : Qp).half (1 : Qp).half (mvcc.api.etcdStorage bk) P Pk') $$ [HmB HmS] with HmB
+    · iframe HmB HmS
+    imod Hclose $$ [Htk] with -
+    · inext; iunfold srvShare; iright; iexact Htk
+    imodintro
+    iExactEq HmB
+    rw [Qp.half_add_half]
+  · imod Htk2
+    iexfalso
+    icases token_exclusive γl $$ Htk Htk2 with ⟨⟩
+
+/-- **The half back after a window that keeps the backend** (B3, d6 §13.12.1; the merged snapshot's freeze): the whole
+share, with the backend's share invariant (lent: the whole share excludes its half, `mvccBackend_excl.law`), gives
+the half back to the invariant and the lend token back to the apply thread. -/
+theorem srvShare_return (hP : mvcc.api.persistent.law (GF := GF)) (hx : mvcc.api.mvccBackend_excl.law (GF := GF))
+    (γm : mvcc.api.MvccName) (bk : mvcc.KBReal) (γl : GName) (P : IProp GF) :
+    inv shareN (srvShare γm bk γl) ⊢ mvcc.api.mvccBackend γm 1 (mvcc.api.etcdStorage bk) P -∗
+      |={⊤}=> mvcc.api.mvccBackend γm (1 : Qp).half (mvcc.api.etcdStorage bk) P ∗ token γl := by
+  iintro #Hi HmB
+  iinv Hi with Hs Hclose
+  iunfold srvShare at Hs
+  icases Hs with (Hs | Htk)
+  · imod later_exists_except0 $$ Hs with ⟨%Pk', HmS⟩
+    imod (hx γm (1 : Qp).half (mvcc.api.etcdStorage bk) (mvcc.api.etcdStorage bk) P Pk') $$ [HmB HmS] with HF
+    · iframe HmB HmS
+    iexfalso; iexact HF
+  imod Htk
+  ihave HmB : mvcc.api.mvccBackend γm ((1 : Qp).half + (1 : Qp).half) (mvcc.api.etcdStorage bk) P $$ [HmB]
+  · rw [Qp.half_add_half]; iexact HmB
+  icases ((hP.2.2.2.2.2.2.2.2.2 γm (mvcc.api.etcdStorage bk) P).fractional (1 : Qp).half (1 : Qp).half).1
+    $$ HmB with ⟨HmB, HmS⟩
+  imod Hclose $$ [HmS] with -
+  · inext; iunfold srvShare; ileft; iexists P; iexact HmS
+  imodintro
+  iframe HmB Htk
 
 omit package_sem in
 /-- **The server's backend tie names one backend** (strict M1, 2026-11-06): two ties agree only at

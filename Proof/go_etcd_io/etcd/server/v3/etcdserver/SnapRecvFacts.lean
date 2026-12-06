@@ -374,9 +374,11 @@ theorem kv_log_verOk (γ : ServerRaftNames) (γk : KVNames) (B : List EntryModel
     ⊢ kvInv (GF := GF) γ γk -∗ srvRaftLogInv γ -∗ srvRLogLb γ B ={⊤}=∗ ⌜clusterVerLogOk B⌝ := by
   iintro #Hinv #Hr #HB
   iunfold kvInv at Hinv
+  icases Hinv with ⟨#Hinv, #HinvSh⟩
+  have HkvM := kvMainN_sub
   iinv Hinv with >Hi Hclose
   icases Hi with ⟨%L, HL, Hσ, %Hok, #Hw, HG⟩
-  imod srvRLog_lb γ (⊤ \ ↑kvN) (mask_ndot_ne' nroot "raft_commit" "server_kv" (by decide))
+  imod srvRLog_lb γ (⊤ \ ↑kvMainN) srvRaftN_kvMainN
     L B $$ Hr HL HB with ⟨HL, %Hp⟩
   ihave %HBi := srvRLogLb_idx γ B $$ HB
   ihave %Hsh : iprop(⌜logShape γk.lm L⌝) $$ []
@@ -413,9 +415,11 @@ theorem kv_log_ccOk (γ : ServerRaftNames) (γk : KVNames) (B : List EntryModel)
     apply Hv2 m.toLE (by unfold srvLE; exact List.mem_map_of_mem (List.mem_append_right _ hm))
     exact ⟨hd, ht⟩
   iunfold kvInv at Hinv
+  icases Hinv with ⟨#Hinv, #HinvSh⟩
+  have HkvM := kvMainN_sub
   iinv Hinv with >Hi Hclose
   icases Hi with ⟨%L, HL, Hσ, %Hok, #Hw, HG⟩
-  imod srvRLog_lb γ (⊤ \ ↑kvN) (mask_ndot_ne' nroot "raft_commit" "server_kv" (by decide))
+  imod srvRLog_lb γ (⊤ \ ↑kvMainN) srvRaftN_kvMainN
     L B $$ Hr HL HB with ⟨HL, %Hp⟩
   ihave %HBi := srvRLogLb_idx γ B $$ HB
   ihave %Hcc : iprop(⌜ccLogOk γ.raft L⌝) $$ []
@@ -495,7 +499,7 @@ theorem snapRecv_image (γ : SrvRaft) (γr : ReadNames) (E : apply.AEnv GF) (i a
   -- (sweep repairs 1, S4) the committed log's cluster requests
   imod kv_log_verOk γr.raft γr.kv A' $$ HkI HrI HA' with %Hver
   imod kv_log_plain γr.raft γr.kv A' $$ HkI HrI HA' with %Hpl0
-  have Hpl : plainLogM γr.kv.cmp γr.kv.lm A' := Hpl0.1
+  have Hpl : plainLogM γr.kv.lm A' := Hpl0.1
   have hnl : mvcc.LogNoLease (kvModel γr.kv A') := by
     have hl0 : mvcc.LogNoLease γr.kv.log0 := by
       rw [hlog0]; intro cs hcs c hc; simp only [List.mem_cons, List.not_mem_nil, or_false] at hcs
@@ -503,7 +507,6 @@ theorem snapRecv_image (γ : SrvRaft) (γr : ReadNames) (E : apply.AEnv GF) (i a
     rw [kvModel_offM _ A' Hpl]; exact (kvRaftOf_restorable _ _ _ A' Hpl hl0).1
   -- the compaction revision's permit
   imod crevOf_permit γr.raft γr.kv A' $$ HkI HrI HA' with Hp
-  imod crevOf_offM γr.raft γr.kv A' $$ HkI HrI HA' with %Hoff
   -- the cluster's in-memory members, from the rest resource (S2–S4 Probe: in either lease mode,
   -- `srvRest_open`; the records leave the members, `restLeasesWith_mem`)
   ihave ⟨%f, %Hf, Hrest, HL, HG, #HRq, HU⟩ := srvRest_open E γr A $$ Hrest
@@ -566,10 +569,9 @@ theorem snapRecv_image (γ : SrvRaft) (γr : ReadNames) (E : apply.AEnv GF) (i a
       hmemb := image_membBucketsNL d hrest
       himg := clusterImageOk_of_NL d _ hrest Himg
       hA' := ⟨restModel_bk_of_NL d hrest, rfl⟩ }
-  rw [Hcm.2.2.2]
+  rw [Hcm.2.2]
   iunfold kvCpOk
-  iframe Hp
-  ipureintro; exact Hoff
+  iexact Hp
 
 /-- **The apply thread's KV ghost state jumps to the image's log** (`kv_cert_jump`): from its state
 at the applied `A` and the image's committed `A'` extending it, its state at `A'` with the model

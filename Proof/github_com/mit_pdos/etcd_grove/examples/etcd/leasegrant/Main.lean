@@ -108,10 +108,10 @@ theorem Main.wp_proof [HasExt reflectExt]
   (try wp_auto)
   -- the ghost state `NewServer` takes (`alloc1`), at KV names that grant leases
   have hblen0 : boot.length = 1 := by rw [Hbf.boot.1]; rfl
-  imod (etcdstart.alloc1 hne id ctxs boot Hbf (leasegrantDir id)
-      (dirOne_member id _) (by omega) (by omega) false 0 .mono .mono (lease.runCfg_mono HnE)) $$ Hmarsh
-    with ⟨%γ, %ρ, %E₀, %Φs, %γn, %Hal, Hmb, #Hnet, -⟩
-  obtain ⟨hvs, hrule, hboot, hγn1, hγn2, -, -, -, hlgρ⟩ := Hal
+  imod (etcdstart.alloc1W hne id ctxs boot Hbf (leasegrantDir id)
+      (dirOne_member id _) (by omega) (by omega) 0 .mono .mono (lease.runCfg_mono HnE)) $$ Hmarsh
+    with ⟨%γ, %ρ, %E₀, %Φs, %γn, #Hpin, %Hal, Hmb, #Hnet, -⟩
+  obtain ⟨hvs, hrule, hboot, hγn1, hγn2, -, -, hlgρ⟩ := Hal
   have hblen : (LogEntry.toEntries boot 0).length ≤ 2 ^ 60 := by
     simp [LogEntry.toEntries, hblen0]
   -- `StartServer("leasegrant", peerAddr, clientAddr, lg)`
@@ -136,6 +136,7 @@ theorem Main.wp_proof [HasExt reflectExt]
   icases etcdstart.memberUp_served _ _ _ _ _ _ _ $$ Hup with ⟨%E, %cfg, %γw, %HEc, #Hreq, #Hrd,
     #Hsf, Hgo, Hlg3, Hbemu, #Hwb, Hstk, -, HLR⟩
   obtain ⟨HEa, HEo, HElg, HEtr, HEw, HEmto⟩ := HEc
+  ihave #HpinM := kvWlIsM_none E.authOn ρ.kv $$ Hpin
   -- `go holdToken()`: the forked goroutine never returns (its token, which the gRPC runs needed
   -- until per-type stage B3, is no longer used: the runs borrow from the server's run pools)
   ihave #Plk : isPkgInit (PROP := IProp GF)
@@ -155,7 +156,7 @@ theorem Main.wp_proof [HasExt reflectExt]
   · iframe #
   ihave #HzlgC : zapLoggerOk cfg.Logger' $$ []
   · rw [HElg]; iexact Hlgz
-  wp_apply (wp_Serve srv go!"127.0.0.1:23956" E { ρ with wait := γw } ρ.rd cfg
+  wp_apply (wp_Serve srv go!"127.0.0.1:23956" E { ρ with wait := γw } ρ.rd none cfg
       (fun _ _ _ => iprop(client.etcdLeaseReadAt (GF := GF) go!"127.0.0.1:23956" ∗
         etcdstart.etcdLeaseGrantAt go!"127.0.0.1:23956" E ρ.rd ∗ srvGoRes srv)))
     $$ [Haddr Hlg3 Hbemu Hgo Hstk HLR] as %serr Hs
@@ -165,7 +166,7 @@ theorem Main.wp_proof [HasExt reflectExt]
     iintro %gs %lis %cid %mid %R Hg
     rw [HsvOff.1]
     ihave Hg := etcdstart.grpcUpM_false _ _ _ _ _ _ _ _ _ _ $$ Hg
-    have h := etcdstart.kv_lease_served_go srv E { ρ with wait := γw } ρ.rd gs lis go!"127.0.0.1:23956"
+    have h := etcdstart.kv_lease_served_go0 srv E { ρ with wait := γw } ρ.rd gs lis go!"127.0.0.1:23956"
       cid mid R Hrb48 (by omega) Hrf HlP rfl .mono hlgρ HLv
     simp only [etcdstart.etcdLeaseServedAt] at h
     imod h $$ [Hg Hstk HLR] with ⟨Htk, Hgo, #Hlr, #Hga⟩

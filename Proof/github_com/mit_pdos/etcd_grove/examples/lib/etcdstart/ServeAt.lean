@@ -42,8 +42,8 @@ theorem Serve.wp_proofAt
     (h_grpcCfgOk_of_startedM : client.grpcCfgOk_of_startedM.law (GF := GF) (hG := hG))
     (h_raftKV_serverM : v3rpc.raftKV_serverM.law (GF := GF) (hG := hG)) :
     Serve.specAt (GF := GF) (hG := hG) := by
-  intro hX π s addr P P' E ρ γr cfg Q
-  wp_start as ⟨#Hzlg, %Hpure, #Haddr, #Hreq, #Hrd, #Hlb, #Hsf, HWR, Hlg3, Hbemu, Hgo, HG⟩
+  intro hX π s addr P P' E ρ γr wl cfg Q
+  wp_start as ⟨#Hzlg, %Hpure, #Haddr, #Hreq, #Hpin, #Hrd, #Hlb, #Hsf, HWR, Hlg3, Hbemu, Hgo, HG⟩
   obtain ⟨Htos, Hwpi, Hms, Hbuq, Hany, Htb, Hmto⟩ := Hpure
   haveI : ThreadBoundLe GF (2 ^ 30) := ⟨Nat.le_trans Htb (by decide)⟩
   ihave #Hwp := srvServeFacts_interval s E cfg $$ Hsf
@@ -58,10 +58,10 @@ theorem Serve.wp_proofAt
   ihave #Pnet : isPkgInit (PROP := IProp GF) pkg_id.net $$ []
   · iPkgInit
   (try wp_auto)
-  ihave #Hkv := h_raftKV_serverM s E ρ γr (W64 0) [] .none 0 none $$ []
+  ihave #Hkv := h_raftKV_serverM s E ρ γr wl (W64 0) [] .none 0 none $$ []
   · iframe #; ipureintro; exact Hany
   imod (h_grpcCfgOk_of_startedM s E ρ γr cfg [] E.authOn
-      (v3rpc.srvKVAnsM E.authOn s E ρ γr (W64 0) [] .none 0 none)) $$ [HWR]
+      (v3rpc.srvKVAnsM E.authOn s E ρ γr wl (W64 0) [] .none 0 none)) $$ [HWR]
     with ⟨%C, #Hgc, %HC⟩
   · iframe; iframe #
     rw [Htos]
@@ -78,7 +78,7 @@ theorem Serve.wp_proofAt
   wp_apply (wp_Server Hms s C _ _ [kv] Hbuq (by omega)) $$ [Hlg3 Hbemu Hgo]
     as %gs ⟨%q, %p, %pw, %pa, %ql, %pl, %pc, %pm, %il, %im, %iu, %ims, %is, %svcs, %regs, %sregs, %cid, %mid,
       %lcid, %lmid, %R,
-      Hgsn, %Hregs, #Has, #Hql, #Hlat, #Hq, #Hkvs, #Hws, %HR, #Hil, #Him, #Hiu, #Hims, #His, Hlg4,
+      Hgsn, %Hregs, #Has, #Hql, #Hlat, #Hq, #Hkvs, #Hws, %HR, #Hil, #Him, #Hiu, #HiuNR, #Hims, #His, Hlg4,
       Hbemu2, Hgo2, #Hics⟩
   · iframe; iframe #
     isplitr
@@ -103,7 +103,7 @@ theorem Serve.wp_proofAt
     iexists ql, pl, lcid, lmid
     iframe #
     ipureintro; exact Hregs.2.2.2.1
-  ihave Hup : grpcUpMAt E.authOn s E ρ γr gs lis addr cid mid R $$ [Hgsn Hlg4 Hbemu2 Hgo2 Hlis]
+  ihave Hup : grpcUpMAt E.authOn s E ρ γr wl gs lis addr cid mid R $$ [Hgsn Hlg4 Hbemu2 Hgo2 Hlis]
   · iunfold grpcUpMAt
     iexists C, q, p, pw, pa, il, im, iu, ims, is, svcs, regs, sregs
     iframe; iframe #

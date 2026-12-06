@@ -140,30 +140,34 @@ persistent `Ph dd` (at the data directory `dd` whose WAL directory the area is, 
 backend's meta reads when it exists (`bootMetaAt`, which a torn instance needs: `beExist`). Its two instances:
 `specFilesAt_R` (`nt`, `walFilesR`, from `specFilesR`) and `specFilesAt_T` (not `nt`, `walFilesRT`, the member's
 snapshot directory's handle and `snapSaved`, from the server's `?` law `wal.ValidSnapshotEntries.tornLaw`,
-`ValidSnapshotEntriesTorn.lean`). -/
+`ValidSnapshotEntriesTorn.lean`). (R14, 2026-12-06, ledger "`specRestartAtM`, `recoverSnapshot.specAtM`,
+`specFilesAt`: the files form at the open's frame"; G-R13a) The files at a form `Fw Q` indexed by a frame `Q` held
+beside them and given back (in crash mode, the open's frame holding code's witness, which the lent rows are opened
+with), the torn outcome at a form `FwT` (the plain instances: `Fw := fun _ => Fw'`, `FwT := walFilesTorn`). -/
 abbrev wal.ValidSnapshotEntries.specFilesAt (nt : Bool)
-    (Fw : WalA GF → w64 → w64 → StorContents → WalHist → IProp GF) (Ph : GoString → IProp GF)
+    (Fw : IProp GF → WalA GF → w64 → w64 → StorContents → WalHist → IProp GF)
+    (FwT : WalA GF → w64 → w64 → StorContents → WalHist → IProp GF) (Ph : GoString → IProp GF)
     (Tk : w64 → IProp GF) : Prop :=
   ∀ [go.BasicIntoValInj] (lg : Loc) (a : WalA GF) (id cid : w64) (σ : StorContents) (Hs : WalHist) (qp : Qp)
     (dd : GoString) (beExist : Bool) (γA : ApplyNames) (γB : BNames) (P : BParams) (bl : Loc)
-    (be : GoInterface),
+    (be : GoInterface) (Q : IProp GF),
   (nt = false → beExist = true ∧ a.dir = srvWalDirOf dd) →
   WalFs.InArea a.r a.dir go!"wal" → cleanAbsPath a.r → Fs.PathFits a.dir →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ zapLoggerOk lg ∗
-      Fw a id cid σ Hs ∗ walAreaHeld a qp ∗ □ Ph dd ∗
+      Fw Q a id cid σ Hs ∗ Q ∗ walAreaHeld a qp ∗ □ Ph dd ∗
       (if beExist then bootMetaAt γA γB P bl be else iprop(True)) }}
     (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.ValidSnapshotEntries)) (Val #lg)) (Val #(a.dir)))
   {{ (sl : GoSlice) (err : GoInterface), RET (PairV #sl #err);
-      walAreaHeld a qp ∗
-      ((⌜err ≠ GoInterface.nil⌝ ∗ Fw a id cid σ Hs) ∨
+      walAreaHeld a qp ∗ Q ∗
+      ((⌜err ≠ GoInterface.nil⌝ ∗ Fw Q a id cid σ Hs) ∨
        ∃ (ps : List Loc) (snaps : List (w64 × w64)), sl ↦*□ ps ∗ walSnapsAt ps snaps ∗ ⌜snaps ≠ []⌝ ∗
-         ((⌜walNewestPair snaps = some (basePair σ)⌝ ∗ Fw a id cid σ Hs) ∨
+         ((⌜walNewestPair snaps = some (basePair σ)⌝ ∗ Fw Q a id cid σ Hs) ∨
           ∃ s : w64 × w64, ⌜nt = false ∧ walNewestPair snaps = some s ∧ uint.Z σ.base.index' < uint.Z s.1⌝ ∗
-            walFilesTorn a id cid σ Hs ∗ (Tk s.1 ∨ ⌜uint.Z s.1 ≤ uint.Z γA.m0.1⌝))) }}
+            FwT a id cid σ Hs ∗ (Tk s.1 ∨ ⌜uint.Z s.1 ≤ uint.Z γA.m0.1⌝))) }}
 
 /-- `recoverSnapshot(cfg, be, beExist, beHooks, ci)` on a restart's files of the form `Fw` (bootstrap restart S6,
 2026-12-03, P2: `notes/bootstrap-restart-s6.md`, "Plan after the correction"): see the file header, and below for what
-the form adds. `recoverSnapshot.spec` is its instance at the files not torn (`walFilesR`); `recoverSnapshot.specT` at the
+the form adds. Its mode family `recoverSnapshot.specAtM` (below) has `recoverSnapshot.spec` as its instance at the files not torn (`walFilesR`), `recoverSnapshot.specT` at the
 crash contract's files, maybe torn (`walFilesRT`). Premises: the data directory's length (`RecoverSnapshotBackend`'s);
 the WAL area `a` the configuration's dedicated WAL directory, named `wal` in its root (`ValidSnapshotEntries`'s); a
 boot-window state; no backend file (`!beExist`) only at index `0`; **`storage.snapOpensOk`** (named: the snapshot
@@ -303,9 +307,14 @@ update output `Qr`), the revival wand at the revival's mode for its pair `p` and
 `QcR p`, `QrR p D1`); the recovery posts carry the renamed inode (`∃ is`), the new backend's tag `(bm is).tagOf`
 (`recSnapNewM`) and the open's output `openOutM … (bm is)` in place of `bPath γB.db`. Everything else is
 `specAt`'s word for word. `recoverSnapshot.specAt` is its plain instance (`recoverSnapshot.specAt_of_M`). For the
-crash-mode restart arm (the keep slot's `.recover`, `crashK.srvRecLent`). -/
+crash-mode restart arm (the keep slot's `.recover`, `crashK.srvRecLent`). (R14, 2026-12-06, ledger "`specRestartAtM`,
+`recoverSnapshot.specAtM`, `specFilesAt`: the files form at the open's frame"; G-R13a) The files at a form `Fw Q`
+indexed by a frame `Q` that the held resource `Rh` lends `ValidSnapshotEntries` (`Rh -∗ Q ∗ (Q -∗ Rh)`, used once,
+before the wands need `Rh`); the torn outcome at a form `FwT`. Its plain instances take `Fw := fun _ => Fw'`,
+`FwT := walFilesTorn`. -/
 abbrev recoverSnapshot.specAtM (nt : Bool)
-    (Fw : WalA GF → w64 → w64 → StorContents → WalHist → IProp GF) (Ph : GoString → IProp GF)
+    (Fw : IProp GF → WalA GF → w64 → w64 → StorContents → WalHist → IProp GF)
+    (FwT : WalA GF → w64 → w64 → StorContents → WalHist → IProp GF) (Ph : GoString → IProp GF)
     (Tk : w64 → IProp GF) : Prop :=
   ∀ [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)] [go.BasicIntoValInj]
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bo hk cil : Loc) (beExist : Bool)
@@ -315,6 +324,8 @@ abbrev recoverSnapshot.specAtM (nt : Bool)
     (P0 : BParams) (W0 Pk0 X Y : IProp GF) (t : Option Fs.Ino)
     (cl : Cluster) (π0 : ApplyPhys) (Pn : BParams) (D : Data) (W : BNames → IProp GF) (γd : DBNames)
     (R' Kr Rh : IProp GF) (Lk : TLink GF) (Ir : BNames → IProp GF)
+    -- (R14, G-R13a) the frame the files are read through, lent by `Rh`
+    (Q : IProp GF)
     -- ((M1)) the recovery's open mode: code's fraction and the rows' share of the backend path's claim, the mode family
     -- over the renamed inode, the open's crash frame and the rename's update output; the revival's as functions of
     -- its pair and data
@@ -334,11 +345,12 @@ abbrev recoverSnapshot.specAtM (nt : Bool)
   -- ((M1)) code's fraction `c2` of the backend path's claim, the rows' share `s2` (`RecoverSnapshotBackend.spec`'s)
   fracRest c2 s2 →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
-      Fw a id cid σ Hs ∗ walAreaHeld a qp ∗
+      Fw Q a id cid σ Hs ∗ walAreaHeld a qp ∗
       isCI cil γA.ci CP ∗ inv applyN (consInv γA TRow.triv Lk) ∗ applyThread γA s ∗ ciOwner cil (rsbBe bo) ∗
       ciRaftTerm γA.ci rt ∗ bootTok γA ∗ □ (Pk0 -∗ ∃ x : w64, ghostVar γA.mt (1 : Qp).half x) ∗
       (⌜γA.m0.1 = W64 0⌝ ∨ □ CP γA.m0.1 γA.m0.2 rt) ∗
       (if beExist then iprop(metaSlot γo Po bo ∗ bootMetaAt γA γo Po bo (rsbBe bo)) else iprop(True)) ∗ Rh ∗
+      (Rh -∗ Q ∗ (Q -∗ Rh)) ∗
       (⌜uint.Z γA.m0.1 < uint.Z σ.base.index'⌝ -∗
         (if beExist then metaSlot γo Po bo else iprop(True)) -∗ Rh -∗
         ∀ md : SnapshotMetadataM, ⌜md.Index' = σ.base.index'⌝ -∗
@@ -359,14 +371,14 @@ abbrev recoverSnapshot.specAtM (nt : Bool)
   {{ (sn : Loc) (be err : GoInterface), RET (PairV (PairV #sn #be) #err);
       walAreaHeld a qp ∗ bootTok γA ∗
       ((⌜err ≠ GoInterface.nil ∧ sn = null ∧ be = rsbBe bo⌝ ∗
-          (Fw a id cid σ Hs ∨ ⌜nt = false⌝ ∗ walFilesTorn a id cid σ Hs) ∗
+          (Fw Q a id cid σ Hs ∨ ⌜nt = false⌝ ∗ FwT a id cid σ Hs) ∗
           applyThread γA s ∗ ciOwner cil (rsbBe bo) ∗ ciRaftTerm γA.ci rt ∗
           (if beExist then metaSlot γo Po bo else iprop(True)) ∗ Rh ∗
           (⌜uint.Z γA.m0.1 < uint.Z σ.base.index'⌝ -∗
             (if beExist then metaSlot γo Po bo else iprop(True)) -∗ Rh -∗
             ∀ md : SnapshotMetadataM, ⌜md.Index' = σ.base.index'⌝ -∗
               recSnapPreM cfg bo hk md γo P0 W0 Pk0 X Y t cl γA π0 Pn D W γd R' CP rt Kr c2 s2 bm Qc Qr Ir)) ∨
-       (⌜err = GoInterface.nil⌝ ∗ Fw a id cid σ Hs ∗
+       (⌜err = GoInterface.nil⌝ ∗ Fw Q a id cid σ Hs ∗
           (∃ co : Option CSC, ownSnapCC sn (DFrac.own 1)
             ⟨none, some ⟨co, some σ.base.index', some σ.base.term', []⟩, []⟩) ∗
           ((⌜uint.Z σ.base.index' ≤ uint.Z γA.m0.1 ∧ be = rsbBe bo⌝ ∗
@@ -389,7 +401,7 @@ abbrev recoverSnapshot.specAtM (nt : Bool)
                 bFile γB (config.backendPathOf cfg.DataDir') ∗
                 renamedDur (snap.snapDBPath (config.snapDirOf cfg.DataDir') σ.base.index')
                   (config.backendPathOf cfg.DataDir')))) ∨
-       (⌜err = GoInterface.nil ∧ nt = false⌝ ∗ walFilesTorn a id cid σ Hs ∗
+       (⌜err = GoInterface.nil ∧ nt = false⌝ ∗ FwT a id cid σ Hs ∗
           ∃ p : w64 × w64, ⌜uint.Z σ.base.index' < uint.Z p.1⌝ ∗
           (∃ co : Option CSC, ownSnapCC sn (DFrac.own 1) ⟨none, some ⟨co, some p.1, some p.2, []⟩, []⟩) ∗
           ((⌜uint.Z p.1 ≤ uint.Z γA.m0.1 ∧ be = rsbBe bo⌝ ∗
@@ -415,18 +427,21 @@ abbrev recoverSnapshot.specAtM (nt : Bool)
                 renamedDur (snap.snapDBPath (config.snapDirOf cfg.DataDir') p.1)
                   (config.backendPathOf cfg.DataDir'))))) }}
 
-/-- **`recoverSnapshot` on a restart's files, nothing purged and not torn** (`walFilesR`): `recoverSnapshot.specAt`'s
+/-- **`recoverSnapshot` on a restart's files, nothing purged and not torn** (`walFilesR`): `recoverSnapshot.specAtM`'s
 instance (the canonical spec; the torn input and token trivial, so the revival wand is given for free and the post's
-torn cases are refuted by `nt`). -/
+torn cases are refuted by `nt`). (B4-R R6, 2026-12-06, ledger "`recoverSnapshot.specM`, `recoverSnapshot.specTM`": the
+recovery's open in any mode, `specAtM`'s instance in place of `specAt`'s.) -/
 abbrev recoverSnapshot.spec : Prop :=
-  recoverSnapshot.specAt (GF := GF) (hG := hG) true walFilesR (fun _ => iprop(True)) (fun _ => iprop(False))
+  recoverSnapshot.specAtM (GF := GF) (hG := hG) true (fun _ => walFilesR) walFilesTorn (fun _ => iprop(True))
+    (fun _ => iprop(False))
 
 /-- (S6, P2) **`recoverSnapshot` on the crash contract's files, maybe torn** (`walFilesRT`), for the member's snapshot
 directory of names `γd`: the torn input the directory's handle (at the data directory), the revival's token
-`snapSaved γd` (`recoverSnapshot.specAt`'s instance; `wal.ValidSnapshotEntries.tornLaw`'s). -/
+`snapSaved γd` (`recoverSnapshot.specAtM`'s instance; `wal.ValidSnapshotEntries.tornLaw`'s; B4-R R6, 2026-12-06: the
+recovery's open in any mode). -/
 abbrev recoverSnapshot.specT : Prop :=
   ∀ (γd : GName) (img : w64 → Data → IProp GF) (Rm : w64 → IProp GF),
-    recoverSnapshot.specAt (GF := GF) (hG := hG) false walFilesRT
+    recoverSnapshot.specAtM (GF := GF) (hG := hG) false (fun _ => walFilesRT) walFilesTorn
       (fun dd => snapDirInvB (config.snapDirOf dd) γd img Rm) (snapSaved γd)
 
 end spec

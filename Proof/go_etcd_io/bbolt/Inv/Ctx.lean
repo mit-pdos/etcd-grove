@@ -207,7 +207,7 @@ def rdTxK (K : BC) (tx : Loc) (src : PairSrc) (q : Qp) (T : TxView) (v : View) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt ∗ K.core ∗
     ghostVar r.n.v q.half (c, TxX.rd v mv k) ∗ ghostVar r.n.ex q () ∗
     rtxFrac K.B tx r q T v mv k ∗
-    (if src = .loan then threadPool.isThreadPool (poolN K.N) K.B.pool (rdPair K.B K.db K.sp)
+    (if src = .loan then threadPool.isThreadPoolL (poolN K.N) K.B.lvl K.B.pool (rdPair K.B K.db K.sp)
      else ghostVar K.B.spr q.half (some k)))
 
 /-- Bytes at `p` (a page, an inline page) from the source `src`: in a page of the view `v`, or
@@ -218,10 +218,10 @@ def srcLoc (v : View) (p : Loc) (src : Src) (bs : List w8) : IProp GF :=
   | .own _ => iprop(bytesPointsto p DFrac.discard bs)
   | .stale => iprop(False)
 
-/-- What a reader's pair source gives back at its close: the caller's `threadTok` for a pool
+/-- What a reader's pair source gives back at its close: the caller's `levelTok K.B.lvl` for a pool
 loan, the spare pair itself. -/
 def pairBack (K : BC) : PairSrc → IProp GF
-  | .loan => threadTok
+  | .loan => levelTok K.B.lvl
   | .spare => sparePair K.B K.db K.sp
 
 /-- A remap's effect on the writer side (`DB.mmap` through `DB.allocate`): the committed state,

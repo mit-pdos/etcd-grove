@@ -38,11 +38,11 @@ variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 /-- `raftKV_serverM`'s statement (`Results.lean`, a linking module), as a hypothesis of the proofs
 that use it (the import tiers); `raftKV_serverM_law_holds` proves it. -/
 abbrev raftKV_serverM.law : Prop :=
-  ∀ (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (c : w64) (F : mvcc.Log)
+  ∀ (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (wl : Option KVWl) (c : w64) (F : mvcc.Log)
       (d : v3rpc.KVDep GF) (na : Nat) (tok : Option GoString),
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ ⌜E.authMode ≠ .any⌝ ∗
         isServerReqM E.authOn s E ρ ∗ isServerReadM E.authOn s E γr ∗ srvAuthLb s E ⊢
-      raftKV s (srvKVAnsM E.authOn s E ρ γr c F d na tok)
+      raftKV s (srvKVAnsM E.authOn s E ρ γr wl c F d na tok)
 
 end laws1
 

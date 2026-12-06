@@ -819,7 +819,7 @@ theorem txn_readonly [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (ρ : Req
   · iintro !> %h; cases h
   ihave #HtokF : □ (False → auth.ctxToken (GoInterface.ok ctx) none) $$ []
   · iintro !> %h; cases h
-  have hT := EtcdServer.wp_Txn s E ρ γr c ctx cd none r t (fun _ => iprop(True)) (fun _ => iprop(True))
+  have hT := EtcdServer.wp_Txn s E ρ γr none c ctx cd none r t (fun _ => iprop(True)) (fun _ => iprop(True))
     ot te F 0
   rw [hon] at hT
   simp only [hro, ↓reduceIte, txnReadOkM_false, isServerReqM_false, isServerReadM_false,
@@ -843,7 +843,7 @@ theorem txn_readonly [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (ρ : Req
   · iright; iframe HE; ipureintro; exact Hne
 
 /-- **`txn_applied`** (see the section header). -/
-theorem txn_applied [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (c : w64)
+theorem txn_applied [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (wl : Option KVWl) (c : w64)
     (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (r : Loc) (t : TxnModel)
     (Q : KVState → IProp GF) (ot : Option Loc) (te : Bool) (F : mvcc.Log)
     (hw : txn.txnReadonly t = false) (hd : apply.txnDepthOk t) :
@@ -851,25 +851,27 @@ theorem txn_applied [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (ρ : ReqN
         isServerReq s E ρ ∗ isServerRead s E γr ∗ srvLeadTimeReader s ∗ idCred ρ.ids 1 ∗
         srvRdCall s E γr c ∗ context.isContext ctx cd ∗ context.libCtxOk ctx ∗ trace.spanCtxOk ctx ∗ traceutil.ctxTraceIs ctx ot ∗
         traceutil.ownTraceOpt ot te ∗ txn.txnRequestIs r t ∗ srvApi.kvLogLb E.γs F ∗
-        txnPermit ρ.kv t Q }}
+        txnPermit ρ.kv t Q ∗
+        -- (FIT (A) step 2, #81) the cluster's workload, the transaction's writes within it
+        kvWlIs ρ.kv wl ∗ ⌜KVOp.inWO wl (.txn t)⌝ }}
       (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"Txn"))
         (Val #(GoInterface.ok ctx))) (Val #r))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
         srvLeadTimeReader s ∗ srvRdCall s E γr c ∗
         ((⌜err = GoInterface.nil ∧ resp ≠ null⌝ ∗ txnAppliedOk E ρ.rd F t Q resp) ∨
          (⌜resp = null ∧ err ≠ GoInterface.nil⌝ ∗ applyErrIs err ∗ txnErrOk E ρ F t err)) }} := by
-  iintro %Φ ⟨#Hp, #Hq, #Hd, Hlt, Hcr, Hrc, #Hctx, #Hlib, #Hspc, Hct, Hot, #Hr, #HF, Hnp⟩ HΦ
+  iintro %Φ ⟨#Hp, #Hq, #Hd, Hlt, Hcr, Hrc, #Hctx, #Hlib, #Hspc, Hct, Hot, #Hr, #HF, Hnp, #Hpin, %Hwl⟩ HΦ
   ihave %hon := isServerReq_authOn s E ρ $$ Hq
   imod txnPermitM_false ρ.raft ρ.kv (hdrBoundM false s E none) t Q $$ Hnp with Hnp
   ihave #HtokN : □ (⌜false = true⌝ → auth.ctxToken (GoInterface.ok ctx) none) $$ []
   · iintro !> %h; cases h
   ihave #HtokF : □ (False → auth.ctxToken (GoInterface.ok ctx) none) $$ []
   · iintro !> %h; cases h
-  have hT := EtcdServer.wp_Txn s E ρ γr c ctx cd none r t Q (fun _ => iprop(True)) ot te F 0
+  have hT := EtcdServer.wp_Txn s E ρ γr wl c ctx cd none r t Q (fun _ => iprop(True)) ot te F 0
   rw [hon] at hT
-  simp only [hw, Bool.false_eq_true, ↓reduceIte, isServerReqM_false, isServerReadM_false] at hT
+  simp only [hw, Bool.false_eq_true, ↓reduceIte, isServerReqM_false, isServerReadM_false, kvWlIsM_false] at hT
   iapply hT $$ [Hlt Hcr Hrc Hct Hot Hnp]
-  · iframe #; iframe Hlt Hcr Hrc Hct Hot Hnp; ipureintro; exact ⟨fun h => h.elim, fun _ => hd⟩
+  · iframe #; iframe Hlt Hcr Hrc Hct Hot Hnp; ipureintro; exact ⟨fun h => h.elim, fun _ => hd, Hwl⟩
   inext
   iintro %resp %err ⟨Hlt, Hrc, H⟩
   iapply HΦ
@@ -2319,15 +2321,15 @@ theorem server_new_auth_on
     backend.batchTxBuffered.wp_UnsafeDelete 
     
     lease.lessor.wp_Revoke v3alarm.AlarmStore.wp_Get
-    bootstrappedServer.wp_Close raftNode_of_StartNode_law_holds srvTermPos_of_cluster_holds
+    bootstrappedServer.wp_Close backend.backend.wp_LockForSafeRangeDelete backend.backend.wp_UnlockForSafeRangeDelete backend.batchTxBuffered.wp_UnsafePut EtcdServer.wp_Compact raftNode_of_StartNode_law_holds srvTermPos_of_cluster_holds
 
 /-- **`NewServer` with auth on, at the caller's names** (#84, the dist proof's linked result): `NewServer.specGAtA
-true cmp`, in either compaction mode, with the lessor's and the auth store's names at the caller's (`specGAtA`'s
+true`, with the lessor's and the auth store's names at the caller's (`specGAtA`'s
 `γl`, `γa`). The argument list is `server_new_auth_on`'s (`srv_auth_tp_on`, the `uberKitM true` tuple), through
-`NewServer.wp_proofGAtA`, plus the compaction mode's four specs (as `wp_NewServerAtA`'s). -/
+`NewServer.wp_proofGAtA`, plus the compacting store's four specs (as `wp_NewServerAtA`'s). -/
 theorem wp_NewServerGAtA_authOn :
-    ∀ cmp : Bool, NewServer.specGAtA (GF := GF) (hG := hG) true cmp := fun cmp =>
-  NewServer.wp_proofGAtA true cmp zap.Logger.wp_Error zap.wp_Error zap.Logger.wp_Info zap.Logger.wp_Warn
+    NewServer.specGAtA (GF := GF) (hG := hG) true :=
+  NewServer.wp_proofGAtA true zap.Logger.wp_Error zap.wp_Error zap.Logger.wp_Info zap.Logger.wp_Warn
     v2stats.wp_NewServerStats membership.RaftCluster.wp_String v2stats.wp_NewLeaderStats
     types.ID.wp_String_ptr bootstrappedRaft.wp_newRaftNode srvApi_wp_Ready srvApi_wp_Advance
     srvApi_wp_Stop srvApi_wp_Tick srvApi_wp_ReadIndex types.URLs.wp_StringSlice
@@ -2375,17 +2377,16 @@ theorem wp_NewServerGAtA_authOn :
     EtcdServer.wp_IsIDRemoved EtcdServer.wp_ReportUnreachable EtcdServer.wp_ReportSnapshot
     backend.batchTxBuffered.wp_UnsafeDelete lease.lessor.wp_Revoke v3alarm.AlarmStore.wp_Get
     bootstrappedServer.wp_Close
-    (fun _ => backend.backend.wp_LockForSafeRangeDelete)
-    (fun _ => backend.backend.wp_UnlockForSafeRangeDelete)
-    (fun _ => backend.batchTxBuffered.wp_UnsafePut) (fun _ => EtcdServer.wp_Compact)
+    backend.backend.wp_LockForSafeRangeDelete
+    backend.backend.wp_UnlockForSafeRangeDelete
+    backend.batchTxBuffered.wp_UnsafePut EtcdServer.wp_Compact
     raftNode_of_StartNode_law_holds srvTermPos_of_cluster_holds
 
-/-- **`NewServer` at the caller's names, in both auth modes** (#84): `NewServer.specGAtA on cmp` for every `on` and
-`cmp`; at auth off `wp_NewServerAtA` (the generated Link's), at auth on `wp_NewServerGAtA_authOn`. -/
+/-- **`NewServer` at the caller's names, in both auth modes** (#84): `NewServer.specGAtA on` for every `on`; at auth off `wp_NewServerAtA` (the generated Link's), at auth on `wp_NewServerGAtA_authOn`. -/
 theorem wp_NewServerGAtA :
-    ∀ on cmp : Bool, NewServer.specGAtA (GF := GF) (hG := hG) on cmp
-  | false, cmp => wp_NewServerAtA cmp
-  | true, cmp => wp_NewServerGAtA_authOn cmp
+    ∀ on : Bool, NewServer.specGAtA (GF := GF) (hG := hG) on
+  | false => wp_NewServerAtA
+  | true => wp_NewServerGAtA_authOn
 
 end serverAuth
 
@@ -2424,7 +2425,7 @@ theorem server_cluster_alloc_on (ps : List w64) (ctxs : List (List w8)) (boot : 
         ⌜γ.vs = ps ∧ γ.rule = srvRule (W64 0) (LogEntry.toEntries boot 0) ∧ γ.boot = LogEntry.toEntries boot 0 ∧ γ.reg = reg ∧
           γk.c0 = W64 0 ∧ γk.ch0 = apply.alarmChain true false false ∧ γk.log0 = [[], []] ∧
           γk.ids.issued = issued ∧ γk.ids.cnt = cnt ∧ γk.ids.wn = wn ∧ γk.ids.fs = fs ∧ γk.ids.gen = gen ∧
-          γk.cmp = false ∧ γk.lm = lm ∧ γk.ids.pfx = gp ∧ γk.gps = gps ∧
+          γk.lm = lm ∧ γk.ids.pfx = gp ∧ γk.gps = gps ∧
           -- (F7 S13) the KV names' raft log is raft's
           γk.rlog = γ.log⌝ ∗
         -- (auth-lease S4, D-k) in raft's no-snapshot mode exactly when `ns` (`cluster_alloc_ns`'s)
@@ -2461,7 +2462,7 @@ theorem server_member_alloc_on (γ : SrvRaft) (cnt : GName) (γk : KVNames) (id 
         ⌜ρ.rd.raft = ⟨γ, [], W64 0⟩ ∧ ρ.rd.kv.st = γk.st ∧ ρ.rd.kv.c0 = γk.c0 ∧
           ρ.rd.kv.ch0 = γk.ch0 ∧ ρ.rd.kv.log0 = γk.log0 ∧
           ρ.rd.kv.cok = cok ∧ ρ.ids.issued = γk.ids.issued ∧ ρ.ids.cnt = cnt ∧
-          ρ.ids.pfx = idPfxOf (W16 (uint.Z id)) ∧ ρ.rd.kv.hist = γk.hist ∧ ρ.rd.kv.cmp = γk.cmp ∧
+          ρ.ids.pfx = idPfxOf (W16 (uint.Z id)) ∧ ρ.rd.kv.hist = γk.hist ∧
           ρ.rd.kv.lm = γk.lm ∧
           ρ.ids.wn = γk.ids.wn ∧ ρ.ids.fs = γk.ids.fs ∧ ρ.ids.inc = 0 ∧ ρ.ids.gen = γk.ids.gen ∧
           -- (F7 S2, 2026-11-26) the read names' KV names `kvCongr` to the cluster's (`srvMemberBoot_alloc`'s)
@@ -2652,7 +2653,8 @@ theorem apply_kv_entry_pre_on (E : EtcdGrove.apply.AEnv GF) (γr : ReadNames)
     (hdec : EtcdGrove.apply.irrDecode m.data = some rq) (hv : uint.Z γr.kv.c0 < uint.Z m.index)
     (hk : EtcdGrove.apply.isKVKind (EtcdGrove.apply.dispatchKind rq) = true)
     (γa : auth.AuthNames) (hs : List auth.AuthState) (hl : hs.getLast? = some st)
-    (hlen : (kvEntryOn γr.kv.c0 x.chain (st, x.log, kvLeases γr.kv A) m).2.1.length < 2 ^ 63) :
+    (hlen : (kvEntryOn γr.kv.c0 x.chain (st, x.log, kvLeases γr.kv A) m).2.1.length < 2 ^ 63)
+    (hNxT : E.NxT = E.Nx) :
     ⊢ srvKVInvsOn (GF := GF) E γr -∗ kvAppliedOn γr.raft γr.kv A x st (kvLeases γr.kv A) -∗
       srvRLogLb γr.raft (A ++ [m]) ={⊤}=∗
       ⌜plainReqL γr.kv.lm rq ∧ EtcdGrove.apply.needAdminPermission rq = false ∧
@@ -2661,7 +2663,7 @@ theorem apply_kv_entry_pre_on (E : EtcdGrove.apply.AEnv GF) (γr : ReadNames)
         (EtcdGrove.apply.kvOutLT (.on γa) E.lg hs (auth.authInfoM (EtcdGrove.apply.principalOf rq))
           (.quota .backend) rq x.log (kvLeases γr.kv A).ids) ∗
       kvAppliedLOn γr.raft γr.kv (A ++ [m]) (kvEntryOn γr.kv.c0 x.chain (st, x.log, kvLeases γr.kv A) m) :=
-  kv_entry_pre_on E γr A m x st rq ht hd hdec hv hk γa hs hl hlen
+  kv_entry_pre_on E γr A m x st rq ht hd hdec hv hk γa hs hl hlen hNxT
 
 /-- **After `apply.Apply` on a KV entry with auth on** (E3f): the apply thread's state is the
 model's (`kvOn_after_kv`). -/

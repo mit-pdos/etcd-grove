@@ -188,12 +188,15 @@ theorem srvSnapApplied_of_walk [bkSem : go_etcd_io.etcd.server.v3.storage.backen
   haveI := Hp.1
   ihave #HisM' : mvcc.api.isMvcc (GF := GF) E.kv E.γ $$ []
   · iunfold srvApi.kvStoreInvG at HkS; icases HkS with ⟨#H, -⟩; iexact H
+  -- (B3, d6 §13.12.1 G2) the new backend's lend token, fresh, and its share invariant: half the restored whole share
+  imod (token_alloc (GF := GF)) with ⟨%γL, HtkL⟩
+  imod srvShare_alloc Hp E.γ d' γL _ $$ HmB with ⟨HmB, #HshL⟩
   -- step 2: the server's view
-  ihave #Hsrv' := snap_isServer E.authOn s γ ci TM E ρ γr π0 d.P d' g al ast lp cl hP' hgnn
+  ihave #Hsrv' := snap_isServer (γL := γL) E.authOn s γ ci TM E ρ γr π0 d.P d' g al ast lp cl hP' hgnn
     (by rw [hP']; exact hP.1) (by rw [hP']; exact hP.2) (by rw [hP']; exact hmbd) hk $$ []
   · iframe #
   -- step 3: the new applier's options
-  ihave #Hbo' := snap_backendOptsOk hGL hAt hDt hSRD hLk hGrant hCk hTTL hRv hMID hLead hTerm hFS hCIg
+  ihave #Hbo' := snap_backendOptsOk (γL := γL) hGL hAt hDt hSRD hLk hGrant hCk hTTL hRv hMID hLead hTerm hFS hCIg
     s γ ci TM E ρ γr π0 d'.γB d.P d' (mvcc.api.mvccW d'.gx) g opts' lg al ast lp cl rfl hgnn
     (by rw [hP']; exact hlp) (by rw [hP']; exact halb)
     ⟨ho1, ho2, ho3, ho4, ho5, ho6, ho7, ho11, ho12⟩ $$ []
@@ -201,8 +204,8 @@ theorem srvSnapApplied_of_walk [bkSem : go_etcd_io.etcd.server.v3.storage.backen
   -- step 4: the applier state
   -- (P6.2) the new applier at `E'`, and the auth part of the row there, by the mode (`kvAuthM_snap`)
   ihave ⟨#Hub', Huo'⟩ := Hube $$
-    %(snapE E (snapγ γ π0 d'.γB) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P) ci d' g d'.γB al ast lp cl d'.be) Hbo'
-  ihave Hauar := kvAuthM_snap s γ ci E π0 d.P d' g up' opts' al ast lp cl ua γr A' hany
+    %(snapE E (snapγ γ π0 d'.γB) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P) ci d' g d'.γB al ast lp cl d'.be γL) Hbo'
+  ihave Hauar := kvAuthM_snap (γL := γL) s γ ci E π0 d.P d' g up' opts' al ast lp cl ua γr A' hany
     ⟨ho4, ho5⟩ $$ [Hauar]
   · iframe #; iframe Hauar
   have hxl : x.log.length ≤ (kvModel γr.kv A').length := by
@@ -213,12 +216,12 @@ theorem srvSnapApplied_of_walk [bkSem : go_etcd_io.etcd.server.v3.storage.backen
   icases HsrvW with ⟨-, -, ⟨%vW, HfW⟩, -⟩
   iunfold srvFieldsAtM at HfW
   icases HfW with ⟨-, -, -, -, -, %HenvW, -⟩
-  ihave HKV' := snap_applyKV s γ ci E ρ γr π0 d.P d' g up' opts' w0 RD0 al ast lp cl x A'
+  ihave HKV' := snap_applyKV (γL := γL) s γ ci E ρ γr π0 d.P d' g up' opts' w0 RD0 al ast lp cl x A'
       (srvIds E (appliedTableM E.authOn γr A').ids) E.authOn (kvAuth γr.kv A') hxl hnl
-      HenvW.2.2.1 $$
-      [Huo' Hua HwSt HcrO HWtn HmO HmB Hlo Hlrd Hlrv HLt1 Hrdat HRD2 Hbea Hgv Hpl' Hrt HlvF Hra Hauar
+      ⟨HenvW.2.2.1.1, HenvW.2.2.1.2.1⟩ $$
+      [Huo' Hua HwSt HcrO HWtn HmO HmB HtkL Hlo Hlrd Hlrv HLt1 Hrdat HRD2 Hbea Hgv Hpl' Hrt HlvF Hra Hauar
         Hwok HRD0]
-  · iframe #; iframe Huo' Hua HwSt HcrO HWtn HmO HmB Hlo Hlrd Hlrv HLt1 Hrdat HRD2 Hbea Hgv Hpl'
+  · iframe #; iframe Huo' Hua HwSt HcrO HWtn HmO HmB HtkL Hlo Hlrd Hlrv HLt1 Hrdat HRD2 Hbea Hgv Hpl'
       Hrt HlvF Hra Hauar Hwok HRD0
   imod HKV' with ⟨%x', %Hx', HKV'⟩
   -- step 5: the rest buckets
@@ -240,7 +243,7 @@ theorem srvSnapApplied_of_walk [bkSem : go_etcd_io.etcd.server.v3.storage.backen
     iexists _
     iframe HEv
     ipureintro; exact hUok
-  ihave HRest := snap_srvRest E (snapγ γ π0 d'.γB) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P) ci g d'.γB d' γr al ast lp
+  ihave HRest := snap_srvRest (γL := γL) E (snapγ γ π0 d'.γB) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P) ci g d'.γB d' γr al ast lp
     cl _ memI A' rfl f E.authOn hbkG hmem hf
     $$ [Hrb Hrn Hcm Halb Haub Hclb Hleb HLt2 HEv]
   · iframe Hrb Hrn Hcm Halb Haub Hclb Hleb HLt2 HGI HRqT HEv
@@ -253,7 +256,7 @@ theorem srvSnapApplied_of_walk [bkSem : go_etcd_io.etcd.server.v3.storage.backen
   imodintro
   iunfold srvSnapAppliedG
   iexists snapγ γ π0 d'.γB, metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P,
-    snapE E (snapγ γ π0 d'.γB) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P) ci d' g d'.γB al ast lp cl d'.be,
+    snapE E (snapγ γ π0 d'.γB) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P) ci d' g d'.γB al ast lp cl d'.be γL,
     (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty)
       #d'.be : GoInterface),
     snapSt (snapγ γ π0 d'.γB) sv.Metadata'.Index', d', x', spc, L

@@ -125,7 +125,7 @@ ids distinct, from 2, below the mark, off the tree. -/
 theorem storeOK_open_fl (ys : List w8) (C : CommitSt) (b : Loc) (L : Nat) (ids : List w64)
     (himg : fileImage ys C) (hmeta : C.metaOk) (htree : treeOK C)
     (hhwm : C.hwm * 4096 ≤ ys.length) (hL : ys.length ≤ L) (hsz : ys.length < 2 ^ 63)
-    (htx : C.txid < 2 ^ 62) (hnd : ids.Nodup) (h2 : ∀ x ∈ ids, 2 ≤ x.toNat)
+    (htx : C.txid < 2 ^ 63) (hnd : ids.Nodup) (h2 : ∀ x ∈ ids, 2 ≤ x.toNat)
     (hlt : ∀ x ∈ ids, x.toNat < C.hwm) (hcov : ∀ x ∈ ids, ¬ coversSlot C.pages x.toNat) :
     storeOK { openSigma b L C (fun s => bytesAt ys (4096 * s) 4096) with
       fl := FLPg.ofInit ids } := by

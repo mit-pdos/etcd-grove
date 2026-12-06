@@ -155,7 +155,7 @@ theorem srvKVInvsM_kvStoreInvW (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : 
     iunfold srvKVInvs at H
     icases H with ⟨-, -, -, #Hk, %Hm, %HNx, -⟩
     iframe Hk
-    ipureintro; exact ⟨Hm.2.2.2, HNx⟩
+    ipureintro; exact ⟨Hm.2.2, HNx⟩
   · iintro #H
     ihave #H' := srvKVInvsM_true s E γr $$ H
     iunfold srvKVInvsOn at H'
@@ -174,7 +174,7 @@ theorem srvKVInvsM_winTie (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadN
     iunfold srvKVInvs at H
     icases H with ⟨-, -, -, -, %Hm, -, -, #Ht⟩
     iframe Ht
-    ipureintro; exact Hm.2.2.1
+    ipureintro; exact Hm.2.1
   · iintro #H
     ihave #H' := srvKVInvsM_true s E γr $$ H
     iunfold srvKVInvsOn at H'
@@ -357,8 +357,8 @@ theorem srvSnapAppliedG_off (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci 
       srvSnapApplied s ep sv γ ci E ρ γr d A' ss bp γt γn t c rs idm lp al ast cl := by
   unfold srvSnapAppliedG srvSnapApplied
   iintro ⟨%γ', %TM', %E', %b', %st', %d', %x', %cs', %L, %Hp, H⟩
-  obtain ⟨-, p, P, f, c', RO, RW, rfl⟩ := Hp.1
-  have e : srvOpenQ (E.onBe p P f c' RO RW).authMode = (1 : Qp).half := by
+  obtain ⟨-, p, P, f, c', RO, RW, γl, rfl⟩ := Hp.1
+  have e : srvOpenQ (E.onBe p P f c' RO RW γl).authMode = (1 : Qp).half := by
     show srvOpenQ E.authMode = _; rw [hoff]; rfl
   rw [e, isServerM_false, srvApplyKVM_false, srvRestM_false]
   iexists γ', TM', _, b', st', d', x', cs', L

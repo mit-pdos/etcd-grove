@@ -1,0 +1,55 @@
+=== RUN   TestFootprintAudit
+    followup_test.go:97: etcdserverpb.InternalRaftRequest               exported=[Header ID Range Put DeleteRange Txn Compaction LeaseGrant LeaseRevoke Alarm LeaseCheckpoint AuthEnable AuthDisable AuthStatus Authenticate AuthUserAdd AuthUserDelete AuthUserGet AuthUserChangePassword AuthUserGrantRole AuthUserRevokeRole AuthUserList AuthRoleList AuthRoleAdd AuthRoleDelete AuthRoleGet AuthRoleGrantPermission AuthRoleRevokePermission ClusterVersionSet ClusterMemberAttrSet DowngradeInfoSet DowngradeVersionTest]
+    followup_test.go:97: etcdserverpb.RequestHeader                     exported=[ID Username AuthRevision]
+    followup_test.go:97: etcdserverpb.RangeRequest                      exported=[Key RangeEnd Limit Revision SortOrder SortTarget Serializable KeysOnly CountOnly MinModRevision MaxModRevision MinCreateRevision MaxCreateRevision]
+    followup_test.go:97: etcdserverpb.PutRequest                        exported=[Key Value Lease PrevKv IgnoreValue IgnoreLease]
+    followup_test.go:97: etcdserverpb.DeleteRangeRequest                exported=[Key RangeEnd PrevKv]
+    followup_test.go:97: etcdserverpb.TxnRequest                        exported=[Compare Success Failure]
+    followup_test.go:97: etcdserverpb.CompactionRequest                 exported=[Revision Physical]
+    followup_test.go:97: etcdserverpb.LeaseGrantRequest                 exported=[TTL ID]
+    followup_test.go:97: etcdserverpb.LeaseRevokeRequest                exported=[ID]
+    followup_test.go:97: etcdserverpb.AlarmRequest                      exported=[Action MemberID Alarm]
+    followup_test.go:97: etcdserverpb.LeaseCheckpointRequest            exported=[Checkpoints]
+    followup_test.go:97: etcdserverpb.AuthEnableRequest                 exported=[]
+    followup_test.go:97: etcdserverpb.AuthDisableRequest                exported=[]
+    followup_test.go:97: etcdserverpb.AuthStatusRequest                 exported=[]
+    followup_test.go:97: etcdserverpb.InternalAuthenticateRequest       exported=[Name Password SimpleToken]
+    followup_test.go:97: etcdserverpb.AuthUserAddRequest                exported=[Name Password Options HashedPassword]
+    followup_test.go:97: etcdserverpb.AuthUserDeleteRequest             exported=[Name]
+    followup_test.go:97: etcdserverpb.AuthUserGetRequest                exported=[Name]
+    followup_test.go:97: etcdserverpb.AuthUserChangePasswordRequest     exported=[Name Password HashedPassword]
+    followup_test.go:97: etcdserverpb.AuthUserGrantRoleRequest          exported=[User Role]
+    followup_test.go:97: etcdserverpb.AuthUserRevokeRoleRequest         exported=[Name Role]
+    followup_test.go:97: etcdserverpb.AuthUserListRequest               exported=[]
+    followup_test.go:97: etcdserverpb.AuthRoleListRequest               exported=[]
+    followup_test.go:97: etcdserverpb.AuthRoleAddRequest                exported=[Name]
+    followup_test.go:97: etcdserverpb.AuthRoleDeleteRequest             exported=[Role]
+    followup_test.go:97: etcdserverpb.AuthRoleGetRequest                exported=[Role]
+    followup_test.go:97: etcdserverpb.AuthRoleGrantPermissionRequest    exported=[Name Perm]
+    followup_test.go:97: etcdserverpb.AuthRoleRevokePermissionRequest   exported=[Role Key RangeEnd]
+    followup_test.go:97: membershippb.ClusterVersionSetRequest          exported=[Ver]
+    followup_test.go:97: membershippb.ClusterMemberAttrSetRequest       exported=[Member_ID MemberAttributes]
+    followup_test.go:97: membershippb.DowngradeInfoSetRequest           exported=[Enabled Ver]
+    followup_test.go:97: etcdserverpb.DowngradeVersionTestRequest       exported=[Ver]
+    followup_test.go:97: etcdserverpb.Compare                           exported=[Result Target Key TargetUnion RangeEnd]
+    followup_test.go:97: etcdserverpb.RequestOp                         exported=[Request]
+    followup_test.go:97: etcdserverpb.LeaseCheckpoint                   exported=[ID Remaining_TTL]
+    followup_test.go:97: authpb.UserAddOptions                          exported=[NoPassword]
+    followup_test.go:97: authpb.Permission                              exported=[PermType Key RangeEnd]
+    followup_test.go:97: membershippb.Attributes                        exported=[Name ClientUrls]
+    followup_test.go:107: exported fields no predicate owns: [etcdserverpb.CompactionRequest.Physical (bool) etcdserverpb.DowngradeVersionTestRequest.Ver (string)]
+    followup_test.go:108: (and every message's unexported state, sizeCache, unknownFields, outside PutRequest's, UserAddOptions' and Permission's sizeCache invariants)
+--- PASS: TestFootprintAudit (0.00s)
+=== RUN   TestRaceSuccessArm
+    followup_test.go:167: Physical race: success+decodes-to-rq=502952 failed=497048 success-but-wrong=0 errors=map[*errors.errorString: marshaling etcdserverpb.InternalRaftRequest:497048]
+    followup_test.go:183: Ver race (valid values): success+decodes-to-rq=507023 failed=492977 success-but-wrong=0 errors=map[*errors.errorString: marshaling etcdserverpb.InternalRaftRequest:492977]
+--- PASS: TestRaceSuccessArm (14.46s)
+=== RUN   TestTornVer
+    followup_test.go:223: run 0: exit=exit status 2 unexpected fault address 0x3ffff80 | fatal error: fault | 
+    followup_test.go:223: run 1: exit=exit status 2 unexpected fault address 0x3ffff80 | fatal error: fault | 
+    followup_test.go:223: run 2: exit=exit status 2 unexpected fault address 0x3ffff80 | fatal error: fault | 
+    followup_test.go:223: run 3: exit=exit status 2 unexpected fault address 0x3ffff80 | fatal error: fault | 
+    followup_test.go:223: run 4: exit=exit status 2 unexpected fault address 0x3ffff80 | fatal error: fault | 
+--- PASS: TestTornVer (6.76s)
+PASS
+ok  	marshalerrarm	21.242s

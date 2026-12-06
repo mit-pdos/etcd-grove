@@ -281,6 +281,8 @@ theorem isServerM_c0_le (on : Bool) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM :
     iunfold srvKVInvs at Hkvi
     icases Hkvi with ⟨#HkI, -⟩
     iunfold kvInv at HkI
+    icases HkI with ⟨#HkI, #HkISh⟩
+    have HkvM := kvMainN_sub
     iinv HkI with >Hi Hclose
     icases Hi with ⟨%L, HL, Hσ, %Hok, #Hw, HG⟩
     imod Hclose $$ [HL Hσ HG] with -
@@ -353,7 +355,7 @@ abbrev EtcdServer.processInternalRaftRequestOnce.specOff : Prop :=
           ⌜rq' = apply.withHeader rq hm⌝ ∗ apply.resTrace res ∗
           ∃ lb : mvcc.Log, resultIsW E ρ.rd rq' F res lb ∗
             ∃ L : List EntryModel, srvRLogLb ρ.raft L ∗ ⌜kvModel ρ.kv L = lb⌝ ∗ □ Qr L) ∨
-       (⌜res = null ∧ err ≠ GoInterface.nil⌝ ∗ applyErrIs err ∗ srvMaybeDeposited ρ rq)) }}
+       (⌜res = null ∧ err ≠ GoInterface.nil⌝ ∗ applyErrIs err ∗ propFailIs err ∗ srvMaybeDeposited ρ rq)) }}
 
 /-- `s.raftRequest(ctx, r)` (as `processInternalRaftRequestOnce`): success, the apply thread's
 answer to `rq'` (`appliedOk`: dispatched, the apply package's response, no error); failure, no
@@ -388,7 +390,7 @@ abbrev EtcdServer.raftRequest.specOff : Prop :=
        (⌜resp = GoInterface.nil ∧ err ≠ GoInterface.nil⌝ ∗ applyErrIs err ∗
          ((∃ (hm : apply.HeaderModel) (rq' : apply.IRRModel),
             ⌜rq' = apply.withHeader rq hm⌝ ∗ appliedErrM false E ρ rq' F err Qr) ∨
-          (propErrIs err ∗ srvMaybeDeposited ρ rq)))) }}
+          (propErrIs err ∗ propFailIs err ∗ srvMaybeDeposited ρ rq)))) }}
 
 /-- **`s.doSerialize(ctx, chk, get)`** at a context, with the permission check `chk` (a triple:
 on any auth info, an error the gRPC layer can take) and the read `get` (`{G} get() {Q}`): the
@@ -460,7 +462,7 @@ theorem EtcdServer.processInternalRaftRequestOnce.spec_off
       isplitr
       · ipureintro; exact Hw
       iunfold resPostM at Hp
-      icases Hp with ⟨%Hnn, %y, %y', %out, %Hst, Hr1, Hr2, Hr3, Hr4, Hr5, -, -, #Hr8, %Hr9, Hr6⟩
+      icases Hp with ⟨%Hnn, %y, %y', %out, %Hst, %Hao, Hr1, Hr2, Hr3, Hr4, Hr5, -, -, #Hr8, %Hr9, Hr6⟩
       iexists y.log
       iunfold resultIsW
       isplitl [Hr1 Hr2 Hr3 Hr4 Hr5 Hr6]
@@ -470,6 +472,8 @@ theorem EtcdServer.processInternalRaftRequestOnce.spec_off
         iframe Hr1 Hr2 Hr3 Hr4 Hr5 Hr8 Hr6
         isplitr
         · ipureintro; exact ⟨Hst.1, Hst.2.1, rfl, Hst.2.2.1⟩
+        isplitr
+        · ipureintro; exact Hao
         ipureintro; exact Hr9
       iexists L
       iframe HL HQ
@@ -670,12 +674,13 @@ the outcome `authEntryOut` of `adminOutOn`: on success, the request applied at t
 `L` before its entry (`appliedOkM true`), the auth state after it published (`pubAfterM true`) and
 its step determinate there (`adminQh`), with (5b) the result `Q` of its client's update of the
 auth history (`histAu`) if its entry is recorded; else the apply thread's error, or the request
-perhaps proposed. -/
+perhaps proposed. (kvscw-r1d) The request's `unknownFields` read-only, as `spec`'s. -/
 abbrev EtcdServer.AuthEnable.specOn : Prop :=
   ∀ (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (ctx : GoInterfaceOk) (tok : Option GoString)
     (cd : context.ContextDesc (IProp GF))
     (Q : List auth.AuthState → IProp GF) (r : Loc) (F : mvcc.Log),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ ⌜r ≠ null⌝ ∗
+      apply.ufRoIs etcdserverpb.AuthEnableRequest r ∗
       adminPreOn s E ρ ctx tok cd F
         (adminHistAu s E ρ tok irrAuthEnable Q) }}
     (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"AuthEnable"))
@@ -691,7 +696,7 @@ theorem EtcdServer.AuthEnable.spec_on
     EtcdServer.AuthEnable.specOn (GF := GF) (hG := hG) := by
   intro s E ρ ctx tok cd Qa r F
   let Hh := adminHistAu (GF := GF) s E ρ tok irrAuthEnable Qa
-  wp_start_folded as ⟨%Hr, HP⟩
+  wp_start_folded as ⟨%Hr, #Hruf, HP⟩
   ihave #Hc : authRaftOk s ctx irrAuthEnable etcdserverpb.AuthEnableResponse.ty (adminPreOn s E ρ ctx tok cd F Hh)
       (adminOutOn s E ρ tok irrAuthEnable F (adminQh ρ.kv irrAuthEnable Qa) etcdserverpb.AuthEnableResponse.ty) $$ []
   · iapply authRaftOk_on hRR s E ρ ctx tok cd irrAuthEnable F _ _ Qa _ rfl rfl adminPropOk_authEnable

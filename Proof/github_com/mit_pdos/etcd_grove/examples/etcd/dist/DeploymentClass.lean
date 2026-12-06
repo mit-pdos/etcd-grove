@@ -13,10 +13,9 @@ and with auth on they are `[auth]` (5) or `[authLease]` (6) (`auth_class`; decis
 - `lmOf d` (D4): the cluster's lease mode, `.revocable` with a `leaseExpiry` workload, `.mono` with a
   `leaseCatchup` one, `.none` otherwise; its side conditions as `clusterAllocN` (`lmOf_revocable_apart`) and
   `member_boot_dist` (`lmOf_mono_noExpiry`, `lmOf_auth_revocable`) take them;
-- `cmpOf d` (D4): the KV's compaction mode and the cluster's retention, `(true, 1)` with a `compact` workload,
-  otherwise by the compactor (off `(false, 0)`, revision `r` `(true, r)`, periodic `(true, 0)`): `cmpOf_bootCfg`
-  (the compactor's slot `v3compactor.bootCfg`), `cmpOf_auth` (with auth on `(false, 0)`, `clusterAllocN`'s `Hon`),
-  `cmpOf_compact`;
+- `cretOf d` (D4): the cluster's retention, `1` with a `compact` workload, otherwise by the compactor (off `0`,
+  revision `r` `r`, periodic `0`): `cretOf_bootCfg` (the compactor's slot `v3compactor.bootCfg`), `cretOf_auth`
+  (with auth on `0`, `clusterAllocN`'s `Hon`), `cretOf_compact`;
 - `class_authOff`: the four auth-off classes with the pure facts the start needs (§27.2 `classOf_spec`): the
   client machines only at the sole writer (every other workload's node list empty), the sole writer's bounds
   (`SoleBounds`, as `kvOnly_shape` gives kv's), `lmOf d = .none` in S and P;
@@ -241,14 +240,16 @@ def lmOf (d : Deployment) : lease.Mode :=
   if d.hasKind (W64 9) then .revocable else if d.hasKind (W64 6) then .revocable
   else if d.hasKind (W64 8) then .mono else .none
 
-/-- **The KV's compaction mode and the cluster's retention** (D4, §27.2's table): `(true, 1)` with a `compact`
-workload (kind 3); otherwise by the compactor: off (the retention `0`) `(false, 0)`, revision mode at the
-retention `r` `(true, r)`, periodic mode `(true, 0)`. -/
-def cmpOf (d : Deployment) : Bool × Nat :=
-  if d.hasKind (W64 3) then (true, 1)
-  else if sint.Z d.cfg.retention = 0 then (false, 0)
-  else if d.cfg.compactorMode = go!"revision" then (true, (sint.Z d.cfg.retention).toNat)
-  else (true, 0)
+/-- **The cluster's retention** (D4, §27.2's table; until the `cmp` removal's Stage B′, 2026-12-06, `cmpOf`, with
+the KV's compaction mode): `1` with a `compact` workload (kind 3); `0` with the token provider (whose workloads
+compact nothing: the server's compactor, if any, needs no retention, `v3compactor.bootCfg`); otherwise by the
+compactor: off (the retention `0`) `0`, revision mode at the retention `r` `r`, periodic mode `0`. -/
+def cretOf (d : Deployment) : Nat :=
+  if d.hasKind (W64 3) then 1
+  else if d.cfg.auth then 0
+  else if sint.Z d.cfg.retention = 0 then 0
+  else if d.cfg.compactorMode = go!"revision" then (sint.Z d.cfg.retention).toNat
+  else 0
 
 theorem lmOf_none {d : Deployment}
     (h : ∀ w ∈ d.workloads, w.kind ≠ W64 8 ∧ w.kind ≠ W64 9 ∧ w.kind ≠ W64 6) :
@@ -536,11 +537,11 @@ theorem retention_zero {d : Deployment} (h : sint.Z d.cfg.retention = 0) : d.cfg
     | (apply BitVec.eq_of_toInt_eq; simp only [sint.Z] at h; rw [h]; try (first | rfl | decide); done)
     | word
 
-/-- **The compactor's slot at `cmpOf d`** (`v3compactor.bootCfg`, `NewServer`'s premise): off at any setting;
+/-- **The compactor's slot at `cretOf d`** (`v3compactor.bootCfg`, `NewServer`'s premise): off at any setting;
 revision mode at a retention `r ≥ 1` (`Supported`) with `1 ≤ r` or `r` itself; periodic mode at `0` (and never with
 `compact`, review F5). -/
-theorem cmpOf_bootCfg {d : Deployment} (Hd : d.WellFormed) :
-    v3compactor.bootCfg d.cfg.compactorMode d.cfg.retention (cmpOf d).1 (cmpOf d).2 := by
+theorem cretOf_bootCfg {d : Deployment} (Hd : d.WellFormed) :
+    v3compactor.bootCfg d.cfg.compactorMode d.cfg.retention (cretOf d) := by
   obtain ⟨t, he, hw⟩ := Hd
   have hc := he.2.2.1.1
   have hs' : t.cfg.Supported := by grind [typed.Deployment.WellFormed]
@@ -556,14 +557,16 @@ theorem cmpOf_bootCfg {d : Deployment} (Hd : d.WellFormed) :
     clear hen
     cases tw <;> simp only [typed.Workload.kindW, typed.Workload.kind] at this <;>
       first | exact htw | exact absurd this (by decide)
-  unfold cmpOf
+  unfold cretOf
   rcases hcm : t.cfg.compactor with _ | r | p
   · rw [hcm] at hc
-    exact v3compactor.bootCfg_off _ _ _ _ (retention_zero hc)
+    exact v3compactor.bootCfg_off _ _ _ (retention_zero hc)
   · rw [hcm] at hc hs
     obtain ⟨hm, hr, -⟩ := hc
     obtain ⟨h1, -⟩ := hs
     rw [hm]
+    split
+    · exact v3compactor.bootCfg_revision _ _ (by omega) (by omega)
     split
     · exact v3compactor.bootCfg_revision _ _ (by omega) (by omega)
     · rw [if_neg (by omega), if_pos rfl]
@@ -574,27 +577,29 @@ theorem cmpOf_bootCfg {d : Deployment} (Hd : d.WellFormed) :
     rw [hm]
     split
     · next h3 => exact absurd (hF5 (hcw h3)) (by simp [typed.Compactor.isPeriodic])
+    split
+    · exact v3compactor.bootCfg_periodic _ _ (by omega) rfl
     · rw [if_neg (by omega), if_neg (by decide)]
       exact v3compactor.bootCfg_periodic _ _ (by omega) rfl
 
-/-- **With auth on, no compaction** (`clusterAllocN`'s `Hon`): the compactor is off and no workload compacts. -/
-theorem cmpOf_auth {d : Deployment} (Hd : d.WellFormed) :
-    d.cfg.auth = true → (cmpOf d).1 = false ∧ (cmpOf d).2 = 0 := by
+/-- **With auth on, the retention `0`** (`clusterAllocN`'s `Hon`): no workload compacts, and `cretOf` chooses `0`
+(the server's compactor, if any, needs no retention, `v3compactor.bootCfg_cret0`). -/
+theorem cretOf_auth {d : Deployment} (Hd : d.WellFormed) :
+    d.cfg.auth = true → cretOf d = 0 := by
   intro ha
   have h3 : d.hasKind (W64 3) = false := by
     apply d.hasKind_false
     intro w hw e
     have hm : W64 3 ∈ d.workloads.map (·.kind) := List.mem_map.2 ⟨w, hw, e⟩
     rcases auth_class Hd ha with h | h <;> rw [h] at hm <;> simp at hm <;> exact absurd hm (by decide)
-  unfold cmpOf
-  rw [h3, if_neg (by decide), if_pos (Hd.authCompactorOff ha)]
-  exact ⟨rfl, rfl⟩
+  unfold cretOf
+  rw [h3, if_neg (by decide), if_pos ha]
 
 end compactor
 
-/-- With a `compact` workload, compaction mode at retention `1` (F5 §26.4). -/
-theorem cmpOf_compact {d : Deployment} (h : ∃ w ∈ d.workloads, w.kind = W64 3) : cmpOf d = (true, 1) := by
-  unfold cmpOf
+/-- With a `compact` workload, the retention `1` (F5 §26.4). -/
+theorem cretOf_compact {d : Deployment} (h : ∃ w ∈ d.workloads, w.kind = W64 3) : cretOf d = 1 := by
+  unfold cretOf
   rw [if_pos ((d.hasKind_iff _).2 h)]
 
 /-- **The sole writer's bounds** (S; `kvOnly_shape`'s for kv, `RunWatch`/`RunCache`'s for watch and cache): its

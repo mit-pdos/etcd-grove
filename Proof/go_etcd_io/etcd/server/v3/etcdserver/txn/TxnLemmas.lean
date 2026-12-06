@@ -234,30 +234,33 @@ theorem opsSkel_drop (s0 : List EtcdKv) (ps : List Loc) (ops : List TxnOp) (i : 
   rw [opsSkel]
   exact Iris.BI.BIBase.BiEntails.rfl
 
-theorem responseOpsIs_snoc (skip : Bool) :
-    ∀ (ps : List Loc) (ops : List TxnOp) (rs : List TxnOpResult) (p : Loc) (op : TxnOp)
+theorem responseOpsIs_snoc (skip : Bool) (s0 : List EtcdKv) (rv : w64) :
+    ∀ (s : List EtcdKv) (ps : List Loc) (ops : List TxnOp) (rs : List TxnOpResult) (p : Loc) (op : TxnOp)
       (res : TxnOpResult),
-      responseOpsIs (GF := GF) skip ps ops rs ∗ responseOpIs skip p op res ⊢
-        responseOpsIs skip (ps ++ [p]) (ops ++ [op]) (rs ++ [res])
-  | [], [], [], p, op, res => by
-    simp only [List.nil_append]
+      responseOpsIs (GF := GF) skip s0 rv s ps ops rs ∗
+          responseOpIs skip s0 rv (mvcc.applyChanges rv s (srvOps s0 rv s ops).1) p op res ⊢
+        responseOpsIs skip s0 rv s (ps ++ [p]) (ops ++ [op]) (rs ++ [res])
+  | s, [], [], [], p, op, res => by
+    simp only [List.nil_append, srvOps_nil, applyChanges_nil']
     unfold responseOpsIs
     iintro ⟨-, H⟩
     unfold responseOpsIs
     iframe H
-  | q :: ps, o :: ops, x :: rs, p, op, res => by
+  | s, q :: ps, o :: ops, x :: rs, p, op, res => by
     simp only [List.cons_append]
+    rw [srvOps_cons, applyChanges_append]
     unfold responseOpsIs
     iintro ⟨⟨Hq, H⟩, Hp⟩
     iframe Hq
-    iapply responseOpsIs_snoc skip ps ops rs p op res
+    iapply responseOpsIs_snoc skip s0 rv _ ps ops rs p op res
     iframe H Hp
-  | [], [], _ :: _, _, _, _ => by unfold responseOpsIs; iintro ⟨H, -⟩; iexfalso; iexact H
-  | [], _ :: _, _, _, _, _ => by unfold responseOpsIs; iintro ⟨H, -⟩; iexfalso; iexact H
-  | _ :: _, [], _, _, _, _ => by unfold responseOpsIs; iintro ⟨H, -⟩; iexfalso; iexact H
-  | _ :: _, _ :: _, [], _, _, _ => by unfold responseOpsIs; iintro ⟨H, -⟩; iexfalso; iexact H
+  | _, [], [], _ :: _, _, _, _ => by unfold responseOpsIs; iintro ⟨H, -⟩; iexfalso; iexact H
+  | _, [], _ :: _, _, _, _, _ => by unfold responseOpsIs; iintro ⟨H, -⟩; iexfalso; iexact H
+  | _, _ :: _, [], _, _, _, _ => by unfold responseOpsIs; iintro ⟨H, -⟩; iexfalso; iexact H
+  | _, _ :: _, _ :: _, [], _, _, _ => by unfold responseOpsIs; iintro ⟨H, -⟩; iexfalso; iexact H
 
-theorem responseOpsIs_nil (skip : Bool) : ⊢ responseOpsIs (GF := GF) skip [] [] [] := by
+theorem responseOpsIs_nil (skip : Bool) (s0 : List EtcdKv) (rv : w64) (s : List EtcdKv) :
+    ⊢ responseOpsIs (GF := GF) skip s0 rv s [] [] [] := by
   unfold responseOpsIs; itrivial
 
 /-- A delete keeps the state's leases known. -/

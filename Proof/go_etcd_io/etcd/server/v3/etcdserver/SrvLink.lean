@@ -15,9 +15,10 @@ Untrusted and server-internal: none of these names is in an axiom's text (the fo
 stated over any `Lk`). Here: the definitions, the late slot's countable names (13.10.5's obligation 3), and the
 link's moves at the protocol's steps: any change of the consistent index alone (`lkMoveK_srvLink`, what
 `wp_ci_get` takes: 13.10.7's open item), the post-lock hook (`lkStep_srvLink_hook`), a skipped entry
-(`lkStep_srvLink_skip`), the deferred index advance (`lkStep_srvLink_advance`), and the entry's close after its
+(`lkStep_srvLink_skip`, or re-linked to the prefix ending at it, `lkStep_srvLink_skipId`: Q3's option (a)),
+the deferred index advance (`lkStep_srvLink_advance`), and the entry's close after its
 bump (`lkStep_srvLink_doneBumped`) or, for an entry whose KV step is the identity, with the prefix extended
-(`lkStep_srvLink_doneId`: 13.5's Q3). Lean-first.
+(`lkStep_srvLink_relink`: 13.5's Q3). Lean-first.
 -/
 module
 
@@ -89,7 +90,7 @@ instance idNames_countable : Pos.Countable IdNames :=
 
 instance kvNames_countable : Pos.Countable KVNames :=
   countableOfLeftInverse
-    (fun x => (x.st, x.c0, x.ch0, x.log0, x.cok, x.hi, x.ids, x.hist, x.cmp, x.rlog, x.cret, x.lm, x.gps))
+    (fun x => (x.st, x.c0, x.ch0, x.log0, x.cok, x.hi, x.ids, x.hist, x.rlog, x.cret, x.lm, x.gps, x.wlg))
     (fun t => ⟨t.1, t.2.1, t.2.2.1, t.2.2.2.1, t.2.2.2.2.1, t.2.2.2.2.2.1, t.2.2.2.2.2.2.1,
       t.2.2.2.2.2.2.2.1, t.2.2.2.2.2.2.2.2.1, t.2.2.2.2.2.2.2.2.2.1, t.2.2.2.2.2.2.2.2.2.2.1,
       t.2.2.2.2.2.2.2.2.2.2.2.1, t.2.2.2.2.2.2.2.2.2.2.2.2⟩)
@@ -107,10 +108,13 @@ structure SrvLate where
   γk : KVNames
   pre : List EntryModel
   ai0 : w64
+  /-- (d6 §13.12.5) the monotone counter of the protocol's applied index `s.p`: `ixLinkAt` holds its authority,
+  the entry's target witness `srvNxT` a lower bound -/
+  γp : GName
 
 instance srvLate_countable : Pos.Countable SrvLate :=
-  countableOfLeftInverse (fun x => (x.γs, x.γk, x.pre, x.ai0))
-    (fun t => ⟨t.1, t.2.1, t.2.2.1, t.2.2.2⟩) (fun x => by cases x; rfl)
+  countableOfLeftInverse (fun x => (x.γs, x.γk, x.pre, x.ai0, x.γp))
+    (fun t => ⟨t.1, t.2.1, t.2.2.1, t.2.2.2.1, t.2.2.2.2⟩) (fun x => by cases x; rfl)
 
 end count
 
@@ -139,11 +143,13 @@ def ixLinkOk (s : ApplyState) (e : Int) : Prop :=
 
 /-- (B2, d6 §13.5's `ixLink` at the published names) **The store's mirror linked to the protocol's state**:
 an eighth of the mirror `nm.γs.st` at the KV model of a committed prefix `A` (with some pending changes),
-whose end is linked to `s` (`ixLinkOk`). -/
+whose end is linked to `s` (`ixLinkOk`). (d6 §13.12.5) With the authority of the counter of `s.p` (`nm.γp`): `p` only
+moves forward, so a lower bound of it (`srvNxT`'s) is persistent. -/
 def ixLinkAt (γ : SrvRaft) (nm : SrvLate) (s : ApplyState) : IProp GF :=
   iprop(∃ (pd : Option (List mvcc.Change)) (A : List EntryModel),
     ghostVar nm.γs.st (1 : Qp).half.half.half (kvModel nm.γk A, pd) ∗
     srvRLogLb (⟨γ, nm.pre, nm.ai0⟩ : ServerRaftNames) A ∗
+    monoNatAuthOwn nm.γp 1 (uint.nat s.p) ∗
     ⌜ixLinkOk s (uint.Z nm.ai0 + A.length)⌝)
 
 instance ixLinkAt_timeless (γ : SrvRaft) (nm : SrvLate) (s : ApplyState) :
@@ -163,40 +169,58 @@ theorem srvLink_IL (γ : SrvRaft) (γw : GName) (s : ApplyState) :
 
 /-! ### The link's moves -/
 
-/-- The live part moves along any step that keeps the link's pure part. -/
-theorem srvLink_IL_mono (γ : SrvRaft) (γw : GName) (s s' : ApplyState)
+/-- The live part moves along any step that keeps the applied index and the link's pure part. -/
+theorem srvLink_IL_mono (γ : SrvRaft) (γw : GName) (s s' : ApplyState) (hp : s'.p = s.p)
     (h : ∀ e : Int, ixLinkOk s e → ixLinkOk s' e) :
     (srvLink (GF := GF) γ γw).IL s ⊢ (srvLink γ γw).IL s' := by
   rw [srvLink_IL, srvLink_IL]
   unfold ixLinkAt
-  iintro ⟨%nm, #Hp, %pd, %A, Hm, #Hlb, %Hok⟩
+  iintro ⟨%nm, #Hp, %pd, %A, Hm, #Hlb, Hc, %Hok⟩
   iexists nm
   iframe Hp
   iexists pd, A
-  iframe Hm Hlb
+  rw [hp]
+  iframe Hm Hlb Hc
   ipureintro
   exact h _ Hok
 
-/-- A step that keeps the link's pure part keeps the link. -/
-theorem lkStep_srvLink (γ0 : ApplyNames) (γ : SrvRaft) (γw : GName) (R : IProp GF) (s s' : ApplyState)
+/-- (d6 §13.12.5) The live part moves along any step that does not decrease the applied index and keeps the link's
+pure part: the counter of `s.p` moves with it. -/
+theorem srvLink_IL_step (γ : SrvRaft) (γw : GName) (s s' : ApplyState) (hp : uint.nat s.p ≤ uint.nat s'.p)
     (h : ∀ e : Int, ixLinkOk s e → ixLinkOk s' e) :
+    (srvLink (GF := GF) γ γw).IL s ⊢ |==> (srvLink γ γw).IL s' := by
+  rw [srvLink_IL, srvLink_IL]
+  unfold ixLinkAt
+  iintro ⟨%nm, #Hp, %pd, %A, Hm, #Hlb, Hc, %Hok⟩
+  imod mono_nat_own_update (uint.nat s'.p) hp $$ Hc with ⟨Hc, -⟩
+  imodintro
+  iexists nm
+  iframe Hp
+  iexists pd, A
+  iframe Hm Hlb Hc
+  ipureintro
+  exact h _ Hok
+
+/-- A step that does not decrease the applied index and keeps the link's pure part keeps the link. -/
+theorem lkStep_srvLink (γ0 : ApplyNames) (γ : SrvRaft) (γw : GName) (R : IProp GF) (s s' : ApplyState)
+    (hp : uint.nat s.p ≤ uint.nat s'.p) (h : ∀ e : Int, ixLinkOk s e → ixLinkOk s' e) :
     lkStep γ0 (srvLink (GF := GF) γ γw) R s s' :=
   lkStep_of_IL γ0 _ R s s' (by
     iintro ⟨-, HI⟩
-    iapply srvLink_IL_mono γ γw s s' h
+    iapply srvLink_IL_step γ γw s s' hp h
     iexact HI)
 
 /-- (d6 §13.10.7's open item) **The server's link moves with the consistent index alone**: its live part does
 not read `k`. What `wp_ci_get` and the slow path's store (`ci_load_store_au`) take at runtime. -/
 theorem lkMoveK_srvLink (γ0 : ApplyNames) (γ : SrvRaft) (γw : GName) :
     lkMoveK γ0 (srvLink (GF := GF) γ γw) iprop(True) :=
-  lkMoveK_of_IL γ0 _ (fun s _ => srvLink_IL_mono γ γw s _ (fun _ h => h))
+  lkMoveK_of_IL γ0 _ (fun s _ => srvLink_IL_mono γ γw s _ rfl (fun _ h => h))
 
 /-- **The post-lock hook keeps the link** (`hook_set_au`: `k := i`, the writes pending): with nothing in
 flight the prefix's end is in `[eff, p]`, and the hook moves neither. -/
 theorem lkStep_srvLink_hook (γ0 : ApplyNames) (γ : SrvRaft) (γw : GName) (s : ApplyState) (i : w64) :
     lkStep γ0 (srvLink (GF := GF) γ γw) iprop(True) s { s with k := i, pending := true } :=
-  lkStep_srvLink γ0 γ γw _ s _ (fun e h => by
+  lkStep_srvLink γ0 γ γw _ s _ (Nat.le_refl _) (fun e h => by
     unfold ixLinkOk at h ⊢
     rcases h with h | ⟨_, h⟩
     · exact Or.inl h
@@ -206,7 +230,7 @@ theorem lkStep_srvLink_hook (γ0 : ApplyNames) (γ : SrvRaft) (γw : GName) (s :
 theorem lkStep_srvLink_skip (γ0 : ApplyNames) (γ : SrvRaft) (γw : GName) (s : ApplyState) (i : w64)
     (hp : s.pending = false) (hlt : uint.Z s.p < uint.Z i) :
     lkStep γ0 (srvLink (GF := GF) γ γw) iprop(True) s { s with p := i } :=
-  lkStep_srvLink γ0 γ γw _ s _ (fun e h => by
+  lkStep_srvLink γ0 γ γw _ s _ (by dsimp only; word) (fun e h => by
     unfold ixLinkOk at h ⊢
     rcases h with h | ⟨h, _⟩
     · left; dsimp only; omega
@@ -215,18 +239,18 @@ theorem lkStep_srvLink_skip (γ0 : ApplyNames) (γ : SrvRaft) (γw : GName) (s :
 /-- **The deferred advance keeps the link** (`ci_advance_au`: `k := i` alone). -/
 theorem lkStep_srvLink_advance (γ0 : ApplyNames) (γ : SrvRaft) (γw : GName) (s : ApplyState) (i : w64) :
     lkStep γ0 (srvLink (GF := GF) γ γw) iprop(True) s { s with k := i } :=
-  lkStep_srvLink γ0 γ γw _ s _ (fun _ h => h)
+  lkStep_srvLink γ0 γ γw _ s _ (Nat.le_refl _) (fun _ h => h)
 
 /-- **The entry's close after its bump keeps the link** (`writes_doneR`: `eff = p = k`, the writes no longer
 pending, where the hook set `k = p + 1`): the bump moved the prefix's end to `p + 1`, the second disjunct, so
 it is at `k`; and with no bump (the first disjunct) the prefix's end is in `[eff, p]`, which the close cannot
-keep: that case is `lkStep_srvLink_doneId`'s. Here the caller knows the bump happened: the link is in its
+keep: that case is `lkStep_srvLink_relink`'s. Here the caller knows the bump happened: the link is in its
 pending disjunct (`hb`). -/
 theorem lkStep_srvLink_doneBumped (γ0 : ApplyNames) (γ : SrvRaft) (γw : GName) (s : ApplyState)
     (hk : uint.Z s.k = uint.Z s.p + 1)
     (hb : ∀ e : Int, ixLinkOk s e → e = uint.Z s.p + 1) :
     lkStep γ0 (srvLink (GF := GF) γ γw) iprop(True) s { k := s.k, p := s.k, eff := s.k, pending := false } :=
-  lkStep_srvLink γ0 γ γw _ s _ (fun e h => by
+  lkStep_srvLink γ0 γ γw _ s _ (by dsimp only; word) (fun e h => by
     have := hb e h
     unfold ixLinkOk
     left; dsimp only; omega)
@@ -236,7 +260,7 @@ close of an entry whose KV step is the identity, where no bump moved the prefix)
 committed prefix `A` linked at `s` gives a committed prefix `A'` of the same KV model linked at `s'`. The
 mirror's eighth is kept as it is. -/
 theorem lkStep_srvLink_relink (γ0 : ApplyNames) (γ : SrvRaft) (γw : GName) (R : IProp GF)
-    (s s' : ApplyState)
+    (s s' : ApplyState) (hp : uint.nat s.p ≤ uint.nat s'.p)
     (h : ∀ (nm : SrvLate) (A : List EntryModel),
       R ∗ latePub γw nm ∗ srvRLogLb (⟨γ, nm.pre, nm.ai0⟩ : ServerRaftNames) A ∗
         ⌜ixLinkOk s (uint.Z nm.ai0 + A.length)⌝ ⊢
@@ -246,16 +270,44 @@ theorem lkStep_srvLink_relink (γ0 : ApplyNames) (γ : SrvRaft) (γw : GName) (R
   lkStep_of_IL γ0 _ R s s' (by
     rw [srvLink_IL, srvLink_IL]
     unfold ixLinkAt
-    iintro ⟨HR, %nm, #Hp, %pd, %A, Hm, #Hlb, %Hok⟩
+    iintro ⟨HR, %nm, #Hp, %pd, %A, Hm, #Hlb, Hc, %Hok⟩
     icases h nm A $$ [$HR $Hp $Hlb] with ⟨%A', #Hlb', %Heq, %Hok'⟩
     · ipureintro; exact Hok
+    imod mono_nat_own_update (uint.nat s'.p) hp $$ Hc with ⟨Hc, -⟩
+    imodintro
     iexists nm
     iframe Hp
     iexists pd, A'
     rw [Heq]
-    iframe Hm Hlb'
+    iframe Hm Hlb' Hc
     ipureintro
     exact Hok')
+
+/-- (d6 §13.5's Q3, option (a), approved 2026-12-06) **A skipped entry re-links the mirror to the committed prefix
+ending at the entry** (`skip_doneR` at `R`: `p := i`, nothing in flight, `p < i`): `R` (the skipped entry's
+"KV step is the identity" fact) turns every committed prefix `A` linked at `s` into one `A'` of the same KV model
+ending at `i`. So the prefix's end stays at `p` whenever nothing is in flight, and a later non-bumped close needs
+the identity of its own entry alone (where `lkStep_srvLink_skip` leaves the end behind `p`). -/
+theorem lkStep_srvLink_skipId (γ0 : ApplyNames) (γ : SrvRaft) (γw : GName) (R : IProp GF) (s : ApplyState)
+    (i : w64) (hp : s.pending = false) (hlt : uint.Z s.p < uint.Z i)
+    (h : ∀ (nm : SrvLate) (A : List EntryModel),
+      R ∗ latePub γw nm ∗ srvRLogLb (⟨γ, nm.pre, nm.ai0⟩ : ServerRaftNames) A ∗
+        ⌜ixLinkOk s (uint.Z nm.ai0 + A.length)⌝ ⊢
+      ∃ A' : List EntryModel, srvRLogLb (⟨γ, nm.pre, nm.ai0⟩ : ServerRaftNames) A' ∗
+        ⌜kvModel nm.γk A' = kvModel nm.γk A ∧ uint.Z nm.ai0 + A'.length = uint.Z i⌝) :
+    lkStep γ0 (srvLink (GF := GF) γ γw) R s { s with p := i } :=
+  lkStep_srvLink_relink γ0 γ γw R s _ (by dsimp only; word) (fun nm A => by
+    iintro ⟨HR, #Hp, #Hlb, %Hok⟩
+    icases h nm A $$ [$HR $Hp $Hlb] with ⟨%A', #Hlb', %Heq, %Hend⟩
+    · ipureintro; exact Hok
+    iexists A'
+    iframe Hlb'
+    ipureintro
+    refine ⟨Heq, ?_⟩
+    unfold ixLinkOk at Hok ⊢
+    rcases Hok with Hok | ⟨Hpd, _⟩
+    · left; dsimp only; omega
+    · rw [hp] at Hpd; exact absurd Hpd (by decide))
 
 /-! ### Publication and reading the published link -/
 
@@ -327,6 +379,22 @@ theorem srvLink_open (γ0 : ApplyNames) (γ : SrvRaft) (γw : GName) (nm : SrvLa
     iframe He
     iexists nm
     iframe Hp Hix'
+
+/-- (d6 §13.12.5, option A) **The server's entry target witness** (`AEnv.NxT`'s instance): a committed prefix `At`
+with the KV model `l` whose predecessor is applied (the protocol's `p` is at least `ai0 + |At| - 1`, the counter's
+lower bound): so `At` is the applied prefix and one entry more, the one the commit belongs to. -/
+def srvNxT (γ : SrvRaft) (γw : GName) (l : mvcc.Log) : IProp GF :=
+  iprop(∃ (nm : SrvLate) (At : List EntryModel), latePub γw nm ∗
+    srvRLogLb (⟨γ, nm.pre, nm.ai0⟩ : ServerRaftNames) At ∗
+    monoNatLbOwn nm.γp (uint.nat nm.ai0 + At.length - 1) ∗ ⌜kvModel nm.γk At = l⌝)
+
+instance srvNxT_persistent (γ : SrvRaft) (γw : GName) (l : mvcc.Log) :
+    Persistent (srvNxT (GF := GF) γ γw l) := by
+  unfold srvNxT; infer_instance
+
+instance srvNxT_timeless (γ : SrvRaft) (γw : GName) (l : mvcc.Log) :
+    Timeless (srvNxT (GF := GF) γ γw l) := by
+  unfold srvNxT; infer_instance
 
 end defs
 

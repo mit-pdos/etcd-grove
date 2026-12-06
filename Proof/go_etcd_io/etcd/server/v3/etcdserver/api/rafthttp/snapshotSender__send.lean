@@ -150,7 +150,7 @@ theorem rafthttp.snapshotSender.send.wp_proof
   intro Rh pid s m ml rc
   wp_start as ⟨#Hs, #Hmsg, Hb⟩
   iunfold snapBundleTo at Hb
-  icases Hb with ⟨%st, %sn, %D, #Hml, #Hsw, #HP, HO, %Hst, Hrs, #Himg⟩
+  icases Hb with ⟨%st, %sn, %D, %Tb, #Hml, #Hsw, #HP, HO, %Hst, #HTb, Hrs, #Himg⟩
   obtain ⟨Hsnap, Hsn, Hrsp, Hto⟩ := Hst
   ihave #Hs' := Hs
   iunfold snapSenderOk at Hs'
@@ -179,7 +179,7 @@ theorem rafthttp.snapshotSender.send.wp_proof
   (try wp_auto)
   wp_apply hPick pk (peerURL Rh pid) $$ [$Hpick] as %u %Hu
   (try wp_auto)
-  wp_apply hCreate lg u go!"/raft/snapshot" _ (.stream (snapPre bs) (snapPhi bs (fun t => backend.boltImage t D)))
+  wp_apply hCreate lg u go!"/raft/snapshot" _ (.stream (snapPre bs) (snapPhi bs (fun t => backend.boltImage t D ∧ backend.boltImageLe t Tb)))
       _ urls uvs lid cid Hlgnn Hu.1 rfl Hturls.fit $$ [Hbody $Huvs] as %req ⟨%hdrs, Hreq, Hstr, %Hfrom, %Hcl⟩
   · unfold http.bodyHas; iexact Hbody
   (try wp_auto)
@@ -202,15 +202,15 @@ theorem rafthttp.snapshotSender.send.wp_proof
   imod http.reqTicket_alloc with ⟨%γk, Htk⟩
   imod pipe_deposit Rh.γn.N γk st ⊤ $$ HO with #Hdep
   ihave #Hsr : snapSReq Rh ⟨go!"POST", u.Host', go!"/raft/snapshot", hdrs, []⟩ γk (snapPre bs)
-      (snapPhi bs (fun t => backend.boltImage t D)) $$ []
+      (snapPhi bs (fun t => backend.boltImage t D ∧ backend.boltImageLe t Tb)) $$ []
   · iunfold snapSReq
-    iexists st, bs, sn, D
+    iexists st, bs, sn, D, Tb
     iframe #
     ipureintro
     refine ⟨Hwire, Hwe, Hbl, by rw [Hto]; exact Hu.2.symm, Hsnap, Hsn, Hrsp, fun x hx => hx,
       fun x hx => hx⟩
   ihave #Hso : http.reqSendOk (raftHttpNet Rh) ⟨go!"POST", u.Host', go!"/raft/snapshot", hdrs, []⟩ γk
-      (.stream (snapPre bs) (snapPhi bs (fun t => backend.boltImage t D))) $$ []
+      (.stream (snapPre bs) (snapPhi bs (fun t => backend.boltImage t D ∧ backend.boltImageLe t Tb))) $$ []
   · simp only [http.reqSendOk, raftHttpNet, raftProto, snapStreamed]
     isplitr
     · ipureintro
@@ -222,7 +222,7 @@ theorem rafthttp.snapshotSender.send.wp_proof
     ipureintro
     exact ⟨⟨lid, Hfrom.1, Hmem.1, by rw [Hu.2]; exact Hmem.2, peerURLsHdrOk_of Rh lid uvs hdrs Hturls (Hfrom.2.1 Hturls.1 (fun u hu => (Hturls.2 u hu).1))⟩,
       Hfrom.2.2⟩
-  wp_apply hPost Rh s pid req _ γk (snapPre bs) (snapPhi bs (fun t => backend.boltImage t D)) rfl
+  wp_apply hPost Rh s pid req _ γk (snapPre bs) (snapPhi bs (fun t => backend.boltImage t D ∧ backend.boltImageLe t Tb)) rfl
       Hu.2 $$ [$Hreq $Hstr $Htk] as %err #Herr
   · iframe #
   (try wp_auto)

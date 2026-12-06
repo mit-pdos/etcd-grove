@@ -41,15 +41,18 @@ reached the reply's revision (`kvRevLb`, persistent: what a later `Compact` take
 `refusalOut_keyNotFound`; etcd's apply refusing a flagged put, `IgnoreValue`/`IgnoreLease`, of a missing
 key) the update fired at a state where the put is refused (`putRefusedAt`): a linearization of the
 refusal, the store unchanged (`kvOpStep` leaves it). The request fits a gRPC message (`opSizeOk`; 2026-10-30, `grpcInvokerOk`).
-The update's commit is told the revision's room (`kvRoom σ`; 2026-11-05, H-rr1). -/
+The update's commit is told the revision's room (`kvRoom σ`; 2026-11-05, H-rr1).
+(FIT (A) step 2, #81, S-3) `isKvW kv γ wl dup`: the `*kv` of a cluster whose members registered at the workload
+`wl`, and the put within it (`KVOp.inWO wl`); at `wl = none`, `isKv` and no restriction (`isKv_W`, `KVOp.inWO_none`). -/
 abbrev kv.Put.spec : Prop :=
-  ∀ (kv : Loc) (γ : KVNames) (dup : Bool) (ctx : GoInterfaceOk)
+  ∀ (kv : Loc) (γ : KVNames) (wl : Option KVWl) (dup : Bool) (ctx : GoInterfaceOk)
     (ctx_desc : context.ContextDesc (IProp GF)) (key val : GoString) (opts_sl : GoSlice)
     (opts : List (OpFull → OpFull)) (Q : KVState → IProp GF),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ (isKv kv γ dup ∗
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ (isKvW kv γ wl dup ∗
       ctxOk ctx ctx_desc ∗ ctxErrClient ctx ctx_desc ∗ optsAt opts_sl opts ∗
       ⌜¬ (opPutModel key val opts).putPanics ∧ (opPutModel key val opts).t = W64 2 ∧
-        (putWireOf (opPutModel key val opts)).leaseID = W64 0⌝ ∗
+        (putWireOf (opPutModel key val opts)).leaseID = W64 0 ∧
+        KVOp.inWO wl (.put (putWireOf (opPutModel key val opts)))⌝ ∗
       □?dup (AU <{ ∃∃ (σ : KVState), etcdKV γ σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
         <{ etcdKV γ (kvOpStep (.put (putWireOf (opPutModel key val opts))) σ) ∗ ⌜kvRoom σ⌝, COMM Q σ }>) ∗
       ⌜opSizeOk (opPutModel key val opts)⌝) }}

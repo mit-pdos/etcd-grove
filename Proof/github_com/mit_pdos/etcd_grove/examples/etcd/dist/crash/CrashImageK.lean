@@ -72,22 +72,7 @@ theorem v3ConfStateIs_putRT [GooseExts] {D : Data} {v : GoString} {cs : ConfStat
 
 end c1
 
-/-! ## c2: the restart's drop record keeps the files' facts -/
-
-section c2
-variable [GooseExts]
-
-/-- **c2**: the files' facts at `Hs` give them at `walRestartHist Hs`, for the durable state `RecordSnapshotDrop`
-leaves (its history read back as `walRestartHist Hs`, metadata and flag unchanged, entries sized). -/
-theorem walFilesFactsC_restartHist {id cid : w64} {σ : StorContents} {Hs : WalHist} {d d' : WalDur}
-    (h : walFilesFactsC id cid σ Hs d) (hH : walSrvHist d'.H = walRestartHist Hs)
-    (hm : d'.metadata = d.metadata) (hs : d'.sized = true) (he : walEntsSized d'.H) :
-    walFilesFactsC id cid σ (walRestartHist Hs) d' := by
-  obtain ⟨-, h2, h3, h4, h5, h6, -, -⟩ := h
-  exact ⟨hH, by rw [walRead_restartHist]; exact h2, (walCommitLe_restartHist Hs).2 h3,
-    walCommitMono_restartHist h4, walIdxLe_restartHist.2 h5, hm.trans h6, hs, he⟩
-
-end c2
+/-! ## c2: moved to etcdserver's `InvCrashImage.lean` (`walFilesFactsC_restartHist`, B4R-W11, 2026-12-06) -/
 
 /-! ## c3: the slot's name is disjoint from the masks the lent AUs run at -/
 
@@ -354,7 +339,7 @@ theorem bkOpenRow_crash {tt : Bool} (L L' : GooseLocalGS GF) (V' : Hist) (Q : Os
     iframe Hrest Hsh
     iexists _, h; iexact Hn
   · isimp only [dbFileDurC, backend.onFs_some hfs'] at Hfd
-    icases fileHoldsMDurC_crash Q (etcd_dist.atCtx L) (etcd_dist.atCtx L') Dx tt V' i0 (hDx _ hdb)
+    icases bbolt.fileHoldsMDurC_crash Q (etcd_dist.atCtx L) (etcd_dist.atCtx L') Dx tt V' i0 (hDx _ hdb)
         ⟨J, go!"db", hdb⟩ Dn $$ Hrest Hfd with ⟨Hf', Hrest⟩
     imodintro
     isplitr; · ipureintro; exact hdb
@@ -398,7 +383,7 @@ theorem bkRenRow_crash {tt : Bool} (L L' : GooseLocalGS GF) (V' : Hist) (Q : OsS
   imod nameCrash_crash Q (etcd_dist.atCtx L) (etcd_dist.atCtx L') Dx tt V' R J go!"db" (DFrac.own r) h
       (durOldNew i0 is) ⊤ (by simp) $$ Hsh Hrest Hn Hnc with ⟨%hdb, Hrest, Hn⟩
   rcases hdb with hdb | hdb
-  · icases fileHoldsMDurC_crash Q (etcd_dist.atCtx L) (etcd_dist.atCtx L') Dx tt V' i0 (hDx _ hdb)
+  · icases bbolt.fileHoldsMDurC_crash Q (etcd_dist.atCtx L) (etcd_dist.atCtx L') Dx tt V' i0 (hDx _ hdb)
         ⟨J, go!"db", hdb⟩ Dn $$ Hrest Hf0 with ⟨Hf', Hrest⟩
     imodintro
     iexists i0, Dn, (if Ds = Dn then Dl else Dn), Ds
@@ -410,7 +395,7 @@ theorem bkRenRow_crash {tt : Bool} (L L' : GooseLocalGS GF) (V' : Hist) (Q : OsS
       · exact Or.inl (by simp [hs])
     iframe Hf' HK Hrest Hsh
     iexists _, h; iframe Hn
-  · icases fileHoldsMDurC_crash Q (etcd_dist.atCtx L) (etcd_dist.atCtx L') Dx tt V' is (hDx _ hdb)
+  · icases bbolt.fileHoldsMDurC_crash Q (etcd_dist.atCtx L) (etcd_dist.atCtx L') Dx tt V' is (hDx _ hdb)
         ⟨J, go!"db", hdb⟩ Ds $$ Hrest Hfs with ⟨Hf', Hrest⟩
     imodintro
     iexists is, Ds, (if Ds = Dn then Dl else Dn), Ds

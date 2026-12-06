@@ -67,13 +67,14 @@ theorem wp_cliPutR (wp_Put : kv.Put.spec (GF := GF) (hG := hG)) [π : NetProtoGS
   rw [go_etcd_io.etcd.client.v3.Client.TypeAssumptions.ptr_Put_unfold.method_unfold]
   wp_pures
   wp_auto
-  wp_apply (wp_Put api Γ.kv false ci cd key val slice.nil [] Q)
+  ihave #HkvW := client.isKv_W api Γ.kv none false $$ Hkv
+  wp_apply (wp_Put api Γ.kv none false ci cd key val slice.nil [] Q)
     $$ [Hlt Hau] as %resp %err ⟨Hlt, Hout⟩
   · (try iframe Hlt)
     iframe #
     isplitl []
     · ipureintro
-      refine ⟨?_, rfl, rfl⟩
+      refine ⟨?_, rfl, rfl, KVOp.inWO_none _⟩
       unfold opPutModel OpFull.putPanics opFold OpFull.putInit OpFull.newOp OpModel.zero
       simp
     isplitl [Hau]
@@ -157,12 +158,12 @@ theorem wp_cliGetR (wp_Get : kv.Get.spec (GF := GF) (hG := hG)) [π : NetProtoGS
     ipureintro; exact Herr
 
 set_option maxHeartbeats 800000 in
-/-- **`cli.Compact(ctx, rev)` across machines**, the cluster in compaction mode, the caller knowing the KV has
+/-- **`cli.Compact(ctx, rev)` across machines**, the caller knowing the KV has
 reached `rev` plus the retention; its outcome is not read. -/
 theorem wp_cliCompact (wp_Compact : kv.Compact.spec (GF := GF) (hG := hG)) [π : NetProtoGS]
     (cl api : Loc) (eps : List GoString) (V : WEnv GF) (Γ : DistView)
     (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (rev : w64)
-    (hrev : 1 ≤ sint.Z rev) (hcmp : Γ.kv.cmp = true) (hauth : Γ.auth = false) :
+    (hrev : 1 ≤ sint.Z rev) (hauth : Γ.auth = false) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗
         kvClientAt cl api eps V Γ ∗ ctxOk ci cd ∗ ctxErrClient ci cd ∗
         kvRevLbZ Γ.kv (sint.Z rev + Γ.kv.cret) }}
@@ -177,7 +178,7 @@ theorem wp_cliCompact (wp_Compact : kv.Compact.spec (GF := GF) (hG := hG)) [π :
   rw [go_etcd_io.etcd.client.v3.Client.TypeAssumptions.ptr_Compact_unfold.method_unfold]
   wp_pures
   wp_auto
-  wp_apply (wp_Compact api Γ.kv false ci cd rev hrev hcmp) $$ [Hlt] as %resp %err ⟨Hlt, -⟩
+  wp_apply (wp_Compact api Γ.kv false ci cd rev hrev) $$ [Hlt] as %resp %err ⟨Hlt, -⟩
   · (try iframe Hlt)
     iframe #
   iapply HΦ

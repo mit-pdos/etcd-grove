@@ -3803,7 +3803,9 @@ specs; until 2026-11-19 the trust-boundary axioms `<X>_init`),
              '· iapply isPkgInit_access $$ Hd22',
              'icases Hri with ⟨-, ⟨%eRCP, #RCPa, #RCPs, -⟩, -, -, -, -, -, -, ⟨%eNSL, #HNSL, -, -, #SNSL⟩, -, -, ' +
              ', '.join(f'#V{i}' for i in range(len(_V_ERRS) + 3)) + ', ' +
-             ', '.join(f'#RW{i}' for i in range(len(_V_WERRS))) + ', -⟩',
+             ', '.join(f'#RW{i}' for i in range(len(_V_WERRS))) + ', -, -, -, -, ' +
+             # (#84 (ii) S8) the descriptions of the checks' and interceptors' errors (`errVarDescs`)
+             ', '.join(f'#CDS{i}' for i in range(11)) + ', -⟩',
              'ihave Hpi : (go_etcd_io.etcd.cache.v3.etcdserverpbInit : IProp GF) $$ []',
              '· iapply isPkgInit_access $$ Hd2',
              'icases Hpi with ⟨#HSO, #HST, -, #HDescs⟩',
@@ -3878,7 +3880,7 @@ specs; until 2026-11-19 the trust-boundary axioms `<X>_init`),
              'imod (EtcdGrove.v3rpc.intervalPool_alloc ⊤) $$ [HIS] with #HIP',
              '· iframe HIG; iexact HIS'] +
             FIN_PRE[:6] +
-            ['imodintro', 'unfold v3rpcInit EtcdGrove.v3rpc.watchPkgVars grpcErrMap checkErrVars sortNameMaps ctxCanceledPtr ctxErrDescs interceptorVars errVarSet EtcdGrove.v3rpc.metricsVars',
+            ['imodintro', 'unfold v3rpcInit EtcdGrove.v3rpc.watchPkgVars grpcErrMap checkErrVars sortNameMaps ctxCanceledPtr ctxErrDescs interceptorVars errVarSet EtcdGrove.v3rpc.metricsVars errVarDescs errVarDesc',
              'iframe #']),
 )
 promvec(SPECIAL['go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc'], 'clientRequests', 'Counter',
@@ -4043,10 +4045,17 @@ for _i, (_g, _vg) in enumerate(zip(_EMKEYS, _EMVALS)):
         _hkk = _hkv = 'fun _ => rfl'
     else:
         _hkk = _hkv = f'fun h => absurd h (by {_UNFK})'
+    # (#84 (ii) step 2a) a value with a refusal's description only at the three auth keys
+    _AK = ['go_etcd_io.etcd.server.v3.auth.ErrUserEmpty', 'go_etcd_io.etcd.server.v3.auth.ErrInvalidAuthToken',
+           'go_etcd_io.etcd.server.v3.auth.ErrAuthOldRevision']
+    if _g in _AK:
+        _hr = ('(Or.inr (by unfold go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.authRefusalKeys; '
+               'simp only [List.mem_cons, List.not_mem_nil, or_false, true_or, or_true]))')
+    else:
+        _hr = '(Or.inl (by unfold go_etcd_io.etcd.cache.v3.refusalDescs; decide))'
     _st += [f'wp_apply (EtcdGrove.v3rpc.wp_errMapInsert mpE _ k{_ifr} k{_icp} k{_ian} {_i} {_xg} k{_i} v{_j}',
             f'    go!"{_kmsg[_i]}" go!"{_mv}" rfl KO{_i} ⟨by {_UNFF}, by {_UNFC}⟩ {_hmv}',
-            f'    ⟨by {_UNFD}, by {_UNFT}⟩ ⟨by {_UNFD}, by {_UNFT}⟩ ({_hkk}) ({_hkv})',
-            f'    (by {_UNFA}) ({_hmvA}))',
+            f'    ⟨by {_UNFD}, by {_UNFT}⟩ ⟨by {_UNFD}, by {_UNFT}⟩ ({_hkk}) ({_hkv}) (by {_UNFA}) ({_hmvA}) {_hr})',
             f'    $$ [$HmE $KP{_i} $KD{_i} $VS{_j} $VD{_j}] as HmE',
             'try wp_auto']
 _st += ['-- the map built: the fact\'s pieces',

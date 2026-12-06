@@ -60,6 +60,11 @@ abbrev v3rpc.errMapInv (mref : Loc) (M : GMap GoInterface GoInterface) (kf kc ka
         ⌜mk ≠ go_etcd_io.etcd.cache.v3.futureRevDesc ∧ mk ≠ go_etcd_io.etcd.cache.v3.compactedDesc⌝ ∗
         ⌜mk ≠ go_etcd_io.etcd.cache.v3.dupKeyDesc ∧ mk ≠ go_etcd_io.etcd.cache.v3.tooManyOpsDesc⌝ ∗
         (⌜mk = go_etcd_io.etcd.cache.v3.keyNotFoundDesc⌝ → globalAddr go_etcd_io.etcd.server.v3.etcdserver.errors.ErrKeyNotFound ↦□ k))) ∗
+    (□ ∀ (k v : GoInterface), ⌜M !! k = some v⌝ →
+      ∃ mv : GoString, go_etcd_io.etcd.cache.v3.descIs v mv ∗
+        (⌜mv ∉ go_etcd_io.etcd.cache.v3.refusalDescs⌝ ∨
+          ∃ X : GoString, ⌜X ∈ go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.authRefusalKeys⌝ ∗
+            globalAddr X ↦□ k)) ∗
     go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.grpcErrMapAuthOk M kf kc ka ∗
     (□ ∀ (g : GoString) (k : GoInterface), ⌜g ∈ G⌝ → globalAddr g ↦□ k -∗ ⌜(M !! k).isSome⌝))
 
@@ -94,6 +99,8 @@ theorem v3rpc.wp_errMap_make (kf kc ka : GoInterface) :
   isplitr
   · iintro !> %k %v %h; simp at h
   isplitr
+  · iintro !> %k %v %h; simp at h
+  isplitr
   · unfold go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.grpcErrMapAuthOk
     iintro !> %k %v %h; simp at h
   · iintro !> %g %k %h; simp at h
@@ -119,7 +126,9 @@ theorem v3rpc.wp_errMapInsert [bc_sem : _root_.Perennial.golang_org.x.crypto.bcr
     (hkk : mk = go_etcd_io.etcd.cache.v3.keyNotFoundDesc → X = go_etcd_io.etcd.server.v3.etcdserver.errors.ErrKeyNotFound)
     (hkv : mv = go_etcd_io.etcd.cache.v3.keyNotFoundDesc → X = go_etcd_io.etcd.server.v3.etcdserver.errors.ErrKeyNotFound)
     (hmkA : mk ≠ go_etcd_io.etcd.cache.v3.authNotEnabledDesc)
-    (hmvA : mv = go_etcd_io.etcd.cache.v3.authNotEnabledDesc → k = ka) :
+    (hmvA : mv = go_etcd_io.etcd.cache.v3.authNotEnabledDesc → k = ka)
+    (hr : mv ∉ go_etcd_io.etcd.cache.v3.refusalDescs ∨
+      X ∈ go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.authRefusalKeys) :
     {{ v3rpc.errMapInv (GF := GF) mref M kf kc ka
         (go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.grpcErrKeyGlobals.take n) ∗ globalAddr X ↦□ k ∗ go_etcd_io.etcd.cache.v3.descIs k mk ∗
         go_etcd_io.etcd.cache.v3.statusErrOk (GoInterface.ok e) ∗
@@ -128,7 +137,7 @@ theorem v3rpc.wp_errMapInsert [bc_sem : _root_.Perennial.golang_org.x.crypto.bcr
     {{ RET #(); v3rpc.errMapInv mref (<[k := GoInterface.ok e]> M) kf kc ka
         (go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.grpcErrKeyGlobals.take (n + 1)) }} := by
   haveI := v3rpc.safeMapKey_errKeys (GF := GF) k hk
-  wp_start_folded as ⟨⟨Hm, %HN, #HS, #HO, #HA, #HK⟩, #HX, #Hdk, #Hs, #Hdv⟩
+  wp_start_folded as ⟨⟨Hm, %HN, #HS, #HO, #HR, #HA, #HK⟩, #HX, #Hdk, #Hs, #Hdv⟩
   wp_apply (wp_mapInsert (GF := GF) (K := GoInterface) (V := GoInterface) go.error) $$ Hm as Hm
   iapply HΦ
   unfold EtcdGrove.v3rpc.errMapInv
@@ -157,6 +166,15 @@ theorem v3rpc.wp_errMapInsert [bc_sem : _root_.Perennial.golang_org.x.crypto.bcr
         isplitr; · ipureintro; exact hmk2
         iintro %h; rw [← hkk h]; iexact HX
     · iapply HO; ipureintro; exact h
+  isplitr
+  · iintro !> %k' %v' %h
+    rcases v3rpc.lookup_insert_some h with ⟨rfl, rfl⟩ | h
+    · iexists mv
+      iframe Hdv
+      rcases hr with hr | hr
+      · ileft; ipureintro; exact hr
+      · iright; iexists X; iframe HX; ipureintro; exact hr
+    · iapply HR; ipureintro; exact h
   isplitr
   · unfold go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.grpcErrMapAuthOk
     iintro !> %k' %v' %h
@@ -193,7 +211,7 @@ theorem v3rpc.errMap_done (mref : Loc) (M : GMap GoInterface GoInterface) (kf kc
       go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.grpcErrMapOk M kf kc ∗
       go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.grpcErrMapAuthOk M kf kc ka := by
   rw [List.take_of_length_le hn]
-  iintro ⟨Hm, %HN, #HS, #HO, #HA, #HK⟩ #HF #HC
+  iintro ⟨Hm, %HN, #HS, #HO, #HR, #HA, #HK⟩ #HF #HC
   ihave %hf := HK $$ %_ %kf %(by
     unfold go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.grpcErrKeyGlobals
     repeat (first | exact List.Mem.head _ | apply List.Mem.tail)) HF
@@ -204,7 +222,7 @@ theorem v3rpc.errMap_done (mref : Loc) (M : GMap GoInterface GoInterface) (kf kc
   unfold go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.grpcErrMapOk
   isplitr
   · ipureintro; exact ⟨HN, hf, hc⟩
-  · iexact HO
+  iframe HO HR
 
 /-- `Error()` of the `*errorString` at `x` whose `s` field holds `msg` returns `msg`. -/
 theorem v3rpc.errStrCell_msg [_root_.Perennial.errors.Assumptions] (x : Loc) (msg : GoString) :

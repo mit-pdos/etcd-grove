@@ -78,12 +78,12 @@ def acOpenQ : AuthC → Qp
   | .off => (1 : Qp).half
   | .on _ => (1 : Qp).half.half
 
-/-- **The KV modes the component admits**: every one off; on, no compaction (auth-lease S3a §6: lease
-grants admitted, the grant flag unconstrained; until then `lg = false` too).
-Stage 2's `srvKVInvsC` carries `⌜acModesOk C E.cmp γr.kv.lg⌝` (`srvKVInvsOn`'s compaction row). -/
-def acModesOk : AuthC → Bool → Bool → Prop
-  | .off => fun _ _ => True
-  | .on _ => fun cmp _ => cmp = false
+/-- **The KV modes the component admits**: every one (auth-lease S3a §6: lease grants admitted, the
+grant flag unconstrained; until then `lg = false` too; the `cmp` removal's Stage B, 2026-12-06: on,
+compaction too; Stage B′: no compaction mode). Stage 2's `srvKVInvsC` carries `⌜acModesOk C γr.kv.lg⌝`. -/
+def acModesOk : AuthC → Bool → Prop
+  | .off => fun _ => True
+  | .on _ => fun _ => True
 
 /-- **The rest resource's buckets**: the tracked buckets neither the cluster's nor the
 component's. -/
@@ -408,12 +408,12 @@ theorem acSnapOk_intro (C : AuthC) (s ast : Loc) (E : apply.AEnv GF) (γr : Read
 
 theorem acRead_backend (C : AuthC) (s : Loc) {γ γ' : ApplyNames} {E E' : apply.AEnv GF}
     (h : beSucc γ E γ' E') : acRead C s E ⊢ acRead C s E' := by
-  obtain ⟨-, p, P, f, c, RO, RW, rfl⟩ := h
+  obtain ⟨-, p, P, f, c, RO, RW, γl, rfl⟩ := h
   exact .rfl
 
 theorem acInv_backend (C : AuthC) (s : Loc) (γr : ReadNames) {γ γ' : ApplyNames}
     {E E' : apply.AEnv GF} (h : beSucc γ E γ' E') : acInv C s E γr ⊢ acInv C s E' γr := by
-  obtain ⟨-, p, P, f, c, RO, RW, rfl⟩ := h
+  obtain ⟨-, p, P, f, c, RO, RW, γl, rfl⟩ := h
   exact .rfl
 
 /-! ### The reader side -/

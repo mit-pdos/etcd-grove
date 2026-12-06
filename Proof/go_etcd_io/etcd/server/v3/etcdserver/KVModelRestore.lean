@@ -203,7 +203,7 @@ theorem chainLog_growsOk_lease (rq : apply.IRRModel) (lt : LeaseTable) (log : mv
 /-- **A plain entry's effect on a lease-free log is restorable** (M2's apply side: plain in the
 mode, a compaction changing nothing). -/
 theorem kvEntry_growsOk (c₀ : w64) (ch : apply.Chain) (lt : LeaseTable) (log : mvcc.Log)
-    (m : EntryModel) {cmp : Bool} {lm : lease.Mode} (hm : plainEntryM cmp lm m)
+    (m : EntryModel) {lm : lease.Mode} (hm : plainEntryM lm m)
     (hl : mvcc.LogNoLease log) :
     growsOk log (kvEntry c₀ ch lt log m) := by
   unfold kvEntry
@@ -218,7 +218,7 @@ theorem kvEntry_growsOk (c₀ : w64) (ch : apply.Chain) (lt : LeaseTable) (log :
         split
         · exact growsOk_refl _
         · split
-          · rcases hm ht hd rq hdec with hp | ⟨-, hc⟩ | hg | hr
+          · rcases hm ht hd rq hdec with hp | hc | hg | hr
             · exact chainLog_growsOk rq lt log hp.1 hl ch
             · rw [chainLog_nonwrite rq lt log (compactPropOk_nonwrite rq hc) ch]
               exact growsOk_refl _
@@ -230,14 +230,14 @@ theorem kvEntry_growsOk (c₀ : w64) (ch : apply.Chain) (lt : LeaseTable) (log :
 
 /-- **The model of a plain log, from a lease-free start, is restorable** (at any lease table):
 lease-free, and the revisions after the start each have a change. -/
-theorem kvRaftSt_restorable (c₀ : w64) (ch : apply.Chain) {cmp : Bool} {lm : lease.Mode} :
-    ∀ (s₀ : mvcc.Log × LeaseTable) (A : List EntryModel), plainLogM cmp lm A → mvcc.LogNoLease s₀.1 →
+theorem kvRaftSt_restorable (c₀ : w64) (ch : apply.Chain) {lm : lease.Mode} :
+    ∀ (s₀ : mvcc.Log × LeaseTable) (A : List EntryModel), plainLogM lm A → mvcc.LogNoLease s₀.1 →
       mvcc.LogNoLease (kvRaftSt c₀ ch s₀ A).1 ∧
         ∀ cs ∈ (kvRaftSt c₀ ch s₀ A).1.drop s₀.1.length, cs ≠ []
   | s₀, [], _, hl => ⟨hl, by simp [kvRaftSt_nil]⟩
   | s₀, m :: A, hA, hl => by
-    have hm : plainEntryM cmp lm m := hA m (by simp)
-    have hA' : plainLogM cmp lm A := fun m' h => hA m' (by simp [h])
+    have hm : plainEntryM lm m := hA m (by simp)
+    have hA' : plainLogM lm A := fun m' h => hA m' (by simp [h])
     have hk : kvRaftSt c₀ ch s₀ (m :: A) = kvRaftSt c₀ ch (kvEntrySt c₀ ch s₀ m) A := rfl
     rw [hk]
     have hfst : (kvEntrySt c₀ ch s₀ m).1 = kvEntry c₀ ch s₀.2 s₀.1 m := rfl
@@ -269,7 +269,7 @@ theorem kvRaftSt_restorable (c₀ : w64) (ch : apply.Chain) {cmp : Bool} {lm : l
 /-- **The KV model of a plain log, from a lease-free start, is restorable**: lease-free, and the
 revisions after the start each have a change. -/
 theorem kvRaftOf_restorable (c₀ : w64) (ch : apply.Chain) (log₀ : mvcc.Log) (A : List EntryModel)
-    {cmp : Bool} {lm : lease.Mode} (hA : plainLogM cmp lm A) (hl : mvcc.LogNoLease log₀) :
+    {lm : lease.Mode} (hA : plainLogM lm A) (hl : mvcc.LogNoLease log₀) :
     mvcc.LogNoLease (kvRaftOf c₀ ch log₀ A) ∧
       ∀ cs ∈ (kvRaftOf c₀ ch log₀ A).drop log₀.length, cs ≠ [] :=
   kvRaftSt_restorable c₀ ch (log₀, []) A hA hl
@@ -278,7 +278,7 @@ theorem kvRaftOf_restorable (c₀ : w64) (ch : apply.Chain) (log₀ : mvcc.Log) 
 plain log from `NewStore`'s two empty revisions, well formed as a store's committed log
 (`IdxWf`, the image's certificate's, from the sender's store). -/
 theorem restoreLogOk_kvRaftOf (c₀ : w64) (ch : apply.Chain) (A : List EntryModel)
-    {cmp : Bool} {lm : lease.Mode} (hA : plainLogM cmp lm A)
+    {lm : lease.Mode} (hA : plainLogM lm A)
     (hwf : mvcc.IdxWf (kvRaftOf c₀ ch [[], []] A) []) :
     mvcc.restoreLogOk ((kvRaftOf c₀ ch [[], []] A).drop 2) := by
   have hl0 : mvcc.LogNoLease ([[], []] : mvcc.Log) := by

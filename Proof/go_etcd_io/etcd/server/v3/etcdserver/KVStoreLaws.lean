@@ -1,6 +1,6 @@
 /-
 **The server's store invariant's laws** (strict M1, 2026-11-05): the draft's `kvAus.law`,
-`kvPeek.law`, `crevOk_off.law`, `histLb_boot.law` and `bootStore.law` (`KVStoreApi.lean`), each the
+`kvPeek.law`, `histLb_boot.law` and `bootStore.law` (`KVStoreApi.lean`), each the
 generic one of `KVStoreCore.lean` at the raft witness `kvNx γr on` and the compaction permit
 `crevOk γr` (`kvStoreInv_eq`, by `rfl`), over mvcc's API laws as hypotheses (`persistent.law`,
 `mvccState_reachable.law`).
@@ -46,14 +46,6 @@ theorem kvPeek_holds (Hp : persistent.law (GF := GF)) (Hr : mvccState_reachable.
   simp only [histLb_eq]
   exact kvPeekG (kvNx γr on) (crevOk γr) Hp Hr kv γ γs E hE
 
-/-- **The never-compacting cluster's compaction revision** (`crevOk_off.law`). -/
-theorem crevOk_off_holds : crevOk_off.law (GF := GF) := by
-  intro γr c h
-  iintro H
-  iunfold crevOk at H
-  icases H with ⟨-, %H⟩
-  ipureintro; exact H h
-
 /-- **The boot's bound** (`histLb_boot.law`). -/
 theorem histLb_boot_holds (Hp : persistent.law (GF := GF))
     (Hr : mvccState_reachable.law (GF := GF)) : histLb_boot.law (GF := GF) := by
@@ -81,9 +73,7 @@ theorem bootStore_holds (Hp : persistent.law (GF := GF)) : bootStore.law (GF := 
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hcs
     rcases hcs with rfl | rfl <;> simp at hk
   iunfold crevOk
-  isplitl []
-  · ileft; ipureintro; rfl
-  ipureintro; intro _; rfl
+  ileft; ipureintro; rfl
 
 /-- The mode-off raft witness is `KVApply`'s `kvNxOff` (by `rfl`). -/
 theorem kvNx_off (γr : ReadNames) : kvNx (GF := GF) γr false = kvNxOff γr.raft γr.kv := rfl
@@ -109,14 +99,14 @@ theorem srvKVInvsA_of (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (wsl : L
   iframe Hk Hr
   isplitl
   · rw [kvStoreInv_eq, ← h.2.1, ← h.2.2]; iexact Hs
-  · ipureintro; exact ⟨h.1, h.2.1, h.2.2, Hm.1, Hm.2.1⟩
+  · ipureintro; exact ⟨h.1, h.2.1, h.2.2, Hm.1⟩
 
 /-- **The apply thread's `srvKVInvs` from the store invariant**, the KV and raft invariants and the
 KV certificates' (`kvCertInv`, the server's own), at the server's witness and permit (the mode
 off: `srvKVInvs` ties `E.Nx` to `kvNxOff`, 2026-11-06), and the lessor-window tie (F4). -/
 theorem srvKVInvs_of (Hp : persistent.law (GF := GF)) (E : apply.AEnv GF)
     (γr : ReadNames) (hNx : E.Nx = kvNx γr false) (hCp : E.Cp = crevOk γr)
-    (hm : γr.kv.cmp = E.cmp ∧ γr.kv.cret = E.cret) (hlm : γr.kv.lm = E.lm) :
+    (hm : γr.kv.cret = E.cret) (hlm : γr.kv.lm = E.lm) :
     kvInv (GF := GF) γr.raft γr.kv ∗ kvCertInv γr.raft γr.kv ∗ srvRaftLogInv γr.raft ∗
       kvStoreInv E.kv E.γ γr false E.γs ∗ winTieRes E (clusterNoSnap γr.raft.raft.cl → E.lg = false) ⊢ srvKVInvs E γr := by
   haveI : Persistent (kvStoreInv (GF := GF) E.kv E.γ γr false E.γs) := by
@@ -127,7 +117,7 @@ theorem srvKVInvs_of (Hp : persistent.law (GF := GF)) (E : apply.AEnv GF)
   isplitl
   · rw [hNx, hCp, ← kvStoreInv_eq]; iexact Hs
   isplitl
-  · ipureintro; exact ⟨hm.1, hm.2, envWitOk_srv E γr false hNx hCp, hCp⟩
+  · ipureintro; exact ⟨hm, envWitOk_srv E γr false hNx hCp, hCp⟩
   isplitl
   · ipureintro; exact hNx
   isplitl

@@ -230,11 +230,16 @@ theorem openWALFromSnapshot.wp_proof
   ihave #Hor1 : (⌜some (snapPairOf (so.map SnapC.model)) = walNewestPair (walValidSnaps (d1.H.map WalOpG.toM) d1.cut)⌝ ∨
       WalFs.walTornI a.dir i : IProp GF) $$ []
   · rw [hHc.1, hHc.2]; iexact Hor
-  ihave Hau := au_ownPorP (WalFs.walDiskAtI a.dir i)
-    (fun d => walOpenPos (d.H.map WalOpG.toM) (snapPairOf (so.map SnapC.model)).1 ≤ d.unl ∧ walCommitMono (d.H.map WalOpG.toM))
+  -- `ReadAll`'s update raises `unl` to the position `Open`'s already raised it to: `d1` is fixed
+  have hfix : ({ d1 with unl := max d1.unl (walOpenPos (d1.H.map WalOpG.toM) (snapPairOf (so.map SnapC.model)).1) } :
+      WalDur) = d1 := by
+    simp only [d1, Nat.max_assoc, Nat.max_self]
+  ihave Hau := au_ownPorPfix (WalFs.walDiskAtI a.dir i)
+    (fun d => walCommitMono (d.H.map WalOpG.toM))
     (fun d => some (snapPairOf (so.map SnapC.model)) = walNewestPair (walValidSnaps (d.H.map WalOpG.toM) d.cut))
     (fun _ => WalFs.walTornI a.dir i)
-    d1 ⟨Nat.le_max_right _ _, hro⟩ (fun x => x) WalFs.walAuMask $$ [Hdisk]
+    d1 hro (fun d => { d with unl := max d.unl (walOpenPos (d.H.map WalOpG.toM) (snapPairOf (so.map SnapC.model)).1) })
+    hfix WalFs.walAuMask $$ [Hdisk]
   · isplitr
     · imodintro; iexact Hor1
     iexact Hdisk

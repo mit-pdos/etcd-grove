@@ -39,6 +39,8 @@ module
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRestart
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvCrash
 public import Spec.os.OpenFileTruncS
+public import Proof.go_etcd_io.etcd.server.v3.storage.WalHistLemmas
+import all Proof.go_etcd_io.etcd.server.v3.storage.WalRecsH
 
 @[expose] public section
 
@@ -100,6 +102,35 @@ instance osPathDur_persistent (R : Roots) (p : GoString) (J : Ino) :
   unfold osPathDur; infer_instance
 
 end durPaths
+
+/-! ## The restart's drop record keeps the files' facts (B4-R check c2; moved from dist/crash's `CrashImageK.lean`,
+B4R-W11, 2026-12-06) -/
+
+section c2
+variable [GooseExts]
+
+/-- **c2**: the files' facts at `Hs` give them at `walRestartHist Hs`, for the durable state `RecordSnapshotDrop`
+leaves (its history read back as `walRestartHist Hs`, metadata and flag unchanged, entries sized). -/
+theorem walFilesFactsC_restartHist {id cid : w64} {σ : StorContents} {Hs : WalHist} {d d' : WalDur}
+    (h : walFilesFactsC id cid σ Hs d) (hH : walSrvHist d'.H = walRestartHist Hs)
+    (hm : d'.metadata = d.metadata) (hs : d'.sized = true) (he : walEntsSized d'.H) :
+    walFilesFactsC id cid σ (walRestartHist Hs) d' := by
+  obtain ⟨-, h2, h3, h4, h5, h6, -, -⟩ := h
+  exact ⟨hH, by rw [walRead_restartHist]; exact h2, (walCommitLe_restartHist Hs).2 h3,
+    walCommitMono_restartHist h4, walIdxLe_restartHist.2 h5, hm.trans h6, hs, he⟩
+
+/-- (B4R-W12) The converse of `walCommitMono_restartHist`: the drop record only appends, and `walCommitMono` is closed
+under prefixes. -/
+theorem walCommitMono_of_restartHist {I : WalHist} (h : walCommitMono (walRestartHist I)) : walCommitMono I := by
+  unfold walRestartHist at h
+  split at h
+  · intro j hj
+    have := h j (by simp only [List.length_append, List.length_singleton]; omega)
+    rw [List.getElem_append_left hj, List.take_append_of_le_length (Nat.le_of_lt hj)] at this
+    exact this
+  · exact h
+
+end c2
 
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp]
@@ -190,6 +221,22 @@ end defs
 `srvCrashImageAt`'s files row (`srvFilesCH`: plain `walFilesC` and `fileHolds`, which no crash lemma consumes)
 replaced by the rows that survive a crash: the WAL area's files with its crash rows, the settled durable backend file
 and its name `db` with the name's crash promise. -/
+
+namespace bkImage
+open backend
+
+/-- **The backend's stored term is the term of the committed entry at its stored index** (T10s3b-12,
+`notes/keepguard-optD/t10-t4-impact.md` §3 item 6): of the last entry of the committed prefix `A` the image
+is of (`A`'s indices run `ai0 + 1 … i`, so its last entry is the one at `i`). Vacuous for `A = []` (`i = ai0`:
+the data this incarnation booted from, whose term row is the crash image's, §3 item 3). Supplied at each
+commit by the cindex pair's predicate (§3 item 5: the stored `(k, t)` with `t` the term of committed entry
+`k`) and Log Matching between the two committed prefixes. Entry terms are at least 1, so `encMeta` is the
+written key. -/
+def bkTermRow (A : List EntryModel) (D : Data) : Prop :=
+  ∀ e, A.getLast? = some e → dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
+    go_etcd_io.etcd.server.v3.storage.schema.termKeyBytes = encMeta e.term
+
+end bkImage
 
 section keepRows
 variable [GooseExts] [GooseSemantics] [GooseInterp]
@@ -374,7 +421,7 @@ def bkRenNameF [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (R : Roots) (J i0 i
     ∃ (r : Qp) (h : NamesH), osNames J (.only [go!"db"]) (DFrac.own r) h ∗ nameCrash h J go!"db" (durOldNew i0 is))
 
 /-- **The backend row of an image in keep form** (T10's closed keep without the payload): the settled durable file
-(`fileHoldsMDurC`, what a crash leaves of a settled file, `backend.fileHoldsMDurC_crash`, and what the crash-mode open takes) and its name. -/
+(`fileHoldsMDurC`, what a crash leaves of a settled file, `bbolt.fileHoldsMDurC_crash`, and what the crash-mode open takes) and its name. -/
 def bkImgRow (R : Roots) (J i0 : Fs.Ino) (D : Data) : IProp GF :=
   iprop(⌜∃ c, theFs GF = some c⌝ ∗ onFs (bbolt.fileHoldsMDurC i0 D) ∗ onFs (bkNameF R J i0))
 
@@ -400,7 +447,9 @@ def srvCrashImageAtK (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoString) (
     ⌜ρ.rd.raft.raft = γ ∧ ρ.rd.kv.c0 = W64 0⌝ ∗ srvRLogLb ρ.rd.raft A ∗
     ⌜uint.Z i = uint.Z ρ.rd.raft.ai0 + A.length ∧
       imageRestAt ρ.rd.kv γ.boot i (ρ.rd.raft.pre ++ A) D ∧
-      imageStOk (kvModel ρ.rd.kv A) (crevOf ρ.rd.kv A)⌝ ∗
+      imageStOk (kvModel ρ.rd.kv A) (crevOf ρ.rd.kv A) ∧
+      -- (B4R-W8, 2026-12-06) the stored term is `A`'s last entry's (the slot's payload `bkPayload` reads it)
+      bkImage.bkTermRow A D⌝ ∗
     (∃ u : Bool, mvcc.api.mvccImage D (kvModel ρ.rd.kv A) (crevOf ρ.rd.kv A) u) ∗
     (⌜i = W64 0⌝ ∨ srvCIPair γ.cl i (metaTermOf D)) ∗
     confAt γ.cl (uint.nat i) m ∗ confRowW γ.cl i D m ∗
@@ -408,10 +457,17 @@ def srvCrashImageAtK (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoString) (
     (letI : MemStorReg GF := ⟨γ.reg⟩; memStorRegAuth M) ∗
     (∃ (Hs : WalHist) (a : WalA GF) (J i0 : Fs.Ino) (cid : w64) (iw : Nat),
       ⌜a.dir = srvWalDirOf dd⌝ ∗ walImgRow dd id cid iw σ Hs false a J ∗ walFilesH a ∗ (∃ qp, walAreaHeld a qp) ∗
-      walDanglingValid γ.cl (γ.snapLoc id) Hs ∗ bkImgRow a.R J i0 D) ∗
+      walDanglingValid γ.cl (γ.snapLoc id) Hs ∗ bkImgRow a.R J i0 D ∗
+      -- (B4R-W9, 2026-12-06, route (3)) the directory side of the backend's path (half the snapshot directory's path
+      -- and call shares; the restart's settled backend row, `srvBkRow_init`, takes it)
+      onFs (nameDirF (config.backendPathOf dd) J go!"db")) ∗
+    -- (B4R-W8, 2026-12-06) the counter at most one past the backend's index (the slot's `srvKBC` reads it)
     (∃ (γd γm : GName) (c : Nat),
-      ⌜γ.snapLoc id = some γd⌝ ∗ snapRowB2 γ dd σ i γd c ∗
+      ⌜γ.snapLoc id = some γd ∧ c ≤ uint.nat i + 1⌝ ∗ snapRowB2 γ dd σ i γd c ∗
       snapDirKeep (config.snapDirOf dd) γd (srvImageM γ.authOn γ)
+        (fun j => monoNatLbOwn γm (uint.nat j + 1)) ∗
+      -- (B4-R (a′), 2026-12-06) the restart prefix's handle, as `srvCrashImageAt`'s
+      snapDirPre (config.snapDirOf dd) γd (srvImageM γ.authOn γ)
         (fun j => monoNatLbOwn γm (uint.nat j + 1)) ∗
       monoNatAuthOwn γm 1 c))
 
@@ -693,6 +749,72 @@ theorem srvSnapPending_shot (γs : GName) (is : Fs.Ino) (Ds : backend.Data) :
     $$ H1 H2
   exact absurd h (by simp)
 
+/-- (B4R-W11, decided with 94365971, 2026-12-06) **An open WAL's pure key**: what of a `WalH` is not its area `toWalA`
+(the handle's location, its shared handle's names and incarnation, its metadata, its history's name); the proof field
+`inj` is a `Prop`. `WalH` itself holds the area's instances, so it is no countable value a ghost variable can hold; two
+handles over one area with one key are equal (`walH_eq_of_key`). -/
+def walHKey (h : WalH GF) : Loc × (GName × GName × Nat) × List w8 × GName :=
+  (h.w, (h.γ.γ, h.γ.γl, h.γ.inc), h.md, h.γh)
+
+theorem walH_eq_of_key {h h' : WalH GF} (ha : h.toWalA = h'.toWalA) (hk : walHKey h = walHKey h') : h = h' := by
+  rcases h with ⟨a, inj, w, ⟨γ, γl, inc⟩, md, γh⟩
+  rcases h' with ⟨a', inj', w', ⟨γ', γl', inc'⟩, md', γh'⟩
+  simp only [walHKey, Prod.mk.injEq] at hk
+  simp only at ha
+  obtain ⟨rfl, ⟨rfl, rfl, rfl⟩, rfl, rfl⟩ := hk
+  subst ha
+  rfl
+
+/-- (B4R-W11) **The restart's open WAL, not yet chosen** (exclusive, timeless): the whole one-shot ghost variable `γ`
+at `none`. The WAL row's `.files` phases hold it (`srvWalRowT`; no law reads it), and the row's `.files true → .handle`
+update (the lent `wal.Open`'s commit) shoots it at the opened handle (`srvHdl_shoot`). -/
+def srvHdlPending (γ : GName) : IProp GF :=
+  dghostVar γ (DFrac.own 1) (none : Option (Loc × (GName × GName × Nat) × List w8 × GName))
+
+/-- (B4R-W11) **The restart's open WAL, chosen** (persistent): the handle `h`'s key, set once, at the open's commit;
+the `.handle` row and code's post name the handle by it (`srvHdlShot_agree`, `walH_eq_of_key`). -/
+def srvHdlShot (γ : GName) (h : WalH GF) : IProp GF :=
+  dghostVar γ DFrac.discard (some (walHKey h))
+
+instance srvHdlPending_timeless (γ : GName) : Timeless (srvHdlPending (GF := GF) γ) := by
+  unfold srvHdlPending; infer_instance
+
+instance srvHdlShot_timeless (γ : GName) (h : WalH GF) : Timeless (srvHdlShot (GF := GF) γ h) := by
+  unfold srvHdlShot; infer_instance
+
+instance srvHdlShot_persistent (γ : GName) (h : WalH GF) : Persistent (srvHdlShot (GF := GF) γ h) := by
+  unfold srvHdlShot; infer_instance
+
+/-- (B4R-W11) A fresh pending handle name (allocated with the rows). -/
+theorem srvHdl_alloc : ⊢ |==> ∃ γ, srvHdlPending (GF := GF) γ := by
+  unfold srvHdlPending
+  iapply dghostVar_alloc (none : Option (Loc × (GName × GName × Nat) × List w8 × GName))
+
+/-- (B4R-W11) **Shooting** (at the open's commit): the pending name becomes the persistent choice of `h`. -/
+theorem srvHdl_shoot (γ : GName) (h : WalH GF) : srvHdlPending (GF := GF) γ ⊢ |==> srvHdlShot γ h := by
+  unfold srvHdlPending srvHdlShot
+  iintro H
+  imod dghostVar_update (some (walHKey h)) γ none $$ H with H
+  iapply dghostVar_persist γ 1 (some (walHKey h)) $$ H
+
+/-- (B4R-W11) The choice is unique: two shots agree on the key, so over one area on the handle (`walH_eq_of_key`). -/
+theorem srvHdlShot_agree (γ : GName) (h h' : WalH GF) :
+    srvHdlShot (GF := GF) γ h ∗ srvHdlShot γ h' ⊢ ⌜walHKey h = walHKey h'⌝ := by
+  unfold srvHdlShot
+  iintro ⟨H1, H2⟩
+  ihave %hk := dghostVar_agree γ (some (walHKey h)) DFrac.discard (some (walHKey h')) DFrac.discard $$ H1 H2
+  ipureintro
+  simp only [Option.some.injEq] at hk
+  exact hk
+
+/-- (B4R-W11) It is shot once: a pending name has no choice. -/
+theorem srvHdlPending_shot (γ : GName) (h : WalH GF) : srvHdlPending (GF := GF) γ ∗ srvHdlShot γ h ⊢ False := by
+  unfold srvHdlPending srvHdlShot
+  iintro ⟨H1, H2⟩
+  ihave %hk := dghostVar_agree γ (none : Option (Loc × (GName × GName × Nat) × List w8 × GName)) (DFrac.own 1)
+    (some (walHKey h)) DFrac.discard $$ H1 H2
+  exact absurd hk (by simp)
+
 /-- **The restart's rows' outer binders** (fixed for the restart): the payload's writer `ρo`, removal counter `γm` and
 floor `γf`; the backend's data `Dn`; the WAL's contents `σ` and history `Hs`; the WAL area `a`; the snapshot
 directory `J` and the backend file `i0`; the WAL's cluster id `cid` and incarnation `iw`; the crash-mode open's
@@ -703,7 +825,9 @@ data, which the restart learns only at the rename (`srvSnapPending` until then, 
 `.kept`, where no phase reads them); and (R2, decision (4), 2026-12-05) the
 retirement names of the two backend generations, `γr` (the old backend's, at `i0`) and `γr1` (the snapshot backend's,
 at `is`): the open payload is `KB γr` resp. `KB γr1`, and the rows hold `srvLive` of each until its file is renamed
-away (`γr` at the `.recover` rename; `γr1` not in the restart). -/
+away (`γr` at the `.recover` rename; `γr1` not in the restart); and (B4R-W11, 2026-12-06) the one-shot name `γhw` of
+the open WAL handle (`srvHdlPending` in the `.files` phases, `srvHdlShot γhw h` in `.handle`, so that code's post names
+the row's handle). -/
 structure SrvRowsB (GF : BundledGFunctors) where
   ρo : ReqNames
   γm : GName
@@ -721,15 +845,22 @@ structure SrvRowsB (GF : BundledGFunctors) where
   γt1 : GName
   γr : GName
   γr1 : GName
+  γhw : GName
 
 /-- The WAL row's timeless part at phase `w`: the kept files (or, after `openWALFromSnapshot`, the open WAL's
 history, at the files' incarnation `B.iw`, which `wal.Open` keeps, with the files' synced mark and their read to
-`B.σ`: what a crash in this phase reads back, ledger 2026-12-05), and the area's crash token. -/
+`B.σ`: what a crash in this phase reads back, ledger 2026-12-05), and the area's crash token. (B4R-W11) The handle is
+the one-shot choice `srvHdlShot B.γhw h` (the `.files` phases hold its pending half, which the open's commit shoots).
+(B4R-W12) **What `.files true` holds beyond `.files false`** (`RecordSnapshotDrop`'s target): nothing but the files'
+facts at the dropped history, `walFilesFactsC id B.cid B.σ (walRestartHist B.Hs) d` in place of `… B.Hs d` (of the
+durable state `d` then on disk, still with `d.cut = 0 ∧ d.pur = 0`); the synced mark stays at `B.Hs.length` (not
+`(walRestartHist B.Hs).length`, which `.handle` holds), and the name, the crash token and `srvHdlPending B.γhw` are the
+same. The handle step's lens: `srvWalRow_filesHandle`. -/
 def srvWalRowT (id : w64) (B : SrvRowsB GF) : WalPh → IProp GF
   | .files dr => iprop(walFilesK B.a id B.cid B.iw B.σ B.Hs dr ∗
-      (letI := B.a.ext; letI := B.a.semOk; letI := B.a.has; WalFs.walCrashTok (W := B.a.W)))
-  | .handle => iprop((∃ h : WalH GF, ⌜h.toWalA = B.a ∧ h.γ.inc = B.iw ∧ h.md = walMetaEnc id B.cid⌝ ∗
-        walHistH h (walRestartHist B.Hs) true) ∗
+      (letI := B.a.ext; letI := B.a.semOk; letI := B.a.has; WalFs.walCrashTok (W := B.a.W)) ∗ srvHdlPending B.γhw)
+  | .handle => iprop((∃ h : WalH GF, srvHdlShot B.γhw h ∗ walHistH h (walRestartHist B.Hs) true ∗
+        ⌜h.toWalA = B.a ∧ h.γ.inc = B.iw ∧ h.md = walMetaEnc id B.cid⌝) ∗
       (letI := B.a.ext; letI := B.a.semOk; letI := B.a.has; letI := B.a.W
        WalFs.walSyncedLb B.a.dir B.iw (walRestartHist B.Hs).length) ∗
       ⌜walRead B.Hs = some B.σ ∧ walCommitLe B.Hs ∧ walCommitMono B.Hs ∧ walIdxLe (2 ^ 61 - 1) B.Hs⌝ ∗
@@ -820,8 +951,44 @@ instance srvRowsT_timeless (id : w64) (B : SrvRowsB GF) (KT : IProp GF) [Timeles
 theorem srvWalRow_files (dd : GoString) (id : w64) (B : SrvRowsB GF) (dr : Bool) :
     srvWalRowT id B (.files dr) ∗ srvWalRowP dd B ⊢ walImgRow dd id B.cid B.iw B.σ B.Hs dr B.a B.J := by
   unfold srvWalRowT srvWalRowP walImgRow srvCrashRowsK
-  iintro ⟨⟨Hf, Ht⟩, Hok, Hsp⟩
+  iintro ⟨⟨Hf, Ht, -⟩, Hok, Hsp⟩
   iframe Hf Hok Ht Hsp
+
+/-- (B4R-W12) **Lens for the handle step** (`.files true → .handle`, the lent `wal.Open`'s commit), in R9's `walRowAt`
+style: the `.files true` row opens to the kept files (`walFilesK … true`) and the pending handle name
+`srvHdlPending B.γhw` (which the commit shoots, `srvHdl_shoot`); the crash token stays in the row. The wand closes the
+`.handle` row given the shot handle, its history at `walRestartHist B.Hs`, the synced mark at that history's length and
+the handle's three facts; the read facts `.handle` holds at `B.Hs` come from the files' facts at the dropped history
+(`walRead_restartHist`, `walCommitLe_restartHist`, `walCommitMono_of_restartHist`, `walIdxLe_restartHist`). -/
+theorem srvWalRow_filesHandle (id : w64) (B : SrvRowsB GF) :
+    srvWalRowT id B (.files true) ⊢
+      walFilesK B.a id B.cid B.iw B.σ B.Hs true ∗ srvHdlPending B.γhw ∗
+      (∀ h : WalH GF, srvHdlShot B.γhw h -∗ walHistH h (walRestartHist B.Hs) true -∗
+        (letI := B.a.ext; letI := B.a.semOk; letI := B.a.has; letI := B.a.W
+         WalFs.walSyncedLb B.a.dir B.iw (walRestartHist B.Hs).length) -∗
+        ⌜h.toWalA = B.a ∧ h.γ.inc = B.iw ∧ h.md = walMetaEnc id B.cid⌝ -∗ srvWalRowT id B .handle) := by
+  letI := B.a.ext; letI := B.a.semOk; letI := B.a.has; letI := B.a.W
+  simp only [srvWalRowT]
+  iintro ⟨Hf, Ht, Hp⟩
+  iunfold walFilesK at Hf
+  icases Hf with ⟨%d, Hd, Hn, Hs, %hf⟩
+  have ⟨⟨_, h2, h3, h4, h5, _⟩, _⟩ := hf
+  simp only [if_true] at h2 h3 h4 h5
+  iframe Hp
+  isplitl [Hd Hn Hs]
+  · iunfold walFilesK
+    iexists d
+    iframe Hd Hn Hs
+    ipureintro; exact hf
+  iintro %h Hsh Hh Hsy %hh
+  iframe Ht Hsy
+  isplitl [Hsh Hh]
+  · iexists h
+    iframe Hsh Hh
+    ipureintro; exact hh
+  ipureintro
+  exact ⟨by rw [← walRead_restartHist]; exact h2, (walCommitLe_restartHist _).1 h3,
+    walCommitMono_of_restartHist h4, walIdxLe_restartHist.1 h5⟩
 
 /-- **The settled backend row is the image's backend row** (`bkImgRowQ` at the rows' share, (T3a); until then
 `bkImgRow`), with the closed payload's two parts, the

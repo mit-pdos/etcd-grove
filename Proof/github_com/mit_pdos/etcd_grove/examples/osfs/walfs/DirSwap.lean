@@ -288,7 +288,7 @@ theorem wp_Create (wp_CreateS : os.OpenFile.specCreateS (GF := GF) (hG := hG))
   · iframe; iframe #
   (try wp_auto)
   -- `Mkdir(tmp)`
-  wp_apply wp_mkAny R dir wtB j (DFrac.own 1) ht2 (W32 488) wtB_ok $$ [Hp Hperm Ht]
+  wp_apply wp_mkAny R dir wtB j (DFrac.own 1) ht2 (W32 488) wtB_ok (by decide) $$ [Hp Hperm Ht]
     as %err3 ⟨Hp, Hperm, %ht3, Ht, Hr⟩
   · iframe; iframe #
   cases err3 with
@@ -322,7 +322,7 @@ theorem wp_Create (wp_CreateS : os.OpenFile.specCreateS (GF := GF) (hG := hG))
     (osNames (GF := GF) T (.only [segB]) (DFrac.own (1 : Qp).half) hs0)
     (fun o => iprop(crOut T segB hs0 (DFrac.own (1 : Qp).half) o ∗ crMeta o)) $$ Hsr
   wp_apply wp_CreateS (child dir wtB) segB (W64 66) (W32 438) R T _ hs0
-    (some (1 : Qp).half) (1 : Qp).half 1 (fun o => iprop(crOut T segB hs0 (DFrac.own (1 : Qp).half) o ∗ crMeta o)) hfl hcr htr segB_ok
+    (some (1 : Qp).half) (1 : Qp).half 1 (fun o => iprop(crOut T segB hs0 (DFrac.own (1 : Qp).half) o ∗ crMeta o)) hfl hcr htr (by decide) segB_ok
     (fun J h => by rw [hs0n] at h; cases h) (Qp.half_add_half 1)
     $$ [$Hos $Hsi $Hpc $Hperm $Hs $Hau]
     as %f %err ⟨Hpc, Hperm, %oc, ⟨Ho1, Hm⟩, Ho2, Hr⟩

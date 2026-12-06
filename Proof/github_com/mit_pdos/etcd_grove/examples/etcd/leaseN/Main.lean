@@ -105,7 +105,7 @@ theorem memberBoot_lm (ctxs : List (List w8)) (Φs : w64 → w64 → List w8 →
   unfold memberBoot
   iintro ⟨%Hp, H⟩
   isplitr
-  · ipureintro; exact lease.runCfg_lm Hp.2.2.2.2.2.2.2.2.2
+  · ipureintro; exact lease.runCfg_lm Hp.2.2.2.2.2.2.2
   isplitr
   · ipureintro; exact Hp
   iexact H
@@ -198,14 +198,14 @@ theorem Main.wp_proof
       pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc $$ []
   · iPkgInit
   -- the ghost state of the cluster and its members (`allocN`)
-  imod (allocN hne ids ps Hbf.perm id0 hid0 ctxs boot Hbf.toBootCore (etcd_putgetN.dirN (members k) ids)
+  imod (allocNW hne ids ps Hbf.perm id0 hid0 ctxs boot Hbf.toBootCore (etcd_putgetN.dirN (members k) ids)
       (startOf (members k)) Hdok.1
       (fun i h hm => by rw [startOf_peers]; exact etcd_putgetN.dirN_host _ ids i h hm)
       (by omega) (by omega) .none lease.runCfg_none (fun h => nomatch h))
       $$ Hmarsh Hss
-    with ⟨%γ, %γk, %Φs, %γn, %gs, %Hal, #Hnet, Hbs, Hfrs, Hetcd⟩
+    with ⟨%γ, %γk, %Φs, %γn, %gs, #Hpin, %Hal, #Hnet, Hbs, Hfrs, Hetcd⟩
   isimp only [ne_eq, not_true_eq_false, decide_false, Bool.false_eq_true, ↓reduceIte] at Hetcd
-  obtain ⟨hvs, hrule, hboot, hγn1, hγn2, hgids, hgok, hc0, hch, hlog, -, -⟩ := Hal
+  obtain ⟨hvs, hrule, hboot, hγn1, hγn2, hgids, hgok, hc0, hch, hlog, -⟩ := Hal
   have hglen : (members k).length = gs.length := by
     rw [Hmlen, ← hgids, List.length_map]
   -- every member's client address's listen right, out of its fresh bundle (to `Serve`)
@@ -258,7 +258,7 @@ theorem Main.wp_proof
   (try wp_auto)
   wp_apply (wp_StartMembers N token (W64 10000) (W64 281474976710656) msl lg ((members k).zip gs) ps
       (LogEntry.toEntries boot 0) ctxs
-      (etcd_putgetN.dirN (members k) ids) Φs γn .none false Htb Hrb48 HrbN HwbN
+      (etcd_putgetN.dirN (members k) ids) Φs γn .none Htb Hrb48 HrbN HwbN
       (by simp [LogEntry.toEntries, hblen]; omega)
       hγn2 Hdok Hbc hnd hutf hnlen haf hxok Hbuq Hdbo Hmux) $$ [Htok Hpres] as %ssl %serr Hsr
   · rw [hxs1]
@@ -281,6 +281,14 @@ theorem Main.wp_proof
       conv => rhs; rw [← hxs1]
       rw [BigSepL.bigSepL_map]
     rw [e]; iexact Hcfree
+  -- (FIT (A) step 2) every member's workload pin, the cluster's (`memberGOk`'s name)
+  have Hpl : (iprop(□ kvWlIs (GF := GF) γk none) : IProp GF) ⊢
+      [∗list] x ∈ (members k).zip gs, kvWlIs (GF := GF) x.2.ρ.rd.kv none :=
+    BigSepL.bigSepL_intro fun _ x hx => by
+      rw [kvWlIs_congr (hgok x.2 (List.of_mem_zip (List.mem_of_getElem? hx)).2).2.2.2.2.2.2]
+      exact intuitionistically_elim
+  ihave #Hpins : □ ([∗list] x ∈ (members k).zip gs, kvWlIs (GF := GF) x.2.ρ.rd.kv none) $$ []
+  · imodintro; iapply Hpl; imodintro; iexact Hpin
   wp_apply (wp_run ssl msl lg ss ((members k).zip gs) γn
       (fun x hx => members_client_plain k _ (List.of_mem_zip hx).1)
       (fun x hx => Hlmg x.2 (List.of_mem_zip hx).2)

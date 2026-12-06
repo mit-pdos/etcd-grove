@@ -246,11 +246,12 @@ def fileHoldsF [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (path : GoString) (
 
 /-- **What an open database keeps of its file** (S3e; S5, 2026-11-18: the inode only), at the
 instances: the inode `Open` opened (`boltIno γ i`, which `Close` needs to give the file back), and
-the right to close it (`boltCloser`, S3f). The claim on the file's name is no longer here: `New`
+the right to close it (`boltCloser`, S3f), and that the backend opened it at level `0` (B10: its read
+transactions' reader slots are `levelTok 0`, `rdRest`). The claim on the file's name is no longer here: `New`
 gives it to its caller (`bPath`), so that a client may rename another file onto the name while the
 database is open (the server's snapshot install). -/
 def dbRestF [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (γ : DBNames) : IProp GF :=
-  iprop(∃ i : Ino, bbolt.boltIno γ i ∗ bbolt.boltCloser γ)
+  iprop(∃ i : Ino, bbolt.boltIno γ i ∗ bbolt.boltCloser γ ∗ ⌜γ.lvl = 0⌝)
 
 /-- `db` is the open database `γ` with committed data `D`: half of bbolt's `boltState` (the other
 half is the backend's commit invariant's, `cmtInv`, through which a commit fires bbolt's update and a
@@ -502,6 +503,54 @@ theorem txLive_agree (tx : Loc) (γ : DBNames) (q1 q2 : Qp) (T1 T2 : bbolt.TxVie
   fs_law
   · iintro ⟨%H, -⟩; exact H.elim
   · exact bbolt.boltTx_agree tx γ q1 q2 T1 T2
+
+/-- What an open database keeps of its file says it was opened at level `0` (B10). -/
+theorem dbRestF_lvl [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (γ : DBNames) :
+    dbRestF (GF := GF) γ ⊢ dbRestF γ ∗ ⌜γ.lvl = 0⌝ := by
+  unfold dbRestF
+  iintro ⟨%i, Hi, Hc, %h⟩
+  isplitl [Hi Hc]
+  · iexists i
+    iframe Hi Hc
+    try (ipureintro; exact h)
+  · ipureintro; exact h
+
+/-- **The rest of a read transaction's thread token** (B10, #88, 2026-12-06): bbolt's read
+transaction holds a reader slot at its database's level (`levelTok γ.lvl`, `bbolt.DB.Begin.spec`), and
+the backend opens its database at level `0` (`dbRestF`), so of the caller's `threadTok`
+(`threadTok_level0`) the levels from `1` are left over; the backend keeps them with the read
+transaction (in its interval's `wgBody`, or a snapshot's `snapAt`) and gives them back with
+`Rollback`'s `levelTok 0`, a whole `threadTok` again (`rdRest_join`). -/
+def rdRest (γ : DBNames) : IProp GF := iprop(threadTokFrom 1 ∗ ⌜γ.lvl = 0⌝)
+
+instance rdRest_timeless (γ : DBNames) : Timeless (rdRest (GF := GF) γ) := by
+  unfold rdRest; infer_instance
+
+/-- The rest of a read transaction's thread token says its database is at level `0`. -/
+theorem rdRest_lvl (γ : DBNames) : rdRest (GF := GF) γ ⊢ rdRest γ ∗ ⌜γ.lvl = 0⌝ := by
+  unfold rdRest
+  iintro ⟨H, %h⟩
+  iframe H
+  try (ipureintro; first | exact ⟨h, h⟩ | exact h)
+
+/-- A thread token is a reader slot at a level-`0` database's level and the rest (`rdRest`). -/
+theorem rdRest_split (γ : DBNames) (h : γ.lvl = 0) :
+    threadTok (GF := GF) ⊢ levelTok γ.lvl ∗ rdRest γ := by
+  iintro Ht
+  icases threadTok_level0.1 $$ Ht with ⟨H0, H1⟩
+  unfold rdRest
+  rw [h]
+  iframe H0 H1
+  try (ipureintro; rfl)
+
+/-- `rdRest_split` backwards. -/
+theorem rdRest_join (γ : DBNames) :
+    levelTok (GF := GF) γ.lvl ∗ rdRest γ ⊢ threadTok := by
+  unfold rdRest
+  iintro ⟨H0, H1, %h⟩
+  rw [h]
+  iapply threadTok_level0.2
+  iframe H0 H1
 
 /-- **Each bucket of a read transaction's snapshot holds fewer than `2 ^ 61` entries** (bbolt's
 `boltTx_size`: a snapshot is read from the memory map of the database file, whose size `fileHolds`

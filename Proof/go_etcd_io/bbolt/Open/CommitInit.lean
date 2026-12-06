@@ -6,7 +6,7 @@ caller's atomic update commits at the create step (inside `os.OpenFile.specCreat
 new file's `OsMeta` is handed over, `crMeta`). `open_alloc_init` is the ghost part of that commit: the
 new, empty file into its crash invariant at phase `init` (`bfile_alloc_init`, value `initA`), the
 database's names allocated at `init`'s committed state `initC` (`openNames`), and the crash record of the
-empty data, `boltCrashRec ⟨mkGs B, N⟩ i ∅ ∅` (at version `initC.txid`, its evidence the synced mark),
+empty data, `boltCrashRec ⟨mkGs B, N, B.lvl⟩ i ∅ ∅` (at version `initC.txid`, its evidence the synced mark),
 with the client's half of the committed data; `Open` keeps the writer's share while `init` runs
 (`bFileI`), which `DB.init.specC` takes.
 -/
@@ -83,23 +83,23 @@ variable [sem : go.Semantics]
 /-- **A file to initialize into its crash invariant at phase `init`, the database named, the record
 of the empty data** (see the file header): a created file, or an existing one `needsInit` will
 re-initialize, given its init facts. -/
-theorem open_alloc_initG (N : Namespace) (path : GoString) (i : Ino) (m : OsMeta) (xs : List ByteG)
+theorem open_alloc_initG (N : Namespace) (lv : Nat) (path : GoString) (i : Ino) (m : OsMeta) (xs : List ByteG)
     (E : CoPset) (hfs : FsNoErr) (hl : xs.length = m.size) (hcut : m.cut = none)
     (hok : bCsOk initA ⟨m, xs, 0, 0, .idle⟩) :
     ⊢ ⧖ initC.txid -∗ osMeta (GF := GF) i (DFrac.own 1) m -∗ osBytes i 0 (DFrac.own 1) xs ={E}=∗
-      ∃ (B : BNs) (c : CsN), ⌜c.gc = B.bq ∧ c.N = crashN N⌝ ∗
+      ∃ (B : BNs) (c : CsN), ⌜c.gc = B.bq ∧ c.N = crashN N ∧ B.lvl = lv⌝ ∗
         bCsInv (GF := GF) { path := path, ino := i, cs := some c } ∗ cnReg B (some c.cg) ∗
         bFileI { path := path, ino := i, cs := some c } c m xs ∗
         openNames B initC ∗ boltStateDef B (1 : Qp).half (treeData initC) ∗
-        boltCrashRec ⟨mkGs B, N⟩ i ∅ ∅ := by
+        boltCrashRec ⟨mkGs B, N, B.lvl⟩ i ∅ ∅ := by
   iintro #Hrc Hm Hb
   imod ghostVar_alloc (GF := GF) () with ⟨%γbq, Hbq⟩
   imod bfile_alloc_init path i γbq (crashN N) m xs E hl hcut hok hfs $$ Hm Hb Hrc
     with ⟨%c, %hc, #Hci, Hfi, Hcv, #Hh, #Hsy⟩
   imod dghostVar_alloc (GF := GF) (some c.cg) with ⟨%gcn, Hreg⟩
   imod dghostVar_persist gcn 1 (some c.cg) $$ Hreg with #Hreg
-  imod openNames_alloc (GF := GF) γbq gcn initC E with ⟨%B, %HB, Hnames, Hst⟩
-  obtain ⟨hBbq, hBcn⟩ := HB
+  imod openNames_alloc (GF := GF) γbq gcn lv initC E with ⟨%B, %HB, Hnames, Hst⟩
+  obtain ⟨hBbq, hBcn, hBl⟩ := HB
   rw [← hBbq, ← hBcn]
   have hcgc : c.gc = B.bq := hc.1.trans hBbq.symm
   icases (ghostVar_split_half B.st _ _).1 $$ Hst with ⟨Hst1, Hst2⟩
@@ -107,7 +107,7 @@ theorem open_alloc_initG (N : Namespace) (path : GoString) (i : Ino) (m : OsMeta
   icases (ghostVar_split_half c.cg.cv _ _).1 $$ Hcv with ⟨Hcv1, Hcv2⟩
   ihave #Hinv := (show bCsInv (GF := GF) { path := path, ino := i, cs := some c } ⊢
       csInvIR c.N i c.g c.ga c.gc bCsOk (bR c.cg) from by unfold bCsInv; exact .rfl) $$ Hci
-  ihave Hrec : boltCrashRec (GF := GF) ⟨mkGs B, N⟩ i ∅ ∅ $$ [Hst1 Hbq1 Hcv1]
+  ihave Hrec : boltCrashRec (GF := GF) ⟨mkGs B, N, B.lvl⟩ i ∅ ∅ $$ [Hst1 Hbq1 Hcv1]
   · unfold boltCrashRec boltStateV boltStateVDef cRecDef
     rw [bnsOf_mkGs]
     iexists initC.txid, c
@@ -130,7 +130,7 @@ theorem open_alloc_initG (N : Namespace) (path : GoString) (i : Ino) (m : OsMeta
   imodintro
   iexists B, c
   isplitr
-  · ipureintro; exact ⟨hcgc, hc.2⟩
+  · ipureintro; exact ⟨hcgc, hc.2, hBl⟩
   iframe Hci Hfi Hnames Hrec
   isplitr
   · unfold cnReg; iexact Hreg
@@ -145,17 +145,17 @@ theorem open_alloc_initG (N : Namespace) (path : GoString) (i : Ino) (m : OsMeta
   iframe Hcv2; iframe Hh
 
 /-- **The created file into its crash invariant** (`open_alloc_initG` of the empty file). -/
-theorem open_alloc_init (N : Namespace) (path : GoString) (i : Ino) (E : CoPset) (hfs : FsNoErr) :
+theorem open_alloc_init (N : Namespace) (lv : Nat) (path : GoString) (i : Ino) (E : CoPset) (hfs : FsNoErr) :
     ⊢ ⧖ initC.txid -∗ osMeta (GF := GF) i (DFrac.own 1) newMeta ={E}=∗
-      ∃ (B : BNs) (c : CsN), ⌜c.gc = B.bq ∧ c.N = crashN N⌝ ∗
+      ∃ (B : BNs) (c : CsN), ⌜c.gc = B.bq ∧ c.N = crashN N ∧ B.lvl = lv⌝ ∗
         bCsInv (GF := GF) { path := path, ino := i, cs := some c } ∗ cnReg B (some c.cg) ∗
         bFileI { path := path, ino := i, cs := some c } c newMeta [] ∗
         openNames B initC ∗ boltStateDef B (1 : Qp).half (treeData initC) ∗
-        boltCrashRec ⟨mkGs B, N⟩ i ∅ ∅ := by
+        boltCrashRec ⟨mkGs B, N, B.lvl⟩ i ∅ ∅ := by
   iintro #Hrc Hm
   ihave Hb : osBytes (GF := GF) i 0 (DFrac.own 1) [] $$ []
   · iapply osBytes_nil
-  iapply open_alloc_initG N path i newMeta [] E hfs rfl rfl bCsOk_initA_new $$ Hrc Hm Hb
+  iapply open_alloc_initG N lv path i newMeta [] E hfs rfl rfl bCsOk_initA_new $$ Hrc Hm Hb
 
 end commit
 
@@ -169,31 +169,31 @@ variable [sem : go.Semantics] [os.Assumptions]
 /-- **What `Open` holds once it created the file of inode `i`** (the caller's update committed at the
 create): the created file in its crash invariant at phase `init` (`bFileI`), the database's names at
 `initC`, the client's half of the empty data and the caller's `Q γ i`. -/
-def openCreatedI (N : Namespace) (path : GoString) (D : Data) (Q : BoltName → Ino → IProp GF)
+def openCreatedI (N : Namespace) (lv : Nat) (path : GoString) (D : Data) (Q : BoltName → Ino → IProp GF)
     (i : Ino) : IProp GF :=
-  iprop(∃ (B : BNs) (c : CsN), ⌜c.gc = B.bq ∧ c.N = crashN N ∧ D = ∅⌝ ∗
+  iprop(∃ (B : BNs) (c : CsN), ⌜c.gc = B.bq ∧ c.N = crashN N ∧ D = ∅ ∧ B.lvl = lv⌝ ∗
       bCsInv (GF := GF) { path := path, ino := i, cs := some c } ∗ cnReg B (some c.cg) ∗
       bFileI { path := path, ino := i, cs := some c } c newMeta [] ∗
-      openNames B initC ∗ boltStateDef B (1 : Qp).half (treeData initC) ∗ Q ⟨mkGs B, N⟩ i)
+      openNames B initC ∗ boltStateDef B (1 : Qp).half (treeData initC) ∗ Q ⟨mkGs B, N, B.lvl⟩ i)
 
 /-- **What `Open` holds after `os.OpenFile`'s update over an absent name committed** (the outcome
 `o`): nothing after an outcome without a create (an error: the caller's update dropped); after the
 create of the inode `i`, `openCreatedI`. -/
-def openCreated (N : Namespace) (path : GoString) (D : Data) (Q : BoltName → Ino → IProp GF) :
+def openCreated (N : Namespace) (lv : Nat) (path : GoString) (D : Data) (Q : BoltName → Ino → IProp GF) :
     Option (Nat × Nat × Ino) → IProp GF
   | none => iprop(True)
-  | some (_, _, i) => openCreatedI N path D Q i
+  | some (_, _, i) => openCreatedI N lv path D Q i
 
 /-- **What the crash-mode `Open` holds of the file `i` it opened**: the caller's update over the
 file as a crash leaves it (`fileHoldsMDurCI`, through any `P` that gives it), not yet committed (`open_commitC` commits it;
 an `osAUnc`, B4-R (C1′): opened with the generation's token, `osAUnc_au`), or the created file
 (`openCreatedI`: the update committed at the create). -/
-def openedC (N : Namespace) (path : GoString) (D : Data) (Q : BoltName → Ino → IProp GF) (i : Ino) :
+def openedC (N : Namespace) (lv : Nat) (path : GoString) (D : Data) (Q : BoltName → Ino → IProp GF) (i : Ino) :
     IProp GF :=
   iprop((∃ (P Xf : IProp GF) (E : CoPset), ⌜E ⊆ (⊤ : CoPset) \ ↑N⌝ ∗ ⌜P ⊢ fileHoldsMDurCI (GF := GF) i D⌝ ∗
       osAUnc iprop(Xf ∗ P) (fun γ : BoltName => iprop(⌜γ.ns = N⌝ ∗ boltCrashRec γ i D D ∗ Xf))
         (fun γ => Q γ i) E) ∨
-    openCreatedI N path D Q i)
+    openCreatedI N lv path D Q i)
 
 /-- **The crash-mode `Open`'s file after its commit point**, of `OsMeta` `m` and bytes `xs`: idle
 at a committed state `C` of `D` (a file `needsInit` keeps, `open_commitC`), or at phase `init` a file
@@ -253,16 +253,16 @@ durable database, or a partly initialized durable file of the empty data), opene
 condition): re-initialized, at phase `init` (`open_alloc_initG`; the data empty: `openOK_initPartial`
 for a database, `fileInitC` for a partial one); kept, idle at its committed state (`open_alloc_idle`;
 a partial file kept is `init`'s database, `fileInit_openOK`). -/
-theorem open_commitC (N : Namespace) (E : CoPset) (hE : E ⊆ (⊤ : CoPset) \ ↑N) (X : IProp GF)
+theorem open_commitC (N : Namespace) (lv : Nat) (E : CoPset) (hE : E ⊆ (⊤ : CoPset) \ ↑N) (X : IProp GF)
     (path : GoString) (i : Ino) (D : Data)
     (Q : BoltName → IProp GF) (hfs : FsNoErr) (P : IProp GF)
     (hP : P ⊢ fileHoldsMDurCI (GF := GF) i D) :
     ⧖ initC.txid ∗ AU <{ X ∗ P }> @ E, ∅
       <{ ∀∀ (γ : BoltName), ⌜γ.ns = N⌝ ∗ boltCrashRec γ i D D ∗ X, COMM Q γ }> ⊢
     |={⊤}=> ∃ (B : BNs) (c : CsN) (m : OsMeta) (xs : List ByteG),
-      ⌜c.gc = B.bq ∧ c.N = crashN N ∧ m.maps = ∅ ∧ xs.length = m.size ∧ m.size < 2 ^ 62⌝ ∗
+      ⌜c.gc = B.bq ∧ c.N = crashN N ∧ m.maps = ∅ ∧ xs.length = m.size ∧ m.size < 2 ^ 62 ∧ B.lvl = lv⌝ ∗
       bCsInv (GF := GF) { path := path, ino := i, cs := some c } ∗ cnReg B (some c.cg) ∗
-      Q ⟨mkGs B, N⟩ ∗ openStC D { path := path, ino := i, cs := some c } c B m xs := by
+      Q ⟨mkGs B, N, B.lvl⟩ ∗ openStC D { path := path, ino := i, cs := some c } c B m xs := by
   iintro ⟨#Hrci, Hau⟩
   ihave Hacc := aupd_aacc $$ Hau
   unfold atomic_acc
@@ -276,16 +276,16 @@ theorem open_commitC (N : Namespace) (E : CoPset) (hE : E ⊆ (⊤ : CoPset) \ �
   try isimp only [tforall_cons, tforall_nil, Std.Tele.app, ULift.down] at Hcommit
   -- the commit, once the file is in its crash invariant
   ihave Htail : (∀ (B : BNs) (c : CsN) (m : OsMeta) (xs : List ByteG),
-      ⌜c.gc = B.bq ∧ c.N = crashN N ∧ m.maps = ∅ ∧ xs.length = m.size ∧ m.size < 2 ^ 62⌝ -∗
+      ⌜c.gc = B.bq ∧ c.N = crashN N ∧ m.maps = ∅ ∧ xs.length = m.size ∧ m.size < 2 ^ 62 ∧ B.lvl = lv⌝ -∗
       bCsInv (GF := GF) { path := path, ino := i, cs := some c } -∗ cnReg B (some c.cg) -∗
-      boltCrashRec ⟨mkGs B, N⟩ i D D -∗
+      boltCrashRec ⟨mkGs B, N, B.lvl⟩ i D D -∗
       openStC D { path := path, ino := i, cs := some c } c B m xs -∗
       |={closeMask N, ⊤}=> ∃ (B : BNs) (c : CsN) (m : OsMeta) (xs : List ByteG),
-        ⌜c.gc = B.bq ∧ c.N = crashN N ∧ m.maps = ∅ ∧ xs.length = m.size ∧ m.size < 2 ^ 62⌝ ∗
+        ⌜c.gc = B.bq ∧ c.N = crashN N ∧ m.maps = ∅ ∧ xs.length = m.size ∧ m.size < 2 ^ 62 ∧ B.lvl = lv⌝ ∗
         bCsInv (GF := GF) { path := path, ino := i, cs := some c } ∗ cnReg B (some c.cg) ∗
-        Q ⟨mkGs B, N⟩ ∗ openStC D { path := path, ino := i, cs := some c } c B m xs) $$ [Hcommit Hrestore HX]
+        Q ⟨mkGs B, N, B.lvl⟩ ∗ openStC D { path := path, ino := i, cs := some c } c B m xs) $$ [Hcommit Hrestore HX]
   · iintro %B %c %m %xs %hf #Hci #Hreg Hrec Hst
-    ihave Hc := Hcommit $$ %(⟨mkGs B, N⟩ : BoltName) [Hrec HX]
+    ihave Hc := Hcommit $$ %(⟨mkGs B, N, B.lvl⟩ : BoltName) [Hrec HX]
     · isplitr
       · ipureintro; rfl
       · iframe Hrec HX
@@ -305,7 +305,7 @@ theorem open_commitC (N : Namespace) (E : CoPset) (hE : E ⊆ (⊤ : CoPset) \ �
     obtain ⟨⟨hlt, hal⟩, hfok⟩ := himg
     obtain ⟨C, hC1, hC2, hC3, hC4, hC5, hC6, hC7, hC8⟩ :
         ∃ C, fileImage bs C ∧ C.metaOk ∧ treeOK C ∧ flFileOK bs C ∧ C.hwm * 4096 ≤ bs.length ∧
-          1 ≤ C.txid ∧ C.txid < 2 ^ 62 ∧ treeData C = D := by
+          1 ≤ C.txid ∧ C.txid < 2 ^ 63 ∧ treeData C = D := by
       rcases hfok with ⟨h0, -⟩ | h
       · omega
       · exact h
@@ -336,11 +336,11 @@ theorem open_commitC (N : Namespace) (E : CoPset) (hE : E ⊆ (⊤ : CoPset) \ �
             · right; unfold initByte; rw [List.getD_eq_getElem?_getD, h]; rfl)
           (fun k hk1 hk2 => absurd hk2 (by omega))
           (.inr ⟨by omega, hpg⟩)
-      imod open_alloc_initG N path i m (bs.map durB) (closeMask N) hfs hxl hcut hci $$ Hrci Hm Hb
+      imod open_alloc_initG N lv path i m (bs.map durB) (closeMask N) hfs hxl hcut hci $$ Hrci Hm Hb
         with ⟨%B, %c, %hc, #Hci, #Hreg, Hfi, Hnames, Hcst, Hrec⟩
       subst hD0
       have hf : c.gc = B.bq ∧ c.N = crashN N ∧ m.maps = ∅ ∧ (bs.map durB).length = m.size ∧
-          m.size < 2 ^ 62 := ⟨hc.1, hc.2, hmaps, hxl, by omega⟩
+          m.size < 2 ^ 62 ∧ B.lvl = lv := ⟨hc.1, hc.2.1, hmaps, hxl, by omega, hc.2.2⟩
       iapply Htail $$ %B %c %m %(bs.map durB) %hf Hci Hreg Hrec
       unfold openStC
       iright
@@ -348,11 +348,11 @@ theorem open_commitC (N : Namespace) (E : CoPset) (hE : E ⊆ (⊤ : CoPset) \ �
       ipureintro; exact ⟨rfl, by rw [hxf]; exact hr, by omega⟩
     · -- kept: idle at its committed state
       ihave #HrcC := fileRcpt_get bs C hC1 hC2 $$ Hrc
-      imod open_alloc_idle N path i D C m bs (closeMask N) hfs hok hsz h8 (by rw [hlo, hsz])
+      imod open_alloc_idle N lv path i D C m bs (closeMask N) hfs hok hsz h8 (by rw [hlo, hsz])
         (by rw [hhi, hsz]) hcut hxsm (by rw [hsz]; exact hal) $$ HrcC Hm Hb
         with ⟨%B, %c, %hc, #Hci, #Hreg, Hm, Hb, Hnames, Hcst, Hrec⟩
       have hf : c.gc = B.bq ∧ c.N = crashN N ∧ m.maps = ∅ ∧ (bs.map durB).length = m.size ∧
-          m.size < 2 ^ 62 := ⟨hc.1, hc.2, hmaps, hxl, by rw [hsz]; exact hlt⟩
+          m.size < 2 ^ 62 ∧ B.lvl = lv := ⟨hc.1, hc.2.1, hmaps, hxl, by rw [hsz]; exact hlt, hc.2.2⟩
       iapply Htail $$ %B %c %m %(bs.map durB) %hf Hci Hreg Hrec
       unfold openStC
       ileft
@@ -372,10 +372,10 @@ theorem open_commitC (N : Namespace) (E : CoPset) (hE : E ⊆ (⊤ : CoPset) \ �
     · -- re-initialized
       have hci : bCsOk initA ⟨m, bs.map durB, 0, 0, .idle⟩ :=
         bCsOk_initA_dur m bs hsz hlo hhi hle hb hpc hord
-      imod open_alloc_initG N path i m (bs.map durB) (closeMask N) hfs hxl hcut hci $$ Hrci Hm Hb
+      imod open_alloc_initG N lv path i m (bs.map durB) (closeMask N) hfs hxl hcut hci $$ Hrci Hm Hb
         with ⟨%B, %c, %hc, #Hci, #Hreg, Hfi, Hnames, Hcst, Hrec⟩
       have hf : c.gc = B.bq ∧ c.N = crashN N ∧ m.maps = ∅ ∧ (bs.map durB).length = m.size ∧
-          m.size < 2 ^ 62 := ⟨hc.1, hc.2, hmaps, hxl, by omega⟩
+          m.size < 2 ^ 62 ∧ B.lvl = lv := ⟨hc.1, hc.2.1, hmaps, hxl, by omega, hc.2.2⟩
       iapply Htail $$ %B %c %m %(bs.map durB) %hf Hci Hreg Hrec
       unfold openStC
       iright
@@ -388,11 +388,11 @@ theorem open_commitC (N : Namespace) (E : CoPset) (hE : E ⊆ (⊤ : CoPset) \ �
       have hxsm : ∃ l, m.xs = some l ∧ ∀ x ∈ l, x = m.size := by
         obtain ⟨l, hl, hall⟩ := hxs
         exact ⟨l, hl, fun x hx => (hall x hx).trans hsz.symm⟩
-      imod open_alloc_idle N path i ∅ C m bs (closeMask N) hfs hok hsz (by omega) (by rw [hlo, hsz])
+      imod open_alloc_idle N lv path i ∅ C m bs (closeMask N) hfs hok hsz (by omega) (by rw [hlo, hsz])
         (by rw [hhi, hsz]) hcut hxsm (by rw [hsz, h16]) $$ HrcC Hm Hb
         with ⟨%B, %c, %hc, #Hci, #Hreg, Hm, Hb, Hnames, Hcst, Hrec⟩
       have hf : c.gc = B.bq ∧ c.N = crashN N ∧ m.maps = ∅ ∧ (bs.map durB).length = m.size ∧
-          m.size < 2 ^ 62 := ⟨hc.1, hc.2, hmaps, hxl, by omega⟩
+          m.size < 2 ^ 62 ∧ B.lvl = lv := ⟨hc.1, hc.2.1, hmaps, hxl, by omega, hc.2.2⟩
       iapply Htail $$ %B %c %m %(bs.map durB) %hf Hci Hreg Hrec
       unfold openStC
       ileft
@@ -417,7 +417,7 @@ update commits with the new file's crash record (`open_alloc_init`, from the new
 claim as `crOut` leaves it; at an outcome without a create, it aborts and is dropped. (B4-R (C1′), folded
 2026-12-06) Both updates are `osAUnc`s: each opening of `os.OpenFile`'s passes its token to the caller's
 (`osAUnc_coiter`), at the caller's mask `boltAuMaskC N` inside `osAuMask`. -/
-theorem open_au_create (N : Namespace) (path : GoString) (j : Ino) (b : GoString) (h : NamesH)
+theorem open_au_create (N : Namespace) (lv : Nat) (path : GoString) (j : Ino) (b : GoString) (h : NamesH)
     (r : Qp) (D : Data) (Q : BoltName → Ino → IProp GF) (hfs : FsNoErr) (hn : h.cur !! b = none) :
     ⧖ initC.txid ∗
       osAUnc iprop(osNames j (.only [b]) (DFrac.own r) h ∗ openFileC h b D)
@@ -425,7 +425,7 @@ theorem open_au_create (N : Namespace) (path : GoString) (j : Ino) (b : GoString
           boltCrashRec x.1 x.2.2 D D ∗ crOut j b h (DFrac.own r) x.2.1))
         (fun x => Q x.1 x.2.2) (boltAuMaskC N) ⊢
     osAUnc (osNames j (.only [b]) (DFrac.own r) h)
-      (fun o => iprop(crOut j b h (DFrac.own r) o ∗ crMeta o)) (openCreated N path D Q) := by
+      (fun o => iprop(crOut j b h (DFrac.own r) o ∗ crMeta o)) (openCreated N lv path D Q) := by
   have hf : openFileC (GF := GF) h b D = iprop(⌜D = ∅⌝) := by unfold openFileC; rw [hn]
   rw [hf]
   iintro ⟨#Hrc, Hau⟩
@@ -464,10 +464,10 @@ theorem open_au_create (N : Namespace) (path : GoString) (j : Ino) (b : GoString
       obtain ⟨x, s, i⟩ := xsi
       dsimp only [crMeta, openCreated]
       icases Hβ with ⟨Ho, Hm⟩
-      imod open_alloc_init N path i ∅ hfs $$ Hrc Hm with ⟨%B, %c, %Hc, #Hci, #Hreg, Hfi, Hnames, Hst, Hrec⟩
+      imod open_alloc_init N lv path i ∅ hfs $$ Hrc Hm with ⟨%B, %c, %Hc, #Hci, #Hreg, Hfi, Hnames, Hst, Hrec⟩
       icases Hcl with ⟨-, Hco⟩
       subst hD
-      imod Hco $$ %(((⟨mkGs B, N⟩ : BoltName), some (x, s, i), i) : BoltName × Option (Nat × Nat × Ino) × Ino)
+      imod Hco $$ %(((⟨mkGs B, N, B.lvl⟩ : BoltName), some (x, s, i), i) : BoltName × Option (Nat × Nat × Ino) × Ino)
           [Ho Hrec] with HQ
       · iframe Ho Hrec
         ipureintro; exact ⟨rfl, rfl⟩
@@ -476,7 +476,7 @@ theorem open_au_create (N : Namespace) (path : GoString) (j : Ino) (b : GoString
       unfold openCreatedI
       iexists B, c
       iframe Hci Hreg Hfi Hnames Hst HQ
-      ipureintro; exact ⟨Hc.1, Hc.2, rfl⟩
+      ipureintro; exact ⟨Hc.1, Hc.2.1, rfl, Hc.2.2⟩
 
 end au
 

@@ -260,26 +260,22 @@ theorem wdbW'_ok (fr : Bool) (K : BC) (tx : Loc) (v : View) (w : WDb) :
   · ipureintro; exact h
   · ipureintro; exact h
 
-/-- **The writer's next txid does not wrap** (maintainer 12, item 1): the receipts of `wdbLive`
-and the core's bounds (`isBoltCoreP_txid_lt`). For `Commit`'s `htx63`. -/
-theorem wdbW'_txid_lt (fr : Bool) (K : BC) (tx : Loc) (v : View) (w : WDb) :
-    K.core (GF := GF) ∗ wdbW' fr K tx v w ⊢ wdbW' fr K tx v w ∗ ⌜w.C.txid + 1 < 2 ^ 63⌝ := by
-  unfold wdbW' wdbLive BC.core
-  iintro ⟨Hc, ⟨Hg, Hfl, Hsp, Hr⟩, Hok, Ht⟩
-  icases isBoltCoreP_txid_lt K.B K.N K.db K.p K.sp K.t0 w.C.txid $$ [Hc Hr] with ⟨Hr, %h⟩
-  · iframe
+/-- **The writer's receipt** (B10, R1): `wdbLive`'s persistent receipt of the committed txid, which
+`Commit` raises by a step to bound the next txid (`isBoltCoreP_preceipt_lt`, for `htx63`). -/
+theorem wdbW'_preceipt (fr : Bool) (K : BC) (tx : Loc) (v : View) (w : WDb) :
+    wdbW' (GF := GF) fr K tx v w ⊢ wdbW' fr K tx v w ∗ ⧖ w.C.txid := by
+  unfold wdbW' wdbLive
+  iintro ⟨⟨Hg, Hfl, Hsp, #Hr⟩, Hok, Ht⟩
   iframe
-  ipureintro; exact h
+  iframe #
 
-/-- `wdbW'_txid_lt` for `wdbW`. -/
-theorem wdbW_txid_lt (K : BC) (tx : Loc) (v : View) (w : WDb) :
-    K.core (GF := GF) ∗ wdbW K tx v w ⊢ wdbW K tx v w ∗ ⌜w.C.txid + 1 < 2 ^ 63⌝ := by
-  unfold wdbW wdbLive BC.core
-  iintro ⟨Hc, ⟨Hg, Hfl, Hsp, Hr⟩, Hok⟩
-  icases isBoltCoreP_txid_lt K.B K.N K.db K.p K.sp K.t0 w.C.txid $$ [Hc Hr] with ⟨Hr, %h⟩
-  · iframe
+/-- `wdbW'_preceipt` for `wdbW`. -/
+theorem wdbW_preceipt (K : BC) (tx : Loc) (v : View) (w : WDb) :
+    wdbW (GF := GF) K tx v w ⊢ wdbW K tx v w ∗ ⧖ w.C.txid := by
+  unfold wdbW wdbLive
+  iintro ⟨⟨Hg, Hfl, Hsp, #Hr⟩, Hok⟩
   iframe
-  ipureintro; exact h
+  iframe #
 
 /-- **The writer's database side after a failed remap, flagged** (`wdbLost` with `wdbOK' fr` and
 the writer's `fbTok`). -/

@@ -119,6 +119,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.KVStoreApi
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BuiltRestart
 public import Proof.go_etcd_io.etcd.server.v3.lease.LessorRecover
 public import Proof.go_etcd_io.etcd.server.v3.lease.LessorSlot
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.MemberDir
 
 @[expose] public section
 
@@ -138,17 +139,17 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
-/-- **`NewServer(cfg)`** (see the file header), in the auth mode `on` and the compaction mode `cmp`:
+/-- **`NewServer(cfg)`** (see the file header), in the auth mode `on`:
 the one written-out triple (step 6 of `notes/spec-first-plan.md`'s hubs, 2026-11-03: until then
 `NewServer.spec` and `NewServer.specM` were full copies of it at fixed modes, each about 200 lines,
 and every change to the construction was made three times; they are its instances below). The
-compaction mode `cmp` (the KV admits compaction requests) and the compactor by its slot
-(`v3compactor.bootCfg`: off in either mode, or on in compaction mode), compaction with auth off. With auth on, the simple token provider (and,
+compactor by its slot (`v3compactor.bootCfg`: off, or on in revision or periodic mode; the KV admits compaction
+requests in either auth mode, since the `cmp` removal's Stages B and B′). With auth on, the simple token provider (and,
 auth-lease S3c, 2026-11-15, in a granting cluster no lease expiring; until then no lease granted); the KV invariant, the raft environment and the built part are the mode's (`kvInvM on`,
 `srvErM on`, `srvBuiltG on`, `ServerOn.lean`; at `on = false` today's: `kvInvM_false`, ...). With auth
 on, the proof (`NewServer.wp_proofG`) takes the auth store's construction as the contract
 `authSrvTP true` (`AuthSrv.lean`). -/
-abbrev NewServer.specG (on cmp : Bool) : Prop :=
+abbrev NewServer.specG (on : Bool) : Prop :=
   ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft)
     (id : w64) (ctxs : List (List w8)) (ρ : ReqNames) (E₀ : apply.AEnv GF) (N : Nat)
     (Φs : w64 → w64 → List w8 → GName → IProp GF)
@@ -173,8 +174,6 @@ abbrev NewServer.specG (on cmp : Bool) : Prop :=
   (clusterNoSnap γ.cl → 2 ^ 48 ≤ uint.Z cfg.SnapshotCatchUpEntries') →
   ρ.rd.kv.c0 = W64 0 → ρ.rd.kv.ch0 = apply.alarmChain on false false →
   ρ.rd.kv.log0 = [[], []] →
-  -- (M2's apply side, item 14') the KV names' compaction mode the stand-in's
-  ρ.rd.kv.cmp = cmp →
   -- the configuration (`mvcc.New`'s premise on the batch limit: unit N1, 2026-10-17;
   -- `nonissues/etcd-compaction-negative-batch-limit.md`)
   -- (sweep repairs 1, R1-2: the logger, until then `cfg.Logger' ≠ null` here, is the precondition's
@@ -189,15 +188,10 @@ abbrev NewServer.specG (on cmp : Bool) : Prop :=
   -- restriction, the code accepts any budget and from 5000 on one nested transaction panics every
   -- member's apply; etcd's default (128) meets it
   v3rpc.maxTxnOpsOk (sint.Z cfg.MaxTxnOps') →
-  -- the auto-compactor's configuration against the KV's compaction mode and the cluster's retention
-  -- (the compactor's slot, `v3compactor.bootCfg`: off in either mode, or on in compaction mode in
-  -- revision or periodic mode; K1 of `notes/k8s-compactor-plan.md`, 2026-11-04, the user's approval;
-  -- until then inline, the compactor on exactly in compaction mode)
-  v3compactor.bootCfg cfg.AutoCompactionMode' cfg.AutoCompactionRetention' cmp ρ.rd.kv.cret →
-  -- compaction with auth off (M2's scope; a coupling of the auth mode and the KV's)
-  (cmp = true → on = false) →
-  -- the stand-in's mode the server's (`envAgree`'s `E.γ.cm = E.cmp` reads it off the post)
-  E₀.cmp = cmp →
+  -- the auto-compactor's configuration against the cluster's retention (the compactor's slot,
+  -- `v3compactor.bootCfg`: off, or on in revision or periodic mode; K1 of `notes/k8s-compactor-plan.md`,
+  -- 2026-11-04, the user's approval; until the `cmp` removal, on only in compaction mode)
+  v3compactor.bootCfg cfg.AutoCompactionMode' cfg.AutoCompactionRetention' ρ.rd.kv.cret →
   -- (R8, 2026-11-07) the stand-in's KV witness the server's at the read names (`srvKVInvsM`'s
   -- `E.Nx = kvNxM on ρ.rd`, `srvApi.kvNx` per mode, which `envAgree`'s `E.Nx = E₀.Nx` reads off the post)
   E₀.Nx = srvApi.kvNx ρ.rd on →
@@ -408,7 +402,7 @@ the in-process spec): `NewServer.specG` (its comments there) with the binder `γ
 `γl`'s lessor map authority at `∅` and the start's slot `lease.lessorSlot γl`, what `lease.NewLessor.specAt`
 takes), first in the precondition, and in the post `mvcc.api.mvccLeases E.γ = γl`. `NewServer.wp_proofGAt`
 proves it; `NewServer.wp_proofG` derives `specG` from it by allocating the slot (`lease.lessorSlot_alloc`). -/
-abbrev NewServer.specGAt (on cmp : Bool) : Prop :=
+abbrev NewServer.specGAt (on : Bool) : Prop :=
   ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft)
     (id : w64) (ctxs : List (List w8)) (ρ : ReqNames) (E₀ : apply.AEnv GF) (N : Nat)
     (Φs : w64 → w64 → List w8 → GName → IProp GF)
@@ -422,13 +416,10 @@ abbrev NewServer.specGAt (on cmp : Bool) : Prop :=
   (clusterNoSnap γ.cl → 2 ^ 48 ≤ uint.Z cfg.SnapshotCatchUpEntries') →
   ρ.rd.kv.c0 = W64 0 → ρ.rd.kv.ch0 = apply.alarmChain on false false →
   ρ.rd.kv.log0 = [[], []] →
-  ρ.rd.kv.cmp = cmp →
   mvcc.batchLimitOk cfg.CompactionBatchLimit' →
   v3rpc.etcdMaxRequestBytesOk (uint.nat cfg.MaxRequestBytes') →
   v3rpc.maxTxnOpsOk (sint.Z cfg.MaxTxnOps') →
-  v3compactor.bootCfg cfg.AutoCompactionMode' cfg.AutoCompactionRetention' cmp ρ.rd.kv.cret →
-  (cmp = true → on = false) →
-  E₀.cmp = cmp →
+  v3compactor.bootCfg cfg.AutoCompactionMode' cfg.AutoCompactionRetention' ρ.rd.kv.cret →
   E₀.Nx = srvApi.kvNx ρ.rd on →
   threadBound GF ≤ backend.rdPoolN →
   receiptBound GF ≤ 2 ^ 48 → receiptBound GF ≤ N + 1 →
@@ -512,7 +503,7 @@ boot ones and the readiness cell), first in the precondition, and in the post th
 boots) With a frame `R` that `bootstrap`'s contract borrows for the call (`bootstrapContractF R`, in place of
 `bootstrapContract`): the caller gives `R` and gets it back in the post, on every path; `specGAt` is the case
 `R = emp`. -/
-abbrev NewServer.specGAtA (on cmp : Bool) : Prop :=
+abbrev NewServer.specGAtA (on : Bool) : Prop :=
   ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft)
     (id : w64) (ctxs : List (List w8)) (ρ : ReqNames) (E₀ : apply.AEnv GF) (N : Nat)
     (Φs : w64 → w64 → List w8 → GName → IProp GF)
@@ -530,13 +521,10 @@ abbrev NewServer.specGAtA (on cmp : Bool) : Prop :=
   (clusterNoSnap γ.cl → 2 ^ 48 ≤ uint.Z cfg.SnapshotCatchUpEntries') →
   ρ.rd.kv.c0 = W64 0 → ρ.rd.kv.ch0 = apply.alarmChain on false false →
   ρ.rd.kv.log0 = [[], []] →
-  ρ.rd.kv.cmp = cmp →
   mvcc.batchLimitOk cfg.CompactionBatchLimit' →
   v3rpc.etcdMaxRequestBytesOk (uint.nat cfg.MaxRequestBytes') →
   v3rpc.maxTxnOpsOk (sint.Z cfg.MaxTxnOps') →
-  v3compactor.bootCfg cfg.AutoCompactionMode' cfg.AutoCompactionRetention' cmp ρ.rd.kv.cret →
-  (cmp = true → on = false) →
-  E₀.cmp = cmp →
+  v3compactor.bootCfg cfg.AutoCompactionMode' cfg.AutoCompactionRetention' ρ.rd.kv.cret →
   E₀.Nx = srvApi.kvNx ρ.rd on →
   threadBound GF ≤ backend.rdPoolN →
   receiptBound GF ≤ 2 ^ 48 → receiptBound GF ≤ N + 1 →
@@ -612,22 +600,67 @@ abbrev NewServer.specGAtA (on cmp : Bool) : Prop :=
           □ (⌜on = true⌝ → srvAuthStoreOn srv E.authMode E.RD) ∗
           srvStop.keep srv cfg E γrn γk) }}
 
-/-- **`NewServer(cfg)` with auth off**, in either compaction mode (the caller's): `NewServer.specG`
-at `on = false` (`NewServer.wp_proof`). -/
-abbrev NewServer.spec : Prop := ∀ cmp : Bool, NewServer.specG (GF := GF) (hG := hG) false cmp
+/-- **`NewServer(cfg)` with auth off**: `NewServer.specG` at `on = false` (`NewServer.wp_proofOff`). (One-spec M2
+step 0, 2026-12-06: until then `NewServer.spec`, renamed so that the name is the one triple's below; the same text.
+The name stays only for the generated Link, until M4 moves its users.) -/
+abbrev NewServer.specOff : Prop := NewServer.specG (GF := GF) (hG := hG) false
 
 /-- **`NewServer` with auth off and the lessor at the caller's name** (F7 step 2): `NewServer.specGAt` at
-`on = false`, in either compaction mode (`NewServer.wp_proofAt`; `etcdstart.newServerMode.specAt`'s callee). -/
-abbrev NewServer.specAt : Prop := ∀ cmp : Bool, NewServer.specGAt (GF := GF) (hG := hG) false cmp
+`on = false` (`NewServer.wp_proofAt`; `etcdstart.newServerMode.specAt`'s callee). -/
+abbrev NewServer.specAt : Prop := NewServer.specGAt (GF := GF) (hG := hG) false
 
 /-- **`NewServer` with auth off, the lessor and the auth names at the caller's, and `bootstrap`'s contract
-with a frame** (2026-11-27): `NewServer.specGAtA` at `on = false`, in either compaction mode
+with a frame** (2026-11-27): `NewServer.specGAtA` at `on = false`
 (`NewServer.wp_proofAtA`; `etcdstart.newServerMode.specF`'s callee). -/
-abbrev NewServer.specAtA : Prop := ∀ cmp : Bool, NewServer.specGAtA (GF := GF) (hG := hG) false cmp
+abbrev NewServer.specAtA : Prop := NewServer.specGAtA (GF := GF) (hG := hG) false
 
-/-- **`NewServer(cfg)` in the auth mode `on`, the compactor off**: `NewServer.specG` at
-`cmp = false` (`NewServer.wp_proofM`; the auth plan's E2i). -/
-abbrev NewServer.specM (on : Bool) : Prop := NewServer.specG (GF := GF) (hG := hG) on false
+/-- **`NewServer(cfg)` in the auth mode `on`**: `NewServer.specG` (`NewServer.wp_proofM`; the auth plan's E2i). -/
+abbrev NewServer.specM (on : Bool) : Prop := NewServer.specG (GF := GF) (hG := hG) on
+
+/-- **`NewServer(cfg)`, one case of the one triple** (one-spec M2, 2026-12-06; drafted as `NewServer.specOne`,
+M0): for the custody `κ` and the data directory's state `ds` (§1.1), in the
+auth mode `on` that `srvModeOk` admits. The precondition: the environment, the
+configuration, the bootstrap contract (until M2), the thread token, the data directory, raft's log invariant, the
+request ids, the KV state, the lessor's and the auth names, the network and its lent frame `R`. On success: the built
+part at the start point `dsStart ds A' D'` with the loop in `κ`'s keep mode, the served rows, the network, the lease
+subsystem, the stop's keep and the directory's keep row `srvDirRun κ`; on error, `srvDirErr κ`. -/
+abbrev NewServer.specCase (κ : SrvCustody GF) (ds : DirState) (on : Bool) : Prop :=
+  ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft) (id : w64) (ρ : ReqNames)
+    (E₀ : apply.AEnv GF) (N : Nat) (γn : NetNames GF) (dir : w64 → List GoString) (m : lease.Mode) (γl : GName)
+    (γa : auth.AuthNames) (R : IProp GF),
+  srvModeOk ds on →
+  {{ "#Henv" ∷ MemberDir.envOk ∗
+     "#Hcfg" ∷ MemberDir.cfgOk cfg U γ id dir ρ on m N ∗
+     "#Hboot" ∷ MemberDir.bootContract R cfg U γ id N dir ds ∗
+     "Htok" ∷ threadTok ∗
+     "Hdir" ∷ srvMemberDir κ γ ρ id cfg.DataDir' ds ∗
+     "#Hsrl" ∷ srvRaftLogInv ρ.rd.raft ∗
+     "Hids" ∷ srvReqIds ρ E₀ id ∗
+     "Hkv" ∷ MemberDir.kvMember on ρ E₀ ∗
+     "Hlease" ∷ lease.lessorFresh γl ∗
+     "Hauth" ∷ auth.namesFresh on γa ∗
+     "Hnet" ∷ rafthttp.memberNet γn (srvNet γ) γ.vs id dir ∗ "HR" ∷ R }}
+    (App (Val (@! NewServer)) (Val #cfg))
+  {{ (srv : Loc) (err : GoInterface), RET (PairV #srv #err); R ∗ (
+      (⌜srv = null ∧ err ≠ GoInterface.nil⌝ ∗ threadTok ∗ srvDirErr κ) ∨
+      ⌜err = GoInterface.nil⌝ ∗ threadTok ∗
+        ∃ (γA : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (γrn : RNNames GF)
+          (b : GoInterface) (γk : GName) (τ : SrvTr GF) (at₀ : w64) (A' : List EntryModel) (D' : backend.Data),
+          ⌜envAgree E E₀ ∧ E.authOn = on ∧ (on = true → E.authMode = .on γa) ∧
+            mvcc.api.mvccLeases E.γ = γl ∧ dsStart ds A' D'⌝ ∗
+          MemberDir.srvBuiltS on γa srv γA ci TM E ρ E₀ id γn γk γrn b at₀ A' N
+            (rnWalTokLM κ.keeps γrn (srvRAddr srv)) ∗
+          MemberDir.srvServed srv E cfg on ∗
+          MemberDir.netUp γn srv id τ ∗
+          MemberDir.srvLeaseRun on srv E m γ.vs ds D' ∗
+          srvStop.keep srv cfg E γrn γk ∗
+          srvDirRun κ γ id cfg.DataDir' γrn) }}
+
+/-- **`NewServer(cfg)`** (the one-spec plan, `notes/etcd-one-spec-plan.md` §1): for every custody `κ`, data
+directory state `ds` and mode `on`, the case `NewServer.specCase κ ds on` (`NewServer.wp_proof`, by
+cases: `(solo, fresh)` and `(solo, stopped)` proved, the others its gated law `NewServer.arm.law`). -/
+abbrev NewServer.spec : Prop :=
+  ∀ (κ : SrvCustody GF) (ds : DirState) (on : Bool), NewServer.specCase (GF := GF) (hG := hG) κ ds on
 
 end spec
 

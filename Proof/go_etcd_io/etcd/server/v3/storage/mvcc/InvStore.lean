@@ -5804,6 +5804,64 @@ theorem ctxErrorf_ok (err : GoInterface) :
   | nil => exact absurd rfl Hn
   | ok ii => iexists ii; ipureintro; rfl
 
+/-- **A context error wrapped by `%w`, the outermost prefix `pre`** (persistent; #84 (ii) S6,
+2026-12-05): `ctxErrorf` with its chain's first prefix pinned. A read-only `Txn`'s context error is
+`executeTxn`'s `fmt.Errorf("applyTxn: failed Range: %w", err)` (`txn/txn.go:162`) over `rangeKeys`'
+(`ctxErrorfAt go!"applyTxn: failed Range: "`), so its description starts with that text. -/
+def ctxErrorfAt (pre : GoString) (err : GoInterface) : IProp GF :=
+  iprop(∃ (ps : List GoString) (c : GoInterface),
+    EtcdGrove.fmt.wrapChain (pre :: ps) err c ∗ _root_.Perennial.context.isCtxErr c)
+
+omit package_sem in
+instance ctxErrorfAt_persistent (pre : GoString) (err : GoInterface) :
+    Persistent (ctxErrorfAt (GF := GF) pre err) := by
+  unfold ctxErrorfAt; infer_instance
+
+omit package_sem in
+/-- `ctxErrorfAt` forgets its prefix. -/
+theorem ctxErrorfAt_ctxErrorf (pre : GoString) (err : GoInterface) :
+    ctxErrorfAt (GF := GF) pre err ⊢ ctxErrorf err := by
+  unfold ctxErrorfAt ctxErrorf go_etcd_io.etcd.cache.v3.ctxWrapErr
+  iintro ⟨%ps, %c, #Hch, #Hc⟩
+  iexists (pre :: ps), c
+  isplitr
+  · ipureintro; simp
+  iframe Hch Hc
+
+omit package_sem in
+/-- **`fmt.Errorf(pre ++ "%w", e)` of a `ctxErrorf`** is a `ctxErrorfAt pre`. -/
+theorem ctxErrorfAt_wrap (ii : GoInterfaceOk) (e : GoInterface) (pre : GoString) :
+    EtcdGrove.fmt.errorfWrapIs (GF := GF) ii e pre -∗ ctxErrorf e -∗
+      ctxErrorfAt pre (GoInterface.ok ii) := by
+  iintro #Hw #He
+  unfold ctxErrorf go_etcd_io.etcd.cache.v3.ctxWrapErr
+  unfold ctxErrorfAt
+  icases He with ⟨%pres, %c, -, #Hch, #Hc⟩
+  iexists pres, c
+  iframe Hc
+  rw [EtcdGrove.fmt.wrapChain_cons]
+  iexists ii
+  isplitr
+  · ipureintro; rfl
+  iunfold EtcdGrove.fmt.errorfWrapIs at Hw
+  icases Hw with (#Hm | #Hw)
+  · ileft; iexact Hm
+  · iright; iexists e; iframe Hw Hch
+
+omit package_sem in
+theorem ctxErrorfAt_ne_nil (pre : GoString) (err : GoInterface) :
+    ctxErrorfAt (GF := GF) pre err ⊢ ⌜err ≠ GoInterface.nil⌝ := by
+  iintro #H
+  ihave #H' := ctxErrorfAt_ctxErrorf pre err $$ H
+  iapply ctxErrorf_ne_nil err $$ H'
+
+omit package_sem in
+theorem ctxErrorfAt_ok (pre : GoString) (err : GoInterface) :
+    ctxErrorfAt (GF := GF) pre err ⊢ ∃ ii : GoInterfaceOk, ⌜err = GoInterface.ok ii⌝ := by
+  iintro #H
+  ihave #H' := ctxErrorfAt_ctxErrorf pre err $$ H
+  iapply ctxErrorf_ok err $$ H'
+
 /-- **`rangeKeys`' error for a done context** (persistent; k8s etcd3 7c-2 part 2, G2-a,
 2026-11-06): `ctxErrorf`; `fmt.ErrorfWrap`'s error (`fmt.errorfWrapIs`: the model's, with its
 message cell, or Go's `*fmt.wrapError`), whose description (`errorfWrap_descIs`; until errdesc stage 2b,
