@@ -2496,7 +2496,7 @@ theorem NewServer.wp_proofRG
     unfold srvFieldsBuilt srvLeadInv
     rw [show ρ.rd.raft.raft = γ by rw [HρRaft]]
     iframe #
-    ipureintro; exact ⟨⟨rfl, rfl, Hhknn⟩, rfl, rfl, ⟨rfl, rfl⟩, d.γB, _, rfl, rfl,
+    ipureintro; exact ⟨⟨rfl, rfl, Hhknn⟩, rfl, rfl, ⟨rfl, rfl, rfl⟩, d.γB, _, rfl, rfl,
       ({ d with cm := true } : mvcc.KBReal), alst, astl, lp, rfl, rfl, rfl, HmB⟩
   isplitr
   · -- `#Hreqb`

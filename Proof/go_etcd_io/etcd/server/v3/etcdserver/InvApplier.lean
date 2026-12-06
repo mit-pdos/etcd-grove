@@ -738,12 +738,17 @@ and the store having no mode.) (Auth-lease S4 item 7b) No lessor window open (`E
 entry, on a copy of `E`; and (K1, F4) the apply thread's share of the store's state a quarter (`E.stq = ¼`), the
 lessor-window tie (`srvApi.winTieRes`, in `srvKVInvs`) holding the other quarter. (msm-noax,
 2026-12-04) The backend's table has the `members` bucket (`bootOk`'s `hmbP`; a snapshot's backend has
-the old one's parameters), which `applyConfChange`'s member save takes. -/
+the old one's parameters), which `applyConfChange`'s member save takes. (d6 §13.12.5, option A) The entry's target
+witness `E.NxT` is the chain's `E.Nx` (the default). -/
 def srvEnvOk (s : Loc) (γ : ApplyNames) (ci : Loc) (E : apply.AEnv GF) (cl : Loc) : Prop :=
-  E.FS = srvFS s ∧ E.ciC = srvCiC γ ci ∧ (E.win = none ∧ E.stq = (1 : Qp).half.half) ∧
+  E.FS = srvFS s ∧ E.ciC = srvCiC γ ci ∧ (E.win = none ∧ E.stq = (1 : Qp).half.half ∧ E.NxT = E.Nx) ∧
     ∃ (γB : backend.BNames) (H : IProp GF), E.RO = srvRestOwnH E.authMode γB cl H ∧ E.RW = srvRestRWH γB H ∧
       ∃ (B : mvcc.KBReal) (al st lp : Loc), E.BkTie = srvBkTie B ∧ B.γB = γB ∧
         H = srvObjsOn al st lp cl B.be ∧ B.P.has mvcc.membersBI
+
+/-- The server's entry target witness is its chain witness (`srvEnvOk`). -/
+theorem srvEnvOk_nxT {s : Loc} {γ : ApplyNames} {ci : Loc} {E : apply.AEnv GF} {cl : Loc}
+    (h : srvEnvOk s γ ci E cl) : E.NxT = E.Nx := h.2.2.1.2.2
 
 /-- **The server's current backend, with its hooks** (persistent; 2026-11-02, the user's approval,
 branch `snap-window`): the store's backend `d` (`E.γ.kb`) is the real backend whose batch lock has

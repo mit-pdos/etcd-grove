@@ -22693,6 +22693,49 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   `specTM`→`specT`, `wp_proofM`→`wp_proof`, `wp_proofTM`→`wp_proofT`. So **`recoverSnapshot.spec`'s and `specT`'s text
   changes**: `specAtM` in place of `specAt` at the same arguments (stronger: `specAt` is `specAtM`'s plain instance,
   `specAt_of_M`, kept). Link: the plain and `+T` entries again.
+
+## 2026-12-06 — d6 §13.12.5 option (A): `AEnv.NxT`, the end builder's target premise in `envAus`, the certificates give `E.NxT` (branch `imgrow11/2026-12-06`; design `notes/etcd-dist-d6.md` §13.12.5, option A's text `optionA-keep.md`; approved by coordinator-E, #50 7455811135)
+
+- **Definitions (axiom-reached; untrusted, server- and apply-internal).** `apply/Chain.lean`: `AEnv` (a new field),
+  `envAus` (its end builder), `certPre`, `certPreT`; `apply/AuthApplyLatest.lean`: `certPreW`.
+- **Defect.** Step 5 of §13.12.3 (the bump: the server's end builder moves the link's eighth of `γs.st` from the
+  applied prefix `A₀` to the entry's committed prefix `At = A₀ ++ [m]`) needs `kvModel At = commitLog log pend` and
+  `|At| = |A₀| + 1`. The end builder gets only `E.Nx (commitLog log pend)` (the server's `kvNxOff`: some committed
+  prefix with that model, of unknown length) and the window's lease items, so it cannot tell `At` from a longer
+  prefix whose extra entries are KV identities (§13.12.5, `optionA-keep.md` §0). Every existing carrier is
+  axiom-reached (`srvKVInvs` pins `E.Nx`, `winTieRes` pins `E.Wt`).
+- **Change (before → after).**
+  - `AEnv`: after `stq : Qp := (1 : Qp).half`, a new field `NxT : mvcc.Log → IProp GF := Nx` (the entry's target
+    witness; by default the chain witness, adding nothing).
+  - `envAus`'s end builder: before `∀ log c pend w, wStQ E.γs E.stq log c -∗ E.Wt w -∗ E.Nx (commitLog log pend) -∗
+    ⌜pend ≠ [] → …⌝ -∗ winWit … -∗ auEnd …`; after, one premise more after `E.Nx …`: `(⌜pend ≠ []⌝ -∗ E.NxT
+    (commitLog log pend))` (an empty commit moves nothing, so it needs none). Weaker (one more wand premise).
+  - `certPre E c rq log := □ ∀ oc, ⌜chainStep backendStep c rq log oc⌝ -∗ E.Nx (oc.logAfter log)` becomes `… -∗
+    E.Nx (oc.logAfter log) ∗ E.NxT (oc.logAfter log)`; `certPreT` and `certPreW` the same (`E.Nx (oc.logAfter log)`
+    becomes `E.Nx (oc.logAfter log) ∗ E.NxT (oc.logAfter log)`). Stronger.
+  - Server-only (not reached, 13.12.3's scan: `isServer`, `srvEnvOk` reach no axiom): `srvEnvOk`'s window clause
+    `(E.win = none ∧ E.stq = ¼)` gains `∧ E.NxT = E.Nx` in this first commit (the server's literals leave `NxT` at
+    its default); steps 1-6 replace it by the server's own witness `srvNxT γ γw` (`optionA-keep.md` §1d), a value of
+    the field the four §13.7 axioms are used at, as `stq := ⅛` is (no axiom text changes for it: they quantify over
+    `E`).
+  - Proof-internal: `apply.nxPair_of` (a persistent chain witness gives the target witness where `E.NxT = E.Nx`); the
+    certificate producers (`kv_certPre`, `kv_certPre_M`, `kv_certPre_G`, `kv_certPre_keep`, `kv_certPreW_on`,
+    `kv_certPreVW_on`, `kv_certPre_grantOn`, `kv_certPreVW_revoke_on`) take `□ E.NxT X` beside their witness of `X`;
+    `kv_entry_pre_on` (and its restatement `apply_kv_entry_pre_on` in the server's `Results.lean`, used by no proof)
+    takes `hNxT : E.NxT = E.Nx`.
+- **Reach** (`optionA-keep.md` §2, fresh scan at `58cef0855f`, 181 pairs over 24 axioms; the path BFS is B3's,
+  `notes/axiom-review/b3-kvbk-half.md` §2). `envAus`, `certPre`, `certPreT`, `certPreW` (and `backendOptsOk`,
+  `uberIs`, `srvKVInvsM`, which hold them) are mentioned by exactly the four axioms of §13.7/B3:
+  `EtcdServer.leaseTimeToLive.wp_proof`, `EtcdServer.rangeStream.wp_proof`, `etcd_dist.NewPeerHandler_dist.wp_proof`,
+  `etcd_dist.Serve_dist.wp_proof`, through `isServerReadM → srvReadFieldsAtM → srvKVInvsM (on = true) → srvUberOn →
+  apply.uberKVC`'s triples (the uber-applier's contracts, held in a persistent hypothesis of their pre; `certPre*` in
+  the applier triples' pres `putPre`/`txnPre`/`deletePre`). Their Go never runs the uber-applier's `Apply`, so the held
+  triple is inert (B3's argument). `AEnv` (the new field) re-indexes all 24 (`AEnv`-quantified; the other 20 read
+  neither `envAus` nor a certificate, as B3's `γl`). No axiom's post hands out `envAus` or a certificate.
+- **Decision.** Approved (coordinator-E, #50 7455811135): `AEnv.NxT` defaulting to `Nx`, the end builder's extra
+  premise, the three certificates giving `E.Nx … ∗ E.NxT …`, and the server's instance `srvNxT γ γw` (a monotone lower
+  bound on the link's applied index in `ixLinkAt`, server-only). Conditions: this entry first; a fresh non-author
+  review of the final text; the `nomention` scan at the built head.
 ## 2026-12-06 — `fileutil.IsDirWriteable.specWal`'s caller view made a crash-aware update, in place; new lent forms `wal.Unsaved.wp_filesLent`, `bootstrapWalDirWriteable.wp_filesLent`; the lens `walRowAt` gives a history that is not blank (B4-R R9, the restart path's WAL callees before `Open`)
 
 - **Spec.** `go_etcd_io.etcd.client.pkg.v3.fileutil.IsDirWriteable.specWal`
