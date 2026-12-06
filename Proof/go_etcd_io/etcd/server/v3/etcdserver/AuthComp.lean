@@ -419,13 +419,9 @@ theorem acRead_of_res (C : AuthC) (s : Loc) (E : apply.AEnv GF) (ua : GoInterfac
     acRes C s E ua st ⊢ acRead C s E := by
   cases C with
   | off =>
-    unfold acRes acRead srvAuthApplyRes srvAuthLb
-    iintro ⟨%stl, #Hf, -⟩
-    iexists (auth.authIface stl)
-    iframe Hf
-    rw [hC]
-    simp only [AuthC.mode, authStoreLbM]
-    itrivial
+    dsimp only [acRes, acRead]
+    iintro ⟨#Hb, -⟩
+    iapply srvAuthLb_of_uberBase s ua E $$ Hb
   | on γa =>
     dsimp only [acRes, acRead, AuthC.mode, AuthC.isOn]
     iintro ⟨#Hb, -⟩
@@ -440,15 +436,10 @@ theorem acRes_read (C : AuthC) (s : Loc) (E : apply.AEnv GF) (ua : GoInterface)
     acRes C s E ua st ⊢ acRes C s E ua st ∗ acRead C s E := by
   cases C with
   | off =>
-    unfold acRes acRead srvAuthApplyRes srvAuthLb
-    iintro ⟨%stl, #Hf, H⟩
-    isplitl
-    · iexists stl; iframe Hf; iexact H
-    iexists (auth.authIface stl)
-    iframe Hf
-    rw [hC]
-    simp only [AuthC.mode, authStoreLbM]
-    itrivial
+    dsimp only [acRes, acRead]
+    iintro ⟨#Hb, HR⟩
+    iframe Hb HR
+    iapply srvAuthLb_of_uberBase s ua E $$ Hb
   | on γa =>
     dsimp only [acRes, acRead, AuthC.mode, AuthC.isOn]
     iintro ⟨#Hb, HR⟩

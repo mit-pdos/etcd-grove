@@ -141,7 +141,7 @@ theorem srvSnapApplied_of_walk [bkSem : go_etcd_io.etcd.server.v3.storage.backen
       !! ⟨k⟩ = some id → id ∈ srvIds E (appliedTableM γr A').ids)
     -- (P6.2, 2026-11-03, F9) the rest model's members the image's
     (hmem : (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A')).mem = memI)
-    (hany : E.authMode ≠ .any)
+    (hany : E.authMode ≠ .any) (hon : E.authMode.isOn = true)
     -- (the lease-expiry plan's S2–S4, Probe 4, 2026-11-05) the lessor at the image's records
     -- (`snapWalkPost`'s): its live set the snapshot's table's ids, the ids it ever had good for `A'`,
     -- the records' requests the table's; the image's lease bucket the table's records at `f`
@@ -205,7 +205,7 @@ theorem srvSnapApplied_of_walk [bkSem : go_etcd_io.etcd.server.v3.storage.backen
   -- (P6.2) the new applier at `E'`, and the auth part of the row there, by the mode (`kvAuthM_snap`)
   ihave ⟨#Hub', Huo'⟩ := Hube $$
     %(snapE E (snapγ γ π0 d'.γB) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P) ci d' g d'.γB al ast lp cl d'.be γL) Hbo'
-  ihave Hauar := kvAuthM_snap (γL := γL) s γ ci E π0 d.P d' g up' opts' al ast lp cl ua γr A' hany
+  ihave Hauar := kvAuthM_snap (γL := γL) s γ ci E π0 d.P d' g up' opts' al ast lp cl ua γr A' hany hon
     ⟨ho4, ho5⟩ $$ [Hauar]
   · iframe #; iframe Hauar
   have hxl : x.log.length ≤ (kvModel γr.kv A').length := by

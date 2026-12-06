@@ -220,8 +220,8 @@ theorem srvClusterBootOn_alloc (ps : List w64) (ctxs : List (List w8)) (boot : L
   let γk : KVNames := { γk0 with st := γst }
   have hm : kvModel γk (bootEntries γ.boot) =
       kvModel γk0 (bootEntries γ.boot) := rfl
-  ihave #Hpin' : kvWlIs (GF := GF) γk wl $$ []
-  · iexact Hpin
+  have hpe : kvWlIs (GF := GF) { γk00 with wlg := gw } wl = kvWlIs γk wl := rfl
+  rw [hpe]
   imod (kvInvOn_alloc_boot (GF := GF) ⟨γ, [], W64 0⟩ γk ps ⊤ rfl rfl
       (by show srvBootLogOk ps γ.boot; rw [hbt]; exact hboot)
       (fun e he => by
@@ -230,16 +230,16 @@ theorem srvClusterBootOn_alloc (ps : List w64) (ctxs : List (List w8)) (boot : L
         rw [hvs]
         exact hcc e (by rw [← hbt]; exact he))
       rfl rfl (by simp [γk, γk0, γk00])
-      (by intro cs hcs; simp only [γk, γk0, γk00, List.mem_cons, List.not_mem_nil, or_false] at hcs
+      (by intro cs hcs; simp only [γk, γk0, γk00, List.mem_cons, List.not_mem_nil, _root_.or_false] at hcs
           rcases hcs with rfl | rfl <;> simp)
-      (mvcc.LogPutsLe.empties _) hao
+      (mvcc.LogPutsLe.empties _)
       ⟨by simp [γk, γk0, γk00], by rw [hbt]; unfold LogEntry.toEntries; simp; omega⟩
       hgps (wl := wl)
       (hwl := fun w _ cs hcs => by
         simp only [γk, γk0, γk00, List.mem_cons, List.not_mem_nil, _root_.or_false] at hcs
         rcases hcs with rfl | rfl <;> (intro k v l h; simp at h))
       (hwlau := hwlau))
-    $$ [HL] [Hstv] Hh Hpin' with ⟨#Hkv, Hetcd, Hhv⟩
+    $$ [HL] [Hstv] Hh Hpin with ⟨#Hkv, Hetcd, Hhv⟩
   · simp only [hbt]; iexact HL
   · rw [hm]; iexact Hstv
   -- the mints
@@ -248,7 +248,7 @@ theorem srvClusterBootOn_alloc (ps : List w64) (ctxs : List (List w8)) (boot : L
   · simp only [hcl]; iexact Hctxs
   imodintro
   iexists γ, issued, cnt, wn, fs, gen, γk
-  iframe Hsrl Hkv Hpin' Hetcd Hhv Hcl H0 Hpm Hrc
+  iframe Hsrl Hkv Hpin Hetcd Hhv Hcl H0 Hpm Hrc
   isplitr
   · ipureintro
     exact ⟨hvs, hrule, hbt, hreg, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
@@ -299,12 +299,14 @@ theorem kvInvOn_congr (γs : ServerRaftNames) (γk γk' : KVNames)
       -- (N3 m3b) the retention (`cmpLogOk`)
       γk.cret = γk'.cret ∧
       -- (N3 3a-ii) the requested log (`kvInv`'s tie)
-      γk.rlog = γk'.rlog) :
+      γk.rlog = γk'.rlog ∧
+      -- (no-mode N3 m5a) the auth setting and the workload pin
+      γk.au = γk'.au ∧ γk.wlg = γk'.wlg) :
     kvInv (GF := GF) γs γk = kvInv γs γk' := by
-  obtain ⟨h1, h2, h3, h4, h6, h7, h8, h9, h10, h11, h13, h14⟩ := h
+  obtain ⟨h1, h2, h3, h4, h6, h7, h8, h9, h10, h11, h13, h14, h15, h16⟩ := h
   unfold kvInv cmpLogOk cmpEntryOk kvWork kvGrantIds idUnclaimed entryClaim kvModel kvLeases idRegdAt
     idWaitIs kvFold admStates kvLogSmall
-  simp only [propext h11, h1, h2, h3, h4, h6, h7, h8, h9, h10, h13, h14]
+  simp only [propext h11, h1, h2, h3, h4, h6, h7, h8, h9, h10, h13, h14, h15, h16]
 
 /-- **A member's names and share in the mode `on`** (`srvMemberBoot_alloc`'s): the mode-`on` KV
 invariant at its names, as `NewServer.specM true`'s `kvInv`. -/
@@ -349,10 +351,10 @@ theorem srvMemberBootOn_alloc (γ : SrvRaft) (cnt : GName) (γk : KVNames) (id :
         ⟨fun _ => hpo, fun _ h => ⟨hpfx h, (hpo h).2⟩⟩⟩⟩
   isplitr
   · dsimp only
-    rw [kvInvM_true, kvInvOn_congr _ ⟨γk.st, γk.c0, γk.ch0, γk.log0, cok, γhi,
+    rw [kvInvOn_congr _ ⟨γk.st, γk.c0, γk.ch0, γk.log0, cok, γhi,
       ⟨γk.ids.issued, cnt, γsl, idPfxOf (W16 (uint.Z id)), γk.ids.wn, 0, γk.ids.fs, γpd, γk.ids.gen⟩, γk.hist, γk.rlog, γk.cret, γk.lm, γk.gps, γk.wlg, γk.au⟩ γk
       ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl,
-        ⟨fun _ => hpo, fun _ h => ⟨hpfx h, (hpo h).2⟩⟩, rfl, rfl⟩]
+        ⟨fun _ => hpo, fun _ h => ⟨hpfx h, (hpo h).2⟩⟩, rfl, rfl, rfl, rfl⟩]
     iexact Hkv
   isplitl [Hp Hsl Hpend]
   · iunfold idShare
@@ -539,8 +541,8 @@ theorem srvClusterBootOn_allocG (ps : List w64) (ctxs : List (List w8)) (boot : 
   let γk : KVNames := { γk0 with st := γst }
   have hm : kvModel γk (bootEntries γ.boot) =
       kvModel γk0 (bootEntries γ.boot) := rfl
-  ihave #Hpin' : kvWlIs (GF := GF) γk wl $$ []
-  · iexact Hpin
+  have hpe : kvWlIs (GF := GF) { γk00 with wlg := gw } wl = kvWlIs γk wl := rfl
+  rw [hpe]
   imod (kvInvOn_alloc_boot (GF := GF) ⟨γ, [], W64 0⟩ γk ps ⊤ rfl rfl
       (by show srvBootLogOk ps γ.boot; rw [hbt]; exact hboot)
       (fun e he => by
@@ -549,16 +551,16 @@ theorem srvClusterBootOn_allocG (ps : List w64) (ctxs : List (List w8)) (boot : 
         rw [hvs]
         exact hcc e (by rw [← hbt]; exact he))
       rfl rfl (by simp [γk, γk0, γk00])
-      (by intro cs hcs; simp only [γk, γk0, γk00, List.mem_cons, List.not_mem_nil, or_false] at hcs
+      (by intro cs hcs; simp only [γk, γk0, γk00, List.mem_cons, List.not_mem_nil, _root_.or_false] at hcs
           rcases hcs with rfl | rfl <;> simp)
-      (mvcc.LogPutsLe.empties _) hao
+      (mvcc.LogPutsLe.empties _)
       ⟨by simp [γk, γk0, γk00], by rw [hbt]; unfold LogEntry.toEntries; simp; omega⟩
       hgps (wl := wl)
       (hwl := fun w _ cs hcs => by
         simp only [γk, γk0, γk00, List.mem_cons, List.not_mem_nil, _root_.or_false] at hcs
         rcases hcs with rfl | rfl <;> (intro k v l h; simp at h))
       (hwlau := hwlau))
-    $$ [HL] [Hstv] Hh Hpin' with ⟨#Hkv, Hetcd, Hhv⟩
+    $$ [HL] [Hstv] Hh Hpin with ⟨#Hkv, Hetcd, Hhv⟩
   · simp only [hbt]; iexact HL
   · rw [hm]; iexact Hstv
   -- the mints
@@ -567,7 +569,7 @@ theorem srvClusterBootOn_allocG (ps : List w64) (ctxs : List (List w8)) (boot : 
   · simp only [hcl]; iexact Hctxs
   imodintro
   iexists γ, issued, cnt, wn, fs, gen, γk
-  iframe Hsrl Hkv Hpin' Hetcd Hhv Hcl H0 Hpm Hrc
+  iframe Hsrl Hkv Hpin Hetcd Hhv Hcl H0 Hpm Hrc
   isplitr
   · ipureintro
     exact ⟨hvs, hrule, hbt, hreg, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩

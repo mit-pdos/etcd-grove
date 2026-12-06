@@ -83,7 +83,7 @@ theorem snap_isServer {γL : GName} (on : Bool) (s : Loc) (γ : ApplyNames) (ci 
     ipureintro
     exact ⟨⟨rfl, rfl, hgnn⟩, hok⟩
   iframe #
-  ipureintro; exact Hrdb
+  ipureintro; simp only [snapE_authMode]; exact Hrdb
 
 end proof
 end EtcdGrove

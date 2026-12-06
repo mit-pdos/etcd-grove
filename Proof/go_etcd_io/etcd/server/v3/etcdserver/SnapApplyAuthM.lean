@@ -126,7 +126,7 @@ def kvAuthM (s : Loc) (E : apply.AEnv GF) (ua : GoInterface) (st : auth.AuthStat
   iprop(srvUberBase s ua E ∗ srvAuthApplyResB s E st)
 
 /-- **The applier row with its auth part named** (both directions). -/
-theorem srvApplyKVM_open (on : Bool) (s : Loc) (E : apply.AEnv GF) (γw : GName)
+theorem srvApplyKVM_open (s : Loc) (E : apply.AEnv GF) (γw : GName)
     (x : apply.ApplyKV) (st : auth.AuthState) :
     srvApplyKVM (GF := GF) s E γw x st ⊣⊢
       iprop(∃ ua : GoInterface, srvUberApplyAddr s ↦ ua ∗ apply.applierFor ua E ∗

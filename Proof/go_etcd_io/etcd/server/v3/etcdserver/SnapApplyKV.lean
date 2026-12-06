@@ -82,7 +82,7 @@ theorem snap_applyKV {γL : GName} (s : Loc) (γ : ApplyNames) (ci : Loc) (E : a
   iexists ⟨kvModel γr.kv A', apply.alarmChain E.authOn false false, crevOf γr.kv A'⟩
   isplitr
   · ipureintro; exact ⟨rfl, rfl, rfl⟩
-  iapply (srvApplyKVM_open _ _ _ _ _ _).2
+  iapply (srvApplyKVM_open _ _ _ _ _).2
   iexists _
   iframe Hua
   isplitr
@@ -159,7 +159,7 @@ auth store and lessor the server's) and the auth resource on the new backend at 
 with the new environment's lenses of the store's half (`rwLens_authBeOn`, `roLends_authBeOn`). -/
 theorem kvAuthM_snap {γL : GName} (s : Loc) (γ : ApplyNames) (ci : Loc) (E : apply.AEnv GF) (π0 : ApplyPhys)
     (P : backend.BParams) (d' : mvcc.KBReal) (g : GoFunc) (up' : Loc) (opts' : apply.ApplierOptions) (al ast lp cl : Loc)
-    (ua : GoInterface) (γr : ReadNames) (A' : List EntryModel) (hany : E.authMode ≠ .any)
+    (ua : GoInterface) (γr : ReadNames) (A' : List EntryModel) (hany : E.authMode ≠ .any) (hon : E.authMode.isOn = true)
     (hopts : opts'.AuthStore' = auth.authIface ast ∧ opts'.Lessor' = lease.lessorIface lp) :
     apply.uberIs (snapE E (snapγ γ π0 d'.γB) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB P) ci d' g d'.γB al ast lp cl d'.be γL) up' opts' ∗
       srvAuthStoreAddr s ↦□ auth.authIface ast ∗ srvLessorAddr s ↦□ lease.lessorIface lp ∗
@@ -170,18 +170,10 @@ theorem kvAuthM_snap {γL : GName} (s : Loc) (γ : ApplyNames) (ci : Loc) (E : a
   iintro ⟨#Hub, #Hauf, #Hlef, Hrow⟩
   cases hM : E.authMode with
   | any => exact absurd hM hany
-  | offN γo =>
-    obtain rfl := E.offN_default hM
-    have hon : E.authOn = false := by simp [apply.AEnv.authOn, hM]
-    rw [hon]
-    simp only [snapAuthRowM, kvAuthM]
-    unfold srvAuthApplyRes
-    simp only [snapE_authMode]
-    try rw [hM]
-    iexact Hrow
+  | offN γo => simp [hM, auth.AuthMode.isOn] at hon
   | on γa =>
-    have hon : E.authOn = true := by simp [apply.AEnv.authOn, hM, auth.AuthMode.isOn]
-    rw [hon]
+    have hon' : E.authOn = true := by simp [apply.AEnv.authOn, hM, auth.AuthMode.isOn]
+    rw [hon']
     simp only [snapAuthRowM, kvAuthM]
     icases Hrow with ⟨#Hub0, Hrow⟩
     iunfold srvUberBase at Hub0

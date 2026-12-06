@@ -356,7 +356,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   -- (2026-11-06, `notes/begin-tok-plan.md`) `OpenSnapshotBackend`'s instance, from the server's bound
   ihave %Htb0 : ⌜threadBound GF ≤ backend.rdPoolN⌝ $$ [Hsrv]
   · iunfold isServerM at Hsrv
-    icases Hsrv with ⟨-, -, -, -, -, -, %h⟩
+    icases Hsrv with ⟨-, -, -, -, -, -, %h, -⟩
     ipureintro; exact h
   haveI : ThreadBoundLe GF (2 ^ 29) := ⟨by unfold backend.rdPoolN at Htb0; omega⟩
   -- (#30, 2026-11-22) and its receipt bound, `backend.New`'s
@@ -382,7 +382,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   -- counted stock (`backend.newPostK_pool`), within the server's thread bound (`isServer`'s)
   ihave %Hrdb : ⌜threadBound GF ≤ backend.rdPoolN⌝ $$ [Hsrv]
   · iunfold isServerM at Hsrv
-    icases Hsrv with ⟨-, -, -, -, -, -, %h⟩
+    icases Hsrv with ⟨-, -, -, -, -, -, %h, -⟩
     ipureintro; exact h
   -- (2026-11-29, the meta-read fix) the pool from `rdPoolN - 1` of them, one spare: the apply
   -- thread's meta reader's slot of the new backend
@@ -484,7 +484,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   -- the apply thread's KV resources (P6.2: by the mode, `srvApplyKVM_open`); (the lease-expiry
   -- plan's step 2) the lessor's range deleter, `Hrdat`
   -- (the mvcc merge) the row by the mode (`srvApplyKVM_open`)
-  ihave HKV := (srvApplyKVM_open _ _ _ _ _ _).1 $$ HKV
+  ihave HKV := (srvApplyKVM_open _ _ _ _ _).1 $$ HKV
   icases HKV with ⟨%ua, Hua, #Hufor, HaKV, Hbo, Hrev, Hauar, ⟨%w0, %RD0, #Hwf, #Hwok, HRD0⟩, Hrdat⟩
   ihave #Haus := applierFor_envAus ua E $$ Hufor
   -- (auth-lease S4 item 7b F4) the lessor window freed (the tie's free marker, outside the no-snapshot mode),

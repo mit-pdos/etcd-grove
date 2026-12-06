@@ -453,7 +453,7 @@ theorem kvRunM_nil_on (γr : ReadNames) (ai₀ c₀ : w64) (x : apply.ApplyKV) :
 theorem srvApplyKVM_C (C : AuthC) (s : Loc) (E : apply.AEnv GF) (γw : GName) (x : apply.ApplyKV)
     (st : auth.AuthState) :
     srvApplyKVM (GF := GF) s E γw x st ⊣⊢ srvApplyKVC C s E γw x st := by
-  refine (srvApplyKVM_open C.isOn s E γw x st).trans ?_
+  refine (srvApplyKVM_open s E γw x st).trans ?_
   simp only [kvAuthM_eq]
   exact .rfl
 
