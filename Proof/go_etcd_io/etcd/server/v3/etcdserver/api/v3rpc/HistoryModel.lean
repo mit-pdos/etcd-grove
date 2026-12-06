@@ -438,7 +438,7 @@ committed raft log (the member's witness `kvNx`, a read's or a write's `E.Nx log
 the history. -/
 theorem histReached_of_nx (γ : ServerRaftNames) (γk : KVNames) (γr : ReadNames)
     (hm : memberOf γ γk γr) (log : Log) (r : w64) (h : sint.Z r < log.length) :
-    srvApi.kvNx (GF := GF) γr false log ⊢ etcdReached (EM := etcdModelOfHistory γ γk) r := by
+    srvApi.kvNx (GF := GF) γr log ⊢ etcdReached (EM := etcdModelOfHistory γ γk) r := by
   iintro #Hx
   unfold etcdReached
   iright

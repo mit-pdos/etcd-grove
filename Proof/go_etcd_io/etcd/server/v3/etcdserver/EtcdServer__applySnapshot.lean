@@ -133,43 +133,22 @@ theorem EtcdServer.applySnapshot.wp_proof_snapM
           mvcc.leaseItemsOf (mvcc.stateAfter (kvModel γr.kv A')) !! ⟨k⟩ = some id →
           id ∈ (appliedTableM γr A').ids := by
         intro k id h
-        cases hon : E.authOn
-        · rw [hon] at hnl
-          simp only [Bool.false_eq_true, ↓reduceIte] at hnl
-          rw [mvcc.leaseItemsOf_zero _ (mvcc.stateAfter_leaseZero _ hnl)] at h
-          simp at h
-        · rw [hon] at hnl
-          simp only [↓reduceIte] at hnl
-          exact hnl k id h
-      ihave Hpl0 : |={⊤}=> ⌜(E.lm = .mono →
-          if E.authOn then plainLogOn .mono A' else plainLogM .mono A') ∧
+        have hnl' := hnl
+        rw [hon] at hnl'
+        simp only [↓reduceIte] at hnl'
+        exact hnl' k id h
+      ihave Hpl0 : |={⊤}=> ⌜(E.lm = .mono → plainLogOn .mono A') ∧
           (E.lm = .revocable → (srvGrantLog A').Nodup)⌝ $$ []
-      · by_cases hon : E.authOn = true
-        · have ekv : srvKVInvsU (GF := GF) s E γr =
-              iprop(srvKVInvs E γr ∗ srvUberOn s) := by rw [hon]; rfl
-          ihave #HkO : iprop(srvKVInvs E γr ∗ srvUberOn s) $$ []
-          · rw [← ekv]; iexact HkM
-          icases HkO with ⟨#HkO, -⟩
-          iunfold srvKVInvs at HkO
-          icases HkO with ⟨#HkI, -, #HrI, -⟩
-          imod kv_log_plainOn γr.raft γr.kv A' $$ HkI HrI HAlb with %Hpl
-          imod kv_grantLog_nodup_on γr.raft γr.kv A' $$ HkI HrI HAlb with %Hnd
-          imodintro; ipureintro
-          refine ⟨fun h => ?_, fun h => Hnd (by rw [← hlmk]; exact h)⟩
-          simp only [hon, ↓reduceIte]
-          rw [← hlmk, h] at Hpl; exact Hpl
-        · have hoff : E.authOn = false := by simpa using hon
-          have ekv : srvKVInvsU (GF := GF) s E γr = srvKVInvsOff E γr := by rw [hoff]; rfl
-          ihave #HkO : srvKVInvsOff E γr $$ []
-          · rw [← ekv]; iexact HkM
-          iunfold srvKVInvsOff at HkO
-          icases HkO with ⟨#HkI, -, #HrI, -⟩
-          imod kv_log_plain γr.raft γr.kv A' $$ HkI HrI HAlb with %Hpl0
-          imod kv_grantLog_nodup γr.raft γr.kv A' $$ HkI HrI HAlb with %Hnd
-          imodintro; ipureintro
-          refine ⟨fun h => ?_, fun h => Hnd (by rw [← hlmk]; exact h)⟩
-          simp only [hoff, Bool.false_eq_true, ↓reduceIte]
-          have := Hpl0.1; rw [← hlmk, h] at this; exact this
+      · ihave #HkO := HkM
+        iunfold srvKVInvsU at HkO
+        icases HkO with ⟨#HkO, -⟩
+        iunfold srvKVInvs at HkO
+        icases HkO with ⟨#HkI, -, #HrI, -⟩
+        imod kv_log_plainOn γr.raft γr.kv A' $$ HkI HrI HAlb with %Hpl
+        imod kv_grantLog_nodup_on γr.raft γr.kv A' $$ HkI HrI HAlb with %Hnd
+        imodintro; ipureintro
+        refine ⟨fun h => ?_, fun h => Hnd (by rw [← hlmk]; exact h)⟩
+        rw [← hlmk, h] at Hpl; exact Hpl
       imod Hpl0 with %Hpl0
       unfold imageLeasesAtM at hleaseI
       -- the apply thread's rest buckets, opened
@@ -315,39 +294,21 @@ theorem EtcdServer.applySnapshot.wp_proof_snapM
     icases Hat4 with ⟨-, -, #HkM⟩
     ihave Hnil : |={⊤}=> ⌜(appliedTable γr A').ids = [] ∧ (appliedTableM γr A').ids = [] ∧
         mvcc.LogNoLease (kvModel γr.kv A')⌝ $$ []
-    · by_cases hon : E.authOn = true
-      · have ekv : srvKVInvsU (GF := GF) s E γr =
-            iprop(srvKVInvs E γr ∗ srvUberOn s) := by rw [hon]; rfl
-        ihave #HkO : iprop(srvKVInvs E γr ∗ srvUberOn s) $$ []
-        · rw [← ekv]; iexact HkM
-        icases HkO with ⟨#HkO, -⟩
-        iunfold srvKVInvs at HkO
-        icases HkO with ⟨#HkI, -, #HrI, -⟩
-        imod kv_log_plainOn γr.raft γr.kv A' $$ HkI HrI HAlb with %Hpl
-        -- (auth-lease S3a) the lease mode `none` (`E.lg = false`): no leased key
-        imod (kvInvOn_log0 γr.raft γr.kv) $$ HkI with %Hl0
-        imodintro; ipureintro
-        refine ⟨?_, ?_, ?_⟩
-        · unfold appliedTable
-          rw [hpre0, List.nil_append, kvTableOf_plainOn _ _ A' (hlm0 ▸ Hpl)]; rfl
-        · rw [hon, appliedTableM_true, hpre0, List.nil_append, kvLeasesOn_none _ A' (hlm0 ▸ Hpl)]; rfl
-        · unfold kvModel kvFold
-          exact (kvRaftOfOn_restorable _ _ (srvAuthSt0, γr.kv.log0, []) A' (hlm0 ▸ Hpl) Hl0).1
-      · have ekv : srvKVInvsU (GF := GF) s E γr = srvKVInvsOff E γr := by
-          rw [show E.authOn = false by simpa using hon]; rfl
-        ihave #HkO : srvKVInvsOff E γr $$ []
-        · rw [← ekv]; iexact HkM
-        iunfold srvKVInvsOff at HkO
-        icases HkO with ⟨#HkI, -, #HrI, -⟩
-        imod kv_log_plain γr.raft γr.kv A' $$ HkI HrI HAlb with %Hpl0
-        imodintro; ipureintro
-        have Hpl' : plainLogM .none A' := hlm0 ▸ Hpl0.1
-        have h1 : (appliedTable γr A').ids = [] := by
-          unfold appliedTable
-          rw [hpre0, List.nil_append, kvTableOf_plainM _ _ A' Hpl']; rfl
-        have hoff : E.authOn = false := by simpa using hon
-        refine ⟨h1, by rw [hoff, appliedTableM_false]; exact h1, ?_⟩
-        have := hnl; rw [hoff] at this; simpa using this
+    · ihave #HkO := HkM
+      iunfold srvKVInvsU at HkO
+      icases HkO with ⟨#HkO, -⟩
+      iunfold srvKVInvs at HkO
+      icases HkO with ⟨#HkI, -, #HrI, -⟩
+      imod kv_log_plainOn γr.raft γr.kv A' $$ HkI HrI HAlb with %Hpl
+      -- (auth-lease S3a) the lease mode `none` (`E.lg = false`): no leased key
+      imod (kvInvOn_log0 γr.raft γr.kv) $$ HkI with %Hl0
+      imodintro; ipureintro
+      refine ⟨?_, ?_, ?_⟩
+      · unfold appliedTable
+        rw [hpre0, List.nil_append, kvTableOf_plainOn _ _ A' (hlm0 ▸ Hpl)]; rfl
+      · rw [appliedTableM_true, hpre0, List.nil_append, kvLeasesOn_none _ A' (hlm0 ▸ Hpl)]; rfl
+      · unfold kvModel kvFold
+        exact (kvRaftOfOn_restorable _ _ (srvAuthSt0, γr.kv.log0, []) A' (hlm0 ▸ Hpl) Hl0).1
     imod Hnil with %Hnil3
     obtain ⟨hTnil, hTnilM, hnl⟩ := Hnil3
     have hleaseI : imageLeasesAt γr d.P D A' := by

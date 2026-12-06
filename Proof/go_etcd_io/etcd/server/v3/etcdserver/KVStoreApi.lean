@@ -80,13 +80,13 @@ def histLb (γr : ReadNames) (on : Bool) (γs : KVSNames) (L : mvcc.Log) : IProp
     ⧖ (mvcc.logCh L') ∗ ⌜L'.length ≤ mvcc.logCh L' + 2⌝)
 
 omit package_sem in
-instance kvNx_persistent (on : Bool) (γr : ReadNames) (log : mvcc.Log) :
-    Persistent (kvNx (GF := GF) γr on log) := by
+instance kvNx_persistent (γr : ReadNames) (log : mvcc.Log) :
+    Persistent (kvNx (GF := GF) γr log) := by
   unfold kvNx; infer_instance
 
 omit package_sem in
-instance kvNx_timeless (on : Bool) (γr : ReadNames) (log : mvcc.Log) :
-    Timeless (kvNx (GF := GF) γr on log) := by
+instance kvNx_timeless (γr : ReadNames) (log : mvcc.Log) :
+    Timeless (kvNx (GF := GF) γr log) := by
   unfold kvNx; infer_instance
 
 omit package_sem in

@@ -482,7 +482,7 @@ theorem etcdReached_of_nx (E : apply.AEnv GF) (γr : ReadNames) (on : Bool) (log
 receipt gives, `srvApi.logOk_of_receipt`, and the keys' bound, `srvKVCoreM_keys`). -/
 theorem srvLog_of_nx (γr : ReadNames) (on : Bool) (log : Log) (hw : LogWf' log)
     (hl : log.length < 2 ^ 63) (hs : LogSmall log) (hk : mvcc.LogPutsLe etcdKeyMax log) :
-    srvApi.kvNx (GF := GF) γr on log ⊢ srvLog γr on log := by
+    srvApi.kvNx (GF := GF) γr log ⊢ srvLog γr on log := by
   iintro #H
   iunfold srvLog
   iexists log

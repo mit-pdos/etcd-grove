@@ -76,7 +76,7 @@ theorem bootStore_holds (Hp : persistent.law (GF := GF)) : bootStore.law (GF := 
   ileft; ipureintro; rfl
 
 /-- The mode-off raft witness is `KVApply`'s `kvNxOff` (by `rfl`). -/
-theorem kvNx_off (γr : ReadNames) : kvNx (GF := GF) γr false = kvNxOff γr.raft γr.kv := rfl
+theorem kvNx_off (γr : ReadNames) : kvNx (GF := GF) γr = kvNxOff γr.raft γr.kv := rfl
 
 /-- **The server's witness and permit are persistent and timeless** (`envWitOk`, which the
 apply thread's `srvKVInvsOff` carries). -/
@@ -251,7 +251,7 @@ theorem restoreArgs_holds (Hp : persistent.law (GF := GF)) : restoreArgs.law (GF
     rw [hlog]; exact kvModel_prefix γr.kv A A' hAA
   have hcc : c ≤ crevOf γr.kv A' := by
     rw [hc]; exact crevOf_mono γr.kv A A' hAA
-  ihave #Hnx : kvNx (GF := GF) γr on (kvModel γr.kv A') $$ []
+  ihave #Hnx : kvNx (GF := GF) γr (kvModel γr.kv A') $$ []
   · iunfold kvNx; iexists A'; iframe Hlb; ipureintro; exact ⟨rfl, hkey⟩
   ihave HAU := au_restore (kvNx γr) (crevOk γr) Hp kv γ γs log (kvModel γr.kv A') c
     (crevOf γr.kv A') hl hcc $$ Hk Hw Hc Hnx Hcp

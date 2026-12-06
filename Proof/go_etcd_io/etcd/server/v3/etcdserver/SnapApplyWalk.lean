@@ -724,7 +724,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   · iunfold srvApi.winTieRes at HwTie
     icases HwTie with ⟨%γtw, %HWt, #Hti, -⟩
     rw [hstq, HWt, Hkm.2]
-    ihave #Hnx : srvApi.kvNx (GF := GF) γr E.authOn (kvModel γr.kv A') $$ []
+    ihave #Hnx : srvApi.kvNx (GF := GF) γr (kvModel γr.kv A') $$ []
     · iunfold srvApi.kvNx; iexists A'; iframe HA'; ipureintro; exact ⟨rfl, Hkey⟩
     ihave HAU := srvApi.au_restore_tie (srvApi.kvNx γr) (srvApi.crevOk γr) Hp E.kv E.γ E.γs _
       (mvccLeases E.γ) γtw x.log (kvModel γr.kv A') x.crev (crevOf γr.kv A') hlA hcA
