@@ -46,6 +46,50 @@ theorem PathFd.dfd {st : OsState} {d : GoString} {j : Ino} {fd : w64} (hp : Path
 /-- `FsNoErrIno` and the name fitting: a call relative to any directory fd, on the name, is covered. -/
 abbrev AtNoErr [ExtSemantics fsExt] (b : GoString) : Prop := FsNoErrIno ∧ PathFits b
 
+section step
+variable [GooseExts] [GoGlobalContext] [go.BasicIntoValInj] [S : ExtSemantics fsExt] [FsSemOk]
+variable {tf : GoTypeFns}
+
+/-- **`openat` of a directory under a covered directory fd** (`AtNoErr c`): errno 0 or `EINTR`
+(`NoIoErr` with a free fd, `NoMapLockErr` with none). -/
+theorem openat_noErr {fd : w64} {c : GoString} {df : OsDirFd} (hne : AtNoErr c) (hcN : NameOk c)
+    {h : GMap Loc (NonAtomic val)} {st : OsState} {e' : Expr}
+    {h' : GMap Loc (NonAtomic val)} {st' : OsState}
+    (hdf : st.proc.dfds !! fd = some df) (hK : ∃ K, st.tree.entry df.ino c = some (.dir K))
+    (hs : S.step tf "Openat" (PairV (#fd) (#c)) h st () e' h' st' ()) :
+    ∀ fd' e : w64, e' = osRes (#fd') e → e = 0 ∨ e = EINTR := by
+  obtain ⟨⟨Sio, hall, h1, h2, -⟩, hfit⟩ := hne
+  obtain ⟨K, hK⟩ := hK
+  intro fd' e he
+  by_cases he0 : e = 0
+  · exact .inl he0
+  right
+  subst he
+  have hzero : ∀ r : val, osRes (#fd') e ≠ osRes r 0 := by
+    intro r hr
+    injection hr with hr
+    injection hr with _ hr
+    exact he0 (go.intoVal_inj hr)
+  have hst := (fsStepV_of_ne (by decide) (FsSemOk.step_sub _ _ _ _ _ _ _ _ _ hs)).1
+  by_cases hf : ∃ fd'', FdFree st fd''
+  · obtain ⟨fd'', hfd''⟩ := hf
+    have hsucc : IsFsStep "Openat" (PairV (#fd) (#c)) st (osRes (#fd'') 0)
+        (st.setProc { st.proc with dfds := <[fd'' := ⟨K, .idle⟩]> st.proc.dfds }) :=
+      ⟨fd, c, df, rfl, hcN, hdf, .inl ⟨hfit, K, fd'', hK, hfd'', rfl, rfl⟩⟩
+    obtain ⟨r, hr⟩ := (h1.sat _ _ _ _ _ _ _ _ _ hs ⟨fd, c, df, rfl, hdf, hall _ _, hfit⟩).1
+      ⟨_, _, hsucc, ⟨_, rfl⟩⟩
+    exact absurd hr (hzero r)
+  · have hc : MapLockCovers Sio "Openat" (PairV (#fd) (#c)) st :=
+      ⟨⟨fd, c, df, rfl, hdf, hall _ _⟩, fun fd'' h => hf ⟨fd'', h⟩⟩
+    rcases h2.sat _ _ _ _ _ _ _ _ _ hs hc ⟨_, st, isFsStep_openat_eintr hst, Or.inr rfl⟩ with
+      ⟨r, hr⟩ | hr
+    · exact absurd hr (hzero r)
+    · injection hr with hr
+      injection hr with _ hr
+      exact go.intoVal_inj hr
+
+end step
+
 section specs
 variable [GooseExts] [GooseSemantics] [GooseInterp] [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
   [GoGlobalContext] [go.BasicIntoValInj]
@@ -589,15 +633,15 @@ theorem wp_osRmdiratS_nonempty (R : Roots) (d b : GoString) (j J : Ino) (dq : DF
 /-- **`openat(fd, c, O_RDONLY|O_DIRECTORY|O_NOFOLLOW|O_CLOEXEC)`** of the name `c` of `d`'s
 directory `j`, in a claim (any fraction) on names of `j`, through a shared fd on `j`: a fresh shared
 directory fd on the directory `c` holds, or a nonzero errno (always, if `c` holds no directory). It
-takes no call. No errno witness: with no free fd the step has no success, and neither `NoIoErr` nor
-`NoMapLockErr` covers an `openat` then (`NoMapLockErr` covers only `open`'s), so a failure may be
-any errno (2026-12-06, #88: a decision for coordinator-E). -/
+takes no call. Where the file system does not fail (`AtNoErr c`), of a directory: errno 0 or `EINTR`
+(`openat_noErr`; with no free fd, `NoMapLockErr`'s `openat` clause, 2026-12-06, #88). -/
 theorem wp_osOpenatS (R : Roots) (d c : GoString) (j : Ino) (dq : DFrac) (fd : w64) (ph : DirPhS)
     (N : NameSet) (dqn : DFrac) (h : NamesH) (hcN : NameOk c) (hN : N.Mem c)
     (hE : ↑osN ⊆ E) (hE' : ↑osShN ⊆ E) (Φ : val → IProp GF) :
     ⊢ osInv (L := L) -∗ osSharedInv (L := L) R -∗ osPathS (L := L) R d dq j -∗
       osDirFdS (L := L) fd j ph -∗ osNames (L := L) j N dqn h -∗
       (∀ fd' : w64, ∀ e : w64, ⌜e = 0 → ∃ K, h.cur !! c = some (.dir K)⌝ -∗
+        ⌜AtNoErr c → (∃ K, h.cur !! c = some (.dir K)) → e = 0 ∨ e = EINTR⌝ -∗
         osPathS (L := L) R d dq j -∗ osDirFdS (L := L) fd j ph -∗ osNames (L := L) j N dqn h -∗
         (∀ K, ⌜e = 0⌝ -∗ ⌜h.cur !! c = some (.dir K)⌝ -∗ osDirFdS (L := L) fd' K .idle) -∗
         Φ (PairV (#fd') (#e))) -∗
@@ -635,7 +679,10 @@ theorem wp_osOpenatS (R : Roots) (d c : GoString) (j : Ino) (dq : DFrac) (fd : w
   inext
   iintro %e' %h' %st' %Hst
   imod Hclose2
-  obtain ⟨⟨Hst, Hfr, Hr⟩, -⟩ := Hst
+  obtain ⟨⟨Hst, Hfr, Hr⟩, Hraw⟩ := Hst
+  have hne : AtNoErr c → (∃ K, h.cur !! c = some (.dir K)) →
+      ∀ fd' e : w64, e' = osRes (#fd') e → e = 0 ∨ e = EINTR := fun hA ⟨K, hK⟩ =>
+    openat_noErr hA hcN hdf ⟨K, by rw [hentc]; exact hK⟩ Hraw
   simp only [IsFsStep] at Hst
   obtain ⟨fd2, c2, df2, hv, -, hdf2, hres⟩ := Hst
   injection hv with hv1 hv2
@@ -681,7 +728,7 @@ theorem wp_osOpenatS (R : Roots) (d c : GoString) (j : Ino) (dq : DFrac) (fd : w
       ipureintro; exact ⟨hw', hc'⟩
     iapply wp_value'
     have hK' : h.cur !! c = some (.dir K) := by rw [← hentc]; exact hK
-    iapply HΦ $$ %fd' %0 %(fun _ => ⟨K, hK'⟩) Hp Hfd Hn
+    iapply HΦ $$ %fd' %0 %(fun _ => ⟨K, hK'⟩) %(fun _ _ => .inl rfl) Hp Hfd Hn
     iintro %K' - %hK''
     rw [hK'] at hK''; cases hK''
     unfold osDirFdS; iexact Hfd'
@@ -702,7 +749,7 @@ theorem wp_osOpenatS (R : Roots) (d c : GoString) (j : Ino) (dq : DFrac) (fd : w
       iframe
       ipureintro; exact ⟨hw, hc⟩
     iapply wp_value'
-    iapply HΦ $$ %(-1) %e %(fun h0 => absurd h0 he) Hp Hfd Hn
+    iapply HΦ $$ %(-1) %e %(fun h0 => absurd h0 he) %(fun hA hK => hne hA hK _ _ rfl) Hp Hfd Hn
     iintro %K %he0
     exact absurd he0 he
 
