@@ -114,7 +114,7 @@ theorem srvBuiltR_S (γa : auth.AuthNames) (srv : Loc) (γA : ApplyNames) (ci : 
         (srvErM false ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A') id (srvTrKey γn γk) (srvTrStopK γk))
         γrn b (W64 0) at₀ (W64 0) (restartKV ρ.rd.kv A') N ⊢
       MemberDir.srvBuiltS false γa srv γA ci TM E ρ E₀ id γn γk γrn b at₀ A' N
-        (rnWalTokLM false γrn (srvRAddr srv)) := by
+        (rnWalTokLM (SrvCustody.keeps (GF := GF) .solo) γrn (srvRAddr srv)) := by
   unfold MemberDir.srvBuiltS srvBuiltR
   rw [startKV_false ρ.rd.kv hlog hch A']
   exact .rfl
@@ -154,6 +154,7 @@ theorem NewServer.wp_proof_stopped (hR : NewServer.specRAt (GF := GF) (hG := hG)
     · iexact Hlslot
     iframe
     iframe %Hγn
+    iframe %Hvoff
     iframe %Haufit
     iframe %Hbuq
     iframe %Hdisk
