@@ -5899,8 +5899,83 @@ premise changes; every caller is still at `TLink.triv`.
 - **A Lean pitfall met:** an auto-param default `by exact lkMoveK_triv γ` resolves `γ` in the caller's context (in
   `NewServer` a `SrvRaft`), so the defaults are written `lkMoveK_triv _`, `lkStep_triv _ _ _ _`.
 
+**13.12.5 Step 5, the bump in `au_end_tie`: designed, STOPPED before Lean (2026-12-06, branch `imgrow10/2026-12-06`
+off `imgrow9/2026-12-06` `0feb3058a6`). START HERE.** No Lean change. Steps 1-4 and 6 cannot land without step 5
+(13.12.3), so none was built. Step 5 as specified needs a channel from the applier to the server's end builder, and
+every existing channel is in text an axiom reaches. That hits the stop rule, so this section asks for a ruling.
+
+- **What the bump must do.** The server's end builder at `stq = ⅛` holds four parts of `γs.st`: the store
+  invariant's ½, the tie's ¼, the apply thread's ⅛ and the link's ⅛. Both of its steps update `γs.st`: notify
+  writes the `pending` component, commit writes the log. So both steps open `consInv` (`applyN`, outside `mvccN`,
+  `kvsN` and `winTieN`; the AU's outer mask is `⊤ ∖ mvccN`), and both move the link. `au_end_tie_srv` would capture
+  `inv applyN (consInv γA Rw (srvLink γ γw))` and `latePub γw nm` (with `nm.γs = E.γs`) in the persistent closure
+  that `envAus_tie` builds at boot. The notify step is easy: the link's eighth is at `(kvModel A₀, pd)` for any
+  `pd`, and it moves with the others, keeping `A₀`. The commit step must move `A₀`, which ends at `p`, to the
+  committed prefix `At = A₀ ++ [m]`, which ends at `p + 1 = i`. That puts the link in its pending disjunct, and it
+  needs `kvModel At = commitLog log pend`.
+- **Why the bump cannot know that from what it receives.** `envAus`'s end builder (`apply/Chain.lean:1024`) gets
+  `log c pend w`, `wStQ E.γs E.stq log c`, `E.Wt w`, `E.Nx (commitLog log pend)`, the items premise `HT` and
+  `winWit`. At the server:
+  - `E.Nx` is `kvNxOff` (`∃ A, srvRLogLb A ∗ kvModel A = l`): some committed prefix with that model, of unknown
+    length.
+  - The window says only `T = itemsOfLog (commitLog log pend)` and `T = itemsOfLog Lt`, with `Lt = kvModel At`
+    recorded by `tie_push`. These are lease items, not logs.
+  - Comparing prefixes gives `|A'| > |A₀|`. But `A'` can be longer than `At` when the entries after `m` are KV
+    identities.
+  - With a "one revision per `End`" lemma, `kvModel At ∈ {log, commitLog log pend}`. The case `kvModel At = log`
+    (the model says `m` is the identity, but the store committed a revision) is excluded only by the applier's
+    post-state, which the apply thread sees at the close, not at the bump.
+  - A backend commit can run between `End` and `writes_done`, and it persists `k = p + 1`. So that interval is
+    exactly where the readers (`kbIcLaw_srvICF`, step (iv)) need the link exact. A link that is exact only from the
+    close on does not serve them.
+- **Every carrier is axiom-reached.** By 13.7/B3's paths, the four axioms reach `srvReadFieldsAtM → srvKVInvsM →
+  srvKVInvs`.
+  - `srvKVInvs` (`InvApplier.lean:448`) pins `⌜E.Nx = kvNxOff …⌝` and holds `srvApi.winTieRes E …`. `winTieRes`
+    pins `E.Wt = winTok γt`, and inside it are `winTieInv`, `winTieBody` and `winTok`. So the server can choose
+    neither `E.Nx` nor `E.Wt` differently, and the tie's text cannot change.
+  - `envAus` sits in `backendOptsOk` (`Chain.lean:2535`), inside `uberIs` (`InvUber.lean:270`), on the
+    `srvUberOn` side. It is probably reached the same way (to confirm with a fresh `nomention` scan of `apply.envAus`,
+    `srvApi.winTieRes`, `srvApi.winTieBody`, `srvApi.winTok`, `kvNxOff`; not run: the scan needs a full VM build,
+    and no Lean changed).
+  - `srvLink`, `ixLinkAt`, `SrvLate` and `lkStep` are not reached (13.12's scan). But they only exist on the
+    protocol side, and they cannot see the store's outcome.
+- **The options, each needing a ruling:**
+  - **(A) The end builder takes the entry's target** (13.12's check 1, "under a new builder parameter"). `envAus`'s
+    end builder gets one more premise from the caller: the entry's committed target prefix and its length (a
+    witness `E.NxAt i (commitLog log pend)`, `NxAt : Nat → mvcc.Log → IProp GF` a new `AEnv` field, default
+    `fun _ => E.Nx`; the server's `∃ At, srvRLogLb At ∗ ⌜kvModel At = l ∧ ai0 + |At| = i⌝`). The five applier
+    proofs change (1190 lines, lightly), and so does the per-request certificate (`certPreT`) the witness comes
+    from. Reached text that changes: `envAus`, and `AEnv` (a new field, as B3's `γl`). It needs a non-author review
+    like B3's.
+  - **(B) The tie carries the target** (13.12's check 1, "the cheap route"). `tie_push` records the entry's
+    index and target prefix beside `Lt`, and `winTieBody` and `tieOk` give `commitLog log pend = Lt` at a non-empty
+    commit (a log premise beside `HT`). Reached text that changes: `winTieBody`/`winTieRes`, and `envAus`'s `HT`.
+    This needs `HT` strengthened from items to logs, which the five appliers then prove, so it is no cheaper than (A).
+  - **(C) Internal only: an inexact pending link, excluded at the close.** Add a third disjunct of `ixLinkOk`
+    (`pending`, `kvModel At = kvModel A₀`, the prefix past `p + 1`), plus lemmas: committed prefixes are
+    comparable, `kvModel` is monotone, one revision per commit. `writes_doneR`'s step then reads the link's eighth
+    against the apply thread's eighth (`lkStep` changed to return `R`). No reached text changes, but the readers in
+    `(End, writes_done]` get nothing from the third disjunct, so `kbIcLaw_srvICF` (step iv) cannot be proved over
+    it. That defers B2's point instead of meeting it. Not recommended.
+  - **Recommended: (A).** It is the only option where the information flows where etcd's code has it: the applier
+    knows `rq`, so it knows the outcome.
+- **Steps 1-4 and 6 under (A)** (unchanged from 13.12.3):
+  1. `NewServer`/`NewServerR` allocate `γw` before `bootstrap` and pass `srvLink γ γw`.
+  2. `isServerCI` and the ~46 `consInv γ` mentions move onto `srvLink`.
+  3. The movers take their steps: `lkStep_srvLink_hook`, `_skipId`, `_advance`, `lkMoveK_srvLink`;
+     `writes_done` passes `_doneBumped` after a bump, or `_relink` with Q3's identity fact. Strengthen `ixLinkOk`'s
+     first disjunct to `e = p`, since `skipId` and the close keep the end there (the bump then gets `A₀ = take` of
+     `At`).
+  4. `stq := ⅛` at the five hypotheses. Ledger it, naming the four §13.7 axioms (`leaseTimeToLive`,
+     `rangeStream`, `NewPeerHandler_dist`, `Serve_dist`); no axiom text changes (coordinator-E).
+  5. As above, under (A).
+  6. `au_restore_tie` (`WinTie.lean:654`) opens `consInv` too and links the snapshot's prefix (`ci_swap_auR`).
+- **The other `γs.st` updates** that must also open `consInv` once the link holds an eighth:
+  `KVStoreCore.lean:656`, `:815` (the tie-less builders, at the apply thread's ½: check which runs on the server).
+  `NewServerRFacts.lean:119` is at the boot, before publication, so the link is in its boot part there.
+
 **13.12.4 Step (i), the contract generalization: accepted as a top-level change, for landing (2026-12-06, branch
-`imgrow9/2026-12-06`, off `imgrow8-wip/2026-12-06` merged with `lean`). START HERE.** `bootstrapContract`/`bootstrapContractF` quantify `∀ Lk Ir` (pre
+`imgrow9/2026-12-06`, off `imgrow8-wip/2026-12-06` merged with `lean`). (superseded as START HERE by 13.12.5.)** `bootstrapContract`/`bootstrapContractF` quantify `∀ Lk Ir` (pre
 `Lk.B ∗ ∀ γB, Ir γB`, post `bootOk … (Lk := Lk) (Ir := Ir)`); the producers (`BootBridge`, `BootOne`, `BootUnserved`,
 `BootDist`) pass the caller's `Lk Ir` to the axioms; `bootstrapContractF_of` passes them through; `NewServer` specializes at
 `TLink.triv`/`fun _ => True`. Those modules build on the VM (exit 0); no full build. Ledger 2026-12-06 "`bootstrapContract`/
