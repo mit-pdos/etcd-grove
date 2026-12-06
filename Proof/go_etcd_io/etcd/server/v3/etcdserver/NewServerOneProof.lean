@@ -302,6 +302,9 @@ theorem srvLeaseRun_fresh (on : Bool) (srv : Loc) (E : apply.AEnv GF) (m : lease
       refine ⟨?_, rfl⟩
       have hLe : ((∅ : backend.Data).lookup go!"lease").getD ∅ = ∅ := rfl
       rw [hLe]; simp [backend.bktEnts]
+    have h1 : lease.recMap (([] : List (w64 × w64 × w64)).zip ([] : List Loc)) = ∅ := rfl
+    have h2 : lease.recTTLs (W64 0) ([] : List (w64 × w64 × w64)) = ∅ := rfl
+    rw [h1, h2]
     iexact Hi
   iexact Hr
 
