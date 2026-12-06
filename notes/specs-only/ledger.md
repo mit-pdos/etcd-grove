@@ -19001,3 +19001,23 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   (`auth: …`): `errMsgUnlisted_of_appliedErrPut`/`Txn`, `txnErrOkM_unlisted` (`ServerKVOn.lean`).
 - **Decision.** The kvscw lead's (P4 errP): "grpcErrOut's fallback records the description as the error's own
   message"; realized at the pre, where the fallback's message comes from, instead of in `grpcErrOut`.
+
+## 2026-12-05 — `togRPCError.spec`: a pure hint `L` under which `err` is no context error, so not passed through (#84 kvscw, helper srv5; proved, no trust change)
+
+- **Spec.** `Spec/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/togRPCError.lean` (proved, `togRPCError.wp_proof` a
+  theorem): `∀ P err` → `∀ P L err`; pre `+ □ (⌜L⌝ -∗ notCtxTree err)`; post `grpcErrOut P err e` →
+  `grpcErrOut P err e L`, whose passed-through branch (`InvKV.lean`) gains `⌜¬ L⌝` (`L` an optional argument, default
+  `False`: every other statement naming `grpcErrOut` is unchanged in meaning). The KV contract: `KVAns.passL`
+  (default `False`), `kvAnswer`'s error branch `+ □ (⌜A.passL q err⌝ -∗ notCtxTree err)`, `kvOut` passes `A.passL q e`.
+  `propErrIs`' marshal disjunct (`InvRequest.lean`) `+ notCtxTree err`, from `proto.MarshalIRR.spec`'s arm (the
+  approved trusted conjunct, #84 7449403603). SpecPlan: its `togRPCError` sketch is over other vocabulary; unchanged.
+- **Defect.** The handlers' T2/T3 linking must refute `grpcErrOut`'s passed-through branch for protobuf's marshal errors
+  (no leaves, so `ctxPassed` says nothing of them, and their description is not fixed: `descIs` is a relation). In Go
+  `togRPCError` never passes them through (`errors.Is` against the context errors answers `false`), but the post did not
+  say so: `applyErrIs`'s `srvErrOk ∨ notCtxTree` is a disjunction, and a `notCtxTree` obtained later cannot be compared
+  with the tree `errors.Is` walked (the walks' relations are Hoare posts of the same methods; `isWalk_det` needs one tree).
+- **Change.** The hint is pure, so `togRPCError`'s proof splits on it before choosing the tree: under `L` it walks
+  `notCtxTree`'s tree (no match, so never passed through); otherwise as before, recording `¬ L`. Every old caller passes
+  `False`. Not yet used: `srvKVAnsM.passL` is still the default; P4 sets it (put/writing txn: `proto.marshalErrIs e`).
+- **Decision.** Proof-internal (kvscw lead's P4 plan: "grpcErrOut's passed-through branch refuted via notCtxTree"),
+  realized with a pure hint in place of `(notCtxTree err -∗ False)`, which is not provable (above).

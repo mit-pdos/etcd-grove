@@ -382,19 +382,22 @@ instance ctxPassed_persistent (err : GoInterface) : Persistent (ctxPassed (GF :=
 which grpc's server converts; why, `ctxPassed`: k8s etcd3 7c-2 part 2, G1-a′), the map's value at
 `err`, or, for an error the map does not have, an error whose description has `P`
 (`status.Error(codes.Unknown, err.Error())`, of description `err.Error()`: `errMsgP err P`; errdesc
-stage 2b, 2026-11-21: some description `m`, `descIs e m`, until then the pure `errDesc e`). -/
-def grpcErrOut (P : GoString → Prop) (err e : GoInterface) : IProp GF :=
+stage 2b, 2026-11-21: some description `m`, `descIs e m`, until then the pure `errDesc e`).
+(kvscw, #84, 2026-12-05) Passed through only if not `L`, the caller's pure hint, of which
+`togRPCError` was given that `err` is then no context error (`notCtxTree`): protobuf's marshal
+errors, which are no leaves, so that `ctxPassed` says nothing of them. -/
+def grpcErrOut (P : GoString → Prop) (err e : GoInterface) (L : Prop := False) : IProp GF :=
   iprop(∃ (mp : Loc) (M : GMap GoInterface GoInterface) (kf kc : GoInterface),
     globalAddr go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.toGRPCErrorMap ↦□ mp ∗
     (letI := EtcdGrove.v3rpc.errKeys; (mp ↦$□ M : IProp GF)) ∗
     globalAddr go_etcd_io.etcd.server.v3.storage.mvcc.ErrFutureRev ↦□ kf ∗
     globalAddr go_etcd_io.etcd.server.v3.storage.mvcc.ErrCompacted ↦□ kc ∗
     go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.grpcErrMapOk M kf kc ∗
-    ((⌜e = err⌝ ∗ ctxPassed err) ∨ ⌜M !! err = some e⌝ ∨
+    ((⌜e = err⌝ ∗ ctxPassed err ∗ ⌜¬ L⌝) ∨ ⌜M !! err = some e⌝ ∨
       (⌜M !! err = none⌝ ∗ ∃ m : GoString, go_etcd_io.etcd.cache.v3.descIs e m ∗ ⌜P m⌝)))
 
-instance grpcErrOut_persistent (P : GoString → Prop) (err e : GoInterface) :
-    Persistent (grpcErrOut (GF := GF) P err e) := by
+instance grpcErrOut_persistent (P : GoString → Prop) (err e : GoInterface) (L : Prop) :
+    Persistent (grpcErrOut (GF := GF) P err e L) := by
   unfold grpcErrOut; infer_instance
 
 /-- **A check's result** `err` for the outcome `c` of its pure check: `nil`, or the error the
@@ -475,6 +478,10 @@ structure KVAns [GooseExts] (GF : BundledGFunctors) where
   /-- What an error answer's `Error()` returns (k8s etcd3 7c-2 part 2, S5: what `togRPCError`'s
   fallback makes the gRPC error's description of, `grpcErrOut`). -/
   errP : KVReq → GoString → Prop := fun _ _ => True
+  /-- Of which error answers the server says they are no context error (`notCtxTree`; kvscw, #84,
+  2026-12-05: protobuf's marshal errors, no leaves), so that `togRPCError` never passed them through
+  (`grpcErrOut`'s hint). -/
+  passL : KVReq → GoInterface → Prop := fun _ _ => False
   /-- What the KV's `Rev()` needs and gives back. -/
   revR : IProp GF
 
@@ -491,7 +498,8 @@ its partly filled response with the error, 2026-10-12, unit 3b). -/
 def kvAnswer (A : KVAns GF) (q : KVReq) (hf resp : Loc) (err : GoInterface) : IProp GF :=
   iprop((⌜err = GoInterface.nil ∧ resp ≠ null⌝ ∗ ∃ (h : Loc) (r : w64),
       hf ↦□ h ∗ hdrW h ∗ hdrRevIn A.revR h r ∗ A.ok q resp h r) ∨
-    (srvErrIs err ∗ errMsgUnlisted err (A.errP q) ∗ A.err q err))
+    (srvErrIs err ∗ □ (⌜A.passL q err⌝ -∗ notCtxTree err) ∗ errMsgUnlisted err (A.errP q) ∗
+      A.err q err))
 
 /-- **The handler's answer** to `q` past its check (`cid`, `mid`: its header's ids): the
 server's answer with the header filled, or `nil` and a non-nil error: what `togRPCError` made of
@@ -501,7 +509,7 @@ def kvOut (A : KVAns GF) (cid mid : w64) (q : KVReq) (hf resp : Loc) (err : GoIn
   iprop((⌜err = GoInterface.nil ∧ resp ≠ null⌝ ∗ ∃ (h : Loc) (r r' : w64),
       hf ↦□ h ∗ hdrFilled h cid mid ∗ hdrRevOut A.revR h r r' ∗ A.ok q resp h r) ∨
     (⌜resp = null ∧ err ≠ GoInterface.nil⌝ ∗ ∃ e : GoInterface, ⌜e ≠ GoInterface.nil⌝ ∗ A.err q e ∗
-      grpcErrOut (A.errP q) e err))
+      grpcErrOut (A.errP q) e err (A.passL q e)))
 
 /-- A handler's check error: the `rpctypes` variable of `e` holds it, no response. -/
 def checkOut (e : CheckErr) (resp : Loc) (err : GoInterface) : IProp GF :=

@@ -3286,12 +3286,13 @@ def propErrVars : List GoString :=
 /-- **Which error `processInternalRaftRequestOnce` returns without a result** (kvscw P2, #84,
 2026-12-05; as `readErrIs` for the read path): raft's `Propose`'s (`nodePropErrIs`), the auth
 store's (`authErrVarIs`, `AuthInfoFromCtx`), protobuf's marshal error (`proto.marshalErrIs`, its
-message `proto.marshalErrMsg`), or one of `propErrVars` (the request limit, the size limit, the
+message `proto.marshalErrMsg`; no context error, `notCtxTree`, which `togRPCError` never passes on as
+it is), or one of `propErrVars` (the request limit, the size limit, the
 server's stop, `parseProposeCtxErr`'s). Never the apply's `errors.ErrKeyNotFound`: what the gRPC
 layer needs to tell a proposal's failure from the apply's refusal. -/
 def propErrIs (err : GoInterface) : IProp GF :=
   iprop(nodePropErrIs err ∨ authErrVarIs err ∨
-    (⌜proto.marshalErrIs err⌝ ∗ v3rpc.errMsgP err proto.marshalErrMsg) ∨
+    (⌜proto.marshalErrIs err⌝ ∗ v3rpc.errMsgP err proto.marshalErrMsg ∗ notCtxTree err) ∨
     ∃ X : GoString, ⌜X ∈ propErrVars⌝ ∗ (globalAddr X ↦□ err : IProp GF))
 
 instance propErrIs_persistent (err : GoInterface) : Persistent (propErrIs (GF := GF) err) := by
@@ -3310,9 +3311,9 @@ theorem propErrIs_auth (err : GoInterface) :
   iunfold propErrIs; iright; ileft; iexact Ha
 
 theorem propErrIs_marshal (err : GoInterface) (h : proto.marshalErrIs err) :
-    v3rpc.errMsgP (GF := GF) err proto.marshalErrMsg ⊢ propErrIs err := by
-  iintro #H
-  iunfold propErrIs; iright; iright; ileft; iframe H; ipureintro; exact h
+    notCtxTree (GF := GF) err ⊢ v3rpc.errMsgP err proto.marshalErrMsg -∗ propErrIs err := by
+  iintro #Hn #H
+  iunfold propErrIs; iright; iright; ileft; iframe H Hn; ipureintro; exact h
 
 theorem propErrIs_node (err : GoInterface) :
     nodePropErrIs (GF := GF) err ⊢ propErrIs err := by

@@ -633,6 +633,8 @@ theorem kvDeleteOk_of_serverM (hDel : EtcdServer.DeleteRange.spec (GF := GF) (hG
     isplitr
     · iapply srvErrIs_of_applyErrIs _ Hne $$ HaE
     isplitr
+    · iintro !> %hF; exact False.elim hF
+    isplitr
     · iapply errMsgUnlisted_of_srvErrIs_of _ _ (fun _ => trivial)
       iapply srvErrIs_of_applyErrIs _ Hne $$ HaE
     simp only
@@ -1270,7 +1272,7 @@ theorem errMsgP_of_propErrIs (e : GoInterface) (hne : e ≠ GoInterface.nil) :
   · iapply isPkgInit_access $$ Pe
   icases Hei with ⟨-, #Hev, -⟩
   iunfold propErrIs at H
-  icases H with (#Hn | #Hau | ⟨%Hm, #HM⟩ | ⟨%X, %HX, #HXe⟩)
+  icases H with (#Hn | #Hau | ⟨%Hm, #HM, -⟩ | ⟨%X, %HX, #HXe⟩)
   · iunfold nodePropErrIs at Hn
     icases Hn with (%Hn | #Hs | #Hd | #Hc)
     · exact absurd Hn hne
@@ -1623,7 +1625,7 @@ theorem rangeErrDesc_of_grpcErrOut (on : Bool) (E : apply.AEnv GF) (γr : ReadNa
   · -- the others
     ihave ⟨%Hap, #Hpt⟩ := rangeErrOther_facts e kf kc hne $$ Pm Pa Pe Hcd Hkf Hkc Hoth
     ihave %Hekn := rangeErrOther_ne_keyNotFound e _ hne $$ Pa Pe Hkn Hoth
-    icases Hbr with (⟨%Hee, #Hcp⟩ | %Hmap | ⟨-, %mfb, #Dfb, %Hfb⟩)
+    icases Hbr with (⟨%Hee, #Hcp, -⟩ | %Hmap | ⟨-, %mfb, #Dfb, %Hfb⟩)
     · ihave ⟨%md, #Dd, %Hd⟩ := Hpt $$ Hcp
       subst Hee
       iexists md
@@ -1722,6 +1724,8 @@ theorem kvPutOk_of_serverM (hPut : EtcdServer.Put.spec (GF := GF) (hG := hG))
     iright
     isplitr
     · iapply srvErrIs_of_applyErrIs _ Hne $$ HaE
+    isplitr
+    · iintro !> %hF; exact False.elim hF
     -- (kvscw, #84) the error's `Error()` is no KV refusal's description, unless it is a map key
     ihave #Pa : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth $$ []
     · iPkgInit
@@ -1829,6 +1833,8 @@ theorem kvRangeOk_of_serverM (hRange : EtcdServer.Range.spec (GF := GF) (hG := h
     iright
     isplitr
     · iapply srvErrIs_of_applyErrIs _ Hne $$ HaE
+    isplitr
+    · iintro !> %hF; exact False.elim hF
     isplitr
     · -- (k8s etcd3 7c-2 part 2, S5) the error's `Error()` has neither read error's description
       ihave #Pm : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc $$ []
@@ -1951,6 +1957,8 @@ theorem kvTxnOk_of_serverM (hTxn : EtcdServer.Txn.spec (GF := GF) (hG := hG))
       iright
       isplitr
       · iapply srvErrIs_of_applyErrIs _ Hne $$ HaE
+      isplitr
+      · iintro !> %hF; exact False.elim hF
       -- (kvscw, #84) the error's `Error()` is no KV refusal's description, unless it is a map key
       ihave #Pa : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth $$ []
       · iPkgInit
@@ -2030,6 +2038,8 @@ theorem kvTxnOk_of_serverM (hTxn : EtcdServer.Txn.spec (GF := GF) (hG := hG))
       iright
       isplitr
       · iapply srvErrIs_of_applyErrIs _ Hne $$ HaE
+      isplitr
+      · iintro !> %hF; exact False.elim hF
       isplitr
       · have hP : ∀ (m : GoString) (t' : TxnModel), txnModelOf cs ts es = some t' →
             txn.txnReadonly t' = false → m ∉ go_etcd_io.etcd.cache.v3.kvRefusalDescs := by
@@ -2172,13 +2182,14 @@ theorem raftKV_of_serverM (hPut : EtcdServer.Put.spec (GF := GF) (hG := hG))
 
 /-- A handler's answer under parameters `A'` is one under `A` when `A'`'s answers give `A`'s. -/
 theorem kvAnswer_mono (A A' : KVAns GF) (hR : A.revR = A'.revR)
+    (hL : ∀ q e, A.passL q e → A'.passL q e)
     (hok : ∀ q resp h r, A'.ok q resp h r ⊢ A.ok q resp h r)
     (herr : ∀ q e, A'.err q e ⊢ A.err q e) (hP : ∀ q m, A'.errP q m → A.errP q m)
     (q : KVReq) (hf resp : Loc) (err : GoInterface) :
     kvAnswer A' q hf resp err ⊢ kvAnswer A q hf resp err := by
   unfold kvAnswer
   rw [hR]
-  iintro (⟨%Hok, %h, %r, Hh, Hw, Hrv, Ha⟩ | ⟨He, #Hm, Ha⟩)
+  iintro (⟨%Hok, %h, %r, Hh, Hw, Hrv, Ha⟩ | ⟨He, #Hl, #Hm, Ha⟩)
   · ileft
     isplitr
     · ipureintro; exact Hok
@@ -2188,6 +2199,9 @@ theorem kvAnswer_mono (A A' : KVAns GF) (hR : A.revR = A'.revR)
   · iright
     iframe He
     isplitr
+    · iintro !> %h
+      iapply Hl; ipureintro; exact hL q err h
+    isplitr
     · iapply errMsgUnlisted_mono err _ _ (hP q) $$ Hm
     iapply herr $$ Ha
 
@@ -2195,6 +2209,7 @@ theorem kvAnswer_mono (A A' : KVAns GF) (hR : A.revR = A'.revR)
 under `A'` is `raftKV` under `A` when `A`'s calls update to `A'`'s, its requests are `A'`'s, `A'`'s
 answers give `A`'s, and the revision readers agree. -/
 theorem raftKV_mono (s : Loc) (A A' : KVAns GF) (hR : A.revR = A'.revR)
+    (hL : ∀ q e, A.passL q e → A'.passL q e)
     (hcall : ∀ ctx, A.call ctx ⊢ |==> A'.call ctx) (hpre : ∀ q, A.pre q → A'.pre q)
     (hok : ∀ q resp h r, A'.ok q resp h r ⊢ A.ok q resp h r)
     (herr : ∀ q e, A'.err q e ⊢ A.err q e) (hP : ∀ q m, A'.errP q m → A.errP q m) :
@@ -2211,7 +2226,7 @@ theorem raftKV_mono (s : Loc) (A A' : KVAns GF) (hR : A.revR = A'.revR)
     inext
     iintro %resp %err Hans
     iapply HΦ
-    iapply kvAnswer_mono A A' hR hok herr hP $$ Hans
+    iapply kvAnswer_mono A A' hR hL hok herr hP $$ Hans
   isplitr
   · iunfold kvPutOk
     iunfold kvPutOk at Hput
@@ -2222,7 +2237,7 @@ theorem raftKV_mono (s : Loc) (A A' : KVAns GF) (hR : A.revR = A'.revR)
     inext
     iintro %resp %err Hans
     iapply HΦ
-    iapply kvAnswer_mono A A' hR hok herr hP $$ Hans
+    iapply kvAnswer_mono A A' hR hL hok herr hP $$ Hans
   isplitr
   · iunfold kvDeleteOk
     iunfold kvDeleteOk at Hdel
@@ -2233,7 +2248,7 @@ theorem raftKV_mono (s : Loc) (A A' : KVAns GF) (hR : A.revR = A'.revR)
     inext
     iintro %resp %err Hans
     iapply HΦ
-    iapply kvAnswer_mono A A' hR hok herr hP $$ Hans
+    iapply kvAnswer_mono A A' hR hL hok herr hP $$ Hans
   isplitr
   · iunfold kvTxnOk
     iunfold kvTxnOk at Htxn
@@ -2245,7 +2260,7 @@ theorem raftKV_mono (s : Loc) (A A' : KVAns GF) (hR : A.revR = A'.revR)
     inext
     iintro %resp %err Hans
     iapply HΦ
-    iapply kvAnswer_mono A A' hR hok herr hP $$ Hans
+    iapply kvAnswer_mono A A' hR hL hok herr hP $$ Hans
   iunfold kvGetOk
   iunfold kvGetOk at Hget
   rw [hR]
@@ -2258,7 +2273,7 @@ server's contract at `srvKVAnsM false` with no auth bound gives it at the off an
 theorem raftKV_srvKVAnsM_false (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
     (c : w64) (F : mvcc.Log) (d : KVDep GF) :
     raftKV s (srvKVAnsM false s E ρ γr c F d 0 none) ⊢ raftKV s (srvKVAns s E ρ γr c F d) :=
-  raftKV_mono s _ _ rfl
+  raftKV_mono s _ _ rfl (fun _ _ h => False.elim h)
     (fun ctx => by
       simp only [srvKVAns, srvKVAnsM]
       iintro ⟨Hc, Hrc, Hdep, #HF⟩
@@ -2307,7 +2322,7 @@ opened at `rfl`). -/
 theorem raftKV_srvKVAnsM_true (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
     (c : w64) (F : mvcc.Log) (d : KVDep GF) (na : Nat) (tok : Option GoString) :
     raftKV s (srvKVAnsM true s E ρ γr c F d na tok) ⊢ raftKV s (srvKVAnsOn s E ρ γr c F d na tok) :=
-  raftKV_mono s _ _ rfl
+  raftKV_mono s _ _ rfl (fun _ _ h => False.elim h)
     (fun ctx => by
       simp only [srvKVAnsOn, srvKVAnsM]
       iintro ⟨Hc, Hrc, Hdep, #HF, #Hn, #Ht⟩

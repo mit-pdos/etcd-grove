@@ -32,13 +32,15 @@ with `P` if it is no key of the error map (`errMsgUnlisted`: the fallback alone 
 kvscw, #84, 2026-12-05: it was `errMsgP`, for every error): a non-nil error, `err` itself (a context error), the error map's value, or a
 `status` error with code `Unknown` whose description has `P` (`grpcErrOut`; k8s etcd3 7c-2: it was
 only the non-nil error); an error grpc's server takes (`srvErrOk`: on the context branch `err`
-itself, a status-safe error otherwise; errorf-wrap, 2026-11-06). `togRPCError_plain` is the triple at `P := fun _ => True`. -/
+itself, a status-safe error otherwise; errorf-wrap, 2026-11-06). `togRPCError_plain` is the triple at `P := fun _ => True`.
+(kvscw, #84, 2026-12-05) With a pure hint `L` of which `err` is no context error (`notCtxTree`):
+then not passed through (`grpcErrOut`'s `¬ L`); `False` for a caller with none. -/
 abbrev v3rpc.togRPCError.spec : Prop :=
-  ∀ (P : GoString → Prop) (err : GoInterface),
+  ∀ (P : GoString → Prop) (L : Prop) (err : GoInterface),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
-      v3rpc.srvErrIs err ∗ v3rpc.errMsgUnlisted err P }}
+      v3rpc.srvErrIs err ∗ v3rpc.errMsgUnlisted err P ∗ □ (⌜L⌝ -∗ notCtxTree err) }}
     (App (Val (@! v3rpc.togRPCError)) (Val #err))
-  {{ (e : GoInterface), RET #e; ⌜e ≠ GoInterface.nil⌝ ∗ go_etcd_io.etcd.cache.v3.srvErrOk e ∗ v3rpc.grpcErrOut P err e }}
+  {{ (e : GoInterface), RET #e; ⌜e ≠ GoInterface.nil⌝ ∗ go_etcd_io.etcd.cache.v3.srvErrOk e ∗ v3rpc.grpcErrOut P err e L }}
 
 end spec
 

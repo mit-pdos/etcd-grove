@@ -511,7 +511,7 @@ local macro "piro_tail" : tactic => `(tactic| (
       run_metrics
       iapply HΦ
       iframe Hrd Hard Hpost
-  · ihave #HpE := propErrIs_marshal _ HmIs $$ HmMsg
+  · ihave #HpE := propErrIs_marshal _ HmIs $$ HmNc HmMsg
     rcases merr with mei | _
     · run_metrics
       exit_nodep

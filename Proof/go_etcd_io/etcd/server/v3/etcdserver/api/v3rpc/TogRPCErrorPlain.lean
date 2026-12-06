@@ -39,8 +39,8 @@ theorem v3rpc.togRPCError_plain (hTog : v3rpc.togRPCError.spec (GF := GF) (hG :=
   wp_start_folded as #Herr
   ihave #HP := v3rpc.errMsgP_of_srvErrIs err $$ Herr
   ihave #HP := v3rpc.errMsgUnlisted_of_errMsgP err _ $$ HP
-  wp_apply hTog (fun _ => True) err $$ [] as %e ⟨%Hne, #Hse, -⟩
-  · iframe #
+  wp_apply hTog (fun _ => True) False err $$ [] as %e ⟨%Hne, #Hse, -⟩
+  · iframe #; iintro !> %hF; exact hF.elim
   iapply HΦ
   iframe Hse
   ipureintro; exact Hne
@@ -57,8 +57,8 @@ theorem v3rpc.togRPCError_out (hTog : v3rpc.togRPCError.spec (GF := GF) (hG := h
   wp_start_folded as #Herr
   ihave #HP := v3rpc.errMsgP_of_srvErrIs err $$ Herr
   ihave #HP := v3rpc.errMsgUnlisted_of_errMsgP err _ $$ HP
-  wp_apply hTog (fun _ => True) err $$ [] as %e ⟨%Hne, #Hse, #Hgo⟩
-  · iframe #
+  wp_apply hTog (fun _ => True) False err $$ [] as %e ⟨%Hne, #Hse, #Hgo⟩
+  · iframe #; iintro !> %hF; exact hF.elim
   iapply HΦ
   iframe Hse Hgo
   ipureintro; exact Hne

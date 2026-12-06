@@ -147,7 +147,7 @@ theorem v3rpc.kvServer.Txn.wp_proof
           exact ⟨hc, v3rpc.txnModelDepthOk_of_check hc Hmx, by simp [v3rpc.intervalsOk, hts],
             by simp [v3rpc.intervalsOk, hes], Hpre⟩
         iunfold v3rpc.kvAnswer at Hans
-        icases Hans with (⟨%Hok, %h, %rv, #Hhf, Hw, Hrev, HA⟩ | ⟨#Hse, #Hmp, HA⟩)
+        icases Hans with (⟨%Hok, %h, %rv, #Hhf, Hw, Hrev, HA⟩ | ⟨#Hse, #Hpl, #Hmp, HA⟩)
         · obtain ⟨He, Hrn⟩ := Hok
           subst He
           wp_auto
@@ -174,7 +174,7 @@ theorem v3rpc.kvServer.Txn.wp_proof
           | nil => exact absurd rfl Hen
           | ok ei =>
             wp_auto
-            wp_apply hTog (A.errP (.txn cs ts es)) _ $$ [] as %e ⟨%He, #HSe, #Hgo⟩
+            wp_apply hTog (A.errP (.txn cs ts es)) (A.passL (.txn cs ts es) (GoInterface.ok ei)) (GoInterface.ok ei) $$ [] as %e ⟨%He, #HSe, #Hgo⟩
             · iframe #
             iapply HΦ
             rw [v3rpc.txnAllCheck_ok hc hts hes]
