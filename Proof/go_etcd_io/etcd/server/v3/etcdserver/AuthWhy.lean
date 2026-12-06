@@ -198,7 +198,7 @@ theorem adminOut_of_C (s : Loc) (M : auth.AuthMode) (n : Nat) (tok : Option GoSt
 theorem authedWhy_of_reqSide (M : auth.AuthMode) (n : Nat) (tok : Option GoString) (err : GoInterface) :
     reqSideWhy (GF := GF) M n tok err ⊢ authedWhy M n tok err := by
   cases M with
-  | off => unfold authedWhy; iintro #H; iexact H
+  | offN _ => unfold authedWhy; iintro #H; iexact H
   | any => unfold authedWhy; iintro -; itrivial
   | on γa => unfold authedWhy; iintro #H; iexact H
 
@@ -206,14 +206,14 @@ theorem authedWhy_of_reqSide (M : auth.AuthMode) (n : Nat) (tok : Option GoStrin
 theorem adminWhy_of_reqSide (s : Loc) (M : auth.AuthMode) (n : Nat) (tok : Option GoString) (err : GoInterface) :
     reqSideWhy (GF := GF) M n tok err ⊢ adminWhy s M n tok err := by
   cases M with
-  | off => unfold adminWhy; iintro -; itrivial
+  | offN _ => unfold adminWhy; iintro -; itrivial
   | any => unfold adminWhy; iintro -; itrivial
   | on γa => unfold adminWhy; iintro #H; ileft; iexact H
 
 theorem adminWhy_off (s : Loc) (M : auth.AuthMode) (n : Nat) (tok : Option GoString) (err : GoInterface)
     (h : M.isOn = false) : ⊢ adminWhy (GF := GF) s M n tok err := by
   cases M with
-  | off => unfold adminWhy; itrivial
+  | offN _ => unfold adminWhy; itrivial
   | any => cases h
   | on γa => cases h
 
@@ -225,7 +225,7 @@ theorem adminWhy_none (s : Loc) (M : auth.AuthMode) (n : Nat) (tok : Option GoSt
     auth.noPrincipalFrom (GF := GF) M n tok ⊢ auth.adminVerdictFromO M n none err -∗
       adminWhy s M n tok err := by
   cases M with
-  | off => unfold auth.adminVerdictFromO; iintro - %H; exact absurd H herr
+  | offN _ => unfold auth.adminVerdictFromO; iintro - %H; exact absurd H herr
   | any => unfold adminWhy; iintro - -; itrivial
   | on γa =>
     unfold auth.adminVerdictFromO adminWhy reqSideWhy auth.adminRefusalFrom
@@ -243,7 +243,7 @@ theorem adminWhy_some (s : Loc) (M : auth.AuthMode) (n : Nat) (tok : Option GoSt
     principalBound (GF := GF) (srvTLSId s) M tok (some info) ⊢ auth.adminVerdictFromO M n (some info) err -∗
       adminWhy s M n tok err := by
   cases M with
-  | off => unfold auth.adminVerdictFromO; iintro - %H; exact absurd H herr
+  | offN _ => unfold auth.adminVerdictFromO; iintro - %H; exact absurd H herr
   | any => unfold adminWhy; iintro - -; itrivial
   | on γa =>
     unfold auth.adminVerdictFromO adminWhy
@@ -256,7 +256,7 @@ theorem adminRes_of_verdictFromO (M : auth.AuthMode) (n : Nat)
     (oinfo : Option go_etcd_io.etcd.server.v3.auth.AuthInfo) :
     auth.adminVerdictFromO (GF := GF) M n oinfo GoInterface.nil ⊢ adminRes M oinfo := by
   cases M with
-  | off => unfold adminRes; iintro -; itrivial
+  | offN _ => unfold adminRes; iintro -; itrivial
   | any => unfold adminRes; iintro -; itrivial
   | on γa =>
     unfold auth.adminVerdictFromO adminRes
@@ -364,7 +364,7 @@ theorem permWhy_off (s : Loc) (M : auth.AuthMode) (n : Nat) (tok : Option GoStri
     (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (key rangeEnd : GoString) (op : auth.PermType)
     (h : M.isOn = false) : ⊢ permWhy (GF := GF) s M n tok err info key rangeEnd op := by
   cases M with
-  | off => unfold permWhy; itrivial
+  | offN _ => unfold permWhy; itrivial
   | any => cases h
   | on γa => cases h
 

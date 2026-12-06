@@ -238,7 +238,7 @@ theorem refusedL_of_leaseRefusedL_none (M : auth.AuthMode) (hs : List auth.AuthS
     intro stl hl
     obtain ⟨-, k, hk, -⟩ := h stl hl
     exact absurd hk (hn k)
-  | off => trivial
+  | offN _ => trivial
   | any => trivial
 
 /-- The same for a transaction's checkable permissions. -/
@@ -251,7 +251,7 @@ theorem refusedMay_of_leaseRefusedL_none (M : auth.AuthMode) (hs : List auth.Aut
     intro stl hl
     obtain ⟨-, k, hk, -⟩ := h stl hl
     exact absurd hk (hn k)
-  | off => trivial
+  | offN _ => trivial
   | any => trivial
 
 /-- **The dispatched outcome decided at the latest state, on the request's own permissions**:

@@ -65,7 +65,7 @@ theorem tieStep_refresh (M : AuthMode) (hs hs' : List AuthState) (b0 : Bool) (sc
     rw [h1] at hl; cases hl
     refine ⟨?_, fun _ => rfl, rfl⟩
     rw [he]; exact (ht st0 hl0).1
-  | off => intro _; trivial
+  | offN _ => intro _; trivial
   | any => intro _; trivial
 
 /-- The flag set to the state after's (`b`), the cache that state's when the flag is set and with
@@ -79,7 +79,7 @@ theorem tieStep_set (M : AuthMode) (hs hs' : List AuthState) (b0 : Bool) (sc0 : 
     have h1 : hs'.getLast? = some s' := hl'
     rw [h1] at hl; cases hl
     exact ⟨hb, hc, hp⟩
-  | off => intro _; trivial
+  | offN _ => intro _; trivial
   | any => intro _; trivial
 
 /-- The flag set to the state after's (`b`), the cache kept (the auth plan's E3j: `AuthDisable`),
@@ -95,7 +95,7 @@ theorem tieStep_setKeep (M : AuthMode) (hs hs' : List AuthState) (b0 : Bool) (sc
     rw [h1] at hl; cases hl
     obtain ⟨-, -, hpv⟩ := ht st0 hl0
     exact ⟨hb, hc, hpv.trans hp.symm⟩
-  | off => intro _; trivial
+  | offN _ => intro _; trivial
   | any => intro _; trivial
 
 /-- The flag and the cache kept, auth disabled: the step kept the flag and the permissions. -/
@@ -111,7 +111,7 @@ theorem tieStep_keep (M : AuthMode) (hs hs' : List AuthState) (b0 : Bool) (sc0 s
     obtain ⟨hb0, -, hpv⟩ := ht st0 hl0
     refine ⟨?_, fun h => absurd (hb ▸ h) (by simp), hpv.trans hp.symm⟩
     rw [he]; exact hb0
-  | off => intro _; trivial
+  | offN _ => intro _; trivial
   | any => intro _; trivial
 
 /-- The flag and the cache kept, unless the cache was the state before's with the flag set (then
@@ -127,7 +127,7 @@ theorem tieStep_keep' (M : AuthMode) (hs hs' : List AuthState) (b0 : Bool) (sc0 
     rw [h1] at hl; cases hl
     obtain ⟨hb, hcs, hpv⟩ := ht st0 hl0
     refine ⟨by rw [he]; exact hb, fun h => absurd ⟨h, hcs h⟩ hc, hpv.trans hp.symm⟩
-  | off => intro _; trivial
+  | offN _ => intro _; trivial
   | any => intro _; trivial
 
 /-- A new role without permissions changes no user's permissions. -/
@@ -156,7 +156,7 @@ theorem latestTie_flag (M : AuthMode) (hs : List AuthState) (b : Bool) (sc st0 :
     b = st0.enabled ∧ (b = true → sc = st0) := by
   cases M with
   | on γa => exact ⟨(ht st0 hl).1, (ht st0 hl).2.1⟩
-  | off => cases hon
+  | offN _ => cases hon
   | any => exact absurd rfl hany
 
 end pure
@@ -249,7 +249,7 @@ theorem authSnap_of_own_last (M : AuthMode) (hs : List AuthState) (s : AuthState
     have h1 : hs.getLast? = some s := hl
     rw [h1] at Hl; cases Hl
     iexists i; iexact Hst
-  | off => simp only [authSnap]; ipureintro; exact hl
+  | offN _ => simp only [authSnap]; ipureintro; exact hl.1
   | any => simp only [authSnap]; itrivial
 
 /-- **An admin operation's result with the property `Pt` of the history after** (`adminOut`'s,
@@ -278,13 +278,16 @@ theorem cacheAt_congr (st : Loc) (M : AuthMode) (sa sb : AuthState) (hu : sa.use
     cases sb.users !! u with
     | none => rfl
     | some r => simp only [Option.map_some, hp r]
-  unfold cacheAt
-  iintro ⟨%mp, %Mp, Hf, #HM, #Hof, Hq⟩
-  iexists mp, Mp
-  iframe Hf HM
-  isplitl []
-  · iapply (cacheOf_permView sa sb hv Mp) $$ Hof
-  iapply (caA_congr M mp sa sb hv) $$ Hq
+  cases M with
+  | offN _ => simp only [cacheAt]; iintro -; itrivial
+  | _ =>
+    simp only [cacheAt]
+    iintro ⟨%mp, %Mp, Hf, #HM, #Hof, Hq⟩
+    iexists mp, Mp
+    iframe Hf HM
+    isplitl []
+    · iapply (cacheOf_permView sa sb hv Mp) $$ Hof
+    iapply (caA_congr _ mp sa sb hv) $$ Hq
 
 end res
 

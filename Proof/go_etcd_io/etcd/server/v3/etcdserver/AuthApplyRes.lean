@@ -115,7 +115,7 @@ theorem authApplyRes_of_At (M : auth.AuthMode) (stl : Loc) (st : auth.AuthState)
     iintro ⟨%hs, %P, %f, %T, %be, %Wb, Ho, HX, Hw, HT, Hlife, Hpt, Htp, -⟩
     iexists hs, P, f, T, be, Wb
     iframe Ho HX Hw HT Hlife Hpt Htp
-  | off => unfold authApplyResAt authApplyRes; iintro -; itrivial
+  | offN _ => unfold authApplyResAt authApplyRes; iintro -; itrivial
   | any => unfold authApplyResAt authApplyRes; iintro -; itrivial
 
 open Iris.ProofMode in

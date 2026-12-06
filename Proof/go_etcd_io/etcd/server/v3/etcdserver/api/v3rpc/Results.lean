@@ -181,7 +181,7 @@ theorem raftKV_server [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (ρ : Re
   ihave %hon := isServerReq_authOn s E ρ $$ Hq
   have hM : E.authMode = .off := by
     unfold apply.AEnv.authOn at hon
-    cases hM : E.authMode <;> simp_all [auth.AuthMode.isOn]
+    first | exact E.authOff (by assumption) | exact E.authOff (by simp_all [apply.AEnv.authOn])
   ihave #Hlb := srvAuthLb_off s E ρ $$ Hq
   ihave #HM := raftKV_serverM s E ρ γr c F d 0 none $$ []
   · rw [hon, isServerReqM_false, isServerReadM_false]
