@@ -104,8 +104,77 @@ theorem wal.ValidSnapshotEntries.specFilesAt_R (h : wal.ValidSnapshotEntries.spe
     iframe Hfiles
     ipureintro; exact hs.2
 
+/-- (B4-R R21, 2026-12-06) **The torn law over the owned files from its update form** (as
+`specFilesR_of_spec`): the owned files give the update (`au_own` at their incarnation, the crash token framed through,
+the commit's facts and name from `walFilesRT`), and the update's result gives them back (`walFilesTorn` with the torn
+arm's mark). -/
+theorem wal.ValidSnapshotEntries.tornLawRT_of_tornLaw
+    (hT : wal.ValidSnapshotEntries.tornLaw (GF := GF) (hG := hG)) :
+    wal.ValidSnapshotEntries.tornLawRT (GF := GF) (hG := hG) := by
+  intro _inj lg a id cid σ Hs qp dd γA γB P bl be γd img Rm hdir hia hca hpf
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  iintro %Φ ⟨#Hpkg, Hzap, Hfiles, Harea, #Hbm, #Hph⟩ HΦ
+  iunfold walFilesRT at Hfiles
+  icases Hfiles with ⟨%i, %d, Hdisk, #Hn, Htok, Hcp1, %hf⟩
+  iunfold WalFs.walDiskAtI at Hdisk
+  ihave Hau0 := au_own (WalFs.walDirIsI a.dir i) (some d) (fun x => x) WalFs.walAuMask $$ Hdisk
+  ihave Hau : iprop(notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
+      AU <{ ∃∃ o : Option WalDur, WalFs.walDirIsI a.dir i o }> @ WalFs.walAuMask, ∅
+      <{ WalFs.walDirIsI a.dir i o, COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗
+        ⌜∃ d' : WalDur, o = some d' ∧ walFilesFactsC id cid σ Hs d' ∧ d'.cut = 0 ∧ d'.pur = 0⌝ ∗
+        WalFs.walNamed a.dir i ∗ (⌜o = some d⌝ ∗ WalFs.walDirIsI a.dir i (some d)) }>) $$ [Hau0]
+  · iintro Hnc
+    iapply walAupd_wand_post
+    iframe Hau0
+    isimp only [tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
+    iintro %x ⟨%hx, Hd⟩
+    iframe Hnc Hn Hd
+    isplitr
+    · ipureintro; exact ⟨d, hx, hf⟩
+    ipureintro; exact hx
+  wp_apply (hT lg a id cid σ Hs qp dd γA γB P bl be γd img Rm i
+      (fun o => iprop(⌜o = some d⌝ ∗ WalFs.walDirIsI a.dir i (some d))) hdir hia hca hpf)
+    $$ [Hzap Htok Hcp1 Hau Harea] as %sl %err ⟨Harea, Htok, Hcp1, %o, ⟨%ho, Hdisk⟩, Hr⟩
+  · iframe; iframe #
+  iapply HΦ
+  iframe Harea
+  icases Hr with (%hne | ⟨%ps, %snaps, #Hsl, #Hsn, %hsne, Hr⟩)
+  · ileft
+    isplitr
+    · ipureintro; exact hne
+    iunfold walFilesRT
+    iexists i, d
+    iunfold WalFs.walDiskAtI
+    iframe Hdisk Htok Hcp1; iframe #
+    ipureintro; exact hf
+  iright
+  iexists ps, snaps
+  iframe Hsl Hsn
+  isplitr
+  · ipureintro; exact hsne
+  icases Hr with (%hb | ⟨%s, %hs, #Ht, Hs⟩)
+  · ileft
+    isplitr
+    · ipureintro; exact hb
+    iunfold walFilesRT
+    iexists i, d
+    iunfold WalFs.walDiskAtI
+    iframe Hdisk Htok Hcp1; iframe #
+    ipureintro; exact hf
+  · iright
+    iexists s
+    isplitr
+    · ipureintro; exact hs
+    iframe Hs
+    iunfold walFilesTorn
+    iexists i, d
+    iunfold WalFs.walDiskAtI
+    iframe Hdisk Htok Hcp1; iframe #
+    ipureintro; exact hf
+
 /-- (S6, P2) **The torn law's instance of `specFilesAt`**: the files maybe torn, the member's snapshot directory's
-handle, the revival's token `snapSaved γd` (`wal.ValidSnapshotEntries.tornLaw`, the server's `?` law). -/
+handle, the revival's token `snapSaved γd` (`wal.ValidSnapshotEntries.tornLaw`, the server's `?` law, through its
+owned-files form `tornLawRT_of_tornLaw`). -/
 theorem wal.ValidSnapshotEntries.specFilesAt_T (hT : wal.ValidSnapshotEntries.tornLaw (GF := GF) (hG := hG))
     (γd : GName) (img : w64 → Data → IProp GF) (Rm : w64 → IProp GF) :
     wal.ValidSnapshotEntries.specFilesAt (GF := GF) (hG := hG) false (fun _ => walFilesRT) walFilesTorn
@@ -114,7 +183,7 @@ theorem wal.ValidSnapshotEntries.specFilesAt_T (hT : wal.ValidSnapshotEntries.to
   obtain ⟨rfl, hdir⟩ := hnt rfl
   simp only [↓reduceIte]
   iintro %Φ ⟨#Hpkg, Hzap, Hfiles, HQ, Harea, #Hph, #Hbm⟩ HΦ
-  wp_apply (hT lg a id cid σ Hs qp dd γA γB P bl be γd img Rm hdir hia hca hpf)
+  wp_apply (wal.ValidSnapshotEntries.tornLawRT_of_tornLaw hT lg a id cid σ Hs qp dd γA γB P bl be γd img Rm hdir hia hca hpf)
     $$ [$Hpkg $Hzap $Hfiles $Harea $Hbm $Hph] as %sl %err ⟨Harea, Hr⟩
   iapply HΦ
   iframe Harea HQ

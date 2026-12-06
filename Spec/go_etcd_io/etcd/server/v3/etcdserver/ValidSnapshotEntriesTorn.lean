@@ -54,6 +54,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Net
 public import Proof.go_etcd_io.etcd.server.v3.storage.WalLayout
 public import Proof.go_etcd_io.etcd.server.v3.config.Defs
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvServer
+public import Spec.go_etcd_io.etcd.server.v3.storage.wal.ValidSnapshotEntries
 
 @[expose] public section
 
@@ -71,8 +72,61 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
 
-/-- **The torn law** (see the file header). -/
+/-- **The torn law** (see the file header), in the update form (B4-R R21, 2026-12-06, ledger 2026-12-06 R20; until
+then over the owned files `walFilesRT`, which the plain form `wal.ValidSnapshotEntries.tornLawRT` below keeps, derived
+by `tornLawRT_of_tornLaw`, `recoverSnapshot.lean`).
+
+The files are read through the caller's crash-aware update at the incarnation `ic`, the shape
+`wal.ValidSnapshotEntries.spec`'s update takes (`walRowAt_auNc` builds it from lent rows): committed with the state
+unchanged, its commit certifies what `walFilesRT` held of the state read, `walFilesFactsC id cid σ Hs d ∧ d.cut = 0 ∧
+d.pur = 0` (`o = some d`) and `walNamed a.dir ic`. The code-held part of `walFilesRT` (`walUnlockedTok`, the call
+permission's half) stays owned and comes back. `bootMetaAt`, `snapDirInvB`, `walAreaHeld` and `zapLoggerOk` are
+today's. The post is today's with the update's result `Q o` in place of `walFilesRT` and `walFilesTorn`, and the
+torn arm's `walTornI a.dir ic` (what `walFilesTorn` held beside the files).
+
+**It claims no more than the owned form.** (1) The claim about the returned pair is word for word the owned form's
+(`snaps ≠ []`; the newest the base pair, or above `σ.base.index'` with `snapSaved γd s.1` or at most `γA.m0.1`), about a
+state of which the update certifies exactly `walFilesRT`'s facts (`walFilesFactsC`, `cut = pur = 0`, named), at the
+same incarnation, with the same token pinning it (`walUnlockedTok`: no handle open, no segment changes during the call).
+(2) The update gives the law no resource to keep: every access commits the state unchanged (`walDirIsI a.dir ic o`
+back), and the only thing the law gets out is the caller's `Q o`, which it must return; the owned files are an instance
+(`au_own`, as in `specFilesR_of_spec`), and that instance is the plain form `tornLawRT`. (3) The torn arm's `walTornI
+a.dir ic` is the persistent mark `walFilesTorn` holds, at the incarnation the files are read at: a read does not change
+the incarnation (`walDirIsI a.dir ic` is committed back). What the form adds is only that the reads may be atomic
+accesses to files held elsewhere (lent rows) instead of owned across the call: `ValidSnapshotEntries` is read-only, and
+this is the logically atomic reading the proved `wal.ValidSnapshotEntries.spec` already gives its other arms. -/
 abbrev wal.ValidSnapshotEntries.tornLaw : Prop :=
+  ∀ [go.BasicIntoValInj] (lg : Loc) (a : WalA GF) (id cid : w64) (σ : StorContents) (Hs : WalHist) (qp : Qp)
+    (dd : GoString) (γA : ApplyNames) (γB : backend.BNames) (P : backend.BParams) (bl : Loc) (be : GoInterface)
+    (γd : GName) (img : w64 → backend.Data → IProp GF)
+    (Rm : w64 → IProp GF) (ic : Nat) (Q : Option WalDur → IProp GF),
+  a.dir = srvWalDirOf dd → WalFs.InArea a.r a.dir go!"wal" → cleanAbsPath a.r → Fs.PathFits a.dir →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ zapLoggerOk lg ∗
+      (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+       iprop(WalFs.walUnlockedTok ∗ Fs.osCallPerm (Fs.callKey a.R a.dir) (1 : Qp).half ∗
+        (notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
+          AU <{ ∃∃ o : Option WalDur, WalFs.walDirIsI a.dir ic o }> @ WalFs.walAuMask, ∅
+          <{ WalFs.walDirIsI a.dir ic o, COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗
+            ⌜∃ d : WalDur, o = some d ∧ walFilesFactsC id cid σ Hs d ∧ d.cut = 0 ∧ d.pur = 0⌝ ∗
+            WalFs.walNamed a.dir ic ∗ Q o }>))) ∗
+      walAreaHeld a qp ∗ bootMetaAt γA γB P bl be ∗
+      snapDirInvB (config.snapDirOf dd) γd img Rm }}
+    (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.ValidSnapshotEntries)) (Val #lg)) (Val #(a.dir)))
+  {{ (sl : GoSlice) (err : GoInterface), RET (PairV #sl #err);
+      walAreaHeld a qp ∗
+      (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+       iprop(WalFs.walUnlockedTok ∗ Fs.osCallPerm (Fs.callKey a.R a.dir) (1 : Qp).half ∗
+        ∃ o : Option WalDur, Q o ∗
+        (⌜err ≠ GoInterface.nil⌝ ∨
+         ∃ (ps : List Loc) (snaps : List (w64 × w64)), sl ↦*□ ps ∗ walSnapsAt ps snaps ∗ ⌜snaps ≠ []⌝ ∗
+           (⌜walNewestPair snaps = some (basePair σ)⌝ ∨
+            ∃ s : w64 × w64, ⌜walNewestPair snaps = some s ∧ uint.Z σ.base.index' < uint.Z s.1⌝ ∗
+              WalFs.walTornI a.dir ic ∗ (snapSaved γd s.1 ∨ ⌜uint.Z s.1 ≤ uint.Z γA.m0.1⌝))))) }}
+
+/-- **The torn law over the owned files** (`walFilesRT`): the statement of `tornLaw` until B4-R R21 (2026-12-06), now
+derived from it (`wal.ValidSnapshotEntries.tornLawRT_of_tornLaw`, `recoverSnapshot.lean`); what the plain restart's
+`specFilesAt_T` uses. -/
+abbrev wal.ValidSnapshotEntries.tornLawRT : Prop :=
   ∀ [go.BasicIntoValInj] (lg : Loc) (a : WalA GF) (id cid : w64) (σ : StorContents) (Hs : WalHist) (qp : Qp)
     (dd : GoString) (γA : ApplyNames) (γB : backend.BNames) (P : backend.BParams) (bl : Loc) (be : GoInterface)
     (γd : GName) (img : w64 → backend.Data → IProp GF)

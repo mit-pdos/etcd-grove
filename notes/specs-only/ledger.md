@@ -24035,3 +24035,23 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   wal.ValidSnapshotEntries.tornLaw`) is needed when it is made.
 - **Decision.** Pending (coordinator-E / etcd-grove-03). Until then the crash-mode `Fw`/`FwT` (`RestartSnapLent.lean`) are
   not written.
+- **Amendment (B4-R R21, 2026-12-06; DRAFT pending coordinator-E's OK, #50 7461129737; branch `b4r-r21/2026-12-06`).**
+  Made as proposed. Before (`ValidSnapshotEntriesTorn.lean:75-91` at `origin/lean`), pre `isPkgInit ∗ zapLoggerOk lg ∗
+  walFilesRT a id cid σ Hs ∗ walAreaHeld a qp ∗ bootMetaAt γA γB P bl be ∗ snapDirInvB (config.snapDirOf dd) γd img Rm`;
+  post `walAreaHeld a qp ∗ ((⌜err ≠ nil⌝ ∗ walFilesRT …) ∨ ∃ ps snaps, sl ↦*□ ps ∗ walSnapsAt ps snaps ∗ ⌜snaps ≠ []⌝ ∗
+  ((⌜newest = some (basePair σ)⌝ ∗ walFilesRT …) ∨ ∃ s, ⌜newest = some s ∧ base < s.1⌝ ∗ walFilesTorn … ∗ (snapSaved γd
+  s.1 ∨ ⌜s.1 ≤ γA.m0.1⌝)))`. After (`ValidSnapshotEntriesTorn.lean:98-127`), two new binders `ic : Nat`, `Q : Option
+  WalDur → IProp GF`; pre `isPkgInit ∗ zapLoggerOk lg ∗ (walUnlockedTok ∗ osCallPerm (callKey a.R a.dir) ½ ∗ (notCrashed
+  -∗ AU <{∃∃ o, walDirIsI a.dir ic o}> @ walAuMask, ∅ <{walDirIsI a.dir ic o, COMM notCrashed ∗ ⌜∃ d, o = some d ∧
+  walFilesFactsC id cid σ Hs d ∧ d.cut = 0 ∧ d.pur = 0⌝ ∗ walNamed a.dir ic ∗ Q o}>)) ∗ walAreaHeld a qp ∗ bootMetaAt … ∗
+  snapDirInvB …`; post `walAreaHeld a qp ∗ (walUnlockedTok ∗ osCallPerm … ½ ∗ ∃ o, Q o ∗ (⌜err ≠ nil⌝ ∨ ∃ ps snaps, sl
+  ↦*□ ps ∗ walSnapsAt ps snaps ∗ ⌜snaps ≠ []⌝ ∗ (⌜newest = some (basePair σ)⌝ ∨ ∃ s, ⌜newest = some s ∧ base < s.1⌝ ∗
+  walTornI a.dir ic ∗ (snapSaved γd s.1 ∨ ⌜s.1 ≤ γA.m0.1⌝))))`. The commit certifies `walNamed a.dir ic` besides the
+  facts (all of `walFilesRT`'s state part, so the law covers no state the owned form did not). The old statement is kept as
+  `wal.ValidSnapshotEntries.tornLawRT` (same file) and derived (`tornLawRT_of_tornLaw`, `recoverSnapshot.lean`, by
+  `au_own` + `walAupd_wand_post`); `specFilesAt_T` uses it, so `recoverSnapshot.wp_proofT` and every `Link` user are
+  unchanged. Why it claims no more: the docstring of `tornLaw` (same claim about the pair, over a state of which the
+  update certifies exactly `walFilesRT`'s facts at the same incarnation, pinned by the same token; the update leaves the
+  law nothing but the caller's `Q o`). The crash instance `wal.ValidSnapshotEntries.specFilesAt_lent`
+  (`RestartSnapLent.lean`) uses the torn law alone (its update form covers the error and base arms too), not the proved
+  spec for the non-torn arms as R20 proposed. No new `Link` variable, axiom, `sorry`, opaque or premise.
