@@ -190,7 +190,7 @@ theorem newPostK_eq (γ : BNames) (P : BParams) (W Pk K : BNames → IProp GF) (
 
 /-- (G1 (β), the crash-mode `New`) **The record's handoff** from bbolt's `Open` to the backend's commit
 invariant: bbolt's crash record of the new database `γd`, file `i0`, at `(D, D)`, with the client's payload,
-from `Open`'s commit point (where its update allocates this invariant, inside `Open.specC`'s `COMM`) until
+from `Open`'s commit point (where its update allocates this invariant, inside `Open.spec`'s `COMM` at the holder `inv`) until
 `New` moves both into its commit invariant (`cmt_alloc_crash`); then the handoff's token `gh` with the forward link
 to that commit invariant (`cmtInvKc` at some `γ` with `γ.db = γd`). (B4-R route R, 2026-12-05) Or the crashed side
 `crashed ∗ token γt`, where the generation's crash handler (`bkRecAt_crash`) closes it after taking the record. So
@@ -312,12 +312,13 @@ theorem newPostK_hvV (γ : BNames) (P : BParams) (W Pk K : BNames → IProp GF) 
 
 /-- (G1 (β), 2026-11-29) **The file a constructor in the mode `md` takes**, at the path `path`:
 - plain: the file at `path` holding `D` (`fileHolds`);
-- crash mode (`crash i0 KB …`): the database syncing (`noFsync = false`, bbolt's `Open.specC` needs it); the
+- crash mode (`crash i0 KB …`): the database syncing (`noFsync = false`, bbolt's crash-mode `Open` needs it); the
   claim on the name `path` naming the file `i0` (`nameAtF`); the file itself, held in the caller's own invariant
-  as bbolt's settled durable file of `D`, reached through the caller's atomic update, whose commit gives `Qc`
+  as a crash leaves bbolt's file of `D` (`fileHoldsMDurCI`, #88 B7′: a settled durable database, or at `D = ∅` one
+  a crash in `init` left partly written; what `Open.spec` takes at the holder `inv`), reached through the caller's atomic update, whose commit gives `Qc`
   (bbolt's `Open` takes the file at its commit point) and hands the caller the record's handoff (`bkRecAt`, B4-R
   route R, 2026-12-05: what the caller's invariant holds in the file's place, which a crash consumes), at a mask
-  without OsFs's namespaces (B4-R N1: bbolt's `Open.specC` lends the name's claim from its update to `os.OpenFile`'s);
+  without OsFs's namespaces (B4-R N1: bbolt's crash-mode `Open` lends the name's claim from its update to `os.OpenFile`'s);
   and the client's crash payload at `(D, D)`, which goes
   beside bbolt's crash record in the backend's commit invariant. (B4-R N1, 2026-12-05) The claim on the name
   (`osNames j {b} 1 h`, the entry `b` of the directory `j` naming `i0`) is inside the update, beside the file, and
@@ -329,7 +330,7 @@ def newFileM (path : GoString) (noFsync : Bool) (D : Data) (Qc : IProp GF) (P : 
   | .crash i0 KB IC gic γt _ _ => iprop(⌜noFsync = false⌝ ∗
       onFs iprop(∃ (j : Fs.Ino) (b : GoString) (h : Fs.NamesH), ⌜h.cur !! b = some (.file i0)⌝ ∗
         nameDirF path j b ∗
-        AU <{ Fs.osNames j (.only [b]) (DFrac.own 1) h ∗ bbolt.fileHoldsMDurC i0 D }>
+        AU <{ Fs.osNames j (.only [b]) (DFrac.own 1) h ∗ bbolt.fileHoldsMDurCI i0 D }>
             @ (((⊤ : CoPset) \ ↑(dbNs path)) \ ↑Fs.osN) \ ↑Fs.osShN, ∅
           <{ bkRecAt i0 D KB IC gic γt P W Pk ∗ Fs.osNames j (.only [b]) (DFrac.own 1) h, COMM Qc }>) ∗ KB D D ∗
       -- (K-15) the payload's step law and the certificate predicate saved at the mode's name `gic`

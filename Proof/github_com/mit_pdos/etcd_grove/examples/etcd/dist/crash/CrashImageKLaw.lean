@@ -135,6 +135,15 @@ theorem bkRowNext_law_holds : bkRowNext.law (GF := GF) := by
       isplitr
       · ipureintro; exact hfs
       iexact Hr2
+    ihave HK := srvKBW_at (hG := ⟨G, etcd_dist.atCtx L⟩) γ ρo γm γf Dl Dn D' hD' $$ HK
+    -- (#88 B7) a crash in `init` leaves the empty data, which no image is (`bkImgAny_not_fresh`)
+    unfold bbolt.fileHoldsMDurCI
+    icases Hf' with (Hf' | ⟨%h0, -⟩)
+    rotate_left
+    · iexfalso
+      unfold srvKBW bkPayload
+      icases HK with ⟨⟨#Hi, -⟩, -⟩
+      iapply bkImgAny_not_fresh (hG := ⟨G, etcd_dist.atCtx L⟩) γ ρo D' (Or.inl h0) $$ Hi
     obtain ⟨⟨Sc, okc, hasc, nec⟩, hfc⟩ := hfs
     have hSc : Sf = Sc := Hf.sem_eq.symm.trans hasc.sem_eq
     subst hSc
@@ -152,7 +161,6 @@ theorem bkRowNext_law_holds : bkRowNext.law (GF := GF) := by
       iexact Hnm
     isplitl [HK]
     · iapply (srvKBW_ctx L L' γ ρo γm γf D' D')
-      iapply (srvKBW_at (hG := ⟨G, etcd_dist.atCtx L⟩) γ ρo γm γf Dl Dn D' hD')
       iexact HK
     iframe Hrest Hsh
     iexists _, h; iexact Hn
