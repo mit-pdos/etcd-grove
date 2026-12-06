@@ -261,7 +261,7 @@ theorem memberKeepR_crash_law_holds (C : etcd_dist.MemberCl)
     exact notInArea hwf h1 h2 hrR hdb
   -- the tree split, with the WAL area kept (`treeSplitKW`: T5's crash, the new generation's tree, the area's crash
   -- boot, the snapshot directory's claims)
-  imod treeSplitKW ⟨fl, lc', nh, gs, th, cr⟩ ⟨fl', lc', nh', gs', th', cr'⟩
+  imod crashK.treeSplitKW ⟨fl, lc', nh, gs, th, cr⟩ ⟨fl', lc', nh', gs', th', cr'⟩
       ⟨Sc, semOk, has, W, Sio, sat, satL, cov, R, jr, r, dir, fits, covP⟩ Q hQ V' [i0] hDw hrR cfg.DataDir'
       (config.snapDirOf cfg.DataDir') jd jm J hdR hrne.symm hsd h1 h2 hfit ⊤ (by simp) (by simp)
       $$ Hwok Hwt Hcr Hosi Hrest
