@@ -89,7 +89,7 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.IsDirWriteable.wp_proofFile
     · rw [hfile] at hc2
       isplitl
       · iright; iexists i; iframe; ipureintro; exact hc2
-      ipureintro; intro he; exact hc1 (hok' he)
+      ipureintro; intro he; exact hc1 (hok'.1 he)
 
 end proof
 

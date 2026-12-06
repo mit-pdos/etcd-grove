@@ -49,7 +49,8 @@ theorem os.Remove.wp_fileSncNFmt (d b : GoString) (j i : Ino) (N : NameSet) (R :
       (App (Val (@! os.Remove)) (Val #(child d b)))
     {{ (err : GoInterface), RET #err; □ (syscall.errnoOk (GF := GF) -∗ fmtErrorOkOrNil err) ∗
         osPathS R d dq j ∗ osCallPerm (callKey R d) qc ∗
-        ∃ o, ⌜err = interface.nil → o.isSome⌝ ∗ Q o ∗ rmFileOutN j N b i h (DFrac.own q) o }} := by
+        ∃ o, ⌜(err = interface.nil → o.isSome) ∧ (FsNoErrAt (child d b) → err = interface.nil)⌝ ∗ Q o ∗
+          rmFileOutN j N b i h (DFrac.own q) o }} := by
   have habs : ∀ x s, (h.log x (⟨.remove j b (.file i), s⟩ : LogEntry)
       (restrictN N (GMap.delete b h.cur))).cur !! b = none := by
     intro x s; simp only [NamesH.log]
@@ -63,12 +64,12 @@ theorem os.Remove.wp_fileSncNFmt (d b : GoString) (j i : Ino) (N : NameSet) (R :
     iprop(name_ptr ↦ child d b ∗ osPathS R d dq j ∗ osCallPerm (callKey R d) qc ∗
       ((osAUnc (osNames j N (DFrac.own r) h) (rmFileOutN j N b i h (DFrac.own r)) Q ∗
           osNames j N (DFrac.own q) h) ∨
-        (∃ xs, Q (some xs) ∗ rmFileOutN j N b i h (DFrac.own q) (some xs))))
+        (∃ xs, ⌜¬ FsNoErrAt (child d b)⌝ ∗ Q (some xs) ∗ rmFileOutN j N b i h (DFrac.own q) (some xs))))
     (fun e => iprop(name_ptr ↦ child d b ∗ osPathS R d dq j ∗ osCallPerm (callKey R d) qc ∗
-      ∃ (o : Option (Nat × Nat)) (h' : NamesH), ⌜e = 0 → o.isSome⌝ ∗
+      ∃ (o : Option (Nat × Nat)) (h' : NamesH), ⌜e = 0 → o.isSome⌝ ∗ ⌜FsNoErrAt (child d b) → e = 0⌝ ∗
         ⌜∀ J, h'.cur !! b ≠ some (.dir J)⌝ ∗ Q o ∗ osNames j N (DFrac.own q) h' ∗
         (osNames j N (DFrac.own q) h' -∗ rmFileOutN j N b i h (DFrac.own q) o))))
-    $$ [name Hp Hperm Hn Hau] as %e ⟨Hname, Hp, Hperm, %o, %h', %ho, %hnd, HQ, Hn, Hback⟩
+    $$ [name Hp Hperm Hn Hau] as %e ⟨Hname, Hp, Hperm, %o, %h', %ho, %hw, %hnd, HQ, Hn, Hback⟩
   · iframe
     isplitl [Hn Hau]
     · ileft; iframe
@@ -87,15 +88,15 @@ theorem os.Remove.wp_fileSncNFmt (d b : GoString) (j i : Ino) (N : NameSet) (R :
     wp_apply +noauto wp_osCallBeginS R _ qc h.next CoPset.subseteq_top CoPset.subseteq_top
       $$ Hos Hsi Hperm Hlb as %t %s0 %hs Hk Hls
     iclear Hls
-    icases HSt with (⟨Hau, Hn⟩ | ⟨%xs, HQ, Hout⟩)
+    icases HSt with (⟨Hau, Hn⟩ | ⟨%xs, %hnf, HQ, Hout⟩)
     · wp_apply +noauto (wp_aunc_step "Unlink" _ (osNames j N (DFrac.own r) h)
         (rmFileOutN j N b i h (DFrac.own r)) Q) $$ Hau [Hn Hk Hp HΦ' Hname Hres0c Hres0u]
       iintro Hr
       ihave Hw := (osNames_join j _ q r h hq).1 $$ [Hn Hr]
       · iframe
-      iapply wp_osUnlinkSN R d b j i N dq h t s0 qc hb hbN hi hs osN_sub_au osShN_sub_au
+      iapply wp_osUnlinkSNW R d b j i N dq h t s0 qc hb hbN hi hs osN_sub_au osShN_sub_au
         $$ Hos Hsi Hp Hw Hk
-      iintro %e Hperm Hp Hres
+      iintro %e %hw Hperm Hp Hres
       unfold osNamesAfter
       icases Hres with (⟨%he, Hw⟩ | ⟨%x, Hlog, Hw⟩)
       · -- no effect
@@ -132,6 +133,8 @@ theorem os.Remove.wp_fileSncNFmt (d b : GoString) (j i : Ino) (N : NameSet) (R :
           isplitr
           · ipureintro; exact fun h0 => absurd h0 he
           isplitr
+          · ipureintro; exact fun hne => absurd (hw hne) he
+          isplitr
           · ipureintro; exact fun J hJ => by rw [hi] at hJ; cases hJ
           iintro Hn
           dsimp only [rmFileOutN, logOut, claimOut]
@@ -157,6 +160,8 @@ theorem os.Remove.wp_fileSncNFmt (d b : GoString) (j i : Ino) (N : NameSet) (R :
           · ipureintro; exact he4
           iframe
           iright; iexists (x, s0)
+          isplitr
+          · ipureintro; exact fun hne => by simp [hw hne] at he4
           dsimp only [rmFileOutN, logOut, claimOut, osLogged, rmFileEnt]; iframe; iframe #
           ipureintro; exact ⟨hs, hst⟩
         · iright
@@ -166,6 +171,8 @@ theorem os.Remove.wp_fileSncNFmt (d b : GoString) (j i : Ino) (N : NameSet) (R :
           (try iexists some (x, s0), (h.log x (rmFileEnt j b i s0) (restrictN N (GMap.delete b h.cur))))
           isplitr
           · ipureintro; exact fun _ => rfl
+          isplitr
+          · ipureintro; exact hw
           isplitr
           · ipureintro; exact fun J hJ => by simp [rmFileEnt, habs] at hJ
           iintro Hn
@@ -192,6 +199,8 @@ theorem os.Remove.wp_fileSncNFmt (d b : GoString) (j i : Ino) (N : NameSet) (R :
         · ipureintro; exact he4
         iframe
         iright; iexists (x, sx)
+        isplitr
+        · ipureintro; exact hnf
         dsimp only [rmFileOutN, logOut, claimOut, osLogged]; iframe; iframe #
         ipureintro; exact ⟨hlo, hlo2⟩
       · iright
@@ -201,6 +210,8 @@ theorem os.Remove.wp_fileSncNFmt (d b : GoString) (j i : Ino) (N : NameSet) (R :
         (try iexists some (x, sx), (h.log x (rmFileEnt j b i sx) (restrictN N (GMap.delete b h.cur))))
         isplitr
         · ipureintro; exact fun _ => rfl
+        isplitr
+        · ipureintro; exact fun hne => absurd hne hnf
         isplitr
         · ipureintro; exact fun J hJ => by simp [rmFileEnt, habs] at hJ
         iintro Hn
@@ -220,7 +231,7 @@ theorem os.Remove.wp_fileSncNFmt (d b : GoString) (j i : Ino) (N : NameSet) (R :
     iframe
     (try iexists o)
     (try iframe)
-    ipureintro; intro _; exact ho rfl
+    ipureintro; exact ⟨fun _ => ho rfl, fun _ => rfl⟩
   simp only [errnoErr, h0, ↓reduceIte]
   try wp_auto
   rw [recv_eq_func_mk]
@@ -297,7 +308,7 @@ theorem os.Remove.wp_fileSncNFmt (d b : GoString) (j i : Ino) (N : NameSet) (R :
     iframe
     (try iexists o)
     (try iframe)
-    ipureintro; intro hc; cases hc
+    ipureintro; exact ⟨fun hc => by cases hc, fun hne => absurd (hw hne) h0⟩
   · try simp only [decide_eq_false h20, Bool.not_false]
     iapply wp_fupd
     try wp_auto
@@ -326,7 +337,7 @@ theorem os.Remove.wp_fileSncNFmt (d b : GoString) (j i : Ino) (N : NameSet) (R :
     iframe
     (try iexists o)
     (try iframe)
-    ipureintro; intro hc; cases hc
+    ipureintro; exact ⟨fun hc => by cases hc, fun hne => absurd (hw hne) h0⟩
 
 end proof
 
