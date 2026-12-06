@@ -531,58 +531,25 @@ Its cases:
 `etcd_authenticateHandlerOk` (`client/v3/AuthnServedOn.lean:96`) then builds `handlerErrOut Ψe err` from this lemma and
 (a3)'s two `□` clauses, instead of `handlerErrOut_allSrv`.
 
-### (S1) `processInternalRaftRequestOnce` and `raftRequest` say which error (`Spec/…/EtcdServer__processInternalRaftRequestOnce.lean`, `EtcdServer__raftRequest.lean`)
+### (S1) `processInternalRaftRequestOnce` and `raftRequest` say which error: the (ii) lead's `propFailIs`, plus the message facts (WAITS: option (a))
 
-New, in `etcdserver/InvRequest.lean` beside `readErrIs`:
-
-```lean
-/-- **The errors `processInternalRaftRequestOnce` returns before or around its proposal** (persistent): one of the
-server's error variables (`srvErrVarNames`: `etcdserver/errors`' seven of `srvErrVars`, auth's `ErrAuthOldRevision`),
-an auth error variable (`AuthInfoFromCtx`, `authErrVarIs`), a context error, one of raft's (`ErrProposalDropped`,
-`ErrStopped`: `node.Propose`'s), or the marshal's (protobuf's, (i)). -/
-def propErrIs (err : GoInterface) : IProp GF :=
-  iprop((∃ g : GoString, ⌜g ∈ srvErrVarNames⌝ ∗ globalAddr g ↦□ err) ∨ authErrVarIs err ∨
-    context.isCtxErr err ∨ raft.errProposalDropped err ∨ raft.errStopped err ∨ marshalErrIsL err)
-```
-
-`processInternalRaftRequestOnce.spec`'s error arm before, with (a6) applied:
-
-```lean
-       (⌜res = null ∧ err ≠ GoInterface.nil⌝ ∗ applyErrIs err ∗ srvMaybeDeposited ρ rq ∗
-          (auth.authErrOf .authNotEnabled err -∗ False))
-```
-
-After:
-
-```lean
-       (⌜res = null ∧ err ≠ GoInterface.nil⌝ ∗ applyErrIs err ∗ srvMaybeDeposited ρ rq ∗
-          (auth.authErrOf .authNotEnabled err -∗ False) ∗ propErrIs err)
-```
-
-`raftRequest.spec`'s `srvMaybeDeposited ρ rq` disjunct likewise gets `∗ propErrIs err`. Its other disjunct, the apply's
-error, already says which error: `appliedErrM`'s `resultIsM`, which for `Authenticate` is `authnOut`'s
-`∃ e, authErrOf e err`.
-
-- **Go:** `v3_server.go`, `processInternalRaftRequestOnce` (about lines 1059-1120 at the pin). Its error returns:
-  - `ErrTooManyRequests`;
-  - `AuthInfoFromCtx`'s error;
-  - `r.Marshal()`'s error;
-  - `ErrRequestTooLarge`;
-  - `s.r.Propose`'s error (raft `node.go`: `ErrStopped`, `ErrProposalDropped`, the context's);
-  - `parseProposeCtxErr`'s (`ErrCanceled`/`ErrTimeout*`);
-  - `ErrStopped`.
-- **Proof:** each return's identity is already in the proof: the bridge lemmas `applyErrIs_of_*` (`NodeBridge.lean`)
-  take it from raft's `propErrS`. The post now keeps it. Callers (`raftRequest.wp_proof` and its callers) drop it.
+Revised 2026-12-06 (coordinator, after 7448009070). My first draft defined a new `propErrIs`. That duplicated the (ii)
+lead's `propFailIs` on `i84ii-errmap` (`475d5d383f`, `InvProposer.lean:566`): `ErrTooManyRequests ∨ authErrVarIs ∨
+marshalErrIs ∨ ErrRequestTooLarge ∨ raftPropErrIs ∨ ctxPropErrIs ∨ ErrStopped`, with `raftPropErrIs` at
+`InvRequest.lean:2768`. (S1) now reuses it: (ii)'s `propFailIs`, plus the message facts. In particular its
+`marshalErrIs` (today only `applyErrIs`) takes the kvscw lead's `proto.marshalErrIs`/`errMsgP err proto.marshalErrMsg`.
+(S1), (S2) and (a3)'s description obligation wait until `i84ii-errmap` and the kvscw lead's `marshalErrMsg` are on `lean`
+(option (a) of (i)). The exact text will be redrafted against them then.
 
 ### (S2) `EtcdServer.Authenticate`'s error arm says which error (`Spec/…/EtcdServer__Authenticate.lean`)
 
-(a2)'s error arm `(⌜resp = null ∧ err ≠ GoInterface.nil⌝ ∗ auth.notEnabled (.on γa) err)` gains `∗ authnErrIs err`:
+(a2)'s error arm `(⌜resp = null ∧ err ≠ GoInterface.nil⌝ ∗ auth.notEnabled (.on γa) err)` gains `∗ authnErrIs err` (WAITS with (S1)):
 
 ```lean
 /-- **`Authenticate`'s errors** (persistent): the read index's (`readErrIs`), `CheckPassword`'s or the apply's (auth
-error variables, `authErrVarIs`), the proposal's (`propErrIs`). -/
+error variables, `authErrVarIs`), the proposal's (the (ii) lead's `propFailIs`). -/
 def authnErrIs (err : GoInterface) : IProp GF :=
-  iprop(readErrIs err ∨ authErrVarIs err ∨ propErrIs err)
+  iprop(readErrIs err ∨ authErrVarIs err ∨ propFailIs err)
 ```
 
 The message lemma is not a spec. It goes in `v3rpc`, like `errMsgP_of_rangeErrOut`, and comes from the packages' facts:
@@ -621,7 +588,8 @@ without a `sorry` or an axiom, which would raise a baseline. The options:
 - (b) Merge `kvscw-proof/2026-12-05` into this branch (their edit, not a copy).
 - (c) Make the law a temporary `sorry` (a baseline raise).
 
-My recommendation is (a), doing (W1)-(W3), (ii), (iii) and (a1)-(a6) meanwhile.
+My recommendation was (a). **Chosen: (a)** (coordinator, 2026-12-06): no law on this branch. (W1)-(W3), (ii) and (iii)
+are done after coordinator-E's OK, and (a1)-(a6) meanwhile.
 
 ### (ii) raft's two errors' messages: an API law (`Spec/go_etcd_io/raft/v3/Api.lean`, `etc/api/raft.txt`)
 
@@ -681,5 +649,5 @@ After:
 
 ### Order
 
-(a1)-(a6) now (approved). After the OK: (iii), (ii), (W1)-(W3), (S1)-(S2), then (a3) and the table arm. (i) depends on
-the open question.
+(a1)-(a6) now (approved). After coordinator-E's OK: (iii), (ii), (W1)-(W3). Once `i84ii-errmap` and the kvscw
+`marshalErrMsg` are on `lean`: (S1)-(S2), then (a3)'s description obligation and the table arm.

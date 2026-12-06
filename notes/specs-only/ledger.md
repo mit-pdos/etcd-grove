@@ -19145,11 +19145,13 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
 
 ## 2026-12-06 — (S) `processInternalRaftRequestOnce`, `raftRequest`, `EtcdServer.Authenticate`: which error (#84 part 2, (A))
 
-- **Spec:** `Spec/…/etcdserver/EtcdServer__processInternalRaftRequestOnce.lean`, `EtcdServer__raftRequest.lean` (error arm
-  `∗ propErrIs err`); `EtcdServer__Authenticate.lean` ((a2)'s error arm `∗ authnErrIs err`).
+- **Spec:** `Spec/…/etcdserver/EtcdServer__processInternalRaftRequestOnce.lean`, `EtcdServer__raftRequest.lean` (error arm:
+  the (ii) lead's `propFailIs` on `i84ii-errmap`, `InvProposer.lean:566`, plus the message facts; no new `propErrIs`);
+  `EtcdServer__Authenticate.lean` ((a2)'s error arm `∗ authnErrIs err`).
 - **Defect:** the error arms keep only `applyErrIs` (some message), so no caller can tell the fallback's description.
 - **Evidence:** `v3_server.go` `processInternalRaftRequestOnce`'s returns; `Authenticate` (`v3_server.go:837-888`).
-- **Change:** notes/p2-authn.md §6 (S1), (S2).
+- **Change:** notes/p2-authn.md §6 (S1), (S2). Waits until `i84ii-errmap` and the kvscw `marshalErrMsg` are on `lean`
+  (coordinator, 2026-12-06: option (a)).
 - **Decision:** pending coordinator-E.
 
 ## 2026-12-06 — (i) protobuf marshal's message: the kvscw lead's `proto.MarshalIRR.spec`, a named law until it lands (#84 part 2, (A))
@@ -19158,7 +19160,7 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   error arm, #84 7447481106, 7447499653, `MarshalIRR.lean:112,121,162` on `kvscw-proof/2026-12-05`).
 - **Defect:** on `lean`, `MarshalIRR`'s error arm is `applyErrIs err` only.
 - **Change:** notes/p2-authn.md §6 (i). **Open:** the law has no proof on this branch before kvscw lands (§6 (i),
-  options (a)-(c)).
+  options (a)-(c)). Chosen: (a), wait for it on `lean`; no law here (coordinator, 2026-12-06).
 - **Decision:** pending coordinator-E.
 
 ## 2026-12-06 — (ii) raft's `ErrStopped`/`ErrProposalDropped` messages: an API law (#84 part 2, (A))
