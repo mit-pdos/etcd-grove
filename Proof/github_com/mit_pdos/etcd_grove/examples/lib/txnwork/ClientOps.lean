@@ -1,0 +1,205 @@
+/-
+Lean-first (no Rocq counterpart).
+
+# txnwork: the client's models of the call path's values (kv scw, 2026-12-06)
+
+What the call path (`callRange`, `callPut`, `callDel`, `callTxn` and their builders) hands the
+client, as the client's models (`client/v3/InvOp.lean`, `InvCmp.lean`), each a function of the
+Go mirror's values (`ModelLemmas.lean`):
+
+- `resultOpL r`, `cmpOpL r`: a comparison's operator string (`resultOp`) and its model;
+- `cmpM c`: the `clientv3.Cmp` `cmpOf(c)` builds;
+- `rangeOptsM e o`, `delOptsM e`, `putOptsM ign`: the option transformers of the slices `rangeOpts`,
+  `delOpts`, `putOpts` return;
+- `kvOfE v`: the `KV` `kvsFrom` builds of a reply's key-value (`vrOf`'s `VR`);
+- `failOutM f`, `errOutM`: the outputs `failOf` returns (a refusal's, an unknown outcome's), and the
+  `outOwn` of a Go output without slices (`outOwn_mk_none`).
+-/
+module
+
+public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Defs
+public import Proof.go_etcd_io.etcd.client.v3.InvCmp
+public import Proof.go_etcd_io.etcd.cache.v3.EtcdModel
+
+@[expose] public section
+
+set_option linter.iris.style.nameCheck false
+
+noncomputable section
+
+namespace Perennial
+namespace EtcdGrove
+namespace etcd_txnlin
+
+open Iris Iris.BI Iris.ProgramLogic Iris.ProofMode github_com.mit_pdos.etcd_grove.examples.lib.txnwork
+
+section pure
+variable [GooseExts]
+
+/-- `resultOp(r)`: `RNotEqual`, `RGreater`, `RLess`, or `=` for anything else. -/
+def resultOpL (r : w64) : GoString :=
+  if r = W64 1 then go!"!=" else if r = W64 2 then go!">" else if r = W64 3 then go!"<" else go!"="
+
+/-- The client's operator of `resultOp(r)`. -/
+def cmpOpL (r : w64) : CmpOp :=
+  if r = W64 1 then .neq else if r = W64 2 then .gt else if r = W64 3 then .lt else .eq
+
+theorem cmpOpOf_resultOpL (r : w64) : cmpOpOf (resultOpL r) = some (cmpOpL r) := by
+  unfold resultOpL cmpOpL
+  repeat' split
+  all_goals simp [cmpOpOf]
+
+/-- **`cmpOf(c)`'s comparison**: of the value (`CValue`), the version (`CVersion`), the create
+revision (`CCreate`) or else the mod revision of `c`'s key, with `c`'s operator and operand. -/
+def cmpM (c : Cmp) : CmpModel :=
+  if c.Kind' = W64 0 then compareM (cmpKeyM .value c.Key') (cmpOpL c.Result') (.str c.Val')
+  else if c.Kind' = W64 1 then compareM (cmpKeyM .version c.Key') (cmpOpL c.Result') (.num c.Num')
+  else if c.Kind' = W64 3 then compareM (cmpKeyM .create c.Key') (cmpOpL c.Result') (.num c.Num')
+  else compareM (cmpKeyM .mod c.Key') (cmpOpL c.Result') (.num c.Num')
+
+/-- The range end's option: none for the key alone, `WithFromKey()` for `FromKey`, else
+`WithRange(end)`. -/
+def endOptsM (e : GoString) : List (OpFull → OpFull) :=
+  if e = fromKeyS then [withFromKeyM] else if e = [] then [] else [withRangeM e]
+
+/-- **`rangeOpts(end, o)`'s options**: the range end's, `WithSort(Target, Order)`, `WithLimit` if
+positive, `WithKeysOnly()` if set. -/
+def rangeOptsM (e : GoString) (o : ROpt) : List (OpFull → OpFull) :=
+  endOptsM e ++ [withSortM o.Target' o.Order'] ++
+    (if 0 < sint.Z o.Limit' then [withLimitM o.Limit'] else []) ++
+    (if o.KeysOnly' then [withKeysOnlyM] else [])
+
+/-- **`delOpts(end)`'s options**: the range end's. -/
+abbrev delOptsM (e : GoString) : List (OpFull → OpFull) := endOptsM e
+
+/-- **`putOpts(ign)`'s options**: `WithIgnoreValue()` for `IgnValue`, `WithIgnoreLease()` for
+`IgnLease`. -/
+def putOptsM (ign : w64) : List (OpFull → OpFull) :=
+  (if ign &&& W64 1 ≠ W64 0 then [withIgnoreValueM] else []) ++
+    (if ign &&& W64 2 ≠ W64 0 then [withIgnoreLeaseM] else [])
+
+/-- **A reply's key-value as `kvsFrom` builds it** (`vrOf`'s `VR`). -/
+def kvOfE (v : EtcdKv) : KV := ⟨v.key, ⟨v.value, v.modRev, v.version, v.createRev⟩⟩
+
+/-- **A refusal's output** (`Output{Fail: f}`). -/
+def failOutM (f : w64) : OutM := { zOut with fail := f }
+
+/-- **An unknown outcome's output** (`Output{Err: true}`). -/
+def errOutM : OutM := { zOut with err := true }
+
+end pure
+
+section typed
+variable [GooseExts] [go_gctx : GoGlobalContext]
+
+/-- **An error whose `EtcdError`s are `EtcdError` values** (Go's typing; what `err == rpctypes.X`,
+`X` an `EtcdError`, needs to compare values: `clientErr`'s `AsTypeTyped`). -/
+def etcdErrTyped (err : GoInterface) : Prop :=
+  ∀ ii : GoInterfaceOk, err = GoInterface.ok ii → ii.ty = go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty →
+    ∃ x : go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError, (#x : val) = ii.v
+
+end typed
+
+section defs
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+
+/-- An output whose scalar fields are `m`'s, with its results and key-values. -/
+theorem outOwn_mk (y : Output) (m : OutM) (rs : List TRes)
+    (h : y.Err' = m.err ∧ y.Fail' = m.fail ∧ y.Rev' = m.rev ∧ y.N' = m.n ∧ y.Ok' = m.ok ∧
+      y.Count' = m.count ∧ y.More' = m.more) :
+    (y.Res' ↦*□ rs ∗ ([∗list] r;rm ∈ rs;m.res, tresOwn r rm) ∗ y.KVs' ↦*□ m.kvs : IProp GF) ⊢
+      outOwn y m := by
+  iintro ⟨#Hr, #Hrs, #Hk⟩
+  iunfold outOwn
+  isplit
+  · ipureintro; exact h
+  isplit
+  · iexists rs
+    isplit
+    · iexact Hr
+    · iexact Hrs
+  · iexact Hk
+
+/-- An output without results or key-values (its slices nil). -/
+theorem outOwn_mk_none (y : Output) (m : OutM) (hr : y.Res' = slice.nil) (hm : m.res = [])
+    (hk : y.KVs' = slice.nil) (hkm : m.kvs = [])
+    (h : y.Err' = m.err ∧ y.Fail' = m.fail ∧ y.Rev' = m.rev ∧ y.N' = m.n ∧ y.Ok' = m.ok ∧
+      y.Count' = m.count ∧ y.More' = m.more) :
+    ⊢ (outOwn y m : IProp GF) := by
+  iapply outOwn_mk y m [] h
+  isplit
+  · rw [hr]; iapply ownSlice_nil
+  isplit
+  · rw [hm]; iapply BigSepL2.bigSepL2_nil.2; iempintro
+  · rw [hk, hkm]; iapply ownSlice_nil
+
+/-- **An owned `[]OpOption` slice being built** (by `append`): its closures with the transformers
+`gs`, its capacity owned. -/
+def optsOwn (sl : GoSlice) (gs : List (OpFull → OpFull)) : IProp GF :=
+  iprop(∃ fs : List GoFunc, sl ↦* fs ∗ ownSliceCap GoFunc sl (DFrac.own 1) ∗
+    [∗list] f;g ∈ fs;gs, optSpec f g)
+
+/-- An empty slice literal. -/
+theorem optsOwn_nil (sl : GoSlice) :
+    (sl ↦* ([] : List GoFunc) ∗ ownSliceCap GoFunc sl (DFrac.own 1) : IProp GF) ⊢ optsOwn sl [] := by
+  iintro ⟨Hs, Hc⟩
+  iunfold optsOwn
+  iexists []
+  iframe Hs Hc
+  iapply BigSepL2.bigSepL2_nil.2; iempintro
+
+/-- `append` of one closure (what `wp_slice_append` returns). -/
+theorem optsOwn_snoc (sl : GoSlice) (fs : List GoFunc) (gs : List (OpFull → OpFull)) (f : GoFunc)
+    (g : OpFull → OpFull) :
+    (sl ↦* (fs ++ [f]) ∗ ownSliceCap GoFunc sl (DFrac.own 1) ∗ ([∗list] f;g ∈ fs;gs, optSpec f g) ∗
+      optSpec f g : IProp GF) ⊢ optsOwn sl (gs ++ [g]) := by
+  iintro ⟨Hs, Hc, Hl, #Hf⟩
+  iunfold optsOwn
+  iexists fs ++ [f]
+  iframe Hs Hc
+  iapply BigSepL2.bigSepL2_snoc.2
+  iframe Hl
+  iexact Hf
+
+/-- **A built slice, read-only**: `optsAt`. -/
+theorem optsAt_of_own (sl : GoSlice) (fs : List GoFunc) (gs : List (OpFull → OpFull)) :
+    (sl ↦*□ fs ∗ [∗list] f;g ∈ fs;gs, optSpec f g : IProp GF) ⊢ optsAt sl gs := by
+  iintro ⟨#Hs, Hl⟩
+  ihave %Hlen := BigSepL2.bigSepL2_length $$ Hl
+  ihave #Hl : □ ([∗list] f;g ∈ fs;gs, optSpec (GF := GF) f g) $$ [Hl]
+  · iintuitionistic Hl
+    iexact Hl
+  iunfold optsAt
+  iexists fs
+  iframe Hs
+  isplitr
+  · ipureintro; exact Hlen
+  imodintro
+  iintro %i %f %g %Hf %Hg
+  iapply (BigSepL2.bigSepL2_lookup (Φ := fun _ f g => optSpec (GF := GF) f g) Hf Hg) $$ Hl
+
+/-- A one-closure slice literal, read-only. -/
+theorem optsAt_one (sl : GoSlice) (f : GoFunc) (g : OpFull → OpFull) :
+    (sl ↦*□ [f] ∗ optSpec f g : IProp GF) ⊢ optsAt sl [g] := by
+  iintro ⟨#Hs, #Hf⟩
+  iapply optsAt_of_own sl [f] [g]
+  iframe Hs
+  iapply BigSepL2.bigSepL2_cons.2
+  iframe Hf
+  iapply BigSepL2.bigSepL2_nil.2; iempintro
+
+/-- An empty slice literal, read-only. -/
+theorem optsAt_zero (sl : GoSlice) : (sl ↦*□ ([] : List GoFunc) : IProp GF) ⊢ optsAt sl [] := by
+  iintro #Hs
+  iapply optsAt_of_own sl [] []
+  iframe Hs
+  iapply BigSepL2.bigSepL2_nil.2; iempintro
+
+end defs
+
+end etcd_txnlin
+end EtcdGrove
+end Perennial
