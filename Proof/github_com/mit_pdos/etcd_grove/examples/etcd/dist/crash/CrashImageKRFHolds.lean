@@ -303,6 +303,17 @@ theorem bkRowK_next_rec (L L' : GooseLocalGS GF) (V' : Hist) (Q : OsState → Os
     ipureintro; exact hfs
   imod bkOpenRow_crash L L' V' Q hQ B.a.R B.J i0 D0 _ Dx hDx $$ Hrow Hcr Hrest
     with ⟨%hdb, ⟨%D', %Dl, %Dn, %hD', Hf', HK⟩, Hrest, -, -⟩
+  icases srvKBWF_notRetired (hG := ⟨G, etcd_dist.atCtx L⟩) γ B.ρo B.γm B.γf γr B.Dn Dl Dn $$ [HK Hv] with ⟨HK, -⟩
+  · iframe HK Hv
+  ihave HK := srvKBW_at (hG := ⟨G, etcd_dist.atCtx L⟩) γ B.ρo B.γm B.γf Dl Dn D' hD' $$ HK
+  -- (#88 B7) a crash in `init` leaves the empty data, which no image is (`bkImgAny_not_fresh`)
+  unfold bbolt.fileHoldsMDurCI
+  icases Hf' with (Hf' | ⟨%h0, -⟩)
+  rotate_left
+  · iexfalso
+    unfold srvKBW bkPayload
+    icases HK with ⟨⟨#Hi, -⟩, -⟩
+    iapply bkImgAny_not_fresh (hG := ⟨G, etcd_dist.atCtx L⟩) γ B.ρo D' (Or.inl h0) $$ Hi
   obtain ⟨⟨Sc, okc, hasc, nec⟩, hfc⟩ := hfs
   have hSc : Sf = Sc := Hf.sem_eq.symm.trans hasc.sem_eq
   subst hSc
@@ -319,11 +330,8 @@ theorem bkRowK_next_rec (L L' : GooseLocalGS GF) (V' : Hist) (Q : OsState → Os
     isplitl [Hf']
     · iexact Hf'
     iexact Hnm
-  isplitl [HK Hv]
-  · icases srvKBWF_notRetired (hG := ⟨G, etcd_dist.atCtx L⟩) γ B.ρo B.γm B.γf γr B.Dn Dl Dn $$ [HK Hv] with ⟨HK, -⟩
-    · iframe HK Hv
-    iapply (srvKBW_ctx L L' γ B.ρo B.γm B.γf D' D')
-    iapply (srvKBW_at (hG := ⟨G, etcd_dist.atCtx L⟩) γ B.ρo B.γm B.γf Dl Dn D' hD')
+  isplitl [HK]
+  · iapply (srvKBW_ctx L L' γ B.ρo B.γm B.γf D' D')
     iexact HK
   iexact Hrest
 

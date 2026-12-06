@@ -1412,9 +1412,9 @@ theorem DB.wp_poisonInvalidMeta_ownC :
     _root_.Perennial.EtcdGrove.bbolt.DB.poisonInvalidMeta.spec_ownC (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.bbolt.DB.poisonInvalidMeta.wp_proof_ownC _root_.Perennial.EtcdGrove.bbolt.os.File.wp_ReadAtRacyLt _root_.Perennial.EtcdGrove.bbolt.DB.wp_pageInBuffer _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_Meta _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_Validate _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_Sum64 _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_SetChecksum _root_.Perennial.EtcdGrove.bbolt.os.File.wp_WriteAtCrashILR _root_.Perennial.EtcdGrove.bbolt.pzMixInvalid_holds
 
-theorem os.wp_OpenFileCreateS :
-    _root_.Perennial.EtcdGrove.os.OpenFile.specCreateS (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.os.OpenFile.wp_proofCreateS
+theorem os.wp_OpenFileCreateSnc :
+    _root_.Perennial.EtcdGrove.os.OpenFile.specCreateSnc (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.os.OpenFile.wp_proofCreateSnc
 
 theorem os.File.wp_Name :
     _root_.Perennial.EtcdGrove.os.File.Name.spec (GF := GF) (hG := hG) :=
@@ -1539,10 +1539,6 @@ theorem fs.FileMode.wp_String :
 theorem wp_fdatasyncPz :
     _root_.Perennial.EtcdGrove.bbolt.fdatasync.specPz (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.bbolt.fdatasync.wp_proofPz _root_.Perennial.EtcdGrove.bbolt.os.File.wp_Fd _root_.Perennial.EtcdGrove.bbolt.syscall.wp_FdatasyncCrashILAR
-
-theorem os.wp_OpenFileCreateSnc :
-    _root_.Perennial.EtcdGrove.os.OpenFile.specCreateSnc (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.os.OpenFile.wp_proofCreateSnc
 
 theorem wp_Open :
     _root_.Perennial.EtcdGrove.bbolt.Open.spec (GF := GF) (hG := hG) :=
