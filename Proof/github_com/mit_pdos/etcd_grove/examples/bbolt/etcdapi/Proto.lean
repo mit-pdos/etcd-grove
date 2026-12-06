@@ -44,6 +44,7 @@ module
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.Ghost
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.WireDefs
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.WireBuf
+public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.GenDefs
 public import GooseLang.Ext.Net.Slot
 
 @[expose] public section
@@ -83,16 +84,58 @@ def oneShotHow (how : w8) (t : TxnA) : Prop :=
 /-- The values `randomValue` makes are at most this long (`largeValue`, 4 pages). -/
 def maxVal : Nat := 16384
 
+/-- What bbolt's writes need of an operation: a created bucket's name at most `MaxKeySize` bytes
+(`Tx.CreateBucketIfNotExists.spec`'s premise); a put's key at most `MaxKeySize` bytes and its entry at
+most `bboltEntryMax` (`Bucket.Put.spec` fails above them, and `runOp` panics on a failed `Put`). -/
+def opFits (o : EOp) : Prop :=
+  (o.Kind' = kCreateBucket → o.Bucket'.length ≤ bbolt.maxKeySize) ∧
+  (o.Kind' = kPut → o.Key'.length ≤ bbolt.maxKeySize ∧
+    o.Key'.length + o.Val'.length ≤ bbolt.bboltEntryMax)
+
 /-- **An operation the checker sends** in a transaction writable (`w`) or not: a kind of the model's
 (`opGet` to `opDeleteBucket`); a write only in a writable transaction, a snapshot only in a read-only
 one; but for the whole-database reads, a non-empty bucket name and key; a put's value non-empty and
-at most `maxVal` bytes. -/
+at most `maxVal` bytes; within bbolt's limits (`opFits`). -/
 def opOk (w : Bool) (o : EOp) : Prop :=
   o.Kind'.toNat ≤ kDeleteBucket.toNat ∧
   (w = false → writesA o.Kind' = false) ∧
   (w = true → o.Kind' ≠ kSnapshot) ∧
   (o.Kind' ≠ kHash ∧ o.Kind' ≠ kSnapshot → o.Bucket' ≠ [] ∧ o.Key' ≠ []) ∧
-  (o.Kind' = kPut → o.Val' ≠ [] ∧ o.Val'.length ≤ maxVal)
+  (o.Kind' = kPut → o.Val' ≠ [] ∧ o.Val'.length ≤ maxVal) ∧
+  opFits o
+
+/-- `randomOp`'s operations are ones the checker may send. -/
+theorem genOp_opOk (w : Bool) (o : EOp) (h : genOp w o) : opOk w o := by
+  obtain ⟨hk, ⟨bc, hbc, hb⟩, ⟨hkl, -⟩, hv, -⟩ := h
+  have hbl : o.Bucket'.length = 1 := by rw [hb]; rfl
+  have hk2 : o.Key'.length ≤ 2 := by omega
+  have hk0 : o.Key' ≠ [] := by intro he; rw [he] at hkl; simp at hkl
+  have hb0 : o.Bucket' ≠ [] := by intro he; rw [he] at hbl; simp at hbl
+  have hput : o.Kind' = kPut → o.Val' ≠ [] ∧ o.Val'.length ≤ maxVal := by
+    intro hp
+    rw [if_pos hp] at hv
+    obtain ⟨c, n, -, h1, h2, hv'⟩ := hv
+    rw [hv']
+    refine ⟨?_, ?_⟩
+    · intro he; have := congrArg List.length he; simp at this; omega
+    · simp [maxVal]; omega
+  have hval : o.Kind' = kPut → o.Val'.length ≤ 16384 := fun hp => by
+    have := (hput hp).2; simpa [maxVal] using this
+  refine ⟨?_, ?_, ?_, fun _ => ⟨hb0, hk0⟩, hput, ?_, ?_⟩
+  · have h9 : kDeleteBucket.toNat = 9 := rfl
+    cases w
+    · simp at hk; omega
+    · simp at hk; omega
+  · intro hw; subst hw
+    simp at hk
+    unfold writesA
+    simp only [decide_eq_false_iff_not]
+    rintro (h | h | h | h) <;> rw [h] at hk <;> revert hk <;> decide
+  · intro hw; subst hw; simp at hk; exact hk.2
+  · intro _; rw [hbl]; decide
+  · intro hp
+    have := hval hp
+    exact ⟨by unfold bbolt.maxKeySize; omega, by unfold bbolt.bboltEntryMax; omega⟩
 
 /-- A session's requests after its `Begin(w)`: operations, then possibly its end, and nothing after. -/
 def sessOk (w : Bool) : List Req → Prop
@@ -216,7 +259,7 @@ def commitAsked (k : ConvNames) (rs : List Req) : IProp GF :=
 authorities. -/
 def convDeposit (k : ConvNames) : IProp GF :=
   iprop(lpR k.tok ∗ lpC k.tok ∗ monoListAuthOwn (A := Ans) k.anss 1 [] ∗
-    monoListAuthOwn (A := Data) k.base 1 [])
+    monoListAuthOwn (A := Data) k.base 1 [] ∗ ∃ τ, tokCall k.tok τ)
 
 /-- The connection `cn`'s slot `γs`, keyed `k`, with its invariant (persistent). -/
 def convSlot (cn : Nat) (γs : SlotNames) (k : ConvNames) : IProp GF :=
