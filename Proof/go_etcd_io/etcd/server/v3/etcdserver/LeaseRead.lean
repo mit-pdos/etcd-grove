@@ -18,6 +18,7 @@ module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeaseCheck
 public import Code.net.http
+public import Proof.go_etcd_io.etcd.client.pkg.v3.transport.Defs
 
 @[expose] public section
 
@@ -52,11 +53,10 @@ instance srvHeaderFacts_persistent (s : Loc) (cid mid : w64) :
 /-- **The server's peer round tripper** (persistent; the keep-alive stage, 2026-11-01): its
 `peerRt` field (set by `NewServer` from `bootstrap`'s `prt` and never written again) a
 `*http.Transport` (what `rafthttp.NewRoundTripper` returns), which `LeaseRenew` forwards a
-follower's renewal through. -/
+follower's renewal through; (T5(b) (i), 2026-12-05) a round tripper of every network
+(`transport.peerRtOk`), so of the peers' (`raftHttpNet`). -/
 def srvPeerRt (s : Loc) : IProp GF :=
-  iprop(∃ (rt : GoInterface), structFieldRef EtcdServer go!"peerRt" s ↦□ rt ∗
-    ⌜∃ t : Loc,
-      rt = GoInterface.ok ⟨go.GoType.PointerType _root_.Perennial.net.http.Transport.ty, #t⟩⌝)
+  iprop(∃ (rt : GoInterface), structFieldRef EtcdServer go!"peerRt" s ↦□ rt ∗ transport.peerRtOk rt)
 
 instance srvPeerRt_persistent (s : Loc) : Persistent (srvPeerRt (GF := GF) s) := by
   unfold srvPeerRt; infer_instance

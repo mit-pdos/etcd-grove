@@ -537,6 +537,15 @@ abbrev pbWatchResponse : StreamMsg GF where
   recv := watchRespRecv
   own l := iprop(∃ v : etcdserverpb.WatchResponse, l ↦ v)
 
+/-- `upAtW` is grpc's `upAt` at `pbWatchRequest` (as its docstring says): the bridge through which
+the watch proofs use grpc's laws of `upAt` (`srvRecvTok_upAt`, `upLb_at`) without unfolding it. -/
+theorem upAtW_eq_upAt (γ : StreamNames) (i : Nat) (m : WatchReqM) :
+    upAtW (GF := GF) γ i m = upAt (Req := pbWatchRequest) γ i m := rfl
+
+theorem upAtW_of_upAt (γ : StreamNames) (i : Nat) (m : WatchReqM) :
+    upAt (GF := GF) (Req := pbWatchRequest) γ i m ⊢ upAtW γ i m := by
+  rw [upAtW_eq_upAt]
+
 /-! ## The stream specification -/
 
 /-- The watch responses `L` were sent down first (persistent; `downLb` at `pbWatchResponse`). -/

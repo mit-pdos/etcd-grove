@@ -88,7 +88,7 @@ theorem srvRangeOk_list (s kvs : List EtcdKv) (more : Bool)
       s.filter (fun v => inRange listFrom listTo v.key) := by
     have hr : txn.kvRead false = id := by funext v; simp [txn.kvRead]
     unfold txn.srvPre
-    simp [txn.rangeLimitOf, txn.hasRevFilters, mvcc.limitOf, mvcc.takeLimit, txn.fastKeysOnly,
+    simp [txn.rangeLimitOf, txn.rangeSortOrderOf, txn.hasRevFilters, mvcc.limitOf, mvcc.takeLimit, txn.fastKeysOnly,
       rangeIn, hr]
     apply List.filter_congr
     intro v _
