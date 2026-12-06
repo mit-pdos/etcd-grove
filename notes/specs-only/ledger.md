@@ -8,6 +8,38 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-06: `txn.opPlain` (kvscw P5, #84): admitting `putKeep`/`putIgnVal _ none` needs a wire fact the apply cannot see, and moves trusted axioms (STOPPED on rule #8, pending coordinator-E)
+
+- **Spec.** `txn.opPlain`/`opsPlain`/`txnPlain`, `txn.opLeased`/`opsLeased`/`txnLeased` (`Proof/go_etcd_io/etcd/server/v3/
+  etcdserver/txn/TxnRun.lean`), `txn.requestOpIs` (`txn/Requests.lean`), and through them `checkTxn.spec`/`Txn.spec`'s
+  `txnLeased` tie, `apply.backendStep`/`leaseExactL`, `plainCover`, `txnPlainL`, the client's `etcdTxnSpecV`/`txn.Commit`.
+- **Defect.** txnwork's Gen puts with `IgnoreLease` (`txnOpOf` gives `.putKeep`, `.putIgnVal _ none`), which are not
+  `opPlain`, so `txn.Commit.spec`'s writing arm gives no update for them (tw18).
+- **Go evidence** (fork `a86c6b48653c`). `txn/put.go`: `checkLease` looks up `p.Lease` whatever `IgnoreLease` says (skipped
+  only at `0`); `checkAndGetPrevKV` refuses a missing key under either flag (`ErrKeyNotFound`); `put` writes the previous
+  key-value's lease (`leaseID = prevKV.KVs[0].Lease`) and value (`IgnoreValue`). `txn.go`: `checkTxn` runs `checkPut` on
+  the path at the read view, `executeTxn` re-reads `getPrevKV` at the write view before `put`. `api/v3rpc/key.go:189`:
+  `checkPutRequest` refuses `IgnoreLease && Lease != 0` (`ErrGRPCLeaseProvided`). So the model's step for the two
+  operations (`srvOp`: the key's lease at the current state, `PathIgnOk` at the path's start) is right, and `checkTxn` is a
+  function of the state for them **exactly when the request's `Lease` is `0`**, which the model's `TxnOp` forgets.
+- **Proposed change (P5 as planned).** `opPlain (.putKeep _ _) := True`, `opPlain (.putIgnVal _ l) := l = some 0 ∨ l = none`;
+  `opLeased` of both `True`; `requestOpIs`'s put case gains `o.ignoreLease = true → o.leaseID = 0`; `putTxnOp_plain_lease`
+  and `putTxnOp_leaseOk` take that fact. Draft of the pure part: `/shared/tmp/zeldovich-coordinator/kvscw/p5-txnrun-draft.patch`.
+- **Why it stops.** (1) `requestOpIs` is also produced by the **apply**, from the decoded entry (`optReqIs_txnW` via
+  `requestOpIsW_plain`, in `uberApplier.dispatch`, `DispatchKVL`, `DispatchAdmin`, `Apply`, `ApplyFnAdmin`,
+  `getRequestType`), where the bytes carry no such fact: it would have to enter `apply.rqOk`'s txn arm (a wire fact on
+  `rq.txnW`) and every txn proposer's `rqShape`, and `plainCover` (the auth model's `txnPutsW_plain` reads the wire lease).
+  The plan names only `kvServer.Txn` and the client as producers. (2) Rule #8 (`nomention`, all roots, base `d6d6c72161`,
+  log `kvscw/p5-nomention.log`): 30 axioms mention the changed names. A stronger `txnRequestIs` sits in `apply.txnPre`, the
+  applier `Txn` triple's pre inside `applierTriples` (the R1 path): `EtcdServer.leaseTimeToLive`, `EtcdServer.rangeStream`,
+  `etcd_dist.NewPeerHandler_dist`, `etcd_dist.Serve_dist` **claim more**. A wider `txnPlain` is a caller premise of
+  `etcd_dist.authd.Txn_CommitOn_dist` (**claims more**: auth-on now admits keep-lease puts, against T4 "auth-on
+  unchanged"); the other 24 (`authd.*_dist`, `Watch_dist`, `RequestProgress_dist`, `monitor*`, `etcd_noRefusal`) reach
+  `txnPlain`/`rqOk`/`plainCover` through the server's shared state, polarity unread. `NewLoggableTxnRequest`,
+  `storage.NewBackendQuota` (nested `Cost` triple in its post) claim less; `pbTxnRequestT_reg` (the registry's
+  `TxnRequest` model) moves its `recv`, backed by the proved send (`putOfOp` sends lease `0`).
+- **Decision.** Open: coordinator-E (options in `kvscw/srv-status.md`, "## p5").
+
 ## 2026-12-06: `KVWl.writesMax`, the Watch step's workload fact: one request writes at most `writesMax` key-values (deletes' removed keys counted, a leased put asks `writesMax ≥ |keys|`), and the delete given the workload layer Put and Txn have (#81; branch `grpc-wmax/2026-12-06`; decisions coordinator-E #81 7457093368 (the text), 7457510385 (the delete premise), 7457542032 (its scope end to end); non-author check: s13k3, nothing false, D1 open)
 
 - **Spec.** `KVWl`, `TxnOp.inW`/`TxnOps.inW`, `KVOp.inW` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/KVWorkload.lean`,
