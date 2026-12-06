@@ -135,8 +135,8 @@ attribute [local instance] GooseGlobalGS.gooseInvGS
 postcondition read on the output's bytes, bounded). -/
 theorem lin_opU [RemoteGS] (γ : EpNames) (i : EIn) (Φ : BStr → IProp GF) :
     lin (Gg := Gg) (epR γ) i Φ ⊢ opU γ i.1 (fun o => Φ (bnd (outBytes o))) := by
-  refine (lin_linF (epR γ) i Φ).trans ?_
-  unfold linF opU
+  refine (lin_linFD (epR γ) i Φ).trans ?_
+  unfold linFD opU
   simp only [epR, epR.vals, epB]
   exact .rfl
 

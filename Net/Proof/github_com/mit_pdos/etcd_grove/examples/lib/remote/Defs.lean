@@ -153,6 +153,15 @@ structure RBase (GF : BundledGFunctors) (St J I O : Type) extends RWire GF I O w
   encUnk : GoInterface → List w8
   encUnk_len : ∀ v, (encUnk v).length < 2 ^ 63
   reads_stay : ∀ j st, B.isWrite j = false → (B.step j st).1 = st
+  /-- The outputs the far side may answer to `j` at `st` (its state then steps to `(B.step j st).1`
+  whatever the answer). By default the step's output: a store whose answer is a function of its
+  state. A store whose answer is relational sets it (etcd's range sorted by a target other than the
+  key, whose ties Go's `sort.Sort` orders in any way, `txn.srvRangeOk`). -/
+  ansOk : J → St → O → Prop := fun j st o => o = (B.step j st).2
+  /-- A read has an answer at every state the far side may hold (a read's update is fired again on
+  an abort: `linF_read_lin`). -/
+  ansOk_read : ∀ j st, good st → B.isWrite j = false → ∃ o, ansOk j st o := by
+    intro _ _ _ _; exact ⟨_, rfl⟩
 
 /-- **A store whose inputs and outputs are fixed Go values** (the `⌜x = iv i⌝` instance of `RBase`,
 `RVals.toR`): an input `i` is the Go value `iv i`, an output `o` the value `ov o`, an input's unknown
@@ -284,12 +293,13 @@ variable {St J I O : Type} [Pos.Countable I] [Pos.Countable O] (R : RBase GF St 
 /-- **`lin`'s one-shot form**: it commits and cannot abort (see the file header). -/
 def linF (i : I) (Φ : O → IProp GF) : IProp GF :=
   iprop(|={⊤ \ R.Eop, ∅}=> ∃ st, R.sysState st ∗
-    (R.sysState (R.B.step (R.mi i) st).1 ={∅, ⊤ \ R.Eop}=∗ Φ (R.B.step (R.mi i) st).2))
+    (∀ o, ⌜R.ansOk (R.mi i) st o⌝ -∗
+      R.sysState (R.B.step (R.mi i) st).1 ={∅, ⊤ \ R.Eop}=∗ Φ o))
 
 /-- **The linearization point of the base operation `i`** (see the file header): an atomic update. -/
 def lin (i : I) (Φ : O → IProp GF) : IProp GF :=
   iprop(AU <{ ∃∃ (st : St), R.sysState st }> @ ⊤ \ R.Eop, ∅
-    <{ R.sysState (R.B.step (R.mi i) st).1, COMM Φ (R.B.step (R.mi i) st).2 }>)
+    <{ ∀∀ (o : O), ⌜R.ansOk (R.mi i) st o⌝ ∗ R.sysState (R.B.step (R.mi i) st).1, COMM Φ o }>)
 
 omit π ρ [Pos.Countable I] [Pos.Countable O] in
 /-- **Opening `lin`**: the far side gets the state `st` and either closes it unchanged, getting `lin`
@@ -297,7 +307,8 @@ back (the abort), or steps it, getting `Φ` of the output (the commit). -/
 theorem lin_acc (i : I) (Φ : O → IProp GF) :
     lin R i Φ ⊢ |={⊤ \ R.Eop, ∅}=> ∃ st, R.sysState st ∗
       ((R.sysState st ={∅, ⊤ \ R.Eop}=∗ lin R i Φ) ∧
-        (R.sysState (R.B.step (R.mi i) st).1 ={∅, ⊤ \ R.Eop}=∗ Φ (R.B.step (R.mi i) st).2)) := by
+        (∀ o, ⌜R.ansOk (R.mi i) st o⌝ ∗ R.sysState (R.B.step (R.mi i) st).1 ={∅, ⊤ \ R.Eop}=∗
+          Φ o)) := by
   unfold lin
   iintro H
   ihave H := aupd_aacc $$ H
@@ -321,7 +332,35 @@ theorem lin_linF (i : I) (Φ : O → IProp GF) : lin R i Φ ⊢ linF R i Φ := b
   iexists st
   iframe Hs
   icases H with ⟨-, H⟩
-  iexact H
+  iintro %o %ho Hs
+  iapply H
+  iframe Hs
+  ipureintro; exact ho
+
+/-- **`linF` at a store answering its step's output** (the default `ansOk`): the commit at
+`(R.B.step j st).2`, `linF`'s form before relational answers. **A twin**, kept for the far sides'
+existing proofs of the 9 parts (`lin_linFD`). **To be retired**, together with `RVals`/`PendDecV`,
+once the 9 parts move to the relational form (`linF`, `PendDec`): coordinator-E, issue 84
+comment 7456369126. -/
+def linFD (i : I) (Φ : O → IProp GF) : IProp GF :=
+  iprop(|={⊤ \ R.Eop, ∅}=> ∃ st, R.sysState st ∗
+    (R.sysState (R.B.step (R.mi i) st).1 ={∅, ⊤ \ R.Eop}=∗ Φ (R.B.step (R.mi i) st).2))
+
+omit π ρ [Pos.Countable I] [Pos.Countable O] in
+/-- `lin` gives `linFD` at a store whose step's output is an answer (by default, `rfl`). -/
+theorem lin_linFD (i : I) (Φ : O → IProp GF)
+    (hdet : ∀ j st, R.ansOk j st (R.B.step j st).2 := by intro _ _; rfl) :
+    lin R i Φ ⊢ linFD R i Φ := by
+  unfold linFD
+  iintro H
+  ihave H := lin_linF R i Φ $$ H
+  unfold linF
+  imod H with ⟨%st, Hs, H⟩
+  imodintro
+  iexists st
+  iframe Hs
+  iintro Hs
+  iapply H $$ %_ %(hdet (R.mi i) st) Hs
 
 omit π ρ [Pos.Countable I] [Pos.Countable O] in
 /-- **A read's update, persistently, is an atomic update**: aborting it fires it at the same state
@@ -334,19 +373,23 @@ theorem linF_read_lin {i : I} {Φ : O → IProp GF} (hw : R.B.isWrite (R.mi i) =
   unfold atomic_acc
   unfold linF
   imod H with ⟨%st, Hs, Hc⟩
+  have hk : R.sysState st ⊢ iprop(R.sysState st ∗ ⌜R.good st⌝) :=
+    (BI.and_intro .rfl (R.sysState_good st)).trans BI.persistent_and_sep_mp
+  icases hk $$ Hs with ⟨Hs, %hg⟩
+  obtain ⟨o0, ho0⟩ := R.ansOk_read (R.mi i) st hg hw
   imodintro
   isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
   iexists st
   iframe Hs
   isplit
   · iintro Hs
-    imod Hc $$ [Hs] with -
+    imod Hc $$ %o0 %ho0 [Hs] with -
     · rw [R.reads_stay (R.mi i) st hw]
       iexact Hs
     imodintro
     itrivial
-  · iintro Hs
-    iapply Hc $$ Hs
+  · iintro %o ⟨%ho, Hs⟩
+    iapply Hc $$ %o %ho Hs
 
 /-- **The update a slot hands to the far side**: a write's `lin` (committed at most once); a read's `lin`
 persistently, which the far side may fire zero or more times (a read leaves the state unchanged,

@@ -124,8 +124,8 @@ attribute [local instance] GooseGlobalGS.gooseInvGS
 postcondition read on the bounded output). -/
 theorem lin_opAU [NetProtoGS] [RemoteGS] (Γ : Names) (i : BStr) (Φ : BStr → IProp GF) :
     lin (Gg := Gg) (woR Γ) i Φ ⊢ opAU Γ i.1 (fun w => Φ (bnd w i)) := by
-  refine (lin_linF (woR Γ) i Φ).trans ?_
-  unfold linF opAU
+  refine (lin_linFD (woR Γ) i Φ).trans ?_
+  unfold linFD opAU
   simp only [woR, woR.vals, woB, woStep_eq]
   exact .rfl
 

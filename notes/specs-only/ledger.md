@@ -22129,3 +22129,25 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   callers, `Check`/`Orch`, hold it: their own specs take txnwork's initialized package through their package's).
   `Keys.spec`: pre `True` → `isPkgInit txnwork`; post `out ↦* wks ∗ …` → `out ↦* wksL ∗ …`.
 - **Decision.** Taken by the helper as the minimal fix (the premise every sibling spec has); for the lead to confirm.
+
+## 2026-12-06: remote's `lin` commits a deterministic answer; etcd's range answer is relational (kvscw-tw13/14, #84)
+
+- **Spec.** The shared remote library, `Net/Proof/.../examples/lib/remote/Defs.lean` (`RBase`, `linF`, `lin`, `lin_acc`)
+  and `Pend.lean` (`PendDec.ok`, `PendDec.pendOk_ok`, `pend_commit_core`); no SpecPlan counterpart. No `Spec/`,
+  `TopLevelRobustness`, trusted or `models/` text changes.
+- **Defect.** `lin` committed `(R.B.step (R.mi i) st).2` and `PendDec.ok` stepped the model at that answer, but etcd's
+  reply to a range sorted by a target other than the key, with ties, is relational (Go's `sort.Sort` is unstable;
+  `txn.srvRangeOk`), and txnwork's `Gen` generates such ranges (top level and nested in Txns). No deterministic `B` on
+  `GSt` matches the far side, so kvremote's store could not be an `RBase` over `txnFam` (txnwork's own `TStep.ok` already
+  takes any `o` with `outEqualL …`).
+- **Evidence.** kvscw-tw12's blocker (tw2-status "## tw12"); design `relans.md` (tw13); `isObs`/`obsOk` cannot express it
+  (an observation does not step the state and has no err rule; remote requires `noObs`).
+- **Change (before → after).** `RBase` gains `ansOk : J → St → O → Prop := fun j st o => o = (B.step j st).2` and
+  `ansOk_read : ∀ j st, good st → B.isWrite j = false → ∃ o, ansOk j st o` (default `⟨_, rfl⟩`). `linF`/`lin` commit
+  any `o` with `⌜R.ansOk (R.mi i) st o⌝`, the state stepping to `(R.B.step (R.mi i) st).1` (before: `Φ (R.B.step …).2`).
+  `PendDec.ok`, `pendOk_ok`, `pend_commit_core` take `(o) (ha : R.ansOk (R.mi i) st o)` and give `dec i (.ok o)`.
+  Meaning unchanged at the default `ansOk` (every store before kvremote). Twin `linFD`/`lin_linFD` (the old commit form,
+  `hdet` autoParam `rfl`) for the 9 parts' far sides, to be retired with `RVals`/`PendDecV` once they move to the
+  relational form. kvremote sets `B := TS`, `ansOk x st o := outEqualL x (mrunL x st).2.2 o (mrunL x st).2.1 = true`,
+  with `ansOk_read` proved (the `take n` witness), not assumed.
+- **Decision.** Approved by coordinator-E (#84 7456369126: Option 1 with the `linFD` twin; kvremote's `ansOk_read` proved).

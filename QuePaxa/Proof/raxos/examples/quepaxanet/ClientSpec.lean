@@ -134,7 +134,7 @@ attribute [local instance] GooseGlobalGS.gooseInvGS
 clamped into `QOut` (`clampO`: the answer itself for every answer the codec encodes). -/
 theorem lin_opAU [NetProtoGS] [RemoteGS] (γ : QNames) (i : QIn) (Φ : QOut → IProp GF) :
     lin (Gg := Gg) (qR γ) i Φ ⊢ opAU γ i.1 (fun o => Φ (clampO qOut0 o)) :=
-  (lin_linF (qR γ) i Φ).trans .rfl
+  (lin_linFD (qR γ) i Φ).trans .rfl
 
 end base
 

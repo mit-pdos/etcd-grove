@@ -217,8 +217,8 @@ client registers with its request: `ghost_register`), for the caller's postcondi
 output. -/
 theorem lin_AUof [NetProtoGS] (g : GN) (i : KIn) (Φ : KOut → IProp GF) :
     lin (Gg := Gg) (kvR g) i Φ ⊢ AUof g i.1 (fun _ _ o => Φ (bndO o)) := by
-  refine (lin_linF (kvR g) i Φ).trans ?_
-  unfold linF AUof
+  refine (lin_linFD (kvR g) i Φ).trans ?_
+  unfold linFD AUof
   simp only [kvR, kvR.vals, kvB]
   iintro H
   imod H with ⟨%σ, Hσ, Hc⟩

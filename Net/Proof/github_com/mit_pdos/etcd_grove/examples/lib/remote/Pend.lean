@@ -142,8 +142,9 @@ describe txnlin's model".) A fixed-value store gets it from `PendDecV` at the co
 structure PendDec (R : RBase GF St J I O) (F : lintest.LinFam GF (linkv.PSet St J))
     (dec : I → linkv.Ans O → F.D) : Prop where
   init : F.M.init = linkv.pInit R.B
-  ok : ∀ (s : linkv.PSet St J) (c : linkv.PCfg St J) (i : I), s c → R.good c.st →
-    ∃ s', F.M.step s (dec i (.ok (R.B.step (R.mi i) c.st).2)) = some s' ∧
+  ok : ∀ (s : linkv.PSet St J) (c : linkv.PCfg St J) (i : I) (o : O), s c → R.good c.st →
+    R.ansOk (R.mi i) c.st o →
+    ∃ s', F.M.step s (dec i (.ok o)) = some s' ∧
       s' ⟨(R.B.step (R.mi i) c.st).1, c.pend⟩ ∧ linkv.PSet.Closed R.B s'
   errW : ∀ (s : linkv.PSet St J) (c : linkv.PCfg St J) (i : I), s c → R.good c.st →
     R.B.isWrite (R.mi i) = true →
@@ -225,12 +226,13 @@ variable {R : RBase GF St J I O} {F : lintest.LinFam GF (linkv.PSet St J)} {dec 
 
 /-- An operation answered at the real configuration: the state stepped. -/
 theorem PendDec.pendOk_ok (hS : PendDec R F dec) {s : linkv.PSet St J} {st : St} {M : GMap Nat J}
-    {nx : Nat} (H : PendOk R.B s st M nx) (hg : R.good st) (i : I) :
-    ∃ s', F.M.step s (dec i (.ok (R.B.step (R.mi i) st).2)) = some s' ∧
+    {nx : Nat} (H : PendOk R.B s st M nx) (hg : R.good st) (i : I) (o : O)
+    (ha : R.ansOk (R.mi i) st o) :
+    ∃ s', F.M.step s (dec i (.ok o)) = some s' ∧
       PendOk R.B s' (R.B.step (R.mi i) st).1 M nx := by
   obtain ⟨c, hc, hst, hp⟩ := H.cfg
   subst hst
-  obtain ⟨s', h1, h2, h3⟩ := hS.ok s c i hc hg
+  obtain ⟨s', h1, h2, h3⟩ := hS.ok s c i o hc hg ha
   exact ⟨s', h1, h3, H.fresh, ⟨_, h2, rfl, hp⟩⟩
 
 /-- A write committed as pending, its token minted at `nx`. -/
@@ -271,7 +273,9 @@ values. -/
 theorem PendDecV.toF {R : RVals GF St J I O} {S : ModelSpec GF (linkv.PSet St J)}
     (h : PendDecV R S) : PendDec R.toR (lintest.LinFam.const S) R.dec where
   init := h.init
-  ok := h.ok
+  ok s c i o hc hg ha := by
+    obtain rfl : o = (R.B.step (R.mi i) c.st).2 := ha
+    exact h.ok s c i hc hg
   errW := h.errW
   errR := h.errR
   dOk_ok x v i o := by
@@ -424,7 +428,7 @@ theorem readNoopF (hE : (↑pendN : CoPset) ⊆ ⊤ \ R.Eop) (F : lintest.LinFam
   iintro Hclose2
   iexists st
   iframe Hs
-  iintro Hs
+  iintro %o %- Hs
   imod Hclose2 with -
   rw [R.reads_stay (R.mi i) st hw]
   imod Hclose $$ [Hv Hs Hm] with -
@@ -474,7 +478,7 @@ theorem pend_fire (hE : (↑pendN : CoPset) ⊆ ⊤ \ R.Eop) (F : lintest.LinFam
       ipureintro; exact Hok
     imodintro
     iexact Htok
-  iintro Hs
+  iintro %o ⟨%-, Hs⟩
   imod Hclose2 with -
   imod ghost_map_delete $$ Hm Htok with Hm
   imod Hclose $$ [Hv Hs Hm] with -
@@ -493,11 +497,11 @@ theorem pend_commit_core (hE : (↑pendN : CoPset) ⊆ ⊤ \ R.Eop) (F : lintest
     (dec : I → linkv.Ans O → F.D) (hS : PendDec R F dec) (γ : PendNames) (i : I) (K : F.D → IProp GF)
     (E : CoPset) (hsub : ⊤ \ (R.Eop ∪ ↑pendN) ⊆ E) (st : St) (h : List F.D) (s0 : linkv.PSet St J)
     (M : GMap Nat J) (nx : Nat) (Hok : run F.M F.M.init h = some s0 ∧ PendOk R.B s0 st M nx)
-    (hg : R.good st) :
+    (hg : R.good st) (o : O) (ha : R.ansOk (R.mi i) st o) :
     ⊢ linAU (Gg := Gg) F γ (R.Eop ∪ ↑pendN) K -∗ ghostVar γ.s (1 : Qp).half h -∗
       |={E, ∅}=> ∃ h' s', ghostVar γ.s (1 : Qp).half h' ∗
         ⌜run F.M F.M.init h' = some s' ∧ PendOk R.B s' (R.B.step (R.mi i) st).1 M nx⌝ ∗
-        |={∅, E}=> K (dec i (.ok (R.B.step (R.mi i) st).2)) := by
+        |={∅, E}=> K (dec i (.ok o)) := by
   iintro HU Hv
   imod (fupd_mask_subseteq hsub) with Hclose3
   unfold linAU
@@ -508,16 +512,16 @@ theorem pend_commit_core (hE : (↑pendN : CoPset) ⊆ ⊤ \ R.Eop) (F : lintest
   subst Heq
   have Hs0 : s = s0 := Option.some.inj (Hr0.symm.trans Hok.1)
   subst Hs0
-  obtain ⟨S', Hst, Hok'⟩ := hS.pendOk_ok Hok.2 hg i
+  obtain ⟨S', Hst, Hok'⟩ := hS.pendOk_ok Hok.2 hg i o ha
   have Hr' := run_snoc F.M F.M.init h s S' _ Hok.1 Hst
-  imod ghostVar_update_halves (h ++ [dec i (.ok (R.B.step (R.mi i) st).2)]) γ.s h h $$ Hv Hl
+  imod ghostVar_update_halves (h ++ [dec i (.ok o)]) γ.s h h $$ Hv Hl
     with ⟨Hv, Hl⟩
   imodintro
   iexists _, S'
   iframe Hv
   isplitr
   · ipureintro; exact ⟨Hr', Hok'⟩
-  imod HU $$ %S' %(dec i (.ok (R.B.step (R.mi i) st).2)) [Hl] with HK
+  imod HU $$ %S' %(dec i (.ok o)) [Hl] with HK
   · isplitl [Hl]
     · iexists _
       iframe Hl
@@ -601,9 +605,9 @@ theorem pend_choice (hE : (↑pendN : CoPset) ⊆ ⊤ \ R.Eop) (F : lintest.LinF
             ipureintro; exact Hok
           imodintro
           iexact HU
-        iintro Hs
+        iintro %o ⟨%ha, Hs⟩
         imod Hclose2 with -
-        imod pend_commit_core R hE F dec hS γ i K _ hsub st h s0 M nx Hok hg $$ HU Hv
+        imod pend_commit_core R hE F dec hS γ i K _ hsub st h s0 M nx Hok hg o ha $$ HU Hv
           with ⟨%h', %s', Hv, %Hok', HK⟩
         imod HK with HK
         imod Hclose $$ [Hv Hs Hm] with -
@@ -646,24 +650,26 @@ theorem pend_choice (hE : (↑pendN : CoPset) ⊆ ⊤ \ R.Eop) (F : lintest.LinF
         iinv Hci with Hc Hclosec
         try (exact hreadN)
         have hst := R.reads_stay (R.mi i) st hw
-        by_cases hb : R.encOut (R.B.step (R.mi i) st).2 = bs
+        iapply fupd_mask_intro Std.LawfulSet.empty_subset
+        iintro Hclose2
+        iexists st
+        iframe Hs
+        iintro %o %ha Hs
+        imod Hclose2 with -
+        by_cases hb : R.encOut o = bs
         · icases Hc with (⟨HU, >Hlc, >Hγc⟩ | Hc)
           · -- the first firing with the answer's bytes: commit here
             imod (lc_fupd_elim_later (PROP := IProp GF) (E := ((⊤ \ R.Eop) \ ↑pendCtxN) \ ↑readN)
               (P := linAU (Gg := Gg) F γ (R.Eop ∪ ↑pendN) K)) $$ Hlc HU with HU
-            imod pend_commit_core R hE F dec hS γ i K _ hsubR st h s0 M nx Hok hg $$ HU Hv
+            imod pend_commit_core R hE F dec hS γ i K _ hsubR st h s0 M nx Hok hg o ha $$ HU Hv
               with ⟨%h', %s', Hv, %Hok', HK⟩
-            imodintro
-            iexists st
-            iframe Hs
-            iintro Hs
             imod HK with HK
-            imod dghostVar_update (some (R.B.step (R.mi i) st).2) γc none $$ Hγc with Hγc
-            imod dghostVar_persist γc 1 (some (R.B.step (R.mi i) st).2) $$ Hγc with #Hγc
+            imod dghostVar_update (some o) γc none $$ Hγc with Hγc
+            imod dghostVar_persist γc 1 (some o) $$ Hγc with #Hγc
             imod Hclosec $$ [HK] with -
             · inext
               iright
-              iexists (R.B.step (R.mi i) st).2
+              iexists o
               iframe Hγc
               isplit
               · ipureintro; exact hb
@@ -680,13 +686,7 @@ theorem pend_choice (hE : (↑pendN : CoPset) ⊆ ⊤ \ R.Eop) (F : lintest.LinF
           · -- committed before, with the same bytes: the same output
             imod (later_exists_except0 (PROP := IProp GF)) $$ Hc with ⟨%o', Hc⟩
             icases Hc with ⟨>%hbo', >#Hγo, HK⟩
-            have ho : (R.B.step (R.mi i) st).2 = o' := hinj _ _ (hb.trans hbo'.symm)
-            iapply fupd_mask_intro Std.LawfulSet.empty_subset
-            iintro Hclose2
-            iexists st
-            iframe Hs
-            iintro Hs
-            imod Hclose2 with -
+            have ho : o = o' := hinj _ _ (hb.trans hbo'.symm)
             imod Hclosec $$ [HK] with -
             · inext
               iright
@@ -705,12 +705,6 @@ theorem pend_choice (hE : (↑pendN : CoPset) ⊆ ⊤ \ R.Eop) (F : lintest.LinF
             rw [ho]
             iexact Hγo
         · -- another output: nothing to commit
-          iapply fupd_mask_intro Std.LawfulSet.empty_subset
-          iintro Hclose2
-          iexists st
-          iframe Hs
-          iintro Hs
-          imod Hclose2 with -
           imod Hclosec $$ [Hc] with -
           · inext; iexact Hc
           rw [hst]

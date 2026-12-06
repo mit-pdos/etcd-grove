@@ -107,6 +107,7 @@ theorem Server.wp_proof
       imod ghostVar_update_halves (counterNext n (boxB i)) γs _ _ $$ Hg Hst with ⟨Hg, Hst⟩
       have hst : (cR (GF := GF) γs).B.step ((cR (GF := GF) γs).mi i) n = (counterNext n (boxB i), counterNext n (boxB i)) :=
         cB_step_eq i n
+      ispecialize Hk $$ %((cR (GF := GF) γs).B.step ((cR (GF := GF) γs).mi i) n).2 %rfl
       rw [hst]
       have hs1 : ghostVar γs (1 : Qp).half (counterNext n (boxB i)) ⊢
           (cR (GF := GF) γs).sysState (counterNext n (boxB i)) := by
