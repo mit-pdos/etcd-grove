@@ -242,15 +242,20 @@ instance irrNoHdrIs_persistent (p : Loc) (rq : apply.IRRModel) :
 /-- **A put's permission is its proposal's** (2026-10-14, unit T1; 2026-10-15, unit T2: the
 whole state; 2026-10-19, D21 M6: its update fired at most once, its result left at the token
 `γc`). -/
-theorem putPermit_reqPropOk (γk : KVNames) (op : OpFull) (Q : KVState → IProp GF) (γc : GName) :
-    putPermit (GF := GF) γk op Q ⊢
+theorem putPermit_reqPropOk (γk : KVNames) (op : OpFull) (Q : KVState → IProp GF) (γc : GName)
+    (wl : Option KVWl) :
+    kvWlIs (GF := GF) γk wl ∗ ⌜KVOp.inWO wl (.put op)⌝ ∗ putPermit γk op Q ⊢
       reqPropOk γk (irrPut op) (fun L => kvRes γc Q (kvStateOf (kvModel γk L))) := by
   unfold putPermit
-  iintro H; iapply reqPropOk_of_W; iunfold reqPropOkW; irevert H
+  iintro ⟨#Hpin, %Hwl, H⟩; iapply reqPropOk_of_W; iunfold reqPropOkW; irevert H
   iintro ⟨%Hl, Hau⟩
   iright; iright
   iexists .put op, Q, γc
   iframe Hau
+  isplitr
+  rotate_left
+  · iexists wl; iframe Hpin; ipureintro
+    exact reqInWO_of_op (by unfold reqKVOp; simp [apply.dispatchKind, irrPut, apply.irrEmpty]) Hwl
   ipureintro
   have hk : apply.dispatchKind (irrPut op) = .put := by
     simp [apply.dispatchKind, irrPut, apply.irrEmpty]
@@ -269,18 +274,22 @@ theorem putPermit_reqPropOk (γk : KVNames) (op : OpFull) (Q : KVState → IProp
 
 /-- **A delete's permission is its proposal's** (2026-10-15, unit T2). -/
 theorem deletePermit_reqPropOk (γk : KVNames) (op : OpFull) (Q : KVState → IProp GF)
-    (γc : GName) :
-    deletePermit (GF := GF) γk op Q ⊢
+    (γc : GName) (wl : Option KVWl) :
+    kvWlIs (GF := GF) γk wl ∗ deletePermit γk op Q ⊢
       reqPropOk γk (irrDeleteRange op) (fun L => kvRes γc Q (kvStateOf (kvModel γk L))) := by
   unfold deletePermit
-  iintro H; iapply reqPropOk_of_W; iunfold reqPropOkW; irevert H
+  have hk : apply.dispatchKind (irrDeleteRange op) = .deleteRange := by
+    simp [apply.dispatchKind, irrDeleteRange, apply.irrEmpty]
+  iintro ⟨#Hpin, H⟩; iapply reqPropOk_of_W; iunfold reqPropOkW; irevert H
   iintro Hau
   iright; iright
   iexists .deleteRange op, Q, γc
   iframe Hau
+  isplitr
+  rotate_left
+  · iexists wl; iframe Hpin; ipureintro
+    exact fun w _ => reqInW_of_kind w _ (by rw [hk]; decide) (by rw [hk]; decide)
   ipureintro
-  have hk : apply.dispatchKind (irrDeleteRange op) = .deleteRange := by
-    simp [apply.dispatchKind, irrDeleteRange, apply.irrEmpty]
   have hpl : plainCover (irrDeleteRange op) := by
     unfold plainCover
     rw [hk]
@@ -292,18 +301,22 @@ theorem deletePermit_reqPropOk (γk : KVNames) (op : OpFull) (Q : KVState → IP
 
 /-- **A writing transaction's permission is its proposal's** (2026-10-15, unit T2). -/
 theorem txnPermit_reqPropOk (γk : KVNames) (tw : txn.TxnModelW) (Q : KVState → IProp GF)
-    (γc : GName) :
-    txnPermit (GF := GF) γk tw.toModel Q ⊢
+    (γc : GName) (wl : Option KVWl) :
+    kvWlIs (GF := GF) γk wl ∗ ⌜KVOp.inWO wl (.txn tw.toModel)⌝ ∗ txnPermit γk tw.toModel Q ⊢
       reqPropOk γk (irrTxn tw) (fun L => kvRes γc Q (kvStateOf (kvModel γk L))) := by
   unfold txnPermit
-  iintro H; iapply reqPropOk_of_W; iunfold reqPropOkW; irevert H
+  have hk : apply.dispatchKind (irrTxn tw) = .txn := by
+    simp [apply.dispatchKind, irrTxn, apply.irrEmpty]
+  iintro ⟨#Hpin, %Hwl, H⟩; iapply reqPropOk_of_W; iunfold reqPropOkW; irevert H
   iintro ⟨%Ht, Hau⟩
   iright; iright
   iexists .txn tw.toModel, Q, γc
   iframe Hau
+  isplitr
+  rotate_left
+  · iexists wl; iframe Hpin; ipureintro
+    exact reqInWO_of_op (by unfold reqKVOp; rw [hk]; rfl) Hwl
   ipureintro
-  have hk : apply.dispatchKind (irrTxn tw) = .txn := by
-    simp [apply.dispatchKind, irrTxn, apply.irrEmpty]
   have hpl : plainCover (irrTxn tw) := by
     unfold plainCover
     rw [hk]
@@ -493,6 +506,33 @@ theorem isServerReq_fields (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
   unfold isServerReq
   iintro ⟨H, -⟩
   iexact H
+
+/-- **The cluster's workload pin, from its KV invariant** (FIT (A) step 2): `kvWork`'s, persistent. -/
+theorem kvInv_pin (γ : ServerRaftNames) (γk : KVNames) (M : CoPset) (hM : ↑kvN ⊆ M) :
+    ⊢ kvInv (GF := GF) γ γk ={M}=∗ ∃ wl, kvWlIs γk wl := by
+  iintro #Hinv
+  iunfold kvInv at Hinv
+  icases Hinv with ⟨#Hinv, -⟩
+  have HkvM : (↑kvMainN : CoPset) ⊆ M := fun p hp => hM p (kvMainN_sub p hp)
+  iinv Hinv with >Hi Hclose
+  icases Hi with ⟨%L, HL, Hσ, %Hok, #Hw, HG⟩
+  ihave #Hpin : iprop(∃ wl, kvWlIs (GF := GF) γk wl) $$ []
+  · iunfold kvWork at Hw
+    icases Hw with ⟨-, -, %wl0, #Hp, -⟩
+    iexists wl0; iexact Hp
+  imod Hclose $$ [HL Hσ HG] with -
+  · inext; iexists L; iframe HL Hσ Hw HG; ipureintro; exact Hok
+  imodintro; iexact Hpin
+
+/-- **The cluster's workload pin, from a server seen as a proposer** (FIT (A) step 2): read off its KV
+invariant (`kvInv_pin`). -/
+theorem isServerReq_pin (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (M : CoPset) (hM : ↑kvN ⊆ M) :
+    ⊢ isServerReq (GF := GF) s E ρ ={M}=∗ ∃ wl, kvWlIs ρ.kv wl := by
+  iintro #H
+  ihave ⟨%v, #Hf⟩ := isServerReq_fields s E ρ $$ H
+  iunfold srvReqFieldsAt at Hf
+  icases Hf with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hkv, -⟩
+  iapply (kvInv_pin ρ.raft ρ.kv M hM) $$ Hkv
 
 /-- `s.leadTimeMu`'s lock invariant: the time the current leader was elected. -/
 def leadTimeP (s : Loc) (q : Qp) : IProp GF :=

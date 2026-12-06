@@ -147,15 +147,15 @@ theorem unaryNREnt_served (ics sics : List GoFunc) (regs sregs : List (GoString 
 
 /-- **The auth-off KV entries, served** (`etcdKvSvc γk`'s five): from the five handlers' no-refusal run contracts
 (`Serve_dist.kvNR.law`'s conclusion) at the registrations `kvRegs q` the server made. -/
-theorem kvEnts_served (γk : KVNames) (q : Loc) (il im iu : GoFunc) (sics : List GoFunc)
+theorem kvEnts_served (γk : KVNames) (wl : Option KVWl) (q : Loc) (il im iu : GoFunc) (sics : List GoFunc)
     (regs sregs : List (GoString × GoFunc × GoInterface)) (Hkv : ∀ x ∈ v3rpc.kvRegs q, x ∈ regs)
     (hnd : ((regs ++ sregs).map Prod.fst).Nodup) (name : GoString) (ent : GrpcSvcEntry GF)
-    (he : etcdKvSvc (GF := GF) γk name = some ent) :
+    (he : etcdKvSvcW (GF := GF) γk wl name = some ent) :
     □ (grpcRunNRMd (Req := pbPutRequest) (Rep := pbPutResponse)
           (@! go_etcd_io.etcd.api.v3.etcdserverpb._KV_Put_Handler)
           (interface.mkOk (go.GoType.PointerType
             go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty) #q) [il, im, iu]
-          (client.etcdPutSpecV (GF := GF) γk) ∗
+          (client.etcdPutSpecVW (GF := GF) γk wl) ∗
         grpcRunNRMd (Req := pbRangeRequest) (Rep := pbRangeResponse)
           (@! go_etcd_io.etcd.api.v3.etcdserverpb._KV_Range_Handler)
           (interface.mkOk (go.GoType.PointerType
@@ -170,14 +170,14 @@ theorem kvEnts_served (γk : KVNames) (q : Loc) (il im iu : GoFunc) (sics : List
           (@! go_etcd_io.etcd.api.v3.etcdserverpb._KV_Txn_Handler)
           (interface.mkOk (go.GoType.PointerType
             go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty) #q) [il, im, iu]
-          (client.etcdTxnSpecV (GF := GF) γk) ∗
+          (client.etcdTxnSpecVW (GF := GF) γk wl) ∗
         grpcRunNRMd (Req := pbCompactionRequest) (Rep := pbCompactionResponse)
           (@! go_etcd_io.etcd.api.v3.etcdserverpb._KV_Compact_Handler)
           (interface.mkOk (go.GoType.PointerType
             go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty) #q) [il, im, iu]
           (client.etcdCompactSpecV (GF := GF) γk)) ⊢
       grpcServesEnt [il, im, iu] sics regs sregs name ent := by
-  unfold etcdKvSvc at he
+  unfold etcdKvSvcW at he
   split at he
   · subst_vars
     cases he
@@ -186,7 +186,7 @@ theorem kvEnts_served (γk : KVNames) (q : Loc) (il im iu : GoFunc) (sics : List
           go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty) #q) ∈ regs :=
       Hkv _ (by simp [v3rpc.kvRegs])
     refine .trans ?_ (unaryNREnt_served [il, im, iu] sics regs sregs _ _ _ pbPutRequestT pbPutResponseT
-      pbPutRequest pbPutResponse (client.etcdPutSpecV (GF := GF) γk) rfl rfl pbPutRequestT_reg pbPutResponseT_reg hm hnd)
+      pbPutRequest pbPutResponse (client.etcdPutSpecVW (GF := GF) γk wl) rfl rfl pbPutRequestT_reg pbPutResponseT_reg hm hnd)
     iintro #⟨#H1, -, -, -, -⟩
     iexact H1
   split at he
@@ -219,7 +219,7 @@ theorem kvEnts_served (γk : KVNames) (q : Loc) (il im iu : GoFunc) (sics : List
           go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty) #q) ∈ regs :=
       Hkv _ (by simp [v3rpc.kvRegs])
     refine .trans ?_ (unaryNREnt_served [il, im, iu] sics regs sregs _ _ _ pbTxnRequestT pbTxnResponseT
-      pbTxnRequest pbTxnResponse (client.etcdTxnSpecV (GF := GF) γk) rfl rfl pbTxnRequestT_reg pbTxnResponseT_reg hm hnd)
+      pbTxnRequest pbTxnResponse (client.etcdTxnSpecVW (GF := GF) γk wl) rfl rfl pbTxnRequestT_reg pbTxnResponseT_reg hm hnd)
     iintro #⟨-, -, -, #H4, -⟩
     iexact H4
   split at he
@@ -676,7 +676,7 @@ theorem Serve_dist.servesOff_law_holds [HasExt netExt] [HasExt reflectExt]
     [github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Assumptions]
     [go_etcd_io.etcd.client.v3.Assumptions] :
     Serve_dist.servesOff.law (GF := GF) (hG := hG) := by
-  intro h_kvNR h_unaryNR Hms _ _ π s a ρ E cfg mid Γ γn gs lis cid mid' R hauth hP hoff hls hk HL Hfit
+  intro h_kvNR h_unaryNR Hms _ _ π s a ρ E cfg mid Γ wl γn gs lis cid mid' R hauth hP hoff hls hk HL Hfit
   have Hrb48 : receiptBound GF ≤ 2 ^ 48 := ReceiptBoundLe.le (GF := GF) (2 ^ 48)
   have Hrb62 : receiptBound GF ≤ 2 ^ 62 :=
     Nat.le_trans Hrb48 (Nat.pow_le_pow_right (by decide) (by decide))
@@ -691,7 +691,7 @@ theorem Serve_dist.servesOff_law_holds [HasExt netExt] [HasExt reflectExt]
     obtain ⟨h1, h2, h3, h4, -, -, h7, h8, h9, -, -, -⟩ := hk
     exact ⟨h1, h2, h3, h4, h8, h7, h9⟩
   have hlm : ρ.rd.kv.lm = Γ.kv.lm := hk.2.2.2.2.2.2.2.2.2.1
-  iintro ⟨#Pv3, #Psrv, -, #HreqM, #HrdM, #HaLb, #Hrp, #Hrev, #Hsf, #Hlr, #Hcca, -, Hpc, Hup⟩
+  iintro ⟨#Pv3, #Psrv, -, #Hpin, #HreqM, #HrdM, #HaLb, #Hrp, #Hrev, #Hsf, #Hlr, #Hcca, -, Hpc, Hup⟩
   iunfold etcdstart.grpcUpMAt at Hup
   icases Hup with ⟨%C, %q, %p, %pw, %pa, %il, %im, %iu, %ims, %is, %svcs, %regs, %sregs, %HC, #Hcfg,
     Hgsn, #Hq, #Hkvs, -, #Hws, #Hil, #Him, #Hiu, #Hims, #His, -, -, -, Hlis, #Hlu, #Hics⟩
@@ -722,7 +722,9 @@ theorem Serve_dist.servesOff_law_holds [HasExt netExt] [HasExt reflectExt]
   · iframe #
   -- the KV entries
   ihave #Hkva := client.kvServerAt_of_is p s C.A cid mid' C.n $$ Hkvs
-  ihave #Hkvr := h_kvNR p q s E ρ ρ.rd cid mid' C.n il im iu Γ.kv hoff rfl hks Hrb62 HL $$ []
+  ihave #HpinM : kvWlIsM E.authOn ρ.kv wl $$ []
+  · rw [hoff, kvWlIsM_false]; iexact Hpin
+  ihave #Hkvr := h_kvNR p q s E ρ ρ.rd wl cid mid' C.n il im iu Γ.kv hoff rfl hks Hrb62 HL $$ []
   · iframe #
     isplitr
     · ipureintro; rw [hM]; intro h; cases h
@@ -748,14 +750,14 @@ theorem Serve_dist.servesOff_law_holds [HasExt netExt] [HasExt reflectExt]
   · ipureintro; exact hnd
   iunfold grpcServes
   iintro !> %name %ent %he
-  unfold etcdSvc at he
+  unfold etcdSvcW at he
   rw [if_pos hauth] at he
-  cases hkv : etcdKvSvc (GF := GF) Γ.kv name with
+  cases hkv : etcdKvSvcW (GF := GF) Γ.kv wl name with
   | some e =>
     rw [hkv] at he
     have he' := Option.some.inj he
     subst he'
-    iapply (kvEnts_served Γ.kv q il im iu [ims, is] regs sregs Hkv hnd name e hkv)
+    iapply (kvEnts_served Γ.kv wl q il im iu [ims, is] regs sregs Hkv hnd name e hkv)
     iexact Hkvr
   | none =>
     rw [hkv] at he

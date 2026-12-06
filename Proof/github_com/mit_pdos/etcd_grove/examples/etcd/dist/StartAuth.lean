@@ -94,7 +94,7 @@ theorem kvInvOn_of_clusterFacts (c : ClusterNames) :
     clusterFactsOf (G := Gg) c true ⊢ kvInvOn (GF := GF) ⟨c.γ, [], W64 0⟩ c.γk := by
   unfold clusterFactsOf etcdstart.clusterFacts
   rw [kvInvM_true]
-  iintro ⟨-, -, -, -, -, H⟩
+  iintro ⟨-, -, -, -, -, H, -⟩
   iexact H
 
 /-- **The auth class's start** (see the file header): for a well-formed deployment whose one workload is `auth`, at
