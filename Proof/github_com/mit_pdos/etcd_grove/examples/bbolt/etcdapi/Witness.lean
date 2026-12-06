@@ -7,7 +7,7 @@ Lean-first (no Rocq counterpart).
 - `r.start` holds the state `stEnd es_a` the last audit read, with the log prefix `es_a` up to that
   read durable (`evDur es_a`); its commits, `nCommits es_a`, are the audit's index `a` of the note;
 - `r.pending` holds the pending transactions `ps`: writable ones that commit, each asked to commit
-  (`askedCommit`) and with its `recTok` (the next round records it, at call `0`);
+  (`askedCommit`) or decided never to (`noCommit`), and with its `recTok` (the next round records it, at call `0`);
 - the rounds' names `0 .. ρ` (round `0` an empty one, allocated with the ghost state), each closed: the
   whole map of its issued tokens, each **settled** (`tokSettled`): pending, or never asking to commit,
   or committed at an index at most `a` (durably);
@@ -123,11 +123,12 @@ def tokSettled (ps : List (Tok × TxnA)) (a : Nat) (tok : Tok) : IProp GF :=
   iprop(⌜tok ∈ ps.map Prod.fst⌝ ∨ noCommit tok ∨ commitDurLe tok a)
 
 /-- **The pending transactions** `sl` holds `ps`: read-only `Txn`s, each a writable transaction that
-commits, asked to, with its `recTok`. -/
+commits, asked to (or whose token decided never to commit: `history.add`'s `recOk` admits such a record
+of an unknown outcome, and a transaction that never commits is harmless as pending), with its `recTok`. -/
 def pendRep (sl : GoSlice) (ps : List (Tok × TxnA)) : IProp GF :=
   iprop(∃ xs : List ETxn, sl ↦*□ xs ∗ [∗list] x;p ∈ xs;ps,
     txnOwn DFrac.discard x p.2 ∗ ⌜p.2.writable = true ∧ p.2.commit = true⌝ ∗
-    askedCommit p.1 p.2 ∗ recTok p.1)
+    (askedCommit p.1 p.2 ∨ noCommit p.1) ∗ recTok p.1)
 
 /-- A closed round `γr`: the whole map of its issued tokens, each settled. -/
 def roundClosed (ps : List (Tok × TxnA)) (a : Nat) (γr : RoundNames) : IProp GF :=

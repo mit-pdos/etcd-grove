@@ -2,13 +2,16 @@
 
 `checkRound(d, r)`: one round, its clients, its audit and porcupine's check. Over the server's
 address, the log's and the clock's invariants, and what round `ρ + 1` starts from (`roundInv ρ r`,
-`Witness.lean`), under the time receipts' bound that keeps the round's clock from wrapping: it does not
-panic, and returns what round `ρ + 2` starts from (the history it also returns is not specified: `Check`
+`Witness.lean`), under the time receipts' bound that keeps the round's clock from wrapping, and with the live threads
+bounded (`ThreadBoundLe GF (2^30)`: the round forks its clients in a loop of unbounded length, and the wait
+group's counter, Go's `int32`, must stay below `2^31`) and the caller's level token `0` (deposited at each
+`wg.Add`, as `etcd/dist/client`'s `CallAll`): it does not panic, and returns what round `ρ + 2` starts from (the history it also returns is not specified: `Check`
 drops it).
 -/
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.Witness
+public import Perennial.ProgramLogic.Bounds
 
 @[expose] public section
 
@@ -33,11 +36,11 @@ variable [eg : EtcdapiGS] [π : NetProtoGS] [σ : NetSlotGS]
 
 /-- See the file header. -/
 abbrev checkRound.spec : Prop :=
-  ∀ (d : EDeployment) (ρ : Nat) (r : ERound),
+  ∀ [ThreadBoundLe GF (2 ^ 30)] (d : EDeployment) (ρ : Nat) (r : ERound),
   receiptBound GF ≤ 2 ^ 63 →
-  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi ∗ etcdapiAddr d.Server' ∗ logCtx ∗ clkCtx ∗ roundInv ρ r }}
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi ∗ etcdapiAddr d.Server' ∗ logCtx ∗ clkCtx ∗ roundInv ρ r ∗ levelTok 0 }}
     (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.checkRound)) (Val #d)) (Val #r))
-  {{ (r' : ERound) (hs : GoSlice), RET (PairV #r' #hs); roundInv (ρ + 1) r' }}
+  {{ (r' : ERound) (hs : GoSlice), RET (PairV #r' #hs); roundInv (ρ + 1) r' ∗ levelTok 0 }}
 
 end spec
 

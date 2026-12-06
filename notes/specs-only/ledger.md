@@ -19885,3 +19885,17 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   permission and names the records `pre` then, every issued token recorded), so a token issued after it never asks to
   commit, and `hist_close` gives every issued token recorded in `pre` or `noCommit`. Rejected: the audit recording its
   views in a throwaway history (drops them from porcupine's check). Decided: OK (coordinator-E, #88 7454098821).
+- **Eighth (H30, H31; request #88 7454430269).** Two more gaps writing `checkRound`. (1) `pendRep` required
+  `askedCommit` of every pending transaction, but `history.add`'s `recOk` admits a record of a writable committing
+  transaction with an unknown outcome whose token decided `noCommit` (its second conjunct `(w∧c ∗ askedCommit) ∨
+  noCommit`), which `checkRound` puts in `next.pending`. Counter-model: a client meeting `history.add.spec` that issues a
+  token, decides `noCommit` and records `{Writable, Commit}` unknown (the real clients never do). Change (A1, a
+  definition): `Witness.pendRep`'s `askedCommit p.1 p.2` becomes `askedCommit p.1 p.2 ∨ noCommit p.1` (the next round
+  re-records it through `recOk`'s `noCommit` side; a never-committing pending transaction is harmless). Rejected (A2):
+  strengthening `recOk`'s `noCommit` side, i.e. `history.add`'s pre. (2) `checkRound` forks clients in a loop of
+  unbounded length (`rand.Intn(4) != 0`), and `WaitGroup.Add` needs the counter below `2^31` (Go's `int32`; overflow
+  panics), so the live goroutines must be bounded; neither text bounded threads. Counter-model: `threadBound GF = 2^32`,
+  the server down (every client's dial retries forever), `Intn` returning 1 for `2^31` iterations. Change (texts):
+  `checkRound.spec` and `Check.spec` take `[ThreadBoundLe GF (2 ^ 30)]` and `levelTok 0` in the pre and the post, as
+  `etcd/dist/client`'s `CallAll.spec` (the wait group is `sync.tokJoinL` at level `0`); W4 discharges them from the
+  statement's `2^30 - 1` with no new premise. `Check` re-proved. Decided: OK (coordinator-E, #88 7454443186).

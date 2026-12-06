@@ -41,8 +41,8 @@ variable [eg : EtcdapiGS] [π : NetProtoGS] [σ : NetSlotGS]
 theorem Check.wp_proof (wp_WellFormed : WellFormed.spec (GF := GF) (hG := hG))
     (wp_checkRound : checkRound.spec (GF := GF) (hG := hG)) :
     Check.spec (GF := GF) (hG := hG) := by
-  intro d Hbound
-  wp_start as ⟨#Hlog, #Hclk, Hstart, Haddr⟩
+  intro _ d Hbound
+  wp_start as ⟨#Hlog, #Hclk, Hstart, Haddr, Htok⟩
   try wp_auto
   wp_apply wp_WellFormed d as %b %Hb
   try wp_auto
@@ -52,7 +52,7 @@ theorem Check.wp_proof (wp_WellFormed : WellFormed.spec (GF := GF) (hG := hG))
     try simp only [Bool.not_false]
     try wp_auto
     iapply HΦ
-    ipureintro; simp
+    iframe Htok
   have hb : b = true := by simp [Hb, Haok]
   subst hb
   try simp only [Bool.not_true]
@@ -68,8 +68,8 @@ theorem Check.wp_proof (wp_WellFormed : WellFormed.spec (GF := GF) (hG := hG))
   imodintro
   unfold chkStart
   icases Hstart with ⟨%γ0, Hrounds, Hγ0, Hcur⟩
-  ihave HI : (∃ (ρ : Nat) (rv : ERound), "r" ∷ r_ptr ↦ rv ∗ "Hri" ∷ roundInv ρ rv : IProp GF)
-      $$ [r Hrounds Hγ0 Hcur]
+  ihave HI : (∃ (ρ : Nat) (rv : ERound), "r" ∷ r_ptr ↦ rv ∗ "Hri" ∷ roundInv ρ rv ∗
+      "Htok" ∷ levelTok 0 : IProp GF) $$ [r Hrounds Hγ0 Hcur Htok]
   · iexists 0, _
     iframe
     unfold roundInv
@@ -104,7 +104,7 @@ theorem Check.wp_proof (wp_WellFormed : WellFormed.spec (GF := GF) (hG := hG))
   iclear Hd0 Hsm
   wp_for HI
   try wp_auto
-  wp_apply wp_checkRound d ρ rv Hbound $$ [$Ha $Hlog $Hclk $Hri] as %r' %hs Hri
+  wp_apply wp_checkRound d ρ rv Hbound $$ [$Ha $Hlog $Hclk $Hri $Htok] as %r' %hs ⟨Hri, Htok⟩
   try wp_auto
   wp_for_post
   iframe
