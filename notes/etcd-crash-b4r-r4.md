@@ -423,6 +423,52 @@ at `.files false`), `s := snapPairOf (so.map SnapC.model)`.
     `⟨.files true, b⟩`, apply `srvWalRow_filesHandle`, the law and `srvHdl_shoot`, and close at `⟨.handle, b⟩` (the
     persistent rows read no WAL phase).
 
+### R20: the crash-mode files form, STOPPED at the torn arm (2026-12-06, session b4r-r20; branch `b4r-r20/2026-12-06`)
+
+R13's step 5: the crash-mode instance of `wal.ValidSnapshotEntries.specFilesAt` (`Spec/.../etcdserver/recoverSnapshot.lean:147`),
+so that `bootstrapBackend.specRestartAtM` runs over the slot's lent rows. **Stopped at step 2: the torn arm cannot be
+given from the lent rows.** No Lean file changed (the form below is the design; nothing could use it without the instance).
+
+**The form (design).** In a defs module `Proof/.../etcdserver/RestartSnapLent.lean`, over the slot's `Nk Wt RowsT RowsP`
+and the WAL incarnation `iw` (the rows' outer binder):
+- `Fw Q a id cid σ Hs := walFilesH a ∗ srvFilesLent Nk Wt RowsT RowsP ∗ □ (Q -∗ ∃ b, Wt ⟨.files false, b⟩ ∗
+  (Wt ⟨.files false, b⟩ -∗ Q))`, with the read through the lens `srvRowsT_unl` (`RestartWalOpenLent.lean`) at
+  `⟨.files false, b⟩` (its fact `walFilesFactsC id cid σ Hs d ∧ d.cut = 0 ∧ d.pur = 0` at `B.cid`, `B.σ`, `B.Hs`), as
+  R14 suggested.
+- The two `□` laws of `specRestartAtM` (`Fw (openFrameM md0 Qc0) -∗ Fw (openFrameM md0 Qs)` and back) are the frame
+  capability's only: at `md0 = .crash …`, `openFrameM` is `Qc0 = Wt ⟨w, .open0⟩ ∗ onFs …` resp. `Qs = Wt ⟨w, .stopped⟩ ∗
+  onFs …` (`srvOpen0Law`, `srvStopLaw`; `CrashContractK.lean`), each of which lends `Wt ⟨.files false, b⟩` with the rest
+  framed (at `w = .files false`), so each capability is a closed `□` fact and each law swaps it. Provable; not written.
+- The non-torn arms are provable in `walRowAt_auNc`'s pattern over the crash-aware `wal.ValidSnapshotEntries.spec`
+  (`Spec/.../storage/wal/ValidSnapshotEntries.lean:51`, AU with `notCrashed`): the client's update opens
+  `srvFilesLent` with the `Wt` the frame lends, reads the row's `d` with its facts and puts it back unchanged; the error
+  arm returns `Fw Q`; on the read's not-torn arm the list is `walValidSnaps (d.H…) d.cut`, whose newest pair is `σ`'s
+  base pair (`walFilesFacts_base_cut0`, `d.cut = 0`).
+
+**What is missing: the torn arm.** On a torn incarnation the WAL's proved spec gives only `walTornI a.dir iw ∗ ∃ L,
+walSnapsAt ps L`, with `L` any list. `specFilesAt`'s post then needs, at `nt = false`: `L ≠ []` (or an error), and its
+newest pair `σ`'s base pair, or a pair `s` above the base index with `Tk s.1 ∨ ⌜s.1 ≤ γA.m0.1⌝`. Nothing in the lent
+rows says this (`walFilesK` holds `d`, its facts at `Hs`, `walSyncedLb … |Hs|`; nothing about a pre-crash pair past
+`Hs`), nor does `CrashContractK` (`srvRevLaw` covers what follows the revived pair, not which pair the torn read
+returns). In the plain mode this claim is the server's `?` law `wal.ValidSnapshotEntries.tornLaw`
+(`Spec/.../etcdserver/ValidSnapshotEntriesTorn.lean:75`, `Link` variable `h_tornLaw`), which owns `walFilesRT` for the
+whole call. Lent rows cannot be owned across `ValidSnapshotEntries`' non-atomic steps, so the crash mode cannot use it.
+The crash instance therefore needs **the torn law in a form lent rows can meet**, which is a change to a `Link` `?` law
+(a hard stop of this task). Proposed, for a decision (coordinator-E / etcd-grove-03):
+- Restate `tornLaw` in the update form of `wal.ValidSnapshotEntries.spec`. The share and the code-held part
+  (`walUnlockedTok`, the call permission) stay owned. The files are read through the caller's crash-aware update
+  `notCrashed -∗ AU <{∃∃ o, walDirIsI a.dir ic o}> … <{…, COMM notCrashed ∗ Q o}>`, whose commit certifies
+  `⌜o = some d ∧ walFilesFactsC id cid σ Hs d ∧ d.cut = 0 ∧ d.pur = 0⌝`. `bootMetaAt` and `snapDirInvB` stay as they
+  are. The post is today's `tornLaw` post, with `Q o` in place of the files. The plain `specFilesAt_T` follows from it
+  (owned files give the update trivially, as in `specFilesR_of_spec`). So the `?` is replaced, not added: the same
+  claim, one `Link` variable restated. The crash instance follows over `walRowUnl`.
+- `FwT` in crash mode would then be `walFilesH a ∗ srvFilesLent Nk Wt RowsT RowsP ∗ walTornI a.dir iw`: the rows still
+  lent and the torn fact persistent, not the owned `walFilesTorn`. Its consumer is `specRestartAtM`'s torn post, which
+  the core hands to the revival (G-R13b, `srvRevLaw`).
+
+**Next:** the decision on restating `tornLaw` (ledger 2026-12-06 R20). Then `RestartSnapLent.lean` with `Fw`/`FwT`, the
+two frame laws, and the lent `specFilesAt` instance from the restated law.
+
 ### Order of work
 
 1. Decisions on G-R13a (the spec restatement) and G-R13b (the fourth law); the `srvHdlShot` post (ledger, edit, scan).
@@ -433,6 +479,14 @@ at `.files false`), `s := snapPairOf (so.map SnapC.model)`.
 4. A lent `openWALFromSnapshot`/`bootstrapWALFromSnapshot` core over (H1) and (H2).
 5. G-R13a's restatement and the re-proof of `bootstrapBackend`/`recoverSnapshot`; the lent `ValidSnapshotEntries`.
 6. `wp_proofRestartBranchK`, then `wp_proofRestartRecoverK`.
+
+**START HERE (2026-12-06, session b4r-r20; branch `b4r-r20/2026-12-06`, off `origin/lean` `29445bdaa1`). R13's step 5
+STOPPED at the torn arm (section "R20" above). The crash-mode files form `Fw` and the two frame laws are designed and
+provable, and so are the non-torn arms of the lent `specFilesAt`. The torn arm needs `tornLaw`'s claim (the torn read's
+newest pair is the base pair, or above it with `snapSaved` or at most the backend's index) in a form that lent rows can
+meet; today it is a `?` `Link` variable over the owned files. Notes only; no Lean file changed.**
+- **Next:** the decision on restating `wal.ValidSnapshotEntries.tornLaw` in the update form (ledger 2026-12-06 R20);
+  then `RestartSnapLent.lean`.
 
 **START HERE (2026-12-06, session b4r-r19; branch `b4r-r19/2026-12-06`, on `b4r-r18/2026-12-06` `6a42801f7f` with
 `origin/lean` merged). R13's step 4 DONE: both lent forms proved, statements exactly R18's.**

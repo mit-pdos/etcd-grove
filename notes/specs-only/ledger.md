@@ -24015,3 +24015,23 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   reasons in `etc/ufwrite-allow.txt`. Result today: no violation; `RangeRequest`'s and `InternalRaftRequest`'s
   `PbModelMergeFrom`/`PbModelDecodeField` are seen and accepted for owning the whole struct (`rangeReqDecSt`/`irrDecSt`:
   `l ↦ v`), as sentinels. F1 stays latent, now guarded. Step 2 (own every level's `unknownFields`) is open.
+
+## 2026-12-06 — `wal.ValidSnapshotEntries.tornLaw` cannot serve the lent files: proposed restatement in the update form (B4-R R20, R13's step 5; STOPPED, pending a decision)
+
+- **Spec.** `wal.ValidSnapshotEntries.tornLaw` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/ValidSnapshotEntriesTorn.lean:75`,
+  the server `Link`'s `?` variable `h_tornLaw`), as consumed by `wal.ValidSnapshotEntries.specFilesAt`'s crash-mode
+  instance (R14's files form at the open's frame).
+- **Defect.** `tornLaw` takes the WAL files owned (`walFilesRT`) for the whole non-atomic call. In crash mode the files are
+  lent by `srvFilesLent` and can only be read inside an atomic update (`walRowAt_auNc`, `walRowUnl`). The WAL's proved
+  `wal.ValidSnapshotEntries.spec` gives the lent reading on its not-torn arm, but on a torn incarnation its list is any
+  list. `specFilesAt`'s torn arm needs the list non-empty and its newest pair to be the base pair, or a pair above it with
+  `Tk s.1 ∨ s.1 ≤ γA.m0.1`. That is `tornLaw`'s claim, and no lent-row resource or `CrashContractK` law gives it.
+- **Evidence.** `notes/etcd-crash-b4r-r4.md`, "R20: the crash-mode files form, STOPPED at the torn arm".
+- **Proposed change.** Restate `tornLaw` in `wal.ValidSnapshotEntries.spec`'s update form. The share and code-held part
+  stay owned, and the files are read by the caller's crash-aware update, whose commit certifies `walFilesFactsC id cid σ Hs
+  d ∧ d.cut = 0 ∧ d.pur = 0`. `bootMetaAt` and `snapDirInvB` stay as they are. The post is today's, with the update's
+  `Q o` in place of the files. `specFilesAt_T` (plain) is derived from it as `specFilesR_of_spec` is. The claim and the
+  number of `?` laws stay the same; one `Link` variable's statement changes. A reach scan (`nomention
+  wal.ValidSnapshotEntries.tornLaw`) is needed when it is made.
+- **Decision.** Pending (coordinator-E / etcd-grove-03). Until then the crash-mode `Fw`/`FwT` (`RestartSnapLent.lean`) are
+  not written.
