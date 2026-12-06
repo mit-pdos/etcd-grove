@@ -494,6 +494,8 @@ theorem srvCrashImage_splitK (γ : SrvRaft) (ρo : ReqNames) (id : w64) (dd : Go
   iunfold srvCrashImageAtK at Him
   icases Him with ⟨Hv, Hrs, %hρ, Hlog, %hi, Hmv, Hci, Hconf, Hcw, Hwi, Hreg, Hfl, Hsn⟩
   icases Hsn with ⟨%γd', %γm, %c, ⟨%hsl, -⟩, Hb2, Hsk, Hpre, Hmn⟩
+  -- (B4R-W9) the backend path's directory side is the restart slot's (`srvRowsInit_ofImage`), not the rest's
+  icases Hfl with ⟨%Hs, %a, %J, %i0, %cid, %iw, %hdir, Hwr, Hwh, Hheld, Hdg, Hbk, -⟩
   imod nodeVacant_arm γ.cl id E $$ Hv with ⟨%x, Hva, Hct⟩
   imodintro
   iexists γm, γd', x
@@ -501,11 +503,15 @@ theorem srvCrashImage_splitK (γ : SrvRaft) (ρo : ReqNames) (id : w64) (dd : Go
   · ipureintro; exact hsl
   iframe Hva Hrs Hct Hsk
   iunfold srvCrashImageRest
-  iframe Hlog Hmv Hci Hconf Hcw Hwi Hreg Hfl
+  iframe Hlog Hmv Hci Hconf Hcw Hwi Hreg
   isplitr
   · ipureintro; exact hρ
   isplitr
   · ipureintro; exact ⟨hi.1, hi.2.1, hi.2.2.1⟩
+  isplitl [Hwr Hwh Hheld Hdg Hbk]
+  · iexists Hs, a, J, i0, cid, iw
+    isplitr; · ipureintro; exact hdir
+    iframe Hwr Hwh Hheld Hdg Hbk
   iexists γd', c
   iframe Hb2 Hpre Hmn
   ipureintro; exact hsl

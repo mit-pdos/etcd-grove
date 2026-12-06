@@ -549,10 +549,30 @@ theorem srvKeepRF_crash_law_holds (Q : OsState → OsState → Prop) : srvKeepRF
   · imodintro; iintro %j %Dt Hj
     iapply (srvImageM_gen G (etcd_dist.atCtx L) (etcd_dist.atCtx L') γ.authOn γ j Dt)
     iexact Hj
+  -- (B4R-W9, route (3)) half the snapshot directory's path and call shares go to the image's directory side of the
+  -- backend's path (`nameDirF`), the other half to `snapDirOwnRaw`
+  have hps := osPathS_frac (L := etcd_dist.atCtx L') B.a.R (config.snapDirOf dd) q'.half q'.half B.J
+  rw [Qp.half_add_half] at hps
+  icases hps.1 $$ Hp' with ⟨Hp', Hpb⟩
+  have hcs := osCallPerm_split (L := etcd_dist.atCtx L') (callKey B.a.R (config.snapDirOf dd)) qc'.half qc'.half
+  rw [Qp.half_add_half] at hcs
+  icases hcs.1 $$ Hcs' with ⟨Hcs', Hcb⟩
+  ihave Hnd : backend.onFs (hG := ⟨G, etcd_dist.atCtx L'⟩) (nameDirF (config.backendPathOf dd) B.J go!"db") $$
+      [Hpb Hcb]
+  · rw [backend.onFs_some hfsA]
+    iunfold nameDirF
+    iexists B.a.R, config.snapDirOf dd, DFrac.own q'.half, qc'.half
+    isplitr
+    · ipureintro
+      exact ⟨bootSnap.backendPathOf_child _, by unfold NameOk; decide,
+        bkImage.pathFits_backendPathOf_of_snapDB hfit⟩
+    isplitr; · iexact HosiA
+    isplitr; · iexact Hsh'
+    iframe Hpb Hcb
   ihave Hown : snap.snapDirOwnRaw (hG := ⟨G, etcd_dist.atCtx L'⟩) (config.snapDirOf dd) B.J V' $$ [Hp' Hcs' Hex]
   · iunfold snap.snapDirOwnRaw
     rw [backend.onFs_some hfsA]
-    iexists B.a.R, q', qc'
+    iexists B.a.R, q'.half, qc'.half
     isplitr; · iexact HosiA
     isplitr; · iexact Hsh'
     iframe Hp' Hcs' Hex
@@ -610,7 +630,7 @@ theorem srvKeepRF_crash_law_holds (Q : OsState → OsState → Prop) : srvKeepRF
   · iapply (show ghostMapAuth (GF := GF) r 1 (∅ : GMap Loc MemStorNamesRec) ⊢
       (letI : HeapGS HasLC.hasLC GF := ⟨G, etcd_dist.atCtx L'⟩; letI : MemStorReg GF := ⟨({ γ with reg := r } : SrvRaft).reg⟩; memStorRegAuth ∅) from .rfl)
     iexact Hreg
-  isplitl [Hfk Hct' Hunl Hc1 Hc2 Hpr Hres' Hbi Hdg]
+  isplitl [Hfk Hct' Hunl Hc1 Hc2 Hpr Hres' Hbi Hdg Hnd]
   · iexists Hs', { B.a with W := W' }, B.J, i', B.cid, 0
     isplitr; · ipureintro; exact hdir
     isplitl [Hfk Hct']
@@ -641,7 +661,8 @@ theorem srvKeepRF_crash_law_holds (Q : OsState → OsState → Prop) : srvKeepRF
       · iexact Hdg
       · iapply (walDanglingValid_restartHist (hG := ⟨G, etcd_dist.atCtx L⟩) γ.cl (γ.snapLoc id) B.Hs)
         iexact Hdg
-    iexact Hbi
+    isplitl [Hbi]; · iexact Hbi
+    iexact Hnd
   iexists γd', B.γm, c
   isplitr; · ipureintro; exact ⟨hsl, hc.1⟩
   isplitl [Hrow2]

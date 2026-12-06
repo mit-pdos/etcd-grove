@@ -459,7 +459,10 @@ def srvCrashImageAtK (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoString) (
     (letI : MemStorReg GF := ⟨γ.reg⟩; memStorRegAuth M) ∗
     (∃ (Hs : WalHist) (a : WalA GF) (J i0 : Fs.Ino) (cid : w64) (iw : Nat),
       ⌜a.dir = srvWalDirOf dd⌝ ∗ walImgRow dd id cid iw σ Hs false a J ∗ walFilesH a ∗ (∃ qp, walAreaHeld a qp) ∗
-      walDanglingValid γ.cl (γ.snapLoc id) Hs ∗ bkImgRow a.R J i0 D) ∗
+      walDanglingValid γ.cl (γ.snapLoc id) Hs ∗ bkImgRow a.R J i0 D ∗
+      -- (B4R-W9, 2026-12-06, route (3)) the directory side of the backend's path (half the snapshot directory's path
+      -- and call shares; the restart's settled backend row, `srvBkRow_init`, takes it)
+      onFs (nameDirF (config.backendPathOf dd) J go!"db")) ∗
     -- (B4R-W8, 2026-12-06) the counter at most one past the backend's index (the slot's `srvKBC` reads it)
     (∃ (γd γm : GName) (c : Nat),
       ⌜γ.snapLoc id = some γd ∧ c ≤ uint.nat i + 1⌝ ∗ snapRowB2 γ dd σ i γd c ∗

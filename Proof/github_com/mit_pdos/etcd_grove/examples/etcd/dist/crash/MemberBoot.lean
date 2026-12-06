@@ -277,11 +277,32 @@ theorem memberKeepR_crash_law_holds (C : etcd_dist.MemberCl)
   -- the snapshot directory's claims at the new generation (D-T7-4)
   have hfs' := backend.theFs_eq GF (S := Sc) (ok := okc)
     (has := hasc) (ne := nec)
+  -- (B4R-W9, route (3)) half the snapshot directory's path and call shares go to the image's directory side of the
+  -- backend's path (`nameDirF`), the other half to `snapDirOwnRaw`
+  have hps := osPathS_frac (L := ⟨fl', lc', nh', gs', th', cr'⟩) R (config.snapDirOf cfg.DataDir') q'.half q'.half J
+  rw [Qp.half_add_half] at hps
+  icases hps.1 $$ Hp' with ⟨Hp', Hpb⟩
+  have hcs := osCallPerm_split (L := ⟨fl', lc', nh', gs', th', cr'⟩) (callKey R (config.snapDirOf cfg.DataDir'))
+    qc'.half qc'.half
+  rw [Qp.half_add_half] at hcs
+  icases hcs.1 $$ Hcs' with ⟨Hcs', Hcb⟩
+  ihave Hnd : backend.onFs (hG := ⟨G, ⟨fl', lc', nh', gs', th', cr'⟩⟩)
+      (nameDirF (config.backendPathOf cfg.DataDir') J go!"db") $$ [Hpb Hcb]
+  · rw [backend.onFs_some hfs']
+    iunfold nameDirF
+    iexists R, config.snapDirOf cfg.DataDir', DFrac.own q'.half, qc'.half
+    isplitr
+    · ipureintro
+      exact ⟨bootSnap.backendPathOf_child _, by unfold NameOk; decide,
+        bkImage.pathFits_backendPathOf_of_snapDB hfit⟩
+    isplitr; · iexact Hosi
+    isplitr; · iexact Hsh1
+    iframe Hpb Hcb
   ihave Hown : snap.snapDirOwnRaw (hG := ⟨G, ⟨fl', lc', nh', gs', th', cr'⟩⟩) (config.snapDirOf cfg.DataDir') J V' $$
     [Hp' Hcs' Hex]
   · iunfold snap.snapDirOwnRaw
     rw [backend.onFs_some hfs']
-    iexists R, q', qc'
+    iexists R, q'.half, qc'.half
     isplitr; · iexact Hosi
     isplitr; · iexact Hsh1
     iframe Hp' Hcs' Hex
@@ -428,7 +449,8 @@ theorem memberKeepR_crash_law_holds (C : etcd_dist.MemberCl)
       snapDirPre (hG := ⟨G, ⟨fl', lc', nh', gs', th', cr'⟩⟩) (config.snapDirOf cfg.DataDir') (⟨γ, ρo, ⟨⟨Sc, semOk, has, W, Sio, sat, satL, cov, R, jr, r, dir, fits, covP⟩, inj, w, γw, md, γh⟩, νk, cid, γb, ki0, Dl, Dn, J, γd, γm, jd⟩ : SrvKN GF).γd (srvImageM (hG := ⟨G, ⟨fl', lc', nh', gs', th', cr'⟩⟩) (⟨γ, ρo, ⟨⟨Sc, semOk, has, W, Sio, sat, satL, cov, R, jr, r, dir, fits, covP⟩, inj, w, γw, md, γh⟩, νk, cid, γb, ki0, Dl, Dn, J, γd, γm, jd⟩ : SrvKN GF).γ.authOn (⟨γ, ρo, ⟨⟨Sc, semOk, has, W, Sio, sat, satL, cov, R, jr, r, dir, fits, covP⟩, inj, w, γw, md, γh⟩, νk, cid, γb, ki0, Dl, Dn, J, γd, γm, jd⟩ : SrvKN GF).γ)
         (fun j => monoNatLbOwn (⟨γ, ρo, ⟨⟨Sc, semOk, has, W, Sio, sat, satL, cov, R, jr, r, dir, fits, covP⟩, inj, w, γw, md, γh⟩, νk, cid, γb, ki0, Dl, Dn, J, γd, γm, jd⟩ : SrvKN GF).γm (uint.nat j + 1)) from .rfl)
     iexact Hspre
-  iexact Hreg
+  isplitl [Hreg]; · iexact Hreg
+  iexact Hnd
 
 /-- **The member's crash law** (T7; `memberGen_crash.law` at `memberKeep`), over the named hypotheses of the tasks
 still open: the crash premise `Q`'s W1 (`hQ`: `etcdCQ`'s second conjunct) and bbolt's (`hA1`: `etcdCQ`'s `BoltCrashDb`, `dbCrash`'s premise), B4

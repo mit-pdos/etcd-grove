@@ -7,9 +7,9 @@ the restart at their first phase over outer binders `B` (`srvKeepRestart_alloc`'
 `walImgRow` (`srvWalRow_files`'s converse), the backend row settled (`srvBkRow_init`), the closed payload's counters
 `srvKBC` (the image's removal counter, at most one past the index, and a fresh durable-index floor `B.γf` at `0`), its
 images `bkPayload` (the image's own `bkImg`), and fresh `token B.γt`, `srvLive B.γr`/`B.γr1`, `srvSnapPending B.γs`.
-What the image does not hold yet is the directory side of the backend path (`nameDirF (backendPathOf dd) B.J db`,
-`srvBkRow_init`'s input): the backend row is formed under a wand taking it, which also gives code's half of `db`'s
-claim (`nameAtFQJ`). The image's other pieces come back beside the rows.
+The backend row is formed at a mask holding the shared mode (`srvBkRow_init`), from the image's directory side of the
+backend path (`nameDirF (backendPathOf dd) B.J db`, B4R-W9 route (3)); it also gives code's half of `db`'s claim
+(`nameAtFQJ`). The image's other pieces come back beside the rows.
 -/
 module
 
@@ -51,6 +51,11 @@ instance bkImg_persistent (γ : SrvRaft) (ρ : ReqNames) (i : w64) (A : List Ent
     (m : Membership) : Persistent (bkImg (GF := GF) γ ρ i A D m) := by
   unfold bkImg; infer_instance
 
+/-- `bkImgAny` is persistent. -/
+instance bkImgAny_persistent (γ : SrvRaft) (ρ : ReqNames) (D : backend.Data) :
+    Persistent (bkImgAny (GF := GF) γ ρ D) := by
+  unfold bkImgAny; infer_instance
+
 open Classical in
 /-- **The restart slot's rows at `RowPh.init`, from the keep-form image** (B4R-W8, 2026-12-06): see the file header.
 `B` is the image's: its writer `ρ`, data `D`, records `σ`, WAL area (at the WAL directory), history, snapshot
@@ -63,8 +68,7 @@ theorem srvRowsInit_ofImage (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoSt
       ∃ (B : SrvRowsB GF) (γd : GName),
         ⌜B.ρo = ρ ∧ B.Dn = D ∧ B.σ = σ ∧ B.a.dir = srvWalDirOf dd ∧ γ.snapLoc id = some γd ∧
           ρ.rd.raft.raft = γ ∧ ρ.rd.kv.c0 = W64 0⌝ ∗
-        (∀ E : CoPset, ⌜(↑osShN : CoPset) ⊆ E⌝ -∗
-          onFs (nameDirF (config.backendPathOf dd) B.J go!"db") ={E}=∗
+        (∀ E : CoPset, ⌜(↑osShN : CoPset) ⊆ E⌝ ={E}=∗
           srvRowsT id B (srvKBC B.γm B.γf B.Dn) (fun g => srvKBWF γ B.ρo B.γm B.γf g B.Dn) RowPh.init ∗
           □ srvRowsP dd B (bkPayload γ B.ρo B.Dn B.Dn) (fun g => srvKBWF γ B.ρo B.γm B.γf g B.Dn) RowPh.init ∗
           onFs (nameAtFQJ (config.backendPathOf dd) srvRowShare B.i0 B.J)) ∗
@@ -78,9 +82,10 @@ theorem srvRowsInit_ofImage (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoSt
   iintro ⟨Hlc, Him⟩
   iunfold srvCrashImageAtK at Him
   icases Him with ⟨Hv, Hrs, %hρ, #Hlog, %hi, #Hmv, #Hci, #Hconf, #Hcw, Hwi, Hreg, Hfl, Hsn⟩
-  icases Hfl with ⟨%Hs, %a, %J, %i0, %cid, %iw, %hdir, Hwr, Hwh, Hheld, Hdg, Hbk⟩
+  icases Hfl with ⟨%Hs, %a, %J, %i0, %cid, %iw, %hdir, Hwr, Hwh, Hheld, Hdg, Hbk, Hnd⟩
   icases Hsn with ⟨%γd, %γm, %c, ⟨%hsl, %hcb⟩, Hb2, Hsk, Hpre, Hmn⟩
-  have hidx : metaIdxOf D = i := metaIdxOf_encMeta hi.2.1.1
+  have hidx : metaIdxOf D = i := by
+    letI := a.ext; letI := a.semOk; letI := a.has; exact metaIdxOf_encMeta hi.2.1.1
   -- the image's own image facts: the payload's images and the rest's
   ihave #Himg : iprop(bkImg γ ρ i A D m) $$ []
   · iunfold bkImg
@@ -106,8 +111,8 @@ theorem srvRowsInit_ofImage (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoSt
   iexists (⟨ρ, γm, γf, D, σ, Hs, a, J, i0, cid, iw, γt, γs, γt, γr, γr1⟩ : SrvRowsB GF), γd
   isplitr
   · ipureintro; exact ⟨rfl, rfl, rfl, hdir, hsl, hρ.1, hρ.2⟩
-  isplitl [Hfk Hct Hbk Hmn Hfa Hc1 Hc2 Htk Hl0 Hl1 Hsp]
-  · iintro %E %hE Hnd
+  isplitl [Hfk Hct Hbk Hnd Hmn Hfa Hc1 Hc2 Htk Hl0 Hl1 Hsp]
+  · iintro %E %hE
     ihave HKT : iprop(srvKBC (GF := GF) γm γf D) $$ [Hmn Hfa]
     · iunfold srvKBC
       isplitl [Hmn]

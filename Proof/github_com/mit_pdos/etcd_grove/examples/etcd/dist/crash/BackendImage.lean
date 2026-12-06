@@ -185,7 +185,8 @@ theorem crashImage_ofR (k : SrvKN GF) (id : w64) (dd : GoString) (r' : GName) (S
         (fun j => monoNatLbOwn k.γm (uint.nat j + 1)) ∗
       snapDirPre (config.snapDirOf dd) k.γd (srvImageM k.γ.authOn k.γ)
         (fun j => monoNatLbOwn k.γm (uint.nat j + 1)) ∗
-      ghostMapAuth r' 1 (∅ : GMap Loc MemStorNamesRec) ⊢
+      ghostMapAuth r' 1 (∅ : GMap Loc MemStorNamesRec) ∗
+      onFs (nameDirF (config.backendPathOf dd) k.J go!"db") ⊢
     srvCrashImageAtK { k.γ with reg := r' }
       { k.ρo with rd := { k.ρo.rd with raft := ⟨{ k.γ with reg := r' }, [], W64 0⟩ } } id dd S σ i A D m ∅ := by
   have e1 : srvRLogLb (GF := GF) ⟨k.γ, [], W64 0⟩ A ⊢
@@ -208,7 +209,7 @@ theorem crashImage_ofR (k : SrvKN GF) (id : w64) (dd : GoString) (r' : GName) (S
   unfold memberCrash.memberDurOut memberImageRowsR bkImg srvCrashImageAtK wal.crashImageR
   rw [hρ]
   iintro ⟨⟨HrS, Hvac, %hp, Hsc, -, Hl⟩, ⟨⟨#HA, %hi, Hmv, #Hconf, Hcw⟩, Hbk, %c, %hcb, Hrow, Hauth⟩, Hwi, Hwh, Hheld, Hdg,
-    Hinv, Hpre, Hreg⟩
+    Hinv, Hpre, Hreg, Hnd⟩
   obtain ⟨hS, hb, hag, hrf⟩ := hp
   obtain ⟨hi1, hi2, hi3, hi4⟩ := hi
   ihave #Hpair := bkTermRow_pair ⟨k.γ, [], W64 0⟩ A D i rfl rfl hi1 hi4 $$ HA
@@ -229,10 +230,10 @@ theorem crashImage_ofR (k : SrvKN GF) (id : w64) (dd : GoString) (r' : GName) (S
     isplitl [Hl]; · iexact Hl
     ipureintro; exact ⟨hb, hag⟩
   isplitl [Hreg]; · iapply e2; iexact Hreg
-  isplitl [Hwi Hwh Hheld Hdg Hbk]
+  isplitl [Hwi Hwh Hheld Hdg Hbk Hnd]
   · iexists Hc, a, k.J, i0, cid, iw
     isplitr; · ipureintro; exact hdir
-    iframe Hwi Hwh Hheld Hdg
+    iframe Hwi Hwh Hheld Hdg Hnd
     rw [hR]
     iexact Hbk
   iexists k.γd, k.γm, c
