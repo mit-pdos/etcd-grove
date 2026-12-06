@@ -86,6 +86,9 @@
 //	meta_readdir.go               readdir racing changes             OsDirRead, DirReadNext
 //	meta_enoent.go                ENOENT only for a missing path     ENOENT, Open, DirReadNext (pending review)
 //	                              or a removed directory
+//	meta_path_too_long.go         a path that does not fit fails,    PathFits, Open, OpenOutside, Rename, Mkdir,
+//	                              no effect (2026-12-06, R2 on #88;  Unlink, Rmdir; NoIoErr's IoCovers
+//	                              measured)
 //
 // link(2), which the semantics does not model (no Link step): the assumptions
 // of the trust-boundary axiom snap.Snapshotter.SaveDBFrom.wp_proof and of

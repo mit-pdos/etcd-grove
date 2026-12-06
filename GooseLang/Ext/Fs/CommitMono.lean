@@ -131,12 +131,12 @@ theorem isFsStep_commitGrows {o : String} {v : val} {st st' : OsState} {e' : Exp
   unfold IsFsStep at h
   split at h
   · rcases h with ⟨p, fl, t, start, -, -, -, -, -, hc⟩ | ⟨p, fl, t, start, -, -, -, -, -, hc⟩
-    · rcases hc with ⟨st1, tgt, fd, he, -, rfl, -⟩ | ⟨e, -, -, -, rfl | ⟨tgt, he⟩⟩
+    · rcases hc with ⟨-, st1, tgt, fd, he, -, rfl, -⟩ | ⟨e, -, -, -, rfl | ⟨-, tgt, he⟩⟩
       · have h1 := openEffect_committed he
         cases tgt <;> (show st1.fs.committed y; rw [h1]; exact hy)
       · exact hy
       · rw [openEffect_committed he]; exact hy
-    · rcases hc with ⟨fd, -, rfl, -⟩ | ⟨e, -, rfl, -⟩ <;> exact hy
+    · rcases hc with ⟨-, fd, -, rfl, -⟩ | ⟨e, -, rfl, -⟩ <;> exact hy
   all_goals (try simp only [] at h)
   all_goals first
     | (obtain ⟨_, _, _, _, _, -, -, -, hl⟩ := h
@@ -194,13 +194,13 @@ theorem isFsStep_env {o : String} {v : val} {st st' : OsState} {e' : Expr}
   unfold IsFsStep at h
   split at h
   · rcases h with ⟨p, fl, t, start, -, -, -, -, -, hc⟩ | ⟨p, fl, t, start, -, -, -, -, -, hc⟩
-    · rcases hc with ⟨st1, tgt, fd, he, -, rfl, -⟩ | ⟨e, -, -, -, rfl | ⟨tgt, he⟩⟩
+    · rcases hc with ⟨-, st1, tgt, fd, he, -, rfl, -⟩ | ⟨e, -, -, -, rfl | ⟨-, tgt, he⟩⟩
       · have h1 := openEffect_env he
         cases tgt <;> exact h1
       · rfl
       · have h1 := openEffect_env he
         exact h1
-    · rcases hc with ⟨fd, -, rfl, -⟩ | ⟨e, -, rfl, -⟩ <;> rfl
+    · rcases hc with ⟨-, fd, -, rfl, -⟩ | ⟨e, -, rfl, -⟩ <;> rfl
   all_goals (try simp only [] at h)
   all_goals first
     | (obtain ⟨_, _, _, _, _, -, -, -, hl⟩ := h
@@ -352,7 +352,7 @@ theorem isFsStep_lockFrame {o : String} {v : val} {st st' : OsState} {e' : Expr}
   split at h
   · rcases h with ⟨p, fl, t, start, -, -, -, -, -, hc⟩ | ⟨p, fl, t, start, -, -, -, -, -, hc⟩
     · dsimp only at hc
-      rcases hc with ⟨st1, tgt, fd, he, hfree, rfl, -⟩ | ⟨e, -, -, -, rfl | ⟨tgt, he⟩⟩
+      rcases hc with ⟨-, st1, tgt, fd, he, hfree, rfl, -⟩ | ⟨e, -, -, -, rfl | ⟨-, tgt, he⟩⟩
       · have h1 : st1.proc.fds = st.proc.fds := (openEffect_fds he).trans rfl
         cases tgt with
         | file i =>
@@ -361,7 +361,7 @@ theorem isFsStep_lockFrame {o : String} {v : val} {st st' : OsState} {e' : Expr}
         | dir j => exact lockFrame_of_fds h1
       · exact lockFrame_of_fds rfl
       · exact lockFrame_of_fds ((openEffect_fds he).trans rfl)
-    · rcases hc with ⟨fd, -, rfl, -⟩ | ⟨e, -, rfl, -⟩ <;> exact lockFrame_of_fds rfl
+    · rcases hc with ⟨-, fd, -, rfl, -⟩ | ⟨e, -, rfl, -⟩ <;> exact lockFrame_of_fds rfl
   all_goals (try simp only [] at h)
   all_goals first
     | (exfalso; apply ho; simp [LockOp]; done)
@@ -396,7 +396,7 @@ theorem isFsStep_ofd {o : String} {v : val} {st st' : OsState} {e' : Expr}
   split at h
   · rcases h with ⟨p, fl, t, start, -, -, -, -, -, hc⟩ | ⟨p, fl, t, start, -, -, -, -, -, hc⟩
     · dsimp only at hc
-      rcases hc with ⟨st1, tgt, fd, he, hfree, rfl, -⟩ | ⟨e, -, -, -, rfl | ⟨tgt, he⟩⟩
+      rcases hc with ⟨-, st1, tgt, fd, he, hfree, rfl, -⟩ | ⟨e, -, -, -, rfl | ⟨-, tgt, he⟩⟩
       · have hs := procSub_trans (procSub_metaEnd st t) (procSub_openEffect he)
         obtain ⟨-, -, -, hon⟩ := hfree
         refine ⟨fun fd' ho' => ?_, .inl ?_⟩
@@ -426,7 +426,7 @@ theorem isFsStep_ofd {o : String} {v : val} {st st' : OsState} {e' : Expr}
         · cases tgt <;> exact hs.1
       · exact keep (procSub_metaEnd st t)
       · exact keep (procSub_trans (procSub_metaEnd st t) (procSub_openEffect he))
-    · rcases hc with ⟨fd, hfree, rfl, -⟩ | ⟨e, -, rfl, -⟩
+    · rcases hc with ⟨-, fd, hfree, rfl, -⟩ | ⟨e, -, rfl, -⟩
       · obtain ⟨h0, hfn, hdn, hon⟩ := hfree
         refine ⟨fun fd' ho' => ?_, .inr ⟨fd, ⟨h0, hfn, hdn, hon⟩, rfl⟩⟩
         have ho1 : (<[fd := ()]> st.proc.ofds) !! fd' ≠ none := ho'

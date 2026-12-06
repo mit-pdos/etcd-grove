@@ -82,17 +82,6 @@ structure IoSet where
   ino : OsState → Ino → Prop
   path : GoString → Prop
 
-/-- **A path Linux accepts by its length**: shorter than `PATH_MAX` (4096 bytes, the terminating NUL
-included: `getname` fails with `ENAMETOOLONG` at 4096), and no component longer than `NAME_MAX` (255
-bytes: every run of 256 bytes holds a `/`; the walk fails with `ENAMETOOLONG` when it reaches a longer
-component, `ext4_lookup`'s check, unless an earlier component is missing or not a directory, `ENOENT`/
-`ENOTDIR` first). The semantics does not bound lengths (a longer path is given the outcomes of
-a short one, a success included, which Linux never takes: more behaviours, sound); `NoIoErr` covers
-only the paths that fit (2026-11-19, the user's decision on the attack's finding A1;
-`examples/osfs/semantics/assumption_no_io_err.go`, measured: `TestNoIoErrNameTooLong`). -/
-def PathFits (p : GoString) : Prop :=
-  p.length < 4096 ∧ ∀ q : GoString, q <:+: p → q.length = 256 → slashB ∈ q
-
 section noIoErr
 variable [GooseExts] [GoGlobalContext]
 

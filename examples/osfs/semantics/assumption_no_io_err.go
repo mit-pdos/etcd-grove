@@ -156,8 +156,9 @@ import (
 // after ENOENT or ENOTDIR from an earlier missing or non-directory component):
 // such a path is not covered (PathFits; 2026-11-19,
 // the user's decision on the attack's finding A1), so neither PathErrno nor
-// the success clause speaks of it; the semantics, which bounds no length,
-// gives it a short path's outcomes, failures with any errno included.
+// the success clause speaks of it; the semantics gives it no success and no
+// effect, a failure with any nonzero errno (since 2026-12-06,
+// meta_path_too_long.go), which this premise does not exclude.
 //
 // The errno of a failing open of an absent name (2026-11-23, the user's
 // approval for claim #34, wal.Exist): an open without O_CREAT of a covered path

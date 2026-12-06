@@ -78,7 +78,7 @@ theorem wp_osRmdirS_nonempty' (R : Roots) (d b : GoString) (j J : Ino) (N : Name
     simp only [IsFsStep] at Hst
     obtain ⟨p', k', s', hv, -, -, hres⟩ := Hst
     obtain ⟨rfl, rfl⟩ := tokPath_inj hv
-    rcases hres with ⟨J', -, -, ⟨hl, hempty⟩, -⟩ | ⟨e, he0, rfl, rfl⟩
+    rcases hres with ⟨-, J', -, -, ⟨hl, hempty⟩, -⟩ | ⟨e, he0, rfl, rfl⟩
     · rw [pathNames_child hw hp.1 hb (by simp [NameSet.Mem]), hcb] at hl
       cases hl
       have := hempty c

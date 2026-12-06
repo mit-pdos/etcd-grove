@@ -90,8 +90,8 @@ theorem lockStep_maps {st : OsState} {k : LockKind} {fd : w64} {d : OsFd} {req :
 theorem isFsStep_open_maps {v : val} {st : OsState} {e' : Expr} {st' : OsState}
     (hs : IsFsStep "Open" v st e' st') : st'.proc.maps = st.proc.maps := by
   simp only [IsFsStep] at hs
-  rcases hs with ⟨p, fl, t, start, -, -, -, -, -, ⟨st1, tgt, fd, he, -, rfl, -⟩ | ⟨e, -, -, -, rfl | ⟨tgt, he⟩⟩⟩ |
-    ⟨p, fl, t, start, -, -, -, -, -, ⟨fd, -, rfl, -⟩ | ⟨e, -, rfl, -⟩⟩
+  rcases hs with ⟨p, fl, t, start, -, -, -, -, -, ⟨-, st1, tgt, fd, he, -, rfl, -⟩ | ⟨e, -, -, -, rfl | ⟨-, tgt, he⟩⟩⟩ |
+    ⟨p, fl, t, start, -, -, -, -, -, ⟨-, fd, -, rfl, -⟩ | ⟨e, -, rfl, -⟩⟩
   · have : st1.proc.maps = st.proc.maps := (openEffect_maps he).trans rfl
     cases tgt <;> exact this
   · rfl
@@ -126,16 +126,16 @@ theorem isFsStep_maps {S : IoSet} {o : String} {v : val} {st : OsState} {e' : Ex
     exact isFsStep_open_maps hs
   · -- Rename
     obtain ⟨s, t, k, start, -, -, -, -, -, -, h⟩ := hs
-    rcases h with ⟨-, o, -, ⟨rfl, -⟩ | ⟨e, -, -, rfl | rfl⟩⟩ | ⟨-, -, rfl, -⟩ | ⟨e, -, -, rfl⟩ <;> rfl
+    rcases h with ⟨-, -, -, o, -, ⟨rfl, -⟩ | ⟨e, -, -, rfl | rfl⟩⟩ | ⟨-, -, -, rfl, -⟩ | ⟨e, -, -, rfl⟩ <;> rfl
   · -- Mkdir
     obtain ⟨p, k, start, -, -, -, h⟩ := hs
-    rcases h with ⟨j, b, -, -, ⟨rfl, -⟩ | ⟨e, -, -, rfl | rfl⟩⟩ | ⟨e, -, -, rfl⟩ <;> rfl
+    rcases h with ⟨-, j, b, -, -, ⟨rfl, -⟩ | ⟨e, -, -, rfl | rfl⟩⟩ | ⟨e, -, -, rfl⟩ <;> rfl
   · -- Unlink
     obtain ⟨p, k, start, -, -, -, h⟩ := hs
-    rcases h with ⟨i, j, b, -, -, ⟨rfl, -⟩ | ⟨e, -, -, rfl | rfl⟩⟩ | ⟨e, -, -, rfl⟩ <;> rfl
+    rcases h with ⟨-, i, j, b, -, -, ⟨rfl, -⟩ | ⟨e, -, -, rfl | rfl⟩⟩ | ⟨e, -, -, rfl⟩ <;> rfl
   · -- Rmdir
     obtain ⟨p, k, start, -, -, -, h⟩ := hs
-    rcases h with ⟨j', j, b, -, -, ⟨rfl, -⟩ | ⟨e, -, -, rfl | rfl⟩⟩ | ⟨e, -, -, rfl⟩ <;> rfl
+    rcases h with ⟨-, j', j, b, -, -, ⟨rfl, -⟩ | ⟨e, -, -, rfl | rfl⟩⟩ | ⟨e, -, -, rfl⟩ <;> rfl
   · -- OfdLock
     obtain ⟨fd, cmd, typ, d, req, -, -, -, -, -, -, h⟩ := hs; exact lockStep_maps h
   · -- DirReadNext

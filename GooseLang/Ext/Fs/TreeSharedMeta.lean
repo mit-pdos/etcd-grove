@@ -84,7 +84,7 @@ theorem wp_osUnlinkS' (R : Roots) (d b : GoString) (j i : Ino) (dq : DFrac) (h :
       rcases mem_remove _ _ _ _ _ hx with rfl | hx
       · exact hlt _ (mem_of_reach htw (reach_of_lookup hp))
       · exact hlt _ hx
-    rcases hres with ⟨i', j0, b0, hfi, hpar, hr⟩ | ⟨e, he, rfl, rfl⟩
+    rcases hres with ⟨-, i', j0, b0, hfi, hpar, hr⟩ | ⟨e, he, rfl, rfl⟩
     · rw [parent_child hp hb] at hpar
       obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hpar)
       rw [lookup_child hw.roots hp hb, hent st hat] at hfi
@@ -177,7 +177,7 @@ theorem renameStep_cases {st : OsState} {d bs d' bt : GoString} {j j' : Ino} {n 
   obtain ⟨s1, t1, k', start, hv, -, -, -, hk', -, hres⟩ := Hst
   obtain ⟨rfl, rfl, rfl⟩ := tokPair_inj hv
   cases calls_start hcall hk'
-  rcases hres with ⟨-, o, ho, hr⟩ | ⟨hst, -, -, -⟩ | ⟨e, he, rfl, rfl⟩
+  rcases hres with ⟨-, -, -, o, ho, hr⟩ | ⟨-, hst, -, -, -⟩ | ⟨e, he, rfl, rfl⟩
   · obtain ⟨js, bs', jt, bt', n', h1, h2, h3, rfl⟩ := ho
     rw [parent_child hd hbs] at h1; rw [parent_child hd' hbt] at h2
     obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj h1)
@@ -612,7 +612,7 @@ theorem wp_osRmdirSGen (R : Roots) (d b : GoString) (j J : Ino) (dq : DFrac) (h 
       rcases mem_remove _ _ _ _ _ hx with rfl | hx
       · exact hlt _ (mem_of_reach htw (reach_of_lookup hp.1))
       · exact hlt _ hx
-    rcases hres with ⟨J', j0, b0, ⟨hJ', -⟩, hpar, hr⟩ | ⟨e, he, rfl, rfl⟩
+    rcases hres with ⟨-, J', j0, b0, ⟨hJ', -⟩, hpar, hr⟩ | ⟨e, he, rfl, rfl⟩
     · rw [parent_child hp.1 hb] at hpar
       obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hpar)
       rw [lookup_child hw.roots hp.1 hb, hent st hat] at hJ'
@@ -781,7 +781,7 @@ theorem wp_osMkdirSGen (R : Roots) (d b : GoString) (j : Ino) (dq : DFrac) (h : 
       · exact Nat.lt_succ_self _
       · exact Nat.lt_succ_of_lt (hlt _ (mem_of_reach htw (reach_of_lookup hp)))
       · exact Nat.lt_succ_of_lt (hlt _ hx)
-    rcases hres with ⟨j0, b0, -, hpar, hr⟩ | ⟨e, he, rfl, rfl⟩
+    rcases hres with ⟨-, j0, b0, -, hpar, hr⟩ | ⟨e, he, rfl, rfl⟩
     · rw [parent_child hp hb] at hpar
       obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hpar)
       rcases hr with ⟨rfl, rfl⟩ | ⟨e, he, rfl, rfl | rfl⟩

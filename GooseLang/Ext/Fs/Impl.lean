@@ -86,6 +86,11 @@ with no claim on what that makes durable, and closes).
 * *Misuse is stuck*: a closed, forged or wrong-mode fd, an unsupported flag, `PROT_WRITE`, a
   nonzero `mmap` offset, a `munmap` of anything but a whole mapping, a negative offset, a path that
   is not canonical in a root's tree.
+* *A path that does not fit fails* (`PathFits`; 2026-12-06, Upamanyu's decision R2 on #88): a call on
+  a path longer than Linux accepts (`PATH_MAX`, `NAME_MAX`) fails, with any nonzero errno (Linux's
+  `ENAMETOOLONG`, or `ENOENT`/`ENOTDIR` from the walk first), and has no effect: `Open` (both cases),
+  `Rename` (either path), `Mkdir`, `Unlink`, `Rmdir` have no success and no effect on such a path.
+  Nothing else is assumed of it (`examples/osfs/semantics/meta_path_too_long.go`).
 * *Environmental failure is a nondeterministic errno*: every step that makes a system call may fail
   with any nonzero errno (but `ENOENT` from `open` of a path that resolves, or from `getdents` of a
   directory still in the tree: `ENOENT`, 2026-11-14, pending review); on failure, the changes listed
@@ -802,6 +807,20 @@ end effects2
 section step
 variable [GooseExts] [GoGlobalContext]
 
+/-- **A path Linux accepts by its length**: shorter than `PATH_MAX` (4096 bytes, the terminating NUL
+included: `getname` fails with `ENAMETOOLONG` at 4096), and no component longer than `NAME_MAX` (255
+bytes: every run of 256 bytes holds a `/`; the walk fails with `ENAMETOOLONG` when it reaches a longer
+component, `ext4_lookup`'s check, unless an earlier component is missing or not a directory, `ENOENT`/
+`ENOTDIR` first). A path call on a path that does not fit has no success and no effect (`IsFsStep`'s
+`Open`, `Rename`, `Mkdir`, `Unlink`, `Rmdir`; 2026-12-06, Upamanyu's decision R2 on #88, in its most
+conservative form: any nonzero errno, `ENAMETOOLONG` among them, nothing else assumed;
+`examples/osfs/semantics/meta_path_too_long.go`, measured on C: `TestPathTooLong`). Until then the
+semantics did not bound lengths (a longer path was given the outcomes of a short one). `NoIoErr` covers
+only the paths that fit (2026-11-19, the user's decision on the attack's finding A1), so it never
+excludes that failure (`examples/osfs/semantics/assumption_no_io_err.go`: `TestNoIoErrNameTooLong`). -/
+def PathFits (p : GoString) : Prop :=
+  p.length < 4096 ∧ ∀ q : GoString, q <:+: p → q.length = 256 → slashB ∈ q
+
 /-- The token of an in-flight change, an opaque value of the extension: a program cannot forge one,
 and there are always fresh ones. -/
 abbrev osTokV (t : Nat) : val := ExtV (extVal fsExt t)
@@ -839,13 +858,13 @@ def OsState.addInflight (st : OsState) (t : Nat) (c : OsChange) : OsState :=
 
 /-- `Open`'s outside case (`IsFsStep`, `"Open"`): `(tok, #p, #flags) ↦ (#fd, #errno)` for a strict
 ancestor `p` of a root, read-only (`O_RDONLY`, with or without `O_CLOEXEC`), a call begun by
-`CallBegin`: the call ends, and a fresh fd of a directory outside the trees is open (`addOfd`), or
-any nonzero errno. -/
+`CallBegin`: the call ends, and a fresh fd of a directory outside the trees is open (`addOfd`), only
+on a path that fits (`PathFits`, 2026-12-06), or any nonzero errno. -/
 abbrev OpenOutside (v : val) (st : OsState) (e' : Expr) (st' : OsState) : Prop :=
   ∃ (p : GoString) (fl : w64) (t start : Nat),
     v = PairV (osTokV t) (PairV (#p) (#fl)) ∧ ¬ st.TreePath p ∧ st.AboveRoot p ∧
     (fl.toNat = O_RDONLY ∨ fl.toNat = O_CLOEXEC) ∧ st.proc.calls !! t = some (start, p) ∧
-    ((∃ fd : w64, FdFree st fd ∧ st' = (st.metaEnd t).addOfd fd ∧ e' = osRes (#fd) 0) ∨
+    ((PathFits p ∧ ∃ fd : w64, FdFree st fd ∧ st' = (st.metaEnd t).addOfd fd ∧ e' = osRes (#fd) 0) ∨
      (∃ e : w64, e ≠ 0 ∧ st' = st.metaEnd t ∧ e' = osRes (#(-1 : w64)) e))
 
 /-! ### Locks (`notes/wal-units/locks.md`; pending the user's review) -/
@@ -945,7 +964,8 @@ def IsFsStep (op : String) (v : val) (st : OsState) (e' : Expr) (st' : OsState) 
   `notes/wal-fsext-plan.md` §10): a failure of the first disjunct returns `ENOENT` only when `p` does not
   resolve at the step (`st0.lookup p = none`): Linux's `ENOENT` is a component's lookup finding no
   entry, or a dead directory, and with no directory renamed during the call the path did not resolve at
-  that instant, where the step may be placed. Go example: `examples/osfs/semantics/meta_enoent.go`. -/
+  that instant, where the step may be placed. Go example: `examples/osfs/semantics/meta_enoent.go`.
+  **A path that does not fit** (`PathFits`, 2026-12-06): no success and no effect, in both cases. -/
   | "Open" => (∃ (p : GoString) (fl : w64) (t start : Nat),
       v = PairV (osTokV t) (PairV (#p) (#fl)) ∧ st.TreePath p ∧ OpenFlagsOk fl.toNat ∧
       st.proc.calls !! t = some (start, p) ∧
@@ -954,7 +974,7 @@ def IsFsStep (op : String) (v : val) (st : OsState) (e' : Expr) (st' : OsState) 
       let trunc := decide (fl.toNat / O_TRUNC % 2 = 1)
       let st0 := st.metaEnd t
       (trunc = true → ∀ i, st0.lookup p = some (.file i) → ¬ BusyAt st0 i) ∧
-      ((∃ (st1 : OsState) (tgt : Node) (fd : w64),
+      ((PathFits p ∧ ∃ (st1 : OsState) (tgt : Node) (fd : w64),
           OpenEffect st0 p acc creat trunc start st1 tgt ∧ FdFree st fd ∧
           st' = (match tgt with
             | .file i => st1.setProc { st1.proc with
@@ -963,7 +983,7 @@ def IsFsStep (op : String) (v : val) (st : OsState) (e' : Expr) (st' : OsState) 
                 dfds := <[fd := ⟨j, .idle⟩]> st1.proc.dfds }) ∧
           e' = osRes (#fd) 0) ∨
        (∃ e : w64, e ≠ 0 ∧ (e = ENOENT → st0.lookup p = none) ∧ e' = osRes (#(-1 : w64)) e ∧
-          (st' = st0 ∨ ∃ tgt, OpenEffect st0 p acc creat trunc start st' tgt)))) ∨
+          (st' = st0 ∨ PathFits p ∧ ∃ tgt, OpenEffect st0 p acc creat trunc start st' tgt)))) ∨
     OpenOutside v st e' st'
   /- `pread(fd, n, off)`: `(#fd, #off, #n) ↦ (#data, #errno)`, as `ReadSees` allows. On success,
   a non-empty prefix (Linux returns a short count when page allocation fails part way, F4), or
@@ -1180,44 +1200,48 @@ def IsFsStep (op : String) (v : val) (st : OsState) (e' : Expr) (st' : OsState) 
   find a path that no single tree of the log has; the model resolves a path at its step, so it
   excludes that overlap. A call in another root's tree, or above the roots, never walks through it
   (no root is in another's tree, and no root's ancestor resolves into another root's tree; `t` is
-  in `s`'s root by `SameRoot s t`, roots not being nested, `RootsOk`). The call began on `s`. -/
+  in `s`'s root by `SameRoot s t`, roots not being nested, `RootsOk`). The call began on `s`. No
+  success and no effect unless both paths fit (`PathFits`, 2026-12-06). -/
   | "Rename" => ∃ (s t : GoString) (k start : Nat), v = PairV (osTokV k) (PairV (#s) (#t)) ∧
       st.TreeName s ∧ st.TreeName t ∧ st.SameRoot s t ∧ st.proc.calls !! k = some (start, s) ∧
       ((∃ j, st.lookup s = some (.dir j)) → ∀ k' start' p', st.proc.calls !! k' = some (start', p') →
         k' = k ∨ ¬ st.SameRoot s p') ∧
       let st0 := st.metaEnd k
-      ((RenameOk st s t ∧ ∃ o, RenameOp st s t o ∧
+      ((PathFits s ∧ PathFits t ∧ RenameOk st s t ∧ ∃ o, RenameOp st s t o ∧
           (st' = st0.metaDo o start ∧ e' = Val (#(0 : w64)) ∨
            ∃ e : w64, e ≠ 0 ∧ e' = Val (#e) ∧ (st' = st0 ∨ st' = st0.metaDo o start))) ∨
-       (s = t ∧ st.lookup s ≠ none ∧ st' = st0 ∧ e' = Val (#(0 : w64))) ∨
+       (PathFits s ∧ s = t ∧ st.lookup s ≠ none ∧ st' = st0 ∧ e' = Val (#(0 : w64))) ∨
        (∃ e : w64, e ≠ 0 ∧ e' = Val (#e) ∧ st' = st0))
   /- `unlink(2)` of a metadata call: `(tok, #p) ↦ #errno`. A file's name is removed (its fds keep
-  the file, which stays in `files`); any case may fail, a failure with or without the effect. -/
+  the file, which stays in `files`); any case may fail, a failure with or without the effect. No
+  success and no effect on a path that does not fit (`PathFits`, 2026-12-06). -/
   | "Unlink" => ∃ (p : GoString) (k start : Nat), v = PairV (osTokV k) (#p) ∧ st.TreeName p ∧
       st.proc.calls !! k = some (start, p) ∧
       let st0 := st.metaEnd k
-      ((∃ i j b, st.lookup p = some (.file i) ∧ st.parent p = some (j, b) ∧
+      ((PathFits p ∧ ∃ i j b, st.lookup p = some (.file i) ∧ st.parent p = some (j, b) ∧
           (st' = st0.metaDo (.remove j b (.file i)) start ∧ e' = Val (#(0 : w64)) ∨
            ∃ e : w64, e ≠ 0 ∧ e' = Val (#e) ∧
             (st' = st0 ∨ st' = st0.metaDo (.remove j b (.file i)) start))) ∨
        (∃ e : w64, e ≠ 0 ∧ e' = Val (#e) ∧ st' = st0))
   /- `rmdir(2)` of a metadata call: `(tok, #p) ↦ #errno`. An empty directory is removed (an fd on it
-  keeps it, empty); any case may fail, a failure with or without the effect. -/
+  keeps it, empty); any case may fail, a failure with or without the effect. No success and no
+  effect on a path that does not fit (`PathFits`, 2026-12-06). -/
   | "Rmdir" => ∃ (p : GoString) (k start : Nat), v = PairV (osTokV k) (#p) ∧ st.TreeName p ∧
       st.proc.calls !! k = some (start, p) ∧
       let st0 := st.metaEnd k
-      ((∃ j' j b, EmptyDir st p j' ∧ st.parent p = some (j, b) ∧
+      ((PathFits p ∧ ∃ j' j b, EmptyDir st p j' ∧ st.parent p = some (j, b) ∧
           (st' = st0.metaDo (.remove j b (.dir j')) start ∧ e' = Val (#(0 : w64)) ∨
            ∃ e : w64, e ≠ 0 ∧ e' = Val (#e) ∧
             (st' = st0 ∨ st' = st0.metaDo (.remove j b (.dir j')) start))) ∨
        (∃ e : w64, e ≠ 0 ∧ e' = Val (#e) ∧ st' = st0))
   /- `mkdir(2)` of a metadata call: `(tok, #p) ↦ #errno`. A new directory of a fresh inode where
-  nothing is, in an existing directory; any case may fail, a failure with or without the effect. -/
+  nothing is, in an existing directory; any case may fail, a failure with or without the effect. No
+  success and no effect on a path that does not fit (`PathFits`, 2026-12-06). -/
   | "Mkdir" => ∃ (p : GoString) (k start : Nat), v = PairV (osTokV k) (#p) ∧ st.TreeName p ∧
       st.proc.calls !! k = some (start, p) ∧
       let st0 := st.metaEnd k
       let o (j : Ino) (b : GoString) := MetaOp.mkdir j b st.fs.nextIno
-      ((∃ j b, st.lookup p = none ∧ st.parent p = some (j, b) ∧
+      ((PathFits p ∧ ∃ j b, st.lookup p = none ∧ st.parent p = some (j, b) ∧
           (st' = st0.takeIno.metaDo (o j b) start ∧ e' = Val (#(0 : w64)) ∨
            ∃ e : w64, e ≠ 0 ∧ e' = Val (#e) ∧
             (st' = st0 ∨ st' = st0.takeIno.metaDo (o j b) start))) ∨

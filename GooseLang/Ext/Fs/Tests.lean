@@ -661,12 +661,12 @@ theorem cacheOk_step [GooseExts] [GoGlobalContext] {op : String} {v : val} {st s
     rcases hs with ⟨p, fl, t, start, -, -, -, -, hr⟩ | ⟨p, fl, t, start, -, -, -, -, -, hr⟩
     · dsimp only at hr
       obtain ⟨hg, hr⟩ := hr
-      rcases hr with ⟨st1, tgt, fd, he, -, rfl, -⟩ | ⟨e, -, -, -, rfl | ⟨tgt, he⟩⟩
+      rcases hr with ⟨-, st1, tgt, fd, he, -, rfl, -⟩ | ⟨e, -, -, -, rfl | ⟨-, tgt, he⟩⟩
       · have h1 := cacheOk_openEffect (cacheOk_metaEnd h t) hg he
         cases tgt <;> exact cacheOk_setProc h1 _ rfl
       · exact cacheOk_metaEnd h t
       · exact cacheOk_openEffect (cacheOk_metaEnd h t) hg he
-    · rcases hr with ⟨fd, -, rfl, -⟩ | ⟨e, -, rfl, -⟩
+    · rcases hr with ⟨-, fd, -, rfl, -⟩ | ⟨e, -, rfl, -⟩
       · exact cacheOk_setProc (cacheOk_metaEnd h t) _ rfl
       · exact cacheOk_metaEnd h t
   next => -- PRead
@@ -752,7 +752,7 @@ theorem cacheOk_step [GooseExts] [GoGlobalContext] {op : String} {v : val} {st s
   next => -- Rename
     obtain ⟨s0, t0, k, start, -, -, -, -, -, -, hr⟩ := hs
     dsimp only at hr
-    rcases hr with ⟨-, o, -, ⟨rfl, -⟩ | ⟨e, -, -, rfl | rfl⟩⟩ | ⟨-, -, rfl, -⟩ | ⟨e, -, -, rfl⟩
+    rcases hr with ⟨-, -, -, o, -, ⟨rfl, -⟩ | ⟨e, -, -, rfl | rfl⟩⟩ | ⟨-, -, -, rfl, -⟩ | ⟨e, -, -, rfl⟩
     · exact cacheOk_metaDo (cacheOk_metaEnd h k) _ _
     · exact cacheOk_metaEnd h k
     · exact cacheOk_metaDo (cacheOk_metaEnd h k) _ _
@@ -761,7 +761,7 @@ theorem cacheOk_step [GooseExts] [GoGlobalContext] {op : String} {v : val} {st s
   next => -- Unlink
     obtain ⟨p0, k, start, -, -, -, hr⟩ := hs
     dsimp only at hr
-    rcases hr with ⟨-, -, -, -, -, ⟨rfl, -⟩ | ⟨e, -, -, rfl | rfl⟩⟩ | ⟨e, -, -, rfl⟩
+    rcases hr with ⟨-, -, -, -, -, -, ⟨rfl, -⟩ | ⟨e, -, -, rfl | rfl⟩⟩ | ⟨e, -, -, rfl⟩
     · exact cacheOk_metaDo (cacheOk_metaEnd h k) _ _
     · exact cacheOk_metaEnd h k
     · exact cacheOk_metaDo (cacheOk_metaEnd h k) _ _
@@ -769,7 +769,7 @@ theorem cacheOk_step [GooseExts] [GoGlobalContext] {op : String} {v : val} {st s
   next => -- Rmdir
     obtain ⟨p0, k, start, -, -, -, hr⟩ := hs
     dsimp only at hr
-    rcases hr with ⟨-, -, -, -, -, ⟨rfl, -⟩ | ⟨e, -, -, rfl | rfl⟩⟩ | ⟨e, -, -, rfl⟩
+    rcases hr with ⟨-, -, -, -, -, -, ⟨rfl, -⟩ | ⟨e, -, -, rfl | rfl⟩⟩ | ⟨e, -, -, rfl⟩
     · exact cacheOk_metaDo (cacheOk_metaEnd h k) _ _
     · exact cacheOk_metaEnd h k
     · exact cacheOk_metaDo (cacheOk_metaEnd h k) _ _
@@ -777,7 +777,7 @@ theorem cacheOk_step [GooseExts] [GoGlobalContext] {op : String} {v : val} {st s
   next => -- Mkdir
     obtain ⟨p0, k, start, -, -, -, hr⟩ := hs
     dsimp only at hr
-    rcases hr with ⟨-, -, -, -, ⟨rfl, -⟩ | ⟨e, -, -, rfl | rfl⟩⟩ | ⟨e, -, -, rfl⟩
+    rcases hr with ⟨-, -, -, -, -, ⟨rfl, -⟩ | ⟨e, -, -, rfl | rfl⟩⟩ | ⟨e, -, -, rfl⟩
     · exact cacheOk_metaDo (cacheOk_takeIno (cacheOk_metaEnd h k)) _ _
     · exact cacheOk_metaEnd h k
     · exact cacheOk_metaDo (cacheOk_takeIno (cacheOk_metaEnd h k)) _ _
@@ -990,7 +990,9 @@ theorem rmdir_open_fd [GooseExts] [GoGlobalContext] :
     rw [hl0]
     rfl
   refine ⟨_, _, go!"/r/m", 0, 0, rfl, ⟨(rootP, 1), by simp [stRm], [go!"m"], by simp, by decide, hp⟩,
-    by simp [stRm], .inl ⟨2, 1, go!"m", ⟨hl, fun b => ?_⟩, hpar, .inl ⟨rfl, rfl⟩⟩⟩
+    by simp [stRm], .inl ⟨⟨by decide, fun q hq hlen => by
+      have := hq.length_le; have h4 : (go!"/r/m" : GoString).length = 4 := by decide
+      omega⟩, 2, 1, go!"m", ⟨hl, fun b => ?_⟩, hpar, .inl ⟨rfl, rfl⟩⟩⟩
   simp [stRm, OsState.tree, replay, Tree.entry]
 
 /-! ### Page cuts (`PWriteFinish`, the header's "Page cuts") -/

@@ -38,12 +38,12 @@ theorem openCreateDirStep [GooseExts] [GoGlobalContext] [go.BasicIntoValInj] {st
   simp only [hcr'] at hres
   obtain ⟨-, hres⟩ := hres
   have hl : (st.metaEnd k).lookup (child d b) = st.tree.entry j b := lookup_child hw.roots hp hb
-  rcases hres with ⟨st1, tgt, fd, heff, -, -, -⟩ | ⟨e, he, -, rfl, hst⟩
+  rcases hres with ⟨-, st1, tgt, fd, heff, -, -, -⟩ | ⟨e, he, -, rfl, hst⟩
   · unfold OpenEffect at heff
     rw [hl, hd] at heff
     obtain ⟨-, hc, -⟩ := heff
     cases hc
-  · rcases hst with rfl | ⟨tgt, heff⟩
+  · rcases hst with rfl | ⟨-, tgt, heff⟩
     · exact ⟨e, he, rfl, rfl⟩
     · unfold OpenEffect at heff
       rw [hl, hd] at heff

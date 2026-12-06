@@ -370,7 +370,7 @@ theorem wp_osOpenAboveS (R : Roots) (p : GoString) (hp : RootsAbove R p) (k s0 :
   unfold ofdCtx
   icases Hof with ⟨%hd, Ha⟩
   have hd' := (isFsStep_ofd (o := "Open") hstep (by decide) hd).1
-  rcases hres with ⟨fd, hfree, rfl, rfl⟩ | ⟨e, he, rfl, rfl⟩
+  rcases hres with ⟨-, fd, hfree, rfl, rfl⟩ | ⟨e, he, rfl, rfl⟩
   · have hs : FilesSame st ((st.metaEnd k).addOfd fd) := ⟨rfl, rfl, rfl, rfl, rfl⟩
     imod osWorld_filesSame (st := st) (st' := (st.metaEnd k).addOfd fd) hs Hr Hfr
       $$ [HAb HAm HAf HAt Htok Hcells Hσ] with Hw

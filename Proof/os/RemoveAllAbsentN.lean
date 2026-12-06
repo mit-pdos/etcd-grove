@@ -58,7 +58,7 @@ theorem wp_osUnlinkAbsentSN (R : Roots) (d b : GoString) (j : Ino) (N : NameSet)
     simp only [IsFsStep] at Hst
     obtain ⟨p', k', s', hv, -, -, hres⟩ := Hst
     obtain ⟨rfl, rfl⟩ := tokPath_inj hv
-    rcases hres with ⟨i, -, -, hl, -⟩ | ⟨e, he0, rfl, rfl⟩
+    rcases hres with ⟨-, i, -, -, hl, -⟩ | ⟨e, he0, rfl, rfl⟩
     · rw [pathNames_child hw hp hb hN, hi] at hl; cases hl
     · exact ⟨rfl, _, rfl, e, he0, rfl⟩
   iintro #Hinv #Hsi Hp Hn Hk HΦ
@@ -98,7 +98,7 @@ theorem wp_osRmdirAbsentSN (R : Roots) (d b : GoString) (j : Ino) (N : NameSet) 
     simp only [IsFsStep] at Hst
     obtain ⟨p', k', s', hv, -, -, hres⟩ := Hst
     obtain ⟨rfl, rfl⟩ := tokPath_inj hv
-    rcases hres with ⟨J, -, -, ⟨hl, -⟩, -⟩ | ⟨e, he0, rfl, rfl⟩
+    rcases hres with ⟨-, J, -, -, ⟨hl, -⟩, -⟩ | ⟨e, he0, rfl, rfl⟩
     · rw [pathNames_child hw hp hb hN, hi] at hl; cases hl
     · exact ⟨rfl, _, rfl, e, he0, rfl⟩
   iintro #Hinv #Hsi Hp Hn Hk HΦ

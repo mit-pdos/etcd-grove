@@ -42,7 +42,8 @@ theorem renameDir_succ {st : OsState} {d bs bt : GoString} {j J : Ino} {k s0 : N
     (hw : FsTreeWf st) (hcall : st.proc.calls !! k = some (s0, child d bs))
     (hd : st.lookup d = some (.dir j)) (hbs : NameOk bs) (hbt : NameOk bt) (hne : bs ≠ bt)
     (hsrc : st.tree.entry j bs = some (.dir J)) (htgt : st.tree.entry j bt = none)
-    (hsole : ∀ k' s', st.proc.calls !! k' = some s' → st.SameRoot (child d bs) s'.2 → k' = k) :
+    (hsole : ∀ k' s', st.proc.calls !! k' = some s' → st.SameRoot (child d bs) s'.2 → k' = k)
+    (hfit : PathFits (child d bs) ∧ PathFits (child d bt)) :
     ∃ st'', IsFsStep "Rename" (PairV (osTokV k) (PairV (#(child d bs)) (#(child d bt)))) st
       (Val (#(0 : w64))) st'' := by
   have hls : st.lookup (child d bs) = some (.dir J) := by
@@ -62,7 +63,7 @@ theorem renameDir_succ {st : OsState} {d bs bt : GoString} {j J : Ino} {k s0 : N
       (.rename j bs j bt (.dir J) (st.lookup (child d bt))) :=
     ⟨j, bs, j, bt, .dir J, parent_child hd hbs, parent_child hd hbt, hls, rfl⟩
   exact ⟨_, child d bs, child d bt, k, s0, rfl, treeName_child hd hbs, treeName_child hd hbt,
-    sameRoot_child_child hd, hcall, hex, .inl ⟨hok, _, hop, .inl ⟨rfl, rfl⟩⟩⟩
+    sameRoot_child_child hd, hcall, hex, .inl ⟨hfit.1, hfit.2, hok, _, hop, .inl ⟨rfl, rfl⟩⟩⟩
 
 end step
 
@@ -129,7 +130,7 @@ theorem wp_osRenameDirSNE (Sio : IoSet) [FsStepSat (NoIoErr Sio)] (R : Roots) (d
     obtain ⟨htw, -, hlt⟩ := wf_tree hw
     have hz : e' = Val (#(0 : w64)) := by
       obtain ⟨st'', hst''⟩ := renameDir_succ hw hcall hp hbs hbt hne (hsrcE st hat) (htgtE st hat)
-        (hsoleOf st hw hR hsole)
+        (hsoleOf st hw hR hsole) hfit
       exact noIoErr_step (Sio := Sio) Hsem
         (by simp only [IoCovers]; exact ⟨k, child d bs, child d bt, rfl, hS, hfit.1, hfit.2⟩)
         ⟨_, st'', hst'', rfl⟩
