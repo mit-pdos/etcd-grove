@@ -412,6 +412,50 @@ theorem mrunL_txn_state (x : InM) (hx : ChkOk x) (hkind : x.kind = W64 3) (σ : 
     rw [KVState.commit_kvs _ _ h0, KVState.commit_rev _ _ h0]
     exact ⟨rfl, rfl⟩
 
+/-! ## The refusals -/
+
+/-- **The handler's duplicate-key refusal is the model's `Fail 2`**, at every state; the state is left. -/
+theorem mrunL_txn_dup (x : InM) (hx : ChkOk x) (hkind : x.kind = W64 3) (st : GSt)
+    (htm : tooManyOpsL x (topTxL x) (W64 128) = false)
+    (hd : txnRefusal (txnWireOf (txnOfIn x)) ≠ none) :
+    mrunL x st = (st, failOutM (W64 2), []) := by
+  rw [txnRefusal_iff x hx htm] at hd
+  have hbo : ((branchOkL x (-1) x.thn).2 && (branchOkL x (-1) x.els).2) = false := by
+    cases h : ((branchOkL x (-1) x.thn).2 && (branchOkL x (-1) x.els).2)
+    · rfl
+    · rw [h] at hd; simp at hd
+  have htm' := htm
+  simp only [topTxL] at htm'
+  have hb' : Bool.or (!(branchOkL x (-1) x.thn).2) (!(branchOkL x (-1) x.els).2) = true := by
+    cases h1 : (branchOkL x (-1) x.thn).2 <;> cases h2 : (branchOkL x (-1) x.els).2 <;> simp_all
+  unfold mrunL
+  rw [if_neg (by rw [hkind]; decide), if_neg (by rw [hkind]; decide), if_neg (by rw [hkind]; decide)]
+  simp only [topTxL, htm', hb', Bool.false_eq_true, ite_false, ite_true]
+  rfl
+
+/-- **The apply's key-not-found refusal is the model's `Fail 1`**, at the state it is refused at;
+neither changes the state. -/
+theorem mrunL_txn_knf (x : InM) (hx : ChkOk x) (hkind : x.kind = W64 3) (σ : KVState)
+    (htm : tooManyOpsL x (topTxL x) (W64 128) = false)
+    (hbo : ((branchOkL x (-1) x.thn).2 && (branchOkL x (-1) x.els).2) = true)
+    (hr : txnRefusedAt (txnWireOf (txnOfIn x)) σ) :
+    mrunL x (gstOf σ) = (gstOf σ, failOutM (W64 1), []) ∧
+      kvOpStep (.txn (txnWireOf (txnOfIn x))) σ = σ := by
+  have hig := (txnRefusedAt_iff x hx σ).1 hr
+  refine ⟨?_, ?_⟩
+  · have htm' := htm; have hig' := hig
+    simp only [topTxL] at htm' hig'
+    rw [Bool.and_eq_true] at hbo
+    unfold mrunL
+    rw [if_neg (by rw [hkind]; decide), if_neg (by rw [hkind]; decide), if_neg (by rw [hkind]; decide)]
+    simp only [topTxL, htm', hig', hbo.1, hbo.2, Bool.not_true, Bool.or_false, Bool.false_eq_true,
+      ite_false, Bool.not_false, ite_true]
+    rfl
+  · simp only [kvOpStep]
+    rw [if_neg]
+    intro h
+    exact hr.2 h.1
+
 end pure
 
 end etcd_txnlin
