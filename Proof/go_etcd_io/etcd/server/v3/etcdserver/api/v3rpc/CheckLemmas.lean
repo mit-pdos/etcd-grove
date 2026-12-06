@@ -237,10 +237,14 @@ theorem v3rpc.opCheck_wireOk : ∀ (n : Int) (u : v3rpc.ReqOp), v3rpc.opCheck n 
     simp only [v3rpc.opCheck, v3rpc.putCheck] at h
     simp only [v3rpc.ReqOp.wireOk, txn.putWireOk]
     intro hl
-    by_contra hne
-    split at h
-    · cases h
-    · split at h
+    by_cases hne : o.leaseID = W64 0
+    · exact hne
+    · exfalso
+      split at h
+      · cases h
+      split at h
+      · cases h
+      split at h
       · cases h
       · rename_i h3; exact h3 ⟨hl, hne⟩
   | _, .delete _, _ => trivial
