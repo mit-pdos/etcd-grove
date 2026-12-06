@@ -401,7 +401,7 @@ theorem lessor_keys_of_read : lessor_keys_of_read_stmt (GF := GF) := by
   intro s E γr F id k hns
   iintro ⟨#Hsrd, #HF⟩
   ihave #Hkvi := srvKVInvsM_of_readM E.authOn s E γr $$ Hsrd
-  ihave #Hcore := srvKVInvsM_core E.authOn s E γr $$ Hkvi
+  ihave #Hcore := srvKVInvsM_core s E γr $$ Hkvi
   ihave ⟨#Hst, #Htie, %HW⟩ := srvKVInvsM_lawParts E.authOn s E γr $$ Hkvi
   have Hlm := HW.2.2
   iunfold srvApi.winTieRes at Htie

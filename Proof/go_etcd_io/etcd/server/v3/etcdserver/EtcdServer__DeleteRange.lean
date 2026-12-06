@@ -147,7 +147,7 @@ theorem EtcdServer.DeleteRange.wp_proof
   imod kvResTok_alloc (GF := GF) with ⟨%γc, Htok⟩
   -- the two modes differ from the proposal on (the permission, the result, the grant)
   iunfold deletePermitM at Hnp
-  cases hon : E.authOn
+  cases hon : ρ.kv.au
   · -- auth off
     have hRR := EtcdServer.raftRequest.spec_off hRR
     wp_apply hRR s E ρ ctx1 _ «$a1_ptr» (irrDeleteRange op)

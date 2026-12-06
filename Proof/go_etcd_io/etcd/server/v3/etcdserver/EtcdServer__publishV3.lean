@@ -186,7 +186,7 @@ theorem EtcdServer.publishV3.wp_proof
   icases Hstop' with ⟨%γch, #Hint, -⟩
   iunfold srvLeadCheckOk at Hlck
   icases Hlck with ⟨-, -, ⟨%ctx, %cd, #Hctxf, #Hctxi, #Hcbg⟩⟩
-  ihave #Hreq' := (isServerReqM_split E.authOn s E ρ).1 $$ Hreq
+  ihave #Hreq' := (isServerReqM_split ρ.kv.au s E ρ).1 $$ Hreq
   icases Hreq' with ⟨⟨%vq, #Hvq⟩, -⟩
   iunfold srvReqFieldsAtM at Hvq
   icases Hvq with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hcl, -, #Hpeers, -⟩
@@ -276,7 +276,7 @@ theorem EtcdServer.publishV3.wp_proof
   ihave #Hst := startTimeOk_of_bgFrom cctx $$ [Hctxp Hcbg']
   · iframe Hctxp Hcbg'
   ihave ⟨%tok, #Htk⟩ := auth.ctxToken_of_libCtxOk cctx $$ Hlib
-  ihave #HtokR : □ (⌜E.authOn = true⌝ → auth.ctxToken (GoInterface.ok cctx) tok) $$ []
+  ihave #HtokR : □ (⌜ρ.kv.au = true⌝ → auth.ctxToken (GoInterface.ok cctx) tok) $$ []
   · iintro !> -; iexact Htk
   (try wp_auto)
   -- `&pb.InternalRaftRequest{ClusterMemberAttrSet: req}`, every field but `Header` read-only

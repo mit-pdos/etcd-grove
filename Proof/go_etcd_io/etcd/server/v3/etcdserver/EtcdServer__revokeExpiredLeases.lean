@@ -227,7 +227,7 @@ theorem EtcdServer.revokeExpiredLeases.wp_proof
           iStructNamed Hr
           ipersist ID
           ihave ⟨%tok, #Htk⟩ := auth.ctxToken_of_libCtxOk ctx $$ Hlib
-          ihave #HtokC : □ (⌜E.authOn = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) $$ []
+          ihave #HtokC : □ (⌜ρ.kv.au = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) $$ []
           · iintro !> -; iexact Htk
           imod (authPubLbM_zero (GF := GF) E.authMode) with #Hn0
           wp_apply hLR s E ρ ctx cd tok _ id (fun _ => iprop(True)) 0 $$ [Ilt IRD] as %resp %err ⟨Ilt, IRD, Hres⟩

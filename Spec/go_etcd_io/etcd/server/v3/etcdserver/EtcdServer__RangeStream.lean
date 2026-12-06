@@ -38,7 +38,7 @@ with auth on, the empty user or one bound to the context's token `tok`), the sto
 def rangeStreamPassed (s : Loc) (E : apply.AEnv GF) (n : Nat) (tok : Option GoString) (o : OpFull) :
     IProp GF :=
   iprop(∃ (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (m : Nat), ⌜n ≤ m⌝ ∗
-    apply.rangeClassFrom E.authMode m info o ∗ infoBoundM E.authOn s E tok info ∗
+    apply.rangeClassFrom E.authMode m info o ∗ infoBoundM ρ.kv.au s E tok info ∗
     auth.authPubLbM E.authMode m)
 
 instance rangeStreamPassed_persistent (s : Loc) (E : apply.AEnv GF) (n : Nat)
@@ -72,10 +72,10 @@ abbrev EtcdServer.RangeStream.spec : Prop :=
     (ot : Option Loc) (te : Bool) (n : Nat),
   E.authMode ≠ .any →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-      isServerReqM E.authOn s E ρ ∗ isServerReadM E.authOn s E γr ∗ srvAuthLb s E ∗
+      isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗ srvAuthLb s E ∗
       auth.authPubLbM E.authMode n ∗ srvRdCall s E γr c ∗
       rangeStreamCtx rs ctx ∗ context.isContext ctx cd ∗ context.libCtxOk ctx ∗
-      □ (⌜E.authOn = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) ∗
+      □ (⌜ρ.kv.au = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) ∗
       traceutil.ctxTraceIs ctx ot ∗ traceutil.ownTraceOpt ot te ∗
       rangeRequestOwn r o ∗ ⌜txn.validSortTarget o⌝ ∗
       rangeSendOk rs Ψ Ξ ∗

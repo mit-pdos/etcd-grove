@@ -50,7 +50,7 @@ theorem EtcdServer.newHeader.wp_proof
   icases Hrd with ⟨%v, #Hf⟩
   iunfold srvReadFieldsAtM at Hf
   icases Hf with ⟨-, -, #HkvA, #Hkv, %Hkveq0, -, -, -, -, -, -, -, #Hterm, -, -, #Hinvs, -⟩
-  ihave ⟨#HkS, %Hwit⟩ := srvKVInvsM_kvStoreInv on s E γr $$ Hinvs
+  ihave ⟨#HkS, %Hwit⟩ := srvKVInvsM_kvStoreInv s E γr $$ Hinvs
   ihave %Hsh := hsh.1 v.kv E.γ $$ Hkv
   obtain ⟨kty, kvv, Hkveq, -, -, hRevC, -⟩ := Hsh
   ihave #Hmem : isPkgInit (PROP := IProp GF)

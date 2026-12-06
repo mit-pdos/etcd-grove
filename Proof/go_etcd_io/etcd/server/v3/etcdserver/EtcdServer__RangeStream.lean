@@ -268,9 +268,9 @@ theorem EtcdServer.RangeStream.wp_proof
     exact traceutil.fieldsWf_cons_string _ _ _
       (traceutil.fieldsWf_cons_string _ _ _ traceutil.fieldsWf_nil)
   ihave #Hlib2 := Hlibw2 $$ Hlib1
-  ihave #HtokC2 : □ (⌜E.authOn = true⌝ → auth.ctxToken (GoInterface.ok ctx2) tok) $$ []
-  · ihave #Htok1 := auth.ctxToken_transfer_gate E.authOn ctx ctx1 tok $$ [$Hmd1 $HtokC]
-    iapply auth.ctxToken_transfer_gate E.authOn ctx1 ctx2 tok $$ [$Hmd2 $Htok1]
+  ihave #HtokC2 : □ (⌜ρ.kv.au = true⌝ → auth.ctxToken (GoInterface.ok ctx2) tok) $$ []
+  · ihave #Htok1 := auth.ctxToken_transfer_gate ρ.kv.au ctx ctx1 tok $$ [$Hmd1 $HtokC]
+    iapply auth.ctxToken_transfer_gate ρ.kv.au ctx1 ctx2 tok $$ [$Hmd2 $Htok1]
   (try wp_auto)
   ipersist s
   ipersist r
@@ -349,7 +349,7 @@ theorem EtcdServer.RangeStream.wp_proof
   subst Hv
   wp_auto
   -- the two modes differ in the check (`chk`) only
-  cases hon : E.authOn
+  cases hon : ρ.kv.au
   · -- auth off
     have hMoff : E.authMode = .off := by
       unfold apply.AEnv.authOn at hon

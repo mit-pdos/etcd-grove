@@ -549,7 +549,7 @@ theorem EtcdServer.processInternalRaftRequestOnce.wp_proof
   intro s E ρ ctx cd tok p rq Qh F Hid0 Hdpt
   -- the proof is over the mode as a variable `on` (it cases on it at the handoff's receipt)
   have hPE := hPE s E ρ
-  generalize E.authOn = on at hPE ⊢
+  generalize ρ.kv.au = on at hPE ⊢
   wp_start as ⟨#Hsrv, Hrd, Hard, Hcred, #Hctx, #Hlib, #Htok, #Hspc, #Hirr, Hok, ⟨%h0, Hhdr⟩, #HF⟩
   wp_auto
   wp_apply wp_with_defer as %defer defer

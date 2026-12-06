@@ -176,7 +176,7 @@ theorem compactableOk_server_of (hC : EtcdServer.Compact.spec (GF := GF) (hG := 
   iunfold srvCompactR at HR
   icases HR with ⟨Hlt, Hlr, Hrd, Hmr⟩
   ihave #Hkvi := isServerReadM_kvInvs E.authOn s E ρ.rd $$ Hsrd
-  ihave ⟨#HkS, %Hwit⟩ := srvKVInvsM_kvStoreInv E.authOn s E ρ.rd $$ Hkvi
+  ihave ⟨#HkS, %Hwit⟩ := srvKVInvsM_kvStoreInv s E ρ.rd $$ Hkvi
   ihave %Hcrt := srvKVInvsM_cret E.authOn s E ρ.rd $$ Hkvi
   haveI := Hwit.1
   haveI := Hwit.2.1
@@ -290,7 +290,7 @@ theorem revGetterOk_server (Hp : mvcc.api.persistent.law (GF := GF))
   haveI := Hp.1
   iintro ⟨#Pmv, #HkvA0, #Hsrd⟩
   ihave #Hkvi := isServerReadM_kvInvs E.authOn s E γr $$ Hsrd
-  ihave ⟨#HkS, %Hwit⟩ := srvKVInvsM_kvStoreInv E.authOn s E γr $$ Hkvi
+  ihave ⟨#HkS, %Hwit⟩ := srvKVInvsM_kvStoreInv s E γr $$ Hkvi
   haveI := Hwit.1
   haveI := Hwit.2.1
   haveI := Hwit.2.2.1

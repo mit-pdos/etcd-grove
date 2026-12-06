@@ -793,7 +793,7 @@ theorem EtcdServer.Range.wp_proof
     #Hlgn, #Hwad, #Hterm, ⟨%log₀', #Hc0', %Hl0'⟩, #Hainv, #Hkvi, -⟩
   ihave #HlgnO := zapLoggerOk_orNil _ $$ Hlgn
   -- (the `lean` merge, R6) the store invariant, for `txn.Range`'s read update
-  ihave ⟨#HkS, %Hwit⟩ := srvKVInvsM_kvStoreInv E.authOn s E γr $$ Hkvi
+  ihave ⟨#HkS, %Hwit⟩ := srvKVInvsM_kvStoreInv s E γr $$ Hkvi
   haveI := Hwit.1
   haveI := Hwit.2.1
   haveI := Hwit.2.2.1
@@ -914,9 +914,9 @@ theorem EtcdServer.Range.wp_proof
     exact traceutil.fieldsWf_cons_string _ _ _
       (traceutil.fieldsWf_cons_string _ _ _ traceutil.fieldsWf_nil)
   ihave #Hlib2 := Hlibw2 $$ Hlib1
-  ihave #HtokC2 : □ (⌜E.authOn = true⌝ → auth.ctxToken (GoInterface.ok ctx2) tok) $$ []
-  · ihave #Htok1 := auth.ctxToken_transfer_gate E.authOn ctx ctx1 tok $$ [$Hmd1 $HtokC]
-    iapply auth.ctxToken_transfer_gate E.authOn ctx1 ctx2 tok $$ [$Hmd2 $Htok1]
+  ihave #HtokC2 : □ (⌜ρ.kv.au = true⌝ → auth.ctxToken (GoInterface.ok ctx2) tok) $$ []
+  · ihave #Htok1 := auth.ctxToken_transfer_gate ρ.kv.au ctx ctx1 tok $$ [$Hmd1 $HtokC]
+    iapply auth.ctxToken_transfer_gate ρ.kv.au ctx1 ctx2 tok $$ [$Hmd2 $Htok1]
   (try wp_auto)
   wp_apply time.wp_Now as %start -
   (try wp_auto)
@@ -924,7 +924,7 @@ theorem EtcdServer.Range.wp_proof
   ipersist r
   ipersist ctx
   -- the two modes differ from the auth check on
-  cases hon : E.authOn
+  cases hon : ρ.kv.au
   · -- auth off
     have hMoff : E.authMode = .off := by
       unfold apply.AEnv.authOn at hon

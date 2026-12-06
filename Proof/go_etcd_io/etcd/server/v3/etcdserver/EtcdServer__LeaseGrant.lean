@@ -131,7 +131,7 @@ theorem EtcdServer.LeaseGrant.wp_proof
   subst Hsi
   (try wp_auto)
   -- `requireAuthInfo`: `nil` with auth off; with auth on, its error is returned
-  ihave #HtokE := auth.ctxToken_transfer_gate E.authOn ctx ctx1 tok $$ [$Hmd1 $HtokC]
+  ihave #HtokE := auth.ctxToken_transfer_gate ρ.kv.au ctx ctx1 tok $$ [$Hmd1 $HtokC]
   ihave #HtokA : □ (⌜E.authMode.isOn = true⌝ → auth.ctxToken (GoInterface.ok ctx1) tok) $$ []
   · iintro !> %h; iapply HtokE; ipureintro; exact h
   wp_apply hAuth s E ctx1 _ n tok $$ [Hrd] as %aerr ⟨Hrd, #HaeC, #Hfrom, -⟩
@@ -223,7 +223,7 @@ theorem EtcdServer.LeaseGrant.wp_proof
   imod monoListLbOwn_nil (GF := GF) E.γs.slog with #HF0
   ihave #HF : srvApi.kvLogLb E.γs [] $$ []
   · iunfold srvApi.kvLogLb; iexact HF0
-  cases hon : E.authOn
+  cases hon : ρ.kv.au
   · -- auth off
     rw [hon] at hRR
     ihave #HtokR : □ (⌜false = true⌝ → auth.ctxToken (GoInterface.ok ctx1) tok) $$ []

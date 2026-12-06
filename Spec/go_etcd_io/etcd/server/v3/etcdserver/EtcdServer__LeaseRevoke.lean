@@ -67,19 +67,19 @@ abbrev EtcdServer.LeaseRevoke.spec : Prop :=
     (cd : context.ContextDesc (IProp GF))
     (tok : Option GoString) (r : Loc) (id : w64) (Q : KVState → IProp GF) (n : Nat),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ ⌜srvRevokesLeases E ρ⌝ ∗
-      isServerReqM E.authOn s E ρ ∗ srvAuthAt s E ∗ auth.authPubLbM E.authMode n ∗
+      isServerReqM ρ.kv.au s E ρ ∗ srvAuthAt s E ∗ auth.authPubLbM E.authMode n ∗
       srvLeadTimeReader s ∗ E.RD ∗ □ (|==> idCred ρ.ids 1) ∗
       context.isContext ctx cd ∗ context.libCtxOk ctx ∗
-      □ (⌜E.authOn = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) ∗ trace.spanCtxOk ctx ∗ context.startTimeOk ctx ∗
+      □ (⌜ρ.kv.au = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) ∗ trace.spanCtxOk ctx ∗ context.startTimeOk ctx ∗
       leaseRevokeReqRO r id ∗
-      leaseRevokePermitM E.authOn ρ.raft ρ.kv (hdrBoundM true s E tok) id Q }}
+      leaseRevokePermitM ρ.kv.au ρ.raft ρ.kv (hdrBoundM true s E tok) id Q }}
     (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"LeaseRevoke"))
       (Val #(GoInterface.ok ctx))) (Val #r))
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); srvLeadTimeReader s ∗ E.RD ∗
       ((⌜err = GoInterface.nil ∧ resp ≠ null⌝ ∗ leaseRevokedResp E resp ∗
           authedOutB s E.authMode tok GoInterface.nil ∗
           authedFrom s E.authMode n tok ∗
-          leaseRevokeResM E.authOn s E ρ tok id Q) ∨
+          leaseRevokeResM ρ.kv.au s E ρ tok id Q) ∨
        (⌜resp = null ∧ err ≠ GoInterface.nil⌝ ∗ applyErrIs err)) }}
 
 end spec

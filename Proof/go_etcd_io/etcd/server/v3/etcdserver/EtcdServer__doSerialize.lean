@@ -125,7 +125,7 @@ theorem EtcdServer.doSerialize.wp_proof
   wp_auto
   wp_apply hGet ctx (some t) $$ [$Hct] as %tr ⟨%Htr, %Hteq⟩
   subst tr
-  wp_apply EtcdServer.AuthInfoFromCtx.wpMLb E.authOn hAI s E v.auth v.cca ctx cd n tok $$ [Hard]
+  wp_apply EtcdServer.AuthInfoFromCtx.wpMLb ρ.kv.au hAI s E v.auth v.cca ctx cd n tok $$ [Hard]
     as %a %err ⟨Hard, Ha, #HaE, #Hab, #Hz, #Hne, #Hnn⟩
   · iframe; iframe #
   cases err with
@@ -138,12 +138,12 @@ theorem EtcdServer.doSerialize.wp_proof
     · ipureintro; intro h; cases h
     iframe HaE
     isplitr
-    · iapply (serialWhy_of_ctxErr s E.authMode E.authOn (fun h => h) n _ _ R (by intro h; cases h)) $$ Hne
+    · iapply (serialWhy_of_ctxErr s E.authMode ρ.kv.au (fun h => h) n _ _ R (by intro h; cases h)) $$ Hne
     ileft; iframe HG Htrc
   | nil =>
     wp_auto
     wp_join iprop(∃ (a' : Loc) (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (dq : DFrac),
-        ai_ptr ↦ a' ∗ a' ↦{dq} info ∗ infoBoundM E.authOn s E tok info ∗
+        ai_ptr ↦ a' ∗ a' ↦{dq} info ∗ infoBoundM ρ.kv.au s E tok info ∗
         □ (⌜E.authMode.isOn = true⌝ → infoWhy s E.authMode n tok info) ∗
         □ (⌜E.authMode.isOn = true⌝ → ⌜info.Revision' ≠ W64 0⌝ →
           principalBound (srvTLSId s) E.authMode tok (some info) ∗
@@ -165,7 +165,7 @@ theorem EtcdServer.doSerialize.wp_proof
       icases Ha with (%Han | ⟨%user, %rev, #Hai0⟩)
       · exact absurd Han Hif
       ihave #Hp := authInfoIs_ptsto a user rev $$ Hai0
-      ihave #Hib := infoBoundM_of_ctxBound E.authOn s E _ a user rev $$ [Hab Hai0]
+      ihave #Hib := infoBoundM_of_ctxBound ρ.kv.au s E _ a user rev $$ [Hab Hai0]
       · iframe Hai0; iintro %h; iapply Hab $$ %h
       iexists a, _, DFrac.discard
       iframe ai Hp Hib

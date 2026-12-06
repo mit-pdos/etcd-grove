@@ -33,7 +33,7 @@ theorem EtcdServer.MemberList.wp_proof
   intro s E ρ γr ctx cd tok r lin dq c g Q n
   wp_start as ⟨#Hq, #Hr, #Hlb, #Hctx, #Hlib, #HtokC, HRD, Hlin, Hrr, #Hc, #HsQ, #HdQ⟩
   ihave #Hau : srvAuthAt s E $$ []
-  · iapply (srvAuthAt_of_viewsM E.authOn s E ρ γr); iframe #
+  · iapply (srvAuthAt_of_viewsM ρ.kv.au s E ρ γr); iframe #
   ihave #Hr' := Hr
   iunfold isServerReadM at Hr'
   icases Hr' with ⟨%vr, Hr'⟩
