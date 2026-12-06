@@ -609,6 +609,152 @@ theorem srvCommit_holds_ns (g : Nat) (sn : SrvNames) (c : DbCfg) (q : Qp) (tok :
     · unfold clkLb; iexists L; iframe HLlb; ipureintro; exact hcurL
     ipureintro; exact ⟨rfl, by omega⟩
 
+
+/-- **The read LP** (`srvRead.law`) given the database's namespace, `c.γ.ns = dbN` (as `srvCommit_holds_ns`:
+the read update's outer mask `⊤ \ ↑c.γ.ns` must hold the server's, the log's and the clock's invariants). -/
+theorem srvRead_holds_ns (g : Nat) (sn : SrvNames) (c : DbCfg) (q : Qp) (tok : Tok) (τc : Clk)
+    (hns : c.γ.ns = dbN) :
+    srvCtx (GF := GF) g sn ∗ logCtx ∗ clkCtx ∗ srvCell sn q (.live c) ∗ lpR tok ∗ tokCall tok τc ⊢
+      readAUOf c.γ (readPost sn g c q tok) := by
+  unfold readAUOf srvCtx srvInv
+  dsimp only [bbolt.ncAUd]
+  iintro ⟨#Hsrv, #Hlog, #Hclk, Hcell, Hlp, #Hcall⟩ Hnc
+  iauintro
+  unfold atomic_acc
+  rw [hns]
+  ihave Hacc := inv_nc_acc (P := srvLive g sn) (Q := srvDead sn) srvN_sub_db $$ Hsrv
+  imod Hacc $$ Hnc with ⟨Hnc, Hl, Hclose⟩
+  unfold srvLive srvCell
+  imod later_exists_except0 $$ Hl with ⟨%evs, Hl⟩
+  imod later_exists_except0 $$ Hl with ⟨%δ, Hl⟩
+  imod later_exists_except0 $$ Hl with ⟨%cc, Hl⟩
+  icases Hl with ⟨>Hg, >Hc, Hp⟩
+  icombine Hcell Hc gives %hcc
+  obtain ⟨-, hcc⟩ := hcc
+  subst hcc
+  unfold srvPhase srvRec
+  icases Hp with ⟨Hr, >Hs⟩
+  icases Hr with ⟨>%hc, Hx, #Hino, #Hsy, Hcl⟩
+  imod later_exists_except0 $$ Hx with ⟨%jx, Hx⟩
+  icases Hx with ⟨Hrec, >%hjx⟩
+  unfold logCtx clkCtx
+  imod inv_acc logN_sub_db $$ Hlog with ⟨>Hli, Hlclose⟩
+  imod inv_acc clkN_sub_db $$ Hclk with ⟨>Hci, Hcclose⟩
+  unfold logInv
+  icases Hli with ⟨%g', %gs, %γE, %evs', %δ', Hgs, %hgs, Hev, Hdur, Hg', %hwf, Hoks, Hsp⟩
+  icombine Hg Hg' gives %hgg
+  obtain ⟨-, hgg⟩ := hgg
+  simp only [Prod.mk.injEq] at hgg
+  obtain ⟨rfl, rfl, rfl⟩ := hgg
+  iapply fupd_mask_intro Std.LawfulSet.empty_subset
+  iintro Hmc
+  isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
+  iexists (1 : Qp).half, stEnd evs, c.ν0 + (nCommits evs - c.n0)
+  iframe Hs
+  isplit
+  · -- abort: the half back
+    iintro Hs
+    imod Hmc with -
+    imod Hcclose $$ [Hci] with -
+    · inext; iexact Hci
+    imod Hlclose $$ [Hgs Hev Hdur Hg' Hoks Hsp] with -
+    · inext
+      iexists g, gs, γE, evs, δ
+      iframe Hgs Hev Hdur Hg' Hoks Hsp
+      ipureintro; exact ⟨hgs, hwf⟩
+    imod Hclose $$ [Hg Hc Hs Hrec Hcl] with -
+    · inext
+      iexists evs, δ, SrvCell.live c
+      iframe Hg Hc
+      dsimp only
+      iframe Hs Hino Hsy Hcl
+      isplitr
+      · ipureintro; exact hc
+      iexists jx
+      iframe Hrec
+      ipureintro; exact hjx
+    imodintro
+    iframe Hnc Hcell Hlp
+  · -- commit: the half back, the read appended
+    iintro Hs
+    imod Hmc with -
+    unfold clkInv
+    icases Hci with ⟨%L, %cur, HL, Hcur, %hL⟩
+    ihave #HLlb := monoListLbOwn_get eg.clk 1 L $$ HL
+    have hcurL : cur ∈ L := List.mem_of_getLast? hL.1
+    icases evOks_clk L evs $$ [HL Hoks] with ⟨HL, Hoks, %hτ⟩
+    · iframe HL Hoks
+    ihave #Hcall' := Hcall
+    iunfold tokCall at Hcall'
+    icases Hcall' with ⟨-, #Hlb0, -⟩
+    icases clkLb_mem L τc $$ [HL Hlb0] with ⟨HL, %hτc⟩
+    · iframe HL Hlb0
+    icases lpR_fresh tok evs $$ [Hlp Hsp] with ⟨Hlp, Hsp, %hfr⟩
+    · iframe Hlp Hsp
+    have hwf' := LogWf_snoc_read hwf tok cur hfr (fun e he => clk_le_last hL.1 hL.2 (hτ e he))
+    imod monoListAuthOwn_update_app [Ev.read tok cur] $$ Hev with ⟨Hev, #Hevlb⟩
+    imod monoListAuthOwn_update (durPre (evs ++ [Ev.read tok cur]) δ)
+      (durPre_prefix_mono (List.prefix_append _ _) δ) $$ Hdur with ⟨Hdur, -⟩
+    imod ghostVar_update_halves ((g, evs ++ [Ev.read tok cur], δ) : Nat × List Ev × Nat) eg.gen _ _
+      $$ Hg Hg' with ⟨Hg, Hg'⟩
+    ihave #Hgslb := monoListLbOwn_get eg.gens 1 gs $$ Hgs
+    ihave #Hgi := monoListIdxOwn_get (γ := eg.gens) g γE hgs.2 $$ Hgslb
+    imod Hcclose $$ [HL Hcur] with -
+    · inext
+      iexists L, cur
+      iframe HL Hcur
+      ipureintro; exact hL
+    imod Hlclose $$ [Hgs Hev Hdur Hg' Hoks Hsp Hlp] with -
+    · inext
+      iexists g, gs, γE, evs ++ [Ev.read tok cur], δ
+      iframe Hgs Hev Hdur Hg'
+      isplitr
+      · ipureintro; exact hgs
+      isplitr
+      · ipureintro; exact hwf'
+      isplitl [Hoks]
+      · iapply BigSepL.bigSepL_snoc.2
+        iframe Hoks
+        unfold evOk clkLb
+        dsimp only [evClk, evTok]
+        isplitr
+        · iexists L; iframe HLlb; ipureintro; exact hcurL
+        isplitr
+        · iexists τc; iframe Hcall
+          ipureintro; exact clk_le_last hL.1 hL.2 hτc
+        itrivial
+      · iapply BigSepL.bigSepL_snoc.2
+        iframe Hsp
+        unfold evSpent; iexact Hlp
+    have hn0 : c.n0 ≤ nCommits evs := Nat.le_trans hc.1 hwf.dur_le
+    imod Hclose $$ [Hg Hc Hs Hrec Hcl] with -
+    · inext
+      iexists evs ++ [Ev.read tok cur], δ, SrvCell.live c
+      iframe Hg Hc
+      dsimp only
+      rw [stEnd_snoc_read, nCommits_snoc_read]
+      iframe Hs Hino Hsy Hcl
+      isplitr
+      · ipureintro; exact hc
+      iexists jx
+      rw [stOf_snoc_read]
+      iframe Hrec
+      ipureintro; exact hjx
+    imodintro
+    iframe Hnc
+    unfold readPost srvCell
+    iframe Hcell
+    iexists evs, cur
+    isplitr
+    · unfold evLbG
+      iexists γE
+      iframe Hgi Hevlb
+    isplitr
+    · unfold clkLb; iexists L; iframe HLlb; ipureintro; exact hcurL
+    ipureintro
+    dsimp only
+    exact ⟨rfl, by omega⟩
+
 end laws
 
 end bbolt_etcdapi
