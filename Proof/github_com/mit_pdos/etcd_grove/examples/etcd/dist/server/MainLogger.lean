@@ -8,8 +8,9 @@ return at once otherwise. Member `i`'s share of the start (`memberShareD`) unpac
 `{ c.γ with reg := c.reg id }`), `bootstrap`'s contract from the interim axiom (`bootPremiseDist_of_specDist`, what
 Go computes at its URLs `BootGoD`), the request names' KV names `kvCongr` to the cluster's view's (O1 option B,
 `notes/etcd-dist-plan.md` §18.3, no publication). `serverConfig(c, lg)`'s
-configuration (`memberCfg`, auth off) to `NewServer` on a member machine (`NewServer.specG_dist` at auth off and the
-share's compaction mode; the member's network `memberNet c.net (dirD d) c.γ`, its HTTP side from the start's
+configuration (`memberCfg`, auth off) to `NewServer` on a member machine (`NewServer.specG_dist` at the deployment's
+setting off and the share's compaction mode; no-mode N3 m5a: the member built at `.on (c.au id)`, its fresh auth names
+`Hγa` from the share's `memberNamesShare`; the member's network `memberNet c.net (dirD d) c.γ`, its HTTP side from the start's
 `peerAddrFactsAt`, `netHttpOk_of_facts`; the
 member's lessor at `c.ls id`, its half and slot from the share's `memberNamesShare`; `etcdURLsFit` from the
 deployment's `addrOk`), its post made `memberBuiltL` (as `etcdstart.newServerMode`) and split (`memberBuiltL_split`)
