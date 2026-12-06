@@ -546,6 +546,15 @@ checkRound,Check}.lean`. What differs from the design above, and why:
   laws of the round's start and close (below), never written.
 - **Proved over their callees' specs** (H15): `client`, `randomOneShot`, `audit`; laws `tok_issue`,
   `tok_noCommit`, `tok_askCommit` (Ghost), `conv_register` (Proto), `hist_return_add`.
+- **`checkRound`** (H25, 2026-12-06): blocked on `audit.spec`, whose `es` is any durable prefix (nothing ties
+  it to the audit's read event), while `roundInv (ρ+1)` needs every issued token settled at `nCommits es`
+  (counter-model: `es = []`); proposed fix for the reviewer: `audit` and `oneShot` take `evDur es0` and
+  return `es0 <+: es`. `histOpen` now keeps `∀ r ∈ abs, r.call < neverN` (`RoundFacts.rec_bound`, which
+  `c < 2^63` alone did not give; `hist_return_add` derives it from the clock, `opRec_call_le`). Laws of the
+  start and close in `Round.lean`: `clk_round`, `round_alloc`, `tok_reissue` (a pending transaction issued
+  again while the checker holds the whole permission), `hist_close`; pure and family lemmas for
+  `RoundFacts` (`commit_not_after`, the window's step; `fn_of_agree`, `callOf`/`decided` from agreeing
+  persistent facts; `auth_lbs`).
 
 Laws left for the proof stage (W2a/W2c): allocation (`EtcdapiGS`, `logInv`, `clkInv`, round 0), the clock's bump
 (`now`, the round's start), a token's issue (`histOwn q ⊢ histOwn (q/2) ∗ tokFresh … (q/2)`), the decisions
