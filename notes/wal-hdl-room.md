@@ -1,6 +1,33 @@
 # The WAL's layer-1 handle room: how far `wal.Reopen.specSrv.law` is from a theorem (scope probe, 2026-12-06)
 
-## START HERE (WHR-5, 2026-12-06: plan item 1 written, sites partly moved; build RED at `Write.lean:1386`)
+## START HERE (WHR-6, 2026-12-06: `Proof/os` green; item 2 done but `KNE`; WAL sites left)
+
+- **Green (local builds, commit `0150b75f5b`):** `Fs.{World,Write,Truncate,TruncateBig,Falloc,WpPost,NoIoErrSpecs,
+  NoIoErrResize,NoErrSpecsOpen}`, `Proof/os/{CrashOps,CrashStOps,CrashStILLong,WriteChunks,File__WriteAt,
+  File__Truncate,ResizeAu,CrashStIL,CrashStILG}`. `etc/tier-check.py --check` ok. Importer leaves of `Write.lean`
+  are most of the repository: not built (the WAL sites below are known red).
+- **Item 2's design (done):** `wp_ext_postS` generalized in place: the resource `P` the no-error fact is read from
+  is opened by an accessor `notCrashed -∗ |={E,Ei}=> notCrashed ∗ P ∗ (P ={Ei,E}=∗ Q)` inside the step's
+  `wp.pre` (state interpretation in hand), the fact read, the accessor closed with `P` unchanged ("peek"), and
+  `Q` goes to the spec's proof, which then opens the same thing again as the fs spec's accessor (commit/abort).
+  `acc_self` (`WpPost.lean`) is the accessor for a held `P` (`Ei = E`, `Q = P`). Peeks: `osAUnc_acc_peek`
+  (`ResizeAu.lean`, with `osAUnc_acc`), `csAcc_peek` (`CrashStIL.lean`, `W = I ∗ Tok st`; `wp_post_condS`
+  unchanged). The `⌜P → Ψ⌝` of `wp_post_condS` now comes after the commit's fupd: `iintro %hne` moved after the
+  last `imodintro` of each commit.
+- **Left:**
+  1. `wp_osPWriteFinishKNE` (`NoIoErrSpecs.lean`) still takes the token (old form, via `acc_self`); generalize it
+     to take `W`, a persistent peek `□ (W -∗ notCrashed -∗ |={E,Ei}=> notCrashed ∗ pwTok ∗ (pwTok ={Ei,E}=∗ W))`
+     and the K accessor from `W`; then `TailWriterWNE.lean:102`.
+  2. `TailWriter.lean:263` (`wp_atomic_nc` + `wp_osPWriteFinish`): switch to `wp_osPWriteFinishK false fl.t i …`
+     (args known before opening: `i`, `fl.*`), `rw [pwPostK_false]`, the opening (`walInv_open`,
+     `walInvBody_tail`) as the accessor, post `%k %e %zs %hke %- %- Hm Hrg -`. The abort must close
+     `walInvBody_tail`'s `Hclose` with `g0, lay.wr, F` (needs `SegExact g0`: `hex0`'s proof, from `hom`/`hgl`/`hT`,
+     moved before the split; `tailLay_self hs`; there is no `walInvBody_tail_same`, model it on `TruncSup`'s
+     `walInvBody_tailW_same`), then `Hcl`. Drop the identity `Hid`.
+  3. `TailWriterW.lean:335` (same, with `walInvBody_tailW_same`) and `lib/durable/Write.lean`.
+  4. Then importer leaves of the touched files and `etc/tier-check.py --check`.
+
+### Earlier START HERE (WHR-5, 2026-12-06: plan item 1 written, sites partly moved; build RED at `Write.lean:1386`)
 
 - **Build (b0: `World`, `Write`, `Truncate`, `TruncateBig`, `Falloc`):** only one error, at
   `GooseLang/Ext/Fs/Write.lean:1386:15`: "`unfold` failed to unfold `pwTokG`" in the stall arm of
