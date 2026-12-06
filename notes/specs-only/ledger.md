@@ -23462,3 +23462,32 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   reasons in `etc/ufwrite-allow.txt`. Result today: no violation; `RangeRequest`'s and `InternalRaftRequest`'s
   `PbModelMergeFrom`/`PbModelDecodeField` are seen and accepted for owning the whole struct (`rangeReqDecSt`/`irrDecSt`:
   `l ↦ v`), as sentinels. F1 stays latent, now guarded. Step 2 (own every level's `unknownFields`) is open.
+
+## 2026-12-06 — the WAL writers' room premises (`walOpenWFR`/`HandleRoom.lean`/`walFreshRoom`, `walHdl`'s covered arm, the `walCov Sio → … ≤ maxBytes` premises) dropped; `EFBIG` at `maxBytes` the stall `NoFileMax` excludes (wal-hdl-room step 3)
+
+- **Spec.** The no-error writers of `storage/wal` and the shared handle: `encoder.encode.specTailNoErr`
+  (`Spec/.../storage/wal/encoder__encodeTailNoErr.lean`), `WAL.saveEntry.specNoErr` (`WAL__saveEntryNoErr.lean`),
+  `WAL.encodeState.specNoErr` (`WAL__encodeStateNoErr.lean`), `WAL.saveState.specNoErr` (`WAL__saveStateNoErr.lean`),
+  `WAL.sync.specNoErr`/`specCut` (`WAL__syncNoErr.lean`, `WAL__cutTail.lean`), `WAL.cut.spec` (`WAL__cut.lean`), and
+  `walHdl` (`Proof/.../storage/wal/HandleShared.lean`, the premise of `walOpenWS_alloc`), with the proofs' own bricks
+  (`TailWriterWNE.lean`'s `wp_tailPWriteFinishWNE` (`hoffM`) and `wp_tailWriteWNE` (`hmaxb`), `CalleeCov.lean`'s
+  `hroom`s, `WAL__Save.lean`/`WAL__SaveSnapshot.lean`'s room bookkeeping). `wal.Create.specSrv`'s docstring item 2 ("the
+  fresh room") goes; its statement does not change.
+- **Defect.** The premises ask that the tail's stream end at least `k` bytes before `maxBytes` (ext4's `s_maxbytes`), and
+  `walHdl`'s covered arm `walOpenWFR … walFreshRoom` that the reopened tail end below `2 ^ 43`. That bound is false in the
+  model: a crash between `SaveSnapshot`'s sync and its size check leaves a durable record past `SegmentSizeBytes`, the
+  restart's `RecordSnapshotDrop` appends to it, repeat; `Robust` quantifies over every step bound. So
+  `wal.Reopen.specSrv.law` (reopened handle to `walOpenWS`) is unprovable while `walHdl` demands it.
+- **Evidence.** `notes/wal-hdl-room.md`, (1) "What the room is" and (2); `notes/wal-units/noioerr.md`, "Decision
+  (2026-12-04)", "Why no bound holds".
+- **Proposed change.** Drop the room premises and their bookkeeping; `walHdl Sio P Mr w dir i` becomes `walOpenWFI P Mr w
+  dir i` in both arms (`HandleRoom.lean` retires). A covered `pwrite` that would start at or past `maxBytes` is now the
+  stall the environment assumption `NoFileMax` excludes (`wp_pwFinish_stall`, `GooseLang/Ext/Fs/NoErrSpecsOpen.lean`; the
+  12-05 decision, #50 7436803699, already in the top-level statements as `etcdEnvAssumption`'s `NoFileMax allIo`, the
+  proofs over `etcdFsSemStall` since step 2). The writers' specs take the instance `FsStepSat (NoFileMax Sio)` beside
+  `FsStepSat (NoIoErr Sio)` in place of the room, and `WalA` carries it (`satM`, discharged in `etcdWalArea` from
+  `etcdFsSemStall` by `fsStepSat_and_right`); a client off the stall semantics (WalTester, `¬ walCov`) has it vacuously
+  (`IoCovers` of an empty set). Posts unchanged.
+- **Decision.** etcd-grove-03 (plan step 3), on Frans's 12-05 approval of `NoFileMax` (`maxbytes-stall`). The added
+  instance premise is the form that approval takes in the specs: flagged to etcd-grove-03 by WHR-10 before the Spec texts
+  change.
