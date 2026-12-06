@@ -1,78 +1,67 @@
 // Package leasetiming is etcd_safe's lease-timing workload (etcd-grove#90; Lean: not yet a
-// Workload constructor). It checks the guarantee a lease-holding client relies on without asking
-// the server:
+// Workload constructor): a lease-based cache, the pattern of clientv3's leasing package, checked
+// for linearizability. The one property:
 //
-//	A client that was granted a lease of TTL t, and read its monotonic clock at t0 before it sent
-//	the Grant (or a KeepAlive that answered t), knows from its own clock alone that until
-//	t0 + t·(1 − margin) the lease has been neither revoked nor expired, and so its attached keys
-//	are still in the store, unless the client itself tried to revoke it.
+//	A client that holds a lease of TTL t, and read its monotonic clock at t0 before it sent the
+//	Grant (or the KeepAlive that answered t), may serve reads of the keys the lease guards from its
+//	own memory, without asking the server, until t0 + t·(1 − margin) on its own clock: every value
+//	it serves is the value of the key at that moment, linearizable with everyone's writes.
 //
-// This is what a corrected clientv3/leasing would rely on: the deadline counts from before the
-// request, not from when the reply arrives (client/v3/lease.go's deadlineLoop;
-// issues/leasing-stale-entry-after-reset.md). The k8s apiserver relies on it too: its lease manager
-// attaches later writes to a lease granted at t0 while t0 + t has not passed
-// (k8s.io/apiserver/pkg/storage/etcd3/lease_manager.go).
+// The deployment is an orchestrator, cache machines and writer machines (kvremote's topology,
+// examples/lib/remote). Each cache and writer machine has a clientv3 client of its own. The
+// orchestrator makes every operation as a call to a machine (remote.Do) and records it with
+// lintest.CounterClock, its own event counter: the history's only time base. An operation's
+// interval contains its real execution, so porcupine never compares two machines' clocks, and no
+// clock synchronization is assumed. The only clock the cache's correctness rests on is the cache
+// machine's own, through margin below.
 //
-// The workload has several client machines. Each runs Work through a clientv3 client of its own,
-// with its members rotated (Rotate), and does nops steps, each chosen uniformly from the seven
-// below:
+// The registers are the keys Prefix + "k0" .. "k2". Key k's ownership key is k + "/own".
 //
-//   - grant: t0 := now; Grant a TTL drawn uniformly from [1, maxTTL]; then Put the lease's first key
-//     with the lease. On success, the deadline is t0 + resp.TTL·(1 − margin). The server's TTL may
-//     be raised to its minimum.
-//   - attach: Put a new key with the lease (several keys on one lease, attached after the Grant:
-//     k8s's lease reuse).
-//   - txnPut: the same inside a Txn, as concurrency's Mutex and Election write their keys:
-//     If(CreateRevision(key) = 0) Then(Put key with the lease) Else(Get key). The key is new, so a
-//     Txn that succeeds took its Then branch.
-//   - keepalive: t0 := now; KeepAliveOnce. If it answers the lease with TTL > 0, the deadline
-//     becomes the later of the old deadline and t0 + TTL·(1 − margin).
-//   - check: a linearizable Get of the lease's keys (its key prefix), then TimeToLive, then
-//     t2 := now. While t2 < deadline the checks are the timing checks; once the lease has been seen
-//     gone, they are the expiry checks. Both lists are below.
-//   - revoke: Revoke. Any outcome takes the lease out of the timing checks. Success means the lease
-//     is gone.
-//   - idle: nothing. The lease may expire meanwhile.
+// A cache machine keeps, per key k: owned, val, deadline and the lease L of its latest
+// acquisition. Its operations, each drawn uniformly by the orchestrator, on a key drawn uniformly:
 //
-// The steps other than grant and idle act on a lease drawn uniformly from those the client was
-// granted, revoked and expired ones included.
+//   - Get(k): if owned and now < deadline, it answers val: the cached read, no server call.
+//     Otherwise it drops ownership and acquires: t0 := now; Grant(TTL), TTL drawn uniformly from
+//     [1, maxTTL]; Txn(If CreateRevision(k/own) = 0 Then Put(k/own, with L), Get(k) Else Get(k)).
+//     If the Then branch ran, it owns k: val is the Get's, deadline is t0 + TTL·(1 − margin), TTL
+//     the Grant's answer. Either way it answers the Get's value. A lease granted for an acquisition
+//     that does not take ownership is left to expire.
+//   - Put(k, v), by the owner: Txn(If LeaseValue(k/own) = L Then Put(k, v) Else Get(k/own)). If
+//     the guard held, val := v. Otherwise, or on an error, it drops ownership.
+//   - Renew(k), by the owner: t0 := now; KeepAliveOnce(L). On success, the deadline becomes the
+//     later of the old one and t0 + TTL·(1 − margin); on any failure, it drops ownership.
+//   - Release(k), by the owner: it drops ownership first, then Revokes L. It never serves under a
+//     lease it has started to give up.
+//   - Idle: it waits, for a time drawn uniformly from [0, maxTTL] seconds. A lease not renewed in
+//     time expires on its own.
 //
-// Always: a Get of a lease's keys returns only keys a Put or Txn attempted, each with its value,
-// attached to the lease; a Txn on a new key that succeeds took its Then branch.
+// Put, Renew and Release on a key the cache does not own do nothing. A writer machine's operations
+// are Get(k), a linearizable read; Put(k, v), clientv3's leasing guarded write,
+// Txn(If CreateRevision(k/own) = 0 Then Put(k, v)), which applies only when no cache owns k; and
+// Idle.
 //
-// The timing checks (the lease is live: t2 < deadline, and the client has not tried to revoke it):
-//   - every key whose Put or Txn succeeded is in the Get;
-//   - TimeToLive finds the lease, with TTL ≥ ⌊(deadline − t2)·(1 − ρ)/(1 + ρ)⌋ seconds (ttlFloor).
-//     The two sides are on two clocks: deadline − t2 on the client's, TTL on the primary's
-//     (int64(remaining.Seconds()), which truncates). Each clock runs within ρ of real time, so
-//     the primary's remaining time is at least (1 − ρ)/(1 + ρ) of the client's time to its
-//     deadline (since margin ≥ 2ρ/(1 + ρ), the deadline is no later in real time than the
-//     primary's expiry), and no more can be asserted. Corrected 2026-12-06: the check was
-//     TTL ≥ ⌊deadline − t2⌋, which compares the two clocks as if they agreed and is false of
-//     correct code under the drift assumption (it needs margin ≥ 4ρ/(1 + ρ)²; etcd-grove#90
-//     7462775359, notes/lease-timing.md). In the lease's last second the guarantee allows TTL 0. Found is GrantedTTL > 0; not found is TTL -1 with GrantedTTL 0 (api/v3rpc/lease.go).
-//     TTL alone does not say it: a lease past its expiry but not yet revoked answers TTL ≤ -1
-//     too, with its GrantedTTL.
+// The two assertions:
 //
-// The expiry checks (the lease was seen gone at an earlier step: TimeToLive did not find it, or a
-// Revoke succeeded):
-//   - the Get finds none of its keys, and TimeToLive still does not find the lease;
-//   - a Put, attach or txnPut with the lease fails;
-//   - a KeepAliveOnce of the lease never answers TTL > 0.
+//  1. Linearizability: the history is checked by porcupine against Model, a register per key (the
+//     ownership keys are not in it); the orchestrator panics if porcupine finds it not linearizable.
+//     Every Get is a read of k; a write that applied is a write of k; a guarded write whose guard
+//     failed does nothing; an operation that failed or got no answer is an unknown outcome (kv's
+//     rule: a write may take effect later, at most once, or never; a read constrains nothing).
+//  2. The cache's own observation: if the server tells a cache that its lease is gone (a
+//     KeepAliveOnce answering TTL ≤ 0) or that k/own no longer carries its lease (an owner's Put
+//     whose Else branch finds k/own absent or with another lease), while now < deadline (the clock
+//     read after the answer), the cache machine panics.
 //
-// The checks are one-sided. Only a lease lost early is a failure; a late deletion is not. An
-// operation that returns an error is an unknown outcome and constrains nothing: a Grant that
-// failed is never looked at, and a key whose Put failed is not required. No step is retried and
-// nothing sleeps: a lease expires only when wall-clock time passes during the steps.
+// An error is an unknown outcome and never an observation. No request is retried.
 //
-// margin covers the drift of two monotonic clocks, the client's and the leader's, each within ρ of
-// real time (rhoPpm: 10%, chronyd's range on the target configuration; examples/clockdrift). The client's deadline is
-// t·(1 − margin) on its clock, at most t·(1 − margin)/(1 − ρ) of real time after t0; the leader's
-// expiry is t on its clock after it applies the request (after t0), at least t/(1 + ρ) of real
-// time. So margin ≥ 2ρ/(1 + ρ) suffices; marginPpm is ⌈2ρ/(1 − ρ)⌉, slightly more (etcd-grove#90).
-// That drift condition is the only timing assumption (etcd-grove#90, decision (B)): no bound on
-// pauses or message delays. etcd's stale-leader windows (etcd-io/etcd#15247) are fixed in the fork
-// instead.
+// margin covers the drift of two monotonic clocks, the cache's and the leader's, each within ρ of
+// real time (rhoPpm: 10%, chronyd's range on the target configuration; examples/clockdrift). The
+// cache's deadline is t·(1 − margin) on its clock, at most t·(1 − margin)/(1 − ρ) of real time after
+// t0; the leader's expiry is t on its clock after it applies the request (after t0), at least
+// t/(1 + ρ) of real time. So margin ≥ 2ρ/(1 + ρ) suffices; marginPpm is ⌈2ρ/(1 − ρ)⌉, slightly more
+// (etcd-grove#90). That drift condition is the only timing assumption (etcd-grove#90, decision
+// (B)): no bound on pauses or message delays. etcd's stale-leader windows (etcd-io/etcd#15247,
+// #22714) are fixed in the fork instead.
 //
 // Known coverage gap: streaming KeepAlive. Its requests are sent by clientv3's own loop, so the
 // client has no send time to anchor a deadline to; the workload uses KeepAliveOnce only.
@@ -81,9 +70,9 @@ package leasetiming
 import (
 	"context"
 	"strconv"
-	"sync"
 	"time"
 
+	"github.com/anishathalye/porcupine"
 	"github.com/goose-lang/primitive"
 	"go.uber.org/zap"
 
@@ -91,13 +80,17 @@ import (
 
 	"github.com/mit-pdos/etcd-grove/examples/etcd/dist/enc"
 	"github.com/mit-pdos/etcd-grove/examples/lib/etcdstart"
+	"github.com/mit-pdos/etcd-grove/examples/lib/lintest"
+	"github.com/mit-pdos/etcd-grove/examples/lib/lintest/perclient"
 	"github.com/mit-pdos/etcd-grove/examples/lib/remote"
 )
 
-// Prefix is the workload's key prefix: client c's i-th lease's j-th key is Prefix + c + "/" + i +
-// "/" + j. No other workload writes under it (examples/etcd/dist/client's package doc: no other
-// prefix starts with "lt/").
+// Prefix is the workload's key prefix. No other workload writes under it (examples/etcd/dist/
+// client's package doc: no other prefix starts with "lt/").
 const Prefix = "lt/"
+
+// NKeys is how many registers there are: Prefix + "k0" .. "k" + (NKeys − 1).
+const NKeys = 3
 
 // MaxLeaseTTL is etcd's largest TTL (lease.MaxLeaseTTL; the client package's maxLeaseTTL): a
 // Grant of more is refused.
@@ -116,85 +109,43 @@ const rhoPpm = 100000
 // marginPpm·(10⁶ − rhoPpm) ≥ 2·rhoPpm·10⁶ holds exactly.
 const marginPpm = (2*rhoPpm*1000000 + (1000000 - rhoPpm) - 1) / (1000000 - rhoPpm)
 
-// The steps, drawn uniformly.
+// The operations' kinds.
 const (
-	stepGrant = iota
-	stepAttach
-	stepTxnPut
-	stepKeepAlive
-	stepCheck
-	stepRevoke
-	stepIdle
-	nSteps
+	KGet     = 0
+	KPut     = 1
+	KRenew   = 2
+	KRelease = 3
+	KIdle    = 4
 )
 
-// Counts is what one client's run exercised: the test reads it to see that the checks were not
-// vacuous. It checks nothing.
-type Counts struct {
-	Grants       int // leases granted, deadline set
-	Attached     int // keys attached to a lease after its Grant (attach and txnPut successes)
-	Renewals     int // KeepAliveOnce answers that moved a deadline
-	LiveChecks   int // timing checks: a check step at t2 < deadline
-	Expired      int // leases seen gone that the client never tried to revoke
-	Revoked      int // leases seen gone through a successful Revoke
-	ExpiryChecks int // expiry checks: a step on a lease seen gone
+// The events: what an operation did. The model reads only EvApplied; the rest are for the counts.
+const (
+	EvNone     = 0 // nothing the register sees: Renew, Release, Idle, or an operation on a key not owned
+	EvCached   = 1 // a cached read
+	EvAcquired = 2 // a read whose Txn took ownership
+	EvRead     = 3 // a read through the server: a writer's Get, or an acquisition's Else branch
+	EvApplied  = 4 // a write that applied
+	EvRefused  = 5 // a guarded write whose guard failed
+	EvRenewed  = 6 // a renewal that answered a TTL
+	EvReleased = 7 // a release whose Revoke succeeded
+)
+
+// Input is an operation: its kind, its key and the value a Put writes; TTL is the TTL an
+// acquisition asks (a cache's Get), Wait an Idle's time in nanoseconds.
+type Input struct {
+	Kind int
+	Key  string
+	Val  string
+	TTL  int64
+	Wait int64
 }
 
-// fields are n's counts, in Codec's order.
-func (n *Counts) fields() []*int {
-	return []*int{&n.Grants, &n.Attached, &n.Renewals, &n.LiveChecks, &n.Expired, &n.Revoked,
-		&n.ExpiryChecks}
-}
-
-// Add adds o to n.
-func (n *Counts) Add(o Counts) {
-	fs, os := n.fields(), o.fields()
-	for i := range fs {
-		*fs[i] += *os[i]
-	}
-}
-
-// String is n for the logs.
-func (n Counts) String() string {
-	return "grants " + strconv.Itoa(n.Grants) + ", attached " + strconv.Itoa(n.Attached) +
-		", renewals " + strconv.Itoa(n.Renewals) + ", live checks " + strconv.Itoa(n.LiveChecks) +
-		", expired " + strconv.Itoa(n.Expired) + ", revoked " + strconv.Itoa(n.Revoked) +
-		", expiry checks " + strconv.Itoa(n.ExpiryChecks)
-}
-
-// key is a key the client tried to attach to a lease.
-type key struct {
-	name string
-	val  string
-	ok   bool // its Put or Txn succeeded
-}
-
-// lease is a lease the client was granted.
-type lease struct {
-	id     clientv3.LeaseID
-	prefix string // its keys' prefix
-	keys   []key  // every key a Put or Txn with the lease attempted
-	// timed: in the timing checks (granted, and no Revoke tried), until deadline
-	timed    bool
-	deadline time.Time
-	// gone: seen gone at an earlier step (TimeToLive did not find it, or a Revoke succeeded)
-	gone bool
-}
-
-// newKey is l's next key and its value.
-func (l *lease) newKey() key {
-	j := strconv.Itoa(len(l.keys))
-	return key{name: l.prefix + j, val: "v" + j}
-}
-
-// attempted says whether a Put or Txn with l attempted name with value val.
-func (l *lease) attempted(name string, val string) bool {
-	for _, k := range l.keys {
-		if k.name == name && k.val == val {
-			return true
-		}
-	}
-	return false
+// Output is an operation's outcome: Unknown (an error, or no answer), else what it did and, for a
+// Get, the value read ("" for an absent key).
+type Output struct {
+	Unknown bool
+	Ev      int
+	Val     string
 }
 
 // guaranteed is the client-side deadline of a TTL of ttl seconds answered to a request sent after
@@ -208,19 +159,6 @@ func guaranteed(t0 time.Time, ttl int64) (time.Time, bool) {
 	return t0.Add(d - d/1000000*marginPpm), true
 }
 
-// ttlFloor is the least TTL, in seconds, that TimeToLive may answer for a live lease when the client's
-// clock shows left until its deadline: ⌊left·(1 − ρ)/(1 + ρ)⌋ seconds, computed rounding down (the
-// division first, so no overflow at MaxLeaseTTL). The primary measures the lease's remaining time on
-// its own clock, the client its time to the deadline on its own, each within ρ of real time; the
-// primary's remaining time is at least (1 − ρ)/(1 + ρ) of the client's (package doc).
-func ttlFloor(left time.Duration) int64 {
-	if left <= 0 {
-		return 0
-	}
-	scaled := left / (1000000 + rhoPpm) * (1000000 - rhoPpm)
-	return int64(scaled / time.Second)
-}
-
 // uniform is a number drawn uniformly from [0, n), n > 0.
 func uniform(n uint64) uint64 {
 	return primitive.RandomUint64() % n
@@ -231,226 +169,485 @@ func ctx() (context.Context, context.CancelFunc) {
 	return context.WithTimeout(context.Background(), etcdstart.RequestTimeout)
 }
 
-// Work is client c's run (see the package doc): nops steps through cli, with TTLs drawn from
-// [1, maxTTL] (maxTTL clamped to [1, MaxLeaseTTL]). It panics when a check fails, and otherwise
-// returns what it exercised.
-func Work(cli *clientv3.Client, c int, nops int, maxTTL int64) Counts {
+// own is key's ownership key.
+func own(key string) string {
+	return key + "/own"
+}
+
+// clampTTL is maxTTL clamped to [1, MaxLeaseTTL].
+func clampTTL(maxTTL int64) int64 {
 	if maxTTL < 1 {
-		maxTTL = 1
+		return 1
 	}
 	if maxTTL > MaxLeaseTTL {
-		maxTTL = MaxLeaseTTL
+		return MaxLeaseTTL
 	}
-	var n Counts
-	var ls []*lease
-	for i := 0; i < nops; i++ {
-		step := uniform(nSteps)
-		if step == stepGrant {
-			if l, ok := grant(cli, c, len(ls), maxTTL); ok {
-				ls = append(ls, l)
-				n.Grants++
-			}
-			continue
-		}
-		if step == stepIdle || len(ls) == 0 {
-			continue
-		}
-		l := ls[uniform(uint64(len(ls)))]
-		switch step {
-		case stepAttach:
-			attach(cli, l, false, &n)
-		case stepTxnPut:
-			attach(cli, l, true, &n)
-		case stepKeepAlive:
-			keepAlive(cli, l, &n)
-		case stepCheck:
-			check(cli, l, &n)
-		case stepRevoke:
-			revoke(cli, l, &n)
-		}
-	}
-	return n
+	return maxTTL
 }
 
-// grant is the grant step: client c's i-th lease, of a TTL drawn from [1, maxTTL], and its first
-// key put with it. ok is false if the Grant failed (an unknown outcome: the lease is never looked
-// at).
-func grant(cli *clientv3.Client, c int, i int, maxTTL int64) (*lease, bool) {
-	ttl := 1 + int64(uniform(uint64(maxTTL)))
+// ---------------------------------------------------------------------------------------------
+// The cache machine
+
+// entry is the cache's state of one key.
+type entry struct {
+	owned    bool
+	lease    clientv3.LeaseID
+	val      string
+	deadline time.Time
+}
+
+// cache is a cache machine's system: its client and its entries. The machine serves one call at a
+// time (remote.Serve), so nothing else touches it meanwhile.
+type cache struct {
+	cli  *clientv3.Client
+	ents map[string]*entry
+}
+
+// entryOf is key's entry, made (not owned) if new.
+func (c *cache) entryOf(key string) *entry {
+	e, ok := c.ents[key]
+	if !ok {
+		e = &entry{}
+		c.ents[key] = e
+	}
+	return e
+}
+
+// rangeVal is the value of the first key of a Txn's Get response, "" if none.
+func rangeVal(r *clientv3.TxnResponse, i int) string {
+	if i >= len(r.Responses) {
+		return ""
+	}
+	rr := r.Responses[i].GetResponseRange()
+	if rr == nil || len(rr.Kvs) == 0 {
+		return ""
+	}
+	return string(rr.Kvs[0].Value)
+}
+
+// get is the cache's Get.
+func (c *cache) get(in Input) Output {
+	e := c.entryOf(in.Key)
+	if e.owned && time.Now().Before(e.deadline) {
+		// The cached read: no server call.
+		return Output{Ev: EvCached, Val: e.val}
+	}
+	e.owned = false
 	t0 := time.Now()
 	gctx, gcancel := ctx()
-	g, err := cli.Grant(gctx, ttl)
+	g, err := c.cli.Grant(gctx, in.TTL)
 	gcancel()
 	if err != nil {
-		return nil, false
+		return Output{Unknown: true}
 	}
-	l := &lease{id: g.ID, prefix: Prefix + strconv.Itoa(c) + "/" + strconv.Itoa(i) + "/"}
-	l.deadline, l.timed = guaranteed(t0, g.TTL)
-	k := l.newKey()
+	tctx, tcancel := ctx()
+	r, err := c.cli.Txn(tctx).
+		If(clientv3.Compare(clientv3.CreateRevision(own(in.Key)), "=", 0)).
+		Then(clientv3.OpPut(own(in.Key), "", clientv3.WithLease(g.ID)), clientv3.OpGet(in.Key)).
+		Else(clientv3.OpGet(in.Key)).
+		Commit()
+	tcancel()
+	if err != nil {
+		return Output{Unknown: true}
+	}
+	if !r.Succeeded {
+		return Output{Ev: EvRead, Val: rangeVal(r, 0)}
+	}
+	v := rangeVal(r, 1)
+	d, ok := guaranteed(t0, g.TTL)
+	e.owned = ok
+	e.lease = g.ID
+	e.val = v
+	e.deadline = d
+	return Output{Ev: EvAcquired, Val: v}
+}
+
+// put is the cache's Put: the owner's guarded write.
+func (c *cache) put(in Input) Output {
+	e := c.entryOf(in.Key)
+	if !e.owned {
+		return Output{}
+	}
 	pctx, pcancel := ctx()
-	_, err = cli.Put(pctx, k.name, k.val, clientv3.WithLease(l.id))
+	r, err := c.cli.Txn(pctx).
+		If(clientv3.Compare(clientv3.LeaseValue(own(in.Key)), "=", e.lease)).
+		Then(clientv3.OpPut(in.Key, in.Val)).
+		Else(clientv3.OpGet(own(in.Key))).
+		Commit()
 	pcancel()
-	k.ok = err == nil
-	l.keys = append(l.keys, k)
-	return l, true
+	if err != nil {
+		e.owned = false
+		return Output{Unknown: true}
+	}
+	if r.Succeeded {
+		e.val = in.Val
+		return Output{Ev: EvApplied}
+	}
+	e.owned = false
+	// Assertion 2: k/own carries the lease until the deadline.
+	if ownLost(r, e.lease) && time.Now().Before(e.deadline) {
+		panic("dist leaseTiming: the ownership key lost its lease before the cache's deadline")
+	}
+	return Output{Ev: EvRefused}
 }
 
-// attach is the attach step (txn false) or the txnPut step (txn true) on l: a new key put with l,
-// by a Put or inside a Txn. On a lease seen gone it must fail.
-func attach(cli *clientv3.Client, l *lease, txn bool, n *Counts) {
-	k := l.newKey()
-	l.keys = append(l.keys, k)
-	actx, acancel := ctx()
-	var err error
-	if txn {
-		var r *clientv3.TxnResponse
-		r, err = cli.Txn(actx).
-			If(clientv3.Compare(clientv3.CreateRevision(k.name), "=", 0)).
-			Then(clientv3.OpPut(k.name, k.val, clientv3.WithLease(l.id))).
-			Else(clientv3.OpGet(k.name)).
-			Commit()
-		if err == nil && !r.Succeeded {
-			panic("dist leaseTiming: a Txn on a new key took its Else branch")
-		}
-	} else {
-		_, err = cli.Put(actx, k.name, k.val, clientv3.WithLease(l.id))
+// ownLost says whether an owner's Put's Else branch found the ownership key absent or attached to
+// a lease other than l.
+func ownLost(r *clientv3.TxnResponse, l clientv3.LeaseID) bool {
+	if len(r.Responses) == 0 {
+		return false
 	}
-	acancel()
-	if l.gone {
-		// A lease seen gone takes no new key.
-		if err == nil {
-			panic("dist leaseTiming: a Put with a lease seen gone succeeded")
-		}
-		n.ExpiryChecks++
-		return
+	rr := r.Responses[0].GetResponseRange()
+	if rr == nil {
+		return false
 	}
-	if err == nil {
-		l.keys[len(l.keys)-1].ok = true
-		n.Attached++
-	}
+	return len(rr.Kvs) == 0 || clientv3.LeaseID(rr.Kvs[0].Lease) != l
 }
 
-// keepAlive is the keepalive step on l.
-func keepAlive(cli *clientv3.Client, l *lease, n *Counts) {
+// renew is the cache's Renew.
+func (c *cache) renew(in Input) Output {
+	e := c.entryOf(in.Key)
+	if !e.owned {
+		return Output{}
+	}
 	t0 := time.Now()
 	kctx, kcancel := ctx()
-	r, err := cli.KeepAliveOnce(kctx, l.id)
+	r, err := c.cli.KeepAliveOnce(kctx, e.lease)
 	kcancel()
-	if l.gone {
-		// A lease seen gone is never renewed.
-		if err == nil && r.TTL > 0 {
-			panic("dist leaseTiming: KeepAliveOnce renewed a lease seen gone")
+	if r != nil && r.TTL <= 0 {
+		// The server says the lease is gone (KeepAliveOnce's ErrLeaseNotFound).
+		e.owned = false
+		// Assertion 2: the lease is there until the deadline.
+		if time.Now().Before(e.deadline) {
+			panic("dist leaseTiming: the lease is gone before the cache's deadline")
 		}
-		n.ExpiryChecks++
-		return
+		return Output{}
 	}
-	if err != nil || r.ID != l.id || !l.timed {
-		return
+	if err != nil {
+		e.owned = false
+		return Output{Unknown: true}
 	}
-	if d, ok := guaranteed(t0, r.TTL); ok {
-		if d.After(l.deadline) {
-			l.deadline = d
-		}
-		n.Renewals++
+	d, ok := guaranteed(t0, r.TTL)
+	if !ok {
+		e.owned = false
+		return Output{}
 	}
+	if d.After(e.deadline) {
+		e.deadline = d
+	}
+	return Output{Ev: EvRenewed}
 }
 
-// check is the check step on l: the timing checks while l is live, the expiry checks once it was
-// seen gone.
-func check(cli *clientv3.Client, l *lease, n *Counts) {
-	wasGone := l.gone
-	gctx, gcancel := ctx()
-	g, gerr := cli.Get(gctx, l.prefix, clientv3.WithPrefix())
-	gcancel()
-	tctx, tcancel := ctx()
-	t, terr := cli.TimeToLive(tctx, l.id)
-	tcancel()
-	t2 := time.Now()
-	if terr == nil && t.ID != l.id {
-		panic("dist leaseTiming: TimeToLive answered about another lease")
+// release is the cache's Release: ownership dropped first, then the lease revoked.
+func (c *cache) release(in Input) Output {
+	e := c.entryOf(in.Key)
+	if !e.owned {
+		return Output{}
 	}
-	if gerr == nil {
-		// Always: only attempted keys, with their values, attached to the lease.
-		for _, kv := range g.Kvs {
-			if !l.attempted(string(kv.Key), string(kv.Value)) || clientv3.LeaseID(kv.Lease) != l.id {
-				panic("dist leaseTiming: a Get returned a key no Put with the lease attempted")
-			}
-		}
+	e.owned = false
+	rctx, rcancel := ctx()
+	_, err := c.cli.Revoke(rctx, e.lease)
+	rcancel()
+	if err != nil {
+		return Output{Unknown: true}
 	}
+	return Output{Ev: EvReleased}
+}
 
-	if wasGone {
-		// Expiry checks: a lease seen gone stays gone, and so do its keys.
-		if gerr == nil && len(g.Kvs) != 0 {
-			panic("dist leaseTiming: a key of a lease seen gone is in the store")
+// idle waits in.Wait nanoseconds.
+func idle(in Input) Output {
+	time.Sleep(time.Duration(in.Wait))
+	return Output{}
+}
+
+// CacheOp is a cache machine's operation.
+func CacheOp(sys any, input any) any {
+	c := sys.(*cache)
+	in := input.(Input)
+	if in.Kind == KGet {
+		return c.get(in)
+	}
+	if in.Kind == KPut {
+		return c.put(in)
+	}
+	if in.Kind == KRenew {
+		return c.renew(in)
+	}
+	if in.Kind == KRelease {
+		return c.release(in)
+	}
+	if in.Kind == KIdle {
+		return idle(in)
+	}
+	return Output{}
+}
+
+// ---------------------------------------------------------------------------------------------
+// The writer machine
+
+// WriterOp is a writer machine's operation: Get, the guarded Put, or Idle.
+func WriterOp(sys any, input any) any {
+	cli := sys.(*clientv3.Client)
+	in := input.(Input)
+	if in.Kind == KGet {
+		gctx, gcancel := ctx()
+		g, err := cli.Get(gctx, in.Key)
+		gcancel()
+		if err != nil {
+			return Output{Unknown: true}
 		}
-		if terr == nil && found(t) {
-			panic("dist leaseTiming: TimeToLive found a lease seen gone")
+		v := ""
+		if len(g.Kvs) != 0 {
+			v = string(g.Kvs[0].Value)
 		}
-		k := l.keys[0]
+		return Output{Ev: EvRead, Val: v}
+	}
+	if in.Kind == KPut {
 		pctx, pcancel := ctx()
-		_, perr := cli.Put(pctx, k.name, k.val, clientv3.WithLease(l.id))
+		r, err := cli.Txn(pctx).
+			If(clientv3.Compare(clientv3.CreateRevision(own(in.Key)), "=", 0)).
+			Then(clientv3.OpPut(in.Key, in.Val)).
+			Commit()
 		pcancel()
-		if perr == nil {
-			panic("dist leaseTiming: a Put with a lease seen gone succeeded")
+		if err != nil {
+			return Output{Unknown: true}
 		}
-		n.ExpiryChecks++
-		return
+		if r.Succeeded {
+			return Output{Ev: EvApplied}
+		}
+		return Output{Ev: EvRefused}
 	}
+	if in.Kind == KIdle {
+		return idle(in)
+	}
+	return Output{}
+}
 
-	if l.timed && t2.Before(l.deadline) {
-		// Timing checks: before its client-side deadline, the lease and its keys are there.
-		if gerr == nil {
-			for _, k := range l.keys {
-				if k.ok && !present(g, k) {
-					panic("dist leaseTiming: lease's key gone before its client-side deadline")
+// ---------------------------------------------------------------------------------------------
+// The model: a register per key
+
+// reg is a key's register: its value, and the values of the writes of unknown outcome that have
+// not taken effect (each may, once, at any later time).
+type reg struct {
+	key  string
+	cur  string
+	pend []string
+}
+
+// lookup is key's register in st (value "", nothing pending, if absent).
+func lookup(st []reg, key string) reg {
+	for _, r := range st {
+		if r.key == key {
+			return r
+		}
+	}
+	return reg{key: key}
+}
+
+// setReg is st with r's key's register replaced by r (a new slice).
+func setReg(st []reg, r reg) []reg {
+	out := make([]reg, 0, len(st)+1)
+	found := false
+	for _, x := range st {
+		if x.key == r.key {
+			out = append(out, r)
+			found = true
+		} else {
+			out = append(out, x)
+		}
+	}
+	if !found {
+		out = append(out, r)
+	}
+	return out
+}
+
+// without is xs without its first v (a new slice), and whether v was in it.
+func without(xs []string, v string) ([]string, bool) {
+	out := make([]string, 0, len(xs))
+	found := false
+	for _, x := range xs {
+		if !found && x == v {
+			found = true
+		} else {
+			out = append(out, x)
+		}
+	}
+	return out, found
+}
+
+// step is the model's step. A pending write takes effect when a read sees it (the most permissive
+// choice: one not seen yet stays pending).
+func step(st []reg, in Input, out Output) (bool, []reg) {
+	r := lookup(st, in.Key)
+	if in.Kind == KGet {
+		if out.Unknown || out.Val == r.cur {
+			return true, st
+		}
+		rest, found := without(r.pend, out.Val)
+		if !found {
+			return false, st
+		}
+		return true, setReg(st, reg{key: r.key, cur: out.Val, pend: rest})
+	}
+	if in.Kind == KPut {
+		if out.Unknown {
+			pend := make([]string, 0, len(r.pend)+1)
+			pend = append(pend, r.pend...)
+			pend = append(pend, in.Val)
+			return true, setReg(st, reg{key: r.key, cur: r.cur, pend: pend})
+		}
+		if out.Ev == EvApplied {
+			return true, setReg(st, reg{key: r.key, cur: in.Val, pend: r.pend})
+		}
+	}
+	return true, st
+}
+
+// regEqual says whether two registers are equal.
+func regEqual(a reg, b reg) bool {
+	if a.key != b.key || a.cur != b.cur || len(a.pend) != len(b.pend) {
+		return false
+	}
+	for i := range a.pend {
+		if a.pend[i] != b.pend[i] {
+			return false
+		}
+	}
+	return true
+}
+
+// Model is the registers as a porcupine model: every key starts as ""; a Get reads its key; a
+// write that applied writes it; a write of unknown outcome may take effect later, at most once, or
+// never; a read of unknown outcome constrains nothing; every other operation does nothing.
+// (lintest's register models have no unknown outcomes, and txnwork's models etcd's revisions,
+// which the ownership keys' writes move: neither fits.)
+func Model() porcupine.Model {
+	return porcupine.Model{
+		Init: func() any { return []reg{} },
+		Step: func(st, input, output any) (bool, any) {
+			ok, next := step(st.([]reg), input.(Input), output.(Output))
+			return ok, next
+		},
+		Equal: func(a, b any) bool {
+			sa := a.([]reg)
+			sb := b.([]reg)
+			if len(sa) != len(sb) {
+				return false
+			}
+			for i := range sa {
+				if !regEqual(sa[i], sb[i]) {
+					return false
 				}
 			}
-		}
-		if terr == nil {
-			if !found(t) || t.TTL < ttlFloor(l.deadline.Sub(t2)) {
-				panic("dist leaseTiming: lease gone before its client-side deadline")
-			}
-		}
-		n.LiveChecks++
-	}
-	if terr == nil && !found(t) {
-		l.gone = true
-		if l.timed {
-			n.Expired++
-		}
-	}
-}
-
-// present says whether the Get g returned k.
-func present(g *clientv3.GetResponse, k key) bool {
-	for _, kv := range g.Kvs {
-		if string(kv.Key) == k.name {
 			return true
+		},
+	}
+}
+
+// ---------------------------------------------------------------------------------------------
+// The orchestrator
+
+// Codec is the machines' calls: inputs and outputs field by field; a Get is a read; the unknown
+// output is Output{Unknown: true}.
+func Codec() remote.Codec {
+	return remote.Codec{
+		EncIn: func(in any) []byte {
+			x := in.(Input)
+			e := &enc.Enc{}
+			e.Int(x.Kind)
+			e.Str(x.Key)
+			e.Str(x.Val)
+			e.I64(x.TTL)
+			e.I64(x.Wait)
+			return e.B
+		},
+		DecIn: func(b []byte) (any, bool) {
+			d := enc.NewDec(b)
+			var x Input
+			x.Kind = d.Int()
+			x.Key = d.Str()
+			x.Val = d.Str()
+			x.TTL = d.I64()
+			x.Wait = d.I64()
+			return x, d.Done()
+		},
+		EncOut: func(out any) []byte {
+			o := out.(Output)
+			e := &enc.Enc{}
+			e.Bool(o.Unknown)
+			e.Int(o.Ev)
+			e.Str(o.Val)
+			return e.B
+		},
+		DecOut: func(b []byte) (any, bool) {
+			d := enc.NewDec(b)
+			var o Output
+			o.Unknown = d.Bool()
+			o.Ev = d.Int()
+			o.Val = d.Str()
+			return o, d.Done()
+		},
+		IsRead:    func(in any) bool { return in.(Input).Kind == KGet },
+		Unknown:   func(in any) any { return Output{Unknown: true} },
+		IsUnknown: func(out any) bool { return out.(Output).Unknown },
+	}
+}
+
+// Attempt bounds one call to a machine: longer than its longest operation (an Idle of maxTTL
+// seconds, or an acquisition's two requests), so that an attempt fails only on the network's
+// faults. maxTTL is clamped to [1, MaxLeaseTTL] (no overflow: 9·10¹⁸ ns and the rest fit an int64).
+func Attempt(maxTTL int64) time.Duration {
+	return time.Duration(clampTTL(maxTTL))*time.Second + 2*etcdstart.RequestTimeout + 5*time.Second
+}
+
+// Gen is machine c's next operation, of the keys pfx + "k0" .. and TTLs from [1, maxTTL] (clamped):
+// for a cache machine (c < caches) Get, Put, Renew, Release or Idle, for a writer Get, Put or Idle,
+// drawn uniformly, on a key drawn uniformly; a Put's value is fresh (the machine and a random
+// number); an Idle's wait is drawn uniformly from [0, maxTTL] seconds.
+func Gen(pfx string, caches int, maxTTL int64) func(int) any {
+	m := clampTTL(maxTTL)
+	return func(c int) any {
+		kinds := uint64(3)
+		if c < caches {
+			kinds = 5
 		}
-	}
-	return false
-}
-
-// found says whether a TimeToLive answer found the lease: a found lease has its granted TTL, at
-// least 1 (the server's minimum TTL); not found is TTL -1, GrantedTTL 0.
-func found(t *clientv3.LeaseTimeToLiveResponse) bool {
-	return t.GrantedTTL > 0
-}
-
-// revoke is the revoke step on l: whatever its outcome, l leaves the timing checks; on success it
-// is gone.
-func revoke(cli *clientv3.Client, l *lease, n *Counts) {
-	rctx, rcancel := ctx()
-	_, err := cli.Revoke(rctx, l.id)
-	rcancel()
-	l.timed = false
-	if err == nil && !l.gone {
-		l.gone = true
-		n.Revoked++
+		kind := int(uniform(kinds))
+		if c >= caches && kind == 2 {
+			kind = KIdle
+		}
+		key := pfx + "k" + strconv.Itoa(int(uniform(NKeys)))
+		val := "v" + strconv.Itoa(c) + "-" + strconv.Itoa(int(primitive.RandomUint64()>>1))
+		ttl := 1 + int64(uniform(uint64(m)))
+		wait := int64(uniform(uint64(m)*1000000000 + 1))
+		return Input{Kind: kind, Key: key, Val: val, TTL: ttl, Wait: wait}
 	}
 }
 
-// Rotate is xs rotated left by i (client.Rotate's, copied: client machine c prefers member c).
+// RunPrefix is the orchestrator on the keys under pfx: every machine nodes[c] (the caches first,
+// then the writers) makes ops operations, all machines at once, each a call (remote.Do), recorded
+// with the orchestrator's counter clock (perclient.History). It panics if porcupine finds the
+// history not linearizable (assertion 1), and otherwise returns it.
+func RunPrefix(pfx string, nodes []string, caches int, ops int, maxTTL int64) []porcupine.Operation {
+	codec := Codec()
+	d := Attempt(maxTTL)
+	apply := func(c int, in any) any {
+		return remote.Do(nodes[c], in, codec, d)
+	}
+	h := perclient.History(apply, Gen(pfx, caches, maxTTL), lintest.CounterClock(), len(nodes), ops)
+	r, _ := porcupine.CheckOperationsVerbose(Model(), h, 0)
+	if r == porcupine.Illegal {
+		panic("dist leaseTiming: porcupine found the history not linearizable")
+	}
+	return h
+}
+
+// Run is the orchestrator (RunPrefix on Prefix's keys).
+func Run(nodes []string, caches int, ops int, maxTTL int64) []porcupine.Operation {
+	return RunPrefix(Prefix, nodes, caches, ops, maxTTL)
+}
+
+// Rotate is xs rotated left by i (client.Rotate's, copied: machine c prefers member c).
 func Rotate[T any](xs []T, i int) []T {
 	k := len(xs)
 	out := make([]T, k)
@@ -461,69 +658,10 @@ func Rotate[T any](xs []T, i int) []T {
 	return out
 }
 
-// Params is the orchestrator's call to a client machine: how many steps, and the largest TTL.
-type Params struct {
-	Ops    int
-	MaxTTL int64
-}
-
-// Codec is a client machine's call: Params in, Counts out.
-func Codec() remote.Codec {
-	return remote.Codec{
-		EncIn: func(in any) []byte {
-			p := in.(Params)
-			e := &enc.Enc{}
-			e.Int(p.Ops)
-			e.I64(p.MaxTTL)
-			return e.B
-		},
-		DecIn: func(b []byte) (any, bool) {
-			d := enc.NewDec(b)
-			p := Params{Ops: d.Int(), MaxTTL: d.I64()}
-			return p, d.Done()
-		},
-		EncOut: func(out any) []byte {
-			n := out.(Counts)
-			e := &enc.Enc{}
-			for _, x := range n.fields() {
-				e.Int(*x)
-			}
-			return e.B
-		},
-		DecOut: func(b []byte) (any, bool) {
-			d := enc.NewDec(b)
-			var n Counts
-			for _, x := range n.fields() {
-				*x = d.Int()
-			}
-			return n, d.Done()
-		},
-	}
-}
-
-// node is a client machine's system: its index and its client.
-type node struct {
-	c   int
-	cli *clientv3.Client
-}
-
-// Op is a client machine's call: Work with the call's parameters (a failed check panics there).
-func Op(sys any, in any) any {
-	s := sys.(node)
-	p := in.(Params)
-	return Work(s.cli, s.c, p.Ops, p.MaxTTL)
-}
-
-// Attempt is how long the orchestrator waits for a client machine's whole run: each step makes at
-// most three requests, each within the request timeout.
-func Attempt(nops int) time.Duration {
-	return time.Duration(3*nops)*etcdstart.RequestTimeout + 30*time.Second
-}
-
-// Node is client machine c, listening at addr, of the members' client endpoints eps: it serves the
-// orchestrator's calls with a client of its own (eps rotated by c). It never returns, except at
-// once when its client fails to be made (no retry: the orchestrator's call then goes unanswered).
-func Node(c int, addr string, eps []string, nops int) {
+// Node is machine c, listening at addr, of the members' client endpoints eps: a cache machine if
+// c < caches, else a writer, with a client of its own (eps rotated by c). It never returns, except
+// at once when its client fails to be made (no retry: the orchestrator's calls then go unanswered).
+func Node(c int, caches int, addr string, eps []string, maxTTL int64) {
 	if len(eps) == 0 {
 		return
 	}
@@ -531,32 +669,105 @@ func Node(c int, addr string, eps []string, nops int) {
 	if err != nil {
 		return
 	}
-	newClient := func(int) any { return node{c: c, cli: cli} }
-	remote.ServeClient(c, addr, newClient, Op, Codec(), Attempt(nops))
+	if c < caches {
+		newCache := func(int) any { return &cache{cli: cli, ents: make(map[string]*entry)} }
+		remote.ServeClient(c, addr, newCache, CacheOp, Codec(), Attempt(maxTTL))
+		return
+	}
+	newWriter := func(int) any { return cli }
+	remote.ServeClient(c, addr, newWriter, WriterOp, Codec(), Attempt(maxTTL))
 }
 
-// Run is the orchestrator: every client machine nodes[c] runs Work with p, all at once. It returns
-// the sum of the answers' counts and how many machines answered. A machine that does not answer
-// changes nothing: its checks are its own.
-func Run(nodes []string, p Params) (Counts, int) {
-	outs := make([]any, len(nodes))
-	oks := make([]bool, len(nodes))
-	var wg sync.WaitGroup
-	for c := range nodes {
-		wg.Add(1)
-		go func() {
-			outs[c], oks[c] = remote.Report(nodes[c], p, Codec(), Attempt(p.Ops))
-			wg.Done()
-		}()
-	}
-	wg.Wait()
-	var sum Counts
-	answered := 0
-	for c := range nodes {
-		if oks[c] {
-			sum.Add(outs[c].(Counts))
-			answered++
+// ---------------------------------------------------------------------------------------------
+// The counts
+
+// Counts is what a history exercised, for the non-vacuity test and the logs. It checks nothing.
+// AfterExpiry and AfterRelease classify a writer's applied write by the last cache event on its
+// key before it (in the orchestrator's call order): an acquisition or a renewal (the owner never
+// released: its lease expired) or a release.
+type Counts struct {
+	Ops          int
+	Unknown      int // operations of unknown outcome
+	Cached       int // cached reads served
+	Acquired     int // acquisitions
+	Refused      int // writers' guarded writes refused because a cache owned the key
+	OwnerWrites  int // caches' writes that applied
+	Renewals     int // renewals that answered a TTL
+	Releases     int // releases whose Revoke succeeded
+	AfterExpiry  int // writers' writes applied after an owner's lease expired
+	AfterRelease int // writers' writes applied after an owner's release
+}
+
+// String is n for the logs.
+func (n Counts) String() string {
+	return "ops " + strconv.Itoa(n.Ops) + ", unknown " + strconv.Itoa(n.Unknown) +
+		", cached reads " + strconv.Itoa(n.Cached) + ", acquired " + strconv.Itoa(n.Acquired) +
+		", refused " + strconv.Itoa(n.Refused) + ", owner writes " + strconv.Itoa(n.OwnerWrites) +
+		", renewals " + strconv.Itoa(n.Renewals) + ", releases " + strconv.Itoa(n.Releases) +
+		", writes after expiry " + strconv.Itoa(n.AfterExpiry) +
+		", writes after release " + strconv.Itoa(n.AfterRelease)
+}
+
+// The last cache event on a key, for Tally.
+const (
+	lastNone     = 0
+	lastHeld     = 1
+	lastReleased = 2
+)
+
+// Tally is what the history h of RunPrefix exercised (the first caches machines the caches).
+func Tally(h []porcupine.Operation, caches int) Counts {
+	var n Counts
+	// at[t] is 1 + the index of the operation called at counter t (0: none)
+	at := make([]int, 2*len(h)+2)
+	for i, op := range h {
+		if op.Call >= 0 && op.Call < int64(len(at)) {
+			at[op.Call] = i + 1
 		}
 	}
-	return sum, answered
+	last := make(map[string]int)
+	for _, j := range at {
+		if j == 0 {
+			continue
+		}
+		op := h[j-1]
+		in := op.Input.(Input)
+		out := op.Output.(Output)
+		n.Ops++
+		if out.Unknown {
+			n.Unknown++
+			continue
+		}
+		cacheOp := op.ClientId < caches
+		switch out.Ev {
+		case EvCached:
+			n.Cached++
+		case EvAcquired:
+			n.Acquired++
+			last[in.Key] = lastHeld
+		case EvRenewed:
+			n.Renewals++
+			last[in.Key] = lastHeld
+		case EvReleased:
+			n.Releases++
+			last[in.Key] = lastReleased
+		case EvRefused:
+			if !cacheOp {
+				n.Refused++
+			}
+		case EvApplied:
+			if cacheOp {
+				n.OwnerWrites++
+			} else {
+				if last[in.Key] == lastHeld {
+					n.AfterExpiry++
+				}
+				if last[in.Key] == lastReleased {
+					n.AfterRelease++
+				}
+				last[in.Key] = lastNone
+			}
+		}
+	}
+	return n
 }

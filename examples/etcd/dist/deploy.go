@@ -44,18 +44,18 @@ type Sizes struct {
 	KVClients, KVOps   int
 	Writers, WriterOps int
 	DurablePuts        int
-	// leaseTiming's client machines, steps per client, and largest TTL (short TTLs, so that leases
-	// expire within the run)
-	LeaseClients, LeaseOps int
-	LeaseMaxTTL            int64
+	// leaseTiming's cache and writer machines, operations per machine, and largest TTL (short TTLs,
+	// so that leases expire within the run, and short idle waits)
+	LeaseCaches, LeaseWriters, LeaseOps int
+	LeaseMaxTTL                         int64
 }
 
 // ShortSizes and FullSizes are the short mode's and the full test's.
 var (
 	ShortSizes = Sizes{KVClients: 3, KVOps: 25, Writers: 3, WriterOps: 15, DurablePuts: 40,
-		LeaseClients: 3, LeaseOps: 200, LeaseMaxTTL: 3}
+		LeaseCaches: 2, LeaseWriters: 2, LeaseOps: 30, LeaseMaxTTL: 3}
 	FullSizes = Sizes{KVClients: 4, KVOps: 200, Writers: 4, WriterOps: 200, DurablePuts: 256,
-		LeaseClients: 3, LeaseOps: 3000, LeaseMaxTTL: 3}
+		LeaseCaches: 3, LeaseWriters: 3, LeaseOps: 300, LeaseMaxTTL: 3}
 )
 
 // pick is a random element of xs.
@@ -101,8 +101,8 @@ func RandomWorkloads(sz Sizes) []Workload {
 			case 1:
 				ws = append(ws, Workload{Kind: deployment.LeaseExpiry})
 			case 2:
-				ws = append(ws, Workload{Kind: deployment.LeaseTiming, Clients: sz.LeaseClients,
-					Ops: sz.LeaseOps, MaxTTL: sz.LeaseMaxTTL})
+				ws = append(ws, Workload{Kind: deployment.LeaseTiming, Clients: sz.LeaseCaches,
+					Writers: sz.LeaseWriters, Ops: sz.LeaseOps, MaxTTL: sz.LeaseMaxTTL})
 			}
 		}
 		return ws

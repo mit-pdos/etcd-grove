@@ -237,7 +237,7 @@ func NodeMain(w deployment.Workload, c int, addr string, eps []string) {
 		newClient := func(int) any { return eps }
 		remote.ServeClient(c, addr, newClient, principalOp, principalCodec(), principalAttempt)
 	case deployment.LeaseTiming:
-		leasetiming.Node(c, addr, eps, w.Ops)
+		leasetiming.Node(c, w.Clients, addr, eps, w.MaxTTL)
 	}
 }
 

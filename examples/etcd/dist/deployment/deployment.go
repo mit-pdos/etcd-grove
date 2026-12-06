@@ -30,7 +30,7 @@ const (
 	LeaseCatchup             // leasecatchup's grant, fillers and listing (no cut: the network's)
 	LeaseExpiry              // leaseexpiryN's shortest leases, polled until gone, listed once more
 	Durable                  // restartN's check over gRPC: acknowledged Puts present, at version 1
-	LeaseTiming              // leasetiming's client-side TTL guarantee, on client machines
+	LeaseTiming              // leasetiming's lease-based cache: cache and writer machines, porcupine
 )
 
 // kindNames are the kinds' names, in the kinds' order (a function, not a package variable: the
@@ -52,9 +52,10 @@ func (k Kind) String() string {
 // ignores Clients and Ops).
 type Workload struct {
 	Kind    Kind
-	Clients int   // KV, LeaseTiming: concurrent clients; Watch, Cache: writers; Durable: Puts (at most MaxDurable)
-	Ops     int   // KV: operations per client; Watch, Cache: Puts per writer; LeaseTiming: steps per client
-	MaxTTL  int64 // LeaseTiming: the largest TTL a grant draws (the workload clamps it to [1, etcd's MaxLeaseTTL])
+	Clients int   // KV: concurrent clients; Watch, Cache: writers; Durable: Puts (at most MaxDurable); LeaseTiming: cache machines
+	Ops     int   // KV: operations per client; Watch, Cache: Puts per writer; LeaseTiming: operations per machine
+	MaxTTL  int64 // LeaseTiming: the largest TTL a grant draws, and the longest idle wait in seconds (the workload clamps it to [1, etcd's MaxLeaseTTL])
+	Writers int   // LeaseTiming: writer machines (after the Clients cache machines)
 }
 
 // MaxDurable bounds the durable workload's Puts (restartN's keys: one byte after the prefix).
@@ -68,8 +69,10 @@ const AuthPrincipals = 4
 // its orchestrator machine alone).
 func NodeCount(w Workload) int {
 	switch w.Kind {
-	case KV, Watch, Cache, LeaseTiming:
+	case KV, Watch, Cache:
 		return w.Clients
+	case LeaseTiming:
+		return w.Clients + w.Writers
 	case Auth:
 		return AuthPrincipals
 	}
@@ -227,8 +230,12 @@ func compatible(ws []Workload) bool {
 func boundsOk(w Workload) bool {
 	c, o := w.Clients, w.Ops
 	switch w.Kind {
-	case KV, LeaseTiming:
+	case KV:
 		return 0 <= c && c < 1<<31 && 0 <= o && (c == 0 || o <= (1<<60-1)/c)
+	case LeaseTiming:
+		n := c + w.Writers
+		return 0 <= c && c < 1<<30 && 0 <= w.Writers && w.Writers < 1<<30 && 0 <= o &&
+			(n == 0 || o <= (1<<60-1)/n)
 	case Watch, Cache:
 		return 0 <= c && c < 1<<31 && 0 <= o && (c == 0 || o <= (1<<62-1)/c)
 	case Durable:

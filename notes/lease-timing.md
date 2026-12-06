@@ -1,9 +1,11 @@
 # The lease-timing workload (etcd-grove#90)
 
-A client-side TTL guarantee checked by a panicking workload in etcd_safe: a client granted a lease of TTL
-`t`, its monotonic clock read at `t0` before sending, knows from its own clock that the lease and its keys
-are there until `t0 + t·(1 − margin)`. The workload is `examples/etcd/dist/leasetiming` (its package doc is
-the spec); its non-vacuity test is `go test ./etcd/dist/leasetiming` (examples module).
+A client-side TTL guarantee checked by a panicking workload in etcd_safe: a lease-based cache (clientv3
+`leasing`'s pattern) whose holder of a lease of TTL `t`, its monotonic clock read at `t0` before sending,
+serves reads from its own memory until `t0 + t·(1 − margin)`, checked for linearizability with everyone's
+writes (since 2026-12-06; ledger below). The workload is `examples/etcd/dist/leasetiming` (its package doc
+is the spec); its non-vacuity test is `go test ./etcd/dist/leasetiming` (examples module), its fault test
+`LT_FAULT=1 go test -run TestFaultStaleLeader ./etcd/dist/leasetiming`.
 
 Decisions (Upamanyu, relayed by coordinator-E on #90, 2026-12-06): (1) = (B), the only timing assumption
 is a delta-only clock-drift condition, and etcd's stale-leader windows are fixed in the fork after a
@@ -33,6 +35,47 @@ fork's fixes of the three windows.
 ## Ledger: changes to the workload's checks
 
 Newest first, as `notes/specs-only/ledger.md`: what changed from #90's issue body, and why.
+
+### 2026-12-06: the scw becomes a lease-based cache (#90 7462849618, 7462876900, 7463079220)
+
+- **Before.** The per-lease probe: grant/attach/txnPut/keepalive/check/revoke/idle steps on a client's own
+  leases, with the timing checks (keys present and `TimeToLive`'s TTL ≥ `ttlFloor` before the deadline) and
+  the expiry checks (a lease seen gone stays gone).
+- **Why.** Upamanyu's target (7462849618): validate what a linearizable lease-based cache relies on
+  (`client/v3/leasing`), not the server's lease API value by value. The TTL-value and per-key checks asserted
+  more than such a cache needs, and needed two-clock corrections (`ttlFloor`, the entry below).
+- **After** (design 7462876900, approved 7463079220, both assertions). kvremote's topology: an orchestrator
+  (`remote.Run`'s pieces; `lintest.CounterClock` is the history's only time base), cache machines and writer
+  machines. A cache owns key `k` through `k/own` attached to its lease (acquired by
+  `Txn(If CreateRevision(k/own) = 0 Then Put(k/own, lease), Get(k) Else Get(k))`), serves cached reads while
+  `now < t0 + TTL·(1 − m)`, writes with `If LeaseValue(k/own) = L`, renews by `KeepAliveOnce`, releases by
+  dropping ownership then `Revoke`. Writers write with `leasing`'s guard `If CreateRevision(k/own) = 0`.
+  Assertion 1: porcupine over a register per key (`Model`; new: lintest's register models have no unknown
+  outcomes and txnwork's models revisions, which the ownership keys move). Assertion 2: the cache told its
+  lease (`KeepAliveOnce` TTL ≤ 0) or `k/own` (the owner's guard failed and its Else `Get(k/own)` finds it
+  absent or with another lease) is gone while `now < deadline` panics. Gone: the probe, the TTL-value and
+  per-key checks, the expiry checks, `ttlFloor` (supersedes the two-clock entry below and the TTL-check
+  entries further down). Kept: `rhoPpm`, `marginPpm`, uniform choices, TTL uniform in `[1, maxTTL]`.
+- **Departures from the design text.** An `Idle` operation (a wait uniform in `[0, maxTTL]` s) on every
+  machine: with millisecond operations a uniform generator renews every key long before any TTL, so no lease
+  would expire on its own; the wait is a choice of the program, uniform, not a weighting. A lease granted
+  for an acquisition that takes the Else branch is left to expire. The deployment's `Workload` gains
+  `Writers` (the Go side only, like `MaxTTL`: Lean's `Workload` has no `leaseTiming` yet).
+- **Non-vacuity** (3 members, 2 caches, 2 writers, 100 operations each, maxTTL 2; three rounds, ~35 s each,
+  porcupine Ok in each): cached reads 9/14/10, writers' writes refused 13/12/23, applied after expiry 8/5/5,
+  after release 7/3/6, renewals 9/6/11 (of 400 operations).
+- **Fault test, unfixed pin** (`a86c6b48653c`): `TestFaultStaleLeader` (members as processes; leadership moved
+  to member 0, which is SIGSTOPped 3 s per cycle, TTL 2 s; machines talk to members 1 and 2 only) **found
+  nothing**: 14 cycles (16 caches, 4 writers, 400 operations each), 5 cycles (40 caches, 120 operations), and
+  a 53-cycle run (40 caches, 300 operations) killed by SIGKILL before porcupine finished (cause not
+  identified; no OOM line visible). Why the workload rarely meets the window: at most `NKeys` = 3 leases are
+  owned at once; an owned lease is a victim only if its owner's renewal is sent in the ~1.5 s before the
+  resume, after the followers learned the new leader, with no Get of the key past the deadline before it;
+  and the stale leader's first `maxPendingRevokes` (16) revocations are lost, only later ones forwarded
+  (`issues/etcd-lease-revoke-stale-leader.md`). Not confirmed either way: whether the stale revocation fired
+  in these runs (the members log nothing). Open: member logs (or a revoke counter) to confirm the
+  revocations, then decide with coordinator-E between longer runs and deployment sizes that make the
+  window likely (S4's own reproduction renews 40 leases every second).
 
 ### 2026-12-06: the live check's TTL bound accounts for the drift between two clocks
 
