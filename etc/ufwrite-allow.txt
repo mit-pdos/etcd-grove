@@ -1,0 +1,41 @@
+# The specs of writers of a protobuf message's `unknownFields` whose precondition the check cannot see
+# owns the whole struct (etc/ufwrite-check.py; #84, F1 of notes/axiom-review/marshalirr-walk.md). Each
+# was reviewed: its precondition owns the whole struct of what the call writes, or nothing writable
+# (the call writes only memory it allocates). `proto.MarshalIRR`'s argument (MarshalIRR.lean, "What the
+# precondition owns") needs exactly this: no spec writes `unknownFields` without the whole struct.
+# KIND FILE DECL COUNT
+#
+# The generic protobuf specs, over a type's instance predicates (I : PbTypeC GF, O : PbOwned I), which
+# the check cannot unfold. `I.data.blank` and `O.anyC` are a whole struct at every instance: the check's
+# `inst` matches (every `blank l := …`/`anyC := …` of the tree is a whole-struct points-to, `l ↦ v`).
+# `I.data.roC` is read-only: the structure requires it persistent (`PbModelC.roC_persistent`), so it
+# holds no exclusive cell; `PbModelClone`/`proto.Clone` write only the message they allocate.
+# PbCodecOk: PbModelClone on `I.data.roC`, PbModelUnmarshal on `I.data.blank`
+spec Proof/google_golang_org/protobuf/proto/PbCodecOk.lean PbCodecOk 2
+spec RaftNoAx/Proof/google_golang_org/protobuf/proto/PbCodecOk.lean PbCodecOk 2
+spec RaftTla/Proof/google_golang_org/protobuf/proto/PbCodecOk.lean PbCodecOk 2
+# PbOwnedOk: PbModelUnmarshal on `O.anyC` (an owned `*T` in any state)
+spec Proof/google_golang_org/protobuf/proto/PbOwned.lean PbOwnedOk 1
+# proto.Clone of `I.data.roC`
+spec Spec/google_golang_org/protobuf/proto/ClonePb.lean proto.ClonePb.spec 1
+spec RaftNoAx/Spec/google_golang_org/protobuf/proto/ClonePb.lean proto.ClonePb.spec 1
+spec RaftTla/Spec/google_golang_org/protobuf/proto/ClonePb.lean proto.ClonePb.spec 1
+# proto.Unmarshal into `I.data.blank` / `O.anyC`
+spec Spec/google_golang_org/protobuf/proto/UnmarshalPb.lean proto.UnmarshalPb.spec 1
+spec Spec/google_golang_org/protobuf/proto/UnmarshalPbReuse.lean proto.UnmarshalPbReuse.spec 1
+# the WAL's proto.Clone of a hard state over its interface `P.hsIn`, persistent by its own law (`hsIn`
+# frozen; its only instance `walHsIn`, `RaftModel/Pb.lean`, a `hsRoC`, has `walHsIn_persistent`)
+spec Spec/go_etcd_io/etcd/server/v3/storage/wal/ReadAllCallees.lean WalPbIn.CloneHsLaw 1
+# its CloneStLaw, over the owned hard state `HsO` (a predicate variable; its instance `walRaftHsO` is
+# `hsOwnC`, every field of the HardState at full permission, RaftModel/Pb.lean): the whole struct, and
+# `proto.Clone` only reads it
+spec Spec/go_etcd_io/etcd/server/v3/storage/wal/ReadAllCallees.lean WalPbIn.CloneStLaw 1
+#
+# The spec plan (no proofs; its `msgAt`/`mergeDst` opaque): `Clone` reads `msgAt t p dq c` and writes the
+# message it allocates; `Unmarshal` takes `msgAt t p (DFrac.own 1) c0`, every field of the message
+# (Api.lean, "msgAt"); `Merge` takes `mergeDst t p c`, which entails `msgAt t p (DFrac.own 1) c`
+# (`mergeDst_msgAt.spec`): the whole destination. A spec plan statement adopted into `Spec/` gets the
+# check's verdict there.
+spec SpecPlan/Spec/google_golang_org/protobuf/proto/Clone.lean Clone.spec 1
+spec SpecPlan/Spec/google_golang_org/protobuf/proto/Merge.lean Merge.spec 1
+spec SpecPlan/Spec/google_golang_org/protobuf/proto/Unmarshal.lean Unmarshal.spec 1
