@@ -333,7 +333,7 @@ theorem memberUp_tok (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc)
       threadTok ∗ (threadTok -∗ memberUp s ρ E₀ lg γn id m) := by
   iintro Hup
   iunfold memberUp at Hup
-  icases Hup with ⟨%E, %cfg, %γw, %HEc, H1, H2, H3, H4, Hgo, H6, H7, H8, H9, H10, H11, H12, H13⟩
+  icases Hup with ⟨%E, %cfg, %γw, %HEc, H1, H2, H3, H4, H5, Hgo, H6, H7, H8, H9, H10, H11, H12, H13⟩
   iunfold srvGoRes at Hgo
   icases Hgo with ⟨Hwg, Htok⟩
   iframe Htok

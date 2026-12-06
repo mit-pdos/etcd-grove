@@ -63,7 +63,7 @@ theorem wp_Start_built (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG))
     iapply (srvStop.slot_intro (γk := γk)
       (Er := srvErM ρ E₀ (W64 0) (W64 0) (bootKVOf true) id (srvTrKey γn γk) (srvTrStopK γk))
       (h := by rfl)) $$ Hkeep
-  have h' := wp_Start false s γA ci TM (.on γa) E ρ ρ.rd
+  have h' := wp_Start false s γA ci TM γa E ρ ρ.rd
     (srvErM ρ E₀ (W64 0) (W64 0) (bootKVOf true) id (srvTrKey γn γk) (srvTrStopK γk)) γrn b
     (W64 0) (W64 0) (W64 0) (bootKVOf true) N
   simp only [srvStopReqK, rnWalTokLM, cond_false] at h'
@@ -128,7 +128,7 @@ theorem wp_Start_builtL (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG))
     iapply (srvStop.slot_intro (γk := γk)
       (Er := srvErM ρ E₀ (W64 0) (W64 0) (bootKVOf true) id (srvTrKey γn γk) (srvTrStopK γk))
       (h := by rfl)) $$ Hkeep
-  have h' := wp_Start false s γA ci TM (.on γa) E ρ ρ.rd
+  have h' := wp_Start false s γA ci TM γa E ρ ρ.rd
     (srvErM ρ E₀ (W64 0) (W64 0) (bootKVOf true) id (srvTrKey γn γk) (srvTrStopK γk)) γrn b
     (W64 0) (W64 0) (W64 0) (bootKVOf true) N
   simp only [srvStopReqK, rnWalTokLM, cond_false] at h'
@@ -253,7 +253,7 @@ theorem wp_Start_builtOnL (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG
       (Er := srvErM ρ E₀ (W64 0) (W64 0) (bootKVOf (AuthC.on γa).isOn) id (srvTrKey γn γk)
         (srvTrStopK γk))
       (h := by rfl)) $$ Hkeep
-  have h' := wp_Start false s γA ci TM (.on γa) E ρ ρ.rd
+  have h' := wp_Start false s γA ci TM γa E ρ ρ.rd
     (srvErM ρ E₀ (W64 0) (W64 0) (bootKVOf (AuthC.on γa).isOn) id (srvTrKey γn γk)
       (srvTrStopK γk)) γrn b (W64 0) (W64 0) (W64 0) (bootKVOf (AuthC.on γa).isOn) N
   simp only [srvStopReqK, rnWalTokLM, cond_false, hau] at h'
