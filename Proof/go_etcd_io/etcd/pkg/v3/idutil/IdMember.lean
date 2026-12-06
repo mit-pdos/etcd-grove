@@ -47,7 +47,7 @@ theorem idutil.idMember_intro {X : Type} [Pos.Countable X] (ids : IdNames) (key 
   unfold idutil.idMember
   iintro H
   isplitr
-  · ipureintro; exact hp
+  · ipureintro; rfl
   · iexact H
 
 /-- **`idMember`'s elimination** to today's pieces (`NewServer`'s `Hidc`, `Hpfxi`, `Hidk`, `HNZ0`, `Hids`,

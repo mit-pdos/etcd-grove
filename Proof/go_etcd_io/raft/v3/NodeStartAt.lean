@@ -25,11 +25,16 @@ namespace EtcdGrove
 
 open Iris Iris.BI Iris.ProofMode go_etcd_io.raft.v3
 
+section start
+variable [GooseExts]
+
 /-- **A node's start state**: a first start at raft's bootstrap contexts (`StartNode`), or a restart at the durable
 state its storage holds (`RestartNode`). -/
 inductive raft.NodeStart where
   | boot (ctxs : List (List w8))
   | restart (S : RaftState)
+
+end start
 
 section api
 variable [GooseExts] [GooseSemantics] [GooseInterp]
