@@ -43,15 +43,17 @@ txnwork_Model: step addConfig closure configEqual
 # client's builders; linkv-txn stage F); the clientv3 functions linked here as the leasing
 # package's are, under this package's assumptions
 vrOf:
+resultOp:
+failOf:
 NewOp:
 IsOptsWithPrefix: NewOp
 IsOptsWithFromKey: NewOp
 Op__applyOpts:
-OpGet: IsOptsWithPrefix IsOptsWithFromKey Op__applyOpts
 OpPut: Op__applyOpts
 OpDelete: IsOptsWithPrefix IsOptsWithFromKey Op__applyOpts
 Value:
 Version:
+CreateRevision:
 ModRevision:
 proto_ClonePb:
 cloneCompare: proto_ClonePb =pbCmpC_codecOk_linked
@@ -60,15 +62,27 @@ Cmp__ensureCompare:
 mustInt64:
 mustInt64orLeaseID: mustInt64
 v3_Compare: Cmp__Clone Cmp__ensureCompare mustInt64 mustInt64orLeaseID
+OpTxn: Cmp__Clone
+WithFromKey:
 WithRange:
+WithSort:
+WithLimit:
+WithKeysOnly:
+WithIgnoreValue:
+WithIgnoreLease:
 ResponseOp__GetResponseRange:
 ResponseOp__GetResponseDeleteRange:
-cmpOf: Value Version ModRevision v3_Compare
-opOf: OpGet OpPut OpDelete
+cmpOf: resultOp Value Version CreateRevision ModRevision v3_Compare
+cmpsFor: cmpOf
+putOpts: WithIgnoreValue WithIgnoreLease
+delOpts: WithFromKey WithRange
+rangeOpts: WithFromKey WithRange WithSort WithLimit WithKeysOnly
+# opOf's range arm: OpGet over rangeOpts's resource, `opGet_res` (client/v3 OpGetRes.lean, over NewOp)
+opOf: putOpts delOpts rangeOpts nodeTx cmpsFor OpPut OpDelete NewOp OpTxn
 opsOf: opOf
-cmpsFor: cmpsOf cmpOf
 kvsFrom: vrOf
-txnRes: vrOf ResponseOp__GetResponseRange ResponseOp__GetResponseDeleteRange
+# not yet proved over the extended model (kvscw-call2, 2026-12-06): txnRes (nodeTx vrOf kvsFrom
+# ResponseOp__GetResponseRange ResponseOp__GetResponseDeleteRange ResponseOp__GetResponseTxn, itself)
 # each call in a context with the request timeout (notes/client-timeouts-plan.md, D-T2):
 # `context.WithTimeout` of `Background()`'s trust-boundary axiom, a context's `Err` (in
 # `context`'s `Link.lean`)
@@ -80,15 +94,16 @@ context_ErrAny: @
 txn__If: @
 txn__Then: @
 txn__Else: @
-callGet: context_WithTimeoutBackground context_ErrAny vrOf =client.client_Get_st_law_holds
-callList: context_WithTimeoutBackground context_ErrAny kvsFrom withKVs WithRange =client_List_st_law_holds
-callPut: context_WithTimeoutBackground context_ErrAny =client.client_Put_st_law_holds
-callDel: context_WithTimeoutBackground context_ErrAny =client.client_Delete_st_law_holds
-callTxn: context_WithTimeoutBackground context_ErrAny cmpsFor opsOf thenOf elseOf txnRes withRes =client.client_Txn_st_law_holds txn__If txn__Then txn__Else =txn_Commit_st_law_holds
-call: callGet callList callPut callDel callTxn
-txnwork_Apply: call isWrite
+# not yet proved (kvscw-call2, 2026-12-06): the calls, over the client's `kv.{Get,Put,Delete}.spec`
+# and the builder's `kv.Txn.spec`/`txn.{If,Then,Else,Commit}.spec` (`@`), through the `KV` field:
+#   callRange: context_WithTimeoutBackground rangeOpts kvsFrom @kv.Get
+#   callPut: context_WithTimeoutBackground putOpts failOf @kv.Put
+#   callDel: context_WithTimeoutBackground delOpts @kv.Delete
+#   callTxn: topTx context_WithTimeoutBackground cmpsFor opsOf txnRes failOf @kv.Txn txn__If txn__Then txn__Else @txn.Commit
+#   call: callRange callPut callDel callTxn
+#   txnwork_Apply: call isWrite
 # remote's client machine (etcd-dist kv, examples/etcd/dist/kvremote): call without prophecies; isWrite exported
-txnwork_Call: call
+# txnwork_Call: call
 txnwork_IsWrite: isWrite
 #
 # the generator, `Check` (over the driver's, `@`) and `Main` (over the examples' shared start's,
