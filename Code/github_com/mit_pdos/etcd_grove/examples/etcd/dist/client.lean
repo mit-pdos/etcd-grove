@@ -12,6 +12,7 @@ public import Code.google_golang_org.grpc.metadata
 public import Net.Code.net
 public import Perennial.Code.sync
 public import Code.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment
+public import Code.github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming
 public import Perennial.Code.strconv
 public import Code.github_com.anishathalye.porcupine
 public import Code.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote
@@ -209,6 +210,9 @@ noncomputable def hasSetUp [GooseExts] [GoGlobalContext] : GoString :=
 
 noncomputable def MainReady [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.MainReady"
+
+noncomputable def RunLeaseTiming [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.RunLeaseTiming"
 
 noncomputable def MainDeployment [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.MainDeployment"
@@ -2312,7 +2316,7 @@ noncomputable def CallAll.impl [GooseExts] [GoGlobalContext] (I O : go.GoType) :
 
 /-- checked and ended are a workload's results.
 
-    go: client.go:61:6 -/
+    go: client.go:62:6 -/
 noncomputable def checked.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (Let "$res0" (App (Val (GoInstruction (GoAlloc Result.ty))) (App (Val (GoInstruction (GoZeroVal Result.ty))) (Val #())))
@@ -2326,7 +2330,7 @@ noncomputable def checked.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore Result.ty))) (Pair (Var "$res0") (Var "$r0")))))))
   (App (Val (GoInstruction (GoLoad Result.ty))) (Var "$res0")))))
 
-/-- go: client.go:62:6 -/
+/-- go: client.go:63:6 -/
 noncomputable def ended.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "why"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc Result.ty))) (App (Val (GoInstruction (GoZeroVal Result.ty))) (Val #())))
@@ -2341,7 +2345,7 @@ noncomputable def ended.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore Result.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad Result.ty))) (Var "$res0")))))
 
-/-- go: client.go:63:17 -/
+/-- go: client.go:64:17 -/
 noncomputable def Result.String.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "r"
   (Lam BAnon
@@ -2379,7 +2383,7 @@ noncomputable def Result.String.impl [GooseExts] [GoGlobalContext] : val :=
 /-- newClient connects a client of the endpoints eps (etcdstart.NewClients: the examples' timeouts
     and etcd's default retries).
 
-    go: client.go:84:6 -/
+    go: client.go:85:6 -/
 noncomputable def newClient.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "eps"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.client.v3.Client.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.client.v3.Client.ty)))) (Val #())))
@@ -2408,7 +2412,7 @@ noncomputable def newClient.impl [GooseExts] [GoGlobalContext] : val :=
     nothing, so trying it again is safe, where a workload's first write (auth's set-up) cannot be
     retried after an unknown outcome. It reports whether one returned.
 
-    go: client.go:99:6 -/
+    go: client.go:100:6 -/
 noncomputable def AwaitCluster.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "eps"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
@@ -2513,7 +2517,7 @@ noncomputable def AwaitCluster.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- Main runs w with no observer of its set-up (MainReady).
 
-    go: client.go:118:6 -/
+    go: client.go:119:6 -/
 noncomputable def Main.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "w"
   (Lam "eps"
@@ -2543,7 +2547,7 @@ noncomputable def Main.impl [GooseExts] [GoGlobalContext] : val :=
     outcome cannot be redone (auth's users and AuthEnable, authLease's leases, leaseCatchup's first
     lease) or that must precede the writes (the watch and the cache opened before any write).
 
-    go: client.go:125:6 -/
+    go: client.go:126:6 -/
 noncomputable def hasSetUp.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "k"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
@@ -2570,7 +2574,7 @@ noncomputable def hasSetUp.impl [GooseExts] [GoGlobalContext] : val :=
     listen is the harness's (examples/etcd/dist's Cluster.Run, before it starts the orchestrators),
     not the program's.
 
-    go: client.go:142:6 -/
+    go: client.go:143:6 -/
 noncomputable def MainReady.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "w"
   (Lam "eps"
@@ -2695,8 +2699,18 @@ noncomputable def MainReady.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #()))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore Result.ty))) (Pair (Var "$res0") (Var "$r0"))))))
+  (If (App (Val (GoInstruction (GoOp GoEquals _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Kind.ty))) (Pair (Var "$sw") (Val #(W64 11))))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "nodes"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Workload.ty go!"Ops"))) (Var "w")))
+  (Let "$a2" (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Workload.ty go!"MaxTTL"))) (Var "w")))
+  (App (App (App (App (Val (GoInstruction (FuncResolve RunLeaseTiming []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
   (App (Val doExecute)
-  (Val #())))))))))))))))))
+  (App (Val (GoInstruction (GoStore Result.ty))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))))))))))))))
   (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Kind.ty))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Workload.ty go!"Kind"))) (Var "w")))
   (App (App (Val (GoInstruction (FuncResolve hasSetUp []))) (Val #())) (Var "$a0"))))
   (App (Val doExecute)
@@ -2728,11 +2742,64 @@ noncomputable def MainReady.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #())))))))))
   (App (Val (GoInstruction (GoLoad Result.ty))) (Var "$res0"))))))))
 
+/-- RunLeaseTiming is the leaseTiming workload (Lean: Workload.leaseTiming; examples/etcd/dist/leasetiming):
+    every client machine runs leasetiming.Work, ops steps with TTLs drawn from [1, maxTTL], all at
+    once; a failed check panics on that machine. Checked if a client machine answered (Note: the
+    counts of what the answers exercised).
+
+    go: client.go:186:6 -/
+noncomputable def RunLeaseTiming.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "nodes"
+  (Lam "ops"
+  (Lam "maxTTL"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc Result.ty))) (App (Val (GoInstruction (GoZeroVal Result.ty))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "maxTTL" (App (Val (GoInstruction (GoAlloc go.int64))) (Var "maxTTL"))
+  (Let "ops" (App (Val (GoInstruction (GoAlloc go.int))) (Var "ops"))
+  (Let "nodes" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.string)))) (Var "nodes"))
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "nodes"))
+  (Let "$a1" (Let "$v0" (App (Val (GoInstruction (GoLoad go.int))) (Var "ops"))
+  (Let "$v1" (App (Val (GoInstruction (GoLoad go.int64))) (Var "maxTTL"))
+  (App (Val (GoInstruction (CompositeLiteral _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming.Params.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"Ops")) (ElementExpression go.int (Var "$v0"))), (KeyedElement (some (KeyField go!"MaxTTL")) (ElementExpression go.int64 (Var "$v1")))]))))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming.Run []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "answered" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (Let "n" (App (Val (GoInstruction (GoAlloc _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming.Counts.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming.Counts.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$v0" (Val #true)
+  (Let "$v1" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming.Counts.ty) go!"String"))) (Var "n")) (Val #()))
+  (App (Val (GoInstruction (CompositeLiteral Result.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"Checked")) (ElementExpression go.bool (Var "$v0"))), (KeyedElement (some (KeyField go!"Note")) (ElementExpression go.string (Var "$v1")))]))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore Result.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "answered")) (Val #(W64 0)))))
+  (Let "$r0" (Let "$a0" (Val #(go!"leaseTiming: no client machine answered"))
+  (App (App (Val (GoInstruction (FuncResolve ended []))) (Val #())) (Var "$a0")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore Result.ty))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "answered") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming.Counts.ty))) (Pair (Var "n") (Var "$r0"))))))))))))))))
+  (App (Val (GoInstruction (GoLoad Result.ty))) (Var "$res0")))))))
+
 /-- MainDeployment is workload j's orchestrator machine of the deployment d (Lean: clientProg d j):
     if d is well formed (deployment.WellFormed) and has a workload j, MainReady of that workload, the
     members' client endpoints and the workload's client machines; otherwise it returns at once.
 
-    go: client.go:182:6 -/
+    go: client.go:197:6 -/
 noncomputable def MainDeployment.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Lam "j"
@@ -2782,7 +2849,7 @@ noncomputable def MainDeployment.impl [GooseExts] [GoGlobalContext] : val :=
     clientProg d j): MainDeployment with no set-up signal (the binary's signal, a line on its output,
     is the harness's), its result discarded (a failed check panics).
 
-    go: client.go:195:6 -/
+    go: client.go:210:6 -/
 noncomputable def Orchestrator.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Lam "j"
@@ -2805,7 +2872,7 @@ noncomputable def Orchestrator.impl [GooseExts] [GoGlobalContext] : val :=
     has an n-th client machine, NodeMain, client machine c of workload j at its address
     d.Nodes[j][c]; otherwise it returns at once.
 
-    go: client.go:203:6 -/
+    go: client.go:218:6 -/
 noncomputable def NodeDeployment.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Lam "n"
@@ -4633,7 +4700,7 @@ noncomputable def RunLeaseExpiry.impl [GooseExts] [GoGlobalContext] : val :=
     Put within the request timeout), a principal's whole authwork.Work (a dozen requests and a refused
     watch's wait). A call that takes longer is a call without an answer (see above).
 
-    go: nodes.go:46:6 -/
+    go: nodes.go:47:6 -/
 noncomputable def writerAttempt.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "nops"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.time.Duration.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.time.Duration.ty))) (Val #())))
@@ -4649,7 +4716,7 @@ noncomputable def writerAttempt.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- writerCodec is a writer's call: its Puts in, its log of those that returned out.
 
-    go: nodes.go:53:6 -/
+    go: nodes.go:54:6 -/
 noncomputable def writerCodec.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.remote.Codec.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.remote.Codec.ty))) (Val #())))
@@ -4854,7 +4921,7 @@ noncomputable def writerCodec.impl [GooseExts] [GoGlobalContext] : val :=
 /-- writerOp is a writer machine's call: its Puts through its own client (etcdstart.Writer), and the
     log of those that returned.
 
-    go: nodes.go:99:6 -/
+    go: nodes.go:100:6 -/
 noncomputable def writerOp.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "sys"
   (Lam "in"
@@ -4911,7 +4978,7 @@ noncomputable def writerOp.impl [GooseExts] [GoGlobalContext] : val :=
     (c+1)*nops), all at once, and returns the successful Puts their logs report (none of a writer
     that did not answer).
 
-    go: nodes.go:115:6 -/
+    go: nodes.go:116:6 -/
 noncomputable def remoteWriters.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "nodes"
   (Lam "tried"
@@ -4987,7 +5054,7 @@ noncomputable def remoteWriters.impl [GooseExts] [GoGlobalContext] : val :=
 /-- principalCodec is a principal's call: its name in, whether authwork.Work ran out (false: its client
     failed to connect).
 
-    go: nodes.go:132:6 -/
+    go: nodes.go:133:6 -/
 noncomputable def principalCodec.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.remote.Codec.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.remote.Codec.ty))) (Val #())))
@@ -5098,7 +5165,7 @@ noncomputable def principalCodec.impl [GooseExts] [GoGlobalContext] : val :=
     through eps[1 mod k], v through eps[2 mod k] as their users, the client with no token through
     eps[0]).
 
-    go: nodes.go:160:6 -/
+    go: nodes.go:161:6 -/
 noncomputable def principalClient.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "eps"
   (Lam "who"
@@ -5187,7 +5254,7 @@ noncomputable def principalClient.impl [GooseExts] [GoGlobalContext] : val :=
 /-- principalOp is a principal machine's call for principal who: authwork.Work through a client of its
     own (sys is the endpoints), made for the call and closed after it.
 
-    go: nodes.go:175:6 -/
+    go: nodes.go:176:6 -/
 noncomputable def principalOp.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "sys"
   (Lam "in"
@@ -5249,7 +5316,7 @@ noncomputable def principalOp.impl [GooseExts] [GoGlobalContext] : val :=
 /-- remotePrincipals runs every principal's authwork.Work at its client machine (nodes[c] is principal
     authwork.Principals()[c]'s), all at once, and reports how many answered that it ran.
 
-    go: nodes.go:188:6 -/
+    go: nodes.go:189:6 -/
 noncomputable def remotePrincipals.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "nodes"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
@@ -5325,7 +5392,7 @@ noncomputable def remotePrincipals.impl [GooseExts] [GoGlobalContext] : val :=
 /-- ConnectRetry makes a client of eps, trying every 100ms until it succeeds (k8s/dist's; etcd_safe's
     client machines connect once, NodeMain).
 
-    go: nodes.go:206:6 -/
+    go: nodes.go:207:6 -/
 noncomputable def ConnectRetry.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "eps"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.client.v3.Client.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.client.v3.Client.ty)))) (Val #())))
@@ -5370,7 +5437,7 @@ noncomputable def ConnectRetry.impl [GooseExts] [GoGlobalContext] : val :=
     machines, or when its client of the members fails to be made (no retry: the orchestrator's calls
     to it then go unanswered).
 
-    go: nodes.go:221:6 -/
+    go: nodes.go:222:6 -/
 noncomputable def NodeMain.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "w"
   (Lam "c"
@@ -5460,8 +5527,15 @@ noncomputable def NodeMain.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (App (App (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.remote.ServeClient []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3")) (Var "$a4")) (Var "$a5")))))))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.FunctionType (go.signature.Signature [go.int] false [go.any]))))) (Pair (Var "newClient") (Var "$r0")))))))
+  (If (App (Val (GoInstruction (GoOp GoEquals _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Kind.ty))) (Pair (Var "$sw") (Val #(W64 11))))
   (App (Val doExecute)
-  (Val #()))))))))
+  (Let "$a0" (App (Val (GoInstruction (GoLoad go.int))) (Var "c"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.string))) (Var "addr"))
+  (Let "$a2" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "eps"))
+  (Let "$a3" (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Workload.ty go!"Ops"))) (Var "w")))
+  (App (App (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming.Node []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3")))))))
+  (App (Val doExecute)
+  (Val #())))))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (If (If (App (Val (GoInstruction (GoOp GoLt go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "c")) (Val #(W64 0)))) (Val #true) (App (Val (GoInstruction (GoOp GoGe go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "c")) (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Workload.ty))) (Var "w"))
   (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.NodeCount []))) (Val #())) (Var "$a0")))))) (Val #true) (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "eps"))
   (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType go.string)]))) (Val #())) (Var "$a0"))) (Val #(W64 0))))))
@@ -5474,7 +5548,7 @@ noncomputable def NodeMain.impl [GooseExts] [GoGlobalContext] : val :=
 /-- reportAll runs remote.Report at every client machine nodes[c] with input ins[c], all at once
     (CallAll), and returns their outputs and whether each answered.
 
-    go: nodes.go:243:6 -/
+    go: nodes.go:246:6 -/
 noncomputable def reportAll.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "nodes"
   (Lam "ins"
@@ -6878,12 +6952,13 @@ noncomputable def checkGet.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #())))))
 
 noncomputable instance info' : PkgInfo pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client where
-  pkgImportedPkgs := [pkg_id.context, pkg_id.time, pkg_id.go_uber_org.zap, pkg_id.google_golang_org.grpc, pkg_id.go_etcd_io.etcd.client.v3, pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.authwork, pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart, pkg_id.google_golang_org.grpc.metadata, pkg_id.net, pkg_id.sync, pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment, pkg_id.strconv, pkg_id.github_com.anishathalye.porcupine, pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote, pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.enc, pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.remote, pkg_id.fmt, pkg_id.github_com.goose_lang.primitive, pkg_id.go_etcd_io.etcd.api.v3.mvccpb, pkg_id.go_etcd_io.etcd.cache.v3, pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.lintest, pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.lintest.perclient, pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.txnwork]
+  pkgImportedPkgs := [pkg_id.context, pkg_id.time, pkg_id.go_uber_org.zap, pkg_id.google_golang_org.grpc, pkg_id.go_etcd_io.etcd.client.v3, pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.authwork, pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart, pkg_id.google_golang_org.grpc.metadata, pkg_id.net, pkg_id.sync, pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment, pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming, pkg_id.strconv, pkg_id.github_com.anishathalye.porcupine, pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote, pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.enc, pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.remote, pkg_id.fmt, pkg_id.github_com.goose_lang.primitive, pkg_id.go_etcd_io.etcd.api.v3.mvccpb, pkg_id.go_etcd_io.etcd.cache.v3, pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.lintest, pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.lintest.perclient, pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.txnwork]
 
 noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (App (Val (package.init pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client)) (Lam BAnon
   (App (Val exceptionDo)
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -6928,6 +7003,8 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val _root_.Perennial.sync.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.initialize') (Val #()))))))
+  (App (Val doExecute)
+  (App (Val _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.strconv.initialize') (Val #()))))))
   (App (Val doExecute)
@@ -7030,6 +7107,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   Main_unfold : FuncUnfold Main [] Main.impl
   hasSetUp_unfold : FuncUnfold hasSetUp [] hasSetUp.impl
   MainReady_unfold : FuncUnfold MainReady [] MainReady.impl
+  RunLeaseTiming_unfold : FuncUnfold RunLeaseTiming [] RunLeaseTiming.impl
   MainDeployment_unfold : FuncUnfold MainDeployment [] MainDeployment.impl
   Orchestrator_unfold : FuncUnfold Orchestrator [] Orchestrator.impl
   NodeDeployment_unfold : FuncUnfold NodeDeployment [] NodeDeployment.impl
@@ -7085,6 +7163,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_net_Assumption : _root_.Perennial.net.Assumptions
   import_sync_Assumption : _root_.Perennial.sync.Assumptions
   import_deployment_Assumption : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Assumptions
+  import_leasetiming_Assumption : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming.Assumptions
   import_strconv_Assumption : _root_.Perennial.strconv.Assumptions
   import_porcupine_Assumption : _root_.Perennial.github_com.anishathalye.porcupine.Assumptions
   import_kvremote_Assumption : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.Assumptions
@@ -7122,6 +7201,7 @@ attribute [instance] Assumptions.Result_instance
   Assumptions.Main_unfold
   Assumptions.hasSetUp_unfold
   Assumptions.MainReady_unfold
+  Assumptions.RunLeaseTiming_unfold
   Assumptions.MainDeployment_unfold
   Assumptions.Orchestrator_unfold
   Assumptions.NodeDeployment_unfold
@@ -7177,6 +7257,7 @@ attribute [instance] Assumptions.Result_instance
   Assumptions.import_net_Assumption
   Assumptions.import_sync_Assumption
   Assumptions.import_deployment_Assumption
+  Assumptions.import_leasetiming_Assumption
   Assumptions.import_strconv_Assumption
   Assumptions.import_porcupine_Assumption
   Assumptions.import_kvremote_Assumption

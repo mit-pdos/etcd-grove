@@ -44,12 +44,18 @@ type Sizes struct {
 	KVClients, KVOps   int
 	Writers, WriterOps int
 	DurablePuts        int
+	// leaseTiming's client machines, steps per client, and largest TTL (short TTLs, so that leases
+	// expire within the run)
+	LeaseClients, LeaseOps int
+	LeaseMaxTTL            int64
 }
 
 // ShortSizes and FullSizes are the short mode's and the full test's.
 var (
-	ShortSizes = Sizes{KVClients: 3, KVOps: 25, Writers: 3, WriterOps: 15, DurablePuts: 40}
-	FullSizes  = Sizes{KVClients: 4, KVOps: 200, Writers: 4, WriterOps: 200, DurablePuts: 256}
+	ShortSizes = Sizes{KVClients: 3, KVOps: 25, Writers: 3, WriterOps: 15, DurablePuts: 40,
+		LeaseClients: 3, LeaseOps: 200, LeaseMaxTTL: 3}
+	FullSizes = Sizes{KVClients: 4, KVOps: 200, Writers: 4, WriterOps: 200, DurablePuts: 256,
+		LeaseClients: 3, LeaseOps: 3000, LeaseMaxTTL: 3}
 )
 
 // pick is a random element of xs.
@@ -57,8 +63,8 @@ func pick[T any](xs ...T) T { return xs[rand.IntN(len(xs))] }
 
 // RandomWorkloads is a random compatible mix of workloads of the sizes sz: one workload that reads revisions as its own (kv,
 // watch or cache) or some of compact, putget and durable, each perhaps with leaseRead; or auth or
-// authLease alone; or lease workloads alone (leaseRead, and leaseCatchup or leaseExpiry: a workload
-// that grants leases runs beside no key writer, and leaseExpiry never beside leaseCatchup).
+// authLease alone; or lease workloads alone (leaseRead, and leaseCatchup, leaseExpiry or leaseTiming: a
+// workload that grants leases runs beside no key writer, and leaseExpiry never beside leaseCatchup).
 func RandomWorkloads(sz Sizes) []Workload {
 	var ws []Workload
 	switch rand.IntN(9) {
@@ -89,11 +95,14 @@ func RandomWorkloads(sz Sizes) []Workload {
 			if rand.IntN(2) == 0 {
 				ws = append(ws, Workload{Kind: deployment.LeaseRead})
 			}
-			switch rand.IntN(3) {
+			switch rand.IntN(4) {
 			case 0:
 				ws = append(ws, Workload{Kind: deployment.LeaseCatchup})
 			case 1:
 				ws = append(ws, Workload{Kind: deployment.LeaseExpiry})
+			case 2:
+				ws = append(ws, Workload{Kind: deployment.LeaseTiming, Clients: sz.LeaseClients,
+					Ops: sz.LeaseOps, MaxTTL: sz.LeaseMaxTTL})
 			}
 		}
 		return ws

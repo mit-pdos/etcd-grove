@@ -30,13 +30,14 @@ const (
 	LeaseCatchup             // leasecatchup's grant, fillers and listing (no cut: the network's)
 	LeaseExpiry              // leaseexpiryN's shortest leases, polled until gone, listed once more
 	Durable                  // restartN's check over gRPC: acknowledged Puts present, at version 1
+	LeaseTiming              // leasetiming's client-side TTL guarantee, on client machines
 )
 
 // kindNames are the kinds' names, in the kinds' order (a function, not a package variable: the
 // package has no state to initialize).
 func kindNames() []string {
 	return []string{"kv", "watch", "cache", "compact", "putget", "auth", "authLease",
-		"leaseRead", "leaseCatchup", "leaseExpiry", "durable"}
+		"leaseRead", "leaseCatchup", "leaseExpiry", "durable", "leaseTiming"}
 }
 
 // String is the kind's name (the Lean constructor's).
@@ -51,8 +52,9 @@ func (k Kind) String() string {
 // ignores Clients and Ops).
 type Workload struct {
 	Kind    Kind
-	Clients int // KV: concurrent clients; Watch, Cache: writers; Durable: Puts (at most MaxDurable)
-	Ops     int // KV: operations per client; Watch, Cache: Puts per writer
+	Clients int   // KV, LeaseTiming: concurrent clients; Watch, Cache: writers; Durable: Puts (at most MaxDurable)
+	Ops     int   // KV: operations per client; Watch, Cache: Puts per writer; LeaseTiming: steps per client
+	MaxTTL  int64 // LeaseTiming: the largest TTL a grant draws (the workload clamps it to [1, etcd's MaxLeaseTTL])
 }
 
 // MaxDurable bounds the durable workload's Puts (restartN's keys: one byte after the prefix).
@@ -66,7 +68,7 @@ const AuthPrincipals = 4
 // its orchestrator machine alone).
 func NodeCount(w Workload) int {
 	switch w.Kind {
-	case KV, Watch, Cache:
+	case KV, Watch, Cache, LeaseTiming:
 		return w.Clients
 	case Auth:
 		return AuthPrincipals
@@ -181,7 +183,7 @@ func alone(k Kind) bool { return k == Auth || k == AuthLease }
 // Workload.needsAuth).
 func NeedsAuth(k Kind) bool { return alone(k) }
 func grantsLeases(k Kind) bool {
-	return k == AuthLease || k == LeaseCatchup || k == LeaseExpiry
+	return k == AuthLease || k == LeaseCatchup || k == LeaseExpiry || k == LeaseTiming
 }
 func needsNoExpiry(k Kind) bool { return k == AuthLease || k == LeaseCatchup }
 
@@ -225,7 +227,7 @@ func compatible(ws []Workload) bool {
 func boundsOk(w Workload) bool {
 	c, o := w.Clients, w.Ops
 	switch w.Kind {
-	case KV:
+	case KV, LeaseTiming:
 		return 0 <= c && c < 1<<31 && 0 <= o && (c == 0 || o <= (1<<60-1)/c)
 	case Watch, Cache:
 		return 0 <= c && c < 1<<31 && 0 <= o && (c == 0 || o <= (1<<62-1)/c)

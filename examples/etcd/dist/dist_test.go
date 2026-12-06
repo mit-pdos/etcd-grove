@@ -74,8 +74,8 @@ func TestWellFormed(t *testing.T) {
 			kinds[w.Kind] = true
 		}
 	}
-	if len(kinds) != 11 {
-		t.Errorf("random deployments covered %d kinds of workload, not 11", len(kinds))
+	if len(kinds) != 12 {
+		t.Errorf("random deployments covered %d kinds of workload, not 12", len(kinds))
 	}
 	d := random()
 	bad := d
@@ -265,7 +265,7 @@ func TestWellFormed(t *testing.T) {
 	if err := WellFormed(bad); err != nil {
 		t.Errorf("leaseRead beside putget failed: %v", err)
 	}
-	bad.Workloads = []Workload{{Kind: deployment.Durable + 1}}
+	bad.Workloads = []Workload{{Kind: deployment.LeaseTiming + 1}}
 	bad.Nodes = [][]string{{}}
 	if WellFormed(bad) == nil {
 		t.Error("an unknown kind passed")

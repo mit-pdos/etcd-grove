@@ -43,6 +43,7 @@ import (
 	clientv3 "go.etcd.io/etcd/client/v3"
 
 	"github.com/mit-pdos/etcd-grove/examples/etcd/dist/deployment"
+	"github.com/mit-pdos/etcd-grove/examples/etcd/dist/leasetiming"
 	"github.com/mit-pdos/etcd-grove/examples/lib/etcdstart"
 )
 
@@ -172,8 +173,22 @@ func MainReady(w deployment.Workload, eps []string, nodes []string, ready func()
 		return RunLeaseExpiry(eps)
 	case deployment.Durable:
 		return RunDurable(eps, w.Clients)
+	case deployment.LeaseTiming:
+		return RunLeaseTiming(nodes, w.Ops, w.MaxTTL)
 	}
 	return ended("unknown workload")
+}
+
+// RunLeaseTiming is the leaseTiming workload (Lean: Workload.leaseTiming; examples/etcd/dist/leasetiming):
+// every client machine runs leasetiming.Work, ops steps with TTLs drawn from [1, maxTTL], all at
+// once; a failed check panics on that machine. Checked if a client machine answered (Note: the
+// counts of what the answers exercised).
+func RunLeaseTiming(nodes []string, ops int, maxTTL int64) Result {
+	n, answered := leasetiming.Run(nodes, leasetiming.Params{Ops: ops, MaxTTL: maxTTL})
+	if answered == 0 {
+		return ended("leaseTiming: no client machine answered")
+	}
+	return Result{Checked: true, Note: n.String()}
 }
 
 // MainDeployment is workload j's orchestrator machine of the deployment d (Lean: clientProg d j):
