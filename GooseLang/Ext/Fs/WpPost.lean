@@ -44,6 +44,29 @@ theorem extOp_step_inv {X : GooseExt} [ExtSemantics X] [ExtInterp X] [hX : HasEx
     obtain ⟨h', σ'', g', Hst', -⟩ := (extStep_named _ _ _ _ _).1 Hst
     exact ⟨_, _, _, h', σ'', g', (HasExt.step_iff ..).1 Hst'⟩
 
+/-- `extOp_step_inv` with the state after: the step of the extension's semantics ends in the
+extension's state of `σ₂`. -/
+theorem extOp_step_invS {X : GooseExt} [ExtSemantics X] [ExtInterp X] [hX : HasExt X] (o : String)
+    (v : val) (hv : v.isPanic = false) {σ₁ : BcfgState} {obs e₂ σ₂ eₜ}
+    (hst : PrimStep.primStep (ExternalOp X.name o (Val v), σ₁) obs (e₂, σ₂, eₜ)) :
+    ∃ tf h g h' g',
+      ExtSemantics.step (E := X) tf o v h (hX.mem.get σ₁.1.1.world) g e₂ h'
+        (hX.mem.get σ₂.1.1.world) g' := by
+  have hsub : SubredexesAreValues (ExternalOp X.name o (Val v)) :=
+    EctxItemLanguage.subredexes_are_values (fun Ki e' h => by
+      cases Ki <;> (try simp only [fillItem] at h) <;> cases h <;> rfl)
+  have hb := baseStep_of_primStep hst hsub
+  rcases σ₁ with ⟨σ, f⟩
+  obtain ⟨σ', rfl, hh⟩ := (boundedBaseStep_plain (σ := σ) (f := f) rfl).1 hb
+  have hnu : ∀ p, ¬ Unwinds (ExternalOp X.name o (Val v)) p := by not_unwinds
+  cases baseStep_of_headStep hnu hh with
+  | ExternalOpS _ _ _ _ _ _ Hst =>
+    obtain ⟨h', σ'', g', Hst', rfl⟩ := (extStep_named _ _ _ _ _).1 Hst
+    show ∃ tf h g h'' g'', ExtSemantics.step (E := X) tf o v h (hX.mem.get σ.1.world) g e₂ h''
+      (hX.mem.get (hX.mem.set σ.1.world σ'')) g''
+    rw [ExtIn.get_set]
+    exact ⟨_, _, _, _, _, (HasExt.step_iff ..).1 Hst'⟩
+
 /-- **A weakest precondition of an extension's operation, strengthened by its steps** (see the file
 header). -/
 theorem wp_ext_post {X : GooseExt} [ExtSemantics X] [ExtInterp X] [hX : HasExt X] (o : String) (v : val)

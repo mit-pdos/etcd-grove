@@ -30,7 +30,7 @@ theorem isPriorityRequest.wp_proof : isPriorityRequest.spec (GF := GF) (hG := hG
   wp_start as #Hirr
   ihave #Hirr' := Hirr
   iunfold irrNoHdrIs at Hirr'
-  icases Hirr' with ⟨%Hpn, -, -, -, -, -, -, -, ⟨%l, #Hl, #Hlr⟩, -⟩
+  icases Hirr' with ⟨⟨%Hpn, -, -, -, -, -, -, -, ⟨%l, #Hl, #Hlr⟩, -⟩, -⟩
   ihave %Hlr' := apply.optReqIs_nil l rq.leaseRevoke _ apply.leaseRevokeIs_nn $$ Hlr
   wp_auto
   wp_if_destruct

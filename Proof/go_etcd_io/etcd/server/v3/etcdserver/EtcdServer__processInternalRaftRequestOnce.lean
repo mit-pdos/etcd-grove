@@ -164,6 +164,8 @@ local macro "piro_tail" : tactic => `(tactic| (
   ipersist Username
   ipersist AuthRevision
   ipersist Hhdr
+  ipersist unknownFields
+  ihave #Hhuf := apply.ufRoIs_of_eq_nil etcdserverpb.RequestHeader _ _ Hhvu $$ unknownFields
   ihave #Hirrh : iprop(apply.internalRaftRequestFullIs p
       (apply.withHeader rq ⟨id, hv.Username', hv.AuthRevision'⟩)) $$ []
   · iapply irrIs_of_noHdr
@@ -628,7 +630,7 @@ theorem EtcdServer.processInternalRaftRequestOnce.wp_proof
     (try wp_auto)
     ihave #Hirr' := Hirr
     iunfold irrNoHdrIs at Hirr'
-    icases Hirr' with ⟨%Hpn, #HID, -, -, -, -, -, -, -, -, -, -, -, -, ⟨%la, #Hla, Hla'⟩, -⟩
+    icases Hirr' with ⟨⟨%Hpn, #HID, -, -, -, -, -, -, -, -, -, -, -, -, ⟨%la, #Hla, Hla'⟩, -⟩, -⟩
     ihave %Hlan := apply.optReqIs_nil la rq.authenticate _ apply.authenticateIs_nn $$ Hla'
     -- `if r.Authenticate == nil { authInfo, err := s.AuthInfoFromCtx(ctx); if err != nil { return
     -- nil, err }; .. }`, joined (`wp_join`): falling through with the header set (`Hhv`), or
@@ -637,7 +639,7 @@ theorem EtcdServer.processInternalRaftRequestOnce.wp_proof
     ipersist s
     ipersist ctx
     wp_join (Q := fun v => iprop(
-        (⌜v = executeVal⌝ ∗ ∃ hv : etcdserverpb.RequestHeader, «$r0_ptr» ↦ hv ∗ ⌜hv.ID' = id⌝ ∗
+        (⌜v = executeVal⌝ ∗ ∃ hv : etcdserverpb.RequestHeader, «$r0_ptr» ↦ hv ∗ ⌜hv.ID' = id ∧ hv.unknownFields' = slice.nil⌝ ∗
           structFieldRef etcdserverpb.InternalRaftRequest go!"Header" p ↦ «$r0_ptr» ∗ r_ptr ↦ p ∗
           E.RD ∗ hdrBoundM on s E tok ⟨id, hv.Username', hv.AuthRevision'⟩ ∗
           «$res0_ptr» ↦ Loc.null ∗ «$res1_ptr» ↦ GoInterface.nil) ∨
@@ -657,7 +659,7 @@ theorem EtcdServer.processInternalRaftRequestOnce.wp_proof
         · ipureintro; rfl
         iexists _; iframe «$r0» Hhdr r Hard «$res0» «$res1»
         isplitr
-        · ipureintro; rfl
+        · ipureintro; exact ⟨rfl, rfl⟩
         iapply hdrBoundM_empty _ _ _ _ _ rfl
       | none =>
         have hla : la = null := Hlan.2 hau
@@ -685,13 +687,13 @@ theorem EtcdServer.processInternalRaftRequestOnce.wp_proof
             iapply (authNA_notAuthn (GF := GF) rq _ hau)
           | nil =>
             (try wp_auto)
-            wp_join iprop(∃ hv : etcdserverpb.RequestHeader, «$r0_ptr» ↦ hv ∗ ⌜hv.ID' = id⌝ ∗
+            wp_join iprop(∃ hv : etcdserverpb.RequestHeader, «$r0_ptr» ↦ hv ∗ ⌜hv.ID' = id ∧ hv.unknownFields' = slice.nil⌝ ∗
                 structFieldRef etcdserverpb.InternalRaftRequest go!"Header" p ↦ «$r0_ptr» ∗ r_ptr ↦ p ∗
                 hdrBoundM on s E tok ⟨id, hv.Username', hv.AuthRevision'⟩)
               with [«$r0» Hau authInfo Hhdr r] as ⟨%hv, Hhv, %Hhvid, Hhdr, r, #Hhb⟩
             · iexists _; iframe «$r0» Hhdr r
               isplitr
-              · ipureintro; rfl
+              · ipureintro; exact ⟨rfl, rfl⟩
               iapply hdrBoundM_empty _ _ _ _ _ rfl
             · iunfold authInfoOpt at Hau
               icases Hau with (%Hn | ⟨%user, %rev, #Hai⟩)
@@ -702,15 +704,16 @@ theorem EtcdServer.processInternalRaftRequestOnce.wp_proof
               icases Hai with ⟨-, #HU, #HR⟩
               (try wp_auto)
               wp_join_done
-              iexists _; iframe «$r0» Hhdr r Hhb; ipureintro; rfl
+              iexists _; iframe «$r0» Hhdr r Hhb; ipureintro; exact ⟨rfl, rfl⟩
             ileft
             isplitr
             · ipureintro; rfl
             iexists hv; iframe Hhv Hhdr r Hard Hhb «$res0» «$res1»; ipureintro; exact Hhvid
         · exact absurd hla Hif
-    iintro (⟨%Hv, %hv, Hhv, %Hhvid, Hhdr, r, Hard, #Hhb, «$res0», «$res1»⟩ |
+    iintro (⟨%Hv, %hv, Hhv, %Hhvid0, Hhdr, r, Hard, #Hhb, «$res0», «$res1»⟩ |
       ⟨%aei, %Hv, Hard, #HaE, #HpE, #HpF, #HnA, «$res0», «$res1»⟩)
     · subst Hv
+      obtain ⟨Hhvid, Hhvu⟩ := Hhvid0
       (try wp_auto)
       piro_tail
     · subst Hv

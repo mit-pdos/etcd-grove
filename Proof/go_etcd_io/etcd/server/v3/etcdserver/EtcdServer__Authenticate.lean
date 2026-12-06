@@ -195,6 +195,8 @@ theorem EtcdServer.Authenticate.wp_proof
       ipersist Name
       ipersist Password
       ipersist SimpleToken
+      ipersist unknownFields
+      ihave #Hauf := apply.ufRoIs_of_eq_nil etcdserverpb.InternalAuthenticateRequest _ _ rfl $$ unknownFields
       iclear state unknownFields sizeCache
       ihave #Hau : apply.authenticateIs «$r0_ptr» ⟨name, [], pre⟩ $$ []
       · iunfold apply.authenticateIs
@@ -234,14 +236,24 @@ theorem EtcdServer.Authenticate.wp_proof
       ipersist ClusterMemberAttrSet
       ipersist DowngradeInfoSet
       ipersist DowngradeVersionTest
+      ipersist unknownFields
+      ihave #Hpu0 := apply.ufRoIs_of_eq_nil etcdserverpb.InternalRaftRequest _ _ rfl $$ unknownFields
       ihave #HirrNo : irrNoHdrIs «$a1_ptr» (irrAuthenticate ⟨name, [], pre⟩) $$ []
       · iunfold irrNoHdrIs
+        isplitr
+        · simp only [irrAuthenticate, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.downgradeVersionTestIs, apply.presentUfIs, apply.irrField]
+          isplitr
+          · ipureintro; exact Hirrn
+          isplitr
+          · have h0 : (W64 0 : w64) = 0 := by decide
+            rw [h0]; iexact ID
+          repeat (isplitr; · iexists _; iframe #; try (ipureintro; simp))
+          iexists _; iframe #; try (ipureintro; simp)
+        -- every `unknownFields` (F1's fix): the request's own, then each field's
+        iunfold apply.irrUfNoHdrIs
         simp only [irrAuthenticate, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.downgradeVersionTestIs, apply.presentUfIs, apply.irrField]
         isplitr
-        · ipureintro; exact Hirrn
-        isplitr
-        · have h0 : (W64 0 : w64) = 0 := by decide
-          rw [h0]; iexact ID
+        · iexact Hpu0
         repeat (isplitr; · iexists _; iframe #; try (ipureintro; simp))
         iexists _; iframe #; try (ipureintro; simp)
       ihave Hid := HNR

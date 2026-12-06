@@ -36,7 +36,8 @@ theorem v3rpc.kvServer.DeleteRange.wp_proof
     (hFill : v3rpc.header.fill.spec (GF := GF) (hG := hG)) :
     v3rpc.kvServer.DeleteRange.spec (GF := GF) (hG := hG) := by
   intro p s A cid mid n ctx r o
-  wp_start as ⟨#Hsrv, Hcall, #Hr, %Hpre⟩
+  wp_start as ⟨#Hsrv, Hcall, #HrU, %Hpre⟩
+  ihave #Hr := txn.deleteRangeRequestIsU_base r o $$ HrU
   ihave #Hsrv' := Hsrv
   iunfold v3rpc.kvServerIs at Hsrv'
   icases Hsrv' with ⟨%Hpn, #Hhdr, #Hkv, #Hn, -, -, #HKV⟩

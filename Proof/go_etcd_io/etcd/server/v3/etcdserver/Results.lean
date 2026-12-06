@@ -801,7 +801,7 @@ theorem txn_readonly [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (ρ : Req
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         isServerReq s E ρ ∗ isServerRead s E γr ∗ srvLeadTimeReader s ∗ idCred ρ.ids 1 ∗
         srvRdCall s E γr c ∗ context.isContext ctx cd ∗ context.libCtxOk ctx ∗ trace.spanCtxOk ctx ∗ traceutil.ctxTraceIs ctx ot ∗
-        traceutil.ownTraceOpt ot te ∗ txn.txnRequestIs r t ∗
+        traceutil.ownTraceOpt ot te ∗ txn.txnRequestIsU r t ∗
         ⌜txn.txnGetsOk t⌝ ∗ srvApi.kvLogLb E.γs F }}
       (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"Txn"))
         (Val #(GoInterface.ok ctx))) (Val #r))
@@ -850,7 +850,7 @@ theorem txn_applied [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (ρ : ReqN
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         isServerReq s E ρ ∗ isServerRead s E γr ∗ srvLeadTimeReader s ∗ idCred ρ.ids 1 ∗
         srvRdCall s E γr c ∗ context.isContext ctx cd ∗ context.libCtxOk ctx ∗ trace.spanCtxOk ctx ∗ traceutil.ctxTraceIs ctx ot ∗
-        traceutil.ownTraceOpt ot te ∗ txn.txnRequestIs r t ∗ srvApi.kvLogLb E.γs F ∗
+        traceutil.ownTraceOpt ot te ∗ txn.txnRequestIsU r t ∗ srvApi.kvLogLb E.γs F ∗
         txnPermit ρ.kv t Q ∗
         -- (FIT (A) step 2, #81) the cluster's workload, the transaction's writes within it
         kvWlIs ρ.kv wl ∗ ⌜KVOp.inWO wl (.txn t)⌝ }}

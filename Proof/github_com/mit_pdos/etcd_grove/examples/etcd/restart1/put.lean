@@ -134,13 +134,13 @@ theorem put.wp_proof
   have Ha := putRequestIs_alloc (GF := GF) «$a1_ptr»
     { state' := zeroValDef, Key' := ks, Value' := vs, Lease' := W64 0, PrevKv' := false,
       IgnoreValue' := false, IgnoreLease' := false, unknownFields' := slice.nil,
-      sizeCache' := W32 0 } (keyOf i) (valOf i) hkl
+      sizeCache' := W32 0 } (keyOf i) (valOf i) hkl rfl
   imod Ha $$ [«$a1»] with #Hr
   · isplitl [«$a1»]
     · iExactEq «$a1»
       congr 1
     iframe #
-  ihave #Hr' : txn.putRequestIs «$a1_ptr» (r1PutOp i) $$ []
+  ihave #Hr' : txn.putRequestIsU «$a1_ptr» (r1PutOp i) $$ []
   · iExactEq Hr
     rfl
   -- the call's `leadTimeMu` slot and `E.RD`, borrowed at level 2

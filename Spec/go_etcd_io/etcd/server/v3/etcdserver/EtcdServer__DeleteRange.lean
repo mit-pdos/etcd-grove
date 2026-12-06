@@ -44,7 +44,7 @@ abbrev EtcdServer.DeleteRange.spec : Prop :=
       isServerReqM E.authOn s E ρ ∗ srvLeadTimeReader s ∗ E.RD ∗ idCred ρ.ids 1 ∗ context.isContext ctx cd ∗ context.libCtxOk ctx ∗
       □ (⌜E.authOn = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) ∗ trace.spanCtxOk ctx ∗
       context.startTimeOk ctx ∗
-      txn.deleteRangeRequestIs r op ∗
+      txn.deleteRangeRequestIsU r op ∗
       -- (FIT (A), #81 7457510385) the cluster's workload `wl` (auth off: its pin; on: `none`), the delete within it
       kvWlIsM E.authOn ρ.kv wl ∗ ⌜KVOp.inWO wl (.deleteRange op)⌝ ∗
       deletePermitM E.authOn ρ.raft ρ.kv (hdrBoundM true s E tok) op Q ∗ srvApi.kvLogLb E.γs F }}

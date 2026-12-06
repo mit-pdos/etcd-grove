@@ -226,6 +226,8 @@ theorem EtcdServer.revokeExpiredLeases.wp_proof
           ihave ⟨Hr, %Hrnn⟩ := typedPointsto_not_null_dup _ _ _ $$ «$a1»
           iStructNamed Hr
           ipersist ID
+          ipersist unknownFields
+          ihave #Huf := EtcdPb.pbUfRo_of_nil _ _ $$ unknownFields
           ihave ⟨%tok, #Htk⟩ := auth.ctxToken_of_libCtxOk ctx $$ Hlib
           ihave #HtokC : □ (⌜E.authOn = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) $$ []
           · iintro !> -; iexact Htk
@@ -238,7 +240,10 @@ theorem EtcdServer.revokeExpiredLeases.wp_proof
             isplitr
             · iunfold leaseRevokeReqRO
               iframe ID
-              ipureintro; exact Hrnn
+              isplitr
+              · ipureintro; exact Hrnn
+              iexists []
+              iexact Huf
             iapply leaseRevokePermitM_false
           (try wp_auto)
           ihave Hdone : iprop(|={⊤}=> Ψ #()) $$ [HΨ Irun I1 It3 IloanI Ilt IRD]

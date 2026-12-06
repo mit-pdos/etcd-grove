@@ -24154,6 +24154,45 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   - `walHdl`'s new conjunct sits at `h.Sio`/`h.ext` with `h.satM` in scope.
   - The removed room bound was an over-claim in `wp_proofRestart`'s post.
 - **Landing waits on** Frans's and Upamanyu's OK.
+## 2026-12-06 — every level's `unknownFields` in `proto.MarshalIRR`'s pre (F1's real fix, step 2 of the walk's follow-up; #84, upamanyus worker session fd2397cc)
+
+- **Spec.** `proto.MarshalIRR.spec` (pre `apply.internalRaftRequestFullIs`, through `irrMarshalExtraIs`); the proposer
+  specs `EtcdServer.{Put,DeleteRange,Txn,LeaseGrant,LeaseRevoke,UserAdd,UserDelete,UserGet,UserGrantRole,UserRevokeRole,
+  RoleAdd,RoleDelete,RoleGet,RoleGrantPermission,RoleRevokePermission}.spec` (and `ModeSpecs.lean`'s restatements); the
+  gRPC request models' `recv` (`pbPutRequest`, `pbDeleteRangeRequest`, `pbTxnRequest`, `pbLeaseGrantRequest`,
+  `pbLeaseRevokeRequest`, the auth requests'), hence the `pb*RequestT_reg` axioms.
+- **Defect.** `irrMarshalExtraIs` owns the `unknownFields` of only the five presence-only sub-messages; every other level
+  (the request's, its header's, each sub-request's, a transaction's comparisons and operations at every depth) is
+  unowned, so `MarshalIRR`'s argument rests on no spec writing a lone `unknownFields` (the docstring's "Known exception
+  (F1)", guarded since kvscw-ufcheck by `etc/ufwrite-check.py`), which real protobuf-go's `proto.Merge` violates.
+- **Evidence.** `notes/axiom-review/marshalirr-walk.md` F1; the survey at `lean` `66235cbc23` (#84 7460632839): the
+  decoder side owns every level already (`EtcdPb.irrUfRo`, `apply.irrUfIs`); the proposer side's predicates
+  (`txn.putRequestIs`, `deleteRangeRequestIs`, `txnRequestIsW`, `leaseGrantReqOwn`, `leaseRevokeReqRO`, `auth.*ReqIs`)
+  and the gRPC `recv` they come from own exported fields only. Each `recv` is proved from the decoder's store into a fresh
+  zero struct (`ProtoMsgT.ReqSat`), whose `unknownFields` cell is fresh (`pbAuthEnableRequestT_reqSat` persists it).
+- **Proposed change.** Option A (coordinator-E #84 7460644362): one canonical spec per function, in the `unknownFields`
+  form. Each request predicate the proposers and `recv` use gains its levels' `unknownFields` read-only at some value
+  (`apply.ufRoIs T l`; for a transaction, `∃ c, EtcdPb.txnReqUfRo rt c`, the decoder side's per-level tree, which follows
+  the same pointer cells itself); the non-`unknownFields` predicate stays the definition the new one unfolds to, with no
+  second triple. `irrMarshalExtraIs` gains the request's and its header's cells (allocated by the proposer) and each
+  present sub-request's tree; the F1 paragraph of `MarshalIRR`'s docstring goes. `MarshalIRR` claims less (its pre owns
+  more); the proposer specs' pres own more; the `pb*RequestT_reg` axioms claim more (`recv` owns more), each discharged by
+  its ReqSat proof from the decoder's fresh cells. `etc/ufwrite-allow.txt` stays (its entries are a limit of the check).
+- **Decision.** Approved, coordinator-E #84 7460644362: option A; ledger first; a fresh `nomention` with polarity over
+  `MarshalIRR`, the proposer specs and the `_reg` axioms; a non-author review of the `_reg` claims with Go (is a
+  server-decoded request's `unknownFields`, at every level, a fresh cell no other goroutine holds, in particular under the
+  gRPC codec's buffer reuse); Txn first; the PerType files free (zeldovich-coordinator for grpc lead 13, #84 7460676561).
+- **Amendment (the same day, the implementation).** What the change touched beyond the list above:
+  `EtcdServer.Compact.spec`'s `compactReqIs` (the request is owned whole, so its unknown fields' bytes come with it, at
+  some fraction, `∃ du u, v.unknownFields' ↦*{du} u`; the gRPC `pbCompactionRequest.recvOwn` gives them, its ReqSat from
+  the decoder's fresh nil slice, the compactor's literals by `compactReqIs_of_nil`); the internal proposers, which own
+  their allocations (`publishV3`'s member attributes, `apply.memberAttrUfIs`; `Authenticate`'s
+  `InternalAuthenticateRequest`); the header, allocated by `processInternalRaftRequestOnce` (its join keeps
+  `hv.unknownFields' = nil`), as `irrIs_of_noHdr`'s new premise. Shapes: `irrNoHdrIs` is the old conjunction `∗
+  apply.irrUfNoHdrIs p rq`; `irrMarshalExtraIs` gains `irrUfNoHdrIs` and the header's `ufRoIs`; a user addition's
+  options and a permission grant's permission need no tree (their requests' predicates own them already,
+  `auth.userOptsAt`, `auth.ownPermW`); Lease's `recv` and predicates take the cell inline (`∃ u, EtcdPb.pbUfRo …`), the
+  auth proposer specs a separate `apply.ufRoIs` conjunct, Put/DeleteRange/Txn the `txn.*IsU` forms.
 ## 2026-12-06 — `Tx.Commit.spec` in the resource-to-update form (`R ∗ (R -∗ update)`; #88 W, `end`; helper H50)
 
 - **Spec.** `bbolt.Tx.Commit.spec` (`Spec/go_etcd_io/bbolt/Tx__Commit.lean`), a theorem.
@@ -24225,3 +24264,24 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   `respOk` would have. Notation: (e1)'s and (C)'s `<+` are written `List.Sublist …` in `ApiState.lean`,
   `InvWatchStore.lean` and `SentInv.lean`, because the infix sublist notation is scoped in `List`, which none of
   these files opens; the statements are the same.
+## 2026-12-06 — `Open.spec` gains `openDur` (#88 ask 2, the created `db` name's durability; helper H55)
+
+- **Spec.** `bbolt.Open.spec` (`Spec/go_etcd_io/bbolt/Open.lean`), a theorem; vocabulary in `ApiOpen.lean`.
+- **Defect.** At the crash invariant's holder, when `os.OpenFile` created `b` (outcome `some (x, s, i)`), the post says
+  nothing of the create's durability: a caller (the etcdapi server's opening → live step, `srvOpened.law`) cannot show
+  that a crash keeps the name `db`. `osCommitLb n` (a committed prefix) cannot express it: `Open`'s `fdatasync` of the
+  new file commits the create's entry `x` (and what it follows), not the prefix up to `x`.
+- **Evidence.** bbolt never syncs the directory (`nonissues/bbolt-create-dir-not-synced.md`); on configuration C a
+  file's fdatasync commits the journal transaction that created its name, and the trusted `Fsync` step models it
+  (`OsState.commitCreated`, `Impl.lean`; `examples/osfs/semantics/meta_file_fsync.go`, measured). Design:
+  `/shared/tmp/zeldovich-coordinator/issue88w/h53/DESIGN.md` (route A).
+- **Proposed change.** The success arm gains `openDur hd oc`: `osCommitted x` at the holder `inv` when `oc = some
+  (x, _, _)`, `emp` otherwise (a strengthening of a proved spec, in place). New proved Fs vocabulary: `osCommitted x`
+  (persistent: the log's entry `x` is committed), a committed set in `commitRes`, the Fsync step's commit of a create
+  entry (`wp_os_stepFsyncCm`), and the crash lemma `crashRest_regionX'` (`RegionCrashed`, `crashRest_region'`
+  unchanged).
+- **Dependency.** The `Fsync` step's `commitCreated` (`meta_file_fsync.go`) is **pending the user's review**; route A
+  builds on it, and is revisited if that review changes the `Fsync` step.
+- **Decision.** OK'd by coordinator-E (#88 7464058068: route A, `openDur` in `Open.spec`'s success arm,
+  `srvOpened.law` as written in DESIGN.md §a; building on `commitCreated` now, the dependency listed in the land
+  packet).
