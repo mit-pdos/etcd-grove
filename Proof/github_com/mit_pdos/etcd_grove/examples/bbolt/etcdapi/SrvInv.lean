@@ -388,9 +388,11 @@ def commitPost (sn : SrvNames) (g : Nat) (c : DbCfg) (q : Qp) (tok : Tok) (t : T
     clkLb τ ∗ ⌜Db = stEnd es0 ∧ ν' + c.n0 = c.ν0 + (nCommits es0 + 1)⌝)
 
 /-- **The read LP** (§B), in `DB.Begin(false)`'s update: the server's half of the committed data
-lent; `tok`'s read appended at the clock's current reading, spending `lpR tok`. -/
+lent; `tok`'s read appended at the clock's current reading, spending `lpR tok`. The database's namespace
+`c.γ.ns = dbN` (`Open`'s `γ.ns = N`) is a premise: the update's mask `⊤ \ ↑c.γ.ns` must hold `srvN`, `logN`,
+`clkN` before `srvCtx` is opened (coordinator-E, #88 7451183404). -/
 abbrev srvRead.law : Prop :=
-  ∀ (g : Nat) (sn : SrvNames) (c : DbCfg) (q : Qp) (tok : Tok) (τc : Clk),
+  ∀ (g : Nat) (sn : SrvNames) (c : DbCfg) (q : Qp) (tok : Tok) (τc : Clk), c.γ.ns = dbN →
     srvCtx (GF := GF) g sn ∗ logCtx ∗ clkCtx ∗ srvCell sn q (.live c) ∗ lpR tok ∗ tokCall tok τc ⊢
       readAUOf c.γ (readPost sn g c q tok)
 
@@ -406,22 +408,25 @@ abbrev srvRaise.law : Prop :=
 
 /-- **The writer's reset** (§B), after `Begin(true)`: the transaction began at `D_n` (`boltTx_base`);
 `boltCrashRec_close` then `boltCrashRec_new` set the record to `(D_n, D_n)`, so `δ := n`; `tok`'s
-read is appended, durable already. -/
+read is appended, durable already. The caller supplies `boltSyncs c.γ ∗ boltIno c.γ c.i` (its `Open`'s post):
+`srvRec`'s copies are under a later in `srvCtx`, and bbolt exports no `Timeless` instance for them yet
+(#88 7451183404, option (a); dropped once it does). -/
 abbrev srvReset.law : Prop :=
   ∀ (g : Nat) (sn : SrvNames) (c : DbCfg) (q : Qp) (tok : Tok) (τc : Clk) (tx : Loc) (D : Data),
     Fs.FsNoErr →
     srvCtx (GF := GF) g sn ∗ logCtx ∗ clkCtx ∗ srvCell sn q (.live c) ∗
-      bbolt.boltTx tx c.γ 1 (bbolt.TxView.wr D) ∗ lpR tok ∗ tokCall tok τc ⊢
+      bbolt.boltTx tx c.γ 1 (bbolt.TxView.wr D) ∗ lpR tok ∗ tokCall tok τc ∗
+      bbolt.boltSyncs c.γ ∗ bbolt.boltIno c.γ c.i ⊢
       |NC={⊤}=> srvCell sn q (.live c) ∗ bbolt.boltTx tx c.γ 1 (bbolt.TxView.wr D) ∗
         ∃ (es0 : List Ev) (τ : Clk), evDur (es0 ++ [Ev.read tok τ]) ∗ clkLb τ ∗ ⌜D = stEnd es0⌝
 
 /-- **The commit LP** (§B), in `Tx.Commit`'s update from `Db` to `S`: `boltCrashRec_take` and the
 server's half give all of the data at `ν`; B8′'s mark of `ν` and `boltCrashHole_synced` make the
 fallback `D_n`; `boltCrashRec_putStep` gives the record `(D_n, S)`, so `jx := n`, `n := n + 1`;
-`tok`'s commit of `t` appended, spending `lpC tok`. -/
+`tok`'s commit of `t` appended, spending `lpC tok`. The premise `c.γ.ns = dbN` as `srvRead`'s. -/
 abbrev srvCommit.law : Prop :=
   ∀ (g : Nat) (sn : SrvNames) (c : DbCfg) (q : Qp) (tok : Tok) (t : TxnA) (Db S : Data),
-    t.writable = true ∧ t.commit = true → S = (runTxnA Db t).1 → valsNE S →
+    c.γ.ns = dbN → t.writable = true ∧ t.commit = true → S = (runTxnA Db t).1 → valsNE S →
     srvCtx (GF := GF) g sn ∗ logCtx ∗ clkCtx ∗ srvCell sn q (.live c) ∗ lpC tok ∗ askedCommit tok t ⊢
       commitAUOf c.γ Db S (commitPost sn g c q tok t Db)
 

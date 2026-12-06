@@ -12,6 +12,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.apply
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.copyBucket
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.copyState
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.dump
+public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.etcdOptions
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.hashState
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.hashString
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.modelFrom
@@ -92,6 +93,10 @@ theorem wp_upTo :
 theorem wp_apply :
     EtcdGrove.bbolt_etcdapi.apply.spec (GF := GF) (hG := hG) :=
   EtcdGrove.bbolt_etcdapi.apply.wp_proof wp_writes wp_dump wp_copyState wp_copyBucket wp_rangeOf wp_upTo wp_pairs
+
+theorem wp_etcdOptions :
+    EtcdGrove.bbolt_etcdapi.etcdOptions.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.bbolt_etcdapi.etcdOptions.wp_proof
 
 theorem wp_hashString :
     EtcdGrove.bbolt_etcdapi.hashString.spec (GF := GF) (hG := hG) :=

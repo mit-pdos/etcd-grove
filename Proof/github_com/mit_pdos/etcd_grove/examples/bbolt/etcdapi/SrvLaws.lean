@@ -1029,6 +1029,16 @@ theorem srvOpenAU_holds_tl (hT : ∀ i D, Timeless (bbolt.fileHoldsMDurCI (GF :=
       imodintro
       iframe Hcell Hnc
 
+
+theorem srvCommit_law_holds : srvCommit.law (GF := GF) :=
+  fun g sn c q tok t Db S hns hwc hS hv => srvCommit_holds_ns g sn c q tok t Db S hns hwc hS hv
+
+theorem srvRead_law_holds : srvRead.law (GF := GF) :=
+  fun g sn c q tok τc hns => srvRead_holds_ns g sn c q tok τc hns
+
+theorem srvReset_law_holds : srvReset.law (GF := GF) :=
+  fun g sn c q tok τc tx D hfs => srvReset_holds_ext g sn c q tok τc tx D hfs
+
 end laws
 
 end bbolt_etcdapi
