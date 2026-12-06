@@ -112,6 +112,60 @@ theorem filterKey_zip (k : GoString) :
       obtain ⟨i, v, h1, h2, h3⟩ := ih2 e rest he
       exact ⟨i + 1, v, by simpa using h1, by simpa using h2, h3⟩
 
+/-- **The entries of a key, index by index** (the cache's reply against the KV's key-values): the two filtered
+lists have one length, and their `j`th elements are at one index of the unfiltered lists. -/
+theorem filterKey_idx (k : GoString) :
+    ∀ (m : KvMap) (s : List EtcdKv), m.map Prod.fst = s.map EtcdKv.key →
+      (m.filter (fun e => decide (e.1 = k))).length = (s.filter (fun v => decide (v.key = k))).length ∧
+      ∀ (j : Nat) (e : KvEntry) (v : EtcdKv), (m.filter (fun e => decide (e.1 = k)))[j]? = some e →
+        (s.filter (fun v => decide (v.key = k)))[j]? = some v → ∃ i : Nat, m[i]? = some e ∧ s[i]? = some v
+  | [], s, h => by
+    have : s = [] := by simpa using h.symm
+    subst this
+    exact ⟨rfl, fun j e v he _ => by simp at he⟩
+  | a :: m, [], h => by simp at h
+  | a :: m, b :: s, h => by
+    simp only [List.map_cons, List.cons.injEq] at h
+    obtain ⟨hab, hms⟩ := h
+    obtain ⟨ih1, ih2⟩ := filterKey_idx k m s hms
+    by_cases hk : a.1 = k
+    · have hbk : b.key = k := by rw [← hab]; exact hk
+      have hm' : (a :: m).filter (fun e => decide (e.1 = k)) = a :: m.filter (fun e => decide (e.1 = k)) := by
+        simp [hk]
+      have hs' : (b :: s).filter (fun v => decide (v.key = k)) = b :: s.filter (fun v => decide (v.key = k)) := by
+        simp [hbk]
+      rw [hm', hs']
+      refine ⟨by simp [ih1], fun j e v he hv => ?_⟩
+      cases j with
+      | zero =>
+        simp only [List.getElem?_cons_zero, Option.some.injEq] at he hv
+        exact ⟨0, by simp [he], by simp [hv]⟩
+      | succ j =>
+        simp only [List.getElem?_cons_succ] at he hv
+        obtain ⟨i, h1, h2⟩ := ih2 j e v he hv
+        exact ⟨i + 1, by simpa using h1, by simpa using h2⟩
+    · have hbk : ¬ b.key = k := by rw [← hab]; exact hk
+      have hm' : (a :: m).filter (fun e => decide (e.1 = k)) = m.filter (fun e => decide (e.1 = k)) := by
+        simp [hk]
+      have hs' : (b :: s).filter (fun v => decide (v.key = k)) = s.filter (fun v => decide (v.key = k)) := by
+        simp [hbk]
+      rw [hm', hs']
+      refine ⟨ih1, fun j e v he hv => ?_⟩
+      obtain ⟨i, h1, h2⟩ := ih2 j e v he hv
+      exact ⟨i + 1, by simpa using h1, by simpa using h2⟩
+
+/-- Under a prefix covering the key, the key's key-values are the same. -/
+theorem underPfx_filterKey (pfx k : GoString) (hk : pfx <+: k) (kvs : List EtcdKv) :
+    (txn.underPfx pfx kvs).filter (fun v => decide (v.key = k)) =
+      kvs.filter (fun v => decide (v.key = k)) := by
+  unfold txn.underPfx
+  rw [List.filter_filter]
+  apply List.filter_congr
+  intro v _
+  by_cases h : v.key = k
+  · subst h; simp [hk]
+  · simp [h]
+
 /-- **The cache's answer for a key** (see the file header): `s` the KV's key-values `kvs` under the prefix,
 the key under the prefix. -/
 theorem cacheAnswer (pfx k : GoString) (hk : pfx <+: k) (kvs : List EtcdKv) (m : KvMap)
