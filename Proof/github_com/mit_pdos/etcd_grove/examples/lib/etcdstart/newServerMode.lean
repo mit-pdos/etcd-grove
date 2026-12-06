@@ -478,7 +478,7 @@ theorem newServerMode.wp_proofRestart
   iunfold memberRestartBoot at Hmb
   icases Hmb with ⟨%Hρ, %Hnsn, #Hsrl, #Hidc, #Hpfxi, #Hidk, #HNZ0, #Hpmint, #Hrdctx, Hids, Hwtok, Hidx, Hcok, Hrev,
     Hnk, #Hkvinv⟩
-  obtain ⟨hraft, hc0, hch, hlog, hpfx, hΦs, hcmp0, hkcmp, hNx, hslg⟩ := Hρ
+  obtain ⟨hraft, hc0, hch, hlog, hpfx, hΦs, hcmp0, hNx, hslg⟩ := Hρ
   -- the stopped member's image, at its witnesses
   ihave Himg := memberRestartRes_boot _ _ _ _ _ $$ Hrr
   iunfold srvDiskImage at Himg
@@ -506,7 +506,7 @@ theorem newServerMode.wp_proofRestart
       γ id ρ' ρ E₀ N Φs γn dir .none S σ i A D mb Mr hraft Hρ' (by rw [hboot]; exact hrule) Hnsn hc0 hch
       hlog ⟨by simp, by simp [mvcc.rangeLimitMax]⟩
       (by simp [v3rpc.etcdMaxRequestBytesOk, v3rpc.etcdMaxRecvMsgSize, v3rpc.grpcOverheadBytes])
-      v3rpc.maxTxnOpsOk_default (by simpa using Hret) (hcmp0.trans hkcmp.symm) hNx Htb Hrb48 HrbN
+      v3rpc.maxTxnOpsOk_default (by simpa using Hret) hcmp0 hNx Htb Hrb48 HrbN
       hblen' hpfx hΦs ⟨fgp, Hfgp, rfl⟩ Hdirok (peerURLsDir_httpURL dir id peerAddr Hdirok Hdir)
       (etcdURLsFit_httpURL peerAddr Hpf) (etcdURLsFit_httpURL client Hcf)
       (raftNode.bootCfg_of _ rfl) (by rw [hvs]; exact Hdirps)

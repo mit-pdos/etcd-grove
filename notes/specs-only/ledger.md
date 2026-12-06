@@ -113,7 +113,13 @@ One entry per defect, newest first, in this format:
   precondition reaches `srvStopReq` through `memberUpL`'s `srvStopRight` (its stop channel's message); `etcdstart.Serve`
   never uses that channel (review: `notes/axiom-review/stop-scope-retention.md`).
   (T4) `etcdBootCOff_holds`'s `(cmpOf d).1 = false` becomes `sint.Z d.cfg.retention = 0` (compacting clients, kind 3, come
-  in).
+  in). As done (A2, branch `nocmp-a2/2026-12-06`), the same class in `clusterStartDCC` and `member_crash_boot`, and
+  below them, all defs- or linking-tier, none trusted: `clusterStartDCC`'s post `c.γk.cmp = false` becomes `c.γk.cmp =
+  (cmpOf d).1`; `memberClOk` drops `C.γk.cmp = false`; P3's `memberGen_boot.law` boots a first start at the names' mode
+  (`memberBoot … C.γk.cmp .none`, was `false`); `etcdstart.memberRestartFacts` drops `ρ.rd.kv.cmp = false` and
+  `memberRestartBoot`'s `E₀.cmp = false ∧ ρ.rd.kv.cmp = false` becomes `E₀.cmp = ρ.rd.kv.cmp` (`memberRestartFacts_alloc`
+  picks the stand-in at the KV names' mode); `memberBoot_restartFacts` at any mode. `member_crash_boot`'s fresh arm
+  uses `crashAware_dist.law` at the names' mode (`v3compactor.bootCfg_off` holds at any mode with the retention 0).
 - **Decision.** Stage A OK'd by coordinator-E (#84 7448274403); T1 in this form OK'd (#84 7448388749), with a fresh non-author
   review that checks in Go that `etcdstart.Serve` never reaches `s.stop` or `HardStop` (done: SOUND,
   `notes/axiom-review/stop-scope-retention.md`). Lands in two pieces (#84 7448713416): A1 = T1–T3, then A2 = T4.
