@@ -44,6 +44,7 @@ open github_com.anishathalye.porcupine github_com.anishathalye.porcupine.Theory
 open github_com.mit_pdos.etcd_grove.examples.lib.remote
 open github_com.mit_pdos.etcd_grove.examples.lib.txnwork
 open github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote EtcdGrove.etcd_txnlin
+open Classical
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt]
@@ -105,6 +106,7 @@ theorem cacheHistory.wp_proof
       iintro %id %i
       imodintro
       iintro %Φ' ⟨%Hid, Hin, Htt, HP⟩ HAU
+      iunfold cacheInOk at Hin
       icases Hin with ⟨%x0, %m, %Hm, #Hx⟩
       obtain ⟨rfl, hgen, hsel⟩ := Hm
       ihave %Hxf : ⌜x0.Kind' = m.kind ∧ x0.Key' = m.key ∧ x0.Val' = m.val⌝ $$ [Hx]
@@ -142,7 +144,8 @@ theorem cacheHistory.wp_proof
             cacheQ γkm γ γp ns.length id (boxIn x0) o' ∗ perclient.applyTok) -∗ Φ' #o')
         ihave Hch := pendH_choice γkm γ xv K $$ Hpend Hatt Hlc1 [HAU]
         · inext
-          unfold linAU
+          iapply linAUH_of_au
+          simp only [K]
           iexact HAU
         ihave #Hiv : (cacheR (GF := GF) γkm).ivAt (boxIn x0) xv $$ []
         · simp only [cacheR, kvR]
@@ -167,7 +170,7 @@ theorem cacheHistory.wp_proof
           · iapply (hS.dOk_ok (boxIn x0) rv xv o)
             isplit
             · iexact Hiv
-            · iexact Hvo
+            · rw [cacheR_ovRcv]; iexact Hvo
           iunfold cacheQ
           iexists j, x0, m
           iframe Hused Hdone
@@ -176,7 +179,6 @@ theorem cacheHistory.wp_proof
           imodintro
           iapply okFact_put γkm ns.length id x0 m hsel rv o.1
           iframe Hx Hfact
-          simp only [cacheR, kvR] at Hvo
           iexact Hvo
         · (try wp_auto)
           iapply HK
@@ -185,7 +187,7 @@ theorem cacheHistory.wp_proof
           · iapply (hS.dOk_err (boxIn x0) rv xv)
             isplit
             · iexact Hiv
-            · iexact Hvu
+            · rw [cacheR_unkRcv]; iexact Hvu
           iunfold cacheQ
           iexists j, x0, m
           iframe Hused Hdone
@@ -198,7 +200,6 @@ theorem cacheHistory.wp_proof
             itrivial
           iapply okFact_put γkm ns.length id x0 m hsel rv errM
           iframe Hx Hpf
-          simp only [cacheR, kvR] at Hvu
           iexact Hvu
       · -- a reader: a get through the cache, with a store reader from the pool
         have hidw : ¬ sint.Z id < (ns.length : Int) := by rw [← hnl]; exact Hif
@@ -224,7 +225,8 @@ theorem cacheHistory.wp_proof
         · iframe #
           iframe Hl0 HR Hst
           inext
-          unfold linAU
+          iapply linAUH_of_au
+          simp only [K]
           iexact HAU
         imod rd_giveBack γp _ N _ (sint.nat id, j) ⊤ (fun _ _ => CoPset.mem_full) $$ Hpool Hloan HR
           with ⟨Hl1, Hdone⟩
@@ -252,7 +254,8 @@ theorem cacheHistory.wp_proof
     isplitl []
     · iexact Hclock
     isplitl [Hlib]
-    · iexact Hlib
+    · rw [show (txnFam (GF := GF)).M.init = tSeq.init from rfl]
+      iexact Hlib
     isplitl [Ht0]
     · iexact Ht0
     rw [hcn]

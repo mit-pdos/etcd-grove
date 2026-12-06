@@ -518,6 +518,21 @@ theorem okFact_put (γkm : client.KMNames) (w : Nat) (id : w64) (x : Input) (m :
   unfold etcd_partition.okFactK etcdstart.okFactKM etcd_partition.revAtK etcdstart.kmRevAt
   iexact Hf
 
+/-- **lintest's update** (perclient's `decApplySpecId` at `txnFam`, `libState` `pendLibH γ`) is the
+pending-writes invariant's `linAUH` (the same model, `txnFamG`'s). -/
+theorem linAUH_of_au (γ : PendHNames) (Q : DH → IProp GF) :
+    iprop(|={⊤ \ EappH, ∅}=> ∃ s, pendLibH γ s ∗ ∀ s' d,
+      (pendLibH γ s' ∗ ⌜(txnFam (GF := GF)).M.step s d = some s'⌝) -∗ |={∅, ⊤ \ EappH}=> Q d) ⊢
+      linAUH γ Q := .rfl
+
+/-- The store's received output, unfolded. -/
+theorem cacheR_ovRcv (γkm : client.KMNames) (v : GoInterface) (o : VOut) :
+    (kvR (GF := GF) cacheG (kvSysT γkm.kv (cacheT γkm.ch)) kvEop).ovRcv v o = iprop(∃ y : Output, ⌜v = boxOut y⌝ ∗ outOwn y o.1) := rfl
+
+/-- The store's unknown output, unfolded. -/
+theorem cacheR_unkRcv (γkm : client.KMNames) (x : VIn cacheG) (v : GoInterface) :
+    (kvR (GF := GF) cacheG (kvSysT γkm.kv (cacheT γkm.ch)) kvEop).unkRcv x v = iprop(∃ y : Output, ⌜v = boxOut y⌝ ∗ outOwn y errM) := rfl
+
 /-- A reader's call has no fact. -/
 theorem okFact_reader (γkm : client.KMNames) (w : Nat) (id : w64) (i o : GoInterface)
     (h : ¬ sint.Z id < (w : Int)) : ⊢ cacheOkFact (GF := GF) γkm w id i o := by
