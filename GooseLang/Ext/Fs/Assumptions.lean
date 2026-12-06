@@ -156,7 +156,10 @@ state with a free fd, the result fd `-1`); `EISDIR` for an `unlink` of a directo
 `rmdir` of a directory with an entry; and the same two of the calls relative to a directory fd
 (2026-12-06, #88, pending review): `EISDIR` for an `unlinkat` without `AT_REMOVEDIR` of a name holding
 a directory, `ENOTEMPTY` for an `unlinkat` with it of a name holding a directory with an entry
-(`examples/osfs/semantics/meta_at_calls.go`, measured). Nothing for any other case or call (an `open` with no free fd
+(`examples/osfs/semantics/meta_at_calls.go`, measured; no `ENOENT` case for them: a covered `unlinkat` of
+an absent name may fail with any errno; `os.RemoveAll`'s model takes an `ENOENT` for success, which a
+covered `unlinkat` then gives only for an absent name: a present file's succeeds, a directory's gives
+`EISDIR`). Nothing for any other case or call (an `open` with no free fd
 included: Linux takes the fd first, `EMFILE`, and `NoMapLockErr` speaks of it). Each case is one
 where the semantics has no success (`Impl.lean`: `Unlink` succeeds only on a file, `Rmdir` only on an
 empty directory, both only where the entry exists; `Open` without `O_CREAT` only where the path
