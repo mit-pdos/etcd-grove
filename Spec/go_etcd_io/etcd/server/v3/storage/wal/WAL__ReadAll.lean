@@ -47,11 +47,12 @@ files `Open` selected (`decoder.Decode` to `io.EOF`; a torn or corrupt tail is a
 (`ZeroToEnd`) and fdatasync it (F-Z, needed under power loss: plan §2.4 item 2), fsync the WAL
 directory and the area (F-N4: `walNamed`), and make the encoder at the decoder's CRC.
 
-The atomic precondition's second premise (unit `locks`, session 5; ledger 2026-11-15): the WAL's `unl` is
-at least `walOpenPos` at `s`, as `Open(s)`'s update left it (the client, which did that `Open`, knows it): the
-handle registers the read segments' range at it (`walDirLks`, the purge's tie).
+The update raises the WAL's `unl` to `walOpenPos` at `s`, as `Open(s)`'s does (bookkeeping until the lock
+model, plan §6 Q1): the handle registers the read segments' range below it (`walDirLks`, the purge's tie).
+(Until 2026-12-06 a premise asked the client for `walOpenPos … ≤ unl`, which `Open`'s update made true but a
+crash in between need not keep: ledger, "`ReadAll` raises `unl`".)
 
-The third premise (R3-38, `notes/axiom-review/r3-38-marker-contract.md` §7a): the saved commits monotone
+The second premise (R3-38, `notes/axiom-review/r3-38-marker-contract.md` §7a): the saved commits monotone
 (`walCommitMono`), under which the loop's undoing of a dropped start record is the reader's `walLive`.
 
 *Success*: the read is `walReadAllOk` of the history (the fold from a position between the read
@@ -59,7 +60,8 @@ position and `walOpenPos`, at the fixed base `s`); the handle appends, with the 
 pending (`walOpenWFD … (walPendDrop I)`, which `RecordSnapshotDrop` takes), the history is
 synced (`walSyncedLb`) and named (`walNamed`), the handle's length fact and purge right. *Error*
 (an I/O error, a record the fold rejects, `ErrSnapshotNotFound`/`ErrSnapshotMismatch`): the handle is
-failed (`walReadFailedF`, only `Close` takes it). Both arms give `Q d`: the history is not changed,
+failed (`walReadFailedF`, only `Close` takes it). Both arms give `Q d`, `d` the state the update read:
+the history, cut and metadata are not changed (only `unl`),
 so the update commits wherever the proof reads the state (the synced mark and `named` raised by the
 syncs are lower bounds the program's copy may lag). The area's spine and a call permission are
 framed (`syncDir(filepath.Dir(dir))` opens the area). -/
@@ -72,10 +74,11 @@ abbrev go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.spec (P : WalPbIn GF) (
       WalFs.walAreaOk walCodec Mr R jr r ∗ osPathS R r (DFrac.own qp) jr ∗ osCallPerm (callKey R r) qc ∗
       walOpeningF w dir s i ∗
       (notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗ AU <{ ∃∃ d : WalDur, WalFs.walDiskAtI dir i d ∗
-          ⌜walOpenPos (d.H.map WalOpG.toM) s.1 ≤ d.unl ∧ walCommitMono (d.H.map WalOpG.toM)⌝ ∗
+          ⌜walCommitMono (d.H.map WalOpG.toM)⌝ ∗
           (⌜some s = walNewestPair (walValidSnaps (d.H.map WalOpG.toM) d.cut)⌝ ∨ WalFs.walTornI dir i) }>
         @ walAuMask, ∅
-        <{ WalFs.walDiskAtI dir i d, COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Q d }>) }}
+        <{ WalFs.walDiskAtI dir i { d with unl := max d.unl (walOpenPos (d.H.map WalOpG.toM) s.1) },
+          COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Q d }>) }}
     (App (Val (w @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.wal.WAL.ty @!! go!"ReadAll"))
       (Val #()))
   {{ (mdp : GoSlice) (hp : Loc) (sl : GoSlice) (err : GoInterface),
