@@ -100,7 +100,7 @@ from a start state `σ` with `ServerStart m σ`, the machine's file start resour
 P3, from the member's share). Over named hypotheses only, which its linking module passes, quantified over the
 names `c` the start chooses and the member `i`:
 * P4's (`member_crash_boot`'s, see there): `hboot` (P3's `memberGen_boot.law`), `hcrash` (P6's
-  `memberGenS_crash_law_holds` at `etcdCQ`), `hNS` (`NewServer.crashAware_dist.law`, A's crash-aware `NewServer`),
+  `memberGenS_crash_law_holds` at `etcdCQ`), `hNS` (`NewServer.arm.law` at the generation's custody, one-spec M3; until then `NewServer.crashAware_dist.law`),
   `hServe` (`Serve_dist.specCanon`), `wp_MarshalBoot`, `wp_bootstrap_dist` (`bootstrap.wp_proof_dist`), and `hCrashC`
   (`bootstrap.specCrashContract`, proved by S5: the server Link's `wp_bootstrapCrashContract`; until M-1 the interim law C-I2);
 * `hFirst`: P3's `memberFirst_of_share.law` (the first generation from the start's share), not proved yet.
@@ -127,9 +127,12 @@ theorem clusterStartDCC [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Sema
           (memberCrash.memberKeepFOf (memberClD c d boot) (memberCfgD d i) (memberIdD d i) KeepB KeepBc)
           KeepB KeepBc)
         etcdCQ)
-    (hNS : ∀ (i : Nat) (L : GooseLocalGS etcdDistGF) (ds : DataDir) (on cmp : Bool),
-      NewServer.crashAware_dist.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) ds on cmp
-        (memberCrash.memberKbOf (memberIdD d i) KeepB) (memberCrash.memberKbcOf (memberIdD d i) KeepBc))
+    (hNS : ∀ (i : Nat) (L : GooseLocalGS etcdDistGF) (γph γt : GName) (kr : SrvKeepKey etcdDistGF) (ds : DirState)
+      (on cmp : Bool),
+      NewServer.arm.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)
+        (.gen ⟨inferInstance, inferInstance, inferInstance⟩ L γph γt kr
+          (memberCrash.memberKbOf (memberIdD d i) KeepB) (memberCrash.memberKbcOf (memberIdD d i) KeepBc))
+        ds on cmp)
     (hServe : ∀ L : GooseLocalGS etcdDistGF, Serve_dist.specCanon (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
     (wp_MarshalBoot : ∀ L : GooseLocalGS etcdDistGF,
       proto.MarshalBootConfChange.spec (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
