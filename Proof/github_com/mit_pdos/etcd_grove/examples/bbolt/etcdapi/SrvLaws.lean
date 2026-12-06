@@ -1128,7 +1128,7 @@ theorem srvBoot_nameCrash (g : Nat) (sn : SrvNames) (evs : List Ev) (h : Fs.Name
   icases Hp with ⟨Hb, Hcl, >#HnC, Hf⟩
   imod Hclose $$ [Hg Hc Hb Hcl Hf] with -
   · inext
-    iexists evs', δ, SrvCell.boot evs' h
+    iexists evs', δ, SrvCell.boot evs h
     iframe Hg Hc
     dsimp only
     iframe Hb Hcl HnC Hf
@@ -1158,8 +1158,8 @@ theorem srvOpened_law_holds : srvOpened.law (GF := GF) := by
   icases Hp with ⟨>%hp, Hrec, Hx⟩
   obtain ⟨hδ, hns⟩ := hp
   imod later_exists_except0 $$ Hx with ⟨%h', Hx⟩
-  icases Hx with ⟨>Hcl', -, -⟩
   unfold dbClaim
+  icases Hx with ⟨>Hcl', -, -⟩
   ihave %hh := Fs.osNames_agree _ _ _ _ _ _ $$ Hcl' Hdb
   subst hh
   -- the record's half of the data agrees with the caller's
@@ -1339,7 +1339,7 @@ theorem dbName_crash (Q : Fs.OsState → Fs.OsState → Prop) (L L' : GooseLocal
         Fs.crashRest Q (Fs.gooseOsGS (L := L)) (Fs.gooseOsGS (L := L')) D tt V' := by
   iintro #Hsh Hr Hcl Hnc
   unfold dbNameCrash
-  icases Hnc with ⟨%n, %X, #Hlb, #HX, %hP⟩
+  icases Hnc with ⟨%n, %X, #Hlb, HX, %hP⟩
   ihave Hcls : Fs.osClaims L [((j, Fs.NameSet.only [dbName], h), DFrac.own (1 : Qp).half)] $$ [Hcl]
   · unfold Fs.osClaims dbClaim; iapply BigSepL.bigSepL_singleton.2; iexact Hcl
   imod Fs.crashRest_regionX' Q L L' D tt V' R _ n X ⊤ CoPset.subseteq_top $$ Hsh Hr Hcls Hlb HX
