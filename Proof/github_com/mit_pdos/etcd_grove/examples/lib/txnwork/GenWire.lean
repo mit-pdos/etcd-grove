@@ -458,6 +458,178 @@ theorem genIn_bytes (m : InM) (hx : GenShape m) (hk : m.kind = W64 3) : (txW m).
   obtain ⟨c', hc', rfl⟩ := List.mem_map.1 hcm
   exact cmpM_bytes c' (hcs c' (List.mem_append_left _ hc'))
 
+/-! ## The nodes -/
+
+/-- The comparisons and operations at a place. -/
+def vAt (x : InM) (j : Int) : Nat :=
+  (if j < 0 then x.cmps else (x.subs.getD j.toNat ⟨[], [], []⟩).cmps).length + (opsAt x j).length
+
+/-- The comparisons and operations at place `i` and at the places reachable from it. -/
+def vTot (x : InM) (i : Int) : Nat := vAt x i + ((reachAt x i).map (vAt x)).sum
+
+theorem sum_vTot (x : InM) (K : List Int) :
+    (K.map (vTot x)).sum = (K.map (vAt x)).sum + ((K.flatMap (reachAt x)).map (vAt x)).sum := by
+  induction K with
+  | nil => rfl
+  | cons a K ih =>
+    simp only [List.map_cons, List.sum_cons, List.flatMap_cons, List.map_append, List.sum_append,
+      ih, vTot]
+    try omega
+
+theorem vTot_unfold (x : InM) (i : Int) :
+    vTot x i = vAt x i + ((kidsAt x i).map (vTot x)).sum := by
+  rw [vTot, reachAt_eq, List.map_append, List.sum_append, sum_vTot]
+  try omega
+
+theorem wOne_leaf_nodes (x : InM) (fr : Int) (op : TOp) (hg : opOkG op) (k3 : op.Kind' ≠ W64 3) :
+    (wOne x fr op).nodes = 1 := by
+  rcases wOne_leaf x fr op hg k3 with ⟨-, h⟩ | ⟨-, h⟩ | ⟨-, h⟩ <;> rw [h]
+  · unfold txn.putTxnOp
+    split
+    · simp [TxnOp.nodes]
+    · split <;> simp [TxnOp.nodes]
+  · simp [TxnOp.nodes]
+  · simp [TxnOp.nodes]
+
+/-- **The nodes of a generated branch's wire operations**: one per operation, and the comparisons and
+operations of the places it references. -/
+theorem wOpsL_nodes (x : InM) (hok : ∀ op ∈ allOpsL x, opOkG op) :
+    ∀ (n : Nat) (i : Int), (x.subs.length - i).toNat = n → -1 ≤ i → ∀ l : List TOp,
+      (∀ o ∈ l, o ∈ allOpsL x) → ((wOpsL x i l).map TxnOp.nodes).sum ≤ l.length + ((refsIn x i l).map (vTot x)).sum := by
+  intro n
+  induction n using Nat.strongRecOn with
+  | _ n IH =>
+  intro i hn hi l
+  induction l with
+  | nil => intro _; rw [wOpsL_nil]; simp
+  | cons op l ihl =>
+    intro hl
+    have hl' : ∀ o ∈ l, o ∈ allOpsL x := fun o h => hl o (List.mem_cons_of_mem _ h)
+    rw [wOpsL_cons x hok i op l hl, show refsIn x i (op :: l) = refsIn x i [op] ++ refsIn x i l
+      from refsIn_append x i [op] l]
+    simp only [List.map_cons, List.sum_cons, List.map_append, List.sum_append, List.length_cons]
+    have h1 := ihl hl'
+    have h2 : (wOne x i op).nodes ≤ 1 + ((refsIn x i [op]).map (vTot x)).sum := by
+      by_cases k3 : op.Kind' = W64 3
+      · rw [wOne_txnW x i op k3]
+        simp only [TxnOp.nodes, List.length_map]
+        by_cases hv : i < sint.Z op.Sub' ∧ sint.Z op.Sub' < x.subs.length
+        · obtain ⟨nd, hnd⟩ : ∃ nd, nd = x.subs.getD (sint.Z op.Sub').toNat ⟨[], [], []⟩ := ⟨_, rfl⟩
+          have hc : nodeTxL x i (sint.Z op.Sub') = ⟨nd.cmps, nd.thn, nd.els, sint.Z op.Sub'⟩ := by
+            unfold nodeTxL; rw [if_pos hv, hnd]
+          have hsub := nodeTx_ops_sub x i (sint.Z op.Sub')
+          rw [hc] at hsub ⊢
+          simp only at hsub ⊢
+          have hr : refsIn x i [op] = [sint.Z op.Sub'] := by simp [refsIn, rawRefs, k3, hv]
+          have hlt : (x.subs.length - sint.Z op.Sub').toNat < n := by omega
+          have ht := IH _ hlt (sint.Z op.Sub') rfl (by omega) nd.thn
+            (fun o h => hsub o (List.mem_append_left _ h))
+          have he := IH _ hlt (sint.Z op.Sub') rfl (by omega) nd.els
+            (fun o h => hsub o (List.mem_append_right _ h))
+          have hw := vTot_unfold x (sint.Z op.Sub')
+          have hops : opsAt x (sint.Z op.Sub') = nd.thn ++ nd.els := by
+            unfold opsAt nodeOps; rw [if_neg (by omega), hnd]
+          have hva : vAt x (sint.Z op.Sub') = nd.cmps.length + (nd.thn ++ nd.els).length := by
+            unfold vAt; rw [if_neg (by omega), ← hnd, hops]
+          unfold kidsAt at hw
+          rw [hops, refsIn_append, List.map_append, List.sum_append, hva, List.length_append] at hw
+          rw [hr]
+          simp only [List.map_cons, List.map_nil, List.sum_cons, List.sum_nil]
+          omega
+        · have hc : nodeTxL x i (sint.Z op.Sub') = ⟨[], [], [], x.subs.length⟩ := by
+            unfold nodeTxL; rw [if_neg hv]
+          rw [hc]
+          simp only [wOpsL_nil, List.map_nil, List.sum_nil, List.length_nil]
+          omega
+      · rw [wOne_leaf_nodes x i op (hok op (hl op List.mem_cons_self)) k3]
+        omega
+    omega
+
+theorem vTot_top_le (x : InM) (hnd : (allRefs x).Nodup) :
+    vTot x (-1) ≤ x.cmps.length + x.thn.length + x.els.length +
+      (x.subs.map fun n => n.cmps.length + n.thn.length + n.els.length).sum := by
+  have hN := reachAt_nodup x hnd (-1) (Int.le_refl _)
+  have hsub : reachAt x (-1) ⊆ (List.range x.subs.length).map (fun k : Nat => (k : Int)) := by
+    intro j hj
+    have := reachAt_gt x (-1) j hj
+    exact List.mem_map.2 ⟨j.toNat, List.mem_range.2 (by omega), by omega⟩
+  have h1 := subperm_sum_le (vAt x) (List.subperm_of_subset hN hsub)
+  have h2 : ((List.range x.subs.length).map (fun k : Nat => (k : Int))).map (vAt x) =
+      (List.range x.subs.length).map (fun k => (fun n : NodeM => n.cmps.length + (nodeOps n).length)
+        (x.subs.getD k ⟨[], [], []⟩)) := by
+    rw [List.map_map]
+    congr 1 <;> (try funext k) <;> (try simp [Function.comp, vAt, opsAt])
+  rw [h2] at h1
+  have h1' := Nat.le_trans h1
+    (Nat.le_of_eq (sum_range_getD x.subs ⟨[], [], []⟩ (fun n => n.cmps.length + (nodeOps n).length)))
+  have h3 : (x.subs.map fun n => n.cmps.length + (nodeOps n).length).sum ≤
+      (x.subs.map fun n => n.cmps.length + n.thn.length + n.els.length).sum :=
+    sum_map_le _ _ _ (fun n _ => by simp only [nodeOps, List.length_append]; omega)
+  have h4 : vAt x (-1) = x.cmps.length + (x.thn ++ x.els).length := by
+    unfold vAt opsAt; rw [if_pos (by omega), if_pos (by omega)]
+  unfold vTot
+  rw [h4, List.length_append]
+  omega
+
+/-- **A generated transaction has at most `1408` comparisons and operations, at every depth.** -/
+theorem genIn_nodes (m : InM) (hx : GenShape m) (hk : m.kind = W64 3) : (txW m).nodes ≤ 1408 := by
+  have hc := chkOk_of_gen m hx hk
+  obtain ⟨-, -, -, -, -, ⟨hnd, -⟩, h3⟩ := hx
+  obtain ⟨hc1, ht1, he1, -, -, -, hsum, -⟩ := h3 hk
+  have hv := vTot_top_le m hnd
+  have hw := vTot_unfold m (-1)
+  have ha : vAt m (-1) = m.cmps.length + (m.thn ++ m.els).length := by
+    unfold vAt opsAt; rw [if_pos (by omega), if_pos (by omega)]
+  have hkid : kidsAt m (-1) = refsIn m (-1) m.thn ++ refsIn m (-1) m.els := by
+    unfold kidsAt opsAt; rw [if_pos (by omega), refsIn_append]
+  rw [ha, hkid, List.map_append, List.sum_append, List.length_append] at hw
+  have ht := wOpsL_nodes m hc.ops _ (-1) rfl (Int.le_refl _) m.thn (fun o h => top_ops_sub m o (List.mem_append_left _ h))
+  have he := wOpsL_nodes m hc.ops _ (-1) rfl (Int.le_refl _) m.els (fun o h => top_ops_sub m o (List.mem_append_right _ h))
+  rw [show txW m = _ from txnWireOf_txnOfIn m]
+  unfold TxnModel.nodes
+  simp only [List.length_map]
+  omega
+
+/-! ## The depth -/
+
+mutual
+theorem opDepth_le_nodes : (o : TxnOp) → txnOpDepth o ≤ 2 * o.nodes
+  | .txn cs ts es => by
+    have h1 := opsDepth_le_nodes ts
+    have h2 := opsDepth_le_nodes es
+    have hd : (if cs.isEmpty then 0 else 1) ≤ cs.length := by cases cs <;> simp
+    simp only [txnOpDepth, TxnOp.nodes]
+    omega
+  | .get _ => by simp [txnOpDepth, TxnOp.nodes]
+  | .put _ _ _ => by simp [txnOpDepth, TxnOp.nodes]
+  | .delete _ => by simp [txnOpDepth, TxnOp.nodes]
+  | .putKeep _ _ => by simp [txnOpDepth, TxnOp.nodes]
+  | .putIgnVal _ _ => by simp [txnOpDepth, TxnOp.nodes]
+theorem opsDepth_le_nodes : (l : List TxnOp) → txnOpsDepth l ≤ 2 * (l.map TxnOp.nodes).sum
+  | [] => by simp [txnOpsDepth]
+  | o :: os => by
+    have h1 := opDepth_le_nodes o
+    have h2 := opsDepth_le_nodes os
+    simp only [txnOpsDepth, List.map_cons, List.sum_cons]
+    omega
+end
+
+theorem modelDepth_le_nodes (t : TxnModel) : txnModelDepth t ≤ 2 + 2 * t.nodes := by
+  have h1 := opsDepth_le_nodes t.thenOps
+  have h2 := opsDepth_le_nodes t.elseOps
+  unfold txnModelDepth TxnModel.nodes
+  split <;> omega
+
+theorem genIn_depth (m : InM) (hx : GenShape m) (hk : m.kind = W64 3) : txnDepthOk (txW m) := by
+  have h1 := genIn_nodes m hx hk
+  have h2 := modelDepth_le_nodes (txW m)
+  unfold txnDepthOk EtcdPb.pbRecursionLimit
+  omega
+
+/-- **A generated transaction fits a gRPC message.** -/
+theorem genIn_size (m : InM) (hx : GenShape m) (hk : m.kind = W64 3) : txnSizeOk (txW m) :=
+  txnSizeOk_of_bounds (genIn_bytes m hx hk) (genIn_nodes m hx hk) (by omega)
+
 end pure
 
 end etcd_txnlin
