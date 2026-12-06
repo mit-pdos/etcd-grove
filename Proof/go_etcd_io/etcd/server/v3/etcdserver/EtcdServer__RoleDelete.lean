@@ -28,7 +28,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 theorem EtcdServer.RoleDelete.wp_proof : EtcdServer.RoleDelete.spec (GF := GF) (hG := hG) := by
   intro s ctx r role P Q
-  wp_start as ⟨#Hr, HP, #Hraft⟩
+  wp_start as ⟨#Hr, #Hruf, HP, #Hraft⟩
   (try wp_auto)
   ihave ⟨Hirr, %Hirrn⟩ := typedPointsto_not_null_dup _ _ _ $$ «$a1»
   iStructNamed Hirr

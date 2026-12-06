@@ -33,7 +33,7 @@ theorem EtcdServer.UserAdd.wp_proof
     (h_gen : bcrypt.GenerateFromPassword.spec (GF := GF) (hG := hG)) :
     EtcdServer.UserAdd.spec (GF := GF) (hG := hG) := by
   intro s ctx ast r name pw hpw o b P Q
-  wp_start as ⟨#Hast, #Hcost, %Hrnn, #HN, Hpw, Hhpw, #Ho, #Hopts, HP, #Hraft⟩
+  wp_start as ⟨#Hast, #Hcost, %Hrnn, #HN, #Hruf, Hpw, Hhpw, #Ho, #Hopts, HP, #Hraft⟩
   wp_auto
   ihave #Hb64 : isPkgInit (PROP := IProp GF) pkg_id.encoding.base64 $$ []
   · solve_pkg_init

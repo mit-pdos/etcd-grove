@@ -29,7 +29,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 theorem EtcdServer.UserGrantRole.wp_proof : EtcdServer.UserGrantRole.spec (GF := GF) (hG := hG) := by
   intro s ctx r user role P Q
-  wp_start as ⟨#Hr, HP, #Hraft⟩
+  wp_start as ⟨#Hr, #Hruf, HP, #Hraft⟩
   (try wp_auto)
   ihave ⟨Hirr, %Hirrn⟩ := typedPointsto_not_null_dup _ _ _ $$ «$a1»
   iStructNamed Hirr
