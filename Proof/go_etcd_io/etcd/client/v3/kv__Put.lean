@@ -92,9 +92,7 @@ theorem kv.Put.wp_generic
         icases Hback with (%hn | #hctx | #hm)
         · exact absurd ⟨e0, H0.1, H0.2.1, H0.2.2⟩ hn
         · iright
-          iunfold go_etcd_io.etcd.cache.v3.ctxErrIs at hctx
-          icases hctx with ⟨%e', %m', %H', -⟩
-          ipureintro; exact ⟨e', H'.1, H'.2.2⟩
+          iexact hctx
         · ileft
           iapply ifcErrOut_notin
           unfold notHandlerErr go_etcd_io.etcd.cache.v3.notDescIn
@@ -125,9 +123,7 @@ theorem kv.Put.wp_generic
           ileft
           iapply (ifcErrOut_intro _ _ _ _ d) $$ Hd2 Heo1
         · iright
-          iunfold go_etcd_io.etcd.cache.v3.ctxErrIs at hctx
-          icases hctx with ⟨%e', %m', %H', -⟩
-          ipureintro; exact ⟨e', H'.1, H'.2.2⟩
+          iexact hctx
       unfold putCallOut
       iright
       iframe #
@@ -181,7 +177,7 @@ theorem kv.Put.wp_proof
   wp_apply wp_OpPut key val sl gs $$ [] as %opv #Hat
   · iframe #; ipureintro; exact Hnp
   wp_apply wp_Do api γ dup ci cd opv (opPutModel key val gs) Q $$ [Hlt Hrun]
-    as %r %err ⟨Hlt, Hout⟩
+    as %r %err ⟨Hlt, Heo, Hout⟩
   · iframe #
     iframe Hlt
     isplitl [Hrun]; rotate_left
@@ -209,24 +205,64 @@ theorem kv.Put.wp_proof
     rw [H1 rfl]
     iapply HΦ
     iframe Hlt
-    iapply putCallOut_st
-    unfold putCallOut
     ileft
-    iframe
-    ipureintro; rfl
+    isplitr
+    · ipureintro; rfl
+    icases Hm with ⟨%m, Hm, Hs⟩
+    iunfold putStOk at Hs
+    icases Hs with ⟨%σ, HQ, %Hs, #Hrv⟩
+    iexists m, σ
+    iframe Hm HQ Hrv
+    ipureintro; exact Hs
   · obtain ⟨Hne, Hce', Hnull⟩ := Herr
-    ihave ⟨%mC, #HmC⟩ := go_etcd_io.etcd.cache.v3.statusErrOk_descIs _ $$ Hse
-    wp_apply wp_ContextError ci cd err mC $$ [$Hse $HmC] as %err' ⟨%Herr', #Hse', #Hclw, -⟩
+    -- (kvscw, #84) the error's description, with the refusal outcome `kv.Do` gives at it (none if the
+    -- error is the context's, whose description is no handler's, or if the client may resend)
+    ihave ⟨%d, #Hd, W⟩ : iprop(∃ d : GoString, go_etcd_io.etcd.cache.v3.descIs err d ∗
+        (⌜dup = false⌝ -∗ ⌜d = go_etcd_io.etcd.cache.v3.keyNotFoundDesc⌝ -∗
+          ∃ σ : KVState, Q σ ∗ ⌜putRefusedAt (putWireOf (opPutModel key val gs)) σ⌝)) $$ [Heo]
+    · icases Heo with (#Hci | Heo)
+      · ihave ⟨%m, #Hm, %hm⟩ := ctxErrIs_descOut err Hce' $$ Hci
+        iexists m
+        iframe Hm
+        iintro - %he
+        subst he
+        exact absurd keyNotFoundDesc_mem_handlerDescs hm
+      · cases dup
+        · ihave ⟨%d, #Hd, W⟩ := Heo $$ %(⟨Ht, rfl, Hne⟩)
+          iexists d
+          iframe Hd
+          iintro -
+          iexact W
+        · ihave ⟨%d, #Hd⟩ := go_etcd_io.etcd.cache.v3.statusErrOk_descIs _ $$ Hse
+          iexists d
+          iframe Hd
+          iintro %h
+          simp at h
+    wp_apply wp_ContextError ci cd err d $$ [$Hse $Hd] as %err' ⟨%Herr', #Hse', #Hclw, #Hd', -⟩
     · iframe #; ipureintro; exact fun _ => Hce'
     ihave #Hcl' := Hclw $$ Hcl
     iapply HΦ
     iframe Hlt
-    iapply putCallOut_st
-    unfold putCallOut
     iright
-    iframe #
-    ipureintro
-    exact ⟨(Herr'.2 Hne).1, (Herr'.2 Hne).2, Hnull⟩
+    isplitr
+    · ipureintro; exact ⟨(Herr'.2 Hne).1, Hnull⟩
+    isplitr
+    · unfold kvErr
+      iframe #
+      ipureintro; exact (Herr'.2 Hne).2
+    iintro %hdup
+    icases Hd' with (Hd' | #hctx)
+    · icases Hd' with (%hn | #Hd2)
+      · exact absurd hn Hne
+      iexists d
+      iframe Hd2
+      iapply W $$ %hdup
+    · ihave ⟨%m, #Hm, %hm⟩ := ctxErrIs_descOut err' (Herr'.2 Hne).2 $$ hctx
+      iexists m
+      iframe Hm
+      iintro %he
+      subst he
+      exact absurd keyNotFoundDesc_mem_handlerDescs hm
 
 end proof
 

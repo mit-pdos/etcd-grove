@@ -341,7 +341,7 @@ theorem kv_txn_commit_km [HasExt reflectExt] (api tp : Loc) (addr : List GoStrin
       isplitl []; rotate_left
       · ipureintro; exact txnSizeOk_wireOf hsz
       simp only [intuitionisticallyIf, Bool.false_eq_true, ↓reduceIte]
-      iright; ileft
+      iright; iright; ileft
       isplitl []
       · ipureintro; exact ⟨hro, hs⟩
       iunfold kvReadAu at Hau
@@ -352,7 +352,7 @@ theorem kv_txn_commit_km [HasExt reflectExt] (api tp : Loc) (addr : List GoStrin
     iintro %resp %err ⟨Hlt, Hout⟩
     iapply HΦ
     iframe Hlt
-    icases Hout with (⟨%Herr, %m, %σ, #Hm, #HQ, %Hs, -⟩ | ⟨%Herr, #Hke⟩)
+    icases Hout with (⟨%Herr, %m, %σ, #Hm, #HQ, %Hs, -⟩ | ⟨%Herr, #Hke, -⟩)
     · subst Herr
       iunfold kmSeenQ at HQ
       icases HQ with ⟨#Hlb, %Hpre⟩
@@ -384,7 +384,7 @@ theorem kv_txn_commit_km [HasExt reflectExt] (api tp : Loc) (addr : List GoStrin
       isplitl [Hau]; rotate_left
       · ipureintro; exact txnSizeOk_wireOf hsz
       simp only [intuitionisticallyIf, Bool.false_eq_true, ↓reduceIte]
-      iright; iright
+      iright; iright; iright
       isplitl []
       · ipureintro; exact ⟨hro, txnPlain_wire _ hp hx hl⟩
       iunfold kvOpAu1 at Hau
@@ -395,11 +395,11 @@ theorem kv_txn_commit_km [HasExt reflectExt] (api tp : Loc) (addr : List GoStrin
     iintro %resp %err ⟨Hlt, Hout⟩
     iapply HΦ
     iframe Hlt
-    icases Hout with (⟨%Herr, %m, %σ, #Hm, HQ, %Hs, -⟩ | ⟨%Herr, #Hke⟩)
+    icases Hout with (⟨%Herr, %m, %σ, #Hm, HQ, %Hs, -⟩ | ⟨%Herr, #Hke, -⟩)
     · subst Herr
       iunfold kmWriteQ at HQ
       icases HQ with ⟨#Hlb2, #Hlb, %Hpre, Htok⟩
-      obtain ⟨hsucc, hrel, hrev, h63, hok, hok2⟩ := Hs
+      obtain ⟨hsucc, hrel, hrev, h63, hok, hok2, -⟩ := Hs
       have hok2 := hok2 trivial
       have hstep := kvOpStep_txn_km σ _ hp hfree
       rw [srvRunTxn_km σ _ hp hok] at hsucc hrel hrev hstep hok2

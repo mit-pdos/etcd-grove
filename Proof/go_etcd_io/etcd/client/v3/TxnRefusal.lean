@@ -380,6 +380,63 @@ theorem checkRel_desc {a : v3rpc.CheckErr} {b : Option v3rpc.CheckErr} (h : txnC
       go_etcd_io.etcd.cache.v3.keyNotFoundDesc go_etcd_io.etcd.cache.v3.dupKeyDesc
       go_etcd_io.etcd.cache.v3.tooManyOpsDesc; decide
 
+/-! ### The handler's refusal of a model transaction is never key-not-found's (kvscw, #84) -/
+
+mutual
+/-- The check of a model operation's wire form (`txnReqOp`) never answers `ErrGRPCKeyNotFound`: that
+is the check's answer to an empty operation only, which the client's builder never sends. -/
+theorem opCheck_txnReqOp_ne : ∀ (n : Int) (op : TxnOp),
+    v3rpc.opCheck n (txnReqOp op) ≠ some .keyNotFound
+  | n, .get o => by
+    simp only [txnReqOp, v3rpc.opCheck, v3rpc.rangeCheck]; (repeat' split) <;> simp
+  | n, .delete o => by
+    simp only [txnReqOp, v3rpc.opCheck, v3rpc.deleteCheck]; (repeat' split) <;> simp
+  | n, .put k v l => by
+    simp only [txnReqOp, v3rpc.opCheck, v3rpc.putCheck]; (repeat' split) <;> simp
+  | n, .putKeep k v => by
+    simp only [txnReqOp, v3rpc.opCheck, v3rpc.putCheck]; (repeat' split) <;> simp
+  | n, .putIgnVal k l => by
+    simp only [txnReqOp, v3rpc.opCheck, v3rpc.putCheck]; (repeat' split) <;> simp
+  | n, .txn cs ts es => by
+    simp only [txnReqOp]
+    rw [opCheck_txn_eq]
+    have h1 := opsCheck_txnReqOps_ne (n - v3rpc.txnWidth cs (txnReqOps ts) (txnReqOps es)) ts
+    have h2 := opsCheck_txnReqOps_ne (n - v3rpc.txnWidth cs (txnReqOps ts) (txnReqOps es)) es
+    (repeat' split) <;> simp_all
+
+/-- `opCheck_txnReqOp_ne` of each operation. -/
+theorem opsCheck_txnReqOps_ne : ∀ (n : Int) (ops : List TxnOp),
+    v3rpc.opsCheck n (txnReqOps ops) ≠ some .keyNotFound
+  | n, [] => by simp [txnReqOps, v3rpc.opsCheck]
+  | n, op :: ops => by
+    simp only [txnReqOps]
+    rw [v3rpc.opsCheck_cons]
+    have h1 := opCheck_txnReqOp_ne n op
+    have h2 := opsCheck_txnReqOps_ne n ops
+    split <;> simp_all
+end
+
+/-- **The handler never refuses a model transaction with key-not-found** (`txnRefusal`): its
+key-not-found refusal is the apply's (`txnRefusedAt`). -/
+theorem txnRefusal_ne_keyNotFound (t : TxnModel) : txnRefusal t ≠ some .keyNotFound := by
+  unfold txnRefusal v3rpc.txnAllCheck v3rpc.txnCheck
+  rw [← txnReqOps_eq, ← txnReqOps_eq]
+  have h := opCheck_txnReqOp_ne (etcdMaxTxnOps : Int) (.txn t.cmps t.thenOps t.elseOps)
+  simp only [txnReqOp] at h
+  split
+  · simp_all
+  · split <;> simp
+
+/-- A refusal's description is not key-not-found's. -/
+theorem txnRefusal_desc_ne {t : TxnModel} {e : v3rpc.CheckErr} (h : txnRefusal t = some e) :
+    e.desc ≠ go_etcd_io.etcd.cache.v3.keyNotFoundDesc := by
+  intro hd
+  apply txnRefusal_ne_keyNotFound t
+  rw [h]
+  cases e <;> first
+    | rfl
+    | (exfalso; revert hd; unfold v3rpc.CheckErr.desc go_etcd_io.etcd.cache.v3.keyNotFoundDesc; decide)
+
 end client
 end EtcdGrove
 end Perennial

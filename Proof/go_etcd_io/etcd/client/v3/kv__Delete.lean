@@ -129,7 +129,7 @@ theorem kv.Delete.wp_proof
   wp_apply wp_OpDelete key sl gs $$ [] as %opv #Hat
   · iframe #; ipureintro; exact Hnp
   wp_apply wp_Do api γ dup ci cd opv (opDeleteModel key gs) Q $$ [Hlt Hrun]
-    as %r %err ⟨Hlt, Hout⟩
+    as %r %err ⟨Hlt, -, Hout⟩
   · iframe #
     iframe Hlt
     isplitl [Hrun]; rotate_left

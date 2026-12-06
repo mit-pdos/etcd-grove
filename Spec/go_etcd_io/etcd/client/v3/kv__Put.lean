@@ -31,10 +31,15 @@ reads (`putWireOf`; `kvOpStep`), persistent if the client's writes may be delive
 (`□?dup`); the error through `ContextError`:
 `nil` and the reply's message `m` with `Q σ` for the state `σ` the update fired at, the reply's
 revision `σ`'s next and its previous key-value the key's record in `σ`'s current store if asked,
-`σ` and the state after the put well-formed small logs' states (`kvLogOk`, D48), and the KV has
+`σ` and the state after the put well-formed small logs' states (`kvLogOk`, D48), the put not
+refused at `σ` (`putRefusedAt`; kvscw, #84, 2026-12-06), and the KV has
 reached the reply's revision (`kvRevLb`, persistent: what a later `Compact` takes; the client's
 `kv.Compact`, 2026-11-01); or a client error
-(`kvErr`) and no reply. The request fits a gRPC message (`opSizeOk`; 2026-10-30, `grpcInvokerOk`).
+(`kvErr`) and no reply, with (kvscw, #84, 2026-12-06), for a client that sends a write once
+(`dup = false`), the error's description, and at key-not-found's (`err == rpctypes.ErrKeyNotFound`:
+`refusalOut_keyNotFound`; etcd's apply refusing a flagged put, `IgnoreValue`/`IgnoreLease`, of a missing
+key) the update fired at a state where the put is refused (`putRefusedAt`): a linearization of the
+refusal, the store unchanged (`kvOpStep` leaves it). The request fits a gRPC message (`opSizeOk`; 2026-10-30, `grpcInvokerOk`).
 The update's commit is told the revision's room (`kvRoom σ`; 2026-11-05, H-rr1). -/
 abbrev kv.Put.spec : Prop :=
   ∀ (kv : Loc) (γ : KVNames) (dup : Bool) (ctx : GoInterfaceOk)
@@ -54,9 +59,13 @@ abbrev kv.Put.spec : Prop :=
           m.prev = (if (putWireOf (opPutModel key val opts)).base.prevKV then
             (σ.store.lookup (putWireOf (opPutModel key val opts)).key).map (KVRec.toKv (putWireOf (opPutModel key val opts)).key) else none) ∧
           kvRevFits (σ.rev + 1) ∧ kvLogOk σ ∧
-          kvLogOk (kvOpStep (.put (putWireOf (opPutModel key val opts))) σ)⌝ ∗
+          kvLogOk (kvOpStep (.put (putWireOf (opPutModel key val opts))) σ) ∧
+          ¬ putRefusedAt (putWireOf (opPutModel key val opts)) σ⌝ ∗
         kvRevLb γ m.hdr.revision) ∨
-      (⌜err ≠ GoInterface.nil ∧ resp = null⌝ ∗ kvErr err)) }}
+      (⌜err ≠ GoInterface.nil ∧ resp = null⌝ ∗ kvErr err ∗
+        (⌜dup = false⌝ -∗ ∃ d : GoString, go_etcd_io.etcd.cache.v3.descIs err d ∗
+          (⌜d = go_etcd_io.etcd.cache.v3.keyNotFoundDesc⌝ -∗
+            ∃ σ : KVState, Q σ ∗ ⌜putRefusedAt (putWireOf (opPutModel key val opts)) σ⌝)))) }}
 
 end spec
 

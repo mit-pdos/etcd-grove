@@ -388,7 +388,7 @@ theorem kv.Do.wp_proof
     (etcdPutSpecV γ) (putStOk γ (putWireOf o) Q)
     (etcdRangeSpecV γ) (rangeStOk (rangeWireOf o) Q)
     (etcdDeleteSpecV γ) (delStOk (deleteWireOf o) Q) (fun _ => iprop(True))
-    (fun _ => iprop(True))) $$ [Hlt Hat Hrun]
+    (putErrV (putWireOf o) Q)) $$ [Hlt Hat Hrun]
   · iframe #
     iframe Hlt Hat
     isplitl [Hrun]; rotate_left
@@ -431,9 +431,28 @@ theorem kv.Do.wp_proof
       · iexact Hnr
       · iexact Hu
   inext
-  iintro %r %err ⟨Hlt, -, Hout⟩
+  iintro %r %err ⟨Hlt, Heo, Hout⟩
   iapply HΦ
   iframe Hlt Hout
+  -- (kvscw, #84) a failed put's description, at key-not-found's the update fired at a refused state
+  icases Heo with (#Hc | ⟨-, Hp⟩)
+  · ileft; iexact Hc
+  iright
+  iintro %h
+  obtain ⟨ht, hdup, hne⟩ := h
+  subst hdup
+  ihave Hp := Hp $$ %(⟨ht, hne⟩)
+  iunfold ifcErrOut at Hp
+  icases Hp with ⟨%d, #Hd, Hp⟩
+  iexists d
+  iframe Hd
+  iintro %hd
+  subst hd
+  ihave #Hnr' := kvDupNR_noRefusal addrs go!"/etcdserverpb.KV/Put" (.inl rfl) $$ Hnr
+  ihave H := Hp $$ %kvMethod_put Hnr' %keyNotFoundDesc_mem_handlerDescs
+  iunfold putErrV at H
+  iapply H
+  ipureintro; rfl
 
 end proof
 

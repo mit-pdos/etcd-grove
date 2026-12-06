@@ -215,7 +215,7 @@ theorem kv.Get.wp_proofO
   wp_apply (opGet_res wp_NewOp key sl gs R) $$ [$HR] as %opv ⟨#Hat, HR⟩
   · iframe #; ipureintro; exact Hnp
   wp_apply wp_Do api γ dup ci cd opv (opGetModel key gs) Q $$ [Hlt]
-    as %r %err ⟨Hlt, Hout⟩
+    as %r %err ⟨Hlt, -, Hout⟩
   · iframe #
     iframe Hlt
     isplitl []; rotate_left

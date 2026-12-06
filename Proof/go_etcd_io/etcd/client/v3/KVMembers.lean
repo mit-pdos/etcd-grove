@@ -207,7 +207,7 @@ abbrev kv.Do.specG : Prop :=
 auth plan's E3zc; `kv.Put.specM`'s, in the transport's terms: the caller's request precondition at
 every attempt's metadata, `attemptPre`, its answer `Qp`): `putCallOut Qp`, an error with the caller's
 error outcome `Ψp` (`ifcErrOut`; kvscw, #84, 2026-12-06: a refusal's description, as `kv.Get.specG`'s),
-or the context's error. The request fits a gRPC message (`opSizeOk`; 2026-10-30, `grpcInvokerOk`). -/
+or the context's error (`ctxErrIs`: its message a context message, no handler's). The request fits a gRPC message (`opSizeOk`; 2026-10-30, `grpcInvokerOk`). -/
 abbrev kv.Put.specG : Prop :=
   ∀ (api conn : Loc) (addr : List GoString) (ci : GoInterfaceOk)
     (om : GrpcMd) (cd : context.ContextDesc (IProp GF)) (key val : GoString) (sl : GoSlice)
@@ -223,8 +223,7 @@ abbrev kv.Put.specG : Prop :=
     (App (App (App (App (Val (api @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.kv.ty @!!
         go!"Put")) (Val #(GoInterface.ok ci))) (Val #key)) (Val #val)) (Val #sl))
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ ((⌜err ≠ GoInterface.nil⌝ -∗
-        (ifcErrOut go!"/etcdserverpb.KV/Put" addr Ψp err ∨
-          ⌜∃ e : GoInterfaceOk, err = GoInterface.ok e ∧ go_etcd_io.etcd.cache.v3.ctxErrShape e⌝)) ∗
+        (ifcErrOut go!"/etcdserverpb.KV/Put" addr Ψp err ∨ go_etcd_io.etcd.cache.v3.ctxErrIs err)) ∗
       putCallOut Qp resp err) }}
 
 /-- **`kv.Get(ctx, key, opts...)` for any spec registered for `Range` at the connection** (the
@@ -277,7 +276,7 @@ request precondition at every attempt's metadata): `txnCallOut Q`. The request f
 (`txnSizeOk`; 2026-10-30, `grpcInvokerOk`), and is nested within protobuf-go's recursion limit
 (2026-12-05, `kVClient.Txn.spec`'s premise: a plain transaction is, `txnModelDepth_wire_plain_limit`).
 An error carries the caller's error outcome `Ψe` (`ifcErrOut`; kvscw, #84, 2026-12-06: a refusal's
-description, as `kv.Get.specG`'s), or is the context's. -/
+description, as `kv.Get.specG`'s), or is the context's (`ctxErrIs`). -/
 abbrev txn.Commit.specG : Prop :=
     ∀ (tp api conn : Loc) (addr : List GoString) (ci : GoInterfaceOk)
       (om : GrpcMd) (cd : context.ContextDesc (IProp GF))
@@ -292,8 +291,7 @@ abbrev txn.Commit.specG : Prop :=
       (App (Val (tp @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.txn.ty @!! go!"Commit"))
         (Val #()))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ ((⌜err ≠ GoInterface.nil⌝ -∗
-          (ifcErrOut go!"/etcdserverpb.KV/Txn" addr Ψe err ∨
-            ⌜∃ e : GoInterfaceOk, err = GoInterface.ok e ∧ go_etcd_io.etcd.cache.v3.ctxErrShape e⌝)) ∗
+          (ifcErrOut go!"/etcdserverpb.KV/Txn" addr Ψe err ∨ go_etcd_io.etcd.cache.v3.ctxErrIs err)) ∗
         txnCallOut Q resp err) }}
 
 /-- **`kv.Compact(ctx, rev)` with no options, for any spec registered for `Compact` at the
@@ -320,10 +318,29 @@ abbrev kv.Compact.specG : Prop :=
 `EtcdError` variables whose description is a handler's (`handlerDescs`): the caller's `Ψe` at it. -/
 
 omit package_sem in
+/-- A context error (`ctxErrIs`) is no `rpctypes` `EtcdError` variable's value: its type is not
+`EtcdError` (`ctxErrShape`). -/
+theorem ctxErrIs_not_etcdErrorVar (X d : GoString) (err : GoInterface) :
+    (∃ x : go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError,
+      globalAddr X ↦□ interface.mkOk go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty #x ∗
+      ⌜x.desc' = d⌝ : IProp GF) ⊢
+      (globalAddr X ↦□ err : IProp GF) -∗ go_etcd_io.etcd.cache.v3.ctxErrIs err -∗ False := by
+  iintro ⟨%x, #Hx, -⟩ #He #Hc
+  icombine He Hx gives %h
+  subst h
+  iunfold go_etcd_io.etcd.cache.v3.ctxErrIs at Hc
+  icases Hc with ⟨%e, %m, %hc, -⟩
+  obtain ⟨he, -, hs⟩ := hc
+  simp only [interface.mkOk] at he
+  injection he with he
+  subst he
+  exact absurd rfl hs.1
+
+omit package_sem in
 /-- **An error equal to an `rpctypes` variable `X` of description `d`** (`err == rpctypes.X`), with a
-handler's description, out of a KV call's error outcome (`ifcErrOut`, or a context-shaped error, as
-`kv.Put.specG`'s, `txn.Commit.specG`'s and `kv.Get.specG`'s): the caller's `Ψe d`, for a KV method no
-endpoint refuses (`noRefusalFor`). A context error is no `EtcdError` (`ctxErrShape`). -/
+handler's description, out of a KV call's error outcome (`ifcErrOut`, or the context's error, as
+`kv.Put.specG`'s and `txn.Commit.specG`'s): the caller's `Ψe d`, for a KV method no
+endpoint refuses (`noRefusalFor`). A context error is no `EtcdError` (`ctxErrIs_not_etcdErrorVar`). -/
 theorem callErr_of_etcdErrorVar [go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.TypeAssumptions]
     (method : GoString) (addr : List GoString) (Ψe : GoString → IProp GF) (err : GoInterface)
     (X d : GoString) (hd : d ∈ handlerDescs) :
@@ -331,24 +348,17 @@ theorem callErr_of_etcdErrorVar [go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError
       globalAddr X ↦□ interface.mkOk go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty #x ∗
       ⌜x.desc' = d⌝ : IProp GF) ⊢
       (globalAddr X ↦□ err : IProp GF) -∗ ⌜kvMethod method⌝ -∗ noRefusalFor method addr -∗
-      (ifcErrOut method addr Ψe err ∨
-        ⌜∃ e : GoInterfaceOk, err = GoInterface.ok e ∧ go_etcd_io.etcd.cache.v3.ctxErrShape e⌝) -∗
+      (ifcErrOut method addr Ψe err ∨ go_etcd_io.etcd.cache.v3.ctxErrIs err) -∗
       Ψe d := by
   iintro #Hv #He %hk #Hn H
-  icases H with (H | %hc)
+  icases H with (H | #Hc)
   · iunfold ifcErrOut at H
     icases H with ⟨%m, #Hm, H⟩
     ihave %hm := go_etcd_io.etcd.cache.v3.descIs_of_etcdErrorVar X d m err $$ Hv He Hm
     subst hm
     iapply H $$ %hk Hn %hd
-  · icases Hv with ⟨%x, #Hx, -⟩
-    icombine He Hx gives %h
-    subst h
-    obtain ⟨e, he, hs⟩ := hc
-    simp only [interface.mkOk] at he
-    injection he with he
-    subst he
-    exact absurd rfl hs.1
+  · iexfalso
+    iapply (ctxErrIs_not_etcdErrorVar X d err) $$ Hv He Hc
 
 omit package_sem in
 /-- **`err == rpctypes.ErrKeyNotFound`** after a KV call (`callErr_of_etcdErrorVar`): `Ψe keyNotFoundDesc`. -/
@@ -357,8 +367,7 @@ theorem callErr_keyNotFound [go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.Typ
     go_etcd_io.etcd.cache.v3.rpctypesInit (GF := GF) ⊢
       (globalAddr go_etcd_io.etcd.api.v3.v3rpc.rpctypes.ErrKeyNotFound ↦□ err : IProp GF) -∗
       ⌜kvMethod method⌝ -∗ noRefusalFor method addr -∗
-      (ifcErrOut method addr Ψe err ∨
-        ⌜∃ e : GoInterfaceOk, err = GoInterface.ok e ∧ go_etcd_io.etcd.cache.v3.ctxErrShape e⌝) -∗
+      (ifcErrOut method addr Ψe err ∨ go_etcd_io.etcd.cache.v3.ctxErrIs err) -∗
       Ψe go_etcd_io.etcd.cache.v3.keyNotFoundDesc := by
   iintro Hri
   icases Hri with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #H, -, -⟩
@@ -373,8 +382,7 @@ theorem callErr_dupKey [go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.TypeAssu
     go_etcd_io.etcd.cache.v3.rpctypesInit (GF := GF) ⊢
       (globalAddr go_etcd_io.etcd.api.v3.v3rpc.rpctypes.ErrDuplicateKey ↦□ err : IProp GF) -∗
       ⌜kvMethod method⌝ -∗ noRefusalFor method addr -∗
-      (ifcErrOut method addr Ψe err ∨
-        ⌜∃ e : GoInterfaceOk, err = GoInterface.ok e ∧ go_etcd_io.etcd.cache.v3.ctxErrShape e⌝) -∗
+      (ifcErrOut method addr Ψe err ∨ go_etcd_io.etcd.cache.v3.ctxErrIs err) -∗
       Ψe go_etcd_io.etcd.cache.v3.dupKeyDesc := by
   iintro Hri
   icases Hri with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #H, -⟩
@@ -389,14 +397,90 @@ theorem callErr_tooManyOps [go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.Type
     go_etcd_io.etcd.cache.v3.rpctypesInit (GF := GF) ⊢
       (globalAddr go_etcd_io.etcd.api.v3.v3rpc.rpctypes.ErrTooManyOps ↦□ err : IProp GF) -∗
       ⌜kvMethod method⌝ -∗ noRefusalFor method addr -∗
-      (ifcErrOut method addr Ψe err ∨
-        ⌜∃ e : GoInterfaceOk, err = GoInterface.ok e ∧ go_etcd_io.etcd.cache.v3.ctxErrShape e⌝) -∗
+      (ifcErrOut method addr Ψe err ∨ go_etcd_io.etcd.cache.v3.ctxErrIs err) -∗
       Ψe go_etcd_io.etcd.cache.v3.tooManyOpsDesc := by
   iintro Hri
   icases Hri with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #H⟩
   iapply (callErr_of_etcdErrorVar method addr Ψe err _ _ (by unfold handlerDescs; simp))
   unfold go_etcd_io.etcd.cache.v3.tooManyOpsDesc
   iexact H
+
+/-! ### A refusal at the view's callers (kvscw, #84)
+
+`kv.Put.spec`'s and `txn.Commit.spec`'s refusal outcome is `∃ d, descIs err d ∗ R d` (the error's
+description, with what it tells); a caller that tests `err == rpctypes.X` gets `R` at `X`'s
+description. -/
+
+omit package_sem in
+/-- **An error equal to an `rpctypes` variable `X` of description `D`**, out of a refusal outcome
+`∃ d, descIs err d ∗ R d`: `R D`. -/
+theorem refusalOut_of_etcdErrorVar [go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.TypeAssumptions]
+    (X D : GoString) (err : GoInterface) (R : GoString → IProp GF) :
+    (∃ x : go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError,
+      globalAddr X ↦□ interface.mkOk go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty #x ∗
+      ⌜x.desc' = D⌝ : IProp GF) ⊢
+      (globalAddr X ↦□ err : IProp GF) -∗
+      (∃ d : GoString, go_etcd_io.etcd.cache.v3.descIs err d ∗ R d) -∗ R D := by
+  iintro #Hv #He ⟨%d, #Hd, H⟩
+  ihave %h := go_etcd_io.etcd.cache.v3.descIs_of_etcdErrorVar X D d err $$ Hv He Hd
+  subst h
+  iexact H
+
+omit package_sem in
+/-- **`err == rpctypes.ErrKeyNotFound`**, out of a refusal outcome: `R keyNotFoundDesc`. -/
+theorem refusalOut_keyNotFound [go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.TypeAssumptions]
+    (err : GoInterface) (R : GoString → IProp GF) :
+    go_etcd_io.etcd.cache.v3.rpctypesInit (GF := GF) ⊢
+      (globalAddr go_etcd_io.etcd.api.v3.v3rpc.rpctypes.ErrKeyNotFound ↦□ err : IProp GF) -∗
+      (∃ d : GoString, go_etcd_io.etcd.cache.v3.descIs err d ∗ R d) -∗
+      R go_etcd_io.etcd.cache.v3.keyNotFoundDesc := by
+  iintro Hri
+  icases Hri with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #H, -, -⟩
+  iapply (refusalOut_of_etcdErrorVar _ _ err R)
+  unfold go_etcd_io.etcd.cache.v3.keyNotFoundDesc
+  iexact H
+
+omit package_sem in
+/-- **`err == rpctypes.ErrDuplicateKey`**, out of a refusal outcome: `R dupKeyDesc`. -/
+theorem refusalOut_dupKey [go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.TypeAssumptions]
+    (err : GoInterface) (R : GoString → IProp GF) :
+    go_etcd_io.etcd.cache.v3.rpctypesInit (GF := GF) ⊢
+      (globalAddr go_etcd_io.etcd.api.v3.v3rpc.rpctypes.ErrDuplicateKey ↦□ err : IProp GF) -∗
+      (∃ d : GoString, go_etcd_io.etcd.cache.v3.descIs err d ∗ R d) -∗
+      R go_etcd_io.etcd.cache.v3.dupKeyDesc := by
+  iintro Hri
+  icases Hri with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #H, -⟩
+  iapply (refusalOut_of_etcdErrorVar _ _ err R)
+  unfold go_etcd_io.etcd.cache.v3.dupKeyDesc
+  iexact H
+
+omit package_sem in
+/-- **`err == rpctypes.ErrTooManyOps`**, out of a refusal outcome: `R tooManyOpsDesc`. -/
+theorem refusalOut_tooManyOps [go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.TypeAssumptions]
+    (err : GoInterface) (R : GoString → IProp GF) :
+    go_etcd_io.etcd.cache.v3.rpctypesInit (GF := GF) ⊢
+      (globalAddr go_etcd_io.etcd.api.v3.v3rpc.rpctypes.ErrTooManyOps ↦□ err : IProp GF) -∗
+      (∃ d : GoString, go_etcd_io.etcd.cache.v3.descIs err d ∗ R d) -∗
+      R go_etcd_io.etcd.cache.v3.tooManyOpsDesc := by
+  iintro Hri
+  icases Hri with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #H⟩
+  iapply (refusalOut_of_etcdErrorVar _ _ err R)
+  unfold go_etcd_io.etcd.cache.v3.tooManyOpsDesc
+  iexact H
+
+/-- **A context error's description is no handler's** (`ctxErrIs`, a client error). -/
+theorem ctxErrIs_descOut (err : GoInterface) (hc : clientErr err) :
+    go_etcd_io.etcd.cache.v3.ctxErrIs (GF := GF) err ⊢
+      ∃ m : GoString, go_etcd_io.etcd.cache.v3.descIs err m ∗ ⌜m ∉ handlerDescs⌝ := by
+  iintro #Hc
+  iunfold go_etcd_io.etcd.cache.v3.ctxErrIs at Hc
+  icases Hc with ⟨%e, %m, %H, #Hm⟩
+  obtain ⟨he, hm, hs⟩ := H
+  subst he
+  iexists m
+  isplitl []
+  · iapply (ctxErr_descIs e m hc hs) $$ Hm
+  ipureintro; exact ctxErrMsg_not_handler hm
 
 end spec
 

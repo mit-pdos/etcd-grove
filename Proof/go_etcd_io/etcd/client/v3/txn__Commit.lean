@@ -119,9 +119,7 @@ theorem txn.Commit.wp_generic (wp_retry_Txn : retryKVClient.Txn.spec (GF := GF) 
           ileft
           iapply (ifcErrOut_intro _ _ _ _ d) $$ Hd2 Heo1
         · iright
-          iunfold go_etcd_io.etcd.cache.v3.ctxErrIs at hctx
-          icases hctx with ⟨%e', %m', %H', -⟩
-          ipureintro; exact ⟨e', H'.1, H'.2.2⟩
+          iexact hctx
       unfold txnCallOut
       iright
       iframe #
@@ -165,7 +163,7 @@ theorem txn.Commit.wp_proof (wp_retry_Txn : retryKVClient.Txn.spec (GF := GF) (h
     txn.Commit.spec (GF := GF) (hG := hG) := by
   intro tp addr api γ dup ci cd b Q
   iintro %Φ ⟨#Pc, Hlt, Hobj, #Hkt, #Hkv, %Hp, Hu, %Hsz⟩ HΦ
-  ihave Hu := txnAu_upd dup γ (txnWireOf b.model) Q $$ Hu
+  ihave Hu := txnAu_updR dup γ (txnWireOf b.model) Q $$ Hu
   iunfold isKv at Hkv
   icases Hkv with ⟨%addrs, #Hko, #Hregs, #Hnr⟩
   ihave Hobj := txnObjAt_conn tp api addr addrs ci cd b $$ [Hobj]
@@ -173,7 +171,8 @@ theorem txn.Commit.wp_proof (wp_retry_Txn : retryKVClient.Txn.spec (GF := GF) (h
   icases txnObjAt_kv tp addrs ci cd b $$ Hobj with ⟨%api', %conn, #Hkv', #Hkc, Hobj⟩
   icases txnObjAt_outMD tp addrs ci cd b $$ Hobj with ⟨Hobj, %om, #Hom⟩
   iapply (txn.Commit.wp_generic wp_retry_Txn wp_ContextError tp api' conn addrs ci om cd b
-    (etcdTxnSpecV γ) (txnStOk γ (txnWireOf b.model) Q) (fun _ => iprop(True))) $$ [Hlt Hobj Hu]
+    (etcdTxnSpecV γ) (txnStOk γ (txnWireOf b.model) Q) (txnErrV (txnWireOf b.model) Q))
+    $$ [Hlt Hobj Hu]
   · iframe #
     iframe Hlt Hobj
     isplitl []
@@ -186,10 +185,61 @@ theorem txn.Commit.wp_proof (wp_retry_Txn : retryKVClient.Txn.spec (GF := GF) (h
     · iexact Hnr
     · iexact Hu
   inext
-  iintro %resp %err ⟨Hlt, -, Hout⟩
+  iintro %resp %err ⟨Hlt, Heo, Hout⟩
   iapply HΦ
   iframe Hlt
-  iapply (txnCallOut_st γ) $$ Hout
+  iunfold txnCallOut at Hout
+  icases Hout with (⟨%Herr, Hm⟩ | ⟨%Herr, #Hse, #Hcl⟩)
+  · ileft
+    isplitr
+    · ipureintro; exact Herr
+    icases Hm with ⟨%m, Hm, Hs⟩
+    iunfold txnStOk at Hs
+    icases Hs with ⟨%σ, HQ, %Hs, #Hrv⟩
+    iexists m, σ
+    iframe Hm HQ Hrv
+    ipureintro; exact Hs
+  · iright
+    isplitr
+    · ipureintro; exact ⟨Herr.1, Herr.2.2⟩
+    isplitr
+    · unfold kvErr
+      iframe #
+      ipureintro; exact Herr.2.1
+    -- (kvscw, #84) the error's description: the view's refusal outcome at it (`txnErrV`) if it is a
+    -- handler's, for a client that sends a write once
+    iintro %hdup
+    subst hdup
+    ihave #Hnr' := kvDupNR_noRefusal addrs go!"/etcdserverpb.KV/Txn" (.inr (.inr rfl)) $$ Hnr
+    ihave ⟨%d, #Hd, W⟩ : iprop(∃ d : GoString, go_etcd_io.etcd.cache.v3.descIs err d ∗
+        (⌜d ∈ handlerDescs⌝ -∗ txnErrV (txnWireOf b.model) Q d)) $$ [Heo]
+    · ihave Heo := Heo $$ %Herr.1
+      icases Heo with (Heo | #Hc)
+      · iunfold ifcErrOut at Heo
+        icases Heo with ⟨%d, #Hd, Heo⟩
+        iexists d
+        iframe Hd
+        iintro %hdh
+        iapply Heo $$ %kvMethod_txn Hnr' %hdh
+      · ihave ⟨%m, #Hm, %hm⟩ := ctxErrIs_descOut err Herr.2.1 $$ Hc
+        iexists m
+        iframe Hm
+        iintro %hdh
+        exact absurd hdh hm
+    iexists d
+    iframe Hd
+    by_cases hdh : d ∈ handlerDescs
+    · ihave H := W $$ %hdh
+      iunfold txnErrV at H
+      iexact H
+    · isplit
+      · iintro %he
+        subst he
+        exact absurd keyNotFoundDesc_mem_handlerDescs hdh
+      · ipureintro
+        rintro (he | he) <;> subst he
+        · exact absurd dupKeyDesc_mem_handlerDescs hdh
+        · exact absurd tooManyOpsDesc_mem_handlerDescs hdh
 
 end proof
 

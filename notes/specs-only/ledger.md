@@ -19208,3 +19208,41 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   variable of a handler's description, out of `ifcErrOut ∨` a context-shaped error: `Ψe d`, given `kvMethod` and
   `noRefusalFor`) and its instances `callErr_keyNotFound`/`callErr_dupKey`/`callErr_tooManyOps` (from `rpctypesInit`):
   what a caller of `kv.Put.specG`/`txn.Commit.specG` uses at `err == rpctypes.ErrKeyNotFound`, ....
+
+## 2026-12-06 — the client's V-level `kv.Put.spec`/`txn.Commit.spec`/`kv.Do.spec` get the refusal outcomes (#84 kvscw, helper srv12; proved, no trust change)
+
+- **Spec.** `kv.Put.spec`, `txn.Commit.spec`, `kv.Do.spec` (`Spec/go_etcd_io/etcd/client/v3/`), over `etcdPutSpecV`/
+  `etcdTxnSpecV`: they passed `Ψe := True`, so a workload (txnwork, txnlin, kvremote) learnt nothing from an
+  `ErrKeyNotFound`/`ErrDuplicateKey`/`ErrTooManyOps`, and a success did not exclude a refusal.
+- **Defect.** A caller that branches on `err == rpctypes.ErrKeyNotFound` (a flagged put of a missing key, refused by the
+  apply) must linearize the refusal (the update fired, store unchanged); at `ErrDuplicateKey`/`ErrTooManyOps` (the
+  handler's check, before any proposal) it must know the check's refusal and that no update fired. A statically refused
+  transaction (`txnRefusal t ≠ none`) also had to spend an update it never fires.
+- **Evidence.** `etcdPutSpecV`'s knf arm and `etcdTxnSpecV`'s `match txnRefusal t` (T2/T3) give these at the view; srv11's
+  `ifcErrOut` carries them to `kv.Put.specG`/`txn.Commit.specG`.
+- **Change** (all proved; no axiom touched; `W := putWireOf (opPutModel key val opts)`, `t := txnWireOf b.model`):
+  - `kv.Put.spec` post: success pure `… ∧ kvLogOk (kvOpStep (.put W) σ)` → `… ∧ kvLogOk (kvOpStep (.put W) σ) ∧ ¬
+    putRefusedAt W σ`; error `⌜err ≠ nil ∧ resp = null⌝ ∗ kvErr err` → `⌜err ≠ nil ∧ resp = null⌝ ∗ kvErr err ∗ (⌜dup =
+    false⌝ -∗ ∃ d, descIs err d ∗ (⌜d = keyNotFoundDesc⌝ -∗ ∃ σ, Q σ ∗ ⌜putRefusedAt W σ⌝))`.
+  - `txn.Commit.spec` pre: the update `□?dup (A ∨ B ∨ C)` → `(⌜txnRefusal t ≠ none⌝ ∨ □?dup (A ∨ B ∨ C))` (weaker);
+    post: success pure `… ∧ (readonly = false → kvLogOk …)` → `… ∧ (readonly = false → kvLogOk …) ∧ ¬ txnRefusedAt t σ ∧
+    txnRefusal t = none`; error `⌜…⌝ ∗ kvErr err` → `⌜…⌝ ∗ kvErr err ∗ (⌜dup = false⌝ -∗ ∃ d, descIs err d ∗ ((⌜d =
+    keyNotFoundDesc⌝ -∗ ∃ σ, Q σ ∗ ⌜txnRefusedAt t σ⌝) ∧ ⌜d = dupKeyDesc ∨ d = tooManyOpsDesc → ∃ e : v3rpc.CheckErr,
+    txnRefusal t = some e ∧ e.desc = d⌝))`.
+  - `kv.Do.spec` post: `levelTok 0 ∗ doOut …` → `levelTok 0 ∗ ((ctxErrIs err ∨ (⌜op_m.t = W64 2 ∧ dup = false ∧ err ≠
+    nil⌝ -∗ ∃ d, descIs err d ∗ (⌜d = keyNotFoundDesc⌝ -∗ ∃ σ, Q σ ∗ ⌜putRefusedAt (putWireOf op_m) σ⌝))) ∗ doOut …)`;
+    `putStOk` (its success) += `¬ putRefusedAt o σ`.
+  - `kv.Put.specG`/`txn.Commit.specG` (srv11's): the context disjunct `⌜∃ e, err = ok e ∧ ctxErrShape e⌝` → `ctxErrIs
+    err` (it carries the message, so a context error's description is no handler's: `ctxErrIs_descOut`).
+  - Defs: `putStOk`/`txnStOk` += the success's non-refusal; `putErrV`/`txnErrV` (the views' `Ψe`); `putPre_V`/`txnPre_V`
+    at them (`txnPre_V` from `⌜txnRefusal t ≠ none⌝ ∨ txnUpdK`); `txnAu_updR`; `TxnRefusal.lean`
+    `txnRefusal_ne_keyNotFound`, `txnRefusal_desc_ne`; `KVMembers.lean` `refusalOut_keyNotFound`/`_dupKey`/
+    `_tooManyOps` (`err == rpctypes.X` → `R (X's description)`, from `rpctypesInit`), `ctxErrIs_not_etcdErrorVar`;
+    unused `putAns_st`/`txnAns_st` deleted.
+  - Callers fixed (no statement change): `kv.Get`/`kv.Delete` proofs, `KMPut`, `KMTxn`, `ClientPutGet`,
+    `kubernetes/KvCommit`, `k8s/dist/EtcdClientDist`, `kvremote/CallDistLinked` (each passes the old update with
+    `iright` and drops the refusal conjunct).
+- **Guarded by `dup = false`.** With `dup = true` (a client that may resend) `kvDupNR` gives no `noRefusalFor`, so no
+  handler error is attributable to the view; the refusal facts are stated only for `dup = false`.
+- **SpecPlan.** Its `kv.Put.spec` is over `Cluster`/`etcdState`, a different vocabulary; no convergence now.
+- **Decision.** The kvscw lead's brief to srv12 (#84).
