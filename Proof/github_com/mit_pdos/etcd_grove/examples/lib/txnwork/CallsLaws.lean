@@ -76,6 +76,36 @@ abbrev txn_Commit_st.law : Prop :=
               ∀ v ∈ σ.kvs, v.value.length ≤ etcdKeyMax⌝) ∨
             (⌜err ≠ GoInterface.nil⌝ ∗ kvErr err)) }}
 
+
+/-- `txn_Commit_stW`'s statement (`CallsLinked.lean`; FIT (A) step 2, #81: `txn_Commit_st.law` over the
+members' registrations within the workload `wl`, the transaction within it); `txn_Commit_stW_law_holds`
+proves it. -/
+abbrev txn_Commit_stW.law : Prop :=
+  ∀ (tp : Loc) (ms : List (client.SrvAt GF)) (wl : Option KVWl)
+      (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (b : TxnBuild)
+      (Q : KVState → IProp GF) (cs : List (linkv.MCmp GoString GoString))
+      (t e : List (linkv.MOp GoString GoString)) (hb : b.model = clientTxn cs t e)
+      (hne : t ++ e ≠ []) (hsz : txnSizeOk (txnWireOf b.model)),
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ (txnObjAt tp (ms.map client.SrvAt.addr) ci cd b ∗
+          ([∗list] x ∈ ms, client.kvRegsAtW wl x) ∗ ([∗list] x ∈ ms, srvStart x) ∗
+          client.txnWriteOnce tp (ms.map client.SrvAt.addr) ∗ ⌜KVOp.inWO wl (opIn (.txn cs t e))⌝ ∗
+          ([∧list] x ∈ ms, callUpd x.γr.kv (.txn cs t e) Q)) }}
+        (App (Val (tp @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.txn.ty @!! go!"Commit"))
+          (Val #()))
+      {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ ((⌜err = GoInterface.nil⌝ ∗ ∃ (m : TxnRespM) (σ : KVState), txnRespMsg resp m ∗
+            callRes (.txn cs t e) Q σ ∗
+            ⌜m.succeeded = (txn.srvRunTxn (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs
+                (linkv.txnOf cs t e)).1 ∧
+              client.opRespsRel false ((linkv.txnOf cs t e).branch m.succeeded)
+                (txn.srvRunTxn (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs (linkv.txnOf cs t e)).2.2
+                m.resps ∧
+              m.hdr.revision = W64 ((if (linkv.MIn.txn cs t e).isWrite then
+                (kvOpStep (opIn (.txn cs t e)) σ).rev else σ.rev : Nat) : Int) ∧
+              kvRevFits σ.rev ∧
+              -- (2026-10-31, `notes/vallen.md`) the state's values are short (the reply's log's)
+              ∀ v ∈ σ.kvs, v.value.length ≤ etcdKeyMax⌝) ∨
+            (⌜err ≠ GoInterface.nil⌝ ∗ kvErr err)) }}
+
 end laws1
 
 end etcd_txnlin

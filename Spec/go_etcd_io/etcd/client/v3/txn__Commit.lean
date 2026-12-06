@@ -33,18 +33,21 @@ reply's verdict, responses and revision as the run's at `σ`, `σ` a well-formed
 (`kvLogOk`, D48), and so the state after a writing transaction's changes; or a client error (`kvErr`, through
 `ContextError`) and no reply. The builder is spent (its slices are now the
 request's). The request fits a gRPC message (`txnSizeOk`; 2026-10-30, `grpcInvokerOk`).
-The update's commit is told the revision's room (`kvRoom σ`; 2026-11-05, H-rr1). -/
+The update's commit is told the revision's room (`kvRoom σ`; 2026-11-05, H-rr1).
+(FIT (A) step 2, #81, S-5) `isKvW kv γ wl dup`: members registered at the workload `wl`, and a writing
+transaction within it (`KVOp.inWO wl`); at `none`, `isKv` and no restriction (`isKv_W`, `KVOp.inWO_none`). -/
 abbrev txn.Commit.spec : Prop :=
-  ∀ (txn_ptr : Loc) (addr : List GoString) (kv : Loc) (γ : KVNames) (dup : Bool)
+  ∀ (txn_ptr : Loc) (addr : List GoString) (kv : Loc) (γ : KVNames) (wl : Option KVWl) (dup : Bool)
     (ctx : GoInterfaceOk) (ctx_desc : context.ContextDesc (IProp GF)) (b : TxnBuild)
     (Q : KVState → IProp GF),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ (txnObjAt txn_ptr addr ctx ctx_desc b ∗ txnKvIs txn_ptr kv ∗ isKv kv γ dup ∗
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ (txnObjAt txn_ptr addr ctx ctx_desc b ∗ txnKvIs txn_ptr kv ∗ isKvW kv γ wl dup ∗
       ⌜TxnModel.plain b.model ∧ txnModelIn (txnWireOf b.model)⌝ ∗
       □?dup (⌜txn.txnReadonly (txnWireOf b.model) = true ∧ Q = fun _ => iprop(True)⌝ ∨
         (⌜txn.txnReadonly (txnWireOf b.model) = true ∧ txn.txnSerializable (txnWireOf b.model) = false⌝ ∗
           □ AU <{ ∃∃ (σ : KVState), etcdKV γ σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
             <{ etcdKV γ σ ∗ ⌜kvRoom σ⌝, COMM □ Q σ }>) ∨
-        (⌜txn.txnReadonly (txnWireOf b.model) = false ∧ txn.txnPlain (txnWireOf b.model)⌝ ∗
+        (⌜txn.txnReadonly (txnWireOf b.model) = false ∧ txn.txnPlain (txnWireOf b.model) ∧
+            KVOp.inWO wl (.txn (txnWireOf b.model))⌝ ∗
           AU <{ ∃∃ (σ : KVState), etcdKV γ σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
             <{ etcdKV γ (kvOpStep (.txn (txnWireOf b.model)) σ) ∗ ⌜kvRoom σ⌝, COMM Q σ }>)) ∗
       ⌜txnSizeOk (txnWireOf b.model)⌝) }}

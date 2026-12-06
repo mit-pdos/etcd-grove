@@ -168,7 +168,7 @@ failed put). -/
 def putErr (E : apply.AEnv GF) (ρ : ReqNames) (F : mvcc.Log) (o : OpFull) (err : GoInterface) :
     IProp GF :=
   iprop((∃ hm : apply.HeaderModel, appliedErr E (apply.withHeader (irrPut o) hm) F err) ∨
-    srvMaybeDeposited ρ (irrPut o))
+    (propFailIs err ∗ srvMaybeDeposited ρ (irrPut o)))
 
 /-- **A failed `Put` of `o`**: the apply thread's error (`appliedErr`), or the proposal's (made
 or not; if made, deposited: it may still be applied, `srvMaybeDeposited`); the reader slot
@@ -182,7 +182,7 @@ def deleteErr (E : apply.AEnv GF) (ρ : ReqNames) (F : mvcc.Log) (o : OpFull) (e
     IProp GF :=
   iprop((∃ (hm : apply.HeaderModel) (rq' : apply.IRRModel),
       ⌜rq' = apply.withHeader (irrDeleteRange o) hm⌝ ∗ appliedErr E rq' F err) ∨
-    srvMaybeDeposited ρ (irrDeleteRange o))
+    (propFailIs err ∗ srvMaybeDeposited ρ (irrDeleteRange o)))
 
 /-- **A failed `DeleteRange` of `o`** (as `putErrOk`). -/
 def deleteErrOk (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (F : mvcc.Log) (o : OpFull)
