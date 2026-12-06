@@ -865,7 +865,8 @@ theorem auth.authStore.isOpPermitted.wp_lbR
     · iapply (permRefusalM_oldRev M n info k e (permOp pt) (GoInterface.ok eOR) cur h0 (by word)) $$ Hev Hrv HoOR
   have hcur : uint.nat cur ≤ uint.nat info.Revision' := by word
   ihave %HMon := enabledVerdictFrom_true_isOn M n $$ Hev
-  wp_apply (h_lockedReadTx st R M n) $$ [$Hinv $Hbr $HR $Hlb] as %tx ⟨Hbr, Htx⟩
+  ihave #Hev' := enabledVerdictFrom_verdict M n true $$ Hev
+  wp_apply (h_lockedReadTx st R M n) $$ [$Hinv $Hbr $HR $Hlb $Hev'] as %tx ⟨Hbr, Htx⟩
   · ipureintro; exact HMon
   iunfold authReadTxLockedFrom at Htx
   icases Htx with ⟨%ti, %Hti, Htx⟩

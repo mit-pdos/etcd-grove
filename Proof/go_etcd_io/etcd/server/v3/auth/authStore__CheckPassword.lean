@@ -69,7 +69,7 @@ theorem auth.authStore.CheckPassword.wp_proof
   wp_apply wp_with_defer as %defer defer
   (try wp_auto)
   ihave %HMon := enabledVerdict_true_isOn M $$ Hev
-  wp_apply (h_lockedReadTx st R M) $$ [$Hinv $Hbr $HR] as %tx ⟨Hbr, Htx⟩
+  wp_apply (h_lockedReadTx st R M) $$ [$Hinv $Hbr $HR $Hev] as %tx ⟨Hbr, Htx⟩
   · ipureintro; exact HMon
   iunfold authReadTxLocked at Htx
   icases Htx with ⟨%ti, %Hti, Htx⟩

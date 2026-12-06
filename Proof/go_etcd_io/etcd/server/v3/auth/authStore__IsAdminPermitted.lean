@@ -111,7 +111,7 @@ theorem auth.authStore.IsAdminPermitted.wp_proof
           (fun i h => by cases h; exact Hif)) $$ Hev
     have hname : info.Username' ≠ [] := Hif
     ihave %HMon := enabledVerdict_true_isOn M $$ Hev
-    wp_apply (h_lockedReadTx st R M) $$ [$Hinv $Hbr $HR] as %tx ⟨Hbr, Htx⟩
+    wp_apply (h_lockedReadTx st R M) $$ [$Hinv $Hbr $HR $Hev] as %tx ⟨Hbr, Htx⟩
     · ipureintro; exact HMon
     iunfold authReadTxLocked at Htx
     icases Htx with ⟨%ti, %Hti, Htx⟩

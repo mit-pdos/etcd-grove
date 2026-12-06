@@ -126,7 +126,7 @@ theorem auth.authStore.isOpPermitted.wp_proof
         (fun h => by cases h) (by word)) $$ Hev Hrv
   have hcur : uint.nat cur ≤ uint.nat info.Revision' := by word
   ihave %HMon := enabledVerdict_true_isOn M $$ Hev
-  wp_apply (h_lockedReadTx st R M) $$ [$Hinv $Hbr $HR] as %tx ⟨Hbr, Htx⟩
+  wp_apply (h_lockedReadTx st R M) $$ [$Hinv $Hbr $HR $Hev] as %tx ⟨Hbr, Htx⟩
   · ipureintro; exact HMon
   iunfold authReadTxLocked at Htx
   icases Htx with ⟨%ti, %Hti, Htx⟩
