@@ -56,13 +56,6 @@ theorem presentIs_null (l : Loc) (b : Bool) : presentIs (GF := GF) l b ⊢ ⌜l 
   cases b <;> simp_all
 
 
-/-- The same for the `DowngradeVersionTest` field (kvscw-r1). -/
-theorem downgradeVersionTestIs_null (l : Loc) (b : Bool) :
-    downgradeVersionTestIs (GF := GF) l b ⊢ ⌜l = null ↔ b = false⌝ := by
-  cases b with
-  | false => simp only [downgradeVersionTestIs]; iintro %h; ipureintro; simp [h]
-  | true => simp only [downgradeVersionTestIs]; iintro ⟨%h, -⟩; ipureintro; simp [h]
-
 /-- The predicate of a set field. -/
 theorem optReqIs_some {α : Type} (l : Loc) (o : Option α) (a : α) (P : Loc → α → IProp GF)
     (h : o = some a) : optReqIs l o P ⊢ P l a := by

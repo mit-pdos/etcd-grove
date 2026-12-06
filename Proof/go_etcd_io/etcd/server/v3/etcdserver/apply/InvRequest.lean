@@ -218,17 +218,22 @@ def headerIs (h : Loc) (hm : HeaderModel) : IProp GF :=
     structFieldRef etcdserverpb.RequestHeader go!"Username" h ↦□ hm.username ∗
     structFieldRef etcdserverpb.RequestHeader go!"AuthRevision" h ↦□ hm.authRevision)
 
-/-- The `*pb.CompactionRequest` `c` (not nil): its `Revision`, read-only, and its `Physical`, read-only at
-some value (kvscw-r1, 2026-12-06: `proto.Marshal` reads it, `proto.MarshalIRR`'s precondition must own it, the
-review `notes/axiom-review/marshalirr-errarm.md`; the model keeps no `Physical`: the apply does not read it). -/
+/-- The `*pb.CompactionRequest` `c` (not nil): its `Revision`, read-only. -/
 def compactionIs (c : Loc) (rev : w64) : IProp GF :=
-  iprop(⌜c ≠ null⌝ ∗ structFieldRef etcdserverpb.CompactionRequest go!"Revision" c ↦□ rev ∗
-    ∃ phys : Bool, structFieldRef etcdserverpb.CompactionRequest go!"Physical" c ↦□ phys)
+  iprop(⌜c ≠ null⌝ ∗ structFieldRef etcdserverpb.CompactionRequest go!"Revision" c ↦□ rev)
+
+/-- The `*pb.CompactionRequest` `c`'s `Physical`, read-only at some value: what `proto.Marshal` reads of it
+beyond `compactionIs` (kvscw-r1, 2026-12-06, `internalRaftRequestFullIs`; the model keeps no `Physical`: the
+apply does not read it). -/
+def compactionPhysIs (c : Loc) : IProp GF :=
+  iprop(∃ phys : Bool, structFieldRef etcdserverpb.CompactionRequest go!"Physical" c ↦□ phys)
+
+instance compactionPhysIs_persistent (c : Loc) : Persistent (compactionPhysIs (GF := GF) c) := by
+  unfold compactionPhysIs; infer_instance
 
 /-- The `InternalRaftRequest`'s `DowngradeVersionTest` field `d`: `nil` unless set (`b`), and if set its `Ver`,
-read-only at some value (kvscw-r1, 2026-12-06: until then `presentIs`, owning nothing of the struct, though
-`proto.Marshal` reads `Ver`, the review `notes/axiom-review/marshalirr-errarm.md`: a torn concurrent write of it
-faults `Marshal`; the model keeps only its presence: the apply does nothing with it). -/
+read-only at some value: what `proto.Marshal` reads of it beyond `presentIs` (kvscw-r1, 2026-12-06,
+`internalRaftRequestFullIs`; the model keeps only its presence: the apply does nothing with it). -/
 def downgradeVersionTestIs (d : Loc) (b : Bool) : IProp GF :=
   match b with
   | false => iprop(⌜d = null⌝)
@@ -238,6 +243,13 @@ def downgradeVersionTestIs (d : Loc) (b : Bool) : IProp GF :=
 instance downgradeVersionTestIs_persistent (d : Loc) (b : Bool) :
     Persistent (downgradeVersionTestIs (GF := GF) d b) := by
   unfold downgradeVersionTestIs; cases b <;> infer_instance
+
+/-- `downgradeVersionTestIs` gives `presentIs`. -/
+theorem downgradeVersionTestIs_present (d : Loc) (b : Bool) :
+    downgradeVersionTestIs (GF := GF) d b ⊢ presentIs d b := by
+  cases b with
+  | false => simp only [downgradeVersionTestIs, presentIs]; iintro %h; ipureintro; simp [h]
+  | true => simp only [downgradeVersionTestIs, presentIs]; iintro ⟨%h, -⟩; ipureintro; simp [h]
 
 /-- The `*pb.LeaseGrantRequest` `l` (not nil): its `ID` and `TTL`, read-only. -/
 def leaseGrantIs (l : Loc) (g : LeaseGrantModel) : IProp GF :=
@@ -522,7 +534,7 @@ def internalRaftRequestIs (p : Loc) (rq : IRRModel) : IProp GF :=
     irrField p go!"ClusterMemberAttrSet"
       (fun l => optReqIs l rq.clusterMemberAttrSet memberAttrSetIs) ∗
     irrField p go!"DowngradeInfoSet" (fun l => optReqIs l rq.downgradeInfoSet downgradeInfoSetIs) ∗
-    irrField p go!"DowngradeVersionTest" (fun l => downgradeVersionTestIs l rq.downgradeVersionTest))
+    irrField p go!"DowngradeVersionTest" (fun l => presentIs l rq.downgradeVersionTest))
 
 instance internalRaftRequestIs_persistent (p : Loc) (rq : IRRModel) :
     Persistent (internalRaftRequestIs (GF := GF) p rq) := by
@@ -531,6 +543,53 @@ instance internalRaftRequestIs_persistent (p : Loc) (rq : IRRModel) :
     authRoleAddIs authUserGrantRoleIs authRoleGrantPermissionIs clusterVersionSetIs
     memberAttrSetIs downgradeInfoSetIs
   infer_instance
+
+/-- A set field's predicate that is a separating conjunction, persistent, split (kvscw-r1). -/
+theorem optReqIs_sep {α : Type} (l : Loc) (o : Option α) (P Q : Loc → α → IProp GF) :
+    optReqIs (GF := GF) l o (fun l a => iprop(P l a ∗ Q l a)) ⊢ optReqIs l o P ∗ optReqIs l o Q := by
+  cases o with
+  | none =>
+    simp only [optReqIs]
+    iintro %h
+    isplit
+    · ipureintro; exact h
+    · ipureintro; exact h
+  | some a =>
+    simp only [optReqIs]
+    iintro ⟨H1, H2⟩
+    isplitl [H1]
+    · iexact H1
+    · iexact H2
+
+/-- **What `proto.Marshal` reads of the request `p` beyond `internalRaftRequestIs`** (kvscw-r1, 2026-12-06):
+its compaction's `Physical` (`compactionPhysIs`) and its `DowngradeVersionTest`'s `Ver` (`downgradeVersionTestIs`),
+read-only at some value. The review `notes/axiom-review/marshalirr-errarm.md`: `internalRaftRequestIs` owns every
+other exported field `Marshal` reads, and a torn concurrent write of `Ver` faults it. -/
+def irrMarshalExtraIs (p : Loc) (rq : IRRModel) : IProp GF :=
+  iprop(irrField p go!"Compaction" (fun l => optReqIs l rq.compaction (fun c _ => compactionPhysIs c)) ∗
+    irrField p go!"DowngradeVersionTest" (fun l => downgradeVersionTestIs l rq.downgradeVersionTest))
+
+instance irrMarshalExtraIs_persistent (p : Loc) (rq : IRRModel) :
+    Persistent (irrMarshalExtraIs (GF := GF) p rq) := by
+  unfold irrMarshalExtraIs; infer_instance
+
+/-- **The `*pb.InternalRaftRequest` `p` holds `rq`, with every exported field `proto.Marshal` reads read-only**
+(kvscw-r1, 2026-12-06, R1 narrowed, coordinator-E #84 7456728670 option (b)): `internalRaftRequestIs` and
+`irrMarshalExtraIs`. The precondition of `proto.MarshalIRR` and of the warnings `txn.WarnOfExpensiveRequest`/
+`WarnOfFailedRequest` (whose `String()` formats the whole request); the proposers build it and the decoder gives
+it. The applier's view (`irrWrapperIs`, the chain's triples `applierTriples`/`cmpTriple`) keeps
+`internalRaftRequestIs`: this predicate gives it (`internalRaftRequestFullIs_weak`). -/
+def internalRaftRequestFullIs (p : Loc) (rq : IRRModel) : IProp GF :=
+  iprop(internalRaftRequestIs p rq ∗ irrMarshalExtraIs p rq)
+
+instance internalRaftRequestFullIs_persistent (p : Loc) (rq : IRRModel) :
+    Persistent (internalRaftRequestFullIs (GF := GF) p rq) := by
+  unfold internalRaftRequestFullIs; infer_instance
+
+/-- **The full predicate gives the applier's** (`internalRaftRequestIs`: two conjuncts dropped). -/
+theorem internalRaftRequestFullIs_weak (p : Loc) (rq : IRRModel) :
+    internalRaftRequestFullIs (GF := GF) p rq ⊢ internalRaftRequestIs p rq := by
+  unfold internalRaftRequestFullIs; iintro ⟨H, -⟩; iexact H
 
 /-- **The request's `Txn` field, in the model's terms** (E3e): the wire transaction's
 `txnRequestIsW` gives its model's `txnRequestIs`. -/
@@ -572,6 +631,39 @@ def irrWrapperIs (r : Loc) (rq : IRRModel) (skip : Bool) : IProp GF :=
 instance irrWrapperIs_persistent (r : Loc) (rq : IRRModel) (skip : Bool) :
     Persistent (irrWrapperIs (GF := GF) r rq skip) := by
   unfold irrWrapperIs; infer_instance
+
+/-- **`irrWrapperIs` with the request's full predicate** (kvscw-r1, 2026-12-06): `internalRaftRequestFullIs` in
+place of `internalRaftRequestIs`. The uber-applier's own triples (`uberApplier.Apply`, `dispatch`, and `apply.Apply`'s
+method contract) take it, since `dispatch`'s deferred warnings need it; the chain's (`applierTriples`) keep
+`irrWrapperIs`, which it gives (`irrWrapperFullIs_weak`). -/
+def irrWrapperFullIs (r : Loc) (rq : IRRModel) (skip : Bool) : IProp GF :=
+  iprop(⌜r ≠ null⌝ ∗ ∃ p : Loc,
+    structFieldRef go_etcd_io.etcd.server.v3.etcdserver.apply.InternalRaftRequestWrapper
+      go!"InternalRaftRequest" r ↦□ p ∗ internalRaftRequestFullIs p rq ∗ irrUfIs p rq ∗
+    structFieldRef go_etcd_io.etcd.server.v3.etcdserver.apply.InternalRaftRequestWrapper
+      go!"SkipRangeExecution" r ↦□ skip ∗ ⌜irrUtf8 rq⌝)
+
+instance irrWrapperFullIs_persistent (r : Loc) (rq : IRRModel) (skip : Bool) :
+    Persistent (irrWrapperFullIs (GF := GF) r rq skip) := by
+  unfold irrWrapperFullIs; infer_instance
+
+/-- **The full wrapper gives the applier's** (`irrWrapperIs`). -/
+theorem irrWrapperFullIs_weak (r : Loc) (rq : IRRModel) (skip : Bool) :
+    irrWrapperFullIs (GF := GF) r rq skip ⊢ irrWrapperIs r rq skip := by
+  unfold irrWrapperFullIs irrWrapperIs
+  iintro ⟨%Hr, %p, #Hp, #Hf, #Hu, #Hs, %Hutf⟩
+  isplitr
+  · ipureintro; exact Hr
+  iexists p
+  isplitr
+  · iexact Hp
+  isplitr
+  · iapply internalRaftRequestFullIs_weak; iexact Hf
+  isplitr
+  · iexact Hu
+  isplitr
+  · iexact Hs
+  ipureintro; exact Hutf
 
 end defs
 

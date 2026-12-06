@@ -341,7 +341,7 @@ theorem EtcdServer.Compact.wp_proof
   ihave #HirrNo : irrNoHdrIs «$a1_ptr» (irrCompaction rv.Revision') $$ []
   · iunfold irrNoHdrIs
     simp only [irrCompaction, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.downgradeVersionTestIs, apply.irrField,
-      apply.compactionIs]
+      apply.compactionIs, apply.compactionPhysIs]
     isplitr
     · ipureintro; exact Hirrn
     isplitr
@@ -354,9 +354,9 @@ theorem EtcdServer.Compact.wp_proof
       isplitr
       · iexact Compaction
       isplitr
-      · ipureintro; exact Hpnn
-      isplitr
-      · iexact Revision
+      · isplitr
+        · ipureintro; exact Hpnn
+        · iexact Revision
       iexists rv.Physical'
       iexact Physical
     repeat (isplitr; · iexists _; iframe #; try (ipureintro; simp))

@@ -46,6 +46,8 @@ theorem getRequestType.wp_proof : getRequestType.spec (GF := GF) (hG := hG) := b
   ihave %h3 := apply.optReqIs_nil l3 rq.txn _ apply.txnIs_nn $$ H3
   have e3 : rq.txn.isSome = !decide (l3 = null) := by
     cases hc : rq.txn <;> simp_all
+  ihave ⟨H4, -⟩ := apply.optReqIs_sep l4 rq.compaction apply.compactionIs
+    (fun c _ => apply.compactionPhysIs c) $$ H4
   ihave %h4 := apply.optReqIs_nil l4 rq.compaction _ apply.compactionIs_nn $$ H4
   have e4 : rq.compaction.isSome = !decide (l4 = null) := by
     cases hc : rq.compaction <;> simp_all
@@ -126,7 +128,9 @@ theorem getRequestType.wp_proof : getRequestType.spec (GF := GF) (hG := hG) := b
   ihave %h28 := apply.optReqIs_nil l28 rq.downgradeInfoSet _ apply.downgradeInfoSetIs_nn $$ H28
   have e28 : rq.downgradeInfoSet.isSome = !decide (l28 = null) := by
     cases hc : rq.downgradeInfoSet <;> simp_all
-  ihave %h29 := apply.downgradeVersionTestIs_null _ _ $$ H29
+  ihave H29 := apply.downgradeVersionTestIs_present _ _ $$ H29
+  iunfold apply.presentIs at H29
+  icases H29 with %h29
   have e29 : rq.downgradeVersionTest = !decide (l29 = null) := by
     cases hc : rq.downgradeVersionTest <;> simp_all
   wp_auto

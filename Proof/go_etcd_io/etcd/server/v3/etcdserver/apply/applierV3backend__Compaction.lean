@@ -71,7 +71,7 @@ theorem apply.applierV3backend.Compaction.wp_proof
   iunfold srvApi.csContractA at Hcs
   icases Hcs with ⟨HPre, Hhr, Hfin⟩
   iunfold apply.compactionIs at Hcr
-  icases Hcr with ⟨%Hcrn, #Hrev, -⟩
+  icases Hcr with ⟨%Hcrn, #Hrev⟩
   iStructNamed Hopts
   wp_auto
   ihave ⟨Hresp0, %Hrespn⟩ := typedPointsto_not_null_dup _ _ _ $$ «$r0»

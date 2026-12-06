@@ -56,8 +56,7 @@ theorem headerIs_intro (h : Loc) (hm : HeaderModel) :
 open Iris.ProofMode in
 /-- **`compactionIs`'s introduction** (generated: its definition's body gives it). -/
 theorem compactionIs_intro (c : Loc) (rev : w64) :
-    iprop(⌜c ≠ null⌝ ∗ structFieldRef etcdserverpb.CompactionRequest go!"Revision" c ↦□ rev ∗
-      ∃ phys : Bool, structFieldRef etcdserverpb.CompactionRequest go!"Physical" c ↦□ phys) ⊢ compactionIs (GF := GF) c rev := by
+    iprop(⌜c ≠ null⌝ ∗ structFieldRef etcdserverpb.CompactionRequest go!"Revision" c ↦□ rev) ⊢ compactionIs (GF := GF) c rev := by
   unfold compactionIs; iintro H; iexact H
 
 open Iris.ProofMode in
@@ -243,7 +242,7 @@ theorem internalRaftRequestIs_intro (p : Loc) (rq : IRRModel) :
       irrField p go!"ClusterMemberAttrSet"
         (fun l => optReqIs l rq.clusterMemberAttrSet memberAttrSetIs) ∗
       irrField p go!"DowngradeInfoSet" (fun l => optReqIs l rq.downgradeInfoSet downgradeInfoSetIs) ∗
-      irrField p go!"DowngradeVersionTest" (fun l => downgradeVersionTestIs l rq.downgradeVersionTest)) ⊢ internalRaftRequestIs (GF := GF) p rq := by
+      irrField p go!"DowngradeVersionTest" (fun l => presentIs l rq.downgradeVersionTest)) ⊢ internalRaftRequestIs (GF := GF) p rq := by
   unfold internalRaftRequestIs; iintro H; iexact H
 
 end laws

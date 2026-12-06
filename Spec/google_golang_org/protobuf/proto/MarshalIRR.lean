@@ -65,11 +65,12 @@ has the heap's shape). Marshalling has no depth check: the code also returns byt
 request (up to Go's stack), which then do not decode; this statement claims nothing of it (no
 caller has a use for such bytes).
 
-**What the precondition owns** (kvscw-r1, 2026-12-06): every exported field `proto.Marshal` reads, read-only.
-Until then `internalRaftRequestIs` owned neither `CompactionRequest.Physical` nor `DowngradeVersionTestRequest.Ver`,
-and the statement was false: a torn concurrent write of `Ver` faults `Marshal`, which it said returns
-(`notes/axiom-review/marshalirr-errarm.md`, `notes/specs-only/ledger.md`); the model keeps neither value, the
-predicates own them at some value.
+**What the precondition owns** (kvscw-r1, 2026-12-06): every exported field `proto.Marshal` reads, read-only
+(`apply.internalRaftRequestFullIs`). Until then it was `apply.internalRaftRequestIs`, which owns neither
+`CompactionRequest.Physical` nor `DowngradeVersionTestRequest.Ver`, and the statement was false: a torn concurrent
+write of `Ver` faults `Marshal`, which it said returns (`notes/axiom-review/marshalirr-errarm.md`,
+`notes/specs-only/ledger.md`); the full predicate adds both (`apply.irrMarshalExtraIs`), at some value, since the
+model keeps neither.
 
 The size caches protobuf-go stores in the messages (atomically) are outside the model:
 `internalRaftRequestIs` and the KV requests' predicates do not own them; except a user addition's
@@ -127,7 +128,7 @@ abbrev proto.MarshalIRR.spec : Prop :=
   -- limit (`apply.irrDepthOk`): a deeper one is encoded but does not decode
   apply.irrDepthOk rq →
   {{ isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.proto ∗
-      apply.internalRaftRequestIs p rq }}
+      apply.internalRaftRequestFullIs p rq }}
     (App (Val (@! google_golang_org.protobuf.proto.Marshal))
       (Val #(interface.mkOk (go.GoType.PointerType etcdserverpb.InternalRaftRequest.ty) #p)))
   {{ (d : GoSlice) (err : GoInterface), RET (PairV #d #err);

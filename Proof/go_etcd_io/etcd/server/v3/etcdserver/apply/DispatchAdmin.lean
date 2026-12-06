@@ -131,7 +131,7 @@ abbrev apply.uberApplier.dispatch.adminSpec : Prop :=
     (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (W : IProp GF) (γa : auth.AuthNames)
     (hs : List auth.AuthState) (Own : auth.AuthNames → List auth.AuthState → IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗ apply.uberIs E p opts ∗
-      apply.irrWrapperIs r rq skip ∗ apply.chainRes c a info ∗
+      apply.irrWrapperFullIs r rq skip ∗ apply.chainRes c a info ∗
       structFieldRef uberApplier go!"applyV3" p ↦ a ∗ apply.applierSpec E c a ∗
       apply.applierAdmin E c a W Own ∗
       apply.kvOwnPre v3 E log Pre Q Post ∗ apply.applyTok E ∗
@@ -375,9 +375,10 @@ theorem apply.uberApplier.dispatch.wp_admin
   iunfold apply.backendOptsOk at Hopts'
   icases Hopts' with ⟨#HlgN, -⟩
   ihave #Hw' := Hw
-  iunfold apply.irrWrapperIs at Hw'
+  iunfold apply.irrWrapperFullIs at Hw'
   icases Hw' with ⟨%Hrn, %ip, #Hip, #Hirr, #Hufw, #Hskip, %Hutf8⟩
-  ihave #Hirr' := Hirr
+  -- `Hirr` the full predicate (the warnings'), `Hirr'` the applier's view of it
+  ihave #Hirr' := apply.internalRaftRequestFullIs_weak _ _ $$ Hirr
   iunfold apply.internalRaftRequestIs at Hirr'
   icases Hirr' with ⟨%Hipn, #FID, ⟨%lHd, #FHd, #HHd⟩, ⟨%lRa, #FRa, #HRa⟩, ⟨%lPu, #FPu, #HPu⟩,
     ⟨%lDe, #FDe, #HDe⟩, ⟨%lTx, #FTx, #HTx⟩, ⟨%lCo, #FCo, #HCo⟩, ⟨%lLG, #FLG, #HLG⟩,
@@ -417,7 +418,7 @@ theorem apply.uberApplier.dispatch.wp_admin
   ihave %nRD := apply.optReqIs_null _ _ _ (apply.authRoleDeleteIs_nn lRD) $$ HRD
   ihave %nRGP := apply.optReqIs_null _ _ _ (apply.authRoleGrantPermissionIs_nn lRGP) $$ HRGP
   ihave %nRRP := apply.optReqIs_null _ _ _ (apply.authRoleRevokePermissionIs_nn lRRP) $$ HRRP
-  ihave %nDT := apply.downgradeVersionTestIs_null _ _ $$ HDT
+  ihave %nDT := apply.presentIs_null _ _ $$ HDT
   ihave #Hsp := Hs
   iunfold apply.applierSpec at Hsp
   icases Hsp with ⟨%ai, %Hai, #Ht⟩

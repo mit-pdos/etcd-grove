@@ -28,7 +28,9 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.txn.Assumptions]
 `d`: it returns. The logger is not nil and `req` is the uber-applier's stringer, a fresh
 `*pb.InternalRaftStringer` of a non-nil request (it calls `lg.Warn` and `req.String()`, which reads
 `Request`'s fields: a nil logger, stringer or request panics; the premises since audit B4b,
-2026-10-18), the request decoded and read-only (`apply.internalRaftRequestIs`: `String()` walks its
+2026-10-18), the request decoded and read-only (`apply.internalRaftRequestFullIs`, every exported field
+`String()` formats, kvscw-r1 2026-12-06: until then `internalRaftRequestIs`, which owns neither
+`CompactionRequest.Physical` nor `DowngradeVersionTestRequest.Ver`; `String()` walks its
 nested messages, dereferencing each element and oneof payload, and stores their message info; a
 crafted request with a nil element panics, F5, #81 2026-12-05, `nonissues/etcd-internal-raft-stringer-nil-nested.md`),
 its unknown fields at every level read-only and well-formed, as the decoder leaves them (`apply.irrUfIs`: `String()`
@@ -48,7 +50,7 @@ abbrev txn.WarnOfExpensiveRequest.spec : Prop :=
       (∃ (sp p : Loc), ⌜req = interface.mkOk (go.GoType.PointerType
           go_etcd_io.etcd.api.v3.etcdserverpb.InternalRaftStringer.ty) #sp ∧ p ≠ null⌝ ∗
         sp ↦ (go_etcd_io.etcd.api.v3.etcdserverpb.InternalRaftStringer.mk p) ∗
-        ∃ rq : apply.IRRModel, apply.internalRaftRequestIs p rq ∗ apply.irrUfIs p rq) ∗
+        ∃ rq : apply.IRRModel, apply.internalRaftRequestFullIs p rq ∗ apply.irrUfIs p rq) ∗
       P ∗
       (⌜resp = GoInterface.nil⌝ ∨ ∃ (T : go.GoType) (l : Loc),
         ⌜resp = interface.mkOk (go.GoType.PointerType T) #l⌝ ∗ (⌜l = null⌝ ∨ txn.sizeOk resp P)) }}
