@@ -32,6 +32,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.hashSt
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.modelFrom
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.pairs
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.rangeOf
+public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.readFull
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.runTxn
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.sameBucket
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.sameDump
@@ -43,6 +44,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.sortSt
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.stateOf
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.upTo
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.writes
+public import Net.Proof.net.Conn__Read
 
 @[expose] public section
 
@@ -55,22 +57,24 @@ namespace bbolt_etcdapi
 open Iris Iris.BI github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi
 
 section links
-variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt]
 variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.Assumptions]
+variable [π : Net.NetProtoGS]
 
 end links
 
 /-! The specs stated at `HeapGS HasLC.hasLC GF`: those using channels, `sync.Once` or
 `context` (Perennial states them there: their invariants need later credits). -/
 section links_hasLC
-variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.Assumptions]
+variable [π : Net.NetProtoGS]
 
 theorem wp_writes :
     EtcdGrove.bbolt_etcdapi.writes.spec (GF := GF) (hG := hG) :=
@@ -207,6 +211,10 @@ theorem wp_sameState :
 theorem wp_modelFrom :
     EtcdGrove.bbolt_etcdapi.modelFrom.spec (GF := GF) (hG := hG) :=
   EtcdGrove.bbolt_etcdapi.modelFrom.wp_proof wp_runTxn wp_sameResults wp_sameState wp_hashState
+
+theorem wp_readFull :
+    EtcdGrove.bbolt_etcdapi.readFull.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.bbolt_etcdapi.readFull.wp_proof net.Conn.Read.wp_proof
 
 theorem wp_stateOf :
     EtcdGrove.bbolt_etcdapi.stateOf.spec (GF := GF) (hG := hG) :=
