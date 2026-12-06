@@ -420,7 +420,7 @@ theorem MainLogger.wp_proof
         isplitl [Hkeep]
         · iexact Hkeep
         iexact Hcca0'
-        ipureintro; exact ⟨HEa, HEon, rfl, rfl, rfl, HEl⟩
+        ipureintro; exact ⟨HEa, HEon, rfl, rfl, rfl, HEl, rfl⟩
       -- the run at the keep mode `K = false` (P4-9): `memberBuiltLK false` (`memberBuiltL_K`), `Start` and `Serve` over
       -- `memberUpLK false`
       imod (memberBuiltL_K srv ρ (env₀ γm (c.idx idm) (c.rev idm) (srvApi.kvNx ρ.rd false) cmp) lg γn idm (2 ^ 48 - 1) false lm (c.ls idm)) $$ Hmb with Hmb

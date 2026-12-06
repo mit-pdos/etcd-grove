@@ -19146,3 +19146,14 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   `memberUpL`/`memberUpLK` budget conjunct (post-budget.md, trusted, pending) and the premise
   `sint.Z n = (client.etcdMaxTxnOps : Int) →`.
 - **Decision.** The approved S1 plan's P4/T3 (kvscw lead's brief to srv10).
+
+## 2026-12-06 — the dist member's `--max-txn-ops`: `memberUpL`/`memberUpLK` += `cfg.MaxTxnOps' = W64 128` (#84 kvscw, helper srv10)
+
+- **Trusted (approved by coordinator-E, #84 comment 7451529684; post-budget.md):** `etcdstart.memberUpL` and
+  `etcdstart.memberUpLK` (`dist/MemberLessor.lean`, named in `Serve_dist`'s pre) end their ⌜…⌝ with
+  `cfg.MaxTxnOps' = W64 128`. A stronger pre of `Serve_dist.wp_proof` (its drafts `ServeDistR`, `ServeDistCanonical`,
+  `ServeK`), so a weaker axiom.
+- **Proof tree** (proved): `memberBuiltL` and `memberBuiltLK` end theirs the same way (discharged by `rfl` from the
+  literal configuration where they are built: `newServerMode.wp_proofAt`, `MainLogger`, `MemberCrashBoot`);
+  `wp_Start_builtL`/`wp_Start_builtLK` pass it on; `Serve_dist.wp_proofOff` ignores it for now.
+- **Decision.** Approved trusted change (the T3 budget for `Serve_dist`'s auth-off half).

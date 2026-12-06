@@ -303,7 +303,7 @@ theorem newServerMode.wp_proofAt
     iframe
     iframe #
   ipureintro
-  exact ⟨HE.1, HE.2.1, rfl, rfl, rfl, HE.2.2.2⟩
+  exact ⟨HE.1, HE.2.1, rfl, rfl, rfl, HE.2.2.2, rfl⟩
 
 /-- `newServerMode.wp_proof` with `bootstrap`'s contract borrowing a frame `R` (2026-11-27): over `NewServer.specAtA`,
 the lessor's slot and auth names allocated here (as `NewServer.wp_proofG`, `wp_proofGAt`), `R` passed to `NewServer`

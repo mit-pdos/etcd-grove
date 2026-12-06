@@ -48,7 +48,7 @@ theorem Serve_dist.wp_proofOff
   iunfold etcdstart.memberUpL at Hm
   icases Hm with ⟨%E, %cfg, %γw, %Hpm, #Hpool, #Hrev, -, #Hreq, #Hrd, Hgo, Hlg, Hrr, Hwb, #Hsf, Hbemu,
     Hpc, #Hlr, -, #Hcca⟩
-  obtain ⟨-, Hon, Hlg', Htos, Hwpi, Hls⟩ := Hpm
+  obtain ⟨-, Hon, Hlg', Htos, Hwpi, Hls, -⟩ := Hpm
   ihave ⟨%Hv, #HreqM, #HrdM, #Hlb⟩ := etcdstart.serveViews_off s E { ρ with wait := γw } ρ.rd $$ [Hreq Hrd]
   · iframe #
   obtain ⟨-, Hany⟩ := Hv
