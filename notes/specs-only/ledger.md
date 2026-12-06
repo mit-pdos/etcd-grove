@@ -180,6 +180,45 @@ One entry per defect, newest first, in this format:
   unchanged"): key the new admission to `au = false` (m5a's `KVNames.au`), or show Go's auth-on path accepts the same
   requests and come back to coordinator-E; T4 does not move silently. 3. The 20 axioms of unread polarity are all read, in
   the same `nomention` pass as (a′)'s. 4. This Decision.
+- **Ruling (ii)** (coordinator-E, #84 7461283247): key the admission to `au = false` (m5a's `KVNames.au`); auth-on
+  unchanged (T4 does not move); the auth-on admission ((i), true of Go: `p5-keeplease.md`) is a later candidate.
+- **Implementation** (kvscw-p5d, branch `kvscw-p5d/2026-12-06`, a draft on top of the unlanded m5a,
+  `origin/nomode-n3-5a` @ `5db5b1da91`). Before → after:
+  - `txn.opPlain`/`opsPlain`/`txnPlain`: **unchanged** (what the auth-on texts admit: `etcdTxnSpecVOn`, `Txn_CommitOn_dist`,
+    `txnPermitOn`, `txnUpdAtOn`). New `txn.opPlainK`/`opsPlainK`/`txnPlainK` (`TxnRun.lean`): `opPlain` but
+    `putIgnVal _ l := l = some 0 ∨ l = none`, `putKeep _ _ := True`; `txnPlain ↔ txnPlainK ∧ txnNoKeep`
+    (`txnPlain_iff_plainK`; new `opNoKeep`/`txnNoKeep`: no `putKeep`, no `putIgnVal _ none`, at any depth).
+  - `txn.opLeased` (so `txnLeased`, and through it `checkTxn.spec`'s and `Txn.spec`'s error tie, `apply.leaseExactL`):
+    `putIgnVal _ l := l.isSome` → `True`, `putKeep := False` → `True`. `txnPlainL t := txnLeased t` →
+    `txnLeased t ∧ txnNoKeep t` (**same meaning** as before: the auth-on revocable arm does not move).
+  - New `txn.putWireOk o := o.ignoreLease = true → o.leaseID = 0`, `TxnOpW.wireOk`/`opsWireOk`, `TxnModelW.wireOk`
+    (`Requests.lean`). `txn.requestOpIs`'s put arm: `… ∗ putRequestIs r o` → `… ∗ putRequestIs r o ∗ ⌜putWireOk o⌝`
+    (so `requestOpsIs`, `txnFieldsIs`, `txnRequestIs` are stronger). `requestOpIsW_plain`/`txnRequestIsW_plain` take the
+    wire's `wireOk`; `txnRequestIs_Wz` gives it.
+  - `apply.rqOk`'s txn arm: `∀ t, rq.txn = some t → P t` → `(∀ t, rq.txn = some t → P t) ∧ ∀ tw, rq.txnW = some tw →
+    tw.wireOk` (the proposers' obligation; `apply.optReqIs_txnW` takes it at the apply, `optReqIs_txnW_null` for the
+    type switches that only read nil-ness).
+  - `apply.backendStep`'s txn rejection tie: `txn.txnPlain t → ¬ PathsIgnOk …` → `txn.txnPlainK t → ¬ PathsIgnOk …`.
+  - `plainCover`'s txn arm: `∀ t, rq.txn = some t → txn.txnPlain t` → `(∀ t, rq.txn = some t → txn.txnPlainK t) ∧
+    ∀ tw, rq.txnW = some tw → tw.wireOk` (the KV invariant's log: not keyed, since `kvInv` is one for both settings; no
+    proposer at `au = true` proposes a keep-lease txn: `txnPermitM true` is strict).
+  - Permits: `txnPermit` (auth off): `txnPlain` → `txnPlainK`; `txnPermitM on`: `txnPlain t ∨ (on = true ∧ …)` →
+    `txnPlain t ∨ (on = false ∧ txnPlainK t) ∨ (on = true ∧ …)`; `txnPermitOn` unchanged. `txnPermit_reqPropOk`,
+    `txnPermitOn_reqPropOk`, `rqShape_txnL` take the wire transaction's `wireOk` (from `txnRequestIs_Wz` in
+    `EtcdServer.Txn`). `txnRefusedRes`, `txnKn_of_appliedErrM`, v3rpc's `txnErrDesc`: `txnPlain` → `txnPlainK` (the
+    key-not-found refusal is told of keep-lease txns too).
+  - v3rpc: new `ReqOp.wireOk`, `opCheck_wireOk`/`txnCheck_wireOk` (from `checkPutRequest`'s model `putCheck`), passed by
+    `kvServer.Txn` (`kvTxnOk_of_serverM`) to `txnReqIs_txnRequestIs`. `kvDepPre`'s txn arm `txnPlain` → `txnPlainK`;
+    `kvDepPreL lr` → `kvDepPreL kp lr` (`txnPlain t ∨ (kp ∧ txnPlainK t) ∨ (lr ∧ txnPlainL t)`); `kvDepPreM on :=
+    kvDepPre` → `kvDepPreL (on = false) False`; `kvDepPreML on lm := kvDepPreL (on = false) (on = true ∧ …)`;
+    `kvDepPreOn lm := kvDepPreL False (…)` (auth on: unchanged meaning).
+  - Client: `txnUpdKV`, `etcdTxnSpecW` and the other auth-off views of `KVService.lean` (so `etcdTxnSpecV`/`VW`, served
+    only at `au = false`, client `Results` `hon`): `txnPlain` → `txnPlainK`; the M view `etcdTxnSpecM on`: `+ (on = false ∧
+    txnPlainK t)`; `txn.Commit.spec`'s writing arm: `txnPlain` → `txnPlainK`. New `putOfOp_wireOk` (the client sends lease
+    `0` under `IgnoreLease`).
+  - txnwork: `txnUpd` at `txnPlainK`; new `genIn_plainK` (every generated transaction, at every depth); `txnKeepW` is
+    `¬ txnPlainK` and empty (`not_txnKeepW`): **Apply's `sorry txnKeepWrite_pending` and its law are gone**; kvremote's
+    `nodeKeepWrite_pending_law_holds` (`Link.lean`) is vacuous by `not_txnKeepW`.
 
 ## 2026-12-06: `txn.WarnOfExpensiveRequest.spec`/`WarnOfFailedRequest.spec` (trusted) are false: their pre `apply.internalRaftRequestIs` owns neither `DowngradeVersionTestRequest.Ver` nor `CompactionRequest.Physical`, which `String()` formats; their pre takes `apply.internalRaftRequestFullIs`, and the uber-applier's contracts the full wrapper, so four server axioms claim more (fix (a′), coordinator-E #84 7457326070, step 2; kvscw-r1a)
 
