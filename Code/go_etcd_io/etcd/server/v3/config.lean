@@ -39,9 +39,11 @@ attribute [irreducible] ServerConfig.ty
 @[reducible] noncomputable def grpcOverheadBytes [GooseExts] [GoGlobalContext] : val :=
   #(524288 : Int)
 
-opaque DefaultLeasePromoteExtension [GooseExts] [GoGlobalContext] : val
+@[reducible] noncomputable def DefaultLeasePromoteExtension [GooseExts] [GoGlobalContext] : val :=
+  #(W64 1000000000)
 
-opaque LeaseClockDriftPPM [GooseExts] [GoGlobalContext] : val
+@[reducible] noncomputable def LeaseClockDriftPPM [GooseExts] [GoGlobalContext] : val :=
+  #(100000 : Int)
 
 noncomputable def CheckDuplicateURL [GooseExts] [GoGlobalContext] : GoString :=
   go!"go.etcd.io/etcd/server/v3/config.CheckDuplicateURL"
@@ -246,6 +248,88 @@ noncomputable def ServerConfig.ReqTimeout.impl [GooseExts] [GoGlobalContext] : v
   (Val #()))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore _root_.Perennial.time.Duration.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "$res0"))))))
+
+/-- LeasePromoteExtensionOrDefault is D: LeasePromoteExtension, or
+    DefaultLeasePromoteExtension if it is zero.
+
+    go: config.go:348:24 -/
+noncomputable def ServerConfig.LeasePromoteExtensionOrDefault.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "c"
+  (Lam BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.time.Duration.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.time.Duration.ty))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "c" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType ServerConfig.ty)))) (Var "c"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Val DefaultLeasePromoteExtension)
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.time.Duration.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoGt _root_.Perennial.time.Duration.ty))) (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (App (Val (GoInstruction (StructFieldRef ServerConfig.ty go!"LeasePromoteExtension"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType ServerConfig.ty)))) (Var "c")))) (Val #(W64 0)))))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (App (Val (GoInstruction (StructFieldRef ServerConfig.ty go!"LeasePromoteExtension"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType ServerConfig.ty)))) (Var "c"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.time.Duration.ty))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "$res0"))))))
+
+/-- LeaseLocalAckWindow is δ, how long after a confirmation of its lease-primary
+    claim (read at c, before a linearizable read that then finds the claim still
+    the latest applied one) a primary may acknowledge a renewal or answer a
+    found TimeToLive: δ = D·(1−ρ)/(1+ρ), with D = LeasePromoteExtensionOrDefault
+    and ρ = LeaseClockDriftPPM/1e6, in integer nanoseconds rounded down. A
+    renewal acknowledged at local time c+δ is at most c+D/(1+ρ) in real time,
+    and the next primary's claim commits after c, so its promotion (D plus the
+    TTL on its own clock, at least (D+TTL)/(1+ρ) in real time) covers it.
+
+    go: config.go:363:24 -/
+noncomputable def ServerConfig.LeaseLocalAckWindow.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "c"
+  (Lam BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.time.Duration.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.time.Duration.ty))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "c" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType ServerConfig.ty)))) (Var "c"))
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (Convert _root_.Perennial.time.Duration.ty go.uint64))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType ServerConfig.ty) go!"LeasePromoteExtensionOrDefault"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType ServerConfig.ty)))) (Var "c"))) (Val #())))
+  (Let "$a1" (Val #(W64 900000))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.math.bits.Mul64 []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "lo" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
+  (Let "hi" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad go.uint64))) (Var "hi"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.uint64))) (Var "lo"))
+  (Let "$a2" (Val #(W64 1100000))
+  (App (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.math.bits.Div64 []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")))))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "q" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (Convert go.uint64 _root_.Perennial.time.Duration.ty))) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "q")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.time.Duration.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (Var "$r1")))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "q") (Var "$r0")))))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "lo") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "hi") (Var "$r0"))))))))))))))
   (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "$res0"))))))
 
 /-- go: config.go:371:24 -/
@@ -691,6 +775,8 @@ class ServerConfig.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext
   ptr_BackendPath_unfold : MethodUnfold (go.GoType.PointerType ServerConfig.ty) go!"BackendPath" ServerConfig.BackendPath.impl
   ptr_BootstrapTimeoutEffective_unfold : MethodUnfold (go.GoType.PointerType ServerConfig.ty) go!"BootstrapTimeoutEffective" ServerConfig.BootstrapTimeoutEffective.impl
   ptr_ElectionTimeout_unfold : MethodUnfold (go.GoType.PointerType ServerConfig.ty) go!"ElectionTimeout" ServerConfig.ElectionTimeout.impl
+  ptr_LeaseLocalAckWindow_unfold : MethodUnfold (go.GoType.PointerType ServerConfig.ty) go!"LeaseLocalAckWindow" ServerConfig.LeaseLocalAckWindow.impl
+  ptr_LeasePromoteExtensionOrDefault_unfold : MethodUnfold (go.GoType.PointerType ServerConfig.ty) go!"LeasePromoteExtensionOrDefault" ServerConfig.LeasePromoteExtensionOrDefault.impl
   ptr_MaxRequestBytesWithOverhead_unfold : MethodUnfold (go.GoType.PointerType ServerConfig.ty) go!"MaxRequestBytesWithOverhead" ServerConfig.MaxRequestBytesWithOverhead.impl
   ptr_MemberDir_unfold : MethodUnfold (go.GoType.PointerType ServerConfig.ty) go!"MemberDir" ServerConfig.MemberDir.impl
   ptr_PeerDialTimeout_unfold : MethodUnfold (go.GoType.PointerType ServerConfig.ty) go!"PeerDialTimeout" ServerConfig.PeerDialTimeout.impl
@@ -824,6 +910,8 @@ attribute [instance] ServerConfig.TypeAssumptions.type_repr
   ServerConfig.TypeAssumptions.ptr_BackendPath_unfold
   ServerConfig.TypeAssumptions.ptr_BootstrapTimeoutEffective_unfold
   ServerConfig.TypeAssumptions.ptr_ElectionTimeout_unfold
+  ServerConfig.TypeAssumptions.ptr_LeaseLocalAckWindow_unfold
+  ServerConfig.TypeAssumptions.ptr_LeasePromoteExtensionOrDefault_unfold
   ServerConfig.TypeAssumptions.ptr_MaxRequestBytesWithOverhead_unfold
   ServerConfig.TypeAssumptions.ptr_MemberDir_unfold
   ServerConfig.TypeAssumptions.ptr_PeerDialTimeout_unfold

@@ -27,6 +27,8 @@ class serverVersionAdapter.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLoca
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"AddMember"))) (App (Val (GoInstruction (StructFieldGet serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   AppliedIndex_unfold : MethodUnfold serverVersionAdapter.ty go!"AppliedIndex" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"AppliedIndex"))) (App (Val (GoInstruction (StructFieldGet serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r"))))
+  ApplyLeasePrimary_unfold : MethodUnfold serverVersionAdapter.ty go!"ApplyLeasePrimary" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"ApplyLeasePrimary"))) (App (Val (GoInstruction (StructFieldGet serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   ApplyWait_unfold : MethodUnfold serverVersionAdapter.ty go!"ApplyWait" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"ApplyWait"))) (App (Val (GoInstruction (StructFieldGet serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   ApplyWaitCommit_unfold : MethodUnfold serverVersionAdapter.ty go!"ApplyWaitCommit" (LamV "$r"
@@ -91,6 +93,8 @@ class serverVersionAdapter.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLoca
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"Leader"))) (App (Val (GoInstruction (StructFieldGet serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   LeaderChanged_unfold : MethodUnfold serverVersionAdapter.ty go!"LeaderChanged" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"LeaderChanged"))) (App (Val (GoInstruction (StructFieldGet serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r"))))
+  LeaseClaimCurrent_unfold : MethodUnfold serverVersionAdapter.ty go!"LeaseClaimCurrent" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"LeaseClaimCurrent"))) (App (Val (GoInstruction (StructFieldGet serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   LeaseGrant_unfold : MethodUnfold serverVersionAdapter.ty go!"LeaseGrant" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"LeaseGrant"))) (App (Val (GoInstruction (StructFieldGet serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   LeaseHandler_unfold : MethodUnfold serverVersionAdapter.ty go!"LeaseHandler" (LamV "$r"
@@ -205,8 +209,12 @@ class serverVersionAdapter.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLoca
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"checkLeaseTimeToLiveKeys"))) (App (Val (GoInstruction (StructFieldGet serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   checkMembershipOperationPermission_unfold : MethodUnfold serverVersionAdapter.ty go!"checkMembershipOperationPermission" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"checkMembershipOperationPermission"))) (App (Val (GoInstruction (StructFieldGet serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r"))))
+  claimLeasePrimary_unfold : MethodUnfold serverVersionAdapter.ty go!"claimLeasePrimary" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"claimLeasePrimary"))) (App (Val (GoInstruction (StructFieldGet serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   compactRaftLog_unfold : MethodUnfold serverVersionAdapter.ty go!"compactRaftLog" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"compactRaftLog"))) (App (Val (GoInstruction (StructFieldGet serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r"))))
+  confirmLeaseClaim_unfold : MethodUnfold serverVersionAdapter.ty go!"confirmLeaseClaim" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"confirmLeaseClaim"))) (App (Val (GoInstruction (StructFieldGet serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   createMergedSnapshotMessage_unfold : MethodUnfold serverVersionAdapter.ty go!"createMergedSnapshotMessage" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"createMergedSnapshotMessage"))) (App (Val (GoInstruction (StructFieldGet serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   doSerialize_unfold : MethodUnfold serverVersionAdapter.ty go!"doSerialize" (LamV "$r"
@@ -227,6 +235,22 @@ class serverVersionAdapter.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLoca
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"isActive"))) (App (Val (GoInstruction (StructFieldGet serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   isLeader_unfold : MethodUnfold serverVersionAdapter.ty go!"isLeader" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"isLeader"))) (App (Val (GoInstruction (StructFieldGet serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r"))))
+  kickLeasePrimary_unfold : MethodUnfold serverVersionAdapter.ty go!"kickLeasePrimary" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"kickLeasePrimary"))) (App (Val (GoInstruction (StructFieldGet serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r"))))
+  leaseDemote_unfold : MethodUnfold serverVersionAdapter.ty go!"leaseDemote" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"leaseDemote"))) (App (Val (GoInstruction (StructFieldGet serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r"))))
+  leaseFreshRead_unfold : MethodUnfold serverVersionAdapter.ty go!"leaseFreshRead" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"leaseFreshRead"))) (App (Val (GoInstruction (StructFieldGet serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r"))))
+  leasePrimaryLoop_unfold : MethodUnfold serverVersionAdapter.ty go!"leasePrimaryLoop" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"leasePrimaryLoop"))) (App (Val (GoInstruction (StructFieldGet serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r"))))
+  leasePromote_unfold : MethodUnfold serverVersionAdapter.ty go!"leasePromote" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"leasePromote"))) (App (Val (GoInstruction (StructFieldGet serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r"))))
+  leaseRenewAsPrimary_unfold : MethodUnfold serverVersionAdapter.ty go!"leaseRenewAsPrimary" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"leaseRenewAsPrimary"))) (App (Val (GoInstruction (StructFieldGet serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r"))))
+  leaseTimeToLiveAsPrimary_unfold : MethodUnfold serverVersionAdapter.ty go!"leaseTimeToLiveAsPrimary" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"leaseTimeToLiveAsPrimary"))) (App (Val (GoInstruction (StructFieldGet serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r"))))
+  loadLeaseClaim_unfold : MethodUnfold serverVersionAdapter.ty go!"loadLeaseClaim" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"loadLeaseClaim"))) (App (Val (GoInstruction (StructFieldGet serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   monitorCompactHash_unfold : MethodUnfold serverVersionAdapter.ty go!"monitorCompactHash" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"monitorCompactHash"))) (App (Val (GoInstruction (StructFieldGet serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   monitorDowngrade_unfold : MethodUnfold serverVersionAdapter.ty go!"monitorDowngrade" (LamV "$r"
@@ -253,6 +277,8 @@ class serverVersionAdapter.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLoca
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"requireAuthInfo"))) (App (Val (GoInstruction (StructFieldGet serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   restoreAlarms_unfold : MethodUnfold serverVersionAdapter.ty go!"restoreAlarms" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"restoreAlarms"))) (App (Val (GoInstruction (StructFieldGet serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r"))))
+  revokeExpiredLease_unfold : MethodUnfold serverVersionAdapter.ty go!"revokeExpiredLease" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"revokeExpiredLease"))) (App (Val (GoInstruction (StructFieldGet serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   revokeExpiredLeases_unfold : MethodUnfold serverVersionAdapter.ty go!"revokeExpiredLeases" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"revokeExpiredLeases"))) (App (Val (GoInstruction (StructFieldGet serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   run_unfold : MethodUnfold serverVersionAdapter.ty go!"run" (LamV "$r"
@@ -281,10 +307,14 @@ class serverVersionAdapter.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLoca
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"waitAppliedIndex"))) (App (Val (GoInstruction (StructFieldGet serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   waitLeader_unfold : MethodUnfold serverVersionAdapter.ty go!"waitLeader" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"waitLeader"))) (App (Val (GoInstruction (StructFieldGet serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r"))))
+  waitLeaseAckWindow_unfold : MethodUnfold serverVersionAdapter.ty go!"waitLeaseAckWindow" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"waitLeaseAckWindow"))) (App (Val (GoInstruction (StructFieldGet serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   ptr_AddMember_unfold : MethodUnfold (go.GoType.PointerType serverVersionAdapter.ty) go!"AddMember" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"AddMember"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_AppliedIndex_unfold : MethodUnfold (go.GoType.PointerType serverVersionAdapter.ty) go!"AppliedIndex" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"AppliedIndex"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r")))))
+  ptr_ApplyLeasePrimary_unfold : MethodUnfold (go.GoType.PointerType serverVersionAdapter.ty) go!"ApplyLeasePrimary" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"ApplyLeasePrimary"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_ApplyWait_unfold : MethodUnfold (go.GoType.PointerType serverVersionAdapter.ty) go!"ApplyWait" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"ApplyWait"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_ApplyWaitCommit_unfold : MethodUnfold (go.GoType.PointerType serverVersionAdapter.ty) go!"ApplyWaitCommit" (LamV "$r"
@@ -349,6 +379,8 @@ class serverVersionAdapter.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLoca
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"Leader"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_LeaderChanged_unfold : MethodUnfold (go.GoType.PointerType serverVersionAdapter.ty) go!"LeaderChanged" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"LeaderChanged"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r")))))
+  ptr_LeaseClaimCurrent_unfold : MethodUnfold (go.GoType.PointerType serverVersionAdapter.ty) go!"LeaseClaimCurrent" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"LeaseClaimCurrent"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_LeaseGrant_unfold : MethodUnfold (go.GoType.PointerType serverVersionAdapter.ty) go!"LeaseGrant" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"LeaseGrant"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_LeaseHandler_unfold : MethodUnfold (go.GoType.PointerType serverVersionAdapter.ty) go!"LeaseHandler" (LamV "$r"
@@ -463,8 +495,12 @@ class serverVersionAdapter.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLoca
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"checkLeaseTimeToLiveKeys"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_checkMembershipOperationPermission_unfold : MethodUnfold (go.GoType.PointerType serverVersionAdapter.ty) go!"checkMembershipOperationPermission" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"checkMembershipOperationPermission"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r")))))
+  ptr_claimLeasePrimary_unfold : MethodUnfold (go.GoType.PointerType serverVersionAdapter.ty) go!"claimLeasePrimary" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"claimLeasePrimary"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_compactRaftLog_unfold : MethodUnfold (go.GoType.PointerType serverVersionAdapter.ty) go!"compactRaftLog" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"compactRaftLog"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r")))))
+  ptr_confirmLeaseClaim_unfold : MethodUnfold (go.GoType.PointerType serverVersionAdapter.ty) go!"confirmLeaseClaim" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"confirmLeaseClaim"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_createMergedSnapshotMessage_unfold : MethodUnfold (go.GoType.PointerType serverVersionAdapter.ty) go!"createMergedSnapshotMessage" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"createMergedSnapshotMessage"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_doSerialize_unfold : MethodUnfold (go.GoType.PointerType serverVersionAdapter.ty) go!"doSerialize" (LamV "$r"
@@ -485,6 +521,22 @@ class serverVersionAdapter.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLoca
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"isActive"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_isLeader_unfold : MethodUnfold (go.GoType.PointerType serverVersionAdapter.ty) go!"isLeader" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"isLeader"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r")))))
+  ptr_kickLeasePrimary_unfold : MethodUnfold (go.GoType.PointerType serverVersionAdapter.ty) go!"kickLeasePrimary" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"kickLeasePrimary"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r")))))
+  ptr_leaseDemote_unfold : MethodUnfold (go.GoType.PointerType serverVersionAdapter.ty) go!"leaseDemote" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"leaseDemote"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r")))))
+  ptr_leaseFreshRead_unfold : MethodUnfold (go.GoType.PointerType serverVersionAdapter.ty) go!"leaseFreshRead" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"leaseFreshRead"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r")))))
+  ptr_leasePrimaryLoop_unfold : MethodUnfold (go.GoType.PointerType serverVersionAdapter.ty) go!"leasePrimaryLoop" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"leasePrimaryLoop"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r")))))
+  ptr_leasePromote_unfold : MethodUnfold (go.GoType.PointerType serverVersionAdapter.ty) go!"leasePromote" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"leasePromote"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r")))))
+  ptr_leaseRenewAsPrimary_unfold : MethodUnfold (go.GoType.PointerType serverVersionAdapter.ty) go!"leaseRenewAsPrimary" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"leaseRenewAsPrimary"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r")))))
+  ptr_leaseTimeToLiveAsPrimary_unfold : MethodUnfold (go.GoType.PointerType serverVersionAdapter.ty) go!"leaseTimeToLiveAsPrimary" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"leaseTimeToLiveAsPrimary"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r")))))
+  ptr_loadLeaseClaim_unfold : MethodUnfold (go.GoType.PointerType serverVersionAdapter.ty) go!"loadLeaseClaim" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"loadLeaseClaim"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_monitorCompactHash_unfold : MethodUnfold (go.GoType.PointerType serverVersionAdapter.ty) go!"monitorCompactHash" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"monitorCompactHash"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_monitorDowngrade_unfold : MethodUnfold (go.GoType.PointerType serverVersionAdapter.ty) go!"monitorDowngrade" (LamV "$r"
@@ -511,6 +563,8 @@ class serverVersionAdapter.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLoca
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"requireAuthInfo"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_restoreAlarms_unfold : MethodUnfold (go.GoType.PointerType serverVersionAdapter.ty) go!"restoreAlarms" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"restoreAlarms"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r")))))
+  ptr_revokeExpiredLease_unfold : MethodUnfold (go.GoType.PointerType serverVersionAdapter.ty) go!"revokeExpiredLease" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"revokeExpiredLease"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_revokeExpiredLeases_unfold : MethodUnfold (go.GoType.PointerType serverVersionAdapter.ty) go!"revokeExpiredLeases" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"revokeExpiredLeases"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_run_unfold : MethodUnfold (go.GoType.PointerType serverVersionAdapter.ty) go!"run" (LamV "$r"
@@ -539,6 +593,8 @@ class serverVersionAdapter.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLoca
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"waitAppliedIndex"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_waitLeader_unfold : MethodUnfold (go.GoType.PointerType serverVersionAdapter.ty) go!"waitLeader" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"waitLeader"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r")))))
+  ptr_waitLeaseAckWindow_unfold : MethodUnfold (go.GoType.PointerType serverVersionAdapter.ty) go!"waitLeaseAckWindow" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"waitLeaseAckWindow"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r")))))
 
 attribute [instance] serverVersionAdapter.TypeAssumptions.type_repr
   serverVersionAdapter.TypeAssumptions.underlying
@@ -548,6 +604,7 @@ attribute [instance] serverVersionAdapter.TypeAssumptions.type_repr
   serverVersionAdapter.TypeAssumptions.ptr_method_set
   serverVersionAdapter.TypeAssumptions.AddMember_unfold
   serverVersionAdapter.TypeAssumptions.AppliedIndex_unfold
+  serverVersionAdapter.TypeAssumptions.ApplyLeasePrimary_unfold
   serverVersionAdapter.TypeAssumptions.ApplyWait_unfold
   serverVersionAdapter.TypeAssumptions.ApplyWaitCommit_unfold
   serverVersionAdapter.TypeAssumptions.AuthDisable_unfold
@@ -580,6 +637,7 @@ attribute [instance] serverVersionAdapter.TypeAssumptions.type_repr
   serverVersionAdapter.TypeAssumptions.Lead_unfold
   serverVersionAdapter.TypeAssumptions.Leader_unfold
   serverVersionAdapter.TypeAssumptions.LeaderChanged_unfold
+  serverVersionAdapter.TypeAssumptions.LeaseClaimCurrent_unfold
   serverVersionAdapter.TypeAssumptions.LeaseGrant_unfold
   serverVersionAdapter.TypeAssumptions.LeaseHandler_unfold
   serverVersionAdapter.TypeAssumptions.LeaseLeases_unfold
@@ -637,7 +695,9 @@ attribute [instance] serverVersionAdapter.TypeAssumptions.type_repr
   serverVersionAdapter.TypeAssumptions.checkLeaseTimeToLive_unfold
   serverVersionAdapter.TypeAssumptions.checkLeaseTimeToLiveKeys_unfold
   serverVersionAdapter.TypeAssumptions.checkMembershipOperationPermission_unfold
+  serverVersionAdapter.TypeAssumptions.claimLeasePrimary_unfold
   serverVersionAdapter.TypeAssumptions.compactRaftLog_unfold
+  serverVersionAdapter.TypeAssumptions.confirmLeaseClaim_unfold
   serverVersionAdapter.TypeAssumptions.createMergedSnapshotMessage_unfold
   serverVersionAdapter.TypeAssumptions.doSerialize_unfold
   serverVersionAdapter.TypeAssumptions.ensureLeadership_unfold
@@ -648,6 +708,14 @@ attribute [instance] serverVersionAdapter.TypeAssumptions.type_repr
   serverVersionAdapter.TypeAssumptions.getTxPostLockInsideApplyHook_unfold
   serverVersionAdapter.TypeAssumptions.isActive_unfold
   serverVersionAdapter.TypeAssumptions.isLeader_unfold
+  serverVersionAdapter.TypeAssumptions.kickLeasePrimary_unfold
+  serverVersionAdapter.TypeAssumptions.leaseDemote_unfold
+  serverVersionAdapter.TypeAssumptions.leaseFreshRead_unfold
+  serverVersionAdapter.TypeAssumptions.leasePrimaryLoop_unfold
+  serverVersionAdapter.TypeAssumptions.leasePromote_unfold
+  serverVersionAdapter.TypeAssumptions.leaseRenewAsPrimary_unfold
+  serverVersionAdapter.TypeAssumptions.leaseTimeToLiveAsPrimary_unfold
+  serverVersionAdapter.TypeAssumptions.loadLeaseClaim_unfold
   serverVersionAdapter.TypeAssumptions.monitorCompactHash_unfold
   serverVersionAdapter.TypeAssumptions.monitorDowngrade_unfold
   serverVersionAdapter.TypeAssumptions.monitorKVHash_unfold
@@ -661,6 +729,7 @@ attribute [instance] serverVersionAdapter.TypeAssumptions.type_repr
   serverVersionAdapter.TypeAssumptions.raftStatus_unfold
   serverVersionAdapter.TypeAssumptions.requireAuthInfo_unfold
   serverVersionAdapter.TypeAssumptions.restoreAlarms_unfold
+  serverVersionAdapter.TypeAssumptions.revokeExpiredLease_unfold
   serverVersionAdapter.TypeAssumptions.revokeExpiredLeases_unfold
   serverVersionAdapter.TypeAssumptions.run_unfold
   serverVersionAdapter.TypeAssumptions.sendMergedSnap_unfold
@@ -675,8 +744,10 @@ attribute [instance] serverVersionAdapter.TypeAssumptions.type_repr
   serverVersionAdapter.TypeAssumptions.start_unfold
   serverVersionAdapter.TypeAssumptions.waitAppliedIndex_unfold
   serverVersionAdapter.TypeAssumptions.waitLeader_unfold
+  serverVersionAdapter.TypeAssumptions.waitLeaseAckWindow_unfold
   serverVersionAdapter.TypeAssumptions.ptr_AddMember_unfold
   serverVersionAdapter.TypeAssumptions.ptr_AppliedIndex_unfold
+  serverVersionAdapter.TypeAssumptions.ptr_ApplyLeasePrimary_unfold
   serverVersionAdapter.TypeAssumptions.ptr_ApplyWait_unfold
   serverVersionAdapter.TypeAssumptions.ptr_ApplyWaitCommit_unfold
   serverVersionAdapter.TypeAssumptions.ptr_AuthDisable_unfold
@@ -709,6 +780,7 @@ attribute [instance] serverVersionAdapter.TypeAssumptions.type_repr
   serverVersionAdapter.TypeAssumptions.ptr_Lead_unfold
   serverVersionAdapter.TypeAssumptions.ptr_Leader_unfold
   serverVersionAdapter.TypeAssumptions.ptr_LeaderChanged_unfold
+  serverVersionAdapter.TypeAssumptions.ptr_LeaseClaimCurrent_unfold
   serverVersionAdapter.TypeAssumptions.ptr_LeaseGrant_unfold
   serverVersionAdapter.TypeAssumptions.ptr_LeaseHandler_unfold
   serverVersionAdapter.TypeAssumptions.ptr_LeaseLeases_unfold
@@ -766,7 +838,9 @@ attribute [instance] serverVersionAdapter.TypeAssumptions.type_repr
   serverVersionAdapter.TypeAssumptions.ptr_checkLeaseTimeToLive_unfold
   serverVersionAdapter.TypeAssumptions.ptr_checkLeaseTimeToLiveKeys_unfold
   serverVersionAdapter.TypeAssumptions.ptr_checkMembershipOperationPermission_unfold
+  serverVersionAdapter.TypeAssumptions.ptr_claimLeasePrimary_unfold
   serverVersionAdapter.TypeAssumptions.ptr_compactRaftLog_unfold
+  serverVersionAdapter.TypeAssumptions.ptr_confirmLeaseClaim_unfold
   serverVersionAdapter.TypeAssumptions.ptr_createMergedSnapshotMessage_unfold
   serverVersionAdapter.TypeAssumptions.ptr_doSerialize_unfold
   serverVersionAdapter.TypeAssumptions.ptr_ensureLeadership_unfold
@@ -777,6 +851,14 @@ attribute [instance] serverVersionAdapter.TypeAssumptions.type_repr
   serverVersionAdapter.TypeAssumptions.ptr_getTxPostLockInsideApplyHook_unfold
   serverVersionAdapter.TypeAssumptions.ptr_isActive_unfold
   serverVersionAdapter.TypeAssumptions.ptr_isLeader_unfold
+  serverVersionAdapter.TypeAssumptions.ptr_kickLeasePrimary_unfold
+  serverVersionAdapter.TypeAssumptions.ptr_leaseDemote_unfold
+  serverVersionAdapter.TypeAssumptions.ptr_leaseFreshRead_unfold
+  serverVersionAdapter.TypeAssumptions.ptr_leasePrimaryLoop_unfold
+  serverVersionAdapter.TypeAssumptions.ptr_leasePromote_unfold
+  serverVersionAdapter.TypeAssumptions.ptr_leaseRenewAsPrimary_unfold
+  serverVersionAdapter.TypeAssumptions.ptr_leaseTimeToLiveAsPrimary_unfold
+  serverVersionAdapter.TypeAssumptions.ptr_loadLeaseClaim_unfold
   serverVersionAdapter.TypeAssumptions.ptr_monitorCompactHash_unfold
   serverVersionAdapter.TypeAssumptions.ptr_monitorDowngrade_unfold
   serverVersionAdapter.TypeAssumptions.ptr_monitorKVHash_unfold
@@ -790,6 +872,7 @@ attribute [instance] serverVersionAdapter.TypeAssumptions.type_repr
   serverVersionAdapter.TypeAssumptions.ptr_raftStatus_unfold
   serverVersionAdapter.TypeAssumptions.ptr_requireAuthInfo_unfold
   serverVersionAdapter.TypeAssumptions.ptr_restoreAlarms_unfold
+  serverVersionAdapter.TypeAssumptions.ptr_revokeExpiredLease_unfold
   serverVersionAdapter.TypeAssumptions.ptr_revokeExpiredLeases_unfold
   serverVersionAdapter.TypeAssumptions.ptr_run_unfold
   serverVersionAdapter.TypeAssumptions.ptr_sendMergedSnap_unfold
@@ -804,6 +887,7 @@ attribute [instance] serverVersionAdapter.TypeAssumptions.type_repr
   serverVersionAdapter.TypeAssumptions.ptr_start_unfold
   serverVersionAdapter.TypeAssumptions.ptr_waitAppliedIndex_unfold
   serverVersionAdapter.TypeAssumptions.ptr_waitLeader_unfold
+  serverVersionAdapter.TypeAssumptions.ptr_waitLeaseAckWindow_unfold
 
 class bootstrappedServer.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   type_repr : go.TypeReprUnderlying bootstrappedServer.underlying bootstrappedServer
@@ -1072,6 +1156,8 @@ class hasherAdapter.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContex
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"AddMember"))) (App (Val (GoInstruction (StructFieldGet hasherAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   AppliedIndex_unfold : MethodUnfold hasherAdapter.ty go!"AppliedIndex" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"AppliedIndex"))) (App (Val (GoInstruction (StructFieldGet hasherAdapter.ty go!"EtcdServer"))) (Var "$r"))))
+  ApplyLeasePrimary_unfold : MethodUnfold hasherAdapter.ty go!"ApplyLeasePrimary" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"ApplyLeasePrimary"))) (App (Val (GoInstruction (StructFieldGet hasherAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   ApplyWait_unfold : MethodUnfold hasherAdapter.ty go!"ApplyWait" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"ApplyWait"))) (App (Val (GoInstruction (StructFieldGet hasherAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   ApplyWaitCommit_unfold : MethodUnfold hasherAdapter.ty go!"ApplyWaitCommit" (LamV "$r"
@@ -1136,6 +1222,8 @@ class hasherAdapter.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContex
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"Leader"))) (App (Val (GoInstruction (StructFieldGet hasherAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   LeaderChanged_unfold : MethodUnfold hasherAdapter.ty go!"LeaderChanged" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"LeaderChanged"))) (App (Val (GoInstruction (StructFieldGet hasherAdapter.ty go!"EtcdServer"))) (Var "$r"))))
+  LeaseClaimCurrent_unfold : MethodUnfold hasherAdapter.ty go!"LeaseClaimCurrent" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"LeaseClaimCurrent"))) (App (Val (GoInstruction (StructFieldGet hasherAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   LeaseGrant_unfold : MethodUnfold hasherAdapter.ty go!"LeaseGrant" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"LeaseGrant"))) (App (Val (GoInstruction (StructFieldGet hasherAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   LeaseHandler_unfold : MethodUnfold hasherAdapter.ty go!"LeaseHandler" (LamV "$r"
@@ -1250,8 +1338,12 @@ class hasherAdapter.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContex
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"checkLeaseTimeToLiveKeys"))) (App (Val (GoInstruction (StructFieldGet hasherAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   checkMembershipOperationPermission_unfold : MethodUnfold hasherAdapter.ty go!"checkMembershipOperationPermission" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"checkMembershipOperationPermission"))) (App (Val (GoInstruction (StructFieldGet hasherAdapter.ty go!"EtcdServer"))) (Var "$r"))))
+  claimLeasePrimary_unfold : MethodUnfold hasherAdapter.ty go!"claimLeasePrimary" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"claimLeasePrimary"))) (App (Val (GoInstruction (StructFieldGet hasherAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   compactRaftLog_unfold : MethodUnfold hasherAdapter.ty go!"compactRaftLog" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"compactRaftLog"))) (App (Val (GoInstruction (StructFieldGet hasherAdapter.ty go!"EtcdServer"))) (Var "$r"))))
+  confirmLeaseClaim_unfold : MethodUnfold hasherAdapter.ty go!"confirmLeaseClaim" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"confirmLeaseClaim"))) (App (Val (GoInstruction (StructFieldGet hasherAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   createMergedSnapshotMessage_unfold : MethodUnfold hasherAdapter.ty go!"createMergedSnapshotMessage" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"createMergedSnapshotMessage"))) (App (Val (GoInstruction (StructFieldGet hasherAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   doSerialize_unfold : MethodUnfold hasherAdapter.ty go!"doSerialize" (LamV "$r"
@@ -1272,6 +1364,22 @@ class hasherAdapter.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContex
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"isActive"))) (App (Val (GoInstruction (StructFieldGet hasherAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   isLeader_unfold : MethodUnfold hasherAdapter.ty go!"isLeader" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"isLeader"))) (App (Val (GoInstruction (StructFieldGet hasherAdapter.ty go!"EtcdServer"))) (Var "$r"))))
+  kickLeasePrimary_unfold : MethodUnfold hasherAdapter.ty go!"kickLeasePrimary" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"kickLeasePrimary"))) (App (Val (GoInstruction (StructFieldGet hasherAdapter.ty go!"EtcdServer"))) (Var "$r"))))
+  leaseDemote_unfold : MethodUnfold hasherAdapter.ty go!"leaseDemote" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"leaseDemote"))) (App (Val (GoInstruction (StructFieldGet hasherAdapter.ty go!"EtcdServer"))) (Var "$r"))))
+  leaseFreshRead_unfold : MethodUnfold hasherAdapter.ty go!"leaseFreshRead" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"leaseFreshRead"))) (App (Val (GoInstruction (StructFieldGet hasherAdapter.ty go!"EtcdServer"))) (Var "$r"))))
+  leasePrimaryLoop_unfold : MethodUnfold hasherAdapter.ty go!"leasePrimaryLoop" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"leasePrimaryLoop"))) (App (Val (GoInstruction (StructFieldGet hasherAdapter.ty go!"EtcdServer"))) (Var "$r"))))
+  leasePromote_unfold : MethodUnfold hasherAdapter.ty go!"leasePromote" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"leasePromote"))) (App (Val (GoInstruction (StructFieldGet hasherAdapter.ty go!"EtcdServer"))) (Var "$r"))))
+  leaseRenewAsPrimary_unfold : MethodUnfold hasherAdapter.ty go!"leaseRenewAsPrimary" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"leaseRenewAsPrimary"))) (App (Val (GoInstruction (StructFieldGet hasherAdapter.ty go!"EtcdServer"))) (Var "$r"))))
+  leaseTimeToLiveAsPrimary_unfold : MethodUnfold hasherAdapter.ty go!"leaseTimeToLiveAsPrimary" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"leaseTimeToLiveAsPrimary"))) (App (Val (GoInstruction (StructFieldGet hasherAdapter.ty go!"EtcdServer"))) (Var "$r"))))
+  loadLeaseClaim_unfold : MethodUnfold hasherAdapter.ty go!"loadLeaseClaim" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"loadLeaseClaim"))) (App (Val (GoInstruction (StructFieldGet hasherAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   monitorCompactHash_unfold : MethodUnfold hasherAdapter.ty go!"monitorCompactHash" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"monitorCompactHash"))) (App (Val (GoInstruction (StructFieldGet hasherAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   monitorDowngrade_unfold : MethodUnfold hasherAdapter.ty go!"monitorDowngrade" (LamV "$r"
@@ -1298,6 +1406,8 @@ class hasherAdapter.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContex
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"requireAuthInfo"))) (App (Val (GoInstruction (StructFieldGet hasherAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   restoreAlarms_unfold : MethodUnfold hasherAdapter.ty go!"restoreAlarms" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"restoreAlarms"))) (App (Val (GoInstruction (StructFieldGet hasherAdapter.ty go!"EtcdServer"))) (Var "$r"))))
+  revokeExpiredLease_unfold : MethodUnfold hasherAdapter.ty go!"revokeExpiredLease" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"revokeExpiredLease"))) (App (Val (GoInstruction (StructFieldGet hasherAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   revokeExpiredLeases_unfold : MethodUnfold hasherAdapter.ty go!"revokeExpiredLeases" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"revokeExpiredLeases"))) (App (Val (GoInstruction (StructFieldGet hasherAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   run_unfold : MethodUnfold hasherAdapter.ty go!"run" (LamV "$r"
@@ -1326,10 +1436,14 @@ class hasherAdapter.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContex
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"waitAppliedIndex"))) (App (Val (GoInstruction (StructFieldGet hasherAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   waitLeader_unfold : MethodUnfold hasherAdapter.ty go!"waitLeader" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"waitLeader"))) (App (Val (GoInstruction (StructFieldGet hasherAdapter.ty go!"EtcdServer"))) (Var "$r"))))
+  waitLeaseAckWindow_unfold : MethodUnfold hasherAdapter.ty go!"waitLeaseAckWindow" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"waitLeaseAckWindow"))) (App (Val (GoInstruction (StructFieldGet hasherAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   ptr_AddMember_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"AddMember" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"AddMember"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef hasherAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_AppliedIndex_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"AppliedIndex" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"AppliedIndex"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef hasherAdapter.ty go!"EtcdServer"))) (Var "$r")))))
+  ptr_ApplyLeasePrimary_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"ApplyLeasePrimary" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"ApplyLeasePrimary"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef hasherAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_ApplyWait_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"ApplyWait" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"ApplyWait"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef hasherAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_ApplyWaitCommit_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"ApplyWaitCommit" (LamV "$r"
@@ -1394,6 +1508,8 @@ class hasherAdapter.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContex
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"Leader"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef hasherAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_LeaderChanged_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"LeaderChanged" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"LeaderChanged"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef hasherAdapter.ty go!"EtcdServer"))) (Var "$r")))))
+  ptr_LeaseClaimCurrent_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"LeaseClaimCurrent" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"LeaseClaimCurrent"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef hasherAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_LeaseGrant_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"LeaseGrant" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"LeaseGrant"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef hasherAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_LeaseHandler_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"LeaseHandler" (LamV "$r"
@@ -1508,8 +1624,12 @@ class hasherAdapter.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContex
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"checkLeaseTimeToLiveKeys"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef hasherAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_checkMembershipOperationPermission_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"checkMembershipOperationPermission" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"checkMembershipOperationPermission"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef hasherAdapter.ty go!"EtcdServer"))) (Var "$r")))))
+  ptr_claimLeasePrimary_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"claimLeasePrimary" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"claimLeasePrimary"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef hasherAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_compactRaftLog_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"compactRaftLog" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"compactRaftLog"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef hasherAdapter.ty go!"EtcdServer"))) (Var "$r")))))
+  ptr_confirmLeaseClaim_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"confirmLeaseClaim" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"confirmLeaseClaim"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef hasherAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_createMergedSnapshotMessage_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"createMergedSnapshotMessage" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"createMergedSnapshotMessage"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef hasherAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_doSerialize_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"doSerialize" (LamV "$r"
@@ -1530,6 +1650,22 @@ class hasherAdapter.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContex
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"isActive"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef hasherAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_isLeader_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"isLeader" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"isLeader"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef hasherAdapter.ty go!"EtcdServer"))) (Var "$r")))))
+  ptr_kickLeasePrimary_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"kickLeasePrimary" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"kickLeasePrimary"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef hasherAdapter.ty go!"EtcdServer"))) (Var "$r")))))
+  ptr_leaseDemote_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"leaseDemote" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"leaseDemote"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef hasherAdapter.ty go!"EtcdServer"))) (Var "$r")))))
+  ptr_leaseFreshRead_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"leaseFreshRead" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"leaseFreshRead"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef hasherAdapter.ty go!"EtcdServer"))) (Var "$r")))))
+  ptr_leasePrimaryLoop_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"leasePrimaryLoop" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"leasePrimaryLoop"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef hasherAdapter.ty go!"EtcdServer"))) (Var "$r")))))
+  ptr_leasePromote_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"leasePromote" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"leasePromote"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef hasherAdapter.ty go!"EtcdServer"))) (Var "$r")))))
+  ptr_leaseRenewAsPrimary_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"leaseRenewAsPrimary" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"leaseRenewAsPrimary"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef hasherAdapter.ty go!"EtcdServer"))) (Var "$r")))))
+  ptr_leaseTimeToLiveAsPrimary_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"leaseTimeToLiveAsPrimary" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"leaseTimeToLiveAsPrimary"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef hasherAdapter.ty go!"EtcdServer"))) (Var "$r")))))
+  ptr_loadLeaseClaim_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"loadLeaseClaim" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"loadLeaseClaim"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef hasherAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_monitorCompactHash_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"monitorCompactHash" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"monitorCompactHash"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef hasherAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_monitorDowngrade_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"monitorDowngrade" (LamV "$r"
@@ -1556,6 +1692,8 @@ class hasherAdapter.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContex
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"requireAuthInfo"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef hasherAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_restoreAlarms_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"restoreAlarms" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"restoreAlarms"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef hasherAdapter.ty go!"EtcdServer"))) (Var "$r")))))
+  ptr_revokeExpiredLease_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"revokeExpiredLease" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"revokeExpiredLease"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef hasherAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_revokeExpiredLeases_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"revokeExpiredLeases" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"revokeExpiredLeases"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef hasherAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_run_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"run" (LamV "$r"
@@ -1584,6 +1722,8 @@ class hasherAdapter.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContex
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"waitAppliedIndex"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef hasherAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_waitLeader_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"waitLeader" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"waitLeader"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef hasherAdapter.ty go!"EtcdServer"))) (Var "$r")))))
+  ptr_waitLeaseAckWindow_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"waitLeaseAckWindow" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"waitLeaseAckWindow"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef hasherAdapter.ty go!"EtcdServer"))) (Var "$r")))))
 
 attribute [instance] hasherAdapter.TypeAssumptions.type_repr
   hasherAdapter.TypeAssumptions.underlying
@@ -1595,6 +1735,7 @@ attribute [instance] hasherAdapter.TypeAssumptions.type_repr
   hasherAdapter.TypeAssumptions.ptr_method_set
   hasherAdapter.TypeAssumptions.AddMember_unfold
   hasherAdapter.TypeAssumptions.AppliedIndex_unfold
+  hasherAdapter.TypeAssumptions.ApplyLeasePrimary_unfold
   hasherAdapter.TypeAssumptions.ApplyWait_unfold
   hasherAdapter.TypeAssumptions.ApplyWaitCommit_unfold
   hasherAdapter.TypeAssumptions.AuthDisable_unfold
@@ -1627,6 +1768,7 @@ attribute [instance] hasherAdapter.TypeAssumptions.type_repr
   hasherAdapter.TypeAssumptions.Lead_unfold
   hasherAdapter.TypeAssumptions.Leader_unfold
   hasherAdapter.TypeAssumptions.LeaderChanged_unfold
+  hasherAdapter.TypeAssumptions.LeaseClaimCurrent_unfold
   hasherAdapter.TypeAssumptions.LeaseGrant_unfold
   hasherAdapter.TypeAssumptions.LeaseHandler_unfold
   hasherAdapter.TypeAssumptions.LeaseLeases_unfold
@@ -1684,7 +1826,9 @@ attribute [instance] hasherAdapter.TypeAssumptions.type_repr
   hasherAdapter.TypeAssumptions.checkLeaseTimeToLive_unfold
   hasherAdapter.TypeAssumptions.checkLeaseTimeToLiveKeys_unfold
   hasherAdapter.TypeAssumptions.checkMembershipOperationPermission_unfold
+  hasherAdapter.TypeAssumptions.claimLeasePrimary_unfold
   hasherAdapter.TypeAssumptions.compactRaftLog_unfold
+  hasherAdapter.TypeAssumptions.confirmLeaseClaim_unfold
   hasherAdapter.TypeAssumptions.createMergedSnapshotMessage_unfold
   hasherAdapter.TypeAssumptions.doSerialize_unfold
   hasherAdapter.TypeAssumptions.ensureLeadership_unfold
@@ -1695,6 +1839,14 @@ attribute [instance] hasherAdapter.TypeAssumptions.type_repr
   hasherAdapter.TypeAssumptions.getTxPostLockInsideApplyHook_unfold
   hasherAdapter.TypeAssumptions.isActive_unfold
   hasherAdapter.TypeAssumptions.isLeader_unfold
+  hasherAdapter.TypeAssumptions.kickLeasePrimary_unfold
+  hasherAdapter.TypeAssumptions.leaseDemote_unfold
+  hasherAdapter.TypeAssumptions.leaseFreshRead_unfold
+  hasherAdapter.TypeAssumptions.leasePrimaryLoop_unfold
+  hasherAdapter.TypeAssumptions.leasePromote_unfold
+  hasherAdapter.TypeAssumptions.leaseRenewAsPrimary_unfold
+  hasherAdapter.TypeAssumptions.leaseTimeToLiveAsPrimary_unfold
+  hasherAdapter.TypeAssumptions.loadLeaseClaim_unfold
   hasherAdapter.TypeAssumptions.monitorCompactHash_unfold
   hasherAdapter.TypeAssumptions.monitorDowngrade_unfold
   hasherAdapter.TypeAssumptions.monitorKVHash_unfold
@@ -1708,6 +1860,7 @@ attribute [instance] hasherAdapter.TypeAssumptions.type_repr
   hasherAdapter.TypeAssumptions.raftStatus_unfold
   hasherAdapter.TypeAssumptions.requireAuthInfo_unfold
   hasherAdapter.TypeAssumptions.restoreAlarms_unfold
+  hasherAdapter.TypeAssumptions.revokeExpiredLease_unfold
   hasherAdapter.TypeAssumptions.revokeExpiredLeases_unfold
   hasherAdapter.TypeAssumptions.run_unfold
   hasherAdapter.TypeAssumptions.sendMergedSnap_unfold
@@ -1722,8 +1875,10 @@ attribute [instance] hasherAdapter.TypeAssumptions.type_repr
   hasherAdapter.TypeAssumptions.start_unfold
   hasherAdapter.TypeAssumptions.waitAppliedIndex_unfold
   hasherAdapter.TypeAssumptions.waitLeader_unfold
+  hasherAdapter.TypeAssumptions.waitLeaseAckWindow_unfold
   hasherAdapter.TypeAssumptions.ptr_AddMember_unfold
   hasherAdapter.TypeAssumptions.ptr_AppliedIndex_unfold
+  hasherAdapter.TypeAssumptions.ptr_ApplyLeasePrimary_unfold
   hasherAdapter.TypeAssumptions.ptr_ApplyWait_unfold
   hasherAdapter.TypeAssumptions.ptr_ApplyWaitCommit_unfold
   hasherAdapter.TypeAssumptions.ptr_AuthDisable_unfold
@@ -1756,6 +1911,7 @@ attribute [instance] hasherAdapter.TypeAssumptions.type_repr
   hasherAdapter.TypeAssumptions.ptr_Lead_unfold
   hasherAdapter.TypeAssumptions.ptr_Leader_unfold
   hasherAdapter.TypeAssumptions.ptr_LeaderChanged_unfold
+  hasherAdapter.TypeAssumptions.ptr_LeaseClaimCurrent_unfold
   hasherAdapter.TypeAssumptions.ptr_LeaseGrant_unfold
   hasherAdapter.TypeAssumptions.ptr_LeaseHandler_unfold
   hasherAdapter.TypeAssumptions.ptr_LeaseLeases_unfold
@@ -1813,7 +1969,9 @@ attribute [instance] hasherAdapter.TypeAssumptions.type_repr
   hasherAdapter.TypeAssumptions.ptr_checkLeaseTimeToLive_unfold
   hasherAdapter.TypeAssumptions.ptr_checkLeaseTimeToLiveKeys_unfold
   hasherAdapter.TypeAssumptions.ptr_checkMembershipOperationPermission_unfold
+  hasherAdapter.TypeAssumptions.ptr_claimLeasePrimary_unfold
   hasherAdapter.TypeAssumptions.ptr_compactRaftLog_unfold
+  hasherAdapter.TypeAssumptions.ptr_confirmLeaseClaim_unfold
   hasherAdapter.TypeAssumptions.ptr_createMergedSnapshotMessage_unfold
   hasherAdapter.TypeAssumptions.ptr_doSerialize_unfold
   hasherAdapter.TypeAssumptions.ptr_ensureLeadership_unfold
@@ -1824,6 +1982,14 @@ attribute [instance] hasherAdapter.TypeAssumptions.type_repr
   hasherAdapter.TypeAssumptions.ptr_getTxPostLockInsideApplyHook_unfold
   hasherAdapter.TypeAssumptions.ptr_isActive_unfold
   hasherAdapter.TypeAssumptions.ptr_isLeader_unfold
+  hasherAdapter.TypeAssumptions.ptr_kickLeasePrimary_unfold
+  hasherAdapter.TypeAssumptions.ptr_leaseDemote_unfold
+  hasherAdapter.TypeAssumptions.ptr_leaseFreshRead_unfold
+  hasherAdapter.TypeAssumptions.ptr_leasePrimaryLoop_unfold
+  hasherAdapter.TypeAssumptions.ptr_leasePromote_unfold
+  hasherAdapter.TypeAssumptions.ptr_leaseRenewAsPrimary_unfold
+  hasherAdapter.TypeAssumptions.ptr_leaseTimeToLiveAsPrimary_unfold
+  hasherAdapter.TypeAssumptions.ptr_loadLeaseClaim_unfold
   hasherAdapter.TypeAssumptions.ptr_monitorCompactHash_unfold
   hasherAdapter.TypeAssumptions.ptr_monitorDowngrade_unfold
   hasherAdapter.TypeAssumptions.ptr_monitorKVHash_unfold
@@ -1837,6 +2003,7 @@ attribute [instance] hasherAdapter.TypeAssumptions.type_repr
   hasherAdapter.TypeAssumptions.ptr_raftStatus_unfold
   hasherAdapter.TypeAssumptions.ptr_requireAuthInfo_unfold
   hasherAdapter.TypeAssumptions.ptr_restoreAlarms_unfold
+  hasherAdapter.TypeAssumptions.ptr_revokeExpiredLease_unfold
   hasherAdapter.TypeAssumptions.ptr_revokeExpiredLeases_unfold
   hasherAdapter.TypeAssumptions.ptr_run_unfold
   hasherAdapter.TypeAssumptions.ptr_sendMergedSnap_unfold
@@ -1851,6 +2018,7 @@ attribute [instance] hasherAdapter.TypeAssumptions.type_repr
   hasherAdapter.TypeAssumptions.ptr_start_unfold
   hasherAdapter.TypeAssumptions.ptr_waitAppliedIndex_unfold
   hasherAdapter.TypeAssumptions.ptr_waitLeader_unfold
+  hasherAdapter.TypeAssumptions.ptr_waitLeaseAckWindow_unfold
 
 end go_etcd_io.etcd.server.v3.etcdserver
 
