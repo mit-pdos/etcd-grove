@@ -1,6 +1,28 @@
 # The WAL's layer-1 handle room: how far `wal.Reopen.specSrv.law` is from a theorem (scope probe, 2026-12-06)
 
-## START HERE (WHR-11, 2026-12-06: `WalA.satM` in, full build GREEN; the spec drops STOPPED for a ruling)
+## START HERE (WHR-12, 2026-12-06: layer 0 swapped and GREEN; layer 1 STOPPED on a `walHdl` ruling)
+
+- **Done, built green** (`/shared/tmp/whr12-b1.log`, 6467 jobs: targets `encoder__encodeTailNoErr`, `WAL__saveEntryNoErr`,
+  `WAL__encodeStateNoErr`, `WAL__saveStateNoErr`, `WAL__syncNoErr`, `WAL__syncCut`, `WAL__cut`, `CalleeCov`; NOT a full build).
+  Spec swaps, as in WHR-11's table: `specTailNoErr`, `saveEntry`/`encodeState`/`saveState.specNoErr` now take
+  `Nonempty (FsStepSat (NoFileMax Sio)) →`; `sync.specNoErr`/`specCNoErr` `h.rest = 0 → Nonempty (FsStepSat (NoFileMax Sio)) →`;
+  `sync.specCut`, `cut.spec` `(walCov Sio → Nonempty (FsStepSat (NoFileMax Sio))) →`. The docstrings that described the old
+  premise now name `NoFileMax Sio` (and `cut.spec`'s post line no longer names `walFreshRoom`). Proofs: the bricks keep
+  their disjunction (`wal.tailWriterWE` still uses `Or.inl`), and the NoErr proofs pass `Or.inr hsatM`. `encodeTailNoErr`'s
+  `< 2 ^ 62` bound comes from `hosz`, `hsz` (`≤ 0xffffffff000`), `hpl` (pending `≤ 262144`) and `hfr` (frame `< 2^48`). No new
+  premise. In `cut`: the truncate's `maxBytes` arm is refuted by the flush post (`≤ 0xffffffff000`). `wp_coreCutNE` lost its unused room
+  parameter. `CalleeCov`'s `walCov_*` lemmas take `hsatM : walCov Sio → Nonempty (FsStepSat (NoFileMax Sio))`.
+- **STOP: layer 1 has no source for `NoFileMax`.** `Save`/`SaveSnapshot`/`Sync`/`Close` (and `save_post`) range over
+  `{Sio} [NoIoErr] [NoMapLockErr]` with no `WalA` in scope. Their only per-handle fact is `walHdl` (via `walShInv`), so
+  "pass `a.satM`" is impossible there. Proposed (needs a ruling), `HandleShared.lean`:
+  before `iprop((⌜¬ walCov Sio⌝ ∗ walOpenWFI P Mr w dir i) ∨ walOpenWFR P Mr w dir walFreshRoom i)`;
+  after `iprop((⌜¬ walCov Sio⌝ ∗ walOpenWFI P Mr w dir i) ∨ (⌜Nonempty (FsStepSat (NoFileMax Sio))⌝ ∗ walOpenWFI P Mr w dir i))`
+  (`walOpenWS_alloc` has no caller yet; step 4's caller supplies it from `a.satM`). The alternative is a premise or instance on
+  the four layer-1 specs, which is a spec-text change. Then: `walHdl_open`/`walHdl_close` carry it in place of the room, the four
+  proofs pass it to the `walCov_*` lemmas, `save_room_small` and `HandleRoom.lean` go, and so does `wal.Create.specSrv` item 2.
+  Then the full build, the checks, and the nomention scan (none run yet).
+
+### Earlier START HERE (WHR-11, 2026-12-06: `WalA.satM` in, full build GREEN; the spec drops STOPPED for a ruling)
 
 - **Done (task 1).** `WalA.satM : Nonempty (Fs.FsStepSat (Fs.NoFileMax Sio) (S := ext))` beside `cov`
   (`storage/WalRecs.lean`); `etcdFsExts_satM` (`lib/etcdstart/FsExts.lean`, `fsStepSat_and_right etcdSQ (NoFileMax
