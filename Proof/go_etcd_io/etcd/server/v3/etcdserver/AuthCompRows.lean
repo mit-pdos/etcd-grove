@@ -456,7 +456,9 @@ theorem srvApplyKVM_C (C : AuthC) (s : Loc) (E : apply.AEnv GF) (γw : GName) (x
     (st : auth.AuthState) :
     srvApplyKVM (GF := GF) s E γw x st ⊣⊢ srvApplyKVC C s E γw x st := by
   refine (srvApplyKVM_open s E γw x st).trans ?_
-  exact .rfl
+  unfold srvApplyKVC
+  exact exists_congr fun ua => sep_congr .rfl <| sep_congr .rfl <| sep_congr .rfl <| sep_congr .rfl <|
+    sep_congr .rfl <| sep_congr (acRes_any C s E ua st).symm .rfl
 
 theorem srvKVInvsM_C (C : AuthC) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
     srvKVInvsU (GF := GF) s E γr ⊣⊢ srvKVInvsC C s E γr := by

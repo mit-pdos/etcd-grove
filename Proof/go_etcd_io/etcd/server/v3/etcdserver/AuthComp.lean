@@ -246,6 +246,10 @@ theorem acSnapKit_apply (C : AuthC) (ast : Loc) (RD : IProp GF) :
 
 /-! ### Opening, with auth on only (`srvEntryStep`'s on case; a departure until layer A) -/
 
+/-- (no-mode N3 m5a) The row is the server's in both arms. -/
+theorem acRes_any (C : AuthC) (s : Loc) (E : apply.AEnv GF) (ua : GoInterface) (st : auth.AuthState) :
+    acRes C s E ua st ⊣⊢ srvUberBase s ua E ∗ srvAuthApplyResB s E st := .rfl
+
 theorem acRes_on (C : AuthC) (γa : auth.AuthNames) (hM : C = .on γa) (s : Loc)
     (E : apply.AEnv GF) (ua : GoInterface) (st : auth.AuthState) :
     acRes C s E ua st ⊣⊢ srvUberBase s ua E ∗ srvAuthApplyResB s E st := by
