@@ -68,7 +68,7 @@ certificate map, `idxCert`/`certOk`, and the store's logical mode `E.γ.cm`, gon
 internals: the API's store has no mode, so `envAgree_mode`, `envAgree_off`, `envAgree_on` are
 deleted; their users read the server's mode `E.cmp` off `envAgree`'s last conjunct.) -/
 def envAgree (E E' : apply.AEnv GF) : Prop :=
-  E.γs = E'.γs ∧ E.Nx = E'.Nx ∧ E.γrev = E'.γrev ∧ E.cmp = E'.cmp
+  E.γs = E'.γs ∧ E.Nx = E'.Nx ∧ E.γrev = E'.γrev
 
 /-- **The start of a new cluster's apply thread** (`x₀`): `NewStore`'s two empty revisions, the
 base chain with auth disabled and no alarm, no compaction yet (`-1`). -/

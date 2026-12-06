@@ -44,7 +44,7 @@ and retention, and the lease-granting mode, the environment's. Nothing with auth
 have no producer (`kvTieM`, ReqOn, is a different row: the request side's). -/
 def kvNameTiesM (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) : Prop :=
   match on with
-  | false => γr.kv.cmp = E.cmp ∧ (γr.kv.cret = E.cret ∧ γr.kv.lm = E.lm)
+  | false => γr.kv.cret = E.cret ∧ γr.kv.lm = E.lm
   | true => True
 
 /-- **The store's witness in the auth mode `on`** (R6, 2026-11-07, the `lean` merge: `srvKVInvs`'
@@ -84,7 +84,7 @@ def srvKVInvsC (C : AuthC) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) : IPr
   iprop(kvInvM C.isOn γr.raft γr.kv ∗ kvCertInvM C.isOn γr.raft γr.kv ∗
     srvRaftLogInv γr.raft ∗ □ srvApi.kvStoreInvG E.kv E.γ E.Nx E.Cp E.γs ∗
     ⌜envWitOk E ∧ E.Cp = kvCpOk γr.kv⌝ ∗ ⌜E.Nx = kvNxM C.isOn γr⌝ ∗
-    ⌜kvNameTiesM C.isOn E γr⌝ ∗ ⌜acModesOk C γr.kv.cmp γr.kv.lg⌝ ∗
+    ⌜kvNameTiesM C.isOn E γr⌝ ∗ ⌜acModesOk C γr.kv.lg⌝ ∗
     -- (auth-lease S3a) on, `srvKVInvsOn`'s lease-mode and empty-prefix rows
     ⌜C.isOn = true → γr.kv.lm = E.lm ∧ γr.raft.pre = [] ∧ γr.kv.cret = E.cret⌝ ∗ acInv C s E γr ∗
     -- (auth-lease S4 item 7b F4) the lessor-window tie (`srvKVInvs`'s, `srvKVInvsOn`'s)
@@ -860,13 +860,6 @@ theorem readCompose_C (C : AuthC) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames
   | on γa =>
     dsimp only [AuthC.isOn] at *
     iapply readCompose_on s E γr $$ H'
-
-/-- The KV names' tie gives the request view's (`kvTieM`). -/
-theorem kvTieM_of_names (on : Bool) (E : apply.AEnv GF) (γr : ReadNames)
-    (h : kvNameTiesM (GF := GF) on E γr) : kvTieM (GF := GF) on γr.kv.cmp E := by
-  cases on
-  · exact h.1
-  · trivial
 
 /-! ### What `applyAll`'s merged-snapshot window takes of the rows (the auth component's 2c) -/
 

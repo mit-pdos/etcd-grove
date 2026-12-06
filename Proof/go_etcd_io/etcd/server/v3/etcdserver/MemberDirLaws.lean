@@ -71,7 +71,7 @@ theorem cfgOk_intro (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : B
     (hfg : ∃ p : Loc, p ≠ null ∧ cfg.ServerFeatureGate' = interface.mkOk
         (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #p)
     -- the modes
-    (hcmpc : v3compactor.bootCfg cfg.AutoCompactionMode' cfg.AutoCompactionRetention' cmp ρ.rd.kv.cret)
+    (hcmpc : v3compactor.bootCfg cfg.AutoCompactionMode' cfg.AutoCompactionRetention' ρ.rd.kv.cret)
     (hcrc : cfg.AutoCompactionRetention' ≠ W64 0 → cmp = true)
     (hcmpon : cmp = true → on = false) (hkcmp : ρ.rd.kv.cmp = cmp)
     (hauth : on = true → cfg.AuthToken' = go!"simple" ∧ 0 < uint.Z cfg.TokenTTL' ∧ uint.Z cfg.TokenTTL' < 2 ^ 32)

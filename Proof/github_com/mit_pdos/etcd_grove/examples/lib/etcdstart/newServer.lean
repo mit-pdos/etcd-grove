@@ -43,7 +43,7 @@ theorem newServer.wp_proof
   (try wp_auto)
   wp_apply (wp_newServerMode N name peerAddr client token go!"revision" retention snapCount catchUp
       peer cluster lg M iu Uok ps bootLog ctxs dir id γ ρ E₀ Φs γn cmp lm Htb Hrb48 HrbN HwbN hvs hrule
-      hboot hblen Hγn1 Hγn2 Hdirok Hdir Hdirps HU Hpf Hcf HU8 HnL (v3compactor.bootCfg_off _ _ _ _ Hret) Hbuq Hdbo)
+      hboot hblen Hγn1 Hγn2 Hdirok Hdir Hdirps HU Hpf Hcf HU8 HnL (v3compactor.bootCfg_off _ _ _ Hret) Hbuq Hdbo)
     $$ [Htok Hmb Hfresh] as %s %err Hres
   · iframe; iframe #
   (try wp_auto)
@@ -63,7 +63,7 @@ theorem newServer.wp_proofF
   (try wp_auto)
   wp_apply (wp_newServerMode N name peerAddr client token go!"revision" retention snapCount catchUp
       peer cluster lg M iu Uok ps bootLog ctxs dir id γ ρ E₀ Φs γn cmp lm R HwbN hvs hrule
-      hboot hblen Hγn1 Hγn2 Hdirok Hdir Hdirps HU Hpf Hcf HU8 HnL (v3compactor.bootCfg_off _ _ _ _ Hret) Hbuq Hdbo)
+      hboot hblen Hγn1 Hγn2 Hdirok Hdir Hdirps HU Hpf Hcf HU8 HnL (v3compactor.bootCfg_off _ _ _ Hret) Hbuq Hdbo)
     $$ [HR Htok Hmb Hfresh] as %s %err Hres
   · iframe; iframe #
   (try wp_auto)
@@ -83,7 +83,7 @@ theorem newServer.wp_proofAt
   (try wp_auto)
   wp_apply (wp_newServerMode N name peerAddr client token go!"revision" retention snapCount catchUp
       peer cluster lg M iu Uok ps bootLog ctxs dir id γ ρ E₀ Φs γn cmp lm γl Htb Hrb48 HrbN HwbN hvs hrule
-      hboot hblen Hγn1 Hγn2 Hdirok Hdir Hdirps HU Hpf Hcf HU8 HnL (v3compactor.bootCfg_off _ _ _ _ Hret) Hbuq Hdbo)
+      hboot hblen Hγn1 Hγn2 Hdirok Hdir Hdirps HU Hpf Hcf HU8 HnL (v3compactor.bootCfg_off _ _ _ Hret) Hbuq Hdbo)
     $$ [Hlslot Htok Hmb Hfresh] as %s %err Hres
   · isplitl [Hlslot]; · iexact Hlslot
     iframe; iframe #

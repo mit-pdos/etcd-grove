@@ -43,7 +43,7 @@ theorem adminKindOk_kind [GooseExts] (rq : apply.IRRModel) (h : apply.adminKindO
 /-- A mode-on plain entry's write is restorable (`kvEntry_growsOk`'s, an admin entry writing
 nothing). -/
 theorem kvEntry_growsOkOn [GooseExts] (c₀ : w64) (ch : apply.Chain) (lt : LeaseTable)
-    (log : mvcc.Log) (m : EntryModel) {cmp : Bool} (hm : plainEntryOn cmp .none m) (hl : mvcc.LogNoLease log) :
+    (log : mvcc.Log) (m : EntryModel) {cmp : Bool} (hm : plainEntryOn .none m) (hl : mvcc.LogNoLease log) :
     growsOk log (kvEntry c₀ ch lt log m) := by
   unfold kvEntry
   split
@@ -70,7 +70,7 @@ theorem kvEntry_growsOkOn [GooseExts] (c₀ : w64) (ch : apply.Chain) (lt : Leas
 
 /-- A mode-on plain entry's step of the mode-on model is restorable. -/
 theorem kvEntryOn_growsOk [GooseExts] (c₀ : w64) (ch : apply.Chain)
-    (s : OnState) (m : EntryModel) {cmp : Bool} (hm : plainEntryOn cmp .none m)
+    (s : OnState) (m : EntryModel) {cmp : Bool} (hm : plainEntryOn .none m)
     (hl : mvcc.LogNoLease s.2.1) : growsOk s.2.1 (kvEntryOn c₀ ch s m).2.1 := by
   unfold kvEntryOn
   split
@@ -87,15 +87,15 @@ theorem kvEntryOn_growsOk [GooseExts] (c₀ : w64) (ch : apply.Chain)
 
 /-- **The mode-on model of a mode-on log, from a lease-free start, is restorable**
 (`kvRaftSt_restorable`'s). -/
-theorem kvRaftOfOn_restorable [GooseExts] (c₀ : w64) (ch : apply.Chain) {cmp : Bool} :
-    ∀ (s₀ : OnState) (A : List EntryModel), plainLogOn cmp .none A →
+theorem kvRaftOfOn_restorable [GooseExts] (c₀ : w64) (ch : apply.Chain) :
+    ∀ (s₀ : OnState) (A : List EntryModel), plainLogOn .none A →
       mvcc.LogNoLease s₀.2.1 →
       mvcc.LogNoLease (kvRaftOfOn c₀ ch s₀ A).2.1 ∧
         ∀ cs ∈ (kvRaftOfOn c₀ ch s₀ A).2.1.drop s₀.2.1.length, cs ≠ []
   | s₀, [], _, hl => ⟨hl, by simp [kvRaftOfOn_nil]⟩
   | s₀, m :: A, hA, hl => by
-    have hm : plainEntryOn cmp .none m := hA m (by simp)
-    have hA' : plainLogOn cmp .none A := fun m' h => hA m' (by simp [h])
+    have hm : plainEntryOn .none m := hA m (by simp)
+    have hA' : plainLogOn .none A := fun m' h => hA m' (by simp [h])
     have hk : kvRaftOfOn c₀ ch s₀ (m :: A) = kvRaftOfOn c₀ ch (kvEntryOn c₀ ch s₀ m) A := rfl
     rw [hk]
     rcases kvEntryOn_growsOk c₀ ch s₀ m hm hl with he | ⟨cs, ⟨hne, hcs⟩, he⟩
@@ -125,7 +125,7 @@ theorem kvRaftOfOn_restorable [GooseExts] (c₀ : w64) (ch : apply.Chain) {cmp :
 
 /-- **`restoreLogOk` of the mode-on model's tail** (`restoreLogOk_kvRaftOf`'s). -/
 theorem restoreLogOk_kvRaftOfOn [GooseExts] (c₀ : w64) (ch : apply.Chain) (st : auth.AuthState)
-    {cmp : Bool} (A : List EntryModel) (hA : plainLogOn cmp .none A)
+    {cmp : Bool} (A : List EntryModel) (hA : plainLogOn .none A)
     (hwf : mvcc.IdxWf (kvRaftOfOn c₀ ch (st, [[], []], []) A).2.1 []) :
     mvcc.restoreLogOk ((kvRaftOfOn c₀ ch (st, [[], []], []) A).2.1.drop 2) := by
   have hl0 : mvcc.LogNoLease ([[], []] : mvcc.Log) := by
@@ -380,8 +380,8 @@ structure SnapImageFactsOn [GooseExts] (γr : ReadNames) (d : mvcc.KBReal) (D : 
     (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A')).mem = memI
 
 /-- **A mode-on log grants no lease** (`kvTableOf_plainM`'s twin). -/
-theorem kvTableOf_plainOn [GooseExts] {cmp : Bool} (c₀ : w64) (ch : apply.Chain) (A : List EntryModel)
-    (hp : plainLogOn cmp .none A) : ∀ lt, kvTableOf c₀ ch lt A = lt := by
+theorem kvTableOf_plainOn [GooseExts] (c₀ : w64) (ch : apply.Chain) (A : List EntryModel)
+    (hp : plainLogOn .none A) : ∀ lt, kvTableOf c₀ ch lt A = lt := by
   induction A with
   | nil => intro lt; rfl
   | cons m A ih =>
@@ -400,7 +400,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 /-- **A committed prefix is a mode-on log** (`kv_log_plain`'s, of the mode-on KV invariant). -/
 theorem kv_log_plainOn (γ : ServerRaftNames) (γk : KVNames)
     (B : List EntryModel) :
-    ⊢ kvInvOn (GF := GF) γ γk -∗ srvRaftLogInv γ -∗ srvRLogLb γ B ={⊤}=∗ ⌜plainLogOn γk.cmp γk.lm B⌝ := by
+    ⊢ kvInvOn (GF := GF) γ γk -∗ srvRaftLogInv γ -∗ srvRLogLb γ B ={⊤}=∗ ⌜plainLogOn γk.lm B⌝ := by
   iintro #Hinv #Hr #HB
   iunfold kvInvOn at Hinv
   iinv Hinv with >Hi Hclose
@@ -412,7 +412,7 @@ theorem kv_log_plainOn (γ : ServerRaftNames) (γk : KVNames)
   · inext; iexists L; iframe HL Hσ Hh Hw HG; ipureintro; exact Hok
   imodintro
   ipureintro
-  refine srv_entry_transfer γ.ai0 B L (plainEntryOn γk.cmp γk.lm) ?_ ?_ ?_ HBi Hp.2.2 Hok.1
+  refine srv_entry_transfer γ.ai0 B L (plainEntryOn γk.lm) ?_ ?_ ?_ HBi Hp.2.2 Hok.1
   · intro m m' he h ht hd rq hdec
     have h1 := congrArg LogEntry.type he
     have h2 := congrArg LogEntry.data he

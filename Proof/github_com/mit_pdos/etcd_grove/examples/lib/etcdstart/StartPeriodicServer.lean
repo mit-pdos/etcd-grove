@@ -78,7 +78,7 @@ theorem StartPeriodicServer.wp_proof
       (urls1 name peerAddr client) [id] bootLog ctxs dir id γ ρ E₀ Φs γn true lm Htb Hrb48 HrbN HwbN
       hvs hrule hboot hblen Hγn1 Hγn2 Hdirok Hdir Hdirps ⟨rfl, rfl, ⟨_, rfl⟩, rfl⟩ Hpf Hcf
       (utf8Keys_insert _ _ _ Hname8 utf8Keys_empty) HnL
-      (v3compactor.bootCfg_periodic _ _ _ Hper Hcret) Hbuq
+      (v3compactor.bootCfg_periodic _ _ Hper Hcret) Hbuq
       Hdbo) $$ [Htok Hmb Hfresh] as %s %err Hres
   · iframe; iframe #
   icases Hres with (⟨%Herr, Htok⟩ | ⟨%Herr, Htok, Hmb, -⟩)

@@ -562,17 +562,17 @@ theorem cmpOf_bootCfg {d : Deployment} (Hd : d.WellFormed) :
   unfold cmpOf
   rcases hcm : t.cfg.compactor with _ | r | p
   · rw [hcm] at hc
-    exact v3compactor.bootCfg_off _ _ _ _ (retention_zero hc)
+    exact v3compactor.bootCfg_off _ _ _ (retention_zero hc)
   · rw [hcm] at hc hs
     obtain ⟨hm, hr, -⟩ := hc
     obtain ⟨h1, -⟩ := hs
     rw [hm]
     split
-    · exact v3compactor.bootCfg_revision _ _ _ (by omega) (by omega)
+    · exact v3compactor.bootCfg_revision _ _ (by omega) (by omega)
     split
-    · exact v3compactor.bootCfg_revision _ _ _ (by omega) (by omega)
+    · exact v3compactor.bootCfg_revision _ _ (by omega) (by omega)
     · rw [if_neg (by omega), if_pos rfl]
-      exact v3compactor.bootCfg_revision _ _ _ (by omega) (by omega)
+      exact v3compactor.bootCfg_revision _ _ (by omega) (by omega)
   · rw [hcm] at hc hs hF5
     obtain ⟨hm, hr, -⟩ := hc
     obtain ⟨h1, -⟩ := hs
@@ -580,9 +580,9 @@ theorem cmpOf_bootCfg {d : Deployment} (Hd : d.WellFormed) :
     split
     · next h3 => exact absurd (hF5 (hcw h3)) (by simp [typed.Compactor.isPeriodic])
     split
-    · exact v3compactor.bootCfg_periodic _ _ _ (by omega) rfl
+    · exact v3compactor.bootCfg_periodic _ _ (by omega) rfl
     · rw [if_neg (by omega), if_neg (by decide)]
-      exact v3compactor.bootCfg_periodic _ _ _ (by omega) rfl
+      exact v3compactor.bootCfg_periodic _ _ (by omega) rfl
 
 /-- **With auth on, no compaction mode** (`clusterAllocN`'s `Hon`): no workload compacts, and `cmpOf` chooses
 `(false, 0)` (the server's compactor, if any, compacts in either mode since the `cmp` removal's Stage B). -/

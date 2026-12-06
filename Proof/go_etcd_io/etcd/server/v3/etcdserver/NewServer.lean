@@ -410,7 +410,7 @@ theorem NewServer.wp_proofGAtA_keeps (on cmp : Bool)
     mvcc.batchLimitOk cfg.CompactionBatchLimit' →
     v3rpc.etcdMaxRequestBytesOk (uint.nat cfg.MaxRequestBytes') →
     v3rpc.maxTxnOpsOk (sint.Z cfg.MaxTxnOps') →
-    v3compactor.bootCfg cfg.AutoCompactionMode' cfg.AutoCompactionRetention' cmp ρ.rd.kv.cret →
+    v3compactor.bootCfg cfg.AutoCompactionMode' cfg.AutoCompactionRetention' ρ.rd.kv.cret →
     E₀.cmp = cmp →
     E₀.Nx = srvApi.kvNx ρ.rd on →
     threadBound GF ≤ backend.rdPoolN →

@@ -824,9 +824,6 @@ structure AEnv (GF : BundledGFunctors) where
   Cp : Int → IProp GF
   /-- the backend tie (the server's: `B` is its current backend) -/
   BkTie : mvcc.KBReal → IProp GF
-  /-- the server's compaction mode (whether its compactor runs), which the apply package does not
-  use (as `γrev`) -/
-  cmp : Bool := false
   /-- (C3's server stage, 2026-11-02) the cluster's compaction retention (`KVNames.cret`, which
   `srvKVInvsA` ties it to); the apply package does not use it -/
   cret : Nat := 0

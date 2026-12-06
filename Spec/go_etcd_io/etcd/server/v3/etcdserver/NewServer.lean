@@ -194,7 +194,7 @@ abbrev NewServer.specG (on cmp : Bool) : Prop :=
   -- (the compactor's slot, `v3compactor.bootCfg`: off in either mode, or on in compaction mode in
   -- revision or periodic mode; K1 of `notes/k8s-compactor-plan.md`, 2026-11-04, the user's approval;
   -- until then inline, the compactor on exactly in compaction mode)
-  v3compactor.bootCfg cfg.AutoCompactionMode' cfg.AutoCompactionRetention' cmp ρ.rd.kv.cret →
+  v3compactor.bootCfg cfg.AutoCompactionMode' cfg.AutoCompactionRetention' ρ.rd.kv.cret →
   -- the stand-in's mode the server's (`envAgree`'s `E.γ.cm = E.cmp` reads it off the post)
   E₀.cmp = cmp →
   -- (R8, 2026-11-07) the stand-in's KV witness the server's at the read names (`srvKVInvsM`'s
@@ -425,7 +425,7 @@ abbrev NewServer.specGAt (on cmp : Bool) : Prop :=
   mvcc.batchLimitOk cfg.CompactionBatchLimit' →
   v3rpc.etcdMaxRequestBytesOk (uint.nat cfg.MaxRequestBytes') →
   v3rpc.maxTxnOpsOk (sint.Z cfg.MaxTxnOps') →
-  v3compactor.bootCfg cfg.AutoCompactionMode' cfg.AutoCompactionRetention' cmp ρ.rd.kv.cret →
+  v3compactor.bootCfg cfg.AutoCompactionMode' cfg.AutoCompactionRetention' ρ.rd.kv.cret →
   E₀.cmp = cmp →
   E₀.Nx = srvApi.kvNx ρ.rd on →
   threadBound GF ≤ backend.rdPoolN →
@@ -532,7 +532,7 @@ abbrev NewServer.specGAtA (on cmp : Bool) : Prop :=
   mvcc.batchLimitOk cfg.CompactionBatchLimit' →
   v3rpc.etcdMaxRequestBytesOk (uint.nat cfg.MaxRequestBytes') →
   v3rpc.maxTxnOpsOk (sint.Z cfg.MaxTxnOps') →
-  v3compactor.bootCfg cfg.AutoCompactionMode' cfg.AutoCompactionRetention' cmp ρ.rd.kv.cret →
+  v3compactor.bootCfg cfg.AutoCompactionMode' cfg.AutoCompactionRetention' ρ.rd.kv.cret →
   E₀.cmp = cmp →
   E₀.Nx = srvApi.kvNx ρ.rd on →
   threadBound GF ≤ backend.rdPoolN →

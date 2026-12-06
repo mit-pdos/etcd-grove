@@ -187,7 +187,7 @@ def memberShareD (c : ClusterNames) (lm : lease.Mode) (d : Deployment) (ps : Lis
     (boot : List LogEntry) (i : Nat) : IProp GF :=
   iprop(∃ (cmp : Bool) (cret : Nat),
     ⌜ClusterOk c ps boot lm cmp cret d.ids d.cfg.auth ∧
-      v3compactor.bootCfg d.cfg.compactorMode d.cfg.retention cmp cret ∧ c.NamesInj⌝ ∗
+      v3compactor.bootCfg d.cfg.compactorMode d.cfg.retention cret ∧ c.NamesInj⌝ ∗
     clusterFactsOf c d.cfg.auth ∗ peerAddrFactsAt c.net (dirD d) c.γ (cmsD d) ∗
     memberSliceOf c d.ids ps ctxs (LogEntry.toEntries boot 0) (d.ids.getD i (W64 0)) ∗
     etcdAddrAt ((d.members.getD i ⟨go!"", go!"", go!""⟩).client) (c.view d.cfg.auth) (d.ids.getD i (W64 0)) ∗

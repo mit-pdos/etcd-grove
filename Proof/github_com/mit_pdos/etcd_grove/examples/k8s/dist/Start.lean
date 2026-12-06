@@ -97,7 +97,7 @@ theorem k8s_startG [G : GooseGlobalGS HasLC.hasLC GF] (L₀ : GooseLocalGS GF)
   icases BigSepL.bigSepL_append.1 $$ Hs with ⟨Hm, Hsa⟩
   -- steps 0-3: the cluster (as `etcd_start`)
   imod (clusterStartDC (G := hG.goose_globalGS) d.cluster Hd.1 boot Hbf (by omega) .none (nomatch ·) true 0
-      (v3compactor.bootCfg_off _ _ _ _ hret) (fun h => by rw [hauth] at h; cases h)) $$ Hreg Hm
+      (v3compactor.bootCfg_off _ _ _ hret) (fun h => by rw [hauth] at h; cases h)) $$ Hreg Hm
     with ⟨%c, %Hc, #Hcf, Hetcd, #Hcs, -, Hms⟩
   obtain ⟨hlog, -, hcmp, hcret, -⟩ := Hc
   obtain ⟨hkvs, hch, hrev⟩ := bootSt_facts c.γk hlog (distPs d.cluster) _ hbl

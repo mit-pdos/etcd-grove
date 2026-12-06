@@ -137,7 +137,7 @@ revision mode at a positive retention, or in periodic mode at a period of at lea
 some compaction mode and cluster retention meet `v3compactor.bootCfg` (off: no compaction; revision: the retention;
 periodic: retention `0`). -/
 theorem compactorCfg_of_wf {d : Deployment} (Hd : d.WellFormed) :
-    ∃ (cmp : Bool) (cret : Nat), v3compactor.bootCfg d.cfg.compactorMode d.cfg.retention cmp cret := by
+    ∃ (cmp : Bool) (cret : Nat), v3compactor.bootCfg d.cfg.compactorMode d.cfg.retention cret := by
   obtain ⟨t, ⟨-, -, ⟨hc, -⟩, -, -⟩, hw⟩ := Hd
   -- `WellFormed`'s conjuncts by their statements, not their positions
   have hs' : t.cfg.Supported := by grind [typed.Deployment.WellFormed]
@@ -146,7 +146,7 @@ theorem compactorCfg_of_wf {d : Deployment} (Hd : d.WellFormed) :
   cases t.cfg.compactor with
   | off =>
     intro hc _
-    refine ⟨false, 0, v3compactor.bootCfg_off _ _ _ _ ?_⟩
+    refine ⟨false, 0, v3compactor.bootCfg_off _ _ _ ?_⟩
     first
       | (apply BitVec.eq_of_toInt_eq; simp only [sint.Z] at hc; rw [hc]; try (first | rfl | decide); done)
       | word
@@ -156,25 +156,25 @@ theorem compactorCfg_of_wf {d : Deployment} (Hd : d.WellFormed) :
     obtain ⟨h1, -⟩ := hs
     refine ⟨true, r, ?_⟩
     rw [hm]
-    exact v3compactor.bootCfg_revision _ _ _ (by omega) (by omega)
+    exact v3compactor.bootCfg_revision _ _ (by omega) (by omega)
   | periodic p =>
     intro hc hs
     obtain ⟨hm, hr, -⟩ := hc
     obtain ⟨h1, -⟩ := hs
     refine ⟨true, 0, ?_⟩
     rw [hm]
-    exact v3compactor.bootCfg_periodic _ _ _ (by omega) rfl
+    exact v3compactor.bootCfg_periodic _ _ (by omega) rfl
 
 /-- **`compactorCfg_of_wf` with the token provider's tie** (#50 F7 S2 step 4): with auth on the slot is chosen as
 no compaction mode (`cmp = false`, `cret = 0`, `v3compactor.bootCfg_cret0`: the compactor, if on, needs no
 retention), what the auth-on allocation (`clusterAllocN`'s `Hon`) takes. -/
 theorem compactorCfg_of_wf_auth {d : Deployment} (Hd : d.WellFormed) :
-    ∃ (cmp : Bool) (cret : Nat), v3compactor.bootCfg d.cfg.compactorMode d.cfg.retention cmp cret ∧
+    ∃ (cmp : Bool) (cret : Nat), v3compactor.bootCfg d.cfg.compactorMode d.cfg.retention cret ∧
       (d.cfg.auth = true → cmp = false ∧ cret = 0) := by
   obtain ⟨cmp, cret, h⟩ := compactorCfg_of_wf Hd
   cases hau : d.cfg.auth
   · exact ⟨cmp, cret, h, fun h' => nomatch h'⟩
-  · exact ⟨false, 0, v3compactor.bootCfg_cret0 false h, fun _ => ⟨rfl, rfl⟩⟩
+  · exact ⟨false, 0, v3compactor.bootCfg_cret0 h, fun _ => ⟨rfl, rfl⟩⟩
 
 end compactor
 
@@ -427,7 +427,7 @@ client address facts, at names `c` the allocation made true (`ClusterOk`) and a 
 configuration meets. -/
 theorem memberShares_of (d : Deployment) (boot : List LogEntry) (c : ClusterNames) (lm : lease.Mode) (cmp : Bool)
     (cret : Nat) (Hok : ClusterOk c (distPs d) boot lm cmp cret d.ids d.cfg.auth)
-    (Hcmp : v3compactor.bootCfg d.cfg.compactorMode d.cfg.retention cmp cret) (Hinj : c.NamesInj) :
+    (Hcmp : v3compactor.bootCfg d.cfg.compactorMode d.cfg.retention cret) (Hinj : c.NamesInj) :
     ⊢ clusterFactsOf (GF := GF) c d.cfg.auth -∗ peerAddrFactsAt (GF := GF) c.net (dirD d) c.γ (cmsD d) -∗
       ([∗list] id ∈ d.ids, memberSliceOf (GF := GF) c d.ids (distPs d) (distCtxs d) (LogEntry.toEntries boot 0) id) -∗
       clientSvcFacts (GF := GF) (cmsD d) (c.view d.cfg.auth) -∗
@@ -493,7 +493,7 @@ their lessor and auth names injective), the cluster's persistent facts (`cluster
 member's share. -/
 theorem clusterStartDC (d : Deployment) (Hd : d.WellFormed) (boot : List LogEntry) (Hbf : BootFacts d boot)
     (Hrb : receiptBound GF ≤ 2 ^ 60) (lm : lease.Mode) (hap : lm = .revocable → leaseIdsApart d.ids)
-    (cmp : Bool) (cret : Nat) (Hcmp : v3compactor.bootCfg d.cfg.compactorMode d.cfg.retention cmp cret)
+    (cmp : Bool) (cret : Nat) (Hcmp : v3compactor.bootCfg d.cfg.compactorMode d.cfg.retention cret)
     (Hon : d.cfg.auth = true → cmp = false ∧ cret = 0) :
     ⊢ regCtx -∗ ([∗list] a ∈ d.members.flatMap (fun m => [m.peer, m.client]), addrUnset a) ={⊤}=∗
       ∃ c : ClusterNames, ⌜c.γk.log0 = [[], []] ∧ c.γk.lm = lm ∧ c.γk.cmp = cmp ∧ c.γk.cret = cret ∧

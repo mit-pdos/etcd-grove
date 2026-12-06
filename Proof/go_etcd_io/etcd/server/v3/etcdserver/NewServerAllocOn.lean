@@ -282,7 +282,7 @@ theorem kvInvOn_congr (γs : ServerRaftNames) (γk γk' : KVNames)
       γk.rlog = γk'.rlog) :
     kvInvOn (GF := GF) γs γk = kvInvOn γs γk' := by
   obtain ⟨h1, h2, h3, h4, h6, h7, h8, h9, h10, h11, h12, h13, h14⟩ := h
-  unfold kvInvOn cmpLogOk cmpEntryOk kvWorkOn kvGrantIds idUnclaimed entryClaim kvModel kvLeases idRegdAt
+  unfold kvInvOn cmpLogOk cmpEntryOk kvGrantIds entryClaim kvModel kvLeases idRegdAt
     idWaitIs kvFold admStates kvLogSmall
   rw [propext h11, h1, h2, h3, h4, h6, h7, h8, h9, h10, h12, h13, h14]
 

@@ -141,7 +141,7 @@ theorem EtcdServer.applySnapshot.wp_proof_snapM
           simp only [↓reduceIte] at hnl
           exact hnl k id h
       ihave Hpl0 : |={⊤}=> ⌜(E.lm = .mono →
-          if E.authOn then plainLogOn γr.kv.cmp .mono A' else plainLogM γr.kv.cmp .mono A') ∧
+          if E.authOn then plainLogOn .mono A' else plainLogM .mono A') ∧
           (E.lm = .revocable → (srvGrantLog A').Nodup)⌝ $$ []
       · by_cases hon : E.authOn = true
         · have ekv : srvKVInvsM (GF := GF) E.authOn s E γr =
@@ -340,10 +340,10 @@ theorem EtcdServer.applySnapshot.wp_proof_snapM
         icases HkO with ⟨#HkI, -, #HrI, -⟩
         imod kv_log_plain γr.raft γr.kv A' $$ HkI HrI HAlb with %Hpl0
         imodintro; ipureintro
-        have Hpl' : plainLogM γr.kv.cmp .none A' := hlm0 ▸ Hpl0.1
+        have Hpl' : plainLogM .none A' := hlm0 ▸ Hpl0.1
         have h1 : (appliedTable γr A').ids = [] := by
           unfold appliedTable
-          rw [hpre0, List.nil_append, kvTableOf_plainM _ _ _ A' Hpl']; rfl
+          rw [hpre0, List.nil_append, kvTableOf_plainM _ _ A' Hpl']; rfl
         have hoff : E.authOn = false := by simpa using hon
         refine ⟨h1, by rw [hoff, appliedTableM_false]; exact h1, ?_⟩
         have := hnl; rw [hoff] at this; simpa using this

@@ -266,7 +266,7 @@ theorem MainLogger.wp_proof
           d.cfg.retention cmp ρ.rd.kv.cret := by
         rw [hcr]
         by_cases h0 : d.cfg.retention = W64 0
-        · exact v3compactor.bootCfg_off _ _ _ _ h0
+        · exact v3compactor.bootCfg_off _ _ _ h0
         · simp only [h0, ↓reduceIte]; exact Hbcfg
       iunfold memberBoot at Hmb
       icases Hmb with ⟨%Hρb, %Hnsn, Hnboot, #Hsrl, #Hidc, #Hpfxi, #Hidk, #HNZ0, #Hpmint, #Hrdctx,
@@ -511,7 +511,7 @@ theorem MainLogger.wp_proof
         d.cfg.retention false ρ.rd.kv.cret := by
       rw [hcr]
       by_cases h0 : d.cfg.retention = W64 0
-      · exact v3compactor.bootCfg_off _ _ _ _ h0
+      · exact v3compactor.bootCfg_off _ _ _ h0
       · simp only [h0, ↓reduceIte]; exact Hbcfg
     iunfold memberBootOn at Hmb
     icases Hmb with ⟨%Hρb, Hnboot, #Hsrl, #Hidc, #Hpfxi, #Hidk, #HNZ0, #Hpmint, #Hrdctx,

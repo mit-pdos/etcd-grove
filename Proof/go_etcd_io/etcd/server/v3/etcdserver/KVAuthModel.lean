@@ -190,20 +190,15 @@ or a revocation the mode admits
 field (`noSideEffect` false, E3o); (the no-mode plan's N3 m3b, 2026-12-04) or a compaction in M2's scope
 (`compactPropOk`, `plainEntryM`'s disjunct: the log is the union of the auth-off and auth-on logs; Compact
 needs no permission under auth, and the auto-compactor proposes with no token; at any mode since the `cmp`
-removal's Stage B, 2026-12-06, `_cmp` unused until the field goes). -/
-def plainEntryOn (_cmp : Bool) (lm : lease.Mode) (m : EntryModel) : Prop :=
+removal's Stage B, 2026-12-06, and with no mode since Stage B′). -/
+def plainEntryOn (lm : lease.Mode) (m : EntryModel) : Prop :=
   m.typ = W32 0 → m.data ≠ [] → ∀ rq, apply.irrDecode m.data = some rq →
     ((plainReqL lm rq ∨ grantPropOk lm rq ∨ revokePropOk lm rq) ∨
       (apply.adminKindOk rq ∧ apply.noSideEffect rq = false)) ∨ compactPropOk rq
 
-/-- Every entry of the mode-`on` log at the compaction mode `cmp` and the lease mode `lm`. -/
-def plainLogOn (cmp : Bool) (lm : lease.Mode) (A : List EntryModel) : Prop :=
-  ∀ m ∈ A, plainEntryOn cmp lm m
-
-/-- An entry of the mode-`on` log at `cmp = false` is one at any compaction mode (the `cmp` removal's
-Stage B: `plainEntryOn` ignores its compaction mode; N3 3a-ii retired `plainEntryOn_false`, false since). -/
-theorem plainEntryOn_of_false {cmp : Bool} {lm : lease.Mode} {m : EntryModel}
-    (h : plainEntryOn false lm m) : plainEntryOn cmp lm m := h
+/-- Every entry of the mode-`on` log at the lease mode `lm`. -/
+def plainLogOn (lm : lease.Mode) (A : List EntryModel) : Prop :=
+  ∀ m ∈ A, plainEntryOn lm m
 
 /-- **An admitted admin request is no compaction** (`adminKindOk` admits only admin kinds). -/
 theorem adminKindOk_nonCmp (rq : apply.IRRModel) (h : apply.adminKindOk rq) :
@@ -211,11 +206,6 @@ theorem adminKindOk_nonCmp (rq : apply.IRRModel) (h : apply.adminKindOk rq) :
   intro hk
   unfold apply.adminKindOk at h
   split at h <;> simp_all
-
-/-- A log of the mode-`on` log at `cmp = false` is one at any compaction mode. -/
-theorem plainLogOn_of_false {cmp : Bool} {lm : lease.Mode} {A : List EntryModel}
-    (h : plainLogOn false lm A) : plainLogOn cmp lm A :=
-  fun m hm => plainEntryOn_of_false (h m hm)
 
 /-- **The keys' leases are live** (auth-lease S3a; derived from the log): every key the log's state
 attaches to a lease `id` has `id` in the table's ids. -/
@@ -579,8 +569,8 @@ theorem plainReqL_nonGrant (lm : lease.Mode) (rq : apply.IRRModel) (h : plainReq
 
 /-- **At the lease mode `none`, an entry of the mode-`on` log changes no table** (a plain request, or an
 admin one, which is no write). -/
-theorem kvTable_plainOn_none {cmp : Bool} (c₀ : w64) (ch : apply.Chain) (lt : LeaseTable) (m : EntryModel)
-    (hp : plainEntryOn cmp .none m) : kvTable c₀ ch lt m = lt := by
+theorem kvTable_plainOn_none (c₀ : w64) (ch : apply.Chain) (lt : LeaseTable) (m : EntryModel)
+    (hp : plainEntryOn .none m) : kvTable c₀ ch lt m = lt := by
   unfold kvTable
   split
   · rename_i ht
@@ -605,8 +595,8 @@ theorem kvTable_plainOn_none {cmp : Bool} (c₀ : w64) (ch : apply.Chain) (lt : 
   · rfl
 
 /-- At the lease mode `none`, every entry of the mode-`on` log keeps the table. -/
-theorem kvRaftOfOn_table_none (c₀ : w64) (ch : apply.Chain) {cmp : Bool} :
-    ∀ (s : OnState) (A : List EntryModel), plainLogOn cmp .none A → (kvRaftOfOn c₀ ch s A).2.2 = s.2.2
+theorem kvRaftOfOn_table_none (c₀ : w64) (ch : apply.Chain) :
+    ∀ (s : OnState) (A : List EntryModel), plainLogOn .none A → (kvRaftOfOn c₀ ch s A).2.2 = s.2.2
   | _, [], _ => rfl
   | s, m :: A, h => by
     have hm := h m (List.mem_cons_self ..)
@@ -713,7 +703,7 @@ theorem kvLeasesOn_nil (γk : KVNames) : kvLeases γk [] = [] := rfl
 /-- **At the lease mode `none` the table is empty** (Draft rev 4 §4, r4's named lemma): a log of the mode-`on`
 log at `none` grants no lease. -/
 theorem kvLeasesOn_none (γk : KVNames) (L : List EntryModel)
-    {cmp : Bool} (h : plainLogOn cmp .none L) : kvLeases γk L = [] := by
+    {cmp : Bool} (h : plainLogOn .none L) : kvLeases γk L = [] := by
   unfold kvLeases kvFold; rw [kvRaftOfOn_table_none _ _ _ L h]
 
 /-- A log of no normal entries (the bootstrap log's configuration changes) has the empty table. -/
@@ -901,10 +891,10 @@ def kvInvOn (γ : ServerRaftNames) (γk : KVNames) : IProp GF :=
     srvRLog γ L ∗
     ghostVar γk.st (1 : Qp).half (kvStateOf (kvModel γk L) (kvLeases γk L)) ∗
     monoListAuthOwn γk.hist (1 : Qp).half (admStates γk L) ∗
-    ⌜plainLogOn γk.cmp γk.lm L ∧ detLogOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) L ∧ srvIdxOkW γ.ai0 L ∧
+    ⌜plainLogOn γk.lm L ∧ detLogOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) L ∧ srvIdxOkW γ.ai0 L ∧
       uint.Z γk.c0 ≤ uint.Z γ.ai0 ∧ γk.ch0 = apply.alarmChain true false false ∧
       (γk.log0 ≠ [] ∧ mvcc.LogNoLease γk.log0) ∧ γk.rlog = γ.raft.log ∧ γ.raft.authOn = true ∧
-      kvLogSmall γk L ∧ cmpLogOk γk γk.cmp L⌝ ∗
+      kvLogSmall γk L ∧ cmpLogOk γk L⌝ ∗
     kvWorkOn γ.raft γk L ∗ kvGrantIds γk L)
 
 instance kvInvOn_persistent (γ : ServerRaftNames) (γk : KVNames) :
@@ -1444,7 +1434,7 @@ prefix `B` before applying its last entry. -/
 theorem kv_log_plain_on (γ : ServerRaftNames) (γk : KVNames)
     (B : List EntryModel) :
     ⊢ kvInvOn (GF := GF) γ γk -∗ srvRaftLogInv γ -∗ srvRLogLb γ B ={⊤}=∗
-      ⌜plainLogOn γk.cmp γk.lm B ∧ detLogOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) B ∧
+      ⌜plainLogOn γk.lm B ∧ detLogOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) B ∧
         γk.ch0 = apply.alarmChain true false false⌝ := by
   iintro #Hinv #Hr #HB
   iunfold kvInvOn at Hinv
@@ -1457,7 +1447,7 @@ theorem kv_log_plain_on (γ : ServerRaftNames) (γk : KVNames)
   · inext; iexists L; iframe HL Hσ Hh Hw HG; ipureintro; exact Hok
   imodintro
   ipureintro
-  refine ⟨srv_entry_transfer γ.ai0 B L (plainEntryOn γk.cmp γk.lm) ?_ ?_ ?_ HBi Hp.2.2 Hok.1,
+  refine ⟨srv_entry_transfer γ.ai0 B L (plainEntryOn γk.lm) ?_ ?_ ?_ HBi Hp.2.2 Hok.1,
     detLogOn_transfer γ _ _ _ B L Hok.2.2.2.1 HBi Hp.1 (fun m hm => (Hp.2.1 m hm).1) Hp.2.2 Hok.2.1, Hok.2.2.2.2.1⟩
   · intro m m' he h ht hd rq hdec
     have h1 := congrArg LogEntry.type he

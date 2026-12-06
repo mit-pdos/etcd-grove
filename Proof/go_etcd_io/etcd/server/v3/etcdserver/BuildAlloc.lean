@@ -259,8 +259,8 @@ theorem kvInv_alloc_boot (γs : ServerRaftNames) (γk : KVNames) (ps : List w64)
   iunfold kvInv
   imod inv_alloc kvMainN E (iprop(∃ L : List EntryModel,
       srvRLog γs L ∗ ghostVar γk.st (1 : Qp).half (kvModelSt γk L) ∗
-      ⌜plainLogM γk.cmp γk.lm L ∧ srvIdxOkW γs.ai0 L ∧ uint.Z γk.c0 ≤ uint.Z γs.ai0 ∧
-        γk.ch0 = apply.alarmChain false false false ∧ (γk.log0 ≠ [] ∧ mvcc.LogNoLease γk.log0) ∧ cmpLogOk γk γk.cmp L ∧
+      ⌜plainLogM γk.lm L ∧ srvIdxOkW γs.ai0 L ∧ uint.Z γk.c0 ≤ uint.Z γs.ai0 ∧
+        γk.ch0 = apply.alarmChain false false false ∧ (γk.log0 ≠ [] ∧ mvcc.LogNoLease γk.log0) ∧ cmpLogOk γk L ∧
         γk.rlog = γs.raft.log ∧ γs.raft.authOn = false ∧ kvLogSmall γk L⌝ ∗
         kvWork γs.raft γk L ∗ kvGrantIds γk L))
     $$ [HL Hv1] with #Hinv
@@ -271,7 +271,7 @@ theorem kvInv_alloc_boot (γs : ServerRaftNames) (γk : KVNames) (ps : List w64)
     · iexact HL
     isplitr
     · ipureintro
-      exact ⟨plainLogM_of _ _ _ hok.1, hok.2.1, hok.2.2.1, hok.2.2.2.1, hok.2.2.2.2,
+      exact ⟨plainLogM_of _ _ hok.1, hok.2.1, hok.2.2.1, hok.2.2.2.1, hok.2.2.2.2,
         cmpLogOk_plain _ _ _ hok.1, hrl, hao, ⟨hsm.1, by unfold bootEntries; simpa using hsm.2⟩⟩
     have hconf : ∀ m ∈ bootEntries bootLog, m.typ ≠ W32 0 := by
       intro m hm
