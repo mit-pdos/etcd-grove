@@ -112,6 +112,17 @@ instance txnWhyOut_persistent (s : Loc) (M : auth.AuthMode) (n : Nat) (tok : Opt
     (t : TxnModel) (err : GoInterface) : Persistent (txnWhyOut (GF := GF) s M n tok t err) := by
   unfold txnWhyOut; infer_instance
 
+/-- **Which error a failed read-only `Txn` returns** (persistent; kvscw, #84, 2026-12-06; as
+`rangeErrOut` for `Range`, in every mode): the auth check's (`authErrVarIs`, `CheckTxnAuth`), the read
+index's (`readErrIs`), `checkTxn`'s for a read-only transaction (`txn.checkRoErrIs`: mvcc's two), or
+a done context's, wrapped by `executeTxn` (`txn.txnRangeErr`). Never `errors.ErrKeyNotFound`,
+`lease.ErrLeaseNotFound`, or an error whose `Error()` is a KV refusal's description. -/
+def txnRoErrIs (err : GoInterface) : IProp GF :=
+  iprop(authErrVarIs err ∨ readErrIs err ∨ txn.checkRoErrIs err ∨ txn.txnRangeErr err)
+
+instance txnRoErrIs_persistent (err : GoInterface) : Persistent (txnRoErrIs (GF := GF) err) := by
+  unfold txnRoErrIs; infer_instance
+
 /-! ### From `doSerialize`'s reason -/
 
 /-- `doSerialize`'s reason, its check the store's range check of `[o.key, e)` at a bound `n' ≥ n`

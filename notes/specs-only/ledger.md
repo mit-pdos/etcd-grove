@@ -19021,3 +19021,28 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   `False`. Not yet used: `srvKVAnsM.passL` is still the default; P4 sets it (put/writing txn: `proto.marshalErrIs e`).
 - **Decision.** Proof-internal (kvscw lead's P4 plan: "grpcErrOut's passed-through branch refuted via notCtxTree"),
   realized with a pure hint in place of `(notCtxTree err -∗ False)`, which is not provable (above).
+
+## 2026-12-06 — the read-only `Txn`'s error, classified as `Range`'s (#84 kvscw, helper srv6; proved, no trust change)
+
+- **Specs** (all proved; the `txn` package's and the server's):
+  - `Spec/go_etcd_io/etcd/server/v3/etcdserver/txn/checkTxn.lean`: error arm `… ∗ txn.checkErrIs err` →
+    `… ∗ txn.checkErrIs err ∗ (⌜txn.txnReadonly t = true⌝ → txn.checkRoErrIs err)`, `checkRoErrIs` (`InvTxn.lean`)
+    mvcc's `ErrFutureRev`/`ErrCompacted` only.
+  - `Spec/.../txn/executeTxn.lean` and `Spec/.../txn/txn.lean`: the done-context arm's `mvcc.ctxErrorf err` →
+    `txn.txnRangeErr err` (`InvTxn.lean`: `ctxErrorf`, `fmt.errorfWrapIs` at the prefix `"applyTxn: failed Range: "`,
+    an `Error()` starting with it; `mvcc.rangeKeysErr`'s shape one level up).
+  - `Spec/.../txn/Txn.lean` `txn.Txn.specRead`: error arm `txn.checkErrIs err` → `txn.checkRoErrIs err`; done-context
+    arm `mvcc.ctxErrorf err` → `txn.txnRangeErr err`.
+  - `Spec/.../etcdserver/EtcdServer__Txn.lean`: the read-only error arm `… ∗ txnWhyOut s E.authMode n tok t err` →
+    `… ∗ txnWhyOut s E.authMode n tok t err ∗ txnRoErrIs err`, `txnRoErrIs err := authErrVarIs err ∨ readErrIs err ∨
+    txn.checkRoErrIs err ∨ txn.txnRangeErr err` (`ReadWhy.lean`). SpecPlan: no `Txn` read-error classification there;
+    unchanged.
+- **Defect.** A read-only transaction's error was classified only by `txnWhyOut`, whose first disjunct is `True` with auth
+  off, `txn.checkErrIs` (which admits the put check's `errors.ErrKeyNotFound`/`lease.ErrLeaseNotFound`, impossible for a
+  read-only transaction: `checkTxn` checks no put) and `mvcc.ctxErrorf` (any `%w` prefixes). So the KV handler could not
+  show that a read-only `Txn`'s gRPC error is no KV refusal (T3's `□ ∀ d, ⌜d ∉ kvRefusalDescs⌝ → Ψe d`): the error
+  might have been `errors.ErrKeyNotFound` (mapped to the key-not-found description) or a wrap whose message starts with a
+  refusal's description.
+- **Change.** As `Range`'s `rangeErrOut`/`rangeKeysErr`: the read path's errors named, with the done context's wrap at
+  its Go prefix (`txn.go:162`; a nested transaction's error is returned unwrapped, and a read-only transaction has none).
+- **Decision.** Coordinator-E's OK (7449403603: "read-only Txn readErrIs OK, ledger with land request").

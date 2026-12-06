@@ -82,7 +82,8 @@ theorem txn.txn.wp_proof
     ihave #Hlg : zapLoggerOk lg $$ [Hlgo]
     · subst Hndf; simp only [Bool.false_eq_true, ↓reduceIte]; iexact Hlgo
     subst hro1
-    ihave ⟨%x, %Hx⟩ := mvcc.ctxErrorf_ok _ $$ He
+    ihave #Hce := txn.txnRangeErr_ctxErrorf _ $$ He
+    ihave ⟨%x, %Hx⟩ := mvcc.ctxErrorf_ok _ $$ Hce
     subst Hx
     ihave #Hzap : isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap $$ []
     · iPkgInit
