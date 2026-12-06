@@ -47,7 +47,7 @@ theorem Serve.wp_proof
     Serve.spec (GF := GF) (hG := hG) := by
   intro s addr E ρ γr cfg Q
   wp_start as ⟨#Hzlg, %Hpure, Haddr, #Hreq, #Hrd, #Hlb, #Hsf, HWR, Hlg3, Hbemu, Hgo, HG⟩
-  obtain ⟨Htos, Hwpi, Hms, Hbuq, Hany, Htb⟩ := Hpure
+  obtain ⟨Htos, Hwpi, Hms, Hbuq, Hany, Htb, Hmto⟩ := Hpure
   -- `Serve`'s thread bound, from the member's
   haveI : ThreadBoundLe GF (2 ^ 30) := ⟨Nat.le_trans Htb (by decide)⟩
   ihave #Hwp := srvServeFacts_interval s E cfg $$ Hsf
@@ -116,7 +116,7 @@ theorem Serve.wp_proof
     iexists C, q, p, pw, pa, il, im, iu, ims, is, svcs, regs, sregs
     iframe; iframe #
     ipureintro
-    exact ⟨HC.1, HC.2, Hregs.1, Hregs.2.2.1, Hregs.2.1, hRs, by rw [hRE, HC.2], hRw, hRγ, Hregs.2.2.2.2.2⟩
+    exact ⟨HC.1, HC.2.1, Hregs.1, Hregs.2.2.1, Hregs.2.1, hRs, by rw [hRE, HC.2.1], hRw, hRγ, Hregs.2.2.2.2.2, by rw [HC.2.2]; exact Hmto⟩
   imod HG $$ %gs %lis %cid %mid %R Hup with ⟨⟨%Svc, Hserv⟩, HQ⟩
   -- `go gs.Serve(l)`
   wp_apply wp_fork $$ [Hserv]

@@ -57,7 +57,8 @@ abbrev Serve.spec : Prop :=
       zapLoggerOk cfg.Logger' ∗
       ⌜cfg.TracerOptions' = slice.nil ∧ cfg.WatchProgressNotifyInterval' = 0 ∧
         v3rpc.ServerMethodSets ∧ apply.backendUnderQuota ∧ E.authMode ≠ .any ∧
-        threadBound GF ≤ 2 ^ 28⌝ ∗
+        threadBound GF ≤ 2 ^ 28 ∧
+        cfg.MaxTxnOps' = W64 128⌝ ∗
       netAddrFree (GF := GF) addr ∗
       isServerReqM E.authOn s E ρ ∗ isServerReadM E.authOn s E γr ∗ srvAuthLb s E ∗
       srvServeFacts s E cfg ∗ srvWatchBuilt s E ∗

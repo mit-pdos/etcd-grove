@@ -62,7 +62,7 @@ theorem grpcCfgOk_of_started [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (
         v3rpc.eofVar ∗
         cfg.TracerOptions' ↦*□ tos ∗ ([∗list] o ∈ tos, otelSrvOptOk o) ⊢
       |==> ∃ C : v3rpc.GrpcCfg GF, v3rpc.grpcCfgOk s C ∗
-        ⌜C.A = v3rpc.srvKVAns s E ρ γr (W64 0) [] .none ∧ C.E = E⌝ := by
+        ⌜C.A = v3rpc.srvKVAns s E ρ γr (W64 0) [] .none ∧ C.E = E ∧ C.n = cfg.MaxTxnOps'⌝ := by
   iintro ⟨#Hpkg, #Hzlg, #Hsrv, #Hsrd, #Hf, #Hwb, #Hv3, #Heof, #Htos, #Hoo⟩
   imod (auth.modeTag_alloc (GF := GF) E.authMode) with ⟨%tag, #Htag⟩
   ihave #Hlb := srvAuthLb_off s E ρ $$ Hsrv
@@ -120,7 +120,7 @@ theorem grpcCfgOk_of_started [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (
       iexact Hlead
     iapply membership.localKept_of_isRaftCluster
     iexact Hrc
-  · ipureintro; exact ⟨rfl, rfl⟩
+  · ipureintro; exact ⟨rfl, rfl, rfl⟩
 
 /-- **`v3rpc.Server`'s premises from a started server, in the auth mode `on`** (the auth component's
 stage 5; `Start.spec`'s views in the mode, `isServerReqM on`, `isServerReadM on`, `srvAuthLb`): at any KV answers
@@ -134,7 +134,7 @@ theorem grpcCfgOk_of_startedM (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         v3rpc.eofVar ∗
         cfg.TracerOptions' ↦*□ tos ∗ ([∗list] o ∈ tos, otelSrvOptOk o) ⊢
-      |==> ∃ C : v3rpc.GrpcCfg GF, v3rpc.grpcCfgOk s C ∗ ⌜C.A = A ∧ C.E = E⌝ := by
+      |==> ∃ C : v3rpc.GrpcCfg GF, v3rpc.grpcCfgOk s C ∗ ⌜C.A = A ∧ C.E = E ∧ C.n = cfg.MaxTxnOps'⌝ := by
   iintro ⟨#Hpkg, #Hzlg, #Hsrv, #Hsrd, #Hlb, #Hkv, #Hf, #Hwb, #Hv3, #Heof, #Htos, #Hoo⟩
   imod (auth.modeTag_alloc (GF := GF) E.authMode) with ⟨%tag, #Htag⟩
   ihave #Hwv := v3rpc.watchVars_of_init $$ [Hv3 Heof]
@@ -189,7 +189,7 @@ theorem grpcCfgOk_of_startedM (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr
       iexact Hlead
     iapply membership.localKept_of_isRaftCluster
     iexact Hrc
-  ipureintro; exact ⟨rfl, rfl⟩
+  ipureintro; exact ⟨rfl, rfl, rfl⟩
 
 theorem grpcCfgOk_of_startedM_law_holds : grpcCfgOk_of_startedM.law (GF := GF) (hG := hG) :=
   grpcCfgOk_of_startedM

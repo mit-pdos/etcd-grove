@@ -171,7 +171,7 @@ theorem newServerMode.wp_proof
     iframe
     iframe #
   ipureintro
-  exact ⟨HE.1, HE.2.1, rfl, rfl, rfl⟩
+  exact ⟨HE.1, HE.2.1, rfl, rfl, rfl, rfl⟩
 
 /-- `newServerMode.wp_proof` with the lessor at the caller's name (F7 step 2): over `NewServer.specAt`, the
 slot's half passed to `NewServer`, `memberBuiltL` from its post. -/
@@ -451,7 +451,7 @@ theorem newServerMode.wp_proofF
     iframe
     iframe #
   ipureintro
-  exact ⟨HE.1, HE.2.1, rfl, rfl, rfl⟩
+  exact ⟨HE.1, HE.2.1, rfl, rfl, rfl, rfl⟩
 
 
 /-- `newServerMode` at a restart (see the file header): the glue over `NewServer.specR`. -/
@@ -565,7 +565,7 @@ theorem newServerMode.wp_proofRestart
     iframe
     iframe #
   ipureintro
-  exact ⟨HE.1, HE.2.1, rfl, rfl, rfl⟩
+  exact ⟨HE.1, HE.2.1, rfl, rfl, rfl, rfl⟩
 
 end proof
 

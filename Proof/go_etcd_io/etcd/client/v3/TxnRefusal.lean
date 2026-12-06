@@ -96,6 +96,10 @@ def txnNestOk (t : TxnModel) : Prop :=
 runs etcd at `128`). -/
 def etcdMaxTxnOps : Nat := 128
 
+/-- A server budget of `W64 128` (`etcdstart.grpcUp`'s `C.n`) is `etcdMaxTxnOps`. -/
+theorem sint_etcdMaxTxnOps {n : w64} (h : n = W64 128) : sint.Z n = (etcdMaxTxnOps : Int) := by
+  subst h; unfold etcdMaxTxnOps; decide
+
 mutual
 /-- **A transaction operation as the client's builder puts it on the wire** (the handler's check's
 reading, `v3rpc.ReqOp`): a get's and a delete's request, a put's (`putOfOp`: a keep-lease put at

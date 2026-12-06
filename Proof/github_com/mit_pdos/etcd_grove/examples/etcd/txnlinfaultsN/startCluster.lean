@@ -318,7 +318,7 @@ theorem startCluster.wp_proof [HasExt reflectExt]
     obtain ⟨⟨r, hr⟩, hstj, -, -, -, -⟩ := hgok xj.2 (List.mem_of_getElem? hgj)
     icases etcdstart.memberUp_served _ _ _ _ _ _ _ $$ Hupj with ⟨%E, %cfg, %γw, %HEc, #Hreq, #Hrd,
       #Hsf, Hgo, Hlg3, Hbemu, #Hwb, Hstk, Hctlj, -⟩
-    obtain ⟨HEa, HEo, HElg, HEtr, HEw⟩ := HEc
+    obtain ⟨HEa, HEo, HElg, HEtr, HEw, HEmto⟩ := HEc
     -- `srvs[i]`, `ms[i].Client`
     have Hbs : 0 ≤ sint.Z j ∧ sint.Z j < sint.Z ssl.len := by
       obtain ⟨h1, h2⟩ := Hssl
@@ -355,7 +355,7 @@ theorem startCluster.wp_proof [HasExt reflectExt]
       $$ [Hcj Hlg3 Hbemu Hgo Hstk] as %serr Hsv
     · iframe; iframe #
       isplitr
-      · ipureintro; exact ⟨HEtr, HEw, Hms, Hbuq, HsvOff.2, Htb⟩
+      · ipureintro; exact ⟨HEtr, HEw, Hms, Hbuq, HsvOff.2, Htb, HEmto⟩
       iintro %gs' %lis %cid %mid %R Hg
       rw [HsvOff.1]
       ihave Hg := etcdstart.grpcUpM_false _ _ _ _ _ _ _ _ _ _ $$ Hg

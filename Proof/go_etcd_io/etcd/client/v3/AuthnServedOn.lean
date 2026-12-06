@@ -451,7 +451,7 @@ theorem etcd_kv_auth_served_on [HasExt reflectExt] (addr : GoString) (p q pa s :
         List.mem_cons, List.mem_nil_iff, _root_.or_false] at hm
       rcases hm with rfl | rfl | rfl | rfl | rfl | rfl <;>
         simp [authnMethod])
-    (fun h => by rw [hon] at h; cases h) HL) $$ [] with ⟨#H1, #H2, #H3, #H4, -, Hms⟩
+    (fun h => by rw [hon] at h; cases h) HL (fun h => by rw [hon] at h; cases h)) $$ [] with ⟨#H1, #H2, #H3, #H4, -, Hms⟩
   · rw [hon]
     iframe #
     ipureintro; rw [hγa]; simp

@@ -108,7 +108,7 @@ theorem Serve.wp_proofAt
     iexists C, q, p, pw, pa, il, im, iu, ims, is, svcs, regs, sregs
     iframe; iframe #
     ipureintro
-    exact ⟨HC.1, HC.2, Hregs.1, Hregs.2.2.1, Hregs.2.1, hRs, by rw [hRE, HC.2], hRw, hRγ, hRm, Hregs.2.2.2.2.2⟩
+    exact ⟨HC.1, HC.2.1, Hregs.1, Hregs.2.2.1, Hregs.2.1, hRs, by rw [hRE, HC.2.1], hRw, hRγ, hRm, Hregs.2.2.2.2.2⟩
   imod HG $$ %gs %lis %cid %mid %R Hup with ⟨⟨%Svc, Hserv⟩, HQ⟩
   wp_apply wp_fork $$ [Hserv]
   · wp_apply (wp_Serve gs lis addr Svc) $$ [$Hserv] as %serr -

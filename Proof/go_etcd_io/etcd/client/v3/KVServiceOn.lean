@@ -552,12 +552,28 @@ variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
+/-- **The handler's refusal in the auth mode `on`**: `txnRefusal` with auth off; none with auth on, where
+the error outcome stays T4's `□ ∀ d, Ψe d` and the auth-on servers' budgets are not tied to `etcdMaxTxnOps`
+(kvscw P4, #84). -/
+def txnRefusalM (on : Bool) (t : TxnModel) : Option v3rpc.CheckErr :=
+  if on then none else txnRefusal t
+
 /-- **etcd's `Txn` in the auth mode `on`**: a writing one's update by `v3rpc.kvOpAuM`; the reply with
-the revision's lower bound with auth off, with the transaction's auth facts with auth on. (DRAFT, k8s etcd3 7c-1b, HS-4: the caller's error outcome at every description, `□ ∀ d, Ψe d`: no information on an error) -/
+the revision's lower bound with auth off, with the transaction's auth facts with auth on. The error
+outcome (kvscw P4, #84; T3's arms with auth off, T4's `□ ∀ d, Ψe d` with auth on): a transaction the
+handler's check refuses (`txnRefusal`) at its error's description, with no update; otherwise at every
+description but the KV refusals' (`kvRefusalDescs`), at key-not-found's only with the update fired at a
+state where the transaction is refused (`txnRefusedAt`), the reply and that refusal alternatives
+(`∧`). -/
 def etcdTxnSpecMW (on : Bool) (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
     (cid mid : w64) : GrpcMd → TxnModel → (TxnRespM → IProp GF) → (GoString → IProp GF) → IProp GF :=
   fun md (t : TxnModel) (Φ : TxnRespM → IProp GF) (Ψe : GoString → IProp GF) =>
-    iprop((□ ∀ d, Ψe d) ∗ ⌜txn.txnReadonly t = true → txnModelIn t⌝ ∗
+    match txnRefusalM on t with
+    | some e => iprop((□ ∀ d, ⌜on = true ∨ d ∉ go_etcd_io.etcd.cache.v3.kvRefusalDescs⌝ → Ψe d) ∗
+        Ψe e.desc)
+    | none =>
+    iprop((□ ∀ d, ⌜on = true ∨ d ∉ go_etcd_io.etcd.cache.v3.kvRefusalDescs⌝ → Ψe d) ∗
+      ⌜txn.txnReadonly t = true → txnModelIn t⌝ ∗
       ∃ Q : KVState → IProp GF,
       (⌜txn.txnReadonly t = true ∧ Q = fun _ => iprop(True)⌝ ∨
         (⌜txn.txnReadonly t = true ∧ txn.txnSerializable t = false⌝ ∗ kvReadAu γr.kv Q) ∨
@@ -567,9 +583,11 @@ def etcdTxnSpecMW (on : Bool) (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames)
           v3rpc.kvOpAuM on T E ρ (auth.mdTokenOf md) (.txn t) Q)) ∗
       ∃ (c : w64) (F : mvcc.Log) (n : Nat), committedAtLeast γr c ∗
       srvApi.kvLogLb E.γs F ∗ auth.authPubLbM E.authMode n ∗
-      ∀ m : TxnRespM, txnReplied E ρ.rd γr c F t Q cid mid m -∗
+      ((∀ m : TxnRespM, txnReplied E ρ.rd γr c F t Q cid mid m -∗
         (⌜on = false⌝ → txnRevLb ρ.rd.kv t m) -∗
-        (⌜on = true⌝ → txnAuthOn T E ρ γr c n (auth.mdTokenOf md) t) -∗ Φ m)
+        (⌜on = true⌝ → txnAuthOn T E ρ γr c n (auth.mdTokenOf md) t) -∗ Φ m) ∧
+       ((∃ σ : KVState, Q σ ∗ ⌜txnRefusedAt t σ⌝) -∗
+        Ψe go_etcd_io.etcd.cache.v3.keyNotFoundDesc)))
 
 end defsHF
 
@@ -722,8 +740,11 @@ theorem etcdTxnSpecM_true (T : IProp GF) [Persistent T] (E : apply.AEnv GF)
       etcdTxnSpecM true T E ρ γr cid mid md t Φ Ψe := by
   intro md t Φ Ψe
   unfold etcdTxnSpecOn etcdTxnSpecOnW etcdTxnSpecM etcdTxnSpecMW
+  rw [show txnRefusalM true t = none from rfl]
+  simp only
   iintro ⟨#HΨe, %Hpl, %Q, Hd, %c, %F, %n, #Hc, #HF, #Hn, Hk⟩
-  iframe HΨe
+  isplitr
+  · iintro !> %d -; iapply HΨe
   isplitr
   · ipureintro; exact Hpl
   iexists Q
@@ -734,14 +755,16 @@ theorem etcdTxnSpecM_true (T : IProp GF) [Persistent T] (E : apply.AEnv GF)
       · ipureintro; exact H
       iexact Ha
     · iright; iright; isplitr
-      · ipureintro; exact ⟨H.1, H.2.1.imp id (fun h => ⟨rfl, h⟩), H.2.2⟩
+      · ipureintro; exact ⟨H.1, H.2.1.imp id (fun h => ⟨by trivial, h⟩), H.2.2⟩
       iapply (kvOpAuM_of_on T E ρ _ _ Q) $$ Ha
   iexists c, F, n
   iframe Hc HF Hn
-  iintro %m Hm - Hg
-  iapply Hk $$ Hm
-  iapply Hg
-  ipureintro; rfl
+  isplit
+  · iintro %m Hm - Hg
+    iapply Hk $$ Hm
+    iapply Hg
+    ipureintro; trivial
+  · iintro -; iapply HΨe
 
 theorem etcdPutSpecM_false (T : IProp GF) [Persistent T] (E : apply.AEnv GF)
     (ρ : ReqNames) (cid mid : w64) :
@@ -828,6 +851,17 @@ theorem etcdTxnSpecM_false [go_etcd_io.etcd.server.v3.etcdserver.Assumptions] (T
       |==> etcdTxnSpecM false T E ρ γr cid mid md t Φ Ψe := by
   intro md t Φ Ψe
   unfold GrpcSpec.md etcdTxnSpec etcdTxnSpecW etcdTxnSpecM etcdTxnSpecMW
+  rw [show txnRefusalM false t = txnRefusal t from rfl]
+  cases hr : txnRefusal t with
+  | some e =>
+    simp only
+    iintro ⟨-, #HΨe⟩
+    imodintro
+    isplitr
+    · iintro !> %d -; iapply HΨe
+    iapply HΨe
+  | none =>
+  simp only
   iintro ⟨⟨%Hpl, %Q, Hd, %c, %F, #Hc, #HF, Hk⟩, #HΨe⟩
   imod (authPubLbM_zero (GF := GF) E.authMode) with #Hn
   ihave Hd : iprop(|==> ((⌜txn.txnReadonly t = true ∧ Q = fun _ => iprop(True)⌝ ∨
@@ -847,17 +881,20 @@ theorem etcdTxnSpecM_false [go_etcd_io.etcd.server.v3.etcdserver.Assumptions] (T
       iexact Ha
   imod Hd with Hd
   imodintro
-  iframe HΨe
+  isplitr
+  · iintro !> %d -; iapply HΨe
   isplitr
   · ipureintro; exact fun _ => Hpl.2
   iexists Q
   iframe Hd
   iexists c, F, 0
   iframe Hc HF Hn
-  iintro %m Hm Hr -
-  iapply Hk $$ Hm
-  iapply Hr
-  ipureintro; rfl
+  isplit
+  · iintro %m Hm Hr -
+    iapply Hk $$ Hm
+    iapply Hr
+    ipureintro; trivial
+  · iintro -; iapply HΨe
 
 theorem etcdCompactSpecM_false (E : apply.AEnv GF) (ρ : ReqNames)
     (cid mid : w64) :
@@ -1125,6 +1162,13 @@ theorem etcdTxnSpecMW_mono (on : Bool) (T1 T2 : IProp GF) (E : apply.AEnv GF) (�
     iprop(□ (T1 -∗ T2)) ∗ etcdTxnSpecMW on T2 E ρ γr cid mid md t Φ Ψe ⊢
       etcdTxnSpecMW on T1 E ρ γr cid mid md t Φ Ψe := by
   unfold etcdTxnSpecMW
+  cases hr : txnRefusalM on t with
+  | some e =>
+    simp only
+    iintro ⟨#HT, He⟩
+    iexact He
+  | none =>
+  simp only
   iintro ⟨#HT, He, %hs, %Q, HQ, %c, %F, %n, Hc, HF, Hp, Hk⟩
   iframe He
   isplitr
@@ -1141,12 +1185,16 @@ theorem etcdTxnSpecMW_mono (on : Bool) (T1 T2 : IProp GF) (E : apply.AEnv GF) (�
       iframe HT Hau
   iexists c, F, n
   iframe Hc HF Hp
-  iintro %m Hr Hl Ha
-  iapply Hk $$ Hr Hl
-  iintro %h
-  iapply txnAuthOn_mono T1 T2
-  iframe HT
-  iapply Ha $$ %h
+  isplit
+  · iintro %m Hr Hl Ha
+    icases Hk with ⟨Hk, -⟩
+    iapply Hk $$ Hr Hl
+    iintro %h
+    iapply txnAuthOn_mono T1 T2
+    iframe HT
+    iapply Ha $$ %h
+  · icases Hk with ⟨-, Hk⟩
+    iexact Hk
 
 end monoT
 

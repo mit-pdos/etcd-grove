@@ -47,13 +47,13 @@ theorem kv_served_tbl_go [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (ρ :
   iunfold grpcUp at Hup
   icases Hup with ⟨%C, %q, %p, %pw, %il, %im, %iu, %ims, %is, %svcs, %regs, %sregs, %HC,
     #Hgc, Hgsn, #Hq, #Hkvs, #Hws, #Hil, #Him, #Hiu, #Hims, #His, -, -, Hgo, Hleft, -, #Hics⟩
-  obtain ⟨HCA, -, Hregs, -, -, -, -, -, Hnd⟩ := HC
+  obtain ⟨HCA, -, Hregs, -, -, -, -, -, Hnd, HCn⟩ := HC
   imod (kvServeStocks_pools s E γr ⊤) $$ Hstk with ⟨#Hrp, #Hb⟩
   ihave #Hkva := client.kvServerAt_of_is p s C.A cid mid C.n $$ Hkvs
   rw [HCA]
   ihave Hgsn := grpcSrvUp_lis gs lis addr _ _ svcs regs sregs $$ Hgsn
   imod (client.etcd_kv_started addr gs q p s lis E ρ γr cid mid C.n il im iu ims is svcs regs
-      sregs [] Hregs (by intro m hm; simp at hm) (by simp) Hrf Hnd hρ HL) $$ [Hgsn Hleft]
+      sregs [] Hregs (by intro m hm; simp at hm) (by simp) Hrf Hnd hρ HL (client.sint_etcdMaxTxnOps HCn)) $$ [Hgsn Hleft]
       with ⟨Hserv, -, -, -, -, -, -, #Hsat, #Htab⟩
   · iframe; iframe #
     isplitl []

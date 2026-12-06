@@ -19086,3 +19086,20 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   check is `txnRefusal t` but for an extra value/lease-provided error of a put (`txnCheckRel`; `checkRel_desc`: such an
   error's description is no KV refusal's).
 - **Decision.** Proof-internal, the approved S1 plan's P4 (kvscw lead's brief to srv8).
+
+## 2026-12-06 — `etcdstart.Serve.spec`: the member's `--max-txn-ops` is the examples' `128` (#84 kvscw P4, helper srv9; proved, no trust change)
+
+- **Spec** (proved): `Spec/github_com/mit_pdos/etcd_grove/examples/lib/etcdstart/Serve.lean`, the pre's ⌜…⌝
+  `… ∧ threadBound GF ≤ 2 ^ 28` → `… ∧ threadBound GF ≤ 2 ^ 28 ∧ cfg.MaxTxnOps' = W64 128`. In the proof tree: the
+  defs `etcdstart.memberBuilt`, `memberBuiltR`, `memberUp`, `memberUpOn` (and the laws `memberUp_served`,
+  `memberUpOn_served`, `memberUpOn_intro`) end their ⌜…⌝ with `cfg.MaxTxnOps' = W64 128` (discharged by `rfl` where
+  `newServerMode` and the auth starters build the literal configuration); `client.grpcCfgOk_of_started(M)` (and its
+  `.law`) also give `C.n = cfg.MaxTxnOps'`; `etcdstart.grpcUp`/`grpcUpOn`/`grpcUpM` end their ⌜…⌝ with
+  `C.n = W64 128`. `v3rpc.maxTxnOpsOk` is unchanged.
+- **Defect.** The auth-off `Txn` handler's linking (`client.etcd_txnHandlerM`) needs the server's budget to be
+  `etcdMaxTxnOps` (T3's `txnRefusal` is the check at `128`), and nothing carried the configuration's value to
+  `Serve`'s built server.
+- **Change.** As above; `client.sint_etcdMaxTxnOps` turns `C.n = W64 128` into the handler's `hn`. `grpcUpMAt`
+  (`Serve.specAt`, `Serve_dist`'s auth-off half) is not changed: its member comes from `Serve_dist`'s trusted pre
+  (`memberUpL`/`memberUpLK`), so the budget there needs a trusted change (reported to the lead).
+- **Decision.** Proof-internal, the kvscw lead's brief to srv9 (`C.n = W64 128` in `grpcUp*`).
