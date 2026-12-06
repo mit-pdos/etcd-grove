@@ -8,6 +8,32 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-06: etcdapi's `snap` claim: the `db`-shaped split reverted (supersedes the entry below); the directory-claim route OK'd but blocked at `rmdir`'s whole call permission (#88 W3e, `server.snapshot`; helper H46; OK coordinator-E #88 7460278069 for the route; not applied)
+
+- **Spec.** Definitions only, `Proof/github_com/mit_pdos/etcd_grove/examples/bbolt/etcdapi/`: `snapRes`, `srvSnap`,
+  `srvLive`/`srvBoot`, `snapNameOk`: the entry below's change is **reverted** (`git revert 4088477d9f`); the
+  definitions are as before it (`snapRes`: the whole claim on `snap`, absent or any node). No spec text changes, no
+  axiom or trust change.
+- **Defect.** As in the entry below: `snapshot`'s first `os.Remove(d.Dir/snap)` has no spec on a name holding a
+  directory. The `db`-shaped carrying fails at `bolt.Open`: at the holder `.caller true` it takes the **whole** claim
+  on the name (`openHold (.caller _)`, `ApiOpen.lean`), so the snapshot would lend the invariant's half out across
+  Open/View/Close of `sdb`, and a crash in that window leaves the crash law no claim to read `snap`'s entry
+  (`Fs.crashRest_region'` takes the claim); the other holder, `.inv`, needs `FsNoErr`, which `snapshot.spec` has
+  not (H44, `/shared/tmp/zeldovich-coordinator/issue88w/h44/LOG.md`).
+- **Proposed change (the directory-claim route, OK coordinator-E #88 7460278069).** Drop "not a directory": a
+  new proved `os.Remove` spec on a name holding a directory `J`, given `J`'s whole names claim (over `Fs`'s
+  `wp_osRmdirS`); `snapRes`/`srvBoot` hold the whole claim on `snap` plus `J`'s when `snap` holds `.dir J`; the
+  crash law takes `J`'s claim from the new tree's per-directory claims.
+- **Evidence it is blocked (H46).** `wp_osRmdirS`/`wp_osRmdirSGen` (`GooseLang/Ext/Fs/TreeShared{,Meta}.lean`)
+  remove an **empty** directory only for a call holding the whole call permission of its key (`WholeG R pc q s0
+  none := q = 1`, `TreeSharedLog.lean`), or the rest beside a guard (`q + g = 1`); a non-empty one fails for any
+  share (`wp_osRmdirS_nonemptyW`). `snapshot` holds only `snapRes`'s share of `callKey R dir`; the rest is in
+  `srvMuR` (`QpMul q qc`), which `s.mu`'s concurrent readers hold while a snapshot runs (it runs under a read
+  lock, `server.runOp` in `view`/`shared`), and which the interim axiom `server.defrag.wp_proof` takes through
+  `srvMu`. Giving the snapshot the whole key changes `srvMuR`, the axiom's meaning: a trust change, outside the
+  route's OK.
+- **Decision.** Revert applied. The directory-claim route is **not** applied: back to coordinator-E (H46 report).
+
 ## 2026-12-06: etcdapi's `snap` claim split like `db`'s: half in `srvInv` with a crash promise, half in `snapRes`/`srvBoot` with "not a directory" (#88 W3e, `server.snapshot`; helper H44; decided, OK coordinator-E #88 7459993874 for the fact, 7460114673 for the db-shaped carrying)
 
 - **Spec.** Definitions only, `Proof/github_com/mit_pdos/etcd_grove/examples/bbolt/etcdapi/`: `snapRes`, `srvSnap`
