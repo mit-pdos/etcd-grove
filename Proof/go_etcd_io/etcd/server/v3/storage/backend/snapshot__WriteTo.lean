@@ -56,7 +56,7 @@ private theorem bbolt.kvGlue_TxWriteTo (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSe
     iframe Hl HW
     icases Hr with (%He | ⟨%He, #HE⟩)
     · isplitr
-      · ipureintro; intro _; exact He.2
+      · ipureintro; intro _; exact ⟨He.2.1, He.2.2.1⟩
       rw [He.1]; iapply http.errStrOk_nil
     · isplitr
       · ipureintro; intro h0; exact absurd h0 He
