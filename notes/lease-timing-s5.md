@@ -197,3 +197,51 @@ Member B, already leader of `T2 > T`, applies `e_T` late with `isLeader()` true,
   cluster could diverge during a rolling upgrade).
 - It has the same gap as above: a revoke decided by B in epoch T is ignored only if it lands after
   `e_T2`, which holds because B is leader of T2, the same raft fact.
+
+## 9. Against the approved fix design `lease-fix2/2026-12-06` (#90 7462135457): supersedes §5 and §8
+
+The design: primacy is a log entry (`LeasePrimary{id}`; `Promote(D)` when a member applies its own claim);
+a revoke carries its claim and is skipped at apply unless that claim is the latest there; the primary
+confirms every δ/2 (`c := time.Now()`, then `LinearizableReadNotify`, then `confirmedAt := (claim, c)` if
+its claim is still the latest applied); renewals, local and forwarded, are acknowledged only with
+`now − c ≤ δ` under the current claim; `δ = D(1−ρ)/(1+ρ)`. No raft fact beyond exported ReadIndex
+linearizability and the committed log's order, so S5a is dropped (its notes, `lease-timing-s5a.md`,
+are history).
+
+**The chain** (`drift_chain_confirm`, `GooseLang/Ext/Clock/DriftLemmas.lean`, proved; Lean's axioms
+only). The client reads `t0` before the renewal's reading `r` on primary A (claim k); A acknowledged with
+`r − c ≤ δ` (same boot); a newer primary B promotes at `p`, after `c` in the log, with expiry `p + TTL + D`,
+and B's lessor expires the lease at `n ≥ p + TTL + D`; the client reads `t2` after the revoke. With
+`δ·(1+ρ) ≤ D·(1−ρ)`, the real-time bounds give `τn − τr ≥ TTL/(1+ρ)`, so `(1−ρ)·TTL ≤ (1+ρ)(t2 − t0)`, which
+is `drift_chain`'s conclusion, and `margin_ok` gives the client's deadline. At ρ = 10% and D = 10 s,
+`δ = 8 181 818 181 ns` is the largest that meets the premise (checked by `decide`). A renewal under the
+same primary is `drift_chain` itself (anchor `r`, expiry `r + TTL`).
+
+**The `confirmedAt` invariant, as the proof gets it.** Not "no newer claim was committed before `c`": a
+newer claim may commit before A's read while its promoter, lagging, promotes only after it. What holds:
+*every promotion under a claim newer than k reads its clock after `c`*. Mechanism (the lease's own
+invariant, outside raft):
+- A, after reading `c` and before calling `LinearizableReadNotify`, records `(k, logLb (c+1))` and takes
+  a persistent snapshot of the promotion records that exist then. Each carries `isCommittedLogLb l` with
+  its claim in `l`, since its promoter applied it.
+- `LinearizableReadNotify` takes those bounds as `committedAtLeast` (its second disjunct,
+  InvRequest.lean:2138) and returns `readIndexOk`, so they are applied by the time it returns, and A's
+  check (latest applied claim is k) rules out every newer one among them.
+- Every later promotion is created after A's record, sees it, and records `logLb (c+1)`: `p > c`.
+
+**Revokes.** The apply-side check means a revoke applied in claim k's span (after k's entry, before the
+next claim's) was proposed under k, hence by k's primary, whose lessor holds every anchor of the span:
+grants applied in the span (anchored at their apply on the primary), renewals acknowledged under k
+(anchored at `r`), and its own `Promote`. The proof needs, from the server: "the latest applied claim at a
+log position" as a function of the committed log (every member computes the same), and a revoke's claim
+field read at apply.
+
+**Server-side facts to state** (specs over the fork's new code, no raft change):
+- `confirmedAt`'s invariant above;
+- the renewal check reads `confirmedAt` and the clock, under the current claim;
+- `Promote` at the apply of the member's own claim, with `D` (not the election timeout), carrying its
+  promotion record;
+- the revoke's claim field and the apply-side skip;
+- `TimeToLive`: a found answer within the window, and not-found only after a fresh read.
+
+The fix's diff decides the exact names; this section is rewritten against it when it comes.
