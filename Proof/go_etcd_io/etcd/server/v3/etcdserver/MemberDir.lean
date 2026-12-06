@@ -227,8 +227,11 @@ def cfgOk (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (
       (clusterNoSnap γ.cl → 2 ^ 48 ≤ uint.Z cfg.SnapshotCatchUpEntries') ∧
       (∃ p : Loc, p ≠ null ∧ cfg.ServerFeatureGate' = interface.mkOk
         (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #p)⌝ ∗
-    -- the modes
+    -- the modes (`cfg.AutoCompactionRetention' ≠ 0 → cmp = true`: the compactor only in compaction mode,
+    -- what `v3compactor.bootCfg` said until the `cmp` removal's Stage B, kept here for the restart core
+    -- `NewServer.specRAt`, proved with the compactor off, until B′ drops the field)
     ⌜v3compactor.bootCfg cfg.AutoCompactionMode' cfg.AutoCompactionRetention' cmp ρ.rd.kv.cret ∧
+      (cfg.AutoCompactionRetention' ≠ W64 0 → cmp = true) ∧
       (cmp = true → on = false) ∧ ρ.rd.kv.cmp = cmp ∧
       (on = true → cfg.AuthToken' = go!"simple" ∧ 0 < uint.Z cfg.TokenTTL' ∧ uint.Z cfg.TokenTTL' < 2 ^ 32) ∧
       lease.bootCfg (GF := GF) ρ.rd.kv.lm m on⌝ ∗

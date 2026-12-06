@@ -135,7 +135,8 @@ theorem Main.wp_proof
       (bootEntries (LogEntry.toEntries boot 0)))) :=
     etcd_auth.stateHistOk_boot γk ps _ (srvBootLogOk_of_BootLog _ _ _ Hbf.boot) hlog
   ihave Hetcd := etcdKV_member γ γk x0.2 hg0 _ $$ Hetcd
-  imod (etcd_auth.akHist_alloc x0.2.ρ.rd.kv _ hσ₀) $$ Hetcd with #Hhist
+  imod (etcd_auth.akHist_alloc x0.2.ρ.rd.kv _ hσ₀
+    (etcd_auth.changesOnce_boot γk ps _ (srvBootLogOk_of_BootLog _ _ _ Hbf.boot) hlog)) $$ Hetcd with #Hhist
   ihave Hview := authHistView_member γ γk x0.2 hg0 _ $$ Hview
   have hc0₀ : x0.2.ρ.rd.kv.c0 = W64 0 := by
     obtain ⟨-, -, -, -, h, -⟩ := hg0; rw [h, hc0]

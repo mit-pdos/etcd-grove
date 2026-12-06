@@ -167,7 +167,6 @@ theorem snapRecv_imageR (γ : SrvRaft) (γr : ReadNames) (E : apply.AEnv GF) (i 
     rw [kvModel_offM _ A' Hpl]; exact (kvRaftOf_restorable _ _ _ A' Hpl hl0).1
   -- the compaction revision's permit
   imod crevOf_permit γr.raft γr.kv A' $$ HkI HrI HA' with Hp
-  imod crevOf_offM γr.raft γr.kv A' $$ HkI HrI HA' with %Hoff
   -- the cluster's in-memory members, from the rest resource (S2–S4 Probe: in either lease mode,
   -- `srvRest_open`; the records leave the members, `restLeasesWith_mem`)
   ihave ⟨%f, %Hf, Hrest, HL, HG, #HRq, HU⟩ := srvRestRp_open E γr A r0 $$ Hrest
@@ -249,8 +248,7 @@ theorem snapRecv_imageR (γ : SrvRaft) (γr : ReadNames) (E : apply.AEnv GF) (i 
   · ipureintro; exact hvotI
   rw [Hcm.2.2.2]
   iunfold kvCpOk
-  iframe Hp
-  ipureintro; exact Hoff
+  iexact Hp
 
 /-- **`snapRecv_imageOn` inside the window** (R2d'a task 4): at an image `r0` with the model's ids. -/
 theorem snapRecv_imageOnR (γ : SrvRaft) (γr : ReadNames) (E : apply.AEnv GF) (i ai : w64)
@@ -374,7 +372,8 @@ theorem snapRecv_imageOnR (γ : SrvRaft) (γr : ReadNames) (E : apply.AEnv GF) (
     rw [hT] at hf hb
     refine ⟨f, hf, fun n hn hna => ?_⟩
     rw [hb n hn hna, hpre0, hrr, hc0, h0', List.nil_append]
-  have hcrev : crevOf γr.kv A' = -1 := crevOf_plainOn γr.kv A' (Hrows1.1 ▸ Hpl)
+  -- (N3 3a-ii) the image's compaction revision the store's permit (`crevOf_cpOk_on`)
+  imod crevOf_cpOk_on γr.raft γr.kv A' $$ HkI HrI HA' with HCp
   -- (auth-lease S3a, Draft rev 5 §5) the image's leased keys' leases are live in the mode's table
   have hl0 : mvcc.LogNoLease ([[], []] : mvcc.Log) := by
     intro cs hcs c hc; simp only [List.mem_cons, List.not_mem_nil, _root_.or_false] at hcs
@@ -424,12 +423,9 @@ theorem snapRecv_imageOnR (γ : SrvRaft) (γr : ReadNames) (E : apply.AEnv GF) (
   · ipureintro; exact hvotI
   isplitr
   · rw [← hk, ← hcr]; iexact Him0
-  -- the compaction revision's permit: `-1`
-  rw [Hw.2, hcrev]
-  iunfold kvCpOk
-  isplitl
-  · ileft; ipureintro; rfl
-  ipureintro; intro _; rfl
+  -- the compaction revision's permit (`crevOf_cpOk_on`)
+  rw [Hw.2]
+  iexact HCp
 
 end recvR
 

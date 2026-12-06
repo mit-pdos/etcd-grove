@@ -105,7 +105,7 @@ def imageRestAtOn (γk : KVNames) (bootLog : List EntryM) (i : w64)
 
 /-- **`dbImage` in the mode `on`** (persistent): of a committed prefix `A` of the server's log
 ending at `i`, mvcc's `mvccImage` of the mode-on KV model's history (`kvModel`) at the log's
-compaction revision (`crevOf`; `-1`: an auth-on log compacts nothing, `crevOf_plainOn`), an
+compaction revision (`crevOf`, the apply thread's: `kvAppliedOn`, N3 m3a-ii; until then `-1`), an
 unfinished compaction recorded iff `u`, the state reachable and short (`imageStOk`), and the
 server's parts `imageRestAtOn`. (R4, 2026-11-07, as `dbImage`'s strict M1 restatement; until then
 `imageAtOn`, over mvcc's internal key image `keyImageM`, `IdxWf`, with the receipt beside it.) -/
