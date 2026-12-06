@@ -131,7 +131,6 @@ def kvR (G : InM → Prop) (sys : GSt → IProp GF) (Eop : CoPset) : RBase GF GS
   encUnk_len _ := errM_len
   reads_stay := kvB_reads_stay
   ansOk := kvAns
-  ansOk_read := kvAns_read
 
 instance kvR_timeless (G : InM → Prop) (sys : GSt → IProp GF) (Eop : CoPset)
     [h : ∀ st, Timeless (sys st)] (st : GSt) : Timeless ((kvR G sys Eop).sysState st) := by
@@ -235,7 +234,6 @@ def kvRG (G : InM → Prop) (sys : GSt → IProp GF) (Eop : CoPset) : RBase GF G
   encUnk_len _ := errM_len
   reads_stay := kvB_reads_stay
   ansOk := kvAns
-  ansOk_read := kvAns_read
 
 /-- `txnFam`'s model at the global ghost state (no values: `txnModelG`'s `rep` is `False`). -/
 def txnModelG : github_com.anishathalye.porcupine.ModelSpec GF (linkv.PSet GSt InM) where

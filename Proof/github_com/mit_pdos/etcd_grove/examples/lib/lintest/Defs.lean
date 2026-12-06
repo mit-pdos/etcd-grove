@@ -160,6 +160,17 @@ structure LinFam (GF : BundledGFunctors) (σ : Type) where
   tab : ∀ ds : List (OpV × D), ([∗list] e ∈ ds, dOk e.1.1 e.1.2 e.2) ⊢
     ∃ L : T, ⌜∀ e ∈ ds, ∀ s, (S L).M.step s e.1 = M.step s e.2⌝ ∗
       [∗list] e ∈ ds, (S L).ioOk e.1.1 e.1.2
+  /-- **The model's states, ordered** (`le s t`: every decoding `s` allows, `t` allows, to a larger
+  state; `mono`): a library commits a state `s'` before its answer exists (`decApplySpec`), and the
+  answer, once chosen, steps the model to a state at least `s'`. By default equality (a model whose
+  next state the operation's input fixes). A model of sets of configurations (txnwork's `tSeq`, whose
+  next state keeps the configurations the answer is valid at) orders them by inclusion. -/
+  le : σ → σ → Prop := Eq
+  le_refl : ∀ s, le s s := by intro s; rfl
+  le_trans : ∀ a b c, le a b → le b c → le a c := by
+    intro a b c h1 h2; exact h1.trans h2
+  mono : ∀ s t d u, le s t → M.step s d = some u → ∃ u', M.step t d = some u' ∧ le u u' := by
+    intro s t d u h hs; subst h; exact ⟨u, hs, rfl⟩
 
 instance LinFam.countable (F : LinFam GF σ) : Pos.Countable F.D := F.D_countable
 
@@ -180,20 +191,63 @@ def liftM {D : Type} (M : SeqModel σ D) : SeqModel σ (OpV × D) where
   step s x := M.step s x.2
 
 /-- A library operation, logically atomic against the family's model on decodings, lent the calling
-goroutine's thread token: at its linearization point it commits a decoding `d` the model steps,
-and it returns an output `o` with `F.dOk i o d`. (`applySpec S` gives it at `LinFam.const S`:
-`applySpec_const`.) -/
+goroutine's thread token: at its linearization point it takes the state from `s` to `s'`, before its
+answer exists; it returns an output `o` and a decoding `d` with `F.dOk i o d` that the model steps
+from `s` (the state it committed at) to a state at least `s'` (`F.le`: at the default, exactly `s'`).
+An answer chosen after the commit: a range's reply, whose order of a sort's ties etcd fixes after
+the read (`txn.srvRangeOk`), is valid at the committed state only. (Until 2026-12-06 it committed the
+decoding itself, `decApplySpecC`, which gives it: `decApplySpecC_A`.) -/
 def decApplySpec (F : LinFam GF σ) (inOk : GoInterface → IProp GF) (libState : σ → IProp GF)
+    (Eapp : CoPset) (f : GoFunc) : IProp GF :=
+  iprop(∀ i : GoInterface,
+    {{ inOk i ∗ threadTok }} <<{ ∀∀ s, libState s }>> (App (Val #f) (Val #i)) @@ Eapp
+    <<{ ∃∃ s', libState s' }>>
+    {{ (o : GoInterface) (d : F.D), RET #o;
+        F.dOk i o d ∗ ⌜∃ u, F.M.step s d = some u ∧ F.le s' u⌝ ∗ threadTok }})
+
+instance decApplySpec_persistent (F : LinFam GF σ) (inOk : GoInterface → IProp GF)
+    (libState : σ → IProp GF) (Eapp : CoPset) (f : GoFunc) :
+    Persistent (decApplySpec F inOk libState Eapp f) := by
+  unfold decApplySpec; infer_instance
+
+/-- **`decApplySpec`'s form committing the decoding** (its form until 2026-12-06): at its
+linearization point it commits a decoding `d` the model steps, and it returns an output `o` with
+`F.dOk i o d`. A library whose answer exists at its linearization point (remote's node 0, from `Do`'s
+prophecy of the reply's bytes) proves this one. -/
+def decApplySpecC (F : LinFam GF σ) (inOk : GoInterface → IProp GF) (libState : σ → IProp GF)
     (Eapp : CoPset) (f : GoFunc) : IProp GF :=
   iprop(∀ i : GoInterface,
     {{ inOk i ∗ threadTok }} <<{ ∀∀ s, libState s }>> (App (Val #f) (Val #i)) @@ Eapp
     <<{ ∃∃ s' d, libState s' ∗ ⌜F.M.step s d = some s'⌝ }>>
     {{ (o : GoInterface), RET #o; F.dOk i o d ∗ threadTok }})
 
-instance decApplySpec_persistent (F : LinFam GF σ) (inOk : GoInterface → IProp GF)
+instance decApplySpecC_persistent (F : LinFam GF σ) (inOk : GoInterface → IProp GF)
     (libState : σ → IProp GF) (Eapp : CoPset) (f : GoFunc) :
-    Persistent (decApplySpec F inOk libState Eapp f) := by
-  unfold decApplySpec; infer_instance
+    Persistent (decApplySpecC F inOk libState Eapp f) := by
+  unfold decApplySpecC; infer_instance
+
+/-- Committing the decoding gives `decApplySpec` (the answer, chosen at the commit, steps to `s'`). -/
+theorem decApplySpecC_A (F : LinFam GF σ) (inOk : GoInterface → IProp GF)
+    (libState : σ → IProp GF) (Eapp : CoPset) (f : GoFunc) :
+    decApplySpecC F inOk libState Eapp f ⊢ decApplySpec F inOk libState Eapp f := by
+  iintro #Ha
+  unfold decApplySpec
+  iintro %i !> %Φ Hpre HAU
+  iunfold decApplySpecC at Ha
+  iapply Ha $$ %i Hpre
+  inext
+  imod HAU with ⟨%s, Hlib, Hk⟩
+  imodintro
+  iexists s
+  iframe Hlib
+  iintro %s' %d ⟨Hlib, %Hstep⟩
+  imod Hk $$ %s' Hlib with Hk
+  imodintro
+  iintro %o ⟨Hd, Htt⟩
+  iapply Hk $$ %o %d
+  iframe Hd Htt
+  ipureintro
+  exact ⟨s', Hstep, F.le_refl s'⟩
 
 theorem const_tab (S : ModelSpec GF σ) : ∀ ds : List (OpV × OpV),
     ([∗list] e ∈ ds, iprop(⌜∀ s, S.M.step s (e.1.1, e.1.2) = S.M.step s e.2⌝ ∗
@@ -234,12 +288,12 @@ abbrev LinFam.const (S : ModelSpec GF σ) : LinFam GF σ where
     iapply const_tab S ds
     iexact H
 
-/-- `applySpec S` is `decApplySpec` at the constant family. -/
-theorem applySpec_const (S : ModelSpec GF σ) (inOk : GoInterface → IProp GF)
+/-- `applySpec S` is `decApplySpecC` at the constant family. -/
+theorem applySpec_constC (S : ModelSpec GF σ) (inOk : GoInterface → IProp GF)
     (libState : σ → IProp GF) (Eapp : CoPset) (f : GoFunc) :
-    applySpec S inOk libState Eapp f ⊢ decApplySpec (LinFam.const S) inOk libState Eapp f := by
+    applySpec S inOk libState Eapp f ⊢ decApplySpecC (LinFam.const S) inOk libState Eapp f := by
   iintro #Ha
-  unfold decApplySpec
+  unfold decApplySpecC
   iintro %i !> %Φ Hpre HAU
   iunfold applySpec at Ha
   iapply Ha $$ %i Hpre
@@ -259,6 +313,12 @@ theorem applySpec_const (S : ModelSpec GF σ) (inOk : GoInterface → IProp GF)
   iframe Hio
   ipureintro
   exact Heq
+
+/-- `applySpec S` is `decApplySpec` at the constant family (statement unchanged). -/
+theorem applySpec_const (S : ModelSpec GF σ) (inOk : GoInterface → IProp GF)
+    (libState : σ → IProp GF) (Eapp : CoPset) (f : GoFunc) :
+    applySpec S inOk libState Eapp f ⊢ decApplySpec (LinFam.const S) inOk libState Eapp f :=
+  (applySpec_constC S inOk libState Eapp f).trans (decApplySpecC_A _ _ _ _ _)
 
 end defs
 

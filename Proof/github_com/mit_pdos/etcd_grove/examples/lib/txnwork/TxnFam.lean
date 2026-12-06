@@ -359,8 +359,28 @@ theorem ioOk_all (L : List (OpV × (InM × OutM))) :
   imodintro
   iexact HL
 
+/-- `tpost` is monotone in the set it steps from. -/
+theorem tpost_mono {S T : linkv.PSet GSt InM} (h : ∀ c, S c → T c) (i : InM) (o : linkv.Ans OutM) :
+    ∀ c, tpost S i o c → tpost T i o c := by
+  rintro c ⟨c₀, c₁, c₂, h0, hr, hs, hr'⟩
+  exact ⟨c₀, c₁, c₂, h c₀ h0, hr, hs, hr'⟩
+
+/-- **`tSeq` is monotone** (sets of configurations ordered by inclusion): a larger set allows every
+operation a smaller one does, to a larger set. -/
+theorem tSeq_mono (S T : linkv.PSet GSt InM) (d : InM × linkv.Ans OutM) (u : linkv.PSet GSt InM)
+    (h : ∀ c, S c → T c) (hs : tSeq.step S d = some u) :
+    ∃ u', tSeq.step T d = some u' ∧ ∀ c, u c → u' c := by
+  simp only [tSeq] at hs ⊢
+  split at hs
+  · next hex =>
+    cases hs
+    obtain ⟨c, hc⟩ := hex
+    rw [ite_cond_eq_true _ _ (eq_true ⟨c, tpost_mono h _ _ c hc⟩)]
+    exact ⟨_, rfl, tpost_mono h _ _⟩
+  · cases hs
+
 /-- **The model family**: decodings stepped by `tSeq`, checked by `linkvtxnS L` (see the file
-header). -/
+header); its states ordered by inclusion (`tSeq_mono`). -/
 def txnFam : lintest.LinFam GF (linkv.PSet GSt InM) where
   D := InM × linkv.Ans OutM
   D_countable := inferInstance
@@ -370,6 +390,10 @@ def txnFam : lintest.LinFam GF (linkv.PSet GSt InM) where
   T := List (OpV × (InM × OutM))
   S := linkvtxnS
   init _ := rfl
+  le S T := ∀ c, S c → T c
+  le_refl _ _ h := h
+  le_trans _ _ _ h1 h2 c hc := h2 c (h1 c hc)
+  mono S T d u h hs := tSeq_mono S T d u h hs
   tab ds := by
     iintro H
     icases tab_lift ds $$ H with ⟨%L, %hL, #HL⟩

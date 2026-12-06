@@ -158,10 +158,6 @@ structure RBase (GF : BundledGFunctors) (St J I O : Type) extends RWire GF I O w
   state. A store whose answer is relational sets it (etcd's range sorted by a target other than the
   key, whose ties Go's `sort.Sort` orders in any way, `txn.srvRangeOk`). -/
   ansOk : J → St → O → Prop := fun j st o => o = (B.step j st).2
-  /-- A read has an answer at every state the far side may hold (a read's update is fired again on
-  an abort: `linF_read_lin`). -/
-  ansOk_read : ∀ j st, good st → B.isWrite j = false → ∃ o, ansOk j st o := by
-    intro _ _ _ _; exact ⟨_, rfl⟩
 
 /-- **A store whose inputs and outputs are fixed Go values** (the `⌜x = iv i⌝` instance of `RBase`,
 `RVals.toR`): an input `i` is the Go value `iv i`, an output `o` the value `ov o`, an input's unknown
@@ -290,25 +286,42 @@ variable [π : NetProtoGS] [ρ : RemoteGS]
 variable {St J I O : Type} [Pos.Countable I] [Pos.Countable O] (R : RBase GF St J I O)
   (S : RSvc GF I O)
 
+/-- **What `lin`'s commit at `st` gives the far side**: once it has its answer `o`, valid at `st`
+(`R.ansOk`), `Φ o`. Persistent: a read's update may be fired several times, each firing kept by a
+persistent update of the far side's client (etcd's `kv.Get`, `COMM □ Q σ`), and the answer is chosen
+after the firing (etcd sorts a range after reading it: `txn.srvRangeOk`). -/
+def ansFor (i : I) (st : St) (Φ : O → IProp GF) : IProp GF :=
+  iprop(□ ∀ o, ⌜R.ansOk (R.mi i) st o⌝ ={⊤ \ R.Eop}=∗ Φ o)
+
+instance ansFor_persistent (i : I) (st : St) (Φ : O → IProp GF) :
+    Persistent (ansFor R i st Φ) := by
+  unfold ansFor; infer_instance
+
 /-- **`lin`'s one-shot form**: it commits and cannot abort (see the file header). -/
 def linF (i : I) (Φ : O → IProp GF) : IProp GF :=
   iprop(|={⊤ \ R.Eop, ∅}=> ∃ st, R.sysState st ∗
-    (∀ o, ⌜R.ansOk (R.mi i) st o⌝ -∗
-      R.sysState (R.B.step (R.mi i) st).1 ={∅, ⊤ \ R.Eop}=∗ Φ o))
+    (R.sysState (R.B.step (R.mi i) st).1 ={∅, ⊤ \ R.Eop}=∗ ansFor R i st Φ))
 
-/-- **The linearization point of the base operation `i`** (see the file header): an atomic update. -/
+/-- **The linearization point of the base operation `i`** (see the file header): an atomic update
+that steps the state, its answer chosen after the commit (`ansFor`). (Until 2026-12-06 the commit
+took the answer, `linA`, which it gives: `lin_linA`.) -/
 def lin (i : I) (Φ : O → IProp GF) : IProp GF :=
+  iprop(AU <{ ∃∃ (st : St), R.sysState st }> @ ⊤ \ R.Eop, ∅
+    <{ R.sysState (R.B.step (R.mi i) st).1, COMM ansFor R i st Φ }>)
+
+/-- **`lin` committed with its answer** (`lin`'s form until 2026-12-06): for a far side whose answer
+exists at its linearization point (`lin_linA`). -/
+def linA (i : I) (Φ : O → IProp GF) : IProp GF :=
   iprop(AU <{ ∃∃ (st : St), R.sysState st }> @ ⊤ \ R.Eop, ∅
     <{ ∀∀ (o : O), ⌜R.ansOk (R.mi i) st o⌝ ∗ R.sysState (R.B.step (R.mi i) st).1, COMM Φ o }>)
 
 omit π ρ [Pos.Countable I] [Pos.Countable O] in
 /-- **Opening `lin`**: the far side gets the state `st` and either closes it unchanged, getting `lin`
-back (the abort), or steps it, getting `Φ` of the output (the commit). -/
+back (the abort), or steps it, getting `ansFor` (the commit). -/
 theorem lin_acc (i : I) (Φ : O → IProp GF) :
     lin R i Φ ⊢ |={⊤ \ R.Eop, ∅}=> ∃ st, R.sysState st ∗
       ((R.sysState st ={∅, ⊤ \ R.Eop}=∗ lin R i Φ) ∧
-        (∀ o, ⌜R.ansOk (R.mi i) st o⌝ ∗ R.sysState (R.B.step (R.mi i) st).1 ={∅, ⊤ \ R.Eop}=∗
-          Φ o)) := by
+        (R.sysState (R.B.step (R.mi i) st).1 ={∅, ⊤ \ R.Eop}=∗ ansFor R i st Φ)) := by
   unfold lin
   iintro H
   ihave H := aupd_aacc $$ H
@@ -332,10 +345,29 @@ theorem lin_linF (i : I) (Φ : O → IProp GF) : lin R i Φ ⊢ linF R i Φ := b
   iexists st
   iframe Hs
   icases H with ⟨-, H⟩
-  iintro %o %ho Hs
-  iapply H
+  iexact H
+
+omit π ρ [Pos.Countable I] [Pos.Countable O] in
+/-- **`lin` gives `linA`**: commit, then answer at once. -/
+theorem lin_linA (i : I) (Φ : O → IProp GF) : lin R i Φ ⊢ linA R i Φ := by
+  iintro H
+  unfold linA
+  iauintro
+  unfold atomic_acc
+  ihave H := lin_acc R i Φ $$ H
+  imod H with ⟨%st, Hs, H⟩
+  imodintro
+  isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
+  iexists st
   iframe Hs
-  ipureintro; exact ho
+  isplit
+  · icases H with ⟨H, -⟩
+    iexact H
+  · icases H with ⟨-, H⟩
+    iintro %o ⟨%ho, Hs⟩
+    imod H $$ Hs with #Ha
+    iunfold ansFor at Ha
+    iapply Ha $$ %o %ho
 
 /-- **`linF` at a store answering its step's output** (the default `ansOk`): the commit at
 `(R.B.step j st).2`, `linF`'s form before relational answers. **A twin**, kept for the far sides'
@@ -360,11 +392,13 @@ theorem lin_linFD (i : I) (Φ : O → IProp GF)
   iexists st
   iframe Hs
   iintro Hs
-  iapply H $$ %_ %(hdet (R.mi i) st) Hs
+  imod H $$ Hs with #Ha
+  iunfold ansFor at Ha
+  iapply Ha $$ %_ %(hdet (R.mi i) st)
 
 omit π ρ [Pos.Countable I] [Pos.Countable O] in
 /-- **A read's update, persistently, is an atomic update**: aborting it fires it at the same state
-(`reads_stay`). -/
+(`reads_stay`), and drops what the firing gave. -/
 theorem linF_read_lin {i : I} {Φ : O → IProp GF} (hw : R.B.isWrite (R.mi i) = false) :
     □ linF R i Φ ⊢ lin R i Φ := by
   unfold lin
@@ -373,23 +407,19 @@ theorem linF_read_lin {i : I} {Φ : O → IProp GF} (hw : R.B.isWrite (R.mi i) =
   unfold atomic_acc
   unfold linF
   imod H with ⟨%st, Hs, Hc⟩
-  have hk : R.sysState st ⊢ iprop(R.sysState st ∗ ⌜R.good st⌝) :=
-    (BI.and_intro .rfl (R.sysState_good st)).trans BI.persistent_and_sep_mp
-  icases hk $$ Hs with ⟨Hs, %hg⟩
-  obtain ⟨o0, ho0⟩ := R.ansOk_read (R.mi i) st hg hw
   imodintro
   isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
   iexists st
   iframe Hs
   isplit
   · iintro Hs
-    imod Hc $$ %o0 %ho0 [Hs] with -
+    imod Hc $$ [Hs] with -
     · rw [R.reads_stay (R.mi i) st hw]
       iexact Hs
     imodintro
     itrivial
-  · iintro %o ⟨%ho, Hs⟩
-    iapply Hc $$ %o %ho Hs
+  · iintro Hs
+    iapply Hc $$ Hs
 
 /-- **The update a slot hands to the far side**: a write's `lin` (committed at most once); a read's `lin`
 persistently, which the far side may fire zero or more times (a read leaves the state unchanged,
