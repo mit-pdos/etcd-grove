@@ -74,7 +74,7 @@ not `reqCtxBg`: the transport's `WithCancelCause(req.Context())` and its reads o
 `nettrace`'s keys are safe on it (`RenewHTTP.spec`'s docstring), a call cancelled or expired returns a
 `*url.Error` of the context's cause (`ctxCauseOk`: a context error or etcd's no-leader error), and every
 error, `Do`'s or a body `Read`'s, is net/http's for that context (`transportErr ctx`). -/
-def leasehttp.ClientDo.spec : Prop :=
+abbrev leasehttp.ClientDo.spec : Prop :=
   ∀ (H : http.HttpNet GF) (c : Loc) (rt : GoInterface) (ti : GoInterfaceOk) (cr : GoFunc)
       (r : Loc) (R : http.HReq) (γk : GName) (bs : List w8) (ctx : GoInterfaceOk)
       (cd : context.ContextDesc (IProp GF)),

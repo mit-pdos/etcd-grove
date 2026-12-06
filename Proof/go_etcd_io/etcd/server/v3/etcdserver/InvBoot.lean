@@ -320,8 +320,8 @@ def bootOk (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft) 
     -- `*http.Transport` (`bootstrap`'s `prt`, from `rafthttp.NewRoundTripper`, `bootstrap.go:72`:
     -- `transport.NewTimeoutTransport`'s), which `NewServer` stores in `peerRt` and `LeaseRenew`
     -- forwards a follower's renewal through (`srvPeerRt`)
-    "%Hprt" ∷ ⌜∃ t : Loc, bs.prt' =
-      GoInterface.ok ⟨go.GoType.PointerType _root_.Perennial.net.http.Transport.ty, #t⟩⌝ ∗
+    -- (T5(b) (i), 2026-12-05) and a round tripper of every network (`transport.peerRtOk`)
+    "#Hprt" ∷ transport.peerRtOk bs.prt' ∗
     -- (2026-10-31, `notes/axiom-review/savesnap.md`) the WAL, which `NewStorage`'s contract takes
     -- (2026-11-03, the WAL's API, approved change 2; its slot, the slot convention) the new WAL
     -- opened in the configuration's WAL directory, and the purge's right (`wal.bootOk`)

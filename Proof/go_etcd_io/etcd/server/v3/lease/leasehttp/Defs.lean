@@ -192,6 +192,18 @@ theorem raftProto_leaseProtoOk (Rh : RaftHttp GF) : leaseProtoOk (raftProto Rh) 
       (fun h => absurd (h.2.1.symm.trans hp) (by unfold leaseInternalPath; decide))
   · exact hgen γk _ w (by decide) (by decide) (fun _ => hw)
 
+/-- **A `200` of `P` to `POST /leases/internal` is an answer `TimeToLiveHTTP` can decode** (pure; T5(b),
+2026-12-05, ledger): its body is `leaseTTLBodyOk` (the encoding of a `LeaseInternalResponse` with its
+time-to-live response and header set, unknown fields valid), what `TimeToLiveHTTP.spec` takes of its host's
+protocol beside `leaseProtoOk`. -/
+def ttlProtoOk (P : http.Proto GF) : Prop :=
+  ∀ (R : http.HReq) (γk : GName) (w : List w8), R.meth = go!"POST" → R.path = leaseInternalPath →
+    P.resp R γk (W64 200) w ⊢ ⌜leaseTTLBodyOk w⌝
+
+/-- **Raft's peer protocol answers `/leases/internal` decodably** (`raftProto_resp_leaseInternal`). -/
+theorem raftProto_ttlProtoOk (Rh : RaftHttp GF) : ttlProtoOk (raftProto Rh) :=
+  fun R γk w hm hp => raftProto_resp_leaseInternal Rh R γk w hm hp
+
 end defs
 
 end leasehttp
