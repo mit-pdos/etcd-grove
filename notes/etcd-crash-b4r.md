@@ -17,6 +17,38 @@ and t7's `etcd-crash-t7.md` (T7-S1, T7-M6, CS-26, GC-1).
 - **`walCrashWal`** gains a last conjunct, `walCrashCl`. A file that unfolds it gets one more slot.
 - **Before/after:** `notes/etcd-restart-axioms-packet.md` §3; the ledger, 2026-12-05.
 
+## START HERE (agent B4R-W8, rows from the image, 2026-12-06; B4R-W7's below)
+
+- **RED, stopped at budget (03's order: no fix, no rebuild).** WIP `c66b686d4d`, fk-lean2 pin e52e, targets
+  `crash.{SrvRowsFromImage, MemberSlotAlloc, MemberBoot, CrashImageKRFHolds, MemberBootHolds}`. **First error:**
+  `BackendKeep.lean:227:25`: `hc` is `c ≤ uint.nat i + 1 ∧ c ≤ uint.nat i + 1` there; write `exact hc.1`. Everything
+  importing BackendKeep is unchecked (the new module, BackendImage's producers downstream, MemberBoot, KRFHolds,
+  MemberSlotAlloc). No axiom, `sorry`, opaque, premise or statement added; tier-check not run on the red tree.
+- **New:** `crash/SrvRowsFromImage.lean` (defs), `srvRowsInit_ofImage`: `£ 2 ∗ srvCrashImageAtK … ⊢ |==> ∃ B γd,
+  ⌜B.ρo = ρ ∧ B.Dn = D ∧ B.σ = σ ∧ B.a.dir = … ∧ snapLoc = γd ∧ ρ's raft/c0⌝ ∗ (∀ E, ⌜osShN ⊆ E⌝ -∗ onFs (nameDirF
+  (backendPathOf dd) B.J db) ={E}=∗ srvRowsT … RowPh.init ∗ □ srvRowsP … RowPh.init ∗ onFs (nameAtFQJ … B.i0 B.J)) ∗
+  walFilesH B.a ∗ (∃ qp, walAreaHeld B.a qp) ∗` the rest (vacancy, raftState, `□ bkImg`, `□` CIPair row, crashImageR,
+  registry, dangling, `∃ c, snapRowB2`, snapDirKeep, snapDirPre at `B.γm`). Plus instance `onFs_osSharedInv_persistent`.
+  Unbuilt.
+- **Gaps:**
+  - `bkTermRow A D`: (3), added to `srvCrashImageAtK`'s pure facts (`bkTermRow` moved, same name, from
+    `SrvKeepPayload` to `InvCrashImage`); producers: `crashImage_ofR` (`hi4`), `imageRowsK` (now concludes it) for
+    `srvKeepRF_crash_law_holds`.
+  - `c ≤ metaIdxOf D + 1`: (3), `⌜snapLoc = γd ∧ c ≤ i + 1⌝` in the image's snapshot group (with `metaIdxOf_encMeta`);
+    `memberImageRowsR` carries `⌜c ≤ i + 1⌝` (producer `memberBackend_phase2`, BackendKeep: the red line);
+    KRFHolds gives `hc.1`. `srvCrashImage_splitK` adjusted.
+  - fresh `token γt`, `srvLive γr/γr1`, `srvSnapPending γs`, `γf` at 0: allocated in the lemma (`γt1 := γt`, arbitrary).
+    Note: `srvKeepRest`'s `walSnapDur (srvSnapSd γd' B.γf) σ` at a fresh `γf` holds only via `snapSaved`; check
+    when forming `srvKeepRest`.
+  - `nameDirF (backendPathOf dd) J db`: **not settled**; the lemma takes it under the wand. Not in the image: the
+    snapshot directory's path and call shares (`treeSplitKW`'s `q'`, `qc'`) go whole into `snapDirOwnRaw`, sealed in
+    `snapDirInvK`. Proposed (3): at both producers (`MemberBoot` before `Hown`, `CrashImageKRFHolds:552`) halve
+    `Hp'` (`osPathS_dfracHalf`/`osPathS_frac`) and `Hcs'` (`osCallPerm_halve`), add `onFs (nameDirF (backendPathOf dd)
+    J db)` to the image's files group (path facts: `bootSnap.backendPathOf_child`, `pathFits_backendPathOf_of_snapDB`
+    from `hfit`/`hsd`), thread it through `crashImage_ofR`; then drop the wand.
+- **Left:** the one-line fix above and a build; then nameDirF as proposed; `srvKeepRest`; MemberCrashBoot's restart
+  branch (after 94365971's contract).
+
 ## START HERE (agent B4R-W7, restart slot wiring, 2026-12-06; B4R-W6's below)
 
 - **RED, stopped at budget (03's order: no fix, no rebuild).** WIP `13bcdf828a`, fk-lean2 pin e52e: SrvKeep, SrvFilesLent,
