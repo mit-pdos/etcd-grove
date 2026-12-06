@@ -141,6 +141,8 @@ theorem srvKVCoreM_st (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (σ : KV
     iunfold srvKVInvs at Hinvs
     icases Hinvs with ⟨#HkI, -⟩
     iunfold kvInv at HkI
+    icases HkI with ⟨#HkI, #HkISh⟩
+    have HkvM := kvMainN_sub
     iinv HkI with >Hi Hclose
     icases Hi with ⟨%Lf, HLf, Hσ', %Hok', #Hw, HG⟩
     iunfold etcdKV at Hc
@@ -192,10 +194,14 @@ theorem srvKVCoreM_nx_st (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (L1 L
     icases H1 with ⟨%A1, #HA1, %hA1⟩
     icases H2 with ⟨%A2, #HA2, %hA2⟩
     iunfold kvInv at HkI
+    icases HkI with ⟨#HkI, #HkISh⟩
+    have HkvM := kvMainN_sub
     iinv HkI with >Hi Hclose
     icases Hi with ⟨%Lf, HLf, Hσ', %Hok', #Hw, HG⟩
-    imod srvRLog_lb γr.raft (Em \ ↑kvN) hr Lf A1 $$ HrI HLf HA1 with ⟨HLf, %Hp1⟩
-    imod srvRLog_lb γr.raft (Em \ ↑kvN) hr Lf A2 $$ HrI HLf HA2 with ⟨HLf, %Hp2⟩
+    imod srvRLog_lb γr.raft (Em \ ↑kvMainN) (fun p hp => kvN_diff_main Em p (hr p hp)) Lf A1 $$ HrI HLf HA1
+      with ⟨HLf, %Hp1⟩
+    imod srvRLog_lb γr.raft (Em \ ↑kvMainN) (fun p hp => kvN_diff_main Em p (hr p hp)) Lf A2 $$ HrI HLf HA2
+      with ⟨HLf, %Hp2⟩
     ihave %HAi1 := srvRLogLb_idx γr.raft A1 $$ HA1
     ihave %HAi2 := srvRLogLb_idx γr.raft A2 $$ HA2
     have hpre : ∀ (A : List EntryModel) (L : mvcc.Log), kvModel γr.kv A = L → srvIdxOkW γr.raft.ai0 A →
