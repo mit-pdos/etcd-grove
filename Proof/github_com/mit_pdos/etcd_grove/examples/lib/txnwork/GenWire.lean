@@ -122,6 +122,260 @@ theorem genIn_del (m : InM) (h : GenIn m) (hk : m.kind = W64 2) :
     · simp [h1, h2, opDeleteModel, opFold, OpFull.deleteInit, withRangeM, OpFull.newOp, OpModel.zero]
       omega
 
+/-! ## The transaction's operations -/
+
+theorem mem_wOpsL (x : InM) (hok : ∀ op ∈ allOpsL x, opOkG op) (fr : Int) :
+    ∀ ops : List TOp, (∀ o ∈ ops, o ∈ allOpsL x) → ∀ w ∈ wOpsL x fr ops, ∃ op ∈ ops, w = wOne x fr op
+  | [], _, w, hw => by rw [wOpsL_nil] at hw; cases hw
+  | op :: ops, hops, w, hw => by
+    rw [wOpsL_cons x hok fr op ops hops] at hw
+    rcases List.mem_cons.1 hw with rfl | hw
+    · exact ⟨op, List.mem_cons_self, rfl⟩
+    · obtain ⟨o, ho, he⟩ := mem_wOpsL x hok fr ops (fun o h => hops o (List.mem_cons_of_mem _ h)) w hw
+      exact ⟨o, List.mem_cons_of_mem _ ho, he⟩
+
+/-- **A property of every wire operation of a generated input, at every depth**: of its leaves, and of
+a nested transaction whose comparisons are the input's and whose operations have it. -/
+theorem wOpsL_all (x : InM) (hx : ChkOk x) (Q : TxnOp → Prop)
+    (hleaf : ∀ fr op, op ∈ allOpsL x → op.Kind' ≠ W64 3 → Q (wOne x fr op))
+    (hnode : ∀ (cs : List Cmp) (ts es : List TxnOp), (∀ c ∈ cs, c ∈ allCmpsL x) →
+      (∀ o ∈ ts, Q o) → (∀ o ∈ es, Q o) → Q (.txn (cs.map cmpM) ts es)) :
+    ∀ (n : Nat) (fr : Int), msr x fr true = n → ∀ ops : List TOp, (∀ o ∈ ops, o ∈ allOpsL x) →
+      ∀ w ∈ wOpsL x fr ops, Q w := by
+  intro n
+  induction n using Nat.strongRecOn with
+  | _ n IH =>
+  intro fr hn ops hops w hw
+  obtain ⟨op, hop, rfl⟩ := mem_wOpsL x hx.ops fr ops hops w hw
+  by_cases k3 : op.Kind' = W64 3
+  · rw [wOne_txnW x fr op k3]
+    obtain ⟨t, ht⟩ : ∃ t, t = nodeTxL x fr (sint.Z op.Sub') := ⟨_, rfl⟩
+    rw [← ht]
+    have hsub := nodeTx_ops_sub x fr (sint.Z op.Sub')
+    have hcs := nodeTx_cmps_sub x fr (sint.Z op.Sub')
+    rw [← ht] at hsub hcs
+    have hbr : ∀ l : List TOp, (l = t.thn ∨ l = t.els) → ∀ o ∈ wOpsL x t.idx l, Q o := by
+      intro l hl
+      by_cases he : t.thn = [] ∧ t.els = []
+      · rcases hl with rfl | rfl
+        · rw [he.1, wOpsL_nil]; intro o ho; cases ho
+        · rw [he.2, wOpsL_nil]; intro o ho; cases ho
+      have hlt : msr x t.idx true < n := by
+        rw [← hn, ht]
+        apply msr_nodeTx
+        intro _
+        rw [← ht]
+        by_cases h1 : t.thn = []
+        · right; intro h2; exact he ⟨h1, h2⟩
+        · left; exact h1
+      apply IH _ hlt t.idx rfl l
+      intro o ho
+      apply hsub
+      rcases hl with rfl | rfl
+      · exact List.mem_append_left _ ho
+      · exact List.mem_append_right _ ho
+    exact hnode _ _ _ hcs (hbr t.thn (Or.inl rfl)) (hbr t.els (Or.inr rfl))
+  · exact hleaf fr op (hops op hop) k3
+
+/-- The top transaction's operations are the input's. -/
+theorem top_ops_sub (x : InM) : ∀ o ∈ x.thn ++ x.els, o ∈ allOpsL x := by
+  intro o ho; unfold allOpsL; exact List.mem_append_left _ ho
+
+/-- Every wire operation of a generated input's transaction, at every depth. -/
+theorem wTop_all (x : InM) (hx : ChkOk x) (Q : TxnOp → Prop)
+    (hleaf : ∀ fr op, op ∈ allOpsL x → op.Kind' ≠ W64 3 → Q (wOne x fr op))
+    (hnode : ∀ (cs : List Cmp) (ts es : List TxnOp), (∀ c ∈ cs, c ∈ allCmpsL x) →
+      (∀ o ∈ ts, Q o) → (∀ o ∈ es, Q o) → Q (.txn (cs.map cmpM) ts es)) :
+    (∀ w ∈ wOpsL x (-1) x.thn, Q w) ∧ (∀ w ∈ wOpsL x (-1) x.els, Q w) :=
+  ⟨wOpsL_all x hx Q hleaf hnode _ _ rfl _ (fun o h => top_ops_sub x o (List.mem_append_left _ h)),
+   wOpsL_all x hx Q hleaf hnode _ _ rfl _ (fun o h => top_ops_sub x o (List.mem_append_right _ h))⟩
+
+/-- A leaf's wire operation: a put's, a delete's, or a range's get. -/
+theorem wOne_leaf (x : InM) (fr : Int) (op : TOp) (hg : opOkG op) (k3 : op.Kind' ≠ W64 3) :
+    (op.Kind' = W64 1 ∧ wOne x fr op = txn.putTxnOp (putWireOf (opPutModel op.Key' op.Val' (putOptsM op.Ign')))) ∨
+    (op.Kind' = W64 2 ∧ wOne x fr op = .delete (delW op.Key' op.End')) ∨
+    (op.Kind' = W64 0 ∧ wOne x fr op = .get (rangeW op.Key' op.End' op.Opt')) := by
+  unfold wOne
+  by_cases k1 : op.Kind' = W64 1
+  · left; exact ⟨k1, by rw [if_pos k1]⟩
+  rw [if_neg k1]
+  by_cases k2 : op.Kind' = W64 2
+  · right; left; exact ⟨k2, by rw [if_pos k2]⟩
+  rw [if_neg k2]
+  by_cases k0 : op.Kind' = W64 0
+  · right; right; exact ⟨k0, by rw [if_pos k0]⟩
+  exfalso
+  obtain ⟨h0, h4, -⟩ := hg
+  rcases (show sint.Z op.Kind' = 0 ∨ sint.Z op.Kind' = 1 ∨ sint.Z op.Kind' = 2 ∨ sint.Z op.Kind' = 3 by omega)
+    with h | h | h | h
+  · exact k0 (by word)
+  · exact k1 (by word)
+  · exact k2 (by word)
+  · exact k3 (by word)
+
+theorem putTxnOp_not_get (o : OpFull) : ∀ g, txn.putTxnOp o ≠ .get g := by
+  intro g
+  unfold txn.putTxnOp
+  split
+  · simp
+  · split <;> simp
+
+/-! ## A get's request -/
+
+theorem noCut_calc (key e : GoString) (T O L : w64) (K : Bool) (hT0 : 0 ≤ sint.Z T) (hT1 : sint.Z T < 5)
+    (hO0 : 0 ≤ sint.Z O) (hO1 : sint.Z O < 3) (hL1 : sint.Z L ≤ 1024)
+    (hsn : sortNoneLimitL { Target' := T, Order' := O, Limit' := L, KeysOnly' := K } = false) :
+    ¬ txn.cutEarly (txn.rangeOpOf key e (W64 0) L
+      (W32 (sint.Z (sortOrdM { Target' := T, Order' := O, Limit' := L, KeysOnly' := K })))
+      (W32 (sint.Z T)) false K false (W64 0) (W64 0) (W64 0) (W64 0)) := by
+  by_cases h0 : 0 < sint.Z L
+  · have h1 : sint.Z L < 9223372036854775807 := by omega
+    rcases small5 T hT0 hT1 with rfl | rfl | rfl | rfl | rfl <;>
+      rcases small3 O hO0 hO1 with rfl | rfl | rfl <;>
+      simp only [txn.cutEarly, OpFull.effSortOrder, txn.rangeLimitOfOld, txn.isDefaultOrd,
+        txn.hasRevFilters, txn.rangeOpOf, sortOrdM, zs0, zs1, zs2, zs3, zs4, zt0, zt1, zt2, zt3, zt4] at hsn ⊢ <;>
+      simp [h0, h1, zn0, zn1, zn2, zn3, zn4, zm0, zm1, zm2, zm3, zm4, sortNoneLimitL] at hsn ⊢
+  · rcases small5 T hT0 hT1 with rfl | rfl | rfl | rfl | rfl <;>
+      rcases small3 O hO0 hO1 with rfl | rfl | rfl <;>
+      simp only [txn.cutEarly, OpFull.effSortOrder, txn.rangeLimitOfOld, txn.isDefaultOrd,
+        txn.hasRevFilters, txn.rangeOpOf, sortOrdM, zs0, zs1, zs2, zs3, zs4, zt0, zt1, zt2, zt3, zt4] <;>
+      simp [h0, zn0, zn1, zn2, zn3, zn4, zm0, zm1, zm2, zm3, zm4]
+
+/-- **A range `Gen` draws is not a sort cut early** (`txn.cutEarly` is the excluded `sortNoneLimit`). -/
+theorem rangeW_noCut (key e : GoString) (o : ROpt) (hk : key ≠ []) (ho : optOkG o) :
+    ¬ txn.cutEarly (rangeW key e o) := by
+  obtain ⟨hT0, hT1, hO0, hO1, hL0, hL1, hsn⟩ := ho
+  have hlim : (if 0 < sint.Z o.Limit' then o.Limit' else W64 0) = o.Limit' := by
+    split
+    · rfl
+    · word
+  rw [rangeW_eq key e o hk, hlim]
+  obtain ⟨T, O, L, K⟩ := o
+  exact noCut_calc key e T O L K hT0 hT1 hO0 hO1 hL1 hsn
+
+/-! ## The transaction's flags -/
+
+theorem genIn_chk (m : InM) (h : GenIn m) (hk : m.kind = W64 3) :
+    ChkOk m ∧ tooManyOpsL m (topTxL m) (W64 128) = false := by
+  refine ⟨chkOk_of_gen m h.1 hk, ?_⟩
+  obtain ⟨⟨-, -, -, -, -, -, h3⟩, -⟩ := h
+  exact (h3 hk).2.2.2.2.2.2.2
+
+/-- A top-level operation of a generated transaction that is a get is a range's. -/
+theorem wTop_get (m : InM) (hx : ChkOk m) (o : OpFull)
+    (ho : TxnOp.get o ∈ (txW m).thenOps ++ (txW m).elseOps) :
+    ∃ op ∈ m.thn ++ m.els, op.Kind' = W64 0 ∧ o = rangeW op.Key' op.End' op.Opt' := by
+  rw [show txW m = _ from txnWireOf_txnOfIn m] at ho
+  simp only at ho
+  have hw : ∃ op ∈ m.thn ++ m.els, TxnOp.get o = wOne m (-1) op := by
+    rcases List.mem_append.1 ho with ho | ho
+    · obtain ⟨op, hop, he⟩ := mem_wOpsL m hx.ops (-1) m.thn
+        (fun o h => top_ops_sub m o (List.mem_append_left _ h)) _ ho
+      exact ⟨op, List.mem_append_left _ hop, he⟩
+    · obtain ⟨op, hop, he⟩ := mem_wOpsL m hx.ops (-1) m.els
+        (fun o h => top_ops_sub m o (List.mem_append_right _ h)) _ ho
+      exact ⟨op, List.mem_append_right _ hop, he⟩
+  obtain ⟨op, hop, he⟩ := hw
+  refine ⟨op, hop, ?_⟩
+  by_cases k3 : op.Kind' = W64 3
+  · rw [wOne_txnW m _ op k3] at he; cases he
+  rcases wOne_leaf m (-1) op (hx.ops op (top_ops_sub m op hop)) k3 with ⟨-, h⟩ | ⟨-, h⟩ | ⟨k0, h⟩
+  · rw [h] at he; exact absurd he.symm (putTxnOp_not_get _ _)
+  · rw [h] at he; cases he
+  · rw [h] at he; cases he; exact ⟨k0, rfl⟩
+
+/-- A top-level get of a generated transaction reads at revision `0` and is not cut early. -/
+theorem genIn_modelIn (m : InM) (hx : ChkOk m) : txnModelIn (txW m) := by
+  intro o ho
+  obtain ⟨op, hop, k0, rfl⟩ := wTop_get m hx o ho
+  have hg := hx.ops op (top_ops_sub m op hop)
+  obtain ⟨hkey, -, hopt⟩ := hg.2.2.1 k0
+  have hne := wks_ne _ hkey
+  exact ⟨(rangeW_ok _ _ _ hne hopt).rev, rangeW_noCut _ _ _ hne hopt⟩
+
+/-- A wire operation of a generated transaction's top level is not a serializable get. -/
+theorem genIn_serializable (m : InM) (hx : ChkOk m) (hne : m.thn ++ m.els ≠ []) :
+    txn.txnSerializable (txW m) = false := by
+  unfold txn.txnSerializable
+  rw [Bool.eq_false_iff]
+  intro hall
+  rw [List.all_eq_true] at hall
+  have hnot : ∀ w ∈ (txW m).thenOps ++ (txW m).elseOps, txn.opIsSerGet w = false := by
+    intro w hw
+    cases w with
+    | get o =>
+      obtain ⟨op, hop, k0, rfl⟩ := wTop_get m hx o hw
+      obtain ⟨hkey, -, hopt⟩ := (hx.ops op (top_ops_sub m op hop)).2.2.1 k0
+      simp only [txn.opIsSerGet]
+      exact (rangeW_ok _ _ _ (wks_ne _ hkey) hopt).serializable
+    | _ => rfl
+  have hlen : ((txW m).thenOps ++ (txW m).elseOps).length = (m.thn ++ m.els).length := by
+    rw [show txW m = _ from txnWireOf_txnOfIn m]
+    simp only [List.length_append]
+    rw [wOpsL_length m hx.ops _ _ (fun o h => top_ops_sub m o (List.mem_append_left _ h)),
+      wOpsL_length m hx.ops _ _ (fun o h => top_ops_sub m o (List.mem_append_right _ h))]
+  obtain ⟨w, hw⟩ : ∃ w, w ∈ (txW m).thenOps ++ (txW m).elseOps := by
+    cases hl : (txW m).thenOps ++ (txW m).elseOps with
+    | nil => rw [hl] at hlen; exact absurd (List.length_eq_zero_iff.1 hlen.symm) hne
+    | cons w _ => exact ⟨w, List.mem_cons_self⟩
+  have h1 := hall w hw
+  rw [hnot w hw] at h1
+  cases h1
+
+theorem wOne_mem_wOpsL (x : InM) (hok : ∀ op ∈ allOpsL x, opOkG op) (fr : Int) :
+    ∀ ops : List TOp, (∀ o ∈ ops, o ∈ allOpsL x) → ∀ op ∈ ops, wOne x fr op ∈ wOpsL x fr ops
+  | [], _, _, h => by cases h
+  | o :: ops, hops, op, hop => by
+    rw [wOpsL_cons x hok fr o ops hops]
+    rcases List.mem_cons.1 hop with rfl | hop
+    · exact List.mem_cons_self
+    · exact List.mem_cons_of_mem _
+        (wOne_mem_wOpsL x hok fr ops (fun o h => hops o (List.mem_cons_of_mem _ h)) op hop)
+
+/-- **A read-only generated transaction does not write** (its top-level operations are ranges). The
+converse fails: a nested transaction of ranges only is not a get (`txn.txnReadonly` is false) and does
+not write (`isWriteL` is false). -/
+theorem genIn_readonly_imp (m : InM) (hx : ChkOk m) (hk : m.kind = W64 3)
+    (hro : txn.txnReadonly (txW m) = true) : isWriteL m = false := by
+  unfold txn.txnReadonly at hro
+  rw [List.all_eq_true] at hro
+  have hall : ∀ op ∈ m.thn ++ m.els, op.Kind' = W64 0 := by
+    intro op hop
+    have hmem : wOne m (-1) op ∈ (txW m).thenOps ++ (txW m).elseOps := by
+      rw [show txW m = _ from txnWireOf_txnOfIn m]
+      rcases List.mem_append.1 hop with h | h
+      · exact List.mem_append_left _ (wOne_mem_wOpsL m hx.ops _ _
+          (fun o h => top_ops_sub m o (List.mem_append_left _ h)) op h)
+      · exact List.mem_append_right _ (wOne_mem_wOpsL m hx.ops _ _
+          (fun o h => top_ops_sub m o (List.mem_append_right _ h)) op h)
+    have hg := hro _ hmem
+    by_cases k3 : op.Kind' = W64 3
+    · rw [wOne_txnW m _ op k3] at hg; cases hg
+    rcases wOne_leaf m (-1) op (hx.ops op (top_ops_sub m op hop)) k3 with ⟨-, h⟩ | ⟨-, h⟩ | ⟨k0, -⟩
+    · rw [h] at hg
+      unfold txn.putTxnOp at hg
+      split at hg
+      · cases hg
+      · split at hg <;> cases hg
+    · rw [h] at hg; cases hg
+    · exact k0
+  unfold isWriteL
+  rw [txWritesL_unfold]
+  have hany : (topTxL m).thn ++ (topTxL m).els = m.thn ++ m.els := rfl
+  rw [hany, hk]
+  have h0 : (m.thn ++ m.els).any (fun op =>
+      Bool.or (Bool.or (decide (op.Kind' = W64 1)) (decide (op.Kind' = W64 2)))
+        (decide (op.Kind' = W64 3) && txWritesL m (nodeTxL m (topTxL m).idx (sint.Z op.Sub')))) = false := by
+    rw [List.any_eq_false]
+    intro op hop
+    rw [hall op hop]
+    simp only [show decide ((W64 0 : w64) = W64 1) = false by decide,
+      show decide ((W64 0 : w64) = W64 2) = false by decide,
+      show decide ((W64 0 : w64) = W64 3) = false by decide]
+    simp
+  rw [h0]
+  simp
+
 end pure
 
 end etcd_txnlin
