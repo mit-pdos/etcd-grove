@@ -170,9 +170,8 @@ The aim was a Go program that panics yet gets a proof from the axioms because of
   `certPreW`'s extra `E.NxT`. The four only take `srvUberOn`, and §2 shows none hands it out. A proof that holds an
   `srvUberOn` got it from the proved `NewServer`/`applySnapshot`, which Lean checked.
 - **Exploit the default.** A statement could build an `AEnv` literal whose `NxT := Nx` default meant something.
-  No axiom-reached text builds one where `NxT` is read. The server's literal is in proved code (`srvEnvOk`, which
-  reaches no axiom: the ledger's 13.12.3 scan, consistent with this one, since no axiom mentions `srvEnvOk`'s
-  callers' names here).
+  No axiom-reached text builds one where `NxT` is read. The server's literal and its `srvEnvOk` clause are in proved
+  code. By the ledger's 13.12.3 scan, `srvEnvOk` reaches no axiom; I did not rerun that scan for it.
 - **Make the end builder vacuous.** A caller of an axiom could satisfy the weaker `envAus` and gain from it.
   `envAus` sits in `srvUberBase`, a premise the caller's `srvUberOn` receives, so weakening it makes `srvUberOn`
   harder to give. And by §1 the new axioms follow from the old ones in any case.
