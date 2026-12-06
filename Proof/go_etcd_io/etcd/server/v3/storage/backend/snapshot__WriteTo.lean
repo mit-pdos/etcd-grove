@@ -51,16 +51,30 @@ private theorem bbolt.kvGlue_TxWriteTo (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSe
   · simp only [backend.txLive, onFs_some hfs]
     iintro %Φ ⟨Hl, #Hle, #Hw, HW⟩ HΦ
     -- (#88 W3e) bbolt's `Tx.WriteTo` takes the writer bounded by the image's size: an unbounded one is
-    ihave #Hw := io.writerOk_le w (bs₀.length + bbolt.boltMaxMapSize) Wr http.errStrOk $$ Hw
-    wp_apply (h tx γ q D w Wr c bs₀ T hw) $$ [$Hl $Hle $Hw $HW] as %n %err ⟨%bs, Hl, HW, Hr⟩
+    -- (`io.writerOk_le`), its state kept past `bs₀` (`io.writerOk_pre`) so that a failed `Write`'s broken
+    -- state, a prefix of the chunk written after some `out`, is a write after `bs₀`
+    ihave #Hw := io.writerOk_pre w Wr http.errStrOk bs₀ $$ Hw
+    ihave #Hw := io.writerOk_le w (bs₀.length + bbolt.boltMaxMapSize) _ http.errStrOk $$ Hw
+    ihave HW : (Wr c bs₀ ∗ ⌜bs₀ <+: bs₀⌝ : IProp GF) $$ [HW]
+    · iframe HW; ipureintro; exact List.prefix_refl _
+    wp_apply (h tx γ q D w _ _ c bs₀ T hw) $$ [$Hl $Hle $Hw $HW] as %n %err ⟨Hl, Hr⟩
     iapply HΦ
-    iexists bs
-    iframe Hl HW
-    icases Hr with (%He | ⟨%He, #HE⟩)
-    · isplitr
+    icases Hr with (⟨%bs, ⟨HW, -⟩, %He⟩ | ⟨%He, #HE, Hr⟩)
+    · iexists bs
+      iframe Hl HW
+      isplitr
       · ipureintro; intro _; exact ⟨He.2.1, He.2.2.1⟩
       rw [He.1]; iapply http.errStrOk_nil
-    · isplitr
+    · ihave ⟨%bs, HW⟩ : (∃ bs : List w8, Wr true (bs₀ ++ bs)) $$ [Hr]
+      · icases Hr with (⟨%bs, HW, -⟩ | ⟨%out, %xs, %k, %hk, HW, %hpre⟩)
+        · iexists bs; iexact HW
+        · obtain ⟨t, ht⟩ := hpre
+          iexists t
+          rw [ht]
+          iexact HW
+      iexists bs
+      iframe Hl HW
+      isplitr
       · ipureintro; intro h0; exact absurd h0 He
       iexact HE
 

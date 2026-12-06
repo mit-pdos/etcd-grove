@@ -340,6 +340,7 @@ theorem pbAuthEnableRequestT_reqSat : (pbAuthEnableRequestT (GF := GF)).ReqSat :
   intro ls l m
   simp only [pbAuthEnableRequestT, pbAuthEnableRequest]
   iintro ⟨Hs, %Hw, Hl⟩
+  iapply wp_fupd
   iapply (storeInto_wp_typed (V := etcdserverpb.AuthEnableRequest)
     (ty := etcdserverpb.AuthEnableRequest.ty) l (zero_val etcdserverpb.AuthEnableRequest))
   simp only [authEnableReqTree, treeWp, treeWpL]
@@ -351,8 +352,19 @@ theorem pbAuthEnableRequestT_reqSat : (pbAuthEnableRequestT (GF := GF)).ReqSat :
   iframe Hl
   iintro Hl
   ihave %Hnn := typedPointsto_not_null $$ Hl
+  icases typedPointsto_split _ _ _ $$ Hl with Hl
+  simp only [TypedPointsto.typedPointstoDef]
+  icases Hl with ⟨-, Hu, -⟩
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ Hu with #Hu
+  ihave #Hn := ownSlice_nil (V := w8) (GF := GF) DfracDiscarded
+  imodintro
   iframe Hs
-  ipureintro; exact ⟨Hnn, trivial⟩
+  isplitr
+  · isplitr
+    · ipureintro; exact Hnn
+    iexists [], _
+    iframe Hu Hn
+  · ipureintro; trivial
 
 theorem pbAuthEnableRequestT_wireLen_ok :
     ∃ m, (pbAuthEnableRequestT (GF := GF)).wireLen m < grpcMsgMax :=
