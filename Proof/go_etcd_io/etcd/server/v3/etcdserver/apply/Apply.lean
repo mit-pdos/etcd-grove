@@ -47,10 +47,9 @@ theorem apply.Apply.wp_proof
   · iPkgInit
   ihave ⟨%Hen, %d, #Hfd, #Hds⟩ := entryAt_fields _ _ $$ He
   wp_auto
-  wp_apply (hMU raftReq_ptr _ d m.data DfracDiscarded rq) $$ [raftReq] as ⟨#HirrF, #Hufw, -⟩
+  wp_apply (hMU raftReq_ptr _ d m.data DfracDiscarded rq) $$ [raftReq] as ⟨#Hirr, #Hufw, -⟩
   · iframe raftReq Hds
     ipureintro; exact Hdec
-  ihave #Hirr := apply.internalRaftRequestFullIs_weak _ _ $$ HirrF
   wp_apply hZS as %f -
   wp_apply wp_slice_literal (l := [f])
   isplitr
@@ -110,8 +109,8 @@ theorem apply.Apply.wp_proof
   iStructNamed Hw
   ipersist InternalRaftRequest
   ipersist SkipRangeExecution
-  ihave #Hwr : iprop(apply.irrWrapperFullIs «$r0_ptr» rq (!need && !decide (lt = null))) $$ []
-  · iunfold apply.irrWrapperFullIs
+  ihave #Hwr : iprop(apply.irrWrapperIs «$r0_ptr» rq (!need && !decide (lt = null))) $$ []
+  · iunfold apply.irrWrapperIs
     isplitr
     · ipureintro; exact Hwn
     iexists raftReq_ptr

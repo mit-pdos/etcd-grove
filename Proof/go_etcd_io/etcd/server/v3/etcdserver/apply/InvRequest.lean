@@ -574,11 +574,13 @@ instance irrMarshalExtraIs_persistent (p : Loc) (rq : IRRModel) :
   unfold irrMarshalExtraIs; infer_instance
 
 /-- **The `*pb.InternalRaftRequest` `p` holds `rq`, with every exported field `proto.Marshal` reads read-only**
-(kvscw-r1, 2026-12-06, R1 narrowed, coordinator-E #84 7456728670 option (b)): `internalRaftRequestIs` and
-`irrMarshalExtraIs`. The precondition of `proto.MarshalIRR` and of the warnings `txn.WarnOfExpensiveRequest`/
-`WarnOfFailedRequest` (whose `String()` formats the whole request); the proposers build it and the decoder gives
-it. The applier's view (`irrWrapperIs`, the chain's triples `applierTriples`/`cmpTriple`) keeps
-`internalRaftRequestIs`: this predicate gives it (`internalRaftRequestFullIs_weak`). -/
+(kvscw-r1, 2026-12-06, R1 narrowed, coordinator-E #84 7457326070 option (b′)): `internalRaftRequestIs` and
+`irrMarshalExtraIs`. The precondition of `proto.MarshalIRR`; the proposers build it (`irrNoHdrIs`,
+`irrIs_of_noHdr`). Everything else keeps `internalRaftRequestIs`, which this predicate gives
+(`internalRaftRequestFullIs_weak`): the decoder, the applier's view (`irrWrapperIs`, `applierTriples`), and the
+warnings `txn.WarnOfExpensiveRequest`/`WarnOfFailedRequest`, whose `String()` formats the whole request too and
+whose statements are false the same way (`notes/specs-only/ledger.md`; their fix moves the server state's
+uber-applier contracts, which four server axioms assume). -/
 def internalRaftRequestFullIs (p : Loc) (rq : IRRModel) : IProp GF :=
   iprop(internalRaftRequestIs p rq ∗ irrMarshalExtraIs p rq)
 
@@ -631,39 +633,6 @@ def irrWrapperIs (r : Loc) (rq : IRRModel) (skip : Bool) : IProp GF :=
 instance irrWrapperIs_persistent (r : Loc) (rq : IRRModel) (skip : Bool) :
     Persistent (irrWrapperIs (GF := GF) r rq skip) := by
   unfold irrWrapperIs; infer_instance
-
-/-- **`irrWrapperIs` with the request's full predicate** (kvscw-r1, 2026-12-06): `internalRaftRequestFullIs` in
-place of `internalRaftRequestIs`. The uber-applier's own triples (`uberApplier.Apply`, `dispatch`, and `apply.Apply`'s
-method contract) take it, since `dispatch`'s deferred warnings need it; the chain's (`applierTriples`) keep
-`irrWrapperIs`, which it gives (`irrWrapperFullIs_weak`). -/
-def irrWrapperFullIs (r : Loc) (rq : IRRModel) (skip : Bool) : IProp GF :=
-  iprop(⌜r ≠ null⌝ ∗ ∃ p : Loc,
-    structFieldRef go_etcd_io.etcd.server.v3.etcdserver.apply.InternalRaftRequestWrapper
-      go!"InternalRaftRequest" r ↦□ p ∗ internalRaftRequestFullIs p rq ∗ irrUfIs p rq ∗
-    structFieldRef go_etcd_io.etcd.server.v3.etcdserver.apply.InternalRaftRequestWrapper
-      go!"SkipRangeExecution" r ↦□ skip ∗ ⌜irrUtf8 rq⌝)
-
-instance irrWrapperFullIs_persistent (r : Loc) (rq : IRRModel) (skip : Bool) :
-    Persistent (irrWrapperFullIs (GF := GF) r rq skip) := by
-  unfold irrWrapperFullIs; infer_instance
-
-/-- **The full wrapper gives the applier's** (`irrWrapperIs`). -/
-theorem irrWrapperFullIs_weak (r : Loc) (rq : IRRModel) (skip : Bool) :
-    irrWrapperFullIs (GF := GF) r rq skip ⊢ irrWrapperIs r rq skip := by
-  unfold irrWrapperFullIs irrWrapperIs
-  iintro ⟨%Hr, %p, #Hp, #Hf, #Hu, #Hs, %Hutf⟩
-  isplitr
-  · ipureintro; exact Hr
-  iexists p
-  isplitr
-  · iexact Hp
-  isplitr
-  · iapply internalRaftRequestFullIs_weak; iexact Hf
-  isplitr
-  · iexact Hu
-  isplitr
-  · iexact Hs
-  ipureintro; exact Hutf
 
 end defs
 

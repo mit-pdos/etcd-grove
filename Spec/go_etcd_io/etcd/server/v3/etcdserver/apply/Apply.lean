@@ -32,7 +32,7 @@ of the auth-mode merge, 2026-10-30; `notes/decisions.md`, "Step 6: one `apply.Ap
 decodes the entry `e`'s request `rq` (the premise: its data decode, `irrDecode`), computes its id
 (`irrId rq = some id`: an id, or a header's), asks the waiter (`w.IsRegistered(id)`, with the
 reader's resource `RD` of the wait, `waitOk`, given back) and then either calls the
-`UberApplier` interface's `Apply` method on a wrapper of `rq` (`irrWrapperFullIs`: the decoded request with every exported field, kvscw-r1) whose skip flag `sk`
+`UberApplier` interface's `Apply` method on a wrapper of `rq` (`irrWrapperIs`) whose skip flag `sk`
 is `!registered && rq.Txn != nil` (so `sk` implies a transaction), or, for an unregistered request
 with no side effects (`noSideEffect`), returns `nil` without calling it.
 The method's contract is the caller's: a triple from `P` to `Q sk ar` at every wrapper of `rq`
@@ -49,7 +49,7 @@ abbrev apply.Apply.spec : Prop :=
       ⌜apply.irrDecode m.data = some rq ∧ apply.irrId rq = some id⌝ ∗
       (∃ ui : GoInterfaceOk, ⌜ua = GoInterface.ok ui⌝ ∗
         □ ∀ (r : Loc) (sk : Bool),
-          {{ apply.irrWrapperFullIs r rq sk ∗ ⌜sk = true → rq.txn.isSome = true⌝ ∗ P }}
+          {{ apply.irrWrapperIs r rq sk ∗ ⌜sk = true → rq.txn.isSome = true⌝ ∗ P }}
             (App (App (Val #(methods ui.ty go!"Apply" ui.v)) (Val #r)) (Val #v3))
           {{ (ar : Loc), RET #ar; Q sk ar }}) ∗ P }}
     (App (App (App (App (App (Val (@! go_etcd_io.etcd.server.v3.etcdserver.apply.Apply))

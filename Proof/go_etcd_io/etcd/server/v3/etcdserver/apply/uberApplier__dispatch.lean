@@ -336,10 +336,9 @@ theorem apply.uberApplier.dispatch.wp_proof
   iunfold apply.backendOptsOk at Hopts'
   icases Hopts' with ⟨#HlgN, -⟩
   ihave #Hw' := Hw
-  iunfold apply.irrWrapperFullIs at Hw'
+  iunfold apply.irrWrapperIs at Hw'
   icases Hw' with ⟨%Hrn, %ip, #Hip, #Hirr, #Hufw, #Hskip, %Hutf8⟩
-  -- `Hirr` the full predicate (the warnings'), `Hirr'` the applier's view of it
-  ihave #Hirr' := apply.internalRaftRequestFullIs_weak _ _ $$ Hirr
+  ihave #Hirr' := Hirr
   iunfold apply.internalRaftRequestIs at Hirr'
   icases Hirr' with ⟨%Hipn, #FID, ⟨%lHd, #FHd, #HHd⟩, ⟨%lRa, #FRa, #HRa⟩, ⟨%lPu, #FPu, #HPu⟩,
     ⟨%lDe, #FDe, #HDe⟩, ⟨%lTx, #FTx, #HTx⟩, ⟨%lCo, #FCo, #HCo⟩, ⟨%lLG, #FLG, #HLG⟩,

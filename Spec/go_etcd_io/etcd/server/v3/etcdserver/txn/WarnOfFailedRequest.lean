@@ -36,7 +36,7 @@ abbrev txn.WarnOfFailedRequest.spec : Prop :=
       (∃ (sp p : Loc), ⌜req = interface.mkOk (go.GoType.PointerType
           go_etcd_io.etcd.api.v3.etcdserverpb.InternalRaftStringer.ty) #sp ∧ p ≠ null⌝ ∗
         sp ↦ (go_etcd_io.etcd.api.v3.etcdserverpb.InternalRaftStringer.mk p) ∗
-        ∃ rq : apply.IRRModel, apply.internalRaftRequestFullIs p rq ∗ apply.irrUfIs p rq) ∗
+        ∃ rq : apply.IRRModel, apply.internalRaftRequestIs p rq ∗ apply.irrUfIs p rq) ∗
       P ∗
       (⌜resp = GoInterface.nil⌝ ∨ ∃ (T : go.GoType) (l : Loc),
         ⌜resp = interface.mkOk (go.GoType.PointerType T) #l⌝ ∗ (⌜l = null⌝ ∨ txn.sizeOk resp P)) }}
