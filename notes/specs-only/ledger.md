@@ -16421,7 +16421,7 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   entry's rendering. (2) Wait for #85's T3a (escape decoding), after which the fold is defined over the full decoder.
   (3) A Perennial change modelling `reflect.New`/`Zero`/`Value.Set` (and a slice grow) over `reflectcore`, or jsongen
   per-target methods (`JSONModelUnmarshalPtr` on `*T` for `**T`; nothing found for `*[]*T` without a registry).
-- **Decision.** Pending (coordinator-E). Nothing applied.
+- **Decision.** OK: coordinator-E, #88 7447875331 (`hashState`'s post stays "some `w64`": its only use is porcupine's `Hash`, whose cache is sound for any hash). Nothing applied.
 ## 2026-12-04: `grpcFieldsMd`'s `-bin` clause stated through the server's decoder (H2)
 
 - **Spec.** `grpcFieldsMd` (`Proof/google_golang_org/grpc/InvGrpcWire.lean`), and through it `callDeposit`,
@@ -20078,6 +20078,17 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
 - **Decision.** OK: coordinator-E, #81 7447266530 (§1.3 texts, P1 `ufWire` = the instance's `roC`, P2 `send` only, the
   trust effect). The fresh non-author review (the sweep's `TestUnknownKnownField` cases for the seven types and s11rb's
   mirror test) gates the landing.
+## 2026-12-05 — new: the specs of `examples/bbolt/etcdapi`'s model (`model.go`), stage W1 of the workload proof (#88 7447368476, workload lead; awaiting coordinator-E)
+
+- **Spec.** New texts, no existing spec changes: `Spec/github_com/mit_pdos/etcd_grove/examples/bbolt/etcdapi/` `writes`,
+  `copyState`, `copyBucket`, `sortStrings`, `pairs`, `dump`, `stateOf`, `rangeOf`, `upTo`, `apply`, `runTxn`, `samePairs`,
+  `sameDump`, `sameResult`, `sameResults`, `sameBucket`, `sameState`, `hashString`, `hashState`, `modelFrom`, over the
+  vocabulary of `Proof/.../etcdapi/ModelDefs.lean` (the model's state is bbolt's `Data`; `TxnA`/`ResA`/`OutA`; a decoder
+  `dec` of porcupine's operations, since a boxed `Txn` holds slice headers). SpecPlan: none (no etcdapi specs there).
+- **Defect.** None: no spec existed.
+- **Evidence.** The Go program; `notes/bbolt-etcdapi-proof.md`, "W1".
+- **Change.** Add the 20 texts. No axiom, no trusted text.
+- **Decision.** Pending (coordinator-E).
 ## 2026-12-05 — The Watch request model's `send` pins the unknown fields to `[]` at every level (`v3rpc.watchReqSend`, `v3rpc.createReqSend`) (#81, grpc lead 12; decided, coordinator-E #81 7446942333)
 
 - **Spec.** `v3rpc.watchReqSend` and `v3rpc.createReqSend` (`v3rpc/InvWatchStream.lean`, the old trusted Watch request
@@ -20284,3 +20295,24 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   `commitAU_of_unversioned` (moved to `ApiCrash.lean`, which defines `boltSynced`) gives the new shape. Not (b) (a law
   for a mark one version late): the hole's evidence does not carry it, and it would be a second rule.
 - **Decision.** Pending coordinator-E (#88 7448289931). Implemented on `i88-b8p/2026-12-06`, not landed.
+
+## 2026-12-06: `DB.View.spec` (B2, #88) gives the callback half of an unmanaged read transaction, where SpecPlan's gives the whole with a `managed` flag in `TxView`
+
+- **Spec.** `Spec/go_etcd_io/bbolt/DB__View.lean` (new, B2 of `notes/bbolt-etcdapi-gap.md`) against
+  `SpecPlan/Spec/go_etcd_io/bbolt/DB__View.lean`.
+- **Divergence.** SpecPlan's callback gets `boltTx tx γ 1 (TxView.ro D true ns)` (the whole transaction, marked
+  managed) and SpecPlan's `Tx.Commit`/`Tx.Rollback` take a premise `T.managed = false`. The real spec gives the callback
+  `boltTx tx γ ½ (TxView.ro D)` and `View` keeps the other half: `fn` cannot call `Rollback` (which takes the whole, and
+  panics on a managed transaction, `common.Assert(!tx.managed, …)`) by ownership, and every reader operation takes any
+  fraction, so for a read transaction the two are equally strong. The half needs no `managed` field in `TxView` and no
+  new premise on the frozen `Tx.Rollback.spec`/`Tx.Commit.spec`, which every caller (the backend, etcd/dist, the
+  workload) would otherwise discharge.
+- **Evidence.** The drafting helper's write-up (#88, statements `f5d387f0c2`); D10 of `notes/bbolt-spec-decisions.md`
+  proposed the half. A callback given the whole (`boltTx … 1`, the workload's first shape) would be false: `fn` could
+  call `Rollback` on the managed transaction and panic.
+- **Change (before → after).** SpecPlan's `DB.View.spec` converges to the half: the callback gets and returns
+  `boltTx tx γ ½ (TxView.ro D false ns) ∗ txLive tx ½` (unmanaged view; `View` keeps the other halves). SpecPlan's
+  `managed` flag stays, for `DB.Update`: its callback writes, so it needs the whole transaction, and `DB.Update` (not in
+  the real tree; etcd does not use it) is where the flag would be reconsidered if it is ever added.
+- **Decision.** Approved by coordinator-E (#88 7449895886: "OK to both as posted"; the ledger entry and the SpecPlan
+  mirror required with it).
