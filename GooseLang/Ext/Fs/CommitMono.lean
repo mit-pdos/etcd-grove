@@ -446,6 +446,16 @@ theorem isFsStep_ofd {o : String} {v : val} {st st' : OsState} {e' : Expr}
        · exact keep (procSub_refl _)
        · exact keep (procSub_setFd _ _ _ _ hd))
     | exact absurd rfl ho
+    | (obtain ⟨_, _, _, -, -, -, ⟨-, j', fd', -, hfree, rfl, -⟩ | ⟨e, -, rfl, -⟩⟩ := h
+       · obtain ⟨-, -, -, hon⟩ := hfree
+         refine ⟨fun fd'' ho' => ?_, .inl rfl⟩
+         have ho1 : st.proc.ofds !! fd'' ≠ none := ho'
+         have hne : fd'' ≠ fd' := fun hq => by subst hq; exact ho1 hon
+         obtain ⟨h1, h2⟩ := hd fd'' ho1
+         refine ⟨h1, ?_⟩
+         show (<[fd' := _]> st.proc.dfds) !! fd'' = none
+         rw [GMap.lookup_insert_ne _ _ (Ne.symm hne)]; exact h2
+       · exact keep (procSub_refl _))
     | (apply keep
        grind [procSub_refl, procSub_trans, procSub_setFile, procSub_stampFile, procSub_takeIno,
         procSub_commitAll, procSub_commitCreated, procSub_metaEnd, procSub_doneInflight, procSub_addInflight,
