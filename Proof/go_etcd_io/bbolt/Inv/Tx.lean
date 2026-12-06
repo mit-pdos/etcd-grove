@@ -344,7 +344,7 @@ def rdx (B : BNs) (r : TxReg) (q : Qp) (v : View) (mv : Meta) (k : Nat) : IProp 
 /-- **A reader's `managed` field with its token** (B2, `DB.View`): the field at `q`, the discarded
 share of the reader's `mg` token, and of its owned part all of the share `q` when the field is set,
 half of it when not. `View` sets the field while it lends half of the transaction to its callback and
-keeps the other half without the token (`boltTx_mg_open`), so a whole reader has `managed = false`
+keeps the other half without the token (`boltTxDef_mg_open`), so a whole reader has `managed = false`
 (the whole of the owned part is invalid with the discarded share), which `Rollback`'s assertion
 needs. -/
 def mgOwn (r : TxReg) (tx : Loc) (q : Qp) (m : Bool) : IProp GF :=
@@ -493,8 +493,9 @@ relative to the view (a reader's: its bucket's fields, persistent, of the top-le
 the view, as `boltBktDef`'s, and `rCurPos` over them; maintainer R's U6g item 1) or to the base
 view and the node registry (a writer's: `wCurAt` from the bucket's root `wRoot`, its node
 references' registry fragments and its inline root page's bytes, U6z; independent of the
-writer's heap, so that it survives a same-value `Put`). -/
-def boltCurDef (B : BNs) (tx c : Loc) (T : TxView) (es : List BoltEnt) (pos : Option Nat) :
+writer's heap, so that it survives a same-value `Put`). A cursor over the root (B3, `Tx.Cursor`):
+`boltCurRootDef`. -/
+def boltCurBktDef (B : BNs) (tx c : Loc) (T : TxView) (es : List BoltEnt) (pos : Option Nat) :
     IProp GF :=
   iprop(∃ (r : TxReg) (b : Loc) (n : GoString) (g : Nat) (stk : GoSlice) (els : List elemRef)
       (v : View),
@@ -503,9 +504,30 @@ def boltCurDef (B : BNs) (tx c : Loc) (T : TxView) (es : List BoltEnt) (pos : Op
     ⌜es = bktEnts ((T.cur !! n).getD ∅) ∧ g = T.gen n⌝ ∗
     (if r.rw then iprop(∃ (nl : Loc → Option (Loc × Nat)) (ipg : List w8),
         ([∗list] e ∈ els, nodeLoc r nl e) ∗ wInlOwn v (wRoot v T n) ipg els ∗
-        ⌜wCurAt nl v es b (wRoot v T n) ipg els pos⌝)
+        ⌜wCurAt false nl v es b (wRoot v T n) ipg els pos⌝)
      else iprop(∃ (bv : List w8) (ibp pp : Loc), rBktP v tx b DFrac.discard bv ibp pp ∗
        ⌜bktEntry v.pages (rootVal v) n bv ∧ rCurPos v bv pp els pos⌝)))
+
+/-- **A cursor over the root bucket** (B3, `Tx.Cursor`): on the transaction's `root` field (no
+handle), its entries the bucket names of `T.cur` (`rootCurEnts`), its stack's position relative to
+the view: a reader's `rCurPos` over the root's value (the root is never inline: its page field is
+nil), its root bucket's fields being the transaction's (`rtxFrac`'s, lent at each move); a writer's,
+as a bucket handle's, `wCurAt` in the root's mode (its leaves' entries flagged, their values left
+out) from the root bucket's root position, the view's root page (`wrCurFacts`' last clause). -/
+def boltCurRootDef (B : BNs) (tx c : Loc) (T : TxView) (es : List BoltEnt) (pos : Option Nat) :
+    IProp GF :=
+  iprop(∃ (r : TxReg) (stk : GoSlice) (els : List elemRef) (v : View),
+    reg tx B r ∗ c ↦ (Cursor.mk (txRoot (GF := GF) tx) stk) ∗ stk ↦* els ∗
+    ownSliceCap elemRef stk (DFrac.own 1) ∗ viewOf r v ∗ ⌜es = rootCurEnts T.cur⌝ ∗
+    (if r.rw then iprop(∃ (nl : Loc → Option (Loc × Nat)) (ipg : List w8),
+        ([∗list] e ∈ els, nodeLoc r nl e) ∗ wInlOwn v v.root ipg els ∗
+        ⌜wCurAt true nl v es (txRoot (GF := GF) tx) v.root ipg els pos⌝)
+     else iprop(⌜rCurPos v (rootVal v) null els pos⌝)))
+
+/-- A cursor: of a bucket handle (`boltCurBktDef`), or over the root (`boltCurRootDef`). -/
+def boltCurDef (B : BNs) (tx c : Loc) (T : TxView) (es : List BoltEnt) (pos : Option Nat) :
+    IProp GF :=
+  iprop(boltCurBktDef B tx c T es pos ∨ boltCurRootDef B tx c T es pos)
 
 /-! ## The laws over the definitions (U5, U6) -/
 
@@ -1199,10 +1221,19 @@ private instance rBktP_timeless_l (v : View) (tx b : Loc) (dq : DFrac) (bv : Lis
 instance boltCurDef_timeless (B : BNs) (tx c : Loc) (T : TxView) (es : List BoltEnt)
     (pos : Option Nat) : Timeless (boltCurDef (GF := GF) B tx c T es pos) := by
   unfold boltCurDef
-  refine @exists_timeless _ _ _ _ (fun r => ?_)
-  rcases r with ⟨db, n, rw, src⟩
-  unfold reg handleFrag viewOf
-  cases rw <;> simp only [Bool.false_eq_true, ↓reduceIte] <;> infer_instance
+  have h1 : Timeless (boltCurBktDef (GF := GF) B tx c T es pos) := by
+    unfold boltCurBktDef
+    refine @exists_timeless _ _ _ _ (fun r => ?_)
+    rcases r with ⟨db, n, rw, src⟩
+    unfold reg handleFrag viewOf
+    cases rw <;> simp only [Bool.false_eq_true, ↓reduceIte] <;> infer_instance
+  have h2 : Timeless (boltCurRootDef (GF := GF) B tx c T es pos) := by
+    unfold boltCurRootDef
+    refine @exists_timeless _ _ _ _ (fun r => ?_)
+    rcases r with ⟨db, n, rw, src⟩
+    unfold reg viewOf
+    cases rw <;> simp only [Bool.false_eq_true, ↓reduceIte] <;> infer_instance
+  infer_instance
 
 -- `txBytesDef_acc`: proved in `Read/TxBytes` (U6w; it needs the view's cells' accessors).
 

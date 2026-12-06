@@ -390,6 +390,8 @@ theorem kv_prop_au_cmp (γ : ServerRaftNames) (γk : KVNames) (d : List w8)
   iauintro
   unfold atomic_acc
   iunfold kvInv at Hinv
+  icases Hinv with ⟨#Hinv, #HinvSh⟩
+  have HkvM := kvMainN_sub
   iinv Hinv with >Hi Hclose
   icases Hi with ⟨%L, HL, Hσ, %Hok, #Hw, HG⟩
   -- the revision's bound, on the cluster's requested log (the invariant's tie), below the log
@@ -505,6 +507,8 @@ theorem kv_prop_auW (γ : ServerRaftNames) (γk : KVNames) (d : List w8) (rq : a
     iauintro
     unfold atomic_acc
     iunfold kvInv at Hinv
+    icases Hinv with ⟨#Hinv, #HinvSh⟩
+    have HkvM := kvMainN_sub
     iinv Hinv with >Hi Hclose
     icases Hi with ⟨%L, HL, Hσ, %Hok, #Hw, HG⟩
     isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
@@ -555,8 +559,11 @@ theorem kv_prop_auW (γ : ServerRaftNames) (γk : KVNames) (d : List w8) (rq : a
     iauintro
     unfold atomic_acc
     iunfold kvInv at Hinv
+    icases Hinv with ⟨#Hinv, #HinvSh⟩
+    have HkvM := kvMainN_sub
     iinv Hinv with >Hi Hclose
     icases Hi with ⟨%L, HL, Hσ, %Hok, #Hw, HG⟩
+    imod kvShare_open γk (⊤ \ ↑srvRaftN) Hdisj $$ HinvSh with ⟨Hso, Hsb⟩
     ihave Hacc := aupd_aacc $$ Hau
     unfold atomic_acc
     imod Hacc with Hacc
@@ -565,8 +572,7 @@ theorem kv_prop_auW (γ : ServerRaftNames) (γk : KVNames) (d : List w8) (rq : a
     iunfold etcdKV at Hc
     ihave %Hag := ghostVar_agree γk.st _ _ _ _ $$ Hσ Hc
     -- (C): a client's half refutes a granting cluster
-    ihave %Hlg := kvSt_client_lg γk _ _ $$ Hσ Hc
-    rw [kvStQ_false γk Hlg]
+    ihave %Hlg := kvSt_client_lg γk _ _ $$ Hso Hσ Hc
     isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
     imodintro
     iexists L
@@ -576,6 +582,7 @@ theorem kv_prop_auW (γ : ServerRaftNames) (γk : KVNames) (d : List w8) (rq : a
       icases Hucl with ⟨Habort, -⟩
       imod Habort $$ [Hc] with -
       · iunfold etcdKV; iexact Hc
+      imod Hsb $$ Hso with -
       imod Hclose $$ [HL Hσ HG] with -
       · inext; iexists L; iframe HL Hσ Hw HG; ipureintro; exact Hok
       imodintro
@@ -603,6 +610,7 @@ theorem kv_prop_auW (γ : ServerRaftNames) (γk : KVNames) (d : List w8) (rq : a
         wl (fun w hw => entryInW_of_data w e d rq hed hdec (Hwl w hw)) $$ Hw (Hecl $$ %e %hed) Hpin
       ihave Hgo := grantIdOwn_plain (GF := GF) γk rq hplain
       ihave HG := kvGrantIds_snoc γk L e d rq het hed hdec $$ HG Hgo
+      imod Hsb $$ Hso with -
       imod Hclose $$ [HL Hσ HG] with -
       · inext
         iexists L ++ [e]
@@ -625,8 +633,11 @@ theorem kv_prop_auW (γ : ServerRaftNames) (γk : KVNames) (d : List w8) (rq : a
     iauintro
     unfold atomic_acc
     iunfold kvInv at Hinv
+    icases Hinv with ⟨#Hinv, #HinvSh⟩
+    have HkvM := kvMainN_sub
     iinv Hinv with >Hi Hclose
     icases Hi with ⟨%L, HL, Hσ, %Hok, #Hw, HG⟩
+    imod kvShare_open γk (⊤ \ ↑srvRaftN) Hdisj $$ HinvSh with ⟨Hso, Hsb⟩
     ihave Hacc := aupd_aacc $$ Hau
     unfold atomic_acc
     imod Hacc with Hacc
@@ -635,8 +646,7 @@ theorem kv_prop_auW (γ : ServerRaftNames) (γk : KVNames) (d : List w8) (rq : a
     iunfold etcdKV at Hc
     ihave %Hag := ghostVar_agree γk.st _ _ _ _ $$ Hσ Hc
     -- (C): a client's half refutes a granting cluster
-    ihave %Hlg := kvSt_client_lg γk _ _ $$ Hσ Hc
-    rw [kvStQ_false γk Hlg]
+    ihave %Hlg := kvSt_client_lg γk _ _ $$ Hso Hσ Hc
     isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
     imodintro
     iexists L
@@ -646,6 +656,7 @@ theorem kv_prop_auW (γ : ServerRaftNames) (γk : KVNames) (d : List w8) (rq : a
       icases Hucl with ⟨Habort, -⟩
       imod Habort $$ [Hc] with Hau
       · iunfold etcdKV; iexact Hc
+      imod Hsb $$ Hso with -
       imod Hclose $$ [HL Hσ HG] with -
       · inext; iexists L; iframe HL Hσ Hw HG; ipureintro; exact Hok
       imodintro
@@ -674,6 +685,7 @@ theorem kv_prop_auW (γ : ServerRaftNames) (γk : KVNames) (d : List w8) (rq : a
         wl (fun w hw => entryInW_of_data w e d rq hed hdec (Hwl w hw)) $$ Hw (Hecl $$ %e %hed) Hpin
       ihave Hgo := grantIdOwn_plain (GF := GF) γk rq hplain
       ihave HG := kvGrantIds_snoc γk L e d rq het hed hdec $$ HG Hgo
+      imod Hsb $$ Hso with -
       imod Hclose $$ [HL Hσ HG] with -
       · inext
         iexists L ++ [e]
@@ -689,7 +701,7 @@ theorem kv_prop_auW (γ : ServerRaftNames) (γk : KVNames) (d : List w8) (rq : a
 
 /-- **A grant proposal's update, from the KV invariant** (the lease-grant stage's §2.7, 2026-11-03,
 the user's (C)): in a cluster that grants leases, the invariant owns the KV state's ghost variable
-whole (`kvStQ`), so it steps it to the model of the log with the entry (no client's update); the
+whole (since the no-mode plan's N3 m4 through `kvShare_open`: its half and the share invariant's), so it steps it to the model of the log with the entry (no client's update); the
 entry is plain in the modes (`plainEntryM`'s grant disjunct), of a good shape, claims nothing
 (`cmpEntryOk`: no compaction). The result is `True`. (The lease-expiry stage's X7, 2026-11-04:)
 likewise a revocation in the revocable mode (`plainEntryM`'s revocation disjunct). (The lease-expiry
@@ -718,9 +730,16 @@ theorem kv_prop_au_grant (γ : ServerRaftNames) (γk : KVNames) (d : List w8)
   iauintro
   unfold atomic_acc
   iunfold kvInv at Hinv
+  icases Hinv with ⟨#Hinv, #HinvSh⟩
+  have HkvM := kvMainN_sub
   iinv Hinv with >Hi Hclose
   icases Hi with ⟨%L, HL, Hσ, %Hok, #Hw, HG⟩
-  rw [kvStQ_true γk hlg]
+  imod kvShare_open γk (⊤ \ ↑srvRaftN) Hdisj $$ HinvSh with ⟨Hso, Hsb⟩
+  iunfold kvShareOwn at Hso
+  icases Hso with (%h | ⟨%σs, Hs⟩)
+  · rw [hlg] at h; cases h
+  ihave %Hags := ghostVar_agree γk.st _ _ _ _ $$ Hσ Hs
+  subst Hags
   isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
   iapply fupd_mask_intro (Std.LawfulSet.empty_subset)
   iintro Hmask
@@ -729,6 +748,8 @@ theorem kv_prop_au_grant (γ : ServerRaftNames) (γk : KVNames) (d : List w8)
   isplit
   · iintro HL
     imod Hmask with -
+    imod Hsb $$ [Hs] with -
+    · iunfold kvShareOwn; iright; iexists kvModelSt γk L; iexact Hs
     imod Hclose $$ [HL Hσ HG] with -
     · inext; iexists L; iframe HL Hσ Hw HG; ipureintro; exact Hok
     imodintro
@@ -737,7 +758,9 @@ theorem kv_prop_au_grant (γ : ServerRaftNames) (γk : KVNames) (d : List w8)
     imod Hmask with -
     obtain ⟨het, hed, hidx, hsz⟩ := He
     have hidx' := srvIdxOkW_snoc γ.ai0 L e Hok.2.1 hidx (Or.inl het)
-    imod ghostVar_update (kvModelSt γk (L ++ [e])) γk.st _ $$ Hσ with Hσ
+    imod ghostVar_update_halves (kvModelSt γk (L ++ [e])) γk.st _ _ $$ Hσ Hs with ⟨Hσ, Hs⟩
+    imod Hsb $$ [Hs] with -
+    · iunfold kvShareOwn; iright; iexists kvModelSt γk (L ++ [e]); iexact Hs
     -- no compaction: the entry claims nothing
     have hclaim : cmpEntryOk γk γk.cmp L e := by
       intro _ _ rq' h hkd
@@ -816,6 +839,8 @@ theorem kv_qinv (γ : ServerRaftNames) (γk : KVNames) (Q : mvcc.Log → IProp G
   iunfold srvQInv
   iintro !> %A %B %Hab #HA
   iunfold kvInv at Hinv
+  icases Hinv with ⟨#Hinv, #HinvSh⟩
+  have HkvM := kvMainN_sub
   iinv Hinv with >Hi Hclose
   icases Hi with ⟨%L, HL, Hσ, %Hok, #Hw, HG⟩
   imod Hclose $$ [HL Hσ HG] with -
@@ -857,19 +882,19 @@ agreeing. -/
 theorem kv_fire_reads (γk : KVNames) (L : List EntryModel) {cmp : Bool} (hpl : plainLogM cmp γk.lm L)
     (hroom : kvRoom (kvModelSt γk L)) :
     ∀ gs : List GName,
-      ⊢ ghostVar (GF := GF) γk.st (kvStQ γk) (kvModelSt γk L) -∗
+      ⊢ kvShareOwn (GF := GF) γk -∗ ghostVar γk.st (1 : Qp).half (kvModelSt γk L) -∗
         ([∗list] g ∈ gs, regOk γk g) -∗
-        |={(⊤ \ ↑srvRaftN) \ ↑kvN}=> ghostVar γk.st (kvStQ γk) (kvModelSt γk L) ∗
+        |={(⊤ \ ↑srvRaftN) \ ↑kvN}=> kvShareOwn γk ∗ ghostVar γk.st (1 : Qp).half (kvModelSt γk L) ∗
           readQs gs L
   | [] => by
-    iintro Hσ -
+    iintro Hso Hσ -
     imodintro
-    iframe Hσ
+    iframe Hso Hσ
     unfold readQs
     iapply (BigSepL.bigSepL_nil (PROP := IProp GF)).2
     itrivial
   | g :: gs => by
-    iintro Hσ #Hgs
+    iintro Hso Hσ #Hgs
     icases (BigSepL.bigSepL_cons (Φ := fun _ g => regOk (GF := GF) γk g)).1 $$ Hgs with
       ⟨#Hg, #Hgs'⟩
     iunfold regOk at Hg
@@ -877,9 +902,9 @@ theorem kv_fire_reads (γk : KVNames) (L : List EntryModel) {cmp : Bool} (hpl : 
     iunfold kvDep at Hd
     icases Hd with (⟨%Q0, %HQeq, #Hau⟩ | %HQeq)
     rotate_left
-    · imod kv_fire_reads γk L hpl hroom gs $$ Hσ Hgs' with ⟨Hσ, #Hrest⟩
+    · imod kv_fire_reads γk L hpl hroom gs $$ Hso Hσ Hgs' with ⟨Hso, Hσ, #Hrest⟩
       imodintro
-      iframe Hσ
+      iframe Hso Hσ
       unfold readQs
       iapply (BigSepL.bigSepL_cons (Φ := fun _ g => iprop(∃ Q : List EntryModel → IProp GF,
         savedPredOwn (GF := GF) g DFrac.discard Q ∗ □ Q L))).2
@@ -898,16 +923,16 @@ theorem kv_fire_reads (γk : KVNames) (L : List EntryModel) {cmp : Bool} (hpl : 
     icases Hacc with ⟨%σ, Hc, Hucl⟩
     iunfold etcdKV at Hc
     ihave %Hag := ghostVar_agree γk.st _ _ _ _ $$ Hσ Hc
-    ihave %Hlg := kvSt_client_lg γk _ _ $$ Hσ Hc
+    ihave %Hlg := kvSt_client_lg γk _ _ $$ Hso Hσ Hc
     icases Hucl with ⟨-, Hcommit⟩
     isimp only [tforall_cons, tforall_nil, Std.Tele.app, ULift.down] at Hcommit
     imod Hcommit $$ [Hc] with #HQ0
     · iunfold etcdKV; isplitl [Hc]
       · iexact Hc
       · ipureintro; rw [← Hag]; exact hroom
-    imod kv_fire_reads γk L hpl hroom gs $$ Hσ Hgs' with ⟨Hσ, #Hrest⟩
+    imod kv_fire_reads γk L hpl hroom gs $$ Hso Hσ Hgs' with ⟨Hso, Hσ, #Hrest⟩
     imodintro
-    iframe Hσ
+    iframe Hso Hσ
     unfold readQs
     iapply (BigSepL.bigSepL_cons (Φ := fun _ g => iprop(∃ Q : List EntryModel → IProp GF,
       savedPredOwn (GF := GF) g DFrac.discard Q ∗ □ Q L))).2
@@ -970,6 +995,8 @@ theorem readQs_qinv (γ : ServerRaftNames) (γk : KVNames) (gs : List GName) :
   iunfold srvQInv
   iintro !> %A %B %Hab #HA
   iunfold kvInv at Hinv
+  icases Hinv with ⟨#Hinv, #HinvSh⟩
+  have HkvM := kvMainN_sub
   iinv Hinv with >Hi Hclose
   icases Hi with ⟨%L, HL, Hσ, %Hok, #Hw, HG⟩
   imod Hclose $$ [HL Hσ HG] with -
@@ -996,9 +1023,12 @@ theorem kv_read_compose (γ : ServerRaftNames) (γk : KVNames) (gs : List GName)
   iauintro
   unfold atomic_acc
   iunfold kvInv at Hinv
+  icases Hinv with ⟨#Hinv, #HinvSh⟩
+  have HkvM := kvMainN_sub
   iinv Hinv with >Hi Hclose
   icases Hi with ⟨%L, HL, Hσ, %Hok, #Hw, HG⟩
-  imod kv_fire_reads γk L Hok.1 (kvRoom_model γk L Hok.2.2.2.2.2.2.2.2) gs $$ Hσ Hgs with ⟨Hσ, #HQs⟩
+  imod kvShare_open γk (⊤ \ ↑srvRaftN) Hdisj $$ HinvSh with ⟨Hso, Hsb⟩
+  imod kv_fire_reads γk L Hok.1 (kvRoom_model γk L Hok.2.2.2.2.2.2.2.2) gs $$ Hso Hσ Hgs with ⟨Hso, Hσ, #HQs⟩
   isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
   iapply fupd_mask_intro (Std.LawfulSet.empty_subset)
   iintro Hmask
@@ -1007,12 +1037,14 @@ theorem kv_read_compose (γ : ServerRaftNames) (γk : KVNames) (gs : List GName)
   isplit
   · iintro HL
     imod Hmask with -
+    imod Hsb $$ Hso with -
     imod Hclose $$ [HL Hσ HG] with -
     · inext; iexists L; iframe HL Hσ Hw HG; ipureintro; exact Hok
     imodintro
     itrivial
   · iintro HL
     imod Hmask with -
+    imod Hsb $$ Hso with -
     imod Hclose $$ [HL Hσ HG] with -
     · inext; iexists L; iframe HL Hσ Hw HG; ipureintro; exact Hok
     imodintro
