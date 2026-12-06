@@ -955,7 +955,7 @@ table's guard from the KV core, `depQ_leases_none`), under the error description
 theorem rangeErrReply_of_errAt (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (c : w64)
     (F : mvcc.Log) (o : OpFull) (d : v3rpc.KVDep GF) (Q : KVState → IProp GF)
     (P : mvcc.Log → Int → Prop) (A : Prop)
-    (h : (d = .none ∧ Q = fun _ => iprop(True)) ∨ d = .read Q) :
+    (h : (d = .none ∧ Q = fun _ => iprop(True)) ∨ d = .read Q) (hE : E.authOn = true) :
     ⊢ srvKVCore (GF := GF) E γr -∗
       (⌜A⌝ ∨ rangeErrAt E γr c F o (v3rpc.rangeDepQM on γr.kv d) P) ={⊤}=∗
       (⌜A⌝ ∨ rangeErrReply E γr c F o Q P) := by
@@ -968,8 +968,18 @@ theorem rangeErrReply_of_errAt (on : Bool) (E : apply.AEnv GF) (γr : ReadNames)
   imodintro
   iright
   iexists log, crev
-  iframe Hc Hok Hrc Hcr Hrl HQ'
-  ipureintro; exact Hp
+  iframe Hc Hok Hrc Hcr Hrl
+  isplitr
+  · ipureintro; exact Hp
+  -- the client's clause is keyed on the store's mode (`E.authOn`, true here)
+  cases o.base.serializable
+  · simp only [Bool.false_eq_true, ↓reduceIte]
+    icases HQ' with ⟨%lt, %Hlt, #HQl⟩
+    iexists lt; iframe HQl; ipureintro; intro hx; apply Hlt
+    rcases hx with hx | hx
+    · rw [hE] at hx; cases hx
+    · exact Or.inr hx
+  · simp only [↓reduceIte]; itrivial
 
 /-- The read view's KV invariants with the server's facts (`srvKVInvsU`, in either setting of the
 deployment's auth; no-mode N3 m5a: until then `srvKVInvs_of_readM_off`, with auth off). -/
@@ -988,14 +998,9 @@ theorem envWitOk_of_readM (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadN
     isServerReadM (GF := GF) on s E γr ⊢ ⌜envWitOk E⌝ := by
   iintro #H
   ihave #Hc := srvKVCoreM_of_readM on s E γr $$ H
-  cases on
-  · rw [srvKVCoreM_false]
-    iunfold srvKVInvs at Hc
-    icases Hc with ⟨-, -, -, -, %h, -⟩
-    ipureintro; exact h.2.1
-  · rw [srvKVCoreM_true]
-    icases Hc with ⟨-, -, -, -, %h, -⟩
-    ipureintro; exact h
+  rw [srvKVCoreM_true]
+  icases Hc with ⟨-, -, -, -, %h, -⟩
+  ipureintro; exact h
 
 /-- A run's call resources give back its slot (the committed index dropped). -/
 theorem etcdRunSlot_back (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (c : w64) :
@@ -1285,6 +1290,7 @@ theorem etcd_rangeHandlerM [HasExt reflectExt] (p s : Loc) (E : apply.AEnv GF) (
       grpcHandlerOkMd (p @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.kvServer.ty @!!
       go!"Range") (etcdRunSlot s E γr) (etcdRangeSpecM ρ.kv.au (srvTLSId s) E γr cid mid) := by
   iintro ⟨#Pv, #Ps, %Hany, #Hsrv, #Hsrd, #Hlb, #Hat, #HNR, #Hpin⟩
+  ihave %hEon := isServerReqM_authOn _ s E ρ $$ Hsrv
   unfold grpcHandlerOkMd
   iintro %o %Φ %Ψe %ci %cd %r !> %Ψ ⟨Hslot, #Hctx, #Hrc, #Hr, Hspec⟩ HΨ
   ihave #Htr := ctxTraceIs_none_of_runCtx ci $$ Hrc
@@ -1406,13 +1412,15 @@ theorem etcd_rangeHandlerM [HasExt reflectExt] (p s : Loc) (E : apply.AEnv GF) (
         · unfold srvLogCert; iframe #; ipureintro; exact ⟨Hlog.1, Hlog.2.2.1⟩
         iexists log
         iframe #
+        isplitr
+        · ipureintro; exact Hkeys
         ipureintro
-        exact ⟨Hkeys, Hlog.2.1, Hlog.2.2.1, rfl, rfl, rfl, Hx.1, rfl, Hsel, Hlog.2.2.2.2⟩
+        exact ⟨Hlog.2.1, Hlog.2.2.1, rfl, rfl, rfl, Hx.1, rfl, Hsel, Hlog.2.2.2.2⟩
     · ihave #Hcore := srvKVCoreM_of_readM ρ.kv.au s E γr $$ Hsrd
       iunfold rangeErrDesc at HrD
       icases HrD with ⟨%md, #Hmd, Hfu, Hcp, %Hkv⟩
-      imod rangeErrReply_of_errAt ρ.kv.au E γr c F o d Q _ _ Hdd $$ Hcore Hfu with Hfu
-      imod rangeErrReply_of_errAt ρ.kv.au E γr c F o d Q _ _ Hdd $$ Hcore Hcp with Hcp
+      imod rangeErrReply_of_errAt ρ.kv.au E γr c F o d Q _ _ Hdd hEon $$ Hcore Hfu with Hfu
+      imod rangeErrReply_of_errAt ρ.kv.au E γr c F o d Q _ _ Hdd hEon $$ Hcore Hcp with Hcp
       imodintro
       ihave Hed : iprop(handlerErrOut Ψe err) $$ [HΨr Hfu Hcp]
       · unfold handlerErrOut
@@ -1420,7 +1428,7 @@ theorem etcd_rangeHandlerM [HasExt reflectExt] (p s : Loc) (E : apply.AEnv GF) (
         iframe Hmd
         iintro %Hm
         have hm := Hm.2
-        simp only [handlerDescs, List.mem_cons, List.mem_singleton, List.not_mem_nil, or_false] at hm
+        simp only [handlerDescs, List.mem_cons, List.mem_singleton, List.not_mem_nil, _root_.or_false] at hm
         rcases hm with hm | hm | hm | hm | hm
         rotate_left 2
         -- (kvscw, #84) a range error has no KV refusal's description (`rangeErrDesc`)
@@ -2072,9 +2080,11 @@ theorem etcd_txnHandlerM [HasExt reflectExt] (p s : Loc) (E : apply.AEnv GF) (ρ
         · unfold srvLogCert; iframe #; ipureintro; exact ⟨Hlog.1, Hlog.2.2.1⟩
         iexists log
         iframe #
+        isplitr
+        · ipureintro; exact Hkeys
         ipureintro
         obtain ⟨h1, h2, h3, h4, h5⟩ := Hmm
-        refine ⟨Hkeys, Hlog.2.1, Hlog.2.2.1, Hlog.2.2.2.2, ?_, h2, h3, h4, ?_⟩
+        refine ⟨Hlog.2.1, Hlog.2.2.1, Hlog.2.2.2.2, ?_, h2, h3, h4, ?_⟩
         · rw [h1]
         · rw [h4]; exact h5
       | false =>
