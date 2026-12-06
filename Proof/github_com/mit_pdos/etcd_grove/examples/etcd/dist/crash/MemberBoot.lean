@@ -240,7 +240,10 @@ theorem memberKeepR_crash_law_holds (C : etcd_dist.MemberCl)
   haveI := inj
   -- the old generation's tree: the roots, the crashed tree well formed, the snapshot directory's spine
   iunfold srvWalKeep at Hwal
-  icases Hwal with ⟨Hwi, Hwt, #Hsh⟩
+  icases Hwal with ⟨#Hwok, Hwt⟩
+  ihave #Hsh := Hwok
+  iunfold WalFs.walAreaOk at Hsh
+  icases Hsh with ⟨-, -, #Hsh, -⟩
   imod osSharedInv_rootsOk (L := ⟨fl, lc', nh, gs, th, cr⟩) R (E := ⊤) (by simp) $$ Hsh with %hRok
   imod crashRest_treeWf' Q ⟨fl, lc', nh, gs, th, cr⟩ ⟨fl', lc', nh', gs', th', cr'⟩ [] false V' R ⊤ (by simp) $$ Hsh Hrest with ⟨%hwf, Hrest⟩
   imod osSpineDur_crash Q ⟨fl, lc', nh, gs, th, cr⟩ ⟨fl', lc', nh', gs', th', cr'⟩ [] false V' R ⊤ (by simp) [go!"member", go!"snap"] jd J $$ Hsh Hrest Hsp
@@ -257,7 +260,7 @@ theorem memberKeepR_crash_law_holds (C : etcd_dist.MemberCl)
     exact notInArea hwf h1 h2 hrR hdb
   imod memberWal_crash ⟨fl, lc', nh, gs, th, cr⟩ ⟨fl', lc', nh', gs', th', cr'⟩ ⟨⟨Sc, semOk, has, W, Sio, sat, satL, cov, R, jr, r, dir, fits, covP⟩, inj, w, γw, md, γh⟩ Q hQ V' [i0] hDw ⊤ (by simp) (by simp) $$ [Hwi Hwt] Hcr Hrest
     with ⟨%W', %Dw, HwC, %hwp, Hrest⟩
-  · iunfold srvWalKeep; iframe Hwi Hwt Hsh
+  · iunfold srvWalKeep; iframe Hwok Hwt
   -- the new generation's tree
   imod crashRest_treeS' Q ⟨fl, lc', nh, gs, th, cr⟩ ⟨fl', lc', nh', gs', th', cr'⟩ (Dw ++ [i0]) V' R ⊤ (by simp) $$ Hsh Hrest with ⟨%hV2, Hsh', Hrest⟩
   iunfold osShared at Hsh'

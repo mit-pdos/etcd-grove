@@ -433,7 +433,9 @@ theorem memberWal_crash (L L' : GooseLocalGS GF) (h : WalH GF) (Q : Fs.OsState �
   letI := h.ext; letI := h.semOk; letI := h.has
   iintro Hk Hcr Hrest
   iunfold srvWalKeep at Hk
-  icases Hk with ⟨Hinv, Hct, #Hsh⟩
+  icases Hk with ⟨#Hok, Hct⟩
+  iunfold WalFs.walAreaOk at Hok
+  icases Hok with ⟨#Hinv, -, #Hsh, -⟩
   imod WalFs.walInv_crash walCodec walCodec_ok walSrvMr Q hQ ⟨G.gooseAllG⟩ (etcd_dist.atCtx L)
     (etcd_dist.atCtx L') h.W h.R h.jr h.r V' D hD E hE hE' $$
     Hinv Hcr Hct Hsh Hrest with ⟨%W', %s', %D', Hcw, %hp, -, -, Hu, -, -, Hrest⟩

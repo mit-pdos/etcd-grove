@@ -249,9 +249,7 @@ theorem wal_bootResLeftD_splitK (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
       isplitl [Hct]
       · iunfold srvWalKeep
         letI := a.W
-        iunfold WalFs.walAreaOk at Hok
-        icases Hok with ⟨#Hwi, -, #Hsh', -⟩
-        iframe Hwi Hct Hsh'
+        iframe Hok Hct
       isplitl [Hab]
       · -- (B4 S4) the slot's no-save row: the area's `walAbsent`, at its incarnation
         letI := a.W
@@ -313,9 +311,7 @@ theorem wal_bootResLeftD_splitK (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
       isplitl [Hct]
       · iunfold srvWalKeep
         letI := a.W
-        iunfold WalFs.walAreaOk at Hok
-        icases Hok with ⟨#Hwi, -, #Hsh', -⟩
-        iframe Hwi Hct Hsh'
+        iframe Hok Hct
       isplitl [Hwd]
       · -- (B4 S4) the slot's no-save row: the blank WAL's disk fragment (`Create`'s history: blank)
         letI := a.W
@@ -382,9 +378,7 @@ theorem wal_bootResLeftD_splitK (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
       isplitl [Hct]
       · iunfold srvWalKeep
         letI := a.W
-        iunfold WalFs.walAreaOk at Hok
-        icases Hok with ⟨#Hwi, -, #Hsh', -⟩
-        iframe Hwi Hct Hsh'
+        iframe Hok Hct
       isplitl [Hwd]
       · -- the slot's no-save row, its unnamed arm: the blank WAL's disk fragment at `blank = false`
         letI := a.W

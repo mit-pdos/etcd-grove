@@ -55,13 +55,13 @@ def srvDurKeep (γn : SrvRaft) (id : w64) (νk : WalNamesK GF) (h : WalH GF) : I
   letI := srvStor (GF := GF) γn
   iprop(rnDurInvK γn id νk h ∗ token νk.tk ∗ nodeCrashTok γn.cl id νk.x ∗ token νk.ν.stop)
 
-/-- **What the member keeps of its WAL area across a crash**: the area's invariant at the WAL names
-`h.W` (`walInv`, at the server's codec and marshaller) with its crash token, and the shared mode's
-invariant at the roots `h.R` (over `h`'s file system instances). -/
+/-- **What the member keeps of its WAL area across a crash**: the area's whole persistent fact at the WAL names
+`h.W` (`walAreaOk`, at the server's codec and marshaller: the WAL invariant, the shared mode's invariant at the roots
+`h.R`, the receipts' bound a crash of the area needs, ...) with its crash token (B4R-W4, 2026-12-06, route (i): until
+then only `walInv` and `osSharedInv` of it, which left the area's crash without `ReceiptBoundLe`). -/
 def srvWalKeep (h : WalH GF) : IProp GF :=
   letI := h.ext; letI := h.semOk; letI := h.has
-  iprop(WalFs.walInv (W := h.W) walCodec walSrvMr h.R h.jr h.r ∗ WalFs.walCrashTok (W := h.W) ∗
-    Fs.osSharedInv h.R)
+  iprop(WalFs.walAreaOk (W := h.W) walCodec walSrvMr h.R h.jr h.r ∗ WalFs.walCrashTok (W := h.W))
 
 /-- (B4 S16, 2026-12-04, `notes/etcd-crash-b4.md` S16, gap 2) **A WAL `Create` wrote and nothing saved to**, as
 `walAreaBlankA`'s `walFilesR _ id cid walFresh []` needs it after a crash: the empty history, nothing purged, a

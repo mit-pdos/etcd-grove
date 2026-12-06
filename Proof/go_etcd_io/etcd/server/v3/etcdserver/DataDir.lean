@@ -49,8 +49,8 @@ theorem srvKeepRowP_stop (γ : SrvRaft) (id : w64) (dd wd : GoString) (γrn : RN
   obtain ⟨-, -, rfl, -⟩ := Hq
   iexact Hst
 
-/-- (CS-6) **The WAL area's keep from an open share**: the share's persistent area facts (`walAreaOk`'s `walInv`
-and `osSharedInv`) with the area's crash token are `srvWalKeep`; the share stays. -/
+/-- (CS-6) **The WAL area's keep from an open share**: the share's persistent area fact (`walAreaOk`) with the
+area's crash token is `srvWalKeep`; the share stays. -/
 theorem storage_walOpen_keep [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
     (h : WalH GF) (q : Qp) :
     storage.walOpen h q ∗ (letI := h.ext; letI := h.semOk; letI := h.has; WalFs.walCrashTok (W := h.W)) ⊢
@@ -58,9 +58,6 @@ theorem storage_walOpen_keep [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.As
   unfold storage.walOpen srvWalKeep
   iintro ⟨⟨Ho, #Ha, #Hl⟩, Hct⟩
   iframe Ho Ha Hl Hct
-  unfold WalFs.walAreaOk
-  icases Ha with ⟨#Hi, -, #Hs, -⟩
-  iframe Hi Hs
 
 /-- `rnWalTokL_keep` backwards: the stop's token and the keep-mode share give the loop's whole share. -/
 theorem rnWalTokL_unkeep (γ : RNNames GF) (r : Loc) :

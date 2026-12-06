@@ -68,7 +68,9 @@ theorem memberWal_crashBoot (L L' : GooseLocalGS GF) (h : WalH GF) (Q : Fs.OsSta
   letI := h.ext; letI := h.semOk; letI := h.has
   iintro Hk Hcr #Hos Hrest
   iunfold srvWalKeep at Hk
-  icases Hk with ⟨Hinv, Hct, #Hsh⟩
+  icases Hk with ⟨#Hok, Hct⟩
+  iunfold WalFs.walAreaOk at Hok
+  icases Hok with ⟨#Hinv, -, #Hsh, -⟩
   imod Fs.osSharedInv_rootsOk (L := etcd_dist.atCtx L) h.R (E := E) hE' $$ Hsh with %hRok
   imod WalFs.walInv_crash walCodec walCodec_ok walSrvMr Q hQ ⟨G.gooseAllG⟩ (etcd_dist.atCtx L)
     (etcd_dist.atCtx L') h.W h.R h.jr h.r V' D hD E hE hE' $$
@@ -240,9 +242,12 @@ theorem memberAreas_crashLeft (L L' : GooseLocalGS GF) (h : WalH GF) (blank : Bo
   letI := h.ext; letI := h.semOk; letI := h.has
   iintro Hk Hrow Hdk Hcr #Hos Hrest
   iunfold srvWalKeep at Hk
-  icases Hk with ⟨Hi, Hc, #Hsi⟩
-  ihave Hk : srvWalKeep (hG := ⟨G, etcd_dist.atCtx L⟩) h $$ [Hi Hc]
-  · iunfold srvWalKeep; iframe Hi Hc Hsi
+  icases Hk with ⟨#Hok, Hc⟩
+  ihave #Hsi := Hok
+  iunfold WalFs.walAreaOk at Hsi
+  icases Hsi with ⟨-, -, #Hsi, -⟩
+  ihave Hk : srvWalKeep (hG := ⟨G, etcd_dist.atCtx L⟩) h $$ [Hc]
+  · iunfold srvWalKeep; iframe Hok Hc
   imod memberWal_crashLeft L L' h blank (srvWalDirOf dd) hp Q hQ V' [] (by simp) hr hrb henc E hE hE' $$
     Hk Hrow Hcr Hos Hrest
     with ⟨%W', %D', Hw, Hjr, Hall, #Hsh, #Hab, Hperms, %hfs, Hrest⟩
