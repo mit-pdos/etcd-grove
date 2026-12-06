@@ -19,6 +19,7 @@ module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Defs
 public import Proof.go_etcd_io.etcd.client.v3.InvCmp
+public import Proof.go_etcd_io.etcd.client.v3.InvOpLemmas
 public import Proof.go_etcd_io.etcd.cache.v3.EtcdModel
 
 @[expose] public section
@@ -197,6 +198,57 @@ theorem optsAt_zero (sl : GoSlice) : (sl ↦*□ ([] : List GoFunc) : IProp GF) 
   iapply optsAt_of_own sl [] []
   iframe Hs
   iapply BigSepL2.bigSepL2_nil.2; iempintro
+
+instance optSpecRes_persistent' (f : GoFunc) (g : OpFull → OpFull) (R : IProp GF) :
+    Persistent (optSpecRes f g R) := by
+  unfold optSpecRes; infer_instance
+
+/-- **An owned `[]OpOption` slice being built, its closures needing `R`** (`optSpecRes`). -/
+def optsOwnR (sl : GoSlice) (gs : List (OpFull → OpFull)) (R : IProp GF) : IProp GF :=
+  iprop(∃ fs : List GoFunc, sl ↦* fs ∗ ownSliceCap GoFunc sl (DFrac.own 1) ∗
+    [∗list] f;g ∈ fs;gs, optSpecRes f g R)
+
+/-- Closures needing nothing need any `R`. -/
+theorem optsOwnR_of_own (sl : GoSlice) (gs : List (OpFull → OpFull)) (R : IProp GF) :
+    optsOwn sl gs ⊢ optsOwnR sl gs R := by
+  iintro Ho
+  iunfold optsOwn at Ho
+  icases Ho with ⟨%fs, Hs, Hc, Hl⟩
+  iunfold optsOwnR
+  iexists fs
+  iframe Hs Hc
+  iapply BigSepL2.bigSepL2_mono_of_forall (fun {_ f g} => optSpec_res f g R) $$ Hl
+
+/-- `append` of one closure. -/
+theorem optsOwnR_snoc (sl : GoSlice) (fs : List GoFunc) (gs : List (OpFull → OpFull)) (f : GoFunc)
+    (g : OpFull → OpFull) (R : IProp GF) :
+    (sl ↦* (fs ++ [f]) ∗ ownSliceCap GoFunc sl (DFrac.own 1) ∗
+      ([∗list] f;g ∈ fs;gs, optSpecRes f g R) ∗ optSpecRes f g R : IProp GF) ⊢
+      optsOwnR sl (gs ++ [g]) R := by
+  iintro ⟨Hs, Hc, Hl, #Hf⟩
+  iunfold optsOwnR
+  iexists fs ++ [f]
+  iframe Hs Hc
+  iapply BigSepL2.bigSepL2_snoc.2
+  iframe Hl
+  iexact Hf
+
+/-- **A built slice, read-only**: `optsAtRes`. -/
+theorem optsAtRes_of_own (sl : GoSlice) (fs : List GoFunc) (gs : List (OpFull → OpFull)) (R : IProp GF) :
+    (sl ↦*□ fs ∗ [∗list] f;g ∈ fs;gs, optSpecRes f g R : IProp GF) ⊢ optsAtRes sl gs R := by
+  iintro ⟨#Hs, Hl⟩
+  ihave %Hlen := BigSepL2.bigSepL2_length $$ Hl
+  ihave #Hl : □ ([∗list] f;g ∈ fs;gs, optSpecRes (GF := GF) f g R) $$ [Hl]
+  · iintuitionistic Hl
+    iexact Hl
+  iunfold optsAtRes
+  iexists fs
+  iframe Hs
+  isplitr
+  · ipureintro; exact Hlen
+  imodintro
+  iintro %i %f %g %Hf %Hg
+  iapply (BigSepL2.bigSepL2_lookup (Φ := fun _ f g => optSpecRes (GF := GF) f g R) Hf Hg) $$ Hl
 
 end defs
 
