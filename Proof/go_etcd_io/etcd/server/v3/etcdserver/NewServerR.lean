@@ -482,7 +482,7 @@ theorem NewServer.wp_proofRG
       iframe Hnc
       -- its image certificate, at the KV names' start values (no-mode N3 m5a: every server's, the auth applier's)
       ihave #HimgS' : srvImageOn γ j Ds $$ []
-      · iexact HimgS
+      · rw [← srvImageM_on]; iexact HimgS
       iunfold srvImageOn at HimgS'
       icases HimgS' with ⟨⟨%γk, %Hγk, #Hdb⟩, #HpairS⟩
       have h0 : γk.c0 = ρo.rd.kv.c0 := by rw [Hγk.1, Himr.2]
@@ -1000,21 +1000,20 @@ theorem NewServer.wp_proofRG
     · ipureintro
       exact fun _ => ⟨Hauthcfg.1, tokenTTL_pos _ Hauthcfg.2.1 Hauthcfg.2.2⟩
     isplitr
-    swap
-    · ipureintro; exact Hγy
-    -- the index waiter `func(index) { return srv.applyWait.Wait(index) }`, once the cell is shot
-    iintro !> %_hon %idx %Φw !> #Hshot HΦw
-    wp_auto_lc 1
-    imod (srvTpInv_read s srv_ptr γy) $$ [$Htpinv $Hshot $Hlc1] with ⟨#Hsrvp, %wt, %Pw, #Hwf, #Hwt⟩
-    (try wp_auto)
-    iunfold isWaitTime at Hwt
-    icases Hwt with ⟨%wi, %Hwi, #HWait, -⟩
-    subst Hwi
-    (try wp_auto)
-    wp_apply HWait as %ch ⟨%Qw, #Hb, -⟩
-    (try wp_auto)
-    iapply HΦw
-    iapply waitBcast_anyRecv $$ Hb
+    · -- the index waiter `func(index) { return srv.applyWait.Wait(index) }`, once the cell is shot
+      iintro !> %_hon %idx %Φw !> #Hshot HΦw
+      wp_auto_lc 1
+      imod (srvTpInv_read s srv_ptr γy) $$ [$Htpinv $Hshot $Hlc1] with ⟨#Hsrvp, %wt, %Pw, #Hwf, #Hwt⟩
+      (try wp_auto)
+      iunfold isWaitTime at Hwt
+      icases Hwt with ⟨%wi, %Hwi, #HWait, -⟩
+      subst Hwi
+      (try wp_auto)
+      wp_apply HWait as %ch ⟨%Qw, #Hb, -⟩
+      (try wp_auto)
+      iapply HΦw
+      iapply waitBcast_anyRecv $$ Hb
+    ipureintro; exact Hγy
   (try wp_auto)
   cases terr with
   | ok ei =>
