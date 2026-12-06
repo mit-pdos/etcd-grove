@@ -62,9 +62,10 @@ theorem extOp_step_invS {X : GooseExt} [ExtSemantics X] [ExtInterp X] [hX : HasE
   cases baseStep_of_headStep hnu hh with
   | ExternalOpS _ _ _ _ _ _ Hst =>
     obtain ⟨h', σ'', g', Hst', rfl⟩ := (extStep_named _ _ _ _ _).1 Hst
-    refine ⟨_, _, _, h', g', ?_⟩
-    have := (HasExt.step_iff ..).1 Hst'
-    simpa only [ExtIn.get_set] using this
+    show ∃ tf h g h'' g'', ExtSemantics.step (E := X) tf o v h (hX.mem.get σ.1.world) g e₂ h''
+      (hX.mem.get (hX.mem.set σ.1.world σ'')) g''
+    rw [ExtIn.get_set]
+    exact ⟨_, _, _, _, _, (HasExt.step_iff ..).1 Hst'⟩
 
 /-- **A weakest precondition of an extension's operation, strengthened by its steps** (see the file
 header). -/

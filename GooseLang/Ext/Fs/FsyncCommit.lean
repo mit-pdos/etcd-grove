@@ -140,6 +140,61 @@ theorem fsync_step_commit (fd : w64) (d : OsFd) (xo : Option Nat) {σ₁ : BcfgS
     exact Or.inr ⟨_, j, b, hl, rfl⟩
   · exact ⟨_, rfl, fun h0 => absurd (go.intoVal_inj h0) he⟩
 
+/-- Before an `Fsync` step: the fd `d` is open in the state and the entries `xo` created `d.ino`. -/
+theorem fsync_pre_acc (st : OsState) (fd : w64) (dq : DFrac) (d : OsFd) (xo : Option Nat)
+    (hE' : ↑osShN ⊆ E) :
+    ⊢ osCreatedAtO (L := L) d.ino xo -∗ osFd (L := L) fd dq d -∗
+      ExtInterp.localCtx (E := fsExt) (extLocalGS fsExt) st ={E}=∗
+      ⌜st.proc.fds !! fd = some d ∧
+        ∀ x, xo = some x → ∃ j b s, st.fs.metaLog[x]? = some ⟨.create j b d.ino, s⟩⌝ ∗
+      osFd (L := L) fd dq d ∗ ExtInterp.localCtx (E := fsExt) (extLocalGS fsExt) st := by
+  iintro #Hcr Hfd Hl
+  icases (os_local_ctx_eq _).mp $$ Hl with ⟨%HenvL, Hl⟩
+  unfold osCtx osCtxF
+  icases Hl with ⟨⟨%Γb, %Γm, %Γf, %Γt, %Hwc, HAb, HAm, HAf, HAt, Htok, Hv⟩, Hns, Hof, Hlk⟩
+  unfold osFd
+  icases gFdElem_lookup _ _ _ _ _ _ $$ HAf Hfd with %Hfdl
+  have hfd := Hwc.2.fds ▸ Hfdl
+  imod osCreatedAtO_log _ d.ino xo hE' $$ Hcr Hns with ⟨%hx, Hns⟩
+  imodintro
+  iframe Hfd
+  isplitr
+  · ipureintro; exact ⟨hfd, hx⟩
+  iapply (os_local_ctx_eq _).mpr
+  isplitr
+  · ipureintro; exact HenvL
+  unfold osCtx osCtxF
+  iframe Hns Hof Hlk
+  iexists Γb, Γm, Γf, Γt
+  iframe
+  ipureintro; exact Hwc
+
+/-- After an `Fsync` step with result `r`: at 0, the entries `xo`, committed in the state, recorded. -/
+theorem fsync_post_commit (st : OsState) (xo : Option Nat) (r : val)
+    (h : r = #(0 : w64) → ∀ x, xo = some x → st.fs.committed x) :
+    ⊢ ExtInterp.localCtx (E := fsExt) (extLocalGS fsExt) st ==∗
+      ExtInterp.localCtx (E := fsExt) (extLocalGS fsExt) st ∗
+        (⌜r = #(0 : w64)⌝ -∗ osCommittedO (L := L) xo) := by
+  iintro Hl
+  by_cases hr0 : r = #(0 : w64)
+  · icases (os_local_ctx_eq _).mp $$ Hl with ⟨%HenvL, Hl⟩
+    unfold osCtx
+    icases Hl with ⟨HF, Hns, Hof, Hlk⟩
+    imod treeCtx_commitO _ xo (h hr0) $$ Hns with ⟨Hns, HC⟩
+    imodintro
+    isplitl [HF Hns Hof Hlk]
+    · iapply (os_local_ctx_eq _).mpr
+      isplitr
+      · ipureintro; exact HenvL
+      unfold osCtx
+      iframe
+    iintro -
+    iexact HC
+  · imodintro
+    iframe Hl
+    iintro %h0
+    exact absurd h0 hr0
+
 /-- **A file's `fsync` commits its create entry** (see the file header), as a wrapper of any proof
 of the `Fsync` call: with the fd `d` (handed back to the proof) and, for `xo = some x`, the entry
 `x` that created `d.ino`, a proof of the call whose post gets, at result 0, `osCommittedO xo` is one
@@ -165,29 +220,15 @@ theorem wp_fsyncCommitW (fd : w64) (dq : DFrac) (d : OsFd) (xo : Option Nat) (Φ
     ⟨Hheap, Hext, Hgs, %Hlctx, Hgext, Hproph⟩
   icases HasExt.localCtx_acc (X := fsExt) _ $$ Hext with ⟨Hl, Hlclose⟩
   -- the fd and the entry, before the step
-  icases (os_local_ctx_eq _).mp $$ Hl with ⟨%HenvL, Hl⟩
-  unfold osCtx osCtxF
-  icases Hl with ⟨⟨%Γb, %Γm, %Γf, %Γt, %Hwc, HAb, HAm, HAf, HAt, Htok, Hv⟩, Hns, Hof, Hlk⟩
-  unfold osFd
-  icases gFdElem_lookup _ _ _ _ _ _ $$ HAf Hfd with %Hfdl
-  have hfd := Hwc.2.fds ▸ Hfdl
-  imod osCreatedAtO_log _ d.ino xo hE' $$ Hcr Hns with ⟨%hx, Hns⟩
+  imod fsync_pre_acc _ fd dq d xo hE' $$ Hcr Hfd Hl with ⟨%hpre, Hfd, Hl⟩
   ihave Hσ : stateInterp (GF := GF) ((σ, c) : BcfgState) ns (obs ++ obs') nt $$
-    [Hheap Hlclose Hgs Hgext Hproph Hc Ht Hnc HAb HAm HAf HAt Htok Hv Hns Hof Hlk]
+    [Hheap Hl Hlclose Hgs Hgext Hproph Hc Ht Hnc]
   · iapply (goose_bstateInterp_eq σ c ns (obs ++ obs') nt).2
     iframe Hc Ht Hnc
     iapply (goose_stateInterp_eq σ ns (obs ++ obs') nt).2
-    iframe Hheap Hgs Hgext Hproph
-    isplitl [Hlclose HAb HAm HAf HAt Htok Hv Hns Hof Hlk]
-    · iapply Hlclose
-      iapply (os_local_ctx_eq _).mpr
-      isplitr
-      · ipureintro; exact HenvL
-      unfold osCtx osCtxF
-      iframe Hns Hof Hlk
-      iexists Γb, Γm, Γf, Γt
-      iframe
-      ipureintro; exact Hwc
+    ihave Hl := Hlclose $$ Hl
+    rw [ExtIn.set_get]
+    iframe
     ipureintro; exact Hlctx
   ihave Hwp := Hwp $$ Hfd
   ihave Hwp := wp_unfold.1 $$ Hwp
@@ -199,7 +240,7 @@ theorem wp_fsyncCommitW (fd : w64) (dq : DFrac) (d : OsFd) (xo : Option Nat) (Φ
   isplitr
   · ipureintro; exact Hred
   iintro %e₂ %σ₂ %eₜ %Hstep Hcred
-  obtain ⟨r, rfl, hr⟩ := fsync_step_commit fd d xo hfd hx Hstep
+  obtain ⟨r, rfl, hr⟩ := fsync_step_commit fd d xo hpre.1 hpre.2 Hstep
   ihave H := H $$ %(Val r) %σ₂ %eₜ %Hstep Hcred
   iapply step_fupdN_wand $$ H
   iintro H
@@ -210,35 +251,16 @@ theorem wp_fsyncCommitW (fd : w64) (dq : DFrac) (d : OsFd) (xo : Option Nat) (Φ
   icases (goose_stateInterp_eq σ2 _ _ _).1 $$ Hσ with
     ⟨Hheap, Hext, Hgs, %Hlctx2, Hgext, Hproph⟩
   icases HasExt.localCtx_acc (X := fsExt) _ $$ Hext with ⟨Hl, Hlclose⟩
-  icases (os_local_ctx_eq _).mp $$ Hl with ⟨%HenvL2, Hl⟩
-  unfold osCtx
-  icases Hl with ⟨HF, Hns, Hof, Hlk⟩
-  ihave HC : |==> (treeCtx (gooseOsGS (L := L)) _ ∗ (⌜r = #(0 : w64)⌝ -∗ osCommittedO (L := L) xo)) $$ [Hns]
-  · by_cases hr0 : r = #(0 : w64)
-    · imod treeCtx_commitO _ xo (hr hr0) $$ Hns with ⟨Hns, HC⟩
-      imodintro
-      iframe Hns
-      iintro -
-      iexact HC
-    · imodintro
-      iframe Hns
-      iintro %h0
-      exact absurd h0 hr0
-  imod HC with ⟨Hns, HC⟩
+  imod fsync_post_commit _ xo r hr $$ Hl with ⟨Hl, HC⟩
   imodintro
   iframe Hefs
-  isplitl [Hheap Hlclose Hgs Hgext Hproph Hc Ht Hnc HF Hns Hof Hlk]
+  isplitl [Hheap Hl Hlclose Hgs Hgext Hproph Hc Ht Hnc]
   · iapply (goose_bstateInterp_eq σ2 c2 _ _ _).2
     iframe Hc Ht Hnc
     iapply (goose_stateInterp_eq σ2 _ _ _).2
-    iframe Hheap Hgs Hgext Hproph
-    isplitl [Hlclose HF Hns Hof Hlk]
-    · iapply Hlclose
-      iapply (os_local_ctx_eq _).mpr
-      isplitr
-      · ipureintro; exact HenvL2
-      unfold osCtx
-      iframe
+    ihave Hl := Hlclose $$ Hl
+    rw [ExtIn.set_get]
+    iframe
     ipureintro; exact Hlctx2
   iapply wp_value_fupd'.2
   imod wp_value_fupd'.1 $$ Hwp with Hwp
