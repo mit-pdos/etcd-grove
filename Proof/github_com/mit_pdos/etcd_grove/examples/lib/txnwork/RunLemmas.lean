@@ -261,6 +261,20 @@ theorem runStepL_le_final (x : InM) (pre : List entry) (r : w64) (idx : Int) (l 
   conv => rhs; rw [← List.take_append_drop (j + 1) l, List.foldl_append]
   exact (foldl_runStepL_res x pre r idx _ _).length_le
 
+
+/-- A sorted store of workload keys has at most `NKeys` entries (`mrun`'s bound on the store). -/
+theorem kvs_length_le_wks (es : List entry) (hs : KeysSorted es) (hk : ∀ e ∈ es, e.key' ∈ wksL) :
+    es.length ≤ 1024 := by
+  have hnd : (es.map entry.key').Nodup := by
+    unfold KeysSorted at hs
+    rw [List.Nodup, List.pairwise_map]
+    exact hs.imp (fun {a b} (h : go.GoStringLt a.key' b.key') (he : a.key' = b.key') =>
+      go.goStringLt_irrefl _ (he ▸ h))
+  have hsub : es.map entry.key' ⊆ wksL := by
+    intro k hk'; obtain ⟨e, he, rfl⟩ := List.mem_map.1 hk'; exact hk e he
+  have := (List.subperm_of_subset hnd hsub).length_le
+  simpa [wksL] using this
+
 end pure
 
 end etcd_txnlin
