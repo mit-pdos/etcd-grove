@@ -1,7 +1,6 @@
 package kvremote
 
 import (
-	"bytes"
 	"fmt"
 	"math/rand/v2"
 	"os"
@@ -21,42 +20,29 @@ func randStr() string {
 }
 
 func randVR() txnwork.VR {
-	return txnwork.VR{Val: randStr(), Mod: rand.Int64() - rand.Int64(), Ver: rand.Int64N(10), Create: rand.Int64N(5)}
-}
-
-func randKVs() []txnwork.KV {
-	out := []txnwork.KV{}
-	for i := rand.IntN(4); i > 0; i-- {
-		out = append(out, txnwork.KV{Key: randStr(), R: randVR()})
-	}
-	return out
+	return txnwork.VR{Val: randStr(), Mod: rand.Int64() - rand.Int64(), Ver: rand.Int64N(10)}
 }
 
 func randTRes() txnwork.TRes {
-	return txnwork.TRes{Kind: rand.IntN(4), N: rand.Int64N(4) - 1,
-		Ok: rand.IntN(2) == 0, KVs: randKVs(), Count: rand.Int64N(4), More: rand.IntN(2) == 0}
+	return txnwork.TRes{Kind: rand.IntN(3), Found: rand.IntN(2) == 0, R: randVR(), N: rand.Int64N(4) - 1}
 }
 
 func randOutput() txnwork.Output {
-	res := []txnwork.TRes{}
-	for i := rand.IntN(5); i > 0; i-- {
-		res = append(res, randTRes())
-	}
-	return txnwork.Output{Err: rand.IntN(2) == 0, Fail: rand.IntN(4), Rev: rand.Int64(),
-		N: rand.Int64N(3), Ok: rand.IntN(2) == 0, Res: res, KVs: randKVs(),
-		Count: rand.Int64N(4), More: rand.IntN(2) == 0}
+	return txnwork.Output{Err: rand.IntN(2) == 0, Rev: rand.Int64(), Found: rand.IntN(2) == 0, R: randVR(),
+		N: rand.Int64N(3), Ok: rand.IntN(2) == 0, NRes: rand.IntN(5) - 1, Res0: randTRes(), Res1: randTRes(),
+		Res2: randTRes(), NKVs: rand.IntN(5), KV0: txnwork.KV{Key: randStr(), R: randVR()},
+		KV1: txnwork.KV{Key: randStr(), R: randVR()}, KV2: txnwork.KV{Key: randStr(), R: randVR()}}
 }
 
-// TestCodec: every input txnwork.Gen makes, and random outputs, decode to themselves (encode to
-// the same bytes); a truncated or
+// TestCodec: every input txnwork.Gen makes, and random outputs, decode to themselves; a truncated or
 // extended encoding, and a bad bool byte, are refused.
 func TestCodec(t *testing.T) {
 	c := Codec()
-	for n := 0; n < 2000; n++ {
+	for n := 0; n < 20000; n++ {
 		in := txnwork.Gen(0).(txnwork.Input)
 		b := c.EncIn(in)
 		got, ok := c.DecIn(b)
-		if !ok || !bytes.Equal(c.EncIn(got), b) {
+		if !ok || got.(txnwork.Input) != in {
 			t.Fatalf("input %+v: decoded %+v, %v", in, got, ok)
 		}
 		if _, ok := c.DecIn(b[:rand.IntN(len(b))]); ok {
@@ -68,7 +54,7 @@ func TestCodec(t *testing.T) {
 		o := randOutput()
 		ob := c.EncOut(o)
 		got, ok = c.DecOut(ob)
-		if !ok || !bytes.Equal(c.EncOut(got), ob) {
+		if !ok || got.(txnwork.Output) != o {
 			t.Fatalf("output %+v: decoded %+v, %v", o, got, ok)
 		}
 		if _, ok := c.DecOut(ob[:rand.IntN(len(ob))]); ok {
@@ -107,18 +93,7 @@ func TestOneMember(t *testing.T) {
 		go Node(c, a, []string{cl})
 	}
 	time.Sleep(200 * time.Millisecond)
-	if r := Orch(nodes, oneMemberOps(t), time.Minute); r != porcupine.Ok {
+	if r := Orch(nodes, 30, time.Minute); r != porcupine.Ok {
 		t.Fatalf("porcupine: %v", r)
 	}
-}
-
-// oneMemberOps is TestOneMember's operations per client: $KVREMOTE_OPS, default 30.
-func oneMemberOps(t *testing.T) int {
-	n := 30
-	if s := os.Getenv("KVREMOTE_OPS"); s != "" {
-		if _, err := fmt.Sscan(s, &n); err != nil {
-			t.Fatal(err)
-		}
-	}
-	return n
 }
