@@ -175,6 +175,14 @@ theorem resA_eq_iff (ra rb : ResA) : ra = rb ↔ ra.code = rb.code ∧ ra.found 
     simp only at h1 h2 h3 h4 h5
     subst h1 h2 h3 h4 h5; rfl
 
+/-! ## `runTxn` -/
+
+theorem runOpsA_snoc [GooseExts] (w : Bool) (op : EOp) : ∀ (D : Data) (l : List EOp),
+    runOpsA D w (l ++ [op]) = ((applyA (runOpsA D w l).1 w op).1,
+      (runOpsA D w l).2 ++ [(applyA (runOpsA D w l).1 w op).2])
+  | D, [] => by simp [runOpsA]
+  | D, x :: l => by simp only [List.cons_append, runOpsA]; rw [runOpsA_snoc w op _ l]
+
 /-! ## `stateOf` -/
 
 theorem bktOfA_take_succ (es : List BoltEnt) (k : Nat) (p : BoltEnt) (h : es[k]? = some p) :
