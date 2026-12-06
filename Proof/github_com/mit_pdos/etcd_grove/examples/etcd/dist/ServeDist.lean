@@ -61,7 +61,7 @@ entry (`grpcServesEnt`) means the member's KV handler, through etcd's unary chai
 it returns has a description among `refusalDescs`. True of etcd at the pin (`etcd_noRefusal`'s argument):
 * the three auth refusals (`togRPCError`'s `ErrUserEmpty`, `ErrInvalidAuthToken`, `ErrAuthOldRevision`) come
   only from checks that return them with authentication enabled. The member's auth store (at `.on γa`) starts
-  disabled (`memberUpL`: the deployment's setting `ρ.kv.au = false`, whose KV invariant keeps `noAuthEnable`; until
+  disabled (`memberUpL`: the deployment's setting `ρ.kv.au = false`, whose KV invariant keeps `noAdminAbove` (hence `noAuthEnable`); until
   no-mode N3 m5a, `E.authOn = false`) and stays so: enabling it is an `AuthEnable` call, an Auth entry of the
   table, which an auth-off view does not have (`none` since #84 part 2 W (c), 2026-12-05; before, `etcdSvcRest`'s,
   with no law: either way no proof calls it);
