@@ -28,8 +28,8 @@ variable [MemStorReg GF]
 /-- **`bootstrap.spec` gives `bootstrap.specOne`**: the latter is the former under two more premises. -/
 theorem bootstrap.specOne_of_spec (h : bootstrap.spec (GF := GF) (hG := hG)) :
     bootstrap.specOne (GF := GF) (hG := hG) := by
-  intro i1 i2 cfg U γ N _ _
-  exact @h i1 i2 cfg U γ N
+  intro i1 i2 cfg U γ N Lk Ir _ _
+  exact @h i1 i2 cfg U γ N Lk Ir
 
 end weaken
 

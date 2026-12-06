@@ -76,6 +76,14 @@ opaque grpcCliPI
 opaque grpcRepModelOf
 opaque grpcReqModelOf
 opaque grpcSrvPI
+opaque http.httpCliP
+opaque http.httpSrvP
+opaque http.netErrRaw
+opaque http.reqCtxRaw
+opaque http.reqRestRaw
+opaque http.reqStreamRaw
+opaque http.respCloserRaw
+opaque http.respReader
 opaque http.urlHostOk
 opaque leasePeersOk
 opaque mvcc.kvEncode

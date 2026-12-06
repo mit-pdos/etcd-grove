@@ -46,6 +46,13 @@ theorem txn.IsTxnSerializable_true (t : TxnModel)
   · obtain ⟨j, hj, hjo⟩ := List.getElem_of_mem h
     exact h2 j hj op (by rw [List.getElem?_eq_getElem hj, hjo])
 
+theorem txn.txnServedLocally_of_ne (t : TxnModel) (h : ¬ (t.thenOps = [] ∧ t.elseOps = [])) :
+    txn.txnServedLocally t = txn.txnSerializable t := by
+  unfold txn.txnServedLocally
+  have : (t.thenOps ++ t.elseOps).isEmpty = false := by
+    rw [List.isEmpty_eq_false_iff]; intro he; exact h (List.append_eq_nil_iff.1 he)
+  rw [this]; rfl
+
 theorem txn.IsTxnSerializable.wp_proof
     (hGet : RequestOp.GetRequestRange.spec (GF := GF) (hG := hG)) :
     txn.IsTxnSerializable.spec (GF := GF) (hG := hG) := by
@@ -60,127 +67,142 @@ theorem txn.IsTxnSerializable.wp_proof
   ihave %Hslen := ownSlice_len _ _ _ $$ Hss
   ihave %Hflen := ownSlice_len _ _ _ $$ Hfs
   wp_auto
-  ihave IH : (∃ (n : w64) (uv : Loc), "i" ∷ i_ptr ↦ n ∗ "u" ∷ u_ptr ↦ uv ∗
-      "%Hn" ∷ ⌜0 ≤ sint.Z n ∧ sint.Z n ≤ sint.Z ssl.len ∧
-        ∀ j < sint.nat n, ∀ op, t.thenOps[j]? = some op → txn.opIsSerGet op = true⌝ : IProp GF) $$ [i u]
-  · iexists W64 0, _
-    iframe
-    ipureintro; refine ⟨by decide, by word, fun j hj => by simp at hj; omega⟩
-  wp_for IH
-  wp_if_destruct
-  · obtain ⟨hn0, hnl, hall⟩ := Hn
-    have hlt : sint.nat n < sps.length := by have := Hslen.1; word
-    list_elem sps (sint.nat n) as p
-    simp only [show (0 ≤ sint.Z n ∧ sint.Z n < sint.Z ssl.len) from ⟨hn0, Hif⟩, _root_.and_self, ite_true]
-    wp_apply wp_load_slice_index ssl (sint.Z n) sps DFrac.discard p hn0 $$ [Hss] as -
-    · iframe Hss; ipureintro; exact Hp_lookup
-    ihave ⟨%op, %Hop, #Hp⟩ := txn.requestOpsIs_elem sps t.thenOps (sint.nat n) p Hp_lookup $$ Hsm
-    wp_apply (hGet p op) $$ [$Hp] as %rr Hrr
-    cases hg : txn.opIsSerGet op
-    · cases op
-      case get o =>
+  -- (the fork's `35bf587b6`) a transaction without operations: `false`
+  wp_if_destruct <;> (try wp_auto) <;> (try wp_if_destruct) <;> (try wp_auto)
+  · rename_i Hs0
+    have h1 : t.thenOps = [] := List.length_eq_zero_iff.1 (by have := Hslen.1; rw [Hs0] at this; word)
+    have h2 : t.elseOps = [] := List.length_eq_zero_iff.1 (by have := Hflen.1; rw [Hif] at this; word)
+    rw [show txn.txnServedLocally t = false by simp [txn.txnServedLocally, h1, h2]]
+    iapply HΦ; itrivial
+  -- else `txnServedLocally` is `txnSerializable`
+  all_goals
+    have hne : ¬ (t.thenOps = [] ∧ t.elseOps = []) := by
+      rintro ⟨h1, h2⟩
+      simp only [h1, h2, List.length_nil] at Hsl Hfll
+      have := Hslen.1; have := Hflen.1; apply Hif; word
+    rw [txn.txnServedLocally_of_ne t hne]
+  all_goals
+    ihave IH : (∃ (n : w64) (uv : Loc), "i" ∷ i_ptr ↦ n ∗ "u" ∷ u_ptr ↦ uv ∗
+        "%Hn" ∷ ⌜0 ≤ sint.Z n ∧ sint.Z n ≤ sint.Z ssl.len ∧
+          ∀ j < sint.nat n, ∀ op, t.thenOps[j]? = some op → txn.opIsSerGet op = true⌝ : IProp GF) $$ [i u]
+    · iexists W64 0, _
+      iframe
+      ipureintro; refine ⟨by decide, by word, fun j hj => by simp at hj; omega⟩
+    wp_for IH
+    wp_if_destruct
+    · obtain ⟨hn0, hnl, hall⟩ := Hn
+      have hlt : sint.nat n < sps.length := by have := Hslen.1; word
+      list_elem sps (sint.nat n) as p
+      simp only [show (0 ≤ sint.Z n ∧ sint.Z n < sint.Z ssl.len) from ⟨hn0, Hif⟩, _root_.and_self, ite_true]
+      wp_apply wp_load_slice_index ssl (sint.Z n) sps DFrac.discard p hn0 $$ [Hss] as -
+      · iframe Hss; ipureintro; exact Hp_lookup
+      ihave ⟨%op, %Hop, #Hp⟩ := txn.requestOpsIs_elem sps t.thenOps (sint.nat n) p Hp_lookup $$ Hsm
+      wp_apply (hGet p op) $$ [$Hp] as %rr Hrr
+      cases hg : txn.opIsSerGet op
+      · cases op
+        case get o =>
+          iunfold txn.rangeRequestIs at Hrr
+          icases Hrr with ⟨%Hrn, %ksl, %esl, %k, %e, %rev, %limit, %order, %target, %ser, %ko, %co, %minM,
+            %maxM, %minC, %maxC, -, -, -, -, -, -, -, -, #Hser, -, -, -, -, -, -, %Ho, -⟩
+          have hser : ser = false := by subst Ho; simpa [txn.opIsSerGet, txn.rangeOpOf] using hg
+          subst hser
+          rw [decide_eq_false Hrn]
+          wp_auto
+          wp_for_post
+          rw [txn.IsTxnSerializable_false t _ (List.mem_append_left _ (List.mem_of_getElem? Hop)) hg]
+          iapply HΦ; itrivial
+        all_goals
+          icases Hrr with %Hrn
+          subst Hrn
+          wp_auto
+          wp_for_post
+          rw [txn.IsTxnSerializable_false t _ (List.mem_append_left _ (List.mem_of_getElem? Hop)) hg]
+          iapply HΦ; itrivial
+      · obtain ⟨o, rfl⟩ : ∃ o, op = .get o := by cases op <;> simp_all [txn.opIsSerGet]
         iunfold txn.rangeRequestIs at Hrr
         icases Hrr with ⟨%Hrn, %ksl, %esl, %k, %e, %rev, %limit, %order, %target, %ser, %ko, %co, %minM,
           %maxM, %minC, %maxC, -, -, -, -, -, -, -, -, #Hser, -, -, -, -, -, -, %Ho, -⟩
-        have hser : ser = false := by subst Ho; simpa [txn.opIsSerGet, txn.rangeOpOf] using hg
+        have hser : ser = true := by subst Ho; simpa [txn.opIsSerGet, txn.rangeOpOf] using hg
         subst hser
         rw [decide_eq_false Hrn]
         wp_auto
         wp_for_post
-        rw [txn.IsTxnSerializable_false t _ (List.mem_append_left _ (List.mem_of_getElem? Hop)) hg]
-        iapply HΦ; itrivial
-      all_goals
-        icases Hrr with %Hrn
-        subst Hrn
-        wp_auto
-        wp_for_post
-        rw [txn.IsTxnSerializable_false t _ (List.mem_append_left _ (List.mem_of_getElem? Hop)) hg]
-        iapply HΦ; itrivial
-    · obtain ⟨o, rfl⟩ : ∃ o, op = .get o := by cases op <;> simp_all [txn.opIsSerGet]
-      iunfold txn.rangeRequestIs at Hrr
-      icases Hrr with ⟨%Hrn, %ksl, %esl, %k, %e, %rev, %limit, %order, %target, %ser, %ko, %co, %minM,
-        %maxM, %minC, %maxC, -, -, -, -, -, -, -, -, #Hser, -, -, -, -, -, -, %Ho, -⟩
-      have hser : ser = true := by subst Ho; simpa [txn.opIsSerGet, txn.rangeOpOf] using hg
-      subst hser
-      rw [decide_eq_false Hrn]
-      wp_auto
-      wp_for_post
+        iframe
+        iexists n + W64 1, p
+        iframe
+        ipureintro
+        refine ⟨by word, by word, ?_⟩
+        intro j hj op' hop'
+        have hsn : sint.nat (n + W64 1) = sint.nat n + 1 := by word
+        rw [hsn] at hj
+        rcases Nat.lt_succ_iff_lt_or_eq.1 hj with hj | hj
+        · exact hall j hj op' hop'
+        · subst hj; rw [Hop] at hop'; cases hop'; exact hg
+    obtain ⟨hn0, hnl, hall⟩ := Hn
+    have hnend : sint.nat n = t.thenOps.length := by have := Hslen.1; word
+    ihave IH : (∃ (n : w64) (uv : Loc), "i" ∷ i_ptr ↦ n ∗ "u" ∷ u_ptr ↦ uv ∗
+        "%Hn" ∷ ⌜0 ≤ sint.Z n ∧ sint.Z n ≤ sint.Z fsl.len ∧
+          ∀ j < sint.nat n, ∀ op, t.elseOps[j]? = some op → txn.opIsSerGet op = true⌝ : IProp GF) $$ [i u]
+    · iexists W64 0, _
       iframe
-      iexists n + W64 1, p
-      iframe
-      ipureintro
-      refine ⟨by word, by word, ?_⟩
-      intro j hj op' hop'
-      have hsn : sint.nat (n + W64 1) = sint.nat n + 1 := by word
-      rw [hsn] at hj
-      rcases Nat.lt_succ_iff_lt_or_eq.1 hj with hj | hj
-      · exact hall j hj op' hop'
-      · subst hj; rw [Hop] at hop'; cases hop'; exact hg
-  obtain ⟨hn0, hnl, hall⟩ := Hn
-  have hnend : sint.nat n = t.thenOps.length := by have := Hslen.1; word
-  ihave IH : (∃ (n : w64) (uv : Loc), "i" ∷ i_ptr ↦ n ∗ "u" ∷ u_ptr ↦ uv ∗
-      "%Hn" ∷ ⌜0 ≤ sint.Z n ∧ sint.Z n ≤ sint.Z fsl.len ∧
-        ∀ j < sint.nat n, ∀ op, t.elseOps[j]? = some op → txn.opIsSerGet op = true⌝ : IProp GF) $$ [i u]
-  · iexists W64 0, _
-    iframe
-    ipureintro; refine ⟨by decide, by word, fun j hj => by simp at hj; omega⟩
-  have hthen : ∀ j < t.thenOps.length, ∀ op, t.thenOps[j]? = some op → txn.opIsSerGet op = true := by
-    intro j hj; exact hall j (by omega)
-  clear hall hnend hn0 hnl Hif
-  wp_for IH
-  wp_if_destruct
-  · obtain ⟨hn0, hnl, hall⟩ := Hn
-    have hlt : sint.nat n < fps.length := by have := Hflen.1; word
-    list_elem fps (sint.nat n) as p
-    simp only [show (0 ≤ sint.Z n ∧ sint.Z n < sint.Z fsl.len) from ⟨hn0, Hif⟩, _root_.and_self, ite_true]
-    wp_apply wp_load_slice_index fsl (sint.Z n) fps DFrac.discard p hn0 $$ [Hfs] as -
-    · iframe Hfs; ipureintro; exact Hp_lookup
-    ihave ⟨%op, %Hop, #Hp⟩ := txn.requestOpsIs_elem fps t.elseOps (sint.nat n) p Hp_lookup $$ Hfm
-    wp_apply (hGet p op) $$ [$Hp] as %rr Hrr
-    cases hg : txn.opIsSerGet op
-    · cases op
-      case get o =>
+      ipureintro; refine ⟨by decide, by word, fun j hj => by simp at hj; omega⟩
+    have hthen : ∀ j < t.thenOps.length, ∀ op, t.thenOps[j]? = some op → txn.opIsSerGet op = true := by
+      intro j hj; exact hall j (by omega)
+    clear hall hnend hn0 hnl Hif
+    wp_for IH
+    wp_if_destruct
+    · obtain ⟨hn0, hnl, hall⟩ := Hn
+      have hlt : sint.nat n < fps.length := by have := Hflen.1; word
+      list_elem fps (sint.nat n) as p
+      simp only [show (0 ≤ sint.Z n ∧ sint.Z n < sint.Z fsl.len) from ⟨hn0, Hif⟩, _root_.and_self, ite_true]
+      wp_apply wp_load_slice_index fsl (sint.Z n) fps DFrac.discard p hn0 $$ [Hfs] as -
+      · iframe Hfs; ipureintro; exact Hp_lookup
+      ihave ⟨%op, %Hop, #Hp⟩ := txn.requestOpsIs_elem fps t.elseOps (sint.nat n) p Hp_lookup $$ Hfm
+      wp_apply (hGet p op) $$ [$Hp] as %rr Hrr
+      cases hg : txn.opIsSerGet op
+      · cases op
+        case get o =>
+          iunfold txn.rangeRequestIs at Hrr
+          icases Hrr with ⟨%Hrn, %ksl, %esl, %k, %e, %rev, %limit, %order, %target, %ser, %ko, %co, %minM,
+            %maxM, %minC, %maxC, -, -, -, -, -, -, -, -, #Hser, -, -, -, -, -, -, %Ho, -⟩
+          have hser : ser = false := by subst Ho; simpa [txn.opIsSerGet, txn.rangeOpOf] using hg
+          subst hser
+          rw [decide_eq_false Hrn]
+          wp_auto
+          wp_for_post
+          rw [txn.IsTxnSerializable_false t _ (List.mem_append_right _ (List.mem_of_getElem? Hop)) hg]
+          iapply HΦ; itrivial
+        all_goals
+          icases Hrr with %Hrn
+          subst Hrn
+          wp_auto
+          wp_for_post
+          rw [txn.IsTxnSerializable_false t _ (List.mem_append_right _ (List.mem_of_getElem? Hop)) hg]
+          iapply HΦ; itrivial
+      · obtain ⟨o, rfl⟩ : ∃ o, op = .get o := by cases op <;> simp_all [txn.opIsSerGet]
         iunfold txn.rangeRequestIs at Hrr
         icases Hrr with ⟨%Hrn, %ksl, %esl, %k, %e, %rev, %limit, %order, %target, %ser, %ko, %co, %minM,
           %maxM, %minC, %maxC, -, -, -, -, -, -, -, -, #Hser, -, -, -, -, -, -, %Ho, -⟩
-        have hser : ser = false := by subst Ho; simpa [txn.opIsSerGet, txn.rangeOpOf] using hg
+        have hser : ser = true := by subst Ho; simpa [txn.opIsSerGet, txn.rangeOpOf] using hg
         subst hser
         rw [decide_eq_false Hrn]
         wp_auto
         wp_for_post
-        rw [txn.IsTxnSerializable_false t _ (List.mem_append_right _ (List.mem_of_getElem? Hop)) hg]
-        iapply HΦ; itrivial
-      all_goals
-        icases Hrr with %Hrn
-        subst Hrn
-        wp_auto
-        wp_for_post
-        rw [txn.IsTxnSerializable_false t _ (List.mem_append_right _ (List.mem_of_getElem? Hop)) hg]
-        iapply HΦ; itrivial
-    · obtain ⟨o, rfl⟩ : ∃ o, op = .get o := by cases op <;> simp_all [txn.opIsSerGet]
-      iunfold txn.rangeRequestIs at Hrr
-      icases Hrr with ⟨%Hrn, %ksl, %esl, %k, %e, %rev, %limit, %order, %target, %ser, %ko, %co, %minM,
-        %maxM, %minC, %maxC, -, -, -, -, -, -, -, -, #Hser, -, -, -, -, -, -, %Ho, -⟩
-      have hser : ser = true := by subst Ho; simpa [txn.opIsSerGet, txn.rangeOpOf] using hg
-      subst hser
-      rw [decide_eq_false Hrn]
-      wp_auto
-      wp_for_post
-      iframe
-      iexists n + W64 1, p
-      iframe
-      ipureintro
-      refine ⟨by word, by word, ?_⟩
-      intro j hj op' hop'
-      have hsn : sint.nat (n + W64 1) = sint.nat n + 1 := by word
-      rw [hsn] at hj
-      rcases Nat.lt_succ_iff_lt_or_eq.1 hj with hj | hj
-      · exact hall j hj op' hop'
-      · subst hj; rw [Hop] at hop'; cases hop'; exact hg
-  obtain ⟨hn0, hnl, hall⟩ := Hn
-  have hnend : sint.nat n = t.elseOps.length := by have := Hflen.1; word
-  rw [txn.IsTxnSerializable_true t hthen (fun j hj => hall j (by omega))]
-  iapply HΦ; itrivial
+        iframe
+        iexists n + W64 1, p
+        iframe
+        ipureintro
+        refine ⟨by word, by word, ?_⟩
+        intro j hj op' hop'
+        have hsn : sint.nat (n + W64 1) = sint.nat n + 1 := by word
+        rw [hsn] at hj
+        rcases Nat.lt_succ_iff_lt_or_eq.1 hj with hj | hj
+        · exact hall j hj op' hop'
+        · subst hj; rw [Hop] at hop'; cases hop'; exact hg
+    obtain ⟨hn0, hnl, hall⟩ := Hn
+    have hnend : sint.nat n = t.elseOps.length := by have := Hflen.1; word
+    rw [txn.IsTxnSerializable_true t hthen (fun j hj => hall j (by omega))]
+    iapply HΦ; itrivial
 
 end proof
 

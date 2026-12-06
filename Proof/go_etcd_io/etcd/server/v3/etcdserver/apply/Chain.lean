@@ -2091,7 +2091,7 @@ the layers read of the request (`R r`), or what the auth store reads of it (its 
 `True` for the requests passed on to the store, whose clauses took any `r`), `UserGrantRole`'s
 role valid UTF-8 (`irrUtf8`); `True` only for `UserList`/`RoleList`, whose requests nothing reads.
 The auth store's requests are admitted in the environment's mode only (`adminAdmitted`, the auth
-plan's E2i). -/
+plan's E2i; in no mode since #89 step 1d.0, 2026-12-05). -/
 def reqFacts (E : AEnv GF) (m : GoString) (r : Loc) : IProp GF :=
   if m = go!"LeaseCheckpoint" then
     iprop((∃ cms : List CheckpointModel, leaseCheckpointIs r cms ∗ ⌜cms.length ≤ 1⌝) ∗ E.RW)

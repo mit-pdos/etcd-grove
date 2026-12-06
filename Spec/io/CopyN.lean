@@ -21,6 +21,7 @@ written are those of the section from `off` on, in order.
 module
 
 public import Proof.io.SectionReader
+public import Proof.errors.ErrStr
 
 @[expose] public section
 
@@ -43,13 +44,15 @@ whose `ReadAt` contract (`readerAtOk r P Hd`) is at `P`: writes some `bs` (`Wr c
 `c'` true if a `Write` returned, else `c`, with nothing written), at most `n` bytes, each related
 by `Hd` to its offset in the reader (`off + j`), and returns `len(bs)` and an error that is `nil`
 exactly when all `n` bytes were written. It may not return (a `ReadAt` that keeps returning `0,
-nil`: partial correctness). -/
+nil`: partial correctness). Its error (F2b-2 (b), 2026-12-05) is `nil` or `io.EOF` (`http.errStrOk`),
+or one a `Write` or a `ReadAt` returned, of the contracts' error predicate `E`. -/
 abbrev io.CopyN.spec : Prop :=
   ∀ (w : GoInterfaceOk) (Wr : Bool → List w8 → IProp GF) (c : Bool) (bs₀ : List w8)
-    (sr : Loc) (r : GoInterfaceOk) (off n : w64) (P : IProp GF) (Hd : Nat → w8 → Prop),
+    (sr : Loc) (r : GoInterfaceOk) (off n : w64) (P : IProp GF) (Hd : Nat → w8 → Prop)
+    (E : GoInterface → IProp GF),
   io.writerPlain w → 0 ≤ sint.Z n →
-  {{ isPkgInit (PROP := IProp GF) pkg_id.io ∗ io.writerOk w Wr ∗ Wr c bs₀ ∗
-      io.secReader sr r off n ∗ io.readerAtOk r P Hd ∗ P }}
+  {{ isPkgInit (PROP := IProp GF) pkg_id.io ∗ io.writerOk w Wr E ∗ Wr c bs₀ ∗
+      io.secReader sr r off n ∗ io.readerAtOk r P Hd E ∗ P }}
     (App (App (App (Val (@! _root_.Perennial.io.CopyN)) (Val #(GoInterface.ok w)))
       (Val #(interface.mkOk (go.GoType.PointerType _root_.Perennial.io.SectionReader.ty) #sr)))
       (Val #n))
@@ -58,7 +61,7 @@ abbrev io.CopyN.spec : Prop :=
         ⌜sint.Z written = bs.length ∧ bs.length ≤ n.toNat ∧
           (∀ j x, bs[j]? = some x → Hd (off.toNat + j) x) ∧
           (err = GoInterface.nil ↔ bs.length = n.toNat) ∧
-          (c' = true ∨ (c' = c ∧ bs = []))⌝ }}
+          (c' = true ∨ (c' = c ∧ bs = []))⌝ ∗ (http.errStrOk err ∨ E err) }}
 
 end spec
 

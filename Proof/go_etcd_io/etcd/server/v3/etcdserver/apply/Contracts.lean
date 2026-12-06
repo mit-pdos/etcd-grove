@@ -149,17 +149,20 @@ def bkRT (B : mvcc.KBReal) : IProp GF :=
 /-! ## The auth store -/
 
 /-- **Whether the auth store's admin requests are admitted** in the mode `M` (the auth plan's E2i,
-2026-10-26): in the mode `off`; in the modes `on γa` and `any` not yet. `isAuthStore`'s admin
-clauses (`AuthEnable`, `AuthDisable`, `Authenticate`, the user and role requests) take
-it: in the mode `on` they need the admin side's authority `auth.authOwn` and the step premises
-`auth.stepOk` (`apply/AuthSteps.lean`), which the request's admission will carry once the server's
-workload admits an auth request (`rqOk` admits none: `notes/decisions.md`, "E2i of the auth plan").
-In the mode `on` the clauses are then vacuous, and the real store meets them
-(`isAuthStoreAdmin_on`). -/
-def adminAdmitted (M : auth.AuthMode) : Prop := M.isOn = false
+2026-10-26; #89 step 1d.0, 2026-12-05, coordinator-E #89 7444500563, route B): in no mode.
+`isAuthStore`'s admin clauses (`AuthEnable`, `AuthDisable`, `Authenticate`, the user and role
+requests) take it, so they are vacuous: the server's workload admits no auth request (`rqOk`
+admits none, `rqOkM .off` is `rqOk .none`: `notes/decisions.md`, "E2i of the auth plan"), so no
+closed result applies them. Until 1d.0 they were admitted in the mode `off` (`M.isOn = false`),
+which the trusted `auth.NewAuthStore` then claimed for the real store with no user. In the mode
+`on` they would need the admin side's authority `auth.authOwn` and the step premises
+`auth.stepOk` (`apply/AuthSteps.lean`), which the request's admission will carry; the real store
+meets the vacuous clauses there (`isAuthStoreAdmin_on`). A server workload admitting admin
+requests (an auth-on/off switch, an admitted `AuthEnable`) would revisit this definition. -/
+def adminAdmitted (_M : auth.AuthMode) : Prop := False
 
 theorem adminAdmitted_on (γa : auth.AuthNames) : ¬ adminAdmitted (.on γa) := by
-  simp [adminAdmitted, auth.AuthMode.isOn]
+  simp [adminAdmitted]
 
 /-- An auth-store method taking a request `r` that holds what `Is r` says of it (read-only:
 the apply package's request model, so `r` not nil) and returning `(resp, err)` with `resp` of type
@@ -221,8 +224,9 @@ lock with invariant `P` and hook `f`, and whose request side takes the caller's 
 read transaction, a reader slot each; `auth.authRd st R` of the real store). The permission checks,
 `IsAdminPermitted`, `IsAuthEnabled` and `Revision` are the real store's (`isAuthStore_of_authInv`,
 `AuthDerive.lean`); the admin requests (`AuthEnable` ...) are its contract
-(`isAuthStoreAdmin`, the premise), admitted in the mode `off` only (`adminAdmitted`; the auth plan's
-E2i, 2026-10-26: in the mode `on` vacuous, the real store's `isAuthStoreAdmin_on`).
+(`isAuthStoreAdmin`, the premise), admitted in no mode (`adminAdmitted`; the auth plan's
+E2i, 2026-10-26: in the mode `on` vacuous, the real store's `isAuthStoreAdmin_on`; #89 step 1d.0,
+2026-12-05: in the mode `off` too, until then admitted there).
 
 **Its mode `M`** (`auth.AuthMode`; 2026-10-14, unit T1, as a boolean; 2026-10-23, the auth plan's
 A0, with the verdicts): in the mode `off` the store is disabled and stays so (Go's `isOpPermitted`

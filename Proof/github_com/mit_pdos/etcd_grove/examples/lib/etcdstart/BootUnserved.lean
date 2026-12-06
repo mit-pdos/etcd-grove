@@ -93,7 +93,7 @@ theorem bootstrapContractF_of_specUnserved [ThreadBoundLe GF (2 ^ 29)] [ReceiptB
   have hnf : cfg.UnsafeNoFsync' = false := by
     obtain ⟨⟨-, -, -, -, -, -, h⟩, -⟩ := Hpure; exact h
   obtain ⟨h1, hpeer, hcl, hhosts⟩ := hsh
-  iapply (hb cfg U γ N addrs h1 hpeer hcl hhosts hlit hnf hidr hune hplain hfips hiok hvs hbl hmem) $$ [HR Hrest] HΦ
+  iapply (hb cfg U γ N TLink.triv (fun _ => iprop(True)) addrs h1 hpeer hcl hhosts hlit hnf hidr hune hplain hfips hiok hvs hbl hmem) $$ [HR Hrest] HΦ
   iunfold addrsFree at HR
   iframe HR
   isplitr
@@ -103,6 +103,7 @@ theorem bootstrapContractF_of_specUnserved [ThreadBoundLe GF (2 ^ 29)] [ReceiptB
     -- (keepfix (c)) `bootstrapContractF`'s pre carries `srvTermPos`, which `specUnserved` does not take
     · icases Hrest with ⟨Hz, Hfg, Hvo, Hro, Hreg, Hwal, -⟩
       iframe Hz Hfg Hvo Hro Hreg Hwal
+      first | (iintro %_; itrivial) | (isplitr; (· itrivial); iintro %_; itrivial)
 
 /-- **`bootPremiseF` from `bootstrap.specUnserved`** (see the file header): `bootPremise_of_spec`'s facts, and for
 every URLs `U` the example admits the axiom's shape at the addresses `addrs`; the frame `addrsFree addrs`. -/

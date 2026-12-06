@@ -317,12 +317,13 @@ instance dvRes_persistent (s : Loc) (γs : ServerRaftNames) (dv : Option NodeH)
 until then also a static cluster); with one, no entry at or below the consistent index `c` (no
 replay: Go hands a replayed conf change to no one), the cluster at the server's rule (from the
 start's consistent index `kc0` and the boot log, D43 M5d), started at index `0` with nothing
-before. -/
+before, from a fresh start's consistent index `kc0 = 0` (T4 of `notes/ttlhttp-plan.md`, 2026-12-05:
+the members' peer URLs are then the boot log's, `committed_peerURLs`). -/
 def dvOk (γs : ServerRaftNames) (kc0 : w64) (dv : Option NodeH) (c f0 : w64)
     (ms : List EntryModel) : Prop :=
   (dv = none → ∀ m, m ∈ ms → m.typ ≠ W32 1) ∧
   ∀ n, dv = some n → uint.Z c < uint.Z f0 ∧
-    γs.raft.rule = srvRule kc0 γs.raft.boot ∧ γs.pre = [] ∧ γs.ai0 = W64 0
+    γs.raft.rule = srvRule kc0 γs.raft.boot ∧ γs.pre = [] ∧ γs.ai0 = W64 0 ∧ kc0 = W64 0
 
 /-- The node resources of `applyConfChange` (its precondition's): with a view, the node's
 conf-change contract, the driver's `nodeConfig` at `v` and the committed log `l` delivered, and

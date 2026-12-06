@@ -45,6 +45,26 @@ theorem wp_wrapErrno_okK (op : GoString) (inner : Loc) (name : GoString) (e : w6
   · iexact Hok
   · iexact Hk
 
+/-- `wp_wrapErrno_okK` with the `*PathError` pointer exposed (`os.File.ReadAt.specRacyLt`'s failure
+arm; F2b-2 (d), 2026-12-05). -/
+theorem wp_wrapErrno_okKP (op : GoString) (inner : Loc) (name : GoString) (e : w64) (he : e ≠ 0)
+    (Φ : val → IProp GF) :
+    structFieldRef os.file go!"name" inner ↦□ name -∗ syscall.errnoOk (GF := GF) -∗
+      (∀ pe : Loc,
+        EtcdGrove.fmtErrorOk (GF := GF) (interface.mkOk (go.GoType.PointerType io.fs.PathError.ty) #pe) -∗
+        EtcdGrove.osErrKnown (GF := GF) (interface.mkOk (go.GoType.PointerType io.fs.PathError.ty) #pe) -∗
+        Φ #(interface.mkOk (go.GoType.PointerType io.fs.PathError.ty) #pe)) -∗
+      WP (App (App (App (Val (@! os.modelWrapErrno)) (Val #op)) (Val #inner)) (Val #e)) {{ Φ }} := by
+  iintro #Hn #Hsys HΦ
+  wp_apply wp_wrapErrno_errno op inner name e $$ Hn
+  iintro %err #Hpe
+  ihave #Hok := fmtErrorOk_of_errnoPathErr err e he $$ Hsys Hpe
+  ihave #Hk := EtcdGrove.osErrKnown_pathErr err e he $$ Hpe
+  iunfold errnoPathErr at Hpe
+  icases Hpe with ⟨%pe, %op', %path, %heq, -⟩
+  subst heq
+  iapply HΦ $$ Hok Hk
+
 end wps
 
 end os

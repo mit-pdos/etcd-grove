@@ -3,10 +3,14 @@
 # string constants `LeasePrefix` and `LeaseInternalPrefix` translated; (prove-errinits, 2026-11-19)
 # `applyTimeout` (`time.Second`) and `ErrLeaseHTTPTimeout` (`errors.New`) too; (#85, 2026-12-04) the peer
 # handler etcd's `LeaseHandler` mounts, with its bodies: `NewHandler`, `leaseHandler.ServeHTTP` and the
-# request-size bound they use (`RenewHTTP`/`TimeToLiveHTTP` stay names only).
+# request-size bound they use; (ttlhttp T3, 2026-12-05, `notes/ttlhttp-plan.md`) the two senders with their
+# bodies, `TimeToLiveHTTP` and `RenewHTTP`, and `readResponse` with its bound `maxLeaseHTTPResponseSize`
+# (their `Client.Do` is `leasehttp.ClientDo.spec`, a trust-boundary contract).
 translate = ["!*", "LeasePrefix", "LeaseInternalPrefix", "applyTimeout", "ErrLeaseHTTPTimeout",
-  "maxLeaseHTTPRequestSize", "NewHandler", "leaseHandler", "leaseHandler.ServeHTTP"]
-imports = ["!*", "errors", "fmt", "io", "net/http", "time", "google.golang.org/protobuf/proto",
+  "maxLeaseHTTPRequestSize", "NewHandler", "leaseHandler", "leaseHandler.ServeHTTP",
+  "TimeToLiveHTTP", "RenewHTTP", "readResponse", "maxLeaseHTTPResponseSize"]
+imports = ["!*", "bytes", "context", "errors", "fmt", "io", "net/http", "time",
+  "go.etcd.io/etcd/pkg/v3/httputil", "google.golang.org/protobuf/proto",
   "go.etcd.io/etcd/api/v3/etcdserverpb", "go.etcd.io/etcd/server/v3/lease",
   "go.etcd.io/etcd/server/v3/lease/leasepb"]
 

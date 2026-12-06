@@ -12,10 +12,12 @@ event's key in the map's order) compute it whatever the order (`batchStepL_looku
 `batchOf_snoc`). `chooseAll`'s result is `minRevOf`: the least `minRev` of the members
 (`2^63 - 1` if none), whatever the order (`minRevL_eq`).
 
-**Representation.** The store's events are a persistent fact of their pointers (`evIs`: their
-fields, the key-value read-only for good, `kvPtrFixed`). A batch holds its watcher's own copies
-(`evOwn`, k8s 7f-3b: `newWatcherBatch` copies each event per watcher): the fields read-only
-(`evRd`), the `PrevKv` field owned (`evPk`), which the response hands to its receiver.
+**Representation.** The store's events are protobuf's frozen messages (D-W, F3: grpc's marshal of a
+reply holding them writes their size caches, which protobuf's invariant owns): `evIs` is `EtcdPb.eventRoC`
+at the event's content (`evCOf`), its key-value `kvPtrFixed`, `EtcdPb.kvRoC` at `kvCOf`. A batch holds its
+watcher's own copies (`evOwn`, k8s 7f-3b: `newWatcherBatch` copies each event per watcher): the fields
+read-only and the runtime cells in protobuf's invariant (`evRd`), the `PrevKv` field owned (`evPk`), which
+the response hands to its receiver. Clients use the laws (`*_intro`, `*_fields`), never the bodies.
 `ownEventBatch eb B` owns the batch struct, its slice and its copies; `ownWatcherBatch wb Bm` the
 map and each batch. The members' mutable fields are the caller's (`ownStates ST`).
 -/
@@ -23,6 +25,8 @@ module
 
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.InvWatchGroup
 public import Proof.go_etcd_io.etcd.cache.v3.InvEtcd
+public import Proof.go_etcd_io.etcd.api.v3.mvccpb.PbEventIntro
+public import Proof.go_etcd_io.etcd.api.v3.mvccpb.PbKeyValueIntro
 
 @[expose] public section
 
@@ -304,6 +308,10 @@ theorem minRevOf_chooseRst (curRev : w64) (D S : GMap Loc Unit) (ST : GMap Loc W
 
 /-! ## Ownership -/
 
+/-- The protobuf content of the model's key-value `kv` (no unknown fields). -/
+def kvCOf (kv : EtcdKv) : EtcdPb.KvC :=
+  ⟨kv.key, kv.createRev, kv.modRev, kv.version, kv.value, kv.lease, []⟩
+
 section reprs
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
@@ -311,62 +319,32 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
 
-/-- A `*mvccpb.KeyValue` holding `kv`, read-only for good (as `kvPtrIs true`, persistent). -/
+/-- **A `*mvccpb.KeyValue` holding `kv`, frozen for good** (D-W): protobuf's frozen `KeyValue` at `kv`'s content
+with no unknown fields (`EtcdPb.kvRoC`: its six fields and its key's and value's bytes read-only, its runtime
+cells in protobuf's invariant, `pbMsg`), so that grpc's marshal of a reply holding it writes only what the
+invariant owns (F3). -/
 def kvPtrFixed (p : Loc) (kv : EtcdKv) : IProp GF :=
-  iprop(∃ (ks vs : GoSlice) (st : google_golang_org.protobuf.internal.impl.MessageState)
-    (uf : GoSlice) (sc : w32),
-    ks ↦*□ kv.key ∗ vs ↦*□ kv.value ∗
-    p ↦□ ({
-      state' := st, Key' := ks, CreateRevision' := kv.createRev, ModRevision' := kv.modRev,
-      Version' := kv.version, Value' := vs, Lease' := kv.lease, unknownFields' := uf,
-      sizeCache' := sc } : go_etcd_io.etcd.api.v3.mvccpb.KeyValue))
+  EtcdPb.kvRoC p (kvCOf kv)
 
 instance kvPtrFixed_persistent (p : Loc) (kv : EtcdKv) :
     Persistent (kvPtrFixed (GF := GF) p kv) := by
   unfold kvPtrFixed; infer_instance
 
-/-- A key-value points-to as the fields the watchers read (`Key`, `ModRevision`). -/
-theorem kv_fields (l : Loc) (v : go_etcd_io.etcd.api.v3.mvccpb.KeyValue) (dq : DFrac) :
-    (l ↦{dq} v : IProp GF) ⊢
-      l.[go_etcd_io.etcd.api.v3.mvccpb.KeyValue, go!"Key"] ↦{dq} v.Key' ∗
-        l.[go_etcd_io.etcd.api.v3.mvccpb.KeyValue, go!"ModRevision"] ↦{dq} v.ModRevision' := by
-  iintro H
-  icases typedPointsto_split _ _ _ $$ H with H
-  simp only [TypedPointsto.typedPointstoDef]
-  iNamed H
-  iframe Key ModRevision
-
-/-- An event points-to as its fields `Type`, `Kv`, `PrevKv`. -/
-theorem event_fields (l : Loc) (v : go_etcd_io.etcd.api.v3.mvccpb.Event) (dq : DFrac) :
-    (l ↦{dq} v : IProp GF) ⊢
-      l.[go_etcd_io.etcd.api.v3.mvccpb.Event, go!"Type"] ↦{dq} v.Type' ∗
-        l.[go_etcd_io.etcd.api.v3.mvccpb.Event, go!"Kv"] ↦{dq} v.Kv' ∗
-        l.[go_etcd_io.etcd.api.v3.mvccpb.Event, go!"PrevKv"] ↦{dq} v.PrevKv' := by
-  iintro H
-  icases typedPointsto_split _ _ _ $$ H with H
-  simp only [TypedPointsto.typedPointstoDef]
-  simp only [named]
-  icases H with ⟨-, HT, HK, HP, -⟩
-  iframe HT HK HP
-
 /-- The type of an event: `Event_DELETE` or `Event_PUT`. -/
 def evType (ev : EvM) : w32 := if ev.del then W32 1 else W32 0
 
-/-- An event, read-only for good (events are shared by the batches of all watchers): its
-type, its key-value, its previous key-value or `nil`. -/
+/-- The protobuf content of the model's event `ev`: its type, its key-value (present), its previous one, no
+unknown fields. -/
+def evCOf (ev : EvM) : EtcdPb.EventC := ⟨evType ev, some (kvCOf ev.kv), ev.prevKv.map kvCOf, []⟩
+
+/-- **An event, frozen for good** (events are shared by the batches of all watchers; D-W): protobuf's frozen
+`Event` at `ev`'s content (`EtcdPb.eventRoC`: its type and its `Kv`/`PrevKv` pointers read-only, each a frozen
+`KeyValue` (`kvPtrFixed`) or `nil`, its runtime cells in `pbMsg`, no unknown fields). -/
 def evIs (e : Loc) (ev : EvM) : IProp GF :=
-  iprop(∃ (p q : Loc) (st : google_golang_org.protobuf.internal.impl.MessageState)
-    (uf : GoSlice) (sc : w32), ⌜e ≠ null ∧ p ≠ null⌝ ∗
-    e ↦□ ({ state' := st, Type' := evType ev, Kv' := p, PrevKv' := q, unknownFields' := uf,
-            sizeCache' := sc } : go_etcd_io.etcd.api.v3.mvccpb.Event) ∗
-    kvPtrFixed p ev.kv ∗
-    (match ev.prevKv with
-     | none => ⌜q = null⌝
-     | some pk => kvPtrFixed q pk))
+  EtcdPb.eventRoC e (evCOf ev)
 
 instance evIs_persistent (e : Loc) (ev : EvM) : Persistent (evIs (GF := GF) e ev) := by
-  unfold evIs
-  cases ev.prevKv <;> infer_instance
+  unfold evIs; infer_instance
 
 /-! ### A watcher's own copy of an event (k8s 7f-3b)
 
@@ -386,18 +364,21 @@ instance prevKvIs_persistent (q : Loc) (pk : Option EtcdKv) :
     Persistent (prevKvIs (GF := GF) q pk) := by
   unfold prevKvIs; cases pk <;> infer_instance
 
-/-- **An event's fields but `PrevKv`, read-only for good** (persistent): its type, its key-value
-(a non-nil pointer, `kvPtrFixed`) and its protobuf bookkeeping. What the readers of an event
-(`eventBatch.add`, the filters, `IsCreateEvent`) need. -/
+omit package_sem in
+/-- A previous key-value pointer is protobuf's optional frozen `KeyValue` at its content. -/
+theorem prevKvIs_optKv (q : Loc) (pk : Option EtcdKv) :
+    prevKvIs (GF := GF) q pk = EtcdPb.optKv q (pk.map kvCOf) := by
+  cases pk <;> rfl
+
+/-- **An event's fields but `PrevKv`, read-only for good** (persistent): its type, its key-value (a non-nil
+pointer, `kvPtrFixed`), and its runtime cells in protobuf's invariant with no unknown fields (`pbMsg`; D-W: a
+watcher's copy, whose `PrevKv` stays owned until `sendWatch`, is frozen piece by piece, `eventRoC_of_frozen`).
+What the readers of an event (`eventBatch.add`, the filters, `IsCreateEvent`) need. -/
 def evRd (e : Loc) (ev : EvM) : IProp GF :=
-  iprop(∃ (p : Loc) (st : google_golang_org.protobuf.internal.impl.MessageState)
-    (uf : GoSlice) (sc : w32), ⌜e ≠ null ∧ p ≠ null⌝ ∗
-    e.[go_etcd_io.etcd.api.v3.mvccpb.Event, go!"state"] ↦□ st ∗
+  iprop(∃ p : Loc, ⌜e ≠ null ∧ p ≠ null⌝ ∗
     e.[go_etcd_io.etcd.api.v3.mvccpb.Event, go!"Type"] ↦□ evType ev ∗
     e.[go_etcd_io.etcd.api.v3.mvccpb.Event, go!"Kv"] ↦□ p ∗
-    e.[go_etcd_io.etcd.api.v3.mvccpb.Event, go!"unknownFields"] ↦□ uf ∗
-    e.[go_etcd_io.etcd.api.v3.mvccpb.Event, go!"sizeCache"] ↦□ sc ∗
-    kvPtrFixed p ev.kv)
+    kvPtrFixed p ev.kv ∗ pbMsg go_etcd_io.etcd.api.v3.mvccpb.Event e [])
 
 instance evRd_persistent (e : Loc) (ev : EvM) : Persistent (evRd (GF := GF) e ev) := by
   unfold evRd; infer_instance
@@ -440,86 +421,179 @@ theorem bigSepL_filter_drop {A : Type} (p : A → Bool) (Φ : A → IProp GF) (l
         ((sep_mono_right ih).trans (BigSepL.bigSepL_cons (Φ := fun _ x => Φ x)).2)
     · exact (BigSepL.bigSepL_cons (Φ := fun _ x => Φ x)).1.trans (sep_elim_right.trans ih)
 
+/-! ### The laws of the three representations
+
+What every module outside this one uses of `kvPtrFixed`, `evIs` and `evRd` (none unfolds them, PRINCIPLES "A
+client does not unfold … any other module's"): how a fresh literal becomes one (`*_intro`, at any mask: protobuf's
+invariant is allocated there, `pbMsg_alloc`), and what a reader sees of one (`*_fields`). -/
+
+omit package_sem in
+/-- **A `*mvccpb.KeyValue` literal, fixed for good**: owned, its fields `kv`'s, its unknown fields nil, its key
+and value bytes at any fraction (protobuf's `kvRoC_intro`). -/
+theorem kvPtrFixed_intro (p : Loc) (st : google_golang_org.protobuf.internal.impl.MessageState)
+    (ks vs : GoSlice) (sc : w32) (kv : EtcdKv) (dk dv : DFrac) (E : CoPset) :
+    (p ↦ ({ state' := st, Key' := ks, CreateRevision' := kv.createRev, ModRevision' := kv.modRev,
+            Version' := kv.version, Value' := vs, Lease' := kv.lease, unknownFields' := slice.nil,
+            sizeCache' := sc } : go_etcd_io.etcd.api.v3.mvccpb.KeyValue) : IProp GF) ∗
+      ks ↦*{dk} kv.key ∗ vs ↦*{dv} kv.value ⊢ |={E}=> kvPtrFixed p kv := by
+  unfold kvPtrFixed
+  exact EtcdPb.kvRoC_intro p _ kv.key kv.value dk dv rfl E
+
+omit package_sem in
+/-- **A fixed key-value's fields**: not nil, its six visible fields read-only at `kv`'s, its key's and value's
+bytes read-only (protobuf's `kvRoC_fields`). -/
+theorem kvPtrFixed_fields (p : Loc) (kv : EtcdKv) :
+    kvPtrFixed (GF := GF) p kv ⊢ ⌜p ≠ null⌝ ∗ ∃ ks vs : GoSlice,
+      p.[go_etcd_io.etcd.api.v3.mvccpb.KeyValue, go!"Key"] ↦□ ks ∗ ks ↦*□ kv.key ∗
+      p.[go_etcd_io.etcd.api.v3.mvccpb.KeyValue, go!"CreateRevision"] ↦□ kv.createRev ∗
+      p.[go_etcd_io.etcd.api.v3.mvccpb.KeyValue, go!"ModRevision"] ↦□ kv.modRev ∗
+      p.[go_etcd_io.etcd.api.v3.mvccpb.KeyValue, go!"Version"] ↦□ kv.version ∗
+      p.[go_etcd_io.etcd.api.v3.mvccpb.KeyValue, go!"Value"] ↦□ vs ∗ vs ↦*□ kv.value ∗
+      p.[go_etcd_io.etcd.api.v3.mvccpb.KeyValue, go!"Lease"] ↦□ kv.lease := by
+  iintro #H
+  iunfold kvPtrFixed at H
+  icases EtcdPb.kvRoC_fields p (kvCOf kv) $$ H with ⟨%Hn, %ks, %vs, #Hf, #Hk, #Hv⟩
+  iunfold EtcdPb.kvFields at Hf
+  icases Hf with ⟨#H1, #H2, #H3, #H4, #H5, #H6⟩
+  simp only [kvCOf]
+  isplitr
+  · ipureintro; exact Hn
+  iexists ks, vs
+  iframe #
+
+omit package_sem in
+/-- **An `*mvccpb.Event` literal, shared for good**: owned, its type `ev`'s, its key-value fixed, its previous
+one `ev`'s (`prevKvIs`), its unknown fields nil (its runtime cells go to protobuf's invariant, `pbMsg_alloc`;
+then protobuf's `eventRoC_of_frozen`). -/
+theorem evIs_intro (e p q : Loc) (st : google_golang_org.protobuf.internal.impl.MessageState) (sc : w32)
+    (ev : EvM) (E : CoPset) :
+    (e ↦ ({ state' := st, Type' := evType ev, Kv' := p, PrevKv' := q, unknownFields' := slice.nil,
+            sizeCache' := sc } : go_etcd_io.etcd.api.v3.mvccpb.Event) : IProp GF) ∗
+      kvPtrFixed p ev.kv ∗ prevKvIs q ev.prevKv ⊢ |={E}=> evIs e ev := by
+  iintro ⟨He, #Hkv, #Hq⟩
+  ihave %Hnn := typedPointsto_not_null _ _ _ $$ He
+  iStructNamed He
+  ipersist Type'
+  ipersist Kv
+  ipersist PrevKv
+  imod pbMsg_alloc go_etcd_io.etcd.api.v3.mvccpb.Event e st sc slice.nil [] E (ufWire_nil _)
+    $$ [state sizeCache unknownFields] with #Hpb
+  · iframe
+    iapply (ownSlice_nil (V := w8) (DFrac.own 1))
+  imodintro
+  iunfold evIs
+  iunfold kvPtrFixed at Hkv
+  simp only [evCOf, prevKvIs_optKv]
+  iapply (EtcdPb.eventRoC_of_frozen e (evType ev) p q (some (kvCOf ev.kv)) (ev.prevKv.map kvCOf))
+  rw [show EtcdPb.optKv (GF := GF) p (some (kvCOf ev.kv)) = EtcdPb.kvRoC p (kvCOf ev.kv) from rfl]
+  iframe Type' Kv PrevKv Hkv Hq Hpb
+  ipureintro; exact Hnn
+
+omit package_sem in
+/-- **A shared event is protobuf's frozen event at its content** (`evCOf`; D-W): what a reply's producer hands
+protobuf (the restated Watch reply model's events, `v3rpc.pbWatchResponseU_send_intro`). -/
+theorem evIs_roC (e : Loc) (ev : EvM) : evIs (GF := GF) e ev ⊣⊢ EtcdPb.eventRoC e (evCOf ev) := by
+  unfold evIs; exact .rfl
+
+omit package_sem in
+/-- **A shared event's fields**: not nil, its type, its key-value pointer (not nil, fixed) and its `PrevKv`
+pointer (`prevKvIs`) read-only (protobuf's `eventRoC_fields`). -/
+theorem evIs_fields (e : Loc) (ev : EvM) :
+    evIs (GF := GF) e ev ⊢ ∃ p q : Loc, ⌜e ≠ null ∧ p ≠ null⌝ ∗
+      e.[go_etcd_io.etcd.api.v3.mvccpb.Event, go!"Type"] ↦□ evType ev ∗
+      e.[go_etcd_io.etcd.api.v3.mvccpb.Event, go!"Kv"] ↦□ p ∗
+      e.[go_etcd_io.etcd.api.v3.mvccpb.Event, go!"PrevKv"] ↦□ q ∗
+      kvPtrFixed p ev.kv ∗ prevKvIs q ev.prevKv := by
+  iintro #H
+  iunfold evIs at H
+  icases EtcdPb.eventRoC_fields e (evCOf ev) $$ H with ⟨%Hn, %p, %q, #HT, #HK, #HP, #Hk, #Hq⟩
+  simp only [evCOf]
+  rw [show EtcdPb.optKv (GF := GF) p (some (kvCOf ev.kv)) = kvPtrFixed p ev.kv from rfl,
+    ← prevKvIs_optKv]
+  ihave #Hk' := Hk
+  icases kvPtrFixed_fields p ev.kv $$ Hk' with ⟨%Hpn, -⟩
+  iexists p, q
+  isplitr
+  · ipureintro; exact ⟨Hn, Hpn⟩
+  iframe HT HK HP Hk' Hq
+
+omit package_sem in
+/-- **A copy's read-only fields**: not nil, its type and its key-value pointer (not nil, fixed). -/
+theorem evRd_fields (e : Loc) (ev : EvM) :
+    evRd (GF := GF) e ev ⊢ ∃ p : Loc, ⌜e ≠ null ∧ p ≠ null⌝ ∗
+      e.[go_etcd_io.etcd.api.v3.mvccpb.Event, go!"Type"] ↦□ evType ev ∗
+      e.[go_etcd_io.etcd.api.v3.mvccpb.Event, go!"Kv"] ↦□ p ∗ kvPtrFixed p ev.kv := by
+  iintro #H
+  iunfold evRd at H
+  icases H with ⟨%p, %Hnn, #HT, #HK, #Hkv, -⟩
+  iexists p
+  iframe HT HK Hkv
+  ipureintro; exact Hnn
+
+omit package_sem in
+/-- **A copy's read-only fields do not depend on its previous key-value.** -/
+theorem evRd_prevKv (e : Loc) (ev : EvM) (pk : Option EtcdKv) :
+    evRd (GF := GF) e ev ⊢ evRd e { ev with prevKv := pk } := by
+  unfold evRd evType; exact .rfl
+
 /-- An event's key-value pointer and its mod revision, read-only. -/
 theorem evRd_modRev (e : Loc) (ev : EvM) :
     evRd (GF := GF) e ev ⊢ ∃ p : Loc,
       e.[go_etcd_io.etcd.api.v3.mvccpb.Event, go!"Kv"] ↦□ p ∗
       p.[go_etcd_io.etcd.api.v3.mvccpb.KeyValue, go!"ModRevision"] ↦□ ev.kv.modRev := by
   iintro #H
-  iunfold evRd at H
-  icases H with ⟨%p, %st, %uf, %sc, %Hnn, -, -, #Hk, -, -, #Hkv⟩
-  iunfold kvPtrFixed at Hkv
-  icases Hkv with ⟨%ks, %vs, %kst, %kuf, %ksc, -, -, #Hkp⟩
-  icases kv_fields _ _ _ $$ Hkp with ⟨-, #HkM⟩
+  icases evRd_fields e ev $$ H with ⟨%p, -, -, #Hk, #Hkv⟩
+  icases kvPtrFixed_fields p ev.kv $$ Hkv with ⟨-, %ks, %vs, -, -, -, #HkM, -, -, -, -⟩
   iexists p
   iframe Hk HkM
 
-/-- A shared event's fields but `PrevKv`. -/
-theorem evIs_evRd (e : Loc) (ev : EvM) : evIs (GF := GF) e ev ⊢ evRd e ev := by
-  iintro #H
-  iunfold evIs at H
-  icases H with ⟨%p, %q, %st, %uf, %sc, %Hnn, #Hev, #Hkv, -⟩
-  icases typedPointsto_split _ _ _ $$ Hev with Hev
-  simp only [TypedPointsto.typedPointstoDef]
-  iNamed Hev
-  iunfold evRd
-  iexists p, st, uf, sc
-  iframe state Type' Kv unknownFields sizeCache Hkv
-  ipureintro; exact Hnn
-
-/-- A watcher's copy, as allocated (`&mvccpb.Event{Type, Kv, PrevKv}`): its fields but `PrevKv`
-made read-only for good. -/
+/-- A watcher's copy, as allocated (`&mvccpb.Event{Type, Kv, PrevKv}`, its unknown fields nil): its fields but
+`PrevKv` made read-only for good, its runtime cells in protobuf's invariant. -/
 theorem evOwn_intro (e p q : Loc) (st : google_golang_org.protobuf.internal.impl.MessageState)
-    (uf : GoSlice) (sc : w32) (ev : EvM) (hp : p ≠ null) :
-    (e ↦ ({ state' := st, Type' := evType ev, Kv' := p, PrevKv' := q, unknownFields' := uf,
+    (sc : w32) (ev : EvM) (hp : p ≠ null) (E : CoPset) :
+    (e ↦ ({ state' := st, Type' := evType ev, Kv' := p, PrevKv' := q, unknownFields' := slice.nil,
             sizeCache' := sc } : go_etcd_io.etcd.api.v3.mvccpb.Event) : IProp GF) ∗
-      kvPtrFixed p ev.kv ∗ prevKvIs q ev.prevKv ⊢ |==> evOwn e ev := by
+      kvPtrFixed p ev.kv ∗ prevKvIs q ev.prevKv ⊢ |={E}=> evOwn e ev := by
   iintro ⟨He, #Hkv, #Hq⟩
-  ihave %Hnn := typedPointsto_not_null $$ He
-  icases typedPointsto_split _ _ _ $$ He with He
-  simp only [TypedPointsto.typedPointstoDef]
-  iNamed He
-  ipersist state
+  ihave %Hnn := typedPointsto_not_null _ _ _ $$ He
+  iStructNamed He
   ipersist Type'
   ipersist Kv
-  ipersist unknownFields
-  ipersist sizeCache
+  imod pbMsg_alloc go_etcd_io.etcd.api.v3.mvccpb.Event e st sc slice.nil [] E (ufWire_nil _)
+    $$ [state sizeCache unknownFields] with #Hpb
+  · iframe
+    iapply (ownSlice_nil (V := w8) (DFrac.own 1))
   imodintro
   iunfold evOwn
   isplitr
   · iunfold evRd
-    iexists p, st, uf, sc
-    iframe state Type' Kv unknownFields sizeCache Hkv
+    iexists p
+    iframe Type' Kv Hkv Hpb
     ipureintro; exact ⟨Hnn, hp⟩
   · iunfold evPk
     iexists q
     iframe PrevKv Hq
 
 /-- A watcher's copy given up for good (handed to a reader that needs no write): the shared
-event's form, its `PrevKv` field made read-only too. -/
+event's form, its `PrevKv` field made read-only too (protobuf's `eventRoC_of_frozen`). -/
 theorem evOwn_persist (e : Loc) (ev : EvM) (q : Qp) :
     evOwn (GF := GF) e ev q ⊢ |==> evIs e ev := by
   iintro H
   iunfold evOwn at H
   icases H with ⟨#Hr, Hp⟩
   iunfold evRd at Hr
-  icases Hr with ⟨%p, %st, %uf, %sc, %Hnn, #Hs, #Ht, #Hk, #Hu, #Hz, #Hkv⟩
+  icases Hr with ⟨%p, %Hnn, #Ht, #Hk, #Hkv, #Hpb⟩
   iunfold evPk at Hp
   icases Hp with ⟨%pq, Hpk, #Hq⟩
   ipersist Hpk
   imodintro
   iunfold evIs
-  iexists p, pq, st, uf, sc
-  isplitr
-  · ipureintro; exact Hnn
-  isplitr
-  · iapply typedPointsto_combine _ _ _ Hnn.1
-    simp only [TypedPointsto.typedPointstoDef]
-    simp only [named]
-    iframe Hs Ht Hk Hpk Hu Hz
-  iframe Hkv
-  iunfold prevKvIs at Hq
-  cases ev.prevKv <;> iexact Hq
+  iunfold kvPtrFixed at Hkv
+  simp only [evCOf, prevKvIs_optKv]
+  iapply (EtcdPb.eventRoC_of_frozen e (evType ev) p pq (some (kvCOf ev.kv)) (ev.prevKv.map kvCOf))
+  rw [show EtcdPb.optKv (GF := GF) p (some (kvCOf ev.kv)) = EtcdPb.kvRoC p (kvCOf ev.kv) from rfl]
+  iframe Ht Hk Hpk Hkv Hq Hpb
+  ipureintro; exact Hnn.1
 
 /-- Copies given up for good. -/
 theorem evOwns_persist (l : List (Loc × EvM)) (q : Qp) :

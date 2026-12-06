@@ -296,6 +296,7 @@ def leaseGrantedRespAt (E : apply.AEnv GF) (resp : Loc) (reqTTL id : w64) : IPro
     structFieldRef etcdserverpb.LeaseGrantResponse go!"ID" resp ↦□ id ∗ ⌜id ≠ W64 0⌝ ∗
     structFieldRef etcdserverpb.LeaseGrantResponse go!"TTL" resp ↦□ ttl ∗
     structFieldRef etcdserverpb.LeaseGrantResponse go!"Error" resp ↦□ e ∗
+    pbMsg etcdserverpb.ResponseHeader h [] ∗ pbMsg etcdserverpb.LeaseGrantResponse resp [] ∗
     ∃ l : Loc, lease.leaseLiveFrom (mvcc.api.mvccLeases E.γ) i id l ∗ lease.leaseReqIs (mvcc.api.mvccLeases E.γ) id reqTTL)
 
 theorem leaseGrantedResp_iff_at (E : apply.AEnv GF) (resp : Loc) (reqTTL : w64) :
@@ -320,14 +321,14 @@ theorem leaseGrantResM_true_id (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (to
   iintro ⟨Hr, ⟨%id, %hm, %L, #Hid, #Hb, #Hp, HQ⟩⟩
   ihave ⟨%id', Hr⟩ := (leaseGrantedResp_iff_at E resp ttl).1 $$ Hr
   iunfold leaseGrantedRespAt at Hr
-  icases Hr with ⟨%t, %e, %i, %h, %rv, #Hh, #Hrv, %Hrv0, #Hlb, Hown, #Hid', %Hid0, #Ht, #He, %l, #Hl, #Hq⟩
+  icases Hr with ⟨%t, %e, %i, %h, %rv, #Hh, #Hrv, %Hrv0, #Hlb, Hown, #Hid', %Hid0, #Ht, #He, #Hhpb, #Hrpb, %l, #Hl, #Hq⟩
   icombine Hid Hid' gives %Heq
   subst Heq
   iexists id, hm, L
   iframe Hb Hp HQ
   iunfold leaseGrantedRespAt
   iexists t, e, i, h, rv
-  iframe Hh Hrv Hlb Hown Hid Ht He
+  iframe Hh Hrv Hlb Hown Hid Ht He Hhpb Hrpb
   isplitr
   · ipureintro; exact Hrv0
   isplitr

@@ -260,9 +260,22 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
+/-- **What the exact-size reader's `Close` returns** (F2b-1, 2026-12-05; `examples/axiomcx/pipeclose`):
+`pkg/ioutil`'s `exactReadCloser.Close` returns `rc.Close()`'s error (the pipe reader's: `nil`,
+`io.rcCloseOk`), then `ErrShortRead` if fewer than the total bytes were read, else `nil`. `ErrShortRead`
+is `fmt.Errorf("ioutil: short read")`, which without a verb is `errors.New`: an `*errors.errorString`
+whose `Error()` returns its message. -/
+def closeErr (err : GoInterface) : IProp GF :=
+  iprop(⌜err = GoInterface.nil⌝ ∨ ∃ (x : Loc) (msg : GoString),
+    ⌜err = interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #x⌝ ∗
+    □ ∀ Φ : val → IProp GF, ▷ Φ #msg -∗
+      WP (App (Val #(methods (go.GoType.PointerType _root_.Perennial.errors.errorString.ty)
+        go!"Error" #x)) (Val #())) {{ Φ }})
+
 /-- `m`'s fields, read-only (see the file header; opaque until 2026-11-19, when `CloseWithError` was
 translated and proved): the raft message `ml`; the total size, not negative; the reader, an
-exact-size wrapper whose complete streams are `rc`'s and whose `Close` returns; `closeC`, a
+exact-size wrapper whose complete streams are `rc`'s and whose `Close` returns `snap.closeErr` (F2b-1,
+2026-12-05: `nil`, or `ioutil.ErrShortRead` after a short stream, an `*errors.errorString`); `closeC`, a
 channel of booleans whose receives carry nothing (`isChanBag` at `True`); and (prove-grpcsmall,
 2026-11-20) the raft message `ml` itself, read-only at some content (`NewMessage`'s read-only
 argument, which the promoted getters read). `NewMessage` makes it
@@ -277,7 +290,7 @@ def msgRO (m ml : Loc) (rc : GoInterface) : IProp GF :=
       □ (∀ Φ : List w8 → Prop, backend.readerStreams rc Φ -∗ backend.readerStreams rd Φ) ∗
       □ {{ (True : IProp GF) }}
           (App (Val #(methods ri.ty go!"Close" ri.v)) (Val #()))
-        {{ (err : GoInterface), RET #err; True }}) ∗
+        {{ (err : GoInterface), RET #err; closeErr err }}) ∗
     (∃ (c : Loc) (γc : ChanNames),
       structFieldRef _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Message go!"closeC" m ↦□ c ∗
       isChanBag γc c (V := Bool) (fun _ => iprop(True))) ∗

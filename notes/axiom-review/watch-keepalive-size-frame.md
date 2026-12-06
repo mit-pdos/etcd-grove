@@ -7,7 +7,7 @@ nested message's whole struct `↦□`, its `sizeCache` and `state` included: fa
 axiom or Go code outside protobuf's runtime reads these unexported cells, so no panic or wrong result follows; the
 claims are nonetheless false of the semantics.
 
-## F3: the old trusted Watch reply model (`pbWatchResponse`, registered by `v3rpc.pbWatchResponseT_reg`): **false as stated; open (fixed by the switch's S-F, and by D-W before it)**
+## F3: the old trusted Watch reply model (`pbWatchResponse`, registered by `v3rpc.pbWatchResponseT_reg`): **false as stated; fixed 2026-12-05 by D-W** (branch `grpc-dw/2026-12-05`: `mvcc.evIs := EtcdPb.eventRoC e (evCOf ev)`, `mvcc.kvPtrFixed := EtcdPb.kvRoC p (kvCOf kv)`, and C2b pins the reply's and header's unknown fields; in-depth review `dw-watch-model-review.md`: survives)
 
 **The text.** The old model's `send` and `recv` (`watchRespMsg`, `watchRespRecv`,
 `Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/InvWatchStream.lean:196,224`) hold every event as `mvcc.evIs`
@@ -28,13 +28,29 @@ events and key-values at allocation: `pbMsg`/`kvRoC` in place of the `↦□` ce
 `kvPtrIs`) removes the false cells from `evIs`/`evRd`/`kvPtrFixed`; the switch's restated model owns them through
 `pbMsg`. D-W changes the meaning of the trusted old model through `evIs`, so it goes to coordinator-E first.
 
-## F4: `LeaseServer.leaseKeepAlive`'s proof frames the reply's owned runtime cells across `Send` (consequence of the old trusted `keepAliveRespMsg`): **open (fixed by the KeepAlive producer law K2, and by the switch)**
+## F4: `LeaseServer.leaseKeepAlive`'s proof frames the reply's owned runtime cells across `Send` (consequence of the old trusted `keepAliveRespMsg`): **fixed 2026-12-05 (step A', grpc lead 11 s11k), by the KeepAlive producer law K2; for good by the switch**
 
 `v3rpc/LeaseServer__leaseKeepAlive.lean` splits the reply literal (`iStructNamed «$r0»`, `:252`) and `ka_send`
 (`:123-136`) sends it with only `Header`/`ID`/`TTL` persisted: the owned `state`, `sizeCache` (= 0) and
 `unknownFields` of `resp` stay in the frame across `stream.Send(resp)`, which writes `sizeCache` and `state`. The
 trusted text at fault is the old model's `send` (`keepAliveRespMsg`, fields only), which takes nothing of the cells
 `Send` writes. The cells are dropped at the loop's end, so nothing is derived from them.
+
+**Fix (2026-12-05, step A' of WATCH-SB §5, proof only).** The handler is rebased onto the KeepAlive laws of
+`etcdserverpb/LeaseKeepAliveIface.lean`:
+- the received request is read through K1 `pbLeaseKeepAliveRequest_recv_view` (the positional destructuring of the
+  old model's `recv` is gone);
+- the header's hidden cells (`state`, `sizeCache`, `unknownFields`, nil) are frozen at allocation by `pbMsg_alloc`
+  (they were `iclear`ed before), and after `fill` its five fields are persisted and the header made `hdrRoC` by
+  `hdrRoC_of_frozen` (`PbRespHeaderIntro.lean`);
+- `ka_send` reassembles the reply's six cells (`state`, `Header`, `ID`, `TTL`, `unknownFields`, `sizeCache`; split
+  only for the `resp.TTL = ttl` store) into `resp ↦ v` (`typedPointsto_combine`) and gives it, with the frozen header,
+  to K2 `pbLeaseKeepAliveResponse_send_intro`, which consumes it and yields the model's `send` that `Send` takes. No
+  cell of the reply is in the proof's frame across `Send` any more. What K2 keeps of it (the old model's
+  `Header`/`ID`/`TTL` `↦□`) is inside the trusted old model's `send` until the switch replaces it by a `pbMsg`-owning
+  model (F1/F2).
+
+No spec text, definition, axiom or `sorry` changed.
 
 ## Not affected
 The client's watch proofs read decoded events through mvcc's `evIs`/`evRd`/`kvPtrFixed` (`client/v3/WatchContent.lean`,
