@@ -35,8 +35,7 @@ variable [eg : EtcdapiGS] [π : NetProtoGS] [σ : NetSlotGS]
 
 /-- See the file header. -/
 abbrev Check.spec : Prop :=
-  ∀ [ThreadBoundLe GF (2 ^ 30)] (d : EDeployment),
-  receiptBound GF ≤ 2 ^ 60 →
+  ∀ [ThreadBoundLe GF (2 ^ 30)] [ReceiptBoundLe GF (2 ^ 60)] (d : EDeployment),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi ∗ logCtx ∗ clkCtx ∗ chkStart ∗ (⌜addrOk d.Server' = false⌝ ∨ etcdapiAddr d.Server') ∗ levelTok 0 }}
     (App (Val (@! github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.Check)) (Val #d))
   {{ RET #(); ⌜addrOk d.Server' = false⌝ ∗ levelTok 0 }}

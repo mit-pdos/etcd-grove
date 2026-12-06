@@ -21945,6 +21945,7 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   of `2 ^ 63`; proof-internal, `histOpen` keeps `c + |ops| < receiptBound GF`. Rejected for now: weakening porcupine's
   `HistOk` (a re-proof of porcupine's bounds). The top level's `TopLevelDefs.etcdapiStepBound` (`2^63`) is not edited
   here (with Upamanyu). Decided-interim: OK at `2^60` on the branch (reviewer, #88 7454548154).
+  Form (lead, at landing): the premise is stated as the instance `[ReceiptBoundLe GF (2 ^ 60)]` (as `Server.spec` states its bounds), not `receiptBound GF ≤ 2 ^ 60 →` in the text (`etc/bounds-check.py`'s `spec-receipt`); same meaning.
 ## 2026-12-06: FIT (A) step 2 (direct route): the KV workload restriction in the specs' premises (#81)
 
 Common to the entries below. **Defect**: no spec can state a bound on the keys and values a cluster's writes name, so

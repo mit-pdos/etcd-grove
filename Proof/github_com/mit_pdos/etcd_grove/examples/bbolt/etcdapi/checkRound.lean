@@ -66,7 +66,8 @@ theorem checkRound.wp_proof (wp_add : history.add.spec (GF := GF) (hG := hG))
     (wp_CheckOperations : porcupine.CheckOperations.spec (GF := GF) (hG := hG))
     (Hlaw : roundWitness.law) :
     checkRound.spec (GF := GF) (hG := hG) := by
-  intro Htb d ρ r Hrb
+  intro Htb Hrbi d ρ r
+  have Hrb := Hrbi.receiptBound_le
   wp_start as ⟨#Ha, #Hlog, #Hclk, Hri, Htok⟩
   ihave #Prand : isPkgInit (PROP := IProp GF) pkg_id.math.rand $$ []
   · iPkgInit
