@@ -354,6 +354,352 @@ theorem read_es0 (E : CoPset) (hE : ↑logN ⊆ E) (ρ : Nat) (es_a : List Ev) (
       ipureintro; exact ⟨hτ, Nat.le_refl _⟩
   · iright; ileft; iexact Hn
 
+/-- A token's commit decision `o` (`askedCommit`'s `some t`, `noCommit`'s `none`). -/
+def decQ (tok : Tok) (o : Option TxnA) : IProp GF := monoListIdxOwn tok.a 0 o
+
+instance decQ_persistent tok o : Persistent (decQ (GF := GF) tok o) := by
+  unfold decQ; infer_instance
+
+theorem decQ_agree (tok : Tok) (o1 o2 : Option TxnA) :
+    (decQ (GF := GF) tok o1 ∗ decQ tok o2 : IProp GF) ⊢ ⌜o1 = o2⌝ := by
+  unfold decQ; exact dec_agree tok o1 o2
+
+theorem evOk_call (e : Ev) :
+    evOk (GF := GF) e ⊢ (∃ c, tokCall (evTok e) c ∗ ⌜clkLe c (evClk e)⌝) ∨ ⌜False⌝ := by
+  unfold evOk
+  iintro ⟨-, ⟨%c, #Hc, %h⟩, -⟩
+  ileft; iexists c; iframe Hc; ipureintro; exact h
+
+theorem recOk_call (ρ : Nat) (r : Rec) :
+    recOk (GF := GF) ρ r ⊢ (∃ c, tokCall r.tok c ∗ ⌜c = (ρ, r.call)⌝) ∨ ⌜r.call = 0 ∧ r.out.known = false⌝ := by
+  unfold recOk
+  iintro ⟨(#Hc | %h), -, -⟩
+  · ileft; iexists (ρ, r.call); iframe Hc; ipureintro; rfl
+  · iright; ipureintro; exact h
+
+theorem evOk_dec (e : Ev) :
+    evOk (GF := GF) e ⊢ (∃ o, decQ (evTok e) o ∗ ⌜∀ tok t τ, e = Ev.commit tok t τ → o = some t⌝) ∨
+      ⌜∀ tok t τ, e ≠ Ev.commit tok t τ⌝ := by
+  cases e with
+  | commit tok t τ =>
+    unfold evOk askedCommit
+    iintro ⟨-, -, ⟨#Ha, -⟩⟩
+    ileft; iexists some t
+    unfold decQ
+    simp only [evTok]
+    isplitr
+    · iexact Ha
+    ipureintro
+    intro tok' t' τ' he
+    cases he; rfl
+  | read tok τ =>
+    iintro -
+    iright; ipureintro
+    intro tok' t' τ' he; cases he
+
+theorem recOk_dec (ρ : Nat) (r : Rec) :
+    recOk (GF := GF) ρ r ⊢ (∃ o, decQ r.tok o ∗
+      ⌜(o = some r.t ∧ r.t.writable = true ∧ r.t.commit = true) ∨ o = none⌝) ∨ ⌜False⌝ := by
+  unfold recOk
+  iintro ⟨-, (⟨%Hwc, #Ha⟩ | #Hn), -⟩
+  · unfold askedCommit
+    icases Ha with ⟨#Ha, -⟩
+    ileft; iexists some r.t
+    unfold decQ
+    iframe Ha
+    ipureintro; left; exact ⟨rfl, Hwc⟩
+  · unfold noCommit
+    ileft; iexists none
+    unfold decQ
+    iframe Hn
+    ipureintro; right; rfl
+
+/-- **The round's facts** from the opened log (its durable prefix's authority, its events' facts) and
+clock (its readings' authority, last `(ρ + 1, c)`), the rounds' names, the earlier rounds' closed maps,
+the round's issued map, and the closed records' facts (see the file header); the audit's prefix `es`,
+durable, is a prefix of the log. -/
+theorem roundFacts_of (ρ c : Nat) (evs : List Ev) (δ : Nat) (L : List Clk) (rounds : List RoundNames)
+    (γr : RoundNames) (ps : List (Tok × TxnA)) (es_a es : List Ev) (abs : List Rec) (I : GMap Tok Unit)
+    (hwf : LogWf evs δ) (hL : L.getLast? = some ((ρ + 1, c) : Clk) ∧ L.Pairwise clkLt)
+    (hlen : rounds.length = ρ + 1) (hold : ∀ e ∈ es_a, (evClk e).1 ≤ ρ)
+    (hI : ∀ tok, (I !! tok).isSome → tok ∈ abs.map Rec.tok) (hcb : ∀ r ∈ abs, r.call < neverN)
+    (hnd : (abs.map Rec.tok).Nodup) :
+    ⊢ monoListAuthOwn (GF := GF) eg.dur 1 (durPre evs δ) -∗ monoListAuthOwn eg.clk 1 L -∗
+      monoListAuthOwn eg.rounds 1 (rounds ++ [γr]) -∗
+      ([∗list] γ ∈ rounds, roundClosed ps (nCommits es_a) γ) -∗ ghostMapAuth γr.iss 1 I -∗
+      ([∗list] p ∈ ps, ghostMapElem γr.iss p.1 DFrac.discard ()) -∗ ([∗list] e ∈ evs, evOk e) -∗
+      ([∗list] r ∈ abs, recOk (ρ + 1) r) -∗ evDur es_a -∗ evDur es -∗
+      ⌜∃ callOf decided, RoundFacts (ρ + 1) abs evs es_a callOf decided ∧ es <+: evs⌝ := by
+  iintro Hd Hc Hr Hcl HI #Hps #Hevs #Hrecs #Ha #He
+  unfold evDur
+  ihave %Hpa := mono_list_auth_lb_valid eg.dur 1 (durPre evs δ) es_a $$ Hd Ha
+  ihave %Hpe := mono_list_auth_lb_valid eg.dur 1 (durPre evs δ) es $$ Hd He
+  have hdp := durPre_prefix evs δ
+  ihave %Hnow : ⌜∀ e ∈ evs, (evClk e).1 ≤ ρ + 1⌝ $$ [Hc]
+  · iapply (pure_forall (PROP := IProp GF)).2
+    iintro %e
+    by_cases he : e ∈ evs
+    · ihave He' := BigSepL.bigSepL_mem (Φ := fun e : Ev => evOk (GF := GF) e) he $$ Hevs
+      unfold evOk clkLb
+      icases He' with ⟨⟨%L0, Hlb, %hτ⟩, -, -⟩
+      ihave %Hp := mono_list_auth_lb_valid eg.clk 1 L L0 $$ Hc Hlb
+      ipureintro
+      intro _
+      rcases clk_le_last hL.1 hL.2 (Hp.2.subset hτ) with h | h
+      · simp [h]
+      · unfold clkLt at h; simp only at h; omega
+    · ipureintro; intro h; exact absurd h he
+  ihave %Hwin : ⌜∀ tok t τ, Ev.commit tok t τ ∈ evs.drop es_a.length → tok ∈ abs.map Rec.tok⌝
+    $$ [Hr Hcl HI Hd]
+  · iapply (pure_forall (PROP := IProp GF)).2; iintro %tok
+    iapply (pure_forall (PROP := IProp GF)).2; iintro %t
+    iapply (pure_forall (PROP := IProp GF)).2; iintro %τ
+    by_cases hd : Ev.commit tok t τ ∈ evs.drop es_a.length
+    · have he : Ev.commit tok t τ ∈ evs := List.mem_of_mem_drop hd
+      ihave He' := BigSepL.bigSepL_mem (Φ := fun e : Ev => evOk (GF := GF) e) he $$ Hevs
+      unfold evOk
+      try simp only [evTok, evClk]
+      icases He' with ⟨-, ⟨%c', #Hcall, %hle⟩, #Hask⟩
+      unfold tokCall issuedIn roundIs
+      icases Hcall with ⟨-, -, ⟨%γ, #Hri, #Hel⟩⟩
+      ihave %Hγ := mono_list_auth_idx_lookup eg.rounds 1 (rounds ++ [γr]) c'.1 γ $$ Hr Hri
+      by_cases hc1 : c'.1 < rounds.length
+      · rw [List.getElem?_append_left hc1] at Hγ
+        ihave Hcli := BigSepL.bigSepL_lookup (Φ := fun _ γ => roundClosed (GF := GF) ps (nCommits es_a) γ)
+          Hγ $$ Hcl
+        unfold roundClosed
+        icases Hcli with ⟨%I', HI', #Hset⟩
+        ihave %HIt := ghost_map_lookup $$ HI' Hel
+        ihave Hs := BigSepM.bigSepM_lookup (Φ := fun tok _ => tokSettled (GF := GF) ps (nCommits es_a) tok)
+          HIt $$ Hset
+        unfold tokSettled
+        icases Hs with (%Hp | #Hn | #Hdur)
+        · obtain ⟨p, hp, hpt⟩ := List.mem_map.1 Hp
+          ihave Hpe := BigSepL.bigSepL_mem
+            (Φ := fun p : Tok × TxnA => ghostMapElem (GF := GF) γr.iss p.1 DFrac.discard ()) hp $$ Hps
+          rw [hpt]
+          ihave %HIp := ghost_map_lookup $$ HI Hpe
+          ipureintro; intro _; exact hI tok (Option.isSome_iff_exists.2 ⟨(), HIp⟩)
+        · unfold askedCommit noCommit
+          icases Hask with ⟨#Hask1, -⟩
+          ihave %Hag := mono_list_idx_agree tok.a 0 _ _ $$ Hask1 Hn
+          cases Hag
+        · unfold commitDurLe
+          icases Hdur with ⟨%es'', %t', %τ', #Hes'', %Hm⟩
+          unfold evDur
+          ihave %Hp'' := mono_list_auth_lb_valid eg.dur 1 (durPre evs δ) es'' $$ Hd Hes''
+          ipureintro; intro hd'
+          exact (commit_not_after hwf (Hpa.2.trans hdp) (Hp''.2.trans hdp) Hm.2 Hm.1 hd').elim
+      · have hlt := (List.getElem?_eq_some_iff.1 Hγ).1
+        simp only [List.length_append, List.length_singleton] at hlt
+        have hc2 : c'.1 = rounds.length := by omega
+        rw [List.getElem?_append_right (by omega), hc2, Nat.sub_self] at Hγ
+        simp only [List.getElem?_cons_zero, Option.some.injEq] at Hγ
+        subst Hγ
+        ihave %HIt := ghost_map_lookup $$ HI Hel
+        ipureintro; intro _; exact hI tok (Option.isSome_iff_exists.2 ⟨(), HIt⟩)
+    · ipureintro; intro h; exact absurd h hd
+  ihave %Hkn : ⌜∀ r ∈ abs, r.out.known = true →
+      (∃ es τ, es <+: evs ∧ knownEvP r.tok r.t r.out.results es τ ∧ clkLt τ (ρ + 1, r.ret)) ∨
+        (r.t.writable = false ∧ r.t.ops = [] ∧ r.out.results = [] ∧ r.call < r.ret)⌝ $$ [Hd]
+  · iapply (pure_forall (PROP := IProp GF)).2
+    iintro %r
+    by_cases hr : r ∈ abs
+    · by_cases hk : r.out.known = true
+      · ihave Hr := BigSepL.bigSepL_mem (Φ := fun r : Rec => recOk (GF := GF) (ρ + 1) r) hr $$ Hrecs
+        unfold recOk recOut knownEvB
+        rw [if_pos hk]
+        icases Hr with ⟨-, -, (⟨%es', %τ, #Hes, %Hk⟩ | %Hdf)⟩
+        · unfold evDur
+          ihave %Hp := mono_list_auth_lb_valid eg.dur 1 (durPre evs δ) es' $$ Hd Hes
+          ipureintro
+          intro _ _
+          left; exact ⟨es', τ, Hp.2.trans hdp, Hk.1, Hk.2⟩
+        · ipureintro; intro _ _; right; exact Hdf
+      · ipureintro; intro _ h; exact absurd h hk
+    · ipureintro; intro h; exact absurd h hr
+  ihave %Hun : ⌜∀ r ∈ abs, r.out.known = false → r.ret = neverN⌝ $$ []
+  · iapply (pure_forall (PROP := IProp GF)).2
+    iintro %r
+    by_cases hr : r ∈ abs
+    · by_cases hk : r.out.known = false
+      · ihave Hr := BigSepL.bigSepL_mem (Φ := fun r : Rec => recOk (GF := GF) (ρ + 1) r) hr $$ Hrecs
+        unfold recOk recOut
+        rw [if_neg (by rw [hk]; decide)]
+        icases Hr with ⟨-, -, %Hret⟩
+        ipureintro; intro _ _; exact Hret
+      · ipureintro; intro _ h; exact absurd h hk
+    · ipureintro; intro h; exact absurd h hr
+  icases gather evTok evOk tokCall (fun e c => clkLe c (evClk e)) (fun _ => False) evOk_call evs $$ Hevs
+    with ⟨%lce, #Hlce, %Hlce⟩
+  icases gather Rec.tok (recOk (ρ + 1)) tokCall (fun r c => c = ((ρ + 1, r.call) : Clk))
+    (fun r => r.call = 0 ∧ r.out.known = false) (recOk_call (ρ + 1)) abs $$ Hrecs with ⟨%lcr, #Hlcr, %Hlcr⟩
+  icases gather evTok evOk decQ (fun e o => ∀ tok t τ, e = Ev.commit tok t τ → o = some t)
+    (fun e => ∀ tok t τ, e ≠ Ev.commit tok t τ) evOk_dec evs $$ Hevs with ⟨%lde, #Hlde, %Hlde⟩
+  icases gather Rec.tok (recOk (ρ + 1)) decQ
+    (fun r o => (o = some r.t ∧ r.t.writable = true ∧ r.t.commit = true) ∨ o = none) (fun _ => False)
+    (recOk_dec (ρ + 1)) abs $$ Hrecs with ⟨%ldr, #Hldr, %Hldr⟩
+  ihave %Fc := fn_of_agree tokCall tokCall_agree (lce ++ lcr) $$ [Hlce Hlcr]
+  · iapply BigSepL.bigSepL_append.2
+    isplitl [Hlce]
+    · iexact Hlce
+    · iexact Hlcr
+  ihave %Fd := fn_of_agree decQ decQ_agree (lde ++ ldr) $$ [Hlde Hldr]
+  · iapply BigSepL.bigSepL_append.2
+    isplitl [Hlde]
+    · iexact Hlde
+    · iexact Hldr
+  ipureintro
+  have Fc' : ∀ tok τ, (tok, τ) ∈ lce ++ lcr → ((lce ++ lcr).lookup tok).getD default = τ :=
+    fun tok τ h => Fc (tok, τ) h
+  have Fd' : ∀ tok o, (tok, o) ∈ lde ++ ldr → ((lde ++ ldr).lookup tok).getD default = o :=
+    fun tok o h => Fd (tok, o) h
+  refine ⟨fun tok => ((lce ++ lcr).lookup tok).getD default,
+    fun tok => ((lde ++ ldr).lookup tok).getD default,
+    ⟨hnd, ⟨δ, hwf⟩, Hpa.2.trans hdp, fun e he => Nat.lt_succ_of_le (hold e he), Hnow, ?_, ?_, Hwin, ?_,
+      ?_, Hkn, Hun, hcb⟩, Hpe.2.trans hdp⟩
+  · intro e he
+    rcases Hlce e he with ⟨c, hc, hr⟩ | hf
+    · show clkLe (((lce ++ lcr).lookup (evTok e)).getD default) (evClk e)
+      rw [Fc' _ _ (List.mem_append_left _ hc)]; exact hr
+    · exact hf.elim
+  · intro tok t τ he
+    rcases Hlde _ he with ⟨o, ho, hr⟩ | hn
+    · show ((lde ++ ldr).lookup tok).getD default = some t
+      have := Fd' _ _ (List.mem_append_left _ ho)
+      simp only [evTok] at this
+      rw [this]; exact hr tok t τ rfl
+    · exact (hn tok t τ rfl).elim
+  · intro r hr
+    rcases Hlcr r hr with ⟨c, hc, rfl⟩ | h
+    · right
+      show ((lce ++ lcr).lookup r.tok).getD default = _
+      exact Fc' _ _ (List.mem_append_right _ hc)
+    · left; exact h
+  · intro r hr
+    rcases Hldr r hr with ⟨o, ho, (⟨rfl, hw, hc⟩ | rfl)⟩ | hf
+    · left
+      refine ⟨hw, hc, ?_⟩
+      show ((lde ++ ldr).lookup r.tok).getD default = _
+      exact Fd' _ _ (List.mem_append_right _ ho)
+    · right
+      show ((lde ++ ldr).lookup r.tok).getD default = _
+      exact Fd' _ _ (List.mem_append_right _ ho)
+    · exact hf.elim
+
+/-- **The round's facts** (`roundFacts_of`), the log and the clock opened at `CheckOperations`. -/
+theorem round_facts (ρ c : Nat) (rounds : List RoundNames) (γr : RoundNames) (ps : List (Tok × TxnA))
+    (es_a es : List Ev) (abs : List Rec) (I : GMap Tok Unit)
+    (hlen : rounds.length = ρ + 1) (hold : ∀ e ∈ es_a, (evClk e).1 ≤ ρ)
+    (hI : ∀ tok, (I !! tok).isSome → tok ∈ abs.map Rec.tok) (hcb : ∀ r ∈ abs, r.call < neverN)
+    (hnd : (abs.map Rec.tok).Nodup) :
+    £ 1 ∗ £ 1 ∗ logCtx (GF := GF) ∗ clkCtx ∗ ghostVar eg.cur (1 : Qp).half ((ρ + 1, c) : Clk) ∗
+      monoListAuthOwn eg.rounds 1 (rounds ++ [γr]) ∗
+      ([∗list] γ ∈ rounds, roundClosed ps (nCommits es_a) γ) ∗ ghostMapAuth γr.iss 1 I ∗
+      ([∗list] p ∈ ps, ghostMapElem γr.iss p.1 DFrac.discard ()) ∗
+      ([∗list] r ∈ abs, recOk (ρ + 1) r) ∗ evDur es_a ∗ evDur es ⊢ |={⊤}=>
+    ghostVar eg.cur (1 : Qp).half ((ρ + 1, c) : Clk) ∗ monoListAuthOwn eg.rounds 1 (rounds ++ [γr]) ∗
+      ([∗list] γ ∈ rounds, roundClosed ps (nCommits es_a) γ) ∗ ghostMapAuth γr.iss 1 I ∗
+      ⌜∃ evs callOf decided, RoundFacts (ρ + 1) abs evs es_a callOf decided ∧ es <+: evs⌝ := by
+  iintro ⟨Hlc1, Hlc2, #Hlog, #Hclk, Hcur, Hr, Hcl, HI, #Hps, #Hrecs, #Ha, #He⟩
+  unfold logCtx clkCtx
+  imod inv_acc (E := ⊤) (fun _ _ => CoPset.mem_full) $$ Hlog with ⟨Hi, Hclose⟩
+  imod lc_fupd_elim_later $$ Hlc1 Hi with Hi
+  unfold logInv
+  icases Hi with ⟨%g, %gs, %γE, %evs, %δ, Hgs, %Hg, HE, Hd, Hgen, %Hwf, #Hok, Hsp⟩
+  imod inv_acc (E := ⊤ \ ↑logN) clkN_sub_log $$ Hclk with ⟨Hci, Hclose2⟩
+  imod lc_fupd_elim_later $$ Hlc2 Hci with Hci
+  unfold clkInv
+  icases Hci with ⟨%L, %cur, Hca, Hc, %hL⟩
+  ihave %Hcur := ghostVar_agree eg.cur cur (1 : Qp).half ((ρ + 1, c) : Clk) (1 : Qp).half $$ Hc Hcur
+  subst Hcur
+  ihave %HF := roundFacts_of ρ c evs δ L rounds γr ps es_a es abs I Hwf hL hlen hold hI hcb hnd
+    $$ Hd Hca Hr Hcl HI Hps Hok Hrecs Ha He
+  imod Hclose2 $$ [Hca Hc] with -
+  · inext; iexists L, ((ρ + 1, c) : Clk); iframe; ipureintro; exact hL
+  imod Hclose $$ [Hgs HE Hd Hgen Hsp] with -
+  · inext
+    iexists g, gs, γE, evs, δ
+    iframe
+    isplitr
+    · ipureintro; exact Hg
+    isplitr
+    · ipureintro; exact Hwf
+    iexact Hok
+  imodintro
+  iframe
+  ipureintro
+  obtain ⟨callOf, decided, F, hes⟩ := HF
+  exact ⟨evs, callOf, decided, F, hes⟩
+
+/-- **The next round's closed rounds** (see the file header): the earlier rounds' tokens, pending
+ones issued again in this round, and this round's issued tokens, each recorded in `pre` (settled at
+`a0`, the durable log after the seal) or never asking to commit, are settled at the audit's index
+`a'` against the next round's pending transactions `ps'`. -/
+theorem next_closed (rounds : List RoundNames) (γr : RoundNames) (ps ps' : List (Tok × TxnA))
+    (a a0 a' : Nat) (I : GMap Tok Unit) (pre : List Rec) (post : List Tok)
+    (ha : a ≤ a') (ha0 : a0 ≤ a')
+    (hI : ∀ tok, (I !! tok).isSome → tok ∈ pre.map Rec.tok ∨ tok ∈ post)
+    (hps' : ∀ r ∈ pre, r.out.known = false → r.t.writable = true → r.t.commit = true →
+      r.tok ∈ ps'.map Prod.fst) :
+    ([∗list] γ ∈ rounds, roundClosed (GF := GF) ps a γ) ∗ ghostMapAuth γr.iss 1 I ∗
+      ([∗list] p ∈ ps, ghostMapElem γr.iss p.1 DFrac.discard ()) ∗ ([∗list] tok ∈ post, noCommit tok) ∗
+      ([∗list] r ∈ pre, recSettled a0 r) ⊢
+    [∗list] γ ∈ rounds ++ [γr], roundClosed ps' a' γ := by
+  iintro ⟨Hcl, HI, #Hps, #Hpost, #Hpre⟩
+  ihave #HS : (□ ∀ tok, ⌜(I !! tok).isSome⌝ → tokSettled (GF := GF) ps' a' tok) $$ []
+  · imodintro
+    iintro %tok %ht
+    rcases hI tok ht with h | h
+    · obtain ⟨r, hr, hrt⟩ := List.mem_map.1 h
+      ihave Hr := BigSepL.bigSepL_mem (Φ := fun r : Rec => recSettled (GF := GF) a0 r) hr $$ Hpre
+      rw [← hrt]
+      unfold recSettled tokSettled
+      icases Hr with (%Hu | #Hn | #Hd)
+      · ileft; ipureintro; exact hps' r hr Hu.1 Hu.2.1 Hu.2.2
+      · iright; ileft; iexact Hn
+      · iright; iright; iapply commitDurLe_mono r.tok ha0 $$ Hd
+    · unfold tokSettled
+      iright; ileft
+      iapply BigSepL.bigSepL_mem (Φ := fun tok : Tok => noCommit (GF := GF) tok) h $$ Hpost
+  ihave %HpsI : ⌜∀ p ∈ ps, (I !! p.1).isSome⌝ $$ [HI]
+  · iapply (pure_forall (PROP := IProp GF)).2; iintro %p
+    by_cases hp : p ∈ ps
+    · ihave Hpe := BigSepL.bigSepL_mem
+        (Φ := fun p : Tok × TxnA => ghostMapElem (GF := GF) γr.iss p.1 DFrac.discard ()) hp $$ Hps
+      ihave %Hl := ghost_map_lookup $$ HI Hpe
+      ipureintro; intro _; exact Option.isSome_iff_exists.2 ⟨(), Hl⟩
+    · ipureintro; intro h; exact absurd h hp
+  iapply BigSepL.bigSepL_snoc.2
+  isplitl [Hcl]
+  · iapply BigSepL.bigSepL_impl $$ Hcl
+    imodintro
+    iintro %k %γ %_ Hc
+    unfold roundClosed
+    icases Hc with ⟨%I', HI', Hset⟩
+    iexists I'
+    iframe HI'
+    iapply BigSepM.bigSepM_impl $$ Hset
+    imodintro
+    iintro %tok %u %_ #Hs
+    unfold tokSettled
+    icases Hs with (%Hp | #Hn | #Hd)
+    · obtain ⟨p, hp, hpt⟩ := List.mem_map.1 Hp
+      have hIp := HpsI p hp
+      rw [hpt] at hIp
+      ihave Hs := HS $$ %tok []
+      · ipureintro; exact hIp
+      iexact Hs
+    · iright; ileft; iexact Hn
+    · iright; iright; iapply commitDurLe_mono tok ha $$ Hd
+  · unfold roundClosed
+    iexists I
+    iframe HI
+    iapply BigSepM.bigSepM_forall_elim
+    iintro %tok %u %hu
+    iapply HS $$ %tok
+    ipureintro; exact Option.isSome_iff_exists.2 ⟨u, hu⟩
+
 end ghost
 
 end bbolt_etcdapi
