@@ -158,15 +158,15 @@ theorem put.wp_proof
   imod (show ⊢ |==> srvApi.kvLogLb (GF := GF) E.γs [] by
     unfold srvApi.kvLogLb; exact monoListLbOwn_nil _) with #HF0
   -- `s.Put(ctx, &pb.PutRequest{Key: key(i), Value: value(i)})`
-  ihave #HtokN : □ (⌜false = true⌝ → auth.ctxToken (GoInterface.ok ctx) none) $$ []
-  · iintro !> %h; cases h
+  ihave #HtokN : □ (⌜ρ.kv.au = true⌝ → auth.ctxToken (GoInterface.ok ctx) none) $$ []
+  · iintro !> %h; rw [hE] at h; cases h
   wp_apply (wp_Put s E ρ none ctx cd none «$a1_ptr» (r1PutOp i)
       (fun _ => monoNatAuthOwn γc (1 : Qp).half (i + 1)) []) $$ [Hlt HRD Hau]
     as %resp %err ⟨Hlt, HRD, Hout⟩
-  · rw [hE]
-    simp only [isServerReqM_false, putPermitM, kvWlIsM_false]
-    iframe Hlt HRD
+  · iframe Hlt HRD
     iframe #
+    rw [hE]
+    simp only [putPermitM]
     isplitr
     · iunfold idCred; ipureintro; exact hrb
     isplitr; · ipureintro; exact KVOp.inWO_none _

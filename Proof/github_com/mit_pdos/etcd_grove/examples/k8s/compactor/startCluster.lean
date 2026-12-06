@@ -261,13 +261,14 @@ theorem startCluster.wp_proof [HasExt reflectExt]
     ihave Hcfree := BigSepL.bigSepL_cons.1 $$ Hcfree
     icases Hcfree with ⟨Hcj, Hcfree⟩
     obtain ⟨⟨r, hr⟩, -, -, -, -, hstj, -⟩ := hgok xj.2 (List.mem_of_getElem? hgj)
-    icases etcdstart.memberUp_served _ _ _ _ _ _ _ $$ Hupj with ⟨%E, %cfg, %γw, %HEc, #Hreq, #Hrd,
+    icases etcdstart.memberUp_served _ _ _ _ _ _ _ $$ Hupj with ⟨%E, %cfg, %γw, %HEc, #Hreq, #Hrd, #Hlb,
       #Hsf, Hgo, Hlg3, Hbemu, #Hwb, Hstk, Hctlj, -⟩
-    obtain ⟨HEa, HEo, HElg, HEtr, HEw, HEmto⟩ := HEc
+    obtain ⟨HEa, Hau, ⟨γa, HEm⟩, HElg, HEtr, HEw, HEmto⟩ := HEc
+    have HEany : E.authMode ≠ .any := by rw [HEm]; exact nofun
     -- (FIT (A) step 2) the member's workload pin, the cluster's (`memberGOk`'s name)
     ihave #Hpinj : kvWlIs xj.2.ρ.rd.kv none $$ []
     · rw [kvWlIs_congr (hgok xj.2 (List.mem_of_getElem? hgj)).2.2.2.2.2.2]; iexact Hpin
-    ihave #HpinM := kvWlIsM_none E.authOn xj.2.ρ.rd.kv $$ Hpinj
+    ihave #HpinM := kvWlIsM_none xj.2.ρ.rd.kv.au xj.2.ρ.rd.kv $$ Hpinj
     -- `srvs[i]`, `ms[i].Client`
     have Hbs : 0 ≤ sint.Z j ∧ sint.Z j < sint.Z ssl.len := by
       obtain ⟨h1, h2⟩ := Hssl
@@ -292,9 +293,6 @@ theorem startCluster.wp_proof [HasExt reflectExt]
     -- `Serve(srvs[i], ms[i].Client)`: etcd's KV calls registered at the client address, the address
     -- refusal-free
     haveI := Hms
-    ihave ⟨%HsvOff, #HreqM, #HrdM, #Hlb⟩ := etcdstart.serveViews_off sj E { xj.2.ρ with wait := γw }
-      xj.2.ρ.rd $$ []
-    · iframe #
     ihave #HzlgC : zapLoggerOk cfg.Logger' $$ []
     · rw [HElg]; iexact Hlgz
     wp_apply (wp_Serve sj xj.1.Client' E { xj.2.ρ with wait := γw } xj.2.ρ.rd none cfg
@@ -304,12 +302,11 @@ theorem startCluster.wp_proof [HasExt reflectExt]
       $$ [Hcj Hlg3 Hbemu Hgo Hstk] as %serr Hsv
     · iframe; iframe #
       isplitr
-      · ipureintro; exact ⟨HEtr, HEw, Hms, Hbuq, HsvOff.2, Htb, HEmto⟩
+      · ipureintro; exact ⟨HEtr, HEw, Hms, Hbuq, HEany, Htb, HEmto⟩
       iintro %gs' %lis %cid %mid %R Hg
-      rw [HsvOff.1]
       ihave Hg := etcdstart.grpcUpM_false _ _ _ _ _ _ _ _ _ _ $$ Hg
       ihave ⟨Hg, %Hnr⟩ := etcdstart.grpcUp_noRefusal sj E { xj.2.ρ with wait := γw } xj.2.ρ.rd none gs'
-        lis xj.1.Client' cid mid R HEo $$ [Hg]
+        lis xj.1.Client' cid mid R Hau $$ [Hg]
       · iframe; iframe #
       imod (etcdstart.kvWatch_served_tbl0 Hp Hr sj E { xj.2.ρ with wait := γw } xj.2.ρ.rd cfg gs' lis
         xj.1.Client' cid mid R Hrb48 Hrf rfl HLv Hms
