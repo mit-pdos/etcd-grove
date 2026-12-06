@@ -57,7 +57,7 @@ theorem kvEntry_growsOkOn [GooseExts] (c₀ : w64) (ch : apply.Chain) (lt : Leas
         split
         · exact growsOk_refl _
         · split
-          · rcases hm ht hd rq hdec with h | ⟨-, hc⟩
+          · rcases hm ht hd rq hdec with h | hc
             · rcases plainEntryOn_none m (fun _ _ rq' hrq' => Or.inl (by
                   rw [hdec] at hrq'; cases hrq'; exact h)) ht hd rq hdec with hp | ⟨ha, -⟩
               · exact chainLog_growsOk rq lt log hp.1 hl ch

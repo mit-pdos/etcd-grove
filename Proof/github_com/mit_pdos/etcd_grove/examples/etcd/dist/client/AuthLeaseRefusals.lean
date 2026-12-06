@@ -189,7 +189,7 @@ theorem cell_setupAuD (γk : KVNames) (γc : CellNames) (L₀ : List EntryModel)
   iintro %k %hk
   obtain ⟨hx, hz, ha, ht⟩ := setupKeys_other k hk
   rw [show putWireOf (opPutModel k go!"setup" []) = client.putKeyOp k go!"setup" from rfl]
-  ihave #Hau := cell_writeAu γk γc (.put (client.putKeyOp k go!"setup"))
+  ihave #Hau := cell_writeAu (hop := etcd_auth.opOnce_put _) γk γc (.put (client.putKeyOp k go!"setup"))
     (opGrantD γk none (.put (client.putKeyOp k go!"setup")) L₀) (fun _ => iprop(True)) $$ [Hinv]
   · isplitl []
     · iexact Hinv

@@ -179,7 +179,7 @@ other disjuncts of `plainEntryOn` compact nothing. -/
 theorem plainEntryOn_cmpOk {cmp : Bool} {lm : lease.Mode} {m : EntryModel} (h : plainEntryOn cmp lm m)
     (ht : m.typ = W32 0) (hd : m.data ≠ []) (rq : apply.IRRModel) (hrq : apply.irrDecode m.data = some rq)
     (hk : apply.dispatchKind rq = .compaction) : compactPropOk rq := by
-  rcases h ht hd rq hrq with ((hp | ⟨-, hg, -⟩ | ⟨-, hr, -⟩) | ⟨ha, -⟩) | ⟨-, hc⟩
+  rcases h ht hd rq hrq with ((hp | ⟨-, hg, -⟩ | ⟨-, hr, -⟩) | ⟨ha, -⟩) | hc
   · exact absurd hk (plainReqL_nonCmp _ rq hp)
   · rw [hg] at hk; cases hk
   · rw [hr] at hk; cases hk
@@ -489,19 +489,21 @@ store's history's tie to the log (`authHistTie`). (Strict M1, 2026-11-06, as
 invariant `kvStoreInvG` at the chain's witness and permit, boxed, with `envWitOk`, in their place; the
 witness tied to the mode's model, `kvNxOn`, as `srvKVInvs`' to `kvNxOff`. Merge of `lean`,
 2026-11-06: #7-on's `E.cmp = false` dropped, the API's image covering a compacting store; restored
-by R6, 2026-11-07, as `γr.kv.cmp = false`, `lean`'s scope restriction, dropped by accident: the
-on-mode image certificate is at `crevOf γr.kv A`, `-1`, which the apply thread's compaction
-revision meets only when the cluster never compacts, `kvCpOk`.) (Auth-lease S3a, Draft rev 5 §3: the model's lease mode the
+by R6, 2026-11-07, as `γr.kv.cmp = false`; dropped again by the `cmp` removal's Stage B, 2026-12-06:
+auth composes with compaction, the on-mode image certificate at `crevOf γr.kv A`, the apply thread's
+compaction revision tied to it, the no-mode plan's 3a-ii.) (Auth-lease S3a, Draft rev 5 §3: the model's lease mode the
 environment's, `γr.kv.lm = E.lm`, and the raft prefix empty, `γr.raft.pre = []`, so the model's table and
 `srvRest`'s agree, `appliedTableM_eq_model`. From the lease-grant merge, 2026-11-03, until S3a's §6 also
 `γr.kv.lg = false`, a cluster that grants no lease: dropped once the apply thread's grant and revocation arms
-were proved.) (Auth-lease S4 item 7b F4, last conjunct) The lessor-window tie, as `srvKVInvs`'. -/
+were proved.) (Auth-lease S4 item 7b F4, last conjunct) The lessor-window tie, as `srvKVInvs`'. (The `cmp`
+removal's Stage B, 2026-12-06, coordinator-E's OK #84 7453827298) The KV names' retention the environment's,
+`γr.kv.cret = E.cret`, as `srvKVInvs`': what the compactor with auth on moves its permit by (`CompactEnv`). -/
 def srvKVInvsOn (E : apply.AEnv GF) (γr : ReadNames) : IProp GF :=
   iprop(kvInvOn γr.raft γr.kv ∗ kvCertInvOn γr.raft γr.kv ∗ srvRaftLogInv γr.raft ∗
     authHistTie E γr ∗ □ srvApi.kvStoreInvG E.kv E.γ E.Nx E.Cp E.γs ∗
     ⌜envWitOk E ∧ E.Cp = kvCpOk γr.kv⌝ ∗
     ⌜E.Nx = kvNxOn γr.raft γr.kv⌝ ∗
-    ⌜γr.kv.cmp = false ∧ γr.kv.lm = E.lm ∧ γr.raft.pre = []⌝ ∗
+    ⌜γr.kv.lm = E.lm ∧ γr.raft.pre = [] ∧ γr.kv.cret = E.cret⌝ ∗
     srvApi.winTieRes E (clusterNoSnap γr.raft.raft.cl → E.lg = false))
 
 instance srvKVInvsOn_persistent (E : apply.AEnv GF) (γr : ReadNames) :

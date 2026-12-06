@@ -1577,7 +1577,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn
     imod kv_log_plain_on γr.raft γr.kv A₀ $$ HkI HrI HA0 with %Hpc0
     -- (auth-lease S3a rev 7) the entry at the environment's lease mode (`srvKVInvsOn`'s `lm = E.lm`)
     have Hpe : plainEntryOn γr.kv.cmp E.lm m := by
-      obtain ⟨-, hlmE, -⟩ := Hrows; have h := Hpc0.1 m HmA; rw [hlmE] at h; exact h
+      obtain ⟨hlmE, -⟩ := Hrows; have h := Hpc0.1 m HmA; rw [hlmE] at h; exact h
     have Hch : x.chain = apply.alarmChain true false false := Hxch.trans Hpc0.2.2
     imod srvApplyKVOn_writer hPers hReach s E γr ρ.wait x sa $$ Hkvi HKV with
       ⟨HKV, #Hcx, -, -, %Hwf⟩
@@ -1657,7 +1657,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn
       -- (N3 3a-ii) a compaction (in the compaction mode) joins the generic arm (`plainOrCmpG_of_cmpOn`)
       have hgen : ((plainOrCmpG E.lm rq ∨ kvCover rq) ∧ ¬ apply.adminKindOk rq) ∨
           (apply.adminKindOk rq ∧ apply.noSideEffect rq = false) := by
-        rcases Hpe Htyp hdata rq hdec with (hpl0 | hadm) | ⟨-, hcp⟩
+        rcases Hpe Htyp hdata rq hdec with (hpl0 | hadm) | hcp
         · exact Or.inl (plainOrCmpG_of_entryOn E.lm rq hpl0)
         · exact Or.inr hadm
         · exact Or.inl (plainOrCmpG_of_cmpOn E.lm rq hcp)
@@ -1815,8 +1815,8 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn
   iunfold srvKVInvsOn at Hkvi'
   icases Hkvi' with ⟨#HkI', -, #HrI', -, -, -, -, %Hrows', -⟩
   -- (auth-lease S3a rev 7) the entry at the environment's lease mode (`srvKVInvsOn`'s `lm = E.lm`)
-  have hlmE : γr.kv.lm = E.lm := Hrows'.2.1
-  have hpreE : γr.raft.pre = [] := Hrows'.2.2
+  have hlmE : γr.kv.lm = E.lm := Hrows'.1
+  have hpreE : γr.raft.pre = [] := Hrows'.2.1
   have Hpe : plainEntryOn γr.kv.cmp E.lm m := by have h := Hpe; rw [hlmE] at h; exact h
   imod (kvInvOn_keysA γr (A ++ [m])) $$ HkI' HrI' HAm with %HkeysA
   icases kvAppliedLOn_nx _ _ _ _ HkeysA $$ Hka with ⟨Hka, #Hkc⟩
@@ -1987,7 +1987,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn
       icases Hai with ⟨-, -, #Hev⟩
       hook_pre
       ihave ⟨%f, %Hfb, HRS, HLt, #HGI, #HRq, HEv⟩ := srvRestM_open true E γr A $$ HRS
-      rcases Hpe Htyp hdata rq hdec with ((hpL | hgr | hgr) | ⟨hadm, hns⟩) | ⟨-, hcp⟩
+      rcases Hpe Htyp hdata rq hdec with ((hpL | hgr | hgr) | ⟨hadm, hns⟩) | hcp
       rotate_left
       · -- (auth-lease S3a §6) a grant: `apply.Apply` (the auth layer passes a grant through), the
         -- log kept, the table the model's step (`kvEntryOn_grant`)

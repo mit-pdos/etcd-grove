@@ -86,7 +86,7 @@ def srvKVInvsC (C : AuthC) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) : IPr
     ⌜envWitOk E ∧ E.Cp = kvCpOk γr.kv⌝ ∗ ⌜E.Nx = kvNxM C.isOn γr⌝ ∗
     ⌜kvNameTiesM C.isOn E γr⌝ ∗ ⌜acModesOk C γr.kv.cmp γr.kv.lg⌝ ∗
     -- (auth-lease S3a) on, `srvKVInvsOn`'s lease-mode and empty-prefix rows
-    ⌜C.isOn = true → γr.kv.lm = E.lm ∧ γr.raft.pre = []⌝ ∗ acInv C s E γr ∗
+    ⌜C.isOn = true → γr.kv.lm = E.lm ∧ γr.raft.pre = [] ∧ γr.kv.cret = E.cret⌝ ∗ acInv C s E γr ∗
     -- (auth-lease S4 item 7b F4) the lessor-window tie (`srvKVInvs`'s, `srvKVInvsOn`'s)
     srvApi.winTieRes E (clusterNoSnap γr.raft.raft.cl → E.lg = false))
 
@@ -507,9 +507,9 @@ theorem srvKVInvsM_C (C : AuthC) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames)
       isplitr
       · ipureintro; trivial
       isplitr
-      · ipureintro; exact Hm.1
+      · ipureintro; trivial
       isplitr
-      · ipureintro; intro _; exact Hm.2
+      · ipureintro; intro _; exact Hm
       isplitl []
       · iapply (acInv_on (.on γa) γa rfl s E γr).2
         iframe Htie Hu
@@ -522,7 +522,7 @@ theorem srvKVInvsM_C (C : AuthC) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames)
       isplitr
       · ipureintro; exact HNx
       isplitl []
-      · ipureintro; exact ⟨Hm, Hlp rfl⟩
+      · ipureintro; exact Hlp rfl
       iexact Hw
 
 theorem srvAtomicsM_C (C : AuthC) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
@@ -998,7 +998,7 @@ theorem isServerC_lm (K : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : Me
     ihave #Hkvi := srvKVInvsM_true s E γr $$ HkM
     iunfold srvKVInvsOn at Hkvi
     icases Hkvi with ⟨-, -, -, -, -, -, -, %Hrows, -⟩
-    ipureintro; exact ⟨h, Hrows.2.1⟩
+    ipureintro; exact ⟨h, Hrows.1⟩
 
 /-- (auth-lease S4, 2026-11-16) **In the cluster's no-snapshot mode the raft node's restart log is
 empty** (`rnRestartOk_mode`). -/

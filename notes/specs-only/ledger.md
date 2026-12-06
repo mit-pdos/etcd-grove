@@ -21775,3 +21775,70 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   invariant (`wgsGuard`), where the producers of the watch facts must carry the same strengthened `kvInvOn`.
 - **Decision.** Approved by coordinator-E (#84 7452913032: "OK to `γk.rlog = γ.raft.log` in `kvInvOn`; 3a-ii writes it", as
   its own commit, ledger first, listed as its own item in the joint land request); no objection from fd2397cc (#84 7452907307).
+## 2026-12-06: `plainEntryM`, `plainEntryOn`, `cmpEntryOk`, `kvCpOk`, `srvKVInvsOn`, `acModesOk`, `v3compactor.bootCfg`, the Compact specs and every `NewServer` variant's `cmp = true → on = false` -- a run-wide compaction mode, fixed at boot, decides whether a compaction may be proposed, and excludes compaction under auth (the `cmp` removal's Stage B; decided: coordinator-E #84 7452828035, the draft `notes/nocmp-b-draft.md`)
+
+- **Spec.** `Proof/.../etcdserver/KVModelDefs.lean` (`plainEntryM`), `KVAuthModel.lean` (`plainEntryOn`), `InvRequest.lean`
+  (`cmpEntryOk`, `kvCpOk`), `KVApplyOn.lean` (`srvKVInvsOn`), `AuthComp.lean` (`acModesOk`), `api/v3compactor/BootCfg.lean`
+  (`v3compactor.bootCfg`, sealed); `Spec/.../etcdserver/EtcdServer__Compact.lean`, `Spec/.../client/v3/kv__Compact.lean`, the
+  k8s compactor specs (`Spec/github_com/.../k8s/compactor/`, `Spec/k8s_io/apiserver/pkg/storage/etcd3/`); the `NewServer`
+  variants (`Spec/.../etcdserver/NewServer.lean` `specG`/`specGAt`/`specGAtA`, `NewServerCanonical.lean`, the dist
+  `NewServerDist.lean`, `NewServerDistK.lean`, `NewServerDistCanonical.lean`); the dist deployment check (T7,
+  `examples/etcd/dist/deployment/deployment.go`). The spec plan's `SpecPlan/.../etcdserver/NewServer.lean:79-82` states a
+  mode-free `NewServer`.
+- **Defect.** `KVNames.cmp` gates the admission of a compaction (`cmp = true ∧ compactPropOk rq`), forces the compaction
+  floor to `-1` outside it (`kvCpOk`'s `γk.cmp = false → c = -1`), and with `cmp = true → on = false` in every `NewServer`
+  variant and `srvKVInvsOn`'s `γr.kv.cmp = false` excludes compaction under auth. Real etcd decides per request (a compaction
+  at or below the floor errs `ErrCompacted`, above the store's revision `ErrFutureRev`), and composes auth with compaction:
+  the auto-compactor's `srv.Compact` (`server.go:381`, `v3_server.go:383` at the pin `a86c6b486`) proposes with no token, and `Compaction` is in
+  neither `needAdminPermission` nor `authApplierV3`'s overrides. So the auth workloads of the dist example cannot run beside
+  a compactor (`deployment.go:437-442`).
+- **Evidence.** The design (#84 7448245266 §1, §3); Stage A (the restart, crash and stop arms at any mode); the bound against
+  the floor is already `cmpEntryOk`'s `sint.Z r + γk.cret < |kvModel|`; the nomention reach (`notes/nocmp-b-draft.md` §4: 24
+  axioms reach the gates, ax32's set; `bootCfg` and `acModesOk` none; `srvKVInvsOn` four, reviewed afresh).
+- **Proposed change.** (T5) `bootCfg` drops its `cmp` argument and the `cmp = true ∧`. (T6) the gates drop `cmp = true ∧`
+  (the `cmp` parameters stay, unused, until the field drop B′); `kvCpOk` drops its second conjunct; `srvKVInvsOn` drops
+  `γr.kv.cmp = false`; `acModesOk` goes. (T8) the Compact specs drop `cmp = true`. The `NewServer` variants drop `cmp = true
+  → on = false`. (T7) the dist check accepts the token provider beside a compactor. The on-mode apply side (the compaction
+  arm, its claim, `x.crev = crevOf γk A` in `kvAppliedOn`) is the no-mode plan's 3a-ii, joint (#84 7452749787).
+- **Decision.** coordinator-E #84 7452828035 ("OK to B's trusted part as drafted"; T7 approved by Upamanyu, #84 7450873051);
+  the four `srvKVInvsOn` axioms reviewed before B's edits land.
+- **Addendum** (#84 7453031176, found by B's build). More definitions read the mode the same way, so each loses its
+  reading:
+  - `srvApi.crevOk` loses `⌜cmp = false → c = -1⌝`, as `kvCpOk` did; its law `crevOk_off.law` goes.
+  - `etcdCompactSpecV`/`etcdCompactSpecW` lose `cmp = true` from the Compact entry's precondition.
+  - `reqPropOk` loses `cmp = true ∧` from its compaction form.
+  - `kvRegsV` loses its `cmp = true` guard on the Compact registration.
+  - `client_Compact_kv.law` loses its `cmp = true` premise.
+  Decision: coordinator-E #84 7453045847, conditional on three fresh reviews. All three were SOUND:
+  `monitorClusterVersions`, `Serve_dist` and the 17 dist client axioms
+  (`notes/axiom-review/nocmp-b-srvkvinvson.md`, round 2).
+- **`reqPropOkOn`'s compaction form** (#84 7453431141; agreed by the N3 lead, 7453466303): the mode-`on` proposal
+  admission gains `reqPropOk`'s compaction form at the stamped request (`compactPropOk ∧ rqShape ∧ Qr` trivial, the
+  `kvRevLbZ γk (r + cret)` permit). Until then the mode `on` had no compaction. It is reached only by
+  `monitorClusterVersions` (round 2: SOUND; it proposes no compaction). A new premise-side disjunct is easier for that
+  axiom to meet and claims nothing about Go. B writes it for the compactor's on-mode contract; 3a-ii proves its
+  consumer (the on-mode `kv_prop_au_cmp`, interim `sorry` in `ProposeOn`).
+- **`srvKVInvsOn` gains `γr.kv.cret = E.cret`** (#84 7453805681; decided: coordinator-E 7453827298, no separate
+  review): the mirror of `srvKVInvs`'s tie. The compactor with auth on moves its permit `srvRevLb E (r + E.cret)` to
+  the proposal's `kvRevLbZ ρ.kv (r + ρ.kv.cret)` (`CompactEnv`), and the on-mode views had no `cret` tie. It sits only
+  in the four reaching axioms' preconditions, so they claim less. Its one producer, on-mode `NewServer`, has it by
+  `rfl`. The four axioms' reviews (`notes/axiom-review/nocmp-b-srvkvinvson.md`) are of the text with it.
+- **`EtcdServer.Compact.spec` in the environment's auth mode** (not trusted: proved, named by no axiom): the views
+  `isServerReqM E.authOn`/`isServerReadM E.authOn` in place of `isServerReq`/`isServerRead`, no new premise (the
+  context's token is whatever `libCtxOk`'s metadata holds; the on-mode proposal is `reqPropOkOn`'s compaction form,
+  which reads no principal). With it `compactorRun` loses `E.authOn = false` and its wand takes the mode views.
+
+## 2026-12-06: `authlease.run.spec` -- the start state's `changesOnce` (the `cmp` removal's Stage B, Stage D)
+
+- **Spec.** `Spec/github_com/mit_pdos/etcd_grove/examples/etcd/authlease/run.lean`, `run.spec` (an example's internal
+  function; untrusted).
+- **Defect.** After T6 a member with auth on may compact. So its watch condition `v3rpc.srvOnce` no longer follows
+  from the mode (`client.srvOnce_noCmp`, deleted). It comes from the workload's plan instead
+  (`etcdstart.srvOnce_of_plan`): no revision writes a key twice. authlease's cell (`cellInv`) is allocated in `run`
+  from the client's half at `σ0`, about which the spec says only that `a/x` is absent.
+- **Evidence.** B's build (`auth/MainServe.lean`'s `ak_served_watch`, `srvOnce_noCmp` gone).
+- **Change.** The premise `etcd_auth.changesOnce σ0.changes`. The caller `Main` proves it from the boot state
+  (`changesOnce_boot`). The cell carries `γc.p0 → changesOnce σ.changes` (`CellNames.p0`, set at allocation), so dist's
+  `RunAuthLease`, which needs no watch condition, is unchanged.
+- **Decision.** Within coordinator-E's OK to B (#84 7452828035, Stage D inside B, 7452907307); listed in B's land
+  packet.

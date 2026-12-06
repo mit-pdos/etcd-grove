@@ -1200,11 +1200,11 @@ theorem NewServer.wp_proofGAtA_keeps (on cmp : Bool)
     isplitr
     · iunfold compactorOk; ileft; ipureintro; rfl
     ileft; ipureintro; rfl
-  · -- `num != 0`: by the compactor's slot (`v3compactor.bootCfg_build`), the compaction mode on,
-    -- `v3compactor.New` in revision or periodic mode, and the mode's permit
-    obtain ⟨hcmpT, Hmode', hPer, Hcrm⟩ := v3compactor.bootCfg_build Hcb
+  · -- `num != 0`: by the compactor's slot (`v3compactor.bootCfg_build`), `v3compactor.New` in
+    -- revision or periodic mode, and the mode's permit (at any compaction mode since the `cmp`
+    -- removal's Stage B)
+    obtain ⟨Hmode', hPer, Hcrm⟩ := v3compactor.bootCfg_build Hcb
       (by first | exact Hif | simpa using Hif | (intro h; exact Hif (by simp [h])))
-    subst hcmpT
     ihave #Hcppkg : isPkgInit (PROP := IProp GF)
         pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor $$ []
     · iPkgInit
@@ -2490,10 +2490,8 @@ theorem NewServer.wp_proofGAtA_keeps (on cmp : Bool)
     iright
     obtain ⟨Hcm, -⟩ := Hcm2
     subst Hcm
-    -- (K1) auth off in compaction mode; the mode's permit carried from where the compactor is built
-    have Hon : on = false := Hcon rfl
-    isplitr
-    · icases HM with %HM; ipureintro; show M.isOn = false; rw [HM.1, Hon]
+    -- (K1) the mode's permit carried from where the compactor is built (the `cmp` removal's
+    -- Stage B, 2026-12-06: in either auth mode; until then auth off in compaction mode)
     iexists T, _
     iframe Hcpo HT
     iintro %ρ' ⟨#Hpk', #Hreq', #Hrd', #Hcred'⟩
@@ -2505,7 +2503,7 @@ theorem NewServer.wp_proofGAtA_keeps (on cmp : Bool)
       iExactEq Hrg; rfl
     isplitr
     · ihave #Hcb := compactableOk_server_mode (hCmpS rfl) Hp Hr s ({ kv := interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.mvcc.watchableStore.ty) #ws, γ := γm, γs := E₀.γs, Nx := srvApi.kvNx ρ.rd on, Pk := fun _ => batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P), f := hook, RD := RD, γrev := E₀.γrev, authMode := M, authOff := hMoff, FS := srvFS s, ciC := srvCiC γA cil, RO := srvRestOwnH M d.γB bc.cl' (srvObjsOn alst astl lp bc.cl' d.be), RW := srvRestRWH d.γB (srvObjsOn alst astl lp bc.cl' d.be), γbe := γbe, γlv := γlv, Cp := kvCpOk ρ.rd.kv, BkTie := srvBkTie ({ d with cm := true } : mvcc.KBReal), cmp := E₀.cmp, cret := ρ.rd.kv.cret, lm := ρ.rd.kv.lm, γlt := γlt, Wt := srvApi.winTok γwt, stq := (1 : Qp).half.half } : apply.AEnv GF) ρ' cfg.AutoCompactionMode'
-          (sint.Z cfg.AutoCompactionRetention') γf Hcmp0 Hcrm
+          (sint.Z cfg.AutoCompactionRetention') γf Hcrm
         $$ [$Hpk' $Hreq' $Hrd' $Hcred']
       iExactEq Hcb; rfl
     isplitl [HltC HtokC HlgC HRDC HwrC]
@@ -2571,11 +2569,6 @@ theorem NewServer.wp_proofGAtA_keeps (on cmp : Bool)
       · iframe Hkci Hsrl Hkvinv Htie
         isplitr
         · iexact HkvSG
-        -- (#7-on) auth on, the compaction mode off (`specG`'s `cmp = true → on = false`)
-        have hcf : cmp = false := by
-          cases hc : cmp
-          · rfl
-          · exact absurd (Hcon hc) (by decide)
         isplitr
         · ipureintro
           refine ⟨⟨fun _ => inferInstance, fun _ => inferInstance, fun _ => inferInstance,
@@ -2584,8 +2577,7 @@ theorem NewServer.wp_proofGAtA_keeps (on cmp : Bool)
         · ipureintro; first | exact True.intro | rfl
         isplitr
         · ipureintro
-          refine ⟨Hkcmp.trans ?_, by first | trivial | rfl, by simp [HρRaft]⟩
-          all_goals first | exact True.intro | rfl | exact hcf
+          refine ⟨by first | trivial | rfl, by simp [HρRaft], by first | trivial | rfl⟩
         iunfold srvApi.winTieRes
         iexists γwt
         isplitr

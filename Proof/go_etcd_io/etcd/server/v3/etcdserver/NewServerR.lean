@@ -1111,7 +1111,6 @@ theorem NewServer.wp_proofRG
   have hpi : mvcc.pendItems (kvModel ρ.rd.kv A) [] = ∅ := by
     rw [mvcc.api.pendItems_nil]
     exact mvcc.leaseItemsOf_zero _ (mvcc.stateAfter_leaseZero _ hnl)
-  imod crevOf_offM ρ.rd.raft ρ.rd.kv A $$ HkvI Hsrl HAr with %Hoff
   -- (the `cmp` removal's Stage A, 2026-12-06) the restored floor: none, or a compaction's permit (until then
   -- `crevOf = -1`, at `cmp = false`)
   imod crevOf_permit ρ.rd.raft ρ.rd.kv A $$ HkvI Hsrl HAr with #Hcper
@@ -1188,7 +1187,7 @@ theorem NewServer.wp_proofRG
       (kvCpOk ρ.rd.kv) E₀.γs
   imod (restartStore_holds Hp (interface.mkOk (go.GoType.PointerType
       go_etcd_io.etcd.server.v3.storage.mvcc.watchableStore.ty) #ws) γm ρ.rd E₀.γs A (crevOf ρ.rd.kv A)
-      h0A hkA Hoff)
+      h0A hkA)
     $$ [$HisKV $Hst0 $Hkvs $HAr $HrcA] with ⟨#HkvS, Hw0, Hcr0⟩
   · iexact Hcper
   -- (R8) the store's reader tokens, split: the stop's (`srvKeepRdN`), (per-type stage B2) the gRPC

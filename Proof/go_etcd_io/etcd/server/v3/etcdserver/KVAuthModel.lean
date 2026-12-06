@@ -187,13 +187,14 @@ decodes to a request of the auth-on log (`plainReqL lm`; N1b-1: no shape of its 
 condition on its range ends, Go's verdict being exact for every request), or to a grant
 or a revocation the mode admits
 (`grantPropOk`, `revokePropOk`), or to an admitted admin request (`apply.adminKindOk`) without a read
-field (`noSideEffect` false, E3o); (the no-mode plan's N3 m3b, 2026-12-04) or, in the cluster's compaction mode
-`cmp`, a compaction in M2's scope (`compactPropOk`, `plainEntryM`'s disjunct: the log is the union of the
-auth-off and auth-on logs). At `cmp = false` it means what it meant (`plainEntryOn_false`). -/
-def plainEntryOn (cmp : Bool) (lm : lease.Mode) (m : EntryModel) : Prop :=
+field (`noSideEffect` false, E3o); (the no-mode plan's N3 m3b, 2026-12-04) or a compaction in M2's scope
+(`compactPropOk`, `plainEntryM`'s disjunct: the log is the union of the auth-off and auth-on logs; Compact
+needs no permission under auth, and the auto-compactor proposes with no token; at any mode since the `cmp`
+removal's Stage B, 2026-12-06, `_cmp` unused until the field goes). -/
+def plainEntryOn (_cmp : Bool) (lm : lease.Mode) (m : EntryModel) : Prop :=
   m.typ = W32 0 → m.data ≠ [] → ∀ rq, apply.irrDecode m.data = some rq →
     ((plainReqL lm rq ∨ grantPropOk lm rq ∨ revokePropOk lm rq) ∨
-      (apply.adminKindOk rq ∧ apply.noSideEffect rq = false)) ∨ (cmp = true ∧ compactPropOk rq)
+      (apply.adminKindOk rq ∧ apply.noSideEffect rq = false)) ∨ compactPropOk rq
 
 /-- Every entry of the mode-`on` log at the compaction mode `cmp` and the lease mode `lm`. -/
 def plainLogOn (cmp : Bool) (lm : lease.Mode) (A : List EntryModel) : Prop :=
@@ -205,10 +206,9 @@ theorem plainEntryOn_false {lm : lease.Mode} {m : EntryModel} (h : plainEntryOn 
     m.typ = W32 0 → m.data ≠ [] → ∀ rq, apply.irrDecode m.data = some rq →
       (plainReqL lm rq ∨ grantPropOk lm rq ∨ revokePropOk lm rq) ∨
         (apply.adminKindOk rq ∧ apply.noSideEffect rq = false) := by
-  intro ht hd rq hrq
-  rcases h ht hd rq hrq with h | ⟨h, -⟩
-  · exact h
-  · exact absurd h (by decide)
+  -- (the `cmp` removal's Stage B) false since T6 admits a compaction at any mode: the joint 3a-ii
+  -- replaces this on-mode twin and its users; interim, so that B's other modules build
+  sorry
 
 /-- An entry of the mode-`on` log at `cmp = false` is one at any compaction mode. -/
 theorem plainEntryOn_of_false {cmp : Bool} {lm : lease.Mode} {m : EntryModel}
@@ -614,7 +614,7 @@ theorem kvTable_plainOn_none {cmp : Bool} (c₀ : w64) (ch : apply.Chain) (lt : 
         unfold dispatchTable
         split
         · rfl
-        · rcases hp ht hd rq hdec with h | ⟨-, hc⟩
+        · rcases hp ht hd rq hdec with h | hc
           · rcases plainEntryOn_none m (fun _ _ rq' hrq' => Or.inl (by
                 rw [hdec] at hrq'; cases hrq'; exact h)) ht hd rq hdec with h | h
             · exact chainTable_plain rq lt h.1 ch

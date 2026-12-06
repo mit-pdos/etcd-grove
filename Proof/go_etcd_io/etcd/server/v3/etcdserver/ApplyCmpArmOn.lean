@@ -239,9 +239,7 @@ theorem crevOf_cpOk_on (γ : ServerRaftNames) (γk : KVNames) (A : List EntryMod
     iintro - - -
     imodintro
     iunfold kvCpOk
-    isplitl
-    · ileft; ipureintro; rfl
-    · ipureintro; intro _; rfl
+    ileft; ipureintro; rfl
   | cons m L ih =>
     rw [List.reverse_cons]
     generalize L.reverse = B at ih ⊢
@@ -253,7 +251,7 @@ theorem crevOf_cpOk_on (γ : ServerRaftNames) (γk : KVNames) (A : List EntryMod
     rw [crevOf_snoc]
     rcases kvCrevEntry_cases γk.c0 γk.ch0 (crevOf γk B) m with heq | ⟨rq, r, ht, hd, hdec, hk, hrc, heq⟩
     · rw [heq]; imodintro; iexact Hih
-    · obtain ⟨hcm, hc, hrl⟩ := Hcl ht hd rq hdec hk
+    · obtain ⟨hc, hrl⟩ := Hcl ht hd rq hdec hk
       have h1 : 1 ≤ sint.Z r := by
         obtain ⟨⟨-, r', hr', h1⟩, -⟩ := hc
         rw [hrc] at hr'; cases hr'; exact h1
@@ -262,13 +260,11 @@ theorem crevOf_cpOk_on (γ : ServerRaftNames) (γk : KVNames) (A : List EntryMod
       imod kv_revLbZ_of_rlogLb_on γ γk B (sint.Z r + γk.cret) h2 $$ Hinv Hr HB with #Hlb
       imodintro
       iunfold kvCpOk
-      isplitl
-      · iright
-        iunfold kvCmpPermit
-        isplitr
-        · ipureintro; omega
-        iexact Hlb
-      · ipureintro; intro h; rw [hcm] at h; cases h
+      iright
+      iunfold kvCmpPermit
+      isplitr
+      · ipureintro; omega
+      iexact Hlb
 
 end lemmas
 

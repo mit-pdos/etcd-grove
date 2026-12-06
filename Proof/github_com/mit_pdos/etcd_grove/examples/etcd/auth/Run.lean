@@ -172,8 +172,9 @@ theorem Run.wp_proof [HasExt reflectExt]
       imodintro
       iunfold idCred
       ipureintro; exact Hrb48
+    ihave #Honce := akHist_onceAu ρ.rd.kv $$ Hhist
     imod (ak_served_watch hP (akV R) addr pw srv E ρ.rd rfl hRE hRs
-        (by simp) (kvSame_refl _) hlog (by omega) rfl rfl rfl rfl)
+        (by simp) (kvSame_refl _) hlog (by omega) rfl rfl rfl rfl ρ.rd.kv rfl etcd_auth.changesOnce (fun _ h => h))
       $$ [] with ⟨#HWF, #Htag⟩
     · iframe; iframe #
     imodintro

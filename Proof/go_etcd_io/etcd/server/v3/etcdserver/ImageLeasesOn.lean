@@ -105,7 +105,7 @@ theorem kvRaftOfOn_table_mono (c0 : w64) (ch : apply.Chain) {cmp : Bool} :
           · rw [h.2.1] at hk; cases hk
           · cases h.1
           · have := h.1; unfold apply.adminKindOk at this; rw [hk] at this; exact this
-          · rw [h.2.1.1] at hk; cases hk
+          · rw [h.1.1] at hk; cases hk
 
 /-- `appliedTableM` across a suffix: the off table's fold, or the mode-`on` model's from the
 prefix's state. -/

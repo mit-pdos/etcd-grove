@@ -198,7 +198,7 @@ theorem kv_entry_pre_on (E : apply.AEnv GF) (γr : ReadNames)
   -- (auth-lease S3a2) a KV request of the auth-on log at its lease mode (a leased put or transaction too;
   -- N3 m3a-ii: a compaction is no KV request)
   have hp : plainReqL γr.kv.lm rq := by
-    rcases Hpl ht hd rq hdec with ((h1 | h | h) | h) | ⟨-, h⟩
+    rcases Hpl ht hd rq hdec with ((h1 | h | h) | h) | h
     · exact h1
     · exfalso; rw [h.2.1] at hk; simp [apply.isKVKind] at hk
     · exfalso; rw [h.2.1] at hk; simp [apply.isKVKind] at hk
@@ -209,7 +209,7 @@ theorem kv_entry_pre_on (E : apply.AEnv GF) (γr : ReadNames)
     · exfalso; rw [h.1.1] at hk; simp [apply.isKVKind] at hk
   have hna : apply.needAdminPermission rq = false := (plainReqL_facts _ rq hp).2.1
   have hlm : E.lg = false → γr.kv.lm = .none := fun hg => by
-    rw [Hrows.2.1]; exact apply.AEnv.lm_of_lg_false hg
+    rw [Hrows.1]; exact apply.AEnv.lm_of_lg_false hg
   ihave #Hinvs'' := Hinvs
   iunfold srvKVInvsOn at Hinvs''
   icases Hinvs'' with ⟨#HkI, -, #HrI, -⟩
