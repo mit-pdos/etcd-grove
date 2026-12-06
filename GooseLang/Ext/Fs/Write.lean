@@ -1383,7 +1383,8 @@ theorem wp_osPWriteFinishKG (keep : Bool) (t : Nat) (p : Ino) (off : Nat) (data 
       iexact Hσ
     · icases HΦ with ⟨Hab, -⟩
       imod Hab $$ [Ht] with -
-      · unfold pwTokG osTok; iframe Ht; ipureintro; exact ⟨hd, hxl⟩
+      · try unfold pwTokG osTok
+        iframe Ht; ipureintro; exact ⟨hd, hxl⟩
       imodintro; iapply wp_stallLoop
   obtain ⟨Hst, Hfr, Hr⟩ := Hst
   simp only [IsFsStep] at Hst
