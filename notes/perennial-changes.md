@@ -17,6 +17,28 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
 
 ## Open
 
+### Lean v4.37: Perennial's `CollectFVars.State` literal; iris-lean's `Sigma.mapO` (2026-12-06, compat437)
+
+- **What.** The sources build on Lean v4.36.0 (the pin) and on v4.37.0-rc2 (branch `compat437/2026-12-06`;
+  the rc2 trial: branch `lean437/2026-12-06`, its notes in `/shared/tmp/zeldovich-coordinator/lean437/NOTES.md`).
+  Two dependency changes are needed for 4.37, both outside this repository:
+  - **Perennial** (`Perennial/Golang/Theory/ProofMode.lean`, `hoistClosedImpl`): `{ fvarSet := need }` as a
+    `CollectFVars.State` is refused on 4.37 (the structure gained a private field, `visited`, so its
+    constructor is private). Proposed: Perennial branch `compat437/2026-12-06`, which builds the same set
+    (`need` plus `v`'s free variables) by folding `(collectFVars {} v).fvarIds` into `need`, accepted by
+    both versions. Status: landed on Perennial `lean` as `16c13063d` (2026-12-06); the pin moves to it
+    with the 4.37 move, not before (coordinator-E, #9).
+  - **iris-lean** (not ours): 4.37 needs its OFE fix, `Sigma.mapO`'s `ne` (`OFE.lean`, about line 1650:
+    `hdist _ _` no longer unifies under the `▸` cast; `by exact hdist x.fst x.snd`). The route is
+    iris-lean's upstream PR leanprover-community/iris-lean#750 ("pre-release: upgrade to v4.37.0.rc1",
+    draft, branch `v4.37.0-rc1`, commit 086bb5c063), which carries the same fix; iris-lean's master
+    (75ee3f3d59) is still on v4.36.0. The rc2 trial used a local port of our pin (40e64184 plus the
+    toolchain and that fix, 9c25336e, patches in `/shared/tmp/zeldovich-coordinator/lean437/iris-patches/`).
+- **Workaround here.** None needed: no toolchain or manifest change until those land. The repository's own
+  rc2 breakages are fixed in forms both versions accept (`notes/STATUS.md`, 2026-12-06 compat437).
+- **When moving to 4.37:** the pin bump takes iris at a revision with #750 (or its release), batteries and Qq
+  at the 4.37 tags, and Perennial with the change above.
+
 ### Soundness: a field address through a nil pointer does not panic (2026-12-05, #85 leasehttp; worker-b57933be)
 
 - **Gap (unsound).** `go.structFieldRef_step` (`Perennial/Golang/Defn/PostLang.lean:424`, its own FIXME) steps
