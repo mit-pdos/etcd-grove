@@ -135,10 +135,10 @@ left for `specOff`: `kvNR.law` (part (ii)) and the link (`Serve.wp_proofAt`, `wp
 builder discharging it from its `NewServer*_dist` post and its program's configuration (`false`). The interceptor's fact
 is the named law `Serve_dist.unaryNR.law` (`ServeOffLaws.lean`: an auth-off member's `isServerReq`/`isServerRead` and
 `v3rpc.isUnaryIc iu s` give `srvInterceptorNR iu (levelTok 0) v3rpc.learnerReqOk`), a hypothesis of `servesOff.law`,
-`wp_proofOff` and `specOff_of_kvNR`: **discharged by `newUnaryInterceptor.spec`'s post once the (ii) lead's S9 lands
-(#84 7442943734)**, as `unaryNR_law_holds` in a linking module, passed with `kvNR_law_holds` in step 2 below.
-`srvInterceptorNR` itself is a temporary copy of #84 7442885421 (`SrvInterceptorNRTmp.lean`), replaced by
-`InvGrpcBase`'s when (ii) lands (delete the module, drop its import from `ServeOffLaws.lean`).
+`wp_proofOff` and `specOff_of_kvNR`. **Done 2026-12-06, after S9 landed (`i84ii-errmap`):** the law is dropped, not
+discharged. `v3rpc.Server.spec`'s post gives `srvInterceptorNR iu …`, which `grpcUpMAt` now carries and
+`servesOff_law_holds` uses (ledger, "As built" under the 2026-12-05 B entry). The temporary `SrvInterceptorNRTmp.lean`
+went with `i84ii-errmap` (`83197eb8f9`).
 
 It is in no `Link.lean` or top-level result yet. **The swap, once (ii) proves `kvNR.law`** (say `Serve_dist.kvNR_law_holds`,
 in a linking module):
@@ -147,8 +147,7 @@ in a linking module):
    docstring's "why true / still true of Go" and narrow them to the auth-on table.
 2. **The theorem.** In a linking module (`ServeDistOffLinked.lean`, or a `ServeDistLinked.lean` beside it),
    `theorem Serve_dist.wp_proof (hlp : leasePeersOk) : Serve_dist.spec :=
-   Serve_dist.spec_of_split hlp Serve_dist.wp_proofOn (Serve_dist.specOff_of_kvNR Serve_dist.kvNR_law_holds
-   Serve_dist.unaryNR_law_holds)`.
+   Serve_dist.spec_of_split hlp Serve_dist.wp_proofOn (Serve_dist.specOff_of_kvNR Serve_dist.kvNR_law_holds)`.
    This keeps the name the three callers use. `ServeDist.lean` is a defs module, so the theorem cannot live there
    (import tiers); the callers already import linking modules.
 3. **`leasePeersOk` at each caller** (`spec_of_split` takes it; the axiom did not):

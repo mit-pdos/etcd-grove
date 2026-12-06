@@ -313,6 +313,10 @@ theorem txn.asembleRangeResponse.wp_proof : txn.asembleRangeResponse.spec (GF :=
     iframe Hpb1
     iexists «$v0_ptr», ks, l'.map Prod.fst, ((txn.srvTrunc o vs).map (txn.respKv o)).map mvcc.kvCOf
     iframe Header Hpb2 Kvs Hks Hro
+    ipureintro
+    intro k hk
+    obtain ⟨v, -, rfl⟩ := List.mem_map.1 hk
+    rfl
 
 end proof
 

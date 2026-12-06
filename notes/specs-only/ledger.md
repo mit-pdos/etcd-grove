@@ -8,6 +8,30 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-06: `snap.Snapshotter.SaveDBFrom.spec` (trusted, #88 F1) is false for a reader `io.Copy` reads other than through `Read`; new `http.copyReadsOnly`, in its pre and in `http.bodyStream` once a byte is read (option (a) of coordinator-E #88 7454061123, widened by its review)
+
+- **Spec.** `Spec/go_etcd_io/etcd/server/v3/etcdserver/api/snap/Snapshotter__SaveDBFrom.lean` (axiom); the definition
+  `http.bodyStream` (`Proof/net/http/Boundary.lean`), the handler pre of `http.Serve_ok` (through `reqBody`) and
+  pre/post of `http.bodyStreamRead_ok`. SpecPlan's `SaveDBFrom` is over an opaque `dbReader`: no edit.
+- **Defect.** `SaveDBFrom` copies with `io.Copy` (`db.go:47`), which calls the source's `WriteTo` when it has one
+  (go1.27.3 `io/io.go:410`), and whose `*os.File` destination's `ReadFrom` (`:414`) unwraps an `*io.LimitedReader`
+  and splices from a source with `SyscallConn` (`os/zero_copy_posix.go:26`, `os/zero_copy_linux.go:68,124-129`);
+  the pre's `http.streamReaderOk` specifies only `Read`. A panicking method, a `(-1, nil)` `WriteTo` (`0 ≤ n`
+  false), or bytes other than the stream's saved (a receipt minted again) refute the triple.
+- **Evidence.** `examples/axiomcx/savedbwriteto` (3 Go tests), `examples/axiomcx/savedbcopyreads` (3, `SyscallConn`
+  and `*io.LimitedReader`), reviews `notes/axiom-review/savedbfrom-tform.md` (F1) and `savedbfrom-copyreads.md`
+  (F2: the first fix, `WriteTo` only, still false).
+- **Change (before → after).** New `http.copyReadsOnly rd := ∀ ri, rd = GoInterface.ok ri → methodSet ri.ty !!
+  "WriteTo" = none ∧ methodSet ri.ty !! "SyscallConn" = none ∧ ri.ty ≠ *io.LimitedReader`. `SaveDBFrom.spec`'s pre
+  `… ∗ ⧖ T` → `… ∗ ⧖ T ∗ ⌜http.copyReadsOnly rd⌝`. `http.bodyStream rd Pre Φ r`'s pure part `Pre r ∧ rd ≠ nil` →
+  `Pre r ∧ rd ≠ nil ∧ (r ≠ [] → copyReadsOnly rd)`: `bodyStreamRead_ok` now claims a read keeps it (`Serve_ok`
+  hands `r = []`, vacuous). True of go1.27.3's server (`*http.body`, `*expectContinueReader`,
+  `*http2.requestBody`: none of the three; `http.NoBody` has `WriteTo` but yields no byte;
+  `examples/axiomcx/srvbodytypes`, HTTP/1.0, 1.1, 2). `snapshotHandler.ServeHTTP` (proved) gets the premise at
+  `msgFrame bs ≠ []` (`http.bodyStream_copyReadsOnly`, proved).
+- **Decision.** Option (a), coordinator-E #88 7454061123 (`WriteTo` only); its widening to `copyReadsOnly` after the
+  review's F2 sent to coordinator-E for OK.
+
 ## 2026-12-06: `snap.Snapshotter.SaveDBFrom.spec` (trusted, #88) mints the saved file's time receipt (`boltImageRcpt`, inside `fileHoldsMDurS`) for any stream, false of Go; narrowed to take `⧖ T` and a bound `boltImageLe t T` of every complete image (the "T-form"; approved by coordinator-E, #88 7453319411)
 
 - **Spec.** `Spec/go_etcd_io/etcd/server/v3/etcdserver/api/snap/Snapshotter__SaveDBFrom.lean` (its proof file is an
@@ -20536,6 +20560,15 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   Builders discharge the new conjunct from their `NewServer*_dist` post and their program's configuration (`false`).
 - **Decision.** OK: coordinator-E, #84 7442947622 (the `memberUpL` TLS fact), 2026-12-05; the `kvNR.law` premise per the (ii)
   lead's 7442943734 and the coordinator's B brief.
+- **As built (2026-12-06, after S9 landed with `i84ii-errmap`, `lean` `9d1c28270d`).** `unaryNR.law` is not discharged
+  by a linking lemma over `newUnaryInterceptor.spec`. It is dropped. `v3rpc.Server.spec`'s post already gives
+  `srvInterceptorNR iu (levelTok 0) v3rpc.learnerReqOk` (S9; `ServeAt.lean` binds it as `#HiuNR`).
+  - `etcdstart.grpcUpMAt` gains that conjunct after `srvInterceptorOk iu …`.
+  - `ServeAt.lean` frames it there, and `servesOff_law_holds` takes it from `grpcUpMAt` (formerly from
+    `unaryNR.law` at the chain's identity).
+  - `Serve_dist.unaryNR.law` is deleted. It leaves `servesOff.law`, `wp_proofOff` and `specOff_of_kvNR`.
+  - Polarity: `grpcUpMAt` is only `Serve.specAt`'s ghost-step input (the proof gives it, `servesOff.law` consumes it). No
+    axiom names it or `unaryNR.law`. `servesOff.law` gains a premise conjunct and loses a hypothesis, and stays proved.
 ## 2026-12-05 — `ProtoMsg.wireLen`'s and `StreamMsg.wireLen`'s docstrings: the size bound's real scope (F10 sweep; decided: coordinator-E #81 7444218492)
 
 - **Spec.** Trusted text, docstrings only: `ProtoMsg.wireLen` (`Proof/google_golang_org/grpc/InvGrpcBase.lean`) and
@@ -22147,3 +22180,37 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   `specTM`→`specT`, `wp_proofM`→`wp_proof`, `wp_proofTM`→`wp_proofT`. So **`recoverSnapshot.spec`'s and `specT`'s text
   changes**: `specAtM` in place of `specAt` at the same arguments (stronger: `specAt` is `specAtM`'s plain instance,
   `specAt_of_M`, kept). Link: the plain and `+T` entries again.
+## 2026-12-06 — FIT (A) step 3a for Range and Txn: `txn.rangeRespRt` and `txn.respsRt` pin the unknown fields of their frozen contents (#81; branch `grpc-fit3b/2026-12-06`; decision coordinator-E #81 7454307679)
+
+- **Spec.** The definitions `txn.rangeRespRt` (`etcdserver/txn/ReplyRt.lean`) and `txn.respsRt`
+  (`etcdserver/txn/TxnReplyRt.lean`), used by the posts of `txn.asembleRangeResponse.spec` and `txn.executeTxn.spec`
+  (through `txnRespRt` by `txnOutcomeIs`'s users, `v3rpc.rangeAnsOkM`, `v3rpc.txnReadAnsM`, `v3rpc.txnAppliedAns`). No
+  spec's own text changes. Before:
+  `rangeRespRt resp := pbMsg RangeResponse resp [] ∗ ∃ h sl ps cs, Header ↦□ h ∗ pbMsg ResponseHeader h [] ∗
+  Kvs ↦□ sl ∗ sl ↦*□ ps ∗ [∗list] p;k ∈ ps;cs, kvRoC p k`;
+  `respsRt resp := ∃ sl ps cs, Responses ↦□ sl ∗ sl ↦*□ ps ∗ respOpsRoC ps cs`. After:
+  `rangeRespRt resp := … ∗ ([∗list] p;k ∈ ps;cs, kvRoC p k) ∗ ⌜∀ k ∈ cs, k.uf = []⌝`;
+  `respsRt resp := ∃ sl ps cs, … ∗ respOpsRoC ps cs ∗ ⌜EtcdPb.respOpsUfNil cs⌝`, with the new pure
+  `EtcdPb.respOpUfNil`/`txnRespUfNil`/`respOpsUfNil` (`api/v3/etcdserverpb/ReplySize.lean`, mutual over the response
+  tree): no unknown fields at any level — each `ResponseOp`'s, its member's (`rangeRespUfNil`/`putRespUfNil`/
+  `delRangeRespUfNil`, the nested transaction's and its header's), and every key-value's (`k.uf = []`).
+- **Defect.** The handler posts' reply-content facts left the frozen key-values' (resp. `ResponseOp`s') unknown fields
+  at `ufWire` only (`kvRoC`; the agreement with the shared view, `kvsRoC_kvsIs_agree`, drops `uf`), so no bound on the
+  Range and Txn replies' size follows from the posts (FIT (A) step 3a, `grpc/lead13/p81-l.md`).
+- **Evidence.** Each definition has one producer, proved code that builds exactly that: `asembleRangeResponse`
+  (`cs := (…).map mvcc.kvCOf`, whose `uf` is `[]`), `executeTxn` (its header-only range: `cs := []`; its elements from
+  `rangeRespRoC_of`/`putRespRoC_of`/`delRangeRespRoC_of`/`txnRespRoC_nested`, every level a literal with `uf = []`,
+  the key-values `kvCOf`'s).
+- **Direction.** A stronger pure fact in the posts of proved code (`asembleRangeResponse`, `executeTxn`, and through
+  them every handler post that carries `rangeRespRt`/`txnRespRt`); inside the server's invariants (via `txnRespRt → …
+  → applyResultIs`, `isServerReadM → … → srvUberOn → apply.uberKVC → apply.applyResultIs`, `waitInv → reqWaitR →
+  resultΨ → resultIsW → apply.applyResultIs`) the stored results' content gets the same stronger fact, which is not
+  comparable in Iris with the old.
+- **Reach** (`reach4m.py txn.rangeRespRt txn.respsRt`): 7 axioms, all through invariant contents, none through a
+  post: `EtcdServer.leaseTimeToLive`, `rangeStream`, `monitorClusterVersions`, `monitorStorageVersion`,
+  `etcd_noRefusal`, `NewPeerHandler_dist`, `Serve_dist`. Non-author check (each holds these invariants only in its
+  premise; every producer of a stored result is proved code building `uf = []`) survives: s13k,
+  /shared/tmp/zeldovich-proving-3/grpc/s13k/CHECK.md (9 axioms — the 7 and `etcd_noOtherRefusal`,
+  `peerMemberPromoteHandler.ServeHTTP.wp_proofRaft` — premise only; producers asembleRangeResponse.lean:312,
+  executeTxn.lean:479/939).
+- **Decision.** OK with the check (coordinator-E, #81 7454307679).

@@ -53,7 +53,8 @@ quantified over the protocol registry `π` and the bootstrap log `boot` the proo
 * (`hNT`, 2026-12-05: the WAL's never-torn wand at a first start's crash before any `Save`, `walNotTornBoot.law`, is
   no longer a hypothesis: WT-1's route (1), the clean incarnation, proves it inside `memberFirst_walCrash`);
 * `hR`: B4-R, `memberFirstCrashR.law` (a restart before `newRaftNode`, and the pre-boot case; named law, unproved);
-* `hNS`: `NewServer.crashAware_dist.law` at the concrete keeps (law now, crash-aware later: the user's decision);
+* `hNS`: `NewServer.arm.law` at the generation's custody and the concrete keeps (one-spec M3, 2026-12-06; until then
+  `NewServer.crashAware_dist.law`) (law now, crash-aware later: the user's decision);
 * `hServe`: `Serve_dist.specCanon` (a draft definition: no axiom or proof asserts it yet);
 * `hCrashC`: `bootstrap.specCrashContract` (proved by S5, the server Link's `wp_bootstrapCrashContract`).
 T7's crash law with the stopped case (`clusterStartDCC`'s `hcrash`) is P6 (`memberGenS_crash_law_holds`) from the
@@ -79,10 +80,13 @@ theorem etcdBootCOff_holds [GoGlobalContext] [lctx : GoLocalContext] [sem : go.S
     (∀ [π : NetProtoGS] (boot : List LogEntry) (c : ClusterNames) (i : Nat),
       memberCrash.memberFirstCrashR.law (memberClD c d boot) (memberCfgD d i) (memberIdD d i)
         (bkImage.KeepB (G := G)) (bkImage.KeepBc (G := G)) etcdCQ) →
-    (∀ [π : NetProtoGS] (i : Nat) (L : GooseLocalGS etcdDistGF) (ds : DataDir) (on cmp : Bool),
-      NewServer.crashAware_dist.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) ds on cmp
-        (memberCrash.memberKbOf (memberIdD d i) (bkImage.KeepB (G := G)))
-        (memberCrash.memberKbcOf (memberIdD d i) (bkImage.KeepBc (G := G)))) →
+    (∀ [π : NetProtoGS] (i : Nat) (L : GooseLocalGS etcdDistGF) (γph γt : GName) (kr : SrvKeepKey etcdDistGF)
+        (ds : DirState) (on cmp : Bool),
+      NewServer.arm.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)
+        (.gen ⟨inferInstance, inferInstance, inferInstance⟩ L γph γt kr
+          (memberCrash.memberKbOf (memberIdD d i) (bkImage.KeepB (G := G)))
+          (memberCrash.memberKbcOf (memberIdD d i) (bkImage.KeepBc (G := G))))
+        ds on cmp) →
     (∀ [π : NetProtoGS] (L : GooseLocalGS etcdDistGF),
       Serve_dist.specCanon (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)) →
     (∀ (L : GooseLocalGS etcdDistGF), ∀ [MemStorReg etcdDistGF],
