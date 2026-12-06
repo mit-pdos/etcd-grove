@@ -16,8 +16,8 @@ only: no law, no proof). Over `SrvInv.lean` (the generation's invariant and its 
   (`snapRes`) is the claim on the name `snap` (absent or any file), with the directory's path and a
   share of its call permission.
 * `srvGenCtx g sn c` (persistent): generation `g`'s invariants (`srvCtx`, `logCtx`, `clkCtx`) and the
-  facts of the open database `c` the laws take from their caller (`c.γ.ns = dbN`, `boltSyncs`,
-  `boltIno`: `srvReset.law`'s premise).
+  facts of the open database `c` (`c.γ.ns = dbN`, the laws' premise; `boltSyncs`, `boltIno`, which
+  `srvReset.law` took until H24 dropped its interim premise, 2026-12-06, and no law takes now).
 * `srvShare s g sn c q`: what a reader of `s.mu` holds (the lock's fractional resource `srvMuR`, at
   `q`): the field `s.db` at `q`, the database it holds open as `c.γ` (`isBolt`), and the fraction
   `q / 2` of the generation's cell at `live c` (the lock holds half of the cell, `srvCtx` the other).
@@ -111,7 +111,7 @@ def srvSnap (s : Loc) : IProp GF :=
 
 /-- **Generation `g`'s server context at the open database `c`** (persistent): the invariants the
 laws open (`srvCtx`, `logCtx`, `clkCtx`), the database's namespace (`srvRead.law`'s and
-`srvCommit.law`'s premise), its syncing and its file (`srvReset.law`'s premise). -/
+`srvCommit.law`'s premise), its syncing and its file (no law's premise since 2026-12-06). -/
 def srvGenCtx (g : Nat) (sn : SrvNames) (c : DbCfg) : IProp GF :=
   iprop(srvCtx g sn ∗ logCtx ∗ clkCtx ∗ ⌜c.γ.ns = dbN⌝ ∗ bbolt.boltSyncs c.γ ∗ bbolt.boltIno c.γ c.i)
 

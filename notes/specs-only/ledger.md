@@ -21859,3 +21859,16 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   `srvCrash_holds_bb` from `srvPhase_crash`, strengthened inside. `srvCrash.law` is unchanged: the approved post
   conjunct was not needed.
 - **Decision.** Decided: OK (coordinator-E, #88, reply to 7452877193, 2026-12-06).
+
+## 2026-12-06 — `srvReset.law` without its interim premise; `srvOpenAU`/`srvCrash` over bbolt's exports (W3a; #88 workload lead, helper H24; decided, coordinator-E #88 7451183404)
+
+- **Spec.** `Proof/.../etcdapi/SrvInv.lean`: `srvReset.law` (defs-tier law). No `Spec/` text changes.
+- **Defect.** `srvReset.law` took the caller's `boltSyncs c.γ ∗ boltIno c.γ c.i` (option (a)), only because bbolt
+  exported no `Timeless` instance for them; `srvRec` already holds them under `srvCtx`'s later.
+- **Evidence.** bbolt's API laws landed (`i88-apilaws`, `dc7f9ff181`): `boltSyncs_timeless`, `boltIno_timeless`
+  (`Spec/go_etcd_io/bbolt/Api.lean`), `fileHoldsMDurCI_timeless` and `fileHoldsMDurCI_crash` (`ApiCrash.lean`).
+- **Change.** The premise is dropped (option (b)); `srvReset_law_holds` takes `srvRec`'s copies with `>#`. With the
+  same exports, `srvOpenAU_law_holds` and `srvCrash_law_holds` are proved outright (the hypotheses of
+  `srvOpenAU_holds_tl` and `srvCrash_holds_bb` discharged; the local `fileHoldsMDurCI_crash.law` removed). No axiom
+  or `sorry`.
+- **Decision.** Decided: option (b) (coordinator-E, #88 7451183404: "Once they land, drop (a)'s premise").

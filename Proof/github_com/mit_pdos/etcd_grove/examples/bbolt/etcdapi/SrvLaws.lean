@@ -4,15 +4,16 @@ Lean-first (no Rocq counterpart).
 # etcdapi: the server's laws, proved (2026-12-06, W3a of `notes/bbolt-etcdapi-proof.md`, §B)
 
 A defs module (no linked result is needed): the proofs `<law>_law_holds` of the laws stated in
-`SrvInv.lean` (`srvRaise`, `srvReset`, `srvCommit`, `srvRead`, `srvOpenAU`), which the server's proofs
+`SrvInv.lean` (`srvRaise`, `srvVals`, `srvReset`, `srvCommit`, `srvRead`, `srvOpenAU`, `srvCrash`), which the server's proofs
 take as `=<law>_law_holds` callees (CLAUDE.md, "Import tiers"), and the log's lemmas they rest on: an
 event appended at the clock's current reading (`LogWf_snoc_read`, `LogWf_snoc_commit`), the clock's
 readings bounding every recorded time (`evOks_clk`), a spent token's freshness (`lpR_fresh`,
 `lpC_fresh`).
 
-The crash (`srvCrash_holds_bb`, 2026-12-06, H12) is proved given bbolt's crash law for a crash-left
-database file (`fileHoldsMDurCI_crash.law`, stated here as bbolt is to export it); `srvCrash_law_holds`
-follows once bbolt's API exports it. Its pieces: the log's truncation (`logCtx_crash`), the name `db`
+The crash (`srvCrash_law_holds`, 2026-12-06, H12; H24: over bbolt's exported crash law for a crash-left
+database file, `bbolt.fileHoldsMDurCI_crash`, and with `srvOpenAU_law_holds` over its exported
+`fileHoldsMDurCI_timeless`, and `srvReset.law` without its interim premise, over `boltSyncs_timeless` and
+`boltIno_timeless`). Its pieces: the log's truncation (`logCtx_crash`), the name `db`
 across a crash (`dbName_crash`), each phase's crash (`srvPhase_crash`), the new tree's claims
 (`srv_osNames_split_only`).
 -/
@@ -799,19 +800,17 @@ theorem srvRead_holds_ns (g : Nat) (sn : SrvNames) (c : DbCfg) (q : Qp) (tok : T
     exact ⟨rfl, by omega⟩
 
 
-/-- **The writer's reset** (`srvReset.law`) given the database's `boltSyncs c.γ` and `boltIno c.γ c.i` from the
-caller (the server's thread has both from `Open`'s post, `openGot` and `boltIno γ i`): `srvRec` holds them too, but
-inside `srvCtx`, under a later, and bbolt exports no `Timeless` instance for them, while `boltCrashRec_new` must run
-outside the later (it takes and gives back the caller's `boltTx`). -/
-theorem srvReset_holds_ext (g : Nat) (sn : SrvNames) (c : DbCfg) (q : Qp) (tok : Tok) (τc : Clk) (tx : Loc)
+/-- **The writer's reset** (`srvReset.law`): `srvRec`'s `boltSyncs c.γ` and `boltIno c.γ c.i`, under `srvCtx`'s
+later, are taken at once (bbolt's `Timeless` instances), as `boltCrashRec_new` must run outside the later (it takes
+and gives back the caller's `boltTx`). -/
+theorem srvReset_holds (g : Nat) (sn : SrvNames) (c : DbCfg) (q : Qp) (tok : Tok) (τc : Clk) (tx : Loc)
     (D : Data) (hfs : Fs.FsNoErr) :
     srvCtx (GF := GF) g sn ∗ logCtx ∗ clkCtx ∗ srvCell sn q (.live c) ∗
-      bbolt.boltTx tx c.γ 1 (bbolt.TxView.wr D) ∗ lpR tok ∗ tokCall tok τc ∗
-      bbolt.boltSyncs c.γ ∗ bbolt.boltIno c.γ c.i ⊢
+      bbolt.boltTx tx c.γ 1 (bbolt.TxView.wr D) ∗ lpR tok ∗ tokCall tok τc ⊢
       |NC={⊤}=> srvCell sn q (.live c) ∗ bbolt.boltTx tx c.γ 1 (bbolt.TxView.wr D) ∗
         ∃ (es0 : List Ev) (τ : Clk), evDur (es0 ++ [Ev.read tok τ]) ∗ clkLb τ ∗ ⌜D = stEnd es0⌝ := by
   unfold srvCtx srvInv
-  iintro ⟨#Hsrv, #Hlog, #Hclk, Hcell, Htx, Hlp, #Hcall, #HsyT, #HinoT⟩ Hnc
+  iintro ⟨#Hsrv, #Hlog, #Hclk, Hcell, Htx, Hlp, #Hcall⟩ Hnc
   ihave Hacc := inv_nc_acc (P := srvLive g sn) (Q := srvDead sn) srvN_sub_top $$ Hsrv
   imod Hacc $$ Hnc with ⟨Hnc, Hl, Hclose⟩
   unfold srvLive srvCell
@@ -824,7 +823,7 @@ theorem srvReset_holds_ext (g : Nat) (sn : SrvNames) (c : DbCfg) (q : Qp) (tok :
   subst hcc
   unfold srvPhase srvRec
   icases Hp with ⟨Hr, >Hs⟩
-  icases Hr with ⟨>%hc, Hx, -, -, Hcl⟩
+  icases Hr with ⟨>%hc, Hx, >#HinoT, >#HsyT, Hcl⟩
   imod later_exists_except0 $$ Hx with ⟨%jx, Hx⟩
   icases Hx with ⟨Hrec, >%hjx⟩
   -- the old record's half (at the live half's version) becomes the live half
@@ -1006,13 +1005,10 @@ theorem srvOpenAU_hold (sn : SrvNames) (evs : List Ev) (h : Fs.NamesH) :
   iintro H
   iexact H
 
-/-- **`Open`'s update at the boot** (`srvOpenAU.law`) given that a crash-left database file is timeless
-(`fileHoldsMDurCI`: an `OsMeta`, bytes and receipts, all timeless, but `fileInitC` and `boltImageRcpt` are
-`@[no_expose]` in bbolt and no instance is exported): the update's precondition, `openFileC h db D_n`, is in
-`srvCtx`'s boot phase, under a later, and each opening must hand it over at once (`osAUnc_coiter`, the boot cell
-kept across the aborts). -/
-theorem srvOpenAU_holds_tl (hT : ∀ i D, Timeless (bbolt.fileHoldsMDurCI (GF := GF) i D)) :
-    srvOpenAU.law (GF := GF) := by
+/-- **`Open`'s update at the boot** (`srvOpenAU.law`): the update's precondition, `openFileC h db D_n`, is in
+`srvCtx`'s boot phase, under a later, taken at once (bbolt's `fileHoldsMDurCI_timeless`), and each opening must hand
+it over at once (`osAUnc_coiter`, the boot cell kept across the aborts). -/
+theorem srvOpenAU_law_holds : srvOpenAU.law (GF := GF) := by
   intro g sn evs h
   unfold srvCtx srvInv
   iintro ⟨#Hsrv, Hcell⟩
@@ -1101,7 +1097,7 @@ theorem srvRead_law_holds : srvRead.law (GF := GF) :=
   fun g sn c q tok τc hns => srvRead_holds_ns g sn c q tok τc hns
 
 theorem srvReset_law_holds : srvReset.law (GF := GF) :=
-  fun g sn c q tok τc tx D hfs => srvReset_holds_ext g sn c q tok τc tx D hfs
+  fun g sn c q tok τc tx D hfs => srvReset_holds g sn c q tok τc tx D hfs
 
 end laws
 
@@ -1187,18 +1183,6 @@ variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
 variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
 variable [eg : EtcdapiGS]
 
-/-- **What a crash leaves of a database's file, at the new generation, the same** (the bbolt export
-`srvCrash` needs, #88 lead; the backend's `fileHoldsMDurCI_crash` proves it from bbolt's
-`fileInitC_crash` and its own `fileHoldsMDurC_crash`): a settled durable database or a partly
-initialized one, the new tree naming it, taken from the crash rest. -/
-abbrev fileHoldsMDurCI_crash.law : Prop :=
-  ∀ (Q : Fs.OsState → Fs.OsState → Prop) (L L' : GooseLocalGS GF) (D : List Fs.Ino) (tt : Bool)
-    (V' : Fs.Hist) (i : Fs.Ino), i ∉ D → Fs.Named V'.now i → ∀ Dt : Data,
-    ⊢ Fs.crashRest Q (Fs.gooseOsGS (L := L)) (Fs.gooseOsGS (L := L')) D tt V' -∗
-      bbolt.fileHoldsMDurCI (hG := ⟨G, L⟩) i Dt -∗
-      bbolt.fileHoldsMDurCI (hG := ⟨G, L'⟩) i Dt ∗
-        Fs.crashRest Q (Fs.gooseOsGS (L := L)) (Fs.gooseOsGS (L := L')) (i :: D) tt V'
-
 /-- What the name `db` of the directory `j` holds in the new tree `V'`, as the crash-mode `Open`
 takes it at the new generation `L'` (`openFileC` of a fresh claim, `newDb_open`). -/
 def newDb (L' : GooseLocalGS GF) (V' : Fs.Hist) (j : Fs.Ino) (D : Data) : IProp GF :=
@@ -1257,7 +1241,7 @@ theorem dbName_crash (Q : Fs.OsState → Fs.OsState → Prop) (L L' : GooseLocal
 
 /-- **The file the boot phase holds, across a crash**: by the name's entry (unchanged by the crash),
 the crash-left file at the new generation (`fileHoldsMDurCI_crash`), or the empty data. -/
-theorem openFileC_crash (hCI : fileHoldsMDurCI_crash.law (G := G)) (Q : Fs.OsState → Fs.OsState → Prop)
+theorem openFileC_crash (Q : Fs.OsState → Fs.OsState → Prop)
     (L L' : GooseLocalGS GF) (V' : Fs.Hist) (j : Fs.Ino) (h : Fs.NamesH) (D : Data)
     (hent : V'.now.entry j dbName = h.cur !! dbName) :
     ⊢ Fs.crashRest Q (Fs.gooseOsGS (L := L)) (Fs.gooseOsGS (L := L')) [] false V' -∗
@@ -1281,7 +1265,7 @@ theorem openFileC_crash (hCI : fileHoldsMDurCI_crash.law (G := G)) (Q : Fs.OsSta
       ipureintro; exact hD
     | file i =>
       iintro Hr Hf
-      icases hCI Q L L' [] false V' i (by simp) ⟨j, dbName, hent.trans hc⟩ D $$ Hr Hf with ⟨Hf, Hr⟩
+      icases bbolt.fileHoldsMDurCI_crash Q L L' [] false V' i (by simp) ⟨j, dbName, hent.trans hc⟩ D $$ Hr Hf with ⟨Hf, Hr⟩
       iexists [i]
       iframe Hf Hr
 
@@ -1321,7 +1305,7 @@ theorem srvRec_crash (Q : Fs.OsState → Fs.OsState → Prop) (L L' : GooseLocal
 `j'` commits, `δ ≤ j' ≤ n`: the boot phase's file (`openFileC_crash`), the opening phase's record at
 `(D_n, D_n)` (or, `db` gone, the empty data), the open database's record (`srvRec_crash`), the closed
 database's durable files (`fileHoldsMDurCI_crash`). -/
-theorem srvPhase_crash (hCI : fileHoldsMDurCI_crash.law (G := G)) (Q : Fs.OsState → Fs.OsState → Prop)
+theorem srvPhase_crash (Q : Fs.OsState → Fs.OsState → Prop)
     (L L' : GooseLocalGS GF) [_semL : @go.Semantics _ L.goose_go_local_context _]
     (hQ : ∀ st st', Q st st' → bbolt.BoltCrashDb st st') (V' : Fs.Hist) (R : Fs.Roots) (j : Fs.Ino)
     (evs : List Ev) (δ : Nat) (c : SrvCell) (hδ : δ ≤ nCommits evs) :
@@ -1338,7 +1322,7 @@ theorem srvPhase_crash (hCI : fileHoldsMDurCI_crash.law (G := G)) (Q : Fs.OsStat
     obtain ⟨rfl, hδn, hdir⟩ := hb
     imod dbName_crash Q L L' [] false V' R j h (· = h.cur !! dbName) $$ Hsh Hr Hcl Hnc with ⟨%hent, Hr⟩
     try simp only at hent
-    icases openFileC_crash hCI Q L L' V' j h (stEnd evs) hent $$ Hr Hf with ⟨%Dx, Hf, Hr⟩
+    icases openFileC_crash Q L L' V' j h (stEnd evs) hent $$ Hr Hf with ⟨%Dx, Hf, Hr⟩
     imodintro
     iexists nCommits evs, Dx
     rw [stOf_nCommits]
@@ -1391,7 +1375,7 @@ theorem srvPhase_crash (hCI : fileHoldsMDurCI_crash.law (G := G)) (Q : Fs.OsStat
     icases BigSepL.bigSepL_cons.1 $$ Hfs with ⟨Hf, -⟩
     ihave Hf : bbolt.fileHoldsMDurCI (hG := ⟨G, L⟩) i (stEnd evs) $$ [Hf]
     · unfold bbolt.fileHoldsMDurCI; ileft; iexact Hf
-    icases hCI Q L L' [] false V' i (by simp) ⟨j, dbName, hent⟩ (stEnd evs) $$ Hr Hf with ⟨Hf, Hr⟩
+    icases bbolt.fileHoldsMDurCI_crash Q L L' [] false V' i (by simp) ⟨j, dbName, hent⟩ (stEnd evs) $$ Hr Hf with ⟨Hf, Hr⟩
     imodintro
     iexists nCommits evs, [i]
     rw [stOf_nCommits]
@@ -1455,14 +1439,14 @@ theorem osPathS_root (L : GooseLocalGS GF) (R : Fs.Roots) (dir : GoString) (dq :
     · simp [joinPath]
   unfold Fs.osSpine; ipureintro; rfl
 
-/-- **The crash** (`srvCrash.law`) given bbolt's crash law for a crash-left database file
-(`fileHoldsMDurCI_crash.law`, to be exported by bbolt's API: then `srvCrash_law_holds`). The kept
+/-- **The crash** (`srvCrash.law`), with bbolt's crash law for a crash-left database file
+(`bbolt.fileHoldsMDurCI_crash`, exported by `ApiCrash`). The kept
 credit strips the later off the live server; its phase crashes (`srvPhase_crash`) to the data of
 `j'` commits; the log is truncated there (`logCtx_crash`); the new tree's invariants
 (`crashRest_treeS'`) give the directory's claims on `db` (halved), `snap` and `db.tmp`
 (`srv_osNames_split_only`) and the root's call permission (`osCallPerms_root`); a fresh cell and token,
 and the new generation's `srvCtx` in its boot phase. -/
-theorem srvCrash_holds_bb (hCI : fileHoldsMDurCI_crash.law (G := G)) : srvCrash.law (GF := GF) := by
+theorem srvCrash_law_holds : srvCrash.law (GF := GF) := by
   intro Q L L' _semL _semL' V' g sn dir R dq hQ
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, L⟩
   iintro #Hlog #Hsrv Hdead Hlc #Hcr #Hsh Hpath %hroot #Hosi' Hr
@@ -1483,7 +1467,7 @@ theorem srvCrash_holds_bb (hCI : fileHoldsMDurCI_crash.law (G := G)) : srvCrash.
   icases Hl with ⟨%evs, %δ, %c, Hg, -, Hp⟩
   imod logCtx_dur_le ⊤ CoPset.subseteq_top g evs δ $$ Hlog Hg with ⟨Hg, %hδ⟩
   -- the phase's crash, then the log's
-  imod srvPhase_crash hCI Q L L' hQ V' R sn.dir evs δ c hδ $$ Hsh Hp Hr with ⟨%j', %Dx, %hj, Hnew, Hr⟩
+  imod srvPhase_crash Q L L' hQ V' R sn.dir evs δ c hδ $$ Hsh Hp Hr with ⟨%j', %Dx, %hj, Hnew, Hr⟩
   imod logCtx_crash ⊤ CoPset.subseteq_top g evs δ j' hj.1 hj.2.1 $$ Hlog Hg with Hg
   -- the new tree
   imod Fs.crashRest_treeWf' Q L L' Dx false V' R ⊤ CoPset.subseteq_top $$ Hsh Hr with ⟨%htwf, Hr⟩

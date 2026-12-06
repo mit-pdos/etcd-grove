@@ -605,11 +605,15 @@ lemmas (`LogWf_snoc_read`/`_commit`, `evOks_clk`, `lpR_fresh`/`lpC_fresh`, `durP
 - `srvCommit_law_holds`, `srvRead_law_holds`: the laws gained `c.γ.ns = dbN →` (#88 7451183404). The update's mask
   `⊤ \ ↑c.γ.ns` must contain `srvN`, `logN` and `clkN` before `srvCtx` can be opened. The backend's `cmtK_commitAU`
   takes the same premise.
-- `srvReset_law_holds`: the law gained the caller's `boltSyncs c.γ ∗ boltIno c.γ c.i`. `srvRec`'s copies are under a
-  later, bbolt exports no `Timeless` instance, and `boltCrashRec_new` must run outside the later because it takes
-  and returns the caller's `boltTx`. The premise is dropped once bbolt exports the instances.
-- `srvOpenAU_holds_tl`: proved given `∀ i D, Timeless (fileHoldsMDurCI i D)`. The update's precondition is in the
-  boot phase, under a later. The hypothesis goes once bbolt exports the instance (pending on `i88-apilaws`).
+- `srvReset_law_holds`: H11 gave the law the caller's `boltSyncs c.γ ∗ boltIno c.γ c.i` (interim, option (a)):
+  `srvRec`'s copies are under a later, and `boltCrashRec_new` must run outside the later because it takes and
+  returns the caller's `boltTx`. **H24 (2026-12-06):** premise dropped (option (b), #88 7451183404, "Once they land,
+  drop (a)'s premise"): `srvRec`'s copies are taken at once with bbolt's `boltSyncs_timeless`/`boltIno_timeless`
+  (`i88-apilaws`, `dc7f9ff181`). No caller used the premise; `srvGenCtx` (named by `end_.spec`) keeps its
+  `boltSyncs`/`boltIno` conjuncts, now unused by any law (dropping them is a `Spec/`-visible change, not made).
+- `srvOpenAU_law_holds`: H11 proved it given `∀ i D, Timeless (fileHoldsMDurCI i D)` (`srvOpenAU_holds_tl`); the
+  update's precondition is in the boot phase, under a later. **H24:** the hypothesis is gone, discharged by bbolt's
+  exported `fileHoldsMDurCI_timeless`; `srvOpenAU_holds_tl` is now `srvOpenAU_law_holds`.
   **Decided (H22, 2026-12-06; coordinator-E OK on #88 request 7452877193, `posts/w3a-openau.md`):** the law is restated
   in the `osAUnc` form above (H21's text, verbatim), and the proof is `osAUnc_coiter` with the boot cell kept across
   the aborts. `srvOpenAU_hold` proves the holder identity: `osCrOwn sn.dir db h (some ½)` with the law's update gives
@@ -623,8 +627,9 @@ lemmas (`LogWf_snoc_read`/`_commit`, `evOks_clk`, `lpR_fresh`/`lpC_fresh`, `durP
   approved extra conjunct: the fact lives in the new `srvCtx`'s boot phase, which the post already gives.
 - `srvCrash` (H12): restated as coordinator-E OK'd it (#88 7451237260; proposal 7451224457) and proved as
   `srvCrash_holds_bb`, given bbolt's crash law for a crash-left database file, `fileHoldsMDurCI_crash.law`
-  (stated in `SrvLaws.lean` exactly as the backend's `fileHoldsMDurCI_crash`; `srvCrash_law_holds` once bbolt
-  exports it). The law takes the kept `£ 1` (the phase's bbolt pieces come out of `srvCtx` under a later),
+  (stated in `SrvLaws.lean` exactly as the backend's `fileHoldsMDurCI_crash`). **H24 (2026-12-06):** bbolt now
+  exports it (`bbolt.fileHoldsMDurCI_crash`, `ApiCrash.lean`, same statement up to the generic `hlc`); the
+  hypothesis and the local `fileHoldsMDurCI_crash.law` are gone and the theorem is `srvCrash_law_holds`. The law takes the kept `£ 1` (the phase's bbolt pieces come out of `srvCtx` under a later),
   the old generation's `osSharedInv R` (`crashRest_region'` for the name `db`, `crashRest_treeS'` for the new
   tree), the path, and `(dir, sn.dir) ∈ R`: the directory is a root, and a crash keeps the roots and their
   inodes, so its durability needs nothing more. The post adds `sn'.dir = sn.dir`, the new generation's
@@ -824,8 +829,7 @@ half of `eg.gen`, to `srvGenPre d L` at `g = 0`.
   - `Link` (for `wp_Check`, `wp_Server`; the regenerated Link passes W2's `=roundWitness_law_holds` and W3's
     `srv*_law_holds` to the proofs, not W4);
   - `InitLinked`, `TopLevelFrom`, `SrvLaws`.
-- Before `srvCrash_law_holds` exists, pass `srvCrash_holds_bb` with bbolt's `fileHoldsMDurCI_crash_holds` through the
-  Link.
+- (`srvCrash_law_holds` exists since H24, 2026-12-06.)
 - Then the collection `etc/tcb-collections/bbolt-etcdapi.txt` (roots `bbolt_etcd_robust`), the regenerated interfaces
   and STATUS.
 

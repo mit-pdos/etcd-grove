@@ -417,15 +417,14 @@ abbrev srvVals.law : Prop :=
 
 /-- **The writer's reset** (§B), after `Begin(true)`: the transaction began at `D_n` (`boltTx_base`);
 `boltCrashRec_close` then `boltCrashRec_new` set the record to `(D_n, D_n)`, so `δ := n`; `tok`'s
-read is appended, durable already. The caller supplies `boltSyncs c.γ ∗ boltIno c.γ c.i` (its `Open`'s post):
-`srvRec`'s copies are under a later in `srvCtx`, and bbolt exports no `Timeless` instance for them yet
-(#88 7451183404, option (a); dropped once it does). -/
+read is appended, durable already. `boltCrashRec_new` needs `boltSyncs c.γ ∗ boltIno c.γ c.i`: `srvRec`'s copies,
+under `srvCtx`'s later, taken at once (bbolt's `Timeless` instances; the interim caller-supplied premise dropped,
+#88 7451183404, option (b)). -/
 abbrev srvReset.law : Prop :=
   ∀ (g : Nat) (sn : SrvNames) (c : DbCfg) (q : Qp) (tok : Tok) (τc : Clk) (tx : Loc) (D : Data),
     Fs.FsNoErr →
     srvCtx (GF := GF) g sn ∗ logCtx ∗ clkCtx ∗ srvCell sn q (.live c) ∗
-      bbolt.boltTx tx c.γ 1 (bbolt.TxView.wr D) ∗ lpR tok ∗ tokCall tok τc ∗
-      bbolt.boltSyncs c.γ ∗ bbolt.boltIno c.γ c.i ⊢
+      bbolt.boltTx tx c.γ 1 (bbolt.TxView.wr D) ∗ lpR tok ∗ tokCall tok τc ⊢
       |NC={⊤}=> srvCell sn q (.live c) ∗ bbolt.boltTx tx c.γ 1 (bbolt.TxView.wr D) ∗
         ∃ (es0 : List Ev) (τ : Clk), evDur (es0 ++ [Ev.read tok τ]) ∗ clkLb τ ∗ ⌜D = stEnd es0⌝
 
