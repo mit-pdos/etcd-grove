@@ -1963,28 +1963,73 @@ instance kbStepI_persistent (KB : Data → Data → IProp GF) (IC : Data → IPr
     Persistent (kbStepI KB IC) := by
   unfold kbStepI; infer_instance
 
-/-- (K-18, option W2) **The batch lock's inputs at an `Unlock` window's commit point**, at the writer's contents `S`
-(the session `st`, `st.S = S`): `obsIn`'s with the client resource `W` only as the `Unlock` caller's wand from the
-clients' half of the view at the session's logical view `L'`, that half deposited in `cacheInv` (the window open:
-`γ.cur`'s half at a window's key), the view's two quarters still at the physical view (`RegWindow.lean`'s
-`obsIn_win`, which gets `obsIn` from them by a ghost update). -/
-def obsInW (γ : BNames) (P : BParams) (W Pk : IProp GF) (S : Data) : IProp GF :=
-  iprop(∃ (st : BSess) (Qw : IProp GF) (k : w64 × Nat) (La Lb L' : VData), ⌜st.S = S ∧ dlsOk P st L'⌝ ∗
-    (bView γ 1 L' -∗ W ∗ Qw) ∗ ghostVar γ.cur (1 : Qp).half (k, true) ∗ cacheInv γ ∗ Pk ∗
-    viewQ γ (1 : Qp).half.half (vData P (st.C, st.R)) La ∗ viewQ γ (1 : Qp).half.half (vData P (st.C, st.R)) Lb ∗
-    thinV γ (sData P st.S) L' ∗ trkSide γ P st ∗ fkHalf γ P st)
+/-- (B1, 2026-12-05, d6 §13.4) **The batch lock's inputs at `S` with the deleted entries' view `X` named**
+(`obsIn`'s existential opened, `obsIn_eq`). -/
+def obsInX (γ : BNames) (P : BParams) (W Pk : IProp GF) (S : Data) (X : VData) : IProp GF :=
+  iprop(W ∗ Pk ∗ viewAtD γ P (sData P S) X ∗ dlsOwn γ X ∗
+    hkOwn γ (hkData P S) ∗ rbOwn γ (rbData P S) ∗ fkdOwn γ (fkVals S))
 
-/-- (K-15) **The client law of the certificate**: the batch lock's inputs at `S`, out of a window (`obsIn`) or at an
-`Unlock` window's commit point (`obsInW`, K-18 option W2 decided by etcd-grove-03), give the certificate of `S`. The
-opener's fresh-names update supplies it at the backend's names (`kbIcM`), the commit invariant keeps it. No update
-and the inputs consumed (K-17, option A of K-16 decided by etcd-grove-03): the certificate is persistent, so a commit
-point derives it from a frame that implies the inputs and keeps the frame (`certK_get`). -/
+theorem obsIn_eq (γ : BNames) (P : BParams) (W Pk : IProp GF) (S : Data) :
+    obsIn (GF := GF) γ P W Pk S ⊣⊢ ∃ X : VData, obsInX γ P W Pk S X := by
+  unfold obsIn obsInX
+  constructor
+  · iintro ⟨HW, HPk, ⟨%X, Hv, Hd⟩, Hh, Hr, Hf⟩
+    iexists X
+    iframe
+  · iintro ⟨%X, HW, HPk, Hv, Hd, Hh, Hr, Hf⟩
+    iframe HW HPk Hh Hr Hf
+    iexists X
+    iframe
+
+/-- (K-15; B1, 2026-12-05, d6 §13.4) **The client law of the certificate**: the batch lock's inputs at `S`, with the
+deleted entries' view `X` named (`obsInX`), give the certificate of `S` by an update at the commit point's mask
+(bbolt's and the commit invariant's names open), which gives the inputs back as they were. The opener's fresh-names
+update supplies it at the backend's names (`kbIcM`), the commit invariant keeps it. The certificate is persistent,
+and a commit point derives it from a frame that splits into the inputs and a rest (`certK_get`). (Until B1: no update
+and the inputs consumed, `kbIcLawOld`'s text with `obsIn ∨ obsInW` on the left; (W-real), 2026-12-05, deleted
+`obsInW`, the inputs at an `Unlock` window's commit point, since the window's commit applies the caller's wand for
+real and its frame holds `W`.) -/
 def kbIcLaw (γ : BNames) (P : BParams) (W Pk : IProp GF) (IC : Data → IProp GF) : IProp GF :=
-  iprop(□ ∀ S : Data, (obsIn γ P W Pk S ∨ obsInW γ P W Pk S) -∗ □ IC S)
+  iprop(□ ∀ (S : Data) (X : VData), obsInX γ P W Pk S X -∗
+    |={(⊤ \ ↑γ.db.ns) \ ↑cmtN}=> obsInX γ P W Pk S X ∗ □ IC S)
 
 instance kbIcLaw_persistent (γ : BNames) (P : BParams) (W Pk : IProp GF) (IC : Data → IProp GF) :
     Persistent (kbIcLaw γ P W Pk IC) := by
   unfold kbIcLaw; infer_instance
+
+/-- (B1) **The client law in its form before B1** (without its `obsInW` disjunct, which (W-real) deleted): the
+inputs at `S` give the certificate with no update. It implies the law (`kbIcLaw_old_new`), so a proof of it is a
+proof of the law. -/
+def kbIcLawOld (γ : BNames) (P : BParams) (W Pk : IProp GF) (IC : Data → IProp GF) : IProp GF :=
+  iprop(□ ∀ S : Data, obsIn γ P W Pk S -∗ □ IC S)
+
+instance kbIcLawOld_persistent (γ : BNames) (P : BParams) (W Pk : IProp GF) (IC : Data → IProp GF) :
+    Persistent (kbIcLawOld γ P W Pk IC) := by
+  unfold kbIcLawOld; infer_instance
+
+/-- (B1) **The old law implies the new**: from `obsInX`, `obsIn` by `obsIn_eq`, the certificate by the old law, the
+inputs kept since the certificate is persistent. -/
+theorem kbIcLaw_old_new (γ : BNames) (P : BParams) (W Pk : IProp GF) (IC : Data → IProp GF) :
+    kbIcLawOld (GF := GF) γ P W Pk IC ⊢ kbIcLaw γ P W Pk IC := by
+  have h : ∀ (S : Data) (X : VData),
+      kbIcLawOld (GF := GF) γ P W Pk IC ∗ obsInX γ P W Pk S X ⊢ □ IC S := by
+    intro S X
+    iintro ⟨#Hl, Ho⟩
+    ihave Ho := (obsIn_eq γ P W Pk S).2 $$ [Ho]
+    · iexists X; iexact Ho
+    iunfold kbIcLawOld at Hl
+    icases Hl with #Hl
+    iapply Hl $$ %S Ho
+  iintro #Hl
+  iunfold kbIcLaw
+  iintro !> %S %X Ho
+  ihave Hr := persistent_entails_left (h S X) $$ [Hl Ho]
+  · isplitl []
+    · iexact Hl
+    · iexact Ho
+  icases Hr with ⟨⟨_, Ho⟩, #Hic⟩
+  imodintro
+  iframe Ho Hic
 
 /-- **The backend's mode** (G1): `plain` (today's: `dbHalf` in the commit invariant), or `crash i0 KB`: bbolt's
 crash record of the file `i0` holds the half, with the client's payload `KB Dl Dn`: timeless (the invariant's
@@ -2042,35 +2087,33 @@ def BMode.gicOr : BMode hlc GF → GName → GName
   | .plain, g => g
   | .crash _ _ _ gic _ _ _, _ => gic
 
-/-- (K-15) **A commit point's certificate input in crash mode**, for the new committed data `S` with the frame `F`:
-either the frame implies the batch lock's inputs at `S` (`obsIn`, or at an `Unlock` window's commit point `obsInW`,
-K-18: the commit point applies the client law `kbIcLaw` to a copy of what the frame gives, keeping the frame, since
-the certificate is persistent; K-17, option A), or the certificate itself. -/
+/-- (K-15; B1, 2026-12-05, d6 §13.4) **A commit point's certificate input in crash mode**, for the new committed data
+`S` with the frame `F`: either the frame splits into the batch lock's inputs at `S` (with the deleted entries' view
+`X` named, `obsInX`) and a rest `R`, both ways (the commit point applies the client law `kbIcLaw` to the inputs, which
+gives them back, and puts the frame together again), or the certificate itself. -/
 def certK (γ : BNames) (P : BParams) (W Pk : IProp GF) (F : IProp GF) (S : Data) (IC : Data → IProp GF) :
     IProp GF :=
-  iprop(⌜F ⊢ obsIn γ P W Pk S ∨ obsInW γ P W Pk S⌝ ∨ □ IC S)
+  iprop((∃ (X : VData) (R : IProp GF),
+      ⌜(F ⊢ obsInX γ P W Pk S X ∗ R) ∧ (obsInX γ P W Pk S X ∗ R ⊢ F)⌝) ∨ □ IC S)
 
-/-- (K-15) The certificate of `S` from the client law and a commit point's certificate input, the frame kept. -/
+/-- (K-15; B1) The certificate of `S` from the client law and a commit point's certificate input, the frame kept: an
+update at the commit point's mask. -/
 theorem certK_get (γ : BNames) (P : BParams) (W Pk : IProp GF) (F : IProp GF) (S : Data)
     (IC : Data → IProp GF) :
-    kbIcLaw (GF := GF) γ P W Pk IC ∗ certK γ P W Pk F S IC ∗ F ==∗ F ∗ □ IC S := by
+    kbIcLaw (GF := GF) γ P W Pk IC ∗ certK γ P W Pk F S IC ∗ F ={(⊤ \ ↑γ.db.ns) \ ↑cmtN}=∗ F ∗ □ IC S := by
   iintro ⟨#Hl, Hc, HF⟩
   unfold certK
-  icases Hc with (%Hs | #Hic)
-  · have h : kbIcLaw (GF := GF) γ P W Pk IC ∗ F ⊢ □ IC S := by
-      iintro ⟨#Hl, HF⟩
-      ihave Ho := Hs $$ HF
-      iunfold kbIcLaw at Hl
-      icases Hl with #Hl
-      iapply Hl $$ %S Ho
-    have h2 := persistent_entails_left h
-    ihave Hr := h2 $$ [Hl HF]
-    · isplitl []
-      · iexact Hl
-      · iexact HF
-    icases Hr with ⟨⟨_, HF⟩, #Hic⟩
+  icases Hc with (⟨%X, %R, %Hs⟩ | #Hic)
+  · ihave HF := Hs.1 $$ HF
+    icases HF with ⟨Ho, HR⟩
+    iunfold kbIcLaw at Hl
+    icases Hl with #Hl
+    ihave Hu := Hl $$ %S %X Ho
+    imod Hu with ⟨Ho, #Hic⟩
     imodintro
-    iframe HF Hic
+    iframe Hic
+    iapply Hs.2
+    iframe
   · imodintro
     iframe HF Hic
 

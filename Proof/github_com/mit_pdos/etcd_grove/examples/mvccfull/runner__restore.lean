@@ -576,7 +576,7 @@ theorem runner.restore.wp_proof
     · ipureintro; simp [σOf]
     (try wp_auto)
     wp_apply (hTEnd v1.ι.kv trc (.read (σOf ks ops v0.ops)) 1 (etcdStorage v1.bk) iprop(True)
-      iprop(True)) $$ [Htx] as ⟨Hr1, -⟩
+      iprop(True) iprop(True)) $$ [Htx] as ⟨Hr1, -⟩
     · iframe #; iframe
     (try wp_auto)
     -- the restored follower's `memCore`: the lessor on the new backend (`lessorApplyOk`, kept)
