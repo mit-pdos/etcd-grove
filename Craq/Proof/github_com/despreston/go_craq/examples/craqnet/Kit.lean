@@ -115,7 +115,7 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalCon
 variable {GF : BundledGFunctors} [Gg : GooseGlobalGS HasLC.hasLC GF]
 
 /-- **The far side's store**: the key-value map (see the file header). -/
-def kvR (γ : CraqNames) : RBase GF St KIn KIn KOut where
+def kvR.vals (γ : CraqNames) : RVals GF St KIn KIn KOut where
   B := kvB
   sysState a := ownState γ (lift a)
   Eop := craqEop
@@ -146,9 +146,12 @@ def kvR (γ : CraqNames) : RBase GF St KIn KIn KOut where
       omega
     · simp
 
+/-- The store, its values fixed (the `⌜x = iv i⌝` instance). -/
+abbrev kvR (γ : CraqNames) : RBase GF St KIn KIn KOut := (kvR.vals γ).toR
+
 instance kvR_timeless (γ : CraqNames) (a : St) :
     Timeless ((kvR (GF := GF) γ).sysState a) := by
-  unfold kvR ownState; simp only; infer_instance
+  unfold kvR kvR.vals ownState; simp only; infer_instance
 
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
@@ -159,7 +162,7 @@ theorem lin_opAU [NetProtoGS] [RemoteGS] (γ : CraqNames) (i : KIn) (Φ : KOut �
       opAU γ i.1 (fun o => iprop(∃ o' : KOut, ⌜o = liftOut i o'⌝ ∗ Φ o')) := by
   refine (lin_linF (kvR γ) i Φ).trans ?_
   unfold linF opAU clientMask
-  simp only [kvR]
+  simp only [kvR, kvR.vals]
   iintro Hl
   imod Hl with ⟨%a, Hs, Hk⟩
   imodintro
