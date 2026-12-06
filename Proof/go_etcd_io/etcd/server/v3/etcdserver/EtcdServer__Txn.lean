@@ -893,8 +893,8 @@ theorem EtcdServer.Txn.wp_proof
   · -- a write: through raft, as `Put`; the modes differ at the permit and the grant
     cases hon : ρ.kv.au
     · -- auth off
-      have hRR := EtcdServer.raftRequest.spec_off hRR
-      simp only [isServerReqM_false, isServerReadM_false]
+      have hRR := hRR s E ρ
+      rw [hon] at hRR
       (try wp_auto)
       wp_apply time.wp_Now as %now -
       (try wp_auto)
@@ -984,12 +984,16 @@ theorem EtcdServer.Txn.wp_proof
       ihave Hnp := txnPermit_of_false _ _ _ _ _ $$ Hnp
       iunfold txnPermit at Hnp
       icases Hnp with ⟨%Htp, Hnp⟩
-      wp_apply hRR s E ρ ctx3 _ «$a1_ptr» (irrTxn tw) (fun L => kvRes γc Q (kvStateOf (kvModel ρ.kv L)))
-          F rfl (apply.irrDepthOk_irrTxn (Hdpt hro)) (by simp [apply.dispatchKind, irrTxn, apply.irrEmpty])
+      ihave #HtokC3 : □ (⌜false = true⌝ → auth.ctxToken (GoInterface.ok ctx3) tok) $$ []
+      · iintro !> %h; cases h
+      wp_apply hRR ctx3 _ tok «$a1_ptr» (irrTxn tw) (fun _ L => kvRes γc Q (kvStateOf (kvModel ρ.kv L)))
+          F rfl (apply.irrDepthOk_irrTxn (Hdpt hro))
           $$ [Hlt Hard Hcred Header Hnp] as %resp %err ⟨Hlt, Hard, Hres⟩
       · iframe # Hlt Hard Hcred
         isplitl [Hnp]
-        · iapply txnPermit_reqPropOk ρ.kv tw Q γc wl
+        · iapply reqPropOkM_of_false ρ.raft ρ.kv _ (irrTxn tw) _
+            (attrIdOk_of_kind _ _ (by simp [apply.dispatchKind, irrTxn, apply.irrEmpty]))
+          iapply txnPermit_reqPropOk ρ.kv tw Q γc wl
           iframe Hpin
           isplitr
           · ipureintro; exact Hwl
@@ -998,11 +1002,12 @@ theorem EtcdServer.Txn.wp_proof
           ipureintro; exact Htp
         iexists _; iexact Header
       (try wp_auto)
-      icases Hres with (⟨%Herr, %hm, %rq', %lb, %Hwire, Hok, %Lq, #HLq, %HLlb, #HQq⟩ | ⟨%Hre, #HaE, Hfail⟩)
+      icases Hres with (⟨%Herr, %hm, %rq', %Lq, %Hwire, #HLq, Hok, -, #HQq, -⟩ | ⟨%Hre, #HaE, Hfail⟩)
       · subst Herr
-        iunfold appliedOk at Hok
-        icases Hok with ⟨%x, %x', %oc, %skip, %Hstep0, Hans, #Hcert, HMint, #Hwit, Hcok, Hrcpt, %Hwf⟩
-        obtain ⟨Hstep, Hfl, Hxlb, Hskip⟩ := Hstep0
+        iunfold appliedOkM at Hok
+        icases Hok with ⟨%x, %x', %oc, %skip, %Hstep0, Hans, #Hcert, HMint, #Hwit, Hcok, -, Hrcpt, %Hwf, -⟩
+        obtain ⟨Hstep, Hfl, Hskip, HLlb, -⟩ := Hstep0
+        have HLlb : kvModel ρ.kv Lq = x.log := HLlb
         have Hk : apply.dispatchKind rq' = .txn := by
           rw [Hwire]
           simp [apply.dispatchKind, apply.withHeader, irrTxn, apply.irrEmpty]
@@ -1052,7 +1057,7 @@ theorem EtcdServer.Txn.wp_proof
             subst this
             simp [apply.withHeader, irrTxn] at Ht'
             exact Ht'.symm
-          rw [Hxlb, ← HLlb]; iexists []; iframe HQ; ipureintro
+          rw [← HLlb]; iexists []; iframe HQ; ipureintro
           refine ⟨fun _ => rfl, fun _ => ?_⟩
           rw [ht']
           exact txnPathsLeaseOk_of_plain _ _ _ _ Htp.1
@@ -1080,11 +1085,10 @@ theorem EtcdServer.Txn.wp_proof
           iunfold txnErrOkM
           iexists tw
           isplitr; · ipureintro; rfl
-          icases Hfail with (⟨%hm, %rq', %Hwire, Herr⟩ | Hdep)
-          · ileft; iexists hm, rq'; iframe Herr
-            isplitr
-            · ipureintro; exact Hwire
-            iunfold hdrBoundM; itrivial
+          icases Hfail with (⟨%hm, %rq', %Hwire, Herr, #Hhb⟩ | Hdep)
+          · ihave Herr := appliedErr_of_M _ _ _ _ _ _ $$ Herr
+            ileft; iexists hm, rq'; iframe Herr Hhb
+            ipureintro; exact Hwire
           · iright; iexact Hdep
         · exact absurd rfl Hne
     · -- auth on
