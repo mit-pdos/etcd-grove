@@ -184,3 +184,29 @@ a changed name; script run on the VM over every axiom module that builds; change
 `apply.leaseExactL`, `plainCover`, `txnPermit`, `txnPermitM`, `txnRefusedRes`, `v3rpc.kvDepPre`/`kvDepPreL`/`kvDepPreM`/
 `kvDepPreML`/`kvDepPreOn`/`txnErrDesc`, `client.txnUpdKV`/`etcdTxnSpecW`/`etcdTxnSpecEW`/`txnUpdAt`/`txnUpdK`/
 `etcdTxnSpecM`). See the table below; the results are in the kvscw track's `p5d-walk*.log`.
+
+The walk covers the 248 axiom modules that build at this base; **the 25 it could not import are behind m5a's
+red modules** (`NewServer`, `StopImage`, `NewServerRFacts`, ...; unchanged from m5a's branch): every `etcd_dist`
+axiom module (`*Dist`, `ServeDist`, `PeerServeDist`, `NewPeerHandlerDist`, `TxnCommitOnDist`, `BootDist`, `S2Interim`,
+`server.AdequacyMember`, `putgetk.Defs`), `bootstrapDist` and `k8s tracing.Start`. Their walk is to be rerun once m5a
+builds; their expected polarity is in the second table (from the carriers above).
+
+| Axiom (walked) | Carrier (first changed name reached) | Polarity | Why |
+|---|---|---|---|
+| `EtcdServer.leaseTimeToLive.wp_proof` | (C) `isServerReadM → srvUberOn → uberKVC → rqOk`, `leaseExactL`, `certPreW → backendStep`, `applierTriples → txnPre → txnRequestIs`; (B)/(D) `kvInv → plainCover`, `rqOk` | **claims more** | nested applier triple in the pre: its pre (`txnRequestIs`, `rqOk`) stronger, its post (`backendStep`, `leaseExactL`) ties keep-lease puts. True of Go when every applied txn passed `checkPutRequest` (Go evidence above; the obligation is `rqOk`'s). Never calls the applier. Non-author review pending (condition 2). |
+| `EtcdServer.rangeStream.wp_proof` | same as `leaseTimeToLive` | **claims more** | same; never calls the applier. |
+| `etcd_noRefusal`, `etcd_noOtherRefusal` | (B)/(D) `isServerReqM → kvInv → plainCover`/`rqOk`; `waitInvM → … → leaseExactL`/`backendStep` | mixed (left of `⊢`) | `isServerReqM` is a premise: a wider log in `kvInv` and its wire conjunct; the claims (no learner/balancer refusal; no other refusal) do not depend on a txn's contents. |
+| `EtcdServer.monitorStorageVersion.wp_proof` | (D), as above, in the pre | mixed | proposes no txn; the claim does not depend on a txn's contents. |
+| `EtcdServer.monitorClusterVersions.wp_proof` | (E) `srvMonitorPermitM → reqPropOkM → rqShape → rqOk`, `plainCover`; (D) | vacuous / mixed | proposes only `ClusterVersionSet`; the txn arms do not apply to it. |
+| `etcdhttp.peerMemberPromoteHandler.ServeHTTP.wp_proofRaft` | (D) `isServerReqM → kvInv …` (pre) | mixed | not in the pre-P5 list (m5a's merged `isServerReqM`); promotes a learner, no txn. |
+| `storage.NewBackendQuota.wp_proof` | `isQuota → quotaReqOk → txnRequestIs` | claims less | nested `Cost` triple in the post takes a stronger `txnRequestIs`. |
+| `NewLoggableTxnRequest.wp_proof` | pre `txnRequestIs` | claims less | stronger pre. |
+| `pbTxnRequestT_reg` | — (no longer reached) | same | `recv` keeps the pre-P5 body (`txnRequestIs0`); see "A false claim avoided". |
+
+| Axiom (not walked: behind m5a's red) | Expected carrier | Expected polarity |
+|---|---|---|
+| `Serve_dist` (`ServeDist`) | (A′) the auth-off service entry `etcdSvc` at `Γ.auth = false` → `client.etcdTxnSpecVW → etcdTxnSpecV → txnUpdKV` (now `txnPlainK`); (C), (D) through `memberUpOnL`/`memberUpL` | **claims more**: an auth-off member serves keep-lease txns (true of Go: the handler's `checkPutRequest`, the apply's `put.go`); the auth-on entry `etcdTxnSpecVOn` reaches no changed name (its `txnPlain`/`txnPlainL` mean what they meant). |
+| `NewPeerHandler_dist` | (C), (D) | **claims more**, as `leaseTimeToLive` (never calls the applier). |
+| `authd.Txn_CommitOn_dist` | its caller premise `txn.txnPlain … ∨ (… ∧ txnPlainL …)`: unchanged in meaning; (B) through its client handle | mixed (B) only: **T4 does not move** (ruling (ii)). |
+| the other `authd.*_dist`, `Watch_dist`, `RequestProgress_dist` | (A) unchanged in meaning; (A′) where a handle reaches the off entry; (B) | mixed, as in the pre-P5 read; (A′) claims more where established/handed on in a post. |
+| `bootstrapDist`, `BootDist`, `S2Interim`, `server.AdequacyMember`, `putgetk.Defs`, `tracing.Start` | unknown until walked | to be read when m5a builds. |
