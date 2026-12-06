@@ -282,7 +282,7 @@ theorem MainPartition.wp_proof
     wp_apply wp_fork_level0 $$ [Hdone cli shared]
     · iintro Hlt
       (try wp_auto)
-      wp_apply (wp_apiserver cl ms V sv0.γr.raft sv0.γr.kv γc _ hsame hkc hkr) $$ [$Hlt] as ⟨Hlt, -⟩
+      wp_apply (wp_apiserver cl ms V sv0.γr.raft sv0.γr.kv γc _ hsame hkr) $$ [$Hlt] as ⟨Hlt, -⟩
       · iframe #
         rw [Hsva]
         iframe #

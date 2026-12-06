@@ -105,7 +105,7 @@ theorem watchGRPCStream.serveWatchClient.wp_proof :
         rw [Hk]
         iframe
         isplitl
-        · iunfold v3rpc.downLbW; iunfold downLb at Hlb; iexact Hlb
+        · iapply v3rpc.downLbW_of_downLb; iexact Hlb
         ipureintro; rfl
       inext
       iintro Hprod

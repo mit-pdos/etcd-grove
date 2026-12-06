@@ -27,6 +27,7 @@ public import Spec.go_etcd_io.etcd.pkg.v3.traceutil.Trace__AddField
 public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.CompactionRequest__GetPhysical
 public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.CompactionRequest__GetRevision
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.KVStoreCore
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.CompactEnv
 public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.StartLaws
 
 @[expose] public section
@@ -47,30 +48,29 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
-/-- The request path's view ties the KV names' mode to the server's (`srvReqFieldsAt`, item 19). -/
-theorem isServerReq_cmp (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
-    isServerReq (GF := GF) s E ρ ⊢ ⌜ρ.kv.cmp = E.cmp⌝ ∗ kvCertInv ρ.raft ρ.kv := by
-  unfold isServerReq srvReqFieldsAt
-  iintro ⟨⟨%v, ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, %h, #Hc, -⟩⟩, -⟩
-  iframe Hc
-  ipureintro; exact h
-
-/-- The readers' view holds a certificate of the store's first two revisions (`srvReadFieldsAt`). -/
-theorem isServerRead_log0 (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
-    isServerRead (GF := GF) s E γr ⊢
+/-- The readers' view, in either auth mode, holds a certificate of the store's first two revisions
+(`srvReadFieldsAtM`). -/
+theorem isServerReadM_log0 (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
+    isServerReadM (GF := GF) on s E γr ⊢
       ∃ log₀ : mvcc.Log, srvApi.kvLogLb E.γs log₀ ∗ ⌜2 ≤ log₀.length⌝ := by
-  unfold isServerRead srvReadFieldsAt
+  unfold isServerReadM srvReadFieldsAtM
   iintro ⟨%v, ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, ⟨%l, #H, %Hl⟩, -⟩⟩
   iexists l
   iframe H
   ipureintro; exact Hl.1
 
-/-- The readers' view holds the KV invariants at its names (`srvReadFieldsAt`). -/
-theorem isServerRead_kvInvs (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
-    isServerRead (GF := GF) s E γr ⊢ srvKVInvs E γr := by
-  unfold isServerRead srvReadFieldsAt
-  iintro ⟨%v, ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #H, -⟩⟩
-  iexact H
+/-- A compaction's permission facts ignore the header the server stamps. -/
+theorem compactPropOk_withHeader (rq : apply.IRRModel) (hm : apply.HeaderModel)
+    (h : compactPropOk rq) : compactPropOk (apply.withHeader rq hm) := by
+  unfold compactPropOk at h ⊢; exact h
+
+/-- `Compact`'s request, with the header the server stamps, is of a good shape. -/
+theorem irrCompaction_shapeH (rev : w64) (hm : apply.HeaderModel) :
+    rqShape .none (apply.withHeader (irrCompaction rev) hm) := by
+  have hk : apply.dispatchKind (apply.withHeader (irrCompaction rev) hm) = .compaction := by
+    simp [apply.dispatchKind, apply.withHeader, irrCompaction, apply.irrEmpty]
+  refine ⟨fun on => ⟨by rw [hk]; decide, fun h => by rw [hk] at h; cases h⟩, fun log _ => ?_⟩
+  unfold apply.rqOk; rw [hk]; trivial
 
 /-- **`Compact`'s request is a compaction of a good shape**. -/
 theorem irrCompaction_shape (rev : w64) : rqShape .none (irrCompaction rev) := by
@@ -132,6 +132,28 @@ theorem compactResultIs_of (E : apply.AEnv GF) (γr : ReadNames) (rq rq' : apply
       iright
       iframe HeI
       ipureintro; exact hne
+
+/-- **The result of a compaction the request path reports, in either auth mode** (`compactResultIs_of`
+over the proposer's post `resPostM`). -/
+theorem compactResultIs_ofM (on : Bool) (E : apply.AEnv GF) (ρ : ReqNames) (rq rq' : apply.IRRModel)
+    (hm : apply.HeaderModel) (F : mvcc.Log) (res : Loc) (L : List EntryModel) (hc : compactPropOk rq)
+    (hw : rq' = apply.withHeader rq hm) :
+    apply.resTrace (GF := GF) res ∗ resPostM on E ρ rq' F res L ⊢ compactResultIs res := by
+  iintro ⟨Htr, Hp⟩
+  iunfold resPostM at Hp
+  icases Hp with ⟨%Hnn, %y, %y', %out, %Hst, %Hch, Hr1, Hr2, Hr3, Hr4, Hr5, -, -, Hr8, %Hr9, Hr6, Hr7⟩
+  iapply compactResultIs_of E ρ.rd rq rq' hm F res y.log hc hw
+  iframe Htr
+  iunfold resultIsW
+  isplitr
+  · ipureintro; exact Hnn
+  iexists y, y', out
+  iframe Hr1 Hr2 Hr3 Hr4 Hr5 Hr8 Hr6 Hr7
+  isplitr
+  · ipureintro; exact ⟨Hst.1, Hst.2.1, rfl, Hst.2.2.1⟩
+  isplitr
+  · ipureintro; exact Hch
+  ipureintro; exact Hr9
 
 set_option hygiene false in
 /-- A compaction's response (`apply.cmpRespOk`: the header's `Revision` owned, `HRev`): the store's revision
@@ -212,19 +234,17 @@ theorem EtcdServer.Compact.wp_proof
     (hshL : mvcc.api.shapes.law (GF := GF))
     (hAddField : traceutil.Trace.AddField.spec (GF := GF) (hG := hG)) :
     EtcdServer.Compact.spec (GF := GF) (hG := hG) := by
-  have hPIRRO := EtcdServer.processInternalRaftRequestOnce.spec_off hPIRRO0
   intro s E ρ ctx cd p r Hr1
   haveI := Hp.1
-  wp_start as ⟨#Hsrv, %Hcmp, #Hsrd, Hlt, Hlr, Hrd, Hmr, #Hcred, #Hctx, #Hlib, #Hspc, #Htrc, #Hlb, Hreq⟩
-  ihave ⟨%logS, #Hc0, %HlogS⟩ := isServerRead_log0 s E ρ.rd $$ Hsrd
-  -- the store invariant (the readers' view's KV invariants), for `s.kv.Rev()`
-  ihave #Hkvi := isServerRead_kvInvs s E ρ.rd $$ Hsrd
-  iunfold srvKVInvs at Hkvi
-  icases Hkvi with ⟨-, -, -, #HkS, %Hwit, -⟩
-  haveI := Hwit.2.2.1.1
-  haveI := Hwit.2.2.1.2.1
-  haveI := Hwit.2.2.1.2.2.1
-  haveI := Hwit.2.2.1.2.2.2
+  wp_start as ⟨#Hsrv, #Hsrd, Hlt, Hlr, Hrd, Hmr, #Hcred, #Hctx, #Hlib, #Hspc, #Htrc, #Hlb, Hreq⟩
+  ihave ⟨%logS, #Hc0, %HlogS⟩ := isServerReadM_log0 E.authOn s E ρ.rd $$ Hsrd
+  -- the store invariant (the readers' view's KV invariants, either mode), for `s.kv.Rev()`
+  ihave #Hkvi := isServerReadM_kvInvs E.authOn s E ρ.rd $$ Hsrd
+  ihave ⟨#HkS, %Hew⟩ := srvKVInvsM_kvStoreInv E.authOn s E ρ.rd $$ Hkvi
+  haveI := Hew.1
+  haveI := Hew.2.1
+  haveI := Hew.2.2.1
+  haveI := Hew.2.2.2
   -- (Perennial 25bd32450) the named results are allocated before the defer frame
   wp_auto
   wp_apply wp_with_defer as %defer defer
@@ -279,9 +299,9 @@ theorem EtcdServer.Compact.wp_proof
   (try wp_auto)
   -- the server's read fields: the logger's and the store's (for `Logger()` and `s.kv.Rev()`)
   ihave #Hsrd' := Hsrd
-  iunfold isServerRead at Hsrd'
+  iunfold isServerReadM at Hsrd'
   icases Hsrd' with ⟨%v, #Hf⟩
-  iunfold srvReadFieldsAt at Hf
+  iunfold srvReadFieldsAtM at Hf
   icases Hf with ⟨-, -, #HkvA, #Hkv, %Hkveq0, -, -, -, -, #Hlgf, #Hlgn, -⟩
   wp_apply hLogger s v.lg $$ [Hlr] as ⟨-, Hlr⟩
   · iframe #; iframe Hlr
@@ -367,33 +387,64 @@ theorem EtcdServer.Compact.wp_proof
   ihave #Hreach : kvRevLbZ ρ.kv (sint.Z rv.Revision' + ρ.kv.cret) $$ []
   · have h : sint.Z rv.Revision' = r := by rw [← Hrv.1]; try word
     rw [h]; iexact Hlb
-  -- (M2's apply side, item 6) `reqPropOk`'s compaction form: the cluster's mode on (the request
-  -- view's tie), the revision reached (the caller's `kvRevLb`)
-  ihave ⟨%Hkcmp, -⟩ := isServerReq_cmp s E ρ $$ Hsrv
+  -- (M2's apply side, item 6) the proposal's compaction form, in the environment's auth mode (the
+  -- `cmp` removal's Stage B: `reqPropOk`'s off, `reqPropOkOn`'s on, at any stamped header), the
+  -- revision reached (the caller's `kvRevLb`)
   have hcp := compactPropOk_irrCompaction rv.Revision' (by rw [Hrv.1]; exact Hr1)
   have hsh := irrCompaction_shape rv.Revision'
+  have hka : attrIdOk ρ.raft.raft.cfg (irrCompaction rv.Revision') :=
+    attrIdOk_of_kind _ _ (by simp [apply.dispatchKind, irrCompaction, apply.irrEmpty])
+  -- the context's token, whatever it is (`libCtxOk`'s incoming metadata)
+  ihave #Hlib2' := Hlib2
+  iunfold context.libCtxOk at Hlib2'
+  icases Hlib2' with ⟨#Hin, -⟩
+  iunfold metadata.incomingCtxOk at Hin
+  icases Hin with ⟨%md, #Hmd⟩
+  ihave #Htok := auth.ctxToken_of_ctxInMD ctx2 md $$ Hmd
+  ihave #HtokM : □ (⌜E.authOn = true⌝ → auth.ctxToken (GoInterface.ok ctx2) (auth.mdTokenOf md)) $$ []
+  · iintro !> %_; iexact Htok
+  ihave Hprop : reqPropOkM E.authOn ρ.raft ρ.kv (hdrBoundM true s E (auth.mdTokenOf md))
+      (irrCompaction rv.Revision') (fun _ _ => iprop(True)) $$ []
+  · cases E.authOn
+    · iunfold reqPropOkM
+      isplitl
+      · iexists (fun _ => iprop(True))
+        isplitl
+        · iunfold reqPropOk
+          iright; ileft
+          isplitr
+          · ipureintro; exact ⟨hcp, rqShape_mono _ _ hsh, rfl⟩
+          iexists rv.Revision'
+          isplitr
+          · ipureintro; rfl
+          iexact Hreach
+        ipureintro; rfl
+      ipureintro; exact hka
+    · iunfold reqPropOkM
+      isplitl
+      · iintro %hm
+        iunfold reqPropOkOn
+        iright; iright; iright; iright
+        isplitr
+        · ipureintro
+          exact ⟨compactPropOk_withHeader _ hm hcp, rqShape_mono _ _ (irrCompaction_shapeH _ hm), rfl⟩
+        iexists rv.Revision'
+        isplitr
+        · ipureintro; rfl
+        iexact Hreach
+      ipureintro; exact hka
   imod monoListLbOwn_nil (GF := GF) E.γs.slog with #HcF00
   ihave #HcF0 : srvApi.kvLogLb E.γs [] $$ []
   · iunfold srvApi.kvLogLb; iexact HcF00
-  wp_apply hPIRRO s E ρ ctx2 _ «$a1_ptr» (irrCompaction rv.Revision') (fun _ => iprop(True)) []
-      rfl (irrDepthOk_of_compactPropOk hcp)
-      (by simp [apply.dispatchKind, irrCompaction, apply.irrEmpty]) $$ [Hlt Hrd Header] as %res %err ⟨Hlt, Hrd, Hres⟩
-  · iframe # Hlt Hrd
-    isplitr
-    · iunfold reqPropOk
-      iright; ileft
-      isplitr
-      · ipureintro; exact ⟨Hkcmp.trans Hcmp, hcp, rqShape_mono _ _ hsh, rfl⟩
-      iexists rv.Revision'
-      isplitr
-      · ipureintro; rfl
-      iexact Hreach
+  wp_apply hPIRRO0 s E ρ ctx2 _ (auth.mdTokenOf md) «$a1_ptr» (irrCompaction rv.Revision') (fun _ _ => iprop(True)) []
+      rfl (irrDepthOk_of_compactPropOk hcp) $$ [Hlt Hrd Header Hprop] as %res %err ⟨Hlt, Hrd, Hres⟩
+  · iframe # Hlt Hrd Hprop
     iexists _; iexact Header
   (try wp_auto)
-  icases Hres with (⟨%Herr, %hm, %rq', %Hw, Htrr0, %lb, Hres0, -⟩ | ⟨⟨%Hrn, %Hne⟩, #HaE, -⟩)
+  icases Hres with (⟨%Herr, %hm, %rq', %Hw, Htrr0, %L, -, Hres0, -⟩ | ⟨⟨%Hrn, %Hne⟩, #HaE, -⟩)
   · -- proposed: the apply thread's result, with its trace
     subst Herr
-    ihave Hcr := compactResultIs_of E ρ.rd (irrCompaction rv.Revision') rq' hm [] res lb hcp Hw
+    ihave Hcr := compactResultIs_ofM E.authOn E ρ (irrCompaction rv.Revision') rq' hm [] res L hcp Hw
       $$ [$Htrr0 $Hres0]
     iunfold compactResultIs at Hcr
     icases Hcr with ⟨%Hresnn, %av, #Hav, Htrr, Hbr⟩

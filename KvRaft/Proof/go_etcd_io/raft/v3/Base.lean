@@ -32,6 +32,7 @@ public import Perennial.Proof.fmt
 public import Perennial.Proof.slices
 public import Perennial.Proof.cmp
 public import Proof.errors.NewVar
+public import Proof.errors.NewVarCell
 public import Perennial.Proof.encoding.binary
 public import Perennial.Proof.strings
 public import Perennial.Proof.math
@@ -292,6 +293,10 @@ def isInitialized : IProp GF :=
     -- are (`node.go`, `raft.go`), which the server's and the read loop's facts take from here
     "#ErrStoppedNew" ∷ EtcdGrove.errorsNewVar ErrStopped go!"raft: stopped" ∗
     "#ErrPropDroppedNew" ∷ EtcdGrove.errorsNewVar ErrProposalDropped go!"raft proposal dropped" ∗
+    -- (#84 part 2 (iv), 2026-12-06) and with their message cells (`errVarCell`), which tell them
+    -- apart from every other `errors.New` variable (`errVarApart_of`)
+    "#ErrStoppedCell" ∷ EtcdGrove.errVarCell ErrStopped go!"raft: stopped" ∗
+    "#ErrPropDroppedCell" ∷ EtcdGrove.errVarCell ErrProposalDropped go!"raft proposal dropped" ∗
     -- (2026-10-26) `ErrCompacted` (`storage.go`), as the `errors.New` error it is, for the
     -- server's `compactRaftLog`'s `errors.Is(err, raft.ErrCompacted)` (a leaf error)
     "#ErrCompactedNew" ∷ EtcdGrove.errorsNewVar ErrCompacted

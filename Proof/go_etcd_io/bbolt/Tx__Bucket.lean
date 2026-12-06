@@ -5,7 +5,9 @@ A reader (`wp_reader`): half of its `rdTxK` beside half of its root bucket (`rdT
 the view's data (`rd_root_lookup_none`), a hit is one (`rd_root_lookup_some`) whose handle is the
 opened child, over `RdHandleMint` (the handle's registry fragment; OPEN, reported). A writer
 (`wp_writer`): OPEN, `Bucket.Bucket_w.spec` takes the name as `srcOwn` (persistent) and gives no
-handle fragment.
+handle fragment. The name, the caller's slice or the transaction's `txBytes`, is a key of the
+transaction's view for both (`txName_keyR`: a `txBytes` of the view is of the transaction's own
+view, by its registration and `viewOf_agree`).
 -/
 module
 
@@ -20,6 +22,7 @@ public import Proof.go_etcd_io.bbolt.Read.PubWBktFl
 public import Proof.go_etcd_io.bbolt.Write.Retarget
 public import Proof.go_etcd_io.bbolt.Inv.ShapeOpsOpen
 public import Proof.go_etcd_io.bbolt.Inv.ShapeOpsGens
+public import Proof.go_etcd_io.bbolt.Read.TxBytes
 import all Spec.go_etcd_io.bbolt.Api
 
 @[expose] public section
@@ -41,17 +44,67 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.bbolt.Assumptions]
 
+private instance reg_persistent_txb (tx : Loc) (B : BNs) (r : TxReg) :
+    Persistent (reg (GF := GF) tx B r) := by
+  unfold reg; infer_instance
+
+/-- **`Tx.Bucket`'s name is a key of the transaction's view** (`keyR`), and back: the caller's
+slice at its fraction (`KeyR.heap dq`), or the transaction's `txBytes`: persistent heap bytes
+(`KeyR.heap DFrac.discard`) or bytes of a view of the transaction's registration, which is `v`
+(`viewOf_agree`; `KeyR.view`). -/
+theorem txName_keyR [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (B : BNs) (tx : Loc)
+    (r : TxReg) (v : View) (byTx : Bool) (name : GoSlice) (n : GoString) (dq : DFrac) :
+    reg (GF := GF) tx B r ∗ viewOf r v ∗
+      (if byTx then txBytesDef B tx name n else name ↦*{dq} n) ⊢
+      ∃ kr, keyR v name kr n ∗
+        (keyR v name kr n -∗ if byTx then txBytesDef B tx name n else name ↦*{dq} n) := by
+  cases byTx
+  · simp only [Bool.false_eq_true, ↓reduceIte]
+    iintro ⟨-, -, Hn⟩
+    iexists KeyR.heap dq
+    unfold keyR
+    iframe Hn
+    iintro H
+    iexact H
+  · simp only [↓reduceIte]
+    iintro ⟨#Hreg, #Hvo, #Hs⟩
+    ihave #Hs0 : txBytesDef (GF := GF) B tx name n $$ []
+    · iexact Hs
+    unfold txBytesDef
+    icases Hs with (#Hs | ⟨%r', %v', #Hreg', #Hvo', %Hin⟩)
+    · iexists KeyR.heap DFrac.discard
+      unfold keyR
+      isplitr
+      · iexact Hs
+      iintro -
+      iexact Hs0
+    · iunfold reg at Hreg Hreg'
+      icases Hreg with ⟨#Hreg, -⟩
+      icases Hreg' with ⟨#Hreg', -⟩
+      icombine Hreg Hreg' gives %hr
+      obtain ⟨-, hrr⟩ := hr
+      subst hrr
+      ihave %Hvv := viewOf_agree r v v' $$ [Hvo Hvo']
+      · iframe #
+      iexists KeyR.view
+      unfold keyR
+      isplitr
+      · ipureintro; rw [Hvv]; exact Hin
+      iintro -
+      iexact Hs0
+
 theorem Tx.Bucket.wp_reader [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (hmint : RdHandleMint (GF := GF))
     (hBr : Bucket.Bucket_r.spec (GF := GF) (hG := hG))
     (tx : Loc) (γ : BoltName) (q : Qp) (T : TxView) (name : GoSlice) (n : GoString) (dq : DFrac)
-    (hro : T.rw = false) :
-  {{ boltTx (GF := GF) tx γ q T ∗ name ↦*{dq} n ∗ ⌜T.rw = true → q = 1⌝ }}
+    (byTx : Bool) (hro : T.rw = false) :
+  {{ boltTx (GF := GF) tx γ q T ∗ (if byTx then txBytes tx γ name n else name ↦*{dq} n) ∗
+      ⌜T.rw = true → q = 1⌝ }}
     (App (Val (tx @!! go.GoType.PointerType Tx.ty @!! go!"Bucket")) (Val #name))
-  {{ (b : Loc), RET #b; boltTx tx γ q T ∗ name ↦*{dq} n ∗
+  {{ (b : Loc), RET #b; boltTx tx γ q T ∗ (if byTx then txBytes tx γ name n else name ↦*{dq} n) ∗
       ((⌜T.cur.lookup n = none ∧ b = Loc.null⌝) ∨
        (⌜T.cur.lookup n ≠ none ∧ b ≠ Loc.null⌝ ∗ boltBkt tx γ b n (T.gen n))) }} := by
   wp_start as ⟨Ht, Hname, -⟩
-  unfold boltTx boltBkt at *
+  unfold boltTx boltBkt txBytes at *
   ihave Ht := (boltTx_rdTx _ _ tx q T hro).1 $$ Ht
   icases Ht with ⟨%db, Hr, #Hdb⟩
   ihave Hr := (rdTx_rdTxK _ _ tx .loan q T).1 $$ Hr
@@ -63,15 +116,18 @@ theorem Tx.Bucket.wp_reader [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (hmint
   icases (persistent_entails_left (rdTxK_view _ tx .loan q T v)) $$ Hk with ⟨Hk, %Hvw⟩
   obtain ⟨hT, hvwf⟩ := Hvw
   icases rdTxK_cur_acc _ tx .loan q T v $$ Hk with ⟨%r, #Hcore, #Hreg, #Hvo, %Hro, Hst, Hkb⟩
+  ihave Hname := txName_keyR (bnsOf γ.gs γ.lvl) tx r v byTx name n dq $$ [Hname]
+  · iframe Hname; iframe #
+  icases Hname with ⟨%kr, Hkey, Hnb⟩
   ihave Hk := Hkb $$ Hst
   icases rdTxK_root_split _ tx .loan q T v $$ Hk with ⟨%ibp, %pp, Hk, Hrb, Hback⟩
   wp_auto
   rw [show tx.[Tx, go!"root"] = txRoot (GF := GF) tx from rfl]
   wp_apply hBr _ tx .loan q.half T v (txRoot (GF := GF) tx) (DFrac.own q.half) (rootVal v) ibp pp
-    name (KeyR.heap dq) n (Or.inl rfl) $$ [Hk Hrb Hname] as %c ⟨Hk, Hrb, Hname, Hres⟩
-  · unfold keyR; iframe
+    name kr n (Or.inl rfl) $$ [Hk Hrb Hkey] as %c ⟨Hk, Hrb, Hkey, Hres⟩
+  · iframe
   ihave Hk := Hback $$ Hk Hrb
-  simp only [keyR]
+  ihave Hname := Hnb $$ Hkey
   icases Hres with (⟨%hc0, %hnn⟩ | ⟨%cv, ⟨%hcn, %hbe⟩, #Hcb⟩)
   · iapply HΦ
     isplitl [Hk]
@@ -118,21 +174,30 @@ and `flViewU_bktOpened_root'`, `Read/PubWBktFl`). -/
 theorem Tx.Bucket.wp_writer [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
     (hBw : Bucket.Bucket_w.spec (GF := GF) (hG := hG))
     (tx : Loc) (γ : BoltName) (q : Qp) (T : TxView) (name : GoSlice) (n : GoString) (dq : DFrac)
-    (hrw : T.rw = true) :
-  {{ boltTx (GF := GF) tx γ q T ∗ name ↦*{dq} n ∗ ⌜T.rw = true → q = 1⌝ }}
+    (byTx : Bool) (hrw : T.rw = true) :
+  {{ boltTx (GF := GF) tx γ q T ∗ (if byTx then txBytes tx γ name n else name ↦*{dq} n) ∗
+      ⌜T.rw = true → q = 1⌝ }}
     (App (Val (tx @!! go.GoType.PointerType Tx.ty @!! go!"Bucket")) (Val #name))
-  {{ (b : Loc), RET #b; boltTx tx γ q T ∗ name ↦*{dq} n ∗
+  {{ (b : Loc), RET #b; boltTx tx γ q T ∗ (if byTx then txBytes tx γ name n else name ↦*{dq} n) ∗
       ((⌜T.cur.lookup n = none ∧ b = Loc.null⌝) ∨
        (⌜T.cur.lookup n ≠ none ∧ b ≠ Loc.null⌝ ∗ boltBkt tx γ b n (T.gen n))) }} := by
   wp_start as ⟨Ht, Hname, %Hq⟩
   have hq := Hq hrw
   subst hq
-  unfold boltTx boltBkt at *
+  unfold boltTx boltBkt txBytes at *
   ihave Ht := (boltTxDef_wtxW _ _ tx T hrw).1 $$ Ht
   icases Ht with ⟨%K, %r, %c, %X, %HK, #Hfull, #Hvo, Hv, Hw, Hst, %Hf⟩
   obtain ⟨hKB, hKN, hTc⟩ := HK
   obtain ⟨hok, hcur', hbase, hgens, hwr, hwc⟩ := Hf
   icases wtxW_heapOK' K tx r true X $$ Hw with ⟨Hw, %Hhok⟩
+  ihave Hw : wtxWQ (GF := GF) K tx r true 1 X $$ [Hw]
+  · rw [wtxWQ_one]; iexact Hw
+  icases wtxWQ_reg_rw K tx r true 1 X $$ Hw with ⟨Hw, #Hreg0, -⟩
+  ihave Hw : wtxW (GF := GF) K tx r true X $$ [Hw]
+  · rw [← wtxWQ_one]; iexact Hw
+  ihave Hname := txName_keyR (bnsOf γ.gs γ.lvl) tx r X.v byTx name n dq $$ [Hname]
+  · iframe Hname; rw [← hKB]; iframe #
+  icases Hname with ⟨%kr, Hkey, Hnb⟩
   obtain ⟨R, hR⟩ : ∃ R, X.t.bs !! X.rl = some R := Option.isSome_iff_exists.1 hok.1.2.2.2.2.1
   have hloc := PubW.bktLocalOK_of_wOK X hok X.rl R hR
   have hpm := PubW.pmFresh_of_wOK X hok
@@ -143,10 +208,10 @@ theorem Tx.Bucket.wp_writer [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
   wp_auto
   rw [show tx.[Tx, go!"root"] = txRoot (GF := GF) tx from rfl, ← hrl]
   iapply wp_fupd
-  wp_apply hBw K tx r true X X.rl R name n (KeyR.heap dq) (T.gen n) hR hloc hpm hwrt hhg $$
-    [Hw Hname] as %b ⟨%X', Hw, Hname, Hcf, %Hpost⟩
-  · unfold keyR; iframe
-  simp only [keyR]
+  wp_apply hBw K tx r true X X.rl R name n kr (T.gen n) hR hloc hpm hwrt hhg $$
+    [Hw Hkey] as %b ⟨%X', Hw, Hkey, Hcf, %Hpost⟩
+  · iframe
+  ihave Hname := Hnb $$ Hkey
   have hdT : T.cur = wtxData X := hcur'
   rcases Hpost with ⟨hb0, hXX, hnone⟩ | ⟨hbn, hcase, hok'⟩
   · -- a miss
@@ -253,10 +318,11 @@ theorem Tx.Bucket.wp_writer [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
 theorem Tx.Bucket.wp_proof (hBr : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt], Bucket.Bucket_r.spec (GF := GF) (hG := hG))
     (hBw : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt], Bucket.Bucket_w.spec (GF := GF) (hG := hG)) :
     Tx.Bucket.spec (GF := GF) (hG := hG) := by
-  intro _ _ _ tx γ q T name n dq
+  intro _ _ _ tx γ q T name n dq byTx
   by_cases hrw : T.rw = true
-  · exact Tx.Bucket.wp_writer hBw tx γ q T name n dq hrw
-  · exact Tx.Bucket.wp_reader rdHandleMint_holds hBr tx γ q T name n dq (Bool.eq_false_iff.2 hrw)
+  · exact Tx.Bucket.wp_writer hBw tx γ q T name n dq byTx hrw
+  · exact Tx.Bucket.wp_reader rdHandleMint_holds hBr tx γ q T name n dq byTx
+      (Bool.eq_false_iff.2 hrw)
 
 end proof
 

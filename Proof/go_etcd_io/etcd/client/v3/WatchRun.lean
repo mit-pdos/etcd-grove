@@ -848,8 +848,8 @@ theorem regCov (V : WEnv GF) (γs : StreamNames) (P : WsPrm GF) (B : RegB)
   obtain ⟨hreg, -, hγr, -⟩ := v3rpc.auxOf_inj He
   irevert Hreg Hrl; rw [← hreg, ← hγr]; iintro #Hreg #Hrl
   irevert Hl Ho; rw [← hrW]; iintro #Hl #Ho
-  ihave #Hdn' : monoListLbOwn r.γs.down Dm $$ []
-  · rw [hrs]; iunfold v3rpc.downLbW at Hdn; iexact Hdn
+  ihave #Hdn' : v3rpc.downLbW r.γs Dm $$ []
+  · rw [hrs]; iexact Hdn
   imod progressCov r j m n x X ⟨rg, lo, k⟩ l Lc Dm hsrc hxe hxc hX1 Hs.1 Hs.2.1 hj Hs.2.2 hlive
     hxid $$ [Hl Ho Hmv Hreg Hrl Hdn'] with (#Hc | ⟨%Hm1, #Hq⟩)
   · iframe #
@@ -881,9 +881,8 @@ theorem prog_cmpl (V : WEnv GF) (γs : StreamNames) (P : WsPrm GF) (B : RegB) (h
   iintro ⟨#Hc, #Hax, #Hmv, #Hdn, #Hrf, #Hcov, #Hl⟩
   ihave ⟨%pre0, %Ls, %σ, %S, %Hm, #HLs, -, -, -, -⟩ := mvccOk_at r j m n x hsrc $$ Hmv
   ihave %HLD : ⌜Ls = Dm⌝ $$ []
-  · iunfold v3rpc.downLbW at Hdn
-    irevert HLs; rw [hrs]; iintro #HLs
-    ihave %Hcmp := mono_list_lb_valid _ Ls Dm $$ HLs Hdn
+  · irevert HLs; rw [hrs]; iintro #HLs
+    ihave %Hcmp := v3rpc.downLbW_comparable _ Ls Dm $$ HLs Hdn
     ipureintro
     exact eq_of_comparable Hcmp (by rw [hj]; exact Hm.2.2.1)
   subst HLD
@@ -1058,9 +1057,8 @@ theorem reg_events (V : WEnv GF) (γs : StreamNames) (P : WsPrm GF) (B : RegB)
     with ⟨%pre, %Ls, %L, %d, #HLs, -, #HL, %H⟩
   · iframe #
   ihave %HLD : ⌜Ls = Dm⌝ $$ []
-  · iunfold v3rpc.downLbW at Hdn
-    irevert HLs; rw [hrs]; iintro #HLs
-    ihave %Hcmp := mono_list_lb_valid _ Ls Dm $$ HLs Hdn
+  · irevert HLs; rw [hrs]; iintro #HLs
+    ihave %Hcmp := v3rpc.downLbW_comparable _ Ls Dm $$ HLs Hdn
     ipureintro
     exact eq_of_comparable Hcmp (by rw [hj]; exact H.1)
   subst HLD

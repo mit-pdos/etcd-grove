@@ -37,10 +37,10 @@ theorem NewServer_dist.wp_proof
     (hNS : ∀ on cmp : Bool, NewServer.specGAtA (GF := GF) (hG := hG) on cmp)
     [π : NetProtoGS] (on cmp : Bool) :
     NewServer.specG_dist (GF := GF) (hG := hG) on cmp := by
-  intro cfg U γ id ctxs ρ E₀ N Φs γn dir γd m γa γl H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H13 H14 H15 H16 H17 H18 H19 H20 H21 H22 H23 H24 H25 H26 H27 H28 H29 H30 H31 H32
+  intro cfg U γ id ctxs ρ E₀ N Φs γn dir γd m γa γl H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H13 H14 H15 H16 H17 H18 H19 H20 H21 H22 H23 H24 H25 H26 H27 H28 H29 H30 H31
   letI : MemStorReg GF := ⟨γ.reg⟩
   wp_start_folded as Hpre
-  iapply (hNS on cmp cfg U γ id ctxs ρ E₀ N Φs γn dir γd m γl γa iprop(emp) H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H13 H14 H15 H16 H17 H18 H19 H20 H21 H22 H23 H24 H25 H26 H27 H28 H29 H30 H31 H32) $$ [Hpre]
+  iapply (hNS on cmp cfg U γ id ctxs ρ E₀ N Φs γn dir γd m γl γa iprop(emp) H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H13 H14 H15 H16 H17 H18 H19 H20 H21 H22 H23 H24 H25 H26 H27 H28 H29 H30 H31) $$ [Hpre]
   · iNamed Hpre
     isplitl [Hγa]
     · cases on

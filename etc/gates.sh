@@ -22,10 +22,13 @@ export GOTOOLCHAIN=${GOTOOLCHAIN:-go1.27.1}
 # check's `lake build --no-build` agree on what is up to date. Off with LAKE_ARTIFACT_CACHE=false.
 export LAKE_ARTIFACT_CACHE=${LAKE_ARTIFACT_CACHE:-true}
 export LAKE_RESTORE_ARTIFACTS=${LAKE_RESTORE_ARTIFACTS:-true}
-# tcb-report's Lean runs cached across worktrees as model-param's are (etc/lean_cache.py: keyed by
-# the run's whole import closure, proofs included): a group none of whose imports changed is read
-# from the cache. TCB_CACHE= (empty) runs every group.
-export TCB_CACHE=${TCB_CACHE-/shared/tmp/tcb-report-cache}
+# tcb-report's Lean runs can be cached across worktrees (etc/lean_cache.py), but are not by default:
+# the key is meant to cover the run's whole import closure, yet build traces restored from Lake's
+# artifact cache list no imports, so the key covers only a group's root modules and a stale entry
+# can be served after an imported module changed (a check passing that should fail). Off until the
+# key is complete; TCB_CACHE=DIR turns it on (2026-12-06: an empty entry also failed 46 collections,
+# the tmp-file race fixed in etc/proof_roots.py).
+export TCB_CACHE=${TCB_CACHE-}
 # The Go tests below use Go's own test cache (keyed by the test binary, so by every Go source and
 # dependency it is built from, and by the files and environment variables the test reads; only a
 # pass is cached): they read Go code only, never the proofs, so a branch that changes no Go code

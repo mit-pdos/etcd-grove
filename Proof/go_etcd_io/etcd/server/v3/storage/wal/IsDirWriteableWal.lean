@@ -245,8 +245,8 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.IsDirWriteable.wp_proofWal (Mr : 
     (wp_WriteFileT : os.WriteFile.specTruncS (GF := GF) (hG := hG))
     (wp_Remove : os.Remove.specFileSncNFmt (GF := GF) (hG := hG)) :
     go_etcd_io.etcd.client.pkg.v3.fileutil.IsDirWriteable.specWal (GF := GF) (hG := hG) (W := W) Mr := by
-  intro R jr r dir nm ic d qc hin hlen
-  wp_start as ⟨#Hok, Hres, Hperm, Hu, Hd⟩
+  intro R jr r dir nm ic qc Q hin hlen
+  wp_start as ⟨#Hok, Hres, Hperm, Hu, HA⟩
   ihave #Hospkg : isPkgInit (PROP := IProp GF) pkg_id.os $$ []
   · iPkgInit
   ihave #Hok' := Hok
@@ -254,29 +254,28 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.IsDirWriteable.wp_proofWal (Mr : 
   icases Hok' with ⟨#Hinv, #Hos, #Hsi, -, -, -⟩
   iunfold walAreaRes at Hres
   icases Hres with ⟨%N, %h, %cl, %Wn, HN, Hsf, %a1, %a2, Hc, %a3, %a4⟩
-  -- the pin: the WAL is present
+  -- the pin: the caller's crash-aware update fired at the start step, committing the state unchanged (a WAL there)
   iapply wp_notCrashed_acc _ _ rfl
   iintro Hnc
-  imod walInv_existStart (L := hG.goose_localGS) walCodec Mr R jr r dir nm N h Wn
-      (WalFs.walDiskAtI (W := W) dir ic d)
-      (fun od => iprop(⌜od ≠ none⌝ ∗ WalFs.walDiskAtI (W := W) dir ic d))
+  imod walInv_existStartNc (L := hG.goose_localGS) walCodec Mr R jr r dir nm N h Wn _
+      (fun od => iprop(∃ o, ⌜o ≠ none⌝ ∗ Q o ∗ ⌜walOptLe o od⌝))
       (fun s => by
-        iintro Hd Hb
-        unfold WalFs.walDiskAtI WalFs.walDirIsI
-        icases Hd with ⟨%M, %I, HM, HI, %HMd, %hic⟩
-        iunfold walInvBody at Hb
-        icases Hb with ⟨%Ls, %cl0, %n, %F, Hg, Hrest⟩
-        icases WalFs.walOwn_agree (W := W) s M $$ Hg HM with %HMs
+        iintro HA Hnc Hb
+        ihave Hau := HA $$ Hnc
+        imod walInvBody_existAU walCodec Mr R jr r s dir
+            (fun o => iprop(notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ ⌜o ≠ none⌝ ∗ Q o)) ic $$ Hau Hb
+          with ⟨Hb, %o, ⟨Hnc, %hne, HQ⟩, %ho⟩
         imodintro
-        isplitl [Hg Hrest]
-        · iunfold walInvBody; iexists Ls, cl0, n, F; iframe
-        isplitr
-        · ipureintro
-          obtain ⟨d', h', -⟩ := (walOptLe_some_iff _ _).1 (walOptLe_trans HMd (HMs dir))
-          rw [h']; simp
-        iexists M, I; iframe HM HI; ipureintro; exact ⟨HMd, hic⟩)
+        iframe Hnc Hb
+        iexists o
+        iframe HQ
+        ipureintro; exact ⟨hne, ho⟩)
       hin (a1 nm hin.1)
-    $$ Hinv Hsi Hnc Hd HN Hsf Hu with ⟨Hnc, HN, Hsf, %od, ⟨%hod, Hd⟩, Hcase⟩
+    $$ Hinv Hsi Hnc HA HN Hsf Hu with ⟨Hnc, HN, Hsf, %od, ⟨%o, %hne, HQ, %hoo⟩, Hcase⟩
+  have hod : od ≠ none := by
+    obtain ⟨d0, rfl⟩ := Option.ne_none_iff_exists'.1 hne
+    obtain ⟨d', h', -⟩ := (walOptLe_some_iff _ _).1 hoo
+    rw [h']; simp
   icases Hcase with (⟨%hc, -⟩ | ⟨-, %J, %X, %hj, %q1, %q2, %hn, %I, %hp, Hn1, -, #Hk, Hl, Htf, Ho, HJ⟩)
   · exact absurd hc.1 hod
   obtain ⟨hJ, hX, -⟩ := hp
@@ -325,8 +324,10 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.IsDirWriteable.wp_proofWal (Mr : 
     imodintro
     (try wp_auto)
     iapply HΦ
-    iframe Hfe Hperm Hu Hd
-    iunfold walAreaRes; iexists N, h, cl, Wn; iframe; ipureintro; exact ⟨a1, a2, a3, a4⟩
+    iframe Hfe Hperm Hu
+    isplitr [HQ]
+    · iunfold walAreaRes; iexists N, h, cl, Wn; iframe; ipureintro; exact ⟨a1, a2, a3, a4⟩
+    iexists o; iexact HQ
   | nil =>
     obtain ⟨i, hcur⟩ := hok rfl
     have hbX : go!".touch" ∉ X := by rw [hXt]; exact touch_notTmps
@@ -380,8 +381,10 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.IsDirWriteable.wp_proofWal (Mr : 
     imodintro
     (try wp_auto)
     iapply HΦ
-    iframe Hre Hperm Hu Hd
-    iunfold walAreaRes; iexists N, h, cl, Wn; iframe; ipureintro; exact ⟨a1, a2, a3, a4⟩
+    iframe Hre Hperm Hu
+    isplitr [HQ]
+    · iunfold walAreaRes; iexists N, h, cl, Wn; iframe; ipureintro; exact ⟨a1, a2, a3, a4⟩
+    iexists o; iexact HQ
 
 end proof
 

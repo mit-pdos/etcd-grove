@@ -65,7 +65,7 @@ abbrev txn.txn.spec : Prop :=
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); traceutil.ownTrace trace te ∗
       ((⌜err = GoInterface.nil ∧ (ro = true → chs = [])⌝ ∗
         mvcc.api.mvccTxn tw γ trace (txn.MTxn.append k chs) ∗
-        txn.txnResponseIs skip resp (W64 (mvcc.writeRev σ.log chs : Int)) t
+        txn.txnResponseIs skip (W64 (σ.log.length : Int)) (mvcc.stateAfter σ.log) resp (W64 (mvcc.writeRev σ.log chs : Int)) t
           (txn.srvRunTxn (W64 (σ.log.length : Int)) (mvcc.stateAfter σ.log) t).1
           (txn.srvRunTxn (W64 (σ.log.length : Int)) (mvcc.stateAfter σ.log) t).2.2 ∗
         txn.respHdrOwn (structFieldRef etcdserverpb.TxnResponse go!"Header" resp) ∗ txn.txnRespRt resp ∗

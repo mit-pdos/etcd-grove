@@ -6,7 +6,7 @@ server's own compactor on a compactor machine of the shared cluster, `apiserver`
 **The triple:** with the client `cl` of a K8s view `K` of the cluster (`k8sClient`, every member's KV names the
 cluster's `γk`), its KV and watcher handles (`clientKvOk`, `clientWatchOk`) and a compactor machine's share
 (`k8s_dist.cmpShare`, which gives `NewCompactor`'s contracts at `recorded := True`: `casOk_of_cinvD`,
-`keyReadOk_of_cinvD`), in compaction mode with etcd's compactor off (`γk.cmp`, `γk.cret = 0`), `NewOwn` returns the
+`keyReadOk_of_cinvD`), with etcd's compactor off (`γk.cret = 0`), `NewOwn` returns the
 compactor `c` as the interface value (`isCompactor`, at the lower bound `0`): what `Sample.spec` takes.
 -/
 module
@@ -36,7 +36,7 @@ variable [reg : EtcdGrove.k8s.CompactorRegistry]
 abbrev NewOwn.spec : Prop :=
   ∀ [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
     (cl : Loc) (K : K8sEtcd GF) (γk : KVNames) (γ : k8s_dist.CNamesD),
-  (∀ x ∈ K.kvs, kvSame x γk) → γk.cmp = true → γk.cret = 0 →
+  (∀ x ∈ K.kvs, kvSame x γk) → γk.cret = 0 →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.k8s.compactor ∗
       (k8sClient K cl ∗ clientKvOk cl γk ∗ clientWatchOk cl γk ∗ k8s_dist.cmpShare γk γ) }}
     (App (Val (@! github_com.mit_pdos.etcd_grove.examples.k8s.compactor.NewOwn)) (Val #cl))

@@ -423,8 +423,7 @@ theorem Main.wp_proof [HasExt reflectExt]
     wp_apply (client.wp_WithTimeout_bg hWT wp_ErrAny hAs _) $$ []
       as %cctx %ccd %ccancel ⟨#Hccancel, #Hcctx, #Hcce, -⟩
     (try wp_auto)
-    wp_apply (client.client_Compact_kv cl api ρ.rd.kv true cctx ccd (m.hdr.revision - W64 1) Hr1
-        hkc) $$ [$Hlt] as %cresp %cerr ⟨Hlt, -⟩
+    wp_apply (client.client_Compact_kv cl api ρ.rd.kv true cctx ccd (m.hdr.revision - W64 1) Hr1) $$ [$Hlt] as %cresp %cerr ⟨Hlt, -⟩
     · iframe #
     (try wp_auto)
     wp_apply Hccancel

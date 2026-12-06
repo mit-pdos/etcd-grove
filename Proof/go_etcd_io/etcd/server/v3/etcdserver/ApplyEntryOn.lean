@@ -133,11 +133,11 @@ theorem kv_certPreW_on (E : apply.AEnv GF) (γ : ServerRaftNames) (γk : KVNames
     (hlm : E.lg = false → γk.lm = .none)
     (γa : auth.AuthNames) (hs : List auth.AuthState) (hl : hs.getLast? = some s.1)
     (hdet : entryDetOn c₀ s m) :
-    kvNxOn (GF := GF) γ γk (kvEntryOn c₀ (apply.alarmChain true false false) s m).2.1 ⊢
+    kvNxOn (GF := GF) γ γk (kvEntryOn c₀ (apply.alarmChain true false false) s m).2.1 ∗ □ E.NxT ((kvEntryOn c₀ (apply.alarmChain true false false) s m).2.1) ⊢
       apply.certPreW E (apply.alarmChain true false false) rq s.2.1
         (apply.kvOutLT (.on γa) E.lg hs (auth.authInfoM (apply.principalOf rq)) (.quota .backend) rq
           s.2.1 s.2.2.ids) := by
-  iintro #Hc
+  iintro ⟨#Hc, #HcT⟩
   iunfold apply.certPreW
   iintro !> %oc %h
   have hex : plainCover rq ∨ apply.leaseExactL s.2.2.ids rq s.2.1 oc := by
@@ -151,7 +151,9 @@ theorem kv_certPreW_on (E : apply.AEnv GF) (γ : ServerRaftNames) (γk : KVNames
   have hlog : oc.logAfter s.2.1 = (kvEntryOn c₀ (apply.alarmChain true false false) s m).2.1 := by
     rw [← he]
   rw [hlog, hNx]
-  iexact Hc
+  isplitl []
+  · iexact Hc
+  · iexact HcT
 
 /-- `kv_certPreW_on` with `v3` (`certPreVW`), the form `apply.Apply.kvSpecL` takes. -/
 theorem kv_certPreVW_on (E : apply.AEnv GF) (γ : ServerRaftNames) (γk : KVNames)
@@ -163,7 +165,7 @@ theorem kv_certPreVW_on (E : apply.AEnv GF) (γ : ServerRaftNames) (γk : KVName
     (hlm : E.lg = false → γk.lm = .none)
     (γa : auth.AuthNames) (hs : List auth.AuthState) (hl : hs.getLast? = some s.1)
     (hdet : entryDetOn c₀ s m) :
-    kvNxOn (GF := GF) γ γk (kvEntryOn c₀ (apply.alarmChain true false false) s m).2.1 ⊢
+    kvNxOn (GF := GF) γ γk (kvEntryOn c₀ (apply.alarmChain true false false) s m).2.1 ∗ □ E.NxT ((kvEntryOn c₀ (apply.alarmChain true false false) s m).2.1) ⊢
       apply.certPreVW true E (apply.alarmChain true false false) rq s.2.1
         (apply.kvOutLT (.on γa) E.lg hs (auth.authInfoM (apply.principalOf rq)) (.quota .backend) rq
           s.2.1 s.2.2.ids) := by
@@ -180,7 +182,8 @@ theorem kv_entry_pre_on (E : apply.AEnv GF) (γr : ReadNames)
     (hdec : apply.irrDecode m.data = some rq) (hv : uint.Z γr.kv.c0 < uint.Z m.index)
     (hk : apply.isKVKind (apply.dispatchKind rq) = true)
     (γa : auth.AuthNames) (hs : List auth.AuthState) (hl : hs.getLast? = some st)
-    (hlen : (kvEntryOn γr.kv.c0 x.chain (st, x.log, kvLeases γr.kv A) m).2.1.length < 2 ^ 63) :
+    (hlen : (kvEntryOn γr.kv.c0 x.chain (st, x.log, kvLeases γr.kv A) m).2.1.length < 2 ^ 63)
+    (hNxT : E.NxT = E.Nx) :
     ⊢ srvKVInvsOn (GF := GF) E γr -∗ kvAppliedOn γr.raft γr.kv A x st (kvLeases γr.kv A) -∗
       srvRLogLb γr.raft (A ++ [m]) ={⊤}=∗
       ⌜plainReqL γr.kv.lm rq ∧ apply.needAdminPermission rq = false ∧
@@ -194,10 +197,11 @@ theorem kv_entry_pre_on (E : apply.AEnv GF) (γr : ReadNames)
   iunfold srvKVInvsOn at Hinvs'
   icases Hinvs' with ⟨-, -, -, -, -, -, %HNx, %Hrows, -⟩
   imod kv_applied_step_on E γr A m x st _ hlen $$ Hinvs Ha Hlb with ⟨%Hp, Ha⟩
-  obtain ⟨Hpl, hdet, -, hch⟩ := Hp
-  -- (auth-lease S3a2) a KV request of the auth-on log at its lease mode (a leased put or transaction too)
+  obtain ⟨Hpl, hdet, -, hch, -⟩ := Hp
+  -- (auth-lease S3a2) a KV request of the auth-on log at its lease mode (a leased put or transaction too;
+  -- N3 m3a-ii: a compaction is no KV request)
   have hp : plainReqL γr.kv.lm rq := by
-    rcases plainEntryOn_false Hpl ht hd rq hdec with ((h1 | h | h) | h)
+    rcases Hpl ht hd rq hdec with ((h1 | h | h) | h) | h
     · exact h1
     · exfalso; rw [h.2.1] at hk; simp [apply.isKVKind] at hk
     · exfalso; rw [h.2.1] at hk; simp [apply.isKVKind] at hk
@@ -205,9 +209,10 @@ theorem kv_entry_pre_on (E : apply.AEnv GF) (γr : ReadNames)
       obtain ⟨h, -⟩ := h
       unfold apply.adminKindOk at h
       split at h <;> rename_i hkd <;> simp_all [apply.isKVKind]
+    · exfalso; rw [h.1.1] at hk; simp [apply.isKVKind] at hk
   have hna : apply.needAdminPermission rq = false := (plainReqL_facts _ rq hp).2.1
   have hlm : E.lg = false → γr.kv.lm = .none := fun hg => by
-    rw [Hrows.2.1]; exact apply.AEnv.lm_of_lg_false hg
+    rw [Hrows.1]; exact apply.AEnv.lm_of_lg_false hg
   ihave #Hinvs'' := Hinvs
   iunfold srvKVInvsOn at Hinvs''
   icases Hinvs'' with ⟨#HkI, -, #HrI, -⟩
@@ -224,7 +229,9 @@ theorem kv_entry_pre_on (E : apply.AEnv GF) (γr : ReadNames)
   · rw [← hch]; iexact Hc
   rw [hch]
   iapply kv_certPreVW_on E γr.raft γr.kv HNx γr.kv.c0 (st, x.log, kvLeases γr.kv A) m rq ht hd hdec hv hna hk hp
-    hlm γa hs hl hdet $$ Hc'
+    hlm γa hs hl hdet
+  iapply apply.nxPair_of E HNx hNxT
+  iexact Hc'
 
 /-- **After `apply.Apply` on a KV entry, in the mode `on`** (`kvOn_after_kv` on the apply thread's
 ghost state): the model's state after `m`, certified ahead (`kv_entry_pre_on`), is the apply
@@ -233,7 +240,7 @@ theorem kv_entry_post_on (γr : ReadNames) (A : List EntryModel)
     (m : EntryModel) (x x' : apply.ApplyKV) (st : auth.AuthState)
     (lt' : LeaseTable) (hc : x'.chain = x.chain)
     (hx : (st, x'.log, lt') = kvEntryOn γr.kv.c0 x.chain (st, x.log, kvLeases γr.kv A) m)
-    (hch : x.chain = γr.kv.ch0) :
+    (hch : x.chain = γr.kv.ch0) (hcr : x'.crev = crevOf γr.kv (A ++ [m])) :
     kvAppliedLOn (GF := GF) γr.raft γr.kv (A ++ [m])
         (kvEntryOn γr.kv.c0 x.chain (st, x.log, kvLeases γr.kv A) m) ⊢
       kvAppliedOn γr.raft γr.kv (A ++ [m]) x' st (kvLeases γr.kv (A ++ [m])) := by
@@ -245,7 +252,7 @@ theorem kv_entry_post_on (γr : ReadNames) (A : List EntryModel)
   rw [hl]
   iunfold kvAppliedOn
   iframe Ha
-  ipureintro; rw [hc, hch]
+  ipureintro; exact ⟨by rw [hc, hch], hcr⟩
 
 end lemmas
 

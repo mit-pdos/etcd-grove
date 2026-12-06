@@ -218,7 +218,7 @@ theorem kvEntry_growsOk (c₀ : w64) (ch : apply.Chain) (lt : LeaseTable) (log :
         split
         · exact growsOk_refl _
         · split
-          · rcases hm ht hd rq hdec with hp | ⟨-, hc⟩ | hg | hr
+          · rcases hm ht hd rq hdec with hp | hc | hg | hr
             · exact chainLog_growsOk rq lt log hp.1 hl ch
             · rw [chainLog_nonwrite rq lt log (compactPropOk_nonwrite rq hc) ch]
               exact growsOk_refl _

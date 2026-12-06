@@ -202,6 +202,84 @@ renStep src dst γ s1 s2 Qr` with `fracRest c s` (`c + s = 1`, or `c = 1` and no
 `fileAtI dst c2 is D ∗ fileFreeQ src c1`; `renStep`'s update is over code's lent `l` plus the caller's share `s`
 (`fracPlus`). `OpenSnapshotBackend.spec`/`rsbRecPreM` pass `none none`/`1` (plain) for now.
 
+**START HERE (2026-12-06, session b4r-r10; branch `b4r-r10/2026-12-06`, on `b4r-r8-wip/2026-12-06` `3367511329` with
+`origin/lean` merged).**
+- **Done, ledger first** (2026-12-06 "`bootOkRK`'s `Hwal` at the open's mode tag, tied to a passed WAL handle;
+  `bootstrapCrashContractK`"): (W) coordinator-E #50 7456282612, (H) and (L) etcd-grove-03 #50 7456297652.
+  - **`bootOkRK`'s `Hwal` at the tag (W)+(H)** (`InvRestart.lean`): new last parameter `(hw : Option (WalH GF) := none)`;
+    `none => wal.restartOk …` (unchanged), `some _ => ∃ h, ⌜hw = none ∨ hw = some h⌝ ∗ wal.restartOkL cfg id cid bw.w' h σ
+    Hs ∗ (∃ qp, walAreaHeld h.toWalA qp)`. `bootOkR_eq` stays `rfl`; its only unfolding user (`BootRestartR.lean`) builds
+    unchanged. Needs the fresh non-author review (as B1's) before landing.
+  - **`bootstrapCrashContractK`** (new defs module `CrashContractK.lean`), not in place: the restated `.kept`/`.recover`
+    cannot be proved yet (crash-mode cores, R9's lent WAL callees), so `bootstrapCrashContract` keeps its proof path and
+    users; no `sorry`. Generic in `Nk Wt B KT KP KB hKB IC0 gic0` (+ `IC1 gic1 Kp` in `.recover`); pre `srvFilesLent …`,
+    `Wt ⟨.files false, .settled⟩`, `walFilesH B.a`, the area's share, code's `nameAtFQJ … srvRowShare B.i0 B.J`,
+    `bootIcLaw … (srvBootMd0 …)`, `srvTermPos`, the laws `srvOpen0Law` (both), `srvStopLaw`, `srvRecLaw` (at the WAL
+    snapshot's pair) in `.recover`; post `∃ h, bootOkRK … (some B.i0) (hw := some h) ∗ ⌜tie⌝ ∗ Wt ⟨.handle, .open0⟩` /
+    `∃ is h, … (some is) … ∗ Wt ⟨.handle, .open1 j⟩`.
+- **Gates:** full VM build exit 0 (1803s); `tcb-report --check`, `axiom-tok-check --check`, `mode-check --check`, tier,
+  bounds: all 0 (no axiom, `sorry` or opaque added).
+- **Reach** (scratch collection, `roots .`, `axioms ^$`, 10259 roots; `nomention` `bootOkRK`, `bootOkR`, `wal.restartOkL`,
+  `bootstrapCrashContract`, `bootstrapCrashContractK`, `srvFilesLent`, `bootIcLaw`): 3 pairs, one axiom:
+  `bootstrap.wp_proofRestart` × `bootOkRK`, `bootOkR`, `wal.restartOkL`, all `+` (its posts, through `bootOkR :=
+  bootOkRK … none`). `wal.restartOkL` is new: it is in the `some` arm's text, which is dead at `none` (iota), as B1's
+  `bPathQ`/`nameAtFQJ`; no axiom is instantiated at `some _`. Nothing reaches the contracts, `srvFilesLent` or
+  `bootIcLaw`.
+- **Next:** the review of (W)+(H); the revival's take in crash mode (open, ledger); R9's lent WAL callees; crash-mode
+  cores; then prove `bootstrapCrashContractK` and switch `bootContract`'s `.crashed` arm to it.
+**Earlier START HERE (2026-12-06, session b4r-r9fin; branch `b4r-r9/2026-12-06`, the WIP below finished, `origin/lean` `597721db39`
+merged). Green.**
+- **Fixed** the two errors below as proposed (proof-internal); nothing else followed.
+- **Gates (on `0a88293493`):** full VM build 74451 jobs exit 0; `tcb-report --check` 0 (312 axioms, 0 `sorry`s, 63
+  opaques, unchanged); `axiom-tok-check --check` 0; `mode-check --check` 0 (480); tier ok (191); bounds ok (380). Reach
+  scan (scratch collection, all 10259 roots, no `--reuse`): `nomention` `IsDirWriteable.specWal`, `walRowAt`,
+  `walRowAt_auNc`, `wal.Unsaved.wp_filesLent`, `bootstrapWalDirWriteable.wp_filesLent`, `walDiskAtI_auNc`,
+  `bootstrapWalDirWriteable.spec`: no axiom mentions any.
+
+**Earlier START HERE (2026-12-06, session b4r-r9; branch `b4r-r9-wip/2026-12-06`, on `b4r-r8-wip/2026-12-06` with `origin/lean`
+`2009af5af1` merged). WIP: NOT green; stopped at the context budget.**
+- **What is written** (ledger 2026-12-06 "`fileutil.IsDirWriteable.specWal`'s caller view made a crash-aware update"):
+  `IsDirWriteable.specWal` restated in place with `wal.Exist.spec`'s crash-aware update (COMM `notCrashed ∗ ⌜o ≠ none⌝ ∗
+  Q o`, post `∃ o, Q o`), `wp_proofWal` re-proved over `walInv_existStartNc` (**builds**); `walDiskAtI_auNc` and
+  `bootstrapWalDirWriteable.wp_proof` through it; in `RestartWalProbeLent.lean`: `walRowAt` gives `¬ walBlank`,
+  `walRowAt_auNc`, `walHist_ne_nil_of_not_blank`, `wal.Exist.wp_filesLent` over the lemma, new `wal.Unsaved.wp_filesLent`
+  and `bootstrapWalDirWriteable.wp_filesLent`. `RecordSnapshotDrop` runs after `Open` (a method of the open WAL in
+  `openWALFromSnapshot`): no lent form before `Open`.
+- **First errors (VM module build, log in the job dir `tmp/b4r-r9/b1.log`):**
+  (1) `bootstrapWalDirWriteable.lean:50`, `walDiskAtI_auNc`'s abort branch: the AU's private part is `walDiskAtI ∗
+  notCrashed` (both were in context at `iauintro`): `iframe Hnc; iunfold WalFs.walDiskAtI; iexact Hd`.
+  (2) `RestartWalProbeLent.lean:99`, `walHist_ne_nil_of_not_blank`: the binder is `{H : List (WalOpG WalEnt)}` (the
+  `d.H` type), not `WalHist`. Then the rest of `RestartWalProbeLent.lean` is unchecked.
+- **Steps left:** fix (1), (2); build the three modules (`…storage.wal.IsDirWriteableWal`,
+  `…etcdserver.RestartWalProbeLent`, `…etcdserver.bootstrapWalDirWriteable`), then the full build; gates (tcb `--check`,
+  axiom-tok `--check`, `etc/mode-check.py --check`, tier, bounds); the reach scan (`nomention` of
+  `IsDirWriteable.specWal`, `walRowAt`, `walRowAt_auNc`, `wal.Unsaved.wp_filesLent`,
+  `bootstrapWalDirWriteable.wp_filesLent`, `walDiskAtI_auNc`); STATUS; push `b4r-r9/2026-12-06`.
+
+**START HERE (2026-12-06, session b4r-r8; branch `b4r-r8-wip/2026-12-06`, on `b4r-r7/2026-12-06` `0b8bb7d659` with
+`origin/lean` `2009af5af1` merged, clean). STOPPED at task 1: nothing applied.**
+- **What was done:** etcd-grove-03's target (#50 7453997344) was written out as text, with its before/after:
+  `bootstrapCrashContract.kept`/`.recover` with the rows `srvFilesLent Nk Wt (srvRowsT id B KT KB) (srvRowsP dd B KP KB)` and
+  `Wt ⟨.files false, .settled⟩`, plus `walFilesH B.a`, code's `nameAtFQJ … srvRowShare B.i0 B.J`, `bootIcLaw` and `srvTermPos`.
+  The posts are `bootOkRK … (some B.i0) ∗ Wt ⟨.handle, .open0⟩` and `∃ is, bootOkRK … (some is) ∗ Wt ⟨.handle, .open1 j⟩`.
+  The text is in the worker's job dir, `tmp/b4r-r8/contract.md`, and was relayed in the session report. The reach scan
+  (scratch collection, `roots .`, no `--reuse`) is in the report.
+- **Why it stopped (three points, each needing a decision):**
+  - (1) **`bootOkRK`'s `Hwal` must move to the tag**, as B1's `Hpath` did: `none => wal.restartOk …`,
+    `some _ => ∃ h, wal.restartOkL … h … ∗ (∃ qp, walAreaHeld h.toWalA qp)`. After a crash-mode `bootstrap`, the WAL row
+    is at `.handle`, holding `walHistH h …`, so code cannot hold the whole `wal.restartOk`. `bootstrap.wp_proofRestart`
+    reaches the body through `bootOkR` (the meaning at `none` is unchanged by iota-reduction): coordinator-E's call, as B1.
+    Also open: whether the `some` arm ties `h` to the rows' handle (`h.toWalA = B.a …`).
+  - (2) **Layering.** The contract (etcdserver) cannot name dist/crash's `srvKBWF`/`srvICF`/`bkImgAny`, which
+    `srvOpen0Lent`/`srvRecLawK` are stated at. Proposed: the contract is generic in `KT KP KB IC0 gic0` and takes the kept
+    open's `newFileM`, the stop law and the recovery law as premises, as `specRestartAtM` does; the dist/crash caller
+    discharges them. The alternative is to move the payload and the lemmas down into etcdserver.
+  - (3) **The lent WAL callees do not exist:** `wal.Unsaved`, the directory probe, `openWALFromSnapshot`/`wal.Open` (the
+    `.files → .handle` step), `ReadAll` and `RecordSnapshotDrop`. Only `wal.Exist.wp_filesLent` exists. The crash-mode
+    cores (`bootstrap.specRestartBranchAt`/`RecoverAt` over `specRestartAtM` and the lent WAL) are several sessions' work.
+- **Next:** coordinator-E's decision on (1), and 03's on (2) and the `h` tie. Then the ledger entry (drafted in
+  `contract.md` §3), the contract text, the lent WAL specs (3), and the crash-mode cores.
+
 **START HERE (2026-12-06, session b4r-r7; branch `b4r-r7/2026-12-06`, on `b4r-r6/2026-12-06` `0df3102422`).**
 - **Gates (on `134148dd17`):** full VM build 74287 jobs exit 0; `tcb-report --check` 0 (312 axioms, 0 `sorry`s, 63
   opaques, unchanged); `axiom-tok-check --check` 0; tier ok (191), bounds ok (380). Reach scan (scratch collection,

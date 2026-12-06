@@ -5899,8 +5899,207 @@ premise changes; every caller is still at `TLink.triv`.
 - **A Lean pitfall met:** an auto-param default `by exact lkMoveK_triv γ` resolves `γ` in the caller's context (in
   `NewServer` a `SrvRaft`), so the defaults are written `lkMoveK_triv _`, `lkStep_triv _ _ _ _`.
 
+**13.12.7 Option (A) green, and `lkStep` an update (2026-12-06, branch `imgrow12` off `imgrow11-wip/2026-12-06`
+`0545fb8605` with `imgrow9/2026-12-06` `241c7ccbf5` merged). START HERE.**
+- **Option (A) green** (13.12.6's WIP, unchanged: its three projection fixes and `ApplyEntryOn.lean`'s `omit package_sem
+  in` were all it needed): full VM build exit 0 (74285 jobs); `etc/tcb-report.py --check` exit 0 (312 axioms, 0
+  `sorry`s, 63 opaques: the baseline); `etc/axiom-tok-check.py --check` exit 0 (303 Prop axioms: 255 pass, 48 by an
+  entry or pair); `etc/mode-check.py --check` ok (480); tier ok (191); bounds ok (380). Pushed `imgrow11/2026-12-06`
+  `cd05f5a4f3`.
+- **Reach** (fresh, no `--reuse`; scratch collection `roots .`, `axioms ^$`, one `nomention` per name; not committed):
+  44 pairs, exactly the ledger's prediction. `apply.AEnv.NxT`, `apply.envAus`, `apply.certPre`, `apply.certPreT`,
+  `certPreW`: each in the four of §13.7 (`EtcdServer.leaseTimeToLive.wp_proof`, `EtcdServer.rangeStream.wp_proof`,
+  `etcd_dist.NewPeerHandler_dist.wp_proof`, `etcd_dist.Serve_dist.wp_proof`): 20 pairs. `apply.AEnv`: 24 axioms (the
+  four, `EtcdServer.monitorClusterVersions`/`monitorStorageVersion`, `etcd_dist.RequestProgress_dist`/`Watch_dist`, the
+  15 `etcd_dist.authd.*_dist`, `etcd_noRefusal`). **None** for `srvEnvOk`, `srvEnvOk_nxT`, `kv_entry_pre_on`,
+  `apply_kv_entry_pre_on`, `snapE_NxT`, `apply.nxPair_of` and the eight producers (`kv_certPre`, `kv_certPre_M`,
+  `kv_certPre_G`, `kv_certPre_keep`, `kv_certPreW_on`, `kv_certPreVW_on`, `kv_certPre_grantOn`,
+  `kv_certPreVW_revoke_on`). The changed linking restatement is `apply_kv_entry_pre_on` (server `Results.lean`, its
+  new `hNxT : E.NxT = E.Nx`; used by no proof), as the ledger entry says.
+- **`lkStep` an update** (13.12.6's draft patch, applied as written; it built on the first try): `lkStep γ Lk R s s' :=
+  R ∗ consLk γ Lk s ⊢ |==> consLk γ Lk s'`, `lkStep_of_IL`'s premise with `|==>`, the four users in `InvApply.lean`
+  `imod hL`; `SrvLink.lean`: `SrvLate.γp`, `ixLinkAt` holds `monoNatAuthOwn nm.γp 1 (uint.nat s.p)`,
+  `srvLink_IL_mono` takes `s'.p = s.p`, the new `srvLink_IL_step` (`p` non-decreasing, `mono_nat_own_update`), the
+  movers' `p`-monotonicity (`lkStep_srvLink` and `_relink` take `hp`), and `srvNxT` (persistent, timeless). All
+  untrusted, server-internal. Full VM build exit 0 (74285 jobs); tcb `--check` exit 0 (312/0/63), axiom-tok exit 0, mode 480, tier 191, bounds 380; reach (fresh, the scan above plus `nomention` of `lkStep`, `lkStep_of_IL`, `SrvLate`, `SrvLate.γp`, `ixLinkAt`, `srvLink_IL_step`, `srvNxT`, `srvLink`): the same 44 pairs, none for the new names.
+- **Steps left (13.12.6's list, all together, since passing `srvLink` to `bootstrap` moves `isServerCI` (45 mentions,
+  25 files) and forces every mover's link step):** `NewServer`/`NewServerR` allocate `γw` (and `γp` at publication)
+  and pass `srvLink γ γw` (`NewServer.lean:522` passes `TLink.triv` to `bootstrapContractF` today; `NewServerRAt.lean:192`,
+  `:206` the same); `isServerCI`/`consInv` onto `srvLink`; the apply loop's link steps (`writes_done` included); `stq`
+  ⅛ (ledgered, naming the four axioms); replace `srvEnvOk`'s `E.NxT = E.Nx` by `E.NxT = srvNxT γ.raft γw` and the
+  literals' `NxT := srvNxT …`; the producers' callers build `srvNxT`; `au_end_tie_srv` in `envAus_tie`; `ci_swap_auR`
+  at the snapshot's prefix; tighten `ixLinkOk`'s first disjunct to `e = p` (this retires `lkStep_srvLink_skip`, which
+  then holds only for KV-identity skips: `_skipId`'s); check `KVStoreCore.lean:656`/`:815`. Then `srvRow`.
+
+**13.12.6 Option (A)'s text and the apply package, built (2026-12-06, branch `imgrow11/2026-12-06` off
+`imgrow10/2026-12-06` `58cef0855f`; ledger "d6 §13.12.5 option (A)"). (superseded as START HERE by 13.12.7.)** Approved by coordinator-E (#50
+7455811135). Steps 1-6 under (A) are **not** started in this commit.
+- **Built.** `AEnv.NxT : mvcc.Log → IProp GF := Nx` (`apply/Chain.lean`, after `stq`); `envAus`'s end builder takes
+  `(⌜pend ≠ []⌝ -∗ E.NxT (commitLog log pend))` after `E.Nx …`; `certPre`, `certPreT` (`apply/Chain.lean`) and
+  `certPreW` (`apply/AuthApplyLatest.lean`) give `E.Nx (oc.logAfter log) ∗ E.NxT (oc.logAfter log)`; the appliers
+  (Put, Txn, DeleteRange, LeaseRevoke) pass the target to the end builder; `certPre_backend_applied` returns the pair;
+  `envAus_tie` drops the new premise (the bump is step 5); `snapE_NxT`. Server, interim: `srvEnvOk`'s window clause
+  pins `E.NxT = E.Nx` (`srvEnvOk_nxT`; the literals keep the default), the eight certificate producers take `□ E.NxT X`
+  beside their witness (from `apply.nxPair_of`), `kv_entry_pre_on`/`apply_kv_entry_pre_on` take `hNxT : E.NxT = E.Nx`.
+- **State: WIP, not green** (pushed to `imgrow11-wip/2026-12-06`). The apply package built green on the VM (Put, Txn,
+  DeleteRange, LeaseRevoke, AuthApplyLatest: exit 0). The second full build stopped on three errors, fixed but not
+  rebuilt (the session stopped at its budget): `srvEnvOk`'s window clause is now a triple, so
+  `EtcdServer__applyEntryNormal.lean:1280`/`:1957` pass `HEo.2.2.1.2.1` (was `.2.2.1.2`) and `SnapApplyPost.lean:221`
+  passes `⟨HenvW.2.2.1.1, HenvW.2.2.1.2.1⟩` (was `HenvW.2.2.1`). **First step:** a full VM build; then the gates (tcb,
+  axiom-tok, mode, tier, bounds) and a fresh `nomention` scan (the scratch collection `scan-imgrow11.txt`, not
+  committed: the changed names above plus `apply.AEnv` and `isServer` as controls), then push `imgrow11/2026-12-06`.
+- **A gap in option A's §1d, found while starting step 3 (not built here):** the link's movers are `lkStep` (`R ∗
+  consLk s ⊢ consLk s'`, no update), but moving `ixLinkAt`'s counter authority (`monoNatAuthOwn nm.γp 1 (uint.nat
+  s.p)`) needs `mono_nat_own_update`, a `|==>`. So `lkStep` must become `R ∗ consLk s ⊢ |==> consLk s'` (its four
+  users in `InvApply.lean`, `hook_set_au`, `writes_doneR`, `skip_doneR`, `ci_advance_au`, are in update contexts:
+  `icases hL …` becomes `imod hL …`; `lkStep_of_IL`'s premise gains the `|==>`). `lkMoveK` needs none (`k` only).
+  A draft of this, with `SrvLate.γp`, the counter in `ixLinkAt`, `srvLink_IL_step`, the movers' `p`-monotonicity
+  (hook/advance `le_refl`, skip/skipId/doneBumped by `word`, `relink` a new `hp` premise) and `srvNxT` (persistent,
+  timeless), not built, is the patch `/home/ubuntu/.claude-E/jobs/94365971/tmp/imgrow11/step3-lkstep-srvnxt.patch`.
+- **Steps left (all of §13.12.5's steps 1-6, together):** apply the patch and build `SrvLink`/`InvApply`; then
+  `NewServer`/`NewServerR` allocate `γw` (and `γp` at publication) and pass `srvLink γ γw`; `isServerCI`/`consInv`
+  onto `srvLink`; the apply loop's link steps (`writes_done` included); `stq` ⅛ (srvEnvOk, the literals, ledger);
+  replace `srvEnvOk`'s `E.NxT = E.Nx` by `E.NxT = srvNxT γ.raft γw` and the literals' `NxT := srvNxT …`; the callers of
+  the producers build `srvNxT` for entry `i` (the prefix through `i` from `kvAppliedL`, the counter's lower bound
+  `monoNatLbOwn_get` from the link in `consInv`); `au_end_tie_srv` (the bump) in `envAus_tie`; `ci_swap_auR` at the
+  snapshot's prefix; tighten `ixLinkOk`; check `KVStoreCore.lean:656`/`:815`. Then `srvRow`.
+
+**13.12.5 Step 5, the bump in `au_end_tie`: designed, STOPPED before Lean (2026-12-06, branch `imgrow10/2026-12-06`
+off `imgrow9/2026-12-06` `0feb3058a6`). (superseded as START HERE by 13.12.6.)** No Lean change. Steps 1-4 and 6 cannot land without step 5
+(13.12.3), so none was built. Step 5 as specified needs a channel from the applier to the server's end builder, and
+every existing channel is in text an axiom reaches. That hits the stop rule, so this section asks for a ruling.
+
+- **What the bump must do.** The server's end builder at `stq = ⅛` holds four parts of `γs.st`: the store
+  invariant's ½, the tie's ¼, the apply thread's ⅛ and the link's ⅛. Both of its steps update `γs.st`: notify
+  writes the `pending` component, commit writes the log. So both steps open `consInv` (`applyN`, outside `mvccN`,
+  `kvsN` and `winTieN`; the AU's outer mask is `⊤ ∖ mvccN`), and both move the link. `au_end_tie_srv` would capture
+  `inv applyN (consInv γA Rw (srvLink γ γw))` and `latePub γw nm` (with `nm.γs = E.γs`) in the persistent closure
+  that `envAus_tie` builds at boot. The notify step is easy: the link's eighth is at `(kvModel A₀, pd)` for any
+  `pd`, and it moves with the others, keeping `A₀`. The commit step must move `A₀`, which ends at `p`, to the
+  committed prefix `At = A₀ ++ [m]`, which ends at `p + 1 = i`. That puts the link in its pending disjunct, and it
+  needs `kvModel At = commitLog log pend`.
+- **Why the bump cannot know that from what it receives.** `envAus`'s end builder (`apply/Chain.lean:1024`) gets
+  `log c pend w`, `wStQ E.γs E.stq log c`, `E.Wt w`, `E.Nx (commitLog log pend)`, the items premise `HT` and
+  `winWit`. At the server:
+  - `E.Nx` is `kvNxOff` (`∃ A, srvRLogLb A ∗ kvModel A = l`): some committed prefix with that model, of unknown
+    length.
+  - The window says only `T = itemsOfLog (commitLog log pend)` and `T = itemsOfLog Lt`, with `Lt = kvModel At`
+    recorded by `tie_push`. These are lease items, not logs.
+  - Comparing prefixes gives `|A'| > |A₀|`. But `A'` can be longer than `At` when the entries after `m` are KV
+    identities.
+  - With a "one revision per `End`" lemma, `kvModel At ∈ {log, commitLog log pend}`. The case `kvModel At = log`
+    (the model says `m` is the identity, but the store committed a revision) is excluded only by the applier's
+    post-state, which the apply thread sees at the close, not at the bump.
+  - A backend commit can run between `End` and `writes_done`, and it persists `k = p + 1`. So that interval is
+    exactly where the readers (`kbIcLaw_srvICF`, step (iv)) need the link exact. A link that is exact only from the
+    close on does not serve them.
+- **Every carrier is axiom-reached.** By 13.7/B3's paths, the four axioms reach `srvReadFieldsAtM → srvKVInvsM →
+  srvKVInvs`.
+  - `srvKVInvs` (`InvApplier.lean:448`) pins `⌜E.Nx = kvNxOff …⌝` and holds `srvApi.winTieRes E …`. `winTieRes`
+    pins `E.Wt = winTok γt`, and inside it are `winTieInv`, `winTieBody` and `winTok`. So the server can choose
+    neither `E.Nx` nor `E.Wt` differently, and the tie's text cannot change.
+  - `envAus` sits in `backendOptsOk` (`Chain.lean:2535`), inside `uberIs` (`InvUber.lean:270`), on the
+    `srvUberOn` side. It is probably reached the same way (to confirm with a fresh `nomention` scan of `apply.envAus`,
+    `srvApi.winTieRes`, `srvApi.winTieBody`, `srvApi.winTok`, `kvNxOff`; not run: the scan needs a full VM build,
+    and no Lean changed).
+  - `srvLink`, `ixLinkAt`, `SrvLate` and `lkStep` are not reached (13.12's scan). But they only exist on the
+    protocol side, and they cannot see the store's outcome.
+- **The options, each needing a ruling:**
+  - **(A) The end builder takes the entry's target** (13.12's check 1, "under a new builder parameter"). `envAus`'s
+    end builder gets one more premise from the caller: the entry's committed target prefix and its length (a
+    witness `E.NxAt i (commitLog log pend)`, `NxAt : Nat → mvcc.Log → IProp GF` a new `AEnv` field, default
+    `fun _ => E.Nx`; the server's `∃ At, srvRLogLb At ∗ ⌜kvModel At = l ∧ ai0 + |At| = i⌝`). The five applier
+    proofs change (1190 lines, lightly), and so does the per-request certificate (`certPreT`) the witness comes
+    from. Reached text that changes: `envAus`, and `AEnv` (a new field, as B3's `γl`). It needs a non-author review
+    like B3's.
+  - **(B) The tie carries the target** (13.12's check 1, "the cheap route"). `tie_push` records the entry's
+    index and target prefix beside `Lt`, and `winTieBody` and `tieOk` give `commitLog log pend = Lt` at a non-empty
+    commit (a log premise beside `HT`). Reached text that changes: `winTieBody`/`winTieRes`, and `envAus`'s `HT`.
+    This needs `HT` strengthened from items to logs, which the five appliers then prove, so it is no cheaper than (A).
+  - **(C) Internal only: an inexact pending link, excluded at the close.** Add a third disjunct of `ixLinkOk`
+    (`pending`, `kvModel At = kvModel A₀`, the prefix past `p + 1`), plus lemmas: committed prefixes are
+    comparable, `kvModel` is monotone, one revision per commit. `writes_doneR`'s step then reads the link's eighth
+    against the apply thread's eighth (`lkStep` changed to return `R`). No reached text changes, but the readers in
+    `(End, writes_done]` get nothing from the third disjunct, so `kbIcLaw_srvICF` (step iv) cannot be proved over
+    it. That defers B2's point instead of meeting it. Not recommended.
+  - **Recommended: (A).** It is the only option where the information flows where etcd's code has it: the applier
+    knows `rq`, so it knows the outcome.
+- **Steps 1-4 and 6 under (A)** (unchanged from 13.12.3):
+  1. `NewServer`/`NewServerR` allocate `γw` before `bootstrap` and pass `srvLink γ γw`.
+  2. `isServerCI` and the ~46 `consInv γ` mentions move onto `srvLink`.
+  3. The movers take their steps: `lkStep_srvLink_hook`, `_skipId`, `_advance`, `lkMoveK_srvLink`;
+     `writes_done` passes `_doneBumped` after a bump, or `_relink` with Q3's identity fact. Strengthen `ixLinkOk`'s
+     first disjunct to `e = p`, since `skipId` and the close keep the end there (the bump then gets `A₀ = take` of
+     `At`).
+  4. `stq := ⅛` at the five hypotheses. Ledger it, naming the four §13.7 axioms (`leaseTimeToLive`,
+     `rangeStream`, `NewPeerHandler_dist`, `Serve_dist`); no axiom text changes (coordinator-E).
+  5. As above, under (A).
+  6. `au_restore_tie` (`WinTie.lean:654`) opens `consInv` too and links the snapshot's prefix (`ci_swap_auR`).
+- **The other `γs.st` updates** that must also open `consInv` once the link holds an eighth:
+  `KVStoreCore.lean:656`, `:815` (the tie-less builders, at the apply thread's ½: check which runs on the server).
+  `NewServerRFacts.lean:119` is at the boot, before publication, so the link is in its boot part there.
+
+**13.12.4 Step (i), the contract generalization: accepted as a top-level change, for landing (2026-12-06, branch
+`imgrow9/2026-12-06`, off `imgrow8-wip/2026-12-06` merged with `lean`). (superseded as START HERE by 13.12.5.)** `bootstrapContract`/`bootstrapContractF` quantify `∀ Lk Ir` (pre
+`Lk.B ∗ ∀ γB, Ir γB`, post `bootOk … (Lk := Lk) (Ir := Ir)`); the producers (`BootBridge`, `BootOne`, `BootUnserved`,
+`BootDist`) pass the caller's `Lk Ir` to the axioms; `bootstrapContractF_of` passes them through; `NewServer` specializes at
+`TLink.triv`/`fun _ => True`. Those modules build on the VM (exit 0); no full build. Ledger 2026-12-06 "`bootstrapContract`/
+`bootstrapContractF` fixed at the trivial link". **Stopped by coordinator-E's condition (#50 7453905614):**
+`k8s_robust_single_process.spec`'s hypotheses `Hprem₁`/`Hprem₂` are `⊢ k8s_etcd3N.premises …`/`k8s_compactorN.premises …`,
+which unfold to `etcdstart.bootPremise`, so the change strengthens a top-level hypothesis (weakens that theorem, though the
+axioms still discharge it). No other top-level statement reaches the contracts (`etc/theorem-loc.py --list-tcb`).
+**Decision (Upamanyu, #50 7454979599, relayed by coordinator-E): accepted**, ledgered as a top-level change to
+`k8s_robust_single_process` (through `k8s_etcd3N.premises`/`k8s_compactorN.premises` → `etcdstart.bootPremise` →
+`bootstrapContract`); the stronger premise is discharged from the same four `bootstrap.wp_proof*` axioms; restating that
+example's premises onto the axioms is deferred to #76's conversion of the example. The statement diff (the contracts' before/
+after text and the chain, file:line) went with the land request. imgrow9's checks (VM; no Go change, so no Go test step): full build
+exit 0 (74293 jobs); every other check of `etc/gates.sh` run alone, exit 0 (tcb `--check` 312 axioms, 0 `sorry`s, 63
+opaques; 78 collections; axiom-tok 303 (255 pass, 48 by an entry or pair); mode 485; bounds 380; tier 191 known; api,
+links, gen-*, copy-part, goose; locally merge-status selftest, log-new, cachedsize, iris-premise). The sha256 of all 137
+`TopLevelRobustness`/`TopLevelDefs` files equals `lean`'s. Reach (fresh, scratch collection `roots .`, `axioms ^$`,
+`nomention` of the two contracts, `etcdstart.bootPremise`/`bootPremiseF`, `etcd_dist.bootPremiseDist`,
+`MemberDir.bootContract`, `NewServer.specG`/`specCanon`, controls `consInv`, `TLink`; not committed): 8 pairs, only the
+controls, in `bootstrap.wp_proofOne`/`wp_proofRestart`/`wp_proofUnserved`/`wp_proof_dist`; none of the changed names. **Next:** step (ii)
+of §13.12.3 (`NewServer` passes `srvLink γ γw`), i.e. steps 1-6 of 13.12's item 1, one change.
+
+**13.12.3 The server's instance: a survey, no Lean change (2026-12-06, branch `imgrow8/2026-12-06` off `lean`
+`539aa9d7ae`). (superseded as START HERE by 13.12.4.)** The session stopped at its context budget after the survey below; the tree is `lean`'s.
+- **Steps 1-6 of 13.12's item 1 are one change, not six.** Once `NewServer` passes `Lk := srvLink γ γw` to
+  `bootstrap`, `bootOk`'s `#Hcons` is `inv applyN (consInv γA Rw (srvLink γ γw))`, so `isServerCI` (and the ~46
+  `consInv γ` mentions in the server's proofs, 25 files naming `isServerCI`, one of them a spec:
+  `Spec/.../EtcdServer__getTxPostLockInsideApplyHook.lean`) must move at the same time, and then every runtime
+  mover needs its `lkStep` at `srvLink`. Hook, skip, advance and `wp_ci_get` have theirs (`lkStep_srvLink_hook`,
+  `_skip`/`_skipId`, `_advance`, `lkMoveK_srvLink`; the skip's needs `pending = false`, `p < i`, which `skip_done`'s
+  callers have). **`writes_done` does not**: at the close the link is either in its pending disjunct (needs the bump
+  to have opened `consInv` and moved `A`: step 5, `au_end_tie`) or needs the entry's KV-identity fact (Q3, the
+  applier's per-entry contract); and `ci_swap_auR` needs the snapshot's prefix (step 6). The eighth for the link
+  (step 4, `stq`) is only usable once `au_end_tie` opens `consInv` (the store's update needs every fraction of
+  `γs.st`), and `stq = ¼` is a hypothesis of three lemmas of `WinTieApply.lean` (`envAus_tie` and two more), of `SnapApplyKV.lean:52`,
+  `SnapApplyWalk.lean:709`, `EtcdServer__applyEntryNormal.lean:649`. So an unpublished link cannot stand in either:
+  `lkStep` consumes its resource `R`, so the server's `½ none` cannot be used to refute the live arm at every step.
+- **Step 1 needs a spec change (first start only).** `bootstrapContract`/`bootstrapContractF` (`InvBoot.lean:654`,
+  `:685`) are at `bootOk`'s defaults (`TLink.triv`, `fun _ => True`), and `NewServer.specG`'s `#Hboot` takes
+  `bootstrapContract`, so `NewServer` cannot choose `srvLink γ γw` after allocating `γw`. Proposed text: `□ ∀ (Lk :
+  TLink GF) (Ir : backend.BNames → IProp GF), {{ …as now… ∗ Lk.B ∗ (∀ γB, Ir γB) }} bootstrap cfg {{ … bootOk cfg γ
+  id ctxs N dir b (Lk := Lk) (Ir := Ir) }}` (the four axioms are already stated so). Producers to generalize (each
+  instantiates the axiom at `TLink.triv` today, a one-line change plus the frame): `etcdstart.BootBridge:202`,
+  `BootOne:169`, `BootUnserved:96`, `dist.BootDist:103`; `bootstrapContractF_of`; the consumer `NewServer.lean:519-531`
+  passes its link. The texts reached: `NewServer.specG` and every example's `Main.spec` premises through
+  `etcdstart.bootPremise`/`bootPremiseF` (stronger premise, supplied from the axioms in their linking modules). Not
+  ledgered: no Lean change was made; ledger it before editing. **The restart side needs no spec change:**
+  `NewServer.specR` takes `bootstrapRestartContract` (already `∀ Lk Ir`); only the proof-internal `bootstrapAtR`
+  (`NewServerRAt.lean:48`, instantiated at `TLink.triv` at `:192`, `:206`) must quantify them too.
+- **Suggested order for the next session:** (i) the contract generalization above, `NewServer` still at
+  `TLink.triv` (small, green on its own; scan first); (ii) then steps 1-6 as one branch: `γw` before `bootstrap`,
+  `isServerCI` with `γw` (its invariant at `srvLink`), the movers' steps, `stq` ⅛ with the freed eighth into the
+  publication, `au_end_tie` opening `consInv` at the bump (the step that needs design: it must know the entry
+  index and the prefix `A ++ [m]`'s `srvRLogLb`, carried by the per-entry window token, §8 check 1), Q3's identity
+  fact at the non-bumped closes, `ci_swap_auR` at the snapshot's prefix; (iii) `srvRow`; (iv) `kbIcLaw_srvICF` (its
+  boot arm waits on 13.10.5.1).
+- **Checks** (VM, this branch = `lean` + notes): full build exit 0 (74289 jobs); `etc/tcb-report.py --check` exit 0 (312 axioms, 0 `sorry`s, 63 opaques: the baseline); `etc/axiom-tok-check.py --check` exit 0 (303 Prop axioms: 255 pass, 48 by an entry or pair). Reach (fresh, no `--reuse`; scratch collection `roots .`, `axioms ^$`, `nomention` of `consInv`, `TLink`, `bootstrapContract`, `bootstrapContractF`, `bootstrapAtR`, `bootstrapRestartContract`, `etcdstart.bootPremise`, `etcdstart.bootPremiseF`, `NewServer.specG`, `NewServer.spec`, `NewServer.specR`, `NewServer.specRAt`, `NewServer.specOff`, `isServerCI`, `isServer`, `srvLink`, `apply.AEnv.stq`, `srvBeOwn`; not committed): 13 pairs. `consInv`, `TLink`: the four `bootstrap.wp_proof*` (as 13.12); `bootstrapRestartContract`: `bootstrap.wp_proofRestart`; **`apply.AEnv.stq`: the four of 13.7** (`leaseTimeToLive`, `rangeStream`, `NewPeerHandler_dist`, `Serve_dist`, through `kvBk`/`kvOwn`): they quantify over `E`, so step 4 (the server's literal `stq := ⅛`) changes no axiom text, but it is a value those four are used at, to name in the step's ledger entry. **None** for `bootstrapContract`, `bootstrapContractF`, `bootstrapAtR`, `bootPremise`, `bootPremiseF`, `NewServer.spec*`, `isServerCI`, `isServer`, `srvLink`, `srvBeOwn`: the contract generalization (i) and the `isServerCI` move reach no axiom.
+
 **13.12.2 B3 built, green (2026-12-06, branch `imgrow7/2026-12-06`, on `4304ddaf7e`; WIP commit `83afd4d208`).
-START HERE.** Coordinator-E approved B3 with G1/G2 (conditional on a later fresh review, not yet run).
+(superseded as START HERE by 13.12.3.)** Coordinator-E approved B3 with G1/G2 (conditional on a later fresh review, not yet run).
 - **Built (texts):** `kvBk E := ∃ B, mvccBackend E.γ ½ B (E.Pk B) ∗ token E.γl ∗ hookIs B E.f ∗ E.BkTie B`, new field
   `AEnv.γl : GName := 0` (`apply/Chain.lean`; ledger 2026-12-06 "B3"). The apply package's internal defs (`mPre`,
   `mPreAt`, `mPreW`, `mPreV`, `kvOwnPre`, `kvRest`) carry the same `½ ∗ token E.γl`; their proofs pass `(1 : Qp).half`
