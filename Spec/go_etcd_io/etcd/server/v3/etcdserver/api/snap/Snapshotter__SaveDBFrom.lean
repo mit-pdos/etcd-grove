@@ -2,7 +2,9 @@
 `ss.SaveDBFrom(r, id)` (`etcdserver/api/snap/db.go:39-98`; names only; rafthttp stage 7b, D42,
 2026-10-24, **D22's interface**: settled by the user for the D22 owner, 2026-10-25, D42; until
 stage 7 its effect was inside the snapshot handler's axiom). It copies `r` to its end into a
-temporary file (`io.Copy`, which reads until a `Read` returns `io.EOF`, then fsyncs), and links it
+temporary file (`io.Copy`, which reads until a `Read` returns `io.EOF`, then fsyncs; for a reader with a
+`WriteTo` method `io.Copy` calls that instead, which this statement does not cover: false, F1, the fix
+pending, see the axiom's docstring), and links it
 to the index's path (`snapDBPath sd id`, `sd` the snapshotter's directory: `isSnapshotter ss sd`;
 wal-link, 2026-11-19, until then the opaque `snapDBPath ss`, `notes/snapdir-crossworld.md`), or, when a file of that index is already there, keeps
 that one (D22's finding 7: both are images of the committed state at `id`). Stated over any reader
@@ -46,7 +48,8 @@ receipts' globality (also in `snapSReq`'s docstring):
    (`goose_dist_*`/`dist_soundness`, or one process), so `⧖` is the one counter of the steps of all
    machines and `receiptBound GF` one number; per-machine adequacy results composed would make a
    transferred `⧖` meaningless.
-2. **Only counted steps mint `⧖`**: this axiom only consumes `⧖ T`; no axiom produces `⧖ T` or
+2. **Only counted steps mint `⧖`**: this axiom only consumes `⧖ T`, and the saved bytes are the stream's
+   (`Φ (r0 ++ t)`, so `boltImageLe t T`; through `Read` only, F1); no axiom produces `⧖ T` or
    `boltImageRcpt` from data or on receipt of a message.
 3. **`T` is tied to the bytes by the sender** (the one that matters most): `T` is bound together with
    the stream's `Φ` (this premise; `snapSReq`'s clause), never a free-standing `∃ T, ⧖ T` with the
