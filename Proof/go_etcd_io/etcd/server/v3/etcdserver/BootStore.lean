@@ -87,6 +87,7 @@ theorem newPostK_bootNewPool (hT : threadBound GF ≤ backend.rdPoolN) (E : CoPs
   imod backend.rbClaimToks_noClaim γ P membership.memberBkts E $$ HnTokM with #HnNC
   imodintro
   iunfold bootNewPool
+  iunfold bootNewPoolM
   iframe HnB HnSC HK HnV HnH HnRB HnPool HrtM HnRA HnRT HnDl HnFk HnSr HnTok HnNC
 
 /-- **The boot's storage and write budget** (see the file header): from `bootstrap`'s backend
@@ -214,6 +215,7 @@ theorem boot_storageR
       backend.bOpen bk.γB (1 : Qp).half ∗ apply.bkRT bk ∗ ownToks bk.γB.wb 5 ∗ apply.bkRT bk := by
   iintro ⟨Him, Hnew, Hreg, #Hsz, Hq⟩
   iunfold bootNewPool at Hnew
+  iunfold bootNewPoolM at Hnew
   icases Hnew with ⟨#HnB, #HnSC, HK, HnV, HnH, HnRB, HnPool, HrtM, HnRA, HnRT, HnDl, HnFk, HnSr, HnTok, #HnNC⟩
   iunfold bootLeft at HK
   icases HK with ⟨HnWb, Ho⟩
