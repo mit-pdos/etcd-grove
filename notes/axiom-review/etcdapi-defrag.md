@@ -4,7 +4,7 @@ Reviewer: H37 (not an author; `axiom` skill, read-only). Files: `Spec/.../etcdap
 `Proof/.../etcdapi/server__defrag.lean`, `SrvDefs.lean`, `SrvInv.lean`, `Proto.lean`;
 Go `examples/bbolt/etcdapi/server.go`, `check.go`, `model.go`.
 Go evidence: `notes/axiom-review/etcdapi-defrag/h37_defrag_test.go`, run through
-`go test -overlay overlay.json` (the repo is untouched) with GOTOOLCHAIN=go1.27.3: 3 tests, all PASS.
+`go test -overlay` (an overlay placing the file at `examples/bbolt/etcdapi/h37_defrag_test.go`, so the package is untouched) with GOTOOLCHAIN=go1.27.3: 3 tests, all PASS.
 
 **Overall verdict: SOUND as stated (survives). No counterexample program found.** The post gives the
 caller only `levelTok 1` back and `code ∈ {cOK, cErr}`. Everything else the axiom claims is carried by
