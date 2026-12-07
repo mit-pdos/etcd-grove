@@ -45,6 +45,7 @@ theorem putOutcomeIs_nil (log : mvcc.Log) (o : OpFull) (resp : Loc) (oc : Outcom
     · iintro ⟨-, H⟩; iexfalso; iapply errVarIs_nil $$ H
     · iintro ⟨-, %H, -⟩; exact absurd rfl H
     · iintro ⟨-, (H | H)⟩ <;> iexfalso <;> iapply errVarIs_nil $$ H
+    · iintro ⟨-, H⟩; iexfalso; iapply errVarIs_nil $$ H
   · cases ns <;> simp only [putOutcomeIs, noSpaceErrIs, Bool.false_eq_true, ↓reduceIte]
     · iintro -; ipureintro; exact ⟨log', rfl⟩
     · iintro ⟨-, H⟩; iexfalso; iapply errVarIs_nil $$ H
@@ -59,6 +60,7 @@ theorem deleteOutcomeIs_nil (log : mvcc.Log) (o : OpFull) (resp : Loc) (oc : Out
     · iintro ⟨-, H⟩; iexfalso; iapply errVarIs_nil $$ H
     · iintro ⟨-, %H, -⟩; exact absurd rfl H
     · iintro ⟨-, H⟩; iexfalso; iexact H
+    · iintro ⟨-, H⟩; iexfalso; iapply errVarIs_nil $$ H
   · cases ns <;> simp only [deleteOutcomeIs, noSpaceErrIs, Bool.false_eq_true, ↓reduceIte]
     · iintro -; ipureintro; exact ⟨log', rfl⟩
     · iintro ⟨-, H⟩; iexfalso; iapply errVarIs_nil $$ H
@@ -97,6 +99,7 @@ theorem txnOutcomeIs_nil (log : mvcc.Log) (t : TxnModel) (skip : Bool) (resp : L
       · iexfalso; iapply errVarIs_nil $$ H
       · cases He
       · cases He
+    · iintro ⟨-, H⟩; iexfalso; iapply errVarIs_nil $$ H
   · cases ns <;> simp only [txnOutcomeIs, noSpaceErrIs, Bool.false_eq_true, ↓reduceIte]
     · iintro -; ipureintro; exact ⟨log', rfl⟩
     · iintro ⟨-, H⟩; iexfalso; iapply errVarIs_nil $$ H

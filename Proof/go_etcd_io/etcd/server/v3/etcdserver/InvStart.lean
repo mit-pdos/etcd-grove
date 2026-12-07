@@ -65,7 +65,7 @@ end addrs
 keeps (`srvStarted`'s and `srvStartReaders`' count, `start_gives_views`'s). Named here, where the
 slots are owned, so that a change of the revocation's pool changes this body and no exported text;
 the members' stocks are written with it (`etcdstart.memberReadN`). -/
-def srvStartReadN : Nat := Int.toNat sync.rwmutex.actualMaxReaders - srvRevokePoolN
+def srvStartReadN : Nat := Int.toNat sync.rwmutex.actualMaxReaders - srvRevokePoolN - 1
 
 /-- At least one slot (each consumer splits off one gRPC slot). -/
 theorem one_le_srvStartReadN : 1 ≤ srvStartReadN := by
@@ -92,7 +92,9 @@ def srvFieldsBuilt (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM : M
       srvLgMuAddr s ↦□ v.lgMu ∗ srvMemberIDAddr s ↦□ v.memberID ∗ srvLeadInv s ∗
       cfgElectionTicksAddr (srvCfgAddr s) ↦□ v.electionTicks ∗
       cfgTickMsAddr (srvCfgAddr s) ↦□ v.tickMs ∗
-      isNotifier v.firstCommit ∗ isAlarmStore v.alarmStore ∗ srvBeHooked s γ ci cl E)
+      isNotifier v.firstCommit ∗ isAlarmStore v.alarmStore ∗ srvBeHooked s γ ci cl E ∗
+      -- (lease timing S5 stage B, 2026-12-06) the claim fields (`NewServer`'s)
+      srvLeaseClaimInv s)
 
 instance srvFieldsBuilt_persistent (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster)
     (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (v : SrvFields) :
@@ -345,7 +347,7 @@ def isServerBuilt (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp 
     "Hctx" ∷ (∃ c : GoInterface, srvCtxAddr s ↦ c) ∗
     "Hcancel" ∷ (∃ c : GoFunc, srvCancelAddr s ↦ c) ∗
     "Hread" ∷ (∃ r : Loc, srvReadAddr s ↦ r) ∗
-    "Hlc" ∷ (∃ n : Loc, srvLeaderChangedAddr s ↦ n) ∗
+    "Hlc" ∷ ((∃ n : Loc, srvLeaderChangedAddr s ↦ n) ∗ srvLeaseStartOwn s) ∗
     "Hsc" ∷ (∃ n : w64, srvSnapCountAddr s ↦ n) ∗
     -- (2026-10-30, the repair, P10: no run-length premise; until then the receipts' bound at most
     -- the value `start` sets, `5000` for `0`, plus one)
@@ -385,6 +387,8 @@ def srvStarted (s : Loc) (γr : ReadNames) (ρ : ReqNames) (RQ : w64 → w64 →
     "HLR" ∷ srvReadLR s ∗
     "#HNR" ∷ □ (|==> idCred ρ.ids 1) ∗
     "Hrds" ∷ ([∗list] _x ∈ List.replicate srvStartReadN (), srvReadReader s γr) ∗
+    -- (lease timing S5 stage B, 2026-12-07) `leasePrimaryLoop`'s, for the server's life
+    "Hlrd" ∷ srvReadReader s γr ∗
     "Hwgs" ∷ ([∗list] _x ∈ List.replicate
       (Int.toNat sync.rwmutex.actualMaxReaders - 2 - srvRevokePoolN) (), srvWgReader s) ∗
     "Hlcs" ∷ ([∗list] _x ∈ List.replicate (Int.toNat sync.rwmutex.actualMaxReaders - 1) (),

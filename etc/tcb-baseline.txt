@@ -7,7 +7,7 @@ axiom EtcdServer.monitorStorageVersion.wp_proof
 axiom EtcdServer.rangeStream.wp_proof
 axiom NewLoggableTxnRequest.wp_proof
 axiom NewRaftLoggerZap.wp_proof
-axiom Perennial.Clock.interim_readingDrift_law
+sorry Perennial.Clock.interim_readingDrift_law
 axiom Perennial.context.WithCancel.wp_proofValBg
 axiom Perennial.encoding.gob.Decoder.Decode.wp_proof
 axiom Perennial.encoding.gob.Encoder.EncodeW.wp_proof

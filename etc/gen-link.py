@@ -811,8 +811,17 @@ EXTRA_IMPORTS["--server"] += ["Proof.bytes.BufferLinked"]
 # trust boundary of `leasesNoExpiry`, which the lease's `refresh` and `Remaining` take (`=` callees;
 # `notes/lease-timing-s5.md` §11-§12)
 for _m in ["--server"]:
-    EXTRA_IMPORTS.setdefault(_m, []).extend(["Proof.time.ClockAtomicLinked",
+    EXTRA_IMPORTS.setdefault(_m, []).extend(["Proof.time.ClockAtomicLinked", "Proof.time.AddMonoInterim",
                                               "Proof.go_etcd_io.etcd.server.v3.lease.LeasesNoExpiryUntil"])
+# (S5 stage B, 2026-12-06) `math/bits.Mul64` (Perennial's, an `=` callee) and the interim `Div64` axiom,
+# which `ServerConfig.LeaseLocalAckWindow` takes (`notes/perennial-changes.md`)
+EXTRA_IMPORTS["--server"] += ["Perennial.Proof.math.bits.Link", "Proof.math.bits.Div64Interim"]
+# (S5 stage B, 2026-12-07) the peer lease handler's `ServeHTTP`'s `=` callees: Perennial's `errors.AsType`,
+# `LeaseKeepAliveRequest`'s and `LeaseKeepAliveResponse`'s proved `PbCodecOk`, net/http's `Request.Context`
+EXTRA_IMPORTS["--server"] += ["Perennial.Proof.errors.Link",
+                              "Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbLeaseKeepAliveRequestCodecOkLinked",
+                              "Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbLeaseKeepAliveResponseCodecOkLinked",
+                              "Proof.net.http.ReqContextInterim"]
 # (T5(b), 2026-12-05) `LeaseInternalRequest`'s and `LeaseInternalResponse`'s proved `PbCodecOk` (`TimeToLiveHTTP`'s)
 EXTRA_IMPORTS["--server"] += ["Proof.go_etcd_io.etcd.server.v3.lease.leasepb.PbLeaseInternalRequestCodecOkLinked",
                               "Proof.go_etcd_io.etcd.server.v3.lease.leasepb.PbLeaseInternalResponseCodecOkLinked"]
@@ -1036,7 +1045,7 @@ EXTRA_IMPORTS["--mvccfull"] = ["Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api
                                # (P3, 2026-11-24) `absent`'s `errors.Is` (an `=` callee)
                                "Proof.errors.IsPathErrnoNotExist",
                                # (S5 stage A, 2026-12-06) as `--server`'s
-                               "Proof.time.ClockAtomicLinked",
+                               "Proof.time.ClockAtomicLinked", "Proof.time.AddMonoInterim",
                                "Proof.go_etcd_io.etcd.server.v3.lease.LeasesNoExpiryUntil"]
 EXTRA_VARS["--mvccfull"] = ("variable [mvcc_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]\n"
                             "variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]\n")

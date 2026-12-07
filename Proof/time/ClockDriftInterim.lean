@@ -34,8 +34,16 @@ section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt clockExt]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 
-/-- Interim, replaced by S3's transferred drift bound (`notes/lease-timing-s5.md` §11-§12). -/
-axiom interim_readingDrift_law : readingDrift.law (GF := GF) (hG := hG)
+/-- **Retired as an axiom (2026-12-07): its statement is very likely inconsistent.** A ghost-only
+entailment over every `HeapGS` lets a proof build ghost readings around a history of its choosing and
+violate the bound (#90 7468003714, 7468021634; `notes/lease-timing-s5.md` §13, the near-miss). It stays
+here as a `sorry` so the proofs that take `readingDrift.law` as a hypothesis (the lease's `Remaining`,
+`time.now.atomic_wp_proof`) still compile, are visibly unfinished and cannot land. It goes when S2's
+clock gives the bound inside the read's atomic update (the Perennial change on `lease-clock`: clock specs
+over a restricted semantics, the boot's whole history in the state), and those proofs take it from there.
+Never make this an axiom again. -/
+theorem interim_readingDrift_law : readingDrift.law (GF := GF) (hG := hG) := by
+  sorry
 
 end proof
 

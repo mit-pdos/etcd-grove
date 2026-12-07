@@ -14,6 +14,7 @@ public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.LeaseGrantRequest__PbMode
 public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.LeaseRevokeRequest__PbModelMergeFrom
 public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.AlarmRequest__PbModelMergeFrom
 public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.LeaseCheckpointRequest__PbModelMergeFrom
+public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.LeasePrimaryRequest__PbModelMergeFrom
 public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.RequestHeader__PbModelMergeFrom
 public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.AuthEnableRequest__PbModelMergeFrom
 public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.AuthDisableRequest__PbModelMergeFrom
@@ -68,6 +69,7 @@ theorem InternalRaftRequest.PbModelMergeFrom.wp_proof
     (wp_LeaseRevokeRequestMerge : LeaseRevokeRequest.PbModelMergeFrom.spec (GF := GF) (hG := hG))
     (wp_AlarmRequestMerge : AlarmRequest.PbModelMergeFrom.spec (GF := GF) (hG := hG))
     (wp_LeaseCheckpointRequestMerge : LeaseCheckpointRequest.PbModelMergeFrom.spec (GF := GF) (hG := hG))
+    (wp_LeasePrimaryRequestMerge : LeasePrimaryRequest.PbModelMergeFrom.spec (GF := GF) (hG := hG))
     (wp_RequestHeaderMerge : RequestHeader.PbModelMergeFrom.spec (GF := GF) (hG := hG))
     (wp_AuthEnableRequestMerge : AuthEnableRequest.PbModelMergeFrom.spec (GF := GF) (hG := hG))
     (wp_AuthDisableRequestMerge : AuthDisableRequest.PbModelMergeFrom.spec (GF := GF) (hG := hG))
@@ -111,15 +113,16 @@ theorem InternalRaftRequest.PbModelMergeFrom.wp_proof
   iunfold irrRoC at Hro
   icases Hro with ⟨%Hsnn, #Hsubs, #Hpb, %Huf⟩
   iunfold irrSubs at Hsubs
-  icases Hsubs with ⟨#SID, ⟨%sp1, #SC1, #S1⟩, ⟨%sp2, #SC2, #S2⟩, ⟨%sp3, #SC3, #S3⟩, ⟨%sp4, #SC4, #S4⟩, ⟨%sp5, #SC5, #S5⟩, ⟨%sp6, #SC6, #S6⟩, ⟨%sp7, #SC7, #S7⟩, ⟨%sp8, #SC8, #S8⟩, ⟨%sp9, #SC9, #S9⟩, ⟨%sp10, #SC10, #S10⟩, ⟨%sp11, #SC11, #S11⟩, ⟨%sp12, #SC12, #S12⟩, ⟨%sp13, #SC13, #S13⟩, ⟨%sp14, #SC14, #S14⟩, ⟨%sp15, #SC15, #S15⟩, ⟨%sp16, #SC16, #S16⟩, ⟨%sp17, #SC17, #S17⟩, ⟨%sp18, #SC18, #S18⟩, ⟨%sp19, #SC19, #S19⟩, ⟨%sp20, #SC20, #S20⟩, ⟨%sp21, #SC21, #S21⟩, ⟨%sp22, #SC22, #S22⟩, ⟨%sp23, #SC23, #S23⟩, ⟨%sp24, #SC24, #S24⟩, ⟨%sp25, #SC25, #S25⟩, ⟨%sp26, #SC26, #S26⟩, ⟨%sp27, #SC27, #S27⟩, ⟨%sp28, #SC28, #S28⟩, ⟨%sp29, #SC29, #S29⟩, ⟨%sp30, #SC30, #S30⟩, ⟨%sp31, #SC31, #S31⟩⟩
+  icases Hsubs with ⟨#SID, ⟨%sp1, #SC1, #S1⟩, ⟨%sp2, #SC2, #S2⟩, ⟨%sp3, #SC3, #S3⟩, ⟨%sp4, #SC4, #S4⟩, ⟨%sp5, #SC5, #S5⟩, ⟨%sp6, #SC6, #S6⟩, ⟨%sp7, #SC7, #S7⟩, ⟨%sp8, #SC8, #S8⟩, ⟨%sp9, #SC9, #S9⟩, ⟨%sp10, #SC10, #S10⟩, ⟨%sp11, #SC11, #S11⟩, ⟨%sp12, #SC12, #S12⟩, ⟨%sp13, #SC13, #S13⟩, ⟨%sp14, #SC14, #S14⟩, ⟨%sp15, #SC15, #S15⟩, ⟨%sp16, #SC16, #S16⟩, ⟨%sp17, #SC17, #S17⟩, ⟨%sp18, #SC18, #S18⟩, ⟨%sp19, #SC19, #S19⟩, ⟨%sp20, #SC20, #S20⟩, ⟨%sp21, #SC21, #S21⟩, ⟨%sp22, #SC22, #S22⟩, ⟨%sp23, #SC23, #S23⟩, ⟨%sp24, #SC24, #S24⟩, ⟨%sp25, #SC25, #S25⟩, ⟨%sp26, #SC26, #S26⟩, ⟨%sp27, #SC27, #S27⟩, ⟨%sp28, #SC28, #S28⟩, ⟨%sp29, #SC29, #S29⟩, ⟨%sp30, #SC30, #S30⟩, ⟨%sp31, #SC31, #S31⟩, #SLRC, ⟨%sp33, #SC33, #S33⟩⟩
   iunfold pbMsg at Hpb
   icases Hpb with ⟨-, ⟨%us, #HU, #HUs⟩, -⟩
   ihave %Hul := ownSlice_len _ _ _ $$ HUs
   simp only [decide_eq_false Hsnn]
   iunfold irrOptsDec at Hds
-  icases Hds with ⟨D1, D2, D3, D4, D5, D6, D7, D8, D9, D10, D11, D12, D13, D14, D15, D16, D17, D18, D19, D20, D21, D22, D23, D24, D25, D26, D27, D28, D29, D30, D31⟩
-  rcases v with ⟨st, a_Header, a_ID, a_Range, a_Put, a_DeleteRange, a_Txn, a_Compaction, a_LeaseGrant, a_LeaseRevoke, a_Alarm, a_LeaseCheckpoint, a_AuthEnable, a_AuthDisable, a_AuthStatus, a_Authenticate, a_AuthUserAdd, a_AuthUserDelete, a_AuthUserGet, a_AuthUserChangePassword, a_AuthUserGrantRole, a_AuthUserRevokeRole, a_AuthUserList, a_AuthRoleList, a_AuthRoleAdd, a_AuthRoleDelete, a_AuthRoleGet, a_AuthRoleGrantPermission, a_AuthRoleRevokePermission, a_ClusterVersionSet, a_ClusterMemberAttrSet, a_DowngradeInfoSet, a_DowngradeVersionTest, uf0, sc⟩
+  icases Hds with ⟨D1, D2, D3, D4, D5, D6, D7, D8, D9, D10, D11, D12, D13, D14, D15, D16, D17, D18, D19, D20, D21, D22, D23, D24, D25, D26, D27, D28, D29, D30, D31, D33⟩
+  rcases v with ⟨st, a_Header, a_ID, a_Range, a_Put, a_DeleteRange, a_Txn, a_Compaction, a_LeaseGrant, a_LeaseRevoke, a_Alarm, a_LeaseCheckpoint, a_LeaseRevokeClaim, a_LeasePrimary, a_AuthEnable, a_AuthDisable, a_AuthStatus, a_Authenticate, a_AuthUserAdd, a_AuthUserDelete, a_AuthUserGet, a_AuthUserChangePassword, a_AuthUserGrantRole, a_AuthUserRevokeRole, a_AuthUserList, a_AuthRoleList, a_AuthRoleAdd, a_AuthRoleDelete, a_AuthRoleGet, a_AuthRoleGrantPermission, a_AuthRoleRevokePermission, a_ClusterVersionSet, a_ClusterMemberAttrSet, a_DowngradeInfoSet, a_DowngradeVersionTest, uf0, sc⟩
   simp only at Hd Hlnn ⊢
+  obtain ⟨Hd, Hd2⟩ := Hd
   iStructNamed Hl
   wp_auto
   imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ m with #m
@@ -590,6 +593,65 @@ theorem InternalRaftRequest.PbModelMergeFrom.wp_proof
         iapply (optDecO_merge_some irrOLeaseCheckpoint leaseCheckpointReqMergeC leaseCheckpointReqEmpty x y a_LeaseCheckpoint hdn)
         iapply (irrOLeaseCheckpoint_decSt_of _ _)
         ihave Dx := ite_neg_ent (leaseCheckpointReqDecSt (GF := GF) a_LeaseCheckpoint) (a := x) (b := leaseCheckpointReqMergeC x y) hspn $$ Dx
+        iexact Dx
+  -- `LeaseRevokeClaim`
+  wp_join (l.[etcdserverpb.InternalRaftRequest, go!"LeaseRevokeClaim"] ↦ (if cs.leaseRevokeClaim = 0 then c.leaseRevokeClaim else cs.leaseRevokeClaim)) at next with [LeaseRevokeClaim] as LeaseRevokeClaim
+  · wp_if_destruct
+    all_goals (try wp_auto)
+    all_goals wp_join_done
+    all_goals first
+      | (rw [if_neg (by simpa using Hif)]; iexact LeaseRevokeClaim)
+      | (rw [if_pos (by simpa using Hif)]; subst Hd2; iexact LeaseRevokeClaim)
+  -- `LeasePrimary`
+  wp_join (iprop(∃ q : Loc, l.[etcdserverpb.InternalRaftRequest, go!"LeasePrimary"] ↦ q ∗ optDecO irrOLeasePrimary q (mergeOptF (C := irrWLeasePrimary.C) leasePrimaryReqMergeC leasePrimaryReqEmpty c.leasePrimary cs.leasePrimary))) at next with [LeasePrimary D33] as ⟨%q33, LeasePrimary, D33⟩
+  · icases optRo_cases _ _ _ $$ S33 with (⟨%hs, %hsp⟩ | ⟨%y, ⟨%hs, %hspn⟩, #Sy⟩)
+    · rw [hs]
+      wp_if_destruct
+      all_goals (first | (exfalso; exact absurd hsp (by simpa using Hif)) | skip)
+      all_goals (try wp_auto)
+      wp_join_done
+      try (iexists a_LeasePrimary
+           iframe LeasePrimary
+           iapply (optDecO_merge_right_none irrOLeasePrimary leasePrimaryReqMergeC leasePrimaryReqEmpty c.leasePrimary a_LeasePrimary)
+           iexact D33)
+    · rw [hs]
+      wp_if_destruct
+      all_goals (first | (exfalso; exact hspn (by simpa using Hif)) | skip)
+      icases optDecO_cases _ _ _ $$ D33 with (⟨%hc, %hd⟩ | ⟨%x, ⟨%hc, %hdn⟩, Dx⟩)
+      all_goals simp only [irrOLeasePrimary_roC, irrOLeasePrimary_decSt]
+      · rw [hc]
+        subst hd
+        all_goals (try wp_auto)
+        try wp_if_destruct
+        all_goals (first | (exfalso; simp_all; done) | skip)
+        all_goals (try wp_auto)
+        icases typedPointsto_not_null_dup _ _ _ $$ «$r0» with ⟨H0, %hr0⟩
+        ihave Dz := leasePrimaryReqDecSt_zero (GF := GF) «$r0_ptr» $$ H0
+        wp_apply (wp_LeasePrimaryRequestMerge «$r0_ptr» leasePrimaryReqEmpty sp33 y) $$ [Dz] as Dz
+        · iframe Dz; iright; iexact Sy
+        try simp only [if_neg hspn]
+        all_goals (try wp_auto)
+        wp_join_done
+        iexists «$r0_ptr»
+        iframe LeasePrimary
+        iapply (optDecO_merge_none irrOLeasePrimary leasePrimaryReqMergeC leasePrimaryReqEmpty y «$r0_ptr» hr0)
+        iapply (irrOLeasePrimary_decSt_of _ _)
+        iexact Dz
+      · rw [hc]
+        all_goals (try wp_auto)
+        try wp_if_destruct
+        all_goals (first | (exfalso; exact hdn (by simpa using Hif)) | skip)
+        all_goals (try wp_auto)
+        wp_apply (wp_LeasePrimaryRequestMerge a_LeasePrimary x sp33 y) $$ [Dx] as Dx
+        · iframe Dx; iright; iexact Sy
+        try simp only [if_neg hspn]
+        all_goals (try wp_auto)
+        wp_join_done
+        iexists a_LeasePrimary
+        iframe LeasePrimary
+        iapply (optDecO_merge_some irrOLeasePrimary leasePrimaryReqMergeC leasePrimaryReqEmpty x y a_LeasePrimary hdn)
+        iapply (irrOLeasePrimary_decSt_of _ _)
+        ihave Dx := ite_neg_ent (leasePrimaryReqDecSt (GF := GF) a_LeasePrimary) (a := x) (b := leasePrimaryReqMergeC x y) hspn $$ Dx
         iexact Dx
   -- `Header`
   wp_join (iprop(∃ q : Loc, l.[etcdserverpb.InternalRaftRequest, go!"Header"] ↦ q ∗ optDecO irrOHeader q (mergeOptF (C := irrWHeader.C) reqHeaderMergeC reqHeaderEmpty c.header cs.header))) at next with [Header D10] as ⟨%q10, Header, D10⟩
@@ -1725,8 +1787,8 @@ theorem InternalRaftRequest.PbModelMergeFrom.wp_proof
     iapply HΦ
     rw [ite_eq_right_of_eq_false _ _ (eq_false Hsnn)]
     unfold irrDecSt irrMergeC irrOptsDec
-    iexists (etcdserverpb.InternalRaftRequest.mk st q10 (if cs.id = 0 then c.id else cs.id) q1 q2 q3 q4 q5 q6 q7 q8 q9 q11 q12 q14 q13 q15 q16 q17 q18 q19 q20 q21 q22 q23 q24 q25 q26 q27 q28 q29 q30 q31 _ sc)
-    isplitl [state Header ID Range Put DeleteRange Txn Compaction LeaseGrant LeaseRevoke Alarm LeaseCheckpoint AuthEnable AuthDisable AuthStatus Authenticate AuthUserAdd AuthUserDelete AuthUserGet AuthUserChangePassword AuthUserGrantRole AuthUserRevokeRole AuthUserList AuthRoleList AuthRoleAdd AuthRoleDelete AuthRoleGet AuthRoleGrantPermission AuthRoleRevokePermission ClusterVersionSet ClusterMemberAttrSet DowngradeInfoSet DowngradeVersionTest unknownFields sizeCache]
+    iexists (etcdserverpb.InternalRaftRequest.mk st q10 (if cs.id = 0 then c.id else cs.id) q1 q2 q3 q4 q5 q6 q7 q8 q9 (if cs.leaseRevokeClaim = 0 then c.leaseRevokeClaim else cs.leaseRevokeClaim) q33 q11 q12 q14 q13 q15 q16 q17 q18 q19 q20 q21 q22 q23 q24 q25 q26 q27 q28 q29 q30 q31 _ sc)
+    isplitl [state Header ID Range Put DeleteRange Txn Compaction LeaseGrant LeaseRevoke Alarm LeaseCheckpoint LeaseRevokeClaim LeasePrimary AuthEnable AuthDisable AuthStatus Authenticate AuthUserAdd AuthUserDelete AuthUserGet AuthUserChangePassword AuthUserGrantRole AuthUserRevokeRole AuthUserList AuthRoleList AuthRoleAdd AuthRoleDelete AuthRoleGet AuthRoleGrantPermission AuthRoleRevokePermission ClusterVersionSet ClusterMemberAttrSet DowngradeInfoSet DowngradeVersionTest unknownFields sizeCache]
     · iapply typedPointsto_combine _ _ _ Hlnn
       simp only [TypedPointsto.typedPointstoDef]
       iframe

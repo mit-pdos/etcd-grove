@@ -277,7 +277,7 @@ theorem EtcdServer.applyAll.wp_proofSnapM
     · iframe #
     (try wp_auto)
     -- `backend.VerifyBackendConsistency(s.Backend(), s.Logger(), true, schema.AllBuckets...)`
-    wp_apply hBk s E.γbe E.γlv $$ [Hbr] as %be ⟨Hbr, %dB, -, #HbRO⟩
+    wp_apply hBk s E.γbe E.γlv none $$ [Hbr] as %be ⟨Hbr, -, %dB, -, #HbRO⟩
     · iframe #; iframe Hbr
     -- (sweep repairs 1, B4) `ETCD_VERIFY` off, the backend's
     ihave #Hvoff := srvBeRO_etcdVerifyOff dB $$ HbRO
@@ -716,7 +716,7 @@ theorem EtcdServer.applyAll.wp_proofSnapM
     ipureintro; exact ⟨He0, Hch0⟩
   have HxA : x.log = kvModel γr.kv A ∧ x.crev = crevOf γr.kv A := by
     refine ⟨?_, Hch0.2⟩
-    unfold kvModel kvFold; rw [← He0]
+    unfold kvModel; rw [← He0]
   -- the KV's ghost state jumps to the image's log
   imod snapRecv_kv_jumpOn E γr A A' x _ Hif.pre (by have := Hif.hst.2; omega) $$ Hkvi Hka HA'
     with ⟨%Hxch, HkaL⟩
@@ -833,7 +833,7 @@ theorem EtcdServer.applyAll.wp_proofSnapM
   · iframe #
   (try wp_auto)
   -- `backend.VerifyBackendConsistency(s.Backend(), s.Logger(), true, schema.AllBuckets...)`
-  wp_apply hBk s E.γbe E.γlv $$ [Hbr] as %be ⟨Hbr, %dB, -, #HbRO⟩
+  wp_apply hBk s E.γbe E.γlv none $$ [Hbr] as %be ⟨Hbr, -, %dB, -, #HbRO⟩
   · iframe #; iframe Hbr
   -- (sweep repairs 1, B4) `ETCD_VERIFY` off, the backend's
   ihave #Hvoff := srvBeRO_etcdVerifyOff dB $$ HbRO

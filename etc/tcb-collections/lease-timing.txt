@@ -22,9 +22,20 @@ axioms ^GooseLang/Ext/Clock/
 # (S5 stage A, 2026-12-06) the interim clock axioms. Since the S2 swap (2026-12-06, notes/lease-timing-s5.md
 # §12) `time.Now`/`time.Until` as clock reads are proved from S2's `wp_clockNowAU` (Proof/time/*Atomic.lean,
 # linked in Proof/time/ClockAtomicLinked.lean); the one left is the drift law `Clock.interim_readingDrift_law`
-# (Proof/time/ClockDriftInterim.lean), which S3's transfer discharges.
+# (Proof/time/ClockDriftInterim.lean), which S3's transfer discharges (2026-12-07: retired as an axiom there).
+# (S5 stage B, 2026-12-06) `Lease.refresh`'s monotone expiry, `time.Time.Add.interim_mono_wp_proof`
+# (Proof/time/AddMonoInterim.lean), matched here too.
 axioms ^Proof/time/.*Interim
+# (S5 stage B, 2026-12-07) `ServerConfig.LeaseLocalAckWindow`'s `bits.Div64` (Perennial translates it with no spec:
+# notes/perennial-changes.md), `math.bits.Div64.interim_wp_proof`.
+axioms ^Proof/math/bits/Div64Interim
+# (S5 stage B, 2026-12-07) the claim record's read, `schema.ReadLeasePrimaryClaim`: an axiom 2026-12-06, proved
+# 2026-12-07 (ledger 2026-12-07); kept so that a return to an axiom shows.
+axioms ^Proof/go_etcd_io/etcd/server/v3/storage/schema/(Unsafe)?ReadLeasePrimaryClaim
 axioms ^Proof/go_etcd_io/raft/v3/Protocol/
+# (S5 stage B, 2026-12-07) `r.Context()` of a server request is a context, the step axiom
+# `http.ReqContext_isContext_interim` (Proof/net/http/ReqContextInterim.lean; ledger 2026-12-07, LeaseHandler).
+axioms ^Proof/net/http/ReqContextInterim
 # The lease-timing theorem must not rest on `leasesNoExpiry` (an opaque premise that no lease expires;
 # stage A narrowed its axiom to `lease.leasesNoExpiryUntil.wp_proof`): no axiom of the trust base may
 # mention it (#90 7465041541). Its `mention` lines below are what is left to remove, `--update` only shrinks them.

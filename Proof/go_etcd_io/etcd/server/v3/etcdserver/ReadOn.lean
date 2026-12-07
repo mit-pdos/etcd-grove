@@ -84,7 +84,9 @@ def srvReadFieldsAtM (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames)
     srvStoppingAddr s ↦□ v.stopping ∗ stopChan v.stopping ∗
     □ (⌜E.authMode.isOn = true⌝ → isReqAuthBound v.auth E.RD E.authMode) ∗
     -- (srvloops2, 2026-11-21) what the leadership check reads (`ensureLeadership`)
-    srvLeadCheckOk s)
+    srvLeadCheckOk s ∗
+    -- (lease timing S5 stage B, 2026-12-06) the lease-primary fields (`InvLeasePrimary.lean`)
+    srvLeaseClaimInv s ∗ srvLeaseConfInv s)
 
 instance srvReadFieldsAtM_persistent (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames)
     (v : ReadFields) : Persistent (srvReadFieldsAtM on s E γr v) := by
@@ -100,6 +102,19 @@ def isServerReadM (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) : 
 instance isServerReadM_persistent (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
     Persistent (isServerReadM (GF := GF) on s E γr) := by
   unfold isServerReadM; infer_instance
+
+/-- **The lease-primary fields, from the reader's view** (lease timing S5 stage B: `srvReadFieldsAtM`'s
+last two conjuncts). -/
+theorem isServerReadM_leasePrimary (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
+    isServerReadM (GF := GF) on s E γr ⊢ srvLeaseClaimInv s ∗ srvLeaseConfInv s := by
+  iintro #H
+  iunfold isServerReadM at H
+  icases H with ⟨%v, #Hv⟩
+  iunfold srvReadFieldsAtM at Hv
+  icases Hv with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hc, #Hf⟩
+  isplitl
+  · iexact Hc
+  · iexact Hf
 
 theorem isServerReadM_false (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
     isServerReadM (GF := GF) false s E γr = isServerRead s E γr := rfl
@@ -649,12 +664,9 @@ theorem srvKVCoreM_fire (on : Bool)
       Lf A $$ HrI HLf HA with ⟨HLf, %Hp⟩
     ihave %HAi := srvRLogLb_idx γr.raft A $$ HA
     have HpL : L <+: kvModel γr.kv Lf := by
-      obtain ⟨L', hL', hAL⟩ := kvRaftOfOn_of_lb γr.raft γr.kv.c0 γr.kv.ch0
-        (srvAuthSt0, γr.kv.log0, []) A Lf Hok'.2.2.2.1 HAi Hp.1 (fun m hm => (Hp.2.1 m hm).1) Hp.2.2
-      rw [← hA]
-      unfold kvModel kvFold
-      rw [hAL]
-      exact kvRaftOfOn_prefix _ _ _ L' Lf hL'
+      obtain ⟨A', hA'L, hA'⟩ := srv_eqv_prefix γr.raft A Lf HAi Hp.1 Hp.2.1 Hp.2.2
+      rw [← hA, (kvModel_eqv γr.raft γr.kv A A' hA' Hok'.2.2.2.1).1]
+      exact kvModel_prefix γr.kv A' Lf hA'L
     -- the update, fired at the committed state
     imod (fupd_mask_subseteq Hsub) with Hback
     ihave Hacc := aupd_aacc $$ Hau
@@ -832,8 +844,8 @@ theorem readQs_qinv_on (γ : ServerRaftNames) (γk : KVNames)
   imod Hclose $$ [HL Hσ Hh HG] with -
   · inext; iexists L; iframe HL Hσ Hh Hw HG; ipureintro; exact Hok
   ihave HB := readQs_eqv γk (kvModelSt γk) A B
-    (by simp only [kvModelSt, kvModel, kvFold, kvLeases,
-      kvRaftOfOn_eqv γ γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) A B Hab Hok.2.2.2.1]) gs $$ Hgs HA
+    (by simp only [kvModelSt, (kvModel_eqv γ γk A B Hab Hok.2.2.2.1).1,
+      (kvModel_eqv γ γk A B Hab Hok.2.2.2.1).2]) gs $$ Hgs HA
   imodintro
   inext
   iintro !>
@@ -1079,11 +1091,9 @@ theorem kv_read_logOn (γr : ReadNames) (E : CoPset) (i : w64) (L₀ l : mvcc.Lo
     iframe HA'
     ipureintro
     exact ⟨hA', by have := h.length_le; omega⟩
-  · have hk := kvRaftOfOn_prefix γr.kv.c0 γr.kv.ch0 (srvAuthSt0, γr.kv.log0, []) A' AR h
+  · have hk := kvModel_prefix γr.kv A' AR h
     have hk' : l <+: L₀ := by
       have hR2 : L₀ = kvModel γr.kv AR := HR.2
-      unfold kvModel kvFold at hR2
-      unfold kvModel kvFold at hA'
       rw [hA', ← hR2] at hk; exact hk
     have heq : L₀ = l := hp.eq_of_length (Nat.le_antisymm hp.length_le hk'.length_le)
     iexists AR

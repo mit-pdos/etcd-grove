@@ -8,6 +8,8 @@ before the call: N1).
 -/
 module
 
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.MetaReadAnyBackend
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__loadLeaseClaim
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ClusterLaws
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.DataDir
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.NewServer
@@ -299,6 +301,7 @@ theorem NewServer.wp_proofGAtA_keeps (on : Bool)
     (h32 : EtcdServer.restoreAlarms.spec (GF := GF) (hG := hG))
     (h33 : EtcdServer.NewUberApplier.spec (GF := GF) (hG := hG))
     (h34 : EtcdServer.getTxPostLockInsideApplyHook.spec (GF := GF) (hG := hG))
+    (hLLC : EtcdServer.loadLeaseClaim.spec (GF := GF) (hG := hG))
     (h35 : backend.backend.SetTxPostLockInsideApplyHook.spec (GF := GF) (hG := hG))
     (h36 : config.ServerConfig.PeerDialTimeout.spec (GF := GF) (hG := hG))
     (h37 : membership.RaftCluster.ID.spec (GF := GF) (hG := hG))
@@ -1294,6 +1297,53 @@ theorem NewServer.wp_proofGAtA_keeps (on : Bool)
   ipersist consistIndex
   ipersist QuotaBackendBytesS
   ipersist WarningApplyDurationS
+  -- (prove-ps2-promote) the bounds `Promote`'s sort needs, from the construction's
+  have Hb30 : threadBound GF ≤ 2 ^ 30 - 1 := by omega
+  have Hr62 : receiptBound GF ≤ 2 ^ 62 := Nat.le_trans Hrb (Nat.pow_le_pow_right (by decide) (by decide))
+  ihave #Hlok : lessorOk ρ.rd.kv.lg M.isOn (lease.lessorIface lp) $$ []
+  · icases HM with %HM'
+    rw [HM'.1]
+    iapply lessorOk_of_lessorInv h57 h58 h59 Hb30 Hr62 lp γl ρ.rd.kv.lg on
+    iframe Hlexp Hlcfg Hlinv Hlspkg HlPool
+  -- (lease timing S5 stage B, 2026-12-06) the claim fields' invariant (`srvLeaseClaimInv`): no claim
+  -- applied, the lessor not promoted by one; `LeasePromoteExtension` read-only (`bootCfgOk`'s)
+  imod (inv_alloc srvLeasePrimaryN ⊤ iprop(∃ (pl : Loc) (m : w64),
+      sync.atomic.ownPointer (T' := leaseClaim) (srvClaimLatestAddr s) (DFrac.own 1) pl ∗ claimPtrOk pl ∗
+      sync.atomic.ownUint64 (srvClaimMineAddr s) (DFrac.own 1) m)) $$ [leaseClaimLatest leaseClaimMine]
+    with #Hlcinv
+  · inext; iexists null, W64 0
+    isplitl [leaseClaimLatest]
+    · rw [sync.atomic.ownPointer_unseal]; unfold sync.atomic.ownPointerDef
+      iExactEq leaseClaimLatest; first | rfl | simp
+    isplitr
+    · iunfold claimPtrOk; ileft; ipureintro; rfl
+    rw [sync.atomic.ownUint64_unseal]; unfold sync.atomic.ownUint64Def
+    iExactEq leaseClaimMine; first | rfl | simp
+  imod sync.init_Mutex iprop(True) ⊤ _ $$ leasePrimaryMu [] with #Hlpm
+  · inext; itrivial
+  ipersist LeasePromoteExtensionS
+  ihave #Hlci : srvLeaseClaimInv (GF := GF) s $$ []
+  · iunfold srvLeaseClaimInv
+    iframe Hlcinv Hlpm
+    iexists _
+    iframe LeasePromoteExtensionS
+    ipureintro; exact Hbco.2.2.2.2.2.2.2
+  -- `srv.loadLeaseClaim(srv.be)` (the fork's): its read through the backend's shared read transaction
+  -- (`bk_metaReadTxAnyX`), on the meta reader's token (`HrtX`, lent and given back)
+  ihave #Hschpkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema $$ []
+  · iPkgInit
+  wp_apply (hLLC s _ _ _ _ (mvcc.bkRTx d.γB d.P d.be)) $$ [HrtX] as HrtX
+  · iframe #
+    isplitl [HrtX]
+    · iunfold mvcc.bkRTx; iunfold apply.bkRT at HrtX; iExactEq HrtX; rfl
+    iintro !> %Φ' !> - HΦ'
+    wp_apply (h61 d.γB d.P _ _ d.be) $$ [$HB] as %rt #Hrtf
+    iapply HΦ'
+    iapply (bk_metaReadTxAnyX h69 h70 h71 h46 h47 h48 d (by first | exact Hci0 | exact HhP) _ _ d.be rt)
+    iframe Hbkpkg Hschpkg HB Hrtf Hhv
+  ihave HrtX : apply.bkRT (GF := GF) ({ d with cm := true } : mvcc.KBReal) $$ [HrtX]
+  · iunfold apply.bkRT; iunfold mvcc.bkRTx at HrtX; iExactEq HrtX; rfl
+  (try wp_auto)
   -- (2026-11-01, J8a-5) the store has no alarm: `Get` returns none under the user's half
   ihave #Hv3apkg : isPkgInit (PROP := IProp GF)
       pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3alarm $$ []
@@ -1891,14 +1941,6 @@ theorem NewServer.wp_proofGAtA_keeps (on : Bool)
   iNamedPrefix Hrn' "N"
   -- the lessor
   -- (the lease-expiry plan's X4) at the environment's grant flag and auth mode (`M.isOn = on`)
-  -- (prove-ps2-promote) the bounds `Promote`'s sort needs, from the construction's
-  have Hb30 : threadBound GF ≤ 2 ^ 30 - 1 := by omega
-  have Hr62 : receiptBound GF ≤ 2 ^ 62 := Nat.le_trans Hrb (Nat.pow_le_pow_right (by decide) (by decide))
-  ihave #Hlok : lessorOk ρ.rd.kv.lg M.isOn (lease.lessorIface lp) $$ []
-  · icases HM with %HM'
-    rw [HM'.1]
-    iapply lessorOk_of_lessorInv h57 h58 h59 Hb30 Hr62 lp γl ρ.rd.kv.lg on
-    iframe Hlexp Hlcfg Hlinv Hlspkg
   -- (R8) the lessor's and the auth store's apply contracts at the store's backend and the frozen
   -- hook (`snap_isApplyLessor`, `snap_isAuthStore`, as the snapshot walk's)
   ihave #HlinvM : lease.lessorInv lp (mvcc.api.mvccLeases γm) $$ []
@@ -1943,7 +1985,9 @@ theorem NewServer.wp_proofGAtA_keeps (on : Bool)
   -- (M2) one for the compactor's calls (`srvCompactR`)
   icases replicate_take1 _ _ (by omega) $$ Hlgrs with ⟨HlgC, Hlgrs⟩
   -- (per-type stage B2, r5 §3.2's row `lgMu`) `Start`'s counted stock of two (`srvServeBuilt`)
-  icases replicate_take2 _ _ (by omega) $$ Hlgrs with ⟨HlgS1, HlgS2, -⟩
+  icases replicate_take2 _ _ (by omega) $$ Hlgrs with ⟨HlgS1, HlgS2, Hlgrs⟩
+  -- (lease timing S5 stage B, 2026-12-07) `leasePrimaryLoop`'s (`srvLeaseLoopRes`)
+  icases replicate_take1 _ _ (by omega) $$ Hlgrs with ⟨HlgL, -⟩
   ipersist CorruptCheckTimeS
   ipersist DowngradeCheckTimeS
   ipersist MaxWALFilesS
@@ -2354,13 +2398,17 @@ theorem NewServer.wp_proofGAtA_keeps (on : Bool)
   -- (prove-ps2-srvgoroutines, 2026-11-24) `publishV3`'s resources: the channel, the attributes, and one
   -- more of `leadTimeMu`'s, the transport's and the auth store's slots past the revocation's pool
   icases replicate_take1 _ _ (by unfold srvRevokePoolN backend.rdPoolN; rw [sync.rwmutex.actualMaxReaders_unseal]; omega)
-    $$ HltRest with ⟨HltP, -⟩
-  icases replicate_take1 _ _ (by unfold srvRevokePoolN backend.rdPoolN; omega) $$ HRDrest with ⟨HRDP, -⟩
+    $$ HltRest with ⟨HltP, HltRest⟩
+  icases replicate_take1 _ _ (by unfold srvRevokePoolN backend.rdPoolN; omega) $$ HRDrest with ⟨HRDP, HRDrest⟩
   icases replicate_take1 _ _ (by unfold srvRevokePoolN backend.rdPoolN; have := hMR; have := hHP; omega)
-    $$ HtrRest with ⟨HtrP, -⟩
-  ihave Hrc : srvReadyCloser s (({ kv := interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.mvcc.watchableStore.ty) #ws, γ := γm, γs := E₀.γs, Nx := srvApi.kvNx ρ.rd on, Pk := fun _ => batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P), f := hook, RD := RD, γrev := E₀.γrev, authMode := M, authOff := hMoff, FS := srvFS s, ciC := srvCiC γA cil, RO := srvRestOwnH M d.γB bc.cl' (srvObjsOn alst astl lp bc.cl' d.be), RW := srvRestRWH d.γB (srvObjsOn alst astl lp bc.cl' d.be), γbe := γbe, γlv := γlv, γl := γlk, Cp := kvCpOk ρ.rd.kv, BkTie := srvBkTie ({ d with cm := true } : mvcc.KBReal), cret := ρ.rd.kv.cret, lm := ρ.rd.kv.lm, γlt := γlt, Wt := srvApi.winTok γwt, stq := (1 : Qp).half.half } : apply.AEnv GF) : apply.AEnv GF) $$ [HrcCh HltP HtrP HRDP]
-  · unfold srvReadyCloser srvLeadTimeReader
-    iframe HrcCh HltP HtrP HRDP
+    $$ HtrRest with ⟨HtrP, HtrRest⟩
+  -- (lease timing S5 stage B, 2026-12-07) one more of each for `leasePrimaryLoop` (`srvLeaseLoopRes`)
+  icases replicate_take1 _ _ (by first | (unfold srvRevokePoolN backend.rdPoolN; have := hMR; have := hHP; omega) | (unfold srvRevokePoolN backend.rdPoolN; rw [sync.rwmutex.actualMaxReaders_unseal]; omega) | (unfold srvRevokePoolN backend.rdPoolN; have := hMR; have := hHP; rw [sync.rwmutex.actualMaxReaders_unseal] at *; omega)) $$ HltRest with ⟨HltL, -⟩
+  icases replicate_take1 _ _ (by first | (unfold srvRevokePoolN backend.rdPoolN; have := hMR; have := hHP; omega) | (unfold srvRevokePoolN backend.rdPoolN; rw [sync.rwmutex.actualMaxReaders_unseal]; omega) | (unfold srvRevokePoolN backend.rdPoolN; have := hMR; have := hHP; rw [sync.rwmutex.actualMaxReaders_unseal] at *; omega)) $$ HRDrest with ⟨HRDL, -⟩
+  icases replicate_take1 _ _ (by first | (unfold srvRevokePoolN backend.rdPoolN; have := hMR; have := hHP; omega) | (unfold srvRevokePoolN backend.rdPoolN; rw [sync.rwmutex.actualMaxReaders_unseal]; omega) | (unfold srvRevokePoolN backend.rdPoolN; have := hMR; have := hHP; rw [sync.rwmutex.actualMaxReaders_unseal] at *; omega)) $$ HtrRest with ⟨HtrL, -⟩
+  ihave Hrc : srvReadyCloser s (({ kv := interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.mvcc.watchableStore.ty) #ws, γ := γm, γs := E₀.γs, Nx := srvApi.kvNx ρ.rd on, Pk := fun _ => batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P), f := hook, RD := RD, γrev := E₀.γrev, authMode := M, authOff := hMoff, FS := srvFS s, ciC := srvCiC γA cil, RO := srvRestOwnH M d.γB bc.cl' (srvObjsOn alst astl lp bc.cl' d.be), RW := srvRestRWH d.γB (srvObjsOn alst astl lp bc.cl' d.be), γbe := γbe, γlv := γlv, γl := γlk, Cp := kvCpOk ρ.rd.kv, BkTie := srvBkTie ({ d with cm := true } : mvcc.KBReal), cret := ρ.rd.kv.cret, lm := ρ.rd.kv.lm, γlt := γlt, Wt := srvApi.winTok γwt, stq := (1 : Qp).half.half } : apply.AEnv GF) : apply.AEnv GF) $$ [HrcCh HltP HtrP HRDP HltL HtrL HRDL HlgL]
+  · unfold srvReadyCloser srvLeaseLoopRes srvLeadTimeReader
+    iframe HrcCh HltP HtrP HRDP HltL HtrL HRDL HlgL
     iunfold srvAttrsRO
     iexists _, _, _
     iframe NameA ClientURLsA Hcus
@@ -2645,8 +2693,16 @@ theorem NewServer.wp_proofGAtA_keeps (on : Bool)
   · iexists _; iexact cancel
   isplitl [read]
   · iexists _; iexact read
-  isplitl [leaderChanged]
-  · iexists _; iexact leaderChanged
+  isplitl [leaderChanged leasePrimaryKickC leaseConf]
+  · isplitl [leaderChanged]
+    · iexists _; iexact leaderChanged
+    -- (lease timing S5 stage B, 2026-12-06) the lease-primary fields `start` sets
+    iunfold srvLeaseStartOwn
+    isplitl [leasePrimaryKickC]
+    · iexists _; iexact leasePrimaryKickC
+    iexists null
+    rw [sync.atomic.ownPointer_unseal]; unfold sync.atomic.ownPointerDef
+    iExactEq leaseConf; first | rfl | simp
   isplitl [SnapshotCountS]
   · iexists _; iexact SnapshotCountS
   isplitl [SnapshotCatchUpEntriesS]
@@ -3108,6 +3164,7 @@ theorem NewServer.wp_proofGAtA (on : Bool)
     (h32 : EtcdServer.restoreAlarms.spec (GF := GF) (hG := hG))
     (h33 : EtcdServer.NewUberApplier.spec (GF := GF) (hG := hG))
     (h34 : EtcdServer.getTxPostLockInsideApplyHook.spec (GF := GF) (hG := hG))
+    (hLLC : EtcdServer.loadLeaseClaim.spec (GF := GF) (hG := hG))
     (h35 : backend.backend.SetTxPostLockInsideApplyHook.spec (GF := GF) (hG := hG))
     (h36 : config.ServerConfig.PeerDialTimeout.spec (GF := GF) (hG := hG))
     (h37 : membership.RaftCluster.ID.spec (GF := GF) (hG := hG))
@@ -3201,7 +3258,7 @@ theorem NewServer.wp_proofGAtA (on : Bool)
   intro cfg U γ id ctxs ρ E₀ N Φs γn dir γd m γl γa R HρRaft Hrule Hscum Hc0 Hch0 Hlog0 Hcbl Hmrb Hmto Hcb HNx0 Hbnd Hrb HrbN Hboot Hpfx HΦs Hfgp Hdirok HpU HfU HfC Hrnc Hdirs Hauthcfg Hlbc Hbco Hbcf Hbwb
   letI : MemStorReg GF := ⟨γ.reg⟩
   wp_start_folded
-  iapply (NewServer.wp_proofGAtA_keeps on h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h10d h11 h12 h13 h14 h15 h16 h17 h18 h19 h20 h21 h22 h23 h24 hTP hKit h26 Hp Hr hsh hfresh hopen hrest hRS hCR hSR h27 h28 h29 h31 h32 h33 h34 h35 h36 h37 hRCV h38 h39 h41 hPeerStop hRemoteStop h42 h46 h47 h48 h49 h50 h51 h52 h53 h54 h55 h56 h57 h58 h59 h60 h61 h62 h63 h64 h65 h66 h67 h68 h69 h70 h71 h72 h73 h74 h75 h76 h77 h78 h79 h80 h81 h82 h83 h84 h85 h86 h86d h86e h86f h86g h86h h87 h88 h89 h90 h91 h92 h93 h94 h95 hAG hBSC hLSR hUSR hUP hCmpS hNodeStart hTermPos
+  iapply (NewServer.wp_proofGAtA_keeps on h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h10d h11 h12 h13 h14 h15 h16 h17 h18 h19 h20 h21 h22 h23 h24 hTP hKit h26 Hp Hr hsh hfresh hopen hrest hRS hCR hSR h27 h28 h29 h31 h32 h33 h34 hLLC h35 h36 h37 hRCV h38 h39 h41 hPeerStop hRemoteStop h42 h46 h47 h48 h49 h50 h51 h52 h53 h54 h55 h56 h57 h58 h59 h60 h61 h62 h63 h64 h65 h66 h67 h68 h69 h70 h71 h72 h73 h74 h75 h76 h77 h78 h79 h80 h81 h82 h83 h84 h85 h86 h86d h86e h86f h86g h86h h87 h88 h89 h90 h91 h92 h93 h94 h95 hAG hBSC hLSR hUSR hUP hCmpS hNodeStart hTermPos
       cfg U γ id ctxs ρ E₀ N Φs γn dir γd m γl γa R HρRaft Hrule Hscum Hc0 Hch0 Hlog0 Hcbl Hmrb Hmto Hcb HNx0 Hbnd Hrb HrbN Hboot Hpfx HΦs Hfgp Hdirok HpU HfU HfC Hrnc Hdirs Hauthcfg Hlbc Hbco Hbcf Hbwb) $$ [Hpre]
   · iexact Hpre
   iintro !> %srv %err ⟨HR, Hpost⟩
@@ -3278,6 +3335,7 @@ theorem NewServer.wp_proofGAt (on : Bool)
     (h32 : EtcdServer.restoreAlarms.spec (GF := GF) (hG := hG))
     (h33 : EtcdServer.NewUberApplier.spec (GF := GF) (hG := hG))
     (h34 : EtcdServer.getTxPostLockInsideApplyHook.spec (GF := GF) (hG := hG))
+    (hLLC : EtcdServer.loadLeaseClaim.spec (GF := GF) (hG := hG))
     (h35 : backend.backend.SetTxPostLockInsideApplyHook.spec (GF := GF) (hG := hG))
     (h36 : config.ServerConfig.PeerDialTimeout.spec (GF := GF) (hG := hG))
     (h37 : membership.RaftCluster.ID.spec (GF := GF) (hG := hG))
@@ -3373,7 +3431,7 @@ theorem NewServer.wp_proofGAt (on : Bool)
   wp_start_folded
   have hA : ⊢ |==> ∃ γa : auth.AuthNames, srvAuthNamesFresh (GF := GF) γa := srvAuthNamesFresh_alloc
   imod hA with ⟨%γa, Ha⟩
-  iapply (NewServer.wp_proofGAtA on h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h10d h11 h12 h13 h14 h15 h16 h17 h18 h19 h20 h21 h22 h23 h24 hTP hKit h26 Hp Hr hsh hfresh hopen hrest hRS hCR hSR h27 h28 h29 h31 h32 h33 h34 h35 h36 h37 hRCV h38 h39 h41 hPeerStop hRemoteStop h42 h46 h47 h48 h49 h50 h51 h52 h53 h54 h55 h56 h57 h58 h59 h60 h61 h62 h63 h64 h65 h66 h67 h68 h69 h70 h71 h72 h73 h74 h75 h76 h77 h78 h79 h80 h81 h82 h83 h84 h85 h86 h86d h86e h86f h86g h86h h87 h88 h89 h90 h91 h92 h93 h94 h95 hAG hBSC hLSR hUSR hUP hCmpS hNodeStart hTermPos
+  iapply (NewServer.wp_proofGAtA on h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h10d h11 h12 h13 h14 h15 h16 h17 h18 h19 h20 h21 h22 h23 h24 hTP hKit h26 Hp Hr hsh hfresh hopen hrest hRS hCR hSR h27 h28 h29 h31 h32 h33 h34 hLLC h35 h36 h37 hRCV h38 h39 h41 hPeerStop hRemoteStop h42 h46 h47 h48 h49 h50 h51 h52 h53 h54 h55 h56 h57 h58 h59 h60 h61 h62 h63 h64 h65 h66 h67 h68 h69 h70 h71 h72 h73 h74 h75 h76 h77 h78 h79 h80 h81 h82 h83 h84 h85 h86 h86d h86e h86f h86g h86h h87 h88 h89 h90 h91 h92 h93 h94 h95 hAG hBSC hLSR hUSR hUP hCmpS hNodeStart hTermPos
       cfg U γ id ctxs ρ E₀ N Φs γn dir γd m γl γa iprop(emp) HρRaft Hrule Hscum Hc0 Hch0 Hlog0 Hcbl Hmrb Hmto Hcb HNx0 Hbnd Hrb HrbN Hboot Hpfx HΦs Hfgp Hdirok HpU HfU HfC Hrnc Hdirs Hauthcfg Hlbc Hbco Hbcf Hbwb) $$ [Ha Hpre]
   · isplitl [Ha]
     · iapply ite_on_intro; iexact Ha
@@ -3460,6 +3518,7 @@ theorem NewServer.wp_proofG (on : Bool)
     (h32 : EtcdServer.restoreAlarms.spec (GF := GF) (hG := hG))
     (h33 : EtcdServer.NewUberApplier.spec (GF := GF) (hG := hG))
     (h34 : EtcdServer.getTxPostLockInsideApplyHook.spec (GF := GF) (hG := hG))
+    (hLLC : EtcdServer.loadLeaseClaim.spec (GF := GF) (hG := hG))
     (h35 : backend.backend.SetTxPostLockInsideApplyHook.spec (GF := GF) (hG := hG))
     (h36 : config.ServerConfig.PeerDialTimeout.spec (GF := GF) (hG := hG))
     (h37 : membership.RaftCluster.ID.spec (GF := GF) (hG := hG))
@@ -3558,7 +3617,7 @@ theorem NewServer.wp_proofG (on : Bool)
       ghostMapAuth (GF := GF) γl (1 : Qp).half (∅ : GMap Bool lease.LessorGV) ∗ lease.lessorSlot γl :=
     lease.lessorSlot_alloc (Gg := hG.goose_globalGS) ⊤ []
   imod hA with ⟨%γl, -, Hl, Hslot⟩
-  wp_apply (NewServer.wp_proofGAt on h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h10d h11 h12 h13 h14 h15 h16 h17 h18 h19 h20 h21 h22 h23 h24 hTP hKit h26 Hp Hr hsh hfresh hopen hrest hRS hCR hSR h27 h28 h29 h31 h32 h33 h34 h35 h36 h37 hRCV h38 h39 h41 hPeerStop hRemoteStop h42 h46 h47 h48 h49 h50 h51 h52 h53 h54 h55 h56 h57 h58 h59 h60 h61 h62 h63 h64 h65 h66 h67 h68 h69 h70 h71 h72 h73 h74 h75 h76 h77 h78 h79 h80 h81 h82 h83 h84 h85 h86 h86d h86e h86f h86g h86h h87 h88 h89 h90 h91 h92 h93 h94 h95 hAG hBSC hLSR hUSR hUP hCmpS hNodeStart hTermPos
+  wp_apply (NewServer.wp_proofGAt on h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h10d h11 h12 h13 h14 h15 h16 h17 h18 h19 h20 h21 h22 h23 h24 hTP hKit h26 Hp Hr hsh hfresh hopen hrest hRS hCR hSR h27 h28 h29 h31 h32 h33 h34 hLLC h35 h36 h37 hRCV h38 h39 h41 hPeerStop hRemoteStop h42 h46 h47 h48 h49 h50 h51 h52 h53 h54 h55 h56 h57 h58 h59 h60 h61 h62 h63 h64 h65 h66 h67 h68 h69 h70 h71 h72 h73 h74 h75 h76 h77 h78 h79 h80 h81 h82 h83 h84 h85 h86 h86d h86e h86f h86g h86h h87 h88 h89 h90 h91 h92 h93 h94 h95 hAG hBSC hLSR hUSR hUP hCmpS hNodeStart hTermPos
       cfg U γ id ctxs ρ E₀ N Φs γn dir γd m γl HρRaft Hrule Hscum Hc0 Hch0 Hlog0 Hcbl Hmrb Hmto Hcb HNx0 Hbnd Hrb HrbN Hboot Hpfx HΦs Hfgp Hdirok HpU HfU HfC Hrnc Hdirs Hauthcfg Hlbc Hbco Hbcf Hbwb) $$ [Hl Hslot Hpre]
     as %srv %err Hpost
   · isplitl [Hl Hslot]
@@ -3640,6 +3699,7 @@ theorem NewServer.wp_proofM (on : Bool)
     (h32 : EtcdServer.restoreAlarms.spec (GF := GF) (hG := hG))
     (h33 : EtcdServer.NewUberApplier.spec (GF := GF) (hG := hG))
     (h34 : EtcdServer.getTxPostLockInsideApplyHook.spec (GF := GF) (hG := hG))
+    (hLLC : EtcdServer.loadLeaseClaim.spec (GF := GF) (hG := hG))
     (h35 : backend.backend.SetTxPostLockInsideApplyHook.spec (GF := GF) (hG := hG))
     (h36 : config.ServerConfig.PeerDialTimeout.spec (GF := GF) (hG := hG))
     (h37 : membership.RaftCluster.ID.spec (GF := GF) (hG := hG))
@@ -3730,7 +3790,7 @@ theorem NewServer.wp_proofM (on : Bool)
     (hTermPos : srvTermPos_of_cluster.law (GF := GF)) :
     NewServer.specM (GF := GF) (hG := hG) on :=
   NewServer.wp_proofG on h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h10d h11 h12 h13 h14 h15 h16 h17 h18
-    h19 h20 h21 h22 h23 h24 hTP hKit h26 Hp Hr hsh hfresh hopen hrest hRS hCR hSR h27 h28 h29 h31 h32 h33 h34 h35 h36 h37 hRCV h38 h39 h41 hPeerStop hRemoteStop h42 h46
+    h19 h20 h21 h22 h23 h24 hTP hKit h26 Hp Hr hsh hfresh hopen hrest hRS hCR hSR h27 h28 h29 h31 h32 h33 h34 hLLC h35 h36 h37 hRCV h38 h39 h41 hPeerStop hRemoteStop h42 h46
     h47 h48 h49 h50 h51 h52 h53 h54 h55 h56 h57 h58 h59 h60 h61 h62 h63 h64 h65 h66 h67 h68 h69 h70
     h71 h72 h73 h74 h75 h76 h77 h78 h79 h80 h81 h82 h83 h84 h85 h86 h86d h86e h86f h86g h86h h87 h88
     h89 h90 h91 h92 h93 h94 h95 hAG hBSC
@@ -3790,6 +3850,7 @@ theorem NewServer.wp_proofOff
     (h32 : EtcdServer.restoreAlarms.spec (GF := GF) (hG := hG))
     (h33 : EtcdServer.NewUberApplier.spec (GF := GF) (hG := hG))
     (h34 : EtcdServer.getTxPostLockInsideApplyHook.spec (GF := GF) (hG := hG))
+    (hLLC : EtcdServer.loadLeaseClaim.spec (GF := GF) (hG := hG))
     (h35 : backend.backend.SetTxPostLockInsideApplyHook.spec (GF := GF) (hG := hG))
     (h36 : config.ServerConfig.PeerDialTimeout.spec (GF := GF) (hG := hG))
     (h37 : membership.RaftCluster.ID.spec (GF := GF) (hG := hG))
@@ -3879,7 +3940,7 @@ theorem NewServer.wp_proofOff
     NewServer.specG (GF := GF) (hG := hG) false :=
   -- `specG` at auth off
   NewServer.wp_proofG false h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h10d h11 h12 h13 h14 h15 h16
-    h17 h18 h19 h20 h21 h22 h23 h24 (authSrvTPAt_of_TP false rfl (authSrvTP_off h25 h30)) trivial h26 Hp Hr hsh hfresh hopen hrest hRS hCR hSR h27 h28 h29 h31 h32 h33 h34 h35
+    h17 h18 h19 h20 h21 h22 h23 h24 (authSrvTPAt_of_TP false rfl (authSrvTP_off h25 h30)) trivial h26 Hp Hr hsh hfresh hopen hrest hRS hCR hSR h27 h28 h29 h31 h32 h33 h34 hLLC h35
     h36 h37 hRCV h38 h39 h41 hPeerStop hRemoteStop h42 h46 h47 h48 h49 h50 h51 h52 h53 h54 h55 h56 h57 h58 h59 h60 h61 h62 h63
     h64 h65 h66 h67 h68 h69 h70 h71 h72 h73 h74 h75 h76 h77 h78 h79 h80 h81 h82 h83 h84 h85 h86
     h86d h86e h86f h86g h86h h87 h88 h89 h90 h91 h92 h93 h94 h95 hAG hBSC
@@ -3940,6 +4001,7 @@ theorem NewServer.wp_proofAt
     (h32 : EtcdServer.restoreAlarms.spec (GF := GF) (hG := hG))
     (h33 : EtcdServer.NewUberApplier.spec (GF := GF) (hG := hG))
     (h34 : EtcdServer.getTxPostLockInsideApplyHook.spec (GF := GF) (hG := hG))
+    (hLLC : EtcdServer.loadLeaseClaim.spec (GF := GF) (hG := hG))
     (h35 : backend.backend.SetTxPostLockInsideApplyHook.spec (GF := GF) (hG := hG))
     (h36 : config.ServerConfig.PeerDialTimeout.spec (GF := GF) (hG := hG))
     (h37 : membership.RaftCluster.ID.spec (GF := GF) (hG := hG))
@@ -4029,7 +4091,7 @@ theorem NewServer.wp_proofAt
     NewServer.specAt (GF := GF) (hG := hG) :=
   -- `specG` at auth off
   NewServer.wp_proofGAt false h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h10d h11 h12 h13 h14 h15 h16
-    h17 h18 h19 h20 h21 h22 h23 h24 (authSrvTPAt_of_TP false rfl (authSrvTP_off h25 h30)) trivial h26 Hp Hr hsh hfresh hopen hrest hRS hCR hSR h27 h28 h29 h31 h32 h33 h34 h35
+    h17 h18 h19 h20 h21 h22 h23 h24 (authSrvTPAt_of_TP false rfl (authSrvTP_off h25 h30)) trivial h26 Hp Hr hsh hfresh hopen hrest hRS hCR hSR h27 h28 h29 h31 h32 h33 h34 hLLC h35
     h36 h37 hRCV h38 h39 h41 hPeerStop hRemoteStop h42 h46 h47 h48 h49 h50 h51 h52 h53 h54 h55 h56 h57 h58 h59 h60 h61 h62 h63
     h64 h65 h66 h67 h68 h69 h70 h71 h72 h73 h74 h75 h76 h77 h78 h79 h80 h81 h82 h83 h84 h85 h86
     h86d h86e h86f h86g h86h h87 h88 h89 h90 h91 h92 h93 h94 h95 hAG hBSC
@@ -4091,6 +4153,7 @@ theorem NewServer.wp_proofAtA
     (h32 : EtcdServer.restoreAlarms.spec (GF := GF) (hG := hG))
     (h33 : EtcdServer.NewUberApplier.spec (GF := GF) (hG := hG))
     (h34 : EtcdServer.getTxPostLockInsideApplyHook.spec (GF := GF) (hG := hG))
+    (hLLC : EtcdServer.loadLeaseClaim.spec (GF := GF) (hG := hG))
     (h35 : backend.backend.SetTxPostLockInsideApplyHook.spec (GF := GF) (hG := hG))
     (h36 : config.ServerConfig.PeerDialTimeout.spec (GF := GF) (hG := hG))
     (h37 : membership.RaftCluster.ID.spec (GF := GF) (hG := hG))
@@ -4179,7 +4242,7 @@ theorem NewServer.wp_proofAtA
     NewServer.specAtA (GF := GF) (hG := hG) :=
   -- `specG` at auth off
   NewServer.wp_proofGAtA false h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h10d h11 h12 h13 h14 h15 h16
-    h17 h18 h19 h20 h21 h22 h23 h24 (authSrvTPAt_of_TP false rfl (authSrvTP_off h25 h30)) trivial h26 Hp Hr hsh hfresh hopen hrest hRS hCR hSR h27 h28 h29 h31 h32 h33 h34 h35
+    h17 h18 h19 h20 h21 h22 h23 h24 (authSrvTPAt_of_TP false rfl (authSrvTP_off h25 h30)) trivial h26 Hp Hr hsh hfresh hopen hrest hRS hCR hSR h27 h28 h29 h31 h32 h33 h34 hLLC h35
     h36 h37 hRCV h38 h39 h41 hPeerStop hRemoteStop h42 h46 h47 h48 h49 h50 h51 h52 h53 h54 h55 h56 h57 h58 h59 h60 h61 h62 h63
     h64 h65 h66 h67 h68 h69 h70 h71 h72 h73 h74 h75 h76 h77 h78 h79 h80 h81 h82 h83 h84 h85 h86
     h86d h86e h86f h86g h86h h87 h88 h89 h90 h91 h92 h93 h94 h95 hAG hBSC

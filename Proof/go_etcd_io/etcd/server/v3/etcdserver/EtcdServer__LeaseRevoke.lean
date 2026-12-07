@@ -125,6 +125,8 @@ theorem EtcdServer.LeaseRevoke.wp_proof
   ipersist LeaseRevoke
   ipersist Alarm
   ipersist LeaseCheckpoint
+  ipersist LeaseRevokeClaim
+  ipersist LeasePrimary
   ipersist AuthEnable
   ipersist AuthDisable
   ipersist AuthStatus
@@ -165,7 +167,7 @@ theorem EtcdServer.LeaseRevoke.wp_proof
     isplitr
     · have h0 : (W64 0 : w64) = 0 := by decide
       rw [h0]; iexact ID
-    repeat (isplitr; · iexists _; iframe #; try (ipureintro; first | exact hr | simp))
+    repeat (isplitr; · first | (iexists _; iframe #; try (ipureintro; first | exact hr | simp)) | (rw [show (W64 0 : w64) = 0 by decide]; iexact LeaseRevokeClaim))
     iexists _; iframe #; try (ipureintro; first | exact hr | simp)
   imod monoListLbOwn_nil (GF := GF) E.γs.slog with #HF0
   ihave #HF : srvApi.kvLogLb E.γs [] $$ []
@@ -189,7 +191,7 @@ theorem EtcdServer.LeaseRevoke.wp_proof
         iexists (fun _ => iprop(True))
         isplitl
         · iunfold reqPropOk
-          iright; iright
+          iright; iright; ileft
           isplitr
           · ipureintro; exact ⟨Or.inr ⟨hlm, Hrk⟩, Hshape, rfl⟩
           iapply grantIdOwn_nonGrant ρ.kv rq (by rw [Hk]; intro hk; cases hk)
@@ -284,7 +286,11 @@ theorem EtcdServer.LeaseRevoke.wp_proof
       -- the revocation was granted (`authTie`)
       iunfold apply.dispatchAnswer at Hda
       rw [Hk']
-      icases Hda with ⟨%r'', -, Hro⟩
+      -- (lease timing S5 stage B) a skipped revocation's error is `ErrNotPrimary`'s, not `nil`
+      icases Hda with (⟨-, Hnp⟩ | ⟨%r'', -, Hro⟩)
+      · iunfold txn.errVarIs at Hnp
+        icases Hnp with ⟨%e, -, %He⟩
+        cases He
       ihave %Hne : ⌜o ≠ .rejected .auth⌝ $$ [Hro]
       · cases o with
         | applied _ _ => ipureintro; intro h; cases h

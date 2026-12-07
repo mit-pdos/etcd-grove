@@ -24,7 +24,9 @@ public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeRequest__GetK
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeRequest__GetRangeEnd
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__AddMember
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__AppliedIndex
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__ApplyLeasePrimary
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__ApplyWait
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__ApplyWaitCommit
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__AuthDisable
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__AuthEnable
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__AuthInfoFromCtx
@@ -53,7 +55,9 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__KV
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__Lead
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__Leader
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__LeaderChanged
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__LeaseClaimCurrent
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__LeaseGrant
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__LeaseHandler
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__LeaseLeases
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__LeaseRenew
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__LeaseRevoke
@@ -106,7 +110,9 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__checkLeaseR
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__checkLeaseTimeToLive
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__checkLeaseTimeToLiveKeys
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__checkMembershipOperationPermission
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__claimLeasePrimary
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__compactRaftLog
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__confirmLeaseClaim
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__createMergedSnapshotMessage
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__doSerialize
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__ensureLeadership
@@ -117,7 +123,15 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__getTerm
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__getTxPostLockInsideApplyHook
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__isActive
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__isLeader
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__kickLeasePrimary
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__leaseDemote
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__leaseFreshRead
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__leasePrimaryLoop
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__leasePromote
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__leaseRenewAsPrimary
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__leaseTimeToLive
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__leaseTimeToLiveAsPrimary
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__loadLeaseClaim
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__monitorClusterVersions
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__monitorCompactHash
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__monitorDowngrade
@@ -134,6 +148,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__raftStatus
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__rangeStream
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__requireAuthInfo
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__restoreAlarms
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__revokeExpiredLease
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__revokeExpiredLeases
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__run
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__sendMergedSnap
@@ -148,6 +163,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__snapshotIfN
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__start
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__waitAppliedIndex
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__waitLeader
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__waitLeaseAckWindow
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.HashKVRequest__JSONModelUnmarshal
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.HashKVResponse__JSONModelMarshalPtr
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.LeaseGrantRequest__GetTTL
@@ -281,6 +297,8 @@ public import Proof.github_com.jonboulle.clockwork.realClock__Now
 public import Proof.go_etcd_io.etcd.server.v3.config.CheckDuplicateURL
 public import Proof.go_etcd_io.etcd.server.v3.config.ServerConfig__BackendPath
 public import Proof.go_etcd_io.etcd.server.v3.config.ServerConfig__BootstrapTimeoutEffective
+public import Proof.go_etcd_io.etcd.server.v3.config.ServerConfig__LeaseLocalAckWindow
+public import Proof.go_etcd_io.etcd.server.v3.config.ServerConfig__LeasePromoteExtensionOrDefault
 public import Proof.go_etcd_io.etcd.server.v3.config.ServerConfig__MemberDir
 public import Proof.go_etcd_io.etcd.server.v3.config.ServerConfig__PeerDialTimeout
 public import Proof.go_etcd_io.etcd.server.v3.config.ServerConfig__ReqTimeout
@@ -379,6 +397,7 @@ public import Proof.go_etcd_io.etcd.pkg.v3.idutil.lowbit
 public import Proof.io.MultiReader
 public import Proof.io.Pipe
 public import Proof.io.PipeWriter__CloseWithError
+public import Proof.io.ReadAllScratch
 public import Proof.go_etcd_io.etcd.pkg.v3.ioutil.NewLimitedBufferReader
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.isPriorityRequest
 public import Proof.encoding.json.MarshalConfStatePtr
@@ -401,6 +420,7 @@ public import Proof.go_etcd_io.etcd.server.v3.lease.LeaseQueue__Less
 public import Proof.go_etcd_io.etcd.server.v3.lease.LeaseQueue__Pop
 public import Proof.go_etcd_io.etcd.server.v3.lease.LeaseQueue__Push
 public import Proof.go_etcd_io.etcd.server.v3.lease.LeaseQueue__Swap
+public import Proof.go_etcd_io.etcd.server.v3.lease.Lease__Demoted
 public import Proof.go_etcd_io.etcd.server.v3.lease.Lease__Keys
 public import Proof.go_etcd_io.etcd.server.v3.lease.Lease__Remaining
 public import Proof.go_etcd_io.etcd.server.v3.lease.Lease__TTL
@@ -409,6 +429,7 @@ public import Proof.go_etcd_io.etcd.server.v3.lease.Lease__forever
 public import Proof.go_etcd_io.etcd.server.v3.lease.Lease__getRemainingTTL
 public import Proof.go_etcd_io.etcd.server.v3.lease.Lease__persistTo
 public import Proof.go_etcd_io.etcd.server.v3.lease.Lease__refresh
+public import Proof.go_etcd_io.etcd.server.v3.lease.Lease__refreshKeepLater
 public import Proof.go_etcd_io.etcd.server.v3.lease.NewLease
 public import Proof.go_etcd_io.etcd.server.v3.lease.NewLessor
 public import Proof.go_etcd_io.etcd.server.v3.lease.greaterOrEqual
@@ -449,6 +470,7 @@ public import Proof.go_etcd_io.etcd.server.v3.lease.leasehttp.ClientDo
 public import Proof.go_etcd_io.etcd.server.v3.lease.leasehttp.NewHandler
 public import Proof.go_etcd_io.etcd.server.v3.lease.leasehttp.RenewHTTP
 public import Proof.go_etcd_io.etcd.server.v3.lease.leasehttp.TimeToLiveHTTP
+public import Proof.go_etcd_io.etcd.server.v3.lease.leasehttp.leaseHandler__ServeHTTP
 public import Proof.go_etcd_io.etcd.server.v3.lease.leasehttp.readResponse
 public import Proof.go_etcd_io.etcd.server.v3.lease.leasepb.Lease__PbModelAppend
 public import Proof.go_etcd_io.etcd.server.v3.lease.leasepb.Lease__PbModelDecode
@@ -683,15 +705,18 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.schema.NewAlarmBackend
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.NewAuthBackend
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.NewMembershipBackend
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.ReadConsistentIndex
+public import Proof.go_etcd_io.etcd.server.v3.storage.schema.ReadLeasePrimaryClaim
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.UnsafeCreateLeaseBucket
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.UnsafeDeleteLease
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.UnsafeDetectSchemaVersion
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.UnsafeReadConsistentIndex
+public import Proof.go_etcd_io.etcd.server.v3.storage.schema.UnsafeReadLeasePrimaryClaim
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.UnsafeReadMembers
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.UnsafeReadStorageVersion
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.UnsafeUpdateConsistentIndex
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.UnsafeUpdateConsistentIndexForce
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.UnsafeUpdateConsistentIndexRaftTerm
+public import Proof.go_etcd_io.etcd.server.v3.storage.schema.UnsafeUpdateLeasePrimaryClaim
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.Validate
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.alarmBackend__CreateAlarmBucket
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.alarmBackend__ForceCommit
@@ -905,7 +930,14 @@ public import Proof.encoding.json.Results
 public import Net.Proof.models_lab.jsoncodec.Linked
 public import Proof.bytes.BufferLinked
 public import Proof.time.ClockAtomicLinked
+public import Proof.time.AddMonoInterim
 public import Proof.go_etcd_io.etcd.server.v3.lease.LeasesNoExpiryUntil
+public import Perennial.Proof.math.bits.Link
+public import Proof.math.bits.Div64Interim
+public import Perennial.Proof.errors.Link
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbLeaseKeepAliveRequestCodecOkLinked
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbLeaseKeepAliveResponseCodecOkLinked
+public import Proof.net.http.ReqContextInterim
 public import Proof.go_etcd_io.etcd.server.v3.lease.leasepb.PbLeaseInternalRequestCodecOkLinked
 public import Proof.go_etcd_io.etcd.server.v3.lease.leasepb.PbLeaseInternalResponseCodecOkLinked
 public import Proof.go_etcd_io.raft.v3.PbEntryCodecOkLinked
@@ -1043,6 +1075,22 @@ theorem membership.Member.wp_JSONModelMarshal :
     membership.Member.JSONModelMarshal.spec (GF := GF) (hG := hG) :=
   membership.Member.JSONModelMarshal.wp_proof membership.wp_jenc_Member
 
+theorem schema.wp_UnsafeReadLeasePrimaryClaim :
+    schema.UnsafeReadLeasePrimaryClaim.spec (GF := GF) (hG := hG) :=
+  schema.UnsafeReadLeasePrimaryClaim.wp_proof binary.bigEndian.wp_Uint64
+
+theorem schema.wp_UnsafeUpdateLeasePrimaryClaim :
+    schema.UnsafeUpdateLeasePrimaryClaim.spec (GF := GF) (hG := hG) :=
+  schema.UnsafeUpdateLeasePrimaryClaim.wp_proof binary.bigEndian.wp_PutUint64
+
+theorem EtcdServer.wp_MemberID :
+    EtcdServer.MemberID.spec (GF := GF) (hG := hG) :=
+  EtcdServer.MemberID.wp_proof
+
+theorem config.ServerConfig.wp_LeasePromoteExtensionOrDefault :
+    config.ServerConfig.LeasePromoteExtensionOrDefault.spec (GF := GF) (hG := hG) :=
+  config.ServerConfig.LeasePromoteExtensionOrDefault.wp_proof
+
 theorem trace.wp_WithAttributes :
     trace.WithAttributes.spec (GF := GF) (hG := hG) :=
   trace.WithAttributes.wp_proof
@@ -1086,10 +1134,6 @@ theorem config.ServerConfig.wp_ReqTimeout :
 theorem time.Time.wp_After :
     time.Time.After.spec (GF := GF) (hG := hG) :=
   time.Time.After.wp_proof
-
-theorem EtcdServer.wp_MemberID :
-    EtcdServer.MemberID.spec (GF := GF) (hG := hG) :=
-  EtcdServer.MemberID.wp_proof
 
 theorem membership.Member.wp_Clone :
     membership.Member.Clone.spec (GF := GF) (hG := hG) :=
@@ -1239,65 +1283,25 @@ theorem LeaseGrantRequest.wp_GetTTL :
     LeaseGrantRequest.GetTTL.spec (GF := GF) (hG := hG) :=
   LeaseGrantRequest.GetTTL.wp_proof
 
-theorem lease.lessor.wp_unsafeLeases :
-    lease.lessor.unsafeLeases.spec (GF := GF) (hG := hG) :=
-  lease.lessor.unsafeLeases.wp_proof
-
-theorem lease.leasesByExpiry.wp_Len :
-    lease.leasesByExpiry.Len.spec (GF := GF) (hG := hG) :=
-  lease.leasesByExpiry.Len.wp_proof
-
-theorem lease.Lease.wp_Remaining [HasExt clockExt] :
-    lease.Lease.Remaining.spec (GF := GF) (hG := hG) :=
-  lease.Lease.Remaining.wp_proof time.Time.wp_IsZero _root_.Perennial.EtcdGrove.time.Until.wp_atomic _root_.Perennial.EtcdGrove.lease.leasesNoExpiryUntil.wp_proof _root_.Perennial.Clock.interim_readingDrift_law
-
-theorem lease.leasesByExpiry.wp_Less [HasExt clockExt] :
-    lease.leasesByExpiry.Less.spec (GF := GF) (hG := hG) :=
-  lease.leasesByExpiry.Less.wp_proof lease.Lease.wp_Remaining
-
-theorem lease.leasesByExpiry.wp_Swap :
-    lease.leasesByExpiry.Swap.spec (GF := GF) (hG := hG) :=
-  lease.leasesByExpiry.Swap.wp_proof
-
-theorem lease.lessor.wp_Leases [HasExt clockExt] :
-    lease.lessor.Leases.spec (GF := GF) (hG := hG) :=
-  lease.lessor.Leases.wp_proof lease.lessor.wp_unsafeLeases EtcdGrove.sort.«Sort».wp_anyLess lease.leasesByExpiry.wp_Len lease.leasesByExpiry.wp_Less lease.leasesByExpiry.wp_Swap
-
-theorem lease.Lease.wp_Keys :
-    lease.Lease.Keys.spec (GF := GF) (hG := hG) :=
-  lease.Lease.Keys.wp_proof
-
-theorem zap.Logger.wp_Debug [HasExt clockExt] :
-    zap.Logger.Debug.spec (GF := GF) (hG := hG) :=
-  zap.Logger.Debug.wp_proof zap.Logger.wp_check zapcore.CheckedEntry.wp_Write
-
-theorem zap.wp_Uint64 :
-    zap.Uint64.spec (GF := GF) (hG := hG) :=
-  zap.Uint64.wp_proof
-
-theorem membership.Member.wp_CloneVals :
-    membership.Member.Clone.specVals (GF := GF) (hG := hG) :=
-  membership.Member.Clone.wp_proofVals
-
-theorem membership.RaftCluster.wp_Member :
-    membership.RaftCluster.Member.spec (GF := GF) (hG := hG) :=
-  membership.RaftCluster.Member.wp_proof membership.Member.wp_CloneVals
-
-theorem lease.lessor.wp_Lookup :
-    lease.lessor.Lookup.spec (GF := GF) (hG := hG) :=
-  lease.lessor.Lookup.wp_proof
+theorem config.ServerConfig.wp_LeaseLocalAckWindow :
+    config.ServerConfig.LeaseLocalAckWindow.spec (GF := GF) (hG := hG) :=
+  config.ServerConfig.LeaseLocalAckWindow.wp_proof config.ServerConfig.wp_LeasePromoteExtensionOrDefault _root_.Perennial.math.bits.wp_Mul64 _root_.Perennial.EtcdGrove.math.bits.Div64.interim_wp_proof
 
 theorem lease.lessor.wp_isPrimary :
     lease.lessor.isPrimary.spec (GF := GF) (hG := hG) :=
   lease.lessor.isPrimary.wp_proof
 
+theorem lease.Lease.wp_Remaining [HasExt clockExt] :
+    lease.Lease.Remaining.spec (GF := GF) (hG := hG) :=
+  lease.Lease.Remaining.wp_proof time.Time.wp_IsZero _root_.Perennial.EtcdGrove.time.Until.wp_atomic _root_.Perennial.EtcdGrove.lease.leasesNoExpiryUntil.wp_proof _root_.Perennial.Clock.interim_readingDrift_law
+
 theorem lease.Lease.wp_getRemainingTTL :
     lease.Lease.getRemainingTTL.spec (GF := GF) (hG := hG) :=
   lease.Lease.getRemainingTTL.wp_proof
 
-theorem lease.Lease.wp_refresh [HasExt clockExt] :
-    lease.Lease.refresh.spec (GF := GF) (hG := hG) :=
-  lease.Lease.refresh.wp_proof lease.Lease.wp_getRemainingTTL _root_.Perennial.EtcdGrove.time.Now.wp_atomic
+theorem lease.Lease.wp_refreshKeepLater [HasExt clockExt] :
+    lease.Lease.refreshKeepLater.spec (GF := GF) (hG := hG) :=
+  lease.Lease.refreshKeepLater.wp_proof lease.Lease.wp_getRemainingTTL _root_.Perennial.EtcdGrove.time.Now.wp_atomic _root_.Perennial.EtcdGrove.time.Time.Add.interim_mono_wp_proof _root_.Perennial.time.Time.wp_After
 
 theorem lease.LeaseQueue.wp_Len :
     lease.LeaseQueue.Len.spec (GF := GF) (hG := hG) :=
@@ -1338,6 +1342,62 @@ theorem lease.LeaseExpiredNotifier.wp_RegisterOrUpdate :
 theorem errors.wp_Is :
     errors.Is.spec (GF := GF) (hG := hG) :=
   errors.Is.wp_proof
+
+theorem lease.lessor.wp_Lookup :
+    lease.lessor.Lookup.spec (GF := GF) (hG := hG) :=
+  lease.lessor.Lookup.wp_proof
+
+theorem lease.Lease.wp_TTL :
+    lease.Lease.TTL.spec (GF := GF) (hG := hG) :=
+  lease.Lease.TTL.wp_proof
+
+theorem lease.Lease.wp_Keys :
+    lease.Lease.Keys.spec (GF := GF) (hG := hG) :=
+  lease.Lease.Keys.wp_proof
+
+theorem lease.Lease.wp_Demoted :
+    lease.Lease.Demoted.spec (GF := GF) (hG := hG) :=
+  lease.Lease.Demoted.wp_proof
+
+theorem proto.wp_UnmarshalPb :
+    proto.UnmarshalPb.spec (GF := GF) (hG := hG) :=
+  proto.UnmarshalPb.wp_proof
+
+theorem lease.lessor.wp_unsafeLeases :
+    lease.lessor.unsafeLeases.spec (GF := GF) (hG := hG) :=
+  lease.lessor.unsafeLeases.wp_proof
+
+theorem lease.leasesByExpiry.wp_Len :
+    lease.leasesByExpiry.Len.spec (GF := GF) (hG := hG) :=
+  lease.leasesByExpiry.Len.wp_proof
+
+theorem lease.leasesByExpiry.wp_Less [HasExt clockExt] :
+    lease.leasesByExpiry.Less.spec (GF := GF) (hG := hG) :=
+  lease.leasesByExpiry.Less.wp_proof lease.Lease.wp_Remaining
+
+theorem lease.leasesByExpiry.wp_Swap :
+    lease.leasesByExpiry.Swap.spec (GF := GF) (hG := hG) :=
+  lease.leasesByExpiry.Swap.wp_proof
+
+theorem lease.lessor.wp_Leases [HasExt clockExt] :
+    lease.lessor.Leases.spec (GF := GF) (hG := hG) :=
+  lease.lessor.Leases.wp_proof lease.lessor.wp_unsafeLeases EtcdGrove.sort.«Sort».wp_anyLess lease.leasesByExpiry.wp_Len lease.leasesByExpiry.wp_Less lease.leasesByExpiry.wp_Swap
+
+theorem zap.Logger.wp_Debug [HasExt clockExt] :
+    zap.Logger.Debug.spec (GF := GF) (hG := hG) :=
+  zap.Logger.Debug.wp_proof zap.Logger.wp_check zapcore.CheckedEntry.wp_Write
+
+theorem zap.wp_Uint64 :
+    zap.Uint64.spec (GF := GF) (hG := hG) :=
+  zap.Uint64.wp_proof
+
+theorem membership.Member.wp_CloneVals :
+    membership.Member.Clone.specVals (GF := GF) (hG := hG) :=
+  membership.Member.Clone.wp_proofVals
+
+theorem membership.RaftCluster.wp_Member :
+    membership.RaftCluster.Member.spec (GF := GF) (hG := hG) :=
+  membership.RaftCluster.Member.wp_proof membership.Member.wp_CloneVals
 
 theorem LeaseRevokeRequest.wp_GetID :
     LeaseRevokeRequest.GetID.spec (GF := GF) (hG := hG) :=
@@ -1406,10 +1466,6 @@ theorem semver.Version.wp_LessThan :
 theorem types.ID.wp_String_ptr :
     types.ID.String_ptr.spec (GF := GF) (hG := hG) :=
   types.ID.String_ptr.wp_proof types.ID.wp_String
-
-theorem proto.wp_UnmarshalPb :
-    proto.UnmarshalPb.spec (GF := GF) (hG := hG) :=
-  proto.UnmarshalPb.wp_proof
 
 theorem context.wp_TODO :
     context.TODO.spec (GF := GF) (hG := hG) :=
@@ -1723,6 +1779,10 @@ theorem lease.lessor.wp_SetRangeDeleter :
     lease.lessor.SetRangeDeleter.spec (GF := GF) (hG := hG) :=
   lease.lessor.SetRangeDeleter.wp_proof
 
+theorem lease.Lease.wp_refresh [HasExt clockExt] :
+    lease.Lease.refresh.spec (GF := GF) (hG := hG) :=
+  lease.Lease.refresh.wp_proof lease.Lease.wp_getRemainingTTL _root_.Perennial.EtcdGrove.time.Now.wp_atomic _root_.Perennial.EtcdGrove.time.Time.Add.interim_mono_wp_proof
+
 theorem lease.Lease.wp_forever :
     lease.Lease.forever.spec (GF := GF) (hG := hG) :=
   lease.Lease.forever.wp_proof
@@ -1778,10 +1838,6 @@ theorem lease.wp_greaterOrEqual :
 theorem lease.lessor.wp_shouldPersistCheckpoints :
     lease.lessor.shouldPersistCheckpoints.spec (GF := GF) (hG := hG) :=
   lease.lessor.shouldPersistCheckpoints.wp_proof lease.wp_greaterOrEqual
-
-theorem lease.Lease.wp_TTL :
-    lease.Lease.TTL.spec (GF := GF) (hG := hG) :=
-  lease.Lease.TTL.wp_proof
 
 theorem sort.StringSlice.wp_Sort :
     sort.StringSlice.Sort.spec (GF := GF) (hG := hG) :=
@@ -2534,9 +2590,37 @@ theorem EtcdServer.wp_AppliedIndex :
     EtcdServer.AppliedIndex.spec (GF := GF) (hG := hG) :=
   EtcdServer.AppliedIndex.wp_proof EtcdServer.wp_getAppliedIndex
 
+theorem EtcdServer.wp_Backend :
+    EtcdServer.Backend.spec (GF := GF) (hG := hG) :=
+  EtcdServer.Backend.wp_proof
+
+theorem EtcdServer.wp_kickLeasePrimary :
+    EtcdServer.kickLeasePrimary.spec (GF := GF) (hG := hG) :=
+  EtcdServer.kickLeasePrimary.wp_proof
+
+theorem EtcdServer.wp_leasePromote :
+    EtcdServer.leasePromote.spec (GF := GF) (hG := hG) :=
+  EtcdServer.leasePromote.wp_proof config.ServerConfig.wp_LeasePromoteExtensionOrDefault EtcdServer.wp_kickLeasePrimary
+
+theorem EtcdServer.wp_leaseDemote :
+    EtcdServer.leaseDemote.spec (GF := GF) (hG := hG) :=
+  EtcdServer.leaseDemote.wp_proof
+
+theorem EtcdServer.wp_ApplyLeasePrimary [HasExt clockExt] :
+    EtcdServer.ApplyLeasePrimary.spec (GF := GF) (hG := hG) :=
+  EtcdServer.ApplyLeasePrimary.wp_proof EtcdServer.wp_Backend backend.backend.wp_BatchTx backend.batchTxBuffered.wp_LockInsideApply schema.wp_UnsafeReadLeasePrimaryClaim backend.batchTxBuffered.wp_UnsafeRange schema.wp_UnsafeUpdateLeasePrimaryClaim backend.batchTxBuffered.wp_UnsafePut backend.batchTxBuffered.wp_Unlock schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket EtcdServer.wp_MemberID EtcdServer.wp_leasePromote EtcdServer.wp_leaseDemote
+
 theorem EtcdServer.wp_ApplyWait :
     EtcdServer.ApplyWait.spec (GF := GF) (hG := hG) :=
   EtcdServer.ApplyWait.wp_proof
+
+theorem EtcdServer.wp_getCommittedIndex :
+    EtcdServer.getCommittedIndex.spec (GF := GF) (hG := hG) :=
+  EtcdServer.getCommittedIndex.wp_proof
+
+theorem EtcdServer.wp_ApplyWaitCommit :
+    EtcdServer.ApplyWaitCommit.spec (GF := GF) (hG := hG) :=
+  EtcdServer.ApplyWaitCommit.wp_proof EtcdServer.wp_getCommittedIndex
 
 theorem EtcdServer.wp_AuthDisable :
     EtcdServer.AuthDisable.spec (GF := GF) (hG := hG) :=
@@ -2549,10 +2633,6 @@ theorem EtcdServer.wp_AuthEnable :
 theorem EtcdServer.wp_AuthStatus :
     EtcdServer.AuthStatus.spec (GF := GF) (hG := hG) :=
   EtcdServer.AuthStatus.wp_proof
-
-theorem EtcdServer.wp_Backend :
-    EtcdServer.Backend.spec (GF := GF) (hG := hG) :=
-  EtcdServer.Backend.wp_proof
 
 theorem lease.lessor.wp_Stop :
     lease.lessor.Stop.spec (GF := GF) (hG := hG) :=
@@ -2569,10 +2649,6 @@ theorem EtcdServer.wp_Cluster :
 theorem EtcdServer.wp_ClusterVersion :
     EtcdServer.ClusterVersion.spec (GF := GF) (hG := hG) :=
   EtcdServer.ClusterVersion.wp_proof
-
-theorem EtcdServer.wp_getCommittedIndex :
-    EtcdServer.getCommittedIndex.spec (GF := GF) (hG := hG) :=
-  EtcdServer.getCommittedIndex.wp_proof
 
 theorem EtcdServer.wp_CommittedIndex :
     EtcdServer.CommittedIndex.spec (GF := GF) (hG := hG) :=
@@ -2726,6 +2802,10 @@ theorem EtcdServer.wp_LeaderChanged :
     EtcdServer.LeaderChanged.spec (GF := GF) (hG := hG) :=
   EtcdServer.LeaderChanged.wp_proof notify.Notifier.wp_Receive
 
+theorem EtcdServer.wp_LeaseClaimCurrent :
+    EtcdServer.LeaseClaimCurrent.spec (GF := GF) (hG := hG) :=
+  EtcdServer.LeaseClaimCurrent.wp_proof
+
 theorem EtcdServer.wp_requireAuthInfoC :
     EtcdServer.requireAuthInfo.specC (GF := GF) (hG := hG) :=
   EtcdServer.requireAuthInfo.wp_proofC EtcdServer.wp_AuthInfoFromCtx
@@ -2733,6 +2813,46 @@ theorem EtcdServer.wp_requireAuthInfoC :
 theorem EtcdServer.wp_LeaseGrant [HasExt clockExt] :
     EtcdServer.LeaseGrant.spec (GF := GF) (hG := hG) :=
   EtcdServer.LeaseGrant.wp_proof idutil.Generator.wp_Next EtcdServer.wp_requireAuthInfoC EtcdServer.wp_raftRequest LeaseGrantRequest.wp_GetTTL traceutil.Tracer.wp_Start trace.wp_WithAttributes «attribute».wp_Int64
+
+theorem leasehttp.wp_NewHandler :
+    leasehttp.NewHandler.spec (GF := GF) (hG := hG) :=
+  leasehttp.NewHandler.wp_proof
+
+theorem EtcdServer.wp_leaseFreshRead [HasExt clockExt] :
+    EtcdServer.leaseFreshRead.spec (GF := GF) (hG := hG) :=
+  EtcdServer.leaseFreshRead.wp_proof config.ServerConfig.wp_ReqTimeout
+
+theorem EtcdServer.wp_waitLeaseAckWindow [HasExt clockExt] :
+    EtcdServer.waitLeaseAckWindow.spec (GF := GF) (hG := hG) :=
+  EtcdServer.waitLeaseAckWindow.wp_proof config.ServerConfig.wp_ReqTimeout config.ServerConfig.wp_LeaseLocalAckWindow
+
+theorem lease.lessor.wp_Renew [HasExt clockExt] :
+    lease.lessor.Renew.spec (GF := GF) (hG := hG) :=
+  lease.lessor.Renew.wp_proof lease.lessor.wp_isPrimary lease.Lease.wp_Remaining lease.Lease.wp_refreshKeepLater lease.LeaseExpiredNotifier.wp_RegisterOrUpdate
+
+theorem EtcdServer.wp_leaseRenewAsPrimary [HasExt clockExt] :
+    EtcdServer.leaseRenewAsPrimary.spec (GF := GF) (hG := hG) :=
+  EtcdServer.leaseRenewAsPrimary.wp_proof EtcdServer.wp_leaseFreshRead EtcdServer.wp_waitLeaseAckWindow lease.lessor.wp_Renew errors.wp_Is
+
+theorem EtcdServer.wp_waitAppliedIndex [HasExt clockExt] :
+    EtcdServer.waitAppliedIndex.spec (GF := GF) (hG := hG) :=
+  EtcdServer.waitAppliedIndex.wp_proof EtcdServer.wp_getCommittedIndex
+
+theorem EtcdServer.wp_leaseTimeToLiveAsPrimary [HasExt clockExt] :
+    EtcdServer.leaseTimeToLiveAsPrimary.spec (GF := GF) (hG := hG) :=
+  EtcdServer.leaseTimeToLiveAsPrimary.wp_proof EtcdServer.wp_waitAppliedIndex EtcdServer.wp_leaseFreshRead EtcdServer.wp_waitLeaseAckWindow lease.lessor.wp_Lookup lease.Lease.wp_Remaining time.Duration.wp_Seconds lease.Lease.wp_TTL lease.Lease.wp_Keys lease.Lease.wp_Demoted
+
+theorem io.wp_ReadAllScratch :
+    io.ReadAllScratch.spec (GF := GF) (hG := hG) :=
+  io.ReadAllScratch.wp_proof
+
+theorem leasehttp.leaseHandler.wp_ServeHTTP [HasExt clockExt] :
+    leasehttp.leaseHandler.ServeHTTP.spec (GF := GF) (hG := hG) :=
+  leasehttp.leaseHandler.ServeHTTP.wp_proof http.RespHeader_ok http.HeaderSet_ok http.Error_ok http.respWrite_ok http.bodyRead_ok http.MaxBytesReader_ok http.ReqBodyClose_ok io.wp_ReadAllScratch _root_.Perennial.errors.wp_AsType errors.wp_Is proto.wp_UnmarshalPb proto.wp_MarshalPb pbLeaseKeepAliveReqC_codecOk_linked pbLeaseKeepAliveRespC_codecOk_linked pbLeaseIntReqC_codecOk_linked pbLeaseIntRespC_codecOk_linked http.ReqContext_isContext_interim
+
+theorem EtcdServer.wp_LeaseHandler [HasExt clockExt] :
+    EtcdServer.LeaseHandler.spec (GF := GF) (hG := hG) :=
+  EtcdServer.LeaseHandler.wp_proof leasehttp.wp_NewHandler EtcdServer.wp_ApplyWaitCommit EtcdServer.wp_leaseRenewAsPrimary EtcdServer.wp_leaseTimeToLiveAsPrimary leasehttp.leaseHandler.wp_ServeHTTP
 
 theorem EtcdServer.wp_checkLeaseLeases :
     EtcdServer.checkLeaseLeases.spec (GF := GF) (hG := hG) :=
@@ -2770,10 +2890,6 @@ theorem EtcdServer.wp_ensureLeadership [HasExt clockExt] :
     EtcdServer.ensureLeadership.spec (GF := GF) (hG := hG) :=
   EtcdServer.ensureLeadership.wp_proof EtcdServer.wp_Logger EtcdServer.wp_isActive raftNode.wp_getLatestTickTs zap.wp_Time zap.Logger.wp_Debug config.ServerConfig.wp_ReqTimeout EtcdServer.wp_raftStatus EtcdServer.wp_MemberID zap.wp_Error zap.wp_Uint64 zap.Logger.wp_Warn
 
-theorem EtcdServer.wp_waitAppliedIndex [HasExt clockExt] :
-    EtcdServer.waitAppliedIndex.spec (GF := GF) (hG := hG) :=
-  EtcdServer.waitAppliedIndex.wp_proof EtcdServer.wp_getCommittedIndex
-
 theorem EtcdServer.wp_waitLeader [HasExt clockExt] :
     EtcdServer.waitLeader.spec (GF := GF) (hG := hG) :=
   EtcdServer.waitLeader.wp_proof EtcdServer.wp_Leader membership.RaftCluster.wp_Member
@@ -2781,10 +2897,6 @@ theorem EtcdServer.wp_waitLeader [HasExt clockExt] :
 theorem EtcdServer.wp_checkLeaseRenew :
     EtcdServer.checkLeaseRenew.spec (GF := GF) (hG := hG) :=
   EtcdServer.checkLeaseRenew.wp_proof EtcdServer.wp_AuthInfoFromCtx EtcdServer.wp_AuthStore lease.lessor.wp_Lookup lease.Lease.wp_Keys
-
-theorem lease.lessor.wp_Renew [HasExt clockExt] :
-    lease.lessor.Renew.spec (GF := GF) (hG := hG) :=
-  lease.lessor.Renew.wp_proof lease.lessor.wp_isPrimary lease.Lease.wp_Remaining lease.Lease.wp_refresh lease.LeaseExpiredNotifier.wp_RegisterOrUpdate
 
 theorem leasehttp.wp_RenewHTTP :
     leasehttp.RenewHTTP.spec (GF := GF) (hG := hG) :=
@@ -2800,7 +2912,7 @@ theorem errors.wp_IsStatusErr :
 
 theorem EtcdServer.wp_LeaseRenew [HasExt clockExt] :
     EtcdServer.LeaseRenew.spec (GF := GF) (hG := hG) :=
-  EtcdServer.LeaseRenew.wp_proof EtcdServer.wp_ensureLeadership EtcdServer.wp_waitAppliedIndex EtcdServer.wp_waitLeader EtcdServer.wp_checkLeaseRenew lease.lessor.wp_Renew lease.lessor.wp_Lookup leasehttp.wp_RenewHTTP EtcdServer.wp_isLeader EtcdServer.wp_FeatureEnabled config.ServerConfig.wp_ReqTimeout traceutil.Tracer.wp_Start trace.wp_WithAttributes «attribute».wp_Int64 errors.wp_Is errors.wp_IsCtxErr errors.wp_IsStatusErr EtcdServer.wp_Logger zap.wp_Error zap.Logger.wp_Warn
+  EtcdServer.LeaseRenew.wp_proof EtcdServer.wp_ensureLeadership EtcdServer.wp_waitAppliedIndex EtcdServer.wp_waitLeader EtcdServer.wp_checkLeaseRenew EtcdServer.wp_leaseRenewAsPrimary lease.lessor.wp_Lookup leasehttp.wp_RenewHTTP EtcdServer.wp_isLeader EtcdServer.wp_FeatureEnabled config.ServerConfig.wp_ReqTimeout traceutil.Tracer.wp_Start trace.wp_WithAttributes «attribute».wp_Int64 errors.wp_Is errors.wp_IsCtxErr errors.wp_IsStatusErr EtcdServer.wp_Logger zap.wp_Error zap.Logger.wp_Warn
 
 theorem EtcdServer.wp_LeaseRevoke [HasExt clockExt] :
     EtcdServer.LeaseRevoke.spec (GF := GF) (hG := hG) :=
@@ -3226,6 +3338,14 @@ theorem storage.BackendHooks.wp_OnPreCommitUnsafe [HasExt clockExt] [HasExt refl
     storage.BackendHooks.OnPreCommitUnsafe.spec (GF := GF) (hG := hG) :=
   storage.BackendHooks.OnPreCommitUnsafe.wp_proof schema.wp_MustUnsafeSaveConfStateToBackend backend.batchTxBuffered.wp_UnsafePut schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket
 
+theorem schema.wp_ReadLeasePrimaryClaim :
+    schema.ReadLeasePrimaryClaim.spec (GF := GF) (hG := hG) :=
+  schema.ReadLeasePrimaryClaim.wp_proof schema.wp_UnsafeReadLeasePrimaryClaim
+
+theorem EtcdServer.wp_loadLeaseClaim :
+    EtcdServer.loadLeaseClaim.spec (GF := GF) (hG := hG) :=
+  EtcdServer.loadLeaseClaim.wp_proof schema.wp_ReadLeasePrimaryClaim EtcdServer.wp_leaseDemote
+
 theorem storage.wp_newBackend [HasExt clockExt] :
     storage.newBackend.spec (GF := GF) (hG := hG) :=
   storage.newBackend.wp_proof backend.wp_DefaultBackendConfig config.ServerConfig.wp_BackendPath zap.Logger.wp_Info zap.wp_Int' zap.wp_Duration backend.wp_New
@@ -3524,7 +3644,7 @@ theorem auth.authStore.wp_Recover [HasExt clockExt] :
 
 theorem EtcdServer.wp_applySnapshot [HasExt clockExt] [HasExt reflectExt] :
     EtcdServer.applySnapshot.spec (GF := GF) (hG := hG) :=
-  EtcdServer.applySnapshot.wp_proof wp_IsEmptySnap EtcdServer.wp_Logger zap.Logger.wp_Info zap.wp_Uint64 raftpb.SnapshotMetadata.wp_GetIndex raftpb.SnapshotMetadata.wp_GetTerm storage.wp_OpenSnapshotBackend storage.BackendHooks.wp_OnPreCommitUnsafe consistentIndex.wp_UnsafeSave backend.batchTxBuffered.wp_UnsafePut backend.batchTxBuffered.wp_UnsafeRange schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket consistentIndex.wp_SetBackend lease.lessor.wp_Recover EtcdServer.wp_getTxPostLockInsideApplyHook backend.backend.wp_SetTxPostLockInsideApplyHook consistentIndex.wp_ConsistentIndex schema.wp_NewAlarmBackend v3alarm.AlarmStore.wp_Recover schema.wp_NewAuthBackend schema.wp_NewMembershipBackend membership.RaftCluster.wp_SetBackend backend.backend.wp_Close membership.RaftCluster.wp_Recover rafthttp.Transport.wp_RemoveAllPeers rafthttp.Transport.wp_AddPeer EtcdServer.wp_MemberID EtcdServer.wp_NewUberApplier lease.lessor.wp_GetLease lease.lessor.wp_Attach lease.lessor.wp_Detach lease.lessor.wp_SetRangeDeleter lease.lessor.wp_Lookup lease.lessor.wp_Grant lease.lessor.wp_Checkpoint lease.Lease.wp_TTL lease.lessor.wp_Revoke EtcdServer.wp_Leader EtcdServer.wp_Term EtcdServer.wp_ForceSnapshot v3alarm.AlarmStore.wp_Get auth.authStore.wp_Recover traceutil.wp_TODO mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_shapes_law mvcc.api.mvccApi_mvccW_alloc_law_holds mvcc.api.mvccApi_etcdStorage_open_law_holds mvcc.api.mvccApi_backendRest_open_law_holds mvcc.api.mvccApi_mvccBackend_join_law_holds
+  EtcdServer.applySnapshot.wp_proof wp_IsEmptySnap EtcdServer.wp_Logger zap.Logger.wp_Info EtcdServer.wp_loadLeaseClaim backend.backend.wp_ReadTx backend.readTx.wp_RLock backend.readTx.wp_RUnlock backend.readTx.wp_UnsafeRange zap.wp_Uint64 raftpb.SnapshotMetadata.wp_GetIndex raftpb.SnapshotMetadata.wp_GetTerm storage.wp_OpenSnapshotBackend storage.BackendHooks.wp_OnPreCommitUnsafe consistentIndex.wp_UnsafeSave backend.batchTxBuffered.wp_UnsafePut backend.batchTxBuffered.wp_UnsafeRange schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket consistentIndex.wp_SetBackend lease.lessor.wp_Recover EtcdServer.wp_getTxPostLockInsideApplyHook backend.backend.wp_SetTxPostLockInsideApplyHook consistentIndex.wp_ConsistentIndex schema.wp_NewAlarmBackend v3alarm.AlarmStore.wp_Recover schema.wp_NewAuthBackend schema.wp_NewMembershipBackend membership.RaftCluster.wp_SetBackend backend.backend.wp_Close membership.RaftCluster.wp_Recover rafthttp.Transport.wp_RemoveAllPeers rafthttp.Transport.wp_AddPeer EtcdServer.wp_MemberID EtcdServer.wp_NewUberApplier lease.lessor.wp_GetLease lease.lessor.wp_Attach lease.lessor.wp_Detach lease.lessor.wp_SetRangeDeleter lease.lessor.wp_Lookup lease.lessor.wp_Grant lease.lessor.wp_Checkpoint lease.Lease.wp_TTL lease.lessor.wp_Revoke EtcdServer.wp_Leader EtcdServer.wp_Term EtcdServer.wp_ForceSnapshot v3alarm.AlarmStore.wp_Get auth.authStore.wp_Recover traceutil.wp_TODO mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_shapes_law mvcc.api.mvccApi_mvccW_alloc_law_holds mvcc.api.mvccApi_etcdStorage_open_law_holds mvcc.api.mvccApi_backendRest_open_law_holds mvcc.api.mvccApi_mvccBackend_join_law_holds
 
 theorem notify.Notifier.wp_Notify :
     notify.Notifier.Notify.spec (GF := GF) (hG := hG) :=
@@ -3692,7 +3812,7 @@ theorem raftNode.wp_apply :
 
 theorem EtcdServer.wp_run [HasExt clockExt] [HasExt reflectExt] :
     EtcdServer.run.spec (GF := GF) (hG := hG) :=
-  EtcdServer.run.wp_proof schedule.Scheduler.wp_Stop raftNode.wp_stop EtcdServer.wp_Cleanup storage.BackendHooks.wp_OnPreCommitUnsafe consistentIndex.wp_UnsafeSave backend.batchTxBuffered.wp_UnsafePut backend.batchTxBuffered.wp_UnsafeRange schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket EtcdServer.wp_applyAll EtcdServer.wp_Logger raftpb.SnapshotMetadata.wp_GetIndex raftpb.SnapshotMetadata.wp_GetTerm schedule.wp_NewFIFOScheduler EtcdServer.wp_getLead EtcdServer.wp_setLead EtcdServer.wp_isLeader notify.Notifier.wp_Notify v2stats.ServerStats.wp_BecomeLeader EtcdServer.wp_getCommittedIndex EtcdServer.wp_setCommittedIndex raftNode.wp_start raftNode.wp_apply schedule.wp_NewJob schedule.Scheduler.wp_Schedule mvcc.api.mvccApi_mvccReaders_split_law_holds mvcc.api.mvccApi_mvccClosed_rest_law_holds mvcc.api.mvccApi_mvccImage_stop_law_holds mvcc.api.mvccApi_mvccBackend_join_law_holds mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds srvTermPos_of_cluster_holds
+  EtcdServer.run.wp_proof schedule.Scheduler.wp_Stop raftNode.wp_stop EtcdServer.wp_Cleanup storage.BackendHooks.wp_OnPreCommitUnsafe consistentIndex.wp_UnsafeSave backend.batchTxBuffered.wp_UnsafePut backend.batchTxBuffered.wp_UnsafeRange schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket EtcdServer.wp_applyAll EtcdServer.wp_Logger raftpb.SnapshotMetadata.wp_GetIndex raftpb.SnapshotMetadata.wp_GetTerm schedule.wp_NewFIFOScheduler EtcdServer.wp_getLead EtcdServer.wp_setLead EtcdServer.wp_isLeader notify.Notifier.wp_Notify v2stats.ServerStats.wp_BecomeLeader EtcdServer.wp_leaseDemote EtcdServer.wp_kickLeasePrimary EtcdServer.wp_getCommittedIndex EtcdServer.wp_setCommittedIndex raftNode.wp_start raftNode.wp_apply schedule.wp_NewJob schedule.Scheduler.wp_Schedule mvcc.api.mvccApi_mvccReaders_split_law_holds mvcc.api.mvccApi_mvccClosed_rest_law_holds mvcc.api.mvccApi_mvccImage_stop_law_holds mvcc.api.mvccApi_mvccBackend_join_law_holds mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds srvTermPos_of_cluster_holds
 
 theorem EtcdServer.wp_Stopping :
     EtcdServer.Stopping.spec (GF := GF) (hG := hG) :=
@@ -3750,9 +3870,21 @@ theorem EtcdServer.wp_monitorDowngrade :
     EtcdServer.monitorDowngrade.spec (GF := GF) (hG := hG) :=
   EtcdServer.monitorDowngrade.wp_proof
 
+theorem EtcdServer.wp_confirmLeaseClaim [HasExt clockExt] :
+    EtcdServer.confirmLeaseClaim.spec (GF := GF) (hG := hG) :=
+  EtcdServer.confirmLeaseClaim.wp_proof EtcdServer.wp_leaseFreshRead EtcdServer.wp_LeaseClaimCurrent
+
+theorem EtcdServer.wp_claimLeasePrimary [HasExt clockExt] :
+    EtcdServer.claimLeasePrimary.spec (GF := GF) (hG := hG) :=
+  EtcdServer.claimLeasePrimary.wp_proof config.ServerConfig.wp_ReqTimeout EtcdServer.wp_MemberID EtcdServer.wp_raftRequest EtcdServer.wp_Logger zap.wp_Error zap.Logger.wp_Warn
+
+theorem EtcdServer.wp_leasePrimaryLoop [HasExt clockExt] :
+    EtcdServer.leasePrimaryLoop.spec (GF := GF) (hG := hG) :=
+  EtcdServer.leasePrimaryLoop.wp_proof config.ServerConfig.wp_LeaseLocalAckWindow EtcdServer.wp_confirmLeaseClaim EtcdServer.wp_claimLeasePrimary EtcdServer.wp_isLeader
+
 theorem EtcdServer.wp_Start [HasExt clockExt] [HasExt reflectExt] :
     EtcdServer.Start.spec (GF := GF) (hG := hG) :=
-  EtcdServer.Start.wp_proof EtcdServer.wp_start EtcdServer.wp_GoAttach EtcdServer.wp_Logger EtcdServer.wp_adjustTicks EtcdServer.wp_publishV3 config.ServerConfig.wp_ReqTimeout EtcdServer.wp_purgeFile wp_monitorFileDescriptor EtcdServer.wp_monitorClusterVersions EtcdServer.wp_monitorStorageVersion read.Read.wp_LinearizableReadLoop EtcdServer.wp_monitorKVHash EtcdServer.wp_monitorCompactHash EtcdServer.wp_monitorDowngrade
+  EtcdServer.Start.wp_proof EtcdServer.wp_start EtcdServer.wp_GoAttach EtcdServer.wp_Logger EtcdServer.wp_adjustTicks EtcdServer.wp_publishV3 config.ServerConfig.wp_ReqTimeout EtcdServer.wp_purgeFile wp_monitorFileDescriptor EtcdServer.wp_monitorClusterVersions EtcdServer.wp_monitorStorageVersion read.Read.wp_LinearizableReadLoop EtcdServer.wp_monitorKVHash EtcdServer.wp_monitorCompactHash EtcdServer.wp_monitorDowngrade EtcdServer.wp_leasePrimaryLoop
 
 theorem EtcdServer.wp_StoppingNotify :
     EtcdServer.StoppingNotify.spec (GF := GF) (hG := hG) :=
@@ -3822,9 +3954,13 @@ theorem EtcdServer.wp_restoreAlarms [HasExt clockExt] :
     EtcdServer.restoreAlarms.spec (GF := GF) (hG := hG) :=
   EtcdServer.restoreAlarms.wp_proof schema.wp_NewAlarmBackend v3alarm.wp_NewAlarmStore
 
+theorem EtcdServer.wp_revokeExpiredLease [HasExt clockExt] :
+    EtcdServer.revokeExpiredLease.spec (GF := GF) (hG := hG) :=
+  EtcdServer.revokeExpiredLease.wp_proof lease.lessor.wp_Lookup lease.Lease.wp_Remaining EtcdServer.wp_raftRequest
+
 theorem EtcdServer.wp_revokeExpiredLeases [HasExt clockExt] :
     EtcdServer.revokeExpiredLeases.spec (GF := GF) (hG := hG) :=
-  EtcdServer.revokeExpiredLeases.wp_proof EtcdServer.wp_GoAttach EtcdServer.wp_Logger EtcdServer.wp_ensureLeadership EtcdServer.wp_MemberID EtcdServer.wp_LeaseRevoke auth.authStore.wp_WithRoot zap.wp_Uint64 zap.wp_String zap.wp_Error zap.Logger.wp_Warn
+  EtcdServer.revokeExpiredLeases.wp_proof EtcdServer.wp_GoAttach EtcdServer.wp_Logger EtcdServer.wp_ensureLeadership EtcdServer.wp_MemberID EtcdServer.wp_revokeExpiredLease auth.authStore.wp_WithRoot zap.wp_Uint64 zap.wp_String zap.wp_Error zap.Logger.wp_Warn
 
 theorem wp_NewRaftLoggerZap :
     NewRaftLoggerZap.spec (GF := GF) (hG := hG) :=
@@ -4256,23 +4392,23 @@ theorem lease.lessor.wp_ExpiredLeasesC :
 
 theorem wp_NewServerAt [HasExt clockExt] :
     NewServer.specAt (GF := GF) (hG := hG) :=
-  NewServer.wp_proofAt zap.Logger.wp_Error zap.wp_Error zap.Logger.wp_Info zap.Logger.wp_Warn v2stats.wp_NewServerStats membership.RaftCluster.wp_String v2stats.wp_NewLeaderStats types.ID.wp_String_ptr bootstrappedRaft.wp_newRaftNode srvApi_wp_Ready srvApi_wp_Advance srvApi_wp_Stop srvApi_wp_Tick srvApi_wp_ReadIndex types.URLs.wp_StringSlice idutil.wp_NewGenerator notify.wp_NewNotifier wp_addFeatureGateMetrics prometheus.GaugeVec.wp_With membership.RaftCluster.wp_SetVersionChangedNotifier EtcdServer.wp_Logger config.ServerConfig.wp_ReqTimeout EtcdServer.wp_FeatureEnabled time.Duration.wp_Seconds_ptr math.wp_Ceil lease.wp_NewLessorAt auth.wp_NewTokenProvider mvcc.api.mvccApi_New_wp_proof mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds mvcc.api.mvccApi_shapes_law mvcc.api.mvccApi_mvccImage_fresh_law_holds mvcc.api.mvccApi_etcdStorage_open_law_holds mvcc.api.mvccApi_backendRest_open_law_holds mvcc.api.mvccApi_mvccReaders_split_law_holds mvcc.api.mvccApi_mvccClosed_rest_law_holds mvcc.api.mvccApi_mvccStorageFor_rest_law_holds wp_newCorruptionChecker mvcc.api.mvccApi_watchableStore_HashStorage_wp_api schema.wp_NewAuthBackend auth.wp_NewAuthStore v3compactor.wp_New EtcdServer.wp_restoreAlarms EtcdServer.wp_NewUberApplier EtcdServer.wp_getTxPostLockInsideApplyHook backend.backend.wp_SetTxPostLockInsideApplyHook config.ServerConfig.wp_PeerDialTimeout membership.RaftCluster.wp_ID membership.RaftCluster.wp_Version rafthttp.Transport.wp_Start rafthttp.Transport.wp_AddRemote rafthttp.Transport.wp_AddPeer rafthttp.peer.wp_stop rafthttp.remote.wp_stop mvcc.api.mvccApi_watchableStore_Close_wp_api schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket lease.lessor.wp_GetLease lease.lessor.wp_Attach lease.lessor.wp_Detach lease.lessor.wp_SetRangeDeleter lease.lessor.wp_Lookup lease.lessor.wp_Grant lease.lessor.wp_Checkpoint lease.Lease.wp_TTL lease.lessor.wp_Promote lease.lessor.wp_Demote lease.lessor.wp_ExpiredLeasesC backend.backend.wp_ConcurrentReadTx backend.backend.wp_ReadTx backend.backend.wp_BatchTx backend.backend.wp_ForceCommit backend.backend.wp_Size backend.backend.wp_SizeInUse backend.concurrentReadTx.wp_RLock backend.concurrentReadTx.wp_RUnlock backend.concurrentReadTx.wp_UnsafeRange backend.readTx.wp_RLock backend.readTx.wp_RUnlock backend.readTx.wp_UnsafeRange backend.batchTxBuffered.wp_LockInsideApply backend.batchTxBuffered.wp_LockOutsideApply backend.batchTxBuffered.wp_UnsafeSeqPut backend.batchTxBuffered.wp_Unlock backend.batchTxBuffered.wp_UnsafeRange backend.batchTxBuffered.wp_UnsafeCreateBucket srvApi_wp_Propose EtcdServer.wp_MemberID EtcdServer.wp_Leader EtcdServer.wp_Term EtcdServer.wp_ForceSnapshot consistentIndex.wp_ConsistentIndex EtcdServer.wp_ClusterVersion srvApi_wp_MemSnapshot srvApi_wp_ApplyConfChange srvApi_wp_MemInitialState srvApi_wp_MemLastIndex srvApi_wp_MemFirstIndex srvApi_wp_MemTerm srvApi_wp_MemEntries srvApi_wp_Step srvApi_wp_ReportUnreachable srvApi_wp_ReportSnapshot EtcdServer.wp_Process EtcdServer.wp_IsIDRemoved EtcdServer.wp_ReportUnreachable EtcdServer.wp_ReportSnapshot backend.batchTxBuffered.wp_UnsafeDelete backend.backend.wp_LockForSafeRangeDelete backend.backend.wp_UnlockForSafeRangeDelete backend.batchTxBuffered.wp_UnsafePut EtcdServer.wp_Compact lease.lessor.wp_Revoke v3alarm.AlarmStore.wp_Get bootstrappedServer.wp_Close raftNode_of_StartNode_law_holds srvTermPos_of_cluster_holds
+  NewServer.wp_proofAt zap.Logger.wp_Error zap.wp_Error zap.Logger.wp_Info zap.Logger.wp_Warn v2stats.wp_NewServerStats membership.RaftCluster.wp_String v2stats.wp_NewLeaderStats types.ID.wp_String_ptr bootstrappedRaft.wp_newRaftNode srvApi_wp_Ready srvApi_wp_Advance srvApi_wp_Stop srvApi_wp_Tick srvApi_wp_ReadIndex types.URLs.wp_StringSlice idutil.wp_NewGenerator notify.wp_NewNotifier wp_addFeatureGateMetrics prometheus.GaugeVec.wp_With membership.RaftCluster.wp_SetVersionChangedNotifier EtcdServer.wp_Logger config.ServerConfig.wp_ReqTimeout EtcdServer.wp_FeatureEnabled time.Duration.wp_Seconds_ptr math.wp_Ceil lease.wp_NewLessorAt auth.wp_NewTokenProvider mvcc.api.mvccApi_New_wp_proof mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds mvcc.api.mvccApi_shapes_law mvcc.api.mvccApi_mvccImage_fresh_law_holds mvcc.api.mvccApi_etcdStorage_open_law_holds mvcc.api.mvccApi_backendRest_open_law_holds mvcc.api.mvccApi_mvccReaders_split_law_holds mvcc.api.mvccApi_mvccClosed_rest_law_holds mvcc.api.mvccApi_mvccStorageFor_rest_law_holds wp_newCorruptionChecker mvcc.api.mvccApi_watchableStore_HashStorage_wp_api schema.wp_NewAuthBackend auth.wp_NewAuthStore v3compactor.wp_New EtcdServer.wp_restoreAlarms EtcdServer.wp_NewUberApplier EtcdServer.wp_getTxPostLockInsideApplyHook EtcdServer.wp_loadLeaseClaim backend.backend.wp_SetTxPostLockInsideApplyHook config.ServerConfig.wp_PeerDialTimeout membership.RaftCluster.wp_ID membership.RaftCluster.wp_Version rafthttp.Transport.wp_Start rafthttp.Transport.wp_AddRemote rafthttp.Transport.wp_AddPeer rafthttp.peer.wp_stop rafthttp.remote.wp_stop mvcc.api.mvccApi_watchableStore_Close_wp_api schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket lease.lessor.wp_GetLease lease.lessor.wp_Attach lease.lessor.wp_Detach lease.lessor.wp_SetRangeDeleter lease.lessor.wp_Lookup lease.lessor.wp_Grant lease.lessor.wp_Checkpoint lease.Lease.wp_TTL lease.lessor.wp_Promote lease.lessor.wp_Demote lease.lessor.wp_ExpiredLeasesC backend.backend.wp_ConcurrentReadTx backend.backend.wp_ReadTx backend.backend.wp_BatchTx backend.backend.wp_ForceCommit backend.backend.wp_Size backend.backend.wp_SizeInUse backend.concurrentReadTx.wp_RLock backend.concurrentReadTx.wp_RUnlock backend.concurrentReadTx.wp_UnsafeRange backend.readTx.wp_RLock backend.readTx.wp_RUnlock backend.readTx.wp_UnsafeRange backend.batchTxBuffered.wp_LockInsideApply backend.batchTxBuffered.wp_LockOutsideApply backend.batchTxBuffered.wp_UnsafeSeqPut backend.batchTxBuffered.wp_Unlock backend.batchTxBuffered.wp_UnsafeRange backend.batchTxBuffered.wp_UnsafeCreateBucket srvApi_wp_Propose EtcdServer.wp_MemberID EtcdServer.wp_Leader EtcdServer.wp_Term EtcdServer.wp_ForceSnapshot consistentIndex.wp_ConsistentIndex EtcdServer.wp_ClusterVersion srvApi_wp_MemSnapshot srvApi_wp_ApplyConfChange srvApi_wp_MemInitialState srvApi_wp_MemLastIndex srvApi_wp_MemFirstIndex srvApi_wp_MemTerm srvApi_wp_MemEntries srvApi_wp_Step srvApi_wp_ReportUnreachable srvApi_wp_ReportSnapshot EtcdServer.wp_Process EtcdServer.wp_IsIDRemoved EtcdServer.wp_ReportUnreachable EtcdServer.wp_ReportSnapshot backend.batchTxBuffered.wp_UnsafeDelete backend.backend.wp_LockForSafeRangeDelete backend.backend.wp_UnlockForSafeRangeDelete backend.batchTxBuffered.wp_UnsafePut EtcdServer.wp_Compact lease.lessor.wp_Revoke v3alarm.AlarmStore.wp_Get bootstrappedServer.wp_Close raftNode_of_StartNode_law_holds srvTermPos_of_cluster_holds
 
 theorem wp_NewServerAtA [HasExt clockExt] :
     NewServer.specAtA (GF := GF) (hG := hG) :=
-  NewServer.wp_proofAtA zap.Logger.wp_Error zap.wp_Error zap.Logger.wp_Info zap.Logger.wp_Warn v2stats.wp_NewServerStats membership.RaftCluster.wp_String v2stats.wp_NewLeaderStats types.ID.wp_String_ptr bootstrappedRaft.wp_newRaftNode srvApi_wp_Ready srvApi_wp_Advance srvApi_wp_Stop srvApi_wp_Tick srvApi_wp_ReadIndex types.URLs.wp_StringSlice idutil.wp_NewGenerator notify.wp_NewNotifier wp_addFeatureGateMetrics prometheus.GaugeVec.wp_With membership.RaftCluster.wp_SetVersionChangedNotifier EtcdServer.wp_Logger config.ServerConfig.wp_ReqTimeout EtcdServer.wp_FeatureEnabled time.Duration.wp_Seconds_ptr math.wp_Ceil lease.wp_NewLessorAt auth.wp_NewTokenProvider mvcc.api.mvccApi_New_wp_proof mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds mvcc.api.mvccApi_shapes_law mvcc.api.mvccApi_mvccImage_fresh_law_holds mvcc.api.mvccApi_etcdStorage_open_law_holds mvcc.api.mvccApi_backendRest_open_law_holds mvcc.api.mvccApi_mvccReaders_split_law_holds mvcc.api.mvccApi_mvccClosed_rest_law_holds mvcc.api.mvccApi_mvccStorageFor_rest_law_holds wp_newCorruptionChecker mvcc.api.mvccApi_watchableStore_HashStorage_wp_api schema.wp_NewAuthBackend auth.wp_NewAuthStore v3compactor.wp_New EtcdServer.wp_restoreAlarms EtcdServer.wp_NewUberApplier EtcdServer.wp_getTxPostLockInsideApplyHook backend.backend.wp_SetTxPostLockInsideApplyHook config.ServerConfig.wp_PeerDialTimeout membership.RaftCluster.wp_ID membership.RaftCluster.wp_Version rafthttp.Transport.wp_Start rafthttp.Transport.wp_AddRemote rafthttp.Transport.wp_AddPeer rafthttp.peer.wp_stop rafthttp.remote.wp_stop mvcc.api.mvccApi_watchableStore_Close_wp_api schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket lease.lessor.wp_GetLease lease.lessor.wp_Attach lease.lessor.wp_Detach lease.lessor.wp_SetRangeDeleter lease.lessor.wp_Lookup lease.lessor.wp_Grant lease.lessor.wp_Checkpoint lease.Lease.wp_TTL lease.lessor.wp_Promote lease.lessor.wp_Demote lease.lessor.wp_ExpiredLeasesC backend.backend.wp_ConcurrentReadTx backend.backend.wp_ReadTx backend.backend.wp_BatchTx backend.backend.wp_ForceCommit backend.backend.wp_Size backend.backend.wp_SizeInUse backend.concurrentReadTx.wp_RLock backend.concurrentReadTx.wp_RUnlock backend.concurrentReadTx.wp_UnsafeRange backend.readTx.wp_RLock backend.readTx.wp_RUnlock backend.readTx.wp_UnsafeRange backend.batchTxBuffered.wp_LockInsideApply backend.batchTxBuffered.wp_LockOutsideApply backend.batchTxBuffered.wp_UnsafeSeqPut backend.batchTxBuffered.wp_Unlock backend.batchTxBuffered.wp_UnsafeRange backend.batchTxBuffered.wp_UnsafeCreateBucket srvApi_wp_Propose EtcdServer.wp_MemberID EtcdServer.wp_Leader EtcdServer.wp_Term EtcdServer.wp_ForceSnapshot consistentIndex.wp_ConsistentIndex EtcdServer.wp_ClusterVersion srvApi_wp_MemSnapshot srvApi_wp_ApplyConfChange srvApi_wp_MemInitialState srvApi_wp_MemLastIndex srvApi_wp_MemFirstIndex srvApi_wp_MemTerm srvApi_wp_MemEntries srvApi_wp_Step srvApi_wp_ReportUnreachable srvApi_wp_ReportSnapshot EtcdServer.wp_Process EtcdServer.wp_IsIDRemoved EtcdServer.wp_ReportUnreachable EtcdServer.wp_ReportSnapshot backend.batchTxBuffered.wp_UnsafeDelete backend.backend.wp_LockForSafeRangeDelete backend.backend.wp_UnlockForSafeRangeDelete backend.batchTxBuffered.wp_UnsafePut EtcdServer.wp_Compact lease.lessor.wp_Revoke v3alarm.AlarmStore.wp_Get bootstrappedServer.wp_Close raftNode_of_StartNode_law_holds srvTermPos_of_cluster_holds
+  NewServer.wp_proofAtA zap.Logger.wp_Error zap.wp_Error zap.Logger.wp_Info zap.Logger.wp_Warn v2stats.wp_NewServerStats membership.RaftCluster.wp_String v2stats.wp_NewLeaderStats types.ID.wp_String_ptr bootstrappedRaft.wp_newRaftNode srvApi_wp_Ready srvApi_wp_Advance srvApi_wp_Stop srvApi_wp_Tick srvApi_wp_ReadIndex types.URLs.wp_StringSlice idutil.wp_NewGenerator notify.wp_NewNotifier wp_addFeatureGateMetrics prometheus.GaugeVec.wp_With membership.RaftCluster.wp_SetVersionChangedNotifier EtcdServer.wp_Logger config.ServerConfig.wp_ReqTimeout EtcdServer.wp_FeatureEnabled time.Duration.wp_Seconds_ptr math.wp_Ceil lease.wp_NewLessorAt auth.wp_NewTokenProvider mvcc.api.mvccApi_New_wp_proof mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds mvcc.api.mvccApi_shapes_law mvcc.api.mvccApi_mvccImage_fresh_law_holds mvcc.api.mvccApi_etcdStorage_open_law_holds mvcc.api.mvccApi_backendRest_open_law_holds mvcc.api.mvccApi_mvccReaders_split_law_holds mvcc.api.mvccApi_mvccClosed_rest_law_holds mvcc.api.mvccApi_mvccStorageFor_rest_law_holds wp_newCorruptionChecker mvcc.api.mvccApi_watchableStore_HashStorage_wp_api schema.wp_NewAuthBackend auth.wp_NewAuthStore v3compactor.wp_New EtcdServer.wp_restoreAlarms EtcdServer.wp_NewUberApplier EtcdServer.wp_getTxPostLockInsideApplyHook EtcdServer.wp_loadLeaseClaim backend.backend.wp_SetTxPostLockInsideApplyHook config.ServerConfig.wp_PeerDialTimeout membership.RaftCluster.wp_ID membership.RaftCluster.wp_Version rafthttp.Transport.wp_Start rafthttp.Transport.wp_AddRemote rafthttp.Transport.wp_AddPeer rafthttp.peer.wp_stop rafthttp.remote.wp_stop mvcc.api.mvccApi_watchableStore_Close_wp_api schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket lease.lessor.wp_GetLease lease.lessor.wp_Attach lease.lessor.wp_Detach lease.lessor.wp_SetRangeDeleter lease.lessor.wp_Lookup lease.lessor.wp_Grant lease.lessor.wp_Checkpoint lease.Lease.wp_TTL lease.lessor.wp_Promote lease.lessor.wp_Demote lease.lessor.wp_ExpiredLeasesC backend.backend.wp_ConcurrentReadTx backend.backend.wp_ReadTx backend.backend.wp_BatchTx backend.backend.wp_ForceCommit backend.backend.wp_Size backend.backend.wp_SizeInUse backend.concurrentReadTx.wp_RLock backend.concurrentReadTx.wp_RUnlock backend.concurrentReadTx.wp_UnsafeRange backend.readTx.wp_RLock backend.readTx.wp_RUnlock backend.readTx.wp_UnsafeRange backend.batchTxBuffered.wp_LockInsideApply backend.batchTxBuffered.wp_LockOutsideApply backend.batchTxBuffered.wp_UnsafeSeqPut backend.batchTxBuffered.wp_Unlock backend.batchTxBuffered.wp_UnsafeRange backend.batchTxBuffered.wp_UnsafeCreateBucket srvApi_wp_Propose EtcdServer.wp_MemberID EtcdServer.wp_Leader EtcdServer.wp_Term EtcdServer.wp_ForceSnapshot consistentIndex.wp_ConsistentIndex EtcdServer.wp_ClusterVersion srvApi_wp_MemSnapshot srvApi_wp_ApplyConfChange srvApi_wp_MemInitialState srvApi_wp_MemLastIndex srvApi_wp_MemFirstIndex srvApi_wp_MemTerm srvApi_wp_MemEntries srvApi_wp_Step srvApi_wp_ReportUnreachable srvApi_wp_ReportSnapshot EtcdServer.wp_Process EtcdServer.wp_IsIDRemoved EtcdServer.wp_ReportUnreachable EtcdServer.wp_ReportSnapshot backend.batchTxBuffered.wp_UnsafeDelete backend.backend.wp_LockForSafeRangeDelete backend.backend.wp_UnlockForSafeRangeDelete backend.batchTxBuffered.wp_UnsafePut EtcdServer.wp_Compact lease.lessor.wp_Revoke v3alarm.AlarmStore.wp_Get bootstrappedServer.wp_Close raftNode_of_StartNode_law_holds srvTermPos_of_cluster_holds
 
 theorem wp_NewServerOff [HasExt clockExt] :
     NewServer.specOff (GF := GF) (hG := hG) :=
-  NewServer.wp_proofOff zap.Logger.wp_Error zap.wp_Error zap.Logger.wp_Info zap.Logger.wp_Warn v2stats.wp_NewServerStats membership.RaftCluster.wp_String v2stats.wp_NewLeaderStats types.ID.wp_String_ptr bootstrappedRaft.wp_newRaftNode srvApi_wp_Ready srvApi_wp_Advance srvApi_wp_Stop srvApi_wp_Tick srvApi_wp_ReadIndex types.URLs.wp_StringSlice idutil.wp_NewGenerator notify.wp_NewNotifier wp_addFeatureGateMetrics prometheus.GaugeVec.wp_With membership.RaftCluster.wp_SetVersionChangedNotifier EtcdServer.wp_Logger config.ServerConfig.wp_ReqTimeout EtcdServer.wp_FeatureEnabled time.Duration.wp_Seconds_ptr math.wp_Ceil lease.wp_NewLessorAt auth.wp_NewTokenProvider mvcc.api.mvccApi_New_wp_proof mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds mvcc.api.mvccApi_shapes_law mvcc.api.mvccApi_mvccImage_fresh_law_holds mvcc.api.mvccApi_etcdStorage_open_law_holds mvcc.api.mvccApi_backendRest_open_law_holds mvcc.api.mvccApi_mvccReaders_split_law_holds mvcc.api.mvccApi_mvccClosed_rest_law_holds mvcc.api.mvccApi_mvccStorageFor_rest_law_holds wp_newCorruptionChecker mvcc.api.mvccApi_watchableStore_HashStorage_wp_api schema.wp_NewAuthBackend auth.wp_NewAuthStore v3compactor.wp_New EtcdServer.wp_restoreAlarms EtcdServer.wp_NewUberApplier EtcdServer.wp_getTxPostLockInsideApplyHook backend.backend.wp_SetTxPostLockInsideApplyHook config.ServerConfig.wp_PeerDialTimeout membership.RaftCluster.wp_ID membership.RaftCluster.wp_Version rafthttp.Transport.wp_Start rafthttp.Transport.wp_AddRemote rafthttp.Transport.wp_AddPeer rafthttp.peer.wp_stop rafthttp.remote.wp_stop mvcc.api.mvccApi_watchableStore_Close_wp_api schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket lease.lessor.wp_GetLease lease.lessor.wp_Attach lease.lessor.wp_Detach lease.lessor.wp_SetRangeDeleter lease.lessor.wp_Lookup lease.lessor.wp_Grant lease.lessor.wp_Checkpoint lease.Lease.wp_TTL lease.lessor.wp_Promote lease.lessor.wp_Demote lease.lessor.wp_ExpiredLeasesC backend.backend.wp_ConcurrentReadTx backend.backend.wp_ReadTx backend.backend.wp_BatchTx backend.backend.wp_ForceCommit backend.backend.wp_Size backend.backend.wp_SizeInUse backend.concurrentReadTx.wp_RLock backend.concurrentReadTx.wp_RUnlock backend.concurrentReadTx.wp_UnsafeRange backend.readTx.wp_RLock backend.readTx.wp_RUnlock backend.readTx.wp_UnsafeRange backend.batchTxBuffered.wp_LockInsideApply backend.batchTxBuffered.wp_LockOutsideApply backend.batchTxBuffered.wp_UnsafeSeqPut backend.batchTxBuffered.wp_Unlock backend.batchTxBuffered.wp_UnsafeRange backend.batchTxBuffered.wp_UnsafeCreateBucket srvApi_wp_Propose EtcdServer.wp_MemberID EtcdServer.wp_Leader EtcdServer.wp_Term EtcdServer.wp_ForceSnapshot consistentIndex.wp_ConsistentIndex EtcdServer.wp_ClusterVersion srvApi_wp_MemSnapshot srvApi_wp_ApplyConfChange srvApi_wp_MemInitialState srvApi_wp_MemLastIndex srvApi_wp_MemFirstIndex srvApi_wp_MemTerm srvApi_wp_MemEntries srvApi_wp_Step srvApi_wp_ReportUnreachable srvApi_wp_ReportSnapshot EtcdServer.wp_Process EtcdServer.wp_IsIDRemoved EtcdServer.wp_ReportUnreachable EtcdServer.wp_ReportSnapshot backend.batchTxBuffered.wp_UnsafeDelete backend.backend.wp_LockForSafeRangeDelete backend.backend.wp_UnlockForSafeRangeDelete backend.batchTxBuffered.wp_UnsafePut EtcdServer.wp_Compact lease.lessor.wp_Revoke v3alarm.AlarmStore.wp_Get bootstrappedServer.wp_Close raftNode_of_StartNode_law_holds srvTermPos_of_cluster_holds
+  NewServer.wp_proofOff zap.Logger.wp_Error zap.wp_Error zap.Logger.wp_Info zap.Logger.wp_Warn v2stats.wp_NewServerStats membership.RaftCluster.wp_String v2stats.wp_NewLeaderStats types.ID.wp_String_ptr bootstrappedRaft.wp_newRaftNode srvApi_wp_Ready srvApi_wp_Advance srvApi_wp_Stop srvApi_wp_Tick srvApi_wp_ReadIndex types.URLs.wp_StringSlice idutil.wp_NewGenerator notify.wp_NewNotifier wp_addFeatureGateMetrics prometheus.GaugeVec.wp_With membership.RaftCluster.wp_SetVersionChangedNotifier EtcdServer.wp_Logger config.ServerConfig.wp_ReqTimeout EtcdServer.wp_FeatureEnabled time.Duration.wp_Seconds_ptr math.wp_Ceil lease.wp_NewLessorAt auth.wp_NewTokenProvider mvcc.api.mvccApi_New_wp_proof mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds mvcc.api.mvccApi_shapes_law mvcc.api.mvccApi_mvccImage_fresh_law_holds mvcc.api.mvccApi_etcdStorage_open_law_holds mvcc.api.mvccApi_backendRest_open_law_holds mvcc.api.mvccApi_mvccReaders_split_law_holds mvcc.api.mvccApi_mvccClosed_rest_law_holds mvcc.api.mvccApi_mvccStorageFor_rest_law_holds wp_newCorruptionChecker mvcc.api.mvccApi_watchableStore_HashStorage_wp_api schema.wp_NewAuthBackend auth.wp_NewAuthStore v3compactor.wp_New EtcdServer.wp_restoreAlarms EtcdServer.wp_NewUberApplier EtcdServer.wp_getTxPostLockInsideApplyHook EtcdServer.wp_loadLeaseClaim backend.backend.wp_SetTxPostLockInsideApplyHook config.ServerConfig.wp_PeerDialTimeout membership.RaftCluster.wp_ID membership.RaftCluster.wp_Version rafthttp.Transport.wp_Start rafthttp.Transport.wp_AddRemote rafthttp.Transport.wp_AddPeer rafthttp.peer.wp_stop rafthttp.remote.wp_stop mvcc.api.mvccApi_watchableStore_Close_wp_api schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket lease.lessor.wp_GetLease lease.lessor.wp_Attach lease.lessor.wp_Detach lease.lessor.wp_SetRangeDeleter lease.lessor.wp_Lookup lease.lessor.wp_Grant lease.lessor.wp_Checkpoint lease.Lease.wp_TTL lease.lessor.wp_Promote lease.lessor.wp_Demote lease.lessor.wp_ExpiredLeasesC backend.backend.wp_ConcurrentReadTx backend.backend.wp_ReadTx backend.backend.wp_BatchTx backend.backend.wp_ForceCommit backend.backend.wp_Size backend.backend.wp_SizeInUse backend.concurrentReadTx.wp_RLock backend.concurrentReadTx.wp_RUnlock backend.concurrentReadTx.wp_UnsafeRange backend.readTx.wp_RLock backend.readTx.wp_RUnlock backend.readTx.wp_UnsafeRange backend.batchTxBuffered.wp_LockInsideApply backend.batchTxBuffered.wp_LockOutsideApply backend.batchTxBuffered.wp_UnsafeSeqPut backend.batchTxBuffered.wp_Unlock backend.batchTxBuffered.wp_UnsafeRange backend.batchTxBuffered.wp_UnsafeCreateBucket srvApi_wp_Propose EtcdServer.wp_MemberID EtcdServer.wp_Leader EtcdServer.wp_Term EtcdServer.wp_ForceSnapshot consistentIndex.wp_ConsistentIndex EtcdServer.wp_ClusterVersion srvApi_wp_MemSnapshot srvApi_wp_ApplyConfChange srvApi_wp_MemInitialState srvApi_wp_MemLastIndex srvApi_wp_MemFirstIndex srvApi_wp_MemTerm srvApi_wp_MemEntries srvApi_wp_Step srvApi_wp_ReportUnreachable srvApi_wp_ReportSnapshot EtcdServer.wp_Process EtcdServer.wp_IsIDRemoved EtcdServer.wp_ReportUnreachable EtcdServer.wp_ReportSnapshot backend.batchTxBuffered.wp_UnsafeDelete backend.backend.wp_LockForSafeRangeDelete backend.backend.wp_UnlockForSafeRangeDelete backend.batchTxBuffered.wp_UnsafePut EtcdServer.wp_Compact lease.lessor.wp_Revoke v3alarm.AlarmStore.wp_Get bootstrappedServer.wp_Close raftNode_of_StartNode_law_holds srvTermPos_of_cluster_holds
 
 theorem wp_NewServerR [HasExt clockExt] :
     NewServer.specR (GF := GF) (hG := hG) :=
-  NewServer.wp_proofR zap.Logger.wp_Error zap.wp_Error zap.Logger.wp_Info zap.Logger.wp_Warn v2stats.wp_NewServerStats membership.RaftCluster.wp_String v2stats.wp_NewLeaderStats types.ID.wp_String_ptr bootstrappedRaft.wp_newRaftNode srvApi_wp_Ready srvApi_wp_Advance srvApi_wp_Stop srvApi_wp_Tick srvApi_wp_ReadIndex types.URLs.wp_StringSlice idutil.wp_NewGenerator notify.wp_NewNotifier wp_addFeatureGateMetrics prometheus.GaugeVec.wp_With membership.RaftCluster.wp_SetVersionChangedNotifier EtcdServer.wp_Logger config.ServerConfig.wp_ReqTimeout EtcdServer.wp_FeatureEnabled time.Duration.wp_Seconds_ptr math.wp_Ceil lease.wp_NewLessorAt auth.wp_NewTokenProvider mvcc.api.mvccApi_New_wp_proof mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds mvcc.api.mvccApi_shapes_law mvcc.api.mvccApi_mvccImage_fresh_law_holds mvcc.api.mvccApi_etcdStorage_open_law_holds mvcc.api.mvccApi_backendRest_open_law_holds mvcc.api.mvccApi_mvccReaders_split_law_holds mvcc.api.mvccApi_mvccClosed_rest_law_holds mvcc.api.mvccApi_mvccStorageFor_rest_law_holds wp_newCorruptionChecker mvcc.api.mvccApi_watchableStore_HashStorage_wp_api schema.wp_NewAuthBackend auth.wp_NewAuthStore v3compactor.wp_New EtcdServer.wp_restoreAlarms EtcdServer.wp_NewUberApplier EtcdServer.wp_getTxPostLockInsideApplyHook backend.backend.wp_SetTxPostLockInsideApplyHook config.ServerConfig.wp_PeerDialTimeout membership.RaftCluster.wp_ID membership.RaftCluster.wp_Version rafthttp.Transport.wp_Start rafthttp.Transport.wp_AddRemote rafthttp.Transport.wp_AddPeer rafthttp.peer.wp_stop rafthttp.remote.wp_stop mvcc.api.mvccApi_watchableStore_Close_wp_api schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket lease.lessor.wp_GetLease lease.lessor.wp_Attach lease.lessor.wp_Detach lease.lessor.wp_SetRangeDeleter lease.lessor.wp_Lookup lease.lessor.wp_Grant lease.lessor.wp_Checkpoint lease.Lease.wp_TTL lease.lessor.wp_Promote lease.lessor.wp_Demote lease.lessor.wp_ExpiredLeasesC backend.backend.wp_ConcurrentReadTx backend.backend.wp_ReadTx backend.backend.wp_BatchTx backend.backend.wp_ForceCommit backend.backend.wp_Size backend.backend.wp_SizeInUse backend.concurrentReadTx.wp_RLock backend.concurrentReadTx.wp_RUnlock backend.concurrentReadTx.wp_UnsafeRange backend.readTx.wp_RLock backend.readTx.wp_RUnlock backend.readTx.wp_UnsafeRange backend.batchTxBuffered.wp_LockInsideApply backend.batchTxBuffered.wp_LockOutsideApply backend.batchTxBuffered.wp_UnsafeSeqPut backend.batchTxBuffered.wp_Unlock backend.batchTxBuffered.wp_UnsafeRange backend.batchTxBuffered.wp_UnsafeCreateBucket srvApi_wp_Propose EtcdServer.wp_MemberID EtcdServer.wp_Leader EtcdServer.wp_Term EtcdServer.wp_ForceSnapshot consistentIndex.wp_ConsistentIndex EtcdServer.wp_ClusterVersion srvApi_wp_MemSnapshot srvApi_wp_ApplyConfChange srvApi_wp_MemInitialState srvApi_wp_MemLastIndex srvApi_wp_MemFirstIndex srvApi_wp_MemTerm srvApi_wp_MemEntries srvApi_wp_Step srvApi_wp_ReportUnreachable srvApi_wp_ReportSnapshot EtcdServer.wp_Process EtcdServer.wp_IsIDRemoved EtcdServer.wp_ReportUnreachable EtcdServer.wp_ReportSnapshot backend.batchTxBuffered.wp_UnsafeDelete lease.lessor.wp_Revoke v3alarm.AlarmStore.wp_Get bootstrappedServer.wp_Close
+  NewServer.wp_proofR zap.Logger.wp_Error zap.wp_Error zap.Logger.wp_Info zap.Logger.wp_Warn v2stats.wp_NewServerStats membership.RaftCluster.wp_String v2stats.wp_NewLeaderStats types.ID.wp_String_ptr bootstrappedRaft.wp_newRaftNode srvApi_wp_Ready srvApi_wp_Advance srvApi_wp_Stop srvApi_wp_Tick srvApi_wp_ReadIndex types.URLs.wp_StringSlice idutil.wp_NewGenerator notify.wp_NewNotifier wp_addFeatureGateMetrics prometheus.GaugeVec.wp_With membership.RaftCluster.wp_SetVersionChangedNotifier EtcdServer.wp_Logger config.ServerConfig.wp_ReqTimeout EtcdServer.wp_FeatureEnabled time.Duration.wp_Seconds_ptr math.wp_Ceil lease.wp_NewLessorAt auth.wp_NewTokenProvider mvcc.api.mvccApi_New_wp_proof mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds mvcc.api.mvccApi_shapes_law mvcc.api.mvccApi_mvccImage_fresh_law_holds mvcc.api.mvccApi_etcdStorage_open_law_holds mvcc.api.mvccApi_backendRest_open_law_holds mvcc.api.mvccApi_mvccReaders_split_law_holds mvcc.api.mvccApi_mvccClosed_rest_law_holds mvcc.api.mvccApi_mvccStorageFor_rest_law_holds wp_newCorruptionChecker mvcc.api.mvccApi_watchableStore_HashStorage_wp_api schema.wp_NewAuthBackend auth.wp_NewAuthStore v3compactor.wp_New EtcdServer.wp_restoreAlarms EtcdServer.wp_NewUberApplier EtcdServer.wp_getTxPostLockInsideApplyHook EtcdServer.wp_loadLeaseClaim backend.backend.wp_SetTxPostLockInsideApplyHook config.ServerConfig.wp_PeerDialTimeout membership.RaftCluster.wp_ID membership.RaftCluster.wp_Version rafthttp.Transport.wp_Start rafthttp.Transport.wp_AddRemote rafthttp.Transport.wp_AddPeer rafthttp.peer.wp_stop rafthttp.remote.wp_stop mvcc.api.mvccApi_watchableStore_Close_wp_api schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket lease.lessor.wp_GetLease lease.lessor.wp_Attach lease.lessor.wp_Detach lease.lessor.wp_SetRangeDeleter lease.lessor.wp_Lookup lease.lessor.wp_Grant lease.lessor.wp_Checkpoint lease.Lease.wp_TTL lease.lessor.wp_Promote lease.lessor.wp_Demote lease.lessor.wp_ExpiredLeasesC backend.backend.wp_ConcurrentReadTx backend.backend.wp_ReadTx backend.backend.wp_BatchTx backend.backend.wp_ForceCommit backend.backend.wp_Size backend.backend.wp_SizeInUse backend.concurrentReadTx.wp_RLock backend.concurrentReadTx.wp_RUnlock backend.concurrentReadTx.wp_UnsafeRange backend.readTx.wp_RLock backend.readTx.wp_RUnlock backend.readTx.wp_UnsafeRange backend.batchTxBuffered.wp_LockInsideApply backend.batchTxBuffered.wp_LockOutsideApply backend.batchTxBuffered.wp_UnsafeSeqPut backend.batchTxBuffered.wp_Unlock backend.batchTxBuffered.wp_UnsafeRange backend.batchTxBuffered.wp_UnsafeCreateBucket srvApi_wp_Propose EtcdServer.wp_MemberID EtcdServer.wp_Leader EtcdServer.wp_Term EtcdServer.wp_ForceSnapshot consistentIndex.wp_ConsistentIndex EtcdServer.wp_ClusterVersion srvApi_wp_MemSnapshot srvApi_wp_ApplyConfChange srvApi_wp_MemInitialState srvApi_wp_MemLastIndex srvApi_wp_MemFirstIndex srvApi_wp_MemTerm srvApi_wp_MemEntries srvApi_wp_Step srvApi_wp_ReportUnreachable srvApi_wp_ReportSnapshot EtcdServer.wp_Process EtcdServer.wp_IsIDRemoved EtcdServer.wp_ReportUnreachable EtcdServer.wp_ReportSnapshot backend.batchTxBuffered.wp_UnsafeDelete lease.lessor.wp_Revoke v3alarm.AlarmStore.wp_Get bootstrappedServer.wp_Close
 
 theorem wp_NewServerRAt [HasExt clockExt] :
     NewServer.specRAt (GF := GF) (hG := hG) :=
-  NewServer.wp_proofRAt zap.Logger.wp_Error zap.wp_Error zap.Logger.wp_Info zap.Logger.wp_Warn v2stats.wp_NewServerStats membership.RaftCluster.wp_String v2stats.wp_NewLeaderStats types.ID.wp_String_ptr bootstrappedRaft.wp_newRaftNode srvApi_wp_Ready srvApi_wp_Advance srvApi_wp_Stop srvApi_wp_Tick srvApi_wp_ReadIndex types.URLs.wp_StringSlice idutil.wp_NewGenerator notify.wp_NewNotifier wp_addFeatureGateMetrics prometheus.GaugeVec.wp_With membership.RaftCluster.wp_SetVersionChangedNotifier EtcdServer.wp_Logger config.ServerConfig.wp_ReqTimeout EtcdServer.wp_FeatureEnabled time.Duration.wp_Seconds_ptr math.wp_Ceil lease.wp_NewLessorAt auth.wp_NewTokenProvider mvcc.api.mvccApi_New_wp_proof mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds mvcc.api.mvccApi_shapes_law mvcc.api.mvccApi_mvccImage_fresh_law_holds mvcc.api.mvccApi_etcdStorage_open_law_holds mvcc.api.mvccApi_backendRest_open_law_holds mvcc.api.mvccApi_mvccReaders_split_law_holds mvcc.api.mvccApi_mvccClosed_rest_law_holds mvcc.api.mvccApi_mvccStorageFor_rest_law_holds wp_newCorruptionChecker mvcc.api.mvccApi_watchableStore_HashStorage_wp_api schema.wp_NewAuthBackend auth.wp_NewAuthStore v3compactor.wp_New EtcdServer.wp_restoreAlarms EtcdServer.wp_NewUberApplier EtcdServer.wp_getTxPostLockInsideApplyHook backend.backend.wp_SetTxPostLockInsideApplyHook config.ServerConfig.wp_PeerDialTimeout membership.RaftCluster.wp_ID membership.RaftCluster.wp_Version rafthttp.Transport.wp_Start rafthttp.Transport.wp_AddRemote rafthttp.Transport.wp_AddPeer rafthttp.peer.wp_stop rafthttp.remote.wp_stop mvcc.api.mvccApi_watchableStore_Close_wp_api schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket lease.lessor.wp_GetLease lease.lessor.wp_Attach lease.lessor.wp_Detach lease.lessor.wp_SetRangeDeleter lease.lessor.wp_Lookup lease.lessor.wp_Grant lease.lessor.wp_Checkpoint lease.Lease.wp_TTL lease.lessor.wp_Promote lease.lessor.wp_Demote lease.lessor.wp_ExpiredLeasesC backend.backend.wp_ConcurrentReadTx backend.backend.wp_ReadTx backend.backend.wp_BatchTx backend.backend.wp_ForceCommit backend.backend.wp_Size backend.backend.wp_SizeInUse backend.concurrentReadTx.wp_RLock backend.concurrentReadTx.wp_RUnlock backend.concurrentReadTx.wp_UnsafeRange backend.readTx.wp_RLock backend.readTx.wp_RUnlock backend.readTx.wp_UnsafeRange backend.batchTxBuffered.wp_LockInsideApply backend.batchTxBuffered.wp_LockOutsideApply backend.batchTxBuffered.wp_UnsafeSeqPut backend.batchTxBuffered.wp_Unlock backend.batchTxBuffered.wp_UnsafeRange backend.batchTxBuffered.wp_UnsafeCreateBucket srvApi_wp_Propose EtcdServer.wp_MemberID EtcdServer.wp_Leader EtcdServer.wp_Term EtcdServer.wp_ForceSnapshot consistentIndex.wp_ConsistentIndex EtcdServer.wp_ClusterVersion srvApi_wp_MemSnapshot srvApi_wp_ApplyConfChange srvApi_wp_MemInitialState srvApi_wp_MemLastIndex srvApi_wp_MemFirstIndex srvApi_wp_MemTerm srvApi_wp_MemEntries srvApi_wp_Step srvApi_wp_ReportUnreachable srvApi_wp_ReportSnapshot EtcdServer.wp_Process EtcdServer.wp_IsIDRemoved EtcdServer.wp_ReportUnreachable EtcdServer.wp_ReportSnapshot backend.batchTxBuffered.wp_UnsafeDelete lease.lessor.wp_Revoke v3alarm.AlarmStore.wp_Get bootstrappedServer.wp_Close
+  NewServer.wp_proofRAt zap.Logger.wp_Error zap.wp_Error zap.Logger.wp_Info zap.Logger.wp_Warn v2stats.wp_NewServerStats membership.RaftCluster.wp_String v2stats.wp_NewLeaderStats types.ID.wp_String_ptr bootstrappedRaft.wp_newRaftNode srvApi_wp_Ready srvApi_wp_Advance srvApi_wp_Stop srvApi_wp_Tick srvApi_wp_ReadIndex types.URLs.wp_StringSlice idutil.wp_NewGenerator notify.wp_NewNotifier wp_addFeatureGateMetrics prometheus.GaugeVec.wp_With membership.RaftCluster.wp_SetVersionChangedNotifier EtcdServer.wp_Logger config.ServerConfig.wp_ReqTimeout EtcdServer.wp_FeatureEnabled time.Duration.wp_Seconds_ptr math.wp_Ceil lease.wp_NewLessorAt auth.wp_NewTokenProvider mvcc.api.mvccApi_New_wp_proof mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds mvcc.api.mvccApi_shapes_law mvcc.api.mvccApi_mvccImage_fresh_law_holds mvcc.api.mvccApi_etcdStorage_open_law_holds mvcc.api.mvccApi_backendRest_open_law_holds mvcc.api.mvccApi_mvccReaders_split_law_holds mvcc.api.mvccApi_mvccClosed_rest_law_holds mvcc.api.mvccApi_mvccStorageFor_rest_law_holds wp_newCorruptionChecker mvcc.api.mvccApi_watchableStore_HashStorage_wp_api schema.wp_NewAuthBackend auth.wp_NewAuthStore v3compactor.wp_New EtcdServer.wp_restoreAlarms EtcdServer.wp_NewUberApplier EtcdServer.wp_getTxPostLockInsideApplyHook EtcdServer.wp_loadLeaseClaim backend.backend.wp_SetTxPostLockInsideApplyHook config.ServerConfig.wp_PeerDialTimeout membership.RaftCluster.wp_ID membership.RaftCluster.wp_Version rafthttp.Transport.wp_Start rafthttp.Transport.wp_AddRemote rafthttp.Transport.wp_AddPeer rafthttp.peer.wp_stop rafthttp.remote.wp_stop mvcc.api.mvccApi_watchableStore_Close_wp_api schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket lease.lessor.wp_GetLease lease.lessor.wp_Attach lease.lessor.wp_Detach lease.lessor.wp_SetRangeDeleter lease.lessor.wp_Lookup lease.lessor.wp_Grant lease.lessor.wp_Checkpoint lease.Lease.wp_TTL lease.lessor.wp_Promote lease.lessor.wp_Demote lease.lessor.wp_ExpiredLeasesC backend.backend.wp_ConcurrentReadTx backend.backend.wp_ReadTx backend.backend.wp_BatchTx backend.backend.wp_ForceCommit backend.backend.wp_Size backend.backend.wp_SizeInUse backend.concurrentReadTx.wp_RLock backend.concurrentReadTx.wp_RUnlock backend.concurrentReadTx.wp_UnsafeRange backend.readTx.wp_RLock backend.readTx.wp_RUnlock backend.readTx.wp_UnsafeRange backend.batchTxBuffered.wp_LockInsideApply backend.batchTxBuffered.wp_LockOutsideApply backend.batchTxBuffered.wp_UnsafeSeqPut backend.batchTxBuffered.wp_Unlock backend.batchTxBuffered.wp_UnsafeRange backend.batchTxBuffered.wp_UnsafeCreateBucket srvApi_wp_Propose EtcdServer.wp_MemberID EtcdServer.wp_Leader EtcdServer.wp_Term EtcdServer.wp_ForceSnapshot consistentIndex.wp_ConsistentIndex EtcdServer.wp_ClusterVersion srvApi_wp_MemSnapshot srvApi_wp_ApplyConfChange srvApi_wp_MemInitialState srvApi_wp_MemLastIndex srvApi_wp_MemFirstIndex srvApi_wp_MemTerm srvApi_wp_MemEntries srvApi_wp_Step srvApi_wp_ReportUnreachable srvApi_wp_ReportSnapshot EtcdServer.wp_Process EtcdServer.wp_IsIDRemoved EtcdServer.wp_ReportUnreachable EtcdServer.wp_ReportSnapshot backend.batchTxBuffered.wp_UnsafeDelete lease.lessor.wp_Revoke v3alarm.AlarmStore.wp_Get bootstrappedServer.wp_Close
 
 theorem wp_bootFsTouchData [HasExt clockExt] :
     bootFsTouchData.spec (GF := GF) (hG := hG) :=
@@ -4425,10 +4561,6 @@ theorem lease.wp_NewLessor [HasExt clockExt] :
 theorem leasehttp.wp_ClientDo :
     leasehttp.ClientDo.spec (GF := GF) (hG := hG) :=
   leasehttp.ClientDo.wp_proof
-
-theorem leasehttp.wp_NewHandler :
-    leasehttp.NewHandler.spec (GF := GF) (hG := hG) :=
-  leasehttp.NewHandler.wp_proof
 
 theorem leasehttp.wp_readResponse :
     leasehttp.readResponse.spec (GF := GF) (hG := hG) :=

@@ -74,6 +74,60 @@ def dispatchStep (c : Chain) (rq : IRRModel) (v3 : Bool) (log : mvcc.Log) (o : O
     chainStep backendStep c rq log o
   else o.logAfter log = log
 
+/-- (Lease timing S5 stage B, ledger 2026-12-07) **A revocation `dispatch` skips at the apply thread's claim
+`cl`**: with `v3` (without it `dispatch` returns before its `switch`), a `LeaseRevoke` whose `LeaseRevokeClaim` is
+neither `0` nor `cl` (`uber_applier.go`: `r.LeaseRevokeClaim != 0 && !a.leasePrimary.LeaseClaimCurrent(...)`,
+`ar.Err = lease.ErrNotPrimary`, no response), checked ahead of the chain (a corrupt chain would reject it with
+`.corrupt`). `cl` is the claim the lease-primary applier holds, the latest `LeasePrimary` entry's number
+(`kvClaim` of the applied log). -/
+def claimSkips (cl : w64) (rq : IRRModel) (v3 : Bool) : Prop :=
+  v3 = true ∧ dispatchKind rq = .leaseRevoke ∧ rq.leaseRevokeClaim ≠ W64 0 ∧ rq.leaseRevokeClaim ≠ cl
+
+noncomputable instance (cl : w64) (rq : IRRModel) (v3 : Bool) : Decidable (claimSkips cl rq v3) :=
+  Classical.propDecidable _
+
+theorem not_claimSkips_kind {cl : w64} {rq : IRRModel} {v3 : Bool} (h : dispatchKind rq ≠ .leaseRevoke) :
+    ¬ claimSkips cl rq v3 := fun h' => h h'.2.1
+
+theorem not_claimSkips_claim0 {cl : w64} {rq : IRRModel} {v3 : Bool} (h : rq.leaseRevokeClaim = W64 0) :
+    ¬ claimSkips cl rq v3 := fun h' => h'.2.2.1 h
+
+/-- Without `v3` `dispatch` returns before its `switch`: nothing skipped. -/
+theorem not_claimSkips_false {cl : w64} {rq : IRRModel} : ¬ claimSkips cl rq false := fun h => by
+  cases h.1
+
+/-- An admitted request (`rqOk`) needing the admin permission is no revocation (`revokeKindOk`). -/
+theorem not_claimSkips_admin [GooseExts] {cl : w64} {rq : IRRModel} {v3 : Bool} {lm : lease.Mode}
+    {log : mvcc.Log} (hok : rqOk lm log rq) (hna : needAdminPermission rq = true) :
+    ¬ claimSkips cl rq v3 := fun h => by
+  have h2 := ((rqOk_leaseRevoke lm log rq h.2.1).1 hok).2.1.2.1
+  rw [hna] at h2; cases h2
+
+/-- An admitted request (`rqOk`) without side effect is no revocation (`revokeKindOk`). -/
+theorem not_claimSkips_noSide [GooseExts] {cl : w64} {rq : IRRModel} {v3 : Bool} {lm : lease.Mode}
+    {log : mvcc.Log} (hok : rqOk lm log rq) (hns : noSideEffect rq = true) :
+    ¬ claimSkips cl rq v3 := fun h => by
+  have h2 := ((rqOk_leaseRevoke lm log rq h.2.1).1 hok).2.1.2.2
+  rw [hns] at h2; cases h2
+
+/-- (Lease timing S5 stage B, ledger 2026-12-07) **What `dispatch(rq, v3)` does at the apply thread's claim
+`cl`**: a revocation the claim skips (`claimSkips`) is `.rejected .notPrimary`, the state as it was; anything else
+`dispatchStep`'s (the chain's). -/
+def dispatchStepCl (cl : w64) (c : Chain) (rq : IRRModel) (v3 : Bool) (log : mvcc.Log) (o : Outcome) : Prop :=
+  if claimSkips cl rq v3 then o = .rejected .notPrimary else dispatchStep c rq v3 log o
+
+theorem dispatchStepCl_of {cl : w64} {c : Chain} {rq : IRRModel} {v3 : Bool} {log : mvcc.Log} {o : Outcome}
+    (hs : ¬ claimSkips cl rq v3) (h : dispatchStep c rq v3 log o) : dispatchStepCl cl c rq v3 log o := by
+  unfold dispatchStepCl; rw [if_neg hs]; exact h
+
+theorem dispatchStep_of_Cl {cl : w64} {c : Chain} {rq : IRRModel} {v3 : Bool} {log : mvcc.Log} {o : Outcome}
+    (hs : ¬ claimSkips cl rq v3) (h : dispatchStepCl cl c rq v3 log o) : dispatchStep c rq v3 log o := by
+  unfold dispatchStepCl at h; rw [if_neg hs] at h; exact h
+
+theorem dispatchStepCl_skip {cl : w64} {c : Chain} {rq : IRRModel} {v3 : Bool} {log : mvcc.Log} {o : Outcome}
+    (hs : claimSkips cl rq v3) (h : dispatchStepCl cl c rq v3 log o) : o = .rejected .notPrimary := by
+  unfold dispatchStepCl at h; rw [if_pos hs] at h; exact h
+
 /-- The request kinds whose triples take a floor (the vertical slice's unit V2): the KV writes. -/
 def isFloorKind : ReqKind → Bool
   | .put | .deleteRange | .txn => true
@@ -178,6 +232,125 @@ def applyStep (rq : IRRModel) (v3 : Bool) (x x' : ApplyKV) : ApplyOut → Prop
       dispatchStep x.chain rq v3 x.log o ∧ x'.log = o.logAfter x.log ∧
       chainAfter rq v3 x.chain x'.chain ∧ x'.crev = dispatchCrev x.chain rq v3 x.crev
 
+/-- (Lease timing S5 stage B, ledger 2026-12-07) **What `apply.Apply` does at the apply thread's claim `cl`**:
+a revocation the claim skips is dispatched (`Apply` checks no admin permission of it and it has a side effect)
+to `.rejected .notPrimary`, nothing changed (the chain kept: no alarm request; the compaction revision: no
+compaction); anything else `applyStep`'s. -/
+def applyStepCl (cl : w64) (rq : IRRModel) (v3 : Bool) (x x' : ApplyKV) (out : ApplyOut) : Prop :=
+  if claimSkips cl rq v3 then (∃ sk, out = .dispatched (.rejected .notPrimary) sk) ∧ x' = x
+  else applyStep rq v3 x x' out
+
+theorem applyStepCl_of {cl : w64} {rq : IRRModel} {v3 : Bool} {x x' : ApplyKV} {out : ApplyOut}
+    (hs : ¬ claimSkips cl rq v3) (h : applyStep rq v3 x x' out) : applyStepCl cl rq v3 x x' out := by
+  unfold applyStepCl; rw [if_neg hs]; exact h
+
+theorem applyStep_of_Cl {cl : w64} {rq : IRRModel} {v3 : Bool} {x x' : ApplyKV} {out : ApplyOut}
+    (hs : ¬ claimSkips cl rq v3) (h : applyStepCl cl rq v3 x x' out) : applyStep rq v3 x x' out := by
+  unfold applyStepCl at h; rw [if_neg hs] at h; exact h
+
+theorem applyStepCl_skip {cl : w64} {rq : IRRModel} {v3 : Bool} {x x' : ApplyKV} {out : ApplyOut}
+    (hs : claimSkips cl rq v3) (h : applyStepCl cl rq v3 x x' out) :
+    (∃ sk, out = .dispatched (.rejected .notPrimary) sk) ∧ x' = x := by
+  unfold applyStepCl at h; rw [if_pos hs] at h; exact h
+
+/-- `applyStep`, or a skip, which keeps the state. -/
+theorem applyStepCl_or {cl : w64} {rq : IRRModel} {v3 : Bool} {x x' : ApplyKV} {out : ApplyOut}
+    (h : applyStepCl cl rq v3 x x' out) : applyStep rq v3 x x' out ∨ x' = x := by
+  by_cases hs : claimSkips cl rq v3
+  · exact Or.inr (applyStepCl_skip hs h).2
+  · exact Or.inl (applyStep_of_Cl hs h)
+
+/-- A step that keeps the chain and the log as `applyStep`, kept by a skip too. -/
+theorem applyStepCl_keep {cl : w64} {rq : IRRModel} {v3 : Bool} {x x' : ApplyKV} {out : ApplyOut}
+    (f : applyStep rq v3 x x' out → x'.chain = x.chain ∧ x'.log = x.log)
+    (h : applyStepCl cl rq v3 x x' out) : x'.chain = x.chain ∧ x'.log = x.log := by
+  rcases applyStepCl_or h with h | h
+  · exact f h
+  · rw [h]; exact ⟨rfl, rfl⟩
+
+/-- **A request the claim never skips steps as `applyStep`, at every claim** (ledger 2026-12-07, the claim in
+`entryStep` and the waiter's result): `applyStepCl cl rq v3` is `applyStep rq v3` when no claim skips `rq`. -/
+theorem applyStepCl_free {cl : w64} {rq : IRRModel} {v3 : Bool} (hf : ∀ c, ¬ claimSkips c rq v3) :
+    applyStepCl cl rq v3 = applyStep rq v3 := by
+  funext x x' out
+  unfold applyStepCl; rw [if_neg (hf cl)]
+
+/-- **A request whose `LeaseRevokeClaim` is `0` (every client's request) steps as `applyStep`, at every
+claim** (ledger 2026-12-07): the claim changes the meaning of no existing consumer's request. -/
+theorem applyStepCl_claim0 {cl : w64} {rq : IRRModel} {v3 : Bool} (h : rq.leaseRevokeClaim = W64 0) :
+    applyStepCl cl rq v3 = applyStep rq v3 :=
+  applyStepCl_free (fun _ => not_claimSkips_claim0 h)
+
+/-- No revocation: `applyStep`, at every claim. -/
+theorem applyStepCl_kind {cl : w64} {rq : IRRModel} {v3 : Bool} (h : dispatchKind rq ≠ .leaseRevoke) :
+    applyStepCl cl rq v3 = applyStep rq v3 :=
+  applyStepCl_free (fun _ => not_claimSkips_kind h)
+
+/-- Without `v3` (a replayed entry): `applyStep`, at every claim. -/
+theorem applyStepCl_v3false {cl : w64} {rq : IRRModel} : applyStepCl cl rq false = applyStep rq false :=
+  applyStepCl_free (fun _ => not_claimSkips_false)
+
+/-- **The step the waiter of `rq` learns** (ledger 2026-12-07): `apply.Apply`'s at the apply thread's claim,
+which the waiter does not know (`resultIsW`, `resultIsWOn`, `resPostM`, `resultIsM`). For a request no claim
+skips (claim `0`, every client's; or no revocation) it is `applyStep` (`applyStepW_free`); a claimed
+revocation may have been skipped (`.rejected .notPrimary`, nothing changed). -/
+def applyStepW (rq : IRRModel) (v3 : Bool) (x x' : ApplyKV) (out : ApplyOut) : Prop :=
+  ∃ cl, applyStepCl cl rq v3 x x' out
+
+theorem applyStepW_of_Cl {cl : w64} {rq : IRRModel} {v3 : Bool} {x x' : ApplyKV} {out : ApplyOut}
+    (h : applyStepCl cl rq v3 x x' out) : applyStepW rq v3 x x' out := ⟨cl, h⟩
+
+theorem applyStepW_of {rq : IRRModel} {v3 : Bool} {x x' : ApplyKV} {out : ApplyOut}
+    (h : applyStep rq v3 x x' out) : applyStepW rq v3 x x' out :=
+  ⟨rq.leaseRevokeClaim, applyStepCl_of (fun h' => h'.2.2.2 rfl) h⟩
+
+theorem applyStepW_free {rq : IRRModel} {v3 : Bool} {x x' : ApplyKV} {out : ApplyOut}
+    (hf : ∀ c, ¬ claimSkips c rq v3) (h : applyStepW rq v3 x x' out) : applyStep rq v3 x x' out := by
+  obtain ⟨cl, h⟩ := h
+  exact applyStep_of_Cl (hf cl) h
+
+theorem applyStepW_claim0 {rq : IRRModel} {v3 : Bool} {x x' : ApplyKV} {out : ApplyOut}
+    (h0 : rq.leaseRevokeClaim = W64 0) (h : applyStepW rq v3 x x' out) : applyStep rq v3 x x' out :=
+  applyStepW_free (fun _ => not_claimSkips_claim0 h0) h
+
+theorem applyStepW_kind {rq : IRRModel} {v3 : Bool} {x x' : ApplyKV} {out : ApplyOut}
+    (hk : dispatchKind rq ≠ .leaseRevoke) (h : applyStepW rq v3 x x' out) : applyStep rq v3 x x' out :=
+  applyStepW_free (fun _ => not_claimSkips_kind hk) h
+
+/-- The waiter's step: `applyStep`, or a claimed revocation skipped (`.rejected .notPrimary`, the state kept). -/
+theorem applyStepW_cases {rq : IRRModel} {v3 : Bool} {x x' : ApplyKV} {out : ApplyOut}
+    (h : applyStepW rq v3 x x' out) :
+    applyStep rq v3 x x' out ∨
+      ((∃ c, claimSkips c rq v3) ∧ (∃ sk, out = .dispatched (.rejected .notPrimary) sk) ∧ x' = x) := by
+  obtain ⟨cl, h⟩ := h
+  by_cases hs : claimSkips cl rq v3
+  · exact Or.inr ⟨⟨cl, hs⟩, applyStepCl_skip hs h⟩
+  · exact Or.inl (applyStep_of_Cl hs h)
+
+/-- An outcome no skip has (anything but `.rejected .notPrimary`): the waiter's step is `applyStep`. -/
+theorem applyStepW_out {rq : IRRModel} {v3 : Bool} {x x' : ApplyKV} {out : ApplyOut}
+    (ho : ∀ sk, out ≠ .dispatched (.rejected .notPrimary) sk) (h : applyStepW rq v3 x x' out) :
+    applyStep rq v3 x x' out := by
+  rcases applyStepW_cases h with h | ⟨-, ⟨sk, hsk⟩, -⟩
+  · exact h
+  · exact absurd hsk (ho sk)
+
+/-- `apply.Apply`'s step from `dispatch`'s at the claim `cl` (the chain kept): a skipped revocation leaves the
+state (a rejection's log, no compaction). -/
+theorem applyStepCl_of_dispatch {cl : w64} {rq : IRRModel} {v3 : Bool} {x : ApplyKV} {o : Outcome} {sk : Bool}
+    (hsk : sk = true → rq.txn.isSome = true) (hd : dispatchStepCl cl x.chain rq v3 x.log o)
+    (hc : chainAfter rq v3 x.chain x.chain) :
+    applyStepCl cl rq v3 x ⟨o.logAfter x.log, x.chain, dispatchCrev x.chain rq v3 x.crev⟩
+      (.dispatched o sk) := by
+  by_cases hs : claimSkips cl rq v3
+  · have ho := dispatchStepCl_skip hs hd
+    subst ho
+    unfold applyStepCl; rw [if_pos hs]
+    refine ⟨⟨sk, rfl⟩, ?_⟩
+    rw [dispatchCrev_nonCmp _ _ _ _ (by rw [hs.2.1]; decide)]
+    rfl
+  · exact applyStepCl_of hs ⟨hsk, dispatchStep_of_Cl hs hd, rfl, hc, rfl⟩
+
 /-- A request that is no compaction leaves the compaction revision. -/
 theorem applyStep_crev_nonCmp (rq : IRRModel) (v3 : Bool) (x x' : ApplyKV) (out : ApplyOut)
     (h : dispatchKind rq ≠ .compaction) (hs : applyStep rq v3 x x' out) : x'.crev = x.crev := by
@@ -185,6 +358,12 @@ theorem applyStep_crev_nonCmp (rq : IRRModel) (v3 : Bool) (x x' : ApplyKV) (out 
   | skipped => rw [hs.2]
   | rejected => rw [hs.2]
   | dispatched o sk => rw [hs.2.2.2.2]; exact dispatchCrev_nonCmp _ _ _ _ h
+
+theorem applyStepCl_crev_nonCmp (cl : w64) (rq : IRRModel) (v3 : Bool) (x x' : ApplyKV) (out : ApplyOut)
+    (h : dispatchKind rq ≠ .compaction) (hs : applyStepCl cl rq v3 x x' out) : x'.crev = x.crev := by
+  by_cases hc : claimSkips cl rq v3
+  · rw [(applyStepCl_skip hc hs).2]
+  · exact applyStep_crev_nonCmp rq v3 x x' out h (applyStep_of_Cl hc hs)
 
 /-- **The floor met by `Apply(rq, v3)`** (unit V2): its dispatched outcome meets the floor
 (`kvFloorOk`); a skipped or rejected request ran nothing. -/
@@ -365,10 +544,15 @@ def dispatchAnswer (rq : IRRModel) (log : mvcc.Log) (skip : Bool) (resp err : Go
   | .txn => iprop(∃ (t : TxnModel) (r : Loc), ⌜rq.txn = some t ∧
       resp = interface.mkOk (go.GoType.PointerType etcdserverpb.TxnResponse.ty) #r⌝ ∗
       txnAnswerIs log t skip r err o)
-  | .leaseRevoke => iprop(∃ r : Loc,
+  | .leaseRevoke => iprop(
+      -- (lease timing S5 stage B, ledger 2026-12-07) skipped by the claim check: no response, `ErrNotPrimary`
+      (⌜o = .rejected .notPrimary ∧ resp = GoInterface.nil⌝ ∗
+        txn.errVarIs go_etcd_io.etcd.server.v3.lease.ErrNotPrimary err) ∨
+      ∃ r : Loc,
       ⌜resp = interface.mkOk (go.GoType.PointerType etcdserverpb.LeaseRevokeResponse.ty) #r⌝ ∗
       revokeOutcomeIs r err o)
-  | .clusterVersionSet | .clusterMemberAttrSet | .downgradeInfoSet | .downgradeVersionTest =>
+  | .clusterVersionSet | .clusterMemberAttrSet | .downgradeInfoSet | .downgradeVersionTest
+  | .leasePrimary =>
       iprop(⌜resp = GoInterface.nil ∧ err = GoInterface.nil⌝)
   | .authEnable => iprop(∃ r : Loc, ⌜resp =
       interface.mkOk (go.GoType.PointerType etcdserverpb.AuthEnableResponse.ty) #r ∧
@@ -423,6 +607,22 @@ theorem dispatchAnswer_nil_tr (rq : IRRModel) (log : mvcc.Log) (skip : Bool) (re
     ileft; iframe Hr
   · exact absurd rfl h'.2.1
 
+/-- (Lease timing S5 stage B, ledger 2026-12-07) **A revocation answered without an error was not skipped**: a
+skipped one is answered `ErrNotPrimary` (so a waiter's `applyStepW` with no error is `applyStep`). -/
+theorem dispatchAnswer_nil_notSkip (rq : IRRModel) (log : mvcc.Log) (skip : Bool) (resp : GoInterface)
+    (tr : Loc) (hk : dispatchKind rq = .leaseRevoke) {P : IProp GF} :
+    dispatchAnswer (GF := GF) rq log skip resp GoInterface.nil tr (.rejected .notPrimary) ⊢ P := by
+  unfold dispatchAnswer
+  rw [hk]
+  simp only [revokeOutcomeIs, rejErrIs]
+  iintro (⟨-, He⟩ | ⟨%r, -, -, He⟩)
+  · iunfold txn.errVarIs at He
+    icases He with ⟨%e, -, %h⟩
+    cases h
+  · iunfold txn.errVarIs at He
+    icases He with ⟨%e, -, %h⟩
+    cases h
+
 /-- **`dispatch`'s result** `ar`: without `v3`, `nil` (but for the first `switch`'s requests);
 else a fresh `Result`, read-only from then on, holding the answer, whose error `errors.Is` can
 take (`applyErrIs`). -/
@@ -461,7 +661,11 @@ X6, 2026-11-04, the user's (a): `grantRes` mirrored): `revokeAnswer` of the resu
 `Err`, for a request dispatched as a revocation; `True` otherwise, and when `ar` is `nil`. -/
 def revokeAnsR (E : AEnv GF) (rq : IRRModel) (ar : Loc) : IProp GF :=
   if dispatchKind rq = .leaseRevoke ∧ ar ≠ null then
-    iprop(∃ v : Result, ar ↦□ v ∗ revokeAnswer E rq v.Resp' v.Err')
+    iprop(∃ v : Result, ar ↦□ v ∗ (revokeAnswer E rq v.Resp' v.Err' ∨
+      -- (lease timing S5 stage B, ledger 2026-12-07) a claimed revocation the claim check skipped: no
+      -- response, `ErrNotPrimary` (only a claimed one: a client's carries claim `0`)
+      (⌜rq.leaseRevokeClaim ≠ W64 0 ∧ v.Resp' = GoInterface.nil⌝ ∗
+        txn.errVarIs go_etcd_io.etcd.server.v3.lease.ErrNotPrimary v.Err')))
   else iprop(True)
 
 theorem revokeAnsR_not_revoke (E : AEnv GF) (rq : IRRModel) (ar : Loc)

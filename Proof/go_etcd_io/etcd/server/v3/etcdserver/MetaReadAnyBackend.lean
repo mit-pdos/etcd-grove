@@ -176,11 +176,80 @@ theorem rt_svRange (hUR : backend.readTx.UnsafeRange.spec (GF := GF) (hG := hG))
       iframe Hh Ho
     · iunfold mvcc.rtTok; iframe
 
+/-- **The held shared read transaction's raw read of the lease-primary claim** (lease timing S5 stage B,
+2026-12-07; limit 0): no value or one, any bytes, readable under the reader's token (`claimRangeSpec`). -/
+theorem rt_claimRange (hUR : backend.readTx.UnsafeRange.spec (GF := GF) (hG := hG))
+    (hID : schema.bucket.ID.spec (GF := GF) (hG := hG))
+    (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
+    (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG))
+    (d : mvcc.KBReal) (hci : ciKeys d.P) (W Pk : IProp GF) (b rt rtx : Loc) (rv : RView) (qo : Qp) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
+      isBackend d.γB d.P W Pk b ∗ bF go!"readTx" b ↦□ rt ⊢
+      claimRangeSpec ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.readTx.ty, #rt⟩
+        (mvcc.rtTok d.γB d.P b rtx rv qo) := by
+  iintro ⟨#Hpkg, #Hsch, #Hb, #Hrt⟩
+  unfold claimRangeSpec
+  iintro %bk %key %Φ #HM #Hkey Ht HΦ
+  iunfold mvcc.rtTok at Ht
+  icases Ht with ⟨Hh, Ho⟩
+  ihave #Hbk := mvcc.meta_isBucket hID hName hSafe bk $$ [$Hsch $HM]
+  ihave #Hnil : (slice.nil ↦*□ ([] : List w8) : IProp GF) $$ []
+  · iapply ownSlice_nil
+  iapply wp_fupd
+  wp_apply (mvcc.rtUR_held hUR d.γB d.P W Pk b rt rtx rv qo bk mvcc.metaBI key slice.nil
+      schema.leasePrimaryClaimKeyBytes [] DFrac.discard DFrac.discard (W64 0) (by simp) (Or.inl (by simp [rangeLimit]))
+      hci.1) $$ [$Hb $Hrt $Hh $Ho $Hbk $Hkey $Hnil] as %ks %vs ⟨Hh, Ho, -, -, Hout⟩
+  icases rtHeld_wf d.γB d.P b rtx rv $$ Hh with ⟨Hh, %HrW⟩
+  irevert Hout
+  rw [rtRange_single d.P rv mvcc.metaBI schema.leasePrimaryClaimKeyBytes (W64 0) hci.1 HrW]
+  cases hvo : vOf d.P rv mvcc.metaBI.name schema.leasePrimaryClaimKeyBytes with
+  | none =>
+    dsimp only
+    iintro Hout
+    imod kvsOutRd_nil _ d.γB.db rtx ks vs $$ Hout with ⟨-, #Hv⟩
+    imodintro
+    iapply HΦ $$ %ks %vs
+    isplitr [Hh Ho]
+    · unfold svValsA
+      iexists []
+      iframe Hv
+      ileft
+      ipureintro; rfl
+    · iunfold mvcc.rtTok; iframe
+  | some v =>
+    dsimp only
+    iintro Hout
+    imod kvsOutRd_single _ d.γB.db rtx ks vs schema.leasePrimaryClaimKeyBytes v $$ Hout
+      with ⟨%ksl, %vsl, -, -, #Hv, #Hrv1⟩
+    imodintro
+    iapply HΦ $$ %ks %vs
+    isplitr [Hh Ho]
+    · unfold svValsA
+      iexists [vsl]
+      iframe Hv
+      iright
+      iexists vsl, []
+      isplitr
+      · ipureintro; rfl
+      iintro !> Ht
+      iunfold mvcc.rtTok at Ht
+      icases Ht with ⟨Hh, Ho⟩
+      icases rtHeld_read d.γB d.P b rtx rv qo vsl v $$ [$Hh $Ho $Hrv1] with ⟨%dq, Hs, Hcl⟩
+      iexists dq, v
+      iframe Hs
+      iintro Hs
+      icases Hcl $$ Hs with ⟨Hh, Ho⟩
+      iunfold mvcc.rtTok
+      iframe Hh Ho
+    · iunfold mvcc.rtTok; iframe
+
 /-- **The real backend's `readTx` is a meta reader with no view** (`metaReadTxAny`) for the reader's
 token `bkRT … qo` (a reader slot and a share `qo` of the backend open; the contract's `bkRTx` at
 `qo := rdOpen`, `bk_metaReadTxAnyX`), given the backend's bit of its hook values at `true`: `RLock` holds the shared read
 transaction (`rtTok`), its reads of the consistent index's keys return no value or a nonzero
-`u64Be x` (`rt_metaAny`), of `storageVersion` any bytes (`rt_svRange`), and `RUnlock` gives the token
+`u64Be x` (`rt_metaAny`), of `storageVersion` and (2026-12-07) of the lease-primary claim any bytes
+(`rt_svRange`, `rt_claimRange`), and `RUnlock` gives the token
 back. -/
 theorem bk_metaReadTxAny (hrRL : backend.readTx.RLock.spec (GF := GF) (hG := hG))
     (hrRU : backend.readTx.RUnlock.spec (GF := GF) (hG := hG))
@@ -218,6 +287,9 @@ theorem bk_metaReadTxAny (hrRL : backend.readTx.RLock.spec (GF := GF) (hG := hG)
   isplitr
   · iintro !>
     iapply rt_svRange hUR hID hName hSafe d hci W Pk b rt rtx rv qo $$ [$Hpkg $Hsch $Hb $Hrtf]
+  isplitr
+  · iintro !>
+    iapply rt_claimRange hUR hID hName hSafe d hci W Pk b rt rtx rv qo $$ [$Hpkg $Hsch $Hb $Hrtf]
   iintro !> %Φ'' !> Ht HΦ''
   iunfold mvcc.rtTok at Ht
   icases Ht with ⟨Hh, Ho⟩

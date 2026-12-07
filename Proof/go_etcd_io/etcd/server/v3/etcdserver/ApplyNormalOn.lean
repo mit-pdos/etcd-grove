@@ -423,9 +423,9 @@ theorem kvApplied_nextOn (γr : ReadNames) (A : List EntryModel) (m : EntryModel
       kvAppliedOn γr.raft γr.kv (A ++ [m]) x' st' (kvLeases γr.kv (A ++ [m])) ∗ kvLogAtM true γr i x'.log := by
   iintro H
   ihave ⟨#HB, %Hl⟩ : iprop(srvRLogLb γr.raft (A ++ [m]) ∗
-      ⌜(st', x'.log, lt') = kvRaftOfOn γr.kv.c0 γr.kv.ch0 (srvAuthSt0, γr.kv.log0, []) (A ++ [m])⌝) $$ [H]
+      ⌜(st', x'.log, lt') = kvFold γr.kv (A ++ [m])⌝) $$ [H]
   · iunfold kvAppliedLOn at H; icases H with ⟨#HB, -, -, %Hl⟩; iframe HB; ipureintro; exact Hl
-  have hlt : kvLeases γr.kv (A ++ [m]) = lt' := by unfold kvLeases kvFold; rw [← Hl]
+  have hlt : kvLeases γr.kv (A ++ [m]) = lt' := by unfold kvLeases; rw [← Hl]
   rw [hlt]
   isplitl [H]
   · iunfold kvAppliedOn
@@ -439,7 +439,7 @@ theorem kvApplied_nextOn (γr : ReadNames) (A : List EntryModel) (m : EntryModel
   · simp only [List.length_append, List.length_singleton]
     push_cast
     omega
-  · unfold kvModel kvFold
+  · unfold kvModel
     rw [← Hl]
 
 /-- **The certificates `apply.Apply` asks of a request that writes nothing** (a cluster request,
@@ -468,7 +468,7 @@ theorem kv_certPre_keep (E : apply.AEnv GF) (γ : ServerRaftNames) (γk : KVName
 theorem kvAppliedLOn_cert (γ : ServerRaftNames) (γk : KVNames)
     (A : List EntryModel) (s : OnState) :
     kvAppliedLOn (GF := GF) γ γk A s ⊢ kvAppliedLOn γ γk A s ∗ kvCert γk s.2.1 ∗
-      ⌜s = kvRaftOfOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) A⌝ := by
+      ⌜s = kvFold γk A⌝ := by
   iintro H
   iunfold kvAppliedLOn at H
   icases H with ⟨#HB, Hhi, #Hc, %Hl⟩
@@ -654,7 +654,7 @@ theorem srvApplyKVOn_appliedPub (s : Loc) (E : apply.AEnv GF) (γw : GName) (x :
   iframe HA
   isplitr
   · ipureintro; exact hi
-  rw [← Hst]
+  rw [← kvAuth_unmasked, show kvAuth γr.kv A = sa by unfold kvAuth; rw [← Hst]]
   iexact Hpa
 
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.apply.Assumptions]

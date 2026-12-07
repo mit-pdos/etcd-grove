@@ -21,7 +21,8 @@ over opaque ghost names; now it holds only what S2 does not give:
   (`Proof/time/ClockDriftInterim.lean`). The step in `readAU` follows from it (`driftOk_of_pair`).
 
 **Real time is `ℚ`** (`Rat`, S2's `ClockGlobal.now`). ρ is `rho = 1/10` (`notes/lease-timing.md`'s
-ledger, `rhoPpm = 100000`).
+ledger, `rhoPpm = 100000`). `rho` and `driftOk` are also the vocabulary of S3's environment assumption
+(`Clock.EnvAssumption`, `EnvAssumption.lean`), so trusted definitions as that file is.
 -/
 module
 

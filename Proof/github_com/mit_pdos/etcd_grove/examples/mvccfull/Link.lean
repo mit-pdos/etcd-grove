@@ -186,6 +186,7 @@ public import Proof.sort.SortAnyLessLinked
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.ApiCompactChanResults
 public import Proof.errors.IsPathErrnoNotExist
 public import Proof.time.ClockAtomicLinked
+public import Proof.time.AddMonoInterim
 public import Proof.go_etcd_io.etcd.server.v3.lease.LeasesNoExpiryUntil
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.Link
 
@@ -514,7 +515,7 @@ theorem lease.Lease.wp_getRemainingTTL :
 
 theorem lease.Lease.wp_refresh [HasExt clockExt] :
     EtcdGrove.lease.Lease.refresh.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.lease.Lease.refresh.wp_proof lease.Lease.wp_getRemainingTTL _root_.Perennial.EtcdGrove.time.Now.wp_atomic
+  EtcdGrove.lease.Lease.refresh.wp_proof lease.Lease.wp_getRemainingTTL _root_.Perennial.EtcdGrove.time.Now.wp_atomic _root_.Perennial.EtcdGrove.time.Time.Add.interim_mono_wp_proof
 
 theorem lease.Lease.wp_forever :
     EtcdGrove.lease.Lease.forever.spec (GF := GF) (hG := hG) :=

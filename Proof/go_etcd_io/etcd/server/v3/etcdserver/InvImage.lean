@@ -93,7 +93,7 @@ def bkRestAt [GooseExts] (c0 : w64) (bootLog : List EntryM) (L : List EntryModel
 /-- **The leased image of a log that grants nothing is the plain one** (the lease-grant plan's
 Freeze, amendment (D)): with no live lease, `bkRestAtL`'s records are none. -/
 theorem bkRestAt_of_L [GooseExts] {γk : KVNames} {bootLog : List EntryM} {L : List EntryModel}
-    {D : Data} (hn : (kvTableOf γk.c0 γk.ch0 [] L).ids = []) (h : bkRestAtL γk bootLog L D) :
+    {D : Data} (hn : (kvTableOf γk.c0 γk.ch0 [] (claimMask γk.c0 L)).ids = []) (h : bkRestAtL γk bootLog L D) :
     bkRestAt γk.c0 bootLog L D := by
   obtain ⟨f, -, hf⟩ := h
   intro n hn'
@@ -102,7 +102,7 @@ theorem bkRestAt_of_L [GooseExts] {γk : KVNames} {bootLog : List EntryM} {L : L
 /-- **The plain image of a log that grants nothing is the leased one** (`bkRestAt_of_L`'s converse):
 with no live lease, `bkRestAtL`'s records are none. -/
 theorem bkRestAtL_of_nil [GooseExts] {γk : KVNames} {bootLog : List EntryM} {L : List EntryModel}
-    {D : Data} (hn : (kvTableOf γk.c0 γk.ch0 [] L).ids = []) (h : bkRestAt γk.c0 bootLog L D) :
+    {D : Data} (hn : (kvTableOf γk.c0 γk.ch0 [] (claimMask γk.c0 L)).ids = []) (h : bkRestAt γk.c0 bootLog L D) :
     bkRestAtL γk bootLog L D := by
   refine ⟨fun _ => W64 0, leaseTTLsGeReq_of_ids_nil hn _, fun n hn' => ?_⟩
   rw [h n hn', hn, apply.restLeasesWith_nil]; rfl
@@ -130,7 +130,7 @@ theorem imageAt_kv_congr [GooseExts] {γk γk' : KVNames} {bootLog : List EntryM
   have hk : kvModel γk A = kvModel γk' A := by simp only [kvModel, kvFold, h0, h1, h2]
   have hcr : crevOf γk A = crevOf γk' A := by simp only [crevOf, h0, h1]
   rintro ⟨⟨r, hkI, hr⟩, h2', h3, h4, h5⟩
-  have hl : kvTableOf γk.c0 γk.ch0 [] L = kvTableOf γk'.c0 γk'.ch0 [] L := by rw [h0, h1]
+  have hl : kvTableOf γk.c0 γk.ch0 [] (claimMask γk.c0 L) = kvTableOf γk'.c0 γk'.ch0 [] (claimMask γk'.c0 L) := by rw [h0, h1]
   refine ⟨⟨r, ?_, by rw [← hcr]; exact hr⟩, h2', h3,
     by unfold bkRestAtL at h4 ⊢; rw [← hl, ← h0]; exact h4, by rw [← hk]; exact h5⟩
   rw [← hk]
@@ -222,7 +222,8 @@ theorem dbImage_kv_congr {γ : ServerRaftNames} {γk γk' : KVNames} {i : w64} {
   ipureintro
   unfold imageRestAt at h ⊢
   obtain ⟨hi, ⟨hci, ht, hrest⟩, hre⟩ := h
-  have hl : kvTableOf γk.c0 γk.ch0 [] (γ.pre ++ A) = kvTableOf γk'.c0 γk'.ch0 [] (γ.pre ++ A) := by
+  have hl : kvTableOf γk.c0 γk.ch0 [] (claimMask γk.c0 (γ.pre ++ A)) =
+      kvTableOf γk'.c0 γk'.ch0 [] (claimMask γk'.c0 (γ.pre ++ A)) := by
     rw [h0, h1]
   exact ⟨hi, ⟨hci, ht, by unfold bkRestAtL at hrest ⊢; rw [← hl, ← h0]; exact hrest⟩, hre⟩
 

@@ -13,7 +13,7 @@
 # `lessor.Recover`. (2026-11-19) the rest of `bucket.go`'s variables and `emptyStorageVersion`, so that
 # their initializers are translated (`etc/gen-init.py`), not trust-boundary axioms. (2026-11-19) `UnsafeDeleteLease` with
 # `leaseIDToBytes` (and `leasepb`).
-translate = ["!*", "UnsafeReadConsistentIndex", "ReadConsistentIndex", "UnsafeUpdateConsistentIndex", "UnsafeUpdateConsistentIndexForce", "unsafeUpdateConsistentIndex", "Meta", "MetaConsistentIndexKeyName", "MetaTermKeyName", "UnsafeCreateMetaBucket", "CreateMetaBucket", "Key", "keyBucketName", "metaBucketName", "bucket.ID", "bucket.Name", "bucket.String", "bucket.IsSafeRangeBucket", "NewAlarmBackend", "NewAuthBackend",
+translate = ["!*", "UnsafeReadConsistentIndex", "ReadConsistentIndex", "UnsafeUpdateConsistentIndex", "UnsafeUpdateConsistentIndexForce", "unsafeUpdateConsistentIndex", "Meta", "MetaConsistentIndexKeyName", "MetaTermKeyName", "MetaLeasePrimaryClaimName", "UnsafeCreateMetaBucket", "CreateMetaBucket", "Key", "keyBucketName", "metaBucketName", "bucket.ID", "bucket.Name", "bucket.String", "bucket.IsSafeRangeBucket", "NewAlarmBackend", "NewAuthBackend",
   "NewMembershipBackend",
   "UnsafeCreateAuthRolesBucket", "revBytesLen", "authEnabled", "authDisabled",
   "Auth", "AuthUsers", "AuthRoles", "authBucketName", "authUsersBucketName", "authRolesBucketName",
@@ -86,7 +86,13 @@ translate = ["!*", "UnsafeReadConsistentIndex", "ReadConsistentIndex", "UnsafeUp
   # over the backend's read-tx specs, snapshotmeta's `ReadMembers` and the encoding/json model's decode of a
   # `**Member` instead of a trust-boundary axiom
   "membershipBackend.MustReadMembersFromBackend", "membershipBackend.readMembersFromBackend",
-  "UnsafeReadMembers", "mustParseMemberIDFromBytes"]
+  "UnsafeReadMembers", "mustParseMemberIDFromBytes",
+  # (lease timing S5 stage B, #90, 2026-12-07) the lease-primary claim record's read (lease.go), with its body:
+  # proved over the backend's meta reader (`metaReadTxAny`'s `claimRangeSpec`) instead of a trust-boundary axiom
+  "UnsafeReadLeasePrimaryClaim", "ReadLeasePrimaryClaim",
+  # (lease timing S5 stage B, #90, 2026-12-07) the claim record's write (lease.go), with its body, for
+  # `EtcdServer.ApplyLeasePrimary`: proved over its caller's put triple of the batch transaction
+  "UnsafeUpdateLeasePrimaryClaim"]
 # (etcd-grove#32, 2026-11-23) the `init` function trusted: a model that does nothing
 # (TrustedCode/go_etcd_io/etcd/server/v3/storage/schema.lean; until then names-only, the axiom `initFuncsOk`)
 trusted = ["init.0"]

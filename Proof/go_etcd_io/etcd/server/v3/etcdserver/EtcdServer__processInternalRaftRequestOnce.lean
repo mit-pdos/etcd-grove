@@ -446,7 +446,7 @@ local macro "piro_tail" : tactic => `(tactic| (
               · rw [htk]; iapply srvRLogLb_mono ρ.raft _ _ (List.take_prefix _ _) $$ HLw
               isplitr
               · ipureintro; exact ⟨het, by rw [Hdd]; exact Hbsne (by simp [apply.withHeader]), hdecw⟩
-              rw [htk]; iexact HpA
+              rw [htk, ← kvAuth_unmasked]; unfold kvAuth; iexact HpA
             iunfold resultIsWOn at Hri
             icases Hri with ⟨%Hnn, %y, %y', %out, %Hst, %Hao, Hr1, Hr2, Hr3, Hr4, Hr5, #Hr6, Hr7, #Hr8, %Hr9, Hg, Hv⟩
             iunfold resPostM
@@ -602,7 +602,7 @@ theorem EtcdServer.processInternalRaftRequestOnce.wp_proof
     (try wp_auto)
     ihave #Hirr' := Hirr
     iunfold irrNoHdrIs at Hirr'
-    icases Hirr' with ⟨%Hpn, #HID, -, -, -, -, -, -, -, -, -, -, -, -, ⟨%la, #Hla, Hla'⟩, -⟩
+    icases Hirr' with ⟨%Hpn, #HID, -, -, -, -, -, -, -, -, -, -, -, -, -, -, ⟨%la, #Hla, Hla'⟩, -⟩
     ihave %Hlan := apply.optReqIs_nil la rq.authenticate _ apply.authenticateIs_nn $$ Hla'
     -- `if r.Authenticate == nil { authInfo, err := s.AuthInfoFromCtx(ctx); if err != nil { return
     -- nil, err }; .. }`, joined (`wp_join`): falling through with the header set (`Hhv`), or

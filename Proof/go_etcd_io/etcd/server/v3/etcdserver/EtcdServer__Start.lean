@@ -4,6 +4,7 @@ counterpart); see `InvStart.lean`.
 -/
 module
 
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__leasePrimaryLoop
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__Start
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__start
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__GoAttach
@@ -62,7 +63,8 @@ theorem EtcdServer.Start.wp_proof
     (hRL : read.Read.LinearizableReadLoop.spec (GF := GF) (hG := hG))
     (hKVH : EtcdServer.monitorKVHash.spec (GF := GF) (hG := hG))
     (hCH : EtcdServer.monitorCompactHash.spec (GF := GF) (hG := hG))
-    (hDG : EtcdServer.monitorDowngrade.spec (GF := GF) (hG := hG)) :
+    (hDG : EtcdServer.monitorDowngrade.spec (GF := GF) (hG := hG))
+    (hLPL : EtcdServer.leasePrimaryLoop.spec (GF := GF) (hG := hG)) :
     EtcdServer.Start.spec (GF := GF) (hG := hG) := by
   intro K s γ ci TM C E ρ γr Er γn b ai₀ at₀ c₀ x₀ N
   wp_start as ⟨%hC, Hb, Htok, Hlg, Hlgm, Hsv, #Hoff, Hlgd, Hrc⟩
@@ -74,6 +76,8 @@ theorem EtcdServer.Start.wp_proof
   icases isServerBuiltC_mid C s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N _ $$ Hb with ⟨Hb, #HmidS, %HmidcS⟩
   -- (prove-ps2-srv) the raft wrapper's contract, for `adjustTicks`
   icases isServerBuiltC_rn C s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N _ $$ Hb with ⟨Hb, #HrnS⟩
+  -- (lease timing S5 stage B, 2026-12-07) the `lead` field's invariant, for `leasePrimaryLoop`
+  icases isServerBuiltC_lead C s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N _ $$ Hb with ⟨Hb, #HleadI⟩
   wp_auto
   wp_apply hStart K s γ ci TM C E ρ γr Er γn b ai₀ at₀ c₀ x₀ N $$ [Hb]
     as ⟨%γw, #Hreq, #Hrd, #Hlb, Hst, %γp, %γg, #Hwp, #Hreg, Hgo, Hright⟩
@@ -122,7 +126,13 @@ theorem EtcdServer.Start.wp_proof
     iframe
   -- `func() { s.publishV3(s.Cfg.ReqTimeout()) }`, with the right to close `readych` (and the `lgMu`
   -- pool and the goroutine's level 1)
-  wp_apply wp_GoAttach_tokT hGA s γg _ (srvReadyCloser s E) $$ [Hgr Hrc] as Hgr
+  -- (lease timing S5 stage B, 2026-12-07) `publishV3`'s part of `NewServer`'s slots; `leasePrimaryLoop`'s
+  -- kept for its goroutine below
+  iunfold srvReadyCloser at Hrc
+  icases Hrc with ⟨Hch, Hattr, Hlt, HRD, Hll⟩
+  ihave Hrc : srvPublishRes s E $$ [Hch Hattr Hlt HRD]
+  · iunfold srvPublishRes; iframe Hch Hattr Hlt HRD
+  wp_apply wp_GoAttach_tokT hGA s γg _ (srvPublishRes s E) $$ [Hgr Hrc] as Hgr
   · iframe Hgr Hrc
     iintro !> %Φ' ⟨Hrc, Hrun, Htf⟩ HΦ'
     icases (threadTokFrom_succ (GF := GF) 1 (threadBound_gt (GF := GF))).1 $$ Htf with ⟨G1, Gt2⟩
@@ -242,6 +252,20 @@ theorem EtcdServer.Start.wp_proof
     · iframe #; iframe HL
     iapply HΦ'
     try itrivial
+  -- (lease timing S5 stage B, 2026-12-06) `s.leasePrimaryLoop`, the fork's: with `GoAttach`'s protocol
+  -- and its goroutine's levels (as `publishV3`)
+  have hon : E.authOn = C.isOn := by rw [apply.AEnv.authOn_eq, hm]; cases C <;> rfl
+  wp_apply wp_GoAttach_tokT hGA s γg _ iprop(srvReadReader s γr ∗ srvLeaseLoopRes s E) $$ [Hgr Hlrd Hll]
+    as Hgr
+  · iframe Hgr Hlrd Hll
+    iintro !> %Φ' ⟨⟨Hrr, Hll⟩, Hrun, Htf⟩ HΦ'
+    iunfold srvLeaseLoopRes at Hll
+    icases Hll with ⟨Hlt, HRD, Hlgr⟩
+    (try wp_auto)
+    wp_apply (hLPL s E { wait := γw, rd := ρ.rd } γr _) $$ [Htf Hrr Hlt HRD Hlgr] as ⟨-, -, -, -, Htf⟩
+    · rw [hon]; iframe #; iframe Htf Hrr Hlt HRD Hlgr
+    iapply HΦ'
+    iframe
   ihave Hgr := srvGoResAt_close s γg $$ Hgr
   iapply HΦ
   iexists γw

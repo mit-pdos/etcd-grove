@@ -7,11 +7,16 @@ term. Lean-first (no Rocq counterpart).
   returns no value or one value `u64Be x`, for some `x` (`metaValsA Tok vs x`): what Go needs for
   `binary.BigEndian.Uint64` not to panic, and nothing about which value.
 - `metaReaderAny r Tok`: the reads of the two keys (`consistent_index`, `term`) are such reads.
+- `claimRangeSpec r Tok` (lease timing S5 stage B, 2026-12-07): `UnsafeRange` of the reader `r` on the
+  lease-primary claim's key (limit 0), holding `Tok`, returns values as `svValsA` (none, or a first one of any
+  bytes): `schema.UnsafeReadLeasePrimaryClaim`'s read.
 - `metaReadTxAny rt RT`: `metaReadTx` with `metaReaderAny` in place of a view's reader (`RLock` takes
-  `RT`, gives `Tok`; the raw `storageVersion` read `svRangeSpec`; `RUnlock` gives `RT` back).
+  `RT`, gives `Tok`; the raw `storageVersion` read `svRangeSpec`; the raw claim read `claimRangeSpec`;
+  `RUnlock` gives `RT` back).
 
-Weaker than `InvCindex.lean`'s view-based reader: `metaReadTx_any` derives `metaReadTxAny` from
-`metaReadTx` with a view's opener (`metaViewOpen`). The other way, for a proof over the view-based specs
+Its reads of the consistent index's keys are weaker than `InvCindex.lean`'s view-based reader's (until
+2026-12-07 `metaReadTx_any` derived `metaReadTxAny` from `metaReadTx` with a view's opener; deleted with
+the claim clause, which `metaReadTx` does not have: ledger 2026-12-07). The other way, for a proof over the view-based specs
 (`UnsafeDetectSchemaVersion.spec`), a **ghost view of the last value read** (`metaAnyView_alloc`,
 `metaReaderAny_view`, `metaAnyView_open`): a ghost variable `γ` of a `MetaCI`, half in an invariant (the
 opener's), half with the token; each read sets it to what it returned before the caller's read
@@ -57,12 +62,25 @@ instance metaReaderAny_persistent (r : GoInterfaceOk) (Tok : IProp GF) :
     Persistent (metaReaderAny r Tok) := by
   unfold metaReaderAny; infer_instance
 
+/-- (lease timing S5 stage B, 2026-12-07) `UnsafeRange` of the reader `r` on the lease-primary claim's key
+(bucket `Meta`, `MetaLeasePrimaryClaimName`'s bytes, no end key, no limit), holding the reader's token `Tok`
+(lent, given back with the result), returns no value or some values, the first readable while `Tok` is held,
+any bytes (`svValsA`; what the key holds is no hook's). -/
+def claimRangeSpec (r : GoInterfaceOk) (Tok : IProp GF) : IProp GF :=
+  iprop(∀ (b : GoInterface) (key : GoSlice) (Φ : val → IProp GF),
+    globalAddr schema.Meta ↦□ b -∗ key ↦*□ schema.leasePrimaryClaimKeyBytes -∗ Tok -∗
+    (∀ (ks vs : GoSlice), svValsA Tok vs ∗ Tok -∗ Φ (PairV #ks #vs)) -∗
+    WP (App (App (App (App (Val #(methods r.ty go!"UnsafeRange" r.v)) (Val #b)) (Val #key))
+          (Val #(slice.nil))) (Val #(W64 0))) {{ Φ }})
+
 /-- `rt` is a `ReadTx` for the reader's token `RT` (as `metaReadTx`, with no view): `RLock` takes `RT` and
-gives a token `Tok` of the locked read, under which its reads of the two keys are `metaReaderAny`'s and its
-raw read of `storageVersion` is `svRangeSpec`'s, and `RUnlock` takes `Tok` back for `RT`. -/
+gives a token `Tok` of the locked read, under which its reads of the two keys are `metaReaderAny`'s, its
+raw read of `storageVersion` is `svRangeSpec`'s and of the lease-primary claim `claimRangeSpec`'s (2026-12-07),
+and `RUnlock` takes `Tok` back for `RT`. -/
 def metaReadTxAny (rt : GoInterfaceOk) (RT : IProp GF) : IProp GF :=
   iprop(□ ({{ RT }} (App (Val #(methods rt.ty go!"RLock" rt.v)) (Val #()))
     {{ RET #(); ∃ Tok : IProp GF, Tok ∗ metaReaderAny rt Tok ∗ □ svRangeSpec rt Tok ∗
+        □ claimRangeSpec rt Tok ∗
         □ ({{ Tok }} (App (Val #(methods rt.ty go!"RUnlock" rt.v)) (Val #())) {{ RET #(); RT }}) }}))
 
 instance metaReadTxAny_persistent (rt : GoInterfaceOk) (RT : IProp GF) :
@@ -110,27 +128,6 @@ theorem metaRangeSpec_any (r : GoInterfaceOk) (keyName : GoString) (sel : MetaCI
   iframe HT
   iintro ⟨-, HT⟩
   iexact HT
-
-/-- **`metaReadTxAny` is weaker than a view's `metaReadTx`** (with the view's opener). -/
-theorem metaReadTx_any (rt : GoInterfaceOk) (E : CoPset) (View : MetaCI → IProp GF) (RT : IProp GF) :
-    metaReadTx rt E View RT ∗ metaViewOpen E View ⊢ metaReadTxAny rt RT := by
-  iintro ⟨#Hrt, #Ho⟩
-  unfold metaReadTx metaReadTxAny
-  iintro !> %Φ !> HRT HΦ
-  iapply Hrt $$ %Φ HRT
-  inext
-  iintro ⟨%Tok, HTok, #Hrd, #Hsv, #HRU⟩
-  iapply HΦ
-  iexists Tok
-  iframe HTok Hsv HRU
-  iunfold metaReader at Hrd
-  icases Hrd with ⟨#H1, #H2⟩
-  iunfold metaReaderAny
-  isplitr
-  · iintro !>
-    iapply metaRangeSpec_any $$ Ho H1
-  · iintro !>
-    iapply metaRangeSpec_any $$ Ho H2
 
 /-! ## The ghost view of the last value read -/
 

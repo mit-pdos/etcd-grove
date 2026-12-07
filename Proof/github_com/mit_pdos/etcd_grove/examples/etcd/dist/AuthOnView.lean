@@ -51,9 +51,10 @@ open authd
 section pure
 variable [GooseExts]
 
-/-- The KV fold as `adminDoneM`/`adminPropRes` spell it. -/
+/-- The KV fold as `adminDoneM`/`adminPropRes` spell it (lease timing S5 stage B: over the claim-masked
+log, `kvFold`'s definition). -/
 theorem kvRaftOfOn_kvFold (γk : KVNames) (L : List EntryModel) :
-    kvRaftOfOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) L = kvFold γk L := rfl
+    kvRaftOfOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) (claimMask γk.c0 L) = kvFold γk L := rfl
 
 /-- **An admin request's success at two logs with the same fold** (the member's committed log and the view's
 requested one; congruent names). -/
@@ -237,7 +238,7 @@ theorem adminReplied_V (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (ρ : R
   obtain ⟨rfl, hd⟩ := Hp
   imod srvReqLogLb_of_rlogLb ρ.raft ⊤ hE0 L $$ Hinv HL with ⟨%L₀, #HL0, %Heq⟩
   have hf : kvFold ρ.kv L = kvFold γk L₀ :=
-    (kvRaftOfOn_eqv ρ.raft ρ.kv.c0 ρ.kv.ch0 _ L L₀ Heq hc).trans (kvFold_kvCongr hk L₀)
+    (kvFold_eqv ρ.raft ρ.kv L L₀ Heq hc).trans (kvFold_kvCongr hk L₀)
   have hs : admStates ρ.kv L = admStates γk L₀ :=
     (admStates_eqv ρ.raft ρ.kv L L₀ Heq hc).trans (admStates_kvCongr hk L₀)
   imodintro

@@ -352,9 +352,21 @@ variable [GooseExts]
 
 /-- **The KV fold of the committed log `L`** (the no-mode plan, N1b-2, 2026-11-28): the auth-aware
 model `kvRaftOfOn` from the server's start (`srvAuthSt0`, the start log, the empty lease table):
-the auth state, the KV log and the lease table after `L`. -/
+the auth state, the KV log and the lease table after `L`. (Lease timing S5 stage B, ledger 2026-12-07)
+Over the entries the fold sees (`claimMask`): a revocation a later lease-primary claim superseded is
+skipped, as the fork's apply skips it. -/
 def kvFold (γk : KVNames) (L : List EntryModel) : OnState :=
-  kvRaftOfOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) L
+  kvRaftOfOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) (claimMask γk.c0 L)
+
+/-- **The latest lease-primary claim after the committed log `L`**: the `LeasePrimary` entries after the start
+numbered from `0`, the claim of an empty start backend, as every `KVNames` is built (`c0 = 0`, `log0 = [[], []]`;
+a restart keeps the cluster's names). -/
+def kvClaim (γk : KVNames) (L : List EntryModel) : w64 := claimAfter γk.c0 (W64 0) L
+
+/-- **On a log whose revocations all carry claim 0 the fold is the claim-free one** (ledger 2026-12-07). -/
+theorem kvFold_claim0 (γk : KVNames) (L : List EntryModel) (h : ∀ m ∈ L, revokesClaim0 m) :
+    kvFold γk L = kvRaftOfOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) L := by
+  unfold kvFold claimMask; rw [claimMaskFrom_claim0 _ _ L h]
 
 /-- **The KV model of the committed log `L`**: the fold's log (until N1b-2, the auth-free
 `kvRaftOf γk.c0 γk.ch0 γk.log0 L`, which it equals on a log with no `AuthEnable`: `kvModel_off`). -/
@@ -364,7 +376,8 @@ def kvModel (γk : KVNames) (L : List EntryModel) : mvcc.Log := (kvFold γk L).2
 within `w`, `kvWlOk`; `kvRaftOfOn_in`). -/
 theorem kvModel_in (γk : KVNames) (L : List EntryModel) (w : KVWl)
     (h : kvWlOk (some w) γk.log0 L) : mvcc.LogIn w.keys w.valMax (kvModel γk L) :=
-  kvRaftOfOn_in w γk.c0 γk.ch0 _ L (h w rfl).2 (h w rfl).1
+  kvRaftOfOn_in w γk.c0 γk.ch0 _ _
+    (claimMaskFrom_forall (h w rfl).2 (fun _ _ _ hd => absurd rfl hd)) (h w rfl).1
 
 /-- **The auth state after the committed log `L`**: the fold's. -/
 def kvAuth (γk : KVNames) (L : List EntryModel) : auth.AuthState := (kvFold γk L).1
@@ -381,52 +394,114 @@ theorem kvLeases_nil (γk : KVNames) : kvLeases γk [] = [] := rfl
 `AuthEnable` above `c0`, the auth state stays disabled and the model's log and table are the
 auth-free model's. -/
 theorem kvFold_off (γk : KVNames) (L : List EntryModel) (h : noAuthEnable γk.c0 L) :
-    (kvAuth γk L).enabled = false ∧ kvModel γk L = kvRaftOf γk.c0 γk.ch0 γk.log0 L ∧
-      kvLeases γk L = kvTableOf γk.c0 γk.ch0 [] L := by
-  obtain ⟨h1, h2⟩ := kvRaftOfOn_disabled γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) L rfl h
+    (kvAuth γk L).enabled = false ∧
+      kvModel γk L = kvRaftOf γk.c0 γk.ch0 γk.log0 (claimMask γk.c0 L) ∧
+      kvLeases γk L = kvTableOf γk.c0 γk.ch0 [] (claimMask γk.c0 L) := by
+  obtain ⟨h1, h2⟩ := kvRaftOfOn_disabled γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) (claimMask γk.c0 L) rfl
+    (noAuthEnable_claimMask h)
   refine ⟨h1, ?_, ?_⟩
   · unfold kvModel kvFold kvRaftOf; rw [h2]
-  · unfold kvLeases kvFold; rw [h2]; exact kvRaftSt_snd _ _ L (γk.log0, [])
+  · unfold kvLeases kvFold; rw [h2]; exact kvRaftSt_snd _ _ _ (γk.log0, [])
 
+/-- (Lease timing S5 stage B) Over the entries the fold sees (`claimMask`). -/
 theorem kvModel_off (γk : KVNames) (L : List EntryModel) (h : noAuthEnable γk.c0 L) :
-    kvModel γk L = kvRaftOf γk.c0 γk.ch0 γk.log0 L := (kvFold_off γk L h).2.1
+    kvModel γk L = kvRaftOf γk.c0 γk.ch0 γk.log0 (claimMask γk.c0 L) := (kvFold_off γk L h).2.1
 
 theorem kvLeases_off (γk : KVNames) (L : List EntryModel) (h : noAuthEnable γk.c0 L) :
-    kvLeases γk L = kvTableOf γk.c0 γk.ch0 [] L := (kvFold_off γk L h).2.2
+    kvLeases γk L = kvTableOf γk.c0 γk.ch0 [] (claimMask γk.c0 L) := (kvFold_off γk L h).2.2
 
 /-- `kvModel_off` on a plain log (`plainLogM`, the auth-off invariant's). -/
 theorem kvModel_offM (γk : KVNames) (L : List EntryModel) {lm : lease.Mode}
-    (h : plainLogM lm L) : kvModel γk L = kvRaftOf γk.c0 γk.ch0 γk.log0 L :=
+    (h : plainLogM lm L) : kvModel γk L = kvRaftOf γk.c0 γk.ch0 γk.log0 (claimMask γk.c0 L) :=
   kvModel_off γk L (noAuthEnable_of_plainLogM _ L h)
 
 /-- `kvLeases_off` on a plain log. -/
 theorem kvLeases_offM (γk : KVNames) (L : List EntryModel) {lm : lease.Mode}
-    (h : plainLogM lm L) : kvLeases γk L = kvTableOf γk.c0 γk.ch0 [] L :=
+    (h : plainLogM lm L) : kvLeases γk L = kvTableOf γk.c0 γk.ch0 [] (claimMask γk.c0 L) :=
   kvLeases_off γk L (noAuthEnable_of_plainLogM _ L h)
 
 /-- The table of a log with no `AuthEnable` never holds the id `0`. -/
 theorem kvLeases_ne0_of (γk : KVNames) (L : List EntryModel) (h : noAuthEnable γk.c0 L) :
     W64 0 ∉ (kvLeases γk L).ids := by
-  rw [kvLeases_off γk L h]; exact kvTableOf_ne0 _ _ [] L (by simp [LeaseTable.ids])
+  rw [kvLeases_off γk L h]; exact kvTableOf_ne0 _ _ [] _ (by simp [LeaseTable.ids])
 
 /-- The model's log extends the start log. -/
 theorem kvModel_extends (γk : KVNames) (L : List EntryModel) : γk.log0 <+: kvModel γk L :=
-  kvRaftOfOn_extends γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) L
+  kvRaftOfOn_extends γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) (claimMask γk.c0 L)
 
 /-- **The model grows with the raft log.** -/
 theorem kvModel_prefix (γk : KVNames) (A B : List EntryModel) (h : A <+: B) :
     kvModel γk A <+: kvModel γk B :=
-  kvRaftOfOn_prefix γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) A B h
+  kvRaftOfOn_prefix γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) _ _ (claimMaskFrom_prefix _ _ h)
 
 /-- The model grows by at most one revision per entry. -/
 theorem kvModel_length_le (γk : KVNames) (L : List EntryModel) :
-    (kvModel γk L).length ≤ γk.log0.length + L.length :=
-  kvRaftOfOn_length_le γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) L
+    (kvModel γk L).length ≤ γk.log0.length + L.length := by
+  have := kvRaftOfOn_length_le γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) (claimMask γk.c0 L)
+  unfold claimMask at this; rw [claimMaskFrom_length] at this; exact this
 
-/-- The fold after `L ++ [e]` is the step of `e` from the fold after `L`. -/
-theorem kvFold_snoc (γk : KVNames) (L : List EntryModel) (e : EntryModel) :
+/-- The fold after `L ++ [e]` is the step of `e` from the fold after `L`, for an entry that is not a
+revocation the latest claim skips (lease timing S5 stage B; `kvFold_snoc_mask` in general). -/
+theorem kvFold_snoc (γk : KVNames) (L : List EntryModel) (e : EntryModel)
+    (hs : ¬ revokeSkipped γk.c0 (kvClaim γk L) e) :
     kvFold γk (L ++ [e]) = kvEntryOn γk.c0 γk.ch0 (kvFold γk L) e := by
-  unfold kvFold; rw [kvRaftOfOn_snoc]
+  unfold kvClaim at hs; unfold kvFold claimMask
+  rw [claimMaskFrom_snoc, kvRaftOfOn_snoc, maskEntry_of_not hs]; try rfl
+
+/-- The fold after `L ++ [e]`: the step of the entry the fold sees (lease timing S5 stage B). -/
+theorem kvFold_snoc_mask (γk : KVNames) (L : List EntryModel) (e : EntryModel) :
+    kvFold γk (L ++ [e]) =
+      if revokeSkipped γk.c0 (kvClaim γk L) e then kvFold γk L else kvEntryOn γk.c0 γk.ch0 (kvFold γk L) e := by
+  unfold kvFold claimMask kvClaim
+  rw [claimMaskFrom_snoc, kvRaftOfOn_snoc, kvEntryOn_maskEntry]; try rfl
+
+/-- **The mask after an entry the claim does not skip** (lease timing S5 stage B). -/
+theorem claimMask_snoc_of (γk : KVNames) (A : List EntryModel) (m : EntryModel)
+    (hs : ¬ revokeSkipped γk.c0 (kvClaim γk A) m) :
+    claimMask γk.c0 (A ++ [m]) = claimMask γk.c0 A ++ [m] := by
+  unfold kvClaim at hs; unfold claimMask
+  rw [claimMaskFrom_snoc, maskEntry_of_not hs]
+
+/-- **The mask of a plain log is plain** (a masked entry has no data). -/
+theorem plainLogM_claimMask {lm : lease.Mode} (c₀ : w64) {L : List EntryModel} (h : plainLogM lm L) :
+    plainLogM lm (claimMask c₀ L) :=
+  claimMaskFrom_forall h (fun _ _ _ hd => absurd rfl hd)
+
+/-- **An entry whose request is no revocation is never skipped** (lease timing S5 stage B). -/
+theorem not_revokeSkipped_of_dec {c₀ c : w64} {e : EntryModel} {rq : apply.IRRModel}
+    (hdec : apply.irrDecode e.data = some rq) (hk : apply.dispatchKind rq ≠ .leaseRevoke) :
+    ¬ revokeSkipped c₀ c e := by
+  rintro ⟨-, -, -, rq', hd, hk', -⟩
+  rw [hdec] at hd; cases hd; exact hk hk'
+
+/-- (Lease timing S5 stage B, ledger 2026-12-07) **`dispatch`'s claim check is the fold's mask**: on a normal
+entry with data decoding to `rq`, applied with `v3` iff above `c₀`, `dispatch` skips `rq` at the claim `c`
+(`apply.claimSkips`) iff the fold masks the entry at `c` (`revokeSkipped`). -/
+theorem claimSkips_iff_revokeSkipped {c₀ c : w64} {m : EntryModel} {rq : apply.IRRModel} {v3 : Bool}
+    (ht : m.typ = W32 0) (hd : m.data ≠ []) (hdec : apply.irrDecode m.data = some rq)
+    (hv : v3 = decide (uint.Z c₀ < uint.Z m.index)) :
+    apply.claimSkips c rq v3 ↔ revokeSkipped c₀ c m := by
+  subst hv
+  constructor
+  · rintro ⟨h3, hk, h0, hc⟩
+    exact ⟨ht, hd, of_decide_eq_true h3, rq, hdec, hk, h0, hc⟩
+  · rintro ⟨-, -, hi, rq', hd', hk, h0, hc⟩
+    rw [hdec] at hd'; cases hd'
+    exact ⟨decide_eq_true hi, hk, h0, hc⟩
+
+/-- **A write-free entry is never a skipped revocation** (a revocation is a write, `writeKind`). -/
+theorem not_revokeSkipped_of_nonwrite {c₀ c : w64} {e : EntryModel}
+    (h : e.data = [] ∨ e.typ ≠ W32 0 ∨ ∀ rq, apply.irrDecode e.data = some rq →
+      ¬ writeKind (apply.dispatchKind rq)) :
+    ¬ revokeSkipped c₀ c e := by
+  rintro ⟨ht, hd, -, rq, hdec, hk, -⟩
+  rcases h with h | h | h
+  · exact hd h
+  · exact h ht
+  · exact h rq hdec (Or.inr (Or.inr (Or.inr (Or.inr hk))))
+
+theorem kvClaim_snoc (γk : KVNames) (L : List EntryModel) (e : EntryModel) :
+    kvClaim γk (L ++ [e]) = claimStep γk.c0 (kvClaim γk L) e := claimAfter_snoc _ _ _ _
 
 /-- The model reads only the start values `c0`, `ch0`, `log0`. -/
 theorem kvFold_congr (γk γk' : KVNames) (h0 : γk.c0 = γk'.c0) (h1 : γk.ch0 = γk'.ch0)
@@ -1918,15 +1993,18 @@ invariant owns the KV state whole there. At `γk.lg = false` the grant form is r
 (`grantPropOk_false`). (The lease-expiry stage's X7, 2026-11-04:) or, in the revocable mode, a
 revocation (`revokePropOk`), alike. (The lease-expiry plan's E3 (b):) The grant form hands its
 generated id's claim right in the revocable mode (`grantIdOwn`), which the commit deposits in the
-KV invariant (`kvGrantIds`). -/
+KV invariant (`kvGrantIds`). (Lease timing S5 stage B, ledger 2026-12-07, "the proposal and entry
+predicates admit a `LeasePrimary` request":) or, at every lease mode, a lease-primary claim
+(`primaryPropOk`), its result trivial: no write, the KV state unchanged. -/
 def reqPropOk (γk : KVNames) (rq : apply.IRRModel) (Qr : List EntryModel → IProp GF) :
     IProp GF :=
   iprop(reqPropOkW γk rq Qr ∨
     (⌜compactPropOk rq ∧ rqShape γk.lm rq ∧
         Qr = fun _ => iprop(True)⌝ ∗
       ∃ r : w64, ⌜rq.compaction = some r⌝ ∗ kvRevLbZ γk (sint.Z r + γk.cret)) ∨
-    ⌜(grantPropOk γk.lm rq ∨ revokePropOk γk.lm rq) ∧ rqShape γk.lm rq ∧
-      Qr = fun _ => iprop(True)⌝ ∗ grantIdOwn γk rq)
+    (⌜(grantPropOk γk.lm rq ∨ revokePropOk γk.lm rq) ∧ rqShape γk.lm rq ∧
+      Qr = fun _ => iprop(True)⌝ ∗ grantIdOwn γk rq) ∨
+    ⌜primaryPropOk rq ∧ rqShape γk.lm rq ∧ Qr = fun _ => iprop(True)⌝)
 
 /-- The write forms are proposals. -/
 theorem reqPropOk_of_W (γk : KVNames) (rq : apply.IRRModel) (Qr : List EntryModel → IProp GF) :
@@ -2525,6 +2603,14 @@ theorem applyStep_grow {rq : apply.IRRModel} {v3 : Bool} {x x' : apply.ApplyKV}
       · exact chainStep_grow _ hd
       · left; exact hd
 
+/-- `applyStep_grow` at a claim: a skip keeps the log (ledger 2026-12-07). -/
+theorem applyStepCl_grow {cl : w64} {rq : apply.IRRModel} {v3 : Bool} {x x' : apply.ApplyKV}
+    {out : apply.ApplyOut} (h : apply.applyStepCl cl rq v3 x x' out) :
+    x'.log = x.log ∨ ∃ cs, x'.log = x.log ++ [cs] := by
+  rcases apply.applyStepCl_or h with h | h
+  · exact applyStep_grow h
+  · rw [h]; left; rfl
+
 /-! ### Floors (the vertical slice's unit V2) -/
 
 end wait
@@ -2705,7 +2791,10 @@ def revokeArM (E : apply.AEnv GF) (ar : Loc) (rq : apply.IRRModel) (out : apply.
   | .dispatched _ _ =>
     if apply.dispatchKind rq = .leaseRevoke then
       iprop(∃ v : go_etcd_io.etcd.server.v3.etcdserver.apply.Result, ar ↦□ v ∗
-        apply.revokeAnswer E rq v.Resp' v.Err')
+        (apply.revokeAnswer E rq v.Resp' v.Err' ∨
+          -- (lease timing S5 stage B, ledger 2026-12-07) a claimed revocation the claim check skipped
+          (⌜rq.leaseRevokeClaim ≠ W64 0 ∧ v.Resp' = GoInterface.nil⌝ ∗
+            txn.errVarIs go_etcd_io.etcd.server.v3.lease.ErrNotPrimary v.Err')))
     else iprop(True)
   | _ => iprop(True)
 
@@ -2762,11 +2851,16 @@ theorem revokeAnsM_of_ar (E : apply.AEnv GF) (ar : Loc) (rq : apply.IRRModel) (o
   unfold revokeArM revokeAnsM
   by_cases hk : apply.dispatchKind rq = .leaseRevoke
   · simp only [hk, ↓reduceIte]
-    iintro ⟨%v', #Hv', Hans⟩ #Hv
+    iintro ⟨%v', #Hv', HA⟩ #Hv
     icombine Hv Hv' gives %Hvv
     subst Hvv
-    rw [hve]
-    iexact Hans
+    icases HA with (Hans | ⟨-, Herr⟩)
+    · rw [hve]
+      iexact Hans
+    · -- a skipped revocation's error is `ErrNotPrimary`'s, not `nil`
+      iunfold txn.errVarIs at Herr
+      icases Herr with ⟨%e, -, %He⟩
+      rw [hve] at He; cases He
   · simp only [hk, ↓reduceIte]
     iintro - -; itrivial
 
@@ -2781,12 +2875,14 @@ the outcome is not waived (`out.waived = false`: the apply thread found the id r
 transaction's ranges were run): a result reaches the registered proposer only then. (Strict M1,
 2026-11-06, the client/v3 track's request, decided by the coordinator) The log after's receipt
 `⧖ (logCh y'.log)`, well formed and short (the writer's facts, `srvApi.writer_facts`): what the
-clients' `kvLogOk` of the state after a write takes. -/
+clients' `kvLogOk` of the state after a write takes. (Ledger 2026-12-07) The step is the apply thread's at its
+lease-primary claim, which the waiter does not know (`apply.applyStepW`): `applyStep` for a request with claim `0`
+(`apply.applyStepW_claim0`), a claimed revocation possibly skipped. -/
 def resultIsW (E : apply.AEnv GF) (γr : ReadNames) (rq : apply.IRRModel) (F : mvcc.Log)
     (ar : Loc) (lb : mvcc.Log) : IProp GF :=
   iprop(⌜ar ≠ null⌝ ∗
     ∃ (y y' : apply.ApplyKV) (out : apply.ApplyOut),
-      ⌜apply.applyStep rq true y y' out ∧ apply.applyFloorOk rq true F y.log out ∧ y.log = lb ∧
+      ⌜apply.applyStepW rq true y y' out ∧ apply.applyFloorOk rq true F y.log out ∧ y.log = lb ∧
         out.waived = false⌝ ∗
       ⌜y.chain.authOn = E.authOn⌝ ∗
       apply.applyResultIs rq true y.log ar out ∗

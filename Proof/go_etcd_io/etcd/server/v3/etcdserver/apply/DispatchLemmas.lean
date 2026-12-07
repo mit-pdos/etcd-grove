@@ -85,6 +85,9 @@ theorem leaseGrantIs_nn (l : Loc) (a : LeaseGrantModel) : leaseGrantIs (GF := GF
 theorem leaseRevokeIs_nn (l : Loc) (a : w64) : leaseRevokeIs (GF := GF) l a ⊢ ⌜l ≠ null⌝ := by
   unfold leaseRevokeIs; iintro ⟨%h, -⟩; ipureintro; exact h
 
+theorem leasePrimaryIs_nn (l : Loc) (a : w64) : leasePrimaryIs (GF := GF) l a ⊢ ⌜l ≠ null⌝ := by
+  unfold leasePrimaryIs; iintro ⟨%h, -⟩; ipureintro; exact h
+
 theorem alarmRequestIs_nn (l : Loc) (a : AlarmModel) : alarmRequestIs (GF := GF) l a ⊢ ⌜l ≠ null⌝ := by
   unfold alarmRequestIs; iintro ⟨%h, -⟩; ipureintro; exact h
 
@@ -234,6 +237,9 @@ theorem rejErrIs_errIs (bk : GoInterface → IProp GF) (k : RejectKind) (err : G
   · iapply errVarIs_errIs _ _ $$ HN H
   · icases H with ⟨-, #H⟩; iapply authApplyErrIs_apply $$ H
   · iapply hbk $$ Hv H
+  · ihave #Hv2 := Hv
+    icases Hv2 with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, #HNP, -⟩
+    iapply errVarIs_errIs _ _ $$ HNP H
 
 /-- An applied write's error: `nil` or the quota's `ErrNoSpace`. -/
 theorem noSpaceErrIs_errIs (ns : Bool) (err : GoInterface) :

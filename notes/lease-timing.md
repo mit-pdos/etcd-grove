@@ -18,7 +18,7 @@ failing Go test and an `issues/` entry each; Perennial gets only a nondeterminis
 |---|---|---|---|
 | S1 | the Go workload, its non-vacuity test; the deployment's `WellFormed`/`Compatible` | lease-timing | workload done; wiring lands with S3 |
 | S2 | the per-machine clock in Perennial (`lease-clock/2026-12-06`) | coordinator-E's helper | design |
-| S3 | the drift condition; the statements take the workload and the assumption | lease-timing | next |
+| S3 | the drift condition; the statements take the workload and the assumption | lease-timing | stated (`Clock.EnvAssumption`), packet `lease-timing-s3-packet.md` out for review; transfer waits on Perennial (`perennial-changes.md`) |
 | S4 | etcd's stale-leader windows: reproduce, `issues/`, fork fix (`lease-s4/2026-12-06`) | coordinator-E's helper | reproducing |
 | S5 | the proof: timed lessor invariant, `Lease.expired` over the clock | lease-timing | after S2 |
 
@@ -35,6 +35,33 @@ fork's fixes of the three windows.
 ## Ledger: changes to the workload's checks
 
 Newest first, as `notes/specs-only/ledger.md`: what changed from #90's issue body, and why.
+
+### 2026-12-07: the fix's `Renew` drops `Promote`'s extension (a gap in `lease-fix2`; fix `lease-fix3`, pending the pin move)
+
+- **Gap.** In the fix (`lease-fix2/2026-12-06`, `102a12b5d8`), `lessor.Renew` sets the expiry to `now + TTL`
+  (`refresh(0)`), even right after `Promote(D)` set `now + TTL + D`. `D` is what covers the renewals the previous
+  primary A acknowledged: `waitLeaseAckWindow` accepts the current confirmation, which may have read before the
+  renewal (`c < r ≤ c + δ`), so A's promise reaches `τ_c + δ/(1−ρ) + TTL/(1+ρ)`, while the new primary B, promoted
+  at `τ_p ≥ τ_c`, then renewing at `τ_r(B) ∈ [τ_p, τ0)` (a keepalive to B, then one to A within A's window), has
+  `E_B = τ_r(B) + TTL/(1+ρ)`, up to `δ/(1−ρ)` below the promise. B's expiry pass can revoke the lease, with B's
+  current claim, before it. A bug in our fix, not upstream: no `issues/` entry (coordinator, 2026-12-07). Found
+  writing stage B's ghost (`lease-timing-s5.md` §10, the renewal row).
+- **Evidence.** The fork's `TestLessorRenewKeepsPromoteExtension` (`server/lease/lessor_promote_renew_test.go`,
+  `834e719` on `lease-fix3/2026-12-07`), at `102a12b5d8`:
+  ```
+  lessor_promote_renew_test.go:63: remaining after Promote(5s): 14.99999924s; after Renew: 9.99999972s
+  lessor_promote_renew_test.go:65: Renew lowered the expiry below Promote's: remaining 14.99999924s after Promote(5s), 9.99999972s after Renew
+  --- FAIL: TestLessorRenewKeepsPromoteExtension (0.00s)
+  ```
+- **Fix** (approved in principle, coordinator-E #90 7469179336). While primary, `Renew` keeps
+  `max(old expiry, now + TTL)` (`Lease.refreshKeepLater`, `8604c13`, branch `lease-fix3/2026-12-07` of
+  upamanyus/etcd, off `lease-fix2`). With it the test passes, and so do the lease unit tests
+  (`go test ./lease/...`), the three S4 reproductions (`TestLeaseRenewAcknowledgedByStaleLeader`,
+  `TestLeaseRevokedByStaleLeaderAfterRenewal`, `TestLeaseTimeToLiveNotFoundAtStaleLeader`, gofail build), the
+  lease e2e subset (`-run 'TestCtlV3Lease|TestLeaseGrant|TestLeaseRevoke|TestLeaseKeepAlive|TestLeaseTimeToLive|TestLeaseLeases'`,
+  15 tests, `ok` in 310s), the lease integration tests (`./integration -run 'TestV3Lease|TestLease'`, `ok` in 124s)
+  and this workload's fault test (`LT_FAULT=1`, 6 cycles, 0 early removals, 76s). The pin
+  stays at `102a12b5d8` until it moves with the rest of S5.
 
 ### 2026-12-06: the scw becomes a lease-based cache (#90 7462849618, 7462876900, 7463079220)
 

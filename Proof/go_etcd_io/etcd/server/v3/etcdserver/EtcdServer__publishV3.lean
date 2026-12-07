@@ -65,39 +65,6 @@ theorem monitorReq_irrMemberAttrSet (lid : w64) (name : GoString) (urls : List G
   · intro a h; simp only [Option.some.injEq] at h; rw [← h]
   · intro v h; simp [apply.irrEmpty] at h
 
-/-- `ctxValueFrom` is transitive. -/
-theorem ctxValueFrom_trans' {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
-    [_root_.Perennial.context.Assumptions]
-    (a b c : GoInterfaceOk) :
-    _root_.Perennial.context.ctxValueFrom (GF := GF) a b ∗ _root_.Perennial.context.ctxValueFrom b c ⊢
-      _root_.Perennial.context.ctxValueFrom a c := by
-  iintro ⟨#H1, #H2⟩
-  unfold _root_.Perennial.context.ctxValueFrom
-  iintro !> %k %R %hk #Hv
-  iapply H2
-  · ipureintro; exact hk
-  iapply H1
-  · ipureintro; exact hk
-  iexact Hv
-
-/-- A child of `Background()` (`ctxValueFrom`) carries no span (`trace.spanCtxOk`). -/
-theorem spanCtxOk_bgFrom' {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
-    [_root_.Perennial.context.Assumptions]
-    (ctx : GoInterfaceOk) :
-    isPkgInit (PROP := IProp GF) pkg_id.context ∗
-      _root_.Perennial.context.ctxValueFrom (GF := GF) _root_.Perennial.context.backgroundCtxVal ctx ⊢
-      trace.spanCtxOk ctx := by
-  iintro ⟨#Hpkg, #Hf⟩
-  iapply trace.spanCtxOk_of_spanCtxOkC
-  iframe Hpkg
-  iapply trace.spanCtxOkC_from _root_.Perennial.context.backgroundCtxVal ctx
-  iframe Hf
-  unfold trace.spanCtxOkC
-  iexists (· = interface.nil)
-  isplitl []
-  · iintro !> %v %hv; ileft; ipureintro; exact hv
-  iapply _root_.Perennial.context.ctxValue_background
-
 end defs
 
 /-- At most `etcdURLCountMax` strings of at most `etcdURLLenMax` bytes, joined by a separator of
@@ -138,7 +105,7 @@ theorem EtcdServer.publishV3.wp_proof [HasExt clockExt]
   icases Hperm with ⟨#Hreq, #HlgOk, ⟨%lid, #Hmid, #Hprop⟩⟩
   iunfold srvLoggerOk at HlgOk
   icases HlgOk with ⟨%l, #Hlgf, #Hlgok⟩
-  iunfold srvReadyCloser at Hrc
+  iunfold srvPublishRes at Hrc
   icases Hrc with ⟨Hch, #Hattr, Hlt, HRD⟩
   iunfold srvAttrsRO at Hattr
   icases Hattr with ⟨%name, %sl, %urls, #Hname, #Hcu, #Hsl, %Hufit⟩
@@ -146,7 +113,7 @@ theorem EtcdServer.publishV3.wp_proof [HasExt clockExt]
   icases Hrd with ⟨%vd, #Hvd⟩
   iunfold srvReadFieldsAtM at Hvd
   icases Hvd with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, ⟨%log₀, #Hlb, -⟩, -, -, -, -, -, -, -,
-    #Hstpf, #Hstpc, -, #Hlck⟩
+    #Hstpf, #Hstpc, -, #Hlck, -⟩
   wp_auto
   wp_apply +noauto hMID s lid
   · iframe #
@@ -292,6 +259,8 @@ theorem EtcdServer.publishV3.wp_proof [HasExt clockExt]
   ipersist LeaseRevoke
   ipersist Alarm
   ipersist LeaseCheckpoint
+  ipersist LeaseRevokeClaim
+  ipersist LeasePrimary
   ipersist AuthEnable
   ipersist AuthDisable
   ipersist AuthStatus
@@ -321,7 +290,7 @@ theorem EtcdServer.publishV3.wp_proof [HasExt clockExt]
     isplitr
     · have h0 : (W64 0 : w64) = 0 := by decide
       rw [h0]; iexact ID
-    repeat (isplitr; · iexists _; iframe #; try (ipureintro; simp))
+    repeat (isplitr; · first | (iexists _; iframe #; try (ipureintro; simp)) | (rw [show (W64 0 : w64) = 0 by decide]; iexact LeaseRevokeClaim))
     iexists _; iframe #; try (ipureintro; simp)
   imod HNR with Hid
   -- `s.raftRequest(ctx, …)`, with the monitors' permission for the request

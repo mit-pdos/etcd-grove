@@ -54,13 +54,13 @@ abbrev apply.uberApplier.Apply.kvSpecL : Prop :=
   ∀ (E : apply.AEnv GF) (p : Loc) (opts : go_etcd_io.etcd.server.v3.etcdserver.apply.ApplierOptions)
     (x : apply.ApplyKV) (r : Loc) (rq : apply.IRRModel) (skip v3 : Bool) (F : mvcc.Log)
     (Pre Q Post : IProp GF) (rs : apply.RestM) (ci : apply.Chain)
-    (L : List auth.AuthState → IProp GF) (hs : List auth.AuthState) (T : List w64),
+    (L : List auth.AuthState → IProp GF) (hs : List auth.AuthState) (T : List w64) (cl : w64),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗ apply.uberIs E p opts ∗
       apply.irrWrapperIs r rq skip ∗ apply.uberOwn E p x.chain ∗ apply.kvOwnPre v3 E x.log Pre Q Post ∗
-      apply.certPreVW v3 E x.chain rq x.log
-        (apply.kvOutLT E.authMode E.lg hs (auth.authInfoM (apply.principalOf rq)) ci rq x.log T) ∗
+      apply.certPreVW v3 E x.chain rq x.log (fun oc => And (Not (apply.claimSkips cl rq v3))
+        (apply.kvOutLT E.authMode E.lg hs (auth.authInfoM (apply.principalOf rq)) ci rq x.log T oc)) ∗
       ⌜apply.rqOk E.lm x.log rq ∧ apply.dispatchOk E.authOn rq⌝ ∗
-      ⌜(E.lg = true → apply.winTgtL E.authMode hs (auth.authInfoM (apply.principalOf rq)) ci rq x.log E.win T) ∧
+      ⌜(E.lg = true → ¬ apply.claimSkips cl rq v3 → apply.winTgtL E.authMode hs (auth.authInfoM (apply.principalOf rq)) ci rq x.log E.win T) ∧
           (E.lg = false → E.win = none)⌝ ∗
       ⌜skip = true → rq.txn.isSome = true⌝ ∗ srvApi.kvLogLb E.γs F ∗ apply.applyTok E ∗
       E.FS ∗ (if v3 then apply.ciSplit E Pre else iprop(True)) ∗ E.RO rs ∗
@@ -75,7 +75,7 @@ abbrev apply.uberApplier.Apply.kvSpecL : Prop :=
       apply.cPost v3 Pre Post (apply.applyNoEff rq v3 x x' T rs out) ∗
       apply.ltHalf E (apply.revokeIdsA rq v3 out T) ∗
       E.RO (apply.revokeRestA T rq v3 out (apply.restOut rq v3 out rs)) ∗ apply.revokeAnsRA E rq out ar ∗
-      ⌜apply.applyStep rq v3 x x' out ∧ (out = .rejected ∨ ∃ o, out = .dispatched o skip) ∧
+      ⌜apply.applyStepCl cl rq v3 x x' out ∧ (out = .rejected ∨ ∃ o, out = .dispatched o skip) ∧
         apply.applyFloorOk rq v3 F x.log out⌝ ∗
       apply.resTrace ar ∗ apply.applyResultIs rq v3 x.log ar out ∗
       apply.applyAuthRes E.authMode x.chain rq v3 out ∗ L hs ∗
@@ -118,7 +118,7 @@ theorem apply.applierKVL_cur (E : apply.AEnv GF) (p : Loc) (a : GoInterface) (ci
 theorem apply.uberApplier.Apply.wp_kvL
     (hD : apply.uberApplier.dispatch.kvSpecL (GF := GF) (hG := hG)) :
     apply.uberApplier.Apply.kvSpecL (GF := GF) (hG := hG) := by
-  intro E p opts x r rq skip v3 F Pre Q Post rs ci L hs T
+  intro E p opts x r rq skip v3 F Pre Q Post rs ci L hs T cl
   wp_start as ⟨#Hu, #Hw, Hown, Hkv, #Hcp, %Hok, %Hwin, %Hskip, #HF, Htt, HFS, HSp, HRO, HLt, Hrv, #Hbase, HL, %Hx⟩
   obtain ⟨Hch, Hkk⟩ := Hx
   iunfold apply.uberOwn at Hown
@@ -151,7 +151,7 @@ theorem apply.uberApplier.Apply.wp_kvL
         E.RO (apply.revokeRest T rq v3 o (apply.restAfter rq v3 rs)) ∗
         apply.cPost v3 Pre Post (o.logAfter x.log = x.log ∧ apply.revokeIds rq v3 o T = T ∧
           apply.revokeRest T rq v3 o (apply.restAfter rq v3 rs) = rs) ∗
-        ⌜apply.dispatchStep x.chain rq v3 x.log o ∧ apply.chainAfter rq v3 x.chain c' ∧
+        ⌜apply.dispatchStepCl cl x.chain rq v3 x.log o ∧ apply.chainAfter rq v3 x.chain c' ∧
           apply.kvFloorOk rq v3 F x.log o ∧ a' = GoInterface.ok ai ∧ c' = x.chain⌝ ∗
         (∀ _ : v3 = true, apply.chainClass E.authMode (apply.principalOf rq) x.chain rq o) ∗
         apply.resTrace ar ∗ L hs ∗
@@ -164,7 +164,7 @@ theorem apply.uberApplier.Apply.wp_kvL
     · iapply apply.rdLend_kvOwnPre
     imodintro
     iintro %Φ' ⟨Hres, Ha, Hkv, Htt, HFS, HSp, HRO, HLt, Hrv, HL⟩ HΦ'
-    iapply (hD E p opts x.chain (.ok ai) r rq skip v3 x.log F Pre Q Post rs (apply.principalOf rq) ci L hs T)
+    iapply (hD E p opts x.chain (.ok ai) r rq skip v3 x.log F Pre Q Post rs (apply.principalOf rq) ci L hs T cl)
       $$ [Hres Ha Hkv Htt HFS HSp HRO HLt Hrv HL]
     · iframe #
       iframe Hres Ha Hkv Htt HFS HSp HRO HLt Hrv HL
@@ -200,8 +200,10 @@ theorem apply.uberApplier.Apply.wp_kvL
       ipureintro; exact HcE
     isplitr
     · ipureintro
-      exact ⟨⟨Hskip, Hst.1, rfl, Hst.2.1, (apply.dispatchCrev_nonCmp _ _ _ _
-        (fun h => by simp [apply.authKVKind, apply.isKVKind, h] at Hkk)).symm⟩, Or.inr ⟨o, rfl⟩, Hst.2.2.1⟩
+      have hA := apply.applyStepCl_of_dispatch (cl := cl) Hskip Hst.1 Hst.2.1
+      rw [apply.dispatchCrev_nonCmp _ _ _ _
+        (fun h => by simp [apply.authKVKind, apply.isKVKind, h] at Hkk)] at hA
+      exact ⟨hA, Or.inr ⟨o, rfl⟩, Hst.2.2.1⟩
     isplitr
     · ipureintro
       intro o' ho' hv
@@ -234,7 +236,8 @@ theorem apply.uberApplier.Apply.wp_kvL
     isplitr
     · simp only [apply.revokeAnsRA]; itrivial
     isplitr
-    · ipureintro; exact ⟨⟨Hna, rfl⟩, Or.inl rfl, trivial⟩
+    · ipureintro
+      exact ⟨apply.applyStepCl_of (apply.not_claimSkips_admin Hok.1 Hna) ⟨Hna, rfl⟩, Or.inl rfl, trivial⟩
     isplitl []
     · iapply apply.resTrace_err ar v Hvf.1 $$ Hv
     isplitr []

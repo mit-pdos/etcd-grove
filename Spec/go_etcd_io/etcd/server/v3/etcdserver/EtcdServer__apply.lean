@@ -134,7 +134,7 @@ abbrev EtcdServer.apply.specAt (P : auth.AuthMode → Prop) : Prop :=
           srvGoRes s ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvAppliedOwn γr g' ∗
           srvWTTaken γp.cnt (w + ms.length) ∗
           (∃ (x' : apply.ApplyKV) (sa' : auth.AuthState), srvApplyKVM E.authOn s E ρ.wait x' sa' ∗
-            ⌜entriesStep (ciEff γ st.k) ms x x'⌝ ∗ appliedLogAt γr g' x'.log ∗
+            ⌜entriesStep (ciEff γ st.k) (srvClaimsM E.authOn γr A) ms x x'⌝ ∗ appliedLogAt γr g' x'.log ∗
             kvAppliedM E.authOn γr.raft γr.kv (ghostOf rp (A ++ ms)) x' sa' ∗
             srvRestRM E.authOn E γr rp (A ++ ms)) ∗ ciLoadSup γr.raft.raft.cl γ st' ∗
           ⌜uint.Z g' = uint.Z γr.raft.ai0 + (ghostOf rp (A ++ ms)).length ∧

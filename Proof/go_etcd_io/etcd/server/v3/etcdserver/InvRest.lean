@@ -1428,7 +1428,7 @@ theorem srvRest_applyG (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryMode
       (appliedTable γr A).ids
       (apply.restAfter rq v3 (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A))) Hgo
     have hTt : appliedTable γr (A ++ [m]) = dispatchTable x.chain rq v3 (appliedTable γr A) := by
-      rw [appliedTable_snoc]
+      rw [appliedTable_snoc γr A m (not_revokeSkipped_of_dec hdec hrev)]
       unfold kvTable
       rw [if_pos ht, if_neg hd]
       simp only [hdec]

@@ -94,6 +94,8 @@ theorem compactResultIs_of (E : apply.AEnv GF) (γr : ReadNames) (rq rq' : apply
   iunfold resultIsW at Hres
   icases Hres with ⟨%Hnn, %y, %y', %out, %Hst, -, Hres, -⟩
   obtain ⟨hstep, -, -, hwv⟩ := Hst
+  -- (ledger 2026-12-07) a compaction is no revocation: its step is `applyStep`
+  replace hstep := apply.applyStepW_kind (by rw [hk]; decide) hstep
   cases out with
   | skipped => simp [apply.ApplyOut.waived] at hwv
   | rejected =>
@@ -339,6 +341,8 @@ theorem EtcdServer.Compact.wp_proof
   ipersist LeaseRevoke
   ipersist Alarm
   ipersist LeaseCheckpoint
+  ipersist LeaseRevokeClaim
+  ipersist LeasePrimary
   ipersist AuthEnable
   ipersist AuthDisable
   ipersist AuthStatus
@@ -369,7 +373,7 @@ theorem EtcdServer.Compact.wp_proof
     isplitr
     · have h0 : (W64 0 : w64) = 0 := by decide
       rw [h0]; iexact ID
-    repeat (isplitr; · iexists _; iframe #; try (ipureintro; simp))
+    repeat (isplitr; · first | (iexists _; iframe #; try (ipureintro; simp)) | (rw [show (W64 0 : w64) = 0 by decide]; iexact LeaseRevokeClaim))
     -- the compaction: the caller's request, at its revision
     isplitr
     · iexists p
@@ -381,7 +385,7 @@ theorem EtcdServer.Compact.wp_proof
         · iexact Revision
       iexists rv.Physical'
       iexact Physical
-    repeat (isplitr; · iexists _; iframe #; try (ipureintro; simp))
+    repeat (isplitr; · first | (iexists _; iframe #; try (ipureintro; simp)) | (rw [show (W64 0 : w64) = 0 by decide]; iexact LeaseRevokeClaim))
     iexists _; iframe #; try (ipureintro; simp)
   (try wp_auto)
   -- the proposal, in compaction mode's form (`compactPropOk`)

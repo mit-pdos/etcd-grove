@@ -53,10 +53,10 @@ theorem kvModel_snoc_state (γk : KVNames) (L : List EntryModel) (e : EntryModel
     (rq : apply.IRRModel) (hch : γk.ch0 = apply.alarmChain false false false)
     (h0 : γk.log0 ≠ []) (ht : e.typ = W32 0) (hd : e.data ≠ [])
     (hdec : apply.irrDecode e.data = some rq) (hidx : uint.Z γk.c0 < uint.Z e.index)
-    (hL : noAuthEnable γk.c0 L) :
+    (hL : noAuthEnable γk.c0 L) (hrv : apply.dispatchKind rq ≠ .leaseRevoke) :
     kvModelSt γk (L ++ [e]) = kvReqStep rq (kvModelSt γk L) := by
   have hs : (kvFold γk (L ++ [e])).2 = kvEntrySt γk.c0 γk.ch0 (kvFold γk L).2 e := by
-    rw [kvFold_snoc]; exact kvEntryOn_snd_disabled _ _ _ e (kvFold_off γk L hL).1
+    rw [kvFold_snoc γk L e (not_revokeSkipped_of_dec hdec hrv)]; exact kvEntryOn_snd_disabled _ _ _ e (kvFold_off γk L hL).1
   have h1 : kvModel γk (L ++ [e]) = kvEntry γk.c0 γk.ch0 (kvLeases γk L) (kvModel γk L) e := by
     unfold kvModel; rw [hs]; rfl
   have h2 : kvLeases γk (L ++ [e]) = kvTable γk.c0 γk.ch0 (kvLeases γk L) e := by
@@ -69,21 +69,22 @@ theorem kvModel_snoc_state (γk : KVNames) (L : List EntryModel) (e : EntryModel
 /-- **A plain committed log's state has no lease** (unit T3, L3a). -/
 theorem kvModelSt_plain (γk : KVNames) (L : List EntryModel) (h : plainLogM .none L) :
     kvModelSt γk L = kvStateOf (kvModel γk L) := by
-  unfold kvModelSt; rw [kvLeases_offM γk L h, kvTableOf_plainM _ _ L h]
+  unfold kvModelSt
+  rw [kvLeases_offM γk L h, kvTableOf_plainM _ _ _ (claimMaskFrom_forall h (fun _ _ _ hd => absurd rfl hd))]
 
 /-- A write-free entry keeps the model's log. -/
 theorem kvModel_snoc_nonwrite (γk : KVNames) (L : List EntryModel) (e : EntryModel)
     (h : e.data = [] ∨ e.typ ≠ W32 0 ∨ ∀ rq, apply.irrDecode e.data = some rq →
       ¬ writeKind (apply.dispatchKind rq)) :
     kvModel γk (L ++ [e]) = kvModel γk L := by
-  unfold kvModel; rw [kvFold_snoc, kvEntryOn_snd_nonwrite _ _ _ e h]
+  unfold kvModel; rw [kvFold_snoc γk L e (not_revokeSkipped_of_nonwrite h), kvEntryOn_snd_nonwrite _ _ _ e h]
 
 /-- A write-free entry keeps the model's lease table (unit T3, L3a). -/
 theorem kvLeases_snoc_nonwrite (γk : KVNames) (L : List EntryModel) (e : EntryModel)
     (h : e.data = [] ∨ e.typ ≠ W32 0 ∨ ∀ rq, apply.irrDecode e.data = some rq →
       ¬ writeKind (apply.dispatchKind rq)) :
     kvLeases γk (L ++ [e]) = kvLeases γk L := by
-  unfold kvLeases; rw [kvFold_snoc, kvEntryOn_snd_nonwrite _ _ _ e h]
+  unfold kvLeases; rw [kvFold_snoc γk L e (not_revokeSkipped_of_nonwrite h), kvEntryOn_snd_nonwrite _ _ _ e h]
 
 /-- A write-free entry keeps the model's state (unit T3, L3a). -/
 theorem kvModelSt_snoc_nonwrite (γk : KVNames) (L : List EntryModel) (e : EntryModel)
@@ -222,16 +223,124 @@ theorem kvRaftOfOn_ops (c₀ : w64) (ch : apply.Chain) :
       rw [this, List.foldl_cons]
       exact kvRaftOfOn_ops c₀ ch A _ hA
 
+/-- The claim's step on a raft entry (lease timing S5 stage B): `claimStep` at an entry above the start, which
+reads only its type and data (as `kvOpOn` reads `kvEntryOn`). -/
+def claimStepLE (c : w64) (x : LogEntry) : w64 := claimStep (W64 0) c ⟨x.term, W64 1, x.type, x.data⟩
+
+/-- A raft entry the latest claim `c` skips: `revokeSkipped` at an entry above the start. -/
+def revokeSkippedLE (c : w64) (x : LogEntry) : Prop := revokeSkipped (W64 0) c ⟨x.term, W64 1, x.type, x.data⟩
+
+open Classical in
+/-- **The requested entries the fold sees**: the requested entries but the revocations their latest claim skips. -/
+def dropSkippedFrom : w64 → List LogEntry → List LogEntry
+  | _, [] => []
+  | c, x :: l => (if revokeSkippedLE c x then [] else [x]) ++ dropSkippedFrom (claimStepLE c x) l
+
+theorem claimStep_above (c₀ c : w64) (m : EntryModel) (h : uint.Z c₀ < uint.Z m.index) :
+    claimStep c₀ c m = claimStepLE c m.toLE := by
+  have h1 : uint.Z (W64 0) < uint.Z (W64 1) := by decide
+  unfold claimStepLE claimStep EntryModel.toLE
+  simp only [h, h1, and_true]
+
+theorem revokeSkipped_above (c₀ c : w64) (m : EntryModel) (h : uint.Z c₀ < uint.Z m.index) :
+    revokeSkipped c₀ c m ↔ revokeSkippedLE c m.toLE := by
+  have h1 : uint.Z (W64 0) < uint.Z (W64 1) := by decide
+  unfold revokeSkippedLE revokeSkipped EntryModel.toLE
+  simp only [h, h1, true_and]
+
+/-- A revocation is no claim: a skipped entry leaves the claim. -/
+theorem claimStep_of_skipped {c₀ c : w64} {m : EntryModel} (h : revokeSkipped c₀ c m) :
+    claimStep c₀ c m = c := by
+  obtain ⟨ht, hd, hi, rq, hdec, hk, -⟩ := h
+  unfold claimStep
+  rw [if_pos ⟨ht, hd, hi⟩, hdec]
+  simp [hk]
+
+/-- An entry with no data, or not normal, leaves the claim and is not skipped. -/
+theorem claimStep_of_noop {c₀ c : w64} {m : EntryModel} (h : m.data = [] ∨ m.typ ≠ W32 0) :
+    claimStep c₀ c m = c ∧ ¬ revokeSkipped c₀ c m := by
+  constructor
+  · unfold claimStep
+    rw [if_neg]
+    rintro ⟨ht, hd, -⟩
+    rcases h with h | h
+    · exact hd h
+    · exact h ht
+  · rintro ⟨ht, hd, -⟩
+    rcases h with h | h
+    · exact hd h
+    · exact h ht
+
+/-- **The mask commutes with the requested entries** (lease timing S5 stage B): above the start, the requested
+entries of the masked log are the requested entries but the skipped revocations, a function of the requested
+entries alone (claims numbered by `LeasePrimary` entries, not by raft's indices). -/
+theorem opsOf_claimMaskFrom (c₀ : w64) :
+    ∀ (c : w64) (A : List EntryModel), (∀ m ∈ A, uint.Z c₀ < uint.Z m.index) →
+      opsOf ((claimMaskFrom c₀ c A).map EntryModel.toLE) = dropSkippedFrom c (opsOf (A.map EntryModel.toLE))
+  | _, [], _ => rfl
+  | c, m :: A, h => by
+    classical
+    have hA : ∀ m' ∈ A, uint.Z c₀ < uint.Z m'.index := fun m' hm' => h m' (List.mem_cons_of_mem _ hm')
+    have hm := h m (List.mem_cons_self ..)
+    have ih := opsOf_claimMaskFrom c₀ (claimStep c₀ c m) A hA
+    show opsOf ((maskEntry c₀ c m :: claimMaskFrom c₀ (claimStep c₀ c m) A).map EntryModel.toLE) = _
+    by_cases hn : m.toLE.isFiller ∨ m.toLE.isEmptyV2
+    · -- a filler or an empty v2 entry: neither side sees it, and it leaves the claim
+      have hno : m.data = [] ∨ m.typ ≠ W32 0 := by
+        rcases hn with ⟨hd, -⟩ | ⟨hd, -⟩
+        · exact Or.inl hd
+        · exact Or.inl hd
+      obtain ⟨hc, hs⟩ := claimStep_of_noop (c₀ := c₀) (c := c) hno
+      rw [hc] at ih
+      rw [maskEntry_of_not hs, hc]
+      have e1 : opsOf ((m :: A).map EntryModel.toLE) = opsOf (A.map EntryModel.toLE) := by
+        rcases hn with h' | h' <;> simp [opsOf, h']
+      have e2 : opsOf ((m :: claimMaskFrom c₀ c A).map EntryModel.toLE) =
+          opsOf ((claimMaskFrom c₀ c A).map EntryModel.toLE) := by
+        rcases hn with h' | h' <;> simp [opsOf, h']
+      rw [e1, e2, ih]
+    · have hf : ¬ m.toLE.isFiller := fun h' => hn (Or.inl h')
+      have hv : ¬ m.toLE.isEmptyV2 := fun h' => hn (Or.inr h')
+      have e1 : opsOf ((m :: A).map EntryModel.toLE) = m.toLE :: opsOf (A.map EntryModel.toLE) := by
+        simp [opsOf, hf, hv]
+      rw [e1]
+      show _ = (if revokeSkippedLE c m.toLE then [] else [m.toLE]) ++
+        dropSkippedFrom (claimStepLE c m.toLE) (opsOf (A.map EntryModel.toLE))
+      rw [← claimStep_above c₀ c m hm, ← ih]
+      by_cases hs : revokeSkipped c₀ c m
+      · -- skipped: the masked entry is a filler, and the claim stays
+        have hsLE : revokeSkippedLE c m.toLE := (revokeSkipped_above c₀ c m hm).1 hs
+        have hfm : (({ m with data := [] } : EntryModel)).toLE.isFiller := ⟨rfl, hs.1⟩
+        unfold maskEntry
+        rw [if_pos hs, if_pos hsLE, claimStep_of_skipped hs]
+        simp [opsOf, hfm]
+      · have hsLE : ¬ revokeSkippedLE c m.toLE := fun h' => hs ((revokeSkipped_above c₀ c m hm).2 h')
+        rw [maskEntry_of_not hs, if_neg hsLE]
+        simp [opsOf, hf, hv]
+
 /-- **The KV model of two logs with the same requested entries** is the same (2026-10-27): the
 server's two logs (`srvEqv`), its start's consistent index at most the start index. -/
+theorem kvFold_eqv (γ : ServerRaftNames) (γk : KVNames) (A B : List EntryModel)
+    (h : srvEqv γ A B) (hc : uint.Z γk.c0 ≤ uint.Z γ.ai0) : kvFold γk A = kvFold γk B := by
+  obtain ⟨hA, hB, hops⟩ := h
+  have hst : kvFold γk A = kvFold γk B := by
+    -- (lease timing S5 stage B) over the masks, which commute with `opsOf` (`opsOf_claimMaskFrom`)
+    have hA' := srvIdxOkW_above _ _ A hA hc
+    have hB' := srvIdxOkW_above _ _ B hB hc
+    have hmA : ∀ m ∈ claimMask γk.c0 A, uint.Z γk.c0 < uint.Z m.index :=
+      claimMaskFrom_forall hA' (fun m hm => hA' m hm)
+    have hmB : ∀ m ∈ claimMask γk.c0 B, uint.Z γk.c0 < uint.Z m.index :=
+      claimMaskFrom_forall hB' (fun m hm => hB' m hm)
+    unfold kvFold
+    rw [kvRaftOfOn_ops γk.c0 γk.ch0 _ _ hmA, kvRaftOfOn_ops γk.c0 γk.ch0 _ _ hmB]
+    unfold claimMask
+    rw [opsOf_claimMaskFrom _ _ A hA', opsOf_claimMaskFrom _ _ B hB', hops]
+  exact hst
+
 theorem kvModel_eqv (γ : ServerRaftNames) (γk : KVNames) (A B : List EntryModel)
     (h : srvEqv γ A B) (hc : uint.Z γk.c0 ≤ uint.Z γ.ai0) :
     kvModel γk A = kvModel γk B ∧ kvLeases γk A = kvLeases γk B := by
-  obtain ⟨hA, hB, hops⟩ := h
-  have hst : kvFold γk A = kvFold γk B := by
-    unfold kvFold
-    rw [kvRaftOfOn_ops γk.c0 γk.ch0 A _ (srvIdxOkW_above _ _ A hA hc),
-      kvRaftOfOn_ops γk.c0 γk.ch0 B _ (srvIdxOkW_above _ _ B hB hc), hops]
+  have hst := kvFold_eqv γ γk A B h hc
   exact ⟨by unfold kvModel; rw [hst], by unfold kvLeases; rw [hst]⟩
 
 end opsModel
@@ -603,7 +712,8 @@ theorem kv_prop_auW (γ : ServerRaftNames) (γk : KVNames) (d : List w8) (rq : a
         omega
       have hst : kvModelSt γk (L ++ [e]) = kvOpStep op σ := by
         rw [kvModel_snoc_state γk L e rq Hok.2.2.2.1 Hok.2.2.2.2.1.1 het hdata
-          (by rw [hed]; exact hdec) hidxe (noAuthEnable_of_plainLogM _ L Hok.1), Hag]
+          (by rw [hed]; exact hdec) hidxe (noAuthEnable_of_plainLogM _ L Hok.1)
+          (fun h => by rcases hplain.2 with h' | h' | h' | h' | h' <;> rw [h'] at h <;> cases h), Hag]
         unfold kvReqStep; rw [hop]
       ihave #Hw' := kvWork_snoc γ.raft γk L e (hsh e het hed hshape)
         (fun h => absurd het h) (entryPutsOk_of_data e d rq hed hdec hk) (attrEntryOk_of _ e d rq hed hdec ha)
@@ -678,7 +788,8 @@ theorem kv_prop_auW (γ : ServerRaftNames) (γk : KVNames) (d : List w8) (rq : a
         omega
       have hst : kvModelSt γk (L ++ [e]) = kvOpStep op σ := by
         rw [kvModel_snoc_state γk L e rq Hok.2.2.2.1 Hok.2.2.2.2.1.1 het hdata
-          (by rw [hed]; exact hdec) hidxe (noAuthEnable_of_plainLogM _ L Hok.1), Hag]
+          (by rw [hed]; exact hdec) hidxe (noAuthEnable_of_plainLogM _ L Hok.1)
+          (fun h => by rcases hplain.2 with h' | h' | h' | h' | h' <;> rw [h'] at h <;> cases h), Hag]
         unfold kvReqStep; rw [hop]
       ihave #Hw' := kvWork_snoc γ.raft γk L e (hsh e het hed hshape)
         (fun h => absurd het h) (entryPutsOk_of_data e d rq hed hdec hk) (attrEntryOk_of _ e d rq hed hdec ha)
@@ -819,7 +930,7 @@ theorem kv_prop_au_grant (γ : ServerRaftNames) (γk : KVNames) (d : List w8)
       cases h
       rcases hform.1 with hg | hr
       · exact Or.inr (Or.inr (Or.inl hg))
-      · exact Or.inr (Or.inr (Or.inr hr))
+      · exact Or.inr (Or.inr (Or.inr (Or.inl hr)))
     have hsh : entryShape γk.lm e :=
       ⟨fun _ => Or.inr ⟨rq, by rw [hed]; exact hdec, ⟨id, hid⟩, hform.2⟩, fun h => absurd het h⟩
     ihave #Hecl : entryClaim γk.ids e $$ []
@@ -854,6 +965,97 @@ theorem kv_prop_au_grant (γ : ServerRaftNames) (γk : KVNames) (d : List w8)
     iintro !>
     itrivial
 
+/-- **A lease-primary claim's update, from the KV invariant** (lease timing S5 stage B, ledger 2026-12-07,
+"the proposal and entry predicates admit a `LeasePrimary` request"): the claim is no write, so the commit
+keeps the KV state's ghost variable (`kvModelSt_snoc_nonwrite`) and needs no client's update nor the share;
+the entry is plain in every mode (`plainEntryM`'s claim disjunct), of a good shape, claims nothing. The
+result is `True`. -/
+theorem kv_prop_au_primary (γ : ServerRaftNames) (γk : KVNames) (d : List w8)
+    (rq : apply.IRRModel) (hdec : apply.irrDecode d = some rq) (hk : apply.irrPutsLe etcdKeyMax rq)
+    (id : w64) (γf : GName) (hid : apply.irrId rq = some id)
+    (E : CoPset) (hE : ↑kvN ⊆ E)
+    (hform : primaryPropOk rq ∧ rqShape γk.lm rq) :
+    ⊢ kvInv (GF := GF) γ γk -∗ idClaim γk.ids id d γf -∗ idRegd γk.ids id ={E}=∗
+      srvPropAu1 γ d (fun _ => iprop(True)) := by
+  have Hdisj := kvN_raftN
+  have hkk : apply.dispatchKind rq = .leasePrimary := hform.1.1
+  have hnw := primaryPropOk_nonwrite rq hform.1
+  iintro #Hinv #Hcl #Hreg
+  imodintro
+  unfold srvPropAu1
+  iauintro
+  unfold atomic_acc
+  iunfold kvInv at Hinv
+  icases Hinv with ⟨#Hinv, -⟩
+  have HkvM := kvMainN_sub
+  iinv Hinv with >Hi Hclose
+  icases Hi with ⟨%L, HL, Hσ, %Hok, #Hw, HG⟩
+  isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
+  iapply fupd_mask_intro (Std.LawfulSet.empty_subset)
+  iintro Hmask
+  iexists L
+  iframe HL
+  isplit
+  · iintro HL
+    imod Hmask with -
+    imod Hclose $$ [HL Hσ HG] with -
+    · inext; iexists L; iframe HL Hσ Hw HG; ipureintro; exact Hok
+    imodintro
+    itrivial
+  · iintro %e ⟨%He, HL⟩
+    imod Hmask with -
+    obtain ⟨het, hed, hidx, hsz⟩ := He
+    have hidx' := srvIdxOkW_snoc γ.ai0 L e Hok.2.1 hidx (Or.inl het)
+    have hst : kvModelSt γk (L ++ [e]) = kvModelSt γk L :=
+      kvModelSt_snoc_nonwrite γk L e (Or.inr (Or.inr fun rq' h => by
+        rw [hed, hdec] at h; cases h; exact hnw))
+    -- no compaction: the entry claims nothing
+    have hclaim : cmpEntryOk γk L e := by
+      intro _ _ rq' h hkd
+      rw [hed, hdec] at h
+      cases h
+      rw [hkk] at hkd; cases hkd
+    -- plain in every mode: a lease-primary claim
+    have hplain : plainEntryM γk.lm e := by
+      intro _ _ rq' h
+      rw [hed, hdec] at h
+      cases h
+      exact Or.inr (Or.inr (Or.inr (Or.inr hform.1)))
+    have hsh : entryShape γk.lm e :=
+      ⟨fun _ => Or.inr ⟨rq, by rw [hed]; exact hdec, ⟨id, hid⟩, hform.2⟩, fun h => absurd het h⟩
+    ihave #Hecl : entryClaim γk.ids e $$ []
+    · iunfold entryClaim
+      iright
+      iexists rq, id, γf, γk.ids.key
+      rw [hed]
+      iunfold idClaim at Hcl
+      iframe Hcl Hreg
+      ipureintro; exact ⟨hdec, hid⟩
+    ihave #Hw' := kvWork_snoc' γ.raft γk L e hsh (fun h => absurd het h)
+      (entryPutsOk_of_data e d rq hed hdec hk)
+      (attrEntryOk_of _ e d rq hed hdec (attrIdOk_of_kind _ rq (by rw [hkk]; decide)))
+      (fun w => entryInW_of_data w e d rq hed hdec
+        (reqInW_of_kind w rq (by rw [hkk]; decide) (by rw [hkk]; decide) (by rw [hkk]; decide))) $$ Hw Hecl
+    ihave Hgo : grantIdOwn γk rq $$ []
+    · iapply grantIdOwn_nonGrant (GF := GF) γk rq (by rw [hkk]; decide)
+    ihave HG := kvGrantIds_snoc γk L e d rq het hed hdec $$ HG Hgo
+    imod Hclose $$ [HL Hσ HG] with -
+    · inext
+      iexists L ++ [e]
+      rw [hst]
+      iframe HL Hσ Hw' HG
+      ipureintro
+      obtain ⟨hpl, -, hc0, hch, h0, hcl, hrl', hao, hsm⟩ := Hok
+      refine ⟨fun m hm => ?_, hidx', hc0, hch, h0, cmpLogOk_snoc γk L e hcl hclaim, hrl', hao,
+        kvLogSmall_snoc γk L e hsm (by omega)⟩
+      rw [List.mem_append, List.mem_singleton] at hm
+      rcases hm with hm | hm
+      · exact hpl m hm
+      · subst hm; exact hplain
+    imodintro
+    iintro !>
+    itrivial
+
 /-- **A proposal's update, from the KV invariant** (M2's apply side, item 6): a write proposal's
 (`kv_prop_auW`), or a compaction's (`kv_prop_au_cmp`: its revision read through the certificates'
 invariant and the server's raft log's before the atomic update, so the mask holds `kvcN` and
@@ -866,7 +1068,11 @@ theorem kv_prop_au (γ : ServerRaftNames) (γk : KVNames) (d : List w8) (rq : ap
       idRegd γk.ids id -∗ reqPropOk γk rq Qr ={E}=∗ srvPropAu1 γ d Qr := by
   iintro #Hinv #Hci #Hrl #Hcl #Hreg Hok
   iunfold reqPropOk at Hok
-  icases Hok with (Hok | ⟨%Hc, %r, %hr, #Hr⟩ | ⟨%Hg, Hgo⟩)
+  icases Hok with (Hok | ⟨%Hc, %r, %hr, #Hr⟩ | ⟨%Hg, Hgo⟩ | %Hl)
+  rotate_right
+  · obtain ⟨hl, hs, hQ⟩ := Hl
+    subst hQ
+    iapply (kv_prop_au_primary γ γk d rq hdec hk id γf hid E hE ⟨hl, hs⟩) $$ Hinv Hcl Hreg
   · iapply (kv_prop_auW γ γk d rq Qr hd hdec hk id γf hid ha E hE) $$ Hinv Hcl Hreg Hok
   · obtain ⟨hcp, hs, hQ⟩ := Hc
     subst hQ
@@ -901,10 +1107,11 @@ theorem reqPropOk_shape (γk : KVNames) (rq : apply.IRRModel) (Qr : List EntryMo
     reqPropOk (GF := GF) γk rq Qr ⊢ ⌜∃ Q : mvcc.Log → IProp GF, Qr = fun L => Q (kvModel γk L)⌝ := by
   iintro Hok
   iunfold reqPropOk at Hok
-  icases Hok with (Hok | ⟨%Hc, -⟩ | ⟨%Hg, -⟩)
+  icases Hok with (Hok | ⟨%Hc, -⟩ | ⟨%Hg, -⟩ | %Hl)
   rotate_left
   · ipureintro; exact ⟨fun _ => iprop(True), Hc.2.2⟩
   · ipureintro; exact ⟨fun _ => iprop(True), Hg.2.2⟩
+  · ipureintro; exact ⟨fun _ => iprop(True), Hl.2.2⟩
   iunfold reqPropOkW at Hok
   icases Hok with (%Hno | ⟨%op, %Q, %Hop, -⟩ | ⟨%op, %Q, %γc, %Hop, -⟩)
   · ipureintro; exact ⟨fun _ => iprop(True), Hno.2.2.2⟩
@@ -1138,7 +1345,7 @@ theorem reqPropOk_wire (γk : KVNames) (rq rq' : apply.IRRModel) (hm : apply.Hea
     reqPropOk γk rq Qr ⊢ reqPropOk γk rq' Qr := by
   subst hw
   unfold reqPropOk
-  iintro (H | ⟨%Hc, %r, %hr, #Hr⟩ | ⟨%Hg, Hgo⟩)
+  iintro (H | ⟨%Hc, %r, %hr, #Hr⟩ | ⟨%Hg, Hgo⟩ | %Hl)
   rotate_left
   · -- (M2's apply side, item 6) a compaction: the header is all the wire changes
     iright; ileft
@@ -1149,12 +1356,15 @@ theorem reqPropOk_wire (γk : KVNames) (rq rq' : apply.IRRModel) (hm : apply.Hea
     iframe Hr
     ipureintro; exact hr
   · -- (the lease-grant stage) a grant: likewise
-    iright; iright
+    iright; iright; ileft
     obtain ⟨hg, hs, hQ⟩ := Hg
     isplitr
     · ipureintro; exact ⟨hg, hs, hQ⟩
     rw [grantIdOwn_withHeader]
     iexact Hgo
+  · -- (lease timing S5 stage B) a lease-primary claim: likewise
+    iright; iright; iright
+    ipureintro; exact Hl
   ileft
   unfold reqPropOkW
   irevert H

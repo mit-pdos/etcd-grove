@@ -626,7 +626,7 @@ theorem mergedCreate_window_replay
   -- (2026-11-06, `notes/begin-tok-plan.md`) `backend.Snapshot`'s instance, from the server's bound
   haveI : ThreadBoundLe GF (2 ^ 29) := ⟨by unfold backend.rdPoolN at Htb; omega⟩
   iunfold srvFieldsAtM at Hf
-  icases Hf with ⟨-, -, -, -, -, %Henv, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hbh⟩
+  icases Hf with ⟨-, -, -, -, -, %Henv, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hbh, -⟩
   iunfold srvBeHooked at Hbh
   icases Hbh with ⟨%B, %bh, %lgh, %gx, %Hd, -, #Hbhk, #HhkAt, #HB⟩
   obtain ⟨hBT, hcK, hhP, hPk, -⟩ := Hd
@@ -963,12 +963,12 @@ mode-off rest buckets `bkRestAtM .off` of the applied log, at its leases where t
 them, are its leased image `bkRestAtL` (`imageRestAt`'s), given that a cluster granting none has a
 log granting none (`hn`). -/
 theorem bkRestAtL_of_M_off {γk : KVNames} {bootLog : List EntryM} {L : List EntryModel}
-    {D : backend.Data} (lg : Bool) (hn : lg = false → (kvTableOf γk.c0 γk.ch0 [] L).ids = [])
-    (h : bkRestAtM .off (if lg then kvTableOf γk.c0 γk.ch0 [] L else []) γk.c0 bootLog L D) :
+    {D : backend.Data} (lg : Bool) (hn : lg = false → (kvTableOf γk.c0 γk.ch0 [] (claimMask γk.c0 L)).ids = [])
+    (h : bkRestAtM .off (if lg then kvTableOf γk.c0 γk.ch0 [] (claimMask γk.c0 L) else []) γk.c0 bootLog L D) :
     bkRestAtL γk bootLog L D := by
   obtain ⟨f, hb, hrest⟩ := h
   have hall : ∀ n ∈ restBuckets, D.lookup n = (apply.restLeasesWith f
-      (LeaseTable.ids (if lg then kvTableOf γk.c0 γk.ch0 [] L else [])) (restModel γk.c0 bootLog L)).bk.lookup n :=
+      (LeaseTable.ids (if lg then kvTableOf γk.c0 γk.ch0 [] (claimMask γk.c0 L) else [])) (restModel γk.c0 bootLog L)).bk.lookup n :=
     fun n hn' => hrest n hn' (Classical.em _ |>.elim Or.inl (fun h => Or.inr h))
   cases lg
   · have he : LeaseTable.ids ([] : LeaseTable) = [] := rfl
@@ -1031,13 +1031,14 @@ theorem merged_image (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IPr
   simp only [auth.AuthMode.isOn, appliedTableM_false] at hrest
   unfold appliedTable at hrest
   have hpre : γr.raft.pre = [] := by rw [hraft]
-  have hn : E.lg = false → (kvTableOf γr.kv.c0 γr.kv.ch0 [] (γr.raft.pre ++ A)).ids = [] := by
+  have hn : E.lg = false →
+      (kvTableOf γr.kv.c0 γr.kv.ch0 [] (claimMask γr.kv.c0 (γr.raft.pre ++ A))).ids = [] := by
     intro hlg
     have hpl : plainLogM .none A := by
       have := Hpl0.1
       rw [Hlmk, apply.AEnv.lm_of_lg_false hlg] at this
       exact this
-    rw [hpre, List.nil_append, kvTableOf_plainM _ _ A hpl]; rfl
+    rw [hpre, List.nil_append, kvTableOf_plainM _ _ _ (plainLogM_claimMask _ hpl)]; rfl
   have hrestL := bkRestAtL_of_M_off E.lg hn hrest
   iunfold dbImage
   iexists A, u

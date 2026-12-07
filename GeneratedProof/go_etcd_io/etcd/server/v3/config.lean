@@ -86,6 +86,7 @@ noncomputable instance ServerConfig_typed_pointsto :
     "Logger" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.config.ServerConfig go!"Logger" l) v.Logger' dq ∗
     "ForceNewCluster" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.config.ServerConfig go!"ForceNewCluster" l) v.ForceNewCluster' dq ∗
     "LeaseCheckpointInterval" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.config.ServerConfig go!"LeaseCheckpointInterval" l) v.LeaseCheckpointInterval' dq ∗
+    "LeasePromoteExtension" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.config.ServerConfig go!"LeasePromoteExtension" l) v.LeasePromoteExtension' dq ∗
     "EnableGRPCGateway" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.config.ServerConfig go!"EnableGRPCGateway" l) v.EnableGRPCGateway' dq ∗
     "EnableDistributedTracing" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.config.ServerConfig go!"EnableDistributedTracing" l) v.EnableDistributedTracing' dq ∗
     "TracerOptions" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.config.ServerConfig go!"TracerOptions" l) v.TracerOptions' dq ∗
@@ -824,6 +825,22 @@ noncomputable instance ServerConfig_access_store_LeaseCheckpointInterval (l : Lo
       (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.config.ServerConfig go!"LeaseCheckpointInterval" l) v.LeaseCheckpointInterval' (DFrac.own 1))
       (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.config.ServerConfig go!"LeaseCheckpointInterval" l) LeaseCheckpointInterval' (DFrac.own 1))
       (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with LeaseCheckpointInterval' := LeaseCheckpointInterval' } : go_etcd_io.etcd.server.v3.config.ServerConfig) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance ServerConfig_access_load_LeasePromoteExtension (l : Loc) (v : go_etcd_io.etcd.server.v3.config.ServerConfig) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.config.ServerConfig go!"LeasePromoteExtension" l) v.LeasePromoteExtension' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.config.ServerConfig go!"LeasePromoteExtension" l) v.LeasePromoteExtension' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance ServerConfig_access_store_LeasePromoteExtension (l : Loc) (v : go_etcd_io.etcd.server.v3.config.ServerConfig) (LeasePromoteExtension' : _root_.Perennial.time.Duration) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.config.ServerConfig go!"LeasePromoteExtension" l) v.LeasePromoteExtension' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.config.ServerConfig go!"LeasePromoteExtension" l) LeasePromoteExtension' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with LeasePromoteExtension' := LeasePromoteExtension' } : go_etcd_io.etcd.server.v3.config.ServerConfig) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 

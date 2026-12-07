@@ -72,6 +72,8 @@ def apply.irrEmpty : apply.IRRModel where
   leaseRevoke := none
   alarm := none
   leaseCheckpoint := none
+  leaseRevokeClaim := W64 0
+  leasePrimary := none
   authEnable := false
   authDisable := false
   authStatus := false
@@ -204,6 +206,8 @@ def irrNoHdrIs (p : Loc) (rq : apply.IRRModel) : IProp GF :=
     apply.irrField p go!"LeaseRevoke" (fun l => apply.optReqIs l rq.leaseRevoke apply.leaseRevokeIs) ∗
     apply.irrField p go!"Alarm" (fun l => apply.optReqIs l rq.alarm apply.alarmRequestIs) ∗
     apply.irrField p go!"LeaseCheckpoint" (fun l => apply.optReqIs l rq.leaseCheckpoint apply.leaseCheckpointIs) ∗
+    structFieldRef etcdserverpb.InternalRaftRequest go!"LeaseRevokeClaim" p ↦□ rq.leaseRevokeClaim ∗
+    apply.irrField p go!"LeasePrimary" (fun l => apply.optReqIs l rq.leasePrimary apply.leasePrimaryIs) ∗
     apply.irrField p go!"AuthEnable" (fun l => apply.presentUfIs etcdserverpb.AuthEnableRequest l rq.authEnable) ∗
     apply.irrField p go!"AuthDisable" (fun l => apply.presentUfIs etcdserverpb.AuthDisableRequest l rq.authDisable) ∗
     apply.irrField p go!"AuthStatus" (fun l => apply.presentUfIs etcdserverpb.AuthStatusRequest l rq.authStatus) ∗
@@ -715,9 +719,39 @@ def kvApplyErrIs (err : GoInterface) : IProp GF :=
 instance kvApplyErrIs_persistent (err : GoInterface) : Persistent (kvApplyErrIs (GF := GF) err) := by
   unfold kvApplyErrIs; infer_instance
 
-/-- A rejection's error, other than the auth store's, over a backend error of `txn.checkErrIs`. -/
+/-- (Lease timing S5 stage B, ledger 2026-12-07) No layer of the chain rejects with `ErrNotPrimary`: only
+`dispatch`'s claim check, ahead of it (`apply.dispatchStepCl`), does. -/
+theorem chainStep_noNotPrimary (c : apply.Chain) (rq : apply.IRRModel) (log : mvcc.Log) :
+    ¬ apply.chainStep apply.backendStep c rq log (.rejected .notPrimary) := by
+  induction c with
+  | backend =>
+    simp only [apply.chainStep, apply.backendStep]
+    split <;> simp
+  | corrupt c ih =>
+    simp only [apply.chainStep]; split
+    · intro h; cases h
+    · exact ih
+  | capped c ih =>
+    simp only [apply.chainStep]; split
+    · intro h; cases h
+    · split
+      · rintro (h | h)
+        · cases h
+        · exact ih h
+      · exact ih
+  | auth on c ih =>
+    simp only [apply.chainStep]; split
+    · rintro (⟨-, h⟩ | h)
+      · cases h
+      · exact ih h
+    · exact ih
+  | quota c ih =>
+    simp only [apply.chainStep]; exact ih
+
+/-- A rejection's error, other than the auth store's and the claim check's, over a backend error of
+`txn.checkErrIs`. -/
 theorem rejErrIs_kvApply (bk : GoInterface → IProp GF) (k : apply.RejectKind) (err : GoInterface)
-    (hk : k ≠ .auth) (hbk : ∀ e, bk e ⊢ txn.checkErrIs e) :
+    (hk : k ≠ .auth) (hnp : k ≠ .notPrimary) (hbk : ∀ e, bk e ⊢ txn.checkErrIs e) :
     apply.rejErrIs bk k err ⊢ kvApplyErrIs err := by
   unfold kvApplyErrIs
   cases k <;> simp only [apply.rejErrIs]
@@ -725,6 +759,7 @@ theorem rejErrIs_kvApply (bk : GoInterface → IProp GF) (k : apply.RejectKind) 
   · iintro H; iright; ileft; iexact H
   · exact absurd rfl hk
   · iintro H; iright; iright; iapply hbk; iexact H
+  · exact absurd rfl hnp
 
 /-- A put's backend rejection is one of `txn.checkErrIs`. -/
 theorem putRejErr_check (e : GoInterface) :
@@ -771,6 +806,7 @@ theorem appliedErr_kvApplyErrIs (E : apply.AEnv GF) (rq : apply.IRRModel) (hm : 
     have hnauth : o ≠ .rejected .auth := fun h =>
       apply.chainStep_noAuthRej _ _ _ (by rw [Hao, hoff])
         (by rcases hkd with h | h | h <;> simp [h, apply.isKVKind]) hna (h ▸ hstep)
+    have hnnp : o ≠ .rejected .notPrimary := fun h => chainStep_noNotPrimary _ _ _ (h ▸ hstep)
     simp only [apply.applyResultIs, apply.dispatchResult, or_true, ↓reduceIte]
     icases Hres with ⟨-, %v', #Hv', Hans, -⟩
     icombine Hv Hv' gives %Hvv
@@ -782,7 +818,7 @@ theorem appliedErr_kvApplyErrIs (E : apply.AEnv GF) (rq : apply.IRRModel) (hm : 
       | rejected k =>
         isimp only [apply.putAnswerIs, apply.putOutcomeIs] at Hans
         icases Hans with ⟨-, Hans⟩
-        iapply (rejErrIs_kvApply _ k _ (fun hk => hnauth (by rw [hk])) putRejErr_check) $$ Hans
+        iapply (rejErrIs_kvApply _ k _ (fun hk => hnauth (by rw [hk])) (fun hk => hnnp (by rw [hk])) putRejErr_check) $$ Hans
       | applied l ns =>
         isimp only [apply.putAnswerIs, apply.putOutcomeIs] at Hans
         icases Hans with ⟨⟨-, Hans⟩, -⟩
@@ -793,7 +829,7 @@ theorem appliedErr_kvApplyErrIs (E : apply.AEnv GF) (rq : apply.IRRModel) (hm : 
       | rejected k =>
         isimp only [apply.deleteAnswerIs, apply.deleteOutcomeIs] at Hans
         icases Hans with ⟨-, Hans⟩
-        iapply (rejErrIs_kvApply _ k _ (fun hk => hnauth (by rw [hk])) (fun e => by
+        iapply (rejErrIs_kvApply _ k _ (fun hk => hnauth (by rw [hk])) (fun hk => hnnp (by rw [hk])) (fun e => by
           exact false_elim)) $$ Hans
       | applied l ns =>
         isimp only [apply.deleteAnswerIs, apply.deleteOutcomeIs] at Hans
@@ -805,7 +841,7 @@ theorem appliedErr_kvApplyErrIs (E : apply.AEnv GF) (rq : apply.IRRModel) (hm : 
       | rejected k =>
         isimp only [apply.txnAnswerIs, apply.txnOutcomeIs] at Hans
         icases Hans with ⟨-, Hans⟩
-        iapply (rejErrIs_kvApply _ k _ (fun hk => hnauth (by rw [hk]))
+        iapply (rejErrIs_kvApply _ k _ (fun hk => hnauth (by rw [hk])) (fun hk => hnnp (by rw [hk]))
           (fun e => by iintro H; iexact H)) $$ Hans
       | applied l ns =>
         isimp only [apply.txnAnswerIs, apply.txnOutcomeIs] at Hans

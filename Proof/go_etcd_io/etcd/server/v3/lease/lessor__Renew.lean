@@ -6,7 +6,7 @@ through the lock's share of its ghost variable), the lease's lookup and its `rev
 `le.cp` (`nil`: `clearRemainingTTL` is `false`); after it, `l.expired()` (stepped into: `Remaining`, with the token
 back), and, if expired, the `select` on `revokec`, `demotec` and `stopC` (`lessorStopRecv`), each a
 close-once channel whose receive completes only once it is closed (`once_recvAu`); under the write
-lock (the guard), the lookup again, `refresh(0)` and `RegisterOrUpdate` of a fresh item; then
+lock (the guard), the lookup again, `refreshKeepLater()` (the fork's renewal fix: `refresh(0)` keeping a later expiry) and `RegisterOrUpdate` of a fresh item; then
 `leaseRenewed.Inc()` (`leaseInit`'s counter) and `l.ttl`.
 -/
 module
@@ -14,7 +14,7 @@ module
 public import Spec.go_etcd_io.etcd.server.v3.lease.lessor__Renew
 public import Spec.go_etcd_io.etcd.server.v3.lease.lessor__isPrimary
 public import Spec.go_etcd_io.etcd.server.v3.lease.Lease__Remaining
-public import Spec.go_etcd_io.etcd.server.v3.lease.Lease__refresh
+public import Spec.go_etcd_io.etcd.server.v3.lease.Lease__refreshKeepLater
 public import Spec.go_etcd_io.etcd.server.v3.lease.LeaseExpiredNotifier__RegisterOrUpdate
 public import Proof.go_etcd_io.etcd.server.v3.lease.LessorLemmas
 public import Proof.go_etcd_io.etcd.server.v3.lease.NotifCell
@@ -41,7 +41,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.lease.Assumptions]
 theorem lease.lessor.Renew.wp_proof
     (hPrim : lease.lessor.isPrimary.spec (GF := GF) (hG := hG))
     (hRem : lease.Lease.Remaining.spec (GF := GF) (hG := hG))
-    (hRefresh : lease.Lease.refresh.spec (GF := GF) (hG := hG))
+    (hRefresh : lease.Lease.refreshKeepLater.spec (GF := GF) (hG := hG))
     (hReg : lease.LeaseExpiredNotifier.RegisterOrUpdate.spec (GF := GF) (hG := hG)) :
     lease.lessor.Renew.spec (GF := GF) (hG := hG) := by
   intro lp γl id
@@ -50,7 +50,7 @@ theorem lease.lessor.Renew.wp_proof
   · iPkgInit
   ihave Hli : (leaseInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hpkg
-  icases Hli with ⟨#Hnf, -, -, -, -, ⟨-, ⟨%crn, #Hcrn, #Hcrns⟩⟩, -, -, -, -, #Hnp⟩
+  icases Hli with ⟨#Hnf, -, -, -, -, ⟨-, ⟨%crn, #Hcrn, #Hcrns⟩⟩, -, -, -, -, #Hnp, -⟩
   iunfold leaseErrVar at Hnf Hnp
   icases Hnf with ⟨%enf, #Henf, -⟩
   icases Hnp with ⟨%enp, #Henp, -⟩
@@ -278,13 +278,105 @@ theorem lease.lessor.Renew.wp_proof
       iunfold isLeaseObj at Hlo2'
       icases Hlo2' with ⟨%Hnn2, -⟩
       simp only [Hnn2, decide_false]
+      -- the fix's second `l.expired()`, under the write lock (a lease the revoke loop found expired is
+      -- not renewed under the same claim): `Remaining` again, with the token
+      (try wp_auto)
+      wp_method_call
+      wp_call
+      (try wp_auto)
+      wp_apply (hRem γl l' none none) $$ [$Hpkg $Hlo2 $Htt] as %d2 ⟨Htt, -, -⟩
+      · isplitr
+        · ipureintro; exact Hb
+        isplitr
+        · simp only [expiryFrag]; itrivial
+        iapply leaseAnchor_none_intro
+      (try wp_auto)
+      wp_if_destruct
+      · -- expired under the lock: unlock, then wait for the revocation, the demotion or the stop
+        icases (BigSepM.bigSepM_lookup_acc (Φ := fun i x => leaseMeta (GF := GF) i x 1) hM').1 $$ Hmeta
+          with ⟨Hml, Hmeta⟩
+        iunfold leaseMeta at Hml
+        icases Hml with ⟨#HID2, #Httl2, #Hrc2, Hrem2, Hexp2, #HexG2⟩
+        ihave Hmeta := Hmeta $$ [Hrem2 Hexp2]
+        · iunfold leaseMeta; iframe HID2 Httl2 Hrc2 Hrem2 Hexp2 HexG2
+        icases Hrc2 with ⟨%rc2, #Hrc2, #Hrr2⟩
+        imod (notif_wclose lp γl np ⊤ (fun _ _ => CoPset.mem_full)) $$ [$Hnp $Hnot $Hntk] with ⟨Hnp, Hnot⟩
+        wp_apply sync.RWMutex.wp_Unlock_guard $$ [$Hlk Hlm HM Him HI Hrdf Ha Hg Hdc Hnp Hnot Hh Hhq Hcp
+            Hmeta Hbl Hdt Hhist]
+        · iframe #
+          inext
+          iunfold lessorMu
+          iexists lm, im, M, I, rd0, L
+          iframe Hlm HM Him HI Hrdf Ha Hg Hhist
+          isplitr
+          · ipureintro; exact HL
+          iframe Hsz Hls
+          iunfold lessorExtra; iexists dc, np, h, hx, bl; iframe; iframe Hstr'
+        (try wp_auto)
+        iunfold lessorStopRecv at Hstr
+        icases Hstr with ⟨%sc, %γts, #Hsc, #Hsr⟩
+        iunfold revokeRecv at Hrr2
+        icases Hrr2 with ⟨%γtr, #Hrr2⟩
+        iunfold onceRecv at Hrr2 Hdr Hsr
+        icases Hrr2 with ⟨%γcr, #Hchr, #Hcir⟩
+        icases Hdr with ⟨%γcd, #Hchd, #Hcid⟩
+        icases Hsr with ⟨%γcs, #Hchs, #Hcis⟩
+        (try wp_auto)
+        wp_apply_core chan.wp_select_blocking
+        iapply BigAndL.bigAndL_cons.2
+        isplit
+        · simp only [chan.blockingClausePre]
+          iexists Unit, inferInstance, inferInstance, inferInstance, inferInstance, rc2, γcr
+          isplitr
+          · ipureintro; rfl
+          isplitr
+          · iexact Hchr
+          iapply once_recvAu γcr γtr _ $$ Hcir
+          iintro %v
+          (try wp_auto)
+          iapply HΦ
+          iframe Htt
+          iright; iright
+          iexists enf; iframe Henf; (try (ipureintro; rfl))
+        iapply BigAndL.bigAndL_cons.2
+        isplit
+        · simp only [chan.blockingClausePre]
+          iexists Unit, inferInstance, inferInstance, inferInstance, inferInstance, _, γcd
+          isplitr
+          · ipureintro; rfl
+          isplitr
+          · iexact Hchd
+          iapply once_recvAu γcd γtd _ $$ Hcid
+          iintro %v
+          (try wp_auto)
+          iapply HΦ
+          iframe Htt
+          iright; ileft
+          iexists enp; iframe Henp; (try (ipureintro; rfl))
+        iapply BigAndL.bigAndL_cons.2
+        isplit
+        · simp only [chan.blockingClausePre]
+          iexists Unit, inferInstance, inferInstance, inferInstance, inferInstance, sc, γcs
+          isplitr
+          · ipureintro; rfl
+          isplitr
+          · iexact Hchs
+          iapply once_recvAu γcs γts _ $$ Hcis
+          iintro %v
+          (try wp_auto)
+          iapply HΦ
+          iframe Htt
+          iright; ileft
+          iexists enp; iframe Henp; (try (ipureintro; rfl))
+        iapply BigAndL.bigAndL_nil.2
+        itrivial
       icases (BigSepM.bigSepM_lookup_acc (Φ := fun i x => leaseMeta (GF := GF) i x 1) hM').1 $$ Hmeta
         with ⟨Hml, Hmeta⟩
       iunfold leaseMeta at Hml
-      icases Hml with ⟨#HID, ⟨%t, #Httl⟩, #Hrc, ⟨%r, Hrem⟩, ⟨%e, %oa0, Hexp, -⟩, #HexG⟩
+      icases Hml with ⟨#HID, ⟨%t, #Httl⟩, #Hrc, ⟨%r, Hrem⟩, ⟨%e, %oa0, Hexp, #Hoa0⟩, #HexG⟩
       (try wp_auto)
-      wp_apply (hRefresh l' (W64 0) r t (DFrac.own 1) DFrac.discard e (fun _ _ _ => iprop(True))) $$
-        [$Hpkg $Hrem $Httl $Hexp $HexG] as ⟨Hrem, -, %e', %ra, Hexp, #Hra, -⟩
+      wp_apply (hRefresh l' r t (DFrac.own 1) DFrac.discard e (fun _ _ _ => iprop(True))) $$
+        [$Hpkg $Hrem $Httl $Hexp $HexG] as ⟨Hrem, -, %ne, %ra, Hexp, #Hra, -⟩
       · iapply Clock.readAU_true
       (try wp_auto)
       iStructNamed «$r0»
@@ -301,7 +393,10 @@ theorem lease.lessor.Renew.wp_proof
         · iexists t; iexact Httl
         isplitl [Hrem]
         · iexists r; iexact Hrem
-        iexists e', (some ra); iframe Hexp; iexact Hra
+        -- the later of the two: the new reading's anchor, or the kept expiry's
+        by_cases hlater : _root_.Perennial.time.Time.after ne e = true
+        · rw [if_pos hlater]; iexists ne, (some ra); iframe Hexp; iexact Hra
+        · rw [if_neg hlater]; iexists e, oa0; iframe Hexp; iexact Hoa0
       imod (notif_wclose lp γl np ⊤ (fun _ _ => CoPset.mem_full)) $$ [$Hnp $Hnot $Hntk] with ⟨Hnp, Hnot⟩
       wp_apply sync.RWMutex.wp_Unlock_guard $$ [$Hlk Hlm HM Him HI Hrdf Ha Hg Hdc Hnp Hnot Hh Hhq Hcp
           Hmeta Hbl Hdt Hhist]

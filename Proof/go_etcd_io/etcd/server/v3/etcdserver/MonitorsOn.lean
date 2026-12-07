@@ -101,7 +101,7 @@ theorem srvMonitorPermitM_of (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : Req
     ipureintro
     obtain ⟨h1, h2, h4⟩ := monitorReq_prop lid (apply.withHeader rq hm)
       ((monitorReq_withHeader lid rq hm).2 hrq)
-    exact ⟨h1, h2, h4, rfl⟩
+    exact ⟨Or.inl h1, h2, h4, rfl⟩
 
 end defs
 

@@ -61,7 +61,7 @@ theorem kvAppliedOn_sa (γr : ReadNames) (A : List EntryModel) (x : apply.ApplyK
   isplitl
   · iunfold kvAppliedOn; iunfold kvAppliedLOn; iframe H1 H2 H3; ipureintro; exact ⟨He, Hch⟩
   ipureintro
-  unfold kvAuth kvFold
+  unfold kvAuth
   rw [← He]
 
 /-- **The applied auth state's revision is at least 1, with auth on** (auth-schema-srv A6's L-rev: the
@@ -164,7 +164,7 @@ theorem snapRecv_imageR (γ : SrvRaft) (γr : ReadNames) (E : apply.AEnv GF) (i 
     have hl0 : mvcc.LogNoLease γr.kv.log0 := by
       rw [hlog0]; intro cs hcs c hc; simp only [List.mem_cons, List.not_mem_nil, _root_.or_false] at hcs
       rcases hcs with rfl | rfl <;> simp at hc
-    rw [kvModel_offM _ A' Hpl]; exact (kvRaftOf_restorable _ _ _ A' Hpl hl0).1
+    rw [kvModel_offM _ A' Hpl]; exact (kvRaftOf_restorable _ _ _ _ (plainLogM_claimMask _ Hpl) hl0).1
   -- the compaction revision's permit
   imod crevOf_permit γr.raft γr.kv A' $$ HkI HrI HA' with Hp
   -- the cluster's in-memory members, from the rest resource (S2–S4 Probe: in either lease mode,
@@ -297,9 +297,9 @@ theorem snapRecv_imageOnR (γ : SrvRaft) (γr : ReadNames) (E : apply.AEnv GF) (
       kvRaftOfOn γr.kv.c0 γr.kv.ch0 (srvAuthSt0, γr.kv.log0, []) B := by
     intro B; rw [h0', h1', h2', hc0, hch, hlog0]
   have hk : ∀ B, kvModel γk' B = kvModel γr.kv B := by
-    intro B; unfold kvModel kvFold; rw [hR]
+    intro B; unfold kvModel kvFold; rw [hR, h0', hc0]
   have hsa : ∀ B, kvAuth γk' B = kvAuth γr.kv B := by
-    intro B; unfold kvAuth kvFold; rw [hR]
+    intro B; unfold kvAuth kvFold; rw [hR, h0', hc0]
   have hcr : ∀ B, crevOf γk' B = crevOf γr.kv B := by
     intro B; simp only [crevOf, h0', h1', hc0, hch]
   iunfold dbImageOn at Hdb
@@ -368,7 +368,7 @@ theorem snapRecv_imageOnR (γ : SrvRaft) (γr : ReadNames) (E : apply.AEnv GF) (
     obtain ⟨f, hf, hb⟩ := hrest
     simp only [List.nil_append] at hf hb
     have hT : kvLeases γk' A' = appliedTableM true γr A' := by
-      rw [appliedTableM_true, hpre0]; unfold kvLeases kvFold; simp only [List.nil_append]; rw [hR]
+      rw [appliedTableM_true, hpre0]; unfold kvLeases kvFold; simp only [List.nil_append]; rw [hR, h0', hc0]
     rw [hT] at hf hb
     refine ⟨f, hf, fun n hn hna => ?_⟩
     rw [hb n hn hna, hpre0, hrr, hc0, h0', List.nil_append]
@@ -378,8 +378,8 @@ theorem snapRecv_imageOnR (γ : SrvRaft) (γr : ReadNames) (E : apply.AEnv GF) (
   have hl0 : mvcc.LogNoLease ([[], []] : mvcc.Log) := by
     intro cs hcs c hc; simp only [List.mem_cons, List.not_mem_nil, _root_.or_false] at hcs
     rcases hcs with rfl | rfl <;> simp at hc
-  have hlive : keysLeasesLive (kvRaftOfOn γr.kv.c0 γr.kv.ch0 (srvAuthSt0, γr.kv.log0, []) A') := by
-    rw [hlog0]; exact keysLeasesLive_kvRaftOfOn _ _ _ A' hl0
+  have hlive : keysLeasesLive (kvFold γr.kv A') := by
+    unfold kvFold; rw [hlog0]; exact keysLeasesLive_kvRaftOfOn _ _ _ _ hl0
   imodintro
   isplitl [Hhi]
   · iunfold kvAppliedOn

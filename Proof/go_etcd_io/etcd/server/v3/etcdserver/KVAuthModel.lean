@@ -190,10 +190,11 @@ or a revocation the mode admits
 field (`noSideEffect` false, E3o); (the no-mode plan's N3 m3b, 2026-12-04) or a compaction in M2's scope
 (`compactPropOk`, `plainEntryM`'s disjunct: the log is the union of the auth-off and auth-on logs; Compact
 needs no permission under auth, and the auto-compactor proposes with no token; at any mode since the `cmp`
-removal's Stage B, 2026-12-06, and with no mode since Stage B′). -/
+removal's Stage B, 2026-12-06, and with no mode since Stage B′); (lease timing S5 stage B, ledger 2026-12-07)
+or a lease-primary claim (`primaryPropOk`, `plainEntryM`'s). -/
 def plainEntryOn (lm : lease.Mode) (m : EntryModel) : Prop :=
   m.typ = W32 0 → m.data ≠ [] → ∀ rq, apply.irrDecode m.data = some rq →
-    ((plainReqL lm rq ∨ grantPropOk lm rq ∨ revokePropOk lm rq) ∨
+    ((plainReqL lm rq ∨ grantPropOk lm rq ∨ revokePropOk lm rq ∨ primaryPropOk rq) ∨
       (apply.adminKindOk rq ∧ apply.noSideEffect rq = false)) ∨ compactPropOk rq
 
 /-- Every entry of the mode-`on` log at the lease mode `lm`. -/
@@ -528,14 +529,15 @@ theorem keysLeasesLive_kvRaftOfOn (c₀ : w64) (ch : apply.Chain) (log₀ : mvcc
 /-- At the lease mode `none`, a request of `plainEntryOn`'s disjuncts other than a compaction is what it
 was (no lease request). -/
 theorem plainEntryOn_none (rq : apply.IRRModel)
-    (h : (plainReqL .none rq ∨ grantPropOk .none rq ∨ revokePropOk .none rq) ∨
+    (h : (plainReqL .none rq ∨ grantPropOk .none rq ∨ revokePropOk .none rq ∨ primaryPropOk rq) ∨
       (apply.adminKindOk rq ∧ apply.noSideEffect rq = false)) :
-    plainReq rq ∨ (apply.adminKindOk rq ∧ apply.noSideEffect rq = false) := by
-  rcases h with ((h1 | h | h) | h)
+    plainReq rq ∨ (apply.adminKindOk rq ∧ apply.noSideEffect rq = false) ∨ primaryPropOk rq := by
+  rcases h with ((h1 | h | h | h) | h)
   · exact Or.inl ((plainReqL_none rq).1 h1)
   · exact absurd h (grantPropOk_false rq)
   · exact absurd h (revokePropOk_none rq)
-  · exact Or.inr h
+  · exact Or.inr (Or.inr h)
+  · exact Or.inr (Or.inl h)
 
 /-- An admitted admin request is not of a kind the auth layer's KV checks see (`authKVKind`). -/
 theorem adminKindOk_nonAuthKV (rq : apply.IRRModel) (h : apply.adminKindOk rq) :
@@ -583,13 +585,14 @@ theorem kvTable_plainOn_none (c₀ : w64) (ch : apply.Chain) (lt : LeaseTable) (
         split
         · rfl
         · rcases hp ht hd rq hdec with h | hc
-          · rcases plainEntryOn_none rq h with h | h
+          · rcases plainEntryOn_none rq h with h | h | h
             · exact chainTable_plain rq lt h.1 ch
             · have hw : ¬ writeKind (apply.dispatchKind rq) := by
                 have hk := h.1
                 unfold apply.adminKindOk at hk
                 split at hk <;> simp_all [writeKind]
               exact chainTable_nonwrite rq lt hw ch
+            · exact chainTable_nonwrite rq lt (primaryPropOk_nonwrite rq h) ch
           · exact chainTable_nonwrite rq lt (by rw [hc.1.1]; simp [writeKind]) ch
       · rfl
   · rfl
@@ -704,31 +707,34 @@ theorem kvLeasesOn_nil (γk : KVNames) : kvLeases γk [] = [] := rfl
 log at `none` grants no lease. -/
 theorem kvLeasesOn_none (γk : KVNames) (L : List EntryModel)
     (h : plainLogOn .none L) : kvLeases γk L = [] := by
-  unfold kvLeases kvFold; rw [kvRaftOfOn_table_none _ _ _ L h]
+  unfold kvLeases kvFold
+  rw [kvRaftOfOn_table_none _ _ _ _ (claimMaskFrom_forall h (fun _ _ _ hd => absurd rfl hd))]
 
 /-- A log of no normal entries (the bootstrap log's configuration changes) has the empty table. -/
 theorem kvLeasesOn_conf (γk : KVNames) (A : List EntryModel)
     (h : ∀ m ∈ A, m.typ ≠ W32 0) : kvLeases γk A = [] := by
-  unfold kvLeases kvFold; rw [kvRaftOfOn_conf _ _ _ A h]
+  unfold kvLeases kvFold
+  rw [kvRaftOfOn_conf _ _ _ _ (claimMaskFrom_forall (P := fun m => m.typ ≠ W32 0) h (fun m hm => h m hm))]
 
 /-! **The auth-on model's names merged into the fold's** (the no-mode plan's N3, milestone 1,
 2026-11-29; `notes/nomode-n3.md`). `kvModel γk st₀`, `kvLeases γk st₀`, `kvAuth γk st₀`
 (`ProposeOn`) and `kvModelSt γk st₀` were the fold from the start auth state `st₀`, always `srvAuthSt0`;
 the start state is dropped and the names are `kvModel`, `kvLeases`, `kvAuth` and `kvModelSt`. Each old
-body at `srvAuthSt0` is the new definition, by `rfl`: -/
+body at `srvAuthSt0` is the new definition, by `rfl` (since lease timing S5 stage B, over the entries the
+fold sees, `claimMask`): -/
 
 theorem kvModelOn_merged (γk : KVNames) (L : List EntryModel) :
-    (kvRaftOfOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) L).2.1 = kvModel γk L := rfl
+    (kvRaftOfOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) (claimMask γk.c0 L)).2.1 = kvModel γk L := rfl
 
 theorem kvLeasesOn_merged (γk : KVNames) (L : List EntryModel) :
-    (kvRaftOfOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) L).2.2 = kvLeases γk L := rfl
+    (kvRaftOfOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) (claimMask γk.c0 L)).2.2 = kvLeases γk L := rfl
 
 theorem srvAuthAtLog_merged (γk : KVNames) (L : List EntryModel) :
-    (kvRaftOfOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) L).1 = kvAuth γk L := rfl
+    (kvRaftOfOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) (claimMask γk.c0 L)).1 = kvAuth γk L := rfl
 
 theorem kvStOn_merged (γk : KVNames) (L : List EntryModel) :
-    kvStateOf (kvRaftOfOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) L).2.1
-      (kvRaftOfOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) L).2.2 = kvModelSt γk L := rfl
+    kvStateOf (kvRaftOfOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) (claimMask γk.c0 L)).2.1
+      (kvRaftOfOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) (claimMask γk.c0 L)).2.2 = kvModelSt γk L := rfl
 
 /-- **The workload facts of the committed log in the mode `on`** (`kvWork` with `logShapeOn`). -/
 def kvWorkOn (cfg : SrvRaft) (γk : KVNames) (L : List EntryModel) : IProp GF :=

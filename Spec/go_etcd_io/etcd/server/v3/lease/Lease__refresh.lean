@@ -41,7 +41,9 @@ abbrev lease.Lease.refresh.spec : Prop :=
     (App (Val (l @!! go.GoType.PointerType Lease.ty @!! go!"refresh")) (Val #d))
   {{ RET #(); lsF go!"remainingTTL" l ↦{dq1} r ∗ lsF go!"ttl" l ↦{dq2} t ∗
       ∃ (e' : _root_.Perennial.time.Time) (a : Clock.ClockAnchor),
-        lsF go!"expiry" l ↦{DFrac.own (1 : Qp).half} e' ∗ leaseAnchor (some a) ∗ Q a.τ a.n a.mono }}
+        lsF go!"expiry" l ↦{DFrac.own (1 : Qp).half} e' ∗ leaseAnchor (some a) ∗ Q a.τ a.n a.mono ∗
+        ⌜e'.hasMono = true →
+          e'.ext' = a.mono - a.s + (d + (if 0 < sint.Z r then r else t) * W64 1000000000)⌝ }}
 
 end spec
 
