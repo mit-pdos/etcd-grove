@@ -76,8 +76,13 @@ set_option linter.defProp false in
     HasExt reflectExt :=
   kvraftExtsWithS_hasReflect etcdSQ bbolt.BoltCrashDb
 
+set_option linter.defProp false in
+@[reducible] def eHasClock : letI := kvraftExts; letI := etcdapiSemantics; letI := kvraftExtsInterp;
+    HasExt clockExt :=
+  kvraftExtsWithS_hasClock etcdSQ bbolt.BoltCrashDb
+
 attribute [local instance] kvraftExts etcdapiSemantics kvraftExtsInterp etcdapiFsSem eCrash eHasNet
-  eHasFs eHasReflect GooseGlobalGS.gooseInvGS
+  eHasFs eHasReflect eHasClock GooseGlobalGS.gooseInvGS
 
 theorem eFsSemOk : Fs.FsSemOk :=
   Fs.fsSemWithS_ok etcdSQ bbolt.BoltCrashDb (Fs.noIoErr_noMapLockErr_keeps allIo allIo)
@@ -117,6 +122,29 @@ variable [eg : EtcdapiGS] [π : NetProtoGS] [σ : NetSlotGS]
 /-- The server's address, as `Server.spec` and `Check.spec` take it. -/
 def addrA (L : GooseLocalGS GF) (d : Deployment) : IProp GF :=
   iprop(⌜addrOk d.server = false⌝ ∨ etcdapiAddr (hG := ⟨G, Lc L⟩) d.server)
+
+instance addrA_persistent (L : GooseLocalGS GF) (d : Deployment) : Persistent (addrA L d) := by
+  unfold addrA; infer_instance
+
+/-! The workload's global resources read only the global ghost state: they move between local states. -/
+
+theorem logCtx_move (L₁ L₂ : GooseLocalGS GF) : logCtx (hG := ⟨G, L₁⟩) ⊢ logCtx (hG := ⟨G, L₂⟩) :=
+  BIBase.Entails.rfl
+
+theorem clkCtx_move (L₁ L₂ : GooseLocalGS GF) : clkCtx (hG := ⟨G, L₁⟩) ⊢ clkCtx (hG := ⟨G, L₂⟩) :=
+  BIBase.Entails.rfl
+
+theorem chkStart_move (L₁ L₂ : GooseLocalGS GF) :
+    chkStart (hG := ⟨G, L₁⟩) ⊢ chkStart (hG := ⟨G, L₂⟩) :=
+  BIBase.Entails.rfl
+
+theorem addrA_move (L₁ L₂ : GooseLocalGS GF) (d : Deployment) : addrA L₁ d ⊢ addrA L₂ d :=
+  BIBase.Entails.rfl
+
+/-- `addrA`, unfolded at a local state `L₂` (the specs' form). -/
+theorem addrA_at (L₁ L₂ : GooseLocalGS GF) (d : Deployment) :
+    addrA L₁ d ⊢ iprop(⌜addrOk d.server = false⌝ ∨ etcdapiAddr (hG := ⟨G, L₂⟩) d.server) :=
+  BIBase.Entails.rfl
 
 /-- **A server generation's precondition** (`Pc`): the global invariants, the address, a server
 generation `srvGen` at some generation number, the empty package state. -/
@@ -171,6 +199,16 @@ variable [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
 variable [G : GooseGlobalGS .hasLC kvraftGF]
 variable [eg : EtcdapiGS] [π : NetProtoGS] [σ : NetSlotGS]
 
+/-- A generation's mapped-cells invariant, at `Lc L` (the same resource: only the context differs). -/
+theorem osInv_Lc (L : GooseLocalGS kvraftGF) : Fs.osInv (L := L) ⊢ Fs.osInv (L := Lc L) :=
+  BIBase.Entails.rfl
+
+/-- A crash's rest, its new generation at `Lc L` (the same resource). -/
+theorem crashRest_Lc (L₁ L : GooseLocalGS kvraftGF) (V' : Fs.Hist) :
+    Fs.crashRest bbolt.BoltCrashDb (Fs.gooseOsGS (L := L₁)) (Fs.gooseOsGS (L := L)) [] false V' ⊢
+      Fs.crashRest bbolt.BoltCrashDb (Fs.gooseOsGS (L := L₁)) (Fs.gooseOsGS (L := Lc L)) [] false V' :=
+  BIBase.Entails.rfl
+
 open github_com.mit_pdos.etcd_grove.examples.bbolt in
 /-- **The server machine's boot program is safe in every generation**, from `srvPre`: the package's
 initializer and `Server` (`wp_Server`); after a crash, the next generation's `srvPre` by `srvCrash_law_holds`. -/
@@ -178,7 +216,11 @@ theorem srvBootWp (d : Deployment) (env : GoString → GoString) :
     CrashBootWpGT (GF := kvraftGF) bbolt.BoltCrashDb (fun _ _ => iprop(emp)) etcdapiThreads 0 etcdapiStepBound
       (etcdapi.initialize' #() ;; (@! etcdapi.Server) (deploymentLit d)) env (srvPre d) := by
   intro L hL _ _ hrb hT
-  subst hL
+  obtain ⟨fl, lc, nh, gs, th, cr⟩ := L
+  simp only at hL
+  subst lc
+  letI hG : HeapGS .hasLC kvraftGF := ⟨G, ⟨fl, lctx, nh, gs, th, cr⟩⟩
+  unfold srvPre
   iintro ⟨#Hlog, #Hclk, #HA, ⟨%g, Hgen⟩, Hgs⟩ Htok
   iunfold srvGen at Hgen
   icases Hgen with ⟨%sn, %R, %dq, #Hctx, Hboot, Hdead, #Hshi, Hpath, %Hroot⟩
@@ -189,25 +231,34 @@ theorem srvBootWp (d : Deployment) (env : GoString → GoString) :
       (github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.getIsPkgInit (GF := kvraftGF)) $$ Hgs
     wp_apply (github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.wp_initialize' _
       github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.getIsPkgInit_wf) $$ Hown as ⟨-, #Hpkg⟩
-    haveI : ThreadBoundLe kvraftGF (2 ^ 30 - 1) := ⟨by rw [hT]; rfl⟩
+    haveI : ThreadBoundLe kvraftGF (2 ^ 30 - 1) := ⟨by rw [hT]; unfold etcdapiThreads rwmutexMaxReaders; omega⟩
     haveI : ReceiptBoundLe kvraftGF (2 ^ 63) := ⟨by unfold etcdapiStepBound at hrb; omega⟩
     have h3 : 3 ≤ threadBound kvraftGF := by
       show 3 ≤ @ThreadGS.threadBound kvraftGF _
       rw [hT]; decide
+    simp only [deploymentLit]
     wp_pures
     wp_apply (wp_Server (d := ⟨d.server, d.dir⟩) g sn h3 eFsNoErr) $$ [Hboot]
-    · iframe Hpkg Hlog Hclk Hctx Hboot
-      iexact HA
+    · ihave #HA' := addrA_at _ ⟨fl, lctx, nh, gs, th, cr⟩ d $$ HA
+      iframe Hlog Hclk Hctx
+      isplitl [Hboot]
+      · iexact Hboot
+      iexact HA'
     ipureintro; rfl
   · -- the crash: the next generation
     iintro %L' %V' Hcr #Hosi' Hrest - Hgs' Hlc
-    imod srvCrash_law_holds bbolt.BoltCrashDb L (Lc L') V' g sn d.dir R dq (fun _ _ h => h)
-      $$ Hlog Hctx Hdead Hlc Hcr Hshi Hpath [] Hosi' Hrest
+    -- the new generation's resources at `Lc L'` (the same file resources: only the context differs)
+    ihave #Hosi'' := osInv_Lc L' $$ Hosi'
+    ihave Hrest' := crashRest_Lc ⟨fl, lctx, nh, gs, th, cr⟩ L' V' $$ Hrest
+    imod srvCrash_law_holds bbolt.BoltCrashDb ⟨fl, lctx, nh, gs, th, cr⟩ (Lc L') (_semL := sem) (_semL' := sem) V' g sn d.dir R dq (fun _ _ h => h)
+      $$ Hlog Hctx Hdead Hlc Hcr Hshi Hpath [] Hosi'' Hrest'
       with ⟨%sn', %Dx, %hsn, #Hctx', Hboot', Hdead', #Hshi', Hpath', -⟩
     · ipureintro; exact Hroot
+    ihave #Hlog' := logCtx_move (Lc ⟨fl, lctx, nh, gs, th, cr⟩) (Lc L') $$ Hlog
+    ihave #Hclk' := clkCtx_move (Lc ⟨fl, lctx, nh, gs, th, cr⟩) (Lc L') $$ Hclk
+    ihave #HA' := addrA_move ⟨fl, lctx, nh, gs, th, cr⟩ L' d $$ HA
     imodintro
-    unfold srvPre
-    iframe Hlog Hclk HA Hgs'
+    iframe Hlog' Hclk' HA' Hgs'
     iexists g + 1
     unfold srvGen
     iexists sn', R, dq
@@ -218,18 +269,24 @@ theorem srvBootWp (d : Deployment) (env : GoString → GoString) :
 file start resources, the statement's start condition and `eg.gen`'s half. -/
 theorem srvFirst (d : Deployment) (st : Fs.OsState) (hinit : Fs.FsInit st)
     (hroot : d.dir ∈ st.fs.roots.map (·.1)) (hemp : ∀ c, st.lookup (joinPath d.dir [c]) = none)
-    (L₀ : GooseLocalGS kvraftGF) :
+    (L₀ L : GooseLocalGS kvraftGF) (hL : L.goose_go_local_context = lctx) :
     ⊢ logCtx (hG := ⟨G, Lc L₀⟩) -∗ clkCtx (hG := ⟨G, Lc L₀⟩) -∗ addrA L₀ d -∗
       ghostVar eg.gen (1 : Qp).half ((0, [], 0) : Nat × List Ev × Nat) -∗
-      ∀ L : GooseLocalGS kvraftGF, fsStartResG L st -∗ ownGoState (hG := L.goose_go_stateGS) ∅ ={⊤}=∗
+      fsStartResG L st -∗ ownGoState (hG := L.goose_go_stateGS) ∅ ={⊤}=∗
         srvPre d L := by
-  iintro #Hlog #Hclk #HA Hgen %L Hst Hgs
+  obtain ⟨fl, lc, nh, gs, th, cr⟩ := L
+  simp only at hL
+  subst lc
+  iintro #Hlog #Hclk #HA Hgen Hst Hgs
   iunfold fsStartResG at Hst
   icases Hst with ⟨#Hosi, -, Hsh⟩
-  imod srvGen0_alloc (Lc L) st d.dir hinit hroot hemp $$ Hosi Hsh Hgen with Hg
+  imod srvGen0_alloc ⟨fl, lctx, nh, gs, th, cr⟩ (_semL := sem) st d.dir hinit hroot hemp $$ Hosi Hsh Hgen with Hg
+  ihave #Hlog' := logCtx_move (Lc L₀) (Lc ⟨fl, lctx, nh, gs, th, cr⟩) $$ Hlog
+  ihave #Hclk' := clkCtx_move (Lc L₀) (Lc ⟨fl, lctx, nh, gs, th, cr⟩) $$ Hclk
+  ihave #HA' := addrA_move L₀ ⟨fl, lctx, nh, gs, th, cr⟩ d $$ HA
   imodintro
-  unfold srvPre addrA
-  iframe Hlog Hclk HA Hgs
+  unfold srvPre
+  iframe Hlog' Hclk' HA' Hgs
   iexists 0
   iexact Hg
 
@@ -250,10 +307,17 @@ theorem chkBootWp (d : Deployment) (σc : state) (L₀ : GooseLocalGS kvraftGF) 
     DistBootWpSLT (GF := kvraftGF) etcdapiThreads 0 etcdapiStepBound
       (etcdapi.initialize' #() ;; (@! etcdapi.Check) (deploymentLit d)) σc (chkPre L₀ d) := by
   intro hG hGG hctx _ hrb hT
-  obtain ⟨G', L⟩ := hG
-  dsimp only at hGG hctx
-  subst hGG hctx
+  obtain ⟨G', ⟨fl, lc, nh, gs, th, cr⟩⟩ := hG
+  dsimp only at hGG
+  change lc = lctx at hctx
+  subst G' lc
+  letI hG : HeapGS .hasLC kvraftGF := ⟨G, ⟨fl, lctx, nh, gs, th, cr⟩⟩
+  unfold chkPre
   iintro ⟨#Hlog, #Hclk, Hchk, #HA⟩ - Hgs Htok
+  ihave #Hlog' := logCtx_move (Lc L₀) ⟨fl, lctx, nh, gs, th, cr⟩ $$ Hlog
+  ihave #Hclk' := clkCtx_move (Lc L₀) ⟨fl, lctx, nh, gs, th, cr⟩ $$ Hclk
+  ihave #HA' := addrA_at L₀ ⟨fl, lctx, nh, gs, th, cr⟩ d $$ HA
+  ihave Hchk' := chkStart_move (Lc L₀) ⟨fl, lctx, nh, gs, th, cr⟩ $$ Hchk
   imodintro
   ihave Hown := ownInitializing_of_empty
     (github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.getIsPkgInit (GF := kvraftGF)) $$ Hgs
@@ -262,10 +326,11 @@ theorem chkBootWp (d : Deployment) (σc : state) (L₀ : GooseLocalGS kvraftGF) 
   haveI : ThreadBoundLe kvraftGF (2 ^ 30) := ⟨by rw [hT]; unfold etcdapiThreads rwmutexMaxReaders; omega⟩
   haveI : ReceiptBoundLe kvraftGF (2 ^ 60) := ⟨by unfold etcdapiStepBound at hrb; omega⟩
   icases (threadTok_level0 (GF := kvraftGF)).1 $$ Htok with ⟨Hl0, -⟩
+  simp only [deploymentLit]
   wp_pures
-  wp_apply (wp_Check (d := ⟨d.server, d.dir⟩)) $$ [Hchk Hl0]
-  · iframe Hpkg Hlog Hclk Hchk Hl0
-    iexact HA
+  wp_apply (wp_Check (d := ⟨d.server, d.dir⟩)) $$ [Hchk' Hl0]
+  · iframe Hlog' Hclk' Hchk' Hl0
+    iexact HA'
   iintro ⟨-, -⟩
   ipureintro; rfl
 
@@ -289,8 +354,8 @@ theorem bbolt_etcd_robust : bbolt_etcd_robust.spec := by
   imod netProto_alloc (Gg := G) ⊤ with ⟨%π, #Hreg⟩
   imod depSlots_alloc (Gg := G) (π := π) ⊤ with ⟨%σ, #Hsl⟩
   by_cases hL : Nonempty (GooseLocalGS kvraftGF)
-  swap
-  · -- no local state: no machine runs
+  case neg =>
+    -- no local state: no machine runs
     imodintro
     iexists (fun _ _ => iprop(True)), (fun _ => iprop(emp))
     isplitr
@@ -333,8 +398,8 @@ theorem bbolt_etcd_robust : bbolt_etcd_robust.spec := by
   · simp only [crashing]
     iapply BigSepL.bigSepL_cons.2
     isplitl [Hgen]
-    · iintro %L %_ %_ Hst Hgs
-      iapply srvFirst (eg := eg) (π := π) (σ := σ) d (fsOf σs) hFs hroot hemp L₀ $$ Hlog Hclk HA Hgen L Hst Hgs
+    · iintro %L %hL %_ Hst Hgs
+      iapply srvFirst (eg := eg) (π := π) (σ := σ) d (fsOf σs) hFs hroot hemp L₀ L hL $$ Hlog Hclk HA Hgen Hst Hgs
     iapply BigSepL.bigSepL_nil.2; iempintro
   · simp only [stable]
     iapply BigSepL.bigSepL_cons.2
