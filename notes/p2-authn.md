@@ -1185,3 +1185,30 @@ uber-applier's `Apply`), which leaves the `txn.Warn*` axioms' defect open (`note
   Then F1 and (a3) land together, from `hdescs-wip/2026-12-06`. Also needed there: `AuthServer.Authenticate.spec`'s message
   obligation becomes `errMsgUnlisted` (which `togRPCError.spec` already takes), since `ErrAuthNotEnabled`'s own message is
   `authNotEnabledDesc`; and a hint `L := proto.marshalErrIs e0` for `grpcErrOut`'s pass-through case.
+
+## 11. F1 and (a3), as built (2026-12-06, `p2-f1/2026-12-06`; option (A) of §10)
+
+(A) (`p2-authna/2026-12-06`: `authErrVarIs` without `ErrAuthNotEnabled`) went first. On top of it:
+
+- **F1.** `handlerDescs` gains `authNotEnabledDesc` as its sixth element (ledger, coordinator-E #84 7457826795). Every
+  handler excludes it or delivers `Ψe` there:
+  - Range: `rangeErrMsgOk` gains `m ≠ authNotEnabledDesc`, with `rangeErrOther_ne_authNotEnabled` and
+    `mvccReadErrs_ne_authNotEnabled`.
+  - `grpcErrMapAuthOk` gains `grpcErrMapOk`'s KV clauses, so that every fact about a map entry's description comes under
+    one `descIs` (`descIs` is not functional). They are proved in `ErrMapInit`.
+  - Put and Txn need nothing: their clients' `Ψe` is total outside `kvRefusalDescs`.
+- **(a3)** is back (the reverse of `7716141518`), with §9.7's deviation 1 undone. §9.1's table lemma is built as
+  `v3rpc.authNotEnabled_of_grpcErrOut` (`ServerKVOn.lean`), with `v3rpc.authnPass_of_authnErrIs`.
+  - For it, `AuthServer.Authenticate.spec` takes `errMsgUnlisted` and the hint `L` (ledger 2026-12-06, E OK 7466332374).
+    `authWrapOutP` carries `L`.
+  - The handler takes `Pm := (· ≠ authNotEnabledDesc)` and `L := proto.marshalErrIs`.
+  - `authnAns` carries `authnErrIs` and `auth.notEnabled` on an error, and the handler delivers the entry's clause through
+    the lemma. `authNotEnabledDesc_not_handler`, false under F1, is gone.
+  - So §9.7's finding is closed: the fake server of AO3 §1 no longer meets the entry.
+- **`nomention`** (at `3740f857ad`, over all roots):
+  - No axiom mentions `AuthServer.Authenticate.spec`, `authWrapOutP`, `errMsgUnlisted` or `authnErrIs`.
+  - `handlerDescs` is mentioned by 21 axioms, `handlerErrOut` by `grpc.Server.Serve`, and `grpcErrMapAuthOk` by
+    `etcd_dist.Serve_dist` and `v3rpc.logUnaryRequestStats`.
+  - All survive the fresh non-author review `notes/axiom-review/f1-handlerdescs-ane.md`. Its Go checks: grpc's own errors
+    never carry the description, and a member's 45 unary methods under 8 auth phases give it only on `Authenticate` with
+    auth off.
