@@ -37,6 +37,7 @@ One entry per defect, newest first, in this format:
   Stage B (the server: the lessor's promises, `Renew`'s wait for a pending revoke, the fork's stale-leader
   fixes) discharges them. Smaller than a TTL-value spec: no claim on `TimeToLive`, on `Remaining`, or on
   streaming `KeepAlive` (the workload's known coverage gap).
+- **As stated (first part, 2026-12-06).** `Spec/.../dist/leasetiming/LeaseClient.lean`: `LtLease` (`cliOk`, `validUntil`, persistent) and `LtLease.spec` (`(*Client).Grant`, `KeepAliveOnce`, `Revoke` triples; `promiseUntil τ0 t = τ0 + t·10⁹/(1+ρ)`; `ErrLeaseNotFound` from `KeepAliveOnce` gives `□ ∀ X, validUntil L X -∗ realTimeLb X`); axiom `leasetiming.leaseTiming_client_interim` (`Proof/.../dist/leasetiming/LeaseClientInterim.lean`): at a class-T view some `I` meets it and every `New` client of `Γ`'s endpoints is `I.cliOk`. Not yet stated: the KV half (the guarded `Txn`s at `etcdKV`, the expiry law tying `validUntil` to the lease table), with class T's shares.
 - **Decision.** Pending (coordinator-E, Upamanyu).
 
 ## 2026-12-06: `snap.Snapshotter.SaveDBFrom.spec` (trusted, #88 F1) is false for a reader `io.Copy` reads other than through `Read`; new `http.copyReadsOnly`, in its pre and in `http.bodyStream` once a byte is read (option (a) of coordinator-E #88 7454061123, widened by its review)
