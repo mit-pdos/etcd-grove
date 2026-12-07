@@ -25184,11 +25184,14 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   txid ≥ 1, meta 0's is 0), and `init`'s whole database without `fileHoldsMDur`'s receipt `⧖ 1`. So
   `memberBackendF0.law` (hF0e's backend step) is unprovable over today's `dbLeft`.
 - **Evidence.** helper S3c (`crash/MemberBackendF0I.lean`, `keepBF_crash_left`: everything but the `fileInitC` disjunct);
-  bbolt pin `db.go:822` `needsInit`: true on a partial init's bytes with no meta valid over its pages, false (the file
-  opened, the empty database at txid 0) when one is; `etcdserver/bootstrap.go:77-99` (an unsaved WAL's backend removed
-  unread; Unsaved's error arm opens it).
+  bbolt pin `8ca0aa7` `db.go:823-866` `needsInit`: the file re-initialized unless it is `init`'s whole image or both
+  metas validate over their pages (then opened: `init`'s empty database, txid 1); `etcdserver/bootstrap.go:77-99` (an
+  unsaved WAL's backend removed unread; Unsaved's error arm, which keeps the WAL, is excluded by the WAL area's
+  `NoIoErr` premise). Fresh non-author review: `notes/axiom-review/hf0e-dbleft-init.md` (SOUND WITH CAVEATS).
 - **Proposed change.** `dbLeft i blank` gains a third disjunct `bbolt.fileInitC i`, at any `blank`; the old arms unchanged
   (no producer changes; its consumers gain a case). `bootstrap.wp_proof_dist`'s pre widens, so the axiom claims more:
   `nomention` over all roots for `dbLeft`, a fresh non-author review against the pin's Go, polarity note. Alternative
   (b), a bbolt init-done mark exported through `boltIno` and carried by `KeepB` (est. 300+ lines), rejected.
-- **Decision.** (a): coordinator-E #84 7469955283.
+- **Decision.** (a): coordinator-E #84 7469955283. Implemented on `hf0e-s3c/2026-12-07` (`2ee8177e9c`): `dbLeft`'s middle arm
+  `bbolt.fileInitC i`; bbolt `initImgC` with `fileInitC_iff`, `initImgC_crash`; `DbKeep.dbGoodI blank m f` gains the arm
+  `initImgC m f.contents` (internal). `nomention dbLeft` (all roots): only `bootstrap.wp_proof_dist`.
