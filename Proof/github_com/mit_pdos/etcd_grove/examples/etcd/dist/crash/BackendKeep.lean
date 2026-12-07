@@ -107,6 +107,14 @@ theorem srvKB_at [HeapGS HasLC.hasLC GF] (k : SrvKN GF) (Dl Dn D : Data) (hD : D
 -- (hNS H3, 2026-12-07) `bkPreImage` moved down to etcdserver's `BootLeft.lean` (the first-start contract's law (O3)
 -- names it), name and body unchanged.
 
+/-- (d6 (3b) step 4c, step-0 read E, 2026-12-07) **A pre-image's stored index is 0**: neither `∅` nor
+`CreateMetaBucket`'s data has a `consistent_index` key. -/
+theorem bkPreImage_metaIdxOf {D : Data} (h : bkPreImage D) : metaIdxOf D = W64 0 := by
+  unfold metaIdxOf
+  rcases h with rfl | rfl
+  · simp [dget]
+  · rw [dget_insert]; simp
+
 /-- (hF0e, #84 7467838421 T1) **A first start's data from `wal.Create` to the first image**: consistent index 0. -/
 def bkBootData (D : Data) : Prop := metaIdxOf D = W64 0
 
