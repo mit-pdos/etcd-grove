@@ -24342,3 +24342,25 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
      (`NoSpaceDeadAdminOn.lean`), since their one user needs only "not `ErrNoSpace`"; no per-operation exclusion.
 - **Decision.** Approved: coordinator-E #84 7461084901 ("(B), then (A)"; "ledger entry first"); as built, both
   departures, #84 7465346087 (land (A) on its own, F1 on top).
+
+## 2026-12-07 — `bbolt DB.Sync`, and the writer right `boltWr` (R4-A, W5): convergence, not divergence (#88, track i88b)
+
+- **Spec.** New `Spec/go_etcd_io/bbolt/DB__Sync.lean`; `boltWr` (`Spec/go_etcd_io/bbolt/Api.lean`); in place:
+  `Open.spec` (`openGot`, both holders gain `boltWr γ false`), `DB.Begin.spec` (a binder `s`; at `w = true` the pre takes
+  `boltWr γ s` and the error arm gives it back), `Tx.Commit.spec` and `Tx.Rollback.spec` (a writer gives back
+  `boltWr γ false`), `CloseHold.caller dur` (`ApiClose.lean`: at `dur = true` the caller hands over `boltWr γ true` and
+  gets `fileHoldsMDurC`; `.caller false` is the old `.caller`); etcdapi's `rollback`/`end_` (a writer's rollback gives
+  back `boltWr γ false`).
+- **Relation to SpecPlan.** SpecPlan's `DB.Sync` (`SpecPlan/Spec/go_etcd_io/bbolt/DB__Sync.lean`) lets a sync race
+  commits: it takes any share of the close right and an atomic update on `BoltSt.sync`. The main tree proves the
+  no-concurrent-writer instance: the whole `boltCloser`, plus the writer right `boltWr γ s`, which `Begin(true)` takes and
+  `Commit`/`Rollback` return at `false`. Success gives `boltWr γ true`. `DB.Close.spec` at `caller true` turns that into
+  `fileHoldsMDurC`, the defrag copy's durability before its rename (etcd's `defrag`: a `NoSync` copy, then
+  `tmpdb.Sync()`, then `tmpdb.Close()`).
+- **Why not the racing form.** `DB.Sync` takes no lock, and in the main tree's caller mode the file's `OsMeta` sits with
+  the writer side (`rwlock`'s resource or the live writer). `Close` does not sync a `NoSync` database (`db.go:891`).
+  Evidence: H63's F1–F3 (`/shared/tmp/zeldovich-coordinator/issue88w/h63/TEXTS.md`).
+- **Proposed change.** None to SpecPlan for now: the main tree's spec is the racing spec's instance with no concurrent
+  writer. SpecPlan's `Begin(true)` does not take a writer right; it would if SpecPlan's spec is ever proved in this form.
+- **Decision.** coordinator-E #88 7467433422 (R4-A; Q2, an invariant keyed by `boltWr`; `DB.Sync.spec` proved, not an
+  axiom; a convergence note); the texts, #88 7467580662, OK'd in 7467599688.
