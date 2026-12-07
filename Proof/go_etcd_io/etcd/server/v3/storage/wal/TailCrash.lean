@@ -420,6 +420,14 @@ theorem lastRecs_drop_noCrc_recEnc (C : WalCodec) (Mr : WalMarshal) (d : WalDur)
   exact ⟨noCrc_chainRecs C _ _ (DsNoCrc.flatMap fun o _ => dsNoCrc_opDs Mr o) y hy,
     recEnc_chainRecs C Mr _ _ (DsEnc.flatMap fun o _ => dsEnc_opDs Mr o) y hy⟩
 
+/-- **The crash target of a tail written this generation** (TORN): past the image `I`'s frames, the records of
+the last segment's intended records `d` has past `I`'s; none if nothing was appended this generation (the
+reader then reads only type-0 records past the torn head, `crashTo_tailL`). -/
+def crashTgtL (C : WalCodec) (Mr : WalMarshal) (d : WalDur) (lay : WalLay) (I : List (WalOpG WalEnt)) :
+    List WalRec :=
+  if lay.z0 = (segStream C Mr d lay.cuts lay.cuts.length).length then []
+  else (lastSegRecs C Mr d lay.cuts).drop (lastSegRecs C Mr { d with H := I } lay.cuts).length
+
 /-- **The crash of a tail written this generation, its image of any length** (I3b, `wal-tc6`): as
 `crashTo_tailM`, the tail's image `f` at least `max so z0` long, no longer than its bytes, each byte
 below its size one of its bytes' candidates (a resize window on the tail leaves such images: a
@@ -434,7 +442,7 @@ theorem crashTo_tailL {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {d : WalDur} 
       ∀ b, b < f.size → ∃ s, (f.cache b, s) ∈ (g.bs.getD b (0, [])).2)
     (hn : g.ino ∈ walInos (entsOf m' lay.j) → (fo g.ino).isSome)
     (hw : W1G C (walInos (entsOf m' lay.j)) (fun i => imgOf (fo i)) (segBytesOf lay)) :
-    CrashTo C Mr d lay m' fo := by
+    CrashTo C Mr d lay m' fo (fun I => walTgt (crashTgtL C Mr d lay I)) := by
   rcases h0 with hl | ⟨q, I0, hent, hq, hinos, hI0, hLI0, hpur, hmid, -⟩
   · exact Or.inl hl
   have hsorted := habs.cuts.2.1
@@ -567,6 +575,32 @@ theorem crashTo_tailL {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {d : WalDur} 
         (lastSegRecs C Mr { d with H := tailImg Mr d lay.cuts nI } lay.cuts)) (pendDs Mr es) =
       R.take j := by
     rw [← hes, lastRecs_tailImg C Mr d _ hsorted hLH, hR, hnI, Nat.add_sub_cancel' hhdr]
+  -- TORN: the records read past the torn head are the target's
+  have hTgt : ∀ z ∈ R.drop j, z ∈ crashTgtL C Mr d lay (tailImg Mr d lay.cuts nI) := by
+    intro z hz
+    unfold crashTgtL
+    split
+    · rename_i hgd
+      exfalso
+      rw [hRS] at hgd
+      have hm := recFrames_take_mono C R hjj
+      have hsplit := congrArg (fun l => (recFrames C l).length) (List.take_append_drop j R)
+      simp only [recFrames_append, List.length_append] at hsplit
+      obtain ⟨ys, ys', hys⟩ := List.exists_cons_of_ne_nil (List.ne_nil_of_mem hz)
+      rw [hys, recFrames_cons, List.length_append] at hsplit
+      have := frame_length_ge (C.encRec ys)
+      have := hEb
+      omega
+    · rw [hR]
+      have hle : (lastSegRecs C Mr { d with H := tailImg Mr d lay.cuts nI } lay.cuts).length ≤ j := by
+        have := congrArg List.length hlastI
+        simp only [List.length_append, List.length_take] at this
+        omega
+      have e : R.drop j = (R.drop (lastSegRecs C Mr { d with H := tailImg Mr d lay.cuts nI } lay.cuts).length).drop
+          (j - (lastSegRecs C Mr { d with H := tailImg Mr d lay.cuts nI } lay.cuts).length) := by
+        rw [List.drop_drop]; congr 1; omega
+      rw [e] at hz
+      exact List.mem_of_mem_drop hz
   refine Or.inr ⟨q, tailImg Mr d lay.cuts nI, hent, hq, hinos,
     hIimg, by omega, ?_, ?_, ?_⟩
   · exact Nat.le_min.2 ⟨(Nat.le_min.1 hpur).1,
@@ -627,7 +661,7 @@ theorem crashTo_tailL {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {d : WalDur} 
     · intro z hz
       rcases hrest z hz with h | h
       · exact .inl h
-      · exact .inr ⟨(hRnc j hhdr z h).2, trivial⟩
+      · exact .inr ⟨(hRnc j hhdr z h).2, Or.inr (hTgt z h)⟩
 
 /-- **The crash of a tail written this generation** (see the file header): the tree part from a
 `CrashTo` of the layout over another image `fo0` of the tail, for the WAL at any synced mark `m0`
@@ -642,7 +676,8 @@ theorem crashTo_tailM {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {d : WalDur} 
     (hn : g.ino ∈ walInos (entsOf m' lay.j) → (fo g.ino).isSome)
     (hw : W1G C (walInos (entsOf m' lay.j)) (fun i => imgOf (fo i)) (segBytesOf lay)) :
     CrashTo C Mr d lay m' fo := by
-  refine crashTo_tailL hC habs hZ hB hnd hg hex m0 hm0 h0 hfo (fun f hf => ?_) hn hw
+  refine CrashTo.mono (fun _ _ _ => trivial)
+    (crashTo_tailL hC habs hZ hB hnd hg hex m0 hm0 h0 hfo (fun f hf => ?_) hn hw)
   obtain ⟨-, hlo, hhi, hrun, -⟩ := hfc f hf
   have hmlo := hex.1
   have hmhi := hex.2

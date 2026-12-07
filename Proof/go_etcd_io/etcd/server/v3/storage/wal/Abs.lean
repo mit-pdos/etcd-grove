@@ -391,6 +391,10 @@ def RestEnc (C : WalCodec) (Mr : WalMarshal) (img : List w8) (off : Nat) (c : w3
 /-- **No target**: `RestEnc`'s and `PendStopW`'s target that admits every record (only `RecEnc` is kept). -/
 def recAny : WalRec → Prop := fun _ => True
 
+/-- **The target `X`**: an entry record (a pending run's, which `validSnapshotEntries` skips), or one of `X`'s
+records (TORN: the pre-crash history's records the tail may hold past the frames found). -/
+def walTgt (X : List WalRec) : WalRec → Prop := fun y => y.typ = entryType ∨ y ∈ X
+
 /-- **`RestEnc` under a weaker target.** -/
 theorem RestEnc.mono {C : WalCodec} {Mr : WalMarshal} {img : List w8} {off : Nat} {c : w32}
     {T T' : WalRec → Prop} (hT : ∀ y, T y → T' y) (h : RestEnc C Mr img off c T) :
@@ -1271,7 +1275,7 @@ last starts with `d'`'s frames of it, and the reader stops after them (at the ch
 `d'`'s records); the first kept segment starts at most at `min d.pur |I|`. (So a fresh reader from
 the first kept file reads `d'`'s records after the purged ones: `crashTo_decode`.) -/
 def CrashTo (C : WalCodec) (Mr : WalMarshal) (d : WalDur) (lay : WalLay) (m' : Tree)
-    (fo : Ino → Option Fs.OsFile) : Prop :=
+    (fo : Ino → Option Fs.OsFile) (T : List (WalOpG WalEnt) → WalRec → Prop := fun _ => recAny) : Prop :=
   (d.named = false ∧ m'.entry lay.jr lay.nm = none) ∨
   ∃ (q : Nat) (I : List (WalOpG WalEnt)),
     m'.entry lay.jr lay.nm = some (.dir lay.j) ∧ q < lay.segs.length ∧
@@ -1284,7 +1288,15 @@ def CrashTo (C : WalCodec) (Mr : WalMarshal) (d : WalDur) (lay : WalLay) (m' : T
       let S := segStream C Mr { d with H := I } lay.cuts lay.cuts.length
       S <+: imgOf (fo g.ino) ∧ PendStopW C Mr (imgOf (fo g.ino)) S.length
         (WalEnc.chainEnd C 0#32 (recsOfSegs C Mr d.metadata (segsOf (histM { d with H := I }) lay.cuts)))
-        recAny)
+        (T I))
+
+/-- **`CrashTo` under a weaker target.** -/
+theorem CrashTo.mono {C : WalCodec} {Mr : WalMarshal} {d : WalDur} {lay : WalLay} {m' : Tree}
+    {fo : Ino → Option Fs.OsFile} {T T' : List (WalOpG WalEnt) → WalRec → Prop}
+    (hT : ∀ I y, T I y → T' I y) (h : CrashTo C Mr d lay m' fo T) : CrashTo C Mr d lay m' fo T' := by
+  rcases h with h | ⟨q, I, h1, h2, h3, h4, h5, h6, h7, h8⟩
+  · exact .inl h
+  · exact .inr ⟨q, I, h1, h2, h3, h4, h5, h6, h7, fun g hg => ⟨(h8 g hg).1, (h8 g hg).2.mono (hT I)⟩⟩
 
 /-- **The crash condition** (plan §2.2): for every crashed tree the WAL's claims allow
 (`RegionCrashed` of the claims `cl` with the commit bound `n`) and every image of each segment its
