@@ -81,14 +81,15 @@ variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- **`LeaseServer.LeaseTimeToLive`'s reply, frozen for the wire** (#81 (b), 2026-12-05): the reply owned, its
 header filled with its runtime cells in protobuf's invariant (`leaseHdrDone`, D11), its unknown fields `ufWire`
-(T2), its keys owned: frozen, the registered `send` at the reply's keys. -/
-theorem leaseTTLOut_send (resp : Loc) (w : etcdserverpb.LeaseTimeToLiveResponse) (cid mid : w64) :
+(T2), its keys `kss` owned: frozen, the registered `send` at those keys. -/
+theorem leaseTTLOut_send (resp : Loc) (w : etcdserverpb.LeaseTimeToLiveResponse) (cid mid : w64)
+    (kbs : List GoSlice) (kss : List (List w8)) :
     resp ↦ w ∗ v3rpc.leaseHdrDone w.Header' cid mid ∗
       (∃ u : List w8, w.unknownFields' ↦* u ∗ ⌜ufWire EtcdPb.leaseTTLRespSchema u⌝) ∗
-      (∃ (kbs : List GoSlice) (ks : List (List w8)), w.Keys' ↦* kbs ∗ [∗list] kb;k ∈ kbs;ks, kb ↦* k) ⊢
-      |={⊤}=> ∃ (rv t ld : w64) (ks : List (List w8)),
-        leaseTTLRespSend (GF := GF) resp ⟨⟨cid, mid, rv, t, ld⟩, w.ID', w.TTL', w.GrantedTTL', ks⟩ := by
-  iintro ⟨Hw, Hh, ⟨%u, Hu, %Hu⟩, ⟨%kbs, %kss, Hkbs, Hkss⟩⟩
+      w.Keys' ↦* kbs ∗ ([∗list] kb;k ∈ kbs;kss, kb ↦* k) ⊢
+      |={⊤}=> ∃ (rv t ld : w64),
+        leaseTTLRespSend (GF := GF) resp ⟨⟨cid, mid, rv, t, ld⟩, w.ID', w.TTL', w.GrantedTTL', kss⟩ := by
+  iintro ⟨Hw, Hh, ⟨%u, Hu, %Hu⟩, Hkbs, Hkss⟩
   iunfold v3rpc.leaseHdrDone at Hh
   icases Hh with ⟨Hfd, %dq, %rv, Hrv, %uh, Hhp, %Huh⟩
   iunfold v3rpc.hdrFilled at Hfd
@@ -106,7 +107,7 @@ theorem leaseTTLOut_send (resp : Loc) (w : etcdserverpb.LeaseTimeToLiveResponse)
   imod (leaseTTLRespSend_of_lit resp w ⟨cid, mid, rv, t, ld, uh⟩ kbs kss DFrac.discard (DFrac.own 1) u Hu)
     $$ Hc2 with #Hs
   imodintro
-  iexists rv, t, ld, kss
+  iexists rv, t, ld
   iapply (show leaseTTLRespSend (GF := GF) resp ⟨hdrMOfC ⟨cid, mid, rv, t, ld, uh⟩, w.ID', w.TTL', w.GrantedTTL', kss⟩ ⊢
       leaseTTLRespSend resp ⟨⟨cid, mid, rv, t, ld⟩, w.ID', w.TTL', w.GrantedTTL', kss⟩ from .rfl)
   iexact Hs
@@ -187,9 +188,9 @@ theorem etcd_leaseTTLHandlerOk (lp s : Loc) (A : v3rpc.KVAns GF) (cid mid : w64)
   inext
   iintro %resp %err ⟨HS, Hrev, -, Hout, #HSe⟩
   iunfold v3rpc.leaseTTLOut at Hout
-  icases Hout with (⟨%Hok, %w, Hw, %Hid, Hh, Hu, Hks, -⟩ | %Herr)
-  · icombine Hw Hh Hu Hks as Hpre
-    imod (leaseTTLOut_send resp w cid mid) $$ Hpre with ⟨%rv, %t, %ld, %kss, #Hs⟩
+  icases Hout with (⟨%Hok, %w, Hw, %Hid, Hh, Hu, ⟨%kbs, %kss, Hkbs, Hkss, -⟩, -⟩ | %Herr)
+  · icombine Hw Hh Hu Hkbs Hkss as Hpre
+    imod (leaseTTLOut_send resp w cid mid kbs kss) $$ Hpre with ⟨%rv, %t, %ld, #Hs⟩
     imodintro
     iapply HΨ
     iframe HS Hrev HSe
@@ -545,7 +546,7 @@ theorem etcdLeaseTTLHandlerOkMd (lp s : Loc) (A : v3rpc.KVAns GF) (cid mid : w64
   inext
   iintro %resp %err ⟨HS, Hrev, -, Hout, #HSe⟩
   iunfold v3rpc.leaseTTLOut at Hout
-  icases Hout with (⟨%Hok, %w, Hw, %Hid, Hh, Hu, Hks, #Hauth, #Hchk, Harm⟩ | %Herr)
+  icases Hout with (⟨%Hok, %w, Hw, %Hid, Hh, Hu, ⟨%kbs, %kss, Hkbs, Hkss, Hkv⟩, #Hauth, #Hchk, Harm⟩ | %Herr)
   · ihave #Hf : □ (leaseTTLRow s γl -∗
         (∃ i : Nat, ⌜m ≤ i⌝ ∗ lease.leaseTTLAt γl i v.ID' w.GrantedTTL') ∨
         lease.leaseAbsentFrom γl m v.ID') $$ [Harm]
@@ -554,8 +555,8 @@ theorem etcdLeaseTTLHandlerOkMd (lp s : Loc) (A : v3rpc.KVAns GF) (cid mid : w64
       · iintro !> #Hrow
         iright
         iapply Hnf $$ Hrow
-    icombine Hw Hh Hu Hks as Hpre
-    imod (leaseTTLOut_send resp w cid mid) $$ Hpre with ⟨%rv, %t, %ld, %kss, #Hs⟩
+    icombine Hw Hh Hu Hkbs Hkss as Hpre
+    imod (leaseTTLOut_send resp w cid mid kbs kss) $$ Hpre with ⟨%rv, %t, %ld, #Hs⟩
     imodintro
     iapply HΨ
     iframe HS Hrev HSe
@@ -569,11 +570,12 @@ theorem etcdLeaseTTLHandlerOkMd (lp s : Loc) (A : v3rpc.KVAns GF) (cid mid : w64
             (v.ID', v.Keys').1 := by
           simp only; exact Hid
         iapply Hk $$ %(LeaseTTLRespM.mk (HdrM.mk cid mid rv t ld) w.ID' w.TTL' w.GrantedTTL' kss) %hid'
-          [] []
+          [] [] [Hkv]
         · simp only
           rw [Hid]
           iexact Hf
         · iexact Hchk
+        · iexact Hkv
     · iapply (handlerErrOut_allSrv _ err) $$ HΨe HSe
   · imodintro
     iapply HΨ

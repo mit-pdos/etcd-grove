@@ -108,13 +108,12 @@ Perennial.EtcdGrove.grpcCliPI
 Perennial.EtcdGrove.grpcSrvPI
 Perennial.EtcdGrove.ProtoMsg.wire
 # (etcd-dist, putget_safe's interim axioms, 2026-11-24) the table every machine holds (defined since stage B′,
-# 2026-11-28: the auth-off KV entries `etcdKvSvc` at the view specs, the rest the opaque `etcdSvcRest`) and the
+# 2026-11-28: the auth-off KV entries `etcdKvSvc` at the view specs, the rest the opaque `etcdSvcRest`, gone 2026-12-07) and the
 # address facts over it, at the cluster's view (O1 option B, 2026-11-25: until then also the publication
 # vocabulary, envAt/envPubInv)
 module Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.S2Interim
 Perennial.EtcdGrove.etcd_dist.etcdSvc
 Perennial.EtcdGrove.etcd_dist.etcdKvSvc
-Perennial.EtcdGrove.etcd_dist.etcdSvcRest
 # (#84 part 2 AO3, 2026-12-05) the auth-on arm: `etcdSvcOn`'s fifteen entries (`SvcOnDefs.lean`) and its stream
 Perennial.EtcdGrove.etcd_dist.etcdSvcOn
 Perennial.EtcdGrove.etcd_dist.authon.etcdWatchSvcOn
