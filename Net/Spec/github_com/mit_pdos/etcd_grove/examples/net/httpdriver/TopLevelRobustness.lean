@@ -41,7 +41,7 @@ open Iris Iris.BI Net
 
 namespace github_com.mit_pdos.etcd_grove.examples.net.httpdriver
 
-attribute [local instance] netExts netExtsSemantics netExtsInterp netExts_hasNet
+attribute [local instance] netExts netExtsSemantics netExtsInterp netExts_hasNet netExts_hasClock
 
 /-- See the file header. -/
 def httpdriver_robust.spec : Prop :=

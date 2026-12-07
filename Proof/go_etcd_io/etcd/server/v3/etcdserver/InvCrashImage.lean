@@ -529,8 +529,8 @@ crash promise, as in the closed phase (`newFileM`'s update gives the claim back 
 rest); until then whole (`bkNameF`). -/
 def bkOpenRow (R : Roots) (J i0 : Fs.Ino) (D : Data) (KB : Data → Data → IProp GF) : IProp GF :=
   iprop(⌜∃ c, theFs GF = some c⌝ ∗
-    (∃ (IC : Data → IProp GF) (gic γt : GName) (P : BParams) (W Pk : BNames → IProp GF),
-      bkRecAt i0 D KB IC gic γt P W Pk ∗ token γt) ∗
+    (∃ (IC : Data → Data → IProp GF) (Out : Data → IProp GF) (gic gout γt : GName) (P : BParams) (W Pk : BNames → IProp GF),
+      bkRecAt i0 D KB IC Out gic gout γt P W Pk ∗ token γt) ∗
     £ 1 ∗ £ 1 ∗ onFs iprop(∃ r : Qp, bkNameFQ R J i0 r))
 
 open Classical in
@@ -919,13 +919,13 @@ def srvBkRowT (B : SrvRowsB GF) (KT : IProp GF) (KB : GName → Data → Data �
 the shot `is`, `Ds` (`srvSnapShot B.γs`) and `B.γt1`), renamed only the shared mode. -/
 def srvBkRowP (B : SrvRowsB GF) (KP : IProp GF) (KB : GName → Data → Data → IProp GF) : BkPh → IProp GF
   | .settled => iprop(onFs (osSharedInv B.a.R) ∗ KP)
-  | .open0 => iprop(onFs (osSharedInv B.a.R) ∗ ∃ (IC : Data → IProp GF) (gic : GName) (P : BParams)
-      (W Pk : BNames → IProp GF), bkRecAt B.i0 B.Dn (KB B.γr) IC gic B.γt P W Pk)
-  | .stopped => iprop(onFs (osSharedInv B.a.R) ∗ ∃ (IC : Data → IProp GF) (gic : GName) (P : BParams)
-      (W Pk : BNames → IProp GF), bkRecAt B.i0 B.Dn (KB B.γr) IC gic B.γt P W Pk)
+  | .open0 => iprop(onFs (osSharedInv B.a.R) ∗ ∃ (IC : Data → Data → IProp GF) (Out : Data → IProp GF) (gic gout : GName) (P : BParams)
+      (W Pk : BNames → IProp GF), bkRecAt B.i0 B.Dn (KB B.γr) IC Out gic gout B.γt P W Pk)
+  | .stopped => iprop(onFs (osSharedInv B.a.R) ∗ ∃ (IC : Data → Data → IProp GF) (Out : Data → IProp GF) (gic gout : GName) (P : BParams)
+      (W Pk : BNames → IProp GF), bkRecAt B.i0 B.Dn (KB B.γr) IC Out gic gout B.γt P W Pk)
   | .renamed _ => iprop(onFs (osSharedInv B.a.R))
-  | .open1 _ => iprop(onFs (osSharedInv B.a.R) ∗ ∃ (is : Fs.Ino) (Ds : Data) (IC : Data → IProp GF) (gic : GName)
-      (P : BParams) (W Pk : BNames → IProp GF), srvSnapShot B.γs is Ds ∗ bkRecAt is Ds (KB B.γr1) IC gic B.γt1 P W Pk)
+  | .open1 _ => iprop(onFs (osSharedInv B.a.R) ∗ ∃ (is : Fs.Ino) (Ds : Data) (IC : Data → Data → IProp GF) (Out : Data → IProp GF) (gic gout : GName)
+      (P : BParams) (W Pk : BNames → IProp GF), srvSnapShot B.γs is Ds ∗ bkRecAt is Ds (KB B.γr1) IC Out gic gout B.γt1 P W Pk)
 
 /-- **The rows' timeless part at phase `o`.** -/
 def srvRowsT (id : w64) (B : SrvRowsB GF) (KT : IProp GF) (KB : GName → Data → Data → IProp GF) (o : RowPh) :
@@ -1022,7 +1022,7 @@ theorem srvBkRow_open0 (B : SrvRowsB GF) (KT KP : IProp GF) (KB : GName → Data
     srvBkRowT B KT KB .open0 ∗ srvBkRowP B KP KB .open0 ⊢
       bkOpenRow B.a.R B.J B.i0 B.Dn (KB B.γr) ∗ srvLive B.γr ∗ srvLive B.γr1 := by
   simp only [srvBkRowT, srvBkRowP]
-  iintro ⟨⟨%hfs, Hn, Hl1, Hl2, Ht, Hv, Hv1, -⟩, Hsh, %IC, %gic, %P, %W, %Pk, #Hrec⟩
+  iintro ⟨⟨%hfs, Hn, Hl1, Hl2, Ht, Hv, Hv1, -⟩, Hsh, %IC, %Out, %gic, %gout, %P, %W, %Pk, #Hrec⟩
   iframe Hv Hv1
   obtain ⟨c, hc⟩ := hfs
   unfold bkOpenRow
@@ -1032,7 +1032,7 @@ theorem srvBkRow_open0 (B : SrvRowsB GF) (KT KP : IProp GF) (KB : GName → Data
   isplitr
   · ipureintro; exact ⟨c, hc⟩
   isplitl [Ht]
-  · iexists IC, gic, B.γt, P, W, Pk
+  · iexists IC, Out, gic, gout, B.γt, P, W, Pk
     iframe Hrec Ht
   iexists srvRowShare
   unfold bkNameFQ
@@ -1046,7 +1046,7 @@ theorem srvBkRow_stopped (B : SrvRowsB GF) (KT KP : IProp GF) (KB : GName → Da
     srvBkRowT B KT KB .stopped ∗ srvBkRowP B KP KB .stopped ⊢
       bkOpenRow B.a.R B.J B.i0 B.Dn (KB B.γr) ∗ srvLive B.γr ∗ srvLive B.γr1 := by
   simp only [srvBkRowT, srvBkRowP]
-  iintro ⟨⟨%hfs, Hn, Hl1, Hl2, Ht, Hv, Hv1, -⟩, Hsh, %IC, %gic, %P, %W, %Pk, #Hrec⟩
+  iintro ⟨⟨%hfs, Hn, Hl1, Hl2, Ht, Hv, Hv1, -⟩, Hsh, %IC, %Out, %gic, %gout, %P, %W, %Pk, #Hrec⟩
   iframe Hv Hv1
   obtain ⟨c, hc⟩ := hfs
   unfold bkOpenRow
@@ -1056,7 +1056,7 @@ theorem srvBkRow_stopped (B : SrvRowsB GF) (KT KP : IProp GF) (KB : GName → Da
   isplitr
   · ipureintro; exact ⟨c, hc⟩
   isplitl [Ht]
-  · iexists IC, gic, B.γt, P, W, Pk
+  · iexists IC, Out, gic, gout, B.γt, P, W, Pk
     iframe Hrec Ht
   iexists srvRowShare
   unfold bkNameFQ
@@ -1095,7 +1095,7 @@ theorem srvBkRow_open1 (B : SrvRowsB GF) (KT KP : IProp GF) (KB : GName → Data
     srvBkRowT B KT KB (.open1 j) ∗ srvBkRowP B KP KB (.open1 j) ⊢
       ∃ (is : Fs.Ino) (Ds : Data), srvSnapShot B.γs is Ds ∗ bkOpenRow B.a.R B.J is Ds (KB B.γr1) ∗ srvLive B.γr1 := by
   simp only [srvBkRowT, srvBkRowP]
-  iintro ⟨⟨%hfs, ⟨%is, %Ds, #Hs, Hn⟩, Hl1, Hl2, Ht, Hv1⟩, Hsh, %is', %Ds', %IC, %gic, %P, %W, %Pk, #Hs', #Hrec⟩
+  iintro ⟨⟨%hfs, ⟨%is, %Ds, #Hs, Hn⟩, Hl1, Hl2, Ht, Hv1⟩, Hsh, %is', %Ds', %IC, %Out, %gic, %gout, %P, %W, %Pk, #Hs', #Hrec⟩
   ihave %hag := srvSnapShot_agree B.γs is is' Ds Ds' $$ [Hs Hs']
   · iframe Hs Hs'
   obtain ⟨rfl, rfl⟩ := hag
@@ -1109,7 +1109,7 @@ theorem srvBkRow_open1 (B : SrvRowsB GF) (KT KP : IProp GF) (KB : GName → Data
   isplitr
   · ipureintro; exact ⟨c, hc⟩
   isplitl [Ht]
-  · iexists IC, gic, B.γt1, P, W, Pk
+  · iexists IC, Out, gic, gout, B.γt1, P, W, Pk
     iframe Hrec Ht
   iexists srvRowShare
   unfold bkNameFQ

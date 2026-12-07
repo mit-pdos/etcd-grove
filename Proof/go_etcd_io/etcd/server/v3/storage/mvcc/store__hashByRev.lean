@@ -35,6 +35,7 @@ open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3.storage.mvcc
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [HasExt clockExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
@@ -48,6 +49,7 @@ theorem mvcc.store.hashByRev.wp_proof
     mvcc.store.hashByRev.spec (GF := GF) (hG := hG) := by
   intro s γ rev
   wp_start as ⟨#Hs, Hrd⟩
+  imod machineClockLb_min with #Hmclk
   ihave #Hs0 : mvcc.isStore s γ $$ []
   · iexact Hs
   iunfold mvcc.isStore at Hs
@@ -64,7 +66,7 @@ theorem mvcc.store.hashByRev.wp_proof
   wp_auto
   wp_apply wp_with_defer as %defer defer
   (try wp_auto)
-  wp_apply time.wp_Now as %t0 -
+  wp_apply (time.wp_Now _) $$ [$Hmclk] as %t0 -
   (try wp_auto)
   -- `s.mu.RLock()`: its part of `s.mu`'s resource, at the compaction revision `cm`
   wp_apply +noauto sync.RWMutex.wp_RLock $$ [$HmuR] as ⟨Hmul, HmuP⟩
@@ -239,7 +241,7 @@ theorem mvcc.store.hashByRev.wp_proof
        · ipureintro; exact Hes
        (try wp_auto)
        -- `hashRevSec.Observe(time.Since(start).Seconds())`
-       wp_apply time.wp_Since as %d -
+       wp_apply (time.wp_Since _) $$ [$Hmclk] as %d -
        (try wp_auto)
        wp_apply hSeconds as %f -
        (try wp_auto)

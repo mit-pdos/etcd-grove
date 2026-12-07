@@ -45,7 +45,7 @@ success's step fires inside `SetScheduledCompact`'s loan:
 * `rev ≤ cp`: `ErrCompacted`, and a barrier job scheduled that closes the channel returned (a
   receive right, `compactChan ch True`), tracked (M2, the storage side, item 17: the right's queue,
   the last job's `Post` passed through); nothing changed, `Pre` back, `Fce`;
-The success's `ForceCommit` serves the caller's commit request (`storeReq γ X Y`, its `X` to `Y`;
+The success's `ForceCommit` serves the caller's commit request (`storeReq γ X (fun _ => Y)`, its `X` to `Y`, the synced data dropped;
 `KV.Compact.contract`'s backend commit, 2026-11-06: until then at `True`); the error arms give `X`
 back.
 * `rev > currentRev` (`ErrFutureRev`; `KV.Compact.contract`, 2026-11-06: until then excluded by the
@@ -75,7 +75,7 @@ abbrev mvcc.store.updateCompactRev.spec : Prop :=
       mvcc.isStore s γ ∗ mvcc.muInvLag s γ c cp ∗ mvcc.compactRightR s γ c ∗
       mvcc.crevPermAt γ (sint.Z rev) ∗
       mvcc.lockCtxM γ P hk Pre Q Post dq ∗ mvcc.storeRT γ ∗ mvcc.kbWTSupplyM γ.kb ∗ S ∗
-      mvcc.cmpCb γ c cp (sint.Z rev) Fok Fce Ffr ∗ X ∗ mvcc.storeReq γ X Y }}
+      mvcc.cmpCb γ c cp (sint.Z rev) Fok Fce Ffr ∗ X ∗ mvcc.storeReq γ X (fun _ => Y) }}
     (App (Val (s @!! go.GoType.PointerType store.ty @!! go!"updateCompactRev")) (Val #rev))
   {{ (ch : GoChan) (prev : w64) (err : GoInterface), RET (PairV (PairV #ch #prev) #err);
       mvcc.storeRT γ ∗ mvcc.lockBackM γ P hk dq ∗ S ∗

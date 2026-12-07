@@ -47,7 +47,7 @@ open EtcdGrove EtcdGrove.linkv github_com.mit_pdos.etcd_grove.examples.lib.remot
   github_com.imdea_software.swiftpaxos github_com.imdea_software.swiftpaxos.cnode
 
 attribute [local instance] netShaExts netShaExtsSemantics netShaExtsInterp netShaExts_has
-  netShaExts_hasSha256 netShaExts_hasReflect GooseGlobalGS.gooseInvGS
+  netShaExts_hasSha256 netShaExts_hasReflect netShaExts_hasClock GooseGlobalGS.gooseInvGS
 
 -- The hypotheses on swiftpaxos's callees, closed (`lib/LibDepsLinked.lean`,
 -- `InternalDepsLinked.lean`; CLAUDE.md, "Import tiers").

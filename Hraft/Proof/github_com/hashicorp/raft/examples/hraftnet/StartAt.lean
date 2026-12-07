@@ -30,14 +30,14 @@ namespace github_com.hashicorp.raft.examples.hraftnet
 open EtcdGrove github_com.mit_pdos.etcd_grove.examples.lib.remote
 
 attribute [local instance] netExts netExtsSemantics netExtsInterp netExts_hasNet
-  GooseGlobalGS.gooseInvGS
+  GooseGlobalGS.gooseInvGS netExts_hasClock
 
 section startAt
 variable [go_gctx : GoGlobalContext] {GF : BundledGFunctors} [hPre : GooseGpreS GF]
 
 /-- Some local ghost state over `G` (its names arbitrary; its Go context `lctx`): the start's heap's. -/
 @[reducible] def anyLocal (lctx : GoLocalContext) (G : GooseGlobalGS .hasLC GF) : GooseLocalGS GF :=
-  ⟨((⟨G.gooseAllG, default, default⟩ : NetLocalGS GF), ((), ⟨⟩)), lctx,
+  ⟨((⟨G.gooseAllG, default, default⟩ : NetLocalGS GF), ((), (⟨G.gooseAllG, default⟩ : ClockGS GF), ⟨⟩)), lctx,
     ⟨hPre.goose_preG_heap.na_heap_preG_inG, default⟩,
     goStateGSUpdatePre GF hPre.goose_preG_go_state G.gooseAllG default default,
     ⟨default, 2, by decide⟩, ⟨default⟩⟩

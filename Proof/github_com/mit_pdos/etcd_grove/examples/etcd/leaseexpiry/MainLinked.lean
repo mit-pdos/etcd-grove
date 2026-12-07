@@ -47,7 +47,7 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.etcd.leaseexpiry
 its callees' linked results. The expiry arm of `run` in a
 cluster whose leases expire is `revokeExpiredLeases`' linked result (`srvRevokeOpen_intro`;
 revoke-open pass 2, 2026-11-06: until then the `sorry` `srvRevokeOpen_open`). -/
-theorem etcd_leaseexpiry.wp_Main [HasExt reflectExt] :
+theorem etcd_leaseexpiry.wp_Main [HasExt clockExt] [HasExt reflectExt] :
     etcd_leaseexpiry.Main.spec (GF := GF) (hG := hG) :=
   etcd_leaseexpiry.Main.wp_proof zap.NewNop.wp_proof etcd_leaseexpiry.holdToken.wp_proof etcdstart.wp_StartServer etcdstart.wp_Serve
     etcdstart.wp_NewClient context.wp_Background context.WithTimeoutBackground.wp_proof

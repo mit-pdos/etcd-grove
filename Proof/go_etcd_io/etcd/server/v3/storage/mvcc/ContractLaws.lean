@@ -124,11 +124,11 @@ at any safe-range slots and right (`SR'`, `SRh'`, `MW'`: they occur only under `
 theorem isKeyBackendG_weaken {RO : IProp GF} (b : GoInterface) (View : Qp → Bucket → IProp GF) (RT WT NC : IProp GF)
     (PutOk : Bucket → Puts → GoString → GoString → Prop) (Del Del' : GoString → IProp GF)
     (W Wi Dep : IProp GF) (Cmp Cmp' : Prop) (P : IProp GF) (HF : val → IProp GF)
-    (Req : IProp GF → IProp GF → IProp GF) (Rb : GMap GoString backend.BktData → IProp GF)
+    (Req : IProp GF → (backend.Data → IProp GF) → IProp GF) (Syn : backend.Data → IProp GF) (Rb : GMap GoString backend.BktData → IProp GF)
     (Bt : GoInterfaceOk → IProp GF) (SR SRh : IProp GF) (MW : backend.FkVals → backend.VData → IProp GF) (SR' SRh' : IProp GF) (MW' : backend.FkVals → backend.VData → IProp GF) (HN : DFrac → IProp GF) (hC : ¬ Cmp') :
-    isKeyBackendG (GF := GF) b View RT WT NC PutOk Del W Wi Dep Cmp P HF Req Rb Bt SR SRh MW HN RO ∗
+    isKeyBackendG (GF := GF) b View RT WT NC PutOk Del W Wi Dep Cmp P HF Req Syn Rb Bt SR SRh MW HN RO ∗
       □ (∀ k, Del k -∗ Del' k) ⊢
-    isKeyBackendG b View RT WT NC PutOk Del' W Wi Dep Cmp' P HF Req Rb Bt SR' SRh' MW' HN RO := by
+    isKeyBackendG b View RT WT NC PutOk Del' W Wi Dep Cmp' P HF Req Syn Rb Bt SR' SRh' MW' HN RO := by
   iintro ⟨#H, #Hd⟩
   iunfold isKeyBackendG at H
   iunfold isKeyBackendG
@@ -183,14 +183,14 @@ theorem isKeyBackendG_weaken {RO : IProp GF} (b : GoInterface) (View : Qp → Bu
 theorem isKeyBackendG_weaken_noDel {RO : IProp GF} (b : GoInterface) (View : Qp → Bucket → IProp GF)
     (RT WT NC : IProp GF) (PutOk : Bucket → Puts → GoString → GoString → Prop)
     (Del Del' : GoString → IProp GF) (W Wi Dep : IProp GF) (Cmp Cmp' : Prop) (P : IProp GF)
-    (HF : val → IProp GF) (Req : IProp GF → IProp GF → IProp GF)
+    (HF : val → IProp GF) (Req : IProp GF → (backend.Data → IProp GF) → IProp GF) (Syn : backend.Data → IProp GF)
     (Rb : GMap GoString backend.BktData → IProp GF) (Bt : GoInterfaceOk → IProp GF)
     (SR SRh : IProp GF) (MW : backend.FkVals → backend.VData → IProp GF) (SR' SRh' : IProp GF) (MW' : backend.FkVals → backend.VData → IProp GF) (HN : DFrac → IProp GF) (hC : ¬ Cmp') :
-    isKeyBackendG (GF := GF) b View RT WT NC PutOk Del W Wi Dep Cmp P HF Req Rb Bt SR SRh MW HN RO ∗
+    isKeyBackendG (GF := GF) b View RT WT NC PutOk Del W Wi Dep Cmp P HF Req Syn Rb Bt SR SRh MW HN RO ∗
       □ (∀ k, Del k -∗ False) ⊢
-    isKeyBackendG b View RT WT NC PutOk Del' W Wi Dep Cmp' P HF Req Rb Bt SR' SRh' MW' HN RO := by
+    isKeyBackendG b View RT WT NC PutOk Del' W Wi Dep Cmp' P HF Req Syn Rb Bt SR' SRh' MW' HN RO := by
   iintro ⟨#H, #Hd⟩
-  iapply isKeyBackendG_weaken b View RT WT NC PutOk Del Del' W Wi Dep Cmp Cmp' P HF Req Rb Bt
+  iapply isKeyBackendG_weaken b View RT WT NC PutOk Del Del' W Wi Dep Cmp Cmp' P HF Req Syn Rb Bt
     SR SRh MW SR' SRh' MW' HN hC
   isplitl
   · iexact H
@@ -347,12 +347,12 @@ predicate, `bkDel`) cannot meet against the store's `delKey`. -/
 theorem isKeyBackendG_congrDel {RO : IProp GF} (b : GoInterface) (View : Qp → Bucket → IProp GF)
     (RT WT NC : IProp GF) (PutOk : Bucket → Puts → GoString → GoString → Prop)
     (Del Del' : GoString → IProp GF) (W Wi Dep : IProp GF) (Cmp : Prop) (P : IProp GF)
-    (HF : val → IProp GF) (Req : IProp GF → IProp GF → IProp GF)
+    (HF : val → IProp GF) (Req : IProp GF → (backend.Data → IProp GF) → IProp GF) (Syn : backend.Data → IProp GF)
     (Rb : GMap GoString backend.BktData → IProp GF) (Bt : GoInterfaceOk → IProp GF)
     (SR SRh : IProp GF) (MW : backend.FkVals → backend.VData → IProp GF) (HN : DFrac → IProp GF) :
-    isKeyBackendG (GF := GF) b View RT WT NC PutOk Del W Wi Dep Cmp P HF Req Rb Bt SR SRh MW HN RO ∗
+    isKeyBackendG (GF := GF) b View RT WT NC PutOk Del W Wi Dep Cmp P HF Req Syn Rb Bt SR SRh MW HN RO ∗
       □ (∀ k, Del k -∗ ◇ Del' k) ∗ □ (⌜Cmp⌝ -∗ ∀ k, Del' k -∗ Del k) ⊢
-    isKeyBackendG b View RT WT NC PutOk Del' W Wi Dep Cmp P HF Req Rb Bt SR SRh MW HN RO := by
+    isKeyBackendG b View RT WT NC PutOk Del' W Wi Dep Cmp P HF Req Syn Rb Bt SR SRh MW HN RO := by
   iintro ⟨#H, #Hf, #Hb⟩
   iunfold isKeyBackendG at H
   iunfold isKeyBackendG

@@ -37,7 +37,7 @@ namespace EtcdGrove
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode go_etcd_io.raft.v3
 
 attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNetExts_hasIdIssue
-  etcdNetExts_hasFs etcdNetExts_hasNet
+  etcdNetExts_hasFs etcdNetExts_hasNet etcdNetExts_hasClock
 
 /-- The functors: putget's (the universal camera `AllG` at slot 0, then invariants, later credits,
 GooseLang's heap, prophecies and package state), a ghost variable at slot 7, and iris-lean's
@@ -81,7 +81,7 @@ namespace EtcdGrove
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode go_etcd_io.raft.v3
 
 attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNetExts_hasIdIssue
-  etcdNetExts_hasFs etcdNetExts_hasNet
+  etcdNetExts_hasFs etcdNetExts_hasNet etcdNetExts_hasClock
 
 section adequacy
 

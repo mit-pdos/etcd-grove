@@ -31,6 +31,7 @@ attribute [local instance] GooseGlobalGS.gooseInvGS
 
 section
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] [Perennial.gryff.GryffCfg]
+variable [HasExt clockExt]
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [π : NetProtoGS] [sem : go.Semantics]
 variable [gA : examples.gryffnet.Assumptions] [fa : src.fastrpc.Assumptions] [wire.BufioSpecs GF]
 variable [binA : wire.BinaryVarintHyps GF] -- H1-R6 / N-1
@@ -54,6 +55,7 @@ theorem handlePreAcceptOK_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin mo
         go!"handlePreAcceptOK")) (Val #p))
     {{ RET #(); replicaOwn ρ k r s' ∗ pendingOuts γ ρ k r t [] }} := by
   wp_start as ⟨Hrep, Hown, Hpend, Hh, Hmsg⟩
+  imod machineClockLb_min with #Hmclk
   icases handler_open γ ρ k r h s $$ [$Hrep $Hh $Hown] with ⟨%gR, %pa, %co, %xs, #Henv, Hparts⟩
   icases (msgAt_preAcceptOK ..).1 $$ Hmsg with ⟨%g, Hp, %Hg⟩
   unfold parts
@@ -244,7 +246,7 @@ theorem handlePreAcceptOK_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin mo
     · unfold attrEnv; iframe #
     wp_apply (wp_updateCommitted ρ k r gR h xs _ s2 (rid32 k) ⟨hq0, hq3⟩ hs2) $$ [$Hae $Hep]
       as Hep
-    wp_apply time.wp_Now as %tn _
+    wp_apply (time.wp_Now _) $$ [$Hmclk] as %tn _
     -- the slot reopened at `s2` (same pointer: `elemIf`)
     have hsi3 : s2.inst (rid32 k) g.Instance' = some (lcC1 c lb1) := by
       rw [updateCommitted_inst hs2]; simp [model.RState.setInst]

@@ -71,7 +71,7 @@ variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
 namespace go_etcd_io.etcd.server.v3.storage.wal
 
 set_option maxHeartbeats 8000000 in
-theorem wp_initialize'_res [HasExt reflectExt]
+theorem wp_initialize'_res [HasExt clockExt] [HasExt reflectExt]
     (hfips : _root_.Perennial.crypto.fips140.godebugFips140 = go!"" ∨ _root_.Perennial.crypto.fips140.godebugFips140 = go!"off")
     (get_is_pkg_init : GoString → IProp GF)
     (Hinit : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.server.v3.storage.wal get_is_pkg_init) :
@@ -413,7 +413,7 @@ theorem wp_initialize'_res [HasExt reflectExt]
 
 /-- Perennial's form with the rights to register the closure's metric names (decision D16),
 from `wp_initialize'_res`. -/
-theorem wp_initialize' [HasExt reflectExt]
+theorem wp_initialize' [HasExt clockExt] [HasExt reflectExt]
     (hfips : _root_.Perennial.crypto.fips140.godebugFips140 = go!"" ∨ _root_.Perennial.crypto.fips140.godebugFips140 = go!"off")
     (get_is_pkg_init : GoString → IProp GF)
     (Hinit : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.server.v3.storage.wal get_is_pkg_init) :

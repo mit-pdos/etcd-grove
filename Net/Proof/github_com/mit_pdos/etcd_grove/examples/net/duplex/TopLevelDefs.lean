@@ -30,7 +30,7 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode Net
 namespace github_com.mit_pdos.etcd_grove.examples.net.duplex
 
 attribute [local instance] netExts netExtsSemantics netExtsInterp netExts_hasNet
-  netExtsCrashInterp
+  netExtsCrashInterp netExts_hasClock
 
 /-- The server node's program, the command `cmd/server`: its package initialization, then its
 `main` (as goose calls a function: resolve it, then apply it). -/

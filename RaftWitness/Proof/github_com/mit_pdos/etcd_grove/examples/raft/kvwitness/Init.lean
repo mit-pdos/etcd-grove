@@ -45,7 +45,7 @@ variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.raft.kvwitness.Assumptions]
 
 /-- The store's initialization (see the file header). -/
-theorem wp_initialize' [HasExt reflectExt]
+theorem wp_initialize' [HasExt clockExt] [HasExt reflectExt]
     (hfips : _root_.Perennial.crypto.fips140.godebugFips140 = go!"" ∨
       _root_.Perennial.crypto.fips140.godebugFips140 = go!"off")
     (get_is_pkg_init : GoString → IProp GF)

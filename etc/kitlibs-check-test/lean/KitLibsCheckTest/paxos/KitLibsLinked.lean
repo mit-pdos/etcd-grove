@@ -14,7 +14,7 @@ namespace Perennial
 
 namespace github_com.xiang90.paxos.examples.paxosnet
 
-attribute [local instance] Net.netExts Net.netExtsSemantics Net.netExtsInterp Net.netExts_hasNet
+attribute [local instance] Net.netExts Net.netExtsSemantics Net.netExtsInterp Net.netExts_hasNet Net.netExts_hasClock
 
 /-- The non-vacuity instance: the class is empty. -/
 theorem kitLibs_nonvacuity : kitLibs.premise := by

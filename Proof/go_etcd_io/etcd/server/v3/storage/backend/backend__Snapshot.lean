@@ -149,11 +149,11 @@ quarter is given to bbolt's read update (unversioned) and a quarter kept, whose 
 the quarter comes back, so that the record is put back whole (`_putSame`). -/
 private theorem bbolt.snapGlue_DBBeginK (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
 , bbolt.DB.Begin.spec (GF := GF) (hG := hG)) (i0 : Fs.Ino) (KB : Data → Data → IProp GF)
-    (IC : Data → IProp GF) (gic : GName) (γt : GName) :
+    (IC : Data → Data → IProp GF) (Out : Data → IProp GF) (gic gout : GName) (γt : GName) :
   ∀ (db : Loc) (γ : BNames) (P : BParams) (W Pk : IProp GF) (path : GoString) (qo : Qp) (i n : Nat)
     (R : IProp GF) (Q : ObsQ),
   γ.db.ns = dbNs path → γ.db.lvl = 0 →
-  {{ isDB db γ.db ∗ threadTok ∗ cmtInvKc γ P W Pk i0 KB IC gic γt ∗ bOpen γ qo ∗ regTok γ P i n R Q ∗
+  {{ isDB db γ.db ∗ threadTok ∗ cmtInvKc γ P W Pk i0 KB IC Out gic gout γt ∗ bOpen γ qo ∗ regTok γ P i n R Q ∗
       cntLb γ (n + 1) ∗ £ 1 ∗ £ 1 }}
     (App (Val (db @!! go.GoType.PointerType go_etcd_io.bbolt.DB.ty @!! go!"Begin")) (Val #false))
   {{ (tx : Loc) (err : GoInterface), RET (PairV #tx #err);
@@ -181,7 +181,7 @@ private theorem bbolt.snapGlue_DBBeginK (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsS
       iauintro
       unfold atomic_acc
       iunfold cmtInvKc at Hinv
-      icases Hinv with ⟨-, -, -, -, #Hinv⟩
+      icases Hinv with ⟨-, -, -, -, -, -, -, #Hinv⟩
       iinv Hinv with Hb Hclose
       try exact hE
       imod notCrashed_or_crashed $$ [$Hnc $Hb] with ⟨Hnc, Hb⟩
@@ -283,7 +283,7 @@ private theorem bbolt.snapGlue_DBBeginM (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsS
       ⌜err ≠ GoInterface.nil⌝ }} := by
   cases md with
   | plain => simp only [cmtInvM]; exact bbolt.snapGlue_DBBegin h
-  | crash i0 KB IC gic γt _ _ => simp only [cmtInvM]; exact bbolt.snapGlue_DBBeginK h i0 KB IC gic γt
+  | crash i0 KB IC Out gic gout γt _ _ => simp only [cmtInvM]; exact bbolt.snapGlue_DBBeginK h i0 KB IC Out gic gout γt
 
 open Iris Iris.BI Iris.ProofMode go_etcd_io.bbolt backend Fs in
 /-- bbolt's `Tx.Size` of a read transaction in the backend's vocabulary, at `theFs`
@@ -305,7 +305,7 @@ private theorem bbolt.snapGlue_TxSizeRo (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsS
     iapply HΦ; iexact Hl
 
 /-- `b.Snapshot()`: see the file header. -/
-theorem backend.backend.Snapshot.wp_proof
+theorem backend.backend.Snapshot.wp_proof [HasExt clockExt]
     (hCommit : backend.batchTxBuffered.Commit.specCnt (GF := GF) (hG := hG))
     (hBegin : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
 , bbolt.DB.Begin.spec (GF := GF) (hG := hG))
@@ -327,6 +327,7 @@ theorem backend.backend.Snapshot.wp_proof
   replace hSize := bbolt.snapGlue_TxSizeRo hSize
   intro hTB γ P W Pk b qo R Q
   wp_start as ⟨#Hb, Hopen, Hwb, Htok, Hrd, HR, #Hwand⟩
+  imod machineClockLb_min with #Hmclk
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
   ihave #Hw : obsWand γ P W Pk R Q $$ []
@@ -353,9 +354,9 @@ theorem backend.backend.Snapshot.wp_proof
   wp_auto
   wp_apply wp_with_defer as %defer defer
   -- (2) `b.batchTx.Commit()`, which arms it
-  wp_apply (hCommit γ P W Pk b t qo iprop(True) iprop(True) n) $$ [$Hb $Ht $Hopen $Hwb $Hlb]
+  wp_apply (hCommit γ P W Pk b t qo iprop(True) (fun _ => iprop(True)) n) $$ [$Hb $Ht $Hopen $Hwb $Hlb]
     as ⟨Hopen, -, #Hlb'⟩
-  · iapply commitReq_true
+  · iapply commitReqD_true
   -- (3) `b.mu.RLock()`, with the slot the caller's reader token lends
   unfold rdTok
   icases Hrd with ⟨%rt2, #Hrt2, Hrmu, Hcr, Hbm⟩
@@ -424,7 +425,7 @@ theorem backend.backend.Snapshot.wp_proof
       as ⟨%d, warningTimeout, %Hd⟩
     · iexists _; iframe warningTimeout; ipureintro; omega
     · iexists _; iframe warningTimeout; ipureintro; omega
-    wp_apply hNow as %st -
+    wp_apply (hNow _) $$ [$Hmclk] as %st -
     wp_apply (lc := 2) hNewTicker d as %tk %tch %γt #Htk
     · ipureintro; exact Hd
     ihave #Htk' := Htk
@@ -447,7 +448,7 @@ theorem backend.backend.Snapshot.wp_proof
       inext
       iintro %tm0 -
       wp_auto_lc 2
-      wp_apply hSince as %dur -
+      wp_apply (hSince _) $$ [$Hmclk] as %dur -
       wp_apply hDuration as %f1 -
       wp_apply hInt64 as %f2 -
       wp_apply hBytes as %str -
@@ -472,7 +473,7 @@ theorem backend.backend.Snapshot.wp_proof
       iapply broadcast_chan_receive _ _ _ _ _ $$ HscU
       iintro ⟨-, -⟩
       try wp_auto
-      wp_apply hSince as %dur -
+      wp_apply (hSince _) $$ [$Hmclk] as %dur -
       wp_apply hSeconds as %secs -
       try wp_auto
       wp_apply Hsst

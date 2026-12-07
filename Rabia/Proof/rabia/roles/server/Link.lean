@@ -183,7 +183,7 @@ theorem wp_Network_Prologue : network.Network.Prologue.spec (GF := GF) :=
   network.Network.Prologue.wp_proof wp_NetTCP_Connect _root_.Perennial.fmt.wp_Printf
 theorem wp_Proxy_Prologue : proxy.Proxy.Prologue.spec (GF := GF) :=
   proxy.Proxy.Prologue.wp_proof wp_ProxyTCP_Connect
-theorem wp_TerminalLogger [github_com.rs.zerolog.Hyps GF] : Server.TerminalLogger.spec (GF := GF) :=
+theorem wp_TerminalLogger [HasExt clockExt] [github_com.rs.zerolog.Hyps GF] : Server.TerminalLogger.spec (GF := GF) :=
   Server.TerminalLogger.wp_proof rabia.internal.logger.InitLogger.wp_proof ProxyTCP.NumConns.wp_proof
     consensus.Consensus.SlotStats.wp_proof
 theorem wp_KVSExecutor [github_com.rs.zerolog.Hyps GF] : proxy.Proxy.KVSExecutor.spec (GF := GF) :=
@@ -211,12 +211,12 @@ theorem wp_MsgHandler [math.rand.Hyps GF] : consensus.Consensus.MsgHandler.spec 
 theorem wp_ServerInit [github_com.rs.zerolog.Hyps GF] : ServerInit.spec (GF := GF) :=
   ServerInit.wp_proof Slot.Reset.wp_proof wp_ProxyInit wp_NetworkInit wp_ConsensusInit
 
-theorem wp_Prologue [github_com.rs.zerolog.Hyps GF] [os.signal.NoSignals os.signal.quietSigs GF] :
+theorem wp_Prologue [HasExt clockExt] [github_com.rs.zerolog.Hyps GF] [os.signal.NoSignals os.signal.quietSigs GF] :
     Server.Prologue.spec (GF := GF) :=
   Server.Prologue.wp_proof rabia.internal.system.SigListen.wp_proof wp_Network_Prologue
     wp_Proxy_Prologue wp_TerminalLogger
 
-theorem wp_ServerMain [github_com.rs.zerolog.Hyps GF] [math.rand.Hyps GF] :
+theorem wp_ServerMain [HasExt clockExt] [github_com.rs.zerolog.Hyps GF] [math.rand.Hyps GF] :
     Server.ServerMain.spec (GF := GF) :=
   Server.ServerMain.wp_proof proxy.Proxy.CmdReceiver.wp_proof wp_KVSExecutor wp_MsgRouter
     wp_MsgSerializer wp_Executor wp_MsgHandler

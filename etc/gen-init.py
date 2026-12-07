@@ -5429,7 +5429,8 @@ function values, one the closure `backoffError` returns, translated: it allocate
     before={'PanicHandlers': ['try wp_auto',
                 'wp_apply (wp_slice_literal (l := _)); isplitr; (· ipureintro; rfl); iintro %sp -', 'try wp_auto'],
             'ErrorHandlers': ['try wp_auto', 'wp_func_call', 'wp_call', 'try wp_auto',
-                'wp_apply _root_.Perennial.time.wp_Now as %t0 -', 'try wp_auto',
+                'imod machineClockLb_min with #Hmclk',
+                'wp_apply (_root_.Perennial.time.wp_Now _) $$ [$Hmclk] as %t0 -', 'try wp_auto',
                 'repeat (wp_alloc_anon; try wp_auto)',
                 'wp_apply (wp_slice_literal (l := _)); isplitr; (· ipureintro; rfl); iintro %se -', 'try wp_auto']})
 _SETS_NEW = 'wp_apply (EtcdGrove.sets.New.wp_proof EtcdGrove.sets.Set.Insert.wp_proof)'

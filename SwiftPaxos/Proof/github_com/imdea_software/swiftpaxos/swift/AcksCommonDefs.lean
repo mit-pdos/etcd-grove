@@ -17,7 +17,7 @@ namespace Perennial.github_com.imdea_software.swiftpaxos
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode Net Dsv
 
 attribute [local instance] netShaExts netShaExtsSemantics netShaExtsInterp
-  GooseGlobalGS.gooseInvGS netShaExts_has netShaExts_hasSha256
+  GooseGlobalGS.gooseInvGS netShaExts_has netShaExts_hasSha256 netShaExts_hasClock
 
 /-- The leader's id as `leader()` computes it is the model's `leaderOf`. -/
 theorem swift.rid_leader (bw : w32) (N b : Nat) (hN : 1 ≤ N ∧ N ≤ 34) (hb : sp.bal bw = b)

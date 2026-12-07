@@ -18,6 +18,7 @@ open Iris Iris.BI Iris.ProofMode _root_.Perennial.go_etcd_io.etcd.pkg.v3
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [HasExt clockExt]
 variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
@@ -26,8 +27,9 @@ variable [package_sem : go_etcd_io.etcd.pkg.v3.traceutil.Assumptions]
 theorem traceutil.newTrace.wp_proof : traceutil.newTrace.spec (GF := GF) (hG := hG) := by
   intro op lg fields
   wp_start as ⟨Hf, #Hlz⟩
+  imod machineClockLb_min with #Hmclk
   wp_auto
-  wp_apply time.wp_Now as %now -
+  wp_apply (time.wp_Now _) $$ [$Hmclk] as %now -
   (try wp_auto)
   irename «$r0» => Ht
   generalize «$r0_ptr» = t at *

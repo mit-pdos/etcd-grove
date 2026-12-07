@@ -21,6 +21,7 @@ open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3.lease lease
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [HasExt clockExt]
 variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
@@ -31,12 +32,13 @@ theorem lease.Lease.refresh.wp_proof
     lease.Lease.refresh.spec (GF := GF) (hG := hG) := by
   intro l d r t dq1 dq2 e
   wp_start as ⟨Hr, Ht, He, #Hmu⟩
+  imod machineClockLb_min with #Hmclk
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
   wp_apply wp_with_defer as %defer defer
   wp_apply hGRT $$ [$Hr $Ht] as ⟨Hr, Ht⟩
   (try wp_auto)
-  wp_apply _root_.Perennial.time.wp_Now as %now -
+  wp_apply (_root_.Perennial.time.wp_Now _) $$ [$Hmclk] as %now -
   (try wp_auto)
   wp_apply _root_.Perennial.time.Time.wp_Add as %e' -
   (try wp_auto)

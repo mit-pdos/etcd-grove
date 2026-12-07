@@ -26,6 +26,7 @@ open raxos.replica.src
 
 section proofs
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
+variable [HasExt clockExt]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics] [π : NetProtoGS]
 variable [raxos.replica.src.Assumptions] [raxos.proto.client.Assumptions]
@@ -60,6 +61,7 @@ theorem wp_handleClientBatch
     handleClientBatch_spec (GF := GF) (hG := hG) := by
   intro γ cf k pr γq v
   wp_start as ⟨#Hsh, Hown, Hreq⟩
+  imod machineClockLb_min with #Hmclk
   iunfold proxySharedDef at Hsh
   icases Hsh with ⟨%_hs, %_γs', %_cb', %_bm', %_ebm', #Hfacts, #Hconsts, -, #Hchans, -, -⟩
   iunfold sharedFacts at Hfacts
@@ -100,7 +102,7 @@ theorem wp_handleClientBatch
   ihave Hids := (BigSepL.bigSepL_snoc).2 $$ [$Hids]
   · iunfold idP; unfold storeHas; iframe Hhas; iexists b; iframe Hreg; ipureintro; exact ⟨Hbok.1, rfl, Hbok.2⟩
   rw [Hvb.2.1]
-  wp_apply time.wp_Now as %tn -
+  wp_apply (time.wp_Now _) $$ [$Hmclk] as %tn -
   wp_apply time.Time.wp_Sub as %d -
   wp_apply (time.Duration.wp_Microseconds d)
   wp_if_destruct
@@ -233,7 +235,7 @@ theorem wp_handleClientBatch
       · wp_apply (wp_hdn γ k pr) $$ [$Hdec] as Hdec
         · iframe Hdecch
         wp_join_done
-      wp_apply time.wp_Now as %tn2 -
+      wp_apply (time.wp_Now _) $$ [$Hmclk] as %tn2 -
       ihave Hsmr := Hsmrc $$ Hc
       ihave Hts := Hts $$ Htel
       iapply HΦ

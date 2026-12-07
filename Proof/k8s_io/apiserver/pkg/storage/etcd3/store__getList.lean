@@ -25,6 +25,7 @@ open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3.etcdserver
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [HasExt clockExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
@@ -37,6 +38,7 @@ theorem store.getList.wp_proof
     store.getList.spec (GF := GF) (hG := hG) := by
   intro _ Obj _ sp c ci cd kp recur lo Q hkp hct hrev hlim hrc hcp hkne hnr
   wp_start as ⟨#Hst, #Hctx, #Hce, Htt, %htb, HQ⟩
+  imod machineClockLb_min with #Hmclk
   ihave Hst' := Hst
   iunfold isStore at Hst'
   icases Hst' with ⟨%Hsp, #Fcl, #Fcodec, #Fvi, #Fti, #Fdi, #Fpp, #Frp, #Fgr, #Fmt, #Flt, %Hlt, #Hkc, #Hkcl, #Hcon, #Hlst⟩
@@ -55,7 +57,7 @@ theorem store.getList.wp_proof
   ihave Hkc' := Hkc
   iStructNamed Hkc'
   (try wp_auto)
-  wp_apply _root_.Perennial.time.wp_Now as %t0 -
+  wp_apply (_root_.Perennial.time.wp_Now _) $$ [$Hmclk] as %t0 -
   (try wp_auto)
   cases recur
   · -- not recursive: `Get` at the revision

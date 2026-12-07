@@ -21,6 +21,7 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt]
+variable [HasExt clockExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
@@ -38,6 +39,7 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.pipeline.Append
     github_com.hashicorp.raft.examples.hraftnet.rpctransport.pipeline.AppendEntries.spec (GF := GF) (hG := hG) := by
   intro p γ i j T args resp rq rp0 prev pt ents lci ss
   wp_start as ⟨#Hp, #Hargs, #Hrq, Hrp, %Hrp0⟩
+  imod machineClockLb_min with #Hmclk
   ihave #Hraft : isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft $$ []
   · iPkgInit
   ihave #Htime : isPkgInit (PROP := IProp GF) pkg_id.time $$ []
@@ -57,7 +59,7 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.pipeline.Append
     wp_end
     iright; iexact Hepcok
   wp_auto
-  wp_apply wp_Now $$ [$Htime] as %ts -
+  wp_apply (wp_Now _) $$ [$Hmclk $Htime] as %ts -
   wp_apply (lc := 2) (chan.wp_make1 (V := Unit)) as %dc %γd ⟨#Hdcc, -, Hdown⟩
   irename «$r0» => Hfl
   iStructNamed Hfl

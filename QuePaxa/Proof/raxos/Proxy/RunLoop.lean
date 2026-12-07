@@ -25,6 +25,7 @@ open raxos.replica.src
 
 section proofs
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
+variable [HasExt clockExt]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics] [π : NetProtoGS]
 variable [raxos.replica.src.Assumptions] [raxos.proto.client.Assumptions]
@@ -204,7 +205,8 @@ theorem wp_Run
       rw [Hobj]
       simp only [interface.mkOk, ↓reduceIte]
       wp_auto
-      wp_apply wp_time_Now as %tm -
+      imod machineClockLb_min with #Hmclk1
+      wp_apply (wp_time_Now _) $$ [$Hmclk1] as %tm -
       wp_apply wp_bag_send $$ [Hcr]
       · iframe Hbag6
         dsimp only
@@ -221,7 +223,8 @@ theorem wp_Run
     wp_for
     wp_apply (wp_bag_receive γ6 ch6) $$ [Hbag6] as %bt Hbt
     · iexact Hbag6
-    wp_apply wp_time_Now as %tm -
+    imod machineClockLb_min with #Hmclk2
+    wp_apply (wp_time_Now _) $$ [$Hmclk2] as %tm -
     wp_apply time.Time.wp_Sub as %d -
     wp_apply (time.Duration.wp_Milliseconds d)
     wp_if_destruct

@@ -20,13 +20,13 @@ namespace github_com.mit_pdos.etcd_grove.examples.net.acceptloop
 
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode Net
-attribute [local instance] netExts netExtsSemantics netExtsInterp netExts_hasNet
+attribute [local instance] netExts netExtsSemantics netExtsInterp netExts_hasNet netExts_hasClock
 
 open Robustness
 
 theorem acceptloop_crash_robust.premisesSat : assumption_sat% acceptloop_crash_robust.spec := by
   intros
-  refine ⟨freshState ((default : Net.NetLocal), ((), ())), freshState ((default : Net.NetLocal), ((), ())), (⟨((default : Net.NetGlobal), ((), ())), ∅⟩ : GlobalState), 0, robustStart_same (σ := freshState ((default : Net.NetLocal), ((), ()))) (by simp [system]) (fresh_freshState _)
+  refine ⟨freshState ((default : Net.NetLocal), ((), default, ())), freshState ((default : Net.NetLocal), ((), default, ())), (⟨((default : Net.NetGlobal), ((), default, ())), ∅⟩ : GlobalState), 0, robustStart_same (σ := freshState ((default : Net.NetLocal), ((), default, ()))) (by simp [system]) (fresh_freshState _)
     (by exts_init) (by exts_init)⟩
 
 end github_com.mit_pdos.etcd_grove.examples.net.acceptloop

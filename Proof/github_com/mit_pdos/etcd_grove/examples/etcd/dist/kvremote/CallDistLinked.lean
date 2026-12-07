@@ -224,7 +224,7 @@ theorem client_Delete_dist_law_holds (hDel : kv.Delete.spec (GF := GF) (hG := hG
   · iright
     ipureintro; exact Herr.1
 
-theorem client_Txn_dist_law_holds (wp_Txn : kv.Txn.spec (GF := GF) (hG := hG)) : client_Txn_dist.law (GF := GF) (hG := hG) := by
+theorem client_Txn_dist_law_holds [HasExt clockExt] (wp_Txn : kv.Txn.spec (GF := GF) (hG := hG)) : client_Txn_dist.law (GF := GF) (hG := hG) := by
   intro π cl api eps V Γ ci cd
   iintro %Φ ⟨#Pc, Hlt, #Hkc, #Hctx, #Hce⟩ HΦ
   ihave #Hkc' := Hkc
@@ -331,7 +331,7 @@ variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 variable [NaInvG GF]
 
 /-- **`Call` across machines**: `Call_dist.spec` from txnwork's linked `Call`. -/
-theorem Call_dist_holds [HasExt reflectExt] : Call_dist.spec (GF := GF) (hG := hG) :=
+theorem Call_dist_holds [HasExt clockExt] [HasExt reflectExt] : Call_dist.spec (GF := GF) (hG := hG) :=
   Call_dist.wp_proof wp_Call
 
 end linked

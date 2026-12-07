@@ -69,7 +69,7 @@ variable [networktype_sem : google_golang_org.grpc.internal.transport.networktyp
 variable [net.Assumptions] [_root_.Perennial.io.Assumptions] [go.BasicIntoValInj]
 
 /-- `(*ClientConn).dialAddr` linked (#81's F1: the eager dial's). -/
-theorem grpc.ClientConn.wp_dialAddr : grpc.ClientConn.dialAddr.spec (GF := GF) (hG := hG) :=
+theorem grpc.ClientConn.wp_dialAddr [HasExt clockExt] : grpc.ClientConn.dialAddr.spec (GF := GF) (hG := hG) :=
   grpc.ClientConn.dialAddr.wp_proof _root_.Perennial.context.wp_WithTimeout
     (networktype.Get.wp_proof attributes.Attributes.Value.wp_proof) net.DialTimeout.wp_proof
     grpc.ClientConn.getServerName.wp_proof net.Conn.Write.wp_proof net.Conn.SetReadDeadline.wp_proof
@@ -77,21 +77,21 @@ theorem grpc.ClientConn.wp_dialAddr : grpc.ClientConn.dialAddr.spec (GF := GF) (
     net.Conn.Close.wp_proof
 
 /-- `(*ccResolverWrapper).eagerDial` linked (#81's F1). -/
-theorem grpc.ccResolverWrapper.wp_eagerDial :
+theorem grpc.ccResolverWrapper.wp_eagerDial [HasExt clockExt] :
     grpc.ccResolverWrapper.eagerDial.spec (GF := GF) (hG := hG) :=
   grpc.ccResolverWrapper.eagerDial.wp_proof _root_.Perennial.sync.Mutex.wp_Lock
     _root_.Perennial.sync.Mutex.wp_Unlock grpc.ClientConn.wp_dialAddr net.Conn.Close.wp_proof
     grpc.modelChoose.wp_proof
 
 /-- `(*ccResolverWrapper).update` linked. -/
-theorem grpc.ccResolverWrapper.wp_update : grpc.ccResolverWrapper.update.spec (GF := GF) (hG := hG) :=
+theorem grpc.ccResolverWrapper.wp_update [HasExt clockExt] : grpc.ccResolverWrapper.update.spec (GF := GF) (hG := hG) :=
   grpc.ccResolverWrapper.update.wp_proof _root_.Perennial.sync.Mutex.wp_Lock
     _root_.Perennial.sync.Mutex.wp_Unlock
     (resolver.Address.Equal.wp_proof attributes.Attributes.Equal.wp_proof)
     grpc.ccResolverWrapper.wp_eagerDial
 
 /-- `(*ClientConn).exitIdleMode` linked over its callees' proofs. -/
-theorem grpc.ClientConn.wp_exitIdleMode :
+theorem grpc.ClientConn.wp_exitIdleMode [HasExt clockExt] :
     grpc.ClientConn.exitIdleMode.spec (GF := GF) (hG := hG) :=
   grpc.ClientConn.exitIdleMode.wp_proof _root_.Perennial.sync.Mutex.wp_Lock
     _root_.Perennial.sync.Mutex.wp_Unlock _root_.Perennial.sync.rwmutex.RWMutex.wp_Lock

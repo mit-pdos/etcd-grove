@@ -73,12 +73,12 @@ variable [cache_sem : go_etcd_io.etcd.cache.v3.Assumptions]
 variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
 /-- `newClient`, linked (`etcdstart`'s `NewClients`, `zap.NewNop`'s axiom). -/
-theorem wp_newClientDist [HasExt reflectExt] : newClient.spec (GF := GF) (hG := hG) :=
+theorem wp_newClientDist [HasExt clockExt] [HasExt reflectExt] : newClient.spec (GF := GF) (hG := hG) :=
   newClient.wp_proof zap.NewNop.wp_proof etcdstart.wp_NewClients
 
 /-- **`RunLeaseRead`, linked** (lease mode `none`), at `Client_LeaseLeases_dist` and
 `Client_LeaseTimeToLive_dist`. -/
-theorem wp_RunLeaseRead [HasExt reflectExt] : RunLeaseRead.spec (GF := GF) (hG := hG) :=
+theorem wp_RunLeaseRead [HasExt clockExt] [HasExt reflectExt] : RunLeaseRead.spec (GF := GF) (hG := hG) :=
   RunLeaseRead.wp_proof
     (leaseReadCheck.wp_proof wp_newClientDist
       (leaseList.wp_proof context.wp_Background context.WithTimeoutBackground.wp_proof context.wp_ErrAny
@@ -88,7 +88,7 @@ theorem wp_RunLeaseRead [HasExt reflectExt] : RunLeaseRead.spec (GF := GF) (hG :
     checked.wp_proof ended.wp_proof
 
 /-- **`RunLeaseCatchup`, linked** (lease mode `mono`), at `Lease_Grant_dist` and `Lease_LeasesGranted_dist`. -/
-theorem wp_RunLeaseCatchup [HasExt reflectExt] : RunLeaseCatchup.spec (GF := GF) (hG := hG) :=
+theorem wp_RunLeaseCatchup [HasExt clockExt] [HasExt reflectExt] : RunLeaseCatchup.spec (GF := GF) (hG := hG) :=
   RunLeaseCatchup.wp_proof wp_newClientDist
     (leaseGrant.wp_proofMono context.wp_Background context.WithTimeoutBackground.wp_proof context.wp_ErrAny
       (view.Lease_Grant_dist.wp_proof client.v3.lessor.wp_Grant))
@@ -98,7 +98,7 @@ theorem wp_RunLeaseCatchup [HasExt reflectExt] : RunLeaseCatchup.spec (GF := GF)
 
 /-- **`RunLeaseExpiry`, linked** (lease mode `revocable`), at `Lease_GrantLive_dist` and
 `Lease_LeasesLive_dist`. -/
-theorem wp_RunLeaseExpiry [HasExt reflectExt] : RunLeaseExpiry.spec (GF := GF) (hG := hG) :=
+theorem wp_RunLeaseExpiry [HasExt clockExt] [HasExt reflectExt] : RunLeaseExpiry.spec (GF := GF) (hG := hG) :=
   have wpL : leaseList.specLive (GF := GF) (hG := hG) :=
     leaseList.wp_proofLive context.wp_Background context.WithTimeoutBackground.wp_proof context.wp_ErrAny
       (view.Lease_LeasesLive_dist.wp_proof client.v3.lessor.wp_Leases)

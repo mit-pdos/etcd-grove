@@ -53,7 +53,7 @@ open Iris Iris.BI Iris.ProofMode Iris.ProgramLogic Iris.Std Robustness NetFs Net
 open raft_kvreconf (bootVoters)
 
 attribute [local instance] kvraftExts kvraftExtsSemantics kvraftExtsInterp kvraftExtsCrashInterp
-  kvraftExts_hasNet kvraftExts_hasFs GooseGlobalGS.gooseInvGS
+  kvraftExts_hasNet kvraftExts_hasFs GooseGlobalGS.gooseInvGS kvraftExts_hasClock
 
 section gen
 variable [go_gctx : GoGlobalContext] {GF : BundledGFunctors} [G : GooseGlobalGS .hasLC GF]

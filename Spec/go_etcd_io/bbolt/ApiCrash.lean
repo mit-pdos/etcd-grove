@@ -229,6 +229,40 @@ theorem boltCrashRec_close (γ : BoltName) (i0 : Ino) (Dl Dn : Data) :
   iapply (boltState_eq_V (GF := GF) γ (1 : Qp).half Dn).2
   iexists ν; iexact Hs
 
+/-- (d6 (3b), 2026-12-07) **A live writer knows its base version synced**: a write transaction's registration carries
+the synced mark of its view's version (`regX`, minted at `beginRWTx`), and its quarter of the committed state agrees with
+any share of it, so a share at its base data names that version. -/
+theorem boltTx_synced (γ : BoltName) (tx : Loc) (q q' : Qp) (T : TxView) (hrw : T.rw = true) (D : Data) (ν : Nat) :
+    boltTx (GF := GF) tx γ q T ∗ boltStateV γ q' D ν ⊢
+      boltTx tx γ q T ∗ boltStateV γ q' D ν ∗ ⌜T.base = D⌝ ∗ boltSynced γ ν := by
+  unfold boltTx boltStateV boltSynced
+  iintro ⟨Htx, Hs⟩
+  ihave Ht := (boltTxDef_wtxWQ _ _ tx q T hrw).1 $$ Htx
+  icases Ht with ⟨%K, %r, %c, %X, %HK, #Hfull, #Hvf, Hv, Hw, Hst, %Hf⟩
+  obtain ⟨hKB, hKN, hTc⟩ := HK
+  icases wtxWQ_reg_rw K tx r true q X $$ Hw with ⟨Hw, #Hreg, %hrw'⟩
+  rw [hKB]
+  unfold boltStateVDef
+  icases Hs with ⟨Hs1, Hbq, Hcp⟩
+  icombine Hst Hs1 gives %hv
+  have hb : T.base = D := (Prod.mk.inj hv.2).1
+  have hνX : X.v.txid = ν := (Prod.mk.inj hv.2).2
+  ihave #HX := reg_regX _ _ _ $$ Hreg
+  icases regX_rw _ _ hrw' $$ HX with ⟨%v, #Hvo, #Hsb⟩
+  ihave %hvv := viewOf_agree r v X.v $$ [Hvo Hvf]
+  · iframe #
+  subst hvv
+  isplitl [Hv Hw Hst]
+  · iapply (boltTxDef_wtxWQ _ _ tx q T hrw).2
+    iexists K, r, c, X
+    iframe Hv Hw Hst Hfull Hvf
+    ipureintro
+    exact ⟨⟨hKB, hKN, hTc⟩, Hf⟩
+  iframe Hs1 Hbq Hcp
+  isplitr
+  · ipureintro; exact hb
+  rw [← hνX]; iexact Hsb
+
 /-- **C-I1's `_new`**: a fresh write transaction (it holds `rwlock`: its registration carries the
 synced mark of its view's version, `regX`), the database syncing (`boltSyncs`) in a run where the
 file system does not fail, and the half of the committed data give the record at `(D, D)`, its

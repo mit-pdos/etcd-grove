@@ -85,6 +85,8 @@ theorem storeSessT_of_backendC
     funext g; unfold hookFn kbHookIs; rw [hk]
   have hrq : storeReq (GF := GF) γ = bkReq d.γB d.P d.be := by
     unfold storeReq kbReq; rw [hk]
+  have hsy : storeSyn (GF := GF) γ = bSynced d.γB := by
+    unfold storeSyn kbSyn; rw [hk]
   have hrb : storeRb (GF := GF) γ = fun r => iprop(rbPart d.γB (· = leaseName) r ∗ ⌜leaseParams d.P⌝) := by
     unfold storeRb kbRb; rw [hk]
   have hbt : storeBt (GF := GF) γ = bkBt d.be := by
@@ -100,7 +102,7 @@ theorem storeSessT_of_backendC
     unfold storeOpen kbOpen; rw [hk]
   iunfold mvcc.storeSessT
   iexists bkDel d.γB
-  rw [hv, hrt, hwt, hpo, hw, hhf, hrq, hrb, hbt, hsr, hsrh, hmw, hnc, hwi, hhn, hro]
+  rw [hv, hrt, hwt, hpo, hw, hhf, hrq, hsy, hrb, hbt, hsr, hsrh, hmw, hnc, hwi, hhn, hro]
   iapply isKeyBackendG_of_backendC hrFE hCRT hRT hBT hFC hSz hSzU hcRL hcRU hcUR hrRL hrRU hrUR
     hLI hLO hSP hUL hbUR hCB hDel hID hName hSafe (storeCmp γ) (fun _ => hLSR) (fun _ => hUSR)
     (fun _ => hUP) hP (fun _ k h => KBReal_P_HK d k h) (fun _ _ => Iff.rfl) d.γB (lateW d.gx) Pk d.be

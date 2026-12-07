@@ -145,7 +145,7 @@ theorem seqReadable_pt (γ : EpNames) (i : Nat) (inst : InstId → Option InstRe
 
 set_option maxHeartbeats 8000000 in
 /-- `handlePreAccept(preAccept)`, with `PAWf`'s fields. -/
-theorem wp_handlePreAccept_core (hS : replica.Replica.SendMsg.spec (GF := GF)) (γ : EpNames) (i : Nat)
+theorem wp_handlePreAccept_core [HasExt clockExt] (hS : replica.Replica.SendMsg.spec (GF := GF)) (γ : EpNames) (i : Nat)
     (r rr : Loc) (L : List GoString) (p : FwPtrs) (Rext : IProp GF) (ord : List w32)
     (σ : RState) (l : Loc) (m : PreAccept) (hrep : RepWf i σ ord)
     (hq : 0 ≤ zz m.replica ∧ zz m.replica < nR) (hn : 0 ≤ zz m.inst ∧ toN m.inst + 1 < MAX_INSTANCE)

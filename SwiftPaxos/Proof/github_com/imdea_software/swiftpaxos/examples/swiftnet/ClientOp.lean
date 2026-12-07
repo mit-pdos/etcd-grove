@@ -25,7 +25,7 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode Net Dsv
 open github_com.mit_pdos.etcd_grove.examples.lib.remote
 open github_com.imdea_software.swiftpaxos.examples.swiftnet
 
-attribute [local instance] netShaExts netShaExtsSemantics netShaExtsInterp netShaExts_has netShaExts_hasSha256
+attribute [local instance] netShaExts netShaExtsSemantics netShaExtsInterp netShaExts_has netShaExts_hasSha256 netShaExts_hasClock
 
 namespace cnode
 

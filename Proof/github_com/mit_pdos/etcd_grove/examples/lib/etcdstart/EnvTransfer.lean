@@ -58,7 +58,7 @@ theorem etcdNetExtsStall_extStep_env [ElemExt Fs.fsExt] {ext op : String} {v : v
   refine ⟨E, hE, ?_⟩
   have hn : E.name = ext := extNamed_name hE
   generalize ExtIn.ofNamed hE = m at hst ⊢
-  change ExtIn E [idIssueExt, Fs.fsExt, Net.netExt, reflectExt] at m
+  change ExtIn E [idIssueExt, Fs.fsExt, Net.netExt, reflectExt, clockExt] at m
   cases m with
   | here => exact hst
   | there m => cases m with
@@ -72,7 +72,9 @@ theorem etcdNetExtsStall_extStep_env [ElemExt Fs.fsExt] {ext op : String} {v : v
       | here => exact hst
       | there m => cases m with
         | here => exact hst
-        | there m => cases m
+        | there m => cases m with
+          | here => exact hst
+          | there m => cases m
 
 /-- An extension step of `etcdNetExtsStall` from a state gives a real one from it. -/
 theorem etcdNetExtsStall_extStep_ex {ext op : String} {v : val} {σg : CfgState} {e' : Expr}
@@ -84,7 +86,7 @@ theorem etcdNetExtsStall_extStep_ex {ext op : String} {v : val} {σg : CfgState}
     obtain ⟨e'', σg'', H⟩ := H
     exact ⟨e'', σg'', E, hE, H⟩
   generalize ExtIn.ofNamed hE = m at hst ⊢
-  change ExtIn E [idIssueExt, Fs.fsExt, Net.netExt, reflectExt] at m
+  change ExtIn E [idIssueExt, Fs.fsExt, Net.netExt, reflectExt, clockExt] at m
   cases m with
   | here => exact ⟨e', σg', hst⟩
   | there m => cases m with
@@ -97,7 +99,9 @@ theorem etcdNetExtsStall_extStep_ex {ext op : String} {v : val} {σg : CfgState}
       | here => exact ⟨e', σg', hst⟩
       | there m => cases m with
         | here => exact ⟨e', σg', hst⟩
-        | there m => cases m
+        | there m => cases m with
+          | here => exact ⟨e', σg', hst⟩
+          | there m => cases m
 
 /-- A real crash that satisfies `etcdCQ` is one of `etcdNetExtsStall`. -/
 theorem etcdNetExtsStall_crash_env [ElemExt Fs.fsExt] {σ σ' : state}
@@ -139,7 +143,7 @@ theorem etcdFsExtsStall_extStep_env [ElemExt Fs.fsExt] {ext op : String} {v : va
   refine ⟨E, hE, ?_⟩
   have hn : E.name = ext := extNamed_name hE
   generalize ExtIn.ofNamed hE = m at hst ⊢
-  change ExtIn E [idIssueExt, Fs.fsExt, reflectExt] at m
+  change ExtIn E [idIssueExt, Fs.fsExt, reflectExt, clockExt] at m
   cases m with
   | here => exact hst
   | there m => cases m with
@@ -151,7 +155,9 @@ theorem etcdFsExtsStall_extStep_env [ElemExt Fs.fsExt] {ext op : String} {v : va
       exact ⟨h', s', g'', Or.inl (And.intro hs hq), rfl⟩
     | there m => cases m with
       | here => exact hst
-      | there m => cases m
+      | there m => cases m with
+        | here => exact hst
+        | there m => cases m
 
 /-- An extension step of `etcdFsExtsStall` from a state gives a real one from it. -/
 theorem etcdFsExtsStall_extStep_ex {ext op : String} {v : val} {σg : CfgState} {e' : Expr}
@@ -163,7 +169,7 @@ theorem etcdFsExtsStall_extStep_ex {ext op : String} {v : val} {σg : CfgState} 
     obtain ⟨e'', σg'', H⟩ := H
     exact ⟨e'', σg'', E, hE, H⟩
   generalize ExtIn.ofNamed hE = m at hst ⊢
-  change ExtIn E [idIssueExt, Fs.fsExt, reflectExt] at m
+  change ExtIn E [idIssueExt, Fs.fsExt, reflectExt, clockExt] at m
   cases m with
   | here => exact ⟨e', σg', hst⟩
   | there m => cases m with
@@ -174,7 +180,9 @@ theorem etcdFsExtsStall_extStep_ex {ext op : String} {v : val} {σg : CfgState} 
       exact ⟨e'', _, h'', st'', (), hr, rfl⟩
     | there m => cases m with
       | here => exact ⟨e', σg', hst⟩
-      | there m => cases m
+      | there m => cases m with
+        | here => exact ⟨e', σg', hst⟩
+        | there m => cases m
 
 /-- A real crash that satisfies `etcdCQ` is one of `etcdFsExtsStall`. -/
 theorem etcdFsExtsStall_crash_env [ElemExt Fs.fsExt] {σ σ' : state}

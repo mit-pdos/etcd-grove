@@ -35,6 +35,7 @@ open Net
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt]
+variable [HasExt clockExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
@@ -49,6 +50,7 @@ theorem send.wp_proof (wp_u64 : enc.u64.spec (GF := GF) (hG := hG))
   intro c cn s a P W b bs dq
   unfold net.isConn
   wp_start as ⟨⟨%t, %la, %ra, %Hct, #Hc⟩, Hb, Htok, #HP⟩
+  imod machineClockLb_min with #Hmclk
   subst Hct
   ihave #Hpoll : (isPkgInit (PROP := IProp GF) pkg_id.internal.poll) $$ []
   · iPkgInit
@@ -73,7 +75,7 @@ theorem send.wp_proof (wp_u64 : enc.u64.spec (GF := GF) (hG := hG))
   rw [hfr]
   try wp_auto
   ihave #Hci := sendTok_connIs $$ Htok
-  wp_apply wp_Now as %tm -
+  wp_apply (wp_Now _) $$ [$Hmclk] as %tm -
   wp_apply wp_Add as %tm' -
   wp_apply wp_SetWriteDeadline t cn s a la ra tm' (fun _ => iprop(True)) $$ [] as %err0 -
   · iframe Hc

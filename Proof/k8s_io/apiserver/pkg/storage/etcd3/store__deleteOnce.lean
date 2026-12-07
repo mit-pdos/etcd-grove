@@ -39,6 +39,7 @@ open go_etcd_io.etcd.server.v3.etcdserver
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [HasExt clockExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
@@ -54,6 +55,7 @@ theorem store.deleteOnce.wp_proof
     store.deleteOnce.spec (GF := GF) (hG := hG) := by
   intro _ Obj _ E _ sp c ci cd key out o0 rv0 st s v p pre validate W Φu U _ hk hkl hU hr hpre hval
   wp_start as ⟨Hlt, #Hst, #Hctx, #Hce, Hos, #Hfrom, Hout, %Hv, HW, #Hau⟩
+  imod machineClockLb_min with #Hmclk
   ihave Hst' := Hst
   iunfold isStore at Hst'
   icases Hst' with ⟨%Hsp, #Fcl, #Fcodec, #Fvi, #Fti, #Fdi, #Fpp, #Frp, #Fgr, #Fmt, #Flt, %Hlt, #Hkc, #Hkcl, #Hcon, #Hlst⟩
@@ -81,7 +83,7 @@ theorem store.deleteOnce.wp_proof
   iunfold ownState at Hos
   icases Hos with ⟨%x, %m, %dsl, %Hstn, Hstp, Hobj, #Hdsl, Hm⟩
   (try wp_auto)
-  wp_apply _root_.Perennial.time.wp_Now as %t0 -
+  wp_apply (_root_.Perennial.time.wp_Now _) $$ [$Hmclk] as %t0 -
   (try wp_auto)
   ihave Hau' := (rwLaws_kvAus c key (delStep key pre validate) W Φu U hU
     (.txn (kubernetes.optDelTxn key s.rev true)) (Or.inl ⟨_, rfl⟩)

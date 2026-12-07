@@ -20,7 +20,7 @@ allows (cut, reset or delayed connections, refused dials).
 **Premises**: the deployment's start (`DistDeploy`), an initial-state assumption (a plain condition on
 the machines' initial state, written in the statement: `GRPC_BINARY_LOG_FILTER` empty on both, the Linux
 extension's `(extLocal Fs.fsExt σ.world).env` (#80; env80 2026-12-02: gRPC's binary logging off, the path on
-which grpc's `internal/binarylog` `init` is proved), the machines running over `[netExt, fsExt, reflectExt]`
+which grpc's `internal/binarylog` `init` is proved), the machines running over `[netExt, fsExt, reflectExt, clockExt]`
 (`NetFs.kvraftExts`: the environment is the file extension's, so each machine's files start as `Fs.FsInit`
 says, `Robust`'s initial-state premise)) and the
 program's typing facts (the
@@ -46,7 +46,7 @@ open Iris Iris.BI Net
 namespace github_com.mit_pdos.etcd_grove.examples.lib.grpcdriver
 
 attribute [local instance] NetFs.kvraftExts NetFs.kvraftExtsSemantics NetFs.kvraftExtsInterp
-  NetFs.kvraftExts_hasNet NetFs.kvraftExts_hasFs
+  NetFs.kvraftExts_hasNet NetFs.kvraftExts_hasFs NetFs.kvraftExts_hasClock
 
 /-- See the file header. -/
 def grpcdriver_robust.spec : Prop :=

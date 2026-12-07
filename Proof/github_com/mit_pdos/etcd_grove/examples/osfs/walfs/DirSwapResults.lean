@@ -23,7 +23,7 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 open Fs DSBase DS
   github_com.mit_pdos.etcd_grove.examples.osfs.walfs
 
-attribute [local instance] fsExts fsExtsSemantics fsExtsInterp fsExts_hasFs fsExtsCrashInterp
+attribute [local instance] fsExts fsExtsSemantics fsExtsInterp fsExts_hasFs fsExtsCrashInterp fsExts_hasClock
 
 /-- The boot program: initialize the package, then call `BootDir(dir)`. -/
 def bootDS [GoGlobalContext] (dir : GoString) : Expr :=

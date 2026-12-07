@@ -131,7 +131,7 @@ theorem wp_strSliceLit (l : List GoString) (Φ : val → IProp GF) :
 
 end lit
 
-attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNetExts_hasIdIssue etcdNetExts_hasReflect
+attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNetExts_hasIdIssue etcdNetExts_hasReflect etcdNetExts_hasClock
   etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSemStall GooseGlobalGS.gooseInvGS
 
 /-- **putgetk's registering packages' IDs can have their rights**: its `regQs` is putget's list. -/
