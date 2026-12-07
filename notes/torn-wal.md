@@ -229,3 +229,15 @@ loop leaves `FilesAt` only at a type-0 record); without it `acc` could be any pr
 The outer spec gets `walPreH` from the pin (`walInvBody_pinIdle`/`pinAll`/`walInv_openAll` return
 `∃ H0, walPreH dir H0 ∗ ⌜oldTgt lay ≠ [] → H0 = lay.pre⌝`, by `walTailsRes_preGet`). Final text: the ledger's TORN-6
 amendment. Consumers (`RestartSnaps` ×2, `OpenWalLinked`, WalTester's `restartRead`) forget the new parts.
+
+**Checks (TORN-6, after the full build at `b7f489a565`).** 0 `sorry`; `tcb-report --check` and every collection
+match their baselines; tier, import-all, gen-init, copy-part, bounds, mode, gen-raft-tla, api-check pass. `nomention`
+scan over every root (scratch collection `/shared/tmp/tw6/nomention-torn6.txt`): no axiom mentions
+`wal.ValidSnapshotEntries.spec`, `specPinned`, `walPreH`, `walFilesTorn`, `walTornI`, `walCrashWal`/`walCrashCl`/
+`walCrashPre`; five axioms (`bootstrap.wp_proof_dist`, `wp_proofOne`, `wp_proofRestart`, `wp_proofUnserved`,
+`etcd_dist.Serve_dist.wp_proof`) reach the WAL invariant's internals (`walTailsRes`, `walLentRes`, `WalAbsD`,
+`CrashOkW`, `AltOk`, `RecOfOp`, `TgtPre`), through `walAreaOk`'s invariant. This session strengthened three of them:
+`AltOk` (`lay0.pre = lay.pre`), `RecOfOp`/`TgtPre` (the non-empty-state clause); all three are facts the WAL proves of
+its own steps (the invariant is the WAL's, kept by its proved specs), so an axiom that takes `walAreaOk` asks for
+the same WAL and one that gives it must give the stronger invariant: to be judged by the coordinator (TORN-3..5's
+changes to the same invariant reach the same five).
