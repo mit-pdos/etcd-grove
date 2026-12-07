@@ -94,6 +94,51 @@ theorem loansAt_rebase {g : GName} {X : WX} (h : loansAt g X.t.bs) (b : Loc) :
       revert h0
       cases w0.vs <;> simp [Src.unview, srcAt]
 
+/-- Every entry of `ws` is one of a node of `B` (a rebalance's new records: `nsFrom`). -/
+def wsFrom (B : BRec) (ws : List WEntry) : Prop := ∀ w ∈ ws, ∃ l rn, B.ns !! l = some rn ∧ w ∈ rn.ws
+
+/-- Every node record of `ns` has entries of nodes of `B`. -/
+def nsFrom (B : BRec) (ns : GMap Loc NRec) : Prop := ∀ l rn, ns !! l = some rn → wsFrom B rn.ws
+
+theorem wsFrom_node {B : BRec} {l : Loc} {rn : NRec} (hr : B.ns !! l = some rn) (ws : List WEntry)
+    (h : ∀ w ∈ ws, w ∈ rn.ws) : wsFrom B ws := fun w hw => ⟨l, rn, hr, h w hw⟩
+
+theorem wsFrom_append {B : BRec} {ws ws' : List WEntry} (h : wsFrom B ws) (h' : wsFrom B ws') :
+    wsFrom B (ws ++ ws') := fun w hw => by
+  rcases List.mem_append.1 hw with hw | hw
+  · exact h w hw
+  · exact h' w hw
+
+theorem nsFrom_self (B : BRec) : nsFrom B B.ns := fun l rn hr => wsFrom_node hr rn.ws fun _ h => h
+
+theorem nsFrom_insert {B : BRec} {ns : GMap Loc NRec} (h : nsFrom B ns) (l : Loc) (rn : NRec)
+    (hr : wsFrom B rn.ws) : nsFrom B (ns.insert l rn) := fun l' rn' hl => by
+  by_cases he : l = l'
+  · subst he; rw [GMap.lookup_insert] at hl; cases hl; exact hr
+  · rw [GMap.lookup_insert_ne _ _ he] at hl; exact h l' rn' hl
+
+theorem nsFrom_delete {B : BRec} {ns : GMap Loc NRec} (h : nsFrom B ns) (l : Loc) :
+    nsFrom B (GMap.delete l ns) := fun l' rn' hl => by
+  by_cases he : l = l'
+  · subst he; rw [GMap.lookup_delete] at hl; cases hl
+  · rw [GMap.lookup_delete_ne _ he] at hl; exact h l' rn' hl
+
+theorem nsFrom_fmap {B : BRec} {ns : GMap Loc NRec} (h : nsFrom B ns) (f : NRec → NRec)
+    (hf : ∀ x, (f x).ws = x.ws) : nsFrom B (GMap.fmap f ns) := fun l rn hl => by
+  rw [GMap.lookup_fmap] at hl
+  cases h0 : ns !! l with
+  | none => rw [h0] at hl; cases hl
+  | some x =>
+    rw [h0] at hl; cases hl; rw [hf]; exact h l x h0
+
+/-- A bucket's new record whose nodes' entries are its old nodes' keeps the ledger's clause. -/
+theorem loansAt_setBkt_from {g : GName} {X : WX} (h : loansAt g X.t.bs) {bl : Loc} {B : BRec}
+    (hB : X.t.bs !! bl = some B) (B' : BRec) (hf : nsFrom B B'.ns) :
+    loansAt g (X.setBkt bl B').t.bs :=
+  loansAt_setBkt h bl B' fun l rn hr w hw => by
+    obtain ⟨l0, rn0, hr0, hw0⟩ := hf l rn hr w hw
+    exact loansAt_node h hB hr0 w hw0
+
 end loansPure
 
 section ctx
