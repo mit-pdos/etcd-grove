@@ -25409,6 +25409,30 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   told more, which is a weaker premise, so they claim more. `nomention writeGrantG` with polarity, and a fresh non-author
   review.
 - **Decision.** OK: coordinator-E #84 7473763835 (the text; the two law proofs in C2; `nomention writeGrantG` with polarity and a fresh non-author review of `Serve_dist` and the five client axioms). n3: the apply state is free (#84 7472143909).
+## 2026-12-07: `bootstrappedRaft.newRaftNode.spec` pins the WAL snapshot hook `γw.walK.sd` to `True` (d6 (3b) steps 1-2, #84 G4)
+
+- **Spec.** `bootstrappedRaft.newRaftNode.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrappedRaft__newRaftNode.lean`),
+  with `rnBootWal` (`InvNodeStart.lean`), and the internal `isRaftNode`, `rnWalTokA` (`InvRaftNode.lean`),
+  `isRaftNode_of_rnParts`, `NodeStartSpec`, `NodeStartSpecR` (`NodeStart.lean`).
+- **Defect.** T6's placeholder: the post says `γw.walK.sd = (fun _ => iprop(True))`, and `isRaftNode`/`rnWalTokA` keep
+  `⌜γ.walK.sd = fun _ => iprop(True)⌝`. A crash-mode server whose backend keep (`srvKB`'s floor, `srvKBF`'s image branch,
+  #84 G4) needs `k.νk.sd = srvSnapSd k.γd γf` cannot be built over it: the hook can only be `True`.
+- **Evidence.** `D/BackendKeep.lean:88` (`srvKB`'s `⌜k.νk.sd = srvSnapSd k.γd γf⌝`), `D/CrashImageK.lean:137`
+  (`srvKB_of_W`'s hypothesis); the pins at `InvRaftNode.lean` (`isRaftNode`, `rnWalTokA`) and the spec's post;
+  `/shared/tmp/coord-03/d6-3b-plan.md` §2, §3 (iv).
+- **Proposed change (done on branch `d6-3b/2026-12-07`).** Step 1: binder `sdK`, premise `rnBootWal γr cv.ID' h sdK bt`
+  (its restart arm gains `walSnapDur sdK σ`), post `γw.walK.sd = sdK`. Step 2: binder `sdO` (the server's own-snapshot
+  evidence, a new field `RNNames.sdo`), post `… ∧ γw.walK.sd = sdK ∧ γw.sdo = sdO ∧ …`. Post before:
+  `γw.γs = γs ∧ γw.wal.h = h ∧ γw.walK.sd = (fun _ => iprop(True)) ∧ γw.ss = ss ∧ …`; after:
+  `γw.γs = γs ∧ γw.wal.h = h ∧ γw.walK.sd = sdK ∧ γw.sdo = sdO ∧ γw.ss = ss ∧ …`. The pins become two laws:
+  `isRaftNode`'s received-snapshot hook `□ (∀ j, (∀ γd, ⌜γ.node.snapLoc γ.id = some γd⌝ -∗ snapSaved γd j) -∗ γ.walK.sd j)`
+  (the plan's `∀ j γd, ⌜…⌝ -∗ snapSaved γd j -∗ sd j` gives nothing for a member without a snapshot directory, where
+  `raftNode__start` still owes `□ sd j`; this form takes `raftNode__start`'s `Hss` as antecedent and implies the plan's),
+  and `rnWalTokA`'s own-snapshot hook `□ (∀ j, γ.sdo j -∗ γ.walK.sd j) ∗ ⌜γ.sdo = fun _ => iprop(True)⌝` (the evidence
+  pinned until (3b)'s step 5). `NodeStartSpec`/`NodeStartSpecR` take `sdK sdO` and the received law (`NodeStartSpecR`
+  also `walSnapDur sdK σ`); `NewServer`/`NewServerR` pass `True`, `True`. Exact texts:
+  `/shared/tmp/coord-03/3b-step2-texts.md`.
+- **Decision.** Coordinator-E OK to start (#84, 7473779xxx); the `Spec/` text pending E's review.
 ## 2026-12-07: `defragdb.spec` lacks `tmpdb`'s writer right, which R4-A's `Begin(true)` takes (W5, H74)
 
 - **Spec.** `defragdb.spec` (`Spec/github_com/mit_pdos/etcd_grove/examples/bbolt/etcdapi/defragdb.lean`). SpecPlan: none
@@ -25422,3 +25446,92 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   `levelTok γo.lvl ∗`, outside the disjunction (every exit gives it back); the header says so. `server.defrag` passes
   `Open`'s right and gets it back for `tmpdb.Sync()`.
 - **Decision.** OK: coordinator-E #88 7473772959.
+
+## 2026-12-07: `ForceCommit.spec`, `KV.Commit.contract` and the backend's crash mode cannot say what a forced commit synced (d6 (3b) step 3, #84)
+
+- **Spec.** `backend.backend.ForceCommit.spec` (`Spec/go_etcd_io/etcd/server/v3/storage/backend/backend__ForceCommit.lean`);
+  `KV.Commit.contract` (`Spec/go_etcd_io/etcd/server/v3/storage/mvcc/Api.lean`, a component of `isKV`, so of `isMvcc`), with
+  the sealed `storageReqD`/`storageSynced` beside `storageReq`; the backend API (`InvBackend.lean`, importable in
+  `etc/api/backend.txt`): `BMode.crash`, `bModeTag`/`bModeGic` (a fourth component, `bModeGout`), `kbStepI`, `kbSyncI` (new),
+  `kbIcLaw` (`kbIcLawOld`, `kbIcLaw_old_new`, `kbIcLaw_lift` new), `certK`/`certK_get`, `kbIcM`, `cmtCert`, `cmtInvKc`,
+  `hooksReqD`/`commitReqD`/`bSynced` (new), `commitReqD_of_commitReq`, `hooksReqD_of_hooksReq` (new). SpecPlan: `beReq`
+  (`SpecPlan/Spec/go_etcd_io/etcd/server/v3/storage/backend/Api.lean`) already hands the per-call step the committed image;
+  the relational request moves `ForceCommit.spec` toward it.
+- **Defect.** (a) The snapshot (`EtcdServer.snapshot`, `server.go:2142-2160`: `KV().Commit()`, then `SaveSnap`) needs
+  `ai ≤ idx D` for the data `D` the commit synced. `commitReq`'s post (`hooksReq`'s, so `ForceCommit.spec`'s and
+  `KV.Commit.contract`'s) is a fixed `Y : IProp`, with no access to the data the commit commits, which the hook
+  (`OnPreCommitUnsafe`, saving `consistentIndex`) has just written. (b) Nothing gives the client of a crash-mode backend
+  anything about a commit's durability: the payload `KB Dl Dn` keeps the fallback `Dl` after the commit returned, so no
+  floor can be raised (`srvKB`'s). (c) The payload's step must see the previous committed data (the floor's monotone step):
+  `IC S` becomes `IC Dn S`, and the certificate law sees `KB`.
+- **Evidence.** `server.go:2121-2160`, `mvcc/kvstore.go:286-290`, `backend.go:380-382`, `batch_tx.go:281-306,381-384`,
+  `storage/hooks.go:45-54`, `cindex.go:142-150`; `/shared/tmp/coord-03/3b-step3-texts.md` §0, §1 (branch `coord03-notes`,
+  `notes/coord03/d6-3b-step3-texts.md`), `/shared/tmp/coord-03/d6-3b-plan.md` §1, §3 (i)-(ii).
+- **Change.** `ForceCommit.spec` before:
+  `∀ … (X Y : IProp GF), {{ … ∗ X ∗ commitReq γ P Pk b X Y }} b.ForceCommit() {{ RET #(); bOpen γ qo ∗ Y }}`;
+  after: `∀ … (X : IProp GF) (Y : Data → IProp GF), {{ … ∗ X ∗ commitReqD γ P Pk b X Y }} b.ForceCommit()
+  {{ RET #(); bOpen γ qo ∗ ∃ D : Data, Y D ∗ bSynced γ D }}`, with `commitReqD … X Y := □ (X -∗ ∀ D, Y D) ∨ ∃ t h,
+  bF "batchTx" b ↦□ t ∗ bF "hooks" b ↦□ h ∗ hooksReqD γ P Pk b t h X Y` (`hooksReqD`: `hooksReq` whose post is
+  `Y st'.S`, the data the hook leaves) and `bSynced γ D := bModeTag γ none ∨ ∃ gout Out, bModeGout γ gout ∗
+  savedPredOwn gout DFrac.discard Out ∗ □ Out D`. `KV.Commit.contract` before: `∀ γ q B (Pk X Y : IProp GF), {{ … ∗ X ∗
+  storageReq B Pk X Y }} Commit() {{ RET #(); mvccReaders γ 1 ∗ mvccBackend γ q B Pk ∗ Y }}`; after: `(Y : backend.Data →
+  IProp GF)`, pre `storageReqD B Pk X Y`, post `… ∗ ∃ D : backend.Data, Y D ∗ storageSynced B D`. Both imply the old forms
+  (`Y := fun _ => Y0`, `commitReqD_of_commitReq`/`storageReqD_of_storageReq`, the synced part dropped). Backend API:
+  `BMode.crash i0 KB (IC : Data → IProp GF) gic γt …` becomes `BMode.crash i0 KB (IC : Data → Data → IProp GF)
+  (Out : Data → IProp GF) gic gout γt …`; the tag's value `(t, gk, gic)` becomes `(t, gk, gic, gout)` (`bModeGout` new);
+  `kbStepI KB IC := □ ∀ Dl Dn S, KB Dl Dn -∗ □ IC S ==∗ KB (if S = Dn then Dl else Dn) S` becomes `… -∗ □ IC Dn S ==∗ …`;
+  new `kbSyncI KB Out := □ ∀ Dl Dn, KB Dl Dn ==∗ KB Dn Dn ∗ □ Out Dn`; `kbIcLaw γ P W Pk IC := □ ∀ S X, obsInX … S X -∗
+  |={…}=> obsInX … S X ∗ □ IC S` becomes `kbIcLaw γ P W Pk KB IC := □ ∀ Dl Dn S X, KB Dl Dn -∗ obsInX … S X -∗ |={…}=>
+  KB Dl Dn ∗ obsInX … S X ∗ □ IC Dn S` (unary producers lift by `kbIcLaw_lift`); `certK`'s right disjunct `□ IC S` becomes
+  `□ IC Dn S`; `cmtInvKc` gains `kbSyncI KB Out ∗ bModeGout γ gout ∗ savedPredOwn gout DFrac.discard Out`. Every crash-mode
+  commit resyncs the record and the payload to `(S, S)` once bbolt's commit has synced; `ForceCommit` returns the output.
+- **Decision.** Coordinator-E #84 (OK to step 3's texts, with `bModeGout`, one law `kbIcLaw` with `kbIcLaw_lift`, and
+  `ForceCommit.spec`/`KV.Commit.contract` changed in place).
+- **As built (2026-12-07, branch `d6-3b-s3/2026-12-07`, D6-3B-2).** (a) The resync is not `dbCrashKeep_dbHalf` +
+  `dbCrashKeep_new` at the fresh `begin(true)` (that route needs `dbOpts` in the commit invariant and a writer at generation
+  0, which `begin`'s spec hides): `batchTx.commit` resyncs at its live writer (the fresh one after a commit, the old one in
+  a no-op) by bbolt's new API theorem `boltTx_synced` (a writer's registration carries the synced mark of its base version;
+  `Spec/go_etcd_io/bbolt/ApiCrash.lean`) and `boltCrashHole_synced` (`cmtK_sync`, `CommitK.lean`); `batchTx.commit.spec`'s
+  non-stopping posts gain `bSynced γ st.S`, its certificate input `cmtCert … st.C st.S md`. (b) The backend-internal specs
+  `batchTxBuffered.{unsafeCommit,commit,Commit}` (and `Commit.specCnt`) take `commitReqD` and return
+  `∃ D, Y D ∗ (⌜stop = true⌝ ∨ bSynced γ D)` (`Commit`: `bSynced γ D`); `CommitAndStop.spec` keeps `commitReq`. (c)
+  `kbIcLaw_lift` states the unary law inline (no second name). (d) The server's crash producers take the trivial
+  instances: `fun _ S => srvICF … S`, `Out := fun _ => True`, `srvKBWF_sync`. (e) **Not done**: §1.9 (`KV.Commit.contract`,
+  `storageReqD`, `storageSynced`) and §1.10. `store.Commit.spec` is not the contract: it serves `storeReq γ X Y` through
+  mvcc's generic key backend (`isKeyBackendG`'s `ForceCommit` clause, `Req : IProp → IProp → IProp`, instance `kbReq`, the
+  assumed backend's a plain wand; `RestoreRecs`' `isKeyBackendGR` likewise), so a relational contract needs a relational
+  `ForceCommit` clause with an instance's synced predicate in `isKeyBackendG`/`isKeyBackendGR` (23 files) before
+  `store.Commit.spec`, `KV.Commit.contract` and its 13 users.
+
+## 2026-12-07: mvcc's key backend's `ForceCommit` clause and `store.Commit.spec` cannot pass on what a forced commit synced (d6 (3b) step 3, §1.9, #84)
+
+- **Spec.** `isKeyBackendG`'s and `isKeyBackendGR`'s `ForceCommit` clause (`Proof/go_etcd_io/etcd/server/v3/storage/mvcc/InvStore.lean`,
+  `RestoreRecs.lean`; mvcc-internal, under `isMvcc`'s sealed body) with its instances `kbReq`/`bkReq`/`storeReq` and a new
+  `kbSyn`/`storeSyn`; `mvcc.store.Commit.spec` (`Spec/go_etcd_io/etcd/server/v3/storage/mvcc/store__Commit.lean`); then
+  `KV.Commit.contract` with the sealed `storageReqD`/`storageSynced` as the previous entry's change (texts' §1.9). SpecPlan:
+  `beReq` (`SpecPlan/Spec/go_etcd_io/etcd/server/v3/storage/backend/Api.lean`) hands the per-call step the committed image.
+- **Defect.** `store.Commit` is `s.mu.Lock(); s.b.ForceCommit()` (`kvstore.go:286-290`), and its spec reaches the backend
+  through the generic key backend, whose clause is `∀ X Y : IProp, {{ RT ∗ WT ∗ X ∗ Req X Y }} ForceCommit() {{ RT ∗ Y }}`:
+  `Y` fixed, so `ForceCommit.spec`'s post `∃ D, Y D ∗ bSynced γ D` (previous entry) cannot reach `store.Commit.spec` nor
+  `KV.Commit.contract`, which the snapshot's deposit (step 5) needs.
+- **Evidence.** `kvstore.go:286-290`; `InvStore.lean:1942-1980` (the clause), `:2344-2358` (`bkReq`, `kbReq`), `:2396`
+  (`storeReq`); `Api/CommitApi.lean` (`store.Commit.wp_api` passes `storageReq` as `bkReq`'s right disjunct);
+  `BackendBridge.lean:3742`, `:3878` (the real instance); the previous entry's "as built" (e).
+- **Change.** In place. `isKeyBackendG`/`isKeyBackendGR`: `(Req : IProp GF → IProp GF → IProp GF := fun X Y => iprop(□ (X -∗ Y)))`
+  becomes `(Req : IProp GF → (backend.Data → IProp GF) → IProp GF := fun X Y => iprop(□ (X -∗ ∀ D, Y D)))`, and a new
+  `(Syn : backend.Data → IProp GF := fun _ => iprop(True))` follows it; the clause before:
+  `□ (∀ (X Y : IProp GF), {{ RT ∗ WT ∗ X ∗ Req X Y }} ForceCommit() {{ RET #(); RT ∗ Y }})`; after:
+  `□ (∀ (X : IProp GF) (Y : backend.Data → IProp GF), {{ RT ∗ WT ∗ X ∗ Req X Y }} ForceCommit() {{ RET #(); RT ∗ ∃ D :
+  backend.Data, Y D ∗ Syn D }})`. Instances: `bkReq γB P b X Y := □ (X -∗ ∀ D, Y D) ∨ ∃ W Pk, isBackend γB P W Pk b ∗
+  commitReqD γB P Pk b X Y` (before `… □ (X -∗ Y) ∨ ∃ W Pk, … ∗ commitReq γB P Pk b X Y`), `kbReq none := fun X Y => □ (X -∗ ∀ D,
+  Y D)`, `kbSyn none := fun _ => True`, `kbSyn (some d) := backend.bSynced d.γB`, `storeSyn γ := kbSyn γ.kb`.
+  `mvcc.store.Commit.spec`: `(X Y : IProp GF)` becomes `(X : IProp GF) (Y : backend.Data → IProp GF)`, post `… ∗ Y` becomes
+  `… ∗ ∃ D : backend.Data, Y D ∗ mvcc.storeSyn γ D`. The fixed-`Y` users (compaction's, `Restore`/`New`'s) take `fun _ => Y`
+  (`storeReq_of_wand : □ (X -∗ Y) ⊢ storeReq γ X (fun _ => Y)`) and drop `storeSyn`. Every new form implies the old (`Y :=
+  fun _ => Y0`, `Syn` dropped), so `isMvcc` gets stronger. Exact texts: `/shared/tmp/coord-03/3b-mvcc-clause.md`.
+- **Decision.** Approved by coordinator-E (#84), the clause text as written. Built 2026-12-07 (D6-3B-4) as the change
+  says, plus: `storeReq_of_wandD : □ (X -∗ ∀ D, Y D) ⊢ storeReq γ X Y` (the general plain request, what
+  `isKeyBackendG_wand` uses), `kbSyn_persistent`; compaction's specs (`store.updateCompactRev.spec`,
+  `store.compactLockfree.spec`, `store.Compact.core`) and `Restore`'s resumed commit (`resumeCtxM`) take
+  `storeReq γ X (fun _ => Y)`; `srvKVCommitOk_of_kv` keeps its statement (`storageReqD_of_storageReq`, `fun _ => Y`,
+  `storageSynced` dropped); §1.10's `commitReqD_freeze` (`SnapSendBranch.lean`) beside `commitReq_freeze`.

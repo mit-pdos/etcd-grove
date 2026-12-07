@@ -128,7 +128,7 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.raft.tracecheck.
 
 /-- **The harness, linked** (`RunConcurrent`, its `app`s, `handleReady`, `send`), from `HarnessOpen`
 and raft's linked results. -/
-theorem tc_wp_RunConcurrent (h : HarnessOpen) : RunConcurrent.spec (GF := GF) (hG := hG) := by
+theorem tc_wp_RunConcurrent [HasExt clockExt] (h : HarnessOpen) : RunConcurrent.spec (GF := GF) (hG := hG) := by
   have wp_app : ∀ [MemStorReg GF], Cluster.app.spec (GF := GF) (hG := hG) := by
     intro _
     letI : StorageModel GF := memStorageModel
@@ -159,7 +159,7 @@ theorem tc_wp_RunConcurrent (h : HarnessOpen) : RunConcurrent.spec (GF := GF) (h
 package initialized and the premises, returns a cluster `c` on which `c.Events()` returns a slice
 holding a trace `L` whose converted events satisfy `TraceAccepts` (TLC's verdict on raft's TLA+
 trace specification). -/
-theorem raft_tracecheck_accepts_of (h : HarnessOpen) [ThreadBoundLe GF (2 ^ 31)]
+theorem raft_tracecheck_accepts_of [HasExt clockExt] (h : HarnessOpen) [ThreadBoundLe GF (2 ^ 31)]
     (Hrb : receiptBound GF + 5 ≤ 2 ^ 61) (boot : List LogEntry) (Hbf : tracecheck.BootLogFacts 3 boot) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.raft.tracecheck ∗
         context.isClosedchanInit ∗ tracecheck.premises 3 boot }}
@@ -187,7 +187,7 @@ theorem raft_tracecheck_accepts_of (h : HarnessOpen) [ThreadBoundLe GF (2 ^ 31)]
 
 /-- **Every run's trace is accepted** (`notes/trace-check-design.md` §1.3; 2026-11-12, trace-check step 5:
 `raft_tracecheck_accepts_of` at the discharged obligation, `harnessOpen`). -/
-theorem raft_tracecheck_accepts [ThreadBoundLe GF (2 ^ 31)]
+theorem raft_tracecheck_accepts [HasExt clockExt] [ThreadBoundLe GF (2 ^ 31)]
     (Hrb : receiptBound GF + 5 ≤ 2 ^ 61) (boot : List LogEntry) (Hbf : tracecheck.BootLogFacts 3 boot) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.raft.tracecheck ∗
         context.isClosedchanInit ∗ tracecheck.premises 3 boot }}
@@ -206,12 +206,12 @@ end harness
 /-! ## The closed theorem, from `HarnessOpen` -/
 
 section closed
-attribute [local instance] trivialExts trivialExtsSemantics trivialExtsInterp trivialExts_hasExt
+attribute [local instance] trivialExts trivialExtsSemantics trivialExtsInterp trivialExts_hasExt trivialExts_hasClock
 variable [go_gctx : GoGlobalContext]
 
 /-- **`Main`'s spec at `tcGF`, from `HarnessOpen`**: `Main`'s callees, the harness and the
 checker, linked. -/
-theorem tcMainSpec_of (h : HarnessOpen) : tcMainSpec := by
+theorem tcMainSpec_of [HasExt clockExt] (h : HarnessOpen) : tcMainSpec := by
   intro hG _ _
   exact Main.wp_proof DefaultCConfig.wp_proof below.wp_proof (tc_wp_RunConcurrent h)
     (Cluster.Events.wp_proof (SyncRecorder.Events.wp_proof sync.Mutex.wp_Lock sync.Mutex.wp_Unlock))

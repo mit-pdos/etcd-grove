@@ -39,7 +39,7 @@ with the watch path's server facts at `W` (`Wo = some W`), the `Watch` stream re
 borrowing from the server's run pools: until then the start gave the stream server
 `grpcStreamServerAt`, the watch server's stream chain's contracts and the pools, and the caller
 registered the stream). Private: `kv_lease_served` and `kv_lease_served_watch` are its two views. -/
-private theorem kv_lease_served_core [HasExt reflectExt] (Wo : Option (v3rpc.SrvW GF)) (s : Loc) (E : apply.AEnv GF)
+private theorem kv_lease_served_core [HasExt clockExt] [HasExt reflectExt] (Wo : Option (v3rpc.SrvW GF)) (s : Loc) (E : apply.AEnv GF)
     (ρ : ReqNames)
     (γr : ReadNames) (wl : Option KVWl) (gs : Loc) (lis : GoInterface) (addr : GoString) (cid mid : w64)
     (R : v3rpc.WSrv GF) (Hrb : receiptBound GF ≤ 2 ^ 48) (HT : threadBound GF ≤ 2 ^ 30 - 1)
@@ -382,7 +382,7 @@ with the lease subsystem at the mode (`srvLeaseRd`), and the bounds and the depl
 (`leasePeersOk`) the lease reads' server specs take (`threadBound GF ≤ 2 ^ 30 - 1`,
 `receiptBound GF ≤ 2 ^ 48`); the runs borrow from the run pools built from `kvServeStocks`
 (per-type stage B3: until then the caller gave a thread token for the one gRPC slot). -/
-theorem kv_lease_served [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
+theorem kv_lease_served [HasExt clockExt] [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
     (γr : ReadNames) (wl : Option KVWl) (gs : Loc) (lis : GoInterface) (addr : GoString) (cid mid : w64)
     (R : v3rpc.WSrv GF) (Hrb : receiptBound GF ≤ 2 ^ 48) (HT : threadBound GF ≤ 2 ^ 30 - 1)
     (Hrf : grpcRepliesFit) (hP : leasePeersOk) (hρ : ρ.rd = γr) (m : lease.Mode)
@@ -411,7 +411,7 @@ theorem kv_lease_served [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (ρ : 
 /-- **`kv_lease_served`, with the `GoAttach` resources given back** (leaseN, 2026-11-16,
 `notes/leaseN-plan.md`): `kv_lease_served`'s post and the member's `srvGoRes` (the thread token it
 holds), which a loop serving the members one after another passes on to the next member. -/
-theorem kv_lease_served_go [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
+theorem kv_lease_served_go [HasExt clockExt] [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
     (γr : ReadNames) (wl : Option KVWl) (gs : Loc) (lis : GoInterface) (addr : GoString) (cid mid : w64)
     (R : v3rpc.WSrv GF) (Hrb : receiptBound GF ≤ 2 ^ 48) (HT : threadBound GF ≤ 2 ^ 30 - 1)
     (Hrf : grpcRepliesFit) (hP : leasePeersOk) (hρ : ρ.rd = γr) (m : lease.Mode)
@@ -439,7 +439,7 @@ theorem kv_lease_served_go [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (ρ
 
 /-- **`kv_lease_served_go` at no workload restriction** (FIT (A) step 2, #81): the mode's registrations at
 the unrestricted specs (`etcdLeaseServedAtW_none`), for the members of clusters pinned at `none`. -/
-theorem kv_lease_served_go0 [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
+theorem kv_lease_served_go0 [HasExt clockExt] [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
     (γr : ReadNames) (gs : Loc) (lis : GoInterface) (addr : GoString) (cid mid : w64)
     (R : v3rpc.WSrv GF) (Hrb : receiptBound GF ≤ 2 ^ 48) (HT : threadBound GF ≤ 2 ^ 30 - 1)
     (Hrf : grpcRepliesFit) (hP : leasePeersOk) (hρ : ρ.rd = γr) (m : lease.Mode)
@@ -469,7 +469,7 @@ and the mode's registrations (`etcdLeaseServedAt`), the watch server `R` with it
 served at the address (`v3rpc.etcd_watch_served_chain`, its runs borrowing from the server's run
 pools; since phase 7's switch, SW1, registered by the start), and the address refusal-free
 (`grpcUp_noRefusal`: `etcd_noRefusal`, authentication off). -/
-theorem kv_lease_served_watch [HasExt reflectExt] (s : Loc)
+theorem kv_lease_served_watch [HasExt clockExt] [HasExt reflectExt] (s : Loc)
     (E : apply.AEnv GF) (ρ : ReqNames)
     (γr : ReadNames) (wl : Option KVWl) (gs : Loc) (lis : GoInterface) (addr : GoString) (cid mid : w64)
     (R : v3rpc.WSrv GF) (Hrb : receiptBound GF ≤ 2 ^ 48) (HT : threadBound GF ≤ 2 ^ 30 - 1)
@@ -540,7 +540,7 @@ theorem kv_lease_served_watch [HasExt reflectExt] (s : Loc)
 
 /-- **`kv_lease_served` at `lg = false`** (its post before the lease-grant plan's 2.2): the KV calls
 and the lease reads registered at the address. -/
-theorem kv_lease_served_false [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
+theorem kv_lease_served_false [HasExt clockExt] [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
     (γr : ReadNames) (wl : Option KVWl) (gs : Loc) (lis : GoInterface) (addr : GoString) (cid mid : w64)
     (R : v3rpc.WSrv GF) (Hrb : receiptBound GF ≤ 2 ^ 48) (HT : threadBound GF ≤ 2 ^ 30 - 1)
     (Hrf : grpcRepliesFit) (hP : leasePeersOk) (hρ : ρ.rd = γr) (hlg : ρ.rd.kv.lg = false)

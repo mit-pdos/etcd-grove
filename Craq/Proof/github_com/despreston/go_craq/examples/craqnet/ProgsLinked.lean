@@ -265,7 +265,7 @@ section good
 variable [dc : craq_dist.DeployCfg]
 
 /-- **The orchestrator's machine.** -/
-theorem wp_orchProg [ρ : RemoteGS] (wp_Orch : Orch.spec (GF := GF) (hG := hG)) (γ : CraqNames)
+theorem wp_orchProg [HasExt clockExt] [ρ : RemoteGS] (wp_Orch : Orch.spec (GF := GF) (hG := hG)) (γ : CraqNames)
     (γp : PendNames) (hrb : receiptBound GF ≤ 2 ^ 63) :
     ⊢ orchShare (G := hG.goose_globalGS) γ γp -∗ ownGoState (hG := hG.goose_localGS.goose_go_stateGS) ∅ -∗
       threadTok -∗
@@ -286,7 +286,7 @@ theorem wp_orchProg [ρ : RemoteGS] (wp_Orch : Orch.spec (GF := GF) (hG := hG)) 
   ipureintro; rfl
 
 /-- **Client `c`'s machine.** -/
-theorem wp_clientProg [ρ : RemoteGS] (wp_Client : Client.spec (GF := GF) (hG := hG))
+theorem wp_clientProg [HasExt clockExt] [ρ : RemoteGS] (wp_Client : Client.spec (GF := GF) (hG := hG))
     (cfg : Cfg GF) (hcfg : cfgOf cfg) (hrb : receiptBound GF ≤ 2 ^ 64) (c : Nat)
     (hc : c < craq_dist.DeployCfg.cfgD.nc) :
     ⊢ clientShare (G := hG.goose_globalGS) cfg -∗ ownGoState (hG := hG.goose_localGS.goose_go_stateGS) ∅ -∗
@@ -318,7 +318,7 @@ theorem wp_clientProg [ρ : RemoteGS] (wp_Client : Client.spec (GF := GF) (hG :=
   exact hF.elim
 
 /-- **The coordinator's machine.** -/
-theorem wp_coordProg (wp_Coordinator : Coordinator.spec (GF := GF) (hG := hG))
+theorem wp_coordProg [HasExt clockExt] (wp_Coordinator : Coordinator.spec (GF := GF) (hG := hG))
     (cfg : Cfg GF) (hcfg : cfgOf cfg) (hrb : receiptBound GF ≤ 2 ^ 64)
     (htb : threadBound GF ≤ 2 ^ 31) :
     ⊢ coordShare (G := hG.goose_globalGS) cfg -∗ ownGoState (hG := hG.goose_localGS.goose_go_stateGS) ∅ -∗
@@ -341,7 +341,7 @@ theorem wp_coordProg (wp_Coordinator : Coordinator.spec (GF := GF) (hG := hG))
   ipureintro; rfl
 
 /-- **Chain machine `k`'s.** -/
-theorem wp_nodeProg (wp_Node : Node.spec (GF := GF) (hG := hG))
+theorem wp_nodeProg [HasExt clockExt] (wp_Node : Node.spec (GF := GF) (hG := hG))
     (cfg : Cfg GF) (hcfg : cfgOf cfg) (hrb : receiptBound GF ≤ 2 ^ 64)
     (htb : threadBound GF ≤ 2 ^ 31) (k : Nat) (hk : k < craq_dist.DeployCfg.cfgD.nn) :
     ⊢ nodeShare (G := hG.goose_globalGS) cfg (craq_dist.DeployCfg.cfgD.chain.getD k []) -∗
@@ -373,7 +373,7 @@ theorem wp_nodeProg (wp_Node : Node.spec (GF := GF) (hG := hG))
 end good
 
 /-- A program on a malformed deployment: its boot, then its entry point's `specBad`. -/
-theorem wp_orchProg_bad (wp_Orch_bad : Orch.specBad (GF := GF) (hG := hG))
+theorem wp_orchProg_bad [HasExt clockExt] (wp_Orch_bad : Orch.specBad (GF := GF) (hG := hG))
     (d : craq_dist.Deployment) (hd : ¬ d.WF) :
     ⊢ ownGoState (hG := hG.goose_localGS.goose_go_stateGS) ∅ -∗ threadTok -∗
       WP (craq_dist.orchProg d) @ Stuckness.NotStuck; ⊤ {{ v, ⌜v = #()⌝ }} := by
@@ -389,7 +389,7 @@ theorem wp_orchProg_bad (wp_Orch_bad : Orch.specBad (GF := GF) (hG := hG))
   · iframe #
   ipureintro; rfl
 
-theorem wp_clientProg_bad (wp_Client_bad : Client.specBad (GF := GF) (hG := hG))
+theorem wp_clientProg_bad [HasExt clockExt] (wp_Client_bad : Client.specBad (GF := GF) (hG := hG))
     (d : craq_dist.Deployment) (hd : ¬ d.WF) (c : Nat) :
     ⊢ ownGoState (hG := hG.goose_localGS.goose_go_stateGS) ∅ -∗ threadTok -∗
       WP (craq_dist.clientProg d c) @ Stuckness.NotStuck; ⊤ {{ v, ⌜v = #()⌝ }} := by
@@ -405,7 +405,7 @@ theorem wp_clientProg_bad (wp_Client_bad : Client.specBad (GF := GF) (hG := hG))
   · iframe #
   ipureintro; rfl
 
-theorem wp_coordProg_bad (wp_Coordinator_bad : Coordinator.specBad (GF := GF) (hG := hG))
+theorem wp_coordProg_bad [HasExt clockExt] (wp_Coordinator_bad : Coordinator.specBad (GF := GF) (hG := hG))
     (d : craq_dist.Deployment) (hd : ¬ d.WF) :
     ⊢ ownGoState (hG := hG.goose_localGS.goose_go_stateGS) ∅ -∗ threadTok -∗
       WP (craq_dist.coordProg d) @ Stuckness.NotStuck; ⊤ {{ v, ⌜v = #()⌝ }} := by
@@ -421,7 +421,7 @@ theorem wp_coordProg_bad (wp_Coordinator_bad : Coordinator.specBad (GF := GF) (h
   · iframe #
   ipureintro; rfl
 
-theorem wp_nodeProg_bad (wp_Node_bad : Node.specBad (GF := GF) (hG := hG))
+theorem wp_nodeProg_bad [HasExt clockExt] (wp_Node_bad : Node.specBad (GF := GF) (hG := hG))
     (d : craq_dist.Deployment) (hd : ¬ d.WF) (k : Nat) :
     ⊢ ownGoState (hG := hG.goose_localGS.goose_go_stateGS) ∅ -∗ threadTok -∗
       WP (craq_dist.nodeProg d k) @ Stuckness.NotStuck; ⊤ {{ v, ⌜v = #()⌝ }} := by

@@ -636,19 +636,19 @@ theorem v3.wp_OpTxn :
     EtcdGrove.OpTxn.spec (GF := GF) (hG := hG) :=
   EtcdGrove.OpTxn.wp_proof v3.Cmp.wp_Clone
 
-theorem context.wp_WithTimeoutBackground :
+theorem context.wp_WithTimeoutBackground [HasExt clockExt] :
     EtcdGrove.context.WithTimeoutBackground.spec (GF := GF) (hG := hG) :=
   EtcdGrove.context.WithTimeoutBackground.wp_proof
 
-theorem wp_callRange [HasExt reflectExt] :
+theorem wp_callRange [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.etcd_txnlin.callRange.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcd_txnlin.callRange.wp_proof context.wp_WithTimeoutBackground context.wp_ErrAny wp_rangeOpts client.v3.kv.wp_Get wp_kvsFrom
 
-theorem wp_callPut [HasExt reflectExt] :
+theorem wp_callPut [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.etcd_txnlin.callPut.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcd_txnlin.callPut.wp_proof context.wp_WithTimeoutBackground context.wp_ErrAny wp_putOpts client.v3.kv.wp_Put wp_failOf
 
-theorem wp_callDel [HasExt reflectExt] :
+theorem wp_callDel [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.etcd_txnlin.callDel.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcd_txnlin.callDel.wp_proof context.wp_WithTimeoutBackground context.wp_ErrAny wp_delOpts client.v3.kv.wp_Delete
 
@@ -676,19 +676,19 @@ theorem wp_txnRes :
     EtcdGrove.etcd_txnlin.txnRes.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcd_txnlin.txnRes.wp_proof wp_nodeTx wp_kvsFrom ResponseOp.wp_GetResponseRange ResponseOp.wp_GetResponseDeleteRange ResponseOp.wp_GetResponseTxn
 
-theorem wp_callTxn [HasExt reflectExt] :
+theorem wp_callTxn [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.etcd_txnlin.callTxn.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcd_txnlin.callTxn.wp_proof context.wp_WithTimeoutBackground context.wp_ErrAny wp_topTx wp_cmpsFor wp_opsOf client.v3.kv.wp_Txn client.v3.txn.wp_If client.v3.txn.wp_Then client.v3.txn.wp_Else client.v3.txn.wp_Commit wp_txnRes wp_failOf
 
-theorem wp_call [HasExt reflectExt] :
+theorem wp_call [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.etcd_txnlin.call.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcd_txnlin.call.wp_proof wp_callRange wp_callPut wp_callDel wp_callTxn
 
-theorem wp_Apply [HasExt reflectExt] :
+theorem wp_Apply [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.etcd_txnlin.Apply.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcd_txnlin.Apply.wp_proof wp_call wp_isWrite
 
-theorem wp_Call [HasExt reflectExt] :
+theorem wp_Call [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.etcd_txnlin.Call.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcd_txnlin.Call.wp_proof wp_call
 

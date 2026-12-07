@@ -23,6 +23,7 @@ this one.
 module
 
 public import Perennial.GooseLang.Ext.Reflect.Specs
+public import Perennial.GooseLang.Ext.Clock.Specs
 public import Perennial.GooseLang.Adequacy
 public import GooseLang.Ext.IdIssue.Specs
 
@@ -70,13 +71,13 @@ GooseLang's semantics, as with `trivialExt`. The names stay (`trivialExts`, ...)
 examples' closures need not change but for the extension's ghost state (`goosePreGExts`: the
 universal camera, `IdIssueGpreS`) and its `HasExt` (`trivialExts_hasExt`). Last, Go's reflection (`reflectExt`, stateless: it steps only on
 `internal/reflectcore`'s primitive calls), as for every Go program. -/
-@[reducible] def trivialExts : GooseExts := ⟨[idIssueExt, reflectExt]⟩
+@[reducible] def trivialExts : GooseExts := ⟨[idIssueExt, reflectExt, clockExt]⟩
 
 attribute [local instance] trivialExts
 
-@[reducible] def trivialExtsSemantics : GooseSemantics := ⟨(idIssue_semantics, reflect_semantics, ⟨⟩)⟩
+@[reducible] def trivialExtsSemantics : GooseSemantics := ⟨(idIssue_semantics, reflect_semantics, clock_semantics, ⟨⟩)⟩
 
-@[reducible] def trivialExtsInterp : GooseInterp := ⟨(idIssue_interp, reflect_interp, ⟨⟩)⟩
+@[reducible] def trivialExtsInterp : GooseInterp := ⟨(idIssue_interp, reflect_interp, clock_interp, ⟨⟩)⟩
 
 attribute [local instance] trivialExtsSemantics trivialExtsInterp
 
@@ -90,6 +91,13 @@ theorem trivialExts_hasExt : HasExt idIssueExt where
 /-- The programs have Go's reflection extension (`reflectExt`, stateless: it steps only on
 `internal/reflectcore`'s primitive calls; by computation). -/
 theorem trivialExts_hasReflect : HasExt reflectExt where
+  registered := rfl
+  sem_eq := rfl
+  interp_eq := rfl
+
+/-- The programs have the clock extension (`clockExt`, Perennial's: the machines' monotonic
+clocks, which `time.now` reads; by computation). -/
+theorem trivialExts_hasClock : HasExt clockExt where
   registered := rfl
   sem_eq := rfl
   interp_eq := rfl

@@ -44,7 +44,7 @@ theorem fsExts_extStep_env (SQ : StepAssumption) (Q : OsState → OsState → Pr
   refine ⟨E, hE, ?_⟩
   have hn : E.name = ext := extNamed_name hE
   generalize ExtIn.ofNamed hE = m at hst ⊢
-  change ExtIn E [fsExt, reflectExt] at m
+  change ExtIn E [fsExt, reflectExt, clockExt] at m
   cases m with
   | here =>
     have hq := ha hn.symm
@@ -54,7 +54,9 @@ theorem fsExts_extStep_env (SQ : StepAssumption) (Q : OsState → OsState → Pr
     exact ⟨h', s', g'', And.intro hs hq, rfl⟩
   | there m => cases m with
     | here => exact hst
-    | there m => cases m
+    | there m => cases m with
+      | here => exact hst
+      | there m => cases m
 
 /-- An extension step of `fsExtsSemanticsWithS SQ Q` is a real one. -/
 theorem fsExts_extStep_sub (SQ : StepAssumption) (Q : OsState → OsState → Prop) {ext op : String}
@@ -65,7 +67,7 @@ theorem fsExts_extStep_sub (SQ : StepAssumption) (Q : OsState → OsState → Pr
   obtain ⟨E, hE, hst⟩ := h
   refine ⟨E, hE, ?_⟩
   generalize ExtIn.ofNamed hE = m at hst ⊢
-  change ExtIn E [fsExt, reflectExt] at m
+  change ExtIn E [fsExt, reflectExt, clockExt] at m
   cases m with
   | here =>
     unfold extStepAt at hst ⊢
@@ -73,7 +75,9 @@ theorem fsExts_extStep_sub (SQ : StepAssumption) (Q : OsState → OsState → Pr
     exact ⟨h', s', g'', And.left hs, heq⟩
   | there m => cases m with
     | here => exact hst
-    | there m => cases m
+    | there m => cases m with
+      | here => exact hst
+      | there m => cases m
 
 /-- A real crash that satisfies `Q` is one of `fsExtsSemanticsWithS SQ Q`. -/
 theorem fsExts_crash_env (SQ : StepAssumption) (Q : OsState → OsState → Prop) [ElemExt fsExt]

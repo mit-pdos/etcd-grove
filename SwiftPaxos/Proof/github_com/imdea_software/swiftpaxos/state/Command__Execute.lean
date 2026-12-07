@@ -13,7 +13,7 @@ namespace Perennial.github_com.imdea_software.swiftpaxos
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode Net Dsv
 
-attribute [local instance] netShaExts netShaExtsSemantics netShaExtsInterp
+attribute [local instance] netShaExts netShaExtsSemantics netShaExtsInterp netShaExts_hasClock
 
 section proof
 variable [go_gctx : GoGlobalContext]

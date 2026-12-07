@@ -29,7 +29,7 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode github_com.mit_pdos.
 
 open Fs
 
-attribute [local instance] fsExts fsExtsInterp
+attribute [local instance] fsExts fsExtsInterp fsExts_hasClock
 
 local instance : GooseSemantics := fsExtsSemanticsWithS AnyStep P1
 
@@ -37,6 +37,7 @@ local instance : ExtSemantics fsExt := fsSemWithS AnyStep P1
 
 local instance : HasExt fsExt := fsExtsWithS_hasFs AnyStep P1
 local instance : HasExt reflectExt := fsExtsWithS_hasReflect AnyStep P1
+local instance : HasExt clockExt := fsExtsWithS_hasClock AnyStep P1
 
 section adequacy
 

@@ -108,7 +108,7 @@ end lin
 /-! ## The ghost state -/
 
 section gf
-attribute [local instance] netExts netExtsSemantics netExtsInterp netExts_hasNet
+attribute [local instance] netExts netExtsSemantics netExtsInterp netExts_hasNet netExts_hasClock
 
 /-- `netGF` with iris-lean's non-atomic invariants at slot 8. -/
 def remoteGF : BundledGFunctors := fun
@@ -127,7 +127,7 @@ instance remoteGpreS : GooseGpreS remoteGF where
   goose_preG_iris := ⟨⟨⟨1, rfl⟩, ⟨2, rfl⟩, ⟨3, rfl⟩⟩, ⟨⟨4, rfl⟩⟩⟩
   goose_preG_heap := ⟨⟨5, rfl⟩⟩
   goose_preG_proph := ⟨⟨⟨6, rfl⟩⟩⟩
-  goosePreGExts := (⟨allGOfSlot 0 rfl⟩, (), PUnit.unit)
+  goosePreGExts := (⟨allGOfSlot 0 rfl⟩, (), (allGOfSlot 0 rfl), PUnit.unit)
   goose_preG_go_state := ⟨@GhostVarG.mk _ _ ⟨7, rfl⟩⟩
   goosePreGAllG := allGOfSlot 0 rfl
 

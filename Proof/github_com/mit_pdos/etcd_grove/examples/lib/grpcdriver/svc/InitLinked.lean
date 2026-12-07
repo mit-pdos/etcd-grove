@@ -38,7 +38,7 @@ variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
 
 namespace github_com.mit_pdos.etcd_grove.examples.lib.grpcdriver.svc
 
-theorem wp_initialize'_lb [HasExt reflectExt]
+theorem wp_initialize'_lb [HasExt clockExt] [HasExt reflectExt]
     (hbinlog : Fs.fsEnv (L := hG.goose_localGS) go!"GRPC_BINARY_LOG_FILTER" = go!"")
     (get_is_pkg_init : GoString → IProp GF)
     (Hinit : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.grpcdriver.svc get_is_pkg_init) (σ0 : GMap GoString Bool) :
@@ -74,7 +74,7 @@ theorem wp_initialize'_lb [HasExt reflectExt]
   try exact ⟨rfl, rfl⟩
 
 /-- Perennial's form, from `wp_initialize'_lb`. -/
-theorem wp_initialize' [HasExt reflectExt]
+theorem wp_initialize' [HasExt clockExt] [HasExt reflectExt]
     (hbinlog : Fs.fsEnv (L := hG.goose_localGS) go!"GRPC_BINARY_LOG_FILTER" = go!"")
     (get_is_pkg_init : GoString → IProp GF)
     (Hinit : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.grpcdriver.svc get_is_pkg_init) :

@@ -20,6 +20,7 @@ open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.client.v3.leasing go_etcd_io.et
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [HasExt clockExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [EM : EtcdModel GF]
@@ -30,6 +31,7 @@ theorem leaseCache.EvictRange.wp_proof (hinRange : inRange.spec (GF := GF) (hG :
     leaseCache.EvictRange.spec (GF := GF) (hG := hG) := by
   intro lc γ pfx X Qr key e Q
   wp_start as ⟨#Hlc, #Hpeek, Hstep⟩
+  imod machineClockLb_min with #Hmclk
   wp_apply wp_with_defer as %defer defer
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
@@ -108,7 +110,7 @@ theorem leaseCache.EvictRange.wp_proof (hinRange : inRange.spec (GF := GF) (hG :
         · rw [Hki] at hkj; cases hkj; exact hr
       · wp_auto
         wp_apply wp_mapDelete $$ [$Hm] as Hm
-        wp_apply time.wp_Now as %t' -
+        wp_apply (time.wp_Now _) $$ [$Hmclk] as %t' -
         wp_apply wp_mapInsert $$ [$Hrmap] as Hrmap
         unfold forMapPostcondition
         iright; ileft

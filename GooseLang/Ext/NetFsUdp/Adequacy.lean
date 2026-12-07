@@ -1,6 +1,6 @@
 /-
 The closed list of extensions of a networked program with Linux files and UDP: the net extension,
-the Linux file extension and the UDP extension, `[Net.netExt, Fs.fsExt, Udp.udpExt, reflectExt]` (`kvraftUdpExts`; Go's reflection, stateless, last),
+the Linux file extension and the UDP extension, `[Net.netExt, Fs.fsExt, Udp.udpExt, reflectExt, clockExt]` (`kvraftUdpExts`; Go's reflection, stateless, last),
 with its semantics, ghost state, crash interpretation, the `HasExt` instances of the three, ghost state
 `kvraftUdpGF` for it, and the projections of its start resources onto each extension's: what kvraft-udp's
 top-level theorem (`KvRaft/Spec/.../kvraft/cmd/kvraft_udp/TopLevelRobustness.lean`) fixes as its extensions.
@@ -13,6 +13,7 @@ specs see only their own part (`HasExt`). The UDP extension's initial state: no 
 module
 
 public import Perennial.GooseLang.Ext.Reflect.CrashInterp
+public import Perennial.GooseLang.Ext.Clock.CrashInterp
 public import GooseLang.Ext.NetFs.Adequacy
 public import GooseLang.Ext.Udp.Adequacy
 
@@ -27,20 +28,20 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode
 
 /-- The extensions of a networked program with Linux files and UDP. Last, Go's reflection (`reflectExt`, stateless: it steps only on
 `internal/reflectcore`'s primitive calls), as for every Go program. -/
-@[reducible] def kvraftUdpExts : GooseExts := ⟨[Net.netExt, Fs.fsExt, Udp.udpExt, reflectExt]⟩
+@[reducible] def kvraftUdpExts : GooseExts := ⟨[Net.netExt, Fs.fsExt, Udp.udpExt, reflectExt, clockExt]⟩
 
 attribute [local instance] kvraftUdpExts
 
 @[reducible] def kvraftUdpExtsSemantics : GooseSemantics :=
-  ⟨(Net.net_semantics, (Fs.fs_semantics, (Udp.udp_semantics, reflect_semantics, ⟨⟩)))⟩
+  ⟨(Net.net_semantics, (Fs.fs_semantics, (Udp.udp_semantics, reflect_semantics, clock_semantics, ⟨⟩)))⟩
 
 @[reducible] def kvraftUdpExtsInterp : GooseInterp :=
-  ⟨(Net.net_interp, (Fs.fs_interp, (Udp.udp_interp, reflect_interp, ⟨⟩)))⟩
+  ⟨(Net.net_interp, (Fs.fs_interp, (Udp.udp_interp, reflect_interp, clock_interp, ⟨⟩)))⟩
 
 attribute [local instance] kvraftUdpExtsSemantics kvraftUdpExtsInterp
 
 @[reducible] def kvraftUdpExtsCrashInterp : GooseCrashInterp :=
-  ⟨(Net.net_crash_interp, (Fs.fs_crash_interp, (Udp.udp_crash_interp, reflect_crash_interp, ⟨⟩)))⟩
+  ⟨(Net.net_crash_interp, (Fs.fs_crash_interp, (Udp.udp_crash_interp, reflect_crash_interp, clock_crash_interp, ⟨⟩)))⟩
 
 attribute [local instance] kvraftUdpExtsCrashInterp
 
@@ -70,11 +71,19 @@ set_option linter.defProp false in
   sem_eq := rfl
   interp_eq := rfl
 
-attribute [local instance] kvraftUdpExts_hasNet kvraftUdpExts_hasFs kvraftUdpExts_hasUdp kvraftUdpExts_hasReflect
+set_option linter.defProp false in
+/-- The programs have the clock extension (`clockExt`, Perennial's: the machines' monotonic
+clocks, which `time.now` reads; by computation). -/
+@[reducible] def kvraftUdpExts_hasClock : HasExt clockExt where
+  registered := rfl
+  sem_eq := rfl
+  interp_eq := rfl
+
+attribute [local instance] kvraftUdpExts_hasNet kvraftUdpExts_hasFs kvraftUdpExts_hasUdp kvraftUdpExts_hasReflect kvraftUdpExts_hasClock
 
 /-- The interpretations of `[netExt, fsExt, udpExt]` accept every initial state of the semantics. -/
 theorem kvraftUdpInitCompat : GooseInitCompat :=
-  ⟨Net.net_init_compat, Fs.fs_init_compat, Udp.udp_init_compat, reflect_init_compat, trivial⟩
+  ⟨Net.net_init_compat, Fs.fs_init_compat, Udp.udp_init_compat, reflect_init_compat, clock_init_compat, trivial⟩
 
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
@@ -99,7 +108,7 @@ noncomputable instance kvraftUdpGpreS : GooseGpreS kvraftUdpGF where
   goose_preG_iris := ⟨⟨⟨1, rfl⟩, ⟨2, rfl⟩, ⟨3, rfl⟩⟩, ⟨⟨4, rfl⟩⟩⟩
   goose_preG_heap := ⟨⟨5, rfl⟩⟩
   goose_preG_proph := ⟨⟨⟨6, rfl⟩⟩⟩
-  goosePreGExts := (⟨allGOfSlot 0 rfl⟩, (⟨allGOfSlot 0 rfl⟩, (⟨allGOfSlot 0 rfl⟩, (), PUnit.unit)))
+  goosePreGExts := (⟨allGOfSlot 0 rfl⟩, (⟨allGOfSlot 0 rfl⟩, (⟨allGOfSlot 0 rfl⟩, (), (allGOfSlot 0 rfl), PUnit.unit)))
   goose_preG_go_state := ⟨@GhostVarG.mk _ _ ⟨7, rfl⟩⟩
   goosePreGAllG := allGOfSlot 0 rfl
 
@@ -183,8 +192,8 @@ theorem kvraft_udp_dist_crash_adequacy (N T : Nat)
       (∀ v tp', tp = Val v :: tp' → φ i v) ∧
       (∀ e, e ∈ tp → RealNotStuck e (σ, c.global)) ∧
       (∀ e, e ∈ tp → ¬ UnrecoveredPanic e) :=
-  goose_dist_crash_adequacy (GF := kvraftUdpGF) N T es g φ hφ ⟨Hconns, trivial, Hudp, trivial, trivial⟩
-    (fun m hm => ⟨trivial, Hfs m hm, trivial, trivial, trivial⟩) P Hstart
+  goose_dist_crash_adequacy (GF := kvraftUdpGF) N T es g φ hφ ⟨Hconns, trivial, Hudp, trivial, trivial, trivial⟩
+    (fun m hm => ⟨trivial, Hfs m hm, trivial, trivial, trivial, trivial⟩) P Hstart
     (by
       -- the crash obligation's later credit is not needed
       intro hG HN HT i e σ Hes Hlctx

@@ -217,7 +217,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
 
 /-- **The bridge, linked**: `mvcc.isKeyBackendG_of_backend` with the backend's results
 (`backend/Link.lean`) and schema's `bucket` methods' (mvcc's `Link.lean`). -/
-theorem mvcc_backend_bridge {P : backend.BParams} (hP : mvcc.bridgeParams P)
+theorem mvcc_backend_bridge [HasExt clockExt] {P : backend.BParams} (hP : mvcc.bridgeParams P)
     (γ : backend.BNames) (W Pk : IProp GF) (b : Loc)
     (Del : GoString → IProp GF) (Cmp : Prop) (hC : ¬ Cmp) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
@@ -227,7 +227,7 @@ theorem mvcc_backend_bridge {P : backend.BParams} (hP : mvcc.bridgeParams P)
         (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b)
         (mvcc.bkView γ) (mvcc.bkRTx γ P b) (backend.wbTok γ) (mvcc.bkNoCmpF γ) mvcc.keyPutOk Del W W
         iprop(True) Cmp
-        Pk (mvcc.bkHookIs γ) (mvcc.bkReq γ P b)
+        Pk (mvcc.bkHookIs γ) (mvcc.bkReq γ P b) (backend.bSynced γ)
         (fun r => iprop(backend.rbPart γ (· = mvcc.leaseName) r ∗ ⌜mvcc.leaseParams P⌝)) (mvcc.bkBt b)
         (MW := mvcc.bkMW γ) (RO := backend.bOpen γ backend.rdOpen) := by
   -- (M2, item 31) the bridge's nil-hook clause dropped (`isKeyBackendG_noNil`)
@@ -261,7 +261,7 @@ the backend's results): every store of the instance `d` (unit N4, D14b: before t
 is installed; its `LockInsideApply` runs the hook frozen at the call), which does not compact
 (`hcm`: question 5's core stage, part (4); a compacting store's contract is
 `storeBackend_of_backendC`'s, over the registration `NewStore_backend` makes). -/
-theorem mvcc_storeBackend_of_backend (d : mvcc.KBReal) (hP : mvcc.bridgeParams d.P)
+theorem mvcc_storeBackend_of_backend [HasExt clockExt] (d : mvcc.KBReal) (hP : mvcc.bridgeParams d.P)
     (hcm : d.cm = false) (Pk : IProp GF) (γb : GName) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
@@ -332,7 +332,7 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
 
 /-- **The store's compaction, linked** (`store.Compact`'s proof with its callees'). -/
-theorem mvcc_store_Compact : mvcc.store.Compact.spec (GF := GF) (hG := hG) :=
+theorem mvcc_store_Compact [HasExt clockExt] : mvcc.store.Compact.spec (GF := GF) (hG := hG) :=
   mvcc.store.wp_Compact
 
 /-- **A read at or above the compaction revision is unchanged by compaction**: at the compaction
@@ -442,15 +442,15 @@ theorem mvcc_store_Read_after_Compact (s : Loc) (γ : mvcc.StoreNames) (mode : w
 theorem mvcc_store_Write : mvcc.store.Write.spec (GF := GF) (hG := hG) := mvcc.store.wp_Write
 
 /-- **A read transaction's range, linked**: `rangeOutcomeC` at its compaction revision. -/
-theorem mvcc_storeTxnCommon_Range : mvcc.storeTxnCommon.Range.spec (GF := GF) (hG := hG) :=
+theorem mvcc_storeTxnCommon_Range [HasExt clockExt] : mvcc.storeTxnCommon.Range.spec (GF := GF) (hG := hG) :=
   mvcc.storeTxnCommon.wp_Range
 
 /-- **A write transaction's range, linked**: `rangeOutcomeC` at its compaction revision. -/
-theorem mvcc_storeTxnWrite_Range : mvcc.storeTxnWrite.Range.spec (GF := GF) (hG := hG) :=
+theorem mvcc_storeTxnWrite_Range [HasExt clockExt] : mvcc.storeTxnWrite.Range.spec (GF := GF) (hG := hG) :=
   mvcc.storeTxnWrite.wp_Range
 
 /-- **A transaction's range through the metrics wrapper, linked** (either kind). -/
-theorem mvcc_metricsTxnWrite_Range : mvcc.metricsTxnWrite.Range.spec (GF := GF) (hG := hG) :=
+theorem mvcc_metricsTxnWrite_Range [HasExt clockExt] : mvcc.metricsTxnWrite.Range.spec (GF := GF) (hG := hG) :=
   mvcc.metricsTxnWrite.wp_Range
 
 /-- **A read transaction's `FirstRev` is its compaction revision, linked.** -/
@@ -459,7 +459,7 @@ theorem mvcc_metricsTxnWrite_FirstRev : mvcc.metricsTxnWrite.FirstRev.spec (GF :
 
 /-- **The read view's `Range` and `FirstRev`, linked**: at a compaction revision at or above the
 caller's lower bound. -/
-theorem mvcc_readView_Range : mvcc.readView.Range.spec (GF := GF) (hG := hG) :=
+theorem mvcc_readView_Range [HasExt clockExt] : mvcc.readView.Range.spec (GF := GF) (hG := hG) :=
   mvcc.readView.wp_Range
 theorem mvcc_readView_FirstRev : mvcc.readView.FirstRev.spec (GF := GF) (hG := hG) :=
   mvcc.readView.wp_FirstRev
@@ -471,19 +471,19 @@ theorem mvcc_store_Read_frozen : mvcc.store.Read.specR (GF := GF) (hG := hG) :=
   mvcc.store.Read.spec_R mvcc.store.wp_Read
 theorem mvcc_store_Write_frozen : mvcc.store.Write.specR (GF := GF) (hG := hG) :=
   mvcc.store.Write.spec_R mvcc.store.wp_Write
-theorem mvcc_storeTxnCommon_Range_frozen :
+theorem mvcc_storeTxnCommon_Range_frozen [HasExt clockExt] :
     mvcc.storeTxnCommon.Range.specR (GF := GF) (hG := hG) :=
   mvcc.storeTxnCommon.Range.spec_R mvcc.storeTxnCommon.wp_Range
-theorem mvcc_storeTxnWrite_Range_frozen :
+theorem mvcc_storeTxnWrite_Range_frozen [HasExt clockExt] :
     mvcc.storeTxnWrite.Range.specR (GF := GF) (hG := hG) :=
   mvcc.storeTxnWrite.Range.spec_R mvcc.storeTxnWrite.wp_Range
-theorem mvcc_metricsTxnWrite_Range_frozen :
+theorem mvcc_metricsTxnWrite_Range_frozen [HasExt clockExt] :
     mvcc.metricsTxnWrite.Range.specR (GF := GF) (hG := hG) :=
   mvcc.metricsTxnWrite.Range.spec_R mvcc.metricsTxnWrite.wp_Range
 theorem mvcc_metricsTxnWrite_End_frozen :
     mvcc.metricsTxnWrite.End.specR (GF := GF) (hG := hG) :=
   mvcc.metricsTxnWrite.End.spec_R mvcc.metricsTxnWrite.wp_End
-theorem mvcc_readView_Range_frozen : mvcc.readView.Range.specR (GF := GF) (hG := hG) :=
+theorem mvcc_readView_Range_frozen [HasExt clockExt] : mvcc.readView.Range.specR (GF := GF) (hG := hG) :=
   mvcc.readView.Range.spec_R mvcc.readView.wp_Range
 theorem mvcc_readView_FirstRev_frozen : mvcc.readView.FirstRev.specR (GF := GF) (hG := hG) :=
   mvcc.readView.FirstRev.spec_R mvcc.readView.wp_FirstRev

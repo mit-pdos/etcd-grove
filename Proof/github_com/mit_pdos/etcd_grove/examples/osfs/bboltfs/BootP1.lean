@@ -64,7 +64,7 @@ def P1 [GooseExts] (st st' : OsState) : Prop :=
       metaValid (decode (rawSlot f' j) : Meta) →
       ∃ n, ∀ k < 64, f'.cache (4096 * j + 16 + k) = valAt (f.cand (4096 * j + 16 + k)) n
 
-attribute [local instance] fsExts fsExtsInterp
+attribute [local instance] fsExts fsExtsInterp fsExts_hasClock
 
 /-- The boot program: initialize the package, then call `BootMinibolt(dir)`. -/
 def boot [GoGlobalContext] (dir : GoString) : Expr :=

@@ -69,7 +69,7 @@ open github_com.mit_pdos.etcd_grove.examples.net.wire (addrInv)
 
 namespace github_com.mit_pdos.etcd_grove.examples.net.shutdown
 
-attribute [local instance] netExts netExtsSemantics netExtsInterp netExts_hasNet netExts_hasReflect
+attribute [local instance] netExts netExtsSemantics netExtsInterp netExts_hasNet netExts_hasReflect netExts_hasClock
   netExtsCrashInterp
 
 /- The global setup of `goose_dist_crash_adequacy` is under the global ghost state alone, whose
@@ -88,7 +88,7 @@ variable [GoGlobalContext] {GF : BundledGFunctors}
 
 /-- The command's program, from a spec of its `main` with precondition `P` (and the command's
 package initialized), over the command's package table. -/
-theorem wp_boot [hG : HeapGS .hasLC GF] [sem : go.Semantics] [package_sem : cmd.node.Assumptions]
+theorem wp_boot [HasExt clockExt] [hG : HeapGS .hasLC GF] [sem : go.Semantics] [package_sem : cmd.node.Assumptions]
     (P : IProp GF)
     (Hf : {{ isPkgInit (PROP := IProp GF)
             pkg_id.github_com.mit_pdos.etcd_grove.examples.net.shutdown.cmd.node ∗ P }}
@@ -136,8 +136,8 @@ theorem shutdown_crash_safety_bounded [lctx : GoLocalContext] [sem : go.Semantic
       (∀ e, e ∈ tp → RealNotStuck e (σ, c.global)) ∧
       (∀ e, e ∈ tp → ¬ UnrecoveredPanic e) := by
   refine goose_dist_crash_adequacy (GF := GF) N T (system σ0) g (fun _ v => v = #())
-    (fun _ p h => intoVal_ne_PanicV () p h.symm) ⟨Hconns, trivial, trivial⟩
-    (fun _ _ => ⟨trivial, trivial, trivial⟩) (fun _ L => nodePre L) ?_ ?_
+    (fun _ p h => intoVal_ne_PanicV () p h.symm) ⟨Hconns, trivial, trivial, trivial⟩
+    (fun _ _ => ⟨trivial, trivial, trivial, trivial⟩) (fun _ L => nodePre L) ?_ ?_
     n κs c Hsteps Hbound ?_ Hlive
   · -- the global setup and the node's first generation
     intro G _

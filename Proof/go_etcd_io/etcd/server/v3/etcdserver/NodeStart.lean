@@ -139,7 +139,8 @@ theorem isRaftNode_of_rnParts (E : RNEnv GF) (γ : RNNames GF) (a : Loc) (rv : r
       -- node's arm
       rnDurInvK γ.node γ.id γ.walK γ.wal.h ∗
       (letI := srvStor (GF := GF) γ.node; nodeArm γ.nl γ.node.cl γ.walK.x) ∗
-      ⌜γ.walK.sd = fun _ => iprop(True)⌝ ∗
+      -- (d6 (3b) step 2: until then `⌜γ.walK.sd = fun _ => True⌝`) the received snapshot's hook
+      □ (∀ j : w64, (∀ γd : GName, ⌜γ.node.snapLoc γ.id = some γd⌝ -∗ snapSaved γd j) -∗ γ.walK.sd j) ∗
       isRNTransport E rv.raftNodeConfig'.transport' ∗
       rnParts E γ rv ∗
       rnFixed a rv ∗ rnTransportAddr a ↦□ rv.raftNodeConfig'.transport' ∗
@@ -149,7 +150,7 @@ theorem isRaftNode_of_rnParts (E : RNEnv GF) (γ : RNNames GF) (a : Loc) (rv : r
       |={⊤}=> isRaftNode E γ a ∗ rnWorkerStartTok γ a ∗
         rnNodeAddr a ↦□ rv.raftNodeConfig'.Node' ∗
         rnTransportAddr a ↦□ rv.raftNodeConfig'.transport' := by
-  iintro ⟨#Hpkg, #Henv, #Hfits, #Hrsb, #Hrok, #Hreg, #Hni, #Hidri, %Hmsγ, #Hmsi, #Hsti, #Hdur, #Harm, %Hsd, #Htri, #Hparts,
+  iintro ⟨#Hpkg, #Henv, #Hfits, #Hrsb, #Hrok, #Hreg, #Hni, #Hidri, %Hmsγ, #Hmsi, #Hsti, #Hdur, #Harm, #Hsd, #Htri, #Hparts,
     #Hfix, #transportC, latestTickTsR, Hreplay, #Hseed, Hmu, Hdtok⟩
   iunfold rnParts at Hparts
   iNamed Hparts
@@ -186,8 +187,6 @@ theorem isRaftNode_of_rnParts (E : RNEnv GF) (γ : RNNames GF) (a : Loc) (rv : r
     · ipureintro; exact Hmsγ
     isplitr
     · rw [Hmsγ]; iexact Hmsi
-    isplitr
-    · ipureintro; exact Hsd
     isplitr
     · ipureintro; exact Hnode
     iunfold rnTickPool
@@ -743,7 +742,9 @@ abbrev NodeStartSpec : Prop :=
   ∀ (γr : SrvRaft) (E : RNEnv GF) (b ss wal cl : Loc) (sd : GoString) (dq : DFrac)
     (bv : bootstrappedRaft) (cv : Config) (lok : GoInterfaceOk) (γs : MemStorNames)
     (hw : WalH GF)
-    (pv : List Peer) (ps : List w64) (ctxs : List (List w8)) (issued : GName),
+    (pv : List Peer) (ps : List w64) (ctxs : List (List w8)) (issued : GName)
+    -- (d6 (3b) step 2) the WAL durability's snapshot hook and the server's own-snapshot evidence
+    (sdK sdO : w64 → IProp GF),
     letI : MemStorReg GF := ⟨γr.reg⟩
     letI := srvStor (GF := GF) γr
     {{ "#Hpkg" ∷ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
@@ -761,6 +762,8 @@ abbrev NodeStartSpec : Prop :=
           wal = hw.w ∧ receiptBound GF + γr.boot.length ≤ 2 ^ 61 ∧
           -- (2026-11-09, Q8 stage 0) the cluster untraced (`srvClusterOk`'s)
           Cluster.trace γr.cl = none⌝ ∗
+        -- (d6 (3b) step 2) the received snapshot's hook at `sdK` (`isRaftNode`'s)
+        "#Hsdr" ∷ □ (∀ j : w64, (∀ γd : GName, ⌜γr.snapLoc cv.ID' = some γd⌝ -∗ snapSaved γd j) -∗ sdK j) ∗
         -- (premise-fixes-6) the wrapper's logger a zap logger (`newRaftNode` logs through it)
         "#Hlgz" ∷ zapLoggerOk bv.lg' ∗
         -- the receiver, the config and its logger
@@ -799,7 +802,7 @@ abbrev NodeStartSpec : Prop :=
     {{ (r : Loc), RET #r;
         ∃ (γw : RNNames GF) (rv : raftNode),
           ⌜γw.node = γr ∧ γw.id = cv.ID' ∧ γw.pre = [] ∧ γw.ms = bv.storage' ∧ γw.γs = γs ∧
-            γw.wal.h = hw ∧ γw.walK.sd = (fun _ => iprop(True)) ∧ γw.ss = ss ∧ γw.a0 = [] ∧ γw.t0 = W64 0 ∧ γw.snap0 = 0 ∧
+            γw.wal.h = hw ∧ γw.walK.sd = sdK ∧ γw.sdo = sdO ∧ γw.ss = ss ∧ γw.a0 = [] ∧ γw.t0 = W64 0 ∧ γw.snap0 = 0 ∧
             rv.lg' = bv.lg' ∧ rv.raftNodeConfig'.raftStorage' = bv.storage' ∧
             rv.raftNodeConfig'.heartbeat' = bv.heartbeat' ∧
             rv.raftNodeConfig'.transport' = GoInterface.nil ∧
@@ -868,7 +871,9 @@ abbrev NodeStartSpecR : Prop :=
   ∀ (γr : SrvRaft) (E : RNEnv GF) (b ss wal cl : Loc) (sd : GoString) (dq : DFrac)
     (bv : bootstrappedRaft) (cv : Config) (lok : GoInterfaceOk) (γs : MemStorNames)
     (hw : WalH GF) (pv : List Peer) (ctxs : List (List w8)) (issued : GName)
-    (σ : StorContents) (cs : ConfStateM) (S : RaftState) (m : Membership) (A₀ : List EntryModel),
+    (σ : StorContents) (cs : ConfStateM) (S : RaftState) (m : Membership) (A₀ : List EntryModel)
+    -- (d6 (3b) step 2) the WAL durability's snapshot hook and the server's own-snapshot evidence
+    (sdK sdO : w64 → IProp GF),
     letI : MemStorReg GF := ⟨γr.reg⟩
     letI := srvStor (GF := GF) γr
     {{ "#Hpkg" ∷ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
@@ -886,6 +891,9 @@ abbrev NodeStartSpecR : Prop :=
             cs.LearnersNext'.length : Int) ≤ 2 ^ 62 ∧
           -- (auth-lease S4, 2026-11-16) outside the cluster's no-snapshot mode (`RestartNode`'s)
           ¬ clusterNoSnap γr.cl⌝ ∗
+        -- (d6 (3b) step 2) the received snapshot's hook at `sdK` (`isRaftNode`'s), and the records'
+        -- snapshot durable at it (`rnBootWal`'s)
+        "#Hsdr" ∷ □ (∀ j : w64, (∀ γd : GName, ⌜γr.snapLoc cv.ID' = some γd⌝ -∗ snapSaved γd j) -∗ sdK j) ∗ "#Hwdur" ∷ walSnapDur sdK σ ∗
         "#Hlgz" ∷ zapLoggerOk bv.lg' ∗
         "Hb" ∷ b ↦{dq} bv ∗ "Hc" ∷ bv.config' ↦ cv ∗ "#Hlok" ∷ isLogger lok ∗
         -- the registered `MemoryStorage` as `bootstrappedWAL.MemoryStorage` rebuilds it
@@ -921,7 +929,7 @@ abbrev NodeStartSpecR : Prop :=
     {{ (r : Loc), RET #r;
         ∃ (γw : RNNames GF) (rv : raftNode),
           ⌜γw.node = γr ∧ γw.id = cv.ID' ∧ γw.pre = [] ∧ γw.ms = bv.storage' ∧ γw.γs = γs ∧
-            γw.wal.h = hw ∧ γw.walK.sd = (fun _ => iprop(True)) ∧ γw.ss = ss ∧ γw.a0 = A₀ ∧ γw.t0 = σ.hs.Term' ∧ γw.commit0 = σ.commit ∧
+            γw.wal.h = hw ∧ γw.walK.sd = sdK ∧ γw.sdo = sdO ∧ γw.ss = ss ∧ γw.a0 = A₀ ∧ γw.t0 = σ.hs.Term' ∧ γw.commit0 = σ.commit ∧
             γw.snap0 = σ.b ∧
             rv.lg' = bv.lg' ∧ rv.raftNodeConfig'.raftStorage' = bv.storage' ∧
             rv.raftNodeConfig'.heartbeat' = bv.heartbeat' ∧

@@ -53,20 +53,20 @@ variable [sem : go.Semantics]
 variable [reg : EtcdGrove.k8s.CompactorRegistry]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.k8s.compactor.Assumptions]
 
-theorem k8s_compactor.wp_ready [HasExt reflectExt] : k8s_compactor.ready.spec (GF := GF) (hG := hG) :=
+theorem k8s_compactor.wp_ready [HasExt clockExt] [HasExt reflectExt] : k8s_compactor.ready.spec (GF := GF) (hG := hG) :=
   k8s_compactor.ready.wp_proof context.wp_Background context.WithTimeoutBackground.wp_proof
     context.wp_ErrAny client.client_Get_st_law_holds
 
-theorem k8s_compactor.wp_writer [HasExt reflectExt] : k8s_compactor.writer.spec (GF := GF) (hG := hG) :=
+theorem k8s_compactor.wp_writer [HasExt clockExt] [HasExt reflectExt] : k8s_compactor.writer.spec (GF := GF) (hG := hG) :=
   k8s_compactor.writer.wp_proof context.wp_Background context.WithTimeoutBackground.wp_proof
     context.wp_ErrAny strconv.Itoa.wp_proof client.client_Put_kv_law_holds
 
-theorem k8s_compactor.wp_check [HasExt reflectExt] : k8s_compactor.check.spec (GF := GF) (hG := hG) :=
+theorem k8s_compactor.wp_check [HasExt clockExt] [HasExt reflectExt] : k8s_compactor.check.spec (GF := GF) (hG := hG) :=
   k8s_compactor.check.wp_proof k8s.compactor.wp_CompactRevision k8s.compactor.wp_Stop
     strconv.ParseInt.wp_proof context.wp_Background context.WithTimeoutBackground.wp_proof
     context.wp_ErrAny client.client_Get_st_law_holds
 
-theorem k8s_compactor.wp_apiserver [HasExt reflectExt] : k8s_compactor.apiserver.spec (GF := GF) (hG := hG) :=
+theorem k8s_compactor.wp_apiserver [HasExt clockExt] [HasExt reflectExt] : k8s_compactor.apiserver.spec (GF := GF) (hG := hG) :=
   k8s_compactor.apiserver.wp_proof k8s.wp_NewCompactor
     k8s.wp_StartCompactorPerEndpoint k8s_compactor.wp_check
     k8s.inProcEtcd_laws_law_holds
@@ -74,7 +74,7 @@ theorem k8s_compactor.wp_apiserver [HasExt reflectExt] : k8s_compactor.apiserver
 /-- **The compactor example's `Main` does not panic** (see the file header;
 `Spec/github_com/mit_pdos/etcd_grove/examples/k8s/compactor/Main.lean`), under the semantic premises
 of its callees' linked results (as `compactwatch`'s). -/
-theorem k8s_compactor.wp_Main [HasExt reflectExt] :
+theorem k8s_compactor.wp_Main [HasExt clockExt] [HasExt reflectExt] :
     k8s_compactor.Main.spec (GF := GF) (hG := hG) :=
   k8s_compactor.Main.wp_proof zap.NewNop.wp_proof etcdstart.wp_StartCompactingServer
     etcdstart.wp_Serve etcdstart.wp_NewClient context.wp_ErrAny client.v3.watcher.wp_Watch
@@ -84,7 +84,7 @@ theorem k8s_compactor.wp_Main [HasExt reflectExt] :
 
 /-- `startCluster`'s callees linked (the k8s etcd3 driver's `wp_startCluster`, without its
 kubernetes client). -/
-theorem k8s_compactor.wp_startCluster [HasExt reflectExt] :
+theorem k8s_compactor.wp_startCluster [HasExt clockExt] [HasExt reflectExt] :
     k8s_compactor.startCluster.spec (GF := GF) (hG := hG) :=
   k8s_compactor.startCluster.wp_proof etcdstart.wp_Members etcdstart.wp_StartMembers
     etcdstart.wp_Serve cluster3.wp_StartBridge
@@ -96,7 +96,7 @@ theorem k8s_compactor.wp_startCluster [HasExt reflectExt] :
 /-- **The compactor example's `MainPartition` does not panic** (K6;
 `Spec/github_com/mit_pdos/etcd_grove/examples/k8s/compactor/MainPartition.lean`), under the semantic
 premises of its callees' linked results (`Main`'s, and the `k`-member cluster's). -/
-theorem k8s_compactor.wp_MainPartition [HasExt reflectExt] :
+theorem k8s_compactor.wp_MainPartition [HasExt clockExt] [HasExt reflectExt] :
     k8s_compactor.MainPartition.spec (GF := GF) (hG := hG) :=
   k8s_compactor.MainPartition.wp_proof zap.NewNop.wp_proof k8s_compactor.wp_startCluster
     etcdstart.wp_NewClients cluster3.wp_Partitioner context.wp_ErrAny client.v3.watcher.wp_Watch

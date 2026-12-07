@@ -24,12 +24,13 @@ variable [GooseExts]
 
 section heap
 variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
+variable [HasExt clockExt]
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [go.Semantics]
 variable [EpCfg]
 variable [epaxos.Assumptions] [HasExt netExt] [π : NetProtoGS]
 variable [state.Assumptions] [github_com.emirpasic.gods.maps.treemap.Assumptions] [TH : StateTreemap GF]
 
-theorem wp_newInstance (r : Loc) (q n : w32) (cmds : GoSlice) (cb lb' : w32) (st : w8) (seq : w32)
+theorem wp_newInstance [HasExt clockExt] (r : Loc) (q n : w32) (cmds : GoSlice) (cb lb' : w32) (st : w8) (seq : w32)
     (deps : GoSlice) :
     {{ pkgInit_epaxos (GF := GF) }}
       (App (App (App (App (App (App (App (App (Val (r @!! go.GoType.PointerType epaxos.Replica.ty
@@ -39,8 +40,9 @@ theorem wp_newInstance (r : Loc) (q n : w32) (cmds : GoSlice) (cb lb' : w32) (st
         p ↦ epaxos.Instance.mk cmds cb lb' st seq deps null (W64 0) (W64 0) interface.nil t idp ∗
         idp ↦ epaxos.instanceId.mk q n }} := by
   wp_start
+  imod machineClockLb_min with #Hmclk
   wp_auto
-  wp_apply time.wp_Now as %t -
+  wp_apply (time.wp_Now _) $$ [$Hmclk] as %t -
   wp_apply time.Time.wp_UnixNano' as %ns -
   ihave %Hnn := typedPointsto_not_null _ _ _ $$ «$r0»
   iapply HΦ

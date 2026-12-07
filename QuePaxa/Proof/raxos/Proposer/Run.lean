@@ -27,6 +27,7 @@ namespace prop
 
 section run
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
+variable [HasExt clockExt]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics] [π : NetProtoGS]
 variable [raxos.replica.src.Assumptions] [raxos.proto.client.Assumptions]
@@ -126,11 +127,12 @@ theorem wp_runProposer (γ : QNames) (c : QConf) (k : Nat) (p : Loc) :
 theorem wp_NewProposer : NewProposer.spec (GF := GF) (hG := hG) := by
   intro γ c k i peers toProp fromProp toFetch fromFetch toDec γ1 γ2 γ4 γ5 γ6
   wp_start as ⟨%Hk, #Hconf, #Hpeers, #Hc1, #Hc2, #Hc4, #Hc5, #Hc6, #Hinv, -⟩
+  imod machineClockLb_min with #Hmclk
   simp only [callV, List.foldl]
   iapply wp_fupd
   wp_auto
   wp_apply (wp_map_make1 (K := w64) (V := GoSlice)) as %mp Hmp
-  wp_apply time.wp_Now as %tn -
+  wp_apply (time.wp_Now _) $$ [$Hmclk] as %tn -
   ipersist pr
   ihave #Hpeers' := Hpeers
   iunfold peersP at Hpeers'

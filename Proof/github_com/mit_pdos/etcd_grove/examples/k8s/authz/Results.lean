@@ -54,7 +54,7 @@ end results
 
 /-! ## The ghost-state bundle -/
 
-attribute [local instance] idIssueExts idIssueExtsSemantics idIssueExtsInterp idIssueExts_hasExt idIssueExts_hasReflect
+attribute [local instance] idIssueExts idIssueExtsSemantics idIssueExtsInterp idIssueExts_hasExt idIssueExts_hasReflect idIssueExts_hasClock
 
 /-- The functors: the universal camera (`AllG`) at slot 0, then invariants, later credits,
 GooseLang's heap, prophecies and package state. Every other slot is the unit functor. -/
@@ -77,7 +77,7 @@ instance authzGF_gooseGpreS : GooseGpreS authzGF where
   goose_preG_iris := ⟨⟨⟨1, rfl⟩, ⟨2, rfl⟩, ⟨3, rfl⟩⟩, ⟨⟨4, rfl⟩⟩⟩
   goose_preG_heap := ⟨⟨5, rfl⟩⟩
   goose_preG_proph := ⟨⟨⟨6, rfl⟩⟩⟩
-  goosePreGExts := (⟨authzGF_allG⟩, (), PUnit.unit)
+  goosePreGExts := (⟨authzGF_allG⟩, (), authzGF_allG, PUnit.unit)
   goose_preG_go_state := ⟨@GhostVarG.mk _ _ ⟨7, rfl⟩⟩
   goosePreGAllG := authzGF_allG
 
@@ -108,7 +108,7 @@ theorem k8s_authz_safe [lctx : GoLocalContext] [sem : go.Semantics]
     (∀ e2, e2 ∈ t2 → RealNotStuck e2 σ2) ∧
     (∀ e2, e2 ∈ t2 → ¬ UnrecoveredPanic e2) := by
   refine goose_adequacy (GF := authzGF) (n + 1) (n + 2) _ σ g (fun v => v = #())
-    (fun p h => intoVal_ne_PanicV () p h.symm) ⟨trivial, trivial, trivial⟩ ⟨trivial, trivial, trivial⟩ ?_
+    (fun p h => intoVal_ne_PanicV () p h.symm) ⟨trivial, trivial, trivial, trivial⟩ ⟨trivial, trivial, trivial, trivial⟩ ?_
     n κs t2 σ2 Hsteps (by omega) Hthreads (realThreadsBelow_single Hthreads)
   intro hG _ _ Hlctx'
   rw [Hlctx] at Hlctx'

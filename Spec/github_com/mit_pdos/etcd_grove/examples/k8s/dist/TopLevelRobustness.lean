@@ -3,7 +3,7 @@
 # `k8s/dist`: the distributed Kubernetes theorem
 
 **One statement**, `k8s_robust_nocrash.spec` (`k8s_safe_nocrash`, no machine crashing), over etcd-dist's
-fixed bundle `etcdNetExts` (`[idIssueExt, fsExt, netExt, reflectExt]`, each extension's own semantics,
+fixed bundle `etcdNetExts` (`[idIssueExt, fsExt, netExt, reflectExt, clockExt]`, each extension's own semantics,
 `etcdNetExtsReal`), for the executions that satisfy etcd's environment assumptions
 (`RobustWithAssumption etcdEnvAssumption`, below; its covered executions exclude a WAL or bbolt file, or any
 file, reaching ext4's 16 TiB limit).
@@ -121,7 +121,7 @@ namespace k8s_dist
 open Robustness go_etcd_io.raft.v3
 
 attribute [local instance] etcdNetExts etcdNetExtsReal etcdNetExtsInterp etcdNetExtsReal_hasIdIssue
-  etcdNetExtsReal_hasFs etcdNetExtsReal_hasNet
+  etcdNetExtsReal_hasFs etcdNetExtsReal_hasNet etcdNetExtsReal_hasClock
 
 /-- **`k8s_safe_nocrash`** (see the file header): every deployment of an etcd cluster and of the two
 Kubernetes workloads over it (the store's and the compactor's orchestrators and client machines), no

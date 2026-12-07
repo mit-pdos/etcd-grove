@@ -43,7 +43,7 @@ open github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote
 open github_com.mit_pdos.etcd_grove.examples.lib.remote
 
 attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNetExts_hasIdIssue
-  etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSemStall etcdFsSemOk GooseGlobalGS.gooseInvGS
+  etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSemStall etcdFsSemOk GooseGlobalGS.gooseInvGS etcdNetExts_hasClock
 
 /-- (#89 step 3) **M1's workloads need no lease to survive**: KV workloads only (kind `0`), none of which
 `needsNoExpiry` (kinds `6`, `8`), so the full statement's interim premise `Hexp` holds vacuously. -/

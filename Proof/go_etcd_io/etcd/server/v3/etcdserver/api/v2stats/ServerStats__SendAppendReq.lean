@@ -23,6 +23,7 @@ open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3.etcdserver
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [HasExt clockExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
@@ -35,6 +36,7 @@ theorem v2stats.ServerStats.SendAppendReq.wp_proof
     v2stats.ServerStats.SendAppendReq.spec (GF := GF) (hG := hG) := by
   intro st n
   wp_start as ⟨%Hnn, #Hss⟩
+  imod machineClockLb_min with #Hmclk
   iunfold v2stats.isServerStats at Hss
   icases Hss with ⟨%sq, %rq, #Hmu, #Hsq, #Hrq⟩
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
@@ -52,7 +54,7 @@ theorem v2stats.ServerStats.SendAppendReq.wp_proof
   wp_apply wp_becomeLeader $$ [$Hv] as ⟨%v', Hv, %Hq'⟩
   rw [← Hq'.1, ← Hq'.2] at Hq
   (try wp_auto)
-  wp_apply wp_Now as %t -
+  wp_apply (wp_Now _) $$ [$Hmclk] as %t -
   (try wp_auto)
   all_goals
     irename «$a0» => Ha

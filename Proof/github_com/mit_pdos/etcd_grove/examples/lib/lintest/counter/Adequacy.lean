@@ -62,7 +62,7 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 
 /-! ## The ghost-state bundle -/
 
-attribute [local instance] Robustness.goExts Robustness.goExtsSemantics Robustness.goExtsInterp Robustness.goExts_hasReflect
+attribute [local instance] Robustness.goExts Robustness.goExtsSemantics Robustness.goExtsInterp Robustness.goExts_hasReflect Robustness.goExts_hasClock
 
 /-- The functors: the register's (`registerGF`: the universal camera `AllG` at slot 0, then
 invariants, later credits, GooseLang's heap, prophecies and package state), and iris-lean's non-atomic invariants at slot 11. Every other slot is the unit
@@ -88,7 +88,7 @@ instance counterGF_gooseGpreS : GooseGpreS counterGF where
   goose_preG_iris := ⟨⟨⟨1, rfl⟩, ⟨2, rfl⟩, ⟨3, rfl⟩⟩, ⟨⟨4, rfl⟩⟩⟩
   goose_preG_heap := ⟨⟨5, rfl⟩⟩
   goose_preG_proph := ⟨⟨⟨6, rfl⟩⟩⟩
-  goosePreGExts := ((), PUnit.unit)
+  goosePreGExts := ((), counterGF_allG, PUnit.unit)
   goose_preG_go_state := ⟨@GhostVarG.mk _ _ ⟨7, rfl⟩⟩
   goosePreGAllG := counterGF_allG
 
@@ -130,7 +130,7 @@ theorem counter_adequate [lctx : GoLocalContext] [sem : go.Semantics]
     (∀ e2, e2 ∈ t2 → RealNotStuck e2 σ2) ∧
     (∀ e2, e2 ∈ t2 → ¬ UnrecoveredPanic e2) := by
   refine init_adequate (GF := counterGF) github_com.mit_pdos.etcd_grove.examples.lib.lintest.counter.initialize' ((@! github_com.mit_pdos.etcd_grove.examples.lib.lintest.counter.Main) #())
-    (fun v => v = #()) (fun p h => intoVal_ne_PanicV () p h.symm) σ g ⟨trivial, trivial⟩ ⟨trivial, trivial⟩ Hlctx Hinit
+    (fun v => v = #()) (fun p h => intoVal_ne_PanicV () p h.symm) σ g ⟨trivial, trivial, trivial⟩ ⟨trivial, trivial, trivial⟩ Hlctx Hinit
     Hthreads n κs t2 σ2 Hsteps fun hG HN _ => ?_
   letI : HeapGS .hasLC counterGF := heapWith hG lctx
   have Hbound : receiptBound counterGF ≤ 2 ^ 63 := by rw [HN]; omega

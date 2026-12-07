@@ -95,7 +95,7 @@ theorem memberPres_of (N : Nat) (tok : GoString) (ms0 : List GMember) (ps : List
       iapply (ih gs (gs.map (·.id)) rfl (by simpa using hlen)) $$ Hbp Hnet Hb Hf
 
 set_option maxHeartbeats 2000000 in
-theorem Main.wp_proof [HasExt reflectExt]
+theorem Main.wp_proof [HasExt clockExt] [HasExt reflectExt]
     (wp_NewNop : zap.NewNop.spec (GF := GF) (hG := hG))
     (wp_Members : etcdstart.Members.spec (GF := GF) (hG := hG))
     (wp_StartMembers : etcdstart.StartMembers.spec (GF := GF) (hG := hG))

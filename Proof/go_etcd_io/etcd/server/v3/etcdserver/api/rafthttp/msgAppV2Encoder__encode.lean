@@ -33,6 +33,7 @@ open Iris Iris.BI Iris.ProofMode go_etcd_io.raft.v3
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [HasExt clockExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
@@ -206,7 +207,8 @@ local macro "enc_full" : tactic => `(tactic| (
     have : st.ents = [] := List.eq_nil_of_length_eq_zero (by word)
     simp [lastIdx, wireOf, this]
   (try wp_auto)
-  wp_apply wp_Since as %d -
+  wp_apply (wp_Since _) $$ [Hmclk] as %d -
+  all_goals try iexact Hmclk
   (try wp_auto)
   wp_apply wp_Succ fs d $$ []
   · iexact Hfsi
@@ -246,6 +248,7 @@ theorem rafthttp.msgAppV2Encoder.encode.wp_proof
     rafthttp.msgAppV2Encoder.encode.spec (GF := GF) (hG := hG) := by
   intro Sz enc wi fs cst frm to ml st Wr A h Hok
   wp_start as ⟨Henc, #Hwr, HWr, #Hm, #Hb, #HA⟩
+  imod machineClockLb_min with #Hmclk
   iunfold msgSzC at Hb
   icases Hb with ⟨%c, #Hc, %Hcb⟩
   obtain ⟨hcm, hcu, hcs, hcsz⟩ := Hcb
@@ -259,7 +262,7 @@ theorem rafthttp.msgAppV2Encoder.encode.wp_proof
   iunfold v2EncOwn at Henc
   iNamed Henc
   wp_auto
-  wp_apply wp_Now as %t -
+  wp_apply (wp_Now _) $$ [$Hmclk] as %t -
   (try wp_auto)
   wp_apply wp_isLinkHeartbeatMessage ml DFrac.discard DFrac.discard false st $$ [] as -
   · iexact Hm
@@ -733,7 +736,7 @@ theorem rafthttp.msgAppV2Encoder.encode.wp_proof
             subst hk
             rw [List.take_of_length_le (by simp [u64Le_length])]
             wp_auto
-            wp_apply wp_Since as %d -
+            wp_apply (wp_Since _) $$ [$Hmclk] as %d -
             (try wp_auto)
             wp_apply wp_Succ fs d $$ []
             · iexact Hfsi

@@ -47,7 +47,7 @@ namespace rabia.examples.rabianet
 open EtcdGrove github_com.mit_pdos.etcd_grove.examples.lib.remote Perennial.rabia
 open github_com.mit_pdos.etcd_grove.examples.lib.remote.counter (remoteGF)
 
-attribute [local instance] netExts netExtsSemantics netExtsInterp netExts_hasNet netExts_hasReflect
+attribute [local instance] netExts netExtsSemantics netExtsInterp netExts_hasNet netExts_hasReflect netExts_hasClock
   GooseGlobalGS.gooseInvGS
 
 /-- **rabia, over every deployment** (see the statement's file). -/

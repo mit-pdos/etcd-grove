@@ -32,7 +32,7 @@ variable [EM : EtcdModel GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.cache.v3.Assumptions]
 
-theorem Cache.getWatchLoop.wp_proof
+theorem Cache.getWatchLoop.wp_proof [HasExt clockExt]
     (wp_defaultConfig : defaultConfig.spec (GF := GF) (hG := hG))
     (wp_getWatch : Cache.getWatch.spec (GF := GF) (hG := hG))
     (wp_Printf : EtcdGrove.fmt.Printf.spec (GF := GF) (hG := hG))

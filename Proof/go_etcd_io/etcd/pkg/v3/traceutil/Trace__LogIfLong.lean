@@ -19,6 +19,7 @@ open Iris Iris.BI Iris.ProofMode _root_.Perennial.go_etcd_io.etcd.pkg.v3
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [HasExt clockExt]
 variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
@@ -29,12 +30,13 @@ theorem traceutil.Trace.LogIfLong.wp_proof
     traceutil.Trace.LogIfLong.spec (GF := GF) (hG := hG) := by
   intro t e d
   wp_start as Ht
+  imod machineClockLb_min with #Hmclk
   ihave #Ptime : isPkgInit (PROP := IProp GF) pkg_id.time $$ []
   · iPkgInit
   iunfold traceutil.ownTrace at Ht
   icases Ht with ⟨%v, %ss, Ht, Hfs, Hss, Hcap, Hsf, %He, #Hlz⟩
   wp_auto
-  wp_apply _root_.Perennial.time.wp_Since as %el -
+  wp_apply (_root_.Perennial.time.wp_Since _) $$ [$Hmclk] as %el -
   (try wp_auto)
   ihave %Hssl := ownSlice_len $$ Hss
   wp_if_destruct

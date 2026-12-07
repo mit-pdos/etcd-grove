@@ -23,6 +23,7 @@ attribute [local instance] GooseGlobalGS.gooseInvGS
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
+variable [HasExt clockExt]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics] [log.Assumptions] [examples.craqnet.Assumptions] [store.Assumptions] [store.kv.Assumptions] [transport.Assumptions] [transport.netrpc.Assumptions] [node.Assumptions] [coordinator.Assumptions] [LogSpecs GF]
 variable [net.rpc.Assumptions] [π : NetProtoGS]
@@ -109,6 +110,7 @@ theorem wp_addNode (cfg : Cfg GF) (c : Loc) (a : GoString) (ha : a ∈ cfg.chain
     {{ (p : Loc) (err : GoInterface), RET (PairV #p #err);
         (⌜err = interface.nil⌝ ∗ ∃ m : MetaV, metaPtr p (DFrac.own 1) m) ∨ models_lab.errPlain err }} := by
   wp_start as ⟨#Hc, Hticket⟩
+  imod machineClockLb_min with #Hmclk
   unfold isCoord coordDef
   icases Hc with ⟨#Hctx, -, %Hbound, %f, #Htport, #Hfac, #Hmu⟩
   ihave ⟨#HerrE, #HerrL, #HerrD, #HerrV⟩ := coord_pkg_errs $$ Hpkg
@@ -126,7 +128,7 @@ theorem wp_addNode (cfg : Cfg GF) (c : Loc) (a : GoString) (ha : a ∈ cfg.chain
   iintro -
   wp_auto
   ihave #Htime := coord_time_init $$ Hpkg
-  wp_apply time.wp_Now $$ [$Htime] as %tnow -
+  wp_apply (time.wp_Now _) $$ [$Hmclk $Htime] as %tnow -
   unfold isFactory
   wp_apply Hfac as %cl Hfresh
   generalize hnp : «$r0_ptr» = np

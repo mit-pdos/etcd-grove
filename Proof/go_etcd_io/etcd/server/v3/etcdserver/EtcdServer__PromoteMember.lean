@@ -120,7 +120,7 @@ local macro "promote_err" Herr:ident : tactic => `(tactic| (
   · ipureintro; nofun
   iexact $Herr))
 
-theorem EtcdServer.PromoteMember.wp_proof
+theorem EtcdServer.PromoteMember.wp_proof [HasExt clockExt]
     (hPM : EtcdServer.promoteMember.spec (GF := GF) (hG := hG))
     (hWl : EtcdServer.waitLeader.spec (GF := GF) (hG := hG))
     (hReqT : config.ServerConfig.ReqTimeout.spec (GF := GF) (hG := hG))

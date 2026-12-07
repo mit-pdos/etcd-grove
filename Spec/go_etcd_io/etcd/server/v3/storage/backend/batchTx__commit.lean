@@ -24,7 +24,9 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 
 /-- (G1 (β), 2026-11-28: a stopping commit hands out `stopOutM` at the backend's mode tag: the commit invariant's
-half in plain mode, nothing in crash mode.) `t.commit(stop)` on the writer: nothing if nothing is pending (and not stopping); else bbolt's write transaction committed (`lg.Fatal` on an error), `pending` reset, and, unless stopping, a new write transaction begun over the new committed data. -/
+half in plain mode, nothing in crash mode. d6 (3b), 2026-12-07: unless stopping, the writer's contents synced
+(`bSynced`: in crash mode the record and the payload resynced by the live writer, with the client's output), and the
+certificate input at the committed data `st.C` the commit starts from.) `t.commit(stop)` on the writer: nothing if nothing is pending (and not stopping); else bbolt's write transaction committed (`lg.Fatal` on an error), `pending` reset, and, unless stopping, a new write transaction begun over the new committed data. -/
 abbrev backend.batchTx.commit.spec : Prop :=
   ∀ (γ : BNames) (P : BParams) (W Pk : IProp GF) (b t db : Loc) (st : BSess) (stop : Bool) (n : Nat)
     (F : IProp GF) (md : BMode hlc GF), armStep γ P W Pk γ.db.ns F st.S n →
@@ -38,7 +40,7 @@ abbrev backend.batchTx.commit.spec : Prop :=
       dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗
       -- (K-15) in crash mode, the certificate of the new committed data, with `F` (`cmtCert`; `F` given back
       -- at a stop too)
-      (if stop then iprop(stopPay γ ∗ F) else iprop(F ∗ cntLb γ n)) ∗ cmtCert γ P W Pk F st.S md ∗
+      (if stop then iprop(stopPay γ ∗ F) else iprop(F ∗ cntLb γ n)) ∗ cmtCert γ P W Pk F st.C st.S md ∗
       -- (B4) a reader's lower bound of the compaction keys' flag at the writer's contents with no read
       -- buffer, which the commit point leaves in the commit invariant (for a snapshot)
       fkRd γ P (st.S, ⟨∅, W64 0⟩) ∗
@@ -46,12 +48,12 @@ abbrev backend.batchTx.commit.spec : Prop :=
     (App (Val (btOf t @!! go.GoType.PointerType batchTx.ty @!! go!"commit")) (Val #stop))
   {{ RET #(); sync.ownRWMutex (bF go!"mu" b) (fun q => bF go!"db" b ↦{DFrac.own q} db) ∗
       ((⌜st.pend = W64 0 ∧ stop = false⌝ ∗ btW γ t st ∗ ownDB db γ.db st.C ∗ txDB st.tx γ.db db ∗
-          dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗ F ∗ cntLb γ (n + 1)) ∨
+          dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗ F ∗ cntLb γ (n + 1) ∗ bSynced γ st.S) ∨
        (⌜¬ (st.pend = W64 0 ∧ stop = false)⌝ ∗ ownDB db γ.db st.S ∗ pendOf t ↦ W64 0 ∗
         ∃ tx' : Loc, txFOf t ↦ tx' ∗
           (if stop then iprop(bStopped γ ∗ (∃ t, bModeTag γ t ∗ stopOutM γ t st.S) ∗ F)
            else iprop(ownWTx tx' γ.db st.S st.S ∗ txDB tx' γ.db db ∗
-             dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗ F ∗ cntLb γ (n + 1))))) }}
+             dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗ F ∗ cntLb γ (n + 1) ∗ bSynced γ st.S)))) }}
 
 end spec
 

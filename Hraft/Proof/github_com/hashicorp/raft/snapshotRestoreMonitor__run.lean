@@ -28,7 +28,7 @@ variable [package_sem : github_com.hashicorp.raft.Assumptions]
 
 open github_com.hashicorp.raft proto gprot
 
-theorem github_com.hashicorp.raft.snapshotRestoreMonitor.run.wp_proof
+theorem github_com.hashicorp.raft.snapshotRestoreMonitor.run.wp_proof [HasExt clockExt]
     (wp_Stop : time.Ticker.Stop.spec (GF := GF) (hG := hG))
     (wp_runOnce : github_com.hashicorp.raft.snapshotRestoreMonitor.runOnce.spec (GF := GF) (hG := hG)) :
     github_com.hashicorp.raft.snapshotRestoreMonitor.run.spec (GF := GF) (hG := hG) := by

@@ -50,6 +50,7 @@ open go_etcd_io.etcd.server.v3.etcdserver
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt idIssueExt]
+variable [HasExt clockExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
@@ -124,6 +125,7 @@ theorem watchChan.syncPaginated.wp_proof
   intro _ Obj _ _ wc sp c W γk γ cd sel emp inS m Q procd alive ctx kp recur r0 lbf q
     hQ hH hR hf hle
   wp_start as ⟨Hlt, #Hst, #Hsw, #Hwc, Hir, #Hra, #Hre, Hps, Hpe⟩
+  imod machineClockLb_min with #Hmclk
   ihave #Hwc' := Hwc
   iunfold kWcProd at Hwc'
   icases Hwc' with ⟨%wp, %chI, %chR, %lg, %cf, %rse, %γc, #Hfw, #Hsw1, #Hfk, #Hfr, -, -, #Hfctx,
@@ -254,7 +256,7 @@ theorem watchChan.syncPaginated.wp_proof
     iframe Hra
     ipureintro; exact ⟨rfl, rfl, rfl⟩
   wp_for HI
-  wp_apply _root_.Perennial.time.wp_Now as %t0 -
+  wp_apply (_root_.Perennial.time.wp_Now _) $$ [$Hmclk] as %t0 -
   (try wp_auto)
   obtain ⟨hkpk, hpkl⟩ := Hpk
   icases optsOwn_optsAt _ _ $$ Ho with ⟨#HoAt, Ho⟩

@@ -33,6 +33,7 @@ open WalEnc WalFs
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp] [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
+variable [HasExt clockExt]
 variable [go_gctx : GoGlobalContext] [go.BasicIntoValInj]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
@@ -51,6 +52,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.wp_proofPreL
   intro w lg dir mds md e ls lt f snapi enti W B S lim out pend c hlim hsync
   iintro #Hw
   wp_start as ⟨#Henv, #Hzap, Hpre, He, Hout⟩
+  imod machineClockLb_min with #Hmclk
   iunfold walPreInL at Hpre
   icases Hpre with ⟨%locks, Hlg, #Hlgok, Hdir, Hmd, #Hmds, Hns, #Hmu, Henti, Hsnapi, Hfe, %Hen,
     Hlocks, Hls, Hcap, #Hlt⟩
@@ -81,7 +83,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.wp_proofPreL
     ileft; iexact Hbad
   subst Herr
   wp_auto
-  wp_apply wp_Now as %t -
+  wp_apply (wp_Now _) $$ [$Hmclk] as %t -
   wp_apply (wp_tail w locks ls lt (DFrac.own 1) (DFrac.own 1)) $$ [Hlocks Hls] as ⟨Hlocks, Hls⟩
   · iframe
   ihave #Hlt0 := Hlt
@@ -95,7 +97,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.wp_proofPreL
   ihave Hfd := hs $$ [Hout]
   · iexact Hout
   wp_apply Hfd as %en Hsy
-  wp_apply wp_Since as %dur -
+  wp_apply (wp_Since _) $$ [$Hmclk] as %dur -
   try wp_auto
   iunfold encEnv at Henv
   icases Henv with ⟨#Hproto, #Hbin, #Hsync, #Htime, #Hmet⟩
