@@ -439,7 +439,158 @@ theorem defragdb.wp_proof
         exact dfg_cur_create _ _
       iintro !> %i %k %v
       wp_start as ⟨%Hi, HI2, #Hat2, Htx⟩
-      sorry
+      icases HI2 with ⟨%ttx1, %tb1, %cnt1, %Tt1, %Dc1, HI2⟩
+      iNamed HI2
+      obtain ⟨e', he'⟩ : ∃ e', (bktEnts m)[i]? = some e' := ⟨_, List.getElem?_eq_getElem Hi⟩
+      have hfe := dfg_fits_ent Dr hfits e.1 m hm i e' he'
+      unfold bbolt.curAt
+      rw [he']
+      icases Hat2 with ⟨%Hknn, #Hk, #Hv⟩
+      try wp_auto
+      wp_if_destruct
+      · -- more than `limit` entries: commit and begin again
+        obtain ⟨hrw1, hbase1, hcur1⟩ := HTt
+        wp_apply (hCommit false ttx1 γt Tt1 (fun _ => bbolt.boltState γt 1 Tt1.cur) (bbolt.boltState γt 1 Dc1))
+          $$ [Htt Ht] as %cerr ⟨#Hdone, Hr⟩
+        · iframe Htt
+          isplitr; · ipureintro; exact hrw1
+          iframe Ht
+          iintro Ht
+          dsimp only [bbolt.ncAUd]
+          rw [hbase1]
+          iapply bbolt.boltState_commit_au γt Dc1 Tt1.cur $$ Ht
+        iapply fupd_wp
+        imod dfgPool_done tx γo (bbolt.TxView.ro Dr) ttx1 $$ [Hdone Hpool] with Hpl
+        · iframe Hdone Hpool
+        imodintro
+        icases Hr with (⟨%Hce, %ν2, Ht, -⟩ | ⟨%Hce, Hst⟩)
+        rotate_left
+        · -- the commit failed
+          obtain ⟨ei, rfl⟩ : ∃ ei, cerr = GoInterface.ok ei := by
+            cases cerr with
+            | nil => exact absurd rfl Hce
+            | ok ei => exact ⟨ei, rfl⟩
+          try wp_auto
+          iapply HΦ
+          iframe Htx
+          iright
+          isplitr; · ipureintro; exact Hce
+          icases Hst with (⟨%ν2, Ht⟩ | Ht)
+          · iexists _; iframe
+          · iexists _; iframe
+        subst Hce
+        try wp_auto
+        wp_apply hB1 $$ [$Hit] as %ntx %berr Hbg
+        icases Hbg with (⟨%Hbe, #Hntdb, %D2, Hntt⟩ | ⟨⟨%Hbe, %Hnull⟩, -, -⟩)
+        rotate_left
+        · -- the `Begin` failed
+          obtain ⟨ei, rfl⟩ : ∃ ei, berr = GoInterface.ok ei := by
+            cases berr with
+            | nil => exact absurd rfl Hbe
+            | ok ei => exact ⟨ei, rfl⟩
+          try wp_auto
+          iapply HΦ
+          iframe Htx
+          iright
+          isplitr; · ipureintro; exact Hbe
+          iexists _; iframe
+        subst Hbe
+        try wp_auto
+        icases persistent_entails_right (bbolt.boltTx_base ntx γt 1 1 (bbolt.TxView.wr D2) Tt1.cur)
+          $$ [Hntt Ht] with ⟨%Hb2, Hntt, Ht⟩
+        · iframe Hntt Ht
+        have hD2 : D2 = Tt1.cur := Hb2 rfl
+        icases bbolt.txBytes_acc tx γo _ _ ck e.1 $$ [Hek Htx] with ⟨%dq2, Hck, Hckw⟩
+        · iframe Hek Htx
+        have hB3 := hBucket ntx γt 1 (bbolt.TxView.wr D2) ck e.1 dq2 false
+        simp only [Bool.false_eq_true, ↓reduceIte] at hB3
+        wp_apply hB3 $$ [$Hntt $Hck] as %b2 ⟨Hntt, Hck, Hbk2⟩
+        · ipureintro; intro _; trivial
+        ihave Htx := Hckw $$ Hck
+        icases Hbk2 with (⟨%Hnone2, -⟩ | ⟨⟨%-, %Hb2nn⟩, #Hbk2⟩)
+        · exfalso
+          have h' : D2 !! e.1 = none := Hnone2
+          rw [hD2, hcur1, dfg_lookup_snoc] at h'
+          cases h'
+        try wp_auto
+        icases bbolt.boltTx_fill ntx b2 γt (bbolt.TxView.wr D2) e.1 _ rfl $$ [Hntt Hbk2] with ⟨%f2, Hf2, Hfw2⟩
+        · iframe Hntt Hbk2
+        try wp_auto
+        ispecialize Hfw2 $$ %_ %(by decide : ¬ bbolt.float64IsNaN (W64 4606281698874543309)) Hf2
+        try wp_auto
+        ihave Hpool := dfgPool_new tx γo (bbolt.TxView.ro Dr) ntx $$ Hpl
+        iclear Htb
+        ihave #Htb : bbolt.boltBkt ntx γt b2 e.1 ((bbolt.TxView.wr D2).gen e.1) $$ []
+        · rw [show (bbolt.TxView.wr D2).gen e.1 = 0 from rfl]; iexact Hbk2
+        have hrw2 : (bbolt.TxView.wr D2).rw = true := rfl
+        have hbase2 : (bbolt.TxView.wr D2).base = Tt1.cur := hD2
+        have hcur2 : (bbolt.TxView.wr D2).cur =
+            stateOfA ((dumpA Dr).take j ++ [(e.1, (bktEnts m).take i)]) := by
+          show D2 = _; rw [hD2, hcur1]
+        icases bbolt.txBytes_acc tx γo _ _ k e'.1 $$ [Hk Htx] with ⟨%dk, Hks, Hkw⟩
+        · iframe Hk Htx
+        icases dfgPool_lend tx γo γt (bbolt.TxView.ro Dr) ntx v e'.2 $$ [Hv Hpool] with ⟨%dv, Hvs, Hpw⟩
+        · iframe Hv Hpool
+        wp_apply (hPut ntx γt (bbolt.TxView.wr D2) b2 e.1 (bktOfA ((bktEnts m).take i)) k v e'.1 e'.2 dk dv)
+          $$ [$Hfw2 $Hks $Hvs] as %perr ⟨Hks, Hpr⟩
+        · isplitr; · iexact Htb
+          ipureintro; refine ⟨hrw2, ?_⟩; rw [hcur2]; exact dfg_lookup_snoc _ _ _
+        ihave Htx := Hkw $$ Hks
+        have hc : ¬(e'.1.length = 0 ∨ bbolt.maxKeySize < e'.1.length ∨
+            bbolt.bboltEntryMax < e'.1.length + e'.2.length) := by
+          rcases hfe with ⟨h1, h2, h3⟩; omega
+        isimp only [hc, ↓reduceIte] at Hpr
+        icases Hpr with ⟨%Hpe, Hloan, Htt⟩
+        ihave Hpool := Hpw $$ Hloan
+        subst Hpe
+        try wp_auto
+        iapply HΦ
+        iframe Htx
+        ileft
+        isplitr; · ipureintro; rfl
+        iexists ntx, b2, W64 0, (bbolt.TxView.wr D2).setBkt e.1 (GMap.insert e'.1 e'.2 (bktOfA ((bktEnts m).take i))), Tt1.cur
+        rw [show ((bbolt.TxView.wr D2).setBkt e.1 (GMap.insert e'.1 e'.2 (bktOfA ((bktEnts m).take i)))).gen = (bbolt.TxView.wr D2).gen from rfl]
+        iframe
+        iframe Htb
+        ipureintro
+        refine ⟨hrw2, hbase2, ?_⟩
+        show GMap.insert e.1 (GMap.insert e'.1 e'.2 (bktOfA ((bktEnts m).take i))) (bbolt.TxView.wr D2).cur = _
+        rw [hcur2, List.take_add_one, he']
+        simp only [Option.toList_some]
+        exact dfg_cur_put _ _ _ _
+      · -- no commit
+        obtain ⟨hrw2, hbase2, hcur2⟩ := HTt
+        icases bbolt.txBytes_acc tx γo _ _ k e'.1 $$ [Hk Htx] with ⟨%dk, Hks, Hkw⟩
+        · iframe Hk Htx
+        icases dfgPool_lend tx γo γt (bbolt.TxView.ro Dr) ttx1 v e'.2 $$ [Hv Hpool] with ⟨%dv, Hvs, Hpw⟩
+        · iframe Hv Hpool
+        wp_apply (hPut ttx1 γt (Tt1) tb1 e.1 (bktOfA ((bktEnts m).take i)) k v e'.1 e'.2 dk dv)
+          $$ [$Htt $Hks $Hvs] as %perr ⟨Hks, Hpr⟩
+        · isplitr; · iexact Htb
+          ipureintro; refine ⟨hrw2, ?_⟩; rw [hcur2]; exact dfg_lookup_snoc _ _ _
+        ihave Htx := Hkw $$ Hks
+        have hc : ¬(e'.1.length = 0 ∨ bbolt.maxKeySize < e'.1.length ∨
+            bbolt.bboltEntryMax < e'.1.length + e'.2.length) := by
+          rcases hfe with ⟨h1, h2, h3⟩; omega
+        isimp only [hc, ↓reduceIte] at Hpr
+        icases Hpr with ⟨%Hpe, Hloan, Htt⟩
+        ihave Hpool := Hpw $$ Hloan
+        subst Hpe
+        try wp_auto
+        iapply HΦ
+        iframe Htx
+        ileft
+        isplitr; · ipureintro; rfl
+        iexists ttx1, tb1, (cnt1 + W64 1), (Tt1).setBkt e.1 (GMap.insert e'.1 e'.2 (bktOfA ((bktEnts m).take i))), Dc1
+        rw [show ((Tt1).setBkt e.1 (GMap.insert e'.1 e'.2 (bktOfA ((bktEnts m).take i)))).gen = (Tt1).gen from rfl]
+        iframe
+        iframe Htb
+        ipureintro
+        refine ⟨hrw2, hbase2, ?_⟩
+        show GMap.insert e.1 (GMap.insert e'.1 e'.2 (bktOfA ((bktEnts m).take i))) (Tt1).cur = _
+        rw [hcur2, List.take_add_one, he']
+        simp only [Option.toList_some]
+        exact dfg_cur_put _ _ _ _
     icases Hr with (⟨%Hfe, HI3⟩ | ⟨%i, ⟨%Hfe, -⟩, %Dt, Ht, Hpl⟩)
     rotate_left
     · -- a `Commit` or `Begin` of `tmpdb` failed in the visitor
