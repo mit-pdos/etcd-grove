@@ -280,7 +280,7 @@ theorem rnTakenK_stop (γn : SrvRaft) (id : w64) (νk : WalNamesK GF) (h : WalH 
   · inext
     icases Hi with (Hb | ⟨Hst', -, -, -⟩)
     · iunfold rnDurBodyK at Hb
-      icases Hb with ⟨%vk, %σ, %Hs, %n, -, -, Htn, -⟩
+      icases Hb with ⟨%vk, %σ, %Hs, %n, %fv, -, -, Htn, -⟩
       iunfold rnTakenK at Htk
       ihave %Hbad := dghostVar_valid_2 νk.tkn _ _ _ _ $$ Htn Htk
       exfalso; have h1 := DFrac.valid_own_op Hbad.1; exact absurd h1 (by decide)

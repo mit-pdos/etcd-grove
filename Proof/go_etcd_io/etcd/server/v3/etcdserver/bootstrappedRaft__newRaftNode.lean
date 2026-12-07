@@ -137,6 +137,8 @@ theorem bootstrappedRaft.newRaftNode.wp_proof
       iunfold rnBootWal at Hwal
       imod rnDurK_alloc_fresh γr cv.ID' x (fun _ => iprop(True)) hw $$ Hwal Hrst
         with ⟨%νk, %Hνk, #Hdur, Hwv, Hwst, Hwap, #Hwlb, Htk⟩
+      ihave Hwv : rnWalViewK νk rnViewK0 $$ [Hwv]
+      · iunfold rnWalViewK; iexists true; iexact Hwv
       imodintro
       (try wp_auto)
       isplitr

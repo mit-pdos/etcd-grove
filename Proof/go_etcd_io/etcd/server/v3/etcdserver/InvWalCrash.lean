@@ -504,11 +504,15 @@ theorem rnBaseRowK_ownSnap (sl : Option GName) (v : WalView) (σ : StorContents)
 other the loop's), the handed log's authority, the history `Hs` (`walHistH`) and the records `σ` it reads
 as (`HistReadsK`, the view's `ViewOk` and the certificate of `recsOf`), a synced lower bound `n`, the
 history's certificates, the handed logs committed, (R3-37) the records' base within the handed log or
-its `.snap.db` saved (`rnBaseRowK`), the pure crash facts; and raft's side, or the crash's. -/
+its `.snap.db` saved (`rnBaseRowK`), the pure crash facts; and raft's side, or the crash's. (hF0e S3b, #84
+7471796484, (i) with a Bool flag) The view carries a fresh flag `f` beside it (`rnWalViewKF`, the loop's half): while
+it is `true`, nothing was saved and the view is the first start's (`rnViewK0`), so a first start's slot holding the
+loop's half at `true` finds the empty history here; a `Save`/`SaveSnap` sets it `false`. -/
 def rnDurBodyK (γn : SrvRaft) (id : w64) (νk : WalNamesK GF) (h : WalH GF) : IProp GF :=
-  iprop(∃ (vk : WalViewK) (σ : StorContents) (Hs : WalHist) (n : Nat),
-    ghostVar νk.ν.view (1 : Qp).half vk ∗ monoListAuthOwn νk.ν.cm 1 vk.1.l ∗
-    dghostVar νk.tkn (DFrac.own 1) () ∗ walHistH h Hs true ∗ walSnapCert γn.cl (recsOf vk.1 σ) ∗
+  iprop(∃ (vk : WalViewK) (σ : StorContents) (Hs : WalHist) (n : Nat) (f : Bool),
+    ghostVar νk.ν.view (1 : Qp).half (vk, f) ∗ monoListAuthOwn νk.ν.cm 1 vk.1.l ∗
+    dghostVar νk.tkn (DFrac.own 1) () ∗ walHistH h Hs true ∗ ⌜f = true → Hs = [] ∧ vk = (walView0, none)⌝ ∗
+    walSnapCert γn.cl (recsOf vk.1 σ) ∗
     (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc n) ∗ walHistCertsK γn.cl (γn.snapLoc id) νk.sd Hs n ∗ rnLogLbsK γn.cl vk ∗
     rnBaseRowK (γn.snapLoc id) vk.1 σ ∗
     ⌜ViewOk vk.1 σ ∧ PendOkK vk ∧ HistOkK vk Hs n ∧ HistReadsK vk.1 σ Hs⌝ ∗
@@ -530,9 +534,15 @@ instance rnDurInvK_persistent (γn : SrvRaft) (id : w64) (νk : WalNamesK GF) (h
     Persistent (rnDurInvK (GF := GF) γn id νk h) := by
   unfold rnDurInvK; infer_instance
 
-/-- The loop's half of the crash-aware view, with its "not stopped" token (`rnWalView`'s). -/
+/-- (hF0e S3b, #84 7471796484) The loop's half of the crash-aware view at the fresh flag `f` (`true` from a first
+start's allocation until its first `Save`/`SaveSnap`), with its "not stopped" token. -/
+def rnWalViewKF (νk : WalNamesK GF) (vk : WalViewK) (f : Bool) : IProp GF :=
+  iprop(ghostVar νk.ν.view (1 : Qp).half (vk, f) ∗ token νk.ν.ok)
+
+/-- The loop's half of the crash-aware view, with its "not stopped" token (`rnWalView`'s). (hF0e S3b, #84
+7471796484) At some fresh flag (`rnWalViewKF`). -/
 def rnWalViewK (νk : WalNamesK GF) (vk : WalViewK) : IProp GF :=
-  iprop(ghostVar νk.ν.view (1 : Qp).half vk ∗ token νk.ν.ok)
+  iprop(∃ f : Bool, rnWalViewKF νk vk f)
 
 /-- (hF0e, #84 7468444054) **The view a first start's `newRaftNode` allocates `rnDurInvK` at**
 (`rnDurK_alloc_fresh`): the fresh WAL's view `walView0`, no snapshot in progress. The first start's slot row
