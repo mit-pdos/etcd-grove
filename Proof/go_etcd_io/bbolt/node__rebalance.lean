@@ -273,7 +273,7 @@ theorem rebal_loeb
       try wp_auto
       iframe
       ipureintro
-      simp only [Hif, true_and]
+      simp only [Hif, _root_.true_and]
     · rw [decide_eq_false (fun h => Hif h.1)]
       wp_join_done
   -- the heap closed on `X1`: the node no longer unbalanced
@@ -296,7 +296,7 @@ theorem rebal_loeb
     · exact Or.inr h
   obtain ⟨hI1, hR1⟩ := rblX_start X w.fl bl dfc B n rn hI hb hrn hdfc'
   ihave Hln := loanL_congr r.n.loan 1 X.t.bs (X.setBkt bl (rblStart B n rn)).t.bs
-    (by rw [← hX1]; exact loansAt_setNode Hla bl n _ (loansAt_node Hla hb hrn)) $$ Hln
+    (by rw [← hX1]; exact loansAt_setNode Hla bl n _ (show srcsAt _ (rblClear rn).ws from loansAt_node Hla hb hrn)) $$ Hln
   ihave Hw : wtxW K tx r m (X.setBkt bl (rblStart B n rn)) $$
     [Hh Hfills Hbk Hnl Hdbf Hview Hst Hln Hcells Hmap]
   · iapply (wtxW_split K tx r m _).2; unfold wtxCore
@@ -421,8 +421,8 @@ theorem rebal_loeb
         iframe
       ihave Hh := Hback $$ [Hn Hins Hcap Hws Hch Hchcap Hkey]
       · iapply (objOwn_live_node _ _ _ _ _).2
-        isimp only [true_and] at Hkey
-        simp only [eq_self_iff_true, true_and]
+        isimp only [_root_.true_and] at Hkey
+        simp only [eq_self_iff_true, _root_.true_and]
         iframe Hn Hcap Hws Hch Hchcap Hkey; simp only [rblClear]; iexact Hins
       ihave Hw : wtxW K tx r m (X.setBkt bl (rblStart B n rn)) $$
         [Hh Hfills Hbk Hnl Hdbf Hview Hst Hcells Hmap]
@@ -649,8 +649,8 @@ theorem rebal_loeb
             · simp only [colF, ite_true]
               rw [hnlv]
               iapply (objOwn_live_node _ _ _ _ _).2
-              isimp only [true_and] at Hkey
-              simp only [colRoot, eq_self_iff_true, true_and]
+              isimp only [_root_.true_and] at Hkey
+              simp only [colRoot, eq_self_iff_true, _root_.true_and]
               isplitl [isLeaf inodes children bucket unbalanced spilled key pgid parent]
               · iapply typedPointsto_combine _ _ _ Hnn4
                 simp only [TypedPointsto.typedPointstoDef]
@@ -1151,8 +1151,8 @@ theorem rebal_loeb
       ihave Hpo : objOwn (X.setBkt bl (rblStart B n rn)).v rn.nv.parent' (DFrac.own 1) true
           (.node bl rp) $$ [Hp Hpins Hpcap Hpws Hpch Hpchcap Hpkey]
       · iapply (objOwn_live_node _ _ _ _ _).2
-        isimp only [true_and] at Hpkey
-        simp only [eq_self_iff_true, true_and]
+        isimp only [_root_.true_and] at Hpkey
+        simp only [eq_self_iff_true, _root_.true_and]
         iframe
       wp_apply hIdx (X.setBkt bl (rblStart B n rn)).v rn.nv.parent' bl rp (DFrac.own 1) wq n
         (rblClear rn).nv (DFrac.own 1) (rblClear rn).ksrc (rblClear rn).key hncp.2.2.2.1
