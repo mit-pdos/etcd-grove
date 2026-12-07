@@ -318,8 +318,13 @@ theorem pieceOne_wp (hAlloc : Tx.allocate.spec (GF := GF) (hG := hG))
   iStructNamed Hn
   wp_auto
   icases Hws with #Hws
-  icases wOwns_write_acc X2.v Hbase ra.ins ra.ws wq hwl $$ [Hv] with ⟨%qk, %qv, Hbytes, Hbb⟩
-  · iframe; iframe #
+  icases Hst with ⟨Hst, Hln⟩
+  icases loanL_loansAt r.n.loan 1 X2.t.bs $$ Hln with ⟨%Hla2, Hln⟩
+  iunfold loanL at Hln
+  icases Hln with ⟨-, Hla⟩
+  icases wOwns_write_acc r.n.loan X2.v Hbase ra.ins ra.ws wq 1 hwl
+      (Hla2 bl B2 l ra hB2 hra) $$ [Hv Hla] with ⟨%qk, %qv, Hbytes, Hbb⟩
+  · iframe; iframe #; unfold srcRes; iframe
   ihave Hn : (l ↦ ({ ra.nv with pgid' := id } : node) : IProp GF)
     $$ [bucket isLeaf unbalanced spilled key pgid parent children inodes]
   · iapply typedPointsto_combine _ _ _ Hnn
@@ -344,6 +349,13 @@ theorem pieceOne_wp (hAlloc : Tx.allocate.spec (GF := GF) (hG := hG))
   -- the written page and node, back
   ihave Hv := Hbb $$ [Hbytes]
   · iunfold insBytes; iexact Hbytes
+  iunfold srcRes at Hv
+  icases Hv with ⟨Hv, Hla⟩
+  ihave Hst : statsTok r m 1 ∗ loanL r.n.loan 1 X2.t.bs $$ [Hst Hla]
+  · iframe; unfold loanL; iframe; ipureintro; exact Hla2
+  ihave Hst := stl_setNode_ws r m 1 ((X2.setNode bl l (pcRec ra id false)).setBuf id
+    (pcPage id ra.nv.isLeaf' ra.ws (pcCount (insSize rl.ins)))) hB2 hra (pcRec ra id false)
+    (by simp [pcRec]) rfl $$ Hst
   ihave Hp : bytesPointsto p (DFrac.own 1)
       (pcPage id ra.nv.isLeaf' ra.ws (pcCount (insSize rl.ins))) $$ [Hhdr Hrest]
   · unfold pcPage
@@ -371,11 +383,12 @@ theorem pieceOne_wp (hAlloc : Tx.allocate.spec (GF := GF) (hG := hG))
   · -- no parent: the stats, done
     rw [decide_eq_true hp]
     wp_auto
-    icases wtxW_open K tx r m _ $$ Hw with ⟨#-, #-, #-, Hh, Hv, Hst, Hclose⟩
+    icases wtxW_open K tx r m _ $$ Hw with ⟨#-, #-, #-, Hh, Hv, ⟨Hst, Hln⟩, Hclose⟩
     wp_apply (hInc K tx r m 1 (W64 1)) $$ [Hst] as %_ Hst
     · iframe; iframe #
-    ihave Hw := Hclose $$ %_ [] Hh Hv Hst
+    ihave Hw := Hclose $$ %_ [] Hh Hv [Hst Hln]
     · ipureintro; exact ⟨rfl, rfl, rfl⟩
+    · iframe
     have hpl : rl.nv.parent' = null := hparl ▸ hp
     have hv3 : ((X2.setNode bl l (pcRec ra id false)).setBuf id
         (pcPage id ra.nv.isLeaf' ra.ws (pcCount (insSize rl.ins)))).v = X2.v :=
@@ -425,7 +438,7 @@ theorem pieceOne_wp (hAlloc : Tx.allocate.spec (GF := GF) (hG := hG))
       exact GMap.lookup_insert _ _ _
     have hnd : [l, rl.nv.parent'].Nodup := by
       simp only [List.nodup_cons, List.mem_cons, List.not_mem_nil, _root_.or_false, List.nodup_nil,
-        and_true]
+        _root_.and_true]
       exact ⟨fun h => hpll (Eq.symm h), fun h => h⟩
     have hlivw : ∀ x, x ∈ ((X2.setNode bl l (pcRec ra id false)).setBuf id (pcPage id ra.nv.isLeaf' ra.ws (pcCount (insSize rl.ins)))).live ↔ x ∈ X2.live := by
       intro x; show x ∈ (X2.setNode bl l (pcRec ra id false)).live ↔ _; rw [WX.setNode_live]
@@ -516,7 +529,7 @@ theorem pieceOne_wp (hAlloc : Tx.allocate.spec (GF := GF) (hG := hG))
       · rcases hkey0 with h | h
         · contradiction
         · exact h
-    have hoks : (if ra.nv.key' = slice.nil then w0.ks else ra.ksrc) ≠ Src.stale := by
+    have hoks : (if ra.nv.key' = slice.nil then w0.ks else ra.ksrc).live := by
       split
       · exact hw0l.1
       · exact hksrc (by assumption)
@@ -559,7 +572,7 @@ theorem pieceOne_wp (hAlloc : Tx.allocate.spec (GF := GF) (hG := hG))
     try rw [hset0]
     try wp_auto
     -- `common.Assert(len(node.key) > 0, ...)`
-    ihave %Hkl := srcOwn_len X2.v i0.key' w0.ks w0.key hw0l.1 $$ Hk0
+    ihave %Hkl := srcOwn_len X2.v i0.key' w0.ks w0.key hw0l.1.1 $$ Hk0
     rw [decide_eq_true (show sint.Z (W64 0) < sint.Z i0.key'.len by
       have h3 : (sint.Z i0.key'.len).toNat = w0.key.length := Hkl.1.symm
       have h4 : sint.Z (W64 0) = 0 := rfl
@@ -623,15 +636,39 @@ theorem pieceOne_wp (hAlloc : Tx.allocate.spec (GF := GF) (hG := hG))
       iexact Hbo
     · iframe
     · iexact Hrf
+    icases stl_loansAt r m 1 _ $$ Hst with ⟨%Hla3, Hst⟩
+    ihave Hst := stl_congr r m 1 _ _ (loansAt_setBkt Hla3 bl
+      ({ B2 with ns := (B2.ns.insert l (pcRec ra id true)).insert rl.nv.parent' (pcPar rpa ra id s ins2) } : BRec)
+      (by
+        intro l' rn hl' w hw
+        simp only at hl'
+        by_cases hp' : rl.nv.parent' = l'
+        · subst hp'; rw [GMap.lookup_insert] at hl'; cases hl'
+          simp only [pcPar, NRec.withEnts] at hw
+          unfold wsPutAt at hw
+          split at hw <;>
+          · simp only [List.mem_append, List.mem_singleton] at hw
+            rcases hw with (h | h) | h
+            · exact Hla2 bl B2 _ rpa hB2 hrpa' w (List.mem_of_mem_take h)
+            · subst h; simp [pcEnt, srcAt]
+            · exact Hla2 bl B2 _ rpa hB2 hrpa' w (List.mem_of_mem_drop h)
+        · rw [GMap.lookup_insert_ne _ _ hp'] at hl'
+          by_cases hl2 : l = l'
+          · subst hl2; rw [GMap.lookup_insert] at hl'; cases hl'
+            simp only [pcRec, ↓reduceIte] at hw
+            exact Hla2 bl B2 l ra hB2 hra w hw
+          · rw [GMap.lookup_insert_ne _ _ hl2] at hl'
+            exact Hla2 bl B2 l' rn hB2 hl' w hw)) $$ Hst
     ihave Hw := Hclose $$ %_ [] Hh Hv Hst
     · ipureintro
       refine ⟨by unfold WX.setBkt; exact hvw, rfl, by unfold WX.setBkt; exact Prod.ext rfl htt⟩
     -- the stats, done
-    icases wtxW_open K tx r m _ $$ Hw with ⟨#-, #-, #-, Hh, Hv, Hst, Hclose⟩
+    icases wtxW_open K tx r m _ $$ Hw with ⟨#-, #-, #-, Hh, Hv, ⟨Hst, Hln⟩, Hclose⟩
     wp_apply (hInc K tx r m 1 (W64 1)) $$ [Hst] as %_ Hst
     · iframe; iframe #
-    ihave Hw := Hclose $$ %_ [] Hh Hv Hst
+    ihave Hw := Hclose $$ %_ [] Hh Hv [Hst Hln]
     · ipureintro; exact ⟨rfl, rfl, rfl⟩
+    · iframe
     rw [setBkt_pcFin hB2]
     have hv3 : (((X2.setNode bl l (pcRec ra id true)).setNode bl rl.nv.parent' (pcPar rpa ra id s ins2)).setBuf id (pcPage id ra.nv.isLeaf' ra.ws (pcCount (insSize rl.ins)))).v = X2.v := by
       show ((X2.setNode bl l (pcRec ra id true)).setNode bl rl.nv.parent' (pcPar rpa ra id s ins2)).v = X2.v
