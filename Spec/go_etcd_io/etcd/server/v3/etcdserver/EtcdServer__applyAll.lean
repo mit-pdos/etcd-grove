@@ -143,7 +143,7 @@ abbrev EtcdServer.applyAll.specBatch : Prop :=
         srvLgReader s ∗ srvGoRes s ∗ mvcc.api.mvccReaders E'.γ 1 ∗ srvBemuReaderAt s E.γbe E.γlv ∗ srvAppliedOwn γr g' ∗ appliedAtLeast γr g' ∗
         srvWTTaken γp.cnt (w + (unapplied ai ms).length) ∗
         (∃ (x' : apply.ApplyKV) (sa' : auth.AuthState), srvApplyKVC C s E' ρ.wait x' sa' ∗
-          ⌜entriesStep (ciEff γ st.k) (unapplied ai ms) x x'⌝ ∗ appliedLogAt γr g' x'.log ∗
+          ⌜entriesStep (ciEff γ st.k) (srvClaimsM C.isOn γr A) (unapplied ai ms) x x'⌝ ∗ appliedLogAt γr g' x'.log ∗
           kvAppliedM C.isOn γr.raft γr.kv (ghostOf rp (A ++ unapplied ai ms)) x' sa' ∗
           srvRestRM C.isOn E' γr rp (A ++ unapplied ai ms)) ∗
         (∃ kv : GoInterface, srvKVAddr s ↦□ kv ∗ □ mvcc.api.isMvcc kv E'.γ ∗ ⌜kv = E'.kv⌝) ∗ rnWalTokA γn (srvRAddr s) q ∗

@@ -178,6 +178,14 @@ theorem plainReq_nonCmp (rq : apply.IRRModel) (h : plainReq rq) :
   rw [hk] at this
   simp [putgetKind] at this
 
+/-- A plain request is no revocation (ledger 2026-12-07: no claim skips it, `apply.not_claimSkips_kind`). -/
+theorem plainReq_nonRevoke (rq : apply.IRRModel) (h : plainReq rq) :
+    apply.dispatchKind rq ≠ .leaseRevoke := by
+  intro hk
+  have := h.2
+  rw [hk] at this
+  simp [putgetKind] at this
+
 /-- **A lease grant admitted in a cluster that grants leases** (the lease-grant stage, B1/B2 commit 3,
 2026-11-02): the mode `lm` (`KVNames.lm`, X7 option (iii)) not `none` and the request a grant the apply thread admits
 (`apply.grantKindOk`). In a cluster that grants none, `False`. -/

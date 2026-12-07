@@ -152,7 +152,15 @@ theorem EtcdServer.raftRequest.wp_proof
         iframe Hv Hans
         rw [← hve]
         iexact HerrIs
-      · -- (E3x) no error: an admin request's step succeeded
+      · -- (ledger 2026-12-07) no error: no skipped revocation (a skipped one is answered `ErrNotPrimary`), so
+        -- the step the waiter learns (`applyStepW`) is `applyStep`
+        rcases apply.applyStepW_cases Hstep.1 with Hst1 | ⟨⟨c, hc⟩, ⟨sk, hsk⟩, -⟩
+        rotate_left
+        · cases hsk
+          iapply (apply.dispatchAnswer_nil_notSkip _ _ _ _ _ hc.2.1)
+          rw [← hve]; iexact Hans
+        replace Hstep := And.intro Hst1 Hstep.2
+        -- (E3x) no error: an admin request's step succeeded
         ihave %Hadm := adminDoneM_of_tie E.authOn ρ.kv rq' L res o skip v hve $$ HtM Hv
         -- (C1's A3) an `Authenticate`'s response
         ihave Hau' := authnAnsM_of_ar E.authOn E res rq' o skip v hve $$ Hau Hv

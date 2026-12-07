@@ -94,6 +94,8 @@ theorem compactResultIs_of (E : apply.AEnv GF) (γr : ReadNames) (rq rq' : apply
   iunfold resultIsW at Hres
   icases Hres with ⟨%Hnn, %y, %y', %out, %Hst, -, Hres, -⟩
   obtain ⟨hstep, -, -, hwv⟩ := Hst
+  -- (ledger 2026-12-07) a compaction is no revocation: its step is `applyStep`
+  replace hstep := apply.applyStepW_kind (by rw [hk]; decide) hstep
   cases out with
   | skipped => simp [apply.ApplyOut.waived] at hwv
   | rejected =>

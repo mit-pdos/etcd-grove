@@ -162,13 +162,38 @@ theorem entryOk_of_shape [GooseExts] (lm : lease.Mode) (x : apply.ApplyKV) (m : 
     exact Or.inr ⟨rq, hdec, hid,
       hsh.2 x.log (rqSmall_of_small x.log rq hl hc (hk ht hdn rq hdec)), hsh.1 _⟩
 
-/-- **What `applyEntryNormal` does to the KV** with the normal entry `m` (`v3`: above `ci`): no
-data, nothing (`skipped`); else its decoded request through `apply.Apply` (`applyStep`). -/
-def entryStep (m : EntryModel) (v3 : Bool) (x x' : apply.ApplyKV) (out : apply.ApplyOut) :
+/-- (Lease timing S5 stage B, ledger 2026-12-07) **The apply thread's lease-primary claim after the applied
+log `A`**, in the auth mode `on`: the claim of the committed log through `A` (`kvClaim`), with auth off after
+the raft prefix `pre` (the claim `dispatch.spec` is called at). -/
+def srvClaimM [GooseExts] (on : Bool) (γr : ReadNames) (A : List EntryModel) : w64 :=
+  if on then kvClaim γr.kv A else kvClaim γr.kv (γr.raft.pre ++ A)
+
+/-- **The apply thread's claims through a batch** after the applied log `A`: before the batch's entries `p`,
+`srvClaimM` of `A ++ p` (`entriesStep`'s claims in `apply`'s, `applyEntries`' and `applyAll`'s specs). -/
+def srvClaimsM [GooseExts] (on : Bool) (γr : ReadNames) (A : List EntryModel) (p : List EntryModel) : w64 :=
+  srvClaimM on γr (A ++ p)
+
+/-- **What `applyEntryNormal` does to the KV** with the normal entry `m` (`v3`: above `ci`) at the apply
+thread's lease-primary claim `cl` (ledger 2026-12-07: `srvClaimM` of the applied log): no data, nothing
+(`skipped`); else its decoded request through `apply.Apply` (`applyStepCl cl`: `applyStep`, but a claimed
+revocation `cl` supersedes, skipped; without `v3`, or with claim `0`, `applyStep` at every claim,
+`apply.applyStepCl_v3false`, `apply.applyStepCl_claim0`). -/
+def entryStep (cl : w64) (m : EntryModel) (v3 : Bool) (x x' : apply.ApplyKV) (out : apply.ApplyOut) :
     Prop :=
   if m.data = [] then x' = x ∧ out = .skipped
   else ∃ rq id, apply.irrDecode m.data = some rq ∧ apply.irrId rq = some id ∧
-    apply.applyStep rq v3 x x' out
+    apply.applyStepCl cl rq v3 x x' out
+
+/-- Without `v3` the claim does not matter. -/
+theorem entryStep_false_cl (cl cl' : w64) (m : EntryModel) (x x' : apply.ApplyKV) (out : apply.ApplyOut)
+    (h : entryStep cl m false x x' out) : entryStep cl' m false x x' out := by
+  unfold entryStep at h ⊢
+  by_cases hn : m.data = []
+  · rw [if_pos hn] at h ⊢; exact h
+  · rw [if_neg hn] at h ⊢
+    obtain ⟨rq, id, hd, hi, hs⟩ := h
+    rw [apply.applyStepCl_v3false] at hs
+    exact ⟨rq, id, hd, hi, by rw [apply.applyStepCl_v3false]; exact hs⟩
 
 /-- The backend's outcome extends the log (2026-10-14, unit C2a). -/
 theorem backendStep_prefix (rq : apply.IRRModel) (log : mvcc.Log) (o : apply.Outcome)
@@ -244,38 +269,47 @@ theorem applyStep_prefix (rq : apply.IRRModel) (v3 : Bool) (x x' : apply.ApplyKV
       · exact chainStep_prefix _ rq x.log o hd
       · rw [hd]; exact List.prefix_refl _
 
+/-- `applyStep_prefix` at a claim: a skip keeps the log (ledger 2026-12-07). -/
+theorem applyStepCl_prefix (cl : w64) (rq : apply.IRRModel) (v3 : Bool) (x x' : apply.ApplyKV)
+    (out : apply.ApplyOut) (h : apply.applyStepCl cl rq v3 x x' out) : x.log <+: x'.log := by
+  rcases apply.applyStepCl_or h with h | h
+  · exact applyStep_prefix rq v3 x x' out h
+  · rw [h]; exact List.prefix_refl _
+
 /-- **What `apply` does to the KV with one entry** of a batch that starts at the consistent
-index `c`: a normal entry by `entryStep`, with `v3` iff it is above `c` (an entry at or below is
-replayed, `ApplyV2storeOnly`); a conf change leaves the KV. -/
-def batchStep (c : w64) (m : EntryModel) (x x' : apply.ApplyKV) : Prop :=
-  if m.typ = W32 0 then ∃ out, entryStep m (decide (uint.Z c < uint.Z m.index)) x x' out
+index `c`, at the apply thread's lease-primary claim `cl` (ledger 2026-12-07): a normal entry by `entryStep`,
+with `v3` iff it is above `c` (an entry at or below is replayed, `ApplyV2storeOnly`); a conf change leaves the
+KV. -/
+def batchStep (c cl : w64) (m : EntryModel) (x x' : apply.ApplyKV) : Prop :=
+  if m.typ = W32 0 then ∃ out, entryStep cl m (decide (uint.Z c < uint.Z m.index)) x x' out
   else x' = x
 
 /-- **What a batch does to the KV** from the consistent index `c`: the entries' `batchStep`s in
-order (a relation: `applyStep` is). -/
-def entriesStep (c : w64) : List EntryModel → apply.ApplyKV → apply.ApplyKV → Prop
-  | [], x, x' => x' = x
-  | m :: ms, x, x' => ∃ x1, batchStep c m x x1 ∧ entriesStep c ms x1 x'
+order (a relation: `applyStep` is), each at the apply thread's lease-primary claim `cf p` after the batch's
+entries `p` before it (ledger 2026-12-07; the specs' `cf p` is `srvClaimM` of the applied log and `p`). -/
+def entriesStep (c : w64) : (List EntryModel → w64) → List EntryModel → apply.ApplyKV → apply.ApplyKV → Prop
+  | _, [], x, x' => x' = x
+  | cf, m :: ms, x, x' => ∃ x1, batchStep c (cf []) m x x1 ∧ entriesStep c (fun p => cf (m :: p)) ms x1 x'
 
 /-- The entries of a batch above the applied index `ai` (those `applyEntries` hands to
 `apply`). -/
 def unapplied (ai : w64) (ms : List EntryModel) : List EntryModel :=
   ms.filter (fun m => decide (uint.Z ai < uint.Z m.index))
 
-theorem entriesStep_append (c : w64) (l : List EntryModel) (m : EntryModel)
-    (x x1 x2 : apply.ApplyKV) (h1 : entriesStep c l x x1) (h2 : batchStep c m x1 x2) :
-    entriesStep c (l ++ [m]) x x2 := by
-  induction l generalizing x with
+theorem entriesStep_append (c : w64) (cf : List EntryModel → w64) (l : List EntryModel) (m : EntryModel)
+    (x x1 x2 : apply.ApplyKV) (h1 : entriesStep c cf l x x1) (h2 : batchStep c (cf l) m x1 x2) :
+    entriesStep c cf (l ++ [m]) x x2 := by
+  induction l generalizing x cf with
   | nil => simp only [entriesStep] at h1; subst h1; exact ⟨x2, h2, rfl⟩
   | cons m' l ih =>
     obtain ⟨y, hy, hl⟩ := h1
-    exact ⟨y, hy, ih y hl⟩
+    exact ⟨y, hy, ih (fun p => cf (m' :: p)) y hl h2⟩
 
-theorem entriesStep_take_succ (c : w64) (ms : List EntryModel) (j : Nat) (m : EntryModel)
-    (x xj x1 : apply.ApplyKV) (hm : ms[j]? = some m) (h1 : entriesStep c (ms.take j) x xj)
-    (h2 : batchStep c m xj x1) : entriesStep c (ms.take (j + 1)) x x1 := by
+theorem entriesStep_take_succ (c : w64) (cf : List EntryModel → w64) (ms : List EntryModel) (j : Nat)
+    (m : EntryModel) (x xj x1 : apply.ApplyKV) (hm : ms[j]? = some m) (h1 : entriesStep c cf (ms.take j) x xj)
+    (h2 : batchStep c (cf (ms.take j)) m xj x1) : entriesStep c cf (ms.take (j + 1)) x x1 := by
   rw [List.take_add_one, hm, Option.toList_some]
-  exact entriesStep_append c _ m x xj x1 h1 h2
+  exact entriesStep_append c cf _ m x xj x1 h1 h2
 
 /-- The entries above `ai` of a batch whose indices count up from `b`: those from the offset
 `ai + 1 - b` on. -/
@@ -301,17 +335,17 @@ theorem unapplied_eq_drop (ai : w64) (ms : List EntryModel) (b : Int)
       rfl
 
 /-- **The trace of a batch**: the states a run of `entriesStep` passes through. -/
-theorem entriesStep_trace (c : w64) (ms : List EntryModel) (x x' : apply.ApplyKV)
-    (h : entriesStep c ms x x') :
+theorem entriesStep_trace (c : w64) (cf : List EntryModel → w64) (ms : List EntryModel) (x x' : apply.ApplyKV)
+    (h : entriesStep c cf ms x x') :
     ∃ xs : List apply.ApplyKV, xs.length = ms.length + 1 ∧ xs[0]? = some x ∧
       xs[ms.length]? = some x' ∧
       ∀ (n : Nat) (m : EntryModel) (y y' : apply.ApplyKV), ms[n]? = some m →
-        xs[n]? = some y → xs[n + 1]? = some y' → batchStep c m y y' := by
-  induction ms generalizing x with
+        xs[n]? = some y → xs[n + 1]? = some y' → batchStep c (cf (ms.take n)) m y y' := by
+  induction ms generalizing x cf with
   | nil => simp only [entriesStep] at h; subst h; exact ⟨[x'], rfl, rfl, rfl, by simp⟩
   | cons m ms ih =>
     obtain ⟨x1, h1, hr⟩ := h
-    obtain ⟨xs, hl, h0, hL, hs⟩ := ih x1 hr
+    obtain ⟨xs, hl, h0, hL, hs⟩ := ih (fun p => cf (m :: p)) x1 hr
     refine ⟨x :: xs, by simp [hl], rfl, by simpa using hL, ?_⟩
     intro n m' y y' hm hy hy'
     cases n with

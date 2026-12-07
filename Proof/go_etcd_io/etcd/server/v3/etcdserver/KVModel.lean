@@ -209,7 +209,7 @@ theorem applyStep_plain (lt : LeaseTable) (rq : apply.IRRModel) (v3 : Bool) (x x
 /-- **A raft entry's step on a plain entry, at a `kvExact` chain**: the chain unchanged, and the
 log as `kvEntry` says (unit T3, L3a: at any lease table, a plain entry naming no lease). -/
 theorem batchStep_plain (c₀ : w64) (lt : LeaseTable) (m : EntryModel) (x x' : apply.ApplyKV)
-    (hp : plainEntry m) (hoff : x.chain.kvExact = true) (h : batchStep c₀ m x x') :
+    {cl : w64} (hp : plainEntry m) (hoff : x.chain.kvExact = true) (h : batchStep c₀ cl m x x') :
     x'.chain = x.chain ∧ x'.log = kvEntry c₀ x.chain lt x.log m := by
   unfold batchStep at h
   unfold kvEntry
@@ -227,7 +227,8 @@ theorem batchStep_plain (c₀ : w64) (lt : LeaseTable) (m : EntryModel) (x x' : 
       rw [if_neg hd]
       obtain ⟨rq, id, hdec, -, h⟩ := h
       rw [hdec]
-      obtain ⟨hc, h⟩ := applyStep_plain lt rq _ x x' out (hp ht hd rq hdec).1 h
+      obtain ⟨hc, h⟩ := applyStep_plain lt rq _ x x' out (hp ht hd rq hdec).1
+        (apply.applyStep_of_Cl (apply.not_claimSkips_kind (plainReq_nonRevoke rq (hp ht hd rq hdec))) h)
       refine ⟨hc, ?_⟩
       rcases h with h | ⟨hon, -⟩
       · exact h

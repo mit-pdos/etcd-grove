@@ -187,7 +187,7 @@ theorem EtcdServer.Put.wp_proof
     have hRR := EtcdServer.raftRequest.spec_off hRR
     wp_apply hRR s E ρ ctx2 _ «$a1_ptr» (irrPut op)
         (fun L => kvRes γc Q (kvStateOf (kvModel ρ.kv L))) F rfl (apply.irrDepthOk_of_txnW_none rfl)
-        (by simp [apply.dispatchKind, irrPut, apply.irrEmpty])
+        (by simp [apply.dispatchKind, irrPut, apply.irrEmpty]) rfl
         $$ [Hrd Hard Hcred Header Hperm] as %resp %err ⟨Hrd, Hard, Hres⟩
     · iframe # Hrd Hard Hcred
       isplitr
@@ -355,7 +355,7 @@ theorem EtcdServer.Put.wp_proof
           iexists hm
           have Hrq : rq' = apply.withHeader (irrPut op) hm := Hwire
           subst Hrq
-          ihave Herr := appliedErr_of_M _ _ _ _ _ _ $$ Herr
+          ihave Herr := appliedErr_of_M _ _ _ (apply.withHeader (irrPut op) hm) _ _ rfl $$ Herr
           iframe Herr
           iexact Hhb
         · iright; iexact Hdep

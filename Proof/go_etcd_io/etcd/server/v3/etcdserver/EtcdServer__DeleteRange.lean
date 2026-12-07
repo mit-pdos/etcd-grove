@@ -154,7 +154,7 @@ theorem EtcdServer.DeleteRange.wp_proof
     have hRR := EtcdServer.raftRequest.spec_off hRR
     wp_apply hRR s E ρ ctx1 _ «$a1_ptr» (irrDeleteRange op)
         (fun L => kvRes γc Q (kvStateOf (kvModel ρ.kv L))) F rfl (apply.irrDepthOk_of_txnW_none rfl)
-        (by simp [apply.dispatchKind, irrDeleteRange, apply.irrEmpty])
+        (by simp [apply.dispatchKind, irrDeleteRange, apply.irrEmpty]) rfl
         $$ [Hrd Hard Hcred Header Hnp] as %resp %err ⟨Hrd, Hard, Hres⟩
     · iframe # Hrd Hard Hcred
       isplitr
@@ -320,7 +320,7 @@ theorem EtcdServer.DeleteRange.wp_proof
         · ipureintro; exact ⟨rfl, Hne⟩
         iframe HaE
         icases Hfail with (⟨%hm, %rq', %Hwire, Herr, #Hhb⟩ | Hdep)
-        · ihave Herr := appliedErr_of_M _ _ _ _ _ _ $$ Herr
+        · ihave Herr := appliedErr_of_M _ _ _ rq' _ _ (by subst Hwire; rfl) $$ Herr
           ileft; iexists hm, rq'; iframe Herr
           isplitr
           · ipureintro; exact Hwire

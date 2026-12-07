@@ -8,6 +8,43 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-07: `entryStep` (and `batchStep`, `entriesStep`) state the apply step at the apply thread's claim (`applyStepCl`), and the waiter's result predicates (`resultIsW`, `resultIsWOn`, `resPostM`, `resultIsM`) at some claim (`applyStepW`): a skipped claimed revocation satisfied neither (lease timing S5 stage B, the claim tie; the "Open" of the entry below: closed with auth off, the auth-on skip case still `sorry`)
+
+- **Spec.** (1, the apply thread) `entryStep` (`InvApplier.lean`) gains a first argument `cl : w64` and states
+  `apply.applyStepCl cl rq v3 x x' out` for `apply.applyStep rq v3 x x' out`; `batchStep c cl`, and `entriesStep c cf`
+  with `cf : List EntryModel → w64` the claim before each entry (the step of the entry after `p` at `cf p`). New
+  `srvClaimM on γr A` (`kvClaim γr.kv A` with auth on, `kvClaim γr.kv (γr.raft.pre ++ A)` with auth off: the claim
+  `Apply.spec` is called at) and `srvClaimsM on γr A p := srvClaimM on γr (A ++ p)`. `applyEntryNormal.spec` (and the
+  mode specs `specOff`/`specOn`): the `v3` post at `srvClaimM E.authOn γr A`, the replay post (`v3 = false`) at `W64 0`
+  (no claim skips at `v3 = false`: `applyStepCl_v3false`); `apply.spec`, `applyEntries.spec`, `applyAll.spec`: their
+  `entriesStep` at `srvClaimsM` (the unapplied suffix's claims follow the applied log).
+  (2, the waiter) `resultIsW` (`InvRequest.lean`), `resultIsWOn`, `resPostM`, `resultIsM` (`ReqOn.lean`) state
+  `apply.applyStepW rq true y y' out := ∃ cl, apply.applyStepCl cl rq true y y' out`. **Not the literal "at the apply
+  thread's claim"**: the waiter does not know the apply thread's claim and no ghost fact ties it yet (the dispatch
+  arms' four claim-tie `sorry`s), so the predicate admits the skip of a claimed revocation at some claim. It is
+  `applyStep` on every request whose claim is `0` or that is no revocation (`applyStepW_claim0`, `applyStepW_kind`):
+  every client request.
+  (3, where the old meaning is used) `appliedErr_of_M` takes `rq'.leaseRevokeClaim = W64 0`; `raftRequest.specOff`
+  takes `rq.leaseRevokeClaim = W64 0` (its callers `Put`, `DeleteRange`, `Txn` discharge it by `rfl`); `appliedOkM`
+  and `appliedErr` keep `applyStep`; `raftRequest`'s nil-error arm excludes the skip (`dispatchAnswer_nil_notSkip`: a
+  skipped revocation's error is `ErrNotPrimary`, never `nil`); `Compact` uses `applyStepW_kind`.
+  New lemmas (`apply/InvUber.lean`): `applyStepCl_claim0` (below), `applyStepCl_kind`, `applyStepCl_v3false`,
+  `applyStepCl_free`, `applyStepCl_or`, `applyStepCl_keep`, `applyStepW_*`, `dispatchAnswer_nil_notSkip`.
+  `theorem applyStepCl_claim0 {cl} {rq} {v3} (h : rq.leaseRevokeClaim = W64 0) : applyStepCl cl rq v3 = applyStep rq v3`.
+- **Defect.** The entry below's "Open": a skipped revocation (`.dispatched (.rejected .notPrimary) _`, the state
+  kept) satisfies no `applyStep`, so `entryStep` and the waiter's result were unprovable in the skip case.
+- **Evidence.** The skip case of `EtcdServer__applyEntryNormal.lean` (one per mode); `uber_applier.go`'s claim check.
+  With the restatement the auth-off skip case is proved (`srvRest_applySkip`, `applyResultIs_notNoSpace_skip`); the
+  auth-on one is still `sorry` (it sits before the model step and the `Apply` call: the revocation arm must be redone at
+  the masked entry).
+- **Cone.** `defcone.py entryStep resultIsW resultIsWOn resPostM resultIsM applyStepW srvClaimM srvClaimsM entriesStep
+  batchStep`: none reaches `Serve_dist`'s statement (or any `dist` statement). `applyStepCl` does (through `uberKVC`),
+  already in the change set by the entry below.
+- **Change (before → after).** As above. No skip disjunct; `KVState`, `kvOpStep`, `kvFold`, `kvClaim`, `claimMask`
+  unchanged.
+- **Decision.** approved: coordinator (the claim at the apply thread for `entryStep`; the result predicates' `∃ cl` is
+  this session's, flagged for review).
+
 ## 2026-12-07: the apply thread's lease table is masked by the lease-primary claim (`appliedTable` over `claimMask`, and the image's `bkRestAtL` with it), and `dispatch` checks the claim ahead of the chain (`RejectKind.notPrimary`, `claimSkips`, `dispatchStepCl`, `applyStepCl`, the apply thread's claim `cl` in `dispatch.spec`, `Apply.spec` and their `kvSpecL`s), with a skipped revocation's answer `ErrNotPrimary` and no response (lease timing S5 stage B, claim tie steps 2/3/5)
 
 - **Spec.** (1, the lease table) `appliedTable γr A` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/AppliedTable.lean`):

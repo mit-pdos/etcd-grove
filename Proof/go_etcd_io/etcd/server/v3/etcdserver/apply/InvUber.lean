@@ -253,6 +253,88 @@ theorem applyStepCl_skip {cl : w64} {rq : IRRModel} {v3 : Bool} {x x' : ApplyKV}
     (∃ sk, out = .dispatched (.rejected .notPrimary) sk) ∧ x' = x := by
   unfold applyStepCl at h; rw [if_pos hs] at h; exact h
 
+/-- `applyStep`, or a skip, which keeps the state. -/
+theorem applyStepCl_or {cl : w64} {rq : IRRModel} {v3 : Bool} {x x' : ApplyKV} {out : ApplyOut}
+    (h : applyStepCl cl rq v3 x x' out) : applyStep rq v3 x x' out ∨ x' = x := by
+  by_cases hs : claimSkips cl rq v3
+  · exact Or.inr (applyStepCl_skip hs h).2
+  · exact Or.inl (applyStep_of_Cl hs h)
+
+/-- A step that keeps the chain and the log as `applyStep`, kept by a skip too. -/
+theorem applyStepCl_keep {cl : w64} {rq : IRRModel} {v3 : Bool} {x x' : ApplyKV} {out : ApplyOut}
+    (f : applyStep rq v3 x x' out → x'.chain = x.chain ∧ x'.log = x.log)
+    (h : applyStepCl cl rq v3 x x' out) : x'.chain = x.chain ∧ x'.log = x.log := by
+  rcases applyStepCl_or h with h | h
+  · exact f h
+  · rw [h]; exact ⟨rfl, rfl⟩
+
+/-- **A request the claim never skips steps as `applyStep`, at every claim** (ledger 2026-12-07, the claim in
+`entryStep` and the waiter's result): `applyStepCl cl rq v3` is `applyStep rq v3` when no claim skips `rq`. -/
+theorem applyStepCl_free {cl : w64} {rq : IRRModel} {v3 : Bool} (hf : ∀ c, ¬ claimSkips c rq v3) :
+    applyStepCl cl rq v3 = applyStep rq v3 := by
+  funext x x' out
+  unfold applyStepCl; rw [if_neg (hf cl)]
+
+/-- **A request whose `LeaseRevokeClaim` is `0` (every client's request) steps as `applyStep`, at every
+claim** (ledger 2026-12-07): the claim changes the meaning of no existing consumer's request. -/
+theorem applyStepCl_claim0 {cl : w64} {rq : IRRModel} {v3 : Bool} (h : rq.leaseRevokeClaim = W64 0) :
+    applyStepCl cl rq v3 = applyStep rq v3 :=
+  applyStepCl_free (fun _ => not_claimSkips_claim0 h)
+
+/-- No revocation: `applyStep`, at every claim. -/
+theorem applyStepCl_kind {cl : w64} {rq : IRRModel} {v3 : Bool} (h : dispatchKind rq ≠ .leaseRevoke) :
+    applyStepCl cl rq v3 = applyStep rq v3 :=
+  applyStepCl_free (fun _ => not_claimSkips_kind h)
+
+/-- Without `v3` (a replayed entry): `applyStep`, at every claim. -/
+theorem applyStepCl_v3false {cl : w64} {rq : IRRModel} : applyStepCl cl rq false = applyStep rq false :=
+  applyStepCl_free (fun _ => not_claimSkips_false)
+
+/-- **The step the waiter of `rq` learns** (ledger 2026-12-07): `apply.Apply`'s at the apply thread's claim,
+which the waiter does not know (`resultIsW`, `resultIsWOn`, `resPostM`, `resultIsM`). For a request no claim
+skips (claim `0`, every client's; or no revocation) it is `applyStep` (`applyStepW_free`); a claimed
+revocation may have been skipped (`.rejected .notPrimary`, nothing changed). -/
+def applyStepW (rq : IRRModel) (v3 : Bool) (x x' : ApplyKV) (out : ApplyOut) : Prop :=
+  ∃ cl, applyStepCl cl rq v3 x x' out
+
+theorem applyStepW_of_Cl {cl : w64} {rq : IRRModel} {v3 : Bool} {x x' : ApplyKV} {out : ApplyOut}
+    (h : applyStepCl cl rq v3 x x' out) : applyStepW rq v3 x x' out := ⟨cl, h⟩
+
+theorem applyStepW_of {rq : IRRModel} {v3 : Bool} {x x' : ApplyKV} {out : ApplyOut}
+    (h : applyStep rq v3 x x' out) : applyStepW rq v3 x x' out :=
+  ⟨rq.leaseRevokeClaim, applyStepCl_of (fun h' => h'.2.2.2 rfl) h⟩
+
+theorem applyStepW_free {rq : IRRModel} {v3 : Bool} {x x' : ApplyKV} {out : ApplyOut}
+    (hf : ∀ c, ¬ claimSkips c rq v3) (h : applyStepW rq v3 x x' out) : applyStep rq v3 x x' out := by
+  obtain ⟨cl, h⟩ := h
+  exact applyStep_of_Cl (hf cl) h
+
+theorem applyStepW_claim0 {rq : IRRModel} {v3 : Bool} {x x' : ApplyKV} {out : ApplyOut}
+    (h0 : rq.leaseRevokeClaim = W64 0) (h : applyStepW rq v3 x x' out) : applyStep rq v3 x x' out :=
+  applyStepW_free (fun _ => not_claimSkips_claim0 h0) h
+
+theorem applyStepW_kind {rq : IRRModel} {v3 : Bool} {x x' : ApplyKV} {out : ApplyOut}
+    (hk : dispatchKind rq ≠ .leaseRevoke) (h : applyStepW rq v3 x x' out) : applyStep rq v3 x x' out :=
+  applyStepW_free (fun _ => not_claimSkips_kind hk) h
+
+/-- The waiter's step: `applyStep`, or a claimed revocation skipped (`.rejected .notPrimary`, the state kept). -/
+theorem applyStepW_cases {rq : IRRModel} {v3 : Bool} {x x' : ApplyKV} {out : ApplyOut}
+    (h : applyStepW rq v3 x x' out) :
+    applyStep rq v3 x x' out ∨
+      ((∃ c, claimSkips c rq v3) ∧ (∃ sk, out = .dispatched (.rejected .notPrimary) sk) ∧ x' = x) := by
+  obtain ⟨cl, h⟩ := h
+  by_cases hs : claimSkips cl rq v3
+  · exact Or.inr ⟨⟨cl, hs⟩, applyStepCl_skip hs h⟩
+  · exact Or.inl (applyStep_of_Cl hs h)
+
+/-- An outcome no skip has (anything but `.rejected .notPrimary`): the waiter's step is `applyStep`. -/
+theorem applyStepW_out {rq : IRRModel} {v3 : Bool} {x x' : ApplyKV} {out : ApplyOut}
+    (ho : ∀ sk, out ≠ .dispatched (.rejected .notPrimary) sk) (h : applyStepW rq v3 x x' out) :
+    applyStep rq v3 x x' out := by
+  rcases applyStepW_cases h with h | ⟨-, ⟨sk, hsk⟩, -⟩
+  · exact h
+  · exact absurd hsk (ho sk)
+
 /-- `apply.Apply`'s step from `dispatch`'s at the claim `cl` (the chain kept): a skipped revocation leaves the
 state (a rejection's log, no compaction). -/
 theorem applyStepCl_of_dispatch {cl : w64} {rq : IRRModel} {v3 : Bool} {x : ApplyKV} {o : Outcome} {sk : Bool}
@@ -524,6 +606,22 @@ theorem dispatchAnswer_nil_tr (rq : IRRModel) (log : mvcc.Log) (skip : Bool) (re
     · ipureintro; exact h
     ileft; iframe Hr
   · exact absurd rfl h'.2.1
+
+/-- (Lease timing S5 stage B, ledger 2026-12-07) **A revocation answered without an error was not skipped**: a
+skipped one is answered `ErrNotPrimary` (so a waiter's `applyStepW` with no error is `applyStep`). -/
+theorem dispatchAnswer_nil_notSkip (rq : IRRModel) (log : mvcc.Log) (skip : Bool) (resp : GoInterface)
+    (tr : Loc) (hk : dispatchKind rq = .leaseRevoke) {P : IProp GF} :
+    dispatchAnswer (GF := GF) rq log skip resp GoInterface.nil tr (.rejected .notPrimary) ⊢ P := by
+  unfold dispatchAnswer
+  rw [hk]
+  simp only [revokeOutcomeIs, rejErrIs]
+  iintro (⟨-, He⟩ | ⟨%r, -, -, He⟩)
+  · iunfold txn.errVarIs at He
+    icases He with ⟨%e, -, %h⟩
+    cases h
+  · iunfold txn.errVarIs at He
+    icases He with ⟨%e, -, %h⟩
+    cases h
 
 /-- **`dispatch`'s result** `ar`: without `v3`, `nil` (but for the first `switch`'s requests);
 else a fresh `Result`, read-only from then on, holding the answer, whose error `errors.Is` can

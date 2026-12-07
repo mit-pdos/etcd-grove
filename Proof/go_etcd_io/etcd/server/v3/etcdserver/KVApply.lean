@@ -185,9 +185,9 @@ theorem kvEntry_chainLog (c₀ : w64) (ch : apply.Chain) (lt : LeaseTable) (log 
     split <;> (try split) <;> simp [hn]
 
 /-- `batchStep` from an entry step, at `v3` as the model's. -/
-theorem batchStep_of_entryStep (c₀ : w64) (m : EntryModel) (v3 : Bool) (x x' : apply.ApplyKV)
+theorem batchStep_of_entryStep (c₀ : w64) {cl : w64} (m : EntryModel) (v3 : Bool) (x x' : apply.ApplyKV)
     (out : apply.ApplyOut) (ht : m.typ = W32 0) (hv : v3 = decide (uint.Z c₀ < uint.Z m.index))
-    (h : entryStep m v3 x x' out) : batchStep c₀ m x x' := by
+    (h : entryStep cl m v3 x x' out) : batchStep c₀ cl m x x' := by
   unfold batchStep; rw [if_pos ht]; subst hv; exact ⟨out, h⟩
 
 section lemmas
@@ -281,8 +281,8 @@ theorem kv_certPre (E : apply.AEnv GF) (γ : ServerRaftNames) (γk : KVNames)
 /-- **The apply thread's compaction revision follows the model's** (`kvCrevEntry`) on an entry
 plain in the cluster's mode: a compaction in M2's scope is neither skipped nor rejected
 (`compactPropOk`), so `Apply` dispatches it; any other request leaves the revision. -/
-theorem batchStep_crev (c₀ : w64) (lm : lease.Mode) (m : EntryModel) (x x' : apply.ApplyKV)
-    (hm : plainEntryM lm m) (h : batchStep c₀ m x x') :
+theorem batchStep_crev (c₀ : w64) {cl : w64} (lm : lease.Mode) (m : EntryModel) (x x' : apply.ApplyKV)
+    (hm : plainEntryM lm m) (h : batchStep c₀ cl m x x') :
     x'.crev = kvCrevEntry c₀ x.chain x.crev m := by
   unfold batchStep at h
   unfold kvCrevEntry
@@ -303,6 +303,11 @@ theorem batchStep_crev (c₀ : w64) (lm : lease.Mode) (m : EntryModel) (x x' : a
         · rw [hg.2.1] at hk; cases hk
         · rw [hr.2.1] at hk; cases hk
         · exact absurd hk (primaryPropOk_nonCmp rq hl)
+      -- (ledger 2026-12-07) a revocation the claim skips: no compaction, the state kept
+      by_cases hsk : apply.claimSkips cl rq (decide (uint.Z c₀ < uint.Z m.index))
+      · have hk : apply.dispatchKind rq ≠ .compaction := by rw [hsk.2.1]; decide
+        rw [(apply.applyStepCl_skip hsk hst).2]; exact (apply.dispatchCrev_nonCmp _ _ _ _ hk).symm
+      replace hst := apply.applyStep_of_Cl hsk hst
       cases out with
       | dispatched o skip => exact hst.2.2.2.2
       | skipped =>
@@ -318,7 +323,7 @@ theorem batchStep_crev (c₀ : w64) (lm : lease.Mode) (m : EntryModel) (x x' : a
 /-- The next state's compaction revision is the model's after the entry (`kvApplied_next`'s
 `hcr`). -/
 theorem crevOf_batchStep (γk : KVNames) (A : List EntryModel) (m : EntryModel)
-    (x x' : apply.ApplyKV) {lm : lease.Mode} (hm : plainEntryM lm m) (h : batchStep γk.c0 m x x')
+    (x x' : apply.ApplyKV) {lm : lease.Mode} {cl : w64} (hm : plainEntryM lm m) (h : batchStep γk.c0 cl m x x')
     (hch : x.chain = γk.ch0) (hcr : x.crev = crevOf γk A) : x'.crev = crevOf γk (A ++ [m]) := by
   rw [batchStep_crev γk.c0 lm m x x' hm h, crevOf_snoc, hch, hcr]
 

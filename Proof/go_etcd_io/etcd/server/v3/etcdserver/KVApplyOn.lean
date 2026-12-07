@@ -215,10 +215,10 @@ theorem crevOf_applyStepOn (γk : KVNames) (A : List EntryModel) (m : EntryModel
 
 /-- `crevOf_applyStepOn` at `applyEntryNormal`'s step (`entryStep`), above the start's index. -/
 theorem crevOf_entryStepOn (γk : KVNames) (A : List EntryModel) (m : EntryModel) (x x' : apply.ApplyKV)
-    (out : apply.ApplyOut)
+    (out : apply.ApplyOut) {cl : w64}
     (hok : m.data ≠ [] → ∀ rq, apply.irrDecode m.data = some rq →
       apply.dispatchKind rq = .compaction → compactPropOk rq)
-    (ht : m.typ = W32 0) (hv : uint.Z γk.c0 < uint.Z m.index) (h : entryStep m true x x' out)
+    (ht : m.typ = W32 0) (hv : uint.Z γk.c0 < uint.Z m.index) (h : entryStep cl m true x x' out)
     (hch : x.chain = γk.ch0) (hcr : x.crev = crevOf γk A) : x'.crev = crevOf γk (A ++ [m]) := by
   unfold entryStep at h
   by_cases hd : m.data = []
@@ -227,7 +227,15 @@ theorem crevOf_entryStepOn (γk : KVNames) (A : List EntryModel) (m : EntryModel
     unfold kvCrevEntry; rw [if_pos ht, if_pos hd]
   · rw [if_neg hd] at h
     obtain ⟨rq, -, hdec, -, hst⟩ := h
-    exact crevOf_applyStepOn γk A m rq true x x' out (hok hd rq hdec) ht hd hdec (decide_eq_true hv) hst hch hcr
+    -- (ledger 2026-12-07) a revocation the claim skips: no compaction, the state kept
+    by_cases hsk : apply.claimSkips cl rq true
+    · have hk : apply.dispatchKind rq ≠ .compaction := by rw [hsk.2.1]; decide
+      rw [(apply.applyStepCl_skip hsk hst).2, crevOf_snoc, ← hcr, ← hch]
+      unfold kvCrevEntry
+      rw [if_pos ht, if_neg hd, hdec, decide_eq_true hv]
+      exact (apply.dispatchCrev_nonCmp _ _ _ _ hk).symm
+    exact crevOf_applyStepOn γk A m rq true x x' out (hok hd rq hdec) ht hd hdec (decide_eq_true hv)
+      (apply.applyStep_of_Cl hsk hst) hch hcr
 
 /-- A raft entry that is not a normal one (a conf change) leaves the committed log's compaction
 revision. -/
@@ -242,8 +250,8 @@ theorem crevOf_snoc_nodata (γk : KVNames) (A : List EntryModel) (m : EntryModel
 
 /-- `crevOf_entryStepOn` for an entry of the mode-`on` log (`plainEntryOn`, any compaction mode). -/
 theorem crevOf_entryStepOn_plain {lm : lease.Mode} (γk : KVNames) (A : List EntryModel)
-    (m : EntryModel) (x x' : apply.ApplyKV) (out : apply.ApplyOut) (hp : plainEntryOn lm m)
-    (ht : m.typ = W32 0) (hv : uint.Z γk.c0 < uint.Z m.index) (h : entryStep m true x x' out)
+    (m : EntryModel) (x x' : apply.ApplyKV) (out : apply.ApplyOut) {cl : w64} (hp : plainEntryOn lm m)
+    (ht : m.typ = W32 0) (hv : uint.Z γk.c0 < uint.Z m.index) (h : entryStep cl m true x x' out)
     (hch : x.chain = γk.ch0) (hcr : x.crev = crevOf γk A) : x'.crev = crevOf γk (A ++ [m]) :=
   crevOf_entryStepOn γk A m x x' out (fun hd rq hrq hk => plainEntryOn_cmpOk hp ht hd rq hrq hk) ht hv h hch hcr
 

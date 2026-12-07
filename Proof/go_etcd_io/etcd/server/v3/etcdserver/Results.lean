@@ -121,8 +121,8 @@ open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3.etcdserver
 /-! ## One entry -/
 
 /-- The chain stays one the uber-applier builds (`alarmChain`) across an entry. -/
-theorem batchStep_alarmChain (on : Bool) (c : w64) (m : EntryModel) (y y' : apply.ApplyKV) (ns cr : Bool)
-    (h : batchStep c m y y') (hc : y.chain = apply.alarmChain on ns cr) :
+theorem batchStep_alarmChain (on : Bool) (c : w64) {cl : w64} (m : EntryModel) (y y' : apply.ApplyKV) (ns cr : Bool)
+    (h : batchStep c cl m y y') (hc : y.chain = apply.alarmChain on ns cr) :
     ∃ ns' cr', y'.chain = apply.alarmChain on ns' cr' := by
   unfold batchStep at h
   split at h
@@ -131,6 +131,10 @@ theorem batchStep_alarmChain (on : Bool) (c : w64) (m : EntryModel) (y y' : appl
     split at h
     · rw [h.1]; exact ⟨ns, cr, hc⟩
     · obtain ⟨rq, -, -, -, h⟩ := h
+      -- (ledger 2026-12-07) a revocation the claim skips keeps the state
+      rcases apply.applyStepCl_or h with h | h
+      swap
+      · rw [h]; exact ⟨ns, cr, hc⟩
       cases out with
       | skipped => rw [h.2]; exact ⟨ns, cr, hc⟩
       | rejected => rw [h.2]; exact ⟨ns, cr, hc⟩
@@ -144,7 +148,7 @@ theorem batchStep_alarmChain (on : Bool) (c : w64) (m : EntryModel) (y y' : appl
 rejected by the admin check, the state as it is; or dispatched, its outcome the chain's in the
 txn package's terms (`apply.apply_kv`). -/
 theorem entryStep_kv (m : EntryModel) (y y' : apply.ApplyKV) (out : apply.ApplyOut)
-    (rq : apply.IRRModel) (on ns cr : Bool) (h : entryStep m true y y' out)
+    (rq : apply.IRRModel) (on ns cr : Bool) {cl : w64} (h : entryStep cl m true y y' out)
     (hd : apply.irrDecode m.data = some rq) (hk : apply.isKVKind (apply.dispatchKind rq) = true)
     (hc : y.chain = apply.alarmChain on ns cr) :
     ((out = .skipped ∨ out = .rejected) ∧ y' = y) ∨
@@ -161,27 +165,32 @@ theorem entryStep_kv (m : EntryModel) (y y' : apply.ApplyKV) (out : apply.ApplyO
   · exact Or.inl ⟨Or.inl h.2, h.1⟩
   · obtain ⟨rq', -, hd', -, h⟩ := h
     rw [hd] at hd'; cases hd'
-    exact apply.apply_kv rq y y' out on ns cr hc hk h
+    -- (ledger 2026-12-07) a KV request is no revocation: no claim skips it
+    have hnr : apply.dispatchKind rq ≠ .leaseRevoke := fun h' => by rw [h'] at hk; cases hk
+    exact apply.apply_kv rq y y' out on ns cr hc hk (apply.applyStep_of_Cl (apply.not_claimSkips_kind hnr) h)
 
 /-- **A replayed entry changes nothing** (`v3 = false`). -/
-theorem entryStep_no_v3 (m : EntryModel) (y y' : apply.ApplyKV) (out : apply.ApplyOut)
-    (h : entryStep m false y y' out) : y' = y := by
+theorem entryStep_no_v3 (m : EntryModel) {cl : w64} (y y' : apply.ApplyKV) (out : apply.ApplyOut)
+    (h : entryStep cl m false y y' out) : y' = y := by
   unfold entryStep at h
   split at h
   · exact h.1
   · obtain ⟨rq, -, -, -, h⟩ := h
+    rw [apply.applyStepCl_v3false] at h
     exact apply.apply_no_v3_no_write rq y y' out h
 
 /-- **A rejected entry writes nothing**: rejected by the admin check, or dispatched to a layer's
 or the backend's rejection. -/
-theorem entryStep_rejected_no_write (m : EntryModel) (v3 : Bool) (y y' : apply.ApplyKV)
-    (out : apply.ApplyOut) (h : entryStep m v3 y y' out)
+theorem entryStep_rejected_no_write (m : EntryModel) {cl : w64} (v3 : Bool) (y y' : apply.ApplyKV)
+    (out : apply.ApplyOut) (h : entryStep cl m v3 y y' out)
     (hr : out = .rejected ∨ ∃ k sk, out = .dispatched (.rejected k) sk) : y'.log = y.log := by
   unfold entryStep at h
   split at h
   · rw [h.1]
   · obtain ⟨rq, -, -, -, h⟩ := h
-    exact apply.apply_rejected_no_write rq v3 y y' out hr h
+    rcases apply.applyStepCl_or h with h | h
+    · exact apply.apply_rejected_no_write rq v3 y y' out hr h
+    · rw [h]
 
 /-! ## The apply loop -/
 
@@ -345,13 +354,13 @@ end triples
 
 /-- **The batch, entry by entry** (`entriesStep_trace` on the batch `applyEntries` applies): the
 states `xs` the KV passes through, `xs[n]` before the `n`-th entry. -/
-theorem applyEntries_trace (c ai : w64) (ms : List EntryModel) (x x' : apply.ApplyKV)
-    (h : entriesStep c (unapplied ai ms) x x') :
+theorem applyEntries_trace (c ai : w64) (cf : List EntryModel → w64) (ms : List EntryModel) (x x' : apply.ApplyKV)
+    (h : entriesStep c cf (unapplied ai ms) x x') :
     ∃ xs : List apply.ApplyKV, xs.length = (unapplied ai ms).length + 1 ∧ xs[0]? = some x ∧
       xs[(unapplied ai ms).length]? = some x' ∧
       ∀ (n : Nat) (m : EntryModel) (y y' : apply.ApplyKV), (unapplied ai ms)[n]? = some m →
-        xs[n]? = some y → xs[n + 1]? = some y' → batchStep c m y y' :=
-  entriesStep_trace c _ x x' h
+        xs[n]? = some y → xs[n + 1]? = some y' → batchStep c (cf ((unapplied ai ms).take n)) m y y' :=
+  entriesStep_trace c cf _ x x' h
 
 /-- **Every KV entry above `ci` is applied by the client model**: in a run of a batch from a KV
 whose chain is one the uber-applier builds, each normal entry above `c` whose request is a KV
@@ -359,8 +368,8 @@ request is skipped or rejected by the admin check (the state as it is), or dispa
 outcome of the chain at the state it meets (`alarmPut`/`alarmDelete`/`alarmRange`/`alarmTxn`:
 the txn package's `putModel`/`deleteModel`/the range/`txnModel`, or a layer's rejection), which
 commits the log `o.logAfter`. -/
-theorem applyEntries_kv (c : w64) (ms : List EntryModel) (x x' : apply.ApplyKV) (on ns0 cr0 : Bool)
-    (h : entriesStep c ms x x') (hc0 : x.chain = apply.alarmChain on ns0 cr0) :
+theorem applyEntries_kv (c : w64) (cf : List EntryModel → w64) (ms : List EntryModel) (x x' : apply.ApplyKV)
+    (on ns0 cr0 : Bool) (h : entriesStep c cf ms x x') (hc0 : x.chain = apply.alarmChain on ns0 cr0) :
     ∃ xs : List apply.ApplyKV, xs.length = ms.length + 1 ∧ xs[0]? = some x ∧
       xs[ms.length]? = some x' ∧
       ∀ (n : Nat) (m : EntryModel) (y y' : apply.ApplyKV) (rq : apply.IRRModel),
@@ -377,14 +386,14 @@ theorem applyEntries_kv (c : w64) (ms : List EntryModel) (x x' : apply.ApplyKV) 
              (apply.dispatchKind rq = .range ∧ apply.alarmRange cr y.log o) ∨
              (∃ t, rq.txn = some t ∧ apply.dispatchKind rq = .txn ∧
                 apply.alarmTxn ns cr t y.log o))) := by
-  induction ms generalizing x ns0 cr0 with
+  induction ms generalizing x ns0 cr0 cf with
   | nil =>
     simp only [entriesStep] at h; subst h
     exact ⟨[x'], rfl, rfl, rfl, by simp⟩
   | cons m0 ms ih =>
     obtain ⟨x1, h1, hr⟩ := h
     obtain ⟨ns1, cr1, hc1⟩ := batchStep_alarmChain on c m0 x x1 ns0 cr0 h1 hc0
-    obtain ⟨xs, hl, h0, hL, hs⟩ := ih x1 ns1 cr1 hr hc1
+    obtain ⟨xs, hl, h0, hL, hs⟩ := ih (fun p => cf (m0 :: p)) x1 ns1 cr1 hr hc1
     refine ⟨x :: xs, by simp [hl], rfl, by simpa using hL, ?_⟩
     intro n m y y' rq hm hy hy' ht hgt hd hk
     cases n with
@@ -404,8 +413,8 @@ theorem applyEntries_kv (c : w64) (ms : List EntryModel) (x x' : apply.ApplyKV) 
 /-- **The replayed entries write nothing** (the double-apply half of the consistent-index
 guarantee, on the KV): every step of a batch at an entry at or below `ci` leaves the KV as it
 is; so a batch at or below `ci` leaves it. -/
-theorem applyEntries_replay_no_write (c : w64) (m : EntryModel) (y y' : apply.ApplyKV)
-    (h : batchStep c m y y') (hle : uint.Z m.index ≤ uint.Z c) : y' = y := by
+theorem applyEntries_replay_no_write (c : w64) {cl : w64} (m : EntryModel) (y y' : apply.ApplyKV)
+    (h : batchStep c cl m y y') (hle : uint.Z m.index ≤ uint.Z c) : y' = y := by
   unfold batchStep at h
   split at h
   · obtain ⟨out, h⟩ := h
@@ -413,20 +422,21 @@ theorem applyEntries_replay_no_write (c : w64) (m : EntryModel) (y y' : apply.Ap
     exact entryStep_no_v3 m y y' out h
   · exact h
 
-theorem applyEntries_replay_all (c : w64) (ms : List EntryModel) (x x' : apply.ApplyKV)
-    (h : entriesStep c ms x x') (hle : ∀ m ∈ ms, uint.Z m.index ≤ uint.Z c) : x' = x := by
-  induction ms generalizing x with
+theorem applyEntries_replay_all (c : w64) (cf : List EntryModel → w64) (ms : List EntryModel)
+    (x x' : apply.ApplyKV)
+    (h : entriesStep c cf ms x x') (hle : ∀ m ∈ ms, uint.Z m.index ≤ uint.Z c) : x' = x := by
+  induction ms generalizing x cf with
   | nil => exact h
   | cons m ms ih =>
     obtain ⟨x1, h1, hr⟩ := h
     have e1 := applyEntries_replay_no_write c m x x1 h1 (hle m (by simp))
     rw [e1] at hr
-    exact ih x hr (fun m' hm' => hle m' (by simp [hm']))
+    exact ih (fun p => cf (m :: p)) x hr (fun m' hm' => hle m' (by simp [hm']))
 
 /-- **A rejected entry writes nothing**: a step of a batch at a normal entry whose outcome is a
 rejection (the admin check's, or a layer's or the backend's in `dispatch`) leaves the log. -/
-theorem applyEntries_rejected_no_write (c : w64) (m : EntryModel) (y y' : apply.ApplyKV)
-    (out : apply.ApplyOut) (h : entryStep m (decide (uint.Z c < uint.Z m.index)) y y' out)
+theorem applyEntries_rejected_no_write (c : w64) {cl : w64} (m : EntryModel) (y y' : apply.ApplyKV)
+    (out : apply.ApplyOut) (h : entryStep cl m (decide (uint.Z c < uint.Z m.index)) y y' out)
     (hr : out = .rejected ∨ ∃ k sk, out = .dispatched (.rejected k) sk) : y'.log = y.log :=
   entryStep_rejected_no_write m _ y y' out h hr
 
@@ -514,7 +524,7 @@ theorem request_delivered [HasExt clockExt] (s : Loc) (γ : ApplyNames) (ci : Lo
         (Val #e)) (Val #v3))
     {{ RET #(); applyBackend γ ci b ∗ ciRaftTerm γ.ci rt ∗ srvLgReader s ∗ srvGoRes s ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvFS s ∗
         (∃ (x' : apply.ApplyKV) (out : apply.ApplyOut), srvApplyKV s E ρ.wait x' ∗
-          ⌜entryStep m v3 x x' out⌝ ∗ (⌜out.waived = false⌝ ∨ waitGone ρ.wait id t) ∗
+          ⌜entryStep (srvClaimM false γr A) m v3 x x' out⌝ ∗ (⌜out.waived = false⌝ ∨ waitGone ρ.wait id t) ∗
           srvAppliedPre γr v m.index x'.log ∗ kvApplied γr.raft γr.kv (A ++ [m]) x' ∗
           srvRest E γr (A ++ [m])) ∗
         (if v3 then iprop(ciApplying ci m.index m.term ∗

@@ -2603,6 +2603,14 @@ theorem applyStep_grow {rq : apply.IRRModel} {v3 : Bool} {x x' : apply.ApplyKV}
       · exact chainStep_grow _ hd
       · left; exact hd
 
+/-- `applyStep_grow` at a claim: a skip keeps the log (ledger 2026-12-07). -/
+theorem applyStepCl_grow {cl : w64} {rq : apply.IRRModel} {v3 : Bool} {x x' : apply.ApplyKV}
+    {out : apply.ApplyOut} (h : apply.applyStepCl cl rq v3 x x' out) :
+    x'.log = x.log ∨ ∃ cs, x'.log = x.log ++ [cs] := by
+  rcases apply.applyStepCl_or h with h | h
+  · exact applyStep_grow h
+  · rw [h]; left; rfl
+
 /-! ### Floors (the vertical slice's unit V2) -/
 
 end wait
@@ -2867,12 +2875,14 @@ the outcome is not waived (`out.waived = false`: the apply thread found the id r
 transaction's ranges were run): a result reaches the registered proposer only then. (Strict M1,
 2026-11-06, the client/v3 track's request, decided by the coordinator) The log after's receipt
 `⧖ (logCh y'.log)`, well formed and short (the writer's facts, `srvApi.writer_facts`): what the
-clients' `kvLogOk` of the state after a write takes. -/
+clients' `kvLogOk` of the state after a write takes. (Ledger 2026-12-07) The step is the apply thread's at its
+lease-primary claim, which the waiter does not know (`apply.applyStepW`): `applyStep` for a request with claim `0`
+(`apply.applyStepW_claim0`), a claimed revocation possibly skipped. -/
 def resultIsW (E : apply.AEnv GF) (γr : ReadNames) (rq : apply.IRRModel) (F : mvcc.Log)
     (ar : Loc) (lb : mvcc.Log) : IProp GF :=
   iprop(⌜ar ≠ null⌝ ∗
     ∃ (y y' : apply.ApplyKV) (out : apply.ApplyOut),
-      ⌜apply.applyStep rq true y y' out ∧ apply.applyFloorOk rq true F y.log out ∧ y.log = lb ∧
+      ⌜apply.applyStepW rq true y y' out ∧ apply.applyFloorOk rq true F y.log out ∧ y.log = lb ∧
         out.waived = false⌝ ∗
       ⌜y.chain.authOn = E.authOn⌝ ∗
       apply.applyResultIs rq true y.log ar out ∗

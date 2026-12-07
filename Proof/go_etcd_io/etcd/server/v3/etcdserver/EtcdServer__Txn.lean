@@ -994,7 +994,7 @@ theorem EtcdServer.Txn.wp_proof
       iunfold txnPermit at Hnp
       icases Hnp with ⟨%Htp, Hnp⟩
       wp_apply hRR s E ρ ctx3 _ «$a1_ptr» (irrTxn tw) (fun L => kvRes γc Q (kvStateOf (kvModel ρ.kv L)))
-          F rfl (apply.irrDepthOk_irrTxn (Hdpt hro)) (by simp [apply.dispatchKind, irrTxn, apply.irrEmpty])
+          F rfl (apply.irrDepthOk_irrTxn (Hdpt hro)) (by simp [apply.dispatchKind, irrTxn, apply.irrEmpty]) rfl
           $$ [Hlt Hard Hcred Header Hnp] as %resp %err ⟨Hlt, Hard, Hres⟩
       · iframe # Hlt Hard Hcred
         isplitl [Hnp]
@@ -1305,7 +1305,7 @@ theorem EtcdServer.Txn.wp_proof
           iexists tw
           isplitr; · ipureintro; rfl
           icases Hfail with (⟨%hm, %rq', %Hwire, Herr, #Hhb⟩ | Hdep)
-          · ihave Herr := appliedErr_of_M _ _ _ _ _ _ $$ Herr
+          · ihave Herr := appliedErr_of_M _ _ _ rq' _ _ (by subst Hwire; rfl) $$ Herr
             ileft; iexists hm, rq'; iframe Herr
             isplitr
             · ipureintro; exact Hwire

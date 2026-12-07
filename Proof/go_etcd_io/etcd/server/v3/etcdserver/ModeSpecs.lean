@@ -121,14 +121,14 @@ abbrev EtcdServer.applyEntryNormal.specOff : Prop :=
   {{ RET #(); applyBackend γ ci b ∗ ciRaftTerm γ.ci rt ∗ srvLgReader s ∗ srvGoRes s ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvFS s ∗
       (if v3 then iprop(
         (∃ (x' : apply.ApplyKV) (out : apply.ApplyOut), srvApplyKV s E ρ.wait x' ∗
-          ⌜entryStep m true x x' out⌝ ∗ entryDelivered ρ.wait m ot out ∗
+          ⌜entryStep (srvClaimM false γr A) m true x x' out⌝ ∗ entryDelivered ρ.wait m ot out ∗
           srvAppliedPre γr v m.index x'.log ∗ kvApplied γr.raft γr.kv (A ++ [m]) x' ∗
           srvRest E γr (A ++ [m])) ∗
         (ciApplying ci m.index m.term ∗
           ∃ eff : w64, applyThread γ ⟨m.index, m.index, eff, false⟩))
       else iprop(
         (∃ (x' : apply.ApplyKV) (out : apply.ApplyOut), srvApplyKV s E ρ.wait x' ∗
-          ⌜entryStep m false x x' out⌝) ∗
+          ⌜entryStep (W64 0) m false x x' out⌝) ∗
         srvRestRp E γr A₀ (restEntryV2 m r) ∗ applyThread γ st)) }}
 
 /-- **`spec` in the auth mode `on`** (a corollary, `spec_on`) (the auth plan's E3o, 2026-10-27; `notes/decisions.md`, "E3o of
@@ -177,7 +177,7 @@ abbrev EtcdServer.applyEntryNormal.specOn : Prop :=
   {{ RET #(); applyBackend γ ci b ∗ ciRaftTerm γ.ci rt ∗ srvLgReader s ∗ srvGoRes s ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvFS s ∗
       (if v3 then iprop(
         (∃ (x' : apply.ApplyKV) (out : apply.ApplyOut) (sa' : auth.AuthState),
-          srvApplyKVOn s E ρ.wait x' sa' ∗ ⌜entryStep m true x x' out⌝ ∗
+          srvApplyKVOn s E ρ.wait x' sa' ∗ ⌜entryStep (srvClaimM true γr A) m true x x' out⌝ ∗
           entryDelivered ρ.wait m ot out ∗ srvAppliedPre γr v m.index x'.log ∗
           kvAppliedOn γr.raft γr.kv (A ++ [m]) x' sa' (kvLeases γr.kv (A ++ [m])) ∗ srvRestM true E γr (A ++ [m])) ∗
         (ciApplying ci m.index m.term ∗
@@ -185,7 +185,7 @@ abbrev EtcdServer.applyEntryNormal.specOn : Prop :=
         srvTokRights E m.index)
       else iprop(
         (∃ (x' : apply.ApplyKV) (out : apply.ApplyOut), srvApplyKVOn s E ρ.wait x' sa ∗
-          ⌜entryStep m false x x' out⌝) ∗
+          ⌜entryStep (W64 0) m false x x' out⌝) ∗
         srvRestRpM true E γr A₀ (restEntryV2 m r) ∗ applyThread γ st)) }}
 
 /-- **`specOff`**, `spec` with auth off (the auth-mode merge's corollary). -/
@@ -375,6 +375,9 @@ abbrev EtcdServer.raftRequest.specOff : Prop :=
   -- (2026-11-02, the cluster-rows stage) no attribute request: the monitors' alone propose them
   -- (`reqPropOkM`'s `attrIdOk`)
   apply.dispatchKind rq ≠ .clusterMemberAttrSet →
+  -- (ledger 2026-12-07) a request with claim `0` (every client's: `Put`, `DeleteRange`, `Txn`): its error is
+  -- `appliedErr`'s, at `applyStep` (a claimed revocation's waiter learns the step at the apply thread's claim)
+  rq.leaseRevokeClaim = W64 0 →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       isServerReq s E ρ ∗ srvLeadTimeReader s ∗ E.RD ∗ idCred ρ.ids 1 ∗ context.isContext ctx cd ∗ context.libCtxOk ctx ∗
       trace.spanCtxOk ctx ∗ context.startTimeOk ctx ∗ irrNoHdrIs p rq ∗ reqPropOk ρ.kv rq Qr ∗
@@ -483,7 +486,7 @@ theorem EtcdServer.processInternalRaftRequestOnce.spec_off
 theorem EtcdServer.raftRequest.spec_off
     (h : EtcdServer.raftRequest.spec (GF := GF) (hG := hG)) :
     EtcdServer.raftRequest.specOff (GF := GF) (hG := hG) := by
-  intro s E ρ ctx cd p rq Qr F Hid0 Hdpt Hka
+  intro s E ρ ctx cd p rq Qr F Hid0 Hdpt Hka Hcl0
   iintro %Φ Hpre HΦ
   icases Hpre with ⟨Ha, #Hb, Hc, Hd, He, Hf, #Hlib, Hsp, #Hst, Hg, Hok, Hi, Hj⟩
   ihave %hon := isServerReq_authOn s E ρ $$ Hb
@@ -522,7 +525,7 @@ theorem EtcdServer.raftRequest.spec_off
     · iframe HaE
       isplitr
       · ipureintro; exact Hr
-      ihave Ha := appliedErr_of_M _ E ρ rq' F _ $$ Ha
+      ihave Ha := appliedErr_of_M _ E ρ rq' F _ (by subst Hw; exact Hcl0) $$ Ha
       ileft; iexists hm, rq'; iframe Ha; ipureintro; exact Hw
     · iframe HaE Hdep
       ipureintro; exact Hr
