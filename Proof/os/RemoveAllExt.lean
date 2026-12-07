@@ -53,7 +53,7 @@ theorem wp_osRmdirS_nonempty (R : Roots) (d b : GoString) (j J : Ino) (N : NameS
     simp only [IsFsStep] at Hst
     obtain ⟨p', k', s', hv, -, -, hres⟩ := Hst
     obtain ⟨rfl, rfl⟩ := tokPath_inj hv
-    rcases hres with ⟨J', -, -, ⟨hl, hempty⟩, -⟩ | ⟨e, he0, rfl, rfl⟩
+    rcases hres with ⟨-, J', -, -, ⟨hl, hempty⟩, -⟩ | ⟨e, he0, rfl, rfl⟩
     · rw [hp.2.1] at hl
       cases hl
       have := hempty c

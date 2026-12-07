@@ -56,11 +56,12 @@ file** while `Open` runs (`hd : OpenHold`, `Spec/go_etcd_io/bbolt/ApiOpen.lean`)
   (`osNames j (.only [b]) 1 h`) and `nameHolds h b D` (a mappable file holding `D` at `b`, `fileHoldsM`:
   at most `maxMapSize` bytes, else `mmap` fails with "mmap too large"; or nothing, `D = ∅`, and `Open`
   creates the file), or a directory at `b` (`os.OpenFile` with `O_CREATE` fails on it with no effect,
-  `EISDIR`: then only the error, the claim given back unchanged), the claim coming back as the open left it (`crOut`, `Spec/os/OpenFileS.lean`); options
+  `EISDIR`: then only the error, the claim given back unchanged), or a path `d/b` that does not fit
+  (`¬ PathFits (child d b)`: `os.OpenFile` fails with no effect, then only the error; #88 option (e)), the claim coming back as the open left it (`crOut`, `Spec/os/OpenFileS.lean`); options
   under which `Open` has no error of its own (`optsAtNoErrS`: no `Timeout`, so a `flock` conflict is
   retried; `NoFreelistSync`, so no write transaction is committed; an `InitialMmapSize` `mmapSize`
   accepts), and at the sync index `sy` (KC-15) `NoSync`/`NoGrowSync` off. On success all of the committed
-  data `boltState γ 1 D`, the closer token `boltCloser γ` (`DB.Close` consumes it) and, when `sy`,
+  data `boltState γ 1 D`, the path's fitting (`openFits`: `PathFits (child d b)`), the closer token `boltCloser γ` (`DB.Close` consumes it) and, when `sy`,
   `boltSyncs γ` (`Open` stores both fields from the options, never written again). On an error the file
   is lost to the caller (`init` may have written part of it).
 - **`inv qo r Q`** (crash mode, W6, the dual of `DB.Close.spec` at `inv`): the file lives in the caller's own
@@ -103,14 +104,14 @@ abbrev Open.spec : Prop :=
     (D : Data),
   NameOk b → mode &&& W32 0o600 = W32 0o600 → openPrem hd h b →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt ∗ osInv ∗ ⌜↑N ## ↑osN⌝ ∗
-      osSharedInv R ∗ osPathS R d dq j ∗ osCallPerm (callKey R d) qc ∗ openHold hd N j b h D ∗
+      osSharedInv R ∗ osPathS R d dq j ∗ osCallPerm (callKey R d) qc ∗ openHold hd N d j b h D ∗
       openOpts hd opts dqo o ∗ ⌜o.ok⌝ ∗ (⌜o.logger = GoInterface.nil⌝ ∨ boltLogger o.logger) }}
     (App (App (App (Val (@! go_etcd_io.bbolt.Open)) (Val #(child d b))) (Val #mode)) (Val #opts))
   {{ (db : Loc) (err : GoInterface), RET (PairV #db #err); openOpts hd opts dqo o ∗
       osPathS R d dq j ∗ osCallPerm (callKey R d) qc ∗
       (∃ oc : Option (Nat × Nat × Ino), openOut hd j b h oc ∗
         ((⌜err = GoInterface.nil⌝ ∗ ∃ (γ : BoltName) (i : Ino),
-            ⌜γ.ns = N ∧ γ.lvl = l ∧ crIno b h oc i⌝ ∗ isBolt db γ ∗ boltIno γ i ∗ openGot hd γ i D ∗
+            ⌜γ.ns = N ∧ γ.lvl = l ∧ crIno b h oc i ∧ openFits hd (child d b)⌝ ∗ isBolt db γ ∗ boltIno γ i ∗ openGot hd γ i D ∗
             openDur hd oc) ∨
          ⌜err ≠ GoInterface.nil ∧
            ((∀ J, h.cur !! b ≠ some (.dir J)) → ¬ FsNoErr ∨ ¬ PathFits (child d b))⌝)) }}

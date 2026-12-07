@@ -365,20 +365,6 @@ theorem os.model.wp_openLoop_spine (p : GoString) (R : Roots) (j : Ino) (dq : DF
   · ileft; ipureintro; exact he.1
   · iright; iexact Ho
 
-/-- `model.closeFd` of a shared directory fd. -/
-theorem os.model.wp_closeFd_dir (fd : w64) (j : Ino) (ph : DirPhS) :
-    {{ osInv (GF := GF) ∗ osDirFdS fd j ph }}
-      (App (Val (@! os.modelCloseFd)) (Val #fd))
-    {{ RET #(); True }} := by
-  wp_start as ⟨#Hos, Hfd⟩
-  try wp_auto
-  wp_stub os.fsFdKind.impl
-  wp_apply wp_osFdKindDirS fd j ph CoPset.subseteq_top $$ Hos Hfd as Hfd
-  try wp_auto
-  wp_stub os.fsDirClose.impl
-  wp_apply wp_osDirCloseS fd j ph CoPset.subseteq_top $$ Hos Hfd as %e
-  iapply HΦ; itrivial
-
 /-- `rmAllOut` with `b` still the directory `J`. -/
 def os.rmPresent (j : Ino) (b : GoString) (J : Ino) (h hJ0 : NamesH) : IProp GF :=
   iprop(∃ hJ', osNames j (.only [b]) (DFrac.own 1) h ∗ osNames J (.except []) (DFrac.own 1) hJ' ∗
@@ -445,79 +431,6 @@ theorem os.model.wp_unlinkLoop_dirSt (d b : GoString) (j J : Ino) (R : Roots) (d
   isplitr
   · ipureintro; exact he
   iapply os.rmAllOutP_out $$ Hst
-
-/-- `open` loop (read-only) on the directory `d/b` (the state `rmAllOut`): an error, or a shared
-directory fd on `J`, `b` still `J`. -/
-theorem os.model.wp_openLoop_dirStW (d b : GoString) (j J : Ino) (R : Roots) (qd : Qp)
-    (h hJ0 : NamesH) (qc : Qp) (hb : NameOk b) (hJ : h.cur !! b = some (.dir J)) :
-    {{ osInv (GF := GF) ∗ osSharedInv R ∗ osPathS R d (DFrac.own qd) j ∗ rmAllOut j b J h hJ0 ∗
-        osCallPerm (callKey R d) qc }}
-      (App (Val (@! os.modelOpenLoop)) (Val #(child d b)))
-    {{ (fd e : w64), RET (PairV #fd #e); osPathS R d (DFrac.own qd) j ∗ osCallPerm (callKey R d) qc ∗
-        ((⌜e ≠ 0⌝ ∗ os.rmAllOutP j b J h hJ0 (e ≠ 2)) ∨
-         (⌜e = 0⌝ ∗ osDirFdS fd J .idle ∗ os.rmPresent j b J h hJ0)) }} := by
-  iintro %Φ ⟨#Hos, #Hsi, Hp, Hst, Hperm⟩ HΦ
-  isimp only [rmAllOut] at Hst
-  icases Hst with ⟨%h', %hJ', Hb, HJ, %hsub, Hor⟩
-  icases Hor with (%hh | ⟨%x, %s, Hlog, %hlog⟩)
-  · subst hh
-    icases osCallPerm_child R d b _ _ _ $$ Hp Hperm with ⟨Hp, Hperm⟩
-    icases os.osPathS_borrow R d b j J qd h' hb hJ $$ [Hp Hb] with ⟨%ε, Hpc, Hback⟩
-    · iframe
-    wp_apply os.model.wp_openLoop_spineW (child d b) R J (DFrac.own ε) qc $$ [Hpc Hperm]
-      as %fd %e ⟨Hpc, Hperm, Ho⟩
-    · iframe; iframe #
-    icases Hback $$ Hpc with ⟨Hp, Hb⟩
-    icases osCallPerm_unchild R d b _ _ _ $$ Hp Hperm with ⟨Hp, Hperm⟩
-    iapply HΦ
-    iframe
-    icases Ho with (%he | ⟨%he, Hfd⟩)
-    · ileft
-      isplitr
-      · ipureintro; exact he.1
-      unfold os.rmAllOutP
-      iexists h', hJ'; iframe; isplitr
-      · ipureintro; exact hsub
-      ileft; ipureintro; exact ⟨rfl, he.2⟩
-    · iright
-      iframe
-      isplitr
-      · ipureintro; exact he
-      unfold os.rmPresent
-      iexists hJ'; iframe; ipureintro; exact hsub
-  · obtain ⟨rfl, hemp⟩ := hlog
-    wp_apply os.model.wp_openLoop_leaf d b R j (DFrac.own qd) (DFrac.own 1) _ qc hb
-      (fun J' hi => by rw [os.rmDir_cur_none] at hi; cases hi) $$ [Hp Hb Hperm]
-      as %fd %e ⟨Hp, Hb, Hperm, %hne, -⟩
-    · iframe; iframe #
-    iapply HΦ
-    iframe
-    ileft
-    isplitr
-    · ipureintro; exact hne (os.rmDir_cur_none _ _ _ _ _ _)
-    unfold os.rmAllOutP
-    iexists _, hJ'; iframe; isplitr
-    · ipureintro; exact hsub
-    iright; iexists x, s; iframe; ipureintro; exact ⟨rfl, hemp⟩
-
-theorem os.model.wp_openLoop_dirSt (d b : GoString) (j J : Ino) (R : Roots) (qd : Qp)
-    (h hJ0 : NamesH) (qc : Qp) (hb : NameOk b) (hJ : h.cur !! b = some (.dir J)) :
-    {{ osInv (GF := GF) ∗ osSharedInv R ∗ osPathS R d (DFrac.own qd) j ∗ rmAllOut j b J h hJ0 ∗
-        osCallPerm (callKey R d) qc }}
-      (App (Val (@! os.modelOpenLoop)) (Val #(child d b)))
-    {{ (fd e : w64), RET (PairV #fd #e); osPathS R d (DFrac.own qd) j ∗ osCallPerm (callKey R d) qc ∗
-        ((⌜e ≠ 0⌝ ∗ rmAllOut j b J h hJ0) ∨
-         (⌜e = 0⌝ ∗ osDirFdS fd J .idle ∗ os.rmPresent j b J h hJ0)) }} := by
-  iintro %Φ Hpre HΦ
-  wp_apply os.model.wp_openLoop_dirStW d b j J R qd h hJ0 qc hb hJ $$ Hpre as %fd %e ⟨Hp, Hperm, Ho⟩
-  iapply HΦ
-  iframe
-  icases Ho with (⟨%he, Hst⟩ | Ho)
-  · ileft
-    isplitr
-    · ipureintro; exact he
-    iapply os.rmAllOutP_out $$ Hst
-  · iright; iexact Ho
 
 end proof
 

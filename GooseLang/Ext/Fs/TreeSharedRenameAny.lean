@@ -51,7 +51,7 @@ theorem renameDirStep_cases {st : OsState} {d bs bt : GoString} {j J : Ino}
   obtain ⟨s1, t1, k', start, hv, -, -, -, hk', -, hres⟩ := Hst
   obtain ⟨rfl, rfl, rfl⟩ := tokPair_inj hv
   have hse := calls_start hcall hk'; simp only [Prod.mk.injEq] at hse; rw [hse.1] at hres
-  rcases hres with ⟨hok, o, ho, hr⟩ | ⟨hst, -, -, -⟩ | ⟨e, he, rfl, rfl⟩
+  rcases hres with ⟨-, -, hok, o, ho, hr⟩ | ⟨-, hst, -, -, -⟩ | ⟨e, he, rfl, rfl⟩
   · have hss : st.lookup (child d bs) = some (.dir J) := by
       rw [lookup_child hw.roots hd hbs]; exact hsrc
     have htt : st.lookup (child d bt) = st.tree.entry j bt := lookup_child hw.roots hd hbt

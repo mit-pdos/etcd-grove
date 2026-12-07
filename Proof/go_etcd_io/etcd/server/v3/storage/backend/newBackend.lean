@@ -108,9 +108,9 @@ private theorem bbolt.kvGlue_Open
         iexact Hl
     have h'' := h' (.caller (!u)) (dbNs (child d b)) 0 R d b dqp j qc hn mode opts dq (o.toBolt false f) D hb hpm
       trivial
-    dsimp only [bbolt.openHold, bbolt.openOpts, bbolt.openOut, bbolt.openGot] at h''
+    dsimp only [bbolt.openHold, bbolt.openOpts, bbolt.openOut, bbolt.openGot, bbolt.openFits] at h''
     icases bbolt.nameHolds_notDir hn b D $$ Hnh with ⟨Hnh, %hnd⟩
-    ihave Hnh : (bbolt.nameHolds hn b D ∨ ⌜∃ J, hn.cur !! b = some (.dir J)⌝) $$ [Hnh]
+    ihave Hnh : (bbolt.nameHolds hn b D ∨ ⌜∃ J, hn.cur !! b = some (.dir J)⌝ ∨ ⌜¬ PathFits (child d b)⌝) $$ [Hnh]
     · ileft; iexact Hnh
     wp_apply h''
       $$ [$Hpkg $Hinv $Hsh $Hpath $Hcp $Hnm $Hnh $Hbo $Hlog']
@@ -120,7 +120,7 @@ private theorem bbolt.kvGlue_Open
     icases Hres with (⟨%He, %γ, %i, %hnc, #Hdb, #Hino, ⟨Hst, Hcl, Hwr, Hsy⟩, -⟩ | %Hbad)
     rotate_left
     · exact (Hbad.2 hnd).elim (absurd hne) (absurd hfit)
-    obtain ⟨hns, hl0, hci⟩ := hnc
+    obtain ⟨hns, hl0, hci, -⟩ := hnc
     icases crOut_file j b hn (DFrac.own 1) oc i hci $$ Hcr with ⟨%h'', Hnm, %hh'⟩
     ihave Hbo := Hback $$ Hbo
     iapply HΦ
@@ -579,7 +579,7 @@ private theorem bbolt.kvGlue_OpenC
         exact ⟨hne, (fun J hJ => by rw [hcur] at hJ; cases hJ), rfl, i0, hcur⟩)
     have hof : bbolt.openFileC (GF := GF) hn b D = bbolt.fileHoldsMDurCI i0 D := by
       unfold bbolt.openFileC; rw [hcur]
-    dsimp only [bbolt.openHold, bbolt.openOpts, bbolt.openOut, bbolt.openGot] at h''
+    dsimp only [bbolt.openHold, bbolt.openOpts, bbolt.openOut, bbolt.openGot, bbolt.openFits] at h''
     rw [hof] at h''
     wp_apply h''
       $$ [$Hpkg $Hinv $Hsh $Hpath $Hcp $Hbo $Hlog' $Hlb $Hau']

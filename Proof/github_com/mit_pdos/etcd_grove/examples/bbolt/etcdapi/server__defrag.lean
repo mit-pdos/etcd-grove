@@ -11,7 +11,8 @@ whole call permission from `keyInv` (`keyInv_wborrow`: the writer's half of the 
 lends the live phase (`srvLend.law`: the cell at `lent c evs`, `srvXcl`, half of the data, `dataFits`).
 `os.Remove(db.tmp)` (`wp_rmName`, by what `db.tmp` holds: R7), `etcdOptions()` with `NoSync` set, `bolt.Open`
 of `db.tmp` at the caller's holder (`.caller false`: a fresh empty database with the whole writer right
-`boltWr γt 1 false`, or an error, or a directory left there, which `Open` refuses), `defragdb` (`dataFits`
+`boltWr γt 1 false` and `PathFits (dir/db.tmp)`, `openFits`; or an error: a directory left there, or a path that
+does not fit, both of which `Open` refuses, #88 option (e)), `defragdb` (`dataFits`
 from the lend: R5; R6 is `defragdb`'s own proof; the writer right lent and given back). A failure so far:
 `tmpdb.Close()` (`.tok`), `os.Remove(db.tmp)`, `srvUnlend.law`, `codeErr`. Then `s.db.Close()` at bbolt's
 crash record (`.inv true`, `srvClose.law`: `lent → closed`), `tmpdb.Sync()` (`DB.Sync.spec`: the writer right
@@ -20,9 +21,10 @@ synced, `boltWr γt 1 true`) and `tmpdb.Close()` at `.caller true` (`DB.Close.sp
 (the rename's entry committed: `dbNameCrash_logged`), `bolt.Open(db)` at the crash invariant's holder
 (`.inv (some ½) ½`, `srvReopenAU.law`: `closed → opening`), `srvOpened.law` (`opening → live`, with `Open`'s
 writer right), `s.db = db`, the permission back (`keyInv_wreturn`), `Unlock`. Every panic is unreachable
-under `FsNoErr` and `srvMu`'s `PathFits (dir/db.tmp)` (R2).
+under `FsNoErr` and the `PathFits (dir/db.tmp)` that `bolt.Open(db.tmp)`'s success gives (R2; then `dir/db` and
+`dir` fit too, its prefixes).
 
-The interim axiom's obligations, discharged: R1 by `srvXcl`; R2 is `srvMu`'s premise; R3 (a crash between the
+The interim axiom's obligations, discharged: R1 by `srvXcl`; R2 by `Open`'s `openFits` (#88 option (e), change 3: no longer a premise of `srvMu`); R3 (a crash between the
 rename and `syncDir`) by `srvRename.law`, which adds the copy to the closed phase's files `I` at the rename's
 commit, and `srvCrash.law`, which covers `closed`; R4 by bbolt R4-A (`DB.Sync.spec`, `Close` at
 `caller true`); R5 by `srvLend.law`'s `dataFits`; R6 by `defragdb.wp_proof` (H67, with `Bucket.Put`'s
@@ -255,7 +257,7 @@ theorem server.defrag.wp_proof
   ihave #Pbolt : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt $$ []
   · iPkgInit
   iunfold srvMu at Hmu
-  icases Hmu with ⟨%R, %dir, %j, %γs, #Hdir, #Hsi, %hfits, #Hguard, -, #Hsa⟩
+  icases Hmu with ⟨%R, %dir, %j, %γs, #Hdir, #Hsi, #Hguard, -, #Hsa⟩
   ihave #Hsa' := Hsa
   iunfold srvSnapAt at Hsa'
   icases Hsa' with ⟨-, #Hos, -, #Hkey, -⟩
@@ -299,19 +301,22 @@ theorem server.defrag.wp_proof
   ihave Hopts := Hback $$ Hf
   ihave Hopts : bbolt.openOpts (GF := GF) (.caller false) opts (DFrac.own 1) etcdOptsM $$ [Hopts]
   · unfold bbolt.openOpts; iexact Hopts
-  -- `bolt.Open(db.tmp)`, the caller's: absent (a fresh database) or a directory (an error)
-  have hnameH : h1.cur !! tmpName = none ∨ ∃ J, h1.cur !! tmpName = some (.dir J) := by
-    rcases hh : h1.cur !! tmpName with _ | nd
-    · exact .inl rfl
-    · rcases nd with i | J
-      · exact absurd hh (hnf ⟨hne.on, hfits⟩ i)
-      · exact .inr ⟨J, rfl⟩
-  ihave Hhold : bbolt.openHold (GF := GF) (.caller false) dbN sn.dir tmpName h1 ∅ $$ [Htn]
+  -- `bolt.Open(db.tmp)`, the caller's: absent (a fresh database), a directory (an error), or at a path that
+  -- does not fit (an error with no effect: #88 option (e))
+  ihave Hhold : bbolt.openHold (GF := GF) (.caller false) dbN dir sn.dir tmpName h1 ∅ $$ [Htn]
   · simp only [bbolt.openHold]
     iframe Htn
-    rcases hnameH with hn | hdir
-    · ileft; unfold bbolt.nameHolds; iright; ipureintro; exact ⟨hn, rfl⟩
-    · iright; ipureintro; exact hdir
+    by_cases hpf : Fs.PathFits (Fs.child dir tmpName)
+    · have hnameH : h1.cur !! tmpName = none ∨ ∃ J, h1.cur !! tmpName = some (.dir J) := by
+        rcases hh : h1.cur !! tmpName with _ | nd
+        · exact .inl rfl
+        · rcases nd with i | J
+          · exact absurd hh (hnf ⟨hne.on, hpf⟩ i)
+          · exact .inr ⟨J, rfl⟩
+      rcases hnameH with hn | hdir
+      · ileft; unfold bbolt.nameHolds; iright; ipureintro; exact ⟨hn, rfl⟩
+      · iright; ileft; ipureintro; exact hdir
+    · iright; iright; ipureintro; exact hpf
   wp_apply (hOpen (.caller false) dbN 2 R dir tmpName (DFrac.own 1) sn.dir 1 h1 (W32 384) opts
       (DFrac.own 1) etcdOptsM ∅ defrag_tmpName_ok (by decide) trivial)
     $$ [$Pbolt $Hos $Hsi $Hpath $Hperm $Hhold $Hopts]
@@ -324,7 +329,7 @@ theorem server.defrag.wp_proof
     ileft; ipureintro; rfl
   ihave Hco : crOut sn.dir tmpName h1 (DFrac.own 1) oc $$ [Hco]
   · simp only [bbolt.openOut]; iexact Hco
-  icases Hor with (⟨%hoe, %γt, %i', ⟨%hns, %hlvl, %hci⟩, #Htdb, #Htino, Hgot, -⟩ | %hoe)
+  icases Hor with (⟨%hoe, %γt, %i', ⟨%hns, %hlvl, %hci, %hfits⟩, #Htdb, #Htino, Hgot, -⟩ | %hoe)
   rotate_left
   · -- `bolt.Open` of `db.tmp` failed: `os.Remove(db.tmp)`, the lend undone, `codeErr`
     obtain ⟨hne', -⟩ := hoe
@@ -361,6 +366,8 @@ theorem server.defrag.wp_proof
     iframe Hl1
     ipureintro; right; rfl
   subst hoe
+  -- the path fits (`Open`'s success at the caller's holder), and so do its prefixes `dir/db` and `dir`
+  replace hfits : Fs.PathFits (Fs.child dir tmpName) := hfits
   try wp_auto
   ihave Hgot : iprop(bbolt.boltState γt 1 ∅ ∗ bbolt.boltCloser γt ∗ bbolt.boltWr γt 1 false) $$ [Hgot]
   · simp only [bbolt.openGot]
@@ -507,7 +514,7 @@ theorem server.defrag.wp_proof
   wp_apply wp_opts as %opts2 ⟨Hopts2, %hok2⟩
   ihave Hau := hReopen g sn evs _ i' hcur $$ [$Hsrv $Hlog $Hcell $Hdnc']
   ihave Hhold : bbolt.openHold (GF := GF) (.inv (some (1 : Qp).half) (1 : Qp).half
-      (fun γ i => srvCell sn (1 : Qp).half (.opening γ i))) dbN sn.dir dbName
+      (fun γ i => srvCell sn (1 : Qp).half (.opening γ i))) dbN dir sn.dir dbName
       (renDbH sn.dir i' hd (some (x, s0))) (stEnd evs) $$ [Hdq Hau]
   · simp only [bbolt.openHold]
     isplitl [Hdq]
@@ -530,7 +537,7 @@ theorem server.defrag.wp_proof
     isplitr
     · ipureintro; exact hok2
     ileft; ipureintro; rfl
-  icases Hor2 with (⟨%hne2, %γ, %i, ⟨%hns2, %hlvl2, %hci2⟩, #Hndb, #Hnino, Hgot2, -⟩ | %hbad)
+  icases Hor2 with (⟨%hne2, %γ, %i, ⟨%hns2, %hlvl2, %hci2, -⟩, #Hndb, #Hnino, Hgot2, -⟩ | %hbad)
   rotate_left
   · exfalso
     exact (hbad.2 (fun J hJ => by simp at hJ)).elim (fun h => h hne)

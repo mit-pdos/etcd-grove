@@ -8,6 +8,68 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-07: `srvMu` drops `⌜PathFits (dir/db.tmp)⌝`: `server.defrag` gets it from `bolt.Open(db.tmp)`'s success (#88 option (e), change 3; track i88w, helper H77; decided, OK coordinator-E #88 7473736040)
+
+- **Spec.** etcdapi's server vocabulary (`Proof/github_com/mit_pdos/etcd_grove/examples/bbolt/etcdapi/SrvDefs.lean`):
+  `srvMu s g sn`, in the pre of `server.defrag.spec` and `server.serve.spec` (both proved) and built by `Server`'s
+  proof. No spec-plan counterpart (the workload is this repository's).
+- **Defect.** `srvMu` carried `⌜Fs.PathFits (Fs.child dir tmpName)⌝` for `server.defrag`'s path calls (R2), which
+  `Server` could not discharge: nothing it runs checks `d.Dir`'s length, so its proof isolated the fact as the gap lemma
+  `gap_tmpFits` (`sorry`), and the top level quantifies over every directory.
+- **Evidence.** The Go returns `codeErr`, never panics, when `dir/db.tmp` does not fit: `bolt.Open(db.tmp)` fails there
+  with no effect (R2: a path call on a path that does not fit fails; change 1's `os.OpenFile`, change 2's `openHold`
+  third disjunct), and on success `Open` gives `openFits (.caller _) (dir/db.tmp)` = `PathFits (dir/db.tmp)` (change 2),
+  whence `PathFits (dir/db)` and `PathFits dir` by prefix (`defrag_pathFits_db`, `defrag_pathFits_dir`), which the later
+  calls (`Rename`, `syncDir`, the second `Open`) need.
+- **Change.** `srvMu`'s existential loses the conjunct; `server.serve`'s proof drops its unused binders; `server.defrag`'s
+  proof case-splits on `PathFits (dir/db.tmp)` before the first `Open` (fits: the stale-file argument as before; does
+  not: `openHold`'s third disjunct) and takes `PathFits` from `Open`'s success; `Server`'s `gap_tmpFits` removed. The
+  pre of both specs weakens.
+- **Decision.** OK coordinator-E #88 7473736040 (option (e), change 3).
+
+## 2026-12-07: `srvBoot` carries `⌜(dir, sn.dir) ∈ R⌝`: the server's directory is a root of the shared tree (#88 W3d gap 1; helper H71; decided, OK coordinator-E #88 7470263605)
+
+- **Spec.** etcdapi's server vocabulary (`Proof/github_com/mit_pdos/etcd_grove/examples/bbolt/etcdapi/SrvInv.lean`):
+  `srvBoot sn dir`, `Server.spec`'s pre. No spec-plan counterpart (the workload is this repository's).
+- **Defect.** `Server`'s proof gives the directory's path at the whole fraction to `s.mu`'s resource (`srvMuR … 1`) and
+  another share to `s.snapMu`'s (`snapRes`), while `Open` takes `srvBoot`'s share at `dq`; a path with components holds
+  a fraction of each component's claim (`osSpine`), so they fit only if the directory is a root (`Fs.osPathS_root`).
+  `srvBoot` did not say so: H70's proof isolated it as the gap lemma `gap_dirRoot` (`sorry`).
+- **Evidence.** True of every generation: the first's start makes `dir` a root (`srvGen`'s `⌜(dir, sn.dir) ∈ R⌝`,
+  `Start.lean`, from the top-level start condition), and `srvCrash.law` keeps the roots (`sn'.dir = sn.dir`, the same `R`);
+  both producers of `srvBoot` (`srvGen0_alloc`, `srvCrash_law_holds`) have the fact.
+- **Change.** `srvBoot`'s existential gains the pure conjunct `⌜(dir, sn.dir) ∈ R⌝` beside `Fs.osPathS R dir dq sn.dir`;
+  the producers put it in, `Server`'s proof uses it, `gap_dirRoot` removed. Rejected: shrinking `srvMuR`'s and
+  `snapRes`'s path shares to fit beside `Open`'s (more fraction bookkeeping, for a fact the deployment gives).
+- **Decision.** OK coordinator-E #88 7470263605.
+## 2026-12-07: bbolt `Open` takes a caller-held name at a path that does not fit, and gives `PathFits` on success (#88 option (e), change 2; track i88b; decided, OK coordinator-E #88 7473736040)
+
+- **Spec.** `bbolt.openHold` (`Spec/go_etcd_io/bbolt/ApiOpen.lean`) takes the directory path `d`; its `.caller` case
+  gains a third disjunct `⌜¬ PathFits (child d b)⌝`; new `bbolt.openFits hd p` (`PathFits p` at `.caller`, `True` at
+  `.inv`); `Open.spec`'s pre is `openHold hd N d j b h D` and its success's pure part gains `openFits hd (child d b)`.
+  No spec-plan counterpart.
+- **Defect.** etcdapi's `defrag` needed `PathFits (dir/db.tmp)` as a top-level premise (`srvMu`) only to rule out a
+  stale `db.tmp` it cannot remove at a path that does not fit, before `Open(db.tmp)`, and to know the path fits after
+  `Open` succeeds; the Go returns `codeErr` there, never panics (Gap 2, option (e)).
+- **Evidence.** R2's `Open` step: a path that does not fit has no success (`GooseLang/Ext/Fs/Impl.lean`); change 1
+  (entry below) gives `os.OpenFile`'s no-effect failure there; helper H72's check
+  (`/shared/tmp/zeldovich-coordinator/issue88w/h72/FINDINGS.md`).
+- **Change.** As in **Spec**; the pre weakens (a third way in), the post strengthens. Clients mechanical.
+- **Decision.** OK coordinator-E #88 7473736040 (option (e)); exact texts 7473778628.
+
+## 2026-12-07: `os.OpenFile.specCreateDirS` also covers a path that does not fit (#88 option (e), change 1; helper H76; decided, OK coordinator-E #88 7473736040)
+
+- **Spec.** `os.OpenFile.specCreateDirS` (`Spec/os/OpenFileDirS.lean`); with it the internal
+  `Fs.wp_osOpenCreateSN_dir`/`openCreateDirStep` (`Proof/os/OpenCreateDirN.lean`). No spec-plan counterpart.
+- **Defect.** bbolt's `Open` cannot be given a caller-held name at a path that does not fit (`PathFits`, R2): a stale
+  `db.tmp` under a too-long directory (defragmentation). The only spec of `os.OpenFile` with `O_CREAT` on a name whose
+  open must fail with no effect required the name to hold a directory.
+- **Evidence.** R2's `Open` step (`GooseLang/Ext/Fs/Impl.lean`): a path that does not fit has no success and fails with
+  `st' = st0` (its effectful failure needs `PathFits`); the step's `trunc → ¬ BusyAt` conjunct is a premise on the
+  target, so without `O_TRUNC` the step is never stuck there.
+- **Change.** Premise `h.cur !! b = some (.dir J)` becomes `h.cur !! b = some (.dir J) ∨ (¬ PathFits (child d b) ∧
+  (flag ||| W64 0x80000).toNat / O_TRUNC % 2 = 0)`; the post is unchanged (an error, a nil file, the claim unchanged).
+- **Decision.** OK coordinator-E #88 7473736040 (option (e), change 1).
 ## 2026-12-07: hNS H3: the first start's crash-mode boot contract (`bootstrapContractK`), `MemberDir.bootContract (gen, fresh)` over it; theorem A's open law `hBK`
 
 - **Spec.** `MemberDir.bootContract`'s `(gen, fresh)` case (`Proof/go_etcd_io/etcd/server/v3/etcdserver/MemberDir.lean`,

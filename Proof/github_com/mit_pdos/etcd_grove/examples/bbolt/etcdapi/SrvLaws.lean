@@ -1054,7 +1054,7 @@ theorem srvN_sub_open : (↑srvN : CoPset) ⊆ bbolt.boltAuMaskC dbN := by
 
 /-- **The law's update is `Open`'s holder** `.inv (some ½) ½ Q`, `Q γ i := srvCell sn ½ (.opening γ i)`, with the
 caller's half of the claim (`osCrOwn`): `openHold`'s `.inv` case, by `unfold`. -/
-theorem srvOpenAU_hold (sn : SrvNames) (evs : List Ev) (h : Fs.NamesH) :
+theorem srvOpenAU_hold (sn : SrvNames) (evs : List Ev) (h : Fs.NamesH) (d : GoString) :
     osCrOwn sn.dir dbName h (some (1 : Qp).half) ∗
       Fs.osAUnc iprop(Fs.osNames sn.dir (.only [dbName]) (DFrac.own (1 : Qp).half) h ∗
           bbolt.openFileC h dbName (stEnd evs))
@@ -1064,7 +1064,7 @@ theorem srvOpenAU_hold (sn : SrvNames) (evs : List Ev) (h : Fs.NamesH) :
             crOut sn.dir dbName h (DFrac.own (1 : Qp).half) x.2.1))
         (fun x => srvCell sn (1 : Qp).half (.opening x.1 x.2.2)) (bbolt.boltAuMaskC dbN) ⊢
     bbolt.openHold (GF := GF) (.inv (some (1 : Qp).half) (1 : Qp).half
-        (fun γ i => srvCell sn (1 : Qp).half (.opening γ i))) dbN sn.dir dbName h (stEnd evs) := by
+        (fun γ i => srvCell sn (1 : Qp).half (.opening γ i))) dbN d sn.dir dbName h (stEnd evs) := by
   unfold bbolt.openHold
   iintro H
   iexact H
@@ -2194,6 +2194,8 @@ theorem srvCrash_law_holds : srvCrash.law (GF := GF) := by
     iframe Hosi' Hsh' Hcp Hsn Htm Hsd Htd Hkey
     isplitr
     · iapply osPathS_root L' R dir dq sn.dir hR hroot
+    isplitr
+    · ipureintro; exact hroot
     unfold dbClaim; iexact Hdb2
   isplitl [Hd]
   · unfold srvDead; iexact Hd

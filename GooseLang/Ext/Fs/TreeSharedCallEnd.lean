@@ -111,7 +111,7 @@ theorem wp_osUnlinkS_none' (R : Roots) (d b : GoString) (j : Ino) (dq dqn : DFra
     simp only [IsFsStep] at Hst
     obtain ⟨p', k', s', hv, -, -, hres⟩ := Hst
     obtain ⟨rfl, rfl⟩ := tokPath_inj hv
-    rcases hres with ⟨i, -, -, hl, -⟩ | ⟨e, he0, rfl, rfl⟩
+    rcases hres with ⟨-, i, -, -, hl, -⟩ | ⟨e, he0, rfl, rfl⟩
     · rw [pathNames_child hw hp hb hbN] at hl; exact absurd hl (hi i)
     · exact ⟨rfl, _, rfl, e, he0, rfl⟩
   iintro #Hinv #Hsi Hp Hn Hk HΦ
@@ -150,7 +150,7 @@ theorem wp_osRmdirS_none' (R : Roots) (d b : GoString) (j : Ino) (dq dqn : DFrac
     simp only [IsFsStep] at Hst
     obtain ⟨p', k', s', hv, -, -, hres⟩ := Hst
     obtain ⟨rfl, rfl⟩ := tokPath_inj hv
-    rcases hres with ⟨J, -, -, ⟨hl, -⟩, -⟩ | ⟨e, he0, rfl, rfl⟩
+    rcases hres with ⟨-, J, -, -, ⟨hl, -⟩, -⟩ | ⟨e, he0, rfl, rfl⟩
     · rw [pathNames_child hw hp hb hbN] at hl; exact absurd hl (hi J)
     · exact ⟨rfl, _, rfl, e, he0, rfl⟩
   iintro #Hinv #Hsi Hp Hn Hk HΦ
@@ -196,7 +196,7 @@ theorem wp_osRenameAbsentS' (R : Roots) (d bs d' bt : GoString) (j j' : Ino) (N 
     simp only [IsFsStep] at Hst
     obtain ⟨s', t', k', st0, hv, -, -, -, -, -, hres⟩ := Hst
     obtain ⟨rfl, rfl, rfl⟩ := tokPair_inj hv
-    rcases hres with ⟨⟨-, -, -, hm⟩, -⟩ | ⟨-, hne, -⟩ | ⟨e, he0, rfl, rfl⟩
+    rcases hres with ⟨-, -, ⟨-, -, -, hm⟩, -⟩ | ⟨-, -, hne, -⟩ | ⟨e, he0, rfl, rfl⟩
     · rw [hnone] at hm; exact hm.elim
     · exact absurd hnone hne
     · exact ⟨rfl, _, rfl, e, he0, rfl⟩
