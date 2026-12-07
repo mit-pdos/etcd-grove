@@ -8,6 +8,31 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-07: hNS H3: the first start's crash-mode boot contract (`bootstrapContractK`), `MemberDir.bootContract (gen, fresh)` over it; theorem A's open law `hBK`
+
+- **Spec.** `MemberDir.bootContract`'s `(gen, fresh)` case (`Proof/go_etcd_io/etcd/server/v3/etcdserver/MemberDir.lean`,
+  through `NewServer.specCase`'s `#Hboot`); the new contract `bootstrapContractK` and its caller laws
+  (`Proof/go_etcd_io/etcd/server/v3/etcdserver/FirstContractK.lean`); `bootOk` generalized in place to `bootOkK` at a
+  backend mode tag and a given WAL handle (`InvBoot.lean`, `bootOk := bootOkK … none`, `rfl`); theorem A
+  (`Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/EtcdBootCOff.lean`) and its callees gain the open
+  law `bootstrap.firstK.law` as hypothesis `hBK`. SpecPlan: nothing (the plan has no custody or keep slot).
+- **Defect.** After H1 the `(gen, fresh)` case's contract was still `bootstrapContractF`, the plain-mode first start's
+  (fresh areas, `wal.bootRes`, a plain backend open), while its directory holds a first start's leftovers with half of
+  each claim in the keep slot, and the slot's flips (`e` at the backend open, `blank` at `wal.Create`) happen inside
+  `bootstrap`: the arm (`hNSF`) could not be proved over it (hNS survey finding 1, H3 draft F1-F6).
+- **Evidence.** `/shared/tmp/zeldovich-coordinator/nomode-n3/hns/h3-draft.md` (F1-F6, §1's Go walk
+  `bootstrap.go:52-133`); d6 §13.10.5 item 1.
+- **Change (before → after).** `(gen, fresh)`: `bootstrapContractF R cfg U γ id ctxs N dir` →
+  `bootstrapContractK R cfg U γ id ctxs N dir X L γph γt kr KbL KbcL` (pre: the leftovers' callee side, the slot at
+  `.first false false false`, the caller's witness `kp`, `γc` pending, the crash-mode open's mode and laws, the caller
+  laws (O1)-(O3); post: `bootOkK … (some k.i0)` with the slot's rows lent, the witness, the open's commit invariant,
+  `γc` shot, the phase half at `.first false false true`). With T2's Bool `γc` as on `lean` (the `Option` key, Q3, is
+  hf0e's follow-up; the witness's identification after the call, F3, is left to H4). `bootOk`'s meaning is unchanged
+  (`rfl` at every axiom's instance). Theorem A's new `#Hboot` comes from the open law `hBK : bootstrap.firstK.law`
+  (no axiom; discharged by H7, the contract proved from `bootstrap`'s cores); no top-level statement takes it.
+- **Decision.** OK coordinator-E #84 7467644147 (H7 proves the contract, no trusted twin), 7469560227 (Q1: `hBK` an
+  open law of theorem A; Q2: `bootOkK` in place with `rfl` examples).
+
 ## 2026-12-06: the auth-off `txn.Commit.spec` admits only flat transactions (`TxnModel.plain`), the KV workload sends nested ones (Q2 lifted; coordinator-E #84 7455878627)
 
 - **Spec.** `Spec/go_etcd_io/etcd/client/v3/txn__Commit.lean` (`txn.Commit.spec`), with the auth-off side
@@ -25159,6 +25184,23 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   axiom; a convergence note); the texts, #88 7467580662, OK'd in 7467599688; the fractional right, #88 7467879976,
   OK'd in 7467886194.
 
+## 2026-12-07 — `syscall.Fdatasync` / bbolt `fdatasync`: one atomic spec per level, parameterized by its coverage (`SyncCov`; supersedes the `specDCA` siblings below; #88, track i88b)
+
+- **Spec.** `syscall.Fdatasync.spec` replaces `spec`, `specB` and `specDCA`: logically atomic (the bytes obtained
+  from `P` by an update opened around the `Fsync` step), with the coverage `cv : SyncCov` (`noBytes`: none, success
+  `m.bsynced c`; `run`: one run covering every byte that may not be durable, `m.synced`; `whole`: every byte from 0,
+  `m.synced` with no cut; `OsMeta.syncedBy`, `GooseLang/Ext/Fs/SyncCov.lean`, untrusted) and the create entry `xo`
+  committed on success. The derived `syscall.Fdatasync.spec_run` (a theorem; statement verbatim the former `spec`)
+  keeps the callers outside bbolt unchanged. bbolt `fdatasync.spec` replaces `spec`, `specC` and `specDCA` the same
+  way (ranges `R` from the update, `bCovOk`), crash mode folded in under the stated limit
+  `p.cs ≠ none → E = ⊤ ∧ cv = .run` (the crash-mode syscall spec `specCrashILARC` is not atomic).
+- **Defect.** The 2026-12-07 siblings (entry below): two incomparable specs per level for one function.
+- **Evidence.** Helper FDP's design (`/shared/tmp/zeldovich-proving-3/i88b/fdp/TEXTS.md`), each former spec an
+  instance or a short derived lemma (`spec_run`, bbolt `fdatasync.wp_H`).
+- **Proposed change.** As above; no axiom, trusted text or `Impl` change.
+- **Decision.** coordinator-E #88 7473772959 (OK to the texts of 7472017957; §5.2 the crash-mode limit, stated in the
+  docstring; §5.3 `xo` at the syscall level).
+
 ## 2026-12-07 — `syscall.Fdatasync` / bbolt `fdatasync`: an all-bytes, cut-clearing atomic sibling (`specDCA`) beside the dirty-range plain specs (R4-A, `DB.Sync`; #88, track i88b)
 
 - **Spec.** New `syscall.Fdatasync.specDCA` (`Spec/syscall/Fdatasync.lean`) and bbolt `fdatasync.specDCA`
@@ -25342,3 +25384,16 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   cases (neither has `members`); `memberBackend_phase2` and `srvKeepRF_crash_law_holds` read the index by
   `bkImgRest_ci`. Reach (`etc/tcb-report.py` `nomention bkImg`/`bkImgAny`, all 10295 roots, after the edit): no axiom
   mentions them. `tcb --check`: matches (0 sorries).
+## 2026-12-07: `defragdb.spec` lacks `tmpdb`'s writer right, which R4-A's `Begin(true)` takes (W5, H74)
+
+- **Spec.** `defragdb.spec` (`Spec/github_com/mit_pdos/etcd_grove/examples/bbolt/etcdapi/defragdb.lean`). SpecPlan: none
+  (workload code).
+- **Defect.** R4-A's `DB.Begin.spec` at `w = true` takes a share of the writer right (`boltWr γ q s`); its only source
+  is `Open` (`boltWr γ 1 false`), which `server.defrag` holds for `tmpdb`. `defragdb.spec` neither takes nor returns it,
+  so `defragdb.wp_proof` (H67) cannot begin `tmpdb`'s write transactions.
+- **Evidence.** `DB__Begin.lean`, `Tx__Commit.lean`, `Tx__Rollback.lean` and etcdapi's `rollback.spec` on lean `9ceeefeb83`;
+  no law derives `boltWr` from `isBolt`/`boltState`.
+- **Change.** Pre: `∗ bbolt.boltWr γt 1 false` after `bbolt.boltState γt 1 ∅`; post: `bbolt.boltWr γt 1 false ∗` after
+  `levelTok γo.lvl ∗`, outside the disjunction (every exit gives it back); the header says so. `server.defrag` passes
+  `Open`'s right and gets it back for `tmpdb.Sync()`.
+- **Decision.** OK: coordinator-E #88 7473772959.

@@ -12,7 +12,7 @@ hence this module is listed in `etc/tier-linking.txt`, and `ClusterStartC.lean`,
 * `memberShareD_ok`, `memberShares_ok`: the start's `ClusterOk` read off a member's share (pure, the share kept): what
   P4's `Hcok`/`Hγb` take of the names (`clusterStartDC`'s post is not widened: its every member's share has it).
 * `clusterStartDCC`: over named hypotheses only, every one a linked result or a law its linking module passes
-  (P4's `hboot`, `hcrash`, `hNSF`, `hNSC`, `hServe`, `wp_MarshalBoot`, `wp_bootstrap_dist`, `hCrashC`, and P3's `hFirst`), at
+  (P4's `hboot`, `hcrash`, `hNSF`, `hNSC`, `hServe`, `wp_MarshalBoot`, `hBK`, `hCrashC`, and P3's `hFirst`), at
   T10's backend keeps `KeepB`/`KeepBc` (binders, as in P4 and P6: no instance exists yet).
 -/
 module
@@ -102,7 +102,8 @@ names `c` the start chooses and the member `i`:
 * P4's (`member_crash_boot`'s, see there): `hboot` (P3's `memberGen_boot.law`), `hcrash` (P6's
   `memberGenS_crash_law_holds` at `etcdCQ`), `hNSF`/`hNSC` (`NewServer.arm.law` at the generation's custody, one-spec M3,
   its `fresh` and `crashed` cases, hNS H1; until then `NewServer.crashAware_dist.law`),
-  `hServe` (`Serve_dist.specCanon`), `wp_MarshalBoot`, `wp_bootstrap_dist` (`bootstrap.wp_proof_dist`), and `hCrashC`
+  `hServe` (`Serve_dist.specCanon`), `wp_MarshalBoot`, `hBK` (hNS H3: the open law `bootstrap.firstK.law`; until then
+  `wp_bootstrap_dist`, `bootstrap.wp_proof_dist`), and `hCrashC`
   (`bootstrap.specCrashContract`, proved by S5: the server Link's `wp_bootstrapCrashContract`; until M-1 the interim law C-I2);
 * `hFirst`: P3's `memberFirst_of_share.law` (the first generation from the start's share), not proved yet.
 `KeepB`/`KeepBc` (T10's open and closed backend keeps) are binders, at which `hcrash`, `hNSF` and `hNSC` are stated. -/
@@ -142,8 +143,8 @@ theorem clusterStartDCC [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Sema
     (hServe : ∀ L : GooseLocalGS etcdDistGF, Serve_dist.specCanon (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
     (wp_MarshalBoot : ∀ L : GooseLocalGS etcdDistGF,
       proto.MarshalBootConfChange.spec (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
-    (wp_bootstrap_dist : ∀ L : GooseLocalGS etcdDistGF, ∀ [MemStorReg etcdDistGF],
-      _root_.Perennial.EtcdGrove.bootstrap.specDist (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
+    (hBK : ∀ L : GooseLocalGS etcdDistGF, ∀ [MemStorReg etcdDistGF],
+      _root_.Perennial.EtcdGrove.bootstrap.firstK.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
     (hCrashC : ∀ L : GooseLocalGS etcdDistGF, ∀ [MemStorReg etcdDistGF],
       bootstrap.specCrashContract (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
     (hFirst : ∀ (c : ClusterNames) (i : Nat), memberFirst_of_share.law c d boot i) :
@@ -199,7 +200,7 @@ theorem clusterStartDCC [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Sema
   · ipureintro
     intro i m env hm hE hB
     exact member_crash_boot d Hd ⟨ha, hlm, hcmp⟩ boot Hbf Henv env hE hB Hfips Hmux c i m hm Hcok KeepB KeepBc
-      (hboot c i) (hcrash c i) (hNSF i) (hNSC i) hServe wp_MarshalBoot wp_bootstrap_dist hCrashC Hγb
+      (hboot c i) (hcrash c i) (hNSF i) (hNSC i) hServe wp_MarshalBoot hBK hCrashC Hγb
   iapply (BigSepL.bigSepL_mono (fun {i m} hm => ?_)) $$ Hms
   iintro Hsh %L %σ %hL %hth %hS Hfs Hgs
   iapply (hFirst c i L m σ hL hm hS) $$ Hsh Hfs Hgs

@@ -4,7 +4,7 @@ Lean-first (no Rocq counterpart).
 The proof of `server.serve` (W3d): the first frame read whole (`recv`) is, by `reqP`, the conversation's
 first request (`frames_parse` at no request read); its slot is claimed (`depSlot_claim`: the deposit,
 both events' tokens, the call, the answers' and the base's authorities). A `reqDefrag` goes to
-`server.defrag` (its interim axiom) and is answered with its code. Any other request is served with
+`server.defrag` (its spec, proved in W5) and is answered with its code. Any other request is served with
 `s.mu` read-held, its reader token borrowed from `srvMu`'s pool with the thread's level 0 (`borrowL`):
 `oneShot`, `view` or `shared` and `answer` (`ansFor`'s `txn` rows from their `knownEv`; the answer's
 protocol fact under its bound, `ans_snoc_if`); or a session's `Begin(w)` (`DB.Begin`, the read LP and the

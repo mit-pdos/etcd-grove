@@ -27,6 +27,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.dec__r
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.dec__str
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.dec__u64
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.defrag
+public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.defragdb
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.dial
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.dump
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.enc__bool1
@@ -100,6 +101,7 @@ public import Proof.os.RemoveDirS
 public import Proof.os.OpenFileExclS
 public import Proof.os.File__Close
 public import Proof.os.File__SyncS
+public import Proof.os.RenameS
 public import Proof.go_etcd_io.bbolt.Link
 
 @[expose] public section
@@ -366,6 +368,10 @@ theorem wp_rollback :
     EtcdGrove.bbolt_etcdapi.rollback.spec (GF := GF) (hG := hG) :=
   EtcdGrove.bbolt_etcdapi.rollback.wp_proof bbolt.Tx.wp_Rollback
 
+theorem wp_defragdb [HasExt clockExt] :
+    EtcdGrove.bbolt_etcdapi.defragdb.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.bbolt_etcdapi.defragdb.wp_proof bbolt.DB.wp_Begin bbolt.Tx.wp_Cursor bbolt.Cursor.wp_First bbolt.Cursor.wp_Next bbolt.Tx.wp_Bucket bbolt.Tx.wp_CreateBucketIfNotExists bbolt.Bucket.wp_ForEach bbolt.Bucket.wp_Put bbolt.Tx.wp_Commit wp_rollback
+
 theorem wp_end [HasExt clockExt] :
     EtcdGrove.bbolt_etcdapi.«end».spec (GF := GF) (hG := hG) :=
   EtcdGrove.bbolt_etcdapi.«end».wp_proof wp_rollback bbolt.Tx.wp_Commit srvCommit_law_holds srvRaise_law_holds
@@ -386,9 +392,13 @@ theorem wp_hashRead :
     EtcdGrove.bbolt_etcdapi.hashRead.spec (GF := GF) (hG := hG) :=
   EtcdGrove.bbolt_etcdapi.hashRead.wp_proof bbolt.Tx.wp_Cursor bbolt.Cursor.wp_First bbolt.Cursor.wp_Next bbolt.Tx.wp_Bucket wp_forEach
 
-theorem server.wp_defrag :
+theorem wp_syncDir :
+    EtcdGrove.bbolt_etcdapi.syncDir.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.bbolt_etcdapi.syncDir.wp_proof _root_.Perennial.EtcdGrove.os.File.Sync.wp_proofDirS
+
+theorem server.wp_defrag [HasExt clockExt] :
     EtcdGrove.bbolt_etcdapi.server.defrag.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.bbolt_etcdapi.server.defrag.wp_proof
+  EtcdGrove.bbolt_etcdapi.server.defrag.wp_proof _root_.Perennial.EtcdGrove.os.Remove.wp_proofAbsentS _root_.Perennial.EtcdGrove.os.Remove.wp_proofFileS _root_.Perennial.EtcdGrove.os.Remove.wp_proofDirS _root_.Perennial.EtcdGrove.os.Rename.wp_proofFileSnc wp_etcdOptions bbolt.wp_Open bbolt.DB.wp_Close bbolt.DB.wp_Sync wp_defragdb wp_syncDir srvLend_law_holds srvUnlend_law_holds srvClose_law_holds srvRename_law_holds srvReopenAU_law_holds srvOpened_law_holds
 
 theorem server.wp_snapshot [HasExt clockExt] :
     EtcdGrove.bbolt_etcdapi.server.snapshot.spec (GF := GF) (hG := hG) :=
@@ -425,10 +435,6 @@ theorem server.wp_serveSession [HasExt clockExt] :
 theorem server.wp_serve [HasExt clockExt] :
     EtcdGrove.bbolt_etcdapi.server.serve.spec (GF := GF) (hG := hG) :=
   EtcdGrove.bbolt_etcdapi.server.serve.wp_proof wp_recv wp_send wp_answer wp_rollback dec.wp_byte1 dec.wp_bool1 dec.wp_u64 dec.wp_ops enc.wp_byte1 server.wp_defrag server.wp_oneShot server.wp_view server.wp_shared server.wp_serveSession bbolt.DB.wp_Begin srvRead_law_holds srvRaise_law_holds srvVals_law_holds srvReset_law_holds _root_.Perennial.net.Conn.Close.wp_proof
-
-theorem wp_syncDir :
-    EtcdGrove.bbolt_etcdapi.syncDir.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.bbolt_etcdapi.syncDir.wp_proof _root_.Perennial.EtcdGrove.os.File.Sync.wp_proofDirS
 
 end links_hasLC
 
