@@ -24,8 +24,6 @@ axioms ^GooseLang/Ext/Clock/
 # linked in Proof/time/ClockAtomicLinked.lean); the one left is the drift law `Clock.interim_readingDrift_law`
 # (Proof/time/ClockDriftInterim.lean), which S3's transfer discharges.
 axioms ^Proof/time/.*Interim
-# (S5 stage C, 2026-12-06) the lease-timing workload's interim client-level lease spec, discharged by stage B.
-axioms ^Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/leasetiming/.*Interim
 axioms ^Proof/go_etcd_io/raft/v3/Protocol/
 # The lease-timing theorem must not rest on `leasesNoExpiry` (an opaque premise that no lease expires;
 # stage A narrowed its axiom to `lease.leasesNoExpiryUntil.wp_proof`): no axiom of the trust base may

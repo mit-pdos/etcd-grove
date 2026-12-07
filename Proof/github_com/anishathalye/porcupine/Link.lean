@@ -181,11 +181,11 @@ theorem wp_fillDefaultP :
     EtcdGrove.porcupine.fillDefault.specP (GF := GF) (hG := hG) :=
   EtcdGrove.porcupine.fillDefault.wp_proofP
 
-theorem wp_checkOperationsP :
+theorem wp_checkOperationsP [HasExt clockExt] :
     EtcdGrove.porcupine.checkOperations.specP (GF := GF) (hG := hG) :=
   EtcdGrove.porcupine.checkOperations.wp_proofP wp_fillDefaultP wp_makeEntries wp_checkParallel
 
-theorem wp_CheckOperationsVerboseP :
+theorem wp_CheckOperationsVerboseP [HasExt clockExt] :
     EtcdGrove.porcupine.CheckOperationsVerbose.specP (GF := GF) (hG := hG) :=
   EtcdGrove.porcupine.CheckOperationsVerbose.wp_proofP wp_checkOperationsP
 
