@@ -171,7 +171,7 @@ variable [package_sem : github_com.hashicorp.raft.examples.antithesis.Assumption
 variable [π : Net.NetProtoGS] [ρ : github_com.mit_pdos.etcd_grove.examples.lib.remote.RemoteGS]
 variable [rsem : github_com.hashicorp.raft.Assumptions] [hRB : ReceiptBoundLe GF (2 ^ 62)] [NaInvG GF]
 
-theorem antithesis.wp_Client [HasExt clockExt] : _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.Client.spec (GF := GF) (hG := hG) :=
+theorem antithesis.wp_Client [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.Client.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.Client.wp_proof antithesis.wp_WellFormed _root_.Perennial.EtcdGrove.hraftnet.wp_Client
 
 end link
@@ -267,7 +267,7 @@ variable [package_sem : github_com.hashicorp.raft.examples.antithesis.Assumption
 variable [π : Net.NetProtoGS] [rsem : github_com.hashicorp.raft.Assumptions]
 variable [bvi : go.BasicIntoValInj] [net.rpc.Assumptions]
 
-theorem antithesis.wp_admin [HasExt clockExt] : _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.admin.spec (GF := GF) (hG := hG) :=
+theorem antithesis.wp_admin [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.admin.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.admin.wp_proof _root_.Perennial.EtcdGrove.hraftnet.wp_ServerConns _root_.Perennial.EtcdGrove.hraftnet.wp_Rnd _root_.Perennial.EtcdGrove.hraftnet.wp_AdminTarget _root_.Perennial.EtcdGrove.hraftnet.wp_ServerID _root_.Perennial.EtcdGrove.hraftnet.wp_ServerAddr _root_.Perennial.EtcdGrove.hraftnet.wp_APITimeout _root_.Perennial.EtcdGrove.hraftnet.rpctransport.Conn.wp_Call
 
 end link
@@ -283,7 +283,7 @@ variable [ρ : github_com.mit_pdos.etcd_grove.examples.lib.remote.RemoteGS] [hRB
 variable [NaInvG GF]
 variable [net.rpc.Assumptions]
 
-theorem antithesis.wp_OrchRun [HasExt clockExt] : _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.OrchRun.spec (GF := GF) (hG := hG) :=
+theorem antithesis.wp_OrchRun [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.OrchRun.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.OrchRun.wp_proof antithesis.wp_WellFormed antithesis.wp_Register antithesis.wp_admin _root_.Perennial.EtcdGrove.hraftnet.wp_RemoteCheck
 
 end link
@@ -298,7 +298,7 @@ variable [π : Net.NetProtoGS] [rsem : github_com.hashicorp.raft.Assumptions]
 variable [ρ : github_com.mit_pdos.etcd_grove.examples.lib.remote.RemoteGS] [hRB : ReceiptBoundLe GF (2 ^ 62)]
 variable [NaInvG GF]
 
-theorem antithesis.wp_Orch [HasExt clockExt] : _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.Orch.spec (GF := GF) (hG := hG) :=
+theorem antithesis.wp_Orch [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.Orch.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.Orch.wp_proof _root_.Perennial.EtcdGrove.hraftnet.wp_Rnd antithesis.wp_OrchRun
 
 end link
@@ -603,7 +603,7 @@ variable [package_sem : github_com.hashicorp.raft.examples.antithesis.tracer.Ass
 variable [π : Net.NetProtoGS] [net.rpc.Assumptions] [net.Assumptions] [bvi : go.BasicIntoValInj]
 variable [asem : github_com.hashicorp.raft.examples.antithesis.Assumptions]
 
-theorem antithesis.tracer.RPCSender.wp_Send [HasExt clockExt] : _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.tracer.RPCSender.Send.spec (GF := GF) (hG := hG) :=
+theorem antithesis.tracer.RPCSender.wp_Send [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.tracer.RPCSender.Send.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.tracer.RPCSender.Send.wp_proof _root_.Perennial.EtcdGrove.hraftnet.rpctransport.Conn.wp_Call
 
 end link
@@ -871,19 +871,19 @@ variable [package_sem : github_com.hashicorp.raft.examples.antithesis.tracer.Ass
 variable [rsem : github_com.hashicorp.raft.Assumptions] [hRB : ReceiptBoundLe GF (2 ^ 62)]
 variable [π : Net.NetProtoGS] [net.rpc.Assumptions] [net.Assumptions]
 
-theorem antithesis.tracer.tracedTransport.wp_AppendEntries [HasExt clockExt] : _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.tracer.tracedTransport.AppendEntries.spec (GF := GF) (hG := hG) :=
+theorem antithesis.tracer.tracedTransport.wp_AppendEntries [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.tracer.tracedTransport.AppendEntries.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.tracer.tracedTransport.AppendEntries.wp_proof antithesis.tracer.Tracer.wp_beforeSend antithesis.tracer.wp_isHeartbeat antithesis.tracer.wp_Name antithesis.tracer.wp_appendReq antithesis.tracer.wp_appendResp antithesis.tracer.wp_evSend antithesis.tracer.wp_evFail antithesis.tracer.wp_evReturn antithesis.tracer.Sink.wp_Emit _root_.Perennial.EtcdGrove.hraftnet.rpctransport.Transport.wp_AppendEntries
 
-theorem antithesis.tracer.tracedTransport.wp_RequestVote [HasExt clockExt] : _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.tracer.tracedTransport.RequestVote.spec (GF := GF) (hG := hG) :=
+theorem antithesis.tracer.tracedTransport.wp_RequestVote [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.tracer.tracedTransport.RequestVote.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.tracer.tracedTransport.RequestVote.wp_proof antithesis.tracer.Tracer.wp_beforeSend antithesis.tracer.wp_Name antithesis.tracer.wp_voteReq antithesis.tracer.wp_voteResp antithesis.tracer.wp_evSend antithesis.tracer.wp_evFail antithesis.tracer.wp_evReturn antithesis.tracer.Sink.wp_Emit _root_.Perennial.EtcdGrove.hraftnet.rpctransport.Transport.wp_RequestVote
 
-theorem antithesis.tracer.tracedTransport.wp_RequestPreVote [HasExt clockExt] : _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.tracer.tracedTransport.RequestPreVote.spec (GF := GF) (hG := hG) :=
+theorem antithesis.tracer.tracedTransport.wp_RequestPreVote [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.tracer.tracedTransport.RequestPreVote.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.tracer.tracedTransport.RequestPreVote.wp_proof antithesis.tracer.Tracer.wp_beforeSend antithesis.tracer.wp_Name antithesis.tracer.wp_preVoteReq antithesis.tracer.wp_voteResp antithesis.tracer.wp_evSend antithesis.tracer.wp_evFail antithesis.tracer.wp_evReturn antithesis.tracer.Sink.wp_Emit _root_.Perennial.EtcdGrove.hraftnet.rpctransport.Transport.wp_RequestPreVote
 
 theorem antithesis.tracer.tracedTransport.wp_InstallSnapshot : _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.tracer.tracedTransport.InstallSnapshot.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.tracer.tracedTransport.InstallSnapshot.wp_proof antithesis.tracer.wp_errRefused
 
-theorem antithesis.tracer.tracedTransport.wp_TimeoutNow [HasExt clockExt] : _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.tracer.tracedTransport.TimeoutNow.spec (GF := GF) (hG := hG) :=
+theorem antithesis.tracer.tracedTransport.wp_TimeoutNow [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.tracer.tracedTransport.TimeoutNow.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.tracer.tracedTransport.TimeoutNow.wp_proof antithesis.tracer.Tracer.wp_beforeSend antithesis.tracer.wp_Name antithesis.tracer.wp_evSend antithesis.tracer.wp_evFail antithesis.tracer.wp_evReturn antithesis.tracer.Sink.wp_Emit _root_.Perennial.EtcdGrove.hraftnet.rpctransport.Transport.wp_TimeoutNow
 
 end link
@@ -904,7 +904,7 @@ variable [svcpkg : github_com.hashicorp.raft.examples.hraftnet.service.Assumptio
 variable [hRB : ReceiptBoundLe GF (2 ^ 62)]
 variable [htb : ThreadBoundLe GF (2 ^ 28)]
 
-theorem antithesis.wp_server [HasExt clockExt] : _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.server.spec (GF := GF) (hG := hG) :=
+theorem antithesis.wp_server [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.server.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.server.wp_proof antithesis.wp_Register antithesis.wp_raftConfig antithesis.wp_DefaultTiming _root_.Perennial.EtcdGrove.raft.wp_ValidateConfig _root_.Perennial.EtcdGrove.raft.wp_NewInmemStore antithesis.tracer.wp_NoSnapshots _root_.Perennial.EtcdGrove.hraftnet.wp_ServerAddr _root_.Perennial.EtcdGrove.hraftnet.wp_Peers _root_.Perennial.EtcdGrove.hraftnet.rpctransport.wp_New _root_.Perennial.net.rpc.NewServer.wp_owned _root_.Perennial.net.rpc.Server.Register.wp_fresh _root_.Perennial.EtcdGrove.hraftnet.rpctransport.Transport.wp_Receiver _root_.Perennial.EtcdGrove.raft.wp_BootstrapCluster _root_.Perennial.EtcdGrove.hraftnet.wp_BootConfiguration _root_.Perennial.EtcdGrove.hraftnet.wp_ServerID antithesis.tracer.wp_Name antithesis.wp_ReportTimeout antithesis.wp_ReportRetry antithesis.tracer.wp_NewRPCSender antithesis.tracer.wp_NewSink antithesis.tracer.wp_New antithesis.tracer.Tracer.wp_Boot _root_.Perennial.EtcdGrove.hraftnet.service.wp_NewStore antithesis.tracer.Tracer.wp_FSM antithesis.tracer.Tracer.wp_Logs antithesis.tracer.Tracer.wp_Stable antithesis.tracer.Tracer.wp_Transport _root_.Perennial.EtcdGrove.raft.wp_NewRaft antithesis.tracer.Tracer.wp_Attach _root_.Perennial.EtcdGrove.hraftnet.service.wp_New _root_.Perennial.EtcdGrove.hraftnet.wp_Listen _root_.Perennial.net.rpc.Server.Accept.wp antithesis.tracer.RPCSender.wp_Send _root_.Perennial.EtcdGrove.raft.InmemStore.wp_GetUint64 _root_.Perennial.EtcdGrove.raft.InmemStore.wp_SetUint64 _root_.Perennial.EtcdGrove.raft.InmemStore.wp_Get _root_.Perennial.EtcdGrove.raft.InmemStore.wp_Set _root_.Perennial.EtcdGrove.raft.InmemStore.wp_LastIndex _root_.Perennial.EtcdGrove.raft.InmemStore.wp_FirstIndex _root_.Perennial.EtcdGrove.raft.InmemStore.wp_GetLog _root_.Perennial.EtcdGrove.raft.InmemStore.wp_StoreLogs _root_.Perennial.EtcdGrove.raft.InmemStore.wp_StoreLog _root_.Perennial.EtcdGrove.raft.InmemStore.wp_DeleteRange antithesis.tracer.tracedLogs.wp_LastIndex antithesis.tracer.tracedLogs.wp_FirstIndex antithesis.tracer.tracedLogs.wp_GetLog antithesis.tracer.tracedLogs.wp_StoreLogs antithesis.tracer.tracedLogs.wp_StoreLog antithesis.tracer.tracedLogs.wp_DeleteRange antithesis.tracer.tracedStable.wp_GetUint64 antithesis.tracer.tracedStable.wp_SetUint64 antithesis.tracer.tracedStable.wp_Get antithesis.tracer.tracedStable.wp_Set antithesis.tracer.noSnapshots.wp_Create antithesis.tracer.noSnapshots.wp_List antithesis.tracer.noSnapshots.wp_Open _root_.Perennial.EtcdGrove.hraftnet.service.Store.wp_Apply _root_.Perennial.EtcdGrove.hraftnet.service.Store.wp_Snapshot _root_.Perennial.EtcdGrove.hraftnet.service.Store.wp_Restore _root_.Perennial.EtcdGrove.hraftnet.service.snapshot.wp_Persist _root_.Perennial.EtcdGrove.hraftnet.service.snapshot.wp_Release _root_.Perennial.EtcdGrove.hraftnet.service.Store.wp_StoreConfiguration antithesis.tracer.tracedFSM.wp_Apply antithesis.tracer.tracedFSM.wp_Snapshot antithesis.tracer.tracedFSM.wp_Restore antithesis.tracer.tracedTransport.wp_Consumer antithesis.tracer.tracedTransport.wp_LocalAddr antithesis.tracer.tracedTransport.wp_EncodePeer antithesis.tracer.tracedTransport.wp_DecodePeer antithesis.tracer.tracedTransport.wp_SetHeartbeatHandler antithesis.tracer.tracedTransport.wp_AppendEntriesPipeline antithesis.tracer.tracedTransport.wp_AppendEntries antithesis.tracer.tracedTransport.wp_RequestVote antithesis.tracer.tracedTransport.wp_RequestPreVote antithesis.tracer.tracedTransport.wp_InstallSnapshot antithesis.tracer.tracedTransport.wp_TimeoutNow _root_.Perennial.EtcdGrove.hraftnet.rpctransport.RaftRPC.wp_AppendEntries _root_.Perennial.EtcdGrove.hraftnet.rpctransport.RaftRPC.wp_InstallSnapshot _root_.Perennial.EtcdGrove.hraftnet.rpctransport.RaftRPC.wp_RequestPreVote _root_.Perennial.EtcdGrove.hraftnet.rpctransport.RaftRPC.wp_RequestVote _root_.Perennial.EtcdGrove.hraftnet.rpctransport.RaftRPC.wp_TimeoutNow _root_.Perennial.EtcdGrove.hraftnet.service.API.wp_Apply _root_.Perennial.EtcdGrove.hraftnet.service.API.wp_AddVoter _root_.Perennial.EtcdGrove.hraftnet.service.API.wp_AddNonvoter _root_.Perennial.EtcdGrove.hraftnet.service.API.wp_DemoteVoter _root_.Perennial.EtcdGrove.hraftnet.service.API.wp_RemoveServer _root_.Perennial.EtcdGrove.hraftnet.service.API.wp_LeadershipTransfer _root_.Perennial.EtcdGrove.hraftnet.service.API.wp_Snapshot _root_.Perennial.EtcdGrove.hraftnet.service.API.wp_Status _root_.Perennial.EtcdGrove.hraftnet.service.API.wp_Read
 
 end link
@@ -919,7 +919,7 @@ variable [tsem : github_com.hashicorp.raft.examples.antithesis.tracer.Assumption
 variable [π : Net.NetProtoGS] [rsem : github_com.hashicorp.raft.Assumptions]
 variable [hRB : ReceiptBoundLe GF (2 ^ 62)] [htb : ThreadBoundLe GF (2 ^ 28)]
 
-theorem antithesis.wp_Server [HasExt clockExt] : _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.Server.spec (GF := GF) (hG := hG) :=
+theorem antithesis.wp_Server [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.Server.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.Server.wp_proof antithesis.wp_WellFormed antithesis.wp_server
 
 end link

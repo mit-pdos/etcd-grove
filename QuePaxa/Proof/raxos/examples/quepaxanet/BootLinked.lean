@@ -72,7 +72,7 @@ theorem bootG_own : BootG (getIsPkgInit (GF := GF)) := by
 /-- **`quepaxanet`'s first initialization**, from the table in which `quepaxanet` is not initialized
 yet: the generated `wp_initialize'` at `G` (every package of the closure by its own, the first time
 or not); returns the machine's package state after it. -/
-theorem boot_quepaxanet [HasExt clockExt] [HasExt reflectExt] (hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off")
+theorem boot_quepaxanet [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off")
     (hbinlog : Fs.fsEnv (L := hG.goose_localGS) go!"GRPC_BINARY_LOG_FILTER" = go!"")
     {G : GoString → IProp GF} (hk : BootG G) :
     {{ ownInitializing (gOff ownedPkgs G) }}
@@ -89,7 +89,7 @@ theorem boot_quepaxanet [HasExt clockExt] [HasExt reflectExt] (hfips : crypto.fi
   iframe Hkp Hσ
 
 /-- **A machine's boot**, from its empty package state, at the program's own table. -/
-theorem wp_boot [HasExt clockExt] [HasExt reflectExt] (hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off")
+theorem wp_boot [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off")
     (hbinlog : Fs.fsEnv (L := hG.goose_localGS) go!"GRPC_BINARY_LOG_FILTER" = go!"") :
     {{ ownGoState (hG := hG.goose_localGS.goose_go_stateGS) ∅ }}
       (App (Val initialize') (Val #()))

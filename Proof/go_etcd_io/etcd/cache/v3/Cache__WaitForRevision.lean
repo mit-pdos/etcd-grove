@@ -26,7 +26,7 @@ variable [EM : EtcdModel GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.cache.v3.Assumptions]
 
-theorem Cache.WaitForRevision.wp_proof [HasExt clockExt]
+theorem Cache.WaitForRevision.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     (wp_LatestRev : store.LatestRev.spec (GF := GF) (hG := hG)) :
     Cache.WaitForRevision.spec (GF := GF) (hG := hG) := by
   intro c cf γr γd cap ctx s rev

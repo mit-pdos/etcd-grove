@@ -43,7 +43,7 @@ variable [reg : EtcdGrove.k8s.CompactorRegistry]
 
 namespace github_com.mit_pdos.etcd_grove.examples.k8s.all
 
-theorem wp_initialize'_res [HasExt clockExt] [HasExt reflectExt]
+theorem wp_initialize'_res [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
     (hfips : _root_.Perennial.crypto.fips140.godebugFips140 = go!"" ∨ _root_.Perennial.crypto.fips140.godebugFips140 = go!"off")
     (hbinlog : Fs.fsEnv (L := hG.goose_localGS) go!"GRPC_BINARY_LOG_FILTER" = go!"")
     (get_is_pkg_init : GoString → IProp GF)
@@ -83,7 +83,7 @@ theorem wp_initialize'_res [HasExt clockExt] [HasExt reflectExt]
 
 /-- Perennial's form with the rights to register the closure's metric names (decision D16),
 from `wp_initialize'_res`. -/
-theorem wp_initialize' [HasExt clockExt] [HasExt reflectExt]
+theorem wp_initialize' [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
     (hfips : _root_.Perennial.crypto.fips140.godebugFips140 = go!"" ∨ _root_.Perennial.crypto.fips140.godebugFips140 = go!"off")
     (hbinlog : Fs.fsEnv (L := hG.goose_localGS) go!"GRPC_BINARY_LOG_FILTER" = go!"")
     (get_is_pkg_init : GoString → IProp GF)

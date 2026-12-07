@@ -51,17 +51,17 @@ variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [cache_sem : go_etcd_io.etcd.cache.v3.Assumptions]
 variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
-theorem wp_newClientKVW [HasExt clockExt] [HasExt reflectExt] : newClient.spec (GF := GF) (hG := hG) :=
+theorem wp_newClientKVW [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : newClient.spec (GF := GF) (hG := hG) :=
   newClient.wp_proof zap.NewNop.wp_proof etcdstart.wp_NewClients
 
 /-- **putget's orchestrator, linked.** -/
-theorem wp_RunPutGet [HasExt clockExt] [HasExt reflectExt] : RunPutGet.spec (GF := GF) (hG := hG) :=
+theorem wp_RunPutGet [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : RunPutGet.spec (GF := GF) (hG := hG) :=
   RunPutGet.wp_proof wp_newClientKVW checked.wp_proof ended.wp_proof EtcdGrove.strconv.Itoa.wp_proof
     context.wp_Background context.WithTimeoutBackground.wp_proof context.wp_ErrAny
     EtcdGrove.Client.Close.wp_proof client.v3.kv.wp_Put client.v3.kv.wp_Get
 
 /-- **durable's orchestrator, linked.** -/
-theorem wp_RunDurable [HasExt clockExt] [HasExt reflectExt] : RunDurable.spec (GF := GF) (hG := hG) :=
+theorem wp_RunDurable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : RunDurable.spec (GF := GF) (hG := hG) :=
   RunDurable.wp_proof wp_newClientKVW checked.wp_proof ended.wp_proof durableKey.wp_proof
     durableValue.wp_proof context.wp_Background context.WithTimeoutBackground.wp_proof context.wp_ErrAny
     (EtcdGrove.WithPrefix.wp_proof EtcdGrove.getPrefix.wp_proof) EtcdGrove.Client.Close.wp_proof

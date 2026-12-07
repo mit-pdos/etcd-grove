@@ -1935,7 +1935,7 @@ theorem wfS0_gryff_src_masterproto : GetIsPkgInitProp pkg_id.gryff.src.masterpro
 
 /-- `gryff`'s initialization, not yet initialized (`ownInitializing (gNo g)`): its fact, its
 package variables (`gryffGlobals`) and the trace prophecy its `init()` creates. -/
-theorem wp_gryff_own [HasExt clockExt] [HasExt reflectExt] :
+theorem wp_gryff_own [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     {{ ownInitializing (gNo (getIsPkgInit (GF := GF))) }}
       (App (Val _root_.Perennial.gryff.src.gryff.initialize') (Val #()))
     {{ RET #(); ownInitializing (getIsPkgInit (GF := GF)) ∗
@@ -2045,7 +2045,7 @@ include hT wp_NewServer in
 /-- `serverlib`'s initialization, with neither it nor net/http nor net/rpc initialized
 (`gEx noPkgsS0`): net/http's and net/rpc's initializations are the first (Net's
 `wp_init_first`, on a machine of at most `2 ^ 30` threads), and leave the machine's `serverBoot`. -/
-theorem wp_serverlib_own [HasExt clockExt] [HasExt reflectExt] :
+theorem wp_serverlib_own [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     {{ ownInitializing (gEx noPkgsS0 (getIsPkgInit (GF := GF))) }}
       (App (Val _root_.Perennial.gryff.src.serverlib.initialize') (Val #()))
     {{ RET #(); ownInitializing (gNo (getIsPkgInit (GF := GF))) ∗
@@ -2083,7 +2083,7 @@ theorem wp_serverlib_own [HasExt clockExt] [HasExt reflectExt] :
 include hT wp_NewServer in
 /-- `gryffnet`'s initialization, not yet initialized, keeping `gryff`'s variables and prophecy
 and the machine's `serverBoot`. -/
-theorem wp_gryffnet_own [HasExt clockExt] [HasExt reflectExt] :
+theorem wp_gryffnet_own [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     {{ ownInitializing (gEx noPkgsS0 (getIsPkgInit (GF := GF))) }}
       (App (Val _root_.Perennial.gryff.examples.gryffnet.initialize') (Val #()))
     {{ RET #(); ownInitializing (getIsPkgInit (GF := GF)) ∗
@@ -2143,7 +2143,7 @@ theorem wp_gryffnet_own [HasExt clockExt] [HasExt reflectExt] :
 include hT wp_NewServer in
 /-- **The machine's boot**: its program's initialization (`gryffnet`'s) from a fresh process,
 keeping `gryff`'s variables and trace prophecy and the machine's `serverBoot`. -/
-theorem wp_initialize'_own [HasExt clockExt] [HasExt reflectExt] :
+theorem wp_initialize'_own [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     {{ ownGoState ∅ }}
       (App (Val _root_.Perennial.gryff.examples.gryffnet.initialize') (Val #()))
     {{ RET #(); ownInitializing (getIsPkgInit (GF := GF)) ∗

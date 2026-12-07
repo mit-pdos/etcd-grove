@@ -350,7 +350,7 @@ theorem isExec_toG (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r 
 
 /-- **`Replica2/Results.lean`'s `strongconnect.wp`** (from `wp_sc`; `scFacts2` is `SCF` since
 H-X-2 (a)). -/
-theorem strongconnect_wp [HasExt clockExt] (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r h ex mtx : Loc)
+theorem strongconnect_wp [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r h ex mtx : Loc)
     (p : ProphId) (t : List Ev) (xs : XS) (S : List replica.Node) (idx : Nat)
     (Gs : List replica.Node) (vn : replica.Node) (v idxp : Loc) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗ isExec γ ρ k r h ∗
@@ -408,7 +408,7 @@ theorem strongconnect_wp [HasExt clockExt] (γ : GryffNames GF) (ρ : Repl2Names
 
 /-- **`Replica2/Results.lean`'s `executeCommands.wp`** (from `wp_executeCommands`; `r.Shutdown ↦□
 false` from `isExec` (H-X-4), the empty search state from the precondition (H-X-2 (b))). -/
-theorem executeCommands_wp [HasExt clockExt] (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r h : Loc)
+theorem executeCommands_wp [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r h : Loc)
     (xs : XS) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗ isExec γ ρ k r h ∗
         execPriv2 ρ h xs [] ∗ ⌜xs.1 = [] ∧ ∀ u, xs.numF u = 0⌝ }}

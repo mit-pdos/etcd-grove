@@ -34,7 +34,7 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 
 attribute [local instance 1100] v3rpc.streamKeys in
-theorem v3rpc.monitorLeader.wp_proof [HasExt clockExt]
+theorem v3rpc.monitorLeader.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     (wp_GoAttach : EtcdServer.GoAttach.spec (GF := GF) (hG := hG))
     (wp_StoppingNotify : EtcdServer.StoppingNotify.spec (GF := GF) (hG := hG))
     (wp_Leader : EtcdServer.Leader.spec (GF := GF) (hG := hG))

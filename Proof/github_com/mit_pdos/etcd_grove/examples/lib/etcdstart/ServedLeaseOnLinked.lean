@@ -35,7 +35,7 @@ variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 /-- **etcd's Lease service served with auth on** (see the file header): in the revocable lease mode,
 with auth on at `γa`, from the server token `grpcServerAt` of the address (whose registrations include
 `grpcLeaseUp`'s), the four Lease methods registered (`etcdLeaseServedOn`). -/
-theorem lease_served_on [HasExt clockExt] (addr : GoString) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
+theorem lease_served_on [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (addr : GoString) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
     (A : v3rpc.KVAns GF) (il im iu : GoFunc) (regs : List (GoString × GoFunc × GoInterface))
     (sms : List (GrpcStreamMethod GF)) (γa : auth.AuthNames) (hγa : E.authMode = .on γa) (hlm : ρ.rd.kv.lm = .revocable)
     (hA : A.revR = mvcc.api.mvccReaders E.γ 1)

@@ -119,13 +119,13 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptio
 
 /-- **`kvServer.Put`**: the server's `Put` answer with the header filled (`kvOut`), or the
 check's error. -/
-theorem put_handler [HasExt clockExt] : EtcdGrove.v3rpc.kvServer.Put.spec (GF := GF) (hG := hG) :=
+theorem put_handler [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : EtcdGrove.v3rpc.kvServer.Put.spec (GF := GF) (hG := hG) :=
   kvServer.wp_Put
 
-theorem range_handler [HasExt clockExt] : EtcdGrove.v3rpc.kvServer.Range.spec (GF := GF) (hG := hG) :=
+theorem range_handler [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : EtcdGrove.v3rpc.kvServer.Range.spec (GF := GF) (hG := hG) :=
   kvServer.wp_Range
 
-theorem deleteRange_handler [HasExt clockExt] : EtcdGrove.v3rpc.kvServer.DeleteRange.spec (GF := GF) (hG := hG) :=
+theorem deleteRange_handler [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : EtcdGrove.v3rpc.kvServer.DeleteRange.spec (GF := GF) (hG := hG) :=
   kvServer.wp_DeleteRange
 
 end handlers
@@ -160,7 +160,7 @@ open Iris.ProofMode go_etcd_io.etcd.server.v3.etcdserver go_etcd_io.etcd.api.v3
 
 /-- **The server's contract in its auth mode, discharged** (`raftKV_of_serverM` at the linked
 results; the auth component's stage 4). -/
-theorem raftKV_serverM [HasExt clockExt] [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (wl : Option KVWl) (c : w64)
+theorem raftKV_serverM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (wl : Option KVWl) (c : w64)
     (F : mvcc.Log) (d : v3rpc.KVDep GF) (na : Nat) (tok : Option GoString) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ ⌜E.authMode ≠ .any⌝ ∗
         isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗ srvAuthLb s E ⊢
@@ -175,7 +175,7 @@ theorem raftKV_serverM [HasExt clockExt] [HasExt reflectExt] (s : Loc) (E : appl
 /-- **`put_end_to_end` in the server's auth mode** (the auth component's stage 4; `srvKVAnsM` at the
 caller's token): the handler's answer, and with auth on the grant (`writeGrantOn`). Leases admitted with auth on at the
 revocable lease mode (`kvDepPreML`; auth-lease S4 item 5). -/
-theorem put_end_to_endML [HasExt clockExt] [HasExt reflectExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (wl : Option KVWl) (c : w64)
+theorem put_end_to_endML [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (wl : Option KVWl) (c : w64)
     (cid mid n : w64) (ctx : GoInterface) (tok : Option GoString) (r : Loc) (o : OpFull) (F : mvcc.Log) (d : v3rpc.KVDep GF) (na : Nat) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
@@ -234,7 +234,7 @@ theorem put_end_to_endML [HasExt clockExt] [HasExt reflectExt] (p s : Loc) (E : 
     iapply putErrDesc_of_grpcErrOut o (opDepQ d) e err Hne $$ Pv Pr Pa Pe Hps Hrr Hgo
 
 /-- `put_end_to_endML`'s at a request of `kvDepPreM` (no lease, plain transactions). -/
-theorem put_end_to_endM [HasExt clockExt] [HasExt reflectExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (wl : Option KVWl) (c : w64)
+theorem put_end_to_endM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (wl : Option KVWl) (c : w64)
     (cid mid n : w64) (ctx : GoInterface) (tok : Option GoString) (r : Loc) (o : OpFull) (F : mvcc.Log) (d : v3rpc.KVDep GF) (na : Nat) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
@@ -266,7 +266,7 @@ theorem put_end_to_endM [HasExt clockExt] [HasExt reflectExt] (p s : Loc) (E : a
 
 /-- **`deleteRange_end_to_end` in the server's auth mode** (`put_end_to_endM`'s, for
 `DeleteRange`). -/
-theorem deleteRange_end_to_endM [HasExt clockExt] [HasExt reflectExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (wl : Option KVWl)
+theorem deleteRange_end_to_endM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (wl : Option KVWl)
     (c : w64) (cid mid n : w64) (ctx : GoInterface) (tok : Option GoString) (r : Loc) (o : OpFull) (F : mvcc.Log) (d : KVDep GF) (na : Nat) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
@@ -318,7 +318,7 @@ theorem deleteRange_end_to_endM [HasExt clockExt] [HasExt reflectExt] (p s : Loc
 
 /-- **`range_end_to_end` in the server's auth mode** (the auth component's stage 4): the read at the
 mode's model (`rangeAnsOkM`), with auth on the read's check (`rangeAuthed`). -/
-theorem range_end_to_endM [HasExt clockExt] [HasExt reflectExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (wl : Option KVWl)
+theorem range_end_to_endM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (wl : Option KVWl)
     (c : w64) (cid mid n : w64) (ctx : GoInterface) (tok : Option GoString) (r : Loc) (o : OpFull) (F : mvcc.Log) (d : KVDep GF) (na : Nat) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
@@ -381,7 +381,7 @@ theorem range_end_to_endM [HasExt clockExt] [HasExt reflectExt] (p s : Loc) (E :
 model (`txnReadAnsM`), with auth on a read-only transaction's checks (`txnAuthed`) and a writing
 one's grant. Leases admitted with auth on at the
 revocable lease mode (`kvDepPreML`; auth-lease S4 item 5). -/
-theorem txn_end_to_endML [HasExt clockExt] [HasExt reflectExt]
+theorem txn_end_to_endML [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
     (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (wl : Option KVWl)
     (c : w64) (cid mid n : w64) (ctx : GoInterface) (tok : Option GoString) (r : Loc) (cs : List CmpModel)
     (ts es : List ReqOp) (F : mvcc.Log) (d : KVDep GF) (na : Nat) :
@@ -471,7 +471,7 @@ theorem txn_end_to_endML [HasExt clockExt] [HasExt reflectExt]
         $$ Pv Pr Pa Pe Hps Hrr Hgo
 
 /-- `txn_end_to_endML`'s at a request of `kvDepPreM` (no lease, plain transactions). -/
-theorem txn_end_to_endM [HasExt clockExt] [HasExt reflectExt]
+theorem txn_end_to_endM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
     (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (wl : Option KVWl)
     (c : w64) (cid mid n : w64) (ctx : GoInterface) (tok : Option GoString) (r : Loc) (cs : List CmpModel)
     (ts es : List ReqOp) (F : mvcc.Log) (d : KVDep GF) (na : Nat) :
@@ -565,7 +565,7 @@ contract discharged by the server's `AuthEnable` with auth on (`server_auth_enab
 the request applied at the committed prefix before its entry, its admin step succeeding there
 (`adminOutOn`'s `appliedOkM true`, `adminDoneM`); its error, `togRPCError`'s of the apply thread's
 or the proposal's (`authWrapOut`). -/
-theorem authEnable_end_to_end_on [HasExt clockExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (ctx : GoInterfaceOk)
+theorem authEnable_end_to_end_on [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (ctx : GoInterfaceOk)
     (tok : Option GoString) (cd : context.ContextDesc (IProp GF))
     (Qa : List auth.AuthState → IProp GF) (r : Loc) (F : mvcc.Log) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
@@ -598,7 +598,7 @@ contract discharged by the server's `RoleAdd` with auth on (`server_role_add_on`
 the request applied at the committed prefix before its entry, its admin step succeeding there
 (`adminOutOn`'s `appliedOkM true`, `adminDoneM`); its error, `togRPCError`'s of the apply thread's
 or the proposal's (`authWrapOut`). -/
-theorem roleAdd_end_to_end_on [HasExt clockExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (ctx : GoInterfaceOk)
+theorem roleAdd_end_to_end_on [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (ctx : GoInterfaceOk)
     (tok : Option GoString) (cd : context.ContextDesc (IProp GF))
     (Qa : List auth.AuthState → IProp GF) (r : Loc) (name : GoString) (F : mvcc.Log) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
@@ -628,7 +628,7 @@ contract discharged by the server's `UserGrantRole` with auth on (`server_user_g
 the request applied at the committed prefix before its entry, its admin step succeeding there
 (`adminOutOn`'s `appliedOkM true`, `adminDoneM`); its error, `togRPCError`'s of the apply thread's
 or the proposal's (`authWrapOut`). -/
-theorem userGrantRole_end_to_end_on [HasExt clockExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (ctx : GoInterfaceOk)
+theorem userGrantRole_end_to_end_on [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (ctx : GoInterfaceOk)
     (tok : Option GoString) (cd : context.ContextDesc (IProp GF))
     (Qa : List auth.AuthState → IProp GF) (r : Loc) (user role : GoString) (F : mvcc.Log) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
@@ -658,7 +658,7 @@ contract discharged by the server's `RoleGrantPermission` with auth on (`server_
 the request applied at the committed prefix before its entry, its admin step succeeding there
 (`adminOutOn`'s `appliedOkM true`, `adminDoneM`); its error, `togRPCError`'s of the apply thread's
 or the proposal's (`authWrapOut`). -/
-theorem roleGrantPermission_end_to_end_on [HasExt clockExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (ctx : GoInterfaceOk)
+theorem roleGrantPermission_end_to_end_on [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (ctx : GoInterfaceOk)
     (tok : Option GoString) (cd : context.ContextDesc (IProp GF))
     (Qa : List auth.AuthState → IProp GF) (r : Loc) (name : GoString) (w : Option auth.PermW) (F : mvcc.Log) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
@@ -700,7 +700,7 @@ some model of the request (its name `name`, its password choice `b`) applied at 
 prefix before its entry, its admin step succeeding there (`userAddOutOn`'s `appliedOkM true`,
 `adminDoneM`); an error is `togRPCError`'s of the hashing's (nothing proposed), the apply thread's
 or the proposal's (`authWrapOut`, `userAddAnsOn`). -/
-theorem userAdd_end_to_end_on [HasExt clockExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (ctx : GoInterfaceOk)
+theorem userAdd_end_to_end_on [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (ctx : GoInterfaceOk)
     (tok : Option GoString) (cd : context.ContextDesc (IProp GF))
     (Qa : List auth.AuthState → IProp GF) (ast : GoInterfaceOk) (r : Loc) (name pw hpw : GoString)
     (o : Loc) (b : Bool) (F : mvcc.Log) :
@@ -834,7 +834,7 @@ theorem authServer_isAuthServer :
 `□ |==> idCred ρ.ids 1`), whose auth store hashes at a valid cost (`bcryptCostOk`): given the run's
 slot (`authSlot`), the decoded request (its `Password` and `HashedPassword` the run's own) and
 `etcdUserAddSpec`, its slot back and on success the reply (`userAddReplied`). -/
-theorem etcd_userAddHandlerOk [HasExt clockExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (ast : GoInterfaceOk) :
+theorem etcd_userAddHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (ast : GoInterfaceOk) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         v3rpc.authServerIs p s ∗ isServerReqM true s E ρ ∗ □ (|==> idCred ρ.ids 1) ∗
@@ -896,7 +896,7 @@ theorem etcd_userAddHandlerOk [HasExt clockExt] (p s : Loc) (E : apply.AEnv GF) 
 
 /-- **etcd's `RoleAdd`, as the service runs it** (as `etcd_userAddHandlerOk`; it does not write its
 request). -/
-theorem etcd_roleAddHandlerOk [HasExt clockExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
+theorem etcd_roleAddHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         v3rpc.authServerIs p s ∗ isServerReqM true s E ρ ∗ □ (|==> idCred ρ.ids 1) ⊢
@@ -950,7 +950,7 @@ theorem etcd_roleAddHandlerOk [HasExt clockExt] (p s : Loc) (E : apply.AEnv GF) 
 
 /-- **etcd's `UserGrantRole`, as the service runs it** (as `etcd_userAddHandlerOk`; it does not write its
 request). -/
-theorem etcd_userGrantRoleHandlerOk [HasExt clockExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
+theorem etcd_userGrantRoleHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         v3rpc.authServerIs p s ∗ isServerReqM true s E ρ ∗ □ (|==> idCred ρ.ids 1) ⊢
@@ -1004,7 +1004,7 @@ theorem etcd_userGrantRoleHandlerOk [HasExt clockExt] (p s : Loc) (E : apply.AEn
 
 /-- **etcd's `RoleGrantPermission`, as the service runs it** (as `etcd_userAddHandlerOk`; it does not write its
 request). -/
-theorem etcd_roleGrantPermissionHandlerOk [HasExt clockExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
+theorem etcd_roleGrantPermissionHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         v3rpc.authServerIs p s ∗ isServerReqM true s E ρ ∗ □ (|==> idCred ρ.ids 1) ⊢
@@ -1058,7 +1058,7 @@ theorem etcd_roleGrantPermissionHandlerOk [HasExt clockExt] (p s : Loc) (E : app
 
 /-- **etcd's `AuthEnable`, as the service runs it** (as `etcd_userAddHandlerOk`; it does not write its
 request). -/
-theorem etcd_authEnableHandlerOk [HasExt clockExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
+theorem etcd_authEnableHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         v3rpc.authServerIs p s ∗ isServerReqM true s E ρ ∗ □ (|==> idCred ρ.ids 1) ⊢
@@ -1345,7 +1345,7 @@ etcd's specs of `UserAdd`, `UserGrantRole`, `RoleAdd`, `RoleGrantPermission` and
 true`, the id budget `□ |==> idCred ρ.ids 1`), the `*AuthServer` over it (`authServerIs`: what
 `NewAuthServer(s)` returns), its auth store's bcrypt cost (`bcryptCostOk`), the interceptors'
 contracts, the packages'. -/
-theorem etcd_auth_served [HasExt clockExt] (addr : GoString) (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
+theorem etcd_auth_served [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (addr : GoString) (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
     (γr : ReadNames) (ast : GoInterfaceOk) (ics : List GoFunc) (Rs : List (IProp GF))
     (regs : List (GoString × GoFunc × GoInterface)) (sms : List (GrpcStreamMethod GF)) (F : IProp GF)
     (h1 : srvRunBundle s E γr ⊢ iprop(authSlot s E ∗ [∗list] R ∈ Rs, R) ∗ F)
@@ -1645,7 +1645,7 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 
 /-- **The watch service's method** (`watchServer.Watch`, linked): see the section header. -/
-theorem watch_server [HasExt clockExt] [HasExt reflectExt] : EtcdGrove.v3rpc.watchServer.Watch.spec (GF := GF) (hG := hG) :=
+theorem watch_server [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : EtcdGrove.v3rpc.watchServer.Watch.spec (GF := GF) (hG := hG) :=
   watchServer.wp_Watch
 
 /-- **The watch server's constructor** (`NewWatchServer`, linked): `isWatchServer`. -/
@@ -1710,7 +1710,7 @@ server end, with the run's store reader token (`mvccReaders W.γm 1`, the send l
 through the wait group `close` waits on), the client's content `watchUp` and the stream
 specification `watchSpec R` (`watchStreamSpec` at the server's names), from `watch_server`; the
 receive loop borrows its own resources from the pools of levels 2 and 3 (per-type stage B3). -/
-theorem watch_streamHandlerOk [HasExt clockExt] [HasExt reflectExt] (p : Loc) (R : WSrv GF) (W : SrvW GF) (N₂ N₃ : Namespace)
+theorem watch_streamHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (p : Loc) (R : WSrv GF) (W : SrvW GF) (N₂ N₃ : Namespace)
     (γ₂ γ₃ : GName) (F₂ F₃ : IProp GF)
     (Htb : threadBound GF ≤ Int.toNat sync.rwmutex.actualMaxReaders) (HT : 5 ≤ threadBound GF) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
@@ -1750,7 +1750,7 @@ theorem watch_streamHandlerOk [HasExt clockExt] [HasExt reflectExt] (p : Loc) (R
 stream interceptors `ics`, transparent with their run resources `Rs`, at any slot `S` that holds
 the interceptors' resources and a store reader token and gives them back (`h1`, `h2`); the receive
 loop borrows from the pools of levels 2 and 3. -/
-theorem etcd_watchMethodOk [HasExt clockExt] [HasExt reflectExt] (p : Loc) (R : WSrv GF) (W : SrvW GF) (ics : List GoFunc)
+theorem etcd_watchMethodOk [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (p : Loc) (R : WSrv GF) (W : SrvW GF) (ics : List GoFunc)
     (Rs : List (IProp GF)) (icW : GoFunc) (RW : IProp GF) (S F : IProp GF) (N₂ N₃ : Namespace)
     (γ₂ γ₃ : GName) (F₂ F₃ : IProp GF)
     (h1 : S ⊢ iprop((mvcc.api.mvccReaders W.γm 1 ∗ levelTok v3rpc.ctxErrLvl) ∗
@@ -1857,7 +1857,7 @@ contract at `watchMethod p R W` (`grpcStreamRunOk`), whose specification holds a
 request the client sends carries `watchUp` (restricted, a watch token and the auth bound with each
 create). Since G2 (2026-10-30) the registration is metadata-indexed: the stream specification is at
 the token of the stream's metadata (`auth.mdTokenOf`), for which each create's check passed. -/
-theorem etcd_watch_served [HasExt clockExt] [HasExt reflectExt] (p : Loc) (R : WSrv GF) (W : SrvW GF) (ics : List GoFunc)
+theorem etcd_watch_served [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (p : Loc) (R : WSrv GF) (W : SrvW GF) (ics : List GoFunc)
     (Rs : List (IProp GF)) (icW : GoFunc) (RW : IProp GF)
     (γr : ReadNames) (F : IProp GF)
     (h1 : srvStreamBundle R.s R.E γr ⊢
@@ -1943,7 +1943,7 @@ newStreamInterceptor(s))`, in that order): grpc-prometheus's `im` (assumed trans
 `etcd_kv_served` assumes the unary one) and etcd's `newStreamInterceptor` `is` (its contract a
 premise: proved by the stream-interceptor unit), neither with a run resource. (Phase 7's switch,
 SW1) What the single-process start takes for the stream (`grpc.start'`), as `etcd_watch_served`. -/
-theorem etcd_watch_served_chain [HasExt clockExt] [HasExt reflectExt] (p : Loc) (R : WSrv GF) (W : SrvW GF)
+theorem etcd_watch_served_chain [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (p : Loc) (R : WSrv GF) (W : SrvW GF)
     (im is : GoFunc) (γr : ReadNames)
     (hγ : W.γm = R.E.γ) (Htb : threadBound GF ≤ Int.toNat sync.rwmutex.actualMaxReaders)
     (HL : srvLevels (GF := GF))
@@ -1974,7 +1974,7 @@ theorem etcd_watch_served_chain [HasExt clockExt] [HasExt reflectExt] (p : Loc) 
 /-- **etcd's stream interceptor** (`newStreamInterceptor`, linked; the watch slice's unit W-W): it
 starts the leader monitor and returns a transparent stream interceptor (`srvStreamInterceptorOk`,
 no resource) (until 2026-11-13, k8s 7f-4 step 6, under the deployment premise `runsNoRequireLeader`). -/
-theorem new_stream_interceptor [HasExt clockExt] :
+theorem new_stream_interceptor [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.v3rpc.newStreamInterceptor.spec (GF := GF) (hG := hG) :=
   wp_newStreamInterceptor
 
@@ -1986,7 +1986,7 @@ server's member id, `lead`, cluster, `GoAttach` slots, `stopping` channel, confi
 under the chain `[im, is]` (grpc-prometheus's `im` still assumed transparent), meets what the
 single-process start takes for it (`grpc.start'`; phase 7's switch, SW1: until then a gRPC server
 built with the chain and the `Watch` stream registered served the method). -/
-theorem etcd_watch_served_etcd_chain [HasExt clockExt] [HasExt reflectExt] (p : Loc) (R : WSrv GF) (W : SrvW GF)
+theorem etcd_watch_served_etcd_chain [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (p : Loc) (R : WSrv GF) (W : SrvW GF)
     (im : GoFunc) (γr : ReadNames)
     (hγ : W.γm = R.E.γ) (Htb : threadBound GF ≤ Int.toNat sync.rwmutex.actualMaxReaders)
     (HL : srvLevels (GF := GF))
@@ -2052,7 +2052,7 @@ theorem leaseLeases_handler :
 
 /-- **The lease-read contract, discharged** (`raftLeaseRead_of_server` at the linked results), under
 the deployment premise `leasePeersOk` (the trust-boundary `leaseTimeToLive`'s). -/
-theorem raftLeaseRead_server [HasExt clockExt] (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
+theorem raftLeaseRead_server [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
     (γl : GName) (cs ms : w64) (hT : threadBound GF ≤ 2 ^ 30 - 1) (hR : receiptBound GF ≤ 2 ^ 62)
     (hP : leasePeersOk) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
@@ -2069,7 +2069,7 @@ monotone lease mode (the lease-expiry plan's X2, 2026-11-04: `lease.srvInv … .
 the C5′ merge, 2026-11-16: at the environment's auth mode; until then `lessorGrantOkL_server`, with
 auth off. No-mode N3 m5a, 2026-12-06: at the deployment's auth setting `ρ.kv.au`, with the read
 view.) -/
-theorem lessorGrantOkLM_server [HasExt clockExt] (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (S : IProp GF)
+theorem lessorGrantOkLM_server [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (S : IProp GF)
     (h : srvGrantsLeases E ρ) (hlm : ρ.rd.kv.lm ≠ .revocable) (on : Bool) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       lease.srvInv s E .mono ∗
@@ -2083,7 +2083,7 @@ theorem lessorGrantOkLM_server [HasExt clockExt] (s : Loc) (E : apply.AEnv GF) (
 the server's view at `ρ.kv.au`, the contract `lessorGrantOkGM ρ.kv.au` (the client's update passed
 through, the result at the request context's token). No-mode N3 m5a, 2026-12-06: at the
 deployment's auth setting `ρ.kv.au`, with the read view. -/
-theorem lessorGrantOkLiveM_server [HasExt clockExt] (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (S : IProp GF)
+theorem lessorGrantOkLiveM_server [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (S : IProp GF)
     (R : w64 × w64 → Prop) (hR : ∀ m, R m → ρ.rd.kv.lm = .revocable → m.2 = W64 0)
     (h : srvGrantsLeases E ρ) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
@@ -2094,7 +2094,7 @@ theorem lessorGrantOkLiveM_server [HasExt clockExt] (s : Loc) (E : apply.AEnv GF
 
 /-- **The revoke contract, in the environment's auth mode, discharged** (auth-lease S3c, Draft §7.3;
 `lessorRevokeOk_of_server` at the linked `EtcdServer.LeaseRevoke`), in a cluster that revokes leases. -/
-theorem lessorRevokeOkM_server [HasExt clockExt] (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (S : IProp GF)
+theorem lessorRevokeOkM_server [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (S : IProp GF)
     (h : srvRevokesLeases E ρ) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗ srvAuthAt s E ∗ □ (|==> idCred ρ.ids 1) ∗
@@ -2134,7 +2134,7 @@ theorem leaseKeepAlive_handler [HasExt reflectExt] :
   LeaseServer.wp_LeaseKeepAlive
 
 /-- **The renewal contract, discharged** (`raftLeaseRenew_of_server` at the linked result). -/
-theorem raftLeaseRenew_server [HasExt clockExt] (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
+theorem raftLeaseRenew_server [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
     (γl : GName) (hT : threadBound GF ≤ 2 ^ 30 - 1) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗ srvAuthAt s E ∗
@@ -2156,7 +2156,7 @@ variable [apply_sem : go_etcd_io.etcd.server.v3.etcdserver.apply.Assumptions]
 variable [mvcc_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
 
 /-- **Every row's specs hold** (the table's proved rows, each by its linked results). -/
-theorem clientPortTable_ok [HasExt clockExt] [HasExt reflectExt] :
+theorem clientPortTable_ok [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     ∀ r ∈ v3rpc.clientPortTable (GF := GF) (hG := hG), r.status.proved = true → r.specs :=
   List.forall_mem_cons.2 ⟨fun _ => ⟨_root_.Perennial.EtcdGrove.EtcdServer.wp_doSerialize, _root_.Perennial.EtcdGrove.EtcdServer.wp_Range, _root_.Perennial.EtcdGrove.v3rpc.kvServer.wp_Range⟩,
     List.forall_mem_cons.2 ⟨fun _ => ⟨_root_.Perennial.EtcdGrove.EtcdServer.wp_doSerialize, _root_.Perennial.EtcdGrove.EtcdServer.wp_RangeStream, _root_.Perennial.EtcdGrove.v3rpc.kvServer.wp_RangeStream⟩,
@@ -2259,7 +2259,7 @@ handler acts only after the row's check, for the request's principal) is in the 
 reviewed per row; that a client reaches only these handlers on the client port (its HTTP side is
 untranslated), and anything of the peer port, are outside the statement (§2.2, "What it does not
 prove"). -/
-theorem client_port_mediated [HasExt clockExt] [HasExt reflectExt] :
+theorem client_port_mediated [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     v3rpc.Server.spec (GF := GF) (hG := hG) ∧
     (∀ (q pw ql pc pa pm : Loc) (regs sregs : List (GoString × GoFunc × GoInterface)),
       v3rpc.serverRegsOk q pw ql pc pa pm regs sregs →

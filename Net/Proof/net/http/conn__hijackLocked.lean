@@ -40,7 +40,7 @@ theorem wp_NewReadWriter (r w : Loc) :
   wp_auto
   iapply HΦ; itrivial
 
-theorem conn.hijackLocked.wp_proof [HasExt clockExt]
+theorem conn.hijackLocked.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     (wp_abort : connReader.abortPendingRead.spec (GF := GF) (hG := hG))
     (wp_SetDeadline : net.Conn.SetDeadline.spec (GF := GF) (hG := hG))
     (wp_Reset : EtcdGrove.bufio.Writer.Reset.spec (GF := GF) (hG := hG)) :

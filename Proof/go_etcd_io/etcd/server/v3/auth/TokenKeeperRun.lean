@@ -47,7 +47,7 @@ namespace auth
 
 section ctxpred
 variable [GooseExts] [GooseSemantics] [GooseInterp]
-variable [HasExt clockExt]
+variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
@@ -73,7 +73,7 @@ theorem time_wp_ptr_After (l : Loc) (t u : time.Time) :
   iapply HΦ $$ Hl
 
 /-- **The keeper's goroutine `run`** (see the file header): S5d's `RunSpec`. -/
-theorem keeper_run [HasExt clockExt] : RunSpec (GF := GF) (hG := hG) := by
+theorem keeper_run [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : RunSpec (GF := GF) (hG := hG) := by
   intro k p γt γf γk
   wp_start as Hr
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
@@ -212,7 +212,7 @@ theorem keeper_run [HasExt clockExt] : RunSpec (GF := GF) (hG := hG) := by
 /-- **The simple provider meets the token provider's contract** in the mode `on γa` with the admin
 side's resource (S5d's `tokenSimple_okA`, its keeper hypothesis `RunSpec` discharged by
 `keeper_run`). -/
-theorem tokenSimple_okA_run [HasExt clockExt]
+theorem tokenSimple_okA_run [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     (h_Debug : zap.Logger.Debug.spec (GF := GF) (hG := hG))
     (h_String : zap.String.spec (GF := GF) (hG := hG))
     (h_GTP : tokenSimple.genTokenPrefix.spec (GF := GF) (hG := hG)) (p : Loc) (γa : AuthNames) :

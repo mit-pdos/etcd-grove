@@ -56,7 +56,7 @@ include hk
 set_option maxHeartbeats 8000000 in
 /-- **`rpctransport`'s first initialization**: through net/rpc's first run, net/rpc's codec
 unregistered. -/
-theorem boot_rpctransport [HasExt clockExt] [HasExt reflectExt] :
+theorem boot_rpctransport [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     {{ ownInitializing (rserver.gOff bootST G) }}
       (App (Val examples.hraftnet.rpctransport.initialize') (Val #()))
     {{ RET #(); ownInitializing G ∗ isPkgInit (PROP := IProp GF) rpctPkg ∗ net.rpc.codecUnset }} := by
@@ -96,7 +96,7 @@ theorem boot_rpctransport [HasExt clockExt] [HasExt reflectExt] :
 
 set_option maxHeartbeats 8000000 in
 /-- **`rserver`'s first initialization**: through `rpctransport`'s, net/rpc's codec unregistered. -/
-theorem boot_rserver [HasExt clockExt] [HasExt reflectExt] :
+theorem boot_rserver [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     {{ ownInitializing (rserver.gOff bootS1 G) }}
       (App (Val examples.hraftnet.rserver.initialize') (Val #()))
     {{ RET #(); ownInitializing G ∗ isPkgInit (PROP := IProp GF) rserverPkg ∗ net.rpc.codecUnset }} := by

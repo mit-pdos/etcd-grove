@@ -36,7 +36,7 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
 set_option maxHeartbeats 0 in
-theorem waitRetryBackoff.wp_proof [HasExt clockExt]
+theorem waitRetryBackoff.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     (wp_ctxErr : contextErrToGRPCErr.spec (GF := GF) (hG := hG)) :
     waitRetryBackoff.spec (GF := GF) (hG := hG) := by
   intro ctx cd attempt o

@@ -110,7 +110,7 @@ theorem tOwnInitializing_of_empty (getInit : GoString → IProp GF) :
 generation's precondition (`tGen`), the boot (`tBoot0` or `tBootCrash`), the boot
 program's WP (the package's `wp_initialize'`, from the generation's registration rights, allocated afresh,
 `tRegQsOk`; then `Main.spec`), and the crash frame (`tester_crash`). -/
-theorem tGen_wp [HasExt clockExt] (hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off")
+theorem tGen_wp [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off")
     (hAbs : AbsDiskGpreS GF) (wp_Main : Main.spec (GF := GF) (hG := hG))
     (e : TEnv) (hR : RootsOk e.R) (hr : (e.area, e.jr) ∈ e.R) (ho : (e.orDir, e.jo) ∈ e.R)
     (hne : e.jo ≠ e.jr) (hf : e.orFile.Ok) (hpaths : tWalPathsOk e.area) (hfs : tWalFsOk e.area)
@@ -174,7 +174,7 @@ theorem tGen_wp [HasExt clockExt] (hfips : crypto.fips140.godebugFips140 = go!""
 /-- **A generation of the tester on directories the tester's facts do not hold of** (`fsSQ_crash_adequacy`'s
 `Hwp` at the precondition `ownGoState ∅`): the package's `wp_initialize'`, then `Main`, which returns
 (`Main.specInvalid`); after a crash the next generation's empty package state is its precondition. -/
-theorem tBad_wp [HasExt clockExt] (hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off")
+theorem tBad_wp [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off")
     (wp_Main : Main.specInvalid (GF := GF) (hG := hG)) (e : TEnv) (hbad : ¬ tArgsOk e) :
     ⊢ ownGoState (hG := hG.goose_localGS.goose_go_stateGS) (∅ : GMap GoString Bool) -∗ threadTok ={⊤}=∗
       WP (bootWal e.area e.orDir) @ Stuckness.NotStuck; ⊤ {{ v, ⌜v = #()⌝ }} ∗
@@ -226,7 +226,7 @@ variable [_root_.Perennial.go_uber_org.zap.Assumptions]
 
 /-- **`Main.spec`, linked**: the tester Link's `wp_Main` at the raftpb model (`walRaftP`, `walRaftU`,
 `walRaftHsO`), its laws proved. -/
-theorem tMain_linked [HasExt clockExt] :
+theorem tMain_linked [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     Main.spec (GF := GF) (hG := hG) :=
   have L := walPb_laws (GF := GF) (hG := hG) pbEntryC_codecOk_linked
   walTester.etcd_wal.wp_Main walRaftP walRaftU walRaftHsO walRaftMr_dropOk walRaftU_ok walRaftU_snapCoh
@@ -238,7 +238,7 @@ theorem tMain_linked [HasExt clockExt] :
     L.unmarshalEnt L.zero (walRaftP_zeroSt pbHsC_codecOk_linked proto.MarshalPb.wp_proof)
 
 /-- **`Main.specInvalid`, linked**: the tester Link's `wp_MainInvalid`. -/
-theorem tMainInvalid_linked [HasExt clockExt] : Main.specInvalid (GF := GF) (hG := hG) :=
+theorem tMainInvalid_linked [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : Main.specInvalid (GF := GF) (hG := hG) :=
   walTester.etcd_wal.wp_MainInvalid
 
 end linked
@@ -252,7 +252,7 @@ and the packages' assumptions, with no package initialized, the main thread only
 state as on disk (`FsInit`), the area and the oracle directory two distinct roots and the first boot's
 facts (`tFirst`: no WAL in the area, no oracle file), every execution with crashes of `bootWal` returns
 `#()` if it returns, has no stuck thread and no unrecovered panic. -/
-theorem etcd_wal_crash_safety_bounded [HasExt clockExt] [lctx : GoLocalContext] [sem : go.Semantics] [go.BasicIntoValInj]
+theorem etcd_wal_crash_safety_bounded [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [lctx : GoLocalContext] [sem : go.Semantics] [go.BasicIntoValInj]
     [_root_.Perennial.go_uber_org.zap.Assumptions]
     [github_com.mit_pdos.etcd_grove.examples.etcd.wal.Assumptions] [os.Assumptions]
  [github_com.mit_pdos.etcd_grove.examples.lib.durable.Assumptions]

@@ -473,7 +473,7 @@ side's resource `simpleAdmin p` (the auth plan's S5d): `info` on the contract's 
 hypothesis `ValidSpec`, deleted), with the provider's index waiter (`simpleWaitOk` at the names'
 readiness cell `γa.rdy`, once it is shot: `tpReady`, S1 option A), `enable` over
 `RunSpec`, `disable`, `invalidateUser`, `assign`. -/
-theorem tokenSimple_okA [HasExt clockExt] (hRun : RunSpec (GF := GF) (hG := hG))
+theorem tokenSimple_okA [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (hRun : RunSpec (GF := GF) (hG := hG))
     (h_Debug : zap.Logger.Debug.spec (GF := GF) (hG := hG))
     (h_String : zap.String.spec (GF := GF) (hG := hG))
     (h_GTP : tokenSimple.genTokenPrefix.spec (GF := GF) (hG := hG)) (p : Loc) (γa : AuthNames) :

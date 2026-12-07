@@ -54,7 +54,7 @@ variable [_root_.Perennial.errors.Assumptions]
 if `RunNode`'s check passes (`runNodeOk`; otherwise it returns at once), the replica's address
 protocols and the start resource at every address map holding exactly the addresses, given the
 globals the package's imports' facts give (`TopPkg.lean`), which `RunNode` reads too. -/
-theorem kvReplica_wp [HasExt clockExt]
+theorem kvReplica_wp [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     (hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off")
     (γ : KdNames) (vs : List w64) (cl : ClusterConfig) (addrs dir : GoString) (id : w64) :
     ⊢ ownGoState (GF := GF) ∅ -∗
@@ -100,7 +100,7 @@ storage registry (the section's `KdStor`, whose invariant it takes): the boot (`
 the program's WP
 (`kvReplica_wp`) and the crash obligation (`kvGen_crash`, with one later credit), which gives the next
 generation's `kvGen` at the same file. -/
-theorem kvRep_gen [HasExt clockExt]
+theorem kvRep_gen [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     (hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off")
     (γ : KdNames) (vs : List w64) (cl : ClusterConfig) (addrs dir : GoString) (id : w64)
     (f : DurFs.DFile) (R : Fs.Roots)

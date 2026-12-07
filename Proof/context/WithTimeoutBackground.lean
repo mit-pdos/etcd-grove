@@ -28,7 +28,7 @@ variable [package_sem : context.Assumptions]
 /-- The spec's descriptor is Perennial's `bgDeadlineDesc` (no values, the deadline, Done
 proposition `True`), with Perennial's `ctxValueFrom`; its `isClosedchanInit` premise is unused (Perennial derives it from
 `isPkgInit`). -/
-theorem context.WithTimeoutBackground.wp_proof [HasExt clockExt] :
+theorem context.WithTimeoutBackground.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     context.WithTimeoutBackground.spec (GF := GF) (hG := hG) := by
   intro d
   iintro %Φ ⟨#Hpkg, -⟩ HΦ

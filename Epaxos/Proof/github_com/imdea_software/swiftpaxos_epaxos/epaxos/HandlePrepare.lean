@@ -225,7 +225,7 @@ set_option maxHeartbeats 4000000 in
 /-- **`handlePrepare(prepare)`**: from the instance lock's contents, the message, and the ghost
 step's outputs (the fragment at the model's result, the reply in its outbox), the handler ends
 in the lock's invariant shape. -/
-theorem wp_handlePrepare [HasExt clockExt] (hS : replica.Replica.SendMsg.spec (GF := GF)) (γ : EpNames) (i : Nat) (r rr : Loc)
+theorem wp_handlePrepare [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (hS : replica.Replica.SendMsg.spec (GF := GF)) (γ : EpNames) (i : Nat) (r rr : Loc)
     (L : List GoString) (p : FwPtrs) (Rext : IProp GF) (ord : List w32) (σ : RState)
     (l : Loc) (m : Prepare) (hw : PrepWf i σ ord m) :
     {{ hdCtx (GF := GF) γ i r rr L p Rext ord ∗ ownRep γ i r σ ∗ ownPrepare l m (DFrac.own 1) ∗

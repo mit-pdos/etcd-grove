@@ -49,7 +49,7 @@ variable [π : NetProtoGS] [net.Assumptions]
 set_option maxHeartbeats 2000000 in
 set_option maxRecDepth 20000 in
 set_option linter.unusedSimpArgs false in
-theorem conn.serve.wp_proof [HasExt clockExt]
+theorem conn.serve.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     (wp_readRequest : conn.readRequest.spec (GF := GF) (hG := hG))
     (wp_hijacked : conn.hijacked.spec (GF := GF) (hG := hG))
     (wp_sbr : connReader.startBackgroundRead.spec (GF := GF) (hG := hG))

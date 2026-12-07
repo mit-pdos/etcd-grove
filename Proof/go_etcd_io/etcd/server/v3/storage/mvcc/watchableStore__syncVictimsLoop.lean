@@ -24,7 +24,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
 
-theorem mvcc.watchableStore.syncVictimsLoop.wp_proof [HasExt clockExt]
+theorem mvcc.watchableStore.syncVictimsLoop.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     (hMove : mvcc.watchableStore.moveVictims.spec (GF := GF) (hG := hG)) :
     mvcc.watchableStore.syncVictimsLoop.spec (GF := GF) (hG := hG) := by
   intro s st γ

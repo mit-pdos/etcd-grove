@@ -22,7 +22,7 @@ variable [EM : EtcdModel GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.cache.v3.Assumptions]
 
-theorem realTimer.Reset.wp_proof [HasExt clockExt] : realTimer.Reset.spec (GF := GF) (hG := hG) := by
+theorem realTimer.Reset.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : realTimer.Reset.spec (GF := GF) (hG := hG) := by
   intro r d
   wp_start as #Hr
   unfold isRealTimer

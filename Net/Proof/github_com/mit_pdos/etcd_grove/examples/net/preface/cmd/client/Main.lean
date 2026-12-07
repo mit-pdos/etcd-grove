@@ -31,7 +31,7 @@ variable [go.BasicIntoValInj]
 
 /-- The client node: given preface's protocol and the plan's entry for `SrvAddr` (at any host `h`),
 it writes the preface and a random request and checks the reply (`wp_Call`). -/
-theorem wp_main [HasExt clockExt]
+theorem wp_main [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     (wp_RandomBytes : wire.RandomBytes.spec (GF := GF) (hG := hG))
     (wp_Dial : net.Dial.spec (GF := GF) (hG := hG))
     (wp_ReadFull : wire.ReadFull.spec (GF := GF) (hG := hG))

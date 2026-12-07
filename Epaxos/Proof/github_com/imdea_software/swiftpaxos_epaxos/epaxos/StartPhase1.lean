@@ -279,7 +279,7 @@ set_option maxHeartbeats 4000000 in
 the state with slot `x` about to be overwritten, the proposals' ownership (`propsOwn`), and the
 ghost step's outputs (the replica's fragment already at the model's result, the pending
 `bcastPreAccept`), the handler ends in the lock's invariant shape. -/
-theorem wp_startPhase1 [HasExt clockExt] (hS : replica.Replica.SendMsg.spec (GF := GF)) (γ : EpNames) (i : Nat) (r rr : Loc)
+theorem wp_startPhase1 [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (hS : replica.Replica.SendMsg.spec (GF := GF)) (γ : EpNames) (i : Nat) (r rr : Loc)
     (L : List GoString) (p : FwPtrs) (Rext : IProp GF) (ord : List w32) (σ : RState)
     (cs : GoSlice) (cmds : List WCmd) (replica n ballot : w32) (prs : GoSlice)
     (props : Option (List Proposal)) (hwf : RepWf i σ ord)

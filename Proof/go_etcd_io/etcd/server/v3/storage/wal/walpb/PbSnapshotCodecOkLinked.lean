@@ -58,7 +58,7 @@ variable [go_etcd_io.raft.v3.Assumptions]
 variable [go_etcd_io.raft.v3.raftpb.Assumptions]
 
 /-- **`walpb.Snapshot`'s generated methods meet `PbCodecOk`**, over their linked proofs. -/
-theorem pbSnapC_codecOk_linked [HasExt clockExt] : PbCodecOk (pbSnapC (GF := GF)) :=
+theorem pbSnapC_codecOk_linked [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : PbCodecOk (pbSnapC (GF := GF)) :=
   pbSnapC_codecOk
     walfs.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.wp_PbModelSize
     walfs.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.wp_PbModelAppend
