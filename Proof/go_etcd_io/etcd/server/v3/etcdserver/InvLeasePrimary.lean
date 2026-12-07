@@ -85,20 +85,49 @@ def confPtrOk (p : Loc) : IProp GF :=
   iprop(⌜p = null⌝ ∨ ∃ (c : leaseConfirmation) (γt : GName),
     p ↦□ c ∗ lease.onceRecv c.done' γt ∗ token γt)
 
+/-- (Lease timing S5 stage B, the claim tie's ghost, ledger 2026-12-07) **A claim pointer at the claim `c`**
+(persistent): nil at `c = 0` (no claim applied), or a read-only `leaseClaim` numbered `c`. -/
+def claimPtrAt (p : Loc) (c : w64) : IProp GF :=
+  iprop(⌜p = null ∧ c = W64 0⌝ ∨ ∃ lc : leaseClaim, p ↦□ lc ∗ ⌜lc.number' = c⌝)
+
+instance claimPtrAt_persistent (p : Loc) (c : w64) : Persistent (claimPtrAt (GF := GF) p c) := by
+  unfold claimPtrAt; infer_instance
+
+/-- **The claim `loadLeaseClaim` sets** from the backend's record (`number`, `ok`): `number` if there is one,
+else `0` (nil). -/
+def claimOf (n : w64) (ok : Bool) : w64 := if ok then n else W64 0
+
 /-- **The server's claim fields** (persistent, from `NewServer`): `leaseClaimLatest` and
-`leaseClaimMine` in an invariant, any values (this slice: their ownership only), and
-`leasePrimaryMu` a lock (its invariant `True` in this slice: the next slice's ties `leaseClaimMine` to
-the lessor's promotion under it); and the configuration's `LeasePromoteExtension`, read-only, at a value
-`leasePrimaryLoop`'s ticker takes (`config.leaseExtOk`). -/
-def srvLeaseClaimInv (s : Loc) : IProp GF :=
-  iprop(inv srvLeasePrimaryN iprop(∃ (pl : Loc) (m : w64),
-      sync.atomic.ownPointer (T' := leaseClaim) (srvClaimLatestAddr s) (DFrac.own 1) pl ∗ claimPtrOk pl ∗
+`leaseClaimMine` in an invariant, and `leasePrimaryMu` a lock (its invariant `True` in this slice: the next
+slice's ties `leaseClaimMine` to the lessor's promotion under it); and the configuration's
+`LeasePromoteExtension`, read-only, at a value `leasePrimaryLoop`'s ticker takes (`config.leaseExtOk`).
+(Lease timing S5 stage B, the claim tie's ghost, ledger 2026-12-07) `leaseClaimLatest` at the claim `c`
+(`claimPtrAt`: nil iff `c = 0`, else numbered `c`) that the invariant's half of the ghost variable `γcl` holds
+(the apply thread's half, `apply.claimHalf`, the other): `ApplyLeasePrimary` and `loadLeaseClaim`, the apply
+thread's, move both; `LeaseClaimCurrent` with the apply thread's half reads it. `leaseClaimMine` any value. -/
+def srvLeaseClaimInv (s : Loc) (γcl : GName) : IProp GF :=
+  iprop(inv srvLeasePrimaryN iprop(∃ (pl : Loc) (m c : w64),
+      sync.atomic.ownPointer (T' := leaseClaim) (srvClaimLatestAddr s) (DFrac.own 1) pl ∗ claimPtrAt pl c ∗
+      dghostVar γcl (DFrac.own (1 : Qp).half) c ∗
       sync.atomic.ownUint64 (srvClaimMineAddr s) (DFrac.own 1) m) ∗
     sync.isMutex (srvLeasePrimaryMuAddr s) iprop(True) ∗
     ∃ x : w64, srvLeaseExtAddr s ↦□ x ∗ ⌜config.leaseExtOk x⌝)
 
-instance srvLeaseClaimInv_persistent (s : Loc) : Persistent (srvLeaseClaimInv (GF := GF) s) := by
+instance srvLeaseClaimInv_persistent (s : Loc) (γcl : GName) :
+    Persistent (srvLeaseClaimInv (GF := GF) s γcl) := by
   unfold srvLeaseClaimInv; infer_instance
+
+/-- (the claim tie's ghost) **The caller's optional half of the claim**: `LeaseClaimCurrent`'s (the apply
+thread's `dispatch` lends its half, `some cl`; `confirmLeaseClaim` has none). -/
+def claimHalfOpt (γcl : GName) : Option w64 → IProp GF
+  | none => iprop(True)
+  | some c => dghostVar γcl (DFrac.own (1 : Qp).half) c
+
+/-- (the claim tie's ghost) **What `LeaseClaimCurrent(claim)`'s answer `b` says** with the caller's half at
+`cl`: a claim other than `0` is current iff it is `cl`; nothing without the half. -/
+def claimAnsOk (claim : w64) (b : Bool) : Option w64 → Prop
+  | none => True
+  | some cl => claim ≠ W64 0 → b = decide (claim = cl)
 
 /-- The wake-up channel's states: never closed (a send on a closed channel panics; nothing closes
 it). -/

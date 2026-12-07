@@ -81,7 +81,7 @@ theorem EtcdServer.leaseRenewAsPrimary.wp_proof
   icases Hlr' with ⟨%lp, #Hlf, #Hinv⟩
   (try wp_auto)
   -- `claim := s.leaseClaimMine.Load()`
-  wp_apply (srvClaimMine_wp_load s) $$ [] as %claim -
+  wp_apply (srvClaimMine_wp_load s E.γcl) $$ [] as %claim -
   · iframe #
   (try wp_auto)
   wp_if_destruct

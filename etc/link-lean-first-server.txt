@@ -1066,7 +1066,7 @@ mvcc_New: @
 watchableStore__Close: @
 backend__SetTxPostLockInsideApplyHook: @
 EtcdServer__restoreAlarms: schema_NewAlarmBackend v3alarm_NewAlarmStore
-EtcdServer__NewUberApplier: EtcdServer__KV apply_NewUberApplier
+EtcdServer__NewUberApplier: EtcdServer__KV apply_NewUberApplier EtcdServer__ApplyLeasePrimary EtcdServer__LeaseClaimCurrent
 # (R-D1, 2026-11-04) the bootstrapped record's close on `NewServer`'s error paths, with its body
 # (until then `bootOk`'s trusted `#Hclose`), over the backend's proved `Close`
 bootstrappedBackend__Close: backend__Close

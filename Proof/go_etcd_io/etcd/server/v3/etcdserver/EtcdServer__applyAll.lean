@@ -97,7 +97,7 @@ theorem EtcdServer.applyAll.wp_proofBatch
     q γn rt n rp g rtm hrtP
   simp only [srvRunH_applyAll_specBatch]
   wp_start as ⟨Hrtm, %hP, #HsrvC, #Hsa, #Hbw, #Hes, #Hrac, #Hracc, #Hsn, #Hnc, #Hncb, Hnrc, #Hesl, #Hentsat, Hai, Hat, Hcs, #Hcv,
-    Hss, Hst, Hbe, Happ, Hlr, Hgr, Hmr, Hbr, HKV, Hao, #Hlog, #Hbc, #HW, #HWA, Hka, HRS, #Hkb, Hdv, #Hdvr, HAR, Hrun, #Hsd, #Hkv, #Hmsi, HwalT, #Hrtf, #HreplayField, #Hrt, #Hmerge, Hcursor, HbootField, Hso, HtokR, #Hsup⟩
+    Hss, Hst, Hbe, Happ, Hlr, Hgr, Hmr, Hbr, #Hlci, HKV, Hao, #Hlog, #Hbc, #HW, #HWA, Hka, HRS, #Hkb, Hdv, #Hdvr, HAR, Hrun, #Hsd, #Hkv, #Hmsi, HwalT, #Hrtf, #HreplayField, #Hrt, #Hmerge, Hcursor, HbootField, Hso, HtokR, #Hsup⟩
   iunfold epReplayCfg at HbootField
   icases HbootField with ⟨%boot, HbootField, #HbootCfg⟩
   obtain ⟨hM, hRB, Hms, Hai1, Hok, hEok, hEpk, hdv, hAL, hAT, Hdisk, hciA, hcia, hg0, hγn, hpre, hnA, hbase, hbootLog, hnsw⟩ := hP
@@ -195,11 +195,16 @@ theorem EtcdServer.applyAll.wp_proofBatch
       (by rw [hon]; exact hEok) hEpk hdv hg0 hrtE
     rw [hon] at hAE1
     simp only [srvRunH_applyEntries_spec] at hAE1
+    -- (the claim tie's ghost) the apply thread's resources for the lease-primary applier (`srvGoResLp`)
+    ihave Hgr : srvGoResLp s E $$ [Hgr Hbr]
+    · iunfold srvGoResLp; iframe Hgr Hbr Hlci
     wp_apply hAE1
       $$ [Hrtm Hai Hat Hcs Hcv Hst Hbe Happ Hlr Hgr Hmr HKV Hao Hfs Hka HRS Hdv Hrun HAR HtokR]
       as ⟨Hfs, Hrtm, Hdv, Hrun, HAR, %st', %ai', %at', %a', %t', %cs', %g', Hai, Hat, Hcs, #Hcv', Hst, HtokR, Hbe, Happ, Hlr, Hgr, Hmr, Hao, #HWA',
         ⟨%x', %sa', HKV, %Hx', #Hlog', Hka, HRS⟩, #Hsup', %Hpost⟩
     · iframe #; iframe
+    iunfold srvGoResLp at Hgr
+    icases Hgr with ⟨Hgr, Hbr, -⟩
     iunfold srvFS at Hfs
     icases Hfs with ⟨%sf1, Hsf1⟩
     obtain ⟨hg', hok', hai', hlen', hci', hat'⟩ := Hpost

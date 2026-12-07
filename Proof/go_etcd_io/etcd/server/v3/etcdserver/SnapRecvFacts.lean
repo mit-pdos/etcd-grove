@@ -509,7 +509,9 @@ theorem snapRecv_image (γ : SrvRaft) (γr : ReadNames) (E : apply.AEnv GF) (i a
   imod crevOf_permit γr.raft γr.kv A' $$ HkI HrI HA' with Hp
   -- the cluster's in-memory members, from the rest resource (S2–S4 Probe: in either lease mode,
   -- `srvRest_open`; the records leave the members, `restLeasesWith_mem`)
-  ihave ⟨%f, %Hf, Hrest, HL, HG, #HRq, HU⟩ := srvRest_open E γr A $$ Hrest
+  iunfold srvRest at Hrest
+  icases Hrest with ⟨Hrest, Hclh⟩
+  ihave ⟨%f, %Hf, Hrest, HL, HG, #HRq, HU⟩ := srvRestB_open E γr A $$ Hrest
   rw [hRO]
   iunfold srvRestOwnH at Hrest
   icases Hrest with ⟨Hro, HH⟩
@@ -538,8 +540,10 @@ theorem snapRecv_image (γ : SrvRaft) (γr : ReadNames) (E : apply.AEnv GF) (i a
     iunfold kvAppliedL
     iframe HA Hhi Hc
     ipureintro; exact ⟨Hl, Hch'⟩
-  isplitl [Hrb Hrn Hmem HH HL HG HU]
-  · iapply srvRest_close
+  isplitl [Hrb Hrn Hmem HH HL HG HU Hclh]
+  · iunfold srvRest
+    iframe Hclh
+    iapply srvRestB_close
     iexists f
     iframe HL HG HRq HU
     isplitr

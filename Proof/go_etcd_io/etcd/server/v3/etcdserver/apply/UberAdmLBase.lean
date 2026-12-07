@@ -66,7 +66,7 @@ theorem apply.uberAuthStepsL_of_base
   · iframe #
   ihave #Hu' := Hu
   iunfold apply.uberIs at Hu'
-  icases Hu' with ⟨-, -, -, -, -, %base', #Hbf', -, #Hsh, #Hbase⟩
+  icases Hu' with ⟨-, -, -, -, -, %base', #Hbf', -, #Hsh, #Hbase, -⟩
   icombine Hbf Hbf' gives %Hbb
   subst Hbb
   iunfold apply.baseAuth at Hbase

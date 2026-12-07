@@ -60,8 +60,8 @@ theorem EtcdServer.confirmLeaseClaim.wp_proof
     iexact Hrrd
   | nil =>
     (try wp_auto)
-    wp_apply hLC s claim $$ [] as %cur -
-    · iframe #
+    wp_apply hLC s E.γcl claim none $$ [] as %cur -
+    · iframe #; (try (iunfold claimHalfOpt; itrivial))
     (try wp_auto)
     cases cur with
     | false =>
@@ -70,7 +70,7 @@ theorem EtcdServer.confirmLeaseClaim.wp_proof
       iexact Hrrd
     | true =>
       (try wp_auto)
-      wp_apply (srvClaimMine_wp_load s) $$ [] as %m -
+      wp_apply (srvClaimMine_wp_load s E.γcl) $$ [] as %m -
       · iframe #
       (try wp_auto)
       -- `s.leaseClaimMine.Load() != claim`: the return, or the confirmation

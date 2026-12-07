@@ -868,6 +868,14 @@ structure AEnv (GF : BundledGFunctors) where
   with `E.Nx`. By default `E.Nx` (it adds nothing). The server's: a committed prefix with that model whose
   last entry is the next to apply (`srvNxT`), from which its end builder moves the link to the commit's target -/
   NxT : mvcc.Log → IProp GF := Nx
+  /-- (lease timing S5 stage B, the claim tie's ghost, 2026-12-07) the ghost variable of the latest applied lease-primary
+  claim (the server's `leaseClaimLatest`): half in the server's claim invariant (`srvLeaseClaimInv`), half the apply
+  thread's (`claimHalf`), which `dispatch` lends the `LeasePrimaryApplier`'s methods (`lpOk`); unused otherwise -/
+  γcl : GName := 0
+  /-- (the claim tie's ghost) what the `LeasePrimaryApplier`'s methods borrow beside the claim, at the backend the tie
+  names (`lrOwn`): the server's reader slot of `s.bemu`, a thread token and its share of the current backend's ghost
+  variable (`srvLR`), with its lease-primary facts; `True` by default -/
+  LR : mvcc.KBReal → IProp GF := fun _ => iprop(True)
 
 omit package_sem in
 /-- **Whether the cluster grants leases** (the lease-expiry plan's X7 option (iii), 2026-11-04: until

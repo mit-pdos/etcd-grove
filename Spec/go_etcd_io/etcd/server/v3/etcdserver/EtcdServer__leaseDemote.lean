@@ -32,8 +32,8 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 /-- **`s.leaseDemote()`**, any goroutine, at the server's claim fields and its lessor (`lessorOk`, whose
 `Demote` returns): it returns. -/
 abbrev EtcdServer.leaseDemote.spec : Prop :=
-  ∀ (s : Loc) (lg on : Bool) (l : GoInterface),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ srvLeaseClaimInv s ∗ srvLessorAddr s ↦□ l ∗ lessorOk lg on l }}
+  ∀ (s : Loc) (γcl : GName) (lg on : Bool) (l : GoInterface),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ srvLeaseClaimInv s γcl ∗ srvLessorAddr s ↦□ l ∗ lessorOk lg on l }}
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"leaseDemote")) (Val #()))
   {{ RET #(); True }}
 

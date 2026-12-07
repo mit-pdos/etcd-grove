@@ -28,13 +28,16 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
-/-- **`s.LeaseClaimCurrent(claim)`**, any goroutine, at the server's claim fields (`srvLeaseClaimInv`):
-some boolean (the next slice: whether `claim` is the latest applied claim). -/
+/-- **`s.LeaseClaimCurrent(claim)`**, any goroutine, at the server's claim fields (`srvLeaseClaimInv`). (Lease
+timing S5 stage B, the claim tie's ghost, ledger 2026-12-07) With the caller's half of the claim ghost at `cl`
+(`h = some cl`: the apply thread's, lent by `dispatch`), a claim other than `0` is answered current iff it is
+`cl` (`claimAnsOk`), the half given back; without it (`h = none`: `confirmLeaseClaim`'s) some boolean. -/
 abbrev EtcdServer.LeaseClaimCurrent.spec : Prop :=
-  ∀ (s : Loc) (claim : w64),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ srvLeaseClaimInv s }}
+  ∀ (s : Loc) (γcl : GName) (claim : w64) (h : Option w64),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ srvLeaseClaimInv s γcl ∗
+      claimHalfOpt γcl h }}
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"LeaseClaimCurrent")) (Val #claim))
-  {{ (b : Bool), RET #b; True }}
+  {{ (b : Bool), RET #b; ⌜claimAnsOk claim b h⌝ ∗ claimHalfOpt γcl h }}
 
 end spec
 

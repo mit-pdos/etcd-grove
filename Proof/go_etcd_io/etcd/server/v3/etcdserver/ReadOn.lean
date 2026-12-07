@@ -86,7 +86,7 @@ def srvReadFieldsAtM (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames)
     -- (srvloops2, 2026-11-21) what the leadership check reads (`ensureLeadership`)
     srvLeadCheckOk s ∗
     -- (lease timing S5 stage B, 2026-12-06) the lease-primary fields (`InvLeasePrimary.lean`)
-    srvLeaseClaimInv s ∗ srvLeaseConfInv s)
+    srvLeaseClaimInv s E.γcl ∗ srvLeaseConfInv s)
 
 instance srvReadFieldsAtM_persistent (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames)
     (v : ReadFields) : Persistent (srvReadFieldsAtM on s E γr v) := by
@@ -106,7 +106,7 @@ instance isServerReadM_persistent (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr
 /-- **The lease-primary fields, from the reader's view** (lease timing S5 stage B: `srvReadFieldsAtM`'s
 last two conjuncts). -/
 theorem isServerReadM_leasePrimary (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
-    isServerReadM (GF := GF) on s E γr ⊢ srvLeaseClaimInv s ∗ srvLeaseConfInv s := by
+    isServerReadM (GF := GF) on s E γr ⊢ srvLeaseClaimInv s E.γcl ∗ srvLeaseConfInv s := by
   iintro #H
   iunfold isServerReadM at H
   icases H with ⟨%v, #Hv⟩

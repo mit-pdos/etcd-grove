@@ -24256,3 +24256,113 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   is unchanged (its post still says nothing of the values: the claim record's meaning is the next slice's). Needs the
   claim key's name in `schemaInit` (the ApplyLeasePrimary change's last conjunct).
 - **Decision.** Applied (lease-s5b, 2026-12-07; the coordinator's task: prove the read like its sibling meta reads).
+
+## 2026-12-07 — the claim tie's ghost, piece 1 (lease timing S5 stage B, #90): the apply thread's claim half through `dispatch`, `Apply` and the KV forms; the lease-primary applier's contract in `uberIs`
+
+- **Spec.** `apply.uberApplier.dispatch.spec`, `apply.uberApplier.dispatch.kvSpecL`, `apply.uberApplier.Apply.spec`,
+  `apply.uberApplier.Apply.kvSpecL`, `apply.uberKVC`, `apply.Apply.kvSpecL`, `apply.Apply.specRec`,
+  `apply.NewUberApplier.spec`, the predicate `apply.uberIs`; new `apply.claimNext`, `apply.claimHalf`, `apply.lrOwn`,
+  `apply.lpOk`; `AEnv` gains `γcl : GName := 0` and `LR : mvcc.KBReal → IProp GF := fun _ => True`.
+- **Defect.** `dispatch`'s two claim arms (a claimed revocation's `LeaseClaimCurrent`, `LeasePrimary`'s
+  `ApplyLeasePrimary`) call the options' `LeasePrimaryApplier`, of which `uberIs` says nothing, and nothing ties the claim
+  `dispatchStepCl cl` is stated at to the server's `leaseClaimLatest`: both arms are `sorry`.
+- **Evidence.** `uber_applier.go`: `LeaseRevokeClaim != 0 && !a.leasePrimary.LeaseClaimCurrent(claim)` gives
+  `ErrNotPrimary`; the `LeasePrimary` case calls `a.leasePrimary.ApplyLeasePrimary(member)`; neither is reached without
+  `shouldApplyV3`. `server.go`: `LeaseClaimCurrent` is `c != nil && c.number == claim`; `ApplyLeasePrimary` stores
+  prev+1 under the batch lock.
+- **Proposed change.** Before → after:
+  - `dispatch.spec`, `dispatch.kvSpecL`, `uberApplier.Apply.spec`, `uberApplier.Apply.kvSpecL`, `uberKVC`,
+    `Apply.kvSpecL`, `Apply.specRec`: pre `P` → `P ∗ claimHalf E cl ∗ lrOwn E`; post `Q` → `claimHalf E (claimNext cl rq
+    v3) ∗ lrOwn E ∗ Q` (`claimNext cl rq v3 = cl + 1` for a `LeasePrimary` request with `v3`, `cl` otherwise).
+    `claimHalf E c := dghostVar E.γcl ½ c`; `lrOwn E := ∃ B, E.BkTie B ∗ E.LR B` (the server's `LR`: the backend's
+    reader slot, a thread token, the tie's share; `True` by default). `apply.Apply.spec` (generic in its method
+    contract) is unchanged.
+  - `uberIs E p opts`: gains, last, `leasePrimary ↦□ opts.LeasePrimary' ∗ lpOk E opts.LeasePrimary'`, where `lpOk E lp`
+    holds `LeaseClaimCurrent`'s triple (with the half at `cl` and `lrOwn`: `b = decide (claim = cl)` when `claim ≠ 0`)
+    and `ApplyLeasePrimary`'s (with the half at `cl`, `lrOwn`, the tie's backend, its hook and tokens and the caller's
+    contract: `Post`, the half at `cl + 1`).
+  - `NewUberApplier.spec`'s wand: `∀ E, backendOptsOk E opts -∗ uberIs E p …` → `∀ E, backendOptsOk E opts -∗ lpOk E
+    opts.LeasePrimary' -∗ uberIs E p …`.
+  - Pure lemmas `not_leasePrimary_admin`, `not_leasePrimary_noSide` (an admitted admin or side-effect-free request is no
+    `LeasePrimary`), `claimNext_other`/`_false`/`_primary`.
+- **Cone.** (`s5b-scripts/defcone.py`) `uberKVC` and `uberIs` are in `Serve_dist`'s cone: `uberKVC ← srvUberOn ←
+  srvKVInvsM ← srvReadFieldsAtM ← isServerReadM ← memberUpOn(L)/srvPeerServeOk/srvBuiltG …`, and `uberIs ← uberBaseAuth ←
+  srvUberBase ← srvUberOn ← …`. `uberKVC`'s triple asks more of its caller (the claim half, `lrOwn`) and promises
+  more (the half back at `claimNext`); `uberIs` holds two more conjuncts. Both stop conditions of the task are met: work
+  halted at the apply package (which builds), reported to the coordinator before the server side.
+- **Decision.** approved: coordinator (claim tie ghost, piece 1)
+- **The server side (2026-12-07, continued; approved: coordinator, the server side of piece 1).** Before → after:
+  - `srvLeaseClaimInv s` → `srvLeaseClaimInv s γcl`: the invariant's pointer `pl` and the number `c` it holds
+    (`claimPtrAt pl c`: `pl = nil ∧ c = 0`, or `pl ↦□ lc` with `lc.number = c`) and half of the claim ghost `γcl` at
+    `c` (was `claimPtrOk pl`, no ghost). `srvFieldsAt`/`srvFieldsAtM`, `isServer_leasePrimary`, `InvRead`, `InvBuild`,
+    `InvStart`, `ReadOn`, `AppliedOn` and `revokeExpiredLease.spec` hold it at `E.γcl`.
+  - `EtcdServer.ApplyLeasePrimary.spec`: pre `isServer … ∗ srvLeaseConfInv s ∗ …` → `srvBeHooked s γ ci cl E ∗
+    ⌜E.f ≠ nil⌝ ∗ srvLeaseFacts s E.γcl E.lg E.authMode.isOn` (persistent: the claim and confirmation invariants, the
+    lessor, the member id, the leader fields) `∗` the claim half at `c` `∗ srvBemuReaderAt ∗ threadTok ∗` the tie's
+    `dghostVar E.γbe dq (bkKey d)` and the backend's tokens; post gains the half at `c + 1` and gives the reader slot,
+    the token and the share back.
+  - `EtcdServer.LeaseClaimCurrent.spec`: `∀ s γcl claim (h : Option w64)`, pre `srvLeaseClaimInv s γcl ∗
+    claimHalfOpt γcl h`, post `⌜claimAnsOk claim b h⌝ ∗ claimHalfOpt γcl h` (with the half at `cl` and `claim ≠ 0`,
+    `b = decide (claim = cl)`; without it, any `b`, `confirmLeaseClaim`'s use).
+  - `EtcdServer.loadLeaseClaim.spec`, `leasePromote.spec`, `leaseDemote.spec`: gain `γcl`; `loadLeaseClaim` takes the
+    apply thread's half at `c` and gives it back at the loaded claim.
+  - `srvEnvOk`: gains, last, `srvLpFix s E` (`E.LR = srvLR s E.γcl E.γbe E.γlv E.lg E.authMode.isOn`; `srvLR`: the
+    lease facts, `srvBemuReaderAt`, a `threadTok`, a quarter of `γbe` at the backend's key). `bemuP`,
+    `srvBemuReaderAt`, `srvBeIface`, `srvBeRO` moved above it (`InvApplyAll` → `InvApplier`).
+  - `EtcdServer.NewUberApplier.spec`'s wand: `∀ E, backendOptsOk E opts -∗ uberIs …` → `∀ E γ ci cl, backendOptsOk E
+    opts -∗ srvLpCtx s γ ci cl E -∗ uberIs …`; its proof makes `lpOk` (`srv_lpOk`) from `ApplyLeasePrimary.spec` and
+    `LeaseClaimCurrent.spec` (callees `hALP`, `hLCC`).
+  - The `srvRest` family: `srvRest E γr A` → `srvRestB E γr A ∗ claimHalf E (srvClaimM false γr A)` (the old body is
+    `srvRestB`); `srvRestT E γr T A` → `srvRestT E γr T c A` (`srvRestTB … ∗ claimHalf E c`); `srvRestM on` → the rows
+    `srvRestMB on` `∗ claimHalf E (srvClaimM on γr A)`; `srvRestRp`/`srvRestRpM on` → the rows `∗ claimHalf E
+    (srvClaimM on γr A₀)` (at the backend's log: the replay applies nothing to the backend); `srvRestR`/`srvRestRM`
+    unchanged in form (through those). `srvRest_eq_T`: `srvRest E γr A = srvRestT E γr (appliedTable γr A) (srvClaimM
+    false γr A) A`. `srvRestRM_lg_false` removed (false: the two modes' claims differ; it had no user). `srvClaimM`
+    moved from `InvApplier` to `InvRest`.
+  - One `sorry`, `ClaimKeyTie.lean`'s `srvClaimKey_tie`, "claim tie step 4 (backend claim key)": under the batch lock,
+    `schema.UnsafeReadLeasePrimaryClaim` reads the number the claim ghost holds (the half at `c`, the other half the
+    claim invariant's).
+  - Under the fold item's change set: the claim half and `lrOwn` in `uberKVC`/`uberIs`: an internal ghost resource in the cone's member contract: `Serve_dist`'s axiom states more until `specCanon` proves it.
+- **Cone (server side).** (`s5b-scripts/defcone.py`) `srvRest` reaches `specG_dist`/`specGAt`/`specGAtA`/`srvBuiltG`
+  (`NewServerDist.lean`) through `applyBuiltNAOn ← applyBuiltNAM ← srvBuiltG`; `srvLeaseClaimInv` reaches `specCanon`
+  (`ServeDistCanonical.lean`, through `srvReadFieldsAt ← isServerRead ← memberUpLK`), `specG_dist`/`srvBuiltG`
+  (through `srvReadFieldsAtM ← isServerReadM ← compactorRun`) and `srvPeerServeOk` (`NewPeerHandlerDist.lean`);
+  `srvEnvOk` reaches `specG_dist`/`srvBuiltG` through `srvFieldsBuiltNA`. `srvRestT`, `srvRestM`, `srvRestRp`,
+  `srvRestRpM`, `srvRestR`, `srvRestRM`, `srvFieldsAt`, `srvFieldsAtM`: no dist spec reached. Each reach is a ghost
+  resource more (the claim half, the claim ghost in the invariant, `srvLpFix`), internal to the server.
+- **Apply loop (second pass, 2026-12-07).** The lease-primary applier's `lrOwn` is assembled around each
+  `apply.Apply` call in `applyEntryNormal` (`LrLend.lean`: `srvLrOwn_lend(Off)`, a quarter of `γbe` lent from
+  `srvBeOwn` by `srvBeOwn_poolQ`, the reader slot and `threadTok` from the apply thread's resources). So the apply
+  thread carries `srvGoResLp s E := srvGoRes s ∗ srvBemuReaderAt s E.γbe E.γlv ∗ srvLeaseConfInv s`
+  (`InvGoAttach.lean`) in place of `srvGoRes s` in `applyEntryNormal.spec`, `apply.spec`'s and `applyEntries.specBatchAt`'s
+  pre and post, `ModeSpecs`' `specOff`/`specOn`, and `Results.request_delivered`; `applyAll.specBatch`'s pre gains
+  `srvLeaseConfInv s` (persistent, from `run`'s `srvRunFieldsAt`; `run_job_body` takes it too). `applyAll.specSnapM`
+  unchanged (it calls `applyEntries.specNil`). `srvGoRes` is `srvWgReader ∗ threadTok`; the added conjuncts are the
+  apply thread's own (the reader slot it already held beside, a persistent invariant): no dist spec reached beyond the
+  entries above.
+- **Helper (b) decision** (the lead, within the approved design): `loadLeaseClaim.spec`'s post returns the half at the
+  exact target `srvClaimM on γr A₀`, pinned to the real backend through the stored consistent index (the meta-reader
+  ghost of `InvCindexAny`, which fixes the length of the backend's log `A₀`) and `srvRLogLb γr.raft A₀`; part (b) goes
+  in `ClaimKeyTie.lean` beside part (a), a second `sorry` with the identical label if it cannot be one lemma.
+- **Step 4 (third pass, 2026-12-07).** `EtcdServer.loadLeaseClaim.spec`: `∀ … c` → `∀ … c γr A₀ D m`, premises
+  `metaIs D m → uint.Z m.1 = uint.Z γr.raft.ai0 + |A₀| →` (the backend's stored consistent index is the end of `A₀`)
+  and `srvRLogLb γr.raft A₀` in the pre; post `RT ∗ ∃ c', half at c'` → `RT ∗` the half at `srvClaimM on γr A₀`
+  (`on` lessorOk's, the auth mode). Helper (b), `ClaimKeyTie.srvClaimLoad_tie` (second `sorry`, the identical label):
+  `schema.ReadLeasePrimaryClaim` under those premises returns `claimOf index ok = srvClaimM on γr A₀` (takes
+  `ReadLeasePrimaryClaim.spec`, so `loadLeaseClaim`'s link is unchanged; like part (a), stated over any reader `rt`:
+  step 4's invariant ties the reader to `D`). Callers: `NewServer` (`A₀ = []`, the fresh file's `γA.m0 = (0, 0)`),
+  `NewServerR` (`A₀` the image's log, `HiA`), `applySnapshot_walk` (`A'`, `hmeta`, new hypothesis `hiA`). The walk
+  gains the half in its pre (any `cw`) and at `srvClaimM E.authMode.isOn γr A'` in its post;
+  `srvSnapApplied_of_walk` takes that half. No dist spec reached (`loadLeaseClaim.spec`, the walk and the post lemma
+  are proof-internal).
+- **`applySnapshot.specSnapM`'s index premise (2026-12-07): it had no fact relating the snapshot's index to `A'`.**
+  The walk's `hiA : uint.Z sv.Metadata'.Index' = uint.Z γr.raft.ai0 + A'.length` has no source in
+  `EtcdServer__applySnapshot.lean`: `specSnapM` unpacks the `dbImage` certificate without its first conjunct
+  (`InvImage.lean:180`, `ImageOn.lean:115`: `uint.Z i = uint.Z γ.ai0 + A.length`). Proposed: add that premise to
+  `applySnapshot.specSnapM` (pure; `defcone.py specSnapM` reaches no dist spec), supplied by its caller in
+  `ApplyAllSnapLemmas.lean` (~134-138, ~311) from `dbImage`/`dbImageOn`. Decision: approved: coordinator (the
+  `specSnapM` premise; the two labelled step-4 `sorry`s in `ClaimKeyTie.lean` confirmed).
+- **Routing (2026-12-07, at the build):** `snapWalkPost`'s (`SnapApplyDefs.lean`) applier wand takes, as
+  `NewUberApplier.spec`'s now does, names `γ1 ci1 cl1` and `srvLpCtx s γ1 ci1 cl1 E1`; `srvSnapApplied_of_walk`
+  supplies it at `snapE` from the new `isServerM` (`srvBeHooked`, `srvEnvOk`'s `srvLpFix`). Proof-internal
+  (`defcone.py snapWalkPost` reaches no dist spec).

@@ -54,22 +54,32 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
-/-- **The rest buckets during the replay** (R2d' A4): `srvRest`'s rows at the backend's
+/-- **The rest buckets during the replay** (R2d' A4): `srvRestB`'s rows at the backend's
 ghost log `A₀` (in a cluster that grants leases, its table's records, the lessor's half, the ids
 ever), at an image `r` in place of `restModel` of `A₀`: the replayed entries change only the
 in-memory members (`restEntryV2`; `apply/uber_applier.go:93-127` and `membership/cluster.go:467-496`
 at the pin `673da07c8`, `UpdateAttributes(…, false)`). -/
-def srvRestRp (E : apply.AEnv GF) (γr : ReadNames) (A₀ : List EntryModel) (r : apply.RestM) :
+def srvRestRpB (E : apply.AEnv GF) (γr : ReadNames) (A₀ : List EntryModel) (r : apply.RestM) :
     IProp GF :=
   if E.lg then iprop(srvRestAt E (appliedTable γr A₀) r ∗ srvEver E A₀) else E.RO r
 
+theorem srvRestRpMB_false (E : apply.AEnv GF) (γr : ReadNames) (A₀ : List EntryModel) (r : apply.RestM) :
+    srvRestRpMB (GF := GF) false E γr A₀ r = srvRestRpB E γr A₀ r := by
+  unfold srvRestRpMB srvRestRpB; rw [appliedTableM_false]
+
+theorem srvRestRpMB_lg_false (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (A₀ : List EntryModel)
+    (r : apply.RestM) (h : E.lg = false) : srvRestRpMB (GF := GF) on E γr A₀ r = srvRestRpB E γr A₀ r := by
+  unfold srvRestRpMB srvRestRpB; rw [h]; rfl
+
+/-- (Lease timing S5 stage B, the claim tie's ghost, ledger 2026-12-07) **The rest buckets during the replay**:
+the rows `srvRestRpB` at the backend's log `A₀`, with the apply thread's half of the claim ghost at `A₀`'s claim
+(`srvClaimM false`; the replayed entries apply nothing to the backend, so the claim stays). -/
+def srvRestRp (E : apply.AEnv GF) (γr : ReadNames) (A₀ : List EntryModel) (r : apply.RestM) : IProp GF :=
+  iprop(srvRestRpB E γr A₀ r ∗ apply.claimHalf E (srvClaimM false γr A₀))
+
 theorem srvRestRpM_false (E : apply.AEnv GF) (γr : ReadNames) (A₀ : List EntryModel) (r : apply.RestM) :
     srvRestRpM (GF := GF) false E γr A₀ r = srvRestRp E γr A₀ r := by
-  unfold srvRestRpM srvRestRp; rw [appliedTableM_false]
-
-theorem srvRestRpM_lg_false (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (A₀ : List EntryModel)
-    (r : apply.RestM) (h : E.lg = false) : srvRestRpM (GF := GF) on E γr A₀ r = srvRestRp E γr A₀ r := by
-  unfold srvRestRpM srvRestRp; rw [h]; rfl
+  unfold srvRestRpM srvRestRp; rw [srvRestRpMB_false]
 
 /-- **The image after Go's log `G` inside the window** (R2d' A4): the rest model of the
 backend's log `A₀` (`cluster.Recover`'s members, `bootstrap.go:255-273` at the pin `673da07c8`),
@@ -157,10 +167,6 @@ theorem srvRestRM_false (E : apply.AEnv GF) (γr : ReadNames) (rp : RestartPt) (
     srvRestRM (GF := GF) false E γr rp G = srvRestR E γr rp G := by
   unfold srvRestRM srvRestR; rw [srvRestRpM_false, srvRestM_false]
 
-theorem srvRestRM_lg_false (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (rp : RestartPt)
-    (G : List EntryModel) (h : E.lg = false) : srvRestRM (GF := GF) on E γr rp G = srvRestR E γr rp G := by
-  unfold srvRestRM srvRestR; rw [srvRestRpM_lg_false on E γr _ _ h, srvRestM_lg_false on E γr _ h]
-
 theorem srvRestRM_first (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (G : List EntryModel) :
     srvRestRM (GF := GF) on E γr RestartPt.first G = srvRestM on E γr G := by
   unfold srvRestRM; simp [RestartPt.first]
@@ -174,25 +180,25 @@ theorem srvRestRM_in (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (rp : Res
     srvRestRM (GF := GF) on E γr rp G = srvRestRpM on E γr rp.A₀ (restReplay γr rp G) := by
   unfold srvRestRM; rw [if_pos h]
 
+/-- The replay arm at the model's image is `srvRest`. -/
+theorem srvRestRp_model (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) :
+    srvRestRp E γr A (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A)) = srvRest E γr A := by
+  unfold srvRestRp srvRest srvRestRpB srvRestB; rfl
+
 /-- The replay arm at the model's image is `srvRestM`. -/
 theorem srvRestRpM_model (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) :
     srvRestRpM (GF := GF) on E γr A (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A)) =
       srvRestM on E γr A := by
   cases on
-  · rw [srvRestRpM_false, srvRestM_false]; unfold srvRestRp srvRest; rfl
+  · rw [srvRestRpM_false, srvRestM_false]; exact srvRestRp_model E γr A
   · rfl
 
-/-- The replay arm at the model's image is `srvRest`. -/
-theorem srvRestRp_model (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) :
-    srvRestRp E γr A (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A)) = srvRest E γr A := by
-  unfold srvRestRp srvRest; rfl
-
 open Iris.ProofMode in
-/-- **The replay arm as `srvRest`'s two parts** (R2d'a A3; `srvRest_eq_at`'s form): the rest
+/-- **The replay arm as `srvRestB`'s two parts** (R2d'a A3; `srvRestB_eq_at`'s form): the rest
 buckets at the backend's table and the image, and the ids ever. -/
-theorem srvRestRp_eq_at (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) (r : apply.RestM) :
-    srvRestRp (GF := GF) E γr A r ⊣⊢ srvRestAt E (appliedTable γr A) r ∗ srvEver E A := by
-  unfold srvRestRp
+theorem srvRestRpB_eq_at (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) (r : apply.RestM) :
+    srvRestRpB (GF := GF) E γr A r ⊣⊢ srvRestAt E (appliedTable γr A) r ∗ srvEver E A := by
+  unfold srvRestRpB
   cases h : E.lg
   · have hat : srvRestAt (GF := GF) E (appliedTable γr A) r = E.RO r := by
       unfold srvRestAt; rw [h]; rfl
@@ -207,10 +213,10 @@ theorem srvRestRp_eq_at (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryMod
 open Iris.ProofMode in
 /-- **The replay arm's `E.RO`** (R2d'a A4): the rest resource at an image whose members are
 the arm's image's, given back unchanged (what a replayed `AddNode` takes, `applyConfChange.spec`'s `v3 = false` case). -/
-theorem srvRestRp_ro (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) (r : apply.RestM) :
-    srvRestRp (GF := GF) E γr A r ⊢ ∃ rs : apply.RestM, E.RO rs ∗ ⌜rs.mem = r.mem⌝ ∗
-      (E.RO rs -∗ srvRestRp E γr A r) := by
-  unfold srvRestRp
+theorem srvRestRpB_ro (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) (r : apply.RestM) :
+    srvRestRpB (GF := GF) E γr A r ⊢ ∃ rs : apply.RestM, E.RO rs ∗ ⌜rs.mem = r.mem⌝ ∗
+      (E.RO rs -∗ srvRestRpB E γr A r) := by
+  unfold srvRestRpB
   cases h : E.lg
   · simp only [Bool.false_eq_true, ↓reduceIte]
     iintro H
@@ -402,33 +408,33 @@ theorem srvApRes_ccRep (s : Loc) (γr : ReadNames) (A : List EntryModel) (cm : C
   iframe H1 H2 H3 H4 H5 H6 H7 H8 Hmr Hd
   ipureintro; exact Hp
 
-/-- **The replay arm opened** (`srvRest_open`'s form at an image `r`). -/
-theorem srvRestRp_open (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) (r : apply.RestM) :
-    srvRestRp E γr A r ⊢ ∃ f : w64 → w64, ⌜E.lg = true → leaseTTLsGeReq (appliedTable γr A) f⌝ ∗
+/-- **The replay arm opened** (`srvRestB_open`'s form at an image `r`). -/
+theorem srvRestRpB_open (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) (r : apply.RestM) :
+    srvRestRpB E γr A r ⊢ ∃ f : w64 → w64, ⌜E.lg = true → leaseTTLsGeReq (appliedTable γr A) f⌝ ∗
       E.RO (apply.restLeasesWith f (srvIds E (appliedTable γr A).ids) r) ∗
       apply.ltHalf E (srvIds E (appliedTable γr A).ids) ∗ srvGrantIf E ∗
       srvReqsIf E (appliedTable γr A) ∗ srvEver E A := by
   iintro H
-  ihave ⟨H, HU⟩ := (srvRestRp_eq_at E γr A r).1 $$ H
+  ihave ⟨H, HU⟩ := (srvRestRpB_eq_at E γr A r).1 $$ H
   ihave ⟨%f, %Hf, H1, H2, H3, H4⟩ := (srvRestAt_open E _ _).1 $$ H
   iexists f
   iframe H1 H2 H3 H4 HU
   ipureintro; exact Hf
 
 /-- In a cluster that grants none, the image's `E.RO`. -/
-theorem srvRestRp_false (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) (r : apply.RestM)
-    (h : E.lg = false) : srvRestRp E γr A r = E.RO r := by
-  unfold srvRestRp; rw [h]; rfl
+theorem srvRestRpB_false (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) (r : apply.RestM)
+    (h : E.lg = false) : srvRestRpB E γr A r = E.RO r := by
+  unfold srvRestRpB; rw [h]; rfl
 
-/-- `srvRest_close` at an image `r` (`srvRestRp`). -/
-theorem srvRestRp_close (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) (r : apply.RestM) :
+/-- `srvRestB_close` at an image `r` (`srvRestRpB`). -/
+theorem srvRestRpB_close (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) (r : apply.RestM) :
     (∃ f : w64 → w64, ⌜E.lg = true → leaseTTLsGeReq (appliedTable γr A) f⌝ ∗
       E.RO (apply.restLeasesWith f (srvIds E (appliedTable γr A).ids) r) ∗
       apply.ltHalf E (srvIds E (appliedTable γr A).ids) ∗ srvGrantIf E ∗
       srvReqsIf E (appliedTable γr A) ∗ srvEver E A) ⊢
-      srvRestRp E γr A r := by
+      srvRestRpB E γr A r := by
   iintro ⟨%f, %Hf, H1, H2, H3, H4, HU⟩
-  iapply (srvRestRp_eq_at E γr A r).2
+  iapply (srvRestRpB_eq_at E γr A r).2
   iframe HU
   iapply (srvRestAt_open E _ _).2
   iexists f
@@ -437,11 +443,11 @@ theorem srvRestRp_close (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryMod
 
 
 open Iris.ProofMode in
-/-- (auth-lease S3a, the mode's table) **The replay arm as `srvRest`'s two parts** (R2d'a A3; `srvRest_eq_at`'s form): the rest
+/-- (auth-lease S3a, the mode's table) **The replay arm as `srvRestB`'s two parts** (R2d'a A3; `srvRestB_eq_at`'s form): the rest
 buckets at the backend's table and the image, and the ids ever. -/
-theorem srvRestRpM_eq_at (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) (r : apply.RestM) :
-    srvRestRpM (GF := GF) on E γr A r ⊣⊢ srvRestAt E (appliedTableM on γr A) r ∗ srvEver E A := by
-  unfold srvRestRpM
+theorem srvRestRpMB_eq_at (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) (r : apply.RestM) :
+    srvRestRpMB (GF := GF) on E γr A r ⊣⊢ srvRestAt E (appliedTableM on γr A) r ∗ srvEver E A := by
+  unfold srvRestRpMB
   cases h : E.lg
   · have hat : srvRestAt (GF := GF) E (appliedTableM on γr A) r = E.RO r := by
       unfold srvRestAt; rw [h]; rfl
@@ -456,10 +462,10 @@ theorem srvRestRpM_eq_at (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (A : 
 open Iris.ProofMode in
 /-- (auth-lease S3a, the mode's table) **The replay arm's `E.RO`** (R2d'a A4): the rest resource at an image whose members are
 the arm's image's, given back unchanged (what a replayed `AddNode` takes, `applyConfChange.spec`'s `v3 = false` case). -/
-theorem srvRestRpM_ro (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) (r : apply.RestM) :
-    srvRestRpM (GF := GF) on E γr A r ⊢ ∃ rs : apply.RestM, E.RO rs ∗ ⌜rs.mem = r.mem⌝ ∗
-      (E.RO rs -∗ srvRestRpM on E γr A r) := by
-  unfold srvRestRpM
+theorem srvRestRpMB_ro (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) (r : apply.RestM) :
+    srvRestRpMB (GF := GF) on E γr A r ⊢ ∃ rs : apply.RestM, E.RO rs ∗ ⌜rs.mem = r.mem⌝ ∗
+      (E.RO rs -∗ srvRestRpMB on E γr A r) := by
+  unfold srvRestRpMB
   cases h : E.lg
   · simp only [Bool.false_eq_true, ↓reduceIte]
     iintro H
@@ -482,28 +488,28 @@ theorem srvRestRpM_ro (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (A : Lis
     iframe H1 H2 H3 H4
     ipureintro; exact Hf
 
-/-- (auth-lease S3a, the mode's table) **The replay arm opened** (`srvRest_open`'s form at an image `r`). -/
-theorem srvRestRpM_open (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) (r : apply.RestM) :
-    srvRestRpM on E γr A r ⊢ ∃ f : w64 → w64, ⌜E.lg = true → leaseTTLsGeReq (appliedTableM on γr A) f⌝ ∗
+/-- (auth-lease S3a, the mode's table) **The replay arm opened** (`srvRestB_open`'s form at an image `r`). -/
+theorem srvRestRpMB_open (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) (r : apply.RestM) :
+    srvRestRpMB on E γr A r ⊢ ∃ f : w64 → w64, ⌜E.lg = true → leaseTTLsGeReq (appliedTableM on γr A) f⌝ ∗
       E.RO (apply.restLeasesWith f (srvIds E (appliedTableM on γr A).ids) r) ∗
       apply.ltHalf E (srvIds E (appliedTableM on γr A).ids) ∗ srvGrantIf E ∗
       srvReqsIf E (appliedTableM on γr A) ∗ srvEver E A := by
   iintro H
-  ihave ⟨H, HU⟩ := (srvRestRpM_eq_at on E γr A r).1 $$ H
+  ihave ⟨H, HU⟩ := (srvRestRpMB_eq_at on E γr A r).1 $$ H
   ihave ⟨%f, %Hf, H1, H2, H3, H4⟩ := (srvRestAt_open E _ _).1 $$ H
   iexists f
   iframe H1 H2 H3 H4 HU
   ipureintro; exact Hf
 
-/-- `srvRest_close` at an image `r` (`srvRestRp`). -/
-theorem srvRestRpM_close (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) (r : apply.RestM) :
+/-- `srvRestB_close` at an image `r` (`srvRestRpB`). -/
+theorem srvRestRpMB_close (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) (r : apply.RestM) :
     (∃ f : w64 → w64, ⌜E.lg = true → leaseTTLsGeReq (appliedTableM on γr A) f⌝ ∗
       E.RO (apply.restLeasesWith f (srvIds E (appliedTableM on γr A).ids) r) ∗
       apply.ltHalf E (srvIds E (appliedTableM on γr A).ids) ∗ srvGrantIf E ∗
       srvReqsIf E (appliedTableM on γr A) ∗ srvEver E A) ⊢
-      srvRestRpM on E γr A r := by
+      srvRestRpMB on E γr A r := by
   iintro ⟨%f, %Hf, H1, H2, H3, H4, HU⟩
-  iapply (srvRestRpM_eq_at on E γr A r).2
+  iapply (srvRestRpMB_eq_at on E γr A r).2
   iframe HU
   iapply (srvRestAt_open E _ _).2
   iexists f

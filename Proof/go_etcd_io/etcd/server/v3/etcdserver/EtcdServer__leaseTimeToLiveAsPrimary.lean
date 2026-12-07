@@ -327,7 +327,7 @@ theorem EtcdServer.leaseTimeToLiveAsPrimary.wp_proof [HasExt clockExt]
   ttl_borrow
   (try wp_auto)
   -- `claim := s.leaseClaimMine.Load()`
-  wp_apply (srvClaimMine_wp_load s) $$ [] as %claim -
+  wp_apply (srvClaimMine_wp_load s E.γcl) $$ [] as %claim -
   · iframe #
   (try wp_auto)
   ttl_lookup

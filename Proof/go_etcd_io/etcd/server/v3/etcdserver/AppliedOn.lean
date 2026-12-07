@@ -250,7 +250,7 @@ def srvFieldsAtM (on : Bool) (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluste
       cfgTickMsAddr (srvCfgAddr s) ↦□ v.tickMs ∗
       isNotifier v.firstCommit ∗ isAlarmStore v.alarmStore ∗ srvBeHooked s γ ci cl E ∗
       -- (lease timing S5 stage B, 2026-12-06) the claim fields (`InvLeasePrimary.lean`)
-      srvLeaseClaimInv s)
+      srvLeaseClaimInv s E.γcl)
 
 instance srvFieldsAtM_persistent (on : Bool) (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster)
     (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (v : SrvFields) :
@@ -260,7 +260,7 @@ instance srvFieldsAtM_persistent (on : Bool) (s : Loc) (γ : ApplyNames) (ci : L
 /-- **The server's claim fields** (lease timing S5 stage B: `srvFieldsAtM`'s last conjunct). -/
 theorem srvFieldsAtM_claim (on : Bool) (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster)
     (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (v : SrvFields) :
-    srvFieldsAtM (GF := GF) on s γ ci cl TM E ρ v ⊢ srvLeaseClaimInv s := by
+    srvFieldsAtM (GF := GF) on s γ ci cl TM E ρ v ⊢ srvLeaseClaimInv s E.γcl := by
   iintro #Hf
   iunfold srvFieldsAtM at Hf
   icases Hf with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hc⟩

@@ -11,6 +11,7 @@ public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__loadLeaseCla
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__leaseDemote
 public import Spec.go_etcd_io.etcd.server.v3.storage.schema.ReadLeasePrimaryClaim
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeasePrimaryOps
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ClaimKeyTie
 
 @[expose] public section
 
@@ -36,23 +37,27 @@ set_option hygiene false in
 /-- The demotion check's leaves: `leaseDemote()`, or nothing; then the return. -/
 local macro "load_demote" : tactic => `(tactic| (
   (try wp_auto)
-  wp_apply (hD s lg on l) $$ []
+  wp_apply (hD s γcl lg on l) $$ []
   · iframe #
   (try wp_auto)
   iapply HΦ
-  iexact HRT))
+  iframe HRT
+  rw [← Hcl']
+  iexact Hch))
 
 set_option hygiene false in
 local macro "load_ret" : tactic => `(tactic| (
   (try wp_auto)
   iapply HΦ
-  iexact HRT))
+  iframe HRT
+  rw [← Hcl']
+  iexact Hch))
 
 set_option hygiene false in
 /-- After the store: `if mine := s.leaseClaimMine.Load(); mine != 0 && (!ok || index != mine)`. -/
 local macro "load_tail" : tactic => `(tactic| (
   (try wp_auto)
-  wp_apply (srvClaimMine_wp_load s) $$ [] as %m -
+  wp_apply (srvClaimMine_wp_load s γcl) $$ [] as %m -
   · iframe #
   (try wp_auto)
   (try wp_if_destruct) <;> (try wp_auto) <;> (try wp_if_destruct) <;> (try wp_auto) <;>
@@ -64,9 +69,9 @@ theorem EtcdServer.loadLeaseClaim.wp_proof
     (hR : schema.ReadLeasePrimaryClaim.spec (GF := GF) (hG := hG))
     (hD : EtcdServer.leaseDemote.spec (GF := GF) (hG := hG)) :
     EtcdServer.loadLeaseClaim.spec (GF := GF) (hG := hG) := by
-  intro s lg on l bi RT
+  intro s γcl lg on l bi RT c γr A₀ D m hmD hmL
   -- (`wp_start`'s final `wp_call` would try to unfold `be.ReadTx()`'s method at the interface)
-  wp_start_folded as ⟨#Hci, #Hl, #Hlok, HRT, #HReadTx⟩
+  wp_start_folded as ⟨#Hci, Hch, #Hl, #Hlok, HRT, #HA, #HReadTx⟩
   rw [method_unfold (t := go.GoType.PointerType EtcdServer.ty) (m := go!"loadLeaseClaim")]
   wp_call
   ihave #Psch : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema $$ []
@@ -75,7 +80,8 @@ theorem EtcdServer.loadLeaseClaim.wp_proof
   (try dsimp only)
   wp_apply HReadTx as %rt #Hrt
   (try wp_auto)
-  wp_apply (hR rt RT) $$ [$HRT] as %index %member %ok HRT
+  -- (the claim tie's ghost) the record's claim is `A₀`'s (`srvClaimLoad_tie`, helper (b), claim tie step 4)
+  wp_apply (srvClaimLoad_tie hR rt RT on γr A₀ D m hmD hmL) $$ [$HRT] as %index %member %ok ⟨%Hcl, HRT⟩
   · iframe #
   (try wp_auto)
   cases ok with
@@ -83,13 +89,15 @@ theorem EtcdServer.loadLeaseClaim.wp_proof
     -- `wp_auto` allocates the claim (`«$a0_ptr»`)
     (try wp_auto)
     ipersist «$a0»
-    wp_apply (srvClaimLatest_wp_store s «$a0_ptr») $$ []
-    · iframe #; iunfold claimPtrOk; iright; iexists _; iexact «$a0»
+    have Hcl' : index = srvClaimM on γr A₀ := by simpa [claimOf] using Hcl
+    wp_apply (srvClaimLatest_wp_store s γcl «$a0_ptr» c index) $$ [Hch] as Hch
+    · iframe #; iframe Hch; iunfold claimPtrAt; iright; iexists _; iframe «$a0»; ipureintro; rfl
     load_tail
   | false =>
     (try wp_auto)
-    wp_apply (srvClaimLatest_wp_store s null) $$ []
-    · iframe #; iunfold claimPtrOk; ileft; ipureintro; rfl
+    have Hcl' : W64 0 = srvClaimM on γr A₀ := by simpa [claimOf] using Hcl
+    wp_apply (srvClaimLatest_wp_store s γcl null c (W64 0)) $$ [Hch] as Hch
+    · iframe #; iframe Hch; iunfold claimPtrAt; ileft; ipureintro; exact ⟨rfl, rfl⟩
     load_tail
 
 end proof

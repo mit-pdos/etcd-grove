@@ -166,6 +166,9 @@ abbrev EtcdServer.applySnapshot.specSnapM : Prop :=
     -- (the lease-expiry plan's S2–S4, review r1 F1, 2026-11-05) in either auth mode, the image's log
     -- extends the applied one (until then the `on` arm's alone, `snapAuthImgM`)
     (hAA' : A <+: A')
+    -- (the claim tie's ghost, ledger 2026-12-07) the image's stored index the end of its log `A'` (`dbImage`'s
+    -- first conjunct): `loadLeaseClaim`'s pin of the new backend's claim
+    (hiA : uint.Z sv.Metadata'.Index' = uint.Z γr.raft.ai0 + A'.length)
     (hA' : snapRestImgM E.authOn γr d.P D A' ∧
       (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A')).mem = memI)
     -- (the lease-expiry plan's S2–S4, 2026-11-05: until then the bucket empty, at a cluster that

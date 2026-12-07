@@ -306,6 +306,15 @@ local macro "fin_kv" : tactic => `(tactic| (
   simp only [apply.dispatchAnswer, hk]))
 
 set_option hygiene false in
+/-- (Lease timing S5 stage B, the claim tie's ghost) The apply thread's claim, unchanged by a request other than
+`LeasePrimary` (`claimNext_other`, from `hk`) or without `v3` (`claimNext_false`), and its lease-primary resource, given
+back. -/
+local macro "claim_fin" : tactic => `(tactic| (
+  (try rw [apply.claimNext_other (by simp [hk])])
+  (try rw [apply.claimNext_false])
+  iframe Hcl Hlr))
+
+set_option hygiene false in
 /-- A case of the second `switch` at the join point (`R` of the `wp_join` below): `ar` (made
 read-only) and `op` as computed, then the postcondition of `dispatch` at `ar`. -/
 local macro "join_ar" : tactic => `(tactic| (
@@ -316,7 +325,8 @@ local macro "join_ar" : tactic => `(tactic| (
   iframe a r ar op H0 HeI
   -- (prove-etcdserver, 2026-11-20) `op` is a literal operation name: valid UTF-8, for the metrics
   isplitr
-  · ipureintro; decide))
+  · ipureintro; decide
+  claim_fin))
 
 -- (the unused-variables linter walks the whole info tree of this long proof: 10-15s of
 -- the build of this module, which is on the build's critical path)
@@ -332,7 +342,7 @@ theorem apply.uberApplier.dispatch.wp_proof
     apply.uberApplier.dispatch.spec (GF := GF) (hG := hG) := by
   intro E p opts c a r rq skip v3 log F Pre Q Post rs info crev T U cl
   wp_start as ⟨#Hu, #Hw, Hres, Ha, #Hs, Hkv, #Hcp, %Hok, %Hwin, #Hcpr, #Hgp, HLt, HEv, #HGf, Hrv, %HcE, #HF,
-    Htt, HFS, HSp, %Hrr, HRO, Hco⟩
+    Htt, HFS, HSp, %Hrr, HRO, Hco, Hcl, Hlr⟩
   imod machineClockLb_min with #Hmclk
   ihave #Hu' := Hu
   iunfold apply.uberIs at Hu'
@@ -438,6 +448,7 @@ theorem apply.uberApplier.dispatch.wp_proof
         simp [apply.restAfter, apply.ClusterReq.eff, hs]]
       iexact HRO
     iapply HΦ
+    claim_fin
     iframe HFS
     iunfold apply.mPostV at Hpost
     icases Hpost with ⟨Hkv, Hres, HPP, Hrt⟩
@@ -470,6 +481,7 @@ theorem apply.uberApplier.dispatch.wp_proof
         simp [apply.restAfter, apply.ClusterReq.eff, zClusterVersionSet, hs]]
       iexact HRO
     iapply HΦ
+    claim_fin
     iframe HFS
     iunfold apply.mPostV at Hpost
     icases Hpost with ⟨Hkv, Hres, HPP, Hrt⟩
@@ -500,6 +512,7 @@ theorem apply.uberApplier.dispatch.wp_proof
     persist_ar
     ok_path_nil
     iapply HΦ
+    claim_fin
     iframe HFS
     ihave ⟨Hkv, Hrt, HPP⟩ := apply.kvOwnPre_kvOwn v3 E log Pre Q Post $$ Hkv
     ihave HPP : iprop(cPost v3 Pre Post (apply.dispatchNoEff c rq v3 log crev T rs (Outcome.applied log false))) $$ [HPP]
@@ -514,6 +527,8 @@ theorem apply.uberApplier.dispatch.wp_proof
     (try wp_auto)
     ok_path_nil
     iapply HΦ
+    rw [apply.claimNext_false]
+    iframe Hcl Hlr
     iframe HFS
     ihave ⟨Hkv, Hrt, Hc⟩ := apply.kvOwnPre_kvOwn false E log Pre Q Post $$ Hkv
     ihave Hres := apply.chainResAny_of _ _ _ $$ Hres
@@ -558,7 +573,7 @@ theorem apply.uberApplier.dispatch.wp_proof
       (err : GoError) (physc : GoChan) (trace : Loc) (opS : GoString),
       a_ptr ↦ p ∗ r_ptr ↦ r ∗ ar_ptr ↦ «$r0_ptr» ∗ op_ptr ↦ opS ∗ ⌜utf8Valid opS⌝ ∗
       «$r0_ptr» ↦□ Result.mk resp err physc trace ∗ applyErrIs err ∗
-      (apply.applyTok E ∗ apply.bkRTOf E ∗
+      (apply.claimHalf E (apply.claimNext cl rq true) ∗ apply.lrOwn E ∗ apply.applyTok E ∗ apply.bkRTOf E ∗
         apply.chainResAny c (GoInterface.ok ai) ∗ apply.cmpOwn E (apply.dispatchCrev c rq true crev) ∗
         ∃ (a' : GoInterface) (c' : apply.Chain) (o : apply.Outcome),
           structFieldRef uberApplier go!"applyV3" p ↦ a' ∗ apply.applierSpec E c' a' ∗
@@ -574,7 +589,7 @@ theorem apply.uberApplier.dispatch.wp_proof
           (∀ _ : true = true, apply.chainClass E.authMode info c rq o) ∗
           apply.grantRes E rq o «$r0_ptr» ∗ apply.revokeAnsR E rq «$r0_ptr» ∗
           apply.resTrace «$r0_ptr» ∗ apply.dispatchResult rq true log skip «$r0_ptr» o))
-    with [a r ar op «$r0» Hres Ha Hkv Htt Hco HLt HEv HRO Hrv]
+    with [a r ar op «$r0» Hres Ha Hkv Htt Hco HLt HEv HRO Hrv Hcl Hlr]
   · -- Range
     have hl : lRa ≠ null := by simpa using Hif
     obtain ⟨x, hs⟩ := Option.ne_none_iff_exists'.mp (fun h => hl (nRa.2 h))
@@ -1116,7 +1131,7 @@ theorem apply.uberApplier.dispatch.wp_proof
   iintro Hj
   imod Hj with ⟨%resp, %err, %physc, %trace, %opS, a, r, ar, op, %Hop, #H0, #HeI, Hpost⟩
   -- (#81 F1) the reply lent to the warnings (`apply.warnLend_uber`), and back
-  icases Hpost with ⟨Hq1, Hq2, Hq3, Hq4, %a', %c', %o, Hq5, Hq6, Hq7, Hq8, Hq9, Hq10, Hq11, Hq12, Hq13,
+  icases Hpost with ⟨Hqc, Hql, Hq1, Hq2, Hq3, Hq4, %a', %c', %o, Hq5, Hq6, Hq7, Hq8, Hq9, Hq10, Hq11, Hq12, Hq13,
     Hq14, Hq15, Hgr, Hrv, Hq16, Hdr⟩
   icases apply.warnLend_uber hWL E rq log skip «$r0_ptr» o _ E.lm Hok.1 Hok.2.1.1 $$ [$H0 $Hgr $Hrv $Hdr]
     with ⟨%Pw, HPw, #Hdw, Hbw⟩
@@ -1127,7 +1142,7 @@ theorem apply.uberApplier.dispatch.wp_proof
     ihave ⟨Hgr, Hrv, Hdr⟩ := Hbw $$ HPw
     iapply HΦ
     iframe HFS
-    iframe Hq1 Hq2 Hq3 Hq4
+    iframe Hqc Hql Hq1 Hq2 Hq3 Hq4
     iexists a', c', o
     iframe
 

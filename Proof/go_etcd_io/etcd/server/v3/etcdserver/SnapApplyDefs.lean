@@ -302,7 +302,8 @@ def snapWalkPost (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci : Loc) (E :
     backend.bPath d'.γB.db bp ∗ backend.bFile d'.γB bp ∗ alarmBeOn al d'.be ∗
     -- (2026-11-01, J8a) the old KV's reader resource of the auth store (`NewUberApplier` takes none)
     E.RD ∗
-    (∀ E1 : apply.AEnv GF, apply.backendOptsOk E1 opts' -∗
+    (∀ (E1 : apply.AEnv GF) (γ1 : ApplyNames) (ci1 : Loc) (cl1 : Cluster), apply.backendOptsOk E1 opts' -∗
+      srvLpCtx s γ1 ci1 cl1 E1 -∗
       apply.uberIs E1 up' opts' ∗ apply.uberOwn E1 up' (apply.alarmChain E1.authOn false false)) ∗
     srvUberApplyAddr s ↦ (interface.mkOk apply.uberApplier.ty.PointerType #up' : GoInterface) ∗
     -- what is left of the old applier's: (P6.2, 2026-11-03) the auth row by the mode

@@ -32,7 +32,7 @@ theorem apply.uberApplier.Apply.wp_proof
     apply.uberApplier.Apply.spec (GF := GF) (hG := hG) := by
   intro E p opts x r rq skip v3 F Pre Q Post rs T U cl
   wp_start as ⟨#Hu, #Hw, Hown, Hkv, #Hcp, %Hok, %Hwin, #Hcpr, #Hgp, HLt, HEv, #HGf, Hrv, %Hskip, #HF, Htt,
-    HFS, HSp, %Hrr, HRO, Hco⟩
+    HFS, HSp, %Hrr, HRO, Hco, Hcl, Hlr⟩
   iunfold apply.uberOwn at Hown
   icases Hown with ⟨%a, Ha, #HsW, %HcE, #Hsh⟩
   ihave #Hs := apply.applierSpecW_at _ _ _ $$ HsW
@@ -49,8 +49,8 @@ theorem apply.uberApplier.Apply.wp_proof
       %(iprop(structFieldRef uberApplier go!"applyV3" p ↦ (GoInterface.ok ai) ∗
         apply.kvOwnPre v3 E x.log Pre Q Post ∗ apply.applyTok E ∗ E.FS ∗
         (if v3 then apply.ciSplit E Pre else iprop(True)) ∗ E.RO rs ∗ apply.cmpOwn E x.crev ∗
-        apply.ltHalf E T ∗ apply.everOwn E U ∗ apply.revokeOwn E rq))
-      %(fun ar => iprop(apply.applyTok E ∗ apply.bkRTOf E ∗ E.FS ∗
+        apply.ltHalf E T ∗ apply.everOwn E U ∗ apply.revokeOwn E rq ∗ apply.claimHalf E cl ∗ apply.lrOwn E))
+      %(fun ar => iprop(apply.claimHalf E (apply.claimNext cl rq v3) ∗ apply.lrOwn E ∗ apply.applyTok E ∗ apply.bkRTOf E ∗ E.FS ∗
         apply.cmpOwn E (apply.dispatchCrev x.chain rq v3 x.crev) ∗ ∃ (a' : GoInterface) (c' : apply.Chain) (o : apply.Outcome),
         structFieldRef uberApplier go!"applyV3" p ↦ a' ∗ apply.applierSpec E c' a' ∗
         apply.kvOwn E (o.logAfter x.log) ∗
@@ -64,23 +64,23 @@ theorem apply.uberApplier.Apply.wp_proof
           apply.kvFloorOk rq v3 F x.log o ∧ a' = GoInterface.ok ai ∧ c' = x.chain⌝ ∗
         (∀ _ : v3 = true, apply.chainClass E.authMode (apply.principalOf rq) x.chain rq o) ∗
         apply.grantRes E rq o ar ∗ apply.revokeAnsR E rq ar ∗ apply.resTrace ar ∗ apply.dispatchResult rq v3 x.log skip ar o))
-      [Ha Hkv Htt HFS HSp HRO Hco HLt HEv Hrv] as %ar Hpost
-  · iframe Hw Ha Hkv Htt HFS HSp HRO Hco HLt HEv Hrv
+      [Ha Hkv Htt HFS HSp HRO Hco HLt HEv Hrv Hcl Hlr] as %ar Hpost
+  · iframe Hw Ha Hkv Htt HFS HSp HRO Hco HLt HEv Hrv Hcl Hlr
     isplitr
     · iapply apply.rdLend_kvOwnPre
     imodintro
-    iintro %Φ' ⟨Hres, Ha, Hkv, Htt, HFS, HSp, HRO, Hco, HLt, HEv, Hrv⟩ HΦ'
-    iapply (hD E p opts x.chain (.ok ai) r rq skip v3 x.log F Pre Q Post rs (apply.principalOf rq) x.crev T U cl) $$ [Hres Ha Hkv Htt HFS HSp HRO Hco HLt HEv Hrv]
+    iintro %Φ' ⟨Hres, Ha, Hkv, Htt, HFS, HSp, HRO, Hco, HLt, HEv, Hrv, Hcl, Hlr⟩ HΦ'
+    iapply (hD E p opts x.chain (.ok ai) r rq skip v3 x.log F Pre Q Post rs (apply.principalOf rq) x.crev T U cl) $$ [Hres Ha Hkv Htt HFS HSp HRO Hco HLt HEv Hrv Hcl Hlr]
     · iframe #
-      iframe Hres Ha Hkv Htt HFS HSp HRO Hco HLt HEv Hrv
+      iframe Hres Ha Hkv Htt HFS HSp HRO Hco HLt HEv Hrv Hcl Hlr
       ipureintro; exact ⟨Hok, Hwin, HcE, Hrr⟩
     inext
-    iintro %ar ⟨Htt, Hrt, Hres, HFS, Hco, HB⟩
+    iintro %ar ⟨Hcl, Hlr, Htt, Hrt, Hres, HFS, Hco, HB⟩
     iapply HΦ'
     simp only []
-    iframe Htt Hrt Hres HFS Hco
+    iframe Hcl Hlr Htt Hrt Hres HFS Hco
     iexact HB
-  icases Hpost with (⟨⟨Htt, Hrt, HFS, Hco, %a', %c', %o, Ha', #Hs'', Hkv, HLt, HEv, Hrv, HRO, %Hgo, HPP, %Hst, #Hcls, Hgr, Hvr, Htr, Hres⟩, #Hadm⟩ | ⟨%Hna, ⟨Ha, Hkv, Htt, HFS, -, HRO, Hco, HLt, HEv, Hrv⟩, Hrej⟩)
+  icases Hpost with (⟨⟨Hcl, Hlr, Htt, Hrt, HFS, Hco, %a', %c', %o, Ha', #Hs'', Hkv, HLt, HEv, Hrv, HRO, %Hgo, HPP, %Hst, #Hcls, Hgr, Hvr, Htr, Hres⟩, #Hadm⟩ | ⟨%Hna, ⟨Ha, Hkv, Htt, HFS, -, HRO, Hco, HLt, HEv, Hrv, Hcl, Hlr⟩, Hrej⟩)
   · obtain ⟨-, -, -, ha, hc⟩ := id Hst
     subst ha hc
     ihave HPP := apply.cPost_mono v3 Pre Post _ _
@@ -88,7 +88,7 @@ theorem apply.uberApplier.Apply.wp_proof
       $$ HPP
     imodintro
     iapply HΦ
-    iframe Htt Hrt HFS
+    iframe Hcl Hlr Htt Hrt HFS
     iexists ⟨o.logAfter x.log, x.chain, apply.dispatchCrev x.chain rq v3 x.crev⟩, (.dispatched o skip)
     simp only [apply.applyResultIs, apply.restOut, apply.applyAuthRes, apply.grantIdsA,
       apply.grantRestA, apply.grantResA, apply.grantOutOkA, apply.revokeIdsA, apply.revokeRestA,
@@ -105,7 +105,8 @@ theorem apply.uberApplier.Apply.wp_proof
     ihave ⟨Hkv, Hrt, HPre⟩ := apply.kvOwnPre_kvOwn v3 E x.log Pre Q Post $$ Hkv
     imodintro
     iapply HΦ
-    iframe Htt Hrt HFS
+    rw [apply.claimNext_other (apply.not_leasePrimary_admin Hok.1 Hna)]
+    iframe Hcl Hlr Htt Hrt HFS
     iexists x, .rejected
     simp only [apply.grantIdsA, apply.grantRestA, apply.grantResA, apply.restOut, apply.revokeIdsA,
       apply.revokeRestA, apply.revokeAnsRA]

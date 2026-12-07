@@ -26,6 +26,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.backend.UnlockBare
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.MemberBkts
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeasePrimaryOps
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.MetaReadAnyBackend
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ClaimKeyTie
 
 @[expose] public section
 
@@ -128,22 +129,17 @@ theorem EtcdServer.ApplyLeasePrimary.wp_proof
     (hP : EtcdServer.leasePromote.spec (GF := GF) (hG := hG))
     (hD : EtcdServer.leaseDemote.spec (GF := GF) (hG := hG)) :
     EtcdServer.ApplyLeasePrimary.spec (GF := GF) (hG := hG) := by
-  intro s γ ci TM E ρ γr member d dq Pre Q Post
-  wp_start as ⟨#Hs, #Hcf, Hbr, Htt, Htie, Hkey, #Hhk, Hwt, Hrt, Hcs⟩
-  ihave ⟨%l, %id, #Hci, #Hl, #Hlok, #Hmid, #Hlead⟩ := isServer_leasePrimary _ _ _ _ _ _ _ $$ Hs
-  ihave #Hs' := Hs
-  iunfold isServer at Hs'
-  icases Hs' with ⟨-, -, ⟨%v, #Hf⟩, -⟩
+  intro s γ ci cl E member d dq c Pre Q Post
+  wp_start as ⟨#Hbh, %hfnn, #Hlf, Hch, Hbr, Htt, Htie, Hkey, #Hhk, Hwt, Hrt, Hcs⟩
+  iunfold srvLeaseFacts at Hlf
+  icases Hlf with ⟨%l, %id, #Hci, #Hcf, #Hl, #Hlok, #Hmid, #Hlead⟩
   -- the server's backend contract (`srvBeHooked`): `d` is the environment's backend
-  iunfold srvFieldsAt at Hf
-  icases Hf with ⟨-, -, -, -, %HPk, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hbh, -⟩
   iunfold srvBeHooked at Hbh
   icases Hbh with ⟨%B, %bh, %lgh, %gx, %HBp, -, -, -, #HBe⟩
   ihave %HdB : ⌜d = B⌝ $$ [Htie]
   · rw [HBp.1]; iunfold srvBkTie at Htie; iexact Htie
   subst HdB
   obtain ⟨hTie, hKeys, -, hPkd, -, -⟩ := HBp
-  have hfnn : E.f ≠ func.nil := HPk.2.2
   ihave #HBd : backend.isBackend d.γB d.P (mvcc.api.mvccW gx) (E.Pk d) d.be $$ []
   · rw [hPkd]; iexact HBe
   ihave #Pbe : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend $$ []
@@ -201,9 +197,12 @@ theorem EtcdServer.ApplyLeasePrimary.wp_proof
   -- `schema.UnsafeReadLeasePrimaryClaim(tx)`: the previous claim, under the lock (`bt_claimRange`)
   ihave #Hcr := ApplyLeasePrimary.bt_claimRange hRg hID hName hSafe d.γB d.P (mvcc.api.mvccW gx) (E.Pk d) d.be tx st
     $$ [$Pbe $Psc $HBd $Htx]
-  wp_apply (hUR ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.batchTxBuffered.ty, #tx⟩
-      iprop(backend.batchLocked d.γB d.P d.be st)) $$ [Hlk] as %prev %mem' %ok Hlk
-  · iframe Hcr Hlk
+  -- (the claim tie's ghost) the previous claim is the ghost's `c` (`srvClaimKey_tie`, claim tie step 4)
+  wp_apply (srvClaimKey_tie ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.batchTxBuffered.ty, #tx⟩
+      iprop(backend.batchLocked d.γB d.P d.be st) s E.γcl c) $$ [Hlk Hch] as %prev %mem' %ok ⟨%Hprev, Hlk, Hch⟩
+  · iframe Hcr Hlk Hch Hci
+    try iPkgInit
+  subst Hprev
   repeat (first | wp_pure | wp_load | wp_store | wp_alloc_auto)
   let st1 := st.put mvcc.metaBI go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes (u64Be (prev + W64 1) ++ u64Be member)
     false false
@@ -246,20 +245,20 @@ theorem EtcdServer.ApplyLeasePrimary.wp_proof
   -- `wp_auto` allocates the claim (`«$a0_ptr»`)
   (try wp_auto)
   ipersist «$a0»
-  wp_apply (srvClaimLatest_wp_store s «$a0_ptr») $$ []
-  · iframe #; iunfold claimPtrOk; iright; iexists _; iexact «$a0»
+  wp_apply (srvClaimLatest_wp_store s E.γcl «$a0_ptr» prev (prev + W64 1)) $$ [Hch] as Hch
+  · iframe #; iframe Hch; iunfold claimPtrAt; iright; iexists _; iframe «$a0»; ipureintro; rfl
   (try wp_auto)
   wp_apply (hM s id) $$ []
   · iframe #
   (try wp_auto)
   wp_if_destruct <;> first
-    | (wp_apply (hP s E.lg E.authMode.isOn l (prev + W64 1)) $$ [Htt] as Htt
+    | (wp_apply (hP s E.γcl E.lg E.authMode.isOn l (prev + W64 1)) $$ [Htt] as Htt
        · iframe #; iframe Htt
        (try wp_auto)
        iapply HΦ
        iframe
        iunfold apply.bkRT; iframe)
-    | (wp_apply (hD s E.lg E.authMode.isOn l) $$ []
+    | (wp_apply (hD s E.γcl E.lg E.authMode.isOn l) $$ []
        · iframe #
        (try wp_auto)
        iapply HΦ

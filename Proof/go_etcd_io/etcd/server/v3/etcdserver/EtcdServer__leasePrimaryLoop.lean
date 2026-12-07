@@ -69,7 +69,7 @@ set_option hygiene false in
 /-- The loop's body after the `select`: `if mine := s.leaseClaimMine.Load(); mine != 0`. -/
 local macro "loop_tail" : tactic => `(tactic| (
   (try wp_auto)
-  wp_apply (srvClaimMine_wp_load s) $$ [] as %m -
+  wp_apply (srvClaimMine_wp_load s E.γcl) $$ [] as %m -
   · iframe #
   (try wp_auto)
   wp_if_destruct <;> first | tail_confirm | tail_claim))

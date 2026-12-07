@@ -169,7 +169,9 @@ theorem snapRecv_imageR (γ : SrvRaft) (γr : ReadNames) (E : apply.AEnv GF) (i 
   imod crevOf_permit γr.raft γr.kv A' $$ HkI HrI HA' with Hp
   -- the cluster's in-memory members, from the rest resource (S2–S4 Probe: in either lease mode,
   -- `srvRest_open`; the records leave the members, `restLeasesWith_mem`)
-  ihave ⟨%f, %Hf, Hrest, HL, HG, #HRq, HU⟩ := srvRestRp_open E γr A r0 $$ Hrest
+  iunfold srvRestRp at Hrest
+  icases Hrest with ⟨Hrest, Hclh⟩
+  ihave ⟨%f, %Hf, Hrest, HL, HG, #HRq, HU⟩ := srvRestRpB_open E γr A r0 $$ Hrest
   rw [hRO]
   iunfold srvRestOwnH at Hrest
   icases Hrest with ⟨Hro, HH⟩
@@ -211,8 +213,10 @@ theorem snapRecv_imageR (γ : SrvRaft) (γr : ReadNames) (E : apply.AEnv GF) (i 
     iunfold kvAppliedL
     iframe HA Hhi Hc
     ipureintro; exact ⟨Hl, Hch'⟩
-  isplitl [Hrb Hrn Hmem HH HL HG HU]
-  · iapply srvRestRp_close
+  isplitl [Hrb Hrn Hmem HH HL HG HU Hclh]
+  · iunfold srvRestRp
+    iframe Hclh
+    iapply srvRestRpB_close
     iexists f
     iframe HL HG HRq HU
     isplitr
@@ -285,7 +289,9 @@ theorem snapRecv_imageOnR (γ : SrvRaft) (γr : ReadNames) (E : apply.AEnv GF) (
     have := congrArg Option.isSome (hpeers k); simpa only [Option.isSome_map] using this
   have hz : uint.Z (W64 0) = 0 := rfl
   iintro #Hinvs #Himg Hka Hrest #Hrc
-  ihave ⟨%f0, %Hf0, Hrest, HrL, HrG, HrQ, HrE⟩ := srvRestRpM_open true E γr A r0 $$ Hrest
+  iunfold srvRestRpM at Hrest
+  icases Hrest with ⟨Hrest, Hclh⟩
+  ihave ⟨%f0, %Hf0, Hrest, HrL, HrG, HrQ, HrE⟩ := srvRestRpMB_open true E γr A r0 $$ Hrest
   iunfold srvKVInvsOn at Hinvs
   icases Hinvs with ⟨#HkI, #HcI, #HrI, -, -, %Hw, %Hrows0, %Hrows1, -⟩
   have Hrows := And.intro Hrows0 Hrows1
@@ -386,8 +392,10 @@ theorem snapRecv_imageOnR (γ : SrvRaft) (γr : ReadNames) (E : apply.AEnv GF) (
     iunfold kvAppliedLOn
     iframe HA Hhi Hc
     ipureintro; exact ⟨Hl, Hch'⟩
-  isplitl [Hrb Hrn Hmem HH HrL HrG HrQ HrE]
-  · iapply srvRestRpM_close
+  isplitl [Hrb Hrn Hmem HH HrL HrG HrQ HrE Hclh]
+  · iunfold srvRestRpM
+    iframe Hclh
+    iapply srvRestRpMB_close
     iexists f0
     iframe HrL HrG HrQ HrE
     isplitr

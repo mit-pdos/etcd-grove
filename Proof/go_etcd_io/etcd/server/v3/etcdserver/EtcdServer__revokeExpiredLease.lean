@@ -55,7 +55,7 @@ theorem EtcdServer.revokeExpiredLease.wp_proof [HasExt clockExt]
   -- a later credit, for the reader slot's borrow below
   wp_auto_lc 1
   -- `claim := s.leaseClaimMine.Load()`
-  wp_apply (srvClaimMine_wp_load s) $$ [] as %claim -
+  wp_apply (srvClaimMine_wp_load s E.γcl) $$ [] as %claim -
   · iframe #
   (try wp_auto)
   wp_if_destruct
