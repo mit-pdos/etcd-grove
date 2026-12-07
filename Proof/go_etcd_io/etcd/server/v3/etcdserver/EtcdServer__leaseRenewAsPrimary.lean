@@ -114,9 +114,9 @@ theorem EtcdServer.leaseRenewAsPrimary.wp_proof
     renew_tail
   | true =>
     (try wp_auto)
-    -- `if _, rerr := s.leaseFreshRead(ctx); rerr != nil { return -1, lease.ErrNotPrimary }`
-    wp_apply (hF s E γr et tm w ctx cd) $$ [Hctx Hrrd] as %t0 %ferr ⟨Hctx, Hrrd, -⟩
-    · iframe #; iframe Hctx Hrrd
+    -- `if _, rerr := s.leaseFreshRead(); rerr != nil { return -1, lease.ErrNotPrimary }`
+    wp_apply (hF s E γr et tm) $$ [Hrrd] as %t0 %ferr ⟨Hrrd, -⟩
+    · iframe #; iframe Hrrd
     rcases ferr with fei | _
     · (try wp_auto)
       iapply HΦ

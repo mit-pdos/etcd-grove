@@ -1,7 +1,7 @@
 /-
 Proof of `Spec/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__confirmLeaseClaim.lean` (lease timing S5
-stage B, #90, 2026-12-06; the first slice, safety): a fresh read at the server's context (`s.ctx`, a
-context: `srvLeadCheckOk`), the claim checks, and the `Swap` of a fresh confirmation, whose `done` is a
+stage B, #90, 2026-12-06; the first slice, safety): a fresh read (at the server's context, inside
+`leaseFreshRead` since `lease-fix4`), the claim checks, and the `Swap` of a fresh confirmation, whose `done` is a
 fresh close-once channel with its close token, into `leaseConf`: the old confirmation's token comes
 out of the invariant with it, and pays its one `close(old.done)` (`lease.wp_once_close`), so no channel
 is closed twice. Lean-first.
@@ -42,16 +42,9 @@ theorem EtcdServer.confirmLeaseClaim.wp_proof
   intro s E γr et tm claim
   wp_start as ⟨#Hr, #Het, #Htm, Hrrd⟩
   ihave ⟨#Hci, #Hcf⟩ := isServerReadM_leasePrimary _ _ _ _ $$ Hr
-  ihave #Hr' := Hr
-  iunfold isServerReadM at Hr'
-  icases Hr' with ⟨%v, #Hw⟩
-  iunfold srvReadFieldsAtM at Hw
-  icases Hw with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hlck, -⟩
-  iunfold srvLeadCheckOk at Hlck
-  icases Hlck with ⟨-, -, ⟨%ctx, %cd, #Hctxf, #Hctxi, -⟩⟩
   wp_auto
-  wp_apply hFR s E γr et tm false ctx cd $$ [Hrrd] as %c %err ⟨-, Hrrd, -⟩
-  · iframe #; iframe Hrrd; rw [leaseCtx_false]; iexact Hctxi
+  wp_apply hFR s E γr et tm $$ [Hrrd] as %c %err ⟨Hrrd, -⟩
+  · iframe #; iframe Hrrd
   (try wp_auto)
   cases err with
   | ok ei =>

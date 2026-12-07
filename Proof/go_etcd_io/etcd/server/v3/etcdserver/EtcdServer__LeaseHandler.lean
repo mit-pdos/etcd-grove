@@ -3,8 +3,9 @@ Proof of `Spec/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__LeaseHandler.lea
 `leasehttp.NewHandler`, `s.ApplyWaitCommit`, the lease-primary functions `s.leaseRenewAsPrimary` and
 `s.leaseTimeToLiveAsPrimary` (the handler's `renew` and `timeToLive`, lent `levelTok 0 ∗ srvReadReader s γr`
 per request) and the handler's `ServeHTTP` (#85, 2026-12-05; lease timing S5 stage B, 2026-12-07, ledger).
-Lean-first (no Rocq counterpart). One `sorry`, below: the time-to-live answer's encoding size bound. The
-request's context is a context by the handler's (`http.srvReqCtxOk`, from the interim step axiom
+Lean-first (no Rocq counterpart). The time-to-live answer's encoding size bound comes from
+`leaseTimeToLiveAsPrimary`'s keys guard (`ttlKeysSmall`, `leasehttp.ttlPrimaryResp_freeze`; the fork's
+`lease-fix4`, 2026-12-07: until then a `sorry`). The request's context is a context by the handler's (`http.srvReqCtxOk`, from the interim step axiom
 `http.ReqContext_isContext_interim` at `r.Context()`, 2026-12-07).
 -/
 module
@@ -153,12 +154,7 @@ theorem EtcdServer.LeaseHandler.wp_proof
       iexists c
       iframe Hro
       ipureintro
-      refine ⟨Hhd, ?_⟩
-      -- The answer's `LeaseInternalResponse` encoding below `proto.Marshal`'s `2^48` bytes: not provable
-      -- from `leaseTimeToLiveAsPrimary.spec`'s post, which bounds neither the number of keys nor the
-      -- unknown fields' length (the old handler's `Keys: true` `sorry`, moved here with the response's
-      -- construction; lease timing S5, ledger 2026-12-06 and 2026-12-07).
-      sorry
+      exact Hhd
     · imodintro
       iapply HΦ'
       iframe Htk Hrd

@@ -217,6 +217,8 @@ translate = ["!*",
   "EtcdServer.kickLeasePrimary", "EtcdServer.leasePrimaryLoop", "EtcdServer.claimLeasePrimary",
   "EtcdServer.confirmLeaseClaim", "EtcdServer.leaseFreshRead", "EtcdServer.waitLeaseAckWindow",
   "EtcdServer.leaseRenewAsPrimary", "EtcdServer.leaseTimeToLiveAsPrimary", "EtcdServer.revokeExpiredLease",
+  # (#90, 2026-12-07, lease-fix4) the time-to-live answer's keys bound
+  "leaseTTLKeysMaxBytes", "leaseTTLKeyFits",
   # (prove-etcdserver, 2026-11-20) the corruption checker's constructor (an allocation), and the
   # three monitors that return at once with their check off (`monitorKVHash`, `monitorCompactHash`,
   # `monitorDowngrade`, with the version adapter's constructor): until then names-only axioms

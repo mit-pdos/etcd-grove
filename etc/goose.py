@@ -617,7 +617,11 @@ PROJECTS = [
         # `lease-fix3/2026-12-07` (on 102a12b5d8): while primary, `Renew` keeps the later of its expiry and
         # `now + TTL` (`Lease.refreshKeepLater`, so a renewal never drops `Promote`'s extension), and a claim is
         # numbered by the `LeasePrimary` entries applied (the backend's claim plus one), not by raft's index.
-        rev="f8de9a71d41e613ca37224f17813a47add41aae7",
+        # Then (lease timing S5 stage B, 2026-12-07, coordinator-E #90 7498541199) 5735cd0eb, branch
+        # `lease-fix4/2026-12-07` (on f8de9a71d): `leaseFreshRead()` reads at `s.ctx`, never at a caller's
+        # context, and `leaseTimeToLiveAsPrimary` stops listing keys with `ErrRequestTooLarge` once their
+        # lengths plus 16 bytes each would pass `leaseTTLKeysMaxBytes` (`1 << 40`, `leaseTTLKeyFits`).
+        rev="5735cd0eb5c598e7d6fc83790ecc7bf13a2cebd1",
         # grpc-go v1.84.0 (etcd's go.mod) from its model, models/grpc (the same API; its transport
         # and connection management replaced: models/README.md, "The grpc model"), so that grpc's
         # specs can be proved over the model's bodies (notes/phase7-plan.md, S0)

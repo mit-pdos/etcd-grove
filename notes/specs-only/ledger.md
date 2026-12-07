@@ -8,6 +8,40 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-07: `EtcdServer.leaseFreshRead.spec` takes no caller context (the fix's read runs at `s.ctx`), and `EtcdServer.leaseTimeToLiveAsPrimary.spec`'s answer has empty unknown fields and keys within `ttlKeysSmall` (the fork's `lease-fix4/2026-12-07`; lease timing S5 stage B, #90; closes the `sorry`s of `EtcdServer__leaseFreshRead.lean` and `EtcdServer__LeaseHandler.lean`)
+
+- **Spec.** `EtcdServer.leaseFreshRead.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__leaseFreshRead.lean`)
+  and `EtcdServer.leaseTimeToLiveAsPrimary.spec` (`…/EtcdServer__leaseTimeToLiveAsPrimary.lean`). Neither is in
+  `Serve_dist`'s cone (`defcone.py`: `leaseCtx`, `ttlFnOk`, `leaseTTLRespRoC` reach no dist statement).
+- **Defect.** (1) At a weak caller context (`leaseCtx true`, the keep-alive stream's: `LeaseRenew` →
+  `leaseRenewAsPrimary`'s not-found re-check), the `context.WithTimeout` child the read runs at is
+  `v3rpc.ctxChildErr`, not a `context.isContext`, and the only read contract the server's fields carry,
+  `isReadNotify`, takes `mvcc.txnCtx`; its `Err()` may be etcd's no-leader error, in no case of `readErrIs`. A
+  weak triple in `isReadNotify` would move `Serve_dist`'s cone. (2) `EtcdServer.LeaseHandler`'s time-to-live answer
+  must encode below `proto.Marshal`'s `2^48` (`ttlFnOk`), and `leaseTimeToLiveAsPrimary.spec`'s post bounds neither the
+  unknown fields (`ufWire` only) nor the keys (each `< 2^63 - 1`); no lessor invariant bounds a lease's keys' total
+  length (false in the model: every `Attach` adds a key, an allocation is one step), and `Keys: true` is reachable in
+  the dist deployment (`authlease`'s `WithAttachedKeys`, forwarded by `leasehttp.TimeToLiveHTTP`).
+- **Evidence.** The fork's `lease-fix4/2026-12-07` (on `lease-fix3/2026-12-07`, f8de9a71d), one commit:
+  (B) `leaseFreshRead()` reads at `context.WithTimeout(s.ctx, ReqTimeout)`, its three callers call it without a
+  context (every caller discards its error; the behaviour lost: a client cancelling during a renewal's or a
+  TimeToLive's not-found re-check no longer cuts that read short, the answer is the same); (c) the keys loop of
+  `leaseTimeToLiveAsPrimary` stops with `errors.ErrRequestTooLarge` once a key does not fit
+  (`leaseTTLKeyFits(n, l)`: `l <= leaseTTLKeysMaxBytes-16-n`, `leaseTTLKeysMaxBytes = 1 << 40`, `n` the keys' lengths
+  plus 16 each so far). Go tests `TestLeaseTTLKeyFits`, `TestLeaseTTLKeysGuardRejects`.
+- **Change (before → after).** (1) `leaseFreshRead.spec`:
+  `∀ s E γr et tm w ctx cd, {{ isPkgInit ∗ isServerReadM E.authOn s E γr ∗ ElectionTicks ↦□ et ∗ TickMs ↦□ tm ∗
+  leaseCtx w ctx cd ∗ srvReadReader s γr }} s.leaseFreshRead(ctx) {{ t err, leaseCtx w ctx cd ∗ srvReadReader s γr ∗
+  (⌜err = nil⌝ ∨ applyErrIs err) }}` → `∀ s E γr et tm, {{ isPkgInit ∗ isServerReadM E.authOn s E γr ∗ ElectionTicks ↦□ et ∗
+  TickMs ↦□ tm ∗ srvReadReader s γr }} s.leaseFreshRead() {{ t err, srvReadReader s γr ∗ (⌜err = nil⌝ ∨ applyErrIs err) }}`.
+  (2) `leaseTimeToLiveAsPrimary.spec`'s success arm: `(∃ hv, x.Header' ↦ hv ∗ ∃ uh, hv.unknownFields' ↦* uh ∗
+  ⌜ufWire respHeaderSchema uh⌝) ∗ (∃ u, x.unknownFields' ↦* u ∗ ⌜ufWire leaseTTLRespSchema u⌝) ∗ (∃ kbs, x.Keys' ↦* kbs ∗
+  [∗list] kb ∈ kbs, ∃ k, kb ↦* k ∗ ⌜sint.Z kb.len < 2 ^ 63 - 1⌝)` → `(∃ hv, x.Header' ↦ hv ∗ hv.unknownFields' ↦* []) ∗
+  x.unknownFields' ↦* [] ∗ (∃ kbs kss, x.Keys' ↦* kbs ∗ ([∗list] kb;k ∈ kbs;kss, kb ↦* k) ∗ ⌜ttlKeysSmall kss⌝)`, with
+  `ttlKeysSmall kss := ttlKeysLen kss ≤ 2 ^ 40`, `ttlKeysLen kss := (kss.map (·.length + 16)).sum` (`TtlKeys.lean`); its error arm (`applyErrIs err`) unchanged
+  (`ErrRequestTooLarge` is one). New: `leaseTTLKeyFits.spec` (`n, l ≥ 0`, `n ≤ 2 ^ 40`: `b = true ↔ n + l + 16 ≤ 2 ^ 40`).
+- **Decision.** Approved, #90 7498541199 (coordinator-E: both Go changes, one fork commit).
+
 ## 2026-12-07: the latest-state KV triples' certificate and window premises are guarded by the claim (`¬ apply.claimSkips cl rq v3`): a skipped claimed revocation's certificate is unprovable with auth on (lease timing S5 stage B, the claim tie; closes the auth-on skip `sorry` of `EtcdServer__applyEntryNormal.lean`)
 
 - **Spec.** Four triples: `apply.Apply.kvSpecL` and `apply.uberKVC` (`apply/ApplyFnKVL.lean`),

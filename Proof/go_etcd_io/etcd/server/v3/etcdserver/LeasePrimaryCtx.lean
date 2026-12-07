@@ -4,10 +4,10 @@ Lean-first.
 
 `leaseRenewAsPrimary` and `leaseTimeToLiveAsPrimary` run at their caller's context: a gRPC stream's weak
 one (`EtcdServer.LeaseRenew`'s `srvCtxWeak`, the caller lending `levelTok v3rpc.ctxErrLvl` for its
-`Err()`), or a context (`leaseTimeToLive`'s, `confirmLeaseClaim`'s `s.ctx`). `leaseCtx w ctx cd` is the
+`Err()`), or a context (`leaseTimeToLive`'s, leasehttp's request's). `leaseCtx w ctx cd` is the
 one or the other by `w`, with the level token inside in the weak case, so that the functions give it
-back (`leaseFreshRead`'s `context.WithTimeout` child, `waitLeaseAckWindow`'s `<-ctx.Done()` and
-`ctx.Err()`).
+back (`waitLeaseAckWindow`'s `<-ctx.Done()` and `ctx.Err()`; since `lease-fix4`, 2026-12-07,
+`leaseFreshRead` reads at the server's context `s.ctx`, never at this one).
 -/
 module
 
