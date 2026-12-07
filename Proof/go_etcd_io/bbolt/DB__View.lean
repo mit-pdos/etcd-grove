@@ -50,7 +50,7 @@ theorem DB.View.wp_proof
   wp_bind (App (Val wrapDefer) _)
   wp_apply wp_with_defer as %defer defer
   try wp_auto
-  wp_apply wp_Begin nc db γ false P $$ [Htok Hau] as %tx %err Hpost
+  wp_apply wp_Begin nc db γ false P 1 false $$ [Htok Hau] as %tx %err Hpost
   · iframe #
     isimp only [Bool.false_eq_true, ↓reduceIte]
     iframe

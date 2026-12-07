@@ -85,8 +85,8 @@ func oldStep(c oldCfg, in Input, out Output) []oldCfg {
 		}
 		return []oldCfg{c}
 	}
-	st, o := mstep(in, c.st)
-	if !outEqual(in.Kind, out, o) {
+	st, o, ops := mrun(in, c.st)
+	if !outEqual(in, ops, out, o) {
 		return nil
 	}
 	return []oldCfg{{st: st, pend: c.pend}}

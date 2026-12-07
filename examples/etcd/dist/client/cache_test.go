@@ -75,7 +75,7 @@ func putOp(id int, call, ret int64, key, val string, rev int64) porcupine.Operat
 
 func getOp(id int, call, ret int64, key string, out txnwork.Output) porcupine.Operation {
 	return porcupine.Operation{ClientId: id, Call: call, Return: ret,
-		Input: txnwork.Input{Kind: txnwork.KGet, Key: key}, Output: out}
+		Input: txnwork.Input{Kind: txnwork.KRange, Key: key}, Output: out}
 }
 
 // panics reports whether f panics.
@@ -94,8 +94,8 @@ func panics(f func()) (p bool) {
 // get that reads an older value than a Put that returned before the get was called.
 func TestCheckCacheLin(t *testing.T) {
 	k := txnwork.Keys()[0]
-	vA := txnwork.Output{Rev: 2, Found: true, R: txnwork.VR{Val: "a", Mod: 2, Ver: 1}}
-	vB := txnwork.Output{Rev: 3, Found: true, R: txnwork.VR{Val: "b", Mod: 3, Ver: 2}}
+	vA := txnwork.Output{Rev: 2, Count: 1, KVs: []txnwork.KV{{Key: k, R: txnwork.VR{Val: "a", Mod: 2, Ver: 1, Create: 2}}}}
+	vB := txnwork.Output{Rev: 3, Count: 1, KVs: []txnwork.KV{{Key: k, R: txnwork.VR{Val: "b", Mod: 3, Ver: 2, Create: 2}}}}
 	ok := [][]porcupine.Operation{
 		{putOp(0, 1, 2, k, "a", 2), getOp(3, 3, 4, k, vA)},
 		// a get overlapping the Put of b reads a or b

@@ -598,7 +598,7 @@ theorem hraft_ant_start (HL : antSrvLaws.law) (D : hraft_ant.Deployment) (hD : h
         (regR (GF := GF) (Gg := hG.goose_globalGS) g.st).B.init := .rfl
   ihave Hst := hv $$ Hst
   haveI : ∀ st, Timeless ((regR (GF := GF) (Gg := hG.goose_globalGS) g.st).sysState st) :=
-    fun st => by unfold regR; infer_instance
+    fun st => by unfold regR regR.vals; infer_instance
   imod pend_alloc (Gg := hG.goose_globalGS) (regR g.st) ⊤ (regS (GF := GF)) rfl $$ Hst
     with ⟨%γp, #Hpend, Hlib⟩
   -- the protocols' names, the roles reported

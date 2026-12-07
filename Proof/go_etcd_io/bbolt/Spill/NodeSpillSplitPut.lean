@@ -41,6 +41,30 @@ def splitX (X : WX) (bl : Loc) (B : BRec) (psOld psNew : List (Loc × NRec)) : W
   { X with t := { X.t with bs := X.t.bs.insert bl { B with ns := nsIns B.ns (psOld ++ psNew) } },
            live := lvIns X.live psNew }
 
+/-- A node of `nsIns ns ps` is one of `ns` or one of `ps`. -/
+theorem nsIns_lookup_some (ns : GMap Loc NRec) (ps : List (Loc × NRec)) (l : Loc) (rn : NRec)
+    (h : nsIns ns ps !! l = some rn) : ns !! l = some rn ∨ (l, rn) ∈ ps := by
+  induction ps generalizing ns with
+  | nil => exact Or.inl h
+  | cons p ps ih =>
+    unfold nsIns at h
+    simp only [List.foldl_cons] at h
+    rcases ih (ns.insert p.1 p.2) h with h1 | h1
+    · by_cases he : p.1 = l
+      · subst he; rw [GMap.lookup_insert] at h1; cases h1
+        exact Or.inr (List.mem_cons_self ..)
+      · rw [GMap.lookup_insert_ne _ _ he] at h1; exact Or.inl h1
+    · exact Or.inr (List.mem_cons_of_mem _ h1)
+
+/-- **A split keeps the ledger's name clause** (R6), its pieces' loans the ledger's. -/
+theorem loansAt_splitX {g : GName} {X : WX} (h : loansAt g X.t.bs) (bl : Loc) (B : BRec)
+    (hB : X.t.bs !! bl = some B) (psOld psNew : List (Loc × NRec))
+    (hps : ∀ p ∈ psOld ++ psNew, srcsAt g p.2.ws) : loansAt g (splitX X bl B psOld psNew).t.bs := by
+  refine loansAt_setBkt h bl _ fun l rn hl => ?_
+  rcases nsIns_lookup_some B.ns _ l rn hl with h1 | h1
+  · exact loansAt_node h hB h1
+  · exact hps _ h1
+
 theorem nsIns_append (ns : GMap Loc NRec) (a b : List (Loc × NRec)) :
     nsIns ns (a ++ b) = nsIns (nsIns ns a) b := by
   unfold nsIns; rw [List.foldl_append]

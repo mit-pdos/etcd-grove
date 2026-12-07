@@ -179,7 +179,7 @@ theorem node.spill.wp_aux (hS : sort.«Sort».spec (GF := GF) (hG := hG))
       iframe
       simp only [eq_self_iff_true]
       iexact Hkey
-    ihave Hw := Hclose $$ %{ rn with cs := l } %hpar Hno Hbo HQ
+    ihave Hw := Hclose $$ %{ rn with cs := l } %hpar %rfl Hno Hbo HQ
     -- the permuted state
     have hpre' := spPre_perm hd HB Hrn Hperm Hut Hctx HG Hsl Hfr Hvc Hfc Hts Hpar0
     have hXv : (X.setNode bl n { rn with cs := l }).v = X.v := by rw [setNode_perm_eq HB]

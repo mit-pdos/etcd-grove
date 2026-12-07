@@ -57,7 +57,7 @@ theorem apply.quotaApplierV3.Txn.wp_proof :
     iright; ileft
     isplitr
     · ipureintro; rfl
-    iexists t; iexact Hr
+    iexists t; iapply txn.txnRequestIs_weak $$ Hr
   ihave Hres := apply.chainRes_quota_out c p (.ok bi) info $$ Hf Hres
   wp_apply HTxn $$ %r %skip %rq %t %log %F %Pre %Q %Post [Htt Hm Hres] as %resp %trace %err ⟨Hpost, Htrc, Htt⟩
   · iframe Htt

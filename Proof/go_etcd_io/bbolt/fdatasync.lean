@@ -69,6 +69,42 @@ theorem fdatasync.wp_proof (hFd : os.File.Fd.spec (GF := GF) (hG := hG))
       simp only [errnoErr, he.1, ↓reduceIte]; exact fun h => nomatch h
     · iapply hErr e he.1 $$ Hsys
 
+/-- **`fdatasync.specDCA`** (R4-A, `DB.Sync`): `fdatasync.wp_proof`'s plain branch over
+`syscall.Fdatasync.specDCA`, the caller's update passed through. -/
+theorem fdatasync.wp_proofDCA (hFd : os.File.Fd.spec (GF := GF) (hG := hG))
+    (hDCA : syscall.Fdatasync.specDCA (GF := GF) (hG := hG))
+    (hErr : errnoErrOk (GF := GF) (hG := hG)) :
+    fdatasync.specDCA (GF := GF) (hG := hG) := by
+  intro db f fd p m dqf dq E P Q _ hE
+  wp_start as ⟨#Hos, Hf, Hfo, Hfd, Hm, HP, Hacc⟩
+  ihave #Hsys0 : isPkgInit (PROP := IProp GF) pkg_id.syscall $$ []
+  · iPkgInit
+  ihave #Hsys := syscall.errnoOk_of_isPkgInit $$ Hsys0
+  wp_auto
+  wp_apply hFd f fd p.path dq $$ [Hfo] as Hfo
+  · rw [← fileOwn_eq]; iexact Hfo
+  try wp_auto
+  wp_apply hDCA fd dq (dbFd p.ino) m E P Q hE $$ [Hfd Hm HP Hacc] as %e ⟨Hfd, Hr⟩
+  · iframe; iframe #
+  ihave Hfo : fileOwn f fd p.path dq $$ [Hfo]
+  · rw [fileOwn_eq]; iexact Hfo
+  icases Hr with (⟨%he, HQ, Hm⟩ | ⟨%he, HQ, Hm⟩)
+  · subst he
+    iapply HΦ
+    iframe Hf Hfd Hfo
+    ileft
+    iframe HQ Hm
+    ipureintro; simp [errnoErr]
+  · iapply HΦ
+    iframe Hf Hfd Hfo
+    iright
+    iframe HQ Hm
+    isplitr
+    · ipureintro
+      refine ⟨?_, fun h => he.2.2 (FsNoErr.on h)⟩
+      simp only [errnoErr, he.1, ↓reduceIte]; exact fun h => nomatch h
+    · iapply hErr e he.1 $$ Hsys
+
 /-- `fdatasync.specC`'s proof: `fdatasync.wp_proof`'s crash branch, over `wp_bFdatasyncC`. -/
 theorem fdatasync.wp_proofC (hFd : os.File.Fd.spec (GF := GF) (hG := hG))
     (hSA : syscall.Fdatasync.specCrashILARC (GF := GF) (hG := hG))

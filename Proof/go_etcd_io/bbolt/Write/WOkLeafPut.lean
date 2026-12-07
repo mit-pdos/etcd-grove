@@ -366,9 +366,9 @@ theorem post_common (T : TxView) (X X3 : WX) (b l : Loc) (B3 : BRec) (rl r' : NR
 
 
 /-- `node.put(newKey, newKey, value, 0, 0)`'s entry (`Bucket.Put`): plain, no child page, its key
-and value persistent heap bytes. -/
-def putEnt (kb vb : List w8) : WEntry :=
-  ⟨W32 0, W64 0, kb, vb, Src.own DFrac.discard, Src.own DFrac.discard⟩
+persistent heap bytes, its value of the source `vs` (R6: a loan of the writer's ledger). -/
+def putEnt (kb vb : List w8) (vs : Src) : WEntry :=
+  ⟨W32 0, W64 0, kb, vb, Src.own DFrac.discard, vs⟩
 
 theorem setNode_self' (X : WX) (bl l : Loc) (B : BRec) (r : NRec) (hB : X.t.bs !! bl = some B)
     (hr : B.ns !! l = some r) : X.setNode bl l r = X := by
@@ -409,18 +409,18 @@ theorem data_pre (T : TxView) (X X3 : WX) (n : GoString) (b l : Loc) (B3 : BRec)
 
 /-- **`Bucket.Put`'s post** (see the module doc). -/
 theorem putPost (T : TxView) (X X3 : WX) (n : GoString) (b l : Loc) (B3 : BRec) (rl : NRec)
-    (kb vb : List w8) (s : GoSlice) (ins : List Inode)
+    (kb vb : List w8) (vs : Src) (hvs : vs ≠ Src.stale) (s : GoSlice) (ins : List Inode)
     (hok : wOK X) (hcur : T.cur = wtxData X) (hgens : gensOK T X) (hwr : wrFacts X)
     (hbl : bktLoc X n = some b) (hmg : matGrow X X3 b) (hok3 : wOK X3) (hd3 : objsDisj X3.t)
     (hB3 : X3.t.bs !! b = some B3) (hrl : B3.ns !! l = some rl) (hlf : leafFor X3 b kb l)
     (hk : 0 < kb.length) (hbnd : entryBytesFit kb.length vb.length)
-    (hins : ins.length = (wsPutAt rl.ws kb (putEnt kb vb)).length) :
-    wOK (X3.setNode b l (rl.withEnts s ins (wsPutAt rl.ws kb (putEnt kb vb)))) ∧
-      wtxData (X3.setNode b l (rl.withEnts s ins (wsPutAt rl.ws kb (putEnt kb vb)))) =
+    (hins : ins.length = (wsPutAt rl.ws kb (putEnt kb vb vs)).length) :
+    wOK (X3.setNode b l (rl.withEnts s ins (wsPutAt rl.ws kb (putEnt kb vb vs)))) ∧
+      wtxData (X3.setNode b l (rl.withEnts s ins (wsPutAt rl.ws kb (putEnt kb vb vs)))) =
         T.cur.insert n ((T.cur !! n).getD ∅ |>.insert kb vb) ∧
-      gensOK T (X3.setNode b l (rl.withEnts s ins (wsPutAt rl.ws kb (putEnt kb vb)))) ∧
-      wrFacts (X3.setNode b l (rl.withEnts s ins (wsPutAt rl.ws kb (putEnt kb vb)))) ∧
-      XclKeep X (X3.setNode b l (rl.withEnts s ins (wsPutAt rl.ws kb (putEnt kb vb)))) := by
+      gensOK T (X3.setNode b l (rl.withEnts s ins (wsPutAt rl.ws kb (putEnt kb vb vs)))) ∧
+      wrFacts (X3.setNode b l (rl.withEnts s ins (wsPutAt rl.ws kb (putEnt kb vb vs)))) ∧
+      XclKeep X (X3.setNode b l (rl.withEnts s ins (wsPutAt rl.ws kb (putEnt kb vb vs)))) := by
   have hlf0 : rl.nv.isLeaf' = true := by
     obtain ⟨B0, r0, bnd, hB0, hr0, hlf0, -⟩ := hlf
     rw [hB3] at hB0; cases hB0; rw [hrl] at hr0; cases hr0; exact hlf0
@@ -430,15 +430,15 @@ theorem putPost (T : TxView) (X X3 : WX) (n : GoString) (b l : Loc) (B3 : BRec) 
   have hfl0 : ¬ isBktFlag (W32 0) := by unfold isBktFlag; decide
   obtain ⟨g1, g2, g3, -⟩ := post_common T X X3 b l B3 rl _ hok hgens hwr hmg hB3 hrl hlf0 hroot
     (sameShapeU_withEnts rl s ins _)
-  refine ⟨wOK_putLeaf X3 b l B3 rl kb (putEnt kb vb) s ins hok3 hd3 hroot3 hlf hB3 hrl rfl hk hbnd
-    hfl0 rfl (by simp [putEnt]) (by simp [putEnt]) hins, ?_, g1, g2, g3⟩
+  refine ⟨wOK_putLeaf X3 b l B3 rl kb (putEnt kb vb vs) s ins hok3 hd3 hroot3 hlf hB3 hrl rfl hk hbnd
+    hfl0 rfl (by simp [putEnt]) hvs hins, ?_, g1, g2, g3⟩
   have hpw : wsPw rl.ws :=
     wsSorted_pw _ ((wOK_bktClean X3 hok3 b B3 hB3).2.2.2.2.2.2.2.1 l rl hrl).2.2.2.1
-  rw [wtxData_setNode X3 b l B3 rl (rl.withEnts s ins (wsPutAt rl.ws kb (putEnt kb vb))) hB3 hrl rfl]
-  show wtxData (X3.withWs b l (wsPutAt rl.ws kb (putEnt kb vb))) = _
-  rw [show wsPutAt rl.ws kb (putEnt kb vb) = wsPut rl.ws (putEnt kb vb) from
-    wsPutAt_wsPut rl.ws (putEnt kb vb) hpw]
-  rw [wtxData_put' X3 n b l rl.ws (putEnt kb vb) hok3 hbl3 hinj hlf hws hfl0
+  rw [wtxData_setNode X3 b l B3 rl (rl.withEnts s ins (wsPutAt rl.ws kb (putEnt kb vb vs))) hB3 hrl rfl]
+  show wtxData (X3.withWs b l (wsPutAt rl.ws kb (putEnt kb vb vs))) = _
+  rw [show wsPutAt rl.ws kb (putEnt kb vb vs) = wsPut rl.ws (putEnt kb vb vs) from
+    wsPutAt_wsPut rl.ws (putEnt kb vb vs) hpw]
+  rw [wtxData_put' X3 n b l rl.ws (putEnt kb vb vs) hok3 hbl3 hinj hlf hws hfl0
     (by intro h; have h' : kb = [] := h; subst h'; exact absurd hk (by simp)) (fun w hw _ => hplain w hw),
     wtxData_matGrow X X3 b hok hmg, ← hcur]
   rfl

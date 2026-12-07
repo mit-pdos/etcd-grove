@@ -188,7 +188,7 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalCon
 variable {GF : BundledGFunctors} [Gg : GooseGlobalGS HasLC.hasLC GF]
 
 /-- **The far side's store**: the key-value map of the ghost layer (see the file header). -/
-def kvR (g : GN) : RBase GF VsrModel.Store KIn KIn KOut where
+def kvR.vals (g : GN) : RVals GF VsrModel.Store KIn KIn KOut where
   B := kvB
   sysState σ := absOwnI g σ
   Eop := vsrE
@@ -204,8 +204,11 @@ def kvR (g : GN) : RBase GF VsrModel.Store KIn KIn KOut where
   encIn_len i := encInB_len i
   encOut_len v := encOutV_len v
 
+/-- The store, its values fixed (the `⌜x = iv i⌝` instance). -/
+abbrev kvR (g : GN) : RBase GF VsrModel.Store KIn KIn KOut := (kvR.vals g).toR
+
 instance kvR_timeless (g : GN) (σ : VsrModel.Store) : Timeless ((kvR (GF := GF) g).sysState σ) := by
-  unfold kvR; simp only; infer_instance
+  unfold kvR kvR.vals; simp only; infer_instance
 
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
@@ -214,9 +217,9 @@ client registers with its request: `ghost_register`), for the caller's postcondi
 output. -/
 theorem lin_AUof [NetProtoGS] (g : GN) (i : KIn) (Φ : KOut → IProp GF) :
     lin (Gg := Gg) (kvR g) i Φ ⊢ AUof g i.1 (fun _ _ o => Φ (bndO o)) := by
-  refine (lin_linF (kvR g) i Φ).trans ?_
-  unfold linF AUof
-  simp only [kvR, kvB]
+  refine (lin_linFD (kvR g) i Φ).trans ?_
+  unfold linFD AUof
+  simp only [kvR, kvR.vals, kvB]
   iintro H
   imod H with ⟨%σ, Hσ, Hc⟩
   imodintro

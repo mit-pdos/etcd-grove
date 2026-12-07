@@ -73,7 +73,7 @@ theorem wtxCore_viewOf_rebase (K : BC) (tx : Loc) (r : TxReg) (m : Bool) (X : WX
       |={E}=> wtxCore K tx r m X ∗ viewBase r { X.v with base := b } := by
   iintro Hc
   iunfold wtxCore at Hc
-  icases Hc with ⟨#Hpkg, #Hkc, %Hp, #Hreg, Hheap, Hfills, Hbk, Hnl, Hdb, #Hvo, Hst⟩
+  icases Hc with ⟨#Hpkg, #Hkc, %Hp, #Hreg, Hheap, Hfills, Hbk, Hnl, Hdb, #Hvo, Hst, Hln⟩
   have hrw : r.rw = true := Hp.2.1
   ihave #Hti : inv (txsN K.N) (txsInv (GF := GF) K.B K.p K.sp K.t0) $$ []
   · unfold BC.core isBoltCoreP

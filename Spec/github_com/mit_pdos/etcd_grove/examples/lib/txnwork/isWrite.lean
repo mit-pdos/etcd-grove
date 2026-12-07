@@ -1,6 +1,6 @@
 /- Lean-first (no Rocq counterpart).
 
-`isWrite(in)` (etcd_txnlin.go): whether an input may write (`isWriteL`).
+`isWrite(in)` (txnwork.go): whether an operation may write (`isWriteL`: a put, a delete, a transaction with a write at any depth).
 -/
 module
 
@@ -16,7 +16,6 @@ namespace etcd_txnlin
 
 open Iris Iris.BI github_com.mit_pdos.etcd_grove.examples.lib.txnwork
 
-
 section spec
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
@@ -26,10 +25,10 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Assu
 
 /-- See the file header. -/
 abbrev isWrite.spec : Prop :=
-  ∀ (x : Input),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.txnwork }}
+  ∀ (x : Input) (m : InM),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.txnwork ∗ inOwn x m }}
     (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.txnwork.isWrite)) (Val #x))
-  {{ RET #(isWriteL x); True }}
+  {{ RET #(isWriteL m); True }}
 
 end spec
 

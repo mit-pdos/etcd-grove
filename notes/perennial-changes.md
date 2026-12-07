@@ -5671,6 +5671,16 @@ and `History` names Perennial's join.
 is the state. Worked around locally by `foldl_insert_lookup_nmem` (inserting a list's entries leaves a key not in it
 alone) and `foldl_insert_lookup_mem` (with distinct keys, each key maps to its entry's value), stated for `GoString`
 keys. **The general fix**: both lemmas in `Perennial/Std/GMap.lean` for any key type.
+## `DFrac` scaling: `dfScale d q` and its laws (2026-12-06, i88b R6)
+
+**Needed by** bbolt's loan ledger (`Proof/go_etcd_io/bbolt/Inv/LoanDefs.lean`: `loanAuth g q` holds every lent
+slice's bytes at its lent share scaled by `q`, so that the ledger is fractional and splits with the writer's state).
+Iris's `DFrac` has composition but no scaling by a fraction. Worked around locally by `dfScale : DFrac → Qp → DFrac`
+(`.own a ↦ .own (a * q)`, `.discard ↦ .discard`, `.ownDiscard a ↦ .ownDiscard (a * q)`) with `dfScale_one`
+(`dfScale d 1 = d`) and `dfScale_add` (`dfScale d (p + q) = dfScale d p • dfScale d q`), in that file. **The general
+fix**: `DFrac.scale` with these two laws (and `Fractional (fun q => l ↦*{dfScale d q} v)` as a corollary) in
+iris-lean's/Perennial's `DFrac` module. Not proposed yet.
+
 ## `ghostMapElem_op`: a ghost map entry splits at any `DFrac` composition (2026-12-06, B4-R (P1))
 
 **Needed by** the file extension's path claims at an unknown fraction (`GooseLang/Ext/Fs/TreeSharedClaims.lean`:

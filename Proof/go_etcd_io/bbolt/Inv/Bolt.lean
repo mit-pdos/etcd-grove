@@ -11,6 +11,7 @@ The database's location and the receipts' base are pinned by discarded ghost-map
 module
 
 public import Proof.go_etcd_io.bbolt.Inv.Txs
+public import Proof.go_etcd_io.bbolt.Inv.WrSlot
 public import Proof.go_etcd_io.bbolt.Inv.BFileCrash
 public import Proof.go_etcd_io.bbolt.PkgInit
 public import Spec.go_etcd_io.bbolt.Logger
@@ -217,7 +218,8 @@ def isBoltCore (B : BNs) (N : Namespace) (db : Loc) : IProp GF :=
 def isBoltP (B : BNs) (N : Namespace) (db : Loc) (p : BFile) (sp : Loc) (t0 : Nat) :
     IProp GF :=
   iprop(isBoltCoreP B N db p sp t0 ∗ sync.isMutex db.[DB, go!"rwlock"] (rwR B db p sp t0) ∗
-    threadPool.isThreadPoolL (poolN N) B.lvl B.pool (rdPair B db sp) ∗ opnShot B)
+    threadPool.isThreadPoolL (poolN N) B.lvl B.pool (rdPair B db sp) ∗ opnShot B ∗
+    inv (wrN N) (wrSlot B db p sp t0))
 
 /-- **`db` is the database `B`/`N`** (design §3.8): what `isBolt db γ` is sealed to, with
 `B = bnsOf γ.gs γ.lvl`, `N = γ.ns`. -/

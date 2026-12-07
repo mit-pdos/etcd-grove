@@ -151,7 +151,7 @@ theorem wtxWQ_stats_acc (K : BC) (tx : Loc) (r : TxReg) (m : Bool) (q : Qp) (X :
     wtxWQ (GF := GF) K tx r m q X ⊢ K.core ∗ reg tx K.B r ∗ statsTok r m q ∗
       (statsTok r m q -∗ wtxWQ K tx r m q X) := by
   unfold wtxWQ wtxCoreQ
-  iintro ⟨⟨#Hpkg, #Hcore, %Hr, #Hreg, Hh, Hfills, Hbk, Hnl, Hdb, Hview, Hst⟩, Hcells, Hmap⟩
+  iintro ⟨⟨#Hpkg, #Hcore, %Hr, #Hreg, Hh, Hfills, Hbk, Hnl, Hdb, Hview, Hst, Hln⟩, Hcells, Hmap⟩
   iframe Hst; iframe Hcore; iframe Hreg
   iintro Hst
   iframe; iframe #
@@ -184,14 +184,18 @@ theorem wtxWQ_handle (K : BC) (tx : Loc) (r r' : TxReg) (m : Bool) (q : Qp) (X :
 /-- **A key and a live slice's bytes, read together** out of `wtxWQ`, and back. -/
 theorem wtxWQ_keyR_src_acc (K : BC) (tx : Loc) (r : TxReg) (m : Bool) (q : Qp) (X : WX)
     (key : GoSlice) (kr : KeyR) (kb : List w8) (s : GoSlice) (sr : Src) (bs : List w8)
-    (hs : sr ≠ Src.stale) :
+    (hs : sr.live) (hk : kr.at r.n.loan) :
     wtxWQ (GF := GF) K tx r m q X ∗ keyR X.v key kr kb ∗ srcOwn X.v s sr bs ⊢
       ∃ d1 d2 : DFrac, key ↦*{d1} kb ∗ s ↦*{d2} bs ∗
         (key ↦*{d1} kb -∗ s ↦*{d2} bs -∗ wtxWQ K tx r m q X ∗ keyR X.v key kr kb) := by
   iintro ⟨Hw, Hk, #Hs⟩
-  icases wtxWQ_cells_acc K tx r m q X $$ Hw with ⟨%Hbase, Hc, Hwb⟩
+  icases wtxWQ_srcRes_acc K tx r m q X $$ Hw with ⟨%Hbase, Hc, Hwb⟩
+  iunfold srcRes at Hc
+  icases Hc with ⟨Hc, Ha⟩
+  icases keyR_ln_plain r.n.loan q X.v key kr kb hk $$ [Hk Ha] with ⟨%kr', %hp, Hk, Hkb⟩
+  · iframe
   icases (viewCells_halves (QpMul q wq) X.v).1 $$ Hc with ⟨Hc1, Hc2⟩
-  icases keyR_cells_acc (QpMul q wq).half X.v Hbase key kr kb $$ [Hk Hc1] with ⟨%d1, H1, Hb1⟩
+  icases keyR_cells_acc (QpMul q wq).half X.v Hbase key kr' kb hp $$ [Hk Hc1] with ⟨%d1, H1, Hb1⟩
   · iframe
   icases viewCells_src_acc (QpMul q wq).half X.v Hbase s sr bs hs $$ [Hc2] with ⟨%d2, H2, Hb2⟩
   · iframe; iframe #
@@ -200,8 +204,11 @@ theorem wtxWQ_keyR_src_acc (K : BC) (tx : Loc) (r : TxReg) (m : Bool) (q : Qp) (
   iintro H1 H2
   icases Hb1 $$ H1 with ⟨Hk, Hc1⟩
   ihave Hc2 := Hb2 $$ H2
+  icases Hkb $$ Hk with ⟨Hk, Ha⟩
   iframe Hk
   iapply Hwb
+  iunfold srcRes
+  iframe Ha
   iapply (viewCells_halves (QpMul q wq) X.v).2
   iframe
 

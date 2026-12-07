@@ -29,6 +29,8 @@ public import Perennial.Ghost.DGhostVar
 import Proof.go_etcd_io.bbolt.Inv.FileHolds
 import Proof.go_etcd_io.bbolt.Inv.TxSize
 import Proof.go_etcd_io.bbolt.Inv.TxLe
+import Proof.go_etcd_io.bbolt.Inv.Loan
+import Proof.go_etcd_io.bbolt.Inv.WrSlot
 
 @[expose] public section
 
@@ -113,6 +115,24 @@ S3f): `Open` gives it, `DB.Close` (and its variants) consumes it. So a holder kn
 (no other thread can close it), which `DB.Close.spec` needs to give the file back. -/
 @[no_expose] def boltCloser [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (γ : BoltName) : IProp GF :=
   ghostVar (bnsOf γ.gs γ.lvl).clo 1 ()
+
+/-- **A share `q` of the writer right of `γ`, synced or not** (timeless; R4-A, #88 7467599688 and 7467886194):
+`DB.Begin` at `w = true` takes a share and holds it while the writer is live, so the whole right (`q = 1`) means no
+writable transaction is live; at `q = 1`, `s = true` means none began since a successful `DB.Sync` (every byte of the
+file durable, its size settled: `DB.Close.spec` at `caller true`). Shares split keeping the flag and combine with the
+flags' conjunction (`boltWr_split`, `boltWr_combine`). `Open` gives `boltWr γ 1 false`.
+The construction (ledger 2026-12-07, "`bbolt DB.Sync`, and the writer right"): the writer slot's invariant holds an
+authoritative pair `(1, n)`, `n` the writers begun since the last `DB.Sync`; a share holds a fragment `(q, k)`, the
+fragments summing to the authoritative pair, and `boltWr γ q s := ∃ k, ◯ (q, k) ∗ ⌜s → k = 0⌝`. `Begin(true)` keeps
+its share's fragment with the live writer and raises `n` and that fragment's `k` by one; so at `q = 1` no writer
+holds a fragment (none is live), and with `s = true`, `k = n = 0`; `DB.Sync`, owning all of it, resets `n` to `0`. -/
+@[no_expose] def boltWr [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (γ : BoltName) (q : Qp) (s : Bool) : IProp GF :=
+  boltWrDef (bnsOf γ.gs γ.lvl) q s
+
+/-- **The share `q` of the writer right that the live writer `tx` of `γ` holds** (persistent; R4-A):
+`DB.Begin`'s writer gives it, and its `Commit`/`Rollback` give that share back (`boltWr γ q false`). -/
+@[no_expose] def txWr [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (tx : Loc) (γ : BoltName) (q : Qp) : IProp GF :=
+  txWrDef tx (bnsOf γ.gs γ.lvl) q
 
 /-- **The committed data of `γ` is `D`**, at fraction `q`: the client's view, which the
 atomic updates of `Begin(false)` and `Commit` act on (fractional: a read needs some fraction, a
@@ -359,6 +379,32 @@ later gets it back at once). -/
 @[instance] theorem boltCloser_timeless (γ : BoltName) :
     Timeless (boltCloser (GF := GF) γ) := by
   unfold boltCloser; infer_instance
+@[instance] theorem boltWr_timeless (γ : BoltName) (q : Qp) (s : Bool) :
+    Timeless (boltWr (GF := GF) γ q s) := by
+  unfold boltWr; infer_instance
+@[instance] theorem txWr_persistent (tx : Loc) (γ : BoltName) (q : Qp) :
+    Persistent (txWr (GF := GF) tx γ q) := by
+  unfold txWr; infer_instance
+
+/-- Shares of the writer right split, keeping the flag (R4-A). -/
+theorem boltWr_split (γ : BoltName) (q1 q2 : Qp) (s : Bool) :
+    boltWr (GF := GF) γ (q1 + q2) s ⊢ boltWr γ q1 s ∗ boltWr γ q2 s := by
+  unfold boltWr; exact boltWrDef_split _ q1 q2 s
+
+/-- Shares of the writer right combine, with the flags' conjunction (R4-A: a writer's share comes back unsynced). -/
+theorem boltWr_combine (γ : BoltName) (q1 q2 : Qp) (s1 s2 : Bool) :
+    boltWr (GF := GF) γ q1 s1 ∗ boltWr γ q2 s2 ⊢ boltWr γ (q1 + q2) (s1 && s2) := by
+  unfold boltWr; exact boltWrDef_combine _ q1 q2 s1 s2
+
+/-- The synced flag can be forgotten (R4-A). -/
+theorem boltWr_unsync (γ : BoltName) (q : Qp) (s : Bool) :
+    boltWr (GF := GF) γ q s ⊢ boltWr γ q false := by
+  unfold boltWr; exact boltWrDef_unsync _ q s
+
+/-- A writer holds one share (R4-A). -/
+theorem txWr_agree (tx : Loc) (γ : BoltName) (q q' : Qp) :
+    txWr (GF := GF) tx γ q ∗ txWr tx γ q' ⊢ ⌜q = q'⌝ := by
+  unfold txWr; exact txWrDef_agree tx _ q q'
 
 /-- The closer token is exclusive. -/
 theorem boltCloser_excl (γ : BoltName) :
@@ -521,6 +567,41 @@ theorem txBytes_acc (tx : Loc) (γ : BoltName) (q : Qp) (T : TxView) (s : GoSlic
     txBytes (GF := GF) tx γ s b ∗ boltTx tx γ q T ⊢
       ∃ dq : DFrac, s ↦*{dq} b ∗ (s ↦*{dq} b -∗ boltTx tx γ q T) := by
   unfold txBytes boltTx; exact txBytesDef_acc _ _ _ _ _ _ _
+
+/-- **A returned slice lent for as long as one likes, against half of the fraction** (R6: a
+corollary of `txBytes_acc` and `boltTx_fractional`, no new trust): `defragdb` holds the value of
+each `Put` from `odb`'s `ForEach` until `tmpdb`'s next `Commit`, keeping a share of `odb`'s
+transaction aside for the loans while `ForEach` runs at its own. -/
+theorem txBytes_lend (tx : Loc) (γ : BoltName) (q : Qp) (T : TxView) (s : GoSlice) (b : GoString) :
+    txBytes (GF := GF) tx γ s b ∗ boltTx tx γ q T ⊢
+      ∃ dq : DFrac, s ↦*{dq} b ∗ boltTx tx γ q.half T ∗ (s ↦*{dq} b -∗ boltTx tx γ q.half T) := by
+  have hs : boltTx (GF := GF) tx γ q T ⊢ boltTx tx γ q.half T ∗ boltTx tx γ q.half T := by
+    have h := ((boltTx_fractional (GF := GF) tx γ T).fractional q.half q.half).1
+    rwa [Qp.half_add_half] at h
+  iintro ⟨#Hb, Ht⟩
+  icases hs $$ Ht with ⟨Ht1, Ht2⟩
+  ihave H := txBytes_acc (GF := GF) tx γ q.half T s b $$ [Hb Ht2]
+  · iframe Hb Ht2
+  icases H with ⟨%dq, Hs, Hw⟩
+  iexists dq
+  iframe Hs Ht1 Hw
+
+/-- **The value slice `v` lent to `tx`'s `Put`** (R6; Go: "the value must remain valid for the
+life of the transaction"): `Put` keeps `v` by reference in the transaction's nodes (and a
+`dereference` or `Commit`'s spill copies its bytes). Given back, as `v ↦*{dv} vb`, once `tx` is
+done (`putLoan_done`). Not exclusive: two `Put`s of one slice, each with half of it, hold two
+loans of it. -/
+@[no_expose] def putLoan [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (tx : Loc) (γ : BoltName)
+    (v : GoSlice) (dv : DFrac) (vb : GoString) : IProp GF :=
+  putLoanDef (bnsOf γ.gs γ.lvl) γ.ns tx v dv vb
+
+/-- **A `Put`'s value comes back once the transaction is done** (committed, its bytes copied into
+pages, or rolled back, its nodes dropped): `txDone` excludes the live entry of `tx` in bbolt's
+transactions' invariant, whose done entry holds the loans. -/
+theorem putLoan_done (E : CoPset) (tx : Loc) (γ : BoltName) (v : GoSlice) (dv : DFrac)
+    (vb : GoString) (hE : ↑γ.ns ⊆ E) :
+    txDone (GF := GF) tx ∗ putLoan tx γ v dv vb ⊢ |={E}=> v ↦*{dv} vb := by
+  unfold txDone putLoan; exact putLoanDef_done _ _ E tx v dv vb hE
 
 /-- **A bucket handle's `FillPercent` field** (exported, written by clients: the backend's
 `0.9`), of any handle the transaction gave out, current or not, with the whole transaction: read,

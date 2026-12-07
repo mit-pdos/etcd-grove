@@ -151,27 +151,10 @@ theorem requestOpIs_put (p : Loc) (op : TxnOp)
   have hnt : ∀ cs ts es, op ≠ .txn cs ts es := by
     intro cs ts es h; subst h
     rcases hop with ⟨_, _, _, h⟩ | ⟨_, _, h⟩ | ⟨_, _, h⟩ <;> cases h
-  have hu : requestOpIs (GF := GF) p op = iprop(□ (⌜p ≠ null⌝ ∗ ∃ (u : GoInterface) (w r : Loc) (o : OpFull),
-      structFieldRef etcdserverpb.RequestOp go!"Request" p ↦□ u ∗
-      ((⌜u = interface.mkOk (go.GoType.PointerType etcdserverpb.RequestOp_RequestRange.ty) #w ∧
-          op = .get o⌝ ∗
-        structFieldRef etcdserverpb.RequestOp_RequestRange go!"RequestRange" w ↦□ r ∗
-        rangeRequestIs r o) ∨
-       (⌜u = interface.mkOk (go.GoType.PointerType etcdserverpb.RequestOp_RequestPut.ty) #w ∧
-          op = putTxnOp o⌝ ∗
-        structFieldRef etcdserverpb.RequestOp_RequestPut go!"RequestPut" w ↦□ r ∗
-        putRequestIs r o) ∨
-       (⌜u = interface.mkOk
-            (go.GoType.PointerType etcdserverpb.RequestOp_RequestDeleteRange.ty) #w ∧
-          op = .delete o⌝ ∗
-        structFieldRef etcdserverpb.RequestOp_RequestDeleteRange go!"RequestDeleteRange" w ↦□ r ∗
-        deleteRangeRequestIs r o)))) := by
-    cases op with
-    | txn cs ts es => exact absurd rfl (hnt cs ts es)
-    | _ => rfl
+  have hu := requestOpIs_nontxn (GF := GF) p op hnt
   rw [hu]
   iintro #⟨%Hp, %u, %w, %r, %o', #Hu, H⟩
-  icases H with (⟨%Hc, -, -⟩ | ⟨%Hc, #Hw, #Hr⟩ | ⟨%Hc, -, -⟩)
+  icases H with (⟨%Hc, -, -⟩ | ⟨%Hc, #Hw, #Hr, -⟩ | ⟨%Hc, -, -⟩)
   · obtain ⟨-, Ho⟩ := Hc
     subst Ho
     exfalso; rcases hop with ⟨_, _, _, h⟩ | ⟨_, _, h⟩ | ⟨_, _, h⟩ <;> cases h
@@ -283,8 +266,10 @@ theorem rangeResult_txn (resp : Loc) (err : GoInterface) (log : mvcc.Log) (rev :
       ∃ (kvs : List EtcdKv) (more : Bool),
         rangeResponseIs resp rev kvs more
           (W64 ((rangeIn (mvcc.stateAt log (sint.nat rev)) o).length : Int)) ∗
-        ⌜∃ kvs', rangeKvsOk o (rangeSel (mvcc.stateAt log (sint.nat rev)) o) kvs' ∧
-          kvs = kvs'.map (leaseZ (fastKeysOnly o))⌝ := by
+        ⌜(∃ kvs', rangeKvsOk o (rangeSel (mvcc.stateAt log (sint.nat rev)) o) kvs' ∧
+          kvs = kvs'.map (leaseZ (fastKeysOnly o))) ∧
+          (sint.Z o.base.limit < 2 ^ 63 - 1 → more =
+            (!o.base.countOnly && srvMore o (rangeSel (mvcc.stateAt log (sint.nat rev)) o)))⌝ := by
   have h00 : sint.Z (W64 0 : w64) = 0 := by decide
   have hRR : mvcc.rangeRev rev o.base.rev = rev := by
     unfold mvcc.rangeRev; rw [hrev0, h00]; simp
@@ -299,7 +284,7 @@ theorem rangeResult_txn (resp : Loc) (err : GoInterface) (log : mvcc.Log) (rev :
     exact absurd herr' Hne
   · rw [hRR] at Hok
     rw [hRR]
-    obtain ⟨kvs', h1, h2, -⟩ := srvRangeOk_rangeKvsOk o _ kvs more hset Hok hcut
+    obtain ⟨kvs', h1, h2, h3⟩ := srvRangeOk_rangeKvsOk o _ kvs more hset Hok hcut
     isplitl []; · ipureintro; exact herr'
     iexists kvs, more
     have hc : srvCount o (mvcc.stateAt log (sint.nat rev)) true =
@@ -307,7 +292,7 @@ theorem rangeResult_txn (resp : Loc) (err : GoInterface) (log : mvcc.Log) (rev :
       unfold srvCount; split <;> simp [mvcc.totalOf]
     rw [hc]
     iframe Hresp
-    ipureintro; exact ⟨kvs', h1, h2⟩
+    ipureintro; exact ⟨⟨kvs', h1, h2⟩, h3⟩
   · rw [herr'] at He; cases He
 
 end iris

@@ -51,6 +51,7 @@ theorem node.read.wp_proof (hId : internal.common.Page.Id.spec (GF := GF) (hG :=
   have Hns : srcLoc (GF := GF) v p src pg ⊢ ⌜src ≠ Src.stale⌝ := by
     cases src with
     | stale => unfold srcLoc; iintro %H; exact H.elim
+    | loan _ _ => unfold srcLoc; iintro %H; exact H.elim
     | view => iintro _; ipureintro; simp
     | own dq => iintro _; ipureintro; simp
   ihave %hs := Hns $$ Hsrc

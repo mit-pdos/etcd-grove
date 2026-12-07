@@ -68,7 +68,9 @@ def osSlot (p : BFile) (s : Nat) (bs : List w8) : IProp GF :=
 `Close`'s hand-back of the file, `DB.Close_own.spec`): `cls`'s quarter at `false` with every slot's
 `osSlot`, and (session S4) half of the synced freelist page's slots' `X` (`osSlotH`; `flxS`, the
 other half the writer side's); once closed (`cls`'s quarter at `true`, no live writer, unmapped:
-`Close` holds the writer side idle and unmaps first), nothing (`Close` took them, `store_close`).
+`Close` holds the writer side idle and unmaps first), nothing (`Close` took them, `store_close`)
+but a quarter of the closer token (R4-A: so `DB.Sync`, holding the rest, finds them open,
+`slotsOs_open_clo`).
 Over `pagesInv`'s slots, the freelist page's slots, bytes, live writer's txid and mapping
 (`storeSlots σ`, `flxS …`, `σ.bytes`, `σ.wtx`, `σ.ms`), not `σ`, so that a transition keeping them
 keeps it syntactically. A transition that moves slots opens it with the writer's txid
@@ -78,7 +80,8 @@ def slotsOs (B : BNs) (p : BFile) (S X : List Nat) (bs : Nat → List w8) (wtx :
     (ms : MapSt) : IProp GF :=
   iprop((ghostVar B.cls (1 : Qp).half.half false ∗ ([∗list] s ∈ S, osSlot p s (bs s)) ∗
       [∗list] s ∈ X, osSlotH p s (bs s)) ∨
-    (ghostVar B.cls (1 : Qp).half.half true ∗ ⌜wtx = none ∧ ms = none⌝))
+    (ghostVar B.cls (1 : Qp).half.half true ∗ ghostVar B.clo (1 : Qp).half.half () ∗
+      ⌜wtx = none ∧ ms = none⌝))
 
 /-- The open case's slots. -/
 abbrev slotsOsO (B : BNs) (p : BFile) (S X : List Nat) (bs : Nat → List w8) : IProp GF :=
@@ -102,7 +105,7 @@ theorem slotsOs_open_w (B : BNs) (p : BFile) (S X : List Nat) (bs : Nat → List
     (wtx : Option Nat) (ms : MapSt) (hw : wtx ≠ none) :
     slotsOs (GF := GF) B p S X bs wtx ms ⊢ slotsOsO B p S X bs := by
   unfold slotsOs
-  iintro (H | ⟨-, %h⟩)
+  iintro (H | ⟨-, -, %h⟩)
   · iexact H
   · exact absurd h.1 hw
 
@@ -112,7 +115,7 @@ theorem slotsOs_open_m (B : BNs) (p : BFile) (S X : List Nat) (bs : Nat → List
     (wtx : Option Nat) (ms : MapSt) (hm : ms ≠ none) :
     slotsOs (GF := GF) B p S X bs wtx ms ⊢ slotsOsO B p S X bs := by
   unfold slotsOs
-  iintro (H | ⟨-, %h⟩)
+  iintro (H | ⟨-, -, %h⟩)
   · iexact H
   · exact absurd h.2 hm
 
@@ -163,7 +166,7 @@ theorem slotsOs_none (B : BNs) (p : BFile) (S X : List Nat) (bs : Nat → List w
     (wtx : Option Nat) (ms : MapSt) :
     slotsOs (GF := GF) B p S X bs wtx ms ⊢ slotsOs B p S X bs none ms := by
   unfold slotsOs
-  iintro (H | ⟨H, %h⟩)
+  iintro (H | ⟨H, Hc, %h⟩)
   · ileft; iexact H
   · iright; iframe; ipureintro; exact ⟨rfl, h.2⟩
 
@@ -3510,7 +3513,7 @@ theorem store_close (C : CommitSt) (fl : FLPg) :
     inv (pagesN N) (pagesInv (GF := GF) B p) ∗ ghostVar B.cur (1 : Qp).half.half C ∗
       ghostVar B.fl (1 : Qp).half fl ∗ ghostVar B.wv (1 : Qp).half wIdle ∗
       ghostVar B.cls (1 : Qp).half false ∗ ghostVar B.cls (1 : Qp).half.half false ∗
-      ghostVar B.map (1 : Qp).half (none : MapSt) ⊢
+      ghostVar B.map (1 : Qp).half (none : MapSt) ∗ ghostVar B.clo (1 : Qp).half.half () ⊢
     |={E}=> ∃ bs : Nat → List w8,
       ghostVar B.cur (1 : Qp).half.half C ∗ ghostVar B.fl (1 : Qp).half fl ∗
       ghostVar B.wv (1 : Qp).half wIdle ∗
@@ -3522,7 +3525,7 @@ theorem store_close (C : CommitSt) (fl : FLPg) :
         (∀ s ∈ treeSlots C, s ∉ pendSlots fl) ∧
         (∀ f, C.flpg = some f → flPgOK C f (extentBytes bs f) ∧
           ∀ s ∈ flExt bs f, (bs s).length = 4096)⌝ := by
-  iintro ⟨#Hinv, Hcur, Hfl, Hwv, Hc2, Hc4, Hmap⟩
+  iintro ⟨#Hinv, Hcur, Hfl, Hwv, Hc2, Hc4, Hmap, Hclo⟩
   have := pagesInv_timeless (GF := GF) B p
   imod inv_acc hE $$ Hinv with ⟨>Hi, Hclose⟩
   unfold pagesInv
@@ -3540,7 +3543,7 @@ theorem store_close (C : CommitSt) (fl : FLPg) :
   imod cls_set3 (GF := GF) _ B.cls false false false true $$ [Hc2 Hc4 Hc4'] with ⟨Hc2, Hc4, Hc4'⟩
   · iframe
   ihave Hcl : slotsOs (GF := GF) B p (storeSlots σ) (flxS σ.C σ.fl σ.bytes) σ.bytes σ.wtx σ.ms
-    $$ [Hc4']
+    $$ [Hc4' Hclo]
   · unfold slotsOs; iright; iframe; ipureintro; exact ⟨hwtx.symm, hms.symm⟩
   imod Hclose $$ [Hcur' Hfl' Hmap' Hwv' Hrds Hdep Hcells Hcl Hbw Hml] with _
   · inext; iexists σ, W; iframe
@@ -3582,6 +3585,105 @@ theorem store_close (C : CommitSt) (fl : FLPg) :
       apply BitVec.eq_of_toNat_eq; rw [toNat_W64_of_lt _ hlt]
     have := h t pd hx0 (by rw [hxe]; exact hx)
     rw [← hwtx] at this; cases this
+
+omit go_gctx sem hE in
+/-- **A closer-token holder finds the store slots open** (R4-A, `DB.Sync`): seven eighths of the
+closer token exclude the closed case, which holds a quarter of it (`store_close`). -/
+theorem slotsOs_open_clo (S X : List Nat) (bs : Nat → List w8) (wtx : Option Nat) (ms : MapSt) :
+    slotsOs (GF := GF) B p S X bs wtx ms ∗ ghostVar B.clo (1 : Qp).half () ∗
+      ghostVar B.clo (1 : Qp).half.half () ∗ ghostVar B.clo (1 : Qp).half.half.half () ⊢
+      slotsOsO B p S X bs ∗ ghostVar B.clo (1 : Qp).half () ∗
+      ghostVar B.clo (1 : Qp).half.half () ∗ ghostVar B.clo (1 : Qp).half.half.half () := by
+  unfold slotsOs
+  iintro ⟨(H | ⟨-, Hc, -⟩), H1, H2, H3⟩
+  · isplitl [H]
+    · iexact H
+    isplitl [H1]
+    · iexact H1
+    isplitl [H2]
+    · iexact H2
+    · iexact H3
+  · ihave H12 := ((ghostVar_fractional B.clo ()).fractional (1 : Qp).half (1 : Qp).half.half).2 $$ [H1 H2]
+    · isplitl [H1]
+      · iexact H1
+      · iexact H2
+    ihave H123 := ((ghostVar_fractional B.clo ()).fractional ((1 : Qp).half + (1 : Qp).half.half)
+      (1 : Qp).half.half.half).2 $$ [H12 H3]
+    · isplitl [H12]
+      · iexact H12
+      · iexact H3
+    icombine H123 Hc gives %h
+    exfalso
+    have := h.1
+    revert this
+    show ¬ ((1 : Qp).half + (1 : Qp).half.half + (1 : Qp).half.half.half + (1 : Qp).half.half).val ≤ 1
+    simp only [Qp.val_add, Qp.val_half, Qp.val_one]; grind
+
+/-- **`DB.Sync` borrows the store slots' page-cache bytes** (R4-A: an accessor opening `pagesN`,
+around the sync step of `fdatasync.specDCA`): with the writer side's committed state and freelist
+and seven eighths of the closer token (so the database is open), the store slots' bytes and the
+store's half of the synced freelist page's, with the store's facts of them; given back unchanged in
+their values (`osSlot`'s bytes are any candidates of those values: the sync makes them durable). -/
+theorem store_borrow (C : CommitSt) (fl : FLPg) :
+    inv (pagesN N) (pagesInv (GF := GF) B p) ∗ ghostVar B.cur (1 : Qp).half.half C ∗
+      ghostVar B.fl (1 : Qp).half fl ∗ ghostVar B.clo (1 : Qp).half () ∗
+      ghostVar B.clo (1 : Qp).half.half () ∗ ghostVar B.clo (1 : Qp).half.half.half () ⊢
+    |={E, E \ ↑(pagesN N)}=> ∃ bs : Nat → List w8,
+      ghostVar B.cur (1 : Qp).half.half C ∗ ghostVar B.fl (1 : Qp).half fl ∗
+      ghostVar B.clo (1 : Qp).half () ∗ ghostVar B.clo (1 : Qp).half.half () ∗
+      ghostVar B.clo (1 : Qp).half.half.half () ∗
+      ([∗list] s ∈ slotsOf C fl, osSlot p s (bs s)) ∗
+      ([∗list] s ∈ flxS C fl bs, osSlotH p s (bs s)) ∗
+      ⌜C.metaOk ∧ treeOK C ∧ (∀ s ∈ slotsOf C fl, 2 ≤ s ∧ (bs s).length = 4096) ∧
+        (∀ f, C.flpg = some f → flPgOK C f (extentBytes bs f) ∧
+          ∀ s ∈ flExt bs f, (bs s).length = 4096)⌝ ∗
+      (([∗list] s ∈ slotsOf C fl, osSlot p s (bs s)) -∗
+        ([∗list] s ∈ flxS C fl bs, osSlotH p s (bs s)) ={E \ ↑(pagesN N), E}=∗ emp) := by
+  iintro ⟨#Hinv, Hcur, Hfl, H1, H2, H3⟩
+  have := pagesInv_timeless (GF := GF) B p
+  imod inv_acc hE $$ Hinv with ⟨>Hi, Hclose⟩
+  unfold pagesInv
+  icases Hi with ⟨%σ, %W, Hcur', Hfl', Hmap', Hwv', Hrds, Hdep, Hcells, Hos, Hbw, Hml, %Hok⟩
+  obtain ⟨Hok, Hfxok⟩ := Hok
+  icombine Hcur Hcur' gives % ⟨_, hC⟩
+  icombine Hfl Hfl' gives % ⟨_, hfl⟩
+  subst hC hfl
+  icases slotsOs_open_clo B p _ _ _ _ _ $$ [Hos H1 H2 H3] with ⟨⟨Hc4, HS, HX⟩, H1, H2, H3⟩
+  · isplitl [Hos]
+    · iexact Hos
+    isplitl [H1]
+    · iexact H1
+    isplitl [H2]
+    · iexact H2
+    · iexact H3
+  imodintro
+  iexists σ.bytes
+  isplitl [Hcur]
+  · iexact Hcur
+  isplitl [Hfl]
+  · iexact Hfl
+  isplitl [H1]
+  · iexact H1
+  isplitl [H2]
+  · iexact H2
+  isplitl [H3]
+  · iexact H3
+  rw [show slotsOf σ.C σ.fl = storeSlots σ from rfl]
+  isplitl [HS]
+  · iexact HS
+  isplitl [HX]
+  · iexact HX
+  isplitr
+  · ipureintro
+    exact ⟨Hok.1, Hok.2.1, fun s hs => Hok.2.2.2.2.2.2.2.2.2.2.2.1 s hs,
+      fun f hf => ⟨(Hfxok.1 f hf).1, fun s hs => ((Hfxok.1 f hf).2.1 s hs).1⟩⟩
+  iintro HS HX
+  imod Hclose $$ [Hcur' Hfl' Hmap' Hwv' Hrds Hdep Hcells Hc4 HS HX Hbw Hml] with _
+  · inext; iexists σ, W; iframe
+    isplitl [Hc4 HS HX]
+    · iapply slotsOs_intro; unfold slotsOsO; iframe
+    ipureintro; exact ⟨Hok, Hfxok⟩
+  imodintro; iempintro
 
 /-- **The new mapping's store cells hold the store's bytes** (batch 15, U4's remap, before
 `store_carve`): in one atomic step `e` (e.g. the store of `db.dataref` after `mmap`), with the

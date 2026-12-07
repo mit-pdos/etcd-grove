@@ -5,7 +5,8 @@ over a `View` (in place of the old `WView`).
 
 **Sources.** A slice the transaction keeps (an entry's key or value, a node's key, an inline
 bucket's page) is in the view (`Src.view`, a pure fact on `X.v`), held at a fraction
-(`Src.own dq`: heap copies, the caller's values), or in an old mapping (`Src.stale`).
+(`Src.own dq`: heap copies), lent by `Put`'s caller (`Src.loan`, R6), or in an old mapping
+(`Src.stale`).
 
 **Records.** A node (`NRec`), a bucket (`BRec`, with its nodes `ns`), the transaction (`WTx`,
 its buckets `bs` and the nodes and buckets no longer reachable, `dead`, `deadB`). `WX` adds the
@@ -87,13 +88,32 @@ inductive Src where
   | view
   | own (dq : DFrac)
   | stale
+  /-- (R6) A value lent by `Put`'s caller: the loan `i` of the writer's loan ledger `γ`
+  (`TxNames.loan`; `Inv/LoanDefs.lean`). -/
+  | loan (γ : GName) (i : Nat)
   deriving Inhabited
 
 instance Src.countable : Pos.Countable Src :=
   countableOfLeftInverse
-    (fun s => match s with | .view => (0, none) | .own dq => (1, some dq) | .stale => (2, none))
-    (fun p => match p with | (1, some dq) => .own dq | (2, _) => .stale | _ => .view)
+    (fun s => match s with
+      | .view => (0, none, none) | .own dq => (1, some dq, none) | .stale => (2, none, none)
+      | .loan γ i => (3, none, some (γ, i)))
+    (fun p => match p with
+      | (1, some dq, _) => .own dq | (2, _, _) => .stale | (3, _, some (γ, i)) => .loan γ i
+      | _ => .view)
     (fun s => by cases s <;> rfl)
+
+/-- **A source readable without the writer's loan ledger** (R6): neither stale nor a loan. Keys
+(entries' and nodes') always are (`wsLive`, `nodeClean`): `Put` clones its key and lends only its
+value. -/
+def Src.live (s : Src) : Prop := s ≠ .stale ∧ ∀ γ i, s ≠ .loan γ i
+
+theorem Src.live.ne_stale {s : Src} (h : s.live) : s ≠ .stale := h.1
+
+@[simp] theorem Src.live_view : Src.view.live := ⟨(by intro e; cases e), (by intro _ _ e; cases e)⟩
+
+@[simp] theorem Src.live_own (dq : DFrac) : (Src.own dq).live :=
+  ⟨(by intro e; cases e), (by intro _ _ e; cases e)⟩
 
 /-- A node's inode as the transaction keeps it: the entry and its bytes' sources. -/
 structure WEntry where
@@ -237,8 +257,8 @@ def wKey (ws : List WEntry) (i : Nat) : List w8 := ((ws[i]?).map WEntry.key).get
 def wsSorted (ws : List WEntry) : Prop :=
   ∀ i j, i < j → j < ws.length → go.GoStringLt (wKey ws i) (wKey ws j)
 
-/-- The entries of a node hold no stale bytes. -/
-def wsLive (ws : List WEntry) : Prop := ∀ w ∈ ws, w.ks ≠ Src.stale ∧ w.vs ≠ Src.stale
+/-- The entries of a node hold no stale bytes, and (R6) no lent key (`Src.live`). -/
+def wsLive (ws : List WEntry) : Prop := ∀ w ∈ ws, w.ks.live ∧ w.vs ≠ Src.stale
 
 /-- A nested bucket's flag (`BucketLeafFlag`). -/
 def isBktFlag (f : w32) : Prop := f &&& W32 1 ≠ W32 0
@@ -315,7 +335,7 @@ def nodeClean (v : View) (hwm : Nat) (bl : Loc) (B : BRec) (l : Loc) (r : NRec) 
   B.nm !! r.nv.pgid' = some l ∧
   (B.ib.root' = W64 0 → r.nv.pgid' = W64 0) ∧
   (B.ib.root' ≠ W64 0 → treeWF v.pages hwm r.nv.pgid'.toNat) ∧
-  (r.nv.key' = slice.nil ∨ (0 < r.key.length ∧ r.ksrc ≠ Src.stale)) ∧
+  (r.nv.key' = slice.nil ∨ (0 < r.key.length ∧ r.ksrc.live)) ∧
   (r.nv.isLeaf' = true → ∀ w ∈ r.ws, isBktFlag w.flags →
     ((B.bm !! w.key).isSome = false → bvalOK v.pages hwm w.value) ∧
     (w.vs = Src.view ∨ w.vs = Src.own DFrac.discard)) ∧

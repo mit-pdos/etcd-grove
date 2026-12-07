@@ -1,13 +1,10 @@
 /- Lean-first (no Rocq counterpart).
 
-`cmpsFor(in)` (etcd_txnlin.go): a new slice of the client's comparisons of a transaction's
-comparisons that decode to `cs` (`decAll decCmp`), in order (`cmpOf` of each: `linkv.cmpOf`).
+`cmpsFor(cmps)` (txnwork.go): the client's comparisons of `cmps`, in order (`cmpM`).
 -/
 module
 
-public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Defs
-public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Client
-public import Proof.go_etcd_io.etcd.client.v3.InvCmp
+public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.ClientOps
 
 @[expose] public section
 
@@ -28,12 +25,10 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Assu
 
 /-- See the file header. -/
 abbrev cmpsFor.spec : Prop :=
-  ∀ (x : Input) (cs : List (linkv.MCmp GoString GoString)),
-  decAll decCmp (cmpsOfL x) = some cs → 0 ≤ sint.Z x.NCmps' →
-  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.txnwork ∗
-      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 }}
-    (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.txnwork.cmpsFor)) (Val #x))
-  {{ (out : GoSlice), RET #out; cmpsAt out (cs.map linkv.cmpOf) }}
+  ∀ (sl : GoSlice) (cs : List Cmp),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.txnwork ∗ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ sl ↦*□ cs }}
+    (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.txnwork.cmpsFor)) (Val #sl))
+  {{ (out : GoSlice), RET #out; cmpsAt out (cs.map cmpM) }}
 
 end spec
 

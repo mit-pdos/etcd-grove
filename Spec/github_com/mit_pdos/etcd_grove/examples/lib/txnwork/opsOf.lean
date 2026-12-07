@@ -1,12 +1,12 @@
 /- Lean-first (no Rocq counterpart).
 
-`opsOf(ops)` (etcd_txnlin.go): a new slice of the client's operations of transaction operations
-that decode to `ms` (`decAll decTOp`), in order (`opOf` of each: `clientOp`).
+`opsOf(in, from, ops)` (txnwork.go): a new slice of the client's `Op`s of the transaction operations
+`ops` (read-only) of the transaction at place `from` of the input `in` (`m`), in order: their trees
+(`opOf`'s, `opTL`). New (the old text was over `decTOp`, without nesting).
 -/
 module
 
-public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Defs
-public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Client
+public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.OpTree
 
 @[expose] public section
 
@@ -21,18 +21,19 @@ open Iris Iris.BI github_com.mit_pdos.etcd_grove.examples.lib.txnwork
 section spec
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Assumptions]
 
 /-- See the file header. -/
 abbrev opsOf.spec : Prop :=
-  ∀ (sl : GoSlice) (ops : List TOp) (dq : DFrac) (ms : List (linkv.MOp GoString GoString)),
-  decAll decTOp ops = some ms →
+  ∀ (x : Input) (m : InM) (fr : w64) (sl : GoSlice) (ops : List TOp),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.txnwork ∗
-      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ sl ↦*{dq} ops }}
-    (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.txnwork.opsOf)) (Val #sl))
-  {{ (out : GoSlice), RET #out; sl ↦*{dq} ops ∗ opsAt out (ms.map clientOp) }}
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ inOwn x m ∗ sl ↦*□ ops ∗
+      ⌜-1 ≤ sint.Z fr⌝ }}
+    (App (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.txnwork.opsOf)) (Val #x))
+      (Val #fr)) (Val #sl))
+  {{ (out : GoSlice), RET #out; opsTAt out (ops.map (opTL m (sint.Z fr))) }}
 
 end spec
 

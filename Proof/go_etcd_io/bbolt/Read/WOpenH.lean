@@ -167,9 +167,9 @@ handle `(name, g)`, whose registry fragment is minted persistent (maintainer R's
 theorem wtxW_bktOpen (K : BC) (tx : Loc) (r : TxReg) (m : Bool) (X : WX) (bl : Loc) (B : BRec)
     (hB : X.t.bs !! bl = some B) (hlB : bl ∈ X.liveB) :
     wtxW (GF := GF) K tx r m X ⊢ bl.[Bucket, go!"buckets"] ↦ B.bv.buckets' ∗
-      B.bv.buckets' ↦$ B.bm ∗ viewCells wq X.v ∗
+      B.bv.buckets' ↦$ B.bm ∗ srcRes r.n.loan wq 1 X.v ∗
       ∀ (name : GoString) (c : Loc) (C : BRec) (g : Nat),
-        bl.[Bucket, go!"buckets"] ↦ B.bv.buckets' -∗ viewCells wq X.v -∗
+        bl.[Bucket, go!"buckets"] ↦ B.bv.buckets' -∗ srcRes r.n.loan wq 1 X.v -∗
         B.bv.buckets' ↦$ (B.bm.insert name c) -∗ objOwn X.v c (DFrac.own 1) true (.bkt C) -∗
         (∃ f : w64, ⌜¬ float64IsNaN f⌝ ∗ c.[Bucket, go!"FillPercent"] ↦ f) -∗
         ⌜X.t.bobjs !! c = none ∧ X.handles !! c = none ∧ C.bv.tx' = tx ∧ C.ns = ∅ ∧
@@ -177,14 +177,22 @@ theorem wtxW_bktOpen (K : BC) (tx : Loc) (r : TxReg) (m : Bool) (X : WX) (bl : L
         |==> (wtxW K tx r m ((X.setBkt bl { B with bm := B.bm.insert name c }).addBkt c C (name, g)) ∗
           c ↪[r.n.bk]□ (name, g)) := by
   unfold wtxW wtxCore
-  iintro ⟨⟨Hpkg, Hcore, %Hr, Hreg, Hh, Hfills, Hbk, Hnl, Hdb, Hview, Hst⟩, Hcells, Hmap⟩
+  iintro ⟨⟨Hpkg, Hcore, %Hr, Hreg, Hh, Hfills, Hbk, Hnl, Hdb, Hview, Hst, Hln⟩, Hcells, Hmap⟩
+  iunfold loanL at Hln
+  icases Hln with ⟨%Hla, Ha⟩
   icases wtxHeap_heapOK tx (DFrac.own 1) X $$ Hh with %Hok
   have htxB : B.bv.tx' = tx := (Hok.2.2.1 bl B hB).1
   icases wtxHeap_bkt_acc tx (DFrac.own 1) X bl B hB hlB $$ Hh with ⟨Hb, Hback⟩
   isimp only [objOwn] at Hb
   icases Hb with ⟨H1, H2, H3, H4, H5, H6, H7, H8, H9, H10⟩
-  iframe H3 H9 Hcells
+  iframe H3 H9
+  isplitl [Hcells Ha]
+  · iunfold srcRes; iframe
   iintro %name %c %C %g H3 Hcells H9 Hc ⟨%f, %Hnan, Hfp⟩ %Hfr
+  iunfold srcRes at Hcells
+  icases Hcells with ⟨Hcells, Ha⟩
+  ihave Hln : loanL (GF := GF) r.n.loan 1 X.t.bs $$ [Ha]
+  · iunfold loanL; iframe; ipureintro; exact Hla
   obtain ⟨hbo, hhd, htx, hns, hnn⟩ := Hfr
   ihave Hh := Hback $$ %({ B with bm := B.bm.insert name c }) %(Hok.2.2.1 bl B hB) [H1 H2 H3 H4 H5 H6 H7 H8 H9 H10]
   · isimp only [objOwn]; iframe
@@ -201,6 +209,11 @@ theorem wtxW_bktOpen (K : BC) (tx : Loc) (r : TxReg) (m : Bool) (X : WX) (bl : L
   imod (ghost_map_insert_persist c (name, g) hhd') $$ Hbk with ⟨Hbk, #Hfr⟩
   ihave #Hhf := hdlFrags_insert r X.handles c (name, g) hhd $$ [Hhf Hfr]
   · iframe #
+  ihave Hln := loanL_congr r.n.loan 1 X.t.bs
+    ((X.setBkt bl { B with bm := B.bm.insert name c }).addBkt c C (name, g)).t.bs
+    (loansAt_setBkt (X := X.setBkt bl { B with bm := B.bm.insert name c })
+      (loansAt_setBkt Hla bl _ (fun l rn hr => loansAt_node Hla hB hr)) c C
+      (fun l rn hr => by rw [hns] at hr; simp at hr)) $$ Hln
   imodintro
   iframe Hfr
   unfold WX.addBkt WX.setBkt
@@ -220,7 +233,7 @@ theorem wtxW_stats_acc (K : BC) (tx : Loc) (r : TxReg) (m : Bool) (X : WX) :
     wtxW (GF := GF) K tx r m X ⊢ K.core ∗ reg tx K.B r ∗ statsTok r m 1 ∗
       (statsTok r m 1 -∗ wtxW K tx r m X) := by
   unfold wtxW wtxCore
-  iintro ⟨⟨#Hpkg, #Hcore, %Hr, #Hreg, Hh, Hfills, Hbk, Hnl, Hdb, Hview, Hst⟩, Hcells, Hmap⟩
+  iintro ⟨⟨#Hpkg, #Hcore, %Hr, #Hreg, Hh, Hfills, Hbk, Hnl, Hdb, Hview, Hst, Hln⟩, Hcells, Hmap⟩
   iframe Hst; iframe Hcore; iframe Hreg
   iintro Hst
   iframe; iframe #
@@ -234,7 +247,7 @@ theorem wtxW_cursor_acc (K : BC) (tx : Loc) (r : TxReg) (m : Bool) (X : WX) (bl 
       ∃ dq : DFrac, bl.[Bucket, go!"tx"] ↦{dq} tx ∗
         (statsTok r m 1 -∗ bl.[Bucket, go!"tx"] ↦{dq} tx -∗ wtxW K tx r m X) := by
   unfold wtxW wtxCore
-  iintro ⟨⟨#Hpkg, #Hcore, %Hr, #Hreg, Hh, Hfills, Hbk, Hnl, Hdb, Hview, Hst⟩, Hcells, Hmap⟩
+  iintro ⟨⟨#Hpkg, #Hcore, %Hr, #Hreg, Hh, Hfills, Hbk, Hnl, Hdb, Hview, Hst, Hln⟩, Hcells, Hmap⟩
   icases wtxHeap_heapOK tx (DFrac.own 1) X $$ Hh with %Hok
   have htx : B.bv.tx' = tx := (Hok.2.2.1 bl B hb).1
   icases wtxHeap_bkt_obj_acc tx (DFrac.own 1) X bl B (bobjs_bkt X.t bl B hb) $$ Hh with ⟨Ho, Hhb⟩
@@ -273,7 +286,7 @@ variable [package_sem : go_etcd_io.bbolt.Assumptions]
 
 /-- **Two live slices' bytes**, out of `wtxW` (the view's cells, halved) and back. -/
 theorem wtxW_src2_acc (K : BC) (tx : Loc) (r : TxReg) (m : Bool) (X : WX) (s1 s2 : GoSlice)
-    (a1 a2 : Src) (b1 b2 : List w8) (h1 : a1 ≠ Src.stale) (h2 : a2 ≠ Src.stale) :
+    (a1 a2 : Src) (b1 b2 : List w8) (h1 : a1.live) (h2 : a2.live) :
     wtxW (GF := GF) K tx r m X ∗ srcOwn X.v s1 a1 b1 ∗ srcOwn X.v s2 a2 b2 ⊢
       ∃ d1 d2 : DFrac, s1 ↦*{d1} b1 ∗ s2 ↦*{d2} b2 ∗
         (s1 ↦*{d1} b1 -∗ s2 ↦*{d2} b2 -∗ wtxW K tx r m X) := by

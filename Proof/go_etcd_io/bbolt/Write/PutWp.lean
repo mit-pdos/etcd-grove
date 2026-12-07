@@ -103,17 +103,18 @@ theorem Bucket.Put.wp_writer [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
     (hput : node.put.spec (GF := GF) (hG := hG))
     (hEq : bytes.Equal.spec (GF := GF) (hG := hG))
     (tx : Loc) (γ : BoltName) (T : TxView) (b : Loc) (n : GoString) (m : BktData)
-    (key value : GoSlice) (kb vb : GoString) (dk : DFrac)
+    (key value : GoSlice) (kb vb : GoString) (dk dv : DFrac)
     (hD1 : ∀ X : WX, gensOK T X →
       ∀ b n, X.handles !! b = some (n, T.gen n) → bktLoc X n = some b) :
-  {{ boltTx (GF := GF) tx γ 1 T ∗ boltBkt tx γ b n (T.gen n) ∗ key ↦*{dk} kb ∗ value ↦*□ vb ∗
+  {{ boltTx (GF := GF) tx γ 1 T ∗ boltBkt tx γ b n (T.gen n) ∗ key ↦*{dk} kb ∗ value ↦*{dv} vb ∗
       ⌜T.rw = true ∧ T.cur.lookup n = some m⌝ }}
     (App (App (Val (b @!! go.GoType.PointerType Bucket.ty @!! go!"Put")) (Val #key)) (Val #value))
   {{ (err : GoInterface), RET #err; key ↦*{dk} kb ∗
       (if kb.length = 0 ∨ maxKeySize < kb.length ∨ bboltEntryMax < kb.length + vb.length
-       then iprop(⌜err ≠ GoInterface.nil⌝ ∗ boltTx tx γ 1 T)
-       else iprop(⌜err = GoInterface.nil⌝ ∗ boltTx tx γ 1 (T.setBkt n (m.insert kb vb)))) }} := by
-  wp_start as ⟨Ht, #Hb, Hkey, #Hval, %Hpre⟩
+       then iprop(⌜err ≠ GoInterface.nil⌝ ∗ value ↦*{dv} vb ∗ boltTx tx γ 1 T)
+       else iprop(⌜err = GoInterface.nil⌝ ∗ putLoan tx γ value dv vb ∗
+         boltTx tx γ 1 (T.setBkt n (m.insert kb vb)))) }} := by
+  wp_start as ⟨Ht, #Hb, Hkey, Hval, %Hpre⟩
   obtain ⟨hrw, Hm⟩ := Hpre
   unfold boltTx boltBkt at *
   ihave Ht := (boltTxDef_wtxW _ _ tx T hrw).1 $$ Ht
@@ -126,6 +127,7 @@ theorem Bucket.Put.wp_writer [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
   · rw [hKB]; iexact Hreg'
   ihave Hw : wtxWQ (GF := GF) K tx r true 1 X $$ [Hw]
   · rw [wtxWQ_one]; iexact Hw
+  icases wtxWQ_rw' K tx r true 1 X $$ Hw with ⟨Hw, %Hrrw⟩
   icases wtxWQ_handle K tx r r' true 1 X b n (T.gen n) $$ [Hw] with ⟨Hw, %Hhd⟩
   · iframe; iframe #
   ihave Hw : wtxW (GF := GF) K tx r true X $$ [Hw]
@@ -295,6 +297,7 @@ theorem Bucket.Put.wp_writer [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
     rw [if_pos (Or.inl hk0)]
     isplitr
     · ipureintro; exact Hne
+    iframe Hval
     iapply (boltTxDef_wtxW _ _ tx T hrw).2
     iexists K, r, c, X
     iframe; iframe #
@@ -327,6 +330,7 @@ theorem Bucket.Put.wp_writer [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
     rw [if_pos (Or.inr (Or.inl hkL))]
     isplitr
     · ipureintro; exact Hne
+    iframe Hval
     iapply (boltTxDef_wtxW _ _ tx T hrw).2
     iexists K, r, c, X
     iframe; iframe #
@@ -357,6 +361,7 @@ theorem Bucket.Put.wp_writer [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
     rw [if_pos (Or.inr (Or.inr hbig))]
     isplitr
     · ipureintro; exact Hne
+    iframe Hval
     iapply (boltTxDef_wtxW _ _ tx T hrw).2
     iexists K, r, c, X
     iframe; iframe #
@@ -389,6 +394,7 @@ theorem Bucket.Put.wp_writer [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
     rw [if_pos (Or.inr (Or.inr hbig))]
     isplitr
     · ipureintro; exact Hne
+    iframe Hval
     iapply (boltTxDef_wtxW _ _ tx T hrw).2
     iexists K, r, c, X
     iframe; iframe #
@@ -410,7 +416,7 @@ theorem Bucket.Put.wp_writer [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
   · iframe; iframe #
   ihave Hw := Hwbc $$ Hsk Htx
   try wp_auto
-  wp_apply hseek K tx r true X b cu stk [] nk kb (KeyR.heap DFrac.discard) hloc hpm $$
+  wp_apply hseek K tx r true X b cu stk [] nk kb (KeyR.heap DFrac.discard) hloc hpm (KeyR.at_heap _ _) $$
     [Hw Hc Hs Hcap] as %k %vl %fl ⟨%stk', %els, %pids, Hw, Hc, Hs, Hcap, -, %Hrt, Hkv⟩
   · iframe; unfold keyR; iexact Hnk
   try wp_auto
@@ -442,7 +448,7 @@ theorem Bucket.Put.wp_writer [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
       obtain ⟨hlks, hlvs⟩ := WOpen.leaf_live X b B hB hloc p hI ws hL w hwm
       icases wtxW_cells_acc K tx r true X $$ Hw with ⟨%Hbase, Hcells, Hwbc⟩
       icases viewCells_src_acc wq X.v Hbase k _ w.key
-        (WOpen.leafSrc_live X b B hB hloc _ hlks) $$ [Hcells] with ⟨%dk', Hkk, Hcb⟩
+        (WOpen.leafSrc_live' X b B hB hloc _ hlks) $$ [Hcells] with ⟨%dk', Hkk, Hcb⟩
       · iframe; iframe #
       wp_apply hEq nk k DFrac.discard dk' kb w.key $$ [Hkk] as ⟨-, Hkk⟩
       · iframe; iframe #
@@ -485,6 +491,12 @@ theorem Bucket.Put.wp_writer [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
   icases wtxW_cells_acc K tx r true X3 $$ Hw with ⟨%Hbase3, Hcells, Hwbc⟩
   ihave Hw := Hwbc $$ Hcells
   icases wtxW_open K tx r true X3 $$ Hw with ⟨-, -, -, Hh, Hcv, Hsk, Hclose⟩
+  -- the value lent to the ledger (R6)
+  icases Hsk with ⟨Hstk, Hln⟩
+  iunfold loanL at Hln
+  icases Hln with ⟨%Hla, Hla⟩
+  imod loanAuth_lend r.n.loan value dv vb $$ [Hla Hval] with ⟨%i, Hla, Hhalf, #Hfrag⟩
+  · iframe
   ihave %Hok3 := wtxHeap_heapOK tx (DFrac.own 1) X3 $$ Hh
   have Htx3 : B3.bv.tx' = tx := (Hok3.2.2.1 b B3 HB3).1
   icases wtxHeap_setNode_acc tx (DFrac.own 1) X3 b B3 l rl HB3 Hrl $$ Hh
@@ -494,40 +506,47 @@ theorem Bucket.Put.wp_writer [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
   icases Hf with ⟨Hf1, Hf2, Hmeta, Hpages, Hf5, Hf6, Hmv, Hpm, Hbufs⟩
   have hpg3 : 0 < X3.t.mv.pgid'.toNat := by have := hok3.1.2.2.1; omega
   wp_apply hput X3.v l b rl tx X3.t.t.meta' X3.t.mv DFrac.discard (DFrac.own 1) wq nk nk value kb kb vb
-      (Src.own DFrac.discard) (Src.own DFrac.discard) (Src.own DFrac.discard)
+      (Src.own DFrac.discard) (Src.own DFrac.discard) (Src.loan r.n.loan i)
       (W64 0) (W32 0) hnc.1 hnc.2.1 hnc.2.2.2.1 hnc.2.2.2.2.2.1 (by simpa using hpg3)
-      (by have := hk0; omega) (by have := hk0; omega) (by intro h; cases h)
-      (by intro h; cases h) (by intro h; cases h) Hbase3
+      (by have := hk0; omega) (by have := hk0; omega) (Src.live_own _)
+      (Src.live_own _) (by intro h; cases h) Hbase3
     $$ [Hno Hcv Hmeta Hmv] as ⟨%sl, %ins', Hno, Hcv, -, Hmeta, Hmv⟩
   · iframe; iframe #; unfold srcOwn; iframe #
+    iexists dv; iframe #; ipureintro; exact Hvl
   try wp_auto
   icases (objOwn_live_node _ _ _ _ _).1 $$ Hno with ⟨Hn5, Hins5, Hcap5, Hws5, Hch5, Hchcap5, Hkey5⟩
   ihave %Hinsl := BigSepL2.bigSepL2_length $$ Hws5
   ihave Hno := (objOwn_live_node _ l (DFrac.own 1) b _).2
     $$ [Hn5 Hins5 Hcap5 Hws5 Hch5 Hchcap5 Hkey5]
   · iframe
-  have hpar : (rl.withEnts sl ins' (wsPutAt rl.ws kb (putEnt kb vb))).nv.parent' ≠ l :=
+  have hpar : (rl.withEnts sl ins' (wsPutAt rl.ws kb (putEnt kb vb (Src.loan r.n.loan i)))).nv.parent' ≠ l :=
     Hok3.2.2.2.1 b B3 l rl HB3 Hrl
-  ihave Hh := Hback $$ %(rl.withEnts sl ins' (wsPutAt rl.ws kb (putEnt kb vb))) %hpar [Hno] [Hbo]
+  ihave Hh := Hback $$ %(rl.withEnts sl ins' (wsPutAt rl.ws kb (putEnt kb vb (Src.loan r.n.loan i)))) %hpar [Hno] [Hbo]
     [Hf1 Hf2 Hmeta Hpages Hf5 Hf6 Hmv Hpm Hbufs] Hrf
-  · rw [show putEnt kb vb = ⟨W32 0, W64 0, kb, vb, Src.own DFrac.discard, Src.own DFrac.discard⟩
-      from rfl]
+  · rw [show putEnt kb vb (Src.loan r.n.loan i) =
+      ⟨W32 0, W64 0, kb, vb, Src.own DFrac.discard, Src.loan r.n.loan i⟩ from rfl]
     iexact Hno
   · iexact Hbo
   · iframe
-  ihave Hw := Hclose $$ %(X3.setNode b l (rl.withEnts sl ins' (wsPutAt rl.ws kb (putEnt kb vb))))
+  ihave Hsk : statsTok r true 1 ∗ loanL r.n.loan 1 X3.t.bs $$ [Hstk Hla]
+  · iframe Hstk; iunfold loanL; iframe Hla; ipureintro; exact Hla
+  ihave Hsk := stl_setNode_sub r true 1 (X3.setNode b l (rl.withEnts sl ins'
+      (wsPutAt rl.ws kb (putEnt kb vb (Src.loan r.n.loan i))))) HB3 Hrl _
+      (fun w hw => (Write.mem_wsPutAt' hw).imp id (fun h => by subst h; simp [putEnt, srcAt]))
+      rfl $$ Hsk
+  ihave Hw := Hclose $$ %(X3.setNode b l (rl.withEnts sl ins' (wsPutAt rl.ws kb (putEnt kb vb (Src.loan r.n.loan i)))))
     [] Hh Hcv Hsk
   · ipureintro; rw [setNode_eq X3 b l B3 _ HB3]; exact ⟨rfl, rfl, rfl⟩
-  have hpp := putPost T X X3 n b l B3 rl kb vb sl ins' hok hcur' hgens hwr hbl Hmg hok3 Hok3.2.1
+  have hpp := putPost T X X3 n b l B3 rl kb vb (Src.loan r.n.loan i) (by intro h; cases h) sl ins' hok hcur' hgens hwr hbl Hmg hok3 Hok3.2.1
     HB3 Hrl hlf (by have := hk0; omega) (entryBytesFit_put (by omega) hbnd) (by simpa [putEnt, NRec.withEnts] using Hinsl)
   obtain ⟨hok4, hd4, hg4, hwr4, hk4⟩ := hpp
   have hT' : T.setBkt n (m.insert kb vb) =
       TxView.ofC (c.1, c.2.1, c.2.2.1.insert n (m.insert kb vb), c.2.2.2) := by
     rw [hTc]; rfl
   have hsh : ∀ extra, txShape (GF := GF) r.n.pg X extra ⊢
-      txShape r.n.pg (X3.setNode b l (rl.withEnts sl ins' (wsPutAt rl.ws kb (putEnt kb vb)))) extra :=
+      txShape r.n.pg (X3.setNode b l (rl.withEnts sl ins' (wsPutAt rl.ws kb (putEnt kb vb (Src.loan r.n.loan i))))) extra :=
     fun extra => (txShape_matGrow _ X X3 b extra hloc Hmg).trans
-      (txShape_putAt _ X3 b l B3 rl sl ins' kb (putEnt kb vb) extra HB3 Hrl
+      (txShape_putAt _ X3 b l B3 rl sl ins' kb (putEnt kb vb (Src.loan r.n.loan i)) extra HB3 Hrl
         (by rw [Hll]; exact entNoTok_plain _ _ _ (by simp [putEnt, isBktFlag])))
   have hv4 := hk4.v
   imod boltTxDef_wclose K tx r c _ X _ (T.setBkt n (m.insert kb vb)) ⊤ (by simp) hT' hk4 hsh
@@ -554,7 +573,15 @@ theorem Bucket.Put.wp_writer [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
   isplitr
   · ipureintro; rfl
   rw [hKB, hKN]
-  iexact Ht
+  iframe Ht
+  unfold putLoan putLoanDef
+  iexists r, i, K.db, K.p, K.sp, K.t0
+  rw [← hKB, ← hKN]
+  iframe Hhalf; iframe #
+  ihave #Hc2 : isBoltCoreP K.B K.N K.db K.p K.sp K.t0 $$ []
+  · unfold BC.core; iexact Hcore
+  iframe Hc2
+  ipureintro; exact Hrrw
 
 end putwp
 end Write

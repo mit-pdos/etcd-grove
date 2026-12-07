@@ -72,18 +72,18 @@ theorem Report.wp_proof (wp_attempt : attempt.spec (GF := GF) (hG := hG) (I := I
       ileft
       iexists o
       iframe Hy HΦo
-  · wp_apply HDecUnk $$ %i %v %rep %(DFrac.own 1) %Hu [Hrep] as %y %good %Hy
+  · wp_apply HDecUnk $$ %i %v %rep %(DFrac.own 1) %Hu [Hrep] as %y %good Hy
     · iexact Hrep
     iapply HΦ
     cases good
     · ileft
       itrivial
-    · obtain rfl := Hy rfl
+    · ispecialize Hy $$ %rfl
       iright
       isplitr
       · ipureintro; rfl
       iright
-      ipureintro; exact Hu
+      iexact Hy
 
 end proof
 

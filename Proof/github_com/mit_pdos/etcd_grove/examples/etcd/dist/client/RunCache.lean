@@ -5,7 +5,7 @@ Proof of `Spec/.../dist/client/RunCache.lean` (#50 F6, #84 cachelin, `notes/etcd
 The cache example's `Main` (`Proof/.../cache/Main.lean`) after its start, over the share `cacheShare` (kv-style, the
 cache workload's pending-writes invariant `pendCtxH`, `PendH.lean`): `newClient` (its failure ends the workload,
 `ended`); the client is the cache's at the adapter's model `etcdModelOfKV γkm` (`isEtcdClient_of_dist`, its reads from
-the pending-writes invariant, `kmReadSrc_of_pendH`); `cache.New` at txnwork's prefix (`listFrom`) and the default
+the pending-writes invariant, `kmReadSrc_of_pendH`); `cache.New` at txnwork's prefix (`cachePfx`) and the default
 configuration (its error ends the workload) and `defer c.Close()`; `WithCancel(Background())` and its `defer cancel()`;
 the cache's watch of the prefix from revision `2` (`Cache.Watch`, with the machine's whole thread token); the readers'
 pool of `New`'s store readers with the thread's level-`1` token deposited (`rd_alloc`, `CacheRdPool.lean`); `ready()`;
@@ -13,7 +13,7 @@ pool of `New`'s store readers with the thread's level-`1` token deposited (`rd_a
 count (`opsSlots`, `slotsUsed_nodup`, `slotsUsed_mem`, `slots_perm`): the history's calls used every slot, so the pool
 closes (`rd_close`: the level-`1` token and a reader back) and every attempted input is a call's (`attempted_ops`);
 `checkCacheLin` (porcupine's verdict `Ok`); `cachePuts` (`tried`, and `oks` with each successful Put's `okFactKM`,
-`opsIoOk_okFacts`); every attempted Put tried (`attempted_tried`), so the cache's sources at `tried`
+`okFacts`, from the calls' results `cacheQ`); every attempted Put tried (`attempted_tried`), so the cache's sources at `tried`
 (`kmSrc_of_pendH_upd`); the timer (`AfterFunc`; `defer t.Stop()`); `MaxRev`; `cacheCollect`; `c.RequestProgress`;
 `awaitProgress`; the cancel; `checkProgress`; `Check` (`checkOk_of_km`); and the cache's `Get` of the prefix at the
 highest successful Put's revision under a timeout (with the pool's returned reader), which passes `checkGet`
@@ -166,7 +166,7 @@ theorem RunCache.wp_proof
   ihave ⟨%api, #Hkc⟩ := kvClient_of_new cl addrs (Classical.choice hV) Γ $$ [Hnc Hnp Hms]
   · iframe #
   ihave #Hrs := kmReadSrc_of_pendH γkm γ $$ Hpend
-  have hlf : (etcd_txnlin.listFrom : GoString) ≠ [] := by decide
+  have hlf : (cachePfx : GoString) ≠ [] := by decide
   ihave #Hecl := isEtcdClient_of_dist wp_Get wp_Watch wp_RP cl api w addrs (Classical.choice hV) Γ Hauth γkm
     hγk _ hlf $$ [Pcli Ppb Pctx Hall Hkc Hwc Hrs]
   · iframe #
@@ -184,7 +184,7 @@ theorem RunCache.wp_proof
     simp at Hf
   haveI : ThreadBoundLe GF (2 ^ 31 - cacheWgOwedMax) := ⟨by unfold cacheWgOwedMax; omega⟩
   wp_apply (wp_CNew (EM := client.etcdModelOfKV γkm) cl
-      etcd_txnlin.listFrom slice.nil []) $$ []
+      cachePfx slice.nil []) $$ []
     as %c %cerr Hnew
   · iframe #
     isplitr
@@ -278,13 +278,13 @@ theorem RunCache.wp_proof
   · iframe
   wp_apply (wp_CWatch (EM := client.etcdModelOfKV γkm) c cf γrd γd _ wctx
       ({ Values := ∅, Deadline := none, Done_gn := γc, PDone := iprop(True) } :
-        context.ContextDesc (IProp GF)) etcd_txnlin.listFrom optsSl
+        context.ContextDesc (IProp GF)) cachePfx optsSl
       ([withPrefixM, withRevM (W64 2)] : List (OpFull → OpFull)) 1)
     $$ [Hslot Hopen Htok] as %wch ⟨Hopen, Htok, %γw, #Hwch, Hcons⟩
   · iframe; iframe #
     ipureintro; exact (pfx_watch_opts _ hlf).2.2
-  have hre : (withPrefixM (OpFull.getInit etcd_txnlin.listFrom)).base.rangeEnd =
-      prefixRangeEnd etcd_txnlin.listFrom := by
+  have hre : (withPrefixM (OpFull.getInit cachePfx)).base.rangeEnd =
+      prefixRangeEnd cachePfx := by
     simp [op_simps, hlf]
   rw [hre, Hcfe.1]
   -- the readers' pool: `New`'s store readers, lent for level-`1` tokens, with this thread's deposited
@@ -306,13 +306,13 @@ theorem RunCache.wp_proof
   · iframe Htoks Htks
   wp_apply (wp_cacheHistory c cf γrd γd _ nodes ns nops γkm γ γp (maxReaders - 1)
       (fun k hk => by rw [Hcfe.1]; exact (lf_keys k hk).1) hAs hrb63 htb31 h2w H0 (Or.inr hrb60))
-    $$ [Hl0 Hlib Hst Hns] as %sl %hs ⟨Hsl, -, #Hio, Hl0, HQ, %Hh⟩
+    $$ [Hl0 Hlib Hst Hns] as %sl %hs ⟨%L, Hsl, -, #Hio, Hl0, HQ, %Hh⟩
   · iframe; iframe #
   obtain ⟨hhist, hlin, hlen, hcid⟩ := Hh
   imod ownSlice_persist _ _ _ $$ Hsl with #Hsl
   have hin : ∀ o ∈ hs, CacheIn ns.length o.ClientId' o.Input' := fun o ho => (hcid o ho).2.2
   -- the count: the calls used every slot
-  icases opsSlots γ γp hs $$ HQ with ⟨%ks, %HF, Hks⟩
+  icases opsSlots γkm γ γp ns.length hs $$ HQ with ⟨%ks, %HF, Hks, #Hfacts⟩
   icases BigSepL.bigSepL_sep_eqv.1 $$ Hks with ⟨Hsu, Hdn⟩
   icases slotsUsed_nodup γ ks $$ Hsu with ⟨%Hnd, #Htab⟩
   imod slotsUsed_mem γ (cacheSlots (2 * ns.length) (sint.nat nops)) ⊤ (fun _ _ => CoPset.mem_full) ks
@@ -334,28 +334,27 @@ theorem RunCache.wp_proof
   imod (lc_fupd_elim_later (E := ⊤) (P := cacheReader (EM := client.etcdModelOfKV γkm) cf))
     $$ Hlc1 Hcrd with Hcrd
   -- `if !checkCacheLin(ops)`: porcupine's verdict is `Ok`
-  ihave #HioL := opsIoOk_lin γkm hs $$ Hio
-  wp_apply (wp_checkCacheLin sl hs hhist hlin) as %b %Hb
+  wp_apply (wp_checkCacheLin sl hs L hhist hlin) as %b %Hb
   · iframe #
   subst Hb
   (try wp_auto)
   -- `tried, oks := cachePuts(ops, len(nodes))`
-  ihave %Hbox := opsIoOk_box γkm hs $$ Hio
+  ihave %Hbox := opsIoOk_box L hs $$ Hio
   have hnlw : sint.Z nodes.len = ((ns.length : Nat) : Int) := hnl
-  ihave #Hokf := opsIoOk_okFacts γkm ns.length nodes.len hnlw hs hin $$ Hio
+  ihave #Hokf := okFacts γkm ns.length nodes.len hnlw hs $$ Hfacts
   wp_apply (wp_cachePuts sl hs DFrac.discard nodes.len (etcdstart.okFactKM γkm)
-      (fun o ho _ => by obtain ⟨x, y, hx, hy, -⟩ := Hbox o ho; exact ⟨x, y, hx, hy⟩))
+      (fun o ho _ => Hbox o ho))
     as %tsl %okSl %tried %oks ⟨-, Hts, -, Hos, -, #Hoks, %HT⟩
   · iframe #
   obtain ⟨hT1, hT2⟩ := HT
   imod ownSlice_persist _ _ _ $$ Hts with #Hts
   have hkeys0 := tried_keys (GF := GF) (sem := sem) (package_sem := inferInstance) ns.length nodes.len hnlw hs tried hin hT2
-  have hpk : ∀ kv ∈ tried.map pairOf, etcd_txnlin.listFrom <+: kv.1 := by
+  have hpk : ∀ kv ∈ tried.map pairOf, cachePfx <+: kv.1 := by
     intro kv hkv
     obtain ⟨p, hp, rfl⟩ := List.mem_map.1 hkv
     exact (lf_keys _ (hkeys0 p hp)).1
   have hkeys : ∀ kv ∈ tried.map pairOf,
-      keyPredForRange etcd_txnlin.listFrom (prefixRangeEnd etcd_txnlin.listFrom) kv.1 = true := by
+      keyPredForRange cachePfx (prefixRangeEnd cachePfx) kv.1 = true := by
     intro kv hkv
     obtain ⟨p, hp, rfl⟩ := List.mem_map.1 hkv
     exact (lf_keys _ (hkeys0 p hp)).2
@@ -364,14 +363,17 @@ theorem RunCache.wp_proof
   · imodintro
     iintro %k %v #Hap
     iunfold attemptedPut at Hap
-    icases Hap with ⟨%x, %hx, #Hat⟩
+    icases Hap with ⟨%m, %hm, #Hat⟩
     iunfold attempted at Hat
     icases Hat with ⟨%cc, %jj, #Hc⟩
-    imod Hatt $$ %cc %jj %x Hc with %Ho
-    obtain ⟨o, ho, -, hi⟩ := Ho
+    imod Hatt $$ %cc %jj %m Hc with %Ho
+    obtain ⟨o, ho, -, x, hi, hk, hkey, hv⟩ := Ho
     imodintro
     ipureintro
-    exact attempted_tried (GF := GF) (sem := sem) (package_sem := inferInstance) ns.length nodes.len hnlw hs tried hin hT1 x hx o ho hi
+    have := attempted_tried (GF := GF) (sem := sem) (package_sem := inferInstance) ns.length nodes.len hnlw hs
+      tried hin hT1 m hm.1 o ho x hi hk hkey hv
+    rw [hm.2.1, hm.2.2] at this
+    exact this
   ihave #Hsrc := kmSrc_of_pendH_upd γkm γ (tried.map pairOf) $$ [Hpend Hcond]
   · iframe #
   -- `t := time.AfterFunc(readTimeout, cancel)`, `defer t.Stop()`
@@ -400,15 +402,15 @@ theorem RunCache.wp_proof
   wp_apply (wp_MaxRev okSl oks (DFrac.own 1)) $$ [Hos] as %m ⟨Hos, %Hm⟩
   · iframe
   (try wp_auto)
-  wp_apply (wp_cacheCollect γkm (tried.map pairOf) etcd_txnlin.listFrom wch γw
-      (prefixRangeEnd etcd_txnlin.listFrom) m hpk hkeys) $$ [Hcons]
+  wp_apply (wp_cacheCollect γkm (tried.map pairOf) cachePfx wch γw
+      (prefixRangeEnd cachePfx) m hpk hkeys) $$ [Hcons]
     as %esl0 %ok0 Hcol
   · iframe; iframe #
   (try wp_auto)
   -- the end of the workload: `checked()`, its note, and the defers
   have hnote : ∀ o ∈ hs, ∃ y : github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Output,
       o.Output' = etcd_txnlin.boxOut y := fun o ho => by
-    obtain ⟨x, y, -, hy, -⟩ := Hbox o ho; exact ⟨y, hy⟩
+    obtain ⟨x, y, -, hy⟩ := Hbox o ho; exact ⟨y, hy⟩
   cases ok0
   · -- the watch ended before it reported every successful Put
     (try wp_auto)
@@ -429,8 +431,8 @@ theorem RunCache.wp_proof
   · iframe; iframe #
   (try wp_auto)
   -- `p, evs, ok := awaitProgress(wch, evs)`, then `cancel()`
-  wp_apply (wp_awaitProgress γkm (tried.map pairOf) etcd_txnlin.listFrom wch γw
-      (prefixRangeEnd etcd_txnlin.listFrom) m esl0 evs0 rs hpk hkeys Hrs.1 Hrs.2)
+  wp_apply (wp_awaitProgress γkm (tried.map pairOf) cachePfx wch γw
+      (prefixRangeEnd cachePfx) m esl0 evs0 rs hpk hkeys Hrs.1 Hrs.2)
     $$ [Hcons Hes0 Hecap0 Hcok0] as %p %esl %ok Hap
   · iframe; iframe #
   (try wp_auto)
@@ -525,7 +527,7 @@ theorem RunCache.wp_proof
     obtain ⟨hgre, hgrev, hgnp⟩ := pfx_get_opts _ hlf m
     ihave #Hr0 := etcdReached_zero (GF := GF) (EM := client.etcdModelOfKV γkm)
     -- `gresp, err := c.Get(gctx, cachePrefix, ...)`, with the pool's returned reader
-    wp_apply (wp_CGet (EM := client.etcdModelOfKV γkm) c cf γrd γd _ (W64 0) gctx gcd etcd_txnlin.listFrom
+    wp_apply (wp_CGet (EM := client.etcdModelOfKV γkm) c cf γrd γd _ (W64 0) gctx gcd cachePfx
         gOptsSl ([withPrefixM, withRevM m] : List (OpFull → OpFull)) (W64 0)) $$ [$Hl0 Hcrd]
       as %gresp %gerr ⟨Hl0, Hcrd, Hgres⟩
     · iframe; iframe #
@@ -541,7 +543,7 @@ theorem RunCache.wp_proof
     · -- an error: the workload ends
       ihave #Prpc : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.v3rpc.rpctypes $$ []
       · iPkgInit
-      ihave %Hne := cacheGetErr_ne_nil (EM := client.etcdModelOfKV γkm) cf (W64 0) gcd etcd_txnlin.listFrom _
+      ihave %Hne := cacheGetErr_ne_nil (EM := client.etcdModelOfKV γkm) cf (W64 0) gcd cachePfx _
         gerr $$ Pcache Prpc Hgerr
       cases gerr with
       | nil => exact absurd rfl Hne
@@ -564,7 +566,7 @@ theorem RunCache.wp_proof
       irevert Hst
       rw [Hcfe.1]
       iintro Hst
-      imod etcd_cache.getCheck_km_src γkm (tried.map pairOf) etcd_txnlin.listFrom hlf evs m m'
+      imod etcd_cache.getCheck_km_src γkm (tried.map pairOf) cachePfx hlf evs m m'
           (fun i e h => ⟨(Hcp.2.2 i e h).2.1, (Hcp.2.2 i e h).2.2⟩) hpk hm1 hme
         $$ Hsrc Hcr Hst with ⟨%s, %Hs, #Hv⟩
       obtain ⟨HCG, Hlen, Hrange⟩ := Hs

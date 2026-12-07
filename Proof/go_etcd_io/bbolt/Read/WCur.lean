@@ -162,17 +162,19 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 
 /-- **A writer cursor move's result at entry `i` of `es`**: the entry's key (a non-nil slice) and
-value, persistent bytes or bytes of the view `v` (what `txBytes` holds), its flags plain; nil, nil,
-`0` past the end. -/
-def wEntKV (md : Bool) (v : View) (es : List BoltEnt) (i : Nat) (k vl : GoSlice) (fl : w32) : IProp GF :=
+value, persistent bytes or bytes of the view `v` (what `txBytes` holds) or (R6) a value lent to
+the writer's `Put`, a loan of its ledger `g`; its flags plain; nil, nil, `0` past the end. -/
+def wEntKV (md : Bool) (v : View) (es : List BoltEnt) (i : Nat) (k vl : GoSlice) (fl : w32)
+    (g : GName) : IProp GF :=
   match es[i]? with
   | some e => iprop(⌜k ≠ slice.nil ∧ cond md (isBktFlag fl) (¬ isBktFlag fl)⌝ ∗
       (k ↦*□ e.1 ∨ ⌜inViewAt v k e.1⌝) ∗
-      cond md iprop(⌜e.2 = []⌝) iprop(vl ↦*□ e.2 ∨ ⌜inViewAt v vl e.2⌝))
+      cond md iprop(⌜e.2 = []⌝) iprop(vl ↦*□ e.2 ∨ ⌜inViewAt v vl e.2⌝ ∨
+        ∃ (j : Nat) (dv : DFrac), j ↪[g]□ ((vl, dv, e.2) : LoanX)))
   | none => iprop(⌜k = slice.nil ∧ vl = slice.nil ∧ fl = W32 0⌝)
 
-instance wEntKV_persistent (v : View) (es : List BoltEnt) (i : Nat) (k vl : GoSlice) (fl : w32) :
-    Persistent (wEntKV (GF := GF) md v es i k vl fl) := by
+instance wEntKV_persistent (v : View) (es : List BoltEnt) (i : Nat) (k vl : GoSlice) (fl : w32)
+    (g : GName) : Persistent (wEntKV (GF := GF) md v es i k vl fl g) := by
   unfold wEntKV; cases md <;> split <;> (try simp only [Bool.cond_true, Bool.cond_false]) <;> infer_instance
 
 /-- A writer cursor's stack's persistent part: its node references' registry fragments and its

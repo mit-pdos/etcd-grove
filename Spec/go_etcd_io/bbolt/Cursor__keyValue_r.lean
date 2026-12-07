@@ -31,7 +31,7 @@ variable [package_sem : go_etcd_io.bbolt.Assumptions]
 slice), value (each from a live source) and flags, or nil, nil, `0` past the end. -/
 def rKV (v : View) (pg : List w8) (i : Nat) (k vl : GoSlice) (fl : w32) : IProp GF :=
   if i < pageCount pg then
-    iprop(∃ ks vs : Src, ⌜k ≠ slice.nil ∧ ks ≠ Src.stale ∧ vs ≠ Src.stale ∧ fl = (leafElem pg i).flags'⌝ ∗
+    iprop(∃ ks vs : Src, ⌜k ≠ slice.nil ∧ ks.live ∧ vs.live ∧ fl = (leafElem pg i).flags'⌝ ∗
       srcOwn v k ks (leafKey pg i) ∗ srcOwn v vl vs (leafValue pg i))
   else iprop(⌜k = slice.nil ∧ vl = slice.nil ∧ fl = W32 0⌝)
 

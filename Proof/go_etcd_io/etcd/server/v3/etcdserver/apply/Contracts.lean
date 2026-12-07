@@ -760,10 +760,11 @@ instance isApplyKV_persistent (kv : GoInterface) (γ : MvccName) :
 section request
 variable {hlc : HasLC} [hReq : HeapGS hlc GF] [semReq : go.Semantics]
 
-/-- The heap data read by BackendQuota.Cost. Lease grants have constant cost. -/
+/-- The heap data read by BackendQuota.Cost. Lease grants have constant cost. A transaction's is
+`txn.txnRequestIs0` (no wire fact): the quota's check runs before the handler's `checkTxnRequest` (kvscw P5). -/
 def quotaReqOk (t : go.GoType) (p : Loc) : IProp GF :=
   iprop((⌜t = go.GoType.PointerType etcdserverpb.PutRequest.ty⌝ ∗ ∃ o : OpFull, txn.putRequestIs p o) ∨
-    (⌜t = go.GoType.PointerType etcdserverpb.TxnRequest.ty⌝ ∗ ∃ m : TxnModel, txn.txnRequestIs p m) ∨
+    (⌜t = go.GoType.PointerType etcdserverpb.TxnRequest.ty⌝ ∗ ∃ m : TxnModel, txn.txnRequestIs0 p m) ∨
     ⌜t = go.GoType.PointerType etcdserverpb.LeaseGrantRequest.ty⌝)
 
 instance quotaReqOk_persistent (t : go.GoType) (p : Loc) :

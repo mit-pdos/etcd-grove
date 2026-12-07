@@ -50,7 +50,7 @@ theorem wtxWQ_db_acc (K : BC) (tx : Loc) (r : TxReg) (m : Bool) (q : Qp) (X : WX
     wtxWQ (GF := GF) K tx r m q X ⊢ tx.[Tx, go!"db"] ↦{DFrac.own (txDbQ q)} K.db ∗ ⌜K.db ≠ null⌝ ∗
       (tx.[Tx, go!"db"] ↦{DFrac.own (txDbQ q)} K.db -∗ wtxWQ K tx r m q X) := by
   unfold wtxWQ wtxCoreQ
-  iintro ⟨⟨#Hpkg, #Hcore, %Hc, #Hreg, Hheap, Hfills, Hbk, Hnl, Hdb, Hvo, Hst⟩, Hvc, Hmap⟩
+  iintro ⟨⟨#Hpkg, #Hcore, %Hc, #Hreg, Hheap, Hfills, Hbk, Hnl, Hdb, Hvo, Hst, Hln⟩, Hvc, Hmap⟩
   have hdb : r.db = K.db := Hc.1
   rw [hdb]
   ihave #Hcore' : isBoltCoreP K.B K.N K.db K.p K.sp K.t0 $$ []
@@ -76,7 +76,7 @@ theorem wtxWQ_root_tx_db (K : BC) (tx : Loc) (r : TxReg) (m : Bool) (q : Qp) (X 
   have htx : R.bv.tx' = tx := (hok.2.2.1 X.rl R hb).1
   have he : X.rl = R.bv.tx'.[Tx, go!"root"] := by rw [htx]; exact hok.1
   unfold wtxWQ wtxCoreQ
-  iintro ⟨⟨#Hpkg, #Hcore, %Hc, #Hreg, Hheap, Hfills, Hbk, Hnl, Hdb, Hvo, Hst⟩, Hvc, Hmap⟩
+  iintro ⟨⟨#Hpkg, #Hcore, %Hc, #Hreg, Hheap, Hfills, Hbk, Hnl, Hdb, Hvo, Hst, Hln⟩, Hvc, Hmap⟩
   icases wtxHeap_bkt_obj_acc tx (DFrac.own q) X X.rl R (bobjs_bkt X.t X.rl R hb) $$ Hheap
     with ⟨Ho, Hhback⟩
   isimp only [objOwn] at Ho
@@ -112,7 +112,7 @@ theorem wtxWQ_root_tx_stats (K : BC) (tx : Loc) (r : TxReg) (m : Bool) (q : Qp) 
   have htx : R.bv.tx' = tx := (hok.2.2.1 X.rl R hb).1
   have he : X.rl = R.bv.tx'.[Tx, go!"root"] := by rw [htx]; exact hok.1
   unfold wtxWQ wtxCoreQ
-  iintro ⟨⟨#Hpkg, #Hcore, %Hc, #Hreg, Hheap, Hfills, Hbk, Hnl, Hdb, Hvo, Hst⟩, Hvc, Hmap⟩
+  iintro ⟨⟨#Hpkg, #Hcore, %Hc, #Hreg, Hheap, Hfills, Hbk, Hnl, Hdb, Hvo, Hst, Hln⟩, Hvc, Hmap⟩
   icases wtxHeap_bkt_obj_acc tx (DFrac.own q) X X.rl R (bobjs_bkt X.t X.rl R hb) $$ Hheap
     with ⟨Ho, Hhback⟩
   isimp only [objOwn] at Ho
@@ -308,8 +308,9 @@ theorem wrCur_open (B : BNs) (N : Namespace) (tx c : Loc) (q : Qp) (T : TxView)
 sources (persistent bytes, or the writer's view) is `curAt`'s, the value Go's (`nil` when the flags
 are a bucket's: a root cursor's entries, whose values are empty). -/
 theorem wEntKV_curAt (md : Bool) (γ : BoltName) (tx : Loc) (r : TxReg) (X : WX) (es : List BoltEnt)
-    (i : Nat) (k vl : GoSlice) (fl : w32) :
-    reg tx (bnsOf γ.gs γ.lvl) r ∗ viewOf r X.v ∗ wEntKV (GF := GF) md X.v es i k vl fl ⊢
+    (i : Nat) (k vl : GoSlice) (fl : w32) (hrw : r.rw = true) :
+    reg tx (bnsOf γ.gs γ.lvl) r ∗ viewOf r X.v ∗
+      wEntKV (GF := GF) md X.v es i k vl fl r.n.loan ⊢
       curAt tx γ es i k (if fl &&& W32 1 = W32 0 then vl else slice.nil) := by
   unfold curAt wEntKV txBytes txBytesDef
   cases he : es[i]? with
@@ -326,10 +327,11 @@ theorem wEntKV_curAt (md : Bool) (γ : BoltName) (tx : Loc) (r : TxReg) (X : WX)
       isplitl
       · icases Hks with (#H | %H)
         · ileft; iexact H
-        · iright; iexists r, X.v; iframe #; ipureintro; exact H
-      · icases Hvs with (#H | %H)
+        · iright; ileft; iexists r, X.v; iframe #; ipureintro; exact H
+      · icases Hvs with (#H | %H | ⟨%j, %dv, #H⟩)
         · ileft; iexact H
-        · iright; iexists r, X.v; iframe #; ipureintro; exact H
+        · iright; ileft; iexists r, X.v; iframe #; ipureintro; exact H
+        · iright; iright; iexists r, j, dv; iframe #; ipureintro; exact hrw
     · simp only [Bool.cond_true]
       iintro ⟨#Hreg, #Hvo, ⟨%Hk, #Hks, %Hv⟩⟩
       have h1 : ¬ fl &&& W32 1 = W32 0 := Hk.2
@@ -339,7 +341,7 @@ theorem wEntKV_curAt (md : Bool) (γ : BoltName) (tx : Loc) (r : TxReg) (X : WX)
       isplitl
       · icases Hks with (#H | %H)
         · ileft; iexact H
-        · iright; iexists r, X.v; iframe #; ipureintro; exact H
+        · iright; ileft; iexists r, X.v; iframe #; ipureintro; exact H
       · ileft; iapply (ownSlice_nil (V := w8) (GF := GF) DFrac.discard)
   | none =>
     simp only

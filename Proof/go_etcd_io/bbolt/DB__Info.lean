@@ -52,7 +52,7 @@ private theorem boltTxDef_data_acc [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
   split
   · iintro ⟨%db, %p, %sp, %t0, %r, %c, %X, %Hc, #Hreg, #Hb, Hv, Hex, Hw⟩
     unfold wtxFrac
-    icases Hw with ⟨Hh, Hf, Hvc, Hst, Hbk, Hnl, Hdb, ⟨%l, Hmf, %Hl⟩, #Hvo, %Hok⟩
+    icases Hw with ⟨Hh, Hf, Hvc, Hst, Hbk, Hnl, Hdb, ⟨%l, Hmf, %Hl⟩, Hln, #Hvo, %Hok⟩
     iunfold mapFields at Hmf
     icases Hmf with ⟨Hdr, Hd, Hm0, Hm1, %Hb⟩
     obtain ⟨hT, rfl, hrw⟩ := Hc
@@ -73,7 +73,7 @@ private theorem boltTxDef_data_acc [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
     iframe Hh Hf Hvc Hst Hbk Hnl Hdb Hvo
     isplitl [Hmf]
     · iexists l; iframe; ipureintro; exact Hl
-    ipureintro; exact Hok
+    iframe Hln; ipureintro; exact Hok
   · iintro ⟨%db', Hr, #Hb'⟩
     unfold rdTx rtxFrac
     icases Hr with ⟨%db, %p, %sp, %t0, %r, %c, %v, %mv, %k, %Hc, #Hreg, #Hcore, Hv, Hex,
