@@ -7,7 +7,8 @@ and borrows the outer pool `B` with level 2 for its `wgMu` slot. The outer gorou
 of its token) borrows `raftPool` with level 1 for `Logger()`, `B` with level 2 for its loop
 (`wgMu` for its `GoAttach`es, the read loop's lock for `ensureLeadership`), and gives
 `ensureLeadership` level 3; it lends level 1 to each inner `GoAttach`. An inner goroutine borrows
-the inner pool `I` with level 1 (`leadTimeMu`, `E.RD`: `WithRoot` and `LeaseRevoke`). The channel
+the inner pool `I` with level 1 (`leadTimeMu`, `E.RD`: `WithRoot` and `LeaseRevoke`). (2026-12-08) For
+`revokeExpiredLease` it lends its level 1 for its level 0 (`GoAttachSwap.lean`). The channel
 `c` (capacity `maxPendingRevokes`) only bounds the pending revocations: a bag of `()` with `True`.
 The error `LeaseRevoke` returns is only passed to `zap.Error` (no `fmt.Errorf` here).
 -/
@@ -28,6 +29,7 @@ public import Perennial.Proof.fmt
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvServer
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvProposer
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.StopChan
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.GoAttachSwap
 public import Perennial.Golang.Theory.Chan.Idioms.Bag
 public import Perennial.Proof.fmt.Link
 public import Proof.fmt.SprintfPure
@@ -229,17 +231,21 @@ theorem EtcdServer.revokeExpiredLeases.wp_proof
           · iintro !> -; iexact Htk
           -- (lease timing S5 stage B, 2026-12-06) the fork's `revokeExpiredLease(ctx, lid)`: the lease
           -- looked up again, and a `LeaseRevoke` tagged with the lessor's claim
-          -- TODO (lease timing S5 stage B): level 0 unavailable in a GoAttach goroutine (GoAttach's spec
-          -- keeps it for the wait group); a bounds-plan change: GoAttach's spec or the lessor's pool levels
-          ihave Ht0 : threadTok (GF := GF) $$ []
-          · sorry
-          wp_apply (hREL s E ρ _ _ _ ctx cd tok id) $$ [Ilt IRD Ht0]
-            as %err ⟨Ilt, IRD, -, Hres⟩
+          -- its level 0 (in the wait group) for its level 1, unused here, around the call
+          -- (`GoAttachSwap.lean`; ledger 2026-12-08, ruling (4) corrected)
+          iapply fupd_wp
+          imod goAttach_lend0 s γg $$ [$Hgok $Irun $I1] with ⟨Ipend, I0⟩
+          imodintro
+          wp_apply (hREL s E ρ _ _ _ ctx cd tok id) $$ [Ilt IRD I0]
+            as %err ⟨Ilt, IRD, I0, Hres⟩
           · isplitr
             · ipureintro; exact ⟨hRL, hoff⟩
             rw [hoff, isServerReqM_false]
-            iframe #; iframe Ilt IRD Ht0
+            iframe #; iframe Ilt IRD I0
             try (iintro !> %h; cases h)
+          iapply fupd_wp
+          imod goAttach_return0 s γg $$ [$Hgok $Ipend $I0] with ⟨Irun, I1⟩
+          imodintro
           (try wp_auto)
           ihave Hdone : iprop(|={⊤}=> Ψ #()) $$ [HΨ Irun I1 It3 IloanI Ilt IRD]
           · imod srvRevokeInnerLoan_giveBack s E ⊤ (fun _ _ => CoPset.mem_full)

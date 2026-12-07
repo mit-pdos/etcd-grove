@@ -38,7 +38,8 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- **`s.revokeExpiredLease(ctx, lid)`** (`revokeExpiredLeases`' inner goroutines), at the proposer's
 view (`isServerReqM`), the server's claim fields and lessor (`lessorOk`: `Lookup`, and `Remaining` of the
-lease found, borrow the thread's token), and what `raftRequest` takes (as `LeaseRevoke.spec`'s: a reader
+lease found, borrow with the thread's level-0 token, `levelTok 0`, all the function uses of its token: ledger
+2026-12-08, ruling (4) corrected), and what `raftRequest` takes (as `LeaseRevoke.spec`'s: a reader
 slot of `leadTimeMu`, the auth store's reader resource, an id credential, the context's facts), in a
 cluster that revokes leases (`srvRevokesLeases`) with auth off (ledger 2026-12-07: the revocation goes
 through `reqPropOk`'s revocation form; the caller, `revokeExpiredLeases`, runs at auth off): some error,
@@ -48,12 +49,12 @@ abbrev EtcdServer.revokeExpiredLease.spec : Prop :=
     (cd : context.ContextDesc (IProp GF)) (tok : Option GoString) (lid : w64),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       ⌜srvRevokesLeases E ρ ∧ E.authOn = false⌝ ∗ isServerReqM E.authOn s E ρ ∗ srvLeaseClaimInv s E.γcl ∗ srvLessorAddr s ↦□ l ∗
-      lessorOk lg on l ∗ srvLeadTimeReader s ∗ E.RD ∗ □ (|==> idCred ρ.ids 1) ∗ threadTok ∗
+      lessorOk lg on l ∗ srvLeadTimeReader s ∗ E.RD ∗ □ (|==> idCred ρ.ids 1) ∗ levelTok 0 ∗
       context.isContext ctx cd ∗ context.libCtxOk ctx ∗
       □ (⌜E.authOn = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) ∗ trace.spanCtxOk ctx ∗
       context.startTimeOk ctx }}
     (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"revokeExpiredLease")) (Val #(GoInterface.ok ctx))) (Val #lid))
-  {{ (err : GoInterface), RET #err; srvLeadTimeReader s ∗ E.RD ∗ threadTok ∗
+  {{ (err : GoInterface), RET #err; srvLeadTimeReader s ∗ E.RD ∗ levelTok 0 ∗
       (⌜err = GoInterface.nil⌝ ∨ (⌜err ≠ GoInterface.nil⌝ ∗ applyErrIs err)) }}
 
 end spec

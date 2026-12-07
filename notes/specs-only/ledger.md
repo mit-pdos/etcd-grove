@@ -24408,3 +24408,25 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   level-0 token: `revokeExpiredLease.spec` takes the goroutine's levels (1, 2), not `GoAttach`; the lease package's
   owner adapts (`Lease.Remaining.spec` takes `levelTok leaseLvl`, `leaseLvl = 0`, `InvLessor.lean:1185`); stop if in
   the cone.
+- **Ruling (4) corrected (coordinator, 2026-12-08): `GoAttach` is etcd's** (`EtcdServer.GoAttach`, its spec in this
+  repository), so the owner adapting is `GoAttach`'s protocol, not the lessor's pools, whose levels are in
+  `Serve_dist`'s cone (`lessorRdPool`/`lessorLvl` through `lessorOk ← srvFieldsBuiltNA ← srvBuiltG` and `srvInv`;
+  `isLeaseObj`/`leaseLvl` through `lessorMu ← lessorInv`). The attached goroutine gets its own `levelTok 0`, the wait
+  group's count backed meanwhile by the goroutine's level-1 token.
+  - **The smallest change: `GoAttach.spec` unchanged**, and with it `goAttachInv`, `srvGoAttachOk`, `srvWg…`,
+    `goRunning`, `goPending`. Cone check: `goAttachInv` and `srvGoAttachOk` are in the cone (`srvGoAttachOk ←
+    srvWgReaderAt ← srvWgReader ← srvGoRes ← memberUpL`/`memberUpOnL`/`memberUpLK`), so moving the deposited level
+    would reach it; `GoAttach.spec`, `goRunning` and `revokeExpiredLease` are not reached. `GoAttach.spec`, before and
+    after: `{{ isPkgInit … ∗ srvWgReaderAt s γ ∗ levelTok 1 ∗ P ∗ {{ P ∗ goRunning γ ∗ threadTokFrom 1 }} f()
+    {{ goRunning γ ∗ threadTokFrom 1 }} }} s.GoAttach(f) {{ srvWgReaderAt s γ ∗ levelTok 1 }}`. The invariant already
+    counts a pending add by a deposited level-1 token (`levelToks 1 q`, receipt `goPending`) and a started goroutine
+    by its level 0 (`levelToks 0 d`, receipt `goRunning`), the counter `d + q`; two new lemmas (`GoAttachSwap.lean`,
+    defs tier) move a started goroutine between the two, the counter unchanged:
+    `goAttach_lend0 : srvGoAttachOk s γ ∗ goRunning γ ∗ levelTok 1 ⊢ |={⊤}=> goPending γ ∗ levelTok 0` and
+    `goAttach_return0 : srvGoAttachOk s γ ∗ goPending γ ∗ levelTok 0 ⊢ |={⊤}=> goRunning γ ∗ levelTok 1`.
+  - **`EtcdServer.revokeExpiredLease.spec`** (not in the cone): before, pre `… ∗ □ (|==> idCred ρ.ids 1) ∗ threadTok ∗
+    context.isContext ctx cd ∗ …`, post `srvLeadTimeReader s ∗ E.RD ∗ threadTok ∗ (…)`; after, pre `… ∗ □ (|==> idCred
+    ρ.ids 1) ∗ levelTok 0 ∗ context.isContext ctx cd ∗ …`, post `srvLeadTimeReader s ∗ E.RD ∗ levelTok 0 ∗ (…)` (its
+    proof used only level 0: the lessor's pool and `Remaining()`). Weaker pre and post; its one caller,
+    `revokeExpiredLeases`' inner goroutine, lends its level 1 (unused there) for its level 0 around the call: the
+    `sorry` of `EtcdServer__revokeExpiredLeases.lean` goes.
