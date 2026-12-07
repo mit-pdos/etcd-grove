@@ -43,7 +43,6 @@ axiom encoding.json.Marshal.wp_proof
 axiom etcd_dist.NewPeerHandler_dist.wp_proof
 axiom etcd_dist.Serve_dist.wp_proof
 axiom etcd_dist.Watch_dist.wp_proof
-axiom etcd_dist.etcdSvcRest
 axiom fmt.ErrorfStrs.wp_proof
 axiom fmt.SscanfWalName.wp_proof
 axiom go_humanize.Bytes.wp_proof

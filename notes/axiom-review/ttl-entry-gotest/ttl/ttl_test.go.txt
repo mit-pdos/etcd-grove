@@ -1,0 +1,400 @@
+// Package ttl: Go evidence for the fresh review of #84 part 2 TTL (etcdSvcOn's
+// Lease/LeaseTimeToLive entry, authon.etcdLeaseTTLSpecVOn; notes/axiom-review/ttl-entry.md).
+//
+// The claim Serve_dist now makes of an auth-on member: a LeaseTimeToLive call that succeeds
+// with Keys=true returns only keys that passed the member's check at the caller's token
+// (auth disabled, or the token's user an admin, or IsRangePermitted(key, "") for each returned
+// key), and its ID is the request's. Without Keys the success carries only the first check.
+//
+// TestTTLStatic: a real 3-member cluster at the pin (embed, simple tokens), auth on; user alice
+// may read the prefix "a/" only. On every member (the leader answers from its lessor, the
+// followers forward to the leader over leasehttp and then re-check the keys locally):
+// a lease holding only a/ keys answers alice with those keys; a lease holding a b/ key refuses
+// alice (PermissionDenied) with Keys and answers her without Keys (no keys in the reply);
+// root gets every key; an unknown lease answers TTL -1 with no keys; no token is refused.
+//
+// TestTTLRace: the same cluster; root keeps attaching and detaching a b/ key to a lease while
+// alice asks every member for its keys: no successful reply carries a key outside a/.
+//
+// TestTTLRevoke: the same cluster; root keeps granting and revoking alice's read permission on
+// b/ while alice (re-authenticating each time, so her token's revision is current) asks every
+// member for a lease holding a/1 and b/1. Outcomes only: both success (b/ granted at the member's
+// state the check read) and PermissionDenied/ErrAuthOldRevision occur on every member; a success
+// returns both keys. (Go cannot observe the member's auth state at the check, so this is a
+// liveness/coverage probe of both arms, not a check of the verdict's index.)
+package ttl
+
+import (
+	"context"
+	"fmt"
+	"net"
+	"net/url"
+	"path/filepath"
+	"sort"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"go.etcd.io/etcd/api/v3/authpb"
+	pb "go.etcd.io/etcd/api/v3/etcdserverpb"
+	"go.etcd.io/etcd/server/v3/embed"
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials/insecure"
+	"google.golang.org/grpc/metadata"
+	"google.golang.org/grpc/status"
+)
+
+func pick() int {
+	l, _ := net.Listen("tcp", "127.0.0.1:0")
+	defer l.Close()
+	return l.Addr().(*net.TCPAddr).Port
+}
+
+type cluster struct {
+	es    []*embed.Etcd
+	hosts []string
+	conns []*grpc.ClientConn
+}
+
+func startCluster(t *testing.T, n int) *cluster {
+	dir := t.TempDir()
+	var cus, pus []url.URL
+	var ic []string
+	for i := 0; i < n; i++ {
+		cu, _ := url.Parse(fmt.Sprintf("http://127.0.0.1:%d", pick()))
+		pu, _ := url.Parse(fmt.Sprintf("http://127.0.0.1:%d", pick()))
+		cus = append(cus, *cu)
+		pus = append(pus, *pu)
+		ic = append(ic, fmt.Sprintf("m%d=%s", i, pu.String()))
+	}
+	c := &cluster{es: make([]*embed.Etcd, n)}
+	var wg sync.WaitGroup
+	errs := make([]error, n)
+	for i := 0; i < n; i++ {
+		cfg := embed.NewConfig()
+		cfg.Name = fmt.Sprintf("m%d", i)
+		cfg.Dir = filepath.Join(dir, cfg.Name)
+		cfg.ListenClientUrls = []url.URL{cus[i]}
+		cfg.AdvertiseClientUrls = []url.URL{cus[i]}
+		cfg.ListenPeerUrls = []url.URL{pus[i]}
+		cfg.AdvertisePeerUrls = []url.URL{pus[i]}
+		cfg.InitialCluster = strings.Join(ic, ",")
+		cfg.AuthToken = "simple"
+		cfg.LogLevel = "error"
+		cfg.BcryptCost = 4
+		wg.Add(1)
+		go func(i int) {
+			defer wg.Done()
+			e, err := embed.StartEtcd(cfg)
+			c.es[i], errs[i] = e, err
+		}(i)
+	}
+	wg.Wait()
+	for i, err := range errs {
+		if err != nil {
+			t.Fatalf("member %d: %v", i, err)
+		}
+	}
+	for _, e := range c.es {
+		<-e.Server.ReadyNotify()
+	}
+	for i := 0; i < n; i++ {
+		c.hosts = append(c.hosts, cus[i].Host)
+		conn, err := grpc.NewClient(cus[i].Host, grpc.WithTransportCredentials(insecure.NewCredentials()))
+		if err != nil {
+			t.Fatal(err)
+		}
+		c.conns = append(c.conns, conn)
+	}
+	t.Cleanup(func() {
+		for _, conn := range c.conns {
+			conn.Close()
+		}
+		for _, e := range c.es {
+			e.Close()
+		}
+	})
+	return c
+}
+
+func must[T any](v T, err error) T {
+	if err != nil {
+		panic(err)
+	}
+	return v
+}
+
+func withTok(ctx context.Context, tok string) context.Context {
+	if tok == "" {
+		return ctx
+	}
+	return metadata.AppendToOutgoingContext(ctx, "token", tok)
+}
+
+// setup: root and alice (read on [a/, a0)), auth enabled; returns root's and alice's tokens per member.
+func setup(t *testing.T, c *cluster) (root, alice []string) {
+	ctx := context.Background()
+	au := pb.NewAuthClient(c.conns[0])
+	must(au.UserAdd(ctx, &pb.AuthUserAddRequest{Name: "root", Password: "rootpw"}))
+	must(au.UserGrantRole(ctx, &pb.AuthUserGrantRoleRequest{User: "root", Role: "root"}))
+	must(au.UserAdd(ctx, &pb.AuthUserAddRequest{Name: "alice", Password: "alicepw"}))
+	must(au.RoleAdd(ctx, &pb.AuthRoleAddRequest{Name: "ra"}))
+	must(au.RoleGrantPermission(ctx, &pb.AuthRoleGrantPermissionRequest{Name: "ra",
+		Perm: &authpb.Permission{PermType: authpb.READ, Key: []byte("a/"), RangeEnd: []byte("a0")}}))
+	must(au.UserGrantRole(ctx, &pb.AuthUserGrantRoleRequest{User: "alice", Role: "ra"}))
+	must(au.AuthEnable(ctx, &pb.AuthEnableRequest{}))
+	for i := range c.conns {
+		a := pb.NewAuthClient(c.conns[i])
+		r := must(a.Authenticate(ctx, &pb.AuthenticateRequest{Name: "root", Password: "rootpw"}))
+		root = append(root, r.Token)
+		r = must(a.Authenticate(ctx, &pb.AuthenticateRequest{Name: "alice", Password: "alicepw"}))
+		alice = append(alice, r.Token)
+	}
+	return
+}
+
+func role(t *testing.T, c *cluster) []string {
+	var out []string
+	for i, e := range c.es {
+		if e.Server.Leader() == e.Server.MemberID() {
+			out = append(out, fmt.Sprintf("m%d=leader", i))
+		} else {
+			out = append(out, fmt.Sprintf("m%d=follower", i))
+		}
+	}
+	return out
+}
+
+func code(err error) string {
+	if err == nil {
+		return "OK"
+	}
+	s, _ := status.FromError(err)
+	return s.Code().String() + ": " + s.Message()
+}
+
+func keysOf(r *pb.LeaseTimeToLiveResponse) []string {
+	var ks []string
+	for _, k := range r.Keys {
+		ks = append(ks, string(k))
+	}
+	sort.Strings(ks)
+	return ks
+}
+
+func readable(k string) bool { return strings.HasPrefix(k, "a/") }
+
+func TestTTLStatic(t *testing.T) {
+	c := startCluster(t, 3)
+	root, alice := setup(t, c)
+	t.Logf("roles: %v", role(t, c))
+	rctx := withTok(context.Background(), root[0])
+	kv := pb.NewKVClient(c.conns[0])
+	ls := pb.NewLeaseClient(c.conns[0])
+	good := must(ls.LeaseGrant(rctx, &pb.LeaseGrantRequest{TTL: 600})).ID
+	bad := must(ls.LeaseGrant(rctx, &pb.LeaseGrantRequest{TTL: 600})).ID
+	for _, k := range []string{"a/1", "a/2"} {
+		must(kv.Put(rctx, &pb.PutRequest{Key: []byte(k), Value: []byte("v"), Lease: good}))
+	}
+	for _, k := range []string{"a/3", "b/1"} {
+		must(kv.Put(rctx, &pb.PutRequest{Key: []byte(k), Value: []byte("v"), Lease: bad}))
+	}
+	time.Sleep(200 * time.Millisecond) // let every member apply
+	for i, conn := range c.conns {
+		l := pb.NewLeaseClient(conn)
+		for _, tc := range []struct {
+			who  string
+			tok  string
+			id   int64
+			keys bool
+		}{
+			{"alice", alice[i], good, true},
+			{"alice", alice[i], good, false},
+			{"alice", alice[i], bad, true},
+			{"alice", alice[i], bad, false},
+			{"alice", alice[i], 0x7777, true},
+			{"root", root[i], bad, true},
+			{"none", "", good, true},
+			{"none", "", good, false},
+			{"badtok", "bogus.1", good, true},
+		} {
+			r, err := l.LeaseTimeToLive(withTok(context.Background(), tc.tok),
+				&pb.LeaseTimeToLiveRequest{ID: tc.id, Keys: tc.keys})
+			if err != nil {
+				t.Logf("m%d %-6s lease=%x keys=%-5v -> %s", i, tc.who, tc.id, tc.keys, code(err))
+				continue
+			}
+			ks := keysOf(r)
+			t.Logf("m%d %-6s lease=%x keys=%-5v -> OK id=%x ttl=%d keys=%v", i, tc.who, tc.id, tc.keys, r.ID, r.TTL, ks)
+			if r.ID != tc.id {
+				t.Errorf("reply ID %x != request %x", r.ID, tc.id)
+			}
+			if !tc.keys && len(ks) != 0 {
+				t.Errorf("keys returned without Keys")
+			}
+			if tc.who == "alice" {
+				for _, k := range ks {
+					if !readable(k) {
+						t.Errorf("m%d: alice got unreadable key %q", i, k)
+					}
+				}
+			}
+			if tc.who == "none" || tc.who == "badtok" {
+				t.Errorf("m%d: unauthenticated caller succeeded", i)
+			}
+		}
+	}
+}
+
+func TestTTLRace(t *testing.T) {
+	c := startCluster(t, 3)
+	root, alice := setup(t, c)
+	t.Logf("roles: %v", role(t, c))
+	rctx := withTok(context.Background(), root[0])
+	kv := pb.NewKVClient(c.conns[0])
+	ls := pb.NewLeaseClient(c.conns[0])
+	id := must(ls.LeaseGrant(rctx, &pb.LeaseGrantRequest{TTL: 600})).ID
+	must(kv.Put(rctx, &pb.PutRequest{Key: []byte("a/1"), Value: []byte("v"), Lease: id}))
+
+	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
+	defer cancel()
+	var flips int64
+	var wg sync.WaitGroup
+	wg.Add(1)
+	go func() { // the writer: attach b/x to the lease, then detach it (a put without a lease)
+		defer wg.Done()
+		for ctx.Err() == nil {
+			if _, err := kv.Put(rctx, &pb.PutRequest{Key: []byte("b/x"), Value: []byte("v"), Lease: id}); err == nil {
+				atomic.AddInt64(&flips, 1)
+			}
+			kv.Put(rctx, &pb.PutRequest{Key: []byte("b/x"), Value: []byte("v")})
+		}
+	}()
+	type tally struct{ ok, okWithB, denied, other int64 }
+	tl := make([]tally, len(c.conns))
+	var bad int64
+	for i := range c.conns {
+		for g := 0; g < 4; g++ {
+			wg.Add(1)
+			go func(i int) {
+				defer wg.Done()
+				l := pb.NewLeaseClient(c.conns[i])
+				actx := withTok(ctx, alice[i])
+				for ctx.Err() == nil {
+					r, err := l.LeaseTimeToLive(actx, &pb.LeaseTimeToLiveRequest{ID: id, Keys: true})
+					if ctx.Err() != nil {
+						return
+					}
+					switch {
+					case err == nil:
+						atomic.AddInt64(&tl[i].ok, 1)
+						for _, k := range r.Keys {
+							if !readable(string(k)) {
+								atomic.AddInt64(&tl[i].okWithB, 1)
+								atomic.AddInt64(&bad, 1)
+							}
+						}
+						if r.ID != id {
+							atomic.AddInt64(&bad, 1)
+						}
+					case strings.Contains(code(err), "permission denied"):
+						atomic.AddInt64(&tl[i].denied, 1)
+					default:
+						atomic.AddInt64(&tl[i].other, 1)
+						t.Logf("m%d other: %s", i, code(err))
+					}
+				}
+			}(i)
+		}
+	}
+	wg.Wait()
+	t.Logf("writer flips: %d", flips)
+	for i := range tl {
+		t.Logf("m%d: ok %d (with an unreadable key: %d), permission denied %d, other %d",
+			i, tl[i].ok, tl[i].okWithB, tl[i].denied, tl[i].other)
+	}
+	if bad != 0 {
+		t.Fatalf("%d replies carried an unreadable key or a wrong ID", bad)
+	}
+}
+
+func TestTTLRevoke(t *testing.T) {
+	c := startCluster(t, 3)
+	root, _ := setup(t, c)
+	t.Logf("roles: %v", role(t, c))
+	rctx := withTok(context.Background(), root[0])
+	kv := pb.NewKVClient(c.conns[0])
+	ls := pb.NewLeaseClient(c.conns[0])
+	au := pb.NewAuthClient(c.conns[0])
+	id := must(ls.LeaseGrant(rctx, &pb.LeaseGrantRequest{TTL: 600})).ID
+	must(kv.Put(rctx, &pb.PutRequest{Key: []byte("a/1"), Value: []byte("v"), Lease: id}))
+	must(kv.Put(rctx, &pb.PutRequest{Key: []byte("b/1"), Value: []byte("v"), Lease: id}))
+	must(au.RoleAdd(rctx, &pb.AuthRoleAddRequest{Name: "rb"}))
+	must(au.UserGrantRole(rctx, &pb.AuthUserGrantRoleRequest{User: "alice", Role: "rb"}))
+
+	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
+	defer cancel()
+	var wg sync.WaitGroup
+	var grants int64
+	wg.Add(1)
+	go func() { // grant and revoke alice's read on b/ (her token's revision then goes stale: she re-authenticates)
+		defer wg.Done()
+		for ctx.Err() == nil {
+			au.RoleGrantPermission(rctx, &pb.AuthRoleGrantPermissionRequest{Name: "rb",
+				Perm: &authpb.Permission{PermType: authpb.READ, Key: []byte("b/"), RangeEnd: []byte("b0")}})
+			atomic.AddInt64(&grants, 1)
+			time.Sleep(25 * time.Millisecond)
+			au.RoleRevokePermission(rctx, &pb.AuthRoleRevokePermissionRequest{Role: "rb", Key: []byte("b/"), RangeEnd: []byte("b0")})
+			// pause: etcd's Authenticate retries while the auth revision moves (v3_server.go's
+			// checkedRevision loop), so a writer with no pause starves every Authenticate
+			time.Sleep(25 * time.Millisecond)
+		}
+	}()
+	var authErrs int64
+	type tally struct{ ok, denied, oldrev, other int64 }
+	tl := make([]tally, len(c.conns))
+	for i := range c.conns {
+		for g := 0; g < 2; g++ {
+			wg.Add(1)
+			go func(i int) {
+				defer wg.Done()
+				l := pb.NewLeaseClient(c.conns[i])
+				a := pb.NewAuthClient(c.conns[i])
+				for ctx.Err() == nil {
+					r0, err := a.Authenticate(ctx, &pb.AuthenticateRequest{Name: "alice", Password: "alicepw"})
+					if err != nil {
+						if atomic.AddInt64(&authErrs, 1) <= 3 {
+							t.Logf("m%d authenticate: %s", i, code(err))
+						}
+						continue
+					}
+					r, err := l.LeaseTimeToLive(withTok(ctx, r0.Token), &pb.LeaseTimeToLiveRequest{ID: id, Keys: true})
+					if ctx.Err() != nil {
+						return
+					}
+					switch {
+					case err == nil:
+						atomic.AddInt64(&tl[i].ok, 1)
+						if len(r.Keys) != 2 {
+							t.Errorf("m%d: keys %v", i, keysOf(r))
+						}
+					case strings.Contains(code(err), "permission denied"):
+						atomic.AddInt64(&tl[i].denied, 1)
+					case strings.Contains(code(err), "revision of auth store is old"):
+						atomic.AddInt64(&tl[i].oldrev, 1)
+					default:
+						atomic.AddInt64(&tl[i].other, 1)
+					}
+				}
+			}(i)
+		}
+	}
+	wg.Wait()
+	t.Logf("grant/revoke rounds: %d, failed Authenticate calls: %d", grants, authErrs)
+	for i := range tl {
+		t.Logf("m%d: ok %d, permission denied %d, old revision %d, other %d", i, tl[i].ok, tl[i].denied, tl[i].oldrev, tl[i].other)
+	}
+	_ = root
+}

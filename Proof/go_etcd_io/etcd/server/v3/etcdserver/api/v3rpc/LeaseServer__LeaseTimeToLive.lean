@@ -220,7 +220,20 @@ theorem v3rpc.LeaseServer.LeaseTimeToLive.wp_proof
           · iexists [], []
             isplitr
             · iapply ownSlice_nil
-            iapply BigSepL2.bigSepL2_nil.2; itrivial
+            isplitr
+            · iapply BigSepL2.bigSepL2_nil.2; itrivial
+            -- no key returned: the check over none is the first check, weakened (TTL, 2026-12-07)
+            cases _hk : v.Keys'
+            · simp only [Bool.false_eq_true, ↓reduceIte]
+              itrivial
+            · simp only [↓reduceIte]
+              iunfold leaseCheckFrom at Hchk
+              iunfold leaseCheckFrom
+              icases Hchk with (H | ⟨%info, #Hb, -⟩)
+              · ileft; iexact H
+              · iright; iexists info; iframe Hb; iright
+                iapply (BigSepL.bigSepL_nil_intro (PROP := IProp GF) (P := iprop(True)))
+                itrivial
           iframe Hauth Hchk
           iright
           isplitr
