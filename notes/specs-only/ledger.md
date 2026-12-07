@@ -25461,3 +25461,31 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   assumed backend's a plain wand; `RestoreRecs`' `isKeyBackendGR` likewise), so a relational contract needs a relational
   `ForceCommit` clause with an instance's synced predicate in `isKeyBackendG`/`isKeyBackendGR` (23 files) before
   `store.Commit.spec`, `KV.Commit.contract` and its 13 users.
+
+## 2026-12-07: mvcc's key backend's `ForceCommit` clause and `store.Commit.spec` cannot pass on what a forced commit synced (d6 (3b) step 3, §1.9, #84)
+
+- **Spec.** `isKeyBackendG`'s and `isKeyBackendGR`'s `ForceCommit` clause (`Proof/go_etcd_io/etcd/server/v3/storage/mvcc/InvStore.lean`,
+  `RestoreRecs.lean`; mvcc-internal, under `isMvcc`'s sealed body) with its instances `kbReq`/`bkReq`/`storeReq` and a new
+  `kbSyn`/`storeSyn`; `mvcc.store.Commit.spec` (`Spec/go_etcd_io/etcd/server/v3/storage/mvcc/store__Commit.lean`); then
+  `KV.Commit.contract` with the sealed `storageReqD`/`storageSynced` as the previous entry's change (texts' §1.9). SpecPlan:
+  `beReq` (`SpecPlan/Spec/go_etcd_io/etcd/server/v3/storage/backend/Api.lean`) hands the per-call step the committed image.
+- **Defect.** `store.Commit` is `s.mu.Lock(); s.b.ForceCommit()` (`kvstore.go:286-290`), and its spec reaches the backend
+  through the generic key backend, whose clause is `∀ X Y : IProp, {{ RT ∗ WT ∗ X ∗ Req X Y }} ForceCommit() {{ RT ∗ Y }}`:
+  `Y` fixed, so `ForceCommit.spec`'s post `∃ D, Y D ∗ bSynced γ D` (previous entry) cannot reach `store.Commit.spec` nor
+  `KV.Commit.contract`, which the snapshot's deposit (step 5) needs.
+- **Evidence.** `kvstore.go:286-290`; `InvStore.lean:1942-1980` (the clause), `:2344-2358` (`bkReq`, `kbReq`), `:2396`
+  (`storeReq`); `Api/CommitApi.lean` (`store.Commit.wp_api` passes `storageReq` as `bkReq`'s right disjunct);
+  `BackendBridge.lean:3742`, `:3878` (the real instance); the previous entry's "as built" (e).
+- **Change.** In place. `isKeyBackendG`/`isKeyBackendGR`: `(Req : IProp GF → IProp GF → IProp GF := fun X Y => iprop(□ (X -∗ Y)))`
+  becomes `(Req : IProp GF → (backend.Data → IProp GF) → IProp GF := fun X Y => iprop(□ (X -∗ ∀ D, Y D)))`, and a new
+  `(Syn : backend.Data → IProp GF := fun _ => iprop(True))` follows it; the clause before:
+  `□ (∀ (X Y : IProp GF), {{ RT ∗ WT ∗ X ∗ Req X Y }} ForceCommit() {{ RET #(); RT ∗ Y }})`; after:
+  `□ (∀ (X : IProp GF) (Y : backend.Data → IProp GF), {{ RT ∗ WT ∗ X ∗ Req X Y }} ForceCommit() {{ RET #(); RT ∗ ∃ D :
+  backend.Data, Y D ∗ Syn D }})`. Instances: `bkReq γB P b X Y := □ (X -∗ ∀ D, Y D) ∨ ∃ W Pk, isBackend γB P W Pk b ∗
+  commitReqD γB P Pk b X Y` (before `… □ (X -∗ Y) ∨ ∃ W Pk, … ∗ commitReq γB P Pk b X Y`), `kbReq none := fun X Y => □ (X -∗ ∀ D,
+  Y D)`, `kbSyn none := fun _ => True`, `kbSyn (some d) := backend.bSynced d.γB`, `storeSyn γ := kbSyn γ.kb`.
+  `mvcc.store.Commit.spec`: `(X Y : IProp GF)` becomes `(X : IProp GF) (Y : backend.Data → IProp GF)`, post `… ∗ Y` becomes
+  `… ∗ ∃ D : backend.Data, Y D ∗ mvcc.storeSyn γ D`. The fixed-`Y` users (compaction's, `Restore`/`New`'s) take `fun _ => Y`
+  (`storeReq_of_wand : □ (X -∗ Y) ⊢ storeReq γ X (fun _ => Y)`) and drop `storeSyn`. Every new form implies the old (`Y :=
+  fun _ => Y0`, `Syn` dropped), so `isMvcc` gets stronger. Exact texts: `/shared/tmp/coord-03/3b-mvcc-clause.md`.
+- **Decision.** Pending: coordinator-E asked for the clause text before the ripple (#84).
