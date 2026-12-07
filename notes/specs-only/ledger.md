@@ -25269,3 +25269,17 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   cases (neither has `members`); `memberBackend_phase2` and `srvKeepRF_crash_law_holds` read the index by
   `bkImgRest_ci`. Reach (`etc/tcb-report.py` `nomention bkImg`/`bkImgAny`, all 10295 roots, after the edit): no axiom
   mentions them. `tcb --check`: matches (0 sorries).
+
+## 2026-12-07: `bootstrappedRaft.newRaftNode.spec`'s post hides the crash-aware view's fresh flag (hF0e S3b, #84)
+
+- **Spec.** `bootstrappedRaft.newRaftNode.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrappedRaft__newRaftNode.lean`), its post's
+  loop half of the crash-aware view; and the internal `rnRestartAllocK.law`'s post (`InvWalCrash.lean`).
+- **Defect.** hF0e S3b (route 2: a crash after `newRaftNode` and before the first image is a first start's leftover) keys the WAL history's
+  emptiness on a fresh flag carried by the view ghost (`rnWalViewKF νk vk f`, `rnWalViewK := ∃ f, …`; etcd-grove-03 #84 7471796484 (i), with
+  the deviations it accepted in 7472439108). The post gives `rnWalViewK`, so the producer of `srvKeepAt`'s `.first true` γi-pending row
+  (`NewServer.arm.law`'s proof) cannot get `rnWalViewKF … rnViewK0 true`.
+- **Evidence.** `rnDurK_alloc_fresh` gives `rnWalViewKF νk rnViewK0 true`; `∃ f` cannot be undone.
+- **Proposed change.** The post's `rnWalViewK γw.walK (bt.view γr, none)` → `rnWalViewKF γw.walK (bt.view γr, none) bt.isFresh` (new
+  `RNBoot.isFresh`); `rnRestartAllocK.law`'s post `rnWalViewK νk (…)` → `rnWalViewKF νk (…) false`. Both stronger posts of proved specs,
+  generalized in place. `nomention` (all roots): no axiom mentions either, nor `rnWalViewKF`, `RNBoot.isFresh`, `rnBootKeep`.
+- **Decision.** (a): etcd-grove-03 #84 7472439108; texts to coordinator-E before queuing.
