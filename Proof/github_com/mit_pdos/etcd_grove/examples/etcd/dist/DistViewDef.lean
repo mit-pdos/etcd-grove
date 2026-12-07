@@ -42,18 +42,22 @@ member publishes anything and nothing about it changes across a restart.
 * `lp L` (#90 S5, 2026-12-07, coordinator-E #90 7468010031): lease `L`'s promise names, a mono-list of real
   times per lease (`validUntil Γ L X`, `LeaseValidUntil.lean`). No axiom reads it yet: `etcdLeaseGrantSpecLiveW`'s
   promise (approved (a), to land with the etcd pin bump to stage B's fix) will, with the start allocating the
-  names (one mono-list per lease); the starts that allocate none set it to a constant (`ofKV`, `view`). -/
+  names (one mono-list per lease); the starts that allocate none set it to a constant (`ofKV`, `view`).
+* `rt L` (#90, 2026-12-07, coordinator-E #90 7469419173): lease `L`'s revoke right, an exclusive token (`revokeTok Γ L`,
+  `LeaseValidUntil.lean`) minted by `Grant`'s success and consumed by `Revoke`'s spec. No axiom reads it yet; the
+  starts set it to a constant until they allocate one token per lease. -/
 structure DistView [GooseExts] where
   kv : KVNames
   ls : w64 → GName
   auth : Bool
   au : w64 → EtcdGrove.auth.AuthNames
   lp : w64 → GName := fun _ => 0
+  rt : w64 → GName := fun _ => 0
 
 /-- **The auth-off view at the KV names `γk`**, its lessor names a constant until P-L1 and its auth names a
 constant until P-A1's start (no contract reads either yet): a start's view (`ClusterNames.view`). -/
 def DistView.ofKV [GooseExts] (γk : KVNames) : DistView :=
-  ⟨γk, fun _ => 0, false, fun _ => ⟨0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0⟩, fun _ => 0⟩
+  ⟨γk, fun _ => 0, false, fun _ => ⟨0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0⟩, fun _ => 0, fun _ => 0⟩
 
 
 end etcd_dist

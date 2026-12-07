@@ -4,13 +4,15 @@
 times at `Γ.lp L` holding `X`. Persistent. The authority (every promise of `L`, each below the lessor's real-time
 expiry bound) is stage B's, in the cluster's invariant (`notes/lease-timing-s5.md`, "Stage B's plan").
 `promiseUntil τ0 t`: the promise of a grant or renewal answering TTL `t` (seconds) to a request sent at real time
-`τ0` or later, `τ0 + t·10⁹/(1+ρ)` (nanoseconds). Defs tier; Lean-first.
+`τ0` or later, `τ0 + t·10⁹/(1+ρ)` (nanoseconds). `revokeTok Γ L`: lease `L`'s revoke right, an exclusive token at
+`Γ.rt L`. Defs tier; Lean-first.
 -/
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.DistViewDef
 public import Perennial.GooseLang.Ext.Clock.Specs
 public import GooseLang.Ext.Clock.RealTime
+public import Perennial.Ghost.Token
 
 @[expose] public section
 
@@ -40,6 +42,20 @@ instance validUntil_persistent (Γ : DistView) (L : w64) (X : Rat) :
   unfold validUntil; infer_instance
 
 end defs
+
+section tok
+variable {GF : BundledGFunctors} [AllG GF] [GooseExts]
+
+/-- **Lease `L`'s revoke right** (coordinator-E #90 7469419173): exclusive (`revokeTok_exclusive`), minted by
+`Grant`'s success, consumed by `Revoke`'s spec; while a client holds it, no client has revoked `L`, so `L`'s keys
+go only by expiry: `KeepAliveOnce`'s not-found arm and the `own/k` law hold under `revokeTok Γ L -∗ …`. -/
+def revokeTok (Γ : DistView) (L : w64) : IProp GF := token (Γ.rt L)
+
+theorem revokeTok_exclusive (Γ : DistView) (L : w64) :
+    ⊢ revokeTok (GF := GF) Γ L -∗ revokeTok Γ L -∗ False :=
+  token_exclusive (Γ.rt L)
+
+end tok
 
 end etcd_dist
 end EtcdGrove
