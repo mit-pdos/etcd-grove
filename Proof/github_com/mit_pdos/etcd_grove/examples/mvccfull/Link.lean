@@ -188,6 +188,7 @@ public import Proof.errors.IsPathErrnoNotExist
 public import Proof.time.NowAtomicInterim
 public import Proof.time.UntilAtomicInterim
 public import Proof.time.ClockDriftInterim
+public import Proof.time.AddMonoInterim
 public import Proof.go_etcd_io.etcd.server.v3.lease.LeasesNoExpiryUntil
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.Link
 
@@ -516,7 +517,7 @@ theorem lease.Lease.wp_getRemainingTTL :
 
 theorem lease.Lease.wp_refresh :
     EtcdGrove.lease.Lease.refresh.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.lease.Lease.refresh.wp_proof lease.Lease.wp_getRemainingTTL _root_.Perennial.EtcdGrove.time.Now.interim_atomic_wp_proof
+  EtcdGrove.lease.Lease.refresh.wp_proof lease.Lease.wp_getRemainingTTL _root_.Perennial.EtcdGrove.time.Now.interim_atomic_wp_proof _root_.Perennial.EtcdGrove.time.Time.Add.interim_mono_wp_proof
 
 theorem lease.Lease.wp_forever :
     EtcdGrove.lease.Lease.forever.spec (GF := GF) (hG := hG) :=

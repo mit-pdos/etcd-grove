@@ -805,7 +805,7 @@ EXTRA_IMPORTS["--server"] += ["Proof.bytes.BufferLinked"]
 # (S5 stage A, 2026-12-06) the interim clock axioms and the trust boundary of `leasesNoExpiry`, which
 # the lease's `refresh` and `Remaining` take (`=` callees; `notes/lease-timing-s5.md` §11)
 for _m in ["--server"]:
-    EXTRA_IMPORTS.setdefault(_m, []).extend(["Proof.time.NowAtomicInterim", "Proof.time.UntilAtomicInterim", "Proof.time.ClockDriftInterim",
+    EXTRA_IMPORTS.setdefault(_m, []).extend(["Proof.time.NowAtomicInterim", "Proof.time.UntilAtomicInterim", "Proof.time.ClockDriftInterim", "Proof.time.AddMonoInterim",
                                               "Proof.go_etcd_io.etcd.server.v3.lease.LeasesNoExpiryUntil"])
 # (T5(b), 2026-12-05) `LeaseInternalRequest`'s and `LeaseInternalResponse`'s proved `PbCodecOk` (`TimeToLiveHTTP`'s)
 EXTRA_IMPORTS["--server"] += ["Proof.go_etcd_io.etcd.server.v3.lease.leasepb.PbLeaseInternalRequestCodecOkLinked",
@@ -1030,7 +1030,7 @@ EXTRA_IMPORTS["--mvccfull"] = ["Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api
                                # (P3, 2026-11-24) `absent`'s `errors.Is` (an `=` callee)
                                "Proof.errors.IsPathErrnoNotExist",
                                # (S5 stage A, 2026-12-06) as `--server`'s
-                               "Proof.time.NowAtomicInterim", "Proof.time.UntilAtomicInterim", "Proof.time.ClockDriftInterim",
+                               "Proof.time.NowAtomicInterim", "Proof.time.UntilAtomicInterim", "Proof.time.ClockDriftInterim", "Proof.time.AddMonoInterim",
                                "Proof.go_etcd_io.etcd.server.v3.lease.LeasesNoExpiryUntil"]
 EXTRA_VARS["--mvccfull"] = ("variable [mvcc_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]\n"
                             "variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]\n")

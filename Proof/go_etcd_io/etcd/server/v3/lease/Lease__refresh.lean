@@ -4,6 +4,7 @@ counterpart).
 -/
 module
 
+public import Spec.time.Time__AddMono
 public import Spec.go_etcd_io.etcd.server.v3.lease.Lease__refresh
 public import Spec.go_etcd_io.etcd.server.v3.lease.Lease__getRemainingTTL
 public import Proof.go_etcd_io.etcd.server.v3.lease.LessorLemmas
@@ -29,7 +30,8 @@ variable [package_sem : go_etcd_io.etcd.server.v3.lease.Assumptions]
 
 theorem lease.Lease.refresh.wp_proof
     (hGRT : lease.Lease.getRemainingTTL.spec (GF := GF) (hG := hG))
-    (hNow : time.Now.atomicSpec (GF := GF) (hG := hG)) :
+    (hNow : time.Now.atomicSpec (GF := GF) (hG := hG))
+    (hAdd : time.Time.Add.monoSpec (GF := GF) (hG := hG)) :
     lease.Lease.refresh.spec (GF := GF) (hG := hG) := by
   intro l d r t dq1 dq2 e Q
   wp_start as ⟨Hr, Ht, He, #Hmu, HAU⟩
@@ -44,7 +46,7 @@ theorem lease.Lease.refresh.wp_proof
   imod Clock.machineClockLb_min with #Hmin
   wp_apply (hNow Clock.clockMinReading
       (fun τ' n mono => iprop(Q τ' n mono ∗ Clock.machineReadingAt n (mono, τ'))))
-      $$ [$Htime $Hmin HAU] as %now ⟨%mono, %s, %τ', %n, ⟨HQ, #Hn⟩, #Hlb, -, #Hs, -⟩
+      $$ [$Htime $Hmin HAU] as %now ⟨%mono, %s, %τ', %n, ⟨HQ, #Hn⟩, #Hlb, -, #Hs, %Hmono⟩
   · iunfold Clock.readAU
     iintro %mono %τ' %n %Hr #Hn Hprev Ho
     iunfold Clock.readAU at HAU
@@ -53,7 +55,7 @@ theorem lease.Lease.refresh.wp_proof
     dsimp only
     iframe Ho HQ Hn
   (try wp_auto)
-  wp_apply _root_.Perennial.time.Time.wp_Add as %e' -
+  wp_apply hAdd as %e' %Hadd
   (try wp_auto)
   wp_apply sync.RWMutex.wp_Lock_guard $$ [$Hmu] as ⟨Hlk, HR⟩
   iunfold leaseExpiry at HR
@@ -75,7 +77,11 @@ theorem lease.Lease.refresh.wp_proof
   isplitr
   · iapply leaseAnchor_some_intro
     iframe Hn Hlb Hs
-  iexact HQ
+  iframe HQ
+  ipureintro
+  intro h
+  obtain ⟨h1, h2⟩ := Hadd h
+  rw [h2, Hmono h1]
 
 end proof
 

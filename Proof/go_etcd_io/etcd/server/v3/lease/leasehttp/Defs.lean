@@ -1,6 +1,6 @@
 /-
-**The peer lease handler's vocabulary** (#85, 2026-12-04): `leasehttp.NewHandler(l, waitch)`'s handler
-(`server/lease/leasehttp/http.go:49-163`), mounted by etcd's peer mux at `LeasePrefix` and
+**The peer lease handler's vocabulary** (#85, 2026-12-04): `leasehttp.NewHandler(waitch, renew, timeToLive)`'s
+handler (`server/lease/leasehttp/http.go:48-165`), mounted by etcd's peer mux at `LeasePrefix` and
 `LeaseInternalPrefix` (`etcdhttp.newPeerHandler`). Lean-first.
 
 * `leasePath R`: a request the mux routes to the handler.
@@ -12,12 +12,19 @@
 * `waitchOk wc` (persistent): `waitch()` returns a broadcast channel (`waitBcast`); etcd passes
   `s.ApplyWaitCommit` (`EtcdServer.ApplyWaitCommit.spec`).
 * `waitBcast_receive`: a receive from `waitch()`'s channel returns.
-* `leaseHandlerOk h γl wc` (persistent): `h` is `NewHandler`'s result over the lessor of `γl`.
+* (lease timing S5, 2026-12-06: the fix moved the lessor calls into the server, and the handler keeps two
+  functions instead of the lessor) `renewFnOk rf`, `ttlFnOk tf` (persistent): what the handler asks of its
+  `renew` and `timeToLive` functions, etcd's `s.leaseRenewAsPrimary` and `s.leaseTimeToLiveAsPrimary`;
+  `handlerErrOk err`, the errors they may return.
+* `leaseHandlerOk h` (persistent): `h` is `NewHandler`'s result over such functions (until S5
+  `leaseHandlerOk h γl`, over the lessor of `γl`).
 -/
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.lease.leasehttp.Base
-public import Proof.go_etcd_io.etcd.server.v3.lease.InvLessor
+public import Proof.net.http.ReqContext
+public import Proof.errors.ErrStr
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbLeaseTimeToLiveResponse
 public import Proof.go_etcd_io.etcd.pkg.v3.wait.TimeList
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Stream
 
@@ -75,16 +82,63 @@ def waitchOk (wc : GoFunc) : IProp GF :=
 instance waitchOk_persistent (wc : GoFunc) : Persistent (waitchOk (GF := GF) wc) := by
   unfold waitchOk; infer_instance
 
-/-- **`h` is the lease handler of the lessor of `γl`** (persistent): its `l` field the real lessor at
-some `lp` (`lessorIface lp`, with its invariant and reader pool), its `waitch` field `wc` keeping
-`waitchOk`; and the thread bound the lessor's calls ask (`Renew`, `Remaining`, `Keys`). -/
-def leaseHandlerOk (h : Loc) (γl : GName) : IProp GF :=
-  iprop(∃ (hv : go_etcd_io.etcd.server.v3.lease.leasehttp.leaseHandler) (lp : Loc), h ↦□ hv ∗
-    ⌜hv.l' = lease.lessorIface lp⌝ ∗ lease.lessorInv lp γl ∗ lease.lessorRdPool γl ∗
-    waitchOk hv.waitch' ∗ ⌜threadBound GF ≤ 2 ^ 30 - 1⌝)
+/-- **An error the handler can classify and print** (persistent): `nil`, or a value whose `Error()`
+returns some string and which is of a well-formed error tree (`http.errTreeOk`), so that
+`errors.Is(err, lease.ErrLeaseNotFound)` returns (`errors.Is.spec`). An `errors.New` error is one
+(`http.errorString_errStrOk`). -/
+def handlerErrOk (err : GoInterface) : IProp GF :=
+  iprop(⌜err = GoInterface.nil⌝ ∨ ∃ ei : GoInterfaceOk, ⌜err = GoInterface.ok ei⌝ ∗
+    (□ ∀ Φ : val → IProp GF, ▷ (∀ s : GoString, Φ #s) -∗
+      WP (App (Val #(methods ei.ty go!"Error" ei.v)) (Val #())) {{ Φ }}) ∗
+    http.errTreeOk ei)
 
-instance leaseHandlerOk_persistent (h : Loc) (γl : GName) :
-    Persistent (leaseHandlerOk (GF := GF) h γl) := by
+instance handlerErrOk_persistent (err : GoInterface) : Persistent (handlerErrOk (GF := GF) err) := by
+  unfold handlerErrOk; infer_instance
+
+/-- **The handler's `renew` function** (persistent; lease timing S5, 2026-12-06): what etcd's
+`s.leaseRenewAsPrimary` must give. Called, any number of times and concurrently, at the context of a
+request the server handed the handler (`http.srvReqCtx`, `r.Context()`) and some lease id, with the
+request's level-0 token (`levelTok 0`, the lessor's level), it returns some TTL and an error, with the
+token back and the error one the handler can classify and print (`handlerErrOk`). Nothing is asked of
+the TTL: the handler encodes whatever it is. -/
+def renewFnOk (rf : GoFunc) : IProp GF :=
+  iprop(□ ∀ (ctx : GoInterfaceOk) (id : w64),
+    {{ http.srvReqCtx ctx ∗ levelTok 0 }}
+      (App (App (Val #rf) (Val #(GoInterface.ok ctx))) (Val #id))
+    {{ (ttl : w64) (err : GoInterface), RET (PairV #ttl #err); levelTok 0 ∗ handlerErrOk err }})
+
+instance renewFnOk_persistent (rf : GoFunc) : Persistent (renewFnOk (GF := GF) rf) := by
+  unfold renewFnOk; infer_instance
+
+/-- **The handler's `timeToLive` function** (persistent; lease timing S5, 2026-12-06): what etcd's
+`s.leaseTimeToLiveAsPrimary` must give. Called at a server request's context (`http.srvReqCtx`) with the
+request's level-0 token and a `*pb.LeaseTimeToLiveRequest` the handler built (`req ↦ v`, owned, which it
+keeps), it returns the token and either no error and a response frozen at a value `c`
+(`leaseTTLRespRoC`: what `proto.Marshal` reads of the handler's
+`&leasepb.LeaseInternalResponse{LeaseTimeToLiveResponse: resp}`) with its header set (what
+`leaseTTLBodyOk` asks) and whose `LeaseInternalResponse` encoding is below `proto.Marshal`'s `2^48`
+bytes, or a non-`nil` error the handler can classify and print (`handlerErrOk`). -/
+def ttlFnOk (tf : GoFunc) : IProp GF :=
+  iprop(□ ∀ (ctx : GoInterfaceOk) (req : Loc)
+      (v : go_etcd_io.etcd.api.v3.etcdserverpb.LeaseTimeToLiveRequest),
+    {{ http.srvReqCtx ctx ∗ levelTok 0 ∗ req ↦ v }}
+      (App (App (Val #tf) (Val #(GoInterface.ok ctx))) (Val #req))
+    {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗
+        ((⌜err = GoInterface.nil⌝ ∗ ∃ c : EtcdPb.LeaseTTLRespC, EtcdPb.leaseTTLRespRoC resp c ∗
+            ⌜(∃ hd, c.header = some hd) ∧ EtcdPb.leaseIntRespSize ⟨some c, []⟩ < 2 ^ 48⌝) ∨
+          (⌜err ≠ GoInterface.nil⌝ ∗ handlerErrOk err)) }})
+
+instance ttlFnOk_persistent (tf : GoFunc) : Persistent (ttlFnOk (GF := GF) tf) := by
+  unfold ttlFnOk; infer_instance
+
+/-- **`h` is the lease handler over `waitch`, `renew` and `timeToLive` functions keeping `waitchOk`,
+`renewFnOk` and `ttlFnOk`** (persistent; lease timing S5, 2026-12-06: until then over the lessor of
+`γl`). -/
+def leaseHandlerOk (h : Loc) : IProp GF :=
+  iprop(∃ hv : go_etcd_io.etcd.server.v3.lease.leasehttp.leaseHandler, h ↦□ hv ∗
+    waitchOk hv.waitch' ∗ renewFnOk hv.renew' ∗ ttlFnOk hv.timeToLive')
+
+instance leaseHandlerOk_persistent (h : Loc) : Persistent (leaseHandlerOk (GF := GF) h) := by
   unfold leaseHandlerOk; infer_instance
 
 open Iris.ProofMode in
@@ -121,38 +175,6 @@ theorem waitBcast_receive (ch : Loc) (Q : IProp GF) :
     imod Hclose $$ Hch with -
     imodintro
     iexact HΦ'
-
-section lemmas
-variable [package_sem : go_etcd_io.etcd.server.v3.lease.Assumptions]
-
-/-- **A lease found in the history has its `ttl` field read-only**: what `l.TTL()` reads, for the
-handler's `GrantedTTL` (as `lease.leaseLiveFrom_ttl`, without the value's tie to the history). -/
-theorem leaseLiveFrom_ttlField (γl : GName) (m : Nat) (id : w64) (l : Loc) (E : CoPset)
-    (hE : ↑lease.lessorRdN ⊆ E) :
-    lease.lessorRdInv (GF := GF) γl ∗ lease.leaseLiveFrom γl m id l ⊢
-      |={E}=> ∃ t : w64, lease.lsF go!"ttl" l ↦□ t := by
-  unfold lease.lessorRdInv lease.leaseLiveFrom lease.lessorAt
-  iintro ⟨⟨%γr, #Hp, #Hinv⟩, #⟨%i, %σ, %Hi, %γr2, #Hp2, #Hidx⟩⟩
-  ihave %H2 := lease.lessorPinR_agree γl γr γr2 $$ [$Hp $Hp2]
-  subst H2
-  iinv Hinv with Hb Hclose
-  iunfold lease.lessorRdBody at Hb
-  icases Hb with ⟨%hs, %Sm, >Ha, >HS, >%Hok, >%Hmono, HU, #>Htie, Hids⟩
-  ihave %Hhs := mono_list_auth_idx_lookup γr.1 _ hs i σ $$ Ha Hidx
-  ihave #Hσ := BigSepL.bigSepL_lookup (Φ := fun _ σ => lease.ttlTie (GF := GF) σ) Hhs $$ Htie
-  iunfold lease.ttlTie at Hσ
-  icases Hσ with ⟨-, #Hm⟩
-  ihave ⟨%t', -, #Ht2⟩ := BigSepM.bigSepM_lookup (Φ := fun i x => (iprop(∃ t' : w64,
-    ⌜σ.2.2.lookup i = some t'⌝ ∗ lease.lsF go!"ttl" x ↦□ t') : IProp GF))
-    (show Iris.Std.PartialMap.get? σ.1 id = some l from Hi.2) $$ Hm
-  imod Hclose $$ [Ha HS HU Hids] with -
-  · inext; iunfold lease.lessorRdBody; iexists hs, Sm; iframe Ha HS HU Htie Hids; ipureintro
-    exact ⟨Hok, Hmono⟩
-  imodintro
-  iexists t'
-  iexact Ht2
-
-end lemmas
 
 /-- **Raft's peer protocol admits the lease handler's answers**: no `403` or `410` among them, a
 lease path is neither `/raft` nor the snapshot path (so not streamed) nor under the stream prefix,

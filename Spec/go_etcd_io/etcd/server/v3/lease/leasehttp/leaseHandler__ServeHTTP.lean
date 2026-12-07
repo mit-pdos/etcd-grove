@@ -4,7 +4,9 @@
 per-handler form of the #85 plan (issuecomment-7397436128): parametric in the network `H` and the
 address `a`, with the pure premise that `a`'s protocol admits the handler's answers
 (`leaseProtoOk`), and the per-request resource `levelTok 0` (the lessor's and the lease's level-0
-token, `lessorLvl = leaseLvl = 0`) taken and given back.
+token, `lessorLvl = leaseLvl = 0`) taken and given back. (lease timing S5, 2026-12-06, ledger) The handler
+keeps two functions instead of the lessor (`leaseHandlerOk h`, was `leaseHandlerOk h γl`), which it lends the
+token to.
 -/
 module
 
@@ -30,11 +32,11 @@ level-0 token: it returns, or panics (`Serve` recovers), with the token back and
 (`handlerDone`); every answer is an error status of `leaseErrStatuses` or a `200` (a time-to-live's at a
 `leaseTTLBodyOk` body), which `a`'s protocol admits (`leaseProtoOk`). -/
 abbrev leasehttp.leaseHandler.ServeHTTP.spec : Prop :=
-  ∀ (H : http.HttpNet GF) (a : GoString) (γl : GName) (h : Loc) (wi : GoInterfaceOk) (r : Loc)
+  ∀ (H : http.HttpNet GF) (a : GoString) (h : Loc) (wi : GoInterfaceOk) (r : Loc)
     (R : http.HReq) (γk : GName) (rd : GoInterface),
   R.host = a → leasehttp.leasePath R → leasehttp.leaseProtoOk (H.proto a) →
   ⊢ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease.leasehttp -∗
-    leasehttp.leaseHandlerOk h γl -∗
+    leasehttp.leaseHandlerOk h -∗
     http.reqAt r R rd -∗ http.bodyReader rd R [] -∗
     http.respWriter H (GoInterface.ok wi) a R γk none [] -∗ http.respHdrs (GoInterface.ok wi) [] -∗
     ⌜go.typeSetContains wi.ty _root_.Perennial.net.http.Flusher.ty = true⌝ -∗ levelTok 0 -∗

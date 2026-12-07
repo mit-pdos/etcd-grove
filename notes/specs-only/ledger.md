@@ -8,6 +8,21 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-06: `lease.Lease.refresh.spec` returns the anchor but does not relate the new expiry to it; its post gains the expiry's monotonic value (lease timing S5 stage B, §11 "Not done in stage A", item 2 of stage B's plan)
+
+- **Spec.** `lease.Lease.refresh.spec` (`Spec/go_etcd_io/etcd/server/v3/lease/Lease__refresh.lean`). SpecPlan: no
+  clock in its `refresh`; no edit.
+- **Defect.** The post gives `leaseAnchor (some a)` and the new `expiry` `e'` with nothing tying them: `realExpiry e'
+  (some a)` cannot be computed from the TTL, so no promise `X ≤ E` can be minted at `refresh`.
+- **Evidence.** `lease.go`'s `refresh`: `time.Now().Add(extend + time.Duration(l.getRemainingTTL())*time.Second)`;
+  Go's `Time.Add` keeps the monotonic reading as `t.ext + d` (or drops it); `time.Now`'s reading is `mono − s`.
+- **Change (before → after).** Post `… ∗ Q a.τ a.n a.mono` → `… ∗ Q a.τ a.n a.mono ∗ ⌜e'.hasMono = true → e'.ext' =
+  a.mono − a.s + (d + (if 0 < sint.Z r then r else t) * W64 1000000000)⌝` (machine words: Go's wrapping
+  `Duration` arithmetic, exact). A strengthening; its proof takes `time.Time.Add.monoSpec`
+  (`Spec/time/Time__AddMono.lean`), interim axiom `time.Time.Add.interim_mono_wp_proof` until Perennial's `Time.Add`
+  spec says it (`notes/perennial-changes.md`, 2026-12-06).
+- **Decision.** Taken (a strengthening; coordinator's point (1) of the stage A handoff).
+
 ## 2026-12-06: `leasehttp.NewHandler.spec` and `leasehttp.leaseHandlerOk` re-stated over the handler's function fields: the lease-timing fix moved the lessor calls into the server (`leaseRenewAsPrimary`, `leaseTimeToLiveAsPrimary`) (lease timing S5)
 
 - **Spec.** `Spec/go_etcd_io/etcd/server/v3/lease/leasehttp/NewHandler.lean`, the definitions `leasehttp.leaseHandlerOk`
@@ -22321,3 +22336,39 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   `peerMemberPromoteHandler.ServeHTTP.wp_proofRaft` — premise only; producers asembleRangeResponse.lean:312,
   executeTxn.lean:479/939).
 - **Decision.** OK with the check (coordinator-E, #81 7454307679).
+
+## 2026-12-06 — `bootCfgOk`: the lessor's handover slack (lease timing S5 stage B, #90; branch `lease-s5b/2026-12-06`)
+
+- **Spec.** `bootCfgOk` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/InvBoot.lean`), the configuration premise of
+  `NewServer.spec`, `NewServerR.spec`, `bootstrap*`'s contracts and the examples' boot bridges. Before: seven
+  conjuncts ending `cfg.UnsafeNoFsync' = false`. After: an eighth, `config.leaseExtOk cfg.LeasePromoteExtension'`
+  (`LeasePromoteExtension ≤ 0`, the default, or `≥ 3`ns; `Proof/go_etcd_io/etcd/server/v3/config/LeaseWindow.lean`).
+- **Defect.** At etcd `102a12b5d8` `Start` attaches `leasePrimaryLoop`, whose `time.NewTicker(LeaseLocalAckWindow()/2)`
+  panics when the window's half is 0, at an extension of 1 or 2ns (`nonissues/etcd-lease-primary-ticker-tiny-extension.md`):
+  the old premise covered configurations where Go panics.
+- **Evidence.** `config.leaseDelta_half_pos`; every example's configuration literal leaves the field zero
+  (`etcdstart.bootCfgOk_of`'s new hypothesis `hlpe`, `rfl` at its call sites).
+- **Direction.** A stronger premise on a configuration field no example sets; no top-level statement changes (the
+  examples discharge it by `rfl`).
+- **Decision.** Proposed (lease-s5b), for the caller's review.
+
+## 2026-12-07 — `srvReadyCloser`, `srvStarted`: the lease-primary loop's slots (lease timing S5 stage B, #90; branch `lease-s5b/2026-12-06`)
+
+- **Spec.** `srvReadyCloser s E` (`InvMonitors.lean`), what `NewServer.spec`/`NewServerR.spec` leave and `Start.spec`
+  takes; `srvStarted` and `srvStartReadN` (`InvStart.lean`), `start.spec`'s post and `Start.spec`'s reader stock;
+  `publishV3.spec`'s pre. Before: `srvReadyCloser := srvReadyCh ∗ srvAttrsRO ∗ srvLeadTimeReader ∗ E.RD`, which
+  `publishV3` took whole; `srvStartReadN := actualMaxReaders - srvRevokePoolN`. After: `srvReadyCloser` gains a last
+  conjunct `srvLeaseLoopRes s E := srvLeadTimeReader s ∗ E.RD ∗ srvLgReader s`, and `publishV3.spec` takes
+  `srvPublishRes s E` (the old four conjuncts, unchanged); `srvStarted` gains `"Hlrd" ∷ srvReadReader s γr`, and
+  `srvStartReadN` is one less.
+- **Defect.** At etcd `102a12b5d8` `Start` attaches `leasePrimaryLoop`, which runs for the server's life holding a
+  `read` reader slot, a `leadTimeMu` reader slot (with the transport's), the auth store's reader `E.RD` and an `lgMu`
+  reader slot (`EtcdServer.leasePrimaryLoop.spec`'s pre); `Start`'s pre had none to spare (its two `srvLgReader`s
+  go to `monitorFileDescriptor` and its post; every `read` slot to its post's `srvStartReaders`).
+- **Evidence.** `EtcdServer__Start.lean`'s `GoAttach(s.leasePrimaryLoop)`; `NewServer` discarded the rests it now
+  draws the extra slots from (`leadTimeMu`'s, the transport's and `E.RD`'s after `srvReadyCloser`'s, `lgMu`'s after
+  `Start`'s stock of two); the `read` slot is one of `start`'s `NewRead` slots.
+- **Direction.** A larger resource handed from `NewServer` to `Start` (its name unchanged, so the examples that pass
+  it whole are unchanged), one fewer `read` slot in `Start`'s post (`srvStartReadN`, which the examples take through
+  `etcdstart.memberReadN`); no top-level statement changes.
+- **Decision.** Proposed (lease-s5b, fork C), for the caller's review.
