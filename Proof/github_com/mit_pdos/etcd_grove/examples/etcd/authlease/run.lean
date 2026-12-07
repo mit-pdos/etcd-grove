@@ -104,7 +104,7 @@ instance srvdWL_persistent (s : Loc) (x : GMember × MemberG GF) (w : Wit GF) :
 /-- **A member served with its Lease service** (`Run`'s `Serve` step, for a member in the revocable
 lease mode): authN's `serve_member`, then `etcdstart.lease_served_on` from its `leaseReady`; on
 success, `serve_member`'s served facts and the member's Lease service with auth on. -/
-theorem serve_member_lease [HasExt reflectExt] [HasExt idIssueExt]
+theorem serve_member_lease [HasExt clockExt] [HasExt reflectExt] [HasExt idIssueExt]
     (wp_Serve : etcdstart.Serve.spec (GF := GF) (hG := hG))
     (wp_BcryptCost : auth.authStore.BcryptCost.spec (GF := GF) (hG := hG))
     (hP : mvcc.api.persistent.law (GF := GF))
@@ -317,7 +317,7 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.etcd.authlease.A
 
 set_option maxHeartbeats 3200000 in
 set_option maxRecDepth 10000 in
-theorem run.wp_proof [HasExt reflectExt]
+theorem run.wp_proof [HasExt clockExt] [HasExt reflectExt]
     (wp_Serve : etcdstart.Serve.spec (GF := GF) (hG := hG))
     (wp_NewClient : etcdstart.NewClient.spec (GF := GF) (hG := hG))
     (wp_BcryptCost : auth.authStore.BcryptCost.spec (GF := GF) (hG := hG))

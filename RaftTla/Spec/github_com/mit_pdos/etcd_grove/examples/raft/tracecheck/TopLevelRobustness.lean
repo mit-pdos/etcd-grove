@@ -40,7 +40,7 @@ open Iris Iris.BI Iris.ProofMode go_etcd_io.raft.v3 TraceCheck
 
 section closed
 
-attribute [local instance] trivialExts trivialExtsSemantics trivialExtsInterp trivialExts_hasExt
+attribute [local instance] trivialExts trivialExtsSemantics trivialExtsInterp trivialExts_hasExt trivialExts_hasClock
 
 variable [go_gctx : GoGlobalContext]
 

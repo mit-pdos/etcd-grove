@@ -43,7 +43,7 @@ namespace etcd_dist
 open Iris Iris.BI Iris.ProgramLogic Robustness go_etcd_io.raft.v3 Net
 
 attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNetExts_hasIdIssue
-  etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSemStall GooseGlobalGS.gooseInvGS
+  etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSemStall GooseGlobalGS.gooseInvGS etcdNetExts_hasClock
 
 /-- Every machine of a deployment starts with its files as on disk. -/
 theorem machines_fsInit [GoGlobalContext] [GoSemanticsFunctions] {d : Deployment} {σs σc σn : List state} {m : Expr × state}

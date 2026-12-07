@@ -23,6 +23,7 @@ open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3.lease lease
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [HasExt clockExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
@@ -36,6 +37,7 @@ theorem lease.lessor.expireExists.wp_proof
     lease.lessor.expireExists.spec (GF := GF) (hG := hG) := by
   intro lp lm np dm dn M ri
   wp_start as ⟨Hlm, HM, Hnp, Hn, #Hri⟩
+  imod machineClockLb_min with #Hmclk
   ihave #Htpkg : isPkgInit (PROP := IProp GF) pkg_id.time $$ []
   · iPkgInit
   iunfold notifierAt at Hn
@@ -78,7 +80,7 @@ theorem lease.lessor.expireExists.wp_proof
     ileft; ipureintro; rfl
   rw [decide_eq_false hl]
   (try wp_auto)
-  wp_apply time.wp_Now as %now -
+  wp_apply (time.wp_Now _) $$ [$Hmclk] as %now -
   (try wp_auto)
   icases notifierAtM_time np N id p Hid $$ Hn with ⟨⟨%t, Ht⟩, Hback⟩
   (try wp_auto)

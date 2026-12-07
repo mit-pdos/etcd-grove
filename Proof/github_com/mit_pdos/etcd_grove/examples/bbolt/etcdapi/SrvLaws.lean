@@ -430,6 +430,41 @@ theorem stEnd_prefix {es evs : List Ev} (h : es <+: evs) : stEnd es = stOf evs (
   unfold stEnd stOf nCommits
   rw [commitsOf_append, List.take_left]
 
+/-- **A writing session's share of the writer right** (R4-A): the `live c` phase keeps a share of bbolt's writer right
+of `c.γ` (`srvPhase`); a holder of a fraction of the cell at `live c` takes half of it, for its `Begin(true)`. -/
+theorem srvWrShare (g : Nat) (sn : SrvNames) (c : DbCfg) (q : Qp) :
+    srvCtx (GF := GF) g sn ∗ srvCell sn q (.live c) ⊢
+      |NC={⊤}=> srvCell sn q (.live c) ∗ ∃ q' : Qp, bbolt.boltWr c.γ q' false := by
+  unfold srvCtx srvInv
+  iintro ⟨#Hsrv, Hcell⟩ Hnc
+  ihave Hacc := inv_nc_acc (P := srvLive g sn) (Q := srvDead sn) srvN_sub_top $$ Hsrv
+  imod Hacc $$ Hnc with ⟨Hnc, Hl, Hclose⟩
+  unfold srvLive srvCell
+  imod later_exists_except0 $$ Hl with ⟨%evs, Hl⟩
+  imod later_exists_except0 $$ Hl with ⟨%δ, Hl⟩
+  imod later_exists_except0 $$ Hl with ⟨%cc, Hl⟩
+  icases Hl with ⟨>Hg, >Hc, Hp⟩
+  icombine Hcell Hc gives %hcc
+  obtain ⟨-, hcc⟩ := hcc
+  subst hcc
+  unfold srvPhase
+  icases Hp with ⟨Hrec, Hs, Hxc, Hw⟩
+  imod later_exists_except0 $$ Hw with ⟨%qw, >Hw⟩
+  rw [← Qp.half_add_half qw]
+  icases bbolt.boltWr_split c.γ qw.half qw.half false $$ Hw with ⟨Hw, Hw'⟩
+  imod Hclose $$ [Hg Hc Hrec Hs Hxc Hw] with -
+  · inext
+    iexists evs, δ, SrvCell.live c
+    iframe Hg Hc
+    dsimp only
+    iframe Hrec Hs Hxc
+    iexists qw.half
+    iexact Hw
+  imodintro
+  iframe Hnc Hcell
+  iexists qw.half
+  iexact Hw'
+
 theorem srvVals_law_holds : srvVals.law (GF := GF) := by
   intro g sn c q es
   unfold srvCtx srvInv
@@ -1155,7 +1190,7 @@ opening's; the caller's half of the data, the closer and the claims go to `live`
 theorem srvOpened_law_holds : srvOpened.law (GF := GF) := by
   intro g sn γ i D h ht hlvl hcur
   unfold srvCtx srvInv
-  iintro ⟨#Hsrv, Hcell, Hdb, #HnC, Htmp, Htd, #Hino, Hst, Hcl, #Hsy⟩ Hnc
+  iintro ⟨#Hsrv, Hcell, Hdb, #HnC, Htmp, Htd, #Hino, Hst, Hcl, #Hsy, Hwr⟩ Hnc
   ihave Hacc := inv_nc_acc (P := srvLive g sn) (Q := srvDead sn) srvN_sub_top $$ Hsrv
   imod Hacc $$ Hnc with ⟨Hnc, Hl, Hclose⟩
   unfold srvLive srvCell
@@ -1185,7 +1220,7 @@ theorem srvOpened_law_holds : srvOpened.law (GF := GF) := by
   subst hD hν
   imod ghostVar_update_halves (SrvCell.live ⟨γ, i, ν', nCommits evs⟩) sn.cell _ _ $$ Hcell Hc
     with ⟨Hcell, Hc⟩
-  imod Hclose $$ [Hg Hc Hhole Hh Hcl' Hst Hcl Hdb Htmp Htd] with -
+  imod Hclose $$ [Hg Hc Hhole Hh Hcl' Hst Hcl Hdb Htmp Htd Hwr] with -
   · inext
     iexists evs, δ, SrvCell.live ⟨γ, i, ν', nCommits evs⟩
     iframe Hg Hc
@@ -1207,8 +1242,11 @@ theorem srvOpened_law_holds : srvOpened.law (GF := GF) := by
       iframe Hcl' HnC
       ipureintro; exact hcur
     iframe Hst Hcl
-    iexists h', ht
-    iframe
+    isplitl [Hdb Htmp Htd]
+    · iexists h', ht
+      iframe
+    iexists 1
+    iexact Hwr
   imodintro
   iframe Hnc
   iexists ⟨γ, i, ν', nCommits evs⟩
@@ -1315,14 +1353,14 @@ theorem srvLend_law_holds : srvLend.law (GF := GF) := by
     iframe Hgs Hev Hdur Hg' Hoks Hsp
     ipureintro; exact ⟨hgs, hwf⟩
   unfold srvPhase
-  icases Hp with ⟨Hrec, >Hs, >Hxc⟩
+  icases Hp with ⟨Hrec, >Hs, >Hxc, Hwr⟩
   imod ghostVar_update_halves (SrvCell.lent c evs) sn.cell _ _ $$ Hcell Hc with ⟨Hcell, Hc⟩
-  imod Hclose $$ [Hg Hc Hrec] with -
+  imod Hclose $$ [Hg Hc Hrec Hwr] with -
   · inext
     iexists evs, δ, SrvCell.lent c evs
     iframe Hg Hc
     dsimp only
-    iframe Hrec
+    iframe Hrec Hwr
     ipureintro; rfl
   imodintro
   iframe Hnc
@@ -1346,15 +1384,15 @@ theorem srvUnlend_law_holds : srvUnlend.law (GF := GF) := by
   obtain ⟨-, hcc⟩ := hcc
   subst hcc
   unfold srvPhase
-  icases Hp with ⟨>%he, Hrec⟩
+  icases Hp with ⟨>%he, Hrec, Hwr⟩
   subst he
   imod ghostVar_update_halves (SrvCell.live c) sn.cell _ _ $$ Hcell Hc with ⟨Hcell, Hc⟩
-  imod Hclose $$ [Hg Hc Hrec Hs Hxc] with -
+  imod Hclose $$ [Hg Hc Hrec Hs Hxc Hwr] with -
   · inext
     iexists evs', δ, SrvCell.live c
     iframe Hg Hc
     dsimp only
-    iframe Hrec Hs Hxc
+    iframe Hrec Hs Hxc Hwr
   imodintro
   iframe Hnc Hcell
 
@@ -1379,7 +1417,7 @@ theorem srvClose_law_holds : srvClose.law (GF := GF) := by
   obtain ⟨-, hcc⟩ := hcc
   subst hcc
   unfold srvPhase srvRec
-  icases Hp with ⟨>%he, Hr⟩
+  icases Hp with ⟨>%he, Hr, Hwr⟩
   subst he
   icases Hr with ⟨>%hc, Hx, #Hino, #Hsy, Hcl⟩
   imod later_exists_except0 $$ Hx with ⟨%jx, Hx⟩
@@ -1395,11 +1433,12 @@ theorem srvClose_law_holds : srvClose.law (GF := GF) := by
   · -- abort: the record back
     iintro Hrec
     imod Hmc with -
-    imod Hclose $$ [Hg Hc Hrec Hcl] with -
+    imod Hclose $$ [Hg Hc Hrec Hcl Hwr] with -
     · inext
       iexists evs', δ, SrvCell.lent c evs'
       iframe Hg Hc
       dsimp only
+      iframe Hwr
       isplitr
       · ipureintro; rfl
       iframe Hino Hsy
@@ -1900,7 +1939,7 @@ theorem srvPhase_crash (Q : Fs.OsState → Fs.OsState → Prop)
   | lent c evs0 =>
     iintro #Hsh Hp Hr
     unfold srvPhase
-    icases Hp with ⟨-, Hp⟩
+    icases Hp with ⟨-, Hp, -⟩
     iapply srvRec_crash Q L L' hQ V' R j c evs δ $$ Hsh Hp Hr
   | closed evs0 h =>
     iintro #Hsh Hp Hr

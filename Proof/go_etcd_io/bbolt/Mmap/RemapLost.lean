@@ -69,8 +69,9 @@ theorem wtxCore_rebase (K : BC) (tx : Loc) (r : TxReg) (m : Bool) (X : WX) (b : 
     wtxCore (GF := GF) K tx r m X ∗ viewBase r { X.v with base := b } ⊢
       wtxCore K tx r m (X.rebase b) := by
   unfold wtxCore
-  iintro ⟨⟨Hpkg, Hc, %Hp, Hreg, Hh, Hf, Hbk, Hnl, Hdb, -, Hst⟩, Hv⟩
+  iintro ⟨⟨Hpkg, Hc, %Hp, Hreg, Hh, Hf, Hbk, Hnl, Hdb, -, Hst, Hln⟩, Hv⟩
   ihave Hh := wtxHeap_rebase tx (DFrac.own 1) X b hcov $$ Hh
+  ihave Hln := loanL_rebase (g := r.n.loan) (q := 1) X b $$ Hln
   iframe
   ipureintro; exact Hp
 
@@ -161,7 +162,7 @@ theorem wdbLost'_intro (fr : Bool) (K : BC) (tx : Loc) (v : View) (w : WDb) (hok
       K.db.[DB, go!"opened"] ↦{DFrac.own (1 : Qp).half} true -∗
       (K.db.[DB, go!"ops"]).[dbOps, go!"writeAt"] ↦{DFrac.own (1 : Qp).half}
         methods (go.GoType.PointerType os.File.ty) go!"WriteAt" #w.f -∗
-      K.db.[DB, go!"rwtx"] ↦ tx -∗ K.db.[DB, go!"file"] ↦{DFrac.own (1 : Qp).half} w.f -∗
+      K.db.[DB, go!"rwtx"] ↦{DFrac.own (1 : Qp).half} tx -∗ K.db.[DB, go!"file"] ↦{DFrac.own (1 : Qp).half} w.f -∗
       dbPathLk K.db K.p w.fd -∗
       K.db.[DB, go!"datasz"] ↦ W64 0 -∗
       mapFields K.db (DFrac.own (1 : Qp).half.half) (none : MapSt) -∗

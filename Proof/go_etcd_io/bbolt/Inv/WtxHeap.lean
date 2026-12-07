@@ -5,7 +5,8 @@ and dead objects (A3), the handles' `FillPercent` fields beside their points-tos
 and the root bucket's (`rootFill`, B6.5).
 
 A slice the writer keeps is in the view (`Src.view`: a pure fact), or persistent heap bytes
-(`Src.own`: `↦*□`, the cloned keys and `Put`'s values), or stale. A live object's slices carry
+(`Src.own`: `↦*□`, the cloned keys), lent (`Src.loan`: the loan's persistent fragment of the
+writer's ledger, R6), or stale. A live object's slices carry
 their facts; a dead object keeps only its points-tos. A bucket's `page` field is read only while
 it is view-backed (`PageSt.view`, N2).
 -/
@@ -13,6 +14,7 @@ module
 
 public import Proof.go_etcd_io.bbolt.Inv.Store
 public import Proof.go_etcd_io.bbolt.Model.LTree
+public import Proof.go_etcd_io.bbolt.Inv.LoanDefs
 
 @[expose] public section
 
@@ -42,6 +44,8 @@ def srcOwn (v : View) (s : GoSlice) (src : Src) (bs : List w8) : IProp GF :=
   | .view => iprop(⌜inViewAt v s bs⌝)
   | .own _ => iprop(s ↦*□ bs)
   | .stale => iprop(True)
+  | .loan γ i => iprop(∃ dv : DFrac, i ↪[γ]□ ((s, dv, bs) : LoanX) ∗
+      ⌜bs.length = sint.nat s.len ∧ 0 ≤ sint.Z s.len⌝)
 
 omit hos in
 /-- A kept slice's source is persistent (a pure fact, persistent bytes, or nothing). -/

@@ -17,6 +17,7 @@ to generators.
 module
 
 public import Perennial.GooseLang.Ext.Reflect.Specs
+public import Perennial.GooseLang.Ext.Clock.Specs
 public import Perennial.GooseLang.Lifting
 public import Perennial.GooseLang.Countable
 public import Perennial.Ghost.GhostVar
@@ -415,13 +416,13 @@ section closed
 
 /-- A program whose only extension is the issue record. Last, Go's reflection (`reflectExt`, stateless: it steps only on
 `internal/reflectcore`'s primitive calls), as for every Go program. -/
-@[reducible] def idIssueExts : GooseExts := ⟨[idIssueExt, reflectExt]⟩
+@[reducible] def idIssueExts : GooseExts := ⟨[idIssueExt, reflectExt, clockExt]⟩
 
 attribute [local instance] idIssueExts
 
-@[reducible] def idIssueExtsSemantics : GooseSemantics := ⟨(idIssue_semantics, reflect_semantics, ⟨⟩)⟩
+@[reducible] def idIssueExtsSemantics : GooseSemantics := ⟨(idIssue_semantics, reflect_semantics, clock_semantics, ⟨⟩)⟩
 
-@[reducible] def idIssueExtsInterp : GooseInterp := ⟨(idIssue_interp, reflect_interp, ⟨⟩)⟩
+@[reducible] def idIssueExtsInterp : GooseInterp := ⟨(idIssue_interp, reflect_interp, clock_interp, ⟨⟩)⟩
 
 attribute [local instance] idIssueExtsSemantics idIssueExtsInterp
 
@@ -435,6 +436,13 @@ theorem idIssueExts_hasExt : HasExt idIssueExt where
 /-- The programs have Go's reflection extension (`reflectExt`, stateless: it steps only on
 `internal/reflectcore`'s primitive calls; by computation). -/
 theorem idIssueExts_hasReflect : HasExt reflectExt where
+  registered := rfl
+  sem_eq := rfl
+  interp_eq := rfl
+
+/-- The programs have the clock extension (`clockExt`, Perennial's: the machines' monotonic
+clocks, which `time.now` reads; by computation). -/
+theorem idIssueExts_hasClock : HasExt clockExt where
   registered := rfl
   sem_eq := rfl
   interp_eq := rfl

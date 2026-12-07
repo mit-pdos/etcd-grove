@@ -279,9 +279,9 @@ macro "open_ret" : tactic => `(tactic| (
   isplitr
   · ipureintro; exact ⟨rfl, hBl, hl⟩
   iframe Hst'
-  unfold isBolt boltIno boltCloser
+  unfold isBolt boltIno boltCloser boltWr
   rw [bnsOf_mkGs]
-  iframe Hclo
+  iframe Hclo Hbwr
   isplitr
   · iexact Hbolt
   isplitr
@@ -420,7 +420,7 @@ private theorem Open.wp_proofG [sync.Assumptions] [ExtSemantics fsExt] [FsSemOk]
         (∃ x : X, Back x ∗
           ((⌜err = GoInterface.nil⌝ ∗ ∃ (γ : BoltName) (i : Ino),
               ⌜γ.ns = N ∧ γ.lvl = lv ∧ Good x i⌝ ∗ isBolt db γ ∗ boltIno γ i ∗ boltState γ 1 D ∗
-              boltCloser γ ∗ (⌜Sy⌝ -∗ boltSyncs γ)) ∨
+              boltCloser γ ∗ boltWr γ 1 false ∗ (⌜Sy⌝ -∗ boltSyncs γ)) ∨
            ⌜err ≠ GoInterface.nil ∧ Ek⌝)) }} := by
   wp_start as ⟨#Hos, %HN, Hph, Hopts, HW, %Hok, Hlgr⟩
   ihave %Hoptnn := optsAt_nonnull _ _ _ $$ Hopts
@@ -1169,7 +1169,7 @@ private theorem Open.wp_proofG [sync.Assumptions] [ExtSemantics fsExt] [FsSemOk]
     iframe; iframe #
     done
   iunfold lfPost at Hlf
-  icases Hlf with ⟨%fl, %fli, #Hcore, #Hpl, Hw, Hst, Hflo, Hsp, Hcls, Hopn, Hclo, %Hwok⟩
+  icases Hlf with ⟨%fl, %fli, #Hcore, #Hpl, Hw, Hst, Hflo, Hsp, Hcls, Hopn, Hclo, Hwro, Hrwh, %Hwok⟩
   -- the client's committed data (`st`'s other half, the token, the crash part)
   ihave Hstate : boltStateDef (GF := GF) B 1 (treeData C) $$ [Hst1 Hbq Hseed]
   · unfold boltStateDef boltStateVDef; iexists C.txid; iframe
@@ -1193,7 +1193,7 @@ private theorem Open.wp_proofG [sync.Assumptions] [ExtSemantics fsExt] [FsSemOk]
   · -- `NoFreelistSync` (`Open.spec`'s options): done, no `hasSyncedFreelist()` call
     have hOW := open_writer (GF := GF) ⊤ B N dbl { p with cs := cs } sp _ Hwok
     rw [hWC, hWfl, hWfli] at hOW
-    imod hOW $$ [Hcore Hpl rwlock Hw Hst Hflo Hsp Hcls Hopn] with #Hbolt
+    imod hOW $$ [Hcore Hpl rwlock Hw Hst Hflo Hsp Hcls Hopn Hwro Hrwh] with ⟨#Hbolt, Hbwr⟩
     · iframe; iframe #
     open_ok
 
@@ -1272,7 +1272,7 @@ private theorem Open.wp_proofGC [sync.Assumptions] [ExtSemantics fsExt] [FsSemOk
     (hGPS : DB.getPageSize.spec_own (GF := GF) (hG := hG))
     (hMmapB : DB.mmapUnlocked.spec_ownB (GF := GF) (hG := hG))
     (hLoad : DB.loadFreelist.spec_open (GF := GF) (hG := hG))
-    (hFdsC : fdatasync.specC (GF := GF) (hG := hG))
+    (hFds : fdatasync.spec (GF := GF) (hG := hG))
     (hPzC : DB.poisonInvalidMeta.spec_ownC (GF := GF) (hG := hG))
     (hclose : DB.close.spec_owned (GF := GF) (hG := hG))
     (hLogger : DB.Logger.spec (GF := GF) (hG := hG))
@@ -1297,8 +1297,8 @@ private theorem Open.wp_proofGC [sync.Assumptions] [ExtSemantics fsExt] [FsSemOk
     {{ (db : Loc) (err : GoInterface), RET (PairV #db #err); optsAt opts dq o ∗ W ∗
         (∃ x : X, Back x ∗
           ((⌜err = GoInterface.nil⌝ ∗ ∃ (γ : BoltName) (i : Ino), ⌜γ.ns = N ∧ γ.lvl = lv ∧ Good x i⌝ ∗
-              isBolt db γ ∗ boltIno γ i ∗ boltState γ (1 : Qp).half D ∗ boltCloser γ ∗ boltSyncs γ ∗
-              Q γ i ∗ osCommittedO (GF := GF) (Xo x)) ∨
+              isBolt db γ ∗ boltIno γ i ∗ boltState γ (1 : Qp).half D ∗ boltCloser γ ∗ boltWr γ 1 false ∗
+              boltSyncs γ ∗ Q γ i ∗ osCommittedO (GF := GF) (Xo x)) ∨
            ⌜err ≠ GoInterface.nil ∧ Ek⌝)) }} := by
   wp_start as ⟨#Hos, %HN, Hph, Hopts, HW, %Hok, Hlgr⟩
   ihave %Hoptnn := optsAt_nonnull _ _ _ $$ Hopts
@@ -1776,7 +1776,7 @@ private theorem Open.wp_proofGC [sync.Assumptions] [ExtSemantics fsExt] [FsSemOk
     try wp_auto
     icases Hr with (⟨Hm, Hb⟩ | ⟨%pg, %m', %ys, %Hpz, Hm, Hys, Hb0, Hb2⟩)
     · -- both metas valid, nothing written: nothing to sync but what was (`L = []`)
-      wp_apply fdatasync.wp_RC hFdsC dbl f fd p C [] m [] (fun _ => []) (DFrac.own 1) (DFrac.own 1) c (Xo x)
+      wp_apply fdatasync.wp_RC hFds dbl f fd p C [] m [] (fun _ => []) (DFrac.own 1) (DFrac.own 1) c (Xo x)
           hpc hns (fun _ => ⟨List.nodup_nil, (fun s hs => by cases hs), (fun r hr => by cases hr)⟩)
         $$ [file Hf Hfdo Hm] as %serr ⟨file, Hf, Hfdo, -, Hsr⟩
       · iframe; iframe #
@@ -1797,7 +1797,7 @@ private theorem Open.wp_proofGC [sync.Assumptions] [ExtSemantics fsExt] [FsSemOk
       obtain ⟨hpgz, hsz', hmp', hys⟩ := Hpz
       imod openNames_cur B C (C.setSlot (pzSlot C) pg) (treeData_setSlot _ _ _) (setSlot_txid _ _ _)
         $$ Hnames with Hnames
-      wp_apply fdatasync.wp_PzC hFdsC dbl f fd p c C pg m' (4096 * pzSlot C) ys (DFrac.own 1) (DFrac.own 1)
+      wp_apply fdatasync.wp_PzC hFds dbl f fd p c C pg m' (4096 * pzSlot C) ys (DFrac.own 1) (DFrac.own 1)
         (Xo x) hpc hns rfl hys $$ [file Hf Hfdo Hm Hys] as %serr ⟨file, Hf, Hfdo, %hse, %m2, %ys', Hm, HC, Hys, %Hm2⟩
       · iframe; iframe #
       subst hse
@@ -1969,7 +1969,7 @@ private theorem Open.wp_proofGC [sync.Assumptions] [ExtSemantics fsExt] [FsSemOk
     iframe; iframe #
     done
   iunfold lfPost at Hlf
-  icases Hlf with ⟨%fl, %fli, #Hcore, #Hpl, Hw, Hst, Hflo, Hsp, Hcls, Hopn, Hclo, %Hwok⟩
+  icases Hlf with ⟨%fl, %fli, #Hcore, #Hpl, Hw, Hst, Hflo, Hsp, Hcls, Hopn, Hclo, Hwro, Hrwh, %Hwok⟩
   have hWC : (lfW C2 base L { m2 with maps := GMap.singleton base L } xs2 f fd fl fli).C = C2 := rfl
   have hWfl : (lfW C2 base L { m2 with maps := GMap.singleton base L } xs2 f fd fl fli).fl = fl := rfl
   have hWfli : (lfW C2 base L { m2 with maps := GMap.singleton base L } xs2 f fd fl fli).fli = fli :=
@@ -1982,7 +1982,7 @@ private theorem Open.wp_proofGC [sync.Assumptions] [ExtSemantics fsExt] [FsSemOk
   -- `NoFreelistSync` (the options'): done, no `hasSyncedFreelist()` call
   have hOW := open_writer (GF := GF) ⊤ B N dbl p sp _ Hwok
   rw [hWC, hWfl, hWfli] at hOW
-  imod hOW $$ [Hcore Hpl rwlock Hw Hst Hflo Hsp Hcls Hopn] with #Hbolt
+  imod hOW $$ [Hcore Hpl rwlock Hw Hst Hflo Hsp Hcls Hopn Hwro Hrwh] with ⟨#Hbolt, Hbwr⟩
   · iframe; iframe #
   -- success: `db` written under the page pool's protocol, the client's half of the committed data
   ihave Hst' : boltState (GF := GF) ⟨mkGs B, N, B.lvl⟩ (1 : Qp).half D $$ [Hcst]
@@ -2010,9 +2010,9 @@ private theorem Open.wp_proofGC [sync.Assumptions] [ExtSemantics fsExt] [FsSemOk
   isplitr
   · ipureintro; exact ⟨rfl, hBl, hgood⟩
   iframe Hst' HQ HC
-  unfold isBolt boltIno boltCloser
+  unfold isBolt boltIno boltCloser boltWr
   rw [bnsOf_mkGs]
-  iframe Hclo
+  iframe Hclo Hbwr
   isplitr
   · iexact Hbolt
   isplitr
@@ -2552,7 +2552,6 @@ theorem Open.wp_proof [sync.Assumptions]
     (hLoad : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt], DB.loadFreelist.spec_open (GF := GF) (hG := hG))
     (hSync : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt], DB.hasSyncedFreelist.spec (GF := GF) (hG := hG))
     (hFds : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt], fdatasync.spec (GF := GF) (hG := hG))
-    (hFdsC : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt], fdatasync.specC (GF := GF) (hG := hG))
     (hPoison : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt],
       DB.poisonInvalidMeta.spec (GF := GF) (hG := hG))
     (hBegin : DB.Begin.spec (GF := GF) (hG := hG))
@@ -2608,12 +2607,12 @@ theorem Open.wp_proof [sync.Assumptions]
     iframe
   iexists oc
   iframe Ho
-  icases Hr with (⟨%Hne, %γ, %i, %Hg, Hb, Hi, Hs, Hc, Hy⟩ | %He)
+  icases Hr with (⟨%Hne, %γ, %i, %Hg, Hb, Hi, Hs, Hc, Hw, Hy⟩ | %He)
   · ileft
     isplitr
     · ipureintro; exact Hne
     iexists γ, i
-    iframe Hb Hi Hs Hc Hy
+    iframe Hb Hi Hs Hc Hw Hy
     isplitr
     · ipureintro; exact Hg
     rcases oc with _ | ⟨x, s, i0⟩ <;> (unfold openDur; iempintro)
@@ -2641,7 +2640,7 @@ theorem Open.wp_proof [sync.Assumptions]
   iintro %Φ ⟨#Hpkg, #Hos, %HN, #Hsi, Hp, Hperm, ⟨Hown, Hau⟩, Hopts, %Hok, Hlgr⟩ HΦ
   icases optsAtSyncs_elim' opts dqo o $$ Hopts with ⟨%v, Hv, %hv⟩
   icases pt_split_half opts v dqo $$ Hv with ⟨Hv1, Hv2⟩
-  iapply Open.wp_proofGC hName hFlock hStat hSize hNI hGPS hMmapB hLoad hFdsC hPzC hclose
+  iapply Open.wp_proofGC hName hFlock hStat hSize hNI hGPS hMmapB hLoad hFds hPzC hclose
     hLogger hOptStr hModeStr hInitC _ _ _ _ N l (child d b) mode opts (dfHalf dqo) o D Q
     (¬ PathFits (child d b)) (opts ↦{dfHalf dqo} v) hfs
     (optsW_timeout False opts (dfHalf dqo) v hv.2.1)
@@ -2672,12 +2671,12 @@ theorem Open.wp_proof [sync.Assumptions]
     iframe
   iexists oc
   iframe Ho
-  icases Hr with (⟨%Hne, %γ, %i, %Hg, Hb, Hi, Hs, Hc, Hy, HQ, HC⟩ | %He)
+  icases Hr with (⟨%Hne, %γ, %i, %Hg, Hb, Hi, Hs, Hc, Hw, Hy, HQ, HC⟩ | %He)
   · ileft
     isplitr
     · ipureintro; exact Hne
     iexists γ, i
-    iframe Hb Hi Hs Hc Hy HQ
+    iframe Hb Hi Hs Hc Hw Hy HQ
     isplitr
     · ipureintro; exact Hg
     rcases oc with _ | ⟨x, s, i0⟩

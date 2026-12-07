@@ -228,7 +228,7 @@ section good
 variable [QpCfg] [π : NetProtoGS]
 
 /-- **The orchestrator's machine** (see the file header). -/
-theorem wp_orchProg [ρ : RemoteGS] (wp_Orch : Orch.spec (GF := GF) (hG := hG)) (γ : QNames)
+theorem wp_orchProg [HasExt clockExt] [ρ : RemoteGS] (wp_Orch : Orch.spec (GF := GF) (hG := hG)) (γ : QNames)
     (γp : PendNames) (hrb : receiptBound GF ≤ 2 ^ 63) :
     ⊢ orchShare (G := hG.goose_globalGS) γ γp -∗
       ownGoState (hG := hG.goose_localGS.goose_go_stateGS) ∅ -∗
@@ -248,7 +248,7 @@ theorem wp_orchProg [ρ : RemoteGS] (wp_Orch : Orch.spec (GF := GF) (hG := hG)) 
   ipureintro; rfl
 
 /-- **Client `c`'s machine** (see the file header). -/
-theorem wp_clientProg [ρ : RemoteGS] (wp_Client : Client.spec (GF := GF) (hG := hG)) (γ : QNames)
+theorem wp_clientProg [HasExt clockExt] [ρ : RemoteGS] (wp_Client : Client.spec (GF := GF) (hG := hG)) (γ : QNames)
     (c : Nat) (hc : c < nC) :
     ⊢ clientShare (G := hG.goose_globalGS) γ c -∗
       ownGoState (hG := hG.goose_localGS.goose_go_stateGS) ∅ -∗
@@ -279,7 +279,7 @@ theorem wp_clientProg [ρ : RemoteGS] (wp_Client : Client.spec (GF := GF) (hG :=
   exact hF.elim
 
 /-- **Server `i`'s machine** (see the file header). -/
-theorem wp_serverProg (wp_Server : Server.spec (GF := GF) (hG := hG)) (γ : QNames) (i : Nat)
+theorem wp_serverProg [HasExt clockExt] (wp_Server : Server.spec (GF := GF) (hG := hG)) (γ : QNames) (i : Nat)
     (hi : i < nS) :
     ⊢ serverShare (G := hG.goose_globalGS) γ i -∗
       ownGoState (hG := hG.goose_localGS.goose_go_stateGS) ∅ -∗
@@ -304,7 +304,7 @@ theorem wp_serverProg (wp_Server : Server.spec (GF := GF) (hG := hG)) (γ : QNam
 end good
 
 /-- **The orchestrator's machine on a malformed deployment** (see the file header). -/
-theorem wp_orchProg_bad (wp_Orch : Orch.specBad (GF := GF) (hG := hG))
+theorem wp_orchProg_bad [HasExt clockExt] (wp_Orch : Orch.specBad (GF := GF) (hG := hG))
     (d : quepaxa_dist.Deployment) (hd : ¬ d.WF) :
     ⊢ ownGoState (hG := hG.goose_localGS.goose_go_stateGS) ∅ -∗
       WP (quepaxa_dist.orchProg d) @ Stuckness.NotStuck; ⊤ {{ v, ⌜v = #()⌝ }} := by
@@ -320,7 +320,7 @@ theorem wp_orchProg_bad (wp_Orch : Orch.specBad (GF := GF) (hG := hG))
   ipureintro; rfl
 
 /-- **Client `c`'s machine on a malformed deployment** (see the file header). -/
-theorem wp_clientProg_bad (wp_Client : Client.specBad (GF := GF) (hG := hG))
+theorem wp_clientProg_bad [HasExt clockExt] (wp_Client : Client.specBad (GF := GF) (hG := hG))
     (d : quepaxa_dist.Deployment) (hd : ¬ d.WF) (c : Nat) :
     ⊢ ownGoState (hG := hG.goose_localGS.goose_go_stateGS) ∅ -∗
       WP (quepaxa_dist.clientProg d c) @ Stuckness.NotStuck; ⊤ {{ v, ⌜v = #()⌝ }} := by
@@ -336,7 +336,7 @@ theorem wp_clientProg_bad (wp_Client : Client.specBad (GF := GF) (hG := hG))
   ipureintro; rfl
 
 /-- **Server `i`'s machine on a malformed deployment** (see the file header). -/
-theorem wp_serverProg_bad (wp_Server : Server.specBad (GF := GF) (hG := hG))
+theorem wp_serverProg_bad [HasExt clockExt] (wp_Server : Server.specBad (GF := GF) (hG := hG))
     (d : quepaxa_dist.Deployment) (hd : ¬ d.WF) (i : Nat) :
     ⊢ ownGoState (hG := hG.goose_localGS.goose_go_stateGS) ∅ -∗
       WP (quepaxa_dist.serverProg d i) @ Stuckness.NotStuck; ⊤ {{ v, ⌜v = #()⌝ }} := by

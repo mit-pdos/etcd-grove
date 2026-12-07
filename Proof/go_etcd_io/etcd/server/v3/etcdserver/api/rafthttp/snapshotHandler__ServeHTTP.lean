@@ -54,6 +54,7 @@ open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3.etcdserver.api go_etc
 
 section lemmas
 variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [HasExt clockExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
@@ -234,7 +235,7 @@ local macro "run_dec" : tactic => `(tactic| (
 
 set_option maxRecDepth 8000 in
 set_option maxHeartbeats 16000000 in
-theorem rafthttp.snapshotHandler.ServeHTTP.wp_proof
+theorem rafthttp.snapshotHandler.ServeHTTP.wp_proof [HasExt clockExt]
     (hRespHeader : http.RespHeader_spec (GF := GF))
     (hHeaderSet : http.HeaderSet_spec (GF := GF))
     (hError : ∀ H : http.HttpNet GF, http.Error_spec H)
@@ -289,7 +290,8 @@ theorem rafthttp.snapshotHandler.ServeHTTP.wp_proof
   wp_bind (App (Val wrapDefer) _)
   wp_apply wp_with_defer as %defer defer
   (try wp_auto)
-  wp_apply wp_Now as %t0 -
+  imod machineClockLb_min with #Hmclk
+  wp_apply (wp_Now _) $$ [$Hmclk] as %t0 -
   (try wp_auto)
   wp_if_destruct
   · -- a `POST`: `w.Header().Set("X-Etcd-Cluster-ID", h.cid.String())`
@@ -453,7 +455,8 @@ theorem rafthttp.snapshotHandler.ServeHTTP.wp_proof
             ihave #HA' := HAdd' $$ %n %Hsv.2
             wp_apply HA'
             (try wp_auto)
-            wp_apply (lc := 1) wp_Since as %dd -
+            imod machineClockLb_min with #Hmclk
+            wp_apply (lc := 1) (wp_Since _) $$ [$Hmclk] as %dd -
             zap_log
             wp_apply hDurString downloadTook_ptr dd $$ [$downloadTook] as %ds downloadTook
             zap_log
@@ -501,7 +504,8 @@ theorem rafthttp.snapshotHandler.ServeHTTP.wp_proof
               with_from hCWLV vR HRl fs (Hfs ▸ types.idStr_ascii _)
               cnt_inc
               (try wp_auto)
-              wp_apply wp_Since as %dd' -
+              imod machineClockLb_min with #Hmclk
+              wp_apply (wp_Since _) $$ [$Hmclk] as %dd' -
               (try wp_auto)
               wp_apply hSeconds as %fsec -
               with_from hHWLV vRS HRSl fs (Hfs ▸ types.idStr_ascii _)

@@ -97,6 +97,7 @@ open Fs WalEnc WalFs
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp] [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
+variable [HasExt clockExt]
 variable [go_gctx : GoGlobalContext] [go.BasicIntoValInj]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [W : WalGS GF]
 variable [sem : go.Semantics]
@@ -230,6 +231,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.cut.wp_proof
   have hrefPipe : pipeErrW dir → ¬ walCov Sio := fun hw hc =>
     hw ⟨(hcov hc).1, Fs.fsNoErrOn_of Sio hc (fun p ⟨b, hp⟩ => hp ▸ (hcov hc).2 b)⟩
   wp_start as ⟨#Harea, Hh, Hdrop⟩
+  imod machineClockLb_min with #Hmclk
   -- step 0 (7de60dd): `w.drop = nil`, then the encoder's flush (`cut_flush`): the handle at the flushed
   -- state `h`, which has every fact of the spec's `h0`
   iunfold walHandleIn at Hh
@@ -871,7 +873,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.cut.wp_proof
   rw [show qQuarter + qQuarter = (1 : Qp).half from Qp.half_add_half _] at *
   (try wp_auto)
   -- step 7: `fileutil.Fsync(w.dirFile)`
-  wp_apply wp_Now as %t0 -
+  wp_apply (wp_Now _) $$ [$Hmclk] as %t0 -
   (try wp_auto)
   wp_apply (wp_FsyncDir df dfd dnm (DFrac.own 1) Rd j ph (x + 1)) $$ [Hdff Hdfd] as %ferr ⟨Hdff, Hdfd, Hfr⟩
   · iframe; iframe #
@@ -903,7 +905,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.cut.wp_proof
   iunfold wal.metricsInit at Hmet
   icases Hmet with ⟨⟨%hs, #Hhs, #Hhspec⟩, -, -⟩
   iunfold wal.histSpec at Hhspec
-  wp_apply wp_Since as %dur -
+  wp_apply (wp_Since _) $$ [$Hmclk] as %dur -
   (try wp_auto)
   -- (`MethodResolve` on a `Duration` needs `NotInterface go.int64`: `go.int64` is a plain `def`, which
   -- `notInterface_Named` does not unfold)

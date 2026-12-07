@@ -60,7 +60,7 @@ include hk hT
 set_option goose.wp.extras true
 
 /-- **`rpcdriver`'s first initialization** (see the file header). -/
-theorem boot_rpcdriver [HasExt reflectExt] :
+theorem boot_rpcdriver [HasExt clockExt] [HasExt reflectExt] :
     {{ ownInitializing (gOff ownedPkgs G) }}
       (App (Val initialize') (Val #()))
     {{ RET #(); ownInitializing G ∗ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.net.rpcdriver ∗

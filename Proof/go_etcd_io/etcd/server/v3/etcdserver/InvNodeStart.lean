@@ -359,12 +359,14 @@ def RNBoot.view (γr : SrvRaft) : RNBoot → WalView
 allocation once the node is started (raft's durable state only then the wrapper's): fresh, the empty
 history (`wal.bootOk_startK`; it reads as `walFresh`); at a restart, the restart's handover
 (`rnRestartWal`) with the records describing the boot's view (`ViewOk`), their certificate and the
-view's handed log committed. -/
-def rnBootWal (γr : SrvRaft) (id : w64) (h : WalH GF) : RNBoot → IProp GF
+view's handed log committed, and (d6 (3b) step 1, 2026-12-07) the records' snapshot durable at the
+snapshot hook `sd` the durability is allocated with (`walSnapDur sd σ`; at `sd = True` it follows from
+`rnRestartWal`, `rnRestartWal_snapDurTriv`). -/
+def rnBootWal (γr : SrvRaft) (id : w64) (h : WalH GF) (sd : w64 → IProp GF) : RNBoot → IProp GF
   | .fresh => walHistH h [] true
   | .restart σ _ S _ _ A₀ =>
     iprop(rnRestartWal γr.cl (γr.snapLoc id) h σ ∗ ⌜ViewOkB ⟨S, σ.hs, none, srvLE ⟨γr, [], W64 0⟩ (A₀.take σ.b)⟩ σ⌝ ∗
-      walSnapCert γr.cl σ ∗ isCommittedLogLb γr.cl (srvLE ⟨γr, [], W64 0⟩ (A₀.take σ.b)))
+      walSnapCert γr.cl σ ∗ isCommittedLogLb γr.cl (srvLE ⟨γr, [], W64 0⟩ (A₀.take σ.b)) ∗ walSnapDur sd σ)
 
 /-- (CS-5, 2026-12-02) **What a first start keeps for the generation's crash**: at `fresh`, the crash-aware
 durability's crash token (`token νk.tk`, `rnDurK_alloc_fresh`'s) and raft's arm's crash token

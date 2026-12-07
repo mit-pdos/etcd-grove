@@ -25,6 +25,7 @@ attribute [local instance] GooseGlobalGS.gooseInvGS
 
 section proofs
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
+variable [HasExt clockExt]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
 variable [package_sem : time.Assumptions]
 
@@ -51,9 +52,10 @@ theorem time.wp_Real_Now (r : Loc) :
       (App (Val #(methods (go.GoType.PointerType time.Real.ty) go!"Now" #r)) (Val #()))
     {{ (n : w64), RET #n; True }} := by
   wp_start
+  imod machineClockLb_min with #Hmclk
   wp_auto
   ihave #Htime := time.time_init $$ Hpkg
-  wp_apply _root_.Perennial.time.wp_Now $$ [$Htime] as %tm _
+  wp_apply (_root_.Perennial.time.wp_Now _) $$ [$Hmclk $Htime] as %tm _
   wp_apply _root_.Perennial.time.Time.wp_UnixNano as %x _
   wp_end
 

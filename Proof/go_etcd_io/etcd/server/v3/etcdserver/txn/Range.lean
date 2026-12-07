@@ -24,6 +24,7 @@ open mvcc.api (MvccState MTxn MvccName)
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [HasExt clockExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
@@ -40,6 +41,7 @@ theorem txn.Range.wp_proof
   intro ctx cd nd lg kv γ r o withTotal ot te Q
   haveI := hpers.1 kv γ
   wp_start as ⟨#Hkv, Hrd, #Hr, #Hctx, #Hct, Hto, #Hnd, #Hlg, %Hvst, Hau⟩
+  imod machineClockLb_min with #Hmclk
   icases txn.isMvcc_shape hsh kv γ $$ Hkv with ⟨%Hsh, -⟩
   obtain ⟨kty, kvv, rfl, hReadC, -⟩ := Hsh
   ihave Hau := txn.readAU_reach hpers hreach _ γ Q $$ Hkv Hau
@@ -48,7 +50,7 @@ theorem txn.Range.wp_proof
   wp_apply (hEnsure ctx cd ot te lg _ _) $$ [$Hctx $Hct $Hto $Hlg]
     as %ctx' %trace ⟨⟨%Ht, %Hteq⟩, Htrc, #Hct', -, %vs, #Hctx', -⟩
   · iapply traceutil.ownFields_nil
-  wp_apply time.wp_Now as %now -
+  wp_apply (time.wp_Now _) $$ [$Hmclk] as %now -
   wp_apply (hReadC γ _ trace false _) $$ [$Hkv $Hrd $Htrc $Hau]
     as %t ⟨Htrc, %σ, Htx, HQ, %Hreachσ⟩
   · ipureintro; exact Ht
@@ -68,7 +70,7 @@ theorem txn.Range.wp_proof
   wp_apply (txn.end_read hEndC γ trace σ) $$ [$Htx] as ⟨Hrd⟩
   cases err <;> wp_auto
   all_goals
-    wp_apply time.wp_Since as %d -
+    wp_apply (time.wp_Since _) $$ [$Hmclk] as %d -
     wp_apply hObs
     iapply HΦ
     iframe Hrd

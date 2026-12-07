@@ -19,6 +19,7 @@ open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.client.v3.leasing go_etcd_io.et
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [HasExt clockExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [EM : EtcdModel GF]
@@ -28,6 +29,7 @@ variable [package_sem : go_etcd_io.etcd.client.v3.leasing.Assumptions]
 theorem leaseCache.Evict.wp_proof : leaseCache.Evict.spec (GF := GF) (hG := hG) := by
   intro lc γ pfx X Qr key Q
   wp_start as ⟨#Hlc, #Hpeek, Hstep⟩
+  imod machineClockLb_min with #Hmclk
   wp_auto
   wp_apply wp_with_defer as %defer defer
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
@@ -74,7 +76,7 @@ theorem leaseCache.Evict.wp_proof : leaseCache.Evict.spec (GF := GF) (hG := hG) 
     · unfold emapOwn; simp only [hnil, ↓reduceIte]; iexact Hemap
     wp_auto
     wp_apply wp_mapDelete $$ [$Hemap] as Hemap
-    wp_apply time.wp_Now as %t -
+    wp_apply (time.wp_Now _) $$ [$Hmclk] as %t -
     wp_apply wp_mapInsert $$ [$Hrmap] as Hrmap
     imod Hfr $$ %(GMap.insert key t st.revokes) [Hemap] Hrmap Hentries Hrv with Hown
     · unfold emapOwn

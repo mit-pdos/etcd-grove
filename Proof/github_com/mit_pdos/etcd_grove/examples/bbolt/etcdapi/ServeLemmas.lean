@@ -209,10 +209,10 @@ theorem convReady_slotReady : SlotReady convReady :=
 
 /-- The levels `serveSession` gives back: a writable session's level 1 (kept), or a read-only
 session's (its transaction's reader slot, back from `Rollback`); levels 2 and up. -/
-theorem serve_levels (tok : Tok) (w rw : Bool) (lvl : Nat) (hrw : rw = w) (hl : lvl = 1)
+theorem serve_levels {P : IProp GF} (tok : Tok) (w rw : Bool) (lvl : Nat) (hrw : rw = w) (hl : lvl = 1)
     (h3 : 3 ≤ threadBound GF) :
     (if w then iprop(lpC (GF := GF) tok ∗ levelTok 1) else emp) ∗
-      (if rw then emp else levelTok lvl) ∗ levelTok 2 ∗ threadTokFrom (2 + 1) ⊢
+      (if rw then P else levelTok lvl) ∗ levelTok 2 ∗ threadTokFrom (2 + 1) ⊢
       threadTokFrom (GF := GF) 1 := by
   iintro ⟨Hw, Hlv, H2, H3⟩
   subst hrw hl
@@ -223,6 +223,7 @@ theorem serve_levels (tok : Tok) (w rw : Bool) (lvl : Nat) (hrw : rw = w) (hl : 
       iexact Hlv
     · isimp only [↓reduceIte] at Hw
       icases Hw with ⟨-, H1⟩
+      iclear Hlv
       iexact H1
   iapply (threadTokFrom_succ 2 (by omega)).2
   iframe H2 H3

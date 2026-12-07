@@ -298,7 +298,7 @@ theorem batchMs_bounds {cf : RCfg} (h : cf.Ok) : 1 ≤ cf.batchMs ∧ cf.batchMs
   rcases this with h | h | h | h | h <;> rw [h] <;> decide
 
 set_option maxHeartbeats 1000000 in
-theorem Proxy.CmdReceiver.wp_proof : Proxy.CmdReceiver.spec (GF := GF) := by
+theorem Proxy.CmdReceiver.wp_proof [HasExt clockExt] : Proxy.CmdReceiver.spec (GF := GF) := by
   intro γ cf k γl ch p
   wp_start as ⟨#Hconf, #Hsh, #Hcfg, Hres⟩
   ihave %hcf : ⌜cf.Ok⌝ $$ [Hcfg]

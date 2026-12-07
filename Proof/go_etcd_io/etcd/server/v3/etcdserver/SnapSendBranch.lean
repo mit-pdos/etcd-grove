@@ -83,9 +83,11 @@ theorem srvKVCommitOk_of_kv [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.As
   isplitr
   · ipureintro; rfl
   iintro %Φ !> ⟨Hmr, Hb, HX, #Hrq, HF⟩ HΦ
-  iapply (hC γ q B Pk X Y) $$ [Hmr Hb HX]
+  -- (d6 (3b) step 3) the contract's relational request at the constant post; the synced data dropped
+  ihave Hrq' := mvcc.api.storageReqD_of_storageReq B Pk X Y $$ Hrq
+  iapply (hC γ q B Pk X (fun _ => Y)) $$ [Hmr Hb HX Hrq']
   · iframe #; iframe
-  iintro !> ⟨Hmr, Hb, HY⟩
+  iintro !> ⟨Hmr, Hb, %D, HY, -⟩
   iapply HΦ
   iframe
 
@@ -132,6 +134,72 @@ theorem commitReq_freeze
   iright
   iexists t, storage.hooksIface bh
   iframe Ht Hhk
+  iapply hooksReq_backendHooks hOn γ P W _ b t bh _ lgh hH
+  iframe Hspkg Hbpkg Hsch Hh Hb Ht
+  iapply ci_saveFreeze (Rw := Rw) cl hSave hPut hUR hID hName hSafe γA ci γ P W _ b t hP hH s hps
+  iframe #
+
+/-- (d6 (3b) step 3, §1.10, 2026-12-07) **The apply thread's request, relational** (`backend.commitReqD`):
+`commitReq_freeze`'s request with its post at the data `D` the commit commits, whose meta keys hold the frozen
+index (`ciEff γA s.k`) and some term. The hooks' post is `freezeY γA s` (`commitReq_freeze`), and under the batch lock
+the lock's half of the stored index's mirror agrees with `freezeY`'s quarter, and the lock's meta-keys resource
+(`metaTMR_agree`) with the session's data. -/
+theorem commitReqD_freeze
+    (hOn : storage.BackendHooks.OnPreCommitUnsafe.spec (GF := GF) (hG := hG))
+    (hSave : consistentIndex.UnsafeSave.spec (GF := GF) (hG := hG))
+    (hPut : backend.batchTxBuffered.UnsafePut.spec (GF := GF) (hG := hG))
+    (hUR : backend.batchTxBuffered.UnsafeRange.spec (GF := GF) (hG := hG))
+    (hID : schema.bucket.ID.spec (GF := GF) (hG := hG))
+    (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
+    (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG))
+    (cl : Cluster) (γA : ApplyNames) (ci : Loc) (γ : backend.BNames) (P : backend.BParams) (W : IProp GF)
+    (b bh lgh : Loc) (hP : ciKeys P) (hH : storage.hooksParams P) (s : ApplyState)
+    (hps : s.pending = false) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage ∗
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.cindex ∗
+      storage.isBackendHooks bh
+        ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.cindex.consistentIndex.ty,
+          #ci⟩ lgh ∗
+      backend.isBackendNH γ P W (batchLockInv γA (metaTMR cl γA.ph γ P)) b (storage.hooksIface bh) ∗
+      backend.isBackend γ P W (batchLockInv γA (metaTMR cl γA.ph γ P)) b ∗
+      isCI ci γA.ci (srvCIP cl γA.reg γA.dn) ∗ srvTermPos cl ∗ inv applyN (consInv γA Rw) ⊢
+      backend.commitReqD γ P (batchLockInv γA (metaTMR cl γA.ph γ P)) b (applyThread γA s)
+        (fun D => iprop(freezeY γA s ∗ ⌜∃ t : w64, metaIs D (ciEff γA s.k, t)⌝)) := by
+  iintro ⟨#Hspkg, #Hbpkg, #Hsch, #Hcpkg, #Hh, #Hnh, #Hb, #Hci, #Htp, #Hinv⟩
+  iunfold backend.isBackendNH at Hnh
+  icases Hnh with ⟨%t, %rt, %tm, %db, %lg, #Ht, -, -, -, -, #Hhk, -⟩
+  unfold backend.commitReqD
+  iright
+  iexists t, storage.hooksIface bh
+  iframe Ht Hhk
+  iapply backend.hooksReqD_of_hooksReq γ P _ b t _ _ (freezeY γA s) _ (fun st => by
+    iintro ⟨Hl, Hpk, Hfz⟩
+    iunfold batchLockInv at Hpk
+    icases Hpk with ⟨%mm, Hmt, HTM, Htok, Hreg, Hterm⟩
+    iunfold freezeY at Hfz
+    icases Hfz with ⟨Hst, Hmt4, Hfzt, Hcur⟩
+    icombine Hmt Hmt4 gives %Heq
+    obtain ⟨_, hmm⟩ := Heq
+    icases metaTMR_agree cl γA.ph γ hP b st mm $$ [$Hl $HTM] with ⟨Hl, Hk, %Hm, #Hr, HIr⟩
+    imodintro
+    iframe Hl
+    isplitl [Hmt Hk HIr Htok Hreg Hterm]
+    · iunfold batchLockInv
+      iexists mm
+      iframe Hmt Htok Hreg Hterm
+      rw [metaTMR_unfold]
+      iframe HIr
+      iexists st.S
+      iframe Hk Hr
+      ipureintro; exact Hm
+    iunfold freezeY
+    iframe Hst Hmt4 Hfzt Hcur
+    ipureintro
+    refine ⟨mm.2, ?_⟩
+    rw [← hmm]
+    exact Hm)
   iapply hooksReq_backendHooks hOn γ P W _ b t bh _ lgh hH
   iframe Hspkg Hbpkg Hsch Hh Hb Ht
   iapply ci_saveFreeze (Rw := Rw) cl hSave hPut hUR hID hName hSafe γA ci γ P W _ b t hP hH s hps

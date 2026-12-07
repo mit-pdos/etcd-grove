@@ -86,7 +86,7 @@ theorem CheckCounterClock.wp_proof
 
 /-- **The closed result**: `CheckCounterClock.spec`, with every callee linked (the counter's,
 the driver's and porcupine's proofs, `Link.lean`). -/
-theorem wp_CheckCounterClock : CheckCounterClock.spec (GF := GF) (hG := hG) :=
+theorem wp_CheckCounterClock [HasExt clockExt] : CheckCounterClock.spec (GF := GF) (hG := hG) :=
   CheckCounterClock.wp_proof lintest.wp_CounterClock counter.wp_Check
 
 end results

@@ -40,7 +40,7 @@ namespace Perennial.encoding.gob
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Dsv
 
-attribute [local instance] netShaExts netShaExtsSemantics netShaExtsInterp
+attribute [local instance] netShaExts netShaExtsSemantics netShaExtsInterp netShaExts_hasClock
 
 section defs
 variable [go_gctx : GoGlobalContext]

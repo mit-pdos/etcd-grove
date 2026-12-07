@@ -110,7 +110,7 @@ theorem node.childIndex.wp_proof (hK : internal.common.Inode.Key.spec (GF := GF)
       unfold wOwn
       simp only [↓reduceIte]
       icases Hw1 with ⟨%Hfp, Hik, Hiv⟩
-      have Hwks : w.ks ≠ Src.stale := (Hlive w (List.mem_of_getElem? Hw_lookup)).1
+      have Hwks : w.ks.live := (Hlive w (List.mem_of_getElem? Hw_lookup)).1
       icases srcOwn_acc qv.half v it.key' w.ks w.key Hwks Hbase $$ [Hik Hv2] with ⟨%dik, Hik, Hikb⟩
       · iframe
       icases typedPointsto_not_null_dup _ _ _ $$ Hc with ⟨Hc, %Hcnn'⟩

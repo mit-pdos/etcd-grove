@@ -26,7 +26,7 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.raft.kvraft.Assu
 
 /-- Perennial's `wp_WithCancel_Background` (no `Done` proposition) and `time.wp_AfterFunc`, the
 timer's function `cancel` itself (which never panics). -/
-theorem withTimeout.wp_proof : withTimeout.spec (GF := GF) (hG := hG) := by
+theorem withTimeout.wp_proof [HasExt clockExt] : withTimeout.spec (GF := GF) (hG := hG) := by
   intro d
   wp_start as Hcci
   ihave #Hctxinit : isPkgInit (PROP := IProp GF) pkg_id.context $$ []

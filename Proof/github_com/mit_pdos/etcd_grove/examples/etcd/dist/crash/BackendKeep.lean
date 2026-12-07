@@ -104,11 +104,8 @@ theorem srvKB_at [HeapGS HasLC.hasLC GF] (k : SrvKN GF) (Dl Dn D : Data) (hD : D
     · iexists c; iframe Ha; ipureintro; omega
     · iexists γf, f; iframe Hfa; ipureintro; exact ⟨hsd, by omega⟩
 
-/-- (hF0e, #84 7467838421 T1) **`CreateMetaBucket`'s data, or none**: what a first start's backend commits from its
-open to `wal.Create`'s success (`bootstrap.go:103`→`:233`; the pre-commit hook writes nothing at index 0, defrag is
-off). -/
-def bkPreImage (D : Data) : Prop :=
-  D = ∅ ∨ D = (∅ : Data).insert go_etcd_io.etcd.server.v3.storage.schema.metaName ∅
+-- (hNS H3, 2026-12-07) `bkPreImage` moved down to etcdserver's `BootLeft.lean` (the first-start contract's law (O3)
+-- names it), name and body unchanged.
 
 /-- (hF0e, #84 7467838421 T1) **A first start's data from `wal.Create` to the first image**: consistent index 0. -/
 def bkBootData (D : Data) : Prop := metaIdxOf D = W64 0
@@ -155,13 +152,8 @@ theorem srvKBF_shot [HeapGS HasLC.hasLC GF] (k : SrvKN GF) (Dl Dn : Data) :
   · ihave %h := dghostVar_agree k.γi _ _ _ _ $$ Hs Hi
     cases h
 
-/-- **The name `db` of the snapshot directory `k.J` names the backend file `k.i0`, across a crash**: the name's
-claim and its crash promise at the claim's history (`fileAtCrashF`'s rows at `durNamed`), with the shared mode's
-invariant on the run's roots (`nameCrash_crash` opens it; K-5) and the program's file-system instances (`srvKNOk`'s
-`theFs` fact: the new generation's `fileHolds` is at them; K-5). -/
-def srvDbName [HeapGS HasLC.hasLC GF] (k : SrvKN GF) : IProp GF :=
-  iprop(⌜∃ c, theFs GF = some c⌝ ∗ osSharedInv k.h.R ∗
-    ∃ h : NamesH, osNames k.J (.only [go!"db"]) (DFrac.own 1) h ∗ nameCrash h k.J go!"db" (durNamed k.i0))
+-- (hNS H3, 2026-12-07) `srvDbName` moved down to etcdserver's `SrvKeep.lean` (the first-start contract's law (O1)
+-- names it), name and body unchanged.
 
 /-- **The closed backend keep** at generation `L`: the durable file at `k.Dn`, the payload at `(k.Dn, k.Dn)` (hF0e
 D1, 2026-12-07: `srvKBF`, until then `srvKB`), the name `db`. -/
@@ -177,8 +169,8 @@ content, bbolt's crash record, is not timeless), and the name `db`. (K-17: the m
 and its name `gic` existential, as `γ`, `P`, `W`, `Pk`: no server certificate is defined yet.) -/
 def KeepB (L : GooseLocalGS GF) (k : SrvKN GF) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, etcd_dist.atCtx L⟩
-  iprop(∃ (γ : BNames) (P : BParams) (W Pk : IProp GF) (IC : Data → IProp GF) (gic γt : GName), ⌜γ.db = k.γb⌝ ∗
-    cmtInvKc γ P W Pk k.i0 (srvKBF k) IC gic γt ∗ token γt ∗ £ 1 ∗ srvDbName k)
+  iprop(∃ (γ : BNames) (P : BParams) (W Pk : IProp GF) (IC : Data → Data → IProp GF) (Out : Data → IProp GF) (gic gout γt : GName), ⌜γ.db = k.γb⌝ ∗
+    cmtInvKc γ P W Pk k.i0 (srvKBF k) IC Out gic gout γt ∗ token γt ∗ £ 1 ∗ srvDbName k)
 
 end keeps
 
@@ -343,7 +335,7 @@ theorem memberBackend_law_KeepB (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, etcd_dist.atCtx L⟩
   iintro Hk #Hγi #Hcr Hrest
   iunfold KeepB at Hk
-  icases Hk with ⟨%γ, %P, %W, %Pk, %IC, %gic, %γt, %hγ, #Hinv, Htok, Hlc, Hdn⟩
+  icases Hk with ⟨%γ, %P, %W, %Pk, %IC, %Out, %gic, %gout, %γt, %hγ, #Hinv, Htok, Hlc, Hdn⟩
   iunfold srvDbName at Hdn
   icases Hdn with ⟨%hfs, #Hsh, %h, Hn, #Hnc⟩
   -- first phase: the crashed tree's entry
@@ -354,7 +346,7 @@ theorem memberBackend_law_KeepB (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
   ihave Hbody : iprop(|={⊤}=> ((∃ Dl Dn : Data, dbCrashKeep γ.db k.i0 Dl Dn ∗ srvKBF k Dl Dn) ∨
       (∃ Dl Dn : Data, dbFileDurC k.i0 Dn ∗ srvKBF k Dl Dn))) $$ [Htok Hlc]
   · iunfold cmtInvKc at Hinv
-    icases Hinv with ⟨-, -, -, -, #Hinv⟩
+    icases Hinv with ⟨-, -, -, -, -, -, -, #Hinv⟩
     iinv Hinv with Hb Hclose
     imod lc_fupd_elim_later $$ Hlc Hb with Hb
     icases Hb with (Hb | ⟨-, Ht⟩)
@@ -455,7 +447,7 @@ theorem memberBackendF_law_KeepB : memberBackendF.law (KeepB (G := G)) := by
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, etcd_dist.atCtx L⟩
   iintro Hk #Hcr Hrest
   iunfold KeepB at Hk
-  icases Hk with ⟨%γ, %P, %W, %Pk, %IC, %gic, %γt, %hγ, #Hinv, Htok, Hlc, Hdn⟩
+  icases Hk with ⟨%γ, %P, %W, %Pk, %IC, %Out, %gic, %gout, %γt, %hγ, #Hinv, Htok, Hlc, Hdn⟩
   iunfold srvDbName at Hdn
   icases Hdn with ⟨%hfs, #Hsh, %h, Hn, #Hnc⟩
   imod nameCrash_crash Q (etcd_dist.atCtx L) (etcd_dist.atCtx L') [] false V' k.h.R k.J go!"db" (DFrac.own 1) h
@@ -464,7 +456,7 @@ theorem memberBackendF_law_KeepB : memberBackendF.law (KeepB (G := G)) := by
   ihave Hbody : iprop(|={⊤}=> ((∃ Dl Dn : Data, dbCrashKeep γ.db k.i0 Dl Dn ∗ srvKBF k Dl Dn) ∨
       (∃ Dl Dn : Data, dbFileDurC k.i0 Dn ∗ srvKBF k Dl Dn))) $$ [Htok Hlc]
   · iunfold cmtInvKc at Hinv
-    icases Hinv with ⟨-, -, -, -, #Hinv⟩
+    icases Hinv with ⟨-, -, -, -, -, -, -, #Hinv⟩
     iinv Hinv with Hb Hclose
     imod lc_fupd_elim_later $$ Hlc Hb with Hb
     icases Hb with (Hb | ⟨-, Ht⟩)

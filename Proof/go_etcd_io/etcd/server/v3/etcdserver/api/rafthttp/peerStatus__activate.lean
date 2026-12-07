@@ -23,6 +23,7 @@ open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3.etcdserver.api
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [HasExt clockExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
@@ -37,6 +38,7 @@ theorem rafthttp.peerStatus.activate.wp_proof
     rafthttp.peerStatus.activate.spec (GF := GF) (hG := hG) := by
   intro s
   wp_start as #Hs
+  imod machineClockLb_min with #Hmclk
   iunfold peerStatusOk at Hs
   icases Hs with ⟨%lg, %lid, %id, #Hlg, #Hlgz, #Hlid, #Hid, #Hmu⟩
   ihave %Hlgnn := zapLoggerOk_ne_null _ $$ Hlgz
@@ -61,7 +63,7 @@ theorem rafthttp.peerStatus.activate.wp_proof
     (try wp_auto)
     wp_apply hInfo lg _ _ $$ []
     · iframe #
-    wp_apply wp_Now as %t' -
+    wp_apply (wp_Now _) $$ [$Hmclk] as %t' -
     (try wp_auto)
     wp_apply hIDStringPtr _ DFrac.discard lid $$ [$Hlid] as %ls ⟨-, %Hls⟩
     wp_apply hIDStringPtr _ DFrac.discard id $$ [$Hid] as %ids' ⟨-, %Hids'⟩

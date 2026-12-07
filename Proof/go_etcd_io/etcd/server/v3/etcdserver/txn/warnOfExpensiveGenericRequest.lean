@@ -22,6 +22,7 @@ open Iris Iris.BI Iris.ProofMode
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [HasExt clockExt]
 variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
@@ -35,6 +36,7 @@ theorem txn.warnOfExpensiveGenericRequest.wp_proof
     txn.warnOfExpensiveGenericRequest.spec (GF := GF) (hG := hG) := by
   intro lg d now req pfx resp err
   wp_start as ⟨#Hlg, #Hs⟩
+  imod machineClockLb_min with #Hmclk
   iunfold txn.stringerOk at Hs
   icases Hs with ⟨%si, %Hsi, #HS⟩
   subst Hsi
@@ -42,7 +44,7 @@ theorem txn.warnOfExpensiveGenericRequest.wp_proof
   · iapply isPkgInit_access $$ Hpkg
   icases Hinit with ⟨-, -, ⟨%c, #Hc, #Hcs⟩, -⟩
   (try wp_auto)
-  wp_apply time.wp_Since as %_ -
+  wp_apply (time.wp_Since _) $$ [$Hmclk] as %_ -
   wp_apply hDur as %_ -
   wp_apply hDur as %_ -
   wp_apply hStr as %_ -

@@ -197,27 +197,27 @@ to that commit invariant (`cmtInvKc` at some `γ` with `γ.db = γd`). (B4-R rou
 `crashed ∗ token γt`, where the generation's crash handler (`bkRecAt_crash`) closes it after taking the record. So
 the record is never in a local frame, and from the commit point on a crash finds it through this invariant. -/
 def recInv (γd : DBNames) (i0 : Fs.Ino) (D : Data) (KB : Data → Data → IProp GF) (gh : GName) (P : BParams)
-    (W Pk : BNames → IProp GF) (IC : Data → IProp GF) (gic γt : GName) : IProp GF :=
+    (W Pk : BNames → IProp GF) (IC : Data → Data → IProp GF) (Out : Data → IProp GF) (gic gout γt : GName) : IProp GF :=
   inv (bN.@"rec") iprop((dbCrashKeep γd i0 D D ∗ KB D D) ∨
-    (ghostVar gh 1 () ∗ ∃ γ : BNames, ⌜γ.db = γd⌝ ∗ cmtInvKc γ P (W γ) (Pk γ) i0 KB IC gic γt) ∨
+    (ghostVar gh 1 () ∗ ∃ γ : BNames, ⌜γ.db = γd⌝ ∗ cmtInvKc γ P (W γ) (Pk γ) i0 KB IC Out gic gout γt) ∨
     (crashed ∗ token γt))
 
 instance recInv_persistent (γd : DBNames) (i0 : Fs.Ino) (D : Data) (KB : Data → Data → IProp GF)
-    (gh : GName) (P : BParams) (W Pk : BNames → IProp GF) (IC : Data → IProp GF) (gic γt : GName) :
-    Persistent (recInv (GF := GF) γd i0 D KB gh P W Pk IC gic γt) := by
+    (gh : GName) (P : BParams) (W Pk : BNames → IProp GF) (IC : Data → Data → IProp GF) (Out : Data → IProp GF) (gic gout γt : GName) :
+    Persistent (recInv (GF := GF) γd i0 D KB gh P W Pk IC Out gic gout γt) := by
   unfold recInv; infer_instance
 
 /-- (B4-R route R, 2026-12-05) **The crash-mode open's record, from bbolt's commit point on** (persistent): the
 handoff invariant of some database. What the crash-mode `newFileM`'s update commits with (in place of `⌜True⌝`),
 so that a caller lending the file from a keep can put this back in its place; with the crashed side's token, a crash
 finds the record or the commit invariant it moved to (`bkRecAt_crash`). -/
-def bkRecAt (i0 : Fs.Ino) (D : Data) (KB : Data → Data → IProp GF) (IC : Data → IProp GF) (gic γt : GName)
+def bkRecAt (i0 : Fs.Ino) (D : Data) (KB : Data → Data → IProp GF) (IC : Data → Data → IProp GF) (Out : Data → IProp GF) (gic gout γt : GName)
     (P : BParams) (W Pk : BNames → IProp GF) : IProp GF :=
-  iprop(∃ (γd : DBNames) (gh : GName), recInv γd i0 D KB gh P W Pk IC gic γt)
+  iprop(∃ (γd : DBNames) (gh : GName), recInv γd i0 D KB gh P W Pk IC Out gic gout γt)
 
-instance bkRecAt_persistent (i0 : Fs.Ino) (D : Data) (KB : Data → Data → IProp GF) (IC : Data → IProp GF)
-    (gic γt : GName) (P : BParams) (W Pk : BNames → IProp GF) :
-    Persistent (bkRecAt (GF := GF) i0 D KB IC gic γt P W Pk) := by
+instance bkRecAt_persistent (i0 : Fs.Ino) (D : Data) (KB : Data → Data → IProp GF) (IC : Data → Data → IProp GF)
+    (Out : Data → IProp GF) (gic gout γt : GName) (P : BParams) (W Pk : BNames → IProp GF) :
+    Persistent (bkRecAt (GF := GF) i0 D KB IC Out gic gout γt P W Pk) := by
   unfold bkRecAt; infer_instance
 
 /-- (B4-R route R, 2026-12-05) **The crash law of the open's record**: at a crash (`crashed`), the record's
@@ -225,9 +225,9 @@ handoff and the crashed side's token give bbolt's crash record with the payload 
 backend running or stopped before `Close`), or, after the crash-mode `Close`, the durable file with the payload
 (`memberBackend_law_KeepB`'s first phase, from the handoff instead of the commit invariant). Both invariants are
 closed on their crashed sides (the commit invariant's with the token, the handoff's on its forward link). -/
-theorem bkRecAt_crash (i0 : Fs.Ino) (D : Data) (KB : Data → Data → IProp GF) (IC : Data → IProp GF)
-    (gic γt : GName) (P : BParams) (W Pk : BNames → IProp GF) :
-    bkRecAt i0 D KB IC gic γt P W Pk ∗ token γt ∗ crashed ∗ £ 1 ∗ £ 1 ⊢
+theorem bkRecAt_crash (i0 : Fs.Ino) (D : Data) (KB : Data → Data → IProp GF) (IC : Data → Data → IProp GF)
+    (Out : Data → IProp GF) (gic gout γt : GName) (P : BParams) (W Pk : BNames → IProp GF) :
+    bkRecAt i0 D KB IC Out gic gout γt P W Pk ∗ token γt ∗ crashed ∗ £ 1 ∗ £ 1 ⊢
       |={⊤}=> ((∃ (γd : DBNames) (Dl Dn : Data), dbCrashKeep γd i0 Dl Dn ∗ KB Dl Dn) ∨
         (∃ Dl Dn : Data, dbFileDurC i0 Dn ∗ KB Dl Dn)) := by
   unfold bkRecAt
@@ -245,7 +245,7 @@ theorem bkRecAt_crash (i0 : Fs.Ino) (D : Data) (KB : Data → Data → IProp GF)
   · imod Hclose $$ [Hgh] with -
     · inext; iright; ileft; iframe Hgh; iexists γ; iframe Hinv; ipureintro; exact hγ
     iunfold cmtInvKc at Hinv
-    icases Hinv with ⟨-, -, -, -, #Hci⟩
+    icases Hinv with ⟨-, -, -, -, -, -, -, #Hci⟩
     iinv Hci with Hb Hclose2
     imod lc_fupd_elim_later $$ Hlc2 Hb with Hb
     icases Hb with (Hb | ⟨-, Ht⟩)
@@ -284,13 +284,13 @@ token γt`), so that a later crash finds them wherever the taker put them. The w
 (`recTokF`) and the stopped side before `Close` (`recTok`); the token refutes the taken arm; `notCrashed` the crashed
 side. -/
 theorem cmtKc_take (γ : BNames) (P : BParams) (W Pk : IProp GF) (i0 : Fs.Ino) (KB : Data → Data → IProp GF)
-    (IC : Data → IProp GF) (gic γt : GName) (E : CoPset) (hKBt : ∀ Dl Dn, Timeless (KB Dl Dn))
+    (IC : Data → Data → IProp GF) (Out : Data → IProp GF) (gic gout γt : GName) (E : CoPset) (hKBt : ∀ Dl Dn, Timeless (KB Dl Dn))
     (hE : (↑cmtN : CoPset) ⊆ E) :
-    cmtInvKc γ P W Pk i0 KB IC gic γt ∗ recClosed γ ∗ token γt ∗ notCrashed ⊢
+    cmtInvKc γ P W Pk i0 KB IC Out gic gout γt ∗ recClosed γ ∗ token γt ∗ notCrashed ⊢
       |={E}=> notCrashed ∗ bStopped γ ∗ ∃ Dl Dn : Data, dbFileDurC i0 Dn ∗ KB Dl Dn := by
   iintro ⟨#Hinv, #Hrc, Htok, Hnc⟩
   iunfold cmtInvKc at Hinv
-  icases Hinv with ⟨-, -, -, -, #Hinv⟩
+  icases Hinv with ⟨-, -, -, -, -, -, -, #Hinv⟩
   iinv Hinv with Hb Hclose <;> try exact hE
   imod notCrashed_or_crashed $$ [$Hnc $Hb] with ⟨Hnc, Hb⟩
   iunfold cmtBodyK at Hb
@@ -346,13 +346,13 @@ the file and payload back, recovering the token. The witness refutes the running
 (`dbFileDurC_excl`); on the crashed side (`crashed ∗ token γt`), the content goes back on the stopped side (`bStopped γ`,
 `cmtKc_take`'s output). No `notCrashed` needed. -/
 theorem cmtKc_untake (γ : BNames) (P : BParams) (W Pk : IProp GF) (i0 : Fs.Ino) (KB : Data → Data → IProp GF)
-    (IC : Data → IProp GF) (gic γt : GName) (E : CoPset) (Dl Dn : Data)
+    (IC : Data → Data → IProp GF) (Out : Data → IProp GF) (gic gout γt : GName) (E : CoPset) (Dl Dn : Data)
     (hE : (↑cmtN : CoPset) ⊆ E) (hfs : ∃ c, theFs GF = some c) :
-    cmtInvKc γ P W Pk i0 KB IC gic γt ∗ bStopped γ ∗ recClosed γ ∗ dbFileDurC i0 Dn ∗ KB Dl Dn ⊢
+    cmtInvKc γ P W Pk i0 KB IC Out gic gout γt ∗ bStopped γ ∗ recClosed γ ∗ dbFileDurC i0 Dn ∗ KB Dl Dn ⊢
       |={E}=> token γt := by
   iintro ⟨#Hinv, #Hst, #Hrc, Hfd, HK⟩
   iunfold cmtInvKc at Hinv
-  icases Hinv with ⟨-, -, -, -, #Hinv⟩
+  icases Hinv with ⟨-, -, -, -, -, -, -, #Hinv⟩
   iinv Hinv with Hb Hclose <;> try exact hE
   icases Hb with (Hb | ⟨-, >Ht⟩)
   rotate_left
@@ -452,14 +452,15 @@ theorem newPostK_hvV (γ : BNames) (P : BParams) (W Pk K : BNames → IProp GF) 
 def newFileM (path : GoString) (noFsync : Bool) (D : Data) (Qc : IProp GF) (P : BParams)
     (W Pk : BNames → IProp GF) : BMode HasLC.hasLC GF → IProp GF
   | .plain => fileHolds path D
-  | .crash i0 KB IC gic γt _ _ => iprop(⌜noFsync = false⌝ ∗
+  | .crash i0 KB IC Out gic gout γt _ _ => iprop(⌜noFsync = false⌝ ∗
       onFs iprop(∃ (j : Fs.Ino) (b : GoString) (h : Fs.NamesH), ⌜h.cur !! b = some (.file i0)⌝ ∗
         nameDirF path j b ∗
         Fs.osAUnc iprop(Fs.osNames j (.only [b]) (DFrac.own 1) h ∗ bbolt.fileHoldsMDurCI i0 D ∗ KB D D)
-          (fun _ : Unit => iprop(bkRecAt i0 D KB IC gic γt P W Pk ∗ Fs.osNames j (.only [b]) (DFrac.own 1) h))
+          (fun _ : Unit => iprop(bkRecAt i0 D KB IC Out gic gout γt P W Pk ∗ Fs.osNames j (.only [b]) (DFrac.own 1) h))
           (fun _ => Qc) ((((⊤ : CoPset) \ ↑(dbNs path)) \ ↑Fs.osN) \ ↑Fs.osShN)) ∗
       -- (K-15) the payload's step law and the certificate predicate saved at the mode's name `gic`
-      kbStepI KB IC ∗ savedPredOwn gic DFrac.discard IC)
+      kbStepI KB IC ∗ kbSyncI KB Out ∗ savedPredOwn gic DFrac.discard (fun p : Data × Data => IC p.1 p.2) ∗
+        savedPredOwn gout DFrac.discard Out)
 
 /-- (G1 (β)) **What a constructor in the mode `md` gives beyond `newPostKM`**: plain, the claim on the file's
 name `path` (`bPath`, S5) and the crash laws' token when the database syncs (`dbOpts`, KC-15, 2026-12-02: until
@@ -471,7 +472,7 @@ caller's invariant, where `newFileM`'s update put it back; what persists of the 
 def newOutM (path : GoString) (γ : BNames) (P : BParams) (W Pk : BNames → IProp GF) (noFsync : Bool) (Qc : IProp GF) :
     BMode HasLC.hasLC GF → IProp GF
   | .plain => iprop(bPath γ.db path ∗ (⌜noFsync = false⌝ -∗ dbOpts γ.db))
-  | .crash i0 KB IC gic γt _ _ => iprop(cmtInvKc γ P (W γ) (Pk γ) i0 KB IC gic γt ∗ Qc ∗
+  | .crash i0 KB IC Out gic gout γt _ _ => iprop(cmtInvKc γ P (W γ) (Pk γ) i0 KB IC Out gic gout γt ∗ Qc ∗
       onFs iprop(∃ (j : Fs.Ino) (b : GoString), nameDirF path j b))
 
 /-- The constructor's post with the payment rights kept is `newPost`. -/

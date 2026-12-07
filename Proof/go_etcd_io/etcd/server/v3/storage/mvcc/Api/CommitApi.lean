@@ -45,20 +45,26 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
 
-/-- The contract's commit request is the store's at the share's names. -/
+/-- The contract's commit request is the store's at the share's names (d6 (3b) step 3: relational, `bkReq`'s right
+disjunct, `bkReq_of_commitReqD`). -/
 private theorem storeReq_of_storage (γ : StoreNames) (p : PhysNames) (d : KBReal) (hpk : p.kb = some d)
-    (Pk X Y : IProp GF) :
-    □ backend.isBackend d.γB d.P (lateW d.gx) Pk d.be ∗ storageReq (d : MvccStorage) Pk X Y ⊢
+    (Pk X : IProp GF) (Y : backend.Data → IProp GF) :
+    □ backend.isBackend d.γB d.P (lateW d.gx) Pk d.be ∗ storageReqD (d : MvccStorage) Pk X Y ⊢
       storeReq (γ.withPhys p) X Y := by
   iintro ⟨#Hbk, Hrq⟩
   unfold storeReq kbReq
   rw [StoreNames.withPhys_kb, hpk]
-  iunfold bkReq
-  iright
-  iexists (lateW d.gx), Pk
+  iapply bkReq_of_commitReqD d.γB d.P d.be (lateW d.gx) Pk X Y
   iframe Hbk
-  iunfold storageReq at Hrq
+  iunfold storageReqD at Hrq
   iexact Hrq
+
+/-- (d6 (3b) step 3) The store's synced data at the share's names is the storage's. -/
+private theorem storageSynced_of_store (γ : StoreNames) (p : PhysNames) (d : KBReal) (hpk : p.kb = some d)
+    (D : backend.Data) :
+    storeSyn (GF := GF) (γ.withPhys p) D ⊢ storageSynced (d : MvccStorage) D := by
+  unfold storeSyn kbSyn storageSynced
+  rw [StoreNames.withPhys_kb, hpk]
 
 /-- **`KV.Commit.contract` at `*store`.** -/
 theorem store.Commit.wp_api (hC : mvcc.store.Commit.spec (GF := GF) (hG := hG)) :
@@ -93,7 +99,8 @@ theorem store.Commit.wp_api (hC : mvcc.store.Commit.spec (GF := GF) (hG := hG)) 
     iframe Hpkg Hs Hcur Hrd HX Hreq
     iright; iexact Hwts
   inext
-  iintro ⟨Hcur, Hrd, HY⟩
+  iintro ⟨Hcur, Hrd, %D, HY, #HD⟩
+  ihave #HD := storageSynced_of_store γ p d hpk D $$ HD
   ihave Hrd : storeReaderC (GF := GF) s γ $$ [Hrd]
   · rw [← storeReaderC_withPhys s γ p]; iexact Hrd
   iunfold tokBack at Hback
@@ -101,7 +108,10 @@ theorem store.Commit.wp_api (hC : mvcc.store.Commit.spec (GF := GF) (hG := hG)) 
   imodintro
   iapply HΦ
   iunfold mvccReaders
-  iframe Hrt HY
+  iframe Hrt
+  isplitr [HY]
+  rotate_left 1
+  · iexists D; iframe HY HD
   iunfold mvccBackend
   iframe HF
   iexists p, o, d
@@ -143,10 +153,11 @@ theorem watchableStore.Commit.wp_api (hC : mvcc.store.Commit.spec (GF := GF) (hG
   ihave Hrd : ▷ storeReaderC (GF := GF) st (γw.st.withPhys p) $$ [Hrd]
   · rw [storeReaderC_withPhys]; inext; iexact Hrd
   ihave #Hreq := storeReq_of_storage γw.st p d hpk Pk X Y $$ [$Hbk $Hrq]
-  wp_apply (hC st (γw.st.withPhys p) _ o X Y) $$ [Hcur Hrd HX] as ⟨Hcur, Hrd, HY⟩
+  wp_apply (hC st (γw.st.withPhys p) _ o X Y) $$ [Hcur Hrd HX] as ⟨Hcur, Hrd, %D, HY, #HD⟩
   · rw [isStore_withPhys]
     iframe Hs Hcur Hrd HX Hreq
     iright; iexact Hwts
+  ihave #HD := storageSynced_of_store γw.st p d hpk D $$ HD
   ihave Hrd : storeReaderC (GF := GF) st γw.st $$ [Hrd]
   · rw [← storeReaderC_withPhys st γw.st p]; iexact Hrd
   iunfold tokBack at Hback
@@ -154,7 +165,10 @@ theorem watchableStore.Commit.wp_api (hC : mvcc.store.Commit.spec (GF := GF) (hG
   imodintro
   iapply HΦ
   iunfold mvccReaders
-  iframe Hrt HY
+  iframe Hrt
+  isplitr [HY]
+  rotate_left 1
+  · iexists D; iframe HY HD
   iunfold mvccBackend
   iframe HF
   iexists p, o, d

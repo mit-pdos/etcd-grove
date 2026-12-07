@@ -8,6 +8,31 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-07: hNS H3: the first start's crash-mode boot contract (`bootstrapContractK`), `MemberDir.bootContract (gen, fresh)` over it; theorem A's open law `hBK`
+
+- **Spec.** `MemberDir.bootContract`'s `(gen, fresh)` case (`Proof/go_etcd_io/etcd/server/v3/etcdserver/MemberDir.lean`,
+  through `NewServer.specCase`'s `#Hboot`); the new contract `bootstrapContractK` and its caller laws
+  (`Proof/go_etcd_io/etcd/server/v3/etcdserver/FirstContractK.lean`); `bootOk` generalized in place to `bootOkK` at a
+  backend mode tag and a given WAL handle (`InvBoot.lean`, `bootOk := bootOkK … none`, `rfl`); theorem A
+  (`Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/EtcdBootCOff.lean`) and its callees gain the open
+  law `bootstrap.firstK.law` as hypothesis `hBK`. SpecPlan: nothing (the plan has no custody or keep slot).
+- **Defect.** After H1 the `(gen, fresh)` case's contract was still `bootstrapContractF`, the plain-mode first start's
+  (fresh areas, `wal.bootRes`, a plain backend open), while its directory holds a first start's leftovers with half of
+  each claim in the keep slot, and the slot's flips (`e` at the backend open, `blank` at `wal.Create`) happen inside
+  `bootstrap`: the arm (`hNSF`) could not be proved over it (hNS survey finding 1, H3 draft F1-F6).
+- **Evidence.** `/shared/tmp/zeldovich-coordinator/nomode-n3/hns/h3-draft.md` (F1-F6, §1's Go walk
+  `bootstrap.go:52-133`); d6 §13.10.5 item 1.
+- **Change (before → after).** `(gen, fresh)`: `bootstrapContractF R cfg U γ id ctxs N dir` →
+  `bootstrapContractK R cfg U γ id ctxs N dir X L γph γt kr KbL KbcL` (pre: the leftovers' callee side, the slot at
+  `.first false false false`, the caller's witness `kp`, `γc` pending, the crash-mode open's mode and laws, the caller
+  laws (O1)-(O3); post: `bootOkK … (some k.i0)` with the slot's rows lent, the witness, the open's commit invariant,
+  `γc` shot, the phase half at `.first false false true`). With T2's Bool `γc` as on `lean` (the `Option` key, Q3, is
+  hf0e's follow-up; the witness's identification after the call, F3, is left to H4). `bootOk`'s meaning is unchanged
+  (`rfl` at every axiom's instance). Theorem A's new `#Hboot` comes from the open law `hBK : bootstrap.firstK.law`
+  (no axiom; discharged by H7, the contract proved from `bootstrap`'s cores); no top-level statement takes it.
+- **Decision.** OK coordinator-E #84 7467644147 (H7 proves the contract, no trusted twin), 7469560227 (Q1: `hBK` an
+  open law of theorem A; Q2: `bootOkK` in place with `rfl` examples).
+
 ## 2026-12-06: the auth-off `txn.Commit.spec` admits only flat transactions (`TxnModel.plain`), the KV workload sends nested ones (Q2 lifted; coordinator-E #84 7455878627)
 
 - **Spec.** `Spec/go_etcd_io/etcd/client/v3/txn__Commit.lean` (`txn.Commit.spec`), with the auth-off side
@@ -25102,6 +25127,96 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
      (`NoSpaceDeadAdminOn.lean`), since their one user needs only "not `ErrNoSpace`"; no per-operation exclusion.
 - **Decision.** Approved: coordinator-E #84 7461084901 ("(B), then (A)"; "ledger entry first"); as built, both
   departures, #84 7465346087 (land (A) on its own, F1 on top).
+
+## 2026-12-07 — `bbolt Bucket.Put.spec`: the value lent (`putLoan`), not persistent (R6, W5; #88, track i88b)
+
+- **Spec.** `Spec/go_etcd_io/bbolt/Bucket__Put.lean`, in place: `value ↦*□ vb` becomes `value ↦*{dv} vb` (a new last
+  binder `dv`); every error arm gives the value back, the success arm gives `putLoan tx γ value dv vb`. New in
+  `Spec/go_etcd_io/bbolt/Api.lean`: the sealed `putLoan`, the law `putLoan_done` (`txDone tx ∗ putLoan … ⊢ |={E}=>
+  v ↦*{dv} vb`, `↑γ.ns ⊆ E`) and the corollary `txBytes_lend` (of `txBytes_acc` and `boltTx_fractional`).
+- **Defect.** The persistent `↦*□` cannot be given for a value read from another open transaction: etcd's `defragdb`
+  puts `v` from `odb`'s `ForEach` (a `txBytes` slice into `odb`'s mapping, which `Close` unmaps) into `tmpdb`.
+- **Evidence.** W5's plan (`/shared/tmp/zeldovich-coordinator/issue88w/h59/PLAN.md`, R6); helper R6D's texts
+  (`/shared/tmp/zeldovich-proving-3/i88b/r6d/TEXTS.md`): today's spec follows from the new one at `dv := DFrac.discard`
+  (checked in the draft), so no caller loses anything.
+- **Proposed change.** As above. SpecPlan's `Put` (`SpecPlan/Spec/go_etcd_io/bbolt/Bucket__Put.lean`) already has the
+  loan; its fractional `boltTx … q`, paths/`bktUse` and the `ErrTxNotWritable`/`ErrIncompatibleValue` arms are
+  **deferred**: they would reach every caller and every `Bucket` spec, and R6 needs none of them.
+- **Decision.** coordinator-E #88 7467825089 (texts), OK'd in 7467834003.
+
+## 2026-12-07 — SpecPlan `Bbolt.excl.spec`'s `putLoan` clause is false (found by R6's proof design; #88, track i88b)
+
+- **Spec.** `SpecPlan/Spec/go_etcd_io/bbolt/Api.lean` (`excl.spec`: `putLoan tx γ v dv vb ∗ putLoan tx γ v dv vb ⊢ False`).
+- **Defect.** False of the code: a client splits `v ↦* vb` into two halves and calls `Put(k1, v)` and `Put(k2, v)`,
+  legal Go (bbolt keeps both entries' values by reference), which gives two equal loans.
+- **Evidence.** R6D's TEXTS.md §2 (`/shared/tmp/zeldovich-proving-3/i88b/r6d/TEXTS.md`).
+- **Proposed change.** Drop the clause: `putLoan` is not exclusive.
+- **Decision.** coordinator-E #88 7467825089 §5, OK'd in 7467834003.
+## 2026-12-07 — `bbolt DB.Sync`, and the writer right `boltWr` (R4-A, W5): convergence, not divergence (#88, track i88b)
+
+- **Spec.** New `Spec/go_etcd_io/bbolt/DB__Sync.lean`; `boltWr γ q s` and `txWr tx γ q` (`Spec/go_etcd_io/bbolt/Api.lean`),
+  fractional, the flag combining by `&&` (`boltWr_split`, `boltWr_combine`, `boltWr_unsync`, `txWr_agree`); in place:
+  `Open.spec` (`openGot`, both holders gain `boltWr γ 1 false`), `DB.Begin.spec` (binders `q s`; at `w = true` the pre
+  takes `boltWr γ q s`, the error arm gives it back, the success arm gives `txWr tx γ q`), `Tx.Commit.spec` and
+  `Tx.Rollback.spec` (a writer gives back `∃ q, txWr tx γ q ∗ boltWr γ q false`), `CloseHold.caller dur`
+  (`ApiClose.lean`: at `dur = true` the caller hands over `boltWr γ 1 true` and gets `fileHoldsMDurC`; `.caller false`
+  is the old `.caller`); etcdapi's `rollback`/`end_` (a writer's rollback gives back its share, unsynced).
+- **Why a share, not an exclusive right** (#88 7467879976). etcdapi's `serve`/`oneShot` call `Begin(true)` from
+  concurrent goroutines, and bbolt's `rwlock`, not the client, serializes them: an exclusive right in `Begin(true)`'s pre
+  would make them unprovable. The construction: the writer slot's invariant holds an authoritative pair `(1, n)`, `n`
+  the writers begun since the last `DB.Sync`; a share holds a fragment `(q, k)`, the fragments summing to the
+  authoritative pair; `boltWr γ q s := ∃ k, ◯ (q, k) ∗ ⌜s → k = 0⌝`. `Begin(true)` keeps its share's fragment with the
+  live writer and raises `n` and that fragment's `k` by one, so at `q = 1` no writer is live, and with `s = true`,
+  `k = n = 0`; `DB.Sync`, owning all of it, resets `n` to `0`. The `&&` keeps the flag honest: a writer's share comes
+  back with `k ≥ 1`.
+- **Relation to SpecPlan.** SpecPlan's `DB.Sync` (`SpecPlan/Spec/go_etcd_io/bbolt/DB__Sync.lean`) lets a sync race
+  commits: it takes any share of the close right and an atomic update on `BoltSt.sync`. The main tree proves the
+  no-concurrent-writer instance: the whole `boltCloser`, plus the writer right `boltWr γ s`, which `Begin(true)` takes and
+  `Commit`/`Rollback` return at `false`. Success gives `boltWr γ true`. `DB.Close.spec` at `caller true` turns that into
+  `fileHoldsMDurC`, the defrag copy's durability before its rename (etcd's `defrag`: a `NoSync` copy, then
+  `tmpdb.Sync()`, then `tmpdb.Close()`).
+- **Why not the racing form.** `DB.Sync` takes no lock, and in the main tree's caller mode the file's `OsMeta` sits with
+  the writer side (`rwlock`'s resource or the live writer). `Close` does not sync a `NoSync` database (`db.go:891`).
+  Evidence: H63's F1–F3 (`/shared/tmp/zeldovich-coordinator/issue88w/h63/TEXTS.md`).
+- **Proposed change.** None to SpecPlan for now: the main tree's spec is the racing spec's instance with no concurrent
+  writer. SpecPlan's `Begin(true)` does not take a writer right; it would if SpecPlan's spec is ever proved in this form.
+- **Decision.** coordinator-E #88 7467433422 (R4-A; Q2, an invariant keyed by `boltWr`; `DB.Sync.spec` proved, not an
+  axiom; a convergence note); the texts, #88 7467580662, OK'd in 7467599688; the fractional right, #88 7467879976,
+  OK'd in 7467886194.
+
+## 2026-12-07 — `syscall.Fdatasync` / bbolt `fdatasync`: one atomic spec per level, parameterized by its coverage (`SyncCov`; supersedes the `specDCA` siblings below; #88, track i88b)
+
+- **Spec.** `syscall.Fdatasync.spec` replaces `spec`, `specB` and `specDCA`: logically atomic (the bytes obtained
+  from `P` by an update opened around the `Fsync` step), with the coverage `cv : SyncCov` (`noBytes`: none, success
+  `m.bsynced c`; `run`: one run covering every byte that may not be durable, `m.synced`; `whole`: every byte from 0,
+  `m.synced` with no cut; `OsMeta.syncedBy`, `GooseLang/Ext/Fs/SyncCov.lean`, untrusted) and the create entry `xo`
+  committed on success. The derived `syscall.Fdatasync.spec_run` (a theorem; statement verbatim the former `spec`)
+  keeps the callers outside bbolt unchanged. bbolt `fdatasync.spec` replaces `spec`, `specC` and `specDCA` the same
+  way (ranges `R` from the update, `bCovOk`), crash mode folded in under the stated limit
+  `p.cs ≠ none → E = ⊤ ∧ cv = .run` (the crash-mode syscall spec `specCrashILARC` is not atomic).
+- **Defect.** The 2026-12-07 siblings (entry below): two incomparable specs per level for one function.
+- **Evidence.** Helper FDP's design (`/shared/tmp/zeldovich-proving-3/i88b/fdp/TEXTS.md`), each former spec an
+  instance or a short derived lemma (`spec_run`, bbolt `fdatasync.wp_H`).
+- **Proposed change.** As above; no axiom, trusted text or `Impl` change.
+- **Decision.** coordinator-E #88 7473772959 (OK to the texts of 7472017957; §5.2 the crash-mode limit, stated in the
+  docstring; §5.3 `xo` at the syscall level).
+
+## 2026-12-07 — `syscall.Fdatasync` / bbolt `fdatasync`: an all-bytes, cut-clearing atomic sibling (`specDCA`) beside the dirty-range plain specs (R4-A, `DB.Sync`; #88, track i88b)
+
+- **Spec.** New `syscall.Fdatasync.specDCA` (`Spec/syscall/Fdatasync.lean`) and bbolt `fdatasync.specDCA`
+  (`Spec/go_etcd_io/bbolt/fdatasync.lean`, plain mode only): every byte of the file `[0, size)` borrowed through an
+  update opened around the `Fsync` step; success gives `{ m.synced with cut := none }` and the bytes `durB`.
+- **Defect.** `DB.Sync.spec` (proved) needs the cut cleared, hence every byte whole, but in plain mode the store slots'
+  bytes sit in `pagesInv` (read at fractions by readers), so they can be borrowed only inside the atomic step; the
+  plain triples (`syscall.Fdatasync.spec`/`.specB`, bbolt `fdatasync.spec`/`.specC`) take only the dirty range and
+  cannot be opened around.
+- **Evidence.** Helper CORE's analysis (`/shared/tmp/zeldovich-proving-3/i88b/`, #88 7468162531); proved over the new
+  Fs lemmas `wp_osFsyncDC`/`wp_osFsyncDCNE` (`GooseLang/Ext/Fs/ClearCut*.lean`, not trusted).
+- **Proposed change.** Two specs for now, since the coverage differs (all bytes and clearing the cut, against the dirty
+  range, plus crash mode): they are incomparable. **Follow-up (R4-A's immediate one):** one atomic spec parameterized
+  by its coverage, from which both are derived; texts to coordinator-E before editing.
+- **Decision.** coordinator-E #88 7469094909 (siblings OK), 7469179179 (the fallback: siblings plus this entry; the
+  single parameterized spec as the immediate follow-up).
 ## 2026-12-06: txnwork `Model`'s state representation, `closure.spec` (cacheoom, kvscw #84)
 
 - **Specs.** `txnwork.closure.spec`; `txnwork.Model.spec` (text unchanged; its representation `stRepB`, through
@@ -25283,3 +25398,129 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   `RNBoot.isFresh`); `rnRestartAllocK.law`'s post `rnWalViewK νk (…)` → `rnWalViewKF νk (…) false`. Both stronger posts of proved specs,
   generalized in place. `nomention` (all roots): no axiom mentions either, nor `rnWalViewKF`, `RNBoot.isFresh`, `rnBootKeep`.
 - **Decision.** (a): etcd-grove-03 #84 7472439108; texts to coordinator-E before queuing.
+## 2026-12-07: `bootstrappedRaft.newRaftNode.spec` pins the WAL snapshot hook `γw.walK.sd` to `True` (d6 (3b) steps 1-2, #84 G4)
+
+- **Spec.** `bootstrappedRaft.newRaftNode.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrappedRaft__newRaftNode.lean`),
+  with `rnBootWal` (`InvNodeStart.lean`), and the internal `isRaftNode`, `rnWalTokA` (`InvRaftNode.lean`),
+  `isRaftNode_of_rnParts`, `NodeStartSpec`, `NodeStartSpecR` (`NodeStart.lean`).
+- **Defect.** T6's placeholder: the post says `γw.walK.sd = (fun _ => iprop(True))`, and `isRaftNode`/`rnWalTokA` keep
+  `⌜γ.walK.sd = fun _ => iprop(True)⌝`. A crash-mode server whose backend keep (`srvKB`'s floor, `srvKBF`'s image branch,
+  #84 G4) needs `k.νk.sd = srvSnapSd k.γd γf` cannot be built over it: the hook can only be `True`.
+- **Evidence.** `D/BackendKeep.lean:88` (`srvKB`'s `⌜k.νk.sd = srvSnapSd k.γd γf⌝`), `D/CrashImageK.lean:137`
+  (`srvKB_of_W`'s hypothesis); the pins at `InvRaftNode.lean` (`isRaftNode`, `rnWalTokA`) and the spec's post;
+  `/shared/tmp/coord-03/d6-3b-plan.md` §2, §3 (iv).
+- **Proposed change (done on branch `d6-3b/2026-12-07`).** Step 1: binder `sdK`, premise `rnBootWal γr cv.ID' h sdK bt`
+  (its restart arm gains `walSnapDur sdK σ`), post `γw.walK.sd = sdK`. Step 2: binder `sdO` (the server's own-snapshot
+  evidence, a new field `RNNames.sdo`), post `… ∧ γw.walK.sd = sdK ∧ γw.sdo = sdO ∧ …`. Post before:
+  `γw.γs = γs ∧ γw.wal.h = h ∧ γw.walK.sd = (fun _ => iprop(True)) ∧ γw.ss = ss ∧ …`; after:
+  `γw.γs = γs ∧ γw.wal.h = h ∧ γw.walK.sd = sdK ∧ γw.sdo = sdO ∧ γw.ss = ss ∧ …`. The pins become two laws:
+  `isRaftNode`'s received-snapshot hook `□ (∀ j, (∀ γd, ⌜γ.node.snapLoc γ.id = some γd⌝ -∗ snapSaved γd j) -∗ γ.walK.sd j)`
+  (the plan's `∀ j γd, ⌜…⌝ -∗ snapSaved γd j -∗ sd j` gives nothing for a member without a snapshot directory, where
+  `raftNode__start` still owes `□ sd j`; this form takes `raftNode__start`'s `Hss` as antecedent and implies the plan's),
+  and `rnWalTokA`'s own-snapshot hook `□ (∀ j, γ.sdo j -∗ γ.walK.sd j) ∗ ⌜γ.sdo = fun _ => iprop(True)⌝` (the evidence
+  pinned until (3b)'s step 5). `NodeStartSpec`/`NodeStartSpecR` take `sdK sdO` and the received law (`NodeStartSpecR`
+  also `walSnapDur sdK σ`); `NewServer`/`NewServerR` pass `True`, `True`. Exact texts:
+  `/shared/tmp/coord-03/3b-step2-texts.md`.
+- **Decision.** Coordinator-E OK to start (#84, 7473779xxx); the `Spec/` text pending E's review.
+## 2026-12-07: `defragdb.spec` lacks `tmpdb`'s writer right, which R4-A's `Begin(true)` takes (W5, H74)
+
+- **Spec.** `defragdb.spec` (`Spec/github_com/mit_pdos/etcd_grove/examples/bbolt/etcdapi/defragdb.lean`). SpecPlan: none
+  (workload code).
+- **Defect.** R4-A's `DB.Begin.spec` at `w = true` takes a share of the writer right (`boltWr γ q s`); its only source
+  is `Open` (`boltWr γ 1 false`), which `server.defrag` holds for `tmpdb`. `defragdb.spec` neither takes nor returns it,
+  so `defragdb.wp_proof` (H67) cannot begin `tmpdb`'s write transactions.
+- **Evidence.** `DB__Begin.lean`, `Tx__Commit.lean`, `Tx__Rollback.lean` and etcdapi's `rollback.spec` on lean `9ceeefeb83`;
+  no law derives `boltWr` from `isBolt`/`boltState`.
+- **Change.** Pre: `∗ bbolt.boltWr γt 1 false` after `bbolt.boltState γt 1 ∅`; post: `bbolt.boltWr γt 1 false ∗` after
+  `levelTok γo.lvl ∗`, outside the disjunction (every exit gives it back); the header says so. `server.defrag` passes
+  `Open`'s right and gets it back for `tmpdb.Sync()`.
+- **Decision.** OK: coordinator-E #88 7473772959.
+
+## 2026-12-07: `ForceCommit.spec`, `KV.Commit.contract` and the backend's crash mode cannot say what a forced commit synced (d6 (3b) step 3, #84)
+
+- **Spec.** `backend.backend.ForceCommit.spec` (`Spec/go_etcd_io/etcd/server/v3/storage/backend/backend__ForceCommit.lean`);
+  `KV.Commit.contract` (`Spec/go_etcd_io/etcd/server/v3/storage/mvcc/Api.lean`, a component of `isKV`, so of `isMvcc`), with
+  the sealed `storageReqD`/`storageSynced` beside `storageReq`; the backend API (`InvBackend.lean`, importable in
+  `etc/api/backend.txt`): `BMode.crash`, `bModeTag`/`bModeGic` (a fourth component, `bModeGout`), `kbStepI`, `kbSyncI` (new),
+  `kbIcLaw` (`kbIcLawOld`, `kbIcLaw_old_new`, `kbIcLaw_lift` new), `certK`/`certK_get`, `kbIcM`, `cmtCert`, `cmtInvKc`,
+  `hooksReqD`/`commitReqD`/`bSynced` (new), `commitReqD_of_commitReq`, `hooksReqD_of_hooksReq` (new). SpecPlan: `beReq`
+  (`SpecPlan/Spec/go_etcd_io/etcd/server/v3/storage/backend/Api.lean`) already hands the per-call step the committed image;
+  the relational request moves `ForceCommit.spec` toward it.
+- **Defect.** (a) The snapshot (`EtcdServer.snapshot`, `server.go:2142-2160`: `KV().Commit()`, then `SaveSnap`) needs
+  `ai ≤ idx D` for the data `D` the commit synced. `commitReq`'s post (`hooksReq`'s, so `ForceCommit.spec`'s and
+  `KV.Commit.contract`'s) is a fixed `Y : IProp`, with no access to the data the commit commits, which the hook
+  (`OnPreCommitUnsafe`, saving `consistentIndex`) has just written. (b) Nothing gives the client of a crash-mode backend
+  anything about a commit's durability: the payload `KB Dl Dn` keeps the fallback `Dl` after the commit returned, so no
+  floor can be raised (`srvKB`'s). (c) The payload's step must see the previous committed data (the floor's monotone step):
+  `IC S` becomes `IC Dn S`, and the certificate law sees `KB`.
+- **Evidence.** `server.go:2121-2160`, `mvcc/kvstore.go:286-290`, `backend.go:380-382`, `batch_tx.go:281-306,381-384`,
+  `storage/hooks.go:45-54`, `cindex.go:142-150`; `/shared/tmp/coord-03/3b-step3-texts.md` §0, §1 (branch `coord03-notes`,
+  `notes/coord03/d6-3b-step3-texts.md`), `/shared/tmp/coord-03/d6-3b-plan.md` §1, §3 (i)-(ii).
+- **Change.** `ForceCommit.spec` before:
+  `∀ … (X Y : IProp GF), {{ … ∗ X ∗ commitReq γ P Pk b X Y }} b.ForceCommit() {{ RET #(); bOpen γ qo ∗ Y }}`;
+  after: `∀ … (X : IProp GF) (Y : Data → IProp GF), {{ … ∗ X ∗ commitReqD γ P Pk b X Y }} b.ForceCommit()
+  {{ RET #(); bOpen γ qo ∗ ∃ D : Data, Y D ∗ bSynced γ D }}`, with `commitReqD … X Y := □ (X -∗ ∀ D, Y D) ∨ ∃ t h,
+  bF "batchTx" b ↦□ t ∗ bF "hooks" b ↦□ h ∗ hooksReqD γ P Pk b t h X Y` (`hooksReqD`: `hooksReq` whose post is
+  `Y st'.S`, the data the hook leaves) and `bSynced γ D := bModeTag γ none ∨ ∃ gout Out, bModeGout γ gout ∗
+  savedPredOwn gout DFrac.discard Out ∗ □ Out D`. `KV.Commit.contract` before: `∀ γ q B (Pk X Y : IProp GF), {{ … ∗ X ∗
+  storageReq B Pk X Y }} Commit() {{ RET #(); mvccReaders γ 1 ∗ mvccBackend γ q B Pk ∗ Y }}`; after: `(Y : backend.Data →
+  IProp GF)`, pre `storageReqD B Pk X Y`, post `… ∗ ∃ D : backend.Data, Y D ∗ storageSynced B D`. Both imply the old forms
+  (`Y := fun _ => Y0`, `commitReqD_of_commitReq`/`storageReqD_of_storageReq`, the synced part dropped). Backend API:
+  `BMode.crash i0 KB (IC : Data → IProp GF) gic γt …` becomes `BMode.crash i0 KB (IC : Data → Data → IProp GF)
+  (Out : Data → IProp GF) gic gout γt …`; the tag's value `(t, gk, gic)` becomes `(t, gk, gic, gout)` (`bModeGout` new);
+  `kbStepI KB IC := □ ∀ Dl Dn S, KB Dl Dn -∗ □ IC S ==∗ KB (if S = Dn then Dl else Dn) S` becomes `… -∗ □ IC Dn S ==∗ …`;
+  new `kbSyncI KB Out := □ ∀ Dl Dn, KB Dl Dn ==∗ KB Dn Dn ∗ □ Out Dn`; `kbIcLaw γ P W Pk IC := □ ∀ S X, obsInX … S X -∗
+  |={…}=> obsInX … S X ∗ □ IC S` becomes `kbIcLaw γ P W Pk KB IC := □ ∀ Dl Dn S X, KB Dl Dn -∗ obsInX … S X -∗ |={…}=>
+  KB Dl Dn ∗ obsInX … S X ∗ □ IC Dn S` (unary producers lift by `kbIcLaw_lift`); `certK`'s right disjunct `□ IC S` becomes
+  `□ IC Dn S`; `cmtInvKc` gains `kbSyncI KB Out ∗ bModeGout γ gout ∗ savedPredOwn gout DFrac.discard Out`. Every crash-mode
+  commit resyncs the record and the payload to `(S, S)` once bbolt's commit has synced; `ForceCommit` returns the output.
+- **Decision.** Coordinator-E #84 (OK to step 3's texts, with `bModeGout`, one law `kbIcLaw` with `kbIcLaw_lift`, and
+  `ForceCommit.spec`/`KV.Commit.contract` changed in place).
+- **As built (2026-12-07, branch `d6-3b-s3/2026-12-07`, D6-3B-2).** (a) The resync is not `dbCrashKeep_dbHalf` +
+  `dbCrashKeep_new` at the fresh `begin(true)` (that route needs `dbOpts` in the commit invariant and a writer at generation
+  0, which `begin`'s spec hides): `batchTx.commit` resyncs at its live writer (the fresh one after a commit, the old one in
+  a no-op) by bbolt's new API theorem `boltTx_synced` (a writer's registration carries the synced mark of its base version;
+  `Spec/go_etcd_io/bbolt/ApiCrash.lean`) and `boltCrashHole_synced` (`cmtK_sync`, `CommitK.lean`); `batchTx.commit.spec`'s
+  non-stopping posts gain `bSynced γ st.S`, its certificate input `cmtCert … st.C st.S md`. (b) The backend-internal specs
+  `batchTxBuffered.{unsafeCommit,commit,Commit}` (and `Commit.specCnt`) take `commitReqD` and return
+  `∃ D, Y D ∗ (⌜stop = true⌝ ∨ bSynced γ D)` (`Commit`: `bSynced γ D`); `CommitAndStop.spec` keeps `commitReq`. (c)
+  `kbIcLaw_lift` states the unary law inline (no second name). (d) The server's crash producers take the trivial
+  instances: `fun _ S => srvICF … S`, `Out := fun _ => True`, `srvKBWF_sync`. (e) **Not done**: §1.9 (`KV.Commit.contract`,
+  `storageReqD`, `storageSynced`) and §1.10. `store.Commit.spec` is not the contract: it serves `storeReq γ X Y` through
+  mvcc's generic key backend (`isKeyBackendG`'s `ForceCommit` clause, `Req : IProp → IProp → IProp`, instance `kbReq`, the
+  assumed backend's a plain wand; `RestoreRecs`' `isKeyBackendGR` likewise), so a relational contract needs a relational
+  `ForceCommit` clause with an instance's synced predicate in `isKeyBackendG`/`isKeyBackendGR` (23 files) before
+  `store.Commit.spec`, `KV.Commit.contract` and its 13 users.
+
+## 2026-12-07: mvcc's key backend's `ForceCommit` clause and `store.Commit.spec` cannot pass on what a forced commit synced (d6 (3b) step 3, §1.9, #84)
+
+- **Spec.** `isKeyBackendG`'s and `isKeyBackendGR`'s `ForceCommit` clause (`Proof/go_etcd_io/etcd/server/v3/storage/mvcc/InvStore.lean`,
+  `RestoreRecs.lean`; mvcc-internal, under `isMvcc`'s sealed body) with its instances `kbReq`/`bkReq`/`storeReq` and a new
+  `kbSyn`/`storeSyn`; `mvcc.store.Commit.spec` (`Spec/go_etcd_io/etcd/server/v3/storage/mvcc/store__Commit.lean`); then
+  `KV.Commit.contract` with the sealed `storageReqD`/`storageSynced` as the previous entry's change (texts' §1.9). SpecPlan:
+  `beReq` (`SpecPlan/Spec/go_etcd_io/etcd/server/v3/storage/backend/Api.lean`) hands the per-call step the committed image.
+- **Defect.** `store.Commit` is `s.mu.Lock(); s.b.ForceCommit()` (`kvstore.go:286-290`), and its spec reaches the backend
+  through the generic key backend, whose clause is `∀ X Y : IProp, {{ RT ∗ WT ∗ X ∗ Req X Y }} ForceCommit() {{ RT ∗ Y }}`:
+  `Y` fixed, so `ForceCommit.spec`'s post `∃ D, Y D ∗ bSynced γ D` (previous entry) cannot reach `store.Commit.spec` nor
+  `KV.Commit.contract`, which the snapshot's deposit (step 5) needs.
+- **Evidence.** `kvstore.go:286-290`; `InvStore.lean:1942-1980` (the clause), `:2344-2358` (`bkReq`, `kbReq`), `:2396`
+  (`storeReq`); `Api/CommitApi.lean` (`store.Commit.wp_api` passes `storageReq` as `bkReq`'s right disjunct);
+  `BackendBridge.lean:3742`, `:3878` (the real instance); the previous entry's "as built" (e).
+- **Change.** In place. `isKeyBackendG`/`isKeyBackendGR`: `(Req : IProp GF → IProp GF → IProp GF := fun X Y => iprop(□ (X -∗ Y)))`
+  becomes `(Req : IProp GF → (backend.Data → IProp GF) → IProp GF := fun X Y => iprop(□ (X -∗ ∀ D, Y D)))`, and a new
+  `(Syn : backend.Data → IProp GF := fun _ => iprop(True))` follows it; the clause before:
+  `□ (∀ (X Y : IProp GF), {{ RT ∗ WT ∗ X ∗ Req X Y }} ForceCommit() {{ RET #(); RT ∗ Y }})`; after:
+  `□ (∀ (X : IProp GF) (Y : backend.Data → IProp GF), {{ RT ∗ WT ∗ X ∗ Req X Y }} ForceCommit() {{ RET #(); RT ∗ ∃ D :
+  backend.Data, Y D ∗ Syn D }})`. Instances: `bkReq γB P b X Y := □ (X -∗ ∀ D, Y D) ∨ ∃ W Pk, isBackend γB P W Pk b ∗
+  commitReqD γB P Pk b X Y` (before `… □ (X -∗ Y) ∨ ∃ W Pk, … ∗ commitReq γB P Pk b X Y`), `kbReq none := fun X Y => □ (X -∗ ∀ D,
+  Y D)`, `kbSyn none := fun _ => True`, `kbSyn (some d) := backend.bSynced d.γB`, `storeSyn γ := kbSyn γ.kb`.
+  `mvcc.store.Commit.spec`: `(X Y : IProp GF)` becomes `(X : IProp GF) (Y : backend.Data → IProp GF)`, post `… ∗ Y` becomes
+  `… ∗ ∃ D : backend.Data, Y D ∗ mvcc.storeSyn γ D`. The fixed-`Y` users (compaction's, `Restore`/`New`'s) take `fun _ => Y`
+  (`storeReq_of_wand : □ (X -∗ Y) ⊢ storeReq γ X (fun _ => Y)`) and drop `storeSyn`. Every new form implies the old (`Y :=
+  fun _ => Y0`, `Syn` dropped), so `isMvcc` gets stronger. Exact texts: `/shared/tmp/coord-03/3b-mvcc-clause.md`.
+- **Decision.** Approved by coordinator-E (#84), the clause text as written. Built 2026-12-07 (D6-3B-4) as the change
+  says, plus: `storeReq_of_wandD : □ (X -∗ ∀ D, Y D) ⊢ storeReq γ X Y` (the general plain request, what
+  `isKeyBackendG_wand` uses), `kbSyn_persistent`; compaction's specs (`store.updateCompactRev.spec`,
+  `store.compactLockfree.spec`, `store.Compact.core`) and `Restore`'s resumed commit (`resumeCtxM`) take
+  `storeReq γ X (fun _ => Y)`; `srvKVCommitOk_of_kv` keeps its statement (`storageReqD_of_storageReq`, `fun _ => Y`,
+  `storageSynced` dropped); §1.10's `commitReqD_freeze` (`SnapSendBranch.lean`) beside `commitReq_freeze`.

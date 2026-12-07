@@ -11,6 +11,7 @@ public import Spec.fmt.ErrorOk
 public import Proof.go_etcd_io.bbolt.DB__beginTx
 public import Proof.go_etcd_io.bbolt.DB__beginRWTx
 public import Proof.go_etcd_io.bbolt.Mmap.Logger
+public import Proof.go_etcd_io.bbolt.Mmap.LoggerNe
 import all Spec.go_etcd_io.bbolt.Api
 
 @[expose] public section
@@ -44,18 +45,18 @@ failed `Begin` with `%v`; and (maintainer 12, item 6) `tx = nil` on an error (`b
 `beginRWTx` return `nil, err`; `Open` calls `tx.Commit()` only if `tx != nil`). The read post's synced mark is
 `syncedB` (B9), which `DB.Begin.spec` seals as `boltSynced`. -/
 abbrev DB.Begin_err.spec : Prop :=
-  ∀ (nc : Bool) (db : Loc) (γ : BoltName) (w : Bool) (Q : Data × Nat → IProp GF),
+  ∀ (nc : Bool) (db : Loc) (γ : BoltName) (w : Bool) (Q : Data × Nat → IProp GF) (q : Qp) (s : Bool),
   {{ isBolt (GF := GF) db γ ∗
-      (if w then emp else iprop(levelTok γ.lvl ∗
+      (if w then boltWr γ q s else iprop(levelTok γ.lvl ∗
         ncAUd nc (fun Q' => iprop(AU <{ ∃∃ (q : Qp) (D : Data) (ν : Nat), boltStateV γ q D ν }> @ ⊤ \ ↑γ.ns, ∅
           <{ boltStateV γ q D ν, COMM Q' (D, ν) }>)) Q)) }}
     (App (Val (db @!! go.GoType.PointerType DB.ty @!! go!"Begin")) (Val #w))
   {{ (tx : Loc) (err : GoInterface), RET (PairV #tx #err);
       (⌜err = GoInterface.nil⌝ ∗ txDB tx γ db ∗ ∃ D : Data,
-        (if w then boltTx tx γ 1 (TxView.wr D)
+        (if w then iprop(boltTx tx γ 1 (TxView.wr D) ∗ txWr tx γ q)
          else iprop(boltTx tx γ 1 (TxView.ro D) ∗ ∃ ν, Q (D, ν) ∗ syncedB (bnsOf γ.gs γ.lvl) ν))) ∨
       (⌜err ≠ GoInterface.nil ∧ tx = null⌝ ∗ fmtErrorOk err ∗
-        (if w then emp else iprop(levelTok γ.lvl ∗
+        (if w then boltWr γ q s else iprop(levelTok γ.lvl ∗
           ncAUd nc (fun Q' => iprop(AU <{ ∃∃ (q : Qp) (D : Data) (ν : Nat), boltStateV γ q D ν }> @ ⊤ \ ↑γ.ns, ∅
             <{ boltStateV γ q D ν, COMM Q' (D, ν) }>)) Q))) }}
 
@@ -68,41 +69,6 @@ variable [ExtSemantics fsExt] [FsSemOk] [hos : HasExt fsExt]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.bbolt.Assumptions]
-
-omit hos in
-/-- **`lg != discardLogger`** (batch 34). Go's interface comparison panics on equal uncomparable
-dynamic types; the model compares the dynamic types, then (equal) checks comparability and uses the
-type's own `==` (`Interface.lean`'s `go_eq_interface`). `discardLogger` holds a `*nopLogger`
-(bbolt's package facts, `bboltRootInit_discard`), so the types differ, or both are pointers and
-`lg`'s value is a location (`logPtrTyped`, `dbFixed`'s). -/
-theorem wp_logger_ne_discard (lg : GoInterface) (hty : logPtrTyped lg) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt ∗ boltLogger lg }}
-      (App (Val (GoInstruction (Convert go.untypedBool go.bool)))
-        (App (Val (GoInstruction (GoUnOp GoNot go.bool)))
-          (App (Val (GoInstruction (GoOp GoEquals Logger.ty)))
-            (Pair (Val #lg) (App (Val (GoInstruction (GoLoad Logger.ty)))
-              (Val #(globalAddr discardLogger)))))))
-    {{ (b : Bool), RET #b; True }} := by
-  wp_start as -
-  ihave #Hpkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt $$ []
-  · iPkgInit
-  icases bboltRootInit_discard $$ Hpkg with ⟨%l, #Hd⟩
-  wp_auto
-  cases lg with
-  | nil =>
-    simp only [interface.mkOk]
-    wp_auto
-    iapply HΦ; itrivial
-  | ok ii =>
-    simp only [interface.mkOk]
-    by_cases h : ii.ty = go.GoType.PointerType nopLogger.ty
-    · obtain ⟨l', hl⟩ := hty ii rfl _ h
-      rw [if_pos h, h, hl]
-      wp_auto
-      iapply HΦ; itrivial
-    · rw [if_neg h]
-      wp_auto
-      iapply HΦ; itrivial
 
 omit package_sem in
 /-- A reader's registration, out of its `rdTxK` (what `txDB` needs). -/
@@ -159,7 +125,7 @@ private theorem logArgOk_bool [go.bool ↓u go.bool] (R : IProp GF) (v : w8) (b 
 theorem DB.Begin_err.wp_proof (wp_beginTx : DB.beginTx.spec (GF := GF) (hG := hG))
     (wp_beginRWTx : DB.beginRWTx.spec (GF := GF) (hG := hG)) :
     DB.Begin_err.spec (GF := GF) (hG := hG) := by
-  intro nc db γ w Q
+  intro nc db γ w Q q s
   wp_start as ⟨#Hdb, Hpre⟩
   ihave #Hdb' : isBoltDef (bnsOf γ.gs γ.lvl) γ.ns db $$ []
   · unfold isBolt; iexact Hdb
@@ -187,7 +153,7 @@ theorem DB.Begin_err.wp_proof (wp_beginTx : DB.beginTx.spec (GF := GF) (hG := hG
   · unfold BC.full; iexact HbP
   ihave #Hep : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt.errors $$ []
   · iPkgInit
-  unfold boltStateV txDB boltTx
+  unfold boltStateV txDB boltTx boltWr txWr
   cases bl
   · -- the logger is `discardLogger`: no logging
     wp_auto
@@ -222,16 +188,16 @@ theorem DB.Begin_err.wp_proof (wp_beginTx : DB.beginTx.spec (GF := GF) (hG := hG
         try iexact Hfe
     · simp only [↓reduceIte]
       try wp_auto
-      wp_apply wp_beginRWTx ⟨bnsOf γ.gs γ.lvl, γ.ns, db, p, sp, t0⟩ $$ [] as %tx %err Hpost
-      · iframe #
+      wp_apply wp_beginRWTx ⟨bnsOf γ.gs γ.lvl, γ.ns, db, p, sp, t0⟩ q s $$ [Hpre] as %tx %err Hpost
+      · iframe #; iframe
       try wp_auto
       iapply HΦ
-      icases Hpost with (⟨%He, #Hd, %D, Ht⟩ | ⟨%Htx, #Herr⟩)
+      icases Hpost with (⟨%He, #Hd, #Hw, %D, Ht⟩ | ⟨%Htx, #Herr, Hpre⟩)
       · ileft
         isplitr
         · ipureintro; exact He
         iframe Hd
-        iexists D; iexact Ht
+        iexists D; iframe; iframe Hw
       · iright
         ihave #Hfe := beginErr_fmtErrorOk err $$ [Hep Herr]
         · iframe #
@@ -333,10 +299,10 @@ theorem DB.Begin_err.wp_proof (wp_beginTx : DB.beginTx.spec (GF := GF) (hG := hG
         try iexact Hfe
     · simp only [↓reduceIte]
       try wp_auto
-      wp_apply wp_beginRWTx ⟨bnsOf γ.gs γ.lvl, γ.ns, db, p, sp, t0⟩ $$ [] as %tx %err Hpost
-      · iframe #
+      wp_apply wp_beginRWTx ⟨bnsOf γ.gs γ.lvl, γ.ns, db, p, sp, t0⟩ q s $$ [Hpre] as %tx %err Hpost
+      · iframe #; iframe
       try wp_auto
-      icases Hpost with (⟨%He, #Hd, %D, Ht⟩ | ⟨%Htx, #Herr⟩)
+      icases Hpost with (⟨%He, #Hd, #Hw, %D, Ht⟩ | ⟨%Htx, #Herr, Hpre⟩)
       · -- success: the debug line
         subst He
         wp_auto
@@ -358,7 +324,7 @@ theorem DB.Begin_err.wp_proof (wp_beginTx : DB.beginTx.spec (GF := GF) (hG := hG
         isplitr
         · ipureintro; rfl
         iframe Hd
-        iexists D; iexact Ht
+        iexists D; iframe; iframe Hw
       · -- an error: the error line
         ihave #Hfe := beginErr_fmtErrorOk err $$ [Hep Herr]
         · iframe #

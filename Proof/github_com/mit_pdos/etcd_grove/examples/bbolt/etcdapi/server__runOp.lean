@@ -431,7 +431,7 @@ theorem server.runOp.wp_proof
         wp_apply wp_string_to_bytes op.Key' as %ksl ⟨Hksl, -⟩
         wp_apply wp_string_to_bytes op.Val' as %vsl ⟨Hvsl, -⟩
         imod ownSlice_persist $$ Hvsl with #Hvsl
-        wp_apply (hPut tx γ T b op.Bucket' m ksl vsl op.Key' op.Val' (DFrac.own 1))
+        wp_apply (hPut tx γ T b op.Bucket' m ksl vsl op.Key' op.Val' (DFrac.own 1) DFrac.discard)
           $$ [$Htx $Hb $Hksl $Hvsl] as %err ⟨-, Herr⟩
         · ipureintro; exact ⟨hrw, hm⟩
         have hcond : ¬(op.Key'.length = 0 ∨ bbolt.maxKeySize < op.Key'.length ∨
@@ -439,7 +439,7 @@ theorem server.runOp.wp_proof
           have := List.length_pos_iff.2 hne
           omega
         rw [ite_eq_right hcond]
-        icases Herr with ⟨%Herr, Htx⟩
+        icases Herr with ⟨%Herr, -, Htx⟩
         subst Herr
         try wp_auto
         iapply HΦ

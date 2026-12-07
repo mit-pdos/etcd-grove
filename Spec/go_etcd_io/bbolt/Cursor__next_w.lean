@@ -44,7 +44,7 @@ abbrev Cursor.next_w.specQ : Prop :=
       wtxWQ K tx r m q X ∗ c ↦ Cursor.mk bl stk' ∗ stk' ↦* els' ∗
       ownSliceCap elemRef stk' (DFrac.own 1) ∗ wStkOwn r nl' X.v rt ipg els' ∗
       ⌜wNextPost S.isRoot nl' X.v (wEs X S) bl rt ipg els pids (wNextTo X.v (wEs X S) pids els) els'⌝ ∗
-      wEntKV S.isRoot X.v (wEs X S) (wNextTo X.v (wEs X S) pids els) k vl fl }}
+      wEntKV S.isRoot X.v (wEs X S) (wNextTo X.v (wEs X S) pids els) k vl fl r.n.loan }}
 
 /-- `c.next()` of a writer's cursor on the empty stack (unpositioned) or at the end (`wEndAt`: every
 branch last, the leaf at its count or `-1`): no level moves; nil, nil, `0`, the stack unchanged. -/

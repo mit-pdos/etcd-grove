@@ -40,11 +40,12 @@ variable [package_sem : go_etcd_io.bbolt.Assumptions]
 of the other half of the committed data, `CloseHold`, `ApiClose.lean`, as `Open.spec` over
 `OpenHold`). The caller holds the closer token (`boltCloser`, from `Open`: so no other thread closes
 the database under its owner; Go lets any goroutine close it any number of times) and what the holder
-says of the committed data `D` (`closeHold`). `Close` syncs the file first (the fork's `f55d3ca`: a
-commit that failed at `maxBytes` can leave unsynced pages and an announced size), takes the three
+says of the committed data `D` (`closeHold`). `Close` syncs the file first unless the options say `NoSync`
+(`db.go:891`; the fork's `f55d3ca`: a commit that failed at `maxBytes` can leave unsynced pages and an announced
+size), takes the three
 locks and closes the database (every later `Begin` fails). Outcomes: `nil` and what the holder gets
 (`closeGot`), or what it says of an error (`closeErr`). By the holder:
-- **`caller`**: the caller owns all of the committed data (`boltState γ 1 D`, so no transaction is
+- **`caller dur`**: the caller owns all of the committed data (`boltState γ 1 D`, so no transaction is
   live: a read holds a fraction, a writer's commit takes it whole). On `nil` the file of inode `i`
   (`Open`'s, `boltIno`) is given back holding `D`, mappable (`fileHoldsM`: what `Open.spec` takes, so
   the database can be reopened; session S3g: the file never grows past `maxAddr + AllocSize <
@@ -53,7 +54,10 @@ locks and closes the database (every later `Begin` fails). Outcomes: `nil` and w
   `flock` or `close`; or earlier: a remap's `munmap` or `madvise` that leaked a mapping, or a commit's
   write that failed part way, leaving a partial last page), which `Fs.fsNoErr_of` refutes under those
   premises. (Session S3g: under the premises a write fails only at `maxBytes`, page-aligned, so the
-  file stays whole pages.)
+  file stays whole pages.) At `dur = true` (R4-A, #88 7467599688) the caller also hands over the synced
+  writer right (`boltWr γ true`: no writable transaction since a successful `DB.Sync`), and the file comes
+  back with every byte durable, its size settled, no cut, non-empty (`fileHoldsMDurC`): etcd's `defrag`
+  closes its `NoSync` copy this way after `tmpdb.Sync()`.
 - **`inv nc Q`** (crash mode's `Close`, W5): the closer holds half of the committed data
   (`boltState γ ½ D`), and the other half is in bbolt's crash record `boltCrashRec γ i Dl Dn` (C-I1's
   `dbCrashKeep`), which the caller's invariant keeps and reaches through the atomic update (mask as

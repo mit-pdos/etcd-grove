@@ -36,6 +36,7 @@ namespace net.http
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
+variable [HasExt clockExt]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics] [package_sem' : net.http.Assumptions]
 variable [π : NetProtoGS] [net.Assumptions]
@@ -68,6 +69,7 @@ theorem conn.readRequest.wp_proof
   intro c s cr br γ γh t cn a la ra P Q Z path rmt lm v ctx cd dq hc hp hlen hlm
   wp_start as ⟨#Henv, #Hrenv, #Hctxi, #Hsc, #Hsd, #Hpools, #Hctx, #Hcctx, #Hsrv, #Hr, Hbufr, #Hrwc, #Hrmt,
     #Htls, #Hmu, Hγh, Hlm, #Hcr, #Hhl, #Hzl, #Hcok, #Hcrwc, #Hca, Hmain, Hfr⟩
+  imod machineClockLb_min with #Hmclk
   wp_auto
   wp_apply wp_with_defer as %defer Hdefer
   try wp_auto
@@ -79,7 +81,7 @@ theorem conn.readRequest.wp_proof
   icases Hsc' with ⟨#Htime, #Hsync, #Hatomic, -, -⟩
   wp_apply wp_hijacked c γh false $$ [$Hsync $Hmu $Hγh] as Hγh
   try wp_auto
-  wp_apply wp_Now $$ [$Htime] as %t0 -
+  wp_apply (wp_Now _) $$ [$Hmclk $Htime] as %t0 -
   try wp_auto
   rw [method_unfold (t := go.GoType.PointerType net.http.Server.ty) (m := go!"initialReadLimitSize")]
   try wp_auto

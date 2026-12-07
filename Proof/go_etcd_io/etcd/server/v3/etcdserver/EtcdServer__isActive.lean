@@ -20,6 +20,7 @@ open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3.etcdserver
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [HasExt clockExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
@@ -30,6 +31,7 @@ theorem EtcdServer.isActive.wp_proof
     EtcdServer.isActive.spec (GF := GF) (hG := hG) := by
   intro s tm l
   wp_start as ⟨#Htm, #Hlc, Hl, %Hlok⟩
+  imod machineClockLb_min with #Hmclk
   iunfold srvLeadCheckOk at Hlc
   icases Hlc with ⟨⟨%mu, #Hmu, #Htp⟩, -, -⟩
   iunfold rnTickPool at Htp
@@ -49,7 +51,7 @@ theorem EtcdServer.isActive.wp_proof
   · iframe Hloan HR; iexact Hp
   (try wp_auto)
   -- `latestTickTs.Add(threshold).After(time.Now())`
-  wp_apply _root_.Perennial.time.wp_Now as %now -
+  wp_apply (_root_.Perennial.time.wp_Now _) $$ [$Hmclk] as %now -
   (try wp_auto)
   wp_apply _root_.Perennial.time.Time.wp_ptr_Add $$ [$latestTickTs] as %t' latestTickTs
   (try wp_auto)

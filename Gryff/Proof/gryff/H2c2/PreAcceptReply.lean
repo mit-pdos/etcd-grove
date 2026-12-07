@@ -32,6 +32,7 @@ attribute [local instance] GooseGlobalGS.gooseInvGS
 
 section
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] [Perennial.gryff.GryffCfg]
+variable [HasExt clockExt]
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [π : NetProtoGS] [sem : go.Semantics]
 variable [gA : examples.gryffnet.Assumptions] [fa : src.fastrpc.Assumptions] [wire.BufioSpecs GF]
 variable [binA : wire.BinaryVarintHyps GF] -- H1-R6 / N-1
@@ -58,6 +59,7 @@ theorem handlePreAcceptReply_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin
         go!"handlePreAcceptReply")) (Val #p))
     {{ RET #(); replicaOwn ρ k r s' ∗ pendingOuts γ ρ k r t [] }} := by
   wp_start as ⟨Hrep, Hown, Hpend, Hh, Hmsg⟩
+  imod machineClockLb_min with #Hmclk
   icases handler_open γ ρ k r h s $$ [$Hrep $Hh $Hown] with ⟨%gR, %pa, %co, %xs, #Henv, Hparts⟩
   icases (msgAt_preAcceptReply ..).1 $$ Hmsg with ⟨%g, Hp, %Hg⟩
   unfold parts
@@ -333,7 +335,7 @@ theorem handlePreAcceptReply_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin
     clear hlc
     wp_auto
     h2c_printf
-    wp_apply time.wp_Now as %tn _
+    wp_apply (time.wp_Now _) $$ [$Hmclk] as %tn _
     simp only [src.epaxosproto.COMMITTED]
     rw [ite_eq_left hqb]
     wp_apply wp_load_slice_index (t := go.GoType.SliceType (go.GoType.PointerType src.gryff.Instance.ty))

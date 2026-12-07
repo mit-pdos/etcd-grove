@@ -102,7 +102,7 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net Dsv
 
 namespace github_com.imdea_software.swiftpaxos
 
-attribute [local instance] netShaExts netShaExtsSemantics netShaExtsInterp netShaExts_hasReflect
+attribute [local instance] netShaExts netShaExtsSemantics netShaExtsInterp netShaExts_hasReflect netShaExts_hasClock
   GooseGlobalGS.gooseInvGS netShaExts_has netShaExts_hasSha256
 
 section defs

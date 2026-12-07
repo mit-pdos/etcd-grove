@@ -60,7 +60,7 @@ theorem wEntryBnd_of_dat {ws ws' : List WEntry} (h : ws'.map wDat = ws.map wDat)
 theorem nodeClean_kept {v v' : View} {hwm hwm' : Nat} {bl : Loc} {B B' : BRec} (hs : bktSim B B')
     (hns : ∀ l, optRel nodeSim (B.ns !! l) (B'.ns !! l)) (hv : v'.pages = v.pages)
     (hh : hwm ≤ hwm') {l : Loc} {r r' : NRec} (hsim : nodeSim r r') (hc : nodeClean v hwm bl B l r)
-    (hlive : wsLive r'.ws) (hks : r'.nv.key' ≠ slice.nil → r'.ksrc ≠ Src.stale)
+    (hlive : wsLive r'.ws) (hks : r'.nv.key' ≠ slice.nil → r'.ksrc.live)
     (hvs : leafVs r') : nodeClean v' hwm' bl B' l r' := by
   obtain ⟨c1, c2, c3, c4, c5, c6, c7, c8, c9, c10, c11, c12, c13, c14, c15, c16, c17⟩ := hc
   have hd := hsim.2.2.1
@@ -126,7 +126,7 @@ theorem bktClean_kept {v v' : View} {hwm hwm' : Nat} {bl : Loc} {B B' : BRec} (h
     (hh : hwm ≤ hwm') (hc : bktClean v hwm bl B)
     (hinl : B.ib.root' = W64 0 → B.bv.rootNode' = null → B'.isrc = B.isrc ∧ B'.pst = B.pst)
     (hnode : ∀ l r r', B.ns !! l = some r → B'.ns !! l = some r' → nodeSim r r' →
-      wsLive r'.ws ∧ (r'.nv.key' ≠ slice.nil → r'.ksrc ≠ Src.stale) ∧ leafVs r') :
+      wsLive r'.ws ∧ (r'.nv.key' ≠ slice.nil → r'.ksrc.live) ∧ leafVs r') :
     bktClean v' hwm' bl B' := by
   have hpos := pagePosAt_kept hs hns
   obtain ⟨hbv, hib, hnm, hbm, hipg⟩ := hs

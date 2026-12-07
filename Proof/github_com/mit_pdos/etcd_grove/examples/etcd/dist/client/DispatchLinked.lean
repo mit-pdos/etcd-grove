@@ -73,7 +73,7 @@ variable [go_etcd_io.etcd.server.v3.etcdserver.api.membership.Assumptions] [_roo
   [_root_.Perennial.crypto.sha1.Assumptions] [encoding.binary.Assumptions]
 
 /-- **Workload `j`'s orchestrator machine, of any workload** (`Orchestrator.spec`; see the file header). -/
-theorem wp_OrchestratorFull [HasExt reflectExt] : Orchestrator.spec (GF := GF) (hG := hG) :=
+theorem wp_OrchestratorFull [HasExt clockExt] [HasExt reflectExt] : Orchestrator.spec (GF := GF) (hG := hG) :=
   Orchestrator.wp_proof
     (MainDeployment.wp_proof wp_WellFormed Deployment.wp_Endpoints
       (MainReady.wp_proof wp_NodeCount
@@ -86,7 +86,7 @@ theorem wp_OrchestratorFull [HasExt reflectExt] : Orchestrator.spec (GF := GF) (
         wp_RunLeaseRead wp_RunLeaseCatchup wp_RunLeaseExpiry wp_MainReadyAuth wp_RunAuthLease))
 
 /-- **The `n`-th client machine, of any workload** (`NodeDeployment.spec`; see the file header). -/
-theorem wp_NodeDeploymentFull [HasExt reflectExt] [ThreadBoundLe GF (2 ^ 30)] : NodeDeployment.spec (GF := GF) (hG := hG) :=
+theorem wp_NodeDeploymentFull [HasExt clockExt] [HasExt reflectExt] [ThreadBoundLe GF (2 ^ 30)] : NodeDeployment.spec (GF := GF) (hG := hG) :=
   NodeDeployment.wp_proof wp_WellFormed Deployment.wp_Endpoints Deployment.wp_Node
     (NodeMain.wp_proof wp_NodeCount
       (by

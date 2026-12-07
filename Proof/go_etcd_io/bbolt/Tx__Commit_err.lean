@@ -79,6 +79,7 @@ open Iris Iris.BI Iris.ProofMode go_etcd_io.bbolt go_etcd_io.bbolt.internal.comm
 
 section spec
 variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [HasExt clockExt]
 variable [go_gctx : GoGlobalContext]
 variable [ExtSemantics fsExt] [FsSemOk] [hos : HasExt fsExt]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
@@ -103,7 +104,7 @@ abbrev Tx.Commit_err.spec : Prop :=
         <{ ⌜D' = T.base⌝ ∗ syncedB (bnsOf γ.gs γ.lvl) ν ∗ boltStateV γ 1 T.cur (ν + 1), COMM Q' (ν + 1) }>)) Q) →
   {{ boltTx (GF := GF) tx γ 1 T ∗ ⌜T.rw = true⌝ ∗ P }}
     (App (Val (tx @!! go.GoType.PointerType Tx.ty @!! go!"Commit")) (Val #()))
-  {{ (err : GoInterface), RET #err; txDone tx ∗
+  {{ (err : GoInterface), RET #err; txDone tx ∗ (∃ q, txWr tx γ q ∗ boltWr γ q false) ∗
       ((⌜err = GoInterface.nil⌝ ∗ ∃ ν, Q ν ∗ syncedB (bnsOf γ.gs γ.lvl) ν) ∨
        (⌜err ≠ GoInterface.nil⌝ ∗ fmtErrorOk err ∗ ((∃ ν, Q ν) ∨ P))) }}
 
@@ -164,8 +165,12 @@ macro_rules
       subst hvret
       wp_auto
       iapply HΦ
-      unfold txDone
+      icases Hdone with ⟨Hdone, %qw, #Hwq, Hbw⟩
+      unfold txDone txWr boltWr
+      rw [← hB]
       iframe Hdone
+      isplitl [Hbw]
+      · iexists qw; iframe Hbw; iexact Hwq
       iright
       isplitr
       · ipureintro; exact fun h => by cases h
@@ -212,7 +217,7 @@ private theorem cm_keep_pure {Q : IProp GF} {P : Prop} (h : Q ⊢ ⌜P⌝) : Q �
   ipureintro; exact HP
 
 set_option maxHeartbeats 1600000 in
-theorem Tx.Commit_err.wp_proof'
+theorem Tx.Commit_err.wp_proof' [HasExt clockExt]
     (wp_Assert : internal.common.Assert.spec (GF := GF) (hG := hG))
     (wp_ID : Tx.ID.spec (GF := GF) (hG := hG))
     (wp_rebalance : Bucket.rebalance.spec (GF := GF) (hG := hG))
@@ -240,6 +245,7 @@ theorem Tx.Commit_err.wp_proof'
   have wp_rollback := Tx.rollback.spec_of_f wp_rollback_f
   intro nc tx γ T Q P hP
   wp_start as ⟨Ht, %hrw, Hau⟩
+  imod machineClockLb_min with #Hmclk
   unfold boltTx
   icases (boltTxDef_wtxW _ _ tx T hrw).1 $$ Ht with ⟨%K, %r, %c, %X, %HK, #Hfull, -, Hv, Hw, Hst, %Hf⟩
   obtain ⟨hB, hN, hT⟩ := HK
@@ -254,7 +260,7 @@ theorem Tx.Commit_err.wp_proof'
   iunfold wtxW at Hw
   icases Hw with ⟨Hcore, Hvc, Hmf⟩
   iunfold wtxCore at Hcore
-  icases Hcore with ⟨#Hpkg, #Hkc, %Hc, #Hreg, Hh, Hfills, Hbk, Hnl, Hdb, #Hvo, Hstok⟩
+  icases Hcore with ⟨#Hpkg, #Hkc, %Hc, #Hreg, Hh, Hfills, Hbk, Hnl, Hdb, #Hvo, Hstok, Hln⟩
   obtain ⟨hdb, hrwr, htxn, hmg, hrootn⟩ := Hc
   simp only [statsTok, ↓reduceIte]
   ihave #Hcore' : isBoltCoreP K.B K.N K.db K.p K.sp K.t0 $$ []
@@ -392,10 +398,10 @@ theorem Tx.Commit_err.wp_proof'
   wp_auto
   rw [hwr]
   wp_auto
-  wp_apply time.wp_Now as %t0 -
+  wp_apply (time.wp_Now _) $$ [$Hmclk] as %t0 -
   try wp_auto
   -- `rebalance`: the working state in mode `false`
-  ihave Hw : wtxW K tx r false X $$ [Hvc Hmf Hfills Hbk Hnl Hdb Hd Hrf Hobj Hbobj Hwr Hmg Hme Hpgs Hch
+  ihave Hw : wtxW K tx r false X $$ [Hvc Hmf Hfills Hbk Hnl Hdb Hd Hln Hrf Hobj Hbobj Hwr Hmg Hme Hpgs Hch
       Hwfl Hmv Hpm Hbufs]
   · unfold wtxW wtxCore statsTok wtxHeap txFields
     simp only [Bool.false_eq_true, ↓reduceIte]
@@ -434,7 +440,7 @@ theorem Tx.Commit_err.wp_proof'
     startTime_ptr ↦ t0 ∗ tx_ptr ↦ tx))) $$ [Hst1 startTime tx]
   · wp_if_destruct
     · try wp_auto
-      wp_apply time.wp_Since as %d -
+      wp_apply (time.wp_Since _) $$ [$Hmclk] as %d -
       try wp_auto
       wp_apply wp_IncRebalanceTime K tx r false 1 $$ [Hst1] as %_ Hst1
       · iframe; iframe #
@@ -456,7 +462,7 @@ theorem Tx.Commit_err.wp_proof'
   have eX1 : X1.withMv X1.t.mv = X1 := rfl
   rw [eX1]
   try wp_auto
-  wp_apply +noauto time.wp_Now as %t1 -
+  wp_apply +noauto (time.wp_Now _) $$ [$Hmclk] as %t1 -
   -- the writer's receipt `⧖ c`, raised by the next resolution (`spill`'s; B10, R1: for `htx63`
   -- below)
   icases wdbW_preceipt K tx _ (w.withFl fl1) $$ Hwdb with ⟨Hwdb, #Hrw⟩
@@ -505,7 +511,7 @@ theorem Tx.Commit_err.wp_proof'
     obtain ⟨hspOK, hC2, hderef2, hfresh2, hreach2, hmap2, hbufs2, htt2, hrl2e, hrl2, hmv2, hnp2,
       hmc2, hsrc2, hwb2⟩ := Hsp
     try wp_auto
-    wp_apply time.wp_Since as %d -
+    wp_apply (time.wp_Since _) $$ [$Hmclk] as %d -
     try wp_auto
     icases cm_stats_acc K tx r false X2 $$ Hw with ⟨-, -, Hst2, Hwb⟩
     wp_apply wp_IncSpillTime K tx r false 1 $$ [Hst2] as %_ Hst2
@@ -683,7 +689,8 @@ theorem Tx.Commit_err.wp_proof'
             cmExcl K r Xt (treeData wt.C, wt.C.txid) ∗
             ⌜cmTailOK fr T.cur T.base Xt wt X1.t.mv.pgid' ∧ Xt.t.mv.freelist' = W64 18446744073709551615⌝) ∨
         (⌜v = returnVal #()⌝ ∗ lg_ptr ↦ GoInterface.ok li ∗ tx_ptr ↦ tx ∗
-          ∃ e : GoInterface, err_ptr ↦ e ∗ ⌜e ≠ GoInterface.nil⌝ ∗ fmtErrorOk e ∗ txDoneDef tx)))))
+          ∃ e : GoInterface, err_ptr ↦ e ∗ ⌜e ≠ GoInterface.nil⌝ ∗ fmtErrorOk e ∗ txDoneDef tx ∗
+            ∃ q : Qp, txWrDef tx K.B q ∗ boltWrDef K.B q false)))))
       $$ [Hwb Hdbp Hwdb Hex err Hlgp tx Hau]
     · -- `NoFreelistSync` (`isBolt` records it: etcd opens bbolt so, `Open.spec`): `tx.meta.SetFreelist(PgidNoFreelist)`, no `commitFreelist`
       ihave Hw := Hwb $$ Hdbp
@@ -801,7 +808,7 @@ theorem Tx.Commit_err.wp_proof'
               ⌜K.p.cs ≠ none → Xt.t.mv.pgid'.toNat * 4096 ≤ wg.m.size⌝) ∨
           (⌜v = returnVal #()⌝ ∗ lg_ptr ↦ GoInterface.ok li ∗ tx_ptr ↦ tx ∗
             ∃ e : GoInterface, err_ptr ↦ e ∗ ⌜e ≠ GoInterface.nil⌝ ∗ fmtErrorOk e ∗
-              txDoneDef tx))))
+              txDoneDef tx ∗ ∃ q : Qp, txWrDef tx K.B q ∗ boltWrDef K.B q false))))
         $$ [Hw Hwdb Hex err Hlgp tx]
       · by_cases hg : uint.Z X1.t.mv.pgid' < uint.Z Xt.t.mv.pgid'
         · rw [decide_eq_true hg]
@@ -922,7 +929,7 @@ theorem Tx.Commit_err.wp_proof'
       · subst hv
         try wp_auto
         -- `write`: the dirty pages, possibly past the file's end
-        wp_apply time.wp_Now as %t2 -
+        wp_apply (time.wp_Now _) $$ [$Hmclk] as %t2 -
         try wp_auto
         have hpre' := cmPubPre_congr T.cur Xt wt wg Hgr.1 Hgr.2.1 hpre
         icases (cm_keep_pure (cm_wdbW'_ok fr K tx Xt.v wg)) $$ Hwdb with ⟨Hwdb, %Hwgok⟩
@@ -1053,7 +1060,7 @@ theorem Tx.Commit_err.wp_proof'
           · subst He5
             icases Hpost with (⟨Hwl, Hstq, HQ, #Hsyn⟩ | ⟨%Hne, -⟩)
             · try wp_auto
-              wp_apply time.wp_Since as %d5 -
+              wp_apply (time.wp_Since _) $$ [$Hmclk] as %d5 -
               try wp_auto
               icases cm_stats_acc K tx r false _ $$ Hw with ⟨-, -, Hst5, Hwb⟩
               wp_apply wp_IncWriteTime K tx r false 1 $$ [Hst5] as %_ Hst5
@@ -1073,7 +1080,7 @@ theorem Tx.Commit_err.wp_proof'
               wp_apply wp_close K tx r ((Xt.clearPages pml).withMv (metaSummed Xt.t.mv)) ((some Xt.v, some (((wg.reslot m' ((cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) ++ (wMinus wg.W ((bufSlots Xt.t.bufs) ++ (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms))))) (wbUpd (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) wb' wg.wb)).reslot (wg.reslot m' ((cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) ++ (wMinus wg.W ((bufSlots Xt.t.bufs) ++ (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms))))) (wbUpd (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) wb' wg.wb)).m (((bufSlots Xt.t.bufs).filter (fun s => !pubP wg Xt Pg s)) ++ (wg.reslot m' ((cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) ++ (wMinus wg.W ((bufSlots Xt.t.bufs) ++ (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms))))) (wbUpd (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) wb' wg.wb)).W) (wbUpd ((bufSlots Xt.t.bufs).filter (fun s => !pubP wg Xt Pg s)) wb' (wg.reslot m' ((cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) ++ (wMinus wg.W ((bufSlots Xt.t.bufs) ++ (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms))))) (wbUpd (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) wb' wg.wb)).wb)).C.txid + 1), true, true) : WSt) ((((wg.reslot m' ((cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) ++ (wMinus wg.W ((bufSlots Xt.t.bufs) ++ (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms))))) (wbUpd (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) wb' wg.wb)).reslot (wg.reslot m' ((cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) ++ (wMinus wg.W ((bufSlots Xt.t.bufs) ++ (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms))))) (wbUpd (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) wb' wg.wb)).m (((bufSlots Xt.t.bufs).filter (fun s => !pubP wg Xt Pg s)) ++ (wg.reslot m' ((cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) ++ (wMinus wg.W ((bufSlots Xt.t.bufs) ++ (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms))))) (wbUpd (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) wb' wg.wb)).W) (wbUpd ((bufSlots Xt.t.bufs).filter (fun s => !pubP wg Xt Pg s)) wb' (wg.reslot m' ((cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) ++ (wMinus wg.W ((bufSlots Xt.t.bufs) ++ (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms))))) (wbUpd (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) wb' wg.wb)).wb)).reslot m'' ((wg.reslot m' ((cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) ++ (wMinus wg.W ((bufSlots Xt.t.bufs) ++ (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms))))) (wbUpd (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) wb' wg.wb)).reslot (wg.reslot m' ((cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) ++ (wMinus wg.W ((bufSlots Xt.t.bufs) ++ (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms))))) (wbUpd (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) wb' wg.wb)).m (((bufSlots Xt.t.bufs).filter (fun s => !pubP wg Xt Pg s)) ++ (wg.reslot m' ((cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) ++ (wMinus wg.W ((bufSlots Xt.t.bufs) ++ (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms))))) (wbUpd (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) wb' wg.wb)).W) (wbUpd ((bufSlots Xt.t.bufs).filter (fun s => !pubP wg Xt Pg s)) wb' (wg.reslot m' ((cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) ++ (wMinus wg.W ((bufSlots Xt.t.bufs) ++ (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms))))) (wbUpd (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) wb' wg.wb)).wb)).W ((wg.reslot m' ((cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) ++ (wMinus wg.W ((bufSlots Xt.t.bufs) ++ (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms))))) (wbUpd (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) wb' wg.wb)).reslot (wg.reslot m' ((cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) ++ (wMinus wg.W ((bufSlots Xt.t.bufs) ++ (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms))))) (wbUpd (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) wb' wg.wb)).m (((bufSlots Xt.t.bufs).filter (fun s => !pubP wg Xt Pg s)) ++ (wg.reslot m' ((cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) ++ (wMinus wg.W ((bufSlots Xt.t.bufs) ++ (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms))))) (wbUpd (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) wb' wg.wb)).W) (wbUpd ((bufSlots Xt.t.bufs).filter (fun s => !pubP wg Xt Pg s)) wb' (wg.reslot m' ((cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) ++ (wMinus wg.W ((bufSlots Xt.t.bufs) ++ (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms))))) (wbUpd (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) wb' wg.wb)).wb)).wb).withC (pubC ((wg.reslot m' ((cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) ++ (wMinus wg.W ((bufSlots Xt.t.bufs) ++ (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms))))) (wbUpd (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) wb' wg.wb)).reslot (wg.reslot m' ((cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) ++ (wMinus wg.W ((bufSlots Xt.t.bufs) ++ (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms))))) (wbUpd (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) wb' wg.wb)).m (((bufSlots Xt.t.bufs).filter (fun s => !pubP wg Xt Pg s)) ++ (wg.reslot m' ((cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) ++ (wMinus wg.W ((bufSlots Xt.t.bufs) ++ (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms))))) (wbUpd (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) wb' wg.wb)).W) (wbUpd ((bufSlots Xt.t.bufs).filter (fun s => !pubP wg Xt Pg s)) wb' (wg.reslot m' ((cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) ++ (wMinus wg.W ((bufSlots Xt.t.bufs) ++ (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms))))) (wbUpd (cmTail wg (bufSlots Xt.t.bufs) (mapLen wg.ms)) wb' wg.wb)).wb)).C (Xt.clearPages pml).t.mv Pg))
                 ⟨Xt.v, _, true, true, rfl, Or.inl rfl,
                   ⟨fun _ => by show wg.ms ≠ none; rw [hms]; simp, fun _ => rfl⟩, fun _ => rfl⟩
-                $$ [Hw Hwl Hrwl Hcls Hagr Hstq] as ⟨Hdone, Hch5⟩
+                $$ [Hw Hwl Hrwl Hcls Hagr Hstq] as ⟨Hdone, Hch5, Hwrq⟩
               · unfold wtxEnd
                 iframe #
                 isplitl [Hw]
@@ -1089,6 +1096,8 @@ theorem Tx.Commit_err.wp_proof'
                 · rw [hDn, hTx, WX.clearPages_mv, hcp.1]; iexact Hstq
                 ipureintro
                 exact ⟨hokF, hwrt, hrlt⟩
+              ihave Hdone : txDoneDef tx ∗ ∃ q : Qp, txWrDef tx K.B q ∗ boltWrDef K.B q false $$ [Hdone Hwrq]
+              · iframe Hdone; iexact Hwrq
               -- no commit handler
               ihave Hch5 : tx.[Tx, go!"commitHandlers"] ↦ (slice.nil : GoSlice) $$ [Hch5]
               · rw [← hcht]; iexact Hch5
@@ -1112,8 +1121,12 @@ theorem Tx.Commit_err.wp_proof'
                 subst hvret
                 wp_auto
                 iapply HΦ
-                unfold txDone
+                icases Hdone with ⟨Hdone, %qw, #Hwq, Hbw⟩
+                unfold txDone txWr boltWr
+                rw [← hB]
                 iframe Hdone
+                isplitl [Hbw]
+                · iexists qw; iframe Hbw; iexact Hwq
                 ileft
                 isplitr
                 · ipureintro; rfl
@@ -1183,8 +1196,12 @@ theorem Tx.Commit_err.wp_proof'
               subst hvret
               wp_auto
               iapply HΦ
-              unfold txDone
+              icases Hdone with ⟨Hdone, %qw, #Hwq, Hbw⟩
+              unfold txDone txWr boltWr
+              rw [← hB]
               iframe Hdone
+              isplitl [Hbw]
+              · iexists qw; iframe Hbw; iexact Hwq
               iright
               isplitr
               · ipureintro; exact fun h => by cases h

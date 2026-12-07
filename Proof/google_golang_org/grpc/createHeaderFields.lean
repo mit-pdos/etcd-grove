@@ -21,7 +21,7 @@ public import Spec.google_golang_org.grpc.metadata.fromOutgoingContextRaw
 public import Spec.strconv.Itoa
 public import Spec.strings.ToLower
 public import Spec.strings.TrimSuffix
-public import Spec.time.Until
+public import Perennial.Spec.time.Until
 public import Perennial.Proof.github_com.mit_pdos.perennial.goose.model.strings.Base
 public import Perennial.Proof.fmt.PureArgs
 public import Proof.fmt.SprintfPure
@@ -40,6 +40,7 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [HasExt clockExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
@@ -99,11 +100,12 @@ theorem grpc.createHeaderFields.wp_proof
     (wp_Itoa : strconv.Itoa.spec (GF := GF) (hG := hG))
     (wp_ToLower : strings.ToLower.spec (GF := GF) (hG := hG))
     (wp_TrimSuffix : strings.TrimSuffix.spec (GF := GF) (hG := hG))
-    (wp_Until : time.Until.spec (GF := GF) (hG := hG))
+    (wp_Until : _root_.Perennial.time.Until.spec (GF := GF) (hG := hG))
     (outRawFn_law : grpc.outRawFn.law (GF := GF) (hG := hG)) :
     grpc.createHeaderFields.spec (GF := GF) (hG := hG) := by
   intro ctx cc authInfo chp ch dq acc ua pcsl pcs dqc Ok Q R o hcreds
   wp_start as ⟨Hch, #Hacc, Hpf, Hpcs, Huf, #Hpcok, %HOk, HR, #Hdl, #Hout⟩
+  imod machineClockLb_min with #Hmclk
   ihave %Hchnn := typedPointsto_not_null $$ Hch
   iStructNamed Hch
   irename : ("_" ∷ True : IProp GF) => Htriv
@@ -610,7 +612,7 @@ theorem grpc.createHeaderFields.wp_proof
     iframe
     ipureintro
     exact ⟨by simp [Hfs3], Or.inl rfl⟩
-  · wp_apply wp_Until as %d -
+  · wp_apply (wp_Until _) $$ [$Hmclk] as %d -
     wp_if_destruct
     · -- the deadline has passed
       ihave #Hctxp : isPkgInit (PROP := IProp GF) pkg_id.context $$ []

@@ -57,7 +57,7 @@ namespace raxos.examples.quepaxanet
 open EtcdGrove github_com.mit_pdos.etcd_grove.examples.lib.remote Perennial.raxos Perennial.raxos.pure
 
 attribute [local instance] NetFs.kvraftExts NetFs.kvraftExtsSemantics NetFs.kvraftExtsInterp
-  NetFs.kvraftExts_hasNet NetFs.kvraftExts_hasFs NetFs.kvraftExts_hasReflect GooseGlobalGS.gooseInvGS
+  NetFs.kvraftExts_hasNet NetFs.kvraftExts_hasFs NetFs.kvraftExts_hasReflect NetFs.kvraftExts_hasClock GooseGlobalGS.gooseInvGS
 
 /-- **quepaxa, over every deployment** (see the statement's file). -/
 theorem quepaxa_robust : quepaxa_robust.spec := by

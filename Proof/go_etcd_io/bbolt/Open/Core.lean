@@ -116,7 +116,7 @@ def openNames (B : BNs) (C : CommitSt) : IProp GF :=
     ghostMapAuth B.t0 1 (∅ : GMap Unit (Nat × Ino)) ∗ ownTokAuth B.pool 0 ∗ ghostVar B.mln 1 () ∗
     ghostVar B.byt 1 (∅ : GMap Nat (List w8)) ∗ ghostVar B.fpb 1 (∅ : GMap Nat (List w8)) ∗
     dghostVar B.opn (DFrac.own 1) false ∗ ghostVar B.spr 1 (none : Option Nat) ∗
-    dghostVar B.nf (DFrac.own 1) false ∗ ghostVar B.clo 1 ())
+    dghostVar B.nf (DFrac.own 1) false ∗ ghostVar B.clo 1 () ∗ openWr B)
 
 omit hos package_sem in
 /-- **The names allocated** (`openNames`), with the given `bq` and `cn` and the readers' level `l`, and the other half of `st`
@@ -147,12 +147,15 @@ theorem openNames_alloc (γbq γcn : GName) (l : Nat) (C : CommitSt) (E : CoPset
   imod ghostVar_alloc (GF := GF) (none : Option Nat) with ⟨%γspr, Hspr⟩
   imod dghostVar_alloc (GF := GF) false with ⟨%γnf, Hnf⟩
   imod ghostVar_alloc (GF := GF) () with ⟨%γclo, Hclo⟩
+  imod wr_alloc (GF := GF) 1 with ⟨%γwr, Hwra, Hwrf⟩
+  imod ghostVar_alloc (GF := GF) () with ⟨%γwtk, Hwtk⟩
+  imod ghostVar_alloc (GF := GF) (((1 : Qp), 0, 0) : Qp × Nat × Nat) with ⟨%γwq, Hwq⟩
   imodintro
   iexists ⟨γst, γbq, γcur, γfl, γrds, γfltx, γmtok, γmap, γout, γmlk, γwv, γtxs, γdbl,
-    γcls, γt0, γpool, γmln, γbyt, γfpb, γopn, γspr, γnf, γclo, γcn, l⟩
+    γcls, γt0, γpool, γmln, γbyt, γfpb, γopn, γspr, γnf, γclo, γcn, γwr, γwtk, γwq, l⟩
   isplitr
   · ipureintro; exact ⟨rfl, rfl, rfl⟩
-  unfold openNames
+  unfold openNames openWr
   iframe
 
 omit hos package_sem in
@@ -214,21 +217,23 @@ theorem open_core_fl [ThreadBoundLe GF (2 ^ 30 - 1)] [ReceiptBoundLe GF (2 ^ 63)
       wdbCore B db p { openW C b L m wb f fd with fl := fl, fli := fli } ∗
       ghostVar B.st (1 : Qp).half.half (treeData C, C.txid) ∗ ghostVar B.cls (1 : Qp).half false ∗
       sparePair B db sp ∗ threadPool.isThreadPoolL (poolN N) B.lvl B.pool (rdPair B db sp) ∗
-      dghostVar B.opn (DFrac.own 1) false ∗ ghostVar B.clo 1 () := by
+      dghostVar B.opn (DFrac.own 1) false ∗ ghostVar B.clo 1 () ∗
+      openWr B ∗ db.[DB, go!"rwtx"] ↦{DFrac.own (1 : Qp).half} (null : Loc) := by
   iintro ⟨#Hpkg, #Hos, #Hrcm, #Hmode, Hfix, Hnames, Hml, Hmm, Hsl, Hop, Hfli, Hro, Hwa, Hrw, Hfile, Hpath, Hdsz, Hmf,
     Hosm, Hfo, Hfd, Hps, Hmo1, Hslots, Hwb, Hmc1, Hmc2, Hcells, Hwc⟩
   -- the names, allocated beforehand (`openNames`), at the values the core phase knows
   unfold openNames
   icases Hnames with ⟨Hst, Hcur, Hfl, Hrds, Hfltx, Hmtok, Hmap, Hout, Hmlk, Hwv, Htxs, Hdbl, Hcls,
-    Ht0, Htok, Hmln, Hbyt, Hfpb, Hopn, Hspr, Hnf, Hclo⟩
+    Ht0, Htok, Hmln, Hbyt, Hfpb, Hopn, Hspr, Hnf, Hclo, Hwro⟩
   imod ghostVar_update fl B.fl FLPg.empty $$ Hfl with Hfl
   imod ghostVar_update (some (b, L) : MapSt) B.map none $$ Hmap with Hmap
   imod ghost_map_insert_persist () db (by rfl) $$ Hdbl with ⟨-, #Hdbl⟩
   imod ghost_map_insert_persist () (C.txid, p.ino) (by rfl) $$ Ht0 with ⟨-, #Ht0⟩
   obtain ⟨W, hW⟩ := exists_bytesWit (slotsOf C FLPg.empty) wb
   imod ghostVar_update W B.byt ∅ $$ Hbyt with Hbyt
-  -- the file handle's halves (session S4: `mmaplock`'s share, `pmFile`)
+  -- the file handle's halves (session S4: `mmaplock`'s share, `pmFile`); `rwtx`'s (R4-A: the slot's)
   icases pt_halves _ _ $$ Hfile with ⟨Hfile, Hfile2⟩
+  icases pt_halves _ _ $$ Hrw with ⟨Hrw, Hrw2⟩
   have hfo := ((fileOwn_fractional (GF := GF) f fd p.path).fractional (1 : Qp).half (1 : Qp).half).1
   have hfd := ((osFd_fractional (GF := GF) fd (dbFd p.ino)).fractional (1 : Qp).half (1 : Qp).half).1
   rw [Qp.half_add_half] at hfo hfd
@@ -365,7 +370,7 @@ theorem open_core_fl [ThreadBoundLe GF (2 ^ 30 - 1)] [ReceiptBoundLe GF (2 ^ 63)
   simp only [openW, mapLen]
   iframe Hdbl Ht0 Hpkg Hos Hfix Hmeta Hmg Hsg Hpages Htxsi Hpool Hspare Hcls2 Hmode
   iframe Hcur3 Hfl2 Hmap1 Hout2 Hwv2 Hfli2 Hop2 Hwa2 Hrw Hfile Hpath Hdsz Hmf2 Hosm Hfo Hfd Hmc2
-  iframe Hmo1 Hwc Hwb Hst3 Hopn Hnf Hclo
+  iframe Hmo1 Hwc Hwb Hst3 Hopn Hnf Hclo Hwro Hrw2
   ipureintro
   exact ⟨⟨htx.2, ReceiptBoundLe.receiptBound_le⟩, hdb, hN⟩
 
@@ -402,7 +407,8 @@ theorem open_core [ThreadBoundLe GF (2 ^ 30 - 1)] [ReceiptBoundLe GF (2 ^ 63)] (
     |={⊤}=> isBoltCoreP B N db p sp C.txid ∗
       wdbOpen B db p (openW C b L m wb f fd) ∗ ghostVar B.cls (1 : Qp).half false ∗
       sparePair B db sp ∗ threadPool.isThreadPoolL (poolN N) B.lvl B.pool (rdPair B db sp) ∗
-      dghostVar B.opn (DFrac.own 1) false ∗ ghostVar B.clo 1 () := by
+      dghostVar B.opn (DFrac.own 1) false ∗ ghostVar B.clo 1 () ∗
+      openWr B ∗ db.[DB, go!"rwtx"] ↦{DFrac.own (1 : Qp).half} (null : Loc) := by
   iintro ⟨#Hpkg, #Hos, #Hrcm, #Hmode, Hfix, Hnames, Hml, Hmm, Hsl, Hop, Hfli, Hrest⟩
   imod open_core_fl N db sp f fd p C b L m wb FLPg.empty interface.nil rfl hok hfx hX hhwm htx hN hdb B $$
     [Hfix Hnames Hml Hmm Hsl Hop Hfli Hrest] with ⟨Hc, Hw, Hst, Hrest⟩
@@ -429,24 +435,23 @@ theorem open_writer (E : CoPset) (B : BNs) (N : Namespace) (db : Loc) (p : BFile
       db.[DB, go!"rwlock"] ↦ (zero_val sync.Mutex) ∗
       wdbCore B db p w ∗ ghostVar B.st (1 : Qp).half.half (treeData w.C, w.C.txid) ∗
       flPgOwn w.fli w.fl ∗ sparePair B db sp ∗ ghostVar B.cls (1 : Qp).half false ∗
-      dghostVar B.opn (DFrac.own 1) false ∗ ⧖ w.C.txid ⊢
-    |={E}=> isBoltDef B N db := by
-  iintro ⟨#Hc, #Hpool, Hrwl, Hcore, Hst, Hfl, Hsp, Hcls, Hopn, #Hr⟩
+      dghostVar B.opn (DFrac.own 1) false ∗ ⧖ w.C.txid ∗
+      openWr B ∗ db.[DB, go!"rwtx"] ↦{DFrac.own (1 : Qp).half} (null : Loc) ⊢
+    |={E}=> isBoltDef B N db ∗ boltWrDef B 1 false := by
+  iintro ⟨#Hc, #Hpool, Hrwl, Hcore, Hst, Hfl, Hsp, Hcls, Hopn, #Hr, Hwro, Hrw2⟩
   imod dghostVar_update true B.opn false $$ Hopn with Hopn
   imod dghostVar_persist B.opn 1 true $$ Hopn with #Hopn
   ihave #Hshot : opnShot (GF := GF) B $$ [Hopn]
   · unfold opnShot; iexact Hopn
-  imod sync.init_Mutex (rwR (GF := GF) B db p sp w.C.txid) E _ $$ Hrwl
-    [Hcore Hst Hfl Hsp Hcls] with #Hrw
+  imod wr_slot_init B N db p sp w.C.txid E w hw $$ [Hwro Hrw2 Hcore Hst Hfl Hsp] with ⟨#Hslot, Htk, Hwr⟩
+  · iframe Hwro Hrw2; unfold wdbOwn; iframe; iframe #
+  imod sync.init_Mutex (rwR (GF := GF) B db p sp w.C.txid) E _ $$ Hrwl [Htk Hcls] with #Hrw
   · inext
     unfold rwR
     ileft
-    iexists w
-    unfold wdbOwn
     iframe
-    iframe #
-    ipureintro; exact hw
   imodintro
+  iframe Hwr
   unfold isBoltDef isBoltP
   iexists p, sp, w.C.txid
   iframe #

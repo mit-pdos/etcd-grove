@@ -53,7 +53,7 @@ theorem ctxErrClientAll_of_kvWatcher (w : Loc) (γk : KVNames) :
   unfold ctxErrClientAll; iunfold ctxErrClientAllW at Hca; iexact Hca
 
 /-- **etcd's client is the cache's** (see the file header). -/
-theorem isEtcdClient_of_km [HasExt reflectExt] (cl w api : Loc) (γ : KMNames) (dup : Bool) (pfx : GoString)
+theorem isEtcdClient_of_km [HasExt clockExt] [HasExt reflectExt] (cl w api : Loc) (γ : KMNames) (dup : Bool) (pfx : GoString)
     (hp : pfx ≠ []) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗

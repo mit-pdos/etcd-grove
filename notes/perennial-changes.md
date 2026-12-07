@@ -17,6 +17,29 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
 
 ## Open
 
+### The clock extension: per-machine monotonic clocks (2026-12-06, #90; Perennial branch `lease-clock/2026-12-06`, `5519c6f70`; landed on Perennial's `lean` as `20b2314b6`, 2026-12-07)
+
+- **What.** `time.now` (behind `time.Now`, `Since`, `Until` and the timers) was three `ArbitraryInt`s, so no
+  spec could relate two readings and no execution assumption could constrain the clocks (etcd's leases need a
+  drift bound, #90). Perennial's branch makes it the operation `now` of an extension `clockExt` (`"time"`)
+  with the minimal state (Upamanyu's decision, 2026-12-07): a machine keeps its boot's last reading with its
+  real time (`ClockLocal.last : Option (w64 × Nat)`), the shared state the real time (`ClockGlobal.now :
+  Nat`, nanoseconds); a reading's monotonic value does not go back within a boot, its nanoseconds are
+  normalized, the wall clock is any value, and its real time is at least `now` and the last reading's; a
+  crash empties `last`. No drift is bounded; `runtimeIsBubbled` is `false`.
+- **Specs.** `machineClockLb` chains the readings; `wp_clockNowAU`'s update gets `ownRealTime τ'`, the boot's
+  previous reading and `R prev (mono, τ')` for every restriction `R` the semantics satisfies; the specs hold
+  over any semantics with `ClockSemOk`, so a proof can run over `clockSemStall R` (restricted by a condition
+  on (previous, new) readings, a proof-only stall where `R` leaves none) and be carried to the real
+  semantics under the assumption by `RobustWithAssumption.of_filtered_ex` with `clockSemStall_of_real` and
+  `clockSemStall_real_ex` (the Fs pattern; the per-list transfer lemma is etcd-grove's). A boot's history,
+  if a proof needs one, is the proof's own ghost state. `Time.Add` keeps the monotonic reading (proved):
+  `ext' = t.ext' + d` absent overflow (`Time.addMonoOk`; Go strips the reading on an overflow); it retires
+  the lease proof's `time.Time.Add.interim_mono_wp_proof` when the pin lands.
+- **Here.** Every closed extension list gains `clockExt` (branch `lease-clock-pin/2026-12-06`, pinned at the
+  Perennial branch's head).
+- **Status.** Not landed; the pin moves to its landed commit when it lands.
+
 ### Lean v4.37: Perennial's `CollectFVars.State` literal; iris-lean's `Sigma.mapO` (2026-12-06, compat437)
 
 - **What.** The sources build on Lean v4.36.0 (the pin) and on v4.37.0-rc2 (branch `compat437/2026-12-06`;
@@ -5671,6 +5694,16 @@ and `History` names Perennial's join.
 is the state. Worked around locally by `foldl_insert_lookup_nmem` (inserting a list's entries leaves a key not in it
 alone) and `foldl_insert_lookup_mem` (with distinct keys, each key maps to its entry's value), stated for `GoString`
 keys. **The general fix**: both lemmas in `Perennial/Std/GMap.lean` for any key type.
+## `DFrac` scaling: `dfScale d q` and its laws (2026-12-06, i88b R6)
+
+**Needed by** bbolt's loan ledger (`Proof/go_etcd_io/bbolt/Inv/LoanDefs.lean`: `loanAuth g q` holds every lent
+slice's bytes at its lent share scaled by `q`, so that the ledger is fractional and splits with the writer's state).
+Iris's `DFrac` has composition but no scaling by a fraction. Worked around locally by `dfScale : DFrac → Qp → DFrac`
+(`.own a ↦ .own (a * q)`, `.discard ↦ .discard`, `.ownDiscard a ↦ .ownDiscard (a * q)`) with `dfScale_one`
+(`dfScale d 1 = d`) and `dfScale_add` (`dfScale d (p + q) = dfScale d p • dfScale d q`), in that file. **The general
+fix**: `DFrac.scale` with these two laws (and `Fractional (fun q => l ↦*{dfScale d q} v)` as a corollary) in
+iris-lean's/Perennial's `DFrac` module. Not proposed yet.
+
 ## `ghostMapElem_op`: a ghost map entry splits at any `DFrac` composition (2026-12-06, B4-R (P1))
 
 **Needed by** the file extension's path claims at an unknown fraction (`GooseLang/Ext/Fs/TreeSharedClaims.lean`:
