@@ -24430,3 +24430,23 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
     proof used only level 0: the lessor's pool and `Remaining()`). Weaker pre and post; its one caller,
     `revokeExpiredLeases`' inner goroutine, lends its level 1 (unused there) for its level 0 around the call: the
     `sorry` of `EtcdServer__revokeExpiredLeases.lean` goes.
+
+## 2026-12-08: the lease-primary functions take the lessor's handle with its bound, not `threadBound GF ≤ 2^30 - 1` (lease timing S5 stage B, #90; branch `lease-lvl0/2026-12-08`)
+
+- **Specs.** `EtcdServer.leaseRenewAsPrimary.spec`, `EtcdServer.leaseTimeToLiveAsPrimary.spec`. SpecPlan: none.
+- **Defect.** Both took the lease package's bound on live threads as a premise beside its reader pool, the leak
+  `etc/bounds-check.py --check` refuses (`spec-thread` in etcdserver, 11 against the baseline's 9; `notes/bounds-plan.md`:
+  a spec in between takes the owner's handle and a token, not the bound).
+- **Evidence.** `etc/bounds-check.py --kind spec-thread`: `EtcdServer__leaseRenewAsPrimary.lean:44`,
+  `EtcdServer__leaseTimeToLiveAsPrimary.lean:48`, new in stage B.
+- **Change.** A new handle in the lease package, `lease.lessorRdPoolB γl := lessorRdPool γl ∗ ⌜threadBound GF ≤ 2 ^ 30 -
+  1⌝` (`Proof/go_etcd_io/etcd/server/v3/lease/RdPoolB.lean`, with `_intro`/`_elim`). In both specs' preconditions,
+  before: `… ∗ srvLessorRd s γl ∗ lease.lessorRdPool γl ∗ levelTok lease.lessorLvl ∗ ⌜threadBound GF ≤ 2 ^ 30 - 1⌝ ∗
+  leaseCtx w ctx cd ∗ …`; after: `… ∗ srvLessorRd s γl ∗ lease.lessorRdPoolB γl ∗ levelTok lease.lessorLvl ∗ leaseCtx
+  w ctx cd ∗ …`. Posts unchanged. Equivalent preconditions (the handle is the same two conjuncts); the callers
+  (`LeaseRenew`, `LeaseHandler`) build the handle from what they had. Cone check: neither spec nor `lessorRdPoolB` is
+  in `Serve_dist`'s cone (`defcone.py`: not reached). The baselined callers (`LeaseRenew`, `LeaseTimeToLive`,
+  `checkLease*`) still take the bound; moving them onto the handle is the same change, left for the lease track.
+- **Decision.** The coordinator's bounds instruction (2026-12-08): fix the excess by the pattern, never raise the
+  baseline. The five `dist/leasetiming`/`dist/client` matches are machine-program premises, allowed as their siblings
+  are (`etc/bounds-allow.txt`).

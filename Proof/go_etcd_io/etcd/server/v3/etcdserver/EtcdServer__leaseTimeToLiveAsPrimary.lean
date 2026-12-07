@@ -290,7 +290,8 @@ theorem EtcdServer.leaseTimeToLiveAsPrimary.wp_proof [HasExt clockExt]
     (hDem : lease.Lease.Demoted.spec (GF := GF) (hG := hG)) :
     EtcdServer.leaseTimeToLiveAsPrimary.spec (GF := GF) (hG := hG) := by
   intro s E ρ γr γl et tm w ctx cd r dq v
-  wp_start as ⟨#Hreq, #Hr, #Het, #Htm, #Hlr, #Hpool, Htok, %Hbound, Hctx, Hrrd, Hrq⟩
+  wp_start as ⟨#Hreq, #Hr, #Het, #Htm, #Hlr, #HpoolB, Htok, Hctx, Hrrd, Hrq⟩
+  icases lease.lessorRdPoolB_elim γl $$ HpoolB with ⟨#Hpool, %Hbound⟩
   ihave ⟨#Hci, -⟩ := isServerReadM_leasePrimary E.authOn s E γr $$ Hr
   ihave #Hlp : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease $$ []
   · iPkgInit

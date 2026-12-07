@@ -87,6 +87,7 @@ theorem EtcdServer.LeaseHandler.wp_proof
   intro _ s E ρ γr γl
   wp_start as ⟨#Hlr, #Hpool, #Hsrv, #Hreq⟩
   have Hth : threadBound GF ≤ 2 ^ 30 - 1 := ThreadBoundLe.le_of (2 ^ 29) (by decide)
+  ihave #HpoolB := lease.lessorRdPoolB_intro γl Hth $$ Hpool
   ihave #Pes : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver $$ []
   · iPkgInit
   ihave #Hpkgl : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease.leasehttp $$ []
@@ -121,7 +122,7 @@ theorem EtcdServer.LeaseHandler.wp_proof
     ihave Hlc : leaseCtx (GF := GF) false ctx cd $$ []
     · rw [leaseCtx_false]; iexact Hcx
     wp_apply (hRAP s E γr γl et tm false ctx cd id) $$ [Htk Hrd Hlc] as %ttl %err ⟨-, Hrd, Htk, Hre⟩
-    · iframe #; iframe Htk Hrd Hlc; ipureintro; exact Hth
+    · iframe #; iframe Htk Hrd Hlc
     iapply HΦ'
     iframe Htk Hrd
     icases Hre with (%Hn | ⟨%e, #He, %Hre⟩ | ⟨%e, #He, %Hre⟩)
@@ -140,7 +141,7 @@ theorem EtcdServer.LeaseHandler.wp_proof
     iapply wp_fupd
     wp_apply (hTAP s E ρ γr γl et tm false ctx cd req (DFrac.own 1) v) $$ [Htk Hrd Hrq Hlc]
       as %resp %err ⟨-, Hrd, Htk, Hrq, Hres⟩
-    · iframe #; iframe Htk Hrd Hrq Hlc; ipureintro; exact Hth
+    · iframe #; iframe Htk Hrd Hrq Hlc
     icases Hres with (⟨%Herr, %x, Hx, %Hhn, %Hid, Hh, Hu, Hk⟩ | ⟨%Hn, #He⟩)
     · imod leasehttp.ttlPrimaryResp_freeze resp x ⊤ $$ [Hx Hh Hu Hk] with ⟨%c, #Hro, %Hhd⟩
       · iframe

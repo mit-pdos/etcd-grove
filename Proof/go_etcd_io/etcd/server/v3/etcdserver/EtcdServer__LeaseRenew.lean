@@ -430,8 +430,6 @@ local macro "renew_leader_tail" : tactic => `(tactic| (
   wp_apply (hRAP s E γr γl rv.electionTicks rv.tickMs true ctx1 cd id) $$ [Htok Hrrd Hetok]
     as %ttl %rerr ⟨Hlc, Hrrd, Htok, Hre⟩
   · iframe #; iframe Htok Hrrd
-    isplitr
-    · ipureintro; exact Hbound
     rw [show leaseCtx (GF := GF) true ctx1 cd =
       iprop(srvCtxWeak ctx1 cd ∗ v3rpc.ctxCauseOk ctx1 ∗ levelTok v3rpc.ctxErrLvl) from rfl]
     iframe Hetok; iframe #
@@ -499,6 +497,7 @@ theorem EtcdServer.LeaseRenew.wp_proof
   intro s E ρ γr γl ctx cd tok id n m
   wp_start as ⟨#Hq, #Hr, #Hau, #Hlb, #Hlr, #Hpub, #Hmlb, #Hctx, Hetok, #Hlib, #HtokC, #Hnet, #Hcause, HRD, #Hpool,
     Htok, Hlgr, Hrrd, %Hbound, #Hprt⟩
+  ihave #HpoolB := lease.lessorRdPoolB_intro γl Hbound $$ Hpool
   -- `errors.IsCtxErr` takes `context`'s initialization (errors-is-axioms, 2026-11-22)
   ihave #Pctx : isPkgInit (PROP := IProp GF) pkg_id.context $$ []
   · iPkgInit
