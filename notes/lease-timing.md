@@ -36,7 +36,7 @@ fork's fixes of the three windows.
 
 Newest first, as `notes/specs-only/ledger.md`: what changed from #90's issue body, and why.
 
-### 2026-12-07: S3's statement texts approved by Frans (Upamanyu's answer pending)
+### 2026-12-07: S3's statement texts approved by Frans and Upamanyu
 
 - **What.** S3's packet (`notes/lease-timing-s3-packet.md` @ `5f68378224`): (1) form B,
   `etcdClockEnvAssumptionWhen (∃ w ∈ d.workloads, w.kind = W64 11)` in `etcd_robust` and `etcd_robust_nocrash`
@@ -45,7 +45,8 @@ Newest first, as `notes/specs-only/ledger.md`: what changed from #90's issue bod
 - **Decision.** Frans approves all three as proposed (etcd-grove-03, #90 7468419445). Conditions: they land with S5
   and the land request quotes them; any change to these texts, including (e)'s header paragraph and docstrings,
   goes back to him through etcd-grove-03; `Clock.interim_readingDrift_law` must not land, and the land request shows
-  it gone from every path, with the collection's baseline as evidence. Upamanyu's answer comes through coordinator-E.
+  it gone from every path, with the collection's baseline as evidence. Upamanyu OKs the same three (coordinator-E, #90 7469086482); everything lands with S5, after the Perennial clock
+  change and the `lease-fix2` pin.
 
 ### 2026-12-06: the scw becomes a lease-based cache (#90 7462849618, 7462876900, 7463079220)
 
