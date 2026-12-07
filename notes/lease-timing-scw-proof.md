@@ -248,7 +248,7 @@ proof: after an update, some `tok` with `svcOp (ltSvc (upd Γ)) a tok CacheOp`, 
 token is `tok` of it), so the `sorry` is in those two specs' (future) proofs. `upd : LtUpd GF = DistView → Input →
 (Output → IProp) → IProp`.
 
-### `RunSized`/`RunPrefix`/`Run`: not done
+### `RunSized`/`RunPrefix`/`Run`: not done (superseded by "Phase 3" below)
 
 What it needs, beyond `Codec` and `Attempt`: a `Gen` spec (`genSpecId`, none yet), `CounterClock`, `perclient.History`
 with `applySpecId` for `apply(c, in) = Do(nodes[c], in, codec, d)`, and the verdict:
@@ -258,3 +258,48 @@ lintest's AU (and `Do.spec_svc`'s choice: the update for a known answer, or the 
 orchestrator), the analogue of kvremote's `pend_choice`, whose pending writes are R1's (blocked). Plan: state it as a
 law over `Do` (`Do(a, boxIn i, cd, d)` with lintest's AU for `i` gives `K` of the output returned) and prove `RunSized`
 parametric in it, as `Node` is in the op specs.
+
+## Phase 3 (2026-12-07): `Gen`, and the orchestrator from one law
+
+### `Gen` (proved)
+
+`Gen.spec` (`Spec/.../leasetiming/Gen.lean`): `Gen(pfx, nkeys, caches, maxTTL, maxWait)` returns a closure meeting
+`perclient.genSpecId` at `genOk pfx nkeys caches maxTTL maxWait` (`RunDefs.lean`, defs): every input it makes for
+machine `c ≥ 0` is `boxIn x` with `genIn …  c x`: the kind among the machine's (`kindOk`: a cache's 0..4, a writer's
+Get, Put or Idle, the `kind == 2 → KIdle` remap), the key `pfx ++ "k" ++ fmtInt i 10` with `0 ≤ i < max 1 nkeys`,
+`1 ≤ TTL ≤ clampTTL maxTTL`, `0 ≤ Wait ≤ max 0 maxWait`. Proof (`Proof/.../Gen.lean`) from `uniform`, `clampTTL`,
+`strconv.Itoa` and Perennial's linked `RandomUint64`; the closure's captured variables are made read-only through
+`wp_fupd` (the last store is followed by the return, so the points-tos are persisted under the final update).
+
+### The law (`RunLaw.lean`, defs)
+
+`ltDo.law U ks inOk libState Eapp P maxTTL`: for every client `c`, node address `a`, codec `cd`, deadline `d` with
+`ltDeadline maxTTL d` (`Attempt`'s) and input `x`: given `remote`'s `isPkgInit`, `mapCtx`, `svcAddr (ltSvc U).toRSvc a`
+and `doCodecOk (ltSvc U) cd`, the call `Do(a, x, cd, d)` is logically atomic (Perennial's atomic-fupd triple, as in
+`applySpecId`) from `inOk c x ∗ applyTok ∗ P a` against `ltM` over `libState` at mask `Eapp`, returning an output the
+model treats as the committed one, with `(ltS ks).ioOk` and `applyTok` back. This is `applySpecId`'s fact for the
+closure `apply(c, in) = Do(nodes[c], in, codec, d)` minus the closure's own steps (loading `nodes[c]`, the codec and
+the deadline: proved in `RunSized`). The `U` it fixes is the nodes' service update: `Node.specSvc upd` serves
+`ltSvc (upd Γ)` at the cluster's view `Γ`, so `RunLeaseTiming`'s composition takes `U = upd Γ`. Proving the law is
+the pending-writes invariant (the remote analogue of kvremote's `pend_choice`/`readNoop`): R1's, open.
+
+Not yet aligned: `Node.specSvc`'s `ltNodePre` gives each node `∃ Γ` of its own, where `RunSized` wants one `U` for
+all; the start must give the orchestrator one `Γ` and every node the same.
+
+### `RunSized`, `RunPrefix`, `Run` (proved from the law)
+
+`RunSized.spec` takes the law (at `ltKeys pfx nkeys`, `genOk …`), `lintestN` apart from `Eapp`, `receiptBound ≤ 2^63`,
+fewer than `2^31` keys and nodes and `nodes * ops < 2^60`; its precondition holds the nodes' `svcAddr`s, `mapCtx`,
+`libState` at `ltM`'s initial state and `ops` call resources `P a` per node; it returns the history read-only
+(`sl ↦*□ hs`: `CheckOperationsVerbose.specP` keeps a fraction) and `Linearizable`. The proof: `Codec`, `Attempt`,
+`Gen`, `CounterClock` (`nroot.@"ltClock"`), `perclient.History` (`thr = false`), whose `applySpecId` is the law after
+the closure's loads (`wp_apply` of the law's triple: lintest's update is the continuation's), then `Model`'s
+`isModelP (ltS ks)` and `CheckOperationsVerbose.specP`: `Illegal` would mean not linearizable, which `History`
+refutes. `RunPrefix.spec`/`Run.spec` are `RunSized`'s at `NKeys = 3`, `ltWait maxTTL` (`clampTTL(maxTTL) * 1e9`, no
+overflow) and `Prefix = "lt/"`. No step needed pairwise drift.
+
+### Left
+
+- The law (the pending-writes invariant) and `CacheOp`/`WriterOp`'s proofs (the node's invariant).
+- `RunLeaseTiming`: its interim spec has no share; a strengthened spec needs `Tally`'s (none yet: it type-asserts
+  `op.Input.(Input)`/`op.Output.(Output)`, which `ioOk` gives) and the start's share (`wlShare_leaseTiming`).
