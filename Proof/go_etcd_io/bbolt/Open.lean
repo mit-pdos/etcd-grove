@@ -2101,7 +2101,7 @@ private theorem openFileDb_shared
   rotate_left
   · -- a directory at the name: `os.OpenFile` fails with no effect (R7)
     obtain ⟨J, hJ⟩ := hdir
-    wp_apply hCD d b (W64 0x42) perm R j J dq (DFrac.own 1) h qc hfl hcr hpm hb hJ
+    wp_apply hCD d b (W64 0x42) perm R j J dq (DFrac.own 1) h qc hfl hcr hpm hb (.inl hJ)
         $$ [$Hospkg $Hos $Hsi $Hp $Hperm $Hn]
       as %f %err ⟨%herr, #Hok, Hp, Hperm, Hn⟩
     iapply HΦ

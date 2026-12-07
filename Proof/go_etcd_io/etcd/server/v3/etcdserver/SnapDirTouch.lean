@@ -387,7 +387,7 @@ theorem os.OpenFile.wp_snapTouch (sd : GoString) (flag : w64) (perm : w32) (γd 
       [Hp Hk HΦ «$res0» «$res1» perm flag name]
     iintro %n Hn %hnd0
     iapply wp_osOpenCreateSN_dir R sd go!".touch" J J' Nsd dq (DFrac.own 1) hc t s0 qc fl hfl hcr
-      touch_nameOk' touch_Nsd hcf osN_snapDirN osShN_snapDirN' $$ Hos Hsi Hp Hn Hk
+      touch_nameOk' touch_Nsd (.inl hcf) osN_snapDirN osShN_snapDirN' $$ Hos Hsi Hp Hn Hk
     iintro %e %he0 Hperm Hp Hn
     iexists hc
     iframe Hn
