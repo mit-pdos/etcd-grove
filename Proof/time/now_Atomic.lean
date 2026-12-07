@@ -2,7 +2,7 @@
 The proof of `time.now.atomicSpec` (`Spec/time/now_Atomic.lean`; etcd-grove#90, S5,
 `notes/lease-timing-s5.md` §12, §14): S2's `wp_clockNowAU` (Perennial, `GooseLang/Ext/Clock/Specs.lean`),
 the caller's update run at the read with S2's facts passed through (the boot's previous reading, the
-step conditions `ClockStepSat` of the semantics). No interim assumption. Lean-first.
+step conditions `ClockStepSat` of the semantics, the boot's readings `machineHist` and their chain). No interim assumption. Lean-first.
 -/
 module
 
@@ -31,9 +31,9 @@ theorem time.now.atomic_wp_proof :
   wp_start as ⟨#Hlb, HAU⟩
   iapply (wp_clockNowAU (L := hG.goose_localGS) (G := hG.goose_globalGS) r) $$ Hlb
   inext
-  iintro %sec %nsec %mono %τ' %prev %Hn %Hle %Hprev %HR Hown
+  iintro %sec %nsec %mono %τ' %prev %hist %Hn %Hle %Hprev %HR %Hh %Hc #Hm Hown
   iunfold readAU at HAU
-  imod HAU $$ %mono %τ' %prev %Hle %Hprev %HR Hown with ⟨Hown, HQ⟩
+  imod HAU $$ %sec %nsec %mono %τ' %prev %hist %Hle %Hprev %HR %Hh %Hc Hm Hown with ⟨Hown, HQ⟩
   imodintro
   iframe Hown
   iintro #Hlb' -

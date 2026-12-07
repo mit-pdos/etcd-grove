@@ -1248,7 +1248,7 @@ theorem lease.leasesByExpiry.wp_Len :
 
 theorem lease.Lease.wp_Remaining [HasExt clockExt] :
     lease.Lease.Remaining.spec (GF := GF) (hG := hG) :=
-  lease.Lease.Remaining.wp_proof time.Time.wp_IsZero _root_.Perennial.EtcdGrove.time.Until.wp_atomic _root_.Perennial.EtcdGrove.lease.leasesNoExpiryUntil.wp_proof _root_.Perennial.Clock.interim_readingDrift_law
+  lease.Lease.Remaining.wp_proof time.Time.wp_IsZero _root_.Perennial.EtcdGrove.time.Until.wp_atomic _root_.Perennial.EtcdGrove.lease.leasesNoExpiryUntil.wp_proof
 
 theorem lease.leasesByExpiry.wp_Less [HasExt clockExt] :
     lease.leasesByExpiry.Less.spec (GF := GF) (hG := hG) :=

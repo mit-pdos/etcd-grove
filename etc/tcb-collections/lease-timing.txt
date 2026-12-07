@@ -21,9 +21,9 @@ axioms leaseTimeToLive|LeaseRenew|revokeExpiredLease|confirmLeadership|proposeIn
 axioms ^GooseLang/Ext/Clock/
 # (S5 stage A, 2026-12-06) the interim clock axioms. Since the S2 swap (2026-12-06, notes/lease-timing-s5.md
 # §12) `time.Now`/`time.Until` as clock reads are proved from S2's `wp_clockNowAU` (Proof/time/*Atomic.lean,
-# linked in Proof/time/ClockAtomicLinked.lean); the one left is the drift law `Clock.interim_readingDrift_law`
-# (Proof/time/ClockDriftInterim.lean), a `sorry` since 2026-12-07 (§13), which needs the boot's history in
-# the clock's state interpretation (a Perennial change, notes/lease-timing-s5.md §14).
+# linked in Proof/time/ClockAtomicLinked.lean); the drift law `Clock.interim_readingDrift_law` (a `sorry`
+# since 2026-12-07, §13) is gone too: `Remaining` proves the bound from S2's history of the boot's readings
+# (`Clock.readingDrift`, GooseLang/Ext/Clock/ReadingDrift.lean, §15). No clock interim assumption is left.
 axioms ^Proof/time/.*Interim
 axioms ^Proof/go_etcd_io/raft/v3/Protocol/
 # The lease-timing theorem must not rest on `leasesNoExpiry` (an opaque premise that no lease expires;

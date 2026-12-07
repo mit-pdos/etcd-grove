@@ -11,7 +11,9 @@ the machine before and after the step and on the reading's result. S2's state (2
 `ClockGlobal.now`, a whole number of nanoseconds, model-only (no program observes it); per machine, the
 boot's last reading with the real time it was taken at, `ClockLocal.last : Option (w64 × Nat)` (`none`
 since the boot started: a crash resets it). A reading returns `(sec, nsec, mono)`, chooses its real time
-(at least the current one and the previous reading's) and becomes the boot's `last`.
+(at least the current one and the previous reading's) and becomes the boot's `last`. `ReadingOk` is one condition
+on the whole reading `(sec, nsec, mono, real)` after the boot's previous reading, `ReadingCond`, the form of S2's
+restrictions (`ClockReadingOk`, `clockSemStall`, Perennial `clock-hist/2026-12-07`); its two parts:
 
 * **drift** (`ρ = rho = 1/10`, `GooseLang/Ext/Clock/RealTime.lean`): if the reading is not its boot's first,
   its monotonic value `mono` and real time `τ'` and the boot's previous reading `(v, τ)` satisfy
@@ -66,17 +68,23 @@ reading's wall clock is earlier (`ReadingOk`), so that the lease cache's deadlin
 later, keeps its monotonic reading. -/
 def wallLimitSec : Int := 4891363200
 
-/-- **A reading step is allowed**: from the machine's clock state `s` to `s'`, with the result `e'`. If the
-boot had a previous reading `x = (v, τ)` (`s.last = some x`), the new one `y = (mono, τ')` (`s'.last`) is
-within the drift bound of it (`driftOk x y`, ρ = 10%, real times in whole nanoseconds); and the reading
-`(sec, nsec, mono)` that `e'` returns has a monotonic value in `(0, 2^62)` nanoseconds (the machine's uptime,
-`CLOCK_MONOTONIC`) and its wall clock's seconds in Go's window (`time.wallMonoWindow`) and before 2125
-(`wallLimitSec`), so that `time.Now` keeps the monotonic reading, and so does `Time.Add` of the lease cache's
-deadline. -/
+/-- **S3's condition on a reading** `x = (sec, nsec, mono, real)` (the wall clock, the monotonic value, its real
+time in whole nanoseconds), after the boot's previous reading `prev` (monotonic value and real time; `none` for
+the boot's first): `x` is within the drift bound of `prev` (`driftOk`, ρ = 10%); its monotonic value is in
+`(0, 2^62)` nanoseconds (the machine's uptime, `CLOCK_MONOTONIC`); and its wall clock's seconds are in Go's window
+(`time.wallMonoWindow`) and before 2125 (`wallLimitSec`), so that `time.Now` keeps the monotonic reading, and so
+does `Time.Add` of the lease cache's deadline. In the form of S2's restrictions (`ClockStepSat`, `clockSemStall`). -/
+def ReadingCond (prev : Option (w64 × Nat)) (x : ClockRead) : Prop :=
+  (∀ p, prev = some p → driftOk p (x.2.2.1, x.2.2.2)) ∧
+  0 < sint.Z x.2.2.1 ∧ sint.Z x.2.2.1 < 2 ^ 62 ∧ time.wallMonoWindow x.1 ∧ sint.Z x.1 < wallLimitSec
+
+/-- **A reading step is allowed**: from the machine's clock state `s` to `s'`, with the result `e'`: the reading
+`(sec, nsec, mono)` that `e'` returns, at the real time `real` that `s'` records with it (`s'.last`), satisfies
+`ReadingCond` after the boot's previous reading `s.last`. (S2's `ClockReadingOk ReadingCond s e' s'`, spelled
+out: `EnvFacts.lean`'s `readingOk_iff`.) -/
 def ReadingOk (s s' : ClockLocal) (e' : Expr) : Prop :=
-  (∀ x y, s.last = some x → s'.last = some y → driftOk x y) ∧
-  (∀ (sec : w64) (nsec : w32) (mono : w64), e' = Val (PairV (PairV #sec #nsec) #mono) →
-    0 < sint.Z mono ∧ sint.Z mono < 2 ^ 62 ∧ time.wallMonoWindow sec ∧ sint.Z sec < wallLimitSec)
+  ∀ (sec : w64) (nsec : w32) (mono : w64) (real : Nat), e' = Val (PairV (PairV #sec #nsec) #mono) →
+    s'.last = some (mono, real) → ReadingCond s.last (sec, nsec, mono, real)
 
 /-- **The clock's step assumption read on extension steps**: every step of the clock's reading (the
 operation `"now"` of the extension named `clockExt.name`) satisfies `ReadingOk`, on the clock's state of the

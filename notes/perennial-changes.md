@@ -115,8 +115,13 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
   `[]` at boot and crash); `wp_clockNowAU`'s update gets `hist` and `□ ∀ k x, machineReadingAt k x -∗ ⌜(hist ++
   [(mono, τ')])[k]? = some x⌝` with the chain fact for `hist ++ [(mono, τ')]`. With `R` = S3's step, `histOk_pair`
   gives the pairwise bound, and `readingDrift.law`'s `sorry` goes (`notes/lease-timing-s5.md` §14).
-- **Status.** Recorded, for S2's agent and coordinator-E (`notes/lease-timing-s3-packet.md` (g)). Not proposed
-  on a Perennial branch yet.
+- **Status.** Need 2 is met by S2's `clock-hist` (Perennial branch `clock-hist/2026-12-07` @ 8386854bd, on
+  Perennial's `lean`; pinned by `lease-s3rev/2026-12-07`): `machineHist l` (a `monoList` of the boot's whole
+  readings `(sec, nsec, mono, real)`), `wp_clockNowAU`'s update gets `hist`, `machineHist (hist ++ [new])` and the
+  chain of every `ClockStepSat R` along it, and `R` sees the whole reading. Used here: `Clock.readingDrift`
+  (`GooseLang/Ext/Clock/ReadingDrift.lean`, proved); `Clock.interim_readingDrift_law` deleted
+  (`notes/lease-timing-s5.md` §15). Left for the transfer: the lease's proofs generic in the clock's semantics
+  (today every `[HasExt clockExt]` is at `clock_semantics`), not a Perennial change.
 
 ### Soundness: a field address through a nil pointer does not panic (2026-12-05, #85 leasehttp; worker-b57933be)
 

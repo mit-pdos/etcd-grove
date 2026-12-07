@@ -1114,12 +1114,13 @@ def leaseItemsOwn (l : Loc) (I : GMap LeaseItem w64) (id : w64) : IProp GF :=
     sm ↦${DFrac.own (1 : Qp).half} S ∗ ⌜itemsFor I id S⌝)
 
 /-- **The clock facts of an anchor `a`** (needs the clock extension): a bound of this boot's clock
-(`machineClockLb a.mono`), real time reached at the reading (`realTimeLb a.τ`), and `time`'s
-`startNano` `a.s`. (Since S2's minimal state, 2026-12-07, there is no ghost record of the reading itself:
-`Clock.bootReading`, `notes/lease-timing-s5.md` §14.) -/
+(`machineClockLb a.mono`), real time reached at the reading (`realTimeLb a.τ`), `time`'s `startNano` `a.s`,
+and the reading itself, one of this boot's readings in S2's history (`Clock.bootReading`, Perennial
+`clock-hist/2026-12-07`; `notes/lease-timing-s5.md` §15), against which a later reading of the boot is within
+the drift bound (`Clock.readingDrift`). -/
 def anchorAt [hX : HasExt clockExt] (a : Clock.ClockAnchor) : IProp GF :=
   iprop(machineClockLb a.mono ∗ realTimeLb a.τ ∗
-    globalAddr _root_.Perennial.time.startNano ↦□ a.s)
+    globalAddr _root_.Perennial.time.startNano ↦□ a.s ∗ Clock.bootReading (a.mono, a.τ))
 
 instance anchorAt_persistent [HasExt clockExt] (a : Clock.ClockAnchor) :
     Persistent (anchorAt (GF := GF) a) := by
@@ -1150,12 +1151,20 @@ theorem leaseAnchor_some_elim [HasExt clockExt] (a : Clock.ClockAnchor) :
     leaseAnchor (GF := GF) (some a) ⊢ machineClockLb a.mono ∗ realTimeLb a.τ ∗
       globalAddr _root_.Perennial.time.startNano ↦□ a.s := by
   simp only [leaseAnchor, anchorAt]
-  iintro ⟨%hX, H⟩
+  iintro ⟨%hX, H1, H2, H3, -⟩
+  iframe H1 H2 H3
+
+/-- The anchor's reading, one of this boot's (`Clock.bootReading`). -/
+theorem leaseAnchor_some_reading [HasExt clockExt] (a : Clock.ClockAnchor) :
+    leaseAnchor (GF := GF) (some a) ⊢ Clock.bootReading (a.mono, a.τ) := by
+  simp only [leaseAnchor, anchorAt]
+  iintro ⟨%hX, -, -, -, H⟩
   iexact H
 
 theorem leaseAnchor_some_intro [hX : HasExt clockExt] (a : Clock.ClockAnchor) :
     machineClockLb a.mono ∗ realTimeLb a.τ ∗
-      globalAddr _root_.Perennial.time.startNano ↦□ a.s ⊢ leaseAnchor (GF := GF) (some a) := by
+      globalAddr _root_.Perennial.time.startNano ↦□ a.s ∗ Clock.bootReading (a.mono, a.τ) ⊢
+      leaseAnchor (GF := GF) (some a) := by
   simp only [leaseAnchor, anchorAt]
   iintro H
   iexists hX

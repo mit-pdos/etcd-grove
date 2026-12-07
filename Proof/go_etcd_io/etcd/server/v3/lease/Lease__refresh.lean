@@ -44,16 +44,10 @@ theorem lease.Lease.refresh.wp_proof
   -- the clock read: the caller's update, and the reading noted
   imod machineClockLb_min with #Hmin
   wp_apply (hNow clockMinReading
-      (fun τ' mono => iprop(Q τ' mono ∗ realTimeLb τ')))
-      $$ [$Htime $Hmin HAU] as %now ⟨%mono, %s, %τ', ⟨HQ, #Hτ⟩, #Hlb, -, #Hs, -⟩
-  · iunfold Clock.readAU
-    iintro %mono %τ' %prev %Hr %Hprev %HR Ho
-    ihave #Hτ := ownRealTime_lb τ' $$ Ho
-    iunfold Clock.readAU at HAU
-    imod HAU $$ %mono %τ' %prev %Hr %Hprev %HR Ho with ⟨Ho, HQ⟩
-    imodintro
-    dsimp only
-    iframe Ho HQ Hτ
+      (fun τ' mono => iprop(Q τ' mono ∗ Clock.bootReading (mono, τ') ∗ realTimeLb τ')))
+      $$ [$Htime $Hmin HAU] as %now ⟨%mono, %s, %τ', ⟨HQ, #Hb, #Hτ⟩, #Hlb, -, #Hs, -⟩
+  · iapply Clock.readAU_reading
+    iexact HAU
   (try wp_auto)
   wp_apply _root_.Perennial.time.Time.wp_Add as %e' -
   (try wp_auto)
@@ -76,7 +70,7 @@ theorem lease.Lease.refresh.wp_proof
   · iexact He
   isplitr
   · iapply leaseAnchor_some_intro
-    iframe Hlb Hτ Hs
+    iframe Hlb Hτ Hs Hb
   iexact HQ
 
 end proof

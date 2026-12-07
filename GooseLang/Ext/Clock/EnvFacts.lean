@@ -18,7 +18,7 @@ About `Clock.EnvAssumption` (`EnvAssumption.lean`, etcd-grove#90 S3):
 * **The pure core of a transfer** (`histOk_pair`): the drift bound between consecutive readings of a boot
   (`HistOk`, the step form with S2's recorded real times) gives it between any two of them, in their order;
   the step bounds add up (`driftOk_trans`). With `clockPairOk` (`histOk_clockPairOk`) this is the form
-  `Clock.readingDrift.law` states. (This replaces the whole-trace form `DriftOk` over a reading log and its
+  `Clock.readingDrift` (`ReadingDrift.lean`) gives, from S2's history of the boot's readings. (This replaces the whole-trace form `DriftOk` over a reading log and its
   equivalence `driftOk_iff_step`, `Drift.lean`/`DriftLemmas.lean`, retired with S2's `clockLog` on 2026-12-07:
   with the real times recorded at each reading there is no labelling to choose, and the step form is the
   assumption.)
@@ -32,6 +32,7 @@ module
 public import GooseLang.Ext.Clock.EnvAssumption
 public import Robustness.AssumptionAnd
 public import Robustness.Transfer
+public import Perennial.GooseLang.Ext.Clock.Restrict
 
 @[expose] public section
 
@@ -151,7 +152,7 @@ theorem histOk_pair {l : List (w64 × Nat)} (h : HistOk l) :
         simp only [List.getElem?_cons_succ] at hi hj
         exact ih (histOk_tail h) i j x y hi hj (by omega)
 
-/-- **The pairwise bound, in either order** (`clockPairOk`, `Clock.readingDrift.law`'s conclusion): any two
+/-- **The pairwise bound, in either order** (`clockPairOk`, `Clock.readingDrift`'s conclusion): any two
 readings of a history in the step form. -/
 theorem histOk_clockPairOk {l : List (w64 × Nat)} (h : HistOk l) (i j : Nat) (x y : w64 × Nat)
     (hi : l[i]? = some x) (hj : l[j]? = some y) : clockPairOk x y := by
@@ -182,6 +183,11 @@ theorem extReading_refl [ElemExt clockExt] (c : DistCfg) : extReading c c := .in
 /-- **Every crash satisfies it**: its crash part is `True`. -/
 theorem envAssumption_crash [ElemExt clockExt] (σ σ' : state) : (EnvAssumption).crash σ σ' := trivial
 
+/-- **`ReadingOk` is S2's form of a restricted reading**: `ClockReadingOk ReadingCond` (`Restrict.lean`), so
+`clockSemStall ReadingCond` takes exactly the readings it allows. -/
+theorem readingOk_iff (s s' : ClockLocal) (e' : Expr) : ReadingOk s s' e' ↔ ClockReadingOk ReadingCond s e' s' :=
+  Iff.rfl
+
 /-- **A perfect clock's reading is allowed**: advanced by exactly the real time since the boot's previous
 reading (if any), in `(0, 2^62)`, with the wall clock in Go's window and before 2125. -/
 theorem readingOk_perfect {s s' : ClockLocal} {sec : w64} {nsec : w32} {mono : w64}
@@ -190,19 +196,20 @@ theorem readingOk_perfect {s s' : ClockLocal} {sec : w64} {nsec : w32} {mono : w
     (hp : 0 < sint.Z mono ∧ sint.Z mono < 2 ^ 62) (hw : time.wallMonoWindow sec)
     (hl : sint.Z sec < wallLimitSec) :
     ReadingOk s s' (Val (PairV (PairV #sec #nsec) #mono)) := by
-  refine ⟨fun x y h1 h2 => ?_, fun sec' nsec' mono' he => ?_⟩
-  · obtain ⟨hτ, he⟩ := hd x y h1 h2
-    apply driftOk_perfect hτ
-    rw [he]
-    push_cast
-    try rfl
-  · injection he with he
-    injection he with he hm
-    injection he with hs _
-    have hs' := GoGlobalContext.intoVal_inj_w64 hs
-    have hm' := GoGlobalContext.intoVal_inj_w64 hm
-    subst hs' hm'
-    exact ⟨hp.1, hp.2, hw, hl⟩
+  intro sec' nsec' mono' real he hs'
+  injection he with he
+  injection he with he hm
+  injection he with hs _
+  have hs2 := GoGlobalContext.intoVal_inj_w64 hs
+  have hm2 := GoGlobalContext.intoVal_inj_w64 hm
+  subst hs2 hm2
+  refine ⟨fun x h1 => ?_, hp.1, hp.2, hw, hl⟩
+  obtain ⟨hτ, he2⟩ := hd x _ h1 hs'
+  try simp only at hτ he2 ⊢
+  apply driftOk_perfect hτ
+  rw [he2]
+  push_cast
+  try rfl
 
 /-- `int64` addition without overflow. -/
 theorem sint_add_nat {x : w64} {n : Nat} (hx : 0 ≤ sint.Z x) (h : sint.Z x + n < 2 ^ 63) :
@@ -234,14 +241,15 @@ theorem reading_exists (h : GMap Loc (NonAtomic val)) (s : ClockLocal) (g : Cloc
     have h1 : sint.Z (W64 1) = 1 := by decide
     refine ⟨_, _, _, ⟨rfl, rfl, W64 0, W32 0, W64 1, g.now, by decide, by decide, Nat.le_refl _,
       (fun m τ hr => by rw [hl] at hr; cases hr), rfl, rfl, rfl⟩, ?_⟩
-    refine ⟨fun x y hx _ => (by rw [hl] at hx; cases hx), fun sec' nsec' mono' he => ?_⟩
+    intro sec' nsec' mono' real he _
     injection he with he
     injection he with he hm
     injection he with hs' _
-    have hs'' := GoGlobalContext.intoVal_inj_w64 hs'
-    have hm' := GoGlobalContext.intoVal_inj_w64 hm
-    subst hs'' hm'
-    exact ⟨by omega, by omega, hw0, hl0⟩
+    have hs2 := GoGlobalContext.intoVal_inj_w64 hs'
+    have hm2 := GoGlobalContext.intoVal_inj_w64 hm
+    subst hs2 hm2
+    dsimp only [ReadingCond]
+    exact ⟨fun x hx => (by rw [hl] at hx; cases hx), by omega, by omega, hw0, hl0⟩
   | some q =>
     obtain ⟨v, τ⟩ := q
     obtain ⟨hn, hp, hov⟩ := hs v τ hl
@@ -250,22 +258,22 @@ theorem reading_exists (h : GMap Loc (NonAtomic val)) (s : ClockLocal) (g : Cloc
       hn, (fun m τ0 hr => by
         rw [hl] at hr; injection hr with hr; injection hr with hm ht; subst hm ht
         exact ⟨by omega, by omega⟩), rfl, rfl, rfl⟩, ?_⟩
-    refine ⟨fun x y hx hy => ?_, fun sec' nsec' mono' he => ?_⟩
-    · rw [hl] at hx; cases hx
-      simp only [Option.some.injEq] at hy
-      subst hy
-      apply driftOk_perfect (show τ ≤ τ + n by omega)
-      show ((sint.Z (v + W64 (n : Int)) - sint.Z v : Int) : Rat) = ((τ + n : Nat) : Rat) - (τ : Rat)
-      rw [hadd]
-      push_cast
-      grind
-    · injection he with he
-      injection he with he hm
-      injection he with hs' _
-      have hs'' := GoGlobalContext.intoVal_inj_w64 hs'
-      have hm' := GoGlobalContext.intoVal_inj_w64 hm
-      subst hs'' hm'
-      exact ⟨by omega, by omega, hw0, hl0⟩
+    intro sec' nsec' mono' real he hy
+    injection he with he
+    injection he with he hm
+    injection he with hs' _
+    have hs2 := GoGlobalContext.intoVal_inj_w64 hs'
+    have hm2 := GoGlobalContext.intoVal_inj_w64 hm
+    subst hs2 hm2
+    cases hy
+    dsimp only [ReadingCond]
+    refine ⟨fun x hx => ?_, by omega, by omega, hw0, hl0⟩
+    rw [hl] at hx; cases hx
+    apply driftOk_perfect (show τ ≤ τ + n by omega)
+    show ((sint.Z (v + W64 (n : Int)) - sint.Z v : Int) : Rat) = ((τ + n : Nat) : Rat) - (τ : Rat)
+    rw [hadd]
+    push_cast
+    grind
 
 end env
 

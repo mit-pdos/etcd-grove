@@ -193,7 +193,7 @@ lease_lessor__Revoke: lease_Lease__Keys sort_StringSlice__Sort schema_UnsafeDele
 # The lessor's listing for the lease read entry points (the lease-read plan, 2026-10-31):
 # `Leases` (read-locked `unsafeLeases`, then sorted by `Remaining()`) and its sorter, with `sort.Sort`
 # for a `Less` that answers anything (`Proof/sort/SortAnyLessLinked.lean`; an axiom until 2026-11-21).
-lease_Lease__Remaining: time_Time__IsZero =_root_.Perennial.EtcdGrove.time.Until.wp_atomic =_root_.Perennial.EtcdGrove.lease.leasesNoExpiryUntil.wp_proof =_root_.Perennial.Clock.interim_readingDrift_law
+lease_Lease__Remaining: time_Time__IsZero =_root_.Perennial.EtcdGrove.time.Until.wp_atomic =_root_.Perennial.EtcdGrove.lease.leasesNoExpiryUntil.wp_proof
 lease_lessor__unsafeLeases:
 lease_leasesByExpiry__Len:
 lease_leasesByExpiry__Less: lease_Lease__Remaining

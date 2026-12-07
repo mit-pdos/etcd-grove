@@ -496,3 +496,43 @@ Branch `lease-s3rev/2026-12-07`, merging `lease-clock-pin/2026-12-06` (Perennial
   the chain fact, `bootReading` becomes the history fragment, `Remaining` uses `histOk_pair`, the law goes, and the
   proofs run over `clockSemStall` (S3's step as `R`); the wall-clock clause of S3 is not an `R` (it is about the
   result's seconds), so the transfer needs a second restriction or a wider `R`.
+
+## §15. S2's history (2026-12-07): the drift bound proved; no clock interim assumption left
+
+Branch `lease-s3rev/2026-12-07`, pinning Perennial `clock-hist/2026-12-07` @ 8386854bd (S2's follow-up to §14): the
+boot's readings are in the clock's state interpretation (`machineHist l`, persistent, any two prefix-ordered), with
+the chain of every restriction the semantics satisfies (`clockChain R machineBootPrev l`), and the restrictions `R`
+see the whole reading `(sec, nsec, mono, real)`.
+
+- **S3** (`EnvAssumption.lean`): `ReadingOk` is one condition on the whole reading, `ReadingCond prev (sec, nsec,
+  mono, real)` (the drift against `prev`, `0 < mono < 2^62`, the wall clock in Go's window and before 2125), spelled
+  as S2's `ClockReadingOk ReadingCond` (`readingOk_iff`): the wall clause is carried by the same restriction.
+  Packet: `notes/lease-timing-s3-packet.md`, "Delta 2026-12-07".
+- **The drift bound** (`GooseLang/Ext/Clock/ReadingDrift.lean`, proved): `bootReading x` is now one of the boot's
+  readings in S2's history (`∃ l, machineHist l ∗ ⌜last l = x⌝ ∗ ⌜∀ R, ClockStepSat R → clockChain R _ l⌝`), and
+  `readingDrift x y : bootReading x ∗ bootReading y ⊢ ⌜ClockStepSat ReadingCond → clockPairOk x y⌝`: the longer
+  history holds both readings, S3's condition along it is the step form (`histOk_of_chain`), and the steps add up
+  (`histOk_clockPairOk`). `Clock.interim_readingDrift_law` and `Proof/time/ClockDriftInterim.lean` are deleted.
+- **The lease**: `readAU` passes S2's whole update through (`hist`, `machineHist (hist ++ [new])`, the chain);
+  `readAU_reading` keeps the reading as a `bootReading`; `anchorAt a` gains `bootReading (a.mono, a.τ)` (`refresh`
+  records it); `Remaining` gets its reading's `bootReading` and applies `readingDrift` against the anchor's.
+  `Remaining.wp_proof` takes no drift law. Ledger 2026-12-07 ("the drift law's token ...").
+- **The restriction is an implication in the posts.** `remainingOf`'s and `Lease.expired`'s real-time bound now
+  reads `ClockStepSat Clock.ReadingCond → ∀ E, realExpiry e oa = some E → E ≤ τn`: the bound holds where the clock's
+  semantics satisfies S3's condition. The Links instantiate the clock's semantics at `clock_semantics` (every
+  `[HasExt clockExt]` resolves its `ExtSemantics clockExt` to it), which does not satisfy it, so today the
+  implication is vacuous. It gains content when the lease's proofs run over `clockSemStall ReadingCond` (S3's
+  transfer: a run of `clock_semantics` under `Clock.EnvAssumption` is one of `clockSemStall ReadingCond`, because
+  `ReadingOk` is `ClockReadingOk ReadingCond`, `clockSemStall_of_real`), which needs the specs and Links that reach
+  the lease generic in the clock's semantics (`[S : ExtSemantics clockExt] [ClockSemOk]` before `[HasExt
+  clockExt]`) and the lease anchor's `∃ _ : HasExt clockExt` to carry the semantics. Not done here.
+- **Interim axioms of `time`**: none left. `time.Now`/`time.Until`'s `interim_atomic_wp_proof` were retired in the S2
+  swap (§12); their stale lines in `etc/tcb-baseline.txt` (and the three `Clock.interim_*Name` opaques') are removed.
+- **For `renew`'s helpers** (on `lease-scw-proof`): `Clock.machineHist_drift` (the pairwise bound from two
+  `machineHist` fragments and their `clockChain ReadingCond` facts), `Clock.readingDrift` (from two
+  `bootReading`s), `Clock.readingCond_mono`/`read_mono_pos` (a reading S3 allows has `0 < mono < 2^62`), all in
+  `GooseLang/Ext/Clock/ReadingDrift.lean`.
+- **`lease.leasesNoExpiryUntil.wp_proof` stays an axiom.** It says that under the deployment premise
+  `leasesNoExpiry` (no lease expires while the program runs) `time.Until` of a lease's expiry is positive. The drift
+  bound relates two readings of a boot; it says nothing of when the clients renew, which is what keeps a lease's
+  `Until` positive. Retiring it needs S5's renewal argument (stage B), not the clock.

@@ -12,11 +12,12 @@ global state interpretation, lent to a reading's update), `realTimeLb τ` (real 
 
 * the drift bound (pure): `rho = 1/10`, `driftOk`, `clockDriftStep` (S3's step), `clockPairOk`,
   `reachBound` and their lemmas, and the `int64` lemmas of the readings;
-* `ClockAnchor`, a reading a caller keeps, and `bootReading`, its ghost token;
+* `ClockAnchor`, a reading a caller keeps;
 * `readAU r Q`, a read's atomic update as the lease's callers give it: S2's `wp_clockNowAU` update (the
   boot's previous reading, and every `R` the clock's semantics satisfies at the step, `ClockStepSat`);
-* `readingDrift.law`, **the drift bound between any two readings of one boot**, which S2 does not keep
-  the history to give: a `sorry` (`Proof/time/ClockDriftInterim.lean`, `notes/lease-timing-s5.md` §13-§14).
+* `bootReading x`, a reading of this boot over S2's history of the boot's readings (`machineHist`, with the
+  chain of every restriction the semantics satisfies, Perennial `clock-hist/2026-12-07` @ 8386854bd); the
+  drift bound between two of them under S3's restriction is `Clock.readingDrift` (`ReadingDrift.lean`).
 
 **Real time is `Nat` nanoseconds** (S2's `ClockGlobal.now`); the drift bounds' arithmetic is in `ℚ`
 through casts. ρ is `rho = 1/10` (`notes/lease-timing.md`'s ledger, `rhoPpm = 100000`). `rho` and
@@ -55,7 +56,7 @@ abbrev clockDriftStep (x y : w64 × Nat) : Prop := driftOk x y
 
 /-- **The drift bound between any two readings `x`, `y` of one boot**, in their real-time order: what
 the lease needs (its anchor and its expiry check are not consecutive readings), S3's pairwise
-`DriftOk` (`interim_readingDrift_law`). -/
+`DriftOk` (`Clock.readingDrift`). -/
 def clockPairOk (x y : w64 × Nat) : Prop :=
   (x.2 ≤ y.2 ∧ driftOk x y) ∨ (y.2 ≤ x.2 ∧ driftOk y x)
 
@@ -176,16 +177,32 @@ section ghost
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt clockExt]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 
-/-- **A reading of this boot, as a token** (persistent): this boot's clock has read at least `x.1`
-and real time has reached `x.2`. S2 keeps no history of the boot's readings, so this is not evidence
-that `x` *was* a reading: it is the interim token the drift law (`readingDrift.law`, a `sorry`) is
-stated over, to be replaced by a history fragment once the bound comes from the read
-(`notes/lease-timing-s5.md` §14). -/
+/-- **A reading `x` of this boot** (persistent; `x` its monotonic value and real time): the boot's readings so
+far start with some `l` (S2's `machineHist`) whose last reading is `x`, and every restriction `R` the clock's
+semantics satisfies (`ClockStepSat R`) holds along `l` (`clockChain`, from the boot's start). S2's clock read
+gives one for its reading (`readAU`, `bootReading_intro`); two of them give S3's drift bound between them
+(`Clock.readingDrift`, `ReadingDrift.lean`). -/
 def bootReading (x : w64 × Nat) : IProp GF :=
-  iprop(machineClockLb (L := hG.goose_localGS) x.1 ∗ realTimeLb (G := hG.goose_globalGS) x.2)
+  iprop(∃ l : List ClockRead, machineHist (L := hG.goose_localGS) l ∗
+    ⌜l.getLast?.map ClockRead.key = some x⌝ ∗
+    ⌜∀ R : Option (w64 × Nat) → ClockRead → Prop, ClockStepSat R →
+      clockChain R (machineBootPrev (L := hG.goose_localGS)) l⌝)
 
 instance bootReading_persistent (x : w64 × Nat) : Persistent (bootReading (GF := GF) (hG := hG) x) := by
   unfold bootReading; infer_instance
+
+/-- What S2's read gives makes its reading a `bootReading`. -/
+theorem bootReading_intro (hist : List ClockRead) (sec : w64) (nsec : w32) (mono : w64) (τ' : Nat)
+    (hc : ∀ R : Option (w64 × Nat) → ClockRead → Prop, ClockStepSat R →
+      clockChain R (machineBootPrev (L := hG.goose_localGS)) (hist ++ [(sec, nsec, mono, τ')])) :
+    machineHist (L := hG.goose_localGS) (hist ++ [(sec, nsec, mono, τ')]) ⊢
+      bootReading (GF := GF) (hG := hG) (mono, τ') := by
+  iintro #H
+  unfold bootReading
+  iexists hist ++ [(sec, nsec, mono, τ')]
+  iframe H
+  ipureintro
+  exact ⟨by simp [ClockRead.key], hc⟩
 
 /-! ### A read's atomic update -/
 
@@ -194,34 +211,50 @@ variable [go_gctx : GoGlobalContext]
 
 include hG in
 /-- **A clock read's atomic update** (the caller's part of `time.Now.atomicSpec` and
-`time.Until.atomicSpec`): S2's `wp_clockNowAU` update. At the reading's real time `τ'` (nanoseconds),
-with `ownRealTime τ'`, the caller learns the monotonic reading `mono` (at least the bound `r` it held),
-the boot's previous reading `prev` (`none` for the boot's first; `mono` and `τ'` at least its), and
-`R prev (mono, τ')` for every condition `R` the clock's semantics satisfies at every reading
-(`ClockStepSat R`: over a semantics restricted by S3's drift step, that step). It keeps `Q τ' mono`. -/
+`time.Until.atomicSpec`): S2's `wp_clockNowAU` update. At the reading `(sec, nsec, mono)`, at the real time
+`τ'` (nanoseconds), with `ownRealTime τ'`, the caller learns the monotonic reading `mono` (at least the bound
+`r` it held), the boot's previous reading `prev` (`none` for the boot's first; `mono` and `τ'` at least its),
+`R prev (sec, nsec, mono, τ')` for every condition `R` the clock's semantics satisfies at every reading
+(`ClockStepSat R`: over a semantics restricted by S3's `ReadingCond`, that condition), and the boot's
+readings `hist` before this one (`prev` the last of them) with `machineHist (hist ++ [new])` and the chain of
+every such `R` along them (`bootReading_intro`). It keeps `Q τ' mono`. -/
 def readAU (r : w64) (Q : Nat → w64 → IProp GF) : IProp GF :=
-  iprop(∀ (mono : w64) (τ' : Nat) (prev : Option (w64 × Nat)), ⌜sint.Z r ≤ sint.Z mono⌝ -∗
+  iprop(∀ (sec : w64) (nsec : w32) (mono : w64) (τ' : Nat) (prev : Option (w64 × Nat))
+      (hist : List ClockRead), ⌜sint.Z r ≤ sint.Z mono⌝ -∗
     ⌜∀ v τ, prev = some (v, τ) → sint.Z v ≤ sint.Z mono ∧ τ ≤ τ'⌝ -∗
-    ⌜∀ R : Option (w64 × Nat) → w64 × Nat → Prop, ClockStepSat R → R prev (mono, τ')⌝ -∗
+    ⌜∀ R : Option (w64 × Nat) → ClockRead → Prop, ClockStepSat R → R prev (sec, nsec, mono, τ')⌝ -∗
+    ⌜prev = clockLastKey (machineBootPrev (L := hG.goose_localGS)) hist⌝ -∗
+    ⌜∀ R : Option (w64 × Nat) → ClockRead → Prop, ClockStepSat R →
+      clockChain R (machineBootPrev (L := hG.goose_localGS)) (hist ++ [(sec, nsec, mono, τ')])⌝ -∗
+    machineHist (L := hG.goose_localGS) (hist ++ [(sec, nsec, mono, τ')]) -∗
     ownRealTime τ' ={⊤}=∗ ownRealTime τ' ∗ Q τ' mono)
 
 /-- The read's atomic update of a caller that needs nothing at the read. -/
 theorem readAU_true (r : w64) : ⊢ readAU (GF := GF) r (fun _ _ => iprop(True)) := by
   unfold readAU
-  iintro %mono %τ' %prev %Hr %Hp %HR Ho
+  iintro %sec %nsec %mono %τ' %prev %hist %Hr %Hp %HR %Hh %Hc #Hm Ho
   imodintro
   iframe Ho
 
-end au
+/-- **The read's atomic update of a caller that keeps the reading**: `Q` and, at the read, `bootReading` of
+it and `realTimeLb` of its real time. -/
+theorem readAU_reading (r : w64) (Q : Nat → w64 → IProp GF) :
+    readAU (GF := GF) r Q ⊢
+      readAU r (fun τ' mono => iprop(Q τ' mono ∗ bootReading (GF := GF) (hG := hG) (mono, τ') ∗
+        realTimeLb (G := hG.goose_globalGS) τ')) := by
+  iintro HAU
+  unfold readAU
+  iintro %sec %nsec %mono %τ' %prev %hist %Hr %Hp %HR %Hh %Hc #Hm Ho
+  ihave #Hτ := ownRealTime_lb τ' $$ Ho
+  ihave #Hb : bootReading (GF := GF) (hG := hG) (mono, τ') $$ [Hm]
+  · iapply bootReading_intro hist sec nsec mono τ' Hc
+    iexact Hm
+  imod HAU $$ %sec %nsec %mono %τ' %prev %hist %Hr %Hp %HR %Hh %Hc Hm Ho with ⟨Ho, HQ⟩
+  imodintro
+  dsimp only
+  iframe Ho HQ Hb Hτ
 
-/-- **The drift bound between any two readings of a boot**, over the interim token `bootReading`.
-**Not true as stated** (the tokens are lower bounds, not readings: `bootReading (clockMinReading, 0)`
-always holds), so it is only a `sorry` (`interim_readingDrift_law`, `Proof/time/ClockDriftInterim.lean`),
-never an axiom: the bound must come from the read itself, over a history S2's state interpretation keeps
-(`notes/lease-timing-s5.md` §13-§14). -/
-abbrev readingDrift.law : Prop :=
-  ∀ (x y : w64 × Nat), bootReading (GF := GF) (hG := hG) x ∗ bootReading (GF := GF) (hG := hG) y ⊢
-    ⌜clockPairOk x y⌝
+end au
 
 end ghost
 

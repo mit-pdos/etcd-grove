@@ -35,6 +35,8 @@ as `Remaining.spec`) compared with `0`. If the result is `true`:
 * (S5 stage A, 2026-12-06) real time has reached some `τn` (`realTimeLb τn`, persistent) at or past
   the lease's real-time expiry bound `realExpiry e oa` (`τ_a + (e.ext + s − mono_a)/(1 + ρ)` for the
   anchor reading `mono_a` at `τ_a`, `startNano` `s`), if it has one: the clock read that found the lease expired was at `τn`.
+  (2026-12-07) The bound holds where the clock's readings satisfy S3's condition (`ClockStepSat Clock.ReadingCond`,
+  the clock's step restriction; `notes/lease-timing-s5.md` §15).
 
 Proved (`Proof/go_etcd_io/etcd/server/v3/lease/Lease__expired.lean`) over `Remaining.spec`; until
 S5 stage A an axiom, whose clock content `time.Until.atomicSpec` now gives
@@ -47,7 +49,8 @@ abbrev lease.Lease.expired.spec : Prop :=
     (App (Val (l @!! go.GoType.PointerType Lease.ty @!! go!"expired")) (Val #()))
   {{ (b : Bool), RET #b; leaseMetaAt id l q e oa ∗ levelTok leaseLvl ∗
       ⌜b = true → ¬ leasesNoExpiry⌝ ∗
-      (⌜b = false⌝ ∨ ∃ τn : Nat, realTimeLb τn ∗ ⌜∀ E, realExpiry e oa = some E → E ≤ (τn : Rat)⌝) }}
+      (⌜b = false⌝ ∨ ∃ τn : Nat, realTimeLb τn ∗
+        ⌜ClockStepSat Clock.ReadingCond → ∀ E, realExpiry e oa = some E → E ≤ (τn : Rat)⌝) }}
 
 end spec
 
