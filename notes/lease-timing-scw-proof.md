@@ -88,5 +88,6 @@ Done: 1 (wiring; class T's shares are `True` for now, `wlShare_leaseTiming`), 2 
 3 (porcupine's partition spec), the ledger entry of 4. `MainReady`'s and `NodeMain`'s kind-11 arms call
 `RunLeaseTiming.spec` and `leasetiming.Node.spec`, interim triples (no share) whose proofs are `sorry`
 (`Proof/.../dist/client/RunLeaseTiming.lean`, `Proof/.../dist/leasetiming/Node.lean`), so the dist dispatch
-(`DispatchLinked`) and `etcd_safe` reach two `sorry`s. Left: the client-level lease axioms (after stage A's
-merge), the shares, the workload's function proofs, its `Link`.
+(`DispatchLinked`) and `etcd_safe` reach two `sorry`s. The client-level spec's first part is stated (`LtLease.spec`, axiom
+`leasetiming.leaseTiming_client_interim`, unused yet). Left: its KV half (guarded `Txn`s, the expiry law), class T's shares,
+the workload's function proofs (`partition`'s `partSpec` from `ltM_restrict` first), its `Link`, then the two `sorry`s.
