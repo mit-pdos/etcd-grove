@@ -73,6 +73,7 @@ public import Proof.go_etcd_io.bbolt.DB__Begin_err
 public import Proof.go_etcd_io.bbolt.DB__Close
 public import Proof.go_etcd_io.bbolt.DB__Info
 public import Proof.go_etcd_io.bbolt.DB__Stats
+public import Proof.go_etcd_io.bbolt.DB__Sync
 public import Proof.go_etcd_io.bbolt.DB__View
 public import Proof.go_etcd_io.bbolt.DB__beginRWTx
 public import Proof.go_etcd_io.bbolt.DB__beginTx
@@ -1158,6 +1159,18 @@ theorem DB.wp_Info :
 theorem DB.wp_Stats :
     _root_.Perennial.EtcdGrove.bbolt.DB.Stats.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.bbolt.DB.Stats.wp_proof
+
+theorem syscall.wp_FdatasyncDCA :
+    _root_.Perennial.EtcdGrove.syscall.Fdatasync.specDCA (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.syscall.Fdatasync.wp_proofDCA
+
+theorem wp_fdatasyncDCA :
+    _root_.Perennial.EtcdGrove.bbolt.fdatasync.specDCA (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.fdatasync.wp_proofDCA _root_.Perennial.EtcdGrove.bbolt.os.File.wp_Fd _root_.Perennial.EtcdGrove.bbolt.syscall.wp_FdatasyncDCA _root_.Perennial.EtcdGrove.bbolt.errnoErrOk_holds
+
+theorem DB.wp_Sync :
+    _root_.Perennial.EtcdGrove.bbolt.DB.Sync.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.DB.Sync.wp_proof _root_.Perennial.EtcdGrove.bbolt.DB.wp_Logger _root_.Perennial.EtcdGrove.bbolt.wp_fdatasyncDCA _root_.Perennial.EtcdGrove.bbolt.wp_fdatasync
 
 theorem internal.freelist.Interface.wp_RemoveReadonlyTXID :
     _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.RemoveReadonlyTXID.spec (GF := GF) (hG := hG) :=

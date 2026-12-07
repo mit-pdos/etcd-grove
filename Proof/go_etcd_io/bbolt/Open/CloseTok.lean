@@ -251,9 +251,8 @@ private theorem DB.Close.wp_proofQ (Q : GoInterface → Prop) (hQ : Q interface.
     icases Hclo' with ⟨-, Hclo2, -⟩
     iexfalso; iapply wr_clo_excl $$ [Hclo2 Hclo]; iframe
   -- open: the writer side idle, out of the writer slot (R4-A), the slot closed
-  ihave ⟨Hclo, Hclo2⟩ := (ghostVar_split_half (bnsOf γ.gs γ.lvl).clo 1 ()).1 $$ Hclo
-  imod wr_close (bnsOf γ.gs γ.lvl) γ.ns db p sp t0 ⊤ CoPset.subseteq_top false $$ [Hslot Htk Hclo2]
-    with ⟨%w, Hwo, %Hwok⟩
+  imod wr_close (bnsOf γ.gs γ.lvl) γ.ns db p sp t0 ⊤ CoPset.subseteq_top false $$ [Hslot Htk Hclo]
+    with ⟨%w, Hwo, Hclo, Hclo4, %Hwok⟩
   · iframe; iframe #; ileft; ipureintro; rfl
   obtain ⟨Hwok, -⟩ := Hwok
   try wp_auto
@@ -377,7 +376,7 @@ private theorem DB.Close.wp_proofQ (Q : GoInterface → Prop) (hQ : Q interface.
   wp_apply sync.RWMutex.wp_Unlock_guard $$ [$Hsync $Hmml Hpmap Hmf1 Hptok Hpf]
   · iunfold Pm; iexists none; iframe
   try wp_auto
-  imod store_close (bnsOf γ.gs γ.lvl) γ.ns p ⊤ CoPset.subseteq_top w.C w.fl $$ [Hpi Hcur Hgfl Hgwv Hcls Hcls' Hgmap]
+  imod store_close (bnsOf γ.gs γ.lvl) γ.ns p ⊤ CoPset.subseteq_top w.C w.fl $$ [Hpi Hcur Hgfl Hgwv Hcls Hcls' Hgmap Hclo4]
     with ⟨%bs, Hcur, Hgfl, Hgwv, Hcls, Hcls', Hgmap, -, -, -⟩
   · iframe Hcls Hcls'; iframe; iframe #
   icases pt_split _ _ $$ Hop with ⟨Hop, Hop'⟩

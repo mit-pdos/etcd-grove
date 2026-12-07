@@ -329,9 +329,8 @@ private theorem DB.Close.wp_core
     icases Hclo' with ⟨-, Hclo2, -⟩
     iexfalso; iapply wr_clo_excl $$ [Hclo2 Hclo]; iframe
   -- open: the writer side idle, out of the writer slot (R4-A), the slot closed
-  ihave ⟨Hclo, Hclo2⟩ := (ghostVar_split_half (bnsOf γ.gs γ.lvl).clo 1 ()).1 $$ Hclo
-  imod wr_close (bnsOf γ.gs γ.lvl) γ.ns db p sp t0 ⊤ CoPset.subseteq_top s $$ [Hslot Htk Hclo2 Hwr]
-    with ⟨%w, Hwo, %Hwok⟩
+  imod wr_close (bnsOf γ.gs γ.lvl) γ.ns db p sp t0 ⊤ CoPset.subseteq_top s $$ [Hslot Htk Hclo Hwr]
+    with ⟨%w, Hwo, Hclo, Hclo4, %Hwok⟩
   · iframe; iframe #
   obtain ⟨Hwok, hsw⟩ := Hwok
   try wp_auto
@@ -387,21 +386,21 @@ private theorem DB.Close.wp_core
       bMeta p w.C [] m' ∗
       ⌜m'.size = w.m.size ∧ m'.maps = w.m.maps ∧ (e ≠ interface.nil → ¬ FsNoErr) ∧
         (FsNoErr → p.cs ≠ none → m'.lo = m'.size ∧ m'.hi = m'.size) ∧
-        (e = interface.nil → s = true → p.cs = none → mSyn m')⌝)
+        (e = interface.nil → s = true → p.cs = none → FsNoErr → mSyn m')⌝)
     at next with [err db Hop Hfile Hfo Hfd Hosm]
     as ⟨%e, %m', err, db, Hop, Hfile, Hfo, Hfd, Hosm, %hsyn⟩
   · try wp_auto
     cases nos
     · -- `NoSync` false: the sync
       try wp_auto
-      by_cases hsp : s = true ∧ p.cs = none
+      by_cases hsp : s = true ∧ p.cs = none ∧ FsNoErr
       · -- R4-A, `caller true` outside crash mode: the file synced (`wSynced`), so the sync is of the
         -- empty run from 0 (`fdatasync.wp_S`), which keeps it synced, with no cut
-        have hws := hsw hsp.1
+        have hws := hsw hsp.1 hsp.2.1 hsp.2.2
         have hcov : w.m.Covers 0 ([] : List ByteG).length := by
           intro b _ h1 h2; have := hws.2.1; omega
         ihave Hosm : osMeta p.ino (DFrac.own 1) w.m $$ [Hosm]
-        · rw [← bMeta_none hsp.2 w.C [] w.m]; iexact Hosm
+        · rw [← bMeta_none hsp.2.1 w.C [] w.m]; iexact Hosm
         wp_apply fdatasync.wp_S hSyncR db w.f w.fd p p.ino w.m [] (DFrac.own 1) (DFrac.own 1) hcov
           $$ [Hfile Hfo Hfd Hosm] as %serr ⟨Hfile, Hfo, Hfd, Hsr⟩
         · iframe; iframe #; iapply osBytes_nil
@@ -412,15 +411,15 @@ private theorem DB.Close.wp_core
           iexists _, w.m.synced
           iframe
           isplitl [Hosm]
-          · rw [bMeta_none hsp.2 w.C [] w.m.synced]; iexact Hosm
+          · rw [bMeta_none hsp.2.1 w.C [] w.m.synced]; iexact Hosm
           ipureintro
-          exact ⟨rfl, rfl, fun h => absurd rfl h, fun _ h => absurd hsp.2 h,
-            fun _ _ _ => mSyn_synced w.m hws.1⟩
+          exact ⟨rfl, rfl, fun h => absurd rfl h, fun _ h => absurd hsp.2.1 h,
+            fun _ _ _ _ => mSyn_synced w.m hws.1⟩
         · wp_join_done
           iexists _, w.m
           iframe
           isplitl [Hosm]
-          · rw [bMeta_none hsp.2 w.C [] w.m]; iexact Hosm
+          · rw [bMeta_none hsp.2.1 w.C [] w.m]; iexact Hosm
           ipureintro
           exact ⟨rfl, rfl, fun _ => he.2, fun h => absurd h he.2, fun h => absurd h he.1⟩
       wp_apply fdatasync.wp_R hSyncR db w.f w.fd p w.C [] w.m [] (fun _ => []) (DFrac.own 1) (DFrac.own 1) hnsp
@@ -436,7 +435,7 @@ private theorem DB.Close.wp_core
         iframe
         ipureintro
         exact ⟨hm2.1, hm2.2.1, fun h => absurd rfl h, fun _ => hm2.2.2,
-          fun _ h1 h2 => absurd ⟨h1, h2⟩ hsp⟩
+          fun _ h1 h2 h3 => absurd ⟨h1, h2, h3⟩ hsp⟩
       · wp_join_done
         iexists _, w.m
         iframe
@@ -449,7 +448,7 @@ private theorem DB.Close.wp_core
       iframe
       ipureintro
       exact ⟨rfl, rfl, fun h => absurd rfl h, fun _ hc => absurd (hnsc hc) (by decide),
-        fun _ h1 _ => hsw h1⟩
+        fun _ h1 h2 hf => hsw h1 h2 hf⟩
   obtain ⟨hms', hmm', hse, hlh, hmsy⟩ := hsyn
   have hL : ∀ b l, w.ms = some (b, l) → 8192 ≤ l := by
     intro b l h
@@ -461,7 +460,7 @@ private theorem DB.Close.wp_core
     Hgwv Hgout Hmc Hwc Hosm
     with ⟨Hres, Hosm0, Hcur, Hgfl, Hgmap, Hpmap, Hptok, Hgwv, Hgout⟩
   -- the store slots' bytes, `cls` set
-  imod store_close (bnsOf γ.gs γ.lvl) γ.ns p ⊤ CoPset.subseteq_top w.C w.fl $$ [Hpi Hcur Hgfl Hgwv Hcls Hcls' Hgmap]
+  imod store_close (bnsOf γ.gs γ.lvl) γ.ns p ⊤ CoPset.subseteq_top w.C w.fl $$ [Hpi Hcur Hgfl Hgwv Hcls Hcls' Hgmap Hclo4]
     with ⟨%bs, Hcur, Hgfl, Hgwv, Hcls, Hcls', Hgmap, HS, HX, %hS⟩
   · iframe Hcls Hcls'; iframe; iframe #
   iunfold dbPathLk at Hpath
@@ -639,7 +638,7 @@ private theorem DB.Close.wp_core
   have hxl : xs.length = m.size := by rw [hm.2]; exact hxs.2
   -- R4-A (`caller true` outside crash mode): the file synced, every byte durable
   have hmS : s = true → p.cs = none → mSyn m := fun h1 h2 => by
-    obtain ⟨c1, c2, c3, c4, l, c5, c6⟩ := hmsy rfl h1 h2
+    obtain ⟨c1, c2, c3, c4, l, c5, c6⟩ := hmsy rfl h1 h2 hne
     refine ⟨by rw [hmlh.2.2.1]; exact c1, by rw [hmlh.2.2.2.2.1, hmlh.2.2.2.1]; exact c2,
       by rw [hmlh.1, hm0.2]; exact c3, by rw [hmlh.2.1, hm0.2]; exact c4, l,
       by rw [hmlh.2.2.2.2.2]; exact c5, fun x hx => by rw [hm0.2]; exact c6 x hx⟩
