@@ -180,8 +180,14 @@ theorem v3rpc.wp_errMapInsert [bc_sem : _root_.Perennial.golang_org.x.crypto.bcr
     iintro !> %k' %v' %h
     rcases v3rpc.lookup_insert_some h with ⟨rfl, rfl⟩ | h
     · isplitl
-      · iexists mv; iframe Hdv; ipureintro; exact ⟨hmv.1, hmv.2, hmvA⟩
-      · iexists mk; iframe Hdk; ipureintro; exact ⟨hmk.1, hmk.2, hmkA⟩
+      · iexists mv; iframe Hdv
+        isplitr; · ipureintro; exact ⟨hmv.1, hmv.2, hmvA⟩
+        isplitr; · ipureintro; exact hmv2
+        iintro %h; rw [← hkv h]; iexact HX
+      · iexists mk; iframe Hdk
+        isplitr; · ipureintro; exact ⟨hmk.1, hmk.2, hmkA⟩
+        isplitr; · ipureintro; exact hmk2
+        iintro %h; rw [← hkk h]; iexact HX
     · iapply HA; ipureintro; exact h
   · iintro !> %g %k' %hg Hk'
     rw [List.take_succ, hX] at hg

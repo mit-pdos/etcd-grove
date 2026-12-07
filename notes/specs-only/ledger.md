@@ -24504,3 +24504,41 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
      (`NoSpaceDeadAdminOn.lean`), since their one user needs only "not `ErrNoSpace`"; no per-operation exclusion.
 - **Decision.** Approved: coordinator-E #84 7461084901 ("(B), then (A)"; "ledger entry first"); as built, both
   departures, #84 7465346087 (land (A) on its own, F1 on top).
+
+## 2026-12-06: `grpc.handlerDescs` lacks `authNotEnabledDesc`, so `Authenticate`'s auth-on table entry binds no server (#84 part 2 (a3), F1)
+
+- **Spec.** `handlerDescs` (`Proof/google_golang_org/grpc/InvGrpcBase.lean`, trusted: what `grpcHandlerOwnOkMd`'s error
+  outcome and `grpc.ClientConn.Invoke.wp_proof` relay), as of T1 (kvscw-srv `73cd1d96df`: five descriptions).
+- **Defect.** (a3)'s `etcdSvcOn` entry for `Authenticate` (`etcdAuthenticateSpecV`) gives the caller's `Ψe` at
+  `authNotEnabledDesc` only under `enabledVerdict … false`. A handler owes `Ψe m` only for `m ∈ handlerDescs`, and grpc
+  relays only those, so the clause binds no server: a fake server that always answers `ErrGRPCAuthNotEnabled` meets the
+  entry, and `New_user_dist` then concludes `enabledVerdict (.on γa) false` where it is false.
+- **Evidence.** `notes/axiom-review/p2-authn-a3.md` (item 4), with its Go module. The description's only source is
+  `toGRPCErrorMap[auth.ErrAuthNotEnabled]` (`api/v3rpc/util.go:88`), and that error comes only from
+  `auth/store.go:339,367`, which read the store's real enabled flag. No fallback, context or interceptor route makes it
+  (a 3-member cluster, 17,971 concurrent `Authenticate` calls across 8 auth toggles).
+- **Proposed change.** (F1) `handlerDescs` gains `authNotEnabledDesc` as its sixth element (after T1's three). Every
+  `grpcHandlerOwnOkMd` proof then delivers `Ψe` at it, or shows its error never has it, as T1 did for `kvRefusalDescs`
+  (`ctxErrDescs` and `grpcErrMapAuthOk` exclude it already). Its reach: `nomention handlerDescs` with nested-triple
+  polarity, and a fresh non-author review (T1's, extended to the sixth description).
+- **Decision.** F1: coordinator-E #84 7457826795. Placed on p2-a3 over T1 (option 3 of 7458062113, posted 7460435777).
+
+## 2026-12-06: `v3rpc.AuthServer.Authenticate.spec` asks `errMsgP` of every server error and gives `togRPCError` no hint, so the 9.1 table lemma cannot be proved (#84 part 2 (a3), F1)
+
+- **Spec.** `v3rpc.AuthServer.Authenticate.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/AuthServer__Authenticate.lean`)
+  and its outcome `v3rpc.authWrapOutP` (`v3rpc/InvAuthServer.lean`).
+- **Defect.** With `authNotEnabledDesc ∈ handlerDescs` (F1, the entry above), `Authenticate`'s handler owes the entry's
+  error clause at that description, so it needs `notes/p2-authn.md` §9.1's table lemma: the gRPC error has
+  `authNotEnabledDesc` only if the server's error was `ErrAuthNotEnabled`. Its pass-through case needs `grpcErrOut`'s hint
+  (`⌜¬ L⌝`, kvscw #84) that a marshal error, which is no leaf (`notCtxTree`), is not passed through: `ctxPassed` constrains
+  only leaves (§9.7, deviation 1). The spec gives `grpcErrOut P e0 err` at `L := False`, so the case is open. Its premise
+  also asks `errMsgP e0 Pm` of every server error, where `togRPCError.spec` needs only `errMsgUnlisted` (the fallback alone
+  reads the message; kvscw #84 changed `togRPCError.spec` so, 2026-12-05).
+- **Evidence.** `notes/p2-authn.md` §9.7 (9.1 not provable as stated); `togRPCError.spec` (`… errMsgUnlisted err P ∗
+  □ (⌜L⌝ -∗ notCtxTree err)`), which `AuthServer.Authenticate`'s proof calls.
+- **Proposed change.** The spec takes the caller's hint `L : GoInterface → Prop` beside `Pm`; its premise on the server's
+  errors becomes `Q null e0 ∗ errMsgUnlisted e0 Pm ∗ □ (⌜L e0⌝ -∗ notCtxTree e0)`; its outcome `authWrapOutP Pm L Q`,
+  whose error arm has `grpcErrOut Pm e0 err (L e0)`. Today's spec is its instance at `L := fun _ => False` with the premise
+  weakened (`errMsgUnlisted_of_errMsgP`): it claims more. Its proof passes both to `togRPCError.spec`. Authenticate's
+  handler takes `Pm := (· ≠ authNotEnabledDesc)` (`errMsgP_of_authnErrIs`) and `L := proto.marshalErrIs` (`authnErrIs`'
+  marshal errors are `marshalErrIs`, which carries `notCtxTree`). No axiom states it (it is proved; `nomention` to confirm).

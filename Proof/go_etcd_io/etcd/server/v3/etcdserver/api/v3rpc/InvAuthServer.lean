@@ -85,18 +85,18 @@ theorem authWrapOut_srvErrOk (Q : Loc → GoInterface → IProp GF) (resp : Loc)
 
 /-- **`authWrapOut`, keeping what `togRPCError` made of the server's error** at the message property `P`
 (`grpcErrOut`; #84 part 2 (W3)): `Authenticate`'s, whose caller tells `ErrAuthNotEnabled`'s description
-from the others'. -/
-def authWrapOutP (P : GoString → Prop) (Q : Loc → GoInterface → IProp GF) (resp : Loc) (err : GoInterface) :
-    IProp GF :=
+from the others'; (#84 part 2 F1) with the caller's hint `L` of the server's error. -/
+def authWrapOutP (P : GoString → Prop) (L : GoInterface → Prop) (Q : Loc → GoInterface → IProp GF)
+    (resp : Loc) (err : GoInterface) : IProp GF :=
   iprop((⌜err = GoInterface.nil⌝ ∗ Q resp GoInterface.nil) ∨
     (⌜resp = null ∧ err ≠ GoInterface.nil⌝ ∗ go_etcd_io.etcd.cache.v3.srvErrOk err ∗
-      ∃ e0 : GoInterface, ⌜e0 ≠ GoInterface.nil⌝ ∗ Q null e0 ∗ grpcErrOut P e0 err))
+      ∃ e0 : GoInterface, ⌜e0 ≠ GoInterface.nil⌝ ∗ Q null e0 ∗ grpcErrOut P e0 err (L e0)))
 
 open Iris.ProofMode in
 /-- `authWrapOutP` forgets to `authWrapOut`. -/
-theorem authWrapOut_of_P (P : GoString → Prop) (Q : Loc → GoInterface → IProp GF) (resp : Loc)
-    (err : GoInterface) :
-    authWrapOutP P Q resp err ⊢ authWrapOut Q resp err := by
+theorem authWrapOut_of_P (P : GoString → Prop) (L : GoInterface → Prop) (Q : Loc → GoInterface → IProp GF)
+    (resp : Loc) (err : GoInterface) :
+    authWrapOutP P L Q resp err ⊢ authWrapOut Q resp err := by
   iintro Hout
   iunfold authWrapOutP at Hout
   iunfold authWrapOut
