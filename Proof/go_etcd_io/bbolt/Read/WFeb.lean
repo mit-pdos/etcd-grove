@@ -114,9 +114,9 @@ theorem febAt_of_nextPost (X : WX) (n : GoString) (bl : Loc) (rt : Nat)
   · exact Or.inl h
   · exact Or.inr h
 
-theorem wEntKV_plain (md : Bool) (hmd : md = false) (v : View) (es : List BoltEnt) (i : Nat)
-    (k vl : GoSlice) (fl : w32) :
-    wEntKV (GF := GF) md v es i k vl fl ⊢ ⌜k ≠ slice.nil → ¬ isBktFlag fl⌝ := by
+theorem wEntKV_plain {g : GName} (md : Bool) (hmd : md = false) (v : View) (es : List BoltEnt)
+    (i : Nat) (k vl : GoSlice) (fl : w32) :
+    wEntKV (GF := GF) md v es i k vl fl g ⊢ ⌜k ≠ slice.nil → ¬ isBktFlag fl⌝ := by
   subst hmd
   unfold wEntKV
   split

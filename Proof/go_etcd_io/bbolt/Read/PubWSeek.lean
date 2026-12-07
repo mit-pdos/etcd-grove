@@ -172,7 +172,7 @@ theorem Cursor.Seek.wp_writerW [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
         (E ++ [e]) (hlt_iff.2 hlt)
       refine h.trans ?_
       rw [← hents, hli, List.getElem?_map, hw]; rfl
-    ihave #Hkv : wEntKV S.isRoot X.v (wEs X S) (seekIdx (wEs X S) kb) k vl w.flags $$ []
+    ihave #Hkv : wEntKV S.isRoot X.v (wEs X S) (seekIdx (wEs X S) kb) k vl w.flags r.n.loan $$ []
     · unfold wEntKV; rw [hget]
       cases hS : S.isRoot
       · simp only [Bool.cond_false]

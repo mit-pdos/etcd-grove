@@ -68,6 +68,7 @@ theorem srcLoc_acc (q : Qp) (v : View) (p : Loc) (src : Src) (pg : List w8) :
       (bytesPointsto p dq pg -∗ viewCells q v) := by
   cases src with
   | stale => unfold srcLoc; iintro ⟨%H, -⟩; exact H.elim
+  | loan _ _ => unfold srcLoc; iintro ⟨%H, -⟩; exact H.elim
   | own dq0 =>
     unfold srcLoc
     iintro ⟨#Hb, Hv⟩
@@ -90,6 +91,7 @@ theorem srcLoc_sub (v : View) (p : Loc) (src : Src) (pg : List w8) (k m : Nat)
   have hl := bytesAt_length pg k m hk
   cases src with
   | stale => exact absurd rfl hs
+  | loan _ _ => unfold srcLoc; iintro %H; exact H.elim
   | view =>
     unfold srcLoc srcOwn
     iintro %Hin

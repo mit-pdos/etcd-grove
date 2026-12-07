@@ -331,7 +331,7 @@ theorem Cursor.keyValue_ws.wp_proofQ
         sliceIndexRef elemRef (els0.length : Int) stk ↦ e -∗
         l.[node, go!"inodes"] ↦{DFrac.own q} rn.nv.inodes' -∗ rn.nv.inodes' ↦*{DFrac.own q} rn.ins -∗
         ([∗list] it;w ∈ rn.ins;rn.ws, wOwn X.v true it w) -∗
-        wEntKV S.isRoot X.v (wEs X S) idx k vl fl -∗
+        wEntKV S.isRoot X.v (wEs X S) idx k vl fl r.n.loan -∗
         Φ (PairV (PairV #k #vl) #fl)) $$ [HΦ Hc Hsback Hcells Hwb Hcapn Hch Hchcap Hnk
         bucket isLeaf unbalanced spilled key pgid parent children]
     · iintro %k %vl %fl He inodes Hins Hws Hkv

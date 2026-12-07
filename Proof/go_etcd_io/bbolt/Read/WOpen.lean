@@ -203,13 +203,14 @@ variable [package_sem : go_etcd_io.bbolt.Assumptions]
 /-- **The header of a nested bucket's value**, typed, from a live source (persistent bytes, or the
 view's through the writer's cells), and back. -/
 theorem wtxW_src_hdr (K : BC) (tx : Loc) (r : TxReg) (m : Bool) (X : WX) (value : GoSlice)
-    (vsr : Src) (cv : List w8) (hvs : vsr ≠ Src.stale) (h16 : 16 ≤ cv.length) :
+    (vsr : Src) (cv : List w8) (hvs : vsr.live) (h16 : 16 ≤ cv.length) :
     wtxW (GF := GF) K tx r m X ∗ srcOwn X.v value vsr cv ⊢ ∃ dq : DFrac,
       value.ptr ↦{dq} inBucketOf cv ∗ (value.ptr ↦{dq} inBucketOf cv -∗ wtxW K tx r m X) := by
   have hdec : (decode (List.take 16 (List.drop 0 cv)) : InBucket) = inBucketOf cv := by
     unfold inBucketOf bytesAt; simp only [List.drop_zero]
   cases vsr with
-  | stale => exact absurd rfl hvs
+  | stale => exact absurd rfl hvs.1
+  | loan γ i => exact absurd rfl (hvs.2 γ i)
   | own d =>
     unfold srcOwn
     iintro ⟨Hw, #Hs⟩

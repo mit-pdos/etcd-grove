@@ -48,10 +48,14 @@ theorem srcOwn_len (v : View) (s : GoSlice) (src : Src) (bs : List w8) (hs : src
     iintro H
     iapply ownSlice_len $$ H
   | stale => exact absurd rfl hs
+  | loan γ i =>
+    unfold srcOwn
+    iintro ⟨%dv, -, %H⟩
+    ipureintro; exact H
 
 /-- A kept slice, read: its bytes at some fraction (from the view's cells, or persistent). -/
 theorem srcOwn_read (q : Qp) (v : View) (s : GoSlice) (src : Src) (bs : List w8)
-    (hs : src ≠ .stale) (hne : bs ≠ []) :
+    (hs : src.live) (hne : bs ≠ []) :
     viewCells (GF := GF) q v ∗ srcOwn v s src bs ⊢
       ∃ dq, s ↦*{dq} bs ∗ (s ↦*{dq} bs -∗ viewCells q v) := by
   cases src with
@@ -79,16 +83,17 @@ theorem srcOwn_read (q : Qp) (v : View) (s : GoSlice) (src : Src) (bs : List w8)
     iframe Hs
     iintro -
     iexact Hv
-  | stale => exact absurd rfl hs
+  | stale => exact absurd rfl hs.1
+  | loan γ i => exact absurd rfl (hs.2 γ i)
 
 /-- **`copy(dst, s)` of a kept slice** into a zeroed slice of its length: `dst` holds its bytes. -/
 theorem wp_copy_kept (q : Qp) (v : View) (dst s : GoSlice) (src : Src) (bs : List w8)
-    (hs : src ≠ .stale) :
+    (hs : src.live) :
     {{ dst ↦* List.replicate bs.length (W8 0) ∗ viewCells (GF := GF) q v ∗ srcOwn v s src bs }}
       (App (App (Val #(functions go.copy [go.GoType.SliceType go.byte])) (Val #dst)) (Val #s))
     {{ (k : w64), RET #k; dst ↦* bs ∗ viewCells q v }} := by
   iintro %Φ ⟨Hd, Hv, #Hs⟩ HΦ
-  ihave %Hl := srcOwn_len v s src bs hs $$ Hs
+  ihave %Hl := srcOwn_len v s src bs hs.1 $$ Hs
   by_cases hne : bs = []
   · subst hne
     have h0 : s.len = W64 0 := by

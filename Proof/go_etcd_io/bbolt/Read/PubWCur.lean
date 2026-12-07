@@ -309,7 +309,8 @@ sources (persistent bytes, or the writer's view) is `curAt`'s, the value Go's (`
 are a bucket's: a root cursor's entries, whose values are empty). -/
 theorem wEntKV_curAt (md : Bool) (γ : BoltName) (tx : Loc) (r : TxReg) (X : WX) (es : List BoltEnt)
     (i : Nat) (k vl : GoSlice) (fl : w32) :
-    reg tx (bnsOf γ.gs γ.lvl) r ∗ viewOf r X.v ∗ wEntKV (GF := GF) md X.v es i k vl fl ⊢
+    ⌜r.rw = true⌝ ∗ reg tx (bnsOf γ.gs γ.lvl) r ∗ viewOf r X.v ∗
+      wEntKV (GF := GF) md X.v es i k vl fl r.n.loan ⊢
       curAt tx γ es i k (if fl &&& W32 1 = W32 0 then vl else slice.nil) := by
   unfold curAt wEntKV txBytes txBytesDef
   cases he : es[i]? with
@@ -317,7 +318,7 @@ theorem wEntKV_curAt (md : Bool) (γ : BoltName) (tx : Loc) (r : TxReg) (X : WX)
     simp only
     cases md
     · simp only [Bool.cond_false]
-      iintro ⟨#Hreg, #Hvo, ⟨%Hk, #Hks, #Hvs⟩⟩
+      iintro ⟨%hrw, #Hreg, #Hvo, ⟨%Hk, #Hks, #Hvs⟩⟩
       have h0 : fl &&& W32 1 = W32 0 := by
         have := Hk.2; unfold isBktFlag at this; exact Classical.not_not.1 this
       rw [if_pos h0]
@@ -326,12 +327,13 @@ theorem wEntKV_curAt (md : Bool) (γ : BoltName) (tx : Loc) (r : TxReg) (X : WX)
       isplitl
       · icases Hks with (#H | %H)
         · ileft; iexact H
-        · iright; iexists r, X.v; iframe #; ipureintro; exact H
-      · icases Hvs with (#H | %H)
+        · iright; ileft; iexists r, X.v; iframe #; ipureintro; exact H
+      · icases Hvs with (#H | %H | ⟨%j, %dv, #H⟩)
         · ileft; iexact H
-        · iright; iexists r, X.v; iframe #; ipureintro; exact H
+        · iright; ileft; iexists r, X.v; iframe #; ipureintro; exact H
+        · iright; iright; iexists r, j, dv; iframe #; ipureintro; exact hrw
     · simp only [Bool.cond_true]
-      iintro ⟨#Hreg, #Hvo, ⟨%Hk, #Hks, %Hv⟩⟩
+      iintro ⟨%hrw, #Hreg, #Hvo, ⟨%Hk, #Hks, %Hv⟩⟩
       have h1 : ¬ fl &&& W32 1 = W32 0 := Hk.2
       rw [if_neg h1, Hv]
       isplitr
@@ -339,11 +341,11 @@ theorem wEntKV_curAt (md : Bool) (γ : BoltName) (tx : Loc) (r : TxReg) (X : WX)
       isplitl
       · icases Hks with (#H | %H)
         · ileft; iexact H
-        · iright; iexists r, X.v; iframe #; ipureintro; exact H
+        · iright; ileft; iexists r, X.v; iframe #; ipureintro; exact H
       · ileft; iapply (ownSlice_nil (V := w8) (GF := GF) DFrac.discard)
   | none =>
     simp only
-    iintro ⟨-, -, %Hn⟩
+    iintro ⟨-, -, -, %Hn⟩
     obtain ⟨h1, h2, h3⟩ := Hn
     rw [if_pos (by rw [h3]; rfl)]
     ipureintro; exact ⟨h1, h2⟩

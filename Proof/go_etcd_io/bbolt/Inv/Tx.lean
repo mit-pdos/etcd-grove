@@ -1150,7 +1150,7 @@ theorem boltTxDef_nonnull (B : BNs) (N : Namespace) (tx : Loc) (q : Qp) (T : TxV
   unfold boltTxDef
   split
   · unfold wtxFrac
-    iintro ⟨%db, %p, %sp, %t0, %r, %c, %X, -, -, -, -, -, ⟨-, -, -, -, -, -, -, -, -, %Hf⟩⟩
+    iintro ⟨%db, %p, %sp, %t0, %r, %c, %X, -, -, -, -, -, ⟨-, -, -, -, -, -, -, -, -, -, %Hf⟩⟩
     ipureintro; exact Hf.2.2.2.2.2.1
   · unfold rdTx rtxFrac
     iintro ⟨%db', ⟨%db, %p, %sp, %t0, %r, %c, %v, %mv, %k, -, -, -, -, -,

@@ -173,11 +173,12 @@ theorem viewCells_split_r (q1 q2 : Qp) (v : View) :
 /-- **A live slice's bytes, read** (persistent bytes, or bytes of the view through its cells),
 and back. -/
 theorem viewCells_src_acc (qc : Qp) (v : View) (hb : 0 < v.base.addr) (s : GoSlice) (sr : Src)
-    (bs : List w8) (hs : sr ≠ Src.stale) :
+    (bs : List w8) (hs : sr.live) :
     srcOwn (GF := GF) v s sr bs ∗ viewCells qc v ⊢ ∃ dq : DFrac, s ↦*{dq} bs ∗
       (s ↦*{dq} bs -∗ viewCells qc v) := by
   cases sr with
-  | stale => exact absurd rfl hs
+  | stale => exact absurd rfl hs.1
+  | loan γ i => exact absurd rfl (hs.2 γ i)
   | own d =>
     unfold srcOwn
     iintro ⟨#Hs, Hv⟩
@@ -206,10 +207,68 @@ theorem viewCells_src_acc (qc : Qp) (v : View) (hb : 0 < v.base.addr) (s : GoSli
     iapply Ho.2
     iexact Hb
 
+/-- **A writer's sources' resource** (R6): the view's cells at `qc` and the loan ledger `g` at
+`ql`, what a kept slice's bytes are read through (`srcRes_acc`). -/
+def srcRes (g : GName) (qc ql : Qp) (v : View) : IProp GF :=
+  iprop(viewCells qc v ∗ loanAuth g ql)
+
+/-- The sources' resource splits in halves. -/
+theorem srcRes_halves (g : GName) (qc ql : Qp) (v : View) :
+    srcRes (GF := GF) g qc ql v ⊣⊢ srcRes g qc.half ql.half v ∗ srcRes g qc.half ql.half v := by
+  unfold srcRes
+  have h1 := viewCells_split_r (GF := GF) qc.half qc.half v
+  rw [Qp.half_add_half] at h1
+  have h2 := (loanAuth_fractional (GF := GF) g).fractional ql.half ql.half
+  rw [Qp.half_add_half] at h2
+  constructor
+  · iintro ⟨Hv, Hl⟩
+    icases h1.1 $$ Hv with ⟨Hv1, Hv2⟩
+    icases h2.1 $$ Hl with ⟨Hl1, Hl2⟩
+    isplitl [Hv1 Hl1]
+    · iframe
+    · iframe
+  · iintro ⟨⟨Hv1, Hl1⟩, ⟨Hv2, Hl2⟩⟩
+    isplitl [Hv1 Hv2]
+    · iapply h1.2; iframe
+    · iapply h2.2; iframe
+
+/-- **A kept slice's bytes, read through the sources' resource** (a value lent to `Put` through
+the ledger `g`, its loans the records'), and back. -/
+theorem srcRes_acc (g : GName) (qc ql : Qp) (v : View) (hb : 0 < v.base.addr) (s : GoSlice)
+    (sr : Src) (bs : List w8) (hs : sr ≠ Src.stale) (hg : srcAt g sr) :
+    srcOwn (GF := GF) v s sr bs ∗ srcRes g qc ql v ⊢ ∃ dq : DFrac, s ↦*{dq} bs ∗
+      (s ↦*{dq} bs -∗ srcRes g qc ql v) := by
+  cases sr with
+  | loan γ i =>
+    simp only [srcAt] at hg; subst hg
+    unfold srcOwn srcRes
+    iintro ⟨⟨%dv, #Hw, -⟩, Hv, Hl⟩
+    icases loanAuth_acc γ ql i (s, dv, bs) $$ [Hl Hw] with ⟨Hb, Hback⟩
+    · iframe; iframe #
+    iexists _
+    iframe Hb
+    iintro Hb
+    iframe Hv
+    iapply Hback $$ Hb
+  | _ =>
+    unfold srcRes
+    iintro ⟨Hs, Hv, Hl⟩
+    icases viewCells_src_acc qc v hb s _ bs (by
+        first
+        | exact Src.live_view
+        | exact Src.live_own _
+        | exact absurd rfl hs) $$ [Hs Hv] with ⟨%dq, Hb, Hback⟩
+    · iframe
+    iexists dq
+    iframe Hb
+    iintro Hb
+    iframe Hl
+    iapply Hback $$ Hb
+
 /-- **Two live slices' bytes, read together** out of `rdTxK`, and back. -/
 theorem rdTxK_src2_acc (K : BC) (tx : Loc) (src : PairSrc) (q : Qp) (T : TxView) (v : View)
-    (s1 s2 : GoSlice) (r1 r2 : Src) (b1 b2 : List w8) (h1 : r1 ≠ Src.stale)
-    (h2 : r2 ≠ Src.stale) :
+    (s1 s2 : GoSlice) (r1 r2 : Src) (b1 b2 : List w8) (h1 : r1.live)
+    (h2 : r2.live) :
     rdTxK (GF := GF) K tx src q T v ∗ srcOwn v s1 r1 b1 ∗ srcOwn v s2 r2 b2 ⊢
       ∃ d1 d2 : DFrac, s1 ↦*{d1} b1 ∗ s2 ↦*{d2} b2 ∗
         (s1 ↦*{d1} b1 -∗ s2 ↦*{d2} b2 -∗ rdTxK K tx src q T v) := by
@@ -243,10 +302,11 @@ def keyR (v : View) (key : GoSlice) (kr : KeyR) (kb : List w8) : IProp GF :=
   | .view => iprop(⌜inViewAt v key kb⌝)
 
 /-- A live slice is a key. -/
-theorem srcOwn_keyR (v : View) (s : GoSlice) (sr : Src) (bs : List w8) (hs : sr ≠ Src.stale) :
+theorem srcOwn_keyR (v : View) (s : GoSlice) (sr : Src) (bs : List w8) (hs : sr.live) :
     srcOwn (GF := GF) v s sr bs ⊢ ∃ kr, keyR v s kr bs := by
   cases sr with
-  | stale => exact absurd rfl hs
+  | stale => exact absurd rfl hs.1
+  | loan γ i => exact absurd rfl (hs.2 γ i)
   | own d => unfold srcOwn; iintro H; iexists (KeyR.heap DFrac.discard); unfold keyR; iexact H
   | view => unfold srcOwn; iintro %H; iexists KeyR.view; unfold keyR; ipureintro; exact H
 
