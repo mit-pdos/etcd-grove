@@ -135,12 +135,13 @@ theorem Bucket.Get.wp_reader [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (hagr
       rw [hsome]
       unfold txBytesDef
       cases vs' with
-      | stale => exact absurd rfl hvs'
+      | stale => exact absurd rfl hvs'.1
+      | loan γ j => exact absurd rfl (hvs'.2 γ j)
       | own d => unfold srcOwn; ileft; iexact Hvs
       | view =>
         unfold srcOwn
         icases Hvs with %Hin
-        iright; iexists r, v; unfold reg; iframe #; ipureintro; exact Hin
+        iright; ileft; iexists r, v; unfold reg; iframe #; ipureintro; exact Hin
     · rw [decide_eq_false hk]
       simp only [Bool.not_false]
       wp_auto
@@ -291,8 +292,10 @@ theorem Bucket.Get.wp_writer [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
     by_cases hbf : w.flags &&& W32 1 = W32 0
     · rw [decide_eq_true hbf]
       wp_auto
+      icases wtxWQ_loansAt _ _ _ _ _ _ $$ Hw with ⟨Hw, %Hla⟩
+      icases wtxWQ_rw' _ _ _ _ _ _ $$ Hw with ⟨Hw, %Hrwr⟩
       icases wtxWQ_keyR_src_acc K tx r true q X key (KeyR.heap dk) kb k _ w.key
-        (WOpen.leafSrc_live X b B hB hloc _ hlks) $$ [Hw Hkey] with ⟨%d1, %d2, Hnm, Hkk, Hback⟩
+        (WOpen.leafSrc_live' X b B hB hloc _ hlks) $$ [Hw Hkey] with ⟨%d1, %d2, Hnm, Hkk, Hback⟩
       · iframe; iframe #
       wp_apply hEq key k d1 d2 kb w.key $$ [Hnm Hkk] as ⟨Hnm, Hkk⟩
       · iframe
@@ -310,15 +313,23 @@ theorem Bucket.Get.wp_writer [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
         rw [hsome]
         unfold txBytesDef
         have hvs' := WOpen.leafSrc_live X b B hB hloc _ hlvs
-        revert hvs'
+        have hlg := WOpen.leafSrc_srcAt X b B hB hloc r.n.loan _
+          (WOpen.leaf_srcAt X b B hB hloc r.n.loan Hla p hI ws hL w hwm)
+        revert hvs' hlg
         cases leafSrc X b w.vs with
         | stale => intro h; exact absurd rfl h
-        | own d => intro _; unfold srcOwn; ileft; iexact Hvs
+        | loan γ j =>
+          intro _ hg
+          simp only [srcAt] at hg; subst hg
+          unfold srcOwn
+          icases Hvs with ⟨%dv, #Hl, -⟩
+          iright; iright; iexists r, j, dv; rw [← hKB]; iframe #; ipureintro; exact Hrwr
+        | own d => intro _ _; unfold srcOwn; ileft; iexact Hvs
         | view =>
-          intro _
+          intro _ _
           unfold srcOwn
           icases Hvs with %Hin
-          iright; iexists r, X.v; rw [← hKB]; iframe #; ipureintro; exact Hin
+          iright; ileft; iexists r, X.v; rw [← hKB]; iframe #; ipureintro; exact Hin
       · rw [decide_eq_false hk]
         simp only [Bool.not_false]
         wp_auto
