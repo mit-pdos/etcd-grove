@@ -69,7 +69,7 @@ and the machines and the network to start in their extensions' initial states (n
 connection; the files as on disk, `Fs.FsInit`).
 
 **The extensions are fixed**: `kvraftExts` (the net extension, the Linux file extension, Go's
-reflection), each at its own semantics (`kvraftExtsSemantics`). **The environment assumptions**
+reflection, the machines' monotonic clocks `clockExt`), each at its own semantics (`kvraftExtsSemantics`). **The environment assumptions**
 (`Fs.EnvAssumption etcdSQ bbolt.BoltCrashDb`, on every step of the execution; an execution that takes a step
 they exclude is covered up to that step; until 2026-12-04 the file extension's semantics restricted by
 them, `etcdapiSemantics`, #50): no file operation returns an I/O error where it could succeed and no
