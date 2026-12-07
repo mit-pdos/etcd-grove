@@ -24,8 +24,8 @@ open Iris Iris.BI Iris.ProofMode go_etcd_io.bbolt
 /-- **Who holds the other half of the committed data while `Close` runs** (`DB.Close.spec`'s case
 split on the input).
 - `caller dur`: the caller alone (all of `boltState`); the file comes back as `fileHoldsM`, or, at
-  `dur = true`, with the synced writer right (`boltWr γ true`, `DB.Sync`) handed over, as `fileHoldsMDurC`
-  (every byte durable, the size settled; R4-A, #88 7467599688).
+  `dur = true`, with the synced writer right (`boltWr γ 1 true`, `DB.Sync`) handed over, as `fileHoldsMDurC`
+  (every byte durable, the size settled; R4-A, #88 7467599688, 7467886194).
 - `inv nc Q`: bbolt's crash record, in the caller's invariant, reached through the update; the
   commit point hands the record over for the durable file and gives `Q`.
 - `tok`: the caller closes with the closer token alone and keeps its `boltState` (`Open`'s error
@@ -49,7 +49,7 @@ half in bbolt's crash record, which the update (`ncAU`, crash-aware with `nc`) o
 the durable file (`inv`); nothing (`tok`). -/
 def closeHold (hd : CloseHold GF) (γ : BoltName) (i : Ino) (D : Data) : IProp GF :=
   match hd with
-  | .caller dur => iprop(boltState γ 1 D ∗ if dur then boltWr γ true else emp)
+  | .caller dur => iprop(boltState γ 1 D ∗ if dur then boltWr γ 1 true else emp)
   | .inv nc Q => iprop(boltState γ (1 : Qp).half D ∗
       ncAU nc (fun Q' => iprop(AU <{ ∃∃ (Dl Dn : Data), ▷ boltCrashRec γ i Dl Dn }> @ ⊤ \ ↑γ.ns, ∅
         <{ ⌜Dn = D⌝ ∗ fileHoldsMDurC i D, COMM Q' }>)) Q)

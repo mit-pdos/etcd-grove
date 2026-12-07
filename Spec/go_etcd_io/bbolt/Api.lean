@@ -114,12 +114,23 @@ S3f): `Open` gives it, `DB.Close` (and its variants) consumes it. So a holder kn
 @[no_expose] def boltCloser [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (γ : BoltName) : IProp GF :=
   ghostVar (bnsOf γ.gs γ.lvl).clo 1 ()
 
-/-- **The writer right of `γ`, synced or not** (exclusive, timeless; R4-A, #88 7467599688): while it is held no
-writable transaction of `γ` is live. `Open` gives it at `false`. `DB.Begin` at `w = true` takes it, and the writer's
-`Commit`/`Rollback` give it back at `false`. `s = true`: no writable transaction began since a successful `DB.Sync`,
-so every byte of the file is durable and its size settled (`DB.Close.spec` at `caller true`). -/
-@[no_expose] def boltWr [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (γ : BoltName) (s : Bool) : IProp GF :=
-  iprop(True) -- R4-A WIP: the internals step sets it to `ghostVar (bnsOf γ.gs γ.lvl).wr (1 : Qp).half (some s)`
+/-- **A share `q` of the writer right of `γ`, synced or not** (timeless; R4-A, #88 7467599688 and 7467886194):
+`DB.Begin` at `w = true` takes a share and holds it while the writer is live, so the whole right (`q = 1`) means no
+writable transaction is live; at `q = 1`, `s = true` means none began since a successful `DB.Sync` (every byte of the
+file durable, its size settled: `DB.Close.spec` at `caller true`). Shares split keeping the flag and combine with the
+flags' conjunction (`boltWr_split`, `boltWr_combine`). `Open` gives `boltWr γ 1 false`.
+The construction (ledger 2026-12-07, "`bbolt DB.Sync`, and the writer right"): the writer slot's invariant holds an
+authoritative pair `(1, n)`, `n` the writers begun since the last `DB.Sync`; a share holds a fragment `(q, k)`, the
+fragments summing to the authoritative pair, and `boltWr γ q s := ∃ k, ◯ (q, k) ∗ ⌜s → k = 0⌝`. `Begin(true)` keeps
+its share's fragment with the live writer and raises `n` and that fragment's `k` by one; so at `q = 1` no writer
+holds a fragment (none is live), and with `s = true`, `k = n = 0`; `DB.Sync`, owning all of it, resets `n` to `0`. -/
+@[no_expose] def boltWr [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (γ : BoltName) (q : Qp) (s : Bool) : IProp GF :=
+  iprop(True) -- R4-A WIP: the internals step defines it as above
+
+/-- **The share `q` of the writer right that the live writer `tx` of `γ` holds** (persistent; R4-A):
+`DB.Begin`'s writer gives it, and its `Commit`/`Rollback` give that share back (`boltWr γ q false`). -/
+@[no_expose] def txWr [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (tx : Loc) (γ : BoltName) (q : Qp) : IProp GF :=
+  iprop(True) -- R4-A WIP: the internals step defines it
 
 /-- **The committed data of `γ` is `D`**, at fraction `q`: the client's view, which the
 atomic updates of `Begin(false)` and `Commit` act on (fractional: a read needs some fraction, a
@@ -366,9 +377,32 @@ later gets it back at once). -/
 @[instance] theorem boltCloser_timeless (γ : BoltName) :
     Timeless (boltCloser (GF := GF) γ) := by
   unfold boltCloser; infer_instance
-@[instance] theorem boltWr_timeless (γ : BoltName) (s : Bool) :
-    Timeless (boltWr (GF := GF) γ s) := by
+@[instance] theorem boltWr_timeless (γ : BoltName) (q : Qp) (s : Bool) :
+    Timeless (boltWr (GF := GF) γ q s) := by
   unfold boltWr; infer_instance
+@[instance] theorem txWr_persistent (tx : Loc) (γ : BoltName) (q : Qp) :
+    Persistent (txWr (GF := GF) tx γ q) := by
+  unfold txWr; infer_instance
+
+/-- Shares of the writer right split, keeping the flag (R4-A). -/
+theorem boltWr_split (γ : BoltName) (q1 q2 : Qp) (s : Bool) :
+    boltWr (GF := GF) γ (q1 + q2) s ⊢ boltWr γ q1 s ∗ boltWr γ q2 s := by
+  sorry -- R4-A WIP: proved in the internals step
+
+/-- Shares of the writer right combine, with the flags' conjunction (R4-A: a writer's share comes back unsynced). -/
+theorem boltWr_combine (γ : BoltName) (q1 q2 : Qp) (s1 s2 : Bool) :
+    boltWr (GF := GF) γ q1 s1 ∗ boltWr γ q2 s2 ⊢ boltWr γ (q1 + q2) (s1 && s2) := by
+  sorry -- R4-A WIP: proved in the internals step
+
+/-- The synced flag can be forgotten (R4-A). -/
+theorem boltWr_unsync (γ : BoltName) (q : Qp) (s : Bool) :
+    boltWr (GF := GF) γ q s ⊢ boltWr γ q false := by
+  sorry -- R4-A WIP: proved in the internals step
+
+/-- A writer holds one share (R4-A). -/
+theorem txWr_agree (tx : Loc) (γ : BoltName) (q q' : Qp) :
+    txWr (GF := GF) tx γ q ∗ txWr tx γ q' ⊢ ⌜q = q'⌝ := by
+  sorry -- R4-A WIP: proved in the internals step
 
 /-- The closer token is exclusive. -/
 theorem boltCloser_excl (γ : BoltName) :

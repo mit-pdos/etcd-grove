@@ -43,11 +43,11 @@ variable [package_sem : go_etcd_io.bbolt.Assumptions]
   crash.
 - **Write**: blocks until no other write transaction is live (`rwlock`), then begins at the
   committed `D`; no update is needed, since the committed data stays `D` while the transaction
-  is live (`boltTx_base`: the client learns `D` from its `boltState`). The caller hands over the writer right
-  (`boltWr γ s`, R4-A), which the writer's `Commit`/`Rollback` give back unsynced.
+  is live (`boltTx_base`: the client learns `D` from its `boltState`). The caller hands over a share of the writer right
+  (`boltWr γ q s`, R4-A), which the writer holds (`txWr tx γ q`) and its `Commit`/`Rollback` give back unsynced.
 - **Error** (the database closed, or its mapping lost after a failed remap): no transaction (`tx`
   nil), an error `fmt` formats (an `errors.New` one: session S3f folded `DB.Begin_err.spec` in);
-  the token and the update come back, or the writer right at its flag (these exits touch no file).
+  the token and the update come back, or the writer's share at its flag (these exits touch no file).
 The transaction is a fresh `*Tx` of `db` (`txDB`).
 **Crash-aware updates** (K-9, `ncAUd`): with `nc = true` the read update opens only given the
 generation's `notCrashed` (a caller over a crash-aware invariant), which `Begin` holds at the meta
@@ -60,18 +60,18 @@ not satisfy this spec. A caller with an unversioned update takes `Q (D, _) := Q�
 (`readAU_of_unversioned`) and drops the mark. -/
 abbrev DB.Begin.spec : Prop :=
   ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (nc : Bool) (db : Loc) (γ : BoltName) (w : Bool)
-    (Q : Data × Nat → IProp GF) (s : Bool),
+    (Q : Data × Nat → IProp GF) (q : Qp) (s : Bool),
   {{ isBolt (GF := GF) db γ ∗
-      (if w then boltWr γ s else iprop(levelTok γ.lvl ∗
+      (if w then boltWr γ q s else iprop(levelTok γ.lvl ∗
         ncAUd nc (fun Q' => iprop(AU <{ ∃∃ (q : Qp) (D : Data) (ν : Nat), boltStateV γ q D ν }> @ ⊤ \ ↑γ.ns, ∅
           <{ boltStateV γ q D ν, COMM Q' (D, ν) }>)) Q)) }}
     (App (Val (db @!! go.GoType.PointerType DB.ty @!! go!"Begin")) (Val #w))
   {{ (tx : Loc) (err : GoInterface), RET (PairV #tx #err);
       (⌜err = GoInterface.nil⌝ ∗ txDB tx γ db ∗ ∃ D : Data,
-        (if w then boltTx tx γ 1 (TxView.wr D)
+        (if w then iprop(boltTx tx γ 1 (TxView.wr D) ∗ txWr tx γ q)
          else iprop(boltTx tx γ 1 (TxView.ro D) ∗ ∃ ν, Q (D, ν) ∗ boltSynced γ ν))) ∨
       (⌜err ≠ GoInterface.nil ∧ tx = null⌝ ∗ fmtErrorOk err ∗
-        (if w then boltWr γ s else iprop(levelTok γ.lvl ∗
+        (if w then boltWr γ q s else iprop(levelTok γ.lvl ∗
           ncAUd nc (fun Q' => iprop(AU <{ ∃∃ (q : Qp) (D : Data) (ν : Nat), boltStateV γ q D ν }> @ ⊤ \ ↑γ.ns, ∅
             <{ boltStateV γ q D ν, COMM Q' (D, ν) }>)) Q))) }}
 

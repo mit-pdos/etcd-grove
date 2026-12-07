@@ -41,8 +41,9 @@ defrag draft's §3, `notes/bbolt-etcdapi-proof.md`):
 - **R3**, the crash assumption: a crash between the rename and `syncDir` may find `db` naming either
   inode, both durable; `BoltCrashDb` must hold for the renamed `NoSync` copy (an example in the Linux
   file extension's semantics examples).
-- **R4**, the durable non-crash `Close`: the copy is opened `.caller false`, and `DB.Close.spec`'s `caller`
-  post gives only `fileHoldsM`, not `fileHoldsMDurC` (gap note §5): bbolt's post, or a `DB.Sync.spec`.
+- **R4**, the durable non-crash `Close`: `Close` does not sync a `NoSync` database (`db.go:891`), so the copy's
+  durability comes from `tmpdb.Sync()`: R4-A (#88 7467599688, 7467886194) gives `DB.Sync.spec` (the whole writer right
+  `boltWr γ 1 s` to `boltWr γ 1 true`) and `Close` at `caller true` (`fileHoldsMDurC`).
 - **R5**, the copy's data fits: `defragdb`'s `CreateBucketIfNotExists`/`Put` need every name and key
   non-empty within `MaxKeySize` and every value within `MaxValueSize`, a law from the log (every commit
   ran `opOk` operations).

@@ -24345,12 +24345,21 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
 
 ## 2026-12-07 — `bbolt DB.Sync`, and the writer right `boltWr` (R4-A, W5): convergence, not divergence (#88, track i88b)
 
-- **Spec.** New `Spec/go_etcd_io/bbolt/DB__Sync.lean`; `boltWr` (`Spec/go_etcd_io/bbolt/Api.lean`); in place:
-  `Open.spec` (`openGot`, both holders gain `boltWr γ false`), `DB.Begin.spec` (a binder `s`; at `w = true` the pre takes
-  `boltWr γ s` and the error arm gives it back), `Tx.Commit.spec` and `Tx.Rollback.spec` (a writer gives back
-  `boltWr γ false`), `CloseHold.caller dur` (`ApiClose.lean`: at `dur = true` the caller hands over `boltWr γ true` and
-  gets `fileHoldsMDurC`; `.caller false` is the old `.caller`); etcdapi's `rollback`/`end_` (a writer's rollback gives
-  back `boltWr γ false`).
+- **Spec.** New `Spec/go_etcd_io/bbolt/DB__Sync.lean`; `boltWr γ q s` and `txWr tx γ q` (`Spec/go_etcd_io/bbolt/Api.lean`),
+  fractional, the flag combining by `&&` (`boltWr_split`, `boltWr_combine`, `boltWr_unsync`, `txWr_agree`); in place:
+  `Open.spec` (`openGot`, both holders gain `boltWr γ 1 false`), `DB.Begin.spec` (binders `q s`; at `w = true` the pre
+  takes `boltWr γ q s`, the error arm gives it back, the success arm gives `txWr tx γ q`), `Tx.Commit.spec` and
+  `Tx.Rollback.spec` (a writer gives back `∃ q, txWr tx γ q ∗ boltWr γ q false`), `CloseHold.caller dur`
+  (`ApiClose.lean`: at `dur = true` the caller hands over `boltWr γ 1 true` and gets `fileHoldsMDurC`; `.caller false`
+  is the old `.caller`); etcdapi's `rollback`/`end_` (a writer's rollback gives back its share, unsynced).
+- **Why a share, not an exclusive right** (#88 7467879976). etcdapi's `serve`/`oneShot` call `Begin(true)` from
+  concurrent goroutines, and bbolt's `rwlock`, not the client, serializes them: an exclusive right in `Begin(true)`'s pre
+  would make them unprovable. The construction: the writer slot's invariant holds an authoritative pair `(1, n)`, `n`
+  the writers begun since the last `DB.Sync`; a share holds a fragment `(q, k)`, the fragments summing to the
+  authoritative pair; `boltWr γ q s := ∃ k, ◯ (q, k) ∗ ⌜s → k = 0⌝`. `Begin(true)` keeps its share's fragment with the
+  live writer and raises `n` and that fragment's `k` by one, so at `q = 1` no writer is live, and with `s = true`,
+  `k = n = 0`; `DB.Sync`, owning all of it, resets `n` to `0`. The `&&` keeps the flag honest: a writer's share comes
+  back with `k ≥ 1`.
 - **Relation to SpecPlan.** SpecPlan's `DB.Sync` (`SpecPlan/Spec/go_etcd_io/bbolt/DB__Sync.lean`) lets a sync race
   commits: it takes any share of the close right and an atomic update on `BoltSt.sync`. The main tree proves the
   no-concurrent-writer instance: the whole `boltCloser`, plus the writer right `boltWr γ s`, which `Begin(true)` takes and
@@ -24363,4 +24372,5 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
 - **Proposed change.** None to SpecPlan for now: the main tree's spec is the racing spec's instance with no concurrent
   writer. SpecPlan's `Begin(true)` does not take a writer right; it would if SpecPlan's spec is ever proved in this form.
 - **Decision.** coordinator-E #88 7467433422 (R4-A; Q2, an invariant keyed by `boltWr`; `DB.Sync.spec` proved, not an
-  axiom; a convergence note); the texts, #88 7467580662, OK'd in 7467599688.
+  axiom; a convergence note); the texts, #88 7467580662, OK'd in 7467599688; the fractional right, #88 7467879976,
+  OK'd in 7467886194.
