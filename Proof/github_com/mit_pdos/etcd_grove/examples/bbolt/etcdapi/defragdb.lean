@@ -412,6 +412,34 @@ theorem defragdb.wp_proof
     try wp_auto
     ispecialize Hfw $$ %_ %(by decide : ¬ bbolt.float64IsNaN (W64 4606281698874543309)) Hf
     try wp_auto
+    wp_apply (hFE tx γo (1 : Qp).half (bbolt.TxView.ro Dr) b e.1 m _
+      (fun i => iprop(∃ (ttx : Loc) (tb : Loc) (cnt : w64) (Tt : bbolt.TxView) (Dc : Data),
+        "tmptx" ∷ tmptx_ptr ↦ ttx ∗ "tmpb" ∷ tmpb_ptr ↦ tb ∗ "count" ∷ count_ptr ↦ cnt ∗
+        "next" ∷ np ↦ ck ∗ "limit" ∷ limit_ptr ↦ limit ∗ "tmpdb" ∷ tmpdb_ptr ↦ tmpdb ∗
+        "Ht" ∷ bbolt.boltState γt 1 Dc ∗ "Htt" ∷ bbolt.boltTx ttx γt 1 Tt ∗
+        "#Htb" ∷ bbolt.boltBkt ttx γt tb e.1 (Tt.gen e.1) ∗
+        "%HTt" ∷ ⌜Tt.rw = true ∧ Tt.base = Dc ∧
+          Tt.cur = stateOfA ((dumpA Dr).take j ++ [(e.1, (bktEnts m).take i)])⌝ ∗
+        "Hpool" ∷ dfgPool tx γo (bbolt.TxView.ro Dr) ttx))
+      (fun _ _ => iprop(∃ Dt : Data, bbolt.boltState γt 1 Dt ∗
+        bbolt.boltTx tx γo (1 : Qp).half (bbolt.TxView.ro Dr))))
+      $$ [$Htx tmptx tmpb count next limit tmpdb Ht Hfw Hpool] as %ferr ⟨Htx, Hr⟩
+    · isplitr
+      · rw [show (bbolt.TxView.ro Dr).gen e.1 = 0 from rfl]; iexact Hb
+      isplitr; · ipureintro; exact hm
+      isplitl
+      · iexists ttx, tb, cnt, Tt.setBkt e.1 ∅, Dc
+        rw [show (Tt.setBkt e.1 ∅).gen = Tt.gen from rfl]
+        iframe
+        iframe Htb
+        ipureintro
+        refine ⟨hrw, hbase, ?_⟩
+        show GMap.insert e.1 (∅ : BktData) Tt.cur = _
+        rw [hcur, List.take_zero]
+        exact dfg_cur_create _ _
+      iintro !> %i %k %v
+      wp_start as ⟨%Hi, HI2, #Hat2, Htx⟩
+      sorry
     sorry
 
 end proof
