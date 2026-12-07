@@ -92,9 +92,10 @@ theorem writeGrantG_kvCongr {γk γk' : KVNames} (h : kvCongr γk γk') (hh : γ
     (Gb : apply.HeaderModel → IProp GF) (rq₀ : apply.IRRModel) (L₀ : List EntryModel)
     (σ : KVState) : writeGrantG (GF := GF) γk Gb rq₀ L₀ σ = writeGrantG γk' Gb rq₀ L₀ σ := by
   have hlm : γk.lm = γk'.lm := h.2.2.2.2.2.2.2.2.1
+  have hrl : γk.rlog = γk'.rlog := h.2.2.2.2.2.2.1
   unfold writeGrantG
   simp only [admStates_kvCongr h, authHistLb_hist hh, kvModel_kvCongr h, kvLeases_kvCongr h,
-    grantedAt_kvCongr_eq h, hlm]
+    grantedAt_kvCongr_eq h, hlm, hrl]
 
 /-- A client's update told a write's grant, at congruent names with the same auth history: the
 update and the grant moved together (what an auth-on entry at the view's names needs of a member's

@@ -354,7 +354,7 @@ The margin: stated in the server's model of the log (`grantedAt`), not in a clie
 def writeGrantG (γk : KVNames) (Gb : apply.HeaderModel → IProp GF)
     (rq₀ : apply.IRRModel) (L₀ : List EntryModel) (σ : KVState) : IProp GF :=
   iprop(∃ (hm : apply.HeaderModel) (L : List EntryModel), Gb hm ∗
-    authHistLb γk (admStates γk L) ∗
+    authHistLb γk (admStates γk L) ∗ monoListLbOwn γk.rlog L ∗
     ⌜L₀ <+: L ∧ grantedAt γk (apply.withHeader rq₀ hm) L ∧
       kvStateOf (kvModel γk L) (kvLeases γk L) = σ ∧
       ∀ g, rqRevGrantId γk.lm rq₀ = some g →
@@ -376,11 +376,11 @@ theorem writeGrantG_mono (γk : KVNames) (Gb Gb' : apply.HeaderModel → IProp G
     (rq₀ : apply.IRRModel) (L₀ : List EntryModel) (σ : KVState) (h : ∀ hm, Gb' hm ⊢ Gb hm) :
     writeGrantG γk Gb' rq₀ L₀ σ ⊢ writeGrantG γk Gb rq₀ L₀ σ := by
   unfold writeGrantG
-  iintro ⟨%hm, %L, Hb, #Hh, %Hp⟩
+  iintro ⟨%hm, %L, Hb, #Hh, #Hr, %Hp⟩
   iexists hm, L
   isplitl
   · iapply h $$ Hb
-  iframe Hh
+  iframe Hh Hr
   ipureintro; exact Hp
 
 open Iris.ProofMode in
@@ -390,12 +390,12 @@ theorem writeGrantG_mono_with (γk : KVNames) (Gb Gb' : apply.HeaderModel → IP
     (h : ∀ hm, P ∗ Gb' hm ⊢ Gb hm) :
     P ∗ writeGrantG γk Gb' rq₀ L₀ σ ⊢ writeGrantG γk Gb rq₀ L₀ σ := by
   unfold writeGrantG
-  iintro ⟨#HP, %hm, %L, Hb, #Hh, %Hp⟩
+  iintro ⟨#HP, %hm, %L, Hb, #Hh, #Hr, %Hp⟩
   iexists hm, L
   isplitl [Hb]
   · iapply h $$ [Hb]
     iframe HP Hb
-  iframe Hh
+  iframe Hh Hr
   ipureintro; exact Hp
 
 /-- **A write's grant in the client's terms** (auth-lease S3b): the stamped request is granted by
@@ -406,7 +406,7 @@ theorem writeGrantG_granted (γk : KVNames) (Gb : apply.HeaderModel → IProp GF
       authHistLb γk (admStates γk L) ∗
       ⌜L₀ <+: L ∧ kvGrantedL (kvAuth γk L) (mvcc.leaseItemsOf σ.kvs) (apply.withHeader rq₀ hm)⌝ := by
   unfold writeGrantG
-  iintro ⟨%hm, %L, Hb, #Hh, %Hp⟩
+  iintro ⟨%hm, %L, Hb, #Hh, -, %Hp⟩
   iexists hm, L
   iframe Hb Hh
   ipureintro
@@ -878,6 +878,9 @@ theorem kv_prop_au_on (γ : ServerRaftNames) (γk : KVNames) (d : List w8)
         isimp only [tforall_cons, tforall_nil, Std.Tele.app, ULift.down] at Hcommit
         imod ghostVar_update_halves (kvOpStep op σ) γk.st _ _ $$ Hσ Hc with ⟨Hσ, Hc⟩
         ihave #Hhl := monoListLbOwn_get γk.hist _ _ $$ Hh
+        -- (C2, 2026-12-07) the requested log's lower bound at the grant's prefix `L`
+        ihave #Hrl := (show srvRLog (GF := GF) γ (L ++ [e]) ⊢ monoListLbOwn γ.raft.log (L ++ [e]) from
+          monoListLbOwn_get _ _ _) $$ HL
         -- (auth-lease S4, the thaw) a grant's id is fresh in the history: the log's grant ids distinct
         ihave HG := kvGrantIds_snoc γk L e d (apply.withHeader rq₀ hm) het hed hdec $$ HG Hgo
         ihave ⟨%Hnd, HG⟩ := kvGrantIds_nodup γk (L ++ [e]) $$ HG
@@ -909,6 +912,10 @@ theorem kv_prop_au_on (γ : ServerRaftNames) (γk : KVNames) (d : List w8)
           iframe Hgb
           isplitr
           · iunfold authHistLb; iexact Hhl
+          isplitr
+          · rw [show γk.rlog = γ.raft.log from Hok.2.2.2.2.2.2.1]
+            iapply (monoListLbOwn_le L (List.prefix_append L [e]))
+            iexact Hrl
           ipureintro
           exact ⟨HL₀p, hg, Hag, hfr⟩
         imod kvRes_alloc γc Q σ _ $$ HQ with #HQ

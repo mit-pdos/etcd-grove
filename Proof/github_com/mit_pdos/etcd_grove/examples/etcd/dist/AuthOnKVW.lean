@@ -114,14 +114,15 @@ theorem kvAu1G_stash (γk : KVNames) (f : KVState → KVState) (G G' Q R : KVSta
 
 -- (moved to `SvcOnDefs.lean`, #84 part 2 AO3: the table's entries, heap-free)
 
+/-- **C2's grant is the member's** (C2 option (i), 2026-12-07: `writeGrantG` gained the bound). -/
+theorem writeGrantGL_eq : writeGrantGL (GF := GF) = writeGrantG := by
+  funext γk Gb rq₀ L₀ σ
+  rfl
+
 /-- C2's grant is a grant. -/
 theorem writeGrantGL_G (γk : KVNames) (Gb : apply.HeaderModel → IProp GF) (rq₀ : apply.IRRModel)
     (L₀ : List EntryModel) (σ : KVState) : writeGrantGL γk Gb rq₀ L₀ σ ⊢ writeGrantG γk Gb rq₀ L₀ σ := by
-  unfold writeGrantGL writeGrantG
-  iintro ⟨%hm, %L, Hb, #Hh, -, %Hp⟩
-  iexists hm, L
-  iframe Hb Hh
-  ipureintro; exact Hp
+  rw [writeGrantGL_eq]
 
 /-- `writeGrantGL` at congruent names with the same auth history (`writeGrantG_kvCongr`'s, and `rlog`). -/
 theorem writeGrantGL_kvCongr {γk γk' : KVNames} (h : kvCongr γk γk') (hh : γk.hist = γk'.hist)
