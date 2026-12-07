@@ -25231,3 +25231,41 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   authon.etcdLeaseTTLSpecVOn Γ mid, false⟩)`, and the axiom `etcdSvcRest` is deleted (−1). `Serve_dist` then claims the new
   entry: a fresh non-author review with a Go check of the keys verdict.
 - **Decision.** OK: coordinator-E #84 7469519748 (T1–T3 and the order; `nomention` with polarity, fresh review with a Go check of `checkLeaseTimeToLiveKeys`).
+## 2026-12-07: `srvCrashImageAt`/`srvCrashImageAtK` exclude a reachable crash image, the `db` at index 0 without the `alarm` bucket (B4-R, D3)
+
+- **Spec (defs).** `srvCrashImageAt` and `srvCrashImageAtK` (`Proof/.../etcdserver/InvCrashImage.lean`), and their copy
+  `srvCrashImageRest` (`KeepSlotRows.lean`, "`srvCrashImageAt`'s rows but ..."; the slot split `srvCrashImage_splitK`
+  passes the row through). SpecPlan: none.
+- **Defect.** The pure row requires `imageRestAt ρ.rd.kv γ.boot i (ρ.rd.raft.pre ++ A) D`, which needs the `alarm` bucket.
+  A first start's backend commits `NewAuthStore`'s data (no `alarm` bucket) and then `restoreAlarms`' (which creates it).
+  bbolt's crash model keeps either of the last two commits, and the first WAL `Save` can come before the next backend
+  commit, so a crash can leave the `db` at index 0 without the bucket beside a WAL with saves; the next start restarts
+  from it. The image excluded it.
+- **Evidence.** The Go chain above. Go handles the image: the restart's `restoreAlarms` creates the bucket idempotently
+  and reads no alarms (`v3alarm.NewAlarmStore.wp_proof` covers a missing bucket: `CreateAlarmBucket`'s post is the bucket
+  `(r.lookup "alarm").getD ∅`).
+- **Change (applied).** In the three definitions, the conjunct becomes
+  `imageRestAt … i … D ∨ (i = W64 0 ∧ D.lookup go!"alarm" = none ∧ imageRestAt … i … (D.insert go!"alarm" ∅))`.
+  `imageRestAt`, `restBootBk`, `mvccImage`, the other rows and every axiom unchanged. The parallel change in the first-start
+  payload (`bkImg`'s disjunct) is another session's.
+- **Reach (`etc/tcb-report.py` `nomention`, all 10269 roots, built lean `912a619d26`, before the edit; log
+  `/shared/tmp/ba0-scan.log`).** No axiom mentions `srvCrashImageAt`, `srvCrashImageAtK`, `srvCrashImage` or
+  `srvCrashImageK` (definitions unfolded). `imageRestAt`: `bootstrap.wp_proofRestart` and `etcd_dist.Serve_dist.wp_proof`
+  (known; `imageRestAt` is not changed). `srvCrashImageRest` was not in the scan; it is named only by `srvMemberDir`'s
+  `gen … crashed` case (beside `srvCrashImageAt` in its `solo … crashed` case, so an axiom naming `srvMemberDir` would have
+  shown) and by `MemberSlotAlloc`.
+- **Fallout.** Producers take the left disjunct (`BackendImage.crashImage_ofR`, `CrashImageKRFHolds`).
+  `srvCrashImageAt_disk` (`NewServerRAt.lean`, no users): its guard gains `0 < γ.cl.bootLen`, so `bootLen ≤ i` makes
+  `i ≠ 0` and refutes the new case (the reason in its right disjunct gains the same conjunct). `srvRowsInit_ofImage`
+  (`SrvRowsFromImage.lean`, no users): the stored index is read in both cases (the alarm bucket is not the meta one);
+  building `bkImg` in the new case needs `bkImg`'s disjunct, so it is a marked `sorry` until that lands. No consumer
+  passes the new case to an axiom.
+- **Decision.** Coordinator-E #84 7469099951 ("D3").
+- **Follow-up (2026-12-07, `bkImg`).** `bkImg` (`BackendImage.lean`) gains the same disjunct in its pure row
+  (decision #84 7468034386, 7470550615; hf0e asked us to add it 2026-12-07); `restBootBk`, `imageRestAt` unchanged.
+  `bkImgRest_ci` reads the stored index in both cases. `srvRowsInit_ofImage`'s `sorry` is closed (the disjunct carries
+  over as `hi`). Users: `crashImage_ofR` passes it through to `srvCrashImageAt`; `imageRowsK`'s and `bkImg_pure`'s
+  posts carry it (so `srvKeepRF_crash_law_holds` passes it to `srvCrashImageAtK`); `bkImgAny_not_fresh` refutes both
+  cases (neither has `members`); `memberBackend_phase2` and `srvKeepRF_crash_law_holds` read the index by
+  `bkImgRest_ci`. Reach (`etc/tcb-report.py` `nomention bkImg`/`bkImgAny`, all 10295 roots, after the edit): no axiom
+  mentions them. `tcb --check`: matches (0 sorries).
