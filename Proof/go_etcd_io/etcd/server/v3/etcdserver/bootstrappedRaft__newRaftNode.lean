@@ -75,7 +75,7 @@ theorem bootstrappedRaft.newRaftNode.wp_proof
       rnBootPost γr nn K bv cv ps ctxs bt ∗ Q K ∗
       -- (P5) the crash-aware durability, allocated once the node is started
       ∃ νk : WalNamesK GF, ⌜νk.ν.h = hw ∧ νk.sd = (fun _ => iprop(True))⌝ ∗
-        rnDurInvK γr cv.ID' νk hw ∗ nodeArm nn γr.cl νk.x ∗ rnWalViewK νk (bt.view γr, none) ∗
+        rnDurInvK γr cv.ID' νk hw ∗ nodeArm nn γr.cl νk.x ∗ rnWalViewKF νk (bt.view γr, none) bt.isFresh ∗
         token νk.ν.stop ∗ token νk.ν.app ∗ walCommitLb νk.ν (bt.view γr).l ∗
         -- (CS-5) at a first start, the crash tokens
         rnBootKeep γr cv.ID' νk bt)
@@ -137,8 +137,6 @@ theorem bootstrappedRaft.newRaftNode.wp_proof
       iunfold rnBootWal at Hwal
       imod rnDurK_alloc_fresh γr cv.ID' x (fun _ => iprop(True)) hw $$ Hwal Hrst
         with ⟨%νk, %Hνk, #Hdur, Hwv, Hwst, Hwap, #Hwlb, Htk⟩
-      ihave Hwv : rnWalViewK νk rnViewK0 $$ [Hwv]
-      · iunfold rnWalViewK; iexists true; iexact Hwv
       imodintro
       (try wp_auto)
       isplitr
@@ -152,7 +150,7 @@ theorem bootstrappedRaft.newRaftNode.wp_proof
         iframe Hfresh Hncfg
         iExactEq Hdrv; rfl
       iexists νk
-      simp only [RNBoot.view]
+      simp only [RNBoot.view, RNBoot.isFresh]
       iframe Hdur Hwv Hwst Hwap Hwlb
       isplitr
       · ipureintro; exact ⟨Hνk.2.2, Hνk.2.1⟩
@@ -252,7 +250,7 @@ theorem bootstrappedRaft.newRaftNode.wp_proof
         rw [StorContents.rhsAt_of_tv Hhold.2.2.2.1 Hhold.2.2.2.2.1, StorContents.rhs_of_le σ Hhold.2.2.2.2.2.1]
         rfl
       iexists νk
-      simp only [RNBoot.view]
+      simp only [RNBoot.view, RNBoot.isFresh]
       iframe Hdur Hwv Hwst Hwap Hwlb
       isplitr
       · ipureintro; exact ⟨Hνk.2.2, Hνk.2.1⟩
@@ -315,7 +313,7 @@ theorem bootstrappedRaft.newRaftNode.wp_proof
   · rw [hwal]; iexact Hdur
   ihave #Harm' : nodeArm nn γr.cl γw.walK.x $$ []
   · rw [hwal]; iexact Harm
-  ihave Hwv' : rnWalViewK γw.walK (bt.view γr, none) $$ [Hwv]
+  ihave Hwv' : rnWalViewKF γw.walK (bt.view γr, none) bt.isFresh $$ [Hwv]
   · rw [hwal]; iexact Hwv
   ihave Hwtok : token γw.wal.stop ∗ token γw.wal.app ∗ walCommitLb γw.wal (bt.view γr).l $$ [Hwst Hwap]
   · simp only [RNNames.wal]; rw [hwal]; iframe Hwst Hwap Hwlb

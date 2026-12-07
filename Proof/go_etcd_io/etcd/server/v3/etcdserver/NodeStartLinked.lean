@@ -146,7 +146,7 @@ theorem raftNode_of_StartNode
     $$ [Hdrv Hncfg Hrun1 Hprod Hcons Hcum Hcum0 Hwview]
   · rw [Hwnode, Hwnl, Hwms]
     ihave Hwview' : rnWalViewK γw.walK (walView0, none) $$ [Hwview]
-    · iExactEq Hwview; first | rfl | simp [RNBoot.view]
+    · iunfold rnWalViewK; iexists true; iExactEq Hwview; first | rfl | simp [RNBoot.view, RNBoot.isFresh]
     iframe Hdrv Hrun1 Hprod Hcons Hcum Hcum0 Hwview'
     unfold SrvRaft.cfg
     rw [Hvs]
@@ -445,7 +445,7 @@ theorem raftNode_of_RestartNode
     $$ [Hdrv Hncfg Hrun1 Hprod Hcons Hcum Hcum0 Hwview]
   · rw [Hsrv, Hwnode, Hwnl, Hwms, Hwγs]
     ihave Hwview' : rnWalViewK γw.walK ((⟨S, σ.hs, none, srvLE ⟨γr, [], W64 0⟩ (A₀.take σ.b)⟩ : WalView), none) $$ [Hwview]
-    · iExactEq Hwview; first | rfl | simp [RNBoot.view]
+    · iunfold rnWalViewK; iexists false; iExactEq Hwview; first | rfl | simp [RNBoot.view, RNBoot.isFresh]
     iframe Hdrv Hncfg Hrun1 Hprod Hcons Hcum Hcum0 Hfz Hwview'
   imodintro
   iapply HΦ

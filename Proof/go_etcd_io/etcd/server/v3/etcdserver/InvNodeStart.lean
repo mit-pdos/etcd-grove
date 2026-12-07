@@ -137,6 +137,12 @@ inductive RNBoot where
   | restart (σ : StorContents) (cs : ConfStateM) (S : RaftState) (a : Nat) (m : Membership)
       (A₀ : List EntryModel)
 
+/-- (hF0e S3e, #84 7472439108) **Whether the boot is a first start**: `true` at `fresh`, `false` at a restart
+(the fresh flag of the loop's half of the crash-aware view, `rnWalViewKF`, that `newRaftNode`'s post gives). -/
+def RNBoot.isFresh : RNBoot → Bool
+  | .fresh => true
+  | .restart .. => false
+
 /-- Initial immutable term runs over the entries retained above the restored snapshot. -/
 def RNBoot.seedRuns : RNBoot → List replayTermRun
   | .fresh => []
