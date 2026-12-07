@@ -107,11 +107,12 @@ variable [package_sem : go_etcd_io.bbolt.Assumptions]
 the view's), and back (`bytes.Equal(key, k)` after a search). -/
 theorem rd_keyR_src_acc (K : BC) (tx : Loc) (src : PairSrc) (q : Qp) (T : TxView) (v : View)
     (key : GoSlice) (kr : KeyR) (kb : List w8) (s : GoSlice) (sr : Src) (bs : List w8)
-    (hs : sr.live) :
+    (hs : sr.live) (hp : kr.plain) :
     rdTxK (GF := GF) K tx src q T v ∗ keyR v key kr kb ∗ srcOwn v s sr bs ⊢
       ∃ d1 d2 : DFrac, key ↦*{d1} kb ∗ s ↦*{d2} bs ∗
         (key ↦*{d1} kb -∗ s ↦*{d2} bs -∗ rdTxK K tx src q T v ∗ keyR v key kr kb) := by
   cases kr with
+  | loan _ _ _ => exact hp.elim
   | view =>
     simp only [keyR]
     iintro ⟨Hk, %Hin, #Hs⟩
@@ -139,10 +140,11 @@ theorem rd_keyR_src_acc (K : BC) (tx : Loc) (src : PairSrc) (q : Qp) (T : TxView
 
 /-- **A key's bytes** out of `rdTxK` and back (`bytes.Equal(key, nil)`). -/
 theorem rd_keyR_acc (K : BC) (tx : Loc) (src : PairSrc) (q : Qp) (T : TxView) (v : View)
-    (key : GoSlice) (kr : KeyR) (kb : List w8) :
+    (key : GoSlice) (kr : KeyR) (kb : List w8) (hp : kr.plain) :
     rdTxK (GF := GF) K tx src q T v ∗ keyR v key kr kb ⊢
       ∃ d1 : DFrac, key ↦*{d1} kb ∗ (key ↦*{d1} kb -∗ rdTxK K tx src q T v ∗ keyR v key kr kb) := by
   cases kr with
+  | loan _ _ _ => exact hp.elim
   | view =>
     simp only [keyR]
     iintro ⟨Hk, %Hin⟩

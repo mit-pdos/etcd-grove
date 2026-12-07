@@ -60,6 +60,7 @@ abbrev Bucket.Bucket_w.spec : Prop :=
     (nb : List w8) (kr : KeyR) (g : Nat),
   X.t.bs !! bl = some B → bktLocalOK X bl → pmFresh X →
   X.t.t.writable' = true → (∀ c, B.bm !! nb = some c → X.handles !! c = some (nb, g)) →
+  kr.at r.n.loan →
   {{ wtxW (GF := GF) K tx r m X ∗ keyR X.v name kr nb }}
     (App (Val (bl @!! go.GoType.PointerType Bucket.ty @!! go!"Bucket")) (Val #name))
   {{ (c : Loc), RET #c; ∃ X' : WX, wtxW K tx r m X' ∗ keyR X.v name kr nb ∗

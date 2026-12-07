@@ -38,7 +38,7 @@ theorem node.del.wp_proof (hK : internal.common.Inode.Key.spec (GF := GF) (hG :=
     (hS : sort.Search.spec (GF := GF) (hG := hG)) (hC : bytes.Compare.spec (GF := GF) (hG := hG))
     (hE : bytes.Equal.spec (GF := GF) (hG := hG)) :
     node.del.spec (GF := GF) (hG := hG) := by
-  intro v n bl r qv key kb kr Hcapo Hsorted Hlive Hbase
+  intro v n bl r qv key kb kr Hcapo Hsorted Hlive Hbase hkp
   wp_start as ⟨Ho, Hv, Hkp⟩
   unfold objOwn
   simp only [Hcapo, ↓reduceIte]
@@ -47,7 +47,7 @@ theorem node.del.wp_proof (hK : internal.common.Inode.Key.spec (GF := GF) (hG :=
   ihave %Hwl := BigSepL2.bigSepL2_length $$ Hws
   ihave %Hcw := ownSliceCap_wf _ _ $$ Hcap
   icases (viewCells_halves qv v).1 $$ Hv with ⟨Hv1, Hv2⟩
-  icases keyR_cells_acc qv.half v Hbase key kr kb $$ [Hkp Hv1] with ⟨%dk, Hkp, Hkb⟩
+  icases keyR_cells_acc qv.half v Hbase key kr kb hkp $$ [Hkp Hv1] with ⟨%dk, Hkp, Hkb⟩
   · iframe
   icases typedPointsto_not_null_dup _ _ _ $$ Hn with ⟨Hn, %Hnn⟩
   iStructNamed Hn
