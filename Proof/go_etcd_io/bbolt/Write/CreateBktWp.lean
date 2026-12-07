@@ -333,7 +333,7 @@ theorem Bucket.CreateBucket.wp_root
       obtain ⟨hlks, -⟩ := WOpen.leaf_live X X.rl R hR hloc p hpI ws hL w hwm
       icases wtxW_cells_acc K tx r true X $$ Hw with ⟨%Hbase, Hcells, Hwbc⟩
       icases viewCells_src_acc wq X.v Hbase k _ w.key
-        (WOpen.leafSrc_live X X.rl R hR hloc _ hlks) $$ [Hcells] with ⟨%dk, Hkk, Hcb⟩
+        (WOpen.leafSrc_live' X X.rl R hR hloc _ hlks) $$ [Hcells] with ⟨%dk, Hkk, Hcb⟩
       · iframe; iframe #
       iexists w.key, dk
       iframe Hkk
@@ -439,8 +439,8 @@ theorem Bucket.CreateBucket.wp_root
       (emptyBktVal (zero_val InBucket))
       (Src.own DFrac.discard) (Src.own DFrac.discard) (Src.own DFrac.discard)
       (W64 0) (W32 1) hnc.1 hnc.2.1 hnc.2.2.2.1 hnc.2.2.2.2.2.1 (by simpa using hpg3)
-      (by omega) (by omega) (by intro h; cases h)
-      (by intro h; cases h) (by intro h; cases h) Hbase3
+      (by omega) (by omega) (Src.live_own _)
+      (Src.live_own _) (by intro h; cases h) Hbase3
     $$ [Hno Hcv Q2 Hmeta Hmv] as ⟨%sl, %ins', Hno, Hcv, Q2, Hmeta, Hmv⟩
   · iframe; iframe #; unfold srcOwn; simp only; unfold emptyBktVal; iframe #
   have hpage : B3.bv.page' = null :=
@@ -459,6 +459,10 @@ theorem Bucket.CreateBucket.wp_root
     rw [if_pos Hroot1, Htx3, hpage]
     iframe
   · iframe
+  ihave Hsk := stl_setNode_sub r true 1 (X3.setNode X.rl l (rl.withEnts sl ins'
+      (wsPutAt rl.ws n (createEnt n (zero_val InBucket))))) HB3 Hrl _
+      (fun w hw => (Write.mem_wsPutAt' hw).imp id (fun h => by subst h; simp [createEnt, srcAt]))
+      rfl $$ Hsk
   ihave Hw := Hclose $$ %(X3.setNode X.rl l (rl.withEnts sl ins'
       (wsPutAt rl.ws n (createEnt n (zero_val InBucket))))) [] Hh Hcv Hsk
   · ipureintro; rw [setNode_eq X3 X.rl l B3 _ HB3]; exact ⟨rfl, rfl, rfl⟩

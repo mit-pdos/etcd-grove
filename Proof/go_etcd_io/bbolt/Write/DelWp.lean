@@ -51,7 +51,7 @@ theorem delKey_keyR [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (B : BNs) (tx 
     iintro ⟨#Hk, #Hreg, #Hvo⟩
     ihave #Hk' := Hk
     iunfold txBytesDef at Hk'
-    icases Hk' with (#Hs | ⟨%r', %v', #Hreg', #Hvo', %Hin⟩)
+    icases Hk' with (#Hs | ⟨%r', %v', #Hreg', #Hvo', %Hin⟩ | ⟨%r', %i, %dv, #Hreg', %Hrw', #Hl⟩)
     · iexists (KeyR.heap DFrac.discard)
       unfold keyR
       iframe Hs
@@ -71,6 +71,8 @@ theorem delKey_keyR [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (B : BNs) (tx 
       · ipureintro; exact Hin
       iintro -
       iexact Hk
+    · -- R6 BLOCKER (lead decision): a lent value as the key (`KeyR` has no loan case)
+      sorry
   · simp only [↓reduceIte]
     iintro ⟨Hk, -, -⟩
     iexists (KeyR.heap dk)

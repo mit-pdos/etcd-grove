@@ -71,7 +71,7 @@ theorem txName_keyR [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (B : BNs) (tx 
     ihave #Hs0 : txBytesDef (GF := GF) B tx name n $$ []
     · iexact Hs
     unfold txBytesDef
-    icases Hs with (#Hs | ⟨%r', %v', #Hreg', #Hvo', %Hin⟩)
+    icases Hs with (#Hs | ⟨%r', %v', #Hreg', #Hvo', %Hin⟩ | ⟨%r', %i, %dv, #Hreg', %Hrw', #Hl⟩)
     · iexists KeyR.heap DFrac.discard
       unfold keyR
       isplitr
@@ -92,6 +92,8 @@ theorem txName_keyR [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (B : BNs) (tx 
       · ipureintro; rw [Hvv]; exact Hin
       iintro -
       iexact Hs0
+    · -- R6 BLOCKER (lead decision): a lent value as the name (`KeyR` has no loan case)
+      sorry
 
 theorem Tx.Bucket.wp_reader [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (hmint : RdHandleMint (GF := GF))
     (hBr : Bucket.Bucket_r.spec (GF := GF) (hG := hG))

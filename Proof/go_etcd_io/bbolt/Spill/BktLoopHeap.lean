@@ -83,7 +83,7 @@ theorem wOwns_lens (v : View) :
     iintro H
     icases BigSepL2.bigSepL2_cons.1 $$ H with ⟨Hw, H⟩
     icases (wOwn_true' v it w).1 $$ Hw with ⟨-, #Hks, #Hvs⟩
-    ihave %Hk := srcOwn_len v it.key' w.ks w.key hw.1 $$ Hks
+    ihave %Hk := srcOwn_len v it.key' w.ks w.key hw.1.1 $$ Hks
     ihave %Hv := srcOwn_len v it.value' w.vs w.value hw.2 $$ Hvs
     ihave %Hr := IH $$ H
     ipureintro

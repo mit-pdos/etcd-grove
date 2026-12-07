@@ -253,6 +253,18 @@ theorem stl_setNode_ws (r : TxReg) (m : Bool) (q : Qp) {X : WX} (X' : WX) {bl l 
     statsTok (GF := GF) r m q ∗ loanL r.n.loan q X.t.bs ⊢ statsTok r m q ∗ loanL r.n.loan q X'.t.bs :=
   stl_setNode r m q X' bl l rn' (fun h => by rw [hws]; exact loansAt_node h hB hr) hX
 
+/-- The statistics' token and the ledger moved to records with a node whose entries are its old
+ones or of the ledger (a put's: `wsPutAt`). -/
+theorem stl_setNode_sub (r : TxReg) (m : Bool) (q : Qp) {X : WX} (X' : WX) {bl l : Loc} {B : BRec}
+    {rn : NRec} (hB : X.t.bs !! bl = some B) (hr : B.ns !! l = some rn) (rn' : NRec)
+    (hws : ∀ w ∈ rn'.ws, w ∈ rn.ws ∨ srcAt r.n.loan w.vs)
+    (hX : X'.t.bs = (X.setNode bl l rn').t.bs) :
+    statsTok (GF := GF) r m q ∗ loanL r.n.loan q X.t.bs ⊢ statsTok r m q ∗ loanL r.n.loan q X'.t.bs :=
+  stl_setNode r m q X' bl l rn' (fun h w hw => by
+    rcases hws w hw with h' | h'
+    · exact loansAt_node h hB hr w h'
+    · exact h') hX
+
 /-- The statistics' token and the ledger moved to records whose buckets are `X`'s with a bucket's
 new record of the same nodes. -/
 theorem stl_setBkt_ns (r : TxReg) (m : Bool) (q : Qp) {X : WX} (X' : WX) {bl : Loc} {B : BRec}

@@ -254,7 +254,7 @@ theorem Tx.Commit_err.wp_proof'
   iunfold wtxW at Hw
   icases Hw with ⟨Hcore, Hvc, Hmf⟩
   iunfold wtxCore at Hcore
-  icases Hcore with ⟨#Hpkg, #Hkc, %Hc, #Hreg, Hh, Hfills, Hbk, Hnl, Hdb, #Hvo, Hstok⟩
+  icases Hcore with ⟨#Hpkg, #Hkc, %Hc, #Hreg, Hh, Hfills, Hbk, Hnl, Hdb, #Hvo, Hstok, Hln⟩
   obtain ⟨hdb, hrwr, htxn, hmg, hrootn⟩ := Hc
   simp only [statsTok, ↓reduceIte]
   ihave #Hcore' : isBoltCoreP K.B K.N K.db K.p K.sp K.t0 $$ []
@@ -395,7 +395,7 @@ theorem Tx.Commit_err.wp_proof'
   wp_apply time.wp_Now as %t0 -
   try wp_auto
   -- `rebalance`: the working state in mode `false`
-  ihave Hw : wtxW K tx r false X $$ [Hvc Hmf Hfills Hbk Hnl Hdb Hd Hrf Hobj Hbobj Hwr Hmg Hme Hpgs Hch
+  ihave Hw : wtxW K tx r false X $$ [Hvc Hmf Hfills Hbk Hnl Hdb Hd Hln Hrf Hobj Hbobj Hwr Hmg Hme Hpgs Hch
       Hwfl Hmv Hpm Hbufs]
   · unfold wtxW wtxCore statsTok wtxHeap txFields
     simp only [Bool.false_eq_true, ↓reduceIte]
