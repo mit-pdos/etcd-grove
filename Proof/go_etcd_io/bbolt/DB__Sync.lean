@@ -429,7 +429,144 @@ theorem DB.Sync.wp_proof
       isplitr
       · iexact Hfe
       · iexact Hwr
-  · sorry
+  · -- not `discardLogger`: a debug line now, a line of the outcome deferred
+    cases lg with
+    | nil => iexfalso; unfold dbLogger boltLogger; iexact Hlgok
+    | ok li =>
+    ihave #Hlgok' : boltLogger (GF := GF) (.ok li) $$ []
+    · unfold dbLogger; iexact Hlgok
+    iclear Hlgok
+    irename Hlgok' => Hlgok
+    wp_auto
+    wp_apply wp_slice_literal
+    isplitr
+    · ipureintro; rfl
+    iintro %sl ⟨Hsl, -⟩
+    try wp_auto
+    wp_apply wp_boltLog li _ _ [W8 115] _ [interface.mkOk go.string #p.path] _ iprop(True) _
+      (by decide) (by decide) rfl $$ Hlgok [Hsl] [] [] as Hsl -
+    · iframe
+    · log_args_ok
+    try wp_auto
+    wp_bind (App (Val #(functions fdatasync [])) (Val #db))
+    iapply wp_sync_call wp_fdatasyncDCA wp_fdatasync (bnsOf γ.gs γ.lvl) γ.ns db p sp t0 w Hwok hnsp hosE
+      $$ [Hosm Hfile Hfo Hfd Hmob Hwb Hcur Hfl Hc1 Hc2 Hc3 Hback]
+    · isplitr
+      · iexact Hpkg
+      isplitr
+      · iexact Hos
+      isplitr
+      · iexact Hci
+      isplitr
+      · iexact Hpi
+      isplitl [Hosm]
+      · iexact Hosm
+      isplitl [Hfile]
+      · iexact Hfile
+      isplitl [Hfo]
+      · iexact Hfo
+      isplitl [Hfd]
+      · iexact Hfd
+      isplitl [Hmob]
+      · iexact Hmob
+      isplitl [Hwb]
+      · iexact Hwb
+      isplitl [Hcur]
+      · iexact Hcur
+      isplitl [Hfl]
+      · iexact Hfl
+      isplitl [Hc1]
+      · iexact Hc1
+      isplitl [Hc2]
+      · iexact Hc2
+      isplitl [Hc3]
+      · iexact Hc3
+      iexact Hback
+    inext
+    iintro %err ⟨Hc1, Hc2, Hc3, %ok, %w', Hw, %hw', Hres⟩
+    iapply wp_fupd
+    icases Hres with (⟨%hok, %he⟩ | ⟨%hok, #Hfe⟩)
+    · subst hok he
+      wp_auto
+      wp_apply wp_slice_literal
+      isplitr
+      · ipureintro; rfl
+      iintro %sl2 ⟨Hsl2, -⟩
+      try wp_auto
+      wp_apply wp_boltLog li _ _ [W8 115] _ [interface.mkOk go.string #p.path] _ iprop(True) _
+        (by decide) (by decide) rfl $$ Hlgok [Hsl2] [] [] as Hsl2 -
+      · iframe
+      · log_args_ok
+      try wp_auto
+      ihave Hwo := Hw $$ Hpath
+      imod wr_sync_end (bnsOf γ.gs γ.lvl) γ.ns db p sp t0 ⊤ CoPset.subseteq_top true w' hw'
+        $$ [Hc1 Hc2 Hc3 Hr Hwo] with ⟨Hclo, Hwr⟩
+      · isplitr
+        · iexact Hslot
+        isplitl [Hc1]
+        · iexact Hc1
+        isplitl [Hc2]
+        · iexact Hc2
+        isplitl [Hc3]
+        · iexact Hc3
+        isplitl [Hr]
+        · iexact Hr
+        · iexact Hwo
+      imodintro
+      try wp_auto
+      iapply HΦ
+      isplitl [Hclo]
+      · iexact Hclo
+      ileft
+      isplitr
+      · ipureintro; rfl
+      · iexact Hwr
+    · obtain ⟨rfl, he⟩ := hok
+      obtain ⟨ii, rfl⟩ : ∃ ii, err = GoInterface.ok ii := by
+        cases err with
+        | nil => exact absurd rfl he.1
+        | ok ii => exact ⟨ii, rfl⟩
+      wp_auto
+      wp_apply wp_slice_literal
+      isplitr
+      · ipureintro; rfl
+      iintro %sl2 ⟨Hsl2, -⟩
+      try wp_auto
+      try rw [hgoos, hgoarch]
+      simp only [show sint.nat (W64 (0 + 1)) = 1 from rfl, show sint.nat (W64 (0 + 1 + 1)) = 2 from rfl,
+        show sint.nat (W64 (0 + 1 + 1 + 1)) = 3 from rfl, List.set_cons_succ, List.set_cons_zero]
+      wp_apply wp_boltLog li _ _ [W8 115, W8 115, W8 115, W8 118] _
+        [interface.mkOk go.string #(go!"linux"), interface.mkOk go.string #(go!"amd64"),
+          interface.mkOk go.string #p.path, GoInterface.ok ii] _ iprop(True) _
+        (by decide) (by decide) rfl $$ Hlgok [Hsl2] [] [] as Hsl2 -
+      · iframe
+      · log_args_ok
+      try wp_auto
+      ihave Hwo := Hw $$ Hpath
+      imod wr_sync_end (bnsOf γ.gs γ.lvl) γ.ns db p sp t0 ⊤ CoPset.subseteq_top false w' hw'
+        $$ [Hc1 Hc2 Hc3 Hr Hwo] with ⟨Hclo, Hwr⟩
+      · isplitr
+        · iexact Hslot
+        isplitl [Hc1]
+        · iexact Hc1
+        isplitl [Hc2]
+        · iexact Hc2
+        isplitl [Hc3]
+        · iexact Hc3
+        isplitl [Hr]
+        · iexact Hr
+        · iexact Hwo
+      imodintro
+      try wp_auto
+      iapply HΦ
+      isplitl [Hclo]
+      · iexact Hclo
+      iright
+      isplitr
+      · ipureintro; exact he
+      isplitr
+      · iexact Hfe
+      · iexact Hwr
 
 end main
 
