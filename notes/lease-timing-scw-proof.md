@@ -410,21 +410,38 @@ re-grant caveat is discharged. The ledger records this under decision 1's "No re
 with the server-side obligation: stage B's authority mints `rt L g` and allocates `lp L g` exactly at the log's
 grants.
 
-**`cache.renew` is not provable as specified: not done.** The spec says it never panics, but in the model it can.
-- *The wall-clock fallback.* Go's `Before` compares monotonic readings only when both times carry one; otherwise it
-  compares wall clocks. The clock extension's wall clock is arbitrary (`Ext/Clock/Impl.lean`), and `time.Now` drops
-  the monotonic reading when the wall clock is outside Go's window (1885 to 2157). `time.Now.atomicSpec` accordingly
-  says nothing of `hasMono`. So after a not-found reply, `time.Now().Before(e.deadline)` may compare wall clocks and
-  be true, and assertion 2 panics in the model. On Linux it is reachable too. Set the wall clock past 2157, acquire
-  (the deadline has no monotonic reading), then set the clock back and let the lease expire: `renew` panics, and
-  `get` serves its cached value while the wall-clock comparison says the deadline is ahead (a stale read). It is also
-  reachable through a deadline far in the future on the wall clock, with real time far ahead of it.
-- *`Time.Add` has no value spec* (Perennial's `time.Time.Add.spec`: post `True`), so `guaranteed.spec` says nothing
-  of the deadline `d`. The success arm's new `deadlineOk` cannot be shown. In Go, `Add` also drops the monotonic
-  reading when `t0.ext + d` overflows int64, which the model allows.
-- *The pairwise drift* (the task's one expected gap) is the third.
+**`cache.renew` stopped, then resolved by phase 8's decisions.** Phase 7 found three gaps:
+- the wall-clock fallback of `Before`;
+- `Time.Add`'s `True` spec;
+- the pairwise drift.
 
-Options, to decide: (a) a driver fix that does not rely on the wall-clock fallback, so the property is checked only
-on monotonic readings (Go cannot test for a monotonic reading directly; `t != t.Round(0)` can); (b) a trusted
-restriction of the clock extension's wall clock, which Linux does not give (the wall clock can be set to 2200); (c)
-specs of `Time.Add` and `time.Now` with their monotonic results, in Perennial.
+It called the first a driver bug. **That was wrong** (coordinator, phase 8). S3's approved clock assumption
+(`GooseLang/Ext/Clock/EnvAssumption.lean`, `ReadingOk`'s reading clause) requires every `time.Now` reading to have
+`0 < mono` and `time.wallMonoWindow sec`. So every reading carries a monotonic reading, and `Before`/`After` compare
+monotonic readings. The case is excluded by the approved assumption, and the fact reaches proofs through the clock
+read's update once S2's revision and S3's transfer land. There is no driver bug and no `issues/` entry.
+
+`Time.Add` is stage B's `time.Time.Add.monoSpec` (interim axiom `time.Time.Add.interim_mono_wp_proof`).
+
+## Phase 8 (2026-12-07): `cache.renew` proved up to three labelled helpers
+
+`guaranteed`'s spec (`Spec/.../leasetiming/guaranteed.lean`) now gives the deadline's monotonic reading at `ok`:
+`d.hasMono → t0.hasMono ∧ ∃ dur, d.ext' = t0.ext' + dur ∧ sint.Z dur = ttl·777777000`. It is proved (no `sorry`)
+over `time.Time.Add.monoSpec`, through a pointer-receiver wrapper `wp_ptr_AddMono`.
+
+`cache.renew.wp_proof` (`Proof/.../leasetiming/cache__renew.lean`) is proved, every arm, from `entryOf`, `ctx`,
+`guaranteed`, `time.Now.atomicSpec`, `Before`, `After` and `keepAliveOnce.law`. Its spec gained the premise
+`errors.AsTarget rpctypes.EtcdError.ty` (for `ctx`). The not-found arm takes `realTimeLb X` from `grantEnded` and the
+token, and makes `Before` false with `renew_notBefore`: a read past `X`, with the anchor's pairwise drift, is not
+before the deadline. Three helpers are `sorry`:
+
+- `renew_pairDrift`: waits on S2's Perennial change (pairwise drift).
+- `renew_nowMono`: monotonic reading, S3's window clause via the read's update (pending S2 revision). It also states
+  `0 ≤ startNano`, from the package initializer's positive reading (`runtimeNano() − 1`), which S3's clause gives too.
+- `renew_addKeep`: **a gap no spec gives.** `monoSpec` says only "if the result has a monotonic reading, then …".
+  `Time.Add` keeps it unless `t0.ext + ttl·777777000` overflows int64 (Go strips it then), and nothing bounds the
+  monotonic clock. Closing it needs `Add`'s spec to give the kept reading when the sum does not overflow, plus a
+  bound on readings (e.g. below 2^62 ns, in S3's clause).
+
+The proof is not linked: `CacheOp` is still `sorry`. `guaranteed.wp_proof` now takes `monoSpec`, and no linker uses
+it yet.

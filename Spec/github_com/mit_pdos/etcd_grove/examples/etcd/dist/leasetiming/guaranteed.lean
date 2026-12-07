@@ -2,10 +2,11 @@
 
 `guaranteed(t0, ttl)` (`examples/etcd/dist/leasetiming`): the client-side deadline of a TTL of `ttl` seconds answered
 to a request sent after `t0`, `t0 + ttl·(1 − margin)`, and whether it bounds anything: `ok` exactly when
-`0 < ttl ≤ MaxLeaseTTL`; otherwise the result is `t0` itself. The deadline's value is "some time": Perennial's
-`time.Time.Add.spec` says no more. Relating it to `t0`'s monotonic reading (`d.ext = t0.ext + ttl·10⁹ −
-ttl·10⁹/10⁶·marginPpm`) needs `Time.Add`'s monotonic spec, stage B's item 2 (`notes/lease-timing-s5.md`), and is
-what the cache's deadline argument needs (`notes/lease-timing-scw-proof.md`, "The node side").
+`0 < ttl ≤ MaxLeaseTTL`; otherwise the result is `t0` itself. When `ok` holds and the deadline carries a monotonic
+reading, so does `t0`. The deadline's reading is then `t0`'s plus `ttl·10⁹ − ttl·10⁹/10⁶·marginPpm =
+ttl·777777000` nanoseconds: the margin is 22.2223%, `marginPpm = 222223`. This comes from `Time.Add`'s monotonic
+step, stage B's `time.Time.Add.monoSpec`; it is what the cache's deadline argument needs
+(`notes/lease-timing-scw-proof.md`, "The node side").
 -/
 module
 
@@ -35,7 +36,9 @@ abbrev guaranteed.spec : Prop :=
     (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming.guaranteed)) (Val #t0))
       (Val #ttl))
   {{ (d : time.Time) (ok : Bool), RET (PairV #d #ok);
-      ⌜(ok = true ↔ 0 < sint.Z ttl ∧ sint.Z ttl ≤ 9000000000) ∧ (ok = false → d = t0)⌝ }}
+      ⌜(ok = true ↔ 0 < sint.Z ttl ∧ sint.Z ttl ≤ 9000000000) ∧ (ok = false → d = t0) ∧
+        (ok = true → d.hasMono = true → t0.hasMono = true ∧
+          ∃ dur : w64, d.ext' = t0.ext' + dur ∧ sint.Z dur = sint.Z ttl * 777777000)⌝ }}
 
 end spec
 

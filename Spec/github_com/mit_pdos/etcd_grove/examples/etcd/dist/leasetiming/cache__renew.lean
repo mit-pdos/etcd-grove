@@ -6,16 +6,14 @@ the cache's deadline" is unreachable (the triple says so). Its output is not con
 Renew (`step` does nothing on a kind other than Get and Put). The cluster is auth off, in the revocable lease mode, with
 distinct lessor names (the lease laws' premises).
 
-How the proof goes (`notes/lease-timing-scw-proof.md`, "The node side"): `t0 := time.Now()` at real time `τ0`
-(`time.Now.atomicSpec`, `realTimeLb τ0`); `KeepAliveOnce` (`keepAliveOnce.law` at `τ0` and the entry's grant `g`); on
-TTL `≤ 0` the entry's revoke right gives `□ ∀ X, validUntil Γ L g X -∗ realTimeLb X` (`grantEnded`), so the entry's
-promise `X` has passed; the `time.Now()`
-after it reads at `τ' ≥ X`, and the pairwise drift from the entry's anchor with `deadlineOk` gives `mono' ≥ deadline`,
-so `Before` is false. On TTL `> 0`, the new promise with `guaranteed`'s deadline and the anchor `t0`, when the renewed
-grant is the entry's own (`g' = g`); when it is a later grant of the id, the entry's own has ended and its key is
-another client's: the re-grant hazard, open (`notes/lease-timing-scw-proof.md`, "Per-grant rights"). Not provable yet:
-S3's pairwise drift at a read, `Time.Add`'s monotonic spec (`guaranteed`), and the translation's `(*Client).KeepAliveOnce`
-(the etcd project's goose filter names neither `Client.KeepAliveOnce` nor `lessor.KeepAliveOnce`).
+How the proof goes (`Proof/.../leasetiming/cache__renew.lean`; `notes/lease-timing-scw-proof.md`, "Phase 8"):
+`t0 := time.Now()` at real time `τ0` with the entry's anchor as the clock bound (`realTimeLb τ0`, the reading noted);
+`KeepAliveOnce` (`keepAliveOnce.law` at `τ0` and the entry's grant `g`, its right lent and returned). On TTL `≤ 0`,
+`grantEnded` with the right gives `realTimeLb X` for the entry's promise `X`; the `time.Now()` after it reads at `τ' ≥ X`,
+and the pairwise drift from the entry's anchor with `deadlineOk` puts the reading at or past the deadline, so
+`Before` is false. On TTL `> 0`, `guaranteed`'s deadline from the anchor `t0` is covered by the new promise
+`promiseUntil τ0 t` (`deadlineOk`: the margin `22.2223% ≥ 2ρ/(1+ρ)`); the entry keeps the later of the two deadlines.
+The `ctx` premise `errors.AsTarget` is `ctx.spec`'s.
 -/
 module
 
@@ -46,6 +44,7 @@ variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 /-- See the file header. -/
 abbrev cache.renew.spec : Prop :=
   ∀ [π : NetProtoGS] (c : Loc) (Γ : DistView) (x : Input),
+  errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty →
   Γ.kv.lm = .revocable →
   Γ.auth = false →
   (∀ a b : w64, Γ.ls a = Γ.ls b → a = b) →
