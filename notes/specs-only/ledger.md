@@ -24480,3 +24480,28 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
      (`NoSpaceDeadAdminOn.lean`), since their one user needs only "not `ErrNoSpace`"; no per-operation exclusion.
 - **Decision.** Approved: coordinator-E #84 7461084901 ("(B), then (A)"; "ledger entry first"); as built, both
   departures, #84 7465346087 (land (A) on its own, F1 on top).
+
+## 2026-12-07 — `bbolt Bucket.Put.spec`: the value lent (`putLoan`), not persistent (R6, W5; #88, track i88b)
+
+- **Spec.** `Spec/go_etcd_io/bbolt/Bucket__Put.lean`, in place: `value ↦*□ vb` becomes `value ↦*{dv} vb` (a new last
+  binder `dv`); every error arm gives the value back, the success arm gives `putLoan tx γ value dv vb`. New in
+  `Spec/go_etcd_io/bbolt/Api.lean`: the sealed `putLoan`, the law `putLoan_done` (`txDone tx ∗ putLoan … ⊢ |={E}=>
+  v ↦*{dv} vb`, `↑γ.ns ⊆ E`) and the corollary `txBytes_lend` (of `txBytes_acc` and `boltTx_fractional`).
+- **Defect.** The persistent `↦*□` cannot be given for a value read from another open transaction: etcd's `defragdb`
+  puts `v` from `odb`'s `ForEach` (a `txBytes` slice into `odb`'s mapping, which `Close` unmaps) into `tmpdb`.
+- **Evidence.** W5's plan (`/shared/tmp/zeldovich-coordinator/issue88w/h59/PLAN.md`, R6); helper R6D's texts
+  (`/shared/tmp/zeldovich-proving-3/i88b/r6d/TEXTS.md`): today's spec follows from the new one at `dv := DFrac.discard`
+  (checked in the draft), so no caller loses anything.
+- **Proposed change.** As above. SpecPlan's `Put` (`SpecPlan/Spec/go_etcd_io/bbolt/Bucket__Put.lean`) already has the
+  loan; its fractional `boltTx … q`, paths/`bktUse` and the `ErrTxNotWritable`/`ErrIncompatibleValue` arms are
+  **deferred**: they would reach every caller and every `Bucket` spec, and R6 needs none of them.
+- **Decision.** coordinator-E #88 7467825089 (texts), OK'd in 7467834003.
+
+## 2026-12-07 — SpecPlan `Bbolt.excl.spec`'s `putLoan` clause is false (found by R6's proof design; #88, track i88b)
+
+- **Spec.** `SpecPlan/Spec/go_etcd_io/bbolt/Api.lean` (`excl.spec`: `putLoan tx γ v dv vb ∗ putLoan tx γ v dv vb ⊢ False`).
+- **Defect.** False of the code: a client splits `v ↦* vb` into two halves and calls `Put(k1, v)` and `Put(k2, v)`,
+  legal Go (bbolt keeps both entries' values by reference), which gives two equal loans.
+- **Evidence.** R6D's TEXTS.md §2 (`/shared/tmp/zeldovich-proving-3/i88b/r6d/TEXTS.md`).
+- **Proposed change.** Drop the clause: `putLoan` is not exclusive.
+- **Decision.** coordinator-E #88 7467825089 §5, OK'd in 7467834003.
