@@ -17,7 +17,7 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
 
 ## Open
 
-### The clock extension: per-machine monotonic clocks, a log of readings (2026-12-06, #90; Perennial branch `lease-clock/2026-12-06`, `d6bf0d686`)
+### The clock extension: per-machine monotonic clocks, a log of readings (2026-12-06, #90; Perennial branch `lease-clock/2026-12-06`, `368c99c63`)
 
 - **What.** `time.now` (behind `time.Now`, `Since`, `Until` and the timers) was three `ArbitraryInt`s, so no
   spec could relate two readings and no execution assumption could constrain the clocks (etcd's leases need a
@@ -26,7 +26,7 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
   nanoseconds), a model-only real time advances at each reading and is recorded with it, every reading is
   logged with its machine and boot in the shared state (`clockLog`), and no drift is bounded;
   `runtimeIsBubbled` is `false`; the specs chain `machineClockLb`, and `wp_clockNowAU` gives real time.
-  Since `d6bf0d686` (2026-12-07, for the lease proof's transfer, lease-timing #90 7468003714): the machine's
+  Since `368c99c63` (2026-12-07, for the lease proof's transfer, lease-timing #90 7468003714): the machine's
   state keeps the boot's readings with their real times (`ClockLocal.hist`, in place of the last one), tied to
   the ghost list, so `wp_clockNowAU` gives the bound against every earlier reading of the boot
   (`machineHist`); and the specs hold over any semantics with `ClockSemOk` (the clock's steps or a proof-only
@@ -35,6 +35,10 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
   real semantics under the assumption by `RobustWithAssumption.of_filtered_ex`, with
   `clockSemStall_of_real`/`clockSemStall_real_ex` (the Fs pattern, `fsSemStall`). The per-list transfer
   lemma (as `etcdNetExts_robust_stall`) is etcd-grove's, written with the drift assumption.
+  `Time.Add` keeps the monotonic reading (proved, `368c99c63`): when `t` carries one, `t.Add(d)` carries one
+  if neither the seconds field nor `ext + d` overflows (`Time.addMonoOk`), with `ext' = t.ext' + d` (Go strips
+  the reading on an overflow, it does not saturate); it retires the lease proof's interim axiom
+  `time.Time.Add.interim_mono_wp_proof` when the pin lands.
 - **Here.** Every closed extension list gains `clockExt` (branch `lease-clock-pin/2026-12-06`, pinned at the
   Perennial branch's head); the drift assumption over `clockLog` is S3's.
 - **Status.** Perennial branch reviewed in shape by the coordinator, not landed; the pin moves to its landed
