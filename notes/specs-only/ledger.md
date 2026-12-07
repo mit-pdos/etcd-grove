@@ -25184,6 +25184,23 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   axiom; a convergence note); the texts, #88 7467580662, OK'd in 7467599688; the fractional right, #88 7467879976,
   OK'd in 7467886194.
 
+## 2026-12-07 — `syscall.Fdatasync` / bbolt `fdatasync`: one atomic spec per level, parameterized by its coverage (`SyncCov`; supersedes the `specDCA` siblings below; #88, track i88b)
+
+- **Spec.** `syscall.Fdatasync.spec` replaces `spec`, `specB` and `specDCA`: logically atomic (the bytes obtained
+  from `P` by an update opened around the `Fsync` step), with the coverage `cv : SyncCov` (`noBytes`: none, success
+  `m.bsynced c`; `run`: one run covering every byte that may not be durable, `m.synced`; `whole`: every byte from 0,
+  `m.synced` with no cut; `OsMeta.syncedBy`, `GooseLang/Ext/Fs/SyncCov.lean`, untrusted) and the create entry `xo`
+  committed on success. The derived `syscall.Fdatasync.spec_run` (a theorem; statement verbatim the former `spec`)
+  keeps the callers outside bbolt unchanged. bbolt `fdatasync.spec` replaces `spec`, `specC` and `specDCA` the same
+  way (ranges `R` from the update, `bCovOk`), crash mode folded in under the stated limit
+  `p.cs ≠ none → E = ⊤ ∧ cv = .run` (the crash-mode syscall spec `specCrashILARC` is not atomic).
+- **Defect.** The 2026-12-07 siblings (entry below): two incomparable specs per level for one function.
+- **Evidence.** Helper FDP's design (`/shared/tmp/zeldovich-proving-3/i88b/fdp/TEXTS.md`), each former spec an
+  instance or a short derived lemma (`spec_run`, bbolt `fdatasync.wp_H`).
+- **Proposed change.** As above; no axiom, trusted text or `Impl` change.
+- **Decision.** coordinator-E #88 7473772959 (OK to the texts of 7472017957; §5.2 the crash-mode limit, stated in the
+  docstring; §5.3 `xo` at the syscall level).
+
 ## 2026-12-07 — `syscall.Fdatasync` / bbolt `fdatasync`: an all-bytes, cut-clearing atomic sibling (`specDCA`) beside the dirty-range plain specs (R4-A, `DB.Sync`; #88, track i88b)
 
 - **Spec.** New `syscall.Fdatasync.specDCA` (`Spec/syscall/Fdatasync.lean`) and bbolt `fdatasync.specDCA`

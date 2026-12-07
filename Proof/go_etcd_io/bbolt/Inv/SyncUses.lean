@@ -4,6 +4,10 @@ then eight specs, one per caller, each with its own proof; now corollaries, not 
 `fdatasync.spec` at one instance, the caller's share opened into the writer's share `bWShare p a m bs`
 and the ranges it holds, and closed again afterwards:
 
+* `fdatasync.wp_H`, `fdatasync.wp_H0`: the spec on held ranges (`P := bRanges p R`, `E := ⊤`), its
+  coverage `run` in crash mode or on one covering run (`plainCov`), else `noBytes`; with the create
+  entry `xo`, or without (`H0`: the former `fdatasync.spec`). The others are over them.
+
 * `fdatasync.wp_W`, `fdatasync.wp_plain`: outside a crash invariant, no bytes (`R := []`; `DB.init`'s
   syncs, `Tx.writeMeta`'s plain one); the file `{ path := p.path, ino := i }`.
 * `fdatasync.wp_S`: outside a crash invariant, the file's bytes from offset 0 as one covering run
@@ -144,6 +148,113 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.bbolt.Assumptions]
 
+/-- **`fdatasync.spec` on held ranges** (the former `fdatasync.spec` and `specC` together; its uses
+below are over it): the ranges `R` the caller holds (`P := bRanges p R`, `E := ⊤`), the coverage `run` in
+crash mode or when `R` is one run covering every byte that may not be durable (`plainCov`), else
+`noBytes`. On success the share at `a'`, the ranges with the same values, the size and mappings kept,
+and, in crash mode or when covering, the `OsMeta` synced and the ranges durable; `osCommittedO xo`. -/
+theorem fdatasync.wp_H (h : fdatasync.spec (GF := GF) (hG := hG)) :
+    ∀ (db f : Loc) (fd : w64) (p : BFile) (a a' : BAbs) (m : OsMeta) (bs : List ByteG)
+      (R : List (Nat × List ByteG)) (dqf dq : DFrac) (xo : Option Nat),
+    bNsOk p → syncPrem (GF := GF) p a a' m bs R →
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt ∗ osInv (GF := GF) ∗ bCsInv p ∗
+        osCreatedAtO (GF := GF) p.ino xo ∗
+        db.[DB, go!"file"] ↦{dqf} f ∗ fileOwn f fd p.path dq ∗ osFd fd dq (dbFd p.ino) ∗
+        bWShare p a m bs ∗ bRanges p R }}
+      (App (Val #(functions fdatasync [])) (Val #db))
+    {{ (err : GoInterface), RET #err; db.[DB, go!"file"] ↦{dqf} f ∗ fileOwn f fd p.path dq ∗
+        osFd fd dq (dbFd p.ino) ∗
+        ((⌜err = interface.nil⌝ ∗ ∃ (m' : OsMeta) (R' : List (Nat × List ByteG)),
+            bWShare p a' m' (bs.map (fun x => durB x.1)) ∗ bRanges p R' ∗ osCommittedO (GF := GF) xo ∗
+            ⌜m'.size = m.size ∧ m'.maps = m.maps ∧ RSame R R' ∧
+              (p.cs ≠ none ∨ plainCov R m → m' = m.synced ∧ R' = rDur R)⌝) ∨
+         (⌜err ≠ interface.nil ∧ ¬ FsNoErr⌝ ∗ fmtErrorOk err ∗ bWShare p a m bs ∗ bRanges p R)) }} := by
+  intro db f fd p a a' m bs R dqf dq xo hns hpr
+  classical
+  iintro %Φ ⟨#Hpk, #Hos, #Hinv, #Hcr, Hf, Hfo, Hfd, HW, HR⟩ HΦ
+  let cv : SyncCov := if p.cs ≠ none ∨ plainCov R m then .run else .noBytes
+  have hcm : p.cs ≠ none → (⊤ : CoPset) = ⊤ ∧ cv = .run := fun hs => ⟨rfl, ite_eq_left (Or.inl hs)⟩
+  have hcov : bCovOk p cv m R := by
+    intro hc hne
+    by_cases hw : p.cs ≠ none ∨ plainCov R m
+    · rcases hw with hw | ⟨lo, xs, rfl, hx⟩
+      · exact absurd hc hw
+      · refine ⟨lo, xs, rfl, ?_⟩
+        have : cv = .run := ite_eq_left (Or.inr ⟨lo, xs, rfl, hx⟩)
+        rw [this]; exact hx
+    · exact absurd (ite_eq_right hw) hne
+  iapply (h db f fd p a a' m bs cv xo dqf dq ⊤ (bRanges p R)
+      (fun ok => bRanges p (if ok = true ∧ cv ≠ .noBytes then rDur R else R)) hns
+      CoPset.subseteq_top hcm) $$ [Hf Hfo Hfd HW HR]
+  · iframe; iframe #
+    iintro HR
+    imodintro
+    iexists R
+    iframe HR
+    isplitr
+    · ipureintro; exact ⟨hcov, hpr⟩
+    iintro %ok HR
+    imodintro; iexact HR
+  inext
+  iintro %err ⟨Hf, Hfo, Hfd, Hr⟩
+  iapply HΦ
+  iframe Hf Hfo Hfd
+  icases Hr with (⟨%he, HR, HC, %c, HW⟩ | ⟨%he, #Hek, HR, HW⟩)
+  · ileft
+    isplitr
+    · ipureintro; exact he
+    iexists m.syncedBy cv c, (if true = true ∧ cv ≠ .noBytes then rDur R else R)
+    iframe HW HR HC
+    ipureintro
+    refine ⟨OsMeta.syncedBy_size m cv c, OsMeta.syncedBy_maps m cv c, ?_, fun hw => ?_⟩
+    · by_cases hn : cv = .noBytes
+      · rw [ite_eq_right (fun h => h.2 hn)]; exact RSame.refl R
+      · rw [ite_eq_left ⟨rfl, hn⟩]; exact RSame_rDur R
+    · have hr : cv = .run := ite_eq_left hw
+      rw [hr]
+      exact ⟨rfl, ite_eq_left ⟨rfl, by decide⟩⟩
+  · iright
+    iframe HW Hek
+    isplitr
+    · ipureintro; exact he
+    simp only [Bool.false_eq_true, false_and, ↓reduceIte]
+    iexact HR
+
+/-- **`fdatasync.wp_H` with no create entry** (`xo := none`: the former `fdatasync.spec`). -/
+theorem fdatasync.wp_H0 (h : fdatasync.spec (GF := GF) (hG := hG)) :
+    ∀ (db f : Loc) (fd : w64) (p : BFile) (a a' : BAbs) (m : OsMeta) (bs : List ByteG)
+      (R : List (Nat × List ByteG)) (dqf dq : DFrac),
+    bNsOk p → syncPrem (GF := GF) p a a' m bs R →
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt ∗ osInv (GF := GF) ∗ bCsInv p ∗
+        db.[DB, go!"file"] ↦{dqf} f ∗ fileOwn f fd p.path dq ∗ osFd fd dq (dbFd p.ino) ∗
+        bWShare p a m bs ∗ bRanges p R }}
+      (App (Val #(functions fdatasync [])) (Val #db))
+    {{ (err : GoInterface), RET #err; db.[DB, go!"file"] ↦{dqf} f ∗ fileOwn f fd p.path dq ∗
+        osFd fd dq (dbFd p.ino) ∗
+        ((⌜err = interface.nil⌝ ∗ ∃ (m' : OsMeta) (R' : List (Nat × List ByteG)),
+            bWShare p a' m' (bs.map (fun x => durB x.1)) ∗ bRanges p R' ∗
+            ⌜m'.size = m.size ∧ m'.maps = m.maps ∧ RSame R R' ∧
+              (p.cs ≠ none ∨ plainCov R m → m' = m.synced ∧ R' = rDur R)⌝) ∨
+         (⌜err ≠ interface.nil ∧ ¬ FsNoErr⌝ ∗ fmtErrorOk err ∗ bWShare p a m bs ∗ bRanges p R)) }} := by
+  intro db f fd p a a' m bs R dqf dq hns hpr
+  iintro %Φ ⟨#Hpk, #Hos, #Hinv, Hf, Hfo, Hfd, HW, HR⟩ HΦ
+  ihave #Hcr : osCreatedAtO (GF := GF) p.ino none $$ []
+  · iapply osCreatedAtO_none
+  iapply fdatasync.wp_H h db f fd p a a' m bs R dqf dq none hns hpr $$ [Hf Hfo Hfd HW HR]
+  · iframe; iframe #
+  inext
+  iintro %err ⟨Hf, Hfo, Hfd, Hr⟩
+  iapply HΦ
+  iframe Hf Hfo Hfd
+  icases Hr with (⟨%he, %m', %R', HW, HR, -, %hm⟩ | H)
+  · ileft
+    isplitr
+    · ipureintro; exact he
+    iexists m', R'
+    iframe HW HR
+    ipureintro; exact hm
+  · iright; iexact H
+
 /-- **`fdatasync(db)` outside a crash invariant, no bytes held, an error witnessing `¬ FsNoErr`**
 (`DB.init`'s syncs: the file `{ path := p.path, ino := i }`, `R := []`). -/
 theorem fdatasync.wp_W (h : fdatasync.spec (GF := GF) (hG := hG)) :
@@ -161,7 +272,7 @@ theorem fdatasync.wp_W (h : fdatasync.spec (GF := GF) (hG := hG)) :
   let p' : BFile := { path := p.path, ino := i, cs := none }
   have hR : ⊢ bRanges (GF := GF) p' [] := by unfold bRanges; exact BigSepL.bigSepL_nil.2
   have hI : ⊢ bCsInv (GF := GF) p' := bCsInv_none rfl
-  have h' := h db f fd p' plainA plainA m [] [] dqf dq (bNsOk_none rfl) (fun c hc => by cases hc)
+  have h' := fdatasync.wp_H0 h db f fd p' plainA plainA m [] [] dqf dq (bNsOk_none rfl) (fun c hc => by cases hc)
   simp only [bWShare, p'] at h'
   ihave HR := hR
   ihave HI := hI
@@ -227,7 +338,7 @@ theorem fdatasync.wp_S (h : fdatasync.spec (GF := GF) (hG := hG)) :
       bRanges (GF := GF) p' [(lo, ys)] ⊣⊢ osBytes i lo (DFrac.own 1) ys := by
     intro lo ys; unfold bRanges
     exact BigSepL.bigSepL_singleton.trans (bBytes_none (p := p') rfl lo _ ys)
-  have h' := h db f fd p' plainA plainA m [] [(0, xs)] dqf dq (bNsOk_none rfl) (fun c hc => by cases hc)
+  have h' := fdatasync.wp_H0 h db f fd p' plainA plainA m [] [(0, xs)] dqf dq (bNsOk_none rfl) (fun c hc => by cases hc)
   simp only [bWShare, p'] at h'
   ihave HI := hI
   ihave HR := (hR1 0 xs).2 $$ Hxs
@@ -283,7 +394,7 @@ theorem fdatasync.wp_R (h : fdatasync.spec (GF := GF) (hG := hG)) :
     rw [bMeta_none hc]
     ihave HW : bWShare p plainA m [] $$ [Hm]
     · rw [bWShare_none hc]; iexact Hm
-    iapply h db f fd p plainA plainA m [] R dqf dq hns (syncPrem_none hc _ _ _ _ _)
+    iapply fdatasync.wp_H0 h db f fd p plainA plainA m [] R dqf dq hns (syncPrem_none hc _ _ _ _ _)
       $$ [Hf Hfo Hfd HW HR]
     · iframe; iframe #
     inext
@@ -343,7 +454,7 @@ theorem fdatasync.wp_R (h : fdatasync.spec (GF := GF) (hG := hG)) :
         exact bDur_sync_idle a hph m [] [] bs 0 0 (fun y hy => by cases hy) (by simpa using hD)
     ihave HW : bWShare p a m bs $$ [Hown Ha]
     · rw [bWShare_some hc]; iframe; ipureintro; exact hfs
-    iapply h db f fd p a a m bs R dqf dq hns hpr $$ [Hf Hfo Hfd HW HR]
+    iapply fdatasync.wp_H0 h db f fd p a a m bs R dqf dq hns hpr $$ [Hf Hfo Hfd HW HR]
     · iframe; iframe #
     inext
     iintro %err ⟨Hf, Hfo, Hfd, Hr⟩
@@ -453,7 +564,7 @@ theorem fdatasync.wp_C (h : fdatasync.spec (GF := GF) (hG := hG)) :
         (by simpa using hw)
   ihave HW : bWShare p a m bs $$ [Hown Ha]
   · rw [bWShare_some hc]; iframe; ipureintro; exact hfs
-  iapply h db f fd p a a' m bs [(o, ys)] dqf dq hns hpr $$ [Hf Hfo Hfd HW HR]
+  iapply fdatasync.wp_H0 h db f fd p a a' m bs [(o, ys)] dqf dq hns hpr $$ [Hf Hfo Hfd HW HR]
   · iframe; iframe #
   inext
   iintro %err ⟨Hf, Hfo, Hfd, Hr⟩
@@ -572,7 +683,7 @@ theorem fdatasync.wp_Pz (h : fdatasync.spec (GF := GF) (hG := hG)) :
         (by intro h; cases h)
   ihave HW : bWShare p a m bs $$ [Hown Ha]
   · rw [bWShare_some hc]; iframe; ipureintro; exact hfs
-  iapply h db f fd p a a' m bs [(o, ys)] dqf dq hns hpr $$ [Hf Hfo Hfd HW HR]
+  iapply fdatasync.wp_H0 h db f fd p a a' m bs [(o, ys)] dqf dq hns hpr $$ [Hf Hfo Hfd HW HR]
   · iframe; iframe #
   inext
   iintro %err ⟨Hf, Hfo, Hfd, Hr⟩
@@ -602,9 +713,9 @@ theorem fdatasync.wp_Pz (h : fdatasync.spec (GF := GF) (hG := hG)) :
   simp only [List.map_map]; rfl
 
 /-- **`fdatasync.wp_R` in crash mode, committing the file's create entry** (#88 ask 2, `Open`'s sync):
-its crash branch over `fdatasync.specC`, with `osCreatedAtO p.ino xo`; on success also
+over `fdatasync.wp_H` (`fdatasync.spec`), with `osCreatedAtO p.ino xo`; on success also
 `osCommittedO xo`. -/
-theorem fdatasync.wp_RC (h : fdatasync.specC (GF := GF) (hG := hG)) :
+theorem fdatasync.wp_RC (h : fdatasync.spec (GF := GF) (hG := hG)) :
     ∀ (db f : Loc) (fd : w64) (p : BFile) (C : CommitSt) (L : List (Nat × Nat)) (m : OsMeta)
       (S : List Nat) (g : Nat → List w8) (dqf dq : DFrac) (c : CsN) (xo : Option Nat),
     p.cs = some c → bNsOk p →
@@ -659,7 +770,7 @@ theorem fdatasync.wp_RC (h : fdatasync.specC (GF := GF) (hG := hG)) :
       exact bDur_sync_idle a hph m [] [] bs 0 0 (fun y hy => by cases hy) (by simpa using hD)
   ihave HW : bWShare p a m bs $$ [Hown Ha]
   · rw [bWShare_some hc]; iframe; ipureintro; exact hfs
-  iapply h db f fd p a a m bs R dqf dq xo hsm hns hpr $$ [Hf Hfo Hfd HW HR]
+  iapply fdatasync.wp_H h db f fd p a a m bs R dqf dq xo hns hpr $$ [Hf Hfo Hfd HW HR]
   · iframe; iframe #
   inext
   iintro %err ⟨Hf, Hfo, Hfd, Hr⟩
@@ -688,8 +799,8 @@ theorem fdatasync.wp_RC (h : fdatasync.specC (GF := GF) (hG := hG)) :
   ipureintro; exact ⟨rfl, rfl, fun _ => ⟨rfl, rfl⟩⟩
 
 /-- **`fdatasync.wp_Pz` committing the file's create entry** (#88 ask 2, `Open`'s sync): over
-`fdatasync.specC`, with `osCreatedAtO p.ino xo`; also `osCommittedO xo`. -/
-theorem fdatasync.wp_PzC (h : fdatasync.specC (GF := GF) (hG := hG)) :
+`fdatasync.wp_H` (`fdatasync.spec`), with `osCreatedAtO p.ino xo`; also `osCommittedO xo`. -/
+theorem fdatasync.wp_PzC (h : fdatasync.spec (GF := GF) (hG := hG)) :
     ∀ (db f : Loc) (fd : w64) (p : BFile) (c : CsN) (C : CommitSt) (pg : List w8) (m : OsMeta)
       (o : Nat) (ys : List ByteG) (dqf dq : DFrac) (xo : Option Nat),
     p.cs = some c → bNsOk p → o = 4096 * pzSlot C → ys.map Prod.fst = pg →
@@ -774,7 +885,7 @@ theorem fdatasync.wp_PzC (h : fdatasync.specC (GF := GF) (hG := hG)) :
         (by intro h; cases h)
   ihave HW : bWShare p a m bs $$ [Hown Ha]
   · rw [bWShare_some hc]; iframe; ipureintro; exact hfs
-  iapply h db f fd p a a' m bs [(o, ys)] dqf dq xo (by rw [hc]; exact fun h => nomatch h) hns hpr $$ [Hf Hfo Hfd HW HR]
+  iapply fdatasync.wp_H h db f fd p a a' m bs [(o, ys)] dqf dq xo hns hpr $$ [Hf Hfo Hfd HW HR]
   · iframe; iframe #
   inext
   iintro %err ⟨Hf, Hfo, Hfd, Hr⟩

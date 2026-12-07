@@ -667,7 +667,7 @@ theorem wp_commit (wp_SyncDirS : os.File.Sync.specDirS (GF := GF) (hG := hG))
   -- `fdatasync`
   wp_apply wp_Fd f fd (child d tmpB) (DFrac.own 1) $$ Hf as Hf
   (try wp_auto)
-  wp_apply wp_Fdatasync fd (DFrac.own 1) ⟨i, true, true, none, none⟩ _ 0 ys (OsMeta.covers_whole _ hysl)
+  wp_apply syscall.Fdatasync.spec_run wp_Fdatasync fd (DFrac.own 1) ⟨i, true, true, none, none⟩ _ 0 ys (OsMeta.covers_whole _ hysl)
       $$ [Hos Hfd Hm Hys]
     as %e ⟨Hfd, Hr⟩
   · iframe; iexact Hos
