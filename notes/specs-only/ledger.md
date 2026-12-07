@@ -25342,3 +25342,28 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   cases (neither has `members`); `memberBackend_phase2` and `srvKeepRF_crash_law_holds` read the index by
   `bkImgRest_ci`. Reach (`etc/tcb-report.py` `nomention bkImg`/`bkImgAny`, all 10295 roots, after the edit): no axiom
   mentions them. `tcb --check`: matches (0 sorries).
+
+## 2026-12-07: `bootstrappedRaft.newRaftNode.spec` pins the WAL snapshot hook `γw.walK.sd` to `True` (d6 (3b) steps 1-2, #84 G4)
+
+- **Spec.** `bootstrappedRaft.newRaftNode.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrappedRaft__newRaftNode.lean`),
+  with `rnBootWal` (`InvNodeStart.lean`), and the internal `isRaftNode`, `rnWalTokA` (`InvRaftNode.lean`),
+  `isRaftNode_of_rnParts`, `NodeStartSpec`, `NodeStartSpecR` (`NodeStart.lean`).
+- **Defect.** T6's placeholder: the post says `γw.walK.sd = (fun _ => iprop(True))`, and `isRaftNode`/`rnWalTokA` keep
+  `⌜γ.walK.sd = fun _ => iprop(True)⌝`. A crash-mode server whose backend keep (`srvKB`'s floor, `srvKBF`'s image branch,
+  #84 G4) needs `k.νk.sd = srvSnapSd k.γd γf` cannot be built over it: the hook can only be `True`.
+- **Evidence.** `D/BackendKeep.lean:88` (`srvKB`'s `⌜k.νk.sd = srvSnapSd k.γd γf⌝`), `D/CrashImageK.lean:137`
+  (`srvKB_of_W`'s hypothesis); the pins at `InvRaftNode.lean` (`isRaftNode`, `rnWalTokA`) and the spec's post;
+  `/shared/tmp/coord-03/d6-3b-plan.md` §2, §3 (iv).
+- **Proposed change (done on branch `d6-3b/2026-12-07`).** Step 1: binder `sdK`, premise `rnBootWal γr cv.ID' h sdK bt`
+  (its restart arm gains `walSnapDur sdK σ`), post `γw.walK.sd = sdK`. Step 2: binder `sdO` (the server's own-snapshot
+  evidence, a new field `RNNames.sdo`), post `… ∧ γw.walK.sd = sdK ∧ γw.sdo = sdO ∧ …`. Post before:
+  `γw.γs = γs ∧ γw.wal.h = h ∧ γw.walK.sd = (fun _ => iprop(True)) ∧ γw.ss = ss ∧ …`; after:
+  `γw.γs = γs ∧ γw.wal.h = h ∧ γw.walK.sd = sdK ∧ γw.sdo = sdO ∧ γw.ss = ss ∧ …`. The pins become two laws:
+  `isRaftNode`'s received-snapshot hook `□ (∀ j, (∀ γd, ⌜γ.node.snapLoc γ.id = some γd⌝ -∗ snapSaved γd j) -∗ γ.walK.sd j)`
+  (the plan's `∀ j γd, ⌜…⌝ -∗ snapSaved γd j -∗ sd j` gives nothing for a member without a snapshot directory, where
+  `raftNode__start` still owes `□ sd j`; this form takes `raftNode__start`'s `Hss` as antecedent and implies the plan's),
+  and `rnWalTokA`'s own-snapshot hook `□ (∀ j, γ.sdo j -∗ γ.walK.sd j) ∗ ⌜γ.sdo = fun _ => iprop(True)⌝` (the evidence
+  pinned until (3b)'s step 5). `NodeStartSpec`/`NodeStartSpecR` take `sdK sdO` and the received law (`NodeStartSpecR`
+  also `walSnapDur sdK σ`); `NewServer`/`NewServerR` pass `True`, `True`. Exact texts:
+  `/shared/tmp/coord-03/3b-step2-texts.md`.
+- **Decision.** Coordinator-E OK to start (#84, 7473779xxx); the `Spec/` text pending E's review.

@@ -656,9 +656,6 @@ theorem raftNode.start.wp_proof
           imod srv_snapshotValid_record E.γr.raft γ.node.cl (by rw [HEnR]) l.snap $$ [$HRL $HsvV]
             with #HsvW
           obtain ⟨HwSnap, HwSave, HSeq, HScl⟩ := HwSteps
-          -- (P5) the snapshot directory's durability at the index (`WalNamesK.sd`; trivial until T6)
-          ihave #Hsdi : □ γ.walK.sd l.snap.Metadata'.Index' $$ []
-          · rw [Hsd]; dsimp only; iintro !>; itrivial
           -- (R2b-1 stage 4; P5) the received snapshot's `SaveSnap` (`rnDurK_saveSnap.law`)
           -- (R3-35, S1) its `.snap.db` saved in the member's directory: the node API's `nodeSnapLocal` at the
           -- cluster's directories, the members' (`srvClusterOk`)
@@ -676,6 +673,10 @@ theorem raftNode.start.wp_proof
               first | (rw [HEnR] at h; rw [h]; exact Hd) | (rw [← HEnR] at h; rw [h]; exact Hd)
             iapply (nodeSnapLocal_elem γ.node.cl γ.id γd hsl)
             iexact HsnLoc
+          -- (P5; d6 (3b) step 2: until then by the T6 placeholder `walK.sd = True`) the snapshot directory's
+          -- durability at the index, by `isRaftNode`'s received-snapshot hook
+          ihave #Hsdi : □ γ.walK.sd l.snap.Metadata'.Index' $$ []
+          · iintro !>; iapply Hsd; iexact Hss
           ihave HAU := rnDurK_saveSnap_law_holds γ.node γ.id γ.walK γ.wal.h _ l.snap.Metadata' true HwSnap
             (by have h := Hb61; have := uint_nat_eq l.snap.Metadata'.Index'; omega) $$ Hdur Hwv HsvW Hsdi Hss
           -- (wal-link L3, F2) the received snapshot's metadata canonical: its conf state the voters'
