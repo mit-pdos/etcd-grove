@@ -61,32 +61,7 @@ type Deployment struct {
 }
 
 // WellFormed says whether every program can run on d: the server's address is valid
-// (scw.AddrOk), and the path of defragmentation's temporary database, d.Dir/db.tmp, is one Linux
-// accepts by its length (pathFits). With a longer d.Dir, every defragmentation's bolt.Open of
-// d.Dir/db.tmp fails with ENAMETOOLONG, so a defragmentation could never succeed (the server
-// would answer each with an error), and the proof's invariant for defragmentation needs that path
-// to fit. Every program returns at once on a d that is not well formed.
+// (scw.AddrOk). Every program returns at once on a d that is not well formed.
 func WellFormed(d Deployment) bool {
-	return scw.AddrOk(d.Server) && pathFits(d.Dir+"/db.tmp")
-}
-
-// pathFits says whether Linux accepts the path p by its length: shorter than PATH_MAX (4096
-// bytes, the terminating NUL included) and no component longer than NAME_MAX (255 bytes): no run
-// of 256 bytes without a '/'. Otherwise a path call on p fails with ENAMETOOLONG.
-func pathFits(p string) bool {
-	if len(p) >= 4096 {
-		return false
-	}
-	run := 0
-	for i := 0; i < len(p); i++ {
-		if p[i] == '/' {
-			run = 0
-		} else {
-			run++
-			if run > 255 {
-				return false
-			}
-		}
-	}
-	return true
+	return scw.AddrOk(d.Server)
 }
