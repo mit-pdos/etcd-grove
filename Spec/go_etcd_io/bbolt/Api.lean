@@ -522,6 +522,42 @@ theorem txBytes_acc (tx : Loc) (γ : BoltName) (q : Qp) (T : TxView) (s : GoSlic
       ∃ dq : DFrac, s ↦*{dq} b ∗ (s ↦*{dq} b -∗ boltTx tx γ q T) := by
   unfold txBytes boltTx; exact txBytesDef_acc _ _ _ _ _ _ _
 
+/-- **A returned slice lent for as long as one likes, against half of the fraction** (R6: a
+corollary of `txBytes_acc` and `boltTx_fractional`, no new trust): `defragdb` holds the value of
+each `Put` from `odb`'s `ForEach` until `tmpdb`'s next `Commit`, keeping a share of `odb`'s
+transaction aside for the loans while `ForEach` runs at its own. -/
+theorem txBytes_lend (tx : Loc) (γ : BoltName) (q : Qp) (T : TxView) (s : GoSlice) (b : GoString) :
+    txBytes (GF := GF) tx γ s b ∗ boltTx tx γ q T ⊢
+      ∃ dq : DFrac, s ↦*{dq} b ∗ boltTx tx γ q.half T ∗ (s ↦*{dq} b -∗ boltTx tx γ q.half T) := by
+  have hs : boltTx (GF := GF) tx γ q T ⊢ boltTx tx γ q.half T ∗ boltTx tx γ q.half T := by
+    have h := ((boltTx_fractional (GF := GF) tx γ T).fractional q.half q.half).1
+    rwa [Qp.half_add_half] at h
+  iintro ⟨#Hb, Ht⟩
+  icases hs $$ Ht with ⟨Ht1, Ht2⟩
+  ihave H := txBytes_acc (GF := GF) tx γ q.half T s b $$ [Hb Ht2]
+  · iframe Hb Ht2
+  icases H with ⟨%dq, Hs, Hw⟩
+  iexists dq
+  iframe Hs Ht1 Hw
+
+/-- **The value slice `v` lent to `tx`'s `Put`** (R6; Go: "the value must remain valid for the
+life of the transaction"): `Put` keeps `v` by reference in the transaction's nodes (and a
+`dereference` or `Commit`'s spill copies its bytes). Given back, as `v ↦*{dv} vb`, once `tx` is
+done (`putLoan_done`). Not exclusive: two `Put`s of one slice, each with half of it, hold two
+loans of it. (DRAFT placeholder body: the sealed one is `putLoanDef (bnsOf γ.gs γ.lvl) γ.ns tx v dv
+vb`, `Inv/Loan.lean`, TEXTS.md §2.) -/
+@[no_expose] def putLoan [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (tx : Loc) (γ : BoltName)
+    (v : GoSlice) (dv : DFrac) (vb : GoString) : IProp GF :=
+  iprop(True)
+
+/-- **A `Put`'s value comes back once the transaction is done** (committed, its bytes copied into
+pages, or rolled back, its nodes dropped): `txDone` excludes the live entry of `tx` in bbolt's
+transactions' invariant, whose done entry holds the loans. -/
+theorem putLoan_done (E : CoPset) (tx : Loc) (γ : BoltName) (v : GoSlice) (dv : DFrac)
+    (vb : GoString) (hE : ↑γ.ns ⊆ E) :
+    txDone (GF := GF) tx ∗ putLoan tx γ v dv vb ⊢ |={E}=> v ↦*{dv} vb := by
+  sorry
+
 /-- **A bucket handle's `FillPercent` field** (exported, written by clients: the backend's
 `0.9`), of any handle the transaction gave out, current or not, with the whole transaction: read,
 and written back with any value but a NaN (a NaN passes `node.splitTwo`'s clamp and makes

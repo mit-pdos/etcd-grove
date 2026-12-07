@@ -160,7 +160,8 @@ updates are `⊤ \ ↑γ.ns`).
 * `boltImage bs D` (an opaque pure fact): `bs` is a bbolt file image holding `D`, which `Open`
   reads as `D` (realized with batch 4d's decoders: `BboltCommon.metaOf`, `pageItems`, ...);
   `boltImage_wf`.
-* `putLoan tx γ v dv vb` (exclusive): the value slice `v` lent to a write transaction's `Put` (Go:
+* `putLoan tx γ v dv vb` (not exclusive: two `Put`s of one slice, each with half of it, hold two equal loans;
+  ledger 2026-12-07): the value slice `v` lent to a write transaction's `Put` (Go:
   "the value must remain valid for the life of the transaction"), given back once the transaction
   is done (`putLoan_done`).
 * `txSize tx n` (persistent): `tx.Size()` is `n` (below `2 ^ 48`) and `tx.WriteTo` writes `n` bytes
@@ -526,8 +527,7 @@ def excl.spec [HasExt osFsExt] : Prop :=
   (∀ γ, boltClosed (GF := GF) γ ∗ boltClosed γ ⊢ False) ∧
   (∀ db γ q, boltOpened (GF := GF) db γ 1 ∗ boltOpened db γ q ⊢ False) ∧
   (∀ tx γ p o o' q, bktOwn (GF := GF) tx γ p o 1 ∗ bktOwn tx γ p o' q ⊢ False) ∧
-  (∀ path D D', fileHolds (GF := GF) path D ∗ fileHolds path D' ⊢ False) ∧
-  (∀ tx γ v dv vb, putLoan (GF := GF) tx γ v dv vb ∗ putLoan tx γ v dv vb ⊢ False)
+  (∀ path D D', fileHolds (GF := GF) path D ∗ fileHolds path D' ⊢ False)
 
 /-- **The close right excludes a close** (any share of `boltOpened` is held until the right's
 `Close`, which takes the whole). -/
