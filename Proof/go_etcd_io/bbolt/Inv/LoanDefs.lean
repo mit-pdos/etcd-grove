@@ -71,6 +71,26 @@ def loansAt (g : GName) (bs : GMap Loc BRec) : Prop :=
 theorem srcAt_ne_loan (g : GName) (s : Src) (h : ∀ γ i, s ≠ .loan γ i) : srcAt g s := by
   cases s <;> simp_all [srcAt]
 
+/-- A key no entry of a map over `Nat` has (a new loan's id). -/
+theorem gmapNat_fresh {V : Type} (L : GMap Nat V) : ∃ i, L !! i = none := by
+  refine ⟨L.domList.foldr (· + ·) 0 + 1, ?_⟩
+  cases h : L !! (L.domList.foldr (· + ·) 0 + 1) with
+  | none => rfl
+  | some v =>
+    exfalso
+    have hm := (GMap.mem_dom_list L _).2 (by rw [h]; rfl)
+    have key : ∀ (xs : List Nat) (x : Nat), x ∈ xs → x ≤ xs.foldr (· + ·) 0 := by
+      intro xs x hx
+      induction xs with
+      | nil => cases hx
+      | cons y ys ih =>
+        simp only [List.foldr_cons]
+        rcases List.mem_cons.1 hx with rfl | hx
+        · omega
+        · have := ih hx; omega
+    have := key _ _ hm
+    omega
+
 end loans
 
 section ledger
@@ -169,6 +189,28 @@ theorem loanAuth_back (g : GName) : loanAuth (GF := GF) g 1 ⊢ loansBack g := b
   unfold loanBytes
   rw [dfScale_one]
   exact or_intro_l
+
+/-- **`Put` lends a slice to the ledger** (a new loan): its bytes go into the ledger, the caller
+keeps a half token, a persistent fragment is the entry's source. -/
+theorem loanAuth_lend (g : GName) (v : GoSlice) (dv : DFrac) (vb : List w8) :
+    loanAuth (GF := GF) g 1 ∗ v ↦*{dv} vb ⊢ |==> ∃ i : Nat,
+      loanAuth g 1 ∗ i ↪[g]{#(1 : Qp).half} ((v, dv, vb) : LoanX) ∗ i ↪[g]□ ((v, dv, vb) : LoanX) := by
+  unfold loanAuth
+  iintro ⟨⟨%L, Ha, Hm⟩, Hv⟩
+  obtain ⟨i, hi⟩ := gmapNat_fresh L
+  imod ghost_map_insert i ((v, dv, vb) : LoanX) hi $$ Ha with ⟨Ha, Hf⟩
+  icases (ghostMapElem_halves g i ((v, dv, vb) : LoanX)).1 $$ Hf with ⟨H1, H2⟩
+  imod ghostMapElem_persist i g _ ((v, dv, vb) : LoanX) $$ H2 with #H2
+  imodintro
+  iexists i
+  iframe H1 H2
+  iexists (L.insert i ((v, dv, vb) : LoanX))
+  iframe Ha
+  iapply (BigSepM.bigSepM_insert (M := GMap Nat) (Φ := fun _ x => loanBytes (GF := GF) 1 x) hi).2
+  iframe Hm
+  unfold loanBytes
+  rw [dfScale_one]
+  iexact Hv
 
 end ledger
 
