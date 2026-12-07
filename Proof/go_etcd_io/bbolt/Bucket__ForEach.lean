@@ -46,7 +46,7 @@ private theorem boltTx_db_nn [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (tx :
     · unfold BC.core; unfold isBoltP; icases Hb with ⟨$, -⟩
     ihave %Hnn := BC.core_db_nonnull _ $$ Hcore
     unfold wtxFrac
-    icases Hw with ⟨Hh, Hf, Hvc, Hst, Hbk, Hnl, Hdb, Hm, #Hvo, %Hok⟩
+    icases Hw with ⟨Hh, Hf, Hvc, Hst, Hbk, Hnl, Hdb, Hm, Hln, #Hvo, %Hok⟩
     iexists r.db, _
     iframe Hdb
     isplitr

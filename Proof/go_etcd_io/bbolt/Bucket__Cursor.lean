@@ -51,7 +51,7 @@ theorem Bucket.Cursor.wp_proof (hcur : ∀ [ExtSemantics fsExt] [FsSemOk] [HasEx
     inext
     iintro %cur ⟨%stk, Hc, Hs, Hcap, Hex, -⟩
     unfold wtxFrac
-    icases Hw with ⟨Hh0, Hf, Hvc, Hst, Hbk, Hnl, Hdb, Hmf, #Hvo, %Hfacts⟩
+    icases Hw with ⟨Hh0, Hf, Hvc, Hst, Hbk, Hnl, Hdb, Hmf, Hln, #Hvo, %Hfacts⟩
     ihave #Hvf : viewOf (GF := GF) r X.v $$ []
     · iunfold viewW at Hvo; icases Hvo with ⟨#H1, -⟩; iexact H1
     iapply HΦ

@@ -50,7 +50,7 @@ theorem wtxWQ_db_acc (K : BC) (tx : Loc) (r : TxReg) (m : Bool) (q : Qp) (X : WX
     wtxWQ (GF := GF) K tx r m q X ⊢ tx.[Tx, go!"db"] ↦{DFrac.own (txDbQ q)} K.db ∗ ⌜K.db ≠ null⌝ ∗
       (tx.[Tx, go!"db"] ↦{DFrac.own (txDbQ q)} K.db -∗ wtxWQ K tx r m q X) := by
   unfold wtxWQ wtxCoreQ
-  iintro ⟨⟨#Hpkg, #Hcore, %Hc, #Hreg, Hheap, Hfills, Hbk, Hnl, Hdb, Hvo, Hst⟩, Hvc, Hmap⟩
+  iintro ⟨⟨#Hpkg, #Hcore, %Hc, #Hreg, Hheap, Hfills, Hbk, Hnl, Hdb, Hvo, Hst, Hln⟩, Hvc, Hmap⟩
   have hdb : r.db = K.db := Hc.1
   rw [hdb]
   ihave #Hcore' : isBoltCoreP K.B K.N K.db K.p K.sp K.t0 $$ []
@@ -76,7 +76,7 @@ theorem wtxWQ_root_tx_db (K : BC) (tx : Loc) (r : TxReg) (m : Bool) (q : Qp) (X 
   have htx : R.bv.tx' = tx := (hok.2.2.1 X.rl R hb).1
   have he : X.rl = R.bv.tx'.[Tx, go!"root"] := by rw [htx]; exact hok.1
   unfold wtxWQ wtxCoreQ
-  iintro ⟨⟨#Hpkg, #Hcore, %Hc, #Hreg, Hheap, Hfills, Hbk, Hnl, Hdb, Hvo, Hst⟩, Hvc, Hmap⟩
+  iintro ⟨⟨#Hpkg, #Hcore, %Hc, #Hreg, Hheap, Hfills, Hbk, Hnl, Hdb, Hvo, Hst, Hln⟩, Hvc, Hmap⟩
   icases wtxHeap_bkt_obj_acc tx (DFrac.own q) X X.rl R (bobjs_bkt X.t X.rl R hb) $$ Hheap
     with ⟨Ho, Hhback⟩
   isimp only [objOwn] at Ho
@@ -112,7 +112,7 @@ theorem wtxWQ_root_tx_stats (K : BC) (tx : Loc) (r : TxReg) (m : Bool) (q : Qp) 
   have htx : R.bv.tx' = tx := (hok.2.2.1 X.rl R hb).1
   have he : X.rl = R.bv.tx'.[Tx, go!"root"] := by rw [htx]; exact hok.1
   unfold wtxWQ wtxCoreQ
-  iintro ⟨⟨#Hpkg, #Hcore, %Hc, #Hreg, Hheap, Hfills, Hbk, Hnl, Hdb, Hvo, Hst⟩, Hvc, Hmap⟩
+  iintro ⟨⟨#Hpkg, #Hcore, %Hc, #Hreg, Hheap, Hfills, Hbk, Hnl, Hdb, Hvo, Hst, Hln⟩, Hvc, Hmap⟩
   icases wtxHeap_bkt_obj_acc tx (DFrac.own q) X X.rl R (bobjs_bkt X.t X.rl R hb) $$ Hheap
     with ⟨Ho, Hhback⟩
   isimp only [objOwn] at Ho

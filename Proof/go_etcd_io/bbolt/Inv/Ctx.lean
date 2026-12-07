@@ -39,6 +39,63 @@ structure BC where
   sp : Loc
   t0 : Nat
 
+section loansPure
+variable [GooseExts]
+
+/-! ### The loan ledger's name clause kept (R6) -/
+
+/-- Every value source of a node's entries is the ledger `g`'s. -/
+def srcsAt (g : GName) (ws : List WEntry) : Prop := ∀ w ∈ ws, srcAt g w.vs
+
+theorem loansAt_node {g : GName} {bs : GMap Loc BRec} (h : loansAt g bs) {bl : Loc} {B : BRec}
+    {l : Loc} {rn : NRec} (hB : bs !! bl = some B) (hr : B.ns !! l = some rn) : srcsAt g rn.ws :=
+  h bl B l rn hB hr
+
+/-- A bucket's record whose nodes' loans are the ledger's. -/
+theorem loansAt_setBkt {g : GName} {X : WX} (h : loansAt g X.t.bs) (bl : Loc) (B' : BRec)
+    (hB : ∀ l rn, B'.ns !! l = some rn → srcsAt g rn.ws) : loansAt g (X.setBkt bl B').t.bs := by
+  intro bl' B l rn hB' hr
+  simp only [WX.setBkt] at hB'
+  by_cases he : bl = bl'
+  · subst he; rw [GMap.lookup_insert] at hB'; cases hB'; exact hB l rn hr
+  · rw [GMap.lookup_insert_ne _ _ he] at hB'; exact h bl' B l rn hB' hr
+
+/-- A node's record whose loans are the ledger's. -/
+theorem loansAt_setNode {g : GName} {X : WX} (h : loansAt g X.t.bs) (bl l : Loc) (rn : NRec)
+    (hr : srcsAt g rn.ws) : loansAt g (X.setNode bl l rn).t.bs := by
+  unfold WX.setNode
+  split
+  · exact h
+  · rename_i B hB
+    refine loansAt_setBkt h bl _ fun l' rn' hl' => ?_
+    by_cases he : l = l'
+    · subst he; rw [GMap.lookup_insert] at hl'; cases hl'; exact hr
+    · rw [GMap.lookup_insert_ne _ _ he] at hl'; exact h bl B l' rn' hB hl'
+
+/-- A remap keeps the ledger's name clause (a loan is no view source). -/
+theorem loansAt_rebase {g : GName} {X : WX} (h : loansAt g X.t.bs) (b : Loc) :
+    loansAt g (X.rebase b).t.bs := by
+  intro bl B l rn hB hr w hw
+  simp only [WX.rebase, GMap.lookup_fmap] at hB
+  cases hB0 : X.t.bs !! bl with
+  | none => simp [hB0] at hB
+  | some B0 =>
+    simp only [hB0, Option.map_some, Option.some.injEq] at hB
+    subst hB
+    simp only [BRec.unview, GMap.lookup_fmap] at hr
+    cases hr0 : B0.ns !! l with
+    | none => simp [hr0] at hr
+    | some rn0 =>
+      simp only [hr0, Option.map_some, Option.some.injEq] at hr
+      subst hr
+      simp only [List.mem_map] at hw
+      obtain ⟨w0, hw0, rfl⟩ := hw
+      have h0 := h bl B0 l rn0 hB0 hr0 w0 hw0
+      revert h0
+      cases w0.vs <;> simp [Src.unview, srcAt]
+
+end loansPure
+
 section ctx
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
@@ -142,58 +199,6 @@ def wtxCoreQ (K : BC) (tx : Loc) (r : TxReg) (m : Bool) (q : Qp) (X : WX) : IPro
     hdlAuth r q X.handles ∗ nlAuth r q X.nloc ∗
     tx.[Tx, go!"db"] ↦{DFrac.own (txDbQ q)} r.db ∗ viewBase r X.v ∗ statsTok r m q ∗
     loanL r.n.loan q X.t.bs)
-
-/-! ### The loan ledger's name clause kept (R6) -/
-
-/-- Every value source of a node's entries is the ledger `g`'s. -/
-def srcsAt (g : GName) (ws : List WEntry) : Prop := ∀ w ∈ ws, srcAt g w.vs
-
-theorem loansAt_node {g : GName} {bs : GMap Loc BRec} (h : loansAt g bs) {bl : Loc} {B : BRec}
-    {l : Loc} {rn : NRec} (hB : bs !! bl = some B) (hr : B.ns !! l = some rn) : srcsAt g rn.ws :=
-  h bl B l rn hB hr
-
-/-- A bucket's record whose nodes' loans are the ledger's. -/
-theorem loansAt_setBkt {g : GName} {X : WX} (h : loansAt g X.t.bs) (bl : Loc) (B' : BRec)
-    (hB : ∀ l rn, B'.ns !! l = some rn → srcsAt g rn.ws) : loansAt g (X.setBkt bl B').t.bs := by
-  intro bl' B l rn hB' hr
-  simp only [WX.setBkt] at hB'
-  by_cases he : bl = bl'
-  · subst he; rw [GMap.lookup_insert] at hB'; cases hB'; exact hB l rn hr
-  · rw [GMap.lookup_insert_ne _ _ he] at hB'; exact h bl' B l rn hB' hr
-
-/-- A node's record whose loans are the ledger's. -/
-theorem loansAt_setNode {g : GName} {X : WX} (h : loansAt g X.t.bs) (bl l : Loc) (rn : NRec)
-    (hr : srcsAt g rn.ws) : loansAt g (X.setNode bl l rn).t.bs := by
-  unfold WX.setNode
-  split
-  · exact h
-  · rename_i B hB
-    refine loansAt_setBkt h bl _ fun l' rn' hl' => ?_
-    by_cases he : l = l'
-    · subst he; rw [GMap.lookup_insert] at hl'; cases hl'; exact hr
-    · rw [GMap.lookup_insert_ne _ _ he] at hl'; exact h bl B l' rn' hB hl'
-
-/-- A remap keeps the ledger's name clause (a loan is no view source). -/
-theorem loansAt_rebase {g : GName} {X : WX} (h : loansAt g X.t.bs) (b : Loc) :
-    loansAt g (X.rebase b).t.bs := by
-  intro bl B l rn hB hr w hw
-  simp only [WX.rebase, GMap.lookup_fmap] at hB
-  cases hB0 : X.t.bs !! bl with
-  | none => simp [hB0] at hB
-  | some B0 =>
-    simp only [hB0, Option.map_some, Option.some.injEq] at hB
-    subst hB
-    simp only [BRec.unview, GMap.lookup_fmap] at hr
-    cases hr0 : B0.ns !! l with
-    | none => simp [hr0] at hr
-    | some rn0 =>
-      simp only [hr0, Option.map_some, Option.some.injEq] at hr
-      subst hr
-      simp only [List.mem_map] at hw
-      obtain ⟨w0, hw0, rfl⟩ := hw
-      have h0 := h bl B0 l rn0 hB0 hr0 w0 hw0
-      revert h0
-      cases w0.vs <;> simp [Src.unview, srcAt]
 
 theorem loanL_rebase {g : GName} {q : Qp} (X : WX) (b : Loc) :
     loanL (GF := GF) g q X.t.bs ⊢ loanL g q (X.rebase b).t.bs := by

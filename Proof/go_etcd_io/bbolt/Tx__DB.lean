@@ -50,7 +50,7 @@ private theorem boltTxDef_db_acc [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (
   split
   · iintro ⟨%db, %p, %sp, %t0, %r, %c, %X, %Hc, #Hreg, #Hb, Hv, Hex, Hw⟩
     unfold wtxFrac
-    icases Hw with ⟨Hh, Hf, Hvc, Hst, Hbk, Hnl, Hdb, Hm, #Hvo, %Hok⟩
+    icases Hw with ⟨Hh, Hf, Hvc, Hst, Hbk, Hnl, Hdb, Hm, Hln, #Hvo, %Hok⟩
     iexists r
     iframe Hreg Hdb
     iintro Hdb
