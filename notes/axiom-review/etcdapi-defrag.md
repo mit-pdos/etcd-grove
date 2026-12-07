@@ -222,3 +222,29 @@ assume of the shared state and what it must leave):
 step `defrag` takes now has a proved law (lend; copy over `dataFits`; unlend on a failure before `db.Close()`;
 close; rename of `db.tmp` over `db`; `syncDir`, proved; reopen with `δ := n`), so the axiom is closer to its proof,
 which still needs `defragdb.spec` (stated, unproved: R6) and the durable non-crash `Close` (R4, `fileHoldsMDurC`).
+
+## H66: non-author re-review over W5's vocabulary (2026-12-06, branch `i88w-w5b/2026-12-06` @ 673d03032e)
+
+Writer: H66, a fresh reader (not the author of the texts nor of the change; read H64's note only after forming
+its view). **Verdict: survives**: no execution of the real Go code violates what the axiom now claims.
+
+1. **`lent c evs` pins the log.** `defrag` holds `s.mu`'s write lock from `s.mu.Lock()` (`server.go:388`, released
+   by `defer`) over the whole window, `os.Remove(db.tmp)` (392) to `s.db = db` (424), codeErr returns and panics
+   included. Every path reaching `Begin`/`View`/`Commit` on `s.db` runs under serve's `RLock` (470, `defer`):
+   `oneShot`, `view`, `shared` (its goroutines joined by `wg.Wait()` before the rollback), the session
+   (`serveSession`'s `end` and every `rollback` before the deferred `RUnlock`); the decode-error returns append
+   nothing; `snapshot` opens `dir/snap`, another database; `reqDefrag` is dispatched before the `RLock`; `Server`
+   opens `db` before any `serve`. In the logic every appending law (read, reset, commit) and the raise need
+   `live`; the only other moves of the log are defrag's reopen and the crash law. So the copy is the whole log's
+   state, durable (`Sync`, rename, `syncDir`) before the reopen's `δ := n`.
+2. **`closed` over `fileHoldsMDurCI`**: weaker; its producers give `fileHoldsMDurC`, its consumers (the reopen's
+   `openFileC`, the proved crash law) need no more. No Go behaviour involved.
+3. **`LogWf.fits`**: a state changes only by a commit, which needs `askedCommit` and so `txnKeepsFits`, minted
+   from the checker's `opOk` operations; the empty start and crash truncation keep it. Defrag appends nothing.
+   Of `defragdb`'s three panics, `fits` excludes the `Put` (356) and `CreateBucketIfNotExists` (337) ones; the
+   third (333, a root name that is not a bucket) is excluded by the root holding only buckets, not by `dataFits`
+   (a refinement of H64's point 3).
+4. **`askedCommit`'s `⌜txnKeepsFits t⌝`**: neutral for defrag; its two minters (`oneShot`, session) are proved.
+
+Agrees with H64's note on all four points; re-checked H64's "H37 §2" claim path by path. Open in the proof, not
+falsities: R4 (durable non-crash `Close` of the NoSync copy) and R6 (borrowed slices across the copy's commits).
