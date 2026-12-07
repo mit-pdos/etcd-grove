@@ -98,10 +98,12 @@ server, borrow from that same pool, so it exists once the member is up, not only
 def memberUpL (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF)
     (id : w64) (m : lease.Mode) (γl : GName) : IProp GF :=
   iprop(∃ (E : apply.AEnv GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γw : GName),
-    ⌜envAgree E E₀ ∧ E.authOn = false ∧ cfg.Logger' = lg ∧ cfg.TracerOptions' = slice.nil ∧
-      cfg.WatchProgressNotifyInterval' = 0 ∧ mvcc.api.mvccLeases E.γ = γl⌝ ∗
+    ⌜envAgree E E₀ ∧ ρ.kv.au = false ∧ (∃ γa, E.authMode = .on γa) ∧ cfg.Logger' = lg ∧
+      cfg.TracerOptions' = slice.nil ∧
+      cfg.WatchProgressNotifyInterval' = 0 ∧ mvcc.api.mvccLeases E.γ = γl ∧ cfg.MaxTxnOps' = W64 128⌝ ∗
     srvRunPool s E ρ.rd ∗ srvRevokeBuilt s E ∗ clusterVersionOk s ∗
-    isServerReq s E { ρ with wait := γw } ∗ isServerRead s E ρ.rd ∗ srvGoRes s ∗ srvLgReader s ∗
+    isServerReqM ρ.kv.au s E { ρ with wait := γw } ∗ isServerReadM ρ.kv.au s E ρ.rd ∗ srvAuthLb s E ∗
+    srvGoRes s ∗ srvLgReader s ∗
     ([∗list] _x ∈ List.replicate memberReadN (), srvReadReader s ρ.rd) ∗
     srvWatchBuilt s E ∗ srvServeFacts s E cfg ∗
     srvBemuReader s ∗
@@ -116,10 +118,12 @@ right at `Start`'s request `srvStopReqK K … w` (some `w`). At `K = false` it i
 def memberUpLK (K : Bool) (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF)
     (id : w64) (m : lease.Mode) (γl : GName) : IProp GF :=
   iprop(∃ (E : apply.AEnv GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γw : GName),
-    ⌜envAgree E E₀ ∧ E.authOn = false ∧ cfg.Logger' = lg ∧ cfg.TracerOptions' = slice.nil ∧
-      cfg.WatchProgressNotifyInterval' = 0 ∧ mvcc.api.mvccLeases E.γ = γl⌝ ∗
+    ⌜envAgree E E₀ ∧ ρ.kv.au = false ∧ (∃ γa, E.authMode = .on γa) ∧ cfg.Logger' = lg ∧
+      cfg.TracerOptions' = slice.nil ∧
+      cfg.WatchProgressNotifyInterval' = 0 ∧ mvcc.api.mvccLeases E.γ = γl ∧ cfg.MaxTxnOps' = W64 128⌝ ∗
     srvRunPool s E ρ.rd ∗ srvRevokeBuilt s E ∗ clusterVersionOk s ∗
-    isServerReq s E { ρ with wait := γw } ∗ isServerRead s E ρ.rd ∗ srvGoRes s ∗ srvLgReader s ∗
+    isServerReqM ρ.kv.au s E { ρ with wait := γw } ∗ isServerReadM ρ.kv.au s E ρ.rd ∗ srvAuthLb s E ∗
+    srvGoRes s ∗ srvLgReader s ∗
     ([∗list] _x ∈ List.replicate memberReadN (), srvReadReader s ρ.rd) ∗
     srvWatchBuilt s E ∗ srvServeFacts s E cfg ∗
     srvBemuReader s ∗
@@ -134,7 +138,7 @@ theorem memberUpLK_false (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : 
   iintro H
   iunfold memberUpLK at H
   iunfold memberUpL
-  icases H with ⟨%E, %cfg, %γw, %HE, Hstk, Hrs, Hcvo, Hreq, Hrd, Hgo, Hlr, Hrr, Hwb, Hsf, Hbemu, Hpc, Hlrd,
+  icases H with ⟨%E, %cfg, %γw, %HE, Hstk, Hrs, Hcvo, Hreq, Hrd, Hlb, Hgo, Hlr, Hrr, Hwb, Hsf, Hbemu, Hpc, Hlrd,
     ⟨%dd, %w, Hright⟩, #Hcca⟩
   iexists E, cfg, γw
   isplitr
@@ -145,7 +149,7 @@ theorem memberUpLK_false (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : 
   · iexact Hrs
   isplitl [Hcvo]
   · iexact Hcvo
-  iframe Hreq Hrd Hgo Hlr Hrr Hwb Hsf Hbemu Hpc Hlrd Hcca
+  iframe Hreq Hrd Hlb Hgo Hlr Hrr Hwb Hsf Hbemu Hpc Hlrd Hcca
   iexists dd
   simp only [srvStopReqK, Bool.cond_false]
   iexact Hright
@@ -158,7 +162,7 @@ theorem memberUpL_K (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) 
   iintro H
   iunfold memberUpL at H
   iunfold memberUpLK
-  icases H with ⟨%E, %cfg, %γw, %HE, Hstk, Hrs, Hcvo, Hreq, Hrd, Hgo, Hlr, Hrr, Hwb, Hsf, Hbemu, Hpc, Hlrd,
+  icases H with ⟨%E, %cfg, %γw, %HE, Hstk, Hrs, Hcvo, Hreq, Hrd, Hlb, Hgo, Hlr, Hrr, Hwb, Hsf, Hbemu, Hpc, Hlrd,
     ⟨%dd, Hright⟩, #Hcca⟩
   iexists E, cfg, γw
   isplitr
@@ -169,7 +173,7 @@ theorem memberUpL_K (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) 
   · iexact Hrs
   isplitl [Hcvo]
   · iexact Hcvo
-  iframe Hreq Hrd Hgo Hlr Hrr Hwb Hsf Hbemu Hpc Hlrd Hcca
+  iframe Hreq Hrd Hlb Hgo Hlr Hrr Hwb Hsf Hbemu Hpc Hlrd Hcca
   iexists dd, 0
   simp only [srvStopReqK, Bool.cond_false]
   iexact Hright
@@ -183,7 +187,7 @@ theorem memberUpLK_req (K : Bool) (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv G
       ∃ (on : Bool) (E : apply.AEnv GF) (ρ' : ReqNames), isServerReqM on s E ρ' ∗ srvPeerServeOk s E ρ' := by
   iintro H
   iunfold memberUpLK at H
-  icases H with ⟨%E, %cfg, %γw, %HE, #Hpool, #Hrs, #Hcvo, #Hreq, #Hrd, Hgo, Hlg, Hrr, Hwb, Hsf, Hbemu, Hpc, #Hlrd,
+  icases H with ⟨%E, %cfg, %γw, %HE, #Hpool, #Hrs, #Hcvo, #Hreq, #Hrd, #Hlb, Hgo, Hlg, Hrr, Hwb, Hsf, Hbemu, Hpc, #Hlrd,
     Hright, #Hcca⟩
   ihave #Hl := srvLeaseRd_lessorRd s E lm $$ Hlrd
   icases Hl with ⟨#Hl1, #Hl2⟩
@@ -193,17 +197,17 @@ theorem memberUpLK_req (K : Bool) (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv G
     iexists E, cfg, γw
     isplitr
     · ipureintro; exact HE
-    iframe Hpool Hrs Hcvo Hreq Hrd Hgo Hlg Hrr Hwb Hsf Hbemu Hpc Hlrd Hright Hcca
+    iframe Hpool Hrs Hcvo Hreq Hrd Hlb Hgo Hlg Hrr Hwb Hsf Hbemu Hpc Hlrd Hright Hcca
   isplitl [Hlg]
   · iexact Hlg
-  iexists false, E, { ρ with wait := γw }
+  iexists ρ.kv.au, E, { ρ with wait := γw }
   isplitr
-  · rw [isServerReqM_false]; iexact Hreq
-  iapply srvPeerServeOk_intro false s E { ρ with wait := γw }
+  · iexact Hreq
+  iapply srvPeerServeOk_intro ρ.kv.au s E { ρ with wait := γw }
   isplitr
-  · rw [isServerReqM_false]; iexact Hreq
+  · iexact Hreq
   isplitr
-  · rw [isServerReadM_false]; iexact Hrd
+  · iexact Hrd
   isplitr
   · iexact Hl1
   isplitr
@@ -219,13 +223,15 @@ def memberBuiltL (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γ
     (id : w64) (N : Nat) (served : Bool) (m : lease.Mode) (γl : GName) : IProp GF :=
   iprop(∃ (γA : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF)
       (γrn : RNNames GF) (b : GoInterface) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
-      (γk : GName) (τ : SrvTr GF),
-    ⌜envAgree E E₀ ∧ E.authOn = false ∧ cfg.Logger' = lg ∧ cfg.TracerOptions' = slice.nil ∧
-      cfg.WatchProgressNotifyInterval' = 0 ∧ mvcc.api.mvccLeases E.γ = γl⌝ ∗
+      (γk : GName) (τ : SrvTr GF) (γa : auth.AuthNames),
+    ⌜envAgree E E₀ ∧ E.authMode = .on γa ∧ ρ.rd.kv.au = false ∧ cfg.Logger' = lg ∧
+      cfg.TracerOptions' = slice.nil ∧
+      cfg.WatchProgressNotifyInterval' = 0 ∧ mvcc.api.mvccLeases E.γ = γl ∧ cfg.MaxTxnOps' = W64 128⌝ ∗
     srvServeStock s E ∗
     srvWatchBuilt s E ∗
-    isServerBuilt s γA ci TM E ρ ρ.rd (srvEr ρ E₀ (W64 0) (W64 0) bootKV id (srvTrKey γn γk) (srvTrStopK γk))
-      γrn b (W64 0) (W64 0) (W64 0) bootKV N ∗
+    isServerBuiltM s γA ci TM E ρ ρ.rd
+      (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk) (srvTrStopK γk))
+      γrn b (W64 0) (W64 0) (W64 0) bootKVOn N ∗
     srvServeBuilt s E cfg ∗ srvSVRes s E ∗ srvMonitorsOff s ∗ srvMonitorRes s ∗
     srvReadyCloser s E ∗ srvNetMember γn s id τ ∗ srvTrTok γn τ ∗
     memberPeerServeRes γn τ served ∗

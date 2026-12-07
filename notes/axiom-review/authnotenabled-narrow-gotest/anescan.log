@@ -1,0 +1,244 @@
+Functions that read auth.ErrAuthNotEnabled:
+  (*go.etcd.io/etcd/server/v3/auth.authStore).Authenticate (/home/ubuntu/.claude-C/jobs/fd2397cc/tmp/etcd-src/server/auth/store.go:339:15)
+  (*go.etcd.io/etcd/server/v3/auth.authStore).CheckPassword (/home/ubuntu/.claude-C/jobs/fd2397cc/tmp/etcd-src/server/auth/store.go:367:13)
+  (*go.etcd.io/etcd/server/v3/etcdserver.EtcdServer).Authenticate (/home/ubuntu/.claude-C/jobs/fd2397cc/tmp/etcd-src/server/etcdserver/v3_server.go:888:31)
+  go.etcd.io/etcd/server/v3/etcdserver/api/v3rpc.init (/home/ubuntu/.claude-C/jobs/fd2397cc/tmp/etcd-src/server/etcdserver/api/v3rpc/util.go:88:7)
+
+Functions that can return it (result index):
+  (*go.etcd.io/etcd/server/v3/auth.authStore).Authenticate #1
+  (*go.etcd.io/etcd/server/v3/auth.authStore).CheckPassword #1
+  (*go.etcd.io/etcd/server/v3/etcdserver.EtcdServer).Alarm #1
+  (*go.etcd.io/etcd/server/v3/etcdserver.EtcdServer).AuthDisable #1
+  (*go.etcd.io/etcd/server/v3/etcdserver.EtcdServer).AuthEnable #1
+  (*go.etcd.io/etcd/server/v3/etcdserver.EtcdServer).AuthStatus #1
+  (*go.etcd.io/etcd/server/v3/etcdserver.EtcdServer).Authenticate #1
+  (*go.etcd.io/etcd/server/v3/etcdserver.EtcdServer).Compact #1
+  (*go.etcd.io/etcd/server/v3/etcdserver.EtcdServer).DeleteRange #1
+  (*go.etcd.io/etcd/server/v3/etcdserver.EtcdServer).Downgrade #1
+  (*go.etcd.io/etcd/server/v3/etcdserver.EtcdServer).LeaseGrant #1
+  (*go.etcd.io/etcd/server/v3/etcdserver.EtcdServer).LeaseRevoke #1
+  (*go.etcd.io/etcd/server/v3/etcdserver.EtcdServer).Put #1
+  (*go.etcd.io/etcd/server/v3/etcdserver.EtcdServer).RoleAdd #1
+  (*go.etcd.io/etcd/server/v3/etcdserver.EtcdServer).RoleDelete #1
+  (*go.etcd.io/etcd/server/v3/etcdserver.EtcdServer).RoleGet #1
+  (*go.etcd.io/etcd/server/v3/etcdserver.EtcdServer).RoleGrantPermission #1
+  (*go.etcd.io/etcd/server/v3/etcdserver.EtcdServer).RoleList #1
+  (*go.etcd.io/etcd/server/v3/etcdserver.EtcdServer).RoleRevokePermission #1
+  (*go.etcd.io/etcd/server/v3/etcdserver.EtcdServer).Txn #1
+  (*go.etcd.io/etcd/server/v3/etcdserver.EtcdServer).UserAdd #1
+  (*go.etcd.io/etcd/server/v3/etcdserver.EtcdServer).UserChangePassword #1
+  (*go.etcd.io/etcd/server/v3/etcdserver.EtcdServer).UserDelete #1
+  (*go.etcd.io/etcd/server/v3/etcdserver.EtcdServer).UserGet #1
+  (*go.etcd.io/etcd/server/v3/etcdserver.EtcdServer).UserGrantRole #1
+  (*go.etcd.io/etcd/server/v3/etcdserver.EtcdServer).UserList #1
+  (*go.etcd.io/etcd/server/v3/etcdserver.EtcdServer).UserRevokeRole #1
+  (*go.etcd.io/etcd/server/v3/etcdserver.EtcdServer).downgradeEnable #1
+  (*go.etcd.io/etcd/server/v3/etcdserver.EtcdServer).raftRequest #1
+  (*go.etcd.io/etcd/server/v3/etcdserver.hasherAdapter).Alarm #1
+  (*go.etcd.io/etcd/server/v3/etcdserver.hasherAdapter).AuthDisable #1
+  (*go.etcd.io/etcd/server/v3/etcdserver.hasherAdapter).AuthEnable #1
+  (*go.etcd.io/etcd/server/v3/etcdserver.hasherAdapter).AuthStatus #1
+  (*go.etcd.io/etcd/server/v3/etcdserver.hasherAdapter).Authenticate #1
+  (*go.etcd.io/etcd/server/v3/etcdserver.hasherAdapter).Compact #1
+  (*go.etcd.io/etcd/server/v3/etcdserver.hasherAdapter).DeleteRange #1
+  (*go.etcd.io/etcd/server/v3/etcdserver.hasherAdapter).Downgrade #1
+  (*go.etcd.io/etcd/server/v3/etcdserver.hasherAdapter).LeaseGrant #1
+  (*go.etcd.io/etcd/server/v3/etcdserver.hasherAdapter).LeaseRevoke #1
+  (*go.etcd.io/etcd/server/v3/etcdserver.hasherAdapter).Put #1
+  (*go.etcd.io/etcd/server/v3/etcdserver.hasherAdapter).RoleAdd #1
+  (*go.etcd.io/etcd/server/v3/etcdserver.hasherAdapter).RoleDelete #1
+  (*go.etcd.io/etcd/server/v3/etcdserver.hasherAdapter).RoleGet #1
+  (*go.etcd.io/etcd/server/v3/etcdserver.hasherAdapter).RoleGrantPermission #1
+  (*go.etcd.io/etcd/server/v3/etcdserver.hasherAdapter).RoleList #1
+  (*go.etcd.io/etcd/server/v3/etcdserver.hasherAdapter).RoleRevokePermission #1
+  (*go.etcd.io/etcd/server/v3/etcdserver.hasherAdapter).Txn #1
+  (*go.etcd.io/etcd/server/v3/etcdserver.hasherAdapter).UserAdd #1
+  (*go.etcd.io/etcd/server/v3/etcdserver.hasherAdapter).UserChangePassword #1
+  (*go.etcd.io/etcd/server/v3/etcdserver.hasherAdapter).UserDelete #1
+  (*go.etcd.io/etcd/server/v3/etcdserver.hasherAdapter).UserGet #1
+  (*go.etcd.io/etcd/server/v3/etcdserver.hasherAdapter).UserGrantRole #1
+  (*go.etcd.io/etcd/server/v3/etcdserver.hasherAdapter).UserList #1
+  (*go.etcd.io/etcd/server/v3/etcdserver.hasherAdapter).UserRevokeRole #1
+  (*go.etcd.io/etcd/server/v3/etcdserver.hasherAdapter).downgradeEnable #1
+  (*go.etcd.io/etcd/server/v3/etcdserver.hasherAdapter).raftRequest #1
+  (*go.etcd.io/etcd/server/v3/etcdserver.serverVersionAdapter).Alarm #1
+  (*go.etcd.io/etcd/server/v3/etcdserver.serverVersionAdapter).AuthDisable #1
+  (*go.etcd.io/etcd/server/v3/etcdserver.serverVersionAdapter).AuthEnable #1
+  (*go.etcd.io/etcd/server/v3/etcdserver.serverVersionAdapter).AuthStatus #1
+  (*go.etcd.io/etcd/server/v3/etcdserver.serverVersionAdapter).Authenticate #1
+  (*go.etcd.io/etcd/server/v3/etcdserver.serverVersionAdapter).Compact #1
+  (*go.etcd.io/etcd/server/v3/etcdserver.serverVersionAdapter).DeleteRange #1
+  (*go.etcd.io/etcd/server/v3/etcdserver.serverVersionAdapter).Downgrade #1
+  (*go.etcd.io/etcd/server/v3/etcdserver.serverVersionAdapter).DowngradeCancel #0
+  (*go.etcd.io/etcd/server/v3/etcdserver.serverVersionAdapter).DowngradeEnable #0
+  (*go.etcd.io/etcd/server/v3/etcdserver.serverVersionAdapter).LeaseGrant #1
+  (*go.etcd.io/etcd/server/v3/etcdserver.serverVersionAdapter).LeaseRevoke #1
+  (*go.etcd.io/etcd/server/v3/etcdserver.serverVersionAdapter).Put #1
+  (*go.etcd.io/etcd/server/v3/etcdserver.serverVersionAdapter).RoleAdd #1
+  (*go.etcd.io/etcd/server/v3/etcdserver.serverVersionAdapter).RoleDelete #1
+  (*go.etcd.io/etcd/server/v3/etcdserver.serverVersionAdapter).RoleGet #1
+  (*go.etcd.io/etcd/server/v3/etcdserver.serverVersionAdapter).RoleGrantPermission #1
+  (*go.etcd.io/etcd/server/v3/etcdserver.serverVersionAdapter).RoleList #1
+  (*go.etcd.io/etcd/server/v3/etcdserver.serverVersionAdapter).RoleRevokePermission #1
+  (*go.etcd.io/etcd/server/v3/etcdserver.serverVersionAdapter).Txn #1
+  (*go.etcd.io/etcd/server/v3/etcdserver.serverVersionAdapter).UserAdd #1
+  (*go.etcd.io/etcd/server/v3/etcdserver.serverVersionAdapter).UserChangePassword #1
+  (*go.etcd.io/etcd/server/v3/etcdserver.serverVersionAdapter).UserDelete #1
+  (*go.etcd.io/etcd/server/v3/etcdserver.serverVersionAdapter).UserGet #1
+  (*go.etcd.io/etcd/server/v3/etcdserver.serverVersionAdapter).UserGrantRole #1
+  (*go.etcd.io/etcd/server/v3/etcdserver.serverVersionAdapter).UserList #1
+  (*go.etcd.io/etcd/server/v3/etcdserver.serverVersionAdapter).UserRevokeRole #1
+  (*go.etcd.io/etcd/server/v3/etcdserver.serverVersionAdapter).downgradeEnable #1
+  (*go.etcd.io/etcd/server/v3/etcdserver.serverVersionAdapter).raftRequest #1
+  (*go.etcd.io/etcd/server/v3/etcdserver/apply.applierV3Capped).Authenticate #1
+  (*go.etcd.io/etcd/server/v3/etcdserver/apply.applierV3Corrupt).Authenticate #1
+  (*go.etcd.io/etcd/server/v3/etcdserver/apply.applierV3backend).Authenticate #1
+  (*go.etcd.io/etcd/server/v3/etcdserver/apply.authApplierV3).Authenticate #1
+  (*go.etcd.io/etcd/server/v3/etcdserver/apply.quotaApplierV3).Authenticate #1
+  (*go.etcd.io/etcd/server/v3/etcdserver/version.Manager).DowngradeCancel #0
+  (*go.etcd.io/etcd/server/v3/etcdserver/version.Manager).DowngradeEnable #0
+  (go.etcd.io/etcd/server/v3/etcdserver.hasherAdapter).Alarm #1
+  (go.etcd.io/etcd/server/v3/etcdserver.hasherAdapter).AuthDisable #1
+  (go.etcd.io/etcd/server/v3/etcdserver.hasherAdapter).AuthEnable #1
+  (go.etcd.io/etcd/server/v3/etcdserver.hasherAdapter).AuthStatus #1
+  (go.etcd.io/etcd/server/v3/etcdserver.hasherAdapter).Authenticate #1
+  (go.etcd.io/etcd/server/v3/etcdserver.hasherAdapter).Compact #1
+  (go.etcd.io/etcd/server/v3/etcdserver.hasherAdapter).DeleteRange #1
+  (go.etcd.io/etcd/server/v3/etcdserver.hasherAdapter).Downgrade #1
+  (go.etcd.io/etcd/server/v3/etcdserver.hasherAdapter).LeaseGrant #1
+  (go.etcd.io/etcd/server/v3/etcdserver.hasherAdapter).LeaseRevoke #1
+  (go.etcd.io/etcd/server/v3/etcdserver.hasherAdapter).Put #1
+  (go.etcd.io/etcd/server/v3/etcdserver.hasherAdapter).RoleAdd #1
+  (go.etcd.io/etcd/server/v3/etcdserver.hasherAdapter).RoleDelete #1
+  (go.etcd.io/etcd/server/v3/etcdserver.hasherAdapter).RoleGet #1
+  (go.etcd.io/etcd/server/v3/etcdserver.hasherAdapter).RoleGrantPermission #1
+  (go.etcd.io/etcd/server/v3/etcdserver.hasherAdapter).RoleList #1
+  (go.etcd.io/etcd/server/v3/etcdserver.hasherAdapter).RoleRevokePermission #1
+  (go.etcd.io/etcd/server/v3/etcdserver.hasherAdapter).Txn #1
+  (go.etcd.io/etcd/server/v3/etcdserver.hasherAdapter).UserAdd #1
+  (go.etcd.io/etcd/server/v3/etcdserver.hasherAdapter).UserChangePassword #1
+  (go.etcd.io/etcd/server/v3/etcdserver.hasherAdapter).UserDelete #1
+  (go.etcd.io/etcd/server/v3/etcdserver.hasherAdapter).UserGet #1
+  (go.etcd.io/etcd/server/v3/etcdserver.hasherAdapter).UserGrantRole #1
+  (go.etcd.io/etcd/server/v3/etcdserver.hasherAdapter).UserList #1
+  (go.etcd.io/etcd/server/v3/etcdserver.hasherAdapter).UserRevokeRole #1
+  (go.etcd.io/etcd/server/v3/etcdserver.hasherAdapter).downgradeEnable #1
+  (go.etcd.io/etcd/server/v3/etcdserver.hasherAdapter).raftRequest #1
+  (go.etcd.io/etcd/server/v3/etcdserver.serverVersionAdapter).Alarm #1
+  (go.etcd.io/etcd/server/v3/etcdserver.serverVersionAdapter).AuthDisable #1
+  (go.etcd.io/etcd/server/v3/etcdserver.serverVersionAdapter).AuthEnable #1
+  (go.etcd.io/etcd/server/v3/etcdserver.serverVersionAdapter).AuthStatus #1
+  (go.etcd.io/etcd/server/v3/etcdserver.serverVersionAdapter).Authenticate #1
+  (go.etcd.io/etcd/server/v3/etcdserver.serverVersionAdapter).Compact #1
+  (go.etcd.io/etcd/server/v3/etcdserver.serverVersionAdapter).DeleteRange #1
+  (go.etcd.io/etcd/server/v3/etcdserver.serverVersionAdapter).Downgrade #1
+  (go.etcd.io/etcd/server/v3/etcdserver.serverVersionAdapter).LeaseGrant #1
+  (go.etcd.io/etcd/server/v3/etcdserver.serverVersionAdapter).LeaseRevoke #1
+  (go.etcd.io/etcd/server/v3/etcdserver.serverVersionAdapter).Put #1
+  (go.etcd.io/etcd/server/v3/etcdserver.serverVersionAdapter).RoleAdd #1
+  (go.etcd.io/etcd/server/v3/etcdserver.serverVersionAdapter).RoleDelete #1
+  (go.etcd.io/etcd/server/v3/etcdserver.serverVersionAdapter).RoleGet #1
+  (go.etcd.io/etcd/server/v3/etcdserver.serverVersionAdapter).RoleGrantPermission #1
+  (go.etcd.io/etcd/server/v3/etcdserver.serverVersionAdapter).RoleList #1
+  (go.etcd.io/etcd/server/v3/etcdserver.serverVersionAdapter).RoleRevokePermission #1
+  (go.etcd.io/etcd/server/v3/etcdserver.serverVersionAdapter).Txn #1
+  (go.etcd.io/etcd/server/v3/etcdserver.serverVersionAdapter).UserAdd #1
+  (go.etcd.io/etcd/server/v3/etcdserver.serverVersionAdapter).UserChangePassword #1
+  (go.etcd.io/etcd/server/v3/etcdserver.serverVersionAdapter).UserDelete #1
+  (go.etcd.io/etcd/server/v3/etcdserver.serverVersionAdapter).UserGet #1
+  (go.etcd.io/etcd/server/v3/etcdserver.serverVersionAdapter).UserGrantRole #1
+  (go.etcd.io/etcd/server/v3/etcdserver.serverVersionAdapter).UserList #1
+  (go.etcd.io/etcd/server/v3/etcdserver.serverVersionAdapter).UserRevokeRole #1
+  (go.etcd.io/etcd/server/v3/etcdserver.serverVersionAdapter).downgradeEnable #1
+  (go.etcd.io/etcd/server/v3/etcdserver.serverVersionAdapter).raftRequest #1
+  (go.etcd.io/etcd/server/v3/etcdserver/apply.applierV3Capped).Authenticate #1
+  (go.etcd.io/etcd/server/v3/etcdserver/apply.applierV3Corrupt).Authenticate #1
+  (go.etcd.io/etcd/server/v3/etcdserver/apply.authApplierV3).Authenticate #1
+  (go.etcd.io/etcd/server/v3/etcdserver/apply.quotaApplierV3).Authenticate #1
+
+Struct fields it can be stored in:
+  go.etcd.io/etcd/server/v3/etcdserver/apply.Result field 1
+
+Other escapes (for review):
+  argument of errors.Is in (*go.etcd.io/etcd/server/v3/etcdserver.EtcdServer).Authenticate at /home/ubuntu/.claude-C/jobs/fd2397cc/tmp/etcd-src/server/etcdserver/v3_server.go:888:20
+  argument of errors.Is in (*go.etcd.io/etcd/server/v3/etcdserver.EtcdServer).applyEntryNormal at /home/ubuntu/.claude-C/jobs/fd2397cc/tmp/etcd-src/server/etcdserver/server.go:2019:18
+  argument of errors.Is in (*go.etcd.io/etcd/server/v3/etcdserver.EtcdServer).updateClusterVersionV3 at /home/ubuntu/.claude-C/jobs/fd2397cc/tmp/etcd-src/server/etcdserver/server.go:2361:19
+  argument of errors.Is in (*go.etcd.io/etcd/server/v3/etcdserver.EtcdServer).updateClusterVersionV3 at /home/ubuntu/.claude-C/jobs/fd2397cc/tmp/etcd-src/server/etcdserver/server.go:2365:19
+  argument of errors.Is in (*go.etcd.io/etcd/server/v3/etcdserver/api/v3compactor.Periodic).Run$1 at /home/ubuntu/.claude-C/jobs/fd2397cc/tmp/etcd-src/server/etcdserver/api/v3compactor/periodic.go:143:30
+  argument of errors.Is in (*go.etcd.io/etcd/server/v3/etcdserver/api/v3compactor.Revision).Run$1 at /home/ubuntu/.claude-C/jobs/fd2397cc/tmp/etcd-src/server/etcdserver/api/v3compactor/revision.go:93:30
+  argument of errors.Is in (*go.etcd.io/etcd/server/v3/etcdserver/apply.uberApplier).dispatch$1 at /home/ubuntu/.claude-C/jobs/fd2397cc/tmp/etcd-src/server/etcdserver/apply/uber_applier.go:97:40
+  argument of go.etcd.io/etcd/server/v3/etcdserver/api/v3rpc.togRPCError in (*go.etcd.io/etcd/server/v3/etcdserver/api/v3rpc.AuthServer).AuthDisable at /home/ubuntu/.claude-C/jobs/fd2397cc/tmp/etcd-src/server/etcdserver/api/v3rpc/auth.go:46:26 (not followed: util.go:98-107 returns its argument only when errors.Is(err, context.Canceled|DeadlineExceeded), false for an errors.New error; otherwise toGRPCErrorMap[err] (util.go:88 maps ErrAuthNotEnabled to rpctypes.ErrGRPCAuthNotEnabled) or a new status.Error)
+  argument of go.etcd.io/etcd/server/v3/etcdserver/api/v3rpc.togRPCError in (*go.etcd.io/etcd/server/v3/etcdserver/api/v3rpc.AuthServer).AuthEnable at /home/ubuntu/.claude-C/jobs/fd2397cc/tmp/etcd-src/server/etcdserver/api/v3rpc/auth.go:38:26 (not followed: util.go:98-107 returns its argument only when errors.Is(err, context.Canceled|DeadlineExceeded), false for an errors.New error; otherwise toGRPCErrorMap[err] (util.go:88 maps ErrAuthNotEnabled to rpctypes.ErrGRPCAuthNotEnabled) or a new status.Error)
+  argument of go.etcd.io/etcd/server/v3/etcdserver/api/v3rpc.togRPCError in (*go.etcd.io/etcd/server/v3/etcdserver/api/v3rpc.AuthServer).AuthStatus at /home/ubuntu/.claude-C/jobs/fd2397cc/tmp/etcd-src/server/etcdserver/api/v3rpc/auth.go:54:26 (not followed: util.go:98-107 returns its argument only when errors.Is(err, context.Canceled|DeadlineExceeded), false for an errors.New error; otherwise toGRPCErrorMap[err] (util.go:88 maps ErrAuthNotEnabled to rpctypes.ErrGRPCAuthNotEnabled) or a new status.Error)
+  argument of go.etcd.io/etcd/server/v3/etcdserver/api/v3rpc.togRPCError in (*go.etcd.io/etcd/server/v3/etcdserver/api/v3rpc.AuthServer).Authenticate at /home/ubuntu/.claude-C/jobs/fd2397cc/tmp/etcd-src/server/etcdserver/api/v3rpc/auth.go:62:26 (not followed: util.go:98-107 returns its argument only when errors.Is(err, context.Canceled|DeadlineExceeded), false for an errors.New error; otherwise toGRPCErrorMap[err] (util.go:88 maps ErrAuthNotEnabled to rpctypes.ErrGRPCAuthNotEnabled) or a new status.Error)
+  argument of go.etcd.io/etcd/server/v3/etcdserver/api/v3rpc.togRPCError in (*go.etcd.io/etcd/server/v3/etcdserver/api/v3rpc.AuthServer).RoleAdd at /home/ubuntu/.claude-C/jobs/fd2397cc/tmp/etcd-src/server/etcdserver/api/v3rpc/auth.go:70:26 (not followed: util.go:98-107 returns its argument only when errors.Is(err, context.Canceled|DeadlineExceeded), false for an errors.New error; otherwise toGRPCErrorMap[err] (util.go:88 maps ErrAuthNotEnabled to rpctypes.ErrGRPCAuthNotEnabled) or a new status.Error)
+  argument of go.etcd.io/etcd/server/v3/etcdserver/api/v3rpc.togRPCError in (*go.etcd.io/etcd/server/v3/etcdserver/api/v3rpc.AuthServer).RoleDelete at /home/ubuntu/.claude-C/jobs/fd2397cc/tmp/etcd-src/server/etcdserver/api/v3rpc/auth.go:78:26 (not followed: util.go:98-107 returns its argument only when errors.Is(err, context.Canceled|DeadlineExceeded), false for an errors.New error; otherwise toGRPCErrorMap[err] (util.go:88 maps ErrAuthNotEnabled to rpctypes.ErrGRPCAuthNotEnabled) or a new status.Error)
+  argument of go.etcd.io/etcd/server/v3/etcdserver/api/v3rpc.togRPCError in (*go.etcd.io/etcd/server/v3/etcdserver/api/v3rpc.AuthServer).RoleGet at /home/ubuntu/.claude-C/jobs/fd2397cc/tmp/etcd-src/server/etcdserver/api/v3rpc/auth.go:86:26 (not followed: util.go:98-107 returns its argument only when errors.Is(err, context.Canceled|DeadlineExceeded), false for an errors.New error; otherwise toGRPCErrorMap[err] (util.go:88 maps ErrAuthNotEnabled to rpctypes.ErrGRPCAuthNotEnabled) or a new status.Error)
+  argument of go.etcd.io/etcd/server/v3/etcdserver/api/v3rpc.togRPCError in (*go.etcd.io/etcd/server/v3/etcdserver/api/v3rpc.AuthServer).RoleGrantPermission at /home/ubuntu/.claude-C/jobs/fd2397cc/tmp/etcd-src/server/etcdserver/api/v3rpc/auth.go:110:26 (not followed: util.go:98-107 returns its argument only when errors.Is(err, context.Canceled|DeadlineExceeded), false for an errors.New error; otherwise toGRPCErrorMap[err] (util.go:88 maps ErrAuthNotEnabled to rpctypes.ErrGRPCAuthNotEnabled) or a new status.Error)
+  argument of go.etcd.io/etcd/server/v3/etcdserver/api/v3rpc.togRPCError in (*go.etcd.io/etcd/server/v3/etcdserver/api/v3rpc.AuthServer).RoleList at /home/ubuntu/.claude-C/jobs/fd2397cc/tmp/etcd-src/server/etcdserver/api/v3rpc/auth.go:94:26 (not followed: util.go:98-107 returns its argument only when errors.Is(err, context.Canceled|DeadlineExceeded), false for an errors.New error; otherwise toGRPCErrorMap[err] (util.go:88 maps ErrAuthNotEnabled to rpctypes.ErrGRPCAuthNotEnabled) or a new status.Error)
+  argument of go.etcd.io/etcd/server/v3/etcdserver/api/v3rpc.togRPCError in (*go.etcd.io/etcd/server/v3/etcdserver/api/v3rpc.AuthServer).RoleRevokePermission at /home/ubuntu/.claude-C/jobs/fd2397cc/tmp/etcd-src/server/etcdserver/api/v3rpc/auth.go:102:26 (not followed: util.go:98-107 returns its argument only when errors.Is(err, context.Canceled|DeadlineExceeded), false for an errors.New error; otherwise toGRPCErrorMap[err] (util.go:88 maps ErrAuthNotEnabled to rpctypes.ErrGRPCAuthNotEnabled) or a new status.Error)
+  argument of go.etcd.io/etcd/server/v3/etcdserver/api/v3rpc.togRPCError in (*go.etcd.io/etcd/server/v3/etcdserver/api/v3rpc.AuthServer).UserAdd at /home/ubuntu/.claude-C/jobs/fd2397cc/tmp/etcd-src/server/etcdserver/api/v3rpc/auth.go:118:26 (not followed: util.go:98-107 returns its argument only when errors.Is(err, context.Canceled|DeadlineExceeded), false for an errors.New error; otherwise toGRPCErrorMap[err] (util.go:88 maps ErrAuthNotEnabled to rpctypes.ErrGRPCAuthNotEnabled) or a new status.Error)
+  argument of go.etcd.io/etcd/server/v3/etcdserver/api/v3rpc.togRPCError in (*go.etcd.io/etcd/server/v3/etcdserver/api/v3rpc.AuthServer).UserChangePassword at /home/ubuntu/.claude-C/jobs/fd2397cc/tmp/etcd-src/server/etcdserver/api/v3rpc/auth.go:166:26 (not followed: util.go:98-107 returns its argument only when errors.Is(err, context.Canceled|DeadlineExceeded), false for an errors.New error; otherwise toGRPCErrorMap[err] (util.go:88 maps ErrAuthNotEnabled to rpctypes.ErrGRPCAuthNotEnabled) or a new status.Error)
+  argument of go.etcd.io/etcd/server/v3/etcdserver/api/v3rpc.togRPCError in (*go.etcd.io/etcd/server/v3/etcdserver/api/v3rpc.AuthServer).UserDelete at /home/ubuntu/.claude-C/jobs/fd2397cc/tmp/etcd-src/server/etcdserver/api/v3rpc/auth.go:126:26 (not followed: util.go:98-107 returns its argument only when errors.Is(err, context.Canceled|DeadlineExceeded), false for an errors.New error; otherwise toGRPCErrorMap[err] (util.go:88 maps ErrAuthNotEnabled to rpctypes.ErrGRPCAuthNotEnabled) or a new status.Error)
+  argument of go.etcd.io/etcd/server/v3/etcdserver/api/v3rpc.togRPCError in (*go.etcd.io/etcd/server/v3/etcdserver/api/v3rpc.AuthServer).UserGet at /home/ubuntu/.claude-C/jobs/fd2397cc/tmp/etcd-src/server/etcdserver/api/v3rpc/auth.go:134:26 (not followed: util.go:98-107 returns its argument only when errors.Is(err, context.Canceled|DeadlineExceeded), false for an errors.New error; otherwise toGRPCErrorMap[err] (util.go:88 maps ErrAuthNotEnabled to rpctypes.ErrGRPCAuthNotEnabled) or a new status.Error)
+  argument of go.etcd.io/etcd/server/v3/etcdserver/api/v3rpc.togRPCError in (*go.etcd.io/etcd/server/v3/etcdserver/api/v3rpc.AuthServer).UserGrantRole at /home/ubuntu/.claude-C/jobs/fd2397cc/tmp/etcd-src/server/etcdserver/api/v3rpc/auth.go:150:26 (not followed: util.go:98-107 returns its argument only when errors.Is(err, context.Canceled|DeadlineExceeded), false for an errors.New error; otherwise toGRPCErrorMap[err] (util.go:88 maps ErrAuthNotEnabled to rpctypes.ErrGRPCAuthNotEnabled) or a new status.Error)
+  argument of go.etcd.io/etcd/server/v3/etcdserver/api/v3rpc.togRPCError in (*go.etcd.io/etcd/server/v3/etcdserver/api/v3rpc.AuthServer).UserList at /home/ubuntu/.claude-C/jobs/fd2397cc/tmp/etcd-src/server/etcdserver/api/v3rpc/auth.go:142:26 (not followed: util.go:98-107 returns its argument only when errors.Is(err, context.Canceled|DeadlineExceeded), false for an errors.New error; otherwise toGRPCErrorMap[err] (util.go:88 maps ErrAuthNotEnabled to rpctypes.ErrGRPCAuthNotEnabled) or a new status.Error)
+  argument of go.etcd.io/etcd/server/v3/etcdserver/api/v3rpc.togRPCError in (*go.etcd.io/etcd/server/v3/etcdserver/api/v3rpc.AuthServer).UserRevokeRole at /home/ubuntu/.claude-C/jobs/fd2397cc/tmp/etcd-src/server/etcdserver/api/v3rpc/auth.go:158:26 (not followed: util.go:98-107 returns its argument only when errors.Is(err, context.Canceled|DeadlineExceeded), false for an errors.New error; otherwise toGRPCErrorMap[err] (util.go:88 maps ErrAuthNotEnabled to rpctypes.ErrGRPCAuthNotEnabled) or a new status.Error)
+  argument of go.etcd.io/etcd/server/v3/etcdserver/api/v3rpc.togRPCError in (*go.etcd.io/etcd/server/v3/etcdserver/api/v3rpc.LeaseServer).LeaseGrant at /home/ubuntu/.claude-C/jobs/fd2397cc/tmp/etcd-src/server/etcdserver/api/v3rpc/lease.go:47:26 (not followed: util.go:98-107 returns its argument only when errors.Is(err, context.Canceled|DeadlineExceeded), false for an errors.New error; otherwise toGRPCErrorMap[err] (util.go:88 maps ErrAuthNotEnabled to rpctypes.ErrGRPCAuthNotEnabled) or a new status.Error)
+  argument of go.etcd.io/etcd/server/v3/etcdserver/api/v3rpc.togRPCError in (*go.etcd.io/etcd/server/v3/etcdserver/api/v3rpc.LeaseServer).LeaseRevoke at /home/ubuntu/.claude-C/jobs/fd2397cc/tmp/etcd-src/server/etcdserver/api/v3rpc/lease.go:56:26 (not followed: util.go:98-107 returns its argument only when errors.Is(err, context.Canceled|DeadlineExceeded), false for an errors.New error; otherwise toGRPCErrorMap[err] (util.go:88 maps ErrAuthNotEnabled to rpctypes.ErrGRPCAuthNotEnabled) or a new status.Error)
+  argument of go.etcd.io/etcd/server/v3/etcdserver/api/v3rpc.togRPCError in (*go.etcd.io/etcd/server/v3/etcdserver/api/v3rpc.kvServer).Compact at /home/ubuntu/.claude-C/jobs/fd2397cc/tmp/etcd-src/server/etcdserver/api/v3rpc/key.go:146:26 (not followed: util.go:98-107 returns its argument only when errors.Is(err, context.Canceled|DeadlineExceeded), false for an errors.New error; otherwise toGRPCErrorMap[err] (util.go:88 maps ErrAuthNotEnabled to rpctypes.ErrGRPCAuthNotEnabled) or a new status.Error)
+  argument of go.etcd.io/etcd/server/v3/etcdserver/api/v3rpc.togRPCError in (*go.etcd.io/etcd/server/v3/etcdserver/api/v3rpc.kvServer).DeleteRange at /home/ubuntu/.claude-C/jobs/fd2397cc/tmp/etcd-src/server/etcdserver/api/v3rpc/key.go:111:26 (not followed: util.go:98-107 returns its argument only when errors.Is(err, context.Canceled|DeadlineExceeded), false for an errors.New error; otherwise toGRPCErrorMap[err] (util.go:88 maps ErrAuthNotEnabled to rpctypes.ErrGRPCAuthNotEnabled) or a new status.Error)
+  argument of go.etcd.io/etcd/server/v3/etcdserver/api/v3rpc.togRPCError in (*go.etcd.io/etcd/server/v3/etcdserver/api/v3rpc.kvServer).Put at /home/ubuntu/.claude-C/jobs/fd2397cc/tmp/etcd-src/server/etcdserver/api/v3rpc/key.go:97:26 (not followed: util.go:98-107 returns its argument only when errors.Is(err, context.Canceled|DeadlineExceeded), false for an errors.New error; otherwise toGRPCErrorMap[err] (util.go:88 maps ErrAuthNotEnabled to rpctypes.ErrGRPCAuthNotEnabled) or a new status.Error)
+  argument of go.etcd.io/etcd/server/v3/etcdserver/api/v3rpc.togRPCError in (*go.etcd.io/etcd/server/v3/etcdserver/api/v3rpc.kvServer).Txn at /home/ubuntu/.claude-C/jobs/fd2397cc/tmp/etcd-src/server/etcdserver/api/v3rpc/key.go:132:26 (not followed: util.go:98-107 returns its argument only when errors.Is(err, context.Canceled|DeadlineExceeded), false for an errors.New error; otherwise toGRPCErrorMap[err] (util.go:88 maps ErrAuthNotEnabled to rpctypes.ErrGRPCAuthNotEnabled) or a new status.Error)
+  argument of go.etcd.io/etcd/server/v3/etcdserver/api/v3rpc.togRPCError in (*go.etcd.io/etcd/server/v3/etcdserver/api/v3rpc.maintenanceServer).Alarm at /home/ubuntu/.claude-C/jobs/fd2397cc/tmp/etcd-src/server/etcdserver/api/v3rpc/maintenance.go:261:26 (not followed: util.go:98-107 returns its argument only when errors.Is(err, context.Canceled|DeadlineExceeded), false for an errors.New error; otherwise toGRPCErrorMap[err] (util.go:88 maps ErrAuthNotEnabled to rpctypes.ErrGRPCAuthNotEnabled) or a new status.Error)
+  argument of go.etcd.io/etcd/server/v3/etcdserver/api/v3rpc.togRPCError in (*go.etcd.io/etcd/server/v3/etcdserver/api/v3rpc.maintenanceServer).Downgrade at /home/ubuntu/.claude-C/jobs/fd2397cc/tmp/etcd-src/server/etcdserver/api/v3rpc/maintenance.go:323:26 (not followed: util.go:98-107 returns its argument only when errors.Is(err, context.Canceled|DeadlineExceeded), false for an errors.New error; otherwise toGRPCErrorMap[err] (util.go:88 maps ErrAuthNotEnabled to rpctypes.ErrGRPCAuthNotEnabled) or a new status.Error)
+  argument of go.uber.org/zap.Error in (*go.etcd.io/etcd/server/v3/etcdserver.EtcdServer).Authenticate at /home/ubuntu/.claude-C/jobs/fd2397cc/tmp/etcd-src/server/etcdserver/v3_server.go:892:15
+  argument of go.uber.org/zap.Error in (*go.etcd.io/etcd/server/v3/etcdserver.EtcdServer).applyEntryNormal at /home/ubuntu/.claude-C/jobs/fd2397cc/tmp/etcd-src/server/etcdserver/server.go:2029:12
+  argument of go.uber.org/zap.Error in (*go.etcd.io/etcd/server/v3/etcdserver.EtcdServer).downgradeCancel at /home/ubuntu/.claude-C/jobs/fd2397cc/tmp/etcd-src/server/etcdserver/v3_server.go:1304:52
+  argument of go.uber.org/zap.Error in (*go.etcd.io/etcd/server/v3/etcdserver.EtcdServer).downgradeEnable at /home/ubuntu/.claude-C/jobs/fd2397cc/tmp/etcd-src/server/etcdserver/v3_server.go:1294:48
+  argument of go.uber.org/zap.Error in (*go.etcd.io/etcd/server/v3/etcdserver.EtcdServer).publishV3 at /home/ubuntu/.claude-C/jobs/fd2397cc/tmp/etcd-src/server/etcdserver/server.go:1881:14
+  argument of go.uber.org/zap.Error in (*go.etcd.io/etcd/server/v3/etcdserver.EtcdServer).revokeExpiredLeases$1$1$1 at /home/ubuntu/.claude-C/jobs/fd2397cc/tmp/etcd-src/server/etcdserver/server.go:894:17
+  argument of go.uber.org/zap.Error in (*go.etcd.io/etcd/server/v3/etcdserver.EtcdServer).updateClusterVersionV3 at /home/ubuntu/.claude-C/jobs/fd2397cc/tmp/etcd-src/server/etcdserver/server.go:2366:74
+  argument of go.uber.org/zap.Error in (*go.etcd.io/etcd/server/v3/etcdserver.EtcdServer).updateClusterVersionV3 at /home/ubuntu/.claude-C/jobs/fd2397cc/tmp/etcd-src/server/etcdserver/server.go:2370:56
+  argument of go.uber.org/zap.Error in (*go.etcd.io/etcd/server/v3/etcdserver/api/v3compactor.Periodic).Run$1 at /home/ubuntu/.claude-C/jobs/fd2397cc/tmp/etcd-src/server/etcdserver/api/v3compactor/periodic.go:158:15
+  argument of go.uber.org/zap.Error in (*go.etcd.io/etcd/server/v3/etcdserver/api/v3compactor.Revision).Run$1 at /home/ubuntu/.claude-C/jobs/fd2397cc/tmp/etcd-src/server/etcdserver/api/v3compactor/revision.go:107:15
+  argument of go.uber.org/zap.Error in (*go.etcd.io/etcd/server/v3/etcdserver/version.Monitor).CancelDowngradeIfNeeded at /home/ubuntu/.claude-C/jobs/fd2397cc/tmp/etcd-src/server/etcdserver/version/monitor.go:147:53
+  argument of go.uber.org/zap.Error in go.etcd.io/etcd/server/v3/etcdserver/txn.WarnOfFailedRequest at /home/ubuntu/.claude-C/jobs/fd2397cc/tmp/etcd-src/server/etcdserver/txn/util.go:51:12
+  argument of go.uber.org/zap.Error in go.etcd.io/etcd/server/v3/etcdserver/txn.warnOfExpensiveGenericRequest at /home/ubuntu/.claude-C/jobs/fd2397cc/tmp/etcd-src/server/etcdserver/txn/util.go:100:12
+  map update in go.etcd.io/etcd/server/v3/etcdserver/api/v3rpc.init at /home/ubuntu/.claude-C/jobs/fd2397cc/tmp/etcd-src/server/etcdserver/api/v3rpc/util.go:88:24
+
+Described functions:
+  never returns it: (*go.etcd.io/etcd/server/v3/auth.authStore).AuthInfoFromCtx
+  never returns it: (*go.etcd.io/etcd/server/v3/auth.authStore).IsAdminPermitted
+  never returns it: (*go.etcd.io/etcd/server/v3/auth.authStore).IsPutPermitted
+  never returns it: (*go.etcd.io/etcd/server/v3/auth.authStore).IsRangePermitted
+  never returns it: (*go.etcd.io/etcd/server/v3/auth.authStore).IsDeleteRangePermitted
+  never returns it: (*go.etcd.io/etcd/server/v3/auth.authStore).isOpPermitted
+  never returns it: (*go.etcd.io/etcd/server/v3/etcdserver.EtcdServer).AuthInfoFromCtx
+  never returns it: (*go.etcd.io/etcd/server/v3/etcdserver.EtcdServer).requireAuthInfo
+  never returns it: (*go.etcd.io/etcd/server/v3/etcdserver.EtcdServer).doSerialize
+  never returns it: (*go.etcd.io/etcd/server/v3/etcdserver.EtcdServer).checkLeaseRenew
+  never returns it: (*go.etcd.io/etcd/server/v3/etcdserver.EtcdServer).checkLeaseTimeToLive
+  never returns it: (*go.etcd.io/etcd/server/v3/etcdserver.EtcdServer).checkLeaseTimeToLiveKeys
+  never returns it: (*go.etcd.io/etcd/server/v3/etcdserver.EtcdServer).checkLeaseLeases
+  never returns it: (*go.etcd.io/etcd/server/v3/etcdserver.EtcdServer).checkMembershipOperationPermission
+  never returns it: (*go.etcd.io/etcd/server/v3/etcdserver.EtcdServer).promoteMember
+  never returns it: (*go.etcd.io/etcd/server/v3/etcdserver.EtcdServer).MemberList
+  never returns it: (*go.etcd.io/etcd/server/v3/etcdserver.EtcdServer).processInternalRaftRequestOnce
+  never returns it: (*go.etcd.io/etcd/server/v3/etcdserver.EtcdServer).Range
+  never returns it: (*go.etcd.io/etcd/server/v3/etcdserver/api/v3rpc.AuthAdmin).requireAuthInfo
+  never returns it: (*go.etcd.io/etcd/server/v3/etcdserver/api/v3rpc.ClusterServer).MemberList
+  never returns it: (*go.etcd.io/etcd/server/v3/etcdserver/read.Read).LinearizableReadNotify
+  never returns it: go.etcd.io/etcd/server/v3/etcdserver/apply.checkPutAuth
+  never returns it: go.etcd.io/etcd/server/v3/etcdserver/apply.CheckTxnAuth
+  never returns it: go.etcd.io/etcd/server/v3/etcdserver/apply.checkTxnPermission
+  never returns it: go.etcd.io/etcd/server/v3/etcdserver/apply.checkTxnReqsPermission
+  never returns it: go.etcd.io/etcd/server/v3/etcdserver/apply.checkLeasePuts
+  never returns it: go.etcd.io/etcd/server/v3/etcdserver/apply.checkLeasePutsKeys
+  never returns it: (*go.etcd.io/etcd/server/v3/etcdserver/apply.authApplierV3).Put
+  never returns it: (*go.etcd.io/etcd/server/v3/etcdserver/apply.authApplierV3).Range
+  never returns it: (*go.etcd.io/etcd/server/v3/etcdserver/apply.authApplierV3).DeleteRange
+  never returns it: (*go.etcd.io/etcd/server/v3/etcdserver/apply.authApplierV3).Txn
+  never returns it: (*go.etcd.io/etcd/server/v3/etcdserver/apply.authApplierV3).LeaseRevoke
+
+OK: no described function can return auth.ErrAuthNotEnabled

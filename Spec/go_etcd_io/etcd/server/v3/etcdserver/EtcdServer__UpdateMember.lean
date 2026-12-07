@@ -39,12 +39,13 @@ admin class's reason `adminWhy` relative to the caller's lower bound `n` of the 
 published index, with `Pin` kept. -/
 abbrev EtcdServer.UpdateMember.spec : Prop :=
   ∀ (s : Loc) (E : apply.AEnv GF) (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF))
-    (tok : Option GoString) (memb : go_etcd_io.etcd.server.v3.etcdserver.api.membership.Member)
+    (tok : Option GoString) (au : Bool) (memb : go_etcd_io.etcd.server.v3.etcdserver.api.membership.Member)
     (dp dc : DFrac) (ps cs : List GoString) (Pin : IProp GF)
     (Qin : GoSlice → GoInterface → IProp GF) (n : Nat),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       srvAuthAt s E ∗ □ auth.authPubLbM E.authMode n ∗ mvcc.txnCtx ctx cd ∗ context.libCtxOk ctx ∗
-      □ (⌜E.authMode.isOn = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) ∗ E.RD ∗ Pin ∗
+      □ (⌜au = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) ∗
+      □ (⌜au = false⌝ → ∀ i : Nat, auth.enabledVerdictFrom E.authMode i true ={⊤}=∗ False) ∗ E.RD ∗ Pin ∗
       memberSlices memb dp dc ps cs ∗
       configureCcOk s E ctx (W32 2) memb.ID' Pin iprop(True) Qin }}
     (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"UpdateMember"))

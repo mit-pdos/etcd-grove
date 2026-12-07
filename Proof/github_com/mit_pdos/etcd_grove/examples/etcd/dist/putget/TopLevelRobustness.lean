@@ -53,8 +53,8 @@ namespace etcd_putget_dist
 
 open Iris Iris.BI Iris.ProgramLogic Robustness go_etcd_io.raft.v3 Net
 
-attribute [local instance] etcdNetExts etcdNetExtsSemantics etcdNetExtsInterp etcdNetExts_hasIdIssue
-  etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSem GooseGlobalGS.gooseInvGS etcdNetExts_hasClock
+attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNetExts_hasIdIssue
+  etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSemStall GooseGlobalGS.gooseInvGS etcdNetExts_hasClock
 
 /-- **The addresses the start sets**: the peer address if the member's check passes (`AddrOk` of both,
 distinct), the client address if the client's does; distinct and valid by construction
@@ -107,7 +107,7 @@ over `etcdNetExts` with `Robust`'s thread bound (`Net.robust_of_distBootIT`), wi
 theorem putget_safe_of_boot (HS : PutgetBoot) : putget_safe.spec := by
   intro _ _ _ _ peer client id ctxs boot Hbf Hbuq Hrf Hdbo Hbg Hfips σm σc g
     Hm Hc Hlp Hlc HEnv Hbinlog
-  refine etcdNetExts_robust ?_
+  refine etcdNetExts_robust_stall ?_
   refine Net.robust_of_distBootIT (GF := putgetGF) (startAddrs peer client) (system peer client σm σc) g
     putgetThreads putgetSteps ?_
     (fun hb => HS peer client id ctxs boot Hbf Hbuq Hrf Hdbo Hbg Hfips σm σc Hm Hc

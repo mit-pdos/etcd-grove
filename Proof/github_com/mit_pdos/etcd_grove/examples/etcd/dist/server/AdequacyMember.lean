@@ -65,8 +65,8 @@ namespace server
 open Iris Iris.BI Iris.ProofMode Iris.ProgramLogic go_etcd_io.raft.v3 Net
 open github_com.mit_pdos.etcd_grove.examples.etcd.dist
 
-attribute [local instance] etcdNetExts etcdNetExtsSemantics etcdNetExtsInterp etcdNetExts_hasIdIssue etcdNetExts_hasReflect etcdNetExts_hasClock
-  etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSem GooseGlobalGS.gooseInvGS
+attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNetExts_hasIdIssue etcdNetExts_hasReflect etcdNetExts_hasClock
+  etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSemStall GooseGlobalGS.gooseInvGS
 
 set_option maxHeartbeats 3200000 in
 /-- **Member `i`'s machine's boot** (see the file header): the form `EtcdBootNC` asks of each member machine,
@@ -120,7 +120,7 @@ theorem member_boot_dist [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Sem
   imod etcdNetFs_start σ Hσ.1 $$ Hls with ⟨#Hos, -, Htree⟩
   imodintro
   -- the member's WAL area, from its machine's files
-  iapply (wp_walAreas ⟨etcdDistGF_allG⟩ etcdFsExts_sat etcdFsExts_satL (extLocal Fs.fsExt σ.world) Hσ.1
+  iapply (wp_walAreas ⟨etcdDistGF_allG⟩ etcdFsExts_sat etcdFsExts_satL etcdFsExts_satM (extLocal Fs.fsExt σ.world) Hσ.1
     [memberDataDir m.name] (List.nodup_cons.2 ⟨List.not_mem_nil, List.nodup_nil⟩) Hσ.2
     (fun dd hdd => by
       rw [List.mem_singleton.1 hdd]

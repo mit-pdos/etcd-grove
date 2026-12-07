@@ -31,7 +31,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- **`s.Start()`** in both auth modes (the auth component's stage 2, 2026-11-04; until then `spec`
 with auth off and `specOn` with auth on, now `specOff`/`specOn`, `ModeSpecs.lean`'s corollaries):
-from `start.spec`'s premises (the construction premise in the component `C`, the lessor finding no
+from `start.spec`'s premises (the construction premise at `.on γa` (no-mode N3 m5a: every server is built with the auth store), the lessor finding no
 lease), the caller's thread token and two reader slots of `s.lgMu` (one for its `GoAttach`es, given
 back; one for `monitorFileDescriptor`'s goroutine, which calls `Logger()`): `start`, then the read
 loop (`LinearizableReadLoop`, verified) and nine names-only monitors (trust-boundary contracts)
@@ -43,12 +43,12 @@ request goroutines (`srvStartReaders`, the leader-change notifier's readers), an
 the stop right's requests `srvStopReqK K`, carrying the WAL stop's claim in keep mode; at `K = false`, the spec
 before. -/
 abbrev EtcdServer.Start.spec : Prop :=
-  ∀ (K : Bool) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (C : AuthC) (E : apply.AEnv GF)
+  ∀ (K : Bool) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (γa : auth.AuthNames) (E : apply.AEnv GF)
     (ρ : ReqNames) (γr : ReadNames) (Er : RNEnv GF) (γn : RNNames GF) (b : GoInterface)
     (ai₀ at₀ c₀ : w64) (x₀ : apply.ApplyKV) (N : Nat),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-      ⌜E.authMode = C.mode ∧ receiptBound GF ≤ 2 ^ 48 ∧ receiptBound GF ≤ N + 1 ∧ ai₀ = W64 0⌝ ∗
-      isServerBuiltC C s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N (rnWalTokLM K γn (srvRAddr s)) ∗ threadTok ∗
+      ⌜E.authMode = .on γa ∧ receiptBound GF ≤ 2 ^ 48 ∧ receiptBound GF ≤ N + 1 ∧ ai₀ = W64 0⌝ ∗
+      isServerBuiltC (.on γa) s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N (rnWalTokLM K γn (srvRAddr s)) ∗ threadTok ∗
       srvLgReader s ∗ srvLgReader s ∗
       -- (D19i part 2) the storage version monitor's backend access (`NewServer`'s)
       srvSVRes s E ∗
@@ -59,8 +59,8 @@ abbrev EtcdServer.Start.spec : Prop :=
       -- (2026-10-23) `publishV3`'s right to close `readych` (`NewServer`'s)
       srvReadyCloser s E }}
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"Start")) (Val #()))
-  {{ RET #(); ∃ γw : GName, isServerReqM C.isOn s E { ρ with wait := γw } ∗
-      isServerReadM C.isOn s E γr ∗ srvAuthLb s E ∗
+  {{ RET #(); ∃ γw : GName, isServerReqM γr.kv.au s E { ρ with wait := γw } ∗
+      isServerReadM γr.kv.au s E γr ∗ srvAuthLb s E ∗
       srvGoRes s ∗ srvLgReader s ∗ srvStartReaders s γr ∗
       ([∗list] _x ∈ List.replicate (Int.toNat sync.rwmutex.actualMaxReaders - 1) (),
         ∃ n : Loc, srvLeaderChangedAddr s ↦□ n ∗ notifyReader n) ∗

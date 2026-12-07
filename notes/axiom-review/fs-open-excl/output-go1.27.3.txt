@@ -1,0 +1,27 @@
+vm-build: running on the VM: export GOTOOLCHAIN=go1.27.3; go version; uname -r; notes/axiom-review/fs-open-excl/run.sh -v
+go version go1.27.3 linux/amd64
+7.0.0-1018-gcp
+check: /tmp/tmp.ElrEu4y7oJ/mnt is C (kernel 7.0.0-1018-gcp, ext4, block size 4096, options,rw,bsddf,nogrpid,block_validity,dioread_nolock,nodiscard,delalloc,nowarn_on_error,journal_checksum,barrier,auto_da_alloc,user_xattr,acl,noquota,resuid=0,resgid=0,errors=continue,commit=5,min_batch_time=0,max_batch_time=15000,i_version,stripe=0,data=ordered,inode_readahead_blks=32,init_itable=10,max_dir_size_kb=0,prefetch_block_bitmaps)
+=== RUN   TestAccessModes
+    oexcl_review_test.go:68: flags 0xc0: absent created (access mode 0), existing EEXIST
+    oexcl_review_test.go:68: flags 0x800c0: absent created (access mode 0), existing EEXIST
+    oexcl_review_test.go:68: flags 0xc1: absent created (access mode 1), existing EEXIST
+    oexcl_review_test.go:68: flags 0x800c1: absent created (access mode 1), existing EEXIST
+    oexcl_review_test.go:68: flags 0xc2: absent created (access mode 2), existing EEXIST
+    oexcl_review_test.go:68: flags 0x800c2: absent created (access mode 2), existing EEXIST
+--- PASS: TestAccessModes (0.00s)
+=== RUN   TestParentMissing
+    oexcl_review_test.go:82: absent parent: open /tmp/tmp.ElrEu4y7oJ/mnt/oexcl-1198727099/nodir/f: no such file or directory
+    oexcl_review_test.go:88: file parent: open /tmp/tmp.ElrEu4y7oJ/mnt/oexcl-1198727099/file/f: not a directory
+--- PASS: TestParentMissing (0.00s)
+=== RUN   TestRaceMany
+    oexcl_review_test.go:122: 500 rounds of 8 racers: exactly one success each
+--- PASS: TestRaceMany (0.01s)
+=== RUN   TestRaceRenameUnlink
+    oexcl_review_test.go:188: rename race: create first 29, rename first 1971; unlink race: unlink first 1998, create EEXIST 2
+--- PASS: TestRaceRenameUnlink (0.10s)
+=== RUN   TestSignalsNoEintr
+    oexcl_review_test.go:238: 20000 opens under a SIGUSR1 storm: no EINTR
+--- PASS: TestSignalsNoEintr (0.14s)
+PASS
+ok  	oexclreview	0.253s

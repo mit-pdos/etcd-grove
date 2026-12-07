@@ -8,7 +8,7 @@ and `go gs.Serve(l)`, once, for `Serve`'s caller's ghost step (`Serve.spec`'s `G
   started member leaves (`memberUp`'s raw stocks; the run pools built from them, per-type stage B3), the right
   to serve and etcd's `Put`, `Range`, `DeleteRange` and `Txn` at the address
   (`client.etcd_kv_started`);
-* `grpcUp_noRefusal`: the member never refuses (authentication off, a voter: the members' axiom
+* `grpcUp_noRefusal`: the member never refuses (the deployment's authentication off, `ρ.kv.au = false`, a voter: the members' axiom
   `etcd_noRefusal`, D29), which the examples whose clients retry take before `kv_served`.
 -/
 module
@@ -77,10 +77,10 @@ server's views (`E`, the request names' read names `ρ.rd` and the read names `�
 server's cluster and member ids. -/
 def etcdKVAt (addr : GoString) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
     (cid mid : w64) : IProp GF :=
-  iprop(isGrpcRpc addr go!"/etcdserverpb.KV/Put" (client.etcdPutSpec E ρ.rd cid mid) ∗
+  iprop(isGrpcRpcMd addr go!"/etcdserverpb.KV/Put" (client.etcdPutSpecE E ρ.rd cid mid) ∗
     isGrpcRpcMd addr go!"/etcdserverpb.KV/Range" (client.etcdRangeSpecE E γr cid mid) ∗
     isGrpcRpc addr go!"/etcdserverpb.KV/DeleteRange" (client.etcdDeleteSpec E ρ.rd cid mid) ∗
-    isGrpcRpc addr go!"/etcdserverpb.KV/Txn" (client.etcdTxnSpec E ρ.rd γr cid mid) ∗
+    isGrpcRpcMd addr go!"/etcdserverpb.KV/Txn" (client.etcdTxnSpecE E ρ.rd γr cid mid) ∗
     isGrpcRpc addr go!"/etcdserverpb.KV/Compact" (client.etcdCompactSpec E ρ.rd cid mid))
 
 instance etcdKVAt_persistent (addr : GoString) (E : apply.AEnv GF) (ρ : ReqNames)
@@ -88,15 +88,15 @@ instance etcdKVAt_persistent (addr : GoString) (E : apply.AEnv GF) (ρ : ReqName
   unfold etcdKVAt; infer_instance
 
 /-- **`etcdKVAt` within the cluster's workload `wl`** (persistent; FIT (A) step 2, #81): `Put`, `DeleteRange`
-(#81 7457510385) and `Txn` at their specs within `wl` (`client.etcdPutSpecWl`, `client.etcdDeleteSpecWl`,
-`client.etcdTxnSpecWl`), what a server whose handlers run at `wl` registers. At `none`, `etcdKVAt`
-(`etcdKVAtW_none`). -/
+(#81 7457510385) and `Txn` at their specs within `wl` (`client.etcdPutSpecEWl`, `client.etcdDeleteSpecWl`,
+`client.etcdTxnSpecEWl`, `Put`'s and `Txn`'s with the error outcome), what a server whose handlers run at `wl`
+registers. At `none`, `etcdKVAt` (`etcdKVAtW_none`). -/
 def etcdKVAtW (wl : Option KVWl) (addr : GoString) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
     (cid mid : w64) : IProp GF :=
-  iprop(isGrpcRpc addr go!"/etcdserverpb.KV/Put" (client.etcdPutSpecWl E ρ.rd wl cid mid) ∗
+  iprop(isGrpcRpcMd addr go!"/etcdserverpb.KV/Put" (client.etcdPutSpecEWl E ρ.rd wl cid mid) ∗
     isGrpcRpcMd addr go!"/etcdserverpb.KV/Range" (client.etcdRangeSpecE E γr cid mid) ∗
     isGrpcRpc addr go!"/etcdserverpb.KV/DeleteRange" (client.etcdDeleteSpecWl E ρ.rd wl cid mid) ∗
-    isGrpcRpc addr go!"/etcdserverpb.KV/Txn" (client.etcdTxnSpecWl E ρ.rd γr wl cid mid) ∗
+    isGrpcRpcMd addr go!"/etcdserverpb.KV/Txn" (client.etcdTxnSpecEWl E ρ.rd γr wl cid mid) ∗
     isGrpcRpc addr go!"/etcdserverpb.KV/Compact" (client.etcdCompactSpec E ρ.rd cid mid))
 
 instance etcdKVAtW_persistent (wl : Option KVWl) (addr : GoString) (E : apply.AEnv GF) (ρ : ReqNames)
@@ -112,10 +112,10 @@ theorem etcdKVAtW_none (addr : GoString) (E : apply.AEnv GF) (ρ : ReqNames) (γ
   unfold etcdKVAt
   iframe #
   isplitl []
-  · iapply (isGrpcRpc_mono _ _ _ _ (client.etcdPutSpecWl_none E ρ.rd cid mid)) $$ H1
+  · iapply (isGrpcRpcMd_mono_upd _ _ _ _ (client.etcdPutSpecEWl_none E ρ.rd cid mid)) $$ H1
   isplitl []
   · iapply (isGrpcRpc_mono _ _ _ _ (client.etcdDeleteSpecWl_none E ρ.rd cid mid)) $$ H3
-  iapply (isGrpcRpc_mono _ _ _ _ (client.etcdTxnSpecWl_none E ρ.rd γr cid mid)) $$ H4
+  iapply (isGrpcRpcMd_mono_upd _ _ _ _ (client.etcdTxnSpecEWl_none E ρ.rd γr cid mid)) $$ H4
 
 omit [HasExt idIssueExt] in
 /-- **`etcdKVAt` is its five registrations** (`rfl`; lease-mono3's review r2, N1: the law a client
@@ -123,10 +123,10 @@ rewrites with, in place of unfolding the definition). -/
 theorem etcdKVAt_eq (addr : GoString) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
     (cid mid : w64) :
     etcdKVAt (GF := GF) addr E ρ γr cid mid =
-      iprop(isGrpcRpc addr go!"/etcdserverpb.KV/Put" (client.etcdPutSpec E ρ.rd cid mid) ∗
+      iprop(isGrpcRpcMd addr go!"/etcdserverpb.KV/Put" (client.etcdPutSpecE E ρ.rd cid mid) ∗
         isGrpcRpcMd addr go!"/etcdserverpb.KV/Range" (client.etcdRangeSpecE E γr cid mid) ∗
         isGrpcRpc addr go!"/etcdserverpb.KV/DeleteRange" (client.etcdDeleteSpec E ρ.rd cid mid) ∗
-        isGrpcRpc addr go!"/etcdserverpb.KV/Txn" (client.etcdTxnSpec E ρ.rd γr cid mid) ∗
+        isGrpcRpcMd addr go!"/etcdserverpb.KV/Txn" (client.etcdTxnSpecE E ρ.rd γr cid mid) ∗
         isGrpcRpc addr go!"/etcdserverpb.KV/Compact" (client.etcdCompactSpec E ρ.rd cid mid)) :=
   rfl
 
@@ -147,8 +147,8 @@ theorem etcdKVAt_regs (addr : GoString) (E : apply.AEnv GF) (ρ : ReqNames) (γr
 server and listener. -/
 theorem grpcUp_noRefusal (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (wl : Option KVWl) (gs : Loc)
     (lis : GoInterface) (addr : GoString) (cid mid : w64) (R : v3rpc.WSrv GF)
-    (HEo : E.authOn = false) :
-    isServerReq s E ρ ∗ grpcUp s E ρ γr wl gs lis addr cid mid R ⊢
+    (hau : ρ.kv.au = false) :
+    isServerReqM ρ.kv.au s E ρ ∗ grpcUp s E ρ γr wl gs lis addr cid mid R ⊢
       grpcUp s E ρ γr wl gs lis addr cid mid R ∗ ⌜noRefusalAt addr⌝ := by
   iintro ⟨#Hreq, Hup⟩
   iunfold grpcUp at Hup
@@ -161,7 +161,7 @@ theorem grpcUp_noRefusal (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : Re
       ⌜noRefusalAt addr⌝) $$ [Hgsn]
   · icases Hgsn with (⟨Hgsn, Hlis⟩ | Hb)
     · iapply (EtcdGrove.etcd_noRefusal addr gs q p s lis E ρ [il, im, iu]
-        [ims, is] svcs regs sregs HC.2.2.1 HEo)
+        [ims, is] svcs regs sregs HC.2.2.1 hau)
       iframe Hgsn Hlis; iframe #
     · iexact Hb
   ihave Hgsn : iprop((grpcSrvNew gs [il, im, iu] [ims, is] svcs regs sregs ∗ netListenerAt lis addr) ∨
@@ -225,19 +225,21 @@ theorem memberUp_served (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : L
     (γn : NetNames GF) (id : w64) (m : lease.Mode) :
     memberUp (GF := GF) s ρ E₀ lg γn id m ⊢
       ∃ (E : apply.AEnv GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γw : GName),
-        ⌜envAgree E E₀ ∧ E.authOn = false ∧ cfg.Logger' = lg ∧ cfg.TracerOptions' = slice.nil ∧
-          cfg.WatchProgressNotifyInterval' = 0⌝ ∗
-        isServerReq s E { ρ with wait := γw } ∗ isServerRead s E ρ.rd ∗ srvServeFacts s E cfg ∗
+        ⌜envAgree E E₀ ∧ ρ.kv.au = false ∧ (∃ γa, E.authMode = .on γa) ∧ cfg.Logger' = lg ∧
+          cfg.TracerOptions' = slice.nil ∧ cfg.WatchProgressNotifyInterval' = 0 ∧
+          cfg.MaxTxnOps' = W64 128⌝ ∗
+        isServerReqM ρ.kv.au s E { ρ with wait := γw } ∗ isServerReadM ρ.kv.au s E ρ.rd ∗ srvAuthLb s E ∗
+        srvServeFacts s E cfg ∗
         srvGoRes s ∗ srvLgReader s ∗ srvBemuReader s ∗ srvWatchBuilt s E ∗
         kvServeStocks s E ρ.rd ∗
         srvPeerCtl γn s id ∗ srvLeaseRd s E m := by
   iintro Hup
   iunfold memberUp at Hup
-  icases Hup with ⟨%E, %cfg, %γw, %HEc, Hstk, Hrun, #Hreq, #Hrd, Hgo, Hlg3, -, #Hwb, #Hsf, Hbemu,
+  icases Hup with ⟨%E, %cfg, %γw, %HEc, Hstk, Hrun, #Hreq, #Hrd, #Hlb, Hgo, Hlg3, -, #Hwb, #Hsf, Hbemu,
     Hctl, #HLR, -⟩
   iexists E, cfg, γw
   isplitr; · ipureintro; exact HEc
-  iframe Hreq Hrd Hsf Hgo Hlg3 Hbemu Hwb Hctl HLR
+  iframe Hreq Hrd Hlb Hsf Hgo Hlg3 Hbemu Hwb Hctl HLR
   unfold kvServeStocks
   iframe Hstk Hrun
 
@@ -250,7 +252,8 @@ theorem memberUpOn_intro (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : 
     (γn : NetNames GF) (id : w64) (γa : auth.AuthNames) (E : apply.AEnv GF)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γw : GName) (m : lease.Mode := .none) :
     ⌜envAgree E E₀ ∧ E.authMode = .on γa ∧ cfg.Logger' = lg ∧ cfg.TracerOptions' = slice.nil ∧
-        cfg.WatchProgressNotifyInterval' = 0⌝ ∗
+        cfg.WatchProgressNotifyInterval' = 0 ∧
+      cfg.MaxTxnOps' = W64 128⌝ ∗
       srvServeStock s E ∗ srvRunReadStock s ρ.rd ∗
       isServerReqM E.authOn s E { ρ with wait := γw } ∗ isServerReadM E.authOn s E ρ.rd ∗
       srvAuthLb s E ∗ srvWatchBuilt s E ∗ srvServeFacts s E cfg ∗
@@ -280,7 +283,8 @@ theorem memberUpOn_served (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg :
     memberUpOn (GF := GF) s ρ E₀ lg γn id γa m ⊢
       ∃ (E : apply.AEnv GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γw : GName),
         ⌜envAgree E E₀ ∧ E.authMode = .on γa ∧ cfg.Logger' = lg ∧ cfg.TracerOptions' = slice.nil ∧
-          cfg.WatchProgressNotifyInterval' = 0⌝ ∗
+          cfg.WatchProgressNotifyInterval' = 0 ∧
+      cfg.MaxTxnOps' = W64 128⌝ ∗
         isServerReqM E.authOn s E { ρ with wait := γw } ∗ isServerReadM E.authOn s E ρ.rd ∗
         srvAuthLb s E ∗ srvServeFacts s E cfg ∗
         srvGoRes s ∗ srvLgReader s ∗ srvBemuReader s ∗ srvWatchBuilt s E ∗

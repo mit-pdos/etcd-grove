@@ -58,7 +58,7 @@ theorem etcd_wal_safe.premisesSat
         | exts_init
         | exact ⟨tRoots_init, trivial, trivial⟩
         | exact ⟨tRoots_init, ⟨trivial, trivial⟩⟩
-        | exact ⟨tRoots_init, trivial, ⟨rfl, rfl, rfl, rfl⟩, trivial⟩)).2⟩
+        | exact ⟨tRoots_init, trivial, ⟨rfl, rfl, rfl⟩, trivial⟩)).2⟩
 
 end etcd_wal
 end EtcdGrove

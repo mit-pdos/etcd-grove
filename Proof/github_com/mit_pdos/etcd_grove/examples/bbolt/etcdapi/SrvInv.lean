@@ -214,11 +214,14 @@ instance DbCfg.countable : Pos.Countable DbCfg :=
       subst h1 h2 h3 h4; rfl)
 
 /-- **A generation's names**: its cell (`ghostVar` halves: `srvLive`, and the server's thread, then
-`s.mu`), the token of its crashed side (the crash update's), and the server directory's inode. -/
+`s.mu`), the token of its crashed side (the crash update's), the server directory's inode, and its **key
+token** (`key`: a `ghostVar` of `Bool`, whole at the boot, then half in `keyInv` and half across `s.mu`'s
+readers, `SrvDefs.lean`: who may take the directory's whole call key). -/
 structure SrvNames where
   cell : GName
   dead : GName
   dir : Fs.Ino
+  key : GName
 deriving DecidableEq
 
 section cell
@@ -268,11 +271,12 @@ def dbClaim (j : Fs.Ino) (h : Fs.NamesH) : IProp GF :=
   Fs.osNames j (.only [dbName]) (DFrac.own (1 : Qp).half) h
 
 /-- **What every crash leaves at the name `db`** of the directory `j`, held against a committed
-bound of the file system's log (persistent; the backend's `nameCrash` at `db`, restated here so
-that the workload does not import the backend). -/
+bound of the file system's log and entries `X` committed one by one (persistent; the backend's
+`nameCrash` at `db`, restated here so that the workload does not import the backend; `X`, #88 ask 2:
+the entry that created the file, which `Open`'s sync commits, `osCommitted`). -/
 def dbNameCrash (j : Fs.Ino) (h : Fs.NamesH) (P : Option Fs.Node → Prop) : IProp GF :=
-  iprop(∃ n : Nat, Fs.osCommitLb n ∗
-    ⌜∀ K : Nat → Prop, (∀ xe ∈ h.ents, xe.1 < n → K xe.1) → P (h.valAfter j K dbName)⌝)
+  iprop(∃ (n : Nat) (X : List Nat), Fs.osCommitLb n ∗ ([∗list] x ∈ X, Fs.osCommitted x) ∗
+    ⌜∀ K : Nat → Prop, (∀ xe ∈ h.ents, xe.1 < n ∨ xe.1 ∈ X → K xe.1) → P (h.valAfter j K dbName)⌝)
 
 /-- **The open database's record** (`live`'s and `lent`'s): bbolt's crash record `(D_jx, D_n)` with
 `δ ≤ jx ≤ n ≤ jx + 1` (every commit sets `jx` to the old `n`), its file `c.i` named durably by
@@ -285,16 +289,32 @@ def srvRec (j : Fs.Ino) (c : DbCfg) (evs : List Ev) (δ : Nat) : IProp GF :=
     ∃ h, dbClaim j h ∗ ⌜h.cur !! dbName = some (.file c.i)⌝ ∗
       dbNameCrash j h (· = some (.file c.i)))
 
+/-- **The claim on a directory at the name `b`**: if `b` holds a directory `J` (in the claim `hs`'s current
+entries), the whole claim on `J`'s names (what `os.Remove.specDirS` takes to remove it). -/
+def dirClaimAt (b : GoString) (hs : Fs.NamesH) : IProp GF :=
+  iprop((∃ (J : Fs.Ino) (hJ : Fs.NamesH), ⌜hs.cur !! b = some (.dir J)⌝ ∗
+      Fs.osNames J (.except []) (DFrac.own 1) hJ) ∨
+    ⌜∀ J, hs.cur !! b ≠ some (.dir J)⌝)
+
+/-- The claim on a directory at `snap` (`s.snapMu`'s). -/
+abbrev snapDirClaim (hs : Fs.NamesH) : IProp GF := dirClaimAt snapName hs
+
+/-- The claim on a directory at `db.tmp` (defragmentation's, R7: Go never makes `db.tmp` a directory, but
+nothing the server holds excludes one left there, and `os.Remove` of a directory takes its claim). -/
+abbrev tmpDirClaim (ht : Fs.NamesH) : IProp GF := dirClaimAt tmpName ht
+
 /-- **What only defragmentation uses**, in the `live` phase (#88 7454673781, (a)): the open database's
 closer token (`Open`'s `openGot` at `.inv`), the server's half of the claim on `db` (the invariant's half is
-`srvRec`'s; `Open`'s `openOut`), the whole claim on `db.tmp` (`srvBoot`'s). Taken by the holder of the whole
+`srvRec`'s; `Open`'s `openOut`), the whole claim on `db.tmp` with its directory's claim, if it holds one
+(`tmpDirClaim`; `srvBoot`'s). Taken by the holder of the whole
 cell (`s.mu` write-held: the lock's half at `q = 1` and the invariant's), through `live → lent`; deposited by
 the step from `opening` to `live` (not stated yet: the note's "Not stated yet", ask 2). Without it in the
 invariant, `server.defrag`'s triple would hold only under a frame owning `db.tmp`, which could remove it
 between `tmpdb.Close()` and `os.Rename` (R1 of the defrag spec). -/
 def srvXcl (j : Fs.Ino) (c : DbCfg) : IProp GF :=
   iprop(bbolt.boltCloser c.γ ∗ ∃ (hd ht : Fs.NamesH),
-    Fs.osNames j (.only [dbName]) (DFrac.own (1 : Qp).half) hd ∗ Fs.osNames j (.only [tmpName]) (DFrac.own 1) ht)
+    Fs.osNames j (.only [dbName]) (DFrac.own (1 : Qp).half) hd ∗ Fs.osNames j (.only [tmpName]) (DFrac.own 1) ht ∗
+    tmpDirClaim ht)
 
 /-- **The phase's resources** (see the file header), of the log `evs` with `δ` commits durable. -/
 def srvPhase (j : Fs.Ino) (evs : List Ev) (δ : Nat) : SrvCell → IProp GF
@@ -333,21 +353,25 @@ def srvInv (g : Nat) (sn : SrvNames) : IProp GF :=
 def srvCtx (g : Nat) (sn : SrvNames) : IProp GF := inv srvN (srvInv (GF := GF) g sn)
 
 /-- **The server's start, its thread's part** (`Server`'s pre): its half of the cell at the boot,
-the directory `dir` (inode `sn.dir`: its path, a share of its call permission, OsFs's invariants),
-the other half of the claim on `db` (`Open.spec`'s `osCrOwn (some ½)`), and the whole claims on
-`snap` and `db.tmp` (for `s.snapMu` and defragmentation). -/
+the directory `dir` (inode `sn.dir`: its path, the **whole** call permission of its key, OsFs's
+invariants), the other half of the claim on `db` (`Open.spec`'s `osCrOwn (some ½)`), the whole claims on
+`snap` and `db.tmp`, each with the claim on the directory it holds, if any (for `s.snapMu` and defragmentation), and the
+generation's whole key token (`sn.key` at `false`: `Server` puts half and the call permission in `keyInv`,
+`SrvDefs.lean`, and half in `s.mu`). -/
 def srvBoot (sn : SrvNames) (dir : GoString) : IProp GF :=
-  iprop(∃ (evs : List Ev) (h : Fs.NamesH) (R : Fs.Roots) (dq : DFrac) (qc : Qp)
+  iprop(∃ (evs : List Ev) (h : Fs.NamesH) (R : Fs.Roots) (dq : DFrac)
       (hs ht : Fs.NamesH),
     srvCell sn (1 : Qp).half (.boot evs h) ∗ Fs.osInv ∗ Fs.osSharedInv R ∗
-    Fs.osPathS R dir dq sn.dir ∗ Fs.osCallPerm (Fs.callKey R dir) qc ∗ dbClaim sn.dir h ∗
-    Fs.osNames sn.dir (.only [snapName]) (DFrac.own 1) hs ∗
-    Fs.osNames sn.dir (.only [tmpName]) (DFrac.own 1) ht)
+    Fs.osPathS R dir dq sn.dir ∗ Fs.osCallPerm (Fs.callKey R dir) 1 ∗ dbClaim sn.dir h ∗
+    Fs.osNames sn.dir (.only [snapName]) (DFrac.own 1) hs ∗ snapDirClaim hs ∗
+    Fs.osNames sn.dir (.only [tmpName]) (DFrac.own 1) ht ∗ tmpDirClaim ht ∗ ghostVar sn.key (1 : Qp) false)
 
 instance srvCtx_persistent g sn : Persistent (srvCtx (GF := GF) g sn) := by
   unfold srvCtx; infer_instance
 instance dbNameCrash_persistent j h P : Persistent (dbNameCrash (GF := GF) j h P) := by
-  unfold dbNameCrash Fs.osCommitLb; infer_instance
+  unfold dbNameCrash; infer_instance
+instance dbNameCrash_timeless j h P : Timeless (dbNameCrash (GF := GF) j h P) := by
+  unfold dbNameCrash; infer_instance
 
 /-! ## The laws (statements; proofs in the proof stage, W3c/W3d) -/
 
@@ -443,6 +467,22 @@ abbrev srvOpenAU.law : Prop :=
             bbolt.boltCrashRec x.1 x.2.2 (stEnd evs) (stEnd evs) ∗
             crOut sn.dir dbName h (DFrac.own (1 : Qp).half) x.2.1))
         (fun x => srvCell sn (1 : Qp).half (.opening x.1 x.2.2)) (bbolt.boltAuMaskC dbN)
+
+/-- **`Open`'s return** (opening to live, #88 ask 2): with `Open`'s post (the other half of the committed data
+`D`, the closer, `boltSyncs`, the file `i`, the server's half of the claim on `db` at `h`, now naming `i`),
+the claim on `db.tmp` with its directory's (`tmpDirClaim`; `srvBoot`'s) and the name's durable crash promise at `h` (the caller builds it: from
+the boot promise if `Open` found the file, from the create's commit if it created it), the cell moves from
+`opening γ i` to `live c` for a configuration `c` of `γ` and `i` (`c.ν0` the version of `D`, `c.n0` the log's
+commits). -/
+abbrev srvOpened.law : Prop :=
+  ∀ (g : Nat) (sn : SrvNames) (γ : bbolt.BoltName) (i : Fs.Ino) (D : Data) (h ht : Fs.NamesH),
+    γ.lvl = 1 → h.cur !! dbName = some (.file i) →
+    srvCtx (GF := GF) g sn ∗ srvCell sn (1 : Qp).half (.opening γ i) ∗
+      Fs.osNames sn.dir (.only [dbName]) (DFrac.own (1 : Qp).half) h ∗
+      dbNameCrash sn.dir h (· = some (.file i)) ∗
+      Fs.osNames sn.dir (.only [tmpName]) (DFrac.own 1) ht ∗ tmpDirClaim ht ∗
+      bbolt.boltIno γ i ∗ bbolt.boltState γ (1 : Qp).half D ∗ bbolt.boltCloser γ ∗ bbolt.boltSyncs γ ⊢
+      |NC={⊤}=> ∃ c : DbCfg, ⌜c.γ = γ ∧ c.i = i⌝ ∗ srvCell sn (1 : Qp).half (.live c)
 
 end defs
 

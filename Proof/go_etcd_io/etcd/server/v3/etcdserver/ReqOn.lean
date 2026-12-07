@@ -2,8 +2,8 @@
 **The request path in either auth mode** (the auth plan's E3b, 2026-10-26; `notes/decisions.md`,
 "E3b of the auth plan"). The wait's results (`entryWit`, `resultΨ`, `reqWaitR`, `waitInv`), the
 proposer's view of the server (`srvReqFieldsAt`, `isServerReq`) and the proposal's permission
-(`reqPropOk`) name the mode-off KV model (`kvModel`, `kvInv`); E2z found that the mode-`on` server
-needs each over the mode-`on` model (`kvModel`, `kvInvOn`, E2q). Here are their mode-indexed
+(`reqPropOk`) name the mode-off KV model (`kvModel`, `kvInvOff`); E2z found that the mode-`on` server
+needs each over the mode-`on` model (`kvModel`, `kvInv`, E2q). Here are their mode-indexed
 counterparts, each today's at `on = false` by definition (`resultΨM_false`, ...:
 the match reduces), so nothing mode-off changes:
 
@@ -14,14 +14,14 @@ the match reduces), so nothing mode-off changes:
   request or a revocation was rejected by the auth layer exactly when `st` does not grant it at `lb`'s lease
   items, `kvGrantedL`, and (auth-lease S3b) its outcome is lease-exact at the model's table `lt`), which the apply thread
   in the mode `on` hands over (E2t/E2y's `outcomeOn`). `reqWaitRM`, `waitInvM`, `srvReqFieldsAtM`,
-  `isServerReqM`: the wait's registration and the proposer's view over it and `kvInvM` (E2w).
+  `isServerReqM`: the wait's registration and the proposer's view over it and `kvInv` (E2w).
 - `resPostM`: the applied result as `processInternalRaftRequestOnce.spec` reports it with auth on.
 - `reqPropOkM`: the proposal's permission **at the wire request**. In the mode `on` the check reads
   the request's principal, the header `processInternalRaftRequestOnce` fills in from the context
   (`AuthInfoFromCtx`) before it proposes, so the result `Qh hm` is a function of that header: for
   every header `hm`, `reqPropOkOn` of `withHeader rq hm` (E2w's, at the request the apply thread
   decodes); off, `reqPropOk` with a result not reading the header.
-- `kv_prop_au_M`: the proposal's update from `kvInvM`, at the decoded request (the stamped one,
+- `kv_prop_au_M`: the proposal's update from `kvInv`, at the decoded request (the stamped one,
   `proto.MarshalIRR`): `kv_prop_au` off (through `reqPropOk_wire`), `kv_prop_au_on` on.
 
 Lean-first (no Rocq counterpart).
@@ -30,9 +30,11 @@ module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ServerOnDefs
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ProposeOn
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.KVPropOff
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvProposer
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AuthBound
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__AuthInfoFromCtx
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.KVRefused
 
 @[expose] public section
 
@@ -196,17 +198,13 @@ def resultΨOn (E : apply.AEnv GF) (ρ : ReqNames) (rq : apply.IRRModel) (F : mv
     apply.resTrace ar ∗ resultIsWOn E ρ.rd rq F ar lb st lt ∗ entryWitOn E.authMode ρ rq lb st lt)
 
 /-- **The result the proposer expects, in the auth mode `on`**: `resultΨ` off, `resultΨOn` on. -/
-def resultΨM (on : Bool) (E : apply.AEnv GF) (ρ : ReqNames) (rq : apply.IRRModel) (F : mvcc.Log) :
+def resultΨM (E : apply.AEnv GF) (ρ : ReqNames) (rq : apply.IRRModel) (F : mvcc.Log) :
     GoInterface → IProp GF :=
-  match on with
-  | false => resultΨ E ρ rq F
-  | true => resultΨOn E ρ rq F
+  resultΨOn E ρ rq F
 
-theorem resultΨM_false (E : apply.AEnv GF) (ρ : ReqNames) (rq : apply.IRRModel) (F : mvcc.Log) :
-    resultΨM (GF := GF) false E ρ rq F = resultΨ E ρ rq F := rfl
 
 theorem resultΨM_true (E : apply.AEnv GF) (ρ : ReqNames) (rq : apply.IRRModel) (F : mvcc.Log) :
-    resultΨM (GF := GF) true E ρ rq F = resultΨOn E ρ rq F := rfl
+    resultΨM (GF := GF) E ρ rq F = resultΨOn E ρ rq F := rfl
 
 /-- **What the proposer learns of the model at the entry its result is of**, the outcome `out` met
 at the log `lb` after the committed prefix `L`: off, `lb` the mode-off model of `L`; on, `(st, lb)`
@@ -388,21 +386,113 @@ def resultIsM (on : Bool) (E : apply.AEnv GF) (ρ : ReqNames) (rq : apply.IRRMod
       apply.applyResultIs rq true y.log ar out ∗
       srvApi.kvLogLb E.γs y'.log ∗ revMinted E y.log y'.log ∗ adminTieM on ρ.kv rq L ar out)
 
+/-- **An `Authenticate` refused at apply, in the auth mode `on`** (#84 part 2 (a5)'s tie, 2026-12-06;
+persistent): `True` off and at an auth mode other than `.on`; at `.on γa`, unless the request is no
+`Authenticate` the apply dispatches (another kind, or one needing an admin permission, which the
+auth layer may reject), its error is an auth error variable's (`auth.authErrOf`) and is
+`ErrAuthNotEnabled` only with auth off at some recorded state (`auth.notEnabled`): the apply's
+`authnOut`. -/
+def authnErrM (on : Bool) (E : apply.AEnv GF) (rq : apply.IRRModel) (err : GoInterface) : IProp GF :=
+  match on with
+  | false => iprop(True)
+  | true =>
+    match E.authMode with
+    | .on γa => iprop(⌜apply.dispatchKind rq ≠ .authenticate ∨ apply.needAdminPermission rq = true⌝ ∨
+        (∃ e : auth.AuthErr, auth.authErrOf e err) ∗ auth.notEnabled (.on γa) err)
+    | _ => iprop(True)
+
+instance authnErrM_persistent (on : Bool) (E : apply.AEnv GF) (rq : apply.IRRModel)
+    (err : GoInterface) : Persistent (authnErrM (GF := GF) on E rq err) := by
+  unfold authnErrM
+  cases on
+  · infer_instance
+  · dsimp only
+    split <;> infer_instance
+
+/-- **The tie of a dispatched result** (#84 part 2 (a5)): an `Authenticate`'s result read with its
+error carries the apply's verdict (`authnArM`'s `authnOut`). -/
+theorem authnErrM_of_ar (on : Bool) (E : apply.AEnv GF) (ar : Loc) (rq : apply.IRRModel)
+    (o : apply.Outcome) (skip : Bool) (v : go_etcd_io.etcd.server.v3.etcdserver.apply.Result)
+    (err : GoInterface) (hv : v.Err' = err) (hne : err ≠ GoInterface.nil) :
+    authnArM (GF := GF) on E ar rq (.dispatched o skip) -∗ ar ↦□ v -∗ authnErrM on E rq err := by
+  subst hv
+  cases on
+  · iintro - -
+    unfold authnErrM
+    ipureintro; trivial
+  · unfold authnArM authnErrM
+    dsimp only
+    rcases hm : E.authMode with γo | _ | γa
+    all_goals (try simp only)
+    all_goals try (iintro - -; ipureintro; trivial)
+    iintro Hau #Hv
+    unfold adminAuthnAr
+    icases Hau with (%Hk | ⟨%am, %v', %resp, %Hr, #Hv', Hout⟩)
+    · rcases Hk with Hk | Hk
+      · ileft; ipureintro; exact Or.inl Hk
+      · exact absurd rfl (Hk o skip)
+    · icombine Hv Hv' gives %Hvv
+      subst Hvv
+      iright
+      unfold apply.authnOut
+      icases Hout with (⟨-, #HaO, #HnE⟩ | ⟨%He, -⟩)
+      · iframe HaO HnE
+      · exact absurd He hne
+
+/-- **The tie read out** (#84 part 2 (a2)): with auth on at `γa`, of an `Authenticate` needing no
+admin permission, the apply's error is an auth error variable's, and `ErrAuthNotEnabled` only with
+auth off. -/
+theorem authnErrM_on (E : apply.AEnv GF) (γa : auth.AuthNames) (hγa : E.authMode = .on γa)
+    (rq : apply.IRRModel) (err : GoInterface) (hk : apply.dispatchKind rq = .authenticate)
+    (hn : apply.needAdminPermission rq = false) :
+    authnErrM (GF := GF) true E rq err ⊢
+      (∃ e : auth.AuthErr, auth.authErrOf e err) ∗ auth.notEnabled (.on γa) err := by
+  unfold authnErrM
+  simp only [hγa]
+  iintro (%h | H)
+  · rcases h with h | h
+    · exact absurd hk h
+    · rw [hn] at h; cases h
+  · iexact H
+
+/-- A request the auth layer may reject (one needing an admin permission) owes no tie. -/
+theorem authnErrM_of_admin (on : Bool) (E : apply.AEnv GF) (rq : apply.IRRModel) (err : GoInterface)
+    (h : apply.needAdminPermission rq = true) : ⊢ authnErrM (GF := GF) on E rq err := by
+  unfold authnErrM
+  cases on
+  · ipureintro; trivial
+  · dsimp only
+    split
+    · ileft; ipureintro; exact Or.inr h
+    · ipureintro; trivial
+
 /-- **A request applied with the error `err`, in the auth mode `on`** (auth-mediation M4):
 `appliedErr`'s, at a committed prefix `L` before the entry, with the result as `resultIsM` gives it
-(with auth on, an admin request refused at apply: why, at the auth state `L` reaches). -/
+(with auth on, an admin request refused at apply: why, at the auth state `L` reaches); (kvscw
+P3, #84, 2026-12-05) the proposal's result `Q` at `L` (`□ Q L`: the update fired whatever the apply's
+error, as on success; a refused put's or txn's caller reads its refusal at the state of `L`); and (#84
+part 2 (a5), 2026-12-06) an `Authenticate` refused at apply: the apply's verdict (`authnErrM`). -/
 def appliedErrM (on : Bool) (E : apply.AEnv GF) (ρ : ReqNames) (rq' : apply.IRRModel) (F : mvcc.Log)
-    (err : GoInterface) : IProp GF :=
+    (err : GoInterface) (Q : List EntryModel → IProp GF) : IProp GF :=
   iprop(∃ (ar : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.apply.Result) (L : List EntryModel),
-    ar ↦□ v ∗ ⌜v.Err' = err⌝ ∗ srvRLogLb ρ.raft L ∗ resultIsM on E ρ rq' F ar L)
+    ar ↦□ v ∗ ⌜v.Err' = err⌝ ∗ srvRLogLb ρ.raft L ∗ resultIsM on E ρ rq' F ar L ∗ □ Q L ∗
+    authnErrM on E rq' err)
+
+/-- The apply's verdict out of `appliedErrM` (#84 part 2 (a5)). -/
+theorem authnErrM_of_appliedErrM (on : Bool) (E : apply.AEnv GF) (ρ : ReqNames) (rq' : apply.IRRModel)
+    (F : mvcc.Log) (err : GoInterface) {Q : List EntryModel → IProp GF} :
+    appliedErrM (GF := GF) on E ρ rq' F err Q ⊢ authnErrM on E rq' err := by
+  iunfold appliedErrM
+  iintro ⟨%ar, %v, %L, -, -, -, -, -, #Ht⟩
+  iexact Ht
 
 /-- `appliedErrM` forgets to `appliedErr` at every mode. -/
 theorem appliedErr_of_M (on : Bool) (E : apply.AEnv GF) (ρ : ReqNames) (rq' : apply.IRRModel)
-    (F : mvcc.Log) (err : GoInterface) :
-    appliedErrM (GF := GF) on E ρ rq' F err ⊢ appliedErr E rq' F err := by
+    (F : mvcc.Log) (err : GoInterface) {Q : List EntryModel → IProp GF} :
+    appliedErrM (GF := GF) on E ρ rq' F err Q ⊢ appliedErr E rq' F err := by
   iunfold appliedErrM
   iunfold appliedErr
-  iintro ⟨%ar, %v, %L, #Hv, %He, -, Hr⟩
+  iintro ⟨%ar, %v, %L, #Hv, %He, -, Hr, -⟩
   iexists ar, v
   iframe Hv
   isplitr
@@ -422,18 +512,19 @@ theorem appliedErr_of_M (on : Bool) (E : apply.AEnv GF) (ρ : ReqNames) (rq' : a
 `ar` read with the error `err`, the committed prefix `L`, and the step's outcome `out` with its
 result, receipts and admin tie. -/
 theorem appliedErrM_intro (on : Bool) (E : apply.AEnv GF) (ρ : ReqNames) (rq' : apply.IRRModel)
-    (F : mvcc.Log) (err : GoInterface) (ar : Loc)
+    (F : mvcc.Log) (err : GoInterface) (Q : List EntryModel → IProp GF) (ar : Loc)
     (v : go_etcd_io.etcd.server.v3.etcdserver.apply.Result) (L : List EntryModel)
     (y y' : apply.ApplyKV) (out : apply.ApplyOut) (hv : v.Err' = err) (hnn : ar ≠ null)
     (hs : apply.applyStep rq' true y y' out ∧ apply.applyFloorOk rq' true F y.log out ∧
       out.waived = false ∧ modelOutM on ρ.kv rq' L y.log out) (hao : y.chain.authOn = E.authOn) :
     srvRLogLb ρ.raft L -∗ ar ↦□ v -∗ apply.applyResultIs rq' true y.log ar out -∗
       srvApi.kvLogLb E.γs y'.log -∗ revMinted E y.log y'.log -∗ adminTieM on ρ.kv rq' L ar out -∗
-      appliedErrM (GF := GF) on E ρ rq' F err := by
-  iintro #HL #Hv Hres Hc Hm Ht
+      □ Q L -∗ authnErrM on E rq' err -∗
+      appliedErrM (GF := GF) on E ρ rq' F err Q := by
+  iintro #HL #Hv Hres Hc Hm Ht #HQ #HaT
   iunfold appliedErrM
   iexists ar, v, L
-  iframe Hv HL
+  iframe Hv HL HQ HaT
   isplitr
   · ipureintro; exact hv
   iunfold resultIsM
@@ -446,46 +537,39 @@ theorem appliedErrM_intro (on : Bool) (E : apply.AEnv GF) (ρ : ReqNames) (rq' :
   ipureintro; exact hao
 
 /-- **The server's registration condition, in the auth mode `on`** (`reqWaitR` with `resultΨM`). -/
-def reqWaitRM (on : Bool) (ρ : ReqNames) (E : apply.AEnv GF) (id : w64)
+def reqWaitRM (ρ : ReqNames) (E : apply.AEnv GF) (id : w64)
     (Ψ : GoInterface → IProp GF) : IProp GF :=
   iprop(∃ (d : List w8) (rq : apply.IRRModel) (γf : GName) (F : mvcc.Log), idClaim ρ.ids id d γf ∗
-    floorAt γf F ∗ ⌜apply.irrDecode d = some rq ∧ Ψ = resultΨM on E ρ rq F ∧ idPfx id = ρ.ids.pfx⌝)
-
-theorem reqWaitRM_false (ρ : ReqNames) (E : apply.AEnv GF) :
-    reqWaitRM (GF := GF) false ρ E = reqWaitR ρ E := rfl
+    floorAt γf F ∗ ⌜apply.irrDecode d = some rq ∧ Ψ = resultΨM E ρ rq F ∧ idPfx id = ρ.ids.pfx⌝)
 
 /-- **The server's wait, in the auth mode `on`** (`waitInv` with `reqWaitRM`). -/
-def waitInvM (on : Bool) (w : GoInterface) (ρ : ReqNames) (E : apply.AEnv GF) : IProp GF :=
-  iprop((∃ RD : IProp GF, isWait w ρ.ids ρ.wait (reqWaitRM on ρ E) RD) ∗
+def waitInvM (w : GoInterface) (ρ : ReqNames) (E : apply.AEnv GF) : IProp GF :=
+  iprop((∃ RD : IProp GF, isWait w ρ.ids ρ.wait (reqWaitRM ρ E) RD) ∗
     idWaitIs ρ.ids ρ.ids.key ρ.wait)
 
-instance waitInvM_persistent (on : Bool) (w : GoInterface) (ρ : ReqNames) (E : apply.AEnv GF) :
-    Persistent (waitInvM (GF := GF) on w ρ E) := by
+instance waitInvM_persistent (w : GoInterface) (ρ : ReqNames) (E : apply.AEnv GF) :
+    Persistent (waitInvM (GF := GF) w ρ E) := by
   unfold waitInvM; infer_instance
-
-theorem waitInvM_false (w : GoInterface) (ρ : ReqNames) (E : apply.AEnv GF) :
-    waitInvM (GF := GF) false w ρ E = waitInv w ρ E := rfl
 
 /-- **The applied and committed indices' invariants in the auth mode `on`** (`srvIndexInvs` at
 `false`, by definition; the auth plan's E3r, 2026-10-27: with auth on the server's applied index's
-invariant is `srvAppliedInvM true`, the only one at its atomic). -/
-def srvIndexInvsM (on : Bool) (s : Loc) (E : apply.AEnv GF) : IProp GF :=
-  iprop(∃ γr : ReadNames, srvAppliedInvM on s E γr ∗ srvCommittedInv s γr)
+invariant is `srvAppliedInvM`, the only one at its atomic). -/
+def srvIndexInvsM (s : Loc) (E : apply.AEnv GF) : IProp GF :=
+  iprop(∃ γr : ReadNames, srvAppliedInvM s E γr ∗ srvCommittedInv s γr)
 
-instance srvIndexInvsM_persistent (on : Bool) (s : Loc) (E : apply.AEnv GF) :
-    Persistent (srvIndexInvsM (GF := GF) on s E) := by
+instance srvIndexInvsM_persistent (s : Loc) (E : apply.AEnv GF) :
+    Persistent (srvIndexInvsM (GF := GF) s E) := by
   unfold srvIndexInvsM; infer_instance
 
-theorem srvIndexInvsM_false (s : Loc) (E : apply.AEnv GF) :
-    srvIndexInvsM (GF := GF) false s E = srvIndexInvs s E := rfl
-
-/-- **The server as a proposer sees it, in the auth mode `on`** (`srvReqFieldsAt` with `waitInvM`,
-`kvInvM` from the server's start state, `srvAuthSt0`, and (E3r) `srvIndexInvsM`; M2's apply side, item 19:
-the certificates' invariant `kvCertInvM`; the compaction mode's tie `kvTieM` went with the field, Stage B′). -/
-def srvReqFieldsAtM (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (v : ReqFields) :
+/-- **The server as a proposer sees it** (`srvReqFieldsAt` with `waitInvM`, the merged `kvInv`, and (E3r)
+`srvIndexInvsM`; M2's apply side, item 19: the certificates' invariant `kvCertInv`; the compaction mode's tie
+`kvTieM` went with the field, Stage B′). (No-mode N3 m5a, 2026-12-06) Every built server runs the auth store
+(`.on γa`), so the fields are one form; the Bool `au`, the deployment's auth setting, is recorded by
+`isServerReqM` (`⌜ρ.kv.au = au⌝`) and unused here. -/
+def srvReqFieldsAtM (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (v : ReqFields) :
     IProp GF :=
   iprop(structFieldRef EtcdServer go!"reqIDGen" s ↦□ v.gen ∗ idGen ρ.ids v.gen (srvFloorFact E) ∗
-    structFieldRef EtcdServer go!"w" s ↦□ v.w ∗ waitInvM on v.w ρ E ∗
+    structFieldRef EtcdServer go!"w" s ↦□ v.w ∗ waitInvM v.w ρ E ∗
     srvRaftNode s ρ.raft ∗
     srvCfgFieldAddr s go!"MaxRequestBytes" ↦□ v.maxReq ∗
     srvCfgFieldAddr s go!"ServerFeatureGate" ↦□ v.fg ∗ isFeatureGate v.fg ∗
@@ -500,30 +584,14 @@ def srvReqFieldsAtM (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (v
     structFieldRef raftNodeConfig go!"transport"
       (structFieldRef raftNode go!"raftNodeConfig" (structFieldRef EtcdServer go!"r" s)) ↦□ v.tr ∗
     srvPeersOk v.cluster v.cid v.tr ∗
-    srvIndexInvsM on s E ∗
-    srvMintInv ρ ∗ kvInvM on ρ.raft ρ.kv ∗
-    kvCertInvM on ρ.raft ρ.kv ∗ ⌜structFieldRef EtcdServer go!"Cfg" s ≠ null ∧
+    srvIndexInvsM s E ∗
+    srvMintInv ρ ∗ kvInv ρ.raft ρ.kv ∗
+    kvCertInv ρ.raft ρ.kv ∗ ⌜structFieldRef EtcdServer go!"Cfg" s ≠ null ∧
       v3rpc.etcdMaxRequestBytesOk (uint.nat v.maxReq)⌝)
 
-instance srvReqFieldsAtM_persistent (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
-    (v : ReqFields) : Persistent (srvReqFieldsAtM (GF := GF) on s E ρ v) := by
+instance srvReqFieldsAtM_persistent (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
+    (v : ReqFields) : Persistent (srvReqFieldsAtM (GF := GF) s E ρ v) := by
   unfold srvReqFieldsAtM; infer_instance
-
-theorem srvReqFieldsAtM_false (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (v : ReqFields) :
-    srvReqFieldsAtM (GF := GF) false s E ρ v = srvReqFieldsAt s E ρ v := rfl
-
-/-- **The server's store's bound request side, in the auth mode `on`** (persistent): off, the
-environment's auth off (the auth-mode merge's step 5); on, `srvAuthBound` (`AuthInfoFromCtx`'s auth info bound to the request context's token; the auth
-plan's E3zb), and the environment's auth on (the auth-mode merge, 2026-10-29: `AuthInfoFromCtx`'s
-binding is gated by the mode). -/
-def srvAuthBoundM (on : Bool) (s : Loc) (E : apply.AEnv GF) : IProp GF :=
-  match on with
-  | false => iprop(⌜E.authOn = false⌝)
-  | true => iprop(srvAuthBound s E ∗ ⌜E.authOn = true⌝)
-
-instance srvAuthBoundM_persistent (on : Bool) (s : Loc) (E : apply.AEnv GF) :
-    Persistent (srvAuthBoundM (GF := GF) on s E) := by
-  cases on <;> unfold srvAuthBoundM <;> infer_instance
 
 /-- **The header a request is stamped with names its context's principal, in the auth mode `on`**
 (persistent; the auth plan's E3zb): `True` off; on, the header's user is the empty one (the
@@ -558,29 +626,73 @@ instance infoBoundM_persistent (on : Bool) (s : Loc) (E : apply.AEnv GF) (tok : 
     Persistent (infoBoundM (GF := GF) on s E tok info) := by
   cases on <;> unfold infoBoundM <;> infer_instance
 
+-- (`putRefusedAt`, `txnRefusedAt`: in `KVRefused.lean`.)
+
+/-- **What a transaction's apply error says of its update** (kvscw P3, #84, 2026-12-05): of a
+plain transaction, if the error is `etcdserver/errors.ErrKeyNotFound`'s, the client's update fired at
+a state where the transaction is refused (`txnRefusedAt`), with its result `Q` there. -/
+def txnRefusedRes (t : TxnModel) (Q : KVState → IProp GF) (err : GoInterface) : IProp GF :=
+  iprop(⌜txn.txnPlain t⌝ →
+    txn.errVarIs go_etcd_io.etcd.server.v3.etcdserver.errors.ErrKeyNotFound err -∗
+      ∃ σ : KVState, Q σ ∗ ⌜txnRefusedAt t σ⌝)
+
+/-- `txnRefusedRes` of an error other than `ErrKeyNotFound`'s holds vacuously. -/
+theorem txnRefusedRes_ne (t : TxnModel) (Q : KVState → IProp GF) (err kn : GoInterface)
+    (hne : err ≠ kn) :
+    (globalAddr go_etcd_io.etcd.server.v3.etcdserver.errors.ErrKeyNotFound ↦□ kn : IProp GF) ⊢
+      txnRefusedRes t Q err := by
+  iintro #Hkn
+  iunfold txnRefusedRes
+  iintro %_ #He
+  iunfold txn.errVarIs at He
+  icases He with ⟨%e, #He, %Hee⟩
+  icombine Hkn He gives %h
+  exact absurd (Hee.trans h.symm) hne
+
 /-- **A writing transaction's error, in the auth mode `on`**: the wire transaction `tw` either
 applied with an error (`appliedErr`, at the header the server stamped, bound to the context with
-auth on: `hdrBoundM on`) or was deposited (`srvMaybeDeposited`). It replaces `txnErrOkOn`. It
+auth on: `hdrBoundM on`) or was deposited (`srvMaybeDeposited`; kvscw P2: with which error,
+`propErrIs`); applied, what `ErrKeyNotFound`'s error says of the update (`txnRefusedRes`, kvscw P3).
+It replaces `txnErrOkOn`. It
 implies `txnErrOk` at every mode (`txnErrOkM_elim`). -/
 def txnErrOkM (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option GoString)
-    (F : mvcc.Log) (t : TxnModel) (err : GoInterface) : IProp GF :=
+    (F : mvcc.Log) (t : TxnModel) (Q : KVState → IProp GF) (err : GoInterface) : IProp GF :=
   iprop(∃ tw : txn.TxnModelW, ⌜tw.toModel = t⌝ ∗
     ((∃ (hm : apply.HeaderModel) (rq' : apply.IRRModel),
       ⌜rq' = apply.withHeader (irrTxn tw) hm⌝ ∗ appliedErr E rq' F err ∗
-        hdrBoundM on s E tok hm) ∨
-    (propFailIs err ∗ srvMaybeDeposited ρ (irrTxn tw))))
+        hdrBoundM on s E tok hm ∗ txnRefusedRes t Q err) ∨
+    (propErrIs err ∗ propFailIs err ∗ srvMaybeDeposited ρ (irrTxn tw))))
 
 theorem txnErrOkM_elim (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option GoString)
-    (F : mvcc.Log) (t : TxnModel) (err : GoInterface) :
-    txnErrOkM (GF := GF) on s E ρ tok F t err ⊢ txnErrOk E ρ F t err := by
+    (F : mvcc.Log) (t : TxnModel) (Q : KVState → IProp GF) (err : GoInterface) :
+    txnErrOkM (GF := GF) on s E ρ tok F t Q err ⊢ txnErrOk E ρ F t err := by
   unfold txnErrOkM txnErrOk
-  iintro ⟨%tw, %Ht, (⟨%hm, %rq', %Hw, Ha, -⟩ | Hd)⟩
+  iintro ⟨%tw, %Ht, (⟨%hm, %rq', %Hw, Ha, -⟩ | ⟨-, Hd⟩)⟩
   · iexists tw; isplitr
     · ipureintro; exact Ht
     ileft; iexists hm, rq'; iframe Ha; ipureintro; exact Hw
   · iexists tw; isplitr
     · ipureintro; exact Ht
     iright; iexact Hd
+
+/-- `txnErrOkM_elim` with which error (kvscw P3, #84): applied, what `ErrKeyNotFound`'s says of the
+update (`txnRefusedRes`); deposited, the proposal's (`propErrIs`). -/
+theorem txnErrOkM_res (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option GoString)
+    (F : mvcc.Log) (t : TxnModel) (Q : KVState → IProp GF) (err : GoInterface) :
+    txnErrOkM (GF := GF) on s E ρ tok F t Q err ⊢
+      txnErrOk E ρ F t err ∗ (txnRefusedRes t Q err ∨ propErrIs err) := by
+  unfold txnErrOkM txnErrOk
+  iintro ⟨%tw, %Ht, (⟨%hm, %rq', %Hw, Ha, -, HrR⟩ | ⟨#HpE, Hd⟩)⟩
+  · isplitl [Ha]
+    · iexists tw; isplitr
+      · ipureintro; exact Ht
+      ileft; iexists hm, rq'; iframe Ha; ipureintro; exact Hw
+    ileft; iexact HrR
+  · isplitl [Hd]
+    · iexists tw; isplitr
+      · ipureintro; exact Ht
+      iright; iexact Hd
+    iright; iexact HpE
 
 /-- A header with the empty user is bound (`hdrBoundM`). -/
 theorem hdrBoundM_empty (on : Bool) (s : Loc) (E : apply.AEnv GF) (tok : Option GoString)
@@ -624,19 +736,19 @@ theorem infoBoundM_of_ctxBound (on : Bool) (s : Loc) (E : apply.AEnv GF) (tok : 
     iright
     iapply principalBound_of_ctxBoundOrTLS s E.authMode tok a user rev $$ [$Hb' $Hai]
 
-/-- **The server, as a proposer sees it, in the auth mode `on`** (persistent): its fields
-(`srvReqFieldsAtM`) and, with auth on, its store's bound request side (`srvAuthBound`, E3zb: the
-header a request is stamped with names its context's principal). Off, `isServerReq` by
-definition. -/
-def isServerReqM (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) : IProp GF :=
-  match on with
-  | false => iprop((∃ v : ReqFields, srvReqFieldsAtM false s E ρ v) ∗ ⌜E.authOn = false⌝)
-  | true => iprop((∃ v : ReqFields, srvReqFieldsAtM true s E ρ v) ∗ srvAuthBound s E ∗
-      ⌜E.authOn = true⌝)
+/-- **The server, as a proposer sees it, at the deployment's auth setting `au`** (persistent): its fields
+(`srvReqFieldsAtM`), its store's bound request side (`srvAuthBound`, E3zb: the header a request is stamped
+with names its context's principal), the auth store running (`E.authMode.isOn`: every built server is
+`.on γa`), and (no-mode N3 m5a, 2026-12-06) the cluster's auth setting `au` (`ρ.kv.au`, `KVNames.au`): at
+`false` no `AuthEnable` commits (`kvInv`), so the store stays disabled and the off arms of the specs keyed on
+it hold. -/
+def isServerReqM (au : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) : IProp GF :=
+  iprop((∃ v : ReqFields, srvReqFieldsAtM s E ρ v) ∗
+    (srvAuthBound s E ∗ ⌜E.authMode.isOn = true⌝) ∗ ⌜ρ.kv.au = au⌝)
 
-instance isServerReqM_persistent (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
-    Persistent (isServerReqM (GF := GF) on s E ρ) := by
-  cases on <;> unfold isServerReqM <;> infer_instance
+instance isServerReqM_persistent (au : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
+    Persistent (isServerReqM (GF := GF) au s E ρ) := by
+  unfold isServerReqM; infer_instance
 
 /-- The server's built part's store has the bound request side (`srvUberBase`'s, E3zb), once the
 token provider is ready (`auth.tpReady`, auth-schema-fix S1 option A). -/
@@ -652,34 +764,30 @@ theorem srvAuthBound_of_uberBase (s : Loc) (ua : GoInterface) (E : apply.AEnv GF
   iapply HbB $$ [] Hrdy
   ipureintro; exact h
 
-theorem isServerReqM_split (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
-    isServerReqM (GF := GF) on s E ρ ⊣⊢
-      (∃ v : ReqFields, srvReqFieldsAtM on s E ρ v) ∗ srvAuthBoundM on s E := by
-  cases on <;> unfold isServerReqM srvAuthBoundM <;> constructor <;> (iintro #H; iexact H)
+theorem isServerReqM_split (au : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
+    isServerReqM (GF := GF) au s E ρ ⊣⊢
+      (∃ v : ReqFields, srvReqFieldsAtM s E ρ v) ∗
+        (srvAuthBound s E ∗ ⌜E.authMode.isOn = true⌝) ∗ ⌜ρ.kv.au = au⌝ := by
+  unfold isServerReqM; exact .rfl
 
-theorem isServerReqM_false (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
-    isServerReqM (GF := GF) false s E ρ = isServerReq s E ρ := rfl
+/-- The proposer's view records the deployment's auth setting. -/
+theorem isServerReqM_au (au : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
+    isServerReqM (GF := GF) au s E ρ ⊢ ⌜ρ.kv.au = au⌝ := by
+  unfold isServerReqM
+  iintro ⟨-, -, %h⟩; ipureintro; exact h
 
-/-- The proposer's view at the mode `on` fixes the environment's mode (the auth-mode merge's step 5:
-a spec over `E.authOn` gives its instance at `on`, `ModeSpecs.lean`). -/
-theorem isServerReqM_authOn (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
-    isServerReqM (GF := GF) on s E ρ ⊢ ⌜E.authOn = on⌝ := by
-  cases on <;> unfold isServerReqM
-  · iintro ⟨-, %h⟩; ipureintro; exact h
-  · iintro ⟨-, -, %h⟩; ipureintro; exact h
-
-/-- The mode-off proposer's view has auth off (`isServerReqM_authOn` at `false`; the auth
-component's stage 3: the mode-off corollaries read it). -/
-theorem isServerReq_authOn (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
-    isServerReq (GF := GF) s E ρ ⊢ ⌜E.authOn = false⌝ :=
-  isServerReqM_authOn false s E ρ
+/-- The proposer's view has the auth store running (every built server is `.on γa`). -/
+theorem isServerReqM_authOn (au : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
+    isServerReqM (GF := GF) au s E ρ ⊢ ⌜E.authOn = true⌝ := by
+  unfold isServerReqM
+  iintro ⟨-, ⟨-, %h⟩, -⟩; ipureintro; exact h
 
 /-- **What a proposal of `rq` needs, in the auth mode `on`, with its result at the stamped header**
 (see the file header): off, `reqPropOk` with a result `Qr` the header does not change (`Qh` constant);
 on, for every header `hm` the server may stamp, `reqPropOkOn` of `withHeader rq hm` with the result
 `Qh hm` (one resource: the client's update is spent once, at the header actually stamped).
 In either mode (2026-11-02, the cluster-rows stage) an attribute request names a voter of raft's
-configuration (`attrIdOk`), which the KV invariant keeps of the committed log (`kvWork`'s
+configuration (`attrIdOk`), which the KV invariant keeps of the committed log (`kvWorkOff`'s
 `attrLogOk`). -/
 def reqPropOkM (on : Bool) (γ : ServerRaftNames) (γk : KVNames) (Gb : apply.HeaderModel → IProp GF)
     (rq : apply.IRRModel) (Qh : apply.HeaderModel → List EntryModel → IProp GF) : IProp GF :=
@@ -785,37 +893,35 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 
-/-- **A proposal's update in the auth mode `on`, at the request the wire decodes** (`kv_prop_au`
-off, `kv_prop_au_on` on; see the file header): for data `d` decoding to `rq'`, the encoding of `rq`
-stamped with the header `hm`, claimed under `rq'`'s id; the result `Qh hm`. With auth on, the
-header bound as the caller's binding `Gb` says (the write's grant, step 5). -/
+/-- **A proposal's update at the deployment's auth setting `on`, at the request the wire decodes**
+(`kv_prop_au_off` at `false`, `kv_prop_au_on` at `true`, both over the one `kvInv`; see the file header):
+for data `d` decoding to `rq'`, the encoding of `rq` stamped with the header `hm`, claimed under `rq'`'s
+id; the result `Qh hm`. With auth on, the header bound as the caller's binding `Gb` says (the write's
+grant, step 5). (No-mode N3 m5a) `hau`: the KV names' auth setting is `on` (`isServerReqM`'s). -/
 theorem kv_prop_au_M (on : Bool) (γ : ServerRaftNames) (γk : KVNames) (d : List w8)
     (Gb : apply.HeaderModel → IProp GF) (rq rq' : apply.IRRModel) (hm : apply.HeaderModel)
     (Qh : apply.HeaderModel → List EntryModel → IProp GF) (hd : d ≠ [])
     (hdec : apply.irrDecode d = some rq') (hw : rq' = apply.withHeader rq hm)
     (hk : apply.irrPutsLe etcdKeyMax rq') (id : w64) (γf : GName) (hid : apply.irrId rq' = some id)
-    (E : CoPset) (hE : ↑kvN ⊆ E) (hE1 : ↑kvcN ⊆ E) (hE2 : ↑srvRaftN ⊆ E) :
-    ⊢ kvInvM (GF := GF) on γ γk -∗ kvCertInvM on γ γk -∗ srvRaftLogInv γ -∗
+    (E : CoPset) (hE : ↑kvN ⊆ E) (hE1 : ↑kvcN ⊆ E) (hE2 : ↑srvRaftN ⊆ E) (hau : γk.au = on) :
+    ⊢ kvInv (GF := GF) γ γk -∗ kvCertInv γ γk -∗ srvRaftLogInv γ -∗
       idClaim γk.ids id d γf -∗ idRegd γk.ids id -∗
       □ (⌜on = true⌝ → Gb hm) -∗
       reqPropOkM on γ γk Gb rq Qh ={E}=∗ srvPropAu1 γ d (Qh hm) ∗ srvQInv γ (Qh hm) := by
   cases on
-  · rw [kvInvM_false]
-    simp only [kvCertInvM]
-    iintro #Hinv #Hci #Hrl #Hcl #Hreg - Hok
+  · iintro #Hinv - - #Hcl #Hreg - Hok
     iunfold reqPropOkM at Hok
     icases Hok with ⟨⟨%Qr, Hok, %HQh⟩, %Ha⟩
     subst HQh
     ihave Hok' := reqPropOk_wire γk rq rq' hm Qr hw $$ Hok
-    ihave ⟨Hok', Hq⟩ := reqPropOk_qinv γ γk rq' Qr $$ Hok'
-    imod kv_prop_au γ γk d rq' Qr hd hdec hk id γf hid (attrIdOk_wire _ rq rq' hm hw Ha)
-      E hE hE1 hE2 $$ Hinv Hci Hrl Hcl Hreg Hok'
+    ihave ⟨Hok', Hq⟩ := reqPropOk_qinvOn γ γk rq' Qr $$ Hok'
+    imod kv_prop_au_off γ γk d rq' Qr hd hdec hk id γf hid (attrIdOk_wire _ rq rq' hm hw Ha)
+      E hE hau $$ Hinv Hcl Hreg Hok'
       with Hau
     imodintro
     iframe Hau
     iapply Hq $$ Hinv
-  · rw [kvInvM_true]
-    iintro #Hinv - - #Hcl #Hreg #Hgb Hok
+  · iintro #Hinv - - #Hcl #Hreg #Hgb Hok
     ihave #Hgb' : □ Gb hm $$ []
     · iintro !>; iapply Hgb; ipureintro; rfl
     iunfold reqPropOkM at Hok
@@ -824,7 +930,7 @@ theorem kv_prop_au_M (on : Bool) (γ : ServerRaftNames) (γk : KVNames) (d : Lis
     ispecialize Hok $$ %hm
     subst hw
     ihave ⟨Hok, Hq⟩ := reqPropOkOn_qinv γ γ γk Gb rq hm (Qh hm) $$ Hok
-    imod kv_prop_au_on γ γk d Gb rq hm (Qh hm) hd hdec hk id γf hid Ha' E hE
+    imod kv_prop_au_on γ γk d Gb rq hm (Qh hm) hd hdec hk id γf hid Ha' E hE hau
       $$ Hinv Hcl Hreg Hgb' Hok with Hau
     imodintro
     iframe Hau
@@ -856,7 +962,7 @@ theorem adminDoneM_of_tie (on : Bool) (γk : KVNames) (rq : apply.IRRModel) (L :
 
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions] in
 /-- **`AuthInfoFromCtx` in the auth mode `on`, read with a lower bound `n`** (E3zb; G4, `doSerialize`):
-its spec, and with auth on, over the store's bound request side (`srvAuthBoundM`), the auth info bound
+its spec, and with auth on, over the store's bound request side (`srvAuthBound`, the store running), the auth info bound
 to the token `tok` the context carries (`ctxBoundOrTLS`), why it gave no principal or an error, and
 that a principal comes with the flag read `true` at a state no older than `n` or from the TLS
 fallback. The context's metadata is needed only with auth on (perheap C1a, 2026-11-18). -/
@@ -866,7 +972,7 @@ theorem EtcdServer.AuthInfoFromCtx.wpMLb (on : Bool)
     (cd : context.ContextDesc (IProp GF)) (n : Nat) (tok : Option GoString) :
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       structFieldRef EtcdServer go!"authStore" s ↦□ st ∗ isReqAuth st E.RD ∗
-      srvAuthBoundM on s E ∗ □ auth.authPubLbM E.authMode n ∗
+      (srvAuthBound s E ∗ ⌜E.authMode.isOn = true⌝) ∗ □ auth.authPubLbM E.authMode n ∗
       srvCfgFieldAddr s go!"ClientCertAuthEnabled" ↦□ cca ∗ mvcc.txnCtx ctx cd ∗
       context.libCtxOk ctx ∗ □ (⌜on = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) ∗
       E.RD }}
@@ -887,7 +993,9 @@ theorem EtcdServer.AuthInfoFromCtx.wpMLb (on : Bool)
       isplitl
       · iintro !> %h; exact absurd h (by decide)
       isplitl
-      · iintro !> %h; exact absurd h (by decide)
+      · iintro !> %i #Hv
+        ihave %h := auth.enabledVerdictFrom_true_isOn _ i $$ Hv
+        exact absurd h (by decide)
       · iintro !>; unfold auth.authPubLbM; itrivial
     · iintro !> %a %err ⟨Hrd, Ha, #Herr, -⟩
       iapply HΦ; iframe Hrd Ha Herr
@@ -899,14 +1007,13 @@ theorem EtcdServer.AuthInfoFromCtx.wpMLb (on : Bool)
       · iintro !> %h; cases h
       · iintro !> %h; cases h
   · iintro %Φ ⟨#Hpkg, #Hst, #Hauth, #Hbd, #Hlb, #Hcca, #Hctx, #Hlib, #Htok, Hrd⟩ HΦ
-    unfold srvAuthBoundM
     icases Hbd with ⟨#Hbd, %hon⟩
     ihave #Hbd2 : □ (⌜E.authOn = true⌝ → srvAuthBound s E) $$ []
     · iintro !> -; iexact Hbd
     ihave #Hreqb := srvAuthBound_gate s E st $$ [$Hst $Hbd2]
     iapply (hAuth s st E.RD E.authMode cca ctx cd n tok) $$ [Hrd] [HΦ]
     · iframe Hrd; iframe #
-      iintro !> -; iapply Htok; ipureintro; rfl
+      iintro !> %i -; imodintro; iapply Htok; ipureintro; rfl
     · iintro !> %a %err ⟨Hrd, Ha, #Herr, #Hb, -, #Hz, #Hne, #Hnn⟩
       have hon' : E.authMode.isOn = true := hon
       iapply HΦ; iframe Hrd Ha Herr
@@ -927,7 +1034,7 @@ theorem EtcdServer.AuthInfoFromCtx.wpM (on : Bool)
     (cd : context.ContextDesc (IProp GF)) (tok : Option GoString) :
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       structFieldRef EtcdServer go!"authStore" s ↦□ st ∗ isReqAuth st E.RD ∗
-      srvAuthBoundM on s E ∗
+      (srvAuthBound s E ∗ ⌜E.authMode.isOn = true⌝) ∗
       srvCfgFieldAddr s go!"ClientCertAuthEnabled" ↦□ cca ∗ mvcc.txnCtx ctx cd ∗
       context.libCtxOk ctx ∗ □ (⌜on = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) ∗
       E.RD }}
@@ -945,6 +1052,9 @@ theorem EtcdServer.AuthInfoFromCtx.wpM (on : Bool)
 end lemmas
 
 /-! ## A put in the mode `on` -/
+
+local macro "mem_tac" : tactic =>
+  `(tactic| repeat (first | exact List.Mem.head _ | apply List.Mem.tail))
 
 section put
 variable [GooseExts] [GooseSemantics] [GooseInterp]
@@ -1250,6 +1360,249 @@ theorem putQhOn_res (γk : KVNames) (op : OpFull) (γc : GName) (Q : KVState →
   grantedRes_applied γk _ γc Q L lb log' skip
     (by rw [dispatchKind_withHeader, irrPut_kind]; rfl) h
 
+/-- **A put's result at a dispatched outcome other than the auth layer's rejection** (kvscw P3,
+#84; `putQhOn_res` at any such outcome): granted (`grantedAt_of_dispatched`), so the client's result
+is at the state of the log the entry met, with the model's table. -/
+theorem putQhOn_disp (γk : KVNames) (op : OpFull) (γc : GName) (Q : KVState → IProp GF)
+    (hm : apply.HeaderModel) (L : List EntryModel) (lb : mvcc.Log) (o : apply.Outcome) (skip : Bool)
+    (hne : o ≠ .rejected .auth)
+    (h : modelOutM true γk (apply.withHeader (irrPut op) hm) L lb (.dispatched o skip)) :
+    putQhOn (GF := GF) γk op γc Q hm L ⊢ kvRes γc Q (kvStateOf lb (kvLeases γk L)) := by
+  have hga := grantedAt_of_dispatched γk _ L lb o skip
+    (by rw [dispatchKind_withHeader, irrPut_kind]; rfl) hne h
+  obtain ⟨st, lt, hst, -⟩ := h
+  have hlb : kvModel γk L = lb := by unfold kvModel kvFold; rw [hst]
+  unfold putQhOn grantedRes
+  rw [hlb]
+  iintro (⟨-, H⟩ | %Hn)
+  · iexact H
+  · exact absurd hga Hn
+
+/-- A rejection by the backend is the backend's, through any chain (as `chainStep_applied_backend`). -/
+theorem chainStep_rejected_backend : ∀ (c : apply.Chain) {rq : apply.IRRModel} {log : mvcc.Log},
+    apply.chainStep apply.backendStep c rq log (.rejected .backend) →
+      apply.backendStep rq log (.rejected .backend)
+  | .backend, _, _, h => h
+  | .corrupt c, _, _, h => by
+    simp only [apply.chainStep] at h
+    split at h
+    · cases h
+    · exact chainStep_rejected_backend c h
+  | .capped c, _, _, h => by
+    simp only [apply.chainStep] at h
+    split at h
+    · cases h
+    · split at h
+      · rcases h with h | h
+        · cases h
+        · exact chainStep_rejected_backend c h
+      · exact chainStep_rejected_backend c h
+  | .auth _ c, _, _, h => by
+    simp only [apply.chainStep] at h
+    split at h
+    · rcases h with ⟨-, h⟩ | h
+      · cases h
+      · exact chainStep_rejected_backend c h
+    · exact chainStep_rejected_backend c h
+  | .quota c, _, _, h => by
+    simp only [apply.chainStep] at h
+    exact chainStep_rejected_backend c h
+
+/-- **What a put's apply error says of its update** (kvscw P3, #84, 2026-12-05): at lease `0`, if
+the error is `etcdserver/errors.ErrKeyNotFound`'s, the client's update fired at a state where the put
+is refused (`putRefusedAt`), with its result `Q` there. -/
+def putRefusedRes (op : OpFull) (Q : KVState → IProp GF) (err : GoInterface) : IProp GF :=
+  iprop(⌜op.leaseID = W64 0⌝ →
+    txn.errVarIs go_etcd_io.etcd.server.v3.etcdserver.errors.ErrKeyNotFound err -∗
+      ∃ σ : KVState, Q σ ∗ ⌜putRefusedAt op σ⌝)
+
+/-- `putRefusedRes` of an error other than `ErrKeyNotFound`'s holds vacuously. -/
+theorem putRefusedRes_ne (op : OpFull) (Q : KVState → IProp GF) (err kn : GoInterface)
+    (hne : err ≠ kn) :
+    (globalAddr go_etcd_io.etcd.server.v3.etcdserver.errors.ErrKeyNotFound ↦□ kn : IProp GF) ⊢
+      putRefusedRes op Q err := by
+  iintro #Hkn
+  iunfold putRefusedRes
+  iintro %_ #He
+  iunfold txn.errVarIs at He
+  icases He with ⟨%e, #He, %Hee⟩
+  icombine Hkn He gives %h
+  exact absurd (Hee.trans h.symm) hne
+
+open Iris.ProofMode in
+/-- **A put applied with `ErrKeyNotFound`'s error** (kvscw P3, #84): at lease `0`, the backend
+rejected it (the corrupt and capped appliers' errors, the auth package's and the quota's
+`ErrNoSpace` are other errors: their message cells), so it is a flagged put of a key missing at the
+log the entry met (`backendStep`), whose model at the committed prefix `L` the proposer learnt
+(`modelOutM`), with the proposal's result `Q' L`. -/
+theorem putKn_of_appliedErrM (on : Bool) (E : apply.AEnv GF) (ρ : ReqNames) (op : OpFull)
+    (hm : apply.HeaderModel) (F : mvcc.Log) (err : GoInterface) (Q' : List EntryModel → IProp GF)
+    (kn : GoInterface) (hl0 : op.leaseID = W64 0) (hk : err = kn) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ⊢
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.errors -∗
+      (globalAddr go_etcd_io.etcd.server.v3.etcdserver.errors.ErrKeyNotFound ↦□ kn : IProp GF) -∗
+      appliedErrM on E ρ (apply.withHeader (irrPut op) hm) F err Q' -∗
+      ∃ (L : List EntryModel) (lb : mvcc.Log) (skip : Bool), □ Q' L ∗
+        ⌜modelOutM on ρ.kv (apply.withHeader (irrPut op) hm) L lb
+            (.dispatched (.rejected .backend) skip) ∧
+          txn.needsPrev op = true ∧ mvcc.findKey op.key (mvcc.stateAfter lb) = none⌝ := by
+  iintro #Pa #Pe #Hkn H
+  subst hk
+  ihave #CK := errKeyNotFound_cell $$ Pe
+  ihave %Hkn0 : ⌜err ≠ GoInterface.nil⌝ $$ []
+  · iunfold EtcdGrove.errVarCell at CK
+    icases CK with ⟨%xk, #HK, -⟩
+    icombine Hkn HK gives %h
+    ipureintro; rw [h]; nofun
+  have Hk : apply.dispatchKind (apply.withHeader (irrPut op) hm) = .put := by
+    rw [dispatchKind_withHeader, irrPut_kind]
+  iunfold appliedErrM at H
+  icases H with ⟨%ar, %v, %L, #Hv, %He, -, Hr, #HQ, -⟩
+  iunfold resultIsM at Hr
+  icases Hr with ⟨%Hnn, %y, %y', %out, %Hs, %Hao, Hres, -⟩
+  obtain ⟨Hstep, -, -, Hmo⟩ := Hs
+  rcases out with _ | _ | ⟨o, skip⟩
+  · simp only [apply.applyResultIs]
+    icases Hres with %h
+    exact absurd h Hnn
+  · exfalso
+    have h1 := Hstep.1
+    simp [apply.needAdminPermission, apply.withHeader, irrPut, apply.irrEmpty] at h1
+  simp only [apply.applyResultIs, apply.dispatchResult, _root_.or_true, ↓reduceIte]
+  icases Hres with ⟨-, %v', #Hv', Hans, -⟩
+  icombine Hv Hv' gives %hvv
+  subst hvv
+  iunfold apply.dispatchAnswer at Hans
+  rw [Hk]
+  icases Hans with ⟨%op', %r, %Hop, Hpo⟩
+  obtain ⟨Hop', -⟩ := Hop
+  simp [apply.withHeader, irrPut] at Hop'
+  subst Hop'
+  rw [He]
+  rcases o with k | ⟨l, ns⟩
+  · simp only [apply.putAnswerIs, apply.putOutcomeIs]
+    icases Hpo with ⟨-, Hrj⟩
+    cases k with
+    | corrupt =>
+      simp only [apply.rejErrIs]
+      iunfold txn.errVarIs at Hrj
+      icases Hrj with ⟨%e, #Hc, %Hee⟩
+      ihave %h := errorsVar_ne_keyNotFound _ go!"etcdserver: corrupt cluster"
+        (by unfold go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs; mem_tac) (by decide) _ _
+        $$ Pe Hc Hkn
+      exact absurd Hee.symm h
+    | noSpace =>
+      simp only [apply.rejErrIs]
+      iunfold txn.errVarIs at Hrj
+      icases Hrj with ⟨%e, #Hc, %Hee⟩
+      ihave %h := errorsVar_ne_keyNotFound _ go!"etcdserver: no space"
+        (by unfold go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs; mem_tac) (by decide) _ _
+        $$ Pe Hc Hkn
+      exact absurd Hee.symm h
+    | auth =>
+      simp only [apply.rejErrIs]
+      icases Hrj with ⟨%Hn, #Ha⟩
+      iunfold authApplyErrIs at Ha
+      icases Ha with ⟨-, #Ha⟩
+      ihave %h := authErrVarIs_ne_keyNotFound _ _ Hn $$ Pa Pe Hkn Ha
+      exact absurd rfl h
+    | backend =>
+      have hd := Hstep.2.1
+      unfold apply.dispatchStep at hd
+      rw [Hk] at hd
+      simp only [apply.preV3Kind, apply.storeKind] at hd
+      simp at hd
+      have hb := chainStep_rejected_backend _ hd
+      unfold apply.backendStep at hb
+      rw [Hk] at hb
+      obtain ⟨op'', hop, hb⟩ := hb
+      simp [apply.withHeader, irrPut] at hop
+      subst hop
+      iexists L, y.log, skip
+      iframe HQ
+      ipureintro
+      refine ⟨Hmo, ?_⟩
+      rcases hb with ⟨hl, -⟩ | ⟨h1, h2, -⟩ | ⟨-, h⟩
+      · exact absurd hl0 hl
+      · exact ⟨h1, h2⟩
+      · cases h
+  · simp only [apply.putAnswerIs, apply.putOutcomeIs, apply.noSpaceErrIs]
+    icases Hpo with ⟨⟨-, Hns⟩, -⟩
+    cases ns
+    · simp only [Bool.false_eq_true, ↓reduceIte]
+      icases Hns with %h
+      exact absurd h Hkn0
+    · simp only [↓reduceIte]
+      iunfold txn.errVarIs at Hns
+      icases Hns with ⟨%e, #Hc, %Hee⟩
+      ihave %h := errorsVar_ne_keyNotFound _ go!"etcdserver: no space"
+        (by unfold go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs; mem_tac) (by decide) _ _
+        $$ Pe Hc Hkn
+      exact absurd Hee.symm h
+
+open Iris.ProofMode in
+/-- **A put's apply error with what it says of the update** (kvscw P3, #84): from `appliedErrM`
+at the proposal's result `Q'`, whose value at a committed prefix where the backend rejected the put
+is the client's result `Q` at the token `γc` (`hQ`), with the token and a later credit:
+`appliedErr`, and `putRefusedRes` (`ErrKeyNotFound`'s error at lease `0`: the backend's rejection,
+`putKn_of_appliedErrM`, so `Q` at a state where the put is refused). -/
+theorem putRefusedRes_intro (on : Bool) (E : apply.AEnv GF) (ρ : ReqNames) (op : OpFull)
+    (hm : apply.HeaderModel) (F : mvcc.Log) (err : GoInterface) (Q' : List EntryModel → IProp GF)
+    (γc : GName) (Q : KVState → IProp GF)
+    (hQ : ∀ L lb skip, modelOutM on ρ.kv (apply.withHeader (irrPut op) hm) L lb
+        (.dispatched (.rejected .backend) skip) → ∃ lt, (Q' L ⊢ kvRes γc Q (kvStateOf lb lt))) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ⊢
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.errors -∗
+      appliedErrM on E ρ (apply.withHeader (irrPut op) hm) F err Q' -∗ kvResTok γc -∗ £ 1 ={⊤}=∗
+      appliedErr E (apply.withHeader (irrPut op) hm) F err ∗ putRefusedRes op Q err := by
+  iintro #Pa #Pe H Htok Hlc
+  ihave #CK := errKeyNotFound_cell $$ Pe
+  iunfold EtcdGrove.errVarCell at CK
+  icases CK with ⟨%xk, #HK, -⟩
+  by_cases hk : err = interface.mkOk
+      (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #xk
+  · by_cases hl : op.leaseID = W64 0
+    · ihave Hp := persistent_entails_left
+        (P := iprop(isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗
+          isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.errors ∗
+          (globalAddr go_etcd_io.etcd.server.v3.etcdserver.errors.ErrKeyNotFound ↦□
+            interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #xk :
+            IProp GF) ∗
+          appliedErrM on E ρ (apply.withHeader (irrPut op) hm) F err Q'))
+        (Q := iprop(∃ (L : List EntryModel) (lb : mvcc.Log) (skip : Bool), □ Q' L ∗
+          ⌜modelOutM on ρ.kv (apply.withHeader (irrPut op) hm) L lb
+              (.dispatched (.rejected .backend) skip) ∧
+            txn.needsPrev op = true ∧ mvcc.findKey op.key (mvcc.stateAfter lb) = none⌝))
+        (by
+          iintro ⟨#Pa, #Pe, #Hkn, H⟩
+          iapply putKn_of_appliedErrM on E ρ op hm F err Q' _ hl hk $$ Pa Pe Hkn H) $$ [H]
+      · iframe Pa Pe HK H
+      icases Hp with ⟨⟨-, -, -, H⟩, ⟨%L, %lb, %skip, #HQ, %Hφ⟩⟩
+      obtain ⟨hmo, hnp, hfk⟩ := Hφ
+      obtain ⟨lt, hlt⟩ := hQ L lb skip hmo
+      ihave #HR := hlt $$ HQ
+      imod kvRes_take γc Q _ ⊤ CoPset.subseteq_top $$ HR Htok Hlc with HQ'
+      ihave H := appliedErr_of_M _ _ _ _ _ _ $$ H
+      imodintro
+      iframe H
+      iunfold putRefusedRes
+      iintro %_ -
+      iexists _
+      iframe HQ'
+      ipureintro
+      refine ⟨hnp, ?_⟩
+      rw [kvStateOf_kvs, hfk]; rfl
+    · ihave H := appliedErr_of_M _ _ _ _ _ _ $$ H
+      imodintro
+      iframe H
+      iunfold putRefusedRes
+      iintro %h
+      exact absurd h hl
+  · ihave H := appliedErr_of_M _ _ _ _ _ _ $$ H
+    imodintro
+    iframe H
+    iapply putRefusedRes_ne op Q err _ hk $$ HK
+
 /-- **What a delete of `op` needs in the mode `on`** (`deletePermit`'s; N1b-1: no longer its key and
 range end of the shape `auth.reqShape`; N1b-4: no longer its range end not `"\x00"`). -/
 def deletePermitOn (γ : ServerRaftNames) (γk : KVNames) (Gb : apply.HeaderModel → IProp GF)
@@ -1488,6 +1841,197 @@ theorem txnQhOn_res (γk : KVNames) (tw : txn.TxnModelW) (γc : GName) (Q : KVSt
         kvRes γc Q (kvStateOf lb (kvLeases γk L)) :=
   grantedRes_applied γk _ γc Q L lb log' skip
     (by rw [dispatchKind_withHeader, irrTxn_kind]; rfl) h
+
+/-- `putQhOn_disp` for a transaction. -/
+theorem txnQhOn_disp (γk : KVNames) (tw : txn.TxnModelW) (γc : GName) (Q : KVState → IProp GF)
+    (hm : apply.HeaderModel) (L : List EntryModel) (lb : mvcc.Log) (o : apply.Outcome) (skip : Bool)
+    (hne : o ≠ .rejected .auth)
+    (h : modelOutM true γk (apply.withHeader (irrTxn tw) hm) L lb (.dispatched o skip)) :
+    txnQhOn (GF := GF) γk tw γc Q hm L ⊢ kvRes γc Q (kvStateOf lb (kvLeases γk L)) := by
+  have hga := grantedAt_of_dispatched γk _ L lb o skip
+    (by rw [dispatchKind_withHeader, irrTxn_kind]; rfl) hne h
+  obtain ⟨st, lt, hst, -⟩ := h
+  have hlb : kvModel γk L = lb := by unfold kvModel kvFold; rw [hst]
+  unfold txnQhOn grantedRes
+  rw [hlb]
+  iintro (⟨-, H⟩ | %Hn)
+  · iexact H
+  · exact absurd hga Hn
+
+open Iris.ProofMode in
+/-- **A transaction applied with `ErrKeyNotFound`'s error** (kvscw P3, #84; `putKn_of_appliedErrM`'s):
+the backend rejected it (the corrupt and capped appliers' errors, the auth package's and the quota's
+`ErrNoSpace` are other errors: their message cells), so, plain, its taken branch has a flagged put of a key
+missing at the log the entry met (`backendStep`), whose model at the committed prefix `L` the proposer learnt
+(`modelOutM`), with the proposal's result `Q' L`. -/
+theorem txnKn_of_appliedErrM (on : Bool) (E : apply.AEnv GF) (ρ : ReqNames) (tw : txn.TxnModelW)
+    (hm : apply.HeaderModel) (F : mvcc.Log) (err : GoInterface) (Q' : List EntryModel → IProp GF)
+    (kn : GoInterface) (hk : err = kn) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ⊢
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.errors -∗
+      (globalAddr go_etcd_io.etcd.server.v3.etcdserver.errors.ErrKeyNotFound ↦□ kn : IProp GF) -∗
+      appliedErrM on E ρ (apply.withHeader (irrTxn tw) hm) F err Q' -∗
+      ∃ (L : List EntryModel) (lb : mvcc.Log) (skip : Bool), □ Q' L ∗
+        ⌜modelOutM on ρ.kv (apply.withHeader (irrTxn tw) hm) L lb
+            (.dispatched (.rejected .backend) skip) ∧
+          (txn.txnPlain tw.toModel → ¬ txn.PathsIgnOk (mvcc.stateAfter lb)
+            (tw.toModel.branch (txn.txnOk (mvcc.stateAfter lb) tw.toModel)))⌝ := by
+  iintro #Pa #Pe #Hkn H
+  subst hk
+  ihave #CK := errKeyNotFound_cell $$ Pe
+  ihave %Hkn0 : ⌜err ≠ GoInterface.nil⌝ $$ []
+  · iunfold EtcdGrove.errVarCell at CK
+    icases CK with ⟨%xk, #HK, -⟩
+    icombine Hkn HK gives %h
+    ipureintro; rw [h]; nofun
+  have Hk : apply.dispatchKind (apply.withHeader (irrTxn tw) hm) = .txn := by
+    rw [dispatchKind_withHeader, irrTxn_kind]
+  iunfold appliedErrM at H
+  icases H with ⟨%ar, %v, %L, #Hv, %He, -, Hr, #HQ, -⟩
+  iunfold resultIsM at Hr
+  icases Hr with ⟨%Hnn, %y, %y', %out, %Hs, %Hao, Hres, -⟩
+  obtain ⟨Hstep, -, -, Hmo⟩ := Hs
+  rcases out with _ | _ | ⟨o, skip⟩
+  · simp only [apply.applyResultIs]
+    icases Hres with %h
+    exact absurd h Hnn
+  · exfalso
+    have h1 := Hstep.1
+    simp [apply.needAdminPermission, apply.withHeader, irrTxn, apply.irrEmpty] at h1
+  simp only [apply.applyResultIs, apply.dispatchResult, _root_.or_true, ↓reduceIte]
+  icases Hres with ⟨-, %v', #Hv', Hans, -⟩
+  icombine Hv Hv' gives %hvv
+  subst hvv
+  iunfold apply.dispatchAnswer at Hans
+  rw [Hk]
+  icases Hans with ⟨%t', %r, %Hop, Hpo⟩
+  obtain ⟨Hop', -⟩ := Hop
+  simp [apply.withHeader] at Hop'
+  subst Hop'
+  rw [He]
+  rcases o with k | ⟨l, ns⟩
+  · simp only [apply.txnAnswerIs, apply.txnOutcomeIs]
+    icases Hpo with ⟨-, Hrj⟩
+    cases k with
+    | corrupt =>
+      simp only [apply.rejErrIs]
+      iunfold txn.errVarIs at Hrj
+      icases Hrj with ⟨%e, #Hc, %Hee⟩
+      ihave %h := errorsVar_ne_keyNotFound _ go!"etcdserver: corrupt cluster"
+        (by unfold go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs; mem_tac) (by decide) _ _
+        $$ Pe Hc Hkn
+      exact absurd Hee.symm h
+    | noSpace =>
+      simp only [apply.rejErrIs]
+      iunfold txn.errVarIs at Hrj
+      icases Hrj with ⟨%e, #Hc, %Hee⟩
+      ihave %h := errorsVar_ne_keyNotFound _ go!"etcdserver: no space"
+        (by unfold go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs; mem_tac) (by decide) _ _
+        $$ Pe Hc Hkn
+      exact absurd Hee.symm h
+    | auth =>
+      simp only [apply.rejErrIs]
+      icases Hrj with ⟨%Hn, #Ha⟩
+      iunfold authApplyErrIs at Ha
+      icases Ha with ⟨-, #Ha⟩
+      ihave %h := authErrVarIs_ne_keyNotFound _ _ Hn $$ Pa Pe Hkn Ha
+      exact absurd rfl h
+    | backend =>
+      have hd := Hstep.2.1
+      unfold apply.dispatchStep at hd
+      rw [Hk] at hd
+      simp only [apply.preV3Kind, apply.storeKind] at hd
+      simp at hd
+      have hb := chainStep_rejected_backend _ hd
+      unfold apply.backendStep at hb
+      rw [Hk] at hb
+      obtain ⟨t'', hop, hb⟩ := hb
+      simp [apply.withHeader] at hop
+      subst hop
+      iexists L, y.log, skip
+      iframe HQ
+      ipureintro
+      refine ⟨Hmo, ?_⟩
+      rcases hb with ⟨-, h⟩ | ⟨h, -⟩
+      · exact h
+      · cases h
+  · simp only [apply.txnAnswerIs, apply.txnOutcomeIs, apply.noSpaceErrIs]
+    icases Hpo with ⟨⟨-, Hns⟩, -⟩
+    cases ns
+    · simp only [Bool.false_eq_true, ↓reduceIte]
+      icases Hns with %h
+      exact absurd h Hkn0
+    · simp only [↓reduceIte]
+      iunfold txn.errVarIs at Hns
+      icases Hns with ⟨%e, #Hc, %Hee⟩
+      ihave %h := errorsVar_ne_keyNotFound _ go!"etcdserver: no space"
+        (by unfold go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs; mem_tac) (by decide) _ _
+        $$ Pe Hc Hkn
+      exact absurd Hee.symm h
+
+open Iris.ProofMode in
+/-- **A transaction's apply error with what it says of the update** (kvscw P3, #84; `putRefusedRes_intro`'s): from `appliedErrM`
+at the proposal's result `Q'`, whose value at a committed prefix where the backend rejected the put
+is the client's result `Q` at the token `γc` (`hQ`), with the token and a later credit:
+`appliedErr`, and `putRefusedRes` (`ErrKeyNotFound`'s error at lease `0`: the backend's rejection,
+`putKn_of_appliedErrM`, so `Q` at a state where the put is refused). -/
+theorem txnRefusedRes_intro (on : Bool) (E : apply.AEnv GF) (ρ : ReqNames) (tw : txn.TxnModelW) (hro : txn.txnReadonly tw.toModel = false)
+    (hm : apply.HeaderModel) (F : mvcc.Log) (err : GoInterface) (Q' : List EntryModel → IProp GF)
+    (γc : GName) (Q : KVState → IProp GF)
+    (hQ : ∀ L lb skip, modelOutM on ρ.kv (apply.withHeader (irrTxn tw) hm) L lb
+        (.dispatched (.rejected .backend) skip) → ∃ lt, (Q' L ⊢ kvRes γc Q (kvStateOf lb lt))) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ⊢
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.errors -∗
+      appliedErrM on E ρ (apply.withHeader (irrTxn tw) hm) F err Q' -∗ kvResTok γc -∗ £ 1 ={⊤}=∗
+      appliedErr E (apply.withHeader (irrTxn tw) hm) F err ∗ txnRefusedRes tw.toModel Q err := by
+  iintro #Pa #Pe H Htok Hlc
+  ihave #CK := errKeyNotFound_cell $$ Pe
+  iunfold EtcdGrove.errVarCell at CK
+  icases CK with ⟨%xk, #HK, -⟩
+  by_cases hk : err = interface.mkOk
+      (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #xk
+  · by_cases hl : txn.txnPlain tw.toModel
+    · ihave Hp := persistent_entails_left
+        (P := iprop(isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗
+          isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.errors ∗
+          (globalAddr go_etcd_io.etcd.server.v3.etcdserver.errors.ErrKeyNotFound ↦□
+            interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #xk :
+            IProp GF) ∗
+          appliedErrM on E ρ (apply.withHeader (irrTxn tw) hm) F err Q'))
+        (Q := iprop(∃ (L : List EntryModel) (lb : mvcc.Log) (skip : Bool), □ Q' L ∗
+          ⌜modelOutM on ρ.kv (apply.withHeader (irrTxn tw) hm) L lb
+              (.dispatched (.rejected .backend) skip) ∧
+            (txn.txnPlain tw.toModel → ¬ txn.PathsIgnOk (mvcc.stateAfter lb)
+              (tw.toModel.branch (txn.txnOk (mvcc.stateAfter lb) tw.toModel)))⌝))
+        (by
+          iintro ⟨#Pa, #Pe, #Hkn, H⟩
+          iapply txnKn_of_appliedErrM on E ρ tw hm F err Q' _ hk $$ Pa Pe Hkn H) $$ [H]
+      · iframe Pa Pe HK H
+      icases Hp with ⟨⟨-, -, -, H⟩, ⟨%L, %lb, %skip, #HQ, %Hφ⟩⟩
+      obtain ⟨hmo, hnp⟩ := Hφ
+      obtain ⟨lt, hlt⟩ := hQ L lb skip hmo
+      ihave #HR := hlt $$ HQ
+      imod kvRes_take γc Q _ ⊤ CoPset.subseteq_top $$ HR Htok Hlc with HQ'
+      ihave H := appliedErr_of_M _ _ _ _ _ _ $$ H
+      imodintro
+      iframe H
+      iunfold txnRefusedRes
+      iintro %_ -
+      iexists _
+      iframe HQ'
+      ipureintro
+      refine ⟨hro, ?_⟩
+      rw [kvStateOf_kvs]; exact hnp hl
+    · ihave H := appliedErr_of_M _ _ _ _ _ _ $$ H
+      imodintro
+      iframe H
+      iunfold txnRefusedRes
+      iintro %h
+      exact absurd h hl
+  · ihave H := appliedErr_of_M _ _ _ _ _ _ $$ H
+    imodintro
+    iframe H
+    iapply txnRefusedRes_ne tw.toModel Q err _ hk $$ HK
 
 end put
 

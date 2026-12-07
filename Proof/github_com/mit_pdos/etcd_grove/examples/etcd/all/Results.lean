@@ -59,8 +59,8 @@ theorem etcd_all_MainChecked [HasExt clockExt] [HasExt reflectExt] :
 end results
 
 section adequacy
-attribute [local instance] etcdNetExts etcdNetExtsSemantics etcdNetExtsInterp etcdNetExts_hasIdIssue etcdNetExts_hasReflect etcdNetExts_hasClock
-  etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSem etcdFsSemOk
+attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNetExts_hasIdIssue etcdNetExts_hasReflect etcdNetExts_hasClock
+  etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSemStall etcdFsSemOk
 variable [go_gctx : GoGlobalContext]
 
 /-- **The single-process closed etcd theorem** (see the file header; `etcd_safe` until the net swap,

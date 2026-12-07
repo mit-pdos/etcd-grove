@@ -73,6 +73,7 @@ private theorem bbolt.kvGlue_Open
       bbolt.Open.spec (GF := GF) (hG := hG)) :
   ∀ [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
     (path : GoString) (mode : w32) (opts : Loc) (dq : DFrac) (o : backend.OptsM) (u : Bool) (D : backend.Data),
+  mode &&& W32 0o600 = W32 0o600 →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt ∗ backend.fileHolds path D ∗
       backend.optsAtS opts dq o u u ∗ ⌜o.ok ∧ o.noErr⌝ ∗
       (⌜o.logger = GoInterface.nil⌝ ∨ backend.boltLogger o.logger) }}
@@ -82,7 +83,7 @@ private theorem bbolt.kvGlue_Open
       ⌜err = GoInterface.nil⌝ ∗ ∃ γ : DBNames, (⌜u = false⌝ -∗ dbOpts γ) ∗
           ownDB db γ D ∗ dbHalf γ D ∗ wrTok γ ∗ isDB db γ ∗
           dbFile db γ path ∗ bPath γ path }} := by
-  intro hT hR path mode opts dq o u D
+  intro hT hR path mode opts dq o u D hpm
   rcases hfs : theFs GF with _ | ⟨Sx, okx, hasx, nex⟩
   · simp only [backend.fileHolds, onFs_none hfs]
     iintro %Φ ⟨-, H, -⟩ HΦ
@@ -105,17 +106,20 @@ private theorem bbolt.kvGlue_Open
       · iright
         rw [show (o.toBolt false f).logger = o.logger from rfl]
         iexact Hl
-    have h'' := h' (.caller (!u)) (dbNs (child d b)) 0 R d b dqp j qc hn mode opts dq (o.toBolt false f) D hb
+    have h'' := h' (.caller (!u)) (dbNs (child d b)) 0 R d b dqp j qc hn mode opts dq (o.toBolt false f) D hb hpm
       trivial
     dsimp only [bbolt.openHold, bbolt.openOpts, bbolt.openOut, bbolt.openGot] at h''
+    icases bbolt.nameHolds_notDir hn b D $$ Hnh with ⟨Hnh, %hnd⟩
+    ihave Hnh : (bbolt.nameHolds hn b D ∨ ⌜∃ J, hn.cur !! b = some (.dir J)⌝) $$ [Hnh]
+    · ileft; iexact Hnh
     wp_apply h''
       $$ [$Hpkg $Hinv $Hsh $Hpath $Hcp $Hnm $Hnh $Hbo $Hlog']
       as %db %err ⟨Hbo, Hpath, Hcp, %oc, Hcr, Hres⟩
     · iframe %Hok'
       ipureintro; exact dbNs_osN _
-    icases Hres with (⟨%He, %γ, %i, %hnc, #Hdb, #Hino, Hst, Hcl, Hsy⟩ | %Hbad)
+    icases Hres with (⟨%He, %γ, %i, %hnc, #Hdb, #Hino, ⟨Hst, Hcl, Hsy⟩, -⟩ | %Hbad)
     rotate_left
-    · exact Hbad.2.elim (absurd hne) (absurd hfit)
+    · exact (Hbad.2 hnd).elim (absurd hne) (absurd hfit)
     obtain ⟨hns, hl0, hci⟩ := hnc
     icases crOut_file j b hn (DFrac.own 1) oc i hci $$ Hcr with ⟨%h'', Hnm, %hh'⟩
     ihave Hbo := Hback $$ Hbo
@@ -170,7 +174,7 @@ theorem backend.newBackend.wp_core
     [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)] (cfg : BackendConfig) (P : BParams)
     (D : Data) (W Pk K : BNames → IProp GF)
     (md : BMode HasLC.hasLC GF) (X : IProp GF) (Y Cs : DBNames → IProp GF)
-    (hOpen : ∀ (mode : w32) (opts : Loc) (dq : DFrac) (o : backend.OptsM),
+    (hOpen : ∀ (mode : w32) (opts : Loc) (dq : DFrac) (o : backend.OptsM), mode &&& W32 0o600 = W32 0o600 →
       {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt ∗ X ∗
           backend.optsAtS opts dq o cfg.UnsafeNoFsync' cfg.UnsafeNoFsync' ∗ ⌜o.ok ∧ o.noErr⌝ ∗
           (⌜o.logger = GoInterface.nil⌝ ∨ backend.boltLogger o.logger) }}
@@ -266,7 +270,7 @@ theorem backend.newBackend.wp_core
   wp_auto
   ihave Hbo := Hback $$ Hf
   -- `bolt.Open`
-  wp_apply (hOpen (W32 384) bo (DFrac.own 1) _) $$ [$Hfile $Hbo]
+  wp_apply (hOpen (W32 384) bo (DFrac.own 1) _ (by decide)) $$ [$Hfile $Hbo]
     as %db %err ⟨-, Hres⟩
   · iframe #
     ipureintro
@@ -379,7 +383,7 @@ invariant's other half (`dbHalf`), the plain tag (no inode fact). -/
 private theorem bbolt.kvGlue_OpenP
     (h : bbolt.Open.spec (GF := GF) (hG := hG))
     [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)] (cfg : BackendConfig) (D : backend.Data) :
-  ∀ (mode : w32) (opts : Loc) (dq : DFrac) (o : backend.OptsM),
+  ∀ (mode : w32) (opts : Loc) (dq : DFrac) (o : backend.OptsM), mode &&& W32 0o600 = W32 0o600 →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt ∗ backend.fileHolds cfg.Path' D ∗
       backend.optsAtS opts dq o cfg.UnsafeNoFsync' cfg.UnsafeNoFsync' ∗ ⌜o.ok ∧ o.noErr⌝ ∗
       (⌜o.logger = GoInterface.nil⌝ ∨ backend.boltLogger o.logger) }}
@@ -390,9 +394,9 @@ private theorem bbolt.kvGlue_OpenP
         tagIno γ (BMode.plain : BMode HasLC.hasLC GF).tagOf ∗ wrTok γ ∗
         isDB db γ ∗ dbFile db γ cfg.Path' ∗ bPath γ cfg.Path' ∗
         (⌜cfg.UnsafeNoFsync' = false⌝ -∗ dbOpts γ) }} := by
-  intro mode opts dq o
+  intro mode opts dq o hpm
   iintro %Φ ⟨#Hpkg, Hf, Hbo, %Hok, #Hlog⟩ HΦ
-  wp_apply (bbolt.kvGlue_Open h cfg.Path' mode opts dq o cfg.UnsafeNoFsync' D) $$ [$Hpkg $Hf $Hbo $Hlog]
+  wp_apply (bbolt.kvGlue_Open h cfg.Path' mode opts dq o cfg.UnsafeNoFsync' D hpm) $$ [$Hpkg $Hf $Hbo $Hlog]
     as %db %err ⟨Hbo, %He, %γ, Hsy, Hown, Hhalf, Hwr, #Hdb, #Hdbf, Hbp⟩
   · ipureintro; exact Hok
   iapply HΦ
@@ -434,7 +438,7 @@ private theorem bbolt.kvGlue_OpenC
     (D : backend.Data) (i0 : Fs.Ino) (KB : backend.Data → backend.Data → IProp GF)
     (hKBt : ∀ Dl Dn, Timeless (KB Dl Dn)) (P : backend.BParams) (W Pk : backend.BNames → IProp GF)
     (IC : backend.Data → IProp GF) (gic γt : GName) (Qc Z : IProp GF) :
-  ∀ (mode : w32) (opts : Loc) (dq : DFrac) (o : backend.OptsM),
+  ∀ (mode : w32) (opts : Loc) (dq : DFrac) (o : backend.OptsM), mode &&& W32 0o600 = W32 0o600 →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt ∗
       (onFs iprop(∃ (j : Fs.Ino) (b : GoString) (hn : Fs.NamesH), ⌜hn.cur !! b = some (.file i0)⌝ ∗
           nameDirF path j b ∗
@@ -451,7 +455,7 @@ private theorem bbolt.kvGlue_OpenC
         ((∃ gh : GName, recInv γ i0 D KB gh P W Pk IC gic γt ∗ ghostVar gh 1 ()) ∗ Z) ∗
         tagIno γ (some i0) ∗ wrTok γ ∗
         isDB db γ ∗ dbFile db γ path ∗ Qc ∗ onFs iprop(∃ (j : Fs.Ino) (b : GoString), nameDirF path j b) }} := by
-  intro mode opts dq o
+  intro mode opts dq o hpm
   subst hu
   rcases hfs : theFs GF with _ | ⟨Sx, okx, hasx, nex⟩
   · simp only [onFs_none hfs]
@@ -568,7 +572,7 @@ private theorem bbolt.kvGlue_OpenC
         unfold recInv
         iexact Hri
     have h'' := h' (.inv none 1 (fun γ _ => iprop(recInv γ i0 D KB gh P W Pk IC gic γt ∗ Qc)))
-      (dbNs (child d b)) 0 R d b dqp j qc hn mode opts dq (o.toBolt false f) D hb
+      (dbNs (child d b)) 0 R d b dqp j qc hn mode opts dq (o.toBolt false f) D hb hpm
       (by
         dsimp only [bbolt.openPrem, osCrSplit]
         exact ⟨hne, (fun J hJ => by rw [hcur] at hJ; cases hJ), rfl, i0, hcur⟩)
@@ -586,9 +590,9 @@ private theorem bbolt.kvGlue_OpenC
       dsimp only [osCrOutO]
       iexfalso; iexact Ho
     | none =>
-    icases Hres with (⟨%He, %γ, %i, %hg, #Hdb, #Hino, Hst, Hcl, -, #Hri, HQc⟩ | %Hbad)
+    icases Hres with (⟨%He, %γ, %i, %hg, #Hdb, #Hino, ⟨Hst, Hcl, -, #Hri, HQc⟩, -⟩ | %Hbad)
     rotate_left
-    · exact Hbad.2.elim (absurd hne) (absurd hfit)
+    · exact (Hbad.2 (fun J hJ => by rw [hcur] at hJ; cases hJ)).elim (absurd hne) (absurd hfit)
     obtain ⟨hns, hl0, hci⟩ := hg
     have hii : i = i0 := by
       simp only [crIno] at hci

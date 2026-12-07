@@ -30,7 +30,7 @@ open Iris Iris.BI go_etcd_io.raft.v3
 
 section adequacy
 
-attribute [local instance] etcdNetExts etcdNetExtsSemantics etcdNetExtsInterp etcdNetExts_hasIdIssue
+attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNetExts_hasIdIssue
   etcdNetExts_hasFs etcdNetExts_hasNet etcdNetExts_hasClock
 
 variable [go_gctx : GoGlobalContext]
@@ -40,7 +40,7 @@ variable [go_gctx : GoGlobalContext]
 theorem etcd_restart_robust_single_process : etcd_restart_robust_single_process.spec := by
   intro lctx sem package_sem k₅ ids₅ ps₅ ctxs₅ boot₅ Hlen₅ Hbf₅ rId ctxsR bootR HbfR Hbg₅ HbgR Hlow
     Hbuq Hdbo HAs HDs Hfips Hmux σ g Hfs HEnv Hbinlog HWal
-  refine etcdNetExts_robust ?_
+  refine etcdNetExts_robust_stall ?_
   exact
     robust_of_single_below_init fun hf hg _ n κs t2 σ2 hn Hsteps =>
       (etcd_restart_safe_single_process

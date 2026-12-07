@@ -9,9 +9,9 @@ counterpart). The policy is a neutral server option (D28's trust-boundary axiom
 
 **The triple:** from a started member's views in its auth mode and serving resources (`memberUp`'s
 or `memberUpOn`'s, at its apply environment `E`, request names `ρ`, read names `γr` and
-configuration `cfg`: `isServerReqM E.authOn`, `isServerReadM E.authOn`, `srvAuthLb`), the right to
+configuration `cfg`: `isServerReqM ρ.kv.au`, `isServerReadM ρ.kv.au`, `srvAuthLb`), the right to
 listen on `addr` (`netAddrFree`), and the **caller's ghost step** `G` from what `v3rpc.Server` and
-`Listen` return (`grpcUpM E.authOn`: the KV answers in the mode, the Auth and Lease services'
+`Listen` return (`grpcUpM ρ.kv.au`: the KV answers in the mode, the Auth and Lease services'
 registrations) to the right to serve (`grpcServeTok`, at some server name) and the caller's `Q`: an error, or `Q` at the
 KV server's cluster and member ids and the watch server's state. One spec for both modes (the auth
 component's stage 5, 2026-11-05; until then `Serve.specOn` with auth on): an auth-off caller reads
@@ -57,16 +57,17 @@ abbrev Serve.spec : Prop :=
       zapLoggerOk cfg.Logger' ∗
       ⌜cfg.TracerOptions' = slice.nil ∧ cfg.WatchProgressNotifyInterval' = 0 ∧
         v3rpc.ServerMethodSets ∧ apply.backendUnderQuota ∧ E.authMode ≠ .any ∧
-        threadBound GF ≤ 2 ^ 28⌝ ∗
+        threadBound GF ≤ 2 ^ 28 ∧
+        cfg.MaxTxnOps' = W64 128⌝ ∗
       netAddrFree (GF := GF) addr ∗
-      isServerReqM E.authOn s E ρ ∗
+      isServerReqM ρ.kv.au s E ρ ∗
       -- (FIT (A) step 2, #81) the cluster's KV workload (auth off: its pin; on: `none`)
-      kvWlIsM E.authOn ρ.kv wl ∗
-      isServerReadM E.authOn s E γr ∗ srvAuthLb s E ∗
+      kvWlIsM ρ.kv.au ρ.kv wl ∗
+      isServerReadM ρ.kv.au s E γr ∗ srvAuthLb s E ∗
       srvServeFacts s E cfg ∗ srvWatchBuilt s E ∗
       srvLgReader s ∗ srvBemuReader s ∗ srvGoRes s ∗
       (∀ (gs : Loc) (lis : GoInterface) (cid mid : w64) (R : v3rpc.WSrv GF),
-        grpcUpM E.authOn s E ρ γr wl gs lis addr cid mid R ={⊤}=∗
+        grpcUpM ρ.kv.au s E ρ γr wl gs lis addr cid mid R ={⊤}=∗
           (∃ Svc, grpcServeTok gs lis addr Svc) ∗ Q cid mid R) }}
     (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Serve))
       (Val #s)) (Val #addr))

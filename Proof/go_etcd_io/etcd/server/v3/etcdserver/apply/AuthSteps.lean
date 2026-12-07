@@ -245,6 +245,26 @@ theorem authErrVar_of_pkg (e : auth.AuthErr) :
       #V14, #V15, #V16, #V17, #V18, -⟩ <;>
     first | iexact V1 | iexact V2 | iexact V3 | iexact V4 | iexact V5 | iexact V6 | iexact V7 | iexact V8 | iexact V9 | iexact V10 | iexact V11 | iexact V12 | iexact V13 | iexact V14 | iexact V15 | iexact V16 | iexact V17 | iexact V18
 
+/-- **An auth error variable's error** (#84 part 2 (S2)): `authErrOf`'s, as `authErrVarAnyIs` (any of
+the package's variables, `ErrAuthNotEnabled` included: #84 part 2 (A)). -/
+theorem authErrOf_authErrVarAnyIs (e : auth.AuthErr) (err : GoInterface) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ⊢
+      auth.authErrOf e err -∗ authErrVarAnyIs err := by
+  iintro #Hpkg #Ha
+  ihave #Hv := authErrVar_of_pkg e $$ Hpkg
+  iunfold go_etcd_io.etcd.server.v3.auth.authErrVar at Hv
+  icases Hv with ⟨%e', #He', %Hl, -⟩
+  unfold auth.authErrOf
+  icases Ha with ⟨%ei, #Hei, %Herr⟩
+  icombine He' Hei gives %Heq
+  cases Heq
+  iunfold authErrVarAnyIs
+  iright
+  iexists e.var, e'
+  iframe He'
+  ipureintro
+  exact ⟨⟨by cases e <;> simp [auth.AuthErr.var, go_etcd_io.etcd.server.v3.auth.authErrMsgs], Hl⟩, Herr⟩
+
 theorem outRes_err (M : auth.AuthMode) (hs : List auth.AuthState) (e : auth.AuthErr)
     (err : GoInterface) :
     auth.outRes (GF := GF) M hs (.err e) err = iprop(auth.authOwn M hs ∗ auth.authErrOf e err) := rfl

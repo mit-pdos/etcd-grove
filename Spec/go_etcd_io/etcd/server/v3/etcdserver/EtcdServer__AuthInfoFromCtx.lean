@@ -30,8 +30,9 @@ lower bound `n` of the auth store's published index (`auth.authPubLbM`; a caller
 `n := 0`, `auth.authPubLbM_zero`): an auth info (`nil` or one with its fields, `authInfoOpt`) and an
 error (the auth store's request side, `isReqAuth`, with the caller's reader resource `RD`: 2026-10-14,
 unit A2). With auth on, over the store's request side with the token binding (`isReqAuthBound`), the
-auth info is moreover bound to the token `tok` the context carries (`□ (⌜M.isOn⌝ → auth.ctxToken ctx
-tok)`, a premise gated by the mode: the store reads the metadata only with auth on; perheap C1a,
+auth info is moreover bound to the token `tok` the context carries (`□ (∀ i, auth.enabledVerdictFrom M i true ={⊤}=∗
+auth.ctxToken ctx tok)`: the store reads the metadata only once its flag read `true`; no-mode N3 m5a,
+2026-12-06: until then gated by the mode, `M.isOn`; perheap C1a,
 2026-11-18, the token a parameter, until then the pure `ctxTokenOf ctx`) or came from the TLS fallback
 (`ctxBoundOrTLS`; the auth plan's E1/E3zb). The binding is gated by the mode only because the
 server's store with auth off comes from `NewAuthStore`'s axiom, which names the unbound request side
@@ -56,7 +57,8 @@ abbrev EtcdServer.AuthInfoFromCtx.spec : Prop :=
       structFieldRef EtcdServer go!"authStore" s ↦□ st ∗ isReqAuth st RD ∗
       □ (⌜M.isOn = true⌝ → isReqAuthBound st RD M) ∗
       srvCfgFieldAddr s go!"ClientCertAuthEnabled" ↦□ cca ∗ (mvcc.txnCtx ctx cd ∨ srvCtxWeak ctx cd) ∗
-      context.libCtxOk ctx ∗ □ (⌜M.isOn = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) ∗
+      context.libCtxOk ctx ∗
+      □ (∀ i : Nat, auth.enabledVerdictFrom M i true ={⊤}=∗ auth.ctxToken (GoInterface.ok ctx) tok) ∗
       □ auth.authPubLbM M n ∗ RD }}
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"AuthInfoFromCtx"))
       (Val #(GoInterface.ok ctx)))

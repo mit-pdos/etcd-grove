@@ -180,7 +180,7 @@ theorem fileutil.TouchDirAll.wp_proof
     (osNames jp (.only [name]) (DFrac.own (1 : Qp).half) h)
     (mkOut jp name h (DFrac.own (1 : Qp).half)) $$ Hr
   wp_apply wp_MkdirAll (joinPath (joinPath [] rcs) cs) name (W32 448) R jp qp h (1 : Qp).half (1 : Qp).half
-      (mkOut jp name h (DFrac.own (1 : Qp).half)) hname hnone (Qp.half_add_half 1)
+      (mkOut jp name h (DFrac.own (1 : Qp).half)) hname hnone (Qp.half_add_half 1) (by decide)
       $$ [Hp Hperm Hq Hau] as %err ⟨#Hfe, Hp, Hperm, %o, %hok, HQ, Hout, Hnew⟩
   · rw [← callKey_joinPath hR hm cs]; iframe; (repeat' isplitl []) <;> (first | iassumption | iPkgInit)
   rw [callKey_joinPath hR hm cs]

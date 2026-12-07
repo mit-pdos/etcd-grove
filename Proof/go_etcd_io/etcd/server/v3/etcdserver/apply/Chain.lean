@@ -828,7 +828,7 @@ structure AEnv (GF : BundledGFunctors) where
   `srvKVInvsA` ties it to); the apply package does not use it -/
   cret : Nat := 0
   /-- (the lease-grant stage, B1, 2026-11-02) whether the cluster grants leases (`KVNames.lg`, which
-  `srvKVInvs` ties it to): the per-request premise admits a grant only then (`rqOk`); the apply
+  `srvKVInvsOff` ties it to): the per-request premise admits a grant only then (`rqOk`); the apply
   package does not read it until its chain passes it to `rqOk` (commit 4 of the lease-grant plan's
   last section; the lease-expiry plan's X7 option (iii), 2026-11-04: the field is the cluster's lease
   mode `lm`, `AEnv.lg` its grant flag) -/

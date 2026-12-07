@@ -17,7 +17,7 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
 
 ## Open
 
-### The clock extension: per-machine monotonic clocks, a log of readings (2026-12-06, #90; Perennial branch `lease-clock/2026-12-06`, `34467390d`)
+### The clock extension: per-machine monotonic clocks, a log of readings (2026-12-06, #90; Perennial branch `lease-clock/2026-12-06`, `d6bf0d686`)
 
 - **What.** `time.now` (behind `time.Now`, `Since`, `Until` and the timers) was three `ArbitraryInt`s, so no
   spec could relate two readings and no execution assumption could constrain the clocks (etcd's leases need a
@@ -26,10 +26,40 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
   nanoseconds), a model-only real time advances at each reading and is recorded with it, every reading is
   logged with its machine and boot in the shared state (`clockLog`), and no drift is bounded;
   `runtimeIsBubbled` is `false`; the specs chain `machineClockLb`, and `wp_clockNowAU` gives real time.
+  Since `d6bf0d686` (2026-12-07, for the lease proof's transfer, lease-timing #90 7468003714): the machine's
+  state keeps the boot's readings with their real times (`ClockLocal.hist`, in place of the last one), tied to
+  the ghost list, so `wp_clockNowAU` gives the bound against every earlier reading of the boot
+  (`machineHist`); and the specs hold over any semantics with `ClockSemOk` (the clock's steps or a proof-only
+  stall), so a proof can run over `clockSemStall R` (the clock restricted by a condition `R hist p` on the
+  readings, a stall where `R` leaves none; `ClockStepSat R` gives `R` at each reading) and be carried to the
+  real semantics under the assumption by `RobustWithAssumption.of_filtered_ex`, with
+  `clockSemStall_of_real`/`clockSemStall_real_ex` (the Fs pattern, `fsSemStall`). The per-list transfer
+  lemma (as `etcdNetExts_robust_stall`) is etcd-grove's, written with the drift assumption.
 - **Here.** Every closed extension list gains `clockExt` (branch `lease-clock-pin/2026-12-06`, pinned at the
   Perennial branch's head); the drift assumption over `clockLog` is S3's.
 - **Status.** Perennial branch reviewed in shape by the coordinator, not landed; the pin moves to its landed
   commit when it lands.
+### Lean v4.37: Perennial's `CollectFVars.State` literal; iris-lean's `Sigma.mapO` (2026-12-06, compat437)
+
+- **What.** The sources build on Lean v4.36.0 (the pin) and on v4.37.0-rc2 (branch `compat437/2026-12-06`;
+  the rc2 trial: branch `lean437/2026-12-06`, its notes in `/shared/tmp/zeldovich-coordinator/lean437/NOTES.md`).
+  Two dependency changes are needed for 4.37, both outside this repository:
+  - **Perennial** (`Perennial/Golang/Theory/ProofMode.lean`, `hoistClosedImpl`): `{ fvarSet := need }` as a
+    `CollectFVars.State` is refused on 4.37 (the structure gained a private field, `visited`, so its
+    constructor is private). Proposed: Perennial branch `compat437/2026-12-06`, which builds the same set
+    (`need` plus `v`'s free variables) by folding `(collectFVars {} v).fvarIds` into `need`, accepted by
+    both versions. Status: landed on Perennial `lean` as `16c13063d` (2026-12-06); the pin moves to it
+    with the 4.37 move, not before (coordinator-E, #9).
+  - **iris-lean** (not ours): 4.37 needs its OFE fix, `Sigma.mapO`'s `ne` (`OFE.lean`, about line 1650:
+    `hdist _ _` no longer unifies under the `▸` cast; `by exact hdist x.fst x.snd`). The route is
+    iris-lean's upstream PR leanprover-community/iris-lean#750 ("pre-release: upgrade to v4.37.0.rc1",
+    draft, branch `v4.37.0-rc1`, commit 086bb5c063), which carries the same fix; iris-lean's master
+    (75ee3f3d59) is still on v4.36.0. The rc2 trial used a local port of our pin (40e64184 plus the
+    toolchain and that fix, 9c25336e, patches in `/shared/tmp/zeldovich-coordinator/lean437/iris-patches/`).
+- **Workaround here.** None needed: no toolchain or manifest change until those land. The repository's own
+  rc2 breakages are fixed in forms both versions accept (`notes/STATUS.md`, 2026-12-06 compat437).
+- **When moving to 4.37:** the pin bump takes iris at a revision with #750 (or its release), batteries and Qq
+  at the 4.37 tags, and Perennial with the change above.
 
 ### Soundness: a field address through a nil pointer does not panic (2026-12-05, #85 leasehttp; worker-b57933be)
 
@@ -5685,3 +5715,13 @@ separately (designed on its own, not shaped by this proof): `io.Writer` contract
 bound, and their bridge from `*os.File`'s `Write`; move these definitions there when it lands. Propose it in its
 final W/B form (`io.writerOkLe w L Wr B E`: a failed `Write` leaves the client's broken state `B`; coordinator-E #88
 7458132819).
+
+## `Fs`: rmdir of an empty directory takes the parent's whole call permission (2026-12-06, #88 W3e; for later, not this item)
+
+**Found by** `server.snapshot` of the etcd-API workload (directory-claim route, coordinator-E #88 7460783217, option 3):
+`wp_osRmdirS` (`GooseLang/Ext/Fs/TreeShared.lean`) needs `osCallPerm (callKey R d) 1` and `osCallS … 1`, where
+unlink and the non-empty rmdir (`wp_osRmdirS_nonemptyW`) take any share. Linux needs less: removing an empty
+directory `d/b` changes only the resolution of paths through `d/b`, which the caller's whole claim on `b`'s names
+(`osNames J (.except []) (own 1)`) already covers. **The general fix**, an `Fs` change designed and reviewed on its own
+(trusted-semantics-adjacent: the call log's `WholeG`): an empty-rmdir rule over a share of the parent's key plus the
+directory's whole names claim. Not proposed yet; this item proceeds without it.

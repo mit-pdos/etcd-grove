@@ -30,8 +30,8 @@ open Iris Iris.BI
 
 section adequacy
 
-attribute [local instance] etcdFsExts etcdFsExtsSemantics etcdFsExtsInterp etcdFsExts_hasIdIssue
-  etcdFsExts_hasFs etcdFsSem etcdFsSemOk etcdFsNoErr etcdFsExts_hasClock
+attribute [local instance] etcdFsExts etcdFsExtsStall etcdFsExtsInterp etcdFsExts_hasIdIssue
+  etcdFsExts_hasFs etcdFsSemStall etcdFsSemOk etcdFsNoErr etcdFsExts_hasClock
 
 variable [go_gctx : GoGlobalContext]
 
@@ -39,7 +39,7 @@ variable [go_gctx : GoGlobalContext]
 (`Spec/github_com/mit_pdos/etcd_grove/examples/mvccfull/TopLevelRobustness.lean`). -/
 theorem mvccfull_robust : mvccfull_robust.spec := by
   intro lctx sem package_sem srv_sem r σ g Hfs HEnv Hbinlog j0 Hr hfips
-  refine etcdFsExts_robust ?_
+  refine etcdFsExts_robust_stall ?_
   exact
     Robustness.Robust.of_single_below fun hf n κs t2 σ2 hn Hsteps =>
       (mvccfull_adequate_below

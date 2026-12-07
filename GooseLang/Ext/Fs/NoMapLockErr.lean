@@ -331,11 +331,11 @@ theorem noIoErr_noMapLockErr_keeps (S T : IoSet) :
 /-- A semantics whose steps satisfy two premises together satisfies each. -/
 theorem fsStepSat_and_left (P Q : StepAssumption) [S : ExtSemantics fsExt] [h : FsStepSat (StepAssumption.and P Q)] :
     FsStepSat P :=
-  ⟨fun o v h0 st g e' h' st' g' hs => (h.sat o v h0 st g e' h' st' g' hs).1⟩
+  ⟨fun o v h0 st g e' h' st' g' hs => (h.sat_or_self o v h0 st g e' h' st' g' hs).imp_left And.left⟩
 
 theorem fsStepSat_and_right (P Q : StepAssumption) [S : ExtSemantics fsExt] [h : FsStepSat (StepAssumption.and P Q)] :
     FsStepSat Q :=
-  ⟨fun o v h0 st g e' h' st' g' hs => (h.sat o v h0 st g e' h' st' g' hs).2⟩
+  ⟨fun o v h0 st g e' h' st' g' hs => (h.sat_or_self o v h0 st g e' h' st' g' hs).imp_left And.right⟩
 
 end Fs
 end Perennial

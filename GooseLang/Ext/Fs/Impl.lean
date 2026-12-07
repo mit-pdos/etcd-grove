@@ -461,6 +461,7 @@ def O_RDONLY : Nat := 0x0
 def O_WRONLY : Nat := 0x1
 def O_RDWR : Nat := 0x2
 def O_CREAT : Nat := 0x40
+def O_EXCL : Nat := 0x80
 def O_TRUNC : Nat := 0x200
 def O_CLOEXEC : Nat := 0x80000
 
@@ -829,6 +830,12 @@ def OpenFlagsOk (fl : Nat) : Prop :=
   fl % 4 ≠ 3 ∧ fl - fl % 4 ∈ [0, O_CREAT, O_TRUNC, O_CREAT + O_TRUNC, O_CLOEXEC,
     O_CREAT + O_CLOEXEC, O_TRUNC + O_CLOEXEC, O_CREAT + O_TRUNC + O_CLOEXEC]
 
+/-- The flags with `O_EXCL` that `Open` supports: an access mode and `O_CREAT|O_EXCL`, with or
+without `O_CLOEXEC`; not `O_TRUNC`, and not `O_EXCL` without `O_CREAT` (both stuck; 2026-12-06, #88,
+pending review; `examples/osfs/semantics/meta_open_excl.go`). -/
+def OpenExclOk (fl : Nat) : Prop :=
+  fl % 4 ≠ 3 ∧ fl - fl % 4 ∈ [O_CREAT + O_EXCL, O_CREAT + O_EXCL + O_CLOEXEC]
+
 /-- `st` with the in-flight change `t` done. -/
 def OsState.doneInflight (st : OsState) (t : Nat) : OsState :=
   { st with proc := { st.proc with inflight := GMap.delete t st.proc.inflight } }
@@ -945,16 +952,22 @@ def IsFsStep (op : String) (v : val) (st : OsState) (e' : Expr) (st' : OsState) 
   `notes/wal-fsext-plan.md` §10): a failure of the first disjunct returns `ENOENT` only when `p` does not
   resolve at the step (`st0.lookup p = none`): Linux's `ENOENT` is a component's lookup finding no
   entry, or a dead directory, and with no directory renamed during the call the path did not resolve at
-  that instant, where the step may be placed. Go example: `examples/osfs/semantics/meta_enoent.go`. -/
+  that instant, where the step may be placed. Go example: `examples/osfs/semantics/meta_enoent.go`.
+  **`O_EXCL`** (2026-12-06, #88, **pending review**): with `O_CREAT|O_EXCL` (`OpenExclOk`), a success
+  only where `p` does not resolve at the step (`excl = true → st0.lookup p = none`): an existing file
+  or directory fails, with no effect (without `O_TRUNC`, the failure's `OpenEffect` of a file is
+  `st0`). Go example: `examples/osfs/semantics/meta_open_excl.go`. -/
   | "Open" => (∃ (p : GoString) (fl : w64) (t start : Nat),
-      v = PairV (osTokV t) (PairV (#p) (#fl)) ∧ st.TreePath p ∧ OpenFlagsOk fl.toNat ∧
+      v = PairV (osTokV t) (PairV (#p) (#fl)) ∧ st.TreePath p ∧
+      (OpenFlagsOk fl.toNat ∨ OpenExclOk fl.toNat) ∧
       st.proc.calls !! t = some (start, p) ∧
       let acc := fl.toNat % 4
       let creat := decide (fl.toNat / O_CREAT % 2 = 1)
+      let excl := decide (fl.toNat / O_EXCL % 2 = 1)
       let trunc := decide (fl.toNat / O_TRUNC % 2 = 1)
       let st0 := st.metaEnd t
       (trunc = true → ∀ i, st0.lookup p = some (.file i) → ¬ BusyAt st0 i) ∧
-      ((∃ (st1 : OsState) (tgt : Node) (fd : w64),
+      (((excl = true → st0.lookup p = none) ∧ ∃ (st1 : OsState) (tgt : Node) (fd : w64),
           OpenEffect st0 p acc creat trunc start st1 tgt ∧ FdFree st fd ∧
           st' = (match tgt with
             | .file i => st1.setProc { st1.proc with

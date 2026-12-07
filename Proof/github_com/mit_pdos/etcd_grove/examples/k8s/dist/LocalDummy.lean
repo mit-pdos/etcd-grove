@@ -16,14 +16,14 @@ namespace k8s_dist
 
 open Iris Iris.BI Iris.ProgramLogic Net
 
-attribute [local instance] etcdNetExts etcdNetExtsSemantics etcdNetExtsInterp etcdNetExts_hasClock
+attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNetExts_hasClock
 
 /-- A local ghost state of `etcdDistGF` over `etcdNetExts` (see the file header). -/
 @[instance_reducible] def localDummy [lctx : GoLocalContext] : GooseLocalGS etcd_dist.etcdDistGF where
   gooseExtsLocalGS := by
     refine (?_, ?_, ?_, ?_, ?_, PUnit.unit)
     · exact ⟨etcd_dist.etcdDistGF_allG, default⟩
-    · exact ⟨etcd_dist.etcdDistGF_allG, default, default, default, default, default, default, default, default,
+    · exact ⟨etcd_dist.etcdDistGF_allG, default, default, default, default, default, default, default, default, default,
         default, default, default, default, default, default, default, default, fun _ => go!""⟩
     · exact ⟨etcd_dist.etcdDistGF_allG, default, default⟩
     · exact ()

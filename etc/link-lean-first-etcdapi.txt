@@ -85,28 +85,29 @@ bbolt_Tx__Rollback: @
 etcdapi_rollback: bbolt_Tx__Rollback
 # the server's answer (W3d, H28)
 etcdapi_answer: etcdapi_enc__byte1 etcdapi_enc__u64 etcdapi_enc__result etcdapi_send
-# (landing W3 partially, 2026-12-06: the `#~ ` lines are proved functions, or placeholders, waiting on
-# `server.runOp` and `end`; uncomment them when those are proved, the gates' Link check has no --skip-unproved)
-# the server's transactions (W3c, H29; linked once `server.runOp` and `end` are proved: their callees
-# here are provisional, to be set by their proofs)
+# the server's transactions (W3c, H29; `end` over `Tx.Commit.spec`'s resource-to-update form, H50)
 bbolt_Tx__CreateBucketIfNotExists: @
 bbolt_Tx__DeleteBucket: @
 bbolt_Bucket__Get: @
 bbolt_Bucket__Cursor: @
 bbolt_Bucket__Put: @
 bbolt_Bucket__Delete: @
-# (H40, 2026-12-06: `server.runOp` is proved, `Proof/.../server__runOp.lean`, over these callees; it stays
-# out of Link until `server.snapshot`, its callee, has a proof file -- no line for it here yet)
-#~ etcdapi_server__runOp: etcdapi_writes etcdapi_hashRead etcdapi_server__snapshot bbolt_Tx__CreateBucketIfNotExists bbolt_Tx__DeleteBucket bbolt_Tx__Bucket bbolt_Bucket__Get bbolt_Bucket__Cursor etcdapi_unsafeRange etcdapi_upToKey etcdapi_forEach bbolt_Bucket__Put bbolt_Bucket__Delete
-#~ etcdapi_end_:
+# the snapshot (H46, 2026-12-06): os's shared-mode specs (taken as terms), and bbolt's (`@`)
+bbolt_Tx__WriteTo: @
+bbolt_Open: @
+bbolt_DB__Close: @
+etcdapi_server__snapshot: =_root_.Perennial.EtcdGrove.os.Remove.wp_proofAbsentS =_root_.Perennial.EtcdGrove.os.Remove.wp_proofFileS =_root_.Perennial.EtcdGrove.os.Remove.wp_proofDirS =_root_.Perennial.EtcdGrove.os.OpenFile.wp_proofCreateExclS =_root_.Perennial.EtcdGrove.os.File.Close.wp_proof etcdapi_fileWriter__Write bbolt_Tx__WriteTo etcdapi_etcdOptions bbolt_Open bbolt_DB__View etcdapi_hashRead bbolt_DB__Close
+etcdapi_server__runOp: etcdapi_writes etcdapi_hashRead etcdapi_server__snapshot bbolt_Tx__CreateBucketIfNotExists bbolt_Tx__DeleteBucket bbolt_Tx__Bucket bbolt_Bucket__Get bbolt_Bucket__Cursor etcdapi_unsafeRange etcdapi_upToKey etcdapi_forEach bbolt_Bucket__Put bbolt_Bucket__Delete
+bbolt_Tx__Commit: @
+etcdapi_end_: etcdapi_rollback bbolt_Tx__Commit =srvCommit_law_holds =srvRaise_law_holds
 bbolt_DB__View: @
 bbolt_DB__Begin: @
-#~ etcdapi_server__view: bbolt_DB__View etcdapi_server__runOp =srvRead_law_holds =srvRaise_law_holds =srvVals_law_holds
-#~ etcdapi_server__oneShot: bbolt_DB__Begin etcdapi_server__runOp etcdapi_end_ =srvRead_law_holds =srvRaise_law_holds =srvVals_law_holds =srvReset_law_holds
-#~ etcdapi_server__shared: bbolt_DB__Begin etcdapi_server__runOp etcdapi_rollback =srvRead_law_holds =srvRaise_law_holds =srvVals_law_holds
+etcdapi_server__view: bbolt_DB__View etcdapi_server__runOp =srvRead_law_holds =srvRaise_law_holds =srvVals_law_holds
+etcdapi_server__oneShot: bbolt_DB__Begin etcdapi_server__runOp etcdapi_end_ =srvRead_law_holds =srvRaise_law_holds =srvVals_law_holds =srvReset_law_holds
+etcdapi_server__shared: bbolt_DB__Begin etcdapi_server__runOp etcdapi_rollback =srvRead_law_holds =srvRaise_law_holds =srvVals_law_holds
 # defragmentation (W3e): an interim axiom on the workload's own code until W5 (coordinator-E #88 7454673781)
 etcdapi_server__defrag:
-# the session loop (W3d, H38; linked once `server.runOp` and `end` are proved)
-#~ etcdapi_server__serveSession: etcdapi_recv etcdapi_send etcdapi_server__runOp etcdapi_end_ etcdapi_rollback etcdapi_dec__byte1 etcdapi_dec__op etcdapi_dec__bool1 etcdapi_enc__result etcdapi_enc__byte1
-# the connection's server (W3d, H38; linked once `server.oneShot`, `view`, `shared`, `serveSession` are)
-#~ etcdapi_server__serve: etcdapi_recv etcdapi_send etcdapi_answer etcdapi_rollback etcdapi_dec__byte1 etcdapi_dec__bool1 etcdapi_dec__u64 etcdapi_dec__ops etcdapi_enc__byte1 etcdapi_server__defrag etcdapi_server__oneShot etcdapi_server__view etcdapi_server__shared etcdapi_server__serveSession bbolt_DB__Begin =srvRead_law_holds =srvRaise_law_holds =srvVals_law_holds =srvReset_law_holds =_root_.Perennial.net.Conn.Close.wp_proof
+# the session loop (W3d, H38)
+etcdapi_server__serveSession: etcdapi_recv etcdapi_send etcdapi_server__runOp etcdapi_end_ etcdapi_rollback etcdapi_dec__byte1 etcdapi_dec__op etcdapi_dec__bool1 etcdapi_enc__result etcdapi_enc__byte1
+# the connection's server (W3d, H38)
+etcdapi_server__serve: etcdapi_recv etcdapi_send etcdapi_answer etcdapi_rollback etcdapi_dec__byte1 etcdapi_dec__bool1 etcdapi_dec__u64 etcdapi_dec__ops etcdapi_enc__byte1 etcdapi_server__defrag etcdapi_server__oneShot etcdapi_server__view etcdapi_server__shared etcdapi_server__serveSession bbolt_DB__Begin =srvRead_law_holds =srvRaise_law_holds =srvVals_law_holds =srvReset_law_holds =_root_.Perennial.net.Conn.Close.wp_proof

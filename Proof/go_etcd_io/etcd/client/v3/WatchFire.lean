@@ -119,60 +119,37 @@ theorem rangeEvents_same (σ : KVState) (o : OpFull) (lo : Nat) : σ.rangeEvents
   unfold KVState.rangeEvents; simp
 
 /-- **The server's KV core in a mode has its witness at the mode's model** (`E.Nx` is
-`srvApi.kvNx γr on`: `kvNxOff`/`kvNxOn` at the start auth state, by definition). -/
+`srvApi.kvNx γr`: `kvNxOff`/`kvNxOn` at the start auth state, by definition). -/
 theorem srvKVCoreM_Nx (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) :
-    srvKVCoreM on E γr ⊢ ⌜E.Nx = srvApi.kvNx γr on⌝ := by
-  cases on
-  · rw [srvKVCoreM_false]
-    iintro #H
-    iunfold srvKVInvs at H
-    icases H with ⟨-, -, -, -, -, %h, -⟩
-    ipureintro; rw [h]; rfl
-  · rw [srvKVCoreM_true]
-    iintro #H
-    icases H with ⟨-, -, -, -, -, %h⟩
-    ipureintro; rw [h]; rfl
+    srvKVCore E γr ⊢ ⌜E.Nx = srvApi.kvNx γr⌝ := by
+  rw [srvKVCoreM_true]
+  iintro #H
+  icases H with ⟨-, -, -, -, -, %h⟩
+  ipureintro; rw [h]; rfl
 
 /-- **Some log has the server's witness** (the KV model of a committed raft log the KV
 certificates' invariant holds), at which a read update can fire (in place of mvcc's start-log
 seal `idxSealed [[], []]`). -/
 theorem srvKVCoreM_someNx (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) :
-    srvKVCoreM on E γr ⊢ |={⊤}=> ∃ L : mvcc.Log, E.Nx L := by
+    srvKVCore E γr ⊢ |={⊤}=> ∃ L : mvcc.Log, E.Nx L := by
   iintro #H
   ihave %HNx := srvKVCoreM_Nx on E γr $$ H
   rw [HNx]
-  cases on
-  · rw [srvKVCoreM_false]
-    iunfold srvKVInvs at H
-    icases H with ⟨#HkI, #Hci, #HrI, -⟩
-    iunfold kvCertInv at Hci
-    imod inv_acc (E := ⊤) (show ↑kvcN ⊆ (⊤ : CoPset) from CoPset.subseteq_top) $$ Hci
-      with ⟨Hi, Hclose⟩
-    icases Hi with ⟨%C, %hi, %Lb, >HC, >Hhi', >#HLb, >%Hok⟩
-    imod Hclose $$ [HC Hhi'] with -
-    · inext; iexists C, hi, Lb; iframe HC Hhi' HLb; ipureintro; exact Hok
-    imod (kvInv_keysA γr Lb) $$ HkI HrI HLb with %Hk
-    imodintro
-    iexists kvModel γr.kv Lb
-    iunfold srvApi.kvNx
-    iexists Lb
-    iframe HLb
-    ipureintro; exact ⟨rfl, Hk⟩
-  · rw [srvKVCoreM_true]
-    icases H with ⟨#HkI, #Hci, #HrI, -⟩
-    iunfold kvCertInvOn at Hci
-    imod inv_acc (E := ⊤) (show ↑kvcN ⊆ (⊤ : CoPset) from CoPset.subseteq_top) $$ Hci
-      with ⟨Hi, Hclose⟩
-    icases Hi with ⟨%C, %hi, %Lb, >HC, >Hhi', >#HLb, >%Hok⟩
-    imod Hclose $$ [HC Hhi'] with -
-    · inext; iexists C, hi, Lb; iframe HC Hhi' HLb; ipureintro; exact Hok
-    imod (kvInvOn_keysA γr Lb) $$ HkI HrI HLb with %Hk
-    imodintro
-    iexists kvModel γr.kv Lb
-    iunfold srvApi.kvNx
-    iexists Lb
-    iframe HLb
-    ipureintro; exact ⟨rfl, Hk⟩
+  rw [srvKVCoreM_true]
+  icases H with ⟨#HkI, #Hci, #HrI, -⟩
+  iunfold kvCertInv at Hci
+  imod inv_acc (E := ⊤) (show ↑kvcN ⊆ (⊤ : CoPset) from CoPset.subseteq_top) $$ Hci
+    with ⟨Hi, Hclose⟩
+  icases Hi with ⟨%C, %hi, %Lb, >HC, >Hhi', >#HLb, >%Hok⟩
+  imod Hclose $$ [HC Hhi'] with -
+  · inext; iexists C, hi, Lb; iframe HC Hhi' HLb; ipureintro; exact Hok
+  imod (kvInvOn_keysA γr Lb) $$ HkI HrI HLb with %Hk
+  imodintro
+  iexists kvModel γr.kv Lb
+  iunfold srvApi.kvNx
+  iexists Lb
+  iframe HLb
+  ipureintro; exact ⟨rfl, Hk⟩
 
 /-- **A member's read update fires at a watched log** (strict M1, `srvKVFacts`' ties): the
 member's certified lower bound `L` extends to a witnessed log (`srvApi.histLb`'s), at which the
@@ -194,7 +171,7 @@ theorem srvKVFacts_fire (V : client.WEnv GF) (γ : KVNames) (hst : γ.st = V.kst
   icases HL with ⟨-, %L', %HL', #Hx, -⟩
   ihave Hx' : V.R.E.Nx L' $$ []
   · rw [HNx]; iexact Hx
-  imod srvKVCoreM_fire on V.R.E γr γ (by rw [hst, Hp.1]) L' Q $$ Hc Hx' Hau with ⟨%C, %lt, -, #HQ, %HC⟩
+  imod srvKVCoreM_fire γr.kv.au V.R.E γr γ (by rw [hst, Hp.1]) rfl L' Q $$ Hc Hx' Hau with ⟨%C, %lt, -, #HQ, %HC⟩
   imodintro
   iexists C, lt
   iframe HQ
@@ -212,7 +189,7 @@ theorem srvKVFacts_fire0 (V : client.WEnv GF) (γ : KVNames) (hst : γ.st = V.ks
   iunfold client.srvKVFacts at Hk'
   icases Hk' with ⟨%on, %γr, #Hc, %Hp, -, -⟩
   imod srvKVCoreM_someNx on V.R.E γr $$ Hc with ⟨%L, Hx⟩
-  imod srvKVCoreM_fire on V.R.E γr γ (by rw [hst, Hp.1]) L Q $$ Hc Hx Hau with ⟨%C, %lt, -, #HQ, -⟩
+  imod srvKVCoreM_fire γr.kv.au V.R.E γr γ (by rw [hst, Hp.1]) rfl L Q $$ Hc Hx Hau with ⟨%C, %lt, -, #HQ, -⟩
   imodintro
   iexists C, lt
   iexact HQ

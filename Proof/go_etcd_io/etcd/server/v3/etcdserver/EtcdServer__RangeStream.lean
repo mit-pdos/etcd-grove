@@ -74,18 +74,16 @@ local macro "rs_get" : tactic => `(tactic| (
   iexact Hres))
 
 set_option hygiene false in
-/-- `doSerialize`'s reason (`HsW0`) as `rangeWhyOut` (`HsW`): `True` with auth off, the check's
-refusal at `n` or the revision re-check with auth on (as `Range`'s). -/
+/-- `doSerialize`'s reason (`HsW0`) as `rangeWhyOut` (`HsW`): the check's refusal at `n` or the
+revision re-check (as `Range`'s). -/
 local macro "rs_why" : tactic => `(tactic| (
-  first
-    | (ihave #HsW := rangeWhyOut_off s E.authMode n tok o (GoInterface.ok sei) hon)
-    | (ihave %Hel := ownSlice_len _ _ _ $$ Hes
-       have he : e = o.base.rangeEnd := by
-         rw [Ho]; simp only [txn.rangeOpOf.proj_base]; exact apply.authEnd_eq esl e Hel.1 Hend
-       ihave #HsW1 := rangeWhy_of_serialWhy s E.authMode n n (Nat.le_refl _) _ o e he
-         (GoInterface.ok sei) (by intro h; cases h) $$ HsW0
-       ihave #HsW : rangeWhyOut (GF := GF) s E.authMode n tok o (GoInterface.ok sei) $$ []
-       · unfold rangeWhyOut; ileft; iexact HsW1)))
+  ihave %Hel := ownSlice_len _ _ _ $$ Hes
+  have he : e = o.base.rangeEnd := by
+    rw [Ho]; simp only [txn.rangeOpOf.proj_base]; exact apply.authEnd_eq esl e Hel.1 Hend
+  ihave #HsW1 := rangeWhy_of_serialWhy s E.authMode n n (Nat.le_refl _) _ o e he
+    (GoInterface.ok sei) (by intro h; cases h) $$ HsW0
+  ihave #HsW : rangeWhyOut (GF := GF) s E.authMode n tok o (GoInterface.ok sei) $$ []
+  · unfold rangeWhyOut; ileft; iexact HsW1))
 
 set_option hygiene false in
 /-- From `doSerialize`'s result on: its error, or `rangeStream`'s. -/
@@ -268,9 +266,9 @@ theorem EtcdServer.RangeStream.wp_proof
     exact traceutil.fieldsWf_cons_string _ _ _
       (traceutil.fieldsWf_cons_string _ _ _ traceutil.fieldsWf_nil)
   ihave #Hlib2 := Hlibw2 $$ Hlib1
-  ihave #HtokC2 : □ (⌜E.authOn = true⌝ → auth.ctxToken (GoInterface.ok ctx2) tok) $$ []
-  · ihave #Htok1 := auth.ctxToken_transfer_gate E.authOn ctx ctx1 tok $$ [$Hmd1 $HtokC]
-    iapply auth.ctxToken_transfer_gate E.authOn ctx1 ctx2 tok $$ [$Hmd2 $Htok1]
+  ihave #HtokC2 : □ (⌜ρ.kv.au = true⌝ → auth.ctxToken (GoInterface.ok ctx2) tok) $$ []
+  · ihave #Htok1 := auth.ctxToken_transfer_gate ρ.kv.au ctx ctx1 tok $$ [$Hmd1 $HtokC]
+    iapply auth.ctxToken_transfer_gate ρ.kv.au ctx1 ctx2 tok $$ [$Hmd2 $Htok1]
   (try wp_auto)
   ipersist s
   ipersist r
@@ -348,152 +346,83 @@ theorem EtcdServer.RangeStream.wp_proof
     iapply rangeWhyOut_read s E.authMode n tok o _ $$ HrdE
   subst Hv
   wp_auto
-  -- the two modes differ in the check (`chk`) only
-  cases hon : E.authOn
-  · -- auth off
-    have hMoff : E.authMode = .off := by
-      unfold apply.AEnv.authOn at hon
-      first | exact E.authOff (by assumption) | exact E.authOff (by simp_all [apply.AEnv.authOn])
-    ihave #Hau' := Hau
-    iunfold apply.isAuthStore at Hau'
-    icases Hau' with ⟨%aui, %Haui, -, #HIRP, -⟩
-    iunfold apply.permCheck3 at HIRP
-    have hDS := hDS s E ρ γr
-    rw [hon] at hDS
-    have hRS := hRS s E ρ γr
-    rw [hon] at hRS
-    wp_apply (hDS ctx2 _ tok _ _
-      iprop(err_ptr ↦ GoInterface.nil ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvLgReader s ∗
-        structFieldRef etcdserverpb.RangeRequest go!"Key" r ↦ ksl ∗
-        structFieldRef etcdserverpb.RangeRequest go!"Limit" r ↦ limit ∗
-        structFieldRef etcdserverpb.RangeRequest go!"Revision" r ↦ rev0)
-      iprop(∃ errv : GoInterface, err_ptr ↦ errv ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvLgReader s ∗
-        rangeRequestBack r ∗
-        (⌜errv = GoInterface.nil⌝ ∨ (⌜errv ≠ GoInterface.nil⌝ ∗ applyErrIs errv ∗ rangeReadErr errv) ∨
-          ∃ resp : Loc, Ξ resp errv))
-      (fun info => apply.rangeClass E.authMode info o) (fun _ _ => iprop(True)) trc false n)
-        $$ [err Hmr Hlr HK Hlim Hrev Hown0 Hard] as %serr Hds
-    · iframe #
+  -- (no-mode N3 m5a, 2026-12-06) one path at either auth setting `ρ.kv.au`: the store runs at
+  -- `.on γa` (the proposer's view; the premise excludes `.any`)
+  ihave %hEon := isServerReqM_authOn _ s E ρ $$ Hsrv
+  obtain ⟨γa, hM⟩ : ∃ γa, E.authMode = .on γa := by
+    cases hM : E.authMode with
+    | offN γo => rw [apply.AEnv.authOn_eq, hM] at hEon; cases hEon
+    | any => exact absurd hM hany
+    | on γa => exact ⟨γa, rfl⟩
+  -- the store's range check at the reader's lower bound `n`
+  ihave #HaLbS := HaLb
+  iunfold srvAuthLb at HaLb
+  icases HaLb with ⟨%au, #Hauf2, #HLb⟩
+  icombine Hauf Hauf2 gives %Hau2
+  subst Hau2
+  ihave #HLb' : iprop(□ ∀ n : Nat, auth.authPubLbM (.on γa) n -∗
+      apply.isAuthStoreRangeLbR w.auth E.RD (.on γa) n) $$ []
+  · iapply authStoreLbM_rangeR γa w.auth E.RD
+    rw [← hM]; iexact HLb
+  ihave #Hpub' : auth.authPubLbM (GF := GF) (.on γa) n $$ []
+  · rw [← hM]; iexact Hpub
+  ihave #Hau' := HLb' $$ %n Hpub'
+  iunfold apply.isAuthStoreRangeLbR at Hau'
+  icases Hau' with ⟨%aui, %Haui, #HIRP⟩
+  iunfold apply.permCheck3LbR at HIRP
+  have hDS := hDS s E ρ γr
+  have hRS := hRS s E ρ γr
+  wp_apply (hDS ctx2 _ tok _ _
+    iprop(err_ptr ↦ GoInterface.nil ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvLgReader s ∗
+      structFieldRef etcdserverpb.RangeRequest go!"Key" r ↦ ksl ∗
+      structFieldRef etcdserverpb.RangeRequest go!"Limit" r ↦ limit ∗
+      structFieldRef etcdserverpb.RangeRequest go!"Revision" r ↦ rev0)
+    iprop(∃ errv : GoInterface, err_ptr ↦ errv ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvLgReader s ∗
+      rangeRequestBack r ∗
+      (⌜errv = GoInterface.nil⌝ ∨ (⌜errv ≠ GoInterface.nil⌝ ∗ applyErrIs errv ∗ rangeReadErr errv) ∨
+        ∃ resp : Loc, Ξ resp errv))
+    (fun info => apply.rangeClassFrom E.authMode n info o)
+    (fun info err => auth.permRefusalM E.authMode n info o.key e .read err) trc false n)
+      $$ [err Hmr Hlr HK Hlim Hrev Hown0 Hard] as %serr Hds
+  · iframe #
+    isplitr
+    · iintro %a %info %dq !> %Φ' ⟨Ha, Hard, ⟨err, Hmr, Hlr, HK, Hlim, Hrev⟩⟩ HΦ'
+      wp_auto
+      rw [Haui]
+      (try wp_auto)
+      wp_bind (App (App (App (Val _) (Val #a)) (Val #ksl)) (Val #esl))
+      iapply HIRP $$ [Ha Hard]
+      · iframe Ha Hks Hes Hard; ipureintro; exact Hkb
+      inext
+      iintro %perr ⟨Ha, -, -, Hard, #HpE0, #Hpv, #Hpr⟩
+      wp_auto
+      iapply HΦ'
+      iframe Ha Hard HpE0 err Hmr Hlr HK Hlim Hrev
       isplitr
-      · iintro %a %info %dq !> %Φ' ⟨Ha, Hard, ⟨err, Hmr, Hlr, HK, Hlim, Hrev⟩⟩ HΦ'
-        wp_auto
-        rw [Haui]
-        (try wp_auto)
-        wp_bind (App (App (App (Val _) (Val #a)) (Val #ksl)) (Val #esl))
-        iapply HIRP $$ [Ha Hard]
-        · iframe Ha Hks Hes Hard; ipureintro; exact Hkb
-        inext
-        iintro %perr ⟨Ha, -, -, Hard, #HpE0, -, #Hpv⟩
-        wp_auto
-        iapply HΦ'
-        iframe Ha Hard HpE0 err Hmr Hlr HK Hlim Hrev
+      · iintro %Hpn
+        subst Hpn
+        ihave %Hel := ownSlice_len _ _ _ $$ Hes
+        unfold apply.rangeClassFrom
+        iexists e
         isplitl []
-        · iintro %Hpn
-          subst Hpn
-          ihave %Hel := ownSlice_len _ _ _ $$ Hes
-          unfold apply.rangeClass
-          iexists e
-          isplitl []
-          · ipureintro; rw [Ho]; simp only [txn.rangeOpOf.proj_base]
-            exact apply.authEnd_eq esl e Hel.1 Hend
-          · rw [Ho]; simp only [txn.rangeOpOf.proj_key]
-            iapply (apply.classRes_of_permVerdict E.authMode info k e .read) $$ Hpv
-        · iintro %_; itrivial
-      isplitr
-      · iintro !> %Φ' ⟨⟨err, Hmr, Hlr, HK, Hlim, Hrev⟩, Hown0, %infoc, #Hcls, #Hib⟩ HΦ'
-        ihave #HC : rangeStreamPassed s E n tok o $$ []
-        · iunfold rangeStreamPassed
-          rw [hon]
-          iexists infoc, n
-          rw [hMoff]
-          isplitr
-          · ipureintro; exact Nat.le_refl _
-          isplitl []
-          · iapply apply.rangeClassFrom_off n infoc o $$ Hcls
-          iframe Hib
-          unfold auth.authPubLbM; ipureintro; trivial
-        rs_get
-      iframe
-    rs_out
-  · -- auth on
-    obtain ⟨γa, hM⟩ : ∃ γa, E.authMode = .on γa := by
-      unfold apply.AEnv.authOn at hon
-      cases hM : E.authMode with
-      | offN γo => obtain rfl := E.offN_default hM; simp_all [auth.AuthMode.isOn]
-      | any => exact absurd hM hany
-      | on γa => exact ⟨γa, rfl⟩
-    -- the store's range check at the reader's lower bound `n`
-    ihave #HaLbS := HaLb
-    iunfold srvAuthLb at HaLb
-    icases HaLb with ⟨%au, #Hauf2, #HLb⟩
-    icombine Hauf Hauf2 gives %Hau2
-    subst Hau2
-    ihave #HLb' : iprop(□ ∀ n : Nat, auth.authPubLbM (.on γa) n -∗
-        apply.isAuthStoreRangeLbR w.auth E.RD (.on γa) n) $$ []
-    · iapply authStoreLbM_rangeR γa w.auth E.RD
-      rw [← hM]; iexact HLb
-    ihave #Hpub' : auth.authPubLbM (GF := GF) (.on γa) n $$ []
-    · rw [← hM]; iexact Hpub
-    ihave #Hau' := HLb' $$ %n Hpub'
-    iunfold apply.isAuthStoreRangeLbR at Hau'
-    icases Hau' with ⟨%aui, %Haui, #HIRP⟩
-    iunfold apply.permCheck3LbR at HIRP
-    have hDS := hDS s E ρ γr
-    rw [hon] at hDS
-    have hRS := hRS s E ρ γr
-    rw [hon] at hRS
-    wp_apply (hDS ctx2 _ tok _ _
-      iprop(err_ptr ↦ GoInterface.nil ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvLgReader s ∗
-        structFieldRef etcdserverpb.RangeRequest go!"Key" r ↦ ksl ∗
-        structFieldRef etcdserverpb.RangeRequest go!"Limit" r ↦ limit ∗
-        structFieldRef etcdserverpb.RangeRequest go!"Revision" r ↦ rev0)
-      iprop(∃ errv : GoInterface, err_ptr ↦ errv ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvLgReader s ∗
-        rangeRequestBack r ∗
-        (⌜errv = GoInterface.nil⌝ ∨ (⌜errv ≠ GoInterface.nil⌝ ∗ applyErrIs errv ∗ rangeReadErr errv) ∨
-          ∃ resp : Loc, Ξ resp errv))
-      (fun info => apply.rangeClassFrom E.authMode n info o)
-      (fun info err => auth.permRefusalM E.authMode n info o.key e .read err) trc false n)
-        $$ [err Hmr Hlr HK Hlim Hrev Hown0 Hard] as %serr Hds
-    · iframe #
-      isplitr
-      · iintro %a %info %dq !> %Φ' ⟨Ha, Hard, ⟨err, Hmr, Hlr, HK, Hlim, Hrev⟩⟩ HΦ'
-        wp_auto
-        rw [Haui]
-        (try wp_auto)
-        wp_bind (App (App (App (Val _) (Val #a)) (Val #ksl)) (Val #esl))
-        iapply HIRP $$ [Ha Hard]
-        · iframe Ha Hks Hes Hard; ipureintro; exact Hkb
-        inext
-        iintro %perr ⟨Ha, -, -, Hard, #HpE0, #Hpv, #Hpr⟩
-        wp_auto
-        iapply HΦ'
-        iframe Ha Hard HpE0 err Hmr Hlr HK Hlim Hrev
+        · ipureintro; rw [Ho]; simp only [txn.rangeOpOf.proj_base]
+          exact apply.authEndOf_of_eq _ _ (apply.authEnd_eq esl e Hel.1 Hend)
+        · rw [Ho, hM]; simp only [txn.rangeOpOf.proj_key]
+          iexact Hpv
+      · iintro %_
+        rw [Ho, hM]; simp only [txn.rangeOpOf.proj_key]
+        iexact Hpr
+    isplitr
+    · iintro !> %Φ' ⟨⟨err, Hmr, Hlr, HK, Hlim, Hrev⟩, Hown0, %infoc, #Hcls, #Hib⟩ HΦ'
+      ihave #HC : rangeStreamPassed ρ.kv.au s E n tok o $$ []
+      · iunfold rangeStreamPassed
+        iexists infoc, n
         isplitr
-        · iintro %Hpn
-          subst Hpn
-          ihave %Hel := ownSlice_len _ _ _ $$ Hes
-          unfold apply.rangeClassFrom
-          iexists e
-          isplitl []
-          · ipureintro; rw [Ho]; simp only [txn.rangeOpOf.proj_base]
-            exact apply.authEndOf_of_eq _ _ (apply.authEnd_eq esl e Hel.1 Hend)
-          · rw [Ho, hM]; simp only [txn.rangeOpOf.proj_key]
-            iexact Hpv
-        · iintro %_
-          rw [Ho, hM]; simp only [txn.rangeOpOf.proj_key]
-          iexact Hpr
-      isplitr
-      · iintro !> %Φ' ⟨⟨err, Hmr, Hlr, HK, Hlim, Hrev⟩, Hown0, %infoc, #Hcls, #Hib⟩ HΦ'
-        ihave #HC : rangeStreamPassed s E n tok o $$ []
-        · iunfold rangeStreamPassed
-          rw [hon]
-          iexists infoc, n
-          isplitr
-          · ipureintro; exact Nat.le_refl _
-          iframe Hcls Hib Hpub
-        rs_get
-      iframe
-    rs_out
+        · ipureintro; exact Nat.le_refl _
+        iframe Hcls Hib Hpub
+      rs_get
+    iframe
+  rs_out
 
 end proof
 

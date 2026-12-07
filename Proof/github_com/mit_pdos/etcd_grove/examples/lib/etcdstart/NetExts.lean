@@ -47,10 +47,12 @@ examples' `etcdFsExts` with the net extension (`notes/etcd-dist-plan.md`, D2's `
 
 attribute [local instance] etcdNetExts
 
-/-- Their semantics: the issue record's, the file extension's restricted by `etcdSQ` (`etcdFsSem`: no
-file system call fails), the net extension's own (every fault it allows). -/
-@[reducible] def etcdNetExtsSemantics : GooseSemantics :=
-  ⟨(idIssue_semantics, etcdFsSem, Net.net_semantics, reflect_semantics, clock_semantics, ⟨⟩)⟩
+/-- Their semantics, the proofs' (a proof device, `etcdstart/EnvTransfer.lean`): the issue record's, the
+file extension's restricted by `etcdEnvAssumption`'s conditions with the proof-only stall
+(`etcdFsSemStall`: no file system call fails, none reaches `maxBytes`), the net extension's own (every
+fault it allows). Until 2026-12-06 `etcdNetExtsSemantics`, over `etcdFsSem` (no `NoFileMax`, no stall). -/
+@[reducible] def etcdNetExtsStall : GooseSemantics :=
+  ⟨(idIssue_semantics, etcdFsSemStall, Net.net_semantics, reflect_semantics, clock_semantics, ⟨⟩)⟩
 
 /-- Their ghost state: each extension's own. -/
 @[reducible] def etcdNetExtsInterp : GooseInterp := ⟨(idIssue_interp, Fs.fs_interp, Net.net_interp, reflect_interp, clock_interp, ⟨⟩)⟩
@@ -88,7 +90,7 @@ set_option linter.defProp false in
   letI := etcdNetExtsReal; letI := etcdNetExtsInterp
   { registered := rfl, sem_eq := rfl, interp_eq := rfl }
 
-attribute [local instance] etcdNetExtsSemantics etcdNetExtsInterp etcdFsSem
+attribute [local instance] etcdNetExtsStall etcdNetExtsInterp etcdFsSemStall
 
 set_option linter.defProp false in
 /-- The programs have the issue record (by computation). -/
@@ -98,8 +100,8 @@ set_option linter.defProp false in
   interp_eq := rfl
 
 set_option linter.defProp false in
-/-- The programs have the Linux file extension, at `etcdFsSem` (by computation). -/
-@[reducible] def etcdNetExts_hasFs : letI := etcdFsSem; HasExt Fs.fsExt where
+/-- The programs have the Linux file extension, at `etcdFsSemStall` (by computation). -/
+@[reducible] def etcdNetExts_hasFs : letI := etcdFsSemStall; HasExt Fs.fsExt where
   registered := rfl
   sem_eq := rfl
   interp_eq := rfl
@@ -139,7 +141,7 @@ theorem etcdNetExts_initP (g : GlobalState) (nodes : List (Expr × state))
   fun hg _ => ⟨⟨trivial, trivial, hg.2.2.1, trivial, trivial, trivial⟩, fun m hm => ⟨trivial, Hfs m hm, trivial, trivial, trivial, trivial⟩⟩
 
 /-- **The interpretations' conditions on the machines' initial states, from `Robust`'s alone** (etcd-dist
-D4a, 2026-11-24): `etcdFsSem`'s `initLocal` is `FsInit` (`Fs.fsSemWithS`'s), so `extsInitLocal` gives each
+D4a, 2026-11-24): `etcdFsSemStall`'s `initLocal` is `FsInit` (`Fs.fsSemStall`'s), so `extsInitLocal` gives each
 machine's files and a statement over `etcdNetExts` need not state `FsInit` (`etcdNetExts_initP` is this
 with the premise it no longer needs). -/
 theorem etcdNetExts_initR (g : GlobalState) (nodes : List (Expr × state)) :

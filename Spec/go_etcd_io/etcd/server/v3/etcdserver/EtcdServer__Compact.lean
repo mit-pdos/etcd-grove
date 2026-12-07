@@ -88,7 +88,7 @@ abbrev EtcdServer.Compact.spec : Prop :=
   -- item 35) a revision past `0`
   1 ≤ r →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-      isServerReqM E.authOn s E ρ ∗ isServerReadM E.authOn s E ρ.rd ∗ srvLeadTimeReader s ∗
+      isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E ρ.rd ∗ srvLeadTimeReader s ∗
       srvLgReader s ∗ E.RD ∗
       mvcc.api.mvccReaders E.γ 1 ∗ idCred ρ.ids 1 ∗
       context.isContext ctx cd ∗ context.libCtxOk ctx ∗ trace.spanCtxOk ctx ∗ traceutil.ctxTraceIs ctx none ∗

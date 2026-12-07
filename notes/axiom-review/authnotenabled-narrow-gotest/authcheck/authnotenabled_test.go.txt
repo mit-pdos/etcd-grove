@@ -1,0 +1,209 @@
+// Package authcheck runs etcd's real auth store (go.etcd.io/etcd/server/v3/auth over a real
+// bbolt backend, schema.NewAuthBackend) with auth off and on, with each of the three token
+// providers, and calls every store method whose error etcd-grove's narrowed apply.authErrVarIs /
+// apply.authApplyErrIs describes (AuthInfoFromCtx, IsAdminPermitted, IsPutPermitted,
+// IsRangePermitted, IsDeleteRangePermitted) in each case the method distinguishes, asserting that
+// none returns auth.ErrAuthNotEnabled. As a control, it checks that Authenticate and
+// CheckPassword, which the narrowing leaves out, do return it with auth off.
+package authcheck
+
+import (
+	"context"
+	"encoding/base64"
+	"errors"
+	"testing"
+	"time"
+
+	"go.uber.org/zap/zaptest"
+	"golang.org/x/crypto/bcrypt"
+	"google.golang.org/grpc/metadata"
+
+	"go.etcd.io/etcd/api/v3/authpb"
+	pb "go.etcd.io/etcd/api/v3/etcdserverpb"
+	"go.etcd.io/etcd/api/v3/v3rpc/rpctypes"
+	"go.etcd.io/etcd/server/v3/auth"
+	betesting "go.etcd.io/etcd/server/v3/storage/backend/testing"
+	"go.etcd.io/etcd/server/v3/storage/schema"
+
+	// keep the server's packages in the module graph for ../cmd/anescan
+	_ "go.etcd.io/etcd/server/v3/etcdserver"
+)
+
+func idxWaiter(uint64) <-chan struct{} {
+	ch := make(chan struct{}, 1)
+	ch <- struct{}{}
+	return ch
+}
+
+// newStore makes a store over a fresh backend, with the token provider `opts`.
+func newStore(t *testing.T, opts string) auth.AuthStore {
+	lg := zaptest.NewLogger(t)
+	be, _ := betesting.NewDefaultTmpBackend(t)
+	t.Cleanup(func() { betesting.Close(t, be) })
+	tp, err := auth.NewTokenProvider(lg, opts, idxWaiter, time.Minute)
+	if err != nil {
+		t.Fatal(err)
+	}
+	as := auth.NewAuthStore(lg, schema.NewAuthBackend(lg, be), tp, bcrypt.MinCost)
+	t.Cleanup(func() { as.Close() })
+	return as
+}
+
+func hash(t *testing.T, pw string) string {
+	h, err := bcrypt.GenerateFromPassword([]byte(pw), bcrypt.MinCost)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return base64.StdEncoding.EncodeToString(h) // as the API layer sends it
+}
+
+// populate adds root (role root), alice (role r: read-write on [a, b)), and bob (no role).
+func populate(t *testing.T, as auth.AuthStore) {
+	must := func(_ any, err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	must(as.UserAdd(&pb.AuthUserAddRequest{Name: "root", HashedPassword: hash(t, "root"), Options: &authpb.UserAddOptions{}}))
+	must(as.RoleAdd(&pb.AuthRoleAddRequest{Name: "root"}))
+	must(as.UserGrantRole(&pb.AuthUserGrantRoleRequest{User: "root", Role: "root"}))
+	must(as.UserAdd(&pb.AuthUserAddRequest{Name: "alice", HashedPassword: hash(t, "pw"), Options: &authpb.UserAddOptions{}}))
+	must(as.UserAdd(&pb.AuthUserAddRequest{Name: "bob", HashedPassword: hash(t, "pw"), Options: &authpb.UserAddOptions{}}))
+	must(as.RoleAdd(&pb.AuthRoleAddRequest{Name: "r"}))
+	must(as.RoleGrantPermission(&pb.AuthRoleGrantPermissionRequest{Name: "r",
+		Perm: &authpb.Permission{PermType: authpb.READWRITE, Key: []byte("a"), RangeEnd: []byte("b")}}))
+	must(as.UserGrantRole(&pb.AuthUserGrantRoleRequest{User: "alice", Role: "r"}))
+}
+
+type counter struct {
+	t     *testing.T
+	calls int
+}
+
+func (c *counter) check(what string, err error) {
+	c.t.Helper()
+	c.calls++
+	if errors.Is(err, auth.ErrAuthNotEnabled) {
+		c.t.Errorf("%s returned auth.ErrAuthNotEnabled", what)
+	}
+	c.t.Logf("%-70s -> %v", what, err)
+}
+
+func tokenCtx(tok string, key string) context.Context {
+	return metadata.NewIncomingContext(context.Background(), metadata.Pairs(key, tok))
+}
+
+// exercise calls the five described methods in every case they distinguish.
+func exercise(t *testing.T, c *counter, as auth.AuthStore, toks map[string]string) {
+	infos := map[string]*auth.AuthInfo{
+		"nil":            nil,
+		"empty":          {},
+		"rev0-alice":     {Username: "alice", Revision: 0},
+		"old-rev-alice":  {Username: "alice", Revision: 1},
+		"alice":          {Username: "alice", Revision: as.Revision()},
+		"bob":            {Username: "bob", Revision: as.Revision()},
+		"root":           {Username: "root", Revision: as.Revision()},
+		"ghost":          {Username: "ghost", Revision: as.Revision()},
+		"future-rev-bob": {Username: "bob", Revision: as.Revision() + 100},
+	}
+	ranges := [][2][]byte{{[]byte("a"), nil}, {[]byte("a"), []byte("b")}, {[]byte("x"), nil}, {[]byte("a"), []byte("z")}, {[]byte(""), []byte("\x00")}}
+	for name, ai := range infos {
+		c.check("IsAdminPermitted("+name+")", as.IsAdminPermitted(ai))
+		if ai == nil {
+			continue // the permission checks dereference their info: never called with nil
+		}
+		for _, r := range ranges {
+			c.check("IsPutPermitted("+name+", "+string(r[0])+")", as.IsPutPermitted(ai, r[0]))
+			c.check("IsRangePermitted("+name+", "+string(r[0])+", "+string(r[1])+")", as.IsRangePermitted(ai, r[0], r[1]))
+			c.check("IsDeleteRangePermitted("+name+", "+string(r[0])+", "+string(r[1])+")", as.IsDeleteRangePermitted(ai, r[0], r[1]))
+		}
+	}
+	ctxs := map[string]context.Context{
+		"no metadata":     context.Background(),
+		"no token":        metadata.NewIncomingContext(context.Background(), metadata.Pairs("other", "x")),
+		"garbage token":   tokenCtx("garbage", rpctypes.TokenFieldNameGRPC),
+		"garbage swagger": tokenCtx("Bearer garbage", rpctypes.TokenFieldNameSwagger),
+		"empty token":     tokenCtx("", rpctypes.TokenFieldNameGRPC),
+	}
+	for who, tok := range toks {
+		ctxs["token of "+who] = tokenCtx(tok, rpctypes.TokenFieldNameGRPC)
+		ctxs["bearer token of "+who] = tokenCtx("Bearer "+tok, rpctypes.TokenFieldNameSwagger)
+	}
+	for name, ctx := range ctxs {
+		ai, err := as.AuthInfoFromCtx(ctx)
+		c.check("AuthInfoFromCtx("+name+")", err)
+		if ai != nil {
+			c.check("  IsAdminPermitted(info of "+name+")", as.IsAdminPermitted(ai))
+			c.check("  IsPutPermitted(info of "+name+", a)", as.IsPutPermitted(ai, []byte("a")))
+		}
+	}
+}
+
+func authenticate(t *testing.T, as auth.AuthStore, user string, idx uint64) string {
+	ctx := context.WithValue(context.WithValue(context.Background(), auth.AuthenticateParamIndex{}, idx),
+		auth.AuthenticateParamSimpleTokenPrefix{}, "pfx")
+	resp, err := as.Authenticate(ctx, user, "")
+	if err != nil {
+		t.Fatalf("Authenticate(%s): %v", user, err)
+	}
+	return resp.Token
+}
+
+// The token providers: simple, JWT (with a test key pair), none.
+func providers(t *testing.T) map[string]string {
+	return map[string]string{
+		"simple": "simple",
+		"jwt":    "jwt,pub-key=" + jwtPub + ",priv-key=" + jwtPriv + ",sign-method=RS256,ttl=5m",
+		"nop":    "",
+	}
+}
+
+func TestAuthNotEnabledNeverFromDescribedMethods(t *testing.T) {
+	for pname, opts := range providers(t) {
+		t.Run(pname, func(t *testing.T) {
+			as := newStore(t, opts)
+			c := &counter{t: t}
+
+			// auth off, empty store
+			exercise(t, c, as, nil)
+			// control: the two producers do return it with auth off
+			if _, err := as.CheckPassword("root", "root"); !errors.Is(err, auth.ErrAuthNotEnabled) {
+				t.Errorf("control: CheckPassword with auth off: %v, want ErrAuthNotEnabled", err)
+			}
+			if _, err := as.Authenticate(context.Background(), "root", ""); !errors.Is(err, auth.ErrAuthNotEnabled) {
+				t.Errorf("control: Authenticate with auth off: %v, want ErrAuthNotEnabled", err)
+			}
+
+			// auth off, users and roles present
+			populate(t, as)
+			exercise(t, c, as, nil)
+
+			// auth on
+			if err := as.AuthEnable(); err != nil {
+				t.Fatal(err)
+			}
+			toks := map[string]string{}
+			if pname != "nop" {
+				for i, u := range []string{"root", "alice", "bob"} {
+					toks[u] = authenticate(t, as, u, uint64(i+1))
+				}
+			}
+			exercise(t, c, as, toks)
+
+			// auth on, then a user deleted and the revision moved on (stale tokens, old revisions)
+			if _, err := as.UserDelete(&pb.AuthUserDeleteRequest{Name: "bob"}); err != nil {
+				t.Fatal(err)
+			}
+			exercise(t, c, as, toks)
+
+			// auth disabled again: the tokens were issued while enabled
+			as.AuthDisable()
+			exercise(t, c, as, toks)
+			if _, err := as.CheckPassword("root", "root"); !errors.Is(err, auth.ErrAuthNotEnabled) {
+				t.Errorf("control: CheckPassword after AuthDisable: %v, want ErrAuthNotEnabled", err)
+			}
+			t.Logf("%s: %d calls of the described methods, none returned ErrAuthNotEnabled", pname, c.calls)
+		})
+	}
+}

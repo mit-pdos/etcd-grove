@@ -31,7 +31,7 @@ open Iris Iris.BI go_etcd_io.raft.v3
 
 section adequacy
 
-attribute [local instance] etcdNetExts etcdNetExtsSemantics etcdNetExtsInterp etcdNetExts_hasIdIssue
+attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNetExts_hasIdIssue
   etcdNetExts_hasFs etcdNetExts_hasNet etcdNetExts_hasClock
 
 variable [go_gctx : GoGlobalContext]
@@ -41,7 +41,7 @@ theorem k8s_robust_single_process : k8s_robust_single_process.spec := by
   intro lctx sem package_sem k₁ ids ps ctxs boot
     Hlen Hbf k₂ ids' ps' ctxs' boot' Hlen' Hbf' Hlow Hbuq Hrf Hdbo clients ops watchers wops n₁ n₂
     HAs HDs Hprem₁ Hprem₂ σ g Hfs HEnv Hbinlog HWal hfips hmux
-  refine etcdNetExts_robust ?_
+  refine etcdNetExts_robust_stall ?_
   exact
     robust_of_single_below_init fun hf hg _ n κs t2 σ2 hn hexec =>
       (k8s_adequate_below k₁ ids ps ctxs boot Hlen Hbf k₂ ids' ps' ctxs' boot'

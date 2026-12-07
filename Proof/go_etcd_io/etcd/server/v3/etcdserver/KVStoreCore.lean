@@ -1,7 +1,7 @@
 /-
 **The server's store invariant, generic in its witness and permit, with its builders proved**
 (strict M1, 2026-11-05). `KVStoreApi.lean`'s `kvStoreInv` (the frozen draft's, holding the client's
-`mvccState γ σ`) is `kvStoreInvG` at the raft witness `kvNx γr on` and the compaction permit
+`mvccState γ σ`) is `kvStoreInvG` at the raft witness `kvNx γr` and the compaction permit
 `crevOk γr` (`kvStoreInv_eq`, by `rfl`); every builder and law of the draft over the invariant is
 proved here for any persistent, timeless `Nx` and `Cp` (no server module needed: the server's
 foundations are red under strict M1 until the apply chain moves onto the API), over mvcc's API laws

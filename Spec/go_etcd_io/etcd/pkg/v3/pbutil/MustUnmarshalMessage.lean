@@ -44,7 +44,9 @@ abbrev pbutil.MustUnmarshalMessage.specCC : Prop :=
 
 /-- **`MustUnmarshalMessage(&raftReq, data)` of an `InternalRaftRequest`** (the bytes of a committed
 normal entry, which decode to `rq`: `apply.irrDecode`): it does not panic, and the struct holds `rq`
-(`internalRaftRequestIs`, read-only from then on), its unknown fields at every level read-only and well-formed
+(`internalRaftRequestFullIs`, every exported field read-only from then on; kvscw-r1a, 2026-12-06: until then
+`internalRaftRequestIs`, without `CompactionRequest.Physical`, `DowngradeVersionTestRequest.Ver` and the presence-only
+sub-messages' `unknownFields`), its unknown fields at every level read-only and well-formed
 (`apply.irrUfIs`: as the decoder leaves them, with the transaction's nesting within its depth bound; #81 F7). -/
 abbrev pbutil.MustUnmarshalMessage.specIRR : Prop :=
   ∀ (p : Loc) (x : etcdserverpb.InternalRaftRequest) (d : GoSlice) (bs : List w8) (dq : DFrac)
@@ -54,7 +56,7 @@ abbrev pbutil.MustUnmarshalMessage.specIRR : Prop :=
     (App (App (Val (@! pbutil.MustUnmarshalMessage))
       (Val #(interface.mkOk (go.GoType.PointerType etcdserverpb.InternalRaftRequest.ty) #p)))
       (Val #d))
-  {{ RET #(); apply.internalRaftRequestIs p rq ∗ apply.irrUfIs p rq ∗ d ↦*{dq} bs }}
+  {{ RET #(); apply.internalRaftRequestFullIs p rq ∗ apply.irrUfIs p rq ∗ d ↦*{dq} bs }}
 
 /-- **`MustUnmarshalMessage(um, data)`**, a case per message type the verified code unmarshals: a
 raft `ConfChange` (`specCC`) and an `InternalRaftRequest` (`specIRR`). It panics unless the bytes

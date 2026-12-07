@@ -60,7 +60,7 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 `srvRLogLb_timeless`, raft's API exporting `isCommittedLogLb_timeless`): the server's raft witness
 (`kvLogAt`'s, without the index). Today's `kvCert`/`certOk` role. No receipt: the apply thread
 needs the witness of a target log before the update that gives the receipt fires. -/
-def kvNx (γr : ReadNames) (on : Bool) (log : mvcc.Log) : IProp GF :=
+def kvNx (γr : ReadNames) (log : mvcc.Log) : IProp GF :=
   iprop(∃ A : List EntryModel, srvRLogLb γr.raft A ∗ ⌜kvModel γr.kv A = log ∧
     mvcc.LogPutsLe etcdKeyMax log⌝)
 
@@ -76,17 +76,17 @@ with its receipt (round 16: so `LogSmall L` follows, `histLb_model.law`), and a 
 past its first two (R8, 2026-11-07: so its length is below `2 ^ 63`; with the witness's key bound,
 `histLb_pure`). Prefix-closed; two are prefix-comparable (`monoListLbOwn`'s agreement). -/
 def histLb (γr : ReadNames) (on : Bool) (γs : KVSNames) (L : mvcc.Log) : IProp GF :=
-  iprop(monoListLbOwn γs.nlog L ∗ ∃ L' : mvcc.Log, ⌜L <+: L' ∧ mvcc.LogWf' L'⌝ ∗ kvNx γr on L' ∗
+  iprop(monoListLbOwn γs.nlog L ∗ ∃ L' : mvcc.Log, ⌜L <+: L' ∧ mvcc.LogWf' L'⌝ ∗ kvNx γr L' ∗
     ⧖ (mvcc.logCh L') ∗ ⌜L'.length ≤ mvcc.logCh L' + 2⌝)
 
 omit package_sem in
-instance kvNx_persistent (γr : ReadNames) (on : Bool) (log : mvcc.Log) :
-    Persistent (kvNx (GF := GF) γr on log) := by
+instance kvNx_persistent (γr : ReadNames) (log : mvcc.Log) :
+    Persistent (kvNx (GF := GF) γr log) := by
   unfold kvNx; infer_instance
 
 omit package_sem in
-instance kvNx_timeless (γr : ReadNames) (on : Bool) (log : mvcc.Log) :
-    Timeless (kvNx (GF := GF) γr on log) := by
+instance kvNx_timeless (γr : ReadNames) (log : mvcc.Log) :
+    Timeless (kvNx (GF := GF) γr log) := by
   unfold kvNx; infer_instance
 
 omit package_sem in
@@ -98,12 +98,12 @@ instance crevOk_timeless (γr : ReadNames) (c : Int) : Timeless (crevOk (GF := G
   unfold crevOk; infer_instance
 
 omit package_sem in
-instance histLb_persistent (γr : ReadNames) (on : Bool) (γs : KVSNames) (L : mvcc.Log) :
+instance histLb_persistent (on : Bool) (γr : ReadNames) (γs : KVSNames) (L : mvcc.Log) :
     Persistent (histLb (GF := GF) γr on γs L) := by
   unfold histLb; infer_instance
 
 omit package_sem in
-instance histLb_timeless (γr : ReadNames) (on : Bool) (γs : KVSNames) (L : mvcc.Log) :
+instance histLb_timeless (on : Bool) (γr : ReadNames) (γs : KVSNames) (L : mvcc.Log) :
     Timeless (histLb (GF := GF) γr on γs L) := by
   unfold histLb; infer_instance
 
@@ -128,17 +128,17 @@ def kvStoreInv (kv : GoInterface) (γ : MvccName) (γr : ReadNames) (on : Bool) 
   iprop(isMvcc kv γ ∗ inv kvsN iprop(∃ σ : MvccState, mvccState γ σ ∗
     ghostVar γs.st (1 : Qp).half (σ.log, σ.pending) ∗ ghostVar γs.cr (1 : Qp).half σ.crev ∗
     monoListAuthOwn γs.slog 1 σ.log ∗ monoListAuthOwn γs.nlog 1 σ.notifiedLog ∗
-    kvNx γr on σ.log ∗ kvNx γr on σ.notifiedLog ∗ ⧖ (mvcc.logCh σ.notifiedLog) ∗
+    kvNx γr σ.log ∗ kvNx γr σ.notifiedLog ∗ ⧖ (mvcc.logCh σ.notifiedLog) ∗
     crevOk γr σ.crev))
 
 /-- **The store invariant is the generic one** at the raft witness and the compaction permit
 (`KVStoreCore.lean`, where its builders are proved). -/
 theorem kvStoreInv_eq (kv : GoInterface) (γ : MvccName) (γr : ReadNames) (on : Bool)
-    (γs : KVSNames) : kvStoreInv (GF := GF) kv γ γr on γs = kvStoreInvG kv γ (kvNx γr on) (crevOk γr) γs :=
+    (γs : KVSNames) : kvStoreInv (GF := GF) kv γ γr on γs = kvStoreInvG kv γ (kvNx γr) (crevOk γr) γs :=
   rfl
 
 theorem histLb_eq (γr : ReadNames) (on : Bool) (γs : KVSNames) (L : mvcc.Log) :
-    histLb (GF := GF) γr on γs L = histLbG (kvNx γr on) γs L := rfl
+    histLb (GF := GF) γr on γs L = histLbG (kvNx γr) γs L := rfl
 
 /-- **What a reader learns at its update** (`Q σ` of `auRead`): the floor `L₀` extended, the
 state's log a floor itself, the model of a committed raft log, with its receipt (the invariant's,
@@ -146,16 +146,16 @@ of the notified log, by `preceipt_mono`), reachable (`mvccState_reachable`: well
 `reach_logWf.law`, fewer than `2 ^ 63 - 3` revisions). -/
 def kvReadAt (γr : ReadNames) (on : Bool) (γs : KVSNames) (L₀ : mvcc.Log) (σ : MvccState) :
     IProp GF :=
-  iprop(⌜L₀ <+: σ.log⌝ ∗ kvLogLb γs σ.log ∗ kvNx γr on σ.log ∗ ⧖ (mvcc.logCh σ.log) ∗
+  iprop(⌜L₀ <+: σ.log⌝ ∗ kvLogLb γs σ.log ∗ kvNx γr σ.log ∗ ⧖ (mvcc.logCh σ.log) ∗
     crevOk γr σ.crev ∗ ⌜MvccReachable σ ∧ σ.log.length + 3 ≤ 2 ^ 63⌝)
 
 omit package_sem in
-instance kvReadAt_persistent (γr : ReadNames) (on : Bool) (γs : KVSNames) (L₀ : mvcc.Log)
+instance kvReadAt_persistent (on : Bool) (γr : ReadNames) (γs : KVSNames) (L₀ : mvcc.Log)
     (σ : MvccState) : Persistent (kvReadAt (GF := GF) γr on γs L₀ σ) := by
   unfold kvReadAt; infer_instance
 
 theorem kvReadAt_eq (γr : ReadNames) (on : Bool) (γs : KVSNames) (L₀ : mvcc.Log) (σ : MvccState) :
-    kvReadAt (GF := GF) γr on γs L₀ σ = kvReadAtG (kvNx γr on) (crevOk γr) γs L₀ σ := rfl
+    kvReadAt (GF := GF) γr on γs L₀ σ = kvReadAtG (kvNx γr) (crevOk γr) γs L₀ σ := rfl
 
 /-! ## 3. The AU builders (the server proves them from `kvStoreInv`) -/
 
@@ -176,7 +176,7 @@ abbrev kvAus.law : Prop :=
     □ (∀ log c (X : IProp GF), wSt γs log c -∗ (wSt γs log c -∗ X) -∗
         auSnap γ (fun σ => iprop(⌜σ = stAt log c⌝ ∗ X))) ∗
     -- a write's end: the committed log's witness
-    □ (∀ log c pend, wSt γs log c -∗ kvNx γr on (mvcc.commitLog log pend) -∗
+    □ (∀ log c pend, wSt γs log c -∗ kvNx γr (mvcc.commitLog log pend) -∗
         auEnd γ (stAt log c) pend (wSt γs (mvcc.commitLog log pend) c)) ∗
     -- a compaction at `rev`, one of the log's, permitted
     □ (∀ log c (rev : w64), ⌜sint.Z rev < log.length⌝ → wSt γs log c -∗ crOwn γs c -∗
@@ -185,7 +185,7 @@ abbrev kvAus.law : Prop :=
           wSt γs log (apply.cmpRevAfter c rev) ∗ crOwn γs (apply.cmpRevAfter c rev)))) ∗
     -- a restore to an extension (linked: `EtcdServer.applySnapshot`; §3d)
     □ (∀ log c log' c', ⌜log <+: log' ∧ c ≤ c'⌝ → wSt γs log c -∗ crOwn γs c -∗
-        kvNx γr on log' -∗ crevOk γr c' -∗
+        kvNx γr log' -∗ crevOk γr c' -∗
         auRestore γ (stAt log' c') (fun σ => iprop(⌜σ = stAt log c⌝ ∗ wSt γs log' c' ∗
           crOwn γs c'))) ∗
     -- anyone's read, from a floor
@@ -193,7 +193,7 @@ abbrev kvAus.law : Prop :=
     -- the writer's facts at its state, outside any update (no credit: the contents are timeless):
     -- a floor of its log, its raft witness (xreview §7: the end builder at `pend = []`), its
     -- receipt (`Revoke`'s sort premise, `rqOk`'s room), reachability and the length bound
-    □ (∀ log c, wSt γs log c ={⊤}=∗ wSt γs log c ∗ kvLogLb γs log ∗ kvNx γr on log ∗
+    □ (∀ log c, wSt γs log c ={⊤}=∗ wSt γs log c ∗ kvLogLb γs log ∗ kvNx γr log ∗
         ⧖ (mvcc.logCh log) ∗ ⌜MvccReachable (stAt log c) ∧ log.length + 3 ≤ 2 ^ 63⌝)
 
 /-- **The watch path's peek**: at any mask with `kvsN`, the state with its certified notified-log
@@ -364,7 +364,7 @@ increasing and at most the current revision; today's `IdxWf (kvModel γk A) []` 
 `imageAt`, proved by the sender from its store, now of the model). -/
 abbrev kvModel_reachable.law : Prop :=
   ∀ (γr : ReadNames) (on : Bool) (A : List EntryModel),
-  kvInv (GF := GF) γr.raft γr.kv ∗ srvRLogLb γr.raft A ={⊤}=∗
+  kvInvOff (GF := GF) γr.raft γr.kv ∗ srvRLogLb γr.raft A ={⊤}=∗
     ⌜MvccReachable (stAt (kvModel γr.kv A) (crevOf γr.kv A))⌝
 
 end image
@@ -463,13 +463,13 @@ variable [sem : go.Semantics]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
 
-/-- **The server's KV invariants, restated** (`srvKVInvs`): the KV invariant and raft's committed
+/-- **The server's KV invariants, restated** (`srvKVInvsOff`): the KV invariant and raft's committed
 log's; the store invariant; the chain's witness and permit the server's; the mode tie the KV
 names'; and (xreview §6c) the store handle the watchable store at `wsl` (`New`'s; `shapes.law`'s
 `PW` conjunct then gives `NewWatchStream`'s contract, which `isMvcc` alone does not). -/
 def srvKVInvsA (on : Bool) (E : AEnvA GF) (γr : ReadNames) (wsl : Loc) : IProp GF :=
-  iprop(kvInv γr.raft γr.kv ∗ srvRaftLogInv γr.raft ∗ kvStoreInv E.kv E.γ γr on E.γs ∗
-    ⌜E.kv = wsIfaceA wsl ∧ E.Nx = kvNx γr on ∧ E.Cp = crevOk γr ∧
+  iprop(kvInvOff γr.raft γr.kv ∗ srvRaftLogInv γr.raft ∗ kvStoreInv E.kv E.γ γr on E.γs ∗
+    ⌜E.kv = wsIfaceA wsl ∧ E.Nx = kvNx γr ∧ E.Cp = crevOk γr ∧
       γr.kv.cret = E.cret⌝)
 
 /-- **The client model's laws over `histLb`** (xreview §6b; today's `watchLaws_srv` over `evLog`,

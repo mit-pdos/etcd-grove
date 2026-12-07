@@ -66,7 +66,8 @@ theorem v3rpc.kvServer.Txn.wp_proof
   iunfold v3rpc.raftKV at HKV
   icases HKV with ⟨-, -, -, #HTxn, -⟩
   iunfold v3rpc.kvTxnOk at HTxn
-  ihave #Hr' := Hr
+  ihave #Hr0 := v3rpc.txnReqIsU_base r cs ts es $$ Hr
+  ihave #Hr' := Hr0
   iunfold v3rpc.txnReqIs at Hr'
   icases Hr' with ⟨%Hrn, %csl, %ssl, %fsl, %cps, %sps, %fps, -, -, -, #Hs, #Hssl, #Hss, #Hf, #Hfsl, #Hfs⟩
   iunfold v3rpc.txnReqWire at Hwire
@@ -145,9 +146,9 @@ theorem v3rpc.kvServer.Txn.wp_proof
         · iframe; iframe #
           ipureintro
           exact ⟨hc, v3rpc.txnModelDepthOk_of_check hc Hmx, by simp [v3rpc.intervalsOk, hts],
-            by simp [v3rpc.intervalsOk, hes], Hpre⟩
+            by simp [v3rpc.intervalsOk, hes], Hpre (v3rpc.txnAllCheck_ok hc hts hes)⟩
         iunfold v3rpc.kvAnswer at Hans
-        icases Hans with (⟨%Hok, %h, %rv, #Hhf, Hw, Hrev, HA⟩ | ⟨#Hse, #Hmp, HA⟩)
+        icases Hans with (⟨%Hok, %h, %rv, #Hhf, Hw, Hrev, HA⟩ | ⟨#Hse, #Hpl, #Hmp, HA⟩)
         · obtain ⟨He, Hrn⟩ := Hok
           subst He
           wp_auto
@@ -174,7 +175,7 @@ theorem v3rpc.kvServer.Txn.wp_proof
           | nil => exact absurd rfl Hen
           | ok ei =>
             wp_auto
-            wp_apply hTog (A.errP (.txn cs ts es)) _ $$ [] as %e ⟨%He, #HSe, #Hgo⟩
+            wp_apply hTog (A.errP (.txn cs ts es)) (A.passL (.txn cs ts es) (GoInterface.ok ei)) (GoInterface.ok ei) $$ [] as %e ⟨%He, #HSe, #Hgo⟩
             · iframe #
             iapply HΦ
             rw [v3rpc.txnAllCheck_ok hc hts hes]

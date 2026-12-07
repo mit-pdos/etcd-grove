@@ -1,0 +1,44 @@
+vm-build: running on the VM (34.57.183.103): bash /dev/stdin <<'XX'
+set -e
+export GOTOOLCHAIN=go1.27.3
+go version; uname -r; id -u; which getfacl setfacl || true
+T=$(mktemp -d); chmod 755 $T; cd $T
+echo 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 | base64 -d | tar xzf -
+go build -o $T/pa . 
+chmod 755 $T/pa
+source /shared/etcd-grove-wt/i88w-perm/notes/axiom-review/fs-config/mkfs-mount.sh
+DEV=$(c_mkfs $T/c.img)
+c_mount $DEV $T/mnt
+c_check $T/mnt
+$T/pa $T/mnt || echo "pa exit $?"
+getfacl -R $T/mnt/acl 2>/dev/null | head -40 || true
+sudo umount $T/mnt; sudo losetup -d $DEV; rm -rf $T
+XX
+bash: line 40: warning: here-document at line 6 delimited by end-of-file (wanted `XX')
+go version go1.27.3 linux/amd64
+7.0.0-1018-gcp
+0
+check: /tmp/tmp.cBHY8um0cY/mnt is C (kernel 7.0.0-1018-gcp, ext4, block size 4096, options,rw,bsddf,nogrpid,block_validity,dioread_nolock,nodiscard,delalloc,nowarn_on_error,journal_checksum,barrier,auto_da_alloc,user_xattr,acl,noquota,resuid=0,resgid=0,errors=continue,commit=5,min_batch_time=0,max_batch_time=15000,i_version,stripe=0,data=ordered,inode_readahead_blks=32,init_itable=10,max_dir_size_kb=0,prefetch_block_bitmaps)
+A. default ACL user::r-x on the parent (umask 022 ignored under a default ACL)
+  nobody file /tmp/tmp.cBHY8um0cY/mnt/acl/f perm 0600: create=0 reopenRW=13 mode=0400
+  nobody dir /tmp/tmp.cBHY8um0cY/mnt/acl/d perm 0700: mkdir=0 createIn=13 list=0 mode=0500
+  nobody mkdirall /tmp/tmp.cBHY8um0cY/mnt/acl/m perm 0700: mkdirall=13 modes=?,?,?
+A'. control: same parent without a default ACL
+  nobody file /tmp/tmp.cBHY8um0cY/mnt/noacl/f perm 0600: create=0 reopenRW=0 mode=0600
+  nobody dir /tmp/tmp.cBHY8um0cY/mnt/noacl/d perm 0700: mkdir=0 createIn=0 list=0 mode=0700
+B. modes the models allow, other than the measured ones
+  nobody file /tmp/tmp.cBHY8um0cY/mnt/ok/f640 perm 0640: create=0 reopenRW=0 mode=0640
+  nobody file /tmp/tmp.cBHY8um0cY/mnt/ok/f606 perm 0606: create=0 reopenRW=0 mode=0604
+  nobody file /tmp/tmp.cBHY8um0cY/mnt/ok/f4600 perm 04600: create=0 reopenRW=0 mode=0600
+  nobody dir /tmp/tmp.cBHY8um0cY/mnt/ok/d750 perm 0750: mkdir=0 createIn=0 list=0 mode=0750
+  nobody dir /tmp/tmp.cBHY8um0cY/mnt/ok/d711 perm 0711: mkdir=0 createIn=0 list=0 mode=0711
+  nobody mkdirall /tmp/tmp.cBHY8um0cY/mnt/ok/m perm 0750: mkdirall=0 modes=0750,0750,0750
+C. owner-less modes with group/other granted: the owner class alone applies
+  nobody file /tmp/tmp.cBHY8um0cY/mnt/ok/f066 perm 066: create=0 reopenRW=13 mode=044
+  nobody dir /tmp/tmp.cBHY8um0cY/mnt/ok/d077 perm 077: mkdir=0 createIn=13 list=13 mode=055
+D. O_CREATE of an existing file with perm 0 (no creation): Go succeeds, mode unchanged
+  nobody file /tmp/tmp.cBHY8um0cY/mnt/ok/f640 perm 0: create=0 reopenRW=0 mode=0640
+E. setgid parent owned by root:root (nobody not in the group)
+  nobody file /tmp/tmp.cBHY8um0cY/mnt/sgid/f perm 0600: create=0 reopenRW=0 mode=0600
+  nobody dir /tmp/tmp.cBHY8um0cY/mnt/sgid/d perm 0700: mkdir=0 createIn=0 list=0 mode=0700
+/dev/stdin: line 15: XX: command not found

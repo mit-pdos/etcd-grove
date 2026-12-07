@@ -4,7 +4,7 @@
 Lean-first (no Rocq counterpart).
 
 The construction leaves, with auth on, the uber-applier's base applier's auth layer at the
-server's store and lessor (`srvUberBase`, `srvUberRowM true`, from `NewUberApplier`'s post).
+server's store and lessor (`srvUberBase`, `srvUberRowM`, from `NewUberApplier`'s post).
 `srv_uberKVL` gives from it the apply thread's latest-state KV triples (`apply.uberKVL`, what
 `srvApplyKVOn` and `apply.Apply.kvSpecL` take), over one fact of the server's fields,
 `srvStoreLatest s E L`: its auth store's checks at the latest state for the family `L`

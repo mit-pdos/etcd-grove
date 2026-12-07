@@ -264,6 +264,8 @@ theorem txn_Commit_dist_law_holds (hCommit : txn.Commit.spec (GF := GF) (hG := h
     iframe #
     isplitl []
     · ipureintro; exact ⟨hp, hin⟩
+    isplitl []
+    · ipureintro; exact fun _ => KVOp.inWO_none _
     isplitl [Hau]; rotate_left
     · ipureintro; exact hsz
     simp only [intuitionisticallyIf, Bool.false_eq_true, ↓reduceIte]
@@ -272,6 +274,7 @@ theorem txn_Commit_dist_law_holds (hCommit : txn.Commit.spec (GF := GF) (hG := h
     cases hwr : (linkv.MIn.txn cs t e).isWrite
     · simp only [hwr, Bool.not_false] at hro
       simp only [Bool.false_eq_true, ↓reduceIte]
+      iright
       icases Hau with (%h | #h)
       · ileft; ipureintro; exact ⟨hro, h⟩
       · iright; ileft
@@ -282,9 +285,9 @@ theorem txn_Commit_dist_law_holds (hCommit : txn.Commit.spec (GF := GF) (hG := h
         iexact h
     · simp only [hwr, Bool.not_true] at hro
       simp only [↓reduceIte]
-      iright; iright
+      iright; iright; iright
       isplitl []
-      · ipureintro; exact ⟨hro, linkv.txnPlain_txnOf cs t e, KVOp.inWO_none _⟩
+      · ipureintro; exact ⟨hro, linkv.txnPlain_txnOf cs t e⟩
       iunfold kvOpAu1 at Hau
       iunfold kvAu1 at Hau
       iExactEq Hau; rfl

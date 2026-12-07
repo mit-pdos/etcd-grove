@@ -127,16 +127,14 @@ theorem Main.wp_proof [HasExt clockExt] [HasExt reflectExt]
     iapply HΦ; ipureintro; right; rfl
   subst Herr
   wp_auto
-  icases etcdstart.memberUp_served _ _ _ _ _ _ _ $$ Hup with ⟨%E, %cfg, %γw, %HEc, #Hreq, #Hrd,
+  icases etcdstart.memberUp_served _ _ _ _ _ _ _ $$ Hup with ⟨%E, %cfg, %γw, %HEc, #Hreq, #Hrd, #Hlb,
     #Hsf, Hgo, Hlg3, Hbemu, #Hwb, Hstk, -, -⟩
-  obtain ⟨HEa, HEo, HElg, HEtr, HEw⟩ := HEc
-  ihave #HpinM := kvWlIsM_none E.authOn ρ.kv $$ Hpin
+  obtain ⟨HEa, Hau, ⟨γa, HEm⟩, HElg, HEtr, HEw, HEmto⟩ := HEc
+  have HEany : E.authMode ≠ .any := by rw [HEm]; exact nofun
+  ihave #HpinM := kvWlIsM_none ρ.kv.au ρ.kv $$ Hpin
   -- `Serve(s, clientAddr)`: (D29) the member never refuses (authentication off, a voter, the
   -- members' axiom), and etcd's KV calls registered at the address
   haveI := Hms
-  ihave ⟨%HsvOff, #HreqM, #HrdM, #Hlb⟩ := etcdstart.serveViews_off srv E { ρ with wait := γw } ρ.rd
-    $$ []
-  · iframe #
   ihave #HzlgC : zapLoggerOk cfg.Logger' $$ []
   · rw [HElg]; iexact Hlgz
   wp_apply (wp_Serve srv go!"127.0.0.1:23796" E { ρ with wait := γw } ρ.rd none cfg
@@ -145,14 +143,13 @@ theorem Main.wp_proof [HasExt clockExt] [HasExt reflectExt]
     $$ [Haddr Hlg3 Hbemu Hgo Hstk] as %serr Hs
   · iframe; iframe #
     isplitr
-    · ipureintro; exact ⟨HEtr, HEw, Hms, Hbuq, HsvOff.2, Htb⟩
+    · ipureintro; exact ⟨HEtr, HEw, Hms, Hbuq, HEany, Htb, HEmto⟩
     iintro %gs %lis %cid %mid %R Hg
-    rw [HsvOff.1]
     ihave Hg := etcdstart.grpcUpM_false _ _ _ _ _ _ _ _ _ _ $$ Hg
     ihave ⟨Hg, %Hnr⟩ := etcdstart.grpcUp_noRefusal srv E { ρ with wait := γw } ρ.rd none gs lis
-      go!"127.0.0.1:23796" cid mid R HEo $$ [Hg]
+      go!"127.0.0.1:23796" cid mid R Hau $$ [Hg]
     · iframe; iframe #
-    imod (etcdstart.kv_served_go0 srv E { ρ with wait := γw } ρ.rd gs lis go!"127.0.0.1:23796" cid mid R Hrb48 Hrf rfl HLv)
+    imod (etcdstart.kv_served_go0 srv E { ρ with wait := γw } ρ.rd gs lis go!"127.0.0.1:23796" cid mid R Hrb48 Hrf rfl HLv Hau)
       $$ [Hg Hstk] with ⟨Hserv, #Hkv, Hgo⟩
     · iframe; iframe #
     imodintro

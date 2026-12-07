@@ -15,9 +15,13 @@ checker's defragmentation is a known operation with no event. A crash in the mid
 instance premises, as in `Server.spec` (`Open`'s).
 
 What defrag uses lies behind `srvMu`: the lock's whole resource `srvMuR … 1` (`s.db`, the cell's lock
-half at `live c`, the directory's path and call permission at `R`, `dir`), and, with the invariant's
-half of the cell, the `live` phase's `srvXcl` (`boltCloser`, the server's half of the claim on `db`, the
-claim on `db.tmp`). `srvSnap` is in the pre for `s.dir`'s points-to and `osInv`.
+half at `live c`, the key token's half `ghostVar sn.key ½ false`, the directory's path at `R`, `dir`);
+the directory's **whole** call permission, which the writer borrows from `keyInv` (`srvMu`'s
+`srvSnapAt`, at the same `R`, `dir`: its key half rules out a snapshot holding it) and gives back before
+`Unlock`; and, with the invariant's half of the cell, the `live` phase's `srvXcl` (`boltCloser`, the
+server's half of the claim on `db`, the claim on `db.tmp` and `tmpDirClaim`). `srvMu`'s `srvSnapAt` also gives `s.dir`'s
+points-to and `osInv`; `srvSnap` stays in the pre but defrag needs nothing of it (it never takes
+`s.snapMu`).
 -/
 module
 

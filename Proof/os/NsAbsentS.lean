@@ -44,6 +44,7 @@ theorem os.OpenFile.wp_absentS (d b : GoString) (flag : w64) (perm : w32) (R : R
   ihave #Hsys0 : isPkgInit (PROP := IProp GF) pkg_id.syscall $$ []
   · iPkgInit
   ihave #Hsys := syscall.errnoOk_of_isPkgInit $$ Hsys0
+  wp_create_perm (os.CreatePermOk_of_noCreat perm hcr)
   generalize hfl' : flag ||| W64 0x80000 = fl at hfl hcr htr ⊢
   imod osNames_next R j _ _ h CoPset.subseteq_top $$ Hsi Hn with ⟨Hn, #Hlb⟩
   wp_for_bind

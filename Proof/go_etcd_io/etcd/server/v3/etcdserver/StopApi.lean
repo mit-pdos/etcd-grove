@@ -18,7 +18,7 @@ consumers' parts (sealed too), each with one narrow elimination into what its co
 used by `run`'s deferred shutdown (`run.spec`):
 * `srvStop.raft_stop`: with the live transport, the raft loop's stop claim and the raft
   environment's `ST` (`srvTrStopK γk`), what `raftNode.stop.spec` takes;
-* `srvStop.cleanup_pieces`: the lessor's stop right and, with auth off, the auth store's closer,
+* `srvStop.cleanup_pieces`: the lessor's stop right and the auth store's invariant at the server's field,
   what `Cleanup.spec` takes besides the apply thread's;
 * `srvStop.census_readers`: at a retention of 0 (the stop's scope), no compactor and the kept reader tokens;
 * `srvStop.image_inputs`: at the data directory `dd`, the registry's authority and the WAL's
@@ -49,11 +49,12 @@ key names. -/
 @[no_expose] def srvStop.raftPart (s : Loc) (γrn : RNNames GF) (γk : GName) : IProp GF :=
   iprop(rnStopClaim γrn ∗ srvTrKeyOf s γk)
 
-/-- `Cleanup`'s part of the stop (sealed): the lessor's stop right, and with auth off the auth
-store's `Close`. -/
+/-- `Cleanup`'s part of the stop (sealed): the lessor's stop right, and the auth store's invariant at
+the server's field (`srvCleanupOn`, for its `Close`; no-mode N3 m5a, 2026-12-06: until then, with auth
+off, the store's `Close` at no resource, `srvCleanupOwn`). -/
 @[no_expose] def srvStop.cleanupPart (s : Loc) (E : apply.AEnv GF) : IProp GF :=
   iprop((∃ lp : Loc, srvLessorAddr s ↦□ lease.lessorIface lp ∗ lease.lessorStopTok lp) ∗
-    □ (⌜E.authOn = false⌝ → srvCleanupOwn s))
+    srvCleanupOn s E)
 
 /-- The census's part (sealed): the store's reader tokens `NewServer` hands to nobody
 (`srvKeepRdN`), the configuration's retention field, and the compactor's reader token when there is
@@ -99,7 +100,7 @@ theorem srvStop.keep_intro (s : Loc) (cfg : go_etcd_io.etcd.server.v3.config.Ser
     (E : apply.AEnv GF) (γrn : RNNames GF) (γk : GName) :
     rnStopClaim γrn ∗ srvTrKeyOf s γk ∗
       (∃ lp : Loc, srvLessorAddr s ↦□ lease.lessorIface lp ∗ lease.lessorStopTok lp) ∗
-      □ (⌜E.authOn = false⌝ → srvCleanupOwn s) ∗
+      srvCleanupOn s E ∗
       mvcc.api.mvccReaders E.γ srvKeepRdN ∗
       srvCfgFieldAddr s go!"AutoCompactionRetention" ↦□ cfg.AutoCompactionRetention' ∗
       (∃ cp : GoInterface, srvCompactorAddr s ↦□ cp ∗
@@ -150,24 +151,16 @@ theorem srvStop.raft_stop (s : Loc) (γrn : RNNames GF) (γk : GName) :
   iapply srvTrStopK_of s γk
   iframe Hk Ht
 
-/-- **`Cleanup`'s pieces** (besides the apply thread's): the lessor's stop right, and with auth off
-the auth store's closer at no resource. -/
+/-- **`Cleanup`'s pieces** (besides the apply thread's): the lessor's stop right, and the auth
+store's invariant at the server's field (no-mode N3 m5a: until then, with auth off, its closer at no
+resource). -/
 theorem srvStop.cleanup_pieces (s : Loc) (E : apply.AEnv GF) :
     srvStop.cleanupPart (GF := GF) s E ⊢
       (∃ lp : Loc, srvLessorAddr s ↦□ lease.lessorIface lp ∗ lease.lessorStopTok lp) ∗
-      □ (⌜E.authOn = false⌝ → ∃ stl : Loc, srvAuthStoreAddr s ↦□ auth.authIface stl ∗
-        authCloser stl iprop(True)) := by
+      srvCleanupOn s E := by
   unfold srvStop.cleanupPart
   iintro ⟨Hl, #Ha⟩
-  iframe Hl
-  iintro !> %hoff
-  ihave Hco := Ha $$ %hoff
-  iunfold srvCleanupOwn at Hco
-  icases Hco with ⟨%stl, #Hstl, #Hok⟩
-  iexists stl
-  iframe Hstl
-  iunfold authCloseOk at Hok
-  iexact Hok
+  iframe Hl Ha
 
 /-- **The census's readers**: at a retention of 0 (the stop's scope's field), no compactor (the
 server's `compactor` field `cp` is nil), and the store readers kept for the stop and the compactor's.

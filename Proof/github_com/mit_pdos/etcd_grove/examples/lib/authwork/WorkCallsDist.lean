@@ -118,7 +118,7 @@ def akCallEnvD [NetProtoGS] (cl api : Loc) (a : GoString) (V : WEnv GF) (Γ : Di
     (cfg : go_etcd_io.etcd.client.v3.Config) (γR : ServerRaftNames) (who : GoString) (γz : GName)
     (hs : List auth.AuthState) (Lset : List EntryModel) (r : Nat) : IProp GF :=
   iprop(isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ etcd_dist.authd.userClientAt cl api [a] V Γ cfg ∗
-    kvInvOn γR Γ.kv ∗ akHistInv Γ.kv ∗ authHistFrozen Γ.kv γz hs ∗ srvReqLogLb γR Lset ∗
+    kvInv γR Γ.kv ∗ akHistInv Γ.kv ∗ authHistFrozen Γ.kv γz hs ∗ srvReqLogLb γR Lset ∗
     ⌜admStates Γ.kv Lset = hs ∧ kvAuth Γ.kv Lset = setupSt r ∧
       γR.raft.log = Γ.kv.rlog ∧ Γ.auth = true ∧ (∀ x y : w64, Γ.au x = Γ.au y → x = y) ∧
       akPrin who (principalOf cfg)⌝)
@@ -155,7 +155,7 @@ theorem readCheckedD_granted [NetProtoGS] (eps : List GoString) (Γ : DistView) 
     (r : Nat) (o : OpFull) (hadm : admStates Γ.kv Lset = hs)
     (hst : kvAuth Γ.kv Lset = setupSt r) (hPw : ∀ u, userOk P u → akUser who u)
     (E : CoPset) (hE1 : ↑kvN ⊆ E) (hE2 : ↑authHistN ⊆ E) :
-    ⊢ kvInvOn (GF := GF) γR Γ.kv -∗ authHistFrozen Γ.kv γz hs -∗
+    ⊢ kvInv (GF := GF) γR Γ.kv -∗ authHistFrozen Γ.kv γz hs -∗
       readCheckedD eps Γ γR P Lset o ={E}=∗
       ⌜∃ (r' : Nat) (user : GoString) (rv : Nat) (e : GoString), akUser who user ∧
         apply.authEndOf o.base.rangeEnd e ∧ auth.granted (setupSt r') ⟨user, rv⟩ o.key e .read⌝ := by

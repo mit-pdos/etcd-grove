@@ -27,7 +27,7 @@ KV's revision (`store.Rev`: the last revision of a certified log), the cluster's
 (`c.cid`, read-only: `membership.clusterCid`, unit P1b), some term and leader; a reader's slots
 of the store; in either auth mode `on` (the lease-read plan, 2026-10-31: `isServerReadM`, until
 then `isServerRead`, the mode off's). (Strict M1, 2026-11-06: the draft's `newHeaderPostA`, with
-the witness `E.Nx` (`kvNx γr on` by the KV invariants' tie, as `rangeReadOkM`): the thread's token in
+the witness `E.Nx` (`kvNx γr` by the KV invariants' tie, as `rangeReadOkM`): the thread's token in
 place of the store's reader slot, the log read a floor `kvLogLb`, with its witness, its receipt and
 `LogWf'`. The reader tokens of mvcc's API, 2026-11-06: and a reader token of the store,
 `mvccReaders E.γ 1`, `KV.Rev`'s, given back; R8's second round, 2026-11-07: no `threadTok`, mvcc's

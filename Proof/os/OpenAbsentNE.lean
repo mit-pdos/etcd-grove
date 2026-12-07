@@ -52,7 +52,7 @@ theorem openAbsent_noErrAt {d b : GoString} {j : Ino} {k : Nat} {fl : w64} (hne 
       · obtain ⟨-, hp1, hf1⟩ := tokPathFl_inj hv1
         subst hp1 hf1
         have hl0 : (st.metaEnd t1).lookup (child d b) = none := hlk
-        rcases hr with ⟨st1, tgt, fd1, hoe, -⟩ | ⟨e2, he2, -, hr2, -⟩
+        rcases hr with ⟨-, st1, tgt, fd1, hoe, -⟩ | ⟨e2, he2, -, hr2, -⟩
         · simp only [OpenEffect, hl0, hcr', Bool.false_eq_true, _root_.false_and] at hoe
         · injection hr2 with hr2
           injection hr2 with _ hr2
@@ -148,6 +148,7 @@ theorem os.OpenFile.wp_absentErrSW (d b : GoString) (flag : w64) (perm : w32) (R
         ∃ e : w64, ⌜e ≠ 0 ∧ f = null ∧ (FsNoErrAt (child d b) → e = ENOENT)⌝ ∗
           os.errnoPathErr err e }} := by
   wp_start as ⟨#Hos, #Hsi, Hp, Hn, Hperm⟩
+  wp_create_perm (os.CreatePermOk_of_noCreat perm hcr)
   generalize hfl' : flag ||| W64 0x80000 = fl at hfl hcr htr ⊢
   imod osNames_next R j _ _ h CoPset.subseteq_top $$ Hsi Hn with ⟨Hn, #Hlb⟩
   wp_for_bind

@@ -36,7 +36,8 @@ theorem v3rpc.kvServer.DeleteRange.wp_proof
     (hFill : v3rpc.header.fill.spec (GF := GF) (hG := hG)) :
     v3rpc.kvServer.DeleteRange.spec (GF := GF) (hG := hG) := by
   intro p s A cid mid n ctx r o
-  wp_start as ⟨#Hsrv, Hcall, #Hr, %Hpre⟩
+  wp_start as ⟨#Hsrv, Hcall, #HrU, %Hpre⟩
+  ihave #Hr := txn.deleteRangeRequestIsU_base r o $$ HrU
   ihave #Hsrv' := Hsrv
   iunfold v3rpc.kvServerIs at Hsrv'
   icases Hsrv' with ⟨%Hpn, #Hhdr, #Hkv, #Hn, -, -, #HKV⟩
@@ -69,7 +70,7 @@ theorem v3rpc.kvServer.DeleteRange.wp_proof
     wp_apply HPut $$ [Hcall] as %resp %err' Hans
     · iframe; iframe #; ipureintro; exact ⟨hc, Hpre⟩
     iunfold v3rpc.kvAnswer at Hans
-    icases Hans with (⟨%Hok, %h, %rv, #Hhf, Hw, Hrev, HA⟩ | ⟨#Hse, #Hmp, HA⟩)
+    icases Hans with (⟨%Hok, %h, %rv, #Hhf, Hw, Hrev, HA⟩ | ⟨#Hse, #Hpl, #Hmp, HA⟩)
     · obtain ⟨He, Hrn⟩ := Hok
       subst He
       wp_auto
@@ -94,7 +95,7 @@ theorem v3rpc.kvServer.DeleteRange.wp_proof
       | nil => exact absurd rfl Hen
       | ok ei =>
         wp_auto
-        wp_apply hTog (A.errP (.deleteRange o)) _ $$ [] as %e ⟨%He, #HSe, #Hgo⟩
+        wp_apply hTog (A.errP (.deleteRange o)) (A.passL (.deleteRange o) (GoInterface.ok ei)) (GoInterface.ok ei) $$ [] as %e ⟨%He, #HSe, #Hgo⟩
         · iframe #
         iapply HΦ
         iframe HSe

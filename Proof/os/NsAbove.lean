@@ -43,6 +43,7 @@ theorem os.OpenFile.wp_aboveS (p : GoString) (perm : w32) (R : Roots) (hp : Root
   · iPkgInit
   ihave #Hsys := syscall.errnoOk_of_isPkgInit $$ Hsys0
   imod osLogLb_0 with #Hlb
+  wp_create_perm_lit
   wp_for_bind
   iloeb as IH generalizing HΦ
   wp_for_step

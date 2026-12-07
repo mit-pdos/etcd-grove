@@ -55,7 +55,7 @@ theorem kvraft_udp_robust.premisesSat
     simp at hm
     rcases hm with h | h <;> subst h <;> rfl
   · exact ⟨rfl, trivial, rfl, trivial, ⟨rfl, rfl⟩, trivial⟩
-  · exact ⟨rfl, fsInit_fsOneRoot _ kvraftUdpDir_rootForm, rfl, trivial, ⟨rfl, rfl, rfl, rfl⟩, trivial⟩
+  · exact ⟨rfl, fsInit_fsOneRoot _ kvraftUdpDir_rootForm, rfl, trivial, ⟨rfl, rfl, rfl⟩, trivial⟩
 
 theorem kvraft_udp_robust_example.premisesSat
     (hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off") :
@@ -80,7 +80,7 @@ theorem kvraft_udp_robust_example.premisesSat
     simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hm
     rcases hm with (h | h | h | h | h) | h <;> subst h <;> rfl
   · exact ⟨rfl, trivial, rfl, trivial, ⟨rfl, rfl⟩, trivial⟩
-  · exact ⟨rfl, fsInit_fsOneRoot _ kvraftUdpDir_rootForm, rfl, trivial, ⟨rfl, rfl, rfl, rfl⟩, trivial⟩
+  · exact ⟨rfl, fsInit_fsOneRoot _ kvraftUdpDir_rootForm, rfl, trivial, ⟨rfl, rfl, rfl⟩, trivial⟩
 
 end kvraft_udp
 end EtcdGrove

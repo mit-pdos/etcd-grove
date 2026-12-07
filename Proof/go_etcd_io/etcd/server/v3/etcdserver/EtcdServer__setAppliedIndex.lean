@@ -103,7 +103,7 @@ theorem EtcdServer.setAppliedIndex.wp_proof :
   imod monoNat_halves_update γr.applied (uint.nat v0) (uint.nat v') (by word) $$ Hown Hauth
     with ⟨Hown, Hauth, #Hlb⟩
   imod ghostVar_update_halves false γr.pend true true $$ Hpo Hp with ⟨Hpo, Hp⟩
-  ihave #Hkl' := kvLogsPubM_move E.authOn E γr M v0 v' $$ [Hkl Hpub]
+  ihave #Hkl' := kvLogsPubM_move E γr M v0 v' $$ [Hkl Hpub]
   · iframe Hkl Hpub
   imod Hclose $$ [Hv Hauth HM Hp] with -
   · inext

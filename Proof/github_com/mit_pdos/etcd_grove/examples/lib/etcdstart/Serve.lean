@@ -47,7 +47,7 @@ theorem Serve.wp_proof
     Serve.spec (GF := GF) (hG := hG) := by
   intro s addr E ρ γr wl cfg Q
   wp_start as ⟨#Hzlg, %Hpure, Haddr, #Hreq, #Hpin, #Hrd, #Hlb, #Hsf, HWR, Hlg3, Hbemu, Hgo, HG⟩
-  obtain ⟨Htos, Hwpi, Hms, Hbuq, Hany, Htb⟩ := Hpure
+  obtain ⟨Htos, Hwpi, Hms, Hbuq, Hany, Htb, Hmto⟩ := Hpure
   -- `Serve`'s thread bound, from the member's
   haveI : ThreadBoundLe GF (2 ^ 30) := ⟨Nat.le_trans Htb (by decide)⟩
   ihave #Hwp := srvServeFacts_interval s E cfg $$ Hsf
@@ -65,8 +65,8 @@ theorem Serve.wp_proof
   -- KV answers in the server's mode
   ihave #Hkv := h_raftKV_serverM s E ρ γr wl (W64 0) [] .none 0 none $$ []
   · iframe #; ipureintro; exact Hany
-  imod (h_grpcCfgOk_of_startedM s E ρ γr cfg [] E.authOn
-      (v3rpc.srvKVAnsM E.authOn s E ρ γr wl (W64 0) [] .none 0 none)) $$ [HWR]
+  imod (h_grpcCfgOk_of_startedM s E ρ γr cfg [] ρ.kv.au
+      (v3rpc.srvKVAnsM ρ.kv.au s E ρ γr wl (W64 0) [] .none 0 none)) $$ [HWR]
     with ⟨%C, #Hgc, %HC⟩
   · iframe; iframe #
     rw [Htos]
@@ -111,12 +111,12 @@ theorem Serve.wp_proof
     iexists ql, pl, lcid, lmid
     iframe #
     ipureintro; exact Hregs.2.2.2.1
-  ihave Hup : grpcUpM E.authOn s E ρ γr wl gs lis addr cid mid R $$ [Hgsn Hlg4 Hbemu2 Hgo2 Hlis Hleft]
+  ihave Hup : grpcUpM ρ.kv.au s E ρ γr wl gs lis addr cid mid R $$ [Hgsn Hlg4 Hbemu2 Hgo2 Hlis Hleft]
   · iunfold grpcUpM
     iexists C, q, p, pw, pa, il, im, iu, ims, is, svcs, regs, sregs
     iframe; iframe #
     ipureintro
-    exact ⟨HC.1, HC.2, Hregs.1, Hregs.2.2.1, Hregs.2.1, hRs, by rw [hRE, HC.2], hRw, hRγ, Hregs.2.2.2.2.2⟩
+    exact ⟨HC.1, HC.2.1, Hregs.1, Hregs.2.2.1, Hregs.2.1, hRs, by rw [hRE, HC.2.1], hRw, hRγ, Hregs.2.2.2.2.2, by rw [HC.2.2]; exact Hmto⟩
   imod HG $$ %gs %lis %cid %mid %R Hup with ⟨⟨%Svc, Hserv⟩, HQ⟩
   -- `go gs.Serve(l)`
   wp_apply wp_fork $$ [Hserv]

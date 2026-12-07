@@ -38,7 +38,7 @@ set_option hygiene false in
 /-- After the member `m ↦ memb` is made (`Hlrn` its learner flag): `AddMember`, then `togRPCError`
 or the response. -/
 local macro "add_rest" : tactic => `(tactic| (
-  wp_apply (hAM s E ctx cd tok memb (DFrac.own 1) (DFrac.own 1) mps [] Pin Pm (memChkAns Qm)
+  wp_apply (hAM s E ctx cd tok au memb (DFrac.own 1) (DFrac.own 1) mps [] Pin Pm (memChkAns Qm)
       (memCfgAns Qin) n) $$ [HRD HPin HPm Hsls] as %sl %err ⟨HRD, Hsls, Hout⟩
   · iframe #
     iframe
@@ -147,9 +147,10 @@ theorem v3rpc.ClusterServer.MemberAdd.wp_proof
     (hM2P : v3rpc.membersToProtoMembers.spec (GF := GF) (hG := hG))
     (hTog : v3rpc.togRPCError.spec (GF := GF) (hG := hG)) :
     v3rpc.ClusterServer.MemberAdd.spec (GF := GF) (hG := hG) := by
-  intro p s cl E ctx cd tok r dq psl ps lrn Pin Pm Qm Qin n Hne Hplain
-  wp_start as ⟨#Hcs, #Hh, #Hau, #Hlb, #Hctx, #Hlib, #HtokC, HRD, HPin, HPm, Hrp, Hps, Hrl, #Hnm,
+  intro p s cl E ctx cd tok au r dq psl ps lrn Pin Pm Qm Qin n Hne Hplain
+  wp_start as ⟨#Hcs, #Hh, #Hau, #Hlb, #Hctx, #Hlib, #HtokA, #Hdis, HRD, HPin, HPm, Hrp, Hps, Hrl, #Hnm,
     #Hmay, #Hconf⟩
+  ihave #HtokC := auth.tokGate_of_au au E.authMode (GoInterface.ok ctx) tok $$ [$HtokA $Hdis]
   imod machineClockLb_min with #Hmclk
   ihave #Hcs' := Hcs
   iunfold v3rpc.clusterServerIs at Hcs'

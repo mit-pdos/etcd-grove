@@ -1,0 +1,139 @@
+// permattack: attacks on configuration C's permissions clause after etcd-grove#88's model change.
+// Run as root with DIR on a C mount; each case's action runs as nobody (65534) via a re-exec.
+package main
+
+import (
+	"encoding/binary"
+	"errors"
+	"fmt"
+	"os"
+	"os/exec"
+	"strconv"
+	"syscall"
+)
+
+func eno(err error) int {
+	if err == nil {
+		return 0
+	}
+	var e syscall.Errno
+	if errors.As(err, &e) {
+		return int(e)
+	}
+	return -1
+}
+
+func mode(p string) string {
+	var st syscall.Stat_t
+	if err := syscall.Lstat(p, &st); err != nil {
+		return "?"
+	}
+	return fmt.Sprintf("%#o", st.Mode&0o7777)
+}
+
+// child actions (as nobody)
+func child(op, p string, perm uint32) {
+	syscall.Umask(0o022)
+	switch op {
+	case "file": // create (no EXCL), then reopen O_RDWR
+		f, err := os.OpenFile(p, os.O_RDWR|os.O_CREATE, os.FileMode(perm))
+		c := eno(err)
+		if err == nil {
+			f.Close()
+		}
+		g, err := os.OpenFile(p, os.O_RDWR, 0)
+		if err == nil {
+			g.Close()
+		}
+		fmt.Printf("create=%d reopenRW=%d mode=%s\n", c, eno(err), mode(p))
+	case "dir": // mkdir, then create inside, list it
+		err := os.Mkdir(p, os.FileMode(perm))
+		c := eno(err)
+		f, err := os.OpenFile(p+"/x", os.O_RDWR|os.O_CREATE, 0o600)
+		if err == nil {
+			f.Close()
+		}
+		in := eno(err)
+		d, err := os.Open(p)
+		if err == nil {
+			_, err = d.Readdirnames(-1)
+			d.Close()
+		}
+		fmt.Printf("mkdir=%d createIn=%d list=%d mode=%s\n", c, in, eno(err), mode(p))
+	case "mkdirall":
+		err := os.MkdirAll(p+"/a/b/c", os.FileMode(perm))
+		fmt.Printf("mkdirall=%d modes=%s,%s,%s\n", eno(err), mode(p+"/a"), mode(p+"/a/b"), mode(p+"/a/b/c"))
+	}
+}
+
+func asNobody(op, p string, perm uint32) {
+	cmd := exec.Command("/proc/self/exe", "child", op, p, strconv.FormatUint(uint64(perm), 8))
+	cmd.SysProcAttr = &syscall.SysProcAttr{Credential: &syscall.Credential{Uid: 65534, Gid: 65534}}
+	out, err := cmd.CombinedOutput()
+	fmt.Printf("  nobody %s %s perm %#o: %s", op, p, perm, out)
+	if err != nil {
+		fmt.Printf("  (child: %v)\n", err)
+	}
+}
+
+// a POSIX ACL xattr (version 2): user::u group::g other::o
+func acl(u, g, o uint16) []byte {
+	b := make([]byte, 4+3*8)
+	binary.LittleEndian.PutUint32(b, 2)
+	ent := func(i int, tag, perm uint16) {
+		binary.LittleEndian.PutUint16(b[4+8*i:], tag)
+		binary.LittleEndian.PutUint16(b[6+8*i:], perm)
+		binary.LittleEndian.PutUint32(b[8+8*i:], 0xffffffff)
+	}
+	ent(0, 0x01, u)
+	ent(1, 0x04, g)
+	ent(2, 0x20, o)
+	return b
+}
+
+func mkd(p string, m os.FileMode) {
+	if err := os.Mkdir(p, 0o700); err != nil {
+		panic(err)
+	}
+	if err := os.Chmod(p, m); err != nil {
+		panic(err)
+	}
+}
+
+func main() {
+	if len(os.Args) == 5 && os.Args[1] == "child" {
+		perm, _ := strconv.ParseUint(os.Args[4], 8, 32)
+		child(os.Args[2], os.Args[3], uint32(perm))
+		return
+	}
+	d := os.Args[1]
+	fmt.Println("A. default ACL user::r-x on the parent (umask 022 ignored under a default ACL)")
+	mkd(d+"/acl", 0o777)
+	if err := syscall.Setxattr(d+"/acl", "system.posix_acl_default", acl(5, 7, 7), 0); err != nil {
+		fmt.Println("  setxattr:", err)
+	}
+	asNobody("file", d+"/acl/f", 0o600)
+	asNobody("dir", d+"/acl/d", 0o700)
+	asNobody("mkdirall", d+"/acl/m", 0o700)
+	fmt.Println("A'. control: same parent without a default ACL")
+	mkd(d+"/noacl", 0o777)
+	asNobody("file", d+"/noacl/f", 0o600)
+	asNobody("dir", d+"/noacl/d", 0o700)
+	fmt.Println("B. modes the models allow, other than the measured ones")
+	mkd(d+"/ok", 0o777)
+	asNobody("file", d+"/ok/f640", 0o640)
+	asNobody("file", d+"/ok/f606", 0o606)
+	asNobody("file", d+"/ok/f4600", 0o4600) // os.FileMode 0o4600 is not setuid (ModeSetuid is a high bit): plain 0o600 bits
+	asNobody("dir", d+"/ok/d750", 0o750)
+	asNobody("dir", d+"/ok/d711", 0o711)
+	asNobody("mkdirall", d+"/ok/m", 0o750)
+	fmt.Println("C. owner-less modes with group/other granted: the owner class alone applies")
+	asNobody("file", d+"/ok/f066", 0o066)
+	asNobody("dir", d+"/ok/d077", 0o077)
+	fmt.Println("D. O_CREATE of an existing file with perm 0 (no creation): Go succeeds, mode unchanged")
+	asNobody("file", d+"/ok/f640", 0)
+	fmt.Println("E. setgid parent owned by root:root (nobody not in the group)")
+	mkd(d+"/sgid", 0o2777)
+	asNobody("file", d+"/sgid/f", 0o600)
+	asNobody("dir", d+"/sgid/d", 0o700)
+}

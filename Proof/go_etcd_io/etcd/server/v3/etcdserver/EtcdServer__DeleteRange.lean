@@ -49,7 +49,12 @@ theorem EtcdServer.DeleteRange.wp_proof
   :
     EtcdServer.DeleteRange.spec (GF := GF) (hG := hG) := by
   intro s E ρ wl ctx cd tok r op Q F
-  wp_start as ⟨#Hsrv, Hrd, Hard, Hcred, #Hctx, #Hlib, #HtokC, #Hspc, #Hst, #Hdel, #Hpin, %Hwl, Hnp, #HF⟩
+  wp_start as ⟨#Hsrv, Hrd, Hard, Hcred, #Hctx, #Hlib, #HtokC, #Hspc, #Hst, #HdelU, #Hpin, %Hwl, Hnp, #HF⟩
+  ihave #Hdel := txn.deleteRangeRequestIsU_base _ _ $$ HdelU
+  ihave #HdU := HdelU
+  iunfold txn.deleteRangeRequestIsU at HdU
+  icases HdU with ⟨-, %udu, #HdU⟩
+  ihave #HdUf := apply.ufRoIs_intro _ _ _ $$ HdU
   wp_auto
   wp_apply wp_with_defer as %defer defer
   ihave Hinit : (srvInit : IProp GF) $$ []
@@ -132,14 +137,24 @@ theorem EtcdServer.DeleteRange.wp_proof
   ipersist ClusterMemberAttrSet
   ipersist DowngradeInfoSet
   ipersist DowngradeVersionTest
+  ipersist unknownFields
+  ihave #Hpu0 := apply.ufRoIs_of_eq_nil etcdserverpb.InternalRaftRequest _ _ rfl $$ unknownFields
   ihave #HirrNo : irrNoHdrIs «$a1_ptr» (irrDeleteRange op) $$ []
   · iunfold irrNoHdrIs
+    isplitr
+    · simp only [irrDeleteRange, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.downgradeVersionTestIs, apply.presentUfIs, apply.irrField]
+      isplitr
+      · ipureintro; exact Hirrn
+      isplitr
+      · have h0 : (W64 0 : w64) = 0 := by decide
+        rw [h0]; iexact ID
+      repeat (isplitr; · iexists _; iframe #; try (ipureintro; simp))
+      iexists _; iframe #; try (ipureintro; simp)
+    -- every `unknownFields` (F1's fix): the request's own, then each field's
+    iunfold apply.irrUfNoHdrIs
     simp only [irrDeleteRange, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.downgradeVersionTestIs, apply.presentUfIs, apply.irrField]
     isplitr
-    · ipureintro; exact Hirrn
-    isplitr
-    · have h0 : (W64 0 : w64) = 0 := by decide
-      rw [h0]; iexact ID
+    · iexact Hpu0
     repeat (isplitr; · iexists _; iframe #; try (ipureintro; simp))
     iexists _; iframe #; try (ipureintro; simp)
   (try wp_auto)
@@ -147,28 +162,31 @@ theorem EtcdServer.DeleteRange.wp_proof
   imod kvResTok_alloc (GF := GF) with ⟨%γc, Htok⟩
   -- the two modes differ from the proposal on (the permission, the result, the grant)
   iunfold deletePermitM at Hnp
-  cases hon : E.authOn
+  cases hon : ρ.kv.au
   · -- auth off
-    have hRR := EtcdServer.raftRequest.spec_off hRR
-    wp_apply hRR s E ρ ctx1 _ «$a1_ptr» (irrDeleteRange op)
-        (fun L => kvRes γc Q (kvStateOf (kvModel ρ.kv L))) F rfl (apply.irrDepthOk_of_txnW_none rfl)
-        (by simp [apply.dispatchKind, irrDeleteRange, apply.irrEmpty])
+    ihave #Htok1 : □ (⌜false = true⌝ → auth.ctxToken (GoInterface.ok ctx1) tok) $$ []
+    · iintro !> %h; cases h
+    have hRR := hRR s E ρ
+    rw [hon] at hRR
+    wp_apply hRR ctx1 _ tok «$a1_ptr» (irrDeleteRange op)
+        (fun _ L => kvRes γc Q (kvStateOf (kvModel ρ.kv L))) F rfl (apply.irrDepthOk_of_txnW_none rfl)
         $$ [Hrd Hard Hcred Header Hnp] as %resp %err ⟨Hrd, Hard, Hres⟩
     · iframe # Hrd Hard Hcred
-      isplitr
-      · rw [← isServerReqM_false]; iexact Hsrv
       isplitl [Hnp]
-      · iapply deletePermit_reqPropOk ρ.kv op Q γc wl
+      · iapply reqPropOkM_of_false ρ.raft ρ.kv _ (irrDeleteRange op) _
+          (attrIdOk_of_kind _ _ (by simp [apply.dispatchKind, irrDeleteRange, apply.irrEmpty]))
+        iapply deletePermit_reqPropOk ρ.kv op Q γc wl
         iunfold kvWlIsM at Hpin
         iframe Hpin Hnp
         ipureintro; exact Hwl
       iexists _; iexact Header
     (try wp_auto)
-    icases Hres with (⟨%Herr, %hm, %rq', %lb, %Hwire, Hok, %Lq, #HLq, %HLlb, #HQq⟩ | ⟨%Hre, #HaE, Hfail⟩)
+    icases Hres with (⟨%Herr, %hm, %rq', %Lq, %Hwire, #HLq, Hok, -, #HQq, -⟩ | ⟨%Hre, #HaE, Hfail⟩)
     · subst Herr
-      iunfold appliedOk at Hok
-      icases Hok with ⟨%x, %x', %o, %skip, %Hstep0, Hans, #Hcert, HMint, #Hwit, Hcok, Hrcpt, %Hwf⟩
-      obtain ⟨Hstep, Hfl, Hxlb, -⟩ := Hstep0
+      iunfold appliedOkM at Hok
+      icases Hok with ⟨%x, %x', %o, %skip, %Hstep0, Hans, #Hcert, HMint, #Hwit, Hcok, -, Hrcpt, %Hwf, -⟩
+      obtain ⟨Hstep, Hfl, -, HLlb, -⟩ := Hstep0
+      have HLlb : kvModel ρ.kv Lq = x.log := HLlb
       have Hk : apply.dispatchKind rq' = .deleteRange := by
         rw [Hwire]; simp [apply.dispatchKind, apply.withHeader, irrDeleteRange, apply.irrEmpty]
       have Hfl' := Hfl rfl (by unfold apply.isFloorKind; rw [Hk])
@@ -198,7 +216,7 @@ theorem EtcdServer.DeleteRange.wp_proof
       rotate_left
       · isplitr
         · ipureintro; exact Hwf
-        rw [Hxlb, ← HLlb]
+        rw [← HLlb]
         isplitl [HQ]
         · iexists []; iframe HQ; ipureintro; intro _; rfl
         isplitr
@@ -223,12 +241,11 @@ theorem EtcdServer.DeleteRange.wp_proof
         isplitr
         · ipureintro; exact ⟨rfl, Hne⟩
         iframe HaE
-        icases Hfail with (⟨%hm, %rq', %Hwire, Herr⟩ | Hdep)
-        · ileft; iexists hm, rq'; iframe Herr
-          isplitr
-          · ipureintro; exact Hwire
-          iunfold hdrBoundM; ipureintro; trivial
-        · iright; iexact Hdep
+        icases Hfail with (⟨%hm, %rq', %Hwire, Herr, #Hhb⟩ | ⟨-, HpF0, Hdep, -⟩)
+        · ihave Herr := appliedErr_of_M _ _ _ _ _ _ $$ Herr
+          ileft; iexists hm, rq'; iframe Herr Hhb
+          ipureintro; exact Hwire
+        · iright; iframe HpF0 Hdep
       · exact absurd rfl Hne
   · -- auth on
     ihave #Htok1 : □ (⌜true = true⌝ → auth.ctxToken (GoInterface.ok ctx1) tok) $$ []
@@ -317,13 +334,13 @@ theorem EtcdServer.DeleteRange.wp_proof
         isplitr
         · ipureintro; exact ⟨rfl, Hne⟩
         iframe HaE
-        icases Hfail with (⟨%hm, %rq', %Hwire, Herr, #Hhb⟩ | Hdep)
+        icases Hfail with (⟨%hm, %rq', %Hwire, Herr, #Hhb⟩ | ⟨-, HpF0, Hdep, -⟩)
         · ihave Herr := appliedErr_of_M _ _ _ _ _ _ $$ Herr
           ileft; iexists hm, rq'; iframe Herr
           isplitr
           · ipureintro; exact Hwire
           iexact Hhb
-        · iright; iexact Hdep
+        · iright; iframe HpF0 Hdep
       · exact absurd rfl Hne
 
 end proof

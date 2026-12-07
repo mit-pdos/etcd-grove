@@ -417,7 +417,7 @@ theorem mvccOk_evs (r : v3rpc.WRun GF) (j : Nat) (m : v3rpc.WatchRespM) (n : Nat
   ihave ⟨%pre, %Ls, %σ, %S, %H, -, -, -, -, -⟩ := mvccOk_at r j m n x hsrc $$ Hm
   have hok := H.2.2.2.2.2.2.2.2.2.2.1
   have hx : x ∈ pre ++ [x] := by simp
-  ipureintro; exact ⟨(hok.1 x hx).2.1, (hok.1 x hx).2.2.2.2.2⟩
+  ipureintro; exact ⟨(hok.1 x hx).2.1, (hok.1 x hx).2.2.2.2.2.1⟩
 
 end bridges
 

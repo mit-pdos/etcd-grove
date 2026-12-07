@@ -62,11 +62,11 @@ variable [sem : go.Semantics]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 
 /-- An auth-package error, told apart from `ErrNoSpace`'s. -/
-theorem authErrVarIs_notNoSpace (err : GoInterface) :
+theorem authErrVarAnyIs_notNoSpace (err : GoInterface) :
     go_etcd_io.etcd.server.v3.etcdserver.apply.authErrsApart (GF := GF) ⊢
-      authErrVarIs err -∗ notNoSpaceErr err := by
+      authErrVarAnyIs err -∗ notNoSpaceErr err := by
   iintro #Hap #H
-  iunfold authErrVarIs at H
+  iunfold authErrVarAnyIs at H
   iunfold notNoSpaceErr
   icases H with (%Hnil | ⟨%g, %e, %Hg, #Hge, %He⟩)
   · ileft; ipureintro; exact Hnil
@@ -81,6 +81,13 @@ theorem authErrVarIs_notNoSpace (err : GoInterface) :
   iframe H1
   ipureintro
   exact ⟨He, Hg.2, fun h => hne h.symm⟩
+
+theorem authErrVarIs_notNoSpace (err : GoInterface) :
+    go_etcd_io.etcd.server.v3.etcdserver.apply.authErrsApart (GF := GF) ⊢
+      authErrVarIs err -∗ notNoSpaceErr err := by
+  iintro #Hap #H
+  iapply authErrVarAnyIs_notNoSpace err $$ Hap
+  iapply authErrVarAnyIs_of_authErrVarIs; iexact H
 
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.apply.Assumptions]
 variable [errors_sem : _root_.Perennial.errors.Assumptions]

@@ -3,7 +3,8 @@
 **`Serve_dist.servesOff.law`, over linked results** (#84 part 2, 2026-12-05; `notes/p2-serve.md` §6): the
 law's entries, each from the member's run contracts (linked: this is a linking module, CLAUDE.md "Import
 tiers: a proof takes a linked lemma as a law").
-* `watchEnt_served`: the auth-off `Watch` entry (`etcdWatchSvc γk mid`), from `v3rpc.etcd_watch_served_chain` and
+* `watchEnt_served`: the auth-off `Watch` entry (no-mode N3 m5a, 2026-12-06: at a member whose store runs, `.on γa`,
+  with a create's bound `0`) (`etcdWatchSvc γk mid`), from `v3rpc.etcd_watch_served_chain` and
   `ServeOffWatch.lean`'s member facts.
 * `kvEnts_served`: the five KV entries (`etcdKvSvc γk`), from `kvNR.law`'s `grpcRunNRMd`s at the registrations.
 * `leaseEnts_served`: the Lease entries (`etcdLeaseSvc γl lm`), from the member's lease run contracts in its mode
@@ -50,18 +51,19 @@ theorem watchEnt_served [HasExt clockExt] [HasExt reflectExt] (s pw : Loc) (E : 
     (mid : w64) (γk : KVNames) (ics : List GoFunc) (ims is : GoFunc)
     (regs sregs : List (GoString × GoFunc × GoInterface))
     (hRs : R.s = s) (hRE : R.E = E) (hRw : R.wsl = C.wsl) (hmid : R.mid = mid)
-    (hoff : E.authMode = .off) (hk : kvCongr γr.kv γk)
+    (hk : kvCongr γr.kv γk)
     (Hsreg : v3rpc.watchSReg pw ∈ sregs) (Hnd : ((regs ++ sregs).map Prod.fst).Nodup)
     (Htb : threadBound GF ≤ Int.toNat sync.rwmutex.actualMaxReaders) (HL : srvLevels (GF := GF))
     (Hms : v3rpc.ServerMethodSets) (hrb : receiptBound GF ≤ 2 ^ 62) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
-        isServerRead s E γr ∗ srvServeFacts s E cfg ∗ v3rpc.grpcCfgOk s C ∗
+        isServerReadM false s E γr ∗ srvServeFacts s E cfg ∗ v3rpc.grpcCfgOk s C ∗
         v3rpc.isWatchServer pw R ∗ srvStreamInterceptorOk ims iprop(True) ∗
-        srvStreamInterceptorWOk is (levelTok 0) ∗ srvRevokeBuilt s E ∗ srvRunPool s E γr ⊢
+        srvStreamInterceptorWOk is (levelTok 0) ∗ srvRevokeBuilt s E ∗ srvRunPool s E γr ∗
+        auth.authPubLbM E.authMode 0 ⊢
       grpcServesEnt ics [ims, is] regs sregs go!"/etcdserverpb.Watch/Watch"
         (.stream ⟨watchReqWire, watchRespWire, watchUpV, etcdWatchDnV (GF := GF) γk mid,
           etcdWatchSpecV (GF := GF) γk mid⟩) := by
-  iintro ⟨#Pv3, #Hrd, #Hsf, #Hcfg, #Hws, #Hims, #His, #Hrev, #Hrp⟩
+  iintro ⟨#Pv3, #Hrd, #Hsf, #Hcfg, #Hws, #Hims, #His, #Hrev, #Hrp, #Hpub⟩
   ihave #Ppb : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb $$ []
   · iPkgInit
   have Hp := mvcc.api.mvccApi_persistent_law_holds (GF := GF)
@@ -71,13 +73,8 @@ theorem watchEnt_served [HasExt clockExt] [HasExt reflectExt] (s pw : Loc) (E : 
   · rw [hRw]
     iapply (etcdstart.srvWOk_of_up Hp Hr s E γr cfg C hrb)
     iframe #
-  ihave #Hsat := watchSrvAtV_of_member γk mid s pw E γr R hmid hRE hoff hk $$ [Hrd Hws]
+  ihave #Hsat := watchSrvAtV_of_member γk mid s pw E γr R hmid hRE hk $$ [Hrd Hws]
   · iframe #
-  ihave #Htag : auth.modeTag (GF := GF) R.tag .off $$ []
-  · iunfold watchSrvAtV at Hsat
-    icases Hsat with ⟨-, #Ht, -⟩
-    iexact Ht
-  have hoffR : R.E.authMode = .off := by rw [hRE]; exact hoff
   subst hRs hRE
   ihave #Hwr := v3rpc.etcd_watch_served_chain pw R (etcdstart.srvWOf R.E γr false) ims is γr rfl Htb HL
     Hms.watch_impl $$ []
@@ -107,7 +104,7 @@ theorem watchEnt_served [HasExt clockExt] [HasExt reflectExt] (s pw : Loc) (E : 
     exact ⟨v3rpc.pbWatchRequestT_reg, v3rpc.pbWatchResponseT_reg, rfl⟩
   isplitr
   · iintro !> %i %m Hu
-    iapply (watchUp_off R hoffR i m) $$ Hu
+    iapply (watchUp_zero R i m) $$ Hpub Hu
   isplitr
   · iexact Hspec
   isplitr
@@ -115,7 +112,7 @@ theorem watchEnt_served [HasExt clockExt] [HasExt reflectExt] (s pw : Loc) (E : 
     iintro !> %md %γ %j %m Hd
     iapply (etcdWatchDnV_of γk mid md γ R (etcdstart.srvWOf R.E γr false) j m)
     iframe Hsat
-    iapply (watchDn_off γ R (etcdstart.srvWOf R.E γr false) (auth.mdTokenOf md) j m) $$ Htag Hd
+    iapply (watchDn_true γ R (etcdstart.srvWOf R.E γr false) (auth.mdTokenOf md) j m) $$ Hd
   iexact Hrun
 
 /-- **A registered unary method that never refuses serves its entry** (flagged `nr`): its name is no stream's
@@ -513,12 +510,12 @@ run pools), then the view's entries from them (`leaseEnts_none`/`_mono`/`_rev`).
 theorem leaseEnts_served [HasExt clockExt] (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
     (A : v3rpc.KVAns GF) (sics : List GoFunc) (regs sregs : List (GoString × GoFunc × GoInterface))
     (il im iu : GoFunc) (lm : lease.Mode) (hρ : ρ.rd = γr) (hm : γr.kv.lm = lm)
-    (hA : A.revR = mvcc.api.mvccReaders E.γ 1) (hoff : E.authOn = false)
+    (hA : A.revR = mvcc.api.mvccReaders E.γ 1) (hau : ρ.kv.au = false)
     (Hrb : receiptBound GF ≤ 2 ^ 48) (HT : threadBound GF ≤ 2 ^ 30 - 1) (hP : leasePeersOk)
     (HL : srvLevels (GF := GF)) (hnd : ((regs ++ sregs).map Prod.fst).Nodup) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-        isServerReq s E ρ ∗ isServerRead s E γr ∗ etcdstart.srvLeaseRd s E lm ∗
+        isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗ srvAuthLb s E ∗ etcdstart.srvLeaseRd s E lm ∗
         srvRevokeBuilt s E ∗ srvRunPool s E γr ∗ etcdstart.grpcLeaseUp s A regs ∗
         (□ ∀ Q : GoInterface → IProp GF, srvInterceptorOk il (srvLgReader s) Q) ∗
         (□ ∀ Q : GoInterface → IProp GF, srvInterceptorOk im iprop(True) Q) ∗
@@ -526,7 +523,7 @@ theorem leaseEnts_served [HasExt clockExt] (s : Loc) (E : apply.AEnv GF) (ρ : R
       |={⊤}=> □ ∀ (name : GoString) (ent : GrpcSvcEntry GF),
         ⌜etcdLeaseSvc (GF := GF) (mvcc.api.mvccLeases E.γ) lm name = some ent⌝ -∗
         grpcServesEnt [il, im, iu] sics regs sregs name ent := by
-  iintro ⟨#Pv3, #Psrv, #Hreq, #Hrd, #Hlr, #Hb, #Hrp, #Hlu, #Hil, #Him, #Hiu⟩
+  iintro ⟨#Pv3, #Psrv, #HreqM, #HrdM, #HaLb, #Hlr, #Hb, #Hrp, #Hlu, #Hil, #Him, #Hiu⟩
   -- the one gRPC slot, a run's bundle with its level-0 token (as `kv_lease_served_core`)
   have h1 : srvRunBundle s E γr ⊢
       (client.etcdGrpcSlot s E γr) ∗ iprop(True) := by
@@ -538,24 +535,23 @@ theorem leaseEnts_served [HasExt clockExt] (s : Loc) (E : apply.AEnv GF) (ρ : R
     iintro ⟨H, -⟩
     iapply (client.etcdGrpcSlot_bundle s E γr).2
     iexact H
-  have hM : E.authMode = .off := by
-    unfold apply.AEnv.authOn at hoff
-    first | exact E.authOff (by assumption) | exact E.authOff (by simp_all [apply.AEnv.authOn])
-  ihave #Hauth := srvAuthAt_of_views s E ρ γr $$ []
+  -- (no-mode N3 m5a) the store runs, `.on γa`, kept disabled by `kvInv` at `au = false`
+  ihave %hM := isServerReadM_authOn ρ.kv.au s E γr $$ HrdM
+  ihave #Hauth := srvAuthAt_of_viewsM ρ.kv.au s E ρ γr $$ []
   · iframe #
-  ihave #HaLb := srvAuthLb_off s E ρ $$ Hreq
-  ihave #HrdM : isServerReadM E.authOn s E γr $$ []
-  · rw [hoff, isServerReadM_false]; iexact Hrd
-  ihave #HreqM : isServerReqM E.authOn s E ρ $$ []
-  · rw [hoff, isServerReqM_false]; iexact Hreq
-  ihave %hNx : ⌜E.Nx = srvApi.kvNx γr false⌝ $$ []
-  · ihave #Hinvs := srvKVInvs_of_read s E γr $$ Hrd
+  ihave %hNx : ⌜E.Nx = srvApi.kvNx γr⌝ $$ []
+  · ihave #Hinvs : srvKVInvs E γr $$ []
+    · iunfold isServerReadM at HrdM
+      icases HrdM with ⟨%v, Hv⟩
+      iunfold srvReadFieldsAtM at Hv
+      icases Hv with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #HU, -⟩
+      iapply srvKVInvsM_onPart s E γr $$ HU
     iunfold srvKVInvs at Hinvs
-    icases Hinvs with ⟨-, -, -, -, -, %h, -⟩
+    icases Hinvs with ⟨-, -, -, -, -, -, %h, -⟩
     ipureintro; rw [h]; rfl
-  ihave #HaLL := srvAuthLeaseLb_of_server s E γr (Or.inl hM) $$ []
+  ihave #HaLL := srvAuthLeaseLb_of_server ρ.kv.au s E γr (Or.inr hM) $$ []
   · iframe #
-  icases v3rpc.srvHeaderFacts_server E.authOn s E ρ $$ HreqM with ⟨%cs, %ms, #Hhf⟩
+  icases v3rpc.srvHeaderFacts_server ρ.kv.au s E ρ $$ HreqM with ⟨%cs, %ms, #Hhf⟩
   ihave ⟨#Hlrd, #Hpool⟩ := etcdstart.srvLeaseRd_lessorRd s E lm $$ Hlr
   ihave #HLR := v3rpc.raftLeaseRead_server s E ρ γr (mvcc.api.mvccLeases E.γ) cs ms HT
       (Nat.le_trans Hrb (Nat.pow_le_pow_right (by decide) (by decide))) hP $$ []
@@ -575,7 +571,7 @@ theorem leaseEnts_served [HasExt clockExt] (s : Loc) (E : apply.AEnv GF) (ρ : R
   ihave #Him' := Him $$ %v3rpc.learnerReqOk
   cases lm with
   | none =>
-    ihave #Hlms := client.etcd_leaseReadMethodsOk pl ql s A lcid lmid E γr (mvcc.api.mvccLeases E.γ)
+    ihave #Hlms := client.etcd_leaseReadMethodsOk pl ql s A lcid lmid E ρ.kv.au γr (mvcc.api.mvccLeases E.γ)
         il im iu hA $$ []
     · iframe #
     ihave #Hks := client.srvRunOks_of_slot s E γr [il, im, iu]
@@ -594,7 +590,7 @@ theorem leaseEnts_served [HasExt clockExt] (s : Loc) (E : apply.AEnv GF) (ρ : R
   | mono =>
     have hlg : ρ.rd.kv.lg = true := by rw [KVNames.lg_eq, hρ, hm]; decide
     icases etcdstart.srvLeaseRd_srvInv s E .mono (by decide) $$ Hlr with ⟨%on, #Hli⟩
-    ihave #HGL := v3rpc.lessorGrantOkLM_server s E ρ iprop(client.etcdRunSlot s E γr ∗ levelTok 0)
+    ihave #HGL := v3rpc.lessorGrantOkLM_server s E ρ γr iprop(client.etcdRunSlot s E γr ∗ levelTok 0)
         hlg (by rw [hρ, hm]; decide) on $$ []
     · iframe #
       isplitr
@@ -609,7 +605,7 @@ theorem leaseEnts_served [HasExt clockExt] (s : Loc) (E : apply.AEnv GF) (ρ : R
       iintro ⟨Hlt, Hrd⟩
       iframe
     ihave #Hlms := client.etcd_leaseGrantMethodsOk pl ql s A lcid lmid E ρ γr il im iu
-        hA hoff hNx $$ []
+        hA hau hNx $$ []
     · iframe #
     ihave #Hks := client.srvRunOks_of_slot s E γr [il, im, iu]
         (client.etcdGrpcSlot s E γr) iprop(True) h1 h2 HL
@@ -630,7 +626,7 @@ theorem leaseEnts_served [HasExt clockExt] (s : Loc) (E : apply.AEnv GF) (ρ : R
   | revocable =>
     have hlg : ρ.rd.kv.lg = true := by rw [KVNames.lg_eq, hρ, hm]; decide
     icases etcdstart.srvLeaseRd_srvInv s E .revocable (by decide) $$ Hlr with ⟨%on, #Hli⟩
-    ihave #HGL := v3rpc.lessorGrantOkLiveM_server s E ρ
+    ihave #HGL := v3rpc.lessorGrantOkLiveM_server s E ρ γr
         iprop(client.etcdRunSlot s E γr ∗ levelTok 0) (fun q => q.2 = W64 0)
         (fun _ h _ => h) hlg $$ []
     · iframe #
@@ -646,7 +642,7 @@ theorem leaseEnts_served [HasExt clockExt] (s : Loc) (E : apply.AEnv GF) (ρ : R
       iintro ⟨Hlt, Hrd⟩
       iframe
     ihave #Hlms := client.etcd_leaseGrantLiveMethodsOk pl ql s A lcid lmid E ρ γr il im iu
-        hA hoff hNx $$ []
+        hA hau hNx $$ []
     · iframe #
     ihave #Hks := client.srvRunOks_of_slot s E γr [il, im, iu]
         (client.etcdGrpcSlot s E γr) iprop(True) h1 h2 HL
@@ -676,7 +672,7 @@ theorem Serve_dist.servesOff_law_holds [HasExt clockExt] [HasExt netExt] [HasExt
     [github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Assumptions]
     [go_etcd_io.etcd.client.v3.Assumptions] :
     Serve_dist.servesOff.law (GF := GF) (hG := hG) := by
-  intro h_kvNR Hms _ _ π s a ρ E cfg mid Γ wl γn gs lis cid mid' R hauth hP hoff hls hk HL Hfit
+  intro h_kvNR Hms _ _ π s a ρ E cfg mid Γ wl γn gs lis cid mid' R hauth hP hau hls hk HL Hfit
   have Hrb48 : receiptBound GF ≤ 2 ^ 48 := ReceiptBoundLe.le (GF := GF) (2 ^ 48)
   have Hrb62 : receiptBound GF ≤ 2 ^ 62 :=
     Nat.le_trans Hrb48 (Nat.pow_le_pow_right (by decide) (by decide))
@@ -684,9 +680,6 @@ theorem Serve_dist.servesOff_law_holds [HasExt clockExt] [HasExt netExt] [HasExt
   have HT : threadBound GF ≤ 2 ^ 30 - 1 := by omega
   have Htbr : threadBound GF ≤ Int.toNat sync.rwmutex.actualMaxReaders := by
     rw [sync.rwmutex.actualMaxReaders_unseal]; omega
-  have hM : E.authMode = .off := by
-    unfold apply.AEnv.authOn at hoff
-    first | exact E.authOff (by assumption) | exact E.authOff (by simp_all [apply.AEnv.authOn])
   have hks : kvSame ρ.rd.kv Γ.kv := by
     obtain ⟨h1, h2, h3, h4, -, -, h7, h8, -, -, -, -⟩ := hk
     exact ⟨h1, h2, h3, h4, h7, h8⟩
@@ -695,7 +688,7 @@ theorem Serve_dist.servesOff_law_holds [HasExt clockExt] [HasExt netExt] [HasExt
   iunfold etcdstart.grpcUpMAt at Hup
   icases Hup with ⟨%C, %q, %p, %pw, %pa, %il, %im, %iu, %ims, %is, %svcs, %regs, %sregs, %HC, #Hcfg,
     Hgsn, #Hq, #Hkvs, -, #Hws, #Hil, #Him, #Hiu, #Hnr, #Hims, #His, -, -, -, Hlis, #Hlu, -⟩
-  obtain ⟨hA, hE, Hkv, -, Hwreg, hRs, hRE, hRw, -, hRm, hnd⟩ := HC
+  obtain ⟨hA, hE, Hkv, -, Hwreg, hRs, hRE, hRw, -, hRm, hnd, hn⟩ := HC
   -- the member id: the peer control's and the configuration's
   iunfold etcdstart.srvPeerCtl at Hpc
   icases Hpc with ⟨%τ, #Hnm, -⟩
@@ -707,19 +700,19 @@ theorem Serve_dist.servesOff_law_holds [HasExt clockExt] [HasExt netExt] [HasExt
   iunfold v3rpc.grpcCfgOk at Hcfg'
   icases Hcfg' with ⟨-, -, -, -, -, -, -, -, -, #HmidC, -⟩
   ihave %hmid := typedPointsto_agree_wand _ _ _ _ _ $$ HmidC Hmid
-  -- the server's views, auth off
-  ihave #Hreq : isServerReq s E ρ $$ []
-  · rw [← isServerReqM_false, ← hoff]; iexact HreqM
-  ihave #Hrd : isServerRead s E ρ.rd $$ []
-  · rw [← isServerReadM_false, ← hoff]; iexact HrdM
+  -- the server's views, at the deployment's auth setting (auth off: the store runs at `.on γa`, kept disabled)
+  ihave %hM := isServerReadM_authOn ρ.kv.au s E ρ.rd $$ HrdM
+  ihave #HrdF : isServerReadM false s E ρ.rd $$ []
+  · rw [← hau]; iexact HrdM
+  imod (authPubLbM_zero (GF := GF) E.authMode) with #Hpub
   -- the KV entries
   ihave #Hkva := client.kvServerAt_of_is p s C.A cid mid' C.n $$ Hkvs
-  ihave #HpinM : kvWlIsM E.authOn ρ.kv wl $$ []
-  · rw [hoff, kvWlIsM_false]; iexact Hpin
-  ihave #Hkvr := h_kvNR p q s E ρ ρ.rd wl cid mid' C.n il im iu Γ.kv hoff rfl hks Hrb62 HL $$ []
+  ihave #HpinM : kvWlIsM ρ.kv.au ρ.kv wl $$ []
+  · rw [hau, kvWlIsM_false]; iexact Hpin
+  ihave #Hkvr := h_kvNR p q s E ρ ρ.rd wl cid mid' C.n il im iu Γ.kv hau rfl hks Hrb62 HL (client.sint_etcdMaxTxnOps hn) $$ []
   · iframe #
     isplitr
-    · ipureintro; rw [hM]; intro h; cases h
+    · ipureintro; obtain ⟨γa, h⟩ := hM; rw [h]; intro h'; cases h'
     isplitr
     · rw [← hA]; iexact Hkva
     isplitr
@@ -732,7 +725,7 @@ theorem Serve_dist.servesOff_law_holds [HasExt clockExt] [HasExt netExt] [HasExt
     iexact Him
   -- the Lease entries
   imod (leaseEnts_served s E ρ ρ.rd C.A [ims, is] regs sregs il im iu Γ.kv.lm rfl hlm
-      (by rw [hA]; rfl) hoff Hrb48 HT hP HL hnd) $$ [] with #Hlse
+      (by rw [hA]; rfl) hau Hrb48 HT hP HL hnd) $$ [] with #Hlse
   · rw [← hlm]
     iframe #
   imodintro
@@ -770,7 +763,7 @@ theorem Serve_dist.servesOff_law_holds [HasExt clockExt] [HasExt netExt] [HasExt
         have he' := Option.some.inj he
         subst he'
         iapply (watchEnt_served s pw E ρ.rd cfg C R mid Γ.kv [il, im, iu] ims is regs sregs hRs hRE hRw
-          (hRm.trans hmid) hM hk Hwreg hnd Htbr HL Hms Hrb62)
+          (hRm.trans hmid) hk Hwreg hnd Htbr HL Hms Hrb62)
         iframe #
       · cases he
 

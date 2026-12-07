@@ -11,6 +11,7 @@ module
 public import GooseLang.Ext.Fs.WpPostShared
 public import GooseLang.Ext.Fs.NoErrRemoveSteps
 public import Proof.os.RemoveAllExt
+public import Proof.os.UnlinkN
 
 @[expose] public section
 
@@ -57,7 +58,7 @@ theorem open_isVal {k : Nat} {p : GoString} {fl : w64}
   simp only [IsFsStep] at hst
   rcases hst with ⟨p1, fl1, t1, s1, hv1, htp1, hfl1, hc1, htr1, hr⟩ |
     ⟨p1, fl1, t1, s1, hv1, hn1, ha1, hro1, hc1, hr⟩
-  · rcases hr with ⟨-, -, fd, -, -, -, rfl⟩ | ⟨e, -, -, rfl, -⟩
+  · rcases hr with ⟨-, -, -, fd, -, -, -, rfl⟩ | ⟨e, -, -, rfl, -⟩
     · exact ⟨_, _, rfl⟩
     · exact ⟨_, _, rfl⟩
   · rcases hr with ⟨fd, -, -, rfl⟩ | ⟨e, -, -, rfl⟩
@@ -101,6 +102,38 @@ theorem wp_osUnlinkSW (R : Roots) (d b : GoString) (j i : Ino) (dq : DFrac) (h :
   · iframe
   iintro ⟨Hp, Hn⟩
   iapply wp_osUnlinkS R d b j i dq h k s0 q hb hi hs hE hE' _ $$ Hinv Hsi Hp Hn Hk
+  iintro %e Hperm Hp Hres %hw
+  iapply HΦ $$ %e [] Hperm Hp Hres
+  ipureintro; intro hne; exact go.intoVal_inj (hw hne)
+
+/-- **`unlink(2)` of the file `d/b` in a claim on `N`**, `wp_osUnlinkSN` with its errno witnessed: 0 when the
+file system does not fail on `d/b`. -/
+theorem wp_osUnlinkSNW (R : Roots) (d b : GoString) (j i : Ino) (N : NameSet) (dq : DFrac) (h : NamesH)
+    (k s0 : Nat) (q : Qp) (hb : NameOk b) (hbN : N.Mem b) (hi : h.cur !! b = some (.file i)) (hs : h.next ≤ s0)
+    (hE : ↑osN ⊆ E) (hE' : ↑osShN ⊆ E) (Φ : val → IProp GF) :
+    ⊢ osInv (L := L) -∗ osSharedInv (L := L) R -∗ osPathS (L := L) R d dq j -∗
+      osNames (L := L) j N (DFrac.own 1) h -∗ osCallS (L := L) k s0 (child d b) q -∗
+      (∀ e : w64, ⌜FsNoErrAt (child d b) → e = 0⌝ -∗ osCallPerm (L := L) (callKey R d) q -∗
+        osPathS (L := L) R d dq j -∗
+        osNamesAfter (L := L) j N h ⟨.remove j b (.file i), s0⟩ (GMap.delete b h.cur) (e ≠ 0) -∗ Φ (#e)) -∗
+      WP (ExternalOp fsExt.name "Unlink" (Val (PairV (osTokV k) (#(child d b))))) @ s; E {{ Φ }} := by
+  iintro #Hinv #Hsi Hp Hn Hk HΦ
+  iapply wp_fs_postSh "Unlink" _ (by simp [val.isPanic]) R
+    iprop(osPathS (L := L) R d dq j ∗ osNames (L := L) j N (DFrac.own 1) h)
+    (fun st => PathNames st d j N h)
+    (fun st Γn hR hcoh => pathNames_of R d dq j _ _ h st Γn hR hcoh)
+    (fun w => FsNoErrAt (child d b) → w = #(0 : w64))
+    (fun _ st _ e' _ _ _ hP hw _ hst => by
+      by_cases hne : FsNoErrAt (child d b)
+      · have := (unlink_noErrAt hne hP.1 hb hw hst).1
+          ⟨i, by rw [hP.2 b hbN, hi]⟩
+        exact ⟨_, this, fun _ => rfl⟩
+      · obtain ⟨r, hr⟩ := unlink_isVal hst
+        exact ⟨r, hr, fun h0 => absurd h0 hne⟩)
+    hE' Φ $$ Hsi [Hp Hn]
+  · iframe
+  iintro ⟨Hp, Hn⟩
+  iapply wp_osUnlinkSN R d b j i N dq h k s0 q hb hbN hi hs hE hE' _ $$ Hinv Hsi Hp Hn Hk
   iintro %e Hperm Hp Hres %hw
   iapply HΦ $$ %e [] Hperm Hp Hres
   ipureintro; intro hne; exact go.intoVal_inj (hw hne)

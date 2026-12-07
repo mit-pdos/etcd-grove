@@ -28,7 +28,8 @@ variable [package_sem : go_etcd_io.etcd.server.v3.auth.Assumptions]
 (`authPubLbM`): an auth info (`nil` if auth is disabled or the context has no token) and `nil` or
 `ErrInvalidAuthToken`; the info is bound to the token `tok` the context carries (`ctxBound`; in `on γa`,
 its user is one the token was issued to; the auth plan's S5). The context's metadata is needed only when
-auth is on (`□ (⌜M.isOn⌝ → ctxToken ctx tok)`: `store.go` reads it only past `IsAuthEnabled()`; perheap
+the flag has read `true` (`□ (∀ i, enabledVerdictFrom M i true ={⊤}=∗ ctxToken ctx tok)`: `store.go` reads it
+only past `IsAuthEnabled()`; no-mode N3 m5a, 2026-12-06: until then whenever the mode is on, `M.isOn`; perheap
 C1a, the token a parameter, 2026-11-18: until then by the context, through the pure `ctxTokenOf`). On
 `(nil, nil)` no principal from the request side (`noPrincipalFrom`: the flag read `true` at a state no
 older than `n` and no token, or `false` at such a state; the second is how the flag races reach a guard,
@@ -42,7 +43,8 @@ abbrev auth.authStore.AuthInfoFromCtx.spec : Prop :=
   ∀ (st : Loc) (R : IProp GF) (M : auth.AuthMode) (n : Nat) (ctx : GoInterfaceOk)
     (tok : Option GoString),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗ authInv st R M ∗
-      enabledRd st M ∗ □ (⌜M.isOn = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) ∗ tpReady M ∗
+      enabledRd st M ∗
+      □ (∀ i : Nat, enabledVerdictFrom M i true ={⊤}=∗ auth.ctxToken (GoInterface.ok ctx) tok) ∗ tpReady M ∗
       auth.ctxDoneRecv ctx ∗ authPubLbM M n }}
     (App (Val (st @!! go.GoType.PointerType authStore.ty @!! go!"AuthInfoFromCtx"))
       (Val #(GoInterface.ok ctx)))

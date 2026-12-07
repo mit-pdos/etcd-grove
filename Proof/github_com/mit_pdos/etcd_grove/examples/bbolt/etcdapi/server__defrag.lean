@@ -32,7 +32,9 @@ entries of their own), not a trust boundary: it unblocks `server.serve` and `Ser
 it by proving `server.defrag.spec` over bbolt's, os's and the server's laws. Reviewed as a per-function
 axiom before it existed (coordinator-E, #88 7454673781, with the vocabulary it rests on: `srvXcl` in the
 cell's `live` phase, `SrvInv.lean`; the directory's share and `PathFits (dir/db.tmp)` in `srvMu`,
-`SrvDefs.lean`).
+`SrvDefs.lean`). Since 2026-12-06 (#88 7461462766) the directory's call permission is not in `srvMuR`
+but in `keyInv` (`srvMu`'s `srvSnapAt`), borrowed whole by the writer and given back before `Unlock`;
+re-reviewed non-author, survives.
 
 **W5's obligations** (risks that do not make the axiom false, but that its proof must discharge; the
 defrag draft's §3, `notes/bbolt-etcdapi-proof.md`):
@@ -45,7 +47,8 @@ defrag draft's §3, `notes/bbolt-etcdapi-proof.md`):
   non-empty within `MaxKeySize` and every value within `MaxValueSize`, a law from the log (every commit
   ran `opOk` operations).
 - **R6**, borrowed slices: `tmpb.Put(k, v)` of slices into `odb`'s mmap, across `tmptx` commits.
-(R1, the claim on `db.tmp` outside `s.mu`, is closed by `srvXcl`; R2, `PathFits (dir/db.tmp)`, is a
+(R7, `db.tmp` a directory: `tmpDirClaim` in `srvXcl` and `wp_rmName`, with bbolt `Open`'s directory case,
+which fails with no effect, ledger 2026-12-06; R1, the claim on `db.tmp` outside `s.mu`, is closed by `srvXcl`; R2, `PathFits (dir/db.tmp)`, is a
 premise of `srvMu`, which `Server` must discharge: a statement question with Upamanyu.) -/
 axiom server.defrag.wp_proof : server.defrag.spec (GF := GF) (hG := hG)
 
