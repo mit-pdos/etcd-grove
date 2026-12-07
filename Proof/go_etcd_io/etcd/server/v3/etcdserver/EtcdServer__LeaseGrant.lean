@@ -247,7 +247,8 @@ theorem EtcdServer.LeaseGrant.wp_proof
           iright; iright; ileft
           isplitr
           · ipureintro; exact ⟨Or.inl Hgp, Hshape, rfl⟩
-          iexact Hgo
+          iframe Hgo
+          iapply revokeEvOwn_nonRevoke ρ.kv rq (by rw [Hk]; intro hk; cases hk)
         ipureintro; rfl
       iexists _; iexact Header
     (try wp_auto)

@@ -855,6 +855,33 @@ theorem kvAu1G_lg (γ : ServerRaftNames) (γk : KVNames) (f : KVState → KVStat
   ipureintro; exact Hlg
 
 
+/-! ### SPIKE (#90, deposited updates): the deposits' invariant, stubbed -/
+
+/-- SPIKE: the deposits' namespace, `kvMainN`'s sibling inside `kvN` (so outside a client update's
+mask `(⊤ ∖ srvRaftN) ∖ kvN`). -/
+def kvDepN : Namespace := kvN .@ "dep"
+
+theorem kvDepN_sub : (↑kvDepN : CoPset) ⊆ ↑kvN := nclose_subseteq kvN "dep"
+
+theorem kvDepN_kvMainN : (↑kvDepN : CoPset) ⊆ ⊤ \ ↑kvMainN :=
+  mask_ndot_ne' kvN "dep" "main" (by decide)
+
+/-- SPIKE: lease `id`'s deposited update (Upamanyu's design, #90 7475305595): the revocation's
+client-style update, told the expiry evidence when it fires. -/
+def depositAU (γk : KVNames) (id : w64) : IProp GF :=
+  iprop(∃ Q : KVState → IProp GF,
+    kvAu1G γk (kvOpStep (.leaseRevoke id)) (fun _ => expiryEv γk id) Q)
+
+/-- SPIKE STUB: opening `kvDepInv` (`∃ D, ghostVar γk.dep ½ D ∗ [∗map] id ↦ _ ∈ D, depositAU id`, its
+other half in `kvInv` with `dom D` the live revocable ids) and taking out `D[id]`, from the KV invariant
+(which would hold `kvDepInv`); the closing puts back `D` without `id`. The bookkeeping (that `id ∈ dom D`
+at an effective revocation, the halves' update) is the stub's. -/
+theorem kvDep_take (γ : ServerRaftNames) (γk : KVNames) (id : w64) (E : CoPset)
+    (hE : ↑kvDepN ⊆ E) :
+    ⊢ kvInv (GF := GF) γ γk ={E, E \ ↑kvDepN}=∗
+      ▷ depositAU γk id ∗ (|={E \ ↑kvDepN, E}=> True) := by
+  sorry -- SPIKE STUB
+
 /-- **A grant proposal's update, from the KV invariant** (the lease-grant stage's §2.7, 2026-11-03,
 the user's (C)): in a cluster that grants leases, the invariant owns the KV state's ghost variable
 whole (since the no-mode plan's N3 m4 through `kvShare_open`: its half and the share invariant's), so it steps it to the model of the log with the entry (no client's update); the
@@ -868,9 +895,20 @@ theorem kv_prop_au_grant (γ : ServerRaftNames) (γk : KVNames) (d : List w8)
     (id : w64) (γf : GName) (hid : apply.irrId rq = some id)
     (E : CoPset) (hE : ↑kvN ⊆ E)
     (hform : (grantPropOk γk.lm rq ∨ revokePropOk γk.lm rq) ∧ rqShape γk.lm rq) :
-    ⊢ kvInv (GF := GF) γ γk -∗ idClaim γk.ids id d γf -∗ idRegd γk.ids id -∗ grantIdOwn γk rq ={E}=∗
+    ⊢ kvInv (GF := GF) γ γk -∗ idClaim γk.ids id d γf -∗ idRegd γk.ids id -∗ grantIdOwn γk rq -∗
+      revokeEvOwn γk rq ={E}=∗
       srvPropAu1 γ d (fun _ => iprop(True)) := by
   have Hdisj := kvN_raftN
+  -- (SPIKE) the masks of the deposit's firing
+  have hdepE : (↑kvDepN : CoPset) ⊆ (⊤ \ ↑srvRaftN) \ ↑kvMainN := by
+    intro p hp
+    rw [Iris.Std.LawfulSet.mem_diff]
+    exact ⟨Hdisj p (kvDepN_sub p hp), (Iris.Std.LawfulSet.mem_diff.1 (kvDepN_kvMainN p hp)).2⟩
+  have hsub : ((⊤ \ ↑srvRaftN) \ ↑kvN : CoPset) ⊆ ((⊤ \ ↑srvRaftN) \ ↑kvMainN) \ ↑kvDepN := by
+    intro p hp
+    rw [Iris.Std.LawfulSet.mem_diff] at hp
+    rw [Iris.Std.LawfulSet.mem_diff, Iris.Std.LawfulSet.mem_diff]
+    exact ⟨⟨hp.1, fun h => hp.2 (kvMainN_sub p h)⟩, fun h => hp.2 (kvDepN_sub p h)⟩
   have hlm : γk.lm ≠ .none := by
     rcases hform.1 with hg | hr
     · exact hg.1
@@ -880,11 +918,12 @@ theorem kv_prop_au_grant (γ : ServerRaftNames) (γk : KVNames) (d : List w8)
     rcases hform.1 with hg | hr
     · exact Or.inl hg.2.1
     · exact Or.inr hr.2.1
-  iintro #Hinv #Hcl #Hreg Hgo
+  iintro #Hinv #Hcl #Hreg Hgo Hev
   imodintro
   unfold srvPropAu1
   iauintro
   unfold atomic_acc
+  ihave #Hinv0 := Hinv
   iunfold kvInv at Hinv
   icases Hinv with ⟨#Hinv, #HinvSh⟩
   have HkvM := kvMainN_sub
@@ -909,14 +948,58 @@ theorem kv_prop_au_grant (γ : ServerRaftNames) (γk : KVNames) (d : List w8)
     imod Hclose $$ [HL Hσ HG] with -
     · inext; iexists L; iframe HL Hσ Hw HG; ipureintro; exact Hok
     imodintro
-    itrivial
+    iframe Hgo Hev
   · iintro %e ⟨%He, HL⟩
     imod Hmask with -
     obtain ⟨het, hed, hidx, hsz⟩ := He
     have hidx' := srvIdxOkW_snoc γ.ai0 L e Hok.2.1 hidx (Or.inl het)
-    imod ghostVar_update_halves (kvModelSt γk (L ++ [e])) γk.st _ _ $$ Hσ Hs with ⟨Hσ, Hs⟩
-    imod Hsb $$ [Hs] with -
-    · iunfold kvShareOwn; iright; iexists kvModelSt γk (L ++ [e]); iexact Hs
+    -- (SPIKE) the KV state's halves stepped to the log with the entry: an expiry revocation that
+    -- takes effect fires the lease's deposit (`kvDepInv`, stubbed), with the credit and evidence its
+    -- proposal handed (`revokeEvOwn`); any other entry steps the share's half, as before
+    ihave Hσ' : iprop(|={(⊤ \ ↑srvRaftN) \ ↑kvN, (⊤ \ ↑srvRaftN) \ ↑kvMainN}=>
+        ghostVar γk.st (1 : Qp).half (kvModelSt γk (L ++ [e]))) $$ [Hσ Hs Hsb Hev]
+    · rcases Classical.em (∃ lid, rqExpiryId rq = some lid ∧
+          kvModelSt γk (L ++ [e]) = kvOpStep (.leaseRevoke lid) (kvModelSt γk L)) with hfire | hfire
+      · obtain ⟨lid, hx, hst⟩ := hfire
+        ihave ⟨Hlc, #HGe⟩ := (revokeEvOwn_some γk rq lid hx).1 $$ Hev
+        -- the share back, unchanged (it goes with the design)
+        imod Hsb $$ [Hs] with -
+        · iunfold kvShareOwn; iright; iexists kvModelSt γk L; iexact Hs
+        -- `kvDepInv` opened, `D[lid]` taken, its later stripped by the credit
+        imod kvDep_take γ γk lid ((⊤ \ ↑srvRaftN) \ ↑kvMainN) hdepE $$ Hinv0 with ⟨Hdep, Hdcl⟩
+        imod lc_fupd_elim_later (E := ((⊤ \ ↑srvRaftN) \ ↑kvMainN) \ ↑kvDepN) $$ Hlc Hdep with Hdep
+        iunfold depositAU at Hdep
+        icases Hdep with ⟨%Qd, Hau⟩
+        iunfold kvAu1G at Hau
+        -- fired at its mask `(⊤ ∖ srvRaftN) ∖ kvN`
+        imod (fupd_mask_subseteq hsub) with Hmask2
+        ihave Hacc := aupd_aacc $$ Hau
+        unfold atomic_acc
+        imod Hacc with Hacc
+        isimp only [texist_cons, texist_nil, Std.Tele.app, ULift.down] at Hacc
+        icases Hacc with ⟨%σ, Hc, Hucl⟩
+        iunfold etcdKV at Hc
+        ihave %Hag := ghostVar_agree γk.st _ _ _ _ $$ Hσ Hc
+        subst Hag
+        icases Hucl with ⟨-, Hcommit⟩
+        isimp only [tforall_cons, tforall_nil, Std.Tele.app, ULift.down] at Hcommit
+        imod ghostVar_update_halves (kvModelSt γk (L ++ [e])) γk.st _ _ $$ Hσ Hc with ⟨Hσ, Hc⟩
+        imod Hcommit $$ [Hc] with -
+        · iunfold etcdKV
+          rw [← hst]
+          iframe Hc HGe
+          ipureintro; exact kvRoom_model γk L Hok.2.2.2.2.2.2.2.2
+        imod Hmask2 with -
+        imod Hdcl with -
+        imodintro
+        iexact Hσ
+      · iclear Hev
+        imod ghostVar_update_halves (kvModelSt γk (L ++ [e])) γk.st _ _ $$ Hσ Hs with ⟨Hσ, Hs⟩
+        imod Hsb $$ [Hs] with -
+        · iunfold kvShareOwn; iright; iexists kvModelSt γk (L ++ [e]); iexact Hs
+        imodintro
+        iexact Hσ
+    imod Hσ' with Hσ
     -- no compaction: the entry claims nothing
     have hclaim : cmpEntryOk γk L e := by
       intro _ _ rq' h hkd
@@ -1080,7 +1163,8 @@ theorem kv_prop_au (γ : ServerRaftNames) (γk : KVNames) (d : List w8) (rq : ap
       $$ Hinv Hci Hrl Hcl Hreg Hr
   · obtain ⟨hg, hs, hQ⟩ := Hg
     subst hQ
-    iapply (kv_prop_au_grant γ γk d rq hdec hk id γf hid E hE ⟨hg, hs⟩) $$ Hinv Hcl Hreg Hgo
+    icases Hgo with ⟨Hgo, Hev⟩
+    iapply (kv_prop_au_grant γ γk d rq hdec hk id γf hid E hE ⟨hg, hs⟩) $$ Hinv Hcl Hreg Hgo Hev
 
 /-- **A result predicate of the KV model of the log is one the server's two logs agree on**
 (2026-10-27): the KV invariant keeps the start's consistent index at most the start index
@@ -1333,6 +1417,11 @@ theorem grantIdOwn_withHeader (γk : KVNames) (rq : apply.IRRModel) (hm : apply.
     grantIdOwn (GF := GF) γk (apply.withHeader rq hm) = grantIdOwn γk rq := by
   unfold grantIdOwn rqRevGrantId; rfl
 
+/-- SPIKE: an expiry revocation's hand-over ignores the header. -/
+theorem revokeEvOwn_withHeader (γk : KVNames) (rq : apply.IRRModel) (hm : apply.HeaderModel) :
+    revokeEvOwn (GF := GF) γk (apply.withHeader rq hm) = revokeEvOwn γk rq := by
+  unfold revokeEvOwn rqExpiryId; rfl
+
 /-- **The permission's fact carries to the request the wire decodes** (`reqPropOk_wire`'s). -/
 theorem attrIdOk_wire (S : GSet w64) (rq rq' : apply.IRRModel) (hm : apply.HeaderModel)
     (hw : rq' = apply.withHeader rq hm) (h : attrIdOk S rq) : attrIdOk S rq' := by
@@ -1360,7 +1449,7 @@ theorem reqPropOk_wire (γk : KVNames) (rq rq' : apply.IRRModel) (hm : apply.Hea
     obtain ⟨hg, hs, hQ⟩ := Hg
     isplitr
     · ipureintro; exact ⟨hg, hs, hQ⟩
-    rw [grantIdOwn_withHeader]
+    rw [grantIdOwn_withHeader, revokeEvOwn_withHeader]
     iexact Hgo
   · -- (lease timing S5 stage B) a lease-primary claim: likewise
     iright; iright; iright

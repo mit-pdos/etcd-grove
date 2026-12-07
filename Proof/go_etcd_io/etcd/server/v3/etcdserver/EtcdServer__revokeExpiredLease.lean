@@ -52,8 +52,9 @@ theorem EtcdServer.revokeExpiredLease.wp_proof [HasExt clockExt]
   iunfold lessorOk at Hlok
   icases Hlok with ⟨%li, %Hli, -, -, -, %lp, %γl, %Hlp', #Hinv, #Hpool, %Hbound⟩
   subst Hli Hlp'
-  -- a later credit, for the reader slot's borrow below
-  wp_auto_lc 1
+  -- a later credit, for the reader slot's borrow below; (SPIKE) and one for the revocation's
+  -- deposit, which its commit fires (`revokeEvOwn`)
+  wp_auto_lc 2
   -- `claim := s.leaseClaimMine.Load()`
   wp_apply (srvClaimMine_wp_load s) $$ [] as %claim -
   · iframe #
@@ -66,6 +67,9 @@ theorem EtcdServer.revokeExpiredLease.wp_proof [HasExt clockExt]
     iright
     iframe HNPe
     ipureintro; intro h; cases h
+  -- (SPIKE) the claim is not 0: the revocation is an expiry one (`rqExpiryId`)
+  have Hclaim0 : claim ≠ 0 := by
+    intro h; apply Hif; first | exact h | (subst h; rfl) | simp [h]
   -- `if l := s.lessor.Lookup(lease.LeaseID(lid)); l == nil || l.Remaining() > 0 { return nil }`:
   -- a reader of the lessor at a lower bound `m`, its slot borrowed from the pool with the thread's
   -- level 0 for the call, the borrow's later stripped by the credit
@@ -187,11 +191,18 @@ theorem EtcdServer.revokeExpiredLease.wp_proof [HasExt clockExt]
   ihave #HF : srvApi.kvLogLb E.γs [] $$ []
   · iunfold srvApi.kvLogLb; iexact HF0
   imod Hid with Hc
+  -- (SPIKE) the expiry evidence `G` (stubbed: stage B's §10 derives it from `Remaining() ≤ 0`)
+  ihave #HGe := expiryEv_get (GF := GF) ρ.kv lid
+  have hx : rqExpiryId rq = some lid := by
+    unfold rqExpiryId; rw [if_pos ⟨Hk, by simpa [rq] using Hclaim0⟩]; rfl
+  ihave Hev : revokeEvOwn ρ.kv rq $$ [Hlc2]
+  · iapply (revokeEvOwn_some ρ.kv rq lid hx).2
+    iframe Hlc2 HGe
   wp_apply hRR ctx cd tok «$a1_ptr» rq (fun _ _ => iprop(True)) [] rfl
       (apply.irrDepthOk_of_txnW_none rfl)
-      $$ [Hltr HRD Hc Hctx Hlib Htk Hspan Hst Header] as %resp %err ⟨Hltr, HRD, Hres⟩
+      $$ [Hltr HRD Hc Hctx Hlib Htk Hspan Hst Header Hev] as %resp %err ⟨Hltr, HRD, Hres⟩
   · iframe # Hltr HRD Hc Hctx Hlib Htk Hspan Hst
-    isplitr
+    isplitl [Hev]
     · rw [hoff]
       iunfold reqPropOkM
       try dsimp only
@@ -204,6 +215,7 @@ theorem EtcdServer.revokeExpiredLease.wp_proof [HasExt clockExt]
         iright; iright; ileft
         isplitr
         · ipureintro; exact ⟨Or.inr ⟨hlm, Hrk⟩, Hshape, rfl⟩
+        iframe Hev
         iapply grantIdOwn_nonGrant ρ.kv rq (by rw [Hk]; intro hk; cases hk)
       ipureintro; rfl
     iexists _; iexact Header

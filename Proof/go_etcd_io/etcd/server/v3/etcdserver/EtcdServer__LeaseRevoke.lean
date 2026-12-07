@@ -194,7 +194,10 @@ theorem EtcdServer.LeaseRevoke.wp_proof
           iright; iright; ileft
           isplitr
           · ipureintro; exact ⟨Or.inr ⟨hlm, Hrk⟩, Hshape, rfl⟩
-          iapply grantIdOwn_nonGrant ρ.kv rq (by rw [Hk]; intro hk; cases hk)
+          isplitr
+          · iapply grantIdOwn_nonGrant ρ.kv rq (by rw [Hk]; intro hk; cases hk)
+          -- (SPIKE) a client's revocation is unclaimed: no credit, no evidence
+          iapply revokeEvOwn_unclaimed ρ.kv rq rfl
         ipureintro; rfl
       iexists _; iexact Header
     (try wp_auto)

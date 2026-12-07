@@ -969,6 +969,57 @@ theorem grantIdOwn_cmp (γk : KVNames) (rq : apply.IRRModel) (h : compactPropOk 
     ⊢ grantIdOwn (GF := GF) γk rq :=
   grantIdOwn_nonGrant γk rq (by rw [h.1.1]; decide)
 
+/-! ### SPIKE (#90, the deposited-update design's riskiest step, 2026-12-07)
+
+What an expiry revocation hands its commit, so that the revoke arm (`kv_prop_au_grant`) can fire
+the lease's deposited update: a later credit (to strip the deposit's `▷`) and the expiry evidence
+`G`. Throwaway: branch `lease-deposit-spike/2026-12-07`. -/
+
+/-- SPIKE STUB: the expiry evidence `G` of lease `id` (stage B's §10: `realTimeLb` past the lease's
+promise). Abstract: never unfolded outside its instance. -/
+def expiryEv (_γk : KVNames) (_id : w64) : IProp GF := iprop(True) -- SPIKE STUB
+
+instance expiryEv_persistent (γk : KVNames) (id : w64) :
+    Persistent (expiryEv (GF := GF) γk id) := by
+  unfold expiryEv; infer_instance
+
+/-- SPIKE STUB: how the expiry goroutine obtains `G` (stage B's §10 would derive it from
+`Remaining() ≤ 0`'s clock reading). -/
+theorem expiryEv_get (γk : KVNames) (id : w64) : ⊢ expiryEv (GF := GF) γk id := by
+  unfold expiryEv; istart; itrivial -- SPIKE STUB
+
+/-- SPIKE: the lease an expiry revocation (claim-tagged: `revokeExpiredLease`'s) revokes. -/
+def rqExpiryId (rq : apply.IRRModel) : Option w64 :=
+  if apply.dispatchKind rq = .leaseRevoke ∧ rq.leaseRevokeClaim ≠ 0 then rq.leaseRevoke else none
+
+/-- SPIKE: what an expiry revocation hands its commit: a later credit and the expiry evidence. -/
+def revokeEvOwn (γk : KVNames) (rq : apply.IRRModel) : IProp GF :=
+  match rqExpiryId rq with
+  | none => iprop(True)
+  | some id => iprop(£ 1 ∗ expiryEv γk id)
+
+/-- SPIKE: an expiry revocation hands its credit and evidence. -/
+theorem revokeEvOwn_some (γk : KVNames) (rq : apply.IRRModel) (id : w64)
+    (h : rqExpiryId rq = some id) :
+    revokeEvOwn (GF := GF) γk rq ⊣⊢ iprop(£ 1 ∗ expiryEv γk id) := by
+  unfold revokeEvOwn; rw [h]; exact .rfl
+
+/-- SPIKE: an unclaimed revocation (a client's `LeaseRevoke`) hands nothing. -/
+theorem revokeEvOwn_unclaimed (γk : KVNames) (rq : apply.IRRModel)
+    (h : rq.leaseRevokeClaim = 0) : ⊢ revokeEvOwn (GF := GF) γk rq := by
+  have h' : rqExpiryId rq = none := by
+    unfold rqExpiryId; rw [if_neg (fun h' => h'.2 h)]
+  unfold revokeEvOwn; rw [h']
+  istart; itrivial
+
+/-- SPIKE: a request of another kind than a revocation hands nothing. -/
+theorem revokeEvOwn_nonRevoke (γk : KVNames) (rq : apply.IRRModel)
+    (hk : apply.dispatchKind rq ≠ .leaseRevoke) : ⊢ revokeEvOwn (GF := GF) γk rq := by
+  have h' : rqExpiryId rq = none := by
+    unfold rqExpiryId; rw [if_neg (fun h' => hk h'.1)]
+  unfold revokeEvOwn; rw [h']
+  istart; itrivial
+
 end kvGhost
 
 section kvGhostG1
@@ -2003,7 +2054,7 @@ def reqPropOk (γk : KVNames) (rq : apply.IRRModel) (Qr : List EntryModel → IP
         Qr = fun _ => iprop(True)⌝ ∗
       ∃ r : w64, ⌜rq.compaction = some r⌝ ∗ kvRevLbZ γk (sint.Z r + γk.cret)) ∨
     (⌜(grantPropOk γk.lm rq ∨ revokePropOk γk.lm rq) ∧ rqShape γk.lm rq ∧
-      Qr = fun _ => iprop(True)⌝ ∗ grantIdOwn γk rq) ∨
+      Qr = fun _ => iprop(True)⌝ ∗ grantIdOwn γk rq ∗ revokeEvOwn γk rq) ∨
     ⌜primaryPropOk rq ∧ rqShape γk.lm rq ∧ Qr = fun _ => iprop(True)⌝)
 
 /-- The write forms are proposals. -/
