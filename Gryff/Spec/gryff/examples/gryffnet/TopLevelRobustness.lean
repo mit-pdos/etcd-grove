@@ -157,7 +157,7 @@ end gryff_dist
 
 namespace gryff.examples.gryffnet
 
-attribute [local instance] netExts netExtsSemantics netExtsInterp netExts_hasNet
+attribute [local instance] netExts netExtsSemantics netExtsInterp netExts_hasNet netExts_hasClock
 
 /-- See the file header. -/
 def gryff_robust.spec : Prop :=

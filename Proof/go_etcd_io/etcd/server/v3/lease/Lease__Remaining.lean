@@ -21,6 +21,7 @@ open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3.lease lease
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [HasExt clockExt]
 variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
@@ -31,6 +32,7 @@ theorem lease.Lease.Remaining.wp_proof
     lease.Lease.Remaining.spec (GF := GF) (hG := hG) := by
   intro γl l
   wp_start as ⟨#Hlo, Htt, %Hb⟩
+  imod machineClockLb_min with #Hmclk
   iunfold isLeaseObj at Hlo
   icases Hlo with ⟨%Hnn, -, -, #HexG, -, #Hpe⟩
   icases Hpe $$ %Hb with ⟨%γe, #Hpe⟩
@@ -51,7 +53,7 @@ theorem lease.Lease.Remaining.wp_proof
   wp_apply hIZ $$ [$He] as %b He
   wp_if_destruct
   · -- the expiry set: the time until it
-    wp_apply _root_.Perennial.time.wp_Until as %d -
+    wp_apply (_root_.Perennial.time.wp_Until _) $$ [$Hmclk] as %d -
     iapply wp_fupd
     wp_apply (sync.RWMutex.wp_RUnlock (lsF go!"expiryMu" l) (leaseExpiry l)) $$ [$Hlk He] as Hslot
     · inext; iunfold leaseExpiry; iexists e; iexact He

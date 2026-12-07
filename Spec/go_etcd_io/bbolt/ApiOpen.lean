@@ -80,7 +80,8 @@ def openOpts (hd : OpenHold GF) (opts : Loc) (dq : DFrac) (o : OptsM) : IProp GF
   | .inv _ _ _ => optsAtSyncs opts dq o
 
 /-- **What `Open` takes of the name and the file, by the holder**: the caller's whole claim and the
-file (`nameHolds`), or a directory at the name (then `Open` fails: R7); or the caller's part of the claim (`osCrOwn`) and the atomic update over the
+file (`nameHolds`), or a directory at the name (then `Open` fails: R7), or a path `d/b` that does not fit
+(`¬ PathFits`: then `Open` fails too, `os.OpenFile` failing with no effect; #88 option (e)); or the caller's part of the claim (`osCrOwn`) and the atomic update over the
 invariant's share `r` of it and the file as a crash leaves it (`openFileC`), at `boltAuMaskC N`,
 committed (by `Open`'s first use of an existing file, or by `os.OpenFile`'s create of an absent one)
 with the database's crash record at `(D, D)` and the invariant's share of the claim as the outcome
@@ -89,16 +90,23 @@ with the database's crash record at `(D, D)` and the invariant's share of the cl
 once, so that the caller's update can open an invariant whose crash branch only `notCrashed` excludes (the
 restart's lent rows, `srvFilesLent`); `Open` opens it at each of `os.OpenFile`'s attempts
 (`os.OpenFile.specCreateSnc`) and at the commit. -/
-def openHold (hd : OpenHold GF) (N : Namespace) (j : Ino) (b : GoString) (h : NamesH) (D : Data) :
-    IProp GF :=
+def openHold (hd : OpenHold GF) (N : Namespace) (d : GoString) (j : Ino) (b : GoString) (h : NamesH)
+    (D : Data) : IProp GF :=
   match hd with
   | .caller _ => iprop(osNames j (.only [b]) (DFrac.own 1) h ∗
-      (nameHolds h b D ∨ ⌜∃ J, h.cur !! b = some (.dir J)⌝))
+      (nameHolds h b D ∨ ⌜∃ J, h.cur !! b = some (.dir J)⌝ ∨ ⌜¬ PathFits (child d b)⌝))
   | .inv qo r Q => iprop(osCrOwn j b h qo ∗
       osAUnc iprop(osNames j (.only [b]) (DFrac.own r) h ∗ openFileC h b D)
         (fun x : BoltName × Option (Nat × Nat × Ino) × Ino => iprop(⌜x.1.ns = N ∧ crIno b h x.2.1 x.2.2⌝ ∗
           boltCrashRec x.1 x.2.2 D D ∗ crOut j b h (DFrac.own r) x.2.1))
         (fun x => Q x.1 x.2.2) (boltAuMaskC N))
+
+/-- **The path fits, on `Open`'s success, at the caller's holder** (#88 option (e)): `PathFits p` at
+`caller` (`Open` does not succeed at a path that does not fit), nothing at `inv`. -/
+def openFits (hd : OpenHold GF) (p : GoString) : Prop :=
+  match hd with
+  | .caller _ => PathFits p
+  | .inv _ _ _ => True
 
 /-- **The caller's claim after `Open`, by the holder**, at the outcome `oc` of `os.OpenFile`: the whole
 claim (`crOut`), or the caller's part (`osCrOutO`). -/

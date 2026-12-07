@@ -1116,8 +1116,10 @@ theorem endedT_metaEnd (st : OsState) (k : Nat) : EndedT st (st.metaEnd k) k :=
   ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
 
 /-- `wp_logStepSWG` whose `hpost` also gets the semantics' own step (`fsSemWithS`'s premise on
-steps, `FsStepSat`; session S3d). -/
-theorem wp_logStepSWGQ (op : String) (v : val) (hv : v.isPanic = false) (R : Roots) (k s0 : Nat) (pc : GoString)
+steps, `FsStepSat`; session S3d), and whose `hF` also sees the directory fds' authority (a step
+on a directory fd, `Unlinkat`/`Rmdirat`: the fd is the state's, on its directory; 2026-12-06,
+#88). -/
+theorem wp_logStepSWGQD (op : String) (v : val) (hv : v.isPanic = false) (R : Roots) (k s0 : Nat) (pc : GoString)
     (q : Qp) (gd : Option (Nat × CallV)) (oF : Nat → MetaOp) (cl : List ClaimW) (curF : Nat → ClaimW → Ents) (F : IProp GF)
     (P : OsState → Prop) (W : val → Bool → Prop) (G : Nat → val → Bool → IProp GF)
     (hne : ∀ c ∈ cl, c.2.1 ≠ .only [])
@@ -1126,8 +1128,11 @@ theorem wp_logStepSWGQ (op : String) (v : val) (hv : v.isPanic = false) (R : Roo
     (hnext : ∀ c ∈ cl, c.2.2.1.next ≤ s0 ∨ WholeG R pc q s0 gd)
     (hdir : ∀ n, (oF n).IsDirOp → WholeG R pc q s0 gd)
     (hadd : ∀ n j b, b ∈ (oF n).adds j → NameOk b)
-    (hF : ∀ st Γn, st.fs.roots = R → NamesCoh (st.fs.treeDur, st.fs.metaLog) Γn →
-      ⊢ gAuth (gooseOsGS (L := L)) (gooseOsGS (L := L)).γn Γn -∗ F -∗ ⌜P st⌝)
+    (hF : ∀ st Γn (Γdf : GMap w64 (Ino × DirPhS)), st.fs.roots = R →
+      NamesCoh (st.fs.treeDur, st.fs.metaLog) Γn →
+      (∀ fd, (Γdf !! fd).map (·.1) = (st.proc.dfds !! fd).map (·.ino)) →
+      ⊢ gAuth (gooseOsGS (L := L)) (gooseOsGS (L := L)).γn Γn -∗
+        gAuth (gooseOsGS (L := L)) (gooseOsGS (L := L)).γdfS Γdf -∗ F -∗ ⌜P st⌝)
     (hprog : ∀ st, FsTreeWf st → st.fs.roots = R → st.proc.calls !! k = some (s0, pc) →
       (q = 1 → ∀ k' s', st.proc.calls !! k' = some s' → callKey R s'.2 = callKey R pc → k' = k) → P st →
       ClaimsAt st cl → ∃ e' st', IsFsStep op v st e' st' ∧ FilesSame st st')
@@ -1219,7 +1224,7 @@ theorem wp_logStepSWGQ (op : String) (v : val) (hv : v.isPanic = false) (R : Roo
   icases gAuth_lookup _ _ _ _ _ _ $$ Has Hs with %hVs
   simp only [histMap, GMap.lookup_singleton_eq, Option.some.injEq, Prod.mk.injEq] at hVs
   obtain ⟨hR, rfl⟩ := hVs
-  icases hF st Γn hR hcoh.2 $$ HAn HF with %hP
+  icases hF st Γn Γdf hR hcoh.2 hc.fds $$ HAn Hadfs HF with %hP
   icases claims_info hcoh.2 cl hne $$ HAn Hcl with %hci
   obtain ⟨hat0, hlk⟩ := hci
   have hat : ClaimsAt st cl := by
@@ -1513,6 +1518,65 @@ theorem wp_logStepSWGQ (op : String) (v : val) (hv : v.isPanic = false) (R : Roo
       · iapply (BigSepL.bigSepL_nil).2; iempintro
 
 
+
+/-- `wp_logStepSWGQD` for a step whose state facts come from the claims alone. -/
+theorem wp_logStepSWGQ (op : String) (v : val) (hv : v.isPanic = false) (R : Roots) (k s0 : Nat) (pc : GoString)
+    (q : Qp) (gd : Option (Nat × CallV)) (oF : Nat → MetaOp) (cl : List ClaimW) (curF : Nat → ClaimW → Ents) (F : IProp GF)
+    (P : OsState → Prop) (W : val → Bool → Prop) (G : Nat → val → Bool → IProp GF)
+    (hne : ∀ c ∈ cl, c.2.1 ≠ .only [])
+    (hwr : ∀ n, ∀ c ∈ cl, ∃ b, c.2.1.Mem b ∧ (oF n).Writes c.1 b)
+    (hslots : ∀ n, ∀ sl ∈ (oF n).slots, ∃ c ∈ cl, c.1 = sl.1 ∧ c.2.1.Mem sl.2)
+    (hnext : ∀ c ∈ cl, c.2.2.1.next ≤ s0 ∨ WholeG R pc q s0 gd)
+    (hdir : ∀ n, (oF n).IsDirOp → WholeG R pc q s0 gd)
+    (hadd : ∀ n j b, b ∈ (oF n).adds j → NameOk b)
+    (hF : ∀ st Γn, st.fs.roots = R → NamesCoh (st.fs.treeDur, st.fs.metaLog) Γn →
+      ⊢ gAuth (gooseOsGS (L := L)) (gooseOsGS (L := L)).γn Γn -∗ F -∗ ⌜P st⌝)
+    (hprog : ∀ st, FsTreeWf st → st.fs.roots = R → st.proc.calls !! k = some (s0, pc) →
+      (q = 1 → ∀ k' s', st.proc.calls !! k' = some s' → callKey R s'.2 = callKey R pc → k' = k) → P st →
+      ClaimsAt st cl → ∃ e' st', IsFsStep op v st e' st' ∧ FilesSame st st')
+    (hpost : ∀ st e' st', FsTreeWf st → st.fs.roots = R → st.proc.calls !! k = some (s0, pc) →
+      (q = 1 → ∀ k' s', st.proc.calls !! k' = some s' → callKey R s'.2 = callKey R pc → k' = k) → P st →
+      ClaimsAt st cl → IsFsStep op v st e' st' →
+      (∃ hh hh', ExtSemantics.step (E := fsExt) GoLocalContext.typeFns op v hh st () e' hh' st' ()) →
+      ∃ w, e' = Val w ∧ FsTreeWf st' ∧
+        ((EndedT st st' k ∧ W w false) ∨
+         (LoggedT st st' k s0 (oF st.fs.nextIno) ∧ W w true)))
+    (hworld : ∀ st e' st' h h' Γb Γm Γf Γt w lg, FsTreeWf st → st.fs.roots = R →
+      st.proc.calls !! k = some (s0, pc) → (q = 1 → ∀ k' s', st.proc.calls !! k' = some s' → callKey R s'.2 = callKey R pc → k' = k) →
+      P st → ClaimsAt st cl → IsFsStep op v st e' st' → e' = Val w → W w lg →
+      (lg = false → EndedT st st' k) → (lg = true → LoggedT st st' k s0 (oF st.fs.nextIno)) →
+      HeapRendered st st' h h' → MapsFresh st st' h →
+      ⊢ osWorld (L := L) st Γb Γm Γf Γt h ==∗ ∃ Γb' Γm' Γf' Γt',
+        osWorld (L := L) st' Γb' Γm' Γf' Γt' h' ∗ G st.fs.nextIno w lg)
+    (htree : ∀ st e' st', FsTreeWf st → st.fs.roots = R → st.proc.calls !! k = some (s0, pc) → P st →
+      ClaimsAt st cl → IsFsStep op v st e' st' → LoggedT st st' k s0 (oF st.fs.nextIno) →
+      let o := oF st.fs.nextIno
+      (∀ x, x ∈ o.apply st.tree → x ∈ st.tree ∨ x ∈ o.newDirs) ∧
+      (∀ J ∈ o.newDirs, J ∉ st.tree) ∧
+      (¬ o.IsDirOp → OpOk st.tree o ∧ ∀ j b i, o = .create j b i → ∀ t,
+        t ≤ st.fs.metaLog.length → ¬ Named (prefTree st.fs.treeDur st.fs.metaLog t) i) ∧
+      (∀ c ∈ cl, restrictN c.2.1 (entsOf (o.apply st.tree) c.1) = curF st.fs.nextIno c) ∧
+      (∃ rj ∈ R, IsUnder rj.1 pc ∧ ∀ c ∈ cl, ReachFrom st.tree rj.2 c.1))
+    (hE : ↑osN ⊆ E) (hE' : ↑osShN ⊆ E) (Φ : val → IProp GF)
+    (hO : op ≠ "OutClose" := by decide)
+    (hl : ¬ LockOp op := by simp [LockOp]) (hM : op ≠ "Mmap" := by decide)
+    (hn : ¬ StallOp op := by first | decide | (simp only [StallOp]; decide) | simp_all [StallOp]) :
+    ⊢ osInv (L := L) -∗ osSharedInv (L := L) R -∗ F -∗
+      ([∗list] c ∈ cl, osNames (L := L) c.1 c.2.1 (DFrac.own 1) c.2.2.1) -∗
+      osCallSG (L := L) k s0 pc q gd -∗
+      (∀ w, osCallPermG (L := L) (callKey R pc) q gd -∗ F -∗
+        ((⌜W w false⌝ ∗ (∃ n, G n w false) ∗
+            [∗list] c ∈ cl, osNames (L := L) c.1 c.2.1 (DFrac.own 1) c.2.2.1) ∨
+         (⌜W w true⌝ ∗ ∃ n x, G n w true ∗ osLogged (L := L) x ⟨oF n, s0⟩ ∗
+           ([∗list] c ∈ cl, osNames (L := L) c.1 c.2.1 (DFrac.own 1)
+             (c.2.2.1.log x ⟨oF n, s0⟩ (curF n c))) ∗
+           [∗list] J ∈ (oF n).newDirs, ∃ hJ, osNames (L := L) J (.except []) (DFrac.own 1) hJ ∗
+             ⌜hJ.cur = ∅ ∧ hJ.next = x + 1⌝)) -∗ Φ w) -∗
+      WP (ExternalOp fsExt.name op (Val v)) @ s; E {{ Φ }} := by
+  iintro #Hinv #Hsi HF Hcl Hk HΦ1
+  iapply wp_logStepSWGQD op v hv R k s0 pc q gd oF cl curF F P W G hne hwr hslots hnext hdir hadd
+    (fun st Γn _ hR hcoh _ => by iintro HA _ HF; iapply hF st Γn hR hcoh $$ HA HF)
+    hprog hpost hworld htree hE hE' Φ hO hl hM hn $$ Hinv Hsi HF Hcl Hk HΦ1
 
 /-- **A step that logs `o` for the call `k`** (or only ends it), the claims `cl` (whole) written:
 from what it finds of the state (`P`, given by the caller's resources `F` through the claims'
@@ -2001,6 +2065,95 @@ theorem wp_logStepSG (op : String) (v : val) (hv : v.isPanic = false) (R : Roots
   iapply HΦ $$ %w Hq HF
   icases Hp with (Hp | ⟨%hW, %n, %x, Hp⟩)
   · ileft; iexact Hp
+  · iright
+    isplitr
+    · ipureintro; exact hW
+    · iexists x; iexact Hp
+
+/-- **A step that logs `o` for the call `k`** (`wp_logStepSG`), whose `hF` also sees the directory
+fds' authority and whose `hpost` also gets the semantics' own step (`wp_logStepSWGQD`): the calls on
+a directory fd (`Unlinkat`, `Rmdirat`; 2026-12-06, #88), their errno witnessed where `NoIoErr`
+restricts the step. -/
+theorem wp_logStepSGD (op : String) (v : val) (hv : v.isPanic = false) (R : Roots) (k s0 : Nat) (pc : GoString)
+    (q : Qp) (gd : Option (Nat × CallV)) (o : MetaOp) (cl : List ClaimW) (F : IProp GF) (P : OsState → Prop)
+    (W : val → Bool → Prop) (Wt : val → Prop)
+    (hne : ∀ c ∈ cl, c.2.1 ≠ .only [])
+    (hwr : ∀ c ∈ cl, ∃ b, c.2.1.Mem b ∧ o.Writes c.1 b)
+    (hslots : ∀ sl ∈ o.slots, ∃ c ∈ cl, c.1 = sl.1 ∧ c.2.1.Mem sl.2)
+    (hnext : ∀ c ∈ cl, c.2.2.1.next ≤ s0 ∨ WholeG R pc q s0 gd)
+    (hdir : o.IsDirOp → WholeG R pc q s0 gd)
+    (hadd : ∀ j b, b ∈ o.adds j → NameOk b)
+    (hF : ∀ st Γn (Γdf : GMap w64 (Ino × DirPhS)), st.fs.roots = R →
+      NamesCoh (st.fs.treeDur, st.fs.metaLog) Γn →
+      (∀ fd, (Γdf !! fd).map (·.1) = (st.proc.dfds !! fd).map (·.ino)) →
+      ⊢ gAuth (gooseOsGS (L := L)) (gooseOsGS (L := L)).γn Γn -∗
+        gAuth (gooseOsGS (L := L)) (gooseOsGS (L := L)).γdfS Γdf -∗ F -∗ ⌜P st⌝)
+    (hprog : ∀ st, FsTreeWf st → st.fs.roots = R → st.proc.calls !! k = some (s0, pc) →
+      (q = 1 → ∀ k' s', st.proc.calls !! k' = some s' → callKey R s'.2 = callKey R pc → k' = k) → P st →
+      ClaimsAt st cl → ∃ e' st', IsFsStep op v st e' st' ∧ FilesSame st st')
+    (hpost : ∀ st e' st', FsTreeWf st → st.fs.roots = R → st.proc.calls !! k = some (s0, pc) →
+      (q = 1 → ∀ k' s', st.proc.calls !! k' = some s' → callKey R s'.2 = callKey R pc → k' = k) → P st →
+      ClaimsAt st cl → IsFsStep op v st e' st' → ∃ w, e' = Val w ∧
+        ((st' = st.metaEnd k ∧ W w false) ∨
+         (LoggedFrom st st' k s0 o ∧ (∀ x, x ∈ o.apply st.tree → x < st'.fs.nextIno) ∧ W w true)))
+    (hwit : ∀ st e' st', FsTreeWf st → st.fs.roots = R → st.proc.calls !! k = some (s0, pc) → P st →
+      ClaimsAt st cl → IsFsStep op v st e' st' →
+      (∃ hh hh', ExtSemantics.step (E := fsExt) GoLocalContext.typeFns op v hh st () e' hh' st' ()) →
+      ∀ w, e' = Val w → Wt w)
+    (htree : ∀ st, FsTreeWf st → st.fs.roots = R → P st → ClaimsAt st cl →
+      TreeWf R (o.apply st.tree) ∧ (∀ i, Named (o.apply st.tree) i → Named st.tree i) ∧
+      (∀ x, x ∈ o.apply st.tree → x ∈ st.tree ∨ x ∈ o.newDirs) ∧
+      (∀ J ∈ o.newDirs, J ∉ st.tree) ∧
+      (¬ o.IsDirOp → OpOk st.tree o ∧ ∀ j b i, o = .create j b i → ∀ t,
+        t ≤ st.fs.metaLog.length → ¬ Named (prefTree st.fs.treeDur st.fs.metaLog t) i) ∧
+      (∀ c ∈ cl, restrictN c.2.1 (entsOf (o.apply st.tree) c.1) = c.2.2.2) ∧
+      (∃ rj ∈ R, IsUnder rj.1 pc ∧ ∀ c ∈ cl, ReachFrom st.tree rj.2 c.1))
+    (hE : ↑osN ⊆ E) (hE' : ↑osShN ⊆ E) (Φ : val → IProp GF)
+    (hO : op ≠ "OutClose" := by decide) (hl : ¬ LockOp op := by simp [LockOp])
+    (hM : op ≠ "Mmap" := by decide)
+    (hn : ¬ StallOp op := by first | decide | (simp only [StallOp]; decide) | simp_all [StallOp]) :
+    ⊢ osInv (L := L) -∗ osSharedInv (L := L) R -∗ F -∗
+      ([∗list] c ∈ cl, osNames (L := L) c.1 c.2.1 (DFrac.own 1) c.2.2.1) -∗
+      osCallSG (L := L) k s0 pc q gd -∗
+      (∀ w, osCallPermG (L := L) (callKey R pc) q gd -∗ F -∗
+        ((⌜W w false ∧ Wt w⌝ ∗ [∗list] c ∈ cl, osNames (L := L) c.1 c.2.1 (DFrac.own 1) c.2.2.1) ∨
+         (⌜W w true ∧ Wt w⌝ ∗ ∃ x, osLogged (L := L) x ⟨o, s0⟩ ∗
+           ([∗list] c ∈ cl, osNames (L := L) c.1 c.2.1 (DFrac.own 1)
+             (c.2.2.1.log x ⟨o, s0⟩ c.2.2.2)) ∗
+           [∗list] J ∈ o.newDirs, ∃ hJ, osNames (L := L) J (.except []) (DFrac.own 1) hJ ∗
+             ⌜hJ.cur = ∅ ∧ hJ.next = x + 1⌝)) -∗ Φ w) -∗
+      WP (ExternalOp fsExt.name op (Val v)) @ s; E {{ Φ }} := by
+  iintro #Hinv #Hsi HF Hcl Hk HΦ
+  iapply wp_logStepSWGQD op v hv R k s0 pc q gd (fun _ => o) cl (fun _ c => c.2.2.2) F P
+    (fun w lg => W w lg ∧ Wt w) (fun _ _ _ => emp) hne (fun _ => hwr) (fun _ => hslots) hnext (fun _ => hdir) (fun _ => hadd) hF hprog
+    (fun st e' st' hw hR hcall hsole hP hat Hst Hsem => by
+      obtain ⟨w, rfl, hres⟩ := hpost st e' st' hw hR hcall hsole hP hat Hst
+      have hwt := hwit st _ st' hw hR hcall hP hat Hst Hsem w rfl
+      rcases hres with ⟨rfl, hW⟩ | ⟨hlf, hlt, hW⟩
+      · exact ⟨w, rfl, fsTreeWf_metaEnd hw k, .inl ⟨endedT_metaEnd st k, hW, hwt⟩⟩
+      · obtain ⟨htw, hnm, -⟩ := htree st hw hR hP hat
+        exact ⟨w, rfl, hlf.wf hw (hR ▸ htw) hnm hlt, .inr ⟨hlf.toT, hW, hwt⟩⟩)
+    (fun st e' st' h h' Γb Γm Γf Γt w lg hw hR hcall hsole hP hat Hst _ _ _ _ Hr Hfr => by
+      have hs : FilesSame st st' := by
+        obtain ⟨w', -, hres⟩ := hpost st e' st' hw hR hcall hsole hP hat Hst
+        rcases hres with ⟨rfl, -⟩ | ⟨hlf, -, -⟩
+        · exact filesSame_metaEnd st k
+        · exact hlf.same
+      iintro Hw
+      imod osWorld_filesSame hs Hr Hfr $$ Hw with Hw
+      imodintro
+      iexists Γb, Γm, Γf, Γt
+      iframe)
+    (fun st _ _ hw hR _ hP hat _ _ => by
+      obtain ⟨-, -, h3⟩ := htree st hw hR hP hat
+      exact h3)
+    hE hE' Φ hO hl hM hn $$ Hinv Hsi HF Hcl Hk
+  iintro %w Hq HF Hp
+  iapply HΦ $$ %w Hq HF
+  icases Hp with (⟨%hW, -, Hp⟩ | ⟨%hW, %n, %x, -, Hp⟩)
+  · ileft; isplitr
+    · ipureintro; exact hW
+    · iexact Hp
   · iright
     isplitr
     · ipureintro; exact hW

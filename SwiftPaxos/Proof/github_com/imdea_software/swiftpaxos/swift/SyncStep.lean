@@ -20,7 +20,7 @@ namespace Perennial.github_com.imdea_software.swiftpaxos
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode Net Dsv
 
 attribute [local instance] netShaExts netShaExtsSemantics netShaExtsInterp
-  GooseGlobalGS.gooseInvGS netShaExts_has netShaExts_hasSha256
+  GooseGlobalGS.gooseInvGS netShaExts_has netShaExts_hasSha256 netShaExts_hasClock
 
 /-- The view after taking ballot `b'`'s `MSync` of order `o`. -/
 def swift.LView.tookSync (w : swift.LView) (b' : Nat) (o : List sp.CmdId) : swift.LView :=

@@ -88,7 +88,7 @@ namespace EtcdGrove
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 
-attribute [local instance] etcdFsExts etcdFsExtsStall etcdFsExtsInterp etcdFsExts_hasIdIssue etcdFsExts_hasReflect
+attribute [local instance] etcdFsExts etcdFsExtsStall etcdFsExtsInterp etcdFsExts_hasIdIssue etcdFsExts_hasReflect etcdFsExts_hasClock
   etcdFsExts_hasFs etcdFsSemStall etcdFsSemOk etcdFsNoErr
 
 /-! ## The ghost-state bundle -/
@@ -114,7 +114,7 @@ instance mvccfullGF_gooseGpreS : GooseGpreS mvccfullGF where
   goose_preG_iris := ⟨⟨⟨1, rfl⟩, ⟨2, rfl⟩, ⟨3, rfl⟩⟩, ⟨⟨4, rfl⟩⟩⟩
   goose_preG_heap := ⟨⟨5, rfl⟩⟩
   goose_preG_proph := ⟨⟨⟨6, rfl⟩⟩⟩
-  goosePreGExts := (⟨mvccfullGF_allG⟩, ⟨mvccfullGF_allG⟩, (), PUnit.unit)
+  goosePreGExts := (⟨mvccfullGF_allG⟩, ⟨mvccfullGF_allG⟩, (), mvccfullGF_allG, PUnit.unit)
   goose_preG_go_state := ⟨@GhostVarG.mk _ _ ⟨7, rfl⟩⟩
   goosePreGAllG := mvccfullGF_allG
 
@@ -171,8 +171,8 @@ theorem mvccfull_adequate_below [lctx : GoLocalContext] [sem : go.Semantics]
     (∀ e2, e2 ∈ t2 → RealNotStuck e2 σ2) ∧
     (∀ e2, e2 ∈ t2 → ¬ UnrecoveredPanic e2) := by
   refine goose_adequacy_below (GF := mvccfullGF) (n + 1) T (mvccfullProgram r) σ g
-    (fun v => v = #()) (fun p h => intoVal_ne_PanicV () p h.symm) ⟨trivial, trivial, trivial, trivial⟩
-    ⟨trivial, Hfs, trivial, trivial⟩
+    (fun v => v = #()) (fun p h => intoVal_ne_PanicV () p h.symm) ⟨trivial, trivial, trivial, trivial, trivial⟩
+    ⟨trivial, Hfs, trivial, trivial, trivial⟩
     ?_ n κs t2 σ2 Hsteps (Nat.lt_succ_self n) Hthreads
   intro hG HN HT HL
   obtain ⟨G, ⟨fl, lc, nh, gs, th, cr⟩⟩ := hG

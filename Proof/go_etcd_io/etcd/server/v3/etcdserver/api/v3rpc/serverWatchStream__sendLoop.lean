@@ -46,6 +46,7 @@ open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3.etcdserver.api
 
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [HasExt clockExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
@@ -968,7 +969,8 @@ local macro "watch_resp" : tactic => `(tactic| (
   icases HrI with ⟨%HwvI, %ps, #Hps, %Hpsl, Hevs⟩
   ihave %Hpsn := ownSlice_len _ _ _ $$ Hps
   wp_auto
-  wp_apply time.wp_Now as %tm -
+  wp_apply (time.wp_Now _) $$ [Hmclk] as %tm -
+  all_goals try iexact Hmclk
   wp_apply (wp_slice_make2 (V := Loc) wv.Events'.len) as %esl ⟨Hesl, Hecap⟩
   · ipureintro; exact Hpsn.2
   wp_apply sync.RWMutex.wp_RLock (v3rpc.swsF sws go!"mu") (v3rpc.swsMu r.pm r.vm r.fm r.γpk) $$ [Hmu]
@@ -1246,7 +1248,8 @@ local macro "watch_resp" : tactic => `(tactic| (
           iframe HPm HVm HFm
           iframe Hvm3
           ipureintro; exact HVF3
-        wp_apply time.wp_Since as %du -
+        wp_apply (time.wp_Since _) $$ [Hmclk] as %du -
+        all_goals try iexact Hmclk
         wp_apply hSecP _ du $$ [totalDur] as %fs totalDur
         · iframe totalDur; try iframe #
         observe hs1 Ho1
@@ -1605,7 +1608,8 @@ local macro "ctrl_created" X:term : tactic => `(tactic| (
     (try wp_auto)
     wp_apply (wp_mapDelete pendL PM $X go_etcd_io.etcd.server.v3.storage.mvcc.WatchID.ty
       (go.GoType.SliceType (go.GoType.PointerType etcdserverpb.WatchResponse.ty))) $$ HPM as HPM
-    wp_apply time.wp_Since as %du -
+    wp_apply (time.wp_Since _) $$ [Hmclk] as %du -
+    all_goals try iexact Hmclk
     wp_apply hSec du as %fs -
     observe hs3 Ho3
     (try wp_auto)
@@ -1733,7 +1737,8 @@ set_option hygiene false in
 /-- **The rest of the control case** (from `start := time.Now()`), after the drain of a `Created`
 response or without it (unit W-K). -/
 local macro "ctrl_rest" : tactic => `(tactic| (
-  wp_apply time.wp_Now as %tm -
+  wp_apply (time.wp_Now _) $$ [Hmclk] as %tm -
+  all_goals try iexact Hmclk
   rw [Hsi]
   wp_auto
   ihave HDn : Dn D.length m $$ [Hcw Hat]
@@ -1797,7 +1802,8 @@ local macro "ctrl_rest" : tactic => `(tactic| (
         by_cases hw : m.watchId = W64 (-1)
         · simp only [hw, _root_.decide_true, Bool.not_true, ↓reduceIte]
           wp_auto
-          wp_apply time.wp_Since as %du -
+          wp_apply (time.wp_Since _) $$ [Hmclk] as %du -
+          all_goals try iexact Hmclk
           wp_apply hSec du as %fs -
           observe hs3 Ho3
           wp_auto
@@ -1887,7 +1893,7 @@ variable [mvcc_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
 set_option linter.unusedVariables false in
 set_option maxHeartbeats 0 in
 set_option maxRecDepth 100000 in
-theorem v3rpc.serverWatchStream.sendLoop.wp_proof
+theorem v3rpc.serverWatchStream.sendLoop.wp_proof [HasExt clockExt]
     (hHdr : v3rpc.serverWatchStream.newResponseHeader.spec (GF := GF) (hG := hG))
     (hGPI : v3rpc.GetProgressReportInterval.spec (GF := GF) (hG := hG))
     (hICE : v3rpc.isClientCtxErr.spec (GF := GF) (hG := hG))
@@ -1916,6 +1922,7 @@ theorem v3rpc.serverWatchStream.sendLoop.wp_proof
       (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.mvcc.watchableStore.ty) #wsl :=
     fun wsl => (hShapes.2.1 wsl).1.2.2.2.2.1
   wp_start as ⟨#Hsws, Hst, Hcons, Hwc, HA, %Hiv', Hmu, Htt, Hrdr⟩
+  imod machineClockLb_min with #Hmclk
   obtain ⟨Hiv, HT5⟩ := Hiv'
   have : ∀ ws γ ι, Persistent (mvcc.api.isMvccWatchStream (GF := GF) ws γ ι) := hP.2.1
   have : ∀ ι n, Persistent (mvcc.api.wsSentLb (GF := GF) ι n) := hP.2.2.1
@@ -2217,7 +2224,7 @@ theorem v3rpc.serverWatchStream.sendLoop.wp_proof
     inext
     iintro %tv -
     wp_auto
-    wp_apply time.wp_Now as %tm -
+    wp_apply (time.wp_Now _) $$ [$Hmclk] as %tm -
     wp_apply sync.RWMutex.wp_Lock_guard (v3rpc.swsF sws go!"mu") (v3rpc.swsMu r.pm r.vm r.fm r.γpk) $$ []
       as ⟨Hlk, HP⟩
     · iframe #
@@ -2282,7 +2289,7 @@ theorem v3rpc.serverWatchStream.sendLoop.wp_proof
       iframe
       iframe Hvm
       ipureintro; exact HVF
-    wp_apply time.wp_Since as %du -
+    wp_apply (time.wp_Since _) $$ [$Hmclk] as %du -
     wp_apply hSec du as %fs -
     observe hs4 Ho4
     wp_auto

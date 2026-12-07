@@ -20,13 +20,13 @@ namespace EtcdGrove
 namespace k8s_authz
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
-attribute [local instance] idIssueExts idIssueExtsSemantics idIssueExtsInterp idIssueExts_hasExt
+attribute [local instance] idIssueExts idIssueExtsSemantics idIssueExtsInterp idIssueExts_hasExt idIssueExts_hasClock
 
 open Robustness
 
 theorem k8s_authz_robust.premisesSat : assumption_sat% k8s_authz_robust.spec := by
   intros
-  exact ⟨freshState ((∅ : IdIssueState), ((), ())), ⟨((), ((), ())), ∅⟩, 0,
+  exact ⟨freshState ((∅ : IdIssueState), ((), default, ())), ⟨((), ((), default, ())), ∅⟩, 0,
     (robustStart_one (fresh_freshState _) (by exts_init) (by exts_init)).1⟩
 
 end k8s_authz

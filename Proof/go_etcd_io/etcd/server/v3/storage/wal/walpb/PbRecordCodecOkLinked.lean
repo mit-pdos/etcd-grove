@@ -58,7 +58,7 @@ variable [go_etcd_io.raft.v3.Assumptions]
 variable [go_etcd_io.raft.v3.raftpb.Assumptions]
 
 /-- **`walpb.Record`'s generated methods meet `PbCodecOk`**, over their linked proofs. -/
-theorem pbRecordC_codecOk_linked : PbCodecOk (pbRecordC (GF := GF)) :=
+theorem pbRecordC_codecOk_linked [HasExt clockExt] : PbCodecOk (pbRecordC (GF := GF)) :=
   pbRecordC_codecOk
     walfs.go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.wp_PbModelSize
     walfs.go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.wp_PbModelAppend

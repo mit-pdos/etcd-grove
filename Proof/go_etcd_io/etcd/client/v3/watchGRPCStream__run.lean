@@ -53,6 +53,7 @@ open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.api.v3 go_etcd_io.etcd.cache.v3
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [HasExt clockExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
@@ -86,6 +87,7 @@ theorem watchGRPCStream.run.wp_proof
   intro V0 G callSl m0 s0 rc γrc
   wp_start as ⟨#HW0, #HG0, #Hco, Hsub, Hm0, Hres, Hs0, HcE, Hrc, Hrcb, Hgen, Hrcons, Hprod0, Hep0, Hdn,
     Had, Htt, Hwsa⟩
+  imod machineClockLb_min with #Hmclk
   ihave #HG' := HG0
   iunfold isWGS at HG'
   icases HG' with ⟨%Hwgs, -, #Hsf0, #Hlg0, #Fowner, #Fremote0, #FcallOpts, #Fctx, #FctxKey, #Fcancel,
@@ -341,7 +343,7 @@ theorem watchGRPCStream.run.wp_proof
           ihave #Hnf : (□ ∀ Φ : val → IProp GF, ▷ (∀ t : _root_.Perennial.time.Time, Φ #t) -∗
               WP (App (Val #(functions _root_.Perennial.time.Now [])) (Val #())) {{ Φ }}) $$ []
           · imodintro; iintro %Φ' HΦ'
-            wp_apply time.wp_Now as %t1 -
+            wp_apply (time.wp_Now _) $$ [$Hmclk] as %t1 -
             iapply HΦ'
           wp_apply wp_bufLogger G.wgs «$r0_ptr» V.lg P0.key P0.ed _ $$ [] as %bl #Hbl
           · iframe Hnf end' key Flg Hlg

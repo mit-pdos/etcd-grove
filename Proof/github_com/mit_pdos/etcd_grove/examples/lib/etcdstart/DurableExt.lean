@@ -36,7 +36,7 @@ namespace EtcdGrove
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 
-attribute [local instance] durableExts durableExtsSemantics durableExtsInterp durableExts_hasExt
+attribute [local instance] durableExts durableExtsSemantics durableExtsInterp durableExts_hasExt durableExts_hasClock
 
 /-! ## The ghost-state bundle -/
 
@@ -66,7 +66,7 @@ instance durableGF_gooseGpreS : GooseGpreS durableGF where
   goose_preG_iris := ⟨⟨⟨1, rfl⟩, ⟨2, rfl⟩, ⟨3, rfl⟩⟩, ⟨⟨4, rfl⟩⟩⟩
   goose_preG_heap := ⟨⟨5, rfl⟩⟩
   goose_preG_proph := ⟨⟨⟨6, rfl⟩⟩⟩
-  goosePreGExts := (⟨durableGF_allG⟩, (), PUnit.unit)
+  goosePreGExts := (⟨durableGF_allG⟩, (), durableGF_allG, PUnit.unit)
   goose_preG_go_state := ⟨@GhostVarG.mk _ _ ⟨7, rfl⟩⟩
   goosePreGAllG := durableGF_allG
 
@@ -100,7 +100,7 @@ theorem durable_init_adequate [hPre : GooseGpreS GF] [lctx : GoLocalContext]
         init body φ) :
     (∀ v t2', t2 = Val v :: t2' → φ v) ∧ (∀ e2, e2 ∈ t2 → RealNotStuck e2 σ2) ∧
       (∀ e2, e2 ∈ t2 → ¬ UnrecoveredPanic e2) := by
-  refine init_adequate_start (GF := GF) init body φ hφ σ g ⟨trivial, trivial, trivial⟩ ⟨trivial, trivial, trivial⟩ Hlctx Hinit
+  refine init_adequate_start (GF := GF) init body φ hφ σ g ⟨trivial, trivial, trivial, trivial⟩ ⟨trivial, trivial, trivial, trivial⟩ Hlctx Hinit
     Hthreads n κs t2 σ2 Hsteps ?_
   intro hG HN HT
   obtain ⟨getInit, I, Hinitwp, Hbody⟩ := Hprog hG HN HT

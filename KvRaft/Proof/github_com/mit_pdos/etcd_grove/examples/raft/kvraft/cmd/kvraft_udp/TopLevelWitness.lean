@@ -42,11 +42,11 @@ theorem kvraft_udp_robust.premisesSat
   intros
   refine ⟨{ exampleConfig with voters := 1 }, go!"/var/lib/kvraft",
     [(go!"10.0.0.1:7001", freshState ((default : Net.NetLocal), (fsOneRoot go!"/var/lib/kvraft",
-      ((default : Udp.UdpLocal), ((), ())))))],
-    freshState ((default : Net.NetLocal), (fsOneRoot go!"/var/lib/kvraft", ((default : Udp.UdpLocal), ((), ())))),
-    (⟨((default : Net.NetGlobal), ((), ((default : Udp.UdpGlobal), ((), ())))), ∅⟩ : GlobalState),
+      ((default : Udp.UdpLocal), ((), default, ())))))],
+    freshState ((default : Net.NetLocal), (fsOneRoot go!"/var/lib/kvraft", ((default : Udp.UdpLocal), ((), default, ())))),
+    (⟨((default : Net.NetGlobal), ((), ((default : Udp.UdpGlobal), ((), default, ())))), ∅⟩ : GlobalState),
     ?_, hfips, robustStart_same (σ := freshState ((default : Net.NetLocal), (fsOneRoot go!"/var/lib/kvraft",
-      ((default : Udp.UdpLocal), ((), ()))))) ?_ (fresh_freshState _) ?_ ?_⟩
+      ((default : Udp.UdpLocal), ((), default, ()))))) ?_ (fresh_freshState _) ?_ ?_⟩
   · intro a σ h
     simp only [List.mem_singleton, Prod.mk.injEq] at h
     obtain ⟨rfl, rfl⟩ := h
@@ -54,33 +54,33 @@ theorem kvraft_udp_robust.premisesSat
   · intro m hm
     simp at hm
     rcases hm with h | h <;> subst h <;> rfl
-  · exact ⟨rfl, trivial, rfl, trivial, trivial⟩
-  · exact ⟨rfl, fsInit_fsOneRoot _ kvraftUdpDir_rootForm, rfl, trivial, trivial⟩
+  · exact ⟨rfl, trivial, rfl, trivial, trivial, trivial⟩
+  · exact ⟨rfl, fsInit_fsOneRoot _ kvraftUdpDir_rootForm, rfl, trivial, rfl, trivial⟩
 
 theorem kvraft_udp_robust_example.premisesSat
     (hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off") :
     assumption_sat% kvraft_udp_robust_example.spec := by
   intros
-  refine ⟨freshState ((default : Net.NetLocal), (fsOneRoot go!"/var/lib/kvraft", ((default : Udp.UdpLocal), ((), ())))),
-    freshState ((default : Net.NetLocal), (fsOneRoot go!"/var/lib/kvraft", ((default : Udp.UdpLocal), ((), ())))),
-    freshState ((default : Net.NetLocal), (fsOneRoot go!"/var/lib/kvraft", ((default : Udp.UdpLocal), ((), ())))),
-    freshState ((default : Net.NetLocal), (fsOneRoot go!"/var/lib/kvraft", ((default : Udp.UdpLocal), ((), ())))),
-    freshState ((default : Net.NetLocal), (fsOneRoot go!"/var/lib/kvraft", ((default : Udp.UdpLocal), ((), ())))),
-    freshState ((default : Net.NetLocal), (fsOneRoot go!"/var/lib/kvraft", ((default : Udp.UdpLocal), ((), ())))),
-    (⟨((default : Net.NetGlobal), ((), ((default : Udp.UdpGlobal), ((), ())))), ∅⟩ : GlobalState),
+  refine ⟨freshState ((default : Net.NetLocal), (fsOneRoot go!"/var/lib/kvraft", ((default : Udp.UdpLocal), ((), default, ())))),
+    freshState ((default : Net.NetLocal), (fsOneRoot go!"/var/lib/kvraft", ((default : Udp.UdpLocal), ((), default, ())))),
+    freshState ((default : Net.NetLocal), (fsOneRoot go!"/var/lib/kvraft", ((default : Udp.UdpLocal), ((), default, ())))),
+    freshState ((default : Net.NetLocal), (fsOneRoot go!"/var/lib/kvraft", ((default : Udp.UdpLocal), ((), default, ())))),
+    freshState ((default : Net.NetLocal), (fsOneRoot go!"/var/lib/kvraft", ((default : Udp.UdpLocal), ((), default, ())))),
+    freshState ((default : Net.NetLocal), (fsOneRoot go!"/var/lib/kvraft", ((default : Udp.UdpLocal), ((), default, ())))),
+    (⟨((default : Net.NetGlobal), ((), ((default : Udp.UdpGlobal), ((), default, ())))), ∅⟩ : GlobalState),
     ?_, hfips, robustStart_same (σ := freshState ((default : Net.NetLocal), (fsOneRoot go!"/var/lib/kvraft",
-      ((default : Udp.UdpLocal), ((), ()))))) ?_ (fresh_freshState _) ?_ ?_⟩
+      ((default : Udp.UdpLocal), ((), default, ()))))) ?_ (fresh_freshState _) ?_ ?_⟩
   · intro σ hσ
     have h : σ = freshState ((default : Net.NetLocal), (fsOneRoot go!"/var/lib/kvraft",
-        ((default : Udp.UdpLocal), ((), ())))) := by
+        ((default : Udp.UdpLocal), ((), default, ())))) := by
       simpa using hσ
     subst h
     exact ⟨fsOneRoot_root_mem _, fun c => fsOneRoot_lookup_joinPath _ _ (List.cons_ne_nil _ _)⟩
   · intro m hm
     simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hm
     rcases hm with (h | h | h | h | h) | h <;> subst h <;> rfl
-  · exact ⟨rfl, trivial, rfl, trivial, trivial⟩
-  · exact ⟨rfl, fsInit_fsOneRoot _ kvraftUdpDir_rootForm, rfl, trivial, trivial⟩
+  · exact ⟨rfl, trivial, rfl, trivial, trivial, trivial⟩
+  · exact ⟨rfl, fsInit_fsOneRoot _ kvraftUdpDir_rootForm, rfl, trivial, rfl, trivial⟩
 
 end kvraft_udp
 end EtcdGrove

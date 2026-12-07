@@ -126,7 +126,7 @@ theorem cutLay_abs (C : WalCodec) (Mr : WalMarshal) (d : WalDur) (lay : WalLay) 
   refine
     { names := ?_, cuts := ?_, nameBound := ?_, cut := ?_, metas := ?_, intact := ?_,
       last := ?_, synced := ?_, lastSynced := ?_, fit := ?_, tailStop := ?_, nonempty := ?_,
-      cutPos := ?_, seqName := ?_ }
+      cutPos := ?_, seqName := ?_, tgtPre := fun _ y hy => by simp [cutLay] at hy }
   · simp only [cutLay, List.map_append, List.map_cons, List.map_nil]
     refine ⟨by rw [hents, habs.names.1], List.pairwise_append.2 ⟨habs.names.2, by simp, ?_⟩⟩
     intro a ha b hb
@@ -337,7 +337,7 @@ directory, its segments a strict prefix. -/
 theorem altOk_cut (C : WalCodec) (Mr : WalMarshal) (d : WalDur) (lay : WalLay) (ents : Ents)
     (b : Nat) (g : SegG) (wr : Nat) (habs : WalAbsD C Mr d lay ents) :
     AltOk C Mr d (cutLay lay b g wr) lay :=
-  ⟨⟨ents, habs⟩, rfl, rfl, rfl, ⟨[g], rfl⟩, by simp [cutLay]⟩
+  ⟨⟨ents, habs⟩, rfl, rfl, rfl, ⟨[g], rfl⟩, by simp [cutLay], rfl⟩
 
 end cutlay
 

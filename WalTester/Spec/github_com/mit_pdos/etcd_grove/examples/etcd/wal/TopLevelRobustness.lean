@@ -63,7 +63,7 @@ namespace etcd_wal
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode go_etcd_io.raft.v3 Fs WalEnc WalFs
 
-attribute [local instance] fsExts fsExtsInterp fsExtsSemantics fsExts_hasFs
+attribute [local instance] fsExts fsExtsInterp fsExtsSemantics fsExts_hasFs fsExts_hasClock
 
 section statement
 -- the assumptions are named for the reader

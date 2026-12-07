@@ -98,7 +98,7 @@ theorem wp_osUnlinkS_noDir (R : Roots) (d b c : GoString) (j : Ino) (dq dqn : DF
     simp only [IsFsStep] at Hst
     obtain ⟨p', k', s', hv, -, -, hres⟩ := Hst
     obtain ⟨rfl, rfl⟩ := tokPath_inj hv
-    rcases hres with ⟨i, j0, b0, -, hpar, -⟩ | ⟨e, he0, rfl, rfl⟩
+    rcases hres with ⟨-, i, j0, b0, -, hpar, -⟩ | ⟨e, he0, rfl, rfl⟩
     · rw [parent_child_noDir hc (pathNames_noDir hw hp hb hnd)] at hpar; cases hpar
     · exact ⟨rfl, _, rfl, e, he0, rfl⟩
   iintro #Hinv #Hsi Hp Hn Hk HΦ
@@ -139,7 +139,7 @@ theorem wp_osRmdirS_noDir (R : Roots) (d b c : GoString) (j : Ino) (dq dqn : DFr
     simp only [IsFsStep] at Hst
     obtain ⟨p', k', s', hv, -, -, hres⟩ := Hst
     obtain ⟨rfl, rfl⟩ := tokPath_inj hv
-    rcases hres with ⟨j', j0, b0, -, hpar, -⟩ | ⟨e, he0, rfl, rfl⟩
+    rcases hres with ⟨-, j', j0, b0, -, hpar, -⟩ | ⟨e, he0, rfl, rfl⟩
     · rw [parent_child_noDir hc (pathNames_noDir hw hp hb hnd)] at hpar; cases hpar
     · exact ⟨rfl, _, rfl, e, he0, rfl⟩
   iintro #Hinv #Hsi Hp Hn Hk HΦ

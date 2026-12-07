@@ -70,6 +70,10 @@ theorem backend.batchTxBuffered.Commit.wp_proofCnt
     iframe
     try iframe #
   try simp only [Bool.false_eq_true, ↓reduceIte]
+  icases HY with ⟨%D, HY, (%Hf | #Hsyn)⟩
+  · exact absurd Hf (by decide)
+  ihave HYD : iprop(∃ D : Data, Y D ∗ bSynced γ D) $$ [HY]
+  · iexists D; iframe HY Hsyn
   icases Hcnt with ⟨#Hlb', HWv⟩
   icases Hpost with ⟨%st2, %db2, Hown, Hph2, Hg2, %Hfin⟩
   wp_method_call

@@ -123,9 +123,9 @@ theorem restartRead.wp_proof
   ihave #HL : (∃ L : List (w64 × w64), walSnapsAt ps L ∗
       (⌜L = walValidSnaps (d.H.map WalOpG.toM) d.cut⌝ ∨ WalFs.walTornI (W := W) (tWalDir e.area) 0) : IProp GF)
       $$ []
-  · icases Hps with (#Hps | ⟨#Ht, %L, #Hps⟩)
+  · icases Hps with (#Hps | ⟨#Ht, %H0, %os, -, -, #Hps⟩)
     · iexists _; iframe #; ileft; ipureintro; rfl
-    · iexists L; iframe #
+    · iexists _; iframe #
   iclear Hps
   icases HL with ⟨%L, #Hps, #HLt⟩
   -- the newest valid pair

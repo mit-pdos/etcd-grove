@@ -6,7 +6,7 @@ rest. Lean-first; untrusted.
 -/
 module
 
-public import Proof.os.RemoveAllTop
+public import Proof.os.RemoveAllRec
 
 @[expose] public section
 
@@ -109,13 +109,17 @@ theorem os.RemoveAll.wp_proofAbsentS : os.RemoveAll.specAbsentS (GF := GF) (hG :
       try wp_auto
       simp only [decide_eq_true (show eo = W64 0 from heo), Bool.not_true]
       try wp_auto
-      wp_apply os.model.wp_removeAllFrom_leaf d b R j (DFrac.own qd) dqn h' qc.half hb hnd (.inr hn)
-        $$ [Hp Hn Hperm] as %pe ⟨Hp, Hperm, Hpe, %h'', Hn, %hlo'w⟩
+      wp_stub os.fsFdKind.impl
+      wp_apply wp_osFdKindDirS fd j .idle CoPset.subseteq_top $$ Hos Hfd as Hfd
+      try wp_auto
+      wp_apply os.model.wp_removeAllFrom_leaf fd .idle d b R j (DFrac.own qd) dqn h' qc.half hb hnd
+        (.inr hn) $$ [Hp Hfd Hn Hperm] as %pe ⟨Hp, Hfd, Hperm, Hpe, %h'', Hn, %hlo'w⟩
       · iframe; iframe #
       obtain ⟨hlo', -⟩ := hlo'w
       obtain rfl := hlo'.2 hn
-      wp_apply os.model.wp_closeFd_dir fd j _ $$ [Hfd]
-      · iframe; iframe #
+      try wp_auto
+      wp_stub os.fsDirClose.impl
+      wp_apply wp_osDirCloseS fd j _ CoPset.subseteq_top $$ Hos Hfd as %ec
       by_cases hpn : pe = null
       · rw [decide_eq_true hpn]
         rm_fin qc
@@ -135,6 +139,7 @@ theorem os.RemoveAll.wp_proofDirS : os.RemoveAll.specDirS (GF := GF) (hG := hG) 
   ihave #Hsys := syscall.errnoOk_of_isPkgInit $$ Hsys0
   icases os.osPathS_facts R d _ j b hb $$ Hp with %hpf
   obtain ⟨hd, hp⟩ := hpf
+  icases osPathS_callKey R d _ j $$ Hp with ⟨Hp, %hkd⟩
   ihave Hst : rmAllOut j b J h hJ $$ [Hn HJ]
   · iapply os.rmPresent_out; unfold os.rmPresent; iexists hJ; iframe; ipureintro
     exact EntsSub.refl _
@@ -199,11 +204,22 @@ theorem os.RemoveAll.wp_proofDirS : os.RemoveAll.specDirS (GF := GF) (hG := hG) 
       try wp_auto
       simp only [decide_eq_true (show eo = W64 0 from heo), Bool.not_true]
       try wp_auto
-      wp_apply os.model.wp_removeAllFrom_dir d b j J R qd h hJ (1 : Qp).half (1 : Qp).half t sg hb
-        hbJ hfo hqg $$ [Hp Hst Hperm Hg] as %pe ⟨Hp, Hst, Hperm, Hg, Hpe⟩
+      wp_stub os.fsFdKind.impl
+      wp_apply wp_osFdKindDirS fd j .idle CoPset.subseteq_top $$ Hos Hfd as Hfd
+      try wp_auto
+      ihave Hpool : os.rmPool (GF := GF) [] [] $$ []
+      · iapply os.rmPool_nil
+      wp_apply os.model.wp_removeAllFrom_subDir 0 (os.model.wp_removeAllFrom_sub 0) fd .idle d b j J R
+        qd h hJ [] [] (1 : Qp).half (1 : Qp).half t sg (child d b) (by simp) hb hbJ
+        (os.subCover_filesOnly hfo) (os.clRanked_filesOnly hfo) hqg (hkd b)
+        $$ [Hp Hfd Hst Hpool Hperm Hg] as %pe ⟨Hp, Hfd, Hperm, Hg, Hpe, Hout⟩
       · iframe; iframe #
-      wp_apply os.model.wp_closeFd_dir fd j _ $$ [Hfd]
-      · iframe; iframe #
+      unfold os.rmSubOutP
+      icases Hout with ⟨%P, -, Hst, -⟩
+      ihave Hst := os.rmAllOutP_out _ _ _ _ _ _ $$ Hst
+      try wp_auto
+      wp_stub os.fsDirClose.impl
+      wp_apply wp_osDirCloseS fd j _ CoPset.subseteq_top $$ Hos Hfd as %ec
       by_cases hpn : pe = null
       · rw [decide_eq_true hpn]
         rm_fin (1 : Qp)

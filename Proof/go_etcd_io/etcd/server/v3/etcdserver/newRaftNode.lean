@@ -31,6 +31,7 @@ open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3.etcdserver go_etcd_io
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [HasExt clockExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
@@ -59,6 +60,7 @@ theorem newRaftNode.wp_proof
     newRaftNode.spec (GF := GF) (hG := hG) := by
   intro E node id nl pre ms γs key wal ss cv a0 t0 L₀ commit0 snap0
   wp_start as ⟨#Hlgz, %Hhb, %-⟩
+  imod machineClockLb_min with #Hmclk
   ihave %Hlg := zapLoggerOk_ne_null _ $$ Hlgz
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
@@ -82,7 +84,7 @@ theorem newRaftNode.wp_proof
   wp_apply wp_SetLogger l $$ Hraft
   (try wp_auto)
   -- the struct's components: `new(sync.RWMutex)`, `time.Now()`, the detector, the channels
-  wp_apply time.wp_Now as %t -
+  wp_apply (time.wp_Now _) $$ [$Hmclk] as %t -
   (try wp_auto)
   wp_apply wp_NewTimeoutDetector as %td #Htdi
   (try wp_auto)

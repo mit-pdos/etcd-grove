@@ -1039,3 +1039,25 @@ half of `eg.gen`, to `srvGenPre d L` at `g = 0`.
   `dbNameCrash_created` (boot promise + `osCommitted x` → the live promise after the create), `Server` has what it
   needs at both outcomes. `Server` itself is not proved yet (needs R2).
 - The proof now depends on `Impl.lean`'s `commitCreated` (`meta_file_fsync.go`, pending the user's review).
+
+## `Server` proved over two gap lemmas (H70, 2026-12-07)
+
+`Proof/.../etcdapi/Server.lean` (`Server.wp_proof`), linked (`etcdapi_Server`, `etc/link-lean-first-etcdapi.txt`;
+`Link.lean` builds). Steps: `WellFormed`; `srvBoot_facts` (the boot promise and `db` naming no directory, out of
+`srvCtx`); `Open` at `.inv (some ½) ½ (srvCell ½ ∘ opening)` over `srvOpenAU.law` (`srvOpenAU_hold`);
+`opened_claim` (the claim and its durable promise at both outcomes) and `srvOpened.law`; the server built
+(`s.dir` persisted, `keyInv` allocated with the whole call permission, `s.snapMu` over `snapRes`, `s.mu` over
+`srvMuR`, proved `Fractional` in the file, its slots in a level-0 pool: `srvMu`, `srvSnap`); `Listen.specProto`;
+the accept loop (`Accept.spec_addrOk` with `accept_rdl_au`), each connection forked to `serve` on its `go`
+statement's token (`wp_fork_tok_body`). R4-A's `boltWr γ 1 false` is one more conjunct of `openGot`'s destructuring
+and of `hOpened`'s frame.
+
+Two facts no spec or law gives, isolated as `sorry` lemmas (the only ones):
+- `gap_dirRoot`: the directory is a root of `R`. `srvMuR … 1` holds the path at `own 1` and `snapRes` another
+  `own qd`; with components (`osSpine`) they cannot coexist, so `srvBoot` must say `dir` is a root. Proposed:
+  `srvBoot` gains `⌜(dir, sn.dir) ∈ R⌝` (`srvGen0_alloc` and `srvCrash_law_holds` both have it).
+- `gap_tmpFits`: `PathFits (d.Dir/db.tmp)` (`srvMu`'s conjunct, defrag's R2). Proposed: `Server.spec` takes it
+  as a pure premise, discharged at the top level from the deployment's directory.
+  (Both resolved 2026-12-07: `gap_dirRoot` by `srvBoot`'s root conjunct; `gap_tmpFits` by #88 option (e), change 3:
+  `srvMu` no longer carries it, `server.defrag` takes it from `bolt.Open(db.tmp)`'s `openFits`. `Server` has no
+  `sorry`.)

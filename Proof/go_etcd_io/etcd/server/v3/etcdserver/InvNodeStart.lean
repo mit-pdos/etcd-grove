@@ -137,6 +137,12 @@ inductive RNBoot where
   | restart (σ : StorContents) (cs : ConfStateM) (S : RaftState) (a : Nat) (m : Membership)
       (A₀ : List EntryModel)
 
+/-- (hF0e S3e, #84 7472439108) **Whether the boot is a first start**: `true` at `fresh`, `false` at a restart
+(the fresh flag of the loop's half of the crash-aware view, `rnWalViewKF`, that `newRaftNode`'s post gives). -/
+def RNBoot.isFresh : RNBoot → Bool
+  | .fresh => true
+  | .restart .. => false
+
 /-- Initial immutable term runs over the entries retained above the restored snapshot. -/
 def RNBoot.seedRuns : RNBoot → List replayTermRun
   | .fresh => []
@@ -375,7 +381,7 @@ true` row holds them, `gen`): `StartNode`'s read of raft's durable state (`boots
 crash-aware form, `StartNode.spec`), and the allocation of the crash-aware durability after it, at the step
 `raftStatusMu.Lock()` (`:656`), whose crash-token update opens the lender: raft's state and the open WAL `h`'s empty
 history out, and, from `rnDurK_alloc_freshE` at the arm `x` and the snapshot hook `sd`, the invariant, the loop's half
-of the view at `rnViewK0`, the durability's crash token and the stop's token in, for the lender's `Qa`. -/
+of the view at `rnViewK0` and the fresh flag (`rnWalViewKF … true`), the durability's crash token and the stop's token in, for the lender's `Qa`. -/
 def rnFreshLendK (γr : SrvRaft) (id : w64) (h : WalH GF) (x : CrashNames) (sd : w64 → IProp GF)
     (Qr : IProp GF) (Qa : WalNamesK GF → IProp GF) : IProp GF :=
   letI := srvStor (GF := GF) γr
@@ -385,7 +391,7 @@ def rnFreshLendK (γr : SrvRaft) (id : w64) (h : WalH GF) (x : CrashNames) (sd :
         <{ raftState γr.cl id S, COMM notCrashed ∗ Qr }>) ∗
     (|NC={⊤, ∅}=> ▷ raftState γr.cl id RaftState.init ∗ ▷ walHistH h [] true ∗
       ∀ νk : WalNamesK GF, ⌜νk.x = x ∧ νk.sd = sd ∧ νk.ν.h = h⌝ -∗
-        rnDurInvK γr id νk h -∗ rnWalViewK νk rnViewK0 -∗ token νk.tk -∗ token νk.ν.stop ={∅, ⊤}=∗ Qa νk))
+        rnDurInvK γr id νk h -∗ rnWalViewKF νk rnViewK0 true -∗ token νk.tk -∗ token νk.ν.stop ={∅, ⊤}=∗ Qa νk))
 
 end defs
 

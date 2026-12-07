@@ -68,6 +68,7 @@ theorem tc_peers_succ [GooseExts] (k : w64) (h1 : 1 ≤ sint.Z k) (h2 : sint.Z k
 
 section logger
 variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [HasExt clockExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
@@ -420,7 +421,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.raft.tracecheck.Assumptions]
 
-theorem RunConcurrent.wp_proof
+theorem RunConcurrent.wp_proof [HasExt clockExt]
     (wp_StartNode : ∀ [StorageModel GF], StartNode.tracedSpec (GF := GF))
     (wp_app : ∀ [MemStorReg GF], Cluster.app.spec (GF := GF) (hG := hG))
     (wp_TraceEvent : SyncRecorder.TraceEvent.spec (GF := GF) (hG := hG))
@@ -440,6 +441,7 @@ theorem RunConcurrent.wp_proof
   intro _ Hrb0 nv boot Hbf cfg Hwl
   have Hrb := Hrb0.le
   wp_start as ⟨#Hcc, #Hprem⟩
+  imod machineClockLb_min with #Hmclk
   ihave #Hsy : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
   try wp_auto
@@ -937,7 +939,7 @@ theorem RunConcurrent.wp_proof
         · try wp_auto
           wp_apply wp_with_defer as %defer defer
           try wp_auto
-          wp_apply time.wp_Now as %tnow -
+          wp_apply (time.wp_Now _) $$ [$Hmclk] as %tnow -
           try wp_auto
           wp_apply time.Time.wp_Add as %tdl -
           try wp_auto

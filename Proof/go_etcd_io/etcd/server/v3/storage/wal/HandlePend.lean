@@ -67,17 +67,19 @@ all its bytes, no mappings, at least `o0` long, and the reader, from `o0` at the
 a run of entry records, then nothing or a record of type 0 (`PendStopW`, W1 Type bytes §15.5: nothing changed or a truncate announced that did not
 land, the values `ReadAll`'s reader stopped on; or the truncate landed: no bytes past `o0`, or the
 growth's zeros). Until P6 item 2 the length word at `o0` zero, which a torn `Save`'s pending run does not
-have. Whether a resize window is open is not known. -/
-def TailMetaE [GooseExts] (Mr : WalMarshal) (c : w32) (o0 : Nat) (m : Fs.OsMeta) (bs : List Fs.ByteG) : Prop :=
-  bs.length = m.size ∧ m.maps = ∅ ∧ o0 ≤ m.size ∧ PendStopW walCodec Mr (bs.map (·.1)) o0 c
+have. Whether a resize window is open is not known. The records the reader accepts past a torn head are
+entry records or the target `T`'s (TORN: the layout's `tgt`, which the lent token names, `walLentTokT`). -/
+def TailMetaE [GooseExts] (Mr : WalMarshal) (c : w32) (o0 : Nat) (T : List WalRec) (m : Fs.OsMeta)
+    (bs : List Fs.ByteG) : Prop :=
+  bs.length = m.size ∧ m.maps = ∅ ∧ o0 ≤ m.size ∧ PendStopW walCodec Mr (bs.map (·.1)) o0 c (walTgt T)
 
 /-- `bs.take o0 ++ ys` read from `o0` is `ys`, and the values of `ys` are those of `bs` from `o0` on, or
 all zero: the reader's stop on `bs` at `o0` is kept (`pendStopW_congr`, `pendStopW_zeroWord`). -/
-theorem pendStopW_of_vals [GooseExts] {Mr : WalMarshal} {c : w32} (bs ys : List Fs.ByteG) (o0 : Nat)
+theorem pendStopW_of_vals [GooseExts] {Mr : WalMarshal} {c : w32} {T : WalRec → Prop} (bs ys : List Fs.ByteG) (o0 : Nat)
     (ho : o0 ≤ bs.length)
     (hv : ys.map Prod.fst = (bs.drop o0).map Prod.fst ∨ ∀ y ∈ ys, y.1 = 0)
-    (h : PendStopW walCodec Mr (bs.map (·.1)) o0 c) :
-    PendStopW walCodec Mr ((bs.take o0 ++ ys).map (·.1)) o0 c := by
+    (h : PendStopW walCodec Mr (bs.map (·.1)) o0 c T) :
+    PendStopW walCodec Mr ((bs.take o0 ++ ys).map (·.1)) o0 c T := by
   have hd : ((bs.take o0 ++ ys).map (·.1)).drop o0 = ys.map Prod.fst := by
     rw [List.map_append, List.drop_append_of_le_length (by simp; omega)]
     simp [ho]
@@ -146,17 +148,17 @@ def walTailP (f : Loc) (fd : w64) (name : GoString) (dir : GoString) (γ : GName
     ghostVar γ (1 : Qp).half ((H, md, cuts, o0 + out.length, i, none) : TailG))
 
 /-- **The handle's tail after a failed `ZeroToEnd`** (W4c U5, fifth session): `walTailP` with the lent
-token of kind `false` (`ZeroToEnd`'s first step), the file's offset unknown, `TailMetaE Mr (tailCrc …) o0`. `Close`
-(`WAL.Close.spec` (state `failed`)) syncs it and puts it back. -/
+token of kind `false` (`ZeroToEnd`'s first step), the file's offset unknown, `TailMetaE Mr (tailCrc …) o0 t`, `t` the
+target the token names (TORN). `Close` (`WAL.Close.spec` (state `failed`)) syncs it and puts it back. -/
 def walTailPE (Mr : WalMarshal) (f : Loc) (fd : w64) (name : GoString) (dir : GoString) (γ : GName)
     (i : Ino) (H : List (WalOpG WalEnt)) (md : List w8) (cuts : List Nat) (o0 : Nat) (k : Nat) : IProp GF :=
   letI := walAllG (W := W)
   iprop(os.ownFile f fd name (DFrac.own 1) ∗ (∃ (rd : Bool) (lo lk : Option Bool), osFd fd (DFrac.own 1) ⟨i, rd, true, lo, lk⟩ ∗
     fdLocksW fd ⟨i, rd, true, lo, lk⟩) ∗
-    (∃ o' : w64, os.ownOff f o') ∗ walLentTokB (W := W) dir γ k false ∗
+    (∃ o' : w64, os.ownOff f o') ∗ ∃ t : List WalRec, walLentTokT (W := W) dir γ k false t ∗
     ∃ (m : OsMeta) (bs : List ByteG),
     osMeta i (DFrac.own (1 : Qp).half) m ∗ osBytes i 0 (DFrac.own (1 : Qp).half) bs ∗
-    ⌜0 ≤ fd.toInt ∧ TailMetaE Mr (tailCrc Mr H md cuts) o0 m bs⌝ ∗
+    ⌜0 ≤ fd.toInt ∧ TailMetaE Mr (tailCrc Mr H md cuts) o0 t m bs⌝ ∗
     ghostVar γ (1 : Qp).half ((H, md, cuts, o0, i, none) : TailG))
 
 end handle

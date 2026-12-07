@@ -21,6 +21,7 @@ open Iris Iris.BI Iris.ProofMode
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [HasExt clockExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
@@ -30,10 +31,11 @@ theorem trace.New.wp_proof (wp_Now : time.Now.spec (GF := GF) (hG := hG)) :
     trace.New.spec (GF := GF) (hG := hG) := by
   intro name fields
   wp_start as #Hpkg
+  imod machineClockLb_min with #Hmclk
   ihave #Htime : isPkgInit (PROP := IProp GF) pkg_id.time $$ []
   · iPkgInit
   wp_auto
-  wp_apply wp_Now as %now -
+  wp_apply (wp_Now _) $$ [$Hmclk] as %now -
   ihave %Hnn : ⌜«$r0_ptr» ≠ null⌝ $$ [«$r0»]
   · iapply typedPointsto_not_null $$ «$r0»
   iapply HΦ

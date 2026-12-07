@@ -120,7 +120,7 @@ theorem walTailsRes_registerPend (C : WalCodec) (Mr : WalMarshal) (s : AbsDiskSt
       TailBound C Mr d lay) (hr : TailZ0 lay → TailZeros lay ∨ RepOld lay) :
     ⊢ walTailsRes (W := W) C Mr s Ls F -∗ walTailsFrag (W := W) ∅ ==∗ ∃ γ : GName,
       ⌜TailZ0 lay⌝ ∗ walTailsRes (W := W) C Mr s Ls F ∗ walTailsFrag (W := W) (<[dir := γ]> ∅) ∗
-        walPendTok (W := W) dir γ lay.old.length ∗
+        walLentTokT (W := W) dir γ lay.old.length true lay.tgt ∗
         (letI := walAllG (W := W); ghostVar γ (1 : Qp).half (tailG d lay g.ino (F !! g.ino))) := by
   unfold walTailsRes
   letI := walAllG (W := W)

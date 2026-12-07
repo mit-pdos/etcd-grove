@@ -37,7 +37,7 @@ variable [epaxos.Assumptions] [HasExt netExt] [π : NetProtoGS] [io.Assumptions]
 variable [state.Assumptions] [github_com.emirpasic.gods.maps.treemap.Assumptions] [TH : StateTreemap GF]
 
 /-- The handlers' specs as the run loop uses them. -/
-theorem handlerSpecs_holds : HandlerSpecs (GF := GF) :=
+theorem handlerSpecs_holds [HasExt clockExt] : HandlerSpecs (GF := GF) :=
   handlerSpecs_of replica.Replica.SendMsg.wp_proof replica.Replica.SlowQuorumSize.wp_proof
     state.NOOP.wp_proof dlog_Printf_ok (wp_handlePropose replica.Replica.SendMsg.wp_proof)
 
@@ -45,7 +45,7 @@ theorem handlerSpecs_holds : HandlerSpecs (GF := GF) :=
 theorem executeCommandsSpec_holds : ExecuteCommandsSpec (GF := GF) :=
   executeCommandsSpec_of state.Command.Execute.wp_proof replica.Replica.ReplyProposeTS.wp_proof
 
-theorem wp_New : EpaxosNewSpecEp (GF := GF) isReplica :=
+theorem wp_New [HasExt clockExt] : EpaxosNewSpecEp (GF := GF) isReplica :=
   fun γ k i L sl cfg logger c =>
     wp_New_of replica.New.wp_proof rpc.Table.Register.wp_proof
       replica.Replica.ConnectToPeers.wp_proof replica.Replica.ComputeClosestPeers.wp_proof

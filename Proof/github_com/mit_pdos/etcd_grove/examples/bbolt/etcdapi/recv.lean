@@ -34,6 +34,7 @@ open Net
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt]
+variable [HasExt clockExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
@@ -47,6 +48,7 @@ theorem recv.wp_proof (wp_Now : time.Now.spec (GF := GF) (hG := hG))
     recv.spec (GF := GF) (hG := hG) := by
   intro c cn s a P R rb
   wp_start as ⟨#Hconn, HR, Hrdl⟩
+  imod machineClockLb_min with #Hmclk
   ihave #Hc0 : (∃ t la ra, ⌜c = interface.mkOk (go.PointerType net.TCPConn.ty) #t⌝ ∗
       net.connAt (GF := GF) t cn s a la ra) $$ []
   · unfold net.isConn
@@ -57,7 +59,7 @@ theorem recv.wp_proof (wp_Now : time.Now.spec (GF := GF) (hG := hG))
   icases Hc0 with ⟨%t, %la, %ra, %Hct, #Hc⟩
   subst Hct
   wp_auto
-  wp_apply wp_Now as %tm -
+  wp_apply (wp_Now _) $$ [$Hmclk] as %tm -
   wp_apply wp_Add as %tm' -
   wp_apply wp_SetReadDeadline t cn s a la ra tm'
       (fun _ => iprop(∃ b, rdlTok (Gg := hG.goose_globalGS) cn s b)) $$ [Hrdl]

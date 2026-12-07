@@ -1,6 +1,6 @@
 /-
 Adequacy, plain and with crashes, for a program whose extensions are the Linux file extension and
-Go's reflection (`[osFsExt, reflectExt]`, `osFsExts`; `reflectExt` is stateless).
+Go's reflection (`[osFsExt, reflectExt, clockExt]`, `osFsExts`; `reflectExt` is stateless).
 
 * The initial state of the extension is an `OsInit` state: no fd, change or mapping, and every
   file at an allowed path as on disk (the environment assumptions of `Impl.lean`'s header are
@@ -17,6 +17,7 @@ Go's reflection (`[osFsExt, reflectExt]`, `osFsExts`; `reflectExt` is stateless)
 module
 
 public import Perennial.GooseLang.Ext.Reflect.CrashInterp
+public import Perennial.GooseLang.Ext.Clock.CrashInterp
 public import GooseLang.Ext.OsFs.Crash
 
 @[expose] public section
@@ -29,17 +30,17 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode
 
 /-- The extensions of a program with Linux files: that extension alone. Last, Go's reflection (`reflectExt`, stateless: it steps only on
 `internal/reflectcore`'s primitive calls), as for every Go program. -/
-@[reducible] def osFsExts : GooseExts := ⟨[osFsExt, reflectExt]⟩
+@[reducible] def osFsExts : GooseExts := ⟨[osFsExt, reflectExt, clockExt]⟩
 
 attribute [local instance] osFsExts
 
-@[reducible] def osFsExtsSemantics : GooseSemantics := ⟨(osFs_semantics, reflect_semantics, ⟨⟩)⟩
+@[reducible] def osFsExtsSemantics : GooseSemantics := ⟨(osFs_semantics, reflect_semantics, clock_semantics, ⟨⟩)⟩
 
-@[reducible] def osFsExtsInterp : GooseInterp := ⟨(os_interp, reflect_interp, ⟨⟩)⟩
+@[reducible] def osFsExtsInterp : GooseInterp := ⟨(os_interp, reflect_interp, clock_interp, ⟨⟩)⟩
 
 attribute [local instance] osFsExtsSemantics osFsExtsInterp
 
-@[reducible] def osFsExtsCrashInterp : GooseCrashInterp := ⟨(os_crash_interp, reflect_crash_interp, ⟨⟩)⟩
+@[reducible] def osFsExtsCrashInterp : GooseCrashInterp := ⟨(os_crash_interp, reflect_crash_interp, clock_crash_interp, ⟨⟩)⟩
 
 attribute [local instance] osFsExtsCrashInterp
 
@@ -57,7 +58,15 @@ set_option linter.defProp false in
   sem_eq := rfl
   interp_eq := rfl
 
-attribute [local instance] osFsExts_hasOsFs osFsExts_hasReflect
+set_option linter.defProp false in
+/-- The programs have the clock extension (`clockExt`, Perennial's: the machines' monotonic
+clocks, which `time.now` reads; by computation). -/
+@[reducible] def osFsExts_hasClock : HasExt clockExt where
+  registered := rfl
+  sem_eq := rfl
+  interp_eq := rfl
+
+attribute [local instance] osFsExts_hasOsFs osFsExts_hasReflect osFsExts_hasClock
 
 /-- Ghost state for a program with Linux files: one slot for each camera that `GooseGpreS` needs
 for `[osFsExt]` (the extension needs only the universal camera, `AllG`, at slot 0), so that a
@@ -77,7 +86,7 @@ noncomputable instance osFsGpreS : GooseGpreS osFsGF where
   goose_preG_iris := ⟨⟨⟨1, rfl⟩, ⟨2, rfl⟩, ⟨3, rfl⟩⟩, ⟨⟨4, rfl⟩⟩⟩
   goose_preG_heap := ⟨⟨5, rfl⟩⟩
   goose_preG_proph := ⟨⟨⟨6, rfl⟩⟩⟩
-  goosePreGExts := (⟨allGOfSlot 0 rfl⟩, (), PUnit.unit)
+  goosePreGExts := (⟨allGOfSlot 0 rfl⟩, (), (allGOfSlot 0 rfl), PUnit.unit)
   goose_preG_go_state := ⟨@GhostVarG.mk _ _ ⟨7, rfl⟩⟩
   goosePreGAllG := allGOfSlot 0 rfl
 
@@ -125,7 +134,7 @@ theorem osFs_adequacy [hPre : GooseGpreS GF] (N T : Nat) (e : Expr) (σ : state)
     (Hlive : RealThreadsBelow T n ([e], ((σ, g) : CfgState))) :
     (∀ v t2', t2 = Val v :: t2' → φ v) ∧ (∀ e2, e2 ∈ t2 → RealNotStuck e2 σ2) ∧
       (∀ e2, e2 ∈ t2 → ¬ UnrecoveredPanic e2) := by
-  refine goose_adequacy (GF := GF) N T e σ g φ hφ ⟨trivial, trivial, trivial⟩ ⟨Hinit, trivial, trivial⟩ ?_
+  refine goose_adequacy (GF := GF) N T e σ g φ hφ ⟨trivial, trivial, trivial, trivial⟩ ⟨Hinit, trivial, trivial, trivial⟩ ?_
     n κs t2 σ2 Hsteps Hbound Hthreads Hlive
   intro hG HN HT Hlctx
   iintro _ Hs Hgs Htok
@@ -169,7 +178,7 @@ theorem osFs_crash_adequacy [hPre : GooseGpreS GF] (N T : Nat) (e : Expr) (σ : 
     (∀ v t2', t2 = Val v :: t2' → φ v) ∧
       (∀ e2, e2 ∈ t2 → RealNotStuck e2 σ2) ∧
       (∀ e2, e2 ∈ t2 → ¬ UnrecoveredPanic e2) := by
-  refine goose_crash_adequacy (GF := GF) N T e σ g φ hφ ⟨trivial, trivial, trivial⟩ ⟨Hinit, trivial, trivial⟩ P
+  refine goose_crash_adequacy (GF := GF) N T e σ g φ hφ ⟨trivial, trivial, trivial, trivial⟩ ⟨Hinit, trivial, trivial, trivial⟩ P
     ?_ ?_ n κs t2 σ2 b Hsteps Hbound Hthreads Hlive
   · intro hG HN HT Hlctx
     iintro _ Hs Hgs

@@ -24,6 +24,7 @@ open Iris Iris.BI Iris.ProofMode go_uber_org
 
 section lemmas
 variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [HasExt clockExt]
 variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
@@ -56,6 +57,7 @@ theorem zap.wp_check_terminal
       (App (App (Val (l @!! go.GoType.PointerType go_uber_org.zap.Logger.ty @!! go!"check")) (Val #lvl)) (Val #msg))
     {{ (ce : Loc), RET #ce; zap.terminalEntry ce msg act }} := by
   wp_start as #Hok
+  imod machineClockLb_min with #Hmclk
   unfold zapLoggerOk zap.nopLogger
   icases Hok with ⟨%Hnn, #⟨#Hcore, #Hdev, #Hac, #Hpan, #Hfat, ⟨%nm, #Hname⟩, ⟨%c, #Hclk⟩⟩⟩
   ihave #Hzc : isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap.zapcore $$ []
@@ -74,7 +76,7 @@ theorem zap.wp_check_terminal
   wp_method_call
   wp_call
   wp_auto
-  wp_apply time.wp_Now as %t -
+  wp_apply (time.wp_Now _) $$ [$Hmclk] as %t -
   try wp_auto
   -- the no-op core's `Check` returns its `nil` entry
   wp_method_call

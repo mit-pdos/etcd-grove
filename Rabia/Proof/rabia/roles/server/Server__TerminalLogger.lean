@@ -39,7 +39,7 @@ theorem confRO_elim' (cf : RCfg) : (confRO cf : IProp GF) ⊢
     ∃ ps, (globalAddr Conf ↦□ confVal cf ps : IProp GF) ∗ ps ↦*□ peerStrs cf := by
   unfold confRO; iintro ⟨-, H⟩; iexact H
 
-theorem Server.TerminalLogger.wp_proof
+theorem Server.TerminalLogger.wp_proof [HasExt clockExt]
     (hIL : rabia.internal.logger.InitLogger.spec (GF := GF))
     (hNC : ProxyTCP.NumConns.spec (GF := GF)) (hSS : Consensus.SlotStats.spec (GF := GF)) :
     Server.TerminalLogger.spec (GF := GF) := by

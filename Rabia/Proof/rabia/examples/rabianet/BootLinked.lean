@@ -74,7 +74,7 @@ theorem bootG_own : BootG (getIsPkgInit (GF := GF)) := by
 /-- **`rabianet`'s first initialization**, from the table in which `rabianet` is not initialized
 yet: the generated `wp_initialize'` at `G` (every package of the closure by its own, the first time
 or not); returns the machine's package state after it. -/
-theorem boot_rabianet [HasExt reflectExt] (hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off")
+theorem boot_rabianet [HasExt clockExt] [HasExt reflectExt] (hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off")
     {G : GoString → IProp GF} (hk : BootG G) :
     {{ ownInitializing (gOff ownedPkgs G) }}
       (App (Val initialize') (Val #()))
@@ -90,7 +90,7 @@ theorem boot_rabianet [HasExt reflectExt] (hfips : crypto.fips140.godebugFips140
   iframe Hkp Hσ
 
 /-- **A machine's boot**, from its empty package state, at the program's own table. -/
-theorem wp_boot [HasExt reflectExt] (hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off") :
+theorem wp_boot [HasExt clockExt] [HasExt reflectExt] (hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off") :
     {{ ownGoState (hG := hG.goose_localGS.goose_go_stateGS) ∅ }}
       (App (Val initialize') (Val #()))
     {{ RET #(); isPkgInit (PROP := IProp GF) rabianetPkg ∗

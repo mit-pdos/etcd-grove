@@ -54,7 +54,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 set_option linter.unusedVariables false in
 set_option maxRecDepth 100000 in
 set_option maxHeartbeats 0 in
-theorem raftNode.start.wp_proof
+theorem raftNode.start.wp_proof [HasExt clockExt]
     (wp_tick : raftNode.tick.spec (GF := GF) (hG := hG))
     (wp_processMessages : raftNode.processMessages.spec (GF := GF) (hG := hG))
     (wp_updateCommittedIndex : updateCommittedIndex.spec (GF := GF) (hG := hG))

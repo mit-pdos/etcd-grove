@@ -83,7 +83,7 @@ set_option goose.wp.extras true
 
 include wp_rfl L RL wp_Call wp_DialHTTP wp_SetCodec wp_run wp_Register wp_HandleHTTP wp_Serve
   wp_WellFormed wp_atoi in
-theorem Replica.wp_proof : Replica.spec (GF := GF) (hG := hG) := by
+theorem Replica.wp_proof [HasExt clockExt] : Replica.spec (GF := GF) (hG := hG) := by
   intro γ k v hk
   wp_start as ⟨#Hrepr, Hboot, %Hb, Hsh, Hglob, Hbp, Htok⟩
   have _hn3 := model.nR_le_three; have _hn2 := model.nR_two_le

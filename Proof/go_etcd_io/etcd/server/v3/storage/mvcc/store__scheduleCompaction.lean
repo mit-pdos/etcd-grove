@@ -40,6 +40,7 @@ open Iris Iris.BI go_etcd_io.etcd.server.v3.storage.mvcc
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [HasExt clockExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
@@ -216,6 +217,7 @@ theorem mvcc.store.scheduleCompaction.wp_proof
     mvcc.store.scheduleCompaction.spec (GF := GF) (hG := hG) := by
   intro s γ rev prev q o
   wp_start as ⟨#Hjob, Hfs, #Hstopch, Htok⟩
+  imod machineClockLb_min with #Hmclk
   iunfold mvcc.compactJobPre at Hjob
   icases Hjob with ⟨#Hs, -, %Hcmp, #Hlb, #HsupM, #HcLb, #HregJ, %log, #Hcert, #Hnevc, %Hrev'⟩
   have Hrev : 0 ≤ sint.Z rev ∧ sint.Z rev < log.length := Hrev'
@@ -264,7 +266,7 @@ theorem mvcc.store.scheduleCompaction.wp_proof
   (try wp_auto)
   wp_apply HLSR $$ [$HSR] as HSRh
   (try wp_auto)
-  wp_apply time.wp_Now as %t0 -
+  wp_apply (time.wp_Now _) $$ [$Hmclk] as %t0 -
   (try wp_auto)
   wp_apply h0 ti γ.idx rev log c' $$ [$Htok] as %keep ⟨Htok, %A, Hkeep, %HA⟩
   · iframe #; ipureintro; exact ⟨hc', Hrev.1, Hrev.2⟩
@@ -273,11 +275,11 @@ theorem mvcc.store.scheduleCompaction.wp_proof
   iunfold counterSpec at HKeys
   icases HKeys with ⟨-, -, #HKeysAdd⟩
   iunfold gaugeSetSpec at HLast
-  wp_apply time.wp_Since as %d1 -
+  wp_apply (time.wp_Since _) $$ [$Hmclk] as %d1 -
   (try wp_auto)
   wp_apply HIdx
   (try wp_auto)
-  wp_apply time.wp_Now as %t1 -
+  wp_apply (time.wp_Now _) $$ [$Hmclk] as %t1 -
   (try wp_auto)
   wp_apply wp_slice_make2 (V := w8) (W64 8) as %endS ⟨HendS, -⟩
   · ipureintro; decide
@@ -323,7 +325,7 @@ theorem mvcc.store.scheduleCompaction.wp_proof
     ipureintro
     refine ⟨by simp, Hhv.2.2, by simp, Hjc0, Or.inl rfl⟩
   wp_for HI
-  wp_apply +noauto time.wp_Now as %tst -
+  wp_apply +noauto (time.wp_Now _) $$ [$Hmclk] as %tst -
   -- (question 5's core stage) a receipt for the session's write-back token
   wp_take_receipt as Hr1
   imod mvcc.kbWTSupply_take γ.kb $$ [$Hsup $Hr1] with Hwt1
@@ -749,7 +751,7 @@ theorem mvcc.store.scheduleCompaction.wp_proof
     inext
     iintro -
     (try wp_auto)
-    wp_apply time.wp_Since as %d2 -
+    wp_apply (time.wp_Since _) $$ [$Hmclk] as %d2 -
     (try wp_auto)
     wp_apply HPause
     (try wp_auto)
@@ -761,7 +763,7 @@ theorem mvcc.store.scheduleCompaction.wp_proof
     (try wp_auto)
     wp_apply h8 as %f0 -
     (try wp_auto)
-    wp_apply time.wp_Since as %d3 -
+    wp_apply (time.wp_Since _) $$ [$Hmclk] as %d3 -
     (try wp_auto)
     wp_apply h9 as %f1 -
     (try wp_auto)
@@ -790,7 +792,7 @@ theorem mvcc.store.scheduleCompaction.wp_proof
     · iexact Hlgnn
     (try wp_auto)
     wp_for_post
-    wp_apply time.wp_Now as %tn -
+    wp_apply (time.wp_Now _) $$ [$Hmclk] as %tn -
     (try wp_auto)
     wp_apply h16 as %un -
     (try wp_auto)
@@ -800,7 +802,7 @@ theorem mvcc.store.scheduleCompaction.wp_proof
     ihave #HKA := HKeysAdd $$ %kc %hkc0
     wp_apply HKA
     (try wp_auto)
-    wp_apply time.wp_Since as %d4 -
+    wp_apply (time.wp_Since _) $$ [$Hmclk] as %d4 -
     (try wp_auto)
     wp_apply HTot
     (try wp_auto)
@@ -847,12 +849,12 @@ theorem mvcc.store.scheduleCompaction.wp_proof
   imod mvcc.kbWTSupply_take γ.kb $$ [$Hsup $Hr2] with Hwt2
   wp_apply (h15 _ lst bs (Or.inl Hbs)) $$ [$HlastS $HlastC] as %lst2 ⟨HlastS, HlastC⟩
   (try wp_auto)
-  wp_apply HForce $$ %iprop(True) %iprop(True) [HRT Hwt2] as ⟨HRT, -⟩
+  wp_apply HForce $$ %iprop(True) %(fun _ : backend.Data => iprop(True)) [HRT Hwt2] as ⟨HRT, -⟩
   · iframe HRT Hwt2
     isplitr; · itrivial
     iapply mvcc.storeReq_true
   (try wp_auto)
-  wp_apply time.wp_Since as %d5 -
+  wp_apply (time.wp_Since _) $$ [$Hmclk] as %d5 -
   (try wp_auto)
   wp_apply HPause
   (try wp_auto)
@@ -921,7 +923,7 @@ theorem mvcc.store.scheduleCompaction.wp_proof
     · iframe #; iapply ownSlice_nil
     (try wp_auto)
     wp_for_post
-    wp_apply time.wp_Now as %tn -
+    wp_apply (time.wp_Now _) $$ [$Hmclk] as %tn -
     (try wp_auto)
     wp_apply h16 as %un -
     (try wp_auto)
@@ -931,7 +933,7 @@ theorem mvcc.store.scheduleCompaction.wp_proof
     ihave #HKA := HKeysAdd $$ %kc %hkc0
     wp_apply HKA
     (try wp_auto)
-    wp_apply time.wp_Since as %d4 -
+    wp_apply (time.wp_Since _) $$ [$Hmclk] as %d4 -
     (try wp_auto)
     wp_apply HTot
     (try wp_auto)
