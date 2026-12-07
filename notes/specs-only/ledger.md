@@ -24374,3 +24374,20 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
 - **Decision.** coordinator-E #88 7467433422 (R4-A; Q2, an invariant keyed by `boltWr`; `DB.Sync.spec` proved, not an
   axiom; a convergence note); the texts, #88 7467580662, OK'd in 7467599688; the fractional right, #88 7467879976,
   OK'd in 7467886194.
+
+## 2026-12-07 — `syscall.Fdatasync` / bbolt `fdatasync`: an all-bytes, cut-clearing atomic sibling (`specDCA`) beside the dirty-range plain specs (R4-A, `DB.Sync`; #88, track i88b)
+
+- **Spec.** New `syscall.Fdatasync.specDCA` (`Spec/syscall/Fdatasync.lean`) and bbolt `fdatasync.specDCA`
+  (`Spec/go_etcd_io/bbolt/fdatasync.lean`, plain mode only): every byte of the file `[0, size)` borrowed through an
+  update opened around the `Fsync` step; success gives `{ m.synced with cut := none }` and the bytes `durB`.
+- **Defect.** `DB.Sync.spec` (proved) needs the cut cleared, hence every byte whole, but in plain mode the store slots'
+  bytes sit in `pagesInv` (read at fractions by readers), so they can be borrowed only inside the atomic step; the
+  plain triples (`syscall.Fdatasync.spec`/`.specB`, bbolt `fdatasync.spec`/`.specC`) take only the dirty range and
+  cannot be opened around.
+- **Evidence.** Helper CORE's analysis (`/shared/tmp/zeldovich-proving-3/i88b/`, #88 7468162531); proved over the new
+  Fs lemmas `wp_osFsyncDC`/`wp_osFsyncDCNE` (`GooseLang/Ext/Fs/ClearCut*.lean`, not trusted).
+- **Proposed change.** Two specs for now, since the coverage differs (all bytes and clearing the cut, against the dirty
+  range, plus crash mode): they are incomparable. **Follow-up (R4-A's immediate one):** one atomic spec parameterized
+  by its coverage, from which both are derived; texts to coordinator-E before editing.
+- **Decision.** coordinator-E #88 7469094909 (siblings OK), 7469179179 (the fallback: siblings plus this entry; the
+  single parameterized spec as the immediate follow-up).
