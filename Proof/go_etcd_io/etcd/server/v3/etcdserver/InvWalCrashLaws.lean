@@ -274,7 +274,7 @@ theorem rnDurK_crash_law_holds : rnDurK_crash.law (GF := GF) := by
     · inext; iright; iframe Hs Ha Ho Htn
     imodintro; iright; iunfold rnTakenK; iexact Htn
   iunfold rnDurBodyK at Hb
-  icases Hb with ⟨%vk, %σ, %Hs, %n, Hv, Hcm, Htn, Hr, #Hsc, #Hsy, #Hhc, #Hlb, #Hbr, %Hp, Hraft⟩
+  icases Hb with ⟨%vk, %σ, %Hs, %n, %fv, Hv, Hcm, Htn, Hr, Hhh, #Hsc, #Hsy, #Hhc, #Hlb, #Hbr, %Hp, Hraft⟩
   obtain ⟨Hview, Hpo, Hho, Hrk⟩ := Hp
   have Hho0 := Hho
   obtain ⟨-, -, Hcrh, Hhr, -, Hcm⟩ := Hho0
@@ -298,10 +298,10 @@ theorem rnDurK_crash_law_holds : rnDurK_crash.law (GF := GF) := by
   -- (item 3, 2026-11-28) the crashed prefix's dangling snapshot records valid, for the crash image
   ihave #Hdg := walHistCertsK_dangling γn.cl (γn.snapLoc id) νk.sd Hs n j hnj hjl $$ Hhc
   -- close with the crash's side
-  imod Hclose $$ [Hv Hcm Htn Hr Htk] with -
+  imod Hclose $$ [Hv Hcm Htn Hr Hhh Htk] with -
   · inext; ileft; iunfold rnDurBodyK
-    iexists vk, σ, Hs, n
-    iframe Hv Hcm Htn Hr Hsc Hsy Hhc Hlb Hbr
+    iexists vk, σ, Hs, n, fv
+    iframe Hv Hcm Htn Hr Hhh Hsc Hsy Hhc Hlb Hbr
     isplitr
     · ipureintro; exact ⟨Hview, Hpo, Hho, Hrk⟩
     iright; iframe Hcr Htk

@@ -270,6 +270,20 @@ abbrev srvSnapKeepK (k : SrvKN GF) (dd : GoString) : IProp GF :=
   snapDirKeep (config.snapDirOf dd) k.γd (srvImageM k.γ)
     (fun j => monoNatLbOwn k.γm (uint.nat j + 1))
 
+/-- (hF0e S3b, etcd-grove-03's ruling #84 7471648132 and (i) 7471796484) **A first start's slot after `newRaftNode`,
+before the first image is committed** (`srvKeepAt`'s `.first true true true` with `γi` pending): `γi` pending (its
+half, `false`), the loop's half of the WAL view at `rnViewK0` with the fresh flag `true` (no `Save` yet: the body's
+history is empty, `rnDurBodyK`), the empty snapshot map at `γd` (`snapDirKeep` is allocated at `γi`'s shot, not at
+`newRaftNode`), the data directory's row at `blank = e = true` (`dataKeepF`, as `.first false _ true`'s), and the WAL
+area's persistent pieces carried from `.first false`'s row at the flip (the root's durability, the incarnation
+recorded clean, the area facts): what a crash here needs to leave a first start's leftovers (`memberFirstL`). -/
+def srvFirstPend (k : SrvKN GF) (γd : GName) (dd : GoString) : IProp GF :=
+  letI := k.h.ext; letI := k.h.semOk; letI := k.h.has
+  iprop(dghostVar k.γi (DFrac.own (1 : Qp).half) false ∗ rnWalViewKF k.νk rnViewK0 true ∗
+    ghostMapAuth γd 1 (∅ : GMap w64 Unit) ∗ dataKeepF k.h dd true true ∗
+    WalFs.dirDurable (W := k.h.W) k.h.r ∗ WalFs.walCleanI (W := k.h.W) k.h.dir k.h.γ.inc ∗
+    ⌜WalFs.InArea k.h.r k.h.dir go!"wal" ∧ cleanAbsPath k.h.r ∧ k.h.Sio.path k.h.dir ∧ (k.h.r, k.h.jr) ∈ k.h.R⌝)
+
 /-- **The run's names' pure facts** for member `id` of raft names `γ` (up to the request registry) with
 data directory `dd`: the WAL directory and metadata, the snapshot directory's names, the program's
 file-system context (B7), and the geometry (T8's, from the boot's roots): the data directory `dd` is a root
@@ -342,7 +356,9 @@ a restart's raft state (the image's), which a restart's slot holds until `newRaf
 def srvKeepAt (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GName) (Sr : RaftState)
     (Kb Kbc : SrvKN GF → IProp GF) (kr : SrvKeepKey GF) : SrvKeepPh → IProp GF
   -- (B4 S4, 2026-12-04, route 1) the phase rule: the snapshot map moves into `snapDirKeep` in the same update as
-  -- raft's durability (`s = n`), and the backend's keep is in place by then (`n = true → e = true`). After the move
+  -- raft's durability (`s = n`), and the backend's keep is in place by then (`n = true → e = true`). (hF0e S3b,
+  -- #84 7471648132) Within `.first true true true`, `snapDirKeep` itself is allocated at `γi`'s shot: before it the
+  -- row holds the empty map (`srvFirstPend`). After the move
   -- (`.first true true true`) the content is a restart's (`.restart true true`'s, at a witness `k`: B4-F's `n = true`
   -- case is the restart crash law, route 2); before it, the WAL area's keep with no save yet (`walNoSaveF`, route
   -- 3; B4 S10: with the data directory's claims, `dataKeepF`, at the WAL row's flag `blank`), raft's initial state
@@ -352,12 +368,11 @@ def srvKeepAt (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GName) (Sr : Raft
   -- before raft's durability needs to give the leftovers back (`memberAreas_crashLeft`'s `hp`, `hr`).
   | .first n s e => iprop(⌜s = n ∧ (n = true → e = true)⌝ ∗
       if n then iprop(∃ k : SrvKN GF, ⌜srvKNOk γ id dd k ∧ kr (.first n s e) k⌝ ∗
-        (srvDurKeep k.γ id k.νk k.h ∗ srvWalKeep k.h) ∗ srvSnapKeepK k dd ∗
+        (srvDurKeep k.γ id k.νk k.h ∗ srvWalKeep k.h) ∗
         osSpineDur k.jd [go!"member", go!"snap"] k.J ∗ Kb k ∗
-        -- (hF0e, #84 7468444054, etcd-grove-03's fragment) the first image committed, or not yet and no `Save` yet
-        -- (the loop's half of the view at the one `newRaftNode` allocated)
-        (dghostVar k.γi DFrac.discard true ∨
-          (dghostVar k.γi (DFrac.own (1 : Qp).half) false ∗ rnWalViewK k.νk rnViewK0)))
+        -- (hF0e, #84 7468444054, etcd-grove-03's fragment) the first image committed (and the snapshot directory's
+        -- keep, allocated at `γi`'s shot), or not yet and no `Save` yet (`srvFirstPend`; S3b, #84 7471648132)
+        ((dghostVar k.γi DFrac.discard true ∗ srvSnapKeepK k dd) ∨ srvFirstPend k γd dd))
       else iprop(∃ (h : WalH GF) (blank : Bool), ⌜h.dir = srvWalDirOf dd ∧ WalFs.InArea h.r h.dir go!"wal" ∧
           cleanAbsPath h.r ∧ h.Sio.path h.dir ∧ (h.r, h.jr) ∈ h.R⌝ ∗ srvWalKeep h ∗ walNoSaveF h blank ∗
         dataKeepF h dd blank e ∗

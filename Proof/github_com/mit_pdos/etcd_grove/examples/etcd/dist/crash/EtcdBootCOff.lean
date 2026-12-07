@@ -16,6 +16,7 @@ module
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.ClusterStartCC
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.BackendKeep
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.MemberFirstF0
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.MemberFirstFT
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.MemberBootHolds
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.MemberFirstShare
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.Start
@@ -133,7 +134,9 @@ theorem etcdBootCOff_holds [GoGlobalContext] [lctx : GoLocalContext] [sem : go.S
       (memberCrash.memberFirstCrashF_law_holds _ _ _ _ _ etcdCQ (fun _ _ h => h.2) (fun _ _ h => h.1)
         (bkImage.memberBackend_law_KeepB _ _) bkImage.memberBackendF_law_KeepB
         (memberCrash.memberFirstCrashF0_law_holds _ _ _ _ _ etcdCQ (fun _ _ h => h.2) rfl hrb62
-          (hF0e boot c i))) (hR boot c i)
+          (hF0e boot c i))
+        (memberCrash.memberFirstCrashFTP_law_holds _ _ _ _ etcdCQ (fun _ _ h => h.2) (fun _ _ h => h.1) rfl hrb62
+          bkImage.memberBackendF_law_KeepB)) (hR boot c i)
     memberCrash.memberGenS_crash_law_holds _ _ _ _ _ _ etcdCQ (fun _ _ h => h.2) (fun _ _ h => h.1) hS.1 hS.2
       (bkImage.memberBackend_law_KeepB _ _) (bkImage.memberBackend_law_KeepBc _ _)
   obtain ⟨boot, Hbf, Henv, Hexp, Hσs, Hσc, Hσn, HEnv, Hbinlog⟩ := Hp
