@@ -594,7 +594,7 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
               · simp only [srvMemberDir]
                 iexists γd, γc, γi
                 isplitr
-                · ipureintro; exact ⟨trivial, Hsloc⟩
+                · ipureintro; exact ⟨rfl, Hsloc⟩
                 isplitl [Hγc]
                 · iexact Hγc
                 isplitl [Hγi]
