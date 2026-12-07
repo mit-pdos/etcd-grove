@@ -1453,12 +1453,14 @@ theorem etcd_rangeHandlerM [HasExt reflectExt] (p s : Loc) (E : apply.AEnv GF) (
         iintro %Hm
         have hm := Hm.2
         simp only [handlerDescs, List.mem_cons, List.mem_singleton, List.not_mem_nil, _root_.or_false] at hm
-        rcases hm with hm | hm | hm | hm | hm
+        rcases hm with hm | hm | hm | hm | hm | hm
         rotate_left 2
-        -- (kvscw, #84) a range error has no KV refusal's description (`rangeErrDesc`)
-        · exact absurd (by simp [go_etcd_io.etcd.cache.v3.kvRefusalDescs, hm]) Hkv
-        · exact absurd (by simp [go_etcd_io.etcd.cache.v3.kvRefusalDescs, hm]) Hkv
-        · exact absurd (by simp [go_etcd_io.etcd.cache.v3.kvRefusalDescs, hm]) Hkv
+        -- (kvscw, #84) a range error has no KV refusal's description (`rangeErrDesc`), nor (#84 part 2
+        -- F1) `authNotEnabledDesc`
+        · exact absurd (by simp [go_etcd_io.etcd.cache.v3.kvRefusalDescs, hm]) Hkv.1
+        · exact absurd (by simp [go_etcd_io.etcd.cache.v3.kvRefusalDescs, hm]) Hkv.1
+        · exact absurd (by simp [go_etcd_io.etcd.cache.v3.kvRefusalDescs, hm]) Hkv.1
+        · exact absurd hm Hkv.2
         · icases Hfu with (%Hfu | Hfu)
           · exact absurd hm Hfu
           icases HΨr with ⟨HΨf, -⟩

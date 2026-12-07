@@ -18,7 +18,7 @@ handlers, for AO3 to take as a hypothesis, as `Serve_dist.kvNR.law` for the auth
   premises, as run contracts (`grpcRunOkMd`, the shape `ServeOffLinked`'s lease entries consume). It waits on the
   same edit (the permits' `writeGrantG`).
 * `Serve_dist.authnPos.law` (group 6): an auth-on member's `Authenticate` handler at the strengthened spec
-  `authon.etcdAuthenticateSpecL` (the reply's token at a positive index, what R1 binds). It waits with R1 on the
+  `authon.etcdAuthenticateSpecLMd` (the reply's token at a positive index, what R1 binds). It waits with R1 on the
   N3 lead: the apply-state fact that `Authenticate` never assigns `WithRoot`'s index-0 token.
 -/
 module
@@ -107,8 +107,8 @@ abbrev Serve_dist.leaseWriteC2.law : Prop :=
           (authon.etcdLeaseRevokeSpecOnL (srvTLSId s) E ρ)))
 
 /-- **`Authenticate`'s positive index** (group 6; `AuthOnAuthn.lean`): an auth-on member's `Authenticate` handler
-meets the strengthened spec `authon.etcdAuthenticateSpecL` (its reply's token at a positive index), under
-`client.etcd_authenticateHandlerOk`'s premises, its slot `client.authnSlot`'s text (written out: `AuthnServedOn` is a
+meets the strengthened spec `authon.etcdAuthenticateSpecLMd` (its reply's token at a positive index; the metadata form
+with the error clause and the store's check since #84 part 2 (a3)), under `client.etcd_authenticateHandlerOkMd`'s premises, its slot `client.authnSlot`'s text (written out: `AuthnServedOn` is a
 linking module, which this defs module may not import). It waits with R1 on the N3 lead (#84 7439464209): the apply state's
 fact that a token assigned by an `Authenticate` entry is never `WithRoot`'s index-0 one. -/
 abbrev Serve_dist.authnPos.law : Prop :=
@@ -122,7 +122,7 @@ abbrev Serve_dist.authnPos.law : Prop :=
         authnStoreOk E.authMode (GoInterface.ok ast) E.RD ⊢
       grpcHandlerOwnOkMd (p @!! go.GoType.PointerType
           go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty @!! go!"Authenticate")
-        iprop(srvLeadTimeReader s ∗ srvLgReader s ∗ srvReadReader s γr ∗ E.RD) (GrpcSpec.md (authon.etcdAuthenticateSpecL γa))
+        iprop(srvLeadTimeReader s ∗ srvLgReader s ∗ srvReadReader s γr ∗ E.RD) (authon.etcdAuthenticateSpecLMd γa)
 
 end laws
 
