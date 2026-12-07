@@ -11,6 +11,7 @@ public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.closure
 public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.addConfig
 public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.mstep
 public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.removeAt
+public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.CloLemmas
 
 @[expose] public section
 
@@ -35,7 +36,7 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Assu
 theorem closure.wp_proof (wp_addConfig : addConfig.spec (GF := GF) (hG := hG))
     (wp_mstep : mstep.spec (GF := GF) (hG := hG)) (wp_removeAt : removeAt.spec (GF := GF) (hG := hG)) :
     closure.spec (GF := GF) (hG := hG) := by
-  intro s cs gs dq n
+  intro s cs gs dq n m
   wp_start as ⟨Hs, #Hcs, %Hn, %Hb⟩
   ihave %Hl := ownSlice_len $$ Hs
   ihave %Hlen := BigSepL2.bigSepL2_length $$ Hcs
@@ -58,7 +59,7 @@ theorem closure.wp_proof (wp_addConfig : addConfig.spec (GF := GF) (hG := hG))
       "Hwcap" ∷ ownSliceCap mcfg sw (DFrac.own 1) ∗
       "#Hocs" ∷ ([∗list] c;g ∈ ocs;ogs, cfgOwn c g) ∗
       "#Hwcs" ∷ ([∗list] c;g ∈ wcs;wgs, cfgOwn c g) ∗
-      "%Hinv" ∷ ⌜CloInv gs n ogs wgs ∧ CfgSorted ogs⌝ : IProp GF) $$ [out Ho Hocap work Hw Hwcap]
+      "%Hinv" ∷ ⌜CloInv gs n m ogs wgs ∧ CfgSorted ogs⌝ : IProp GF) $$ [out Ho Hocap work Hw Hwcap]
   · iexists (slice.mk osl (W64 (go.arrayLiteralSize [])) (W64 (go.arrayLiteralSize []))), w,
       [], cs, [], gs
     iframe
@@ -67,13 +68,33 @@ theorem closure.wp_proof (wp_addConfig : addConfig.spec (GF := GF) (hG := hG))
       iempintro
     isplitl []
     · iexact Hcs
-    ipureintro; exact ⟨cloInv_init gs n Hb, List.Pairwise.nil⟩
+    ipureintro; exact ⟨cloInv_init gs n m Hb, List.Pairwise.nil⟩
   wp_for HI
   obtain ⟨Hinv, Hsort⟩ := Hinv
   ihave %Hwl := ownSlice_len $$ Hw
   ihave %Hwlen := BigSepL2.bigSepL2_length $$ Hwcs
   ihave %Hol := ownSlice_len $$ Ho
   ihave %Holen := BigSepL2.bigSepL2_length $$ Hocs
+  by_cases Hz : 0 < sint.Z sw.len
+  case neg =>
+    have Hz' : ¬ sint.Z (W64 0) < sint.Z sw.len := by
+      have h0 : sint.Z (W64 0) = 0 := rfl
+      rw [h0]; exact Hz
+    simp only [decide_eq_false Hz', Bool.false_eq_true, ↓reduceIte]
+    wp_pures
+    ipersist Ho
+    wp_auto
+    have hw0 : wcs = [] := List.eq_nil_of_length_eq_zero (by word)
+    have hg0 : wgs = [] := List.eq_nil_of_length_eq_zero (by rw [← Hwlen, hw0]; rfl)
+    subst hg0
+    obtain ⟨h1, h3⟩ := cloInv_done gs n m Hn ogs Hinv
+    iapply HΦ
+    iframe
+    isplitl []
+    · iexact Ho
+    isplitl []
+    · iexact Hocs
+    ipureintro; exact ⟨h1, Hsort, h3⟩
   wp_if_destruct
   · have Hpos : 0 < sint.Z sw.len := by
       have h0 : sint.Z (W64 0) = 0 := rfl
@@ -121,14 +142,15 @@ theorem closure.wp_proof (wp_addConfig : addConfig.spec (GF := GF) (hG := hG))
       · iexact Hocs'
       isplitl []
       · iexact Hwc
-      ipureintro; exact ⟨cloInv_skip gs n ogs wg h Hinv hm, Hsort⟩
+      ipureintro; exact ⟨cloInv_skip gs n m ogs wg h Hinv hm, Hsort⟩
     · rw [if_neg hm] at Holen'
       have hlen : so'.len ≠ so.len := by intro he; rw [he] at Hol'; word
       rw [decide_eq_false hlen]
       have Hhb : Bounded n h := (Hinv.1 h (by simp)).2
-      unfold cfgOwn
-      icases Hd with ⟨#Hds, #Hdp⟩
+      iunfold cfgOwn at Hd
+      icases Hd with ⟨#Hds, %xs, #Hdp, #Hxs⟩
       ihave %Hpl := ownSlice_len $$ Hdp
+      ihave %Hxl := BigSepL2.bigSepL2_length $$ Hxs
       wp_auto
       rename_i iu_ptr
       irename : (iu_ptr ↦ zero_val w64 : IProp GF) => Hiu
@@ -136,14 +158,14 @@ theorem closure.wp_proof (wp_addConfig : addConfig.spec (GF := GF) (hG := hG))
           "i" ∷ i_ptr ↦ j ∗ "Hiu" ∷ iu_ptr ↦ iv ∗ "w" ∷ w_ptr ↦ e0 ∗
           "work" ∷ work_ptr ↦ sw' ∗ "Hw" ∷ sw' ↦* (wc ++ ncs) ∗
           "Hwcap" ∷ ownSliceCap mcfg sw' (DFrac.own 1) ∗
-          "#Hn" ∷ ([∗list] c;g ∈ ncs;succsUpTo h (sint.nat j), cfgOwn c g) ∗
+          "#Hn" ∷ ([∗list] c;g ∈ ncs;succsB h (sint.nat j) m, cfgOwn c g) ∗
           "%Hj" ∷ ⌜0 ≤ sint.Z j ∧ sint.Z j ≤ sint.Z d.pend'.len⌝ : IProp GF)
         $$ [i Hiu w work Hw Hwcap]
       · iexists W64 0, _, _, _, []
         rw [List.append_nil, show sint.nat (W64 0) = 0 from rfl]
         iframe
         isplitl []
-        · unfold succsUpTo; simp only [List.range_zero, List.map_nil]
+        · rw [succsB_zero]
           iapply (BigSepL2.bigSepL2_nil (PROP := IProp GF)).2
           iempintro
         ipureintro; word
@@ -151,75 +173,96 @@ theorem closure.wp_proof (wp_addConfig : addConfig.spec (GF := GF) (hG := hG))
       wp_if_destruct
       · have Hb' : 0 ≤ sint.Z j ∧ sint.Z j < sint.Z d.pend'.len := ⟨Hj.1, Hif⟩
         simp only [Hb', _root_.and_self, ↓reduceIte]
+        list_elem xs (sint.nat j) as w
         list_elem h.pend (sint.nat j) as x
-        wp_apply wp_load_slice_index d.pend' (sint.Z j) h.pend DFrac.discard x Hj.1 $$ [Hdp] as _
+        wp_apply wp_load_slice_index d.pend' (sint.Z j) xs DFrac.discard w Hj.1 $$ [Hdp] as _
         · isplit
           · iexact Hdp
-          · ipureintro; exact Hx_lookup
-        wp_apply wp_mstep x d.st' h.st $$ [$Hds] as %nk %o ⟨#Hnk, -⟩
-        · ipureintro; have := goodSt_length h.st Hhb.1; omega
-        wp_apply wp_removeAt d.pend' h.pend DFrac.discard j $$ [$Hdp] as %np ⟨-, Hnp, -⟩
-        · ipureintro; exact Hb'
-        ipersist Hnp
-        wp_apply wp_slice_literal (l := [(⟨nk, np⟩ : mcfg)])
-        isplitr
-        · ipureintro; rfl
-        iintro %lsl ⟨Hl1, _⟩
-        wp_apply wp_slice_append $$ [$Hw $Hwcap $Hl1] as %sw'' ⟨Hw, Hwcap, -⟩
-        wp_for_post
-        iframe
-        iexists j + W64 1, _, _, sw'', ncs ++ [⟨nk, np⟩]
-        rw [List.append_assoc]
-        iframe
+          · ipureintro; exact Hw_lookup
+        ihave #Hwin := BigSepL2.bigSepL2_lookup (Φ := fun _ (a : Input) (b : InM) => inOwn (GF := GF) a b)
+          Hw_lookup Hx_lookup $$ Hxs
+        have hxw : WorkIn x := Hhb.2.1 x (List.mem_of_getElem? Hx_lookup)
+        wp_apply wp_mstep w x d.st' h.st $$ [] as %nk %o ⟨#Hnk, -⟩
+        · isplit
+          · iexact Hwin
+          isplit
+          · ipureintro; exact hxw
+          isplit
+          · iexact Hds
+          · ipureintro; exact Hhb.1
         have hsucc : succAt h (sint.nat j) = ⟨(mstepL x h.st).1, removeAtL h.pend (sint.nat j)⟩ := by
           have hx : pendAt h (sint.nat j) = x := by
             rw [pendAt_eq h _ (by word)]
             exact Option.some.inj ((List.getElem?_eq_getElem (by word)).symm.trans Hx_lookup)
           simp only [succAt, hx]
-        rw [show sint.nat (j + W64 1) = sint.nat j + 1 by word, succsUpTo_succ, hsucc]
-        isplitl []
-        · iapply (BigSepL2.bigSepL2_snoc (Φ := fun _ c g => cfgOwn (GF := GF) c g)).2
-          isplit
-          · iexact Hn
-          · unfold cfgOwn
+        ihave #Hnk2 := Hnk
+        iunfold storeOwn at Hnk2
+        icases Hnk2 with ⟨-, %Hrev⟩
+        have hR : RevLe m (absCfg (succAt h (sint.nat j))) ↔ sint.Z nk.rev' ≤ sint.Z m := by
+          rw [hsucc, Hrev]; rfl
+        wp_if_destruct
+        · wp_apply wp_removeAt d.pend' xs h.pend j $$ [] as %np ⟨%ys, #Hnp, #Hys⟩
+          · isplit
+            · iexact Hdp
             isplit
-            · iexact Hnk
-            · iexact Hnp
-        ipureintro; word
+            · iexact Hxs
+            · ipureintro; exact ⟨Hb'.1, by word⟩
+          wp_apply wp_slice_literal (l := [(⟨nk, np⟩ : mcfg)])
+          isplitr
+          · ipureintro; rfl
+          iintro %lsl ⟨Hl1, _⟩
+          wp_apply wp_slice_append $$ [$Hw $Hwcap $Hl1] as %sw'' ⟨Hw, Hwcap, -⟩
+          wp_for_post
+          iframe
+          iexists j + W64 1, _, _, sw'', ncs ++ [⟨nk, np⟩]
+          rw [List.append_assoc]
+          iframe
+          rw [show sint.nat (j + W64 1) = sint.nat j + 1 by word, succsB_succ,
+            if_pos (hR.2 Hif), hsucc]
+          isplitl []
+          · iapply (BigSepL2.bigSepL2_snoc (Φ := fun _ c g => cfgOwn (GF := GF) c g)).2
+            isplit
+            · iexact Hn
+            · iunfold cfgOwn
+              isplit
+              · dsimp only [mstepL]; iexact Hnk
+              · iexists ys
+                isplit
+                · iexact Hnp
+                · iexact Hys
+          ipureintro; word
+        · wp_for_post
+          iframe
+          iexists j + W64 1, _, _, sw', ncs
+          iframe
+          rw [show sint.nat (j + W64 1) = sint.nat j + 1 by word, succsB_succ,
+            if_neg (fun h' => Hif (hR.1 h')), List.append_nil]
+          isplitl []
+          · iexact Hn
+          ipureintro; word
       · -- the inner loop's end: `h` is in `out`, its successors in `work`
         have hj : sint.nat j = h.pend.length := by word
         rw [hj]
         wp_for_post
         iframe
-        iexists so', sw', ocs', wc ++ ncs, addConfigL ogs h, wg ++ succsUpTo h h.pend.length
+        iexists so', sw', ocs', wc ++ ncs, addConfigL ogs h, wg ++ succsB h h.pend.length m
         iframe
         isplitl []
         · iexact Hocs'
-        unfold cfgOwn
         isplitl []
         · iapply (BigSepL2.bigSepL2_append
-            (Φ := fun _ (c : mcfg) (g : GCfg) =>
-              iprop(storeOwn c.st' g.st ∗ c.pend' ↦*□ g.pend : IProp GF))
+            (Φ := fun _ (c : mcfg) (g : GCfg) => cfgOwn (GF := GF) c g)
             (Or.inl (by omega))).2
           isplit
           · iexact Hwc
           · iexact Hn
         ipureintro
-        refine ⟨cloInv_congr gs n _ _ _ (fun g' => ?_) (cloInv_add gs n Hn ogs wg h Hinv hm),
+        refine ⟨cloInv_congr gs n m _ _ _ (fun g' => ?_) (cloInv_add gs n m (by omega) ogs wg h Hinv hm),
           sorted_addConfigL ogs h Hsort⟩
         simp only [mem_addConfigL, List.mem_append, List.mem_singleton]
-  · have Hz : ¬ 0 < sint.Z sw.len := by
-      have h0 : sint.Z (W64 0) = 0 := rfl
-      rw [h0] at Hif; exact Hif
-    have hw0 : wcs = [] := List.eq_nil_of_length_eq_zero (by word)
-    have hg0 : wgs = [] := List.eq_nil_of_length_eq_zero (by rw [← Hwlen, hw0]; rfl)
-    subst hg0
-    obtain ⟨h1, h2, h3⟩ := cloInv_done gs n Hn ogs Hinv
-    iapply HΦ
-    iframe
-    isplitl []
-    · iexact Hocs
-    ipureintro; exact ⟨h1, h2, h3⟩
+  · exfalso
+    have h0 : sint.Z (W64 0) = 0 := rfl
+    rw [h0] at Hif; exact Hif Hz
 
 end proof
 

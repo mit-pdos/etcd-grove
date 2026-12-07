@@ -158,7 +158,7 @@ variable {GF : BundledGFunctors} [Gg : GooseGlobalGS HasLC.hasLC GF]
 
 /-- **The far side's store**: the list, the model's half of the ghost variable `g` (see the
 file header). -/
-def regR (g : GName) : RBase GF service.Reg HIn HIn HOut where
+def regR.vals (g : GName) : RVals GF service.Reg HIn HIn HOut where
   B := regB
   sysState st := ghostVar (A := service.Reg) g (1 : Qp).half st
   Eop := clusterE
@@ -170,6 +170,9 @@ def regR (g : GName) : RBase GF service.Reg HIn HIn HOut where
   reads_stay i st h := regB_reads_stay i st h
   encIn_len i := encInB_len i
   encOut_len v := encOutV_len v
+
+/-- The store, its values fixed (the `⌜x = iv i⌝` instance). -/
+abbrev regR (g : GName) : RBase GF service.Reg HIn HIn HOut := (regR.vals g).toR
 
 end base
 

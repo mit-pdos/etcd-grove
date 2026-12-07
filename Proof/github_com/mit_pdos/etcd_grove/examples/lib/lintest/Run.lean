@@ -31,11 +31,11 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.lib.lintest.Assu
 theorem Run.wp_proof
     (wp_RunLin : RunLin.spec (GF := GF) (hG := hG)) :
     Run.spec (GF := GF) (hG := hG) :=
-    fun σ S m apply gen clock inOk libState clockVal t0 Eapp Eclk clients ops dur HEapp HEclk
+    fun σ F m apply gen clock inOk libState clockVal t0 Eapp Eclk clients ops dur HEapp HEclk
       Hc0 Hc31 Hops Hbound => by
   wp_start as ⟨#Hcc, #Hmodel, #Happly, #Hgen, #Hclock, Hlib, Hclk⟩
   wp_auto
-  wp_apply wp_RunLin σ S m apply gen clock inOk libState clockVal t0 Eapp Eclk clients ops dur
+  wp_apply wp_RunLin σ F m apply gen clock inOk libState clockVal t0 Eapp Eclk clients ops dur
     HEapp HEclk Hc0 Hc31 Hops Hbound $$ [$Hlib $Hclk] as %r %lsl ⟨%Hr, -⟩
   · iframe #
   iapply HΦ

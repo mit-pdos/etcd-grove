@@ -1,14 +1,16 @@
 /- Lean-first (no Rocq counterpart).
 
-`callDel(cli, key)` (etcd_txnlin.go): a delete of `key` through `New`'s client `cli`
-that sends a write at most once, with an update fired at most once: the failed call's output (`errOut`), or the
-reply's (`delOut`) at the state `σ` the update fired at (`Q σ`): the state's revision after the
-delete, and the number of keys it deleted.
+`callDel(cli, key, end)` (txnwork.go): a delete of `key` (or of `[key, end)`, or from `key` on:
+`delOpts(end)`; a key that is not empty) through a KV client of `γ` that sends a write once (`kvCli`),
+in a context with the request timeout, with the caller's update of `γ`'s state by the delete the client
+sends (`delW`), fired at most once: an unknown outcome's output (`errOutM`), or, for the state `σ` the
+update fired at (`Q σ`), an output that is, on a store of workload keys (`GoodSt`), the Go model's
+output of the delete at `σ` (`mrun` of `delIn` at `gstOf σ`, `mrunL_delIn`). The request fits a gRPC
+message (`opSizeOk`). Restated 2026-12-06 (kvscw, #84) over the extended model.
 -/
 module
 
-public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Calls
-public import Proof.go_etcd_io.etcd.client.v3.TimeoutCtx
+public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.CallDefs
 
 @[expose] public section
 
@@ -29,20 +31,18 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Assu
 
 /-- See the file header. -/
 abbrev callDel.spec : Prop :=
-  ∀ (cl : Loc) (ms : List (client.SrvAt GF))
-    (V : client.WEnv GF),
+  ∀ (cl api : Loc) (γ : KVNames) (key e : GoString) (Q : KVState → IProp GF),
   errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty →
-  ∀ (key : GoString) (Q : KVState → IProp GF), key.length ≤ inMax →
-  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.txnwork ∗ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ (isNewClient cl (ms.map client.SrvAt.addr) V ∗
-      client.clientWriteOnce cl (ms.map client.SrvAt.addr) ∗
-      ([∗list] x ∈ ms, client.kvRegsAt x) ∗
-      ([∧list] x ∈ ms, kvOpAu1 x.γr.kv (.deleteRange (linkv.delOp key)) Q)) }}
-    (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.txnwork.callDel)) (Val #cl))
-      (Val #key))
-  {{ (y : Output), RET #y; levelTok 0 ∗ (⌜y = errOut⌝ ∨
-      ∃ σ : KVState, Q σ ∗
-        ⌜y = delOut (W64 ((kvOpStep (.deleteRange (linkv.delOp key)) σ).rev : Int))
-            (W64 ((rangeIn σ.kvs (linkv.delOp key)).length : Int)) ∧ kvRevFits (σ.rev + 1)⌝) }}
+  key ≠ [] → opSizeOk (opDeleteModel key (delOptsM e)) →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.txnwork ∗
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ (kvCli cl api γ ∗
+      AU <{ ∃∃ (σ : KVState), etcdKV γ σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
+        <{ etcdKV γ (kvOpStep (.deleteRange (delW key e)) σ) ∗ ⌜kvRoom σ⌝, COMM Q σ }>) }}
+    (App (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.txnwork.callDel)) (Val #cl))
+      (Val #key)) (Val #e))
+  {{ (y : Output), RET #y; levelTok 0 ∗ (⌜y = errOutput⌝ ∨
+      ∃ (σ : KVState) (ym : OutM), Q σ ∗ outOwn y ym ∗
+        ⌜GoodSt (gstOf σ) → ym = (mrunL (delIn key e) (gstOf σ)).2.1⌝) }}
 
 end spec
 

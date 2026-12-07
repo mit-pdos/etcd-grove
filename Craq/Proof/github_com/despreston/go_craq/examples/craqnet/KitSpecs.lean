@@ -37,35 +37,6 @@ open github_com.despreston.go_craq github_com.despreston.go_craq.netrpcP
 
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
-/-- An input's code. -/
-def kinCode (i : KIn) : Bool × GoString × GoString :=
-  match i with
-  | ⟨.get k, _⟩ => (false, k, [])
-  | ⟨.put k x, _⟩ => (true, k, x)
-
-/-- The store's inputs' `Pos.Countable` (remote's slots keep them in ghost state). -/
-instance KIn_countable : Pos.Countable KIn :=
-  .ofInjective (fun i => Pos.Countable.encode (kinCode i)) (fun a b h => by
-    have h := Pos.encode_inj h
-    obtain ⟨a | ⟨a1, a2⟩, ha⟩ := a <;> obtain ⟨b | ⟨b1, b2⟩, hb⟩ := b <;>
-      simp only [kinCode, Prod.mk.injEq] at h
-    · obtain ⟨-, rfl, -⟩ := h; rfl
-    · exact absurd h.1 (by decide)
-    · exact absurd h.1 (by decide)
-    · obtain ⟨-, rfl, rfl⟩ := h; rfl)
-
-/-- An output's code. -/
-def koutCode : KOut → Option (Option GoString)
-  | .got v => some (v.map Subtype.val)
-  | .bad => none
-
-/-- The store's outputs' `Pos.Countable`. -/
-instance KOut_countable : Pos.Countable KOut :=
-  .ofInjective (fun o => Pos.Countable.encode (koutCode o)) (fun a b h => by
-    have h := Pos.encode_inj h
-    rcases a with (_ | ⟨a, ha⟩) | _ <;> rcases b with (_ | ⟨b, hb⟩) | _ <;>
-      simp_all [koutCode])
-
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]

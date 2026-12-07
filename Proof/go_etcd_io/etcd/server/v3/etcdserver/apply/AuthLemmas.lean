@@ -229,7 +229,7 @@ theorem apply.checkTxnReqs_of
     · iframe Hreqs; ipureintro; exact hp
     ihave ⟨%op, %hop, #Hop⟩ := txn.requestOpsIs_elem ps ops _ p hp $$ Hops
     icases txn.requestOpIs_cases p op $$ Hop with ⟨%Hpn, (⟨%w, %r, %o, %Hpo, #HR, #Hw, #Hr⟩ |
-      ⟨%w, %r, %o, %Hpo, #HR, #Hw, #Hr⟩ | ⟨%w, %r, %o, %Hpo, #HR, #Hw, #Hr⟩ | ⟨%w, %r, %cs, %ts, %es, %Hpo, #HR, #Hw, #Hr⟩)⟩
+      ⟨%w, %r, %o, ⟨%Hpo, -⟩, #HR, #Hw, #Hr⟩ | ⟨%w, %r, %o, %Hpo, #HR, #Hw, #Hr⟩ | ⟨%w, %r, %cs, %ts, %es, %Hpo, #HR, #Hw, #Hr⟩)⟩
     · -- a range
       iunfold txn.rangeRequestIs at Hr
       icases Hr with ⟨%Hrn, %ksl, %esl, %k, %e, %x1, %x2, %x3, %x4, %x5, %x6, %x7, %x8, %x9, %x10,

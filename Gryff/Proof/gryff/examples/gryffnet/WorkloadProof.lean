@@ -81,13 +81,12 @@ set_option goose.wp.extras true
 
 /-- Distinct outputs have distinct bytes. -/
 theorem casR_encOut_inj (γ : ProtoNames) (o o' : w64)
-    (h : (casR (GF := GF) γ).encOut ((casR (GF := GF) γ).ov o) =
-      (casR (GF := GF) γ).encOut ((casR (GF := GF) γ).ov o')) : o = o' := by
-  simp only [casR, encOutV_outV, encOutB] at h
+    (h : (casR (GF := GF) γ).encOut o = (casR (GF := GF) γ).encOut o') : o = o' := by
+  simp only [casR, casR.vals, RVals.toR, RWire.ofValues, encOutV_outV, encOutB] at h
   exact u64Le_inj (List.cons.inj h).2
 
 /-- **porcupine's model is the pending-writes model** of the far side's store `casR γ`. -/
-theorem casS_pendDec (γ : ProtoNames) : PendDec (casR (GF := GF) γ) (casS (GF := GF)) :=
+theorem casS_pendDec (γ : ProtoNames) : PendDecV (casR.vals (GF := GF) γ) (casS (GF := GF)) :=
   .ofTotal (fun _ => rfl) {
   init := rfl
   ok s i o := by
@@ -233,8 +232,9 @@ theorem Codec.wp_proof : Codec.spec (GF := GF) (hG := hG) := by
   wp_func_lits
   wp_auto
   iapply HΦ
-  unfold codecOk
-  simp only [casR]
+  iapply codecOk_ofValues
+  unfold codecOkV
+  simp only [casR.vals]
   isplitr
   · -- EncIn
     iintro %i
@@ -554,8 +554,10 @@ theorem Orch.wp_proof [Perennial.gryff.model.GrN] [GryffCfg] (wp_Model : Model.s
     omega
   ihave #Hcs' : v.Clients' ↦*□ clientAddrs $$ []
   · unfold clientAddrs; iexact Hcs
-  wp_apply wp_Check (casR γ) casS γp m v.Clients' clientAddrs cd _ (W64 1 + x) d pendN_gryff
-    lintestN_gryff (casS_pendDec γ) (casR_encOut_inj γ) (fun st => casR_timeless γ st) hrb
+  ihave #Hm' := EtcdGrove.lintest.isModel_const casS m $$ Hm
+  wp_apply wp_Check (casR γ) (EtcdGrove.lintest.LinFam.const casS) (casR.vals γ).dec γp m v.Clients'
+    clientAddrs cd _ (W64 1 + x) d pendN_gryff
+    lintestN_gryff (PendDecV.toF (casS_pendDec γ)) (casR_encOut_inj γ) (fun st => casR_timeless γ st) hrb
     (by rw [hclen]; omega) hops.1 hmul 12 (by simp only [readTries]; word)
     $$ [Hlib Hbud]
   · iframe #
@@ -588,7 +590,8 @@ theorem wp_Op [Perennial.gryff.model.GrN] [GryffCfg] (wp_op : op.spec (GF := GF)
     (a : GoString) :
     ⊢ opMaybe (hG := hG) (casR γ.proto) a (clientTok γ c)
         (functions gryff.examples.gryffnet.Op []) := by
-  unfold opMaybe
+  iapply opMaybe_ofValues
+  unfold opMaybeV
   iintro %sys %i %Φo
   iintro !> %Φr ⟨#Htok, HU, -⟩ HΦr
   iunfold clientTok at Htok
