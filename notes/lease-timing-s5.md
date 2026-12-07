@@ -450,3 +450,24 @@ interim vocabulary and two of its three interim axioms go.
 
 See STATUS.md's entry of this date for the build and the gates. `etc/tcb-baseline.txt` and the collection's
 baseline are updated by `etc/tcb-report.py --check --update` only on a full build.
+
+## §13. Near-miss: the interim drift law was an inconsistent axiom (2026-12-07)
+
+`Clock.interim_readingDrift_law` (stage A, kept through the S2 swap) stated the pairwise drift bound as a
+ghost-only entailment, `machineReadingAt i r ∗ machineReadingAt j r' ∗ ⌜i < j⌝ ⊢ drift bound`, quantified over
+every `HeapGS`. Nothing ties those ghost readings to the execution in such a statement: a proof may construct a
+`HeapGS` around ghost state holding any history, including one that violates the bound, and so (very likely)
+derive `False`. Found by S3's writer while trying to prove it by a transfer (#90 7468003714); not demonstrated
+in Lean. It never landed: it was on `lease-timing/2026-12-06` and the branches built on it, and reached the
+lease's `Remaining`, `Lease.expired` (through `Remaining`'s anchor) and `time.now.atomic_wp_proof`.
+
+What changed: the axiom is a `sorry` (`Proof/time/ClockDriftInterim.lean`), so everything resting on it is
+visibly unfinished and cannot land (coordinator-E, #90 7468021634). The bound will come from the clock read's
+atomic update instead, a fact of the read's step, over S2's restricted-semantics clock specs with the boot's
+whole history in the state (the Perennial change assigned to S2's agent on `lease-clock`), with the drift
+assumption carried by the transfer as for the file system.
+
+The lesson, for interim axioms generally: **an interim axiom must be a spec of a program step (a Hoare triple
+or an atomic update at a call), never a bare entailment about ghost state.** A ghost-only law is true only of
+the ghost state the real invariants maintain, and quantified over every `HeapGS` it asserts it of every ghost
+state a proof can build. Before writing one, ask what stops a proof from allocating ghost state that violates it.
