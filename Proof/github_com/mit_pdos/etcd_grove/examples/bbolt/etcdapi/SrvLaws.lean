@@ -1229,6 +1229,9 @@ theorem srvReset_law_holds : srvReset.law (GF := GF) :=
 instance srvXcl_timeless (j : Fs.Ino) (c : DbCfg) : Timeless (srvXcl (GF := GF) j c) := by
   unfold srvXcl tmpDirClaim dirClaimAt; infer_instance
 
+instance dbClaim_timeless (j : Fs.Ino) (h : Fs.NamesH) : Timeless (dbClaim (GF := GF) j h) := by
+  unfold dbClaim; infer_instance
+
 theorem srvN_sub_osAu : (↑srvN : CoPset) ⊆ Fs.osAuMask := by
   unfold Fs.osAuMask srvN etcdapiN Fs.osN Fs.osShN; solve_ndisj
 theorem logN_sub_open : (↑logN : CoPset) ⊆ bbolt.boltAuMaskC dbN \ ↑srvN := by
@@ -1279,7 +1282,7 @@ theorem claimOut_renDbH (j i' : Fs.Ino) (h : Fs.NamesH) (dq : DFrac) (o : Option
 theorem openFileC_file (h : Fs.NamesH) (b : GoString) (i : Fs.Ino) (D : Data)
     (hb : h.cur !! b = some (.file i)) :
     bbolt.openFileC (GF := GF) h b D ⊣⊢ bbolt.fileHoldsMDurCI i D := by
-  unfold bbolt.openFileC; rw [hb]
+  unfold bbolt.openFileC; rw [hb]; exact .rfl
 
 /-- **The lend** (`srvLend.law`): the live phase's half of the data and `srvXcl` taken, the cell at
 `lent c evs`; `dataFits` of the log's end state from `LogWf.fits`. -/
@@ -1320,6 +1323,7 @@ theorem srvLend_law_holds : srvLend.law (GF := GF) := by
     iframe Hg Hc
     dsimp only
     iframe Hrec
+    ipureintro; rfl
   imodintro
   iframe Hnc
   iexists evs
@@ -1423,7 +1427,6 @@ theorem srvClose_law_holds : srvClose.law (GF := GF) := by
       isplitr
       · ipureintro; rfl
       iexists [c.i]
-      unfold dbClaim
       iframe Hcl
       isplitr
       · ipureintro; exact ⟨c.i, List.mem_singleton_self _, hcur⟩
@@ -1481,11 +1484,13 @@ theorem srvRename_law_holds : srvRename.law (GF := GF) := by
         iframe Hcl HnC Hfs
         ipureintro; exact hI
       imodintro
-      unfold srvCell
+      dsimp only
       iframe Hcell Ht Hf
-    · iintro %o ⟨-, Hto, Hdo⟩
+    · iintro %o Hb
+      unfold renFileOut
+      icases Hb with ⟨-, Hto, Hdo⟩
       imod Hmc with -
-      rcases o with _ | ⟨x, s⟩
+      rcases o with _ | ⟨x, s⟩ <;> dsimp only [Fs.claimOut]
       · imod Hclose $$ [Hg Hc Hdo Hfs] with -
         · inext
           iexists evs', δ, SrvCell.closed evs' h
@@ -1498,7 +1503,6 @@ theorem srvRename_law_holds : srvRename.law (GF := GF) := by
           iframe Hdo HnC Hfs
           ipureintro; exact hI
         imodintro
-        unfold srvCell
         dsimp only [renDbH]
         iframe Hcell Hto
       · imod ghostVar_update_halves (SrvCell.closed evs' (renDbH sn.dir i' h (some (x, s)))) sn.cell _ _
@@ -1523,7 +1527,7 @@ theorem srvRename_law_holds : srvRename.law (GF := GF) := by
           ileft
           iexact Hf
         imodintro
-        unfold srvCell
+        dsimp only [renDbH]
         iframe Hcell Hto
   · iframe Hcell Ht Hf
 
@@ -1577,7 +1581,6 @@ theorem srvReopenAU_law_holds : srvReopenAU.law (GF := GF) := by
       isplitr
       · ipureintro; rfl
       iexists I
-      unfold dbClaim
       iframe Hcl HnC
       isplitr
       · ipureintro; exact hI
@@ -1623,7 +1626,6 @@ theorem srvReopenAU_law_holds : srvReopenAU.law (GF := GF) := by
         isplitr
         · ipureintro; exact ⟨rfl, hns⟩
         iexists h
-        unfold dbClaim
         iframe Hout
         isplitr
         · ipureintro; exact hcur
