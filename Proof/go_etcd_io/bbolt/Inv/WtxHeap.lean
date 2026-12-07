@@ -44,7 +44,8 @@ def srcOwn (v : View) (s : GoSlice) (src : Src) (bs : List w8) : IProp GF :=
   | .view => iprop(⌜inViewAt v s bs⌝)
   | .own _ => iprop(s ↦*□ bs)
   | .stale => iprop(True)
-  | .loan γ i => iprop(∃ dv : DFrac, i ↪[γ]□ ((s, dv, bs) : LoanX))
+  | .loan γ i => iprop(∃ dv : DFrac, i ↪[γ]□ ((s, dv, bs) : LoanX) ∗
+      ⌜bs.length = sint.nat s.len ∧ 0 ≤ sint.Z s.len⌝)
 
 omit hos in
 /-- A kept slice's source is persistent (a pure fact, persistent bytes, or nothing). -/

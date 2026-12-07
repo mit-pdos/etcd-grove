@@ -29,6 +29,7 @@ public import Perennial.Ghost.DGhostVar
 import Proof.go_etcd_io.bbolt.Inv.FileHolds
 import Proof.go_etcd_io.bbolt.Inv.TxSize
 import Proof.go_etcd_io.bbolt.Inv.TxLe
+import Proof.go_etcd_io.bbolt.Inv.Loan
 
 @[expose] public section
 
@@ -544,11 +545,10 @@ theorem txBytes_lend (tx : Loc) (γ : BoltName) (q : Qp) (T : TxView) (s : GoSli
 life of the transaction"): `Put` keeps `v` by reference in the transaction's nodes (and a
 `dereference` or `Commit`'s spill copies its bytes). Given back, as `v ↦*{dv} vb`, once `tx` is
 done (`putLoan_done`). Not exclusive: two `Put`s of one slice, each with half of it, hold two
-loans of it. (DRAFT placeholder body: the sealed one is `putLoanDef (bnsOf γ.gs γ.lvl) γ.ns tx v dv
-vb`, `Inv/Loan.lean`, TEXTS.md §2.) -/
+loans of it. -/
 @[no_expose] def putLoan [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (tx : Loc) (γ : BoltName)
     (v : GoSlice) (dv : DFrac) (vb : GoString) : IProp GF :=
-  iprop(True)
+  putLoanDef (bnsOf γ.gs γ.lvl) γ.ns tx v dv vb
 
 /-- **A `Put`'s value comes back once the transaction is done** (committed, its bytes copied into
 pages, or rolled back, its nodes dropped): `txDone` excludes the live entry of `tx` in bbolt's
@@ -556,7 +556,7 @@ transactions' invariant, whose done entry holds the loans. -/
 theorem putLoan_done (E : CoPset) (tx : Loc) (γ : BoltName) (v : GoSlice) (dv : DFrac)
     (vb : GoString) (hE : ↑γ.ns ⊆ E) :
     txDone (GF := GF) tx ∗ putLoan tx γ v dv vb ⊢ |={E}=> v ↦*{dv} vb := by
-  sorry
+  unfold txDone putLoan; exact putLoanDef_done _ _ E tx v dv vb hE
 
 /-- **A bucket handle's `FillPercent` field** (exported, written by clients: the backend's
 `0.9`), of any handle the transaction gave out, current or not, with the whole transaction: read,

@@ -110,10 +110,10 @@ def Src.live (s : Src) : Prop := s ≠ .stale ∧ ∀ γ i, s ≠ .loan γ i
 
 theorem Src.live.ne_stale {s : Src} (h : s.live) : s ≠ .stale := h.1
 
-@[simp] theorem Src.live_view : Src.view.live := ⟨by intro e; cases e, by intro _ _ e; cases e⟩
+@[simp] theorem Src.live_view : Src.view.live := ⟨(by intro e; cases e), (by intro _ _ e; cases e)⟩
 
 @[simp] theorem Src.live_own (dq : DFrac) : (Src.own dq).live :=
-  ⟨by intro e; cases e, by intro _ _ e; cases e⟩
+  ⟨(by intro e; cases e), (by intro _ _ e; cases e)⟩
 
 /-- A node's inode as the transaction keeps it: the entry and its bytes' sources. -/
 structure WEntry where
