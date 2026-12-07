@@ -36,6 +36,46 @@ One entry per defect, newest first, in this format:
   the deployment's auth setting `ρ.rd.kv.au = false` (`srvStop.scope`), proves `authHistOff` from the KV invariant
   (`authStateAt_disabled`'s argument). An auth-on (`au = true`) stop still has no proof (design (a), the census).
 - **Decision.** OK coordinator-E #84 7462969780 (design (c)).
+## 2026-12-06: R8: `os.Remove.specFileS*` allow a no-effect error even when the file system does not fail on `d/b` (#88 W5; helper H61, texts H60; decided, OK coordinator-E #88 7466906984 (1))
+
+- **Spec.** `os.Remove.specFileS`, `specFileSnc` (`Spec/os/Remove.lean`), `specFileSncN`, `specFileSncNFmt`
+  (`Spec/os/RemoveN.lean`), proved (one lemma, `os.Remove.wp_fileSncNFmt`, `Proof/os/RemoveParts.lean`).
+- **Defect.** The post says only `err = nil → o.isSome`: a caller that knows the file system does not fail on `d/b`
+  (`FsNoErrAt`) cannot conclude that the file is gone. `server.defrag`'s `os.Remove(dir/db.tmp)` needs it, so that its
+  `bolt.Open` of `db.tmp` finds no file (the error refuted under `FsNoErr`).
+- **Evidence.** `unlink_noErrAt` (`GooseLang/Ext/Fs/NoErrRemoveSteps.lean`): an `unlink(2)` of a covered file answers 0
+  (no `EINTR`), and the Go code returns `nil` when the unlink's error is nil.
+- **Change.** In place: the post's pure becomes `(err = interface.nil → o.isSome) ∧ (FsNoErrAt (child d b) → err =
+  interface.nil)` in all four; proved through a new `Fs.wp_osUnlinkSNW` (`Proof/os/RemoveAllNE.lean`, `wp_osUnlinkSN`
+  with its errno witnessed). A strengthening of proved specs: no axiom moves. Four caller edits (`hok'.1`, `hoc.1`).
+  No spec-plan counterpart (`SpecPlan/` has no fs-extension `os.Remove` arm).
+- **Decision.** OK coordinator-E #88 7466906984 (1).
+
+## 2026-12-06: R7, bbolt `Open` of a name holding a directory: `Open.spec`'s `.caller` holder and `os.OpenFile` have no case for it (#88 W5; helper H61, texts H60; decided, OK coordinator-E #88 7466906984 (2), 7467028805 (the os arm's permission premise))
+
+- **Spec.** `bbolt.Open.spec` (`Spec/go_etcd_io/bbolt/Open.lean`, vocabulary `openHold` in `ApiOpen.lean`), proved; a new
+  os arm `os.OpenFile.specCreateDirS` (`Spec/os/OpenFileDirS.lean`); the spec plan's
+  `SpecPlan/Spec/go_etcd_io/bbolt/Open.lean`.
+- **Defect.** `openHold (.caller _)` needs `nameHolds h b D` (a file, or nothing), so defrag cannot call `Open` on
+  `db.tmp` when it holds a directory (R7: nothing the server holds excludes one); and `os.OpenFile`'s `specCreateS`
+  excludes a directory (premise) while `specCreateExclS` needs `O_EXCL`.
+- **Evidence.** Go: `bolt.Open` calls `os.OpenFile(path, O_RDWR|O_CREATE, mode)`; Linux answers `EISDIR` on a directory
+  and the extension agrees (`OpenEffect` opens a directory only `O_RDONLY` without `O_CREAT`); the step lemma
+  `Fs.wp_osOpenCreateSN_dir` (`Proof/os/OpenCreateDirN.lean`); `TestH37TmpDir` (`notes/axiom-review/etcdapi-defrag.md`).
+- **Proposed change.** `openHold (.caller _)`'s name part `nameHolds h b D ∨ ⌜∃ J, h.cur !! b = some (.dir J)⌝`;
+  `Open.spec`'s error witness `(∀ J, h.cur !! b ≠ some (.dir J)) → ¬ FsNoErr ∨ ¬ PathFits (child d b)`; the private
+  `nameHolds_notDir` made a public law of `ApiS`; the new arm `os.OpenFile.specCreateDirS` (an error, a nil file, the
+  claim unchanged), proved over `wp_osOpenCreateSN_dir`. **The spec plan converges with no edit**: its `Open.spec`'s
+  error arm has no condition (an error is always allowed), so a directory at the path is already covered; the real
+  spec's error witness is the stronger divergence, recorded here.
+- **Found while implementing (H61).** The approved text of `os.OpenFile.specCreateDirS` has no permission premise, but
+  the Go model's `modelCreatePerm` (`Proof/os/CreatePerm.lean`) is stuck when `flag` creates and `perm &&& 0o600 ≠
+  0o600`: the arm as approved is false (unprovable). Every sibling arm (`specCreateS`, `specCreateExclS`) takes
+  `perm &&& W32 0o600 = W32 0o600`, which bbolt's caller has (`openFileDb_shared`'s `hpm`, from `Open.spec`'s `mode`
+  premise). Applied: `specCreateDirS` takes `perm &&& W32 0o600 = W32 0o600` (after the `O_CREAT` premise).
+- **Decision.** OK coordinator-E #88 7466906984 (2) for the route and texts; the permission premise of
+  `specCreateDirS` OK coordinator-E #88 7467028805. Applied on `i88w-w5` (helper H61).
+
 ## 2026-12-06: `v3rpc.ctrlP` bounds the control responses' cancel reason by `EtcdPb.cancelReasonMax` (127) (#81, the Watch reply bound's step W6; helper s14c; decided, OK coordinator-E #81 7462907276 (e2))
 
 - **Spec.** `v3rpc.ctrlP` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/InvWatch.lean`), the predicate of the
@@ -69,7 +109,10 @@ One entry per defect, newest first, in this format:
   `snap` (`snapDirClaim`, `SrvInv.lean`).
 - **Proposed change (W5).** Either a `snapDirClaim`-like disjunct beside `srvXcl`'s claim on `db.tmp` (the directory's
   claim from the crash law's `Hall`, as for `snap`), or a fact that `db.tmp` never holds a directory.
-- **Decision.** For later (W5); nothing changes now.
+- **Decision.** For later (W5); nothing changes now. **Resolved** (OK coordinator-E #88 7466906984 (2), helper H61): the
+  `snapDirClaim`-like route: `dirClaimAt b`, `tmpDirClaim` in `srvXcl`, `srvBoot` and `srvOpened.law`'s pre, minted with
+  `snap`'s by `srv_dirClaims` (crash law, first boot), `wp_rmSnap` generalized to `wp_rmName`; bbolt `Open`'s
+  directory case in the entry above.
 
 ## 2026-12-06: etcdapi's `s.dir` call key made whole for the snapshot: `srvMuR`'s share replaced by a key invariant borrowed under the read token or the write lock (#88 W3e, `server.snapshot`; helper H46; decided, OK coordinator-E #88 7460783217 (option 1), 7460858457 (with the reader token, entry below))
 

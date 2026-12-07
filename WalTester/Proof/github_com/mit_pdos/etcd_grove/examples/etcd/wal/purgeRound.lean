@@ -260,7 +260,7 @@ theorem pr_remove (wp_Remove : os.Remove.specFileSncN (GF := GF) (hG := hG)) (W 
       isplitl [Hq1 Hq2]
       · rw [← pr_quarter_half]; iapply (osNames_frac j (.except X) qQuarter qQuarter hj').2; iframe
       ipureintro
-      exact ⟨fun _ _ => Or.inl rfl, fun he => absurd (hoc he) (by simp)⟩
+      exact ⟨fun _ _ => Or.inl rfl, fun he => absurd (hoc.1 he) (by simp)⟩
     · unfold rmFileOutN
       simp only [walPurgeQ, walPurgeP, logOut, claimOut, purgeClaim]
       icases HQ with ⟨-, HIq, Htk, Hv, Hq1, Ho, Hcf, Htf, HPc⟩
@@ -294,7 +294,7 @@ theorem pr_remove (wp_Remove : os.Remove.specFileSncN (GF := GF) (hG := hG)) (W 
       isplitl [Hq1 Hq2]
       · rw [← pr_quarter_half]; iapply (osNames_frac j (.except X) qQuarter qQuarter hj').2; iframe
       ipureintro
-      exact ⟨fun _ _ => Or.inl rfl, fun he => absurd (hoc he) (by simp)⟩
+      exact ⟨fun _ _ => Or.inl rfl, fun he => absurd (hoc.1 he) (by simp)⟩
     · unfold rmFileOutN
       simp only [walPurgeOQ, walPurgeOP, logOut, claimOut, purgeClaim]
       icases HQ with ⟨-, HIq, Hq1, Ho⟩
