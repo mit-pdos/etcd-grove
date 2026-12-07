@@ -146,7 +146,8 @@ theorem rebal_loeb
   wp_start as ⟨Hw, Hdb⟩
   icases (wtxW_split K tx r m X).1 $$ Hw with ⟨Hc, Hcells, Hmap⟩
   unfold wtxCore
-  icases Hc with ⟨#Hpkg', #Hcore, %Hr, #Hreg, Hh, Hfills, Hbk, Hnl, Hdbf, Hview, Hst⟩
+  icases Hc with ⟨#Hpkg', #Hcore, %Hr, #Hreg, Hh, Hfills, Hbk, Hnl, Hdbf, Hview, Hst, Hln⟩
+  icases loanL_loansAt r.n.loan 1 X.t.bs $$ Hln with ⟨%Hla, Hln⟩
   ihave %Hok := wtxHeap_heapOK tx (DFrac.own 1) X $$ Hh
   have Ho := objs_node X.t bl B n rn Hok.2.1 hb hrn
   icases wtxHeap_node_ptr_acc tx (DFrac.own 1) X bl n rn Ho $$ Hh with ⟨Hn, Hback⟩
@@ -170,7 +171,7 @@ theorem rebal_loeb
       simp only [TypedPointsto.typedPointstoDef]; rw [hu0]
       iframe
     ihave Hh := Hback $$ Hn
-    ihave Hw : wtxW K tx r m X $$ [Hh Hfills Hbk Hnl Hdbf Hview Hst Hcells Hmap]
+    ihave Hw : wtxW K tx r m X $$ [Hh Hfills Hbk Hnl Hdbf Hview Hst Hln Hcells Hmap]
     · iapply (wtxW_split K tx r m X).2; unfold wtxCore; iframe; iframe #; ipureintro; exact Hr
     iapply HΦ
     iexists X, w.fl
@@ -294,8 +295,10 @@ theorem rebal_loeb
     · exact Or.inl h
     · exact Or.inr h
   obtain ⟨hI1, hR1⟩ := rblX_start X w.fl bl dfc B n rn hI hb hrn hdfc'
+  ihave Hln := loanL_congr r.n.loan 1 X.t.bs (X.setBkt bl (rblStart B n rn)).t.bs
+    (by rw [← hX1]; exact loansAt_setNode Hla bl n _ (loansAt_node Hla hb hrn)) $$ Hln
   ihave Hw : wtxW K tx r m (X.setBkt bl (rblStart B n rn)) $$
-    [Hh Hfills Hbk Hnl Hdbf Hview Hst Hcells Hmap]
+    [Hh Hfills Hbk Hnl Hdbf Hview Hst Hln Hcells Hmap]
   · iapply (wtxW_split K tx r m _).2; unfold wtxCore
     simp only [WX.setBkt_v, WX.setBkt_handles, WX.setBkt_nloc, WX.kill_v, WX.kill_handles, WX.kill_nloc, WX.v_setNode, WX.setNode_handles, WX.setNode_nloc]
     iframe; iframe #; ipureintro; exact Hr
