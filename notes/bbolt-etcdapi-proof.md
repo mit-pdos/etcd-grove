@@ -1058,3 +1058,6 @@ Two facts no spec or law gives, isolated as `sorry` lemmas (the only ones):
   `srvBoot` gains `⌜(dir, sn.dir) ∈ R⌝` (`srvGen0_alloc` and `srvCrash_law_holds` both have it).
 - `gap_tmpFits`: `PathFits (d.Dir/db.tmp)` (`srvMu`'s conjunct, defrag's R2). Proposed: `Server.spec` takes it
   as a pure premise, discharged at the top level from the deployment's directory.
+  (Both resolved 2026-12-07: `gap_dirRoot` by `srvBoot`'s root conjunct; `gap_tmpFits` by #88 option (e), change 3:
+  `srvMu` no longer carries it, `server.defrag` takes it from `bolt.Open(db.tmp)`'s `openFits`. `Server` has no
+  `sorry`.)

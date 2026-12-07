@@ -14,8 +14,8 @@ address's protocols, then the accept loop: each connection (`accept_rdl_au`: `ac
 `serve` goroutine on the thread token its `go` statement gives it (`wp_fork_tok_body`).
 
 The directory is a root of the shared tree (`srvBoot`'s `⌜(dir, sn.dir) ∈ R⌝`), so its path is free at any
-fraction (`Fs.osPathS_root`) for `s.mu`'s and `s.snapMu`'s shares. One fact no spec or law gives is isolated
-as a gap lemma (`gap_tmpFits`), see its docstring.
+fraction (`Fs.osPathS_root`) for `s.mu`'s and `s.snapMu`'s shares. `srvMu` asks no length bound on the
+directory (`server.defrag` learns that `dir/db.tmp` fits from its `Open`: #88 option (e), change 3).
 -/
 module
 
@@ -173,16 +173,6 @@ private theorem srvMuR_fractional (s : Loc) (g : Nat) (sn : SrvNames) (R : Fs.Ro
     · iapply (Fs.osPathS_frac R dir p q sn.dir).2
       iframe
 
-/-- **Gap (a premise `Server.spec` lacks): `d.Dir/db.tmp` fits** (`Fs.PathFits`): `srvMu`'s conjunct, which
-`server.defrag`'s path calls need (R2 of the defrag spec: "a premise of `srvMu`, which `Server` must discharge: a
-statement question with Upamanyu", `server__defrag.lean`). Nothing `Server` runs checks the length of `d.Dir`
-(`WellFormed` checks only the address; `Open`'s success gives no `PathFits`), so it holds only of a deployment
-whose directory is short enough (`d.Dir` of at most `4096 - 8` bytes, no component over 255 bytes). Proposed
-fix: `Server.spec` takes `Fs.PathFits (Fs.child d.Dir' tmpName)` as a pure premise (beside `Fs.FsNoErr`); but the
-top level cannot discharge it as stated (`bbolt_etcd_robust.spec` quantifies over every `d`, and a root's path has no
-length bound, `RootForm`): open, with coordinator-E (#88 7470293265). -/
-private theorem gap_tmpFits (d : EDeployment) : Fs.PathFits (Fs.child d.Dir' tmpName) := sorry
-
 end helpers2
 
 section proof
@@ -240,7 +230,7 @@ theorem Server.wp_proof
   · unfold bbolt.openOpts; iexact Hopts
   ihave Hau := hOpenAU g sn evs h $$ [$Hsrv $Hcell]
   iunfold dbClaim at Hdbc
-  ihave Hhold := srvOpenAU_hold sn evs h $$ [$Hdbc $Hau]
+  ihave Hhold := srvOpenAU_hold sn evs h d.Dir' $$ [$Hdbc $Hau]
   rw [show (d.Dir' ++ [47#8, 100#8, 98#8] : GoString) = Fs.child d.Dir' dbName from rfl]
   wp_apply (hOpen (.inv (some (1 : Qp).half) (1 : Qp).half (fun γ i => srvCell sn (1 : Qp).half (.opening γ i)))
       dbN 1 R d.Dir' dbName dq sn.dir 1 h (W32 384) opts (DFrac.own 1) etcdOptsM (stEnd evs) (by unfold dbName; decide)
@@ -252,7 +242,7 @@ theorem Server.wp_proof
     isplitr
     · ipureintro; exact hok
     ileft; ipureintro; rfl
-  icases Hor with (⟨%hoe, %γ, %i, ⟨%hns, %hlvl, %hci⟩, #Hdb, #Hino, Hgot, Hdur⟩ | %hoe)
+  icases Hor with (⟨%hoe, %γ, %i, ⟨%hns, %hlvl, %hci, -⟩, #Hdb, #Hino, Hgot, Hdur⟩ | %hoe)
   rotate_left
   · -- `bolt.Open` failed: `Server` returns
     obtain ⟨hne, -⟩ := hoe
@@ -326,8 +316,6 @@ theorem Server.wp_proof
   · unfold srvMu
     iexists R, d.Dir', sn.dir, γs
     iframe dir Hsi Hguard Hsa
-    isplitr
-    · ipureintro; exact gap_tmpFits d
     iexists γp; iexact Hpool
   ihave #Hsnap : srvSnap (GF := GF) «$r0_ptr» $$ []
   · unfold srvSnap; iexists sn, R, d.Dir', sn.dir, γs; iexact Hsa

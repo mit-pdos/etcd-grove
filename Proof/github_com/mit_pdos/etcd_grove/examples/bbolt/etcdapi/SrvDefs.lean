@@ -29,7 +29,7 @@ only: no law, no proof). Over `SrvInv.lean` (the generation's invariant and its 
   the fraction `q / 2` of its key token with the snapshot context (the lock holds half, `keyInv` the other).
 * `srvMu s g sn` (persistent): `s.mu` guards `srvMuR s g sn` (`isRWMutexGuard`), its reader tokens in
   a thread pool at level 0 (B10's levels: `s.mu` at 0, `db` at 1, a snapshot's `sdb` at 2), with the
-  directory `s.dir`, OsFs's shared invariant and `PathFits (dir/db.tmp)` outside the guard and, inside
+  directory `s.dir` and OsFs's shared invariant outside the guard and, inside
   (`srvMuR`, fractional), shares of the directory's path; outside, the snapshot context, whose key invariant
   lends the call permission to the writer: what `server.defrag`'s path calls need. Defragmentation's exclusive part (`boltCloser`, the server's half of the claim on
   `db`, the claim on `db.tmp`) is `srvXcl`, in the cell's `live` phase (`SrvInv.lean`), which only the
@@ -187,12 +187,13 @@ def srvMuR (s : Loc) (g : Nat) (sn : SrvNames) (R : Fs.Roots) (dir : GoString) (
 
 /-- **The server `s`'s lock** (persistent; see the file header): `s.mu` guards `srvMuR s g sn R dir`,
 its reader tokens in a thread pool at level 0, borrowed with a `levelTok 0`; the directory `s.dir`
-(`dir`, read-only), OsFs's shared invariant at `R`, `dir/db.tmp` fits (`PathFits`: then so do `dir`
-and `dir/db`, its prefixes), which `server.defrag`'s path calls need (R2 of the defrag spec), and the
-server's snapshot context at `R`, `dir` (its key invariant, where the writer borrows the call permission). -/
+(`dir`, read-only), OsFs's shared invariant at `R`, and the server's snapshot context at `R`, `dir` (its
+key invariant, where the writer borrows the call permission). No length bound on `dir`: `server.defrag`
+learns that `dir/db.tmp` fits (and so its prefixes `dir/db` and `dir`) from `bolt.Open(db.tmp)`'s success,
+and answers `codeErr` when it does not (#88 option (e), change 3). -/
 def srvMu (s : Loc) (g : Nat) (sn : SrvNames) : IProp GF :=
   iprop(∃ (R : Fs.Roots) (dir : GoString) (j : Fs.Ino) (γs : GName), sDir s ↦□ dir ∗ Fs.osSharedInv R ∗
-    ⌜Fs.PathFits (Fs.child dir tmpName)⌝ ∗ sync.isRWMutexGuard (sMu s) (srvMuR s g sn R dir) ∗
+    sync.isRWMutexGuard (sMu s) (srvMuR s g sn R dir) ∗
     (∃ γp : GName, threadPool.isThreadPoolL srvMuN 0 γp (sync.ownRWMutex (sMu s) (srvMuR s g sn R dir))) ∗
     srvSnapAt s sn R dir j γs)
 
