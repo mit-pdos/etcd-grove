@@ -64,13 +64,16 @@ def touchLeft (h : Fs.NamesH) : IProp GF :=
 
 /-- **The file of inode `i` at `member/snap/db`, as a crash inside first starts leaves it** (see the file header),
 given whole with every byte durable: an interrupted `init`'s bytes (`bbolt.initLeft`, which a writable `Open`
-initializes again), only before `wal.Create` (`blank = false`); or a database file holding `D`
+initializes again), only before `wal.Create` (`blank = false`); or (hF0e S3d, 2026-12-06) at any `blank`, an
+interrupted `init`'s leftover as bbolt's crash record gives it (`bbolt.fileInitC`: the next `Open` initializes it
+again or opens `init`'s empty database); or a database file holding `D`
 (`fileHoldsMDur`: `boltImage`, which admits the empty file at `D = ∅`), where before `Create` `D` is the empty
 database or the meta bucket alone and empty (`CreateMetaBucket`), and after it (`blank = true`) any data. -/
 def dbLeft (i : Fs.Ino) (blank : Bool) : IProp GF :=
   iprop((⌜blank = false⌝ ∗ ∃ (m : Fs.OsMeta) (bs : List w8), Fs.osMeta i (DFrac.own 1) m ∗
       Fs.osBytes i 0 (DFrac.own 1) (bs.map Fs.durB) ∗
       ⌜m.maps = ∅ ∧ m.size = bs.length ∧ m.lo = bs.length ∧ m.hi = bs.length ∧ bbolt.initLeft bs⌝) ∨
+    bbolt.fileInitC i ∨
     ∃ D : bbolt.Data, bbolt.fileHoldsMDur i D ∗
       ⌜blank = true ∨ D = ∅ ∨ D = (∅ : bbolt.Data).insert go_etcd_io.etcd.server.v3.storage.schema.metaName ∅⌝)
 

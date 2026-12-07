@@ -11,7 +11,7 @@ view (`View.lean`); a single-KV view's range law comes from GAP-1's hypothesis b
 **GAP-1's hypothesis** (`kvGetFuture.law`): `kv.Get.spec` over `isKv` says of an error only `kvErr`; the
 `get`/`list` laws owe, for a non-empty key, that a future-revision error comes with a linearized read at
 a state below the revision asked (`k8s.rangeErrSound`). In process it is proved (`rangeErrReply_future`);
-across machines the view's Range registration (`etcdSvcRest`'s `etcdRangeSpecV`) does not carry it
+across machines the view's Range registration (`etcdSvc`'s `etcdRangeSpecV`) does not carry it
 (`notes/k8s-dist-k8-scope.md`, "K8-23 plan"). `kvGetFuture.law` is `kv.Get.spec` with that soundness in
 its error arm and the reply's key-value slice owned (`rangeRespMsgO`, as `kv.Do.spec` gives it and
 `K8sEtcd.Laws.list`/`kvGet` need it; `kv.Get.spec` makes it persistent), for a checked linearizable range; the `Get`/`List` proofs over `isKv` take it as a

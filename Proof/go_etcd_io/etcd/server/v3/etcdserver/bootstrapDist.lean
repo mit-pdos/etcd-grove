@@ -122,7 +122,8 @@ key divided 1/2 + 1/4 + 1/4. (F1, 2026-12-04) `bootOk`'s `Hsdo` carries `snap.sn
 is an instance, `wal.bootRes_bootResLeftD`): given the WAL area fresh (a `wal.tmp` leftover allowed) or holding exactly
 what `wal.Create` wrote, and the data directory holding at most `member/`, `member/snap/`, `.touch` probes and a
 `member/snap/db` that (with no WAL) is absent, an interrupted bbolt `init`, the empty database or the meta bucket
-alone (and with the blank WAL any bbolt database), `bootstrap` takes the first-start branch and either returns an
+alone (and with the blank WAL any bbolt database), or at either `blank` what a crash inside bbolt's `init` leaves
+(`bbolt.fileInitC`; hF0e, 2026-12-07, coordinator-E #84 7469955283, review `notes/axiom-review/hf0e-dbleft-init.md`), `bootstrap` takes the first-start branch and either returns an
 error or returns the same `bootOk` as on fresh areas: a new member over a backend with an empty meta bucket and a new
 WAL. Why: with a blank WAL, `wal.Exist` is true (`wal/util.go:36`), `Unsaved` reads `Create`'s three records (CRC,
 metadata, snapshot at index 0) and then the preallocated zeros as `io.EOF` (`unsaved.go:36-94`) and returns
@@ -131,8 +132,10 @@ metadata, snapshot at index 0) and then the preallocated zeros as `io.EOF` (`uns
 the WAL is absent in both cases. `TouchDirAll` accepts existing directories and syncs their parents
 (`fileutil.go:50-61`), `IsDirWriteable` truncates and removes any `.touch`. `bootstrapSnapshot`'s removals match none
 of the leftovers. `bootstrapBackend` (`bootstrap.go:308`): bbolt's writable `Open` initializes an `initLeft` file
-again (`needsInit`, bbolt `c7bf5a9`; `TestOpen_InterruptedInit`, `issues/bbolt-init-not-crash-safe.md`) and opens a
-database file as it is; `CreateMetaBucket` is `CreateBucketIfNotExists` (`backend/batch_tx.go:137`), so an existing
+again (`needsInit`, bbolt `8ca0aa7` `db.go:823-866`; `TestOpen_InterruptedInit`, `issues/bbolt-init-not-crash-safe.md`)
+and opens a database file as it is; a `fileInitC` file it initializes again unless it is `init`'s whole image or both
+metas validate over their pages, and both of those are `init`'s empty database at txid 1 (with the blank WAL the file is
+removed unread, above; `Unsaved`'s error arm, which would keep the WAL, is excluded by the WAL area's `NoIoErr`); `CreateMetaBucket` is `CreateBucketIfNotExists` (`backend/batch_tx.go:137`), so an existing
 empty meta bucket is the same result; `beExist` makes `schema.Validate` run (`:345`), which on no storage version and
 term 0 warns and returns `nil` (`schema/schema.go:35-44,92-107`); `recoverSnapshot` is skipped (no WAL). The rest of
 the fresh branch reads nothing of the leftovers (`Finalize` with no WAL only sets the id and the backend,

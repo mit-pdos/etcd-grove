@@ -35,7 +35,7 @@ etcd member over the net extension.
 **Why it is an axiom** (the standing rule's order): the real Go is translated and in one
 process its in-process counterpart (the spec's docstring names it) is proved over `Invoke`'s registration; across
 machines the call goes through grpc's `Invoke` over the net extension, where no proof establishes the protocols of
-any bytes and `etcdSvc`'s entry is `etcdSvcRest`'s, with no law. A Go model with the same behaviour is the grpc model itself (the same gap).
+any bytes (`etcdSvc`'s entry at an auth-on view is `etcdSvcOn`'s; until #84 part 2 TTL, 2026-12-07, this method's was the lawless `etcdSvcRest`'s). A Go model with the same behaviour is the grpc model itself (the same gap).
 
 **Why it is true.** It is the in-process contract with the registration replaced by the address facts of the view
 (`servedBy`/`etcdAddrAt`: a success is answered only by `Serve_dist` at the member named), the token's binding
