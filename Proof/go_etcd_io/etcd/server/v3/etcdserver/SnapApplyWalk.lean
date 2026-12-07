@@ -5,6 +5,8 @@ premises to `snapWalkPost` (`SnapApplyDefs.lean`).
 -/
 module
 
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.MetaReadAnyBackend
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__loadLeaseClaim
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AlarmGet
 public import Proof.go_etcd_io.etcd.server.v3.storage.OpenSnapshotBackendPlain
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapApplyDefs
@@ -51,6 +53,11 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
     (hIES : IsEmptySnap.spec (GF := GF) (hG := hG))
     (hLg : EtcdServer.Logger.spec (GF := GF) (hG := hG))
     (hInfo : zap.Logger.Info.spec (GF := GF) (hG := hG))
+    (hLLC : EtcdServer.loadLeaseClaim.spec (GF := GF) (hG := hG))
+    (hRTx : backend.backend.ReadTx.spec (GF := GF) (hG := hG))
+    (hrRL : backend.readTx.RLock.spec (GF := GF) (hG := hG))
+    (hrRU : backend.readTx.RUnlock.spec (GF := GF) (hG := hG))
+    (hrUR : backend.readTx.UnsafeRange.spec (GF := GF) (hG := hG))
     (hU64 : zap.Uint64.spec (GF := GF) (hG := hG))
     (hGI : raftpb.SnapshotMetadata.GetIndex.spec (GF := GF) (hG := hG))
     (hGT : raftpb.SnapshotMetadata.GetTerm.spec (GF := GF) (hG := hG))
@@ -663,6 +670,41 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
     icases Htw with ⟨%σw, Htw, HR⟩
     iexists tr, σw
     iframe Htw HR
+  (try wp_auto)
+  -- (lease timing S5 stage B, 2026-12-06) `s.loadLeaseClaim(newbe)`: the claim the new backend holds
+  -- its read through the new backend's shared read transaction (`bk_metaReadTxAnyX`), on the meta
+  -- reader's token (`HrtM`, lent and given back); the claim fields and the lessor from the server's
+  ihave #HbkpkgC : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend $$ []
+  · iPkgInit
+  ihave #HschpkgC : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema $$ []
+  · iPkgInit
+  ihave #HnBC : backend.isBackend (GF := GF) d'.γB d'.P (mvcc.api.mvccW d'.gx)
+      (batchLockInv (γ.withPh (futPhys π0 d'.γB)) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P)) d'.be $$ []
+  · rw [hP']; iexact HnB
+  ihave #HhvC : backend.hvV (GF := GF) d'.γB true $$ []
+  · iExactEq Hhv0; rw [backend.hvWInit_of_wf (KBReal_hvWfD_of_metaIs d hmeta)]
+  have hciC : ciKeys d'.P := by rw [hP']; exact hP.2.2.1
+  ihave #HsrvC := Hsrv
+  iunfold isServerM at HsrvC
+  icases HsrvC with ⟨-, -, ⟨%vC, HfC⟩, -, -⟩
+  iunfold srvFieldsAtM at HfC
+  icases HfC with ⟨-, -, -, -, -, -, -, #HlvC, #HlokC, -, -, -, -, -, -, -, -, -, -, -, -, -, #HlciC⟩
+  ihave %HlvEq := typedPointsto_agree_wand _ _ _ _ _ $$ HlvC Hlpf
+  ihave #HlokL : lessorOk (GF := GF) E.lg E.authMode.isOn (lease.lessorIface lp) $$ []
+  · first | (rw [← HlvEq]; iexact HlokC) | (rw [HlvEq]; iexact HlokC)
+  iclear HlvC
+  iclear HlokC
+  wp_apply (hLLC s _ _ _ _ (mvcc.bkRTx d'.γB d'.P d'.be)) $$ [HrtM] as HrtM
+  · iframe HlciC Hlpf HlokL
+    isplitl [HrtM]
+    · iunfold mvcc.bkRTx; iunfold apply.bkRT at HrtM; iExactEq HrtM; rfl
+    iintro !> %Φ' !> - HΦ'
+    wp_apply (hRTx d'.γB d'.P _ _ d'.be) $$ [$HnBC] as %rt #Hrtf
+    iapply HΦ'
+    iapply (bk_metaReadTxAnyX hrRL hrRU hrUR hID hName hSafe d' hciC _ _ d'.be rt)
+    iframe HbkpkgC HschpkgC HnBC Hrtf HhvC
+  ihave HrtM : apply.bkRT (GF := GF) d' $$ [HrtM]
+  · iunfold apply.bkRT; iunfold mvcc.bkRTx at HrtM; iExactEq HrtM; rfl
   (try wp_auto)
   -- `s.kv.Restore(newbe)`: the store over the image's history at the new backend
   -- (`KV.Restore.contract` at the store handle's dynamic type, at `restoreArgs_holds`'s

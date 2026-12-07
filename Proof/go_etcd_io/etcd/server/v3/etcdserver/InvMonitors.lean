@@ -163,8 +163,21 @@ to close `s.readych` (`srvReadyCh`), the server's attributes (`srvAttrsRO`), and
 proposals take (`raftRequest`'s, given back by each: one of `leadTimeMu` with one of the transport,
 `srvLeadTimeReader`, and the auth store's reader resource `E.RD`), which `NewServer` carves from the
 stocks it leaves after the revocation's pool. -/
-def srvReadyCloser (s : Loc) (E : apply.AEnv GF) : IProp GF :=
+def srvPublishRes (s : Loc) (E : apply.AEnv GF) : IProp GF :=
   iprop(srvReadyCh s ∗ srvAttrsRO s ∗ srvLeadTimeReader s ∗ E.RD)
+
+/-- **`leasePrimaryLoop`'s slots** (lease timing S5 stage B, 2026-12-07; ledger "`srvReadyCloser`,
+`srvStarted`: the lease-primary loop's slots"): one of `leadTimeMu`'s with one of the transport's
+(`srvLeadTimeReader`), the auth store's reader resource `E.RD` and one of `lgMu`'s, which the loop holds
+for the server's life; `NewServer` carves them from the stocks it leaves after `publishV3`'s. -/
+def srvLeaseLoopRes (s : Loc) (E : apply.AEnv GF) : IProp GF :=
+  iprop(srvLeadTimeReader s ∗ E.RD ∗ srvLgReader s)
+
+/-- **What `NewServer` hands `Start` for its goroutines' slots** (2026-10-23; lease timing S5 stage B,
+2026-12-07: with `leasePrimaryLoop`'s): `publishV3`'s (`srvPublishRes`, flattened, the channel first) and
+`leasePrimaryLoop`'s (`srvLeaseLoopRes`). -/
+def srvReadyCloser (s : Loc) (E : apply.AEnv GF) : IProp GF :=
+  iprop(srvReadyCh s ∗ srvAttrsRO s ∗ srvLeadTimeReader s ∗ E.RD ∗ srvLeaseLoopRes s E)
 
 end defs
 

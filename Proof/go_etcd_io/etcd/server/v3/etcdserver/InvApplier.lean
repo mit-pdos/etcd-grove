@@ -47,6 +47,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.KVKeys
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.CindexBackend
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.KVStoreCore
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.WinTieApply
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvLeasePrimary
 
 @[expose] public section
 
@@ -675,7 +676,10 @@ refute), each refuting `lease.leasesNoExpiry`. The lessor's `expiredC` at the se
 D19n a bag with no logical content, which `run` passed to the names-only `revokeExpiredLeases`. A
 trust-boundary contract (the lessor is names-only), derived of the real lessor
 (`lessorOk_of_lessorInv`). The server's field predicates hold it at the environment's grant flag
-and auth mode (`E.lg`, `E.authMode.isOn`). -/
+and auth mode (`E.lg`, `E.authMode.isOn`). (Lease timing S5 stage B, 2026-12-06, ledger "`lessorOk`: the
+real lessor behind it") And the real lessor behind the interface, with its reader pool (`lease.lessorInv`,
+`lease.lessorRdPool`): `revokeExpiredLease`'s `Lookup(id)` and `Remaining()`, which borrow a reader slot of
+the lessor's lock and of the lease's with a thread token's level 0. -/
 def lessorOk (lg on : Bool) (l : GoInterface) : IProp GF :=
   iprop(∃ li : GoInterfaceOk, ⌜l = GoInterface.ok li⌝ ∗
     □ (∀ d : w64,
@@ -684,7 +688,9 @@ def lessorOk (lg on : Bool) (l : GoInterface) : IProp GF :=
     □ ({{ True }} (App (Val #(methods li.ty go!"ExpiredLeasesC" li.v)) (Val #()))
       {{ (c : GoChan), RET #c; ∃ γc : ChanNames,
         isChanBag γc c (V := GoSlice) (fun ls => iprop(⌜¬ lease.leasesNoExpiry⌝ ∗
-          lease.expiredLeases (srvGrantGuard lg on) ls)) }}))
+          lease.expiredLeases (srvGrantGuard lg on) ls)) }}) ∗
+    (∃ (lp : Loc) (γl : GName), ⌜li = interface.mk (go.GoType.PointerType go_etcd_io.etcd.server.v3.lease.lessor.ty) #lp⌝ ∗
+      lease.lessorInv lp γl ∗ lease.lessorRdPool γl ∗ ⌜threadBound GF ≤ 2 ^ 30 - 1⌝))
 
 instance lessorOk_persistent (lg on : Bool) (l : GoInterface) :
     Persistent (lessorOk (GF := GF) lg on l) := by
@@ -804,7 +810,9 @@ def srvFieldsAt (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM : Meta
       srvLgMuAddr s ↦□ v.lgMu ∗ srvMemberIDAddr s ↦□ v.memberID ∗ srvLeadInv s ∗
       cfgElectionTicksAddr (srvCfgAddr s) ↦□ v.electionTicks ∗
       cfgTickMsAddr (srvCfgAddr s) ↦□ v.tickMs ∗
-      isNotifier v.firstCommit ∗ isAlarmStore v.alarmStore ∗ srvBeHooked s γ ci cl E)
+      isNotifier v.firstCommit ∗ isAlarmStore v.alarmStore ∗ srvBeHooked s γ ci cl E ∗
+      -- (lease timing S5 stage B, 2026-12-06) the claim fields (`InvLeasePrimary.lean`)
+      srvLeaseClaimInv s)
 
 instance srvFieldsAt_persistent (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM : MetaCI → IProp GF)
     (E : apply.AEnv GF) (ρ : ReqNames) (v : SrvFields) :

@@ -83,9 +83,10 @@ theorem lessorOk_of_lessorInv
     (hb : threadBound GF ≤ 2 ^ 30 - 1) (hr : receiptBound GF ≤ 2 ^ 62)
     (lp : Loc) (γl : GName) (lg on : Bool) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease ∗
-      lease.lessorInv lp γl ∗ lease.lessorCfg lp ∗ lease.lessorExpiredC lp (srvGrantGuard lg on) ⊢
+      lease.lessorInv lp γl ∗ lease.lessorCfg lp ∗ lease.lessorExpiredC lp (srvGrantGuard lg on) ∗
+      lease.lessorRdPool γl ⊢
       lessorOk lg on (lease.lessorIface lp) := by
-  iintro ⟨#Hpkg, #Hinv, #Hcfg, #Hexp⟩
+  iintro ⟨#Hpkg, #Hinv, #Hcfg, #Hexp, #Hpool⟩
   iunfold lessorOk
   iexists (interface.mk (go.GoType.PointerType lease.lessor.ty) #lp)
   isplitr
@@ -104,6 +105,7 @@ theorem lessorOk_of_lessorInv
   · iintro !> %Φ !> - HΦ
     iapply (hDemote lp γl) $$ [] HΦ
     iframe #
+  isplitr
   · iintro !> %Φ !> - HΦ
     iapply (hExp lp (srvGrantGuard lg on)) $$ []
     · iframe #
@@ -111,6 +113,9 @@ theorem lessorOk_of_lessorInv
     iapply HΦ
     iexists γc
     iexact Hb
+  · iexists lp, γl
+    iframe Hinv Hpool
+    ipureintro; exact ⟨rfl, hb⟩
 
 end proof
 

@@ -138,7 +138,7 @@ theorem EtcdServer.publishV3.wp_proof
   icases Hperm with ⟨#Hreq, #HlgOk, ⟨%lid, #Hmid, #Hprop⟩⟩
   iunfold srvLoggerOk at HlgOk
   icases HlgOk with ⟨%l, #Hlgf, #Hlgok⟩
-  iunfold srvReadyCloser at Hrc
+  iunfold srvPublishRes at Hrc
   icases Hrc with ⟨Hch, #Hattr, Hlt, HRD⟩
   iunfold srvAttrsRO at Hattr
   icases Hattr with ⟨%name, %sl, %urls, #Hname, #Hcu, #Hsl, %Hufit⟩
@@ -146,7 +146,7 @@ theorem EtcdServer.publishV3.wp_proof
   icases Hrd with ⟨%vd, #Hvd⟩
   iunfold srvReadFieldsAtM at Hvd
   icases Hvd with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, ⟨%log₀, #Hlb, -⟩, -, -, -, -, -, -, -,
-    #Hstpf, #Hstpc, -, #Hlck⟩
+    #Hstpf, #Hstpc, -, #Hlck, -⟩
   wp_auto
   wp_apply +noauto hMID s lid
   · iframe #

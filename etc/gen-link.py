@@ -807,6 +807,9 @@ EXTRA_IMPORTS["--server"] += ["Proof.bytes.BufferLinked"]
 for _m in ["--server"]:
     EXTRA_IMPORTS.setdefault(_m, []).extend(["Proof.time.NowAtomicInterim", "Proof.time.UntilAtomicInterim", "Proof.time.ClockDriftInterim", "Proof.time.AddMonoInterim",
                                               "Proof.go_etcd_io.etcd.server.v3.lease.LeasesNoExpiryUntil"])
+# (S5 stage B, 2026-12-06) `math/bits.Mul64` (Perennial's, an `=` callee) and the interim `Div64` axiom,
+# which `ServerConfig.LeaseLocalAckWindow` takes (`notes/perennial-changes.md`)
+EXTRA_IMPORTS["--server"] += ["Perennial.Proof.math.bits.Link", "Proof.math.bits.Div64Interim"]
 # (T5(b), 2026-12-05) `LeaseInternalRequest`'s and `LeaseInternalResponse`'s proved `PbCodecOk` (`TimeToLiveHTTP`'s)
 EXTRA_IMPORTS["--server"] += ["Proof.go_etcd_io.etcd.server.v3.lease.leasepb.PbLeaseInternalRequestCodecOkLinked",
                               "Proof.go_etcd_io.etcd.server.v3.lease.leasepb.PbLeaseInternalResponseCodecOkLinked"]

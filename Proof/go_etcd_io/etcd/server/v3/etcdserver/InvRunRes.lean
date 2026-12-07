@@ -395,7 +395,9 @@ def srvRunFieldsAt (s : Loc) (γr : ReadNames) (γg : GoNames) (γcx : context.C
     srvStatsAddr s ↦□ v.stats ∗ v2stats.isServerStats v.stats ∗
     srvLeaderChangedAddr s ↦□ v.leaderChanged ∗ isNotifier v.leaderChanged ∗
     sync.isRWMutexGuard (srvLeadTimeMuAddr s) (leadTimeP s) ∗
-    srvCommittedInv s γr ∗ srvGoAttachOk s γg)
+    srvCommittedInv s γr ∗ srvGoAttachOk s γg ∗
+    -- (lease timing S5 stage B, 2026-12-06) the confirmation and wake-up fields (`InvLeasePrimary.lean`)
+    srvLeaseConfInv s)
 
 instance srvRunFieldsAt_persistent (s : Loc) (γr : ReadNames) (γg : GoNames)
     (γcx : context.ContextNames) (v : RunFields) (SP : IProp GF) :

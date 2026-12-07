@@ -1,0 +1,60 @@
+/-
+`s.revokeExpiredLease(ctx, lid)`: unless demoted, the lease looked up and, if still expired, a
+revocation tagged with the claim (`LeaseRevokeClaim`) proposed (`raftRequest`).
+(lease timing S5 stage B, #90, 2026-12-06; the fork's `lease_primary.go` at etcd `102a12b5d8`; the
+first slice, safety: ledger 2026-12-06 "the fix's lease-primary functions"). Lean-first; vocabulary
+`InvLeasePrimary.lean`.
+-/
+module
+
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvLeasePrimary
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvApplier
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ReqOn
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvProposer
+public import Proof.go_opentelemetry_io.otel.trace.Defs
+public import Proof.context.ReqKeys
+public import Proof.context.LibKeys
+
+@[expose] public section
+
+set_option linter.unusedSectionVars false
+set_option synthInstance.maxSize 4096
+set_option synthInstance.maxHeartbeats 400000
+
+noncomputable section
+
+namespace Perennial
+namespace EtcdGrove
+
+open Iris Iris.BI go_etcd_io.etcd.server.v3.etcdserver go_etcd_io.etcd.api.v3
+
+section spec
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+
+/-- **`s.revokeExpiredLease(ctx, lid)`** (`revokeExpiredLeases`' inner goroutines), at the proposer's
+view (`isServerReqM`), the server's claim fields and lessor (`lessorOk`: `Lookup`, and `Remaining` of the
+lease found, borrow the thread's token), and what `raftRequest` takes (as `LeaseRevoke.spec`'s: a reader
+slot of `leadTimeMu`, the auth store's reader resource, an id credential, the context's facts): some
+error, the resources given back; a non-nil one the gRPC layer can take. The proposal is outside the KV
+model until it tracks the latest claim (ledger 2026-12-06: `revokeKindOk` asks `leaseRevokeClaim = 0`):
+the proof's one `sorry`. -/
+abbrev EtcdServer.revokeExpiredLease.spec : Prop :=
+  ∀ (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (lg on : Bool) (l : GoInterface) (ctx : GoInterfaceOk)
+    (cd : context.ContextDesc (IProp GF)) (tok : Option GoString) (lid : w64),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ isServerReqM E.authOn s E ρ ∗ srvLeaseClaimInv s ∗ srvLessorAddr s ↦□ l ∗
+      lessorOk lg on l ∗ srvLeadTimeReader s ∗ E.RD ∗ □ (|==> idCred ρ.ids 1) ∗ threadTok ∗
+      context.isContext ctx cd ∗ context.libCtxOk ctx ∗
+      □ (⌜E.authOn = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) ∗ trace.spanCtxOk ctx ∗
+      context.startTimeOk ctx }}
+    (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"revokeExpiredLease")) (Val #(GoInterface.ok ctx))) (Val #lid))
+  {{ (err : GoInterface), RET #err; srvLeadTimeReader s ∗ E.RD ∗ threadTok ∗
+      (⌜err = GoInterface.nil⌝ ∨ (⌜err ≠ GoInterface.nil⌝ ∗ applyErrIs err)) }}
+
+end spec
+
+end EtcdGrove
+end Perennial

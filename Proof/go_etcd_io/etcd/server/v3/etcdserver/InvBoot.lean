@@ -44,6 +44,7 @@ module
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NodeStart
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvBuild
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.CindexBackend
+public import Proof.go_etcd_io.etcd.server.v3.config.LeaseWindow
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.CIPair
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootBackend
 public import Proof.go_etcd_io.etcd.server.v3.storage.HooksBackend
@@ -290,13 +291,17 @@ only that case (with `EmptyCN` and a certificate, Go's `ClientConfig` can panic:
 2026-11-25, approved by coordinator-E on #34: the WAL's fsync on, `UnsafeNoFsync = false`: at `true`
 `bootstrapNewWAL` calls `SetUnsafeNoFsync`, and the open WAL `bootOk`'s `Hwal` promises, whose `Sync`s
 fsync, is not Go's; until then the contracts covered it, false of Go there; ledger 2026-11-25
-"`bootCfgOk`: `UnsafeNoFsync` off".) -/
+"`bootCfgOk`: `UnsafeNoFsync` off".) (Lease timing S5 stage B, 2026-12-06, ledger "`bootCfgOk`: the
+lessor's handover slack") And a `LeasePromoteExtension` whose window's half is positive
+(`config.leaseExtOk`: `≤ 0`, the default, or `≥ 3`ns): `Start`'s `leasePrimaryLoop` ticks every `δ/2`
+and `time.NewTicker` panics on a non-positive period (`nonissues/etcd-lease-primary-ticker-tiny-extension.md`). -/
 def bootCfgOk (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) : Prop :=
   storage.openMmapOk cfg ∧
     0 < sint.Z (storage.openLimit cfg) ∧ sint.Z (storage.openLimit cfg) ≤ 2 ^ 57 ∧
     cfg.BootstrapDefragThresholdMegabytes' = W64 0 ∧
     1 < sint.Z cfg.ElectionTicks' ∧
-    transport.tlsEmpty cfg.PeerTLSInfo' ∧ cfg.UnsafeNoFsync' = false
+    transport.tlsEmpty cfg.PeerTLSInfo' ∧ cfg.UnsafeNoFsync' = false ∧
+    config.leaseExtOk cfg.LeasePromoteExtension'
 
 /-- **The bootstrapped record `b`** (see the file header) of the configuration `cfg` for this node `id` of the cluster with
 raft's names `γ` and the bootstrap log `bootLog`, the backend's write-back budget `N + 7` (D14g,

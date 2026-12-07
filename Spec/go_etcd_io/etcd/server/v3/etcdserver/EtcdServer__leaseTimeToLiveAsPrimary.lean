@@ -1,0 +1,65 @@
+/-
+`s.leaseTimeToLiveAsPrimary(ctx, r)`: `waitAppliedIndex`, the lessor's `Lookup` (after a fresh read if
+not found), the response built, answered only within the window (`waitLeaseAckWindow`).
+(lease timing S5 stage B, #90, 2026-12-06; the fork's `lease_primary.go` at etcd `102a12b5d8`; the
+first slice, safety: ledger 2026-12-06 "the fix's lease-primary functions"). Lean-first; vocabulary
+`InvLeasePrimary.lean`.
+-/
+module
+
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeasePrimaryCtx
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ReadOn
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ReqOn
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRead
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeaseCheck
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbLeaseTimeToLiveResponse
+
+@[expose] public section
+
+set_option linter.unusedSectionVars false
+set_option synthInstance.maxSize 4096
+set_option synthInstance.maxHeartbeats 400000
+
+noncomputable section
+
+namespace Perennial
+namespace EtcdGrove
+
+open Iris Iris.BI go_etcd_io.etcd.server.v3.etcdserver go_etcd_io.etcd.api.v3
+
+section spec
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+
+/-- **`s.leaseTimeToLiveAsPrimary(ctx, r)`** (`leaseTimeToLive` on the leader, the lease handler's
+`timeToLive`), any goroutine, at the server's views (`waitAppliedIndex`'s), the server's lessor of `γl`
+with its reader pool and level token, the caller's context, a reader slot of the read loop's lock and the
+request `r` (read): the resources given back, and either no error and a response it built (owned, as
+`leaseTimeToLive.spec`'s leader arm: its header, its `ID` the request's, its keys' slices; the TTL facts
+are the next slice's), or a non-nil error the gRPC layer can take. -/
+abbrev EtcdServer.leaseTimeToLiveAsPrimary.spec : Prop :=
+  ∀ (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (γl : GName) (et tm : w64)
+    (w : Bool) (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (r : Loc) (dq : DFrac)
+    (v : etcdserverpb.LeaseTimeToLiveRequest),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ isServerReqM E.authOn s E ρ ∗ isServerReadM E.authOn s E γr ∗ srvCfgFieldAddr s go!"ElectionTicks" ↦□ et ∗ srvCfgFieldAddr s go!"TickMs" ↦□ tm ∗ srvLessorRd s γl ∗ lease.lessorRdPool γl ∗ levelTok lease.lessorLvl ∗
+      ⌜threadBound GF ≤ 2 ^ 30 - 1⌝ ∗ leaseCtx w ctx cd ∗
+      srvReadReader s γr ∗ r ↦{dq} v }}
+    (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"leaseTimeToLiveAsPrimary")) (Val #(GoInterface.ok ctx))) (Val #r))
+  {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); leaseCtx w ctx cd ∗ srvReadReader s γr ∗
+      levelTok lease.lessorLvl ∗ r ↦{dq} v ∗
+      ((⌜err = GoInterface.nil⌝ ∗ ∃ x : etcdserverpb.LeaseTimeToLiveResponse, resp ↦ x ∗
+          ⌜x.Header' ≠ null⌝ ∗ ⌜x.ID' = v.ID'⌝ ∗
+          (∃ hv : etcdserverpb.ResponseHeader, x.Header' ↦ hv ∗
+            ∃ uh : List w8, hv.unknownFields' ↦* uh ∗ ⌜ufWire EtcdPb.respHeaderSchema uh⌝) ∗
+          (∃ u : List w8, x.unknownFields' ↦* u ∗ ⌜ufWire EtcdPb.leaseTTLRespSchema u⌝) ∗
+          (∃ kbs : List GoSlice, x.Keys' ↦* kbs ∗
+            [∗list] kb ∈ kbs, ∃ k : List w8, kb ↦* k ∗ ⌜sint.Z kb.len < 2 ^ 63 - 1⌝)) ∨
+       (⌜resp = null ∧ err ≠ GoInterface.nil⌝ ∗ applyErrIs err)) }}
+
+end spec
+
+end EtcdGrove
+end Perennial

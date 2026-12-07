@@ -22372,3 +22372,16 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   it whole are unchanged), one fewer `read` slot in `Start`'s post (`srvStartReadN`, which the examples take through
   `etcdstart.memberReadN`); no top-level statement changes.
 - **Decision.** Proposed (lease-s5b, fork C), for the caller's review.
+
+## 2026-12-06 — `lessorOk`: the real lessor behind it (lease timing S5 stage B, #90; branch `lease-s5b/2026-12-06`)
+
+- **Spec.** `lessorOk lg on l` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/InvApplier.lean`), the server's lessor
+  contract in `srvFieldsAt`/`srvFieldsAtM`. Before: the interface triples of `Promote`, `Demote`, `ExpiredLeasesC`.
+  After: also `∃ lp γl, ⌜li = &lessor{lp}⌝ ∗ lease.lessorInv lp γl ∗ lease.lessorRdPool γl ∗ ⌜threadBound GF ≤ 2^30-1⌝`;
+  `lessorOk_of_lessorInv` (`LessorOk.lean`) takes the pool as a new premise (NewServer, NewServerR frame theirs).
+- **Defect.** The fork's `revokeExpiredLease` and `leaseTimeToLiveAsPrimary` call `s.lessor.Lookup` and the found
+  lease's `Remaining`, which the three triples do not cover.
+- **Evidence.** The server's lessor is always the real one (`NewServer` builds it, `lessorOk_of_lessorInv`); the
+  pool is the one `srvLessorRd`'s users already borrow from.
+- **Direction.** Stronger (a new conjunct); no caller loses a fact; no top-level statement changes.
+- **Decision.** Proposed (lease-s5b), for the caller's review.

@@ -740,7 +740,7 @@ theorem EtcdServer.apply.wp_proofOff
         -- frozen hook (the KV resources'), for `applyConfChange`'s restated member writes
         ihave ⟨HKV, #HplhB⟩ := srvApplyKV_hookRO s E ρ.wait xj dB hkbB $$ HKV
         ihave #HbhB : srvBeHooked s γ ci γr.raft.raft.cl E $$ []
-        · icases Halm with ⟨-, #Hbh⟩; iexact Hbh
+        · icases Halm with ⟨-, #Hbh, -⟩; iexact Hbh
         iunfold srvBeHooked at HbhB
         icases HbhB with ⟨%Bh, %bhh, %lghh, %gxh, %Hbhp, -, -, -, #HisBh⟩
         obtain ⟨HtieB, -, -, HPkB, -⟩ := Hbhp
@@ -1811,7 +1811,7 @@ theorem EtcdServer.apply.wp_proofOn
         -- frozen hook (the KV resources'), for `applyConfChange`'s restated member writes
         ihave ⟨HKV, #HplhB⟩ := srvApplyKVOn_hookRO s E ρ.wait xj saj dB hkbB $$ HKV
         ihave #HbhB : srvBeHooked s γ ci γr.raft.raft.cl E $$ []
-        · icases Halm with ⟨-, #Hbh⟩; iexact Hbh
+        · icases Halm with ⟨-, #Hbh, -⟩; iexact Hbh
         iunfold srvBeHooked at HbhB
         icases HbhB with ⟨%Bh, %bhh, %lghh, %gxh, %Hbhp, -, -, -, #HisBh⟩
         obtain ⟨HtieB, -, -, HPkB, -⟩ := Hbhp

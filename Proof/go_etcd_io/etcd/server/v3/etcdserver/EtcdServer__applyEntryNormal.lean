@@ -862,28 +862,9 @@ theorem EtcdServer.applyEntryNormal.wp_proofOff
       · rw [restEntryV2_nodata m r Htyp hnil]; iexact HRS
       wp_apply hN fv.firstCommit
       · iexact Hnot
-      wp_apply hL s fv.memberID as %ldr -
-      · iframe Hmid Hlead
-      cases ldr
-      · (try wp_auto)
-        iapply HΦ
-        iframe Hbe Hrtm Hst Hlr Hgr Hmr HFS HKV HRS
-      · (try wp_auto)
-        wp_apply hE (srvCfgAddr s) fv.electionTicks fv.tickMs as %dur -
-        · iframe Het Htm
-        rw [Hli]
-        (try wp_auto)
-        (try dsimp only)
-        ihave #HP := HPromote $$ %dur
-        -- (prove-ps2-promote) `Promote` borrows the thread token (its sort's `Remaining()`)
-        iunfold srvGoRes at Hgr
-        icases Hgr with ⟨Hwgr, Htk⟩
-        wp_apply HP $$ [$Htk] as Htk
-        ihave Hgr : srvGoRes s $$ [Hwgr Htk]
-        · iunfold srvGoRes; iframe
-        (try wp_auto)
-        iapply HΦ
-        iframe Hbe Hrtm Hst Hlr Hgr Hmr HFS HKV HRS
+      (try wp_auto)
+      iapply HΦ
+      iframe Hbe Hrtm Hst Hlr Hgr Hmr HFS HKV HRS
     · -- data: the applier, v2-only
       have hdata : m.data ≠ [] := by
         intro h; apply Hif
@@ -1110,29 +1091,11 @@ theorem EtcdServer.applyEntryNormal.wp_proofOff
         iunfold entryDelivered; ileft; ipureintro; left; exact hnil
       wp_apply hN fv.firstCommit
       · iexact Hnot
-      wp_apply hL s fv.memberID as %ldr -
-      · iframe Hmid Hlead
       iunfold isServerCI at Hsci
       icases Hsci with ⟨#Hcif, #Hci, #Hinv, -⟩
       imod skip_done γ st m.index Hp hi hlt $$ Hinv Hst with Hst
-      cases ldr
-      · (try wp_auto)
-        tail_skip
-      · (try wp_auto)
-        wp_apply hE (srvCfgAddr s) fv.electionTicks fv.tickMs as %dur -
-        · iframe Het Htm
-        rw [Hli]
-        (try wp_auto)
-        (try dsimp only)
-        ihave #HP := HPromote $$ %dur
-        -- (prove-ps2-promote) `Promote` borrows the thread token (its sort's `Remaining()`)
-        iunfold srvGoRes at Hgr
-        icases Hgr with ⟨Hwgr, Htk⟩
-        wp_apply HP $$ [$Htk] as Htk
-        ihave Hgr : srvGoRes s $$ [Hwgr Htk]
-        · iunfold srvGoRes; iframe
-        (try wp_auto)
-        tail_skip
+      (try wp_auto)
+      tail_skip
     · -- data: the applier, in one critical section after the hook, or without writes
       iunfold isServerCI at Hsci
       icases Hsci with ⟨#Hcif, #Hci, #Hinv, -⟩
@@ -1642,28 +1605,9 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn
       · rw [restEntryV2_nodata m r Htyp hnil]; iexact HRS
       wp_apply hN fv.firstCommit
       · iexact Hnot
-      wp_apply hL s fv.memberID as %ldr -
-      · iframe Hmid Hlead
-      cases ldr
-      · (try wp_auto)
-        iapply HΦ
-        iframe Hbe Hrtm Hst Hlr Hgr Hmr HFS HKV HRS
-      · (try wp_auto)
-        wp_apply hE (srvCfgAddr s) fv.electionTicks fv.tickMs as %dur -
-        · iframe Het Htm
-        rw [Hli]
-        (try wp_auto)
-        (try dsimp only)
-        ihave #HP := HPromote $$ %dur
-        -- (prove-ps2-promote) `Promote` borrows the thread token (its sort's `Remaining()`)
-        iunfold srvGoRes at Hgr
-        icases Hgr with ⟨Hwgr, Htk⟩
-        wp_apply HP $$ [$Htk] as Htk
-        ihave Hgr : srvGoRes s $$ [Hwgr Htk]
-        · iunfold srvGoRes; iframe
-        (try wp_auto)
-        iapply HΦ
-        iframe Hbe Hrtm Hst Hlr Hgr Hmr HFS HKV HRS
+      (try wp_auto)
+      iapply HΦ
+      iframe Hbe Hrtm Hst Hlr Hgr Hmr HFS HKV HRS
     · -- data: the applier, v2-only
       have hdata : m.data ≠ [] := by
         intro h; apply Hif
@@ -1912,29 +1856,11 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn
         iunfold entryDelivered; ileft; ipureintro; left; exact hnil
       wp_apply hN fv.firstCommit
       · iexact Hnot
-      wp_apply hL s fv.memberID as %ldr -
-      · iframe Hmid Hlead
       iunfold isServerCI at Hsci
       icases Hsci with ⟨#Hcif, #Hci, #Hinv, -⟩
       imod skip_done γ st m.index Hp hi hlt $$ Hinv Hst with Hst
-      cases ldr
-      · (try wp_auto)
-        tail_skip
-      · (try wp_auto)
-        wp_apply hE (srvCfgAddr s) fv.electionTicks fv.tickMs as %dur -
-        · iframe Het Htm
-        rw [Hli]
-        (try wp_auto)
-        (try dsimp only)
-        ihave #HP := HPromote $$ %dur
-        -- (prove-ps2-promote) `Promote` borrows the thread token (its sort's `Remaining()`)
-        iunfold srvGoRes at Hgr
-        icases Hgr with ⟨Hwgr, Htk⟩
-        wp_apply HP $$ [$Htk] as Htk
-        ihave Hgr : srvGoRes s $$ [Hwgr Htk]
-        · iunfold srvGoRes; iframe
-        (try wp_auto)
-        tail_skip
+      (try wp_auto)
+      tail_skip
     · -- data: the applier, in one critical section after the hook, or without writes
       iunfold isServerCI at Hsci
       icases Hsci with ⟨#Hcif, #Hci, #Hinv, -⟩

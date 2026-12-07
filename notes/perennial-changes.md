@@ -17,6 +17,18 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
 
 ## Open
 
+### `math/bits.Div64` has no spec (2026-12-06, #90 S5 stage B)
+
+- **Gap.** Perennial translates `math/bits.Div64` (`Perennial/Code/math/bits.lean`) but has no spec of it
+  (`Mul64` has one). The fork's `ServerConfig.LeaseLocalAckWindow` computes `⌊D·900000/1100000⌋` with
+  `bits.Mul64` and `bits.Div64`.
+- **Workaround here.** `math.bits.Div64.spec` (`Spec/math/bits/Div64.lean`: at `hi < y`, the quotient and
+  remainder of `hi·2^64 + lo` by `y`, Go's documented behaviour), assumed by the named interim axiom
+  `math.bits.Div64.interim_wp_proof` (`Proof/math/bits/Div64Interim.lean`).
+- **Proposed.** A `Div64` spec in Perennial beside `Mul64`'s, proved over the translation (the long
+  division by 32-bit digits).
+- **Status.** Open; to be proposed on a branch off Perennial's `lean`.
+
 ### `time.Time.Add`'s spec says nothing of the monotonic reading (2026-12-06, #90 S5 stage B)
 
 - **Gap.** `time.Time.Add.spec` (`Perennial/Spec/time/Time__Add.lean`) returns "some `Time`". The lessor's

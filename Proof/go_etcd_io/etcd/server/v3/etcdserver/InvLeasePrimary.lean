@@ -22,12 +22,18 @@ promises `leaseValidUntil id X`.
 - `claimPtrOk p`: `p` is nil or a read-only `leaseClaim`.
 - `confPtrOk p`: `p` is nil or a read-only `leaseConfirmation` whose `done` is a close-once channel
   (`lease.onceRecv`) with its close token (`token γt`) still unspent.
-- `srvLeaseClaimInv s` (persistent), `srvLeaseConfInv s` (persistent).
+- `srvLeaseClaimInv s` (persistent), `srvLeaseConfInv s` (persistent); the first with the
+  configuration's `LeasePromoteExtension` read-only at a value `leasePrimaryLoop` covers
+  (`config.leaseExtOk`: `δ/2 > 0`, `config/LeaseWindow.lean`).
+- Where they are kept (2026-12-06): `srvLeaseClaimInv s` in the server's fields (`srvFieldsAt`,
+  `srvFieldsAtM`, from `NewServer`), both in the reader's view (`srvReadFieldsAt`, `srvReadFieldsAtM`,
+  from `start`), `srvLeaseConfInv s` in `run`'s (`srvRunFieldsAt`, from `start`).
 -/
 module
 
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeaseCheck
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvServer
 public import Proof.go_etcd_io.etcd.server.v3.lease.InvLessor
+public import Proof.go_etcd_io.etcd.server.v3.config.LeaseWindow
 
 @[expose] public section
 
@@ -48,6 +54,10 @@ abbrev srvClaimMineAddr (s : Loc) : Loc := structFieldRef EtcdServer go!"leaseCl
 abbrev srvLeasePrimaryMuAddr (s : Loc) : Loc := structFieldRef EtcdServer go!"leasePrimaryMu" s
 abbrev srvLeaseConfAddr (s : Loc) : Loc := structFieldRef EtcdServer go!"leaseConf" s
 abbrev srvLeaseKickCAddr (s : Loc) : Loc := structFieldRef EtcdServer go!"leasePrimaryKickC" s
+/-- The configuration's `LeasePromoteExtension` (`D`'s field; `srvCfgFieldAddr s go!"LeasePromoteExtension"`). -/
+abbrev srvLeaseExtAddr (s : Loc) : Loc :=
+  structFieldRef go_etcd_io.etcd.server.v3.config.ServerConfig go!"LeasePromoteExtension"
+    (structFieldRef EtcdServer go!"Cfg" s)
 
 end addrs
 
@@ -78,21 +88,23 @@ def confPtrOk (p : Loc) : IProp GF :=
 /-- **The server's claim fields** (persistent, from `NewServer`): `leaseClaimLatest` and
 `leaseClaimMine` in an invariant, any values (this slice: their ownership only), and
 `leasePrimaryMu` a lock (its invariant `True` in this slice: the next slice's ties `leaseClaimMine` to
-the lessor's promotion under it). -/
+the lessor's promotion under it); and the configuration's `LeasePromoteExtension`, read-only, at a value
+`leasePrimaryLoop`'s ticker takes (`config.leaseExtOk`). -/
 def srvLeaseClaimInv (s : Loc) : IProp GF :=
   iprop(inv srvLeasePrimaryN iprop(∃ (pl : Loc) (m : w64),
       sync.atomic.ownPointer (T' := leaseClaim) (srvClaimLatestAddr s) (DFrac.own 1) pl ∗ claimPtrOk pl ∗
       sync.atomic.ownUint64 (srvClaimMineAddr s) (DFrac.own 1) m) ∗
-    sync.isMutex (srvLeasePrimaryMuAddr s) iprop(True))
+    sync.isMutex (srvLeasePrimaryMuAddr s) iprop(True) ∗
+    ∃ x : w64, srvLeaseExtAddr s ↦□ x ∗ ⌜config.leaseExtOk x⌝)
 
 instance srvLeaseClaimInv_persistent (s : Loc) : Persistent (srvLeaseClaimInv (GF := GF) s) := by
   unfold srvLeaseClaimInv; infer_instance
 
-/-- The wake-up channel's states: buffered (capacity 1), never closed (a send on a closed channel
-panics; nothing closes it). -/
+/-- The wake-up channel's states: never closed (a send on a closed channel panics; nothing closes
+it). -/
 def kickStateOk : ChanState Unit → Prop
-  | .Buffered b => b.length ≤ 1
-  | _ => False
+  | .Closed _ => False
+  | _ => True
 
 /-- **The server's confirmation and wake-up fields** (persistent, from `start`): `leaseConf` in an
 invariant at a `confPtrOk` pointer, and `leasePrimaryKickC` a read-only buffered channel of
@@ -105,6 +117,13 @@ def srvLeaseConfInv (s : Loc) : IProp GF :=
 
 instance srvLeaseConfInv_persistent (s : Loc) : Persistent (srvLeaseConfInv (GF := GF) s) := by
   unfold srvLeaseConfInv; infer_instance
+
+/-- **The lease-primary fields `start` sets** (lease timing S5 stage B, 2026-12-06), owned from
+`NewServer` to `start` (the built bundles' `"Hlc"`, beside `leaderChanged`): `leasePrimaryKickC`'s
+cell and `leaseConf`'s atomic pointer, of which `start` makes `srvLeaseConfInv`. -/
+def srvLeaseStartOwn (s : Loc) : IProp GF :=
+  iprop((∃ kc : GoChan, srvLeaseKickCAddr s ↦ kc) ∗
+    ∃ pc : Loc, sync.atomic.ownPointer (T' := leaseConfirmation) (srvLeaseConfAddr s) (DFrac.own 1) pc)
 
 end defs
 

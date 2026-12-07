@@ -99,7 +99,7 @@ theorem bootstrapContract_of_specDist [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundL
   iintro %Φ !> Hpre HΦ
   icases Hpre with ⟨%Hpure, Hz, Hfg, Hv, Hro, Hms, Hwal, Htp⟩
   have hnf : cfg.UnsafeNoFsync' = false := by
-    obtain ⟨⟨-, -, -, -, -, -, h⟩, -⟩ := Hpure; exact h
+    obtain ⟨⟨-, -, -, -, -, -, h, -⟩, -⟩ := Hpure; exact h
   iapply (hb cfg U γ N TLink.triv (fun _ => iprop(True)) h1 h64 hpeer hcl hnf hidr hune hplain hfips hiok hvs hbl hmem) $$
     [Hz Hfg Hv Hro Hms Hwal Htp] HΦ
   isplitr

@@ -155,7 +155,7 @@ macro "bootRestart_torn_tail" : tactic => `(tactic| (
     rw [h1] at Hs1
     simp at Hs1
   wp_apply (hBWT Hnt cfg bkl (DFrac.own 1) bk (DFrac.own 1)
-      (some ⟨none, some ⟨co, some s.1, some s.2, []⟩, []⟩) a id cid σ Hs qp Hcok.2.2.2.2.2.2 Hadir' Hdne Hia Hca
+      (some ⟨none, some ⟨co, some s.1, some s.2, []⟩, []⟩) a id cid σ Hs qp Hcok.2.2.2.2.2.2.1 Hadir' Hdne Hia Hca
       Hpf hne) $$ [Hbk Hsnap Hfs Harea] as %bw %e Hf
   · simp only [snapOptCC]
     iframe Hbk Hsnap Hfs Harea; try iframe #
@@ -447,7 +447,7 @@ theorem bootstrap.wp_proofRestartBranchAt (Fw : WalA GF → w64 → w64 → Stor
   have Hle : uint.nat γA.m0.1 ≤ uint.nat σ.hs.Commit' := by
     rw [Hm0eq]; exact Hic
   wp_apply (bootRestart.walFromSnap_wp hBW cfg bkl bk co a id cid σ Hs qp γA cil d γ.cl N D Hfnc
-      Hcok.2.2.2.2.2.2 Hadir' Hdne Hle Lk Ir) $$ [Hbk Hsnap Hfw Harea Hrows Hnew]
+      Hcok.2.2.2.2.2.2.1 Hadir' Hdne Hle Lk Ir) $$ [Hbk Hsnap Hfw Harea Hrows Hnew]
     as %bwl %w %hp %esl %mp ⟨Hbw, Hbk, Hsnap, Hrows, Hnew, Harea, Hmp, Hhs, %σr, %esL, -, #Hesl, Hents, Hreo,
       %Hσr⟩
   · iframe Hbk Hsnap Hfw Harea Hrows Hnew; try iframe #
@@ -938,7 +938,7 @@ theorem bootstrap.wp_proofRestartRecoverAt (Fw : WalA GF → w64 → w64 → Sto
   have Hle : uint.nat γA.m0.1 ≤ uint.nat σ.hs.Commit' := by
     rw [Hm0eq]; exact Hrf.2.2.1
   wp_apply (bootRestart.walFromSnap_wp hBW cfg bkl bk co a id cid σ Hs qp γA cil d γ.cl N Ds Hfnc
-      Hcok.2.2.2.2.2.2 Hadir' Hdne Hle Lk Ir) $$ [Hbk Hsnap Hfw Harea Hrows Hnew]
+      Hcok.2.2.2.2.2.2.1 Hadir' Hdne Hle Lk Ir) $$ [Hbk Hsnap Hfw Harea Hrows Hnew]
     as %bwl %w %hp %esl %mp ⟨Hbw, Hbk, Hsnap, Hrows, Hnew, Harea, Hmp, Hhs, %σr, %esL, -, #Hesl, Hents, Hreo,
       %Hσr⟩
   · iframe Hbk Hsnap Hfw Harea Hrows Hnew; try iframe #
