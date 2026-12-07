@@ -127,6 +127,8 @@ theorem LogWf_snoc_read {evs : List Ev} {δ : Nat} (h : LogWf evs δ) (tok : Tok
     · simp at hm
   vals := fun k hk => by
     rw [stOf_snoc_read]; rw [nCommits_snoc_read] at hk; exact h.vals k hk
+  fits := fun k hk => by
+    rw [stOf_snoc_read]; rw [nCommits_snoc_read] at hk; exact h.fits k hk
   reads_nodup := by
     rw [readToks_append]; simp only [readToks]
     exact List.nodup_append.2 ⟨h.reads_nodup, (by simp),
@@ -145,7 +147,8 @@ theorem LogWf_snoc_read {evs : List Ev} {δ : Nat} (h : LogWf evs δ) (tok : Tok
 a writable transaction that commits, whose state holds no empty value. -/
 theorem LogWf_snoc_commit {evs : List Ev} {δ : Nat} (h : LogWf evs δ) (tok : Tok) (t : TxnA)
     (τ : Clk) (hfr : tok ∉ commitToks evs) (hτ : ∀ e ∈ evs, clkLe (evClk e) τ)
-    (hwc : t.writable = true ∧ t.commit = true) (hv : valsNE (runTxnA (stEnd evs) t).1) :
+    (hwc : t.writable = true ∧ t.commit = true) (hv : valsNE (runTxnA (stEnd evs) t).1)
+    (hf : dataFits (runTxnA (stEnd evs) t).1) :
     LogWf (evs ++ [Ev.commit tok t τ]) δ where
   dur_le := by rw [nCommits_snoc_commit]; have := h.dur_le; omega
   commit_wc := fun tok' t' τ' hm => by
@@ -159,6 +162,12 @@ theorem LogWf_snoc_commit {evs : List Ev} {δ : Nat} (h : LogWf evs δ) (tok : T
     · rw [stOf_snoc_commit_le _ _ _ _ _ hk']; exact h.vals k hk'
     · have : k = nCommits (evs ++ [Ev.commit tok t τ]) := by rw [nCommits_snoc_commit]; omega
       rw [this, stOf_nCommits, stEnd_snoc_commit]; exact hv
+  fits := fun k hk => by
+    rw [nCommits_snoc_commit] at hk
+    by_cases hk' : k ≤ nCommits evs
+    · rw [stOf_snoc_commit_le _ _ _ _ _ hk']; exact h.fits k hk'
+    · have : k = nCommits (evs ++ [Ev.commit tok t τ]) := by rw [nCommits_snoc_commit]; omega
+      rw [this, stOf_nCommits, stEnd_snoc_commit]; exact hf
   reads_nodup := by
     rw [readToks_append]; simpa [readToks] using h.reads_nodup
   commits_nodup := by
@@ -567,7 +576,7 @@ theorem srvCommit_holds_ns (g : Nat) (sn : SrvNames) (c : DbCfg) (q : Qp) (tok :
     icases evOks_clk L evs $$ [HL Hoks] with ⟨HL, Hoks, %hτ⟩
     · iframe HL Hoks
     unfold askedCommit
-    icases Hask with ⟨#Hai, %τ0, #Hcall⟩
+    icases Hask with ⟨#Hai, %hkf, %τ0, #Hcall⟩
     ihave #Hcall' := Hcall
     iunfold tokCall at Hcall'
     icases Hcall' with ⟨-, #Hlb0, -⟩
@@ -579,6 +588,7 @@ theorem srvCommit_holds_ns (g : Nat) (sn : SrvNames) (c : DbCfg) (q : Qp) (tok :
     subst hDb
     have hwf' := LogWf_snoc_commit hwf tok t cur hfr
       (fun e he => clkLe_last hL.1 hL.2 (hτ e he)) hwc (hS ▸ hv)
+      (hkf _ (by rw [← stOf_nCommits]; exact hwf.fits _ (Nat.le_refl _)))
     -- the log's updates
     imod monoListAuthOwn_update_app [Ev.commit tok t cur] $$ Hev with ⟨Hev, #Hevlb⟩
     imod monoListAuthOwn_update (durPre (evs ++ [Ev.commit tok t cur]) δ)
@@ -611,6 +621,8 @@ theorem srvCommit_holds_ns (g : Nat) (sn : SrvNames) (c : DbCfg) (q : Qp) (tok :
         · iexists τ0; iframe Hcall
           ipureintro; exact clkLe_last hL.1 hL.2 hτ0
         iframe Hai
+        isplitr
+        · ipureintro; exact hkf
         iexists τ0; iframe Hcall
       · iapply BigSepL.bigSepL_snoc.2
         iframe Hsp
@@ -1212,6 +1224,419 @@ theorem srvRead_law_holds : srvRead.law (GF := GF) :=
 theorem srvReset_law_holds : srvReset.law (GF := GF) :=
   fun g sn c q tok τc tx D hfs => srvReset_holds g sn c q tok τc tx D hfs
 
+/-! ## Defragmentation's laws (W5: `srvLend`, `srvUnlend`, `srvClose`, `srvRename`, `srvReopenAU`) -/
+
+instance srvXcl_timeless (j : Fs.Ino) (c : DbCfg) : Timeless (srvXcl (GF := GF) j c) := by
+  unfold srvXcl tmpDirClaim dirClaimAt; infer_instance
+
+instance dbClaim_timeless (j : Fs.Ino) (h : Fs.NamesH) : Timeless (dbClaim (GF := GF) j h) := by
+  unfold dbClaim; infer_instance
+
+theorem srvN_sub_osAu : (↑srvN : CoPset) ⊆ Fs.osAuMask := by
+  unfold Fs.osAuMask srvN etcdapiN Fs.osN Fs.osShN; solve_ndisj
+theorem logN_sub_open : (↑logN : CoPset) ⊆ bbolt.boltAuMaskC dbN \ ↑srvN := by
+  unfold bbolt.boltAuMaskC logN srvN dbN etcdapiN Fs.osN Fs.osShN; solve_ndisj
+
+/-- **The crash promise after the rename** of `db.tmp`'s file `i'` over `db` (`srvRename`): a crash keeps the
+rename's entry (`db` names `i'`) or not (`db` as before, one of `I`). -/
+theorem dbNameCrash_rename (j : Fs.Ino) (h : Fs.NamesH) (x s : Nat) (i' : Fs.Ino) (I : List Fs.Ino) :
+    dbNameCrash (GF := GF) j h (fun v => ∃ i ∈ I, v = some (.file i)) ⊢
+      dbNameCrash j (h.log x (renFileEnt j tmpName j dbName i' h s) (<[dbName := Fs.Node.file i']> h.cur))
+        (fun v => ∃ i ∈ I ++ [i'], v = some (.file i)) := by
+  unfold dbNameCrash
+  iintro ⟨%n, %X, #Hlb, #HX, %hp⟩
+  iexists n, X; iframe Hlb HX
+  ipureintro
+  intro K hK
+  by_cases hKx : K x
+  · rw [srv_valAfter_last _ _ _ _ _ _ _ hKx (.inl (by simp [renFileEnt, Fs.MetaOp.slots]))]
+    exact ⟨i', by simp, GMap.lookup_insert _ _ _⟩
+  · rw [srv_valAfter_skip _ _ _ _ _ _ _ hKx]
+    obtain ⟨i, hi, hv⟩ := hp K (fun xe hxe hlt => hK xe (by simp [Fs.NamesH.log, hxe]) hlt)
+    exact ⟨i, List.mem_append_left _ hi, hv⟩
+
+/-- **A logged entry committed fixes the name** (`server.defrag` after `syncDir`): every crash keeps the
+entry `x` (below the committed bound `n`), so `db` is as right after it. -/
+theorem dbNameCrash_logged (j : Fs.Ino) (h : Fs.NamesH) (x : Nat) (e : Fs.LogEntry) (c : Fs.Ents) (n : Nat)
+    (hx : x < n) (hw : e.op.Writes j dbName) :
+    Fs.osCommitLb n ⊢ dbNameCrash (GF := GF) j (h.log x e c) (· = c !! dbName) := by
+  unfold dbNameCrash
+  iintro #Hlb
+  iexists n, []
+  iframe Hlb
+  isplitr
+  · iapply BigSepL.bigSepL_nil.2; iempintro
+  ipureintro
+  intro K hK
+  have hKx : K x := hK (x, e, c) (by simp [Fs.NamesH.log]) (.inl hx)
+  exact srv_valAfter_last _ _ _ _ _ _ _ hKx hw
+
+/-- `claimOut` at `db` after the rename is the claim at `renDbH`. -/
+theorem claimOut_renDbH (j i' : Fs.Ino) (h : Fs.NamesH) (dq : DFrac) (o : Option (Nat × Nat)) :
+    Fs.claimOut (GF := GF) j (.only [dbName]) dq h (renFileEnt j tmpName j dbName i' h)
+        (<[dbName := Fs.Node.file i']> h.cur) o ⊣⊢
+      Fs.osNames j (.only [dbName]) dq (renDbH j i' h o) := by
+  rcases o with _ | ⟨x, s⟩ <;> exact .rfl
+
+/-- `openFileC` at a name holding the file `i` is the file's crash-left contents. -/
+theorem openFileC_file (h : Fs.NamesH) (b : GoString) (i : Fs.Ino) (D : Data)
+    (hb : h.cur !! b = some (.file i)) :
+    bbolt.openFileC (GF := GF) h b D ⊣⊢ bbolt.fileHoldsMDurCI i D := by
+  unfold bbolt.openFileC; rw [hb]; exact .rfl
+
+/-- **The lend** (`srvLend.law`): the live phase's half of the data and `srvXcl` taken, the cell at
+`lent c evs`; `dataFits` of the log's end state from `LogWf.fits`. -/
+theorem srvLend_law_holds : srvLend.law (GF := GF) := by
+  intro g sn c
+  unfold srvCtx srvInv
+  iintro ⟨#Hsrv, #Hlog, Hcell⟩ Hnc
+  ihave Hacc := inv_nc_acc (P := srvLive g sn) (Q := srvDead sn) srvN_sub_top $$ Hsrv
+  imod Hacc $$ Hnc with ⟨Hnc, Hl, Hclose⟩
+  unfold srvLive srvCell
+  imod later_exists_except0 $$ Hl with ⟨%evs, Hl⟩
+  imod later_exists_except0 $$ Hl with ⟨%δ, Hl⟩
+  imod later_exists_except0 $$ Hl with ⟨%cc, Hl⟩
+  icases Hl with ⟨>Hg, >Hc, Hp⟩
+  icombine Hcell Hc gives %hcc
+  obtain ⟨-, hcc⟩ := hcc
+  subst hcc
+  unfold logCtx
+  imod inv_acc logN_sub_srv $$ Hlog with ⟨>Hli, Hlclose⟩
+  unfold logInv
+  icases Hli with ⟨%g', %gs, %γE, %evs', %δ', Hgs, %hgs, Hev, Hdur, Hg', %hwf, Hoks, Hsp⟩
+  icombine Hg Hg' gives %hgg
+  obtain ⟨-, hgg⟩ := hgg
+  simp only [Prod.mk.injEq] at hgg
+  obtain ⟨rfl, rfl, rfl⟩ := hgg
+  have hfit : dataFits (stEnd evs) := by rw [← stOf_nCommits]; exact hwf.fits _ (Nat.le_refl _)
+  imod Hlclose $$ [Hgs Hev Hdur Hg' Hoks Hsp] with -
+  · inext
+    iexists g, gs, γE, evs, δ
+    iframe Hgs Hev Hdur Hg' Hoks Hsp
+    ipureintro; exact ⟨hgs, hwf⟩
+  unfold srvPhase
+  icases Hp with ⟨Hrec, >Hs, >Hxc⟩
+  imod ghostVar_update_halves (SrvCell.lent c evs) sn.cell _ _ $$ Hcell Hc with ⟨Hcell, Hc⟩
+  imod Hclose $$ [Hg Hc Hrec] with -
+  · inext
+    iexists evs, δ, SrvCell.lent c evs
+    iframe Hg Hc
+    dsimp only
+    iframe Hrec
+    ipureintro; rfl
+  imodintro
+  iframe Hnc
+  iexists evs
+  iframe Hcell Hxc Hs
+  ipureintro; exact hfit
+
+/-- **The unlend** (`srvUnlend.law`): the lent phase's log is the one recorded; what the lend took comes back. -/
+theorem srvUnlend_law_holds : srvUnlend.law (GF := GF) := by
+  intro g sn c evs
+  unfold srvCtx srvInv
+  iintro ⟨#Hsrv, Hcell, Hxc, Hs⟩ Hnc
+  ihave Hacc := inv_nc_acc (P := srvLive g sn) (Q := srvDead sn) srvN_sub_top $$ Hsrv
+  imod Hacc $$ Hnc with ⟨Hnc, Hl, Hclose⟩
+  unfold srvLive srvCell
+  imod later_exists_except0 $$ Hl with ⟨%evs', Hl⟩
+  imod later_exists_except0 $$ Hl with ⟨%δ, Hl⟩
+  imod later_exists_except0 $$ Hl with ⟨%cc, Hl⟩
+  icases Hl with ⟨>Hg, >Hc, Hp⟩
+  icombine Hcell Hc gives %hcc
+  obtain ⟨-, hcc⟩ := hcc
+  subst hcc
+  unfold srvPhase
+  icases Hp with ⟨>%he, Hrec⟩
+  subst he
+  imod ghostVar_update_halves (SrvCell.live c) sn.cell _ _ $$ Hcell Hc with ⟨Hcell, Hc⟩
+  imod Hclose $$ [Hg Hc Hrec Hs Hxc] with -
+  · inext
+    iexists evs', δ, SrvCell.live c
+    iframe Hg Hc
+    dsimp only
+    iframe Hrec Hs Hxc
+  imodintro
+  iframe Hnc Hcell
+
+/-- **The close** (`srvClose.law`): the lent phase's record handed over at `Close`'s commit point; on the commit
+the claim on `db` agrees with the writer's half, and the phase becomes `closed evs hd` with `I = [c.i]`. -/
+theorem srvClose_law_holds : srvClose.law (GF := GF) := by
+  intro g sn c evs hd hns
+  unfold srvCtx srvInv
+  dsimp only [bbolt.ncAU]
+  iintro ⟨#Hsrv, Hcell, Hd⟩ Hnc
+  iauintro
+  unfold atomic_acc
+  rw [hns]
+  ihave Hacc := inv_nc_acc (P := srvLive g sn) (Q := srvDead sn) srvN_sub_db $$ Hsrv
+  imod Hacc $$ Hnc with ⟨Hnc, Hl, Hclose⟩
+  unfold srvLive srvCell
+  imod later_exists_except0 $$ Hl with ⟨%evs', Hl⟩
+  imod later_exists_except0 $$ Hl with ⟨%δ, Hl⟩
+  imod later_exists_except0 $$ Hl with ⟨%cc, Hl⟩
+  icases Hl with ⟨>Hg, >Hc, Hp⟩
+  icombine Hcell Hc gives %hcc
+  obtain ⟨-, hcc⟩ := hcc
+  subst hcc
+  unfold srvPhase srvRec
+  icases Hp with ⟨>%he, Hr⟩
+  subst he
+  icases Hr with ⟨>%hc, Hx, #Hino, #Hsy, Hcl⟩
+  imod later_exists_except0 $$ Hx with ⟨%jx, Hx⟩
+  icases Hx with ⟨Hrec, >%hjx⟩
+  imod later_exists_except0 $$ Hcl with ⟨%h', Hcl⟩
+  icases Hcl with ⟨>Hcl, >%hcur, >#HnC⟩
+  iapply fupd_mask_intro Std.LawfulSet.empty_subset
+  iintro Hmc
+  isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
+  iexists stOf evs' jx, stEnd evs'
+  iframe Hrec
+  isplit
+  · -- abort: the record back
+    iintro Hrec
+    imod Hmc with -
+    imod Hclose $$ [Hg Hc Hrec Hcl] with -
+    · inext
+      iexists evs', δ, SrvCell.lent c evs'
+      iframe Hg Hc
+      dsimp only
+      isplitr
+      · ipureintro; rfl
+      iframe Hino Hsy
+      isplitr
+      · ipureintro; exact hc
+      isplitl [Hrec]
+      · iexists jx; iframe Hrec; ipureintro; exact hjx
+      iexists h'
+      iframe Hcl HnC
+      ipureintro; exact hcur
+    imodintro
+    iframe Hnc Hcell Hd
+  · -- commit: the file durable, the phase closed at the writer's history
+    iintro ⟨-, Hf⟩
+    imod Hmc with -
+    unfold dbClaim
+    ihave %hh := Fs.osNames_agree _ _ _ _ _ _ $$ Hcl Hd
+    subst hh
+    imod ghostVar_update_halves (SrvCell.closed evs' h') sn.cell _ _ $$ Hcell Hc with ⟨Hcell, Hc⟩
+    imod Hclose $$ [Hg Hc Hcl Hf] with -
+    · inext
+      iexists evs', δ, SrvCell.closed evs' h'
+      iframe Hg Hc
+      dsimp only
+      isplitr
+      · ipureintro; rfl
+      iexists [c.i]
+      iframe Hcl
+      isplitr
+      · ipureintro; exact ⟨c.i, List.mem_singleton_self _, hcur⟩
+      isplitr
+      · iapply dbNameCrash_mono sn.dir h' _ _ (fun v hv => ⟨c.i, List.mem_singleton_self _, hv⟩) $$ HnC
+      iapply BigSepL.bigSepL_singleton.2
+      unfold bbolt.fileHoldsMDurCI
+      ileft
+      iexact Hf
+    imodintro
+    iframe Hnc Hcell Hd
+    ipureintro; exact hcur
+
+/-- **The rename** (`srvRename.law`): each opening hands over the writer's half of `db.tmp`'s claim and the
+invariant's of `db`'s; at the commit, the renamed file `i'` joins the closed phase's files. -/
+theorem srvRename_law_holds : srvRename.law (GF := GF) := by
+  intro g sn evs h ht i'
+  unfold srvCtx srvInv
+  iintro ⟨#Hsrv, Hcell, Ht, Hf⟩
+  iapply Fs.osAUnc_coiter _ _ _ iprop(srvCell sn (1 : Qp).half (.closed evs h) ∗
+      Fs.osNames sn.dir (.only [tmpName]) (DFrac.own (1 : Qp).half) ht ∗ bbolt.fileHoldsMDurC i' (stEnd evs))
+    $$ [] [Hcell Ht Hf]
+  · iintro !> ⟨Hcell, Ht, Hf⟩
+    unfold Fs.osAUncPre
+    iintro Hnc
+    ihave Hacc := inv_nc_acc (P := srvLive g sn) (Q := srvDead sn) srvN_sub_osAu $$ Hsrv
+    imod Hacc $$ Hnc with ⟨Hnc, Hl, Hclose⟩
+    unfold srvLive srvCell
+    imod later_exists_except0 $$ Hl with ⟨%evs', Hl⟩
+    imod later_exists_except0 $$ Hl with ⟨%δ, Hl⟩
+    imod later_exists_except0 $$ Hl with ⟨%cc, Hl⟩
+    icases Hl with ⟨>Hg, >Hc, Hp⟩
+    icombine Hcell Hc gives %hcc
+    obtain ⟨-, hcc⟩ := hcc
+    subst hcc
+    unfold srvPhase
+    icases Hp with ⟨>%he, Hx⟩
+    subst he
+    imod later_exists_except0 $$ Hx with ⟨%I, Hx⟩
+    icases Hx with ⟨>Hcl, >%hI, >#HnC, >Hfs⟩
+    iapply fupd_mask_intro Std.LawfulSet.empty_subset
+    iintro Hmc
+    iframe Ht Hcl Hnc
+    isplit
+    · iintro ⟨Ht, Hcl⟩
+      imod Hmc with -
+      imod Hclose $$ [Hg Hc Hcl Hfs] with -
+      · inext
+        iexists evs', δ, SrvCell.closed evs' h
+        iframe Hg Hc
+        dsimp only
+        isplitr
+        · ipureintro; rfl
+        iexists I
+        iframe Hcl HnC Hfs
+        ipureintro; exact hI
+      imodintro
+      dsimp only
+      iframe Hcell Ht Hf
+    · iintro %o Hb
+      unfold renFileOut
+      icases Hb with ⟨-, Hto, Hdo⟩
+      imod Hmc with -
+      rcases o with _ | ⟨x, s⟩ <;> dsimp only [Fs.claimOut]
+      · imod Hclose $$ [Hg Hc Hdo Hfs] with -
+        · inext
+          iexists evs', δ, SrvCell.closed evs' h
+          iframe Hg Hc
+          dsimp only
+          isplitr
+          · ipureintro; rfl
+          iexists I
+          unfold dbClaim
+          iframe Hdo HnC Hfs
+          ipureintro; exact hI
+        imodintro
+        dsimp only [renDbH]
+        iframe Hcell Hto
+      · imod ghostVar_update_halves (SrvCell.closed evs' (renDbH sn.dir i' h (some (x, s)))) sn.cell _ _
+          $$ Hcell Hc with ⟨Hcell, Hc⟩
+        imod Hclose $$ [Hg Hc Hdo Hfs Hf] with -
+        · inext
+          iexists evs', δ, SrvCell.closed evs' (renDbH sn.dir i' h (some (x, s)))
+          iframe Hg Hc
+          dsimp only [renDbH]
+          isplitr
+          · ipureintro; rfl
+          iexists I ++ [i']
+          unfold dbClaim
+          iframe Hdo
+          isplitr
+          · ipureintro; exact ⟨i', by simp, GMap.lookup_insert _ _ _⟩
+          isplitr
+          · iapply dbNameCrash_rename sn.dir h x s i' I $$ HnC
+          iapply BigSepL.bigSepL_snoc.2
+          iframe Hfs
+          unfold bbolt.fileHoldsMDurCI
+          ileft
+          iexact Hf
+        imodintro
+        dsimp only [renDbH]
+        iframe Hcell Hto
+  · iframe Hcell Ht Hf
+
+/-- **`Open`'s update at the reopen** (`srvReopenAU.law`): the closed phase's file at `db` (the premise's `i`)
+handed over as `openFileC`; at the commit, the log's commits all made durable (`δ := n`) and the phase opening
+at `i`, with the caller's narrowed crash promise; the other files dropped. -/
+theorem srvReopenAU_law_holds : srvReopenAU.law (GF := GF) := by
+  intro g sn evs h i hcur
+  unfold srvCtx srvInv
+  iintro ⟨#Hsrv, #Hlog, Hcell, #HnCi⟩
+  iapply Fs.osAUnc_coiter _ _ _ (srvCell sn (1 : Qp).half (.closed evs h)) (bbolt.boltAuMaskC dbN) $$ [] Hcell
+  iintro !> Hcell
+  unfold Fs.osAUncPre
+  iintro Hnc
+  ihave Hacc := inv_nc_acc (P := srvLive g sn) (Q := srvDead sn) srvN_sub_open $$ Hsrv
+  imod Hacc $$ Hnc with ⟨Hnc, Hl, Hclose⟩
+  unfold srvLive srvCell
+  imod later_exists_except0 $$ Hl with ⟨%evs', Hl⟩
+  imod later_exists_except0 $$ Hl with ⟨%δ, Hl⟩
+  imod later_exists_except0 $$ Hl with ⟨%cc, Hl⟩
+  icases Hl with ⟨>Hg, >Hc, Hp⟩
+  icombine Hcell Hc gives %hcc
+  obtain ⟨-, hcc⟩ := hcc
+  subst hcc
+  unfold srvPhase
+  icases Hp with ⟨>%he, Hx⟩
+  subst he
+  imod later_exists_except0 $$ Hx with ⟨%I, Hx⟩
+  icases Hx with ⟨>Hcl, >%hI, >#HnC, >Hfs⟩
+  have hi : i ∈ I := by
+    obtain ⟨i0, hi0, h0⟩ := hI
+    rw [hcur] at h0
+    cases h0
+    exact hi0
+  icases (BigSepL.bigSepL_perm (List.perm_cons_erase hi)).1 $$ Hfs with Hfs
+  icases BigSepL.bigSepL_cons.1 $$ Hfs with ⟨Hf, Hfs⟩
+  ihave Hf := (openFileC_file h dbName i (stEnd evs') hcur).2 $$ Hf
+  iapply fupd_mask_intro Std.LawfulSet.empty_subset
+  iintro Hmc
+  unfold dbClaim
+  iframe Hcl Hf Hnc
+  isplit
+  · iintro ⟨Hcl, Hf⟩
+    imod Hmc with -
+    ihave Hf := (openFileC_file h dbName i (stEnd evs') hcur).1 $$ Hf
+    imod Hclose $$ [Hg Hc Hcl Hf Hfs] with -
+    · inext
+      iexists evs', δ, SrvCell.closed evs' h
+      iframe Hg Hc
+      dsimp only
+      isplitr
+      · ipureintro; rfl
+      iexists I
+      iframe Hcl HnC
+      isplitr
+      · ipureintro; exact hI
+      iapply (BigSepL.bigSepL_perm (List.perm_cons_erase hi)).2
+      iapply BigSepL.bigSepL_cons.2
+      iframe Hf Hfs
+    imodintro
+    iframe Hcell
+  · iintro %x ⟨%hγ, Hrec, Hout⟩
+    obtain ⟨γ, oc, i2⟩ := x
+    dsimp only at hγ ⊢
+    obtain ⟨hns, hci⟩ := hγ
+    rcases oc with _ | ⟨x, s, i''⟩
+    · dsimp only [crOut, crIno] at hci ⊢
+      rw [hcur] at hci
+      cases hci
+      imod Hmc with -
+      -- the raise: every commit of the log durable
+      unfold logCtx
+      imod inv_acc logN_sub_open $$ Hlog with ⟨>Hli, Hlclose⟩
+      unfold logInv
+      icases Hli with ⟨%g', %gs, %γE, %evs'', %δ', Hgs, %hgs, Hev, Hdur, Hg', %hwf, Hoks, Hsp⟩
+      icombine Hg Hg' gives %hgg
+      obtain ⟨-, hgg⟩ := hgg
+      simp only [Prod.mk.injEq] at hgg
+      obtain ⟨rfl, rfl, rfl⟩ := hgg
+      imod ghostVar_update_halves ((g, evs', nCommits evs') : Nat × List Ev × Nat) eg.gen _ _
+        $$ Hg Hg' with ⟨Hg, Hg'⟩
+      imod monoListAuthOwn_update (durPre evs' (nCommits evs')) (durPre_mono evs' hwf.dur_le) $$ Hdur
+        with ⟨Hdur, -⟩
+      imod Hlclose $$ [Hgs Hev Hdur Hg' Hoks Hsp] with -
+      · inext
+        iexists g, gs, γE, evs', nCommits evs'
+        iframe Hgs Hev Hdur Hg' Hoks Hsp
+        ipureintro; exact ⟨hgs, hwf.raise _ (Nat.le_refl _)⟩
+      imod ghostVar_update_halves (SrvCell.opening γ i) sn.cell _ _ $$ Hcell Hc with ⟨Hcell, Hc⟩
+      imod Hclose $$ [Hg Hc Hrec Hout] with -
+      · inext
+        iexists evs', nCommits evs', SrvCell.opening γ i
+        iframe Hg Hc
+        dsimp only
+        iframe Hrec
+        isplitr
+        · ipureintro; exact ⟨rfl, hns⟩
+        iexists h
+        iframe Hout
+        isplitr
+        · ipureintro; exact hcur
+        iapply dbNameCrash_mono sn.dir h _ _ (fun v hv => .inl hv) $$ HnCi
+      imodintro
+      iframe Hcell
+    · dsimp only [crOut, crIno] at hci ⊢
+      icases Hout with ⟨%hcr, -, -⟩
+      rw [hcur] at hcr
+      cases hcr.1
+
 end laws
 
 /-! ## The log at a crash (`srvCrash`) -/
@@ -1472,9 +1897,10 @@ theorem srvPhase_crash (Q : Fs.OsState → Fs.OsState → Prop)
     unfold srvPhase
     icases Hp with ⟨Hrec, -⟩
     iapply srvRec_crash Q L L' hQ V' R j c evs δ $$ Hsh Hrec Hr
-  | lent c =>
+  | lent c evs0 =>
     iintro #Hsh Hp Hr
     unfold srvPhase
+    icases Hp with ⟨-, Hp⟩
     iapply srvRec_crash Q L L' hQ V' R j c evs δ $$ Hsh Hp Hr
   | closed evs0 h =>
     iintro #Hsh Hp Hr
@@ -1486,8 +1912,6 @@ theorem srvPhase_crash (Q : Fs.OsState → Fs.OsState → Prop)
     obtain ⟨i, hi, hent⟩ := hent
     icases (BigSepL.bigSepL_perm (List.perm_cons_erase hi)).1 $$ Hfs with Hfs
     icases BigSepL.bigSepL_cons.1 $$ Hfs with ⟨Hf, -⟩
-    ihave Hf : bbolt.fileHoldsMDurCI (hG := ⟨G, L⟩) i (stEnd evs) $$ [Hf]
-    · unfold bbolt.fileHoldsMDurCI; ileft; iexact Hf
     icases bbolt.fileHoldsMDurCI_crash Q L L' [] false V' i (by simp) ⟨j, dbName, hent⟩ (stEnd evs) $$ Hr Hf with ⟨Hf, Hr⟩
     imodintro
     iexists nCommits evs, [i]
