@@ -937,7 +937,7 @@ public import Proof.math.bits.Div64Interim
 public import Perennial.Proof.errors.Link
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbLeaseKeepAliveRequestCodecOkLinked
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbLeaseKeepAliveResponseCodecOkLinked
-public import Proof.net.http.ReqContext
+public import Proof.net.http.ReqContextInterim
 public import Proof.go_etcd_io.etcd.server.v3.lease.leasepb.PbLeaseInternalRequestCodecOkLinked
 public import Proof.go_etcd_io.etcd.server.v3.lease.leasepb.PbLeaseInternalResponseCodecOkLinked
 public import Proof.go_etcd_io.raft.v3.PbEntryCodecOkLinked
@@ -2848,7 +2848,7 @@ theorem io.wp_ReadAllScratch :
 
 theorem leasehttp.leaseHandler.wp_ServeHTTP [HasExt clockExt] :
     leasehttp.leaseHandler.ServeHTTP.spec (GF := GF) (hG := hG) :=
-  leasehttp.leaseHandler.ServeHTTP.wp_proof http.RespHeader_ok http.HeaderSet_ok http.Error_ok http.respWrite_ok http.bodyRead_ok http.MaxBytesReader_ok http.ReqBodyClose_ok io.wp_ReadAllScratch _root_.Perennial.errors.wp_AsType errors.wp_Is proto.wp_UnmarshalPb proto.wp_MarshalPb pbLeaseKeepAliveReqC_codecOk_linked pbLeaseKeepAliveRespC_codecOk_linked pbLeaseIntReqC_codecOk_linked pbLeaseIntRespC_codecOk_linked http.ReqContext_ok
+  leasehttp.leaseHandler.ServeHTTP.wp_proof http.RespHeader_ok http.HeaderSet_ok http.Error_ok http.respWrite_ok http.bodyRead_ok http.MaxBytesReader_ok http.ReqBodyClose_ok io.wp_ReadAllScratch _root_.Perennial.errors.wp_AsType errors.wp_Is proto.wp_UnmarshalPb proto.wp_MarshalPb pbLeaseKeepAliveReqC_codecOk_linked pbLeaseKeepAliveRespC_codecOk_linked pbLeaseIntReqC_codecOk_linked pbLeaseIntRespC_codecOk_linked http.ReqContext_isContext_interim
 
 theorem EtcdServer.wp_LeaseHandler [HasExt clockExt] :
     EtcdServer.LeaseHandler.spec (GF := GF) (hG := hG) :=
@@ -3876,7 +3876,7 @@ theorem EtcdServer.wp_confirmLeaseClaim [HasExt clockExt] :
 
 theorem EtcdServer.wp_claimLeasePrimary [HasExt clockExt] :
     EtcdServer.claimLeasePrimary.spec (GF := GF) (hG := hG) :=
-  EtcdServer.claimLeasePrimary.wp_proof config.ServerConfig.wp_ReqTimeout EtcdServer.wp_MemberID
+  EtcdServer.claimLeasePrimary.wp_proof config.ServerConfig.wp_ReqTimeout EtcdServer.wp_MemberID EtcdServer.wp_raftRequest EtcdServer.wp_Logger zap.wp_Error zap.Logger.wp_Warn
 
 theorem EtcdServer.wp_leasePrimaryLoop [HasExt clockExt] :
     EtcdServer.leasePrimaryLoop.spec (GF := GF) (hG := hG) :=
@@ -3956,7 +3956,7 @@ theorem EtcdServer.wp_restoreAlarms [HasExt clockExt] :
 
 theorem EtcdServer.wp_revokeExpiredLease [HasExt clockExt] :
     EtcdServer.revokeExpiredLease.spec (GF := GF) (hG := hG) :=
-  EtcdServer.revokeExpiredLease.wp_proof lease.lessor.wp_Lookup lease.Lease.wp_Remaining
+  EtcdServer.revokeExpiredLease.wp_proof lease.lessor.wp_Lookup lease.Lease.wp_Remaining EtcdServer.wp_raftRequest
 
 theorem EtcdServer.wp_revokeExpiredLeases [HasExt clockExt] :
     EtcdServer.revokeExpiredLeases.spec (GF := GF) (hG := hG) :=

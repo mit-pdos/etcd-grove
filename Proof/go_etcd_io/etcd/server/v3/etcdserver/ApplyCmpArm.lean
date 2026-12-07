@@ -1695,6 +1695,41 @@ theorem applyResultIs_notNoSpace_revoke (rq : apply.IRRModel) (x x' : apply.Appl
       ipureintro; exact hrn
     iright; iexists v.Err'; iframe Hn; iapply apply.result_err_ro; iexact Hvv
 
+/-- **A lease-primary claim's result** (lease timing S5 stage B): dispatched, its answer's error `nil`, at any
+chain. -/
+theorem applyResultIs_notNoSpace_primary (E : apply.AEnv GF) (rq : apply.IRRModel)
+    (x x' : apply.ApplyKV) (ar : Loc) (out : apply.ApplyOut) (hl : primaryPropOk rq)
+    (hs : apply.applyStep rq true x x' out) :
+    go_etcd_io.etcd.server.v3.etcdserver.apply.applyErrVars (GF := GF) ⊢
+      go_etcd_io.etcd.server.v3.lease.leaseInit -∗
+      apply.grantResA E rq out ar -∗ apply.applyResultIs rq true x.log ar out -∗
+      apply.grantResA E rq out ar ∗ apply.applyResultIs rq true x.log ar out ∗
+      (⌜ar = null⌝ ∨ ∃ err : GoInterface,
+        structFieldRef go_etcd_io.etcd.server.v3.etcdserver.apply.Result go!"Err" ar ↦□ err ∗
+        notNoSpaceErr err) := by
+  iintro #Hv #Hli Hg H
+  iframe Hg
+  obtain ⟨hk, hna, hns⟩ := hl
+  cases out with
+  | skipped => exact absurd hs.1 (by rw [hns]; decide)
+  | rejected => exact absurd hs.1 (by rw [hna]; decide)
+  | dispatched o skip =>
+    simp only [apply.applyResultIs, apply.dispatchResult, _root_.or_true, ↓reduceIte]
+    icases H with ⟨%hnn, %v, #Hvv, Hans, #HeI⟩
+    ihave %Hae : iprop(⌜v.Resp' = GoInterface.nil ∧ v.Err' = GoInterface.nil⌝) $$ [Hans]
+    · unfold apply.dispatchAnswer; rw [hk]; iexact Hans
+    isplitl []
+    · isplitr
+      · ipureintro; exact hnn
+      iexists v
+      iframe Hvv HeI
+      unfold apply.dispatchAnswer; rw [hk]
+      ipureintro; exact Hae
+    iright; iexists v.Err'
+    isplitl []
+    · iapply apply.result_err_ro; iexact Hvv
+    iunfold notNoSpaceErr; ileft; ipureintro; exact Hae.2
+
 /-- **`apply.Apply`'s result at the start's chain, at `lg`** (given back with the grant's answer):
 a covered request or a compaction (`applyResultIs_notNoSpace_M`), or an admitted grant
 (`applyResultIs_notNoSpace_grant`): `nil`, or its `Err` is not `ErrNoSpace`'s. -/
@@ -1712,28 +1747,7 @@ theorem applyResultIs_notNoSpace_G (E : apply.AEnv GF) (lm : lease.Mode) (rq : a
   rcases hp with hp | hg | hr | hl
   rotate_right
   · -- a lease-primary claim: dispatched, its answer's error `nil`
-    iintro #Hv #Hli Hg H
-    iframe Hg
-    obtain ⟨hk, hna, hns⟩ := hl
-    cases out with
-    | skipped => exact absurd hs.1 (by rw [hns]; decide)
-    | rejected => exact absurd hs.1 (by rw [hna]; decide)
-    | dispatched o skip =>
-      simp only [apply.applyResultIs, apply.dispatchResult, _root_.or_true, ↓reduceIte]
-      icases H with ⟨%hnn, %v, #Hvv, Hans, #HeI⟩
-      ihave %Hae : iprop(⌜v.Resp' = GoInterface.nil ∧ v.Err' = GoInterface.nil⌝) $$ [Hans]
-      · unfold apply.dispatchAnswer; rw [hk]; iexact Hans
-      isplitl []
-      · isplitr
-        · ipureintro; exact hnn
-        iexists v
-        iframe Hvv HeI
-        unfold apply.dispatchAnswer; rw [hk]
-        ipureintro; exact Hae
-      iright; iexists v.Err'
-      isplitl []
-      · iapply apply.result_err_ro; iexact Hvv
-      iunfold notNoSpaceErr; ileft; ipureintro; exact Hae.2
+    exact applyResultIs_notNoSpace_primary E rq x x' ar out hl hs
   · iintro #Hv #Hli Hg H
     iframe Hg
     iapply applyResultIs_notNoSpace_M rq x x' ar out hp hch hs $$ Hv H

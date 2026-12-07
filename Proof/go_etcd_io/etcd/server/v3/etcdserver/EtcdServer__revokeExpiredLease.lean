@@ -3,14 +3,17 @@ Proof of `Spec/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__revokeExpiredLea
 stage B, #90, 2026-12-06; the first slice, safety): the own claim's `Load` (`ErrNotPrimary` at 0), the
 lessor's `Lookup(lid)` and the lease's `Remaining()`, through the real lessor `lessorOk` exposes (its
 reader pool's slot and the lease's, at a thread token's level 0), then the tagged revocation's
-`raftRequest`, which is not proved yet: it is blocked on the KV model's claim (ledger 2026-12-06,
-"`revokeExpiredLease`: the claim-tagged revocation"). Lean-first.
+`raftRequest`, through `reqPropOk`'s revocation form (`revokePropOk`, which admits any claim: ledger
+2026-12-07). Lean-first.
 -/
 module
 
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__revokeExpiredLease
 public import Spec.go_etcd_io.etcd.server.v3.lease.lessor__Lookup
 public import Spec.go_etcd_io.etcd.server.v3.lease.Lease__Remaining
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__raftRequest
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ModeSpecs
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ProposerLemmas
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeasePrimaryOps
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeasePrimaryOpsB
 
@@ -37,10 +40,12 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 set_option maxHeartbeats 1600000 in
 theorem EtcdServer.revokeExpiredLease.wp_proof [HasExt clockExt]
     (hLk : lease.lessor.Lookup.spec (GF := GF) (hG := hG))
-    (hRem : lease.Lease.Remaining.spec (GF := GF) (hG := hG)) :
+    (hRem : lease.Lease.Remaining.spec (GF := GF) (hG := hG))
+    (hRR0 : EtcdServer.raftRequest.spec (GF := GF) (hG := hG)) :
     EtcdServer.revokeExpiredLease.spec (GF := GF) (hG := hG) := by
   intro s E ρ lg on l ctx cd tok lid
-  wp_start as ⟨#Hreq, #Hci, #Hla, #Hlok, Hltr, HRD, #Hid, Htok, Hctx, Hlib, Htk, Hspan, Hst⟩
+  have hRR := hRR0 s E ρ
+  wp_start as ⟨%Hpre, #Hreq, #Hci, #Hla, #Hlok, Hltr, HRD, #Hid, Htok, Hctx, Hlib, Htk, Hspan, Hst⟩
   ihave #Hlp : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease $$ []
   · iPkgInit
   ihave ⟨⟨%eNP, #HNP, #HNPe, -⟩, -⟩ := leaseErrsB $$ Hlp
@@ -115,8 +120,103 @@ theorem EtcdServer.revokeExpiredLease.wp_proof [HasExt clockExt]
     iapply HΦ
     iframe Hltr HRD Htok
     ileft; ipureintro; rfl
-  -- expired: `_, err := s.raftRequest(ctx, &pb.InternalRaftRequest{LeaseRevoke: ..., LeaseRevokeClaim: claim})`
-  sorry -- blocked on the KV model's claim, ledger 2026-12-06
+  -- expired: `_, err := s.raftRequest(ctx, &pb.InternalRaftRequest{LeaseRevoke: ..., LeaseRevokeClaim: claim})`,
+  -- through `reqPropOk`'s revocation form (auth off: the premise), at any claim (ledger 2026-12-07)
+  obtain ⟨hlm, hoff⟩ := Hpre
+  (try wp_auto)
+  ihave ⟨Hv0, %Hv0nn⟩ := typedPointsto_not_null_dup _ _ _ $$ «$v0»
+  iStructNamedSuffix Hv0 "A"
+  ipersist IDA
+  ihave ⟨Hirr, %Hirrn⟩ := typedPointsto_not_null_dup _ _ _ $$ «$a1»
+  iStructNamed Hirr
+  ipersist ID
+  ipersist Range
+  ipersist Put
+  ipersist DeleteRange
+  ipersist Txn
+  ipersist Compaction
+  ipersist LeaseGrant
+  ipersist LeaseRevoke
+  ipersist Alarm
+  ipersist LeaseCheckpoint
+  ipersist LeaseRevokeClaim
+  ipersist LeasePrimary
+  ipersist AuthEnable
+  ipersist AuthDisable
+  ipersist AuthStatus
+  ipersist Authenticate
+  ipersist AuthUserAdd
+  ipersist AuthUserDelete
+  ipersist AuthUserGet
+  ipersist AuthUserChangePassword
+  ipersist AuthUserGrantRole
+  ipersist AuthUserRevokeRole
+  ipersist AuthUserList
+  ipersist AuthRoleList
+  ipersist AuthRoleAdd
+  ipersist AuthRoleDelete
+  ipersist AuthRoleGet
+  ipersist AuthRoleGrantPermission
+  ipersist AuthRoleRevokePermission
+  ipersist ClusterVersionSet
+  ipersist ClusterMemberAttrSet
+  ipersist DowngradeInfoSet
+  ipersist DowngradeVersionTest
+  let rq : apply.IRRModel := { irrLeaseRevoke lid with leaseRevokeClaim := claim }
+  have Hk : apply.dispatchKind rq = .leaseRevoke := by
+    simp [rq, irrLeaseRevoke, apply.dispatchKind, apply.irrEmpty]
+  have Hrk : apply.revokeKindOk rq :=
+    ⟨Hk, by simp [rq, irrLeaseRevoke, apply.needAdminPermission, apply.irrEmpty],
+      by simp [rq, irrLeaseRevoke, apply.noSideEffect, apply.irrEmpty]⟩
+  have Hshape : rqShape ρ.kv.lm rq := by
+    refine ⟨fun on => ⟨by rw [Hk]; decide, by rw [Hk]; intro h; cases h⟩, fun log hs => ?_⟩
+    have hput : apply.putOk log ∧ (mvcc.stateAfter log).length ≤ 2 ^ 62 := by
+      unfold rqSmall at hs; rw [Hk] at hs; exact hs
+    exact (apply.rqOk_leaseRevoke _ _ _ Hk).2 ⟨hlm, Hrk, hput.1, hput.2⟩
+  ihave #HirrNo : irrNoHdrIs «$a1_ptr» rq $$ []
+  · iunfold irrNoHdrIs
+    simp only [rq, irrLeaseRevoke, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.downgradeVersionTestIs, apply.presentUfIs, apply.irrField, apply.leaseRevokeIs]
+    isplitr
+    · ipureintro; exact Hirrn
+    isplitr
+    · have h0 : (W64 0 : w64) = 0 := by decide
+      rw [h0]; iexact ID
+    repeat (isplitr; · first | (iexists _; iframe #; try (ipureintro; first | exact Hv0nn | simp)) | iexact LeaseRevokeClaim)
+    iexists _; iframe #; try (ipureintro; first | exact Hv0nn | simp)
+  imod monoListLbOwn_nil (GF := GF) E.γs.slog with #HF0
+  ihave #HF : srvApi.kvLogLb E.γs [] $$ []
+  · iunfold srvApi.kvLogLb; iexact HF0
+  imod Hid with Hc
+  wp_apply hRR ctx cd tok «$a1_ptr» rq (fun _ _ => iprop(True)) [] rfl
+      (apply.irrDepthOk_of_txnW_none rfl)
+      $$ [Hltr HRD Hc Hctx Hlib Htk Hspan Hst Header] as %resp %err ⟨Hltr, HRD, Hres⟩
+  · iframe # Hltr HRD Hc Hctx Hlib Htk Hspan Hst
+    isplitr
+    · rw [hoff]
+      iunfold reqPropOkM
+      try dsimp only
+      isplitl
+      rotate_left
+      · ipureintro; exact attrIdOk_of_kind _ rq (by rw [Hk]; intro hk; cases hk)
+      iexists (fun _ => iprop(True))
+      isplitl
+      · iunfold reqPropOk
+        iright; iright; ileft
+        isplitr
+        · ipureintro; exact ⟨Or.inr ⟨hlm, Hrk⟩, Hshape, rfl⟩
+        iapply grantIdOwn_nonGrant ρ.kv rq (by rw [Hk]; intro hk; cases hk)
+      ipureintro; rfl
+    iexists _; iexact Header
+  (try wp_auto)
+  icases Hres with (⟨%Herr, -⟩ | ⟨%Hre, #HaE, -⟩)
+  · iapply HΦ
+    iframe Hltr HRD Htok
+    ileft; ipureintro; exact Herr
+  · iapply HΦ
+    iframe Hltr HRD Htok
+    iright
+    iframe HaE
+    ipureintro; exact Hre.2
 
 end proof
 

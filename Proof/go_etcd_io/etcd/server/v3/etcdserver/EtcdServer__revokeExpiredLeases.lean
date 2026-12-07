@@ -235,7 +235,9 @@ theorem EtcdServer.revokeExpiredLeases.wp_proof
           · sorry
           wp_apply (hREL s E ρ _ _ _ ctx cd tok id) $$ [Ilt IRD Ht0]
             as %err ⟨Ilt, IRD, -, Hres⟩
-          · rw [hoff, isServerReqM_false]
+          · isplitr
+            · ipureintro; exact ⟨hRL, hoff⟩
+            rw [hoff, isServerReqM_false]
             iframe #; iframe Ilt IRD Ht0
             try (iintro !> %h; cases h)
           (try wp_auto)

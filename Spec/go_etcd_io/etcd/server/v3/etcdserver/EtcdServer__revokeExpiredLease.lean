@@ -8,6 +8,7 @@ first slice, safety: ledger 2026-12-06 "the fix's lease-primary functions"). Lea
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvLeasePrimary
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RevokeCtx
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvApplier
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ReqOn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvProposer
@@ -38,14 +39,15 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 /-- **`s.revokeExpiredLease(ctx, lid)`** (`revokeExpiredLeases`' inner goroutines), at the proposer's
 view (`isServerReqM`), the server's claim fields and lessor (`lessorOk`: `Lookup`, and `Remaining` of the
 lease found, borrow the thread's token), and what `raftRequest` takes (as `LeaseRevoke.spec`'s: a reader
-slot of `leadTimeMu`, the auth store's reader resource, an id credential, the context's facts): some
-error, the resources given back; a non-nil one the gRPC layer can take. The proposal is outside the KV
-model until it tracks the latest claim (ledger 2026-12-06: `revokeKindOk` asks `leaseRevokeClaim = 0`):
-the proof's one `sorry`. -/
+slot of `leadTimeMu`, the auth store's reader resource, an id credential, the context's facts), in a
+cluster that revokes leases (`srvRevokesLeases`) with auth off (ledger 2026-12-07: the revocation goes
+through `reqPropOk`'s revocation form; the caller, `revokeExpiredLeases`, runs at auth off): some error,
+the resources given back; a non-nil one the gRPC layer can take. -/
 abbrev EtcdServer.revokeExpiredLease.spec : Prop :=
   ∀ (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (lg on : Bool) (l : GoInterface) (ctx : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF)) (tok : Option GoString) (lid : w64),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ isServerReqM E.authOn s E ρ ∗ srvLeaseClaimInv s ∗ srvLessorAddr s ↦□ l ∗
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
+      ⌜srvRevokesLeases E ρ ∧ E.authOn = false⌝ ∗ isServerReqM E.authOn s E ρ ∗ srvLeaseClaimInv s ∗ srvLessorAddr s ↦□ l ∗
       lessorOk lg on l ∗ srvLeadTimeReader s ∗ E.RD ∗ □ (|==> idCred ρ.ids 1) ∗ threadTok ∗
       context.isContext ctx cd ∗ context.libCtxOk ctx ∗
       □ (⌜E.authOn = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) ∗ trace.spanCtxOk ctx ∗

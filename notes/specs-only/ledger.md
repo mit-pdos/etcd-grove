@@ -26,7 +26,11 @@ One entry per defect, newest first, in this format:
 - **Change (before → after).** As above. A `LeasePrimary` request is no write (`writeKind`), so the entry changes no
   KV state, lease table or auth state (`kvEntryOn_nonwrite`); the claim it makes is `claimStep`'s (the entry below).
   The revocation form is `reqPropOk`'s third (`revokePropOk`: revocable mode, any claim), unchanged.
-- **Decision.** Pending (the parent's review of this fork's report).
+- **Decision.** Taken (coordinator a3e76f584f80c7107, 2026-12-07; the first pass committed as `d36bc67435`). The
+  auth-off premise of `revokeExpiredLease.spec` is accepted: its one caller, `revokeExpiredLeases`, runs at auth off
+  (its spec's `E.authOn = false`), and supplies both conjuncts. Its proof and `claimLeasePrimary`'s apply
+  `raftRequest.spec`, no `sorry` left at either call. Two lemmas of `EtcdServer__publishV3.lean` (`ctxValueFrom_trans'`,
+  `spanCtxOk_bgFrom'`) moved down to `Proof/context/LibKeysChain.lean`, unchanged, for `claimLeasePrimary`'s proof.
 
 ## 2026-12-07: the KV fold tracks the lease-primary claim: a claimed revocation that a later claim superseded, and a `LeasePrimary` entry, change nothing; `apply.rqOk` admits both (one `Serve_dist` change set with the scw-proof track's three, coordinator-E #90 7469105213; lease timing S5 stage B, item 1)
 
@@ -116,6 +120,10 @@ One entry per defect, newest first, in this format:
   `leaseCtx false` needs `context.isContext`, a named axiom of net/http's server context to add), and the
   time-to-live answer's `LeaseInternalResponse` size bound `< 2^48` (the old handler's `Keys: true` `sorry`, moved
   here: the response's keys are unbounded in the model).
+- **Context step axiom** (coordinator's ruling, 2026-12-07): the first `sorry` is replaced by the step axiom
+  `http.ReqContext_isContext_interim` (`Proof/net/http/ReqContextInterim.lean`, `r.Context()` posts `srvReqCtxOk ctx`:
+  `srvReqCtx ctx ∗ ∃ cd, context.isContext ctx cd`), used by `ServeHTTP` at `r.Context()`; `renewFnOk`/`ttlFnOk`'s
+  pre take `srvReqCtxOk ctx`.
 - **Decision.** Proposed (lease-s5b), for the caller's review.
 
 ## 2026-12-07: `EtcdServer.ApplyLeasePrimary.spec` cannot be proved over the backend: it holds no batch-lock contract, write-back token or open share, and `s.Backend()`'s post does not say which backend it returns; its pre takes them, `EtcdServer.Backend.spec` gains the backend key's agreement, `schema.UnsafeUpdateLeasePrimaryClaim` is translated and specified; at the fork's `7da211ad` (lease-fix3) the claim is the previous one plus one, read under the lock, and `ciApplying` leaves the spec (lease timing S5 stage B, #90)

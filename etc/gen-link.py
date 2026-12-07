@@ -821,7 +821,7 @@ EXTRA_IMPORTS["--server"] += ["Perennial.Proof.math.bits.Link", "Proof.math.bits
 EXTRA_IMPORTS["--server"] += ["Perennial.Proof.errors.Link",
                               "Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbLeaseKeepAliveRequestCodecOkLinked",
                               "Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbLeaseKeepAliveResponseCodecOkLinked",
-                              "Proof.net.http.ReqContext"]
+                              "Proof.net.http.ReqContextInterim"]
 # (T5(b), 2026-12-05) `LeaseInternalRequest`'s and `LeaseInternalResponse`'s proved `PbCodecOk` (`TimeToLiveHTTP`'s)
 EXTRA_IMPORTS["--server"] += ["Proof.go_etcd_io.etcd.server.v3.lease.leasepb.PbLeaseInternalRequestCodecOkLinked",
                               "Proof.go_etcd_io.etcd.server.v3.lease.leasepb.PbLeaseInternalResponseCodecOkLinked"]

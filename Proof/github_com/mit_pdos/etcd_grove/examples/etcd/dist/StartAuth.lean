@@ -58,8 +58,8 @@ theorem bootStOn_model (γk : KVNames) (hlog : γk.log0 = [[], []]) (ps : List w
     obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hm'
     simp only [EntryModel.ofM]
     rw [(he k _ (List.getElem?_eq_getElem hk)).2.2.1]; decide
-  unfold kvModel kvFold
-  rw [kvRaftOfOn_conf _ _ _ _ hconf]
+  unfold kvModel kvFold claimMask
+  rw [kvRaftOfOn_conf _ _ _ _ (claimMaskFrom_forall hconf (fun m hm => hconf m hm))]
   exact hlog
 
 /-- See `bootStOn_model`. -/

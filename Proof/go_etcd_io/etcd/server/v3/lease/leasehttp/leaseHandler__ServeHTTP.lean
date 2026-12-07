@@ -1,7 +1,7 @@
 /-
 Proof of `Spec/go_etcd_io/etcd/server/v3/lease/leasehttp/leaseHandler__ServeHTTP.lean`. Lean-first
 (#85, 2026-12-04). Takes the net/http boundary's specs (`MaxBytesReader_spec`, `ReqBodyClose_spec`,
-`bodyRead_spec`'s typed errors: #85 R4, pending approval; `ReqContext_spec`, lease timing S5) as callee
+`bodyRead_spec`'s typed errors: #85 R4, pending approval; `ReqContextCtx_spec`, lease timing S5: `r.Context()` a context, interim axiom `http.ReqContext_isContext_interim`) as callee
 hypotheses. (lease timing S5, 2026-12-06) The handler calls its `renew` and `timeToLive` functions
 (`renewFnOk`, `ttlFnOk`) where it called the lessor: the time-to-live response's freezes and size bound moved
 to `TtlResp.lean`, for the server's `leaseTimeToLiveAsPrimary`, which builds it now.
@@ -137,7 +137,7 @@ theorem leasehttp.leaseHandler.ServeHTTP.wp_proof [HasExt clockExt]
     (hKAp : PbCodecOk (EtcdPb.pbLeaseKeepAliveRespC (GF := GF)))
     (hKIq : PbCodecOk (EtcdPb.pbLeaseIntReqC (GF := GF)))
     (hKIp : PbCodecOk (EtcdPb.pbLeaseIntRespC (GF := GF)))
-    (hCtx : http.ReqContext_spec (GF := GF)) :
+    (hCtx : http.ReqContextCtx_spec (GF := GF)) :
     leasehttp.leaseHandler.ServeHTTP.spec (GF := GF) (hG := hG) := by
   intro X H a h wi r R γk rd Hhost Hpath Hproto
   iintro #Hpkg #Hh #HR Hbody Hw Hhd %hfl Htok

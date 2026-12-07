@@ -774,7 +774,7 @@ theorem reqPropOkM_true_nowrite (γ : ServerRaftNames) (γk : KVNames)
   iunfold reqPropOkOn
   ileft
   ipureintro
-  exact ⟨⟨hp.1, putgetKind_header _ _ hp.2⟩, hnw, hs, rfl⟩
+  exact ⟨Or.inl ⟨hp.1, putgetKind_header _ _ hp.2⟩, hnw, hs, rfl⟩
 
 end defs
 

@@ -191,7 +191,7 @@ theorem EtcdServer.LeaseRevoke.wp_proof
         iexists (fun _ => iprop(True))
         isplitl
         · iunfold reqPropOk
-          iright; iright
+          iright; iright; ileft
           isplitr
           · ipureintro; exact ⟨Or.inr ⟨hlm, Hrk⟩, Hshape, rfl⟩
           iapply grantIdOwn_nonGrant ρ.kv rq (by rw [Hk]; intro hk; cases hk)

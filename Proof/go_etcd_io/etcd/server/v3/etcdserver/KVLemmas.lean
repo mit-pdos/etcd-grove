@@ -920,6 +920,97 @@ theorem kv_prop_au_grant (γ : ServerRaftNames) (γk : KVNames) (d : List w8)
     iintro !>
     itrivial
 
+/-- **A lease-primary claim's update, from the KV invariant** (lease timing S5 stage B, ledger 2026-12-07,
+"the proposal and entry predicates admit a `LeasePrimary` request"): the claim is no write, so the commit
+keeps the KV state's ghost variable (`kvModelSt_snoc_nonwrite`) and needs no client's update nor the share;
+the entry is plain in every mode (`plainEntryM`'s claim disjunct), of a good shape, claims nothing. The
+result is `True`. -/
+theorem kv_prop_au_primary (γ : ServerRaftNames) (γk : KVNames) (d : List w8)
+    (rq : apply.IRRModel) (hdec : apply.irrDecode d = some rq) (hk : apply.irrPutsLe etcdKeyMax rq)
+    (id : w64) (γf : GName) (hid : apply.irrId rq = some id)
+    (E : CoPset) (hE : ↑kvN ⊆ E)
+    (hform : primaryPropOk rq ∧ rqShape γk.lm rq) :
+    ⊢ kvInv (GF := GF) γ γk -∗ idClaim γk.ids id d γf -∗ idRegd γk.ids id ={E}=∗
+      srvPropAu1 γ d (fun _ => iprop(True)) := by
+  have Hdisj := kvN_raftN
+  have hkk : apply.dispatchKind rq = .leasePrimary := hform.1.1
+  have hnw := primaryPropOk_nonwrite rq hform.1
+  iintro #Hinv #Hcl #Hreg
+  imodintro
+  unfold srvPropAu1
+  iauintro
+  unfold atomic_acc
+  iunfold kvInv at Hinv
+  icases Hinv with ⟨#Hinv, -⟩
+  have HkvM := kvMainN_sub
+  iinv Hinv with >Hi Hclose
+  icases Hi with ⟨%L, HL, Hσ, %Hok, #Hw, HG⟩
+  isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
+  iapply fupd_mask_intro (Std.LawfulSet.empty_subset)
+  iintro Hmask
+  iexists L
+  iframe HL
+  isplit
+  · iintro HL
+    imod Hmask with -
+    imod Hclose $$ [HL Hσ HG] with -
+    · inext; iexists L; iframe HL Hσ Hw HG; ipureintro; exact Hok
+    imodintro
+    itrivial
+  · iintro %e ⟨%He, HL⟩
+    imod Hmask with -
+    obtain ⟨het, hed, hidx, hsz⟩ := He
+    have hidx' := srvIdxOkW_snoc γ.ai0 L e Hok.2.1 hidx (Or.inl het)
+    have hst : kvModelSt γk (L ++ [e]) = kvModelSt γk L :=
+      kvModelSt_snoc_nonwrite γk L e (Or.inr (Or.inr fun rq' h => by
+        rw [hed, hdec] at h; cases h; exact hnw))
+    -- no compaction: the entry claims nothing
+    have hclaim : cmpEntryOk γk L e := by
+      intro _ _ rq' h hkd
+      rw [hed, hdec] at h
+      cases h
+      rw [hkk] at hkd; cases hkd
+    -- plain in every mode: a lease-primary claim
+    have hplain : plainEntryM γk.lm e := by
+      intro _ _ rq' h
+      rw [hed, hdec] at h
+      cases h
+      exact Or.inr (Or.inr (Or.inr (Or.inr hform.1)))
+    have hsh : entryShape γk.lm e :=
+      ⟨fun _ => Or.inr ⟨rq, by rw [hed]; exact hdec, ⟨id, hid⟩, hform.2⟩, fun h => absurd het h⟩
+    ihave #Hecl : entryClaim γk.ids e $$ []
+    · iunfold entryClaim
+      iright
+      iexists rq, id, γf, γk.ids.key
+      rw [hed]
+      iunfold idClaim at Hcl
+      iframe Hcl Hreg
+      ipureintro; exact ⟨hdec, hid⟩
+    ihave #Hw' := kvWork_snoc' γ.raft γk L e hsh (fun h => absurd het h)
+      (entryPutsOk_of_data e d rq hed hdec hk)
+      (attrEntryOk_of _ e d rq hed hdec (attrIdOk_of_kind _ rq (by rw [hkk]; decide)))
+      (fun w => entryInW_of_data w e d rq hed hdec
+        (reqInW_of_kind w rq (by rw [hkk]; decide) (by rw [hkk]; decide) (by rw [hkk]; decide))) $$ Hw Hecl
+    ihave Hgo : grantIdOwn γk rq $$ []
+    · iapply grantIdOwn_nonGrant (GF := GF) γk rq (by rw [hkk]; decide)
+    ihave HG := kvGrantIds_snoc γk L e d rq het hed hdec $$ HG Hgo
+    imod Hclose $$ [HL Hσ HG] with -
+    · inext
+      iexists L ++ [e]
+      rw [hst]
+      iframe HL Hσ Hw' HG
+      ipureintro
+      obtain ⟨hpl, -, hc0, hch, h0, hcl, hrl', hao, hsm⟩ := Hok
+      refine ⟨fun m hm => ?_, hidx', hc0, hch, h0, cmpLogOk_snoc γk L e hcl hclaim, hrl', hao,
+        kvLogSmall_snoc γk L e hsm (by omega)⟩
+      rw [List.mem_append, List.mem_singleton] at hm
+      rcases hm with hm | hm
+      · exact hpl m hm
+      · subst hm; exact hplain
+    imodintro
+    iintro !>
+    itrivial
+
 /-- **A proposal's update, from the KV invariant** (M2's apply side, item 6): a write proposal's
 (`kv_prop_auW`), or a compaction's (`kv_prop_au_cmp`: its revision read through the certificates'
 invariant and the server's raft log's before the atomic update, so the mask holds `kvcN` and
@@ -932,7 +1023,11 @@ theorem kv_prop_au (γ : ServerRaftNames) (γk : KVNames) (d : List w8) (rq : ap
       idRegd γk.ids id -∗ reqPropOk γk rq Qr ={E}=∗ srvPropAu1 γ d Qr := by
   iintro #Hinv #Hci #Hrl #Hcl #Hreg Hok
   iunfold reqPropOk at Hok
-  icases Hok with (Hok | ⟨%Hc, %r, %hr, #Hr⟩ | ⟨%Hg, Hgo⟩)
+  icases Hok with (Hok | ⟨%Hc, %r, %hr, #Hr⟩ | ⟨%Hg, Hgo⟩ | %Hl)
+  rotate_right
+  · obtain ⟨hl, hs, hQ⟩ := Hl
+    subst hQ
+    iapply (kv_prop_au_primary γ γk d rq hdec hk id γf hid E hE ⟨hl, hs⟩) $$ Hinv Hcl Hreg
   · iapply (kv_prop_auW γ γk d rq Qr hd hdec hk id γf hid ha E hE) $$ Hinv Hcl Hreg Hok
   · obtain ⟨hcp, hs, hQ⟩ := Hc
     subst hQ
@@ -967,10 +1062,11 @@ theorem reqPropOk_shape (γk : KVNames) (rq : apply.IRRModel) (Qr : List EntryMo
     reqPropOk (GF := GF) γk rq Qr ⊢ ⌜∃ Q : mvcc.Log → IProp GF, Qr = fun L => Q (kvModel γk L)⌝ := by
   iintro Hok
   iunfold reqPropOk at Hok
-  icases Hok with (Hok | ⟨%Hc, -⟩ | ⟨%Hg, -⟩)
+  icases Hok with (Hok | ⟨%Hc, -⟩ | ⟨%Hg, -⟩ | %Hl)
   rotate_left
   · ipureintro; exact ⟨fun _ => iprop(True), Hc.2.2⟩
   · ipureintro; exact ⟨fun _ => iprop(True), Hg.2.2⟩
+  · ipureintro; exact ⟨fun _ => iprop(True), Hl.2.2⟩
   iunfold reqPropOkW at Hok
   icases Hok with (%Hno | ⟨%op, %Q, %Hop, -⟩ | ⟨%op, %Q, %γc, %Hop, -⟩)
   · ipureintro; exact ⟨fun _ => iprop(True), Hno.2.2.2⟩
@@ -1204,7 +1300,7 @@ theorem reqPropOk_wire (γk : KVNames) (rq rq' : apply.IRRModel) (hm : apply.Hea
     reqPropOk γk rq Qr ⊢ reqPropOk γk rq' Qr := by
   subst hw
   unfold reqPropOk
-  iintro (H | ⟨%Hc, %r, %hr, #Hr⟩ | ⟨%Hg, Hgo⟩)
+  iintro (H | ⟨%Hc, %r, %hr, #Hr⟩ | ⟨%Hg, Hgo⟩ | %Hl)
   rotate_left
   · -- (M2's apply side, item 6) a compaction: the header is all the wire changes
     iright; ileft
@@ -1215,12 +1311,15 @@ theorem reqPropOk_wire (γk : KVNames) (rq rq' : apply.IRRModel) (hm : apply.Hea
     iframe Hr
     ipureintro; exact hr
   · -- (the lease-grant stage) a grant: likewise
-    iright; iright
+    iright; iright; ileft
     obtain ⟨hg, hs, hQ⟩ := Hg
     isplitr
     · ipureintro; exact ⟨hg, hs, hQ⟩
     rw [grantIdOwn_withHeader]
     iexact Hgo
+  · -- (lease timing S5 stage B) a lease-primary claim: likewise
+    iright; iright; iright
+    ipureintro; exact Hl
   ileft
   unfold reqPropOkW
   irevert H

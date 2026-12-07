@@ -65,39 +65,6 @@ theorem monitorReq_irrMemberAttrSet (lid : w64) (name : GoString) (urls : List G
   · intro a h; simp only [Option.some.injEq] at h; rw [← h]
   · intro v h; simp [apply.irrEmpty] at h
 
-/-- `ctxValueFrom` is transitive. -/
-theorem ctxValueFrom_trans' {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
-    [_root_.Perennial.context.Assumptions]
-    (a b c : GoInterfaceOk) :
-    _root_.Perennial.context.ctxValueFrom (GF := GF) a b ∗ _root_.Perennial.context.ctxValueFrom b c ⊢
-      _root_.Perennial.context.ctxValueFrom a c := by
-  iintro ⟨#H1, #H2⟩
-  unfold _root_.Perennial.context.ctxValueFrom
-  iintro !> %k %R %hk #Hv
-  iapply H2
-  · ipureintro; exact hk
-  iapply H1
-  · ipureintro; exact hk
-  iexact Hv
-
-/-- A child of `Background()` (`ctxValueFrom`) carries no span (`trace.spanCtxOk`). -/
-theorem spanCtxOk_bgFrom' {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
-    [_root_.Perennial.context.Assumptions]
-    (ctx : GoInterfaceOk) :
-    isPkgInit (PROP := IProp GF) pkg_id.context ∗
-      _root_.Perennial.context.ctxValueFrom (GF := GF) _root_.Perennial.context.backgroundCtxVal ctx ⊢
-      trace.spanCtxOk ctx := by
-  iintro ⟨#Hpkg, #Hf⟩
-  iapply trace.spanCtxOk_of_spanCtxOkC
-  iframe Hpkg
-  iapply trace.spanCtxOkC_from _root_.Perennial.context.backgroundCtxVal ctx
-  iframe Hf
-  unfold trace.spanCtxOkC
-  iexists (· = interface.nil)
-  isplitl []
-  · iintro !> %v %hv; ileft; ipureintro; exact hv
-  iapply _root_.Perennial.context.ctxValue_background
-
 end defs
 
 /-- At most `etcdURLCountMax` strings of at most `etcdURLLenMax` bytes, joined by a separator of

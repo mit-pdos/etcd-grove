@@ -179,10 +179,11 @@ other disjuncts of `plainEntryOn` compact nothing. -/
 theorem plainEntryOn_cmpOk {lm : lease.Mode} {m : EntryModel} (h : plainEntryOn lm m)
     (ht : m.typ = W32 0) (hd : m.data ≠ []) (rq : apply.IRRModel) (hrq : apply.irrDecode m.data = some rq)
     (hk : apply.dispatchKind rq = .compaction) : compactPropOk rq := by
-  rcases h ht hd rq hrq with ((hp | ⟨-, hg, -⟩ | ⟨-, hr, -⟩) | ⟨ha, -⟩) | hc
+  rcases h ht hd rq hrq with ((hp | ⟨-, hg, -⟩ | ⟨-, hr, -⟩ | ⟨hl, -⟩) | ⟨ha, -⟩) | hc
   · exact absurd hk (plainReqL_nonCmp _ rq hp)
   · rw [hg] at hk; cases hk
   · rw [hr] at hk; cases hk
+  · rw [hl] at hk; cases hk
   · exfalso
     unfold apply.adminKindOk at ha
     split at ha <;> simp_all

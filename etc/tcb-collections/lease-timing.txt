@@ -33,6 +33,9 @@ axioms ^Proof/math/bits/Div64Interim
 # 2026-12-07 (ledger 2026-12-07); kept so that a return to an axiom shows.
 axioms ^Proof/go_etcd_io/etcd/server/v3/storage/schema/(Unsafe)?ReadLeasePrimaryClaim
 axioms ^Proof/go_etcd_io/raft/v3/Protocol/
+# (S5 stage B, 2026-12-07) `r.Context()` of a server request is a context, the step axiom
+# `http.ReqContext_isContext_interim` (Proof/net/http/ReqContextInterim.lean; ledger 2026-12-07, LeaseHandler).
+axioms ^Proof/net/http/ReqContextInterim
 # The lease-timing theorem must not rest on `leasesNoExpiry` (an opaque premise that no lease expires;
 # stage A narrowed its axiom to `lease.leasesNoExpiryUntil.wp_proof`): no axiom of the trust base may
 # mention it (#90 7465041541). Its `mention` lines below are what is left to remove, `--update` only shrinks them.

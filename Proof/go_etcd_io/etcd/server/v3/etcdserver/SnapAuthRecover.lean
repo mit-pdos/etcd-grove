@@ -296,11 +296,12 @@ theorem plainEntryOn_userAdd {lm : lease.Mode} (m : EntryModel) (hm : plainEntry
     ∀ u, rq.authUserAdd = some u → apply.dispatchKind rq = .authUserAdd →
       u.name.length ≤ backend.maxKeySize := by
   intro u hu hk
-  rcases hm h0 hd rq hdec with (((hp | ⟨-, hg, -⟩ | ⟨-, hr, -⟩) | ⟨ha, -⟩) | hc)
+  rcases hm h0 hd rq hdec with (((hp | ⟨-, hg, -⟩ | ⟨-, hr, -⟩ | ⟨hl, -⟩) | ⟨ha, -⟩) | hc)
   · have hp := (plainReqL_facts _ rq hp).2.2
     rw [hk] at hp; simp [putgetKind] at hp
   · rw [hk] at hg; cases hg
   · rw [hk] at hr; cases hr
+  · rw [hk] at hl; cases hl
   · unfold apply.adminKindOk at ha
     rw [hk] at ha
     exact (ha u hu).1
@@ -312,11 +313,12 @@ theorem plainEntryOn_roleAdd {lm : lease.Mode} (m : EntryModel) (hm : plainEntry
     ∀ n, rq.authRoleAdd = some n → apply.dispatchKind rq = .authRoleAdd →
       n.length ≤ backend.maxKeySize := by
   intro n hn hk
-  rcases hm h0 hd rq hdec with (((hp | ⟨-, hg, -⟩ | ⟨-, hr, -⟩) | ⟨ha, -⟩) | hc)
+  rcases hm h0 hd rq hdec with (((hp | ⟨-, hg, -⟩ | ⟨-, hr, -⟩ | ⟨hl, -⟩) | ⟨ha, -⟩) | hc)
   · have hp := (plainReqL_facts _ rq hp).2.2
     rw [hk] at hp; simp [putgetKind] at hp
   · rw [hk] at hg; cases hg
   · rw [hk] at hr; cases hr
+  · rw [hk] at hl; cases hl
   · unfold apply.adminKindOk at ha
     rw [hk] at ha
     exact ha n hn

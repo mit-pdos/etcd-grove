@@ -67,6 +67,43 @@ theorem commitOkOn_plain (lm : lease.Mode) (c₀ : w64) (ch : apply.Chain) (s₀
     rw [plainReq_noAdminP rq hp] at ha
     cases ha
 
+/-! ### A plain request or a lease-primary claim (lease timing S5 stage B, ledger 2026-12-07): the non-write
+form of `reqPropOkOn` -/
+
+theorem plainP_noAdmin (rq : apply.IRRModel) (h : plainReq rq ∨ primaryPropOk rq) :
+    apply.needAdminPermission rq = false := by
+  rcases h with h | h
+  · exact plainReq_noAdminP rq h
+  · exact h.2.1
+
+theorem plainP_nonGrant (lm : lease.Mode) (rq : apply.IRRModel) (h : plainReq rq ∨ primaryPropOk rq) :
+    apply.dispatchKind rq ≠ .leaseGrant := by
+  rcases h with h | h
+  · exact plainReqL_nonGrant lm _ (plainReqL_of_plainReq lm _ h)
+  · rw [h.1]; decide
+
+theorem plainP_nonCmp (rq : apply.IRRModel) (h : plainReq rq ∨ primaryPropOk rq) :
+    apply.dispatchKind rq ≠ .compaction := by
+  rcases h with h | h
+  · exact plainReq_nonCmp _ h
+  · exact primaryPropOk_nonCmp _ h
+
+/-- **The committer's obligation for a plain request's or a lease-primary claim's entry** (`commitOkOn_plain`'s). -/
+theorem commitOkOn_plainP (lm : lease.Mode) (c₀ : w64) (ch : apply.Chain) (s₀ : OnState)
+    (L : List EntryModel) (e : EntryModel) (d : List w8) (rq : apply.IRRModel)
+    (hed : e.data = d) (hdec : apply.irrDecode d = some rq) (hp : plainReq rq ∨ primaryPropOk rq) :
+    commitOkOn lm c₀ ch s₀ L e := by
+  rcases hp with hp | hl
+  · exact commitOkOn_plain lm c₀ ch s₀ L e d rq hed hdec hp
+  refine ⟨fun _ _ rq' h => ?_, fun _ _ rq' h => ?_⟩
+  · rw [hed, hdec] at h; cases h
+    exact Or.inl (Or.inl (Or.inr (Or.inr (Or.inr hl))))
+  · rw [hed, hdec] at h
+    cases h
+    intro _ ha
+    rw [hl.2.1] at ha
+    cases ha
+
 /-- **The proposal kinds of the write form** (auth-lease S3b): a request of the auth-on log at the
 lease mode (`plainReqL`), or a grant or a revocation the mode admits. -/
 def writePropOk (lm : lease.Mode) (rq : apply.IRRModel) : Prop :=
@@ -114,7 +151,7 @@ theorem commitOkOn_L (lm : lease.Mode) (c₀ : w64) (ch : apply.Chain) (s₀ : O
     rcases hp with hp | hp | hp
     · exact Or.inl (Or.inl (Or.inl hp))
     · exact Or.inl (Or.inl (Or.inr (Or.inl hp)))
-    · exact Or.inl (Or.inl (Or.inr (Or.inr hp)))
+    · exact Or.inl (Or.inl (Or.inr (Or.inr (Or.inl hp))))
   · rw [hed, hdec] at h
     cases h
     intro _ ha
@@ -541,11 +578,12 @@ step's determinacy at the commit (`adminPropRes`): one needing no admin permissi
 history (`histAu`), `Qr` also its result if recorded (`adminRecRes`). Or (the `cmp` removal's Stage B,
 2026-12-06; until then no compaction in the mode `on`) a compaction, `reqPropOk`'s form at the
 stamped request: in M2's scope, at a reached revision at least the cluster's retention behind a
-reached one (`kvRevLbZ`), its result trivial. -/
+reached one (`kvRevLbZ`), its result trivial. (Lease timing S5 stage B, ledger 2026-12-07:) The non-write
+form admits a lease-primary claim too (`primaryPropOk`). -/
 def reqPropOkOn (γ : ServerRaftNames) (γk : KVNames)
     (Gb : apply.HeaderModel → IProp GF) (rq₀ : apply.IRRModel) (hm : apply.HeaderModel)
     (Qr : List EntryModel → IProp GF) : IProp GF :=
-  iprop((⌜plainReq (apply.withHeader rq₀ hm) ∧ ¬ writeKind (apply.dispatchKind (apply.withHeader rq₀ hm)) ∧
+  iprop((⌜(plainReq (apply.withHeader rq₀ hm) ∨ primaryPropOk (apply.withHeader rq₀ hm)) ∧ ¬ writeKind (apply.dispatchKind (apply.withHeader rq₀ hm)) ∧
       rqShape .none (apply.withHeader rq₀ hm) ∧
       Qr = fun _ => iprop(True)⌝) ∨
     (∃ (op : KVOp) (Q : KVState → IProp GF) (γc : GName) (L₀ : List EntryModel),
@@ -776,26 +814,26 @@ theorem kv_prop_au_on (γ : ServerRaftNames) (γk : KVNames) (d : List w8)
       have hidx' := srvIdxOkW_snoc γ.ai0 L e Hok.2.2.1 hidx (Or.inl het)
       have hent : kvModel γk (L ++ [e]) = kvModel γk L :=
         kvModelOn_snoc_nonwrite γk L e (apply.withHeader rq₀ hm) (by rw [hed]; exact hdec)
-          (plainReq_noAdminP (apply.withHeader rq₀ hm) hplain) hnw
+          (plainP_noAdmin (apply.withHeader rq₀ hm) hplain) hnw
       have hentL : kvLeases γk (L ++ [e]) = kvLeases γk L :=
         kvLeasesOn_snoc_nonwrite γk L e (apply.withHeader rq₀ hm) (by rw [hed]; exact hdec)
-          (plainReq_noAdminP (apply.withHeader rq₀ hm) hplain) hnw
+          (plainP_noAdmin (apply.withHeader rq₀ hm) hplain) hnw
       ihave #Hw' := kvWorkOn_snoc γ.raft γk L e (hsh e het hed (rqShape_mono _ _ hshape))
         (fun h => absurd het h) (entryPutsOk_of_data e d _ hed hdec hk) (attrEntryOk_of _ e d _ hed hdec ha) $$ Hw (Hecl $$ %e %hed)
       ihave HG := kvGrantIds_snoc_keep γk L e (hng e hed (by first
-        | exact plainReqL_nonGrant _ _ (plainReqL_of_plainReq γk.lm _ hplain)
+        | exact plainP_nonGrant γk.lm _ hplain
         | exact adminKindOk_nonGrant _ hadm.1)) $$ HG
       imod Hclose $$ [HL Hσ Hh HG] with -
       · inext
         iexists L ++ [e]
         rw [hent, hentL]
         rw [admStates_snoc_noadmin γk L e (apply.withHeader rq₀ hm) (by rw [hed]; exact hdec)
-          (plainReq_noAdminP (apply.withHeader rq₀ hm) hplain)]
+          (plainP_noAdmin (apply.withHeader rq₀ hm) hplain)]
         iframe HL Hσ Hh Hw' HG
         ipureintro
         exact kvInvOn_facts_snoc γ γk L e Hok hidx'
-          (commitOkOn_plain _ _ _ _ L e d (apply.withHeader rq₀ hm) hed hdec hplain)
-          (cmpEntryOk_nonCmp γk L e d _ hed hdec (plainReq_nonCmp _ hplain)) (by omega)
+          (commitOkOn_plainP _ _ _ _ L e d (apply.withHeader rq₀ hm) hed hdec hplain)
+          (cmpEntryOk_nonCmp γk L e d _ hed hdec (plainP_nonCmp _ hplain)) (by omega)
       imodintro
       iintro !>
       itrivial

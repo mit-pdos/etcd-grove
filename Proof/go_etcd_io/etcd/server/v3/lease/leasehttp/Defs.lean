@@ -23,7 +23,7 @@ handler (`server/lease/leasehttp/http.go:48-165`), mounted by etcd's peer mux at
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.lease.leasehttp.Base
-public import Proof.net.http.ReqContext
+public import Proof.net.http.ReqContextInterim
 public import Proof.errors.ErrStr
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbLeaseTimeToLiveResponse
 public import Proof.go_etcd_io.etcd.pkg.v3.wait.TimeList
@@ -98,14 +98,14 @@ instance handlerErrOk_persistent (err : GoInterface) : Persistent (handlerErrOk 
 
 /-- **The handler's `renew` function** (persistent; lease timing S5, 2026-12-06): what etcd's
 `s.leaseRenewAsPrimary` must give. Called, any number of times and concurrently, at the context of a
-request the server handed the handler (`http.srvReqCtx`, `r.Context()`) and some lease id, with the
+request the server handed the handler, a context (`http.srvReqCtxOk`, `r.Context()`; 2026-12-07) and some lease id, with the
 request's resource `X` the handler lends it (2026-12-07, ledger: was `levelTok 0`; etcd's server needs the
 level-0 token and a reader slot of its read loop's lock), it returns some TTL and an error, with `X`
 back and the error one the handler can classify and print (`handlerErrOk`). Nothing is asked of
 the TTL: the handler encodes whatever it is. -/
 def renewFnOk (X : IProp GF) (rf : GoFunc) : IProp GF :=
   iprop(□ ∀ (ctx : GoInterfaceOk) (id : w64),
-    {{ http.srvReqCtx ctx ∗ X }}
+    {{ http.srvReqCtxOk ctx ∗ X }}
       (App (App (Val #rf) (Val #(GoInterface.ok ctx))) (Val #id))
     {{ (ttl : w64) (err : GoInterface), RET (PairV #ttl #err); X ∗ handlerErrOk err }})
 
@@ -113,7 +113,7 @@ instance renewFnOk_persistent (X : IProp GF) (rf : GoFunc) : Persistent (renewFn
   unfold renewFnOk; infer_instance
 
 /-- **The handler's `timeToLive` function** (persistent; lease timing S5, 2026-12-06): what etcd's
-`s.leaseTimeToLiveAsPrimary` must give. Called at a server request's context (`http.srvReqCtx`) with the
+`s.leaseTimeToLiveAsPrimary` must give. Called at a server request's context, a context (`http.srvReqCtxOk`) with the
 request's resource `X` (2026-12-07, ledger: was `levelTok 0`) and a `*pb.LeaseTimeToLiveRequest` the
 handler built (`req ↦ v`, owned, which it keeps), it returns `X` and either no error and a response frozen at a value `c`
 (`leaseTTLRespRoC`: what `proto.Marshal` reads of the handler's
@@ -123,7 +123,7 @@ bytes, or a non-`nil` error the handler can classify and print (`handlerErrOk`).
 def ttlFnOk (X : IProp GF) (tf : GoFunc) : IProp GF :=
   iprop(□ ∀ (ctx : GoInterfaceOk) (req : Loc)
       (v : go_etcd_io.etcd.api.v3.etcdserverpb.LeaseTimeToLiveRequest),
-    {{ http.srvReqCtx ctx ∗ X ∗ req ↦ v }}
+    {{ http.srvReqCtxOk ctx ∗ X ∗ req ↦ v }}
       (App (App (Val #tf) (Val #(GoInterface.ok ctx))) (Val #req))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); X ∗
         ((⌜err = GoInterface.nil⌝ ∗ ∃ c : EtcdPb.LeaseTTLRespC, EtcdPb.leaseTTLRespRoC resp c ∗

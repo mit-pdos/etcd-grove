@@ -3,9 +3,9 @@ Proof of `Spec/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__LeaseHandler.lea
 `leasehttp.NewHandler`, `s.ApplyWaitCommit`, the lease-primary functions `s.leaseRenewAsPrimary` and
 `s.leaseTimeToLiveAsPrimary` (the handler's `renew` and `timeToLive`, lent `levelTok 0 ∗ srvReadReader s γr`
 per request) and the handler's `ServeHTTP` (#85, 2026-12-05; lease timing S5 stage B, 2026-12-07, ledger).
-Lean-first (no Rocq counterpart). Two `sorry`s, in what it uses: `http.srvReqCtx_isContext`
-(`LeaseHandlerDefs.lean`: `r.Context()` is a context, no law of net/http's yet) and, below, the time-to-live
-answer's encoding size bound.
+Lean-first (no Rocq counterpart). One `sorry`, below: the time-to-live answer's encoding size bound. The
+request's context is a context by the handler's (`http.srvReqCtxOk`, from the interim step axiom
+`http.ReqContext_isContext_interim` at `r.Context()`, 2026-12-07).
 -/
 module
 
@@ -116,7 +116,8 @@ theorem EtcdServer.LeaseHandler.wp_proof
       (methods (go.GoType.PointerType EtcdServer.ty) go!"leaseRenewAsPrimary" #s) $$ []
   · iunfold leasehttp.renewFnOk
     iintro !> %ctx %id %Φ' !> ⟨#Hc, Htk, Hrd⟩ HΦ'
-    ihave ⟨%cd, #Hcx⟩ := http.srvReqCtx_isContext ctx $$ Hc
+    iunfold http.srvReqCtxOk at Hc
+    icases Hc with ⟨-, %cd, #Hcx⟩
     ihave Hlc : leaseCtx (GF := GF) false ctx cd $$ []
     · rw [leaseCtx_false]; iexact Hcx
     wp_apply (hRAP s E γr γl et tm false ctx cd id) $$ [Htk Hrd Hlc] as %ttl %err ⟨-, Hrd, Htk, Hre⟩
@@ -132,7 +133,8 @@ theorem EtcdServer.LeaseHandler.wp_proof
       (methods (go.GoType.PointerType EtcdServer.ty) go!"leaseTimeToLiveAsPrimary" #s) $$ []
   · iunfold leasehttp.ttlFnOk
     iintro !> %ctx %req %v %Φ' !> ⟨#Hc, ⟨Htk, Hrd⟩, Hrq⟩ HΦ'
-    ihave ⟨%cd, #Hcx⟩ := http.srvReqCtx_isContext ctx $$ Hc
+    iunfold http.srvReqCtxOk at Hc
+    icases Hc with ⟨-, %cd, #Hcx⟩
     ihave Hlc : leaseCtx (GF := GF) false ctx cd $$ []
     · rw [leaseCtx_false]; iexact Hcx
     iapply wp_fupd

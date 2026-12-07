@@ -7,7 +7,6 @@ what leasehttp's handler asks of its functions (`leasehttp.renewFnOk`, `ttlFnOk`
   lessor's leaf errors, an `applyErrIs` error) are ones the handler classifies and prints.
 * `leasehttp.hdrOwn_freeze`, `leasehttp.keysOwn_freeze`, `leasehttp.ttlPrimaryResp_freeze`: the time-to-live
   response `leaseTimeToLiveAsPrimary` builds (owned), frozen at a value with its header set.
-* `http.srvReqCtx_isContext`: a server request's context is a context (`sorry`: see its docstring).
 -/
 module
 
@@ -32,17 +31,6 @@ variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
-
-/-- **A server request's context is a context** (`r.Context()`, `http.srvReqCtx`): what the lease-primary
-functions take of their caller's (`leaseCtx false`). `sorry`: `srvReqCtx` is opaque with no law yet
-(`Proof/net/http/ReqContext.lean`), so this needs a named axiom of net/http's server (go1.27.3: the request's
-context is `context.WithCancel` of the connection's, `server.go:1089`, itself a cancel child of value contexts
-over the server's `BaseContext`, `context.Background()` by default: every one a context Perennial's
-`context` models), to be added to the trust base with its evidence (lease timing S5 stage B, ledger
-2026-12-07). -/
-theorem http.srvReqCtx_isContext (ctx : GoInterfaceOk) :
-    http.srvReqCtx (GF := GF) ctx ⊢ ∃ cd : context.ContextDesc (IProp GF), context.isContext ctx cd := by
-  sorry
 
 /-- **A lessor error variable's value is an error the lease handler can classify and print**: a leaf
 pointer error without an `Is` method (`errors.errorIsTree_leaf`), whose `Error()` returns. -/

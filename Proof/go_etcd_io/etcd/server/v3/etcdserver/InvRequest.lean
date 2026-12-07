@@ -1978,15 +1978,18 @@ invariant owns the KV state whole there. At `γk.lg = false` the grant form is r
 (`grantPropOk_false`). (The lease-expiry stage's X7, 2026-11-04:) or, in the revocable mode, a
 revocation (`revokePropOk`), alike. (The lease-expiry plan's E3 (b):) The grant form hands its
 generated id's claim right in the revocable mode (`grantIdOwn`), which the commit deposits in the
-KV invariant (`kvGrantIds`). -/
+KV invariant (`kvGrantIds`). (Lease timing S5 stage B, ledger 2026-12-07, "the proposal and entry
+predicates admit a `LeasePrimary` request":) or, at every lease mode, a lease-primary claim
+(`primaryPropOk`), its result trivial: no write, the KV state unchanged. -/
 def reqPropOk (γk : KVNames) (rq : apply.IRRModel) (Qr : List EntryModel → IProp GF) :
     IProp GF :=
   iprop(reqPropOkW γk rq Qr ∨
     (⌜compactPropOk rq ∧ rqShape γk.lm rq ∧
         Qr = fun _ => iprop(True)⌝ ∗
       ∃ r : w64, ⌜rq.compaction = some r⌝ ∗ kvRevLbZ γk (sint.Z r + γk.cret)) ∨
-    ⌜(grantPropOk γk.lm rq ∨ revokePropOk γk.lm rq) ∧ rqShape γk.lm rq ∧
-      Qr = fun _ => iprop(True)⌝ ∗ grantIdOwn γk rq)
+    (⌜(grantPropOk γk.lm rq ∨ revokePropOk γk.lm rq) ∧ rqShape γk.lm rq ∧
+      Qr = fun _ => iprop(True)⌝ ∗ grantIdOwn γk rq) ∨
+    ⌜primaryPropOk rq ∧ rqShape γk.lm rq ∧ Qr = fun _ => iprop(True)⌝)
 
 /-- The write forms are proposals. -/
 theorem reqPropOk_of_W (γk : KVNames) (rq : apply.IRRModel) (Qr : List EntryModel → IProp GF) :

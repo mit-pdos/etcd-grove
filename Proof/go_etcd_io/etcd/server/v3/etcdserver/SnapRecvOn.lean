@@ -58,9 +58,11 @@ theorem kvEntry_growsOkOn [GooseExts] (c₀ : w64) (ch : apply.Chain) (lt : Leas
         · exact growsOk_refl _
         · split
           · rcases hm ht hd rq hdec with h | hc
-            · rcases plainEntryOn_none rq h with hp | ⟨ha, -⟩
+            · rcases plainEntryOn_none rq h with hp | ⟨ha, -⟩ | hpr
               · exact chainLog_growsOk rq lt log hp.1 hl ch
               · rw [chainLog_nonwrite rq lt log (adminKindOk_kind rq ha).1 ch]
+                exact growsOk_refl _
+              · rw [chainLog_nonwrite rq lt log (primaryPropOk_nonwrite rq hpr) ch]
                 exact growsOk_refl _
             · rw [chainLog_nonwrite rq lt log (by rw [hc.1.1]; simp [writeKind]) ch]
               exact growsOk_refl _

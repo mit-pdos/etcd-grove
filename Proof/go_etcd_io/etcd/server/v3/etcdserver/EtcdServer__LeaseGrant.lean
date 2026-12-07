@@ -244,7 +244,7 @@ theorem EtcdServer.LeaseGrant.wp_proof
         iexists (fun _ => iprop(True))
         isplitl
         · iunfold reqPropOk
-          iright; iright
+          iright; iright; ileft
           isplitr
           · ipureintro; exact ⟨Or.inl Hgp, Hshape, rfl⟩
           iexact Hgo
