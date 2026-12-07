@@ -14,3 +14,13 @@ nomention bootOkK
 nomention bootstrapContractK
 nomention srvBeHooked
 nomention bootOkRK
+# The reach recorded at lean 6a58dcb268, the same before and after step 4a (an axiom newly reaching one of these
+# names fails the check):
+mention bootstrap.wp_proofOne bootOkK
+mention bootstrap.wp_proofOne metaTMR
+mention bootstrap.wp_proofRestart bootOkRK
+mention bootstrap.wp_proofRestart metaTMR
+mention bootstrap.wp_proofUnserved bootOkK
+mention bootstrap.wp_proofUnserved metaTMR
+mention bootstrap.wp_proof_dist bootOkK
+mention bootstrap.wp_proof_dist metaTMR
