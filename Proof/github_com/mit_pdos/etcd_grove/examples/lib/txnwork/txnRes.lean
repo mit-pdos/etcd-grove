@@ -64,7 +64,7 @@ theorem txnRes.wp_proof (wp_vrOf : vrOf.spec (GF := GF) (hG := hG))
   wp_start as ⟨#Hops, #Hps, #Hms⟩
   ihave #Ppb : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb $$ []
   · iPkgInit
-  ihave ⟨%Hpl, #Hmall⟩ := opRespsMsg_getElem ps ms $$ Hms
+  ihave ⟨%Hpl, #Hmall⟩ := opRespsMsg_at ps ms $$ Hms
   obtain ⟨hml, hrel_el⟩ := opRespsRel_getElem false _ rs ms hrel
   rw [List.length_map] at hml
   have hol : mops.length = ops.length := decAll_length _ _ _ hops
