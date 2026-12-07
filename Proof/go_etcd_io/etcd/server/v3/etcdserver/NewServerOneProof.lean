@@ -47,7 +47,7 @@ theorem srvMemberDir_solo_stopped (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd 
 
 theorem bootContract_stopped (R : IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs)
     (γ : SrvRaft) (id : w64) (N : Nat) (dir : w64 → List GoString) (w : DirImage) :
-    MemberDir.bootContract (GF := GF) R cfg U γ id N dir (.stopped w) ⊢
+    MemberDir.bootContract (GF := GF) .solo R cfg U γ id N dir (.stopped w) ⊢
       (letI : MemStorReg GF := ⟨γ.reg⟩
        iprop(bootstrapRestartContract cfg U γ id N dir ∗ ⌜cfg.AutoCompactionRetention' = W64 0⌝)) := by
   unfold MemberDir.bootContract; exact .rfl
@@ -203,13 +203,6 @@ theorem NewServer.wp_proof_stopped (hR : NewServer.specRAt (GF := GF) (hG := hG)
 
 /-! ### The proof -/
 
-/-- A stopped image is never in the generation's keep slot: the directory predicate is `False`. -/
-theorem srvMemberDir_gen_stopped (X : SrvKeepCtx) (L : GooseLocalGS GF) (γph γt : GName) (kr : SrvKeepKey GF)
-    (KbL KbcL : GooseLocalGS GF → SrvKN GF → IProp GF) (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoString)
-    (w : DirImage) :
-    srvMemberDir (GF := GF) (.gen X L γph γt kr KbL KbcL) γ ρ id dd (.stopped w) ⊢ False := by
-  unfold srvMemberDir; exact .rfl
-
 /-- **The cases outside `dsProved`**: the gated law, but at `(gen, stopped)`, where the directory is `False`. -/
 theorem NewServer.wp_proof_gated (κ : SrvCustody GF) (ds : DirState)
     (hn : ¬ dsProved κ ds) (hU : ¬ dsProved κ ds → NewServer.arm.law (GF := GF) (hG := hG) κ ds) :
@@ -224,12 +217,7 @@ theorem NewServer.wp_proof_gated (κ : SrvCustody GF) (ds : DirState)
     cases ds with
     | fresh ctxs => exact hU hn
     | crashed w => exact hU hn
-    | stopped w =>
-      intro cfg U γ id ρ E₀ N γn dir m γl γa R _
-      iintro %Φ ⟨-, -, -, -, Hdir, -⟩ _
-      iexfalso
-      iapply srvMemberDir_gen_stopped X L γph γt kr KbL KbcL γ ρ id cfg.DataDir' w
-      iexact Hdir
+    | stopped w => exact NewServer.arm_law_gen_stopped X L γph γt kr KbL KbcL w
 
 /-- **`start`'s construction premise less the stop's slot** (`isServerBuiltM_C`'s rows without `srvStop.slot`,
 whose `∃ cfg γk` would lose the post's `γk`): the one triple's built part `srvBuiltRC`. -/
@@ -300,7 +288,7 @@ theorem srvMemberDir_solo_fresh (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : 
 
 theorem bootContract_fresh (R : IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs)
     (γ : SrvRaft) (id : w64) (N : Nat) (dir : w64 → List GoString) (ctxs : List (List w8)) :
-    MemberDir.bootContract (GF := GF) R cfg U γ id N dir (.fresh ctxs) ⊢
+    MemberDir.bootContract (GF := GF) .solo R cfg U γ id N dir (.fresh ctxs) ⊢
       (letI : MemStorReg GF := ⟨γ.reg⟩; bootstrapContractF R cfg U γ id ctxs N dir) := by
   unfold MemberDir.bootContract; exact .rfl
 
