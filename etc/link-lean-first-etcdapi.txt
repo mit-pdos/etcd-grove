@@ -108,6 +108,8 @@ etcdapi_server__shared: bbolt_DB__Begin etcdapi_server__runOp etcdapi_rollback =
 # the directory sync of defragmentation (W5, H64): os's directory `Sync` taken as a term (its spec binds the file
 # extension's instances); `os.Open`'s and `Close`'s no-error lemmas imported
 etcdapi_syncDir: =_root_.Perennial.EtcdGrove.os.File.Sync.wp_proofDirS
+# the copy of defragmentation (W5, H67): odb's buckets into tmpdb, a commit every `limit` entries
+etcdapi_defragdb: bbolt_DB__Begin bbolt_Tx__Cursor bbolt_Cursor__First bbolt_Cursor__Next bbolt_Tx__Bucket bbolt_Tx__CreateBucketIfNotExists bbolt_Bucket__ForEach bbolt_Bucket__Put bbolt_Tx__Commit etcdapi_rollback
 # defragmentation (W3e): an interim axiom on the workload's own code until W5 (coordinator-E #88 7454673781)
 etcdapi_server__defrag:
 # the session loop (W3d, H38)

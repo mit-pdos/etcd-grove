@@ -1,7 +1,17 @@
 /-
 Lean-first (no Rocq counterpart).
 
-The proof of `defragdb` (W5).
+The proof of `defragdb` (W5). `tmpdb`'s first `Begin(true)` starts at its data (`boltTx_base`: `∅`);
+`odb`'s `Begin(false)` reads the caller's own share (`defrag_readAU`; on its error arm the update is
+committed back, `defrag_readAU_self`). `odb`'s transaction is split in halves: one for the cursor,
+`Tx.Bucket` and `ForEach` (and the keys `Put` reads, `txBytes_acc`), the other the pool the values are
+lent to `tmpdb`'s transaction from (`dfgPool`: `txBytes_lend`, given back by `putLoan_done` once that
+transaction is done, at each commit), whole again for the deferred `rollback`. The root cursor walks
+`rootCurEnts D`, `dumpA D`'s names (as `hashRead`); the outer invariant: `tmpdb`'s transaction holds
+`stateOfA` of the first `j` buckets of `dumpA D` (so the `j`-th name is new: `CreateBucketIfNotExists`
+adds it empty), `ForEach`'s: the first `i` entries of the `j`-th; a commit inside the visitor commits
+that, and the next `Begin(true)` starts at it, so `Tx.Bucket(next)` finds the bucket. `dataFits D`
+excludes `CreateBucketIfNotExists`'s and `Put`'s errors. At the end `stateOfA (dumpA D) = D`.
 -/
 module
 
@@ -123,7 +133,7 @@ private theorem dfg_cur_create (pre : List (GoString × List BoltEnt)) (n : GoSt
   rw [dfg_stateOfA_snoc]; rfl
 
 /-- The read update of a holder of a share of the committed data: it reads its own share. -/
-theorem defrag_readAU [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] (γ : bbolt.BoltName) (q : Qp) (D : Data) (ν : Nat) :
+private theorem defrag_readAU [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] (γ : bbolt.BoltName) (q : Qp) (D : Data) (ν : Nat) :
     bbolt.boltStateV (GF := GF) γ q D ν ⊢
       AU <{ ∃∃ (q' : Qp) (D' : Data) (ν' : Nat), bbolt.boltStateV γ q' D' ν' }> @ ⊤ \ ↑γ.ns, ∅
         <{ bbolt.boltStateV γ q' D' ν',
@@ -141,7 +151,7 @@ theorem defrag_readAU [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] (γ
   · iintro H; imod Hcl with -; imodintro; iframe H; ipureintro; rfl
 
 /-- A read update committed by its holder (`Begin(false)`'s error arm). -/
-theorem defrag_readAU_self [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] (γ : bbolt.BoltName) (Q : Data × Nat → IProp GF) :
+private theorem defrag_readAU_self [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] (γ : bbolt.BoltName) (Q : Data × Nat → IProp GF) :
     bbolt.ncAUd false (fun Q' => iprop(AU <{ ∃∃ (q' : Qp) (D' : Data) (ν' : Nat),
         bbolt.boltStateV (GF := GF) γ q' D' ν' }> @ ⊤ \ ↑γ.ns, ∅
         <{ bbolt.boltStateV γ q' D' ν', COMM Q' (D', ν') }>)) Q ⊢ |={⊤}=> ∃ Dν, Q Dν := by
@@ -162,12 +172,12 @@ theorem defrag_readAU_self [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt
 
 /-- The share of `odb`'s read transaction `tx` set aside for the loans of `Put`'s values to `tmpdb`'s
 transaction `t`: a fraction `p` of `tx` on hand, and the rest of the half back once `t` is done. -/
-def dfgPool [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] (tx : Loc) (γ : bbolt.BoltName)
+private def dfgPool [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] (tx : Loc) (γ : bbolt.BoltName)
     (T : bbolt.TxView) (t : Loc) : IProp GF :=
   iprop(∃ p : Qp, bbolt.boltTx tx γ p T ∗
     (bbolt.txDone t -∗ bbolt.boltTx tx γ p T ={⊤}=∗ bbolt.boltTx tx γ (1 : Qp).half T))
 
-theorem dfgPool_new [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] (tx : Loc)
+private theorem dfgPool_new [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] (tx : Loc)
     (γ : bbolt.BoltName) (T : bbolt.TxView) (t : Loc) :
     bbolt.boltTx (GF := GF) tx γ (1 : Qp).half T ⊢ dfgPool tx γ T t := by
   iintro H
@@ -178,14 +188,14 @@ theorem dfgPool_new [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] (tx :
   imodintro
   iexact H
 
-theorem dfgPool_done [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] (tx : Loc)
+private theorem dfgPool_done [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] (tx : Loc)
     (γ : bbolt.BoltName) (T : bbolt.TxView) (t : Loc) :
     bbolt.txDone (GF := GF) t ∗ dfgPool tx γ T t ⊢ |={⊤}=> bbolt.boltTx tx γ (1 : Qp).half T := by
   unfold dfgPool
   iintro ⟨#Hd, %p, H, W⟩
   iapply W $$ Hd H
 
-theorem dfgPool_lend [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] (tx : Loc)
+private theorem dfgPool_lend [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] (tx : Loc)
     (γ γt : bbolt.BoltName) (T : bbolt.TxView) (t : Loc) (v : GoSlice) (vb : GoString) :
     bbolt.txBytes (GF := GF) tx γ v vb ∗ dfgPool tx γ T t ⊢
       ∃ dq : DFrac, v ↦*{dq} vb ∗ (bbolt.putLoan t γt v dq vb -∗ dfgPool tx γ T t) := by
@@ -210,7 +220,7 @@ theorem dfgPool_lend [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] (tx 
     iframe Hh1 Hh2
   iapply W $$ Hd Hfull
 
-theorem dfg_tx_split [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] (tx : Loc)
+private theorem dfg_tx_split [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] (tx : Loc)
     (γ : bbolt.BoltName) (T : bbolt.TxView) :
     bbolt.boltTx (GF := GF) tx γ 1 T ⊣⊢ bbolt.boltTx tx γ (1 : Qp).half T ∗ bbolt.boltTx tx γ (1 : Qp).half T := by
   have h := (bbolt.boltTx_fractional (GF := GF) tx γ T).fractional (1 : Qp).half (1 : Qp).half

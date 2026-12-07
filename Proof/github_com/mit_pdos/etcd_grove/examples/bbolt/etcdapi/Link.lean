@@ -27,6 +27,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.dec__r
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.dec__str
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.dec__u64
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.defrag
+public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.defragdb
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.dial
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.dump
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.enc__bool1
@@ -365,6 +366,10 @@ theorem dec.wp_ops :
 theorem wp_rollback :
     EtcdGrove.bbolt_etcdapi.rollback.spec (GF := GF) (hG := hG) :=
   EtcdGrove.bbolt_etcdapi.rollback.wp_proof bbolt.Tx.wp_Rollback
+
+theorem wp_defragdb :
+    EtcdGrove.bbolt_etcdapi.defragdb.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.bbolt_etcdapi.defragdb.wp_proof bbolt.DB.wp_Begin bbolt.Tx.wp_Cursor bbolt.Cursor.wp_First bbolt.Cursor.wp_Next bbolt.Tx.wp_Bucket bbolt.Tx.wp_CreateBucketIfNotExists bbolt.Bucket.wp_ForEach bbolt.Bucket.wp_Put bbolt.Tx.wp_Commit wp_rollback
 
 theorem wp_end :
     EtcdGrove.bbolt_etcdapi.«end».spec (GF := GF) (hG := hG) :=
