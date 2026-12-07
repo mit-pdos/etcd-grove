@@ -66,18 +66,18 @@ theorem sortNamesIf_of_ok (b : Bool) : sortNamesOk (GF := GF) ⊢ sortNamesIf b 
 /-- **A real `*kv`'s get at the server's model** (the core of `isEtcdKVTodo_of_kv` and
 `isEtcdKVE_of_kv_r`, at any context `ci` the client's contracts accept: `ctxOk`, `ctxErrClient`), for
 an exact get and a non-empty prefix (see the file header). Premises: the registration of etcd's
-`Range` at `addr`, the server's read side (`isServerRead`: the first floor, the KV invariants), the receipts' bound,
+`Range` at `addr`, the server's read side (`isServerReadM`: the first floor, the KV invariants), the receipts' bound,
 `etcdserverpb`'s sort enumerations if the get sorts (`sortNamesIf`, 2026-10-20), and (unit W-M3)
 the client's updates at the read names at the ranges (`kvRangeAu E γr`, 2026-10-20: a linearizable get's floor is its read
 update's result, at the state of the log read). -/
-theorem kv_get_server_r [HasExt reflectExt] (api : Loc) (addr : List GoString) (s : Loc) (E : apply.AEnv GF)
+theorem kv_get_server_r [HasExt reflectExt] (api : Loc) (addr : List GoString) (s : Loc) (E : apply.AEnv GF) (au : Bool)
     (γr : ReadNames) (cid mid : w64) (pfx : GoString) (hpfx : pfx ≠ [])
     (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (key : GoString) (sl : GoSlice)
     (gs : List (OpFull → OpFull)) (R : IProp GF) (lo : w64)
     (Hnp : ¬ opGetPanics gs) (Ht : (opGetModel key gs).t = W64 1)
     (Hx : (opGetModel key gs).getExact) (Hsz : opSizeOk (opGetModel key gs))
     (hrb : receiptBound GF ≤ 2 ^ 62) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ isServerRead s E γr ∗
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ isServerReadM au s E γr ∗
         kvObjAt api addr ∗ kvRegs (srvsAt addr E γr cid mid) ∗
         sortNamesIf (opGetModel key gs).base.sortSet ∗ kvRangeAu E γr ∗ ctxOk ci cd ∗ ctxErrClient ci cd ∗ optsAtRes sl gs R ∗ R ∗
         etcdReached (EM := v3rpc.etcdModelOfServer E γr false) lo }}
@@ -91,10 +91,10 @@ theorem kv_get_server_r [HasExt reflectExt] (api : Loc) (addr : List GoString) (
   -- the floor (unit W-M3): a witnessed log longer than `lo` (or `lo ≤ 0`), and, for a
   -- linearizable get, the client's read update whose result is that the state read is at least
   -- that log
-  ihave #Hinvs := srvKVInvs_of_read s E γr $$ Hsrd
+  ihave #Hinvs := srvKVInvs_of_readM au s E γr $$ Hsrd
   ihave %HNx := srvKVInvs_nx E γr $$ Hinvs
   imod (nx_of_reached E γr lo) $$ [$Hinvs $Hlo] with ⟨%l, Hcl, %Hll⟩
-  ihave ⟨%F, #HF, %HlF⟩ := floor0_of_read s E γr $$ Hsrd
+  ihave ⟨%F, #HF, %HlF⟩ := floor0_of_readM au s E γr $$ Hsrd
   iunfold kvRangeAu at Hany
   imod Hany $$ %(rangeWireOf (opGetModel key gs)) %l Hcl with #Hau
   ihave ⟨%Q, #Hdq, #HQf⟩ : iprop(∃ Q : KVState → IProp GF,
@@ -289,18 +289,18 @@ theorem kvGetResultC_R [EM : EtcdModel GF] (pfx : GoString) (lo : w64) (o : OpFu
 /-- **A real `*kv`'s get at the server's model** (`kv_get_server_r` from `kvAnyAu`; the core of `isEtcdKVTodo_of_kv` and
 `isEtcdKVE_of_kv_r`, at any context `ci` the client's contracts accept: `ctxOk`, `ctxErrClient`), for
 an exact get and a non-empty prefix (see the file header). Premises: the registration of etcd's
-`Range` at `addr`, the server's read side (`isServerRead`: the first floor, the KV invariants), the receipts' bound,
+`Range` at `addr`, the server's read side (`isServerReadM`: the first floor, the KV invariants), the receipts' bound,
 `etcdserverpb`'s sort enumerations (`sortNamesOk`), and (unit W-M3) the client's updates at the
 read names (`kvAnyAu E γr`: a linearizable get's floor is its read update's result, at the state
 of the log read). -/
-theorem kv_get_server [HasExt reflectExt] (api : Loc) (addr : List GoString) (s : Loc) (E : apply.AEnv GF)
+theorem kv_get_server [HasExt reflectExt] (api : Loc) (addr : List GoString) (s : Loc) (E : apply.AEnv GF) (au : Bool)
     (γr : ReadNames) (cid mid : w64) (pfx : GoString) (hpfx : pfx ≠ [])
     (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (key : GoString) (sl : GoSlice)
     (gs : List (OpFull → OpFull)) (R : IProp GF) (lo : w64)
     (Hnp : ¬ opGetPanics gs) (Ht : (opGetModel key gs).t = W64 1)
     (Hx : (opGetModel key gs).getExact) (Hsz : opSizeOk (opGetModel key gs))
     (hrb : receiptBound GF ≤ 2 ^ 62) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ isServerRead s E γr ∗
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ isServerReadM au s E γr ∗
         kvObjAt api addr ∗ kvRegs (srvsAt addr E γr cid mid) ∗
         sortNamesOk ∗ kvAnyAu E γr ∗ ctxOk ci cd ∗ ctxErrClient ci cd ∗ optsAtRes sl gs R ∗ R ∗
         etcdReached (EM := v3rpc.etcdModelOfServer E γr false) lo }}
@@ -313,18 +313,18 @@ theorem kv_get_server [HasExt reflectExt] (api : Loc) (addr : List GoString) (s 
   iintro %Φ ⟨#Pc, Hlt, #Hsrd, #Hkv, #Hrpc, #Hsn, #Hany, #Hctx, #Hce, #Hopts, HR, #Hlo⟩ HΦ
   ihave #Hr := kvAnyAu_range E γr $$ Hany
   ihave #Hsi := sortNamesIf_of_ok (opGetModel key gs).base.sortSet $$ Hsn
-  iapply (kv_get_server_r api addr s E γr cid mid pfx hpfx ci cd key sl gs R lo Hnp Ht Hx Hsz hrb)
+  iapply (kv_get_server_r api addr s E au γr cid mid pfx hpfx ci cd key sl gs R lo Hnp Ht Hx Hsz hrb)
     $$ [Hlt HR] HΦ
   iframe #; iframe
 
 /-- **A real `*kv` meets the recipes' get contract** (`isEtcdKVTodo`) at the server's model, for a
 non-empty prefix (see the file header): `kv_get_server` at `context.TODO()` (`todo_ctx`, given
 that `errors.As` can take `*rpctypes.EtcdError`, `hAs`). -/
-theorem isEtcdKVTodo_of_kv [HasExt reflectExt] (api : Loc) (addr : List GoString) (s : Loc) (E : apply.AEnv GF)
+theorem isEtcdKVTodo_of_kv [HasExt reflectExt] (api : Loc) (addr : List GoString) (s : Loc) (E : apply.AEnv GF) (au : Bool)
     (γr : ReadNames) (cid mid : w64) (pfx : GoString) (hpfx : pfx ≠ [])
     (hAs : errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty)
     (hrb : receiptBound GF ≤ 2 ^ 62) :
-    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ isServerRead s E γr ∗
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ isServerReadM au s E γr ∗
         kvObjAt api addr ∗ kvRegs (srvsAt addr E γr cid mid) ∗
         sortNamesOk ∗ kvAnyAu E γr ⊢
       isEtcdKVTodo (EM := v3rpc.etcdModelOfServer E γr false) (kvIfaceOf api) pfx := by
@@ -333,7 +333,7 @@ theorem isEtcdKVTodo_of_kv [HasExt reflectExt] (api : Loc) (addr : List GoString
   iintro !> %key %sl %gs %R %lo %Φ !> ⟨Hlt, #Hopts, HR, #Hlo, %Hpre⟩ HΦ
   obtain ⟨Hnp, Ht, Hx, -, Hsz⟩ := Hpre
   imod (todo_ctx (GF := GF) hAs) with ⟨%cd, #Hctx, #Hce⟩
-  iapply (kv_get_server api addr s E γr cid mid pfx hpfx todoCtxVal cd key sl gs R lo Hnp Ht Hx Hsz hrb)
+  iapply (kv_get_server api addr s E au γr cid mid pfx hpfx todoCtxVal cd key sl gs R lo Hnp Ht Hx Hsz hrb)
     $$ [Hlt HR] [HΦ]
   · (try iframe Hlt)
     iframe #; iframe
@@ -348,10 +348,10 @@ theorem isEtcdKVTodo_of_kv [HasExt reflectExt] (api : Loc) (addr : List GoString
 non-empty prefix: `kv_get_server` at any context (`ctxErrClientAll`: its `Err()` returns client
 errors), with no resource for the options; with the ranges' updates (`kvRangeAu`, 2026-10-20) and
 no sort enumerations (the cache's gets do not sort, `isEtcdKVE`). -/
-theorem isEtcdKVE_of_kv_r [HasExt reflectExt] (api : Loc) (addr : List GoString) (s : Loc) (E : apply.AEnv GF)
+theorem isEtcdKVE_of_kv_r [HasExt reflectExt] (api : Loc) (addr : List GoString) (s : Loc) (E : apply.AEnv GF) (au : Bool)
     (γr : ReadNames) (cid mid : w64) (pfx : GoString) (hpfx : pfx ≠ [])
     (hrb : receiptBound GF ≤ 2 ^ 62) :
-    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ isServerRead s E γr ∗
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ isServerReadM au s E γr ∗
         kvObjAt api addr ∗ kvRegs (srvsAt addr E γr cid mid) ∗
         kvRangeAu E γr ∗ ctxErrClientAll ⊢
       isEtcdKVE (EM := v3rpc.etcdModelOfServer E γr false) (kvIfaceOf api) pfx := by
@@ -365,7 +365,7 @@ theorem isEtcdKVE_of_kv_r [HasExt reflectExt] (api : Loc) (addr : List GoString)
   ihave #Hce := Hall $$ %ctx %cs Hctx
   ihave #Hok := ctxOk_of_isContext ctx cs $$ [$Hctx $HctxO]
   ihave #Hor := optsAt_res sl gs iprop(True) $$ Hopts
-  iapply (kv_get_server_r api addr s E γr cid mid pfx hpfx ctx cs key sl gs iprop(True) lo Hnp Ht Hx Hsz hrb)
+  iapply (kv_get_server_r api addr s E au γr cid mid pfx hpfx ctx cs key sl gs iprop(True) lo Hnp Ht Hx Hsz hrb)
     $$ [Hlt] [HΦ]
   · (try iframe Hlt)
     iframe #

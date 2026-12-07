@@ -2,7 +2,7 @@
 
 **The one `NewServer` triple's proved cases and its gated law** (the one-spec plan's M2, step 1,
 `notes/etcd-one-spec-plan.md` §1.4): `dsProved κ ds`, the cases `NewServer.wp_proof` proves from the cores
-(`(solo, fresh)`: `wp_proofGAtA`; `(solo, stopped)`: `wp_proofRG`), and `NewServer.arm.law κ ds on`, the
+(`(solo, fresh)`: `wp_proofGAtA`; `(solo, stopped)`: `wp_proofRG`), and `NewServer.arm.law κ ds`, the
 case itself, which the proof takes for the other cases (`(solo, crashed)`, `(gen, _)`) as the hypothesis `hU`. A
 solo caller discharges `hU` vacuously (`dsProved_solo_fresh`, `dsProved_solo_stopped`).
 -/
@@ -43,8 +43,8 @@ theorem dsProved_solo_stopped (w : DirImage) :
 
 /-- **The gated law** (§1.4): the case `(κ, ds)` of the one triple, which `NewServer.wp_proof` takes where
 `dsProved κ ds` fails (today `wp_proofC`'s window and theorem A's `hNS`). -/
-abbrev NewServer.arm.law (κ : SrvCustody GF) (ds : DirState) (on : Bool) : Prop :=
-  NewServer.specCase (GF := GF) (hG := hG) κ ds on
+abbrev NewServer.arm.law (κ : SrvCustody GF) (ds : DirState) : Prop :=
+  NewServer.specCase (GF := GF) (hG := hG) κ ds
 
 end law
 

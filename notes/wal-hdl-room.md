@@ -1,6 +1,18 @@
 # The WAL's layer-1 handle room: how far `wal.Reopen.specSrv.law` is from a theorem (scope probe, 2026-12-06)
 
-## START HERE (WHR-14, 2026-12-06: step 4 DONE: `wal.Reopen.specSrv.law` proved, `h_walReopenSrv` gone)
+## START HERE (WHR-15, 2026-12-06: step 5 DONE: `bootstrap.walHandleStepK.law` proved)
+
+- **The proof**: `bootstrap.walHandleStepK.law_holds` (`Proof/.../etcdserver/WalHandleStepLawHolds.lean`, defs tier;
+  `import all` of `WalApi`, `WalRecsH` to unseal `wal.restartOkL`, `walHistH`). Step 4's assembly at any mask `E`:
+  `walOpenWFI` + `a.satM` is `walHdl`'s covered arm, `walOpenWS_alloc` at `E` and `iw`; `walHistH` from `walFilesK … true`'s
+  `d` as it is (already at `walRestartHist Hs`: no drop-record step), fresh `mono_list_own_alloc`, `h.md := d.metadata`;
+  `walLenLb_mono` to `0`; the synced bound is the premise's; `walRead Hs = some σ` by `walRead_restartHist`. The half
+  call permission, path share and reservation are returned untouched (the law lends them; `srvHdl_shoot` is not
+  needed here: the law's statement names no `srvHdl`, the consumer `walHandleStepLent` shoots). No statement changed.
+- **Not linked**: no `Link` entry names `walHandleStepK` yet; its consumer `walHandleStepLent` (`RestartWalBootLent.lean`)
+  takes it as the hypothesis `hStep`, so wiring is the consumer's linking step (pass `bootstrap.walHandleStepK.law_holds`).
+
+### Earlier START HERE (WHR-14, 2026-12-06: step 4 DONE: `wal.Reopen.specSrv.law` proved, `h_walReopenSrv` gone)
 
 - **The proof**: `wal.Reopen.specSrv.law_holds` (`Proof/.../etcdserver/WalReopenLawHolds.lean`, defs tier: no linked
   result; `import all` of `WalApi`, `WalRecsH` to unseal `wal.restartOk`, `walHistH`). Assembly as planned:

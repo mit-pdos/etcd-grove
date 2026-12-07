@@ -85,7 +85,9 @@ theorem StartMember.wp_proof [HasExt reflectExt]
     (wp_Server : v3rpc.Server.spec (GF := GF) (hG := hG))
     (wp_GServe : grpc.Server.Serve.spec (GF := GF) (hG := hG))
     (wp_holdToken : holdToken.spec (GF := GF) (hG := hG))
-    (hP : mvcc.api.persistent.law (GF := GF)) (hR : mvcc.api.mvccState_reachable.law (GF := GF)) :
+    (hP : mvcc.api.persistent.law (GF := GF)) (hR : mvcc.api.mvccState_reachable.law (GF := GF))
+    (h_grpcCfgOk_of_startedM : EtcdGrove.client.grpcCfgOk_of_startedM.law (GF := GF) (hG := hG))
+    (h_raftKV_serverM : v3rpc.raftKV_serverM.law (GF := GF) (hG := hG)) :
     StartMember.spec (GF := GF) (hG := hG) := by
   intro cfg N name peerAddr client peer cluster lg sl₁ sl₂ sl₃ ps bootLog ctxs dir id γ ρ E₀
     Φs γn lm Hcfg
@@ -98,7 +100,7 @@ theorem StartMember.wp_proof [HasExt reflectExt]
   -- (lease-mono3) the KV names' lease mode, out of the boot bundle (`kv_lease_served_watch`'s)
   iunfold memberBoot at Hmb
   icases Hmb with ⟨%Hp, Hmb⟩
-  have hm : ρ.rd.kv.lm = lm := lease.runCfg_lm Hp.2.2.2.2.2.2.2
+  have hm : ρ.rd.kv.lm = lm := lease.runCfg_lm Hp.2.2.2.2.2.2.2.1
   ihave Hmb : memberBoot γ ctxs ρ E₀ Φs id lm $$ [Hmb]
   · iunfold memberBoot; iframe; ipureintro; exact Hp
   -- the client address's listen right, out of the fresh bundle (to the client listener); the rest
@@ -163,16 +165,23 @@ theorem StartMember.wp_proof [HasExt reflectExt]
   wp_apply (etcdstart.wp_Start_built wp_Start srv ρ E₀ lg γn id N _ HrbN lm Hrb48) $$ [Hmb Htok] as Hup
   · iframe
   (try wp_auto)
-  icases etcdstart.memberUp_served _ _ _ _ _ _ _ $$ Hup with ⟨%E, %cfg, %γw, %HEc, #Hreq, #Hrd,
+  icases etcdstart.memberUp_served _ _ _ _ _ _ _ $$ Hup with ⟨%E, %cfg, %γw, %HEc, #Hreq, #Hrd, #Hlb,
     #Hsf, Hgo, Hlg3, Hbemu, #Hwb, Hstk, Hctl, #HLR⟩
-  obtain ⟨HEa, HEo, HElg, HEtr, HEw, HEmto⟩ := HEc
+  obtain ⟨HEa, hau, HEo, HElg, HEtr, HEw, HEmto⟩ := HEc
+  -- (no-mode N3 m5a) the store runs (`.on γa`), kept disabled at `au = false`
+  have Hany : E.authMode ≠ .any := by obtain ⟨γa, h⟩ := HEo; rw [h]; intro h'; cases h'
+  ihave #HpinM : kvWlIsM ρ.kv.au ρ.kv none $$ []
+  · rw [hau, kvWlIsM_false]; iexact Hpin
   -- `v3rpc.Server(s, nil, nil, opt)`: its configuration from `NewServer`'s and `Start`'s
   ihave #HzlgC : zapLoggerOk cfg.Logger' $$ []
   · rw [HElg]; iexact Hzlg
   -- the watch runs' thread bound
   have Htbr : threadBound GF ≤ Int.toNat sync.rwmutex.actualMaxReaders := by
     rw [sync.rwmutex.actualMaxReaders_unseal]; omega
-  imod (EtcdGrove.client.grpcCfgOk_of_started srv E { ρ with wait := γw } ρ.rd none cfg []) $$ []
+  ihave #Hkv0 := h_raftKV_serverM srv E { ρ with wait := γw } ρ.rd none (W64 0) [] .none 0 none $$ []
+  · iframe #; ipureintro; exact Hany
+  imod (h_grpcCfgOk_of_startedM srv E { ρ with wait := γw } ρ.rd cfg [] ρ.kv.au
+      (v3rpc.srvKVAnsM ρ.kv.au srv E { ρ with wait := γw } ρ.rd none (W64 0) [] .none 0 none)) $$ []
     with ⟨%C, #Hgc, %HC⟩
   · iframe #
     rw [HEtr]
@@ -242,7 +251,7 @@ theorem StartMember.wp_proof [HasExt reflectExt]
     ihave #HWl := EtcdGrove.client.srvWLaws_of_ok (etcdstart.srvWOf E ρ.rd false) R.wsl v3rpc.wsN $$ HWok
     imod (etcdstart.kv_lease_served_watch srv E { ρ with wait := γw } ρ.rd none gs clis client cid mid R
         Hrb48 (by omega) Hrf (HlP hlm) rfl lm hm Hms.watch_impl (etcdstart.srvWOf E ρ.rd false) rfl
-        Htbr HLv)
+        Htbr HLv hau)
       $$ [Hstk Hup HWok]
       with ⟨⟨%Svc, Hserv⟩, Hgo, #Hlr, Hls, ⟨%pw', #Hws'⟩, %HR', #Hstr, %Hnr, #Htb⟩
     · iframe; iframe #
@@ -256,9 +265,10 @@ theorem StartMember.wp_proof [HasExt reflectExt]
     isplitr; · ipureintro; rfl
     iunfold memberServed
     iexists E, γw, cid, mid
-    isplitl []; · ipureintro; exact ⟨HEa, HEo⟩
+    isplitl []; · ipureintro; exact ⟨HEa, hau, HEo⟩
     isplitl []; · iexact Hreq
     isplitl []; · iexact Hrd
+    isplitl []; · iexact Hlb
     isplitl [Hgo]; · iexact Hgo
     isplitl [Hctl]; · iexact Hctl
     isplitl [Hls]
@@ -292,7 +302,7 @@ theorem StartMember.wp_proof [HasExt reflectExt]
   -- (D29) the member never refuses: authentication off, a voter (the members' axiom); (phase 7's
   -- switch, SW1) the server comes back bound to its listener
   ihave ⟨Hgsn, %Hnr⟩ := (EtcdGrove.etcd_noRefusal client gs q p srv clis E
-      { ρ with wait := γw } [il, im, iu] [ims, is] svcs regs sregs Hregs.1 HEo) $$
+      { ρ with wait := γw } [il, im, iu] [ims, is] svcs regs sregs Hregs.1 hau) $$
     [Hgsn Hclis]
   · iframe Hgsn Hclis; iframe #
   -- (W2) the `Watch` stream's run contract, which the start registers (phase 7's switch, SW1)
@@ -315,16 +325,18 @@ theorem StartMember.wp_proof [HasExt reflectExt]
       cid mid C.n il im iu ims is svcs regs sregs
       [EtcdGrove.v3rpc.watchMethod pw R (etcdstart.srvWOf E ρ.rd false)] Hregs.1
       (by intro x hx; simp only [List.mem_singleton] at hx; subst hx; exact Hregs.2.1) (by simp)
-      Hrf Hregs.2.2.2.2.2 rfl HLv (EtcdGrove.client.sint_etcdMaxTxnOps (by rw [HC.2.2]; exact HEmto)))
+      Hrf Hregs.2.2.2.2.2 rfl HLv (EtcdGrove.client.sint_etcdMaxTxnOps (by rw [HC.2.2]; exact HEmto)) hau)
     $$ [Hgsn Hcleft] with ⟨Hserv, #Hss, #HPut, #HRange, #HDel, #HTxn, #HCmp, #Hsat, #Htab⟩
   · iframe Hgsn Hcleft
-    iframe Pv3 Psrv Hreq Hrd Hkva Hq Hil Him Hiu Hrp Hrb Hwr
+    iframe Pv3 Psrv Hreq Hrd Hlb Hkva Hq Hil Him Hiu Hrp Hrb Hwr
+    isplitr
+    · ipureintro; exact Hany
     isplitr
     · iintro !>
       imodintro
       iunfold idCred
       ipureintro; exact Hrb48
-    iexact Hpin
+    iexact HpinM
   ihave #Hwst := BigSepL.bigSepL_singleton.1 $$ Hss
   -- (phase 7's switch, SW1) what the member serves, at every address serving its table
   ihave #Htbl : etcdstart.tableAt client
@@ -361,7 +373,7 @@ theorem StartMember.wp_proof [HasExt reflectExt]
   iframe #
   isplitl []
   · ipureintro
-    exact ⟨HEa, HEo⟩
+    exact ⟨HEa, hau, HEo⟩
   isplitl []
   · ipureintro; exact ⟨hRs, hRE⟩
   ipureintro; exact Hnr

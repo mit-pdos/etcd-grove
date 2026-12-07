@@ -356,9 +356,8 @@ theorem auth.authStore.IsAdminPermitted.wp_lbO
       · iapply (adminVerdictFromO_empty M n (some info) (GoInterface.ok eUE) (fun h => by cases h)
           (fun i h => by cases h; exact Hif)) $$ Hev HoUE
     have hname : info.Username' ≠ [] := Hif
-    ihave %HMon := enabledVerdictFrom_true_isOn M n $$ Hev
-    wp_apply (h_lockedReadTx st R M n) $$ [$Hinv $Hbr $HR $Hlb] as %tx ⟨Hbr, Htx⟩
-    · ipureintro; exact HMon
+    ihave #Hev' := enabledVerdictFrom_verdict M n true $$ Hev
+    wp_apply (h_lockedReadTx st R M n) $$ [$Hinv $Hbr $HR $Hlb $Hev'] as %tx ⟨Hbr, Htx⟩
     iunfold authReadTxLockedFrom at Htx
     icases Htx with ⟨%ti, %Hti, Htx⟩
     subst Hti

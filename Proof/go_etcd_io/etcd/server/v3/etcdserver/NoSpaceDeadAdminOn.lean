@@ -36,15 +36,15 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.apply.Assumptions]
 
 /-- **An admin operation's result's error** (`auth.adminOutX`) is one of the auth package's
 (`authApplyErrIs`; kept). -/
-theorem adminOutX_authApplyErrIs (M : auth.AuthMode) (Own : List auth.AuthState → IProp GF)
+theorem adminOutX_authErrVarAnyIs (M : auth.AuthMode) (Own : List auth.AuthState → IProp GF)
     (hs : List auth.AuthState) (R : auth.StepRel) (extra : auth.AuthErr → Prop) (err : GoInterface) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ⊢
       auth.adminOutX M Own hs R extra err -∗
-      auth.adminOutX M Own hs R extra err ∗ authApplyErrIs err := by
+      auth.adminOutX M Own hs R extra err ∗ authErrVarAnyIs err := by
   iintro #Hpkg H
   iunfold auth.adminOutX at H
   icases H with (⟨%e, %hx, Ho, #He⟩ | ⟨%st, %o, %hp, Hr⟩)
-  · ihave #HA := apply.authErrOf_authApplyErrIs e err $$ [$Hpkg $He]
+  · ihave #HA := apply.authErrOf_authErrVarAnyIs e err $$ Hpkg He
     isplitl [Ho]
     · iunfold auth.adminOutX; ileft; iexists e; iframe Ho He; ipureintro; exact hx
     · iexact HA
@@ -52,7 +52,7 @@ theorem adminOutX_authApplyErrIs (M : auth.AuthMode) (Own : List auth.AuthState 
     | err e =>
       simp only [auth.outResX]
       icases Hr with ⟨Ho, #He⟩
-      ihave #HA := apply.authErrOf_authApplyErrIs e err $$ [$Hpkg $He]
+      ihave #HA := apply.authErrOf_authErrVarAnyIs e err $$ Hpkg He
       isplitl [Ho]
       · iunfold auth.adminOutX; iright; iexists st, (.err e)
         isplitr
@@ -68,7 +68,7 @@ theorem adminOutX_authApplyErrIs (M : auth.AuthMode) (Own : List auth.AuthState 
         isplitr
         · ipureintro; exact hp
         simp only [auth.outResX]; iframe Ho
-      · iapply authApplyErrIs_nil
+      · iunfold authErrVarAnyIs; ileft; ipureintro; rfl
     | next st' =>
       simp only [auth.outResX]
       icases Hr with ⟨Ho, %hn⟩
@@ -78,91 +78,91 @@ theorem adminOutX_authApplyErrIs (M : auth.AuthMode) (Own : List auth.AuthState 
         isplitr
         · ipureintro; exact hp
         simp only [auth.outResX]; iframe Ho
-      · iapply authApplyErrIs_nil
+      · iunfold authErrVarAnyIs; ileft; ipureintro; rfl
 
 /-- **An admin request's result's error** (`apply.AdminReq.result`) is one of the auth package's
 (kept). -/
-theorem adminReqResult_authApplyErrIs (Own : auth.AuthNames → List auth.AuthState → IProp GF)
+theorem adminReqResult_authErrVarAnyIs (Own : auth.AuthNames → List auth.AuthState → IProp GF)
     (γa : auth.AuthNames) (M : auth.AuthMode) (hs : List auth.AuthState) (resp : Loc)
     (err : GoInterface) (k : Prop) (ad : apply.AdminReq) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ⊢
-      ad.result Own γa M hs resp err k -∗ ad.result Own γa M hs resp err k ∗ authApplyErrIs err := by
+      ad.result Own γa M hs resp err k -∗ ad.result Own γa M hs resp err k ∗ authErrVarAnyIs err := by
   iintro #Hpkg H
   cases ad with
   | userAdd n nob =>
     simp only [apply.AdminReq.result]
     icases H with ⟨H, %Hrn, %Hk⟩
-    ihave ⟨H, #HA⟩ := adminOutX_authApplyErrIs _ _ _ _ _ err $$ Hpkg H
+    ihave ⟨H, #HA⟩ := adminOutX_authErrVarAnyIs _ _ _ _ _ err $$ Hpkg H
     isplitl [H]
     · iframe H; ipureintro; exact ⟨Hrn, Hk⟩
     · iexact HA
   | roleAdd n =>
     simp only [apply.AdminReq.result]
     icases H with ⟨H, %Hrn, %Hk⟩
-    ihave ⟨H, #HA⟩ := adminOutX_authApplyErrIs _ _ _ _ _ err $$ Hpkg H
+    ihave ⟨H, #HA⟩ := adminOutX_authErrVarAnyIs _ _ _ _ _ err $$ Hpkg H
     isplitl [H]
     · iframe H; ipureintro; exact ⟨Hrn, Hk⟩
     · iexact HA
   | userGrantRole u ro =>
     simp only [apply.AdminReq.result]
     icases H with ⟨H, %Hrn, %Hk⟩
-    ihave ⟨H, #HA⟩ := adminOutX_authApplyErrIs _ _ _ _ _ err $$ Hpkg H
+    ihave ⟨H, #HA⟩ := adminOutX_authErrVarAnyIs _ _ _ _ _ err $$ Hpkg H
     isplitl [H]
     · iframe H; ipureintro; exact ⟨Hrn, Hk⟩
     · iexact HA
   | roleGrantPermission n w =>
     simp only [apply.AdminReq.result]
     icases H with ⟨H, %Hrn, %Hk⟩
-    ihave ⟨H, #HA⟩ := adminOutX_authApplyErrIs _ _ _ _ _ err $$ Hpkg H
+    ihave ⟨H, #HA⟩ := adminOutX_authErrVarAnyIs _ _ _ _ _ err $$ Hpkg H
     isplitl [H]
     · iframe H; ipureintro; exact ⟨Hrn, Hk⟩
     · iexact HA
   | authEnable =>
     simp only [apply.AdminReq.result]
     icases H with ⟨%en, #Hev, H, %Hrn, %Hk⟩
-    ihave ⟨H, #HA⟩ := adminOutX_authApplyErrIs _ _ _ _ _ err $$ Hpkg H
+    ihave ⟨H, #HA⟩ := adminOutX_authErrVarAnyIs _ _ _ _ _ err $$ Hpkg H
     isplitl [H]
     · iexists en; iframe Hev H; ipureintro; exact ⟨Hrn, Hk⟩
     · iexact HA
   | authDisable =>
     simp only [apply.AdminReq.result]
     icases H with ⟨%en, #Hev, H, %Hrn⟩
-    ihave ⟨H, #HA⟩ := adminOutX_authApplyErrIs _ _ _ _ _ err $$ Hpkg H
+    ihave ⟨H, #HA⟩ := adminOutX_authErrVarAnyIs _ _ _ _ _ err $$ Hpkg H
     isplitl [H]
     · iexists en; iframe Hev H; ipureintro; exact Hrn
     · iexact HA
   | userDelete n =>
     simp only [apply.AdminReq.result]
     icases H with ⟨%en, #Hev, H, %Hrn⟩
-    ihave ⟨H, #HA⟩ := adminOutX_authApplyErrIs _ _ _ _ _ err $$ Hpkg H
+    ihave ⟨H, #HA⟩ := adminOutX_authErrVarAnyIs _ _ _ _ _ err $$ Hpkg H
     isplitl [H]
     · iexists en; iframe Hev H; ipureintro; exact Hrn
     · iexact HA
   | userChangePassword n pw hpw =>
     simp only [apply.AdminReq.result]
     icases H with ⟨H, %Hrn⟩
-    ihave ⟨H, #HA⟩ := adminOutX_authApplyErrIs _ _ _ _ _ err $$ Hpkg H
+    ihave ⟨H, #HA⟩ := adminOutX_authErrVarAnyIs _ _ _ _ _ err $$ Hpkg H
     isplitl [H]
     · iframe H; ipureintro; exact Hrn
     · iexact HA
   | userRevokeRole n ro =>
     simp only [apply.AdminReq.result]
     icases H with ⟨%en, #Hev, H, %Hrn⟩
-    ihave ⟨H, #HA⟩ := adminOutX_authApplyErrIs _ _ _ _ _ err $$ Hpkg H
+    ihave ⟨H, #HA⟩ := adminOutX_authErrVarAnyIs _ _ _ _ _ err $$ Hpkg H
     isplitl [H]
     · iexists en; iframe Hev H; ipureintro; exact Hrn
     · iexact HA
   | roleDelete ro =>
     simp only [apply.AdminReq.result]
     icases H with ⟨%en, #Hev, H, %Hrn⟩
-    ihave ⟨H, #HA⟩ := adminOutX_authApplyErrIs _ _ _ _ _ err $$ Hpkg H
+    ihave ⟨H, #HA⟩ := adminOutX_authErrVarAnyIs _ _ _ _ _ err $$ Hpkg H
     isplitl [H]
     · iexists en; iframe Hev H; ipureintro; exact Hrn
     · iexact HA
   | roleRevokePermission ro k e =>
     simp only [apply.AdminReq.result]
     icases H with ⟨H, %Hrn⟩
-    ihave ⟨H, #HA⟩ := adminOutX_authApplyErrIs _ _ _ _ _ err $$ Hpkg H
+    ihave ⟨H, #HA⟩ := adminOutX_authErrVarAnyIs _ _ _ _ _ err $$ Hpkg H
     isplitl [H]
     · iframe H; ipureintro; exact Hrn
     · iexact HA
@@ -171,14 +171,14 @@ theorem adminReqResult_authApplyErrIs (Own : auth.AuthNames → List auth.AuthSt
     icases H with ⟨Ho, Hout⟩
     iunfold apply.authnOut at Hout
     icases Hout with (⟨%h, ⟨%e, #He⟩, #HnE⟩ | ⟨%h, Hrest⟩)
-    · ihave #HA := apply.authErrOf_authApplyErrIs e err $$ [$Hpkg $He]
+    · ihave #HA := apply.authErrOf_authErrVarAnyIs e err $$ Hpkg He
       iframe Ho HA
       iunfold apply.authnOut; ileft; iframe He HnE; ipureintro; exact h
     · subst h
       iframe Ho
       isplitl [Hrest]
       · iunfold apply.authnOut; iright; iframe Hrest; ipureintro; rfl
-      iapply authApplyErrIs_nil
+      iunfold authErrVarAnyIs; ileft; ipureintro; rfl
 
 variable [errors_sem : _root_.Perennial.errors.Assumptions]
 
@@ -220,17 +220,15 @@ theorem applyResultIs_notNoSpaceAdmin (Own : auth.AuthNames → List auth.AuthSt
   | dispatched o skip =>
     simp only [apply.adminOut, apply.adminDone, ↓reduceIte]
     icases Hout with ⟨%v, %ad, %resp, %had, #Hvv, Hres⟩
-    ihave ⟨Hres, #HA⟩ := adminReqResult_authApplyErrIs Own γa M hs resp v.Err' k ad $$ Hpkg Hres
+    ihave ⟨Hres, #HA⟩ := adminReqResult_authErrVarAnyIs Own γa M hs resp v.Err' k ad $$ Hpkg Hres
     iframe H
     isplitl [Hres]
     · iexists v, ad, resp; iframe Hvv Hres; ipureintro; exact had
     iright
     iexists v.Err'
-    iunfold authApplyErrIs at HA
-    icases HA with ⟨-, #HV⟩
     isplitl []
     · iapply apply.result_err_ro; iexact Hvv
-    iapply authErrVarIs_notNoSpace v.Err' $$ Hap HV
+    iapply authErrVarAnyIs_notNoSpace v.Err' $$ Hap HA
 
 end iris
 

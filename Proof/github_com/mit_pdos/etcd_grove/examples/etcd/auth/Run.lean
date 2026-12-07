@@ -124,9 +124,19 @@ theorem Run.wp_proof [HasExt reflectExt]
       client.srvWL (etcdstart.srvWOf R.E ρ.rd true), fun _ => (addr, R), 1, ρ.rd.kv,
       etcdstart.srvWOf R.E ρ.rd true, fun _ => etcdstart.srvWOf R.E ρ.rd true⟩
   have hon : E.authOn = true := by unfold apply.AEnv.authOn; rw [HEo]; rfl
+  -- (no-mode N3 m5a) `Serve`'s views at the deployment's auth setting, on (the read view's key)
+  ihave %hau : ⌜ρ.rd.kv.au = true⌝ $$ []
+  · ihave #Hrdt : isServerReadM true srv E ρ.rd $$ []
+    · rw [← hon]; iexact Hrd0
+    iapply isServerReadM_au true srv E ρ.rd $$ Hrdt
+  have hau' : ({ ρ with wait := γw } : ReqNames).kv.au = E.authOn := by rw [hon]; exact hau
   -- (FIT (A) step 2) auth on: the workload is unrestricted
-  ihave #HpinM : kvWlIsM E.authOn ({ ρ with wait := γw } : ReqNames).kv none $$ []
-  · iapply (kvWlIsM_on_none (GF := GF) hon)
+  ihave #HpinM : kvWlIsM ({ ρ with wait := γw } : ReqNames).kv.au ({ ρ with wait := γw } : ReqNames).kv none $$ []
+  · iapply (kvWlIsM_on_none (GF := GF) (hau'.trans hon))
+  ihave #HreqA : isServerReqM ({ ρ with wait := γw } : ReqNames).kv.au srv E { ρ with wait := γw } $$ []
+  · rw [hau']; iexact Hreq
+  ihave #HrdA : isServerReadM ({ ρ with wait := γw } : ReqNames).kv.au srv E ρ.rd $$ []
+  · rw [hau']; iexact Hrd0
   ihave #HzlgC : zapLoggerOk cfg.Logger' $$ []
   · rw [HElg]; iexact Hlgz
   wp_apply (wp_Serve srv addr E { ρ with wait := γw } ρ.rd none cfg
@@ -140,7 +150,7 @@ theorem Run.wp_proof [HasExt reflectExt]
     isplitr
     · ipureintro; exact ⟨HEtr, HEw, Hms, Hbuq, by rw [HEo]; simp, Htb, HEmto⟩
     iintro %gs %lis %cid %mid %R Hg
-    rw [hon]
+    rw [hau', hon]
     ihave Hg := etcdstart.grpcUpM_true _ _ _ _ _ _ _ _ _ _ $$ Hg
     iunfold etcdstart.grpcUpOn at Hg
     icases Hg with ⟨%C, %q, %p, %pw, %pa, %il, %im, %iu, %ims, %is, %svcs, %regs, %sregs,

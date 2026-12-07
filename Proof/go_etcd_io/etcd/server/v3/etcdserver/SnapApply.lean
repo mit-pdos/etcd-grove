@@ -42,7 +42,7 @@ from its KV ghost state at the raft log `A` and the KV log `l`, a committed raft
 theorem kv_cert_jump (γ : ServerRaftNames) (γk : KVNames) (E : CoPset) (hE : ↑kvcN ⊆ E)
     (A A' : List EntryModel) (l : mvcc.Log) (hA : A <+: A')
     (hlen : (kvModel γk A').length < 2 ^ 63) :
-    ⊢ kvCertInv (GF := GF) γ γk -∗ kvAppliedL γ γk A l -∗ srvRLogLb γ A' ={E}=∗
+    ⊢ kvCertInvOff (GF := GF) γ γk -∗ kvAppliedL γ γk A l -∗ srvRLogLb γ A' ={E}=∗
       kvAppliedL γ γk A' (kvModel γk A') := by
   iintro #Hinv Ha #Hlb
   iunfold kvAppliedL at Ha
@@ -58,7 +58,7 @@ theorem kv_cert_jump (γ : ServerRaftNames) (γk : KVNames) (E : CoPset) (hE : �
     ipureintro; rfl
   · have hlt : (kvModel γk A).length < (kvModel γk A').length := by
       have := hpre.length_le; omega
-    iunfold kvCertInv at Hinv
+    iunfold kvCertInvOff at Hinv
     iinv Hinv with >Hi Hclose
     icases Hi with ⟨%C, %hi, %Lb, HC, Hhi', #HLb, %Hok⟩
     ihave %Hhe := ghostVar_agree γk.hi _ _ _ _ $$ Hhi Hhi'

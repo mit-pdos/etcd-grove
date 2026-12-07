@@ -16,6 +16,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.restart1.put
 public import Perennial.Spec.context.Background
 public import Spec.context.WithTimeoutBackground
 public import Perennial.Proof.time.Link
+public import Proof.go_etcd_io.etcd.server.v3.auth.WhyDefs
 
 @[expose] public section
 
@@ -65,12 +66,12 @@ theorem wp_value' (j : w64) (h0 : 0 ≤ sint.Z j) (h : sint.Z j < 256) :
   rwa [show W64 ((sint.nat j : Nat) : Int) = j by unfold sint.nat; word] at hw
 
 /-- A started server's leader field (what `Leader` reads), from its request view. -/
-theorem leadInv_of_req (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
-    isServerReq (GF := GF) s E ρ ⊢ srvLeadInv s := by
+theorem leadInv_of_req {au : Bool} (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
+    isServerReqM (GF := GF) au s E ρ ⊢ srvLeadInv s := by
   iintro #Hreq
-  iunfold isServerReq at Hreq
-  icases Hreq with ⟨⟨%v, #Hv⟩, -⟩
-  iunfold srvReqFieldsAt at Hv
+  iunfold isServerReqM at Hreq
+  icases Hreq with ⟨⟨%v, #Hv⟩, -, -⟩
+  iunfold srvReqFieldsAtM at Hv
   icases Hv with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hlead, -⟩
   iunfold srvLeadInv
   iunfold srvAtomicU64 at Hlead
@@ -129,11 +130,9 @@ theorem check.wp_proof
   intro s ρ E₀ lg γn id γc hlv
   wp_start as ⟨Hup, #Hinv, #Hlb⟩
   iunfold etcdstart.memberUp at Hup
-  icases Hup with ⟨%E, %cfg, %γw, %HEc, Hstk, -, #Hreq, #Hrd, Hgo, Hlgr, Hrds, -, -, -, -, -, -⟩
-  have hoff : E.authMode = .off := by
-    have h := HEc.2.1
-    unfold apply.AEnv.authOn at h
-    first | exact E.authOff (by assumption) | exact E.authOff (by simp_all [apply.AEnv.authOn])
+  icases Hup with ⟨%E, %cfg, %γw, %HEc, Hstk, -, #Hreq, #Hrd, #Halb, Hgo, Hlgr, Hrds, -, -, -, -, -, -⟩
+  -- (no-mode N3 m5a) the server at auth on, in a deployment with auth off
+  obtain ⟨γa, hon⟩ := HEc.2.2.1
   ihave #Pctx : isPkgInit (PROP := IProp GF) pkg_id.context $$ []
   · iPkgInit
   ihave #Psrv : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver $$ []
@@ -235,18 +234,18 @@ theorem check.wp_proof
   imod (show ⊢ |==> srvApi.kvLogLb (GF := GF) E.γs [] by
     unfold srvApi.kvLogLb; exact monoListLbOwn_nil _) with #HF0
   -- `resp, err := s.Range(ctx, &pb.RangeRequest{...})`
-  have hany : E.authMode ≠ .any := by rw [hoff]; intro h; cases h
-  ihave #HtokN : □ (⌜false = true⌝ → auth.ctxToken (GoInterface.ok ctx) none) $$ []
-  · iintro !> %h; cases h
+  have hany : E.authMode ≠ .any := by rw [hon]; intro h; cases h
+  ihave #HtokN : □ (⌜ρ.kv.au = true⌝ → auth.ctxToken (GoInterface.ok ctx) none) $$ []
+  · iintro !> %h; rw [HEc.2.1] at h; cases h
+  imod (authPubLbM_zero (GF := GF) E.authMode) with #Hpub0
   wp_apply (wp_Range s E { ρ with wait := γw } ρ.rd (W64 0) ctx cd none «$a1_ptr» r1RangeOp none false
       (fun L => iprop(□ (fun σ => iprop(⌜r1Ok σ r1NPuts⌝) : KVState → IProp GF)
         (kvStOff ρ.rd.kv L))) [] 0 hany) $$ [Hcall] as %resp %err ⟨-, Hout⟩
-  · rw [HEc.2.1]
-    simp only [isServerReqM_false, isServerReadM_false, kvStM_false]
-    iframe Hcall
+  · iframe Hcall
+    iframe Hreq Hrd Halb Hpub0
+    rw [HEc.2.1]
+    simp only [kvStM_false]
     iframe #
-    isplitr; · iapply srvAuthLb_off s E _ $$ Hreq
-    isplitr; · rw [hoff]; iunfold auth.authPubLbM; itrivial
     isplitr; · iunfold traceutil.ownTraceOpt; itrivial
     ipureintro; unfold txn.validSortTarget; simp [txn.rangeOpOf]
   (try wp_auto)

@@ -170,6 +170,9 @@ being committed):
 5. the revisions of the responses without events never decrease along the stream (a compaction
    response's is `0`; a progress response's the store's revision, read and sent under `s.mu`, which
    only grows).
+6. (#81, the Watch reply bound) each response's events are events of the notified log, in its
+   order, at no more than `watchBatchMax` revisions (`eventBatch.add`'s cap; `notify` sends one
+   revision).
 
 4-5 were added after the freeze (client/v3's migration, finding F-W1, decided by the coordinator,
 2026-11-06: `notes/mvcc-api-candidate.md`): client/v3's completeness contract needs a progress
@@ -192,7 +195,8 @@ def wsRecvOk (σ : MvccState) (S : StreamState) (rs : List WResp) : Prop :=
       0 < sint.Z r.compactRev ∧ sint.Z r.compactRev ≤ σ.crev) ∧
     (r.id = W64 (-1) → r.evs = [] ∧ r.compactRev = W64 0 ∧ 1 ≤ sint.Z r.rev) ∧
     (∀ ev ∈ r.evs, 0 < sint.Z ev.kv.modRev ∧
-      (ev.del = false → 0 < sint.Z ev.kv.createRev ∧ 0 < sint.Z ev.kv.version))) ∧
+      (ev.del = false → 0 < sint.Z ev.kv.createRev ∧ 0 < sint.Z ev.kv.version)) ∧
+    List.Sublist r.evs (logEvents σ.notifiedLog 0 σ.notifiedLog.length) ∧ (evRevs r.evs).length ≤ watchBatchMax) ∧
   (∀ (id : w64) (w : WInfo), S.ws !! id = some w → onceUpTo σ.notifiedLog w.lo σ.crev →
     ∃ hi, hi ≤ σ.notifiedLog.length ∧
       recvEvs rs id = filtered w.fs (watchEvents σ.notifiedLog w.rg w.lo hi)) ∧

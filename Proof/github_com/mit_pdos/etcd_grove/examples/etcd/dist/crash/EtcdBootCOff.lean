@@ -81,12 +81,12 @@ theorem etcdBootCOff_holds [GoGlobalContext] [lctx : GoLocalContext] [sem : go.S
       memberCrash.memberFirstCrashR.law (memberClD c d boot) (memberCfgD d i) (memberIdD d i)
         (bkImage.KeepB (G := G)) (bkImage.KeepBc (G := G)) etcdCQ) →
     (∀ [π : NetProtoGS] (i : Nat) (L : GooseLocalGS etcdDistGF) (γph γt : GName) (kr : SrvKeepKey etcdDistGF)
-        (ds : DirState) (on : Bool),
+        (ds : DirState),
       NewServer.arm.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)
         (.gen ⟨inferInstance, inferInstance, inferInstance⟩ L γph γt kr
           (memberCrash.memberKbOf (memberIdD d i) (bkImage.KeepB (G := G)))
           (memberCrash.memberKbcOf (memberIdD d i) (bkImage.KeepBc (G := G))))
-        ds on) →
+        ds) →
     (∀ [π : NetProtoGS] (L : GooseLocalGS etcdDistGF),
       Serve_dist.specCanon (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)) →
     (∀ (L : GooseLocalGS etcdDistGF), ∀ [MemStorReg etcdDistGF],

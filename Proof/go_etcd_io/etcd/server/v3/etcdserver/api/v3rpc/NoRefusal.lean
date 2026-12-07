@@ -33,10 +33,13 @@ of the server `s` (`kvRegs q` among its registrations) behind etcd's unary chain
 (`v3rpc.etcdUnaryIcs s ics`, by identity: the closures `newLogUnaryInterceptor(s)` and
 `newUnaryInterceptor(s)` return and one of grpc-prometheus's, in `v3rpc.Server`'s order and nothing
 else), about to be served on the listener `lis` at `addr`; it comes back bound to that listener
-(`grpcSrvAtLis`, which only `grpc.startBound` takes, so the server started on `lis` is `gs`). If `s` runs with authentication off (`E.authOn = false`: a fresh
-backend, `NewAuthStore`'s `isAuthStore … false`) and as a voter (the server model boots a new
+(`grpcSrvAtLis`, which only `grpc.startBound` takes, so the server started on `lis` is `gs`). If `s`
+runs in a deployment with authentication off (`ρ.kv.au = false`, the cluster's auth setting the views
+are keyed on, `isServerReqM ρ.kv.au`: no admin entry commits above the boot index while it is `false`,
+the KV invariant's `au = false → noAdminAbove`, so no `AuthEnable` is ever applied and the store, disabled
+at the boot index (`srvAuthSt0`), stays disabled) and as a voter (the server model boots a new
 cluster's member; a voter stays one unless a conf change re-adds it as a learner, which `ccLogOk`,
-the conf-change policy of `isServerReq`'s raft log invariant, does not exclude: the voter fact is
+the conf-change policy of `isServerReqM`'s raft log invariant, does not exclude: the voter fact is
 assumed, see the end), no status `gs` sends in answer to a
 call of one of the KV service's five methods has a refusal's description (`noRefusalAt addr`, read by
 the attempt contract for `kvMethod`, the five exact full names
@@ -70,8 +73,8 @@ boolean, so the voter fact rests on this axiom too. -/
 axiom etcd_noRefusal (addr : GoString) (gs q p s : Loc) (lis : GoInterface) (E : apply.AEnv GF)
     (ρ : ReqNames) (ics sics : List GoFunc) (svcs : List GoString)
     (regs sregs : List (GoString × GoFunc × GoInterface)) :
-  (∀ x ∈ v3rpc.kvRegs q, x ∈ regs) → E.authOn = false →
-  isServerReq s E ρ ∗
+  (∀ x ∈ v3rpc.kvRegs q, x ∈ regs) → ρ.kv.au = false →
+  isServerReqM ρ.kv.au s E ρ ∗
     v3rpc.quotaKVServerAt q
       ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.kvServer.ty, #p⟩ s ∗
     v3rpc.etcdUnaryIcs s ics ∗ grpcSrvNew gs ics sics svcs regs sregs ∗ netListenerAt lis addr ⊢
@@ -82,7 +85,7 @@ axiom; F-S2 part 1, 2026-10-29, approved by the user; reviewed: survives under t
 `notes/axiom-review/etcd-noOtherRefusal.md`; restated with `etcd_noRefusal`,
 `notes/axiom-review/norefusal-link.md`, `phase7-switch.md`). As `etcd_noRefusal` (etcd's chain, the
 server bound to its listener, the first server at `addr` only), without its premise
-`E.authOn = false`, over the server's view in its mode (`isServerReqM E.authOn`), and with the
+`ρ.kv.au = false`, over the server's view at the deployment's auth setting (`isServerReqM ρ.kv.au`), and with the
 conclusion narrowed to the descriptions that do not depend on authentication
 (`noOtherRefusalAt addr`: the learner's refusal and the old balancer's two).
 
@@ -103,7 +106,7 @@ axiom etcd_noOtherRefusal (addr : GoString) (gs q p s : Loc) (lis : GoInterface)
     (E : apply.AEnv GF) (ρ : ReqNames) (ics sics : List GoFunc) (svcs : List GoString)
     (regs sregs : List (GoString × GoFunc × GoInterface)) :
   (∀ x ∈ v3rpc.kvRegs q, x ∈ regs) →
-  isServerReqM E.authOn s E ρ ∗
+  isServerReqM ρ.kv.au s E ρ ∗
     v3rpc.quotaKVServerAt q
       ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.kvServer.ty, #p⟩ s ∗
     v3rpc.etcdUnaryIcs s ics ∗ grpcSrvNew gs ics sics svcs regs sregs ∗ netListenerAt lis addr ⊢

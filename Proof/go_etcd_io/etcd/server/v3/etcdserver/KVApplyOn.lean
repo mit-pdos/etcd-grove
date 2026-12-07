@@ -2,11 +2,11 @@
 **The apply thread's KV ghost state in the auth mode `on`** (the auth plan's E2t, 2026-10-26;
 `notes/decisions.md`, "E2t of the auth plan"): `kv_applied_step`'s counterpart over E2q's mode-`on`
 model (`KVAuthModel.lean`). The apply thread is at the committed raft log `A`, its auth state and KV
-log the mode-`on` model of `A` (`kvAppliedOn`); the KV invariant `kvInvOn` keeps the committed log
+log the mode-`on` model of `A` (`kvAppliedOn`); the KV invariant `kvInv` keeps the committed log
 a mode-`on` log, determinate (`detLogOn`), so the next entry `m` is admitted (`plainEntryOn`) and
 determinate at the apply thread's state (`entryDetOn`), and the state after `m` is the model's
 (`kvEntryOn`), whose log the apply thread certifies before applying `m` (`kv_cert_step_on`, at the
-mode-`on` certificates' invariant `kvCertInvOn`).
+mode-`on` certificates' invariant `kvCertInv`).
 
 What the apply thread does with `m` is the auth applier's (the auth plan's E2s): `outcomeOn` is the
 relation its triples give (an admin entry: its step, the log kept; a KV entry the auth layer
@@ -136,7 +136,7 @@ theorem outcomeOn_nonadmin (c₀ : w64) (ch : apply.Chain) (s : OnState) (m : En
 
 /-! ## The committer's side (the workload's and the proposers' obligation)
 
-When raft's commit extends `kvInvOn`'s committed log `L` by `m`, the invariant asks `m` to be
+When raft's commit extends `kvInv`'s committed log `L` by `m`, the invariant asks `m` to be
 admitted (`plainEntryOn`) and determinate at the model's state after `L` (`entryDetOn`):
 `commitOkOn`, which the workload's entry claims and the proposers establish, as `plainEntry` today.
 Then the log stays a mode-`on` log, determinate (`logOn_snoc`), and the client's update fires at
@@ -421,22 +421,22 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 
-/-- The certificates' map `C` in the mode `on` (`certMapOk`'s, with the mode-`on` model from the
+/-- The certificates' map `C` in the mode `on` (`certMapOkOff`'s, with the mode-`on` model from the
 start's auth state `st₀`). -/
-def certMapOkOn (γk : KVNames) (C : GMap w64 mvcc.Log) (hi : Nat)
+def certMapOk (γk : KVNames) (C : GMap w64 mvcc.Log) (hi : Nat)
     (Lb : List EntryModel) : Prop :=
   ∀ n l, C.lookup n = some l → l.length ≤ hi ∧ n = W64 (l.length : Int) ∧ l.length < 2 ^ 63 ∧
     ∃ A, A <+: Lb ∧ kvModel γk A = l
 
-/-- **The certificates' invariant in the mode `on`** (`kvCertInv`'s, over `certMapOkOn`). -/
-def kvCertInvOn (γ : ServerRaftNames) (γk : KVNames) : IProp GF :=
+/-- **The certificates' invariant in the mode `on`** (`kvCertInvOff`'s, over `certMapOk`). -/
+def kvCertInv (γ : ServerRaftNames) (γk : KVNames) : IProp GF :=
   inv kvcN iprop(∃ (C : GMap w64 mvcc.Log) (hi : Nat) (Lb : List EntryModel),
     ghostMapAuth γk.cok 1 C ∗ ghostVar γk.hi (1 : Qp).half hi ∗ srvRLogLb γ Lb ∗
-    ⌜certMapOkOn γk C hi Lb ∧ 2 ≤ γk.log0.length⌝)
+    ⌜certMapOk γk C hi Lb ∧ 2 ≤ γk.log0.length⌝)
 
 instance kvCertInvOn_persistent (γ : ServerRaftNames) (γk : KVNames) :
-    Persistent (kvCertInvOn (GF := GF) γ γk) := by
-  unfold kvCertInvOn; infer_instance
+    Persistent (kvCertInv (GF := GF) γ γk) := by
+  unfold kvCertInv; infer_instance
 
 /-- **The apply thread's KV ghost state in the mode `on`** at the applied raft log `A` and its auth
 state and KV log `s`: `A` committed, `s` its mode-`on` model, the log certified, the longest
@@ -475,7 +475,7 @@ instance authHistTie_persistent (E : apply.AEnv GF) (γr : ReadNames) :
   unfold authHistTie; split <;> infer_instance
 
 /-- **The log `l` is the mode-`on` model, from `st₀`, of a committed raft log** (persistent; strict
-M1, 2026-11-06: `kvNxOff`'s; `KVStoreApi.lean`'s `kvNx γr true` at `st₀ = srvAuthSt0`, by `rfl`). -/
+M1, 2026-11-06: `kvNxOff`'s; `KVStoreApi.lean`'s `kvNx γr` at `st₀ = srvAuthSt0`, by `rfl`). -/
 def kvNxOn (γ : ServerRaftNames) (γk : KVNames) (l : mvcc.Log) : IProp GF :=
   iprop(∃ A : List EntryModel, srvRLogLb γ A ∗ ⌜kvModel γk A = l ∧ mvcc.LogPutsLe etcdKeyMax l⌝)
 
@@ -483,11 +483,11 @@ instance kvNxOn_persistent (γ : ServerRaftNames) (γk : KVNames)
     (l : mvcc.Log) : Persistent (kvNxOn (GF := GF) γ γk l) := by
   unfold kvNxOn; infer_instance
 
-/-- **The apply thread's KV invariants in the mode `on`** (`srvKVInvs`'s); (H5) with the auth
+/-- **The apply thread's KV invariants in the mode `on`** (`srvKVInvsOff`'s); (H5) with the auth
 store's history's tie to the log (`authHistTie`). (Strict M1, 2026-11-06, as
-`srvKVInvs`: the tie `E.γ.cok = γr.kv.cok` and mvcc's permit invariant `crevPermIs` gone, the store
+`srvKVInvsOff`: the tie `E.γ.cok = γr.kv.cok` and mvcc's permit invariant `crevPermIs` gone, the store
 invariant `kvStoreInvG` at the chain's witness and permit, boxed, with `envWitOk`, in their place; the
-witness tied to the mode's model, `kvNxOn`, as `srvKVInvs`' to `kvNxOff`. Merge of `lean`,
+witness tied to the mode's model, `kvNxOn`, as `srvKVInvsOff`' to `kvNxOff`. Merge of `lean`,
 2026-11-06: #7-on's `E.cmp = false` dropped, the API's image covering a compacting store; restored
 by R6, 2026-11-07, as `γr.kv.cmp = false`; dropped again by the `cmp` removal's Stage B, 2026-12-06:
 auth composes with compaction, the on-mode image certificate at `crevOf γr.kv A`, the apply thread's
@@ -495,11 +495,11 @@ compaction revision tied to it, the no-mode plan's 3a-ii.) (Auth-lease S3a, Draf
 environment's, `γr.kv.lm = E.lm`, and the raft prefix empty, `γr.raft.pre = []`, so the model's table and
 `srvRest`'s agree, `appliedTableM_eq_model`. From the lease-grant merge, 2026-11-03, until S3a's §6 also
 `γr.kv.lg = false`, a cluster that grants no lease: dropped once the apply thread's grant and revocation arms
-were proved.) (Auth-lease S4 item 7b F4, last conjunct) The lessor-window tie, as `srvKVInvs`'. (The `cmp`
+were proved.) (Auth-lease S4 item 7b F4, last conjunct) The lessor-window tie, as `srvKVInvsOff`'. (The `cmp`
 removal's Stage B, 2026-12-06, coordinator-E's OK #84 7453827298) The KV names' retention the environment's,
-`γr.kv.cret = E.cret`, as `srvKVInvs`': what the compactor with auth on moves its permit by (`CompactEnv`). -/
-def srvKVInvsOn (E : apply.AEnv GF) (γr : ReadNames) : IProp GF :=
-  iprop(kvInvOn γr.raft γr.kv ∗ kvCertInvOn γr.raft γr.kv ∗ srvRaftLogInv γr.raft ∗
+`γr.kv.cret = E.cret`, as `srvKVInvsOff`': what the compactor with auth on moves its permit by (`CompactEnv`). -/
+def srvKVInvs (E : apply.AEnv GF) (γr : ReadNames) : IProp GF :=
+  iprop(kvInv γr.raft γr.kv ∗ kvCertInv γr.raft γr.kv ∗ srvRaftLogInv γr.raft ∗
     authHistTie E γr ∗ □ srvApi.kvStoreInvG E.kv E.γ E.Nx E.Cp E.γs ∗
     ⌜envWitOk E ∧ E.Cp = kvCpOk γr.kv⌝ ∗
     ⌜E.Nx = kvNxOn γr.raft γr.kv⌝ ∗
@@ -507,8 +507,8 @@ def srvKVInvsOn (E : apply.AEnv GF) (γr : ReadNames) : IProp GF :=
     srvApi.winTieRes E (clusterNoSnap γr.raft.raft.cl → E.lg = false))
 
 instance srvKVInvsOn_persistent (E : apply.AEnv GF) (γr : ReadNames) :
-    Persistent (srvKVInvsOn (GF := GF) E γr) := by
-  unfold srvKVInvsOn; infer_instance
+    Persistent (srvKVInvs (GF := GF) E γr) := by
+  unfold srvKVInvs; infer_instance
 
 end defs
 
@@ -525,7 +525,7 @@ theorem kv_cert_step_on (γ : ServerRaftNames) (γk : KVNames) (E : CoPset)
     (hE : ↑kvcN ⊆ E) (A : List EntryModel) (m : EntryModel) (s s' : OnState)
     (hs' : s' = kvRaftOfOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) (A ++ [m]))
     (hg : s'.2.1 = s.2.1 ∨ ∃ cs, s'.2.1 = s.2.1 ++ [cs]) (hlen : s'.2.1.length < 2 ^ 63) :
-    ⊢ kvCertInvOn (GF := GF) γ γk -∗ kvAppliedLOn γ γk A s -∗ srvRLogLb γ (A ++ [m]) ={E}=∗
+    ⊢ kvCertInv (GF := GF) γ γk -∗ kvAppliedLOn γ γk A s -∗ srvRLogLb γ (A ++ [m]) ={E}=∗
       kvAppliedLOn γ γk (A ++ [m]) s' := by
   iintro #Hinv Ha #Hlb
   iunfold kvAppliedLOn at Ha
@@ -537,7 +537,7 @@ theorem kv_cert_step_on (γ : ServerRaftNames) (γk : KVNames) (E : CoPset)
     rw [hg]
     iframe Hlb Hhi Hc
     ipureintro; exact hs'
-  · iunfold kvCertInvOn at Hinv
+  · iunfold kvCertInv at Hinv
     iinv Hinv with >Hi Hclose
     icases Hi with ⟨%C, %hi, %Lb, HC, Hhi', #HLb, %Hok⟩
     ihave %Hhe := ghostVar_agree γk.hi _ _ _ _ $$ Hhi Hhi'
@@ -599,13 +599,13 @@ theorem kv_applied_step_on (E : apply.AEnv GF) (γr : ReadNames)
     (A : List EntryModel) (m : EntryModel) (x : apply.ApplyKV) (st : auth.AuthState)
     (lt : LeaseTable)
     (hlen : (kvEntryOn γr.kv.c0 x.chain (st, x.log, lt) m).2.1.length < 2 ^ 63) :
-    ⊢ srvKVInvsOn (GF := GF) E γr -∗ kvAppliedOn γr.raft γr.kv A x st lt -∗
+    ⊢ srvKVInvs (GF := GF) E γr -∗ kvAppliedOn γr.raft γr.kv A x st lt -∗
       srvRLogLb γr.raft (A ++ [m]) ={⊤}=∗
       ⌜plainEntryOn γr.kv.lm m ∧ entryDetOn γr.kv.c0 (st, x.log, lt) m ∧ x.chain = γr.kv.ch0 ∧
         x.chain = apply.alarmChain true false false ∧ x.crev = crevOf γr.kv A⌝ ∗
       kvAppliedLOn γr.raft γr.kv (A ++ [m]) (kvEntryOn γr.kv.c0 x.chain (st, x.log, lt) m) := by
   iintro #Hinvs Ha #Hlb
-  iunfold srvKVInvsOn at Hinvs
+  iunfold srvKVInvs at Hinvs
   icases Hinvs with ⟨#HkI, #HcI, #HrI, -⟩
   iunfold kvAppliedOn at Ha
   icases Ha with ⟨Ha, %Hchc⟩
@@ -637,7 +637,7 @@ theorem kv_applied_out_on (E : apply.AEnv GF) (γr : ReadNames)
     (hlen : (kvEntryOn γr.kv.c0 x.chain (st, x.log, lt) m).2.1.length < 2 ^ 63)
     (hout : entryDetOn γr.kv.c0 (st, x.log, lt) m →
       outcomeOn γr.kv.c0 x.chain (st, x.log, lt) m o) :
-    ⊢ srvKVInvsOn (GF := GF) E γr -∗ kvAppliedOn γr.raft γr.kv A x st lt -∗
+    ⊢ srvKVInvs (GF := GF) E γr -∗ kvAppliedOn γr.raft γr.kv A x st lt -∗
       srvRLogLb γr.raft (A ++ [m]) ={⊤}=∗
       ⌜plainEntryOn γr.kv.lm m ∧ x.chain = apply.alarmChain true false false⌝ ∗
       kvAppliedLOn γr.raft γr.kv (A ++ [m]) o := by
@@ -653,18 +653,18 @@ theorem kv_applied_out_on (E : apply.AEnv GF) (γr : ReadNames)
 
 /-- **A committed raft prefix's model has short keys** (R8, 2026-11-07: what the store's witness's
 producers prove its key bound with): the KV invariant keeps its work log's entries short
-(`kvWork`'s `logPutsOk`, from the start log's). -/
+(`kvWorkOff`'s `logPutsOk`, from the start log's). -/
 theorem kvInv_keysA (γr : ReadNames) (A : List EntryModel) :
-    ⊢ kvInv (GF := GF) γr.raft γr.kv -∗ srvRaftLogInv γr.raft -∗ srvRLogLb γr.raft A ={⊤}=∗
+    ⊢ kvInvOff (GF := GF) γr.raft γr.kv -∗ srvRaftLogInv γr.raft -∗ srvRLogLb γr.raft A ={⊤}=∗
       ⌜mvcc.LogPutsLe etcdKeyMax (kvModel γr.kv A)⌝ := by
   iintro #HkI #HrI #HA
-  iunfold kvInv at HkI
+  iunfold kvInvOff at HkI
   icases HkI with ⟨#HkI, #HkISh⟩
   have HkvM := kvMainN_sub
   iinv HkI with >Hi Hclose
   icases Hi with ⟨%Lf, HLf, Hσ', %Hok', #Hw, HG⟩
   ihave #Hw2 := Hw
-  iunfold kvWork at Hw2
+  iunfold kvWorkOff at Hw2
   icases Hw2 with ⟨%Hws, -⟩
   imod srvRLog_lb γr.raft (⊤ \ ↑kvMainN) srvRaftN_kvMainN
     Lf A $$ HrI HLf HA with ⟨HLf, %Hp⟩
@@ -680,16 +680,18 @@ theorem kvInv_keysA (γr : ReadNames) (A : List EntryModel) :
 
 /-- `kvInv_keysA` in the mode `on`, at the start's auth state `st₀`. -/
 theorem kvInvOn_keysA (γr : ReadNames) (A : List EntryModel) :
-    ⊢ kvInvOn (GF := GF) γr.raft γr.kv -∗ srvRaftLogInv γr.raft -∗ srvRLogLb γr.raft A ={⊤}=∗
+    ⊢ kvInv (GF := GF) γr.raft γr.kv -∗ srvRaftLogInv γr.raft -∗ srvRLogLb γr.raft A ={⊤}=∗
       ⌜mvcc.LogPutsLe etcdKeyMax (kvModel γr.kv A)⌝ := by
   iintro #HkI #HrI #HA
-  iunfold kvInvOn at HkI
+  iunfold kvInv at HkI
+  icases HkI with ⟨#HkI, -⟩
+  have HkvM := kvMainN_sub
   iinv HkI with >Hi Hclose
   icases Hi with ⟨%Lf, HLf, Hσ', Hh, %Hok', #Hw, HG⟩
   ihave #Hw2 := Hw
-  iunfold kvWorkOn at Hw2
+  iunfold kvWork at Hw2
   icases Hw2 with ⟨%Hws, -⟩
-  imod srvRLog_lb γr.raft (⊤ \ ↑kvN) (mask_ndot_ne' nroot "raft_commit" "server_kv" (by decide))
+  imod srvRLog_lb γr.raft (⊤ \ ↑kvMainN) srvRaftN_kvMainN
     Lf A $$ HrI HLf HA with ⟨HLf, %Hp⟩
   ihave %HAi := srvRLogLb_idx γr.raft A $$ HA
   imod Hclose $$ [HLf Hσ' Hh HG] with -

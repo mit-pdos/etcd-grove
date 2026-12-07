@@ -433,11 +433,11 @@ committed log's; and (M2's apply side, item 19) the KV names' compaction mode an
 server's. (Strict M1, 2026-11-05: the draft's `srvKVInvsA` without its ties of `E.kv`, `E.Nx`
 and `E.Cp`, which name the KV model, `KVStoreApi.lean`'s `srvKVInvsA` adds them: the
 tie `E.γ.cok = γr.kv.cok` and mvcc's permit invariant `crevPermIs` gone, their role the store
-invariant's; the KV certificates' invariant `kvCertInv` kept, the server's own ghost state, which
+invariant's; the KV certificates' invariant `kvCertInvOff` kept, the server's own ghost state, which
 the apply thread's `kvApplied` still carries (`kvStoreInvG` at the chain's witness `E.Nx` and
 permit `E.Cp`, boxed: its persistence is the API's `persistent.law`); the store's backend's mode
 gone, the API's backend always compacting.) (2026-11-06, the coordinator's decision: the draft's
-tie of the witness, `E.Nx = kvNx γr false`, as `kvNxOff`, which `InvRequest` now has: a reader's
+tie of the witness, `E.Nx = kvNx γr`, as `kvNxOff`, which `InvRequest` now has: a reader's
 `readWit_fire` turns the store's `E.Nx l` into a committed raft log.) (The lease-grant stage, B1,
 2026-11-02) The KV names' lease mode the
 environment's (`γr.kv.lm = E.lm`, X7 option (iii)). (Auth-lease S4 item 7b F4, last conjunct) The lessor-window
@@ -445,16 +445,16 @@ tie (`srvApi.winTieRes`: the tie, its token the apply thread's `E.Wt`, and the l
 markers' fact "not both raft's no-snapshot mode and lease grants" (`clusterNoSnap → E.lg = false`: a free marker is
 pushed by the snapshot path, and, in a cluster that grants no lease, at the start, the apply thread then never opening
 a window, `E.lg = false → E.win = none` being the applier's). -/
-def srvKVInvs (E : apply.AEnv GF) (γr : ReadNames) : IProp GF :=
-  iprop(kvInv γr.raft γr.kv ∗ kvCertInv γr.raft γr.kv ∗ srvRaftLogInv γr.raft ∗
+def srvKVInvsOff (E : apply.AEnv GF) (γr : ReadNames) : IProp GF :=
+  iprop(kvInvOff γr.raft γr.kv ∗ kvCertInvOff γr.raft γr.kv ∗ srvRaftLogInv γr.raft ∗
     □ srvApi.kvStoreInvG E.kv E.γ E.Nx E.Cp E.γs ∗
     ⌜γr.kv.cret = E.cret ∧ envWitOk E ∧ E.Cp = kvCpOk γr.kv⌝ ∗
     ⌜E.Nx = kvNxOff γr.raft γr.kv⌝ ∗ ⌜γr.kv.lm = E.lm⌝ ∗
     srvApi.winTieRes E (clusterNoSnap γr.raft.raft.cl → E.lg = false))
 
 instance srvKVInvs_persistent (E : apply.AEnv GF) (γr : ReadNames) :
-    Persistent (srvKVInvs (GF := GF) E γr) := by
-  unfold srvKVInvs; infer_instance
+    Persistent (srvKVInvsOff (GF := GF) E γr) := by
+  unfold srvKVInvsOff; infer_instance
 
 /-- The server's two atomics the apply thread stores (read by other goroutines): the applied
 index, in its invariant with the ghost applied index and the applied logs (`srvAppliedInv`, the
@@ -462,7 +462,7 @@ request path's unit 4b; any value until then), and the term. -/
 def srvAtomics (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) : IProp GF :=
   iprop(srvAppliedInv s E γr ∗
     inv srvN (∃ v : w64, sync.atomic.ownUint64 (srvTermAddr s) (DFrac.own 1) v) ∗
-    srvKVInvs E γr)
+    srvKVInvsOff E γr)
 
 instance srvAtomics_persistent (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
     Persistent (srvAtomics (GF := GF) s E γr) := by
@@ -736,7 +736,7 @@ a `mvcc.KBReal`, the epoch's `B`, which the chain's tie `E.BkTie` names (`srvBkT
 store's names' `E.γ.kb = some d`); the two mode clauses gone, the API's backend always compacting
 and the store having no mode.) (Auth-lease S4 item 7b) No lessor window open (`E.win = none`): the server opens one per
 entry, on a copy of `E`; and (K1, F4) the apply thread's share of the store's state a quarter (`E.stq = ¼`), the
-lessor-window tie (`srvApi.winTieRes`, in `srvKVInvs`) holding the other quarter. (msm-noax,
+lessor-window tie (`srvApi.winTieRes`, in `srvKVInvsOff`) holding the other quarter. (msm-noax,
 2026-12-04) The backend's table has the `members` bucket (`bootOk`'s `hmbP`; a snapshot's backend has
 the old one's parameters), which `applyConfChange`'s member save takes. (d6 §13.12.5, option A) The entry's target
 witness `E.NxT` is the chain's `E.Nx` (the default). -/
@@ -802,7 +802,7 @@ def srvFieldsAt (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM : Meta
       srvWAddr s ↦□ v.w ∗ waitInv v.w ρ E ∗
       ⌜E.Pk = (fun _ => batchLockInv γ TM) ∧ v.hook = #E.f ∧ E.f ≠ func.nil⌝ ∗ ⌜srvEnvOk s γ ci E v.cluster⌝ ∗
       hookSpec γ ci cl TM v.hook ∗
-      srvLessorAddr s ↦□ v.lessor ∗ lessorOk E.lg E.authMode.isOn v.lessor ∗
+      srvLessorAddr s ↦□ v.lessor ∗ lessorOk E.lg ρ.kv.au v.lessor ∗
       srvFirstCommitAddr s ↦□ v.firstCommit ∗ srvAlarmStoreAddr s ↦□ v.alarmStore ∗
       srvClusterAddr s ↦□ v.cluster ∗ membership.isRaftCluster v.cluster ∗
       srvQuotaAddr s ↦□ v.quota ∗
@@ -865,7 +865,7 @@ theorem isServer_lg (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IPro
   icases H with ⟨%hr, -, -, Hat, -, -, -⟩
   iunfold srvAtomics at Hat
   icases Hat with ⟨-, -, Hk⟩
-  iunfold srvKVInvs at Hk
+  iunfold srvKVInvsOff at Hk
   icases Hk with ⟨-, -, -, -, -, -, %hl, -⟩
   ipureintro; exact ⟨hr, by rw [KVNames.lg_eq, apply.AEnv.lg_eq, hl]⟩
 
@@ -878,7 +878,7 @@ theorem isServer_lm (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IPro
   icases H with ⟨%hr, -, -, Hat, -, -, -⟩
   iunfold srvAtomics at Hat
   icases Hat with ⟨-, -, Hk⟩
-  iunfold srvKVInvs at Hk
+  iunfold srvKVInvsOff at Hk
   icases Hk with ⟨-, -, -, -, -, -, %hl, -⟩
   ipureintro; exact ⟨hr, hl⟩
 
@@ -1297,11 +1297,11 @@ reachability and room for three revisions (`srvApi.writer_facts`, over mvcc's la
 theorem srvApplyKV_writer [package_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
     (Hp : mvcc.api.persistent.law (GF := GF)) (Hr : mvcc.api.mvccState_reachable.law (GF := GF))
     (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (γw : GName) (x : apply.ApplyKV) :
-    srvKVInvs E γr ⊢ srvApplyKV s E γw x ={⊤}=∗ srvApplyKV s E γw x ∗ srvApi.kvLogLb E.γs x.log ∗
+    srvKVInvsOff E γr ⊢ srvApplyKV s E γw x ={⊤}=∗ srvApplyKV s E γw x ∗ srvApi.kvLogLb E.γs x.log ∗
       E.Nx x.log ∗ ⧖ (mvcc.logCh x.log) ∗
       ⌜∃ c, MvccReachable (srvApi.stAt x.log c) ∧ x.log.length + 3 ≤ 2 ^ 63⌝ := by
   iintro #Hk H
-  iunfold srvKVInvs at Hk
+  iunfold srvKVInvsOff at Hk
   icases Hk with ⟨-, -, -, #Hs, %Hwit, -⟩
   iunfold srvApplyKV at H
   obtain ⟨-, ⟨h1, h2, h3, h4⟩, -⟩ := Hwit
@@ -1348,7 +1348,7 @@ theorem srvApplyKV_small [package_sem : go_etcd_io.etcd.server.v3.storage.mvcc.A
     (Hp : mvcc.api.persistent.law (GF := GF)) (Hr : mvcc.api.mvccState_reachable.law (GF := GF))
     (hrb : receiptBound GF ≤ 2 ^ 48)
     (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (γw : GName) (x : apply.ApplyKV) :
-    srvKVInvs E γr ⊢ srvApplyKV s E γw x ={⊤}=∗
+    srvKVInvsOff E γr ⊢ srvApplyKV s E γw x ={⊤}=∗
       ⌜x.log.length ≤ mvcc.logCh x.log + 2 ∧ mvcc.logCh x.log < 2 ^ 48⌝ ∗ srvApplyKV s E γw x := by
   iintro #Hk H
   imod srvApplyKV_writer Hp Hr s E γr γw x $$ Hk H with ⟨H, -, -, #Hrc, %Hre⟩

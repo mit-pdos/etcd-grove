@@ -118,7 +118,7 @@ theorem cinv_revLb (γr : ServerRaftNames) (γk : KVNames) (γ : CNames) (E : Co
   iunfold cinv at Hinv
   iinv Hinv with >Hi Hclose
   icases Hi with ⟨%σ, Hσ, Hrv, Hk, Hh⟩
-  imod (kv_revLbZ_le γr γk (E \ ↑cinvN) hE n σ) $$ Hkv Hlb Hσ with ⟨Hσ, %Hle⟩
+  imod (client.kv_revLbZ_leM γr γk (E \ ↑cinvN) hE n σ) $$ Hkv Hlb Hσ with ⟨Hσ, %Hle⟩
   ihave #Hlb' := monoNatLbOwn_get γ.rv 1 σ.rev $$ Hrv
   imod Hclose $$ [Hσ Hrv Hk Hh] with -
   · inext; iexists σ; iframe

@@ -333,6 +333,7 @@ theorem etcd_kv_auth_served_on [HasExt reflectExt] (addr : GoString) (p q pa s :
   iintro ⟨#Pv, #Ps, #Hsrv, #Hsrd, #Hlb, #Hat, #HNR, #Hq, #Has, #Hast, #Hcost, #Hauthn, #Hil, #Him,
     #Hiu, #Hl, #Hb, #Hrpl⟩
   have hon : E.authOn = true := by unfold apply.AEnv.authOn; rw [hγa]; rfl
+  ihave %hau := isServerReqM_au true s E ρ $$ Hsrv
   ihave #Ppb : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb $$ []
   · iPkgInit
   ihave #Hics : srvInterceptorsOk (GF := GF) v3rpc.learnerReqOk [il, im, iu] (etcdIcRs s) $$ []
@@ -439,9 +440,9 @@ theorem etcd_kv_auth_served_on [HasExt reflectExt] (addr : GoString) (p q pa s :
   · iframe #
   -- the KV methods in the server's mode (`etcd_kv_servedM_with`), at auth on
   rw [v3rpc.kvServerAt_revR p s (v3rpc.srvKVAnsOn s E ρ γr (W64 0) [] .none 0 none)
-    (v3rpc.srvKVAnsM E.authOn s E ρ γr none (W64 0) [] .none 0 none) cid mid n rfl]
-  ihave #HpinM : kvWlIsM E.authOn ρ.kv none $$ []
-  · iapply (kvWlIsM_on_none (GF := GF) hon ρ.kv)
+    (v3rpc.srvKVAnsM ρ.kv.au s E ρ γr none (W64 0) [] .none 0 none) cid mid n rfl]
+  ihave #HpinM : kvWlIsM ρ.kv.au ρ.kv none $$ []
+  · iapply (kvWlIsM_on_none (GF := GF) hau ρ.kv)
   imod (etcd_kv_servedM_with addr p q s E ρ γr none cid mid n il im iu regs sms
     (v3rpc.etcdAuthMethods pa s E ρ ++ [etcdAuthnMethod pa γa])
     (fun x hx => hregs x (List.mem_append_left _ hx))
@@ -458,11 +459,11 @@ theorem etcd_kv_auth_served_on [HasExt reflectExt] (addr : GoString) (p q pa s :
         List.mem_cons, List.mem_nil_iff, _root_.or_false] at hm
       rcases hm with rfl | rfl | rfl | rfl | rfl | rfl <;>
         simp [authnMethod])
-    (fun h => by rw [hon] at h; cases h) HL (fun h => by rw [hon] at h; cases h)) $$ [] with ⟨#H1, #H2, #H3, #H4, -, Hms⟩
-  · rw [hon]
+    (fun h => by rw [hau] at h; cases h) HL (fun h => by rw [hau] at h; cases h)) $$ [] with ⟨#H1, #H2, #H3, #H4, -, Hms⟩
+  · rw [hau]
     iframe #
     ipureintro; rw [hγa]; simp
-  rw [hon]
+  rw [hau]
   ihave #H1' := isGrpcRpcMd_mono _ _ _ _ (fun md o Φ Ψe =>
     (etcdPutSpecM_true (srvTLSId s) E ρ cid mid md o Φ Ψe).trans
       (etcdPutSpecMWl_none true (srvTLSId s) E ρ cid mid md o Φ Ψe)) $$ H1
@@ -527,7 +528,8 @@ theorem etcd_lease_auth_served_on (addr : GoString) (ql pl s : Loc) (A : v3rpc.K
     unfold srvGrantsLeases; rw [KVNames.lg_eq, hlm]; decide
   ihave #Hcore := srvKVCoreM_of_readM true s E γr $$ Hsrd
   ihave %hNx := srvKVCoreM_Nx true E γr $$ Hcore
-  have hNx' : E.Nx = srvApi.kvNx ρ.rd E.authOn := by rw [hρ, hon]; exact hNx
+  have hNx' : E.Nx = srvApi.kvNx ρ.rd := by rw [hρ]; exact hNx
+  ihave %hau := isServerReqM_au true s E ρ $$ Hsrv
   ihave #Hauth := srvAuthAt_of_viewsM true s E ρ γr $$ [Hsrv Hsrd]
   · iframe #
   -- the lessor contracts with auth on, at the KV handlers' slot without its `lgMu` reader
@@ -538,9 +540,12 @@ theorem etcd_lease_auth_served_on (addr : GoString) (ql pl s : Loc) (A : v3rpc.K
     iframe Hlt Hrd
     iintro ⟨Hlt, Hrd⟩
     iframe
-  have hG := v3rpc.lessorGrantOkLiveM_server (GF := GF) s E ρ (etcdKVSlot s E γr)
+  have hG := v3rpc.lessorGrantOkLiveM_server (GF := GF) s E ρ γr (etcdKVSlot s E γr)
     (fun m => m.2 = W64 0) (fun _ h _ => h) hlg
-  have hR := v3rpc.lessorRevokeOkM_server (GF := GF) s E ρ (etcdKVSlot s E γr) hlm
+  have hR := v3rpc.lessorRevokeOkM_server (GF := GF) s E ρ γr (etcdKVSlot s E γr) hlm
+  -- the contracts at the deployment's setting, which is the store's here (both on)
+  have hae : ρ.kv.au = E.authOn := by rw [hau, hon]
+  rw [hae] at hG hR
   ihave #HG := hG $$ []
   · rw [hon]; iframe #
     iapply hS

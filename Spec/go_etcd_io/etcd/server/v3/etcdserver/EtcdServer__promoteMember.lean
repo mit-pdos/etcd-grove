@@ -43,11 +43,12 @@ index, with `Pm` kept; or the check's `Qm err`, after a passing guard: the token
 info). -/
 abbrev EtcdServer.promoteMember.spec : Prop :=
   ∀ (s : Loc) (E : apply.AEnv GF) (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF))
-    (tok : Option GoString) (id : w64) (Pin Pm : IProp GF) (Qm : GoInterface → IProp GF)
+    (tok : Option GoString) (au : Bool) (id : w64) (Pin Pm : IProp GF) (Qm : GoInterface → IProp GF)
     (Qin : GoSlice → GoInterface → IProp GF) (n : Nat),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       srvAuthAt s E ∗ □ auth.authPubLbM E.authMode n ∗ mvcc.txnCtx ctx cd ∗ context.libCtxOk ctx ∗
-      □ (⌜E.authMode.isOn = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) ∗ E.RD ∗ Pin ∗ Pm ∗
+      □ (⌜au = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) ∗
+      □ (⌜au = false⌝ → ∀ i : Nat, auth.enabledVerdictFrom E.authMode i true ={⊤}=∗ False) ∗ E.RD ∗ Pin ∗ Pm ∗
       mayPromoteOk s id Pm Qm ∗ configureCcOk s E ctx (W32 0) id Pin (Qm GoInterface.nil) Qin }}
     (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"promoteMember"))
       (Val #(GoInterface.ok ctx))) (Val #id))

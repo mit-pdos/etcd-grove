@@ -60,8 +60,8 @@ theorem Serve.wp_proofAt
   (try wp_auto)
   ihave #Hkv := h_raftKV_serverM s E ρ γr wl (W64 0) [] .none 0 none $$ []
   · iframe #; ipureintro; exact Hany
-  imod (h_grpcCfgOk_of_startedM s E ρ γr cfg [] E.authOn
-      (v3rpc.srvKVAnsM E.authOn s E ρ γr wl (W64 0) [] .none 0 none)) $$ [HWR]
+  imod (h_grpcCfgOk_of_startedM s E ρ γr cfg [] ρ.kv.au
+      (v3rpc.srvKVAnsM ρ.kv.au s E ρ γr wl (W64 0) [] .none 0 none)) $$ [HWR]
     with ⟨%C, #Hgc, %HC⟩
   · iframe; iframe #
     rw [Htos]
@@ -103,7 +103,7 @@ theorem Serve.wp_proofAt
     iexists ql, pl, lcid, lmid
     iframe #
     ipureintro; exact Hregs.2.2.2.1
-  ihave Hup : grpcUpMAt E.authOn s E ρ γr wl gs lis addr cid mid R $$ [Hgsn Hlg4 Hbemu2 Hgo2 Hlis]
+  ihave Hup : grpcUpMAt ρ.kv.au s E ρ γr wl gs lis addr cid mid R $$ [Hgsn Hlg4 Hbemu2 Hgo2 Hlis]
   · iunfold grpcUpMAt
     iexists C, q, p, pw, pa, il, im, iu, ims, is, svcs, regs, sregs
     iframe; iframe #

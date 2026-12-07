@@ -37,7 +37,7 @@ whose `applyErrIs` its initializer gives). It writes nothing the model sees. -/
 abbrev EtcdServer.waitAppliedIndex.spec : Prop :=
   ∀ (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-      isServerReqM E.authOn s E ρ ∗ isServerReadM E.authOn s E γr }}
+      isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr }}
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"waitAppliedIndex")) (Val #()))
   {{ (err : GoInterface), RET #err;
       ⌜err = GoInterface.nil⌝ ∨ (⌜err ≠ GoInterface.nil⌝ ∗ applyErrIs err) }}

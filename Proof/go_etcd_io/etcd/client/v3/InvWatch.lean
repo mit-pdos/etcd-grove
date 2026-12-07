@@ -403,7 +403,7 @@ instance clientWatchVars_persistent : Persistent (clientWatchVars (GF := GF)) :=
 
 /-- **A member's KV facts** (persistent; D47; G2's follow-up, 2026-10-30: in either auth mode,
 `notes/decisions.md`, "G2's freeze: `srvKVFacts` in either auth mode"): its server's KV core in
-some auth mode (`srvKVCoreM on`: the read view's in its mode, `srvKVCoreM_of_readM`; at read names
+some auth mode (`srvKVCore`: the read view's in its mode, `srvKVCoreM_of_readM`; at read names
 `γr` whose KV state variable is the cluster's, `V.kst`, from the start log `[[], []]`; strict M1: the
 start log's seal at the store, mvcc's `idxSealed`, gone): what firing a watch's read update at one of its watched logs
 needs (`srvKVCoreM_fire`). The mode is existential: the firing holds in both, the watch reads
@@ -416,7 +416,7 @@ one the read update fires at, `srvKVFacts_fire`) and its compaction permit the s
 (`srvApi.crevOk γr`, so a compaction response's revision is the cluster's permit,
 `srvKVFacts_cmp`): in place of mvcc's sealed `evLog` and `crevPermAt`. -/
 def srvKVFacts (V : WEnv GF) : IProp GF :=
-  iprop(∃ (on : Bool) (γr : ReadNames), srvKVCoreM on V.R.E γr ∗
+  iprop(∃ (on : Bool) (γr : ReadNames), srvKVCore V.R.E γr ∗
     ⌜γr.kv.st = V.kst ∧ γr.kv.log0 = [[], []] ∧ receiptBound GF ≤ 2 ^ 62⌝ ∗
     ⌜kvSame γr.kv V.kv⌝ ∗
     ⌜V.W.histLb = srvApi.histLb γr on V.R.E.γs ∧ V.W.crevOk = srvApi.crevOk γr⌝)
@@ -429,7 +429,7 @@ member's watch facts the server's (strict M1: `hH`, `hC`). -/
 theorem srvKVFacts_intro (V : WEnv GF) (on : Bool) (γr : ReadNames)
     (hs : kvSame γr.kv V.kv) (hlog : γr.kv.log0 = [[], []]) (hrb : receiptBound GF ≤ 2 ^ 62)
     (hH : V.W.histLb = srvApi.histLb γr on V.R.E.γs) (hC : V.W.crevOk = srvApi.crevOk γr) :
-    srvKVCoreM on V.R.E γr ⊢ srvKVFacts V := by
+    srvKVCore V.R.E γr ⊢ srvKVFacts V := by
   iintro #Hc
   iunfold srvKVFacts
   iexists on, γr
@@ -446,8 +446,23 @@ theorem srvKVFacts_of_off (V : WEnv GF) (γr : ReadNames)
     (hs : kvSame γr.kv V.kv) (hlog : γr.kv.log0 = [[], []]) (hrb : receiptBound GF ≤ 2 ^ 62)
     (hH : V.W.histLb = srvApi.histLb γr false V.R.E.γs) (hC : V.W.crevOk = srvApi.crevOk γr) :
     srvKVInvs V.R.E γr ⊢ srvKVFacts V := by
-  rw [← srvKVCoreM_false]
-  exact srvKVFacts_intro V false γr hs hlog hrb hH hC
+  -- (no-mode N3 m5a) the merged KV invariants (`srvKVInvs`, the auth-on body) carry the core
+  iintro #Hon
+  iapply srvKVFacts_intro V false γr hs hlog hrb hH hC
+  iunfold srvKVInvs at Hon
+  icases Hon with ⟨#Hk, #Hc, #Hr, -, #Hs, %Hw, %HNx, -⟩
+  rw [srvKVCoreM_true]
+  isplitl []
+  · iexact Hk
+  isplitl []
+  · iexact Hc
+  isplitl []
+  · iexact Hr
+  isplitl []
+  · iexact Hs
+  isplitl []
+  · ipureintro; exact Hw.1
+  ipureintro; exact HNx
 
 /-- **A compaction permit of a member's watch facts is the cluster's** (strict M1, in place of
 `srvKVFacts_cperm`): none (`-1`) or `kvCmpPermit` of the cluster's KV names. -/

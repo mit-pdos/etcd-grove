@@ -133,8 +133,8 @@ merge, 2026-11-06: the store restored in place, so the environment's KV parts ar
 then an entailment over the restored physical names `p'` and the compaction permit's names,
 `mvcc.crevPermIs_cperm`.) -/
 theorem srvAtomicsM_snapE (on : Bool) (s : Loc) (γr : ReadNames) :
-    srvAtomicsM (GF := GF) on s (snapE E γ' TM' ci d' g γB al ast lp cl be γL) γr =
-      srvAtomicsM on s E γr := by
+    srvAtomicsM (GF := GF) s (snapE E γ' TM' ci d' g γB al ast lp cl be γL) γr =
+      srvAtomicsM s E γr := by
   cases on <;> rfl
 
 theorem srvGenAt_snapE (s : Loc) (ρ : ReqNames) :

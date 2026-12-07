@@ -34,12 +34,13 @@ theorem EtcdServer.AddMember.wp_proof
     (hEnum : raftpb.ConfChangeType.Enum.spec (GF := GF) (hG := hG))
     (hMarshal : encoding.json.MarshalMember.spec (GF := GF) (hG := hG)) :
     EtcdServer.AddMember.spec (GF := GF) (hG := hG) := by
-  intro s E ctx cd tok memb dp dc ps cs Pin Pm Qm Qin n
-  wp_start as ⟨#Hau, #Hlb, #Hctx, #Hlib, #HtokC, HRD, HPin, HPm, Hsl, #Hmay, #Hconf⟩
+  intro s E ctx cd tok au memb dp dc ps cs Pin Pm Qm Qin n
+  wp_start as ⟨#Hau, #Hlb, #Hctx, #Hlib, #HtokA, #Hdis, HRD, HPin, HPm, Hsl, #Hmay, #Hconf⟩
+  ihave #HtokC := auth.tokGate_of_au au E.authMode (GoInterface.ok ctx) tok $$ [$HtokA $Hdis]
   iunfold mayAddOk at Hmay
   iunfold configureCcOk at Hconf
   (try wp_auto)
-  wp_apply (hChk s E ctx cd tok n) $$ [$HRD] as %err ⟨HRD, #HoutC, #Hvar⟩
+  wp_apply (hChk s E ctx cd tok au n) $$ [$HRD] as %err ⟨HRD, #HoutC, #Hvar⟩
   · iframe #
   ihave #Hout := adminOut_of_C _ _ _ _ _ $$ HoutC
   iunfold adminOut at Hout

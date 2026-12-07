@@ -8,7 +8,7 @@ and `go gs.Serve(l)`, once, for `Serve`'s caller's ghost step (`Serve.spec`'s `G
   started member leaves (`memberUp`'s raw stocks; the run pools built from them, per-type stage B3), the right
   to serve and etcd's `Put`, `Range`, `DeleteRange` and `Txn` at the address
   (`client.etcd_kv_started`);
-* `grpcUp_noRefusal`: the member never refuses (authentication off, a voter: the members' axiom
+* `grpcUp_noRefusal`: the member never refuses (the deployment's authentication off, `ρ.kv.au = false`, a voter: the members' axiom
   `etcd_noRefusal`, D29), which the examples whose clients retry take before `kv_served`.
 -/
 module
@@ -147,8 +147,8 @@ theorem etcdKVAt_regs (addr : GoString) (E : apply.AEnv GF) (ρ : ReqNames) (γr
 server and listener. -/
 theorem grpcUp_noRefusal (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (wl : Option KVWl) (gs : Loc)
     (lis : GoInterface) (addr : GoString) (cid mid : w64) (R : v3rpc.WSrv GF)
-    (HEo : E.authOn = false) :
-    isServerReq s E ρ ∗ grpcUp s E ρ γr wl gs lis addr cid mid R ⊢
+    (hau : ρ.kv.au = false) :
+    isServerReqM ρ.kv.au s E ρ ∗ grpcUp s E ρ γr wl gs lis addr cid mid R ⊢
       grpcUp s E ρ γr wl gs lis addr cid mid R ∗ ⌜noRefusalAt addr⌝ := by
   iintro ⟨#Hreq, Hup⟩
   iunfold grpcUp at Hup
@@ -161,7 +161,7 @@ theorem grpcUp_noRefusal (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : Re
       ⌜noRefusalAt addr⌝) $$ [Hgsn]
   · icases Hgsn with (⟨Hgsn, Hlis⟩ | Hb)
     · iapply (EtcdGrove.etcd_noRefusal addr gs q p s lis E ρ [il, im, iu]
-        [ims, is] svcs regs sregs HC.2.2.1 HEo)
+        [ims, is] svcs regs sregs HC.2.2.1 hau)
       iframe Hgsn Hlis; iframe #
     · iexact Hb
   ihave Hgsn : iprop((grpcSrvNew gs [il, im, iu] [ims, is] svcs regs sregs ∗ netListenerAt lis addr) ∨
@@ -225,20 +225,21 @@ theorem memberUp_served (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : L
     (γn : NetNames GF) (id : w64) (m : lease.Mode) :
     memberUp (GF := GF) s ρ E₀ lg γn id m ⊢
       ∃ (E : apply.AEnv GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γw : GName),
-        ⌜envAgree E E₀ ∧ E.authOn = false ∧ cfg.Logger' = lg ∧ cfg.TracerOptions' = slice.nil ∧
-          cfg.WatchProgressNotifyInterval' = 0 ∧
-      cfg.MaxTxnOps' = W64 128⌝ ∗
-        isServerReq s E { ρ with wait := γw } ∗ isServerRead s E ρ.rd ∗ srvServeFacts s E cfg ∗
+        ⌜envAgree E E₀ ∧ ρ.kv.au = false ∧ (∃ γa, E.authMode = .on γa) ∧ cfg.Logger' = lg ∧
+          cfg.TracerOptions' = slice.nil ∧ cfg.WatchProgressNotifyInterval' = 0 ∧
+          cfg.MaxTxnOps' = W64 128⌝ ∗
+        isServerReqM ρ.kv.au s E { ρ with wait := γw } ∗ isServerReadM ρ.kv.au s E ρ.rd ∗ srvAuthLb s E ∗
+        srvServeFacts s E cfg ∗
         srvGoRes s ∗ srvLgReader s ∗ srvBemuReader s ∗ srvWatchBuilt s E ∗
         kvServeStocks s E ρ.rd ∗
         srvPeerCtl γn s id ∗ srvLeaseRd s E m := by
   iintro Hup
   iunfold memberUp at Hup
-  icases Hup with ⟨%E, %cfg, %γw, %HEc, Hstk, Hrun, #Hreq, #Hrd, Hgo, Hlg3, -, #Hwb, #Hsf, Hbemu,
+  icases Hup with ⟨%E, %cfg, %γw, %HEc, Hstk, Hrun, #Hreq, #Hrd, #Hlb, Hgo, Hlg3, -, #Hwb, #Hsf, Hbemu,
     Hctl, #HLR, -⟩
   iexists E, cfg, γw
   isplitr; · ipureintro; exact HEc
-  iframe Hreq Hrd Hsf Hgo Hlg3 Hbemu Hwb Hctl HLR
+  iframe Hreq Hrd Hlb Hsf Hgo Hlg3 Hbemu Hwb Hctl HLR
   unfold kvServeStocks
   iframe Hstk Hrun
 

@@ -47,7 +47,7 @@ theorem kvInv_inRevsA (γr : ReadNames) (A : List EntryModel) (w : KVWl) (h0 : �
   icases HkI with ⟨#HkI, #HkISh⟩
   have HkvM := kvMainN_sub
   iinv HkI with >Hi Hclose
-  icases Hi with ⟨%Lf, HLf, Hσ', %Hok', #Hw, HG⟩
+  icases Hi with ⟨%Lf, HLf, Hσ', Hh, %Hok', #Hw, HG⟩
   ihave #Hw2 := Hw
   iunfold kvWork at Hw2
   icases Hw2 with ⟨-, -, %wl, #Hpin0, %Hwl⟩
@@ -55,14 +55,14 @@ theorem kvInv_inRevsA (γr : ReadNames) (A : List EntryModel) (w : KVWl) (h0 : �
   imod srvRLog_lb γr.raft (⊤ \ ↑kvMainN) srvRaftN_kvMainN
     Lf A $$ HrI HLf HA with ⟨HLf, %Hp⟩
   ihave %HAi := srvRLogLb_idx γr.raft A $$ HA
-  imod Hclose $$ [HLf Hσ' HG] with -
-  · inext; iexists Lf; iframe HLf Hσ' Hw HG; ipureintro; exact Hok'
+  imod Hclose $$ [HLf Hσ' Hh HG] with -
+  · inext; iexists Lf; iframe HLf Hσ' Hh Hw HG; ipureintro; exact Hok'
   imodintro
   ipureintro
   subst Hag
   obtain ⟨A', hA'L, hA'⟩ := srv_eqv_prefix γr.raft A Lf HAi Hp.1 Hp.2.1 Hp.2.2
-  rw [(kvModel_eqv γr.raft γr.kv A A' hA' Hok'.2.2.1).1]
-  have hw := kvWlOk_prefix hA'L Hwl
+  rw [(kvModel_eqv γr.raft γr.kv A A' hA' Hok'.2.2.2.1).1]
+  have hw := kvWlOk_prefix hA'L Hwl.1
   exact ⟨kvModel_in γr.kv A' w hw, kvModel_revsLe_boot γr.kv A' w hw h0⟩
 
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]

@@ -91,7 +91,7 @@ theorem snap_backendOptsOk {γL : GName}
       opts'.RaftStatus' = interface.mkOk EtcdServer.ty.PointerType #s ∧
       opts'.SnapshotServer' = interface.mkOk EtcdServer.ty.PointerType #s) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-      isServerM E.authOn s γ ci TM E ρ γr ∗ srvLgAddr s ↦□ lg ∗
+      isServerM s γ ci TM E ρ γr ∗ srvLgAddr s ↦□ lg ∗
       isServerCI s (snapγ γ π0 γB) ci γr.raft.raft.cl ∗
       backend.isBackend d'.γB d'.P W (batchLockInv (snapγ γ π0 γB) (metaTMR γr.raft.raft.cl (futPhys π0 γB) γB P)) d'.be ∗
       backend.plHookRO γB g ∗
@@ -110,7 +110,7 @@ theorem snap_backendOptsOk {γL : GName}
     snapE_ciC, snapE_RO, snapE_RW]
   rw [Hu1, Hu2, Hu3, Hu4, Hu5, Hu6, Hu7, Hu8, Hu9]
   isplitr
-  · iapply snap_lg_nn E.authOn s γ ci TM E ρ γr lg $$ [$HS $Hlg]
+  · iapply snap_lg_nn s γ ci TM E ρ γr lg $$ [$HS $Hlg]
   isplitr
   · iunfold apply.isApplyKV; iexact HisM
   isplitr
@@ -134,9 +134,9 @@ theorem snap_backendOptsOk {γL : GName}
   · iapply snap_isCluster _ al ast lp cl d' W _ g hgnn
     iframe HclA HB Hhook Hvcn
   isplitr
-  · iapply snap_isRaftStatus hMID hLead hTerm E.authOn s γ ci TM E ρ γr $$ [$Hpkg $HS]
+  · iapply snap_isRaftStatus hMID hLead hTerm s γ ci TM E ρ γr $$ [$Hpkg $HS]
   isplitr
-  · iapply snap_isSnapshotServer hFS E.authOn s γ ci TM E ρ γr $$ [$Hpkg $HS]
+  · iapply snap_isSnapshotServer hFS s γ ci TM E ρ γr $$ [$Hpkg $HS]
   · iapply snap_isConsistentIndexer hCIg s _ ci _ $$ [$Hpkg $HCI]
 
 end proof

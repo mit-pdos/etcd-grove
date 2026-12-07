@@ -168,7 +168,7 @@ theorem watchCheckedD_c_refuted [NetProtoGS] (eps : List GoString) (Γ : DistVie
     (hLs : Lset <+: L₀) (hadm : admStates Γ.kv Lset = hs)
     (hst : kvAuth Γ.kv Lset = etcd_auth.setupSt r)
     (hP : P = none ∨ P = some go!"u" ∨ P = some go!"v") (E : CoPset) (hE : authTieReadMask ⊆ E) :
-    ⊢ kvInvOn (GF := GF) γR Γ.kv -∗ authHistFrozen Γ.kv γz hs -∗
+    ⊢ kvInv (GF := GF) γR Γ.kv -∗ authHistFrozen Γ.kv γz hs -∗
       watchCheckedD eps Γ γR P L₀ go!"c/" go!"c0" ={E}=∗ False := by
   obtain ⟨-, hE1, hE2, -, -⟩ := authTieReadMask_sub E hE
   iintro #Hinv #Hfz #Hw

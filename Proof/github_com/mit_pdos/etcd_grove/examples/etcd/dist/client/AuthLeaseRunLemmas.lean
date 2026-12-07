@@ -52,7 +52,7 @@ refutes an anonymous check. -/
 theorem noAuth_refutesD (Γ : DistView) (γR : ServerRaftNames) (mid : w64) (Lset : List EntryModel) (m : Nat)
     (γz : GName) (hs : List auth.AuthState) (r : Nat) (hadm : admStates Γ.kv Lset = hs)
     (hst : kvAuth Γ.kv Lset = etcd_auth.setupSt r) :
-    ⊢ kvInvOn (GF := GF) γR Γ.kv -∗ authHistFrozen Γ.kv γz hs -∗ authFloorD Γ γR mid Lset m -∗
+    ⊢ kvInv (GF := GF) γR Γ.kv -∗ authHistFrozen Γ.kv γz hs -∗ authFloorD Γ γR mid Lset m -∗
       □ (∀ (n : Nat) (K : go_etcd_io.etcd.server.v3.auth.AuthInfo → IProp GF), ⌜m ≤ n⌝ -∗
           leaseCheckD (Γ.au mid) none n K ={⊤}=∗ False) := by
   iintro #Hk #Hz #Hf

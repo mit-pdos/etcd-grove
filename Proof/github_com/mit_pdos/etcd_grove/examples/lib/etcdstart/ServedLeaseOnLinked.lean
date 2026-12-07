@@ -6,7 +6,7 @@ module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.ServedLease
 public import Proof.go_etcd_io.etcd.client.v3.AuthnServedOn
-public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.ServedLeaseLinked
+public import Proof.go_etcd_io.etcd.client.v3.LeaseReadServed
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.ServedLeaseOn
 
 @[expose] public section
@@ -59,20 +59,23 @@ theorem lease_served_on (addr : GoString) (s : Loc) (E : apply.AEnv GF) (ρ : Re
       hlm rfl HLr HL) $$ [] with ⟨#HG, #HR⟩
   · iframe #
   -- the reads' contract, from the server
-  ihave #HreqM : isServerReqM E.authOn s E ρ $$ []
-  · rw [hon]; iexact Hreq
-  ihave #HrdM : isServerReadM E.authOn s E ρ.rd $$ []
+  ihave %hau := isServerReqM_au true s E ρ $$ Hreq
+  ihave #HreqM : isServerReqM ρ.kv.au s E ρ $$ []
+  · rw [hau]; iexact Hreq
+  ihave #HrdM : isServerReadM ρ.kv.au s E ρ.rd $$ []
+  · rw [hau]; iexact Hrd
+  ihave #HrdE : isServerReadM E.authOn s E ρ.rd $$ []
   · rw [hon]; iexact Hrd
   ihave #Hauth := srvAuthAt_of_viewsM true s E ρ ρ.rd $$ [Hreq Hrd]
   · iframe #
-  ihave #HaLL := srvAuthLeaseLb_of_server s E ρ.rd (Or.inr ⟨γa, hγa⟩) $$ []
+  ihave #HaLL := srvAuthLeaseLb_of_server E.authOn s E ρ.rd (Or.inr ⟨γa, hγa⟩) $$ []
   · iframe #
-  icases v3rpc.srvHeaderFacts_server E.authOn s E ρ $$ HreqM with ⟨%cs, %ms, #Hhf⟩
+  icases v3rpc.srvHeaderFacts_server ρ.kv.au s E ρ $$ HreqM with ⟨%cs, %ms, #Hhf⟩
   ihave ⟨#Hlrd, #Hpool⟩ := srvLeaseRd_lessorRd s E .revocable $$ Hlr
   ihave #HLR := v3rpc.raftLeaseRead_server s E ρ ρ.rd (mvcc.api.mvccLeases E.γ) cs ms HT Hrb hP
     $$ []
   · iframe #
-  imod (client.etcd_lease_read_served addr ql pl s A lcid lmid E ρ.rd (mvcc.api.mvccLeases E.γ)
+  imod (client.etcd_lease_read_served addr ql pl s A lcid lmid E ρ.kv.au ρ.rd (mvcc.api.mvccLeases E.γ)
       il im iu regs sms hA HLr HL) $$ [] with ⟨#HT', #HL'⟩
   · iframe #
   imodintro

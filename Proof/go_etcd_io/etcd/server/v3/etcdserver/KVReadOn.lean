@@ -1,7 +1,7 @@
 /-
 **The KV invariant's readers in the auth mode `on`** (the auth plan's E2u, 2026-10-26;
 `notes/decisions.md`, "E2u of the auth plan"): the counterparts over E2q's mode-`on` invariants
-(`kvInvOn`, `kvCertInvOn`, `KVApplyOn.lean`) of what the server's readers learn from the mode-off
+(`kvInv`, `kvCertInv`, `KVApplyOn.lean`) of what the server's readers learn from the mode-off
 ones: the KV invariant's step at a commit (`kvInvOn_facts_snoc`,
 `kvInvOn_commit_granted`, `kvInvOn_commit_keep`), where a client's update fires: a granted plain
 write steps the KV state by its request, an admin entry or a refused one keeps it. (The `lean`
@@ -41,20 +41,24 @@ theorem kvInvOn_facts_snoc (γ : ServerRaftNames) (γk : KVNames)
     (L : List EntryModel) (e : EntryModel)
     (hok : plainLogOn γk.lm L ∧ detLogOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) L ∧ srvIdxOkW γ.ai0 L ∧
       uint.Z γk.c0 ≤ uint.Z γ.ai0 ∧ γk.ch0 = apply.alarmChain true false false ∧
-      (γk.log0 ≠ [] ∧ mvcc.LogNoLease γk.log0) ∧ γk.rlog = γ.raft.log ∧ γ.raft.authOn = true ∧ kvLogSmall γk L ∧
-      cmpLogOk γk L)
+      (γk.log0 ≠ [] ∧ mvcc.LogNoLease γk.log0) ∧ γk.rlog = γ.raft.log ∧ kvLogSmall γk L ∧
+      cmpLogOk γk L ∧ (γk.au = false → noAdminAbove γk.c0 L))
     (hidx' : srvIdxOkW γ.ai0 (L ++ [e]))
     (hc : commitOkOn γk.lm γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) L e) (hcl : cmpEntryOk γk L e)
-    (hsz : L.length + 1 < 2 ^ 61) :
+    (hsz : L.length + 1 < 2 ^ 61)
+    (hae : γk.au = false → ∀ rq, apply.irrDecode e.data = some rq →
+      adminDispatchKind (apply.dispatchKind rq) = false) :
     plainLogOn γk.lm (L ++ [e]) ∧ detLogOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) (L ++ [e]) ∧
       srvIdxOkW γ.ai0 (L ++ [e]) ∧ uint.Z γk.c0 ≤ uint.Z γ.ai0 ∧
       γk.ch0 = apply.alarmChain true false false ∧
-      (γk.log0 ≠ [] ∧ mvcc.LogNoLease γk.log0) ∧ γk.rlog = γ.raft.log ∧ γ.raft.authOn = true ∧
-      kvLogSmall γk (L ++ [e]) ∧ cmpLogOk γk (L ++ [e]) := by
-  obtain ⟨hp, hd, -, hc0, hch, h0, hrl, hao, hsm, hcl'⟩ := hok
+      (γk.log0 ≠ [] ∧ mvcc.LogNoLease γk.log0) ∧ γk.rlog = γ.raft.log ∧
+      kvLogSmall γk (L ++ [e]) ∧ cmpLogOk γk (L ++ [e]) ∧
+      (γk.au = false → noAdminAbove γk.c0 (L ++ [e])) := by
+  obtain ⟨hp, hd, -, hc0, hch, h0, hrl, hsm, hcl', hna⟩ := hok
   obtain ⟨hp', hd'⟩ := logOn_snoc γk.lm γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) L e hp hd hc
-  exact ⟨hp', hd', hidx', hc0, hch, h0, hrl, hao, kvLogSmall_snoc γk L e hsm hsz,
-    cmpLogOk_snoc γk L e hcl' hcl⟩
+  exact ⟨hp', hd', hidx', hc0, hch, h0, hrl, kvLogSmall_snoc γk L e hsm hsz,
+    cmpLogOk_snoc γk L e hcl' hcl, fun hau => noAdminAbove_snoc γk.c0 L e (hna hau)
+      (fun rq _ _ hdec => hae hau rq hdec)⟩
 
 /-- **A granted request's commit fires its client's update** (the ghost step at the commit, in
 the mode `on`): the invariant's half of the state's ghost variable at the committed log `L`'s model
