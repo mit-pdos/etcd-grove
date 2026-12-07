@@ -31,7 +31,7 @@ theorem backend.batchTx.UnsafeForEach.wp_proof
   intro γ P W Pk b t st bk bi fn I E
   wp_start as ⟨#Hb, #Ht, Hw, #Hbk, HI, #Hf⟩
   unfold btW
-  icases Hw with ⟨Htx, Hpend, ⟨%G, Hwtx⟩⟩
+  icases Hw with ⟨Htx, Hpend, ⟨%G, Hwtx, #Hwr⟩⟩
   iunfold ownWTxG at Hwtx
   wp_auto
   wp_apply (hfe st.tx γ.db 1 (wView st.C st.S G) bk bi fn I E (fun _ => rfl)) $$ [Hwtx HI]
@@ -45,7 +45,7 @@ theorem backend.batchTx.UnsafeForEach.wp_proof
   iframe
   iexists G
   iunfold ownWTxG
-  iexact Hwtx
+  iframe Hwtx Hwr
 
 end proof
 

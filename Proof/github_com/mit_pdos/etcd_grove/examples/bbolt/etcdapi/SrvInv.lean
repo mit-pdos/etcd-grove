@@ -27,8 +27,10 @@ half is the server's thread's, then `s.mu`'s), and the phase's resources (`srvPh
 - `live c`: the database `c.γ` open (`DbCfg`: its file `c.i`, the version `c.ν0` it had when the
   log had `c.n0` commits): the record `(D_jx, D_n)` with `δ ≤ jx ≤ n ≤ jx + 1`, half of the
   committed data at the version `c.ν0 + (n - c.n0)`, `boltIno`, `boltSyncs`, the claim naming `c.i`
-  durably, and what only defragmentation uses (`srvXcl`: `boltCloser`, the server's half of the claim on
-  `db`, the claim on `db.tmp`).
+  durably, what only defragmentation uses (`srvXcl`: `boltCloser`, the server's half of the claim on
+  `db`, the claim on `db.tmp`), and a share of bbolt's writer right (`boltWr`, R4-A: `Open` gives all of it,
+  `srvOpened.law` deposits it; each writing session takes half of what is there for its `Begin(true)`, `srvWrShare`,
+  and drops what its `Commit`/`Rollback` gives back: the server never syncs `db`, so nothing needs the whole right).
 - `lent c`: as `live c`, with the half of the committed data and `srvXcl` lent (to defragmentation's
   crash-mode `DB.Close`, `DB.Close.spec` at `CloseHold.inv`).
 - `closed evs h`: the database closed (by defragmentation): the name `db` names, after every crash,
@@ -309,7 +311,8 @@ def srvPhase (j : Fs.Ino) (evs : List Ev) (δ : Nat) : SrvCell → IProp GF
       ∃ h, dbClaim j h ∗ ⌜h.cur !! dbName = some (.file i)⌝ ∗
         dbNameCrash j h (fun v => v = some (.file i) ∨ (v = none ∧ stEnd evs = ∅)))
   | .live c => iprop(srvRec j c evs δ ∗
-      bbolt.boltStateV c.γ (1 : Qp).half (stEnd evs) (c.ν0 + (nCommits evs - c.n0)) ∗ srvXcl j c)
+      bbolt.boltStateV c.γ (1 : Qp).half (stEnd evs) (c.ν0 + (nCommits evs - c.n0)) ∗ srvXcl j c ∗
+      ∃ q : Qp, bbolt.boltWr c.γ q false)
   | .lent c => srvRec j c evs δ
   | .closed evs0 h => iprop(⌜evs = evs0⌝ ∗ ∃ I : List Fs.Ino, dbClaim j h ∗
       ⌜∃ i ∈ I, h.cur !! dbName = some (.file i)⌝ ∗
@@ -461,7 +464,7 @@ abbrev srvOpenAU.law : Prop :=
 
 /-- **`Open`'s return** (opening to live, #88 ask 2): with `Open`'s post (the other half of the committed data
 `D`, the closer, `boltSyncs`, the file `i`, the server's half of the claim on `db` at `h`, now naming `i`),
-the claim on `db.tmp` (`srvBoot`'s) and the name's durable crash promise at `h` (the caller builds it: from
+the claim on `db.tmp` (`srvBoot`'s), the writer right (`boltWr γ 1 false`, R4-A) and the name's durable crash promise at `h` (the caller builds it: from
 the boot promise if `Open` found the file, from the create's commit if it created it), the cell moves from
 `opening γ i` to `live c` for a configuration `c` of `γ` and `i` (`c.ν0` the version of `D`, `c.n0` the log's
 commits). -/
@@ -472,7 +475,8 @@ abbrev srvOpened.law : Prop :=
       Fs.osNames sn.dir (.only [dbName]) (DFrac.own (1 : Qp).half) h ∗
       dbNameCrash sn.dir h (· = some (.file i)) ∗
       Fs.osNames sn.dir (.only [tmpName]) (DFrac.own 1) ht ∗
-      bbolt.boltIno γ i ∗ bbolt.boltState γ (1 : Qp).half D ∗ bbolt.boltCloser γ ∗ bbolt.boltSyncs γ ⊢
+      bbolt.boltIno γ i ∗ bbolt.boltState γ (1 : Qp).half D ∗ bbolt.boltCloser γ ∗ bbolt.boltSyncs γ ∗
+      bbolt.boltWr γ 1 false ⊢
       |NC={⊤}=> ∃ c : DbCfg, ⌜c.γ = γ ∧ c.i = i⌝ ∗ srvCell sn (1 : Qp).half (.live c)
 
 end defs
