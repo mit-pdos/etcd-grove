@@ -213,7 +213,7 @@ theorem memberBackend_phase2 (cfg : go_etcd_io.etcd.server.v3.config.ServerConfi
   icases Himg with ⟨%i, %A, %m, #Hi⟩
   iunfold bkImg at Hi
   icases Hi with ⟨#Hlb, %hp, #Hmv, #Hconf, #Hrow⟩
-  have hidx : metaIdxOf D = i := metaIdxOf_encMeta hp.2.1.1
+  have hidx : metaIdxOf D = i := metaIdxOf_encMeta (bkImage.bkImgRest_ci hp.2.1)
   rw [hidx] at hc hf
   iunfold memberCrash.memberDurOut at Hdo
   icases Hdo with ⟨Hrs, Hnv, %hdo, Hcert, #Hsd, Hcl⟩

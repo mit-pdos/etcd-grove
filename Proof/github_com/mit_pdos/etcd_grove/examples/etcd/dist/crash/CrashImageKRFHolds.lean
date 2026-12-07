@@ -183,7 +183,9 @@ theorem srvBkRow_shared (B : SrvRowsB GF) (KT KP : IProp GF) (KB : GName → Dat
 /-- An image's pure facts. -/
 theorem bkImg_pure (γ : SrvRaft) (ρ : ReqNames) (i : w64) (A : List EntryModel) (D : Data) (m : Membership) :
     bkImg (GF := GF) γ ρ i A D m ⊢ ⌜uint.Z i = uint.Z ρ.rd.raft.ai0 + A.length ∧
-      imageRestAt ρ.rd.kv γ.boot i (ρ.rd.raft.pre ++ A) D ∧
+      (imageRestAt ρ.rd.kv γ.boot i (ρ.rd.raft.pre ++ A) D ∨
+        (i = W64 0 ∧ D.lookup go!"alarm" = none ∧
+          imageRestAt ρ.rd.kv γ.boot i (ρ.rd.raft.pre ++ A) (D.insert go!"alarm" ∅))) ∧
       imageStOk (kvModel ρ.rd.kv A) (crevOf ρ.rd.kv A) ∧ bkTermRow A D⌝ := by
   unfold bkImg
   iintro ⟨-, %h, -, -, -⟩
@@ -592,7 +594,7 @@ theorem srvKeepRF_crash_law_holds (Q : OsState → OsState → Prop) : srvKeepRF
   iunfold bkImgAny at Himg
   icases Himg with ⟨%i2, %A2, %m2, #Hi⟩
   ihave %hp := bkImg_pure (hG := ⟨G, etcd_dist.atCtx L'⟩) γ B.ρo i2 A2 D2 m2 $$ Hi
-  have hidx : metaIdxOf D2 = i2 := metaIdxOf_encMeta hp.2.1.1
+  have hidx : metaIdxOf D2 = i2 := metaIdxOf_encMeta (bkImgRest_ci hp.2.1)
   rw [hidx] at hc hf
   icases crashImageR_facts (hG := ⟨G, etcd_dist.atCtx L⟩) γ.cl Sr B.σ $$ HcI with ⟨HcI, %hrf⟩
   ihave Hrow2 := snapRowB2_ofK L L' γ dd B.σ i2 γd' B.γf c f hc.1 hf.1 hrf $$ Hsd Hfa
@@ -617,7 +619,7 @@ theorem srvKeepRF_crash_law_holds (Q : OsState → OsState → Prop) : srvKeepRF
   isplitl [HrS]; · iexact HrS
   isplitr; · ipureintro; exact hr1
   isplitr; · iexact HA2
-  isplitr; · ipureintro; exact ⟨hr2.1, .inl hr2.2.1, hr2.2.2⟩
+  isplitr; · ipureintro; exact hr2
   isplitl [Hmv]; · iexact Hmv
   isplitr; · iexact Hpair
   isplitr; · iexact Hconf2

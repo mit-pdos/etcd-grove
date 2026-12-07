@@ -86,28 +86,13 @@ theorem srvRowsInit_ofImage (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoSt
   icases Hfl with ⟨%Hs, %a, %J, %i0, %cid, %iw, %hdir, Hwr, Hwh, Hheld, Hdg, Hbk, Hnd⟩
   icases Hsn with ⟨%γd, %γm, %c, ⟨%hsl, %hcb⟩, Hb2, Hsk, Hpre, Hmn⟩
   -- (D3, 2026-12-07) the stored index is `i` in both cases of the image (the alarm bucket is not the meta one)
-  have hci : dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
-      go_etcd_io.etcd.server.v3.storage.schema.ciKeyBytes = encMeta i := by
-    rcases hi.2.1 with h | ⟨-, -, h⟩
-    · exact h.1
-    · have h1 := h.1
-      rw [dget_insert] at h1
-      have hne : go!"alarm" ≠ go_etcd_io.etcd.server.v3.storage.schema.metaName := by decide
-      simpa [hne] using h1
   have hidx : metaIdxOf D = i := by
-    letI := a.ext; letI := a.semOk; letI := a.has; exact metaIdxOf_encMeta hci
-  -- (D3, 2026-12-07) SORRY: an image at index 0 without the alarm bucket gives no `bkImg` until `bkImg` gets the same
-  -- disjunct (the parallel first-start payload change, another session's); then this is `hi` again
-  have hiK : uint.Z i = uint.Z ρ.rd.raft.ai0 + A.length ∧ imageRestAt ρ.rd.kv γ.boot i (ρ.rd.raft.pre ++ A) D ∧
-      imageStOk (kvModel ρ.rd.kv A) (crevOf ρ.rd.kv A) ∧ bkImage.bkTermRow A D := by
-    obtain ⟨h1, h2 | h2, h3, h4⟩ := hi
-    · exact ⟨h1, h2, h3, h4⟩
-    · sorry
+    letI := a.ext; letI := a.semOk; letI := a.has; exact metaIdxOf_encMeta (bkImage.bkImgRest_ci hi.2.1)
   -- the image's own image facts: the payload's images and the rest's
   ihave #Himg : iprop(bkImg γ ρ i A D m) $$ []
   · iunfold bkImg
     iframe Hlog Hmv Hconf Hcw
-    ipureintro; exact hiK
+    ipureintro; exact hi
   ihave #Hany : iprop(bkImgAny γ ρ D) $$ []
   · iunfold bkImgAny
     iexists i, A, m

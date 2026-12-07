@@ -25201,3 +25201,11 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   building `bkImg` in the new case needs `bkImg`'s disjunct, so it is a marked `sorry` until that lands. No consumer
   passes the new case to an axiom.
 - **Decision.** Coordinator-E #84 7469099951 ("D3").
+- **Follow-up (2026-12-07, `bkImg`).** `bkImg` (`BackendImage.lean`) gains the same disjunct in its pure row
+  (decision #84 7468034386, 7470550615; hf0e asked us to add it 2026-12-07); `restBootBk`, `imageRestAt` unchanged.
+  `bkImgRest_ci` reads the stored index in both cases. `srvRowsInit_ofImage`'s `sorry` is closed (the disjunct carries
+  over as `hi`). Users: `crashImage_ofR` passes it through to `srvCrashImageAt`; `imageRowsK`'s and `bkImg_pure`'s
+  posts carry it (so `srvKeepRF_crash_law_holds` passes it to `srvCrashImageAtK`); `bkImgAny_not_fresh` refutes both
+  cases (neither has `members`); `memberBackend_phase2` and `srvKeepRF_crash_law_holds` read the index by
+  `bkImgRest_ci`. Reach (`etc/tcb-report.py` `nomention bkImg`/`bkImgAny`, all 10295 roots, after the edit): no axiom
+  mentions them. `tcb --check`: matches (0 sorries).

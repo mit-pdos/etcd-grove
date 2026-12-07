@@ -65,10 +65,27 @@ def bkImg (γ : SrvRaft) (ρ : ReqNames) (i : w64) (A : List EntryModel) (D : Da
     IProp GF :=
   iprop(srvRLogLb ρ.rd.raft A ∗
     ⌜uint.Z i = uint.Z ρ.rd.raft.ai0 + A.length ∧
-      imageRestAt ρ.rd.kv γ.boot i (ρ.rd.raft.pre ++ A) D ∧
+      -- (A)/(D3), 2026-12-07, #84 7468034386, 7470550615: at index 0 the db may lack the alarm bucket
+      (imageRestAt ρ.rd.kv γ.boot i (ρ.rd.raft.pre ++ A) D ∨
+        (i = W64 0 ∧ D.lookup go!"alarm" = none ∧
+          imageRestAt ρ.rd.kv γ.boot i (ρ.rd.raft.pre ++ A) (D.insert go!"alarm" ∅))) ∧
       imageStOk (kvModel ρ.rd.kv A) (crevOf ρ.rd.kv A) ∧ bkTermRow A D⌝ ∗
     (∃ u : Bool, mvcc.api.mvccImage D (kvModel ρ.rd.kv A) (crevOf ρ.rd.kv A) u) ∗
     confAt γ.cl (uint.nat i) m ∗ confRowW γ.cl i D m)
+
+/-- (A)/(D3), 2026-12-07: the stored index of `bkImg`'s data is `i` in both cases of its rest row (the alarm bucket
+is not the meta one). -/
+theorem bkImgRest_ci {γk bl L} {i : w64} {D : Data}
+    (h : imageRestAt γk bl i L D ∨
+      (i = W64 0 ∧ D.lookup go!"alarm" = none ∧ imageRestAt γk bl i L (D.insert go!"alarm" ∅))) :
+    dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
+      go_etcd_io.etcd.server.v3.storage.schema.ciKeyBytes = encMeta i := by
+  rcases h with h | ⟨-, -, h⟩
+  · exact h.1
+  · have h1 := h.1
+    rw [dget_insert] at h1
+    have hne : go!"alarm" ≠ go_etcd_io.etcd.server.v3.storage.schema.metaName := by decide
+    simpa [hne] using h1
 
 /-- `D` is an image at some index. -/
 def bkImgAny (γ : SrvRaft) (ρ : ReqNames) (D : Data) : IProp GF :=
@@ -89,18 +106,27 @@ theorem bkImgAny_not_fresh (γ : SrvRaft) (ρ : ReqNames) (D : Data)
     bkImgAny (GF := GF) γ ρ D ⊢ False := by
   unfold bkImgAny bkImg
   iintro ⟨%i, %A, %m, _Hl, %h, _Hk, _Hc, _Hw⟩
-  obtain ⟨-, ⟨-, -, hL, -⟩, -, -⟩ := h
-  have hm := bkRestAtNAL_other hL go!"members" (by decide) (by simp [auth.authBkts]) (by decide)
+  obtain ⟨-, hr, -, -⟩ := h
   have hs := restModel_isSome ρ.rd.kv.c0 γ.boot (ρ.rd.raft.pre ++ A) go!"members"
     (by simp [restBoot, restBootBk, (by decide : go!"members_removed" ≠ go!"members"),
       (by decide : go!"cluster" ≠ go!"members")])
-  unfold bkRestOf at hm
-  rw [← hm] at hs
   have hne : go_etcd_io.etcd.server.v3.storage.schema.metaName ≠ go!"members" := by
     decide
-  rcases hD with rfl | rfl
-  · simp at hs
-  · simp [hne] at hs
+  have hna : go!"alarm" ≠ go!"members" := by decide
+  -- (A)/(D3) in both cases the rest buckets' data lacks `members`
+  rcases hr with ⟨-, -, hL, -⟩ | ⟨-, -, ⟨-, -, hL, -⟩⟩
+  · have hm := bkRestAtNAL_other hL go!"members" (by decide) (by simp [auth.authBkts]) (by decide)
+    unfold bkRestOf at hm
+    rw [← hm] at hs
+    rcases hD with rfl | rfl
+    · simp at hs
+    · simp [hne] at hs
+  · have hm := bkRestAtNAL_other hL go!"members" (by decide) (by simp [auth.authBkts]) (by decide)
+    unfold bkRestOf at hm
+    rw [← hm] at hs
+    rcases hD with rfl | rfl
+    · simp [hna] at hs
+    · simp [hne, hna] at hs
 
 /-! ### The backend's client laws on a crash payload `KB` (generic; the backend applies them) -/
 
@@ -242,7 +268,7 @@ theorem crashImage_ofR (k : SrvKN GF) (id : w64) (dd : GoString) (r' : GName) (S
   isplitl [HrS]; · iexact HrS
   isplitr; · ipureintro; exact ⟨rfl, hc0⟩
   isplitr; · iapply e1; iexact HA
-  isplitr; · ipureintro; exact ⟨hi1, .inl hi2, hi3⟩
+  isplitr; · ipureintro; exact ⟨hi1, hi2, hi3⟩
   isplitl [Hmv]; · iexact Hmv
   isplitr; · iexact Hpair
   isplitr; · iexact Hconf
