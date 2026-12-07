@@ -7,8 +7,9 @@ What the open backend keep at the payload `srvKBF` (`KeepB`'s body, `BackendKeep
 the `db` file `k.i0`, taken out of the crash rest, left as `dbLeft i0 blank` or as `bbolt.fileInitC i0`, the bytes
 a crash inside `Open`'s `init` leaves (bbolt's `fileHoldsMDurCI`'s second arm).
 
-`memberBackendF0.law` (`MemberFirstF0e.lean`) asks for `dbLeft` alone, which this cannot give (S3c's finding,
-`/shared/tmp/zeldovich-proving-3/hf0e/helper-s3c-progress.md`):
+`memberBackendF0.law` (`MemberFirstF0e.lean`) asks for `dbLeft` alone, which this could not give before `dbLeft`
+gained the `fileInitC` arm (hF0e S3d, 2026-12-06; `memberBackendF0_law_bodyF` now gives the law at `KeepB`'s body
+over `srvKBF`). S3c's finding (`/shared/tmp/zeldovich-proving-3/hf0e/helper-s3c-progress.md`):
 * bbolt's crash record exists while its crash invariant is at phase `init` (the crash-mode `Open` commits its
   caller's update at the create, `open_alloc_initG`), and `init`'s end changes nothing the record sees (`syncPrem`'s
   `bR a ⊣⊢ bR a'`), so the crash's `init` arm cannot be refuted from the record, at either `blank`;
@@ -48,7 +49,7 @@ theorem srvKBF_tie_dbLeft (L L' : GooseLocalGS GF) (k : SrvKN GF) (blank : Bool)
       bbolt.fileHoldsMDur (hG := ⟨G, etcd_dist.atCtx L'⟩) i D -∗ dbLeft (hG := ⟨G, etcd_dist.atCtx L'⟩) i blank := by
   iintro HK Ht Hf
   unfold dbLeft
-  iright
+  iright; iright
   iexists D
   iframe Hf
   cases blank
@@ -154,6 +155,25 @@ theorem keepBF_crash_left (L L' : GooseLocalGS GF) (V' : Hist) (k : SrvKN GF) (Q
     iright
     ihave Hf' := bbolt.fileHoldsMDurC_dur (hG := ⟨G, etcd_dist.atCtx L'⟩) k.i0 Dn $$ Hf'
     iapply srvKBF_tie_dbLeft L L' k blank Dn k.i0 $$ HK Ht Hf'
+
+/-- (hF0e S3d, 2026-12-06) **`memberBackendF0.law` at `KeepB`'s body over `srvKBF`** (`KeepB` with `srvKBF` in
+place of `srvKB`, the hF0e plan's D1, not wired yet): `keepBF_crash_left`, whose `fileInitC` leftover is `dbLeft`'s
+second arm. -/
+theorem memberBackendF0_law_bodyF :
+    memberBackendF0.law (G := G) (fun L k =>
+      letI : HeapGS HasLC.hasLC GF := ⟨G, etcd_dist.atCtx L⟩
+      iprop(∃ (γ : BNames) (P : BParams) (W Pk : IProp GF) (IC : Data → IProp GF) (gic γt : GName),
+        ⌜γ.db = k.γb⌝ ∗ cmtInvKc γ P W Pk k.i0 (srvKBF k) IC gic γt ∗ token γt ∗ £ 1 ∗ srvDbName k)) := by
+  intro L L' V' k Q blank hQ
+  iintro Hk Ht Hcr Hr
+  imod keepBF_crash_left L L' V' k Q blank hQ $$ Hk Ht Hcr Hr with ⟨%i0, %hi, Hr, Hd⟩
+  imodintro
+  iexists i0
+  iframe Hr
+  isplitr; · ipureintro; exact hi
+  icases Hd with (Hi | Hd)
+  · unfold dbLeft; iright; ileft; iexact Hi
+  · iexact Hd
 
 end f0i
 
