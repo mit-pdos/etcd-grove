@@ -31,12 +31,12 @@ theorem time.runtimeNano.atomic_wp_proof
   intro r Q
   wp_start as ⟨#Hlb, HAU⟩
   wp_auto
-  wp_apply (wp_now r Q) $$ [$Hlb $HAU] as %sec %nsec %mono ⟨%-, %Hle, #Hlb', ⟨%τ', %n, HQ⟩⟩
+  wp_apply (wp_now r Q) $$ [$Hlb $HAU] as %sec %nsec %mono ⟨%-, %Hle, #Hlb', ⟨%τ', HQ⟩⟩
   wp_if_destruct
   · wp_end
     isplitr
     · ipureintro; word
-    iexists mono, τ', n
+    iexists mono, τ'
     iframe Hlb' HQ
     ipureintro
     refine ⟨Hle, ?_⟩
@@ -45,7 +45,7 @@ theorem time.runtimeNano.atomic_wp_proof
   · wp_end
     isplitr
     · ipureintro; word
-    iexists mono, τ', n
+    iexists mono, τ'
     iframe Hlb' HQ
     ipureintro
     refine ⟨Hle, ?_⟩

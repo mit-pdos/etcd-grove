@@ -200,20 +200,27 @@ theorem leaseGrantReq_recvU_recv (l : Loc) (m : w64 × w64) :
   unfold leaseGrantReqRecvU leaseGrantReqRecvOwnU
   simp only [pbLeaseGrantReqO_ownC_eq]
   unfold leaseGrantReqOwnC leaseGrantReqOwnAt leaseGrantReqOwnV
-  iintro ⟨%Hnn, %c, ⟨%sc, %v, Hl, ⟨-, %Hv⟩, -⟩, %Hm⟩
+  iintro ⟨%Hnn, %c, ⟨%sc, %v, Hl, ⟨⟨%du, Hus⟩, %Hv⟩, -⟩, %Hm⟩
   obtain ⟨h1, h2, -⟩ := Hv
   subst Hm
   icases typedPointsto_split _ _ _ $$ Hl with Hl
   simp only [TypedPointsto.typedPointstoDef]
-  icases Hl with ⟨-, HT, HI, -, -, -⟩
+  icases Hl with ⟨-, HT, HI, HU, -, -⟩
   imod (typedPointsto_dfractional (GF := GF) _ v.TTL').dfractional_persist _ $$ HT with #HT
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HU with #HU
+  imod ownSlice_persist _ _ _ $$ Hus with #Hus
   imodintro
   simp only [leaseGrantReqToM]
   rw [← h1, ← h2]
   isplitr
   · isplitr
     · ipureintro; exact Hnn
+    isplitr
     · iexact HT
+    iexists c.uf
+    unfold EtcdPb.pbUfRo
+    iexists v.unknownFields'
+    iframe HU Hus
   · iexact HI
 
 open Iris.ProofMode in
@@ -317,12 +324,18 @@ theorem leaseRevokeReq_recvU_recv (l : Loc) (m : w64) :
   unfold leaseRevokeReqRecvU
   simp only [pbLeaseRevokeReqC_roC]
   unfold leaseRevokeReqRoC leaseRevokeReqCells leaseRevokeReqFields
-  iintro ⟨%c, ⟨%Hnn, #Hc, -, -⟩, %Hm⟩
+  iintro ⟨%c, ⟨%Hnn, #Hc, #Hm', -⟩, %Hm⟩
   subst Hm
   simp only [leaseRevokeReqToM]
+  iunfold pbMsg at Hm'
+  icases Hm' with ⟨-, #Hu, -⟩
   isplitr
   · ipureintro; exact Hnn
+  isplitr
   · iexact Hc
+  iexists c.uf
+  unfold EtcdPb.pbUfRo
+  iexact Hu
 
 open Iris.ProofMode in
 /-- **The lease-revoke request model, restated, is protobuf's codec at `pbLeaseRevokeReqC`** (given the

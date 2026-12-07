@@ -38,7 +38,7 @@ call's resources, `srvRdCall`; the stream's context `ctx`, `rangeStreamCtx`), on
 whose `Send` is a contract (`streamSendOk rs Ψ Ξ`, its errors ones `togRPCError` takes).
 
 **Every chunk it sends passed the check** (auth-mediation M3): `Send`'s precondition `Ψ resp` is
-given, through the caller's `□ (∀ resp, rangeChunkOut o cid mid resp -∗ rangeStreamPassed s E n tok o
+given, through the caller's `□ (∀ resp, rangeChunkOut o cid mid resp -∗ rangeStreamPassed ρ.kv.au s E n tok o
 -∗ Ψ resp)`, for a chunk of `o`'s range with its header `nil` or filled (`rangeChunkOut`) and the
 passed check of `o`'s `[key, end)` at a state no older than `n` (`rangeStreamPassed`, what
 `EtcdServer.RangeStream` states; the check is made once, before the first page:
@@ -58,16 +58,16 @@ abbrev v3rpc.kvServer.RangeStream.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
       v3rpc.kvServerIs p s A cid mid nt ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-      isServerReqM E.authOn s E ρ ∗ isServerReadM E.authOn s E γr ∗ srvAuthLb s E ∗
+      isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗ srvAuthLb s E ∗
       auth.authPubLbM E.authMode n ∗ srvRdCall s E γr c ∗
       rangeStreamCtx rs ctx ∗ context.isContext ctx cd ∗ context.libCtxOk ctx ∗
-      □ (⌜E.authOn = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) ∗
+      □ (⌜ρ.kv.au = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) ∗
       traceutil.ctxTraceIs ctx ot ∗ traceutil.ownTraceOpt ot te ∗
       rangeRequestOwn r o ∗
       v3rpc.streamSendOk rs Ψ Ξ ∗
       □ (∀ (resp : Loc) (e : GoInterface), ⌜e ≠ GoInterface.nil⌝ -∗ Ξ resp e -∗
           Ξ resp e ∗ v3rpc.srvErrIs e) ∗
-      □ (∀ resp : Loc, v3rpc.rangeChunkOut o cid mid resp -∗ rangeStreamPassed s E n tok o -∗
+      □ (∀ resp : Loc, v3rpc.rangeChunkOut o cid mid resp -∗ rangeStreamPassed ρ.kv.au s E n tok o -∗
           Ψ resp) }}
     (App (App (Val (p @!! go.GoType.PointerType v3rpc.kvServer.ty @!! go!"RangeStream")) (Val #r))
       (Val #rs))

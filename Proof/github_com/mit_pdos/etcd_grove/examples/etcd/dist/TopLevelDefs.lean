@@ -315,7 +315,7 @@ def etcdSteps : Nat := 2 ^ 48
 
 /-! ## The ghost state the statements' Iris premise is stated at -/
 
-attribute [local instance] etcdNetExts etcdNetExtsSemantics etcdNetExtsInterp etcdNetExts_hasClock
+attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNetExts_hasClock
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std in
 /-- **The functors** the proofs' ghost state is over (until 2026-11-25 also the statements' Iris premise

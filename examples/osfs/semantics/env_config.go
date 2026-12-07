@@ -75,7 +75,13 @@ import (
 //     TestNoIoErrProtectedSymlinks, TestNoIoErrProtectedRegular; the
 //     idmapped mount, seccomp and fanotify: from the kernel source
 //     (fs/namei.c may_create's fsuidgid_has_mapping; kernel/seccomp.c;
-//     fs/notify/fanotify), not measured).
+//     fs/notify/fanotify), not measured). The clause is stated for files
+//     and directories whose modes grant the owner that access; the
+//     program's own creates and mkdirs keep it so, since the models are
+//     stuck on a create whose perm lacks owner rw or a mkdir whose mode
+//     lacks owner rwx (etcd-grove#88, 2026-12-06; meta_perm_owner.go:
+//     measured as nobody, such modes give EACCES on the later open or
+//     walk).
 //
 // Outside C (xfs, data=journal, 1-2 KiB blocks, other kernels): not
 // described until tested on their own.

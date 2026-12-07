@@ -1,12 +1,13 @@
 /-
 Lean-first (no Rocq counterpart).
 
-The proof of `Gen`: `RandomUint64`, then `genFrom`'s input, boxed.
+The proof of `Gen`: `genFrom` of `RandomUint64` and `Full()`'s sizes, its input boxed.
 -/
 module
 
 public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Gen
 public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.genFrom
+public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Full
 public import Perennial.Proof.github_com.goose_lang.primitive.Link
 
 @[expose] public section
@@ -29,18 +30,27 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Assumptions]
 
-theorem Gen.wp_proof (wp_genFrom : genFrom.spec (GF := GF) (hG := hG)) :
+theorem Gen.wp_proof (wp_Full : Full.spec (GF := GF) (hG := hG))
+    (wp_genFrom : genFrom.spec (GF := GF) (hG := hG)) :
     Gen.spec (GF := GF) (hG := hG) := by
   unfold Gen.spec lintest.genSpec
-  iintro %id
+  iintro #Hpkg %id
   wp_start as _
   wp_auto
-  wp_apply github_com.goose_lang.primitive.wp_RandomUint64 as %n _
-  wp_apply wp_genFrom n as %x %Hx
+  wp_apply wp_Full
+  wp_apply wp_genFrom (functions github_com.goose_lang.primitive.RandomUint64 []) $$ [] as %x %m ⟨#Hx, %Hm⟩
+  · imodintro
+    unfold rndSpec
+    iintro !> %Φ' - HΦ'
+    iapply github_com.goose_lang.primitive.wp_RandomUint64 $$ [] HΦ'
+    itrivial
   iapply HΦ
   imodintro
-  ipureintro
-  exact ⟨x, rfl, Hx⟩
+  unfold genInOk
+  iexists x, m
+  isplitr
+  · ipureintro; exact ⟨rfl, Hm⟩
+  · iexact Hx
 
 end proof
 

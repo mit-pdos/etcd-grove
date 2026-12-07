@@ -6,7 +6,8 @@ etcd's table. Unlinked: its hypotheses `Serve_dist.kvNR.law` (part (ii)) and `Se
 `ServeOffLinked.lean`) are laws (`ServeOffLaws.lean`). Once they are, `Serve_dist.spec_of_split` gives
 `Serve_dist.spec` from this theorem and the auth-on half `Serve_dist.specOn`, which stays the axiom.
 
-The steps: `memberUpL`'s parts; `serveViews_off` (the auth-off server views and `srvAuthLb`); `etcdAddrAt`'s
+The steps: `memberUpL`'s parts (the server views at `ρ.kv.au = false` and `srvAuthLb`; until no-mode N3 m5a,
+2026-12-06, at `E.authOn = false`, through `serveViews_off`); `etcdAddrAt`'s
 `addrProto` (`grpcAddrAt_proto`); `Serve` at the set address (`etcdstart.Serve.specAt`), whose ghost step builds
 the right to serve etcd's table (`grpcServeTokAt`: the server's configuration being built on the open listener,
 its distinct names and `grpcServes`, from `servesOff.law`; `grpcRepliesFit`; the address fact itself).
@@ -45,12 +46,10 @@ theorem Serve_dist.wp_proofOff
   obtain ⟨Hms, Hbuq, Hfit, HL, Hcg⟩ := Hp
   have Htb : threadBound GF ≤ 2 ^ 28 := ThreadBoundLe.le (GF := GF) (2 ^ 28)
   iunfold etcdstart.memberUpL at Hm
-  icases Hm with ⟨%E, %cfg, %γw, %Hpm, #Hpool, #Hrev, -, #Hreq, #Hrd, Hgo, Hlg, Hrr, Hwb, #Hsf, Hbemu,
+  icases Hm with ⟨%E, %cfg, %γw, %Hpm, #Hpool, #Hrev, -, #HreqM, #HrdM, #Hlb, Hgo, Hlg, Hrr, Hwb, #Hsf, Hbemu,
     Hpc, #Hlr, -, #Hcca⟩
-  obtain ⟨-, Hon, Hlg', Htos, Hwpi, Hls⟩ := Hpm
-  ihave ⟨%Hv, #HreqM, #HrdM, #Hlb⟩ := etcdstart.serveViews_off s E { ρ with wait := γw } ρ.rd $$ [Hreq Hrd]
-  · iframe #
-  obtain ⟨-, Hany⟩ := Hv
+  obtain ⟨-, Hau, ⟨γa, HEa⟩, Hlg', Htos, Hwpi, Hls, Hmto⟩ := Hpm
+  have Hany : E.authMode ≠ .any := by rw [HEa]; intro h; cases h
   ihave #Hpv : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc $$ []
   · iPkgInit
   ihave #Psrv : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver $$ []
@@ -58,8 +57,8 @@ theorem Serve_dist.wp_proofOff
   -- (FIT (A) step 2) the member's pin, from the cluster's (its KV names `kvCongr` to the view's)
   ihave #Hpin : kvWlIs ρ.rd.kv wl $$ []
   · rw [kvWlIs_congr Hcg.wlg, ← kvWlIsM_false, ← hA]; iexact HpinΓ
-  ihave #HpinM : kvWlIsM E.authOn ρ.rd.kv wl $$ []
-  · rw [Hon, kvWlIsM_false]; iexact Hpin
+  ihave #HpinM : kvWlIsM ρ.kv.au ρ.rd.kv wl $$ []
+  · rw [Hau, kvWlIsM_false]; iexact Hpin
   iunfold etcdAddrAtW at Ha
   icases Ha with ⟨%σ, #Hga⟩
   ihave ⟨%P, %P', #Hap⟩ := grpcAddrAt_proto a (etcdSvcW (GF := GF) Γ wl mid) $$ Hga
@@ -69,9 +68,9 @@ theorem Serve_dist.wp_proofOff
   · iframe Hz Hwb Hlg Hbemu Hgo
     iframe #
     isplitr
-    · ipureintro; exact ⟨Htos, Hwpi, Hms, Hbuq, Hany, Htb⟩
+    · ipureintro; exact ⟨Htos, Hwpi, Hms, Hbuq, Hany, Htb, Hmto⟩
     iintro %gs %lis %cid %mid' %R Hup
-    imod (h_servesOff h_kvNR Hms s a { ρ with wait := γw } E cfg mid Γ wl γn gs lis cid mid' R hA hlp Hon
+    imod (h_servesOff h_kvNR Hms s a { ρ with wait := γw } E cfg mid Γ wl γn gs lis cid mid' R hA hlp Hau
         Hls Hcg HL Hfit) $$ [Hrr Hpc Hup] with ⟨%c, %svcs, Hnew, Hlis, %Hnd, Hsv⟩
     · iframe Hrr Hpc Hup
       iframe #

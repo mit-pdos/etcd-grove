@@ -65,10 +65,27 @@ def bkImg (γ : SrvRaft) (ρ : ReqNames) (i : w64) (A : List EntryModel) (D : Da
     IProp GF :=
   iprop(srvRLogLb ρ.rd.raft A ∗
     ⌜uint.Z i = uint.Z ρ.rd.raft.ai0 + A.length ∧
-      imageRestAt ρ.rd.kv γ.boot i (ρ.rd.raft.pre ++ A) D ∧
+      -- (A)/(D3), 2026-12-07, #84 7468034386, 7470550615: at index 0 the db may lack the alarm bucket
+      (imageRestAt ρ.rd.kv γ.boot i (ρ.rd.raft.pre ++ A) D ∨
+        (i = W64 0 ∧ D.lookup go!"alarm" = none ∧
+          imageRestAt ρ.rd.kv γ.boot i (ρ.rd.raft.pre ++ A) (D.insert go!"alarm" ∅))) ∧
       imageStOk (kvModel ρ.rd.kv A) (crevOf ρ.rd.kv A) ∧ bkTermRow A D⌝ ∗
     (∃ u : Bool, mvcc.api.mvccImage D (kvModel ρ.rd.kv A) (crevOf ρ.rd.kv A) u) ∗
     confAt γ.cl (uint.nat i) m ∗ confRowW γ.cl i D m)
+
+/-- (A)/(D3), 2026-12-07: the stored index of `bkImg`'s data is `i` in both cases of its rest row (the alarm bucket
+is not the meta one). -/
+theorem bkImgRest_ci {γk bl L} {i : w64} {D : Data}
+    (h : imageRestAt γk bl i L D ∨
+      (i = W64 0 ∧ D.lookup go!"alarm" = none ∧ imageRestAt γk bl i L (D.insert go!"alarm" ∅))) :
+    dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
+      go_etcd_io.etcd.server.v3.storage.schema.ciKeyBytes = encMeta i := by
+  rcases h with h | ⟨-, -, h⟩
+  · exact h.1
+  · have h1 := h.1
+    rw [dget_insert] at h1
+    have hne : go!"alarm" ≠ go_etcd_io.etcd.server.v3.storage.schema.metaName := by decide
+    simpa [hne] using h1
 
 /-- `D` is an image at some index. -/
 def bkImgAny (γ : SrvRaft) (ρ : ReqNames) (D : Data) : IProp GF :=
@@ -89,18 +106,27 @@ theorem bkImgAny_not_fresh (γ : SrvRaft) (ρ : ReqNames) (D : Data)
     bkImgAny (GF := GF) γ ρ D ⊢ False := by
   unfold bkImgAny bkImg
   iintro ⟨%i, %A, %m, _Hl, %h, _Hk, _Hc, _Hw⟩
-  obtain ⟨-, ⟨-, -, hL⟩, -, -⟩ := h
-  have hm := bkRestAtL_other hL go!"members" (by decide) (by decide)
+  obtain ⟨-, hr, -, -⟩ := h
   have hs := restModel_isSome ρ.rd.kv.c0 γ.boot (ρ.rd.raft.pre ++ A) go!"members"
     (by simp [restBoot, restBootBk, (by decide : go!"members_removed" ≠ go!"members"),
       (by decide : go!"cluster" ≠ go!"members")])
-  unfold bkRestOf at hm
-  rw [← hm] at hs
   have hne : go_etcd_io.etcd.server.v3.storage.schema.metaName ≠ go!"members" := by
     decide
-  rcases hD with rfl | rfl
-  · simp at hs
-  · simp [hne] at hs
+  have hna : go!"alarm" ≠ go!"members" := by decide
+  -- (A)/(D3) in both cases the rest buckets' data lacks `members`
+  rcases hr with ⟨-, -, hL, -⟩ | ⟨-, -, ⟨-, -, hL, -⟩⟩
+  · have hm := bkRestAtNAL_other hL go!"members" (by decide) (by simp [auth.authBkts]) (by decide)
+    unfold bkRestOf at hm
+    rw [← hm] at hs
+    rcases hD with rfl | rfl
+    · simp at hs
+    · simp [hne] at hs
+  · have hm := bkRestAtNAL_other hL go!"members" (by decide) (by simp [auth.authBkts]) (by decide)
+    unfold bkRestOf at hm
+    rw [← hm] at hs
+    rcases hD with rfl | rfl
+    · simp [hna] at hs
+    · simp [hne, hna] at hs
 
 /-! ### The backend's client laws on a crash payload `KB` (generic; the backend applies them) -/
 
@@ -206,10 +232,10 @@ theorem crashImage_ofR (k : SrvKN GF) (id : w64) (dd : GoString) (r' : GName) (S
     memberCrash.memberDurOut k.γ id k.νk S σ l ∗ memberImageRowsR k dd σ i A D m ∗
       walFilesC { k.h.toWalA with W := W' } id k.cid σ Hc true ∗
       walDanglingValid k.γ.cl (k.γ.snapLoc id) Hc ∗
-      snapDirKeep (config.snapDirOf dd) k.γd (srvImageM k.γ.authOn k.γ)
+      snapDirKeep (config.snapDirOf dd) k.γd (srvImageM k.γ)
         (fun j => monoNatLbOwn k.γm (uint.nat j + 1)) ∗
       -- (F1 option 2, 2026-12-04) and the restart prefix's handle (`snapDir_crash.law`'s)
-      snapDirPre (config.snapDirOf dd) k.γd (srvImageM k.γ.authOn k.γ)
+      snapDirPre (config.snapDirOf dd) k.γd (srvImageM k.γ)
         (fun j => monoNatLbOwn k.γm (uint.nat j + 1)) ∗
       ghostMapAuth r' 1 (∅ : GMap Loc MemStorNamesRec) ⊢
     srvCrashImageAt { k.γ with reg := r' }
@@ -219,15 +245,15 @@ theorem crashImage_ofR (k : SrvKN GF) (id : w64) (dd : GoString) (r' : GName) (S
         A := .rfl
   have e2 : ghostMapAuth (GF := GF) r' 1 (∅ : GMap Loc MemStorNamesRec) ⊢
       (letI : MemStorReg GF := ⟨({ k.γ with reg := r' } : SrvRaft).reg⟩; memStorRegAuth ∅) := .rfl
-  have e3 : snapDirKeep (GF := GF) (config.snapDirOf dd) k.γd (srvImageM k.γ.authOn k.γ)
+  have e3 : snapDirKeep (GF := GF) (config.snapDirOf dd) k.γd (srvImageM k.γ)
         (fun j => monoNatLbOwn k.γm (uint.nat j + 1)) ⊢
       snapDirKeep (config.snapDirOf dd) k.γd
-        (srvImageM ({ k.γ with reg := r' } : SrvRaft).authOn { k.γ with reg := r' })
+        (srvImageM { k.γ with reg := r' })
         (fun j => monoNatLbOwn k.γm (uint.nat j + 1)) := .rfl
-  have e3p : snapDirPre (GF := GF) (config.snapDirOf dd) k.γd (srvImageM k.γ.authOn k.γ)
+  have e3p : snapDirPre (GF := GF) (config.snapDirOf dd) k.γd (srvImageM k.γ)
         (fun j => monoNatLbOwn k.γm (uint.nat j + 1)) ⊢
       snapDirPre (config.snapDirOf dd) k.γd
-        (srvImageM ({ k.γ with reg := r' } : SrvRaft).authOn { k.γ with reg := r' })
+        (srvImageM { k.γ with reg := r' })
         (fun j => monoNatLbOwn k.γm (uint.nat j + 1)) := .rfl
   have e4 : ∀ c, snapRowB2 (GF := GF) k.γ dd σ i k.γd c ⊢
       snapRowB2 ({ k.γ with reg := r' } : SrvRaft) dd σ i k.γd c := fun _ => .rfl

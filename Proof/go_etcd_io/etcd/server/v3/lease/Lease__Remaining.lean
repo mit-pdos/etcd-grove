@@ -96,24 +96,29 @@ theorem lease.Lease.Remaining.wp_proof
       iunfold remainingOf; ileft; ipureintro; exact Hd
     · -- otherwise: the read, within the drift bound of the anchor
       imod leaseAnchor_bound oa $$ Hanc with #Hlb
-      wp_apply (hUntil (anchorBound oa) e (fun τ' n mono => iprop(realTimeLb τ' ∗
-          ⌜∀ a, oa = some a → Clock.clockPairOk (a.mono, a.τ) (mono, τ')⌝)))
-          $$ [$Htime $Hlb] as %d ⟨%mono, %s, %τ', %n, ⟨#Hτ, %Hp⟩, -, %Hr, #Hs, %Hd⟩
+      wp_apply (hUntil (anchorBound oa) e (fun τ' _ => iprop(realTimeLb τ')))
+          $$ [$Htime $Hlb] as %d ⟨%mono, %s, %τ', #Hτ, #Hlbm, %Hr, #Hs, %Hd⟩
       · iunfold Clock.readAU
-        iintro %mono %τ' %n %Hr #Hn Hprev Ho
+        iintro %mono %τ' %prev %Hr %Hprev %HR Ho
         ihave #Hτ := ownRealTime_lb τ' $$ Ho
-        ihave %Hp : ⌜∀ a, oa = some a → Clock.clockPairOk (a.mono, a.τ) (mono, τ')⌝ $$ []
-        · rcases oa with _ | a
-          · ipureintro; intro a h; cases h
-          · icases leaseAnchor_some_elim a $$ Hanc with ⟨#Ha, -, -⟩
-            ihave %Hd := hDrift a.n n (a.mono, a.τ) (mono, τ') $$ [Ha Hn]
-            · isplitl; · iexact Ha
-              · iexact Hn
-            ipureintro; intro a' h; cases h; exact Hd
         imodintro
         dsimp only
         iframe Ho Hτ
-        ipureintro; exact Hp
+      -- the read, within the drift bound of the anchor (the interim drift law)
+      ihave %Hp : ⌜∀ a, oa = some a → Clock.clockPairOk (a.mono, a.τ) (mono, τ')⌝ $$ []
+      · rcases oa with _ | a
+        · ipureintro; intro a h; cases h
+        · icases leaseAnchor_some_elim a $$ Hanc with ⟨#Ham, #Hat, -⟩
+          ihave %Hd := hDrift (a.mono, a.τ) (mono, τ') $$ [Ham Hat Hlbm Hτ]
+          · iunfold Clock.bootReading
+            isplitl [Ham Hat]
+            · isplitl [Ham]
+              · iexact Ham
+              · iexact Hat
+            · isplitl [Hlbm]
+              · iexact Hlbm
+              · iexact Hτ
+          ipureintro; intro a' h; cases h; exact Hd
       -- the anchor's `startNano` is the one `Until` read
       ihave %Hsa : ⌜∀ a, oa = some a → s = a.s⌝ $$ []
       · rcases oa with _ | a

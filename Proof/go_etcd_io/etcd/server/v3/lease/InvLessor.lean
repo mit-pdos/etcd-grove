@@ -1113,11 +1113,12 @@ def leaseItemsOwn (l : Loc) (I : GMap LeaseItem w64) (id : w64) : IProp GF :=
   iprop(∃ (sm : Loc) (S : GMap LeaseItem Unit), lsF go!"itemSet" l ↦{DFrac.own (1 : Qp).half} sm ∗
     sm ↦${DFrac.own (1 : Qp).half} S ∗ ⌜itemsFor I id S⌝)
 
-/-- **The clock facts of an anchor `a`** (needs the clock extension): this boot's `a.n`-th reading of
-this machine's clock, `a.mono` at real time `a.τ` (`machineReadingAt`, S2's), a bound of the clock
-(`machineClockLb a.mono`), and `time`'s `startNano` `a.s`. -/
+/-- **The clock facts of an anchor `a`** (needs the clock extension): a bound of this boot's clock
+(`machineClockLb a.mono`), real time reached at the reading (`realTimeLb a.τ`), and `time`'s
+`startNano` `a.s`. (Since S2's minimal state, 2026-12-07, there is no ghost record of the reading itself:
+`Clock.bootReading`, `notes/lease-timing-s5.md` §14.) -/
 def anchorAt [hX : HasExt clockExt] (a : Clock.ClockAnchor) : IProp GF :=
-  iprop(machineReadingAt a.n (a.mono, a.τ) ∗ machineClockLb a.mono ∗
+  iprop(machineClockLb a.mono ∗ realTimeLb a.τ ∗
     globalAddr _root_.Perennial.time.startNano ↦□ a.s)
 
 instance anchorAt_persistent [HasExt clockExt] (a : Clock.ClockAnchor) :
@@ -1146,14 +1147,14 @@ theorem leaseAnchor_none_intro : ⊢ leaseAnchor (GF := GF) none := by
   itrivial
 
 theorem leaseAnchor_some_elim [HasExt clockExt] (a : Clock.ClockAnchor) :
-    leaseAnchor (GF := GF) (some a) ⊢ machineReadingAt a.n (a.mono, a.τ) ∗
-      machineClockLb a.mono ∗ globalAddr _root_.Perennial.time.startNano ↦□ a.s := by
+    leaseAnchor (GF := GF) (some a) ⊢ machineClockLb a.mono ∗ realTimeLb a.τ ∗
+      globalAddr _root_.Perennial.time.startNano ↦□ a.s := by
   simp only [leaseAnchor, anchorAt]
   iintro ⟨%hX, H⟩
   iexact H
 
 theorem leaseAnchor_some_intro [hX : HasExt clockExt] (a : Clock.ClockAnchor) :
-    machineReadingAt a.n (a.mono, a.τ) ∗ machineClockLb a.mono ∗
+    machineClockLb a.mono ∗ realTimeLb a.τ ∗
       globalAddr _root_.Perennial.time.startNano ↦□ a.s ⊢ leaseAnchor (GF := GF) (some a) := by
   simp only [leaseAnchor, anchorAt]
   iintro H
@@ -1171,7 +1172,7 @@ theorem leaseAnchor_bound [HasExt clockExt] (oa : Option Clock.ClockAnchor) :
   · iintro -
     iapply machineClockLb_min
   · iintro H
-    icases leaseAnchor_some_elim a $$ H with ⟨-, #Hlb, -⟩
+    icases leaseAnchor_some_elim a $$ H with ⟨#Hlb, -, -⟩
     imodintro
     iexact Hlb
 

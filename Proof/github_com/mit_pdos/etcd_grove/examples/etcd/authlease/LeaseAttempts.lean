@@ -144,7 +144,7 @@ theorem ttl_attempt_seen (s : Loc) (E : apply.AEnv GF) (γl : GName) (γa : auth
   iexists n
   iexists m
   iframe Hn Hm
-  iintro %r %_ - Hck
+  iintro %r %_ - Hck -
   ihave Hs := akTokSeen_md γa who conn c md hout ⊤ CoPset.subseteq_top $$ Hmd Htok
   iapply HΦ $$ %r %(auth.mdTokenOf md) Hs Hck
 
@@ -168,7 +168,7 @@ theorem ttl_attempt_refuted (s : Loc) (E : apply.AEnv GF) (γl : GName) (γa : a
   iexists n
   iexists m
   iframe Hn Hm
-  iintro %r %_ - Hck
+  iintro %r %_ - Hck -
   ihave Hs := akTokSeen_md γa who conn c md hout ⊤ CoPset.subseteq_top $$ Hmd Htok
   iapply Hno $$ %_ %_ %r Hs Hck
 

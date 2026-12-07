@@ -36,8 +36,9 @@ theorem EtcdServer.checkLeaseTimeToLiveKeys.wp_proof
     (hAI : EtcdServer.AuthInfoFromCtx.spec (GF := GF) (hG := hG))
     (hAS : EtcdServer.AuthStore.spec (GF := GF) (hG := hG)) :
     EtcdServer.checkLeaseTimeToLiveKeys.spec (GF := GF) (hG := hG) := by
-  intro s E ctx cd tok keys kbs n
-  wp_start as ⟨#Hau, #Hlb, #Hpub, #Hctx, #Hlib, #HtokC, HRD, Hks, Hkbs⟩
+  intro s E ctx cd tok au keys kbs n
+  wp_start as ⟨#Hau, #Hlb, #Hpub, #Hctx, #Hlib, #HtokA, #Hdis, HRD, Hks, Hkbs⟩
+  ihave #HtokC := auth.tokGate_of_au au E.authMode (GoInterface.ok ctx) tok $$ [$HtokA $Hdis]
   -- the keys' bytes, named
   ihave ⟨%ks, HL⟩ := Perennial.big_sepL_exists_to_sepL2
     (fun _ (kb : GoSlice) (k : List w8) => iprop(kb ↦* k ∗ ⌜sint.Z kb.len < 2 ^ 63 - 1⌝)) kbs $$ Hkbs

@@ -47,7 +47,7 @@ abbrev lease.Lease.expired.spec : Prop :=
     (App (Val (l @!! go.GoType.PointerType Lease.ty @!! go!"expired")) (Val #()))
   {{ (b : Bool), RET #b; leaseMetaAt id l q e oa ∗ levelTok leaseLvl ∗
       ⌜b = true → ¬ leasesNoExpiry⌝ ∗
-      (⌜b = false⌝ ∨ ∃ τn : Rat, realTimeLb τn ∗ ⌜∀ E, realExpiry e oa = some E → E ≤ τn⌝) }}
+      (⌜b = false⌝ ∨ ∃ τn : Nat, realTimeLb τn ∗ ⌜∀ E, realExpiry e oa = some E → E ≤ (τn : Rat)⌝) }}
 
 end spec
 

@@ -57,8 +57,8 @@ namespace etcd_dist
 
 open go_etcd_io.raft.v3 go_etcd_io.etcd.server.v3.etcdserver Robustness Fs
 
-attribute [local instance] etcdNetExts etcdNetExtsSemantics etcdNetExtsInterp etcdNetExts_hasIdIssue
-  etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSem etcdNetExts_hasClock
+attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNetExts_hasIdIssue
+  etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSemStall etcdNetExts_hasClock
 
 /-- The witness member: `putget_safe`'s witness member `putgetd`. -/
 def witnessMember : Member :=
@@ -296,15 +296,15 @@ theorem machine_state [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] 
 theorem start_state [GoGlobalContext] [lctx : GoLocalContext] {σ : state}
     (h : (∃ n, typed.nameOk n = true ∧ σ = memberState n) ∨ σ = witnessClientσ) :
     Fresh lctx σ ∧ extsInitLocal σ initGlobal := by
-  -- (etcd_safe crash line, D4a) `etcdFsSem`'s `initLocal` is `FsInit`: given explicitly, so a
+  -- (etcd_safe crash line, D4a) `etcdFsSemStall`'s `initLocal` is `FsInit`: given explicitly, so a
   -- member's start needs its name's `nameOk` (`memberRoots_init`)
   rcases h with ⟨n, hn, rfl⟩ | rfl
   · exact ⟨fresh_freshState _, trivial, memberRoots_init hn,
       by first | trivial | rfl | (simp <;> trivial),
-      by first | trivial | exact ⟨trivial, ⟨rfl, rfl, rfl, rfl⟩, trivial⟩ | exact ⟨trivial, trivial⟩ | (constructor <;> trivial)⟩
+      by first | trivial | exact ⟨trivial, rfl, trivial⟩ | exact ⟨trivial, trivial⟩ | (constructor <;> trivial)⟩
   · exact ⟨fresh_freshState _, trivial, fsInit_fsOneRoot _ etcd_putget_dist.tmp_rootForm,
       by first | trivial | rfl | (simp <;> trivial),
-      by first | trivial | exact ⟨trivial, ⟨rfl, rfl, rfl, rfl⟩, trivial⟩ | exact ⟨trivial, trivial⟩ | (constructor <;> trivial)⟩
+      by first | trivial | exact ⟨trivial, rfl, trivial⟩ | exact ⟨trivial, trivial⟩ | (constructor <;> trivial)⟩
 
 theorem initGlobal_init : extsInitGlobal initGlobal := by exts_init
 

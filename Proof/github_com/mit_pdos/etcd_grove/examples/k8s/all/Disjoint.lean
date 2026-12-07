@@ -29,7 +29,7 @@ open Iris Iris.BI go_etcd_io.raft.v3 etcdstart
 
 section pure
 
-attribute [local instance] etcdNetExts etcdNetExtsSemantics etcdNetExtsInterp etcdNetExts_hasIdIssue
+attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNetExts_hasIdIssue
   etcdNetExts_hasFs etcdNetExts_hasNet etcdNetExts_hasClock
 
 /-- **The program's addresses are distinct.** -/

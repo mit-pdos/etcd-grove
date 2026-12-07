@@ -1,21 +1,16 @@
 /-
-**Interim** (etcd-grove#90, S5 stage A; since the S2 swap of 2026-12-06 the clock's only interim
-assumption, `notes/lease-timing-s5.md` §11-§12): the drift bound between any two readings of one boot
-(`Clock.readingDrift.law`), as an axiom over S2's ghost readings (`machineReadingAt`, Perennial's
-`GooseLang/Ext/Clock/Specs.lean`). S2 carries no drift bound, by design: the drift assumption is
-S3's, a step condition on consecutive readings of a boot over the execution's clock log
-(`clockLog`). S3's transfer discharges this law: inside S2's state interpretation, which holds each
-boot's whole history of readings (`clockLocalCtx`'s list), the step condition over that history gives
-every pair by `Clock.driftOk_iff_step` (`GooseLang/Ext/Clock/DriftLemmas.lean`), with S2's real times as
-S3's labelling (#90 7465041541).
+**Interim, unproved** (etcd-grove#90, S5; `notes/lease-timing-s5.md` §11-§14): the drift bound between
+any two readings of one boot (`Clock.readingDrift.law`), over the interim token `Clock.bootReading`. S2
+carries no drift bound, by design, and since its minimal state (2026-12-07) no history of a boot's
+readings either: a reading's atomic update (`wp_clockNowAU`) gives the boot's previous reading and the
+step condition `R prev new` of a restricted semantics (`ClockStepSat R`), but only to the caller of that
+read. The lease's anchor and its expiry check are not consecutive readings, and the readings between them
+are made by code that does not go through the lease's update (zap, gRPC, raft's ticker, the lessor's own
+`scheduleCheckpointIfNeeded`), so a history kept by the lease proof cannot chain the step bounds. The
+bound needs a history in S2's state interpretation (`notes/perennial-changes.md`).
 
-What uses it: the lease's `Remaining` (its anchor reading against the expiry check's, which are not
-consecutive and between which it does not see the other readings), and `time.now.atomic_wp_proof`
-(the step from the previous reading that `Clock.readAU` gives a caller: `Clock.driftOk_of_pair`).
-
-As a law over ghost state it is stronger than what S3 will give (a fact of S2's state interpretation,
-not of every ghost name a proof could construct a `HeapGS` around); its replacement by S3's transfer
-removes that too.
+What uses it: the lease's `Remaining` (its anchor reading against the expiry check's), and through it
+`Lease.expired`. (`time.now.atomic_wp_proof` no longer does: its update passes S2's step facts through.)
 -/
 module
 
@@ -34,14 +29,13 @@ section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt clockExt]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 
-/-- **Retired as an axiom (2026-12-07): its statement is very likely inconsistent.** A ghost-only
-entailment over every `HeapGS` lets a proof build ghost readings around a history of its choosing and
-violate the bound (#90 7468003714, 7468021634; `notes/lease-timing-s5.md` §13, the near-miss). It stays
-here as a `sorry` so the proofs that take `readingDrift.law` as a hypothesis (the lease's `Remaining`,
-`time.now.atomic_wp_proof`) still compile, are visibly unfinished and cannot land. It goes when S2's
-clock gives the bound inside the read's atomic update (the Perennial change on `lease-clock`: clock specs
-over a restricted semantics, the boot's whole history in the state), and those proofs take it from there.
-Never make this an axiom again. -/
+/-- **Retired as an axiom (2026-12-07): its statement is false** (since S2's minimal state its tokens are
+lower bounds, `bootReading (clockMinReading, 0)` always holds; before, a ghost-only entailment over every
+`HeapGS`: #90 7468003714, 7468021634; `notes/lease-timing-s5.md` §13, the near-miss). It stays here as a
+`sorry` so the proof that takes `readingDrift.law` as a hypothesis (the lease's `Remaining`) still
+compiles, is visibly unfinished and cannot land. It goes when the clock's state interpretation keeps the
+boot's readings and the read's atomic update gives the bound against them (§14), and `Remaining` takes it
+from there. Never make this an axiom. -/
 theorem interim_readingDrift_law : readingDrift.law (GF := GF) (hG := hG) := by
   sorry
 

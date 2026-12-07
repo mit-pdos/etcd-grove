@@ -1,6 +1,6 @@
 /- Lean-first (no Rocq counterpart).
 
-`workloadKeys()` (etcd_txnlin.go): a new slice of the workload's keys (`wks`).
+`workloadKeys()` (txnwork.go): a new slice of the workload's keys (`wksL`).
 -/
 module
 
@@ -16,7 +16,6 @@ namespace etcd_txnlin
 
 open Iris Iris.BI github_com.mit_pdos.etcd_grove.examples.lib.txnwork
 
-
 section spec
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
@@ -26,9 +25,9 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Assu
 
 /-- See the file header. -/
 abbrev workloadKeys.spec : Prop :=
-  {{ (True : IProp GF) }}
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.txnwork }}
     (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.txnwork.workloadKeys)) (Val #()))
-  {{ (out : GoSlice), RET #out; out ↦* wks ∗ ownSliceCap GoString out (DFrac.own 1) }}
+  {{ (out : GoSlice), RET #out; out ↦* wksL ∗ ownSliceCap GoString out (DFrac.own 1) }}
 
 end spec
 

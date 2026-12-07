@@ -455,13 +455,13 @@ variable [sem : go.Semantics]
 
 /-- An auth error variable's error is an `*errorString` whose cell holds one of the package's
 messages. -/
-theorem authErrVarIs_cell (err : GoInterface) (hne : err ≠ GoInterface.nil) :
-    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ⊢ authErrVarIs err -∗
+theorem authErrVarAnyIs_cell (err : GoInterface) (hne : err ≠ GoInterface.nil) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ⊢ authErrVarAnyIs err -∗
       ∃ (x : Loc) (m : GoString),
         ⌜err = interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #x ∧
           m ∈ go_etcd_io.etcd.server.v3.auth.authErrMsgs.map Prod.snd⌝ ∗ EtcdGrove.errStrCell x m := by
   iintro #Hpkg #Ha
-  iunfold authErrVarIs at Ha
+  iunfold authErrVarAnyIs at Ha
   icases Ha with (%Hn | ⟨%g, %e, %Hg, #Hge, %He⟩)
   · exact absurd Hn hne
   obtain ⟨⟨g', m⟩, hmem, rfl⟩ := List.mem_map.1 Hg.1
@@ -478,17 +478,26 @@ theorem authErrVarIs_cell (err : GoInterface) (hne : err ≠ GoInterface.nil) :
   refine ⟨?_, List.mem_map_of_mem (f := Prod.snd) hmem⟩
   rw [He]; exact Heq
 
+theorem authErrVarIs_cell (err : GoInterface) (hne : err ≠ GoInterface.nil) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ⊢ authErrVarIs err -∗
+      ∃ (x : Loc) (m : GoString),
+        ⌜err = interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #x ∧
+          m ∈ go_etcd_io.etcd.server.v3.auth.authErrMsgs.map Prod.snd⌝ ∗ EtcdGrove.errStrCell x m := by
+  iintro #Hpkg #Ha
+  ihave #Hy := authErrVarAnyIs_of_authErrVarIs err $$ Ha
+  iapply authErrVarAnyIs_cell err hne $$ Hpkg Hy
+
 /-- **The read path's errors are not auth error variables** (auth-guard-completeness G3, G0's check):
 `readErrIs`'s (a context error, `ErrStopped`, `ErrLeaderChanged`, `ErrTimeout`) and `authErrVarIs`'s
 are `errors.New` errors of different messages (or, for `DeadlineExceeded`, of another type). -/
-theorem readErrIs_authErrVarIs (err : GoInterface) :
+theorem readErrIs_authErrVarAnyIs (err : GoInterface) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.errors ⊢
-      readErrIs err -∗ authErrVarIs err -∗ ⌜err = GoInterface.nil⌝ := by
+      readErrIs err -∗ authErrVarAnyIs err -∗ ⌜err = GoInterface.nil⌝ := by
   iintro ⟨#Hpa, #Hpe⟩ #Hr #Ha
   by_cases hne : err = GoInterface.nil
   · ipureintro; exact hne
-  ihave ⟨%x, %m, ⟨%Hx, %Hm⟩, #Hcell⟩ := authErrVarIs_cell err hne $$ Hpa Ha
+  ihave ⟨%x, %m, ⟨%Hx, %Hm⟩, #Hcell⟩ := authErrVarAnyIs_cell err hne $$ Hpa Ha
   have hm : ∀ m', m' ∉ go_etcd_io.etcd.server.v3.auth.authErrTexts → m ≠ m' := by
     intro m' h' heq; subst heq; apply h'
     rw [← go_etcd_io.etcd.server.v3.auth.authErrMsgs_snd]; exact Hm
@@ -541,6 +550,14 @@ theorem readErrIs_authErrVarIs (err : GoInterface) :
   · iexfalso
     iapply (hvar go_etcd_io.etcd.server.v3.etcdserver.errors.ErrTimeout go!"etcdserver: request timed out"
       (by unfold go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs; simp) (by decide)) $$ HEC Ht Hcell
+
+theorem readErrIs_authErrVarIs (err : GoInterface) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.errors ⊢
+      readErrIs err -∗ authErrVarIs err -∗ ⌜err = GoInterface.nil⌝ := by
+  iintro #Hp #Hr #Ha
+  ihave #Hy := authErrVarAnyIs_of_authErrVarIs err $$ Ha
+  iapply readErrIs_authErrVarAnyIs err $$ Hp Hr Hy
 
 /-- **The authenticated-user check never refuses for permission**: `authedWhy`'s errors are
 `ErrUserEmpty` and `ErrInvalidAuthToken`, apart from `ErrPermissionDenied` (what excludes 3.6.9's

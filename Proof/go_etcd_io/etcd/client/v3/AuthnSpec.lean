@@ -1,5 +1,6 @@
 /-
-etcd's spec of `Auth.Authenticate` with auth on (`etcdAuthenticateSpec`): moved out of
+etcd's spec of `Auth.Authenticate` with auth on (`etcdAuthenticateSpec`; its metadata form with the
+error description's content and the store's check, `etcdAuthenticateSpecMd`, #84 part 2 (a3)): moved out of
 `AuthnServedOn.lean` (2026-11-18), whose served theorems are over linked results, so that the specs
 naming it import no linked result (CLAUDE.md, "Import tiers").
 -/
@@ -69,6 +70,34 @@ at the message types). -/
 def etcdAuthenticateSpec (γa : auth.AuthNames) :
     GrpcSpec (GF := GF) pbAuthenticateRequest pbAuthenticateResponse :=
   etcdAuthenticateSpecW γa
+
+/-- **etcd's `Authenticate` with auth on at `γa`, at the call's metadata** (#84 part 2 (a3)): a reply's token was
+issued to the user named, whose password the store checked (`passwordChecked … nil`: auth on, the user present at
+`rev`); an error's description is `ErrAuthNotEnabled`'s gRPC one (`authNotEnabledDesc`, the one `getToken` turns
+into a success with no token, `client.go:299`) only if auth was off at some recorded state of `γa`; other
+descriptions say nothing. -/
+def etcdAuthenticateSpecWMd (γa : auth.AuthNames) :
+    GrpcMd → GoString × GoString → (GoString → IProp GF) → (GoString → IProp GF) → IProp GF :=
+  fun _md m Φ Ψe => iprop(
+    (□ ∀ d, (⌜d = go_etcd_io.etcd.cache.v3.authNotEnabledDesc⌝ -∗ auth.enabledVerdict (.on γa) false) -∗ Ψe d) ∗
+    ∀ t, auth.tokIssued γa t m.1 -∗ (∃ rev : w64, auth.passwordChecked (.on γa) m.1 rev GoInterface.nil) -∗ Φ t)
+
+/-- The plain spec is the metadata form at every metadata (its caller gives every error's `Ψe`). -/
+theorem etcdAuthenticateSpecWMd_of (γa : auth.AuthNames) (md : GrpcMd) (m : GoString × GoString)
+    (Φ : GoString → IProp GF) (Ψe : GoString → IProp GF) :
+    (□ ∀ d, Ψe d) ∗ etcdAuthenticateSpecW γa m Φ ⊢ etcdAuthenticateSpecWMd γa md m Φ Ψe := by
+  unfold etcdAuthenticateSpecW etcdAuthenticateSpecWMd
+  iintro ⟨#HΨ, H⟩
+  isplitr
+  · iintro !> %d -
+    iapply HΨ
+  · iintro %t Ht -
+    iapply H $$ Ht
+
+/-- `etcdAuthenticateSpecWMd` at the messages' models. -/
+def etcdAuthenticateSpecMd (γa : auth.AuthNames) :
+    GrpcSpecMd (GF := GF) pbAuthenticateRequest pbAuthenticateResponse :=
+  etcdAuthenticateSpecWMd γa
 
 end proofs
 

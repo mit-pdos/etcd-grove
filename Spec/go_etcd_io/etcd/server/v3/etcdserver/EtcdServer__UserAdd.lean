@@ -50,7 +50,8 @@ discharges the proposer's `pwSure` (the auth plan's E2t, E2u). The proposal is t
 `authRaftOk` for the response type `*pb.AuthUserAddResponse`, for any such model of the request
 (the persistent `Hraft`), as for the other Auth entry points (`EtcdServer.UserGrantRole.spec`);
 the outcome: the hashing's error, before any proposal (`nil`, the error, one the gRPC layer
-takes, `applyErrIs`, and `P` back), or `authEntryOut`. -/
+takes, `applyErrIs`, and `P` back), or `authEntryOut`.
+Its own `unknownFields` read-only (`apply.ufRoIs`; F1's fix, 2026-12-06, `notes/specs-only/ledger.md`: `proto.MarshalIRR` copies them when the request is proposed; its nested messages' are its predicate's). -/
 abbrev EtcdServer.UserAdd.spec : Prop :=
   ∀ (s : Loc) (ctx : GoInterfaceOk) (ast : GoInterfaceOk) (r : Loc) (name pw hpw : GoString)
     (o : Loc) (b : Bool) (P : IProp GF) (Q : Loc → GoInterface → IProp GF),
@@ -58,6 +59,7 @@ abbrev EtcdServer.UserAdd.spec : Prop :=
       structFieldRef EtcdServer go!"authStore" s ↦□ GoInterface.ok ast ∗
       bcryptCostOk ast ∗
       ⌜r ≠ null⌝ ∗ structFieldRef etcdserverpb.AuthUserAddRequest go!"Name" r ↦□ name ∗
+      apply.ufRoIs etcdserverpb.AuthUserAddRequest r ∗
       structFieldRef etcdserverpb.AuthUserAddRequest go!"Password" r ↦ pw ∗
       structFieldRef etcdserverpb.AuthUserAddRequest go!"HashedPassword" r ↦ hpw ∗
       structFieldRef etcdserverpb.AuthUserAddRequest go!"Options" r ↦□ o ∗ auth.userOptsAt o b ∗

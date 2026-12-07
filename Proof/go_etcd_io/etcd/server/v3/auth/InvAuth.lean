@@ -1113,20 +1113,44 @@ abbrev curN : Namespace := nroot.@"authCur"
 `sync.rfrac` (`beCurM`). -/
 abbrev rdDep : Qp := sync.rfrac.half.half.half
 
+/-- **The store closed off** (no-mode N3 m5a, 2026-12-06, design (c)): the admin side's half of the
+history (`authHistHalf`, so it grows no more), every recorded state disabled. No reader is let in
+then: a reader enters `lockedReadTx`'s section only after `IsAuthEnabled()` answered true
+(`enabledVerdict (.on γa) true`, a recorded enabled state: `authHistOff_verdict`). -/
+def authHistOff (γa : AuthNames) : IProp GF :=
+  iprop(∃ hs : List AuthState, authHistHalf γa hs ∗ ⌜∀ st ∈ hs, st.enabled = false⌝)
+
+/-- A closed-off store has recorded no enabled state. -/
+theorem authHistOff_verdict (γa : AuthNames) :
+    authHistOff (GF := GF) γa ∗ enabledVerdict (.on γa) true ⊢ False := by
+  unfold authHistOff enabledVerdict
+  iintro ⟨⟨%hs, Hh, %Hd⟩, %i, %st, #Hs, %Hen⟩
+  ihave %Hl := authHistHalf_lookup γa hs i st $$ [$Hh $Hs]
+  have := Hd st (List.mem_of_getElem? Hl)
+  rw [this] at Hen; cases Hen
+
 /-- **The store's currency** (mode `on γa`; R-D2, 2026-11-04): `K` tokens in all (the tickets'
 authority, discarded: `authRdTotal`), `n` of them deposited by the readers in their section, each
 with a piece of the backend's name (`rdDep`); the invariant's quarter of the current backend's name
 `γc` (the apply thread holds a half, `authWHeld`, and `beP` a quarter); and either the currency
 less the readers' `curEps K` each (live), or (abandoned) the apply thread's half of the name with
-every token and no reader in. -/
+every token and no reader in. (No-mode N3 m5a, 2026-12-06, design (c):) a reader in is one an
+enabled state let in (`enabledVerdict`), and the store abandoned may hold, in place of every token,
+the store closed off (`authHistOff`): no reader enters it either. -/
 def curInv (γa : AuthNames) : IProp GF :=
   iprop(∃ (K n : Nat) (γc : AuthBkNames), ownTokAuthDfrac γa.rdt DFrac.discard K ∗
     ownToks γa.rdt n ∗ ([∗list] _x ∈ List.replicate n (), authBkCur γa rdDep γc) ∗
+    (⌜n = 0⌝ ∨ enabledVerdict (.on γa) true) ∗
     authBkCur γa (1 : Qp).half.half γc ∗
-    (authCur γc (curFrac K n) ∨ (authBkCur γa (1 : Qp).half γc ∗ ownToks γa.rdt K ∗ ⌜n = 0⌝)))
+    (authCur γc (curFrac K n) ∨
+      (authBkCur γa (1 : Qp).half γc ∗ (ownToks γa.rdt K ∨ authHistOff γa) ∗ ⌜n = 0⌝)))
+
+instance enabledVerdict_on_timeless (γa : AuthNames) (b : Bool) :
+    Timeless (enabledVerdict (GF := GF) (.on γa) b) := by
+  simp only [enabledVerdict, authStateAt]; infer_instance
 
 instance curInv_timeless (γa : AuthNames) : Timeless (curInv (GF := GF) γa) := by
-  unfold curInv authBkCur authCur; infer_instance
+  unfold curInv authBkCur authCur authHistOff authHistHalf; infer_instance
 
 /-- The currency's invariant (persistent). -/
 def authCurInv (γa : AuthNames) : IProp GF := inv curN (curInv γa)
@@ -2487,7 +2511,7 @@ theorem recover_swap (M : AuthMode) (γc₀ γc γ1 : AuthBkNames) :
     iunfold authCurInv at Hci'
     iinv Hci' with >Hi Hclose
     iunfold curInv at Hi
-    icases Hi with ⟨%K, %n, %γ', #Hauth, Htoks, Hdeps, Hq, Hrest⟩
+    icases Hi with ⟨%K, %n, %γ', #Hauth, Htoks, Hdeps, -, Hq, Hrest⟩
     icombine Hb0 Hb1 gives %h1_
     obtain ⟨-, h1⟩ := h1_
     subst h1
@@ -2515,6 +2539,8 @@ theorem recover_swap (M : AuthMode) (γc₀ γc γ1 : AuthBkNames) :
           iframe Hauth Htoks Hq
           isplitr
           · simp only [List.replicate]; iapply BigSepL.bigSepL_nil.2; itrivial
+          isplitr
+          · ileft; ipureintro; rfl
           ileft; rw [curFrac_0]; iexact Hcu
         imodintro
         iframe HT Hb0 Hcu0 Hb1 Hci
@@ -3105,19 +3131,20 @@ deposits a token and half of its piece of the name (its ticket bounds the reader
 positive); it finds the invariant live then and on its return (the abandoned invariant holds every
 token, and the reader keeps one), and on its return its deposit there (the currency is not whole). -/
 theorem beCurM_lend (M : AuthMode) (γc : AuthBkNames) :
-    ⊢ beCurM (GF := GF) M sync.rfrac γc -∗ rdTicketM M ={⊤}=∗ ∃ q : Qp, authCurM M q γc ∗
+    ⊢ beCurM (GF := GF) M sync.rfrac γc -∗ rdTicketM M -∗ enabledVerdict M true ={⊤}=∗
+      ∃ q : Qp, authCurM M q γc ∗
       (authCurM M q γc ={⊤}=∗ beCurM M sync.rfrac γc ∗ rdTicketM M) := by
   cases M with
   | on γa =>
     simp only [beCurM, rdTicketM, authCurM]
-    iintro ⟨Hb, #Hci⟩ Ht
+    iintro ⟨Hb, #Hci⟩ Ht #Hev
     ihave #Hci' := Hci
     iunfold authCurInv at Hci'
     iinv Hci' with >Hi Hclose
     iunfold curInv at Hi
-    icases Hi with ⟨%K, %n, %γ', #Hauth, Htoks, Hdeps, Hq, Hrest⟩
+    icases Hi with ⟨%K, %n, %γ', #Hauth, Htoks, Hdeps, -, Hq, Hrest⟩
     icases toks_bound γa.rdt K 2 n $$ Hauth Ht Htoks with ⟨%hle, Ht, Htoks⟩
-    icases Hrest with (Hcu | ⟨-, Hab, -⟩)
+    icases Hrest with (Hcu | ⟨-, (Hab | Hoff), -⟩)
     · icombine Hb Hq gives %hγ_
       obtain ⟨-, hγ⟩ := hγ_
       subst hγ
@@ -3141,6 +3168,8 @@ theorem beCurM_lend (M : AuthMode) (γc : AuthBkNames) :
         · simp only [List.replicate]
           iapply BigSepL.bigSepL_cons.2
           iframe Hbd Hdeps
+        isplitr
+        · iright; iexact Hev
         ileft; unfold authCur; iexact Hcu
       imodintro
       iexists (curEps K)
@@ -3150,7 +3179,7 @@ theorem beCurM_lend (M : AuthMode) (γc : AuthBkNames) :
       iinv Hci' with >Hi Hclose
       all_goals try exact fun _ _ => CoPset.mem_full
       iunfold curInv at Hi
-      icases Hi with ⟨%K', %n', %γ'', #Hauth', Htoks, Hdeps, Hq, Hrest⟩
+      icases Hi with ⟨%K', %n', %γ'', #Hauth', Htoks, Hdeps, -, Hq, Hrest⟩
       unfold authCur
       icombine Hauth Hauth' gives %hK_
       obtain ⟨-, hK⟩ := hK_
@@ -3159,7 +3188,7 @@ theorem beCurM_lend (M : AuthMode) (γc : AuthBkNames) :
       icombine Hbk Hq gives %hγ_
       obtain ⟨-, hγ⟩ := hγ_
       subst hγ
-      icases Hrest with (Hcu | ⟨-, Hab, -⟩)
+      icases Hrest with (Hcu | ⟨-, (Hab | Hoff), -⟩)
       · cases n' with
         | zero =>
           -- no deposit: the whole currency there, beside the reader's part
@@ -3183,6 +3212,8 @@ theorem beCurM_lend (M : AuthMode) (γc : AuthBkNames) :
             iunfold curInv
             iexists K, m, γc
             iframe Hauth Htoks Hdeps Hq
+            isplitr
+            · iright; iexact Hev
             ileft; unfold authCur; iexact Hcu
           imodintro
           iframe Hci
@@ -3193,11 +3224,16 @@ theorem beCurM_lend (M : AuthMode) (γc : AuthBkNames) :
           iframe Ht1 Ht2
       · icases toks_bound γa.rdt K 1 K $$ Hauth Ht2 Hab with ⟨%hbad, -, -⟩
         exfalso; omega
+      · -- closed off: no enabled state recorded, yet one let the reader in
+        iexfalso
+        iapply authHistOff_verdict γa $$ [$Hoff $Hev]
     · icases toks_bound γa.rdt K 2 K $$ Hauth Ht Hab with ⟨%hbad, -, -⟩
       exfalso; omega
+    · iexfalso
+      iapply authHistOff_verdict γa $$ [$Hoff $Hev]
   | offN _ =>
     simp only [beCurM, rdTicketM, authCurM]
-    iintro - -
+    iintro - - -
     imodintro
     iexists 1
     isplitr
@@ -3207,7 +3243,7 @@ theorem beCurM_lend (M : AuthMode) (γc : AuthBkNames) :
     isplitl [] <;> itrivial
   | any =>
     simp only [beCurM, rdTicketM, authCurM]
-    iintro - -
+    iintro - - -
     imodintro
     iexists 1
     isplitr
@@ -3260,7 +3296,7 @@ theorem authRd_abandon (stp : Loc) (R : IProp GF) (γa : AuthNames) (N : Nat) (T
   iunfold authCurInv at Hci
   iinv Hci with >Hi Hclose
   iunfold curInv at Hi
-  icases Hi with ⟨%K', %n, %γ', #Hauth, Htoks, Hdeps, Hq, Hrest⟩
+  icases Hi with ⟨%K', %n, %γ', #Hauth, Htoks, Hdeps, -, Hq, Hrest⟩
   icombine Hauth0 Hauth gives %hK_
   obtain ⟨-, hK⟩ := hK_
   subst hK
@@ -3277,8 +3313,12 @@ theorem authRd_abandon (stp : Loc) (R : IProp GF) (γa : AuthNames) (N : Nat) (T
       iunfold curInv
       iexists (2 * N), 0, T
       iframe Hauth0 Htoks Hdeps Hq
+      isplitr
+      · ileft; ipureintro; rfl
       iright
-      iframe Hb Ht
+      iframe Hb
+      isplitl [Ht]
+      · ileft; iexact Ht
       ipureintro; rfl
     iunfold authBkLife at Hlife
     icases Hlife with ⟨#Hret, #Hrel, -⟩
@@ -3295,6 +3335,61 @@ theorem authRd_abandon (stp : Loc) (R : IProp GF) (γa : AuthNames) (N : Nat) (T
       iapply (ghostVar_split_half γa.bk 1 T).2
       iframe Hb Hh
     iapply authBkCur_excess γa _ T T $$ Hw Hq
+
+/-- **The store closed off** (mode `on γa`; no-mode N3 m5a, 2026-12-06, design (c); the stop of a
+server whose deployment never enables auth): with the admin side's half of the history, every
+recorded state disabled (`authHistOff`), the apply thread's half of the backend `T`'s name and `T`
+retired (`authBkLife`'s retire, or `authBkLend`'s retirement keeping the observation), the
+backend's lifecycle gives the realization's share `K` back, with no reader's ticket: a reader in
+`lockedReadTx`'s section was let in by an enabled state (`curInv`'s `enabledVerdict`), which the
+history does not have, so none is in; the currency's invariant gives the whole currency and is
+left closed off (no reader enters it again, and `Recover` is impossible, the apply thread's half of
+the name kept there). Go: with auth never enabled, `CheckPassword`, `isOpPermitted` and
+`IsAdminPermitted` return at `IsAuthEnabled()` before `lockedReadTx` (`server/auth/store.go`). -/
+theorem authRd_abandon_off (γa : AuthNames) (T : AuthBkNames) (K : IProp GF) :
+    ⊢ authCurInv γa -∗ authHistOff γa -∗ authBkCur γa (1 : Qp).half T -∗ authRetired T -∗ authBkLife γa T K
+      ={⊤}=∗ K := by
+  iintro #Hci Hoff Hb Hretd #Hlife
+  iunfold authCurInv at Hci
+  iinv Hci with >Hi Hclose
+  iunfold curInv at Hi
+  icases Hi with ⟨%K', %n, %γ', #Hauth, Htoks, Hdeps, #Hv, Hq, Hrest⟩
+  icases Hv with (%hn | #Hev)
+  · subst hn
+    icombine Hb Hq gives %hγ_
+    obtain ⟨-, hγ⟩ := hγ_
+    subst hγ
+    icases Hrest with (Hcu | ⟨Hh, -, -⟩)
+    · rw [curFrac_0]
+      imod Hclose $$ [Htoks Hdeps Hq Hb Hoff] with -
+      · inext
+        iunfold curInv
+        iexists K', 0, T
+        iframe Hauth Htoks Hdeps Hq
+        isplitr
+        · ileft; ipureintro; rfl
+        iright
+        iframe Hb
+        isplitl [Hoff]
+        · iright; iexact Hoff
+        ipureintro; rfl
+      iunfold authBkLife at Hlife
+      icases Hlife with ⟨-, #Hrel, -⟩
+      imod Hrel $$ [Hretd Hcu] with ⟨HK, -⟩
+      · iframe Hretd Hcu
+      imodintro
+      iexact HK
+    · -- abandoned or closed already: the apply thread's half and the invariant's make the whole,
+      -- beside its quarter
+      iexfalso
+      ihave Hw : authBkCur γa 1 T $$ [Hb Hh]
+      · unfold authBkCur
+        iapply (ghostVar_split_half γa.bk 1 T).2
+        iframe Hb Hh
+      iapply authBkCur_excess γa _ T T $$ Hw Hq
+  · -- a reader in: an enabled state recorded, which the closed-off history does not have
+    iexfalso
+    iapply authHistOff_verdict γa $$ [$Hoff $Hev]
 
 /-- **What an `ErrAuthNotEnabled` error says** (#84 part 2, (P), coordinator-E #84 7447546812; moved here from `Reads.lean` for (a4)'s
 `authenticated`, 2026-12-06): if

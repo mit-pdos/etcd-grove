@@ -12,20 +12,26 @@ only: no law, no proof). Over `SrvInv.lean` (the generation's invariant and its 
   does not bound lengths, so a request `reqsOk` admits a key over `MaxKeySize`, whose `Put` fails and
   the server panics; the checker never sends one (its names are one letter, its keys one or two, its
   values at most `maxVal`). The note's "W3b–e texts" asks for `opFits` in `reqsOk`.
-* `srvSnap s` (persistent): the server's directory and its snapshot lock `s.snapMu`, whose resource
-  (`snapRes`) is the claim on the name `snap` (absent or any file), with the directory's path and a
-  share of its call permission.
+* `keyInv sn R dir γs`: the directory's whole call permission (an `rmdir` under it needs it whole), lent to
+  a snapshot (under `s.snapMu`, with a reader's token `srvRd`) or to the writer (with `srvShare 1`'s half of
+  the key token `sn.key`), never to both (#88 7460783217, 7460858457; the lock order: H46's log).
+* `srvSnapAt s sn R dir j γs`, `srvSnap s` (persistent): the server's directory, its key invariant and its
+  snapshot lock `s.snapMu`, whose resource (`snapRes`) is the claim on the name `snap` (absent or any
+  node; `J`'s claim if it holds a directory `J`), with the directory's path and `γs`'s half.
+* `srvRd s sn r`: a reader's token, the share `r` of the key token with the snapshot context: what
+  `server.runOp` and `server.snapshot` take, lent from `srvShare` by the holders of the read lock.
 * `srvGenCtx g sn c` (persistent): generation `g`'s invariants (`srvCtx`, `logCtx`, `clkCtx`) and the
   facts of the open database `c` (`c.γ.ns = dbN`, the laws' premise; `boltSyncs`, `boltIno`, which
   `srvReset.law` took until H24 dropped its interim premise, 2026-12-06, and no law takes now).
 * `srvShare s g sn c q`: what a reader of `s.mu` holds (the lock's fractional resource `srvMuR`, at
-  `q`): the field `s.db` at `q`, the database it holds open as `c.γ` (`isBolt`), and the fraction
-  `q / 2` of the generation's cell at `live c` (the lock holds half of the cell, `srvCtx` the other).
+  `q`): the field `s.db` at `q`, the database it holds open as `c.γ` (`isBolt`), the fraction
+  `q / 2` of the generation's cell at `live c` (the lock holds half of the cell, `srvCtx` the other), and
+  the fraction `q / 2` of its key token with the snapshot context (the lock holds half, `keyInv` the other).
 * `srvMu s g sn` (persistent): `s.mu` guards `srvMuR s g sn` (`isRWMutexGuard`), its reader tokens in
   a thread pool at level 0 (B10's levels: `s.mu` at 0, `db` at 1, a snapshot's `sdb` at 2), with the
   directory `s.dir`, OsFs's shared invariant and `PathFits (dir/db.tmp)` outside the guard and, inside
-  (`srvMuR`, fractional), shares of the directory's path and call permission: what `server.defrag`'s
-  path calls need. Defragmentation's exclusive part (`boltCloser`, the server's half of the claim on
+  (`srvMuR`, fractional), shares of the directory's path; outside, the snapshot context, whose key invariant
+  lends the call permission to the writer: what `server.defrag`'s path calls need. Defragmentation's exclusive part (`boltCloser`, the server's half of the claim on
   `db`, the claim on `db.tmp`) is `srvXcl`, in the cell's `live` phase (`SrvInv.lean`), which only the
   holder of the whole cell (the write lock's half and the invariant's) can take (#88 7454673781).
 * `convS c k rs ans`: the server's end of the conversation `k` on the accepted connection `c`: the
@@ -89,6 +95,22 @@ end pure
 /-- The namespace of `s.mu`'s reader-token pool. -/
 def srvMuN : Namespace := etcdapiN.@"srvmu"
 
+/-- The namespace of the directory's key invariant (`keyInv`). -/
+def keyN : Namespace := etcdapiN.@"key"
+
+/-- A fraction as a countable code (its numerator and denominator), for the ghost variable that records
+the snapshot's deposited reader token in `keyInv`. -/
+def qpCode (r : Qp) : Nat × Nat := (r.val.num.toNat, r.val.den)
+
+theorem qpCode_inj {r r' : Qp} (h : qpCode r = qpCode r') : r = r' := by
+  unfold qpCode at h
+  obtain ⟨h1, h2⟩ := Prod.mk.inj h
+  have hn : r.val.num = r'.val.num := by
+    have p1 : 0 ≤ r.val.num := Rat.num_nonneg.mpr (Rat.le_of_lt r.2)
+    have p2 : 0 ≤ r'.val.num := Rat.num_nonneg.mpr (Rat.le_of_lt r'.2)
+    omega
+  exact Subtype.ext (Rat.ext hn h2)
+
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt]
 variable [go_gctx : GoGlobalContext]
@@ -99,18 +121,46 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.As
 variable [package_sem' : net.Assumptions]
 variable [eg : EtcdapiGS] [π : NetProtoGS] [σ : NetSlotGS]
 
-/-- **`s.snapMu`'s resource**: the claim on the name `snap` of the directory `j` (absent, or any
-file: a crash or a failed snapshot may leave one), the directory's path `dir` and a share of its call
-permission. -/
-def snapRes (R : Fs.Roots) (dir : GoString) (j : Fs.Ino) : IProp GF :=
-  iprop(∃ (hs : Fs.NamesH) (dq : DFrac) (qc : Qp), Fs.osNames j (.only [snapName]) (DFrac.own 1) hs ∗
-    Fs.osPathS R dir dq j ∗ Fs.osCallPerm (Fs.callKey R dir) qc)
+/-- **The directory's key invariant**: where the whole call permission of `dir`'s key lives (an `rmdir`
+under `dir` needs it whole, `os.Remove.specDirS`). Free: the permission, the key token's half at `false`,
+`γs`'s half at `none`. Borrowed by a **writer** (holding `s.mu`'s `srvShare 1`, the key token's other half):
+the token is `true` (both halves), which no reader's `false` share agrees with. Borrowed by a **snapshot**
+(holding `snapRes`'s half of `γs` and a reader's share `r` of the token, `srvRd`): `γs` records `qpCode r`
+and the invariant holds the snapshot's share, so the writer's half and the invariant's cannot both be whole.
+Each borrower puts the permission back (the lock order: H46's log, `notes/specs-only/ledger.md`). -/
+def keyInv (sn : SrvNames) (R : Fs.Roots) (dir : GoString) (γs : GName) : IProp GF :=
+  inv keyN iprop(
+    (Fs.osCallPerm (Fs.callKey R dir) 1 ∗ ghostVar sn.key (1 : Qp).half false ∗
+      ghostVar γs (1 : Qp).half (none : Option (Nat × Nat))) ∨
+    (ghostVar sn.key (1 : Qp).half true ∗ ghostVar γs (1 : Qp).half (none : Option (Nat × Nat))) ∨
+    (∃ r : Qp, ghostVar sn.key (1 : Qp).half false ∗ ghostVar sn.key r false ∗
+      ghostVar γs (1 : Qp).half (some (qpCode r))))
 
-/-- **The server `s`'s snapshot side** (persistent): its directory `s.dir` (read-only), OsFs's
-invariants, and the snapshot lock with its resource. -/
+/-- **`s.snapMu`'s resource**: the claim on the name `snap` of the directory `j` (absent, or any node: a
+crash or a failed snapshot may leave a file; with `J`'s claim if it holds a directory `J`), the directory's
+path `dir`, and `γs`'s half at `none` (the snapshot's side of `keyInv`). -/
+def snapRes (R : Fs.Roots) (dir : GoString) (j : Fs.Ino) (γs : GName) : IProp GF :=
+  iprop(∃ (hs : Fs.NamesH) (qd : Qp), Fs.osNames j (.only [snapName]) (DFrac.own 1) hs ∗ snapDirClaim hs ∗
+    Fs.osPathS R dir (DFrac.own qd) j ∗ ghostVar γs (1 : Qp).half (none : Option (Nat × Nat)))
+
+/-- **The server `s`'s snapshot context at generation `sn`** (persistent): its directory `s.dir`
+(read-only), OsFs's invariants, the directory's key invariant, and the snapshot lock with its resource. -/
+def srvSnapAt (s : Loc) (sn : SrvNames) (R : Fs.Roots) (dir : GoString) (j : Fs.Ino) (γs : GName) :
+    IProp GF :=
+  iprop(sDir s ↦□ dir ∗ Fs.osInv ∗ Fs.osSharedInv R ∗ keyInv sn R dir γs ∗
+    sync.isMutex (sSnapMu s) (snapRes R dir j γs))
+
+/-- **The server `s`'s snapshot side** (persistent): its snapshot context, at some generation. -/
 def srvSnap (s : Loc) : IProp GF :=
-  iprop(∃ (dir : GoString) (j : Fs.Ino) (R : Fs.Roots), sDir s ↦□ dir ∗ Fs.osInv ∗ Fs.osSharedInv R ∗
-    sync.isMutex (sSnapMu s) (snapRes R dir j))
+  iprop(∃ (sn : SrvNames) (R : Fs.Roots) (dir : GoString) (j : Fs.Ino) (γs : GName),
+    srvSnapAt s sn R dir j γs)
+
+/-- **A reader's token** (`server.runOp`'s and `server.snapshot`'s, lent by the holders of `s.mu`'s read
+lock from their `srvShare`): the share `r` of generation `sn`'s key token at `false`, with the server's
+snapshot context. -/
+def srvRd (s : Loc) (sn : SrvNames) (r : Qp) : IProp GF :=
+  iprop(∃ (R : Fs.Roots) (dir : GoString) (j : Fs.Ino) (γs : GName), srvSnapAt s sn R dir j γs ∗
+    ghostVar sn.key r false)
 
 /-- **Generation `g`'s server context at the open database `c`** (persistent): the invariants the
 laws open (`srvCtx`, `logCtx`, `clkCtx`), the database's namespace (`srvRead.law`'s and
@@ -120,26 +170,31 @@ def srvGenCtx (g : Nat) (sn : SrvNames) (c : DbCfg) : IProp GF :=
     bbolt.boltIno c.γ c.i)
 
 /-- **A reader's share of the server `s`**, at `q` (see the file header): `s.db` at `q`, holding the
-database open as `c.γ`, generation `g`'s context, and the fraction `q / 2` of its cell at `live c`. -/
+database open as `c.γ`, generation `g`'s context, the fraction `q / 2` of its cell at `live c`, and the
+fraction `q / 2` of its key token at `false` with the server's snapshot context (what it lends `runOp` as
+`srvRd`). -/
 def srvShare (s : Loc) (g : Nat) (sn : SrvNames) (c : DbCfg) (q : Qp) : IProp GF :=
   iprop(∃ db : Loc, sDb s ↦{DFrac.own q} db ∗ bbolt.isBolt db c.γ ∗ srvGenCtx g sn c ∗
-    srvCell sn q.half (.live c))
+    srvCell sn q.half (.live c) ∗ ghostVar sn.key q.half false ∗
+    ∃ (R : Fs.Roots) (dir : GoString) (j : Fs.Ino) (γs : GName), srvSnapAt s sn R dir j γs)
 
 /-- **What `s.mu` guards** (fractional): a reader's share, at some open database, and the share `q` of
-the directory `dir`'s path (inode `sn.dir`, of the roots `R`) and `q * qc` of its call permission (what
-`server.defrag`'s path calls need, at the whole `q = 1` under the write lock; #88 7454673781, (b)). -/
-def srvMuR (s : Loc) (g : Nat) (sn : SrvNames) (R : Fs.Roots) (dir : GoString) (qc q : Qp) : IProp GF :=
-  iprop(∃ c : DbCfg, srvShare s g sn c q ∗ Fs.osPathS R dir (DFrac.own q) sn.dir ∗
-    Fs.osCallPerm (Fs.callKey R dir) (QpMul q qc))
+the directory `dir`'s path (inode `sn.dir`, of the roots `R`). The directory's call permission is not here
+but in `keyInv` (in `srvMu`), which the writer borrows with `srvShare 1`'s half of the key token
+(`server.defrag`'s path calls; #88 7454673781, (b); 7460783217). -/
+def srvMuR (s : Loc) (g : Nat) (sn : SrvNames) (R : Fs.Roots) (dir : GoString) (q : Qp) : IProp GF :=
+  iprop(∃ c : DbCfg, srvShare s g sn c q ∗ Fs.osPathS R dir (DFrac.own q) sn.dir)
 
-/-- **The server `s`'s lock** (persistent; see the file header): `s.mu` guards `srvMuR s g sn R dir qc`,
+/-- **The server `s`'s lock** (persistent; see the file header): `s.mu` guards `srvMuR s g sn R dir`,
 its reader tokens in a thread pool at level 0, borrowed with a `levelTok 0`; the directory `s.dir`
-(`dir`, read-only), OsFs's shared invariant at `R`, and `dir/db.tmp` fits (`PathFits`: then so do `dir`
-and `dir/db`, its prefixes), which `server.defrag`'s path calls need (R2 of the defrag spec). -/
+(`dir`, read-only), OsFs's shared invariant at `R`, `dir/db.tmp` fits (`PathFits`: then so do `dir`
+and `dir/db`, its prefixes), which `server.defrag`'s path calls need (R2 of the defrag spec), and the
+server's snapshot context at `R`, `dir` (its key invariant, where the writer borrows the call permission). -/
 def srvMu (s : Loc) (g : Nat) (sn : SrvNames) : IProp GF :=
-  iprop(∃ (R : Fs.Roots) (dir : GoString) (qc : Qp), sDir s ↦□ dir ∗ Fs.osSharedInv R ∗
-    ⌜Fs.PathFits (Fs.child dir tmpName)⌝ ∗ sync.isRWMutexGuard (sMu s) (srvMuR s g sn R dir qc) ∗
-    ∃ γp : GName, threadPool.isThreadPoolL srvMuN 0 γp (sync.ownRWMutex (sMu s) (srvMuR s g sn R dir qc)))
+  iprop(∃ (R : Fs.Roots) (dir : GoString) (j : Fs.Ino) (γs : GName), sDir s ↦□ dir ∗ Fs.osSharedInv R ∗
+    ⌜Fs.PathFits (Fs.child dir tmpName)⌝ ∗ sync.isRWMutexGuard (sMu s) (srvMuR s g sn R dir) ∗
+    (∃ γp : GName, threadPool.isThreadPoolL srvMuN 0 γp (sync.ownRWMutex (sMu s) (srvMuR s g sn R dir))) ∗
+    srvSnapAt s sn R dir j γs)
 
 /-- **The server's end of the conversation `k`** on `c` (see the file header): the end `true` of the
 connection `cn` to the address `a` (which speaks the protocol), registered with the key `k`; the
@@ -162,6 +217,10 @@ def acceptedS (c : GoInterface) (a : GoString) : IProp GF :=
     connEnd (Gg := hG.goose_globalGS) cn true ansP reqP [] [] ∗
     connFresh (Gg := hG.goose_globalGS) cn true ∗ rdlTok (Gg := hG.goose_globalGS) cn true false)
 
+instance keyInv_persistent sn R dir γs : Persistent (keyInv (GF := GF) sn R dir γs) := by
+  unfold keyInv; infer_instance
+instance srvSnapAt_persistent s sn R dir j γs : Persistent (srvSnapAt (GF := GF) s sn R dir j γs) := by
+  unfold srvSnapAt; infer_instance
 instance srvSnap_persistent s : Persistent (srvSnap (GF := GF) s) := by
   unfold srvSnap; infer_instance
 instance srvGenCtx_persistent g sn c : Persistent (srvGenCtx (GF := GF) g sn c) := by

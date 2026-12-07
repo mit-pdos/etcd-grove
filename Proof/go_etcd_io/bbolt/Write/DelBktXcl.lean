@@ -53,7 +53,7 @@ theorem dbk_open (K : BC) (tx : Loc) (r : TxReg) (X : WX) (c : TxViewC) :
   iunfold wtxW at Hw
   icases Hw with ⟨Hcore, Hvc, Hmf⟩
   iunfold wtxCore at Hcore
-  icases Hcore with ⟨#Hpkg, #Hkc, %Hc, #Hreg, Hh, Hfills, Hbk, Hnl, Hdb, #Hvo, Hstok⟩
+  icases Hcore with ⟨#Hpkg, #Hkc, %Hc, #Hreg, Hh, Hfills, Hbk, Hnl, Hdb, #Hvo, Hstok, Hln⟩
   simp only [statsTok, ↓reduceIte]
   ihave #Hcore' : isBoltCoreP K.B K.N K.db K.p K.sp K.t0 $$ []
   · unfold BC.core; iexact Hkc
@@ -103,7 +103,7 @@ theorem dbk_close (K : BC) (tx : Loc) (r : TxReg) (c c' : TxViewC) (X X' : WX) (
   iintro ⟨#Hb, #Hvf, Hv, Hw, Hrwl, Hcls, Hwdb, Hshape, Hst⟩
   unfold wtxW wtxCore statsTok
   simp only [Bool.false_eq_true, ↓reduceIte]
-  icases Hw with ⟨⟨-, -, %Hr, #Hreg, Hh, Hf, Hbk, Hnl, Hdb, #Hvo, Hd⟩, Hvc, %l, Hmf, %Hl⟩
+  icases Hw with ⟨⟨-, -, %Hr, #Hreg, Hh, Hf, Hbk, Hnl, Hdb, #Hvo, Hd, Hln⟩, Hvc, %l, Hmf, %Hl⟩
   ihave Hu := ghostVar_update (c', TxX.wr X') r.n.v (c, TxX.wr X) $$ Hv
   imod Hu with Hv
   icases (ghostVar_split_half r.n.v 1 _).1 $$ Hv with ⟨Hv1, Hv2⟩
@@ -139,6 +139,7 @@ theorem dbk_close (K : BC) (tx : Loc) (r : TxReg) (c c' : TxViewC) (X X' : WX) (
   · iexact Hdb
   isplitl [Hmf]
   · iexists l; iframe Hmf; ipureintro; exact Hl
+  iframe Hln
   isplitr
   · unfold viewW; iframe #
   ipureintro

@@ -48,13 +48,13 @@ theorem open_failure_eintr {Sio : IoSet} [hio : FsStepSat (NoIoErr Sio)]
   by_cases hf : ∃ fd', FdFree st fd'
   · obtain ⟨fd', hfd'⟩ := hf
     obtain ⟨st'', hs''⟩ := hsucc fd' hfd'
-    obtain ⟨r, hr⟩ := (hio.sat _ _ _ _ _ _ _ _ _ hs ⟨k, p, fl, rfl, hS.1, hS.2⟩).1
+    obtain ⟨r, hr⟩ := (hio.sat _ _ _ _ _ _ _ _ _ hs (hn := by simp [StallOp]) ⟨k, p, fl, rfl, hS.1, hS.2⟩).1
       ⟨_, st'', hs'', ⟨_, rfl⟩⟩
     exact absurd hr (hzero r)
   · have hc : MapLockCovers Sio "Open" (PairV (osTokV k) (PairV (#p) (#fl))) st :=
       ⟨⟨k, p, fl, rfl, hS.1⟩, fun fd' h => hf ⟨fd', h⟩⟩
     obtain ⟨st'', hs'', -⟩ := isFsStep_open_eintr hst
-    rcases hml.sat _ _ _ _ _ _ _ _ _ hs hc ⟨_, st'', hs'', Or.inr rfl⟩ with ⟨r, hr⟩ | hr
+    rcases hml.sat _ _ _ _ _ _ _ _ _ hs (hn := by simp [StallOp]) hc ⟨_, st'', hs'', Or.inr rfl⟩ with ⟨r, hr⟩ | hr
     · exact absurd hr (hzero r)
     · injection hr with hr
       injection hr with _ hr
@@ -76,11 +76,11 @@ theorem openCreate_succ {st : OsState} {d b : GoString} {j : Ino} {k s0 : Nat} {
   cases hen : st.tree.entry j b with
   | none =>
     let st0 := st.metaEnd k
-    refine ⟨_, .inl ⟨child d b, fl, k, s0, rfl, .inr (treeName_child hp hb), hfl, hcall,
+    refine ⟨_, .inl ⟨child d b, fl, k, s0, rfl, .inr (treeName_child hp hb), .inl hfl, hcall,
       ⟨(fun _ i' hi' => by
         have hi2 : (st.metaEnd k).lookup (child d b) = some (.file i') := hi'
         rw [hl, hen] at hi2; cases hi2),
-      .inl ⟨((st0.setFile st0.fs.nextIno newFile).takeIno).metaDo (.create j b st0.fs.nextIno) s0,
+      .inl ⟨fun hx => absurd hx (by simp [openFlagsOk_exclF hfl]), ((st0.setFile st0.fs.nextIno newFile).takeIno).metaDo (.create j b st0.fs.nextIno) s0,
         .file st.fs.nextIno, fd, ?_, hfree, rfl, rfl⟩⟩⟩⟩
     unfold OpenEffect
     rw [hl, hen]
@@ -92,8 +92,8 @@ theorem openCreate_succ {st : OsState} {d b : GoString} {j : Ino} {k s0 : Nat} {
       have htr0 : fl.toNat / O_TRUNC % 2 = 0 := htr.resolve_right (by rw [hen]; nofun)
       have htr' : decide ((fl.toNat / O_TRUNC) % 2 = 1) = false := by simp [htr0]
       obtain ⟨f, hf⟩ := file_of_entry hw hen
-      refine ⟨_, .inl ⟨child d b, fl, k, s0, rfl, .inr (treeName_child hp hb), hfl, hcall,
-        fun h => absurd h (by simp [htr']), .inl ⟨st.metaEnd k, .file i, fd, ?_, hfree, rfl, rfl⟩⟩⟩
+      refine ⟨_, .inl ⟨child d b, fl, k, s0, rfl, .inr (treeName_child hp hb), .inl hfl, hcall,
+        fun h => absurd h (by simp [htr']), .inl ⟨fun hx => absurd hx (by simp [openFlagsOk_exclF hfl]), st.metaEnd k, .file i, fd, ?_, hfree, rfl, rfl⟩⟩⟩
       unfold OpenEffect
       rw [hl, hen]
       refine ⟨⟨f, hf, ?_⟩, rfl⟩
@@ -114,8 +114,8 @@ theorem openFile_succ {st : OsState} {d b : GoString} {i : Ino} {k s0 : Nat} {fl
     rw [List.take_length] at this
     exact this i (named_of_lookup hl)
   obtain ⟨f, hf⟩ := hfile
-  refine ⟨_, .inl ⟨child d b, fl, k, s0, rfl, treePath_of_lookup hl, hfl, hcall,
-    fun h => absurd h (by simp [htr']), .inl ⟨st.metaEnd k, .file i, fd, ?_, hfree, rfl, rfl⟩⟩⟩
+  refine ⟨_, .inl ⟨child d b, fl, k, s0, rfl, treePath_of_lookup hl, .inl hfl, hcall,
+    fun h => absurd h (by simp [htr']), .inl ⟨fun hx => absurd hx (by simp [openFlagsOk_exclF hfl]), st.metaEnd k, .file i, fd, ?_, hfree, rfl, rfl⟩⟩⟩
   unfold OpenEffect
   rw [hl0]
   refine ⟨⟨f, hf, ?_⟩, rfl⟩
@@ -135,11 +135,11 @@ theorem openTrunc_succ {st : OsState} {d b : GoString} {i : Ino} {k s0 : Nat} {f
     rw [List.take_length] at this
     exact this i (named_of_lookup hl)
   obtain ⟨f, hf⟩ := hfile
-  refine ⟨_, .inl ⟨child d b, fl, k, s0, rfl, treePath_of_lookup hl, hfl, hcall,
+  refine ⟨_, .inl ⟨child d b, fl, k, s0, rfl, treePath_of_lookup hl, .inl hfl, hcall,
     ⟨(fun _ i' hi' => by
       have hi2 : (st.metaEnd k).lookup (child d b) = some (.file i') := hi'
       rw [hl0] at hi2; cases hi2; exact hnb),
-    .inl ⟨if decide (fl.toNat / O_TRUNC % 2 = 1) = true then
+    .inl ⟨fun hx => absurd hx (by simp [openFlagsOk_exclF hfl]), if decide (fl.toNat / O_TRUNC % 2 = 1) = true then
         (st.metaEnd k).stampFile i (fun n => let c := OsChange.ofResize i f 0 true;
           (f.announce c n).land c c.hi 0)
       else st.metaEnd k, .file i, fd, ?_, hfree, rfl, rfl⟩⟩⟩⟩

@@ -82,7 +82,7 @@ theorem Tx.close_r.wp_proof (wp_Txid : internal.common.Meta.Txid.spec (GF := GF)
   · cases src
     · simp only [hsrc, ↓reduceIte]; iframe
     · simp only [hsrc, reduceCtorEq, ↓reduceIte]; iframe
-  wp_apply wp_removeTx wp_Txid wp_RemoveRO K tx r v mv k t.meta' l fx hdb Hf.2.2.1
+  wp_apply wp_removeTx wp_Txid wp_RemoveRO K tx r v mv k t.meta' l fx hdb Hf.2.2.1 hrw
     $$ [Hrl Hmap Hmf Hfile Hrds Hvc Hstok Hd Hme Hmv Hsp] as ⟨Hmtok, Hstok, Hme, Hmv, Hdb4, Hd, #Hdone, Htok⟩
   · iframe; iframe #
   -- the pair's source back

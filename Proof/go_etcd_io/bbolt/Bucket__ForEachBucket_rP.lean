@@ -52,7 +52,7 @@ abbrev Bucket.ForEachBucket_rP.spec : Prop :=
   {{ rdTxK (GF := GF) K tx src q T v ∗ rBktP v tx b dq bv ibp pp ∗ I 0 ∗
       □ (∀ (i : Nat) (k : GoSlice) (kb : List w8) (ks : Src),
           {{ rdTxK K tx src q T v ∗ rBktP v tx b dq bv ibp pp ∗ I i ∗ srcOwn v k ks kb ∗
-              ⌜ks ≠ Src.stale ∧ (bktNames v.pages bv)[i]? = some kb⌝ }}
+              ⌜ks.live ∧ (bktNames v.pages bv)[i]? = some kb⌝ }}
             (App (Val #fn) (Val #k))
           {{ (err : GoInterface), RET #err; rdTxK K tx src q T v ∗ rBktP v tx b dq bv ibp pp ∗
               ((⌜err = interface.nil⌝ ∗ I (i + 1)) ∨ (⌜err ≠ interface.nil⌝ ∗ E err)) }}) }}

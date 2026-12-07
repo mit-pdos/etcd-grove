@@ -163,8 +163,11 @@ theorem txn.rangeResult_txn_or_err_et (resp : Loc) (err : GoInterface) (log : mv
         ∃ (kvs : List EtcdKv) (more : Bool),
           rangeResponseIs resp rev kvs more
             (W64 ((rangeIn (mvcc.stateAt log (sint.nat rev)) o).length : Int)) ∗
-          ⌜∃ kvs', rangeKvsOk o (rangeSel (mvcc.stateAt log (sint.nat rev)) o) kvs' ∧
-            kvs = kvs'.map (leaseZ (fastKeysOnly o))⌝) ∨ mvcc.ctxErrorf err := by
+          ⌜(∃ kvs', rangeKvsOk o (rangeSel (mvcc.stateAt log (sint.nat rev)) o) kvs' ∧
+            kvs = kvs'.map (leaseZ (fastKeysOnly o))) ∧
+            (sint.Z o.base.limit < 2 ^ 63 - 1 → more =
+              (!o.base.countOnly && srvMore o (rangeSel (mvcc.stateAt log (sint.nat rev)) o)))⌝) ∨
+        mvcc.ctxErrorf err := by
   iintro #H
   ihave #H2 := H
   iunfold rangeResult at H2
@@ -354,12 +357,14 @@ theorem txn.executeTxn.wp_proof
           (∃ rev : w64, if skip then rangeResponseIs rr0 rev [] false (W64 0)
             else ∃ (kvs : List EtcdKv) (more : Bool),
               rangeResponseIs rr0 rev kvs more (W64 ((rangeIn stn o).length : Int)) ∗
-              ⌜∃ kvs', rangeKvsOk o (rangeSel stn o) kvs' ∧ kvs = kvs'.map (leaseZ (fastKeysOnly o))⌝) ∗
+              ⌜(∃ kvs', rangeKvsOk o (rangeSel stn o) kvs' ∧ kvs = kvs'.map (leaseZ (fastKeysOnly o))) ∧
+                (sint.Z o.base.limit < 2 ^ 63 - 1 → more = (!o.base.countOnly && srvMore o (rangeSel stn o)))⌝) ∗
           ∃ c : EtcdPb.RangeRespC, EtcdPb.rangeRespRoC rr0 c ∗
             ⌜EtcdPb.respOpUfNil ⟨some (.range c), []⟩⌝) ∨
           (∃ e' : GoInterface, ⌜v = returnVal #()⌝ ∗ ⌜nd = false⌝ ∗
             txns_ptr ↦ (W64 0 : w64) ∗ err_ptr ↦ e' ∗
-            mvcc.ctxErrorfAt go!"applyTxn: failed Range: " e' ∗ mvcc.api.mvccTxn (interface.mkOk tyX vX) γ trace kt ∗ traceutil.ownTrace trace te)))
+            txn.txnRangeErr e' ∗ mvcc.ctxErrorfAt go!"applyTxn: failed Range: " e' ∗
+            mvcc.api.mvccTxn (interface.mkOk tyX vX) γ trace kt ∗ traceutil.ownTrace trace te)))
         with [resp err txnWrite ctx lg tv txns Htw Htrc]
       · -- the range, at the transaction's state
         have hget : GetOk stn o := hokn.1
@@ -410,7 +415,11 @@ theorem txn.executeTxn.wp_proof
           rw [show (go!"applyTxn: failed Range: %w" : GoString) = go!"applyTxn: failed Range: " ++ go!"%w" from rfl]
           wp_apply (hWrap go!"applyTxn: failed Range: " _ x (DFrac.own 1) (by decide))
             $$ [$Hfmt $Hasl $Hxs] as %e0 ⟨-, #Hw⟩
-          ihave #He' : mvcc.ctxErrorfAt go!"applyTxn: failed Range: " (GoInterface.ok e0) $$ []
+          ihave #He' : mvcc.ctxErrorf (GoInterface.ok e0) $$ []
+          · iunfold mvcc.ctxErrorf
+            iapply go_etcd_io.etcd.cache.v3.ctxWrapErr_wrap2 $$ Hw He2
+          ihave #He'' := txn.txnRangeErr_intro e0 _ $$ He' Hw
+          ihave #HeA : mvcc.ctxErrorfAt go!"applyTxn: failed Range: " (GoInterface.ok e0) $$ []
           · iapply mvcc.ctxErrorfAt_wrap $$ Hw He
           iright
           iexists (GoInterface.ok e0)
@@ -418,7 +427,7 @@ theorem txn.executeTxn.wp_proof
           · ipureintro; rfl
           isplitr
           · ipureintro; exact hndf
-          iframe He' txns err Htrc
+          iframe He'' HeA txns err Htrc
           iapply (txn.mvccTxn_append_read _ γ trace kt _ (Hpre.2.2.2 hndf)) $$ Htw
         subst Herr
         -- the reply frozen (its header's ids made read-only: a nested range's header is never filled)
@@ -504,7 +513,7 @@ theorem txn.executeTxn.wp_proof
         · iexists rv
           iexact Hrr0
         iexists rc; iexact Hrc
-      iintro (⟨%Hv0, %rr0, %e1, resp, err, txnWrite, ctx, lg, tv, txns, Htw, Htrc, ⟨%rev1, Hrr0⟩, %rc, #Hrc, %Hrcu⟩ | ⟨%e', %Hv0, %Hndf, txns, err, #He', Htw, Htrc⟩)
+      iintro (⟨%Hv0, %rr0, %e1, resp, err, txnWrite, ctx, lg, tv, txns, Htw, Htrc, ⟨%rev1, Hrr0⟩, %rc, #Hrc, %Hrcu⟩ | ⟨%e', %Hv0, %Hndf, txns, err, #He', #HeA, Htw, Htrc⟩)
       rotate_left
       · -- the context error, returned, with the responses so far (read-only: `roRespsRd`)
         subst Hv0
@@ -526,7 +535,7 @@ theorem txn.executeTxn.wp_proof
         iapply HΦ
         iframe Htrc
         iright
-        iframe He'
+        iframe He' HeA
         isplitr
         · ipureintro; exact Hndf
         isplitl [Htw]

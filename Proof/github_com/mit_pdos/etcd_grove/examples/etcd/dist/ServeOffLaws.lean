@@ -7,7 +7,8 @@ be proved:
 
 * `Serve_dist.kvNR.law`, **the KV entries' no-refusal interface** (part (ii), zeldovich's `i84ii/2026-12-05`):
   `client.v3`'s `etcd_kvRunOksV` (`Results.lean`) with each `grpcRunOkMd` strengthened to `grpcRunNRMd`, at the
-  same premises: an auth-off member's five KV handlers, through etcd's unary chain, meet the view specs and never
+  same premises: the five KV handlers of a member of a deployment with auth off (`ρ.kv.au = false`; until
+  no-mode N3 m5a, 2026-12-06, `E.authOn = false`), through etcd's unary chain, meet the view specs and never
   return a refusal (`refusalDescs`). What `grpcServesEnt` asks of the five entries `etcdSvc` flags `nr`.
 * `Serve_dist.servesOff.law`, **the rest of the `grpcServes` step** (this lane's next item): from `kvNR.law`, the
   member's serving resources and `Serve`'s built server (`grpcUpMAt`), the server's configuration with the open
@@ -51,13 +52,13 @@ variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 `grpcRunOkMd` a `grpcRunNRMd`. -/
 abbrev Serve_dist.kvNR.law : Prop :=
   ∀ (p q s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (wl : Option KVWl) (cid mid n : w64)
-    (il im iu : GoFunc) (γk : KVNames), E.authOn = false → ρ.rd = γr → kvSame γr.kv γk →
-    receiptBound GF ≤ 2 ^ 62 → srvLevels (GF := GF) →
+    (il im iu : GoFunc) (γk : KVNames), ρ.kv.au = false → ρ.rd = γr → kvSame γr.kv γk →
+    receiptBound GF ≤ 2 ^ 62 → srvLevels (GF := GF) → sint.Z n = (client.etcdMaxTxnOps : Int) →
     (isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-        ⌜E.authMode ≠ .any⌝ ∗ isServerReqM E.authOn s E ρ ∗ isServerReadM E.authOn s E γr ∗
+        ⌜E.authMode ≠ .any⌝ ∗ isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗
         srvAuthLb s E ∗
-        v3rpc.kvServerAt p s (v3rpc.srvKVAnsM E.authOn s E ρ γr wl (W64 0) [] .none 0 none) cid mid n ∗
+        v3rpc.kvServerAt p s (v3rpc.srvKVAnsM ρ.kv.au s E ρ γr wl (W64 0) [] .none 0 none) cid mid n ∗
         □ (|==> idCred ρ.ids 1) ∗
         v3rpc.quotaKVServerAt q
           ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.kvServer.ty, #p⟩ s ∗
@@ -67,7 +68,7 @@ abbrev Serve_dist.kvNR.law : Prop :=
         srvCfgFieldAddr s go!"ClientCertAuthEnabled" ↦□ false ∗
         srvInterceptorNR iu (levelTok 0) v3rpc.learnerReqOk ∗
         srvRevokeBuilt s E ∗ srvRunPool s E γr ∗
-        kvWlIsM E.authOn ρ.kv wl ⊢
+        kvWlIsM ρ.kv.au ρ.kv wl ⊢
       □ (grpcRunNRMd (Req := pbPutRequest) (Rep := pbPutResponse) (@! etcdserverpb._KV_Put_Handler)
           (interface.mkOk (go.GoType.PointerType
             go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty) #q) [il, im, iu]
@@ -92,8 +93,9 @@ abbrev Serve_dist.kvNR.law : Prop :=
           (client.etcdCompactSpecV (GF := GF) γk)))
 
 /-- **The rest of the `grpcServes` step** (see the file header): given `kvNR.law` and the service values' method
-sets (`v3rpc.ServerMethodSets`, the `Watch` stream's), an auth-off member's serving resources (`memberUpL`'s, past
-`serveViews_off`; its peer control `srvPeerCtl γn s mid`, which ties the member id `mid` the table is at to the
+sets (`v3rpc.ServerMethodSets`, the `Watch` stream's), a member's serving resources in a deployment with auth off (`memberUpL`'s:
+the views at `ρ.kv.au = false`, the store built at auth on and kept disabled; no-mode N3 m5a, 2026-12-06,
+until then at `E.authOn = false`, past `serveViews_off`; its peer control `srvPeerCtl γn s mid`, which ties the member id `mid` the table is at to the
 server's field) and `Serve`'s built server at the address (`grpcUpMAt`), the server's configuration being built on
 the open listener, its names distinct, serving etcd's auth-off table. -/
 abbrev Serve_dist.servesOff.law : Prop :=
@@ -103,17 +105,17 @@ abbrev Serve_dist.servesOff.law : Prop :=
     (s : Loc) (a : GoString) (ρ : ReqNames) (E : apply.AEnv GF)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (mid : w64) (Γ : DistView) (wl : Option KVWl) (γn : NetNames GF)
     (gs : Loc) (lis : GoInterface) (cid mid' : w64) (R : v3rpc.WSrv GF),
-  Γ.auth = false → leasePeersOk → E.authOn = false → mvcc.api.mvccLeases E.γ = Γ.ls mid →
+  Γ.auth = false → leasePeersOk → ρ.kv.au = false → mvcc.api.mvccLeases E.γ = Γ.ls mid →
   kvCongr ρ.rd.kv Γ.kv → srvLevels (GF := GF) → grpcRepliesFit →
   (isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       etcdAddrAtW (Gg := hG.goose_globalGS) a Γ wl mid ∗ kvWlIs ρ.kv wl ∗
-      isServerReqM E.authOn s E ρ ∗ isServerReadM E.authOn s E ρ.rd ∗ srvAuthLb s E ∗
+      isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E ρ.rd ∗ srvAuthLb s E ∗
       srvRunPool s E ρ.rd ∗ srvRevokeBuilt s E ∗ srvServeFacts s E cfg ∗ etcdstart.srvLeaseRd s E Γ.kv.lm ∗
       srvCfgFieldAddr s go!"ClientCertAuthEnabled" ↦□ false ∗
       ([∗list] _x ∈ List.replicate etcdstart.memberReadN (), srvReadReader s ρ.rd) ∗
       etcdstart.srvPeerCtl γn s mid ∗
-      etcdstart.grpcUpMAt E.authOn s E ρ ρ.rd wl gs lis a cid mid' R ={⊤}=∗
+      etcdstart.grpcUpMAt ρ.kv.au s E ρ ρ.rd wl gs lis a cid mid' R ={⊤}=∗
     ∃ (c : GrpcSrvCfg GF) (svcs : List GoString),
       grpcSrvNew gs c.ics c.sics svcs c.regs c.sregs ∗ netListenerOpen lis a ∗ ⌜grpcSrvNodup c⌝ ∗
       grpcServes (etcdSvcW (GF := GF) Γ wl mid) c.ics c.sics c.regs c.sregs)

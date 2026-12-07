@@ -1,19 +1,24 @@
 /- Lean-first (no Rocq counterpart).
 
-`call(cli, in)` (etcd_txnlin.go): one operation through `New`'s client `cli` (which sends a write at
-most once, `clientWriteOnce`), for an input `x` `Gen` may return (`GenIn`) that decodes to `i`, with the update its
-kind takes (`callUpd`: a write's, fired at most once; a read's read update, or none): the
-failed call's output (`errOut`), or a successful one at the state `σ` the update fired at
-(`callRes`), below `2 ^ 63`, which is the model's answer at `σ` (`outAt i σ`) when `σ` is good.
+`call(cli, in)` (txnwork.go): one operation through a KV client of `γ` that sends a write once
+(`kvCli`, with the sort enumerations' names the client's gets check, `sortNamesOk`), for an input `x`
+holding a model input `m` `Gen` may return (`inOwn`, `GenIn`), with the update its kind takes
+(`callUpdM`, `CallInDefs.lean`: a range's persistent read update or none; a put's or a delete's update
+by its step, fired at most once; a transaction's `txnUpd`, none if the handler's check refuses it): an
+unknown outcome's output (`errOutM`), or an output `ym` that is either, for a transaction the handler's
+check refuses (`staticRef`), the model's answer at every store, which it leaves (no update fired); or,
+for the state `σ` the update fired at (`callResM`), unless the check refuses it, one the model allows `m`
+at `σ` when `σ`'s store is of workload keys (`outOkAt`: `outEqualL` against `mrunL`'s, `TStep.ok`'s
+premise; a range's and a nested range's ties in any order).
 
-Premises: what `New` returns (`isNewClient`, `clientWriteOnce`: a write sent at most once), the
-server's `Put`, `Range`, `DeleteRange` and `Txn` registered with etcd's specs at the client's endpoint (`etcd_kv_served`,
-at one read names `γr`), the packages' facts, and `errors.As`'s target (the client's context
-lemma). Stated under the cache package's assumptions, which the client's lemmas take.
+Premises: the packages' facts and `errors.As`'s target (the client's context lemma). Restated
+2026-12-06 (kvscw-tw18, #84) over the extended model (until then over the old model's `decIn`/`GenIn`,
+`callUpd`/`callRes` and `outAt`, through `New`'s client `isNewClient`, `clientWriteOnce` and the members'
+`kvRegsAt`).
 -/
 module
 
-public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Calls
+public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.CallInDefs
 public import Proof.go_etcd_io.etcd.client.v3.ErrorsNewOk
 
 @[expose] public section
@@ -24,7 +29,7 @@ namespace Perennial
 namespace EtcdGrove
 namespace etcd_txnlin
 
-open Iris Iris.BI github_com.mit_pdos.etcd_grove.examples.lib.txnwork
+open Iris Iris.BI github_com.mit_pdos.etcd_grove.examples.lib.txnwork client
 
 section spec
 variable [GooseExts] [GooseSemantics] [GooseInterp]
@@ -35,18 +40,19 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Assu
 
 /-- See the file header. -/
 abbrev call.spec : Prop :=
-  ∀ (cl : Loc) (ms : List (client.SrvAt GF))
-    (V : client.WEnv GF),
-  errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty →
-  ∀ (x : Input) (i : MI) (Q : KVState → IProp GF), decIn x = some i → GenIn x →
-  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.txnwork ∗ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ (isNewClient cl (ms.map client.SrvAt.addr) V ∗ client.clientWriteOnce cl (ms.map client.SrvAt.addr) ∗
-      ([∗list] sv ∈ ms, client.kvRegsAt sv) ∗
-      ([∧list] sv ∈ ms, callUpd sv.γr.kv i Q)) }}
+  ∀ (cl api : Loc) (γ : KVNames) (x : Input) (m : InM) (Q : KVState → IProp GF),
+  errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty → GenIn m →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.txnwork ∗
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗
+      (inOwn x m ∗ kvCli cl api γ ∗ sortNamesOk ∗ callUpdM γ m Q) }}
     (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.txnwork.call)) (Val #cl))
       (Val #x))
-  {{ (y : Output), RET #y; levelTok 0 ∗ (⌜y = errOut⌝ ∨
-      ∃ σ : KVState, callRes i Q σ ∗
-        ⌜y.Err' = false ∧ kvRevFits σ.rev ∧ (GoodKV σ → y = outAt i σ)⌝) }}
+  {{ (y : Output), RET #y; levelTok 0 ∗ (⌜y = errOutput⌝ ∨
+      ∃ ym : OutM, outOwn y ym ∗
+        (⌜staticRef m ∧ outShape m ym ∧ ∀ st, (mrunL m st).1 = st ∧ outOkAt m st ym⌝ ∨
+          ∃ σ : KVState, callResM m Q σ ∗
+            ⌜¬ staticRef m → GoodSt (gstOf σ) →
+              outOkAt m (gstOf σ) ym ∧ outShape m ym⌝)) }}
 
 end spec
 

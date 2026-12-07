@@ -2,8 +2,9 @@
 The atomic clock reads linked (etcd-grove#90, S5, `notes/lease-timing-s5.md` §12): `time.Now` and
 `time.Until` as clock reads with the caller's update at the read (`time.Now.atomicSpec`,
 `time.Until.atomicSpec`), from S2's `wp_clockNowAU` (`time.now.atomic_wp_proof`), Perennial's proved
-`time` results, and the one interim assumption on the clock, the drift law
-(`Clock.interim_readingDrift_law`). The lease's Links pass these (`=` callees). Lean-first.
+`time` results; no interim assumption. It imports the drift law the lease's `Remaining` still takes
+(`Clock.interim_readingDrift_law`, a `sorry`, §14), which the lease's Links pass with these (`=` callees).
+Lean-first.
 -/
 module
 
@@ -32,7 +33,7 @@ variable [sem : go.Semantics]
 variable [package_sem : time.Assumptions]
 
 theorem time.now.wp_atomic [HasExt clockExt] : time.now.atomicSpec (GF := GF) (hG := hG) :=
-  time.now.atomic_wp_proof Clock.interim_readingDrift_law
+  time.now.atomic_wp_proof
 
 theorem time.runtimeNow.wp_atomic [HasExt clockExt] :
     time.runtimeNow.atomicSpec (GF := GF) (hG := hG) :=

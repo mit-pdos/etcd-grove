@@ -16,6 +16,7 @@ public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__LeaseTimeToL
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__LeaseLeases
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__LeaseRenew
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.InvLeaseKeepAlive
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RevokeCtx
 
 @[expose] public section
 
@@ -47,11 +48,12 @@ theorem raftLeaseRead_of_server (hTTL : EtcdServer.LeaseTimeToLive.spec (GF := G
     (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (γl : GName) (cs ms : w64)
     (hT : threadBound GF ≤ 2 ^ 30 - 1) (hR : receiptBound GF ≤ 2 ^ 62) (hP : leasePeersOk) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-        isServerReqM E.authOn s E ρ ∗ isServerReadM E.authOn s E γr ∗ srvAuthAt s E ∗
+        isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗ srvAuthAt s E ∗
         srvAuthLeaseLb s E ∗ srvLessorRd s γl ∗ lease.lessorRdPool γl ∗ srvHeaderFacts s cs ms ⊢
-      raftLeaseRead s E γl iprop(E.RD ∗ levelTok 0)
+      raftLeaseRead ρ.kv.au s E γl iprop(E.RD ∗ levelTok 0)
         (mvcc.api.mvccReaders E.γ 1) := by
   iintro ⟨#Hpkg, #Hq, #Hrd, #Hat, #Hal, #Hlr, #Hpool, #Hhf⟩
+  ihave %hau := isServerReadM_au ρ.kv.au s E γr $$ Hrd
   iunfold raftLeaseRead
   isplitr
   · iunfold lessorTTLOk
@@ -62,8 +64,7 @@ theorem raftLeaseRead_of_server (hTTL : EtcdServer.LeaseTimeToLive.spec (GF := G
     iapply HΦ
     iframe
     iunfold ttlAns
-    -- (F7 fork) the server's post also carries the returned keys' check, which `ttlAns` does not state
-    icases Hans with (⟨%He, ⟨%w, Hw, %Hh, %Hid, Hhv, Huf, #Hf, ⟨%kbs, %ks, Hks, Hkbs, -⟩⟩, #Hout, #Hcf⟩ | Herr)
+    icases Hans with (⟨%He, ⟨%w, Hw, %Hh, %Hid, Hhv, Huf, #Hf, ⟨%kbs, %ks, Hks, Hkbs, Hkv⟩⟩, #Hout, #Hcf⟩ | Herr)
     · ileft
       iframe Hout Hcf
       isplitr
@@ -73,13 +74,13 @@ theorem raftLeaseRead_of_server (hTTL : EtcdServer.LeaseTimeToLive.spec (GF := G
       · ipureintro; exact Hh
       isplitr
       · ipureintro; exact Hid
-      iexists kbs, ks; iframe Hks Hkbs
+      iexists kbs, ks; iframe Hks Hkbs Hkv
     · iright; iexact Herr
   · iunfold lessorLeasesOk
     iintro %ci %tok %cd %r %n %m !> %Φ ⟨⟨HRD, Htok⟩, HR, #Hctx, #Hlib, #HtokC, #Hpub, #Hllb⟩ HΦ
     wp_apply (hLs s E γr γl ci cd tok r ms cs n m) $$ [HRD Htok HR]
       as %resp %err ⟨Htok, HR, HRD, Hans⟩
-    · iframe; iframe #; ipureintro; exact ⟨hT, hR⟩
+    · iframe; iframe #; rw [hau]; iframe #; ipureintro; exact ⟨hT, hR⟩
     iapply HΦ
     iframe
     iunfold leasesAns
@@ -90,7 +91,7 @@ theorem raftLeaseRead_of_server (hTTL : EtcdServer.LeaseTimeToLive.spec (GF := G
       · ipureintro; exact He
       iframe #
       ipureintro; exact Hmi
-    · iright; iexact Herr
+    · iright; rw [← hau]; iexact Herr
 
 /-- **The server's header fields, from its request side** (a law: `raftLeaseRead_of_server`'s
 `srvHeaderFacts` premise needs no source of its own): the cluster's id and the member's of
@@ -99,7 +100,7 @@ theorem raftLeaseRead_of_server (hTTL : EtcdServer.LeaseTimeToLive.spec (GF := G
 theorem srvHeaderFacts_of_reqM (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
     isServerReqM (GF := GF) on s E ρ ⊢ ∃ cs ms : w64, srvHeaderFacts s cs ms := by
   iintro #H
-  ihave ⟨%v, #Hf⟩ : ∃ v : ReqFields, srvReqFieldsAtM on s E ρ v $$ [H]
+  ihave ⟨%v, #Hf⟩ : ∃ v : ReqFields, srvReqFieldsAtM s E ρ v $$ [H]
   · cases on with
     | false =>
       iunfold isServerReqM at H
@@ -128,9 +129,9 @@ theorem raftLeaseRenew_of_server (hRn : EtcdServer.LeaseRenew.spec (GF := GF) (h
     (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (γl : GName)
     (hT : threadBound GF ≤ 2 ^ 30 - 1) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-        isServerReqM E.authOn s E ρ ∗ isServerReadM E.authOn s E γr ∗ srvAuthAt s E ∗
+        isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗ srvAuthAt s E ∗
         srvAuthLeaseLb s E ∗ srvLessorRd s γl ∗ lease.lessorRdPool γl ∗ srvPeerRt s ⊢
-      raftLeaseRenew s E γl
+      raftLeaseRenew ρ.kv.au s E γl
         iprop(E.RD ∗ levelTok 0 ∗ srvLgReader s ∗ srvReadReader s γr) := by
   iintro ⟨#Hpkg, #Hq, #Hrd, #Hat, #Hal, #Hlr, #Hpool, #Hpr⟩
   iunfold raftLeaseRenew

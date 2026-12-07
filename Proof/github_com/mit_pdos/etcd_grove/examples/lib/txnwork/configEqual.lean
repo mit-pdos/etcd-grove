@@ -22,6 +22,7 @@ namespace etcd_txnlin
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 open github_com.mit_pdos.etcd_grove.examples.lib.txnwork
+open Classical
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
@@ -36,10 +37,16 @@ theorem configEqual.wp_proof (wp_storeEqual : storeEqual.spec (GF := GF) (hG := 
   intro a b ga gb
   wp_start as ⟨#Ha, #Hb⟩
   unfold cfgOwn
-  icases Ha with ⟨#Hast, #Hap⟩
-  icases Hb with ⟨#Hbst, #Hbp⟩
-  ihave %Hla := ownSlice_len $$ Hap
-  ihave %Hlb := ownSlice_len $$ Hbp
+  icases Ha with ⟨#Hast, %xs, #Hap, #Hxs⟩
+  icases Hb with ⟨#Hbst, %ys, #Hbp, #Hys⟩
+  ihave %Hla0 := ownSlice_len $$ Hap
+  ihave %Hlb0 := ownSlice_len $$ Hbp
+  ihave %Hxl := BigSepL2.bigSepL2_length $$ Hxs
+  ihave %Hyl := BigSepL2.bigSepL2_length $$ Hys
+  have Hla : ga.pend.length = sint.nat a.pend'.len ∧ 0 ≤ sint.Z a.pend'.len := by
+    rw [← Hxl]; exact Hla0
+  have Hlb : gb.pend.length = sint.nat b.pend'.len ∧ 0 ≤ sint.Z b.pend'.len := by
+    rw [← Hyl]; exact Hlb0
   wp_auto
   wp_apply wp_storeEqual a.st' b.st' ga.st gb.st $$ [$Hast $Hbst]
   wp_if_destruct
@@ -61,22 +68,28 @@ theorem configEqual.wp_proof (wp_storeEqual : storeEqual.spec (GF := GF) (hG := 
         have Hb2' : 0 ≤ sint.Z i ∧ sint.Z i < sint.Z b.pend'.len := by rw [← Heq]; exact Hb'
         list_elem ga.pend (sint.nat i) as w
         list_elem gb.pend (sint.nat i) as w2
+        have Hxi : sint.nat i < xs.length := by rw [Hxl]; word
+        have Hyi : sint.nat i < ys.length := by rw [Hyl]; word
+        list_elem xs (sint.nat i) as x
+        list_elem ys (sint.nat i) as y
+        ihave #Hxw := BigSepL2.bigSepL2_lookup (Φ := fun _ x m => inOwn (GF := GF) x m) Hx_lookup Hw_lookup $$ Hxs
+        ihave #Hyw := BigSepL2.bigSepL2_lookup (Φ := fun _ x m => inOwn (GF := GF) x m) Hy_lookup Hw2_lookup $$ Hys
         simp only [Hb', _root_.and_self, ↓reduceIte]
-        wp_apply wp_load_slice_index a.pend' (sint.Z i) ga.pend _ w Hi.1 $$ [Hap] as -
+        wp_apply wp_load_slice_index a.pend' (sint.Z i) xs _ x Hi.1 $$ [Hap] as -
         · isplit
           · iexact Hap
-          · ipureintro; exact Hw_lookup
+          · ipureintro; exact Hx_lookup
         simp only [Hb', _root_.and_self, ↓reduceIte]
-        wp_apply wp_load_slice_index a.pend' (sint.Z i) ga.pend _ w Hi.1 $$ [Hap] as -
+        wp_apply wp_load_slice_index a.pend' (sint.Z i) xs _ x Hi.1 $$ [Hap] as -
         · isplit
           · iexact Hap
-          · ipureintro; exact Hw_lookup
+          · ipureintro; exact Hx_lookup
         simp only [Hb2', _root_.and_self, ↓reduceIte]
-        wp_apply wp_load_slice_index b.pend' (sint.Z i) gb.pend _ w2 Hi.1 $$ [Hbp] as -
+        wp_apply wp_load_slice_index b.pend' (sint.Z i) ys _ y Hi.1 $$ [Hbp] as -
         · isplit
           · iexact Hbp
-          · ipureintro; exact Hw2_lookup
-        wp_apply wp_inputEqual w w2
+          · ipureintro; exact Hy_lookup
+        wp_apply wp_inputEqual x y w w2 $$ [$Hxw $Hyw]
         wp_if_destruct
         · wp_for_post
           iframe

@@ -105,6 +105,19 @@ def futureRevDesc : GoString := go!"etcdserver: mvcc: required revision is a fut
 
 def compactedDesc : GoString := go!"etcdserver: mvcc: required revision has been compacted"
 
+/-- **The KV refusals' descriptions** (kvscw, #84, 2026-12-05): `rpctypes.ErrGRPCKeyNotFound`'s,
+`ErrGRPCDuplicateKey`'s and `ErrGRPCTooManyOps`'s (`error.go`), which the client's
+`rpctypes.ErrKeyNotFound`/`ErrDuplicateKey`/`ErrTooManyOps` carry: the server's `togRPCError` maps
+the apply's `errors.ErrKeyNotFound` to the first, and `kvServer.Txn`'s checks return the other two. -/
+def keyNotFoundDesc : GoString := go!"etcdserver: key not found"
+
+def dupKeyDesc : GoString := go!"etcdserver: duplicate key given in txn request"
+
+def tooManyOpsDesc : GoString := go!"etcdserver: too many operations in txn request"
+
+/-- The three KV refusals' descriptions (`keyNotFoundDesc`, `dupKeyDesc`, `tooManyOpsDesc`). -/
+def kvRefusalDescs : List GoString := [keyNotFoundDesc, dupKeyDesc, tooManyOpsDesc]
+
 /-- **`rpctypes.ErrGRPCAuthNotEnabled`'s description** (`rpctypes/error.go:72`), which the server's
 `togRPCError` maps auth's `ErrAuthNotEnabled` to (`v3rpc/util.go:88`) and the client's `getToken` treats as
 a success with no token (`client.go:299`; #84 part 2, (A)). -/
@@ -1815,7 +1828,28 @@ abbrev rpctypesInit : IProp GF :=
       globalAddr go_etcd_io.etcd.api.v3.v3rpc.rpctypes.ErrGRPCNotCapable ↦□ GoInterface.ok e ∗
       descIs (GoInterface.ok e) go!"etcdserver: not capable") ∗
     -- (grpcerrmap, 2026-11-26) the values of `v3rpc`'s error map, which its initializer reads
-    rpctypesMapVals)
+    rpctypesMapVals ∗
+    -- (kvscw, #84, 2026-12-05) the client-side KV refusals, `EtcdError`s with their descriptions
+    -- (`Error(ErrGRPCKeyNotFound)`, ...: the errors a client compares a KV call's error with)
+    (∃ x : go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError,
+      globalAddr go_etcd_io.etcd.api.v3.v3rpc.rpctypes.ErrKeyNotFound ↦□
+        interface.mkOk go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty #x ∗
+      ⌜x.desc' = go!"etcdserver: key not found"⌝) ∗
+    (∃ x : go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError,
+      globalAddr go_etcd_io.etcd.api.v3.v3rpc.rpctypes.ErrDuplicateKey ↦□
+        interface.mkOk go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty #x ∗
+      ⌜x.desc' = go!"etcdserver: duplicate key given in txn request"⌝) ∗
+    (∃ x : go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError,
+      globalAddr go_etcd_io.etcd.api.v3.v3rpc.rpctypes.ErrTooManyOps ↦□
+        interface.mkOk go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty #x ∗
+      ⌜x.desc' = go!"etcdserver: too many operations in txn request"⌝) ∗
+    -- (kvscw-tw20, #84, 2026-12-06) `ErrInvalidSortOption` (`Error(ErrGRPCInvalidSortOption)`), the
+    -- one error `kv.Do` makes itself (a get's sort option out of the enumerations' range): an
+    -- `EtcdError` grpc's `status` accepts (`sortNamesOk_of_init`, `client/v3/SortNamesInit.lean`)
+    (∃ x : go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError,
+      globalAddr go_etcd_io.etcd.api.v3.v3rpc.rpctypes.ErrInvalidSortOption ↦□
+        interface.mkOk go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty #x ∗
+      statusErrOk (interface.mkOk go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty #x)))
 
 instance rpctypes_is_pkg_init_inst :
     IsPkgInit (IProp GF) pkg_id.go_etcd_io.etcd.api.v3.v3rpc.rpctypes :=
@@ -1823,6 +1857,57 @@ instance rpctypes_is_pkg_init_inst :
 instance rpctypes_get_is_pkg_init_wf_inst :
     GetIsPkgInitWf (IProp GF) pkg_id.go_etcd_io.etcd.api.v3.v3rpc.rpctypes :=
   build_get_is_pkg_init_wf
+
+omit package_sem in
+/-- An error equal to the `EtcdError` an `rpctypes` variable `X` holds (`err == rpctypes.X`) has
+that `EtcdError`'s description (`descIs_etcdError_eq`). -/
+theorem descIs_of_etcdErrorVar [go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.TypeAssumptions]
+    (X d m : GoString) (err : GoInterface) :
+    (∃ x : go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError,
+      globalAddr X ↦□ interface.mkOk go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty #x ∗
+      ⌜x.desc' = d⌝ : IProp GF) ⊢
+      (globalAddr X ↦□ err : IProp GF) -∗ descIs err m -∗ ⌜m = d⌝ := by
+  iintro ⟨%x, #Hx, %Hd⟩ #He #Hm
+  icombine He Hx gives %h
+  subst h
+  ihave %h := descIs_etcdError_eq x m $$ Hm
+  ipureintro; rw [h, Hd]
+
+omit package_sem in
+/-- **`err == rpctypes.ErrKeyNotFound`** (kvscw, #84): `err`'s description is `keyNotFoundDesc`. -/
+theorem descIs_rpctypesErrKeyNotFound [go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.TypeAssumptions]
+    (err : GoInterface) (m : GoString) :
+    rpctypesInit (GF := GF) ⊢
+      (globalAddr go_etcd_io.etcd.api.v3.v3rpc.rpctypes.ErrKeyNotFound ↦□ err : IProp GF) -∗
+      descIs err m -∗ ⌜m = keyNotFoundDesc⌝ := by
+  iintro Hri
+  icases Hri with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #H, -, -⟩
+  unfold keyNotFoundDesc
+  iapply descIs_of_etcdErrorVar $$ H
+
+omit package_sem in
+/-- **`err == rpctypes.ErrDuplicateKey`** (kvscw, #84): `err`'s description is `dupKeyDesc`. -/
+theorem descIs_rpctypesErrDuplicateKey [go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.TypeAssumptions]
+    (err : GoInterface) (m : GoString) :
+    rpctypesInit (GF := GF) ⊢
+      (globalAddr go_etcd_io.etcd.api.v3.v3rpc.rpctypes.ErrDuplicateKey ↦□ err : IProp GF) -∗
+      descIs err m -∗ ⌜m = dupKeyDesc⌝ := by
+  iintro Hri
+  icases Hri with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #H, -⟩
+  unfold dupKeyDesc
+  iapply descIs_of_etcdErrorVar $$ H
+
+omit package_sem in
+/-- **`err == rpctypes.ErrTooManyOps`** (kvscw, #84): `err`'s description is `tooManyOpsDesc`. -/
+theorem descIs_rpctypesErrTooManyOps [go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.TypeAssumptions]
+    (err : GoInterface) (m : GoString) :
+    rpctypesInit (GF := GF) ⊢
+      (globalAddr go_etcd_io.etcd.api.v3.v3rpc.rpctypes.ErrTooManyOps ↦□ err : IProp GF) -∗
+      descIs err m -∗ ⌜m = tooManyOpsDesc⌝ := by
+  iintro Hri
+  icases Hri with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #H, -⟩
+  unfold tooManyOpsDesc
+  iapply descIs_of_etcdErrorVar $$ H
 
 -- The names-only packages of `clientv3.Client`'s field types.
 

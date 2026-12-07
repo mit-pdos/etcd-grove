@@ -8,7 +8,8 @@ linked `client.v3.kv.wp_Get` (at the client's `isKv` of the auth-off view, stage
 `RequestProgress_dist`, and the cache workload's history (`cacheHistory.wp_proof`, #84: perclient's `History`,
 `cacheGen`/`cacheKey` over txnwork's `Keys`, lintest's counter clock, `cacheGet` over the cache's `Get` and Perennial's
 prophecies, kvremote's `Codec`, `lib/remote`'s `Do`), `checkCacheLin` (txnwork's `Model`, porcupine), `cachePuts` and
-`cacheNote` (`fmt.Sprintf`). No hypothesis.
+`cacheNote` (`fmt.Sprintf`). One hypothesis, kvremote's `Codec.spec`: kvremote's `Link` (which links it) waits on
+its Node proof's P5 case; `DispatchLinked` passes `kvremote.wp_Codec`.
 -/
 module
 
@@ -23,7 +24,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.cac
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.lintest.perclient.Link
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.lintest.Link
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Link
-public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.Link
+public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.Codec
 public import Proof.github_com.anishathalye.porcupine.Link
 public import Proof.fmt.SprintfPure
 public import Perennial.Proof.fmt.Link
@@ -86,18 +87,20 @@ variable [NaInvG GF]
 
 /-- **The cache workload's orchestrator, linked** (the writers' calls as the watch workload's,
 `WatchLinked.wp_remoteWriters`, over N10a's linked `writerCodec`). -/
-theorem wp_RunCache [HasExt clockExt] [HasExt reflectExt] : RunCache.spec (GF := GF) (hG := hG) :=
+theorem wp_RunCache [HasExt clockExt] [HasExt reflectExt]
+    (wp_Codec : github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.Codec.spec (GF := GF) (hG := hG)) :
+    RunCache.spec (GF := GF) (hG := hG) :=
   RunCache.wp_proof (newClient.wp_proof zap.NewNop.wp_proof etcdstart.wp_NewClients)
     ended.wp_proof checked.wp_proof client.v3.kv.wp_Get Watch_dist.wp_proof RequestProgress_dist.wp_proof
     context.wp_ErrAny context.WithTimeoutBackground.wp_proof (WithPrefix.wp_proof getPrefix.wp_proof) WithRev.wp_proof
     wp_New Cache.wp_Watch Cache.wp_RequestProgress Cache.wp_Get Cache.wp_Close
     (cacheHistory.wp_proof EtcdGrove.perclient.wp_History
-      (cacheGen.wp_proof EtcdGrove.etcd_txnlin.wp_Keys EtcdGrove.etcdstart.wp_Gen
+      (cacheGen.wp_proof EtcdGrove.etcd_txnlin.wp_Keys EtcdGrove.etcd_txnlin.wp_Vals
         (cacheKey.wp_proof EtcdGrove.etcd_txnlin.wp_Keys))
       EtcdGrove.lintest.wp_CounterClock
       (cacheGet.wp_proof Cache.wp_Get context.WithTimeoutBackground.wp_proof context.wp_ErrAny
         github_com.goose_lang.primitive.wp_NewProph github_com.goose_lang.primitive.ProphId.wp_ResolveU64)
-      EtcdGrove.kvremote.wp_Codec (fun {_ _} => EtcdGrove.remote.wp_Do))
+      wp_Codec (fun {_ _} => EtcdGrove.remote.wp_Do))
     (checkCacheLin.wp_proof EtcdGrove.etcd_txnlin.wp_Model EtcdGrove.porcupine.wp_CheckOperationsVerbose)
     cachePuts.wp_proof (cacheNote.wp_proof (fun format ps args xs pargs dq he hf hp hq =>
       EtcdGrove.fmt.wp_Sprintf_pure _root_.Perennial.fmt.wp_Sprintf format ps args xs pargs dq he hf hp hq))

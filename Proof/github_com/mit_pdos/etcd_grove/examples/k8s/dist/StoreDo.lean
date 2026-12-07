@@ -422,16 +422,17 @@ theorem storeDo_post_unk (upd : Input → (SOut → IProp GF) → IProp GF) (c :
     (factsOf : Input → SOut → IProp GF)
     (Hunk : ∀ x o, factsOf x o ⊢ ⌜SOut.isUnk o = true⌝ -∗ soFacts c g0 x (ouOf x) o)
     (x : Input) (v : GoInterface) (hg : GenInA x ∧ FloorOk g0.st.rv x) :
-    (⌜(storeSvc upd).unkOut x v⌝ ∨ ∃ o, (storeSvc upd).ovRcv v o ∗ ⌜(storeSvc upd).isUnk o = true⌝ ∗
-        factsOf x o) ⊢
+    (⌜(storeSvc upd).unkOut x v⌝ ∨ (storeSvc upd).unkRcv x v ∨
+        ∃ o, (storeSvc upd).ovRcv v o ∗ ⌜(storeSvc upd).isUnk o = true⌝ ∗ factsOf x o) ⊢
       ∃ so : StoreOut, ⌜v = interface.mkOk github_com.mit_pdos.etcd_grove.examples.k8s.dist.StoreOut.ty #so⌝ ∗
         ansPost c g0 x (ouOf x) so.Out' so.Compacted' := by
   dsimp only [storeSvc]
-  iintro (%hv | ⟨%o, ⟨%so, %hv, %hso⟩, %hu, Hf⟩)
+  iintro (%hv | %hv | ⟨%o, ⟨%so, %hv, %hso⟩, %hu, Hf⟩)
   · iexists unkSO x
     isplitr
     · ipureintro; exact hv
     iapply unkSO_post c g0 x hg
+  · exact hv.elim
   · iexists so
     isplitr
     · ipureintro; exact hv

@@ -65,7 +65,7 @@ theorem EtcdServer.ensureLeadership.wp_proof
   icases Hr' with ⟨%w, #Hw⟩
   iunfold srvReadFieldsAtM at Hw
   icases Hw with ⟨#Hread, #HisRead, -, -, -, -, -, -, -, #Hlgf, #Hlgn, -, -, -, -, -, -, -, -, -,
-    -, -, -, -, #Hlck⟩
+    -, -, -, -, #Hlck, -⟩
   ihave #Pzap : isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap $$ []
   · iPkgInit
   ihave #Ptime : isPkgInit (PROP := IProp GF) pkg_id.time $$ []
@@ -141,7 +141,7 @@ theorem EtcdServer.ensureLeadership.wp_proof
     imod saved_pred_alloc (fun (_ : List EntryModel) => iprop(True)) DFrac.discard trivial
       with ⟨%g, #Hg⟩
     ihave #Hdep : kvDep (GF := GF) γr.kv (fun (_ : List EntryModel) => iprop(True))
-        (kvStM E.authOn γr.kv) $$ []
+        (kvStM ρ.kv.au γr.kv) $$ []
     · iunfold kvDep; iright; ipureintro; rfl
     wp_apply HisRead' $$ %cctx %_ %(W64 0) %g %(fun (_ : List EntryModel) => iprop(True)) [Hrrd]
       as %rerr ⟨Hrrd, -, -, -⟩

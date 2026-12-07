@@ -123,7 +123,7 @@ theorem cut_flush {Sio : IoSet} [FsStepSat (NoIoErr Sio)] (Mr : WalMarshal)
     (R : Roots) (jr : Ino) (r : GoString) (e f : Loc) (fd : w64) (name dir : GoString) (h : WalHS)
     (hrest : h.rest = 0) (hsplit : WalHS.Split Mr h) (hoff : h.o0 + h.out.length ≤ h.sz)
     (hsz : h.sz ≤ 0xffffffff000)
-    (hroom : walCov Sio → h.o0 + h.out.length + h.pend.length ≤ maxBytes) :
+    (hsatM : walCov Sio → Nonempty (FsStepSat (NoFileMax Sio))) :
     {{ WalFs.walAreaOk walCodec Mr R jr r ∗ encEnv ∗ ownEncoder e (wal.fileWi f) (h.crc Mr) h.pend ∗
         walTailW (W := W) f fd name dir h.γ h.ino h.H h.md h.cuts h.o0 h.sz h.out TailMetaW }}
       (App (Val (e @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.wal.encoder.ty @!!
@@ -148,9 +148,9 @@ theorem cut_flush {Sio : IoSet} [FsStepSat (NoIoErr Sio)] (Mr : WalMarshal)
   · ihave Hws := wal.tailWriterWNE hc Mr R jr r f fd name dir h.γ h.ino h.H h.md h.cuts h.o0 h.sz $$ Harea
     wp_apply (wp_flushNE e (wal.fileWi f)
         (walTailWS (W := W) f fd name dir h.γ h.ino h.H h.md h.cuts h.o0 h.sz) (fun _ _ => iprop(False))
-        (tailOkWNE Mr h.H h.md h.cuts h.o0) h.out h.pend (h.crc Mr)
+        (tailOkWNE (Nonempty (FsStepSat (NoFileMax Sio))) Mr h.H h.md h.cuts h.o0) h.out h.pend (h.crc Mr)
         (fun _ _ hp hy => tailOkWNE_prefix hp hy)
-        ⟨hokW, by have := hroom hc; simp only [List.length_append]; omega⟩) $$ [Hws]
+        ⟨hokW, Or.inr (hsatM hc)⟩) $$ [Hws]
         [Henc Htw] as %err ⟨Henc, Hres⟩
     · iexact Hws
     · iframe; iframe #
@@ -221,7 +221,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.cut.wp_proof
     (wp_syncPreL : go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.specPreL (GF := GF) (hG := hG))
     (wp_saveStatePre : go_etcd_io.etcd.server.v3.storage.wal.WAL.saveState.specPre P Mr) :
     go_etcd_io.etcd.server.v3.storage.wal.WAL.cut.spec (Sio := Sio) (W := W) P Mr := by
-  intro R jr r w dir h0 hrest0 hst0 hcnt0 hcuts0 hsorted0 hcpos0 hpos0 hmdsz0 hcov hroom0
+  intro R jr r w dir h0 hrest0 hst0 hcnt0 hcuts0 hsorted0 hcpos0 hpos0 hmdsz0 hcov hsatM0
   -- the callees' error witnesses, refuted when `Sio` covers every inode
   have hrefIno : ¬ FsNoErrIno → ¬ walCov Sio := fun hn hc =>
     hn (Fs.fsNoErrOn_of Sio hc (fun _ h => h.elim))
@@ -241,7 +241,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.cut.wp_proof
   obtain ⟨hsplit0, hfd0, hoff0, hsz0, hidx0, hidx10⟩ := Hpure
   wp_auto
   wp_apply (cut_flush (Sio := Sio) Mr wp_flush wp_flushNE R jr r e f fd name dir h0 hrest0 hsplit0 hoff0 hsz0
-      hroom0) $$ [Henc Htw] as %ferr Hfr
+      hsatM0) $$ [Henc Htw] as %ferr Hfr
   · iframe; iframe #
   icases Hfr with (⟨%hferr, Henc, Htw, %hbx⟩ | %hferr)
   rotate_left
@@ -274,8 +274,9 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.cut.wp_proof
   have hcpos : walCutPos (h.H.map WalOpG.toM) h.H.length := by rw [← hh]; exact hcpos0
   have hpos : 0 < h.H.length := by rw [← hh]; exact hpos0
   have hmdsz : h.md.length + (Mr.encState h.st).length < 2 ^ 42 := by rw [← hh]; exact hmdsz0
-  have hroom : walCov Sio → h.o0 + h.out.length + h.pend.length ≤ maxBytes := by
-    rw [← hh]; intro hc; have := hroom0 hc; simp only [List.length_append, List.length_nil]; omega
+  have hroom : h.o0 + h.out.length + h.pend.length ≤ maxBytes := by
+    have hmx : (maxBytes : Nat) = 0xffffffff000 := rfl
+    rw [← hh]; simp only [List.length_append, List.length_nil] at hbx ⊢; omega
   -- (W1-I/W1-K, merged onto R3-38's flush reduction) nothing pending: `specCut`'s premise and the
   -- truncate's `o0 + |out| = |tailStream|`
   have hpend : h.pend = [] := by rw [← hh]
@@ -289,7 +290,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.cut.wp_proof
   have einc : h0.inc = h.inc := by rw [← hh]
   rw [eH, emd, ecuts, est, eenti, esnapi, epc, einc]
   clear eH emd ecuts est eenti esnapi epc einc hrest0 hst0 hcnt0 hcuts0 hsorted0 hcpos0 hpos0 hmdsz0
-    hroom0 hsplit0 hoff0 hsz0 hidx0 hidx10 hbx
+    hsplit0 hoff0 hsz0 hidx0 hidx10 hbx
   iunfold walHandleIn at Hh
   icases Hh with ⟨%lg, %df, %sp, %e, %fp, %lt, %f, %mds, %locks, %lfs, %fd, %dfd, %name, %dnm, %j,
     %rc, Hlg, #Hzap, Hdir, Hdf, Hdff, Hmd, #Hmds, Hsp, #Hst, Hdec, Hrc, Hns, #Hmu, Henti, Hsnapi,
@@ -338,11 +339,11 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.cut.wp_proof
     refine ⟨he, fun hc => ?_⟩
     rcases hw with hw | hw
     · exact hrefIno hw hc
-    · have := hroom hc; omega
+    · omega
   subst he
   wp_auto
   -- step 2: sync
-  wp_apply (wp_syncCut R jr r w dir { h with sz := h.o0 + h.out.length } hrest rfl hpend hroom)
+  wp_apply (wp_syncCut R jr r w dir { h with sz := h.o0 + h.out.length } hrest rfl hpend hsatM0)
     $$ [Hlg Hdir Hdf Hdff Hmd Hsp Hdec Hrc Hns Henti Hsnapi He Henc Htw Hdh Hlocks Hls Hcap Hlks Hfp
       Hpipe Hopen] as %serr Hsy
   · iframe Harea

@@ -106,9 +106,12 @@ theorem EtcdServer.start.wp_proof
     -- (srvloops2, 2026-11-21) raft's `node.Status`, for the leadership check's view (`srvLeadCheckOk`)
     (hSt : ∀ γr : SrvRaft, letI := srvStor (GF := GF) γr; node.Status.spec (GF := GF) (hG := hG)) :
     EtcdServer.start.spec (GF := GF) (hG := hG) := by
-  intro K s γ ci TM C E ρ γr Er γn b ai₀ at₀ c₀ x₀ N
+  intro K s γ ci TM γa E ρ γr Er γn b ai₀ at₀ c₀ x₀ N
+  let C : AuthC := .on γa
   wp_start as ⟨%hC, Hb⟩
   obtain ⟨hm, hRB, Hrb, Hai0⟩ := hC
+  have hm : E.authMode = C.mode := hm
+  have hon : E.authOn = true := by rw [apply.AEnv.authOn_eq, hm]; rfl
   iunfold isServerBuiltC at Hb
   icases Hb with ⟨Hb, Hskeep⟩
   iunfold srvBuiltRC at Hb
@@ -164,7 +167,7 @@ theorem EtcdServer.start.wp_proof
   ipersist Hsc
   ipersist Hscu
   -- `s.w = wait.New()`
-  wp_apply hWN ρ.ids (reqWaitRM C.isOn ρ E) as %w ⟨%γw, %RD, #Hwait, HRD⟩
+  wp_apply hWN ρ.ids (reqWaitRM ρ E) as %w ⟨%γw, %RD, #Hwait, HRD⟩
   -- (linkv-txn stage B1) the member's registry, in the cluster's registries' map
   imod idWaitTok_set ρ.ids γw $$ Hwtok with #Hwn
   icases Hw with ⟨%w0, Hw⟩
@@ -269,7 +272,7 @@ theorem EtcdServer.start.wp_proof
   icases Hnot with ⟨%x0, Hnot⟩
   ihave #Hprd : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.read $$ []
   · iPkgInit
-  wp_apply hNR _ _ γr x0 (kvStM C.isOn γr.kv) $$ [Hnot] as %rd ⟨#Hisrd, #Hrlp, Hrslots⟩
+  wp_apply hNR _ _ γr x0 (kvStM γr.kv.au γr.kv) $$ [Hnot] as %rd ⟨#Hisrd, #Hrlp, Hrslots⟩
   · iframe Hdok Hcci; iframe Hnot
   icases Hread with ⟨%rd0, Hread⟩
   wp_auto
@@ -432,6 +435,8 @@ theorem EtcdServer.start.wp_proof
       icases Hfv2 with ⟨#F1, #F2, %F5, %F5o, #F6, #F7, #F8, #F9, #F10, #F11, #F12, #F13,
         #F14, #F15, #F16, #F17, #F18, #F19, #F20⟩
       iunfold srvFieldsAtM
+      have hau : ({ ρ with wait := γw } : ReqNames).kv.au = γr.kv.au := by subst Hρrd; rfl
+      rw [hau]
       iframe F20 F19 F18 F17 F16 F15 F14 F13 F12 F11 F10 F9 F8 F7 F6 F1 Hw
       isplitr
       · iexact F2
@@ -439,7 +444,7 @@ theorem EtcdServer.start.wp_proof
       · iunfold waitInvM
         isplitr
         · iexists RD
-          have hwr : reqWaitRM (GF := GF) C.isOn { ρ with wait := γw } E = reqWaitRM C.isOn ρ E := rfl
+          have hwr : reqWaitRM (GF := GF) { ρ with wait := γw } E = reqWaitRM ρ E := rfl
           rw [hwr]
           iexact Hwait
         iexact Hwn
@@ -460,7 +465,7 @@ theorem EtcdServer.start.wp_proof
       iexists vq0.gen
       iframe G1 G2
     iframe G3
-    ipureintro; exact Hbound
+    ipureintro; exact ⟨Hbound, by rw [hm]; rfl⟩
   ihave #Hsa : isServerApplyAll s γr $$ []
   · iunfold isServerApplyAll
     iunfold srvApplyAllBuilt at Hsab
@@ -533,10 +538,14 @@ theorem EtcdServer.start.wp_proof
     #Q15, #Q16, #Q17, #Q18, %Q19⟩
   -- (auth-schema-fix S1 option A) the store's request side, the provider ready
   ihave #Q11' := Q11 $$ Hrdy
-  ihave #Hreq : isServerReqM C.isOn s E { ρ with wait := γw } $$ []
-  · iapply (isServerReqM_split C.isOn s E _).2
+  ihave #Hreq : isServerReqM γr.kv.au s E { ρ with wait := γw } $$ []
+  · iapply (isServerReqM_split γr.kv.au s E _).2
     isplitl; rotate_left
-    · iapply srvAuthBoundM_of_read C s E hm $$ [$HaR $Hrdy]
+    · isplitl
+      · isplitl
+        · iapply acRead_bound (GF := GF) C γa rfl s E $$ [$HaR $Hrdy]
+        · ipureintro; rw [hm]; rfl
+      · ipureintro; subst Hρrd; rfl
     iexists { vq with w := w, done := dch }
     iunfold srvReqFieldsAtM
     iframe Q18 Q16 Q15 Q14 Q13 Q12 Q11' Q10 Q9 Q8 Q7 Q6 Q5 Q4 Q3 Q2 Q1 Hdone Hw
@@ -544,7 +553,7 @@ theorem EtcdServer.start.wp_proof
     · iunfold waitInvM
       isplitr
       · iexists RD
-        have hwr : reqWaitRM (GF := GF) C.isOn { ρ with wait := γw } E = reqWaitRM C.isOn ρ E := rfl
+        have hwr : reqWaitRM (GF := GF) { ρ with wait := γw } E = reqWaitRM ρ E := rfl
         rw [hwr]
         iexact Hwait
       iexact Hwn
@@ -559,7 +568,7 @@ theorem EtcdServer.start.wp_proof
     have hmint : srvMintInv (GF := GF) { ρ with wait := γw } = srvMintInv ρ := rfl
     rw [hmint]
     iframe Q17
-    -- (M2's apply side, item 19) the certificates' invariant, the apply side's (`srvKVInvs`)
+    -- (M2's apply side, item 19) the certificates' invariant, the apply side's (`srvKVInvsOff`)
     ihave #Hkvt := Hkvi
     iunfold srvKVInvsC at Hkvt
     icases Hkvt with ⟨-, #HkcI, -, -, -, -, -, -, -⟩
@@ -580,7 +589,7 @@ theorem EtcdServer.start.wp_proof
     · iPkgInit
     iapply srvLeadCheckOk_of hSt s Er γn cctx _
     iframe Hpraft Hrn Hctx Hcctx Hcfrom
-  ihave #Hrd : isServerReadM C.isOn s E γr $$ []
+  ihave #Hrd : isServerReadM γr.kv.au s E γr $$ []
   · iunfold isServerReadM
     iexists ({ vd with read := rd, aw := awi, lc := lcn, stopping := sgc } : ReadFields)
     iunfold srvReadFieldsAtM
@@ -595,7 +604,9 @@ theorem EtcdServer.start.wp_proof
       iexact HsgU
     isplitr
     · iapply readBound_of_read C s E vd.auth hm $$ [$HaR $R6 $Hrdy]
-    iexact Hlck
+    isplitr
+    · iexact Hlck
+    ipureintro; exact ⟨rfl, γa, hm⟩
   -- `go s.run()`, with the write budget backed by time receipts (D19b; made by `NewServer` since
   -- M2's item 15, stage B3)
   iunfold srvWTBudget at HWB
@@ -616,12 +627,10 @@ theorem EtcdServer.start.wp_proof
       wp_join_done
     -- the run's precondition, from the views in the environment's auth mode (`compactorRun`'s;
     -- the `cmp` removal's Stage B: until then auth off)
-    have hCon : C.isOn = E.authOn := by
-      rw [← AuthC.mode_isOn, ← hm, ← apply.AEnv.authOn_eq]
-    ihave #Hreq0 : isServerReqM E.authOn s E { ρ with wait := γw } $$ []
-    · rw [← hCon]; iexact Hreq
-    ihave #Hrd0 : isServerReadM E.authOn s E γr $$ []
-    · rw [← hCon]; iexact Hrd
+    ihave #Hreq0 : isServerReqM ({ ρ with wait := γw } : ReqNames).kv.au s E { ρ with wait := γw } $$ []
+    · subst Hρrd; iexact Hreq
+    ihave #Hrd0 : isServerReadM ({ ρ with wait := γw } : ReqNames).kv.au s E γr $$ []
+    · subst Hρrd; iexact Hrd
     ihave Hcred0 := HNR
     imod Hcred0 with #Hcred
     imod HP $$ %({ ρ with wait := γw } : ReqNames) [] with HP
@@ -658,12 +667,15 @@ theorem EtcdServer.start.wp_proof
     isplitr
     · iapply srvRevokeOuterPool_intro s γr γg γB $$ HBp
     isplitr
-    · iintro !> %Hoff
-      have hCoff : C.isOn = false := by
-        rw [← AuthC.mode_isOn, ← hm, ← apply.AEnv.authOn_eq]; exact Hoff
+    · -- (no-mode N3 m5a) at the deployment's auth setting `false`, the views keyed on it; the store
+      -- runs at `.on γa`
       isplitr
-      · rw [← isServerReqM_false, ← hCoff]; iexact Hreq
-      · rw [← isServerReadM_false, ← hCoff]; iexact Hrd
+      · iintro !> %Hoff
+        have hk : γr.kv.au = false := by subst Hρrd; exact Hoff
+        isplitl
+        · rw [← hk]; iexact Hreq
+        · rw [← hk]; iexact Hrd
+      ipureintro; exact ⟨γa, hm⟩
     iframe HNR
     iexists cctx, _
     iframe Hctx Hcctx Hclib Hcspan Hcst
@@ -713,7 +725,7 @@ theorem EtcdServer.start.wp_proof
     iframe Htok
     ipureintro; exact isPanic_intoVal ()
   -- what `Start`'s goroutines and the request path get
-  ihave #Hrs := isReadServer_of_serverM C.isOn hAW hDone hStop hLC hFC hNRID hRT hAI hLg s E
+  ihave #Hrs := isReadServer_of_serverM γr.kv.au hAW hDone hStop hLC hFC hNRID hRT hAI hLg s E
     { ρ with wait := γw } γr Hρrd $$ [$Hpkg $Hreq $Hrd]
   -- the minted contexts (2026-10-16, stage R7b): from the mint and raft's commit invariant
   ihave #Hmint : readCtxMinted (GF := GF) γr $$ []

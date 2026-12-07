@@ -101,15 +101,16 @@ variable {GF : BundledGFunctors} [GooseExts] [GooseSemantics] [GooseInterp] [Has
 
 /-- **What `clusterAllocN` makes true of the names** (its pure post), for the peers `ps`, the bootstrap
 log `boot`, the lease mode `lm`, the retention `cret`, the members' ids `ids` and the auth mode `on` (#50 F7
-S2: the alarm chain's auth bit). -/
+S2: the alarm chain's auth bit; no-mode N3 m5a: the chain at `true`, `on` the KV names' `au`). -/
 abbrev ClusterOk (c : ClusterNames) (ps : List w64) (boot : List LogEntry) (lm : lease.Mode)
     (cret : Nat) (ids : List w64) (on : Bool := false) : Prop :=
   c.γ.vs = ps ∧ c.γ.rule = srvRule (W64 0) (LogEntry.toEntries boot 0) ∧
     c.γ.boot = LogEntry.toEntries boot 0 ∧
-    c.γk.c0 = W64 0 ∧ c.γk.ch0 = apply.alarmChain on false false ∧ c.γk.log0 = [[], []] ∧
+    c.γk.c0 = W64 0 ∧ c.γk.ch0 = apply.alarmChain true false false ∧ c.γk.log0 = [[], []] ∧
     c.γk.ids.issued = c.issued ∧ c.γk.ids.wn = c.wn ∧ c.γk.ids.fs = c.fs ∧ c.γk.ids.gen = c.gen ∧
     c.γk.cret = cret ∧ c.γk.lm = lm ∧ kvPfxOk c.γk ∧ ¬ clusterNoSnap c.γ.cl ∧
-    (∀ id ∈ ids, lm = .revocable → idPfxOf (W16 (uint.Z id)) ∈ c.γk.gps)
+    (∀ id ∈ ids, lm = .revocable → idPfxOf (W16 (uint.Z id)) ∈ c.γk.gps) ∧
+    c.γk.au = on
 
 /-- The cluster's persistent facts (`etcdstart.clusterFacts`) at the names `c`, in the auth mode `on`. -/
 abbrev clusterFactsOf (c : ClusterNames) (on : Bool := false) : IProp GF :=

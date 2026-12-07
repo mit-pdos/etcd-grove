@@ -56,6 +56,7 @@ moment), and the bookkeeping of what was forwarded before it.
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.InvWatchStream
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.CancelReasonMax
 public import Perennial.Proof.io.Base
 public import Proof.errors.NewVar
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Base
@@ -598,10 +599,13 @@ theorem watchStreamSpec_eq (γs : StreamNames) (R : WSrv GF) (W : SrvW GF) (tok 
 
 /-- **A control response** `l` on the control stream: a response holding a model `m` (the reply model's
 message, `pbWatchResponse.send`: #81 S-B for Watch, L4) with the server's header ids, no ghost source, answering a request of the stream (`ctrlOk`, at the run's
-context's token `tok`; with the request's answer token: not persistent). -/
+context's token `tok`; with the request's answer token: not persistent). (#81, the Watch reply bound's W6,
+2026-12-06) Its cancel reason has at most `EtcdPb.cancelReasonMax` bytes (`recvLoop` writes only short error texts,
+`v3rpc.watchReasons`). -/
 def ctrlP (r : WRun GF) (tok : Option GoString) (_k : Int) (l : Loc) : IProp GF :=
   iprop(∃ m : WatchRespM, (pbWatchResponse (GF := GF)).send l m ∗
     ⌜m.hdr.clusterId = r.srv.cid ∧ m.hdr.memberId = r.srv.mid ∧ m.src = none⌝ ∗
+      ⌜m.cancelReason.length ≤ EtcdPb.cancelReasonMax⌝ ∗
       ctrlOk r tok m)
 
 /-- **The run's `serverWatchStream` `sws`** (persistent; the draft's `swsIs2`): the fields, the
@@ -628,7 +632,8 @@ def swsIs (sws : Loc) (r : WRun GF) (Up : Nat → WatchReqM → IProp GF)
     swsF sws go!"closec" ↦□ r.cc ∗
     watchSrvOk r.srv.s r.srv.E r.srv.tag ∗
     srvStreamIs st r.γs pbWatchRequest pbWatchResponse Up Dn ci cd ∗
-    □ (⌜r.srv.E.authMode.isOn = true⌝ → auth.ctxToken (GoInterface.ok ci) tok) ∗
+    □ (∀ i : Nat, auth.enabledVerdictFrom r.srv.E.authMode i true ={⊤}=∗
+      auth.ctxToken (GoInterface.ok ci) tok) ∗
     watchStreamSpec r.γs r.srv r.W tok Dn ∗
     streamAuxIs r.γs (auxOf r) ∗
     upOk r.srv.E.authMode Up ∗

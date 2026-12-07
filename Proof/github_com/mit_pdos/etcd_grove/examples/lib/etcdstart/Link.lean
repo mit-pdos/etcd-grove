@@ -137,7 +137,7 @@ theorem features.wp_NewDefaultServerFeatureGate :
 
 theorem wp_newServerMode [HasExt clockExt] :
     EtcdGrove.etcdstart.newServerMode.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.etcdstart.newServerMode.wp_proof features.wp_NewDefaultServerFeatureGate wp_NewServerOff
+  EtcdGrove.etcdstart.newServerMode.wp_proof features.wp_NewDefaultServerFeatureGate wp_NewServerG
 
 theorem wp_newServer [HasExt clockExt] :
     EtcdGrove.etcdstart.newServer.spec (GF := GF) (hG := hG) :=
@@ -149,7 +149,7 @@ theorem wp_BuildServer [HasExt clockExt] :
 
 theorem wp_newServerModeF [HasExt clockExt] :
     EtcdGrove.etcdstart.newServerMode.specF (GF := GF) (hG := hG) :=
-  EtcdGrove.etcdstart.newServerMode.wp_proofF features.wp_NewDefaultServerFeatureGate wp_NewServerAtA
+  EtcdGrove.etcdstart.newServerMode.wp_proofF features.wp_NewDefaultServerFeatureGate wp_NewServerGAtA
 
 theorem wp_newServerF [HasExt clockExt] :
     EtcdGrove.etcdstart.newServer.specF (GF := GF) (hG := hG) :=
@@ -241,7 +241,7 @@ theorem wp_StartServer [HasExt clockExt] [HasExt reflectExt] :
 
 theorem wp_newServerModeAt [HasExt clockExt] :
     EtcdGrove.etcdstart.newServerMode.specAt (GF := GF) (hG := hG) :=
-  EtcdGrove.etcdstart.newServerMode.wp_proofAt features.wp_NewDefaultServerFeatureGate wp_NewServerAt
+  EtcdGrove.etcdstart.newServerMode.wp_proofAt features.wp_NewDefaultServerFeatureGate wp_NewServerGAt
 
 theorem wp_newServerAt [HasExt clockExt] :
     EtcdGrove.etcdstart.newServer.specAt (GF := GF) (hG := hG) :=

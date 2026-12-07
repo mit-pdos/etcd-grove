@@ -140,7 +140,6 @@ theorem authSrvTPAt_on [HasExt clockExt] (h25 : auth.NewTokenProvider.specAt (GF
     · exact h hopts
     · omega
   obtain ⟨-, rfl⟩ := Hp
-  imod (auth.authBoot_given (GF := GF) γa) $$ Hboot with ⟨Hown, Hcur, HI, Hcap, #Hcn, Hbk, Hsucc, HpubQ⟩
   subst hy
   -- (auth-schema-fix S1 option A) the provider's index waiter: the caller's waiter, once ready
   ihave #Hwok : auth.simpleWaitOk p γa.rdy $$ []
@@ -164,8 +163,7 @@ theorem authSrvTPAt_on [HasExt clockExt] (h25 : auth.NewTokenProvider.specAt (GF
     rLk rUn rPU rDU rPR rDR rSE rSR rGU rGR rEn rRev rGA rBTs rFCs rGUb rGRb rGAb rGARs rBT rFC rRT rRL rRU
     rURr rFEr rLI rUL rCm rUP rDel rUR rFE rID rName rSafe rRTs rRLs rRUs rGUt rGRt rEnt rRevt rGAt rCABs
     rLO rCB _ γa (auth.simpleAdmin p))
-    $$ [$HtpA $HA $Hown $Hcur $HI $Hfr $Hcap $Hcn Hsucc $Hbk $HpubQ]
-  unfold auth.authSucc; iexact Hsucc
+    $$ [$HtpA $HA $Hboot $Hfr]
 
 end proof
 

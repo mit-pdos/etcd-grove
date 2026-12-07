@@ -34,8 +34,8 @@ variable [package_sem : go_etcd_io.bbolt.Assumptions]
 
 omit hos package_sem in
 /-- A writer cursor move's result's flags are not a bucket's (a top-level bucket's cursor). -/
-theorem wEntKV_flag (v : View) (es : List BoltEnt) (i : Nat) (k vl : GoSlice) (fl : w32) :
-    wEntKV (GF := GF) false v es i k vl fl ⊢ ⌜fl &&& W32 1 = W32 0⌝ := by
+theorem wEntKV_flag {g : GName} (v : View) (es : List BoltEnt) (i : Nat) (k vl : GoSlice) (fl : w32) :
+    wEntKV (GF := GF) false v es i k vl fl g ⊢ ⌜fl &&& W32 1 = W32 0⌝ := by
   unfold wEntKV
   split
   · iintro ⟨%h, -⟩; ipureintro; unfold isBktFlag at h; exact Classical.not_not.1 h.2
@@ -44,9 +44,9 @@ theorem wEntKV_flag (v : View) (es : List BoltEnt) (i : Nat) (k vl : GoSlice) (f
 omit hos package_sem in
 /-- **A writer cursor move's result with the bucket flag set** (a root cursor's, B3): its entry's
 value is empty, so any value slice (Go's `nil`) is the result's. -/
-theorem wEntKV_flagged (md : Bool) (v : View) (es : List BoltEnt) (i : Nat) (k vl vl' : GoSlice)
-    (fl : w32) (hfl : ¬ fl &&& W32 1 = W32 0) :
-    wEntKV (GF := GF) md v es i k vl fl ⊢ wEntKV md v es i k vl' fl := by
+theorem wEntKV_flagged {g : GName} (md : Bool) (v : View) (es : List BoltEnt) (i : Nat)
+    (k vl vl' : GoSlice) (fl : w32) (hfl : ¬ fl &&& W32 1 = W32 0) :
+    wEntKV (GF := GF) md v es i k vl fl g ⊢ wEntKV md v es i k vl' fl g := by
   unfold wEntKV
   split
   · cases md

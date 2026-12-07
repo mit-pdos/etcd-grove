@@ -58,7 +58,7 @@ theorem kvraft_robust.premisesSat
   · intro m hm
     simp at hm
     rcases hm with h | h <;> subst h <;> rfl
-  · exact ⟨rfl, fsInit_fsOneRoot _ kvraftDir_rootForm, trivial, ⟨rfl, rfl, rfl, rfl⟩, trivial⟩
+  · exact ⟨rfl, fsInit_fsOneRoot _ kvraftDir_rootForm, trivial, rfl, trivial⟩
 
 theorem kvraft_robust_example.premisesSat
     (hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off") :
@@ -81,7 +81,7 @@ theorem kvraft_robust_example.premisesSat
   · intro m hm
     simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hm
     rcases hm with (h | h | h | h | h) | h <;> subst h <;> rfl
-  · exact ⟨rfl, fsInit_fsOneRoot _ kvraftDir_rootForm, trivial, ⟨rfl, rfl, rfl, rfl⟩, trivial⟩
+  · exact ⟨rfl, fsInit_fsOneRoot _ kvraftDir_rootForm, trivial, rfl, trivial⟩
 
 end kvraft
 end EtcdGrove

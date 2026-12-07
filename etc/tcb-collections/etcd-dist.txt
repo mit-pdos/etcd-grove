@@ -30,7 +30,6 @@ axiom Perennial.runtime.GOARCH_amd64
 axiom Perennial.runtime.GOOS_linux
 axiom Perennial.runtime.initFuncsOk
 axiom WithRequireLeader.wp_proof
-axiom auth.NewAuthStore.wp_proof
 axiom auth.authStore.AuthInfoFromTLS.wp_proof
 axiom auth.newTokenProviderJWT.wp_proof
 axiom auth.redactToken.wp_proof
@@ -59,7 +58,6 @@ axiom etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof
 axiom etcd_dist.authd.New_user_dist.wp_proof
 axiom etcd_dist.authd.Txn_CommitOn_dist.wp_proof
 axiom etcd_dist.authd.WatchOn_dist.wp_proof
-axiom etcd_dist.etcdSvcRest
 axiom fmt.ErrorfStrs.wp_proof
 axiom fmt.SscanfWalName.wp_proof
 axiom go_humanize.Bytes.wp_proof

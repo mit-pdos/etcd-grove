@@ -82,6 +82,19 @@ theorem watchEvents_transfer {L' L : Log} (hp : L' <+: L) (r : WatchRange) {lo d
   · exact ⟨0, Nat.zero_le _, by
       rw [watchEvents_empty _ _ hd, watchEvents_empty _ _ (Nat.zero_le _)]⟩
 
+/-- **A watched log's range events are a sublist of its events** (#81 (e1); none past the
+watcher's first revision, `d ≤ lo`). -/
+theorem watchEvents_sub_all (L : Log) (r : WatchRange) {lo d : Nat} (hd : d ≤ L.length ∨ d ≤ lo) :
+    List.Sublist (watchEvents L r lo d) (logEvents L 0 L.length) := by
+  by_cases hld : d ≤ lo
+  · rw [watchEvents_empty _ _ hld]; exact List.nil_sublist _
+  · have hdL : d ≤ L.length := hd.resolve_right hld
+    unfold watchEvents
+    refine (List.filter_sublist).trans ?_
+    rw [logEvents_append L (Nat.zero_le lo) (show lo ≤ L.length by omega),
+      logEvents_append L (show lo ≤ d by omega) hdL]
+    exact (List.sublist_append_left _ _).trans (List.sublist_append_right _ _)
+
 /-! ## A send's fact, from its parts (pure) -/
 
 /-- **A watcher's own response's fact** (`watcher.send`'s, id its watcher's): its shape from the
@@ -98,9 +111,11 @@ theorem holds_own (pre : List api.WResp) (r : api.WResp) (rg : WatchRange) (fs :
     (hprog : r.evs = [] → api.onceUpTo L lo c0 →
       api.recvEvs (pre ++ [r]) r.id = filtered fs (watchEvents L rg lo (sint.nat r.rev + 1)))
     (hlo : r.evs = [] → (lo : Int) ≤ sint.Z r.rev + 1)
-    (hmono : r.evs = [] → ∀ y ∈ pre, y.evs = [] → sint.Z y.rev ≤ sint.Z r.rev) :
+    (hmono : r.evs = [] → ∀ y ∈ pre, y.evs = [] → sint.Z y.rev ≤ sint.Z r.rev)
+    (hsub : List.Sublist r.evs (logEvents L 0 L.length))
+    (hcap : (api.evRevs r.evs).length ≤ api.watchBatchMax) :
     api.sent.SentFact.holds pre ⟨r, rg, fs, lo, L, c0, [], dead⟩ := by
-  refine ⟨⟨hle, fun _ => hrev, fun h => absurd hc h, fun h => absurd h hid, hpos⟩,
+  refine ⟨⟨hle, fun _ => hrev, fun h => absurd hc h, fun h => absurd h hid, hpos, hsub, hcap⟩,
     fun _ hon => hdel hon, fun _ he _ hon => hprog he hon, fun h => absurd h hid,
     fun he _ => ⟨fun _ => hlo he, fun h => absurd h hid, hmono he⟩⟩
 
@@ -114,7 +129,8 @@ theorem holds_cmp (pre : List api.WResp) (r : api.WResp) (rg : WatchRange) (fs :
       api.recvEvs (pre ++ [r]) r.id = filtered fs (watchEvents L rg lo hi)) :
     api.sent.SentFact.holds pre ⟨r, rg, fs, lo, L, c0, [], dead⟩ := by
   refine ⟨⟨fun ev hev => by simp [he] at hev, fun h => absurd h hc,
-    fun _ => ⟨he, hid, hr, hc1, hc2⟩, fun h => absurd h hid, fun ev hev => by simp [he] at hev⟩,
+    fun _ => ⟨he, hid, hr, hc1, hc2⟩, fun h => absurd h hid, fun ev hev => by simp [he] at hev,
+    by rw [he]; exact List.nil_sublist _, by rw [he]; exact Nat.zero_le _⟩,
     fun _ hon => hdel hon, fun _ _ h => absurd h hc, fun h => absurd h hid, fun _ h => absurd h hc⟩
 
 /-- **A stream-wide (`-1`) progress response's fact** (`progressAll`'s): its shape from its
@@ -131,7 +147,8 @@ theorem holds_all (pre : List api.WResp) (r : api.WResp) (L : Log) (c0 : Int)
     (hmono : ∀ y ∈ pre, y.evs = [] → sint.Z y.rev ≤ sint.Z r.rev) :
     api.sent.SentFact.holds pre ⟨r, rg, fs, lo, L, c0, cov, dead⟩ := by
   refine ⟨⟨fun ev hev => by simp [he] at hev, fun _ => hrev, fun h => absurd hc h,
-    fun _ => ⟨he, hc, h1⟩, fun ev hev => by simp [he] at hev⟩,
+    fun _ => ⟨he, hc, h1⟩, fun ev hev => by simp [he] at hev,
+    by rw [he]; exact List.nil_sublist _, by rw [he]; exact Nat.zero_le _⟩,
     fun h => absurd hid h, fun h => absurd hid h, fun _ => hcov,
     fun _ _ => ⟨fun h => absurd hid h, fun _ => hlo, hmono⟩⟩
 
@@ -237,6 +254,27 @@ theorem evsWf_cert (γ : WsNames) (r : WatchRange) (lo : Nat) (evs : List EvM) (
       intro L c0 hL hc hon
       exact absurd (api.sent.onceUpTo_mono hL hc hon) hn
 
+/-- **A delivery's events are a sublist of every larger log's events** (#81 (e1); exact: its
+watched log's range events; doomed: a sublist of them). -/
+theorem evsWf_sub_cert (γ : WsNames) (r : WatchRange) (lo : Nat) (evs : List EvM) (d : Nat) :
+    evsWf (GF := GF) γ r lo evs d ⊢
+      delivCert γ.st.api (fun L _ => List.Sublist evs (logEvents L 0 L.length)) := by
+  unfold evsWf
+  iintro ⟨%L', #HL, -, %Hb, #He⟩
+  ihave #Hn := evLog_nlLb γ.st L' $$ HL
+  ihave %hs : ⌜List.Sublist evs (watchEvents L' r lo d)⌝ $$ []
+  · icases He with (%he | ⟨-, %hn⟩)
+    · ipureintro; exact sublist_of_eq he
+    · ipureintro; exact hn.2.2
+  unfold delivCert
+  iexists L', -1
+  iframe Hn
+  isplitl
+  · ileft; ipureintro; rfl
+  · ipureintro
+    intro L c0 hL _
+    exact (hs.trans (watchEvents_sub_all L' r Hb)).trans (api.sent.logEvents_sub_prefix hL)
+
 /-- **A covered watcher's certificate** (`covFact`, its revision `rev` not negative): its
 deliveries' events are the range's of `[lo, rev + 1)` of every larger log while the revisions
 `[lo, c0]` change each key once. -/
@@ -300,7 +338,9 @@ theorem chanWatcher_cert (γ : WsNames) (γc : WatchChanNames) (closed : Bool) (
       delivCert γ.st.api (fun L c0 => api.onceUpTo L γw.lo c0 → ∃ hi, hi ≤ L.length ∧
         ((sent.filter (fun x => decide (x.w = w))).map RespM.evs).flatten =
           filtered fs0 (watchEvents L r γw.lo hi)) ∗
-      ⌜∀ ev ∈ ((sent.filter (fun x => decide (x.w = w))).map RespM.evs).flatten, evPos ev⌝ := by
+      ⌜∀ ev ∈ ((sent.filter (fun x => decide (x.w = w))).map RespM.evs).flatten, evPos ev⌝ ∗
+      delivCert γ.st.api (fun L _ => List.Sublist
+        ((sent.filter (fun x => decide (x.w = w))).map RespM.evs).flatten (logEvents L 0 L.length)) := by
   iintro ⟨Hcw, #Hm, #Hf, #Hsf⟩
   iunfold chanWatcher at Hcw
   icases Hcw with ⟨%γw', %r', %fcs', %evsw, %D, %d, #Hm', %Hwc, %Hslo, #Hf', Ha, %HD, #HDf,
@@ -322,6 +362,7 @@ theorem chanWatcher_cert (γ : WsNames) (γc : WatchChanNames) (closed : Bool) (
     rw [HD.2, deliv_sent_flatten fs0 D HDfs, HD.1]
   ihave #Hc := evsWf_cert γ r γw.lo evsw d fs0 $$ Hwf
   ihave %Hpos := evsWf_pos γ r γw.lo evsw d $$ Hwf
+  ihave #Hsc := evsWf_sub_cert γ r γw.lo evsw d $$ Hwf
   isplitl [Ha Hlc]
   · iunfold chanWatcher
     iexists γw, r, fcs, evsw, D, d
@@ -337,7 +378,11 @@ theorem chanWatcher_cert (γ : WsNames) (γc : WatchChanNames) (closed : Bool) (
     iexact HDc
   isplitl
   · rw [hsent]; iexact Hc
+  isplitl
   · ipureintro; rw [hsent]; exact filtered_pos fs0 evsw Hpos
+  · rw [hsent]
+    iapply delivCert_mono γ.st.api (P := fun L _ => List.Sublist evsw (logEvents L 0 L.length))
+      (fun L _ h => (show List.Sublist (filtered fs0 evsw) evsw from List.filter_sublist).trans h) $$ Hsc
 
 /-- **A covered watcher's sent events up to the response's revision, over the API's history**
 (`covFact`, with its saved filters `fs0`): the events sent for `w'` before the response are its
@@ -527,7 +572,9 @@ theorem own_cert (γ : WsNames) (ch : Loc) (γc : WatchChanNames) (closed : Bool
         ∀ ev ∈ ((sent'.filter (fun x => decide (x.w = w))).map RespM.evs).flatten, evPos ev⌝ ∗
       delivCert γ.st.api (fun L c0 => api.onceUpTo L γw.lo c0 → ∃ hi, hi ≤ L.length ∧
         ((sent'.filter (fun x => decide (x.w = w))).map RespM.evs).flatten =
-          filtered fs (watchEvents L r γw.lo hi)) := by
+          filtered fs (watchEvents L r γw.lo hi)) ∗
+      delivCert γ.st.api (fun L _ => List.Sublist
+        ((sent'.filter (fun x => decide (x.w = w))).map RespM.evs).flatten (logEvents L 0 L.length)) := by
   iintro ⟨Ha, Hws, #Hok, #Hrf, #Hrt, #Hm, #Hf, #Hsf⟩
   icases BigSepL.bigSepL_mem_acc hw $$ Hrt with ⟨#Hrw, -⟩
   icases chanRegW_in γ ch γc l dec recv w γw r fcs $$ [$Ha $Hrw $Hm $Hf] with ⟨Ha, %hm, #Hsd⟩
@@ -541,9 +588,9 @@ theorem own_cert (γ : WsNames) (ch : Loc) (γc : WatchChanNames) (closed : Bool
   ihave %hrecv := chan_recvEvs γc sent' L w r fcs hL hw hrid $$ [$Hok $Hrf $Hf]
   icases BigSepL.bigSepL_mem_acc hw $$ Hws with ⟨Hcw, Hback⟩
   icases chanWatcher_cert γ γc closed sent' w γw r fcs fs $$ [$Hcw $Hm $Hf $Hsf] with
-    ⟨Hcw, #Hc, %Hpos⟩
+    ⟨Hcw, #Hc, %Hpos, #Hsc⟩
   ihave Hws := Hback $$ Hcw
-  iframe Ha Hws Hc
+  iframe Ha Hws Hc Hsc
   ipureintro; exact ⟨hm, hdec, hrid, hrecv, Hpos⟩
 
 /-- A compaction lower bound joined to a certificate. -/
@@ -739,7 +786,8 @@ theorem chanApi_send_resp (γ : WsNames) (ch : Loc) (γc : WatchChanNames) (clos
     (hcov : x.cov = cs.map CovArg.w) (hregs : x.regs = L)
     (hid : x.id = r.id ∨ x.id = W64 (-1)) (hc : x.compactRev = W64 0)
     (hrev0 : x.evs = [] → 0 ≤ sint.Z x.rev)
-    (hle : ∀ ev ∈ x.evs, sint.Z ev.kv.modRev ≤ sint.Z x.rev) :
+    (hle : ∀ ev ∈ x.evs, sint.Z ev.kv.modRev ≤ sint.Z x.rev)
+    (hcap : (api.evRevs x.evs).length ≤ api.watchBatchMax) :
     chanApi (GF := GF) γ ch γc sent recv ∗
       ([∗list] w' ∈ L, chanWatcher γ γc closed (sent ++ [x]) w') ∗
       ghostMapAuth γc.reg 1 (regMap L) ∗
@@ -755,7 +803,7 @@ theorem chanApi_send_resp (γ : WsNames) (ch : Loc) (γc : WatchChanNames) (clos
   icases Hapi with ⟨%l, %dec, Ha, %Hsl, #Hwit⟩
   icases chanApiAt_wf _ l dec _ $$ Ha with ⟨Ha, %Hwf⟩
   icases own_cert γ ch γc closed (sent ++ [x]) L l dec (recv.map RespM.toW) x.w γw r fcs fs hw hL
-    $$ [$Ha $Hws $Hok $Hrf $Hrt $Hm $Hf $Hsf] with ⟨Ha, Hws, %Hown, #Hcd⟩
+    $$ [$Ha $Hws $Hok $Hrf $Hrt $Hm $Hf $Hsf] with ⟨Ha, Hws, %Hown, #Hcd, #Hsc⟩
   obtain ⟨hmw, hdec, hrid, hrecv', hpos⟩ := Hown
   iunfold respCov at Hrc
   icases Hrc with ⟨#Hcf, #Hcompl, %Hself, #Hrr⟩
@@ -795,8 +843,15 @@ theorem chanApi_send_resp (γ : WsNames) (ch : Loc) (γc : WatchChanNames) (clos
       (fun L c0 => x.evs = [] → api.onceUpTo L γw.lo c0 →
         ((sent.filter (fun y => decide (y.w = x.w))).map RespM.evs).flatten =
           filtered fs (watchEvents L r γw.lo (sint.nat x.rev + 1))) $$ [$J $Hcp']
-    icases delivCert_elim γ.st.api _ $$ J2 with ⟨%NL, %c0, #Hn, Hc0, %HP⟩
-    obtain ⟨⟨hrevL, hdel⟩, hprog⟩ := HP
+    ihave #J3 := delivCert_join γ.st.api _
+      (fun L _ => List.Sublist
+        (((sent ++ [x]).filter (fun y => decide (y.w = x.w))).map RespM.evs).flatten
+        (logEvents L 0 L.length)) $$ [$J2 $Hsc]
+    icases delivCert_elim γ.st.api _ $$ J3 with ⟨%NL, %c0, #Hn, Hc0, %HP⟩
+    obtain ⟨⟨⟨hrevL, hdel⟩, hprog⟩, hsubL⟩ := HP
+    have hsubx : List.Sublist x.evs (logEvents NL 0 NL.length) := by
+      rw [hsplit, List.flatten_append, List.flatten_singleton] at hsubL
+      exact (List.sublist_append_right _ _).trans hsubL
     have hxid : x.toW.id = r.id := hid
     have hok : api.sent.stepOk dec (api.sent.replay dec l)
         (.send x.toW γw.fg r γw.lo NL c0 [] []) := by
@@ -804,7 +859,7 @@ theorem chanApi_send_resp (γ : WsNames) (ch : Loc) (γc : WatchChanNames) (clos
       rw [Hsl, hdec]
       refine holds_own _ x.toW r fs γw.lo NL c0 [] (hxid ▸ hrid) hc hle hrevL
         (fun ev hev => hpos ev ?_) (fun hon => ?_) (fun he hon => ?_) hlo
-        (fun he => hmono he hc)
+        (fun he => hmono he hc) hsubx hcap
       · rw [hsplit]; simp only [List.flatten_append, List.flatten_singleton]
         exact List.mem_append_right _ hev
       · obtain ⟨hi, hhi, heq⟩ := hdel hon
@@ -922,7 +977,7 @@ theorem chanApi_send_cmp (γ : WsNames) (ch : Loc) (γc : WatchChanNames) (close
   icases Hapi with ⟨%l, %dec, Ha, %Hsl, #Hwit⟩
   icases chanApiAt_wf _ l dec _ $$ Ha with ⟨Ha, %Hwf⟩
   icases own_cert γ ch γc closed (sent ++ [x]) L l dec (recv.map RespM.toW) x.w γw r fcs fs hw hL
-    $$ [$Ha $Hws $Hok $Hrf $Hrt $Hm $Hf $Hsf] with ⟨Ha, Hws, %Hown, #Hcd⟩
+    $$ [$Ha $Hws $Hok $Hrf $Hrt $Hm $Hf $Hsf] with ⟨Ha, Hws, %Hown, #Hcd, -⟩
   obtain ⟨hmw, hdec, hrid, hrecv', -⟩ := Hown
   ihave #J := delivCert_crev γ.st.api _ _ $$ [$Hcv $Hcd]
   icases delivCert_elim γ.st.api _ $$ J with ⟨%NL, %c0, #Hn, Hc0, %HP⟩

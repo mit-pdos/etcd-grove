@@ -34,8 +34,9 @@ theorem EtcdServer.UpdateMember.wp_proof
     (hEnum : raftpb.ConfChangeType.Enum.spec (GF := GF) (hG := hG))
     (hMarshal : encoding.json.MarshalMember.spec (GF := GF) (hG := hG)) :
     EtcdServer.UpdateMember.spec (GF := GF) (hG := hG) := by
-  intro s E ctx cd tok memb dp dc ps cs Pin Qin n
-  wp_start as ⟨#Hau, #Hlb, #Hctx, #Hlib, #HtokC, HRD, HPin, Hsl, #Hconf⟩
+  intro s E ctx cd tok au memb dp dc ps cs Pin Qin n
+  wp_start as ⟨#Hau, #Hlb, #Hctx, #Hlib, #HtokA, #Hdis, HRD, HPin, Hsl, #Hconf⟩
+  ihave #HtokC := auth.tokGate_of_au au E.authMode (GoInterface.ok ctx) tok $$ [$HtokA $Hdis]
   iunfold configureCcOk at Hconf
   (try wp_auto)
   ihave #Hjs : isPkgInit (PROP := IProp GF) pkg_id.encoding.json $$ []
@@ -44,7 +45,7 @@ theorem EtcdServer.UpdateMember.wp_proof
   icases Hsl with ⟨Hps, Hcs⟩
   wp_apply (hMarshal memb dp dc ps cs) $$ [$Hps $Hcs] as %bsl ⟨Hps, Hcs, Hb⟩
   (try wp_auto)
-  wp_apply (hChk s E ctx cd tok n) $$ [$HRD] as %err ⟨HRD, #HoutC, #Hvar⟩
+  wp_apply (hChk s E ctx cd tok au n) $$ [$HRD] as %err ⟨HRD, #HoutC, #Hvar⟩
   · iframe #
   ihave #Hout := adminOut_of_C _ _ _ _ _ $$ HoutC
   iunfold adminOut at Hout

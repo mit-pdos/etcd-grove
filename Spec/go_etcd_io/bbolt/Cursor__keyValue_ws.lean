@@ -44,7 +44,7 @@ abbrev Cursor.keyValue_ws.specQ : Prop :=
   {{ (k vl : GoSlice) (fl : w32), RET (PairV (PairV #k #vl) #fl); wtxWQ K tx r m q X ∗
       c ↦ Cursor.mk bl stk ∗ stk ↦* els ∗
       wEntKV S.isRoot X.v (wEs X S) (if leafIdx els < leafCnt X.v (wEs X S) pids els
-        then stackPos X.v (wEs X S) pids els else (wEs X S).length) k vl fl }}
+        then stackPos X.v (wEs X S) pids els else (wEs X S).length) k vl fl r.n.loan }}
 
 end spec
 

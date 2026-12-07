@@ -41,9 +41,11 @@ update over `boltState`).
 On an error the transaction is rolled back and closed either way, and the commit took effect or
 not: it did when the meta page reached the file before the error (a failed `fdatasync` after
 it; the fork's `2d39641` keeps the freed pages pending then), and the update was fired; else
-the update comes back unfired and the committed data is still `D`. (After a failed remap the
+`R` comes back (the update unfired) and the committed data is still `D`. (After a failed remap the
 database has no mapping: every later `Begin` fails.) The view is a variable with `⌜T.rw⌝`
 (round 2: a caller holds `boltTx tx γ 1 T` with `T` built by `setBkt`/`dropBkt`, not a literal).
+Every outcome gives back the writer's share of the writer right, unsynced (`txWr`, `boltWr γ q false`, R4-A: `DB.Begin`
+took it).
 **A hidden reader slot** (round 2, review 1 finding 2): with `NoFreelistSync` (etcd's Linux
 default) the rollback of a failed commit rebuilds the freelist with `db.freepages()`, which
 opens a read transaction (`beginTx`: an `mmaplock` reader slot) and forks a goroutine. The
@@ -69,19 +71,24 @@ mark of the version the commit starts from (the writer holds `rwlock` from `Begi
 point `metalock`'s resource holds the committed version's mark: the fork's F1, `upamanyus/bbolt@9084601`). With it
 a client applies `boltCrashHole_synced` before `boltCrashRec_putStep`, so its record's
 fallback is the data before the commit even when an empty commit lands before the client uses the post's mark. A
-caller that needs neither drops it (`commitAU_of_unversioned`). -/
+caller that needs neither drops it (`commitAU_of_unversioned`).
+**The resource-to-update form** (ledger 2026-12-06, #88 7457087572): the caller hands over a resource `R` and a wand
+`R -∗` the update, and the uncommitted error arm gives back `R` itself, untouched (the wand is applied only at the
+commit point, the meta write: every uncommitted error path, `grow`'s `EFBIG`, the page writes, "mmap too large",
+`commitFreelist`'s allocation, decides before it). A caller that builds the update out of resources it needs back
+(a lock's share) recovers them on a failed commit. The plain form, the update itself in the pre and back on the error
+arm, is the instance `R :=` the update with the identity wand (`wand_refl`). -/
 abbrev Tx.Commit.spec : Prop :=
   ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (nc : Bool) (tx : Loc) (γ : BoltName) (T : TxView)
-    (Q : Nat → IProp GF),
-  {{ boltTx (GF := GF) tx γ 1 T ∗ ⌜T.rw = true⌝ ∗
+    (Q : Nat → IProp GF) (R : IProp GF),
+  {{ boltTx (GF := GF) tx γ 1 T ∗ ⌜T.rw = true⌝ ∗ R ∗ (R -∗
       ncAUd nc (fun Q' => iprop(AU <{ ∃∃ (D' : Data) (ν : Nat), boltStateV γ 1 D' ν }> @ ⊤ \ ↑γ.ns, ∅
-        <{ ⌜D' = T.base⌝ ∗ boltSynced γ ν ∗ boltStateV γ 1 T.cur (ν + 1), COMM Q' (ν + 1) }>)) Q }}
+        <{ ⌜D' = T.base⌝ ∗ boltSynced γ ν ∗ boltStateV γ 1 T.cur (ν + 1), COMM Q' (ν + 1) }>)) Q) }}
     (App (Val (tx @!! go.GoType.PointerType Tx.ty @!! go!"Commit")) (Val #()))
-  {{ (err : GoInterface), RET #err; txDone tx ∗
+  {{ (err : GoInterface), RET #err; txDone tx ∗ (∃ q, txWr tx γ q ∗ boltWr γ q false) ∗
       ((⌜err = GoInterface.nil⌝ ∗ ∃ ν, Q ν ∗ boltSynced γ ν) ∨
        (⌜err ≠ GoInterface.nil⌝ ∗
-         ((∃ ν, Q ν) ∨ ncAUd nc (fun Q' => iprop(AU <{ ∃∃ (D' : Data) (ν : Nat), boltStateV γ 1 D' ν }> @ ⊤ \ ↑γ.ns, ∅
-                <{ ⌜D' = T.base⌝ ∗ boltSynced γ ν ∗ boltStateV γ 1 T.cur (ν + 1), COMM Q' (ν + 1) }>)) Q))) }}
+         ((∃ ν, Q ν) ∨ R))) }}
 
 end spec
 

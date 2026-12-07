@@ -17,10 +17,10 @@ reflection (and the trusted models of the Go packages it imports, its `Assumptio
 The clock is the other (`clockExt`, Perennial's `GooseLang/Ext/Clock/Impl.lean`, since 2026-12-06):
 the runtime's clock reading `time.now`, behind `time.Now`, `Since`, `Until` and the timers, which
 `time`'s initializer reads (`startNano`), so every program that imports `time` reaches it. Each
-machine has a monotonic clock that does not go back within a boot, with any wall clock; every
-reading is appended to a log in the shared state (`clockLog`), and nothing bounds the clocks' drift.
-Its state is the model's only (`initLocal`/`initGlobal`: no reading yet, an empty log), so it
-assumes nothing about the real machines.
+machine has a monotonic clock that does not go back within a boot, with any wall clock, and keeps
+its boot's last reading with the real time it was taken at (a `Nat` of nanoseconds, in the shared
+state); nothing bounds the clocks' drift. Its state is the model's only (`initLocal`: no reading
+yet; any real time), so it assumes nothing about the real machines.
 -/
 module
 

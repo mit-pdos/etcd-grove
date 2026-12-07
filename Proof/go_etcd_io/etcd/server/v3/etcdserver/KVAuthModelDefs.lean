@@ -379,6 +379,48 @@ theorem txnPutsW_plain (t : txn.TxnModelW) (h : txn.txnPlain t.toModel) :
   · exact opsPutsW_plain _ h.1 o ho
   · exact opsPutsW_plain _ h.2 o ho
 
+mutual
+/-- A wire operation plain but for keep-lease puts, its puts `wireOk`, has puts with the lease `0` (kvscw P5). -/
+theorem opPutsW_plainK : ∀ (op : txn.TxnOpW), txn.opPlainK op.toOp → op.wireOk → ∀ o ∈ apply.opPutsW op,
+    o.leaseID = W64 0
+  | .get _, _, _, o, ho => by simp [apply.opPutsW] at ho
+  | .delete _, _, _, o, ho => by simp [apply.opPutsW] at ho
+  | .put o', h, hz, o, ho => by
+    simp only [apply.opPutsW, List.mem_singleton] at ho
+    subst ho
+    simp only [txn.TxnOpW.wireOk, txn.putWireOk] at hz
+    exact txn.putTxnOp_plainK_lease o hz h
+  | .txn _ ts es, h, hz, o, ho => by
+    simp only [txn.TxnOpW.toOp, txn.opPlainK] at h
+    simp only [txn.TxnOpW.wireOk] at hz
+    simp only [apply.opPutsW, List.mem_append] at ho
+    rcases ho with ho | ho
+    · exact opsPutsW_plainK ts h.1 hz.1 o ho
+    · exact opsPutsW_plainK es h.2 hz.2 o ho
+
+theorem opsPutsW_plainK : ∀ (ops : List txn.TxnOpW), txn.opsPlainK (txn.TxnOpW.toOps ops) →
+    txn.TxnOpW.opsWireOk ops → ∀ o ∈ apply.opsPutsW ops, o.leaseID = W64 0
+  | [], _, _, o, ho => by simp [apply.opsPutsW] at ho
+  | op :: ops, h, hz, o, ho => by
+    simp only [txn.TxnOpW.toOps, txn.opsPlainK] at h
+    simp only [txn.TxnOpW.opsWireOk] at hz
+    simp only [apply.opsPutsW, List.mem_append] at ho
+    rcases ho with ho | ho
+    · exact opPutsW_plainK op h.1 hz.1 o ho
+    · exact opsPutsW_plainK ops h.2 hz.2 o ho
+end
+
+/-- **A transaction plain but for keep-lease puts, its puts `wireOk`, has puts with the lease `0`**
+(kvscw P5; `txnPutsW_plain`'s). -/
+theorem txnPutsW_plainK (t : txn.TxnModelW) (h : txn.txnPlainK t.toModel) (hz : t.wireOk) :
+    ∀ o ∈ apply.txnPutsW t, o.leaseID = W64 0 := by
+  intro o ho
+  simp only [apply.txnPutsW, List.mem_append] at ho
+  simp only [txn.txnPlainK, txn.TxnModelW.toModel] at h
+  rcases ho with ho | ho
+  · exact opsPutsW_plainK _ h.1 hz.1 o ho
+  · exact opsPutsW_plainK _ h.2 hz.2 o ho
+
 /-- A plain request's lease part passes at any state, at the lease items of a log's state (no key is
 attached to the lease `0`). -/
 theorem leaseGrantedM_of_plainCover (st : auth.AuthState) (log : mvcc.Log) (rq : apply.IRRModel)
@@ -394,10 +436,10 @@ theorem leaseGrantedM_of_plainCover (st : auth.AuthState) (log : mvcc.Log) (rq :
     rw [hp.2.2 o ho]; exact h0
   · rename_i hk
     intro t htx o ho
-    have hpl : txn.txnPlain t.toModel := by
-      unfold plainCover at hp; rw [hk] at hp
-      exact hp.2.2 t.toModel (by rw [← apply.IRRModel.txnW_map, htx]; rfl)
-    rw [txnPutsW_plain t hpl o ho]; exact h0
+    unfold plainCover at hp; rw [hk] at hp
+    have hpl : txn.txnPlainK t.toModel :=
+      hp.2.2.1 t.toModel (by rw [← apply.IRRModel.txnW_map, htx]; rfl)
+    rw [txnPutsW_plainK t hpl (hp.2.2.2 t htx) o ho]; exact h0
   · rename_i hk
     unfold plainCover at hp; rw [hk] at hp; exact hp.elim
   · trivial
@@ -611,6 +653,60 @@ def noAuthEnable (c₀ : w64) (A : List EntryModel) : Prop :=
   ∀ m ∈ A, ∀ rq, m.typ = W32 0 → m.data ≠ [] → apply.irrDecode m.data = some rq →
     uint.Z c₀ < uint.Z m.index → apply.dispatchKind rq ≠ .authEnable
 
+/-- **No admin entry above `c₀`** (no-mode N3 m5a amendment, 2026-12-06: the KV invariant's clause at
+the auth setting `false`): no normal entry of `A` above `c₀` decodes to a request `dispatch` applies as
+an admin step (`adminDispatchKind`). It gives the fold's auth state unchanged (`kvRaftOfOn_noAdmin`),
+and `noAuthEnable` (`noAuthEnable_of_noAdminAbove`). -/
+def noAdminAbove (c₀ : w64) (A : List EntryModel) : Prop :=
+  ∀ m ∈ A, ∀ rq, m.typ = W32 0 → m.data ≠ [] → apply.irrDecode m.data = some rq →
+    uint.Z c₀ < uint.Z m.index → adminDispatchKind (apply.dispatchKind rq) = false
+
+/-- No admin entry, so no `AuthEnable`. -/
+theorem noAuthEnable_of_noAdminAbove (c₀ : w64) (A : List EntryModel) (h : noAdminAbove c₀ A) :
+    noAuthEnable c₀ A := by
+  intro m hm rq ht hd hdec hi hk
+  have h2 := h m hm rq ht hd hdec hi
+  rw [hk] at h2; cases h2
+
+/-- `noAdminAbove`, one entry on. -/
+theorem noAdminAbove_snoc (c₀ : w64) (A : List EntryModel) (e : EntryModel)
+    (h : noAdminAbove c₀ A)
+    (he : ∀ rq, e.typ = W32 0 → e.data ≠ [] → apply.irrDecode e.data = some rq →
+      adminDispatchKind (apply.dispatchKind rq) = false) :
+    noAdminAbove c₀ (A ++ [e]) := by
+  intro m hm rq ht hd hdec hi
+  rw [List.mem_append, List.mem_singleton] at hm
+  rcases hm with hm | rfl
+  · exact h m hm rq ht hd hdec hi
+  · exact he rq ht hd hdec
+
+/-- **Along a log with no admin entry above `c₀`, the mode-`on` model keeps the auth state**: an
+entry is a refusal (the state kept), a non-admin step (the auth state kept), or an admin step,
+which the log excludes. -/
+theorem kvRaftOfOn_noAdmin (c₀ : w64) (ch : apply.Chain) :
+    ∀ (s : OnState) (A : List EntryModel), noAdminAbove c₀ A → (kvRaftOfOn c₀ ch s A).1 = s.1
+  | s, [], _ => rfl
+  | s, m :: A, hA => by
+    have hstep : (kvEntryOn c₀ ch s m).1 = s.1 := by
+      unfold kvEntryOn
+      split
+      · rename_i hc
+        split
+        · rename_i rq hdec
+          split
+          · rfl
+          · split
+            · rename_i ha
+              have h2 := hA m List.mem_cons_self rq hc.1 hc.2 hdec ha.1
+              rw [ha.2] at h2; cases h2
+            · split <;> rfl
+        · rfl
+      · rfl
+    have ih := kvRaftOfOn_noAdmin c₀ ch (kvEntryOn c₀ ch s m) A
+      (fun m' hm' => hA m' (List.mem_cons_of_mem _ hm'))
+    show (kvRaftOfOn c₀ ch (kvEntryOn c₀ ch s m) A).1 = s.1
+    rw [ih, hstep]
+
 /-- **An admin step other than `AuthEnable` keeps the flag** (`AuthDisable` clears it, which a
 disabled state already has; the other steps write users, roles and the revision). -/
 theorem adminStateR_enabled (rq : apply.IRRModel) (st st' : auth.AuthState)
@@ -804,6 +900,18 @@ theorem kvRaftOfOn_disabled (c₀ : w64) (ch : apply.Chain) :
 
 /-- `srvAuthSt0` is disabled. -/
 theorem srvAuthSt0_enabled : srvAuthSt0.enabled = false := rfl
+
+/-- `noAuthEnable`, one entry on (no-mode N3 m5a: the merged `kvInv`'s conjunct at a commit). -/
+theorem noAuthEnable_snoc (c₀ : w64) (A : List EntryModel) (e : EntryModel)
+    (h : noAuthEnable c₀ A)
+    (he : ∀ rq, e.typ = W32 0 → e.data ≠ [] → apply.irrDecode e.data = some rq →
+      apply.dispatchKind rq ≠ .authEnable) :
+    noAuthEnable c₀ (A ++ [e]) := by
+  intro m hm rq ht hd hdec hi
+  rw [List.mem_append, List.mem_singleton] at hm
+  rcases hm with hm | rfl
+  · exact h m hm rq ht hd hdec hi
+  · exact he rq ht hd hdec
 
 /-- `noAuthEnable` of a log holds of its sublists. -/
 theorem noAuthEnable_sub (c₀ : w64) {A B : List EntryModel} (hs : ∀ m ∈ A, m ∈ B)

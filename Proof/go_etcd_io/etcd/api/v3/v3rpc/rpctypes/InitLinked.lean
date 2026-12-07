@@ -1618,6 +1618,18 @@ theorem wp_initialize'_lb [HasExt clockExt] [HasExt reflectExt] (get_is_pkg_init
   ipersist HErrGRPCNotSupportedForLearner
   ipersist HErrNoLeader
   ipersist HErrAuthNotEnabled
+  ipersist HErrKeyNotFound
+  ipersist HErrDuplicateKey
+  ipersist HErrTooManyOps
+  ipersist HErrInvalidSortOption
+  ihave #HISO : iprop(∃ x : go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError,
+      globalAddr go_etcd_io.etcd.api.v3.v3rpc.rpctypes.ErrInvalidSortOption ↦□
+        interface.mkOk go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty #x ∗
+      go_etcd_io.etcd.cache.v3.statusErrOk (GF := GF)
+        (interface.mkOk go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty #x)) $$ []
+  · iexists xErrInvalidSortOption; iframe HErrInvalidSortOption
+    iapply (EtcdGrove.rpctypes_etcdError_statusErrOk EtcdGrove.rpctypes.EtcdError.Error.wp_proof HtyRpc
+      xErrInvalidSortOption)
   ihave #HFRS : iprop(□ ∀ e : GoInterfaceOk, globalAddr ErrFutureRev ↦□ GoInterface.ok e -∗
       go_etcd_io.etcd.cache.v3.errorStringSpec e) $$ []
   · iintro !> %e He

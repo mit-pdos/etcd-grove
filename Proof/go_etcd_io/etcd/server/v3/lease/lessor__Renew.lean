@@ -283,7 +283,7 @@ theorem lease.lessor.Renew.wp_proof
       iunfold leaseMeta at Hml
       icases Hml with ⟨#HID, ⟨%t, #Httl⟩, #Hrc, ⟨%r, Hrem⟩, ⟨%e, %oa0, Hexp, -⟩, #HexG⟩
       (try wp_auto)
-      wp_apply (hRefresh l' (W64 0) r t (DFrac.own 1) DFrac.discard e (fun _ _ _ => iprop(True))) $$
+      wp_apply (hRefresh l' (W64 0) r t (DFrac.own 1) DFrac.discard e (fun _ _ => iprop(True))) $$
         [$Hpkg $Hrem $Httl $Hexp $HexG] as ⟨Hrem, -, %e', %ra, Hexp, #Hra, -⟩
       · iapply Clock.readAU_true
       (try wp_auto)

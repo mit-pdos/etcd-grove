@@ -1,15 +1,14 @@
 /-
-The proof of `EncOutput` (`Spec/.../dist/kvremote/EncOutput.lean`): the fields' appends, in order.
+The proof of `EncOutput` (`Spec/.../dist/kvremote/EncOutput.lean`): every field, in order (the results in a loop over `encTRes`).
 -/
 module
 
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.EncOutput
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.enc.Enc__Bool
-public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.enc.Enc__I64
-public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.encVR
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.enc.Enc__Int
+public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.enc.Enc__I64
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.encTRes
-public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.encKV
+public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.encKVs
 
 @[expose] public section
 
@@ -33,10 +32,15 @@ variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.Assumptions]
 variable [enc_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.enc.Assumptions]
 
-theorem EncOutput.wp_proof (wp_Bool : Enc.Bool.spec (GF := GF) (hG := hG)) (wp_I64 : Enc.I64.spec (GF := GF) (hG := hG)) (wp_encVR : encVR.spec (GF := GF) (hG := hG)) (wp_Int : Enc.Int.spec (GF := GF) (hG := hG)) (wp_encTRes : encTRes.spec (GF := GF) (hG := hG)) (wp_encKV : encKV.spec (GF := GF) (hG := hG)) :
+theorem EncOutput.wp_proof (wp_Bool : Enc.Bool.spec (GF := GF) (hG := hG)) (wp_Int : Enc.Int.spec (GF := GF) (hG := hG)) (wp_I64 : Enc.I64.spec (GF := GF) (hG := hG)) (wp_encTRes : encTRes.spec (GF := GF) (hG := hG)) (wp_encKVs : encKVs.spec (GF := GF) (hG := hG)) :
     EncOutput.spec (GF := GF) (hG := hG) := by
-  intro x
-  wp_start
+  intro x m
+  wp_start as #Hx
+  iunfold EtcdGrove.etcd_txnlin.outOwn at Hx
+  icases Hx with ⟨%Hf, ⟨%ns, #Hns, #Hbig⟩, #Hk⟩
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7⟩ := Hf
+  ihave %Hnl := ownSlice_len $$ Hns
+  ihave %Hbl := BigSepL2.bigSepL2_length $$ Hbig
   ihave #Penc : isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.enc $$ []
   · iPkgInit
   try wp_auto
@@ -50,13 +54,10 @@ theorem EncOutput.wp_proof (wp_Bool : Enc.Bool.spec (GF := GF) (hG := hG)) (wp_I
   wp_apply wp_Bool _ _ x.Err' $$ [He] as He
   · iframe
   try wp_auto
+  wp_apply wp_Int _ _ x.Fail' $$ [He] as He
+  · iframe
+  try wp_auto
   wp_apply wp_I64 _ _ x.Rev' $$ [He] as He
-  · iframe
-  try wp_auto
-  wp_apply wp_Bool _ _ x.Found' $$ [He] as He
-  · iframe
-  try wp_auto
-  wp_apply wp_encVR _ _ x.R' $$ [He] as He
   · iframe
   try wp_auto
   wp_apply wp_I64 _ _ x.N' $$ [He] as He
@@ -65,35 +66,60 @@ theorem EncOutput.wp_proof (wp_Bool : Enc.Bool.spec (GF := GF) (hG := hG)) (wp_I
   wp_apply wp_Bool _ _ x.Ok' $$ [He] as He
   · iframe
   try wp_auto
-  wp_apply wp_Int _ _ x.NRes' $$ [He] as He
+  wp_apply wp_Int _ _ x.Res'.len $$ [He] as He
   · iframe
   try wp_auto
-  wp_apply wp_encTRes _ _ x.Res0' $$ [He] as He
+  ihave HI : (∃ (i : w64) (r0 : lib.txnwork.TRes),
+      "i" ∷ i_ptr ↦ i ∗ "r" ∷ r_ptr ↦ r0 ∗
+      "He" ∷ ownEnc «$r0_ptr» (([] ++ encBool x.Err' ++ encU64 x.Fail' ++ encU64 x.Rev' ++ encU64 x.N' ++ encBool x.Ok' ++ encU64 x.Res'.len) ++ (m.res.take (sint.nat i)).flatMap tResBytes) ∗
+      "%Hi" ∷ ⌜0 ≤ sint.Z i ∧ sint.Z i ≤ sint.Z x.Res'.len⌝ : IProp GF) $$ [i r He]
+  · iexists W64 0, _
+    rw [show sint.nat (W64 0) = 0 from rfl]
+    simp only [List.take_zero, List.flatMap_nil, List.append_nil]
+    iframe
+    ipureintro; constructor <;> word
+  wp_for HI
+  wp_if_destruct
+  · have Hb' : 0 ≤ sint.Z i ∧ sint.Z i < sint.Z x.Res'.len := ⟨Hi.1, Hif⟩
+    simp only [Hb', _root_.and_self, ↓reduceIte]
+    list_elem ns (sint.nat i) as y
+    list_elem m.res (sint.nat i) as ym
+    wp_apply wp_load_slice_index x.Res' (sint.Z i) ns DFrac.discard y Hi.1 $$ [Hns] as _
+    · isplit
+      · iexact Hns
+      · ipureintro; exact Hy_lookup
+    ihave #Hy := BigSepL2.bigSepL2_lookup (Φ := fun _ a b => EtcdGrove.etcd_txnlin.tresOwn (GF := GF) a b)
+      Hy_lookup Hym_lookup $$ Hbig
+    try wp_auto
+    wp_apply wp_encTRes _ _ y ym $$ [He] as He
+    · iframe; iexact Hy
+    try wp_auto
+    wp_for_post
+    iframe
+    iexists i + W64 1, _
+    rw [show sint.nat (i + W64 1) = sint.nat i + 1 by word, List.take_add_one, Hym_lookup]
+    simp only [Option.toList_some, List.flatMap_append, List.flatMap_cons, List.flatMap_nil,
+      List.append_nil, ← List.append_assoc]
+    iframe
+    ipureintro; constructor <;> word
+  have hle : m.res.length ≤ sint.nat i := by word
+  rw [List.take_of_length_le hle]
+  wp_apply wp_encKVs _ _ x.KVs' m.kvs DFrac.discard $$ [He] as ⟨He, -⟩
+  · iframe; iexact Hk
+  try wp_auto
+  wp_apply wp_I64 _ _ x.Count' $$ [He] as He
   · iframe
   try wp_auto
-  wp_apply wp_encTRes _ _ x.Res1' $$ [He] as He
-  · iframe
-  try wp_auto
-  wp_apply wp_encTRes _ _ x.Res2' $$ [He] as He
-  · iframe
-  try wp_auto
-  wp_apply wp_Int _ _ x.NKVs' $$ [He] as He
-  · iframe
-  try wp_auto
-  wp_apply wp_encKV _ _ x.KV0' $$ [He] as He
-  · iframe
-  try wp_auto
-  wp_apply wp_encKV _ _ x.KV1' $$ [He] as He
-  · iframe
-  try wp_auto
-  wp_apply wp_encKV _ _ x.KV2' $$ [He] as He
+  wp_apply wp_Bool _ _ x.More' $$ [He] as He
   · iframe
   try wp_auto
   unfold ownEnc
   icases He with ⟨%s, He, Hs, -⟩
   try wp_auto
   iapply HΦ
-  simp only [outputBytes, List.append_assoc, List.nil_append]
+  have hlen : x.Res'.len = W64 m.res.length := by word
+  rw [h1, h2, h3, h4, h5, h6, h7, hlen] at *
+  simp only [outputBytes, kvsBytes, ← List.append_assoc, List.nil_append] at *
   iexact Hs
 
 end proof

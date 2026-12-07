@@ -41,8 +41,8 @@ open github_com.mit_pdos.etcd_grove.examples.etcd.dist
 open github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote
 open github_com.mit_pdos.etcd_grove.examples.lib.remote
 
-attribute [local instance] etcdNetExts etcdNetExtsSemantics etcdNetExtsInterp etcdNetExts_hasIdIssue etcdNetExts_hasReflect etcdNetExts_hasClock
-  etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSem etcdFsSemOk GooseGlobalGS.gooseInvGS
+attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNetExts_hasIdIssue etcdNetExts_hasReflect etcdNetExts_hasClock
+  etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSemStall etcdFsSemOk GooseGlobalGS.gooseInvGS
 
 /-- **Workload `j`'s orchestrator machine of a well-formed `kv`-only deployment** (see the file header), from the
 orchestrator's share at workload `j`'s client machines `ns` and operation count. -/
@@ -132,6 +132,7 @@ theorem kvNodeBoot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics
     · iintro %_
       rw [nodeShare_eq _ d (W64 n) w c a (by omega) (by rw [hnN]; exact hl)]
       iunfold kvNodePreL
+      iunfold kvNodePreLT
       isplitl [Hlt]
       · iexact Hlt
       isplitr

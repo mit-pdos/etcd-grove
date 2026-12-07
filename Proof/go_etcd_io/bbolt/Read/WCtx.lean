@@ -139,7 +139,7 @@ theorem wtxW_page_srcLoc (K : BC) (tx : Loc) (r : TxReg) (m : Bool) (X : WX) (bl
 
 /-- **A page's bytes and a key's, through their sources and the view's cells**, and back. -/
 theorem cells_page_key_acc (q : Qp) (v : View) (hb : 0 < v.base.addr) (pa : Loc) (s : Src)
-    (pg : List w8) (key : GoSlice) (ks : Src) (kb : List w8) (hks : ks ≠ Src.stale) :
+    (pg : List w8) (key : GoSlice) (ks : Src) (kb : List w8) (hks : ks.live) :
     srcLoc (GF := GF) v pa s pg ∗ srcOwn v key ks kb ∗ viewCells q v ⊢ ∃ dq dk,
       bytesPointsto pa dq pg ∗ key ↦*{dk} kb ∗
       (bytesPointsto pa dq pg -∗ key ↦*{dk} kb -∗ viewCells q v) := by

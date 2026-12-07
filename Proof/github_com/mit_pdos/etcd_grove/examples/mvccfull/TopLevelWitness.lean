@@ -6,7 +6,7 @@
 `Spec/github_com/mit_pdos/etcd_grove/examples/mvccfull/TopLevelRobustness.lean` has premises that hold
 together with `Robust`'s antecedents: the directory `r = /w` (a root), the machine's file system that
 root alone, empty (`GooseLang/Ext/Fs/Start.lean`) (P3, 2026-11-24: that `r` fits and the run's file names
-are free are no longer premises, the program checks them; the etcd file semantics `etcdFsSem` keeps the default `initLocal`, so `Robust` itself does not ask
+are free are no longer premises, the program checks them; the etcd file semantics `etcdFsSemStall` keeps the default `initLocal`, so `Robust` itself does not ask
 `FsInit`: `Hfs` is a premise of its own here, witnessed by `fsInit_fsOneRoot`). Left out:
 `HEnv` (`EtcdVerifyOff`, over the opaque value `etcdVerifyEnv`: no Lean proof can establish it, but its
 value predicate holds of the unset variable, `etcdVerifyOffValue_unset`; `etc/premise-witness-baseline.txt`);
@@ -29,7 +29,7 @@ namespace EtcdGrove
 
 
 open Iris Iris.BI
-attribute [local instance] etcdFsExts etcdFsExtsSemantics etcdFsExtsInterp etcdFsExts_hasIdIssue etcdFsExts_hasClock
+attribute [local instance] etcdFsExts etcdFsExtsStall etcdFsExtsInterp etcdFsExts_hasIdIssue etcdFsExts_hasClock
 
 open Robustness Fs
 
@@ -44,7 +44,7 @@ theorem mvccfull_robust.premisesSat
       (g := ⟨((), (), ((), default, ())), ∅⟩) (fresh_freshState _) (by exts_init)
       (by first
         | exts_init
-        | exact ⟨trivial, fsInit_fsOneRoot _ hr, trivial, ⟨rfl, rfl, rfl, rfl⟩, trivial⟩
+        | exact ⟨trivial, fsInit_fsOneRoot _ hr, trivial, rfl, trivial⟩
         | exact ⟨trivial, fsInit_fsOneRoot _ hr, trivial, trivial⟩
         | exact ⟨trivial, fsInit_fsOneRoot _ hr, ⟨trivial, trivial⟩⟩
         | exact ⟨trivial, fsInit_fsOneRoot _ hr, trivial⟩)).1⟩

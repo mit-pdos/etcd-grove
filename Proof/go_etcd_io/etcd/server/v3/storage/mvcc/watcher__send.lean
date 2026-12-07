@@ -7,6 +7,7 @@ public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.watcher__send
 public import Spec.go_etcd_io.etcd.client.pkg.v3.verify.Verify
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.WatchSendLemmas
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.WatchSendApi
+public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.WatchBatchCap
 
 @[expose] public section
 
@@ -70,7 +71,7 @@ theorem mvcc.watcher.send.wp_proof (hVerify : verify.Verify.spec (GF := GF) (hG 
   wp_start as ⟨#Hmeta, #Hfix, #Hfok, #Hwch, Hch, Hlive, Hevs, Hsl, Hes, #Hcov, Hca, Hnl, #Hra, %Hnle, %Hown,
     Hidp, #Hidc,
     %Hpure⟩
-  obtain ⟨Hlen, Hcomp, Hid, Hrevle, Hstart⟩ := Hpure
+  obtain ⟨Hlen, Hcomp, Hid, Hrevle, Hstart, Hcap⟩ := Hpure
   icases (mvcc.evOwns_split _ 1).1 $$ Hes with ⟨#Hes, HesP⟩
   ihave #Hfix' := Hfix
   iunfold mvcc.watcherFixed at Hfix'
@@ -513,6 +514,7 @@ theorem mvcc.watcher.send.wp_proof (hVerify : verify.Verify.spec (GF := GF) (hG 
                   · exact Hnd.2 y h
                   · rw [List.mem_singleton] at h; subst h; exact Hwl)
                 rfl rfl Hidx rfl hrev0 (fun ev hev => Hrevle ev (mvcc.mem_filtered hev))
+                (Nat.le_trans (mvcc.evRevs_sublist_le List.filter_sublist) Hcap)
                 $$ [$Hapi $Hws $Hreg $Hok' $Hrf $Hrt $Hmeta $Hfix $Hsf $Hrc $Hcov] with ⟨Hapi, Hws, Hreg⟩
               imod Hmask with -
               imod Hclose $$ [Hchan Hrecv Hregl Hcl Hreg Hws Hsentl Hapi Hpk'] with -

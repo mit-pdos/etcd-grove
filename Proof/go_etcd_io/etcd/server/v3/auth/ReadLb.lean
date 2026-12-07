@@ -51,12 +51,14 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.auth.Assumptions]
 
 /-- `as.lockedReadTx()` for a reader holding a lower bound `i` of the published index: the locked
-read transaction is at a state no older than `i` (`authReadTxLockedFrom`). Not in the off modes (#89 1d.2
-N1). -/
+read transaction is at a state no older than `i` (`authReadTxLockedFrom`). Only after `IsAuthEnabled()`
+answered true (`enabledVerdict M true`, which every caller already holds: `isOpPermitted`'s and
+`IsAdminPermitted`'s fresh variants return before it when auth is disabled; no-mode N3 m5a, 2026-12-06, until then `⌜M.isOn = true⌝`, #89 1d.2
+N1: see `lockedReadTx.spec`). -/
 abbrev auth.authStore.lockedReadTx.specLb : Prop :=
   ∀ (st : Loc) (R : IProp GF) (M : auth.AuthMode) (i : Nat),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗ authInv st R M ∗
-      beRd st R M ∗ R ∗ authPubLbM M i ∗ ⌜M.isOn = true⌝ }}
+      beRd st R M ∗ R ∗ authPubLbM M i ∗ enabledVerdict M true }}
     (App (Val (st @!! go.GoType.PointerType authStore.ty @!! go!"lockedReadTx")) (Val #()))
   {{ (tx : GoInterface), RET #tx; beRd st R M ∗ authReadTxLockedFrom tx R M i }}
 
@@ -72,7 +74,8 @@ variable [package_sem : go_etcd_io.etcd.server.v3.auth.Assumptions]
 theorem auth.authStore.lockedReadTx.wp_lb :
     auth.authStore.lockedReadTx.specLb (GF := GF) (hG := hG) := by
   intro st R M i
-  wp_start as ⟨#Hinv, Hrd, HR, #Hlb, %HMon⟩
+  wp_start as ⟨#Hinv, Hrd, HR, #Hlb, #Hev⟩
+  ihave %HMon := enabledVerdict_true_isOn M $$ Hev
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
   iunfold authInv at Hinv
@@ -97,7 +100,7 @@ theorem auth.authStore.lockedReadTx.wp_lb :
   wp_auto
   wp_bind (App (Val #(methods ti.ty go!"RLock" ti.v)) (Val #()))
   -- (R-D2, 2026-11-04) the currency, lent through the store's invariant with the reader's ticket
-  imod (beCurM_lend M γc) $$ Hcu Htk with ⟨%q, Hc, Hback⟩
+  imod (beCurM_lend M γc) $$ Hcu Htk Hev with ⟨%q, Hc, Hback⟩
   iapply HRF $$ %i %q [HR Hc]
   · iframe HR Hlb Hc
   inext

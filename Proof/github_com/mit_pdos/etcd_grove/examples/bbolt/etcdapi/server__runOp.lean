@@ -90,8 +90,8 @@ theorem server.runOp.wp_proof
     (hDelete : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
       bbolt.Bucket.Delete.spec (GF := GF) (hG := hG)) :
     server.runOp.spec (GF := GF) (hG := hG) := by
-  intro _ _ _ _ _ s tx γ q T w op hok hfits hrw hq hro hv
-  wp_start as ⟨#Hsnap, Htx, Hl2⟩
+  intro _ _ _ _ _ s tx γ q T w op sn rr hok hfits hrw hq hro hv
+  wp_start as ⟨#Hsnap, Htx, Hl2, Hrd⟩
   try wp_auto
   have hgood : ¬((writesA op.Kind' = true ∧ w = false) ∨ (op.Kind' = kSnapshot ∧ w = true)) := by
     obtain ⟨-, h1, h2, -⟩ := hok
@@ -119,10 +119,10 @@ theorem server.runOp.wp_proof
       have happ : ∀ D', applyOkA D' op = (D', { dump := dumpA D' }) := by
         intro D'; unfold applyOkA; rw [ite_eq_left (Or.inr (show op.Kind' = kSnapshot from Hif))]
       rw [happ]
-      wp_apply (wp_snapshot s tx γ q D) $$ [$Hsnap $Htx $Hl2] as %r ⟨Htx, Hl2, %rA, Hr, %HrA⟩
+      wp_apply (wp_snapshot s tx γ q D sn rr) $$ [$Hsnap $Htx $Hl2 $Hrd] as %r ⟨Htx, Hl2, Hrd, %rA, Hr, %HrA⟩
       try wp_auto
       iapply HΦ
-      iframe Hl2
+      iframe Hl2 Hrd
       iexists bbolt.TxView.ro D, rA
       iframe Htx
       iframe Hr
@@ -142,7 +142,7 @@ theorem server.runOp.wp_proof
         · ipureintro; exact fun h => hq (hrw.symm.trans h)
         try wp_auto
         iapply HΦ
-        iframe Hl2
+        iframe Hl2 Hrd
         iexists T, ({ dump := dumpA T.cur } : ResA)
         iframe Htx
         isplitl [Hd]
@@ -167,7 +167,7 @@ theorem server.runOp.wp_proof
             simp_all [kHash, kSnapshot, kCreateBucket, kDeleteBucket]
           rw [happ]
           iapply HΦ
-          iframe Hl2
+          iframe Hl2 Hrd
           iexists T, ({ code := cNoBucket } : ResA)
           iframe Htx
           isplitl []
@@ -199,7 +199,7 @@ theorem server.runOp.wp_proof
             · iapply ownSlice_nil
             try wp_auto
             iapply HΦ
-            iframe Hl2
+            iframe Hl2 Hrd
             iexists T, ({ found := false, val := [] } : ResA)
             iframe Htx
             isplitl []
@@ -222,7 +222,7 @@ theorem server.runOp.wp_proof
             wp_apply (wp_txStr tx γ q T v vb) $$ [$Hv $Htx] as Htx
             try wp_auto
             iapply HΦ
-            iframe Hl2
+            iframe Hl2 Hrd
             iexists T, ({ found := true, val := vb } : ResA)
             iframe Htx
             isplitl []
@@ -239,7 +239,7 @@ theorem server.runOp.wp_proof
           wp_apply (wp_unsafeRange tx c γ q T m none op) $$ [$Htx $Hc] as %psl ⟨Htx, -, Hp⟩
           try wp_auto
           iapply HΦ
-          iframe Hl2
+          iframe Hl2 Hrd
           iexists T, ({ pairs := rangeA m op } : ResA)
           iframe Htx
           isplitl [Hp]
@@ -259,7 +259,7 @@ theorem server.runOp.wp_proof
           wp_apply (wp_upToKey tx c γ q T m none op) $$ [$Htx $Hc] as %psl ⟨Htx, -, Hp⟩
           try wp_auto
           iapply HΦ
-          iframe Hl2
+          iframe Hl2 Hrd
           iexists T, ({ pairs := upToA m op } : ResA)
           iframe Htx
           isplitl [Hp]
@@ -278,7 +278,7 @@ theorem server.runOp.wp_proof
           · ipureintro; exact hm
           try wp_auto
           iapply HΦ
-          iframe Hl2
+          iframe Hl2 Hrd
           iexists T, ({ pairs := bktEnts m } : ResA)
           iframe Htx
           isplitl [Hp]
@@ -295,7 +295,7 @@ theorem server.runOp.wp_proof
               kPut, kDelete]
           rw [happ]
           iapply HΦ
-          iframe Hl2
+          iframe Hl2 Hrd
           iexists T, ({ code := cBad } : ResA)
           iframe Htx
           isplitl []
@@ -328,7 +328,7 @@ theorem server.runOp.wp_proof
         rw [ite_eq_right (show ¬(op.Kind' = kHash ∨ op.Kind' = kSnapshot) by rw [hk]; decide), ite_eq_left hk]
       rw [happ]
       iapply HΦ
-      iframe Hl2
+      iframe Hl2 Hrd
       iexists (if T.cur !! op.Bucket' = none then T.setBkt op.Bucket' ∅ else T), ({} : ResA)
       iframe Htx
       isplitl []
@@ -368,7 +368,7 @@ theorem server.runOp.wp_proof
         subst Heq
         try wp_auto
         iapply HΦ
-        iframe Hl2
+        iframe Hl2 Hrd
         iexists T, ({} : ResA)
         iframe Htx
         isplitl []
@@ -382,7 +382,7 @@ theorem server.runOp.wp_proof
         try wp_auto
         obtain ⟨m0, hm0⟩ := Option.ne_none_iff_exists'.1 Hn
         iapply HΦ
-        iframe Hl2
+        iframe Hl2 Hrd
         iexists T.dropBkt op.Bucket', ({ found := true } : ResA)
         iframe Htx
         isplitl []
@@ -405,7 +405,7 @@ theorem server.runOp.wp_proof
           simp_all [kHash, kSnapshot, kCreateBucket, kDeleteBucket]
         rw [happ]
         iapply HΦ
-        iframe Hl2
+        iframe Hl2 Hrd
         iexists T, ({ code := cNoBucket } : ResA)
         iframe Htx
         isplitl []
@@ -431,7 +431,7 @@ theorem server.runOp.wp_proof
         wp_apply wp_string_to_bytes op.Key' as %ksl ⟨Hksl, -⟩
         wp_apply wp_string_to_bytes op.Val' as %vsl ⟨Hvsl, -⟩
         imod ownSlice_persist $$ Hvsl with #Hvsl
-        wp_apply (hPut tx γ T b op.Bucket' m ksl vsl op.Key' op.Val' (DFrac.own 1))
+        wp_apply (hPut tx γ T b op.Bucket' m ksl vsl op.Key' op.Val' (DFrac.own 1) DFrac.discard)
           $$ [$Htx $Hb $Hksl $Hvsl] as %err ⟨-, Herr⟩
         · ipureintro; exact ⟨hrw, hm⟩
         have hcond : ¬(op.Key'.length = 0 ∨ bbolt.maxKeySize < op.Key'.length ∨
@@ -439,11 +439,11 @@ theorem server.runOp.wp_proof
           have := List.length_pos_iff.2 hne
           omega
         rw [ite_eq_right hcond]
-        icases Herr with ⟨%Herr, Htx⟩
+        icases Herr with ⟨%Herr, -, Htx⟩
         subst Herr
         try wp_auto
         iapply HΦ
-        iframe Hl2
+        iframe Hl2 Hrd
         iexists T.setBkt op.Bucket' (GMap.insert op.Key' op.Val' m), ({} : ResA)
         iframe Htx
         isplitl []
@@ -469,7 +469,7 @@ theorem server.runOp.wp_proof
         · ipureintro; exact ⟨hrw, hm⟩
         try wp_auto
         iapply HΦ
-        iframe Hl2
+        iframe Hl2 Hrd
         iexists T.setBkt op.Bucket' (GMap.delete op.Key' m), ({} : ResA)
         iframe Htx
         isplitl []

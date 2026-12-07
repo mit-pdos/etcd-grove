@@ -146,7 +146,7 @@ theorem EtcdServer.publishV3.wp_proof [HasExt clockExt]
   icases Hrd with ⟨%vd, #Hvd⟩
   iunfold srvReadFieldsAtM at Hvd
   icases Hvd with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, ⟨%log₀, #Hlb, -⟩, -, -, -, -, -, -, -,
-    #Hstpf, #Hstpc, -, #Hlck⟩
+    #Hstpf, #Hstpc, -, #Hlck, -⟩
   wp_auto
   wp_apply +noauto hMID s lid
   · iframe #
@@ -161,6 +161,16 @@ theorem EtcdServer.publishV3.wp_proof [HasExt clockExt]
   ipersist ClientUrlsA
   ipersist Member_IDR
   ipersist MemberAttributesR
+  ipersist unknownFieldsA
+  ipersist unknownFieldsR
+  ihave #HufA := apply.ufRoIs_of_eq_nil go_etcd_io.etcd.api.v3.membershippb.Attributes _ _ rfl $$ unknownFieldsA
+  ihave #HufR := apply.ufRoIs_of_eq_nil go_etcd_io.etcd.api.v3.membershippb.ClusterMemberAttrSetRequest _ _ rfl $$ unknownFieldsR
+  ihave #Hmuf : apply.memberAttrUfIs «$r0_ptr» $$ []
+  · iunfold apply.memberAttrUfIs
+    iframe HufR
+    iexists _
+    iframe MemberAttributesR HufA
+  iclear unknownFieldsA unknownFieldsR
   ihave #Hmas : apply.memberAttrSetIs «$r0_ptr» ⟨lid, name, urls⟩ $$ []
   · iunfold apply.memberAttrSetIs
     isplitr
@@ -186,7 +196,7 @@ theorem EtcdServer.publishV3.wp_proof [HasExt clockExt]
   icases Hstop' with ⟨%γch, #Hint, -⟩
   iunfold srvLeadCheckOk at Hlck
   icases Hlck with ⟨-, -, ⟨%ctx, %cd, #Hctxf, #Hctxi, #Hcbg⟩⟩
-  ihave #Hreq' := (isServerReqM_split E.authOn s E ρ).1 $$ Hreq
+  ihave #Hreq' := (isServerReqM_split ρ.kv.au s E ρ).1 $$ Hreq
   icases Hreq' with ⟨⟨%vq, #Hvq⟩, -⟩
   iunfold srvReqFieldsAtM at Hvq
   icases Hvq with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hcl, -, #Hpeers, -⟩
@@ -276,7 +286,7 @@ theorem EtcdServer.publishV3.wp_proof [HasExt clockExt]
   ihave #Hst := startTimeOk_of_bgFrom cctx $$ [Hctxp Hcbg']
   · iframe Hctxp Hcbg'
   ihave ⟨%tok, #Htk⟩ := auth.ctxToken_of_libCtxOk cctx $$ Hlib
-  ihave #HtokR : □ (⌜E.authOn = true⌝ → auth.ctxToken (GoInterface.ok cctx) tok) $$ []
+  ihave #HtokR : □ (⌜ρ.kv.au = true⌝ → auth.ctxToken (GoInterface.ok cctx) tok) $$ []
   · iintro !> -; iexact Htk
   (try wp_auto)
   -- `&pb.InternalRaftRequest{ClusterMemberAttrSet: req}`, every field but `Header` read-only
@@ -313,14 +323,24 @@ theorem EtcdServer.publishV3.wp_proof [HasExt clockExt]
   ipersist ClusterMemberAttrSet
   ipersist DowngradeInfoSet
   ipersist DowngradeVersionTest
+  ipersist unknownFields
+  ihave #Hpu0 := apply.ufRoIs_of_eq_nil go_etcd_io.etcd.api.v3.etcdserverpb.InternalRaftRequest _ _ rfl $$ unknownFields
   ihave #HirrNo : irrNoHdrIs «$a1_ptr» (irrMemberAttrSet ⟨lid, name, urls⟩) $$ []
   · iunfold irrNoHdrIs
+    isplitr
+    · simp only [irrMemberAttrSet, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.downgradeVersionTestIs, apply.presentUfIs, apply.irrField]
+      isplitr
+      · ipureintro; exact Hirrn
+      isplitr
+      · have h0 : (W64 0 : w64) = 0 := by decide
+        rw [h0]; iexact ID
+      repeat (isplitr; · iexists _; iframe #; try (ipureintro; simp))
+      iexists _; iframe #; try (ipureintro; simp)
+    -- every `unknownFields` (F1's fix): the request's own, then each field's
+    iunfold apply.irrUfNoHdrIs
     simp only [irrMemberAttrSet, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.downgradeVersionTestIs, apply.presentUfIs, apply.irrField]
     isplitr
-    · ipureintro; exact Hirrn
-    isplitr
-    · have h0 : (W64 0 : w64) = 0 := by decide
-      rw [h0]; iexact ID
+    · iexact Hpu0
     repeat (isplitr; · iexists _; iframe #; try (ipureintro; simp))
     iexists _; iframe #; try (ipureintro; simp)
   imod HNR with Hid

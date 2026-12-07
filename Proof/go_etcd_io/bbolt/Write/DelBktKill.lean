@@ -154,6 +154,13 @@ theorem wtxW_killBkt (K : BC) (tx : Loc) (r : TxReg) (m : Bool) (X : WX) (bl : L
   icases Hh with ⟨%Hok, Hf, Hrf, Hm, Hbk⟩
   have Ho := bobjs_bkt X.t bl C hC
   icases (BigSepM.bigSepM_delete (M := GMap Loc) Ho).1 $$ Hbk with ⟨Hb, Hbk⟩
+  icases stl_loansAt r m 1 _ $$ Hst with ⟨%Hla, Hst⟩
+  ihave Hst := stl_congr r m 1 _ (X.killBkt bl C).t.bs (by
+    intro b B l rn hb hr
+    simp only [WX.killBkt] at hb
+    by_cases he : bl = b
+    · subst he; rw [GMap.lookup_delete] at hb; cases hb
+    · rw [GMap.lookup_delete_ne _ he] at hb; exact Hla b B l rn hb hr) $$ Hst
   iapply Hwback $$ %(X.killBkt bl C) [] [Hf Hrf Hm Hbk Hb] Hv Hst
   · ipureintro; exact ⟨rfl, rfl, rfl⟩
   isplitr

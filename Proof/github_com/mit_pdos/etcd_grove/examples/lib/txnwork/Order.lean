@@ -14,7 +14,7 @@ search over a list sorted by it needs (`addConfig.lean`). `GCfg`'s order, `cmpCf
 -/
 module
 
-public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.ModelLemmas
+public import Code.github_com.mit_pdos.etcd_grove.examples.lib.txnwork
 public import Perennial.Golang.Theory.String
 
 @[expose] public section
@@ -129,12 +129,42 @@ instance : LawfulEqCmp cmpS where
 
 /-! ## The records' orders (field by field, as the Go functions) -/
 
+/-- `cmpBool`'s order: `false` below `true`. -/
+def cmpB (a b : Bool) : Ordering := if a = b then .eq else if b then .lt else .gt
+
+instance : TransCmp cmpB where
+  eq_swap {a b} := by cases a <;> cases b <;> rfl
+  isLE_trans {a b c} h1 h2 := by cases a <;> cases b <;> cases c <;> simp_all [cmpB]
+
+instance : LawfulEqCmp cmpB where
+  compare_self {a} := by simp [cmpB]
+  eq_of_compare {a b} h := by cases a <;> cases b <;> simp_all [cmpB]
+
 section go
 variable [GooseExts]
 
+/-- `cmpROpt`'s order. -/
+def cmpROptO : ROpt → ROpt → Ordering :=
+  compareLex (cmpOn ROpt.Target' cmpW) (compareLex (cmpOn ROpt.Order' cmpW)
+    (compareLex (cmpOn ROpt.Limit' cmpW) (cmpOn ROpt.KeysOnly' cmpB)))
+
+instance : TransCmp cmpROptO := by unfold cmpROptO; infer_instance
+
+instance : LawfulEqCmp cmpROptO where
+  compare_self {a} := ReflCmp.compare_self (cmp := cmpROptO)
+  eq_of_compare {a b} h := by
+    simp only [cmpROptO, compareLex_eq_eq] at h
+    obtain ⟨h1, h2, h3, h4⟩ := h
+    cases a; cases b
+    simp only [ROpt.mk.injEq]
+    exact ⟨cmpOn_eq h1, cmpOn_eq h2, cmpOn_eq h3, cmpOn_eq h4⟩
+
 /-- `cmpTOp`'s order. -/
 def cmpTOpO : TOp → TOp → Ordering :=
-  compareLex (cmpOn TOp.Kind' cmpW) (compareLex (cmpOn TOp.Key' cmpS) (cmpOn TOp.Val' cmpS))
+  compareLex (cmpOn TOp.Kind' cmpW) (compareLex (cmpOn TOp.Key' cmpS)
+    (compareLex (cmpOn TOp.Val' cmpS) (compareLex (cmpOn TOp.End' cmpS)
+    (compareLex (cmpOn TOp.Ign' cmpW) (compareLex (cmpOn TOp.Opt' cmpROptO)
+    (cmpOn TOp.Sub' cmpW))))))
 
 instance : TransCmp cmpTOpO := by unfold cmpTOpO; infer_instance
 
@@ -142,15 +172,16 @@ instance : LawfulEqCmp cmpTOpO where
   compare_self {a} := ReflCmp.compare_self (cmp := cmpTOpO)
   eq_of_compare {a b} h := by
     simp only [cmpTOpO, compareLex_eq_eq] at h
-    obtain ⟨h1, h2, h3⟩ := h
+    obtain ⟨h1, h2, h3, h4, h5, h6, h7⟩ := h
     cases a; cases b
     simp only [TOp.mk.injEq]
-    exact ⟨cmpOn_eq h1, cmpOn_eq h2, cmpOn_eq h3⟩
+    exact ⟨cmpOn_eq h1, cmpOn_eq h2, cmpOn_eq h3, cmpOn_eq h4, cmpOn_eq h5, cmpOn_eq h6,
+      cmpOn_eq h7⟩
 
 /-- `cmpCmp`'s order. -/
 def cmpCmpO : Cmp → Cmp → Ordering :=
-  compareLex (cmpOn Cmp.Kind' cmpW) (compareLex (cmpOn Cmp.Key' cmpS)
-    (compareLex (cmpOn Cmp.Val' cmpS) (cmpOn Cmp.Num' cmpW)))
+  compareLex (cmpOn Cmp.Kind' cmpW) (compareLex (cmpOn Cmp.Result' cmpW)
+    (compareLex (cmpOn Cmp.Key' cmpS) (compareLex (cmpOn Cmp.Val' cmpS) (cmpOn Cmp.Num' cmpW))))
 
 instance : TransCmp cmpCmpO := by unfold cmpCmpO; infer_instance
 
@@ -158,35 +189,15 @@ instance : LawfulEqCmp cmpCmpO where
   compare_self {a} := ReflCmp.compare_self (cmp := cmpCmpO)
   eq_of_compare {a b} h := by
     simp only [cmpCmpO, compareLex_eq_eq] at h
-    obtain ⟨h1, h2, h3, h4⟩ := h
+    obtain ⟨h1, h2, h3, h4, h5⟩ := h
     cases a; cases b
     simp only [Cmp.mk.injEq]
-    exact ⟨cmpOn_eq h1, cmpOn_eq h2, cmpOn_eq h3, cmpOn_eq h4⟩
-
-/-- `cmpInput`'s order. -/
-def cmpInO : Input → Input → Ordering :=
-  compareLex (cmpOn Input.Kind' cmpW) (compareLex (cmpOn Input.Key' cmpS)
-    (compareLex (cmpOn Input.Val' cmpS) (compareLex (cmpOn Input.NCmps' cmpW)
-    (compareLex (cmpOn Input.Cmp0' cmpCmpO) (compareLex (cmpOn Input.NThen' cmpW)
-    (compareLex (cmpOn Input.Then0' cmpTOpO) (compareLex (cmpOn Input.Then1' cmpTOpO)
-    (compareLex (cmpOn Input.Then2' cmpTOpO) (compareLex (cmpOn Input.NElse' cmpW)
-    (cmpOn Input.Else0' cmpTOpO))))))))))
-
-instance : TransCmp cmpInO := by unfold cmpInO; infer_instance
-
-instance : LawfulEqCmp cmpInO where
-  compare_self {a} := ReflCmp.compare_self (cmp := cmpInO)
-  eq_of_compare {a b} h := by
-    simp only [cmpInO, compareLex_eq_eq] at h
-    obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11⟩ := h
-    cases a; cases b
-    simp only [Input.mk.injEq]
-    exact ⟨cmpOn_eq h1, cmpOn_eq h2, cmpOn_eq h3, cmpOn_eq h4, cmpOn_eq h5, cmpOn_eq h6,
-      cmpOn_eq h7, cmpOn_eq h8, cmpOn_eq h9, cmpOn_eq h10, cmpOn_eq h11⟩
+    exact ⟨cmpOn_eq h1, cmpOn_eq h2, cmpOn_eq h3, cmpOn_eq h4, cmpOn_eq h5⟩
 
 /-- `cmpVR`'s order. -/
 def cmpVRO : VR → VR → Ordering :=
-  compareLex (cmpOn VR.Val' cmpS) (compareLex (cmpOn VR.Mod' cmpW) (cmpOn VR.Ver' cmpW))
+  compareLex (cmpOn VR.Val' cmpS) (compareLex (cmpOn VR.Mod' cmpW)
+    (compareLex (cmpOn VR.Ver' cmpW) (cmpOn VR.Create' cmpW)))
 
 instance : TransCmp cmpVRO := by unfold cmpVRO; infer_instance
 
@@ -194,10 +205,10 @@ instance : LawfulEqCmp cmpVRO where
   compare_self {a} := ReflCmp.compare_self (cmp := cmpVRO)
   eq_of_compare {a b} h := by
     simp only [cmpVRO, compareLex_eq_eq] at h
-    obtain ⟨h1, h2, h3⟩ := h
+    obtain ⟨h1, h2, h3, h4⟩ := h
     cases a; cases b
     simp only [VR.mk.injEq]
-    exact ⟨cmpOn_eq h1, cmpOn_eq h2, cmpOn_eq h3⟩
+    exact ⟨cmpOn_eq h1, cmpOn_eq h2, cmpOn_eq h3, cmpOn_eq h4⟩
 
 /-- A store entry's order (`cmpStore`'s loop body: the key, then the value). -/
 def cmpEntO : entry → entry → Ordering :=
@@ -213,6 +224,8 @@ instance : LawfulEqCmp cmpEntO where
     cases a; cases b
     simp only [entry.mk.injEq]
     exact ⟨cmpOn_eq h1, cmpOn_eq h2⟩
+
+end go
 
 /-- Lists compared by length, then element by element (`cmpStore`'s and `cmpConfig`'s). -/
 def cmpLenLex {α : Type} (cmp : α → α → Ordering) : List α → List α → Ordering :=
@@ -251,23 +264,6 @@ theorem compareLex_at {α : Type} {cmp : α → α → Ordering} [ReflCmp cmp] (
     rw [List.getElem_cons_drop, List.take_append_drop]
   conv => lhs; rw [ha, hb, h]
   rw [compareLex_append_left, List.compareLex_cons_cons]
-
-/-- `cmpStore`'s order: the revision, then the entries. -/
-def cmpStO : GSt → GSt → Ordering :=
-  compareLex (cmpOn GSt.rev cmpW) (cmpOn GSt.kvs (cmpLenLex cmpEntO))
-
-instance : TransCmp cmpStO := by unfold cmpStO; infer_instance
-
-instance : LawfulEqCmp cmpStO where
-  compare_self {a} := ReflCmp.compare_self (cmp := cmpStO)
-  eq_of_compare {a b} h := by
-    simp only [cmpStO, compareLex_eq_eq] at h
-    obtain ⟨h1, h2⟩ := h
-    cases a; cases b
-    simp only [GSt.mk.injEq]
-    exact ⟨cmpOn_eq h2, cmpOn_eq h1⟩
-
-end go
 
 end etcd_txnlin
 end EtcdGrove

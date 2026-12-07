@@ -183,7 +183,9 @@ theorem srvBkRow_shared (B : SrvRowsB GF) (KT KP : IProp GF) (KB : GName → Dat
 /-- An image's pure facts. -/
 theorem bkImg_pure (γ : SrvRaft) (ρ : ReqNames) (i : w64) (A : List EntryModel) (D : Data) (m : Membership) :
     bkImg (GF := GF) γ ρ i A D m ⊢ ⌜uint.Z i = uint.Z ρ.rd.raft.ai0 + A.length ∧
-      imageRestAt ρ.rd.kv γ.boot i (ρ.rd.raft.pre ++ A) D ∧
+      (imageRestAt ρ.rd.kv γ.boot i (ρ.rd.raft.pre ++ A) D ∨
+        (i = W64 0 ∧ D.lookup go!"alarm" = none ∧
+          imageRestAt ρ.rd.kv γ.boot i (ρ.rd.raft.pre ++ A) (D.insert go!"alarm" ∅))) ∧
       imageStOk (kvModel ρ.rd.kv A) (crevOf ρ.rd.kv A) ∧ bkTermRow A D⌝ := by
   unfold bkImg
   iintro ⟨-, %h, -, -, -⟩
@@ -531,8 +533,8 @@ theorem srvKeepRF_crash_law_holds (Q : OsState → OsState → Prop) : srvKeepRF
     · rw [List.append_nil] at hy
       exact notInArea hwf h1 h2 hrR hyj (hD' y hy)
   have hlaw := snapCrash.snapDir_crash_law_holds (GF := GF) L L' _ _ Q true V' (i' :: (D' ++ [])) B.a.R B.J
-    (config.snapDirOf dd) γd' (srvImageM (hG := ⟨G, etcd_dist.atCtx L⟩) γ.authOn γ)
-    (srvImageM (hG := ⟨G, etcd_dist.atCtx L'⟩) γ.authOn γ)
+    (config.snapDirOf dd) γd' (srvImageM (hG := ⟨G, etcd_dist.atCtx L⟩) γ)
+    (srvImageM (hG := ⟨G, etcd_dist.atCtx L'⟩) γ)
     (fun j => monoNatLbOwn B.γm (uint.nat j + 1)) (fun j => monoNatLbOwn B.γm (uint.nat j + 1)) hfsA hfsA hV2 hJ hD hDt
   have hslot : ∀ j, snapCrash.snapSlot (hG := ⟨G, etcd_dist.atCtx L'⟩) (config.snapDirOf dd) B.J V' j =
       snapCrash.snapSlotF (hG := ⟨G, etcd_dist.atCtx L'⟩) (config.snapDirOf dd) B.J V' j :=
@@ -544,10 +546,10 @@ theorem srvKeepRF_crash_law_holds (Q : OsState → OsState → Prop) : srvKeepRF
   ihave #Hrm : iprop(□ ∀ j : w64, monoNatLbOwn (GF := GF) B.γm (uint.nat j + 1) -∗
       monoNatLbOwn B.γm (uint.nat j + 1)) $$ []
   · imodintro; iintro %j Hj; iexact Hj
-  ihave #Himgg : iprop(□ ∀ (j : w64) (Dt : backend.Data), srvImageM (hG := ⟨G, etcd_dist.atCtx L⟩) γ.authOn γ j Dt -∗
-      srvImageM (hG := ⟨G, etcd_dist.atCtx L'⟩) γ.authOn γ j Dt) $$ []
+  ihave #Himgg : iprop(□ ∀ (j : w64) (Dt : backend.Data), srvImageM (hG := ⟨G, etcd_dist.atCtx L⟩) γ j Dt -∗
+      srvImageM (hG := ⟨G, etcd_dist.atCtx L'⟩) γ j Dt) $$ []
   · imodintro; iintro %j %Dt Hj
-    iapply (srvImageM_gen G (etcd_dist.atCtx L) (etcd_dist.atCtx L') γ.authOn γ j Dt)
+    iapply (srvImageM_gen G (etcd_dist.atCtx L) (etcd_dist.atCtx L') γ j Dt)
     iexact Hj
   -- (B4R-W9, route (3)) half the snapshot directory's path and call shares go to the image's directory side of the
   -- backend's path (`nameDirF`), the other half to `snapDirOwnRaw`
@@ -592,7 +594,7 @@ theorem srvKeepRF_crash_law_holds (Q : OsState → OsState → Prop) : srvKeepRF
   iunfold bkImgAny at Himg
   icases Himg with ⟨%i2, %A2, %m2, #Hi⟩
   ihave %hp := bkImg_pure (hG := ⟨G, etcd_dist.atCtx L'⟩) γ B.ρo i2 A2 D2 m2 $$ Hi
-  have hidx : metaIdxOf D2 = i2 := metaIdxOf_encMeta hp.2.1.1
+  have hidx : metaIdxOf D2 = i2 := metaIdxOf_encMeta (bkImgRest_ci hp.2.1)
   rw [hidx] at hc hf
   icases crashImageR_facts (hG := ⟨G, etcd_dist.atCtx L⟩) γ.cl Sr B.σ $$ HcI with ⟨HcI, %hrf⟩
   ihave Hrow2 := snapRowB2_ofK L L' γ dd B.σ i2 γd' B.γf c f hc.1 hf.1 hrf $$ Hsd Hfa
@@ -671,16 +673,16 @@ theorem srvKeepRF_crash_law_holds (Q : OsState → OsState → Prop) : srvKeepRF
     iexact Hrow2
   isplitl [Hsnap']
   · iapply (show snapDirKeep (hG := ⟨G, etcd_dist.atCtx L'⟩) (config.snapDirOf dd) γd'
-        (srvImageM (hG := ⟨G, etcd_dist.atCtx L'⟩) γ.authOn γ) (fun j => monoNatLbOwn B.γm (uint.nat j + 1)) ⊢
+        (srvImageM (hG := ⟨G, etcd_dist.atCtx L'⟩) γ) (fun j => monoNatLbOwn B.γm (uint.nat j + 1)) ⊢
       snapDirKeep (hG := ⟨G, etcd_dist.atCtx L'⟩) (config.snapDirOf dd) γd'
-        (srvImageM (hG := ⟨G, etcd_dist.atCtx L'⟩) ({ γ with reg := r } : SrvRaft).authOn { γ with reg := r })
+        (srvImageM (hG := ⟨G, etcd_dist.atCtx L'⟩) { γ with reg := r })
         (fun j => monoNatLbOwn B.γm (uint.nat j + 1)) from .rfl)
     iexact Hsnap'
   isplitl [Hspre]
   · iapply (show snapDirPre (hG := ⟨G, etcd_dist.atCtx L'⟩) (config.snapDirOf dd) γd'
-        (srvImageM (hG := ⟨G, etcd_dist.atCtx L'⟩) γ.authOn γ) (fun j => monoNatLbOwn B.γm (uint.nat j + 1)) ⊢
+        (srvImageM (hG := ⟨G, etcd_dist.atCtx L'⟩) γ) (fun j => monoNatLbOwn B.γm (uint.nat j + 1)) ⊢
       snapDirPre (hG := ⟨G, etcd_dist.atCtx L'⟩) (config.snapDirOf dd) γd'
-        (srvImageM (hG := ⟨G, etcd_dist.atCtx L'⟩) ({ γ with reg := r } : SrvRaft).authOn { γ with reg := r })
+        (srvImageM (hG := ⟨G, etcd_dist.atCtx L'⟩) { γ with reg := r })
         (fun j => monoNatLbOwn B.γm (uint.nat j + 1)) from .rfl)
     iexact Hspre
   iexact Hauth

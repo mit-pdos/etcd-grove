@@ -1,10 +1,12 @@
 /- Lean-first (no Rocq counterpart).
 
-`genFrom(n)` (etcd_txnlin.go): an input `Apply` may take (`GenIn`), for any `n`.
+`genFrom(rnd, sz)` (txnwork.go): with `Gen`'s sizes (`Full()`, the only ones passed) and any random
+number source, an input `Apply` may take (`GenIn`). Changed: takes the source (was a number) and
+the sizes; the input is held in memory (`inOwn`).
 -/
 module
 
-public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.GenLemmas
+public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Defs
 
 @[expose] public section
 
@@ -26,10 +28,11 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Assu
 
 /-- See the file header. -/
 abbrev genFrom.spec : Prop :=
-  ∀ (n : w64),
-  {{ (True : IProp GF) }}
-    (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.txnwork.genFrom)) (Val #n))
-  {{ (x : Input), RET #x; ⌜GenIn x⌝ }}
+  ∀ (rnd : GoFunc),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.txnwork ∗ □ rndSpec rnd }}
+    (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.txnwork.genFrom)) (Val #rnd))
+      (Val #(⟨W64 1024, W64 8, W64 128, W64 128, W64 1024, W64 64⟩ : Sizes)))
+  {{ (x : Input) (m : InM), RET #x; inOwn x m ∗ ⌜GenIn m⌝ }}
 
 end spec
 

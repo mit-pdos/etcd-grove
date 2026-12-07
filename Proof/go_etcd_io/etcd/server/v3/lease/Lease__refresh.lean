@@ -44,15 +44,16 @@ theorem lease.Lease.refresh.wp_proof
   -- the clock read: the caller's update, and the reading noted
   imod machineClockLb_min with #Hmin
   wp_apply (hNow clockMinReading
-      (fun τ' n mono => iprop(Q τ' n mono ∗ machineReadingAt n (mono, τ'))))
-      $$ [$Htime $Hmin HAU] as %now ⟨%mono, %s, %τ', %n, ⟨HQ, #Hn⟩, #Hlb, -, #Hs, -⟩
+      (fun τ' mono => iprop(Q τ' mono ∗ realTimeLb τ')))
+      $$ [$Htime $Hmin HAU] as %now ⟨%mono, %s, %τ', ⟨HQ, #Hτ⟩, #Hlb, -, #Hs, -⟩
   · iunfold Clock.readAU
-    iintro %mono %τ' %n %Hr #Hn Hprev Ho
+    iintro %mono %τ' %prev %Hr %Hprev %HR Ho
+    ihave #Hτ := ownRealTime_lb τ' $$ Ho
     iunfold Clock.readAU at HAU
-    imod HAU $$ %mono %τ' %n %Hr Hn Hprev Ho with ⟨Ho, HQ⟩
+    imod HAU $$ %mono %τ' %prev %Hr %Hprev %HR Ho with ⟨Ho, HQ⟩
     imodintro
     dsimp only
-    iframe Ho HQ Hn
+    iframe Ho HQ Hτ
   (try wp_auto)
   wp_apply _root_.Perennial.time.Time.wp_Add as %e' -
   (try wp_auto)
@@ -70,12 +71,12 @@ theorem lease.Lease.refresh.wp_proof
     iexact He2
   iapply HΦ
   iframe Hr Ht
-  iexists _, ⟨n, mono, τ', s⟩
+  iexists _, ⟨mono, τ', s⟩
   isplitl [He]
   · iexact He
   isplitr
   · iapply leaseAnchor_some_intro
-    iframe Hn Hlb Hs
+    iframe Hlb Hτ Hs
   iexact HQ
 
 end proof

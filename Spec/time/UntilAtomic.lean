@@ -1,7 +1,7 @@
 /-
 `time.Until(t)` (`time/time.go`) as a clock read with a linearization point (etcd-grove#90, S5;
 `notes/lease-timing-s5.md` §10-§12): S2's `time.Until.spec` (Perennial branch `lease-clock/2026-12-06`,
-195c7a6bd) with the read's atomic update of `time.Now.atomicSpec` (`Spec/time/NowAtomic.lean`): Go's
+5519c6f70) with the read's atomic update of `time.Now.atomicSpec` (`Spec/time/NowAtomic.lean`): Go's
 `Until` reads the clock once (`runtimeNano()`, or `Now()` when `t` has no monotonic reading or in a
 `synctest` bubble, which the model has not), and for a `t` with a monotonic reading the result is
 `subMono(t.ext, runtimeNano() − startNano)`. Proved (`Proof/time/UntilAtomic.lean`) over the atomic
@@ -33,11 +33,11 @@ variable [package_sem : time.Assumptions]
 `time.Now.atomicSpec`); if `t` carries a monotonic reading, the result is `t`'s less the current
 reading, `nanoOf mono − startNano`, saturated (`subMonoOf`). -/
 abbrev time.Until.atomicSpec : Prop :=
-  ∀ (r : w64) (t : time.Time) (Q : Rat → Nat → w64 → IProp GF),
+  ∀ (r : w64) (t : time.Time) (Q : Nat → w64 → IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.time ∗ machineClockLb r ∗ readAU r Q }}
     (App (Val (@! time.Until)) (Val #t))
   {{ (d : w64), RET #d;
-      ∃ (mono s : w64) (τ' : Rat) (n : Nat), Q τ' n mono ∗ machineClockLb mono ∗
+      ∃ (mono s : w64) (τ' : Nat), Q τ' mono ∗ machineClockLb mono ∗
         ⌜sint.Z r ≤ sint.Z mono⌝ ∗ globalAddr time.startNano ↦□ s ∗
         ⌜t.hasMono = true → d = time.subMonoOf t.ext' (time.nanoOf mono - s)⌝ }}
 

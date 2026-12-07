@@ -39,11 +39,11 @@ def realExpiry (e : _root_.Perennial.time.Time) (oa : Option ClockAnchor) : Opti
 value, with the same `startNano`, at which `Until` of the expiry `e` gave `d ≤ 0`: real time `τ'` is
 past `e`'s real-time expiry bound. -/
 theorem realExpiry_le {e : _root_.Perennial.time.Time} {oa : Option ClockAnchor} {mono s d : w64}
-    {τ' : Rat}
+    {τ' : Nat}
     (ha : ∀ a, oa = some a → clockPairOk (a.mono, a.τ) (mono, τ') ∧ sint.Z a.mono ≤ sint.Z mono ∧
       s = a.s)
     (hd : e.hasMono = true → d = time.subMonoOf e.ext' (time.nanoOf mono - s)) (hnp : sint.Z d ≤ 0) :
-    ∀ E, realExpiry e oa = some E → E ≤ τ' := by
+    ∀ E, realExpiry e oa = some E → E ≤ (τ' : Rat) := by
   intro E hE
   unfold realExpiry at hE
   cases oa with
@@ -100,7 +100,7 @@ anchor `oa` (S2's `realTimeLb`, with the clock extension): `d > 0`, or the deplo
 reached some `τn` past `e`'s real-time expiry bound (`realExpiry e oa`) if it has one. -/
 def remainingOf [HasExt clockExt] (e : _root_.Perennial.time.Time) (oa : Option ClockAnchor) (d : w64) : IProp GF :=
   iprop(⌜0 < sint.Z d⌝ ∨ (⌜¬ leasesNoExpiry⌝ ∗
-    ∃ τn : Rat, realTimeLb τn ∗ ⌜∀ E, realExpiry e oa = some E → E ≤ τn⌝))
+    ∃ τn : Nat, realTimeLb τn ∗ ⌜∀ E, realExpiry e oa = some E → E ≤ (τn : Rat)⌝))
 
 end defs
 

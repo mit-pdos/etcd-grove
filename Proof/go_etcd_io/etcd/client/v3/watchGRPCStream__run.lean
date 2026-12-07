@@ -1271,7 +1271,7 @@ theorem watchGRPCStream.run.wp_proof
                 iframe Hrest
                 -- a fresh id: no cancel request for it was sent (a cancel's id is registered)
                 isplitr
-                · unfold client.noCancelOk
+                · iunfold client.noCancelOk
                   ileft; ipureintro
                   intro j hj
                   exact hXr (HgOk.2.2.2.2.2.2.2.2.1 j m.watchId hj)
@@ -1626,7 +1626,7 @@ theorem watchGRPCStream.run.wp_proof
               iframe Hrest
               -- a fresh id: no cancel request for it was sent (a cancel's id is registered)
               isplitr
-              · unfold client.noCancelOk
+              · iunfold client.noCancelOk
                 ileft; ipureintro
                 intro j hj
                 exact hXr (HgOk.2.2.2.2.2.2.2.2.1 j m.watchId hj)
@@ -2510,7 +2510,7 @@ theorem watchGRPCStream.run.wp_proof
               · ipureintro; exact ⟨rfl, Hph1 P.ws _ Hph, Hkey⟩
               iframe HP
               iframe
-              unfold client.noCancelOk; iright; iexact Hx
+              iunfold client.noCancelOk; iright; iexact Hx
             unfold client.runCore
             iexists S.recvMvcc m, U, rcv ++ [p], mref, s, e
             have r0 : (S.recvMvcc m).Dm = S.Dm ++ [m] := rfl
@@ -2616,7 +2616,7 @@ theorem watchGRPCStream.run.wp_proof
                 exact ⟨rfl, Hph2 P.ws _ (Hph1 P.ws _ Hph) (fun X' e => by cases e) (fun _ => hCS), Hkey⟩
               iframe HP
               iframe
-              unfold client.noCancelOk; iright; iexact Hx
+              iunfold client.noCancelOk; iright; iexact Hx
             unfold client.runCore
             iexists (S.recvMvcc m).sentCancel ρ.id L', U, rcv ++ [p], mref, s, e
             have r0 : ((S.recvMvcc m).sentCancel ρ.id L').Dm = S.Dm ++ [m] := rfl

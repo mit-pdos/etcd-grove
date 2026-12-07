@@ -1,0 +1,493 @@
+// Package descs: Go evidence for the fresh review of F1 (#84 part 2): handlerDescs gains
+// authNotEnabledDesc ("etcdserver: authentication is not enabled"). The claim under review: an
+// error with that description, as a gRPC client attempt sees it, is the handler's own (grpc never
+// makes it, etcd's interceptors never return it), and a real etcd member's handlers return it only
+// from Authenticate, when the auth store's enabled flag read false.
+//
+// TestGrpcOwnErrors: grpc-go v1.84 alone (no etcd server code): grpc's own client and server errors
+// (unknown service/method with the description inside the path, canceled and expired contexts, a
+// closed connection, a refused connection, size limits both ways, a non-gRPC HTTP/2 peer) never carry
+// the description; a handler returning rpctypes.ErrGRPCAuthNotEnabled, or a plain error whose text
+// is the description, reaches the client with it unchanged.
+//
+// TestEtcdSweep: a real etcd member at the pin (embed, simple tokens), every unary method of KV,
+// Lease, Auth, Cluster and Maintenance called over raw gRPC with valid and invalid requests, with
+// auth disabled, enabled (as root, as an unprivileged user, with no token, with a bad token) and
+// disabled again; the description appears only on Authenticate while auth is disabled.
+package descs
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net"
+	"net/http"
+	"net/url"
+	"path/filepath"
+	"sort"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"go.etcd.io/etcd/api/v3/authpb"
+	"go.etcd.io/etcd/api/v3/mvccpb"
+	pb "go.etcd.io/etcd/api/v3/etcdserverpb"
+	"go.etcd.io/etcd/api/v3/v3rpc/rpctypes"
+	"go.etcd.io/etcd/server/v3/embed"
+	"golang.org/x/net/http2"
+	"golang.org/x/net/http2/h2c"
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials/insecure"
+	"google.golang.org/grpc/metadata"
+	"google.golang.org/grpc/status"
+)
+
+const authNotEnabledDesc = "etcdserver: authentication is not enabled"
+
+func desc(err error) (string, string) {
+	if err == nil {
+		return "", "OK"
+	}
+	s, ok := status.FromError(err)
+	if !ok {
+		return err.Error(), "non-status"
+	}
+	return s.Message(), s.Code().String()
+}
+
+// ---------------------------------------------------------------- grpc alone
+
+type fakeKV struct {
+	pb.UnimplementedKVServer
+}
+
+func (fakeKV) Put(ctx context.Context, r *pb.PutRequest) (*pb.PutResponse, error) {
+	return nil, rpctypes.ErrGRPCAuthNotEnabled
+}
+
+func (fakeKV) Range(ctx context.Context, r *pb.RangeRequest) (*pb.RangeResponse, error) {
+	if string(r.Key) == "plain" {
+		return nil, errors.New(authNotEnabledDesc)
+	}
+	if string(r.Key) == "big" {
+		return &pb.RangeResponse{Kvs: []*mvccpb.KeyValue{{Key: []byte("k"), Value: make([]byte, 1<<16)}}}, nil
+	}
+	if string(r.Key) == "slow" {
+		<-ctx.Done()
+		return nil, ctx.Err()
+	}
+	return &pb.RangeResponse{}, nil
+}
+
+func TestGrpcOwnErrors(t *testing.T) {
+	lis, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	gs := grpc.NewServer(grpc.MaxRecvMsgSize(1024))
+	pb.RegisterKVServer(gs, fakeKV{})
+	go gs.Serve(lis)
+	defer gs.Stop()
+
+	conn, err := grpc.NewClient(lis.Addr().String(), grpc.WithTransportCredentials(insecure.NewCredentials()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	kv := pb.NewKVClient(conn)
+	bg := context.Background()
+
+	type probe struct {
+		name    string
+		handler bool // the error is the handler's own
+		run     func() error
+	}
+	probes := []probe{
+		{"handler returns ErrGRPCAuthNotEnabled", true, func() error {
+			_, err := kv.Put(bg, &pb.PutRequest{Key: []byte("a")})
+			return err
+		}},
+		{"handler returns errors.New(desc)", true, func() error {
+			_, err := kv.Range(bg, &pb.RangeRequest{Key: []byte("plain")})
+			return err
+		}},
+		{"generated Unimplemented (handler)", true, func() error {
+			_, err := kv.Compact(bg, &pb.CompactionRequest{})
+			return err
+		}},
+		{"unknown service named by the description", false, func() error {
+			return conn.Invoke(bg, "/"+authNotEnabledDesc+"/X", &pb.PutRequest{}, &pb.PutResponse{})
+		}},
+		{"unknown method named by the description", false, func() error {
+			return conn.Invoke(bg, "/etcdserverpb.KV/"+authNotEnabledDesc, &pb.PutRequest{}, &pb.PutResponse{})
+		}},
+		{"malformed method name", false, func() error {
+			return conn.Invoke(bg, authNotEnabledDesc, &pb.PutRequest{}, &pb.PutResponse{})
+		}},
+		{"request above the server's limit", false, func() error {
+			_, err := kv.Range(bg, &pb.RangeRequest{Key: make([]byte, 4096)})
+			return err
+		}},
+		{"reply above the client's limit", false, func() error {
+			_, err := kv.Range(bg, &pb.RangeRequest{Key: []byte("big")}, grpc.MaxCallRecvMsgSize(1024))
+			return err
+		}},
+		{"context canceled before the call", false, func() error {
+			ctx, cancel := context.WithCancel(bg)
+			cancel()
+			_, err := kv.Range(ctx, &pb.RangeRequest{Key: []byte("a")})
+			return err
+		}},
+		{"deadline during the call", false, func() error {
+			ctx, cancel := context.WithTimeout(bg, 50*time.Millisecond)
+			defer cancel()
+			_, err := kv.Range(ctx, &pb.RangeRequest{Key: []byte("slow")})
+			return err
+		}},
+		{"context canceled with a cause", false, func() error {
+			ctx, cancel := context.WithCancelCause(bg)
+			cancel(errors.New(authNotEnabledDesc))
+			_, err := kv.Range(ctx, &pb.RangeRequest{Key: []byte("a")})
+			return err
+		}},
+		{"metadata with the description as a value", false, func() error {
+			ctx := metadata.AppendToOutgoingContext(bg, "grpc-message", authNotEnabledDesc, "x", authNotEnabledDesc)
+			_, err := kv.Range(ctx, &pb.RangeRequest{Key: []byte("a")})
+			return err
+		}},
+	}
+
+	// refused connection
+	dead, _ := net.Listen("tcp", "127.0.0.1:0")
+	deadAddr := dead.Addr().String()
+	dead.Close()
+	probes = append(probes, probe{"connection refused", false, func() error {
+		c, err := grpc.NewClient(deadAddr, grpc.WithTransportCredentials(insecure.NewCredentials()))
+		if err != nil {
+			return err
+		}
+		defer c.Close()
+		ctx, cancel := context.WithTimeout(bg, 300*time.Millisecond)
+		defer cancel()
+		_, err = pb.NewKVClient(c).Range(ctx, &pb.RangeRequest{Key: []byte("a")})
+		return err
+	}})
+	// closed connection
+	probes = append(probes, probe{"closed connection", false, func() error {
+		c, err := grpc.NewClient(lis.Addr().String(), grpc.WithTransportCredentials(insecure.NewCredentials()))
+		if err != nil {
+			return err
+		}
+		c.Close()
+		_, err = pb.NewKVClient(c).Range(bg, &pb.RangeRequest{Key: []byte("a")})
+		return err
+	}})
+	// a non-gRPC HTTP/2 peer: plain text responses, 404, a grpc-like trailer with a mangled message
+	h2l, _ := net.Listen("tcp", "127.0.0.1:0")
+	h2s := &http.Server{Handler: h2c.NewHandler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case strings.HasSuffix(r.URL.Path, "/Put"):
+			w.Header().Set("Content-Type", "text/plain")
+			w.WriteHeader(404)
+			fmt.Fprint(w, authNotEnabledDesc)
+		default:
+			w.Header().Set("Content-Type", "application/grpc")
+			w.Header().Set("Trailer", "Grpc-Status, Grpc-Message")
+			w.WriteHeader(200)
+			w.Header().Set("Grpc-Status", "9")
+			w.Header().Set("Grpc-Message", "etcdserver:%20authentication%20is%20not%20enabled")
+		}
+	}), &http2.Server{})}
+	go h2s.Serve(h2l)
+	defer h2s.Close()
+	h2c, _ := grpc.NewClient(h2l.Addr().String(), grpc.WithTransportCredentials(insecure.NewCredentials()))
+	defer h2c.Close()
+	probes = append(probes,
+		probe{"non-gRPC peer: 404 text body", false, func() error {
+			_, err := pb.NewKVClient(h2c).Put(bg, &pb.PutRequest{Key: []byte("a")})
+			return err
+		}},
+		// Not a server the axioms cover (no registration, no grpcServes); recorded only to show that the
+		// relay is "whatever trailer the peer wrote": the claim rests on who may hold the address.
+		probe{"non-gRPC peer writing the trailer itself (outside the model)", true, func() error {
+			_, err := pb.NewKVClient(h2c).Range(bg, &pb.RangeRequest{Key: []byte("a")})
+			return err
+		}},
+	)
+
+	bad := 0
+	for _, p := range probes {
+		err := p.run()
+		d, c := desc(err)
+		mark := ""
+		if d == authNotEnabledDesc {
+			mark = "  <-- description"
+			if !p.handler {
+				bad++
+				mark += "  NOT A HANDLER'S"
+			}
+		}
+		t.Logf("%-62s %-18s %q%s", p.name, c, d, mark)
+	}
+	if bad > 0 {
+		t.Fatalf("%d non-handler errors carried the description", bad)
+	}
+}
+
+// ---------------------------------------------------------------- real etcd
+
+func startMember(t *testing.T) (*embed.Etcd, string) {
+	pick := func() int {
+		l, _ := net.Listen("tcp", "127.0.0.1:0")
+		defer l.Close()
+		return l.Addr().(*net.TCPAddr).Port
+	}
+	cfg := embed.NewConfig()
+	cfg.Name = "m0"
+	cfg.Dir = filepath.Join(t.TempDir(), "m0")
+	cu, _ := url.Parse(fmt.Sprintf("http://127.0.0.1:%d", pick()))
+	pu, _ := url.Parse(fmt.Sprintf("http://127.0.0.1:%d", pick()))
+	cfg.ListenClientUrls = []url.URL{*cu}
+	cfg.AdvertiseClientUrls = []url.URL{*cu}
+	cfg.ListenPeerUrls = []url.URL{*pu}
+	cfg.AdvertisePeerUrls = []url.URL{*pu}
+	cfg.InitialCluster = "m0=" + pu.String()
+	cfg.AuthToken = "simple"
+	cfg.LogLevel = "error"
+	cfg.BcryptCost = 4
+	cfg.MaxTxnOps = 128
+	e, err := embed.StartEtcd(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	<-e.Server.ReadyNotify()
+	return e, cu.Host
+}
+
+type call struct {
+	name string
+	run  func(ctx context.Context) error
+}
+
+func sweepCalls(conn *grpc.ClientConn) []call {
+	kv := pb.NewKVClient(conn)
+	ls := pb.NewLeaseClient(conn)
+	au := pb.NewAuthClient(conn)
+	cl := pb.NewClusterClient(conn)
+	mt := pb.NewMaintenanceClient(conn)
+	e := func(_ any, err error) error { return err }
+	big := make([]*pb.RequestOp, 200)
+	for i := range big {
+		big[i] = &pb.RequestOp{Request: &pb.RequestOp_RequestRange{RequestRange: &pb.RangeRequest{Key: []byte("k")}}}
+	}
+	return []call{
+		{"KV.Put", func(c context.Context) error { return e(kv.Put(c, &pb.PutRequest{Key: []byte("k"), Value: []byte("v")})) }},
+		{"KV.Put empty key", func(c context.Context) error { return e(kv.Put(c, &pb.PutRequest{})) }},
+		{"KV.Put ignore_value missing", func(c context.Context) error {
+			return e(kv.Put(c, &pb.PutRequest{Key: []byte("missing"), IgnoreValue: true}))
+		}},
+		{"KV.Put bad lease", func(c context.Context) error {
+			return e(kv.Put(c, &pb.PutRequest{Key: []byte("k"), Value: []byte("v"), Lease: 777}))
+		}},
+		{"KV.Range", func(c context.Context) error { return e(kv.Range(c, &pb.RangeRequest{Key: []byte("k")})) }},
+		{"KV.Range serializable", func(c context.Context) error {
+			return e(kv.Range(c, &pb.RangeRequest{Key: []byte("k"), Serializable: true}))
+		}},
+		{"KV.Range future rev", func(c context.Context) error {
+			return e(kv.Range(c, &pb.RangeRequest{Key: []byte("k"), Revision: 1 << 40}))
+		}},
+		{"KV.DeleteRange", func(c context.Context) error {
+			return e(kv.DeleteRange(c, &pb.DeleteRangeRequest{Key: []byte("d")}))
+		}},
+		{"KV.Txn", func(c context.Context) error {
+			return e(kv.Txn(c, &pb.TxnRequest{Success: []*pb.RequestOp{{Request: &pb.RequestOp_RequestPut{RequestPut: &pb.PutRequest{Key: []byte("t"), Value: []byte("v")}}}}}))
+		}},
+		{"KV.Txn too many ops", func(c context.Context) error { return e(kv.Txn(c, &pb.TxnRequest{Success: big})) }},
+		{"KV.Txn dup key", func(c context.Context) error {
+			p := &pb.RequestOp{Request: &pb.RequestOp_RequestPut{RequestPut: &pb.PutRequest{Key: []byte("t"), Value: []byte("v")}}}
+			return e(kv.Txn(c, &pb.TxnRequest{Success: []*pb.RequestOp{p, p}}))
+		}},
+		{"KV.Txn empty op", func(c context.Context) error {
+			return e(kv.Txn(c, &pb.TxnRequest{Success: []*pb.RequestOp{{}}}))
+		}},
+		{"KV.Compact", func(c context.Context) error { return e(kv.Compact(c, &pb.CompactionRequest{Revision: 1})) }},
+		{"Lease.Grant", func(c context.Context) error { return e(ls.LeaseGrant(c, &pb.LeaseGrantRequest{TTL: 30})) }},
+		{"Lease.Revoke missing", func(c context.Context) error { return e(ls.LeaseRevoke(c, &pb.LeaseRevokeRequest{ID: 99})) }},
+		{"Lease.TimeToLive missing", func(c context.Context) error {
+			return e(ls.LeaseTimeToLive(c, &pb.LeaseTimeToLiveRequest{ID: 99}))
+		}},
+		{"Lease.Leases", func(c context.Context) error { return e(ls.LeaseLeases(c, &pb.LeaseLeasesRequest{})) }},
+		{"Auth.Authenticate root", func(c context.Context) error {
+			return e(au.Authenticate(c, &pb.AuthenticateRequest{Name: "root", Password: "rootpw"}))
+		}},
+		{"Auth.Authenticate wrong pw", func(c context.Context) error {
+			return e(au.Authenticate(c, &pb.AuthenticateRequest{Name: "root", Password: "bad"}))
+		}},
+		{"Auth.Authenticate unknown", func(c context.Context) error {
+			return e(au.Authenticate(c, &pb.AuthenticateRequest{Name: "nobody", Password: "x"}))
+		}},
+		{"Auth.AuthStatus", func(c context.Context) error { return e(au.AuthStatus(c, &pb.AuthStatusRequest{})) }},
+		{"Auth.UserAdd", func(c context.Context) error {
+			return e(au.UserAdd(c, &pb.AuthUserAddRequest{Name: "u" + fmt.Sprint(time.Now().UnixNano()), Password: "p"}))
+		}},
+		{"Auth.UserAdd empty", func(c context.Context) error { return e(au.UserAdd(c, &pb.AuthUserAddRequest{})) }},
+		{"Auth.UserAdd existing", func(c context.Context) error {
+			return e(au.UserAdd(c, &pb.AuthUserAddRequest{Name: "root", Password: "p"}))
+		}},
+		{"Auth.UserGet", func(c context.Context) error { return e(au.UserGet(c, &pb.AuthUserGetRequest{Name: "alice"})) }},
+		{"Auth.UserList", func(c context.Context) error { return e(au.UserList(c, &pb.AuthUserListRequest{})) }},
+		{"Auth.UserChangePassword", func(c context.Context) error {
+			return e(au.UserChangePassword(c, &pb.AuthUserChangePasswordRequest{Name: "nobody", Password: "x"}))
+		}},
+		{"Auth.UserGrantRole", func(c context.Context) error {
+			return e(au.UserGrantRole(c, &pb.AuthUserGrantRoleRequest{User: "alice", Role: "r"}))
+		}},
+		{"Auth.UserGrantRole missing", func(c context.Context) error {
+			return e(au.UserGrantRole(c, &pb.AuthUserGrantRoleRequest{User: "nobody", Role: "nobody"}))
+		}},
+		{"Auth.UserRevokeRole", func(c context.Context) error {
+			return e(au.UserRevokeRole(c, &pb.AuthUserRevokeRoleRequest{Name: "nobody", Role: "r"}))
+		}},
+		{"Auth.UserDelete missing", func(c context.Context) error {
+			return e(au.UserDelete(c, &pb.AuthUserDeleteRequest{Name: "nobody"}))
+		}},
+		{"Auth.RoleAdd", func(c context.Context) error {
+			return e(au.RoleAdd(c, &pb.AuthRoleAddRequest{Name: "r" + fmt.Sprint(time.Now().UnixNano())}))
+		}},
+		{"Auth.RoleAdd empty", func(c context.Context) error { return e(au.RoleAdd(c, &pb.AuthRoleAddRequest{})) }},
+		{"Auth.RoleGet", func(c context.Context) error { return e(au.RoleGet(c, &pb.AuthRoleGetRequest{Role: "r"})) }},
+		{"Auth.RoleList", func(c context.Context) error { return e(au.RoleList(c, &pb.AuthRoleListRequest{})) }},
+		{"Auth.RoleGrantPermission", func(c context.Context) error {
+			return e(au.RoleGrantPermission(c, &pb.AuthRoleGrantPermissionRequest{Name: "r", Perm: &authpb.Permission{PermType: authpb.READWRITE, Key: []byte("k")}}))
+		}},
+		{"Auth.RoleGrantPermission missing", func(c context.Context) error {
+			return e(au.RoleGrantPermission(c, &pb.AuthRoleGrantPermissionRequest{Name: "nobody", Perm: &authpb.Permission{Key: []byte("k")}}))
+		}},
+		{"Auth.RoleRevokePermission", func(c context.Context) error {
+			return e(au.RoleRevokePermission(c, &pb.AuthRoleRevokePermissionRequest{Role: "nobody", Key: []byte("k")}))
+		}},
+		{"Auth.RoleDelete missing", func(c context.Context) error {
+			return e(au.RoleDelete(c, &pb.AuthRoleDeleteRequest{Role: "nobody"}))
+		}},
+		{"Cluster.MemberList", func(c context.Context) error { return e(cl.MemberList(c, &pb.MemberListRequest{})) }},
+		{"Maintenance.Status", func(c context.Context) error { return e(mt.Status(c, &pb.StatusRequest{})) }},
+		{"Maintenance.Alarm", func(c context.Context) error {
+			return e(mt.Alarm(c, &pb.AlarmRequest{Action: pb.AlarmRequest_GET}))
+		}},
+		{"Maintenance.Hash", func(c context.Context) error { return e(mt.Hash(c, &pb.HashRequest{})) }},
+		{"Maintenance.HashKV", func(c context.Context) error { return e(mt.HashKV(c, &pb.HashKVRequest{})) }},
+		{"Maintenance.Defragment", func(c context.Context) error { return e(mt.Defragment(c, &pb.DefragmentRequest{})) }},
+	}
+}
+
+type tally struct {
+	mu sync.Mutex
+	m  map[string]int // phase|method|code|desc
+}
+
+func (ty *tally) add(phase, method, code, d string) {
+	ty.mu.Lock()
+	ty.m[phase+" | "+method+" | "+code+" | "+d]++
+	ty.mu.Unlock()
+}
+
+func TestEtcdSweep(t *testing.T) {
+	e, host := startMember(t)
+	defer e.Close()
+
+	conn, err := grpc.NewClient(host, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	au := pb.NewAuthClient(conn)
+	bg := context.Background()
+	// users/roles: root (root role), alice (role r, no permission on most keys)
+	must := func(_ any, err error) {
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	must(au.UserAdd(bg, &pb.AuthUserAddRequest{Name: "root", Password: "rootpw"}))
+	must(au.RoleAdd(bg, &pb.AuthRoleAddRequest{Name: "root"}))
+	must(au.UserGrantRole(bg, &pb.AuthUserGrantRoleRequest{User: "root", Role: "root"}))
+	must(au.UserAdd(bg, &pb.AuthUserAddRequest{Name: "alice", Password: "alicepw"}))
+	must(au.RoleAdd(bg, &pb.AuthRoleAddRequest{Name: "r"}))
+	must(au.UserGrantRole(bg, &pb.AuthUserGrantRoleRequest{User: "alice", Role: "r"}))
+
+	ty := &tally{m: map[string]int{}}
+	calls := sweepCalls(conn)
+	run := func(phase string, ctx context.Context) {
+		var wg sync.WaitGroup
+		for _, c := range calls {
+			wg.Add(1)
+			go func(c call) {
+				defer wg.Done()
+				cctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+				defer cancel()
+				d, code := desc(c.run(cctx))
+				ty.add(phase, c.name, code, d)
+			}(c)
+		}
+		wg.Wait()
+	}
+	tok := func(name, pw string) string {
+		r, err := au.Authenticate(bg, &pb.AuthenticateRequest{Name: name, Password: pw})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return r.Token
+	}
+	withTok := func(tk string) context.Context {
+		return metadata.NewOutgoingContext(bg, metadata.Pairs(rpctypes.TokenFieldNameGRPC, tk))
+	}
+
+	for round := 0; round < 3; round++ {
+		run("disabled", bg)
+		// a canceled context, auth off
+		cctx, cancel := context.WithCancel(bg)
+		cancel()
+		run("disabled+canceled", cctx)
+
+		must(au.AuthEnable(bg, &pb.AuthEnableRequest{}))
+		rootTok := tok("root", "rootpw")
+		aliceTok := tok("alice", "alicepw")
+		run("enabled/root", withTok(rootTok))
+		run("enabled/alice", withTok(aliceTok))
+		run("enabled/no-token", bg)
+		run("enabled/bad-token", withTok("garbage.1"))
+		// disable with a concurrent sweep racing it (as alice: half of it refused)
+		var wg sync.WaitGroup
+		wg.Add(1)
+		go func() { defer wg.Done(); run("racing-disable/alice", withTok(aliceTok)) }()
+		_, err := pb.NewAuthClient(conn).AuthDisable(withTok(rootTok), &pb.AuthDisableRequest{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		wg.Wait()
+		run("disabled-again/stale-token", withTok(rootTok))
+	}
+
+	keys := make([]string, 0, len(ty.m))
+	for k := range ty.m {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	bad := 0
+	for _, k := range keys {
+		parts := strings.SplitN(k, " | ", 4)
+		mark := ""
+		if parts[3] == authNotEnabledDesc {
+			mark = "  <-- description"
+			if !strings.HasPrefix(parts[1], "Auth.Authenticate") || !strings.Contains(parts[0], "disable") {
+				bad++
+				mark += "  UNEXPECTED"
+			}
+		}
+		t.Logf("%5d  %s%s", ty.m[k], k, mark)
+	}
+	if bad > 0 {
+		t.Fatalf("%d (phase, method) pairs outside Authenticate-with-auth-off returned the description", bad)
+	}
+}

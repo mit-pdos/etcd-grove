@@ -31,7 +31,7 @@ theorem kVClient.Put.wp_proof
     (wp_StaticMethod : grpc.StaticMethod.spec (GF := GF) (hG := hG))
     (wp_Invoke : grpc.ClientConn.Invoke.spec (GF := GF) (hG := hG)) :
     kVClient.Put.spec (GF := GF) (hG := hG) := by
-  intro kc conn addr Spec Q ctx om cd inp req k v opts vs
+  intro kc conn addr Spec Q ctx om cd inp req k v opts vs Ψe
   wp_start as ⟨Hlt, #Hstub, #Hconn, #Hrpc, #Hom, Hpre, #Hctx, Hin, #Hk, #Hv, #Hopts, #Hok, %Hsz⟩
   wp_auto
   wp_apply wp_StaticMethod as %sm ⟨#Hsm, %Hsms⟩
@@ -50,7 +50,7 @@ theorem kVClient.Put.wp_proof
   imod pbPutRequest_send_intro (GF := GF) inp req k v Hsz.1 Hsz.2 $$ [Hin] with Hsend
   · iframe Hin Hk Hv
   ihave Hblank := pbPutResponse_blank_intro (GF := GF) «$r0_ptr» $$ «$r0»
-  have hI := etcdConn_InvokeMd wp_Invoke conn addr go!"/etcdserverpb.KV/Put" pbPutRequestT pbPutResponseT pbPutRequestT_reg pbPutResponseT_reg Spec (putReqOp req k v) Q ctx om cd inp «$r0_ptr» copts
+  have hI := etcdConn_InvokeMdE wp_Invoke conn addr go!"/etcdserverpb.KV/Put" pbPutRequestT pbPutResponseT pbPutRequestT_reg pbPutResponseT_reg Spec (putReqOp req k v) Q Ψe ctx om cd inp «$r0_ptr» copts
     ([sm] ++ vs)
   simp only [pbPutRequestT, pbPutResponseT] at hI
   rw [show (pbPutRequest (GF := GF)).ty = etcdserverpb.PutRequest.ty from rfl,
@@ -62,7 +62,7 @@ theorem kVClient.Put.wp_proof
     ipureintro; exact Hsz.2
   iintro %err ⟨Hlt, Hin', Hres⟩
   ihave Hin' := pbPutRequest_send_own inp _ $$ Hin'
-  icases Hres with (⟨%Herr, %m', Hm, Ho, Hq⟩ | ⟨%Herr, #Hse⟩)
+  icases Hres with (⟨%Herr, %m', Hm, Ho, Hq⟩ | ⟨%Herr, #Hse, #Hcl, Heo⟩)
   · subst Herr
     imod pbPutResponse_recv_view (GF := GF) «$r0_ptr» m' $$ [Hm Ho] with Hm
     · iframe
@@ -70,12 +70,14 @@ theorem kVClient.Put.wp_proof
     iapply HΦ
     iframe Hlt
     iframe
-    unfold putCallOut
-    ileft
-    isplitl []
-    · ipureintro; rfl
-    iexists m'
-    iframe
+    isplitl
+    · unfold putCallOut
+      ileft
+      isplitl []
+      · ipureintro; rfl
+      iexists m'
+      iframe
+    · iintro %h; exact absurd rfl h
   · obtain ⟨Hne, Hce⟩ := Herr
     cases err with
     | nil => exact absurd rfl Hne
@@ -83,12 +85,15 @@ theorem kVClient.Put.wp_proof
       wp_auto
       iapply HΦ
       iframe Hlt
-      iframe
-      unfold putCallOut
-      iright
-      iframe #
-      ipureintro
-      exact ⟨Hne, Hce, rfl⟩
+      isplitl [Hin']
+      · iframe
+      isplitr [Heo]
+      · unfold putCallOut
+        iright
+        iframe #
+        ipureintro
+        exact ⟨Hne, Hce, rfl⟩
+      · iintro -; iexact Heo
 
 end proof
 

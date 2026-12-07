@@ -120,11 +120,21 @@ theorem serve_member [HasExt clockExt] [HasExt reflectExt]
   iintro %Φ ⟨#Pst, #Psrv, #Pv3, #Ppb, #Heo, #Hlgz, Haddr, Hup, #Honce⟩ HΦ
   icases etcdstart.memberUpOn_served _ _ _ _ _ _ _ $$ Hup with ⟨%E, %cfg, %γw, %HE, #Hreq, #Hrd0,
     #Hlb, #Hsf, Hgo, Hlg3, Hbemu, #Hwb, Hstk, -, #Htls, #HBF, -⟩
-  obtain ⟨HEa, HEo, HElg, HEtr, HEw⟩ := HE
+  obtain ⟨HEa, HEo, HElg, HEtr, HEw, HEmto⟩ := HE
   have hon : E.authOn = true := by unfold apply.AEnv.authOn; rw [HEo]; rfl
+  -- (no-mode N3 m5a) `Serve`'s views at the deployment's auth setting, on (the read view's key)
+  ihave %hau : ⌜ρ.rd.kv.au = true⌝ $$ []
+  · ihave #Hrdt : isServerReadM true s E ρ.rd $$ []
+    · rw [← hon]; iexact Hrd0
+    iapply isServerReadM_au true s E ρ.rd $$ Hrdt
+  have hau' : ({ ρ with wait := γw } : ReqNames).kv.au = E.authOn := by rw [hon]; exact hau
   -- (FIT (A) step 2) auth on: the workload is unrestricted
-  ihave #HpinM : kvWlIsM E.authOn ({ ρ with wait := γw } : ReqNames).kv none $$ []
-  · iapply (kvWlIsM_on_none (GF := GF) hon)
+  ihave #HpinM : kvWlIsM ({ ρ with wait := γw } : ReqNames).kv.au ({ ρ with wait := γw } : ReqNames).kv none $$ []
+  · iapply (kvWlIsM_on_none (GF := GF) (hau'.trans hon))
+  ihave #HreqA : isServerReqM ({ ρ with wait := γw } : ReqNames).kv.au s E { ρ with wait := γw } $$ []
+  · rw [hau']; iexact Hreq
+  ihave #HrdA : isServerReadM ({ ρ with wait := γw } : ReqNames).kv.au s E ρ.rd $$ []
+  · rw [hau']; iexact Hrd0
   ihave #HzlgC : zapLoggerOk cfg.Logger' $$ []
   · rw [HElg]; iexact Hlgz
   haveI := Hms
@@ -137,15 +147,15 @@ theorem serve_member [HasExt clockExt] [HasExt reflectExt]
     $$ [Haddr Hlg3 Hbemu Hgo Hstk] as %serr Hs
   · iframe; iframe #
     isplitr
-    · ipureintro; exact ⟨HEtr, HEw, Hms, Hbuq, by rw [HEo]; simp, Htb⟩
+    · ipureintro; exact ⟨HEtr, HEw, Hms, Hbuq, by rw [HEo]; simp, Htb, HEmto⟩
     iintro %gs %lis %cid %mid %R Hg
-    rw [hon]
+    rw [hau', hon]
     ihave Hg := etcdstart.grpcUpM_true _ _ _ _ _ _ _ _ _ _ $$ Hg
     iunfold etcdstart.grpcUpOn at Hg
     icases Hg with ⟨%C, %q, %p, %pw, %pa, %il, %im, %iu, %ims, %is, %svcs, %regs, %sregs,
       %HC, #Hgc, Hgsn, #Hq, #Hkvs, #Hpa, #Hws, #Hil, #Him, #Hiu, #Hims, #His, -, -, Hgr,
       Hlis, Hleft, -⟩
-    obtain ⟨HCA, HCE, Hregs1, HregsA, Hregs2, hRs, hRE, hRw, hRγ, Hnd⟩ := HC
+    obtain ⟨HCA, HCE, Hregs1, HregsA, Hregs2, hRs, hRE, hRw, hRγ, Hnd, -⟩ := HC
     imod (etcdstart.kvServeStocks_pools s E ρ.rd ⊤) $$ Hstk with ⟨#Hrp, #Hrb⟩
     ihave #Hkva := client.kvServerAt_of_is p s C.A cid mid C.n $$ Hkvs
     rw [HCA]

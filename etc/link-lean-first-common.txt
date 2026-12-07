@@ -5,7 +5,9 @@
 #
 # `newServer` and `StartServer`: a member's configuration and server, and the one member's start
 # (the server's results, linked in its `Link.lean`; the feature gate's trust-boundary axiom)
-etcdserver_NewServer+Off: @
+# (no-mode N3 m5a, 2026-12-06) every server at auth on: `NewServer.specG`/`specGAt`/`specGAtA` (until then the
+# auth-off `+Off`/`+At`/`+AtA`), linked in the server's `Results`
+etcdserver_NewServer+G: @
 EtcdServer__Start: @
 # (featuregate-3, 2026-11-23) the feature gate, proved (until then the trust-boundary axiom
 # `features.NewDefaultServerFeatureGate.wp_proof`): featuregate's `New`, `Add`, `Enabled` over
@@ -19,13 +21,13 @@ featureGate__Enabled:
 featureGate__GetAll: maps_Copy
 features_NewDefaultServerFeatureGate: featuregate_New featureGate__Add featureGate__Enabled featureGate__GetAll
 # (periodic mode, 2026-11-02) `newServer` is `newServerMode` in revision mode
-etcdstart_newServerMode: features_NewDefaultServerFeatureGate etcdserver_NewServer+Off
+etcdstart_newServerMode: features_NewDefaultServerFeatureGate etcdserver_NewServer+G
 etcdstart_newServer: etcdstart_newServerMode
 etcdstart_StartServer: etcdstart_newServer EtcdServer__Start
 # (F7 step 2) the same with the member's lessor at the caller's name (`NewServer.specAt`, linked in the
 # server's `Link.lean`): the dist members' start, whose `memberUpL` ties the lessor to the cluster's view
-etcdserver_NewServer+At: @
-etcdstart_newServerMode+At: features_NewDefaultServerFeatureGate etcdserver_NewServer+At
+etcdserver_NewServer+GAt: @
+etcdstart_newServerMode+At: features_NewDefaultServerFeatureGate etcdserver_NewServer+GAt
 etcdstart_newServer+At: etcdstart_newServerMode+At
 etcdstart_StartServer+At: etcdstart_newServer+At EtcdServer__Start
 # (the restart plan's R2a, 2026-11-02) `BuildServer`: `newServer` with the compactor off, serving
@@ -33,8 +35,8 @@ etcdstart_StartServer+At: etcdstart_newServer+At EtcdServer__Start
 etcdstart_BuildServer: etcdstart_newServer
 # (2026-11-27) the same with `bootstrap`'s contract borrowing a frame (`bootPremiseF`, `NewServer.specAtA`):
 # restartN's first boots, which lend `bootstrap` every member's peer address
-etcdserver_NewServer+AtA: @
-etcdstart_newServerMode+F: features_NewDefaultServerFeatureGate etcdserver_NewServer+AtA
+etcdserver_NewServer+GAtA: @
+etcdstart_newServerMode+F: features_NewDefaultServerFeatureGate etcdserver_NewServer+GAtA
 etcdstart_newServer+F: etcdstart_newServerMode+F
 etcdstart_BuildServer+F: etcdstart_newServer+F
 # (restart S7.4, 2026-11-14) at a restart: `newServerMode` over `NewServer.specR` (linked in the

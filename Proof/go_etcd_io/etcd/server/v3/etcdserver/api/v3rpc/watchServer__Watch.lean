@@ -83,13 +83,15 @@ theorem v3rpc.watchServer.Watch.wp_proof
     (hZE : zap.Error.spec (GF := GF) (hG := hG))
     (hCV : prometheus.CounterVec.WithLabelValues.spec (GF := GF) (hG := hG)) :
     v3rpc.watchServer.Watch.spec (GF := GF) (hG := hG) := by
-  intro p R W st γs Up Dn ci tok cd N₂ N₃ γ₂ γ₃ F₂ F₃
+  intro p R W st γs Up Dn ci tok au cd N₂ N₃ γ₂ γ₃ F₂ F₃
   have : ∀ ws γ ι, Persistent (mvcc.api.isMvccWatchStream (GF := GF) ws γ ι) := hP.2.1
   have : ∀ kv γ, Persistent (mvcc.api.isMvcc (GF := GF) kv γ) := hP.1
   have := v3rpc.srvWOk_persistent hP W R.wsl v3rpc.wsN
   have := v3rpc.swsIs_persistent (GF := GF) hP
   have : ∀ γ n, Timeless (mvcc.api.mvccReaders (GF := GF) γ n) := hP.2.2.2.2.2.2.2.1
-  wp_start as ⟨#HWS, #HW, #Hstream, #HtokC, #Hspec, #Hup, Hrt, Hst, HAux, %Htb4, #Hp2, #Hp3, HrdS, Hl4⟩
+  wp_start as ⟨#HWS, #HW, #Hstream, #HtokA, #Hdis, #Hspec, #Hup, Hrt, Hst, HAux, %Htb4, #Hp2, #Hp3, HrdS, Hl4⟩
+  ihave #HtokC := auth.tokGate_of_au au R.E.authMode (GoInterface.ok ci) tok $$ [$HtokA $Hdis]
+  iclear HtokA Hdis
   -- `errors.IsCtxErr` takes `context`'s initialization (errors-is-axioms, 2026-11-22)
   ihave #Pctx : isPkgInit (PROP := IProp GF) pkg_id.context $$ []
   · iPkgInit

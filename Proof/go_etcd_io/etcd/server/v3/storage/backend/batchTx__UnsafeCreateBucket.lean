@@ -83,7 +83,7 @@ theorem backend.batchTx.UnsafeCreateBucket.wp_proof
     ⟨%db, %lg, %h, #Hbe, #Hlg, #Hlgn, #-, #-, #-, #-, #-, %HP⟩
   · iframe #
   unfold btW
-  icases Hw with ⟨Htx, Hpend, ⟨%G, Hwtx⟩⟩
+  icases Hw with ⟨Htx, Hpend, ⟨%G, Hwtx, #Hwr⟩⟩
   unfold isBucket
   icases Hbk with ⟨%bo, %Hbo, #-, #HName, #-⟩
   subst Hbo
@@ -97,6 +97,7 @@ theorem backend.batchTx.UnsafeCreateBucket.wp_proof
   iframe
   iexists G
   iframe
+  rw [show (st.create bi).tx = st.tx from rfl]; iexact Hwr
 
 end proof
 

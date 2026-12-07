@@ -7,7 +7,7 @@ cluster version, `restart_clusterVerLogOk`). Lean-first (no Rocq counterpart).
 
 `srvBuiltR` is `isServerBuiltC .off`'s rows less the stop's slot (`srvStop.slot`, which the post's
 `srvStop.keep` gives, as at a first start), `srvBuiltRC .off` (one text since CP2's review, finding
-3g): a first start's `srvBuiltG false` and `srvBuildGap` reach `isServerBuiltC` only through
+3g): a first start's `srvBuiltG` and `srvBuildGap` reach `isServerBuiltC` only through
 `isServerBuiltC_of_gap`, which completes their KV rows (the uber-applier's field into `#Hfb`,
 `srv.kv` into `#Hrdb`) and moves the first-start snapshot, token and snapshot-path rows into `HBr` at
 `P = []`; at a restart the construction gives the completed rows and `HBr` at the restart point
@@ -46,16 +46,17 @@ def restartKV (γk : KVNames) (A : List EntryModel) : apply.ApplyKV :=
   ⟨kvModel γk A, γk.ch0, crevOf γk A⟩
 
 /-- **The built part at a restart** (see the file header): `start`'s construction premise less the
-stop's slot at auth off (`srvBuiltRC .off`; CP2 review finding 3g, 2026-11-13: until then a generated
+stop's slot (no-mode N3 m5a, 2026-12-06: at the mode `.on γa`, `srvBuiltRC (.on γa)`; until then at auth off,
+`srvBuiltRC .off`; CP2 review finding 3g, 2026-11-13: until then a generated
 copy of `isServerBuiltC .off`'s rows, which could drift): the restart point `HBr`
 (`srvBuiltRestartR .off`: the storage's snapshot at Go's `|P|`, the loop's and the apply side's
 tokens at `P`, the apply thread's resources at the backend's log `γn.a0`, and, since CP2's finding 1,
 the snapshot path's resources, `srvSnapOwn`, at the ghost index `ai₀ + |γn.a0|`: route (C)), `HEr` without `γn.a0 = []`. (restart3 A1, 2026-11-15: no `Hwpend`; until
 then from `srvRestartRows`.) -/
-def srvBuiltR (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
+def srvBuiltR (γa : auth.AuthNames) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (Er : RNEnv GF) (γn : RNNames GF)
     (b : GoInterface) (ai₀ at₀ c₀ : w64) (x₀ : apply.ApplyKV) (N : Nat) : IProp GF :=
-  srvBuiltRC .off s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N
+  srvBuiltRC (.on γa) s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N
 
 end defs
 
@@ -67,11 +68,11 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- **`start`'s construction premise from the restart's built part** and the stop's slot. -/
-theorem srvBuiltR_C (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
+theorem srvBuiltR_C (γa : auth.AuthNames) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (Er : RNEnv GF) (γn : RNNames GF)
     (b : GoInterface) (ai₀ at₀ c₀ : w64) (x₀ : apply.ApplyKV) (N : Nat) :
-    srvBuiltR (GF := GF) s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N ∗ srvStop.slot s E γn Er ⊢
-      isServerBuiltC .off s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N := by
+    srvBuiltR (GF := GF) γa s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N ∗ srvStop.slot s E γn Er ⊢
+      isServerBuiltC (.on γa) s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N := by
   unfold srvBuiltR isServerBuiltC
   exact .rfl
 
@@ -97,17 +98,6 @@ theorem restart_idx (σ : StorContents) (i ai0 : w64) (A : List EntryModel) (bl 
   subst h0
   have : uint.nat i = A.length := by simp at hi; word
   omega
-
-/-- **The image's committed log passes `Recover`'s version check** (restart S6, CP2: the restart
-contract's `clusterVerLogOk L` at the image's `L = pre ++ A`, from the stopped incarnation's KV
-invariant, `kv_log_verOk`; see `bootstrapRestartContract`'s docstring, "The cluster version"). -/
-theorem restart_clusterVerLogOk (γ : ServerRaftNames) (γk : KVNames) (A : List EntryModel)
-    (hpre : γ.pre = []) :
-    ⊢ kvInv (GF := GF) γ γk -∗ srvRaftLogInv γ -∗ srvRLogLb γ A ={⊤}=∗
-      ⌜clusterVerLogOk (γ.pre ++ A)⌝ := by
-  iintro #HkI #HrI #HA
-  rw [hpre, List.nil_append]
-  iapply kv_log_verOk γ γk A $$ HkI HrI HA
 
 end lemmas
 

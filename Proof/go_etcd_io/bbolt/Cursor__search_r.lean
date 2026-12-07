@@ -128,7 +128,7 @@ theorem search_r_rec
       (key : GoSlice) (kr : KeyR) (kb : List w8),
     pageHts v.pages pht → pagesStrict v.pages →
     (inBucketRoot bv = 0 ∨ pht pid.toNat ≤ n) →
-    16 ≤ bv.length → rTree v bv pid.toNat →
+    16 ≤ bv.length → rTree v bv pid.toNat → kr.plain →
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt ∗ rdTxK (GF := GF) K tx src q T v ∗
         rBktP v tx b dq bv ibp pp ∗ c ↦ Cursor.mk b stk ∗ stk ↦* els ∗
         ownSliceCap elemRef stk (DFrac.own 1) ∗ keyR v key kr kb }}
@@ -140,7 +140,7 @@ theorem search_r_rec
   intro n
   induction n using Nat.strongRecOn with
   | _ n ih =>
-  intro K tx src q T v b dq bv ibp pp c stk els pid key kr kb hpht hstrict hn hbv htree
+  intro K tx src q T v b dq bv ibp pp c stk els pid key kr kb hpht hstrict hn hbv htree hkp
   wp_start as ⟨Hk, Hb, Hc, Hs, Hcap, Hkey⟩
   obtain ⟨l, pg, hpa, h16, hpg⟩ := rTree_page v bv pp pid.toNat htree
   wp_auto
@@ -186,7 +186,7 @@ theorem search_r_rec
     wp_auto
     ihave Hkb := Hhb $$ Hh
     icases Hkb with ⟨Hk, Hb⟩
-    icases rd_page_key_acc K tx src q T v b dq bv ibp pp pid.toNat l pg hpa key kr kb
+    icases rd_page_key_acc K tx src q T v b dq bv ibp pp pid.toNat l pg hpa key kr kb hkp
       $$ [Hk Hb Hkey] with ⟨%dqp, %dk, Hp, Hkey, Hpb⟩
     · iframe
     wp_apply hns c b s1 els ⟨l, null, W64 0⟩ dqp pg key dk kb rfl hlf hlwf
@@ -276,7 +276,7 @@ theorem search_r_rec
         icases Hkb with ⟨Hk, Hb⟩
         icases rd_slice_key_acc K tx src q T v b dq bv ibp pp pid.toNat l pg hpa
           (elemOff k + branchPos pg k) (branchKsize pg k) (by omega)
-          (by unfold maxAllocSize at he2; omega) (hgood k hkc) key kr kb $$ [Hk Hb Hkey]
+          (by unfold maxAllocSize at he2; omega) (hgood k hkc) key kr kb hkp $$ [Hk Hb Hkey]
           with ⟨%dqk, %dk, Hks, Hkey, Hksb⟩
         · iframe
         have hkloc : (l +ₗ ((elemOff k : Nat) : Int)) +ₗ uint.Z be.pos' =
@@ -412,7 +412,7 @@ theorem search_r_rec
         wp_apply (ih (n - 1) (by omega) K tx src q T v
           b dq bv ibp pp c s1 (els ++ [({ page' := l, node' := null, index' := ri } : elemRef)])
           be2.pgid' key kr kb hpht hstrict
-          (Or.inr (by rw [hchild]; omega)) hbv (by rw [hchild]; exact hch k hkc))
+          (Or.inr (by rw [hchild]; omega)) hbv (by rw [hchild]; exact hch k hkc) hkp)
           $$ [Hk Hb Hc Hs Hcap Hkey] as ⟨%stk'', %path', Hk, Hb, Hc, Hs, Hcap, Hkey, %Hrt⟩
         · iframe
         iapply HΦ
@@ -470,7 +470,7 @@ theorem search_r_rec
         wp_apply (ih (n - 1) (by omega) K tx src q T v
           b dq bv ibp pp c s1 (els ++ [({ page' := l, node' := null, index' := ri } : elemRef)])
             be2.pgid' key kr kb hpht hstrict
-          (Or.inr (by rw [hchild]; omega)) hbv (by rw [hchild]; exact hch k hkc))
+          (Or.inr (by rw [hchild]; omega)) hbv (by rw [hchild]; exact hch k hkc) hkp)
           $$ [Hk Hb Hc Hs Hcap Hkey] as ⟨%stk'', %path', Hk, Hb, Hc, Hs, Hcap, Hkey, %Hrt⟩
         · iframe
         iapply HΦ
@@ -527,7 +527,7 @@ theorem search_r_rec
       wp_apply (ih (n - 1) (by omega) K tx src q T v
         b dq bv ibp pp c s1 (els ++ [({ page' := l, node' := null, index' := ri } : elemRef)])
           be2.pgid' key kr kb hpht hstrict
-        (Or.inr (by rw [hchild]; omega)) hbv (by rw [hchild]; exact hch k hkc))
+        (Or.inr (by rw [hchild]; omega)) hbv (by rw [hchild]; exact hch k hkc) hkp)
         $$ [Hk Hb Hc Hs Hcap Hkey] as ⟨%stk'', %path', Hk, Hb, Hc, Hs, Hcap, Hkey, %Hrt⟩
       · iframe
       iapply HΦ
@@ -556,7 +556,7 @@ theorem Cursor.search_r.wp_proof
     (hS : Read.sort.SearchEv.spec (GF := GF) (hG := hG))
     (hC : bytes.Compare.spec (GF := GF) (hG := hG)) :
     Cursor.search_r.spec (GF := GF) (hG := hG) := by
-  intro K tx src q T v b dq bv ibp pp c stk els pid key kr kb hbv htree
+  intro K tx src q T v b dq bv ibp pp c stk els pid key kr kb hbv htree hkp
   iintro %Φ ⟨#Hpkg, Hk, Hrest⟩ HΦ
   icases (persistent_entails_left (rdTxK_view K tx src q T v)) $$ Hk with ⟨Hk, %Hvw⟩
   obtain ⟨-, C, hok, hvC⟩ := Hvw
@@ -564,7 +564,7 @@ theorem Cursor.search_r.wp_proof
   obtain ⟨-, hstr, -, pht, hpht⟩ := hok.1
   rw [← hpv] at hstr hpht
   iapply (search_r_rec hpn hns hIL hIB hBE hCnt hBK hBP hS hC pht (pht pid.toNat) K tx src q T v
-    b dq bv ibp pp c stk els pid key kr kb hpht hstr (Or.inr (Nat.le_refl _)) hbv htree)
+    b dq bv ibp pp c stk els pid key kr kb hpht hstr (Or.inr (Nat.le_refl _)) hbv htree hkp)
     $$ [Hk Hrest] HΦ
   iframe; iframe #
 

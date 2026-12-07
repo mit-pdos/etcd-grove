@@ -471,3 +471,28 @@ The lesson, for interim axioms generally: **an interim axiom must be a spec of a
 or an atomic update at a call), never a bare entailment about ghost state.** A ghost-only law is true only of
 the ghost state the real invariants maintain, and quantified over every `HeapGS` it asserts it of every ghost
 state a proof can build. Before writing one, ask what stops a proof from allocating ghost state that violates it.
+
+## §14. S2's minimal state (2026-12-07): the clock users moved; the drift law still needs Perennial
+
+Branch `lease-s3rev/2026-12-07`, merging `lease-clock-pin/2026-12-06` (Perennial `lease-clock/2026-12-06` @
+5519c6f70: real time `Nat` ns, a machine keeps only its boot's last reading, `machineReadingAt` gone).
+
+- **Moved** (ledger 2026-12-07): `readAU r Q` is S2's update passed through (`prev`, `⌜∀ R, ClockStepSat R → R prev
+  (mono, τ')⌝`), `Q : Nat → w64 → IProp`; `ClockAnchor` is `(mono, τ : Nat, s)` and `anchorAt a` is
+  `machineClockLb a.mono ∗ realTimeLb a.τ ∗ startNano ↦□ a.s`; real times `Nat` (`realExpiry` stays in ℚ).
+  `time.now.atomic_wp_proof` takes no drift law any more: its update is S2's.
+- **S3's text** revised (`notes/lease-timing-s3-packet.md`, "Delta 2026-12-07"): `driftOk` over `w64 × Nat`,
+  `ReadingOk` over `last`, the reading clause `0 < mono < 2^62`, wall clock in Go's window and before 2125
+  (`wallLimitSec`). `Drift.lean`/`DriftLemmas.lean` (the trace form) deleted.
+- **Not done: the drift law's `sorry`** (`Clock.interim_readingDrift_law`, now over the interim token
+  `Clock.bootReading x = machineClockLb x.1 ∗ realTimeLb x.2`, false as stated; its only user is `Remaining`, and
+  `Lease.expired` through it). The planned route (a per-boot history kept by the lease proof, appended in
+  `wp_clockNowAU`'s update) is unsound: `prev` and the step's `R` reach only the caller of that read, and most of
+  the server machine's readings are plain `time.Now`s outside the lease (zap, rafthttp, v2stats, `rate`,
+  `OpenBackend`, the lessor's own `scheduleCheckpointIfNeeded`), so such a history misses readings and the
+  steps between the anchor and the expiry check cannot be chained. The history has to be in the clock's state
+  interpretation, with the chain of `R`s: a Perennial change (`notes/perennial-changes.md`, "The clock: a
+  reading's drift bound", update of 2026-12-07). Once it lands: `readAU`'s update gains the history fragments and
+  the chain fact, `bootReading` becomes the history fragment, `Remaining` uses `histOk_pair`, the law goes, and the
+  proofs run over `clockSemStall` (S3's step as `R`); the wall-clock clause of S3 is not an `R` (it is about the
+  result's seconds), so the transfer needs a second restriction or a wider `R`.

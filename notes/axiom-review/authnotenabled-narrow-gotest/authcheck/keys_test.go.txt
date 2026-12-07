@@ -1,0 +1,7 @@
+package authcheck
+
+// The etcd repository's RSA test fixtures (tests/fixtures), read in place.
+const (
+	jwtPub  = "/home/ubuntu/.claude-C/jobs/fd2397cc/tmp/etcd-src/tests/fixtures/server.crt"
+	jwtPriv = "/home/ubuntu/.claude-C/jobs/fd2397cc/tmp/etcd-src/tests/fixtures/server.key.insecure"
+)

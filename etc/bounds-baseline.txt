@@ -82,7 +82,7 @@ stock github_com/mit_pdos/etcd_grove/examples/lib/etcdstart 6
 stock go_etcd_io/etcd/cache/v3 10
 stock go_etcd_io/etcd/pkg/v3/notify 1
 stock go_etcd_io/etcd/server/v3/auth 7
-stock go_etcd_io/etcd/server/v3/etcdserver 35  # + 1 (2026-12-06, decided by etcd-grove-03): MemberDir.lean:317, the one triple's `MemberDir.srvServed` bundle restating the same HTTP-server stock (`List.replicate http.httpProcSlots`) as specOff's post (NewServer.lean:384), until M5 deletes specOff and the old variants; + 1 (2026-12-03, decided by etcd-grove-03): NewServer.lean:487, `NewServer.wp_proofGAtA_keeps`'s post restating `specGAtA`'s HTTP-server stock (`List.replicate http.httpProcSlots`): the keep-mode proof of the canonical NewServer (CS-6) of the etcd one-spec plan's drafts, until the canonical spec replaces specGAtA
+stock go_etcd_io/etcd/server/v3/etcdserver 34
 stock go_etcd_io/etcd/server/v3/etcdserver/api/rafthttp 5
 stock go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc 2
 stock go_etcd_io/etcd/server/v3/etcdserver/read 1

@@ -46,6 +46,9 @@ importable Proof.go_etcd_io.bbolt.Options
 ## The specs (one per function)
 importable Spec.go_etcd_io.bbolt.Open
 importable Spec.go_etcd_io.bbolt.DB__Close
+# #88 R4-A (2026-12-07): `Sync`, an fdatasync of the file outside a transaction (no lock: the closer
+# token and the whole writer right)
+importable Spec.go_etcd_io.bbolt.DB__Sync
 importable Spec.go_etcd_io.bbolt.DB__Begin
 # #88 B2 (2026-12-06): `View`, a managed read transaction (the callback gets half of it)
 importable Spec.go_etcd_io.bbolt.DB__View

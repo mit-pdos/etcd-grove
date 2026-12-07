@@ -520,13 +520,16 @@ theorem compactReq_recvOwnU_recvOwn (l : Loc) (o : CompactReqM) :
   unfold compactReqRecvOwnU
   simp only [pbCompactReqO_ownC_eq]
   unfold compactReqOwnC compactReqOwnAt compactReqOwnV
-  iintro ⟨%c, ⟨%sc, %v, Hl, ⟨-, %Hv⟩, -⟩, %Hm⟩
+  iintro ⟨%c, ⟨%sc, %v, Hl, ⟨⟨%du, Hu⟩, %Hv⟩, -⟩, %Hm⟩
   obtain ⟨h1, h2, -⟩ := Hv
   subst Hm
   iexists v
   isplitl [Hl]
   · iexact Hl
+  isplitr
   · ipureintro; simp only [compactReqToM]; rw [h1, h2]
+  iexists du, c.uf
+  iexact Hu
 
 open Iris.ProofMode in
 /-- **The compaction request model, restated, is protobuf's codec at `pbCompactReqC`.** -/

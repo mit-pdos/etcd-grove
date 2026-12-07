@@ -96,7 +96,7 @@ with the watch-resume fixes) and grpc-go v1.84 (the model) over the net extensio
    proved (`watcher.Watch.spec`, over `isClientWatcher V w`, whose `watchSrvFacts V` holds the `Watch`
    stream's registration at each member's address). Across machines the stream goes through grpc's
    `NewStream` over the net extension, which reads the stream's entry off the dialed address's table. This
-   line's `GrpcSvc` has unary entries only, and `etcdSvc`'s entry is `etcdSvcRest`'s, with no law (since #84
+   line's `GrpcSvc` has unary entries only, and `etcdSvc`'s entry was `etcdSvcRest`'s, with no law (since #84
    part 2 W (c), 2026-12-05, an auth-off view's is defined, `etcdWatchSvc`, and since AO3 an auth-on view's,
    `authon.etcdWatchSvcOn`, per stream: what `Serve_dist`
    serves; the client proof over it is route (a), file header). On `lean`, SW1 adds `.stream` entries

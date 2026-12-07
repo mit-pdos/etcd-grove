@@ -722,7 +722,7 @@ the empty history, `walView0`): the invariant over the fresh records, raft's sta
 theorem rnDurK_alloc_fresh (γn : SrvRaft) (id : w64) (x : CrashNames) (sd : w64 → IProp GF) (h : WalH GF) :
     ⊢ walHistH h [] true -∗ raftState γn.cl id RaftState.init ={⊤}=∗
       ∃ νk : WalNamesK GF, ⌜νk.x = x ∧ νk.sd = sd ∧ νk.ν.h = h⌝ ∗ rnDurInvK γn id νk h ∗
-        rnWalViewK νk (walView0, none) ∗ token νk.ν.stop ∗ token νk.ν.app ∗ walCommitLb νk.ν [] ∗
+        rnWalViewK νk rnViewK0 ∗ token νk.ν.stop ∗ token νk.ν.app ∗ walCommitLb νk.ν [] ∗
         token νk.tk := by
   have hv : ViewOk walView0 walFresh :=
     ⟨walFresh_holds, rfl, Nat.le_refl _, Nat.zero_le _, fun i e _ he => by simp at he,

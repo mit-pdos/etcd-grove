@@ -29,7 +29,6 @@ axiom Perennial.runtime.initFuncsOk
 axiom WithRequireLeader.wp_proof
 axiom apimeta.GetItemsPtr.wp_proof
 axiom audit.GetAuditIDTruncated.wp_proof
-axiom auth.NewAuthStore.wp_proof
 axiom auth.authStore.AuthInfoFromTLS.wp_proof
 axiom auth.newTokenProviderJWT.wp_proof
 axiom auth.redactToken.wp_proof
@@ -44,7 +43,6 @@ axiom encoding.json.Marshal.wp_proof
 axiom etcd_dist.NewPeerHandler_dist.wp_proof
 axiom etcd_dist.Serve_dist.wp_proof
 axiom etcd_dist.Watch_dist.wp_proof
-axiom etcd_dist.etcdSvcRest
 axiom fmt.ErrorfStrs.wp_proof
 axiom fmt.SscanfWalName.wp_proof
 axiom go_humanize.Bytes.wp_proof

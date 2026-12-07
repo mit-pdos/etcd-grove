@@ -34,7 +34,7 @@ theorem seglog_crash_robust.premisesSat : assumption_sat% seglog_crash_robust.sp
   exact ⟨freshState (fsOneRoot (slashB :: go!"w"), ((), default, ())), ⟨((), ((), default, ())), ∅⟩, slashB :: go!"w",
     fsInit_fsOneRoot _ hr, ⟨0, List.mem_singleton.2 rfl⟩, 0,
     (robustStart_one (σ := freshState (fsOneRoot (slashB :: go!"w"), ((), default, ()))) (g := ⟨((), ((), default, ())), ∅⟩)
-      (fresh_freshState _) (by exts_init) (by exact ⟨fsInit_fsOneRoot _ hr, trivial, ⟨rfl, rfl, rfl, rfl⟩, trivial⟩)).2⟩
+      (fresh_freshState _) (by exts_init) (by exact ⟨fsInit_fsOneRoot _ hr, trivial, rfl, trivial⟩)).2⟩
 
 theorem dirswap_crash_robust.premisesSat : assumption_sat% dirswap_crash_robust.spec := by
   intros
@@ -42,7 +42,7 @@ theorem dirswap_crash_robust.premisesSat : assumption_sat% dirswap_crash_robust.
   exact ⟨freshState (fsOneRoot (slashB :: go!"w"), ((), default, ())), ⟨((), ((), default, ())), ∅⟩, slashB :: go!"w", 0,
     fsInit_fsOneRoot _ hr, List.mem_singleton.2 rfl, Or.inl (DS.safeT_none (fsOneRoot_entry _ _ _)), 0,
     (robustStart_one (σ := freshState (fsOneRoot (slashB :: go!"w"), ((), default, ()))) (g := ⟨((), ((), default, ())), ∅⟩)
-      (fresh_freshState _) (by exts_init) (by exact ⟨fsInit_fsOneRoot _ hr, trivial, ⟨rfl, rfl, rfl, rfl⟩, trivial⟩)).2⟩
+      (fresh_freshState _) (by exts_init) (by exact ⟨fsInit_fsOneRoot _ hr, trivial, rfl, trivial⟩)).2⟩
 
 theorem crash_robust.premisesSat : assumption_sat% crash_robust.spec := by
   intros
@@ -55,7 +55,7 @@ theorem crash_robust.premisesSat : assumption_sat% crash_robust.spec := by
      fun J h => absurd ((h0 _).symm.trans h) (by simp)⟩,
     fun k h => absurd ((h0 _).symm.trans h) (by simp), 0,
     (robustStart_one (σ := freshState (fsOneRoot (slashB :: go!"w"), ((), default, ()))) (g := ⟨((), ((), default, ())), ∅⟩)
-      (fresh_freshState _) (by exts_init) (by exact ⟨fsInit_fsOneRoot _ hr, trivial, ⟨rfl, rfl, rfl, rfl⟩, trivial⟩)).2⟩
+      (fresh_freshState _) (by exts_init) (by exact ⟨fsInit_fsOneRoot _ hr, trivial, rfl, trivial⟩)).2⟩
 
 end osfs_walfs
 end EtcdGrove

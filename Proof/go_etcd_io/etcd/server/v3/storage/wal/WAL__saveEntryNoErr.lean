@@ -35,7 +35,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.saveEntry.wp_proofNoErr (P : W
     (wp_encode : go_etcd_io.etcd.server.v3.storage.wal.encoder.encode.specTailNoErr (Sio := Sio) (W := W) Mr)
     (wp_marshal : WalPbIn.MarshalEntLaw P Mr) (wp_getIndex : WalPbIn.GetIndexLaw P) :
     go_etcd_io.etcd.server.v3.storage.wal.WAL.saveEntry.specNoErr (Sio := Sio) (W := W) P Mr := by
-  intro hS0 R jr r w dir h l e hrest hei hlen hlast hx hroom
+  intro hS0 R jr r w dir h l e hrest hei hlen hlast hx hsatM
   wp_start as ⟨#Harea, Hh, #Hel⟩
   iunfold walHandleIn at Hh
   icases Hh with ⟨%lg, %df, %sp, %en, %fp, %lt, %f, %mds, %locks, %lfs, %fd, %dfd, %name, %dnm, %j,
@@ -57,11 +57,8 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.saveEntry.wp_proofNoErr (P : W
     omega
   have hfr := frame_walRecEnc_tight entryType (hash.crc32.crc32c (h.crc Mr) (Mr.encEntry e))
     (Mr.encEntry e) (by decide) (by omega)
-  have hroom' : h.o0 + (h.out ++ h.pend ++ frame (walRecEnc ⟨entryType,
-      hash.crc32.crc32c (h.crc Mr) (Mr.encEntry e), Mr.encEntry e⟩)).length ≤ maxBytes := by
-    simp only [List.length_append]; omega
   wp_apply (wp_encode hS0 R jr r en f fd name dir h.γ h.ino h.H h.md h.cuts h.o0 h.sz h.out h.pend
-      (h.crc Mr) «$r0_ptr» entryType (Mr.encEntry e) hrs hguard hoff hsz hroom') $$ [Henc Htw «$r0»]
+      (h.crc Mr) «$r0_ptr» entryType (Mr.encEntry e) hrs hguard hoff hsz hsatM) $$ [Henc Htw «$r0»]
       as %err ⟨%pend', Henc, -, %out', %sz', %Hok, Htw⟩
   · iframe Harea Henv Henc Htw
     iunfold encRecIn

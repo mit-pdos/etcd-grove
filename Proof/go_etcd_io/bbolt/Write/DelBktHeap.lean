@@ -67,6 +67,9 @@ theorem wtxW_bm_acc (K : BC) (tx : Loc) (r : TxReg) (m : Bool) (X : WX) (bl : Lo
   · ipureintro; exact Hok.2.2.1 bl B hb
   · dsimp only
     iframe
+  icases stl_loansAt r m 1 _ $$ Hst with ⟨%Hla, Hst⟩
+  ihave Hst := stl_congr r m 1 _ (X.setBkt bl { B with bm := bm }).t.bs
+    (loansAt_setBkt_from Hla hb _ (nsFrom_self B)) $$ Hst
   iapply Hwback $$ %(X.setBkt bl { B with bm := bm }) [] Hh Hv Hst
   ipureintro; exact ⟨rfl, rfl, rfl⟩
 

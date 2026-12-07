@@ -36,8 +36,8 @@ open github_com.mit_pdos.etcd_grove.examples.etcd.dist
 
 section crash
 
-attribute [local instance] etcdNetExts etcdNetExtsSemantics etcdNetExtsInterp etcdNetExts_hasIdIssue
-  etcdNetExts_hasReflect etcdNetExts_hasClock etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSem GooseGlobalGS.gooseInvGS etcdFsSemOk
+attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNetExts_hasIdIssue
+  etcdNetExts_hasReflect etcdNetExts_hasClock etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSemStall GooseGlobalGS.gooseInvGS etcdFsSemOk
 
 /-- **The machine's fresh areas from its file start resources** (`wp_walAreas`'s body as an update): the
 data directories `Ds` of the machine's start state `st` (`etcdWalAreasInit`), distinct and fitting, give each
@@ -45,6 +45,7 @@ its `memberAreasFresh`. -/
 theorem walAreas_upd [GoGlobalContext] [go.BasicIntoValInj] {GF : BundledGFunctors} [hG : HeapGS .hasLC GF]
     [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] (hPre : AbsDiskGpreS GF)
     (hsat : Fs.FsStepSat (Fs.NoIoErr allIo)) (hsatL : Fs.FsStepSat (Fs.NoMapLockErr allIo))
+    (hsatM : Fs.FsStepSat (Fs.NoFileMax allIo))
     (st : Fs.OsState) (hfs : Fs.FsInit st)
     (Ds : List GoString) (hDs : Ds.Nodup) (hW : etcdWalAreasInit st Ds)
     (hF : ∀ d ∈ Ds, Fs.DirFits (srvWalDirOf d))
@@ -76,7 +77,7 @@ theorem walAreas_upd [GoGlobalContext] [go.BasicIntoValInj] {GF : BundledGFuncto
       | cons c cs => simp [joinPath] at hrc
     rw [GMap.lookup_delete_ne _ hne]
     exact Fs.permMap_lookup st.fs.roots _ (.inr ⟨j, hrj⟩)
-  iapply (walAreasFresh_boot hPre hsat hsatL st.fs.roots (st.fs.treeDur, []) rfl hR hrb Ds
+  iapply (walAreasFresh_boot hPre hsat hsatL hsatM st.fs.roots (st.fs.treeDur, []) rfl hR hrb Ds
     ((GMap.toList (Fs.Hist.now (st.fs.treeDur, []))).map (·.1)) (GMap.delete [] (Fs.permMap st.fs.roots))
     hDs (fun d hd => (hW d hd).1) hF
     (fun d hd => by
@@ -126,7 +127,7 @@ theorem memberFirst_of_share_law_holds [GoGlobalContext] [lctx : GoLocalContext]
   icases Hshare with ⟨%cret, %-, #Hcf, #Hpeers, Hslice, #Haddr, -⟩
   unfold Net.fsStartResG
   icases Hfs with ⟨#Hos, -, Htree⟩
-  imod (walAreas_upd (hG := hG) ⟨etcdDistGF_allG⟩ etcdFsExts_sat etcdFsExts_satL (extLocal Fs.fsExt σ.world)
+  imod (walAreas_upd (hG := hG) ⟨etcdDistGF_allG⟩ etcdFsExts_sat etcdFsExts_satL etcdFsExts_satM (extLocal Fs.fsExt σ.world)
     Hσ.1 [memberDataDir m.name] (List.nodup_cons.2 ⟨List.not_mem_nil, List.nodup_nil⟩) Hσ.2
     (fun dd hdd => by
       rw [List.mem_singleton.1 hdd]

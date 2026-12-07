@@ -78,15 +78,16 @@ theorem srvRowsInit_ofImage (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoSt
         □ (⌜i = W64 0⌝ ∨ srvCIPair γ.cl i (metaTermOf D)) ∗
         wal.crashImageR γ.cl S σ ∗ (letI : MemStorReg GF := ⟨γ.reg⟩; memStorRegAuth M) ∗
         walDanglingValid γ.cl (γ.snapLoc id) B.Hs ∗ (∃ c : Nat, snapRowB2 γ dd σ i γd c) ∗
-        snapDirKeep (config.snapDirOf dd) γd (srvImageM γ.authOn γ) (fun j => monoNatLbOwn B.γm (uint.nat j + 1)) ∗
-        snapDirPre (config.snapDirOf dd) γd (srvImageM γ.authOn γ) (fun j => monoNatLbOwn B.γm (uint.nat j + 1)) := by
+        snapDirKeep (config.snapDirOf dd) γd (srvImageM γ) (fun j => monoNatLbOwn B.γm (uint.nat j + 1)) ∗
+        snapDirPre (config.snapDirOf dd) γd (srvImageM γ) (fun j => monoNatLbOwn B.γm (uint.nat j + 1)) := by
   iintro ⟨Hlc, Him⟩
   iunfold srvCrashImageAtK at Him
   icases Him with ⟨Hv, Hrs, %hρ, #Hlog, %hi, #Hmv, #Hci, #Hconf, #Hcw, Hwi, Hreg, Hfl, Hsn⟩
   icases Hfl with ⟨%Hs, %a, %J, %i0, %cid, %iw, %hdir, Hwr, Hwh, Hheld, Hdg, Hbk, Hnd⟩
   icases Hsn with ⟨%γd, %γm, %c, ⟨%hsl, %hcb⟩, Hb2, Hsk, Hpre, Hmn⟩
+  -- (D3, 2026-12-07) the stored index is `i` in both cases of the image (the alarm bucket is not the meta one)
   have hidx : metaIdxOf D = i := by
-    letI := a.ext; letI := a.semOk; letI := a.has; exact metaIdxOf_encMeta hi.2.1.1
+    letI := a.ext; letI := a.semOk; letI := a.has; exact metaIdxOf_encMeta (bkImage.bkImgRest_ci hi.2.1)
   -- the image's own image facts: the payload's images and the rest's
   ihave #Himg : iprop(bkImg γ ρ i A D m) $$ []
   · iunfold bkImg

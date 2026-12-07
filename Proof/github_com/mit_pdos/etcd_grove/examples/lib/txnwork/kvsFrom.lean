@@ -1,20 +1,17 @@
 /-
 Lean-first (no Rocq counterpart).
 
-The proof of `kvsFrom`: the loop appends each key-value's `KV`; its invariant, the prefix so far.
+The proof of `kvsFrom`: each key-value's key and `vrOf`, appended in order.
 -/
 module
 
 public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.kvsFrom
 public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.vrOf
-public import Perennial.Proof.context.Link
 
 @[expose] public section
 
 set_option linter.iris.style.nameCheck false
 set_option linter.unusedSectionVars false
-set_option synthInstance.maxSize 4096
-set_option synthInstance.maxHeartbeats 400000
 
 noncomputable section
 
@@ -23,12 +20,12 @@ namespace EtcdGrove
 namespace etcd_txnlin
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
-open github_com.mit_pdos.etcd_grove.examples.lib.txnwork go_etcd_io.etcd.server.v3.etcdserver
+open github_com.mit_pdos.etcd_grove.examples.lib.txnwork
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Assumptions]
 
@@ -36,6 +33,7 @@ theorem kvsFrom.wp_proof (wp_vrOf : vrOf.spec (GF := GF) (hG := hG)) :
     kvsFrom.spec (GF := GF) (hG := hG) := by
   intro sl ps kvs
   wp_start as ⟨#Hsl, #Hkvs⟩
+  iapply wp_fupd
   iunfold txn.kvsIs at Hkvs
   icases Hkvs with ⟨%Hlen, #Hall⟩
   ihave %Hl := ownSlice_len $$ Hsl
@@ -44,7 +42,7 @@ theorem kvsFrom.wp_proof (wp_vrOf : vrOf.spec (GF := GF) (hG := hG)) :
   rw [List.replicate_zero]
   ihave HI : (∃ (j : w64) (k1 : Loc) (os : GoSlice),
       "i" ∷ i_ptr ↦ j ∗ "kv" ∷ kv_ptr ↦ k1 ∗ "out" ∷ out_ptr ↦ os ∗
-      "Hos" ∷ os ↦* ((kvs.take (sint.nat j)).map fun kv => (⟨kv.key, kvVR kv⟩ : KV)) ∗
+      "Hos" ∷ os ↦* ((kvs.take (sint.nat j)).map kvOfE) ∗
       "Hoscap" ∷ ownSliceCap KV os (DFrac.own 1) ∗
       "%Hj" ∷ ⌜0 ≤ sint.Z j ∧ sint.Z j ≤ sint.Z sl.len⌝ : IProp GF)
     $$ [i kv out Ho Hocap]
@@ -64,16 +62,17 @@ theorem kvsFrom.wp_proof (wp_vrOf : vrOf.spec (GF := GF) (hG := hG)) :
       have : sint.nat j < kvs.length := by rw [← Hlen]; exact (List.getElem?_eq_some_iff.1 Hp_lookup).1
       exact ⟨kvs[sint.nat j], List.getElem?_eq_getElem this⟩
     ihave #Hkv := Hall $$ %(sint.nat j) %p %v %Hp_lookup %Hv
-    iunfold txn.kvIs at Hkv
-    icases Hkv with ⟨%kSl, %vSl, #HkF, #HkS, -, #HmF, #HvF, #HvalF, #HvS, -⟩
+    ihave #Hkv' := Hkv
+    iunfold txn.kvIs at Hkv'
+    icases Hkv' with ⟨%kSl, %vSl, #HkF, #HkS, -, -, -, -, -, -, -⟩
     (try wp_auto)
     wp_apply wp_bytes_to_string kSl v.key DFrac.discard $$ [HkS] as -
     · iframe #
     (try wp_auto)
-    wp_apply wp_vrOf vSl v.value DFrac.discard v.modRev v.version $$ [HvS] as -
+    wp_apply wp_vrOf p v $$ []
     · iframe #
     (try wp_auto)
-    wp_apply wp_slice_literal (l := [(⟨v.key, ⟨v.value, v.modRev, v.version⟩⟩ : KV)])
+    wp_apply wp_slice_literal (l := [kvOfE v])
     isplitr
     · ipureintro; rfl
     iintro %lsl ⟨Hl1, _⟩
@@ -81,11 +80,10 @@ theorem kvsFrom.wp_proof (wp_vrOf : vrOf.spec (GF := GF) (hG := hG)) :
     wp_for_post
     iframe
     iexists j + W64 1, _, os'
-    have Htk : (kvs.take (sint.nat (j + W64 1))).map (fun kv => (⟨kv.key, kvVR kv⟩ : KV)) =
-        (kvs.take (sint.nat j)).map (fun kv => (⟨kv.key, kvVR kv⟩ : KV)) ++
-          [(⟨v.key, ⟨v.value, v.modRev, v.version⟩⟩ : KV)] := by
+    have Htk : (kvs.take (sint.nat (j + W64 1))).map kvOfE =
+        (kvs.take (sint.nat j)).map kvOfE ++ [kvOfE v] := by
       rw [show sint.nat (j + W64 1) = sint.nat j + 1 by word, List.take_add_one, Hv]
-      simp [kvVR]
+      simp
     rw [Htk]
     iframe
     ipureintro; word
@@ -93,8 +91,10 @@ theorem kvsFrom.wp_proof (wp_vrOf : vrOf.spec (GF := GF) (hG := hG)) :
     cleanup_bool_decide; (try wp_auto); cleanup_bool_decide
     have hall : kvs.take (sint.nat j) = kvs := List.take_of_length_le (by rw [← Hlen, Hl.1]; word)
     rw [hall]
+    ipersist Hos
+    imodintro
     iapply HΦ
-    iframe
+    iexact Hos
 
 end proof
 

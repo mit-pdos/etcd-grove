@@ -288,10 +288,10 @@ theorem authOutL_of_kvOutL (M : auth.AuthMode) (hs : List auth.AuthState) (ci : 
   · rename_i hk
     obtain ⟨t, htx, h⟩ := h
     obtain ⟨hr, hpa⟩ := txnVerdictOwn_of M hs rq hk t htx
-    have hpl : txn.txnPlain t.toModel := by
-      unfold plainCover at hp; rw [hk] at hp
-      exact hp.2.2 t.toModel (by rw [← apply.IRRModel.txnW_map, htx]; rfl)
-    have hl0 := txnPutsW_plain t hpl
+    unfold plainCover at hp; rw [hk] at hp
+    have hpl : txn.txnPlainK t.toModel :=
+      hp.2.2.1 t.toModel (by rw [← apply.IRRModel.txnW_map, htx]; rfl)
+    have hl0 := txnPutsW_plainK t hpl (hp.2.2.2 t htx)
     unfold apply.txnOutLL at h
     rcases h with ⟨rfl, h | ⟨o, ho, h⟩⟩ | ⟨hc, ⟨L, hL, h⟩, -⟩
     · exact Or.inl ⟨rfl, hr h⟩
@@ -457,9 +457,9 @@ theorem backendLog_of_step (lm : lease.Mode) (lt : LeaseTable) (rq : apply.IRRMo
     oc.logAfter log = backendLog lt rq log := by
   have hpc : plainReqL lm rq → apply.dispatchKind rq = .txn → ∀ t, rq.txn = some t → txn.txnLeased t := by
     rintro (⟨hc, -⟩ | ⟨-, -, -, hk' | ⟨-, ht⟩⟩) hkt t htt
-    · unfold plainCover at hc; rw [hkt] at hc; exact txn.txnLeased_of_plain t (hc.2.2 t htt)
+    · unfold plainCover at hc; rw [hkt] at hc; exact txn.txnLeased_of_plainK t (hc.2.2.1 t htt)
     · rw [hk'] at hkt; cases hkt
-    · exact ht t htt
+    · exact (ht t htt).1
   unfold apply.backendStep at hb
   unfold backendLog
   split at hb
@@ -513,11 +513,11 @@ theorem backendLog_of_step (lm : lease.Mode) (lt : LeaseTable) (rq : apply.IRRMo
           (t.branch (txn.txnOk (mvcc.stateAfter log) t)) ∧
           txn.PathsLeaseOk (mvcc.stateAfter log) lt.ids (t.branch (txn.txnOk (mvcc.stateAfter log) t)))) := by
       rcases hex with hc | he
-      · have hpl : txn.txnPlain t := by unfold plainCover at hc; rw [hkd] at hc; exact hc.2.2 t htt
+      · have hpl : txn.txnPlainK t := by unfold plainCover at hc; rw [hkd] at hc; exact hc.2.2.1 t htt
         refine ⟨fun _ => ?_, fun hr hc' => ?_⟩
         · unfold TxnModel.branch; split
-          · exact txn.pathsLeaseOk_plain _ _ _ hpl.1
-          · exact txn.pathsLeaseOk_plain _ _ _ hpl.2
+          · exact txn.pathsLeaseOk_plainK _ _ _ hpl.1
+          · exact txn.pathsLeaseOk_plainK _ _ _ hpl.2
         · rcases hb with ⟨-, hn⟩ | ⟨rfl, -⟩
           · exact hn hpl hc'.1
           · cases hr

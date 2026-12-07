@@ -42,8 +42,8 @@ open github_com.mit_pdos.etcd_grove.examples.etcd.dist
 open github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote
 open github_com.mit_pdos.etcd_grove.examples.lib.remote
 
-attribute [local instance] etcdNetExts etcdNetExtsSemantics etcdNetExtsInterp etcdNetExts_hasIdIssue
-  etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSem etcdFsSemOk GooseGlobalGS.gooseInvGS etcdNetExts_hasClock
+attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNetExts_hasIdIssue
+  etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSemStall etcdFsSemOk GooseGlobalGS.gooseInvGS etcdNetExts_hasClock
 
 /-- (#89 step 3) **M1's workloads need no lease to survive**: KV workloads only (kind `0`), none of which
 `needsNoExpiry` (kinds `6`, `8`), so the full statement's interim premise `Hexp` holds vacuously. -/
@@ -79,7 +79,7 @@ def EtcdKvBootNC : Prop :=
 `etcdBootNCBad_holds`. -/
 theorem etcd_kv_safe_nocrash_of_boot (HS : EtcdKvBootNC) : etcd_kv_safe_nocrash.spec := by
   intro _ _ _ _ _ d Hscope boot Hbf Henv σs σc σn g Hσs Hσc Hσn HEnv Hbinlog Hfips Hmux
-  refine etcdNetExts_robust ?_
+  refine etcdNetExts_robust_stall ?_
   have HI := etcdNetExts_initP g (machines d σs σc σn)
     (fun m hm => machines_fsInit Hσs.2 Hσc.2 Hσn.2 Hσs.1 hm)
   intro hfresh hg hl
@@ -334,7 +334,7 @@ theorem etcdKvBootNC_holds : EtcdKvBootNC := by
       exact List.eq_nil_of_length_eq_zero this
     subst hc0 hn0'
     simp only [Deployment.addrs, hn0, List.flatten_nil, List.append_nil]
-    imod (member_boot_dist_law (GF := etcdDistGF) d Hd boot Hbf hrb Hscope.2) $$ Hreg Hs with ⟨%Γ, %γc, -, -, -, HMS⟩
+    imod (member_boot_dist_law (GF := etcdDistGF) d Hd boot Hbf hrb Hscope.2) $$ Hreg Hs with ⟨%Γ, -, -, -, HMS⟩
     iunfold membersShareKv at HMS
     icases HMS with ⟨%c, -, HMS⟩
     imodintro
@@ -370,11 +370,11 @@ theorem etcdKvBootNC_holds : EtcdKvBootNC := by
     imod (kv_start_deployment (GF := etcdDistGF) d w ns hw1 hn1 Hd.addrs.1
         ⟨by unfold etcdSteps at hb; omega, hb1, hb2, hb3⟩ (membersShareKv (GF := etcdDistGF) d boot)
         (member_boot_dist_law (GF := etcdDistGF) d Hd boot Hbf hrb Hscope.2)) $$ Hreg Hs
-      with ⟨%Γ, %γc, %ρ, %Hauth, HMS, Ho, #Hmem, #Ha⟩
+      with ⟨%Γ, %ρ, %Hauth, HMS, Ho, #Hmem, #Ha⟩
     iunfold membersShareKv at HMS
     icases HMS with ⟨%c, -, HMS⟩
     have Hnodes : (iprop(□ membersAt (GF := etcdDistGF) (d.members.map Member.client) Γ ∗
-        □ [∗list] a ∈ ns, remoteAddr (kvR (GF := etcdDistGF) kvAll Γ.kv γc) a) : IProp etcdDistGF) ⊢
+        □ [∗list] a ∈ ns, remoteAddr (kvRG (GF := etcdDistGF) kvAll (kvSys Γ.kv) kvEop) a) : IProp etcdDistGF) ⊢
         [∗list] k ↦ _x ∈ nodeMachines d σn, kvShares d boot w ns ρ (k + (servers d σs ++ clients d [σo]).length) :=
       bigSepL_of_box _ _ (fun k x hk => by
         try dsimp only
@@ -386,7 +386,8 @@ theorem etcdKvBootNC_holds : EtcdKvBootNC := by
         rw [hcl, kvShares_node hx]
         iintro ⟨#Hm, #Ha'⟩
         iunfold kvNodePre
-        iexists Γ, γc
+        iunfold kvNodePreT
+        iexists Γ
         isplitr
         · ipureintro
           exact ⟨Hauth, rotateL_plain Hd c', EtcdGrove.rpctypesEtcdError_asTarget,

@@ -224,8 +224,9 @@ lease registrations in place of the KV calls (`servedRegs`). -/
 def memberServed (γn : NetNames GF) (s : Loc) (id : w64) (ρ : ReqNames) (E₀ : apply.AEnv GF)
     (client : GoString) (m : lease.Mode := .none) : IProp GF :=
   iprop(∃ (E : apply.AEnv GF) (γw : GName) (cid mid : w64),
-    ⌜envAgree E E₀ ∧ E.authOn = false⌝ ∗
-    isServerReq s E { ρ with wait := γw } ∗ isServerRead s E ρ.rd ∗ srvGoRes s ∗
+    ⌜envAgree E E₀ ∧ ρ.kv.au = false ∧ (∃ γa, E.authMode = .on γa)⌝ ∗
+    isServerReqM ρ.kv.au s E { ρ with wait := γw } ∗ isServerReadM ρ.kv.au s E ρ.rd ∗ srvAuthLb s E ∗
+    srvGoRes s ∗
     etcdstart.srvPeerCtl γn s id ∗
     servedRegs m client s E ρ cid mid ∗
     -- (W2 of `notes/watch-cut-plan.md`, 2026-10-21) the member's watch server, its `Watch` stream
@@ -247,14 +248,15 @@ theorem memberServed_none (γn : NetNames GF) (s : Loc) (id : w64) (ρ : ReqName
     (client : GoString) :
     memberServed γn s id ρ E₀ client .none =
   iprop(∃ (E : apply.AEnv GF) (γw : GName) (cid mid : w64),
-    ⌜envAgree E E₀ ∧ E.authOn = false⌝ ∗
-    isServerReq s E { ρ with wait := γw } ∗ isServerRead s E ρ.rd ∗ srvGoRes s ∗
+    ⌜envAgree E E₀ ∧ ρ.kv.au = false ∧ (∃ γa, E.authMode = .on γa)⌝ ∗
+    isServerReqM ρ.kv.au s E { ρ with wait := γw } ∗ isServerReadM ρ.kv.au s E ρ.rd ∗ srvAuthLb s E ∗
+    srvGoRes s ∗
     etcdstart.srvPeerCtl γn s id ∗
-    isGrpcRpc client go!"/etcdserverpb.KV/Put" (EtcdGrove.client.etcdPutSpec E ρ.rd cid mid) ∗
+    isGrpcRpcMd client go!"/etcdserverpb.KV/Put" (EtcdGrove.client.etcdPutSpecE E ρ.rd cid mid) ∗
     isGrpcRpcMd client go!"/etcdserverpb.KV/Range" (EtcdGrove.client.etcdRangeSpecE E ρ.rd cid mid) ∗
     isGrpcRpc client go!"/etcdserverpb.KV/DeleteRange"
       (EtcdGrove.client.etcdDeleteSpec E ρ.rd cid mid) ∗
-    isGrpcRpc client go!"/etcdserverpb.KV/Txn" (EtcdGrove.client.etcdTxnSpec E ρ.rd ρ.rd cid mid) ∗
+    isGrpcRpcMd client go!"/etcdserverpb.KV/Txn" (EtcdGrove.client.etcdTxnSpecE E ρ.rd ρ.rd cid mid) ∗
     isGrpcRpc client go!"/etcdserverpb.KV/Compact" (EtcdGrove.client.etcdCompactSpec E ρ.rd cid mid) ∗
     -- (W2 of `notes/watch-cut-plan.md`, 2026-10-21) the member's watch server, its `Watch` stream
     -- served at the client address
@@ -316,7 +318,7 @@ for the member's storage registry, `SrvRaft.reg`; what the KV model reads), and 
 def memberAt (γn : NetNames GF) (s : Loc) (id : w64) (ρ : ReqNames) (E : apply.AEnv GF)
     (cid mid : w64) (R : v3rpc.WSrv GF) (b c : GoString) (γ : SrvRaft)
     (m : lease.Mode := .none) : IProp GF :=
-  iprop(memberRegs m b s E ρ cid mid R ∗ ⌜noRefusalAt b⌝ ∗ isServerRead s E ρ.rd ∗
+  iprop(memberRegs m b s E ρ cid mid R ∗ ⌜noRefusalAt b⌝ ∗ isServerReadM ρ.kv.au s E ρ.rd ∗
     servedRegs m c s E ρ cid mid ∗
     ⌜noRefusalAt c⌝ ∗ (∃ pw : Loc, v3rpc.isWatchServer pw R) ∗ ⌜R.s = s ∧ R.E = E⌝ ∗
     client.srvWLaws (etcdstart.srvWOf E ρ.rd false) ∗
@@ -325,18 +327,18 @@ def memberAt (γn : NetNames GF) (s : Loc) (id : w64) (ρ : ReqNames) (E : apply
       (fun md γs Dn => v3rpc.watchStreamSpec γs R (etcdstart.srvWOf E ρ.rd false)
         (auth.mdTokenOf md) Dn) ∗
     ⌜(∃ reg : GName, ρ.rd.raft = ⟨{ γ with reg := reg }, [], W64 0⟩) ∧ ρ.rd.kv.c0 = W64 0 ∧
-      ρ.rd.kv.ch0 = apply.alarmChain false false false ∧ ρ.rd.kv.log0 = [[], []]⌝)
+      ρ.rd.kv.ch0 = apply.alarmChain true false false ∧ ρ.rd.kv.log0 = [[], []]⌝)
 
 /-- `memberAt` at the mode `none` is its text before lease-mono3 (`etcdKVAt` unfolded). -/
 theorem memberAt_none (γn : NetNames GF) (s : Loc) (id : w64) (ρ : ReqNames) (E : apply.AEnv GF)
     (cid mid : w64) (R : v3rpc.WSrv GF) (b c : GoString) (γ : SrvRaft) :
     memberAt γn s id ρ E cid mid R b c γ .none =
-  iprop(memberRegs .none b s E ρ cid mid R ∗ ⌜noRefusalAt b⌝ ∗ isServerRead s E ρ.rd ∗
-    isGrpcRpc c go!"/etcdserverpb.KV/Put" (EtcdGrove.client.etcdPutSpec E ρ.rd cid mid) ∗
+  iprop(memberRegs .none b s E ρ cid mid R ∗ ⌜noRefusalAt b⌝ ∗ isServerReadM ρ.kv.au s E ρ.rd ∗
+    isGrpcRpcMd c go!"/etcdserverpb.KV/Put" (EtcdGrove.client.etcdPutSpecE E ρ.rd cid mid) ∗
     isGrpcRpcMd c go!"/etcdserverpb.KV/Range" (EtcdGrove.client.etcdRangeSpecE E ρ.rd cid mid) ∗
     isGrpcRpc c go!"/etcdserverpb.KV/DeleteRange"
       (EtcdGrove.client.etcdDeleteSpec E ρ.rd cid mid) ∗
-    isGrpcRpc c go!"/etcdserverpb.KV/Txn" (EtcdGrove.client.etcdTxnSpec E ρ.rd ρ.rd cid mid) ∗
+    isGrpcRpcMd c go!"/etcdserverpb.KV/Txn" (EtcdGrove.client.etcdTxnSpecE E ρ.rd ρ.rd cid mid) ∗
     isGrpcRpc c go!"/etcdserverpb.KV/Compact" (EtcdGrove.client.etcdCompactSpec E ρ.rd cid mid) ∗
     ⌜noRefusalAt c⌝ ∗ (∃ pw : Loc, v3rpc.isWatchServer pw R) ∗ ⌜R.s = s ∧ R.E = E⌝ ∗
     client.srvWLaws (etcdstart.srvWOf E ρ.rd false) ∗
@@ -345,7 +347,7 @@ theorem memberAt_none (γn : NetNames GF) (s : Loc) (id : w64) (ρ : ReqNames) (
       (fun md γs Dn => v3rpc.watchStreamSpec γs R (etcdstart.srvWOf E ρ.rd false)
         (auth.mdTokenOf md) Dn) ∗
     ⌜(∃ reg : GName, ρ.rd.raft = ⟨{ γ with reg := reg }, [], W64 0⟩) ∧ ρ.rd.kv.c0 = W64 0 ∧
-      ρ.rd.kv.ch0 = apply.alarmChain false false false ∧ ρ.rd.kv.log0 = [[], []]⌝) := by
+      ρ.rd.kv.ch0 = apply.alarmChain true false false ∧ ρ.rd.kv.log0 = [[], []]⌝) := by
   simp only [memberAt, servedRegs, etcdstart.etcdKVAt_eq, sep_assoc_eq]
 
 instance memberAt_persistent (γn : NetNames GF) (s : Loc) (id : w64) (ρ : ReqNames)

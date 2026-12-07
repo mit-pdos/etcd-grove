@@ -58,40 +58,42 @@ theorem rangeIn_deleteWire (s : List EtcdKv) (o : OpFull) : rangeIn s (deleteWir
   obtain ⟨h1, h2⟩ := deleteWire_key o
   simp only [rangeIn, h1, h2]
 
-theorem srvOp_opWire (s0 : List EtcdKv) (r : w64) (s : List EtcdKv) (op : TxnOp)
-    (hp : TxnOp.plain op) : txn.srvOp s0 r s (opWire op) = txn.srvOp s0 r s op := by
-  cases op with
-  | txn cs ts es => exact hp.elim
-  | get o => simp only [opWire, txn.srvOp, wire_rangeSel, rangeIn_rangeWire]
-  | delete o => simp only [opWire, txn.srvOp, rangeIn_deleteWire]
-  | put k v l => simp [opWire]
-  | putKeep k v => simp [opWire]
-  | putIgnVal k l => simp [opWire]
+mutual
+/-- The server's run of an operation's wire model is its run of the operation, at every depth
+(`notes/txn-nested.md`, Q2 lifted 2026-12-06). -/
+theorem srvOp_opWire (s0 : List EtcdKv) (r : w64) :
+    ∀ (s : List EtcdKv) (op : TxnOp), txn.srvOp s0 r s (opWire op) = txn.srvOp s0 r s op
+  | s, .txn cs ts es => by
+    have hw : opWire (.txn cs ts es) = .txn cs (ts.map opWire) (es.map opWire) := by
+      rw [opWire]
+      simp only [TxnOp.txn.injEq, true_and]
+      exact ⟨List.attach_map_val, List.attach_map_val⟩
+    rw [hw]
+    simp only [txn.srvOp, srvOps_map_opWire s0 r s ts, srvOps_map_opWire s0 r s es]
+  | s, .get o => by simp only [opWire, txn.srvOp, wire_rangeSel, rangeIn_rangeWire]
+  | s, .delete o => by simp only [opWire, txn.srvOp, rangeIn_deleteWire]
+  | s, .put k v l => by simp [opWire]
+  | s, .putKeep k v => by simp [opWire]
+  | s, .putIgnVal k l => by simp [opWire]
 
 theorem srvOps_map_opWire (s0 : List EtcdKv) (r : w64) :
-    ∀ (s : List EtcdKv) (ops : List TxnOp), (∀ op ∈ ops, TxnOp.plain op) →
-      txn.srvOps s0 r s (ops.map opWire) = txn.srvOps s0 r s ops
-  | s, [], _ => rfl
-  | s, op :: ops, hp => by
+    ∀ (s : List EtcdKv) (ops : List TxnOp), txn.srvOps s0 r s (ops.map opWire) = txn.srvOps s0 r s ops
+  | s, [] => rfl
+  | s, op :: ops => by
     simp only [List.map_cons, txn.srvOps_cons]
-    rw [srvOp_opWire s0 r s op (hp op List.mem_cons_self),
-      srvOps_map_opWire s0 r _ ops (fun o ho => hp o (List.mem_cons_of_mem _ ho))]
+    rw [srvOp_opWire s0 r s op, srvOps_map_opWire s0 r _ ops]
+end
 
 theorem txnWireOf_branch (t : TxnModel) (ok : Bool) :
     (txnWireOf t).branch ok = (t.branch ok).map opWire := by
   cases ok <;> rfl
 
-/-- **The server's run of the wire's transaction is its run of the model's**. -/
-theorem srvRunTxn_wire (r : w64) (s : List EtcdKv) (t : TxnModel) (hp : TxnModel.plain t) :
+/-- **The server's run of the wire's transaction is its run of the model's**, at every depth
+(until 2026-12-06 for plain transactions only: `notes/txn-nested.md`, Q2). -/
+theorem srvRunTxn_wire (r : w64) (s : List EtcdKv) (t : TxnModel) :
     txn.srvRunTxn r s (txnWireOf t) = txn.srvRunTxn r s t := by
-  have hb : ∀ ok, ∀ op ∈ t.branch ok, TxnOp.plain op := by
-    intro ok op hop
-    cases ok
-    · exact hp.2 op hop
-    · exact hp.1 op hop
   unfold txn.srvRunTxn txn.txnOk
-  rw [show (txnWireOf t).cmps = t.cmps from rfl, txnWireOf_branch,
-    srvOps_map_opWire _ _ _ _ (hb _)]
+  rw [show (txnWireOf t).cmps = t.cmps from rfl, txnWireOf_branch, srvOps_map_opWire]
 
 /-! ## Restricted to the prefix -/
 
@@ -333,7 +335,7 @@ theorem txnOpRespAt_of (skip : Bool) (p : Loc) (op : TxnOp) (res : TxnOpResult) 
       cases m with
       | range rev kvs more count =>
         simp only [opWire, opRespRel, hs, Bool.false_eq_true, ↓reduceIte] at hrel
-        obtain ⟨hc, kvs', hok, hk⟩ := hrel
+        obtain ⟨hc, ⟨kvs', hok, hk⟩, -⟩ := hrel
         rw [wire_fastKeysOnly o hx] at hk
         have hk' : kvs = kvs' := by
           rw [hk]; conv => rhs; rw [← List.map_id kvs']
@@ -621,7 +623,7 @@ theorem txnCommitResultTok_of_reply (E : apply.AEnv GF) (γw γr : ReadNames) (c
       intro ok op hop
       have := hall op (branch_mem t ok op hop)
       cases op <;> simp_all [TxnOp.isGet, TxnOp.noRev]
-    have hw := srvRunTxn_wire (W64 (log.length : Int)) (mvcc.stateAfter log) t hp
+    have hw := srvRunTxn_wire (W64 (log.length : Int)) (mvcc.stateAfter log) t
     have hfl := srvRunTxn_runTxn_flat (W64 (log.length : Int)) (mvcc.stateAfter log) t
       (flat_branch t hp _)
     have hrr : runTxn (W64 ((log.length : Int) - 1)) (mvcc.stateAfter log) t =
@@ -679,7 +681,7 @@ theorem txnCommitResultTok_of_reply (E : apply.AEnv GF) (γw γr : ReadNames) (c
     have ht' : t' = txnWireOf t := Hz
     subst ht'
     have hlog := txn_applied_exact tw (txnWireOf t) hm rq' x x' l skip Hw Ht' Hst
-    have hw := srvRunTxn_wire (W64 (x.log.length : Int)) (mvcc.stateAfter x.log) t hp
+    have hw := srvRunTxn_wire (W64 (x.log.length : Int)) (mvcc.stateAfter x.log) t
     rw [hw] at hlog hok hrel hrev
     have hfl := srvRunTxn_runTxn_flat (W64 (x.log.length : Int)) (mvcc.stateAfter x.log) t (flat_branch t hp _)
     have hS := mvcc.stateAfter_sorted x.log
@@ -931,7 +933,7 @@ theorem kv_txn_commit [HasExt reflectExt] (tp : Loc) (addr : List GoString) (E :
       (⌜txn.txnReadonly (txnWireOf b.model) = true ∧ Q = fun _ => iprop(True)⌝ ∨
         (⌜txn.txnReadonly (txnWireOf b.model) = true ∧
           txn.txnSerializable (txnWireOf b.model) = false⌝ ∗ kvReadAu γr.kv Q) ∨
-        (⌜txn.txnReadonly (txnWireOf b.model) = false ∧ txn.txnPlain (txnWireOf b.model)⌝ ∗
+        (⌜txn.txnReadonly (txnWireOf b.model) = false ∧ txn.txnPlainK (txnWireOf b.model)⌝ ∗
           □ kvOpAu1 γr.kv (.txn (txnWireOf b.model)) Q)) ∗
       □ (⌜b.model.linearizable = true⌝ -∗ ∀ σ, Q σ -∗ ⌜lf.length ≤ σ.rev + 1⌝)) $$ [Hcl]
   · cases hro : txn.txnReadonly (txnWireOf b.model)
@@ -947,7 +949,7 @@ theorem kv_txn_commit [HasExt reflectExt] (tp : Loc) (addr : List GoString) (E :
       isplitl
       · iright; iright
         isplitr
-        · ipureintro; exact ⟨rfl, txnPlain_wire _ hp hx hl⟩
+        · ipureintro; exact ⟨rfl, txn.txnPlainK_of_plain _ (txnPlain_wire _ hp hx hl)⟩
         iintro !>
         iapply kvOpAu_one $$ Hau
       · iintro !> - %σ #H; iexact H
@@ -981,7 +983,7 @@ theorem kv_txn_commit [HasExt reflectExt] (tp : Loc) (addr : List GoString) (E :
     iframe
     iframe #
     isplitl []
-    · ipureintro; exact ⟨hp, txnModelIn_wire _ hx⟩
+    · ipureintro; exact txnNestPre_of_plain _ hp (txnModelIn_wire _ hx)
     isplitl []
     · iapply knownAt_srvsAt $$ []
       iframe #
@@ -1009,13 +1011,13 @@ theorem kv_txn_commit [HasExt reflectExt] (tp : Loc) (addr : List GoString) (E :
 
 /-- **A real `*kv` meets the recipes' transaction contract** (`isEtcdTxnKVTodo`) at the server's
 model (see the file header). Premises: the registration of etcd's `Txn` at `addr`, the server's
-read side (`isServerRead`), that `errors.As` can take `*rpctypes.EtcdError` (`hAs`), and that the
+read side (`isServerReadM`), that `errors.As` can take `*rpctypes.EtcdError` (`hAs`), and that the
 client's errors are client errors as `errors.Is` sees them (`clientErrsIs`). -/
-theorem isEtcdTxnKVTodo_of_kv [HasExt reflectExt] (api : Loc) (addr : List GoString) (s : Loc) (E : apply.AEnv GF)
+theorem isEtcdTxnKVTodo_of_kv [HasExt reflectExt] (api : Loc) (addr : List GoString) (s : Loc) (E : apply.AEnv GF) (au : Bool)
     (γr : ReadNames) (cid mid : w64) (pfx : GoString)
     (hAs : errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty)
     (hrb : receiptBound GF ≤ 2 ^ 62) :
-    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ isServerRead s E γr ∗
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ isServerReadM au s E γr ∗
         kvObjAt api addr ∗ kvRegs (srvsAt addr E γr cid mid) ∗
         clientErrsIs ∗ kvAnyAu E γr ∗ kvLeasedCommitTodo E γr γr cid mid addr ⊢
       isEtcdTxnKVTodo (EM := v3rpc.etcdModelOfServer E γr false) (kvIfaceOf api) pfx := by
@@ -1033,7 +1035,7 @@ theorem isEtcdTxnKVTodo_of_kv [HasExt reflectExt] (api : Loc) (addr : List GoStr
   -- the commit at a floor, for both `Commit` triples
   have hcommit : ∀ (b : TxnBuild) (lo : w64), b.model.Under pfx → b.model.exactGets →
       txnSizeOk b.model →
-      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ isServerRead s E γr ∗
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ isServerReadM au s E γr ∗
         kvRegs (srvsAt addr E γr cid mid) ∗
         kvAnyAu E γr ∗ kvLeasedCommitTodo E γr γr cid mid addr ⊢
       {{ levelTok 0 ∗ txnB tp addr cd b ∗ etcdReached (EM := v3rpc.etcdModelOfServer E γr false) lo }}
@@ -1060,10 +1062,10 @@ theorem isEtcdTxnKVTodo_of_kv [HasExt reflectExt] (api : Loc) (addr : List GoStr
       iframe Hlt Hobj Hlo
     -- the floor (unit W-M3): a certified log longer than `lo`, the update's result at the state
     -- the transaction linearized at
-    ihave #Hinvs := srvKVInvs_of_read s E γr $$ Hsrd
+    ihave #Hinvs := srvKVInvs_of_readM au s E γr $$ Hsrd
     ihave %HNx := srvKVInvs_nx E γr $$ Hinvs
     imod (nx_of_reached E γr lo) $$ [$Hinvs $Hlo] with ⟨%lf, Hcl, %Hll⟩
-    ihave ⟨%F, #HF, -⟩ := floor0_of_read s E γr $$ Hsrd
+    ihave ⟨%F, #HF, -⟩ := floor0_of_readM au s E γr $$ Hsrd
     iapply (kv_txn_commit tp addr E γr cid mid todoCtxVal cd b F lf hp hx hk hsz) $$ [Hlt Hobj Hcl]
     · iframe
       iframe #
@@ -1159,7 +1161,7 @@ theorem isEtcdTxnKVTodo_of_kv [HasExt reflectExt] (api : Loc) (addr : List GoStr
         ihave ⟨-, #Ht⟩ := Hlc $$ %tp %todoCtxVal %cd %b %(⟨hp, hx, hk1, hk2⟩)
         iapply Ht $$ [Hlt Hobj] HΦ'
         iframe Hlt Hobj
-      ihave ⟨%F, #HF, -⟩ := floor0_of_read s E γr $$ Hsrd
+      ihave ⟨%F, #HF, -⟩ := floor0_of_readM au s E γr $$ Hsrd
       ihave Hcl : iprop(nxOrNil E ([] : mvcc.Log)) $$ []
       · iunfold nxOrNil; ileft; ipureintro; rfl
       iapply (kv_txn_commit tp addr E γr cid mid todoCtxVal cd b F [] hp hx hk hsz) $$ [Hlt Hobj Hcl]

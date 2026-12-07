@@ -51,11 +51,11 @@ theorem regs_lookup (svs : List (EtcdGrove.client.SrvAt GF)) (ws : List (Loc × 
     (i : Nat) (sv : EtcdGrove.client.SrvAt GF) (w : Loc × v3rpc.WSrv GF)
     (h1 : svs[i]? = some sv) (h2 : ws[i]? = some w) :
     ([∗list] sv; w ∈ svs; ws, etcdstart.watchRegAt sv.addr w.1 sv.E sv.γr w.2 ∗
-      isServerRead w.1 sv.E sv.γr) ⊢
-      etcdstart.watchRegAt sv.addr w.1 sv.E sv.γr w.2 ∗ isServerRead w.1 sv.E sv.γr :=
+      isServerReadM sv.γr.kv.au w.1 sv.E sv.γr) ⊢
+      etcdstart.watchRegAt sv.addr w.1 sv.E sv.γr w.2 ∗ isServerReadM sv.γr.kv.au w.1 sv.E sv.γr :=
   BigSepL2.bigSepL2_lookup (Φ := fun (_ : Nat) (sv : EtcdGrove.client.SrvAt GF)
       (w : Loc × v3rpc.WSrv GF) => iprop(etcdstart.watchRegAt sv.addr w.1 sv.E sv.γr w.2 ∗
-      isServerRead w.1 sv.E sv.γr)) h1 h2
+      isServerReadM sv.γr.kv.au w.1 sv.E sv.γr)) h1 h2
 
 /-- **A member's watch facts** (`cluster3.memberWatch`, at the read names `γrc`): from its
 registration, its read view, its names the history's and the read update of one change per
@@ -64,7 +64,7 @@ theorem memberWatch_of_reg (γrc : ReadNames) (γk : KVNames) (sv : EtcdGrove.cl
     (w : Loc × v3rpc.WSrv GF) (hm : v3rpc.memberOf γrc.raft γrc.kv sv.γr)
     (hsv : kvSame sv.γr.kv γk) (hs : kvSame γrc.kv γk) (hlog : γrc.kv.log0 = [[], []])
     (hrb : receiptBound GF ≤ 2 ^ 62) :
-    etcdstart.watchRegAt sv.addr w.1 sv.E sv.γr w.2 ∗ isServerRead w.1 sv.E sv.γr ∗
+    etcdstart.watchRegAt sv.addr w.1 sv.E sv.γr w.2 ∗ isServerReadM sv.γr.kv.au w.1 sv.E sv.γr ∗
       kvReadAu γk (fun σ => iprop(⌜k8s_etcd3.OneChange σ⌝)) ⊢
       cluster3.memberWatch γrc w.1 sv.E ⟨sv.γr.kv.st, sv.γr⟩ w.2 := by
   unfold k8s_etcd3.OneChange
@@ -91,7 +91,7 @@ theorem memberWatch_of_reg (γrc : ReadNames) (γk : KVNames) (sv : EtcdGrove.cl
       sv.γr hsv hlog' hrb (by rw [← hE]; rfl) rfl
     rw [show (client.srvWEnv w.2 (etcdstart.srvWOf sv.E sv.γr false) sv.γr go!"" [] null null go!""
       null γk).R.E = sv.E from hE]
-    iapply srvKVInvs_of_read w.1 sv.E sv.γr $$ Hrd
+    iapply EtcdGrove.client.srvKVInvs_of_readM _ w.1 sv.E sv.γr $$ Hrd
   iexact Hau
 
 /-- The members' addresses in the watcher's list are theirs. -/
@@ -117,7 +117,7 @@ theorem wmemsOf_getD (svs : List (EtcdGrove.client.SrvAt GF)) (ws : List (Loc ×
 /-- The members' `Watch` streams at their addresses, from their registrations. -/
 theorem streams_of_regs : ∀ (svs : List (EtcdGrove.client.SrvAt GF)) (ws : List (Loc × v3rpc.WSrv GF)),
     ([∗list] sv; w ∈ svs; ws, etcdstart.watchRegAt sv.addr w.1 sv.E sv.γr w.2 ∗
-      isServerRead w.1 sv.E sv.γr) ⊢
+      isServerReadM sv.γr.kv.au w.1 sv.E sv.γr) ⊢
       [∗list] m ∈ wmemsOf svs ws, isGrpcStreamMd (Req := v3rpc.pbWatchRequest)
         (Rep := v3rpc.pbWatchResponse) m.1 go!"/etcdserverpb.Watch/Watch" (v3rpc.watchUp m.2.1)
         (fun md => v3rpc.watchSpec m.2.1 m.2.2 (auth.mdTokenOf md))
@@ -160,7 +160,7 @@ theorem clientWatchOk_of_regs [_root_.Perennial.errors.Assumptions] [_root_.Pere
       isPkgInit (PROP := IProp GF) pkg_id.context ∗ client.eofOk ∗
       isNewClient cl (svs.map EtcdGrove.client.SrvAt.addr) V ∗
       ([∗list] sv; w ∈ svs; ws, etcdstart.watchRegAt sv.addr w.1 sv.E sv.γr w.2 ∗
-        isServerRead w.1 sv.E sv.γr) ∗
+        isServerReadM sv.γr.kv.au w.1 sv.E sv.γr) ∗
       kvReadAu γk (fun σ => iprop(⌜k8s_etcd3.OneChange σ⌝)) ⊢
       k8s.clientWatchOk cl γk := by
   subst hV

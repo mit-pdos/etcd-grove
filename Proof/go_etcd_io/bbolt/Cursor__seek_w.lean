@@ -103,7 +103,7 @@ theorem Cursor.seek_w.wp_proofQ
     (hkv : Cursor.keyValue_w.specQ (GF := GF) (hG := hG))
     (hRP : internal.common.InBucket.RootPage.spec (GF := GF) (hG := hG)) :
     Cursor.seek_w.specQ (GF := GF) (hG := hG) := by
-  intro K tx r m q X bl c stk els0 key kb kr hloc hpm
+  intro K tx r m q X bl c stk els0 key kb kr hloc hpm hkat
   have hinl := inlSrcOK_of_bktLocalOK X bl hloc
   wp_start as ⟨Hw, Hc, Hs, Hcap, Hkey⟩
   obtain ⟨hlive, B, hB, -⟩ := id hloc
@@ -131,7 +131,7 @@ theorem Cursor.seek_w.wp_proofQ
   ihave Hw := Hback $$ [HIB Htx Hbks Hpage Hroot Hnodes Hib Hnm Hbm Hpo]
   · isimp only [objOwn]; iframe
   wp_apply hsw K tx r m q X bl B c _ [] B.ib.root' key kr kb hB hloc hpm hinl
-    (posOK_root X bl B hloc hB) (fun h => h) $$ [Hw Hc Hs Hcap Hkey]
+    (posOK_root X bl B hloc hB) (fun h => h) hkat $$ [Hw Hc Hs Hcap Hkey]
     as ⟨%stk', %path, %pids, Hw, Hc, Hs, Hcap, Hkey, %Hrt⟩
   · iframe
   obtain ⟨Hp, Hr, Hpos⟩ := Hrt
@@ -178,8 +178,8 @@ theorem Cursor.seek_w.wp_proof
     (hkv : Cursor.keyValue_w.specQ (GF := GF) (hG := hG))
     (hRP : internal.common.InBucket.RootPage.spec (GF := GF) (hG := hG)) :
     Cursor.seek_w.spec (GF := GF) (hG := hG) := by
-  intro K tx r m X bl c stk els0 key kb kr hloc hpm
-  have h := Cursor.seek_w.wp_proofQ hsw hkv hRP K tx r m 1 X bl c stk els0 key kb kr hloc hpm
+  intro K tx r m X bl c stk els0 key kb kr hloc hpm hkat
+  have h := Cursor.seek_w.wp_proofQ hsw hkv hRP K tx r m 1 X bl c stk els0 key kb kr hloc hpm hkat
   simp only [wtxWQ_one] at h
   exact h
 

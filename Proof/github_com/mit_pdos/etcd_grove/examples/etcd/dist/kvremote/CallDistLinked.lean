@@ -4,8 +4,8 @@ Lean-first (no Rocq counterpart).
 **`Call` across machines, linked** (P9; stage B′, 2026-11-28): the laws of `ClientCallDistLaws.lean` proved
 from the client's specs (`kv.Put.spec`, `kv.Get.spec`, `kv.Delete.spec`, `txn.Commit.spec`, `kv.Txn.spec`) at
 the client's `isKv` of the auth-off view (`isKv_of_kvClientAt`; `cl.Put` is `(*Client).Put` through the
-embedded `KV`, the field `kvClientAt` names, as `client_Put_kv`); then `Call_dist_holds`: `Call_dist.spec`,
-`Call_dist.wp_proof` at those laws, the client's linked specs and txnlin's linked helpers.
+embedded `KV`, the field `kvClientAt` names, as `client_Put_kv`), for the dist client's users of them; then
+`Call_dist_holds`: `Call_dist.spec`, `Call_dist.wp_proof` at txnwork's linked `Call`.
 -/
 module
 
@@ -263,7 +263,9 @@ theorem txn_Commit_dist_law_holds (hCommit : txn.Commit.spec (GF := GF) (hG := h
   · iframe Hlt Hobj
     iframe #
     isplitl []
-    · ipureintro; exact ⟨hp, hin⟩
+    · ipureintro; exact txnCommitPre_of_plain _ hp hin
+    isplitl []
+    · ipureintro; exact fun _ => KVOp.inWO_none _
     isplitl [Hau]; rotate_left
     · ipureintro; exact hsz
     simp only [intuitionisticallyIf, Bool.false_eq_true, ↓reduceIte]
@@ -272,6 +274,7 @@ theorem txn_Commit_dist_law_holds (hCommit : txn.Commit.spec (GF := GF) (hG := h
     cases hwr : (linkv.MIn.txn cs t e).isWrite
     · simp only [hwr, Bool.not_false] at hro
       simp only [Bool.false_eq_true, ↓reduceIte]
+      iright
       icases Hau with (%h | #h)
       · ileft; ipureintro; exact ⟨hro, h⟩
       · iright; ileft
@@ -282,9 +285,9 @@ theorem txn_Commit_dist_law_holds (hCommit : txn.Commit.spec (GF := GF) (hG := h
         iexact h
     · simp only [hwr, Bool.not_true] at hro
       simp only [↓reduceIte]
-      iright; iright
+      iright; iright; iright
       isplitl []
-      · ipureintro; exact ⟨hro, linkv.txnPlain_txnOf cs t e, KVOp.inWO_none _⟩
+      · ipureintro; exact ⟨hro, txn.txnPlainK_of_plain _ (linkv.txnPlain_txnOf cs t e)⟩
       iunfold kvOpAu1 at Hau
       iunfold kvAu1 at Hau
       iExactEq Hau; rfl
@@ -327,15 +330,9 @@ variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 variable [NaInvG GF]
 
-/-- **`Call` across machines**: `Call_dist.spec` from the laws above at the client's linked specs
-(`kv.Get.spec` serves both the get and the list), and txnlin's and the client's linked helpers. -/
+/-- **`Call` across machines**: `Call_dist.spec` from txnwork's linked `Call`. -/
 theorem Call_dist_holds [HasExt clockExt] [HasExt reflectExt] : Call_dist.spec (GF := GF) (hG := hG) :=
-  Call_dist.wp_proof context.wp_WithTimeoutBackground context.wp_ErrAny wp_vrOf wp_kvsFrom
-    wp_withKVs v3.wp_WithRange wp_cmpsFor wp_opsOf wp_thenOf wp_elseOf wp_txnRes wp_withRes
-    client.v3.txn.wp_If client.v3.txn.wp_Then client.v3.txn.wp_Else
-    (client_Get_dist_law_holds client.v3.kv.wp_Get) (client_List_dist_law_holds client.v3.kv.wp_Get)
-    (client_Put_dist_law_holds client.v3.kv.wp_Put) (client_Delete_dist_law_holds client.v3.kv.wp_Delete)
-    (client_Txn_dist_law_holds client.v3.kv.wp_Txn) (txn_Commit_dist_law_holds client.v3.txn.wp_Commit)
+  Call_dist.wp_proof wp_Call
 
 end linked
 

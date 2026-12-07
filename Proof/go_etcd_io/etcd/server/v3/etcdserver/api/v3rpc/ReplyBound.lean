@@ -13,9 +13,9 @@ bound grows with the budget (`kvReplyMax_mono`), so the cap's is the largest any
 (`kvReplyMax_le_cap`). The content-level bounds (`putResp_le_kvReplyMax`, ...) are step 1's (`ReplySize.lean`) at the
 workload's key and value bounds.
 
-**The certified log is within the workload** (`kvInv_inA`, beside `kvInv_keysA`): the KV invariant's `kvWork` keeps
+**The certified log is within the workload** (`kvInv_inA`, beside `kvInv_keysA`): the KV invariant's `kvWorkOff` keeps
 every committed entry within the pinned workload (`kvWlOk`), so the KV model of every committed raft prefix is within
-it (`kvModel_in`); with auth off the store's witness `E.Nx` is that model's (`srvKVInvs`' tie), so every log a handler
+it (`kvModel_in`); with auth off the store's witness `E.Nx` is that model's (`srvKVInvsOff`' tie), so every log a handler
 post certifies is within it (`srvKVInvs_logIn`).
 
 **The handler-level bounds**, over S6R's posts (their runtime cells, D12kv): a frozen reply at the post's response
@@ -329,18 +329,18 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 /-! ## The certified log within the workload -/
 
 /-- **A committed raft prefix's model is within the pinned workload** (`kvInv_keysA`'s counterpart): the KV
-invariant's work log within it (`kvWork`'s `kvWlOk` at the pin), the prefix's model a prefix's of it. -/
+invariant's work log within it (`kvWorkOff`'s `kvWlOk` at the pin), the prefix's model a prefix's of it. -/
 theorem kvInv_inA (γr : ReadNames) (A : List EntryModel) (w : KVWl) :
-    ⊢ kvInv (GF := GF) γr.raft γr.kv -∗ srvRaftLogInv γr.raft -∗ kvWlIs γr.kv (some w) -∗
+    ⊢ kvInvOff (GF := GF) γr.raft γr.kv -∗ srvRaftLogInv γr.raft -∗ kvWlIs γr.kv (some w) -∗
       srvRLogLb γr.raft A ={⊤}=∗ ⌜mvcc.LogIn w.keys w.valMax (kvModel γr.kv A)⌝ := by
   iintro #HkI #HrI #Hpin #HA
-  iunfold kvInv at HkI
+  iunfold kvInvOff at HkI
   icases HkI with ⟨#HkI, #HkISh⟩
   have HkvM := kvMainN_sub
   iinv HkI with >Hi Hclose
   icases Hi with ⟨%Lf, HLf, Hσ', %Hok', #Hw, HG⟩
   ihave #Hw2 := Hw
-  iunfold kvWork at Hw2
+  iunfold kvWorkOff at Hw2
   icases Hw2 with ⟨-, -, %wl, #Hpin0, %Hwl⟩
   ihave %Hag := kvWlIs_agree γr.kv wl (some w) $$ Hpin0 Hpin
   imod srvRLog_lb γr.raft (⊤ \ ↑kvMainN) srvRaftN_kvMainN
@@ -356,11 +356,11 @@ theorem kvInv_inA (γr : ReadNames) (A : List EntryModel) (w : KVWl) :
   exact kvModel_in γr.kv A' w (kvWlOk_prefix hA'L Hwl)
 
 /-- **A log the store's witness certifies is within the pinned workload** (auth off: the witness is the model's,
-`srvKVInvs`' tie `E.Nx = kvNxOff`). -/
+`srvKVInvsOff`' tie `E.Nx = kvNxOff`). -/
 theorem srvKVInvs_logIn (E : apply.AEnv GF) (γr : ReadNames) (w : KVWl) (l : mvcc.Log) :
-    ⊢ srvKVInvs E γr -∗ kvWlIs γr.kv (some w) -∗ E.Nx l ={⊤}=∗ ⌜mvcc.LogIn w.keys w.valMax l⌝ := by
+    ⊢ srvKVInvsOff E γr -∗ kvWlIs γr.kv (some w) -∗ E.Nx l ={⊤}=∗ ⌜mvcc.LogIn w.keys w.valMax l⌝ := by
   iintro #Hinvs #Hpin Hnx
-  iunfold srvKVInvs at Hinvs
+  iunfold srvKVInvsOff at Hinvs
   icases Hinvs with ⟨#HkI, -, #HrI, -, -, %hNx, -⟩
   ihave Hnx' : kvNxOff γr.raft γr.kv l $$ [Hnx]
   · rw [← hNx]; iexact Hnx
@@ -405,12 +405,12 @@ the post's response (`putRespRoC`, as the registered `send` holds it) has no unk
 the certified log after, `applyStep_prefix`). The post is given back. -/
 theorem putApplied_replyLe (E : apply.AEnv GF) (γr γw : ReadNames) (F : mvcc.Log) (o : OpFull)
     (Q : KVState → IProp GF) (resp : Loc) (r : w64) (w : KVWl) (n : Nat) :
-    ⊢ srvKVInvs E γr -∗ kvWlIs γr.kv (some w) -∗ v3rpc.putApplied E γw F o Q resp r ={⊤}=∗
+    ⊢ srvKVInvsOff E γr -∗ kvWlIs γr.kv (some w) -∗ v3rpc.putApplied E γw F o Q resp r ={⊤}=∗
       v3rpc.putApplied E γw F o Q resp r ∗
       □ ∀ c : EtcdPb.PutRespC, EtcdPb.putRespRoC resp c -∗ ⌜EtcdPb.putRespSize c ≤ kvReplyMax w n⌝ := by
   iintro #Hinvs #Hpin Hap
   ihave #Hinvs0 := Hinvs
-  iunfold srvKVInvs at Hinvs0
+  iunfold srvKVInvsOff at Hinvs0
   icases Hinvs0 with ⟨-, -, -, -, %Hew, -⟩
   have : ∀ l, Persistent (E.Nx l) := Hew.2.1.1
   iunfold v3rpc.putApplied at Hap
@@ -459,13 +459,13 @@ theorem putApplied_replyLe (E : apply.AEnv GF) (γr γw : ReadNames) (F : mvcc.L
 key-values the deleted range of the state (a sublist of it: at most `w.keys.length`, each within the workload). -/
 theorem deleteApplied_replyLe (E : apply.AEnv GF) (γr γw : ReadNames) (F : mvcc.Log) (o : OpFull)
     (Q : KVState → IProp GF) (resp : Loc) (r : w64) (w : KVWl) (n : Nat) :
-    ⊢ srvKVInvs E γr -∗ kvWlIs γr.kv (some w) -∗ v3rpc.deleteApplied E γw F o Q resp r ={⊤}=∗
+    ⊢ srvKVInvsOff E γr -∗ kvWlIs γr.kv (some w) -∗ v3rpc.deleteApplied E γw F o Q resp r ={⊤}=∗
       v3rpc.deleteApplied E γw F o Q resp r ∗
       □ ∀ c : EtcdPb.DelRangeRespC, EtcdPb.delRangeRespRoC resp c -∗
         ⌜EtcdPb.delRangeRespSize c ≤ kvReplyMax w n⌝ := by
   iintro #Hinvs #Hpin Hap
   ihave #Hinvs0 := Hinvs
-  iunfold srvKVInvs at Hinvs0
+  iunfold srvKVInvsOff at Hinvs0
   icases Hinvs0 with ⟨-, -, -, -, %Hew, -⟩
   have : ∀ l, Persistent (E.Nx l) := Hew.2.1.1
   iunfold v3rpc.deleteApplied at Hap
@@ -597,13 +597,13 @@ post's response (`rangeRespRoC`, as the registered `send` holds it) has no unkno
 `srvKVInvs_logIn`), so at most `w.keys.length` of them, each within its bounds. The post is given back. -/
 theorem rangeAnsOkM_replyLe (on : Bool) (E : apply.AEnv GF) (γr γq : ReadNames) (c : w64) (F : mvcc.Log)
     (o : OpFull) (resp : Loc) (r : w64) (Q : List EntryModel → IProp GF) (w : KVWl) (n : Nat) :
-    ⊢ srvKVInvs E γr -∗ kvWlIs γr.kv (some w) -∗ v3rpc.rangeAnsOkM on E γq c F o resp r Q ={⊤}=∗
+    ⊢ srvKVInvsOff E γr -∗ kvWlIs γr.kv (some w) -∗ v3rpc.rangeAnsOkM on E γq c F o resp r Q ={⊤}=∗
       v3rpc.rangeAnsOkM on E γq c F o resp r Q ∗
       □ ∀ cc : EtcdPb.RangeRespC, EtcdPb.rangeRespRoC resp cc -∗
         ⌜EtcdPb.rangeRespSize cc ≤ kvReplyMax w n⌝ := by
   iintro #Hinvs #Hpin Hans
   ihave #Hinvs0 := Hinvs
-  iunfold srvKVInvs at Hinvs0
+  iunfold srvKVInvsOff at Hinvs0
   icases Hinvs0 with ⟨-, -, -, -, %Hew, -⟩
   have : ∀ l, Persistent (E.Nx l) := Hew.2.1.1
   iunfold v3rpc.rangeAnsOkM at Hans
@@ -697,7 +697,7 @@ theorem respOpRoC_get_flat (km vm N : Nat) (s0 : List EtcdKv) (rv : w64) (s : Li
     ihave %Hf := kvsRoC_kvsIs_kv ps1 rc.kvs kvs $$ Hks HK
     ipureintro
     intro hu
-    obtain ⟨hl, hin⟩ := hsel kvs Hk
+    obtain ⟨hl, hin⟩ := hsel kvs Hk.1
     simp only [EtcdPb.respOpUfNil] at hu
     simp only [EtcdPb.respOpFlatIn]
     refine ⟨hu.1, hu.2.1, by rw [Hf.length_eq]; exact hl, ?_⟩
@@ -768,12 +768,12 @@ theorem txnReadAnsM_replyLe (on : Bool) (E : apply.AEnv GF) (γr γq : ReadNames
     (t : TxnModel) (Q : List EntryModel → IProp GF) (resp : Loc) (r : w64) (w : KVWl) (n : Nat)
     (hro : txn.txnReadonly t = true)
     (hn : t.thenOps.length ≤ n ∧ t.elseOps.length ≤ n) :
-    ⊢ srvKVInvs E γr -∗ kvWlIs γr.kv (some w) -∗ v3rpc.txnReadAnsM on E γq c F t Q resp r ={⊤}=∗
+    ⊢ srvKVInvsOff E γr -∗ kvWlIs γr.kv (some w) -∗ v3rpc.txnReadAnsM on E γq c F t Q resp r ={⊤}=∗
       v3rpc.txnReadAnsM on E γq c F t Q resp r ∗
       □ ∀ cc : EtcdPb.TxnRespC, EtcdPb.txnRespRoC resp cc -∗ ⌜EtcdPb.txnRespSize cc ≤ kvReplyMax w n⌝ := by
   iintro #Hinvs #Hpin Hans
   ihave #Hinvs0 := Hinvs
-  iunfold srvKVInvs at Hinvs0
+  iunfold srvKVInvsOff at Hinvs0
   icases Hinvs0 with ⟨-, -, -, -, %Hew, -⟩
   have : ∀ l, Persistent (E.Nx l) := Hew.2.1.1
   iunfold v3rpc.txnReadAnsM at Hans
@@ -1137,12 +1137,12 @@ theorem txnAppliedAns_replyLe (E : apply.AEnv GF) (γr γw : ReadNames) (F : mvc
     (Q : KVState → IProp GF) (resp : Loc) (r : w64) (w : KVWl) (n : Nat)
     (hfl : txn.opsFlat t.thenOps ∧ txn.opsFlat t.elseOps)
     (hn : t.thenOps.length ≤ n ∧ t.elseOps.length ≤ n) :
-    ⊢ srvKVInvs E γr -∗ kvWlIs γr.kv (some w) -∗ v3rpc.txnAppliedAns E γw F t Q resp r ={⊤}=∗
+    ⊢ srvKVInvsOff E γr -∗ kvWlIs γr.kv (some w) -∗ v3rpc.txnAppliedAns E γw F t Q resp r ={⊤}=∗
       v3rpc.txnAppliedAns E γw F t Q resp r ∗
       □ ∀ cc : EtcdPb.TxnRespC, EtcdPb.txnRespRoC resp cc -∗ ⌜EtcdPb.txnRespSize cc ≤ kvReplyMax w n⌝ := by
   iintro #Hinvs #Hpin Hans
   ihave #Hinvs0 := Hinvs
-  iunfold srvKVInvs at Hinvs0
+  iunfold srvKVInvsOff at Hinvs0
   icases Hinvs0 with ⟨-, -, -, -, %Hew, -⟩
   have : ∀ l, Persistent (E.Nx l) := Hew.2.1.1
   iunfold v3rpc.txnAppliedAns at Hans

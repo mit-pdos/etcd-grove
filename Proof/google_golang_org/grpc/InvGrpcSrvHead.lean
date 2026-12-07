@@ -130,10 +130,10 @@ theorem grpcMsgDecode_enc_head (c : w8) (rest : GoString) (hc : grpcHdr.msgByteO
   · simp [grpcMsgDecode]
   · rw [grpcMsgDecode, if_neg h37]; rfl
 
-/-- Both handler descriptions start with `e` (`"etcdserver: ..."`). -/
+/-- Every handler description starts with `e` (`"etcdserver: ..."`). -/
 theorem handlerDescs_head (d : GoString) (h : d ∈ handlerDescs) : d.head? = some (W8 101) := by
   simp only [handlerDescs, List.mem_cons, List.not_mem_nil, or_false] at h
-  rcases h with rfl | rfl <;> rfl
+  rcases h with rfl | rfl | rfl | rfl | rfl | rfl <;> rfl
 
 /-- The code's `grpc-status` is not `"0"` for a code `1` to `99`. -/
 theorem srvCodeStr_ne_zero (c : w32) (h0 : c ≠ 0) (h1 : uint.Z c < 100) : srvCodeStr c ≠ go!"0" := by

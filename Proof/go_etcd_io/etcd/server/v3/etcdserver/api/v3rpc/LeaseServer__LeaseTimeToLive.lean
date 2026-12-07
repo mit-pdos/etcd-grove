@@ -43,7 +43,7 @@ theorem v3rpc.LeaseServer.LeaseTimeToLive.wp_proof
     (hTog : v3rpc.togRPCError.spec (GF := GF) (hG := hG))
     (hFill : v3rpc.header.fill.spec (GF := GF) (hG := hG)) :
     v3rpc.LeaseServer.LeaseTimeToLive.spec (GF := GF) (hG := hG) := by
-  intro p s A cid mid E γl S ci cd tok r dq v n m
+  intro p s A cid mid E γl S ci cd tok au r dq v n m
   wp_start as ⟨#Hls, #HL, HS, HR, #Hctx, #Hlib, #HtokC, #Hnet, #Hcause, #Hpub, #Hllb, Hr⟩
   ihave #Hls' := Hls
   iunfold v3rpc.leaseServerAt at Hls'
@@ -220,7 +220,20 @@ theorem v3rpc.LeaseServer.LeaseTimeToLive.wp_proof
           · iexists [], []
             isplitr
             · iapply ownSlice_nil
-            iapply BigSepL2.bigSepL2_nil.2; itrivial
+            isplitr
+            · iapply BigSepL2.bigSepL2_nil.2; itrivial
+            -- no key returned: the check over none is the first check, weakened (TTL, 2026-12-07)
+            cases _hk : v.Keys'
+            · simp only [Bool.false_eq_true, ↓reduceIte]
+              itrivial
+            · simp only [↓reduceIte]
+              iunfold leaseCheckFrom at Hchk
+              iunfold leaseCheckFrom
+              icases Hchk with (H | ⟨%info, #Hb, -⟩)
+              · ileft; iexact H
+              · iright; iexists info; iframe Hb; iright
+                iapply (BigSepL.bigSepL_nil_intro (PROP := IProp GF) (P := iprop(True)))
+                itrivial
           iframe Hauth Hchk
           iright
           isplitr

@@ -101,15 +101,19 @@ theorem pbAuthUserAddRequestT_reqSat : (pbAuthUserAddRequestT (GF := GF)).ReqSat
   ihave %Hnn := typedPointsto_not_null $$ Hl
   icases typedPointsto_split _ _ _ $$ Hl with Hl
   simp only [TypedPointsto.typedPointstoDef]
-  icases Hl with ⟨-, HN, HP, HO, HH, -, -, -⟩
+  icases Hl with ⟨-, HN, HP, HO, HH, HUf, -, -⟩
   imod (typedPointsto_dfractional (GF := GF) _ m.name).dfractional_persist _ $$ HN with #HN
   imod (typedPointsto_dfractional (GF := GF) _ o).dfractional_persist _ $$ HO with #HO
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HUf with #HUf
+  ihave #Hpu := EtcdPb.pbUfRo_of_nil etcdserverpb.AuthUserAddRequest l $$ HUf
   imodintro
   iframe Hs
   isplitr [HP HH]
   · isplitr
     · ipureintro; exact Hnn
     iframe HN
+    isplitr
+    · iexists []; iexact Hpu
     iexists o
     iframe HO Ho
   iframe HP
@@ -155,16 +159,20 @@ theorem pbAuthUserGrantRoleRequestT_reqSat : (pbAuthUserGrantRoleRequestT (GF :=
   ihave %Hnn := typedPointsto_not_null $$ Hl
   icases typedPointsto_split _ _ _ $$ Hl with Hl
   simp only [TypedPointsto.typedPointstoDef]
-  icases Hl with ⟨-, HU, HR, -, -, -⟩
+  icases Hl with ⟨-, HU, HR, HUf, -, -⟩
   imod (typedPointsto_dfractional (GF := GF) _ m.1).dfractional_persist _ $$ HU with #HU
   imod (typedPointsto_dfractional (GF := GF) _ m.2).dfractional_persist _ $$ HR with #HR
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HUf with #HUf
+  ihave #Hpu := EtcdPb.pbUfRo_of_nil etcdserverpb.AuthUserGrantRoleRequest l $$ HUf
   imodintro
   iframe Hs
   isplitr
-  · unfold auth.userGrantRoleReqIs
-    isplitr
-    · ipureintro; exact Hnn
-    iframe HU HR
+  · isplitr
+    · unfold auth.userGrantRoleReqIs
+      isplitr
+      · ipureintro; exact Hnn
+      iframe HU HR
+    iexists []; iexact Hpu
   · ipureintro; trivial
 
 theorem pbAuthUserGrantRoleRequestT_wireLen_ok :
@@ -208,15 +216,19 @@ theorem pbAuthRoleAddRequestT_reqSat : (pbAuthRoleAddRequestT (GF := GF)).ReqSat
   ihave %Hnn := typedPointsto_not_null $$ Hl
   icases typedPointsto_split _ _ _ $$ Hl with Hl
   simp only [TypedPointsto.typedPointstoDef]
-  icases Hl with ⟨-, HN, -, -, -⟩
+  icases Hl with ⟨-, HN, HUf, -, -⟩
   imod (typedPointsto_dfractional (GF := GF) _ m).dfractional_persist _ $$ HN with #HN
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HUf with #HUf
+  ihave #Hpu := EtcdPb.pbUfRo_of_nil etcdserverpb.AuthRoleAddRequest l $$ HUf
   imodintro
   iframe Hs
   isplitr
-  · unfold auth.roleAddReqIs
-    isplitr
-    · ipureintro; exact Hnn
-    iframe HN
+  · isplitr
+    · unfold auth.roleAddReqIs
+      isplitr
+      · ipureintro; exact Hnn
+      iframe HN
+    iexists []; iexact Hpu
   · ipureintro; trivial
 
 theorem pbAuthRoleAddRequestT_wireLen_ok :
@@ -301,18 +313,22 @@ theorem pbAuthRoleGrantPermissionRequestT_reqSat :
   ihave %Hnn := typedPointsto_not_null $$ Hl
   icases typedPointsto_split _ _ _ $$ Hl with Hl
   simp only [TypedPointsto.typedPointstoDef]
-  icases Hl with ⟨-, HN, HP, -, -, -⟩
+  icases Hl with ⟨-, HN, HP, HUf, -, -⟩
   imod (typedPointsto_dfractional (GF := GF) _ m.1).dfractional_persist _ $$ HN with #HN
   imod (typedPointsto_dfractional (GF := GF) _ p).dfractional_persist _ $$ HP with #HP
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HUf with #HUf
+  ihave #Hpu := EtcdPb.pbUfRo_of_nil etcdserverpb.AuthRoleGrantPermissionRequest l $$ HUf
   imodintro
   iframe Hs
   isplitr
-  · unfold auth.roleGrantPermissionReqIs
-    isplitr
-    · ipureintro; exact Hnn
-    iframe HN
-    iexists p
-    iframe HP Hp
+  · isplitr
+    · unfold auth.roleGrantPermissionReqIs
+      isplitr
+      · ipureintro; exact Hnn
+      iframe HN
+      iexists p
+      iframe HP Hp
+    iexists []; iexact Hpu
   · ipureintro; trivial
 
 theorem pbAuthRoleGrantPermissionRequestT_wireLen_ok :
