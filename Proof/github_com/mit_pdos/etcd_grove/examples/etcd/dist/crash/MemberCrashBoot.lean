@@ -137,7 +137,8 @@ first generation's keep fixed, `memberKeepFOf` (the slot's `.first` phases), so 
 crash (P4-1's gap 2). Over named hypotheses only:
 * `hboot`: P3's boot (`memberGen_boot.law`);
 * `hcrash`: the crash law at the keep with the stopped case (P6, `memberGenS_crash_law_holds` at `etcdCQ`);
-* `hNS`: the crash-aware `NewServer` law (`NewServer.crashAware_dist.law`, CS-8; discharged by the crash-aware
+* `hNSF`, `hNSC`: `NewServer`'s gated law `NewServer.arm.law` at the slot, its `fresh` and `crashed` cases (hNS H1; until
+  then `hNS`, every case; until M3 the crash-aware `NewServer` law `NewServer.crashAware_dist.law`, CS-8; discharged by the crash-aware
   canonical proof (A)) at the member's slot keeps;
 * `hServe`: the canonical dist `Serve` (`Serve_dist.specCanon`, the lessor name a binder: lessor option (3), at a
   fresh `γl` from `lease.lessorSlot_alloc`);
@@ -147,7 +148,7 @@ No stop law (route (c): the member never stops; `holdForever`). (P4-16) Proved: 
 `memberGenSlot` (allocated with `memberGen` before the run, its token `γh` to the crash handler) and the crash
 handler (`memberKeepS_of_genSlot`, then `hcrash` at `atCtx L'`). (P4-17) Proved: the run up to `MainLogger`'s call (registration rights, package initialization, the deployment's literal, `MainDeployment.wp_runR` → `MainDeploymentLogger.wp_runR`); the `sorry` is that call, `hML`: `MainLogger(cv, lg)` from the generation's address facts, the cluster's facts and the generation slot. The plan: the boot allocates the slot `srvKeepInv`
 (at `.first false false false` from the fresh areas and raft's initial state, or `.restart false` from the image),
-runs `NewServer` by `hNS`, `Start` at `K = true` (`isServerBuiltC_of_gapK`), `Serve` by `hServe`, `holdForever`;
+runs `NewServer` by `hNSF`/`hNSC`, `Start` at `K = true` (`isServerBuiltC_of_gapK`), `Serve` by `hServe`, `holdForever`;
 the slot's crash token `token γt` (`srvKeepInv_alloc`) goes to the crash handler, which opens the slot with it and
 closes it on its crashed side (`memberKeepS_of_srvKeepInv`: its own `£ 1` strips the later, the slot's `£ 2` pays
 `memberKeepS` and `hcrash`), then `hcrash`. The other callees by their
@@ -176,12 +177,18 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
         KeepB KeepBc)
       etcdCQ)
     -- (one-spec M3, 2026-12-06) `NewServer`'s one triple at the generation's keep slot (`NewServer.arm.law` at the
-    -- custody `.gen … L …` tied to the instance's `L`); until then `NewServer.crashAware_dist.law`
-    (hNS : ∀ (L : GooseLocalGS etcdDistGF) (γph γt : GName) (kr : SrvKeepKey etcdDistGF) (ds : DirState),
+    -- custody `.gen … L …` tied to the instance's `L`); until then `NewServer.crashAware_dist.law`; (hNS H1,
+    -- 2026-12-07) its `fresh` and `crashed` cases (`(gen, stopped)` is proved, `NewServer.arm_law_gen_stopped`)
+    (hNSF : ∀ (L : GooseLocalGS etcdDistGF) (γph γt : GName) (kr : SrvKeepKey etcdDistGF) (ctxs : List (List w8)),
       NewServer.arm.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)
         (.gen ⟨inferInstance, inferInstance, inferInstance⟩ L γph γt kr
           (memberCrash.memberKbOf (memberIdD d i) KeepB) (memberCrash.memberKbcOf (memberIdD d i) KeepBc))
-        ds)
+        (.fresh ctxs))
+    (hNSC : ∀ (L : GooseLocalGS etcdDistGF) (γph γt : GName) (kr : SrvKeepKey etcdDistGF) (w : DirImage),
+      NewServer.arm.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)
+        (.gen ⟨inferInstance, inferInstance, inferInstance⟩ L γph γt kr
+          (memberCrash.memberKbOf (memberIdD d i) KeepB) (memberCrash.memberKbcOf (memberIdD d i) KeepBc))
+        (.crashed w))
     (hServe : ∀ L : GooseLocalGS etcdDistGF, Serve_dist.specCanon (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
     (wp_MarshalBoot : ∀ L : GooseLocalGS etcdDistGF,
       proto.MarshalBootConfChange.spec (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
@@ -316,7 +323,7 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
           rw [← etcdAddrAt_eq_W]; iexact Ha
         iapply HΦ; itrivial
       -- P4's remaining goal (P4-18): the `NewServer` step at `K = true`, `γl`, from the lessor half and slot and
-      -- the generation slot (P4-15 (b): open the slot, `hboot`, the keep slot by arm, `hNS`, close at booted)
+      -- the generation slot (P4-15 (b): open the slot, `hboot`, the keep slot by arm, `hNSF`/`hNSC`, close at booted)
       ihave HNS : server.MainLogger.nsStepC (GF := etcdDistGF) (hG := hG) true (fun _ => True) cv lg
           (d.members.map peerOf) γn (memberIdD d i) .none (c.view false) $$ [Hslot' Htkb Hlc4]
       · -- (P4-21) P4-15 (b): at `NewServer`'s step, with `notCrashed`, open the generation slot; the booted arm is
@@ -341,7 +348,7 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
           -- P4's remaining goal (P4-21): per arm of P3's boot, the keep slot (first start: `srvKeepFirst_alloc`
           -- from `memberBoot`'s raft state, vacancy and snapshot map and `wal.bootResLeftD`; restart:
           -- `srvCrashImage_splitK` then `srvKeepRestart_alloc` at the key `srvKeyR ρo γm D`, `srvKeyR_at`), the
-          -- slot closed at its booted arm (`£ 1 ∗ token γb`), then `hNS` at the arm and `isServerBuiltC_of_gapK`
+          -- slot closed at its booted arm (`£ 1 ∗ token γb`), then `hNSF`/`hNSC` at the arm and `isServerBuiltC_of_gapK`
           icases Hb with (⟨%ρ, %E₀, %Φs, %r, %Hkc, Hmb, Hwb⟩ | Hb)
           · -- (P4-22, P4-24) a first start: the keep slot at `.first false false false`, the key `srvKeyF ρ`
             iunfold etcdstart.memberBoot at Hmb
@@ -483,7 +490,7 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
                 (.gen ⟨inferInstance, inferInstance, inferInstance⟩ ⟨fl, lctx, nh, gs, th, cr⟩ γph γt (srvKeyF ρ)
                   (memberCrash.memberKbOf (memberIdD d i) KeepB) (memberCrash.memberKbcOf (memberIdD d i) KeepBc))
                 (.fresh (distCtxs d)) :=
-              hNS ⟨fl, lctx, nh, gs, th, cr⟩ γph γt (srvKeyF ρ) (.fresh (distCtxs d))
+              hNSF ⟨fl, lctx, nh, gs, th, cr⟩ γph γt (srvKeyF ρ) (distCtxs d)
             (try wp_auto)
             -- (P4-29) back to the hypotheses' form of the configuration (`wp_auto` reduced `configOf`'s fields):
             -- at the reduced form, `wp_apply`'s unification with the spec runs out of memory
@@ -733,7 +740,7 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
           · -- P4's remaining goal (P4-24), restart: from `Hb` (`memberRestartBoot γ' ρ E₀ Φs id ∗ srvCrashImage γ' ρo
             -- id (memberCfgD d i).DataDir'`, `γ' = { c.γ with reg := r }`, `restartNames ρo ρ`, `kvCongr`), `Hlc3`,
             -- `Htkb`, `Hnc`, `Hclose`, the lessor half/slot: `srvCrashImage_splitK`, `srvKeepRestart_alloc` at
-            -- `srvKeyR ρo γm D`, close `Hclose` at the booted arm, then `hNS … .crash` and `isServerBuiltC_of_gapK`
+            -- `srvKeyR ρo γm D`, close `Hclose` at the booted arm, then `hNSC` and `isServerBuiltC_of_gapK`
             -- for `WP NewServer(cfg) {{ Φ' }}`
             -- (P4-33) the image split, the keep slot at `.restart false false` (key `srvKeyR ρo γm D`), the
             -- generation slot closed at its booted arm
@@ -872,7 +879,7 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
                 (.gen ⟨inferInstance, inferInstance, inferInstance⟩ ⟨fl, lctx, nh, gs, th, cr⟩ γph γt (srvKeyR ρo γm D)
                   (memberCrash.memberKbOf (memberIdD d i) KeepB) (memberCrash.memberKbcOf (memberIdD d i) KeepBc))
                 (.crashed ⟨ρo, S, σ, ix, A, D, mb, Mi⟩) :=
-              hNS ⟨fl, lctx, nh, gs, th, cr⟩ γph γt (srvKeyR ρo γm D) (.crashed ⟨ρo, S, σ, ix, A, D, mb, Mi⟩)
+              hNSC ⟨fl, lctx, nh, gs, th, cr⟩ γph γt (srvKeyR ρo γm D) ⟨ρo, S, σ, ix, A, D, mb, Mi⟩
             (try wp_auto)
             rw [show memberCfg
                   { Name' := m.name, Peer' := m.peer, Client' := m.client, Cluster' := cl, Token' := d.token,
@@ -912,7 +919,10 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
             -- URLs, with `bootContract`'s ties: the deployment's facts as for the first start
             -- (`bootPremiseDist_of_specDist`: `BootGoD.go`) and the compactor off (retention 0)
             have hCCi : isPkgInit (PROP := IProp etcdDistGF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ⊢
-                MemberDir.bootContract (GF := etcdDistGF) iprop(emp) cfgv
+                MemberDir.bootContract (GF := etcdDistGF)
+                  (.gen ⟨inferInstance, inferInstance, inferInstance⟩ ⟨fl, lctx, nh, gs, th, cr⟩ γph γt (srvKeyR ρo γm D)
+                    (memberCrash.memberKbOf (memberIdD d i) KeepB) (memberCrash.memberKbcOf (memberIdD d i) KeepBc))
+                  iprop(emp) cfgv
                   ⟨[httpURL m.peer], [httpURL m.client], M, iuOf (gmsD d)⟩
                   { (memberClD c d boot).γ with reg := r } (memberIdD d i) (2 ^ 48 - 1) (dirD d)
                   (.crashed ⟨ρo, S, σ, ix, A, D, mb, Mi⟩) := by
