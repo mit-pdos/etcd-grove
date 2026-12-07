@@ -241,6 +241,20 @@ inode. `γc`'s shot records it, so that the arm ties the slot's witness to its p
 def srvOpenKey (k : SrvKN GF) : SrvOpenKeyT := (walHKey k.h, k.cid, k.i0, k.J, k.jd)
 end openKey
 
+section keepCtx
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+
+/-- **The file system extension's instances** a run over the keep slot needs (M0 decision 2): `srvKeepInv`'s and the
+keep rows' context (`SrvKeep.lean`'s section `keepDefs`), carried by `SrvCustody.gen` so that a solo user's context
+has none (as `WalA` packs its own). (hNS H3, 2026-12-07: moved down here from `MemberDir.lean`, for
+`bootstrapContractK`.) -/
+structure SrvKeepCtx where
+  ext : ExtSemantics Fs.fsExt
+  semOk : Fs.FsSemOk (S := ext)
+  has : HasExt Fs.fsExt
+
+end keepCtx
+
 section keepDefs
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]

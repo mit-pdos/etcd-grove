@@ -105,13 +105,7 @@ def srvModeOk : DirState → KVNames → Prop
   | .stopped _, kv => kv.au = false ∧ kv.lm ≠ .revocable
   | .crashed _, kv => kv.au = false ∧ kv.lm ≠ .revocable
 
-/-- **The file system extension's instances** a run over the keep slot needs (M0 decision 2): `srvKeepInv`'s and the
-keep rows' context (`SrvKeep.lean`'s section `keepDefs`), carried by `SrvCustody.gen` so that a solo user's context
-has none (as `WalA` packs its own). -/
-structure SrvKeepCtx where
-  ext : ExtSemantics Fs.fsExt
-  semOk : Fs.FsSemOk (S := ext)
-  has : HasExt Fs.fsExt
+-- (hNS H3, 2026-12-07) `SrvKeepCtx` moved down to `SrvKeep.lean` (`bootstrapContractK` takes it), unchanged.
 
 /-- **Who holds the member's data directory during the call**: the caller (`solo`: the directory is the call's,
 nothing crashes it), or the generation's keep slot (`gen X L γph γt kr KbL KbcL`: `srvKeepInv` at the generation `L`
