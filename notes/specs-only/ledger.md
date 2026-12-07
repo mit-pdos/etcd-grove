@@ -8,6 +8,22 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-07: `srvBoot` carries `⌜(dir, sn.dir) ∈ R⌝`: the server's directory is a root of the shared tree (#88 W3d gap 1; helper H71; decided, OK coordinator-E #88 7470263605)
+
+- **Spec.** etcdapi's server vocabulary (`Proof/github_com/mit_pdos/etcd_grove/examples/bbolt/etcdapi/SrvInv.lean`):
+  `srvBoot sn dir`, `Server.spec`'s pre. No spec-plan counterpart (the workload is this repository's).
+- **Defect.** `Server`'s proof gives the directory's path at the whole fraction to `s.mu`'s resource (`srvMuR … 1`) and
+  another share to `s.snapMu`'s (`snapRes`), while `Open` takes `srvBoot`'s share at `dq`; a path with components holds
+  a fraction of each component's claim (`osSpine`), so they fit only if the directory is a root (`Fs.osPathS_root`).
+  `srvBoot` did not say so: H70's proof isolated it as the gap lemma `gap_dirRoot` (`sorry`).
+- **Evidence.** True of every generation: the first's start makes `dir` a root (`srvGen`'s `⌜(dir, sn.dir) ∈ R⌝`,
+  `Start.lean`, from the top-level start condition), and `srvCrash.law` keeps the roots (`sn'.dir = sn.dir`, the same `R`);
+  both producers of `srvBoot` (`srvGen0_alloc`, `srvCrash_law_holds`) have the fact.
+- **Change.** `srvBoot`'s existential gains the pure conjunct `⌜(dir, sn.dir) ∈ R⌝` beside `Fs.osPathS R dir dq sn.dir`;
+  the producers put it in, `Server`'s proof uses it, `gap_dirRoot` removed. Rejected: shrinking `srvMuR`'s and
+  `snapRes`'s path shares to fit beside `Open`'s (more fraction bookkeeping, for a fact the deployment gives).
+- **Decision.** OK coordinator-E #88 7470263605.
+
 ## 2026-12-06: W5's defrag vocabulary: `SrvCell.lent` records the log, the `closed` phase holds `fileHoldsMDurCI`, five new laws (`srvLend`, `srvUnlend`, `srvClose`, `srvRename`, `srvReopenAU`) (#88 W5; helper H64, texts H62; decided, OK coordinator-E #88 7467189490)
 
 - **Spec.** etcdapi's server vocabulary (`Proof/github_com/mit_pdos/etcd_grove/examples/bbolt/etcdapi/SrvInv.lean`):
