@@ -1,13 +1,13 @@
 /- Lean-first (no Rocq counterpart). The proof of `cacheGen` (`Spec/.../dist/client/cacheGen.lean`): the closure
-reads `w` (read-only once the closure is built); a writer's input is a Put of `etcdstart.Gen(txnwork.Keys())`'s
-key and value (`GenKv wks`, so `GenIn`: `genIn_key`), a reader's a get of `cacheKey`'s key. -/
+reads `w` (read-only once the closure is built); a writer's input is a Put of `txnwork.Keys()[n % 1024]` and
+`txnwork.Vals()[n / 1024 % 8]` (`cachePutM k v`: `genIn_cachePut`, `cacheG_put`), a reader's a get of
+`cacheKey`'s key (`cacheRangeM k`: `genIn_cacheRange`); both inputs' slices are nil (`inOwn_cacheLeaf`). -/
 module
 
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.cacheGen
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.cacheKey
 public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Keys
-public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Gen
-public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.GenLemmas
+public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Vals
 public import Perennial.Proof.github_com.goose_lang.primitive.Link
 
 @[expose] public section
@@ -18,9 +18,8 @@ namespace Perennial
 namespace EtcdGrove
 namespace etcd_dist_client
 
-open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode Net EtcdGrove.etcd_txnlin etcdstart
+open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode Net EtcdGrove.etcd_txnlin
 open github_com.mit_pdos.etcd_grove.examples.lib.txnwork
-open github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt]
@@ -31,14 +30,11 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client
 
 set_option maxHeartbeats 1600000 in
 theorem cacheGen.wp_proof (wp_Keys : Keys.spec (GF := GF) (hG := hG))
-    (wp_Gen : etcdstart.Gen.spec (GF := GF) (hG := hG))
+    (wp_Vals : Vals.spec (GF := GF) (hG := hG))
     (wp_cacheKey : cacheKey.spec (GF := GF) (hG := hG)) :
     cacheGen.spec (GF := GF) (hG := hG) := by
   intro w hw
   wp_start as #Hpk
-  ihave #Pes : isPkgInit (PROP := IProp GF)
-      pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart $$ []
-  · iPkgInit
   wp_alloc_auto
   wp_pures
   wp_alloc_auto
@@ -51,23 +47,52 @@ theorem cacheGen.wp_proof (wp_Keys : Keys.spec (GF := GF) (hG := hG))
   iintro %Φ' %Hid HΦ'
   wp_auto
   wp_if_destruct
-  · -- a writer: a Put of `Gen`'s key and value
+  · -- a writer: a Put of a key of `Keys()` and a value of `Vals()`
     wp_apply wp_Keys as %ksl ⟨Hk, -⟩
-    imod ownSlice_persist _ _ _ $$ Hk with #Hk
-    wp_apply (wp_Gen ksl wks (by decide) (by decide)) as %p %Hp
-    · iframe #
+    wp_apply wp_Vals as %vsl ⟨Hv, -⟩
+    wp_apply github_com.goose_lang.primitive.wp_RandomUint64 as %n _
+    ihave %Hkl := ownSlice_len $$ Hk
+    ihave %Hvl := ownSlice_len $$ Hv
+    have hwl : wksL.length = 1024 := by simp [wksL]
+    have hvl : valsL.length = 8 := by simp [valsL]
+    have hkl : ksl.len = W64 1024 := by
+      have := Hkl.1; rw [hwl] at this; word
+    have hvl' : vsl.len = W64 8 := by
+      have := Hvl.1; rw [hvl] at this; word
+    (try wp_auto)
+    rw [hkl]
+    simp only [show ¬ uint.Z (W64 1024) = 0 from by decide, ↓reduceIte]
+    (try wp_auto)
+    have hk3 : 0 ≤ sint.Z (n % W64 1024) ∧ sint.Z (n % W64 1024) < sint.Z ksl.len := by
+      rw [hkl]; constructor <;> word
+    rw [ite_eq_left_of_eq_true _ _ (eq_true hk3)]
+    list_elem wksL (sint.Z (n % W64 1024)).toNat as k
+    wp_apply wp_load_slice_index _ _ wksL _ k hk3.1 $$ [Hk] as Hk
+    · iframe; ipureintro; exact Hk_lookup
+    (try wp_auto)
+    rw [hkl]
+    simp only [show ¬ uint.Z (W64 1024) = 0 from by decide, ↓reduceIte]
+    (try wp_auto)
+    rw [hvl']
+    simp only [show ¬ uint.Z (W64 8) = 0 from by decide, ↓reduceIte]
+    (try wp_auto)
+    have hv3 : 0 ≤ sint.Z (n / W64 1024 % W64 8) ∧ sint.Z (n / W64 1024 % W64 8) < sint.Z vsl.len := by
+      rw [hvl']; constructor <;> word
+    rw [ite_eq_left_of_eq_true _ _ (eq_true hv3)]
+    list_elem valsL (sint.Z (n / W64 1024 % W64 8)).toNat as v
+    wp_apply wp_load_slice_index _ _ valsL _ v hv3.1 $$ [Hv] as Hv
+    · iframe; ipureintro; exact Hv_lookup
     (try wp_auto)
     iapply HΦ'
     imodintro
     unfold cacheInOk
-    ipureintro
-    unfold CacheIn
-    rw [ite_cond_eq_true _ _ (eq_true (by word))]
-    refine ⟨_, rfl, genIn_key _ (fun _ => Hp.1) (Or.inr (Or.inr (Or.inl rfl))) ?_, ?_⟩
-    · have h := Hp.2
-      simp only [genVals, List.mem_cons, List.not_mem_nil, or_false] at h
-      rcases h with h | h | h | h <;> simp only [h] <;> decide
-    · exact ⟨p.Key', p.Val', by simp [decIn]⟩
+    iexists _, cachePutM k v
+    isplitr
+    · ipureintro
+      rw [ite_eq_left_of_eq_true _ _ (eq_true (by word))]
+      exact ⟨rfl, genIn_cachePut (List.mem_of_getElem? Hk_lookup) (List.mem_of_getElem? Hv_lookup),
+        cacheG_put⟩
+    · iapply (inOwn_cacheLeaf _ _ ?_ ?_ ?_ ?_ ?_) <;> rfl
   · -- a reader: a get of `cacheKey`'s key
     wp_apply github_com.goose_lang.primitive.wp_RandomUint64 as %n _
     wp_apply wp_cacheKey n as %k %Hk
@@ -75,14 +100,15 @@ theorem cacheGen.wp_proof (wp_Keys : Keys.spec (GF := GF) (hG := hG))
     iapply HΦ'
     imodintro
     unfold cacheInOk
-    ipureintro
-    unfold CacheIn
-    rw [ite_cond_eq_false _ _ (eq_false (by word))]
-    refine ⟨_, k, rfl, genIn_key _ (fun _ => Hk) (Or.inl rfl) (by simp), by simp [decIn]⟩
+    iexists _, cacheRangeM k
+    isplitr
+    · ipureintro
+      rw [ite_eq_right_of_eq_false _ _ (eq_false (by word))]
+      exact ⟨rfl, genIn_cacheRange Hk, k, rfl⟩
+    · iapply (inOwn_cacheLeaf _ _ ?_ ?_ ?_ ?_ ?_) <;> rfl
 
 end proof
 
 end etcd_dist_client
 end EtcdGrove
 end Perennial
--- 

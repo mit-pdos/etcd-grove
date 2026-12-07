@@ -590,7 +590,7 @@ theorem t1_reads (k v : GoString) (r : w64) (s : List EtcdKv) (skip : Bool) (m :
     unfold opRespRel at h
     split at h
     · intro kv hkv; simp_all
-    obtain ⟨-, kvs', hk, rfl⟩ := h
+    obtain ⟨-, ⟨kvs', hk, rfl⟩, -⟩ := h
     intro kv hkv
     obtain ⟨w, hw, rfl⟩ := List.mem_map.1 hkv
     obtain ⟨u, hu, hue⟩ := rangeKvsOk_keys _ _ _ hk w hw

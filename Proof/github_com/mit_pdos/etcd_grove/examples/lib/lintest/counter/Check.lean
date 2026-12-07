@@ -47,7 +47,9 @@ theorem Check.wp_proof
   wp_apply wp_New as %c ⟨%γ, #Hc, Hs⟩
   wp_apply wp_Model as %m #Hm
   ihave #Happ := wp_Apply γ c $$ Hpkg Hc
-  wp_apply wp_Run w64 counterS m _ _ clock counterInOk (counterState γ) clockVal t0 ∅ Eclk clients ops dur
+  ihave #HmF := lintest.isModel_const _ m $$ Hm
+  ihave #HappF := lintest.applySpec_const _ _ _ _ _ $$ Happ
+  wp_apply wp_Run w64 (lintest.LinFam.const counterS) m _ _ clock counterInOk (counterState γ) clockVal t0 ∅ Eclk clients ops dur
     (by simp) HN H0 H31 Hops Hmul $$ [Hs Ht0]
   · iframe
     iframe #

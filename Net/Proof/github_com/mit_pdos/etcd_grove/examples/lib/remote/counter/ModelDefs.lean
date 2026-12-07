@@ -503,7 +503,7 @@ theorem cS_step {GF : BundledGFunctors} (S : linkv.PSet w64 Bool) (b u : Bool) (
 
 /-- **porcupine's model is the pending-writes model** of the far side's store `cR γ`. -/
 theorem cS_pendDec {GF : BundledGFunctors} [AllG GF] (γ : GName) :
-    PendDec (cR (GF := GF) γ) (cS (GF := GF)) :=
+    PendDecV (cR.vals (GF := GF) γ) (cS (GF := GF)) :=
   .ofTotal (fun _ => rfl) {
   init := rfl
   ok s i o := cS_step s i false o

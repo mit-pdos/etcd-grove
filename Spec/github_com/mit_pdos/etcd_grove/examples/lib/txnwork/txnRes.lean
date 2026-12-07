@@ -1,13 +1,16 @@
 /- Lean-first (no Rocq counterpart).
 
-`txnRes(ops, resps)` (etcd_txnlin.go): a new slice of a transaction's results, from its branch's
-operations `ops` (decoding to `mops`) and the reply's responses (`opRespsMsg ps ms`, which answer
-the operations as the server ran them, with results `rs`: `opRespsRel`): the model's results
-(`linkv.resOf`), as `call` builds them (`encRes`).
+`txnRes(in, t, ok, resps)` (txnwork.go): a new slice of a transaction's results, from the input `in`
+(holding `m`), the transaction `t` (holding `tm`) that gave the responses, its verdict `ok`, and the
+responses `resps` (`opRespsMsg ps ms`), each of its operation's kind (`RespsOk`, nested ones too):
+`txnResL m tm ok ms` (one per response, a nested transaction's followed by its own), read-only.
+Restated 2026-12-06 (kvscw, #84) over the extended model (nested transactions; until then
+`linkv.resOf` of a flat transaction's results).
 -/
 module
 
-public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Calls
+public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.TxnResDefs
+public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Defs
 
 @[expose] public section
 
@@ -28,15 +31,15 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Assu
 
 /-- See the file header. -/
 abbrev txnRes.spec : Prop :=
-  ∀ (osl : GoSlice) (ops : List TOp) (mops : List (linkv.MOp GoString GoString)) (rsl : GoSlice)
-    (ps : List Loc) (rs : List TxnOpResult) (ms : List OpRespM),
-  decAll decTOp ops = some mops → client.opRespsRel false (mops.map linkv.tOpOf) rs ms →
+  ∀ (x : Input) (m : InM) (t : tx) (tm : TxM) (ok : Bool) (sl : GoSlice) (ps : List Loc)
+    (ms : List OpRespM),
+  RespsOk m tm.idx (branchL tm ok) 0 ms →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.txnwork ∗
-      osl ↦*□ ops ∗ rsl ↦*□ ps ∗ opRespsMsg ps ms }}
-    (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.txnwork.txnRes)) (Val #osl))
-      (Val #rsl))
-  {{ (out : GoSlice), RET #out; out ↦* ((rs.map linkv.resOf).map encRes) ∗
-      ownSliceCap TRes out (DFrac.own 1) }}
+      inOwn x m ∗ txOwn t tm ∗ sl ↦*□ ps ∗ opRespsMsg ps ms }}
+    (App (App (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.txnwork.txnRes))
+      (Val #x)) (Val #t)) (Val #ok)) (Val #sl))
+  {{ (out : GoSlice), RET #out; ∃ rs : List TRes, out ↦*□ rs ∗
+      [∗list] r;rm ∈ rs;(txnResL m tm ok ms), tresOwn r rm }}
 
 end spec
 

@@ -30,7 +30,7 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client
 theorem checkCacheLin.wp_proof (wp_Model : Model.spec (GF := GF) (hG := hG))
     (wp_COV : porcupine.CheckOperationsVerbose.spec (GF := GF) (hG := hG)) :
     checkCacheLin.spec (GF := GF) (hG := hG) := by
-  intro osl hs hh hlin
+  intro osl hs L hh hlin
   wp_start as ⟨#Hops, #Hio⟩
   ihave #Hcc : _root_.Perennial.context.isClosedchanInit (GF := GF) $$ []
   · iapply _root_.Perennial.context.isClosedchanInit_of_init
@@ -40,14 +40,13 @@ theorem checkCacheLin.wp_proof (wp_Model : Model.spec (GF := GF) (hG := hG))
   ihave #Ppc : isPkgInit (PROP := IProp GF) pkg_id.github_com.anishathalye.porcupine $$ []
   · iPkgInit
   wp_auto
-  wp_apply wp_Model as %m ⟨%Hp, #Hi, %Hsc, #Hs, #Heh⟩
-  ihave #Hm : isModel (linkvtxnS (GF := GF)) m $$ []
+  wp_apply wp_Model as %m ⟨%Hp, #Hmod⟩
+  icases Hmod $$ %L with ⟨#Hi, #Hs, #Heh⟩
+  ihave #Hm : isModel (linkvtxnS (GF := GF) L) m $$ []
   · iapply isModel_of_step
     iframe Hi Hs Heh
-    isplitr
-    · ipureintro; exact Hp
-    ipureintro; exact Hsc
-  wp_apply wp_COV _ (linkvtxnS (GF := GF)) m osl hs DFrac.discard (W64 0) as %r %info ⟨%Hr, -⟩
+    ipureintro; exact ⟨Hp.1, Hp.2.1, Hp.2.2⟩
+  wp_apply wp_COV _ (linkvtxnS (GF := GF) L) m osl hs DFrac.discard (W64 0) as %r %info ⟨%Hr, -⟩
   · iframe #; ipureintro; exact hh
   have hok : r = go!"Ok" := by
     rcases checkResult_complete Hr hlin with h | ⟨-, h⟩

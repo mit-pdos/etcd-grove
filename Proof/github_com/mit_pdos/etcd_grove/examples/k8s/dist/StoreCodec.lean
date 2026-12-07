@@ -154,7 +154,10 @@ theorem StoreCodec.wp_proof
       iapply HΦ'
       itrivial
   · -- IsUnknown, an unknown output
-    iintro %i %v %Hv !> %Φ' - HΦ'
+    iintro %i %v !> %Φ' Hv HΦ'
+    icases Hv with (%Hv | %Hv)
+    rotate_left
+    · exact False.elim Hv
     subst Hv
     wp_auto
     wp_if_destruct

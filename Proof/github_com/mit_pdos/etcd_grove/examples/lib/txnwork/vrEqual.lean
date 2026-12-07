@@ -19,6 +19,7 @@ namespace etcd_txnlin
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 open github_com.mit_pdos.etcd_grove.examples.lib.txnwork
+open Classical
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
@@ -27,7 +28,7 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Assumptions]
 
-theorem VR_eq_iff (a b : VR) : a = b ↔ a.Val' = b.Val' ∧ a.Mod' = b.Mod' ∧ a.Ver' = b.Ver' := by
+theorem VR_eq_iff (a b : VR) : a = b ↔ a.Val' = b.Val' ∧ a.Mod' = b.Mod' ∧ a.Ver' = b.Ver' ∧ a.Create' = b.Create' := by
   cases a; cases b; simp
 
 theorem vrEqual.wp_proof : vrEqual.spec (GF := GF) (hG := hG) := by

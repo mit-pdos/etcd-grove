@@ -1,7 +1,6 @@
 /- Lean-first (no Rocq counterpart).
 
-`resEqual(x, y)` (etcd_txnlin.go): a transaction operation's result compared with the model's
-(`resEqualL`).
+`resEqual(op, x, y)` (txnwork.go): `resEqualL` (only the fields its kind answers; a range's by `rangeMatch`).
 -/
 module
 
@@ -17,7 +16,6 @@ namespace etcd_txnlin
 
 open Iris Iris.BI github_com.mit_pdos.etcd_grove.examples.lib.txnwork
 
-
 section spec
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
@@ -27,10 +25,10 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Assu
 
 /-- See the file header. -/
 abbrev resEqual.spec : Prop :=
-  ∀ (x y : TRes),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.txnwork }}
-    (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.txnwork.resEqual)) (Val #x)) (Val #y))
-  {{ RET #(resEqualL x y); True }}
+  ∀ (op : TOp) (a b : TRes) (am bm : TResM),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.txnwork ∗ tresOwn a am ∗ tresOwn b bm }}
+    (App (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.txnwork.resEqual)) (Val #op)) (Val #a)) (Val #b))
+  {{ RET #(resEqualL op am bm); True }}
 
 end spec
 

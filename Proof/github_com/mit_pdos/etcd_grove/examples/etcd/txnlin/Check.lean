@@ -3,8 +3,9 @@ Lean-first (no Rocq counterpart).
 
 The proof of `Check` (linkv-txn stage G, as `linkv/Check.lean`'s): `Run`'s premises. The model
 is `Model()`'s (`isModel_of_step` of `Model.spec`'s parts); the closure `func(input any) any {
-return Apply(cli, input) }` meets `applySpec` from `Apply.spec`, its update passed through the
-closure's return (`Apply`'s mask `linkvE`, disjoint from `lintestN`: `lintestN_linkvE`); `Gen` is
+return Apply(cli, input) }` meets `decApplySpec` (lintest's (A), for txnwork's `txnFam`; until
+2026-12-06, kvscw-tw20, `applySpec` over the old model) from `Apply.spec` (its `sortNamesOk` from the
+packages' facts, `sortNamesOk_of_init`), its update passed through the closure's return (`Apply`'s mask `linkvE`, disjoint from `lintestN`: `lintestN_linkvE`); `Gen` is
 `Gen.spec`'s; the clock is `CounterClock()`'s, its invariant at `clockN`; the library starts at the
 model's `pInit TS`.
 -/
@@ -18,6 +19,7 @@ public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.lintest.Run
 public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.lintest.CounterClock
 public import Proof.github_com.mit_pdos.etcd_grove.PkgInitMemo
 public import Proof.go_etcd_io.etcd.client.v3.InvClientNewResult
+public import Proof.go_etcd_io.etcd.client.v3.SortNamesInit
 
 @[expose] public section
 
@@ -69,8 +71,8 @@ theorem Check.wp_proof
     (wp_Gen : Gen.spec (GF := GF) (hG := hG))
     (wp_Apply : Apply.spec (GF := GF) (hG := hG)) :
     Check.spec (GF := GF) (hG := hG) := by
-  intro γ cl ep V E γr cid mid clients ops dur hAs Hrb H0 H31 Hops Hmul
-  wp_start as ⟨#Hcc, #Hcl, #Hone, #Hput, #Hrange, #Hdel, #Htxn, #Hcmp, #Hinv, Hst⟩
+  intro γ cl api γk clients ops dur hAs Hrb H0 H31 Hops Hmul
+  wp_start as ⟨#Hcc, #Hkv, #Hinv, Hst⟩
   wp_auto
   ipersist cli
   ihave #Pcli : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 $$ []
@@ -78,30 +80,27 @@ theorem Check.wp_proof
   -- the workload library's (`Apply` is `txnwork`'s since 2026-11-27)
   ihave #Ptxw : isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.txnwork $$ []
   · iPkgInit
-  -- the client's one member (`Apply` takes a client of several, D27)
-  ihave #Hregs : ([∗list] sv ∈ [(⟨ep, E, γr, cid, mid⟩ : client.SrvAt GF)], client.kvRegsAt sv) $$ []
-  · iapply BigSepL.bigSepL_singleton.2
-    iunfold client.kvRegsAt
-    iframe #
-  ihave #Hinvs : ([∗list] sv ∈ [(⟨ep, E, γr, cid, mid⟩ : client.SrvAt GF)],
-      linkvInv γ sv.γr.kv) $$ []
-  · iapply BigSepL.bigSepL_singleton.2
-    iexact Hinv
-  have HA0 := wp_Apply γ cl [⟨ep, E, γr, cid, mid⟩] V hAs (List.cons_ne_nil _ _)
-  simp only [List.map_cons, List.map_nil] at HA0
-  ihave #HA := HA0 $$ Ptxw Pcli Hcl Hone Hregs Hinvs
-  wp_apply wp_Model as %m ⟨%Hp, #Hinit, %Hsc, #Hstep, #Heh⟩
-  ihave #Hm := isModel_of_step linkvtxnS m $$ [Hinit Hstep Heh]
-  · iframe Hinit Hstep Heh
-    ipureintro; exact ⟨Hp, Hsc⟩
+  -- (kvscw-tw20) the sort enumerations' names, from the packages' facts
+  ihave #Hsn : sortNamesOk (GF := GF) $$ []
+  · iapply sortNamesOk_of_init hAs
+    isplitl [] <;> iPkgInit
+  ihave #HA := wp_Apply γ cl api γk hAs $$ Ptxw Pcli Hkv Hsn Hinv
+  wp_apply wp_Model as %m ⟨%Hp, #Hmod⟩
+  ihave #Hm : iprop(□ ∀ L, isModel (etcd_txnlin.txnFam (GF := GF).S L) m) $$ []
+  · iintro !> %L
+    icases Hmod $$ %L with ⟨#Hinit, #Hstep, #Heh⟩
+    ihave Hm' := isModel_of_step (etcd_txnlin.linkvtxnS L) m $$ [Hinit Hstep Heh]
+    · iframe Hinit Hstep Heh
+      ipureintro; exact ⟨Hp.1, Hp.2.1, Hp.2.2⟩
+    iExactEq Hm'; rfl
   wp_apply wp_CounterClock clockN Hrb as %clock ⟨%clockVal, #Hclk, Hc0⟩
-  wp_apply wp_Run (linkv.PSet MS MI) linkvtxnS m _ _ clock linkvInOk (linkvState γ) clockVal
+  wp_apply wp_Run (linkv.PSet GSt InM) etcd_txnlin.txnFam m _ _ clock etcd_txnlin.genInOk (linkvState γ) clockVal
     (W64 0) linkvE ↑clockN clients ops dur lintestN_linkvE lintestN_clockN H0 H31 Hops Hmul
     $$ [Hst Hc0]
   · iframe Hc0 Hcc Hm Hclk
     isplitr
     · -- the closure: `Apply`'s update, passed through its return
-      unfold lintest.applySpec
+      unfold lintest.decApplySpec
       iintro %i
       imodintro
       iintro %Φ' ⟨Hin, Htt⟩ HAU
@@ -115,20 +114,22 @@ theorem Check.wp_proof
       imodintro
       iexists S
       iframe Hs
-      iintro %S' %o Hb
-      imod Hc $$ Hb with HQ
+      iintro %S' Hb
+      imod Hc $$ %S' Hb with HQ
       imodintro
-      iintro ⟨Hio, Hlt⟩
+      iintro %o %d ⟨Hio, %Hu, Hlt⟩
       ihave Htt := (threadTok_level0 (GF := GF)).2 $$ [Hlt Htt]
       · iframe
-      ihave HQ := HQ $$ %o [Hio Htt]
-      · iframe
-        ipureintro
-        exact fun _ => rfl
+      ihave HQ := HQ $$ %o %d [Hio Htt]
+      · isplitl [Hio]
+        · iExactEq Hio; rfl
+        isplitr
+        · ipureintro; exact Hu
+        iexact Htt
       wp_auto
       iexact HQ
     isplitr
-    · iapply wp_Gen
+    · iapply wp_Gen $$ Ptxw
     · iExactEq Hst; rfl
   iintro %r %Hr
   wp_auto

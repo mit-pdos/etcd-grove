@@ -145,7 +145,7 @@ theorem failure_resps (s : List EtcdKv) (r : w64) (cs : List (linkv.MCmp GoStrin
     cases m with
     | range rv kvs more count =>
       simp only [client.opRespRel, Bool.false_eq_true, ↓reduceIte] at h1
-      obtain ⟨-, kvs', hk, hkv⟩ := h1
+      obtain ⟨-, ⟨kvs', hk, hkv⟩, -⟩ := h1
       refine ⟨rv, more, count, ?_⟩
       obtain ⟨l, -, h0, -, -, hl⟩ := hk
       have hord : (linkv.getOp key).effSortOrder = W64 0 := by simp [OpFull.effSortOrder]

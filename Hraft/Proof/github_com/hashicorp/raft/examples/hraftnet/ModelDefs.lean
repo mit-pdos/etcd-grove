@@ -335,7 +335,7 @@ theorem inV_inOf (x : HIn) : inV x.1 = interface.mkOk In.ty #(inOf x) := rfl
 /-- **porcupine's model is the pending-writes model** of the far side's store `regR g` (remote's
 `Check` premise). -/
 theorem regS_pendDec (g : GName) :
-    PendDec (regR (GF := GF) (Gg := hG.goose_globalGS) g) (regS (GF := GF)) :=
+    PendDecV (regR.vals (GF := GF) (Gg := hG.goose_globalGS) g) (regS (GF := GF)) :=
   .ofTotal (fun _ => rfl) {
   init := rfl
   ok s i o := by
@@ -352,14 +352,12 @@ theorem regS_pendDec (g : GName) :
 
 /-- **Distinct outputs have distinct bytes** (remote's `Check` premise). -/
 theorem regR_encOut_inj (g : GName) (o o' : HOut)
-    (h : (regR (GF := GF) (Gg := hG.goose_globalGS) g).encOut
-        ((regR (GF := GF) (Gg := hG.goose_globalGS) g).ov o) =
-      (regR (GF := GF) (Gg := hG.goose_globalGS) g).encOut
-        ((regR (GF := GF) (Gg := hG.goose_globalGS) g).ov o')) :
+    (h : (regR (GF := GF) (Gg := hG.goose_globalGS) g).encOut o =
+      (regR (GF := GF) (Gg := hG.goose_globalGS) g).encOut o') :
     o = o' := by
   obtain ⟨⟨f, v⟩, hv⟩ := o
   obtain ⟨⟨f', v'⟩, hv'⟩ := o'
-  simp only [regR, outV] at h
+  simp only [regR, regR.vals, RVals.toR, RWire.ofValues, outV] at h
   rw [encOutV_outVal _ _ _ hv, encOutV_outVal _ _ _ hv'] at h
   simp only [encOutB, List.cons.injEq] at h
   obtain ⟨-, h2, h3⟩ := h
