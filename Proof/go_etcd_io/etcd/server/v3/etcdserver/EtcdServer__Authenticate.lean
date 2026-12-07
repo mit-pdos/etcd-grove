@@ -79,7 +79,7 @@ theorem EtcdServer.Authenticate.wp_proof
   ihave #Hdep : kvDep (GF := GF) γr.kv (fun (_ : List EntryModel) => iprop(True)) (kvStM true γr.kv) $$ []
   · iunfold kvDep; iright; ipureintro; rfl
   wp_apply HisRead' $$ %ctx %cd %(W64 0) %g %(fun (_ : List EntryModel) => iprop(True)) [Hrr]
-    as %rerr ⟨Hrr, #HrE, -⟩
+    as %rerr ⟨Hrr, #HrE, #HrI, -⟩
   · iframe Hdep Hg Hc0; iframe Hrr; iunfold mvcc.txnCtx; iright; iexact Hctx
   ihave Hrr : srvReadReader s γr $$ [Hrr]
   · iunfold srvReadReader; iexists _; iframe Hread Hrr
@@ -87,11 +87,21 @@ theorem EtcdServer.Authenticate.wp_proof
   cases rerr with
   | ok rei =>
     wp_auto
+    ihave #Pa0 : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth $$ []
+    · iPkgInit
+    ihave #Pe0 : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.errors $$ []
+    · iPkgInit
     iapply HΦ
     iframe Hlt Hlg Hrr Hrd HrE
     isplitl [Hpw]
     · iexists pw; iframe Hpw; ipureintro; intro h; cases h
-    iright; ipureintro; exact ⟨rfl, nofun⟩
+    iright
+    isplitr
+    · ipureintro; exact ⟨rfl, nofun⟩
+    isplitr
+    · iapply notEnabled_of_readErrIs (.on γa) (GoInterface.ok rei) nofun $$ Pa0 Pe0 HrI
+    unfold authnErrIs
+    ileft; iexact HrI
   | nil =>
     (try wp_auto)
     wp_apply hLg s w.lg $$ [Hlg] as ⟨-, Hlg⟩
@@ -118,6 +128,15 @@ theorem EtcdServer.Authenticate.wp_proof
     (try wp_auto)
     cases cerr with
     | ok cei =>
+      -- (#84 part 2 (a2), (S2)) the store's error: an auth error variable's, `ErrAuthNotEnabled` only
+      -- with auth off
+      iunfold auth.passwordChecked at Hpc
+      icases Hpc with (⟨-, %e, #HaO⟩ | ⟨%Hn, -⟩)
+      rotate_left
+      · cases Hn
+      ihave #HaV := apply.authErrOf_authErrVarAnyIs e (GoInterface.ok cei) $$ Papkg HaO
+      ihave #HaI : authnErrIs (GF := GF) (GoInterface.ok cei) $$ []
+      · unfold authnErrIs; iright; ileft; iexact HaV
       wp_auto
       ihave #HT := applyErrIs_tree _ $$ HcE
       ihave ⟨%S, %M, #Htree, %HS⟩ := HT $$ %(GoInterface.ok eN)
@@ -145,7 +164,11 @@ theorem EtcdServer.Authenticate.wp_proof
         iframe Hlt Hlg Hrr Hrd HcE
         isplitl [Hpw]
         · iexists _; iframe Hpw; ipureintro; intro h; cases h
-        iright; ipureintro; exact ⟨rfl, nofun⟩
+        iright
+        isplitr
+        · ipureintro; exact ⟨rfl, nofun⟩
+        rw [← hγa]
+        iframe HnEc HaI
       · wp_auto
         wp_for_post
         rw [decide_eq_false Hrn]
@@ -154,7 +177,11 @@ theorem EtcdServer.Authenticate.wp_proof
         iframe Hlt Hlg Hrr Hrd HcE
         isplitl [Hpw]
         · iexists _; iframe Hpw; ipureintro; intro h; cases h
-        iright; ipureintro; exact ⟨rfl, nofun⟩
+        iright
+        isplitr
+        · ipureintro; exact ⟨rfl, nofun⟩
+        rw [← hγa]
+        iframe HnEc HaI
     | nil =>
       wp_auto
       wp_apply hAS s (GoInterface.ok ast) $$ []
@@ -168,6 +195,8 @@ theorem EtcdServer.Authenticate.wp_proof
       ipersist Name
       ipersist Password
       ipersist SimpleToken
+      ipersist unknownFields
+      ihave #Hauf := apply.ufRoIs_of_eq_nil etcdserverpb.InternalAuthenticateRequest _ _ rfl $$ unknownFields
       iclear state unknownFields sizeCache
       ihave #Hau : apply.authenticateIs «$r0_ptr» ⟨name, [], pre⟩ $$ []
       · iunfold apply.authenticateIs
@@ -207,14 +236,24 @@ theorem EtcdServer.Authenticate.wp_proof
       ipersist ClusterMemberAttrSet
       ipersist DowngradeInfoSet
       ipersist DowngradeVersionTest
+      ipersist unknownFields
+      ihave #Hpu0 := apply.ufRoIs_of_eq_nil etcdserverpb.InternalRaftRequest _ _ rfl $$ unknownFields
       ihave #HirrNo : irrNoHdrIs «$a1_ptr» (irrAuthenticate ⟨name, [], pre⟩) $$ []
       · iunfold irrNoHdrIs
-        simp only [irrAuthenticate, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.irrField]
         isplitr
-        · ipureintro; exact Hirrn
+        · simp only [irrAuthenticate, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.downgradeVersionTestIs, apply.presentUfIs, apply.irrField]
+          isplitr
+          · ipureintro; exact Hirrn
+          isplitr
+          · have h0 : (W64 0 : w64) = 0 := by decide
+            rw [h0]; iexact ID
+          repeat (isplitr; · iexists _; iframe #; try (ipureintro; simp))
+          iexists _; iframe #; try (ipureintro; simp)
+        -- every `unknownFields` (F1's fix): the request's own, then each field's
+        iunfold apply.irrUfNoHdrIs
+        simp only [irrAuthenticate, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.downgradeVersionTestIs, apply.presentUfIs, apply.irrField]
         isplitr
-        · have h0 : (W64 0 : w64) = 0 := by decide
-          rw [h0]; iexact ID
+        · iexact Hpu0
         repeat (isplitr; · iexists _; iframe #; try (ipureintro; simp))
         iexists _; iframe #; try (ipureintro; simp)
       ihave Hid := HNR
@@ -224,7 +263,7 @@ theorem EtcdServer.Authenticate.wp_proof
       · iframe #; iframe Hlt Hrd Hid
         iexists _; iexact Header
       (try wp_auto)
-      icases Hout with (⟨%He, %rp, %v, %Hresp, Hrp, %Hvu, #Ht⟩ | ⟨%Hre, %Hne⟩)
+      icases Hout with (⟨%He, %rp, %v, %Hresp, Hrp, %Hvu, #Ht⟩ | ⟨⟨%Hre, %Hne⟩, #HnER, #HaIR⟩)
       · subst He
         wp_auto
         wp_apply hAS s (GoInterface.ok ast) $$ []
@@ -247,9 +286,13 @@ theorem EtcdServer.Authenticate.wp_proof
           ileft
           isplitr
           · ipureintro; rfl
-          iexists v
-          iframe Hrp Ht
-          ipureintro; exact Hvu
+          isplitl [Hrp]
+          · iexists v
+            iframe Hrp Ht
+            ipureintro; exact Hvu
+          iexists rev
+          rw [← hγa]
+          iexact Hpc
         · (try wp_auto)
           wp_apply hInfo w.lg $$ []
           · iframe #
@@ -267,7 +310,10 @@ theorem EtcdServer.Authenticate.wp_proof
           iframe Hlt Hlg Hrr Hrd HrE
           isplitl [Hpw]
           · iexists _; iframe Hpw; ipureintro; intro h; cases h
-          iright; ipureintro; exact ⟨rfl, nofun⟩
+          iright
+          isplitr
+          · ipureintro; exact ⟨rfl, nofun⟩
+          iframe HnER HaIR
 
 end proof
 

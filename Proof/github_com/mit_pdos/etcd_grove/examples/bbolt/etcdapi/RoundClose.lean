@@ -95,7 +95,8 @@ def recSettled (a : Nat) (r : Rec) : IProp GF :=
   iprop(⌜r.out.known = false ∧ r.t.writable = true ∧ r.t.commit = true⌝ ∨ noCommit r.tok ∨
     commitDurLe r.tok a)
 
-instance evOk_persistent e : Persistent (evOk (GF := GF) e) := by
+-- (named apart from `SrvLaws.lean`'s `evOk_persistent`: the Link imports both)
+instance evOk_persistent_round e : Persistent (evOk (GF := GF) e) := by
   cases e <;> (unfold evOk; infer_instance)
 
 instance recSettled_persistent a r : Persistent (recSettled (GF := GF) a r) := by

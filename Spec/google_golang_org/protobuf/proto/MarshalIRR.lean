@@ -1,6 +1,7 @@
 /-
 `proto.Marshal` of an `*etcdserverpb.InternalRaftRequest`: the trust boundary
-(`google.golang.org/protobuf` is names-only; the decoding `apply.irrDecode` is opaque,
+(`proto.Marshal` has a translated model body, `Code/google_golang_org/protobuf/proto.lean`'s
+`Marshal.impl`, but this statement is assumed, not proved from it; the decoding `apply.irrDecode` is opaque,
 `apply/InvRequest.lean`). Lean-first (no Rocq counterpart); the request path
 (`notes/decisions.md`, "The request path"). A second statement about `proto.Marshal`, for
 another message type than mvcc's `KeyValue` (`Marshal.lean`): kept apart because this one names
@@ -65,16 +66,41 @@ has the heap's shape). Marshalling has no depth check: the code also returns byt
 request (up to Go's stack), which then do not decode; this statement claims nothing of it (no
 caller has a use for such bytes).
 
+**What the precondition owns** (kvscw-r1, 2026-12-06; kvscw-r1d, the same day; F1's fix, the same day,
+coordinator-E #84 7460644362, `notes/specs-only/ledger.md`), read-only (`apply.internalRaftRequestFullIs`): every
+exported field `proto.Marshal` reads, and the hidden `unknownFields` of every message the request reaches (its own,
+its header's, every sub-message's at any depth: `apply.presentUfIs` for the five presence-only ones, `AuthEnable`,
+`AuthDisable`, `AuthStatus`, `AuthUserList`, `AuthRoleList`, `apply.irrUfNoHdrIs` for the rest). So no spec that
+writes any cell `Marshal` reads but `state` and `sizeCache`, a message whole (`proto.UnmarshalPbReuse`, proved, the
+`PbModel*` specs) or its `unknownFields` alone (protobuf-go's `proto.Merge(dst, src)` with a `src` holding only
+unknown fields, `internal/impl/merge.go:106-112`: audit row `notes/axiom-review/README.md`, "marshalirr-walk",
+F1), can run on the request concurrently. The mechanical spec check `etc/ufwrite-check.py` (`etc/gates.sh`, section
+`ufwrite`, kvscw-ufcheck) still guards the footprint of the writers of `unknownFields`, with its reviewed exceptions
+in `etc/ufwrite-allow.txt`.
+
+**Benign exception (F2):** `sizeCache` and `state` are not owned either; a concurrent `Marshal` or `proto.Size` of the
+same request (allowed: the precondition is persistent) writes them, atomically and to a value fixed by the content
+(`internal/impl/encode.go:56,67,123,128`, `pointer_unsafe.go:204-208`), so no fault: a 4×2-goroutine
+`Marshal`/`Size` test is clean under `-race` and every output equals the sequential encoding (`marshalirr-walk.md`, F2).
+History: until kvscw-r1 it was `apply.internalRaftRequestIs`, which owns neither `CompactionRequest.Physical` nor
+`DowngradeVersionTestRequest.Ver`, and the statement was false: a torn concurrent write of `Ver` faults `Marshal`,
+which it said returns (`notes/axiom-review/marshalirr-errarm.md`, `notes/specs-only/ledger.md`); kvscw-r1 added
+both (`apply.irrMarshalExtraIs`), at some value, since the model keeps neither. That was still false: a
+concurrent `proto.Unmarshal` into an `AuthEnableRequest` (whose cells nothing in the precondition owned) faults
+`Marshal` copying its unknown bytes from a torn slice header (`notes/axiom-review/marshalirr-uf-gotest/`); kvscw-r1d
+added their `unknownFields`, at some value.
+
 The size caches protobuf-go stores in the messages (atomically) are outside the model:
 `internalRaftRequestIs` and the KV requests' predicates do not own them; except a user addition's
-`Options` and a permission grant's `Permission`, whose caches are in invariants (`auth.userOptsIs`,
-`auth.ownPermW`; auth-schema-srv A3), which this call stores.
+`Options`, a permission grant's `Permission` and a `PutRequest`'s, whose caches are in invariants (`auth.userOptsIs`,
+`auth.ownPermW`; auth-schema-srv A3; `txn.putRequestIs`'s `putSizeCacheInv`), which this call stores.
 -/
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.InvRequest
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.IrrDepth
 public import GeneratedProof.google_golang_org.protobuf.proto
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ErrMsg
 
 @[expose] public section
 
@@ -100,6 +126,28 @@ def apply.withHeader (rq : apply.IRRModel) (h : apply.HeaderModel) : apply.IRRMo
 @[simp] theorem apply.irrDepthOk_withHeader (rq : apply.IRRModel) (h : apply.HeaderModel) :
     apply.irrDepthOk (apply.withHeader rq h) ↔ apply.irrDepthOk rq := Iff.rfl
 
+section marshalErr
+variable [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions]
+
+/-- **protobuf-go's two invalid-UTF-8 errors** (kvscw, #84, 2026-12-05; v1.36.12): the fast path's
+`impl.errInvalidUTF8{}` (`internal/impl/codec_field.go:17`, returned at `codec_gen.go:5047`) or the
+reflective path's `errors.InvalidUTF8(name)` = `&prefixError{s: …}` (`internal/errors/errors.go:83-85,
+20-24`), a pointer to a type other than the standard library's `errors.errorString` (so never the value
+of an `errors.New` package variable). -/
+def proto.marshalErrIs (err : GoInterface) : Prop :=
+  err = interface.mkOk google_golang_org.protobuf.internal.impl.errInvalidUTF8.ty
+      #(zero_val google_golang_org.protobuf.internal.impl.errInvalidUTF8) ∨
+  ∃ (t : go.GoType) (l : Loc), err = interface.mkOk (go.PointerType t) #l ∧
+    t ≠ _root_.Perennial.errors.errorString.ty
+
+/-- **Their `Error()`** (kvscw, #84): `"string field contains invalid UTF-8"` (`codec_field.go:19`) or
+`prefix + "field … contains invalid UTF-8"`, `prefix` being `"proto: "` or `"proto:\u00a0"`
+(`errors.go:26-34, 36-38`): that literal, or a message starting with `"proto:"`. -/
+def proto.marshalErrMsg (m : GoString) : Prop :=
+  m = go!"string field contains invalid UTF-8" ∨ go!"proto:" <+: m
+
+end marshalErr
+
 section spec
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
@@ -114,14 +162,24 @@ typing makes this true of every Go error: `deadlineExceededError` is a field-les
 only value is `deadlineExceededError{}`. The model does not type interface values, and `togRPCError`
 compares the error with `context.DeadlineExceeded`, so the fact is stated. It was accepted by the
 coordinator under the user's approval of the same typing class (2026-11-23), and review was
-requested on #31. -/
+requested on #31.
+
+(kvscw, #84, 2026-12-05) The error arm also says which error it is and when: only for a request with
+a `string` field that is not valid UTF-8 (`apply.irrUtf8Ok`), and protobuf's own error
+(`proto.marshalErrIs`: `errInvalidUTF8{}` or a `*prefixError`), whose `Error()` is protobuf's message
+(`proto.marshalErrMsg`); never an `etcdserver` error, so `togRPCError` never maps it to one of the KV
+refusals. And it states `notCtxTree err` itself (kvscw, #84, 2026-12-05, approved on #84 7449403603),
+which `applyErrIs` gives only as an alternative to `srvErrOk`: the file header's reasons (no context
+error in either error's unwrap tree, plain nodes, fixed `Error()`), so that `togRPCError`'s
+passed-through branch is refuted for it.
+-/
 abbrev proto.MarshalIRR.spec : Prop :=
   ∀ (p : Loc) (rq : apply.IRRModel),
   -- (2026-10-31, `axiom/txn-nested-wire`'s attack 9) the request within protobuf-go's recursion
   -- limit (`apply.irrDepthOk`): a deeper one is encoded but does not decode
   apply.irrDepthOk rq →
   {{ isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.proto ∗
-      apply.internalRaftRequestIs p rq }}
+      apply.internalRaftRequestFullIs p rq }}
     (App (Val (@! google_golang_org.protobuf.proto.Marshal))
       (Val #(interface.mkOk (go.GoType.PointerType etcdserverpb.InternalRaftRequest.ty) #p)))
   {{ (d : GoSlice) (err : GoInterface), RET (PairV #d #err);
@@ -129,7 +187,8 @@ abbrev proto.MarshalIRR.spec : Prop :=
         d ↦* bs ∗ ownSliceCap w8 d (DFrac.own 1) ∗
         ⌜apply.irrDecode bs = some rq ∧ (rq.header ≠ none → bs ≠ []) ∧
           apply.irrPutsLe bs.length rq⌝) ∨
-      (⌜err ≠ GoInterface.nil⌝ ∗ applyErrIs err) }}
+      (⌜err ≠ GoInterface.nil ∧ ¬ apply.irrUtf8Ok rq⌝ ∗ applyErrIs err ∗ notCtxTree err ∗ ⌜proto.marshalErrIs err⌝ ∗
+        v3rpc.errMsgP err proto.marshalErrMsg) }}
 
 end spec
 

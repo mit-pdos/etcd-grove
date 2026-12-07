@@ -57,8 +57,8 @@ namespace etcd_dist
 
 open go_etcd_io.raft.v3 go_etcd_io.etcd.server.v3.etcdserver Robustness Fs
 
-attribute [local instance] etcdNetExts etcdNetExtsSemantics etcdNetExtsInterp etcdNetExts_hasIdIssue
-  etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSem
+attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNetExts_hasIdIssue
+  etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSemStall
 
 /-- The witness member: `putget_safe`'s witness member `putgetd`. -/
 def witnessMember : Member :=
@@ -296,7 +296,7 @@ theorem machine_state [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] 
 theorem start_state [GoGlobalContext] [lctx : GoLocalContext] {σ : state}
     (h : (∃ n, typed.nameOk n = true ∧ σ = memberState n) ∨ σ = witnessClientσ) :
     Fresh lctx σ ∧ extsInitLocal σ initGlobal := by
-  -- (etcd_safe crash line, D4a) `etcdFsSem`'s `initLocal` is `FsInit`: given explicitly, so a
+  -- (etcd_safe crash line, D4a) `etcdFsSemStall`'s `initLocal` is `FsInit`: given explicitly, so a
   -- member's start needs its name's `nameOk` (`memberRoots_init`)
   rcases h with ⟨n, hn, rfl⟩ | rfl
   · exact ⟨fresh_freshState _, trivial, memberRoots_init hn,

@@ -1002,3 +1002,40 @@ half of `eg.gen`, to `srvGenPre d L` at `g = 0`.
   (H32's (B)), or `reqP` gated on the server end's actual bytes (`sentLb cn true (frames ans)`).
 - `server.defrag` is an interim axiom (W3e, #88 7454673781). `Server` needs `PathFits (d.Dir/db.tmp)` (R2) and the
   opening→live step.
+
+## W3c: `end` proved; `oneShot`, `serveSession`, `serve` linked (H50, 2026-12-06)
+
+- `Tx.Commit.spec` is now in the resource-to-update form (ledger 2026-12-06, coordinator-E #88 7457087572): the pre
+  takes `R ∗ (R -∗ update)` and the uncommitted error arm gives back `(∃ ν, Q ν) ∨ R`. bbolt's internal
+  `Tx.Commit_err.spec` already took a carrier `P ⊢ update` and returned it whole (U11i, for `Open`), so only the
+  wrapper proof changed; the backend's batch commit takes `R :=` the update (`Tx.Commit.spec_upd`, private).
+- `end` (`end_.lean`): `R := srvCell sn q (.live c) ∗ lpC tok ∗ askedCommit tok t`, the wand `srvCommit.law` at
+  `T.base` to `T.cur`; on success `srvRaise.law` with `Commit`'s synced mark; on an error the cell comes back from
+  `commitPost` or from `R`. `end.spec` unchanged (open question 1 of the "W3b–e texts" resolved).
+- `etc/link-lean-first-etcdapi.txt`: `bbolt_Tx__Commit: @`, `etcdapi_end_`, and the `#~` lines of `oneShot`,
+  `serveSession`, `serve` enabled; their proofs linked unchanged.
+
+## Ask 2: the created name's durability, and opening → live (H55/H57, 2026-12-06; route A of H53's design)
+
+- **Fs** (untrusted; `Impl.lean` unchanged): `OsGS.γcs`, `commitRes` with a committed set `C` beside the prefix bound,
+  `osCommitted x` (`TreeCommit.lean`), `crashRest_regionX'`/`RegionCrashedX` (the kept clause `y < n ∨ y ∈ X`).
+  The commit is minted by a WP-level wrapper, `wp_fsyncCommitW` (`GooseLang/Ext/Fs/FsyncCommit.lean`): around any
+  proof of an `Fsync` call, at any mask containing `osShN`, it reads the fd and the create entry `x` (`osCreatedAt`:
+  `osLogEnt x ⟨.create j b i, s⟩` with the shared invariant) before the step (`fsync_pre_acc`), and after it records
+  the commit the trusted step made (`commitCreated`) at result 0 (`fsync_step_commit` over `extOp_step_invS`,
+  `fsync_post_commit`). H55's premise-form wrapper (`wp_os_stepFsyncCm`, `osFsyncC_step`, `wp_osFsyncCC`) could not
+  open `osSharedInv` inside `wp_osFsync_L`'s `wp_atomic` at `⊤ \ crashN N` and is gone.
+- **The pass-through**: `wp_osFsync_LC` (wrapper around `wp_osFsync_L`, no copy), `syscall.Fdatasync.specCrashILARC`
+  (`Spec/os/CrashStILR.lean`, proof `wp_proof_crashILARC`), bbolt's `wp_bFdatasyncC` (crash branch),
+  `fdatasync.specC` (+ `wp_proofC`), `fdatasync.wp_RC`/`wp_PzC` (`Inv/SyncUses.lean`, crash branches of `wp_R`/`wp_Pz`).
+- **`Open.spec`**: the success arm gains `openDur hd oc` (`ApiOpen.lean`; H53 §d's text): at `.inv`, an outcome
+  `some (x, _, _)` gives `osCommitted x`; nothing otherwise. Proof: `openFileDbC.spec` gains `Xo : X → Option Nat`
+  and `osCreatedAtO i (Xo x)` (`crOut_createdAt` reads it off `crOut`'s `osLogged`), the sync at `db.go:312` goes
+  through `wp_RC`/`wp_PzC`, `Open.wp_proofGC`'s post carries `osCommittedO (Xo x)`. `Open.wp_proof` takes
+  `fdatasync.specC` (linked). Callers: `newBackend` (two instantiations), `server.snapshot` (pattern only).
+- **SrvInv**: `dbNameCrash` gains `∃ X, [∗list] x ∈ X, osCommitted x` with kept clause `xe.1 < n ∨ xe.1 ∈ X`
+  (`dbName_crash` over `crashRest_regionX'`; boot promises at `X = []`). `srvOpened.law` (H53 §a's text) is proved
+  (`srvOpened_law_holds`, SrvLaws); with `srvBoot_nameCrash` (the boot promise copied out before `Open`) and
+  `dbNameCrash_created` (boot promise + `osCommitted x` → the live promise after the create), `Server` has what it
+  needs at both outcomes. `Server` itself is not proved yet (needs R2).
+- The proof now depends on `Impl.lean`'s `commitCreated` (`meta_file_fsync.go`, pending the user's review).

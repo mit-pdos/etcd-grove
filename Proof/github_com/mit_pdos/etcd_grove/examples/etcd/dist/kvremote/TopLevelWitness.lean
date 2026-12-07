@@ -31,8 +31,8 @@ namespace etcd_dist
 
 open go_etcd_io.raft.v3 Robustness Fs
 
-attribute [local instance] etcdNetExts etcdNetExtsSemantics etcdNetExtsInterp etcdNetExts_hasIdIssue
-  etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSem
+attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNetExts_hasIdIssue
+  etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSemStall
 
 /-- The client machine's address (a machine of its own, port `2390`). -/
 def kvNodeA : GoString := go!"10.77.1.3:2390"
@@ -82,7 +82,7 @@ theorem etcd_kv_safe_nocrash.premisesSat :
     rcases hm with rfl | rfl | rfl <;> exact fresh_freshState _
   · intro m hm
     simp [machines, servers, clients, nodeMachines] at hm
-    -- (etcd_safe crash line, D4a) `etcdFsSem`'s `initLocal` is `FsInit`: given explicitly
+    -- (etcd_safe crash line, D4a) `etcdFsSemStall`'s `initLocal` is `FsInit`: given explicitly
     rcases hm with rfl | rfl | rfl
     · exact ⟨trivial, serverStart_witness.1, by first | trivial | rfl | (simp <;> trivial), by first | trivial | exact ⟨trivial, trivial⟩ | (constructor <;> trivial)⟩
     all_goals exact ⟨trivial, clientStart_witness, by first | trivial | rfl | (simp <;> trivial), by first | trivial | exact ⟨trivial, trivial⟩ | (constructor <;> trivial)⟩

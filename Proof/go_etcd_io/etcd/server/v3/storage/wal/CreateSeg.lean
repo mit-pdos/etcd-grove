@@ -117,7 +117,7 @@ theorem wp_createSeg
       (osNames (GF := GF) j (.only [b]) (DFrac.own (1 : Qp).half) h)
       (fun o => iprop(crOut j b h (DFrac.own (1 : Qp).half) o ∗ crMeta o)) $$ Hr
     iapply wp_open dir b (wal.walOpenFlag false) (W32 384) R j dq h (some (1 : Qp).half) (1 : Qp).half
-      qc (fun o => iprop(crOut j b h (DFrac.own (1 : Qp).half) o ∗ crMeta o)) hfl hcr htr hb hnd
+      qc (fun o => iprop(crOut j b h (DFrac.own (1 : Qp).half) o ∗ crMeta o)) hfl hcr htr (by decide) hb hnd
       (Qp.half_add_half 1) $$ [$Hospkg $Hos $Hsi $Hp $Hperm $Hn $Hau]
     inext
     iintro %f %err ⟨Hp, Hperm, %o, ⟨Ho1, Hm⟩, Ho2, Hr⟩

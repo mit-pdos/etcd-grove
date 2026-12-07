@@ -798,17 +798,17 @@ theorem EtcdServer.applyEntryNormal.wp_proofOff
     ihave #Hkvi' := Hkvi
     iunfold srvKVInvs at Hkvi'
     icases Hkvi' with ⟨#HkI, -, #HrI, #HsI, %Hktie, %HNx, %Hlmt, -⟩
-    have HwOk := Hktie.2.2.1
+    have HwOk := Hktie.2.1
     have ⟨hNxP, hNxT, hCpP, hCpT⟩ := HwOk
     -- the committed entry's shape (the KV invariant's, `kv_log_plain`)
     imod kv_log_plain γr.raft γr.kv A₀ $$ HkI HrI HA0 with %Hpc0
-    have Hpe : plainEntryM γr.kv.cmp E.lm m := Hlmt ▸ Hpc0.1 m HmA
+    have Hpe : plainEntryM E.lm m := Hlmt ▸ Hpc0.1 m HmA
     imod srvApplyKV_writer hPers hReach s E γr ρ.wait x $$ Hkvi HKV with ⟨HKV, #Hcx, -, -, %Hwf⟩
     iunfold srvFieldsAt at Hfv
     icases Hfv with ⟨#Hlg, #Hlgnn, #Hw, #Hwok, %HE, %HEo, #Hhook, #Hlv, #Hlok, #Hfc, #Has, #Hcl, #Hrc, #Hq,
       #Hlgmu, #Hmid, #Hlead, #Het, #Htm, #Hnot, #Halm⟩
     have Hpl : ∀ rq, m.data ≠ [] → apply.irrDecode m.data = some rq → plainOrCmpG E.lm rq :=
-      fun rq hd hdec => plainOrCmpG_of_entryM _ _ m Hpe Htyp hd rq hdec
+      fun rq hd hdec => plainOrCmpG_of_entryM _ m Hpe Htyp hd rq hdec
     ihave ⟨%Hnn, %d, #Hfd, #Hds⟩ := entryAt_fields _ _ $$ He
     ihave %Hdlen := ownSlice_len _ _ _ $$ Hds
     ihave #Papp : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply $$ []
@@ -984,7 +984,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOff
   ihave #Hkvi' := Hkvi
   iunfold srvKVInvs at Hkvi'
   icases Hkvi' with ⟨-, -, -, #HsI, %Hktie, %HNx, %Hlmt, #HwTie⟩
-  have HwOk := Hktie.2.2.1
+  have HwOk := Hktie.2.1
   have ⟨hNxP, hNxT, hCpP, hCpT⟩ := HwOk
   imod srvApplyKV_writer hPers hReach s E γr ρ.wait x $$ Hkvi HKV with ⟨HKV, #Hcx, -, -, %Hwf⟩
   obtain ⟨_, -, Hlx⟩ := Hwf
@@ -1010,14 +1010,14 @@ theorem EtcdServer.applyEntryNormal.wp_proofOff
   -- (M2's apply side, 2026-10-31) the entry: a covered request (D22: its rest buckets' effect is
   -- `dispatch`'s), or, in the cluster's compaction mode, a compaction in M2's scope
   have Hpl : ∀ rq, m.data ≠ [] → apply.irrDecode m.data = some rq → plainOrCmpG E.lm rq :=
-    fun rq hd hdec => plainOrCmpG_of_entryM _ _ m Hpe Htyp hd rq hdec
+    fun rq hd hdec => plainOrCmpG_of_entryM _ m Hpe Htyp hd rq hdec
   -- a compaction's facts (`cmpAdmit`): its claim from the KV invariant's (`kv_entry_claim`, S3-3),
   -- the store compacting in the server's mode (`srvEnvOk`), the KV names' mode the server's
   imod kv_entry_claim γr.raft γr.kv A m $$ HkI HrI HAm with %Hcl
   imod kv_entry_grantFresh γr.raft γr.kv A m $$ HkI HrI HAm with %Hgf
   have Hca : ∀ rq, m.data ≠ [] → apply.irrDecode m.data = some rq →
       apply.cmpAdmit x.log rq :=
-    fun rq hd hdec => cmpAdmit_of_entry γr.kv γr.kv.cmp A m rq x.log Hxl Htyp hd hdec Hcl
+    fun rq hd hdec => cmpAdmit_of_entry γr.kv A m rq x.log Hxl Htyp hd hdec Hcl
   -- (C3's server stage) a compaction's permit: the claim's revision the cluster's permit, which is
   -- the store's (`srvKVInvs`'s `crevPermIs`)
   ihave #HA0 := srvRLogLb_mono γr.raft A (A ++ [m]) (List.prefix_append _ _) $$ HAm
@@ -1119,9 +1119,10 @@ theorem EtcdServer.applyEntryNormal.wp_proofOff
       subst Hweq
       ihave ⟨HKV, %HaOn⟩ := srvApplyKVW_authOn E ua x $$ HKV
       -- the entry's certificate at `lean`'s lease mode, as in `wp_proofOff`
+      ihave #Hkc2 := apply.nxPair_of E HNx (srvEnvOk_nxT HEo) _ $$ Hkc
       ihave #Hcp := kv_certPre_G E γr.raft γr.kv HNx γr.kv.c0 (kvLeases γr.kv A) x m rq true E.lm
         (Hpl rq hdata hdec) Hoff Htyp
-        hdata hdec HkA.2 Hnl (kvLeases_ne0_of γr.kv A HnaA) $$ Hkc
+        hdata hdec HkA.2 Hnl (kvLeases_ne0_of γr.kv A HnaA) $$ Hkc2
       obtain ⟨HEP, HEf, HEnn⟩ := HE
       -- the floor its proposer recorded with the entry's claim (the vertical slice's unit V2)
       -- (and, unit T1, the committed log it is in)
@@ -1206,7 +1207,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOff
       have Hrr := restReqOk_of_attr γr.raft γr.kv.c0 A m rq Hmc (by rw [← Hrd]; exact Hat) Htyp
         hdata hdec
       ihave ⟨Hrv, Hrdb⟩ := revokeOwn_take E rq (Or.inl (Hpl rq hdata hdec)) $$ [$Hrdat $HGI]
-      ihave #Hcpq := cmpPermRq_of_entry E γr.kv Hktie.2.2.2 A m rq Hcl Htyp hdata hdec $$ HlbA
+      ihave #Hcpq := cmpPermRq_of_entry E γr.kv Hktie.2.2 A m rq Hcl Htyp hdata hdec $$ HlbA
       ihave #Hcpq := apply.v3Gate true _ $$ Hcpq
       ihave #HGf := apply.v3Gate true _ $$ HGf
       ihave #Hgpq := apply.v3Gate true _ $$ Hgpq
@@ -1243,7 +1244,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOff
       ihave Htt : apply.applyTok (GF := GF) E $$ [Hmr]
       · iunfold apply.applyTok; iexact Hmr
       -- (auth-lease S4 item 7b) the entry's window, its target the items of the model log after the entry
-      imod (srvApplyKVW_push hPers hReach E _ HEo.2.2.1.2 HwOk ua x _
+      imod (srvApplyKVW_push hPers hReach E _ HEo.2.2.1.2.1 HwOk ua x _
           (kvEntry_prefix γr.kv.c0 x.chain (kvLeases γr.kv A) x.log m)) $$ [HKV] with ⟨%wn, %Hwn, HKV⟩
       · iframe HsI HwTie HKV
         iintro %_ !>
@@ -1252,7 +1253,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOff
         winTgt_of_log wn rq x.log _ _
           (fun s0 T0 h => by obtain ⟨s1, hs1⟩ := Hwn.2 hlg; rw [hs1] at h; cases h; rfl)
           (fun oc hb _ => by
-            rw [backendStep_kvEntryM γr.kv.c0 (kvLeases γr.kv A) γr.kv.cmp E.lm m x.log rq oc Hpe Htyp hdata hdec
+            rw [backendStep_kvEntryM γr.kv.c0 (kvLeases γr.kv A) E.lm m x.log rq oc Hpe Htyp hdata hdec
               HkA.2.symm Hnl (kvLeases_ne0_of γr.kv A HnaA) hb, Hxch.trans Hch0])
       wp_apply Apply_specRec_win hA fv.lg e m ua fv.w true E wn
         iprop(applyThread γ st ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗
@@ -1307,7 +1308,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOff
       imod revAuth_step E x.log x'.log (applyStep_grow Hstep) Hlen ⊤ $$ HRA with ⟨HRA, HMint⟩
       have hes : entryStep m true x x' out := by
         unfold entryStep; rw [ite_eq_right hdata]; exact ⟨rq, id0, hdec, hid, Hstep⟩
-      obtain ⟨hc', hl'⟩ := batchStep_plainMG γr.kv.c0 (kvLeases γr.kv A) _ _ m x x' Hpe Hoff Hnl
+      obtain ⟨hc', hl'⟩ := batchStep_plainMG γr.kv.c0 (kvLeases γr.kv A) _ m x x' Hpe Hoff Hnl
         (kvLeases_ne0_of γr.kv A HnaA)
         (batchStep_of_entryStep γr.kv.c0 m true x x' out Htyp HkA.2 hes)
       ihave ⟨Hka, #HkL⟩ := kvApplied_next γr A m x x' m.index hiA hl' (hc'.trans Hxch)
@@ -1580,7 +1581,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn
     -- the committed entry's shape (the KV invariant's, `kv_log_plain_on`)
     imod kv_log_plain_on γr.raft γr.kv A₀ $$ HkI HrI HA0 with %Hpc0
     -- (auth-lease S3a rev 7) the entry at the environment's lease mode (`srvKVInvsOn`'s `lm = E.lm`)
-    have Hpe : plainEntryOn γr.kv.cmp E.lm m := by
+    have Hpe : plainEntryOn E.lm m := by
       obtain ⟨hlmE, -⟩ := Hrows; have h := Hpc0.1 m HmA; rw [hlmE] at h; exact h
     have Hch : x.chain = apply.alarmChain true false false := Hxch.trans Hpc0.2.2
     imod srvApplyKVOn_writer hPers hReach s E γr ρ.wait x sa $$ Hkvi HKV with
@@ -1821,7 +1822,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn
   -- (auth-lease S3a rev 7) the entry at the environment's lease mode (`srvKVInvsOn`'s `lm = E.lm`)
   have hlmE : γr.kv.lm = E.lm := Hrows'.1
   have hpreE : γr.raft.pre = [] := Hrows'.2.1
-  have Hpe : plainEntryOn γr.kv.cmp E.lm m := by have h := Hpe; rw [hlmE] at h; exact h
+  have Hpe : plainEntryOn E.lm m := by have h := Hpe; rw [hlmE] at h; exact h
   imod (kvInvOn_keysA γr (A ++ [m])) $$ HkI' HrI' HAm with %HkeysA
   icases kvAppliedLOn_nx _ _ _ _ HkeysA $$ Hka with ⟨Hka, #Hkc⟩
   have hiA : uint.Z m.index = uint.Z γr.raft.ai0 + A.length + 1 := by omega
@@ -1927,7 +1928,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn
       icombine Hw Hw' gives %Hweq
       subst Hweq
       -- (auth-lease S4 item 7b) the entry's window, its target the items of the model log after the entry
-      imod (srvApplyKVW_push hPers hReach E _ HEo.2.2.1.2 HwOk ua x _
+      imod (srvApplyKVW_push hPers hReach E _ HEo.2.2.1.2.1 HwOk ua x _
           (kvEntryOn_extends γr.kv.c0 x.chain (sa, x.log, kvLeases γr.kv A) m)) $$ [HKV]
         with ⟨%wn, %Hwn, HKV⟩
       · iframe HsI HwTie HKV
@@ -2030,6 +2031,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn
         ihave #Hcp : apply.certPreV true E x.chain rq x.log $$ []
         · simp only [apply.certPreV, ↓reduceIte]
           iapply kv_certPre_grantOn E γr.raft γr.kv HNx x.chain rq x.log hg.1
+          iapply apply.nxPair_of E HNx (srvEnvOk_nxT HEo)
           have hl0 : (kvEntryOn γr.kv.c0 x.chain (sa, x.log, kvLeases γr.kv A) m).2.1 = x.log := by
             rw [hkeepM]
           irevert Hkc; rw [hl0]; iintro #Hkc; iexact Hkc
@@ -2180,6 +2182,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn
           simp only [hM, Hch]
           iapply kv_certPreVW_revoke_on E γr.raft γr.kv HNx γr.kv.c0
             (sa, x.log, kvLeases γr.kv A) m rq Htyp hdata hdec hv hr γa hs Hhl hlive h0 Hdet
+          iapply apply.nxPair_of E HNx (srvEnvOk_nxT HEo)
           rw [← Hch]; iexact Hkc
         ihave HKV := applyKV_kvOwnPre true E wn ua x
             iprop(applyThread γ st ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗
@@ -2320,6 +2323,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn
         ihave #Hcp : apply.certPreV true E x.chain rq x.log $$ []
         · simp only [apply.certPreV, ↓reduceIte]
           iapply kv_certPre_cmpOn E γr.raft γr.kv HNx x.chain rq x.log hcp
+          iapply apply.nxPair_of E HNx (srvEnvOk_nxT HEo)
           have hl0 : (kvEntryOn γr.kv.c0 x.chain (sa, x.log, kvLeases γr.kv A) m).2.1 = x.log := by rw [hkeepM]
           irevert Hkc; rw [hl0]; iintro #Hkc; iexact Hkc
         (try wp_auto)
@@ -2356,7 +2360,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn
           iframe Hst Happ Hrtm Hbe HcF HcpT
           iframe Hcpq
           ipureintro; exact ⟨hpre, ⟨hdec, hid, hrq', HaOn ▸ hdk,
-            fun _ => cmpAdmit_of_entry γr.kv γr.kv.cmp A m rq x.log Hxl' Htyp hdata hdec Hcl,
+            fun _ => cmpAdmit_of_entry γr.kv A m rq x.log Hxl' Htyp hdata hdec Hcl,
             by unfold apply.restReqOk; rw [apply.restLeasesWith_mem]; exact Hrr⟩,
             ⟨fun hlg _ => winTgt_of_log wn rq x.log _ _ (Hwn2 hlg) (fun oc hb _ => by
               rw [backendStep_keep rq x.log oc hkv' hnl.2 hb, hkeepM]), Hwn.1⟩⟩
@@ -2450,6 +2454,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn
             simp only [hM, Hch]
             iapply kv_certPreVW_on E γr.raft γr.kv HNx γr.kv.c0 (sa, x.log, kvLeases γr.kv A) m rq Htyp hdata hdec hv hna hkv
               hpK hlmK γa hs Hhl Hdet
+            iapply apply.nxPair_of E HNx (srvEnvOk_nxT HEo)
             rw [← Hch]; iexact Hkc
           ihave HKV := applyKV_kvOwnPre true E wn ua x
             iprop(applyThread γ st ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗
@@ -2550,6 +2555,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn
           ihave #Hcp : apply.certPreV true E x.chain rq x.log $$ []
           · simp only [apply.certPreV, ↓reduceIte]
             iapply kv_certPre_keep E γr.raft γr.kv HNx x.chain rq x.log hp hw
+            iapply apply.nxPair_of E HNx (srvEnvOk_nxT HEo)
             have hl0 : (kvEntryOn γr.kv.c0 x.chain (sa, x.log, kvLeases γr.kv A) m).2.1 = x.log := by rw [hkeepM]
             irevert Hkc; rw [hl0]; iintro #Hkc; iexact Hkc
           (try wp_auto)

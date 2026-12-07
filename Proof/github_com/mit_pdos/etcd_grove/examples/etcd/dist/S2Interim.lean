@@ -352,7 +352,7 @@ def etcdKvSvcW (γk : KVNames) (wl : Option KVWl) : GrpcSvc GF := fun name =>
   else if name = go!"/etcdserverpb.KV/Range" then
     some (.unary ⟨client.rangeReqWire, client.rangeRespWire, client.etcdRangeSpecV γk, true⟩)
   else if name = go!"/etcdserverpb.KV/DeleteRange" then
-    some (.unary ⟨client.delReqWire, client.delRespWire, client.etcdDeleteSpecV γk, true⟩)
+    some (.unary ⟨client.delReqWire, client.delRespWire, client.etcdDeleteSpecVW γk wl, true⟩)
   else if name = go!"/etcdserverpb.KV/Txn" then
     some (.unary ⟨client.txnReqWire, client.txnRespWire, client.etcdTxnSpecVW γk wl, true⟩)
   else if name = go!"/etcdserverpb.KV/Compact" then
@@ -504,7 +504,7 @@ theorem etcdKvSvc_range (γk : KVNames) :
 
 theorem etcdKvSvc_delete (γk : KVNames) :
     etcdKvSvc (GF := GF) γk go!"/etcdserverpb.KV/DeleteRange" =
-      some (.unary ⟨client.delReqWire, client.delRespWire, client.etcdDeleteSpecV γk, true⟩) := by
+      some (.unary ⟨client.delReqWire, client.delRespWire, client.etcdDeleteSpecVW γk none, true⟩) := by
   unfold etcdKvSvc etcdKvSvcW
   rw [if_neg (by decide), if_neg (by decide), if_pos rfl]
 

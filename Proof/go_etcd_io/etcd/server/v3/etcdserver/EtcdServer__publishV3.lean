@@ -161,6 +161,16 @@ theorem EtcdServer.publishV3.wp_proof
   ipersist ClientUrlsA
   ipersist Member_IDR
   ipersist MemberAttributesR
+  ipersist unknownFieldsA
+  ipersist unknownFieldsR
+  ihave #HufA := apply.ufRoIs_of_eq_nil go_etcd_io.etcd.api.v3.membershippb.Attributes _ _ rfl $$ unknownFieldsA
+  ihave #HufR := apply.ufRoIs_of_eq_nil go_etcd_io.etcd.api.v3.membershippb.ClusterMemberAttrSetRequest _ _ rfl $$ unknownFieldsR
+  ihave #Hmuf : apply.memberAttrUfIs «$r0_ptr» $$ []
+  · iunfold apply.memberAttrUfIs
+    iframe HufR
+    iexists _
+    iframe MemberAttributesR HufA
+  iclear unknownFieldsA unknownFieldsR
   ihave #Hmas : apply.memberAttrSetIs «$r0_ptr» ⟨lid, name, urls⟩ $$ []
   · iunfold apply.memberAttrSetIs
     isplitr
@@ -313,14 +323,24 @@ theorem EtcdServer.publishV3.wp_proof
   ipersist ClusterMemberAttrSet
   ipersist DowngradeInfoSet
   ipersist DowngradeVersionTest
+  ipersist unknownFields
+  ihave #Hpu0 := apply.ufRoIs_of_eq_nil go_etcd_io.etcd.api.v3.etcdserverpb.InternalRaftRequest _ _ rfl $$ unknownFields
   ihave #HirrNo : irrNoHdrIs «$a1_ptr» (irrMemberAttrSet ⟨lid, name, urls⟩) $$ []
   · iunfold irrNoHdrIs
-    simp only [irrMemberAttrSet, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.irrField]
     isplitr
-    · ipureintro; exact Hirrn
+    · simp only [irrMemberAttrSet, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.downgradeVersionTestIs, apply.presentUfIs, apply.irrField]
+      isplitr
+      · ipureintro; exact Hirrn
+      isplitr
+      · have h0 : (W64 0 : w64) = 0 := by decide
+        rw [h0]; iexact ID
+      repeat (isplitr; · iexists _; iframe #; try (ipureintro; simp))
+      iexists _; iframe #; try (ipureintro; simp)
+    -- every `unknownFields` (F1's fix): the request's own, then each field's
+    iunfold apply.irrUfNoHdrIs
+    simp only [irrMemberAttrSet, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.downgradeVersionTestIs, apply.presentUfIs, apply.irrField]
     isplitr
-    · have h0 : (W64 0 : w64) = 0 := by decide
-      rw [h0]; iexact ID
+    · iexact Hpu0
     repeat (isplitr; · iexists _; iframe #; try (ipureintro; simp))
     iexists _; iframe #; try (ipureintro; simp)
   imod HNR with Hid

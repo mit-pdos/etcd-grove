@@ -73,7 +73,7 @@ theorem server.serveSession.wp_proof
   unfold connEnd
   icases Hend with ⟨Hsend, Hrecv⟩
   unfold srvShare
-  icases Hs with ⟨%db, Hdb, #Hbolt, #Hgen, Hcell⟩
+  icases Hs with ⟨%db, Hdb, #Hbolt, #Hgen, Hcell, Hkey, %Rk, %dirk, %jk, %γss, #Hsa⟩
   ihave #Hgen' := Hgen
   unfold srvGenCtx
   icases Hgen' with ⟨-, -, -, %hγ, -, -⟩
@@ -123,9 +123,10 @@ theorem server.serveSession.wp_proof
     try wp_auto
     wp_for_post
     iapply HΦ
-    isplitl [Hdb Hcell]
+    isplitl [Hdb Hcell Hkey]
     · iexists db
-      iframe Hdb Hbolt Hgen Hcell
+      iframe Hdb Hbolt Hgen Hcell Hkey
+      iexists Rk, dirk, jk, γss; iexact Hsa
     isplitl [Hw Hlv H2 H3]
     · iapply serve_levels k.tok w T.rw cfg.γ.lvl HT.1 hγ.2 h3
       iframe Hw Hlv H2 H3
@@ -181,8 +182,11 @@ theorem server.serveSession.wp_proof
     unfold decOwn
     icases Hdec with ⟨%dsl2, Hd, Hdsl2⟩
     try wp_auto
-    wp_apply wp_runOp s tx cfg.γ 1 T w o hoo hoo.2.2.2.2.2 HT.1 (fun _ => rfl) HT.2.2.2.1 HT.2.2.2.2
-        $$ [$Hsnap $Htx $H2] as %r ⟨H2, %T', %rA, Htx, Hr, %hT'⟩
+    wp_apply wp_runOp s tx cfg.γ 1 T w o sn q.half hoo hoo.2.2.2.2.2 HT.1 (fun _ => rfl) HT.2.2.2.1 HT.2.2.2.2
+        $$ [$Hsnap $Htx $H2 Hkey] as %r ⟨H2, Hrd, %T', %rA, Htx, Hr, %hT'⟩
+    · unfold srvRd; iexists Rk, dirk, jk, γss; iframe Hsa Hkey
+    iunfold srvRd at Hrd
+    icases Hrd with ⟨%R', %d', %j', %γ', -, Hkey⟩
     obtain ⟨hrw', hbase', hcur', hro', hv', hrA⟩ := hT'
     ihave He : encOwn e_ptr [] $$ [e]
     · unfold encOwn
@@ -353,9 +357,10 @@ theorem server.serveSession.wp_proof
       try wp_auto
       wp_for_post
       iapply HΦ
-      isplitl [Hdb Hcell]
+      isplitl [Hdb Hcell Hkey]
       · iexists db
-        iframe Hdb Hbolt Hgen Hcell
+        iframe Hdb Hbolt Hgen Hcell Hkey
+        iexists Rk, dirk, jk, γss; iexact Hsa
       isplitl [H1]
       · iexact H1
       iexists cn, a
@@ -400,9 +405,10 @@ theorem server.serveSession.wp_proof
       try wp_auto
       wp_for_post
       iapply HΦ
-      isplitl [Hdb Hcell]
+      isplitl [Hdb Hcell Hkey]
       · iexists db
-        iframe Hdb Hbolt Hgen Hcell
+        iframe Hdb Hbolt Hgen Hcell Hkey
+        iexists Rk, dirk, jk, γss; iexact Hsa
       isplitl [H1]
       · iexact H1
       iexists cn, a
@@ -447,9 +453,10 @@ theorem server.serveSession.wp_proof
       try wp_auto
       wp_for_post
       iapply HΦ
-      isplitl [Hdb Hcell]
+      isplitl [Hdb Hcell Hkey]
       · iexists db
-        iframe Hdb Hbolt Hgen Hcell
+        iframe Hdb Hbolt Hgen Hcell Hkey
+        iexists Rk, dirk, jk, γss; iexact Hsa
       isplitl [H1]
       · iexact H1
       iexists cn, a
@@ -494,9 +501,10 @@ theorem server.serveSession.wp_proof
       try wp_auto
       wp_for_post
       iapply HΦ
-      isplitl [Hdb Hcell]
+      isplitl [Hdb Hcell Hkey]
       · iexists db
-        iframe Hdb Hbolt Hgen Hcell
+        iframe Hdb Hbolt Hgen Hcell Hkey
+        iexists Rk, dirk, jk, γss; iexact Hsa
       isplitl [H1]
       · iexact H1
       iexists cn, a

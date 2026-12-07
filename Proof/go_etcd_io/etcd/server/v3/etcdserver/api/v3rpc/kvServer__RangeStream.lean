@@ -192,8 +192,9 @@ theorem v3rpc.kvServer.RangeStream.wp_proof
         wp_auto
         ihave #HsE := v3rpc.srvErrIs_of_applyErrIs _ He $$ HeE
         ihave #HmE := v3rpc.errMsgP_of_srvErrIs _ $$ HsE
-        wp_apply hTog (fun _ => True) _ $$ [] as %e' ⟨%He', -, #Hgo⟩
-        · iframe #
+        ihave #HmE := v3rpc.errMsgUnlisted_of_errMsgP _ _ $$ HmE
+        wp_apply hTog (fun _ => True) False _ $$ [] as %e' ⟨%He', -, #Hgo⟩
+        · iframe #; iintro !> %hF; exact hF.elim
         iapply HΦ
         iframe Hcall Hback
         iright
@@ -218,9 +219,10 @@ theorem v3rpc.kvServer.RangeStream.wp_proof
       | ok ei =>
         ihave ⟨HΞr, #HsE⟩ := HΞ $$ %resp %(GoInterface.ok ei) %(by intro h; cases h) HΞr
         ihave #HmE := v3rpc.errMsgP_of_srvErrIs _ $$ HsE
+        ihave #HmE := v3rpc.errMsgUnlisted_of_errMsgP _ _ $$ HmE
         wp_auto
-        wp_apply hTog (fun _ => True) _ $$ [] as %e' ⟨%He', -, #Hgo⟩
-        · iframe #
+        wp_apply hTog (fun _ => True) False _ $$ [] as %e' ⟨%He', -, #Hgo⟩
+        · iframe #; iintro !> %hF; exact hF.elim
         iapply HΦ
         iframe Hcall Hback
         iright

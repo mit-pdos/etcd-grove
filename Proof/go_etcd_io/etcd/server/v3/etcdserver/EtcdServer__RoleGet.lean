@@ -28,7 +28,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 theorem EtcdServer.RoleGet.wp_proof : EtcdServer.RoleGet.spec (GF := GF) (hG := hG) := by
   intro s ctx r name P Q
-  wp_start as ⟨#Hr, HP, #Hraft⟩
+  wp_start as ⟨#Hr, #Hruf, HP, #Hraft⟩
   (try wp_auto)
   ihave ⟨Hirr, %Hirrn⟩ := typedPointsto_not_null_dup _ _ _ $$ «$a1»
   iStructNamed Hirr
@@ -63,14 +63,24 @@ theorem EtcdServer.RoleGet.wp_proof : EtcdServer.RoleGet.spec (GF := GF) (hG := 
   ipersist ClusterMemberAttrSet
   ipersist DowngradeInfoSet
   ipersist DowngradeVersionTest
+  ipersist unknownFields
+  ihave #Hpu0 := apply.ufRoIs_of_eq_nil etcdserverpb.InternalRaftRequest _ _ rfl $$ unknownFields
   ihave #HirrNo : irrNoHdrIs «$a1_ptr» (irrRoleGet name) $$ []
   · iunfold irrNoHdrIs
-    simp only [irrRoleGet, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.irrField]
     isplitr
-    · ipureintro; exact Hirrn
+    · simp only [irrRoleGet, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.downgradeVersionTestIs, apply.presentUfIs, apply.irrField]
+      isplitr
+      · ipureintro; exact Hirrn
+      isplitr
+      · have h0 : (W64 0 : w64) = 0 := by decide
+        rw [h0]; iexact ID
+      repeat (isplitr; · iexists _; iframe #; try (ipureintro; simp))
+      iexists _; iframe #; try (ipureintro; simp)
+    -- every `unknownFields` (F1's fix): the request's own, then each field's
+    iunfold apply.irrUfNoHdrIs
+    simp only [irrRoleGet, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.downgradeVersionTestIs, apply.presentUfIs, apply.irrField]
     isplitr
-    · have h0 : (W64 0 : w64) = 0 := by decide
-      rw [h0]; iexact ID
+    · iexact Hpu0
     repeat (isplitr; · iexists _; iframe #; try (ipureintro; simp))
     iexists _; iframe #; try (ipureintro; simp)
   iunfold authRaftOk at Hraft

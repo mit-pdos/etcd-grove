@@ -17,6 +17,28 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
 
 ## Open
 
+### Lean v4.37: Perennial's `CollectFVars.State` literal; iris-lean's `Sigma.mapO` (2026-12-06, compat437)
+
+- **What.** The sources build on Lean v4.36.0 (the pin) and on v4.37.0-rc2 (branch `compat437/2026-12-06`;
+  the rc2 trial: branch `lean437/2026-12-06`, its notes in `/shared/tmp/zeldovich-coordinator/lean437/NOTES.md`).
+  Two dependency changes are needed for 4.37, both outside this repository:
+  - **Perennial** (`Perennial/Golang/Theory/ProofMode.lean`, `hoistClosedImpl`): `{ fvarSet := need }` as a
+    `CollectFVars.State` is refused on 4.37 (the structure gained a private field, `visited`, so its
+    constructor is private). Proposed: Perennial branch `compat437/2026-12-06`, which builds the same set
+    (`need` plus `v`'s free variables) by folding `(collectFVars {} v).fvarIds` into `need`, accepted by
+    both versions. Status: landed on Perennial `lean` as `16c13063d` (2026-12-06); the pin moves to it
+    with the 4.37 move, not before (coordinator-E, #9).
+  - **iris-lean** (not ours): 4.37 needs its OFE fix, `Sigma.mapO`'s `ne` (`OFE.lean`, about line 1650:
+    `hdist _ _` no longer unifies under the `▸` cast; `by exact hdist x.fst x.snd`). The route is
+    iris-lean's upstream PR leanprover-community/iris-lean#750 ("pre-release: upgrade to v4.37.0.rc1",
+    draft, branch `v4.37.0-rc1`, commit 086bb5c063), which carries the same fix; iris-lean's master
+    (75ee3f3d59) is still on v4.36.0. The rc2 trial used a local port of our pin (40e64184 plus the
+    toolchain and that fix, 9c25336e, patches in `/shared/tmp/zeldovich-coordinator/lean437/iris-patches/`).
+- **Workaround here.** None needed: no toolchain or manifest change until those land. The repository's own
+  rc2 breakages are fixed in forms both versions accept (`notes/STATUS.md`, 2026-12-06 compat437).
+- **When moving to 4.37:** the pin bump takes iris at a revision with #750 (or its release), batteries and Qq
+  at the 4.37 tags, and Perennial with the change above.
+
 ### Soundness: a field address through a nil pointer does not panic (2026-12-05, #85 leasehttp; worker-b57933be)
 
 - **Gap (unsound).** `go.structFieldRef_step` (`Perennial/Golang/Defn/PostLang.lean:424`, its own FIXME) steps
@@ -5660,3 +5682,24 @@ share of a `nameAtFQJ`'s directory side (whose `osPathS` is at an existential `D
 hL γ k dq2 v`, proved as `ghostMapElem_combine` is (`HeapView.frag_op_eqv`, `Agree.idemp`, `own_op`). **The general
 fix**: `ghostMapElem_op (k γ dq1 dq2 v) : k ↪[γ]{dq1 • dq2} v ⊣⊢ k ↪[γ]{dq1} v ∗ k ↪[γ]{dq2} v` in `GhostMap.lean`
 (perhaps with a `CombineSepAs`/`IntoSep` instance); `gElem_op` becomes a one-line corollary. Not proposed yet.
+
+## `io.writerOkLe`: an `io.Writer`'s contract up to a length bound (2026-12-06, #88 W3e)
+
+**Needed by** bbolt's `Tx.WriteTo.spec` (premise `io.writerOkLe w boltMaxMapSize …`, coordinator-E #88 7457573510)
+and `server.snapshot` of the etcd-API workload, which writes a snapshot to a `*os.File`: a file's writer contract holds
+only up to the model's bound (`io.writerStream`'s `lim`, `o0 + lim < 2 ^ 62`). Kept here beside `io.writerOk`
+(`Proof/io/SectionReader.lean`: `io.writerOkLe`, `io.writerOk_le`). **The general fix**, to be proposed to Perennial
+separately (designed on its own, not shaped by this proof): `io.Writer` contracts in Perennial's `io` with a length
+bound, and their bridge from `*os.File`'s `Write`; move these definitions there when it lands. Propose it in its
+final W/B form (`io.writerOkLe w L Wr B E`: a failed `Write` leaves the client's broken state `B`; coordinator-E #88
+7458132819).
+
+## `Fs`: rmdir of an empty directory takes the parent's whole call permission (2026-12-06, #88 W3e; for later, not this item)
+
+**Found by** `server.snapshot` of the etcd-API workload (directory-claim route, coordinator-E #88 7460783217, option 3):
+`wp_osRmdirS` (`GooseLang/Ext/Fs/TreeShared.lean`) needs `osCallPerm (callKey R d) 1` and `osCallS … 1`, where
+unlink and the non-empty rmdir (`wp_osRmdirS_nonemptyW`) take any share. Linux needs less: removing an empty
+directory `d/b` changes only the resolution of paths through `d/b`, which the caller's whole claim on `b`'s names
+(`osNames J (.except []) (own 1)`) already covers. **The general fix**, an `Fs` change designed and reviewed on its own
+(trusted-semantics-adjacent: the call log's `WholeG`): an empty-rmdir rule over a share of the parent's key plus the
+directory's whole names claim. Not proposed yet; this item proceeds without it.

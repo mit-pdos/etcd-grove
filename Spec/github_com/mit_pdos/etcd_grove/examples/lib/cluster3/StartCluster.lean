@@ -54,7 +54,7 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.lib.cluster3.Ass
 abbrev StartCluster.spec : Prop :=
   ∀ (cfg : github_com.mit_pdos.etcd_grove.examples.lib.cluster3.Config)
     (N : Nat) (id₁ id₂ id₃ : w64) (ps : List w64) (ctxs : List (List w8)) (boot : List LogEntry)
-    (lg : Loc) (cmp : Bool) (lm : lease.Mode),
+    (lg : Loc) (lm : lease.Mode),
   cfgOk cfg → BootFacts id₁ id₂ id₃ ps ctxs boot →
   threadBound GF ≤ 2 ^ 28 →
   -- (per-type stage B3) the levels of a thread token the members' gRPC runs use
@@ -82,7 +82,7 @@ abbrev StartCluster.spec : Prop :=
       (Val #cfg)) (Val #lg))
   {{ (srvs brs : GoSlice) (ok : Bool), RET (PairV (PairV #srvs #brs) #ok);
       ⌜ok = false⌝ ∨
-      (⌜ok = true⌝ ∗ threadTok ∗ clusterUp cfg cmp id₁ id₂ id₃ (LogEntry.toEntries boot 0) srvs brs lm) }}
+      (⌜ok = true⌝ ∗ threadTok ∗ clusterUp cfg id₁ id₂ id₃ (LogEntry.toEntries boot 0) srvs brs lm) }}
 
 end spec
 

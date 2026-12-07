@@ -355,12 +355,14 @@ abbrev EtcdServer.processInternalRaftRequestOnce.specOff : Prop :=
           ⌜rq' = apply.withHeader rq hm⌝ ∗ apply.resTrace res ∗
           ∃ lb : mvcc.Log, resultIsW E ρ.rd rq' F res lb ∗
             ∃ L : List EntryModel, srvRLogLb ρ.raft L ∗ ⌜kvModel ρ.kv L = lb⌝ ∗ □ Qr L) ∨
-       (⌜res = null ∧ err ≠ GoInterface.nil⌝ ∗ applyErrIs err ∗ propFailIs err ∗ srvMaybeDeposited ρ rq)) }}
+       (⌜res = null ∧ err ≠ GoInterface.nil⌝ ∗ applyErrIs err ∗ propFailIs err ∗ srvMaybeDeposited ρ rq ∗
+         □ (⌜rq.authenticate ≠ none⌝ -∗ auth.authErrOf .authNotEnabled err -∗ False))) }}
 
 /-- `s.raftRequest(ctx, r)` (as `processInternalRaftRequestOnce`): success, the apply thread's
 answer to `rq'` (`appliedOk`: dispatched, the apply package's response, no error); failure, no
 response and an error (2026-10-14, unit C2a: the success with the result's witness at `ρ.rd`,
-`appliedWit`): the apply's (`appliedErr`), or `processInternalRaftRequestOnce`'s (the
+`appliedWit`): the apply's (`appliedErrM` off: kvscw P3, #84, 2026-12-05, with the committed prefix
+`L` the entry met and `□ Qr L`; until then `appliedErr`), or `processInternalRaftRequestOnce`'s (the
 proposal, if made, deposited). Unit W-M3: the update's committed log `L` is the raft prefix whose
 model is the log `lb` the entry met (`appliedOk`'s `x.log`), and the log after is certified. -/
 abbrev EtcdServer.raftRequest.specOff : Prop :=
@@ -388,8 +390,9 @@ abbrev EtcdServer.raftRequest.specOff : Prop :=
           ∃ L : List EntryModel, srvRLogLb ρ.raft L ∗ ⌜kvModel ρ.kv L = lb⌝ ∗ □ Qr L) ∨
        (⌜resp = GoInterface.nil ∧ err ≠ GoInterface.nil⌝ ∗ applyErrIs err ∗
          ((∃ (hm : apply.HeaderModel) (rq' : apply.IRRModel),
-            ⌜rq' = apply.withHeader rq hm⌝ ∗ appliedErr E rq' F err) ∨
-          (propFailIs err ∗ srvMaybeDeposited ρ rq)))) }}
+            ⌜rq' = apply.withHeader rq hm⌝ ∗ appliedErrM false E ρ rq' F err Qr) ∨
+          (propErrIs err ∗ propFailIs err ∗ srvMaybeDeposited ρ rq ∗
+            □ (⌜rq.authenticate ≠ none⌝ -∗ auth.authErrOf .authNotEnabled err -∗ False))))) }}
 
 /-- **`s.doSerialize(ctx, chk, get)`** at a context, with the permission check `chk` (a triple:
 on any auth info, an error the gRPC layer can take) and the read `get` (`{G} get() {Q}`): the
@@ -477,7 +480,8 @@ theorem EtcdServer.processInternalRaftRequestOnce.spec_off
       iexists L
       iframe HL HQ
       ipureintro; exact Hst.2.2.2
-    · iright; iexact Herr
+    · icases Herr with ⟨%Hr, #HaE, -, Hdep⟩
+      iright; iframe HaE Hdep; ipureintro; exact Hr
 
 /-- The mode-off `raftRequest` from the spec. -/
 theorem EtcdServer.raftRequest.spec_off
@@ -518,14 +522,15 @@ theorem EtcdServer.raftRequest.spec_off
     iframe HL HQ
     ipureintro; exact Hst.2.2.2.1
   · iright
-    icases Herr with ⟨%Hr, #HaE, (⟨%hm, %rq', %Hw, Ha, -⟩ | Hdep)⟩
+    icases Herr with ⟨%Hr, #HaE, (⟨%hm, %rq', %Hw, Ha, -⟩ | ⟨#HpE, HpF0, Hdep, #HnA⟩)⟩
     · iframe HaE
       isplitr
       · ipureintro; exact Hr
-      ihave Ha := appliedErr_of_M _ E ρ rq' F _ $$ Ha
       ileft; iexists hm, rq'; iframe Ha; ipureintro; exact Hw
-    · iframe HaE Hdep
-      ipureintro; exact Hr
+    · iframe HaE
+      isplitr
+      · ipureintro; exact Hr
+      iright; iframe HpE HpF0 Hdep HnA
 
 /-- The mode-off `doSerialize` from the spec (the auth info's binding dropped). -/
 theorem EtcdServer.doSerialize.spec_off
@@ -671,12 +676,13 @@ the outcome `authEntryOut` of `adminOutOn`: on success, the request applied at t
 `L` before its entry (`appliedOkM true`), the auth state after it published (`pubAfterM true`) and
 its step determinate there (`adminQh`), with (5b) the result `Q` of its client's update of the
 auth history (`histAu`) if its entry is recorded; else the apply thread's error, or the request
-perhaps proposed. -/
+perhaps proposed. (kvscw-r1d) The request's `unknownFields` read-only, as `spec`'s. -/
 abbrev EtcdServer.AuthEnable.specOn : Prop :=
   ∀ (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (ctx : GoInterfaceOk) (tok : Option GoString)
     (cd : context.ContextDesc (IProp GF))
     (Q : List auth.AuthState → IProp GF) (r : Loc) (F : mvcc.Log),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ ⌜r ≠ null⌝ ∗
+      apply.ufRoIs etcdserverpb.AuthEnableRequest r ∗
       adminPreOn s E ρ ctx tok cd F
         (adminHistAu s E ρ tok irrAuthEnable Q) }}
     (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"AuthEnable"))
@@ -692,7 +698,7 @@ theorem EtcdServer.AuthEnable.spec_on
     EtcdServer.AuthEnable.specOn (GF := GF) (hG := hG) := by
   intro s E ρ ctx tok cd Qa r F
   let Hh := adminHistAu (GF := GF) s E ρ tok irrAuthEnable Qa
-  wp_start_folded as ⟨%Hr, HP⟩
+  wp_start_folded as ⟨%Hr, #Hruf, HP⟩
   ihave #Hc : authRaftOk s ctx irrAuthEnable etcdserverpb.AuthEnableResponse.ty (adminPreOn s E ρ ctx tok cd F Hh)
       (adminOutOn s E ρ tok irrAuthEnable F (adminQh ρ.kv irrAuthEnable Qa) etcdserverpb.AuthEnableResponse.ty) $$ []
   · iapply authRaftOk_on hRR s E ρ ctx tok cd irrAuthEnable F _ _ Qa _ rfl rfl adminPropOk_authEnable
@@ -720,6 +726,7 @@ abbrev EtcdServer.UserAdd.specOn : Prop :=
       structFieldRef EtcdServer go!"authStore" s ↦□ GoInterface.ok ast ∗
       bcryptCostOk ast ∗
       ⌜r ≠ null⌝ ∗ structFieldRef etcdserverpb.AuthUserAddRequest go!"Name" r ↦□ name ∗
+      apply.ufRoIs etcdserverpb.AuthUserAddRequest r ∗
       structFieldRef etcdserverpb.AuthUserAddRequest go!"Password" r ↦ pw ∗
       structFieldRef etcdserverpb.AuthUserAddRequest go!"HashedPassword" r ↦ hpw ∗
       structFieldRef etcdserverpb.AuthUserAddRequest go!"Options" r ↦□ o ∗ auth.userOptsAt o b ∗
@@ -739,7 +746,7 @@ theorem EtcdServer.UserAdd.spec_on
     (hRR : EtcdServer.raftRequest.spec (GF := GF) (hG := hG)) :
     EtcdServer.UserAdd.specOn (GF := GF) (hG := hG) := by
   intro s E ρ ctx tok cd Qa ast r name pw hpw o b F
-  wp_start_folded as ⟨#Hast, #Hcost, %Hrnn, #HN, Hpw, Hhpw, #Ho, #Hopts, %Hn, HP⟩
+  wp_start_folded as ⟨#Hast, #Hcost, %Hrnn, #HN, #Hruf, Hpw, Hhpw, #Ho, #Hopts, %Hn, HP⟩
   ihave #Hc : □ (∀ m : apply.UserAddModel, ⌜m.name = name ∧ m.noPassword = b ∧ m.pwSure⌝ →
       authRaftOk s ctx (irrUserAdd m) etcdserverpb.AuthUserAddResponse.ty
         (adminPreOn s E ρ ctx tok cd F (userAddHistAu s E ρ tok name b Qa))
@@ -778,7 +785,8 @@ abbrev EtcdServer.RoleAdd.specOn : Prop :=
   ∀ (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (ctx : GoInterfaceOk) (tok : Option GoString)
     (cd : context.ContextDesc (IProp GF))
     (Q : List auth.AuthState → IProp GF) (r : Loc) (name : GoString) (F : mvcc.Log),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ apply.authRoleAddIs r name ∗ ⌜name.length ≤ backend.maxKeySize⌝ ∗
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ apply.authRoleAddIs r name ∗
+      apply.ufRoIs etcdserverpb.AuthRoleAddRequest r ∗ ⌜name.length ≤ backend.maxKeySize⌝ ∗
       adminPreOn s E ρ ctx tok cd F
         (adminHistAu s E ρ tok (irrRoleAdd name) Q) }}
     (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"RoleAdd"))
@@ -794,7 +802,7 @@ theorem EtcdServer.RoleAdd.spec_on
     EtcdServer.RoleAdd.specOn (GF := GF) (hG := hG) := by
   intro s E ρ ctx tok cd Qa r name F
   let Hh := adminHistAu (GF := GF) s E ρ tok (irrRoleAdd name) Qa
-  wp_start_folded as ⟨#Hreq, %Hn, HP⟩
+  wp_start_folded as ⟨#Hreq, #Hruf, %Hn, HP⟩
   ihave #Hc : authRaftOk s ctx (irrRoleAdd name) etcdserverpb.AuthRoleAddResponse.ty (adminPreOn s E ρ ctx tok cd F Hh)
       (adminOutOn s E ρ tok (irrRoleAdd name) F (adminQh ρ.kv (irrRoleAdd name) Qa) etcdserverpb.AuthRoleAddResponse.ty) $$ []
   · iapply authRaftOk_on hRR s E ρ ctx tok cd (irrRoleAdd name) F _ _ Qa _ rfl rfl (adminPropOk_roleAdd name Hn)
@@ -817,6 +825,7 @@ abbrev EtcdServer.UserGrantRole.specOn : Prop :=
     (cd : context.ContextDesc (IProp GF))
     (Q : List auth.AuthState → IProp GF) (r : Loc) (user role : GoString) (F : mvcc.Log),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ apply.authUserGrantRoleIs r (user, role) ∗
+      apply.ufRoIs etcdserverpb.AuthUserGrantRoleRequest r ∗
       adminPreOn s E ρ ctx tok cd F
         (adminHistAu s E ρ tok (irrUserGrantRole user role) Q) }}
     (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"UserGrantRole"))
@@ -832,7 +841,7 @@ theorem EtcdServer.UserGrantRole.spec_on
     EtcdServer.UserGrantRole.specOn (GF := GF) (hG := hG) := by
   intro s E ρ ctx tok cd Qa r user role F
   let Hh := adminHistAu (GF := GF) s E ρ tok (irrUserGrantRole user role) Qa
-  wp_start_folded as ⟨#Hreq, HP⟩
+  wp_start_folded as ⟨#Hreq, #Hruf, HP⟩
   ihave #Hc : authRaftOk s ctx (irrUserGrantRole user role) etcdserverpb.AuthUserGrantRoleResponse.ty (adminPreOn s E ρ ctx tok cd F Hh)
       (adminOutOn s E ρ tok (irrUserGrantRole user role) F (adminQh ρ.kv (irrUserGrantRole user role) Qa) etcdserverpb.AuthUserGrantRoleResponse.ty) $$ []
   · iapply authRaftOk_on hRR s E ρ ctx tok cd (irrUserGrantRole user role) F _ _ Qa _ rfl rfl (adminPropOk_userGrantRole user role)
@@ -855,6 +864,7 @@ abbrev EtcdServer.RoleGrantPermission.specOn : Prop :=
     (cd : context.ContextDesc (IProp GF))
     (Q : List auth.AuthState → IProp GF) (r : Loc) (name : GoString) (w : Option auth.PermW) (F : mvcc.Log),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ apply.authRoleGrantPermissionIs r (name, w) ∗
+      apply.ufRoIs etcdserverpb.AuthRoleGrantPermissionRequest r ∗
       adminPreOn s E ρ ctx tok cd F
         (adminHistAu s E ρ tok (irrRoleGrantPermission name w) Q) }}
     (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"RoleGrantPermission"))
@@ -870,7 +880,7 @@ theorem EtcdServer.RoleGrantPermission.spec_on
     EtcdServer.RoleGrantPermission.specOn (GF := GF) (hG := hG) := by
   intro s E ρ ctx tok cd Qa r name w F
   let Hh := adminHistAu (GF := GF) s E ρ tok (irrRoleGrantPermission name w) Qa
-  wp_start_folded as ⟨#Hreq, HP⟩
+  wp_start_folded as ⟨#Hreq, #Hruf, HP⟩
   ihave #Hc : authRaftOk s ctx (irrRoleGrantPermission name w) etcdserverpb.AuthRoleGrantPermissionResponse.ty (adminPreOn s E ρ ctx tok cd F Hh)
       (adminOutOn s E ρ tok (irrRoleGrantPermission name w) F (adminQh ρ.kv (irrRoleGrantPermission name w) Qa) etcdserverpb.AuthRoleGrantPermissionResponse.ty) $$ []
   · iapply authRaftOk_on hRR s E ρ ctx tok cd (irrRoleGrantPermission name w) F _ _ Qa _ rfl rfl (adminPropOk_roleGrantPermission name w)

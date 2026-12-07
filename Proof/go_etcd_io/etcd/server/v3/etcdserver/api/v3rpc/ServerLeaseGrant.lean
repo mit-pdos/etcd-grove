@@ -70,8 +70,8 @@ theorem lessorGrantOkLive_of_server (hLG : EtcdServer.LeaseGrant.spec (GF := GF)
     · iunfold leaseGrantReqOwn
       iunfold leaseGrantReqIs at Hreq
       iunfold leaseGrantReqIdOwn at Hid
-      icases Hreq with ⟨%Hrn, #Httl⟩
-      iframe Httl Hid
+      icases Hreq with ⟨%Hrn, #Httl, #Hlu⟩
+      iframe Httl Hid Hlu
       ipureintro; exact Hrn
     iexact Hp
   ihave HSr := Hback $$ [Hlt HRD]

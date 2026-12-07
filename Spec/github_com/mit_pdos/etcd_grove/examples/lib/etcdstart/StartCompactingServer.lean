@@ -69,7 +69,7 @@ abbrev StartCompactingServer.spec : Prop :=
       bootPremise N [id] bootLog ctxs dir name name (urls1 name peerAddr client) id ∗
       context.isClosedchanInit ∗
       -- (M2, the storage side, N1) the member's boot bundle in compaction mode
-      memberBoot γ ctxs ρ E₀ Φs id true lm ∗
+      memberBoot γ ctxs ρ E₀ Φs id lm ∗
       -- (2026-10-24, rafthttp stage 6d; until then the member's network slot) the network's HTTP
       -- side for it
       netHttpOk γn id ∗

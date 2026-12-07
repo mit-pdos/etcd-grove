@@ -72,7 +72,7 @@ theorem StartServer.wp_proof
   wp_apply (wp_newServer N name peerAddr client name (W64 0) (W64 10000) (W64 281474976710656)
       (slice.mk peer (W64 1) (W64 1)) pm lg
       (GMap.insert name (slice.mk peer (W64 1) (W64 1)) ∅) (fun _ => [httpURL peerAddr])
-      (urls1 name peerAddr client) [id] bootLog ctxs dir id γ ρ E₀ Φs γn false lm Htb Hrb48 HrbN HwbN
+      (urls1 name peerAddr client) [id] bootLog ctxs dir id γ ρ E₀ Φs γn lm Htb Hrb48 HrbN HwbN
       hvs hrule hboot hblen Hγn1 Hγn2 Hdirok Hdir Hdirps ⟨rfl, rfl, ⟨_, rfl⟩, rfl⟩ Hpf Hcf
       (utf8Keys_insert _ _ _ Hname8 utf8Keys_empty) HnL (by decide) Hbuq
       Hdbo) $$ [Htok Hmb Hfresh] as %s %err Hres
@@ -137,7 +137,7 @@ theorem StartServer.wp_proofAt
   wp_apply (wp_newServer N name peerAddr client name (W64 0) (W64 10000) (W64 281474976710656)
       (slice.mk peer (W64 1) (W64 1)) pm lg
       (GMap.insert name (slice.mk peer (W64 1) (W64 1)) ∅) (fun _ => [httpURL peerAddr])
-      (urls1 name peerAddr client) [id] bootLog ctxs dir id γ ρ E₀ Φs γn false lm γl Htb Hrb48 HrbN HwbN
+      (urls1 name peerAddr client) [id] bootLog ctxs dir id γ ρ E₀ Φs γn lm γl Htb Hrb48 HrbN HwbN
       hvs hrule hboot hblen Hγn1 Hγn2 Hdirok Hdir Hdirps ⟨rfl, rfl, ⟨_, rfl⟩, rfl⟩ Hpf Hcf
       (utf8Keys_insert _ _ _ Hname8 utf8Keys_empty) HnL (by decide) Hbuq
       Hdbo) $$ [Hlslot Htok Hmb Hfresh] as %s %err Hres

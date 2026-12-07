@@ -142,6 +142,7 @@ def pbAuthUserAddRequest : ProtoMsg GF where
     userOptsFalse req.Options')
   wireLen m := m.name.length + m.pw.length + wireSlack
   recv r m := iprop(⌜r ≠ null⌝ ∗ structFieldRef etcdserverpb.AuthUserAddRequest go!"Name" r ↦□ m.name ∗
+    (∃ u : List w8, EtcdPb.pbUfRo etcdserverpb.AuthUserAddRequest r u) ∗
     ∃ o : Loc, structFieldRef etcdserverpb.AuthUserAddRequest go!"Options" r ↦□ o ∗ userOptsFalse o)
   recv_persistent _ _ := inferInstance
   recvOwn r m := iprop(structFieldRef etcdserverpb.AuthUserAddRequest go!"Password" r ↦ m.pw ∗
@@ -158,7 +159,7 @@ def pbAuthUserGrantRoleRequest : ProtoMsg GF where
   send inp m := iprop(∃ req : etcdserverpb.AuthUserGrantRoleRequest, inp ↦ req ∗
     ⌜req.User' = m.1 ∧ req.Role' = m.2 ∧ req.unknownFields' = slice.nil⌝)
   wireLen m := m.1.length + m.2.length + wireSlack
-  recv r m := auth.userGrantRoleReqIs r m.1 m.2
+  recv r m := iprop(auth.userGrantRoleReqIs r m.1 m.2 ∗ ∃ u : List w8, EtcdPb.pbUfRo etcdserverpb.AuthUserGrantRoleRequest r u)
   recv_persistent _ _ := inferInstance
   blank l := iprop(l ↦ (zero_val etcdserverpb.AuthUserGrantRoleRequest))
   own l := iprop(∃ v : etcdserverpb.AuthUserGrantRoleRequest, l ↦ v)
@@ -172,7 +173,7 @@ def pbAuthRoleAddRequest : ProtoMsg GF where
   send inp m := iprop(∃ req : etcdserverpb.AuthRoleAddRequest, inp ↦ req ∗
     ⌜req.Name' = m ∧ req.unknownFields' = slice.nil⌝)
   wireLen m := m.length + wireSlack
-  recv r m := auth.roleAddReqIs r m
+  recv r m := iprop(auth.roleAddReqIs r m ∗ ∃ u : List w8, EtcdPb.pbUfRo etcdserverpb.AuthRoleAddRequest r u)
   recv_persistent _ _ := inferInstance
   blank l := iprop(l ↦ (zero_val etcdserverpb.AuthRoleAddRequest))
   own l := iprop(∃ v : etcdserverpb.AuthRoleAddRequest, l ↦ v)
@@ -187,13 +188,15 @@ def pbAuthRoleGrantPermissionRequest : ProtoMsg GF where
   send inp m := iprop(∃ req : etcdserverpb.AuthRoleGrantPermissionRequest, inp ↦ req ∗
     ⌜req.Name' = m.1 ∧ req.unknownFields' = slice.nil⌝ ∗ auth.ownPermW req.Perm' m.2)
   wireLen m := m.1.length + m.2.key.length + m.2.rangeEnd.length + wireSlack
-  recv r m := auth.roleGrantPermissionReqIs r m.1 (some m.2)
+  recv r m := iprop(auth.roleGrantPermissionReqIs r m.1 (some m.2) ∗ ∃ u : List w8, EtcdPb.pbUfRo etcdserverpb.AuthRoleGrantPermissionRequest r u)
   recv_persistent _ _ := inferInstance
   blank l := iprop(l ↦ (zero_val etcdserverpb.AuthRoleGrantPermissionRequest))
   own l := iprop(∃ v : etcdserverpb.AuthRoleGrantPermissionRequest, l ↦ v)
   blank_own l := by iintro H; iexists _; iexact H
 
-/-- **A `*pb.AuthEnableRequest`** on the wire: nothing. -/
+/-- **A `*pb.AuthEnableRequest`** on the wire: nothing. Received (kvscw-r1d, 2026-12-06): not nil, and its hidden
+`unknownFields` read-only at some value (the decoder's fresh struct; `proto.Marshal` copies them when the server
+proposes the request, `proto.MarshalIRR`, `notes/axiom-review/marshalirr-uf.md`). -/
 def pbAuthEnableRequest : ProtoMsg GF where
   ty := etcdserverpb.AuthEnableRequest.ty
   M := Unit
@@ -201,7 +204,8 @@ def pbAuthEnableRequest : ProtoMsg GF where
   send inp _ := iprop(∃ req : etcdserverpb.AuthEnableRequest, inp ↦ req ∗
     ⌜req.unknownFields' = slice.nil⌝)
   wireLen _ := wireSlack
-  recv r _ := iprop(⌜r ≠ null⌝)
+  recv r _ := iprop(⌜r ≠ null⌝ ∗ ∃ (u : List w8) (us : GoSlice),
+    r.[etcdserverpb.AuthEnableRequest, go!"unknownFields"] ↦□ us ∗ us ↦*□ u)
   recv_persistent _ _ := inferInstance
   blank l := iprop(l ↦ (zero_val etcdserverpb.AuthEnableRequest))
   own l := iprop(∃ v : etcdserverpb.AuthEnableRequest, l ↦ v)

@@ -706,7 +706,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
       batchLockInv (γ.withPh (futPhys π0 d'.γB)) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P) ∗ True) $$ []
   · iintro H; imodintro; iframe H
   -- (item 7b K1, F4) the apply thread's share is a quarter (`srvEnvOk`), the tie holding the other
-  have hstq : E.stq = (1 : Qp).half.half := HenvW.2.2.1.2
+  have hstq : E.stq = (1 : Qp).half.half := HenvW.2.2.1.2.1
   -- (item 7b F4) the restore at the apply thread's quarter, in the freed window (`au_restore_tie`)
   have hlA : x.log <+: kvModel γr.kv A' := by
     rw [hxA.1]; exact kvModel_prefix γr.kv A A' hAA'

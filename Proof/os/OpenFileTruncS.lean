@@ -33,10 +33,11 @@ variable [sem : go.Semantics]
 variable [os.Assumptions]
 
 theorem os.OpenFile.wp_proofCreateTruncSnc : os.OpenFile.specCreateTruncSnc (GF := GF) (hG := hG) := by
-  intro d b flag perm R j dq h q r qc Q hfl hcr htr hb hn hq
+  intro d b flag perm R j dq h q r qc Q hfl hcr htr hpm hb hn hq
   generalize hfl' : flag ||| W64 0x80000 = fl at hfl hcr htr ⊢
   have hnd : ∀ J, h.cur !! b ≠ some (.dir J) := by intro J; rw [hn]; simp
   wp_start as ⟨#Hos, #Hsi, Hp, Hperm, Hn, Hau⟩
+  wp_create_perm (os.CreatePermOk_of_perm _ hpm)
   ihave #Hsys0 : isPkgInit (PROP := IProp GF) pkg_id.syscall $$ []
   · iPkgInit
   ihave #Hsys := syscall.errnoOk_of_isPkgInit $$ Hsys0
@@ -287,9 +288,9 @@ theorem os.OpenFile.wp_proofCreateTruncSnc : os.OpenFile.specCreateTruncSnc (GF 
 
 /-- `specCreateTruncS` from `specCreateTruncSnc`: an `osAU` is an `osAUnc`. -/
 theorem os.OpenFile.wp_proofCreateTruncS : os.OpenFile.specCreateTruncS (GF := GF) (hG := hG) := by
-  intro d b flag perm R j dq h q r qc Q hfl hcr htr hb hn hq
+  intro d b flag perm R j dq h q r qc Q hfl hcr htr hpm hb hn hq
   iintro %Φ ⟨#Hpkg, #Hos, #Hsi, Hp, Hperm, Hn, Hau⟩ HΦ
-  iapply os.OpenFile.wp_proofCreateTruncSnc d b flag perm R j dq h q r qc Q hfl hcr htr hb hn hq $$ [Hp Hperm Hn Hau] HΦ
+  iapply os.OpenFile.wp_proofCreateTruncSnc d b flag perm R j dq h q r qc Q hfl hcr htr hpm hb hn hq $$ [Hp Hperm Hn Hau] HΦ
   iframe Hpkg Hos Hsi Hp Hperm Hn
   iapply osAU_osAUnc $$ Hau
 

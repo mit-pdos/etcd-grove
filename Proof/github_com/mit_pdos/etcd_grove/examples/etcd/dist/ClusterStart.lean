@@ -100,17 +100,16 @@ variable {GF : BundledGFunctors} [GooseExts] [GooseSemantics] [GooseInterp] [Has
   [G : GooseGlobalGS .hasLC GF] [π : NetProtoGS]
 
 /-- **What `clusterAllocN` makes true of the names** (its pure post), for the peers `ps`, the bootstrap
-log `boot`, the lease mode `lm`, the compaction mode `cmp`, `cret`, the members' ids `ids` and the auth
-mode `on` (#50 F7 S2: the alarm chain's auth bit, and no compactor with auth on). -/
+log `boot`, the lease mode `lm`, the retention `cret`, the members' ids `ids` and the auth mode `on` (#50 F7
+S2: the alarm chain's auth bit). -/
 abbrev ClusterOk (c : ClusterNames) (ps : List w64) (boot : List LogEntry) (lm : lease.Mode)
-    (cmp : Bool) (cret : Nat) (ids : List w64) (on : Bool := false) : Prop :=
+    (cret : Nat) (ids : List w64) (on : Bool := false) : Prop :=
   c.γ.vs = ps ∧ c.γ.rule = srvRule (W64 0) (LogEntry.toEntries boot 0) ∧
     c.γ.boot = LogEntry.toEntries boot 0 ∧
     c.γk.c0 = W64 0 ∧ c.γk.ch0 = apply.alarmChain on false false ∧ c.γk.log0 = [[], []] ∧
     c.γk.ids.issued = c.issued ∧ c.γk.ids.wn = c.wn ∧ c.γk.ids.fs = c.fs ∧ c.γk.ids.gen = c.gen ∧
-    c.γk.cmp = cmp ∧ c.γk.cret = cret ∧ c.γk.lm = lm ∧ kvPfxOk c.γk ∧ ¬ clusterNoSnap c.γ.cl ∧
-    (∀ id ∈ ids, lm = .revocable → idPfxOf (W16 (uint.Z id)) ∈ c.γk.gps) ∧
-    (on = true → cmp = false)
+    c.γk.cret = cret ∧ c.γk.lm = lm ∧ kvPfxOk c.γk ∧ ¬ clusterNoSnap c.γ.cl ∧
+    (∀ id ∈ ids, lm = .revocable → idPfxOf (W16 (uint.Z id)) ∈ c.γk.gps)
 
 /-- The cluster's persistent facts (`etcdstart.clusterFacts`) at the names `c`, in the auth mode `on`. -/
 abbrev clusterFactsOf (c : ClusterNames) (on : Bool := false) : IProp GF :=
@@ -235,9 +234,9 @@ theorem etcdClusterStart (S5 : S5Draft GF) (ms : List ClusterMember) (ps : List 
     (ctxs : List (List w8)) (boot : List LogEntry) (Hbc : BootCore ps ctxs boot)
     (Hrb : receiptBound GF ≤ 2 ^ 64 - 2) (Hrb2 : receiptBound GF + boot.length ≤ 2 ^ 61)
     (lm : lease.Mode) (hap : lm = .revocable → leaseIdsApart (ms.map (·.id)))
-    (cmp : Bool) (cret : Nat) :
+    (cret : Nat) :
     ⊢ regCtx -∗ ([∗list] m ∈ ms, addrUnset m.peer ∗ addrUnset m.client) ={⊤}=∗
-      ∃ c : ClusterNames, ⌜ClusterOk c ps boot lm cmp cret (ms.map (·.id))⌝ ∗
+      ∃ c : ClusterNames, ⌜ClusterOk c ps boot lm cret (ms.map (·.id))⌝ ∗
         ([∗list] m ∈ ms, memberStartShare S5 c ms ps ctxs (LogEntry.toEntries boot 0) m) ∗
         clientStartShare c ms ∗
         (if decide (lm ≠ .none) then iprop(True) else
@@ -252,7 +251,7 @@ theorem etcdClusterStart (S5 : S5Draft GF) (ms : List ClusterMember) (ps : List 
   icases Hs with ⟨Hp, Hc⟩
   imod (peers_addr_start S5 (m0 :: ms')) $$ Hreg Hp with #Hpf
   imod (clusterAllocN (GF := GF) ((m0 :: ms').map (·.id)) ps hperm m0.id hid0 ctxs boot Hbc Hrb Hrb2
-      lm hap cmp cret)
+      lm hap cret)
     with ⟨%γ, %γk, %issued, %cnt, %wn, %fs, %gen, %idx, %cok, %rev, %reg, %Hγ, #Hf, Hsl, Hetcd⟩
   isimp only [Bool.false_eq_true, ↓reduceIte] at Hetcd
   ihave Hsl := memberSlices_of (GF := GF) (m0 :: ms') ps ctxs (LogEntry.toEntries boot 0) γ γk issued

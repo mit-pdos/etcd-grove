@@ -93,12 +93,12 @@ theorem memberFirstCrashF0_law_holds (C : etcd_dist.MemberCl)
   icases Hk with ⟨-, %h, %blank, %hp, Hwk, Hrow, Hdk, Hrs, ⟨%x, Htok⟩, Hγd, -⟩
   obtain ⟨hdir, hin, hcl, hsio, hr⟩ := hp
   -- the WAL area's file-system instance is the program's (`HasExt`'s `sem_eq`)
-  obtain ⟨⟨ext, semOk, has, W, Sio, sat, satL, cov, R, jr, rt, dir, fits, covP⟩, inj, w, γw, md, γh⟩ := h
+  obtain ⟨⟨ext, semOk, has, W, Sio, sat, satL, cov, satM, R, jr, rt, dir, fits, covP⟩, inj, w, γw, md, γh⟩ := h
   have hS : Sf = ext := Hf.sem_eq.symm.trans has.sem_eq
   subst hS
   -- the areas' leftovers at the new generation
   imod memberAreas_crashLeft (G := G) ⟨fl, lc', nh, gs, th, cr⟩ ⟨fl', lc', nh', gs', th', cr'⟩
-    ⟨⟨Sf, semOk, has, W, Sio, sat, satL, cov, R, jr, rt, dir, fits, covP⟩, inj, w, γw, md, γh⟩ blank
+    ⟨⟨Sf, semOk, has, W, Sio, sat, satL, cov, satM, R, jr, rt, dir, fits, covP⟩, inj, w, γw, md, γh⟩ blank
     cfg.DataDir' ⟨hdir, hin, hcl, hsio⟩ Q hQ V' hr hrb walSrvMr_encState_lt ⊤
     CoPset.subseteq_top CoPset.subseteq_top $$ Hwk Hrow Hdk Hcr Hosi Hrest
     with ⟨%D1, Hareas, -, -, -, -, -, -⟩

@@ -252,9 +252,15 @@ theorem EtcdServer.Compact.wp_proof
   · iapply isPkgInit_access $$ Hpkg
   icases Hinit with ⟨-, ⟨-, -, -, ⟨%tr, #Htr⟩, -⟩, -⟩
   iunfold compactReqIs at Hreq
-  icases Hreq with ⟨%rv, Hreq, %Hrv⟩
+  icases Hreq with ⟨%rv, Hreq, %Hrv, %cdu, %cuu, Hcu⟩
   ihave ⟨Hreq, %Hpnn⟩ := typedPointsto_not_null_dup _ _ _ $$ Hreq
   iStructNamed Hreq
+  -- its unknown fields, read-only from here on (`proto.MarshalIRR` reads them; F1's fix)
+  ipersist unknownFields
+  imod ownSlice_persist _ _ _ $$ Hcu with #Hcu
+  ihave #Hcuf := apply.ufRoIs_of_cells go_etcd_io.etcd.api.v3.etcdserverpb.CompactionRequest _ _ _ $$ [unknownFields Hcu]
+  · iframe unknownFields Hcu
+  iclear unknownFields
   ihave #Ppb : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb $$ []
   · iPkgInit
   ihave #Pattr : isPkgInit (PROP := IProp GF) pkg_id.go_opentelemetry_io.otel.«attribute» $$ []
@@ -322,8 +328,9 @@ theorem EtcdServer.Compact.wp_proof
   ihave #Hlib2 := Hlibw2 $$ Hlib1
   (try wp_auto)
   -- `&pb.InternalRaftRequest{Compaction: r}`, read-only but for its header; the request's revision,
-  -- read-only from here on (the caller gave it)
+  -- read-only from here on (the caller gave it), and its `Physical` too (kvscw-r1: `proto.Marshal` reads it)
   ipersist Revision
+  ipersist Physical
   ihave ⟨Hirr, %Hirrn⟩ := typedPointsto_not_null_dup _ _ _ $$ «$a1»
   iStructNamed Hirr
   ipersist ID
@@ -357,19 +364,37 @@ theorem EtcdServer.Compact.wp_proof
   ipersist ClusterMemberAttrSet
   ipersist DowngradeInfoSet
   ipersist DowngradeVersionTest
+  ipersist unknownFields
+  ihave #Hpu0 := apply.ufRoIs_of_eq_nil go_etcd_io.etcd.api.v3.etcdserverpb.InternalRaftRequest _ _ rfl $$ unknownFields
   ihave #HirrNo : irrNoHdrIs «$a1_ptr» (irrCompaction rv.Revision') $$ []
   · iunfold irrNoHdrIs
-    simp only [irrCompaction, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.irrField,
-      apply.compactionIs]
     isplitr
-    · ipureintro; exact Hirrn
+    · simp only [irrCompaction, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.downgradeVersionTestIs, apply.presentUfIs, apply.irrField,
+        apply.compactionIs, apply.compactionPhysIs]
+      isplitr
+      · ipureintro; exact Hirrn
+      isplitr
+      · have h0 : (W64 0 : w64) = 0 := by decide
+        rw [h0]; iexact ID
+      repeat (isplitr; · iexists _; iframe #; try (ipureintro; simp))
+      -- the compaction: the caller's request, at its revision
+      isplitr
+      · iexists p
+        isplitr
+        · iexact Compaction
+        isplitr
+        · isplitr
+          · ipureintro; exact Hpnn
+          · iexact Revision
+        iexists rv.Physical'
+        iexact Physical
+      repeat (isplitr; · iexists _; iframe #; try (ipureintro; simp))
+      iexists _; iframe #; try (ipureintro; simp)
+    -- every `unknownFields` (F1's fix): the request's own, then each field's
+    iunfold apply.irrUfNoHdrIs
+    simp only [irrCompaction, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.downgradeVersionTestIs, apply.presentUfIs, apply.irrField, apply.compactionIs, apply.compactionPhysIs]
     isplitr
-    · have h0 : (W64 0 : w64) = 0 := by decide
-      rw [h0]; iexact ID
-    repeat (isplitr; · iexists _; iframe #; try (ipureintro; simp))
-    -- the compaction: the caller's request, at its revision
-    isplitr
-    · iexists p; iframe #; ipureintro; exact Hpnn
+    · iexact Hpu0
     repeat (isplitr; · iexists _; iframe #; try (ipureintro; simp))
     iexists _; iframe #; try (ipureintro; simp)
   (try wp_auto)

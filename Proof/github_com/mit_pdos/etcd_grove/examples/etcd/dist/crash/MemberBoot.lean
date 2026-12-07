@@ -73,8 +73,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [v3rpc_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 
 /-- **The pure relations a member's boot reads of its cluster's names** (`memberBoot_of_slice`'s hypotheses on
-the names, at the start's `ClusterOk`, lease mode `.none`, auth off; the compaction mode is the names' own, `C.γk.cmp`, since
-the `cmp` removal's A2, 2026-12-06): the KV names' request-id
+the names, at the start's `ClusterOk`, lease mode `.none`, auth off): the KV names' request-id
 names the cluster's, their start values, the peers, the modes, the prefixes' apartness, a cluster outside
 raft's no-snapshot mode. -/
 def memberClOk (C : MemberCl) : Prop :=
@@ -86,7 +85,7 @@ def memberClOk (C : MemberCl) : Prop :=
 the run fills: `memberKeepInv`). From the boot log's marshalling (`bootMarshal`, per heap: the program's package
 initialization gives it) and the generation's `memberGen`, an update to `NewServer`'s ghost rows:
 * a first start (`memberFirstL`): `memberBoot` at the member's raft names with its registry name `r`, auth off,
-  at the names' compaction mode `C.γk.cmp` (until the `cmp` removal's A2: off), lease mode `.none`, and the member's areas with a first start's leftovers (`wal.bootResLeftD0 cfg`, settled, B4 S10;
+  lease mode `.none`, and the member's areas with a first start's leftovers (`wal.bootResLeftD0 cfg`, settled, B4 S10;
   B4 S3, 2026-12-04: until then a first start's fresh areas, `wal.bootRes cfg`, at the prefix's first key);
 * a restart (`memberRestart`): `memberRestartBoot` at the restarted names `ρ` (`restartNames ρo ρ`) of the
   incarnation `ρo` that wrote the files, and the image the crash left (`srvCrashImage`);
@@ -108,7 +107,7 @@ abbrev memberGen_boot.law (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config
   ⊢ bootMarshal C.ps C.ctxs C.bl -∗ memberGen C cfg id ={⊤ \ ↑memberCrash.memberGenN}=∗
     (∃ (ρ : ReqNames) (E₀ : apply.AEnv GF) (Φs : w64 → w64 → List w8 → GName → IProp GF) (r : GName),
         ⌜memberNmOk C.γk ρ⌝ ∗
-        etcdstart.memberBoot { C.γ with reg := r } C.ctxs ρ E₀ Φs id C.γk.cmp .none ∗ wal.bootResLeftD0 cfg) ∨
+        etcdstart.memberBoot { C.γ with reg := r } C.ctxs ρ E₀ Φs id .none ∗ wal.bootResLeftD0 cfg) ∨
     (∃ (ρo ρ : ReqNames) (E₀ : apply.AEnv GF) (Φs : w64 → w64 → List w8 → GName → IProp GF)
         (γ' : SrvRaft),
         ⌜(∃ r : GName, γ' = { C.γ with reg := r }) ∧ restartNames ρo ρ ∧ memberNmOk C.γk ρ ∧
@@ -230,7 +229,7 @@ theorem memberKeepR_crash_law_holds (C : etcd_dist.MemberCl)
   icases Hk with ⟨Hcf, Hlc2, HR⟩
   iunfold memberKeepR at HR
   icases HR with ⟨%k, ⟨%hk, %hkc⟩, #Hrf, Hdur, Hwal, Hsnap, #Hsp, HKB⟩
-  obtain ⟨γ, ρo, ⟨⟨ext, semOk, has, W, Sio, sat, satL, cov, R, jr, r, dir, fits, covP⟩, inj, w, γw, md, γh⟩,
+  obtain ⟨γ, ρo, ⟨⟨ext, semOk, has, W, Sio, sat, satL, cov, satM, R, jr, r, dir, fits, covP⟩, inj, w, γw, md, γh⟩,
     νk, cid, γb, ki0, Dl, Dn, J, γd, γm, jd⟩ := k
   obtain ⟨⟨rr, hγ⟩, hdir, hmd, hsl, ⟨c, hfs⟩, hdR, hrR, hrne, hunder, hia, hca, hsd, hfit⟩ := hk
   have hS : ext = Sf := has.sem_eq.symm.trans Hf.sem_eq
@@ -251,7 +250,7 @@ theorem memberKeepR_crash_law_holds (C : etcd_dist.MemberCl)
     with ⟨%hw, Hrest⟩
   obtain ⟨jm, h1, h2⟩ := walk_two hw
   -- the backend file taken (T10's first phase, A1 inside)
-  imod hB ⟨fl, lc', nh, gs, th, cr⟩ ⟨fl', lc', nh', gs', th', cr'⟩ V' ⟨γ, ρo, ⟨⟨Sc, semOk, has, W, Sio, sat, satL, cov, R, jr, r, dir, fits, covP⟩, inj, w, γw, md, γh⟩, νk, cid, γb, ki0, Dl, Dn, J, γd, γm, jd⟩ Q hA1 $$ HKB Hcr Hrest
+  imod hB ⟨fl, lc', nh, gs, th, cr⟩ ⟨fl', lc', nh', gs', th', cr'⟩ V' ⟨γ, ρo, ⟨⟨Sc, semOk, has, W, Sio, sat, satL, cov, satM, R, jr, r, dir, fits, covP⟩, inj, w, γw, md, γh⟩, νk, cid, γb, ki0, Dl, Dn, J, γd, γm, jd⟩ Q hA1 $$ HKB Hcr Hrest
     with ⟨%i0, %hdb, Hrest, Hcont⟩
   -- the WAL area (T5's crash)
   have hDw : ∀ i ∈ [i0], ¬ WalFs.InAreaDir V'.now jr i := by
@@ -262,7 +261,7 @@ theorem memberKeepR_crash_law_holds (C : etcd_dist.MemberCl)
   -- the tree split, with the WAL area kept (`treeSplitKW`: T5's crash, the new generation's tree, the area's crash
   -- boot, the snapshot directory's claims)
   imod crashK.treeSplitKW ⟨fl, lc', nh, gs, th, cr⟩ ⟨fl', lc', nh', gs', th', cr'⟩
-      ⟨Sc, semOk, has, W, Sio, sat, satL, cov, R, jr, r, dir, fits, covP⟩ Q hQ V' [i0] hDw hrR cfg.DataDir'
+      ⟨Sc, semOk, has, W, Sio, sat, satL, cov, satM, R, jr, r, dir, fits, covP⟩ Q hQ V' [i0] hDw hrR cfg.DataDir'
       (config.snapDirOf cfg.DataDir') jd jm J hdR hrne.symm hsd h1 h2 hfit ⊤ (by simp) (by simp)
       $$ Hwok Hwt Hcr Hosi Hrest
     with ⟨%W', %Dw, Hcw, Hunl, Hct', #Hao', Hres', -, #Hsh1, Hcp, %htw, Hslots, ⟨%q', %qc', Hp', Hcs', Hex⟩, #Hspd',
@@ -369,7 +368,7 @@ theorem memberKeepR_crash_law_holds (C : etcd_dist.MemberCl)
     · iexact Hrest
   -- raft's durable state and the WAL's files (T2 + T5)
   ihave ⟨%hρ, #Hcl⟩ := memberRestartFacts_cluster γ ρo id $$ Hrf
-  imod memberDur_crash (G := G) ⟨fl, lc', nh, gs, th, cr⟩ ⟨fl', lc', nh', gs', th', cr'⟩ γ id cid νk ⟨⟨Sc, semOk, has, W, Sio, sat, satL, cov, R, jr, r, dir, fits, covP⟩, inj, w, γw, md, γh⟩ W' hmd ⊤ CoPset.subseteq_top
+  imod memberDur_crash (G := G) ⟨fl, lc', nh, gs, th, cr⟩ ⟨fl', lc', nh', gs', th', cr'⟩ γ id cid νk ⟨⟨Sc, semOk, has, W, Sio, sat, satL, cov, satM, R, jr, r, dir, fits, covP⟩, inj, w, γw, md, γh⟩ W' hmd ⊤ CoPset.subseteq_top
     (fun x h => mask_ndot_ne' nroot "raft_commit" "rnDurK" (by decide) x (srvClusterN_sub x h))
     $$ Hdur Hcl Hlc Hcr [Hcw Hunl Hcw2] with ⟨%S, %σ, %l, %Hc, Hwf, Hwh, Hdg, Hdo⟩
   · iunfold memberWalCrash; iunfold memberWalCrashW; iframe Hcw Hunl Hcw2
@@ -409,12 +408,12 @@ theorem memberKeepR_crash_law_holds (C : etcd_dist.MemberCl)
   · iexact Hrf''
   iunfold srvCrashImageK
   iexists S, σ, i, A, D, m, ∅
-  iapply bkImage.crashImage_ofR (hG := ⟨G, ⟨fl', lc', nh', gs', th', cr'⟩⟩) ⟨γ, ρo, ⟨⟨Sc, semOk, has, W, Sio, sat, satL, cov, R, jr, r, dir, fits, covP⟩, inj, w, γw, md, γh⟩, νk, cid, γb, ki0, Dl, Dn, J, γd, γm, jd⟩ id cfg.DataDir' r' S σ l i0 i A D m
-    ({ (⟨Sc, semOk, has, W, Sio, sat, satL, cov, R, jr, r, dir, fits, covP⟩ : WalA GF) with W := W' } : WalA GF) cid 0 Hc
+  iapply bkImage.crashImage_ofR (hG := ⟨G, ⟨fl', lc', nh', gs', th', cr'⟩⟩) ⟨γ, ρo, ⟨⟨Sc, semOk, has, W, Sio, sat, satL, cov, satM, R, jr, r, dir, fits, covP⟩, inj, w, γw, md, γh⟩, νk, cid, γb, ki0, Dl, Dn, J, γd, γm, jd⟩ id cfg.DataDir' r' S σ l i0 i A D m
+    ({ (⟨Sc, semOk, has, W, Sio, sat, satL, cov, satM, R, jr, r, dir, fits, covP⟩ : WalA GF) with W := W' } : WalA GF) cid 0 Hc
     hρ.1 hρ.2 hdir rfl hsl
   isplitl [Hdo]
   · iapply (show memberDurOut (hG := ⟨G, etcd_dist.atCtx ⟨fl, lc', nh, gs, th, cr⟩⟩) γ id νk S σ l ⊢
-      memberDurOut (hG := ⟨G, ⟨fl', lc', nh', gs', th', cr'⟩⟩) (⟨γ, ρo, ⟨⟨Sc, semOk, has, W, Sio, sat, satL, cov, R, jr, r, dir, fits, covP⟩, inj, w, γw, md, γh⟩, νk, cid, γb, ki0, Dl, Dn, J, γd, γm, jd⟩ : SrvKN GF).γ id (⟨γ, ρo, ⟨⟨Sc, semOk, has, W, Sio, sat, satL, cov, R, jr, r, dir, fits, covP⟩, inj, w, γw, md, γh⟩, νk, cid, γb, ki0, Dl, Dn, J, γd, γm, jd⟩ : SrvKN GF).νk S σ l from .rfl)
+      memberDurOut (hG := ⟨G, ⟨fl', lc', nh', gs', th', cr'⟩⟩) (⟨γ, ρo, ⟨⟨Sc, semOk, has, W, Sio, sat, satL, cov, satM, R, jr, r, dir, fits, covP⟩, inj, w, γw, md, γh⟩, νk, cid, γb, ki0, Dl, Dn, J, γd, γm, jd⟩ : SrvKN GF).γ id (⟨γ, ρo, ⟨⟨Sc, semOk, has, W, Sio, sat, satL, cov, satM, R, jr, r, dir, fits, covP⟩, inj, w, γw, md, γh⟩, νk, cid, γb, ki0, Dl, Dn, J, γd, γm, jd⟩ : SrvKN GF).νk S σ l from .rfl)
     iexact Hdo
   isplitl [Himg]; · iexact Himg
   isplitl [Hwf Hct']
@@ -431,7 +430,7 @@ theorem memberKeepR_crash_law_holds (C : etcd_dist.MemberCl)
   isplitl [Hcr2 Hpr Hres']
   · iexists (1 : Qp)
     iapply walAreaHeld_intro (hG := ⟨G, ⟨fl', lc', nh', gs', th', cr'⟩⟩)
-      ({ (⟨Sc, semOk, has, W, Sio, sat, satL, cov, R, jr, r, dir, fits, covP⟩ : WalA GF) with W := W' } : WalA GF) 1 hia hca
+      ({ (⟨Sc, semOk, has, W, Sio, sat, satL, cov, satM, R, jr, r, dir, fits, covP⟩ : WalA GF) with W := W' } : WalA GF) 1 hia hca
     iframe Hao' Hpr Hres' Hcr2
   isplitl [Hdg]
   · iapply (show walDanglingValid (hG := ⟨G, etcd_dist.atCtx ⟨fl, lc', nh, gs, th, cr⟩⟩) γ.cl (γ.snapLoc id) Hc ⊢
@@ -440,14 +439,14 @@ theorem memberKeepR_crash_law_holds (C : etcd_dist.MemberCl)
   isplitl [Hsnap']
   · iapply (show snapDirKeep (hG := ⟨G, ⟨fl', lc', nh', gs', th', cr'⟩⟩) (config.snapDirOf cfg.DataDir') γd
         (srvImageM (hG := ⟨G, ⟨fl', lc', nh', gs', th', cr'⟩⟩) γ.authOn γ) (fun j => monoNatLbOwn γm (uint.nat j + 1)) ⊢
-      snapDirKeep (hG := ⟨G, ⟨fl', lc', nh', gs', th', cr'⟩⟩) (config.snapDirOf cfg.DataDir') (⟨γ, ρo, ⟨⟨Sc, semOk, has, W, Sio, sat, satL, cov, R, jr, r, dir, fits, covP⟩, inj, w, γw, md, γh⟩, νk, cid, γb, ki0, Dl, Dn, J, γd, γm, jd⟩ : SrvKN GF).γd (srvImageM (hG := ⟨G, ⟨fl', lc', nh', gs', th', cr'⟩⟩) (⟨γ, ρo, ⟨⟨Sc, semOk, has, W, Sio, sat, satL, cov, R, jr, r, dir, fits, covP⟩, inj, w, γw, md, γh⟩, νk, cid, γb, ki0, Dl, Dn, J, γd, γm, jd⟩ : SrvKN GF).γ.authOn (⟨γ, ρo, ⟨⟨Sc, semOk, has, W, Sio, sat, satL, cov, R, jr, r, dir, fits, covP⟩, inj, w, γw, md, γh⟩, νk, cid, γb, ki0, Dl, Dn, J, γd, γm, jd⟩ : SrvKN GF).γ)
-        (fun j => monoNatLbOwn (⟨γ, ρo, ⟨⟨Sc, semOk, has, W, Sio, sat, satL, cov, R, jr, r, dir, fits, covP⟩, inj, w, γw, md, γh⟩, νk, cid, γb, ki0, Dl, Dn, J, γd, γm, jd⟩ : SrvKN GF).γm (uint.nat j + 1)) from .rfl)
+      snapDirKeep (hG := ⟨G, ⟨fl', lc', nh', gs', th', cr'⟩⟩) (config.snapDirOf cfg.DataDir') (⟨γ, ρo, ⟨⟨Sc, semOk, has, W, Sio, sat, satL, cov, satM, R, jr, r, dir, fits, covP⟩, inj, w, γw, md, γh⟩, νk, cid, γb, ki0, Dl, Dn, J, γd, γm, jd⟩ : SrvKN GF).γd (srvImageM (hG := ⟨G, ⟨fl', lc', nh', gs', th', cr'⟩⟩) (⟨γ, ρo, ⟨⟨Sc, semOk, has, W, Sio, sat, satL, cov, satM, R, jr, r, dir, fits, covP⟩, inj, w, γw, md, γh⟩, νk, cid, γb, ki0, Dl, Dn, J, γd, γm, jd⟩ : SrvKN GF).γ.authOn (⟨γ, ρo, ⟨⟨Sc, semOk, has, W, Sio, sat, satL, cov, satM, R, jr, r, dir, fits, covP⟩, inj, w, γw, md, γh⟩, νk, cid, γb, ki0, Dl, Dn, J, γd, γm, jd⟩ : SrvKN GF).γ)
+        (fun j => monoNatLbOwn (⟨γ, ρo, ⟨⟨Sc, semOk, has, W, Sio, sat, satL, cov, satM, R, jr, r, dir, fits, covP⟩, inj, w, γw, md, γh⟩, νk, cid, γb, ki0, Dl, Dn, J, γd, γm, jd⟩ : SrvKN GF).γm (uint.nat j + 1)) from .rfl)
     iexact Hsnap'
   isplitl [Hspre]
   · iapply (show snapDirPre (hG := ⟨G, ⟨fl', lc', nh', gs', th', cr'⟩⟩) (config.snapDirOf cfg.DataDir') γd
         (srvImageM (hG := ⟨G, ⟨fl', lc', nh', gs', th', cr'⟩⟩) γ.authOn γ) (fun j => monoNatLbOwn γm (uint.nat j + 1)) ⊢
-      snapDirPre (hG := ⟨G, ⟨fl', lc', nh', gs', th', cr'⟩⟩) (config.snapDirOf cfg.DataDir') (⟨γ, ρo, ⟨⟨Sc, semOk, has, W, Sio, sat, satL, cov, R, jr, r, dir, fits, covP⟩, inj, w, γw, md, γh⟩, νk, cid, γb, ki0, Dl, Dn, J, γd, γm, jd⟩ : SrvKN GF).γd (srvImageM (hG := ⟨G, ⟨fl', lc', nh', gs', th', cr'⟩⟩) (⟨γ, ρo, ⟨⟨Sc, semOk, has, W, Sio, sat, satL, cov, R, jr, r, dir, fits, covP⟩, inj, w, γw, md, γh⟩, νk, cid, γb, ki0, Dl, Dn, J, γd, γm, jd⟩ : SrvKN GF).γ.authOn (⟨γ, ρo, ⟨⟨Sc, semOk, has, W, Sio, sat, satL, cov, R, jr, r, dir, fits, covP⟩, inj, w, γw, md, γh⟩, νk, cid, γb, ki0, Dl, Dn, J, γd, γm, jd⟩ : SrvKN GF).γ)
-        (fun j => monoNatLbOwn (⟨γ, ρo, ⟨⟨Sc, semOk, has, W, Sio, sat, satL, cov, R, jr, r, dir, fits, covP⟩, inj, w, γw, md, γh⟩, νk, cid, γb, ki0, Dl, Dn, J, γd, γm, jd⟩ : SrvKN GF).γm (uint.nat j + 1)) from .rfl)
+      snapDirPre (hG := ⟨G, ⟨fl', lc', nh', gs', th', cr'⟩⟩) (config.snapDirOf cfg.DataDir') (⟨γ, ρo, ⟨⟨Sc, semOk, has, W, Sio, sat, satL, cov, satM, R, jr, r, dir, fits, covP⟩, inj, w, γw, md, γh⟩, νk, cid, γb, ki0, Dl, Dn, J, γd, γm, jd⟩ : SrvKN GF).γd (srvImageM (hG := ⟨G, ⟨fl', lc', nh', gs', th', cr'⟩⟩) (⟨γ, ρo, ⟨⟨Sc, semOk, has, W, Sio, sat, satL, cov, satM, R, jr, r, dir, fits, covP⟩, inj, w, γw, md, γh⟩, νk, cid, γb, ki0, Dl, Dn, J, γd, γm, jd⟩ : SrvKN GF).γ.authOn (⟨γ, ρo, ⟨⟨Sc, semOk, has, W, Sio, sat, satL, cov, satM, R, jr, r, dir, fits, covP⟩, inj, w, γw, md, γh⟩, νk, cid, γb, ki0, Dl, Dn, J, γd, γm, jd⟩ : SrvKN GF).γ)
+        (fun j => monoNatLbOwn (⟨γ, ρo, ⟨⟨Sc, semOk, has, W, Sio, sat, satL, cov, satM, R, jr, r, dir, fits, covP⟩, inj, w, γw, md, γh⟩, νk, cid, γb, ki0, Dl, Dn, J, γd, γm, jd⟩ : SrvKN GF).γm (uint.nat j + 1)) from .rfl)
     iexact Hspre
   isplitl [Hreg]; · iexact Hreg
   iexact Hnd

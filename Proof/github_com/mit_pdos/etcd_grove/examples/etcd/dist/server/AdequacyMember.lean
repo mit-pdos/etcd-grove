@@ -65,8 +65,8 @@ namespace server
 open Iris Iris.BI Iris.ProofMode Iris.ProgramLogic go_etcd_io.raft.v3 Net
 open github_com.mit_pdos.etcd_grove.examples.etcd.dist
 
-attribute [local instance] etcdNetExts etcdNetExtsSemantics etcdNetExtsInterp etcdNetExts_hasIdIssue etcdNetExts_hasReflect
-  etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSem GooseGlobalGS.gooseInvGS
+attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNetExts_hasIdIssue etcdNetExts_hasReflect
+  etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSemStall GooseGlobalGS.gooseInvGS
 
 set_option maxHeartbeats 3200000 in
 /-- **Member `i`'s machine's boot** (see the file header): the form `EtcdBootNC` asks of each member machine,
@@ -120,7 +120,7 @@ theorem member_boot_dist [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Sem
   imod etcdNetFs_start σ Hσ.1 $$ Hls with ⟨#Hos, -, Htree⟩
   imodintro
   -- the member's WAL area, from its machine's files
-  iapply (wp_walAreas ⟨etcdDistGF_allG⟩ etcdFsExts_sat etcdFsExts_satL (extLocal Fs.fsExt σ.world) Hσ.1
+  iapply (wp_walAreas ⟨etcdDistGF_allG⟩ etcdFsExts_sat etcdFsExts_satL etcdFsExts_satM (extLocal Fs.fsExt σ.world) Hσ.1
     [memberDataDir m.name] (List.nodup_cons.2 ⟨List.not_mem_nil, List.nodup_nil⟩) Hσ.2
     (fun dd hdd => by
       rw [List.mem_singleton.1 hdd]
@@ -141,7 +141,7 @@ theorem member_boot_dist [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Sem
       (MainDeploymentLogger.wp_proof wp_WellFormed ConfigOf.wp_proof
         (MainLogger.wp_proof (proxyEnvSet.wp_proof os.Getenv.wp_linked) inCluster.wp_proof
           (serverConfig.wp_proof etcdstart.features.wp_NewDefaultServerFeatureGate)
-          (fun on cmp => NewServer_dist.wp_proof wp_NewServerGAtA on cmp) EtcdServer.wp_Start
+          (fun on => NewServer_dist.wp_proof wp_NewServerGAtA on) EtcdServer.wp_Start
           (net.Listen.wp_proofProto _root_.Perennial.net.Listen.wp_proof)
           NewPeerHandler_dist.wp_proof PeerServe_dist.wp_proofG EtcdServer.ReadyNotify.wp_proof
           Serve_dist.wp_proof (holdForever.wp_proof time.Sleep.wp_proof)

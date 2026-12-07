@@ -218,7 +218,7 @@ theorem srvSnapApplied_of_walk [bkSem : go_etcd_io.etcd.server.v3.storage.backen
   icases HfW with ⟨-, -, -, -, -, %HenvW, -⟩
   ihave HKV' := snap_applyKV (γL := γL) s γ ci E ρ γr π0 d.P d' g up' opts' w0 RD0 al ast lp cl x A'
       (srvIds E (appliedTableM E.authOn γr A').ids) E.authOn (kvAuth γr.kv A') hxl hnl
-      HenvW.2.2.1 $$
+      ⟨HenvW.2.2.1.1, HenvW.2.2.1.2.1⟩ $$
       [Huo' Hua HwSt HcrO HWtn HmO HmB HtkL Hlo Hlrd Hlrv HLt1 Hrdat HRD2 Hbea Hgv Hpl' Hrt HlvF Hra Hauar
         Hwok HRD0]
   · iframe #; iframe Huo' Hua HwSt HcrO HWtn HmO HmB HtkL Hlo Hlrd Hlrv HLt1 Hrdat HRD2 Hbea Hgv Hpl'

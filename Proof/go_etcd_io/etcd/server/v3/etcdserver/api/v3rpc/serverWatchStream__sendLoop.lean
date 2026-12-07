@@ -1205,9 +1205,7 @@ local macro "watch_resp" : tactic => `(tactic| (
             rw [hD, v3rpc.srcOf_snd]
             exact hc
         isplitr
-        · ihave #Hlb' := Hlb
-          iunfold v3rpc.downLb at Hlb'
-          iexact Hlb'
+        · rw [← v3rpc.downLbW_eq_lb]; iapply v3rpc.downLbW_of_downLb; iexact Hlb
         iframe Hlbx
         isplitl
         · iunfold v3rpc.rcvSnap
@@ -1560,9 +1558,7 @@ local macro "ctrl_created" X:term : tactic => `(tactic| (
         rw [hDk, v3rpc.srcOf_snd]
         exact hc
       isplitr
-      · ihave #Hlb' := Hlb
-        iunfold v3rpc.downLb at Hlb'
-        iexact Hlb'
+      · rw [← v3rpc.downLbW_eq_lb]; iapply v3rpc.downLbW_of_downLb; iexact Hlb
       rw [← htk]
       iframe HlbN
       isplitl
@@ -2121,7 +2117,7 @@ theorem v3rpc.serverWatchStream.sendLoop.wp_proof
     simp only [↓reduceIte]
     icases Hres with ⟨HP, Hcons⟩
     iunfold v3rpc.ctrlP at HP
-    icases HP with ⟨%m, #Hmsg, %Hm, Hco⟩
+    icases HP with ⟨%m, #Hmsg, %Hm, -, Hco⟩
     iunfold v3rpc.ctrlOk at Hco
     icases Hco with ⟨%ireq, %req, #Hupat, %Hans, Hcw, Hat⟩
     wp_auto
@@ -2199,9 +2195,7 @@ theorem v3rpc.serverWatchStream.sendLoop.wp_proof
           iexists i, rcv, D
           iframe Hreg Hrs
           isplitr
-          · ihave #Hlb' := HlbD
-            iunfold v3rpc.downLb at Hlb'
-            iexact Hlb'
+          · rw [← v3rpc.downLbW_eq_lb]; iapply v3rpc.downLbW_of_downLb; iexact HlbD
           ipureintro; exact ⟨by rw [Hik]; exact Hkrcv, rfl, Hneg⟩
         ctrl_mid_exec
       · ihave #Hord : v3rpc.createdAfter r D.length m $$ []

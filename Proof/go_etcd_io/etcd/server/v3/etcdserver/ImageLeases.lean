@@ -233,8 +233,8 @@ theorem kvTableOf_nodup (c0 : w64) (ch : apply.Chain) :
         exact h.sublist (List.Sublist.map _ List.filter_sublist)
 
 /-- **In the monotone mode no lease leaves the table** (no revocation, X7). -/
-theorem kvTableOf_mono (c0 : w64) (ch : apply.Chain) (cmp : Bool) :
-    ∀ (B : List EntryModel) (lt : LeaseTable), plainLogM cmp .mono B →
+theorem kvTableOf_mono (c0 : w64) (ch : apply.Chain) :
+    ∀ (B : List EntryModel) (lt : LeaseTable), plainLogM .mono B →
       ∀ p ∈ lt, p ∈ kvTableOf c0 ch lt B := by
   intro B
   induction B with
@@ -435,14 +435,14 @@ plan's X7, a revocation exists only in the revocable mode), the lease table only
 lessor's live set the applied table (`ltHalf`). Stated over the log after the prefix `A'`, which
 the KV invariant makes plain (`kv_log_plain`), and of each lease, not only its id. -/
 theorem appliedTable_mono_mem (γr : ReadNames) {A A' : List EntryModel}
-    (hpre : A <+: A') (hpl : plainLogM γr.kv.cmp .mono A') :
+    (hpre : A <+: A') (hpl : plainLogM .mono A') :
     ∀ p ∈ appliedTable γr A, p ∈ appliedTable γr A' := by
   obtain ⟨B, rfl⟩ := hpre
   rw [appliedTable_append]
-  exact kvTableOf_mono _ _ _ B _ (fun e he => hpl e (List.mem_append_right _ he))
+  exact kvTableOf_mono _ _ B _ (fun e he => hpl e (List.mem_append_right _ he))
 
 theorem appliedTable_mono_sub (γr : ReadNames) {A A' : List EntryModel}
-    (hpre : A <+: A') (hpl : plainLogM γr.kv.cmp .mono A') :
+    (hpre : A <+: A') (hpl : plainLogM .mono A') :
     ∀ id ∈ (appliedTable γr A).ids, id ∈ (appliedTable γr A').ids := by
   intro id h
   obtain ⟨p, hp, rfl⟩ := List.mem_map.1 h

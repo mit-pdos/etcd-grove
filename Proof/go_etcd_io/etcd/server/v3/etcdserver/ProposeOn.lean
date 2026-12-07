@@ -679,7 +679,7 @@ theorem kv_prop_au_cmp_on (γ : ServerRaftNames) (γk : KVNames) (d : List w8)
       · rw [hdec'] at h; cases h
         intro _ hna; rw [hform.1.2.2] at hna; cases hna
     -- the entry's claim: its revision one of the model's before it
-    have hclaim : cmpEntryOk γk γk.cmp L e := by
+    have hclaim : cmpEntryOk γk L e := by
       intro _ _ rq' h _
       rw [hdec'] at h
       cases h
@@ -794,7 +794,7 @@ theorem kv_prop_au_on (γ : ServerRaftNames) (γk : KVNames) (d : List w8)
         ipureintro
         exact kvInvOn_facts_snoc γ γk L e Hok hidx'
           (commitOkOn_plain _ _ _ _ L e d (apply.withHeader rq₀ hm) hed hdec hplain)
-          (cmpEntryOk_nonCmp γk γk.cmp L e d _ hed hdec (plainReq_nonCmp _ hplain)) (by omega)
+          (cmpEntryOk_nonCmp γk L e d _ hed hdec (plainReq_nonCmp _ hplain)) (by omega)
       imodintro
       iintro !>
       itrivial
@@ -843,7 +843,7 @@ theorem kv_prop_au_on (γ : ServerRaftNames) (γk : KVNames) (d : List w8)
         (fun h => absurd het h) (entryPutsOk_of_data e d _ hed hdec hk) (attrEntryOk_of _ e d _ hed hdec ha) $$ Hw (Hecl $$ %e %hed)
       have hfacts := kvInvOn_facts_snoc γ γk L e Hok hidx'
         (commitOkOn_L _ _ _ _ L e d (apply.withHeader rq₀ hm) hed hdec hplain)
-        (cmpEntryOk_nonCmp γk γk.cmp L e d _ hed hdec (writePropOk_nonCmp _ _ hplain)) (by omega)
+        (cmpEntryOk_nonCmp γk L e d _ hed hdec (writePropOk_nonCmp _ _ hplain)) (by omega)
       by_cases hg : grantedAt γk (apply.withHeader rq₀ hm) L
       · -- granted: the client's update fires at the commit
         icases Hucl with ⟨-, Hcommit⟩
@@ -998,7 +998,7 @@ theorem kv_prop_au_on (γ : ServerRaftNames) (γk : KVNames) (d : List w8)
           iframe HL Hσ Hh Hw' HG
           ipureintro
           exact kvInvOn_facts_snoc γ γk L e Hok hidx' hc
-            (cmpEntryOk_nonCmp γk γk.cmp L e d _ hed hdec (adminKindOk_nonCmp _ hadm.1)) (by omega)
+            (cmpEntryOk_nonCmp γk L e d _ hed hdec (adminKindOk_nonCmp _ hadm.1)) (by omega)
         imodintro
         iintro !>
         iunfold adminPropRes
@@ -1062,7 +1062,7 @@ theorem kv_prop_au_on (γ : ServerRaftNames) (γk : KVNames) (d : List w8)
         have hsrt := rolesSorted_kvRaftOfOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) L hadm.2.2.2
         have hdet := authDet_of_sorted (apply.withHeader rq₀ hm) _ hsrt hadm.2.2.1
         have hfacts := kvInvOn_facts_snoc γ γk L e Hok hidx' hc
-          (cmpEntryOk_nonCmp γk γk.cmp L e d _ hed hdec (adminKindOk_nonCmp _ hadm.1)) (by omega)
+          (cmpEntryOk_nonCmp γk L e d _ hed hdec (adminKindOk_nonCmp _ hadm.1)) (by omega)
         by_cases hr : admRec γk (apply.withHeader rq₀ hm) L
         · -- recorded: the history grows by the state after the entry
           have hae := (admEntry_iff_admRec γk L e _ het hdata hdec' hidxe (adminDispatchKind_of_adminKindOk _ hadm.1 hna0)).2 hr

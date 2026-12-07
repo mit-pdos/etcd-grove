@@ -412,7 +412,7 @@ theorem putApplied_replyLe (E : apply.AEnv GF) (γr γw : ReadNames) (F : mvcc.L
   ihave #Hinvs0 := Hinvs
   iunfold srvKVInvs at Hinvs0
   icases Hinvs0 with ⟨-, -, -, -, %Hew, -⟩
-  have : ∀ l, Persistent (E.Nx l) := Hew.2.2.1.1
+  have : ∀ l, Persistent (E.Nx l) := Hew.2.1.1
   iunfold v3rpc.putApplied at Hap
   icases Hap with ⟨%hm, %x, %x', %l, %skip, %Hst, Hout, #Hrt, #Hcert, Htok, #Hwit, #Hcok, #Hrcpt, %Hwf, HQv⟩
   imod srvKVInvs_logIn E γr w x'.log $$ Hinvs Hpin Hcok with %Hin'
@@ -467,7 +467,7 @@ theorem deleteApplied_replyLe (E : apply.AEnv GF) (γr γw : ReadNames) (F : mvc
   ihave #Hinvs0 := Hinvs
   iunfold srvKVInvs at Hinvs0
   icases Hinvs0 with ⟨-, -, -, -, %Hew, -⟩
-  have : ∀ l, Persistent (E.Nx l) := Hew.2.2.1.1
+  have : ∀ l, Persistent (E.Nx l) := Hew.2.1.1
   iunfold v3rpc.deleteApplied at Hap
   icases Hap with ⟨%hm, %rq', %op', %x, %x', %l, %skip, %Hst, Hout, #Hrt, #Hcert, Htok, #Hwit, #Hcok, #Hrcpt,
     %Hwf, HQv⟩
@@ -605,7 +605,7 @@ theorem rangeAnsOkM_replyLe (on : Bool) (E : apply.AEnv GF) (γr γq : ReadNames
   ihave #Hinvs0 := Hinvs
   iunfold srvKVInvs at Hinvs0
   icases Hinvs0 with ⟨-, -, -, -, %Hew, -⟩
-  have : ∀ l, Persistent (E.Nx l) := Hew.2.2.1.1
+  have : ∀ l, Persistent (E.Nx l) := Hew.2.1.1
   iunfold v3rpc.rangeAnsOkM at Hans
   icases Hans with ⟨%log, #Hlb, #Hnx, Hch, %Hwf, Hs1, Hs2, #Hres, #Hrt⟩
   imod srvKVInvs_logIn E γr w log $$ Hinvs Hpin Hnx with %Hin
@@ -775,7 +775,7 @@ theorem txnReadAnsM_replyLe (on : Bool) (E : apply.AEnv GF) (γr γq : ReadNames
   ihave #Hinvs0 := Hinvs
   iunfold srvKVInvs at Hinvs0
   icases Hinvs0 with ⟨-, -, -, -, %Hew, -⟩
-  have : ∀ l, Persistent (E.Nx l) := Hew.2.2.1.1
+  have : ∀ l, Persistent (E.Nx l) := Hew.2.1.1
   iunfold v3rpc.txnReadAnsM at Hans
   icases Hans with ⟨%log, #Hlb, #Hnx, Hch, %Hwf, Hs1, Hs2, #Hres, #Hrt⟩
   imod srvKVInvs_logIn E γr w log $$ Hinvs Hpin Hnx with %Hin
@@ -1144,7 +1144,7 @@ theorem txnAppliedAns_replyLe (E : apply.AEnv GF) (γr γw : ReadNames) (F : mvc
   ihave #Hinvs0 := Hinvs
   iunfold srvKVInvs at Hinvs0
   icases Hinvs0 with ⟨-, -, -, -, %Hew, -⟩
-  have : ∀ l, Persistent (E.Nx l) := Hew.2.2.1.1
+  have : ∀ l, Persistent (E.Nx l) := Hew.2.1.1
   iunfold v3rpc.txnAppliedAns at Hans
   icases Hans with ⟨%tw, %hm, %rq', %t', %x, %x', %l, %skip, %Hst, Hout, #Hrt, #Hcert, Htok, #Hwit, #Hcok, #Hrcpt,
     %Hwf, HQv⟩

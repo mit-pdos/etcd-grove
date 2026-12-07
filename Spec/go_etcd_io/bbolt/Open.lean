@@ -91,6 +91,8 @@ file** while `Open` runs (`hd : OpenHold`, `Spec/go_etcd_io/bbolt/ApiOpen.lean`)
     whatever `b` names then: at an absent name the update commits at the create, after which `Open` holds
     no claim, so another thread of the caller could unlink `b` and the retry would create and open a second
     file, other than the record's (the N1-with-absent-name form was withdrawn for this, #88 B7′).
+  - On success, when `os.OpenFile` created the file, its create entry committed (`openDur`, #88 ask 2:
+    `Open`'s `fdatasync` of the new file commits its creation, so a crash keeps the name).
   - On an error the claim's part `qo` as some outcome left it (`os.OpenFile`'s error arm does not exclude a
     create); `¬ FsNoErr` is refuted by the premise. -/
 abbrev Open.spec : Prop :=
@@ -98,7 +100,7 @@ abbrev Open.spec : Prop :=
     [ReceiptBoundLe GF (2 ^ 63)] (hd : OpenHold GF) (N : Namespace) (l : Nat) (R : Roots) (d b : GoString)
     (dq : DFrac) (j : Ino) (qc : Qp) (h : NamesH) (mode : w32) (opts : Loc) (dqo : DFrac) (o : OptsM)
     (D : Data),
-  NameOk b → openPrem hd h b →
+  NameOk b → mode &&& W32 0o600 = W32 0o600 → openPrem hd h b →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt ∗ osInv ∗ ⌜↑N ## ↑osN⌝ ∗
       osSharedInv R ∗ osPathS R d dq j ∗ osCallPerm (callKey R d) qc ∗ openHold hd N j b h D ∗
       openOpts hd opts dqo o ∗ ⌜o.ok⌝ ∗ (⌜o.logger = GoInterface.nil⌝ ∨ boltLogger o.logger) }}
@@ -107,7 +109,8 @@ abbrev Open.spec : Prop :=
       osPathS R d dq j ∗ osCallPerm (callKey R d) qc ∗
       (∃ oc : Option (Nat × Nat × Ino), openOut hd j b h oc ∗
         ((⌜err = GoInterface.nil⌝ ∗ ∃ (γ : BoltName) (i : Ino),
-            ⌜γ.ns = N ∧ γ.lvl = l ∧ crIno b h oc i⌝ ∗ isBolt db γ ∗ boltIno γ i ∗ openGot hd γ i D) ∨
+            ⌜γ.ns = N ∧ γ.lvl = l ∧ crIno b h oc i⌝ ∗ isBolt db γ ∗ boltIno γ i ∗ openGot hd γ i D ∗
+            openDur hd oc) ∨
          ⌜err ≠ GoInterface.nil ∧ (¬ FsNoErr ∨ ¬ PathFits (child d b))⌝)) }}
 
 end spec

@@ -49,8 +49,9 @@ variable [os.Assumptions]
 
 theorem os.OpenFile.wp_proof_crash :
     os.OpenFile.specCrash (GF := GF) (hG := hG) := by
-  intro d b perm N R q γ Good s hb hs hN hN' hok
+  intro d b perm N R q γ Good s hb hpm hs hN hN' hok
   wp_start as ⟨#Hos, #Hsi, Hperm, #Hinv, Hown⟩
+  wp_create_perm (os.CreatePermOk_of_perm _ hpm)
   ihave #Hsys0 : isPkgInit (PROP := IProp GF) pkg_id.syscall $$ []
   · iPkgInit
   ihave #Hsys := syscall.errnoOk_of_isPkgInit $$ Hsys0
@@ -315,7 +316,7 @@ theorem os.File.WriteAt.wp_proof_crash : os.File.WriteAt.specCrash (GF := GF) (h
   have hsln : sl.len = W64 data.length := by
     apply BitVec.eq_of_toInt_eq
     simp only [sint.Z] at hslz
-    rw [hslz, W64, BitVec.toInt_ofInt, Int.bmod]; split <;> omega
+    rw [hslz, W64, BitVec.toInt_ofInt, Int.bmod]; first | (split <;> omega) | (dsimp only; split <;> omega)
   by_cases he4 : e = W64 4
   · rw [decide_eq_true he4]
     try wp_auto

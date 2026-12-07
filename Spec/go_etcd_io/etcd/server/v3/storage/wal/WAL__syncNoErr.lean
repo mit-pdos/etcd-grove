@@ -3,9 +3,8 @@
 `sync.specC` over a semantics whose steps satisfy **no I/O error on chosen files** (`FsStepSat (NoIoErr
 Sio)`, `GooseLang/Ext/Fs/Assumptions.lean`), with the coverage the user chose for now (2026-11-15, coverage
 (a), `notes/decisions.md`, "fsExt: no I/O errors on chosen files"): every file of the roots' trees (etcd's
-data directory), `∀ st i, Sio.ino st i`. The flushed stream's end at most `maxBytes` (ext4's `s_maxbytes`:
-a write reaching it fails with `EFBIG` whether or not the premise holds, since no write can succeed
-there). Proved in `Proof/.../wal/WAL__syncNoErr.lean`. Lean-first.
+data directory), `∀ st i, Sio.ino st i`. Steps that satisfy `NoFileMax Sio` (a covered write
+at or past `maxBytes`, ext4's `s_maxbytes`, only stalls: no `EFBIG`). Proved in `Proof/.../wal/WAL__syncNoErr.lean`. Lean-first.
 -/
 module
 
@@ -32,12 +31,12 @@ variable [package_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
 variable [os_sem : os.Assumptions] [ioutil_sem : go_etcd_io.etcd.pkg.v3.ioutil.Assumptions]
 variable {Sio : IoSet} [FsStepSat (NoIoErr Sio)]
 
-/-- **`w.sync()` with no I/O error** (see the file header): `sync.spec`'s success arm, always, when the
-pending bytes end at most at `maxBytes`. -/
+/-- **`w.sync()` with no I/O error** (see the file header): `sync.spec`'s success arm, always, over steps
+that satisfy `NoFileMax Sio`. -/
 abbrev go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.specNoErr (P : WalPbIn GF) (Mr : WalMarshal) : Prop :=
   (∀ st i, Sio.ino st i) →
   ∀ (R : Roots) (jr : Ino) (r : GoString) (w : Loc) (dir : GoString) (h : WalHS),
-  h.rest = 0 → h.o0 + h.out.length + h.pend.length ≤ maxBytes →
+  h.rest = 0 → Nonempty (FsStepSat (NoFileMax Sio)) →
   {{ WalFs.walAreaOk walCodec Mr R jr r ∗ walHandleIn P Mr w dir h TailMetaW }}
     (App (Val (w @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.wal.WAL.ty @!! go!"sync")) (Val #()))
   {{ (err : GoInterface), RET #err;
@@ -51,7 +50,7 @@ abbrev go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.specCNoErr (P : WalPbIn GF
   (∀ st i, Sio.ino st i) →
   ∀ (R : Roots) (jr : Ino) (r : GoString) (w : Loc) (dir : GoString) (j : Ino) (h : WalHS)
     (nmd : Loc → Roots → Qp → IProp GF) (nf : Option GoString),
-  h.rest = 0 → h.o0 + h.out.length + h.pend.length ≤ maxBytes →
+  h.rest = 0 → Nonempty (FsStepSat (NoFileMax Sio)) →
   {{ WalFs.walAreaOk walCodec Mr R jr r ∗ walHandleC P Mr w dir j h TailMetaW nmd nf }}
     (App (Val (w @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.wal.WAL.ty @!! go!"sync")) (Val #()))
   {{ (err : GoInterface), RET #err;

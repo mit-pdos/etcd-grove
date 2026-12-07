@@ -100,7 +100,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.Close.wp_shared
   imod walOpenWS_acquire Sio P Mr w dir γ 1 $$ [Hw Hlocked Hlc1] with ⟨-, Hheld, Hh⟩
   · iframe Hw Hlocked Hlc1
   imodintro
-  icases walHdl_open Sio P Mr w dir γ.inc $$ Hh with ⟨%h, Hh, %hD, %hmd, Hr, %hroom, %hinc⟩
+  icases walHdl_open Sio P Mr w dir γ.inc $$ Hh with ⟨%h, Hh, %hD, %hmd, Hr, %hsat, %hinc⟩
   iunfold walHandleIn at Hh
   icases Hh with ⟨%lg, %df, %sp, %e, %fp, %lt, %f, %mds, %locks, %lfs, %fd, %dfd, %name, %dnm, %j,
     %rc, Hlg, #Hzap, Hdir, Hdf, Hdff, Hmd, #Hmds, Hsp, #Hst, Hdec, Hrc, Hns, #Hmu', Henti, Hsnapi,
@@ -127,7 +127,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.Close.wp_shared
   simp only [decide_eq_false hltn]
   (try wp_auto)
   wp_apply (walCov_syncC P Mr wp_syncC wp_syncCNE R jr r w dir j h (fun _ _ _ => WalFs.walNamed (W := W) dir h.inc) none
-      hD.1 (fun hc => by have := hroom hc; omega)) $$ [Hlg Hdir Hdf Hdff Hmd Hsp Hdec Hrc Hns Henti Hsnapi He
+      hD.1 hsat) $$ [Hlg Hdir Hdf Hdff Hmd Hsp Hdec Hrc Hns Henti Hsnapi He
       Henc Htw Hdh Hlocks Hls Hcap Hlks Hfp Hopen] as %err Hpost
   · iframe Harea
     iunfold walHandleC

@@ -1,6 +1,7 @@
 /-
 `fdatasync` (bbolt, internal): its one spec (#88, coordinator-E 7449513246; until then eight, one per
-caller: U0b of `notes/bbolt-proof-plan.md` and its successors). Proof: `Proof/go_etcd_io/bbolt/fdatasync.lean`;
+caller: U0b of `notes/bbolt-proof-plan.md` and its successors), and its crash-mode variant that also
+commits the file's create entry, `fdatasync.specC` (#88 ask 2, `Open`'s sync). Proof: `Proof/go_etcd_io/bbolt/fdatasync.lean`;
 its uses, lemmas over it: `Proof/go_etcd_io/bbolt/Inv/SyncUses.lean`.
 -/
 module
@@ -53,6 +54,27 @@ abbrev fdatasync.spec : Prop :=
       osFd fd dq (dbFd p.ino) ∗
       ((⌜err = interface.nil⌝ ∗ ∃ (m' : OsMeta) (R' : List (Nat × List ByteG)),
           bWShare p a' m' (bs.map (fun x => durB x.1)) ∗ bRanges p R' ∗
+          ⌜m'.size = m.size ∧ m'.maps = m.maps ∧ RSame R R' ∧
+            (p.cs ≠ none ∨ plainCov R m → m' = m.synced ∧ R' = rDur R)⌝) ∨
+       (⌜err ≠ interface.nil ∧ ¬ FsNoErr⌝ ∗ fmtErrorOk err ∗ bWShare p a m bs ∗ bRanges p R)) }}
+
+/-- **`fdatasync.spec` in crash mode, committing the file's create entry** (#88 ask 2; `Open`'s sync):
+with `osCreatedAtO p.ino xo` (for `xo = some x`, the log's entry `x` created the file), on success also
+`osCommittedO xo` (the entry committed: `syscall.Fdatasync`'s `Fsync` commits the creation of the file
+it syncs, `commitCreated`, so a crash keeps the name). -/
+abbrev fdatasync.specC : Prop :=
+  ∀ (db f : Loc) (fd : w64) (p : BFile) (a a' : BAbs) (m : OsMeta) (bs : List ByteG)
+    (R : List (Nat × List ByteG)) (dqf dq : DFrac) (xo : Option Nat),
+  p.cs ≠ none → bNsOk p → syncPrem (GF := GF) p a a' m bs R →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt ∗ osInv (GF := GF) ∗ bCsInv p ∗
+      osCreatedAtO (GF := GF) p.ino xo ∗
+      db.[DB, go!"file"] ↦{dqf} f ∗ fileOwn f fd p.path dq ∗ osFd fd dq (dbFd p.ino) ∗
+      bWShare p a m bs ∗ bRanges p R }}
+    (App (Val #(functions fdatasync [])) (Val #db))
+  {{ (err : GoInterface), RET #err; db.[DB, go!"file"] ↦{dqf} f ∗ fileOwn f fd p.path dq ∗
+      osFd fd dq (dbFd p.ino) ∗
+      ((⌜err = interface.nil⌝ ∗ ∃ (m' : OsMeta) (R' : List (Nat × List ByteG)),
+          bWShare p a' m' (bs.map (fun x => durB x.1)) ∗ bRanges p R' ∗ osCommittedO (GF := GF) xo ∗
           ⌜m'.size = m.size ∧ m'.maps = m.maps ∧ RSame R R' ∧
             (p.cs ≠ none ∨ plainCov R m → m' = m.synced ∧ R' = rDur R)⌝) ∨
        (⌜err ≠ interface.nil ∧ ¬ FsNoErr⌝ ∗ fmtErrorOk err ∗ bWShare p a m bs ∗ bRanges p R)) }}

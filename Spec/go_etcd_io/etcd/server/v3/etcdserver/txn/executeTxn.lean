@@ -33,7 +33,9 @@ local notation "pkgInit" => isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.
 
 /-- `executeTxn(ctx, lg, txnWrite, rt, txnPath, tresp, skip)` at a transaction `k`: a write one
 (begun at `σ`, `pend` pending), or (`k.isRead`) the read-only wrapper of a read transaction at
-`σ`. No size premise (each get's sort from its range's `stateOk`).
+`σ`. No size premise (each get's sort from its range's `stateOk`). A done context (read-only):
+`fmt.Errorf("applyTxn: failed Range: %w", …)` of the range's error (`txn.txnRangeErr`, with that
+prefix; kvscw, #84, 2026-12-06: was `mvcc.ctxErrorf`, any prefixes).
 
 (Strict M1, 2026-11-05: restated over mvcc's API as `notes/mvcc-api-clients/TxnSpecs.lean`
 drafts it, frozen; `notes/mvcc-api-clients/clients-txn.md`.) -/
@@ -67,7 +69,8 @@ abbrev txn.executeTxn.spec : Prop :=
          else txn.leasesKnown L (txn.mstate (txn.MTxn.append k run.1))) ∗
         (⌜txn.MTxn.isRead k = true⌝ ∨ lease.leaseOwnW (mvccLeases γ) L
           (mvcc.pendItems k.state.log (k.pend ++ run.1)) w)) ∨
-      (⌜nd = false⌝ ∗ mvcc.ctxErrorfAt go!"applyTxn: failed Range: " err ∗ mvcc.api.mvccTxn tw γ trace k ∗ txn.roRespsRd tresp)) }}
+      (⌜nd = false⌝ ∗ txn.txnRangeErr err ∗ mvcc.ctxErrorfAt go!"applyTxn: failed Range: " err ∗
+        mvcc.api.mvccTxn tw γ trace k ∗ txn.roRespsRd tresp)) }}
 
 end spec
 

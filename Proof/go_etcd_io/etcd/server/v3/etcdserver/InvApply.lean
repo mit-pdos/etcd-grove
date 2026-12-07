@@ -551,28 +551,30 @@ theorem lkMoveK_of_IL (γ : ApplyNames) (Lk : TLink GF)
 /-- **A step of the link** (d6 §13.12): with the resource `R`, the protocol's state may move from `s` to
 `s'` keeping the link's part. The apply thread's steps take one at their own states (`hook_set_au`,
 `writes_doneR`, `skip_doneR`, `ci_advance_au`): the trivial link's holds by default (`lkStep_triv`), the
-server's by the link's own facts (`SrvLink.lean`). -/
+server's by the link's own facts (`SrvLink.lean`). (d6 §13.12.5) An update: the server's link moves its counter
+of `s.p` along. -/
 abbrev lkStep (γ : ApplyNames) (Lk : TLink GF) (R : IProp GF) (s s' : ApplyState) : Prop :=
-  R ∗ consLk γ Lk s ⊢ consLk γ Lk s'
+  R ∗ consLk γ Lk s ⊢ |==> consLk γ Lk s'
 
 theorem lkStep_triv (γ : ApplyNames) (R : IProp GF) (s s' : ApplyState) :
     lkStep (GF := GF) γ TLink.triv R s s' := by
   iintro -
+  imodintro
   iapply consLk_triv
 
 /-- **A step of the live part alone gives a step of the link**: the boot part is kept as it is. -/
 theorem lkStep_of_IL (γ : ApplyNames) (Lk : TLink GF) (R : IProp GF) (s s' : ApplyState)
-    (h : R ∗ Lk.IL s ⊢ Lk.IL s') :
+    (h : R ∗ Lk.IL s ⊢ |==> Lk.IL s') :
     lkStep (GF := GF) γ Lk R s s' := by
   iintro ⟨HR, HL⟩
   iunfold consLk at HL
   iunfold consLk
   icases HL with (HB | ⟨He, HI⟩)
-  · ileft; iexact HB
-  · iright
-    iframe He
-    iapply h
-    iframe HR HI
+  · imodintro; ileft; iexact HB
+  · imod h $$ [$HR $HI] with HI
+    imodintro
+    iright
+    iframe He HI
 
 /-- The protocol invariant: the current backend's physical names `π` (half of `γ.cur`), the
 protocol at them out of the stored-index window (`consInvAt`) or frozen in it (`consFrozen`), the
@@ -815,7 +817,7 @@ theorem hook_set_au (γ : ApplyNames) (s : ApplyState) (i : w64) (Φ : IProp GF)
   imod ghostVar_update_halves { s with k := i, pending := true } $$ Hst Hs with ⟨Hst, Hs⟩
   ihave Ht0 : (iprop(True) : IProp GF) $$ []
   · itrivial
-  icases hL $$ [$Ht0 $HL] with HL
+  imod hL $$ [$Ht0 $HL] with HL
   imod Hclose $$ [HL Hci Hr Hk Hs Hm Hw Htok Hfzt] with -
   · inext
     iapply consInv_close (Lk := Lk) γ l s ({ s with k := i, pending := true }) mi w (ciEff_le_of_lt γ s.k i (by have := Hok.2; omega)) s.eff s.p ⟨rfl, rfl⟩
@@ -1145,7 +1147,7 @@ theorem writes_doneR (γ : ApplyNames) (s : ApplyState) (hp : s.pending = true)
   icases Hrel with ⟨Htok, %Hkp, %Hep, %Hlt⟩
   imod ghostVar_update_halves { k := s.k, p := s.k, eff := s.k, pending := false } $$ Hst Hs
     with ⟨Hst, Hs⟩
-  icases hL $$ [$HR $HL] with HL
+  imod hL $$ [$HR $HL] with HL
   imod Hclose $$ [HL Hci Hr Hk Hs Hm Hw Hfzt] with -
   · inext
     iapply consInv_close (Lk := Lk) γ l s ({ k := s.k, p := s.k, eff := s.k, pending := false }) mi w (Int.le_refl _) s.k s.k ⟨rfl, rfl⟩
@@ -1202,7 +1204,7 @@ theorem skip_doneR (γ : ApplyNames) (s : ApplyState) (i : w64) (hp : s.pending 
   ihave #Hir' := Hrow $$ Hir
   icases Hrel with %Hok
   imod ghostVar_update_halves { s with p := i } $$ Hst Hs with ⟨Hst, Hs⟩
-  icases hL $$ [$HR $HL] with HL
+  imod hL $$ [$HR $HL] with HL
   imod Hclose $$ [HL Hci Hr Hk Hs Hm Hw Hfzt] with -
   · inext
     iapply consInv_close (Lk := Lk) γ l s ({ s with p := i }) mi w (Int.le_refl _) s.eff i ⟨rfl, rfl⟩
@@ -1288,7 +1290,7 @@ theorem ci_advance_au (γ : ApplyNames) (s : ApplyState) (i : w64) (hp : s.pendi
   have hi0 : i ≠ W64 0 := by intro h; rw [h] at hlt; simp at hlt
   ihave Ht0 : (iprop(True) : IProp GF) $$ []
   · itrivial
-  icases hL $$ [$Ht0 $HL] with HL
+  imod hL $$ [$Ht0 $HL] with HL
   imod Hclose $$ [HL Hci Hr Hk Hs Hm Hw Hfzt] with -
   · inext
     iapply consInv_close (Lk := Lk) γ l s ({ s with k := i }) mi w (ciEff_le_of_lt γ s.k i hlt) s.eff s.p ⟨rfl, rfl⟩

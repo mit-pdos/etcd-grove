@@ -93,13 +93,13 @@ def dsStart : DirState → List EntryModel → backend.Data → Prop
   | .fresh _, A', D' => A' = [] ∧ D' = ∅
   | .stopped w, A', D' | .crashed w, A', D' => (A', D') = (w.A, w.D) ∨ (w.A <+: A' ∧ w.A.length < A'.length)
 
-/-- The modes proved so far (scope; widening deletes a case): a stop's image restarts with auth off, without
-compaction; a crash image with auth off, the compactor off (`bootContract`'s ties: retention 0), in any compaction
-mode (M3 decision 2: the old crash law's coverage). -/
-def srvModeOk : DirState → Bool → Bool → Prop
-  | .fresh _, _, _ => True
-  | .stopped _, on, cmp => on = false ∧ cmp = false
-  | .crashed _, on, _ => on = false
+/-- The modes proved so far (scope; widening deletes a case): a stop's or a crash's image restarts with auth off,
+the compactor off (`bootContract`'s ties: retention 0; M3 decision 2: the old crash law's coverage; the `cmp` removal's
+Stage B′: until then the stop's case also `cmp = false`, which with `cfgOk`'s coupling gave the retention). -/
+def srvModeOk : DirState → Bool → Prop
+  | .fresh _, _ => True
+  | .stopped _, on => on = false
+  | .crashed _, on => on = false
 
 /-- **The file system extension's instances** a run over the keep slot needs (M0 decision 2): `srvKeepInv`'s and the
 keep rows' context (`SrvKeep.lean`'s section `keepDefs`), carried by `SrvCustody.gen` so that a solo user's context
@@ -218,7 +218,7 @@ def envOk : IProp GF :=
 modes, the deployment's ties but `bootGo`'s (which stay in `bootContract` until M2), the names' ties (§2.2), the write
 budget, and the read-only cells. -/
 def cfgOk (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft) (id : w64)
-    (dir : w64 → List GoString) (ρ : ReqNames) (on cmp : Bool) (m : lease.Mode) (N : Nat) : IProp GF :=
+    (dir : w64 → List GoString) (ρ : ReqNames) (on : Bool) (m : lease.Mode) (N : Nat) : IProp GF :=
   iprop(
     -- the configuration's own fields
     ⌜bootCfgOk cfg ∧ bootCfgFresh cfg U ∧ mvcc.batchLimitOk cfg.CompactionBatchLimit' ∧
@@ -228,12 +228,8 @@ def cfgOk (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (
       (clusterNoSnap γ.cl → 2 ^ 48 ≤ uint.Z cfg.SnapshotCatchUpEntries') ∧
       (∃ p : Loc, p ≠ null ∧ cfg.ServerFeatureGate' = interface.mkOk
         (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #p)⌝ ∗
-    -- the modes (`cfg.AutoCompactionRetention' ≠ 0 → cmp = true`: the compactor only in compaction mode,
-    -- what `v3compactor.bootCfg` said until the `cmp` removal's Stage B, kept here for the restart core
-    -- `NewServer.specRAt`, proved with the compactor off, until B′ drops the field)
-    ⌜v3compactor.bootCfg cfg.AutoCompactionMode' cfg.AutoCompactionRetention' cmp ρ.rd.kv.cret ∧
-      (cfg.AutoCompactionRetention' ≠ W64 0 → cmp = true) ∧
-      (cmp = true → on = false) ∧ ρ.rd.kv.cmp = cmp ∧
+    -- the modes
+    ⌜v3compactor.bootCfg cfg.AutoCompactionMode' cfg.AutoCompactionRetention' ρ.rd.kv.cret ∧
       (on = true → cfg.AuthToken' = go!"simple" ∧ 0 < uint.Z cfg.TokenTTL' ∧ uint.Z cfg.TokenTTL' < 2 ^ 32) ∧
       lease.bootCfg (GF := GF) ρ.rd.kv.lm m on⌝ ∗
     -- the deployment's and the names' ties
@@ -254,7 +250,7 @@ def bootContract (R : IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
   letI : MemStorReg GF := ⟨γ.reg⟩
   match ds with
   | .fresh ctxs => bootstrapContractF R cfg U γ id ctxs N dir
-  | .stopped _ => bootstrapRestartContract cfg U γ id N dir
+  | .stopped _ => iprop(bootstrapRestartContract cfg U γ id N dir ∗ ⌜cfg.AutoCompactionRetention' = W64 0⌝)
   | .crashed _ => iprop(bootstrapCrashContract cfg U γ id N dir ∗
       ⌜γ.vs = bootGo.ps U cfg.InitialClusterToken' ∧ γ.vs ≠ [] ∧ γ.vs.Nodup ∧ W64 0 ∉ γ.vs ∧ id ∈ γ.vs ∧
         srvBootLogOk γ.vs γ.boot ∧ id = bootGo.id cfg U ∧ bootGo.idRaftOk cfg U ∧
@@ -272,7 +268,7 @@ def kvFresh (γr : ReadNames) (E₀ : apply.AEnv GF) : IProp GF :=
 /-- **The KV and apply state** (§2.4). -/
 def kvMember (on : Bool) (ρ : ReqNames) (E₀ : apply.AEnv GF) : IProp GF :=
   iprop(⌜ρ.rd.kv.c0 = W64 0 ∧ ρ.rd.kv.ch0 = apply.alarmChain on false false ∧ ρ.rd.kv.log0 = [[], []] ∧
-      E₀.cmp = ρ.rd.kv.cmp ∧ E₀.Nx = srvApi.kvNx ρ.rd on⌝ ∗
+      E₀.Nx = srvApi.kvNx ρ.rd on⌝ ∗
     kvInvM on ρ.rd.raft ρ.rd.kv ∗ kvFresh ρ.rd E₀)
 
 /-! The lessor's name (§2.5) and the auth names (§2.6) are their owners' sealed `lease.lessorFresh` and

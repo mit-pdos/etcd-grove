@@ -17,6 +17,16 @@ and t7's `etcd-crash-t7.md` (T7-S1, T7-M6, CS-26, GC-1).
 - **`walCrashWal`** gains a last conjunct, `walCrashCl`. A file that unfolds it gets one more slot.
 - **Before/after:** `notes/etcd-restart-axioms-packet.md` §3; the ledger, 2026-12-05.
 
+## START HERE (agent B4R-W13, lean `07de9882c2` merged, 2026-12-07; B4R-W11's below)
+
+- **Merged** lean `07de9882c2` (B4P-1's prefix of this branch, B′/`cmp` removal, WAL handle room `satM`, ...). Full build
+  (pin e52e): **only** `MemberCrashBoot.lean:751` red, the restart branch's old `srvKeepRestart_alloc` call, same as
+  before the merge (waits for 94365971's contract). tier-check ok, import-all ok, gen-init `--check` up to date.
+- Conflicts: `BackendImage` (kept this branch's deletion: `bkImg`/`bkImgAny`/`bkPayload` live in `SrvKeepPayload`,
+  `bkTermRow` in `InvCrashImage` on both sides); `hNS` in ClusterStartCC/EtcdBootCOff/MemberCrashBoot (this branch's
+  `γp B`, lean's dropped `cmp`); MemberBoot (this branch's `treeSplitKW` text, with lean's `satM` field added to the
+  `WalA` patterns); this file (both sides' entries). No statement, Spec, axiom or trusted file changed.
+
 ## START HERE (agent B4R-W11, handle one-shot + STOP at the switch, 2026-12-06; B4R-W10's below)
 
 - **Task 0 green** (merge of `b4r-r10rev`): CrashContractK, SrvRowsFromImage, MemberSlotAlloc, MemberBoot,
@@ -383,6 +393,37 @@ and `srvKeepRestart_alloc` forming the rows at `RowPh.init` (`srvBkRow_init`/`bk
   with every crash law producing `srvCrashImageK`); then wire the arm, restate `srvKeepRestart_alloc` over
   `srvCrashImageAtK` (rows at `RowPh.init` via `srvBkRow_init`, `ghostVar γp` alloc), `MemberCrashBoot` passing the
   contract's pieces above; then the new contract (94365971's) and `hNS`'s crash arm.
+## START HERE (agent B4P-1, b4r-wire's green prefix, 2026-12-06; b57933be's item 5 below; b4r-wire's own entries on `b4r-wire/2026-12-06`)
+
+Branch `b4r-prefix/2026-12-06`, off `lean` `6bab3b55d2`. **GREEN** (one targeted build under the flock and cap, per 03):
+InvCrashImage, BackendImage, CrashImageK, CrashImageKRF, CrashImageKRFHolds, SrvRowsFromImage and MemberCrashBoot all
+compiled (fresh `.olean`s), `Build completed successfully`. tier-check: ok. **Not run:** the full build, bounds-check,
+mode-check. No axiom, `sorry`, opaque, premise or statement added; theorem A, `Link` and `MemberCrashBoot` are lean's.
+- **In** (ported by hand from `b4r-wire` `52e22dfe9b`):
+  - **The handle one-shot** (`InvCrashImage`): `walHKey`, `walH_eq_of_key`, `srvHdlPending`/`srvHdlShot` (with their
+    instances), `srvHdl_alloc`/`_shoot`, `srvHdlShot_agree`, `srvHdlPending_shot`, `SrvRowsB.γhw`, the `.files dr` and
+    `.handle` text of `srvWalRowT`, the lens `srvWalRow_filesHandle`, the `.files true` docstring. Users fixed:
+    `srvWalRow_files`, KRFHolds' `srvWalRowT_crash`.
+  - **c2** `walFilesFactsC_restartHist` moved from `crash/CrashImageK.lean` to `InvCrashImage.lean` (name
+    `EtcdGrove.walFilesFactsC_restartHist`), and `walCommitMono_of_restartHist`.
+  - **`srvRowsInit_ofImage`** (`crash/SrvRowsFromImage.lean`, `b4r-wire`'s file whole). Three things were added to
+    `srvCrashImageAtK`: `bkTermRow A D` (moved from `BackendImage` to `InvCrashImage`, same name `bkImage.bkTermRow`),
+    `c ≤ i + 1` in the snapshot group, and `onFs (nameDirF (backendPathOf dd) J db)` and `snapDirPre` in the files
+    and snapshot groups. On `lean` the only producer is `srvKeepRF_crash_law_holds` (KRFHolds), which now supplies
+    them: `imageRowsK` gives `hi4`; `hc.1`; it halves the snapshot directory's path and call shares into `nameDirF`;
+    and `snapDirPre` comes from the snapshot law's third output.
+- **Left out** (the switch): `memberRestart` over `srvCrashImageK` and `memberRestartK`'s deletion, `srvMemberDir`'s
+  crashed case, `srvKeepAt`'s `.restart false` arm / `SrvCustody.gen γp B` / `srvKeepRestart_alloc`, `srvCrashImageRest`'s
+  keep-form files row, `memberImageRowsR` over `bkImgRow` (BackendKeep/BackendImage/`crashImage_ofR` to the K image),
+  `treeSplitKW`'s raw `db` claim (KRFHolds keeps lean's `bkNameF` wand: `Hnm`, not `Hdbn` + `bkNameF_fresh`), the moves
+  of `srvKBWF`/`srvKBC`/`srvKeepRest`/`srvKeepRF` to `SrvKeepPayload`, of `bkImg`/`bkImgAny`/`bkPayload`/`metaIdxOf`/
+  `srvSnapSd` out of `BackendImage`/`BackendKeep`, of `walHistH_crashRT` out of `OpenWalDefs`, and of `RowPh.slotPh`.
+  The prefix did not need any of them.
+- **Expected conflicts when `b4r-wire` merges this:** `InvCrashImage.lean` (the same hunks, so merging should
+  mostly be identical text; `walHistH_crashRT` is in b4r-wire's only), `CrashImageK.lean` (c2 hunk; b4r-wire also
+  deletes `memberRestartK` and the moved defs), `CrashImageKRF.lean` (identical), `CrashImageKRFHolds.lean` (the
+  `Hdbn`/`bkNameF_fresh` hunk sits beside ours), `BackendImage.lean` (`bkTermRow` deletion here: a one-line comment in its
+  place; b4r-wire deletes the whole block with `bkImg` etc.), `SrvRowsFromImage.lean` (identical, add/add).
 
 ## START HERE (worker-b57933be, B4-R item 5, 2026-12-05; item 2's below)
 

@@ -37,7 +37,7 @@ fraction of a claim on names of `d`'s directory containing `b`): a fresh `*os.Fi
 theorem os.OpenFile.wp_fileSN (d b : GoString) (flag : w64) (perm : w32) (R : Roots) (j i : Ino)
     (N : NameSet) (dq dqn : DFrac) (h : NamesH) (qc : Qp)
     (hfl : OpenFlagsOk (flag ||| W64 0x80000).toNat)
-    (htr : (flag ||| W64 0x80000).toNat / O_TRUNC % 2 = 0) (hb : NameOk b) (hN : N.Mem b)
+    (htr : (flag ||| W64 0x80000).toNat / O_TRUNC % 2 = 0) (hpc : os.CreatePermOk flag perm) (hb : NameOk b) (hN : N.Mem b)
     (hi : h.cur !! b = some (.file i)) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.os ∗ osInv (GF := GF) ∗ osSharedInv R ∗ osPathS R d dq j ∗ osNames j N dqn h ∗ osCallPerm (callKey R d) qc }}
       (App (App (App (Val (@! os.OpenFile)) (Val #(child d b))) (Val #flag)) (Val #perm))
@@ -52,6 +52,7 @@ theorem os.OpenFile.wp_fileSN (d b : GoString) (flag : w64) (perm : w32) (R : Ro
   ihave #Hsys0 : isPkgInit (PROP := IProp GF) pkg_id.syscall $$ []
   · iPkgInit
   ihave #Hsys := syscall.errnoOk_of_isPkgInit $$ Hsys0
+  wp_create_perm hpc
   generalize hfl' : flag ||| W64 0x80000 = fl at hfl htr ⊢
   imod osLogLb_0 with #Hlb
   wp_for_bind
@@ -160,7 +161,7 @@ theorem os.Open.wp_fileSN (d b : GoString) (R : Roots) (j i : Ino) (N : NameSet)
   ihave #Hsys := syscall.errnoOk_of_isPkgInit $$ Hsys0
   try wp_auto
   wp_apply os.OpenFile.wp_fileSN d b (W64 0) (W32 0) R j i N dq dqn h qc
-    (by rw [e]; exact flRO_ok) (by rw [e]; decide) hb hN hi
+    (by rw [e]; exact flRO_ok) (by rw [e]; decide) (os.CreatePermOk_of_noCreat _ (by decide)) hb hN hi
     $$ [Hinv Hsi Hp Hn Hperm] as %f %err Hr
   · iframe; (repeat' isplitl []) <;> iassumption
   iapply HΦ

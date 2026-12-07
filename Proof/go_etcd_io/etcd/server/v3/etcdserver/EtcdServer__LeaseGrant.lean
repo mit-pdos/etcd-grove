@@ -55,7 +55,10 @@ theorem EtcdServer.LeaseGrant.wp_proof
   wp_start as ⟨%hg, #Hsrv, #Hau, #Hn, Hlt, Hrd, #Hcred, #Hctx, #Hlib, #HtokC, #Hspc, #Hst, Hreq, Hperm⟩
   obtain ⟨hlg, hrev⟩ := hg
   iunfold leaseGrantReqOwn at Hreq
-  icases Hreq with ⟨%hr, #HTTL, HID⟩
+  icases Hreq with ⟨%hr, #HTTL, HID, #HLU⟩
+  ihave #HLU0 := HLU
+  icases HLU0 with ⟨%ulu, #HLU0⟩
+  ihave #HLUf := apply.ufRoIs_intro _ _ _ $$ HLU0
   ihave ⟨⟨%v, #Hf⟩, -⟩ := (isServerReqM_split _ s E ρ).1 $$ Hsrv
   iunfold srvReqFieldsAtM at Hf
   icases Hf with ⟨#Hgen, #HidG, -⟩
@@ -210,14 +213,24 @@ theorem EtcdServer.LeaseGrant.wp_proof
         · exact h hm
       iexact Hu
     · iapply grantIdOwn_nonRev ρ.kv rq hm
+  ipersist unknownFields
+  ihave #Hpu0 := apply.ufRoIs_of_eq_nil etcdserverpb.InternalRaftRequest _ _ rfl $$ unknownFields
   ihave #HirrNo : irrNoHdrIs «$a1_ptr» rq $$ []
   · iunfold irrNoHdrIs
-    simp only [rq, irrLeaseGrant, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.irrField, apply.leaseGrantIs]
     isplitr
-    · ipureintro; exact Hirrn
+    · simp only [rq, irrLeaseGrant, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.downgradeVersionTestIs, apply.presentUfIs, apply.irrField, apply.leaseGrantIs]
+      isplitr
+      · ipureintro; exact Hirrn
+      isplitr
+      · have h0 : (W64 0 : w64) = 0 := by decide
+        rw [h0]; iexact ID
+      repeat (isplitr; · iexists _; iframe #; try (ipureintro; first | exact hr | simp))
+      iexists _; iframe #; try (ipureintro; first | exact hr | simp)
+    -- every `unknownFields` (F1's fix): the request's own, then each field's
+    iunfold apply.irrUfNoHdrIs
+    simp only [rq, irrLeaseGrant, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.downgradeVersionTestIs, apply.presentUfIs, apply.irrField, apply.leaseGrantIs]
     isplitr
-    · have h0 : (W64 0 : w64) = 0 := by decide
-      rw [h0]; iexact ID
+    · iexact Hpu0
     repeat (isplitr; · iexists _; iframe #; try (ipureintro; first | exact hr | simp))
     iexists _; iframe #; try (ipureintro; first | exact hr | simp)
   imod monoListLbOwn_nil (GF := GF) E.γs.slog with #HF0

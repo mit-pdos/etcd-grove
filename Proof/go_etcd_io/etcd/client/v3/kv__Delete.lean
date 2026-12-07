@@ -39,7 +39,8 @@ theorem kv.Delete.wp_generic
   wp_apply wp_OpDelete key sl gs $$ [] as %opv #Hat
   · iframe #; ipureintro; exact Hnp
   wp_apply wp_Do api conn addr ci om cd opv (opDeleteModel key gs) (fun _ _ _ _ => iprop(False))
-      (fun _ => iprop(True)) (fun _ _ _ _ => iprop(False)) (fun _ => iprop(True)) Sd Qd (fun _ => iprop(True)) $$ [Hlt Hrun]
+      (fun _ => iprop(True)) (fun _ _ _ _ => iprop(False)) (fun _ => iprop(True)) Sd Qd (fun _ => iprop(True))
+      (fun _ => iprop(True)) $$ [Hlt Hrun]
     as %r %err ⟨Hlt, -, Hout⟩
   · iframe #
     iframe Hlt
@@ -121,15 +122,14 @@ theorem kv.Delete.wp_proof
     (wp_Do : kv.Do.spec (GF := GF) (hG := hG))
     (wp_ContextError : ContextError.spec (GF := GF) (hG := hG)) :
     kv.Delete.spec (GF := GF) (hG := hG) := by
-  intro api γ dup ci cd key sl gs Q
+  intro api γ wl dup ci cd key sl gs Q
   wp_start as ⟨Hlt, #Hkv, #Hctx, #Hce, #Hopts, %Hnp, Hrun, %Hsz⟩
-  obtain ⟨Hnp, Ht⟩ := Hnp
+  obtain ⟨Hnp, Ht, Hw⟩ := Hnp
   wp_auto
   wp_apply wp_OpDelete key sl gs $$ [] as %opv #Hat
   · iframe #; ipureintro; exact Hnp
-  ihave #HkvW := isKv_W api γ none dup $$ Hkv
-  wp_apply wp_Do api γ none dup ci cd opv (opDeleteModel key gs) Q $$ [Hlt Hrun]
-    as %r %err ⟨Hlt, Hout⟩
+  wp_apply wp_Do api γ wl dup ci cd opv (opDeleteModel key gs) Q $$ [Hlt Hrun]
+    as %r %err ⟨Hlt, -, Hout⟩
   · iframe #
     iframe Hlt
     isplitl [Hrun]; rotate_left
@@ -138,7 +138,7 @@ theorem kv.Delete.wp_proof
     iright
     iright
     iframe # Hrun
-    ipureintro; exact Ht
+    ipureintro; exact ⟨Ht, Hw⟩
   ihave Hout' : deleteCallOut (delStOk (deleteWireOf (opDeleteModel key gs)) Q) r.del' err
       $$ [Hout]
   · have Heq : doOut (opDeleteModel key gs) (putStOk γ (putWireOf (opDeleteModel key gs)) Q)

@@ -34,12 +34,11 @@ truncated at the encoder's offset and synced, a new segment named after the hist
 started at the history's length (`cuts ++ [|H|]`), its headers (`Crc`, the metadata,
 `State(w.state)`) encoded and synced, the directory fsynced; the history synced (`walSyncedLb
 |H|`). The new handle's tail is the new segment (inode, ghost names and encoder offset fresh), its
-stream (the headers) ending below `2 ^ 43` (the room a no-error spec needs, `walFreshRoom`; unit
-`noioerr`).
+stream (the headers) ending below `2 ^ 43`.
 *Error* (only when `Sio` misses an inode, `¬ walCov Sio`): the handle lost. When `Sio` covers every
 inode, the WAL directory fits (`DirFits dir`) and `Sio` covers its children's paths (the paths `cut` opens,
-renames and locks: `N.tmp` and the new segment's name; `WalA.fits`/`covP`), and the old tail's stream ends
-at most at `maxBytes` (its flush, `sync`). The bound on the pipeline's count (`h.pc`, the files the handle's pipeline
+renames and locks: `N.tmp` and the new segment's name; `WalA.fits`/`covP`), and its steps satisfy
+`NoFileMax Sio` (the old tail's flush, `sync`). The bound on the pipeline's count (`h.pc`, the files the handle's pipeline
 has handed over since this `Open`/`Create`, `walPipeH`): its `count` is a Go `int`, and its
 `count % 2` (the next file's name) is a signed remainder (`Pipe.lean`); the caller supplies it
 (W6: per-lifetime receipts, `notes/bounds-plan.md`). The cuts below `|H|` and `|H|` a cut position
@@ -58,7 +57,7 @@ abbrev go_etcd_io.etcd.server.v3.storage.wal.WAL.cut.spec (P : WalPbIn GF) (Mr :
   walCutPos (h.H.map WalOpG.toM) h.H.length → 0 < h.H.length →
   h.md.length + (Mr.encState h.st).length < 2 ^ 42 →
   (walCov Sio → DirFits dir ∧ ∀ b, Sio.path (child dir b)) →
-  (walCov Sio → h.o0 + h.out.length + h.pend.length ≤ maxBytes) →
+  (walCov Sio → Nonempty (FsStepSat (NoFileMax Sio))) →
   {{ WalFs.walAreaOk walCodec Mr R jr r ∗ walHandleIn P Mr w dir h TailMetaW ∗
       structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"drop" w ↦ (null : Loc) }}
     (App (Val (w @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.wal.WAL.ty @!! go!"cut")) (Val #()))

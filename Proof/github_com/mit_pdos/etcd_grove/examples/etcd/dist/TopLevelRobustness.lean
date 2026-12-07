@@ -40,8 +40,8 @@ open Iris Iris.BI Iris.ProofMode Iris.ProgramLogic Robustness go_etcd_io.raft.v3
 open github_com.mit_pdos.etcd_grove.examples.etcd.dist
 open github_com.mit_pdos.etcd_grove.examples.lib.remote
 
-attribute [local instance] etcdNetExts etcdNetExtsSemantics etcdNetExtsInterp etcdNetExts_hasIdIssue
-  etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSem etcdFsSemOk GooseGlobalGS.gooseInvGS
+attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNetExts_hasIdIssue
+  etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSemStall etcdFsSemOk GooseGlobalGS.gooseInvGS
 
 /-- **`EtcdBootNC` at the well-formed deployments of a class `P`**: the same start update and boot WPs,
 with `P d` one more hypothesis. -/
@@ -189,7 +189,7 @@ theorem etcdAuthLeaseBootNC_holds : EtcdAuthLeaseBootNC := by
 /-- **The members alone boot, at the lease mode `.none`** (#89 step 3, for `k8s_robust_nocrash`'s malformed
 deployments whose cluster is well-formed: there only the members run, so no lease is ever granted): for a
 well-formed deployment of any class, from its addresses unset (the client machines' dropped), the net extension's
-registry (`netProto_alloc`) and the cluster's start `clusterStartDC` at `.none` and `cmpOf d`, every member's boot
+registry (`netProto_alloc`) and the cluster's start `clusterStartDC` at `.none` and `cretOf d`, every member's boot
 WP by `server.member_boot_dist` at `.none`, whose two lease premises are vacuous there. Unlike `EtcdBootNC`, no
 premise on the workloads (`leasesNoExpiry`): the members' proof at `.none` does not depend on them. -/
 theorem etcdMembersBootNC_none [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
@@ -212,8 +212,8 @@ theorem etcdMembersBootNC_none [GoGlobalContext] [lctx : GoLocalContext] [sem : 
   simp only [Deployment.addrs]
   icases BigSepL.bigSepL_append.1 $$ Hs with ⟨Hm, -⟩
   imod netProto_alloc ⊤ with ⟨%π, #Hreg⟩
-  imod (clusterStartDC (GF := etcdDistGF) d Hd boot Hbf hrb lease.Mode.none (nomatch ·) (cmpOf d).1 (cmpOf d).2
-      (cmpOf_bootCfg Hd) (cmpOf_auth Hd)) $$ Hreg Hm
+  imod (clusterStartDC (GF := etcdDistGF) d Hd boot Hbf hrb lease.Mode.none (nomatch ·) (cretOf d)
+      (cretOf_bootCfg Hd) (cretOf_auth Hd)) $$ Hreg Hm
     with ⟨%c, -, -, -, -, -, Hms⟩
   imodintro
   iexists (fun i => iprop(∃ c : ClusterNames,

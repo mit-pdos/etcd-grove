@@ -660,6 +660,19 @@ def pwTok (t : Nat) (p : Ino) (off : Nat) (data : List w8) (m : OsMeta) (xs : Li
   iprop(osTok (L := L) t ⟨p, .write off data, n, m, pwAnn data n xs⟩ ∗
     ⌜off ≤ m.size ∧ data ≠ [] ∧ xs.length = min (off + data.length) m.size - off⌝)
 
+/-- `pwTok`'s facts, the token kept. -/
+theorem pwTok_facts (t : Nat) (p : Ino) (off : Nat) (data : List w8) (m : OsMeta) (xs : List ByteG)
+    (n : Nat) :
+    pwTok (L := L) t p off data m xs n ⊢ pwTok (L := L) t p off data m xs n ∗
+      ⌜off ≤ m.size ∧ data ≠ [] ∧ xs.length = min (off + data.length) m.size - off⌝ := by
+  unfold pwTok
+  iintro ⟨Ht, %h⟩
+  isplitl [Ht]
+  · isplitl [Ht]
+    · iexact Ht
+    · ipureintro; exact h
+  · ipureintro; exact h
+
 /-- A `pwrite` of `data` at `off` of the file `p` between its two steps, the change number `n`,
 anywhere (past the end too: `pwTok` is the case `off ≤ size`): what its first step took (the
 `OsMeta` `m`, whole, the bytes `xs` of its range below the size, `[min off size, min (off + n)
@@ -1248,9 +1261,11 @@ set_option maxHeartbeats 400000 in
 `off ≤ size`): as there, with the bytes and cells from `min off size`, and the zero gap
 `[size, off)` of a write past the end part of what it adds past the old size (`pwBytesG`). -/
 theorem wp_osPWriteFinishKG (keep : Bool) (t : Nat) (p : Ino) (off : Nat) (data : List w8)
-    (m : OsMeta) (xs : List ByteG) (n : Nat) (hE : ↑osN ⊆ E) (Φ : val → IProp GF) :
-    ⊢ osInv (L := L) -∗ pwTokG (L := L) t p off data m xs n -∗
-      (∀ k : Nat, ∀ e : w64, ∀ zs : List Cands,
+    (m : OsMeta) (xs : List ByteG) (n : Nat) {Ei : CoPset} (hE : ↑osN ⊆ Ei) (Φ : val → IProp GF) :
+    ⊢ osInv (L := L) -∗
+      (notCrashed (GF := GF) -∗ |={E, Ei}=> notCrashed (GF := GF) ∗ pwTokG (L := L) t p off data m xs n ∗
+        ((pwTokG (L := L) t p off data m xs n ={Ei, E}=∗ True) ∧
+        (∀ k : Nat, ∀ e : w64, ∀ zs : List Cands,
         ⌜k ≤ data.length ∧ ((k = data.length ∨ 0 < k) ∧ e = 0 ∨ e ≠ 0) ∧
           zs.length = pwSize m.size off k - m.size ∧
           ∀ j z, m.zf = some z → z ≤ m.size + j → j < zs.length → zs[j]? = some [(0, 0)]⌝ -∗
@@ -1258,11 +1273,12 @@ theorem wp_osPWriteFinishKG (keep : Bool) (t : Nat) (p : Ino) (off : Nat) (data 
         ⌜PwCut off data.length k⌝ -∗
         osMeta (L := L) p (DFrac.own 1) (pwPostKG keep m off data k n) -∗
         osBytes (L := L) p (min off m.size) (DFrac.own 1) (pwBytesG m.size off data k n xs zs) -∗
-        mcells m.maps (min off m.size) (off + data.length) (pwCellG m.size off data k xs) -∗
-        Φ (PairV (#(W64 k)) (#e))) -∗
+        mcells m.maps (min off m.size) (off + data.length) (pwCellG m.size off data k xs) ={Ei, E}=∗
+        Φ (PairV (#(W64 k)) (#e))))) -∗
       WP (ExternalOp fsExt.name "PWriteFinish" (Val (osTokV t))) @ s; E {{ Φ }} := by
-  iintro #Hinv Ht HΦ
-  iapply wp_os_step "PWriteFinish" _ Φ (by simp [val.isPanic]) hE (by simp [DataOp]) $$ Hinv
+  iintro #Hinv Hacc
+  iapply wp_os_stepS "PWriteFinish" _ Φ (by simp [val.isPanic]) Ei _ hE (by simp [DataOp]) $$ Hinv Hacc
+  iintro ⟨Ht, HΦ⟩
   iintro %st %Γb %Γm %Γf %Γt %h Hw
   unfold osWorld
   icases Hw with ⟨%Hwc, HAb, HAm, HAf, HAt, Htok, Hcells, Hσ⟩
@@ -1353,6 +1369,36 @@ theorem wp_osPWriteFinishKG (keep : Bool) (t : Nat) (p : Ino) (off : Nat) (data 
         heapRendered_render (hfin _ (Nat.zero_le _) (.inl rfl)) rfl Hh⟩
   inext
   iintro %e' %h' %st' %Hst
+  rcases Hst with Hst | ⟨-, rfl, rfl, rfl⟩
+  rotate_left
+  · -- the stall: the world back unchanged, the call never returns
+    imodintro
+    iexists Γb, Γm, Γf, Γt
+    isplitl [HAb HAm HAf HAt Hm Hbs Htok Hcells Hσ]
+    · isplitr
+      · ipureintro; exact ⟨hwf, hcoh⟩
+      isplitl [HAb]; · iexact HAb
+      isplitl [HAm]; · iexact HAm
+      isplitl [HAf]; · iexact HAf
+      isplitl [HAt]; · iexact HAt
+      isplitl [Hm Hbs Htok]
+      · iapply (BigSepM.bigSepM_delete (Φ := fun (_t : Nat) (ti : TokInfo) =>
+          iprop(gElem gooseOsGS gooseOsGS.γm ti.ino (DFrac.own 1) ti.meta ∗
+            bytesG gooseOsGS ti.ino ti.lo (DFrac.own 1) ti.saved)) Hti).2
+        isplitl [Hm Hbs]
+        · isplitl [Hm]
+          · rw [show TokInfo.meta ⟨c.ino, .write off data, n, m, pwAnn data n xs⟩ =
+              m.announce (min off m.size) (off + data.length) (max m.size (off + data.length)) from htm]
+            iexact Hm
+          · rw [htlo]; iexact Hbs
+        · iexact Htok
+      isplitl [Hcells]; · iexact Hcells
+      iexact Hσ
+    · icases HΦ with ⟨Hab, -⟩
+      imod Hab $$ [Ht] with -
+      · try unfold pwTokG osTok
+        iframe Ht; ipureintro; exact ⟨hd, hxl⟩
+      imodintro; iapply wp_stallLoop
   obtain ⟨Hst, Hfr, Hr⟩ := Hst
   simp only [IsFsStep] at Hst
   obtain ⟨t', c', off', data', f', k, e, hv, hinfl, hkind', hf', hk, hke, hpc0, hpm0, hst', rfl⟩ := Hst
@@ -1741,7 +1787,8 @@ theorem wp_osPWriteFinishKG (keep : Bool) (t : Nat) (p : Ino) (off : Nat) (data 
   iframe HAb HAm HAf HAt Hσ Hcells Htok
   isplitr
   · ipureintro; exact ⟨hwf2, hcoh2⟩
-  iapply wp_value'
+  iapply wp_value_acc
+  icases HΦ with ⟨-, HΦ⟩
   unfold osMeta osBytes
   subst hys0
   have hzstc : ∀ j c, m.pc (m.size + j) = some c → j < zs.length → zs[j]? = some c := by
@@ -1820,8 +1867,10 @@ and the data's byte, stamped `n`, last (the bytes the write added past the old s
 candidates `zs`: the zero alone past the zeros known), and the client's halves of the mapped cells,
 which show the new bytes. -/
 theorem wp_osPWriteFinishK (keep : Bool) (t : Nat) (p : Ino) (off : Nat) (data : List w8)
-    (m : OsMeta) (xs : List ByteG) (n : Nat) (hE : ↑osN ⊆ E) (Φ : val → IProp GF) :
-    ⊢ osInv (L := L) -∗ pwTok (L := L) t p off data m xs n -∗
+    (m : OsMeta) (xs : List ByteG) (n : Nat) {Ei : CoPset} (hE : ↑osN ⊆ Ei) (Φ : val → IProp GF) :
+    ⊢ osInv (L := L) -∗
+      (notCrashed (GF := GF) -∗ |={E, Ei}=> notCrashed (GF := GF) ∗ pwTok (L := L) t p off data m xs n ∗
+        ((pwTok (L := L) t p off data m xs n ={Ei, E}=∗ True) ∧
       (∀ k : Nat, ∀ e : w64, ∀ zs : List Cands,
         ⌜k ≤ data.length ∧ ((k = data.length ∨ 0 < k) ∧ e = 0 ∨ e ≠ 0) ∧
           zs.length = pwSize m.size off k - m.size ∧
@@ -1830,10 +1879,13 @@ theorem wp_osPWriteFinishK (keep : Bool) (t : Nat) (p : Ino) (off : Nat) (data :
         ⌜PwCut off data.length k⌝ -∗
         osMeta (L := L) p (DFrac.own 1) (pwPostK keep m off data k n) -∗
         osBytes (L := L) p off (DFrac.own 1) (pwBytes m.size off data k n xs zs) -∗
-        mcells m.maps off (off + data.length) (pwCell m.size off data k xs) -∗
-        Φ (PairV (#(W64 k)) (#e))) -∗
+        mcells m.maps off (off + data.length) (pwCell m.size off data k xs) ={Ei, E}=∗
+        Φ (PairV (#(W64 k)) (#e))))) -∗
       WP (ExternalOp fsExt.name "PWriteFinish" (Val (osTokV t))) @ s; E {{ Φ }} := by
-  iintro #Hinv Ht HΦ
+  iintro #Hinv Hacc
+  iapply wp_osPWriteFinishKG keep t p off data m xs n hE Φ $$ Hinv
+  iintro Hnc
+  imod Hacc $$ Hnc with ⟨Hnc, Ht, HΦ⟩
   unfold pwTok
   icases Ht with ⟨Ht, %hpw⟩
   obtain ⟨hgap, hd, hxl⟩ := hpw
@@ -1841,7 +1893,16 @@ theorem wp_osPWriteFinishK (keep : Bool) (t : Nat) (p : Ino) (off : Nat) (data :
   ihave Ht := (show osTok (L := L) t ⟨p, .write off data, n, m, pwAnn data n xs⟩ ⊢
       pwTokG (L := L) t p off data m xs n by
     unfold pwTokG; iintro Ht; iframe Ht; ipureintro; exact ⟨hd, by rw [hxl, hm1]⟩) $$ Ht
-  iapply wp_osPWriteFinishKG keep t p off data m xs n hE Φ $$ Hinv Ht
+  imodintro
+  iframe Hnc Ht
+  isplit
+  · icases HΦ with ⟨Hab, -⟩
+    iintro Ht
+    iapply Hab
+    unfold pwTokG
+    icases Ht with ⟨Ht, -⟩
+    iframe Ht; ipureintro; exact ⟨hgap, hd, hxl⟩
+  icases HΦ with ⟨-, HΦ⟩
   iintro %k %e %zs %h1 %h2 %hpc Hm Hbs Hc
   rw [pwPostKG_eq keep m off data k n hgap, pwBytesG_eq _ _ _ _ _ _ _ hgap, hm1]
   ihave Hc := mcells_congr m.maps off (off + data.length) _ (pwCell m.size off data k xs)
@@ -1871,8 +1932,10 @@ theorem wp_osPWriteFinish (t : Nat) (p : Ino) (off : Nat) (data : List w8) (m : 
         Φ (PairV (#(W64 k)) (#e))) -∗
       WP (ExternalOp fsExt.name "PWriteFinish" (Val (osTokV t))) @ s; E {{ Φ }} := by
   iintro #Hinv Ht HΦ
-  iapply wp_osPWriteFinishK false t p off data m xs n hE Φ $$ Hinv Ht
+  iapply wp_osPWriteFinishK false t p off data m xs n hE Φ $$ Hinv
+  iapply acc_trivial $$ Ht
   iintro %k %e %zs %h %- %hpc Hm Hbs Hc
+  imodintro
   rw [pwPostK_false]
   iapply HΦ $$ %k %e %zs %h %hpc Hm Hbs Hc
 

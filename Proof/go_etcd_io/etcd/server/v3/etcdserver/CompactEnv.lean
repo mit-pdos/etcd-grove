@@ -121,7 +121,7 @@ theorem srvKVInvsM_cret (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNam
     iunfold srvKVInvsM at H
     iunfold srvKVInvs at H
     icases H with ⟨-, -, -, -, %Hm, -⟩
-    ipureintro; exact Hm.2.1
+    ipureintro; exact Hm.1
   · iintro #H
     ihave #H' := srvKVInvsM_true s E γr $$ H
     iunfold srvKVInvsOn at H'
@@ -193,7 +193,7 @@ theorem compactableOk_server_of (hC : EtcdServer.Compact.spec (GF := GF) (hG := 
   -- (the client's `kv.Compact`, 2026-10-31) the store's certificate as the KV's revision reached
   -- (`kvRevLb_of_srvRevLb`, with the readers' view's invariants), at the request's revision
   iunfold compactReqIs at Hreq
-  icases Hreq with ⟨%v, Hp, %Hv⟩
+  icases Hreq with ⟨%v, Hp, %Hv, Hvu⟩
   ihave #Hlbv : srvRevLb E (sint.Z (W64 (r + ρ.rd.kv.cret) : w64)) $$ []
   · rw [hfit]; iexact Hlb'
   imod (kvRevLb_of_srvRevLbM E.authOn s E ρ.rd (W64 (r + ρ.rd.kv.cret))) $$ Hkvi Hlbv with #Hrev
@@ -202,11 +202,11 @@ theorem compactableOk_server_of (hC : EtcdServer.Compact.spec (GF := GF) (hG := 
       (by omega)
     iunfold kvRevLb at Hrev; iexact Hrev
   -- (M2, the storage side, item 35) the permit's revision is past `0`: the scope premise
-  iapply (hC s E ρ ctx cd p r (by omega)) $$ [Hlt Hlr Hrd Hmr Hp]
+  iapply (hC s E ρ ctx cd p r (by omega)) $$ [Hlt Hlr Hrd Hmr Hp Hvu]
   · iframe Hlt Hlr Hrd Hmr; iframe #
     iunfold compactReqIs
     iexists v
-    iframe Hp
+    iframe Hp Hvu
     ipureintro; exact Hv
   inext
   iintro %resp %err ⟨Hlt, Hlr, Hrd, Hmr, Hout⟩

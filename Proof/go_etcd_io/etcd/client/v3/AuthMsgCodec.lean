@@ -189,9 +189,12 @@ theorem authEnableReq_recvU_recv (l : Loc) (m : Unit) :
   simp only [pbAuthEnableRequest]
   unfold authEnableReqRecvU
   simp only [pbAuthEnableReqC_roC]
-  unfold authEnableReqRoC
-  iintro ⟨%c, %Hnn, -, -, -⟩
-  ipureintro; exact Hnn
+  unfold authEnableReqRoC pbMsg
+  iintro ⟨%c, %Hnn, -, ⟨-, Hu, -⟩, -⟩
+  isplitr
+  · ipureintro; exact Hnn
+  iexists c.uf
+  iexact Hu
 
 open Iris.ProofMode in
 theorem pbAuthEnableRequestU_codecAt (hfz : authEnableReqFreezeLaw (GF := GF)) :
@@ -293,14 +296,20 @@ theorem authUserGrantRoleReq_recvU_recv (l : Loc) (m : GoString × GoString) :
   unfold authUserGrantRoleReqRecvU auth.userGrantRoleReqIs
   simp only [pbAuthUserGrantRoleReqC_roC]
   unfold authUserGrantRoleReqRoC authUserGrantRoleReqCells authUserGrantRoleReqFields
-  iintro ⟨%c, ⟨%Hnn, ⟨#HU, #HR⟩, -, -⟩, %Hm⟩
+  iintro ⟨%c, ⟨%Hnn, ⟨#HU, #HR⟩, #Hm', -⟩, %Hm⟩
   subst Hm
   simp only [authUserGrantRoleReqToM]
+  iunfold pbMsg at Hm'
+  icases Hm' with ⟨-, #Hu, -⟩
   isplitr
-  · ipureintro; exact Hnn
-  isplitr
-  · iexact HU
-  · iexact HR
+  · isplitr
+    · ipureintro; exact Hnn
+    isplitr
+    · iexact HU
+    · iexact HR
+  iexists c.uf
+  unfold EtcdPb.pbUfRo
+  iexact Hu
 
 open Iris.ProofMode in
 theorem pbAuthUserGrantRoleRequestU_codecAt (hfz : authUserGrantRoleReqFreezeLaw (GF := GF)) :
@@ -400,12 +409,18 @@ theorem authRoleAddReq_recvU_recv (l : Loc) (m : GoString) :
   unfold authRoleAddReqRecvU auth.roleAddReqIs
   simp only [pbAuthRoleAddReqC_roC]
   unfold authRoleAddReqRoC authRoleAddReqCells authRoleAddReqFields
-  iintro ⟨%c, ⟨%Hnn, #HN, -, -⟩, %Hm⟩
+  iintro ⟨%c, ⟨%Hnn, #HN, #Hm', -⟩, %Hm⟩
   subst Hm
   simp only [authRoleAddReqToM]
+  iunfold pbMsg at Hm'
+  icases Hm' with ⟨-, #Hu, -⟩
   isplitr
-  · ipureintro; exact Hnn
-  · iexact HN
+  · isplitr
+    · ipureintro; exact Hnn
+    · iexact HN
+  iexists c.uf
+  unfold EtcdPb.pbUfRo
+  iexact Hu
 
 open Iris.ProofMode in
 theorem pbAuthRoleAddRequestU_codecAt (hfz : authRoleAddReqFreezeLaw (GF := GF)) :
