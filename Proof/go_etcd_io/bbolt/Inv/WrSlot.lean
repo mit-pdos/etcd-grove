@@ -71,7 +71,7 @@ instance txWrDef_persistent (tx : Loc) (B : BNs) (q : Qp) : Persistent (txWrDef 
 def wrIdle (B : BNs) (db : Loc) (p : BFile) (sp : Loc) (t0 : Nat) (n : Nat) : IProp GF :=
   iprop(∃ w : WDb, wdbOwn B db p sp t0 w ∗
     db.[DB, go!"rwtx"] ↦{DFrac.own (1 : Qp).half} (null : Loc) ∗
-    (∃ x : Qp × Nat × Nat, ghostVar B.wq 1 x) ∗ ⌜wdbOK w ∧ (n = 0 → wSynced w)⌝)
+    (∃ x : Qp × Nat × Nat, ghostVar B.wq 1 x) ∗ ⌜wdbOK w ∧ (n = 0 → FsNoErr → wSynced w)⌝)
 
 /-- The slot's state while a writer takes or gives back the idle side. -/
 def wrPend (B : BNs) (db : Loc) (n : Nat) : IProp GF :=
@@ -87,11 +87,24 @@ def wrHeld (B : BNs) (db : Loc) : IProp GF :=
     ghostVar B.wq 1 y ∗ ghostVar B.wtk 1 () ∗ reg tx B r ∗
     ⌜r.rw = true ∧ r.wq = q ∧ 1 ≤ k⌝)
 
-/-- The slot's state once the database is closed. -/
+/-- The slot's state once the database is closed (a quarter of the closer token: `Close` gives
+`closedR` half and the store's closed `slotsOs` a quarter). -/
 def wrClosed (B : BNs) (db : Loc) : IProp GF :=
-  iprop(ghostVar B.wtk 1 () ∗ ghostVar B.clo (1 : Qp).half () ∗
+  iprop(ghostVar B.wtk 1 () ∗ ghostVar B.clo (1 : Qp).half.half () ∗
     db.[DB, go!"rwtx"] ↦{DFrac.own (1 : Qp).half} (null : Loc) ∗
     (∃ x : Qp × Nat × Nat, ghostVar B.wq 1 x))
+
+/-- The slot's state while `DB.Sync` holds the idle side: the whole right's fragment, an eighth of
+the closer token (so `Close` refutes it), a quarter of `db.rwtx` (`null`; `Sync` holds the other
+quarter and the side's half), `wq` whole. -/
+def wrSync (B : BNs) (db : Loc) : IProp GF :=
+  iprop(∃ k : Nat, own B.wr (◯F{1} k : WrA) ∗ ghostVar B.clo (1 : Qp).half.half.half () ∗
+    db.[DB, go!"rwtx"] ↦{DFrac.own (1 : Qp).half.half} (null : Loc) ∗
+    (∃ x : Qp × Nat × Nat, ghostVar B.wq 1 x))
+
+omit hos in
+instance wrSync_timeless (B : BNs) (db : Loc) : Timeless (wrSync (GF := GF) B db) := by
+  unfold wrSync; infer_instance
 
 omit hos in
 instance wrPend_timeless (B : BNs) (db : Loc) (n : Nat) : Timeless (wrPend (GF := GF) B db n) := by
@@ -109,7 +122,7 @@ instance wrClosed_timeless (B : BNs) (db : Loc) : Timeless (wrClosed (GF := GF) 
 /-- **The writer slot** (`inv (wrN N)`, in `isBoltP`). -/
 def wrSlot (B : BNs) (db : Loc) (p : BFile) (sp : Loc) (t0 : Nat) : IProp GF :=
   iprop(∃ n : Nat, own B.wr (●F n : WrA) ∗
-    (wrIdle B db p sp t0 n ∨ wrPend B db n ∨ wrHeld B db ∨ wrClosed B db))
+    (wrIdle B db p sp t0 n ∨ wrPend B db n ∨ wrHeld B db ∨ wrClosed B db ∨ wrSync B db))
 
 /-! ## Exclusivity facts -/
 
@@ -204,6 +217,19 @@ theorem wr_clo_excl (B : BNs) :
   simp only [Qp.val_add, Qp.val_half, Qp.val_one]; grind
 
 omit hos in
+/-- Any share of the closer token and all of it are too much. -/
+theorem wr_clo_excl_q (B : BNs) (q : Qp) :
+    ghostVar (GF := GF) B.clo q () ∗ ghostVar B.clo 1 () ⊢ False := by
+  iintro ⟨H1, H2⟩
+  icombine H1 H2 gives %h
+  exfalso
+  have := h.1
+  revert this
+  show ¬ (q + 1).val ≤ 1
+  have := q.property
+  simp only [Qp.val_add, Qp.val_one]; grind
+
+omit hos in
 /-- `txWr` agrees (`txWr_agree`). -/
 theorem txWrDef_agree (tx : Loc) (B : BNs) (q q' : Qp) :
     txWrDef (GF := GF) tx B q ∗ txWrDef tx B q' ⊢ ⌜q = q'⌝ := by
@@ -230,14 +256,14 @@ theorem wr_lock (hE : ↑(wrN N) ⊆ E) (q : Qp) (s : Bool) :
     inv (wrN N) (wrSlot (GF := GF) B db p sp t0) ∗ ghostVar B.wtk 1 () ∗ boltWrDef B q s ⊢
     |={E}=> ∃ (w : WDb) (n k : Nat), ▷ wdbOwn B db p sp t0 w ∗
       ghostVar B.wq (1 : Qp).half (q, k, n) ∗
-      ⌜wdbOK w ∧ (n = 0 → wSynced w) ∧ (s = true → k = 0)⌝ := by
+      ⌜wdbOK w ∧ (n = 0 → FsNoErr → wSynced w) ∧ (s = true → k = 0)⌝ := by
   iintro ⟨#Hinv, Htk, Hwr⟩
   imod inv_acc hE $$ Hinv with ⟨Hi, Hclose⟩
   unfold wrSlot
   icases Hi with ⟨%n, >Ha, Hs⟩
   unfold boltWrDef
   icases Hwr with ⟨%k, Hf, %hk⟩
-  icases Hs with (Hid | >Hpd | >Hhd | >Hcl)
+  icases Hs with (Hid | >Hpd | >Hhd | >Hcl | >Hsy)
   · unfold wrIdle
     imod later_exists_except0 $$ Hid with ⟨%w, Hid⟩
     icases Hid with ⟨Hw, >Hrw, >Hq, >%Hok⟩
@@ -260,6 +286,9 @@ theorem wr_lock (hE : ↑(wrN N) ⊆ E) (q : Qp) (s : Bool) :
   · unfold wrClosed
     icases Hcl with ⟨Htk', -⟩
     iexfalso; iapply wr_tok_excl B $$ [Htk Htk']; iframe
+  · unfold wrSync
+    icases Hsy with ⟨%k', Hf', -⟩
+    iexfalso; iapply wr_frag_excl B.wr q k' k $$ [Hf' Hf]; iframe
 
 /-- The writer side's `datasz` field, taken out. -/
 theorem wdbOwn_dsz (w : WDb) :
@@ -274,7 +303,7 @@ theorem wdbOwn_dsz (w : WDb) :
 /-- **`beginRWTx` gives the idle side back** (an error before its store of `db.rwtx`): pending
 to idle, the share's fragment and the token back. -/
 theorem wr_unlock_err (hE : ↑(wrN N) ⊆ E) (q : Qp) (s : Bool) (w : WDb) (n k : Nat)
-    (hw : wdbOK w ∧ (n = 0 → wSynced w) ∧ (s = true → k = 0)) :
+    (hw : wdbOK w ∧ (n = 0 → FsNoErr → wSynced w) ∧ (s = true → k = 0)) :
     inv (wrN N) (wrSlot (GF := GF) B db p sp t0) ∗ wdbOwn B db p sp t0 w ∗
       ghostVar B.wq (1 : Qp).half (q, k, n) ⊢
     |={E}=> ghostVar B.wtk 1 () ∗ boltWrDef B q s := by
@@ -282,7 +311,7 @@ theorem wr_unlock_err (hE : ↑(wrN N) ⊆ E) (q : Qp) (s : Bool) (w : WDb) (n k
   imod inv_acc hE $$ Hinv with ⟨Hi, Hclose⟩
   unfold wrSlot
   icases Hi with ⟨%n', >Ha, Hs⟩
-  icases Hs with (Hid | >Hpd | >Hhd | >Hcl)
+  icases Hs with (Hid | >Hpd | >Hhd | >Hcl | >Hsy)
   · unfold wrIdle
     imod later_exists_except0 $$ Hid with ⟨%w', Hid⟩
     icases Hid with ⟨-, -, >Hq', -⟩
@@ -312,6 +341,9 @@ theorem wr_unlock_err (hE : ↑(wrN N) ⊆ E) (q : Qp) (s : Bool) (w : WDb) (n k
   · unfold wrClosed
     icases Hcl with ⟨-, -, -, %y, Hq'⟩
     iexfalso; iapply wr_wq_excl B $$ [Hq Hq']; iframe
+  · unfold wrSync
+    icases Hsy with ⟨%k', -, -, -, %y, Hq'⟩
+    iexfalso; iapply wr_wq_excl B $$ [Hq Hq']; iframe
 
 /-- **`beginRWTx`, before its store of `db.rwtx`**: the slot's half of `db.rwtx` (`null`) for half
 of `db.datasz`. -/
@@ -325,7 +357,7 @@ theorem wr_swap (hE : ↑(wrN N) ⊆ E) (q : Qp) (k n : Nat) (v : w64) :
   imod inv_acc hE $$ Hinv with ⟨Hi, Hclose⟩
   unfold wrSlot
   icases Hi with ⟨%n', >Ha, Hs⟩
-  icases Hs with (Hid | >Hpd | >Hhd | >Hcl)
+  icases Hs with (Hid | >Hpd | >Hhd | >Hcl | >Hsy)
   · unfold wrIdle
     imod later_exists_except0 $$ Hid with ⟨%w', Hid⟩
     icases Hid with ⟨-, -, >Hq', -⟩
@@ -349,6 +381,9 @@ theorem wr_swap (hE : ↑(wrN N) ⊆ E) (q : Qp) (k n : Nat) (v : w64) :
   · unfold wrClosed
     icases Hcl with ⟨-, -, -, %y, Hq'⟩
     iexfalso; iapply wr_wq_excl B $$ [Hq Hq']; iframe
+  · unfold wrSync
+    icases Hsy with ⟨%k', -, -, -, %y, Hq'⟩
+    iexfalso; iapply wr_wq_excl B $$ [Hq Hq']; iframe
 
 /-- **`beginRWTx` registers its transaction** (an accessor: the slot opened, the half of
 `db.datasz` back, half of `db.rwtx` (at `tx`) kept for the slot; the caller builds the exclusive part
@@ -364,7 +399,7 @@ theorem wr_register (hE : ↑(wrN N) ⊆ E) (q : Qp) (k n : Nat) (v : w64) (tx :
   imod inv_acc hE $$ Hinv with ⟨Hi, Hclose⟩
   unfold wrSlot
   icases Hi with ⟨%n', >Ha, Hs⟩
-  icases Hs with (Hid | >Hpd | >Hhd | >Hcl)
+  icases Hs with (Hid | >Hpd | >Hhd | >Hcl | >Hsy)
   · unfold wrIdle
     imod later_exists_except0 $$ Hid with ⟨%w', Hid⟩
     icases Hid with ⟨-, -, >Hq', -⟩
@@ -402,6 +437,9 @@ theorem wr_register (hE : ↑(wrN N) ⊆ E) (q : Qp) (k n : Nat) (v : w64) (tx :
   · unfold wrClosed
     icases Hcl with ⟨-, -, -, %y, Hq'⟩
     iexfalso; iapply wr_wq_excl B $$ [Hq Hq']; iframe
+  · unfold wrSync
+    icases Hsy with ⟨%k', -, -, -, %y, Hq'⟩
+    iexfalso; iapply wr_wq_excl B $$ [Hq Hq']; iframe
 
 /-- **`Tx.close_w`, before its store of `db.rwtx`**: held to pending; the registration's half of
 `db.rwtx` back, half of `db.datasz` deposited; the writer learns its share (its registration's). -/
@@ -415,7 +453,7 @@ theorem wr_unhold (hE : ↑(wrN N) ⊆ E) (tx : Loc) (r : TxReg) (v : w64) (htx 
   imod inv_acc hE $$ Hinv with ⟨Hi, Hclose⟩
   unfold wrSlot
   icases Hi with ⟨%n, >Ha, Hs⟩
-  icases Hs with (Hid | >Hpd | >Hhd | >Hcl)
+  icases Hs with (Hid | >Hpd | >Hhd | >Hcl | >Hsy)
   · unfold wrIdle
     imod later_exists_except0 $$ Hid with ⟨%w', Hid⟩
     icases Hid with ⟨-, >Hrw', -⟩
@@ -455,6 +493,10 @@ theorem wr_unhold (hE : ↑(wrN N) ⊆ E) (tx : Loc) (r : TxReg) (v : w64) (htx 
     icases Hcl with ⟨-, -, Hrw', -⟩
     icombine Hrw Hrw' gives %h
     exact absurd h htx
+  · unfold wrSync
+    icases Hsy with ⟨%k', -, -, Hrw', -⟩
+    icombine Hrw Hrw' gives %h
+    exact absurd h htx
 
 /-- **`Tx.close_w`, after its store of `db.rwtx`**: pending to idle, the idle side deposited; the
 share's fragment (`k ≥ 1`: unsynced) and the token back. -/
@@ -469,7 +511,7 @@ theorem wr_unpend (hE : ↑(wrN N) ⊆ E) (q : Qp) (k n : Nat) (w : WDb) (v : w6
   imod inv_acc hE $$ Hinv with ⟨Hi, Hclose⟩
   unfold wrSlot
   icases Hi with ⟨%n', >Ha, Hs⟩
-  icases Hs with (Hid | >Hpd | >Hhd | >Hcl)
+  icases Hs with (Hid | >Hpd | >Hhd | >Hcl | >Hsy)
   · unfold wrIdle
     imod later_exists_except0 $$ Hid with ⟨%w', Hid⟩
     icases Hid with ⟨-, -, >Hq', -⟩
@@ -498,7 +540,7 @@ theorem wr_unpend (hE : ↑(wrN N) ⊆ E) (q : Qp) (k n : Nat) (w : WDb) (v : w6
     · inext; iexists n; iframe Ha; ileft; unfold wrIdle; iexists w; iframe Hw Hr2
       isplitl [Hq]
       · iexists _; iexact Hq
-      · ipureintro; exact ⟨hw, fun h => by omega⟩
+      · ipureintro; exact ⟨hw, fun h => absurd h (by omega)⟩
     imodintro; iframe Htk
     unfold boltWrDef; iexists k; iframe; ipureintro; intro h; cases h
   · unfold wrHeld
@@ -507,23 +549,29 @@ theorem wr_unpend (hE : ↑(wrN N) ⊆ E) (q : Qp) (k n : Nat) (w : WDb) (v : w6
   · unfold wrClosed
     icases Hcl with ⟨-, -, -, %y, Hq'⟩
     iexfalso; iapply wr_wq_excl B $$ [Hq Hq']; iframe
+  · unfold wrSync
+    icases Hsy with ⟨%k', -, -, -, %y, Hq'⟩
+    iexfalso; iapply wr_wq_excl B $$ [Hq Hq']; iframe
 
 /-- **`DB.Close` takes the idle side** (after `rwlock.Lock`, the database open; its token from
-`rwR`): idle to closed, the token, half of the closer token and the slot's half of `db.rwtx`
-deposited; with the whole right unsynced-or-synced (`caller true`), the side is synced. -/
+`rwR`): idle to closed, the token, a quarter of the closer token and the slot's half of `db.rwtx`
+deposited (the caller keeps a half and a quarter of the closer token: `closedR`'s and the store's,
+`store_close`); with the whole right unsynced-or-synced (`caller true`), the side is synced when the
+file system does not fail. -/
 theorem wr_close (hE : ↑(wrN N) ⊆ E) (s : Bool) :
     inv (wrN N) (wrSlot (GF := GF) B db p sp t0) ∗ ghostVar B.wtk 1 () ∗
-      ghostVar B.clo (1 : Qp).half () ∗ (⌜s = false⌝ ∨ boltWrDef B 1 s) ⊢
-    |={E}=> ∃ w : WDb, ▷ wdbOwn B db p sp t0 w ∗ ⌜wdbOK w ∧ (s = true → wSynced w)⌝ := by
+      ghostVar B.clo 1 () ∗ (⌜s = false⌝ ∨ boltWrDef B 1 s) ⊢
+    |={E}=> ∃ w : WDb, ▷ wdbOwn B db p sp t0 w ∗ ghostVar B.clo (1 : Qp).half () ∗
+      ghostVar B.clo (1 : Qp).half.half () ∗ ⌜wdbOK w ∧ (s = true → FsNoErr → wSynced w)⌝ := by
   iintro ⟨#Hinv, Htk, Hclo, Hor⟩
   imod inv_acc hE $$ Hinv with ⟨Hi, Hclose⟩
   unfold wrSlot
   icases Hi with ⟨%n, >Ha, Hs⟩
-  icases Hs with (Hid | >Hpd | >Hhd | >Hcl)
+  icases Hs with (Hid | >Hpd | >Hhd | >Hcl | >Hsy)
   · unfold wrIdle
     imod later_exists_except0 $$ Hid with ⟨%w, Hid⟩
     icases Hid with ⟨Hw, >Hrw, >Hq, >%Hok⟩
-    ihave %hsy : ⌜s = true → wSynced w⌝ $$ [Ha Hor]
+    ihave %hsy : ⌜s = true → FsNoErr → wSynced w⌝ $$ [Ha Hor]
     · icases Hor with (%hs | Hwr)
       · ipureintro; intro h; rw [hs] at h; cases h
       · unfold boltWrDef
@@ -531,12 +579,19 @@ theorem wr_close (hE : ↑(wrN N) ⊆ E) (s : Bool) :
         icombine Ha Hf gives %h
         have hnk := agree h
         ipureintro; intro h1; exact Hok.2 (by rw [hnk]; exact hk h1)
-    imod Hclose $$ [Ha Htk Hclo Hrw Hq] with -
-    · inext; iexists n; iframe Ha; iright; iright; iright
+    ihave ⟨Hc1, Hc2⟩ := (ghostVar_split_half B.clo 1 ()).1 $$ Hclo
+    ihave ⟨Hc2, Hc3⟩ := (ghostVar_split_half B.clo (1 : Qp).half ()).1 $$ Hc2
+    imod Hclose $$ [Ha Htk Hc3 Hrw Hq] with -
+    · inext; iexists n; iframe Ha; iright; iright; iright; ileft
       unfold wrClosed; iframe
     imodintro
     iexists w
-    iframe
+    isplitl [Hw]
+    · iexact Hw
+    isplitl [Hc1]
+    · iexact Hc1
+    isplitl [Hc2]
+    · iexact Hc2
     ipureintro; exact ⟨Hok.1, hsy⟩
   · unfold wrPend
     icases Hpd with ⟨%q', %k', -, -, Htk', -⟩
@@ -547,6 +602,148 @@ theorem wr_close (hE : ↑(wrN N) ⊆ E) (s : Bool) :
   · unfold wrClosed
     icases Hcl with ⟨Htk', -⟩
     iexfalso; iapply wr_tok_excl B $$ [Htk Htk']; iframe
+  · unfold wrSync
+    icases Hsy with ⟨%k', -, Hc', -⟩
+    iexfalso; iapply wr_clo_excl_q B _ $$ [Hc' Hclo]; iframe
+
+/-- The writer side's half of `db.rwtx` (idle: `null`), taken out. -/
+theorem wdbOwn_rwtx (w : WDb) :
+    wdbOwn (GF := GF) B db p sp t0 w ⊢ db.[DB, go!"rwtx"] ↦{DFrac.own (1 : Qp).half} (null : Loc) ∗
+      (db.[DB, go!"rwtx"] ↦{DFrac.own (1 : Qp).half} (null : Loc) -∗ wdbOwn B db p sp t0 w) := by
+  unfold wdbOwn wdbCore wdbCoreG
+  iintro ⟨⟨H1, H2, H3, H4, H5, H6, H7, H8, Hr, Hrest⟩, Hst, Hfl, Hsp, Hrc⟩
+  iframe Hr
+  iintro Hr
+  iframe
+
+/-- **`DB.Sync` takes the idle side** (no lock: the whole right and the closer token exclude a
+writer and `Close`): idle to syncing, the whole right's fragment, an eighth of the closer token and a
+quarter of `db.rwtx` deposited; `Sync` keeps the rest of the closer token and the other quarter. -/
+theorem wr_sync_begin (hE : ↑(wrN N) ⊆ E) (s : Bool) :
+    inv (wrN N) (wrSlot (GF := GF) B db p sp t0) ∗ ghostVar B.clo 1 () ∗ boltWrDef B 1 s ⊢
+    |={E}=> ∃ w : WDb, ▷ wdbOwn B db p sp t0 w ∗ ghostVar B.clo (1 : Qp).half () ∗
+      ghostVar B.clo (1 : Qp).half.half () ∗ ghostVar B.clo (1 : Qp).half.half.half () ∗
+      db.[DB, go!"rwtx"] ↦{DFrac.own (1 : Qp).half.half} (null : Loc) ∗ ⌜wdbOK w⌝ := by
+  iintro ⟨#Hinv, Hclo, Hwr⟩
+  imod inv_acc hE $$ Hinv with ⟨Hi, Hclose⟩
+  unfold wrSlot
+  icases Hi with ⟨%n, >Ha, Hs⟩
+  unfold boltWrDef
+  icases Hwr with ⟨%k, Hf, -⟩
+  icases Hs with (Hid | >Hpd | >Hhd | >Hcl | >Hsy)
+  · unfold wrIdle
+    imod later_exists_except0 $$ Hid with ⟨%w, Hid⟩
+    icases Hid with ⟨Hw, >Hrw, >Hq, >%Hok⟩
+    ihave ⟨Hc1, Hc2⟩ := (ghostVar_split_half B.clo 1 ()).1 $$ Hclo
+    ihave ⟨Hc2, Hc3⟩ := (ghostVar_split_half B.clo (1 : Qp).half ()).1 $$ Hc2
+    ihave ⟨Hc3, Hc4⟩ := (ghostVar_split_half B.clo (1 : Qp).half.half ()).1 $$ Hc3
+    ihave ⟨Hr1, Hr2⟩ := (typedPointsto_half_split _ (null : Loc) (1 : Qp).half).1 $$ Hrw
+    imod Hclose $$ [Ha Hf Hc4 Hr2 Hq] with -
+    · inext; iexists n; iframe Ha; iright; iright; iright; iright
+      unfold wrSync; iexists k; iframe
+    imodintro
+    iexists w
+    isplitl [Hw]
+    · iexact Hw
+    isplitl [Hc1]
+    · iexact Hc1
+    isplitl [Hc2]
+    · iexact Hc2
+    isplitl [Hc3]
+    · iexact Hc3
+    isplitl [Hr1]
+    · iexact Hr1
+    ipureintro; exact Hok.1
+  · unfold wrPend
+    icases Hpd with ⟨%q', %k', Hf', -⟩
+    iexfalso; iapply wr_frag_excl B.wr q' k k' $$ [Hf Hf']; iframe
+  · unfold wrHeld
+    icases Hhd with ⟨%tx, %r, %q', %k', %y, -, Hf', -⟩
+    iexfalso; iapply wr_frag_excl B.wr q' k k' $$ [Hf Hf']; iframe
+  · unfold wrClosed
+    icases Hcl with ⟨-, Hc', -⟩
+    iexfalso; iapply wr_clo_excl_q B _ $$ [Hc' Hclo]; iframe
+  · unfold wrSync
+    icases Hsy with ⟨%k', -, Hc', -⟩
+    iexfalso; iapply wr_clo_excl_q B _ $$ [Hc' Hclo]; iframe
+
+omit hos in
+/-- Half, a quarter and half of a pointer field are too much. -/
+theorem wr_loc_hqh (l : Loc) (a b c : Loc) :
+    l ↦{DFrac.own (1 : Qp).half} a ∗ l ↦{DFrac.own (1 : Qp).half.half} b ∗
+      l ↦{DFrac.own (1 : Qp).half} c ⊢ (False : IProp GF) := by
+  iintro ⟨H1, H2, H3⟩
+  icombine H1 H3 gives %h13
+  subst h13
+  ihave H := (typedPointsto_half_split l a 1).2 $$ [H1 H3]
+  · iframe
+  ihave %h := wr_locPt_valid2 l a b _ _ $$ [H H2]
+  · iframe
+  exfalso; revert h
+  rw [DFrac.op_own]
+  show ¬ ((1 : Qp) + (1 : Qp).half.half).val ≤ 1
+  simp only [Qp.val_add, Qp.val_half, Qp.val_one]; grind
+
+/-- **`DB.Sync` gives the idle side back**: syncing to idle; on success (`ok`) the count and the
+fragment reset to `0` (the side synced when the file system does not fail), on an error raised; the
+closer token whole and the whole right back, synced iff `ok`. -/
+theorem wr_sync_end (hE : ↑(wrN N) ⊆ E) (ok : Bool) (w : WDb)
+    (hw : wdbOK w ∧ (ok = true → FsNoErr → wSynced w)) :
+    inv (wrN N) (wrSlot (GF := GF) B db p sp t0) ∗ ghostVar B.clo (1 : Qp).half () ∗
+      ghostVar B.clo (1 : Qp).half.half () ∗ ghostVar B.clo (1 : Qp).half.half.half () ∗
+      db.[DB, go!"rwtx"] ↦{DFrac.own (1 : Qp).half.half} (null : Loc) ∗ wdbOwn B db p sp t0 w ⊢
+    |={E}=> ghostVar B.clo 1 () ∗ boltWrDef B 1 ok := by
+  iintro ⟨#Hinv, Hc1, Hc2, Hc3, Hr, Hw⟩
+  imod inv_acc hE $$ Hinv with ⟨Hi, Hclose⟩
+  unfold wrSlot
+  icases Hi with ⟨%n, >Ha, Hs⟩
+  icases wdbOwn_rwtx B db p sp t0 w $$ Hw with ⟨Hrw, Hw⟩
+  icases Hs with (Hid | >Hpd | >Hhd | >Hcl | >Hsy)
+  · unfold wrIdle
+    imod later_exists_except0 $$ Hid with ⟨%w', Hid⟩
+    icases Hid with ⟨-, >Hrw', -⟩
+    iexfalso; iapply wr_loc_hqh $$ [Hrw Hr Hrw']; iframe
+  · unfold wrPend
+    icases Hpd with ⟨%q', %k', -, -, -, Hor⟩
+    icases Hor with (Hrw' | ⟨%v', Hd'⟩)
+    · iexfalso; iapply wr_loc_hqh $$ [Hrw Hr Hrw']; iframe
+    · ihave Hw := Hw $$ Hrw
+      icases wdbOwn_dsz B db p sp t0 w $$ Hw with ⟨Hd, -⟩
+      iexfalso; iapply wr_w64_whole_half $$ [Hd Hd']; iframe
+  · unfold wrHeld
+    icases Hhd with ⟨%tx, %r, %q', %k', %y, Hrw', -⟩
+    iexfalso; iapply wr_loc_hqh $$ [Hrw Hr Hrw']; iframe
+  · unfold wrClosed
+    icases Hcl with ⟨-, -, Hrw', -⟩
+    iexfalso; iapply wr_loc_hqh $$ [Hrw Hr Hrw']; iframe
+  · unfold wrSync
+    icases Hsy with ⟨%k, Hf, Hc4, Hr', Hq⟩
+    ihave Hr := (typedPointsto_half_split _ (null : Loc) (1 : Qp).half).2 $$ [Hr Hr']
+    · iframe
+    ihave Hw := Hw $$ Hrw
+    ihave Hc3 := (ghostVar_split_half B.clo (1 : Qp).half.half ()).2 $$ [Hc3 Hc4]
+    · iframe
+    ihave Hc2 := (ghostVar_split_half B.clo (1 : Qp).half ()).2 $$ [Hc2 Hc3]
+    · iframe
+    ihave Hc1 := (ghostVar_split_half B.clo 1 ()).2 $$ [Hc1 Hc2]
+    · iframe
+    cases ok
+    · imod wr_raise B.wr n k 1 $$ Ha Hf with ⟨Ha, Hf⟩
+      imod Hclose $$ [Ha Hw Hr Hq] with -
+      · inext; iexists n + 1; iframe Ha; ileft; unfold wrIdle; iexists w; iframe Hw Hr
+        isplitl [Hq]
+        · iexact Hq
+        · ipureintro; exact ⟨hw.1, fun h => absurd h (by omega)⟩
+      imodintro; iframe Hc1
+      unfold boltWrDef; iexists k + 1; iframe; ipureintro; intro h; cases h
+    · imod wr_reset B.wr n k $$ Ha Hf with ⟨Ha, Hf⟩
+      imod Hclose $$ [Ha Hw Hr Hq] with -
+      · inext; iexists 0; iframe Ha; ileft; unfold wrIdle; iexists w; iframe Hw Hr
+        isplitl [Hq]
+        · iexact Hq
+        · ipureintro; exact ⟨hw.1, fun _ => hw.2 rfl⟩
+      imodintro; iframe Hc1
+      unfold boltWrDef; iexists 0; iframe; ipureintro; intro _; rfl
 
 /-- **The writer right's names at `Open`** (`openNames`): the count at `1` with its whole fragment
 (`Open` gives `boltWr γ 1 false`), the token, `wq` whole. -/
@@ -566,7 +763,7 @@ theorem wr_slot_init (w : WDb) (hw : wdbOK w) :
   · inext; unfold wrSlot; iexists 1; iframe Ha; ileft; unfold wrIdle; iexists w; iframe Hw Hrw
     isplitl [Hq]
     · iexists _; iexact Hq
-    · ipureintro; exact ⟨hw, fun h => by omega⟩
+    · ipureintro; exact ⟨hw, fun h => absurd h (by omega)⟩
   imodintro; iframe Hinv Htk
   unfold boltWrDef; iexists 1; iframe; ipureintro; intro h; cases h
 

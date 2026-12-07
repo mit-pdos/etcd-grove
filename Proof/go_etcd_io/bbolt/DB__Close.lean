@@ -329,9 +329,8 @@ private theorem DB.Close.wp_core
     icases Hclo' with ⟨-, Hclo2, -⟩
     iexfalso; iapply wr_clo_excl $$ [Hclo2 Hclo]; iframe
   -- open: the writer side idle, out of the writer slot (R4-A), the slot closed
-  ihave ⟨Hclo, Hclo2⟩ := (ghostVar_split_half (bnsOf γ.gs γ.lvl).clo 1 ()).1 $$ Hclo
-  imod wr_close (bnsOf γ.gs γ.lvl) γ.ns db p sp t0 ⊤ CoPset.subseteq_top s $$ [Hslot Htk Hclo2 Hwr]
-    with ⟨%w, Hwo, %Hwok⟩
+  imod wr_close (bnsOf γ.gs γ.lvl) γ.ns db p sp t0 ⊤ CoPset.subseteq_top s $$ [Hslot Htk Hclo Hwr]
+    with ⟨%w, Hwo, Hclo, Hclo4, %Hwok⟩
   · iframe; iframe #
   obtain ⟨Hwok, hsw⟩ := Hwok
   try wp_auto
