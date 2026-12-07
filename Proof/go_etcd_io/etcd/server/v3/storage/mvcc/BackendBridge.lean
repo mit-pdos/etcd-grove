@@ -2750,19 +2750,20 @@ theorem bk_forceCommit (hFC : backend.backend.ForceCommit.spec (GF := GF) (hG :=
   iunfold bkReq at Hrq
   icases Hrq with (#Hw | ⟨%W', %Pk', #Hb', #Hcr⟩)
   · -- a plain wand
-    ihave #Hcr : commitReq γ P Pk b X Y $$ []
-    · unfold commitReq
+    ihave #Hcr : commitReqD γ P Pk b X (fun _ => Y) $$ []
+    · unfold commitReqD
       ileft
-      iintro !> HX'
+      iintro !> HX' %D
       iapply Hw $$ HX'
-    wp_apply (hFC γ P W Pk b rdOpen X Y) $$ [$Hb $Ho $Hwb $HX] as ⟨Ho, HY⟩
+    wp_apply (hFC γ P W Pk b rdOpen X (fun _ => Y)) $$ [$Hb $Ho $Hwb $HX] as ⟨Ho, %D, HY, -⟩
     · iframe #
     iapply HΦ
     iunfold bkRTx
     iframe Hrd HY
     iexact Ho
   · -- a request the backend's hooks serve
-    wp_apply (hFC γ P W' Pk' b rdOpen X Y) $$ [$Hb' $Ho $Hwb $HX] as ⟨Ho, HY⟩
+    ihave #Hcr := commitReqD_of_commitReq γ P Pk' b X Y $$ Hcr
+    wp_apply (hFC γ P W' Pk' b rdOpen X (fun _ => Y)) $$ [$Hb' $Ho $Hwb $HX] as ⟨Ho, %D, HY, -⟩
     · iframe #
     iapply HΦ
     iunfold bkRTx
