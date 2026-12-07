@@ -8,6 +8,43 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-07: a client's write proposal in the mode `on` carries no lease-primary claim (`reqPropOkOn`'s write form), `kvInvOn_commit_granted` takes it, and the auth-off apply step closes a superseded claimed revocation without the tie; the claim tie itself needs the auth-off rest table masked too (lease timing S5 stage B, claim tie step 1)
+
+- **Spec.** `reqPropOkOn` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/ProposeOn.lean`): its write form (the one with a
+  client's update, `kvAu1G … (kvOpStep op)`) gains `(apply.withHeader rq₀ hm).leaseRevokeClaim = W64 0`;
+  `reqPropOkM_true_write`/`reqPropOkM_true_writeL` (`ReqOn.lean`) gain the premise `rq.leaseRevokeClaim = W64 0`
+  (their callers' requests, `irrPut`, `irrDeleteRange`, `irrTxn`, `irrLeaseGrant`, `irrLeaseRevoke`, are built from
+  `apply.irrEmpty`: `rfl`). `kvInvOn_commit_granted` (`KVReadOn.lean`, no caller) gains the premise
+  `rq.leaseRevokeClaim = W64 0`. `kv_applied_step` (`KVApply.lean`): statement unchanged. SpecPlan has no
+  lease-primary claim: no edit.
+- **Defect.** Three of the five "claim tie" `sorry`s are not about the apply thread. `kv_prop_au_on`
+  (`ProposeOn.lean`) and `kvInvOn_commit_granted` fire a client's update `kvOpStep op` (`kvReqStep rq`) at the
+  commit of its request; were that request a claimed revocation a later claim superseded, the fold (`claimMask`)
+  keeps the state and the client's update would be false. No client sends a claim (the fork's `LeaseRevoke` RPC
+  proposes `{LeaseRevoke: r}`, claim `0`; only `revokeExpiredLease` sets one, through `reqPropOk`'s revocation
+  form, which carries no client update), but the write form did not say so. In `kv_applied_step` (auth off) the
+  claimed case was left open, though the auth-off log is lease-free (`kvRaftOf_restorable`), so a revocation's
+  step keeps it (`kvEntry_revoke`) whether applied or skipped.
+- **Evidence.** The `sorry`s at `ProposeOn.lean:933`, `KVReadOn.lean:92`, `KVApply.lean:293`; `irrLeaseRevoke`
+  (`InvProposer.lean`), `leaseRevokePermit_reqPropOk` (`LeaseReqOn.lean`).
+- **Change (before → after).** As above. `kvEntry_revoke`, `leaseDels_leaseZero`, `revokeChanges_leaseZero` move
+  down, unchanged, from `ApplyCmpArm.lean` to `KVApply.lean`.
+- **Finding (the plan's "cheaper variant", not done).** Extending `apply.backendStep`'s revocation case with
+  `.rejected .notPrimary` (and the dispatch spec with the claim `cl`) breaks the auth-off rest invariant: the
+  auth-off `srvRest` keeps the lessor's live set at `appliedTable γr A = kvTableOf … (γr.raft.pre ++ A)`
+  (`AppliedTable.lean`), **unmasked**, and `srvRest_applyR` (`ApplyCmpArm.lean`) proves it one entry on from
+  `dispatchStep_start_revoke` (every dispatched revocation applied). At a skipped revocation the lessor keeps the
+  lease and `appliedTable (A ++ [m])` drops it: `srvRest` after the entry is false. Claimed revocations happen in
+  the auth-off mode (`revokeExpiredLease.spec` takes `E.authOn = false`). So the tie needs `appliedTable` over
+  `claimMask` too (its users: `ImageLeases`, `StopImage`, `SnapSendBranch`, `NewServerRFacts`,
+  `EtcdServer__applySnapshot`, `InvRest`, `ApplyCmpArm`, `client/v3/InvLeaseGrant`), a definition change beyond
+  this step's approval. Also: the corrupt applier rejects a revocation (`chainStep`'s `.corrupt`) but `dispatch`
+  checks the claim first, so a `.rejected .notPrimary` allowed only in `backendStep` is unreachable through a
+  corrupt chain, where the code returns `ErrNotPrimary`; and `dispatchAnswer`'s and `revokeAnsR`'s revocation arm
+  asks for a `LeaseRevokeResponse`, which a skipped revocation (`ar.Err = ErrNotPrimary`, no response) lacks.
+- **Decision.** approved: lead, claim tie step 1 (the three closures; the finding reported to the lead, the
+  `backendStep`/dispatch threading not started).
+
 ## 2026-12-07: the proposal and entry predicates admit a `LeasePrimary` request (`primaryPropOk`, at every lease mode, result trivial, no client's update), and `revokeExpiredLease`'s spec takes the revocable mode and auth off, so that its claimed revocation is `reqPropOk`'s revocation form (lease timing S5 stage B, the two `raftRequest` `sorry`s)
 
 - **Spec.** New `primaryPropOk rq := apply.leasePrimaryKindOk rq` (`KVModelDefs.lean`). `plainEntryM lm m`

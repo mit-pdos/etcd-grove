@@ -57,6 +57,64 @@ theorem kvEntry_of_chainLog (c₀ : w64) (ch : apply.Chain) (lt : LeaseTable) (l
         · rfl
   · rfl
 
+/-- **A lease-free state has no lease's keys** (`leaseDels` is `[]`). -/
+theorem leaseDels_leaseZero (s : List EtcdKv) (hs : mvcc.LeaseZero s) (id : w64) :
+    mvcc.leaseDels s id = [] := by
+  unfold mvcc.leaseDels mvcc.leaseDelKeys
+  split
+  · rfl
+  · rename_i h0
+    rw [List.filter_eq_nil_iff.2 (fun v hv => by
+      rw [hs v hv]; simp only [decide_eq_true_eq]; exact fun e => h0 e.symm)]
+    rfl
+
+/-- The model's revocation deletes nothing of a lease-free state, `0` aside. -/
+theorem revokeChanges_leaseZero (s : List EtcdKv) (hs : mvcc.LeaseZero s) (id : w64)
+    (h0 : id ≠ W64 0) : revokeChanges s id = [] := by
+  unfold revokeChanges
+  rw [List.filter_eq_nil_iff.2 (fun v hv => by
+    rw [hs v hv]; simp only [decide_eq_true_eq]; exact fun e => h0 e.symm)]
+  rfl
+
+/-- A revocation entry leaves a lease-free model's log, at a table without `0`. -/
+theorem kvEntry_revoke (c₀ : w64) (ch : apply.Chain) (lt : LeaseTable) (log : mvcc.Log)
+    (m : EntryModel) (rq : apply.IRRModel) (hdec : apply.irrDecode m.data = some rq)
+    (hr : apply.revokeKindOk rq) (hz : mvcc.LogNoLease log) (h0 : W64 0 ∉ lt.ids) :
+    kvEntry c₀ ch lt log m = log := by
+  have hs := mvcc.stateAfter_leaseZero _ hz
+  have hb : backendLog lt rq log = log := by
+    unfold backendLog
+    rw [hr.1]
+    dsimp only
+    split
+    · rename_i id _
+      split
+      · rename_i hm
+        have : id ≠ W64 0 := fun e => h0 (e ▸ hm)
+        rw [revokeChanges_leaseZero _ hs id this]; rfl
+      · rfl
+    · rfl
+  have hc : ∀ c : apply.Chain, chainLog c rq lt log = log := by
+    intro c
+    induction c with
+    | backend => exact hb
+    | corrupt c ih => simp only [chainLog]; split <;> first | rfl | exact ih
+    | capped c ih => simp only [chainLog]; split <;> first | rfl | exact ih
+    | auth _ c ih => exact ih
+    | quota c ih => exact ih
+  unfold kvEntry
+  split
+  · split
+    · rfl
+    · simp only [hdec]
+      unfold dispatchLog
+      split
+      · rfl
+      · split
+        · exact hc ch
+        · rfl
+  · rfl
+
 /-- **An entry's model log is within the revision budget** when its request's premises hold
 (`entryOk`: a put's or a delete's room for one more revision). -/
 theorem kvEntry_len [GooseExts] (c₀ : w64) (ch : apply.Chain) (lt : LeaseTable) (x : apply.ApplyKV)
@@ -288,10 +346,23 @@ theorem kv_applied_step (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryMod
   have hplA : plainLogM γr.kv.lm A := fun m' hm' => Hpl m' (List.mem_append_left _ hm')
   have hl' : kvEntry γr.kv.c0 x.chain (kvLeases γr.kv A) x.log m = kvModel γr.kv (A ++ [m]) := by
     by_cases hs : revokeSkipped γr.kv.c0 (kvClaim γr.kv A) m
-    · -- (lease timing S5 stage B, ledger 2026-12-07) a claimed revocation a later claim superseded: the
-      -- apply skips it and the model too, but `kvApplied` still states the entry's step; open until the
-      -- apply thread ties `s.leaseClaimLatest` to `kvClaim` (as the dispatch's claimed-revoke branch)
-      sorry
+    · -- (lease timing S5 stage B, claim tie step 1, ledger 2026-12-07) a claimed revocation a later claim
+      -- superseded: the model skips it; the auth-off log is lease-free, so the entry's step keeps it too
+      have hnl : mvcc.LogNoLease x.log := by
+        rw [Hl, kvModel_offM γr.kv A hplA]
+        exact (kvRaftOf_restorable γr.kv.c0 γr.kv.ch0 γr.kv.log0 _ (plainLogM_claimMask _ hplA) Hl0).1
+      obtain ⟨ht, hd, -, rq, hdec, hk, -⟩ := id hs
+      have hr : apply.revokeKindOk rq := by
+        rcases Hpl m (by simp) ht hd rq hdec with h | h | h | h | h
+        · exfalso; have h1 := h.1; unfold plainCover at h1; rw [hk] at h1; exact h1.elim
+        · exact absurd hk (by rw [h.1.1]; decide)
+        · exact absurd hk (by rw [h.2.1]; decide)
+        · exact h.2
+        · exact absurd hk (by rw [h.1]; decide)
+      rw [kvEntry_revoke γr.kv.c0 x.chain (kvLeases γr.kv A) x.log m rq hdec hr hnl
+        (kvLeases_ne0_of γr.kv A (noAuthEnable_of_plainLogM _ A hplA)), Hl]
+      unfold kvModel
+      rw [kvFold_snoc_mask, if_pos hs]
     rw [Hch, Hl, kvModel_offM γr.kv A hplA, kvLeases_offM γr.kv A hplA, kvModel_offM γr.kv _ Hpl,
       claimMask_snoc_of γr.kv A m hs, kvRaftOf_snoc]
   imod kv_cert_step γr.raft γr.kv ⊤ (fun _ _ => CoPset.mem_full) A m x.log _ hl'

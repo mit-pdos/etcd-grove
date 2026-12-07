@@ -271,25 +271,6 @@ theorem restOut_plainOrCmpG (lm : lease.Mode) (rq : apply.IRRModel) (v3 : Bool) 
   · exact restOut_primary rq v3 x x' out r hl h
   · exact restOut_plain rq v3 x x' out r hc h
 
-/-- **A lease-free state has no lease's keys** (`leaseDels` is `[]`). -/
-theorem leaseDels_leaseZero (s : List EtcdKv) (hs : mvcc.LeaseZero s) (id : w64) :
-    mvcc.leaseDels s id = [] := by
-  unfold mvcc.leaseDels mvcc.leaseDelKeys
-  split
-  · rfl
-  · rename_i h0
-    rw [List.filter_eq_nil_iff.2 (fun v hv => by
-      rw [hs v hv]; simp only [decide_eq_true_eq]; exact fun e => h0 e.symm)]
-    rfl
-
-/-- The model's revocation deletes nothing of a lease-free state, `0` aside. -/
-theorem revokeChanges_leaseZero (s : List EtcdKv) (hs : mvcc.LeaseZero s) (id : w64)
-    (h0 : id ≠ W64 0) : revokeChanges s id = [] := by
-  unfold revokeChanges
-  rw [List.filter_eq_nil_iff.2 (fun v hv => by
-    rw [hs v hv]; simp only [decide_eq_true_eq]; exact fun e => h0 e.symm)]
-  rfl
-
 /-- **A revocation's step through the chain keeps a lease-free log** (its deletions, `leaseDels`,
 are none). -/
 theorem chainStep_revoke_logAfter (rq : apply.IRRModel) (hk : apply.dispatchKind rq = .leaseRevoke)
@@ -342,45 +323,6 @@ theorem applyStep_revoke (rq : apply.IRRModel) (hr : apply.revokeKindOk rq) (v3 
       · rw [hd]; rfl
       · rw [if_pos (Or.inl (by rw [hk]; rfl))] at hd
         exact chainStep_revoke_logAfter rq hk x.log (mvcc.stateAfter_leaseZero _ hz) x.chain o hd
-
-/-- A revocation entry leaves a lease-free model's log, at a table without `0`. -/
-theorem kvEntry_revoke (c₀ : w64) (ch : apply.Chain) (lt : LeaseTable) (log : mvcc.Log)
-    (m : EntryModel) (rq : apply.IRRModel) (hdec : apply.irrDecode m.data = some rq)
-    (hr : apply.revokeKindOk rq) (hz : mvcc.LogNoLease log) (h0 : W64 0 ∉ lt.ids) :
-    kvEntry c₀ ch lt log m = log := by
-  have hs := mvcc.stateAfter_leaseZero _ hz
-  have hb : backendLog lt rq log = log := by
-    unfold backendLog
-    rw [hr.1]
-    dsimp only
-    split
-    · rename_i id _
-      split
-      · rename_i hm
-        have : id ≠ W64 0 := fun e => h0 (e ▸ hm)
-        rw [revokeChanges_leaseZero _ hs id this]; rfl
-      · rfl
-    · rfl
-  have hc : ∀ c : apply.Chain, chainLog c rq lt log = log := by
-    intro c
-    induction c with
-    | backend => exact hb
-    | corrupt c ih => simp only [chainLog]; split <;> first | rfl | exact ih
-    | capped c ih => simp only [chainLog]; split <;> first | rfl | exact ih
-    | auth _ c ih => exact ih
-    | quota c ih => exact ih
-  unfold kvEntry
-  split
-  · split
-    · rfl
-    · simp only [hdec]
-      unfold dispatchLog
-      split
-      · rfl
-      · split
-        · exact hc ch
-        · rfl
-  · rfl
 
 /-- **`Apply` on a grant keeps the chain and the KV's log** (a grant writes no revision,
 `chainStep_grant_logAfter`; it is no alarm request). -/

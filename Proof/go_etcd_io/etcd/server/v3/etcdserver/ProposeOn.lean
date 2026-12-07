@@ -579,7 +579,9 @@ history (`histAu`), `Qr` also its result if recorded (`adminRecRes`). Or (the `c
 2026-12-06; until then no compaction in the mode `on`) a compaction, `reqPropOk`'s form at the
 stamped request: in M2's scope, at a reached revision at least the cluster's retention behind a
 reached one (`kvRevLbZ`), its result trivial. (Lease timing S5 stage B, ledger 2026-12-07:) The non-write
-form admits a lease-primary claim too (`primaryPropOk`). -/
+form admits a lease-primary claim too (`primaryPropOk`). (Claim tie step 1, ledger 2026-12-07:) The write form's
+request carries no lease-primary claim (`leaseRevokeClaim = 0`: a client's; only `revokeExpiredLease` sets one,
+with no client's update), so no later claim supersedes the client's update. -/
 def reqPropOkOn (γ : ServerRaftNames) (γk : KVNames)
     (Gb : apply.HeaderModel → IProp GF) (rq₀ : apply.IRRModel) (hm : apply.HeaderModel)
     (Qr : List EntryModel → IProp GF) : IProp GF :=
@@ -590,7 +592,8 @@ def reqPropOkOn (γ : ServerRaftNames) (γk : KVNames)
       ⌜(plainReqL γk.lm (apply.withHeader rq₀ hm) ∨ grantPropOk γk.lm (apply.withHeader rq₀ hm) ∨
           revokePropOk γk.lm (apply.withHeader rq₀ hm)) ∧ reqKVOp (apply.withHeader rq₀ hm) = some op ∧
         rqShape γk.lm (apply.withHeader rq₀ hm) ∧
-        Qr = grantedRes γk (apply.withHeader rq₀ hm) γc Q⌝ ∗
+        Qr = grantedRes γk (apply.withHeader rq₀ hm) γc Q ∧
+        (apply.withHeader rq₀ hm).leaseRevokeClaim = W64 0⌝ ∗
       srvReqLogLb γ L₀ ∗ kvAu1G γk (kvOpStep op) (writeGrantG γk Gb rq₀ L₀) Q ∗
       grantIdOwn γk (apply.withHeader rq₀ hm)) ∨
     ⌜adminPropOk (apply.withHeader rq₀ hm) ∧
@@ -839,7 +842,7 @@ theorem kv_prop_au_on (γ : ServerRaftNames) (γk : KVNames) (d : List w8)
       itrivial
   · -- a write (auth-lease S3b: plain or leased, a grant or a revocation), with its client's update
     -- fired at most once, when granted
-    obtain ⟨hplain, hop, hshape, hQr⟩ := Hop
+    obtain ⟨hplain, hop, hshape, hQr, hcl0⟩ := Hop
     replace hplain : writePropOk γk.lm (apply.withHeader rq₀ hm) := hplain
     subst hQr
     have hna := writePropOk_noAdmin γk.lm (apply.withHeader rq₀ hm) hplain
@@ -928,10 +931,12 @@ theorem kv_prop_au_on (γ : ServerRaftNames) (γk : KVNames) (d : List w8)
           omega
         have hst : kvStateOf (kvModel γk (L ++ [e])) (kvLeases γk (L ++ [e])) = kvOpStep op σ := by
           by_cases hs : revokeSkipped γk.c0 (kvClaim γk L) e
-          · -- (lease timing S5 stage B, ledger 2026-12-07) a claimed revocation a later claim superseded: the
-            -- apply skips it and the model too, but `kvApplied` still states the entry's step; open until the
-            -- apply thread ties `s.leaseClaimLatest` to `kvClaim` (as the dispatch's claimed-revoke branch)
-            sorry
+          · -- (claim tie step 1) a client's request carries no claim: never skipped
+            exfalso
+            obtain ⟨-, -, -, rq', hd', -, hc', -⟩ := hs
+            rw [hed, hdec] at hd'
+            cases hd'
+            exact hc' hcl0
           rw [kvModelOn_snoc_granted γk L e (apply.withHeader rq₀ hm) Hok.2.2.2.2.1 Hok.2.2.2.2.2.1.1 het hdata
             (by rw [hed]; exact hdec) hidxe hna (fun _ => hg) hs, Hag]
           unfold kvReqStep; rw [hop]
@@ -1234,7 +1239,7 @@ theorem reqPropOkOn_qinv (γ γl : ServerRaftNames) (γk : KVNames)
           (apply.withHeader rq₀ hm) ∧ (γk.lm = .none → x.2.2 = [])⌝ ∗
         kvRes γc Q (kvStateOf x.2.1 x.2.2)) ∨
         ⌜¬ kvGrantedL x.1 (mvcc.leaseItemsOf (mvcc.stateAfter x.2.1)) (apply.withHeader rq₀ hm)⌝), ?_⟩
-      rw [Hop.2.2.2]; rfl
+      rw [Hop.2.2.2.1]; rfl
     · ipureintro
       refine ⟨fun x _ => iprop(⌜rolesSorted x.1 ∧ authDet (apply.withHeader rq₀ hm) x.1⌝), ?_⟩
       rw [Had.2.2]; rfl

@@ -60,7 +60,9 @@ theorem kvInvOn_facts_snoc (γ : ServerRaftNames) (γk : KVNames)
 the mode `on`): the invariant's half of the state's ghost variable at the committed log `L`'s model
 and table and a client's `etcdKV` at `σ` agree, and both move to the request's step, which is the
 model's state after `L ++ [e]` (`kvModelOn_snoc_granted`; auth-lease S3a: any kind, the lease arms of
-`kvOpStep` included, its lease part granted at the model's lease items). -/
+`kvOpStep` included, its lease part granted at the model's lease items). (Lease timing S5 stage B, claim tie
+step 1, ledger 2026-12-07) The request carries no lease-primary claim (a client's: `reqPropOkOn`'s write form),
+so no later claim supersedes it. -/
 theorem kvInvOn_commit_granted (γk : KVNames) (L : List EntryModel)
     (e : EntryModel) (rq : apply.IRRModel) (σ : KVState)
     (hch : γk.ch0 = apply.alarmChain true false false)
@@ -69,7 +71,8 @@ theorem kvInvOn_commit_granted (γk : KVNames) (L : List EntryModel)
     (hna : apply.needAdminPermission rq = false)
     (hg : apply.authKVKind (apply.dispatchKind rq) = true →
       kvGrantedL (kvRaftOfOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) L).1
-        (mvcc.leaseItemsOf (mvcc.stateAfter (kvModel γk L))) rq) :
+        (mvcc.leaseItemsOf (mvcc.stateAfter (kvModel γk L))) rq)
+    (hc0 : rq.leaseRevokeClaim = W64 0) :
     ⊢ ghostVar (GF := GF) γk.st (1 : Qp).half
         (kvStateOf (kvModel γk L) (kvLeases γk L)) -∗ etcdKV γk σ ==∗
       ⌜σ = kvStateOf (kvModel γk L) (kvLeases γk L)⌝ ∗
@@ -87,10 +90,12 @@ theorem kvInvOn_commit_granted (γk : KVNames) (L : List EntryModel)
   have hst : kvStateOf (kvModel γk (L ++ [e])) (kvLeases γk (L ++ [e])) =
       kvReqStep rq (kvStateOf (kvModel γk L) (kvLeases γk L)) := by
     by_cases hs : revokeSkipped γk.c0 (kvClaim γk L) e
-    · -- (lease timing S5 stage B, ledger 2026-12-07) a claimed revocation a later claim superseded: the
-      -- apply skips it and the model too, but `kvApplied` still states the entry's step; open until the
-      -- apply thread ties `s.leaseClaimLatest` to `kvClaim` (as the dispatch's claimed-revoke branch)
-      sorry
+    · -- (claim tie step 1) the request carries no claim: never skipped
+      exfalso
+      obtain ⟨-, -, -, rq', hd', -, hc', -⟩ := hs
+      rw [hdec] at hd'
+      cases hd'
+      exact hc' hc0
     exact kvModelOn_snoc_granted γk L e rq hch h0 ht hd hdec hidx hna hg' hs
   imod ghostVar_update_halves (kvReqStep rq σ) γk.st _ _ $$ Hσ Hc with ⟨Hσ, Hc⟩
   imodintro
