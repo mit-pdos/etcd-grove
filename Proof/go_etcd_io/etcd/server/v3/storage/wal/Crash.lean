@@ -62,7 +62,7 @@ def walStart (L : GooseLocalGS GF) (W : WalGS GF) (C : WalCodec) (Mr : WalMarsha
     walOutAuth (W := W) WalOut.empty ∗ walNamesAuth (W := W) none ∗ walSplitAuth (W := W) [] ∗
     walSplitFrag (W := W) [] ∗
     (walLentAuth (W := W) ∅ ∗ ∃ Cb : GSet GoString, walTornAuth (W := W) ∅ Cb ∗ ⌜∀ d ∈ Cb, cleanZ Ls d⌝) ∗
-    ⌜s.area = r⌝ ∗
+    walPreRes (W := W) Ls ∗ ⌜s.area = r⌝ ∗
     ([∗list] i ∈ is, osFileStartO (L := L) i (fo i)) ∗
     ⌜is.Nodup ∧ (∀ i ∈ is, Named m i → (fo i).isSome) ∧
       ((segsAll Ls).map (·.ino)).Nodup ∧ WalsStart C Mr R jr s Ls m ∧
@@ -316,7 +316,7 @@ theorem walInv_crash (C : WalCodec) (hC : C.Ok) (Mr : WalMarshal) (Q : Fs.OsStat
   -- the old generation's torn incarnations' authority (`hNT`): its clean directories have zeroed layouts
   iunfold walTailsRes at Htl
   iunfold walLentRes at Htl
-  icases Htl with ⟨%-, -, %-, %-, -, %-, -, %-, %-, Htr, -⟩
+  icases Htl with ⟨%-, -, %-, %-, -, %-, -, %-, %-, Htr, -, -⟩
   iunfold walTornRes at Htr
   icases Htr with ⟨%Tc, %Cc, Htc, %htc⟩
   have hCcZ : ∀ d ∈ Cc, cleanZ Ls d := fun d hd => htc.2.2 d hd
@@ -456,9 +456,9 @@ theorem walInv_crash (C : WalCodec) (hC : C.Ok) (Mr : WalMarshal) (Q : Fs.OsStat
     obtain ⟨lay', -, hl', -⟩ := hstart.1 d d2 hd2
     exact ⟨lay', hl', hFZ d dd lay lay' hdd hl hl' hH hz⟩
   imod walGhost_init hPre R (raiseM s') (walKeysInArea_raise hk')
-    (GMap.filter (fun k _ => @decide (PB k) (Classical.propDecidable _)) Cc) $$ Hst' with
+    (GMap.filter (fun k _ => @decide (PB k) (Classical.propDecidable _)) Cc) (GMap.fmap (·.pre) Ls') $$ Hst' with
     ⟨%W', %hWR', Hg', HM', HI', #Hp', Hu', Hc', Hcr', Ht', Hpk', Hdk', Hcp', Hpo', Hnm', Hnw', Hnwf', Hla', Hta',
-      #Hcb'⟩
+      #Hcb', Hpre'⟩
   imodintro
   iexists W', raiseM s', (((bootFiles V'.now jr).filter (fun i => decide (i ∉ segT))) ++ segT)
   rw [List.append_assoc]
@@ -491,6 +491,9 @@ theorem walInv_crash (C : WalCodec) (hC : C.Ok) (Mr : WalMarshal) (Q : Fs.OsStat
   iframe Hg' Hstarts Hcr' Ht' Hpk' Hdk' Hcp' Hpo' Hnm' Hnw' Hnwf' Hla'
   isplitl [Hta']
   · iexists _; iframe Hta'; ipureintro; exact hCb
+  isplitl [Hpre']
+  · unfold walPreRes; iexists _; iframe Hpre'; ipureintro
+    intro d lay hl _; rw [GMap.lookup_fmap, hl]; rfl
   ipureintro
   refine ⟨by rw [raiseM_area, harea', Har], hsegN.filter _, fun i hi hn => hsome i (List.mem_filter.1 hi).1 hn,
     hnd', walsStart_raise hstart, fun dir lay hl g hg => ?_⟩
@@ -885,7 +888,7 @@ theorem walInv_alloc (C : WalCodec) (hC : C.Ok) (Mr : WalMarshal) (L : GooseLoca
           osNames (L := L) c.1 c.2.1 (DFrac.own (1 : Qp).half) c.2.2 := by
   iintro Hst Hcl Htmp Hsp Hoth
   unfold walStart
-  icases Hst with ⟨%Ls, %is, %fo, Hg, Hcr, Htl, Hpk, Hdk, Hcp, Hpo, Hnm, Hnw, Hnwf, ⟨Hla, %Cb, Hta, %hCb⟩, %Har, Hfs,
+  icases Hst with ⟨%Ls, %is, %fo, Hg, Hcr, Htl, Hpk, Hdk, Hcp, Hpo, Hnm, Hnw, Hnwf, ⟨Hla, %Cb, Hta, %hCb⟩, Hpr, %Har, Hfs,
     %Hp⟩
   obtain ⟨-, -, hnd, hstart, hsegs⟩ := Hp
   have hpg0 : ∀ dir lay, Ls !! dir = some lay → lay.pg = [] := fun dir lay hl =>
@@ -980,7 +983,7 @@ theorem walInv_alloc (C : WalCodec) (hC : C.Ok) (Mr : WalMarshal) (L : GooseLoca
   imod hcm0 with #Hcm
   imod inv_alloc walN E (iprop((∃ s : AbsDiskState, walInvBody (L := L) (W := W) C Mr R jr r s) ∨
       (crashed (hC := L.goose_crashGS) ∗ walCrashTok (W := W)))) $$
-      [Hg Hc1 Hi Hcr Htl Hpk Hpo Hp Hc2 Hdk Hcp Htmp Hnm Hnw Hsp Hns Hla Hta Hoth]
+      [Hg Hc1 Hi Hcr Htl Hpk Hpo Hp Hc2 Hdk Hcp Htmp Hnm Hnw Hsp Hns Hla Hta Hpr Hoth]
       with #Hinv
   · inext; ileft; iexists s
     unfold walInvBody
@@ -1002,7 +1005,7 @@ theorem walInv_alloc (C : WalCodec) (hC : C.Ok) (Mr : WalMarshal) (L : GooseLoca
       ipureintro
       intro dir N h J hd
       simp at hd
-    isplitl [Htl Hla Hta]
+    isplitl [Htl Hla Hta Hpr]
     · unfold walTailsRes
       iexists ∅
       ihave Hlt := walLentRes_init (W := W) (tt := tornClean C Mr s Ls) ∅ Ls
@@ -1012,8 +1015,8 @@ theorem walInv_alloc (C : WalCodec) (hC : C.Ok) (Mr : WalMarshal) (L : GooseLoca
           | none => rw [hstart.2.1 dir hd] at hl; cases hl
           | some d =>
             obtain ⟨lay', nm, hl', -, -, -, -, -, -, -, hwz, -⟩ := hstart.1 dir d hd
-            rw [hl] at hl'; cases hl'; exact Or.inr hwz) Cb (fun d hd => hCb d hd) $$ [Hla Hta]
-      · iframe Hla Hta
+            rw [hl] at hl'; cases hl'; exact Or.inr hwz) Cb (fun d hd => hCb d hd) $$ [Hla Hta Hpr]
+      · iframe Hla Hta Hpr
       iframe Htl Hlt
       isplitr
       · ipureintro; intro i hi; exact absurd (GMap.lookup_empty (K := Ino) (V := SegFl) i) hi

@@ -47,7 +47,7 @@ theorem walLentRes_unregLent (T : GMap GoString GName) (Ls : GMap GoString WalLa
     ⊢ walLentTokB (W := W) dir γ k p -∗ walLentRes (W := W) T Ls tt ==∗
       walTailKey (W := W) dir γ ∗ walLentRes (W := W) (GMap.delete dir T) Ls tt := by
   unfold walLentRes
-  iintro Hl ⟨%M, Ha, %HZ, %HI, Htr, Hm⟩
+  iintro Hl ⟨%M, Ha, %HZ, %HI, Htr, Hpr, Hm⟩
   icases walLentTokB_open $$ Hl with ⟨%b, %t, Hl⟩
   icases walLentTok_lookup M dir γ k p b t $$ Ha Hl with %hM
   ihave ⟨⟨-, Hk⟩, Hm⟩ := (BigSepM.bigSepM_delete (Φ := fun (dir : GoString) (x : LentE) =>
@@ -76,6 +76,8 @@ theorem walLentRes_unregLent (T : GMap GoString GName) (Ls : GMap GoString WalLa
       (fun d e => GMap.lookup_delete_ne _ (Ne.symm e)) (fun d e => GMap.lookup_delete_ne _ (Ne.symm e))
       (fun _ => ⟨fun _ => Or.inl (GMap.lookup_delete _ _),
         fun _ _ _ h' => by rw [GMap.lookup_delete_eq] at h'; cases h'⟩), ht⟩) $$ Htr
+  isplitl [Hpr]
+  · iexact Hpr
   iapply BigSepM.bigSepM_mono (fun {k' x} hk => ?_) $$ Hm
   iintro ⟨%hx, Hk⟩
   iframe Hk

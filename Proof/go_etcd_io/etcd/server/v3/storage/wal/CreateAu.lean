@@ -473,7 +473,7 @@ theorem walCreate_osAUnc (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino)
             exact hg1 ▸ ⟨hdur, hzf⟩,
           ((habs.last g (by rw [hsegs]; rfl)).1 hgx).so_eq hdur, fun g1 hg1 => by
             rw [hsegs, List.getLast?_singleton, Option.some.injEq] at hg1
-            exact hg1 ▸ hmaps⟩ $$ Htl
+            exact hg1 ▸ hmaps⟩ (oldTgt_zeros hZ0) $$ Htl
       imod walTailsRes_register C Mr (createSt s dir md) (<[dir := lay]> Ls) (GMap.delete g.ino F) dir
         (walDurFresh md) lay g ⟨by simp [createSt], by simp,
           by rw [hsegs]; rfl, hZ0, hTB⟩ $$ Htl Htf with ⟨%γt, Htl, Htf, Htk, Htv⟩

@@ -400,7 +400,7 @@ theorem walTailsRes_discard {Lk : GMap GoString Nat} (C : WalCodec) (Mr : WalMar
   isplitr
   · iapply BigSepM.bigSepM_empty.2; itrivial
   unfold walLentRes
-  icases HL with ⟨%M, Hla, %HZ, %HI, Htr, Hm⟩
+  icases HL with ⟨%M, Hla, %HZ, %HI, Htr, Hpr, Hm⟩
   iexists M
   iframe Hla
   isplitr
@@ -422,6 +422,8 @@ theorem walTailsRes_discard {Lk : GMap GoString Nat} (C : WalCodec) (Mr : WalMar
       (fun d ⟨hp, h⟩ => by
         have e : d ≠ dir := by rintro rfl; exact hP hp
         exact cleanZ_of_eq (GMap.lookup_delete_ne _ (Ne.symm e)) h) $$ Htr
+  isplitl [Hpr]
+  · iapply walPreRes_mono _ _ (preMono_delete _ dir) $$ Hpr
   iapply BigSepM.bigSepM_mono_of_forall _ $$ Hm
   intro k x
   iintro ⟨%h, Hk⟩

@@ -108,7 +108,7 @@ theorem walLentRes_tornB {tt : Bool → GoString → Prop} (T : GMap GoString GN
     ⊢ walLentTokBT (W := W) dir γ k true b tl -∗ walLentRes (W := W) T Ls tt -∗
       ⌜b = true → tt true dir⌝ ∗ walLentTokBT (W := W) dir γ k true b tl ∗ walLentRes (W := W) T Ls tt := by
   unfold walLentRes walTornRes
-  iintro Hl ⟨%M, Ha, %HZ, %HI, ⟨%Tc, %Cc, Htc, %htc⟩, Hm⟩
+  iintro Hl ⟨%M, Ha, %HZ, %HI, ⟨%Tc, %Cc, Htc, %htc⟩, Hpr, Hm⟩
   icases walLentTok_lookup M dir γ k true b tl $$ Ha Hl with %hM
   isplitr
   · ipureintro
@@ -116,7 +116,7 @@ theorem walLentRes_tornB {tt : Bool → GoString → Prop} (T : GMap GoString GN
     exact htc.1 dir ((htc.2.1 dir).2 γ k tl hM)
   iframe Hl
   iexists M
-  iframe Ha Hm
+  iframe Ha Hpr Hm
   isplitr
   · ipureintro; exact HZ
   isplitr
