@@ -211,7 +211,7 @@ theorem txn_Commit_stW [HasExt reflectExt] (tp : Loc)
         isplitr
         · ipureintro
           rw [hw]
-          exact ⟨hro, linkv.txnPlain_txnOf cs t e⟩
+          exact ⟨hro, txn.txnPlainK_of_plain _ (linkv.txnPlain_txnOf cs t e)⟩
         rw [hw]
         iExactEq H; rfl
     ihave Hau' := (BigAndL.bigAndL_mono hm) $$ Hau

@@ -287,7 +287,7 @@ theorem txn_Commit_dist_law_holds (hCommit : txn.Commit.spec (GF := GF) (hG := h
       simp only [↓reduceIte]
       iright; iright; iright
       isplitl []
-      · ipureintro; exact ⟨hro, linkv.txnPlain_txnOf cs t e⟩
+      · ipureintro; exact ⟨hro, txn.txnPlainK_of_plain _ (linkv.txnPlain_txnOf cs t e)⟩
       iunfold kvOpAu1 at Hau
       iunfold kvAu1 at Hau
       iExactEq Hau; rfl
