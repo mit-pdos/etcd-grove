@@ -17,7 +17,14 @@ One entry per defect, newest first, in this format:
   specs (`etcdTxnSpecW`, `etcdTxnSpecMW`), stopped at the view and `txn.Commit.spec` (below); (2) and (3) not
   applied**: each is blocked in today's tree by a proved theorem that would need a `sorry` (the rules allow
   none), below; their texts are the proposed ones. The revoke right `revokeTok` (decision 1, below) is defined.
-- **(1) Leased Txns, `txn.Commit.spec` (`Spec/go_etcd_io/etcd/client/v3/txn__Commit.lean`). Pending coordinator-E.**
+- **(1) Leased Txns, `txn.Commit.spec` (`Spec/go_etcd_io/etcd/client/v3/txn__Commit.lean`). Option (c) approved
+  (coordinator-E, #90 7469850095; (b) rejected), not applied.** *Departure from the approved wording, in the safe
+  direction*: the leased disjunct asks one more client-side persistent fact, `isKvL kv γ` (only a dist client
+  has it), so `txn.Commit.spec`'s pre is the approved one strengthened, never weakened. *Held*: not built on
+  until it is settled that `Serve_dist`'s auth-off half at `.revocable` serves real KV updates (otherwise the
+  leased path, and the cache proof over it, would be vacuous for its own deployments; fd2397cc and the
+  coordinator are checking). Meanwhile the lease-timing workload's proofs take the leased arm as a law
+  (`.law`), parametric in the KV client facts.
   - *Approved wording, before*: pre `⌜TxnModel.plain b.model ∧ txnModelIn (txnWireOf b.model)⌝`; write arm
     `⌜txn.txnReadonly (txnWireOf b.model) = false ∧ txn.txnPlain (txnWireOf b.model) ∧ KVOp.inWO wl (.txn (txnWireOf b.model))⌝ ∗ AU …`.
   - *Approved wording, after*: pre `⌜(TxnModel.plain b.model ∨ (γ.lm = .revocable ∧ TxnModel.leased b.model)) ∧
