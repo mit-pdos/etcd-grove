@@ -157,14 +157,16 @@ def readerHandles (r : TxReg) : IProp GF :=
 /-- One transaction's entry: while live, the quarter of `tx.db` (`txDB`'s anchor), its
 statistics and its exclusive part or the checked-out token; once done, the token (so that no
 holder of a fraction remains) and the statistics read-only (batch 17: no share of `tx.db`, which
-`Tx.close` sets to nil with a plain store, outside the invariant). A registered entry excludes a
+`Tx.close` sets to nil with a plain store, outside the invariant) and (R6) a writer's loan ledger,
+whose callers swap their halves for their bytes (`putLoan_done`). A registered entry excludes a
 new registration's whole `tx.db` (live) or whole `tx.stats` (done). -/
 def txEntry (B : BNs) (p : BFile) (sp : Loc) (t0 : Nat) (tx : Loc) (r : TxReg) : IProp GF :=
   iprop((tx.[Tx, go!"db"] ↦{DFrac.own (1 : Qp).half.half} r.db ∗
       ghostVar r.n.done (1 : Qp).half false ∗ (∃ s : TxStats, tx.[Tx, go!"stats"] ↦ s) ∗
       (txExcl B p sp t0 tx r ∨ ghostVar r.n.ex 1 ()) ∗ readerHandles r) ∨
     (ghostVar r.n.done (1 : Qp).half true ∗ ghostVar r.n.ex 1 () ∗
-      ∃ s : TxStats, tx.[Tx, go!"stats"] ↦□ s))
+      (∃ s : TxStats, tx.[Tx, go!"stats"] ↦□ s) ∗
+      (if r.rw then loansBack r.n.loan else iprop(emp))))
 
 /-- **The transactions' invariant** (design §3.7). -/
 def txsInv (B : BNs) (p : BFile) (sp : Loc) (t0 : Nat) : IProp GF :=
@@ -372,10 +374,15 @@ back, its `ex` token in the invariant), the entry turns done; its quarter of `tx
 and the statistics stay read-only (batch 17). -/
 theorem txs_close (tx : Loc) (r : TxReg) :
     inv (txsN N) (txsInv (GF := GF) B p sp t0) ∗ reg tx B r ∗
-      ghostVar r.n.done (1 : Qp).half false ⊢
+      ghostVar r.n.done (1 : Qp).half false ∗ (if r.rw then loanAuth r.n.loan 1 else iprop(emp)) ⊢
     |={E}=> tx.[Tx, go!"db"] ↦{DFrac.own (1 : Qp).half.half} r.db ∗
       (∃ s : TxStats, tx.[Tx, go!"stats"] ↦□ s) ∗ ghostVar r.n.done (1 : Qp).half true := by
-  iintro ⟨#Hinv, #Hreg, Hd⟩
+  iintro ⟨#Hinv, #Hreg, Hd, Hln⟩
+  ihave Hln : (if r.rw then loansBack (GF := GF) r.n.loan else iprop(emp)) $$ [Hln]
+  · cases r.rw
+    · simp only [Bool.false_eq_true, ↓reduceIte]; iexact Hln
+    · simp only [↓reduceIte]
+      iapply loanAuth_back $$ Hln
   imod txs_open_i B N p sp t0 E hE tx r $$ [] with ⟨He, Hcl⟩
   · iframe Hinv Hreg
   unfold txEntry
@@ -390,8 +397,8 @@ theorem txs_close (tx : Loc) (r : TxReg) :
     icases Hu with ⟨Hdone, Hd⟩
     icases Hst with ⟨%s, Hst⟩
     imod (typedPointsto_dfractional (GF := GF) _ s).dfractional_persist _ $$ Hst with #Hst
-    imod Hcl $$ [Hdone Hex] with -
-    · inext; iright; iframe Hdone Hex; iexists s; iexact Hst
+    imod Hcl $$ [Hdone Hex Hln] with -
+    · inext; iright; iframe Hdone Hex Hln; iexists s; iexact Hst
     imodintro; iframe Hdb Hd; iexists s; iexact Hst
   · icombine Hd Hdone gives %h
     exact absurd h.2 (by decide)

@@ -429,8 +429,9 @@ def wrFacts (X : WX) : Prop :=
 /-- **A writer's part at fraction `q`** (design §3.10, F3): its heap at `q`, its handles'
 `FillPercent`s at `q`, its base view's cells at `q · wq`, the library's quarter of the committed
 data at `q`, its handle and node registries' auths at `q`, its fields' share, `mmaplock`'s
-mapping fields at `q · ¼` (the base view's pages inside the mapping, as a reader's), and its
-facts (batch 43/44: `wrFacts`; maintainer 16: ending with the cursor facts `wrCurFacts`). -/
+mapping fields at `q · ¼` (the base view's pages inside the mapping, as a reader's), its loan
+ledger with its records' loans (R6, `loanL`), and its facts (batch 43/44: `wrFacts`; maintainer
+16: ending with the cursor facts `wrCurFacts`). -/
 def wtxFrac (B : BNs) (tx : Loc) (r : TxReg) (q : Qp) (T : TxView) (X : WX) : IProp GF :=
   iprop(wtxHeap tx (DFrac.own q) X ∗ fills X.handles (DFrac.own q) ∗
     viewCells (QpMul q wq) X.v ∗ ghostVar B.st (QpMul q (1 : Qp).half.half) (T.base, X.v.txid) ∗
@@ -438,7 +439,7 @@ def wtxFrac (B : BNs) (tx : Loc) (r : TxReg) (q : Qp) (T : TxView) (X : WX) : IP
     tx.[Tx, go!"db"] ↦{DFrac.own (txDbQ q)} r.db ∗
     (∃ l : Nat, mapFields r.db (DFrac.own (QpMul q (1 : Qp).half.half))
       (some (X.v.base, l) : MapSt) ∗ ⌜∀ id pg, X.v.pages !! id = some pg → (id + 1) * 4096 ≤ l⌝) ∗
-    viewW r X.v ∗
+    loanL r.n.loan q X ∗ viewW r X.v ∗
     ⌜wOK X ∧ T.rw = true ∧ T.cur = wtxData X ∧ T.base = X.v.data ∧ gensOK T X ∧ tx ≠ null ∧
       X.t.t.managed' = false ∧ txRoot (GF := GF) tx ≠ null ∧ 0 < X.t.t.meta'.addr ∧ wrFacts X ∧
       wrCurFacts T X⌝)
@@ -483,10 +484,12 @@ def boltBktDef (B : BNs) (tx b : Loc) (n : GoString) (g : Nat) : IProp GF :=
      else iprop(∃ (v : View) (bv : List w8), viewOf r v ∗ rBkt v tx b DFrac.discard bv ∗
        ⌜bktEntry v.pages (rootVal v) n bv⌝)))
 
-/-- The slice `s` holds `b` while `tx` is live: persistent heap bytes, or bytes of the
-transaction's view. -/
+/-- The slice `s` holds `b` while `tx` is live: persistent heap bytes, bytes of the
+transaction's view, or (R6) a slice lent to the writer `tx` by a `Put` (a loan of its ledger). -/
 def txBytesDef (B : BNs) (tx : Loc) (s : GoSlice) (b : GoString) : IProp GF :=
-  iprop(s ↦*□ b ∨ ∃ (r : TxReg) (v : View), reg tx B r ∗ viewOf r v ∗ ⌜inViewAt v s b⌝)
+  iprop(s ↦*□ b ∨ (∃ (r : TxReg) (v : View), reg tx B r ∗ viewOf r v ∗ ⌜inViewAt v s b⌝) ∨
+    ∃ (r : TxReg) (i : Nat) (dv : DFrac), reg tx B r ∗ ⌜r.rw = true⌝ ∗
+      i ↪[r.n.loan]□ ((s, dv, b) : LoanX))
 
 /-- **A cursor** (timeless; design §3.13, B5): its handle, its stack, and the stack's position
 relative to the view (a reader's: its bucket's fields, persistent, of the top-level bucket `n` of
@@ -829,6 +832,7 @@ private theorem wtxFrac_fractional (B : BNs) (tx : Loc) (r : TxReg) (T : TxView)
       isplitl [H1]
       · iframe; ipureintro; exact h1
       · iframe; ipureintro; exact h1
+  have h9 := loanL_fractional (GF := GF) r.n.loan X
   unfold wtxFrac viewW viewOf viewBase
   infer_instance
 

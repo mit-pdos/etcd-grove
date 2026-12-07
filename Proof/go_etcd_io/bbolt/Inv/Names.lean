@@ -153,7 +153,8 @@ def poolN (N : Namespace) : Namespace := N .@ "pool"
 - `vw`: `ghostMap Loc View`, discarded fragments: the transaction's view at each base it had
   (`viewOf`, what `txBytes` and `boltCur` are relative to);
 - `mg`: `dghostVar Unit`, a reader's `managed` token (`mgOwn`, B2 `DB.View`): a discarded share
-  plus owned shares, the owned part never whole together with the discarded one. -/
+  plus owned shares, the owned part never whole together with the discarded one;
+- `loan`: `ghostMap Nat LoanX`, the writer's loan ledger (R6, `Inv/LoanDefs.lean`). -/
 structure TxNames where
   v : GName
   ex : GName
@@ -164,12 +165,15 @@ structure TxNames where
   pg : GName
   vw : GName
   mg : GName
+  /-- (R6) The writer's loan ledger (`ghostMap Nat LoanX`, `Inv/LoanDefs.lean`): auth fractional
+  in the writer's state while live, whole in its done entry after; a reader's is unused. -/
+  loan : GName := default
   deriving Inhabited, DecidableEq
 
 instance TxNames.countable : Pos.Countable TxNames :=
-  countableOfLeftInverse (fun n => (n.v, n.ex, n.bk, n.rbk, n.nl, n.done, n.pg, n.vw, n.mg))
+  countableOfLeftInverse (fun n => (n.v, n.ex, n.bk, n.rbk, n.nl, n.done, n.pg, n.vw, n.mg, n.loan))
     (fun p => ⟨p.1, p.2.1, p.2.2.1, p.2.2.2.1, p.2.2.2.2.1, p.2.2.2.2.2.1, p.2.2.2.2.2.2.1,
-      p.2.2.2.2.2.2.2.1, p.2.2.2.2.2.2.2.2⟩)
+      p.2.2.2.2.2.2.2.1, p.2.2.2.2.2.2.2.2.1, p.2.2.2.2.2.2.2.2.2⟩)
     (fun _ => rfl)
 
 /-- Where a read transaction's (`mmaplock`, `statlock`) reader-token pair comes from (round 4,

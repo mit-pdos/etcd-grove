@@ -106,7 +106,8 @@ def statsTok (r : TxReg) (m : Bool) (q : Qp) : IProp GF :=
 
 /-- The writer's state but the view's cells and its mapping fields' quarter: the database's core,
 its registration, its heap `X` at `1`, its handles' fills, its handle registry (auth and fragments, `hdlAuth`) and node registry's
-auth, `tx.db`'s share, the view's `viewOf`, and its statistics' token (mode `m`); its meta
+auth, `tx.db`'s share, the view's `viewOf`, its statistics' token (mode `m`) and (R6) its loan
+ledger with its records' loans (`loanL`, `Inv/LoanDefs.lean`); its meta
 copy at a positive address (maintainer 13: `writeMeta`'s premise; `Tx.init` allocates it, and
 Go's allocation gives a positive address, `struct_wp_alloc_pos`). -/
 def wtxCore (K : BC) (tx : Loc) (r : TxReg) (m : Bool) (X : WX) : IProp GF :=
@@ -115,7 +116,8 @@ def wtxCore (K : BC) (tx : Loc) (r : TxReg) (m : Bool) (X : WX) : IProp GF :=
       txRoot (GF := GF) tx ≠ null ∧ 0 < X.t.t.meta'.addr⌝ ∗ reg tx K.B r ∗
     wtxHeap tx (DFrac.own 1) X ∗ fills X.handles (DFrac.own 1) ∗
     hdlAuth r 1 X.handles ∗ nlAuth r 1 X.nloc ∗
-    tx.[Tx, go!"db"] ↦{DFrac.own (txDbQ 1)} r.db ∗ viewBase r X.v ∗ statsTok r m 1)
+    tx.[Tx, go!"db"] ↦{DFrac.own (txDbQ 1)} r.db ∗ viewBase r X.v ∗ statsTok r m 1 ∗
+    loanL r.n.loan 1 X)
 
 /-- **The writer's working state** (U0b): what a writer's internal functions run over, from its
 operations through `Commit`'s rebalance and spill. It is `wtxFrac` at `1` without its facts
@@ -138,7 +140,8 @@ def wtxCoreQ (K : BC) (tx : Loc) (r : TxReg) (m : Bool) (q : Qp) (X : WX) : IPro
       txRoot (GF := GF) tx ≠ null ∧ 0 < X.t.t.meta'.addr⌝ ∗ reg tx K.B r ∗
     wtxHeap tx (DFrac.own q) X ∗ fills X.handles (DFrac.own q) ∗
     hdlAuth r q X.handles ∗ nlAuth r q X.nloc ∗
-    tx.[Tx, go!"db"] ↦{DFrac.own (txDbQ q)} r.db ∗ viewBase r X.v ∗ statsTok r m q)
+    tx.[Tx, go!"db"] ↦{DFrac.own (txDbQ q)} r.db ∗ viewBase r X.v ∗ statsTok r m q ∗
+    loanL r.n.loan q X)
 
 /-- **The writer's working state at fraction `q`** (U6w, "Writer reads at a fraction" of
 `notes/bbolt-proof-plan.md`): `wtxW` with `wtxCoreQ` at `q`, the view's cells at `q · wq` and the
@@ -217,6 +220,7 @@ def srcLoc (v : View) (p : Loc) (src : Src) (bs : List w8) : IProp GF :=
   | .view => iprop(⌜inViewLoc v p bs⌝)
   | .own _ => iprop(bytesPointsto p DFrac.discard bs)
   | .stale => iprop(False)
+  | .loan _ _ => iprop(False)
 
 /-- What a reader's pair source gives back at its close: the caller's `levelTok K.B.lvl` for a pool
 loan, the spare pair itself. -/

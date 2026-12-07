@@ -5,7 +5,8 @@ over a `View` (in place of the old `WView`).
 
 **Sources.** A slice the transaction keeps (an entry's key or value, a node's key, an inline
 bucket's page) is in the view (`Src.view`, a pure fact on `X.v`), held at a fraction
-(`Src.own dq`: heap copies, the caller's values), or in an old mapping (`Src.stale`).
+(`Src.own dq`: heap copies), lent by `Put`'s caller (`Src.loan`, R6), or in an old mapping
+(`Src.stale`).
 
 **Records.** A node (`NRec`), a bucket (`BRec`, with its nodes `ns`), the transaction (`WTx`,
 its buckets `bs` and the nodes and buckets no longer reachable, `dead`, `deadB`). `WX` adds the
@@ -87,12 +88,19 @@ inductive Src where
   | view
   | own (dq : DFrac)
   | stale
+  /-- (R6) A value lent by `Put`'s caller: the loan `i` of the writer's loan ledger `γ`
+  (`TxNames.loan`; `Inv/LoanDefs.lean`). -/
+  | loan (γ : GName) (i : Nat)
   deriving Inhabited
 
 instance Src.countable : Pos.Countable Src :=
   countableOfLeftInverse
-    (fun s => match s with | .view => (0, none) | .own dq => (1, some dq) | .stale => (2, none))
-    (fun p => match p with | (1, some dq) => .own dq | (2, _) => .stale | _ => .view)
+    (fun s => match s with
+      | .view => (0, none, none) | .own dq => (1, some dq, none) | .stale => (2, none, none)
+      | .loan γ i => (3, none, some (γ, i)))
+    (fun p => match p with
+      | (1, some dq, _) => .own dq | (2, _, _) => .stale | (3, _, some (γ, i)) => .loan γ i
+      | _ => .view)
     (fun s => by cases s <;> rfl)
 
 /-- A node's inode as the transaction keeps it: the entry and its bytes' sources. -/
