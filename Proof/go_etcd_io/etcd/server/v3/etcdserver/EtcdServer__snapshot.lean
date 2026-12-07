@@ -370,7 +370,7 @@ theorem EtcdServer.snapshot.wp_proof
       -- (2026-10-31) the WAL contract's `SaveSnap`, at the apply thread's share of the WAL (wal-link L3: the
       -- contract and the reader token in the share)
       iunfold rnWalTokA at Hwt
-      icases Hwt with ⟨%st0, #Hst0, Hwo, Hwap, #Hdur, Hrdw, #Hsave, %Hsd⟩
+      icases Hwt with ⟨%st0, #Hst0, Hwo, Hwap, #Hdur, Hrdw, #Hsave, #Hsdo, %Hsdo1⟩
       icombine Hstf Hst0 gives %Hsteq
       have Hsteq' : st0 = interface.mkOk (go.GoType.PointerType
           go_etcd_io.etcd.server.v3.storage.storage.ty) #stp := by
@@ -435,9 +435,10 @@ theorem EtcdServer.snapshot.wp_proof
       -- (R2d, Q14 (a)) the snapshot's certificate, for the WAL record's
       ihave #HsvW : snapshotValid γn.node.cl (SnapshotM.mk [] (memSnapMade ai at' c []).Metadata') $$ []
       · rw [Hγn]; iExactEq HsvS; rfl
-      -- (P5) the snapshot directory's durability at the index (`WalNamesK.sd`; trivial until T6)
+      -- (P5) the snapshot directory's durability at the index (`WalNamesK.sd`), by `rnWalTokA`'s
+      -- own-snapshot hook (d6 (3b) step 2) at the server's evidence, trivial until (3b)'s step 5
       ihave #Hsdi : □ γn.walK.sd (memSnapMade ai at' c []).Metadata'.Index' $$ []
-      · rw [Hsd]; dsimp only; iintro !>; itrivial
+      · iintro !>; iapply Hsdo; rw [Hsdo1]; dsimp only; itrivial
       ihave HAU := rnDurK_ownSnap_law_holds γn.node γn.id γn.walK γn.wal.h (memSnapMade ai at' c []).Metadata'
         lw e al (by simpa [memSnapMade] using hpos') (by simpa [memSnapMade] using He)
         (by simpa [memSnapMade] using Het) (by have h1 := Hfv.1; have h2 := Hfv.2.2.2.2.1; omega)
@@ -470,7 +471,7 @@ theorem EtcdServer.snapshot.wp_proof
         · exact absurd (Hrel.1 γn.ss) h
       subst hrerr
       ihave Hwt : rnWalTokA γn (srvRAddr s) q $$ [Hwo Hwap Hrdw]
-      · iunfold rnWalTokA; iexists _; iframe Hst0 Hwo Hwap Hdur Hrdw Hsave; ipureintro; exact Hsd
+      · iunfold rnWalTokA; iexists _; iframe Hst0 Hwo Hwap Hdur Hrdw Hsave Hsdo; ipureintro; exact Hsdo1
       (try wp_auto)
       wp_apply hGI pm DFrac.discard (memSnapMade ai at' c []).Metadata' $$ [] as -
       · iframe #
