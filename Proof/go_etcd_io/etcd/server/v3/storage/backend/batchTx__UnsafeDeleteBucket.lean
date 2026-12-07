@@ -89,7 +89,7 @@ theorem backend.batchTx.UnsafeDeleteBucket.wp_proof
     ⟨%db, %lg, %h, #Hbe, #Hlg, #Hlgn, #-, #-, #-, #-, #-, %HP⟩
   · iframe #
   unfold btW
-  icases Hw with ⟨Htx, Hpend, ⟨%G, Hwtx⟩⟩
+  icases Hw with ⟨Htx, Hpend, ⟨%G, Hwtx, #Hwr⟩⟩
   unfold isBucket
   icases Hbk with ⟨%bo, %Hbo, #-, #HName, #-⟩
   subst Hbo
@@ -113,7 +113,8 @@ theorem backend.batchTx.UnsafeDeleteBucket.wp_proof
     iframe
     simp only [Option.getD_some]
     iexists G
-    iexact Hwtx
+    iframe Hwtx
+    with_unfolding_all iexact Hwr
   · obtain ⟨Hn, Herr⟩ := Hn
     subst Herr
     wp_auto
@@ -121,6 +122,7 @@ theorem backend.batchTx.UnsafeDeleteBucket.wp_proof
     iframe
     iexists (fun x => if x = bi.name then G bi.name + 1 else G x)
     iframe
+    rw [show (st.delBucket bi).tx = st.tx from rfl]; iexact Hwr
 
 end proof
 

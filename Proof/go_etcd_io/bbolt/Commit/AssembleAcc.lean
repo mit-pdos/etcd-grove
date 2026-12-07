@@ -44,7 +44,7 @@ theorem cm_stats_acc (K : BC) (tx : Loc) (r : TxReg) (m : Bool) (X : WX) :
     wtxW (GF := GF) K tx r m X ⊢ K.core ∗ reg tx K.B r ∗ statsTok r m 1 ∗
       (statsTok r m 1 -∗ wtxW K tx r m X) := by
   unfold wtxW wtxCore
-  iintro ⟨⟨#Hpkg, #Hcore, %Hr, #Hreg, Hh, Hfills, Hbk, Hnl, Hdb, Hview, Hst⟩, Hcells, Hmap⟩
+  iintro ⟨⟨#Hpkg, #Hcore, %Hr, #Hreg, Hh, Hfills, Hbk, Hnl, Hdb, Hview, Hst, Hln⟩, Hcells, Hmap⟩
   iframe Hst; iframe Hcore; iframe Hreg
   iintro Hst
   iframe; iframe #

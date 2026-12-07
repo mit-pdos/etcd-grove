@@ -155,7 +155,7 @@ theorem server.shared.wp_proof
   · rw [hγ.2]; iexact H1
   ihave Hau := hRead g sn c q.half tok τc hγ.1 $$ [$Hsrv $Hlog $Hclk $Hcell $Hlp $Hcall]
   try wp_auto
-  wp_apply (hBegin true db c.γ false (readPost sn g c q.half tok)) $$ [Hbolt H1 Hau] as %tx %err Hpost
+  wp_apply (hBegin true db c.γ false (readPost sn g c q.half tok) 1 false) $$ [Hbolt H1 Hau] as %tx %err Hpost
   · iframe Hbolt
     isimp only [Bool.false_eq_true, ↓reduceIte]
     iframe H1 Hau

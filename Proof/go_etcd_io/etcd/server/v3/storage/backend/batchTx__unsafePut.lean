@@ -84,18 +84,18 @@ private theorem bbolt.kvGlue_Bucket__Put_kv (h : ∀ [ExtSemantics Fs.fsExt] [Fs
   · simp only [backend.ownWTxG, backend.txLive, backend.wBkt, onFs_some hfs]
     iintro %Φ ⟨-, Hl, #Hb, Hk, #Hv⟩ HΦ
     subst hg
-    have h' := h tx γ (wView D S G) b n m key value kb vb dk
+    have h' := h tx γ (wView D S G) b n m key value kb vb dk DFrac.discard
     try simp only [wView.proj_rw, wView.proj_base, wView.proj_cur, wView.proj_gen, wView_setBkt] at h'
     wp_apply h' $$ [$Hl $Hb $Hk $Hv] as %err ⟨Hk, Hres⟩
     · ipureintro; exact ⟨trivial, hm⟩
     by_cases hbig : bbolt.bboltEntryMax < kb.length + vb.length
     · rw [if_pos (Or.inr (Or.inr hbig))]
-      icases Hres with ⟨%He, Hl⟩
+      icases Hres with ⟨%He, -, Hl⟩
       iapply HΦ; iframe Hk; iright; iframe Hl; ipureintro; exact ⟨hbig, He⟩
     have hne : ¬ (kb.length = 0 ∨ bbolt.maxKeySize < kb.length ∨ bbolt.bboltEntryMax < kb.length + vb.length) := by
       unfold backend.maxKeySize at hk1; unfold bbolt.maxKeySize; omega
     rw [if_neg hne]
-    icases Hres with ⟨%He, Hl⟩
+    icases Hres with ⟨%He, -, Hl⟩
     iapply HΦ; iframe Hk; ileft; iframe Hl; ipureintro; exact ⟨by omega, He⟩
 
 theorem backend.batchTx.unsafePut.wp_proof
@@ -116,7 +116,7 @@ theorem backend.batchTx.unsafePut.wp_proof
     ⟨%db, %lg, %h, #Hbe, #Hlg, #Hlgn, #-, #-, #-, #-, #-, %HP⟩
   · iframe #
   unfold btW
-  icases Hw with ⟨Htx, Hpend, ⟨%G, Hwtx⟩⟩
+  icases Hw with ⟨Htx, Hpend, ⟨%G, Hwtx, #Hwr⟩⟩
   unfold isBucket
   icases Hbk with ⟨%bo, %Hbo, #-, #HName, #-⟩
   subst Hbo
@@ -177,6 +177,7 @@ theorem backend.batchTx.unsafePut.wp_proof
   iframe
   iexists G
   iframe
+  with_unfolding_all iexact Hwr
 
 end proof
 

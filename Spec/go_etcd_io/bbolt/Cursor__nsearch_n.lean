@@ -36,7 +36,7 @@ through the view's cells. -/
 abbrev Cursor.nsearch_n.spec : Prop :=
   ∀ (c b : Loc) (stk : GoSlice) (els : List elemRef) (e : elemRef) (v : View) (bl : Loc)
     (rn : NRec) (q : Qp) (key : GoSlice) (kr : KeyR) (kb : List w8),
-  e.node' ≠ null → wsSorted rn.ws → wsLive rn.ws → 0 < v.base.addr →
+  e.node' ≠ null → wsSorted rn.ws → wsLive rn.ws → 0 < v.base.addr → kr.plain →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt ∗ c ↦ Cursor.mk b stk ∗
       stk ↦* (els ++ [e]) ∗ objOwn v e.node' (DFrac.own 1) true (.node bl rn) ∗ viewCells q v ∗
       keyR v key kr kb }}
@@ -50,7 +50,7 @@ fraction of the writer's heap, `wtxWQ`). `spec` is its case `qn = 1`. -/
 abbrev Cursor.nsearch_n.specQ : Prop :=
   ∀ (c b : Loc) (stk : GoSlice) (els : List elemRef) (e : elemRef) (v : View) (bl : Loc)
     (rn : NRec) (qn : Qp) (q : Qp) (key : GoSlice) (kr : KeyR) (kb : List w8),
-  e.node' ≠ null → wsSorted rn.ws → wsLive rn.ws → 0 < v.base.addr →
+  e.node' ≠ null → wsSorted rn.ws → wsLive rn.ws → 0 < v.base.addr → kr.plain →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt ∗ c ↦ Cursor.mk b stk ∗
       stk ↦* (els ++ [e]) ∗ objOwn v e.node' (DFrac.own qn) true (.node bl rn) ∗ viewCells q v ∗
       keyR v key kr kb }}

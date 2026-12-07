@@ -103,6 +103,7 @@ theorem wtxW_nilCh (K : BC) (tx : Loc) (r : TxReg) (m : Bool) (X : WX) (bl n : L
   · iexact Hno
   ihave Hh := wtxHeap_killL tx (DFrac.own 1) _ rn.cs $$ Hh
   unfold WX.nilCh
+  ihave Hst := stl_setNode_ws r m 1 ((X.setNode bl n rn.nilCh).killL rn.cs) HB Hrn rn.nilCh rfl rfl $$ Hst
   iapply Hclose $$ %((X.setNode bl n rn.nilCh).killL rn.cs) [] Hh Hv Hst
   ipureintro
   simp only [WX.killL, setNode_eq X bl n B _ HB]

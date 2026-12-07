@@ -217,12 +217,27 @@ variable [ExtSemantics fsExt] [FsSemOk] [hos : HasExt fsExt]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 
-/-- A kept slice's non-stale source: persistent bytes or bytes of the view (`wEntKV`'s). -/
-theorem srcOwn_ent (v : View) (s : GoSlice) (src : Src) (bs : List w8) (h : src ≠ Src.stale) :
+/-- A kept slice's live source (a key's): persistent bytes or bytes of the view (`wEntKV`'s). -/
+theorem srcOwn_ent (v : View) (s : GoSlice) (src : Src) (bs : List w8) (h : src.live) :
     srcOwn (GF := GF) v s src bs ⊢ s ↦*□ bs ∨ ⌜inViewAt v s bs⌝ := by
   cases src with
-  | stale => exact absurd rfl h
+  | stale => exact absurd rfl h.1
+  | loan γ i => exact absurd rfl (h.2 γ i)
   | view => unfold srcOwn; iintro %H; iright; ipureintro; exact H
+  | own _ => unfold srcOwn; iintro #H; ileft; iexact H
+
+/-- A kept value's non-stale source, its loans the ledger `g`'s: persistent bytes, bytes of the
+view, or a loan of `g` (`wEntKV`'s value). -/
+theorem srcOwn_entV (g : GName) (v : View) (s : GoSlice) (src : Src) (bs : List w8)
+    (h : src ≠ Src.stale) (hg : srcAt g src) :
+    srcOwn (GF := GF) v s src bs ⊢
+      s ↦*□ bs ∨ ⌜inViewAt v s bs⌝ ∨ ∃ (j : Nat) (dv : DFrac), j ↪[g]□ ((s, dv, bs) : LoanX) := by
+  cases src with
+  | stale => exact absurd rfl h
+  | loan γ i =>
+    simp only [srcAt] at hg; subst hg
+    unfold srcOwn; iintro ⟨%dv, #H, -⟩; iright; iright; iexists i, dv; iexact H
+  | view => unfold srcOwn; iintro %H; iright; ileft; ipureintro; exact H
   | own _ => unfold srcOwn; iintro #H; ileft; iexact H
 
 /-- **The inline root page's bytes**, out of `wInlOwn` of a root-alone stack: a non-stale source. -/

@@ -36,7 +36,7 @@ as `Bucket.Delete`'s, or the view's), given back (review F1, U7h; a persistent `
 rebalance's node keys, converts with `srcOwn_keyR`, `node.del.specS`). -/
 abbrev node.del.spec : Prop :=
   ∀ (v : View) (n bl : Loc) (r : NRec) (qv : Qp) (key : GoSlice) (kb : List w8) (kr : KeyR),
-  r.capOwn = true → wsSorted r.ws → wsLive r.ws → 0 < v.base.addr →
+  r.capOwn = true → wsSorted r.ws → wsLive r.ws → 0 < v.base.addr → kr.plain →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt ∗
       objOwn v n (DFrac.own 1) true (WObj.node bl r) ∗ viewCells qv v ∗ keyR v key kr kb }}
     (App (Val (n @!! go.GoType.PointerType node.ty @!! go!"del")) (Val #key))

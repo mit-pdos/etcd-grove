@@ -35,7 +35,7 @@ abbrev Cursor.seek_r.spec : Prop :=
   ∀ (K : BC) (tx : Loc) (src : PairSrc) (q : Qp) (T : TxView) (v : View) (b : Loc) (dq : DFrac)
     (bv : List w8) (ibp pp c : Loc) (stk : GoSlice) (els : List elemRef)
     (key : GoSlice) (kr : KeyR) (kb : List w8),
-  16 ≤ bv.length → rTree v bv (inBucketRoot bv) →
+  16 ≤ bv.length → rTree v bv (inBucketRoot bv) → kr.plain →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt ∗ rdTxK (GF := GF) K tx src q T v ∗
       rBktP v tx b dq bv ibp pp ∗ c ↦ Cursor.mk b stk ∗ stk ↦* els ∗
       ownSliceCap elemRef stk (DFrac.own 1) ∗ keyR v key kr kb }}

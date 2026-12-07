@@ -25127,6 +25127,79 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
      (`NoSpaceDeadAdminOn.lean`), since their one user needs only "not `ErrNoSpace`"; no per-operation exclusion.
 - **Decision.** Approved: coordinator-E #84 7461084901 ("(B), then (A)"; "ledger entry first"); as built, both
   departures, #84 7465346087 (land (A) on its own, F1 on top).
+
+## 2026-12-07 — `bbolt Bucket.Put.spec`: the value lent (`putLoan`), not persistent (R6, W5; #88, track i88b)
+
+- **Spec.** `Spec/go_etcd_io/bbolt/Bucket__Put.lean`, in place: `value ↦*□ vb` becomes `value ↦*{dv} vb` (a new last
+  binder `dv`); every error arm gives the value back, the success arm gives `putLoan tx γ value dv vb`. New in
+  `Spec/go_etcd_io/bbolt/Api.lean`: the sealed `putLoan`, the law `putLoan_done` (`txDone tx ∗ putLoan … ⊢ |={E}=>
+  v ↦*{dv} vb`, `↑γ.ns ⊆ E`) and the corollary `txBytes_lend` (of `txBytes_acc` and `boltTx_fractional`).
+- **Defect.** The persistent `↦*□` cannot be given for a value read from another open transaction: etcd's `defragdb`
+  puts `v` from `odb`'s `ForEach` (a `txBytes` slice into `odb`'s mapping, which `Close` unmaps) into `tmpdb`.
+- **Evidence.** W5's plan (`/shared/tmp/zeldovich-coordinator/issue88w/h59/PLAN.md`, R6); helper R6D's texts
+  (`/shared/tmp/zeldovich-proving-3/i88b/r6d/TEXTS.md`): today's spec follows from the new one at `dv := DFrac.discard`
+  (checked in the draft), so no caller loses anything.
+- **Proposed change.** As above. SpecPlan's `Put` (`SpecPlan/Spec/go_etcd_io/bbolt/Bucket__Put.lean`) already has the
+  loan; its fractional `boltTx … q`, paths/`bktUse` and the `ErrTxNotWritable`/`ErrIncompatibleValue` arms are
+  **deferred**: they would reach every caller and every `Bucket` spec, and R6 needs none of them.
+- **Decision.** coordinator-E #88 7467825089 (texts), OK'd in 7467834003.
+
+## 2026-12-07 — SpecPlan `Bbolt.excl.spec`'s `putLoan` clause is false (found by R6's proof design; #88, track i88b)
+
+- **Spec.** `SpecPlan/Spec/go_etcd_io/bbolt/Api.lean` (`excl.spec`: `putLoan tx γ v dv vb ∗ putLoan tx γ v dv vb ⊢ False`).
+- **Defect.** False of the code: a client splits `v ↦* vb` into two halves and calls `Put(k1, v)` and `Put(k2, v)`,
+  legal Go (bbolt keeps both entries' values by reference), which gives two equal loans.
+- **Evidence.** R6D's TEXTS.md §2 (`/shared/tmp/zeldovich-proving-3/i88b/r6d/TEXTS.md`).
+- **Proposed change.** Drop the clause: `putLoan` is not exclusive.
+- **Decision.** coordinator-E #88 7467825089 §5, OK'd in 7467834003.
+## 2026-12-07 — `bbolt DB.Sync`, and the writer right `boltWr` (R4-A, W5): convergence, not divergence (#88, track i88b)
+
+- **Spec.** New `Spec/go_etcd_io/bbolt/DB__Sync.lean`; `boltWr γ q s` and `txWr tx γ q` (`Spec/go_etcd_io/bbolt/Api.lean`),
+  fractional, the flag combining by `&&` (`boltWr_split`, `boltWr_combine`, `boltWr_unsync`, `txWr_agree`); in place:
+  `Open.spec` (`openGot`, both holders gain `boltWr γ 1 false`), `DB.Begin.spec` (binders `q s`; at `w = true` the pre
+  takes `boltWr γ q s`, the error arm gives it back, the success arm gives `txWr tx γ q`), `Tx.Commit.spec` and
+  `Tx.Rollback.spec` (a writer gives back `∃ q, txWr tx γ q ∗ boltWr γ q false`), `CloseHold.caller dur`
+  (`ApiClose.lean`: at `dur = true` the caller hands over `boltWr γ 1 true` and gets `fileHoldsMDurC`; `.caller false`
+  is the old `.caller`); etcdapi's `rollback`/`end_` (a writer's rollback gives back its share, unsynced).
+- **Why a share, not an exclusive right** (#88 7467879976). etcdapi's `serve`/`oneShot` call `Begin(true)` from
+  concurrent goroutines, and bbolt's `rwlock`, not the client, serializes them: an exclusive right in `Begin(true)`'s pre
+  would make them unprovable. The construction: the writer slot's invariant holds an authoritative pair `(1, n)`, `n`
+  the writers begun since the last `DB.Sync`; a share holds a fragment `(q, k)`, the fragments summing to the
+  authoritative pair; `boltWr γ q s := ∃ k, ◯ (q, k) ∗ ⌜s → k = 0⌝`. `Begin(true)` keeps its share's fragment with the
+  live writer and raises `n` and that fragment's `k` by one, so at `q = 1` no writer is live, and with `s = true`,
+  `k = n = 0`; `DB.Sync`, owning all of it, resets `n` to `0`. The `&&` keeps the flag honest: a writer's share comes
+  back with `k ≥ 1`.
+- **Relation to SpecPlan.** SpecPlan's `DB.Sync` (`SpecPlan/Spec/go_etcd_io/bbolt/DB__Sync.lean`) lets a sync race
+  commits: it takes any share of the close right and an atomic update on `BoltSt.sync`. The main tree proves the
+  no-concurrent-writer instance: the whole `boltCloser`, plus the writer right `boltWr γ s`, which `Begin(true)` takes and
+  `Commit`/`Rollback` return at `false`. Success gives `boltWr γ true`. `DB.Close.spec` at `caller true` turns that into
+  `fileHoldsMDurC`, the defrag copy's durability before its rename (etcd's `defrag`: a `NoSync` copy, then
+  `tmpdb.Sync()`, then `tmpdb.Close()`).
+- **Why not the racing form.** `DB.Sync` takes no lock, and in the main tree's caller mode the file's `OsMeta` sits with
+  the writer side (`rwlock`'s resource or the live writer). `Close` does not sync a `NoSync` database (`db.go:891`).
+  Evidence: H63's F1–F3 (`/shared/tmp/zeldovich-coordinator/issue88w/h63/TEXTS.md`).
+- **Proposed change.** None to SpecPlan for now: the main tree's spec is the racing spec's instance with no concurrent
+  writer. SpecPlan's `Begin(true)` does not take a writer right; it would if SpecPlan's spec is ever proved in this form.
+- **Decision.** coordinator-E #88 7467433422 (R4-A; Q2, an invariant keyed by `boltWr`; `DB.Sync.spec` proved, not an
+  axiom; a convergence note); the texts, #88 7467580662, OK'd in 7467599688; the fractional right, #88 7467879976,
+  OK'd in 7467886194.
+
+## 2026-12-07 — `syscall.Fdatasync` / bbolt `fdatasync`: an all-bytes, cut-clearing atomic sibling (`specDCA`) beside the dirty-range plain specs (R4-A, `DB.Sync`; #88, track i88b)
+
+- **Spec.** New `syscall.Fdatasync.specDCA` (`Spec/syscall/Fdatasync.lean`) and bbolt `fdatasync.specDCA`
+  (`Spec/go_etcd_io/bbolt/fdatasync.lean`, plain mode only): every byte of the file `[0, size)` borrowed through an
+  update opened around the `Fsync` step; success gives `{ m.synced with cut := none }` and the bytes `durB`.
+- **Defect.** `DB.Sync.spec` (proved) needs the cut cleared, hence every byte whole, but in plain mode the store slots'
+  bytes sit in `pagesInv` (read at fractions by readers), so they can be borrowed only inside the atomic step; the
+  plain triples (`syscall.Fdatasync.spec`/`.specB`, bbolt `fdatasync.spec`/`.specC`) take only the dirty range and
+  cannot be opened around.
+- **Evidence.** Helper CORE's analysis (`/shared/tmp/zeldovich-proving-3/i88b/`, #88 7468162531); proved over the new
+  Fs lemmas `wp_osFsyncDC`/`wp_osFsyncDCNE` (`GooseLang/Ext/Fs/ClearCut*.lean`, not trusted).
+- **Proposed change.** Two specs for now, since the coverage differs (all bytes and clearing the cut, against the dirty
+  range, plus crash mode): they are incomparable. **Follow-up (R4-A's immediate one):** one atomic spec parameterized
+  by its coverage, from which both are derived; texts to coordinator-E before editing.
+- **Decision.** coordinator-E #88 7469094909 (siblings OK), 7469179179 (the fallback: siblings plus this entry; the
+  single parameterized spec as the immediate follow-up).
 ## 2026-12-06: txnwork `Model`'s state representation, `closure.spec` (cacheoom, kvscw #84)
 
 - **Specs.** `txnwork.closure.spec`; `txnwork.Model.spec` (text unchanged; its representation `stRepB`, through

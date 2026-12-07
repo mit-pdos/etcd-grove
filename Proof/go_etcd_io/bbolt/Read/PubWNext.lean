@@ -97,7 +97,8 @@ theorem Cursor.Next.wp_writerW [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
       · iframe; iframe #
       rw [hto, ← hes] at Hpost
       rw [hto, ← hes]
-      ihave #Hca := wEntKV_curAt S.isRoot γ tx r X es (i + 1) k vl fl $$ [Hkv]
+      icases wtxWQ_rw' _ _ _ _ _ _ $$ Hw with ⟨Hw, %Hrwr⟩
+      ihave #Hca := wEntKV_curAt S.isRoot γ tx r X es (i + 1) k vl fl Hrwr $$ [Hkv]
       · iframe #
       try wp_auto
       by_cases Hfl : fl &&& W32 1 = W32 0

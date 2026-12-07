@@ -24,8 +24,8 @@ a bucket's cursor order is its sorted entry list (`bktEnts`, bbolt's by `bktEnts
 - `ownDB db γ D`: the open database `db` (`isBolt`) with committed data `D`, half of it
   (`boltState γ (1/2) D`; the other half, `dbHalf γ D`, is the backend's commit invariant's:
   backend-snapshot B1, 2026-11-20), and (S3e) what it keeps of its file (`dbRestF γ`: since S5 the inode and the
-  closer token only); `wrTok γ`: `emp` (bbolt's writer needs no token: `Begin(true)` waits for
-  its lock); `isDB db γ`: `db` is the database `γ` (persistent).
+  closer token only); `wrTok γ`: bbolt's whole writer right, unsynced (`boltWr γ 1 false`, R4-A), which
+  `Begin(true)` takes and the writer's `Commit` gives back; `isDB db γ`: `db` is the database `γ` (persistent).
 - `txLive tx γ q T`: the transaction `tx` of `γ`, live, with the view `T` (`boltTx`; fractional;
   not timeless, `txLive_later`). A read transaction over the snapshot `D` is `txLive tx γ q
   (TxView.ro D)`; each bucket of a view holds fewer than `2 ^ 61` entries (`txLive_size`).
@@ -351,9 +351,13 @@ with the data `D` (`fileHoldsM`), named or not: what `Close` gives back. -/
 def bClosed (γ : DBNames) (D : Data) : IProp GF :=
   onFs iprop(∃ i : Ino, bbolt.boltIno γ i ∗ bbolt.fileHoldsM i D)
 
-/-- The right to begin the write transaction: nothing (bbolt's `Begin(true)` waits for its lock;
-until S1 an exclusive token). -/
-def wrTok (_γ : DBNames) : IProp GF := iprop(emp)
+/-- The right to begin the write transaction: bbolt's whole writer right, unsynced (`boltWr γ 1 false`, R4-A,
+2026-12-07: `Open` gives it, `Begin(true)` takes it, the writer's `Commit` gives it back; `Begin(true)` still waits
+for its lock, the right only says no writer is live; S1 to R4-A: nothing, until S1 an exclusive token). -/
+def wrTok (γ : DBNames) : IProp GF := onFs (bbolt.boltWr γ 1 false)
+/-- **The write transaction `tx` holds the whole writer right** (persistent; R4-A): `Begin(true)` at `wrTok`'s
+share `1` gives it (`txWr tx γ 1`), and with it `Commit`'s share comes back whole (`txWr_agree`). -/
+def wTxWr (tx : Loc) (γ : DBNames) : IProp GF := onFs (bbolt.txWr tx γ 1)
 /-- `db` is the database `γ` (persistent). -/
 def isDB (db : Loc) (γ : DBNames) : IProp GF := onFs (bbolt.isBolt db γ)
 /-- The transaction `tx` of `γ` is live, with the view `T`, at fraction `q`. -/
@@ -452,9 +456,9 @@ theorem fileAt_fileHolds (path : GoString) (D : Data) :
 local macro "fs_law" : tactic =>
   `(tactic| (rcases hfs : theFs GF with _ | ⟨S, ok, has, ne⟩ <;>
     first
-    | simp only [ownDB, isDB, txLive, txBytes, ownWTxG, wBkt, ownCur, txDone, txDB,
+    | simp only [ownDB, isDB, txLive, txBytes, ownWTxG, wBkt, ownCur, txDone, txDB, wrTok, wTxWr,
         onFs_none hfs]
-    | simp only [ownDB, isDB, txLive, txBytes, ownWTxG, wBkt, ownCur, txDone, txDB,
+    | simp only [ownDB, isDB, txLive, txBytes, ownWTxG, wBkt, ownCur, txDone, txDB, wrTok, wTxWr,
         onFs_some hfs]))
 
 @[instance] theorem isDB_persistent (db : Loc) (γ : DBNames) :
@@ -470,6 +474,11 @@ local macro "fs_law" : tactic =>
   fs_law <;> infer_instance
 @[instance] theorem txDB_persistent (tx : Loc) (γ : DBNames) (db : Loc) :
     Persistent (txDB (GF := GF) tx γ db) := by
+  fs_law <;> infer_instance
+@[instance] theorem wTxWr_persistent (tx : Loc) (γ : DBNames) :
+    Persistent (wTxWr (GF := GF) tx γ) := by
+  fs_law <;> infer_instance
+@[instance] theorem wrTok_timeless (γ : DBNames) : Timeless (wrTok (GF := GF) γ) := by
   fs_law <;> infer_instance
 @[instance] theorem wBkt_timeless (tx : Loc) (γ : DBNames) (b : Loc) (n : GoString) (g : Nat) :
     Timeless (wBkt (GF := GF) tx γ b n g) := by
@@ -596,20 +605,29 @@ theorem ownWTxG_fill (tx b : Loc) (γ : DBNames) (D S : Data) (G : GoString → 
 /-- The write transaction, its buckets at some generations: what `Begin` gives and `Commit`
 takes, and what the backend holds between operations. -/
 abbrev ownWTx (tx : Loc) (γ : DBNames) (D S : Data) : IProp GF :=
-  ∃ G : GoString → Nat, ownWTxG tx γ D S G
+  iprop(∃ G : GoString → Nat, ownWTxG tx γ D S G ∗ wTxWr tx γ)
+
+/-- **The writer's share back whole** (R4-A): the write transaction held the whole writer right (`txWr tx γ 1`,
+`wTxWr`), so the share its `Commit`/`Rollback` gives back is all of it (`txWr_agree`): `wrTok` again. -/
+theorem boltWr_back [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (tx : Loc) (γ : DBNames) :
+    bbolt.txWr (GF := GF) tx γ 1 ⊢ (∃ q, bbolt.txWr tx γ q ∗ bbolt.boltWr γ q false) -∗ bbolt.boltWr γ 1 false := by
+  iintro #H1 ⟨%q, #Hq, Hb⟩
+  ihave %Heq := bbolt.txWr_agree tx γ 1 q $$ [$H1 $Hq]
+  subst Heq
+  iexact Hb
 
 /-- The write transaction is live (at its view). -/
 theorem ownWTx_live (tx : Loc) (γ : DBNames) (D S : Data) :
     ownWTx (GF := GF) tx γ D S ⊢
       ∃ T, txLive tx γ 1 T ∗ (txLive tx γ 1 T -∗ ownWTx tx γ D S) := by
   unfold ownWTx ownWTxG
-  iintro ⟨%G, H⟩
+  iintro ⟨%G, H, #Hw⟩
   iexists (wView D S G)
   isplitl [H]
   · iexact H
   iintro H
   iexists G
-  iexact H
+  iframe H Hw
 
 /-- What a cursor move to the `i`-th entry returns: its key (never nil: bbolt's keys are not
 empty) and value, valid while `tx` is live; nil and nil past the end. -/

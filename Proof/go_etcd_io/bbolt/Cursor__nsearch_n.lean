@@ -37,7 +37,7 @@ theorem Cursor.nsearch_n.wp_proofQ
     (hK : internal.common.Inode.Key.spec (GF := GF) (hG := hG))
     (hS : sort.Search.spec (GF := GF) (hG := hG)) (hC : bytes.Compare.spec (GF := GF) (hG := hG)) :
     Cursor.nsearch_n.specQ (GF := GF) (hG := hG) := by
-  intro c b stk els e v bl rn qn q key kr kb hnode Hsorted Hlive Hbase
+  intro c b stk els e v bl rn qn q key kr kb hnode Hsorted Hlive Hbase hkp
   wp_start as ⟨Hc, Hs, Ho, Hv, Hkp⟩
   ihave #Hcom : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt.internal.common $$ []
   · iPkgInit
@@ -46,7 +46,7 @@ theorem Cursor.nsearch_n.wp_proofQ
   ihave %Hsl := ownSlice_len _ _ _ $$ Hins
   ihave %Hwl := BigSepL2.bigSepL2_length $$ Hws
   icases (viewCells_halves q v).1 $$ Hv with ⟨Hv1, Hv2⟩
-  icases keyR_cells_acc q.half v Hbase key kr kb $$ [Hkp Hv1] with ⟨%dk, Hk, Hkb⟩
+  icases keyR_cells_acc q.half v Hbase key kr kb hkp $$ [Hkp Hv1] with ⟨%dk, Hk, Hkb⟩
   · iframe
   ihave %Hstl := ownSlice_len _ _ _ $$ Hs
   wp_auto
@@ -95,7 +95,7 @@ theorem Cursor.nsearch_n.wp_proofQ
       unfold wOwn
       simp only [↓reduceIte]
       icases Hw1 with ⟨%Hfp, Hik, Hiv⟩
-      have Hwks : w.ks ≠ Src.stale := (Hlive w (List.mem_of_getElem? Hw_lookup)).1
+      have Hwks : w.ks.live := (Hlive w (List.mem_of_getElem? Hw_lookup)).1
       icases srcOwn_acc q.half v it.key' w.ks w.key Hwks Hbase $$ [Hik Hv2] with ⟨%dik, Hik, Hikb⟩
       · iframe
       wp_apply hC $$ [Hik Hk] as ⟨Hik, Hk⟩

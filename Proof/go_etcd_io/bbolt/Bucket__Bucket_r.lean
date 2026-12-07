@@ -50,7 +50,7 @@ writes it), or nil if there is none. -/
 abbrev Bucket.Bucket_r.spec : Prop :=
   ∀ (K : BC) (tx : Loc) (src : PairSrc) (q : Qp) (T : TxView) (v : View) (b : Loc) (dq : DFrac)
     (bv : List w8) (ibp pp : Loc) (name : GoSlice) (kr : KeyR) (nb : List w8),
-  (bv = rootVal v ∨ ∃ n, (n, bv) ∈ treeEntries v.pages v.root) →
+  (bv = rootVal v ∨ ∃ n, (n, bv) ∈ treeEntries v.pages v.root) → kr.plain →
   {{ rdTxK (GF := GF) K tx src q T v ∗ rBktP v tx b dq bv ibp pp ∗ keyR v name kr nb }}
     (App (Val (b @!! go.GoType.PointerType Bucket.ty @!! go!"Bucket")) (Val #name))
   {{ (c : Loc), RET #c; rdTxK K tx src q T v ∗ rBktP v tx b dq bv ibp pp ∗ keyR v name kr nb ∗
@@ -88,7 +88,7 @@ theorem Bucket.Bucket_r.wp_proof
     (hopen : Bucket.openBucket_r.spec (GF := GF) (hG := hG))
     (hEq : bytes.Equal.spec (GF := GF) (hG := hG)) :
     Bucket.Bucket_r.spec (GF := GF) (hG := hG) := by
-  intro K tx src q T v b dq bv ibp pp name kr nb hbv
+  intro K tx src q T v b dq bv ibp pp name kr nb hbv hkp
   wp_start as ⟨Hk, Hb, Hn⟩
   icases (persistent_entails_left (rdTxK_view K tx src q T v)) $$ Hk with ⟨Hk, %Hvw⟩
   have hok := rBktOK_of v Hvw.2 bv hbv
@@ -100,7 +100,7 @@ theorem Bucket.Bucket_r.wp_proof
   wp_apply hcur K tx r true q b dq $$ [Hst Htx] as %c ⟨%stk, Hc, Hs, Hcap, Hst, Htx⟩
   · iframe; iframe #
   ihave Hk := Hkb $$ Hst
-  wp_apply hseek K tx src q T v b dq bv ibp pp c stk [] name kr nb hok.1 hok.2.1
+  wp_apply hseek K tx src q T v b dq bv ibp pp c stk [] name kr nb hok.1 hok.2.1 hkp
     $$ [Hk HIB Htx Hbks Hpage Hroot Hnodes Hhdr Hil Hc Hs Hcap Hn]
     as %k %vl %fl ⟨%stk', %els', %e, %pid, %pg, Hk, Hb, Hc, Hs, Hcap, Hn, %Hr, Hkv⟩
   · iframe; iframe #; unfold rBktP; iframe
@@ -120,7 +120,7 @@ theorem Bucket.Bucket_r.wp_proof
   · rw [if_pos hic]
     icases Hkv with ⟨%ks', %vs', ⟨-, %hks', %hvs', %hfl'⟩, #Hks, #Hvs⟩
     icases rd_keyR_src_acc K tx src q T v name kr nb k ks' (leafKey pg2 (pageSeekIdx pg2 nb))
-      hks' $$ [Hk Hn] with ⟨%d1, %d2, Hnm, Hkk, Hback⟩
+      hks' hkp $$ [Hk Hn] with ⟨%d1, %d2, Hnm, Hkk, Hback⟩
     · iframe; iframe #
     wp_apply hEq name k d1 d2 nb _ $$ [Hnm Hkk] as ⟨Hnm, Hkk⟩
     · iframe
@@ -180,7 +180,7 @@ theorem Bucket.Bucket_r.wp_proof
   · rw [if_neg hic]
     icases Hkv with %Hnil
     obtain ⟨rfl, rfl, rfl⟩ := Hnil
-    icases rd_keyR_acc K tx src q T v name kr nb $$ [Hk Hn] with ⟨%d1, Hnm, Hback⟩
+    icases rd_keyR_acc K tx src q T v name kr nb hkp $$ [Hk Hn] with ⟨%d1, Hnm, Hback⟩
     · iframe
     wp_apply hEq name slice.nil d1 DFrac.discard nb [] $$ [Hnm] as ⟨Hnm, -⟩
     · iframe; iframe #; iapply ownSlice_nil

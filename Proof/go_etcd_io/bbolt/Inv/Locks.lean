@@ -423,7 +423,8 @@ def wdbOK (w : WDb) : Prop :=
   0 ≤ w.fd.toInt
 
 /-- The writer side but its share of the data, its freelist object, spare pair and receipts:
-`db.rwtx` is `rw` and the writer's part of the store's state `ws` (idle, or a live writer's,
+`db.rwtx` is `rw` (half of it: the writer slot, `wrSlot`, holds the other, R4-A) and the writer's part
+of the store's state `ws` (idle, or a live writer's,
 `wdbLive`), and its share `mq` of the mapping fields (½ idle; ¼ live, the writer's fractions
 holding the other quarter, `wtxFrac`); its half of `db.ops.writeAt` is the file's `WriteAt`
 method value (batch 37, U10: `Open` sets `db.ops.writeAt = db.file.WriteAt`). -/
@@ -437,7 +438,7 @@ def wdbCoreG (B : BNs) (db : Loc) (p : BFile) (rw : Loc) (ws : WSt) (mq : Qp) (w
     db.[DB, go!"opened"] ↦{DFrac.own (1 : Qp).half} true ∗
     (db.[DB, go!"ops"]).[dbOps, go!"writeAt"] ↦{DFrac.own (1 : Qp).half}
       methods (go.GoType.PointerType os.File.ty) go!"WriteAt" #w.f ∗
-    db.[DB, go!"rwtx"] ↦ rw ∗ db.[DB, go!"file"] ↦{DFrac.own (1 : Qp).half} w.f ∗
+    db.[DB, go!"rwtx"] ↦{DFrac.own (1 : Qp).half} rw ∗ db.[DB, go!"file"] ↦{DFrac.own (1 : Qp).half} w.f ∗
     dbPathLk db p w.fd ∗
     db.[DB, go!"datasz"] ↦ W64 (mapLen w.ms : Int) ∗
     mapFields db (DFrac.own mq) w.ms ∗
@@ -477,10 +478,11 @@ def wdbOpen (B : BNs) (db : Loc) (p : BFile) (w : WDb) : IProp GF :=
 
 /-- **A closed database's writer side**: the other halves of the ghost state and of the fields
 `Close` wrote, and the closer token (session S3f: every `Close` takes the client's `boltCloser`
-and deposits it here, so that its holder knows the database open). -/
+and deposits it here, half of it, the closed writer slot the other half, R4-A: so that its holder
+knows the database open). -/
 def closedR (B : BNs) (db : Loc) : IProp GF :=
   iprop(ghostVar B.cls (1 : Qp).half true ∗
-    ghostVar B.clo 1 () ∗ ∃ (C : CommitSt) (fl : FLPg) (ms : MapSt),
+    ghostVar B.clo (1 : Qp).half () ∗ ∃ (C : CommitSt) (fl : FLPg) (ms : MapSt),
     ghostVar B.cur (1 : Qp).half.half C ∗ ghostVar B.st (1 : Qp).half.half (treeData C, C.txid) ∗
     ghostVar B.fl (1 : Qp).half fl ∗ ghostVar B.map (1 : Qp).half ms ∗
     mapFields db (DFrac.own (1 : Qp).half) ms ∗
@@ -489,10 +491,10 @@ def closedR (B : BNs) (db : Loc) : IProp GF :=
     db.[DB, go!"freelist"] ↦{DFrac.own (1 : Qp).half} interface.nil ∗
     (∃ wa : GoFunc, (db.[DB, go!"ops"]).[dbOps, go!"writeAt"] ↦{DFrac.own (1 : Qp).half} wa))
 
-/-- **`rwlock`'s resource**: the writer's database side while idle, or closed. -/
+/-- **`rwlock`'s resource**: the writer token while the writer side is idle (the side itself is in
+the writer slot, `wrSlot`, R4-A), or closed. -/
 def rwR (B : BNs) (db : Loc) (p : BFile) (sp : Loc) (t0 : Nat) : IProp GF :=
-  iprop((∃ w : WDb, wdbOwn B db p sp t0 w ∗ ⌜wdbOK w⌝ ∗ ghostVar B.cls (1 : Qp).half false) ∨
-    closedR B db)
+  iprop((ghostVar B.wtk 1 () ∗ ghostVar B.cls (1 : Qp).half false) ∨ closedR B db)
 
 /-! ## Lemma statements (U3, U4, U5) -/
 

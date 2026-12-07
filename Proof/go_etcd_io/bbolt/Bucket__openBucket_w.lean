@@ -43,7 +43,7 @@ theorem Bucket.openBucket_w.wp_proof (hcl : cloneBytes.spec (GF := GF) (hG := hG
   icases wtxW_cells_acc K tx r m X $$ Hw with ⟨%Hbase, Hcells, Hwb⟩
   ihave Hw := Hwb $$ Hcells
   icases src_openParts X.v Hbase value vsr cv hvs h16 $$ Hv with ⟨#Hop, %Hvp⟩
-  ihave %Hvl := srcOwn_len_r X.v value vsr cv hvs $$ Hv
+  ihave %Hvl := srcOwn_len_r X.v value vsr cv hvs.1 $$ Hv
   have hvlen : 16 ≤ sint.Z value.len := by
     have h1 := Hvl.1; have h2 := Hvl.2; simp only [sint.nat] at h1; unfold sint.Z at *; omega
   icases wtxW_bkt_tx_acc K tx r m X bl B hB $$ Hw with ⟨%dt, Htx, Htxb⟩
@@ -112,7 +112,8 @@ theorem Bucket.openBucket_w.wp_proof (hcl : cloneBytes.spec (GF := GF) (hG := hG
       have hpp : value.ptr +ₗ (16 : Int) ≠ null := by
         intro h; have := congrArg Loc.addr h; simp [Loc.add, null] at this; omega
       cases vsr with
-      | stale => exact absurd rfl hvs
+      | stale => exact absurd rfl hvs.1
+      | loan γ i => exact absurd rfl (hvs.2 γ i)
       | view =>
         ihave %Hil := src_inl_view X.v value cv h16 $$ Hv
         imodintro

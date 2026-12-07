@@ -39,6 +39,108 @@ structure BC where
   sp : Loc
   t0 : Nat
 
+section loansPure
+variable [GooseExts]
+
+/-! ### The loan ledger's name clause kept (R6) -/
+
+/-- Every value source of a node's entries is the ledger `g`'s. -/
+def srcsAt (g : GName) (ws : List WEntry) : Prop := ∀ w ∈ ws, srcAt g w.vs
+
+theorem loansAt_node {g : GName} {bs : GMap Loc BRec} (h : loansAt g bs) {bl : Loc} {B : BRec}
+    {l : Loc} {rn : NRec} (hB : bs !! bl = some B) (hr : B.ns !! l = some rn) : srcsAt g rn.ws :=
+  h bl B l rn hB hr
+
+/-- A bucket's record whose nodes' loans are the ledger's. -/
+theorem loansAt_setBkt {g : GName} {X : WX} (h : loansAt g X.t.bs) (bl : Loc) (B' : BRec)
+    (hB : ∀ l rn, B'.ns !! l = some rn → srcsAt g rn.ws) : loansAt g (X.setBkt bl B').t.bs := by
+  intro bl' B l rn hB' hr
+  simp only [WX.setBkt] at hB'
+  by_cases he : bl = bl'
+  · subst he; rw [GMap.lookup_insert] at hB'; cases hB'; exact hB l rn hr
+  · rw [GMap.lookup_insert_ne _ _ he] at hB'; exact h bl' B l rn hB' hr
+
+/-- A node's record whose loans are the ledger's. -/
+theorem loansAt_setNode {g : GName} {X : WX} (h : loansAt g X.t.bs) (bl l : Loc) (rn : NRec)
+    (hr : srcsAt g rn.ws) : loansAt g (X.setNode bl l rn).t.bs := by
+  unfold WX.setNode
+  split
+  · exact h
+  · rename_i B hB
+    refine loansAt_setBkt h bl _ fun l' rn' hl' => ?_
+    by_cases he : l = l'
+    · subst he; rw [GMap.lookup_insert] at hl'; cases hl'; exact hr
+    · rw [GMap.lookup_insert_ne _ _ he] at hl'; exact h bl B l' rn' hB hl'
+
+/-- A remap keeps the ledger's name clause (a loan is no view source). -/
+theorem loansAt_rebase {g : GName} {X : WX} (h : loansAt g X.t.bs) (b : Loc) :
+    loansAt g (X.rebase b).t.bs := by
+  intro bl B l rn hB hr w hw
+  simp only [WX.rebase, GMap.lookup_fmap] at hB
+  cases hB0 : X.t.bs !! bl with
+  | none => simp [hB0] at hB
+  | some B0 =>
+    simp only [hB0, Option.map_some, Option.some.injEq] at hB
+    subst hB
+    simp only [BRec.unview, GMap.lookup_fmap] at hr
+    cases hr0 : B0.ns !! l with
+    | none => simp [hr0] at hr
+    | some rn0 =>
+      simp only [hr0, Option.map_some, Option.some.injEq] at hr
+      subst hr
+      simp only [List.mem_map] at hw
+      obtain ⟨w0, hw0, rfl⟩ := hw
+      have h0 := h bl B0 l rn0 hB0 hr0 w0 hw0
+      revert h0
+      cases w0.vs <;> simp [Src.unview, srcAt]
+
+/-- Every entry of `ws` is one of a node of `B` (a rebalance's new records: `nsFrom`). -/
+def wsFrom (B : BRec) (ws : List WEntry) : Prop := ∀ w ∈ ws, ∃ l rn, B.ns !! l = some rn ∧ w ∈ rn.ws
+
+/-- Every node record of `ns` has entries of nodes of `B`. -/
+def nsFrom (B : BRec) (ns : GMap Loc NRec) : Prop := ∀ l rn, ns !! l = some rn → wsFrom B rn.ws
+
+theorem wsFrom_node {B : BRec} {l : Loc} {rn : NRec} (hr : B.ns !! l = some rn) (ws : List WEntry)
+    (h : ∀ w ∈ ws, w ∈ rn.ws) : wsFrom B ws := fun w hw => ⟨l, rn, hr, h w hw⟩
+
+theorem wsFrom_append {B : BRec} {ws ws' : List WEntry} (h : wsFrom B ws) (h' : wsFrom B ws') :
+    wsFrom B (ws ++ ws') := fun w hw => by
+  rcases List.mem_append.1 hw with hw | hw
+  · exact h w hw
+  · exact h' w hw
+
+theorem nsFrom_self (B : BRec) : nsFrom B B.ns := fun l rn hr => wsFrom_node hr rn.ws fun _ h => h
+
+theorem nsFrom_insert {B : BRec} {ns : GMap Loc NRec} (h : nsFrom B ns) (l : Loc) (rn : NRec)
+    (hr : wsFrom B rn.ws) : nsFrom B (ns.insert l rn) := fun l' rn' hl => by
+  by_cases he : l = l'
+  · subst he; rw [GMap.lookup_insert] at hl; cases hl; exact hr
+  · rw [GMap.lookup_insert_ne _ _ he] at hl; exact h l' rn' hl
+
+theorem nsFrom_delete {B : BRec} {ns : GMap Loc NRec} (h : nsFrom B ns) (l : Loc) :
+    nsFrom B (GMap.delete l ns) := fun l' rn' hl => by
+  by_cases he : l = l'
+  · subst he; rw [GMap.lookup_delete] at hl; cases hl
+  · rw [GMap.lookup_delete_ne _ he] at hl; exact h l' rn' hl
+
+theorem nsFrom_fmap {B : BRec} {ns : GMap Loc NRec} (h : nsFrom B ns) (f : NRec → NRec)
+    (hf : ∀ x, (f x).ws = x.ws) : nsFrom B (GMap.fmap f ns) := fun l rn hl => by
+  rw [GMap.lookup_fmap] at hl
+  cases h0 : ns !! l with
+  | none => rw [h0] at hl; cases hl
+  | some x =>
+    rw [h0] at hl; cases hl; rw [hf]; exact h l x h0
+
+/-- A bucket's new record whose nodes' entries are its old nodes' keeps the ledger's clause. -/
+theorem loansAt_setBkt_from {g : GName} {X : WX} (h : loansAt g X.t.bs) {bl : Loc} {B : BRec}
+    (hB : X.t.bs !! bl = some B) (B' : BRec) (hf : nsFrom B B'.ns) :
+    loansAt g (X.setBkt bl B').t.bs :=
+  loansAt_setBkt h bl B' fun l rn hr w hw => by
+    obtain ⟨l0, rn0, hr0, hw0⟩ := hf l rn hr w hw
+    exact loansAt_node h hB hr0 w hw0
+
+end loansPure
+
 section ctx
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
@@ -106,7 +208,8 @@ def statsTok (r : TxReg) (m : Bool) (q : Qp) : IProp GF :=
 
 /-- The writer's state but the view's cells and its mapping fields' quarter: the database's core,
 its registration, its heap `X` at `1`, its handles' fills, its handle registry (auth and fragments, `hdlAuth`) and node registry's
-auth, `tx.db`'s share, the view's `viewOf`, and its statistics' token (mode `m`); its meta
+auth, `tx.db`'s share, the view's `viewOf`, its statistics' token (mode `m`) and (R6) its loan
+ledger with its records' loans (`loanL`, `Inv/LoanDefs.lean`); its meta
 copy at a positive address (maintainer 13: `writeMeta`'s premise; `Tx.init` allocates it, and
 Go's allocation gives a positive address, `struct_wp_alloc_pos`). -/
 def wtxCore (K : BC) (tx : Loc) (r : TxReg) (m : Bool) (X : WX) : IProp GF :=
@@ -115,7 +218,8 @@ def wtxCore (K : BC) (tx : Loc) (r : TxReg) (m : Bool) (X : WX) : IProp GF :=
       txRoot (GF := GF) tx ≠ null ∧ 0 < X.t.t.meta'.addr⌝ ∗ reg tx K.B r ∗
     wtxHeap tx (DFrac.own 1) X ∗ fills X.handles (DFrac.own 1) ∗
     hdlAuth r 1 X.handles ∗ nlAuth r 1 X.nloc ∗
-    tx.[Tx, go!"db"] ↦{DFrac.own (txDbQ 1)} r.db ∗ viewBase r X.v ∗ statsTok r m 1)
+    tx.[Tx, go!"db"] ↦{DFrac.own (txDbQ 1)} r.db ∗ viewBase r X.v ∗ statsTok r m 1 ∗
+    loanL r.n.loan 1 X.t.bs)
 
 /-- **The writer's working state** (U0b): what a writer's internal functions run over, from its
 operations through `Commit`'s rebalance and spill. It is `wtxFrac` at `1` without its facts
@@ -138,7 +242,89 @@ def wtxCoreQ (K : BC) (tx : Loc) (r : TxReg) (m : Bool) (q : Qp) (X : WX) : IPro
       txRoot (GF := GF) tx ≠ null ∧ 0 < X.t.t.meta'.addr⌝ ∗ reg tx K.B r ∗
     wtxHeap tx (DFrac.own q) X ∗ fills X.handles (DFrac.own q) ∗
     hdlAuth r q X.handles ∗ nlAuth r q X.nloc ∗
-    tx.[Tx, go!"db"] ↦{DFrac.own (txDbQ q)} r.db ∗ viewBase r X.v ∗ statsTok r m q)
+    tx.[Tx, go!"db"] ↦{DFrac.own (txDbQ q)} r.db ∗ viewBase r X.v ∗ statsTok r m q ∗
+    loanL r.n.loan q X.t.bs)
+
+theorem loanL_rebase {g : GName} {q : Qp} (X : WX) (b : Loc) :
+    loanL (GF := GF) g q X.t.bs ⊢ loanL g q (X.rebase b).t.bs := by
+  iintro Hl
+  icases loanL_loansAt g q X.t.bs $$ Hl with ⟨%h, Hl⟩
+  iapply loanL_congr g q _ _ (loansAt_rebase h b) $$ Hl
+
+/-- The ledger over a node's new record, whose loans are the ledger's given the old ones'. -/
+theorem loanL_setNode {g : GName} {q : Qp} {X : WX} (bl l : Loc) (rn : NRec)
+    (hr : loansAt g X.t.bs → srcsAt g rn.ws) :
+    loanL (GF := GF) g q X.t.bs ⊢ loanL g q (X.setNode bl l rn).t.bs := by
+  iintro Hl
+  icases loanL_loansAt g q X.t.bs $$ Hl with ⟨%h, Hl⟩
+  iapply loanL_congr g q _ _ (loansAt_setNode h bl l rn (hr h)) $$ Hl
+
+/-- The ledger over a node's new record with the old record's entries. -/
+theorem loanL_setNode_ws {g : GName} {q : Qp} {X : WX} {bl l : Loc} {B : BRec} {rn : NRec}
+    (hB : X.t.bs !! bl = some B) (hr : B.ns !! l = some rn) (rn' : NRec) (hws : rn'.ws = rn.ws) :
+    loanL (GF := GF) g q X.t.bs ⊢ loanL g q (X.setNode bl l rn').t.bs :=
+  loanL_setNode bl l rn' fun h => by rw [hws]; exact loansAt_node h hB hr
+
+/-- The statistics' token and the ledger, its name clause moved to new buckets. -/
+theorem stl_congr (r : TxReg) (m : Bool) (q : Qp) (bs bs' : GMap Loc BRec)
+    (h : loansAt r.n.loan bs') :
+    statsTok (GF := GF) r m q ∗ loanL r.n.loan q bs ⊢ statsTok r m q ∗ loanL r.n.loan q bs' := by
+  iintro ⟨Hs, Hl⟩
+  iframe Hs
+  iapply loanL_congr r.n.loan q bs bs' h $$ Hl
+
+/-- The ledger's name clause, out of the statistics' token and the ledger. -/
+theorem stl_loansAt (r : TxReg) (m : Bool) (q : Qp) (bs : GMap Loc BRec) :
+    statsTok (GF := GF) r m q ∗ loanL r.n.loan q bs ⊢
+      ⌜loansAt r.n.loan bs⌝ ∗ (statsTok r m q ∗ loanL r.n.loan q bs) := by
+  iintro ⟨Hs, Hl⟩
+  icases loanL_loansAt r.n.loan q bs $$ Hl with ⟨%h, Hl⟩
+  iframe
+  ipureintro; exact h
+
+/-- The statistics' token and the ledger moved to records whose buckets are `X`'s with a node's
+new record, whose loans are the ledger's given the old ones'. -/
+theorem stl_setNode (r : TxReg) (m : Bool) (q : Qp) {X : WX} (X' : WX) (bl l : Loc) (rn : NRec)
+    (hr : loansAt r.n.loan X.t.bs → srcsAt r.n.loan rn.ws) (hX : X'.t.bs = (X.setNode bl l rn).t.bs) :
+    statsTok (GF := GF) r m q ∗ loanL r.n.loan q X.t.bs ⊢ statsTok r m q ∗ loanL r.n.loan q X'.t.bs := by
+  iintro Hs
+  icases stl_loansAt r m q X.t.bs $$ Hs with ⟨%h, Hs⟩
+  iapply stl_congr r m q X.t.bs X'.t.bs (by rw [hX]; exact loansAt_setNode h bl l rn (hr h)) $$ Hs
+
+/-- `stl_setNode` with the old record's entries. -/
+theorem stl_setNode_ws (r : TxReg) (m : Bool) (q : Qp) {X : WX} (X' : WX) {bl l : Loc} {B : BRec}
+    {rn : NRec} (hB : X.t.bs !! bl = some B) (hr : B.ns !! l = some rn) (rn' : NRec)
+    (hws : rn'.ws = rn.ws) (hX : X'.t.bs = (X.setNode bl l rn').t.bs) :
+    statsTok (GF := GF) r m q ∗ loanL r.n.loan q X.t.bs ⊢ statsTok r m q ∗ loanL r.n.loan q X'.t.bs :=
+  stl_setNode r m q X' bl l rn' (fun h => by rw [hws]; exact loansAt_node h hB hr) hX
+
+/-- The statistics' token and the ledger moved to records with a node whose entries are its old
+ones or of the ledger (a put's: `wsPutAt`). -/
+theorem stl_setNode_sub (r : TxReg) (m : Bool) (q : Qp) {X : WX} (X' : WX) {bl l : Loc} {B : BRec}
+    {rn : NRec} (hB : X.t.bs !! bl = some B) (hr : B.ns !! l = some rn) (rn' : NRec)
+    (hws : ∀ w ∈ rn'.ws, w ∈ rn.ws ∨ srcAt r.n.loan w.vs)
+    (hX : X'.t.bs = (X.setNode bl l rn').t.bs) :
+    statsTok (GF := GF) r m q ∗ loanL r.n.loan q X.t.bs ⊢ statsTok r m q ∗ loanL r.n.loan q X'.t.bs :=
+  stl_setNode r m q X' bl l rn' (fun h w hw => by
+    rcases hws w hw with h' | h'
+    · exact loansAt_node h hB hr w h'
+    · exact h') hX
+
+/-- The statistics' token and the ledger moved to records whose buckets are `X`'s with a bucket's
+new record of the same nodes. -/
+theorem stl_setBkt_ns (r : TxReg) (m : Bool) (q : Qp) {X : WX} (X' : WX) {bl : Loc} {B : BRec}
+    (hB : X.t.bs !! bl = some B) (B' : BRec) (hns : B'.ns = B.ns)
+    (hX : X'.t.bs = (X.setBkt bl B').t.bs) :
+    statsTok (GF := GF) r m q ∗ loanL r.n.loan q X.t.bs ⊢ statsTok r m q ∗ loanL r.n.loan q X'.t.bs := by
+  iintro Hs
+  icases stl_loansAt r m q X.t.bs $$ Hs with ⟨%h, Hs⟩
+  iapply stl_congr r m q X.t.bs X'.t.bs (by
+    rw [hX]; exact loansAt_setBkt h bl B' fun l rn hr => by rw [hns] at hr; exact loansAt_node h hB hr) $$ Hs
+
+/-- The statistics' token and the ledger moved to records with the same buckets. -/
+theorem stl_same (r : TxReg) (m : Bool) (q : Qp) {X : WX} (X' : WX) (hX : X'.t.bs = X.t.bs) :
+    statsTok (GF := GF) r m q ∗ loanL r.n.loan q X.t.bs ⊢ statsTok r m q ∗ loanL r.n.loan q X'.t.bs := by
+  rw [hX]
 
 /-- **The writer's working state at fraction `q`** (U6w, "Writer reads at a fraction" of
 `notes/bbolt-proof-plan.md`): `wtxW` with `wtxCoreQ` at `q`, the view's cells at `q · wq` and the
@@ -217,6 +403,7 @@ def srcLoc (v : View) (p : Loc) (src : Src) (bs : List w8) : IProp GF :=
   | .view => iprop(⌜inViewLoc v p bs⌝)
   | .own _ => iprop(bytesPointsto p DFrac.discard bs)
   | .stale => iprop(False)
+  | .loan _ _ => iprop(False)
 
 /-- What a reader's pair source gives back at its close: the caller's `levelTok K.B.lvl` for a pool
 loan, the spare pair itself. -/
@@ -482,7 +669,7 @@ theorem boltTxDef_wtxW (B : BNs) (N : Namespace) (tx : Loc) (T : TxView) (hrw : 
   · iintro ⟨%db, %p, %sp, %t0, %r, %c, %X, %Hc, #Hreg, #Hb, Hv, Hex, Hw⟩
     unfold wtxFrac viewW
     simp only [QpMul_one_left_c]
-    icases Hw with ⟨Hh, Hf, Hvc, Hst, Hbk, Hnl, Hdb, ⟨%l, Hmf, %Hl⟩, ⟨#Hvf, #Hvo⟩, %Hfacts⟩
+    icases Hw with ⟨Hh, Hf, Hvc, Hst, Hbk, Hnl, Hdb, ⟨%l, Hmf, %Hl⟩, Hln, ⟨#Hvf, #Hvo⟩, %Hfacts⟩
     iexists ⟨B, N, db, p, sp, t0⟩, r, c, X
     obtain ⟨hT, hdb, hrw'⟩ := Hc
     obtain ⟨h1, -, h3, h4, h5, h6, h7, h8, hma, h9, h10⟩ := Hfacts
@@ -490,7 +677,7 @@ theorem boltTxDef_wtxW (B : BNs) (N : Namespace) (tx : Loc) (T : TxView) (hrw : 
     · ipureintro; exact ⟨rfl, rfl, hT⟩
     unfold BC.full
     iframe Hb Hv Hst Hvf
-    isplitl [Hh Hf Hvc Hbk Hnl Hdb Hex Hmf]
+    isplitl [Hh Hf Hvc Hbk Hnl Hdb Hex Hmf Hln]
     · unfold wtxW wtxCore statsTok BC.core
       simp only [↓reduceIte]
       ihave #Hpk : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt $$ []
@@ -498,7 +685,7 @@ theorem boltTxDef_wtxW (B : BNs) (N : Namespace) (tx : Loc) (T : TxView) (hrw : 
         icases Hb with ⟨⟨-, -, -, $, -⟩, -⟩
       ihave #Hc : isBoltCoreP B N db p sp t0 $$ []
       · unfold isBoltP; icases Hb with ⟨$, -⟩
-      iframe Hpk Hc Hreg Hh Hf Hbk Hnl Hvc Hvo Hex
+      iframe Hpk Hc Hreg Hh Hf Hbk Hnl Hvc Hvo Hex Hln
       iframe Hdb
       isplitr
       · ipureintro; exact ⟨hdb, hrw', h6, h7, h8, hma⟩
@@ -508,7 +695,7 @@ theorem boltTxDef_wtxW (B : BNs) (N : Namespace) (tx : Loc) (T : TxView) (hrw : 
     obtain ⟨rfl, rfl, hT⟩ := HK
     unfold wtxW wtxCore statsTok
     simp only [↓reduceIte]
-    icases Hw with ⟨⟨-, -, %Hr, #Hreg, Hh, Hf, Hbk, Hnl, Hdb, #Hvo, Hex⟩, Hvc, %l, Hmf, %Hl⟩
+    icases Hw with ⟨⟨-, -, %Hr, #Hreg, Hh, Hf, Hbk, Hnl, Hdb, #Hvo, Hex, Hln⟩, Hvc, %l, Hmf, %Hl⟩
     iexists K.db, K.p, K.sp, K.t0, r, c, X
     isplitr
     · ipureintro; exact ⟨hT, Hr.1, Hr.2.1⟩
@@ -521,6 +708,7 @@ theorem boltTxDef_wtxW (B : BNs) (N : Namespace) (tx : Loc) (T : TxView) (hrw : 
     · iexact Hdb
     isplitl [Hmf]
     · iexists l; iframe Hmf; ipureintro; exact Hl
+    iframe Hln
     isplitr
     · unfold viewW; iframe #
     ipureintro
@@ -546,7 +734,7 @@ theorem boltTxDef_wtxWQ (B : BNs) (N : Namespace) (tx : Loc) (q : Qp) (T : TxVie
   constructor
   · iintro ⟨%db, %p, %sp, %t0, %r, %c, %X, %Hc, #Hreg, #Hb, Hv, Hex, Hw⟩
     unfold wtxFrac viewW
-    icases Hw with ⟨Hh, Hf, Hvc, Hst, Hbk, Hnl, Hdb, ⟨%l, Hmf, %Hl⟩, ⟨#Hvf, #Hvo⟩, %Hfacts⟩
+    icases Hw with ⟨Hh, Hf, Hvc, Hst, Hbk, Hnl, Hdb, ⟨%l, Hmf, %Hl⟩, Hln, ⟨#Hvf, #Hvo⟩, %Hfacts⟩
     iexists ⟨B, N, db, p, sp, t0⟩, r, c, X
     obtain ⟨hT, hdb, hrw'⟩ := Hc
     obtain ⟨h1, -, h3, h4, h5, h6, h7, h8, hma, h9, h10⟩ := Hfacts
@@ -554,7 +742,7 @@ theorem boltTxDef_wtxWQ (B : BNs) (N : Namespace) (tx : Loc) (q : Qp) (T : TxVie
     · ipureintro; exact ⟨rfl, rfl, hT⟩
     unfold BC.full
     iframe Hb Hv Hst Hvf
-    isplitl [Hh Hf Hvc Hbk Hnl Hdb Hex Hmf]
+    isplitl [Hh Hf Hvc Hbk Hnl Hdb Hex Hmf Hln]
     · unfold wtxWQ wtxCoreQ statsTok BC.core
       simp only [↓reduceIte]
       ihave #Hpk : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt $$ []
@@ -562,7 +750,7 @@ theorem boltTxDef_wtxWQ (B : BNs) (N : Namespace) (tx : Loc) (q : Qp) (T : TxVie
         icases Hb with ⟨⟨-, -, -, $, -⟩, -⟩
       ihave #Hc : isBoltCoreP B N db p sp t0 $$ []
       · unfold isBoltP; icases Hb with ⟨$, -⟩
-      iframe Hpk Hc Hreg Hh Hf Hbk Hnl Hvc Hvo Hex
+      iframe Hpk Hc Hreg Hh Hf Hbk Hnl Hvc Hvo Hex Hln
       iframe Hdb
       isplitr
       · ipureintro; exact ⟨hdb, hrw', h6, h7, h8, hma⟩
@@ -572,7 +760,7 @@ theorem boltTxDef_wtxWQ (B : BNs) (N : Namespace) (tx : Loc) (q : Qp) (T : TxVie
     obtain ⟨rfl, rfl, hT⟩ := HK
     unfold wtxWQ wtxCoreQ statsTok
     simp only [↓reduceIte]
-    icases Hw with ⟨⟨-, -, %Hr, #Hreg, Hh, Hf, Hbk, Hnl, Hdb, #Hvo, Hex⟩, Hvc, %l, Hmf, %Hl⟩
+    icases Hw with ⟨⟨-, -, %Hr, #Hreg, Hh, Hf, Hbk, Hnl, Hdb, #Hvo, Hex, Hln⟩, Hvc, %l, Hmf, %Hl⟩
     iexists K.db, K.p, K.sp, K.t0, r, c, X
     isplitr
     · ipureintro; exact ⟨hT, Hr.1, Hr.2.1⟩
@@ -584,6 +772,7 @@ theorem boltTxDef_wtxWQ (B : BNs) (N : Namespace) (tx : Loc) (q : Qp) (T : TxVie
     · iexact Hdb
     isplitl [Hmf]
     · iexists l; iframe Hmf; ipureintro; exact Hl
+    iframe Hln
     isplitr
     · unfold viewW; iframe #
     ipureintro

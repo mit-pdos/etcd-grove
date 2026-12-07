@@ -133,7 +133,7 @@ def nodeAdded (X X' : WX) (bl l : Loc) (pgid : w64) (parent : Loc) : Prop :=
     r.nv.isLeaf' = decide (pageFlags pg = leafPageFlag) ∧ r.nv.unbalanced' = false ∧
     r.nv.spilled' = false ∧ r.cs = [] ∧ r.capOwn = true ∧
     r.ws.map wDat = (pageWsAs pg (posSrc B)).map wDat ∧ wsLive r.ws ∧
-    r.key = wKey r.ws 0 ∧ r.ksrc ≠ Src.stale ∧
+    r.key = wKey r.ws 0 ∧ r.ksrc.live ∧
     r.ins.length = r.ws.length ∧ (r.nv.key' = slice.nil ↔ r.ws = []) ∧
     (∀ w ∈ r.ws, isBktFlag w.flags → w.vs = Src.view ∨ w.vs = Src.own DFrac.discard) ∧
     ((parent = null ∧ bv' = { B.bv with rootNode' := l } ∧ ns' = B.ns.insert l r) ∨
@@ -490,7 +490,7 @@ def liveReach (X : WX) : Prop :=
 key's if it has one (batch 12: a nil key's source is never read). -/
 def liveFresh (X : WX) : Prop :=
   ∀ bl B l r, X.t.bs !! bl = some B → B.ns !! l = some r → l ∈ X.live →
-    wsLive r.ws ∧ (r.nv.key' ≠ slice.nil → r.ksrc ≠ Src.stale)
+    wsLive r.ws ∧ (r.nv.key' ≠ slice.nil → r.ksrc.live)
 
 /-- **What `dereference` needs of `X`** (batch 12, U9b; beyond `liveFresh` and `liveReach`): every
 live node's keys are not empty (`node.dereference` asserts it), its key nil or not empty
