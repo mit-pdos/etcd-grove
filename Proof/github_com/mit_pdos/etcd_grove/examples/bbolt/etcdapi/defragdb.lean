@@ -440,7 +440,45 @@ theorem defragdb.wp_proof
       iintro !> %i %k %v
       wp_start as ⟨%Hi, HI2, #Hat2, Htx⟩
       sorry
-    sorry
+    icases Hr with (⟨%Hfe, HI3⟩ | ⟨%i, ⟨%Hfe, -⟩, %Dt, Ht, Hpl⟩)
+    rotate_left
+    · -- a `Commit` or `Begin` of `tmpdb` failed in the visitor
+      obtain ⟨ei, rfl⟩ : ∃ ei, ferr = GoInterface.ok ei := by
+        cases ferr with
+        | nil => exact absurd rfl Hfe
+        | ok ei => exact ⟨ei, rfl⟩
+      try wp_auto
+      wp_for_post
+      ihave Htx := (dfg_tx_split tx γo (bbolt.TxView.ro Dr)).2 $$ [Htx Hpl]
+      · iframe Htx Hpl
+      wp_apply wp_rollback tx γo (bbolt.TxView.ro Dr) $$ [$Htx] as ⟨-, Hlvl⟩
+      try wp_auto
+      iapply HΦ
+      iframe Ho Hlvl
+      iright
+      isplitr; · ipureintro; exact Hfe
+      iexists Dt; iexact Ht
+    subst Hfe
+    icases HI3 with ⟨%ttx', %tb', %cnt', %Tt', %Dc', HI3⟩
+    iNamed HI3
+    try wp_auto
+    wp_for_post
+    have hp := Hj hlt
+    subst hp
+    wp_apply hNext $$ [$Htx $Hcur] as %ck2 %cv2 ⟨Htx, Hcur, #Hat3⟩
+    iframe
+    iexists p + 1, (if p + 1 < (bbolt.rootCurEnts Dr).length then p + 1 else p), next_ptr, ck2, cv2,
+      ttx', cnt', Tt', Dc'
+    iframe
+    isplitl []; · iunfold bbolt.curAt at Hat3; iexact Hat3
+    ipureintro
+    obtain ⟨h1, h2, h3⟩ := HTt
+    refine ⟨fun h => by rw [ite_eq_left h], h1, h2, ?_⟩
+    rw [h3, List.take_length, List.take_add_one, hpd]
+    simp only [Option.toList_some]
+    have hpd' : pd = (e.1, bktEnts m) := by
+      rw [hepd, ← hpm]
+    rw [hpd']
 
 end proof
 
