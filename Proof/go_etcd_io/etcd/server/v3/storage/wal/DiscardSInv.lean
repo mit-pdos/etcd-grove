@@ -427,7 +427,7 @@ theorem walTailsRes_discard {Lk : GMap GoString Nat} (C : WalCodec) (Mr : WalMar
   iintro ⟨%h, Hk⟩
   iframe Hk
   ipureintro
-  exact absurd h.1 (by simp)
+  exact absurd h.1.1 (by simp)
 
 /-- Both pipeline names of one directory, twice: impossible (two `qTmp`s of `0.tmp`'s claim). -/
 theorem walTmpsRes_excl (j : Ino) :

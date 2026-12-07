@@ -39,12 +39,13 @@ theorem os.File.Truncate.wp_specRepTail (Mr : WalMarshal)
   intro R jr r f fd name dir γ i H md cuts o0 tg sz k off hle htg hS
   iintro %Φ ⟨#Harea, Hw⟩ HΦ
   unfold walTailPO
-  icases Hw with ⟨Hof, ⟨%rd, %lo, %lk, Hfd, Hlkt⟩, Hoff, Hk, %m, %bs, Hm, Hb, %hp, Hv⟩
+  icases Hw with ⟨Hof, ⟨%rd, %lo, %lk, Hfd, Hlkt⟩, Hoff, %t, Hk, %m, %bs, Hm, Hb, %hp, Hv⟩
   obtain ⟨hmsz, ⟨⟨hlen, hmaps, hlo, hhi⟩, hnz, hpv, hTk⟩, hsz62, hfd⟩ := hp
   have hwr : tg ≤ m.size := by omega
   have hT : (W64 (tg : Int)).toNat = tg := by word
   have hI : 0 ≤ (W64 (tg : Int)).toInt := by word
-  icases walLentTokB_open dir γ k true $$ Hk with ⟨%bt, Hk⟩
+  icases walLentTokT_open dir γ k true t $$ Hk with ⟨%bt, Hk⟩
+  ihave Hk := walLentTokBB_close (W := W) dir γ k true bt t $$ Hk
   ihave Hv : tailVar (W := W) γ ((H, md, cuts, o0, i, none) : TailG) $$ [Hv]
   · unfold tailVar; iexact Hv
   unfold WalFs.walAreaOk
@@ -92,10 +93,17 @@ theorem os.File.Truncate.wp_specRepTail (Mr : WalMarshal)
     icases Hd with ⟨-, ⟨%tc, %rz, %htc, Hm'⟩, -⟩
     unfold repTie
     icases HK with ⟨Hk, Hv, Hbt, -⟩
-    ihave Hk := walLentTokB_close dir γ k true bt $$ Hk
-    iframe Hof Hoff Hk
+    icases walLentTokBB_open dir γ k true bt $$ Hk with ⟨%t', Hk⟩
+    -- TORN WIP: the lent token's target is the one before the truncate (its fragment unchanged across the
+    -- truncate's steps), but `repTie`'s `walTailKeyLB` hides it (`notes/torn-wal.md`)
+    have ht' : t' = t := sorry -- TORN WIP
+    subst ht'
+    ihave Hk := walLentTokT_close dir γ k true bt t' $$ Hk
+    iframe Hof Hoff
     isplitl [Hfd Hlkt]
     · iexists rd, lo, lk; iframe
+    iexists t'
+    iframe Hk
     iexists (rsPost true m tg tg).withTc tc rz, bs.take tg
     iframe Hm' Hbt
     isplitr

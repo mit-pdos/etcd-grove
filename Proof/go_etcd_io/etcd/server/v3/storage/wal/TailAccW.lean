@@ -92,7 +92,7 @@ it is registered, not yet zeroed (then `TailZ0`, `walTailsRes`'s fact; I3b, `wal
 theorem walTailKeyL_lookup (T : GMap GoString GName) (Ls : GMap GoString WalLay) (dir : GoString)
     (γ : GName) (ok : Option (Nat × Bool)) :
     ⊢ walTailsAuth (W := W) T -∗ walLentRes (W := W) T Ls tt -∗ walTailKeyL (W := W) dir γ ok -∗
-      ⌜T !! dir = some γ ∧ (∀ k p, ok = some (k, p) → LentOk T Ls dir (γ, k, p, false)) ∧
+      ⌜T !! dir = some γ ∧ (∀ k p, ok = some (k, p) → LentOk T Ls dir (γ, k, p, false, [])) ∧
         ∀ lay, Ls !! dir = some lay → TailZ0 lay → TailZK ok lay⌝ ∗ walTailsAuth (W := W) T ∗
         walLentRes (W := W) T Ls tt ∗ walTailKeyL (W := W) dir γ ok := by
   rcases ok with _ | ⟨k, p⟩
@@ -160,7 +160,7 @@ instance walTailKeyLB_timeless (dir : GoString) (γ : GName) (ok : Option (Nat �
 theorem walTailKeyLB_lookup (T : GMap GoString GName) (Ls : GMap GoString WalLay) (dir : GoString)
     (γ : GName) (ok : Option (Nat × Bool)) (bt : Bool) :
     ⊢ walTailsAuth (W := W) T -∗ walLentRes (W := W) T Ls tt -∗ walTailKeyLB (W := W) dir γ ok bt -∗
-      ⌜T !! dir = some γ ∧ (∀ k p, ok = some (k, p) → LentOk T Ls dir (γ, k, p, false)) ∧
+      ⌜T !! dir = some γ ∧ (∀ k p, ok = some (k, p) → LentOk T Ls dir (γ, k, p, false, [])) ∧
         ∀ lay, Ls !! dir = some lay → TailZ0 lay → TailZK ok lay⌝ ∗ walTailsAuth (W := W) T ∗
         walLentRes (W := W) T Ls tt ∗ walTailKeyLB (W := W) dir γ ok bt := by
   by_cases hne : ∀ k, ok ≠ some (k, true)
@@ -205,29 +205,29 @@ theorem walTailKeyL_same (T : GMap GoString GName) (Ls : GMap GoString WalLay) (
       walTailKeyL (W := W) dir γ ok ∗
         ∀ lay' : WalLay, ⌜lay'.old.length = lay.old.length ∧ (TailZeros lay → TailZeros lay') ∧
           (TailPend lay → TailZeros lay' ∨ TailPend lay') ∧ (T !! dir = none → TailZ0 lay → TailZ0 lay') ∧
-          TailRK ok lay'⌝ -∗
+          TailRK ok lay' ∧ lay'.tgt = lay.tgt⌝ -∗
           walLentRes (W := W) T (<[dir := lay']> Ls) tt := by
   rcases ok with _ | ⟨k, _ | _⟩
   · iintro Hk HL
     iframe Hk
     iintro %lay' %h
-    obtain ⟨ho, hz, hp, hz0, -⟩ := h
+    obtain ⟨ho, hz, hp, hz0, -, ht⟩ := h
     iapply walLentRes_insert_same (W := W) T Ls dir lay lay' hl ho hz (fun _ => hp) hz0
-      (fun _ _ => Or.inl (hz hZ)) $$ HL
+      (fun _ _ => Or.inl (hz hZ)) ht $$ HL
   · rw [walTailKeyL_some]
     iintro Hk HL
     icases walLentRes_insert_sameL (W := W) T Ls dir γ k lay hl $$ Hk HL with ⟨Hk, HLw⟩
     iframe Hk
     iintro %lay' %h
-    obtain ⟨ho, hz, hp, hz0, -⟩ := h
+    obtain ⟨ho, hz, hp, hz0, -, ht⟩ := h
     iapply HLw
-    ipureintro; exact ⟨ho, hz, hp, hz0⟩
+    ipureintro; exact ⟨ho, hz, hp, hz0, ht⟩
   · iintro Hk HL
     iframe Hk
     iintro %lay' %h
-    obtain ⟨ho, hz, hp, hz0, hr⟩ := h
+    obtain ⟨ho, hz, hp, hz0, hr, ht⟩ := h
     iapply walLentRes_insert_same (W := W) T Ls dir lay lay' hl ho hz (fun _ => hp) hz0
-      (fun _ _ => hr) $$ HL
+      (fun _ _ => hr) ht $$ HL
 
 /-- `walTailKeyL_same` by `walTailKeyLB`. -/
 theorem walTailKeyLB_same (T : GMap GoString GName) (Ls : GMap GoString WalLay) (dir : GoString)
@@ -237,7 +237,7 @@ theorem walTailKeyLB_same (T : GMap GoString GName) (Ls : GMap GoString WalLay) 
       walTailKeyLB (W := W) dir γ ok bt ∗
         ∀ lay' : WalLay, ⌜lay'.old.length = lay.old.length ∧ (TailZeros lay → TailZeros lay') ∧
           (TailPend lay → TailZeros lay' ∨ TailPend lay') ∧ (T !! dir = none → TailZ0 lay → TailZ0 lay') ∧
-          TailRK ok lay'⌝ -∗
+          TailRK ok lay' ∧ lay'.tgt = lay.tgt⌝ -∗
           walLentRes (W := W) T (<[dir := lay']> Ls) tt := by
   by_cases hne : ∀ k, ok ≠ some (k, true)
   · rw [walTailKeyLB_of_ne _ _ _ _ hne]; exact walTailKeyL_same T Ls dir γ ok lay hl hZ
@@ -247,9 +247,9 @@ theorem walTailKeyLB_same (T : GMap GoString GName) (Ls : GMap GoString WalLay) 
     iintro Hk HL
     iframe Hk
     iintro %lay' %h
-    obtain ⟨ho, hz, hp, hz0, hr⟩ := h
+    obtain ⟨ho, hz, hp, hz0, hr, ht⟩ := h
     iapply walLentRes_insert_same (W := W) T Ls dir lay lay' hl ho hz (fun _ => hp) hz0
-      (fun _ _ => hr) $$ HL
+      (fun _ _ => hr) ht $$ HL
 
 /-- **The tail's access, the new invariant's pure parts given** (see the file header), by the tail's
 key or, the tail lent, its token (`walTailKeyL`, which also gives `old`'s length). -/
@@ -376,7 +376,7 @@ theorem walInvBody_tailW (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino)
           | none, hZ, _ => Or.inl hZ
           | some (_, false), _, hR' => hR'
           | some (_, true), _, hR' => hR'),
-        (fun h => absurd h (by rw [HT]; simp)), hR'⟩
+        (fun h => absurd h (by rw [HT]; simp)), hR', rfl⟩
     ihave HL := walLentRes_tt (W := W) (tornClean C Mr s (<[dir := tailLay lay pre g wr']> Ls))
       (fun d' ⟨hor, ht⟩ => by
         by_cases e : d' = dir

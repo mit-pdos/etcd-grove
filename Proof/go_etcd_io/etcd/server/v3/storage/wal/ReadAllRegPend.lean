@@ -53,7 +53,7 @@ def walInvRegisterPendLaw (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino
         osBytes (L := hG.goose_localGS) g.ino 0 (DFrac.own (1 : Qp).half) g.bs) ∗
       ∃ (d : WalDur) (lay : WalLay) (kk : Nat) (γ : GName),
         walTailsFrag (W := W) (<[dir := γ]> (∅ : GMap GoString GName)) ∗
-        walPendTok (W := W) dir γ lay.old.length ∗
+        walLentTokT (W := W) dir γ lay.old.length true lay.tgt ∗
         (letI := walAllG (W := W); ghostVar γ (1 : Qp).half (tailG d lay gl.ino none)) ∗
         ⌜lay.j = j ∧ WalAbsD C Mr d lay hj0.cur ∧ TailExact lay ∧
           lay.wr = (segStream C Mr d lay.cuts lay.cuts.length).length ∧ lay.segs.drop kk = gs ∧

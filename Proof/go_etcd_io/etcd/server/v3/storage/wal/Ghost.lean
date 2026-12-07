@@ -31,6 +31,7 @@ module
 public import GooseLang.Ext.AbsDisk.Specs
 public import GooseLang.Ext.Fs.NamesGhost
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.TmpNames
+public import Proof.go_etcd_io.etcd.server.v3.storage.WalEncDecode
 
 @[expose] public section
 
@@ -1017,16 +1018,34 @@ def walTailKey (dir : GoString) (γ : GName) : IProp GF :=
   letI := walAllG (W := W)
   dir ↪[W.γt] γ
 
+instance WalRec.countable : Pos.Countable WalEnc.WalRec :=
+  Pos.Countable.ofInjective (fun r => Pos.Countable.encode (r.typ, r.crc, r.data))
+    (fun a b h => by
+      have h := Pos.encode_inj h
+      cases a; cases b; simp only [Prod.mk.injEq] at h
+      obtain ⟨h1, h2, h3⟩ := h; subst h1 h2 h3; rfl)
+
+/-- **A lent tail's entry**: its tail record's name, the length of its `old`, its kind, its torn bit, and
+(TORN, `notes/torn-wal.md`) its layout's target (`WalLay.tgt`, `LentOk`): what the reader may accept past a
+torn head in `old`, which the handle's reader-stop facts name (`TailMetaE`, `TailMetaRP`). -/
+abbrev LentE : Type := GName × Nat × Bool × Bool × List WalEnc.WalRec
+
 /-- **The lent tails' authority** (the invariant's, `walLentRes`): each lent directory to its tail
 record's name, the length of its `old`, and whether it is registered, not yet zeroed (`true`, I3b,
-`wal-tc15`) or lent by its key's holder (`false`). -/
-def walLentAuth (M : GMap GoString (GName × Nat × Bool × Bool)) : IProp GF :=
+`wal-tc15`) or lent by its key's holder (`false`), its torn bit and its layout's target. -/
+def walLentAuth (M : GMap GoString LentE) : IProp GF :=
   letI := walAllG (W := W)
   ghostMapAuth W.γl 1 M
 
-instance walLentAuth_timeless (M : GMap GoString (GName × Nat × Bool × Bool)) :
+instance walLentAuth_timeless (M : GMap GoString LentE) :
     Timeless (walLentAuth (W := W) M) := by
   unfold walLentAuth; infer_instance
+
+/-- **The raw lent entry** `(γ, k, p, b, t)` (exclusive): `walLentTokB` with its torn bit `b` and its target
+`t` (TORN: the layout's `tgt`, `LentOk`). -/
+def walLentTokBT (dir : GoString) (γ : GName) (k : Nat) (p b : Bool) (t : List WalEnc.WalRec) : IProp GF :=
+  letI := walAllG (W := W)
+  dir ↪[W.γl] (γ, k, p, b, t)
 
 /-- **The tail of `dir`, record `γ`, lent to the invariant, its `old` `k` long** (exclusive; I3b,
 `wal-tc14`), of kind `p`: while it is out, the invariant holds the tail's key (`walTailKey dir γ`), so
@@ -1035,29 +1054,65 @@ no step that needs the key (an append, a cut, `Close`) runs on the tail, and the
 (`walLentTok`): lent by the key's holder, F-Z (`TailZeros`) holds; kind `true` (`walPendTok`, `wal-tc15`):
 registered, not yet zeroed, F-Z or nothing written past the start's frames (`TailZ0`). -/
 def walLentTokB (dir : GoString) (γ : GName) (k : Nat) (p : Bool) : IProp GF :=
-  letI := walAllG (W := W)
-  iprop(∃ b : Bool, dir ↪[W.γl] (γ, k, p, b))
+  iprop(∃ (b : Bool) (t : List WalEnc.WalRec), walLentTokBT (W := W) dir γ k p b t)
 
 /-- **`walLentTokB` with its torn bit `b`** (W1 Type bytes, design §31.2 (B')): the lent entry's fourth
 component, `dir ∈ Tc` for a kind-`true` entry (`TornReg`), set at the registration. -/
 def walLentTokBB (dir : GoString) (γ : GName) (k : Nat) (p b : Bool) : IProp GF :=
-  letI := walAllG (W := W)
-  dir ↪[W.γl] (γ, k, p, b)
+  iprop(∃ t : List WalEnc.WalRec, walLentTokBT (W := W) dir γ k p b t)
+
+/-- **`walLentTokB` with its target `t`** (TORN): the handle's reader-stop facts are stated with it
+(`walTailPE`, `walTailPO`), and the invariant's layout has it as its `tgt` (`LentOk`). -/
+def walLentTokT (dir : GoString) (γ : GName) (k : Nat) (p : Bool) (t : List WalEnc.WalRec) : IProp GF :=
+  iprop(∃ b : Bool, walLentTokBT (W := W) dir γ k p b t)
 
 theorem walLentTokB_unfold (dir : GoString) (γ : GName) (k : Nat) (p : Bool) :
-    walLentTokB (W := W) dir γ k p = iprop(∃ b : Bool, walLentTokBB (W := W) dir γ k p b) := rfl
+    walLentTokB (W := W) dir γ k p =
+      iprop(∃ (b : Bool) (t : List WalEnc.WalRec), walLentTokBT (W := W) dir γ k p b t) := rfl
 
 theorem walLentTokB_open (dir : GoString) (γ : GName) (k : Nat) (p : Bool) :
-    walLentTokB (W := W) dir γ k p ⊢ ∃ b : Bool, walLentTokBB (W := W) dir γ k p b := by
+    walLentTokB (W := W) dir γ k p ⊢ ∃ (b : Bool) (t : List WalEnc.WalRec), walLentTokBT (W := W) dir γ k p b t := by
   rw [walLentTokB_unfold]
 
-theorem walLentTokB_close (dir : GoString) (γ : GName) (k : Nat) (p b : Bool) :
-    walLentTokBB (W := W) dir γ k p b ⊢ walLentTokB (W := W) dir γ k p := by
-  rw [walLentTokB_unfold]; iintro H; iexists b; iexact H
+theorem walLentTokB_close (dir : GoString) (γ : GName) (k : Nat) (p b : Bool) (t : List WalEnc.WalRec) :
+    walLentTokBT (W := W) dir γ k p b t ⊢ walLentTokB (W := W) dir γ k p := by
+  rw [walLentTokB_unfold]; iintro H; iexists b, t; iexact H
+
+theorem walLentTokBB_open (dir : GoString) (γ : GName) (k : Nat) (p b : Bool) :
+    walLentTokBB (W := W) dir γ k p b ⊢ ∃ t : List WalEnc.WalRec, walLentTokBT (W := W) dir γ k p b t := by
+  unfold walLentTokBB; iintro H; iexact H
+
+theorem walLentTokBB_close (dir : GoString) (γ : GName) (k : Nat) (p b : Bool) (t : List WalEnc.WalRec) :
+    walLentTokBT (W := W) dir γ k p b t ⊢ walLentTokBB (W := W) dir γ k p b := by
+  unfold walLentTokBB; iintro H; iexists t; iexact H
+
+theorem walLentTokT_open (dir : GoString) (γ : GName) (k : Nat) (p : Bool) (t : List WalEnc.WalRec) :
+    walLentTokT (W := W) dir γ k p t ⊢ ∃ b : Bool, walLentTokBT (W := W) dir γ k p b t := by
+  unfold walLentTokT; iintro H; iexact H
+
+theorem walLentTokT_close (dir : GoString) (γ : GName) (k : Nat) (p b : Bool) (t : List WalEnc.WalRec) :
+    walLentTokBT (W := W) dir γ k p b t ⊢ walLentTokT (W := W) dir γ k p t := by
+  unfold walLentTokT; iintro H; iexists b; iexact H
+
+theorem walLentTokT_forget (dir : GoString) (γ : GName) (k : Nat) (p : Bool) (t : List WalEnc.WalRec) :
+    walLentTokT (W := W) dir γ k p t ⊢ walLentTokB (W := W) dir γ k p := by
+  unfold walLentTokT; rw [walLentTokB_unfold]; iintro ⟨%b, H⟩; iexists b, t; iexact H
+
+theorem walLentTokB_openT (dir : GoString) (γ : GName) (k : Nat) (p : Bool) :
+    walLentTokB (W := W) dir γ k p ⊢ ∃ t : List WalEnc.WalRec, walLentTokT (W := W) dir γ k p t := by
+  rw [walLentTokB_unfold]; unfold walLentTokT; iintro ⟨%b, %t, H⟩; iexists t, b; iexact H
+
+instance walLentTokBT_timeless (dir : GoString) (γ : GName) (k : Nat) (p b : Bool) (t : List WalEnc.WalRec) :
+    Timeless (walLentTokBT (W := W) dir γ k p b t) := by
+  unfold walLentTokBT; infer_instance
 
 instance walLentTokBB_timeless (dir : GoString) (γ : GName) (k : Nat) (p b : Bool) :
     Timeless (walLentTokBB (W := W) dir γ k p b) := by
   unfold walLentTokBB; infer_instance
+
+instance walLentTokT_timeless (dir : GoString) (γ : GName) (k : Nat) (p : Bool) (t : List WalEnc.WalRec) :
+    Timeless (walLentTokT (W := W) dir γ k p t) := by
+  unfold walLentTokT; infer_instance
 
 /-- A tail lent by its key's holder (`walLentTokB`, kind `false`). -/
 abbrev walLentTok (dir : GoString) (γ : GName) (k : Nat) : IProp GF := walLentTokB (W := W) dir γ k false
@@ -1071,29 +1126,29 @@ instance walLentTokB_timeless (dir : GoString) (γ : GName) (k : Nat) (p : Bool)
     Timeless (walLentTokB (W := W) dir γ k p) := by
   rw [walLentTokB_unfold]; infer_instance
 
-theorem walLentTok_lookup (M : GMap GoString (GName × Nat × Bool × Bool)) (dir : GoString) (γ : GName) (k : Nat)
-    (p b : Bool) :
-    ⊢@{IProp GF} walLentAuth (W := W) M -∗ walLentTokBB (W := W) dir γ k p b -∗
-      ⌜M !! dir = some (γ, k, p, b)⌝ := by
-  unfold walLentAuth walLentTokBB
+theorem walLentTok_lookup (M : GMap GoString LentE) (dir : GoString) (γ : GName) (k : Nat)
+    (p b : Bool) (t : List WalEnc.WalRec) :
+    ⊢@{IProp GF} walLentAuth (W := W) M -∗ walLentTokBT (W := W) dir γ k p b t -∗
+      ⌜M !! dir = some (γ, k, p, b, t)⌝ := by
+  unfold walLentAuth walLentTokBT
   letI := walAllG (W := W)
   iintro Ha Hk
   iapply ghost_map_lookup $$ Ha Hk
 
-theorem walLentTok_insert (M : GMap GoString (GName × Nat × Bool × Bool)) (dir : GoString) (γ : GName) (k : Nat)
-    (p b : Bool) (hM : M !! dir = none) :
+theorem walLentTok_insert (M : GMap GoString LentE) (dir : GoString) (γ : GName) (k : Nat)
+    (p b : Bool) (t : List WalEnc.WalRec) (hM : M !! dir = none) :
     ⊢@{IProp GF} walLentAuth (W := W) M ==∗
-      walLentAuth (W := W) (<[dir := (γ, k, p, b)]> M) ∗ walLentTokBB (W := W) dir γ k p b := by
-  unfold walLentAuth walLentTokBB
+      walLentAuth (W := W) (<[dir := (γ, k, p, b, t)]> M) ∗ walLentTokBT (W := W) dir γ k p b t := by
+  unfold walLentAuth walLentTokBT
   letI := walAllG (W := W)
   iintro Ha
-  iapply ghost_map_insert dir (γ, k, p, b) hM $$ Ha
+  iapply ghost_map_insert dir (γ, k, p, b, t) hM $$ Ha
 
-theorem walLentTok_delete (M : GMap GoString (GName × Nat × Bool × Bool)) (dir : GoString) (γ : GName) (k : Nat)
-    (p b : Bool) :
-    ⊢@{IProp GF} walLentAuth (W := W) M -∗ walLentTokBB (W := W) dir γ k p b ==∗
+theorem walLentTok_delete (M : GMap GoString LentE) (dir : GoString) (γ : GName) (k : Nat)
+    (p b : Bool) (t : List WalEnc.WalRec) :
+    ⊢@{IProp GF} walLentAuth (W := W) M -∗ walLentTokBT (W := W) dir γ k p b t ==∗
       walLentAuth (W := W) (GMap.delete dir M) := by
-  unfold walLentAuth walLentTokBB
+  unfold walLentAuth walLentTokBT
   letI := walAllG (W := W)
   iintro Ha Hk
   iapply ghost_map_delete $$ Ha Hk
@@ -3037,7 +3092,7 @@ theorem walGhost_init (hPre : AbsDiskGpreS GF) (R : List (GoString × Fs.Ino)) (
   imod (ghostVar_alloc (GF := GF) WalOut.empty) with ⟨%γpo, Hpo⟩
   imod (ghostVar_alloc (GF := GF) (⟨none, none, []⟩ : NmSt)) with ⟨%γnm, Hnm⟩
   imod (ghostVar_alloc (GF := GF) ([] : List GoString)) with ⟨%γnw, Hnw⟩
-  imod (ghost_map_alloc_empty (GF := GF) (K := GoString) (V := GName × Nat × Bool × Bool)) with ⟨%γl, Hl⟩
+  imod (ghost_map_alloc_empty (GF := GF) (K := GoString) (V := LentE)) with ⟨%γl, Hl⟩
   imod (ghostVar_alloc (GF := GF) (∅ : GMap GoString Nat)) with ⟨%γlk, Hlk⟩
   imod (ghostVar_alloc (GF := GF) (∅ : GMap GoString Nat)) with ⟨%γI, HI⟩
   imod (ghost_map_alloc_empty (GF := GF) (K := GoString × Nat) (V := Bool)) with ⟨%γtz, Htz⟩

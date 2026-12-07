@@ -77,7 +77,7 @@ theorem walAbsD_syncP {C : WalCodec} {Mr : WalMarshal} {d : WalDur} {lay : WalLa
     {pre : List SegG} {g0 : SegG} (h : WalAbsD C Mr d lay ents) (hs : lay.segs = pre ++ [g0])
     (htail : lay.wr = (segStream C Mr d lay.cuts lay.cuts.length).length) (hP : TailPend lay)
     (hpv : PendStopW C Mr (g0.bs.map (·.1)) lay.wr
-      (WalEnc.chainEnd C 0#32 (recsOfSegs C Mr d.metadata (segsOf (histM d) lay.cuts))) recAny) :
+      (WalEnc.chainEnd C 0#32 (recsOfSegs C Mr d.metadata (segsOf (histM d) lay.cuts))) (walTgt lay.tgt)) :
     WalAbsD C Mr { d with m := d.H.length } (syncLayP lay pre g0) ents := by
   have hc : ∀ b ∈ lay.cuts, b ≤ d.H.length := fun b hb => by
     have := walCutPos_le (h.cuts.1 b hb); simpa [histM] using this
@@ -170,9 +170,7 @@ theorem walAbsD_syncP {C : WalCodec} {Mr : WalMarshal} {d : WalDur} {lay : WalLa
     -- must carry the layout's target, which the handle cannot name yet (`notes/torn-wal.md`)
     by_cases hTZ : TailZeros (syncLayP lay pre g0)
     · exact pendStopW_zeros (drop_eq_replicate_of_zeros hTZ)
-    · have hpv' : PendStopW C Mr (g0.bs.map (·.1)) lay.wr
-          (WalEnc.chainEnd C 0#32 (recsOfSegs C Mr d.metadata (segsOf (histM d) lay.cuts)))
-          (walTgt lay.tgt) := sorry -- TORN WIP: `hpv` with the layout's target
+    · have hpv' := hpv
       have e : oldTgt (syncLayP lay pre g0) = lay.tgt := by
         unfold oldTgt; rw [if_neg hTZ]; rfl
       rw [e]
@@ -222,7 +220,7 @@ theorem crashOk_syncP {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {d : WalDur} 
     (habs0 : WalAbsD C Mr d lay ents) (hs0 : lay.segs = pre ++ [g0])
     (htail : lay.wr = (segStream C Mr d lay.cuts lay.cuts.length).length) (hP0 : TailPend lay)
     (hpv : PendStopW C Mr (g0.bs.map (·.1)) lay.wr
-      (WalEnc.chainEnd C 0#32 (recsOfSegs C Mr d.metadata (segsOf (histM d) lay.cuts))) recAny)
+      (WalEnc.chainEnd C 0#32 (recsOfSegs C Mr d.metadata (segsOf (histM d) lay.cuts))) (walTgt lay.tgt))
     (hnd0 : (lay.segs.map (·.ino)).Nodup)
     (hzf0 : ∀ z, g0.om.zf = some z → g0.bs.length ≤ z)
     (hok : CrashOk C Mr d lay cl n) :
@@ -378,7 +376,7 @@ theorem walsOk_syncP {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {R : Roots} {j
     (hs : lay.segs = pre ++ [g0])
     (htail : lay.wr = (segStream C Mr d lay.cuts lay.cuts.length).length) (hP : TailPend lay)
     (hpv : PendStopW C Mr (g0.bs.map (·.1)) lay.wr
-      (WalEnc.chainEnd C 0#32 (recsOfSegs C Mr d.metadata (segsOf (histM d) lay.cuts))) recAny)
+      (WalEnc.chainEnd C 0#32 (recsOfSegs C Mr d.metadata (segsOf (histM d) lay.cuts))) (walTgt lay.tgt))
     (hzf : ∀ z, g0.om.zf = some z → g0.bs.length ≤ z)
     (hok : CrashOk C Mr (walFullD d lay.pg lay) (unpurge lay.pg lay) cl n) :
     WalsOk C Mr R jr (walSyncS s dir d) (<[dir := syncLayP lay pre g0]> Ls) cl n := by
@@ -446,7 +444,7 @@ theorem dirKeysOk_syncP {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {R : Roots}
     (hs : lay.segs = pre ++ [g0])
     (htail : lay.wr = (segStream C Mr d lay.cuts lay.cuts.length).length) (hP : TailPend lay)
     (hpv : PendStopW C Mr (g0.bs.map (·.1)) lay.wr
-      (WalEnc.chainEnd C 0#32 (recsOfSegs C Mr d.metadata (segsOf (histM d) lay.cuts))) recAny)
+      (WalEnc.chainEnd C 0#32 (recsOfSegs C Mr d.metadata (segsOf (histM d) lay.cuts))) (walTgt lay.tgt))
     (hzf : ∀ z, g0.om.zf = some z → g0.bs.length ≤ z)
     (h : DirKeysOk C Mr jr s Ls cl n K none) :
     DirKeysOk C Mr jr (walSyncS s dir d) (<[dir := syncLayP lay pre g0]> Ls) cl n K none := by
@@ -486,7 +484,7 @@ theorem syncLay_anyE {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {R : Roots} {j
     (htail : lay.wr = (segStream C Mr d lay.cuts lay.cuts.length).length)
     (hZ : TailZeros lay ∨ TailPend lay)
     (hpv : PendStopW C Mr (g0.bs.map (·.1)) lay.wr
-      (WalEnc.chainEnd C 0#32 (recsOfSegs C Mr d.metadata (segsOf (histM d) lay.cuts))) recAny)
+      (WalEnc.chainEnd C 0#32 (recsOfSegs C Mr d.metadata (segsOf (histM d) lay.cuts))) (walTgt lay.tgt))
     (hzf : ∀ z, g0.om.zf = some z → g0.bs.length ≤ z) (hK : DirKeysOk C Mr jr s Ls cl n K none)
     (habs : WalAbsD C Mr d lay ents) :
     ∃ L : WalLay, L.segs = pre ++ [syncTail g0] ∧ L.j = lay.j ∧ L.nm = lay.nm ∧
@@ -495,18 +493,18 @@ theorem syncLay_anyE {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {R : Roots} {j
       WalsOk C Mr R jr (walSyncS s dir d) (<[dir := L]> Ls) cl n ∧
       DirKeysOk C Mr jr (walSyncS s dir d) (<[dir := L]> Ls) cl n K none ∧
       (TailTorn C Mr d lay → TornHandle C Mr d lay → TailTorn C Mr d L ∧ TornHandle C Mr d L) ∧
-      (TailZeros lay → TailZeros L) := by
+      (TailZeros lay → TailZeros L) ∧ L.tgt = lay.tgt := by
   by_cases hz : TailZeros lay
-  · obtain ⟨L, h1, h2, h3, h4, h5, h5', h6, h7, h8, h9⟩ := syncLay_any hC hW hd hl hs htail hz hzf hK habs
+  · obtain ⟨L, h1, h2, h3, h4, h5, h5', h6, h7, h8, h9, h10⟩ := syncLay_any hC hW hd hl hs htail hz hzf hK habs
     exact ⟨L, h1, h2, h3, h4, h5, h5', Or.inl h6, h7, h8, h9,
-      fun ht => absurd ht (tailZeros_not_tailTorn C Mr hz), fun _ => h6⟩
+      fun ht => absurd ht (tailZeros_not_tailTorn C Mr hz), fun _ => h6, h10⟩
   · have hP : TailPend lay := hZ.resolve_left hz
     refine ⟨syncLayP lay pre g0, rfl, rfl, rfl, rfl, rfl, rfl,
       Or.inr (tailPend_syncP hP (habs.metas g0 (by rw [hs]; simp)).1),
       tailBound_syncP habs hs htail,
       walsOk_syncP hC hW hd hl hs htail hP hpv hzf
         ((crashOkA_none_iff _ _ _ _ _ _).1 (hK.2.1 dir d lay hd hl (by simp))),
-      dirKeysOk_syncP hC hW hd hl hs htail hP hpv hzf hK, fun ht hh => ?_, fun h => absurd h hz⟩
+      dirKeysOk_syncP hC hW hd hl hs htail hP hpv hzf hK, fun ht hh => ?_, fun h => absurd h hz, rfl⟩
     -- torn: the synced `old` past `wr = z0` is the handle's bytes there (`TornHandle`)
     have hg0 : lay.segs.getLast? = some g0 := by rw [hs]; simp
     have hz0 : lay.z0 = lay.wr := by rw [ht.1, htail]

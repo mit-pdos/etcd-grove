@@ -59,15 +59,7 @@ past `z0` (`TailZeros` of the new layout) `pendStopW_zeros` gives any target.
 `TgtSnoc` (`crashTgt_snoc`, from `WalAbsD` and `Append`'s F-Z); `crashTo_congr_lay`/`_fo` and the decoders'
 old condition `h0` are generic in the target; `crashOkA_same` takes `z0`/`old`/`tgt` equal.
 
-**Open: one `sorry -- TORN WIP`**, `walAbsD_syncP`'s `tailStop` (`TailSyncLayP.lean`) when the synced tail is
-not zeros past `z0`: the handle's reader's stop `hpv` (`TailMetaE`, from `walInvBody_pendStop`) is `recAny`,
-and must become `walTgt lay.tgt`. Each of its derivations gives that target (congruence from `tailStop` when
-nothing changed, zeros after a truncate), but the handle cannot name `lay.tgt`: it sees the tail through
-`TailG` (`(H, md, cuts, wr, i, fl)`). `lay.tgt` is constant within a generation (only `crashLay` sets it), so
-the fix is a per-generation persistent ghost `(dir, inc) ↦ tgt` the invariant agrees with — the same shape
-as the plan's step-3 `walPreH` (`(dir, inc) ↦ H0`), so the two should be one ghost `(dir, inc) ↦ (pre, tgt)`;
-or a seventh `TailG` component (wide: every `.2.2.2.2.1`). Then thread `T` through `TailMetaE`,
-`TailMetaRP`/`RWP`, `walInvBody_pendStop`, `TailSyncPendE`, the five `hpv`s.
+The `walAbsD_syncP` WIP `sorry` is closed by TORN-4 (next section).
 
 ## Item 2: `WalLay.pre` and `TgtPre` (TORN-3, 2026-12-07)
 
@@ -89,3 +81,60 @@ Left for step 4/5: `RecOfOp` is per state record of a `save` *normalized* agains
 (a `Save` of entries with an empty state writes `p`'s state record), so the torn disjunct's
 `walOpVse o = walOpVse o'` must compare the reader's op with `o'` normalized (`normOp p o'.toM`), not
 raw: one more refinement of the approved text to settle at step 5.
+
+## The handle's reader-stop names the layout's target (TORN-4, 2026-12-07)
+
+**What changed.** `walAbsD_syncP`'s `tailStop` (`TailSyncLayP.lean`) no longer has a `sorry`: the handle's reader-stop
+fact (`hpv`) is `PendStopW … (walTgt lay.tgt)` for the layout being synced. The target reaches the handle through
+**the lent token**, not through a new `(dir, inc)` ghost:
+
+- The lent map's entries carry the layout's target: `LentE := GName × Nat × Bool × Bool × List WalRec`
+  (`Ghost.lean`); the raw token `walLentTokBT dir γ k p b t`, `walLentTokT dir γ k p t` (target named),
+  `walLentTokB`/`walLentTokBB` hide it (every existing user unchanged in statement).
+- `walLentRes`' per-entry fact is `LentOkT` = `LentOk` ∧ `LentTgt Ls dir t` (`∀ lay, Ls !! dir = some lay →
+  lay.tgt = t`, `Inv.lean`). A step that replaces a lent tail's layout keeps `tgt` (`walLentRes_insert_same`'s
+  `ht`, an auto-param `rfl`; `walLentRes_insert_sameL`'s, `walTailKeyL(B)_same`'s, `walTailsRes_cutPE`'s and
+  `syncLay_any(E)`'s new conjunct `L.tgt = lay.tgt`); registrations record `lay.tgt` (`walLentRes_regPend`,
+  `walLentRes_lend`; `walTailsRes_registerPend`, `walInvBody_readReg`, `walInvRegisterPendLaw` hand out
+  `walLentTokT … true lay.tgt`); `walLentRes_lookupT`/`lookupBT` read it back.
+- `TailMetaE`/`TailMetaRP`/`TailMetaRWP` take the target `T` (`PendStopW … (walTgt T)`); `walTailPE` and
+  `walTailPO` hold `∃ t, walLentTokT … t ∗ … tm t m bs` (`walTailPO`'s `tm` reads `t`).
+- The origins derive the target from the invariant's `tailStop` (`walTgt (oldTgt lay) ⊆ walTgt lay.tgt`,
+  `walTgt_oldTgt`, `TailCrashPend.lean`): `pendStop_of_tailLast` (ZeroToEnd's first step, `walInvBody_pendStop`,
+  which returns `walLentTokT … false t` with `t = lay.tgt` by `LentTgt`) and `walRepairFile` (Repair's registration,
+  `repair_register`). The consumer `walInvBody_syncPE` takes `walLentTokT … t` and its lookup gives `lay.tgt = t`.
+
+**Why not the `(dir, inc)` ghost for this.** A persistent `(dir, inc) ↦ (pre, tgt)` needs the invariant to tie
+`Ls`' layouts to the ghost at the current incarnation, re-proved at every step that changes `Ls` (~24 `WalsOk` step
+lemmas, ~45 files that rebuild `walTailsRes`), and the handle to know its incarnation. Every state that holds a
+reader-stop fact already holds a lent token whose entry the invariant ties to the layout (`LentOk`: `k = |old|`),
+and those ties are maintained by the ~20 `walLentRes_*` lemmas of `Inv.lean`. The `(dir, inc)` ghost remains the
+plan's step-3 `walPreH` (for `ValidSnapshotEntries`, which reads the invariant directly, not through a handle).
+
+**Open: two `sorry -- TORN WIP`**, both the same bookkeeping fact: the lent token's target after a sequence of
+resize steps is the one before. `ZeroToEnd.wp_specWalTail`'s error post (`ZteWalTail.lean`) and
+`os.File.Truncate.wp_specRepTail`'s success post (`RepairTruncate.lean`): the token goes into `growTie`/`repTie`,
+whose steps (`walInvBody_tailW`, `walTail_truncSup(R/G)`, `walTail_fallocSup`, `truncFinP`) hold it as
+`walTailKeyL(B) dir γ ok bt`, where `walLentTokB`/`walLentTokBB` hide `t`; the fragment never changes, but the
+existential loses which `t` it is. **Fix (mechanical, ~100 edits in 8 files):** `walTailKeyL`'s `ok` becomes
+`Option (Nat × Bool × List WalRec)` (`some (k, p, t)` ↦ `walLentTokT dir γ k p t`, `walTailKeyLB`'s true case
+`walLentTokBT … bt t`), through `TailAccW`, `TruncSup`, `TruncSupRep`, `GrowSup`, `TailWriterW(NE)`, `ReadAllSynced`,
+`ZteWalTail` (`growTie`), `RepairTruncate` (`repTie`).
+
+## Step 4's plan (TORN-4, 2026-12-07)
+
+The fold over what `validSnapshotEntries` reads on a torn tail: the records of the history's segments (`I = d.H`),
+the pending entry run, then records each of type 0, an entry record, or in the target `T` with `TgtPre` (each a
+`RecOfOp` of an op of `X = (walNzH pre).drop |walNzH d.H|`). Statement (`VsePure.lean` or a new `VseTorn.lean`):
+
+    vseOut U (recs(I) ++ pend ++ rest) = walValidSnaps ((histM d) ++ os) d.cut
+      with ∀ o ∈ os, ∃ o' ∈ X, ∃ p, walOpVse o = walOpVse (normOp p o'.toM)
+
+Proof: (i) classify each record of `rest` (`vseHsStep`/`vseCollStep` ignore types 0, entry, crc, metadata:
+`vseColl_neutral`); a target record `(y.typ, y.data) ∈ opDs Mr (normOp p o')` is a state record (`os` gets
+`save p' []`, `p'` its decoded state, not empty), a snapshot record (`snap m al`) or a drop record (`drop h`), each
+an op whose `opDs` is that one record and which `normOp` fixes; (ii) the non-neutral records of `rest` are then
+`os.flatMap (opDs Mr)`, which `vseOut` folds as the last segment extended by `os`; (iii) `vseOut_segs` on
+`Ss.dropLast ++ [Ss.getLast ++ os]` (its `normH` premise from (i)) gives `walValidSnaps`. `vseOut_pend` drops the
+pending run. Needs `walOpVse` (forgets a save's entries) and the pre-approved normalized comparison (ledger
+amendment). ~250-400 lines.

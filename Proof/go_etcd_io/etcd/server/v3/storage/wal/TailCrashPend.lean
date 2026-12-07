@@ -54,6 +54,13 @@ theorem decStep_zeroWord (C : WalCodec) (last : Bool) {bs : List w8} {off : Nat}
 section crash
 variable [GooseExts]
 
+/-- (TORN) **The old tail's target is within the layout's.** -/
+theorem walTgt_oldTgt {lay : WalLay} {y : WalRec} (h : walTgt (oldTgt lay) y) : walTgt lay.tgt y := by
+  unfold oldTgt at h; split at h
+  · exact walTgt_nil h
+  · exact h
+
+
 /-- **A zero length word at `off` (or fewer than 8 bytes left) is a `PendStopW`** (the empty run; bytes
 8-9 need nothing under a zero word, `Typ89At`'s first case). -/
 theorem pendStopW_zeroWord {C : WalCodec} {Mr : WalMarshal} {img : List w8} {off : Nat} {c : w32}

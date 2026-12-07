@@ -68,7 +68,8 @@ theorem syncLay_anyP {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {R : Roots} {j
   have hg0 : lay.segs.getLast? = some g0 := by rw [hs]; simp
   by_cases hex : SegExact g0
   · have hZ' : TailZeros lay := hZ.elim id fun hp => tailZeros_of_pendEx ((habs.last g0 hg0).1 hex) hp hwz
-    exact syncLay_any hC hW hd hl hs htail hZ' hzf hK habs
+    obtain ⟨L, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, -⟩ := syncLay_any hC hW hd hl hs htail hZ' hzf hK habs
+    exact ⟨L, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10⟩
   · have hok : CrashOk C Mr (walFullD d lay.pg lay) (unpurge lay.pg lay) cl n :=
       (crashOkA_none_iff _ _ _ _ _ _).1 (hK.2.1 dir d lay hd hl (by simp))
     have hZ0 : TailZ0 lay := hZ.elim TailZ0.of_zeros TailZ0.of_pend

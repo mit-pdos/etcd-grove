@@ -25428,9 +25428,12 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   `OpenWalLinked`, WalTester's `restartRead` forget the new parts); no axiom mentions it (a text pass finds none, no
   entry in `etc/tcb-baseline.txt` or `etc/tcb-collections/`; to confirm by `etc/tcb-report.py` `nomention` before landing).
 - **Decision.** etcd-grove-03 (owner of the crash line).
-- **Amendment (TORN-3, 2026-12-07; to be approved: it changes the approved text).** An empty `Save` (`hs` empty, no
+- **Amendment (TORN-3, 2026-12-07; approved by etcd-grove-03 2026-12-07: empty saves write nothing and the reader
+  computes nothing from them, so the claim's meaning is unchanged).** An empty `Save` (`hs` empty, no
   entries) appends to `d.H` and writes no byte (`WAL.Save.spec`'s update always appends; `wal.Save` returns early;
   `opDs` is `[]`), so `d.H <+: H0` fails after one under the guard. Compare with the zero operations erased:
   `d.H <+: H0` becomes `walNzH d.H <+: walNzH H0` and `H0.drop d.H.length` becomes `(walNzH H0).drop (walNzH d.H).length`
   (`walNzH` filters out `save h []` with `hsEmptyP h`, which has no records and leaves `walLastHS` unchanged).
   `notes/torn-wal.md` (branch `torn-wal/2026-12-07`).
+  The same approval covers comparing the reader's op with `o'` normalized (`walOpVse o = walOpVse (normOp p o'.toM)`)
+  if step 5 needs it (`RecOfOp` is per state record of a normalized `save`); recorded as a further amendment when made.
