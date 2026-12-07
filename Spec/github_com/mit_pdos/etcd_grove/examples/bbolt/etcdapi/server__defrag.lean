@@ -1,7 +1,7 @@
 /- Lean-first (no Rocq counterpart).
 
-`s.defrag(limit)`: etcd's blocking defragmentation (W3e; a per-function **axiom** until W5 proves it, a
-trust change reviewed before it exists, coordinator-E #88 7454673781). With `s.mu` write-locked (it takes
+`s.defrag(limit)`: etcd's blocking defragmentation (W3e; a per-function **axiom** from W3e, a
+trust change reviewed before it existed, coordinator-E #88 7454673781, until W5 proved it, 2026-12-07). With `s.mu` write-locked (it takes
 the lock itself: `srvMu`'s guard, `RWMutex.wp_Lock_guard`'s `srvMuR … 1`), it removes `dir/db.tmp`, opens
 it with etcd's options but `NoSync`, copies the database into it (`defragdb`, reading `db` at level 1),
 and then closes `db`, syncs and closes the copy, renames it over `dir/db`, syncs the directory and reopens

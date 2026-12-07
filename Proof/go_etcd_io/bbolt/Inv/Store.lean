@@ -3620,7 +3620,7 @@ theorem slotsOs_open_clo (S X : List Nat) (bs : Nat → List w8) (wtx : Option N
     simp only [Qp.val_add, Qp.val_half, Qp.val_one]; grind
 
 /-- **`DB.Sync` borrows the store slots' page-cache bytes** (R4-A: an accessor opening `pagesN`,
-around the sync step of `fdatasync.specDCA`): with the writer side's committed state and freelist
+around the sync step of `fdatasync.spec` at the coverage `whole`): with the writer side's committed state and freelist
 and seven eighths of the closer token (so the database is open), the store slots' bytes and the
 store's half of the synced freelist page's, with the store's facts of them; given back unchanged in
 their values (`osSlot`'s bytes are any candidates of those values: the sync makes them durable). -/

@@ -174,7 +174,7 @@ theorem DB.init.wp_proof (wp_initPages : initPages.spec (GF := GF) (hG := hG))
   (try wp_auto)
   have hS1 : pwSize m.size 0 F.length = max m.size 16384 := by
     rw [pwSize_full _ _ _ (by omega), hF]
-  wp_apply wp_Fdatasync fd dq ⟨i, true, true, none, some true⟩ (pwPost m 0 F.length F.length) 0
+  wp_apply syscall.Fdatasync.spec_run wp_Fdatasync fd dq ⟨i, true, true, none, some true⟩ (pwPost m 0 F.length F.length) 0
       (ys ++ xs.drop 16384) (OsMeta.covers_whole _ (by
         show _ = pwSize m.size 0 F.length
         rw [hS1, List.length_append, List.length_drop, hysl, hxs]; omega)) $$ [Hinv Hfd Hm Hb] as %e ⟨Hfd, Hs⟩
@@ -273,7 +273,7 @@ theorem DB.init.wp_proof (wp_initPages : initPages.spec (GF := GF) (hG := hG))
   (try wp_auto)
   have hS2 : pwSize m1.size 4096 D1.length = max m.size 16384 := by
     rw [pwSize_full _ _ _ (by omega), hD1l, hm1s]; omega
-  wp_apply wp_Fdatasync fd dq ⟨i, true, true, none, some true⟩
+  wp_apply syscall.Fdatasync.spec_run wp_Fdatasync fd dq ⟨i, true, true, none, some true⟩
       (pwPost m1 4096 D1.length D1.length) 0
       (A.take 4096 ++ (ys2 ++ A.drop 8192)) (OsMeta.covers_whole _ (by
         show _ = pwSize m1.size 4096 D1.length
@@ -356,7 +356,7 @@ theorem DB.init.wp_proof (wp_initPages : initPages.spec (GF := GF) (hG := hG))
   (try wp_auto)
   have hS3 : pwSize m2.size 0 D0.length = max m.size 16384 := by
     rw [pwSize_full _ _ _ he0, hD0l, hm2s]; omega
-  wp_apply wp_Fdatasync fd dq ⟨i, true, true, none, some true⟩ (pwPost m2 0 D0.length D0.length) 0
+  wp_apply syscall.Fdatasync.spec_run wp_Fdatasync fd dq ⟨i, true, true, none, some true⟩ (pwPost m2 0 D0.length D0.length) 0
       (ys3 ++ B.drop 4096) (OsMeta.covers_whole _ (by
         show _ = pwSize m2.size 0 D0.length
         rw [hS3]; simp only [List.length_append, List.length_drop, hys3l, hBl]; omega))

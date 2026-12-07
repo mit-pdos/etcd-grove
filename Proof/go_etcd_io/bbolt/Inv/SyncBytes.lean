@@ -1,5 +1,5 @@
 /-
-**The file's bytes for `DB.Sync`** (R4-A, `fdatasync.specDCA`): the idle writer side's page-cache bytes
+**The file's bytes for `DB.Sync`** (R4-A, `fdatasync.spec` at the coverage `whole`): the idle writer side's page-cache bytes
 (the metas, `metaOsBytes`; the `W` slots and its half of the synced freelist page, `wBytesX`) and the
 store's (its slots, its half of the freelist page: `store_borrow`), whole pages (`wdbOK`, the file
 system not failing), as one run of the file's bytes from offset 0, `size` long; and back, from any run
