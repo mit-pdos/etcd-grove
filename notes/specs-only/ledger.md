@@ -8,6 +8,31 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-07: hNS H3: the first start's crash-mode boot contract (`bootstrapContractK`), `MemberDir.bootContract (gen, fresh)` over it; theorem A's open law `hBK`
+
+- **Spec.** `MemberDir.bootContract`'s `(gen, fresh)` case (`Proof/go_etcd_io/etcd/server/v3/etcdserver/MemberDir.lean`,
+  through `NewServer.specCase`'s `#Hboot`); the new contract `bootstrapContractK` and its caller laws
+  (`Proof/go_etcd_io/etcd/server/v3/etcdserver/FirstContractK.lean`); `bootOk` generalized in place to `bootOkK` at a
+  backend mode tag and a given WAL handle (`InvBoot.lean`, `bootOk := bootOkK … none`, `rfl`); theorem A
+  (`Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/EtcdBootCOff.lean`) and its callees gain the open
+  law `bootstrap.firstK.law` as hypothesis `hBK`. SpecPlan: nothing (the plan has no custody or keep slot).
+- **Defect.** After H1 the `(gen, fresh)` case's contract was still `bootstrapContractF`, the plain-mode first start's
+  (fresh areas, `wal.bootRes`, a plain backend open), while its directory holds a first start's leftovers with half of
+  each claim in the keep slot, and the slot's flips (`e` at the backend open, `blank` at `wal.Create`) happen inside
+  `bootstrap`: the arm (`hNSF`) could not be proved over it (hNS survey finding 1, H3 draft F1-F6).
+- **Evidence.** `/shared/tmp/zeldovich-coordinator/nomode-n3/hns/h3-draft.md` (F1-F6, §1's Go walk
+  `bootstrap.go:52-133`); d6 §13.10.5 item 1.
+- **Change (before → after).** `(gen, fresh)`: `bootstrapContractF R cfg U γ id ctxs N dir` →
+  `bootstrapContractK R cfg U γ id ctxs N dir X L γph γt kr KbL KbcL` (pre: the leftovers' callee side, the slot at
+  `.first false false false`, the caller's witness `kp`, `γc` pending, the crash-mode open's mode and laws, the caller
+  laws (O1)-(O3); post: `bootOkK … (some k.i0)` with the slot's rows lent, the witness, the open's commit invariant,
+  `γc` shot, the phase half at `.first false false true`). With T2's Bool `γc` as on `lean` (the `Option` key, Q3, is
+  hf0e's follow-up; the witness's identification after the call, F3, is left to H4). `bootOk`'s meaning is unchanged
+  (`rfl` at every axiom's instance). Theorem A's new `#Hboot` comes from the open law `hBK : bootstrap.firstK.law`
+  (no axiom; discharged by H7, the contract proved from `bootstrap`'s cores); no top-level statement takes it.
+- **Decision.** OK coordinator-E #84 7467644147 (H7 proves the contract, no trusted twin), 7469560227 (Q1: `hBK` an
+  open law of theorem A; Q2: `bootOkK` in place with `rfl` examples).
+
 ## 2026-12-06: the auth-off `txn.Commit.spec` admits only flat transactions (`TxnModel.plain`), the KV workload sends nested ones (Q2 lifted; coordinator-E #84 7455878627)
 
 - **Spec.** `Spec/go_etcd_io/etcd/client/v3/txn__Commit.lean` (`txn.Commit.spec`), with the auth-off side

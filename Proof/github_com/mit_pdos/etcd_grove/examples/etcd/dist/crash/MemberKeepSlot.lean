@@ -93,9 +93,9 @@ def memberKeepFOf (C : etcd_dist.MemberCl) (cfg : go_etcd_io.etcd.server.v3.conf
   iprop(∃ (r γd : GName) (Sr : RaftState) (kr : SrvKeepKey GF) (ph : SrvKeepPh), ⌜ph.preRaft⌝ ∗
     ⌜memberKrOk C.γk kr⌝ ∗ memberSlotIds C id γd L ∗ srvKeepAt { C.γ with reg := r } id cfg.DataDir' γd Sr (memberKbOf id KeepB L) (memberKbcOf id KeepBc L) kr ph)
 
-theorem memberKrOk_keyF {γk : KVNames} {ρ : ReqNames} (h : etcd_dist.memberNmOk γk ρ) :
-    memberKrOk (GF := GF) γk (srvKeyF ρ) := by
-  intro _ k hk; unfold srvKeyF at hk; rw [hk]; exact h
+theorem memberKrOk_keyF {γk : KVNames} {ρ : ReqNames} (γc γi : GName) (h : etcd_dist.memberNmOk γk ρ) :
+    memberKrOk (GF := GF) γk (srvKeyF ρ γc γi) := by
+  intro _ k hk; unfold srvKeyF at hk; rw [hk.1]; exact h
 
 theorem memberKrOk_keyR {γk : KVNames} {ρo : ReqNames} (γm : GName) (D : backend.Data)
     (h : etcd_dist.memberNmOk γk ρo) : memberKrOk (GF := GF) γk (srvKeyR ρo γm D) := by
