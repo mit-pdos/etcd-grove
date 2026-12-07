@@ -8,6 +8,25 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-07: `srvMu` drops `⌜PathFits (dir/db.tmp)⌝`: `server.defrag` gets it from `bolt.Open(db.tmp)`'s success (#88 option (e), change 3; track i88w, helper H77; decided, OK coordinator-E #88 7473736040)
+
+- **Spec.** etcdapi's server vocabulary (`Proof/github_com/mit_pdos/etcd_grove/examples/bbolt/etcdapi/SrvDefs.lean`):
+  `srvMu s g sn`, in the pre of `server.defrag.spec` and `server.serve.spec` (both proved) and built by `Server`'s
+  proof. No spec-plan counterpart (the workload is this repository's).
+- **Defect.** `srvMu` carried `⌜Fs.PathFits (Fs.child dir tmpName)⌝` for `server.defrag`'s path calls (R2), which
+  `Server` could not discharge: nothing it runs checks `d.Dir`'s length, so its proof isolated the fact as the gap lemma
+  `gap_tmpFits` (`sorry`), and the top level quantifies over every directory.
+- **Evidence.** The Go returns `codeErr`, never panics, when `dir/db.tmp` does not fit: `bolt.Open(db.tmp)` fails there
+  with no effect (R2: a path call on a path that does not fit fails; change 1's `os.OpenFile`, change 2's `openHold`
+  third disjunct), and on success `Open` gives `openFits (.caller _) (dir/db.tmp)` = `PathFits (dir/db.tmp)` (change 2),
+  whence `PathFits (dir/db)` and `PathFits dir` by prefix (`defrag_pathFits_db`, `defrag_pathFits_dir`), which the later
+  calls (`Rename`, `syncDir`, the second `Open`) need.
+- **Change.** `srvMu`'s existential loses the conjunct; `server.serve`'s proof drops its unused binders; `server.defrag`'s
+  proof case-splits on `PathFits (dir/db.tmp)` before the first `Open` (fits: the stale-file argument as before; does
+  not: `openHold`'s third disjunct) and takes `PathFits` from `Open`'s success; `Server`'s `gap_tmpFits` removed. The
+  pre of both specs weakens.
+- **Decision.** OK coordinator-E #88 7473736040 (option (e), change 3).
+
 ## 2026-12-07: `srvBoot` carries `⌜(dir, sn.dir) ∈ R⌝`: the server's directory is a root of the shared tree (#88 W3d gap 1; helper H71; decided, OK coordinator-E #88 7470263605)
 
 - **Spec.** etcdapi's server vocabulary (`Proof/github_com/mit_pdos/etcd_grove/examples/bbolt/etcdapi/SrvInv.lean`):
