@@ -52,6 +52,30 @@ One entry per defect, newest first, in this format:
 - **Evidence.** H62's TEXTS.md §2 (the callees' specs). `defragdb.spec` stays unproved (its proof needs R6, bbolt).
 - **Decision.** OK coordinator-E #88 7467189490.
 
+## 2026-12-07: hNS H1: `MemberDir.bootContract` takes the custody κ; theorem A's `hNS` split into `hNSF`/`hNSC`
+
+- **Spec.** `NewServer.spec`'s `#Hboot` row (`Spec/go_etcd_io/etcd/server/v3/etcdserver/NewServer.lean`,
+  `NewServer.specCase`) and `MemberDir.bootContract` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/MemberDir.lean`);
+  the gated law `NewServer.arm.law` at `.gen` custody, theorem A's hypothesis `hNS`
+  (`Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/EtcdBootCOff.lean`, `etcdBootCOff_holds`) and its
+  callees `clusterStartDCC`, `member_crash_boot`. SpecPlan: nothing (the plan has no custody).
+- **Defect.** The `(gen, fresh)` arm's contract is `bootContract … (.fresh ctxs) = bootstrapContractF`, the
+  plain-mode first start's (fresh areas, `wal.bootRes`, a plain backend open), while its directory
+  `srvMemberDir (.gen …) (.fresh _)` holds a first start's leftovers (`dataAreaLeftK`, half of each claim inside the
+  keep slot) and the slot's flips (`e` at the backend open, `blank` at `wal.Create`) happen inside `bootstrap`: the
+  arm cannot be proved over that contract. `bootContract` does not see the custody, so it cannot give `gen` another.
+- **Evidence.** The hNS survey (`/shared/tmp/zeldovich-coordinator/nomode-n3/hns/survey.md`, finding 1); d6
+  §13.10.5 item 1 (`notes/etcd-dist-d6.md`: "the boot backend's law needs a crash-mode `bootstrap`"); the old
+  `specArmF_distK` had the same `#Hboot`.
+- **Change (before → after).** H1, no meaning change: `MemberDir.bootContract R cfg U γ id N dir ds` →
+  `MemberDir.bootContract κ R cfg U γ id N dir ds`, a `match κ, ds` whose cases have today's bodies (`(_, fresh)`:
+  `bootstrapContractF`; `stopped`: the restart contract; `crashed`: the crash contract), so that H3 changes only the
+  `(gen, fresh)` body (to a first-start crash-mode contract over the slot's lent rows); `#Hboot` is
+  `MemberDir.bootContract κ R …`. Theorem A's `hNS` (`∀ … ds, arm.law (gen …) ds`) becomes `hNSF` (`∀ … ctxs,
+  arm.law (gen …) (.fresh ctxs)`) and `hNSC` (`∀ … w, arm.law (gen …) (.crashed w)`); the `(gen, stopped)` case is
+  proved (`NewServer.arm_law_gen_stopped`: its directory is `False`).
+- **Decision.** OK coordinator-E #84 7467644147 ("H1 is the first landable step"; "(a) a κ-dependent
+  MemberDir.bootContract: OK, it belongs in H1").
 ## 2026-12-06: `auth.authStore.lockedReadTx.spec`/`.specLb`/`.specL` and the auth store's currency invariant `curInv`: an auth-on server's stop could not release the auth store's share of the backend (no proof of a stop at `.on γa`); the reads take the caller's `enabledVerdict M true`, and `curInv` gains a "closed off" branch (no-mode N3 m5a, design (c))
 
 - **Spec.** `Spec/go_etcd_io/etcd/server/v3/auth/authStore__lockedReadTx.lean` (proved), and the variant
