@@ -66,7 +66,8 @@ abbrev Tx.commitFreelist.spec : Prop :=
         wdbW' fr K tx X1.v w1 ∗
         ⌜allocRes X X1 w.fl w1.fl w.wtxid (flCount w.fl) p id ∧ w1.C = w.C ∧
           X1.t.mv.pgid'.toNat * 4096 ≤ mapLen w1.ms ∧ (w1 = w.withFl w1.fl ∨ wdbRemap w w1)⌝) ∨
-      (⌜err ≠ interface.nil⌝ ∗ fmtErrorOk err ∗ txDoneDef tx)) }}
+      (⌜err ≠ interface.nil⌝ ∗ fmtErrorOk err ∗ txDoneDef tx ∗
+        ∃ q : Qp, txWrDef tx K.B q ∗ boltWrDef K.B q false)) }}
 
 end spec
 
@@ -212,7 +213,7 @@ theorem Tx.commitFreelist.wp_proof (hAlloc : Tx.allocate_f.spec (GF := GF) (hG :
         refine ⟨X.v, w.C.txid + 1, false, true, rfl, ?_,
           ⟨fun _ => by rw [Hwd.2.1]; simp, fun _ => rfl⟩, fun _ => rfl, fun h => absurd h (by simp)⟩
         rw [htx]; rfl
-      wp_apply hRb fr K tx r X (wLive X.v w.C) w hrbok (fun _ => rfl) $$ [Hend] as #Hdone
+      wp_apply hRb fr K tx r X (wLive X.v w.C) w hrbok (fun _ => rfl) $$ [Hend] as Hdone
       · iexact Hend
       try wp_auto
       try iapply HΦ
@@ -240,7 +241,7 @@ theorem Tx.commitFreelist.wp_proof (hAlloc : Tx.allocate_f.spec (GF := GF) (hG :
         rw [hX']
         show Xd.t.mv.txid' = _
         rw [hder.2.2.2.2.2.2.1, htx, hC]; rfl
-      wp_apply hRb fr K tx r X' _ w' hrbok (fun _ => rfl) $$ [Hend] as #Hdone
+      wp_apply hRb fr K tx r X' _ w' hrbok (fun _ => rfl) $$ [Hend] as Hdone
       · iexact Hend
       try wp_auto
       try iapply HΦ

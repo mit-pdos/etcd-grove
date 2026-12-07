@@ -71,7 +71,7 @@ theorem «end».wp_proof
     wp_auto
     wp_apply (hCommit true tx c.γ T (commitPost sn g c q tok t T.base)
         iprop(srvCell sn q (.live c) ∗ lpC tok ∗ askedCommit tok t))
-      $$ [Htx Hcell HlpC Hask] as %err ⟨Hdone, Hpost⟩
+      $$ [Htx Hcell HlpC Hask] as %err ⟨Hdone, -, Hpost⟩
     · iframe Htx Hcell HlpC Hask
       isplitr
       · ipureintro; exact hrw

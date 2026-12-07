@@ -26,18 +26,6 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.api.v3.v3rpc.rpctypes.Assumptions]
 
-/-- `EtcdError` is not an interface type (`errors.AsTypeTyped` of an `EtcdError` value). -/
-theorem rpctypes_etcdError_asTypeTyped (x : go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError) :
-    errors.AsTypeTyped go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError
-      go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty
-      ⟨go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty, #x⟩ := by
-  unfold errors.AsTypeTyped
-  have hu : underlying go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty =
-      go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.underlying := go.is_underlying
-  rw [hu]
-  simp only [go.isInterfaceType]
-  exact fun _ => ⟨x, rfl⟩
-
 /-- **An `EtcdError` value is an error grpc's `status` accepts** (`statusErrOk`), given the
 package's facts about its method set (`rpctypesEtcdErrorTy`). -/
 theorem rpctypes_etcdError_statusErrOk

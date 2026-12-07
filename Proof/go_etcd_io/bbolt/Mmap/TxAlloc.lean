@@ -69,7 +69,7 @@ theorem wtxW_db_acc (K : BC) (tx : Loc) (r : TxReg) (m : Bool) (X : WX) :
       tx.[Tx, go!"db"] ↦{DFrac.own (txDbQ 1)} r.db ∗ statsTok r m 1 ∗
       (tx.[Tx, go!"db"] ↦{DFrac.own (txDbQ 1)} r.db -∗ statsTok r m 1 -∗ wtxW K tx r m X) := by
   unfold wtxW wtxCore
-  iintro ⟨⟨#Hpkg, #Hcore, %Hr, #Hreg, Hh, Hfills, Hbk, Hnl, Hdbf, Hview, Hst⟩, Hcells, Hmap⟩
+  iintro ⟨⟨#Hpkg, #Hcore, %Hr, #Hreg, Hh, Hfills, Hbk, Hnl, Hdbf, Hview, Hst, Hln⟩, Hcells, Hmap⟩
   iframe Hdbf Hst
   isplitr
   · ipureintro; exact Hr.1
@@ -88,7 +88,7 @@ theorem wtxW_read_acc (K : BC) (tx : Loc) (r : TxReg) (m : Bool) (X : WX) :
         X.t.t.meta' ↦ X.t.mv -∗ wtxW K tx r m X) := by
   unfold wtxW wtxCore wtxHeap txFields
   iintro ⟨⟨#Hpkg, #Hcore, %Hr, #Hreg, ⟨%Hok, ⟨Hf1, Hf2, Hmeta, Hpages, Hf5, Hf6, Hmv, Hpm, Hbufs⟩,
-    Hroot, Hobjs, Hbobjs⟩, Hfills, Hbk, Hnl, Hdbf, Hview, Hst⟩, Hcells, Hmap⟩
+    Hroot, Hobjs, Hbobjs⟩, Hfills, Hbk, Hnl, Hdbf, Hview, Hst, Hln⟩, Hcells, Hmap⟩
   iframe Hdbf Hmeta Hmv
   isplitr
   · ipureintro; exact Hr.1
@@ -146,7 +146,7 @@ theorem wtxW_pages_acc (K : BC) (tx : Loc) (r : TxReg) (m : Bool) (Y : WX) :
         wtxW K tx r m { Y with t := { Y.t with pm := pm, bufs := bufs } }) := by
   unfold wtxW wtxCore wtxHeap txFields
   iintro ⟨⟨#Hpkg, #Hcore, %Hr, #Hreg, ⟨%Hok, ⟨Hf1, Hf2, Hmeta, Hpages, Hf5, Hf6, Hmv, Hpm, Hbufs⟩,
-    Hroot, Hobjs, Hbobjs⟩, Hfills, Hbk, Hnl, Hdbf, Hview, Hst⟩, Hcells, Hmap⟩
+    Hroot, Hobjs, Hbobjs⟩, Hfills, Hbk, Hnl, Hdbf, Hview, Hst, Hln⟩, Hcells, Hmap⟩
   iframe Hdbf Hst Hpages Hpm Hbufs
   isplitr
   · ipureintro; exact Hr.1

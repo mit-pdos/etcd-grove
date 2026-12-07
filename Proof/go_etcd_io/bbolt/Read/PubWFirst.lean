@@ -66,7 +66,8 @@ theorem Cursor.First.wp_writerW [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
   · iframe
   rw [← hes] at Hcur
   rw [← hes]
-  ihave #Hca := wEntKV_curAt S.isRoot γ tx r X es 0 k vl fl $$ [Hkv]
+  icases wtxWQ_rw' _ _ _ _ _ _ $$ Hw with ⟨Hw, %Hrwr⟩
+  ihave #Hca := wEntKV_curAt S.isRoot γ tx r X es 0 k vl fl Hrwr $$ [Hkv]
   · iframe #
   try wp_auto
   by_cases Hfl : fl &&& W32 1 = W32 0

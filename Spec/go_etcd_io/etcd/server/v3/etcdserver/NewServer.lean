@@ -613,7 +613,7 @@ abbrev NewServer.specCase (κ : SrvCustody GF) (ds : DirState) : Prop :=
   srvModeOk ds ρ.rd.kv →
   {{ "#Henv" ∷ MemberDir.envOk ∗
      "#Hcfg" ∷ MemberDir.cfgOk cfg U γ id dir ρ m N ∗
-     "#Hboot" ∷ MemberDir.bootContract R cfg U γ id N dir ds ∗
+     "#Hboot" ∷ MemberDir.bootContract κ R cfg U γ id N dir ds ∗
      "Htok" ∷ threadTok ∗
      "Hdir" ∷ srvMemberDir κ γ ρ id cfg.DataDir' ds ∗
      "#Hsrl" ∷ srvRaftLogInv ρ.rd.raft ∗

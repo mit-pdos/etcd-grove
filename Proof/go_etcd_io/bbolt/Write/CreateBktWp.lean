@@ -295,7 +295,7 @@ theorem Bucket.CreateBucket.wp_root
   try wp_auto
   have hloc := PubW.bktLocalOK_of_wOK X hok X.rl R hR
   have hpm := PubW.pmFresh_of_wOK X hok
-  wp_apply hSeek K tx r true X X.rl cur stk [] nk n (KeyR.heap DFrac.discard) hloc hpm
+  wp_apply hSeek K tx r true X X.rl cur stk [] nk n (KeyR.heap DFrac.discard) hloc hpm (KeyR.at_heap _ _)
     $$ [Hw Hcu Hs Hscap] as %k %vl %fl ⟨%stk', %els, %pids, Hw, Hcu, Hs, Hscap, -, %Hrt, Hkv⟩
   · iframe; unfold keyR; iexact Hnk
   obtain ⟨Hp, Hr⟩ := Hrt
@@ -333,7 +333,7 @@ theorem Bucket.CreateBucket.wp_root
       obtain ⟨hlks, -⟩ := WOpen.leaf_live X X.rl R hR hloc p hpI ws hL w hwm
       icases wtxW_cells_acc K tx r true X $$ Hw with ⟨%Hbase, Hcells, Hwbc⟩
       icases viewCells_src_acc wq X.v Hbase k _ w.key
-        (WOpen.leafSrc_live X X.rl R hR hloc _ hlks) $$ [Hcells] with ⟨%dk, Hkk, Hcb⟩
+        (WOpen.leafSrc_live' X X.rl R hR hloc _ hlks) $$ [Hcells] with ⟨%dk, Hkk, Hcb⟩
       · iframe; iframe #
       iexists w.key, dk
       iframe Hkk
@@ -439,8 +439,8 @@ theorem Bucket.CreateBucket.wp_root
       (emptyBktVal (zero_val InBucket))
       (Src.own DFrac.discard) (Src.own DFrac.discard) (Src.own DFrac.discard)
       (W64 0) (W32 1) hnc.1 hnc.2.1 hnc.2.2.2.1 hnc.2.2.2.2.2.1 (by simpa using hpg3)
-      (by omega) (by omega) (by intro h; cases h)
-      (by intro h; cases h) (by intro h; cases h) Hbase3
+      (by omega) (by omega) (Src.live_own _)
+      (Src.live_own _) (by intro h; cases h) Hbase3
     $$ [Hno Hcv Q2 Hmeta Hmv] as ⟨%sl, %ins', Hno, Hcv, Q2, Hmeta, Hmv⟩
   · iframe; iframe #; unfold srcOwn; simp only; unfold emptyBktVal; iframe #
   have hpage : B3.bv.page' = null :=
@@ -459,6 +459,10 @@ theorem Bucket.CreateBucket.wp_root
     rw [if_pos Hroot1, Htx3, hpage]
     iframe
   · iframe
+  ihave Hsk := stl_setNode_sub r true 1 (X3.setNode X.rl l (rl.withEnts sl ins'
+      (wsPutAt rl.ws n (createEnt n (zero_val InBucket))))) HB3 Hrl _
+      (fun w hw => (Write.mem_wsPutAt' hw).imp id (fun h => by subst h; simp [createEnt, srcAt]))
+      rfl $$ Hsk
   ihave Hw := Hclose $$ %(X3.setNode X.rl l (rl.withEnts sl ins'
       (wsPutAt rl.ws n (createEnt n (zero_val InBucket))))) [] Hh Hcv Hsk
   · ipureintro; rw [setNode_eq X3 X.rl l B3 _ HB3]; exact ⟨rfl, rfl, rfl⟩
@@ -491,7 +495,7 @@ theorem Bucket.CreateBucket.wp_root
   have hhg4 : ∀ c', R4.bm !! n = some c' → X4.handles !! c' = some (n, T.gen n) :=
     fun c' h => hgens4.2.1 n c' (by unfold bktLoc; rw [hrl4, hR4]; exact h)
   wp_apply hBw K tx r true X4 X.rl R4 nk n (KeyR.heap DFrac.discard) (T.gen n) hR4 hloc4 hpm4 hwrt4
-    hhg4 $$ [Hw] as %b ⟨%X', Hw, -, Hcf, %Hpost⟩
+    hhg4 (KeyR.at_heap _ _) $$ [Hw] as %b ⟨%X', Hw, -, Hcf, %Hpost⟩
   · unfold keyR; iframe; iexact Hnk
   have hin4 : (wtxData X4) !! n = some ∅ := by rw [hd4]; exact GMap.lookup_insert _ _ _
   rcases Hpost with ⟨-, -, hnone⟩ | ⟨hbn, hcase, hok'⟩

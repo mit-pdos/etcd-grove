@@ -146,7 +146,7 @@ theorem wtxW_sort_acc (K : BC) (tx : Loc) (r : TxReg) (m : Bool) (X : WX) (bl : 
     (hlive : n ∈ X.live) :
     wtxW (GF := GF) K tx r m X ⊢ objOwn X.v n (DFrac.own 1) true (.node bl rn) ∗
       objOwn X.v bl (DFrac.own 1) (decide (bl ∈ X.liveB)) (.bkt B) ∗ sortQ X n ∗
-      (∀ r', ⌜r'.nv.parent' ≠ n⌝ -∗ objOwn X.v n (DFrac.own 1) true (.node bl r') -∗
+      (∀ r', ⌜r'.nv.parent' ≠ n⌝ -∗ ⌜r'.ws = rn.ws⌝ -∗ objOwn X.v n (DFrac.own 1) true (.node bl r') -∗
         objOwn X.v bl (DFrac.own 1) (decide (bl ∈ X.liveB)) (.bkt B) -∗ sortQ X n -∗
         wtxW K tx r m (X.setNode bl n r')) := by
   iintro Hw
@@ -161,8 +161,9 @@ theorem wtxW_sort_acc (K : BC) (tx : Loc) (r : TxReg) (m : Bool) (X : WX) (bl : 
   iframe Hm Hv
   isplitr
   · ipureintro; exact ⟨Hok.2.1, Hbase⟩
-  iintro %r' %Hpar Hno Hbo ⟨-, Hm, Hv⟩
+  iintro %r' %Hpar %Hws Hno Hbo ⟨-, Hm, Hv⟩
   ihave Hh := Hback $$ %r' %Hpar Hno Hbo Hm
+  ihave Hst := stl_setNode_ws r m 1 (X.setNode bl n r') hb hr r' Hws rfl $$ Hst
   iapply Hclose $$ %(X.setNode bl n r') [] Hh Hv Hst
   ipureintro
   refine ⟨WX.v_setNode X bl n r', WX.setNode_handles X bl n r', ?_⟩
@@ -199,7 +200,7 @@ theorem sortKid_obj {X : WX} {bl n c : Loc} (hd : objsDisj X.t) (hk : sortKid X 
 theorem objsBut_kid_src (X : WX) (bl n c : Loc) (hd : objsDisj X.t) (hF : liveFresh X)
     (hk : sortKid X bl n c) :
     objsBut (GF := GF) X n ⊢ objsBut X n ∗
-      ∃ src : Src, ⌜src ≠ Src.stale⌝ ∗ srcOwn X.v (kidKs X c) src (kidFk X c) := by
+      ∃ src : Src, ⌜src.live⌝ ∗ srcOwn X.v (kidKs X c) src (kidFk X c) := by
   obtain ⟨B, rc, hB, hns, ho, hws⟩ := sortKid_obj hd hk
   have hne := hk.1
   have hl := hk.2.1

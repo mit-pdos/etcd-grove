@@ -55,8 +55,8 @@ private theorem bbolt.kvGlue_DB__Close
     · iframe Hst Hh
     unfold dbRestF
     icases Hrest with ⟨%i, #Hino, Hcl, -⟩
-    have h2 := h' bbolt.CloseHold.caller db γ i D
-    simp only [bbolt.closeHold, bbolt.closeGot, bbolt.closeErr] at h2
+    have h2 := h' (bbolt.CloseHold.caller false) db γ i D
+    simp only [bbolt.closeHold, bbolt.closeGot, bbolt.closeErr, Bool.false_eq_true, ↓reduceIte] at h2
     wp_apply h2 $$ [$Hdb $Hino $Hst $Hcl] as %err Hres
     icases Hres with (⟨%He, Hf⟩ | %Hbad)
     rotate_left

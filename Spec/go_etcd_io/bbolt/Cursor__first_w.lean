@@ -40,7 +40,7 @@ abbrev Cursor.first_w.specQ : Prop :=
       ∃ (stk' : GoSlice) (els' : List elemRef) (nl' : Loc → Option (Loc × Nat)) (ipg : List w8),
       wtxWQ K tx r m q X ∗ c ↦ Cursor.mk bl stk' ∗ stk' ↦* els' ∗
       ownSliceCap elemRef stk' (DFrac.own 1) ∗ wStkOwn r nl' X.v rt ipg els' ∗
-      ⌜wCurAt S.isRoot nl' X.v (wEs X S) bl rt ipg els' (some 0)⌝ ∗ wEntKV S.isRoot X.v (wEs X S) 0 k vl fl }}
+      ⌜wCurAt S.isRoot nl' X.v (wEs X S) bl rt ipg els' (some 0)⌝ ∗ wEntKV S.isRoot X.v (wEs X S) 0 k vl fl r.n.loan }}
 
 end spec
 

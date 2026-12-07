@@ -87,7 +87,7 @@ theorem DB.beginTx.wp_proof (wp_meta : DB.meta.spec (GF := GF) (hG := hG))
   ihave #Hpool : threadPool.isThreadPoolL (poolN K.N) K.B.lvl K.B.pool (rdPair K.B K.db K.sp) $$ []
   · unfold BC.full isBoltP; icases Hfull with ⟨-, -, $, -⟩
   ihave #Hshot : opnShot K.B $$ []
-  · unfold BC.full isBoltP; icases Hfull with ⟨-, -, -, $⟩
+  · unfold BC.full isBoltP; icases Hfull with ⟨-, -, -, $, -⟩
   ihave #Hcore' : isBoltCoreP K.B K.N K.db K.p K.sp K.t0 $$ []
   · unfold BC.core; iexact Hcore
   unfold isBoltCoreP
@@ -231,7 +231,7 @@ theorem DB.beginTx.wp_proof (wp_meta : DB.meta.spec (GF := GF) (hG := hG))
   ihave ⟨Hv1, Hv2⟩ := (ghostVar_split_half n.v 1 _).1 $$ Hv
   ihave ⟨Hd1, Hd2⟩ := (ghostVar_split_half n.done 1 false).1 $$ Hdone
   imod txs_register K.B K.N K.p K.sp K.t0 ⊤ CoPset.subseteq_top «$r0_ptr»
-    ⟨K.db, n, false, .loan⟩ _ $$ [Hti Hdb stats Hv1 Hd1 Hd2 Hrl Hloan Hstok Hrds Hrbk]
+    ⟨K.db, n, false, .loan, 1⟩ _ $$ [Hti Hdb stats Hv1 Hd1 Hd2 Hrl Hloan Hstok Hrds Hrbk]
     with ⟨#Hreg, Hdb⟩
   · iframe Hti Hdb stats Hd2
     isplitl [Hv1 Hd1 Hrl Hloan Hstok Hrds]

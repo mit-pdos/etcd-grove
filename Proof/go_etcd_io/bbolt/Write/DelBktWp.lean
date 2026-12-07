@@ -246,7 +246,7 @@ theorem Bucket.DeleteBucket.wp_root
   try wp_auto
   have hloc := PubW.bktLocalOK_of_wOK X hok X.rl R hR
   have hpm := PubW.pmFresh_of_wOK X hok
-  wp_apply hSeek K tx r false X X.rl cur stk [] nk n (KeyR.heap DFrac.discard) hloc hpm
+  wp_apply hSeek K tx r false X X.rl cur stk [] nk n (KeyR.heap DFrac.discard) hloc hpm (KeyR.at_heap _ _)
     $$ [Hw Hcu Hs Hscap] as %k %vl %fl ⟨%stk', %els, %pids, Hw, Hcu, Hs, Hscap, -, %Hrt, Hkv⟩
   · iframe; unfold keyR; iexact Hnk
   obtain ⟨Hp, Hr⟩ := Hrt
@@ -288,7 +288,7 @@ theorem Bucket.DeleteBucket.wp_root
       obtain ⟨hlks, -⟩ := WOpen.leaf_live X X.rl R hR hloc p hpI ws hL w hwm
       icases wtxW_cells_acc K tx r false X $$ Hw with ⟨%Hbase, Hcells, Hwbc⟩
       icases viewCells_src_acc wq X.v Hbase k _ w.key
-        (WOpen.leafSrc_live X X.rl R hR hloc _ hlks) $$ [Hcells] with ⟨%dk, Hkk, Hcb⟩
+        (WOpen.leafSrc_live' X X.rl R hR hloc _ hlks) $$ [Hcells] with ⟨%dk, Hkk, Hcb⟩
       · iframe; iframe #
       iexists w.key, dk
       iframe Hkk
@@ -362,7 +362,7 @@ theorem Bucket.DeleteBucket.wp_root
   -- `child := b.Bucket(newKey)`
   have hhg : ∀ c', R.bm !! n = some c' → X.handles !! c' = some (n, T.gen n) :=
     fun c' h => hgens.2.1 n c' (by unfold bktLoc; rw [hR]; exact h)
-  wp_apply hBw K tx r false X X.rl R nk n (KeyR.heap DFrac.discard) (T.gen n) hR hloc hpm hwrt hhg
+  wp_apply hBw K tx r false X X.rl R nk n (KeyR.heap DFrac.discard) (T.gen n) hR hloc hpm hwrt hhg (KeyR.at_heap _ _)
     $$ [Hw] as %cb ⟨%X1, Hw, -, -, %Hpost⟩
   · unfold keyR; iframe; iexact Hnk
   rcases Hpost with ⟨-, -, hnone⟩ | ⟨hbn, hcase, hok'⟩
@@ -502,7 +502,7 @@ theorem Bucket.DeleteBucket.wp_root
   · unfold keyR; iexact Hnk
   try wp_auto
   wp_apply hDel X6.v l X.rl rl wq nk n (KeyR.heap DFrac.discard) hnc.2.1 hnc.2.2.2.1
-    hnc.2.2.2.2.2.1 Hbase6 $$ [Hno Hcv Hkr] as ⟨Hpost, Hcv, -⟩
+    hnc.2.2.2.2.2.1 Hbase6 (KeyR.plain_heap _) $$ [Hno Hcv Hkr] as ⟨Hpost, Hcv, -⟩
   · iframe; try iframe #
   icases Hpost with (⟨%Hnf, -⟩ | ⟨-, %sl, Hno⟩)
   · exact absurd hfd Hnf
@@ -513,6 +513,9 @@ theorem Bucket.DeleteBucket.wp_root
   · iexact Hno
   · iexact Hbo
   · iexact Hf
+  ihave Hsk := stl_setNode_sub r _ 1
+    (X6.setNode X.rl l (rl.withEntsU sl (rl.ins.eraseIdx (wsIdx rl.ws n)) (wsDelAt rl.ws n) true))
+    HB6 Hrl _ (fun w hw => Or.inl ((Write.wsDelAt_sublist rl.ws n).subset hw)) rfl $$ Hsk
   ihave Hw := Hclose $$
     %(X6.setNode X.rl l (rl.withEntsU sl (rl.ins.eraseIdx (wsIdx rl.ws n)) (wsDelAt rl.ws n) true))
     [] Hh Hcv Hsk

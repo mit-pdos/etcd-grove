@@ -51,7 +51,7 @@ theorem storage.costTxn_wp
     ∀ (n : Nat) (r : Loc) (cs : List CmpModel) (ts es : List TxnOp),
       sizeOf ts + sizeOf es < n →
       {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage ∗ ⌜r ≠ null⌝ ∗
-          txn.txnFieldsIs r cs ts es }}
+          txn.txnFieldsIs0 r cs ts es }}
         (App (Val (@! storage.costTxn)) (Val #r))
       {{ (c : w64), RET #c; True }} := by
   intro n
@@ -62,7 +62,7 @@ theorem storage.costTxn_wp
   -- one operation of a branch (`costTxnReq`, inlined)
   have hreq : ∀ (p : Loc) (op : TxnOp), sizeOf op ≤ sizeOf ts + sizeOf es →
       {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage ∗
-          txn.requestOpIs p op }}
+          txn.requestOpIs0 p op }}
         (App (Val (@! storage.costTxnReq)) (Val #p))
       {{ (c : w64), RET #c; True }} := by
     intro p op hop
@@ -100,7 +100,7 @@ theorem storage.costTxn_wp
         try wp_auto
         iapply HΦ; itrivial
   wp_start as ⟨%Hrnn, #Hf⟩
-  iunfold txn.txnFieldsIs at Hf
+  iunfold txn.txnFieldsIs0 at Hf
   icases Hf with ⟨%csl, %ssl, %fsl, %cps, %sps, %fps, #Hc, #Hcs, #Hcm, #Hs, #Hss, #Hsm, #Hfl, #Hfs, #Hfm⟩
   ihave %Hslen := ownSlice_len _ _ _ $$ Hss
   ihave %Hflen := ownSlice_len _ _ _ $$ Hfs
@@ -122,7 +122,7 @@ theorem storage.costTxn_wp
       ite_true]
     wp_apply wp_load_slice_index ssl (sint.Z k) sps DFrac.discard p hk0 $$ [Hss] as -
     · iframe Hss; ipureintro; exact Hp_lookup
-    ihave ⟨%op, %Hop, #Hp⟩ := txn.requestOpsIs_elem sps ts (sint.nat k) p Hp_lookup $$ Hsm
+    ihave ⟨%op, %Hop, #Hp⟩ := txn.requestOpsIs0_elem sps ts (sint.nat k) p Hp_lookup $$ Hsm
     have hle : sizeOf op ≤ sizeOf ts + sizeOf es := by
       have := List.sizeOf_lt_of_mem (List.mem_of_getElem? Hop); omega
     try wp_auto
@@ -152,7 +152,7 @@ theorem storage.costTxn_wp
       ite_true]
     wp_apply wp_load_slice_index fsl (sint.Z k) fps DFrac.discard p hk0 $$ [Hfs] as -
     · iframe Hfs; ipureintro; exact Hp_lookup
-    ihave ⟨%op, %Hop, #Hp⟩ := txn.requestOpsIs_elem fps es (sint.nat k) p Hp_lookup $$ Hfm
+    ihave ⟨%op, %Hop, #Hp⟩ := txn.requestOpsIs0_elem fps es (sint.nat k) p Hp_lookup $$ Hfm
     have hle : sizeOf op ≤ sizeOf ts + sizeOf es := by
       have := List.sizeOf_lt_of_mem (List.mem_of_getElem? Hop); omega
     try wp_auto
@@ -182,7 +182,7 @@ theorem storage.BackendQuota.Cost.wp_proof
     try wp_auto
     iapply HΦ; itrivial
   · wp_auto
-    iunfold txn.txnRequestIs at Hr
+    iunfold txn.txnRequestIs0 at Hr
     icases Hr with ⟨%Hnn, #Hf⟩
     wp_apply (storage.costTxn_wp hPut hTxn _ r m.cmps m.thenOps m.elseOps (Nat.lt_succ_self _))
       $$ [] as %c -

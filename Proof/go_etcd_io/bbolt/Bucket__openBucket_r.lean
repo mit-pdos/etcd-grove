@@ -41,7 +41,7 @@ theorem Bucket.openBucket_r.wp_proof (hcl : cloneBytes.spec (GF := GF) (hG := hG
   icases rdTxK_writable_acc K tx src q T v $$ Hk with ⟨%dw, Hw, Hwb⟩
   icases src_openParts v Hbase value vsr cv hvs h16 $$ Hv with ⟨#Hop, %Hvp⟩
   wp_auto
-  ihave %Hvl := srcOwn_len_r v value vsr cv hvs $$ Hv
+  ihave %Hvl := srcOwn_len_r v value vsr cv hvs.1 $$ Hv
   wp_func_call; wp_call
   wp_auto
   have hvlen : 16 ≤ sint.Z value.len := by
@@ -71,7 +71,7 @@ theorem Bucket.openBucket_r.wp_proof (hcl : cloneBytes.spec (GF := GF) (hG := hG
     ipersist Hcl
     try wp_auto
     ihave %Hcll := ownSlice_len _ _ _ $$ Hcl
-    icases src_openParts v Hbase cl (Src.own DFrac.discard) cv (by intro h; cases h) h16 $$ [Hcl]
+    icases src_openParts v Hbase cl (Src.own DFrac.discard) cv (Src.live_own _) h16 $$ [Hcl]
       with ⟨#Hop, %Hvp⟩
     · unfold srcOwn; iexact Hcl
     clear hvlen Hvl

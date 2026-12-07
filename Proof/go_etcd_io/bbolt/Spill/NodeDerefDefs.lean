@@ -85,7 +85,9 @@ theorem node.dereference.wp_aux (hK : internal.common.Inode.Key.spec (GF := GF) 
   iintro %K %tx %r %m %X %bl %n %B %Hh %Φ Hw HΦ
   obtain ⟨HB, Hn, Hlive, Hpre, Hfresh⟩ := Hh
   obtain ⟨rn, Hrn⟩ := Option.isSome_iff_exists.1 Hn
-  icases wtxW_open K tx r m X $$ Hw with ⟨#Hpk, #Hcore, #Hreg, Hh, Hv, Hst, Hclose⟩
+  icases wtxW_open K tx r m X $$ Hw with ⟨#Hpk, #Hcore, #Hreg, Hh, Hv, ⟨Hst, Hln⟩, Hclose⟩
+  iunfold loanL at Hln
+  icases Hln with ⟨%Hla, Hln⟩
   ihave %Hok := wtxHeap_heapOK tx _ X $$ Hh
   have Hobj := objs_node X.t bl B n rn Hok.2.1 HB Hrn
   have Hnode : X.node bl n = some rn := by simp [WX.node, HB, Hrn]
@@ -114,7 +116,7 @@ theorem node.dereference.wp_aux (hK : internal.common.Inode.Key.spec (GF := GF) 
     ipureintro; exact Or.inl ⟨Hif, Hif⟩
   · have Hkne := Hif
     rw [if_pos (show True ∧ rn.nv.key' ≠ slice.nil from ⟨trivial, Hif⟩)]
-    ihave %Hkl := srcOwn_len X.v rn.nv.key' rn.ksrc rn.key (Hrnf.2 Hif) $$ Hkey
+    ihave %Hkl := srcOwn_len X.v rn.nv.key' rn.ksrc rn.key (Hrnf.2 Hif).1 $$ Hkey
     have Hkpos : 0 < rn.key.length := by
       rcases Hrnl.2.2.1 with h | h
       · exact absurd h Hif
@@ -162,7 +164,8 @@ theorem node.dereference.wp_aux (hK : internal.common.Inode.Key.spec (GF := GF) 
       "Hins" ∷ rn.nv.inodes' ↦* (insD ++ rn.ins.drop j) ∗
       "HwsD" ∷ ([∗list] it;w ∈ insD;wsD, wOwn X.v true it w) ∗
       "Hws" ∷ ([∗list] it;w ∈ rn.ins.drop j;rn.ws.drop j, wOwn X.v true it w) ∗
-      "Hv" ∷ viewCells wq X.v ∗ "inodes" ∷ n.[node, go!"inodes"] ↦ rn.nv.inodes' ∗
+      "Hv" ∷ viewCells wq X.v ∗ "Hln" ∷ loanAuth r.n.loan 1 ∗
+      "inodes" ∷ n.[node, go!"inodes"] ↦ rn.nv.inodes' ∗
       "n" ∷ n_ptr ↦ n ∗
       "%Hj" ∷ ⌜j ≤ rn.ins.length ∧ insD.length = j ∧ wsD.map wDat = (rn.ws.take j).map wDat ∧
         ∀ w ∈ wsD, w.ks = Src.heap ∧ w.vs = Src.heap⌝ : IProp GF)
@@ -205,7 +208,7 @@ theorem node.dereference.wp_aux (hK : internal.common.Inode.Key.spec (GF := GF) 
     have Hwm : w ∈ rn.ws := List.mem_of_getElem? Hw_lookup
     have Hwl := Hrnf.1 w Hwm
     have Hwk := Hrnl.2.1 w Hwm
-    ihave %Hkl := srcOwn_len X.v it.key' w.ks w.key Hwl.1 $$ Hik
+    ihave %Hkl := srcOwn_len X.v it.key' w.ks w.key Hwl.1.1 $$ Hik
     ihave %Hvl := srcOwn_len X.v it.value' w.vs w.value Hwl.2 $$ Hiv
     wp_apply hK $$ [$Hit] as Hit
     try wp_auto
@@ -239,7 +242,8 @@ theorem node.dereference.wp_aux (hK : internal.common.Inode.Key.spec (GF := GF) 
     try wp_auto
     wp_apply hV $$ [$Hit] as Hit
     try wp_auto
-    wp_apply wp_copy_kept wq X.v vv it.value' w.vs w.value Hwl.2 $$ [Hvv Hv Hiv] as %c2 ⟨Hvv, Hv⟩
+    wp_apply wp_copy_keptV r.n.loan wq 1 X.v vv it.value' w.vs w.value Hwl.2
+      (Hla bl B n rn HB Hrn w Hwm) $$ [Hvv Hv Hln Hiv] as %c2 ⟨Hvv, Hv, Hln⟩
     · iframe
     imod ownSlice_persist vv _ _ $$ Hvv with #Hvv
     try wp_auto
@@ -298,8 +302,15 @@ theorem node.dereference.wp_aux (hK : internal.common.Inode.Key.spec (GF := GF) 
         iexact Hk1
     have HX1 : derefStep X (X.setNode bl n (rn.derefTo k1 insD wsD)) :=
       derefStep_setNode X bl n B rn _ HB Hrn (Or.inr Hr1)
-    ihave Hw := Hclose $$ %(X.setNode bl n (rn.derefTo k1 insD wsD)) [] Hh Hv Hst
+    ihave Hw := Hclose $$ %(X.setNode bl n (rn.derefTo k1 insD wsD)) [] Hh Hv [Hst Hln]
     · ipureintro; exact ⟨HX1.1, HX1.2.2.1, by rw [HX1.2.2.2.1, HX1.2.2.2.2.2.1]⟩
+    · iframe Hst
+      unfold loanL
+      iframe Hln
+      ipureintro
+      refine loansAt_setNode Hla bl n _ fun w hw => ?_
+      simp only [NRec.derefTo] at hw
+      rw [(Hj.2.2.2 w hw).2]; simp [srcAt, Src.heap]
     ihave IH3 : (∃ (i : Nat) (Xi : WX) (cv : Loc),
         "i" ∷ i_ptr ↦ W64 (i : Int) ∗ "child" ∷ child_ptr ↦ cv ∗ "Hw" ∷ wtxW K tx r m Xi ∗
         "%Hi" ∷ ⌜i ≤ rn.cs.length ∧ derefStep X Xi ∧
@@ -327,7 +338,7 @@ theorem node.dereference.wp_aux (hK : internal.common.Inode.Key.spec (GF := GF) 
     have HpreI := derefPre_step HXi Hpre
     have HfreshI := liveFresh_step HXi Hfresh
     have Hch : ri.nv.children' = rn.nv.children' := by rw [Hnv]
-    icases wtxW_open K tx r m Xi $$ Hw with ⟨-, -, -, Hh, Hv, Hst, Hclose⟩
+    icases wtxW_open K tx r m Xi $$ Hw with ⟨-, -, -, Hh, Hv, ⟨Hst, Hln⟩, Hclose⟩
     icases wtxHeap_node_peek tx _ Xi bl n Bi ri HBi Hri Hlive' $$ Hh with ⟨Ho, Hhb⟩
     unfold objOwn
     icases Ho with ⟨Hn, Hins, Hcap, Hws, Hcs, Hcsc, Hkey⟩
@@ -352,8 +363,9 @@ theorem node.dereference.wp_aux (hK : internal.common.Inode.Key.spec (GF := GF) 
       rw [list_set_lookup_self _ _ _ (by simpa using Hc_lookup)]
       ihave Hh := Hhb $$ [Hn Hins Hcap Hws Hcs Hcsc Hkey]
       · iframe
-      ihave Hw := Hclose $$ %Xi [] Hh Hv Hst
+      ihave Hw := Hclose $$ %Xi [] Hh Hv [Hst Hln]
       · ipureintro; exact ⟨rfl, rfl, rfl⟩
+      · iframe
       have Hcm : c ∈ ri.cs := by rw [Hcseq]; exact List.mem_of_getElem? Hc_lookup
       obtain ⟨Hcl, Hcn⟩ := (HpreI.1 bl Bi n ri HBi Hri Hlive').2.2.2 c Hcm
       have Hcpre : Xi.t.bs !! bl = some Bi ∧ (Bi.ns !! c).isSome ∧ c ∈ Xi.live ∧ derefPre Xi ∧
@@ -424,8 +436,9 @@ theorem node.dereference.wp_aux (hK : internal.common.Inode.Key.spec (GF := GF) 
       ihave Hh := Hbb $$ [Hb1 Hbtx Hb3]
       · dsimp only
         iframe
-      ihave Hw := Hclose $$ %Xi [] Hh Hv Hst
+      ihave Hw := Hclose $$ %Xi [] Hh Hv [Hst Hln]
       · ipureintro; exact ⟨rfl, rfl, rfl⟩
+      · iframe
       iapply HΦ
       iframe
       ipureintro

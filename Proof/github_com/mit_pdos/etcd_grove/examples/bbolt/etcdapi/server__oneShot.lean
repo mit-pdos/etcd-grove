@@ -61,10 +61,19 @@ theorem server.oneShot.wp_proof
   icases (threadTokFrom_lend12 h3).1 $$ Htt with ⟨H1, H2, H3⟩
   ihave H1 : levelTok c.γ.lvl $$ [H1]
   · rw [hγ.2]; iexact H1
+  -- a share of the writer right, for a writable transaction (R4-A: `srvWrShare`)
+  iapply (wp_ncfupd _ _ (by rfl))
+  unfold ncfupd
+  iintro Hnc
+  ihave Hsh := srvWrShare g sn c q.half $$ [$Hsrv $Hcell]
+  imod Hsh $$ Hnc with ⟨Hnc, Hcell, %qw, Hwr⟩
+  imodintro
+  iframe Hnc
   -- what `Begin` takes, and what stays here, by the transaction's kind
-  ihave Hpk : (if w then emp else iprop(levelTok c.γ.lvl ∗ readAUOf c.γ (readPost sn g c q.half tok))) ∗
+  ihave Hpk : (if w then bbolt.boltWr c.γ qw false
+        else iprop(levelTok c.γ.lvl ∗ readAUOf c.γ (readPost sn g c q.half tok))) ∗
       (if w then iprop(srvCell sn q.half (.live c) ∗ lpR tok ∗ levelTok c.γ.lvl) else emp)
-      $$ [Hcell Hlp H1]
+      $$ [Hcell Hlp H1 Hwr]
   · cases w
     · isimp only [Bool.false_eq_true, ↓reduceIte]
       iframe H1
@@ -74,7 +83,7 @@ theorem server.oneShot.wp_proof
       iframe
   icases Hpk with ⟨Hpre, Hkeep⟩
   try wp_auto
-  wp_apply (hBegin true db c.γ w (readPost sn g c q.half tok)) $$ [Hbolt Hpre] as %tx %err Hpost
+  wp_apply (hBegin true db c.γ w (readPost sn g c q.half tok) qw false) $$ [Hbolt Hpre] as %tx %err Hpost
   · iframe Hbolt Hpre
   icases Hpost with (⟨%Herr, #Htxdb, %D, Htx⟩ | ⟨⟨%Herr, %Htx0⟩, -, Hback⟩)
   · -- `Begin` succeeded: the LP, the data's facts
@@ -103,6 +112,7 @@ theorem server.oneShot.wp_proof
         iframe Hdur Hτ
         ipureintro; exact ⟨hD.1, hv⟩
       · isimp only [↓reduceIte] at Htx
+        icases Htx with ⟨Htx, -⟩
         isimp only [↓reduceIte] at Hkeep
         isimp only [↓reduceIte]
         icases Hkeep with ⟨Hcell, Hlp, H1⟩

@@ -205,7 +205,7 @@ theorem bktLocalOK_putOpened (X : WX) (bl l : Loc) (B : BRec) (r : NRec) (s : Go
     (ins : List Inode) (k : List w8) (e : WEntry) (hb : bktLocalOK X bl)
     (hB : X.t.bs !! bl = some B) (hr : B.ns !! l = some r) (hlf : r.nv.isLeaf' = true)
     (hf : wsFound r.ws k) (hek : e.key = k) (hop : opened B k)
-    (hvs : e.vs = Src.view ∨ e.vs = Src.own DFrac.discard) (hks : e.ks ≠ Src.stale)
+    (hvs : e.vs = Src.view ∨ e.vs = Src.own DFrac.discard) (hks : e.ks.live)
     (hpg : e.pgid = W64 0) (hins : ins.length = r.ws.length) :
     bktLocalOK (X.setNode bl l (r.withEnts s ins (wsPutAt r.ws k e))) bl := by
   have hb' := hb

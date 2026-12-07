@@ -290,19 +290,21 @@ theorem rKV_curAt (γ : BoltName) (tx : Loc) (r : TxReg) (v : View) (bv : List w
     · ipureintro; exact hk
     isplitr
     · cases ks with
-      | stale => exact absurd rfl hks
+      | stale => exact absurd rfl hks.1
+      | loan γ j => exact absurd rfl (hks.2 γ j)
       | own d => unfold srcOwn; ileft; iexact Hks
       | view =>
         unfold srcOwn
         icases Hks with %Hin
-        iright; iexists r, v; iframe #; ipureintro; exact Hin
+        iright; ileft; iexists r, v; iframe #; ipureintro; exact Hin
     · cases vs with
-      | stale => exact absurd rfl hvs
+      | stale => exact absurd rfl hvs.1
+      | loan γ j => exact absurd rfl (hvs.2 γ j)
       | own d => unfold srcOwn; ileft; iexact Hvs
       | view =>
         unfold srcOwn
         icases Hvs with %Hin
-        iright; iexists r, v; iframe #; ipureintro; exact Hin
+        iright; ileft; iexists r, v; iframe #; ipureintro; exact Hin
   · ipureintro; exact hfl
 
 /-- An entry of `rEnts` is an entry of one of the bucket's leaves. -/
@@ -356,12 +358,13 @@ theorem rKV_pub (γ : BoltName) (tx : Loc) (r : TxReg) (v : View) (bv : List w8)
     · ipureintro; exact hk
     isplitr
     · cases ks with
-      | stale => exact absurd rfl hks
+      | stale => exact absurd rfl hks.1
+      | loan γ j => exact absurd rfl (hks.2 γ j)
       | own d => unfold srcOwn; ileft; iexact Hks
       | view =>
         unfold srcOwn
         icases Hks with %Hin
-        iright; iexists r, v; iframe #; ipureintro; exact Hin
+        iright; ileft; iexists r, v; iframe #; ipureintro; exact Hin
     · ileft; iapply (ownSlice_nil (V := w8) (GF := GF) DFrac.discard)
 
 /-- **A reader cursor's move result as the public `curAt`** (`rCurKV` at `s`): the entry `s` of

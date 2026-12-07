@@ -110,7 +110,7 @@ theorem backend.batchTx.UnsafeDelete.wp_proof
     ⟨%db, %lg, %h, #Hbe, #Hlg, #Hlgn, #-, #-, #-, #-, #-, %HP⟩
   · iframe #
   unfold btW
-  icases Hw with ⟨Htx, Hpend, ⟨%G, Hwtx⟩⟩
+  icases Hw with ⟨Htx, Hpend, ⟨%G, Hwtx, #Hwr⟩⟩
   unfold isBucket
   icases Hbk with ⟨%bo, %Hbo, #-, #HName, #-⟩
   subst Hbo
@@ -144,6 +144,7 @@ theorem backend.batchTx.UnsafeDelete.wp_proof
   iframe
   iexists G
   iframe
+  with_unfolding_all iexact Hwr
 
 end proof
 

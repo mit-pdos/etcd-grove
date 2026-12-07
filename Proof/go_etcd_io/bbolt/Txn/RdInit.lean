@@ -54,7 +54,7 @@ theorem rdTxK_intro (K : BC) (tx : Loc) (src : PairSrc) (n : TxNames) (C : Commi
     (hpgb : ∀ id pg, C.pages !! id = some pg → (id + 1) * 4096 ≤ l)
     (htx1 : 1 ≤ C.txid) (hhwm : C.hwm * 4096 ≤ 0xFFFFFFFFFFFF) (fx : Option (Nat × List w8))
     (hfx : fxOK C fx) :
-    reg tx K.B ⟨K.db, n, false, src⟩ ∗ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt ∗
+    reg tx K.B ⟨K.db, n, false, src, 1⟩ ∗ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt ∗
       K.core ∗
       ghostVar n.v (1 : Qp).half (((false, (View.ofC b C).data, (View.ofC b C).data, ∅) : TxViewC),
         TxX.rd (View.ofC b C) (metaOf (C.slot C.txid)) k) ∗
@@ -80,7 +80,7 @@ theorem rdTxK_intro (K : BC) (tx : Loc) (src : PairSrc) (n : TxNames) (C : Commi
     $$ [Hmt]
   · rw [DFrac.op_own, Qp.half_add_half]; iexact Hmt
   imod dghostVar_persist n.mg _ () $$ Hmt1 with #Hmd
-  ihave Hmg : mgOwn (GF := GF) ⟨K.db, n, false, src⟩ tx 1 false $$ [Hmg Hmt2]
+  ihave Hmg : mgOwn (GF := GF) ⟨K.db, n, false, src, 1⟩ tx 1 false $$ [Hmg Hmt2]
   · unfold mgOwn
     simp only [Bool.false_eq_true, ↓reduceIte]
     iframe; iframe #
@@ -100,7 +100,7 @@ theorem rdTxK_intro (K : BC) (tx : Loc) (src : PairSrc) (n : TxNames) (C : Commi
   iStructNamed Hrt
   imodintro
   unfold rdTxK
-  iexists ⟨K.db, n, false, src⟩, ((false, (View.ofC b C).data, (View.ofC b C).data, ∅) : TxViewC),
+  iexists ⟨K.db, n, false, src, 1⟩, ((false, (View.ofC b C).data, (View.ofC b C).data, ∅) : TxViewC),
     metaOf (C.slot C.txid), k
   isplitr
   · ipureintro; exact ⟨(ofC_ro _).symm, rfl, rfl, rfl⟩

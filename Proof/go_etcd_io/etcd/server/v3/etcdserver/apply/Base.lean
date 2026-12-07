@@ -857,6 +857,14 @@ theorem authErrVarNames_sub {g : GoString} (h : g ∈ authErrVarNames) :
     g ∈ (go_etcd_io.etcd.server.v3.auth.authErrMsgs).map Prod.fst :=
   (mem_authErrVarNames.1 h).1
 
+/-- **An auth variable other than `ErrAuthNotEnabled` has another message** (#84 part 2 F1): what tells
+its cell from `ErrAuthNotEnabled`'s. -/
+theorem authErrMsgs_msg_ne_ANE {g m : GoString} (hmem : (g, m) ∈ go_etcd_io.etcd.server.v3.auth.authErrMsgs)
+    (hg : g ≠ go_etcd_io.etcd.server.v3.auth.ErrAuthNotEnabled) : m ≠ go!"auth: authentication is not enabled" := by
+  simp only [go_etcd_io.etcd.server.v3.auth.authErrMsgs, List.mem_cons, Prod.mk.injEq, List.not_mem_nil, or_false] at hmem
+  rcases hmem with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;>
+    first | exact absurd rfl hg | decide
+
 /-- `g ≠ ErrAuthNotEnabled` for one of the auth package's variable names: unfold the names (string
 literals) and decide (#84 part 2 (A)). -/
 macro "auth_name_ne" : tactic => `(tactic| (simp only [ne_eq, go_etcd_io.etcd.server.v3.auth.ErrRootUserNotExist, go_etcd_io.etcd.server.v3.auth.ErrRootRoleNotExist, go_etcd_io.etcd.server.v3.auth.ErrUserAlreadyExist, go_etcd_io.etcd.server.v3.auth.ErrUserEmpty, go_etcd_io.etcd.server.v3.auth.ErrUserNotFound, go_etcd_io.etcd.server.v3.auth.ErrRoleAlreadyExist, go_etcd_io.etcd.server.v3.auth.ErrRoleNotFound, go_etcd_io.etcd.server.v3.auth.ErrRoleEmpty, go_etcd_io.etcd.server.v3.auth.ErrPermissionNotGiven, go_etcd_io.etcd.server.v3.auth.ErrAuthFailed, go_etcd_io.etcd.server.v3.auth.ErrNoPasswordUser, go_etcd_io.etcd.server.v3.auth.ErrPermissionDenied, go_etcd_io.etcd.server.v3.auth.ErrRoleNotGranted, go_etcd_io.etcd.server.v3.auth.ErrPermissionNotGranted, go_etcd_io.etcd.server.v3.auth.ErrAuthNotEnabled, go_etcd_io.etcd.server.v3.auth.ErrAuthOldRevision, go_etcd_io.etcd.server.v3.auth.ErrInvalidAuthToken, go_etcd_io.etcd.server.v3.auth.ErrInvalidAuthOpts, go_etcd_io.etcd.server.v3.auth.ErrInvalidAuthMgmt]; decide))

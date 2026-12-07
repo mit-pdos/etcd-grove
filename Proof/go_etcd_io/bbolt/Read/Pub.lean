@@ -107,15 +107,16 @@ variable [package_sem : go_etcd_io.bbolt.Assumptions]
 the view's), and back (`bytes.Equal(key, k)` after a search). -/
 theorem rd_keyR_src_acc (K : BC) (tx : Loc) (src : PairSrc) (q : Qp) (T : TxView) (v : View)
     (key : GoSlice) (kr : KeyR) (kb : List w8) (s : GoSlice) (sr : Src) (bs : List w8)
-    (hs : sr ≠ Src.stale) :
+    (hs : sr.live) (hp : kr.plain) :
     rdTxK (GF := GF) K tx src q T v ∗ keyR v key kr kb ∗ srcOwn v s sr bs ⊢
       ∃ d1 d2 : DFrac, key ↦*{d1} kb ∗ s ↦*{d2} bs ∗
         (key ↦*{d1} kb -∗ s ↦*{d2} bs -∗ rdTxK K tx src q T v ∗ keyR v key kr kb) := by
   cases kr with
+  | loan _ _ _ => exact hp.elim
   | view =>
     simp only [keyR]
     iintro ⟨Hk, %Hin, #Hs⟩
-    icases rdTxK_src2_acc K tx src q T v key s Src.view sr kb bs (by intro h; cases h) hs
+    icases rdTxK_src2_acc K tx src q T v key s Src.view sr kb bs Src.live_view hs
       $$ [Hk Hs] with ⟨%d1, %d2, H1, H2, Hb⟩
     · iframe; iframe #; unfold srcOwn; ipureintro; exact Hin
     iexists d1, d2
@@ -139,16 +140,17 @@ theorem rd_keyR_src_acc (K : BC) (tx : Loc) (src : PairSrc) (q : Qp) (T : TxView
 
 /-- **A key's bytes** out of `rdTxK` and back (`bytes.Equal(key, nil)`). -/
 theorem rd_keyR_acc (K : BC) (tx : Loc) (src : PairSrc) (q : Qp) (T : TxView) (v : View)
-    (key : GoSlice) (kr : KeyR) (kb : List w8) :
+    (key : GoSlice) (kr : KeyR) (kb : List w8) (hp : kr.plain) :
     rdTxK (GF := GF) K tx src q T v ∗ keyR v key kr kb ⊢
       ∃ d1 : DFrac, key ↦*{d1} kb ∗ (key ↦*{d1} kb -∗ rdTxK K tx src q T v ∗ keyR v key kr kb) := by
   cases kr with
+  | loan _ _ _ => exact hp.elim
   | view =>
     simp only [keyR]
     iintro ⟨Hk, %Hin⟩
     ihave %Hbase := rdTxK_base_pos K tx src q T v $$ Hk
     icases rdTxK_cells_acc K tx src q T v $$ Hk with ⟨%qc, Hc, Hkb⟩
-    icases viewCells_src_acc qc v Hbase key Src.view kb (by intro h; cases h) $$ [Hc]
+    icases viewCells_src_acc qc v Hbase key Src.view kb Src.live_view $$ [Hc]
       with ⟨%d1, H1, Hcb⟩
     · iframe; unfold srcOwn; ipureintro; exact Hin
     iexists d1

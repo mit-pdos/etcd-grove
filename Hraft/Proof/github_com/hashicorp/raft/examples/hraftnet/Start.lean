@@ -338,7 +338,7 @@ theorem hraft_start (D : hraft_dist.Deployment) (hD : D.WF) :
         (regR (GF := GF) (Gg := hG.goose_globalGS) g.st).B.init := .rfl
   ihave Hst := hv $$ Hst
   haveI : ∀ st, Timeless ((regR (GF := GF) (Gg := hG.goose_globalGS) g.st).sysState st) :=
-    fun st => by unfold regR; infer_instance
+    fun st => by unfold regR regR.vals; infer_instance
   imod pend_alloc (Gg := hG.goose_globalGS) (regR g.st) ⊤ (regS (GF := GF)) rfl $$ Hst
     with ⟨%γp, #Hpend, Hlib⟩
   have hns63 : D.ns < 2 ^ 63 := by have : D.ns ≤ 255 := hD.ns_le; omega

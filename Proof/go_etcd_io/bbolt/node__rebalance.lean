@@ -27,6 +27,7 @@ public import Proof.go_etcd_io.bbolt.Rebalance.BktRbl
 public import Proof.go_etcd_io.bbolt.Rebalance.RblColMat
 public import Proof.go_etcd_io.bbolt.Inv.MatReady
 public import Proof.go_etcd_io.bbolt.Rebalance.RblMgSel
+public import Proof.go_etcd_io.bbolt.Rebalance.RblLoans
 
 @[expose] public section
 
@@ -146,7 +147,8 @@ theorem rebal_loeb
   wp_start as ⟨Hw, Hdb⟩
   icases (wtxW_split K tx r m X).1 $$ Hw with ⟨Hc, Hcells, Hmap⟩
   unfold wtxCore
-  icases Hc with ⟨#Hpkg', #Hcore, %Hr, #Hreg, Hh, Hfills, Hbk, Hnl, Hdbf, Hview, Hst⟩
+  icases Hc with ⟨#Hpkg', #Hcore, %Hr, #Hreg, Hh, Hfills, Hbk, Hnl, Hdbf, Hview, Hst, Hln⟩
+  icases loanL_loansAt r.n.loan 1 X.t.bs $$ Hln with ⟨%Hla, Hln⟩
   ihave %Hok := wtxHeap_heapOK tx (DFrac.own 1) X $$ Hh
   have Ho := objs_node X.t bl B n rn Hok.2.1 hb hrn
   icases wtxHeap_node_ptr_acc tx (DFrac.own 1) X bl n rn Ho $$ Hh with ⟨Hn, Hback⟩
@@ -170,7 +172,7 @@ theorem rebal_loeb
       simp only [TypedPointsto.typedPointstoDef]; rw [hu0]
       iframe
     ihave Hh := Hback $$ Hn
-    ihave Hw : wtxW K tx r m X $$ [Hh Hfills Hbk Hnl Hdbf Hview Hst Hcells Hmap]
+    ihave Hw : wtxW K tx r m X $$ [Hh Hfills Hbk Hnl Hdbf Hview Hst Hln Hcells Hmap]
     · iapply (wtxW_split K tx r m X).2; unfold wtxCore; iframe; iframe #; ipureintro; exact Hr
     iapply HΦ
     iexists X, w.fl
@@ -272,7 +274,7 @@ theorem rebal_loeb
       try wp_auto
       iframe
       ipureintro
-      simp only [Hif, true_and]
+      simp only [Hif, _root_.true_and]
     · rw [decide_eq_false (fun h => Hif h.1)]
       wp_join_done
   -- the heap closed on `X1`: the node no longer unbalanced
@@ -294,8 +296,10 @@ theorem rebal_loeb
     · exact Or.inl h
     · exact Or.inr h
   obtain ⟨hI1, hR1⟩ := rblX_start X w.fl bl dfc B n rn hI hb hrn hdfc'
+  ihave Hln := loanL_congr r.n.loan 1 X.t.bs (X.setBkt bl (rblStart B n rn)).t.bs
+    (by rw [← hX1]; exact loansAt_setNode Hla bl n _ (by have h := loansAt_node Hla hb hrn; exact h)) $$ Hln
   ihave Hw : wtxW K tx r m (X.setBkt bl (rblStart B n rn)) $$
-    [Hh Hfills Hbk Hnl Hdbf Hview Hst Hcells Hmap]
+    [Hh Hfills Hbk Hnl Hdbf Hview Hst Hln Hcells Hmap]
   · iapply (wtxW_split K tx r m _).2; unfold wtxCore
     simp only [WX.setBkt_v, WX.setBkt_handles, WX.setBkt_nloc, WX.kill_v, WX.kill_handles, WX.kill_nloc, WX.v_setNode, WX.setNode_handles, WX.setNode_nloc]
     iframe; iframe #; ipureintro; exact Hr
@@ -418,8 +422,8 @@ theorem rebal_loeb
         iframe
       ihave Hh := Hback $$ [Hn Hins Hcap Hws Hch Hchcap Hkey]
       · iapply (objOwn_live_node _ _ _ _ _).2
-        isimp only [true_and] at Hkey
-        simp only [eq_self_iff_true, true_and]
+        isimp only [_root_.true_and] at Hkey
+        simp only [eq_self_iff_true, _root_.true_and]
         iframe Hn Hcap Hws Hch Hchcap Hkey; simp only [rblClear]; iexact Hins
       ihave Hw : wtxW K tx r m (X.setBkt bl (rblStart B n rn)) $$
         [Hh Hfills Hbk Hnl Hdbf Hview Hst Hcells Hmap]
@@ -474,6 +478,7 @@ theorem rebal_loeb
       icases (wtxW_split K tx r m X2).1 $$ Hw with ⟨Hc, Hcells, Hmap⟩
       unfold wtxCore
       icases Hc with ⟨-, -, %Hr2, -, Hh, Hfills, Hbk, Hnl, Hdbf, Hview, Hst⟩
+      icases stl_loansAt r m 1 _ $$ Hst with ⟨%Hla2, Hst⟩
       ihave %Hok2 := wtxHeap_heapOK tx (DFrac.own 1) _ $$ Hh
       icases wtxHeap_setBkt_live_acc tx (DFrac.own 1) X2 bl B2 ([n, lc] ++ kidsOf B2 rc.ws)
         (fun l => if l = n then rn2 else if l = lc then rc else colKid B2 rc.ws n rc 0 l) hb2 hnd
@@ -646,8 +651,8 @@ theorem rebal_loeb
             · simp only [colF, ite_true]
               rw [hnlv]
               iapply (objOwn_live_node _ _ _ _ _).2
-              isimp only [true_and] at Hkey
-              simp only [colRoot, eq_self_iff_true, true_and]
+              isimp only [_root_.true_and] at Hkey
+              simp only [colRoot, eq_self_iff_true, _root_.true_and]
               isplitl [isLeaf inodes children bucket unbalanced spilled key pgid parent]
               · iapply typedPointsto_combine _ _ _ Hnn4
                 simp only [TypedPointsto.typedPointstoDef]
@@ -671,6 +676,8 @@ theorem rebal_loeb
         · iframe
         have hb3 : ({ X2.setBkt bl (colBktL B2 n lc rn2 rc) with live := GMap.delete lc X2.live } :
             WX).t.bs !! bl = some (colBktL B2 n lc rn2 rc) := GMap.lookup_insert _ _ _
+        ihave Hst := stl_congr r m 1 _ (X2.setBkt bl (colBktL B2 n lc rn2 rc)).t.bs
+          (loansAt_setBkt_from Hla2 hb2 _ (colBktL_from B2 n lc rn2 rc hrc)) $$ Hst
         ihave Hw : wtxW K tx r m
             { X2.setBkt bl (colBktL B2 n lc rn2 rc) with live := GMap.delete lc X2.live } $$
           [Hh Hfills Hbk Hnl Hdbf Hview Hst Hcells Hmap]
@@ -744,6 +751,9 @@ theorem rebal_loeb
         rw [hflc'] at hIc hRc
         obtain ⟨hRf, hothf, hstepf⟩ := rbl_col_post X X2 w.fl _ bl B B2 _ n lc rn rn2 _ hb hR1 hR2
           hb2 hoth2 hU2 (by rw [hnv2]; rfl) hRc hUc ⟨rfl, rfl, rfl⟩
+        ihave Hst := stl_congr r m 1 _ (X2.kill bl (colBkt B2 n lc rc.nv.pgid' (colRoot rn2 rc rc.nv.inodes'))
+            lc { rc with nv := { rc.nv with parent' := null, pgid' := W64 0 } }).t.bs
+          (loansAt_setBkt_from Hla2 hb2 _ (colBkt_from B2 n lc _ _ (wsFrom_node hrc _ fun _ h => h))) $$ Hst
         ihave Hw : wtxW K tx r m (X2.kill bl (colBkt B2 n lc rc.nv.pgid' (colRoot rn2 rc rc.nv.inodes'))
             lc { rc with nv := { rc.nv with parent' := null, pgid' := W64 0 } }) $$
           [Hh Hfills Hbk Hnl Hdbf Hview Hst Hcells Hmap]
@@ -830,12 +840,13 @@ theorem rebal_loeb
       have hidx := wsIdx_at rp.ws i wi hncp.2.2.2.1 hwi
       rw [hwk] at hfound hidx
       simp only [rblClear] at hfound hidx
-      have hks : rn.ksrc ≠ Src.stale := (hn1.2.2.2.2.2.2.2.2.2.2.1.resolve_left hkey).2
+      have hks : rn.ksrc.live := (hn1.2.2.2.2.2.2.2.2.2.2.1.resolve_left hkey).2
       ihave %Hbase := wtxW_base_pos K tx r m _ $$ Hw
       -- open the node, its parent and the bucket
       icases (wtxW_split K tx r m _).1 $$ Hw with ⟨Hc, Hcells, Hmap⟩
       unfold wtxCore
       icases Hc with ⟨-, -, -, -, Hh, Hfills, Hbk, Hnl, Hdbf, Hview, Hst⟩
+      icases stl_loansAt r m 1 _ $$ Hst with ⟨%Hla1, Hst⟩
       have hLs : [n, rn.nv.parent'].Nodup := by simp [Ne.symm hpln]
       icases wtxHeap_setBkt_acc tx (DFrac.own 1) _ bl _ [n, rn.nv.parent']
         (fun l => if l = n then rblClear rn else rp) hb1 hLs
@@ -931,7 +942,7 @@ theorem rebal_loeb
           dsimp only [rmParent, NRec.withEntsU, WX.setBkt_v]
           simp only [hncp.2.1, ↓reduceIte]
           by_cases hpk : rp.nv.key' = slice.nil
-          · simp only [hpk, ne_eq, not_true_eq_false, and_false, ↓reduceIte]
+          · simp only [hpk, ne_eq, not_true_eq_false, _root_.and_false, ↓reduceIte]
             rw [cs_erase]; iframe
           simp only [hpk, ne_eq, not_false_eq_true, _root_.and_self, ↓reduceIte]
           isplitl [Hp]
@@ -958,6 +969,8 @@ theorem rebal_loeb
       · iframe
       have hb2 : ((X.setBkt bl (rblStart B n rn)).setBkt bl B2).t.bs !! bl = some B2 :=
         GMap.lookup_insert _ _ _
+      ihave Hst := stl_congr r m 1 _ ((X.setBkt bl (rblStart B n rn)).setBkt bl B2).t.bs
+        (loansAt_setBkt_from Hla1 hb1 _ (nsFrom_insert (nsFrom_self _) _ _ (rmParent_from hrp1 i n sI sC))) $$ Hst
       ihave Hw : wtxW K tx r m ((X.setBkt bl (rblStart B n rn)).setBkt bl B2) $$
         [Hh Hfills Hbk Hnl Hdbf Hview Hst Hcells Hmap]
       · iapply (wtxW_split K tx r m _).2; unfold wtxCore
@@ -1047,6 +1060,8 @@ theorem rebal_loeb
       have hrp4 : B4.ns !! rn.nv.parent' = some (rmParent rp i n sI sC) := by
         show (rmBkt (rblStart B n rn) n rn.nv.parent' (rblClear rn).nv.pgid' (rmParent rp i n sI sC)).ns !! _ = _
         rw [rm_ns, if_pos rfl]
+      ihave Hst := stl_congr r m 1 _ ((X.setBkt bl (rblStart B n rn)).kill bl B4 n r1').t.bs
+        (loansAt_setBkt_from Hla1 hb1 _ (rmBkt_from hrp1 n _ i n sI sC)) $$ Hst
       ihave Hw : wtxW K tx r m ((X.setBkt bl (rblStart B n rn)).kill bl B4 n r1') $$
         [Hh Hfills Hbk Hnl Hdbf Hview Hst Hcells Hmap]
       · iapply (wtxW_split K tx r m _).2; unfold wtxCore
@@ -1096,7 +1111,7 @@ theorem rebal_loeb
         exact this (fun h => hpln (Option.some.inj h).symm)
       have hpp : rp.nv.parent' ≠ rn.nv.parent' := Hok1.2.2.2.1 bl _ _ rp hb1 hrp1
       have hplive : rn.nv.parent' ∈ X.live := (hI1.2.1 bl _ hb1).2.2.2.2 _ rp hrp1
-      have hks : rn.ksrc ≠ Src.stale := (hn1.2.2.2.2.2.2.2.2.2.2.1.resolve_left hkey).2
+      have hks : rn.ksrc.live := (hn1.2.2.2.2.2.2.2.2.2.2.1.resolve_left hkey).2
       have hidx := wsIdx_at rp.ws i wi hncp.2.2.2.1 hwi
       rw [hwk] at hidx
       simp only [rblClear] at hidx
@@ -1148,8 +1163,8 @@ theorem rebal_loeb
       ihave Hpo : objOwn (X.setBkt bl (rblStart B n rn)).v rn.nv.parent' (DFrac.own 1) true
           (.node bl rp) $$ [Hp Hpins Hpcap Hpws Hpch Hpchcap Hpkey]
       · iapply (objOwn_live_node _ _ _ _ _).2
-        isimp only [true_and] at Hpkey
-        simp only [eq_self_iff_true, true_and]
+        isimp only [_root_.true_and] at Hpkey
+        simp only [eq_self_iff_true, _root_.true_and]
         iframe
       wp_apply hIdx (X.setBkt bl (rblStart B n rn)).v rn.nv.parent' bl rp (DFrac.own 1) wq n
         (rblClear rn).nv (DFrac.own 1) (rblClear rn).ksrc (rblClear rn).key hncp.2.2.2.1
@@ -1326,6 +1341,7 @@ theorem rebal_loeb
       icases (wtxW_split K tx r m X2).1 $$ Hw with ⟨Hc, Hcells, Hmap⟩
       unfold wtxCore
       icases Hc with ⟨-, -, %Hr2, -, Hh, Hfills, Hbk, Hnl, Hdbf, Hview, Hst⟩
+      icases stl_loansAt r m 1 _ $$ Hst with ⟨%Hla2, Hst⟩
       ihave %Hok2 := wtxHeap_heapOK tx (DFrac.own 1) _ $$ Hh
       icases wtxHeap_setBkt_live_acc tx (DFrac.own 1) X2 bl B2 ([rn.nv.parent', ll, lr] ++ kidsOf B2 rr.ws)
         (fun l => if l = rn.nv.parent' then rp2 else if l = ll then rl else if l = lr then rr else
@@ -1397,7 +1413,7 @@ theorem rebal_loeb
       repeat (irename : (True : IProp GF) => Htriv; iclear Htriv)
       wp_for IHl
       wp_if_destruct
-      · have Hlt : sint.Z j < sint.Z rr.nv.inodes'.len := Hif
+      · have Hlt : sint.Z j < sint.Z rr.nv.inodes'.len := by simpa using Hif
         ihave %Hrsl := ownSlice_len _ _ _ $$ Hrins
         have Hjn : sint.nat j < rr.ins.length := by rw [Hrsl.1]; word
         list_elem rr.ins (sint.nat j) as itj
@@ -1502,7 +1518,7 @@ theorem rebal_loeb
           simp only [Option.toList_some, List.append_assoc]
           iframe
           ipureintro; exact ⟨by word, by word⟩
-      have Hge : ¬ sint.Z j < sint.Z rr.nv.inodes'.len := Hif
+      have Hge : ¬ sint.Z j < sint.Z rr.nv.inodes'.len := by simpa using Hif
       ihave %Hrsl := ownSlice_len _ _ _ $$ Hrins
       have Hjlen : sint.nat j = rr.ws.length := by rw [← Hrwl, Hrsl.1]; word
       rw [Hjlen, List.take_length]
@@ -1585,7 +1601,7 @@ theorem rebal_loeb
             dsimp only [mgParent, NRec.withEntsU]
             simp only [hcp.2.1, ↓reduceIte]
             by_cases hpk : rp2.nv.key' = slice.nil
-            · simp only [hpk, ne_eq, not_true_eq_false, and_false, ↓reduceIte]
+            · simp only [hpk, ne_eq, not_true_eq_false, _root_.and_false, ↓reduceIte]
               rw [cs_erase]; iframe
             simp only [hpk, ne_eq, not_false_eq_true, _root_.and_self, ↓reduceIte]
             isplitl [Hp]
@@ -1640,6 +1656,8 @@ theorem rebal_loeb
       let BX : BRec := mgBktX B2 rn.nv.parent' rp2 k ll lr rl rr sI sCl sI' sC'
       have hb3 : ({ X2.setBkt bl BL with live := GMap.delete lr X2.live } : WX).t.bs !! bl =
           some BL := GMap.lookup_insert _ _ _
+      ihave Hst := stl_congr r m 1 _ (X2.setBkt bl BL).t.bs
+        (loansAt_setBkt_from Hla2 hb2 _ (mgBktL_from hrp2 hrl hrr k sI sCl sI' sC' sCr csr)) $$ Hst
       ihave Hw : wtxW K tx r m { X2.setBkt bl BL with live := GMap.delete lr X2.live } $$
         [Hh Hfills Hbk Hnl Hdbf Hview Hst Hcells Hmap]
       · iapply (wtxW_split K tx r m _).2; unfold wtxCore
@@ -1729,6 +1747,8 @@ theorem rebal_loeb
           (w.withFl (w.fl.freePages w.wtxid rr.nv.pgid' (1 + pageOverflow pgc))).fl := by
         rw [htxid2]; rfl
       rw [hfl] at hI4 hR4
+      ihave Hst := stl_congr r m 1 _ (X2.kill bl BX lr (mgDead rr sCr csr)).t.bs
+        (loansAt_setBkt_from Hla2 hb2 _ (mgBktX_from hrp2 hrl hrr k sI sCl sI' sC')) $$ Hst
       ihave Hw : wtxW K tx r m (X2.kill bl BX lr (mgDead rr sCr csr)) $$
         [Hh Hfills Hbk Hnl Hdbf Hview Hst Hcells Hmap]
       · iapply (wtxW_split K tx r m _).2; unfold wtxCore

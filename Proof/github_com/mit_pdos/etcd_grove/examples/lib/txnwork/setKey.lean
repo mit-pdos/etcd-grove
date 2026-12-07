@@ -1,12 +1,14 @@
 /-
 Lean-first (no Rocq counterpart).
 
-The proof of `setKey`: the loop's invariant is `setStep`'s fold over the entries before the
-index (`out` and `done`); after it, `setFin`.
+The proof of `setKey`: the entries before `find`'s place, the new entry, then the entries from
+the place on, past `k`'s old entry if it is there (`ownSlice_split_all`).
 -/
 module
 
 public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.setKey
+public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.find
+public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.StoreLemmas
 
 @[expose] public section
 
@@ -20,6 +22,7 @@ namespace etcd_txnlin
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 open github_com.mit_pdos.etcd_grove.examples.lib.txnwork
+open Classical
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
@@ -28,113 +31,89 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Assumptions]
 
-theorem setKey.wp_proof : setKey.spec (GF := GF) (hG := hG) := by
-  intro sl es dq k v
-  wp_start as ⟨Hs, %Hb⟩
+theorem setKey.wp_proof (wp_find : find.spec (GF := GF) (hG := hG)) :
+    setKey.spec (GF := GF) (hG := hG) := by
+  intro sl es dq k r
+  wp_start as ⟨Hs, %Hsort, %Hlen⟩
   ihave %Hl := ownSlice_len $$ Hs
   wp_auto
-  wp_apply wp_slice_make3 (V := entry) (W64 0) (sl.len + W64 1) ⟨by word, by word⟩
+  wp_apply wp_find sl es dq k $$ [$Hs] as Hs
+  · ipureintro; exact Hsort
+  have Hle := findL_le es k
+  have Hi0 : 0 ≤ sint.Z (W64 ↑(findL es k)) ∧ sint.Z (W64 ↑(findL es k)) ≤ sint.Z sl.len := by
+    constructor <;> word
+  have Hin : sint.nat (W64 ↑(findL es k)) = findL es k := by word
+  wp_apply wp_slice_make3 (V := entry) (W64 0) (sl.len + W64 1) (by constructor <;> word)
     as %o0 ⟨Ho, Hocap, -⟩
+  ihave Hocap := ownSliceCapZero_ownSliceCap $$ Hocap
   rw [List.replicate_zero]
-  ihave HI : (∃ (j : w64) (e0 : entry) (o : GoSlice),
-      "i" ∷ i_ptr ↦ j ∗ "e" ∷ e_ptr ↦ e0 ∗ "out" ∷ out_ptr ↦ o ∗
-      "done" ∷ done_ptr ↦ ((es.take (sint.nat j)).foldl (setStep k v) ([], false)).2 ∗
-      "Ho" ∷ o ↦* ((es.take (sint.nat j)).foldl (setStep k v) ([], false)).1 ∗
-      "Hocap" ∷ ownSliceCap entry o (DFrac.own 1) ∗
-      "%Hj" ∷ ⌜0 ≤ sint.Z j ∧ sint.Z j ≤ sint.Z sl.len⌝ : IProp GF) $$ [i e out done Ho Hocap]
-  · iexists W64 0, _, o0
-    rw [show sint.nat (W64 0) = 0 from rfl, List.take_zero, List.foldl_nil]
-    iframe
-    ipureintro; word
-  wp_for HI
+  ihave %Hwf := ownSlice_wf $$ Hs
+  icases (ownSlice_split_all (W64 ↑(findL es k)) sl dq es Hi0).1 $$ Hs with ⟨H1, H2⟩
+  rw [Hin]
+  have Hb1 : 0 ≤ sint.Z (W64 0) ∧ sint.Z (W64 0) ≤ sint.Z (W64 ↑(findL es k)) ∧
+      sint.Z (W64 ↑(findL es k)) ≤ sint.Z sl.cap := by
+    refine ⟨?_, ?_, ?_⟩ <;> word
+  simp only [Hb1, _root_.and_self, ↓reduceIte]
+  wp_apply wp_slice_append $$ [$Ho $Hocap $H1] as %o1 ⟨Ho, Hocap, H1⟩
+  have Hsp := ownSlice_split_all (GF := GF) (W64 ↑(findL es k)) sl dq es Hi0
+  rw [Hin] at Hsp
+  ihave Hs := Hsp.2 $$ [$H1 $H2]
+  wp_apply wp_slice_literal (l := [(⟨k, r⟩ : entry)])
+  isplitr
+  · ipureintro; rfl
+  iintro %lsl ⟨Hl1, _⟩
+  wp_apply wp_slice_append $$ [$Ho $Hocap $Hl1] as %o2 ⟨Ho, Hocap, -⟩
   wp_if_destruct
-  · have Hb' : 0 ≤ sint.Z j ∧ sint.Z j < sint.Z sl.len := ⟨Hj.1, Hif⟩
+  · have Hb' : 0 ≤ sint.Z (W64 ↑(findL es k)) ∧ sint.Z (W64 ↑(findL es k)) < sint.Z sl.len := by
+      constructor <;> word
+    list_elem es (findL es k) as x
+    have Hx' : es[(sint.Z (W64 ↑(findL es k))).toNat]? = some x := by
+      rw [show (sint.Z (W64 ↑(findL es k))).toNat = findL es k by word]; exact Hx_lookup
     simp only [Hb', _root_.and_self, ↓reduceIte]
-    list_elem es (sint.nat j) as x
-    wp_apply wp_load_slice_index sl (sint.Z j) es dq x Hj.1 $$ [Hs] as Hs
-    · iframe; ipureintro; exact Hx_lookup
-    have Htake : (es.take (sint.nat (j + W64 1))).foldl (setStep k v) ([], false) =
-        setStep k v ((es.take (sint.nat j)).foldl (setStep k v) ([], false)) x := by
-      rw [show sint.nat (j + W64 1) = sint.nat j + 1 by word, List.take_add_one, Hx_lookup]
-      simp
-    generalize (es.take (sint.nat j)).foldl (setStep k v) ([], false) = st at Htake ⊢
-    obtain ⟨o1, d⟩ := st
-    simp only at Htake ⊢
-    cases d
-    · wp_auto
-      wp_if_destruct
-      · -- `k <= e.key`: write `k ↦ r` here
-        have Hle := Hif
-        wp_apply wp_slice_literal (l := [(⟨k, v⟩ : entry)])
-        isplitr
-        · ipureintro; rfl
-        iintro %lsl ⟨Hl1, _⟩
-        wp_apply wp_slice_append $$ [$Ho $Hocap $Hl1] as %o' ⟨Ho, Hocap, -⟩
-        wp_if_destruct
-        · -- `e.key == k`: replaced
-          wp_for_post
-          iframe
-          iexists j + W64 1, _, o'
-          rw [Htake, setStep, if_pos ⟨rfl, Hif⟩, if_pos rfl]
-          iframe
-          ipureintro; word
-        · -- `k < e.key`: inserted before `e`
-          wp_apply wp_slice_literal (l := [x])
-          isplitr
-          · ipureintro; rfl
-          iintro %lsl2 ⟨Hl2, _⟩
-          wp_apply wp_slice_append $$ [$Ho $Hocap $Hl2] as %o'' ⟨Ho, Hocap, -⟩
-          wp_for_post
-          iframe
-          iexists j + W64 1, _, o''
-          rw [Htake, setStep, if_pos ⟨rfl, Hle⟩, if_neg Hif]
-          simp only [List.append_assoc, List.cons_append, List.nil_append]
-          iframe
-          ipureintro; word
-      · wp_apply wp_slice_literal (l := [x])
-        isplitr
-        · ipureintro; rfl
-        iintro %lsl ⟨Hl1, _⟩
-        wp_apply wp_slice_append $$ [$Ho $Hocap $Hl1] as %o' ⟨Ho, Hocap, -⟩
-        wp_for_post
-        iframe
-        iexists j + W64 1, _, o'
-        rw [Htake, setStep, if_neg (fun h => Hif h.2)]
-        iframe
-        ipureintro; word
-    · wp_auto
-      wp_apply wp_slice_literal (l := [x])
-      isplitr
-      · ipureintro; rfl
-      iintro %lsl ⟨Hl1, _⟩
-      wp_apply wp_slice_append $$ [$Ho $Hocap $Hl1] as %o' ⟨Ho, Hocap, -⟩
-      wp_for_post
-      iframe
-      iexists j + W64 1, _, o'
-      rw [Htake, setStep, if_neg (fun h => Bool.noConfusion h.1)]
-      iframe
-      ipureintro; word
-  · -- the end: `setFin`
-    have hall : es.take (sint.nat j) = es := List.take_of_length_le (by word)
-    rw [hall]
-    have hset : setKeyL es k v = setFin k v (es.foldl (setStep k v) ([], false)) := rfl
-    rw [hset]
-    generalize es.foldl (setStep k v) ([], false) = st
-    obtain ⟨o1, d⟩ := st
-    cases d
-    · wp_auto
-      wp_apply wp_slice_literal (l := [(⟨k, v⟩ : entry)])
-      isplitr
-      · ipureintro; rfl
-      iintro %lsl ⟨Hl1, _⟩
-      wp_apply wp_slice_append $$ [$Ho $Hocap $Hl1] as %o' ⟨Ho, Hocap, -⟩
+    icases entry_key_acc sl es dq _ x Hb'.1 Hx' $$ Hs with ⟨Hk, Hc⟩
+    wp_auto
+    ihave Hs := Hc $$ Hk
+    wp_if_destruct
+    · have Hjb : 0 ≤ sint.Z (W64 ↑(findL es x.key') + W64 1) ∧ sint.Z (W64 ↑(findL es x.key') + W64 1) ≤ sint.Z sl.len := by
+        constructor <;> word
+      icases (ownSlice_split_all (W64 ↑(findL es x.key') + W64 1) sl dq es Hjb).1 $$ Hs with ⟨H1, H2⟩
+      have Hb2 : 0 ≤ sint.Z (W64 ↑(findL es x.key') + W64 1) ∧ sint.Z (W64 ↑(findL es x.key') + W64 1) ≤ sint.Z sl.len ∧ sint.Z sl.len ≤ sint.Z sl.cap := by
+        refine ⟨Hjb.1, Hjb.2, ?_⟩; word
+      simp only [Hb2, _root_.and_self, ↓reduceIte]
+      wp_apply wp_slice_append $$ [$Ho $Hocap $H2] as %o3 ⟨Ho, Hocap, H2⟩
+      ihave Hs := (ownSlice_split_all (W64 ↑(findL es x.key') + W64 1) sl dq es Hjb).2 $$ [$H1 $H2]
       iapply HΦ
-      simp only [setFin, Bool.false_eq_true, if_false]
+      have Hset : setKeyL es x.key' r = [] ++ List.take (findL es x.key') es ++ [⟨x.key', r⟩] ++ List.drop (sint.nat (W64 ↑(findL es x.key') + W64 1)) es := by
+        rw [show sint.nat (W64 ↑(findL es x.key') + W64 1) = findL es x.key' + 1 by word]; simp [setKeyL, Hx_lookup]
+      rw [Hset]
       iframe
-    · wp_auto
+    · have Hjb : 0 ≤ sint.Z (W64 ↑(findL es k)) ∧ sint.Z (W64 ↑(findL es k)) ≤ sint.Z sl.len := by
+        constructor <;> word
+      icases (ownSlice_split_all (W64 ↑(findL es k)) sl dq es Hjb).1 $$ Hs with ⟨H1, H2⟩
+      have Hb2 : 0 ≤ sint.Z (W64 ↑(findL es k)) ∧ sint.Z (W64 ↑(findL es k)) ≤ sint.Z sl.len ∧ sint.Z sl.len ≤ sint.Z sl.cap := by
+        refine ⟨Hjb.1, Hjb.2, ?_⟩; word
+      simp only [Hb2, _root_.and_self, ↓reduceIte]
+      wp_apply wp_slice_append $$ [$Ho $Hocap $H2] as %o3 ⟨Ho, Hocap, H2⟩
+      ihave Hs := (ownSlice_split_all (W64 ↑(findL es k)) sl dq es Hjb).2 $$ [$H1 $H2]
       iapply HΦ
-      simp only [setFin, if_true]
+      have Hset : setKeyL es k r = [] ++ List.take (findL es k) es ++ [⟨k, r⟩] ++ List.drop (sint.nat (W64 ↑(findL es k))) es := by
+        rw [Hin]; simp [setKeyL, Hx_lookup, Hif]
+      rw [Hset]
       iframe
+  · have Hjb : 0 ≤ sint.Z (W64 ↑(findL es k)) ∧ sint.Z (W64 ↑(findL es k)) ≤ sint.Z sl.len := by
+      constructor <;> word
+    icases (ownSlice_split_all (W64 ↑(findL es k)) sl dq es Hjb).1 $$ Hs with ⟨H1, H2⟩
+    have Hb2 : 0 ≤ sint.Z (W64 ↑(findL es k)) ∧ sint.Z (W64 ↑(findL es k)) ≤ sint.Z sl.len ∧ sint.Z sl.len ≤ sint.Z sl.cap := by
+      refine ⟨Hjb.1, Hjb.2, ?_⟩; word
+    simp only [Hb2, _root_.and_self, ↓reduceIte]
+    wp_apply wp_slice_append $$ [$Ho $Hocap $H2] as %o3 ⟨Ho, Hocap, H2⟩
+    ihave Hs := (ownSlice_split_all (W64 ↑(findL es k)) sl dq es Hjb).2 $$ [$H1 $H2]
+    iapply HΦ
+    have Hset : setKeyL es k r = [] ++ List.take (findL es k) es ++ [⟨k, r⟩] ++ List.drop (sint.nat (W64 ↑(findL es k))) es := by
+      have : es.length ≤ findL es k := by word
+      rw [Hin]; simp [setKeyL, List.getElem?_eq_none this]
+    rw [Hset]
+    iframe
 
 end proof
 

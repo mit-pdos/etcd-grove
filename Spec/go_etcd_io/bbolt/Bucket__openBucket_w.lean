@@ -34,7 +34,7 @@ bucket's value `cv` from a live source: a new live bucket object `c` on it (`ope
 abbrev Bucket.openBucket_w.spec : Prop :=
   ∀ (K : BC) (tx : Loc) (r : TxReg) (m : Bool) (X : WX) (bl : Loc) (B : BRec) (value : GoSlice)
     (vsr : Src) (cv : List w8),
-  X.t.bs !! bl = some B → X.t.t.writable' = true → vsr ≠ Src.stale → 16 ≤ cv.length →
+  X.t.bs !! bl = some B → X.t.t.writable' = true → vsr.live → 16 ≤ cv.length →
   (inBucketRoot cv = 0 → 16 < cv.length) →
   {{ wtxW (GF := GF) K tx r m X ∗ srcOwn X.v value vsr cv }}
     (App (Val (bl @!! go.GoType.PointerType Bucket.ty @!! go!"openBucket")) (Val #value))

@@ -49,6 +49,10 @@ theorem srcOwn_len_r (v : View) (s : GoSlice) (src : Src) (bs : List w8) (hs : s
     iintro H
     iapply ownSlice_len $$ H
   | stale => exact absurd rfl hs
+  | loan γ i =>
+    unfold srcOwn
+    iintro ⟨%dv, -, %H⟩
+    ipureintro; exact H
 
 /-- The header and inline-page parts of a reader bucket opened on the value `cv` at `p`. -/
 def openParts (v : View) (p : Loc) (cv : List w8) : IProp GF :=
@@ -80,10 +84,11 @@ theorem bytes_openParts (v : View) (p : Loc) (cv : List w8) (h16 : 16 ≤ cv.len
 
 /-- **A value from a live source gives an opened bucket's parts** (the view's base mapped). -/
 theorem src_openParts (v : View) (hb : 0 < v.base.addr) (value : GoSlice) (sr : Src)
-    (cv : List w8) (hs : sr ≠ Src.stale) (h16 : 16 ≤ cv.length) :
+    (cv : List w8) (hs : sr.live) (h16 : 16 ≤ cv.length) :
     srcOwn (GF := GF) v value sr cv ⊢ openParts v value.ptr cv ∗ ⌜0 < value.ptr.addr⌝ := by
   cases sr with
-  | stale => exact absurd rfl hs
+  | stale => exact absurd rfl hs.1
+  | loan γ i => exact absurd rfl (hs.2 γ i)
   | own d =>
     unfold srcOwn
     iintro #Hs

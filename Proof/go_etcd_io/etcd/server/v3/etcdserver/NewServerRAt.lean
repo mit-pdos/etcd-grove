@@ -235,7 +235,8 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- **A crash image that is a graceful one** (and its records meet the WAL's read facts): with the
 backend's index at or below the WAL's commit, at or above its snapshot (`snapRowB2`'s first case) and the
-bootstrap log, the stored `confState` the index's (`confRowW`'s first case; its second case, a `confState`
+bootstrap log, that log not empty (D3, 2026-12-07: so the index is not `0`, where the image may lack the alarm
+bucket), the stored `confState` the index's (`confRowW`'s first case; its second case, a `confState`
 one conf change ahead, is the same one: (T10s3b B8) both configurations are recorded over the committed
 log, `confAt_committed`, so both are the boot one under the server's raft-log invariant,
 `srv_confAt_eq_simple`), the vacancy armed
@@ -266,18 +267,24 @@ theorem srvCrashImageAt_disk (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoS
       |={E}=> (srvDiskImageAt γ ρ id dd S σ i A D m M ∗ ⌜walReadFacts σ⌝ ∗
         (∃ x, nodeCrashTok γ.cl id x) ∗ srvSnapKeep γ id dd) ∨
       (srvCrashImageAt γ ρ id dd S σ i A D m M ∗
-        ⌜¬ (uint.nat i ≤ σ.commit ∧ σ.b ≤ uint.nat i ∧ γ.cl.bootLen ≤ uint.nat i)⌝) := by
-  by_cases hg : uint.nat i ≤ σ.commit ∧ σ.b ≤ uint.nat i ∧ γ.cl.bootLen ≤ uint.nat i
+        ⌜¬ (uint.nat i ≤ σ.commit ∧ σ.b ≤ uint.nat i ∧ γ.cl.bootLen ≤ uint.nat i ∧ 0 < γ.cl.bootLen)⌝) := by
+  by_cases hg : uint.nat i ≤ σ.commit ∧ σ.b ≤ uint.nat i ∧ γ.cl.bootLen ≤ uint.nat i ∧ 0 < γ.cl.bootLen
   rotate_left
   · iintro ⟨-, Himg, -, -⟩
     imodintro
     iright
     iframe Himg
     ipureintro; exact hg
-  obtain ⟨hc, hb, hbl⟩ := hg
+  obtain ⟨hc, hb, hbl, hbp⟩ := hg
   unfold srvCrashImageAt srvDiskImageAt wal.crashImageR snapRowB2
   iintro ⟨#Hsrl, ⟨Hvac, HrS, %Hρ, #HA, %Himp, Hmv, #Hpair, #Hconf, Hcrow, ⟨%Hw, #Hcert, Hl⟩, Hreg, Hfiles,
     ⟨%γd, %γm, %c, %Hsl, Hrow, Hsdi, Hpre, Hmn⟩⟩, Hrt, Hsh, Hrd⟩
+  -- (D3, 2026-12-07) the image's index is past the bootstrap log, so not `0`: the image has all its buckets
+  replace Himp : uint.Z i = uint.Z ρ.rd.raft.ai0 + A.length ∧
+      imageRestAt ρ.rd.kv γ.boot i (ρ.rd.raft.pre ++ A) D ∧ imageStOk (kvModel ρ.rd.kv A) (crevOf ρ.rd.kv A) := by
+    obtain ⟨h1, h2 | ⟨h0, -⟩, h3⟩ := Himp
+    · exact ⟨h1, h2, h3⟩
+    · subst h0; simp at hbl; omega
   -- (T10s3b B8) the stored `confState` is the index's in both cases of `confRowW`: the configurations
   -- at `i` and `i + 1` are both the boot one
   ihave Hcs : |={E}=> ⌜∀ cs, v3ConfStateIs D cs → confStateIs cs m⌝ $$ [Hcrow]

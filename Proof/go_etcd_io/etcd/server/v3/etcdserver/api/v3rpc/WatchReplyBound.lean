@@ -9,6 +9,11 @@ each at most `max 1 w.writesMax` events (`kvModel_revsLe`: a put makes one chang
 (`EtcdPb.watchRespFixedMax`). Its values at the step-5 deployments that fit (plan §2.1's table) are below `2 ^ 32`
 (`watchReplyMax_k8s`, ...; `watchReplyMax_le_lin` the closed form they use).
 
+**The amortized bound** (option (B), step B1: `watchReplyMaxB w R`): the values counted apart, at most `R` new value
+bytes per revision and the previous values at most the new ones plus one stored value per key (`mvcc.watchEvs_amort`,
+`mvcc/WatchAmort.lean`); a reply within it (`watchRespSize_le_maxB`, pure, over the counts as hypotheses). It fits
+at dist kv's workload at `R = MaxRequestBytes` (`watchReplyMaxB_kv`), where `watchReplyMax` does not.
+
 **The certified logs within the workload** (`histLbInW W w`): every log the server's watch side certifies
 (`W.histLb`) is within the workload's keys and values (`mvcc.LogIn`) and of at most `max 1 w.writesMax` changes per
 revision (`mvcc.LogRevsLe`). At an auth-off member it holds of `etcdstart.srvWOf` (`etcd_dist/ServeOffWatchBound.lean`),
@@ -156,6 +161,81 @@ theorem k8sCompactorWatchWl_keyMax : k8sCompactorWatchWl.keyMax = 16 := by decid
 theorem watchReplyMax_k8sCompactor : watchReplyMax k8sCompactorWatchWl < 2 ^ 32 :=
   watchReplyMax_lt_of _ 16 20 (Nat.le_of_eq k8sCompactorWatchWl_keyMax) (Nat.le_refl _) (Nat.le_refl _) (by decide)
     (by decide) (by decide)
+
+/-! ## The amortized bound (option (B)) -/
+
+/-- **The largest watch reply, its values amortized** (#81, option (B) of the Watch reply bound, step B1,
+2026-12-06; plan `grpc/s14p/B-PLAN.md` §2, §4), for a cluster whose revisions put at most `R` value bytes each
+(the request budget): at most `watchBatchMax` revisions of at most `max 1 w.writesMax` events, each an event's record
+without its two values (`EtcdPb.eventRecMax w.keyMax w.valMax - 2 * w.valMax`), the new values at most `R` per
+revision, the previous values at most the new ones plus one stored value per key (`mvcc.watchEvs_amort`). -/
+def watchReplyMaxB (w : KVWl) (R : Nat) : Nat :=
+  EtcdPb.watchRespFixedMax +
+    mvcc.api.watchBatchMax * max 1 w.writesMax * (EtcdPb.eventRecMax w.keyMax w.valMax - 2 * w.valMax) +
+    2 * mvcc.api.watchBatchMax * R + w.keys.length * w.valMax
+
+/-- **A reply within the amortized bound**: no unknown fields, a bounded cancel reason, its events within `w`, at
+most `watchBatchMax * max 1 w.writesMax` of them, their values at most `watchBatchMax * R`, their previous values at
+most their values plus one stored value per key of `w`: at most `watchReplyMaxB w R`. -/
+theorem watchRespSize_le_maxB (w : KVWl) (R : Nat) (c : EtcdPb.WatchRespC) (hu : c.uf = [])
+    (hh : ∀ h, c.header = some h → h.uf = []) (hr : c.cancelReason.length ≤ EtcdPb.cancelReasonMax)
+    (he : ∀ e ∈ c.events, EtcdPb.eventIn w.keyMax w.valMax e)
+    (hn : c.events.length ≤ mvcc.api.watchBatchMax * max 1 w.writesMax)
+    (hv : (c.events.map fun e => EtcdPb.optValLen e.kv).sum ≤ mvcc.api.watchBatchMax * R)
+    (hp : (c.events.map fun e => EtcdPb.optValLen e.prevKv).sum ≤
+      (c.events.map fun e => EtcdPb.optValLen e.kv).sum + w.keys.length * w.valMax) :
+    EtcdPb.watchRespSize c ≤ watchReplyMaxB w R := by
+  have h1 := EtcdPb.watchRespSize_le_vals c hu hh hr he
+  unfold watchReplyMaxB
+  generalize EtcdPb.eventRecMax w.keyMax w.valMax - 2 * w.valMax = X at h1 ⊢
+  have h2 := Nat.mul_le_mul_right X hn
+  unfold mvcc.api.watchBatchMax at hn hv h2 ⊢
+  omega
+
+/-- **`eventRecMax` at keys shorter than 128 bytes and values shorter than `2097152`**: at most `2 * km + 2 * vm +
+126` (as in `watchReplyMax_le_lin`). -/
+theorem eventRecMax_le_lin (km vm : Nat) (hk : km < 128) (hv : vm < 2097152) :
+    EtcdPb.eventRecMax km vm ≤ 2 * km + 2 * vm + 126 := by
+  have h1 : varintSize km ≤ 0 + 1 :=
+    varintSize_le_of_lt128 0 _ (by rw [show (128 : Nat) ^ (0 + 1) = 128 from rfl]; exact hk)
+  have h2 : varintSize vm ≤ 2 + 1 :=
+    varintSize_le_of_lt128 2 _ (by rw [show (128 : Nat) ^ (2 + 1) = 2097152 from rfl]; exact hv)
+  have hs : EtcdPb.kvSizeMax km vm ≤ km + vm + 50 := by
+    unfold EtcdPb.kvSizeMax; omega
+  have hr : EtcdPb.kvRecMax km vm ≤ km + vm + 55 := by
+    unfold EtcdPb.kvRecMax
+    have := EtcdPb.msgLen_mono hs
+    have := msgLen_le_of 3 (n := km + vm + 50)
+      (by rw [show (128 : Nat) ^ (3 + 1) = 268435456 from rfl]; omega)
+    omega
+  unfold EtcdPb.eventRecMax
+  have := EtcdPb.msgLen_mono (show 11 + 2 * EtcdPb.kvRecMax km vm ≤ 11 + 2 * (km + vm + 55) by omega)
+  have := msgLen_le_of 3 (n := 11 + 2 * (km + vm + 55))
+    (by rw [show (128 : Nat) ^ (3 + 1) = 268435456 from rfl]; omega)
+  omega
+
+/-- **dist, the kv/txnlin/partition workload** (step-5 draft §6.2; plan `grpc/s14w/WATCH-PLAN.md` F1): txnwork's
+keys `k0 k1 k2`, values up to `MaxRequestBytes`, up to three writes per request. Its simple bound does not fit
+(`watchReplyMax`: 9,437,568,214). -/
+def distKvWatchWl : KVWl := ⟨[go!"k0", go!"k1", go!"k2"], maxRequestBytesW, 3⟩
+
+theorem distKvWatchWl_keyMax : distKvWatchWl.keyMax = 2 := by decide
+
+/-- **dist kv's watch replies fit the amortized bound** at the request budget `MaxRequestBytes` (exactly
+3,150,830,806; at most 3,150,836,806 by the closed form). -/
+theorem watchReplyMaxB_kv : watchReplyMaxB distKvWatchWl maxRequestBytesW < 2 ^ 32 := by
+  have he := eventRecMax_le_lin distKvWatchWl.keyMax distKvWatchWl.valMax
+    (by rw [distKvWatchWl_keyMax]; decide) (by decide)
+  rw [distKvWatchWl_keyMax] at he
+  have hw : max 1 distKvWatchWl.writesMax = 3 := rfl
+  have hl : distKvWatchWl.keys.length = 3 := rfl
+  have hv : distKvWatchWl.valMax = 1572864 := rfl
+  unfold watchReplyMaxB mvcc.api.watchBatchMax
+  rw [hw, hl, distKvWatchWl_keyMax, EtcdPb.watchRespFixedMax_eq]
+  rw [hv] at he ⊢
+  unfold maxRequestBytesW
+  rw [show (2 : Nat) ^ 32 = 4294967296 from rfl]
+  omega
 
 /-! ## W5's per-response fact -/
 

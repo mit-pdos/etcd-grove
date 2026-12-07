@@ -1646,9 +1646,10 @@ def deletePermit (γk : KVNames) (op : OpFull) (Q : KVState → IProp GF) : IPro
 gets at revision `0`, its puts with no lease and no `IgnoreLease`; until N1b-4 also no range end
 `[0]`), and its client's update; since D19c (2026-10-18) its shape (`txn.txnShape`: the apply's premise but for
 its size clauses, which the gRPC layer's checks give, `v3rpc.txnShape_of_check`). Since
-2026-10-20 (linkv-txn stage A) the update is fired at most once (`kvOpAu1`, as a put's). -/
+2026-10-20 (linkv-txn stage A) the update is fired at most once (`kvOpAu1`, as a put's). (kvscw P5, #84,
+2026-12-06) The auth-off permit (`txnPermitM false`): its puts may keep the key's lease (`txn.txnPlainK`). -/
 def txnPermit (γk : KVNames) (t : TxnModel) (Q : KVState → IProp GF) : IProp GF :=
-  iprop(⌜txn.txnPlain t ∧ txn.txnShape t ∧ txn.txnKeysNodup t⌝ ∗ kvOpAu1 γk (.txn t) Q)
+  iprop(⌜txn.txnPlainK t ∧ txn.txnShape t ∧ txn.txnKeysNodup t⌝ ∗ kvOpAu1 γk (.txn t) Q)
 
 /-- **What a proposal of `rq` needs** (2026-10-14, unit T1; 2026-10-15, unit T2: every plain
 write), with the result `Qr` its update gives: a plain request with no KV write (no put, no

@@ -36,7 +36,7 @@ with their sources), or nil, nil, 0 past the leaf's end. Nothing of `X` changes.
 abbrev Cursor.seek_w.spec : Prop :=
   ∀ (K : BC) (tx : Loc) (r : TxReg) (m : Bool) (X : WX) (bl c : Loc) (stk : GoSlice)
     (els0 : List elemRef) (key : GoSlice) (kb : List w8) (kr : KeyR),
-  bktLocalOK X bl → pmFresh X →
+  bktLocalOK X bl → pmFresh X → kr.at r.n.loan →
   {{ wtxW (GF := GF) K tx r m X ∗ c ↦ Cursor.mk bl stk ∗ stk ↦* els0 ∗
       ownSliceCap elemRef stk (DFrac.own 1) ∗ keyR X.v key kr kb }}
     (App (Val (c @!! go.GoType.PointerType Cursor.ty @!! go!"seek")) (Val #key))
@@ -54,7 +54,7 @@ public reads' writer cases). `spec` is its case `q = 1`. -/
 abbrev Cursor.seek_w.specQ : Prop :=
   ∀ (K : BC) (tx : Loc) (r : TxReg) (m : Bool) (q : Qp) (X : WX) (bl c : Loc) (stk : GoSlice)
     (els0 : List elemRef) (key : GoSlice) (kb : List w8) (kr : KeyR),
-  bktLocalOK X bl → pmFresh X →
+  bktLocalOK X bl → pmFresh X → kr.at r.n.loan →
   {{ wtxWQ (GF := GF) K tx r m q X ∗ c ↦ Cursor.mk bl stk ∗ stk ↦* els0 ∗
       ownSliceCap elemRef stk (DFrac.own 1) ∗ keyR X.v key kr kb }}
     (App (Val (c @!! go.GoType.PointerType Cursor.ty @!! go!"seek")) (Val #key))
