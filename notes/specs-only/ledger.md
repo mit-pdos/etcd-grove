@@ -25437,3 +25437,11 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   `notes/torn-wal.md` (branch `torn-wal/2026-12-07`).
   The same approval covers comparing the reader's op with `o'` normalized (`walOpVse o = walOpVse (normOp p o'.toM)`)
   if step 5 needs it (`RecOfOp` is per state record of a normalized `save`); recorded as a further amendment when made.
+- **Amendment (TORN-5, 2026-12-07; proposed, not yet decided).** Two refinements found by steps 3-4
+  (`notes/torn-wal.md`, "Step 3", "Step 4"): (1) `walPreH dir H0` keyed by the directory for the generation, not
+  `(dir, inc)` (a layout with an old target exists only at the boot incarnation), and the prefix claim guarded by
+  `os ≠ []` (`os = [] ∨ walNzH d.H <+: walNzH H0`), since for a WAL discarded and re-created in the generation `H0` is
+  the boot WAL's; (2) the fold needs each state record of the target to hold a non-empty state (an empty one, a `Save`
+  of entries written while the running state was empty, resets the reader's last state, which no `os` reproduces);
+  `TgtPre`'s `RecOfOp` (`∃ p`) cannot exclude it, so the proposal is to name the state `pre`'s operation was written
+  after (`normOp (walLastHS (pre.take i)) pre[i]`) and handle an empty `walLastHS (walNzH d.H)` separately.

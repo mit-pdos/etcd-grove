@@ -111,7 +111,7 @@ reader-stop fact already holds a lent token whose entry the invariant ties to th
 and those ties are maintained by the ~20 `walLentRes_*` lemmas of `Inv.lean`. The `(dir, inc)` ghost remains the
 plan's step-3 `walPreH` (for `ValidSnapshotEntries`, which reads the invariant directly, not through a handle).
 
-**Open: two `sorry -- TORN WIP`**, both the same bookkeeping fact: the lent token's target after a sequence of
+**Closed by TORN-5 (2026-12-07): two `sorry -- TORN WIP`**, both the same bookkeeping fact: the lent token's target after a sequence of
 resize steps is the one before. `ZeroToEnd.wp_specWalTail`'s error post (`ZteWalTail.lean`) and
 `os.File.Truncate.wp_specRepTail`'s success post (`RepairTruncate.lean`): the token goes into `growTie`/`repTie`,
 whose steps (`walInvBody_tailW`, `walTail_truncSup(R/G)`, `walTail_fallocSup`, `truncFinP`) hold it as
@@ -138,3 +138,62 @@ an op whose `opDs` is that one record and which `normOp` fixes; (ii) the non-neu
 `Ss.dropLast ++ [Ss.getLast ++ os]` (its `normH` premise from (i)) gives `walValidSnaps`. `vseOut_pend` drops the
 pending run. Needs `walOpVse` (forgets a save's entries) and the pre-approved normalized comparison (ledger
 amendment). ~250-400 lines.
+
+## The tail's right keeps the target; the WIP sorries closed (TORN-5, 2026-12-07)
+
+`walTailKeyL`/`walTailKeyLB`'s `ok` is `Option (Nat × Bool × List WalRec)`: `some (k, p, t)` is `walLentTokT dir γ k p t`
+(`walLentTokBT … bt t` for `Repair`'s raw token), so the resize steps (`walInvBody_tailW`, `walTail_truncSup(R/G)`,
+`walTail_fallocSup`, `truncFinP`) give back the token with its target; `growTie`/`repTie` take `t`. `TailZK`/`TailRK`
+match on the triple. `walLentRes_insert_sameL`, `walLentRes_tt_lentB`, `walLentRes_tornB`, `walInvBody_tornB` take the
+target-named token (generalized in place). The WAL `Link` builds with no `sorry`.
+
+## Step 3: `walPreH` and the tie (TORN-5, 2026-12-07)
+
+**What is there.** `WalGS.γpre` (a ghost map, persistent elements), `walPreH dir H0` (`dir ↪[γpre]□ H0`), `walPreAuth P`
+(`Ghost.lean`); `walGhost_init` takes the boot map `P0` and returns `walPreAuth P0`. In the invariant, `walLentRes` has
+the conjunct `walPreRes Ls := ∃ P, walPreAuth P ∗ ⌜PreTie P Ls⌝` with
+`PreTie P Ls := ∀ d lay, Ls !! d = some lay → oldTgt lay ≠ [] → P !! d = some lay.pre` (`Inv.lean`). The crash
+allocates `P0 := Ls'.fmap (·.pre)` (the new layouts' `pre`, `crashPre`); boot0 `∅`. `walTailsRes_preGet` (for
+`ValidSnapshotEntries`, step 5) gives `∃ H0, walPreH dir H0 ∗ ⌜oldTgt lay ≠ [] → H0 = lay.pre⌝`, adding an element if
+`dir` has none.
+
+**Why `oldTgt`, not `tgt`.** The steps that replace a layout by one with F-Z (`walLentRes_insert_key`, `_free`,
+`_unpend`: a cut, the window's fdatasync, `ZeroToEnd`'s commit) then need nothing (`oldTgt` is `[]` under F-Z); the
+others keep `tgt` and `pre` (`walLentRes_insert_same`'s `hpre`, an auto-param `rfl` like `ht`; `walLentRes_insert_sameL`'s
+and `walTailKeyL(B)_same`'s premise `lay'.pre = lay.pre`); `Create`'s new layout has F-Z (`walTailsRes_create`'s `hnt`);
+`Discard` deletes (`preMono_delete`). All through `PreMono` (`walPreRes_mono`). And the reader only sees `oldTgt`
+(`tailStop` targets `walTgt (oldTgt lay)`), so a fact about `pre` under `oldTgt lay ≠ []` is what step 5 needs.
+
+**Deviation from the brief: keyed by `dir`, not `(dir, inc)`.** A layout with an old target exists only at the boot
+incarnation (only the crash sets `tgt`; `Create` and cuts give `tgt = []`), and the element is never read for another
+layout. Keying by `(dir, inc)` would put the tie under the incarnations (`walIncS`, a further share of `γI`, and
+`walTornAuth_bump`'s shape) for no fact the WAL uses. Consequence for step 5/the server: the torn disjunct should
+claim the prefix and provenance only when `os ≠ []` (guarded, as `TgtPre` is by a record of `tgt`): for a WAL
+discarded and re-created in the generation, `walPreH dir H0` names the boot WAL's `H0` and `os = []`.
+
+**Left for step 6 (the crash's export).** `walCrashCl`/`walCrashWal` do not yet export `walPreH (W := W') d H0` with
+`H0 = crashPre d lay` of the old state: `walCrash_pure` must return `lay'.pre = crashPre C Mr d lay` (from
+`CrashGood`), then the crash view adds `□ ∀ d H0, ⌜…⌝ -∗ walPreH (W := W') d H0` (as `walCleanI`'s). ~60 lines.
+
+## Step 4: the fold (TORN-5, 2026-12-07)
+
+`VseTorn.lean`: `TornOp` (a state record's `save` with no entries and a non-empty state, a snapshot, a drop),
+`walOpVse` (forgets a `save`'s entries), `vseFold_rest` (records each neutral or the one record of a `TornOp` fold as
+those operations' records), `vseRec_of_recOfOp` (a record of `normOp p o'` is neutral or the record of a `TornOp` `o`
+with `walOpVse o = walOpVse o'`), `vseOut_segsOps` (the segments' records then operations' records:
+`walValidSnaps (Ss.flatten ++ os)`, by `vseOut_segs` on the last segment extended), and `vseOut_torn` (segments,
+pending entries, then such records). Not yet connected to `validSnapshotEntriesPinned`'s torn branch (step 5: the
+records past the pending run are `RestEnc`'s, the target's are `RecOfOp` of `(walNzH pre).drop |walNzH d.H|` by
+`TgtPre`, and `Ss = segsOf (histM d) lay.cuts` as in `vseOut_running`).
+
+**Finding: an empty state record of the target.** `vseRec_of_recOfOp` needs `hne`: a state record of the target holds
+a non-empty state. A `Save` of entries written while the running state was empty writes an empty state record
+(`opDs`, the torn-`Save` fix); the reader takes it as its last state (`vseHsStep`), so validSnapshotEntries keeps only
+the index-0 snapshot, while `walLastHS` ignores an empty state (`phsNext`). In the real file such a record precedes
+every non-empty one (the running state only becomes non-empty), so the reader's last state is still the history's;
+but `TgtPre` keeps membership only (`RecOfOp`'s `∃ p`), not order or the state written after, so it cannot exclude
+an empty state record read after a non-empty one. Options for step 5: (a) refine `RecOfOp` to name the state the
+operation was written after (`normFrom` of `pre`'s prefix: the record of `normOp (walLastHS (pre.take i)) pre[i]`), and
+derive `hne` when `walLastHS (walNzH d.H)` is non-empty (an empty one makes every earlier state empty too, so an empty
+record changes nothing: then the fold needs `vseHs`' last state to be the history's, a second lemma); (b) keep order
+in `RestEnc`'s target (`tail_decodeB` gives `z ∈ R.drop j` per record, not the order). (a) is the smaller change.
