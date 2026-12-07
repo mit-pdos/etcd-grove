@@ -50,7 +50,7 @@ theorem pendStop_of_tailLast {C : WalCodec} {Mr : WalMarshal} {d : WalDur} {lay 
     (hZ : TailZeros lay ∨ RepOld lay)
     (hS : lay.wr = (segStream C Mr d lay.cuts lay.cuts.length).length) :
     PendStopW C Mr (g.bs.map (·.1)) lay.wr
-      (WalEnc.chainEnd C 0#32 (recsOfSegs C Mr d.metadata (segsOf (histM d) lay.cuts))) := by
+      (WalEnc.chainEnd C 0#32 (recsOfSegs C Mr d.metadata (segsOf (histM d) lay.cuts))) recAny := by
   have hdv := drop_vals_of_tailLast hT
   obtain ⟨-, -, hlen, hwo, -, hz0, -⟩ := hT
   rcases hZ with hZ | hR
@@ -130,7 +130,7 @@ theorem walInvBody_pendStop (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : I
       tailVar (W := W) γ ((H, md, cuts, wr, i, none) : TailG) -∗
       osMeta i (DFrac.own (1 : Qp).half) m -∗ osBytes i 0 (DFrac.own (1 : Qp).half) bs ==∗
       ⌜k = m.size ∧ PendStopW C Mr (bs.map (·.1)) wr
-        (WalEnc.chainEnd C 0#32 (recsOfSegs C Mr md (segsOf (histN H) cuts)))⌝ ∗ walInvBody (W := W) C Mr R jr r s ∗ walLentTok (W := W) dir γ k ∗
+        (WalEnc.chainEnd C 0#32 (recsOfSegs C Mr md (segsOf (histN H) cuts))) recAny⌝ ∗ walInvBody (W := W) C Mr R jr r s ∗ walLentTok (W := W) dir γ k ∗
         tailVar (W := W) γ ((H, md, cuts, wr, i, none) : TailG) ∗ osMeta i (DFrac.own (1 : Qp).half) m ∗
         osBytes i 0 (DFrac.own (1 : Qp).half) bs := by
   letI := walAllG (W := W)
@@ -242,7 +242,7 @@ theorem walInv_pendStop (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino) 
       walPendTok (W := W) dir γ k -∗ tailVar (W := W) γ ((H, md, cuts, wr, i, none) : TailG) -∗
       osMeta i (DFrac.own (1 : Qp).half) m -∗ osBytes i 0 (DFrac.own (1 : Qp).half) bs ={⊤}=∗
       ⌜k = m.size ∧ PendStopW C Mr (bs.map (·.1)) wr
-        (WalEnc.chainEnd C 0#32 (recsOfSegs C Mr md (segsOf (histN H) cuts)))⌝ ∗ notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ walLentTok (W := W) dir γ k ∗
+        (WalEnc.chainEnd C 0#32 (recsOfSegs C Mr md (segsOf (histN H) cuts))) recAny⌝ ∗ notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ walLentTok (W := W) dir γ k ∗
         tailVar (W := W) γ ((H, md, cuts, wr, i, none) : TailG) ∗ osMeta i (DFrac.own (1 : Qp).half) m ∗
         osBytes i 0 (DFrac.own (1 : Qp).half) bs := by
   iintro #Hinv Hnc Hk Hv Hm Hbs

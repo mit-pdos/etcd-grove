@@ -183,7 +183,7 @@ theorem walReadFiles_running {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {d : W
       (by rw [hold, recFrames_append, List.length_append, ← hstreamL, chainEnd_chainRecs, ← hz0]; exact hrE)
     refine ⟨es, fun _ => hz0, _, hY.1, ?_, fun hne => ?_, hY.2⟩
     · rw [hold, recFrames_append, List.length_append, ← hstreamL, chainEnd_chainRecs, ← hz0]
-      exact hRE
+      exact fun y hy => (hRE y hy).imp id And.left
     obtain ⟨y, Y', hYc⟩ := List.exists_cons_of_ne_nil hne
     have hy0 := hY.1 y (by rw [hYc]; rfl)
     refine ⟨by rw [hS]; exact hz0, y, ?_, hy0⟩

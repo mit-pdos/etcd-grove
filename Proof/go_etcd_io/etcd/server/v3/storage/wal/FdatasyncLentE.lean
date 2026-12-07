@@ -86,7 +86,7 @@ theorem wp_tailFsyncPE (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString) (
   have hzf' : ∀ z, g0.om.zf = some z → g0.bs.length ≤ z := fun z hz => by
     rw [hm.1]; exact hzf z hz
   have hpv : PendStopW walCodec Mr (g0.bs.map (·.1)) lay.wr
-      (WalEnc.chainEnd walCodec 0#32 (recsOfSegs walCodec Mr dw.metadata (segsOf (histM dw) lay.cuts))) := by
+      (WalEnc.chainEnd walCodec 0#32 (recsOfSegs walCodec Mr dw.metadata (segsOf (histM dw) lay.cuts))) recAny := by
     rw [← hwrl, ← hcuts, ← hmd, show histM dw = histN H by rw [histM, hH]]; exact hm.2.2.2
   imod (fupd_mask_subseteq (show (⊤ : CoPset) \ ↑walN ⊆ (⊤ : CoPset) \ ↑walN from fun _ h => h)) with Hid
   imodintro

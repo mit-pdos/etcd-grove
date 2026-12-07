@@ -412,7 +412,7 @@ theorem crashTo_tailW {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {d : WalDur} 
     · intro z hz
       rcases hrest z hz with h | h
       · exact .inl h
-      · exact .inr (hRnc j hhdr z h).2
+      · exact .inr ⟨(hRnc j hhdr z h).2, trivial⟩
 
 /-- A candidate list's value as of stamp 0 is one of its candidates' values, or zero. -/
 theorem valAt0_casesW (c : Cands) : valAt c 0 = 0 ∨ ∃ s, (valAt c 0, s) ∈ c := by

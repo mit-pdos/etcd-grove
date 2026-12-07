@@ -627,7 +627,7 @@ theorem crashTo_tailL {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {d : WalDur} 
     · intro z hz
       rcases hrest z hz with h | h
       · exact .inl h
-      · exact .inr (hRnc j hhdr z h).2
+      · exact .inr ⟨(hRnc j hhdr z h).2, trivial⟩
 
 /-- **The crash of a tail written this generation** (see the file header): the tree part from a
 `CrashTo` of the layout over another image `fo0` of the tail, for the WAL at any synced mark `m0`

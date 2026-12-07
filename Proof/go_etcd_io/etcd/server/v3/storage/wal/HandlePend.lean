@@ -69,15 +69,15 @@ land, the values `ReadAll`'s reader stopped on; or the truncate landed: no bytes
 growth's zeros). Until P6 item 2 the length word at `o0` zero, which a torn `Save`'s pending run does not
 have. Whether a resize window is open is not known. -/
 def TailMetaE [GooseExts] (Mr : WalMarshal) (c : w32) (o0 : Nat) (m : Fs.OsMeta) (bs : List Fs.ByteG) : Prop :=
-  bs.length = m.size ∧ m.maps = ∅ ∧ o0 ≤ m.size ∧ PendStopW walCodec Mr (bs.map (·.1)) o0 c
+  bs.length = m.size ∧ m.maps = ∅ ∧ o0 ≤ m.size ∧ PendStopW walCodec Mr (bs.map (·.1)) o0 c recAny
 
 /-- `bs.take o0 ++ ys` read from `o0` is `ys`, and the values of `ys` are those of `bs` from `o0` on, or
 all zero: the reader's stop on `bs` at `o0` is kept (`pendStopW_congr`, `pendStopW_zeroWord`). -/
-theorem pendStopW_of_vals [GooseExts] {Mr : WalMarshal} {c : w32} (bs ys : List Fs.ByteG) (o0 : Nat)
+theorem pendStopW_of_vals [GooseExts] {Mr : WalMarshal} {c : w32} {T : WalRec → Prop} (bs ys : List Fs.ByteG) (o0 : Nat)
     (ho : o0 ≤ bs.length)
     (hv : ys.map Prod.fst = (bs.drop o0).map Prod.fst ∨ ∀ y ∈ ys, y.1 = 0)
-    (h : PendStopW walCodec Mr (bs.map (·.1)) o0 c) :
-    PendStopW walCodec Mr ((bs.take o0 ++ ys).map (·.1)) o0 c := by
+    (h : PendStopW walCodec Mr (bs.map (·.1)) o0 c T) :
+    PendStopW walCodec Mr ((bs.take o0 ++ ys).map (·.1)) o0 c T := by
   have hd : ((bs.take o0 ++ ys).map (·.1)).drop o0 = ys.map Prod.fst := by
     rw [List.map_append, List.drop_append_of_le_length (by simp; omega)]
     simp [ho]

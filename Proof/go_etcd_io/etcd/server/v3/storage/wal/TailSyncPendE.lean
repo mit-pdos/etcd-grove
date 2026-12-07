@@ -232,7 +232,7 @@ theorem walInvBody_syncPE (C : WalCodec) (hC : C.Ok) (Mr : WalMarshal) (R : Root
         ((⌜F !! g0.ino = none ∧ lay.wr = (segStream C Mr d lay.cuts lay.cuts.length).length ∧
             (∀ z, g0.om.zf = some z → g0.bs.length ≤ z) ∧
             PendStopW C Mr (g0.bs.map (·.1)) lay.wr
-              (WalEnc.chainEnd C 0#32 (recsOfSegs C Mr d.metadata (segsOf (histM d) lay.cuts)))⌝ -∗
+              (WalEnc.chainEnd C 0#32 (recsOfSegs C Mr d.metadata (segsOf (histM d) lay.cuts))) recAny⌝ -∗
           segRes (L := L) (syncTail g0) ==∗
           walInvBody (L := L) (W := W) C Mr R jr r (walSyncS s dir d) ∗
             walPast (W := W) (walSyncS s dir d) ∗ ∃ k' : Nat, walLentTokB (W := W) dir γ k' p) ∧

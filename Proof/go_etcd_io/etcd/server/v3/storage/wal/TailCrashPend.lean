@@ -57,7 +57,7 @@ variable [GooseExts]
 /-- **A zero length word at `off` (or fewer than 8 bytes left) is a `PendStopW`** (the empty run; bytes
 8-9 need nothing under a zero word, `Typ89At`'s first case). -/
 theorem pendStopW_zeroWord {C : WalCodec} {Mr : WalMarshal} {img : List w8} {off : Nat} {c : w32}
-    (hz : ∀ j, j < 8 → img.getD (off + j) 0 = 0) : PendStopW C Mr img off c :=
+    {T : WalRec → Prop} (hz : ∀ j, j < 8 → img.getD (off + j) 0 = 0) : PendStopW C Mr img off c T :=
   pendStopW_nil (decStep_zeroWord C true hz) (.inl hz)
 
 
@@ -116,7 +116,7 @@ theorem crashTo_tailP {C : WalCodec} {Mr : WalMarshal} {d : WalDur} {lay : WalLa
     rw [hg] at hg''
     cases hg''
     change segStream C Mr d lay.cuts lay.cuts.length <+: imgOf (fo g.ino) ∧ PendStopW C Mr
-      (imgOf (fo g.ino)) (segStream C Mr d lay.cuts lay.cuts.length).length _
+      (imgOf (fo g.ino)) (segStream C Mr d lay.cuts lay.cuts.length).length _ recAny
     simp only [imgOf, hf, Option.map_some, Option.getD_some]
     generalize segStream C Mr d lay.cuts lay.cuts.length = S at hlen hval ⊢
     refine ⟨prefix_of_getD (by rw [contents_length]; exact hlen) (fun b hb => ?_),

@@ -466,12 +466,12 @@ decreasing_by all_goals omega
 /-- **`RestEnc` carries over under W1's narrower clause** (`restEnc_transfer` over `W1Bytes`, W1T-40):
 `old`'s reader accepts at each of the image's frames the same record, or the image's is of `Type` 0
 (`decStep_congrB`). -/
-theorem restEnc_transferB {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal}
+theorem restEnc_transferB {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {T : WalRec → Prop}
     {old img : List w8} (hl : img.length ≤ old.length) (off : Nat) (c : w32)
     (hag : ∀ p cc r len c', p ∈ acceptsFrom C true img off c → decStep C true img p cc = .accept r len c' →
       ∀ b, p ≤ b → b < p + frameCore img p → b ≠ p + 8 → b ≠ p + 9 → img.getD b 0 = old.getD b 0)
     (hvals : ∀ b, off ≤ b → img.getD b 0 = old.getD b 0 ∨ img.getD b 0 = 0)
-    (hty : Typ89 C old off c) (h : RestEnc C Mr old off c) : RestEnc C Mr img off c := by
+    (hty : Typ89 C old off c) (h : RestEnc C Mr old off c T) : RestEnc C Mr img off c T := by
   intro y hy
   rw [walDecodeFrom_unfold] at hy
   split at hy
@@ -696,9 +696,10 @@ theorem frame_set1 (x : List w8) (v : w8) (hx : 1 < x.length) :
     List.set_append_left _ _ (by omega)]
 
 /-- **`RestEnc` before an accepted frame.** -/
-theorem RestEnc.cons {C : WalCodec} {Mr : WalMarshal} {bs : List w8} {p : Nat} {c : w32} {r : WalRec}
-    {len : Nat} {c' : w32} (hd : decStep C true bs p c = .accept r len c')
-    (h0 : r.typ = 0#64 ∨ RecEnc Mr r) (h : RestEnc C Mr bs (p + len) c') : RestEnc C Mr bs p c := by
+theorem RestEnc.cons {C : WalCodec} {Mr : WalMarshal} {T : WalRec → Prop} {bs : List w8} {p : Nat}
+    {c : w32} {r : WalRec} {len : Nat} {c' : w32} (hd : decStep C true bs p c = .accept r len c')
+    (h0 : r.typ = 0#64 ∨ (RecEnc Mr r ∧ T r)) (h : RestEnc C Mr bs (p + len) c' T) :
+    RestEnc C Mr bs p c T := by
   intro y hy
   have hold : (walDecodeFrom C true bs p c).recs = r :: (walDecodeFrom C true bs (p + len) c').recs := by
     rw [walDecodeFrom_unfold C true bs p, hd]
@@ -707,17 +708,18 @@ theorem RestEnc.cons {C : WalCodec} {Mr : WalMarshal} {bs : List w8} {p : Nat} {
   · exact h0
   · exact h y hy
 
-/-- **`RestEnc` and `Typ89` from a pending run's start** (W1T-41): its entry frames, then the run's end. -/
-theorem pend_restEnc_typ89 {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal}
-    {bs : List w8} :
+/-- **`RestEnc` and `Typ89` from a pending run's start** (W1T-41): its entry frames, then the run's end
+(the target admitting entry records). -/
+theorem pend_restEnc_typ89 {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {T : WalRec → Prop}
+    (hTe : ∀ y : WalRec, y.typ = entryType → T y) {bs : List w8} :
     ∀ (es : List EntryM) (off : Nat) (c : w32),
     RecsFit C (chainRecs C c (pendDs Mr es)) →
     recFrames C (chainRecs C c (pendDs Mr es)) <+: bs.drop off →
     RestEnc C Mr bs (off + (recFrames C (chainRecs C c (pendDs Mr es))).length)
-      (crcAfter C c (pendDs Mr es)) →
+      (crcAfter C c (pendDs Mr es)) T →
     Typ89 C bs (off + (recFrames C (chainRecs C c (pendDs Mr es))).length)
       (crcAfter C c (pendDs Mr es)) →
-    RestEnc C Mr bs off c ∧ Typ89 C bs off c
+    RestEnc C Mr bs off c T ∧ Typ89 C bs off c
   | [], off, c, _, _, hre, hty => by
     have e1 : off + (recFrames C (chainRecs C c (pendDs Mr ([] : List EntryM)))).length = off := by
       simp [pendDs, chainRecs, recFrames_nil]
@@ -753,8 +755,8 @@ theorem pend_restEnc_typ89 {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal}
       refine ⟨t, ?_⟩
       rw [← List.drop_drop, ht, List.drop_left]
     rw [recFrames_cons, List.length_append, ← Nat.add_assoc] at hre hty
-    obtain ⟨h1, h2⟩ := pend_restEnc_typ89 hC es _ _ hfit' hpre' hre hty
-    exact ⟨RestEnc.cons hold (.inr (hrec r (List.mem_cons_self ..))) h1,
+    obtain ⟨h1, h2⟩ := pend_restEnc_typ89 hC hTe es _ _ hfit' hpre' hre hty
+    exact ⟨RestEnc.cons hold (.inr ⟨hrec r (List.mem_cons_self ..), hTe r (by rw [← hr])⟩) h1,
       Typ89.cons hold (typ89At_frame hC.enc_head htO hrt ht) h2⟩
 
 /-- **A pending run carries over under W1's narrower clause** (`pendStopW_transfer` over `W1Bytes`,
@@ -762,14 +764,15 @@ W1T-41). At an entry
 frame of `old`'s run the image accepts the same frame (and goes on), stops, or (its byte 9 zeroed)
 accepts the torn head as `Type` 0 and stops there (`decStep_tornHead`). -/
 theorem pendStopW_transferB {C : WalCodec} (hC : C.Ok)
-    {Mr : WalMarshal} {old img : List w8} (hl : img.length ≤ old.length) :
+    {Mr : WalMarshal} {T : WalRec → Prop} (hTe : ∀ y : WalRec, y.typ = entryType → T y)
+    {old img : List w8} (hl : img.length ≤ old.length) :
     ∀ (es : List EntryM) (off : Nat) (c : w32),
     RecsFit C (chainRecs C c (pendDs Mr es)) →
     recFrames C (chainRecs C c (pendDs Mr es)) <+: old.drop off →
     StopAt C true old (off + (recFrames C (chainRecs C c (pendDs Mr es))).length)
       (crcAfter C c (pendDs Mr es)) →
     RestEnc C Mr old (off + (recFrames C (chainRecs C c (pendDs Mr es))).length)
-      (crcAfter C c (pendDs Mr es)) →
+      (crcAfter C c (pendDs Mr es)) T →
     HeadAt C old (off + (recFrames C (chainRecs C c (pendDs Mr es))).length)
       (crcAfter C c (pendDs Mr es)) →
     Typ89 C old (off + (recFrames C (chainRecs C c (pendDs Mr es))).length)
@@ -777,7 +780,7 @@ theorem pendStopW_transferB {C : WalCodec} (hC : C.Ok)
     (∀ p cc r len c', p ∈ acceptsFrom C true img off c → decStep C true img p cc = .accept r len c' →
       ∀ b, p ≤ b → b < p + frameCore img p → b ≠ p + 8 → b ≠ p + 9 → img.getD b 0 = old.getD b 0) →
     (∀ b, off ≤ b → img.getD b 0 = old.getD b 0 ∨ img.getD b 0 = 0) →
-    PendStopW C Mr img off c
+    PendStopW C Mr img off c T
   | [], off, c, _, _, hst, hre, hhd, hty, hag, hvals => by
     have e1 : off + (recFrames C (chainRecs C c (pendDs Mr ([] : List EntryM)))).length = off := by
       simp [pendDs, chainRecs, recFrames_nil]
@@ -798,7 +801,7 @@ theorem pendStopW_transferB {C : WalCodec} (hC : C.Ok)
         (by rw [acceptsFrom_accept h]; exact List.mem_cons_self ..) h) hvals hty.head hhd
     · exact typ89_transferB hC hl off c hag hvals hty
   | e :: es, off, c, hfit, hpre, hst, hre, hhd, hty, hag, hvals => by
-    have hRT := pend_restEnc_typ89 hC (e :: es) off c hfit hpre hre hty
+    have hRT := pend_restEnc_typ89 hC hTe (e :: es) off c hfit hpre hre hty
     generalize hr : (⟨entryType, C.crc32c c (Mr.encEntry e), Mr.encEntry e⟩ : WalRec) = r
     have hX : chainRecs C c (pendDs Mr (e :: es)) =
         r :: chainRecs C (C.crc32c c (Mr.encEntry e)) (pendDs Mr es) := by
@@ -833,13 +836,13 @@ theorem pendStopW_transferB {C : WalCodec} (hC : C.Ok)
     have e1 : off + (recFrames C (chainRecs C c (pendDs Mr ([] : List EntryM)))).length = off := by
       simp [pendDs, chainRecs, recFrames_nil]
     have e2 : crcAfter C c (pendDs Mr ([] : List EntryM)) = c := by simp [pendDs, crcAfter]
-    have hnil : StopAt C true img off c → RestEnc C Mr img off c → HeadAt C img off c →
+    have hnil : StopAt C true img off c → RestEnc C Mr img off c T → HeadAt C img off c →
         Typ89 C img off c → ∃ es : List EntryM, RecsFit C (chainRecs C c (pendDs Mr es)) ∧
           recFrames C (chainRecs C c (pendDs Mr es)) <+: img.drop off ∧
           StopAt C true img (off + (recFrames C (chainRecs C c (pendDs Mr es))).length)
             (crcAfter C c (pendDs Mr es)) ∧
           RestEnc C Mr img (off + (recFrames C (chainRecs C c (pendDs Mr es))).length)
-            (crcAfter C c (pendDs Mr es)) ∧
+            (crcAfter C c (pendDs Mr es)) T ∧
           HeadAt C img (off + (recFrames C (chainRecs C c (pendDs Mr es))).length)
             (crcAfter C c (pendDs Mr es)) ∧
           Typ89 C img (off + (recFrames C (chainRecs C c (pendDs Mr es))).length)
@@ -920,7 +923,7 @@ theorem pendStopW_transferB {C : WalCodec} (hC : C.Ok)
           intro p cc r' len c' hp
           apply hag p cc r' len c'
           rw [acceptsFrom_accept himg]; exact List.mem_cons_of_mem _ hp
-        obtain ⟨es', hf', hp', hs', hr', hh', hy'⟩ := pendStopW_transferB hC hl es _ _ hfit' hpre'
+        obtain ⟨es', hf', hp', hs', hr', hh', hy'⟩ := pendStopW_transferB hC hTe hl es _ _ hfit' hpre'
           hst hre hhd hty hag' (fun b hb => hvals b (by omega))
         have hX' : chainRecs C c (pendDs Mr (e :: es')) =
             r :: chainRecs C (C.crc32c c (Mr.encEntry e)) (pendDs Mr es') := by
@@ -1129,7 +1132,7 @@ theorem crashTo_tailR {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {d : WalDur} 
     cases hg''
     change segStream C Mr d lay.cuts lay.cuts.length <+: imgOf (fo g.ino) ∧ PendStopW C Mr
       (imgOf (fo g.ino)) (segStream C Mr d lay.cuts lay.cuts.length).length
-        (WalEnc.chainEnd C 0#32 (recsOfSegs C Mr d.metadata (segsOf (histM d) lay.cuts)))
+        (WalEnc.chainEnd C 0#32 (recsOfSegs C Mr d.metadata (segsOf (histM d) lay.cuts))) recAny
     have himgf : imgOf (fo g.ino) = f.contents := by simp only [imgOf, hf, Option.map_some, Option.getD_some]
     rw [himgf]
     have hpreS : segStream C Mr d lay.cuts lay.cuts.length <+: f.contents :=
@@ -1217,7 +1220,7 @@ theorem crashTo_tailR {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {d : WalDur} 
     have hP := habs.tailStop (by rw [← hR.1, hS])
     rw [← hR.1, ← hS, hSR, chainEnd_allRecs_split, hR'] at hP
     obtain ⟨es, hfE, hpE, hsE, hrE, hhE, hyE⟩ := hP
-    refine pendStopW_transferB hC (by rw [contents_length]; omega) es _ _ hfE hpE hsE hrE hhE hyE ?_ ?_
+    refine pendStopW_transferB hC (fun _ _ => trivial) (by rw [contents_length]; omega) es _ _ hfE hpE hsE hrE hhE hyE ?_ ?_
     · exact hag
     · intro b hb
       by_cases hbf : b < f.size

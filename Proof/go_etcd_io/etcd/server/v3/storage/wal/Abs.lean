@@ -382,9 +382,20 @@ theorem HeadAt.of_ne {C : WalCodec} {img : List w8} {off : Nat} {c : w32}
 /-- **Every record the reader accepts from `off` at `c` is of type 0 or an encoding of its type** (design
 §15.0): past a torn `Save`'s `Type`-0 record, the reader may accept that `Save`'s other frames (their
 `Data` intact, a `Type` byte torn to the zero under it), and `validSnapshotEntries` reads on past the
-head; this says what it reads there. -/
-def RestEnc (C : WalCodec) (Mr : WalMarshal) (img : List w8) (off : Nat) (c : w32) : Prop :=
-  ∀ y ∈ (walDecodeFrom C true img off c).recs, y.typ = 0#64 ∨ RecEnc Mr y
+head; this says what it reads there: of type 0, or an encoding in the target `T` (the records of the
+pre-crash history the tail may hold, `recAny` where it is not tracked). -/
+def RestEnc (C : WalCodec) (Mr : WalMarshal) (img : List w8) (off : Nat) (c : w32)
+    (T : WalRec → Prop) : Prop :=
+  ∀ y ∈ (walDecodeFrom C true img off c).recs, y.typ = 0#64 ∨ (RecEnc Mr y ∧ T y)
+
+/-- **No target**: `RestEnc`'s and `PendStopW`'s target that admits every record (only `RecEnc` is kept). -/
+def recAny : WalRec → Prop := fun _ => True
+
+/-- **`RestEnc` under a weaker target.** -/
+theorem RestEnc.mono {C : WalCodec} {Mr : WalMarshal} {img : List w8} {off : Nat} {c : w32}
+    {T T' : WalRec → Prop} (hT : ∀ y, T y → T' y) (h : RestEnc C Mr img off c T) :
+    RestEnc C Mr img off c T' :=
+  fun y hy => (h y hy).imp id (fun ⟨h1, h2⟩ => ⟨h1, hT y h2⟩)
 
 /-! ## W1 type bytes, stage 5: bytes 8-9 on the reader's path (`Typ89`, `PendStopW`'s sixth conjunct) -/
 
@@ -523,13 +534,14 @@ theorem typ89At_frame {C : WalCodec} (hh : EncHead C) {bs t : List w8} {p : Nat}
 record of type 0 (`StopAt`), and every record the reader accepts from there is of type 0 or an encoding
 (`RestEnc`), bytes 8-9 on the reader's path a writer's or zero (`Typ89`). `pendStopW_nil` gives it where
 the reader accepts nothing; the crash gives it from the tail's values (`tail_decodeB`). -/
-def PendStopW (C : WalCodec) (Mr : WalMarshal) (img : List w8) (off : Nat) (c : w32) : Prop :=
+def PendStopW (C : WalCodec) (Mr : WalMarshal) (img : List w8) (off : Nat) (c : w32)
+    (T : WalRec → Prop) : Prop :=
   ∃ es : List EntryM, RecsFit C (chainRecs C c (pendDs Mr es)) ∧
     recFrames C (chainRecs C c (pendDs Mr es)) <+: img.drop off ∧
     StopAt C true img (off + (recFrames C (chainRecs C c (pendDs Mr es))).length)
       (crcAfter C c (pendDs Mr es)) ∧
     RestEnc C Mr img (off + (recFrames C (chainRecs C c (pendDs Mr es))).length)
-      (crcAfter C c (pendDs Mr es)) ∧
+      (crcAfter C c (pendDs Mr es)) T ∧
     HeadAt C img (off + (recFrames C (chainRecs C c (pendDs Mr es))).length)
       (crcAfter C c (pendDs Mr es))
     ∧ Typ89 C img (off + (recFrames C (chainRecs C c (pendDs Mr es))).length)
@@ -537,7 +549,8 @@ def PendStopW (C : WalCodec) (Mr : WalMarshal) (img : List w8) (off : Nat) (c : 
 
 /-- **Where the reader accepts nothing, `RestEnc` holds vacuously.** -/
 theorem restEnc_of_ne {C : WalCodec} {Mr : WalMarshal} {img : List w8} {off : Nat} {c : w32}
-    (h : ∀ r len c', decStep C true img off c ≠ .accept r len c') : RestEnc C Mr img off c := by
+    {T : WalRec → Prop} (h : ∀ r len c', decStep C true img off c ≠ .accept r len c') :
+    RestEnc C Mr img off c T := by
   intro y hy
   rw [walDecodeFrom_unfold] at hy
   split at hy
@@ -548,8 +561,8 @@ theorem restEnc_of_ne {C : WalCodec} {Mr : WalMarshal} {img : List w8} {off : Na
 /-- **`PendStopW` with no run, where the reader accepts nothing at `off`** and bytes 8-9 there are a
 writer's or zero (`Typ89At`). -/
 theorem pendStopW_nil {C : WalCodec} {Mr : WalMarshal} {img : List w8} {off : Nat} {c : w32}
-    (h : ∀ r len c', decStep C true img off c ≠ .accept r len c') (h0 : Typ89At img off) :
-    PendStopW C Mr img off c := by
+    {T : WalRec → Prop} (h : ∀ r len c', decStep C true img off c ≠ .accept r len c')
+    (h0 : Typ89At img off) : PendStopW C Mr img off c T := by
   refine ⟨[], fun _ h => by simp [pendDs, chainRecs] at h, by simp [pendDs, chainRecs, recFrames_nil],
     ?_, ?_, ?_, ?_⟩ <;> simp only [pendDs, chainRecs, recFrames_nil, crcAfter, List.map_nil,
       List.length_nil, Nat.add_zero, List.foldl_nil]
@@ -627,8 +640,9 @@ decreasing_by omega
 /-- **`PendStopW` depends on the image from `off` on only** (as `pendStop_congr`; `RestEnc` through
 `walDecodeFrom_congr_ge`). -/
 theorem pendStopW_congr {C : WalCodec} {Mr : WalMarshal} {img img' : List w8} {off : Nat} {c : w32}
+    {T : WalRec → Prop}
     (hd : img'.drop off = img.drop off) (hl : off ≤ img.length) (hl' : off ≤ img'.length)
-    (h : PendStopW C Mr img off c) : PendStopW C Mr img' off c := by
+    (h : PendStopW C Mr img off c T) : PendStopW C Mr img' off c T := by
   obtain ⟨es, hfit, hpre, hst, hre, hhd, h89⟩ := h
   have hlen : img'.length = img.length := by
     have h1 := congrArg List.length hd
@@ -651,6 +665,13 @@ theorem pendStopW_congr {C : WalCodec} {Mr : WalMarshal} {img img' : List w8} {o
     obtain ⟨y, h1, h2, h3, h4⟩ := hhd r len c' (e ▸ h)
     exact ⟨y, h1, h2, h3, by rw [hq _ (Nat.le_add_right _ _)]; exact h4⟩
   · exact typ89_congr_ge _ _ hlen (fun q hq' => hq q (by omega)) h89
+
+/-- **`PendStopW` under a weaker target.** -/
+theorem PendStopW.mono {C : WalCodec} {Mr : WalMarshal} {img : List w8} {off : Nat} {c : w32}
+    {T T' : WalRec → Prop} (hT : ∀ y, T y → T' y) (h : PendStopW C Mr img off c T) :
+    PendStopW C Mr img off c T' := by
+  obtain ⟨es, hfit, hpre, hst, hre, hhd, h89⟩ := h
+  exact ⟨es, hfit, hpre, hst, hre.mono hT, hhd, h89⟩
 
 /-- **The length word at the write position is zero** (`old`'s 8 bytes from `wr`; zero past `old`;
 `TailCrashPend.lean`, `wal-tc16`). -/
@@ -807,7 +828,7 @@ theorem typ89At_zeros {bs : List w8} {off z : Nat} (hbs : bs.drop off = List.rep
 
 /-- **Zeros from `off`: `PendStopW` with no run.** -/
 theorem pendStopW_zeros {C : WalCodec} {Mr : WalMarshal} {bs : List w8} {off z : Nat} {c : w32}
-    (hbs : bs.drop off = List.replicate z (0#8)) : PendStopW C Mr bs off c :=
+    {T : WalRec → Prop} (hbs : bs.drop off = List.replicate z (0#8)) : PendStopW C Mr bs off c T :=
   pendStopW_nil (decStep_zeros_any C true hbs) (typ89At_zeros hbs)
 
 /-- **The static relation of the WAL `d` and its layout `lay`**, the WAL directory's entries being
@@ -857,7 +878,7 @@ structure WalAbsD (C : WalCodec) (Mr : WalMarshal) (d : WalDur) (lay : WalLay) (
   encoding (`PendStopW`, W1 Type bytes §15.0). -/
   tailStop : lay.z0 = (segStream C Mr d lay.cuts lay.cuts.length).length →
     PendStopW C Mr lay.old lay.z0
-      (WalEnc.chainEnd C 0#32 (recsOfSegs C Mr d.metadata (segsOf (histM d) lay.cuts)))
+      (WalEnc.chainEnd C 0#32 (recsOfSegs C Mr d.metadata (segsOf (histM d) lay.cuts))) recAny
   /-- There is a segment (`Create` makes the first; a purge keeps the last). -/
   nonempty : lay.segs ≠ []
   /-- Every cut past the history's start (`walCutPos` allows 0): a cut follows a `Save` that wrote a
@@ -1262,7 +1283,8 @@ def CrashTo (C : WalCodec) (Mr : WalMarshal) (d : WalDur) (lay : WalLay) (m' : T
     (∀ g, lay.segs.getLast? = some g →
       let S := segStream C Mr { d with H := I } lay.cuts lay.cuts.length
       S <+: imgOf (fo g.ino) ∧ PendStopW C Mr (imgOf (fo g.ino)) S.length
-        (WalEnc.chainEnd C 0#32 (recsOfSegs C Mr d.metadata (segsOf (histM { d with H := I }) lay.cuts))))
+        (WalEnc.chainEnd C 0#32 (recsOfSegs C Mr d.metadata (segsOf (histM { d with H := I }) lay.cuts)))
+        recAny)
 
 /-- **The crash condition** (plan §2.2): for every crashed tree the WAL's claims allow
 (`RegionCrashed` of the claims `cl` with the commit bound `n`) and every image of each segment its

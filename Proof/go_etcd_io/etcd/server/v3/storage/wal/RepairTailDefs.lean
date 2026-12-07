@@ -44,14 +44,14 @@ truncates on the reader's path past it; design §34.2 item 6). -/
 def TailMetaRP [GooseExts] (Mr : WalMarshal) (c : w32) (o0 tg : Nat) (m : Fs.OsMeta) (bs : List Fs.ByteG) :
     Prop :=
   TailMetaR m bs ∧ (tg = o0 ∨ ∃ b x, o0 ≤ b ∧ b < tg ∧ bs[b]? = some x ∧ x.1 ≠ 0) ∧
-    PendStopW walCodec Mr ((bs.take tg).map (·.1)) o0 c ∧
+    PendStopW walCodec Mr ((bs.take tg).map (·.1)) o0 c recAny ∧
     (TornAt walCodec (bs.map (·.1)) o0 c → TornAt walCodec ((bs.take tg).map (·.1)) o0 c)
 
 /-- **The tail after `Repair`'s truncate to `tg` landed**: `TailMetaRW`, and the reader's stop of
 `TailMetaRP` on its bytes. -/
 def TailMetaRWP [GooseExts] (Mr : WalMarshal) (c : w32) (o0 : Nat) (m : Fs.OsMeta) (bs : List Fs.ByteG) :
     Prop :=
-  TailMetaRW m bs ∧ o0 ≤ m.size ∧ PendStopW walCodec Mr (bs.map (·.1)) o0 c
+  TailMetaRW m bs ∧ o0 ≤ m.size ∧ PendStopW walCodec Mr (bs.map (·.1)) o0 c recAny
 
 theorem TailMetaRWP.tailMetaE [GooseExts] {Mr : WalMarshal} {c : w32} {o0 : Nat} {m : Fs.OsMeta}
     {bs : List Fs.ByteG} (h : TailMetaRWP Mr c o0 m bs) : TailMetaE Mr c o0 m bs :=

@@ -77,7 +77,7 @@ theorem walAbsD_syncP {C : WalCodec} {Mr : WalMarshal} {d : WalDur} {lay : WalLa
     {pre : List SegG} {g0 : SegG} (h : WalAbsD C Mr d lay ents) (hs : lay.segs = pre ++ [g0])
     (htail : lay.wr = (segStream C Mr d lay.cuts lay.cuts.length).length) (hP : TailPend lay)
     (hpv : PendStopW C Mr (g0.bs.map (·.1)) lay.wr
-      (WalEnc.chainEnd C 0#32 (recsOfSegs C Mr d.metadata (segsOf (histM d) lay.cuts)))) :
+      (WalEnc.chainEnd C 0#32 (recsOfSegs C Mr d.metadata (segsOf (histM d) lay.cuts))) recAny) :
     WalAbsD C Mr { d with m := d.H.length } (syncLayP lay pre g0) ents := by
   have hc : ∀ b ∈ lay.cuts, b ≤ d.H.length := fun b hb => by
     have := walCutPos_le (h.cuts.1 b hb); simpa [histM] using this
@@ -212,7 +212,7 @@ theorem crashOk_syncP {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {d : WalDur} 
     (habs0 : WalAbsD C Mr d lay ents) (hs0 : lay.segs = pre ++ [g0])
     (htail : lay.wr = (segStream C Mr d lay.cuts lay.cuts.length).length) (hP0 : TailPend lay)
     (hpv : PendStopW C Mr (g0.bs.map (·.1)) lay.wr
-      (WalEnc.chainEnd C 0#32 (recsOfSegs C Mr d.metadata (segsOf (histM d) lay.cuts))))
+      (WalEnc.chainEnd C 0#32 (recsOfSegs C Mr d.metadata (segsOf (histM d) lay.cuts))) recAny)
     (hnd0 : (lay.segs.map (·.ino)).Nodup)
     (hzf0 : ∀ z, g0.om.zf = some z → g0.bs.length ≤ z)
     (hok : CrashOk C Mr d lay cl n) :
@@ -367,7 +367,7 @@ theorem walsOk_syncP {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {R : Roots} {j
     (hs : lay.segs = pre ++ [g0])
     (htail : lay.wr = (segStream C Mr d lay.cuts lay.cuts.length).length) (hP : TailPend lay)
     (hpv : PendStopW C Mr (g0.bs.map (·.1)) lay.wr
-      (WalEnc.chainEnd C 0#32 (recsOfSegs C Mr d.metadata (segsOf (histM d) lay.cuts))))
+      (WalEnc.chainEnd C 0#32 (recsOfSegs C Mr d.metadata (segsOf (histM d) lay.cuts))) recAny)
     (hzf : ∀ z, g0.om.zf = some z → g0.bs.length ≤ z)
     (hok : CrashOk C Mr (walFullD d lay.pg lay) (unpurge lay.pg lay) cl n) :
     WalsOk C Mr R jr (walSyncS s dir d) (<[dir := syncLayP lay pre g0]> Ls) cl n := by
@@ -435,7 +435,7 @@ theorem dirKeysOk_syncP {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {R : Roots}
     (hs : lay.segs = pre ++ [g0])
     (htail : lay.wr = (segStream C Mr d lay.cuts lay.cuts.length).length) (hP : TailPend lay)
     (hpv : PendStopW C Mr (g0.bs.map (·.1)) lay.wr
-      (WalEnc.chainEnd C 0#32 (recsOfSegs C Mr d.metadata (segsOf (histM d) lay.cuts))))
+      (WalEnc.chainEnd C 0#32 (recsOfSegs C Mr d.metadata (segsOf (histM d) lay.cuts))) recAny)
     (hzf : ∀ z, g0.om.zf = some z → g0.bs.length ≤ z)
     (h : DirKeysOk C Mr jr s Ls cl n K none) :
     DirKeysOk C Mr jr (walSyncS s dir d) (<[dir := syncLayP lay pre g0]> Ls) cl n K none := by
@@ -475,7 +475,7 @@ theorem syncLay_anyE {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {R : Roots} {j
     (htail : lay.wr = (segStream C Mr d lay.cuts lay.cuts.length).length)
     (hZ : TailZeros lay ∨ TailPend lay)
     (hpv : PendStopW C Mr (g0.bs.map (·.1)) lay.wr
-      (WalEnc.chainEnd C 0#32 (recsOfSegs C Mr d.metadata (segsOf (histM d) lay.cuts))))
+      (WalEnc.chainEnd C 0#32 (recsOfSegs C Mr d.metadata (segsOf (histM d) lay.cuts))) recAny)
     (hzf : ∀ z, g0.om.zf = some z → g0.bs.length ≤ z) (hK : DirKeysOk C Mr jr s Ls cl n K none)
     (habs : WalAbsD C Mr d lay ents) :
     ∃ L : WalLay, L.segs = pre ++ [syncTail g0] ∧ L.j = lay.j ∧ L.nm = lay.nm ∧
