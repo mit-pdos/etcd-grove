@@ -8,6 +8,20 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-07: `os.OpenFile.specCreateDirS` also covers a path that does not fit (#88 option (e), change 1; helper H76; decided, OK coordinator-E #88 7473736040)
+
+- **Spec.** `os.OpenFile.specCreateDirS` (`Spec/os/OpenFileDirS.lean`); with it the internal
+  `Fs.wp_osOpenCreateSN_dir`/`openCreateDirStep` (`Proof/os/OpenCreateDirN.lean`). No spec-plan counterpart.
+- **Defect.** bbolt's `Open` cannot be given a caller-held name at a path that does not fit (`PathFits`, R2): a stale
+  `db.tmp` under a too-long directory (defragmentation). The only spec of `os.OpenFile` with `O_CREAT` on a name whose
+  open must fail with no effect required the name to hold a directory.
+- **Evidence.** R2's `Open` step (`GooseLang/Ext/Fs/Impl.lean`): a path that does not fit has no success and fails with
+  `st' = st0` (its effectful failure needs `PathFits`); the step's `trunc → ¬ BusyAt` conjunct is a premise on the
+  target, so without `O_TRUNC` the step is never stuck there.
+- **Change.** Premise `h.cur !! b = some (.dir J)` becomes `h.cur !! b = some (.dir J) ∨ (¬ PathFits (child d b) ∧
+  (flag ||| W64 0x80000).toNat / O_TRUNC % 2 = 0)`; the post is unchanged (an error, a nil file, the claim unchanged).
+- **Decision.** OK coordinator-E #88 7473736040 (option (e), change 1).
+
 ## 2026-12-06: W5's defrag vocabulary: `SrvCell.lent` records the log, the `closed` phase holds `fileHoldsMDurCI`, five new laws (`srvLend`, `srvUnlend`, `srvClose`, `srvRename`, `srvReopenAU`) (#88 W5; helper H64, texts H62; decided, OK coordinator-E #88 7467189490)
 
 - **Spec.** etcdapi's server vocabulary (`Proof/github_com/mit_pdos/etcd_grove/examples/bbolt/etcdapi/SrvInv.lean`):
