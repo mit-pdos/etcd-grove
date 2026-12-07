@@ -8,6 +8,94 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-07: the `Serve_dist`-cone lease change set (#90 7469105213; shared with stage B)
+
+- **Scope.** Three changes in `Serve_dist`'s cone, approved by coordinator-E (#90 7469105213): (1) leased Txns
+  in the revocable mode, (2) an auth-off revocable `LeaseRevoke` entry and `Lease_RevokeLive_dist`, (3) Grant's
+  promise in the reply. **Landing:** only with the etcd pin bump to stage B's `lease-fix2`, after one fresh
+  non-author review against the fixed Go. **State (2026-12-07): none of the three is applied**; each is blocked
+  in today's tree by a proved theorem that would need a `sorry` (the rules allow none), below. No Lean file
+  changed; the texts are the proposed ones.
+- **(1) Leased Txns, `txn.Commit.spec` (`Spec/go_etcd_io/etcd/client/v3/txn__Commit.lean`). Pending coordinator-E.**
+  - *Approved wording, before*: pre `⌜TxnModel.plain b.model ∧ txnModelIn (txnWireOf b.model)⌝`; write arm
+    `⌜txn.txnReadonly (txnWireOf b.model) = false ∧ txn.txnPlain (txnWireOf b.model) ∧ KVOp.inWO wl (.txn (txnWireOf b.model))⌝ ∗ AU …`.
+  - *Approved wording, after*: pre `⌜(TxnModel.plain b.model ∨ (γ.lm = .revocable ∧ TxnModel.leased b.model)) ∧
+    txnModelIn (txnWireOf b.model)⌝`; write arm `⌜… ∧ (txn.txnPlain (txnWireOf b.model) ∨ (γ.lm = .revocable ∧
+    txnPlainL (txnWireOf b.model))) ∧ …⌝ ∗ AU …`; `TxnModel.leased` new beside `TxnModel.plain`
+    (`client/v3/KVService.lean`); the KV entry `etcdKvSvcW`'s `Txn` (`client.etcdTxnSpecVW`/`etcdTxnSpecV`, whose
+    pre is `⌜TxnModel.plain t ∧ txnModelIn t⌝` and update `txnUpdKV`'s `txn.txnPlain t`) widened alike.
+  - *Finding (soundness): unprovable as worded.* `txn.Commit.spec` is a theorem over `isKvW kv γ wl dup`, which
+    a client gets from either the dist table (`kvRegsV_of_addr`, `isKv_of_kvClientAt`) or **in-process members**
+    (`isKv_of_members`, `isKv_of_regs`, `isKv_of_newClient` → `kvRegsV_of_regsAt` → `etcdTxnSpecV_plain`, then
+    `isKv_W`). The leased disjunct needs every endpoint's `Txn` registration to accept a leased transaction at
+    `γ.lm = .revocable`; an in-process auth-off member's cannot: its spec (`etcdTxnSpecW`) asks `TxnModel.plain t`,
+    its handler's `kvDepPreML` admits leases only at `on = true ∧ lm = .revocable`, and its commit path
+    (`txnPermit_of_false` → `txnPermit`'s `txnPlain`, `EtcdServer__Txn.lean`) ends in the off log's `reqPropOkW`,
+    which needs `plainReq` (only the auth-on log admits `plainReqL`). In-process auth-off members do run in the
+    revocable mode (`NewServerR`'s `lm := ρ.rd.kv.lm`). Widening only the dist table does not help: the client
+    spec cannot tell the two kinds of client apart.
+  - *Options*: (a) widen the in-process auth-off server (the off log invariant and committer: `reqPropOkW`'s
+    `plainReq` → `plainReqL`, `txnPermit`, `kvDepPreML`, `EtcdServer__Txn`'s off path); no trust change, a deep
+    server proof. (b) premise `γ.lm ≠ .revocable` on `kvRegsV_of_regsAt` and what uses it (about ten files,
+    exported in-process results weakened). (c) (recommended, smallest sound) a new persistent `isKvL kv γ` (every
+    endpoint registers a wide `etcdTxnSpecVL γ`, leased gated on `γ.lm = .revocable`), derivable from the dist
+    table only (whose `Txn` entry is widened under `Serve_dist`); `txn.Commit.spec`'s leased disjunct also takes
+    it: `⌜TxnModel.plain b.model⌝ ∨ (⌜γ.lm = .revocable ∧ TxnModel.leased b.model⌝ ∗ isKvL kv γ)`, a departure
+    from the approved wording. (With (c) the dist `Txn` entry's service is still `Serve_dist.servesOff_law_holds`'s
+    to prove, through `kvNR.law`, so (c) also moves `kvEnts_served`; to be checked when chosen.)
+- **(2) Auth-off revocable `LeaseRevoke` entry, `Lease_RevokeLive_dist`. Blocked (needs stage B's server).**
+  - *Before*: `etcdLeaseSvc γl lm` (`dist/S2Interim.lean`) holds `LeaseGrant`, `LeaseLeases`, `LeaseTimeToLive`; no
+    `LeaseRevoke` entry with auth off; no `Lease_RevokeLive_dist`.
+  - *After (proposed)*: `etcdLeaseSvc γk γl lm` gains, at `lm = .revocable`,
+    `"/etcdserverpb.Lease/LeaseRevoke" ↦ .unary ⟨leaseRevokeReqWire, leaseRevokeRespWire, leaseSpecMd (etcdLeaseRevokeSpecV γk), false⟩`,
+    `etcdLeaseRevokeSpecV γk id Φ := ∃ Q : KVState → IProp GF, kvAu1 γk (kvOpStep (.leaseRevoke id)) Q ∗
+    ∀ m : LeaseRevokeRespM, (∃ σ, Q σ) -∗ Φ m` (the auth-on `authon.etcdLeaseRevokeSpecVOn`'s KV effect, no auth);
+    new `Spec/.../dist/LeaseRevokeLiveDist.lean`: `Lease_RevokeLive_dist.spec : ∀ [π] cl lp eps V Γ M ctx cd id Q
+    (R : IProp GF), Γ.kv.lm = .revocable → Γ.auth = false → {{ isPkgInit … ∗ levelTok 0 ∗ leaseClientAtL cl lp
+    eps V Γ M ∗ ctxOk ctx cd ∗ ctxErrClient ctx cd ∗ R ∗ □ kvAu1 Γ.kv (kvOpStep (.leaseRevoke id)) Q }} lp.Revoke(ctx, id)
+    {{ resp err, levelTok 0 ∗ ((⌜err = nil⌝ ∗ ∃ m, leaseRevokeRespMsg resp m ∗ ∃ σ, Q σ) ∨ ⌜err ≠ nil ∧ resp = null⌝) }}`,
+    `R` documented "the revoke right `revokeTok Γ L`, pending coordinator-E's decision 1; today's callers take
+    `True`"; proved from `lessor.Revoke.spec` as `Lease_GrantLive_dist` is.
+  - *Blocker*: the auth-off half of `Serve_dist` is proved (`Serve_dist.servesOff_law_holds`, `leaseEnts_served`,
+    `ServeOffLinked.lean`) from the member's run contracts, and the in-process auth-off revoke carries no client
+    update: `v3rpc.lessorRevokeOkM false` has `leaseRevokePermitM false … = True` and `leaseRevokeResT false … = True`,
+    and the off log's revocation form (`reqPropOk`'s `revokePropOk` disjunct) holds no update: the off KV invariant
+    owns the KV state whole in a granting cluster (`leaseGrantPermitM`'s docstring). So no member meets an entry
+    that hands the caller `Q σ` of a fired revoke update; adding it breaks `leaseEnts_served` (a `sorry`).
+    **Missing**: an off-log revocation form with the client's update fired at the commit, and the off
+    `LeaseRevoke` contract giving its result (stage B's server work, or the auth-on path's form reused off).
+    Provable today but not taken (it is not the approved entry): a reply-only entry (`∀ m, Φ m`), served through
+    `etcd_leaseRevokeMethodOk` and `lessorRevokeOkM_server`, whose `Lease_RevokeLive_dist` would say nothing of
+    the KV.
+- **(3) Grant's promise. Blocked (needs stage B's promise authority).**
+  - *Before*: `etcdLeaseGrantSpecLiveW γl req Φ = ⌜req.2 = 0⌝ ∗ ∀ m, ⌜m.id ≠ 0⌝ -∗ etcdReached m.hdr.revision -∗
+    (∃ i l, leaseLiveFrom γl i m.id l ∗ leaseReqIs γl m.id req.1) -∗ Φ m`; `etcdLeaseGrantSpecLiveV` the same without
+    `etcdReached`; `Lease_GrantLive_dist.spec`'s success post `⌜m.id ≠ 0⌝ ∗ ∃ mid, ⌜M mid⌝ ∗ ∃ i l, leaseLiveFrom
+    (Γ.ls mid) i m.id l ∗ leaseReqIs (Γ.ls mid) m.id ttl`.
+  - *After (proposed)*: the entry's pre `∃ oτ : Option Rat, (match oτ with | none => True | some τ0 => realTimeLb τ0)
+    ∗ ⌜req.2 = 0⌝ ∗ ∀ m, … -∗ (∀ τ0, ⌜oτ = some τ0⌝ -∗ validUntil Γ m.id (promiseUntil τ0 m.ttl)) -∗ Φ m`;
+    `Lease_GrantLive_dist.spec` takes `oτ` and `match oτ … realTimeLb τ0`, its success post adds
+    `∀ τ0, ⌜oτ = some τ0⌝ -∗ validUntil Γ m.id (promiseUntil τ0 m.ttl)`; every current caller passes `none`.
+  - *Placement*: the dist-level entry (`etcdLeaseGrantSpecLiveV`, taking `Γ` or `Γ.lp`) is the smaller change:
+    `validUntil` is over `DistView` and dist's defs tier, where the client package's `etcdLeaseGrantSpecLiveW` is
+    view-free and its in-process users (`leaseexpiry/Main.lean`, `etcd_leaseGrantLiveMethodsOk`) would need `lp`
+    names and `[HasExt clockExt]` they do not have. Either way `etcdLeaseSvc` (so `etcdSvc`, `etcdAddrAt`) needs
+    `[HasExt clockExt]` and the view's `lp`, which every user of the table then carries.
+  - *Blocker*: nothing in today's tree produces `validUntil`: `Γ.lp`'s mono-lists are allocated by no member
+    (`DistViewDef`'s default `lp`), and the in-process revocable member's grant (`etcd_leaseGrantLiveMethodsOk`, from
+    `v3rpc.grantLiveG E`) gives only `leaseLiveFrom`/`leaseReqIs`. With the dist placement the `_M` lemma
+    `etcdLeaseGrantSpecLiveV_M` (entry ⊢ member's `etcdLeaseGrantSpecLiveW`) stays as is in direction but its
+    member side must now supply the promise at `oτ = some τ0`, so `leaseEnts_rev` → `leaseEnts_served` →
+    `Serve_dist.servesOff_law_holds` break; with the client placement `etcd_leaseGrantLiveMethodsOk` breaks. The
+    `none` case alone is provable (`⌜none = some τ0⌝` is false). **Missing**: stage B's lessor promises (the
+    member's grant fact giving `validUntil Γ id (promiseUntil τ0 ttl)` for a request sent after `τ0`).
+- **Trust point.** `etc/tcb-collections/lease-timing.txt`: `nomention validUntil` with `allow-mention
+  etcd_dist.Serve_dist.wp_proof validUntil`: once (3) lands, `Serve_dist`'s mention of `validUntil` (through
+  `etcdSvc`) is the change set's one remaining trust point. Unverified (no tcb report on a built tree); today
+  nothing mentions `validUntil`.
+- **Stage B's claim-aware KV fold**: written by stage B.
+- **Decision.** Pending coordinator-E (all three).
+
 ## 2026-12-06: no client-level spec says how long a lease's keys stay; new interim client-level lease spec for the lease-timing workload (#90 S5 stage C, `notes/lease-timing-scw-proof.md`; pending review)
 
 - **Spec.** None yet in `Spec/`. SpecPlan's `ApiLease.lean` says of `KeepAlive` "a keep-alive tells nothing about
