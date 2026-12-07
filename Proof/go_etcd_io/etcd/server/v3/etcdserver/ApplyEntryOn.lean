@@ -196,7 +196,8 @@ theorem kv_entry_pre_on (E : apply.AEnv GF) (γr : ReadNames)
   ihave #Hinvs' := Hinvs
   iunfold srvKVInvsOn at Hinvs'
   icases Hinvs' with ⟨-, -, -, -, -, -, %HNx, %Hrows, -⟩
-  imod kv_applied_step_on E γr A m x st _ hlen $$ Hinvs Ha Hlb with ⟨%Hp, Ha⟩
+  imod kv_applied_step_on_ns E γr A m x st _ hlen
+    (not_revokeSkipped_of_dec hdec (fun h => by simp [h, apply.isKVKind] at hk)) $$ Hinvs Ha Hlb with ⟨%Hp, Ha⟩
   obtain ⟨Hpl, hdet, -, hch, -⟩ := Hp
   -- (auth-lease S3a2) a KV request of the auth-on log at its lease mode (a leased put or transaction too;
   -- N3 m3a-ii: a compaction is no KV request)

@@ -127,6 +127,10 @@ inductive RejectKind where
   | auth
   /-- the backend's own error before a write (the txn package's checks, the lessor's, ...). -/
   | backend
+  /-- (Lease timing S5 stage B, ledger 2026-12-07) `lease.ErrNotPrimary`: `dispatch`'s claim check, ahead of
+  the chain (`uber_applier.go`: a `LeaseRevoke` whose `LeaseRevokeClaim` is neither `0` nor the latest claim;
+  `dispatchStepCl`). No layer of the chain gives it. -/
+  | notPrimary
   deriving DecidableEq
 
 /-- **What a request dispatched through a chain comes to** at the log `log`. -/
@@ -1497,6 +1501,7 @@ def rejErrIs (bk : GoInterface → IProp GF) : RejectKind → GoInterface → IP
   | .noSpace, err => txn.errVarIs go_etcd_io.etcd.server.v3.etcdserver.errors.ErrNoSpace err
   | .auth, err => iprop(⌜err ≠ GoInterface.nil⌝ ∗ authApplyErrIs err)
   | .backend, err => bk err
+  | .notPrimary, err => txn.errVarIs go_etcd_io.etcd.server.v3.lease.ErrNotPrimary err
 
 /-- The error of an applied request: `nil`, or the quota's `ErrNoSpace` (`ns`). -/
 def noSpaceErrIs (ns : Bool) (err : GoInterface) : IProp GF :=

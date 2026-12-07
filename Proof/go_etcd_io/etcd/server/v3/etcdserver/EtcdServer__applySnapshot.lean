@@ -334,7 +334,8 @@ theorem EtcdServer.applySnapshot.wp_proof_snapM
         imodintro; ipureintro
         refine ⟨?_, ?_, ?_⟩
         · unfold appliedTable
-          rw [hpre0, List.nil_append, kvTableOf_plainOn _ _ A' (hlm0 ▸ Hpl)]; rfl
+          rw [hpre0, List.nil_append, kvTableOf_plainOn _ _ _
+            (claimMaskFrom_forall (hlm0 ▸ Hpl) (fun _ _ _ hd => absurd rfl hd))]; rfl
         · rw [hon, appliedTableM_true, hpre0, List.nil_append, kvLeasesOn_none _ A' (hlm0 ▸ Hpl)]; rfl
         · unfold kvModel kvFold claimMask
           exact (kvRaftOfOn_restorable _ _ (srvAuthSt0, γr.kv.log0, []) _
@@ -350,7 +351,7 @@ theorem EtcdServer.applySnapshot.wp_proof_snapM
         have Hpl' : plainLogM .none A' := hlm0 ▸ Hpl0.1
         have h1 : (appliedTable γr A').ids = [] := by
           unfold appliedTable
-          rw [hpre0, List.nil_append, kvTableOf_plainM _ _ A' Hpl']; rfl
+          rw [hpre0, List.nil_append, kvTableOf_plainM _ _ _ (plainLogM_claimMask _ Hpl')]; rfl
         have hoff : E.authOn = false := by simpa using hon
         refine ⟨h1, by rw [hoff, appliedTableM_false]; exact h1, ?_⟩
         have := hnl; rw [hoff] at this; simpa using this

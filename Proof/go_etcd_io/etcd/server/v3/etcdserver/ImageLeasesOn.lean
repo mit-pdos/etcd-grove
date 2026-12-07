@@ -108,16 +108,6 @@ theorem kvRaftOfOn_table_mono (c0 : w64) (ch : apply.Chain) :
           · have := h.1; unfold apply.adminKindOk at this; rw [hk] at this; exact this
           · rw [h.1.1] at hk; cases hk
 
-/-- **The masked suffix grants only what the suffix grants** (a masked entry has no data). -/
-theorem srvGrantLog_claimMask {c₀ c : w64} {B : List EntryModel} {u : w64}
-    (h : u ∈ srvGrantLog (claimMaskFrom c₀ c B)) : u ∈ srvGrantLog B := by
-  unfold srvGrantLog logRevGrantIds at *
-  obtain ⟨m, hm, hx⟩ := List.mem_filterMap.1 h
-  rw [List.mem_filter] at hm
-  rcases mem_claimMaskFrom hm.1 with hm' | ⟨m', -, rfl⟩
-  · exact List.mem_filterMap.2 ⟨m, List.mem_filter.2 ⟨hm', hm.2⟩, hx⟩
-  · simp at hm
-
 /-- `appliedTableM` across a suffix: the mode-`on` model's from the prefix's state, over the suffix
 as the fold sees it (lease timing S5 stage B: masked from the prefix's claim). -/
 theorem appliedTableM_true_append (γr : ReadNames) (A B : List EntryModel) :

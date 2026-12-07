@@ -2641,7 +2641,8 @@ other untranslated initializers run.''',
                  'ErrLeaseTTLTooLarge': 'GoInterface', 'ErrLeaseExists': 'GoInterface',
                  'ErrLeaseNotFound': 'GoInterface', 'forever': '_root_.Perennial.time.Time'},
     before={'leaseGranted': [
-        'wp_apply _root_.Perennial.context.wp_New_errorString as %xNP ⟨-, #MNP⟩',
+        # (lease timing S5 stage B, 2026-12-07) `ErrNotPrimary`'s cell, for `ErrNoSpace`'s apartness
+        'wp_apply EtcdGrove.wp_New_errorString_cell as %xNP ⟨#MNP, #CNP⟩',
         'wp_apply EtcdGrove.wp_New_errorString_cell as %xNF ⟨#MNF, #CNF⟩',
         'wp_apply EtcdGrove.wp_New_errorString_cell as %xEx ⟨#MEx, #CEx⟩',
         'wp_apply EtcdGrove.wp_New_errorString_cell as %xTL ⟨#MTL, #CTL⟩'] +
@@ -2667,6 +2668,8 @@ other untranslated initializers run.''',
             '· unfold EtcdGrove.errVarCell; iexists _; iframe HErrLeaseExists CEx',
             'ihave #VTL : (EtcdGrove.errVarCell ErrLeaseTTLTooLarge go!"too large lease TTL" : IProp GF) $$ []',
             '· unfold EtcdGrove.errVarCell; iexists _; iframe HErrLeaseTTLTooLarge CTL',
+            'ihave #VNP : (EtcdGrove.errVarCell ErrNotPrimary go!"not a primary lessor" : IProp GF) $$ []',
+            '· unfold EtcdGrove.errVarCell; iexists _; iframe HErrNotPrimary CNP',
             # (prove-ps2-newlessor3, 2026-11-21) the rates and intervals
             'ihave #HlC : (leaseConsts : IProp GF) $$ []',
             '· unfold leaseConsts; iframe HdefaultLeaseRevokeRate HleaseCheckpointRate HmaxLeaseCheckpointBatchSize',
@@ -3606,17 +3609,25 @@ errors by `EtcdGrove.ErrorStringLeaf`.""",
             errLeafFrom('go_etcd_io.etcd.server.v3.etcdserver.errors', 'ErrKeyNotFound', 'etcdserver: key not found', 'Hd19', 'KNF') +
             ['ihave Hli : (go_etcd_io.etcd.server.v3.lease.leaseInit : IProp GF) $$ []',
              '· iapply isPkgInit_access $$ Hd10',
-             'icases Hli with ⟨#HLNF0, -, -, -, -, -, -, #CLNF, #CLEx, #CLTL, -⟩',
+             'icases Hli with ⟨#HLNF0, -, -, -, -, -, -, #CLNF, #CLEx, #CLTL, #HLNP0, #CLNP⟩',
              'ihave #LLNF : (EtcdGrove.errVarLeaf go_etcd_io.etcd.server.v3.lease.ErrLeaseNotFound : IProp GF) $$ []',
              '· unfold EtcdGrove.errVarLeaf EtcdGrove.errLeaf EtcdGrove.errMsgOk',
              '  iunfold go_etcd_io.etcd.server.v3.lease.leaseErrVar at HLNF0',
              '  iexact HLNF0',
+             # (lease timing S5 stage B, 2026-12-07) `ErrNotPrimary`, the claim check's answer
+             'ihave #LLNP : (EtcdGrove.errVarLeaf go_etcd_io.etcd.server.v3.lease.ErrNotPrimary : IProp GF) $$ []',
+             '· unfold EtcdGrove.errVarLeaf EtcdGrove.errLeaf EtcdGrove.errMsgOk',
+             '  iunfold go_etcd_io.etcd.server.v3.lease.leaseErrVar at HLNP0',
+             '  iexact HLNP0',
              'ihave Hmi : (go_etcd_io.etcd.server.v3.storage.mvcc.mvccInit : IProp GF) $$ []',
              '· iapply isPkgInit_access $$ Hd18',
              'icases Hmi with ⟨' + '-, ' * 30 + '#NMC, #NMF, -, -, #CMC, #CMF, -⟩',
              'ihave #LMC := EtcdGrove.errVarLeaf_of_newVar _ _ $$ NMC',
              'ihave #LMF := EtcdGrove.errVarLeaf_of_newVar _ _ $$ NMF'] +
             _noSpaceApart() +
+            ['ihave #ALNP := EtcdGrove.errVarApart_of go_etcd_io.etcd.server.v3.etcdserver.errors.ErrNoSpace'
+             ' go_etcd_io.etcd.server.v3.lease.ErrNotPrimary go!"etcdserver: no space" go!"not a primary lessor"'
+             ' (by decide) $$ CNSP CLNP'] +
             # (the auth plan's E3i, 2026-10-27) `ErrNoSpace` apart from the auth package's error
             # variables, from their message cells (`authInit`'s last conjunct)
             ['ihave Hau : (go_etcd_io.etcd.server.v3.auth.authInit : IProp GF) $$ []',
@@ -3904,7 +3915,7 @@ _EMK_ONE = {f'{_MV}.ErrCompacted': (30, 'mvcc: required revision has been compac
             f'{_LE}.ErrLeaseTTLTooLarge': (9, 'too large lease TTL')}
 _EMK_FACT = {_MB: (f'{_MB}.membershipInit', 4, 1), _ER: (f'{_ER}.errorsInit', 3, 1),
              _AU: (f'{_AU}.authInit', 24, 23), _MV: (f'{_MV}.mvccInit', 43, None),
-             _LE: (f'{_LE}.leaseInit', 11, None)}
+             _LE: (f'{_LE}.leaseInit', 12, None)}
 def _mem_term(i):
     t = 'List.Mem.head _'
     for _ in range(i):

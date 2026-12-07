@@ -8,6 +8,67 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-07: the apply thread's lease table is masked by the lease-primary claim (`appliedTable` over `claimMask`, and the image's `bkRestAtL` with it), and `dispatch` checks the claim ahead of the chain (`RejectKind.notPrimary`, `claimSkips`, `dispatchStepCl`, `applyStepCl`, the apply thread's claim `cl` in `dispatch.spec`, `Apply.spec` and their `kvSpecL`s), with a skipped revocation's answer `ErrNotPrimary` and no response (lease timing S5 stage B, claim tie steps 2/3/5)
+
+- **Spec.** (1, the lease table) `appliedTable γr A` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/AppliedTable.lean`):
+  `kvTableOf c0 ch0 [] (pre ++ A)` → `kvTableOf c0 ch0 [] (claimMask c0 (pre ++ A))` (`appliedTableM true` was
+  masked already: `kvLeases`, over `kvFold`); `bkRestAtL` (`RestLeased.lean`, the leased image of a snapshot's data:
+  the lessor's live set), `bkRestAt_of_L`/`bkRestAtL_of_M_off`'s premises (`InvImage.lean`, `SnapSendBranch.lean`)
+  the same. `appliedTable_snoc` gains the premise `¬ revokeSkipped c0 (kvClaim γr.kv (pre ++ A)) m`; new
+  `appliedTable_snoc_mask`, `appliedTable_snoc_skip`, `kvTable_maskEntry`; `appliedTable_append` (`ImageLeases.lean`)
+  folds the suffix masked from the prefix's claim. `revokeA_table`, `srvRest_applyR`, `srvRest_applyPGR`
+  (`ApplyCmpArm.lean`) gain that premise (a skipped revocation is the other case, the table kept).
+  `appliedTable_claim0` (the coordinator's condition): on a log whose revocations all carry claim `0` the masked
+  table is the unmasked one, so every consumer keeps its meaning there.
+  (2, the claim check) `apply.RejectKind` (`apply/Chain.lean`) gains `notPrimary` (`rejErrIs`: `lease.ErrNotPrimary`).
+  New in `apply/InvUber.lean`: `claimSkips cl rq v3` (with `v3`, a `LeaseRevoke` whose claim is neither `0` nor `cl`),
+  `dispatchStepCl cl c rq v3 log o` (`.rejected .notPrimary` if `claimSkips`, else `dispatchStep`, unchanged: the
+  chain's), `applyStepCl cl rq v3 x x' out` (dispatched to `.rejected .notPrimary`, `x' = x`, if `claimSkips`, else
+  `applyStep`, unchanged). `apply.uberApplier.dispatch.spec` and `apply.uberApplier.Apply.spec` (and the `kvSpecL`s
+  restating them) gain `∀ cl : w64` and state `dispatchStepCl cl …`/`applyStepCl cl …` in place of
+  `dispatchStep`/`applyStep`; the applier chain's specs are unchanged. Their caller, the apply thread, takes `cl`
+  as `kvClaim γr.kv (pre ++ A)`, the claim after the applied log.
+  (3, the answer) `dispatchAnswer`'s revocation arm gains the disjunct `o = .rejected .notPrimary ∧ resp = nil ∗
+  errVarIs lease.ErrNotPrimary err`; `revokeAnsR` the disjunct `rq.leaseRevokeClaim ≠ 0 ∧ Resp = nil ∗ errVarIs
+  lease.ErrNotPrimary Err`. SpecPlan has no lease-primary claim: no edit.
+  (4, beyond the above, the proof's) The apply package's facts `applyErrVars` (`apply/Base.lean`) gain
+  `errVarLeaf lease.ErrNotPrimary ∗ errVarApart errors.ErrNoSpace lease.ErrNotPrimary`, and the lease package's
+  `leaseInit` (`lease/Base.lean`) `errVarCell ErrNotPrimary "not a primary lessor"` (from `etc/gen-init.py`): a
+  skipped revocation's error must be told apart from `ErrNoSpace` and from `nil` (`rejErrIs_errIs`,
+  `*OutcomeIs_nil`). `apply.Apply.specRec`, `apply.uberKVC` and `apply.Apply.kvSpecL` gain `cl` and state
+  `applyStepCl cl` (they restate `Apply.spec`). The server's `revokeArM` (`InvRequest.lean`) mirrors `revokeAnsR`'s
+  skip disjunct. `kv_applied_step_on` (`KVApplyOn.lean`) states the step at `maskEntry c0 (kvClaim γr.kv A) m` (the
+  fold's), its old statement `kv_applied_step_on_ns` under `¬ revokeSkipped`; `kv_applied_out_on` takes that
+  premise. **Open (found 2026-12-07):** `entryStep` (`InvApplier.lean`, in `applyEntryNormal.spec` and the mode
+  specs) and `resultIsW`/`resultIsWOn` (the waiter's result) state `apply.applyStep`, which a skipped revocation
+  (`.dispatched (.rejected .notPrimary) _`, the state kept) does not satisfy: `dispatchStep` at a revocation is the
+  chain's step. The apply thread's skip case (`claimSkips cl rq true`, equivalently `revokeSkipped`:
+  `claimSkips_iff_revokeSkipped`) keeps one `sorry` in each mode of `EtcdServer__applyEntryNormal.lean`, until those
+  predicates state `applyStepCl` at the apply thread's claim (or admit the skip as a disjunct).
+- **Defect.** The three findings of "claim tie step 1" (below): the auth-off `srvRest` keeps the lessor's live set at
+  an unmasked table, which a skipped revocation (the lessor keeps the lease) falsifies; the claim check must precede
+  the chain (a corrupt chain rejects every revocation with `.corrupt`, where the code answers `ErrNotPrimary`); and
+  `dispatchAnswer`/`revokeAnsR` asked a skipped revocation for a `LeaseRevokeResponse` it does not have
+  (`uber_applier.go`: `ar.Err = lease.ErrNotPrimary`, `ar.Resp` left `nil`).
+- **Evidence.** `srvRest_applyR` (`ApplyCmpArm.lean`, through `dispatchStep_start_revoke`); the fork's
+  `uber_applier.go` (`Code/go_etcd_io/etcd/server/v3/etcdserver/apply.lean`, the `LeaseRevoke` case:
+  `LeaseRevokeClaim ≠ 0 ∧ ¬ LeaseClaimCurrent` before `applyV3.LeaseRevoke`).
+- **Cone.** `appliedTable` is in the definitional cone of `Serve_dist`'s statement: `NewServerDist.lean`'s
+  `specG_dist`/`specGAt` → `srvBuiltG` → `applyBuiltNAM` → `applyBuiltNA` → `srvRest` → `appliedTable`; so is
+  `bkRestAtL` (`memberUpL`, `ServeDist.lean`/`NewServerDist.lean`/`GracefulStopDist.lean` → `srvStopRight` →
+  `srvDoneInv` → `srvDiskImage` → `imageRestAt` → `bkRestAtL`) and `dispatchAnswer` (`memberUpOn`, `ServeDist.lean` →
+  `isServerReadM` → `srvKVInvsM` → `srvUberOn` → `uberAdmC` → `applyResultIs` → `dispatchResult` → `dispatchAnswer`).
+  `client/v3/InvLeaseGrant.lean`'s definitions are in it too (`etcdSvc` → `etcdLeaseSvc`), but it names
+  `appliedTable` only in a comment: unchanged. `applyStep`/`dispatchStep`, which the client specs name
+  (`putReplied`, `deleteReplied`, `txnReplied`), are unchanged. So this entry extends the fold item's `Serve_dist`
+  change set (coordinator-E #90 7469105213, item 4) with the lease table (`appliedTable`, `bkRestAtL`) and the
+  revocation's answer (`dispatchAnswer`). (Found by a text-level closure of the definitions, `defcone.py` of the
+  session's scripts; `etc/importers.py`: no `Spec` module names `appliedTable`.)
+- **Change (before → after).** As above. The apply thread's latest claim equals `cl` is not yet a ghost fact: the
+  dispatch's claimed-revocation arm (`apply/uberApplier__dispatch.lean`, `apply/DispatchKVL.lean`) keeps one `sorry`
+  each, "the apply thread's claim tie (ghost, steps 2/3/5)", until `srvLeaseClaimInv` carries it.
+- **Decision.** approved: coordinator (extends #90 7469105213 item 4 to the lease table).
+
 ## 2026-12-07: a client's write proposal in the mode `on` carries no lease-primary claim (`reqPropOkOn`'s write form), `kvInvOn_commit_granted` takes it, and the auth-off apply step closes a superseded claimed revocation without the tie; the claim tie itself needs the auth-off rest table masked too (lease timing S5 stage B, claim tie step 1)
 
 - **Spec.** `reqPropOkOn` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/ProposeOn.lean`): its write form (the one with a

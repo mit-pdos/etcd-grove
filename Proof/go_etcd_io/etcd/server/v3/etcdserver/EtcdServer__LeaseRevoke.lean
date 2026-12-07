@@ -286,7 +286,11 @@ theorem EtcdServer.LeaseRevoke.wp_proof
       -- the revocation was granted (`authTie`)
       iunfold apply.dispatchAnswer at Hda
       rw [Hk']
-      icases Hda with ⟨%r'', -, Hro⟩
+      -- (lease timing S5 stage B) a skipped revocation's error is `ErrNotPrimary`'s, not `nil`
+      icases Hda with (⟨-, Hnp⟩ | ⟨%r'', -, Hro⟩)
+      · iunfold txn.errVarIs at Hnp
+        icases Hnp with ⟨%e, -, %He⟩
+        cases He
       ihave %Hne : ⌜o ≠ .rejected .auth⌝ $$ [Hro]
       · cases o with
         | applied _ _ => ipureintro; intro h; cases h

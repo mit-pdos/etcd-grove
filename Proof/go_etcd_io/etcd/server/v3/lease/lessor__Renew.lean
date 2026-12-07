@@ -50,7 +50,7 @@ theorem lease.lessor.Renew.wp_proof
   · iPkgInit
   ihave Hli : (leaseInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hpkg
-  icases Hli with ⟨#Hnf, -, -, -, -, ⟨-, ⟨%crn, #Hcrn, #Hcrns⟩⟩, -, -, -, -, #Hnp⟩
+  icases Hli with ⟨#Hnf, -, -, -, -, ⟨-, ⟨%crn, #Hcrn, #Hcrns⟩⟩, -, -, -, -, #Hnp, -⟩
   iunfold leaseErrVar at Hnf Hnp
   icases Hnf with ⟨%enf, #Henf, -⟩
   icases Hnp with ⟨%enp, #Henp, -⟩

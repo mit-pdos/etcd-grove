@@ -474,6 +474,21 @@ theorem not_revokeSkipped_of_dec {c₀ c : w64} {e : EntryModel} {rq : apply.IRR
   rintro ⟨-, -, -, rq', hd, hk', -⟩
   rw [hdec] at hd; cases hd; exact hk hk'
 
+/-- (Lease timing S5 stage B, ledger 2026-12-07) **`dispatch`'s claim check is the fold's mask**: on a normal
+entry with data decoding to `rq`, applied with `v3` iff above `c₀`, `dispatch` skips `rq` at the claim `c`
+(`apply.claimSkips`) iff the fold masks the entry at `c` (`revokeSkipped`). -/
+theorem claimSkips_iff_revokeSkipped {c₀ c : w64} {m : EntryModel} {rq : apply.IRRModel} {v3 : Bool}
+    (ht : m.typ = W32 0) (hd : m.data ≠ []) (hdec : apply.irrDecode m.data = some rq)
+    (hv : v3 = decide (uint.Z c₀ < uint.Z m.index)) :
+    apply.claimSkips c rq v3 ↔ revokeSkipped c₀ c m := by
+  subst hv
+  constructor
+  · rintro ⟨h3, hk, h0, hc⟩
+    exact ⟨ht, hd, of_decide_eq_true h3, rq, hdec, hk, h0, hc⟩
+  · rintro ⟨-, -, hi, rq', hd', hk, h0, hc⟩
+    rw [hdec] at hd'; cases hd'
+    exact ⟨decide_eq_true hi, hk, h0, hc⟩
+
 /-- **A write-free entry is never a skipped revocation** (a revocation is a write, `writeKind`). -/
 theorem not_revokeSkipped_of_nonwrite {c₀ c : w64} {e : EntryModel}
     (h : e.data = [] ∨ e.typ ≠ W32 0 ∨ ∀ rq, apply.irrDecode e.data = some rq →
@@ -2768,7 +2783,10 @@ def revokeArM (E : apply.AEnv GF) (ar : Loc) (rq : apply.IRRModel) (out : apply.
   | .dispatched _ _ =>
     if apply.dispatchKind rq = .leaseRevoke then
       iprop(∃ v : go_etcd_io.etcd.server.v3.etcdserver.apply.Result, ar ↦□ v ∗
-        apply.revokeAnswer E rq v.Resp' v.Err')
+        (apply.revokeAnswer E rq v.Resp' v.Err' ∨
+          -- (lease timing S5 stage B, ledger 2026-12-07) a claimed revocation the claim check skipped
+          (⌜rq.leaseRevokeClaim ≠ W64 0 ∧ v.Resp' = GoInterface.nil⌝ ∗
+            txn.errVarIs go_etcd_io.etcd.server.v3.lease.ErrNotPrimary v.Err')))
     else iprop(True)
   | _ => iprop(True)
 
@@ -2825,11 +2843,16 @@ theorem revokeAnsM_of_ar (E : apply.AEnv GF) (ar : Loc) (rq : apply.IRRModel) (o
   unfold revokeArM revokeAnsM
   by_cases hk : apply.dispatchKind rq = .leaseRevoke
   · simp only [hk, ↓reduceIte]
-    iintro ⟨%v', #Hv', Hans⟩ #Hv
+    iintro ⟨%v', #Hv', HA⟩ #Hv
     icombine Hv Hv' gives %Hvv
     subst Hvv
-    rw [hve]
-    iexact Hans
+    icases HA with (Hans | ⟨-, Herr⟩)
+    · rw [hve]
+      iexact Hans
+    · -- a skipped revocation's error is `ErrNotPrimary`'s, not `nil`
+      iunfold txn.errVarIs at Herr
+      icases Herr with ⟨%e, -, %He⟩
+      rw [hve] at He; cases He
   · simp only [hk, ↓reduceIte]
     iintro - -; itrivial
 

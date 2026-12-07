@@ -47,7 +47,7 @@ theorem imageRestAt_present {γk : KVNames} {bootLog : List EntryM} {i : w64} {L
   unfold imageRestAt bkRestAtL at h
   obtain ⟨-, -, f, -, hf⟩ := h
   rw [hf n hn]
-  have := restLeasesWith_present f (kvTableOf γk.c0 γk.ch0 [] L).ids (restModel γk.c0 bootLog L) n
+  have := restLeasesWith_present f (kvTableOf γk.c0 γk.ch0 [] (claimMask γk.c0 L)).ids (restModel γk.c0 bootLog L) n
     (restModel_present γk.c0 bootLog L n h0)
   intro hc; rw [hc] at this; simp at this
 

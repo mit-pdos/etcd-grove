@@ -435,10 +435,29 @@ theorem warnLend_ans (hW : warnLend.law (GF := GF) (hG := hG)) (E : AEnv GF) (rq
   case leaseRevoke =>
     obtain ⟨x, hx⟩ := Option.isSome_iff_exists.mp (leaseRevoke_some_of rq hd)
     simp only [revokeAnswer, hx]
-    iintro ⟨#Har, ⟨%v2, #Hv2, %r, %hr, Hra⟩, %Hn, %v', #Hv', Hans, HeI⟩
+    iintro ⟨#Har, ⟨%v2, #Hv2, Hra⟩, %Hn, %v', #Hv', Hans, HeI⟩
     ihave %e1 := typedPointsto_agree_wand _ _ _ _ _ $$ Har Hv2
     ihave %e2 := typedPointsto_agree_wand _ _ _ _ _ $$ Har Hv'
     subst e1 e2
+    icases Hra with (⟨%r, %hr, Hra⟩ | ⟨%hcl, #Hnp⟩)
+    rotate_left
+    · -- (lease timing S5 stage B) skipped by the claim check: no response, nothing lent
+      iexists iprop(True)
+      isplitl []
+      · itrivial
+      isplitl []
+      · rw [hcl.2]; iapply warnRespOk_nil
+      iintro -
+      isplitr
+      · iexists v
+        iframe Har
+        iright
+        iframe Hnp
+        ipureintro; exact hcl
+      isplitr
+      · ipureintro; exact Hn
+      iexists v
+      iframe Har Hans HeI
     icases Hra with (⟨%he, Hok⟩ | ⟨%he, (%hrn | Hok)⟩)
     · icases apply.revokeRespIs_lent E r $$ Hok with ⟨%c, Hl, Hback⟩
       iexists _
@@ -451,7 +470,7 @@ theorem warnLend_ans (hW : warnLend.law (GF := GF) (hG := hG)) (E : AEnv GF) (rq
       isplitl [Hok]
       · iexists v
         iframe Har
-        iexists r
+        ileft; iexists r
         isplitr
         · ipureintro; exact hr
         ileft
@@ -470,7 +489,7 @@ theorem warnLend_ans (hW : warnLend.law (GF := GF) (hG := hG)) (E : AEnv GF) (rq
       isplitr
       · iexists v
         iframe Har
-        iexists r
+        ileft; iexists r
         isplitr
         · ipureintro; exact hr
         iright
@@ -492,7 +511,7 @@ theorem warnLend_ans (hW : warnLend.law (GF := GF) (hG := hG)) (E : AEnv GF) (rq
       isplitl [Hok]
       · iexists v
         iframe Har
-        iexists r
+        ileft; iexists r
         isplitr
         · ipureintro; exact hr
         iright

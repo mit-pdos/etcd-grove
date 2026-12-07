@@ -251,7 +251,7 @@ local macro "fin_same" : tactic => `(tactic| (
   isplitl [HPP]
   · cpost_fin
   isplitr
-  · ipureintro; simp [apply.kvFloorOk, apply.isFloorKind, apply.dispatchStep, apply.chainAfter, hk, apply.preV3Kind, apply.storeKind, apply.Outcome.logAfter]
+  · ipureintro; simp [apply.kvFloorOk, apply.isFloorKind, apply.dispatchStepCl, apply.claimSkips, apply.dispatchStep, apply.chainAfter, hk, apply.preV3Kind, apply.storeKind, apply.Outcome.logAfter]
   isplitl []
   · iintro %_; iapply (apply.chainClass_nonKV _ _ _ _ _ (by rw [hk]; rfl))
   isplitl []
@@ -284,7 +284,7 @@ local macro "fin_kv" : tactic => `(tactic| (
   isplitr
   · ipureintro
     refine ⟨?_, Or.inl rfl, ?_, rfl, rfl⟩
-    · simp only [apply.dispatchStep, hk, apply.preV3Kind, apply.storeKind,
+    · refine apply.dispatchStepCl_of (apply.not_claimSkips_kind (by simp [hk])) ?_; simp only [apply.dispatchStep, hk, apply.preV3Kind, apply.storeKind,
         Bool.false_eq_true, _root_.or_self, ↓reduceIte]
       first | exact Hst.1 | exact Hst
     · first | exact fun _ _ => Hst.2 | simp [apply.kvFloorOk, apply.isFloorKind, hk]
@@ -330,7 +330,7 @@ theorem apply.uberApplier.dispatch.wp_proof
     (hAlarm : apply.uberApplier.Alarm.spec (GF := GF) (hG := hG))
     (hWL : apply.warnLend.law (GF := GF) (hG := hG)) :
     apply.uberApplier.dispatch.spec (GF := GF) (hG := hG) := by
-  intro E p opts c a r rq skip v3 log F Pre Q Post rs info crev T U
+  intro E p opts c a r rq skip v3 log F Pre Q Post rs info crev T U cl
   wp_start as ⟨#Hu, #Hw, Hres, Ha, #Hs, Hkv, #Hcp, %Hok, %Hwin, #Hcpr, #Hgp, HLt, HEv, #HGf, Hrv, %HcE, #HF,
     Htt, HFS, HSp, %Hrr, HRO, Hco⟩
   imod machineClockLb_min with #Hmclk
@@ -527,7 +527,7 @@ theorem apply.uberApplier.dispatch.wp_proof
     isplitl [Hc]
     · simp only [apply.cPost, Bool.false_eq_true, ↓reduceIte]; iexact Hc
     isplitr
-    · ipureintro; simp [apply.kvFloorOk, apply.dispatchStep, apply.chainAfter, hpre]
+    · ipureintro; simp [apply.kvFloorOk, apply.dispatchStepCl, apply.claimSkips, apply.dispatchStep, apply.chainAfter, hpre]
     isplitl []
     · iintro %h; cases h
     isplitl []
@@ -569,7 +569,7 @@ theorem apply.uberApplier.dispatch.wp_proof
             (apply.grantRest t rq true o (apply.restAfter rq true rs)))) ∗
           ⌜apply.grantOutOk c rq true T o⌝ ∗
           apply.cPost true Pre Post (apply.dispatchNoEff c rq true log crev T rs o) ∗
-          ⌜apply.dispatchStep c rq true log o ∧ apply.chainAfter rq true c c' ∧
+          ⌜apply.dispatchStepCl cl c rq true log o ∧ apply.chainAfter rq true c c' ∧
             apply.kvFloorOk rq true F log o ∧ a' = GoInterface.ok ai ∧ c' = c⌝ ∗
           (∀ _ : true = true, apply.chainClass E.authMode info c rq o) ∗
           apply.grantRes E rq o «$r0_ptr» ∗ apply.revokeAnsR E rq «$r0_ptr» ∗
@@ -709,7 +709,7 @@ theorem apply.uberApplier.dispatch.wp_proof
     isplitr
     · ipureintro
       refine ⟨?_, Or.inl rfl, ?_, rfl, rfl⟩
-      · simp only [apply.dispatchStep, hk, apply.preV3Kind, apply.storeKind, Bool.false_eq_true,
+      · refine apply.dispatchStepCl_of (apply.not_claimSkips_kind (by simp [hk])) ?_; simp only [apply.dispatchStep, hk, apply.preV3Kind, apply.storeKind, Bool.false_eq_true,
           _root_.or_self, ↓reduceIte]
         exact apply.chainStep_cmpOutcome rq hk log c
       · simp [apply.kvFloorOk, apply.isFloorKind, hk]
@@ -788,7 +788,7 @@ theorem apply.uberApplier.dispatch.wp_proof
     isplitr
     · ipureintro
       refine ⟨?_, Or.inl rfl, ?_, rfl, rfl⟩
-      · rw [apply.dispatchStep, if_neg (by simp [hk, apply.preV3Kind]), if_pos (Or.inr hk)]
+      · refine apply.dispatchStepCl_of (apply.not_claimSkips_kind (by simp [hk])) ?_; rw [apply.dispatchStep, if_neg (by simp [hk, apply.preV3Kind]), if_pos (Or.inr hk)]
         exact Hst.1
       · simp [apply.kvFloorOk, apply.isFloorKind, hk]
     isplitl []
@@ -836,6 +836,7 @@ theorem apply.uberApplier.dispatch.wp_proof
     · -- (lease timing S5 stage B, ledger 2026-12-07) a primary's claimed revocation: `dispatch` asks
       -- `a.leasePrimary.LeaseClaimCurrent(claim)` and skips it unless it is the latest claim (the KV fold's
       -- `claimMask`); open until the apply thread ties `s.leaseClaimLatest` to `kvClaim` (the next step)
+      -- the apply thread's claim tie (ghost, steps 2/3/5)
       sorry
     have hc0 : rq.leaseRevokeClaim = W64 0 := Classical.byContradiction hcl
     have hd : decide (rq.leaseRevokeClaim = W64 0) = true := decide_eq_true hc0
@@ -896,6 +897,7 @@ theorem apply.uberApplier.dispatch.wp_proof
     isplitr
     · ipureintro
       refine ⟨?_, Or.inl rfl, by simp [apply.kvFloorOk, apply.isFloorKind, hk], rfl, rfl⟩
+      refine apply.dispatchStepCl_of (apply.not_claimSkips_claim0 hc0) ?_
       simp only [apply.dispatchStep, hk, apply.preV3Kind, apply.storeKind,
         Bool.false_eq_true, _root_.or_self, ↓reduceIte]
       exact Hst
@@ -908,7 +910,7 @@ theorem apply.uberApplier.dispatch.wp_proof
       rw [if_pos ⟨hk, hn⟩]
       iexists _
       iframe H0
-      iexact Hra
+      ileft; iexact Hra
     isplitl []
     · iapply apply.resTrace_of $$ H0; iapply apply.traceRes_null
     simp only [apply.dispatchResult, hk, apply.preV3Kind, _root_.or_true, ↓reduceIte]
@@ -918,7 +920,7 @@ theorem apply.uberApplier.dispatch.wp_proof
     isplitl; rotate_left
     · iexact HeI
     simp only [apply.dispatchAnswer, hk]
-    iexists resp; iframe Hans; ipureintro; rfl
+    iright; iexists resp; iframe Hans; ipureintro; rfl
   have zLeaseRevoke : rq.leaseRevoke = none := nLR.1 (by simpa using Hif)
   wp_if_destruct
   · -- LeasePrimary (lease timing S5 stage B, ledger 2026-12-07: admitted, `leasePrimaryKindOk`):

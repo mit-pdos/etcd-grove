@@ -821,7 +821,8 @@ theorem revokeA_table (γr : ReadNames) (A : List EntryModel) (m : EntryModel)
     (hv3 : v3 = decide (uint.Z γr.kv.c0 < uint.Z m.index)) (hch : x.chain = γr.kv.ch0)
     (hch0 : γr.kv.ch0 = apply.alarmChain false false false)
     (hr : apply.revokeKindOk rq) (hs : apply.applyStep rq v3 x x' out) (R : apply.RestM)
-    (hR : ∀ id, apply.restRevoke id R = R) :
+    (hR : ∀ id, apply.restRevoke id R = R)
+    (hsk : ¬ revokeSkipped γr.kv.c0 (kvClaim γr.kv (γr.raft.pre ++ A)) m) :
     (appliedTable γr (A ++ [m])).ids = apply.revokeIdsA rq v3 out (appliedTable γr A).ids ∧
       apply.revokeRestA (appliedTable γr A).ids rq v3 out
           (apply.restLeasesWith f (appliedTable γr A).ids R) =
@@ -829,7 +830,7 @@ theorem revokeA_table (γr : ReadNames) (A : List EntryModel) (m : EntryModel)
   have hk := hr.1
   have htab : appliedTable γr (A ++ [m]) =
       dispatchTable γr.kv.ch0 rq v3 (appliedTable γr A) := by
-    rw [appliedTable_snoc]; unfold kvTable; rw [if_pos ht, if_neg hd]; simp only [hdec]; rw [← hv3]
+    rw [appliedTable_snoc γr A m hsk]; unfold kvTable; rw [if_pos ht, if_neg hd]; simp only [hdec]; rw [← hv3]
   rw [htab]
   generalize appliedTable γr A = lt
   cases v3 with
@@ -891,7 +892,8 @@ theorem srvRest_applyR (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryMode
     (hv3 : v3 = decide (uint.Z γr.kv.c0 < uint.Z m.index)) (hch : x.chain = γr.kv.ch0)
     (hch0 : γr.kv.ch0 = apply.alarmChain false false false)
     (hr : revokePropOk E.lm rq) (hs : apply.applyStep rq v3 x x' out)
-    (hfb : E.lg = true → leaseTTLsGeReq (appliedTable γr A) f) :
+    (hfb : E.lg = true → leaseTTLsGeReq (appliedTable γr A) f)
+    (hsk : ¬ revokeSkipped γr.kv.c0 (kvClaim γr.kv (γr.raft.pre ++ A)) m) :
     srvGrantIf E ∗ srvReqsIf E (appliedTable γr A) ∗
       apply.ltHalf E (apply.revokeIdsA rq v3 out (srvIds E (appliedTable γr A).ids)) ∗
       (∃ t : w64, ⌜apply.grantTTLOk rq t⌝ ∗ E.RO (apply.revokeRestA (srvIds E (appliedTable γr A).ids) rq v3 out
@@ -910,11 +912,12 @@ theorem srvRest_applyR (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryMode
     rw [restOut_revoke rq v3 x x' out r hr.2 hs, hra]
   obtain ⟨hT, hR⟩ := revokeA_table γr A m rq v3 x x' out f ht hd hdec hv3 hch hch0 hr.2 hs
     (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A))
-    (fun id => restRevoke_restModel id _ _ _)
+    (fun id => restRevoke_restModel id _ _ _) hsk
   have hsub : ∀ p ∈ appliedTable γr (A ++ [m]), p ∈ appliedTable γr A := by
     have htab : appliedTable γr (A ++ [m]) =
         dispatchTable γr.kv.ch0 rq v3 (appliedTable γr A) := by
-      rw [appliedTable_snoc]; unfold kvTable; rw [if_pos ht, if_neg hd]; simp only [hdec]; rw [← hv3]
+      rw [appliedTable_snoc γr A m hsk]; unfold kvTable; rw [if_pos ht, if_neg hd]; simp only [hdec]
+      rw [← hv3]
     rw [htab]
     exact dispatchTable_sub_nonGrant _ rq v3 _ (by rw [hk]; decide)
   unfold srvRest srvRestAt srvGrantIf srvIds srvReqsIf
@@ -937,6 +940,7 @@ theorem srvRest_applyPGR (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryMo
     (hv3 : v3 = decide (uint.Z γr.kv.c0 < uint.Z m.index)) (hch : x.chain = γr.kv.ch0)
     (hch0 : γr.kv.ch0 = apply.alarmChain false false false)
     (hp : plainOrCmpG E.lm rq) (hs : apply.applyStep rq v3 x x' out)
+    (hsk : ¬ revokeSkipped γr.kv.c0 (kvClaim γr.kv (γr.raft.pre ++ A)) m)
     (hfb : E.lg = true → leaseTTLsGeReq (appliedTable γr A) f) :
     srvGrantIf E ∗ srvReqsIf E (appliedTable γr A) ∗ grantReqA E rq v3 out ∗
       ⌜apply.grantOutOkA x.chain rq v3 (srvIds E (appliedTable γr A).ids) out⌝ ∗
@@ -959,7 +963,7 @@ theorem srvRest_applyPGR (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryMo
     rw [apply.grantIdsA_nonGrant _ _ _ _ hng]
     simp only [apply.grantRestA_nonGrant _ _ _ _ _ hng]
     iintro ⟨#HG, #HQ, -, -, HL, HR, HU⟩
-    iapply srvRest_applyR E γr A m rq v3 x x' out f ht hd hdec hv3 hch hch0 hr hs hfb
+    iapply srvRest_applyR E γr A m rq v3 x x' out f ht hd hdec hv3 hch hch0 hr hs hfb hsk
     iframe HG HQ HL HR HU
   · iintro ⟨#HG, #HQ, #HGr, %Hgo, HL, HR, HU⟩
     ihave ⟨HL, HR⟩ := revokeA_drop E rq v3 out _ _ _ hk $$ [$HL $HR]
@@ -1429,7 +1433,7 @@ theorem lessorErrIs_notNoSpace (err : GoInterface) :
   iintro #Hv #Hli #Hle
   iunfold lease.lessorErrIs at Hle
   icases Hle with ⟨%g, %e, %hg, #He, %heq⟩
-  icases Hv with ⟨-, -, -, #LNF, -, -, -, #ANF, -, -, -, #AEx, #ATL⟩
+  icases Hv with ⟨-, -, -, #LNF, -, -, -, #ANF, -, -, -, #AEx, #ATL, -⟩
   icases Hli with ⟨#VNF, #VEx, #VTL, -⟩
   rcases hg with rfl | rfl | rfl
   · iapply errVarIs_notNoSpace _ err $$ LNF ANF
@@ -1612,7 +1616,9 @@ theorem applyResultIs_notNoSpace_revoke (rq : apply.IRRModel) (x x' : apply.Appl
     unfold apply.dispatchAnswer
     rw [hk]
     dsimp only
-    icases Hans with ⟨%r, %hresp, Hrv⟩
+    -- (lease timing S5 stage B) the skip disjunct: `ErrNotPrimary`'s rejection, not an applied revocation
+    icases Hans with (⟨%hcon, -⟩ | ⟨%r, %hresp, Hrv⟩)
+    · cases hcon.1
     simp only [apply.revokeOutcomeIs]
     icases Hrv with ⟨%hrn, #HaE, #HrE⟩
     ihave #Hn : notNoSpaceErr v.Err' $$ []
@@ -1629,6 +1635,7 @@ theorem applyResultIs_notNoSpace_revoke (rq : apply.IRRModel) (x x' : apply.Appl
       · ipureintro; exact hnn
       iexists v
       iframe Hvv HeI
+      iright
       iexists r
       isplitr
       · ipureintro; exact hresp

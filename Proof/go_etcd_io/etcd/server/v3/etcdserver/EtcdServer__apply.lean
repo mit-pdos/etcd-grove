@@ -144,8 +144,9 @@ local macro "cc_kv_appliedOn" : tactic => `(tactic| (
     have hcc0 : kvEntryOn γr.kv.c0 xj.chain (saj, xj.log, kvLeases γr.kv (A ++ ms.take (sint.nat j))) m =
         (saj, xj.log, kvLeases γr.kv (A ++ ms.take (sint.nat j))) :=
       kvEntryOn_cc _ _ _ m (by rw [h1]; decide)
-    imod kv_applied_step_on E γr (A ++ ms.take (sint.nat j)) m xj saj _
-      (by rw [hcc0]; exact Hlxj) $$ Hkvi Hka HlbJ with ⟨%Hpe, Hka⟩
+    imod kv_applied_step_on_ns E γr (A ++ ms.take (sint.nat j)) m xj saj _
+      (by rw [hcc0]; exact Hlxj)
+      (fun h => (by rw [h1]; decide : m.typ ≠ W32 0) h.1) $$ Hkvi Hka HlbJ with ⟨%Hpe, Hka⟩
     ihave Hka : kvAppliedLOn γr.raft γr.kv (A ++ ms.take (sint.nat j) ++ [m])
         (saj, xj.log, kvLeases γr.kv (A ++ ms.take (sint.nat j))) $$ [Hka]
     · irevert Hka; rw [hcc0]; iintro Hka; iexact Hka

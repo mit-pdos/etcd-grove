@@ -653,7 +653,8 @@ theorem kv_applied_step_on (E : apply.AEnv GF) (γr : ReadNames)
       srvRLogLb γr.raft (A ++ [m]) ={⊤}=∗
       ⌜plainEntryOn γr.kv.lm m ∧ entryDetOn γr.kv.c0 (st, x.log, lt) m ∧ x.chain = γr.kv.ch0 ∧
         x.chain = apply.alarmChain true false false ∧ x.crev = crevOf γr.kv A⌝ ∗
-      kvAppliedLOn γr.raft γr.kv (A ++ [m]) (kvEntryOn γr.kv.c0 x.chain (st, x.log, lt) m) := by
+      kvAppliedLOn γr.raft γr.kv (A ++ [m])
+        (kvEntryOn γr.kv.c0 x.chain (st, x.log, lt) (maskEntry γr.kv.c0 (kvClaim γr.kv A) m)) := by
   iintro #Hinvs Ha #Hlb
   iunfold srvKVInvsOn at Hinvs
   icases Hinvs with ⟨#HkI, #HcI, #HrI, -⟩
@@ -664,24 +665,48 @@ theorem kv_applied_step_on (E : apply.AEnv GF) (γr : ReadNames)
   obtain ⟨Hpl, Hdet, Hch0⟩ := Hpc
   ihave %Hl : iprop(⌜(st, x.log, lt) = kvFold γr.kv A⌝) $$ [Ha]
   · iunfold kvAppliedLOn at Ha; icases Ha with ⟨-, -, -, %h⟩; ipureintro; exact h
-  have hs' : kvEntryOn γr.kv.c0 x.chain (st, x.log, lt) m = kvFold γr.kv (A ++ [m]) := by
-    by_cases hs : revokeSkipped γr.kv.c0 (kvClaim γr.kv A) m
-    · -- (lease timing S5 stage B, ledger 2026-12-07) a claimed revocation a later claim superseded: the
-      -- apply skips it and the model too, but `kvApplied` still states the entry's step; open until the
-      -- apply thread ties `s.leaseClaimLatest` to `kvClaim` (as the dispatch's claimed-revoke branch)
-      sorry
-    rw [kvFold_snoc γr.kv A m hs, ← Hl, Hch]
+  -- (lease timing S5 stage B, ledger 2026-12-07) the fold's step: the entry masked at the applied log's claim
+  have hs' : kvEntryOn γr.kv.c0 x.chain (st, x.log, lt) (maskEntry γr.kv.c0 (kvClaim γr.kv A) m) = kvFold γr.kv (A ++ [m]) := by
+    rw [kvEntryOn_maskEntry, kvFold_snoc_mask γr.kv A m, ← Hl, Hch]
+  have hlenM : (kvEntryOn γr.kv.c0 x.chain (st, x.log, lt) (maskEntry γr.kv.c0 (kvClaim γr.kv A) m)).2.1.length < 2 ^ 63 := by
+    rw [kvEntryOn_maskEntry]
+    split
+    · have h2 : (st, x.log, lt).2.1.length ≤ (kvEntryOn γr.kv.c0 x.chain (st, x.log, lt) m).2.1.length := by
+        rcases kvEntryOn_grow γr.kv.c0 x.chain (st, x.log, lt) m with h | ⟨cs, h⟩ <;> rw [h] <;> simp
+      omega
+    · exact hlen
   have hd : entryDetOn γr.kv.c0 (st, x.log, lt) m := by
     have h := Hdet A.length m (by simp)
     rw [List.take_left' rfl] at h
     refine (entryDetOn_congr ?_).2 h
     rw [Hl]; unfold kvFold claimMask; exact kvRaftOfOn_claimMaskFrom_fst _ _ _ _ _ _ rfl
   imod kv_cert_step_on γr.raft γr.kv ⊤ (fun _ _ => CoPset.mem_full) A m (st, x.log, lt) _ hs'
-    (kvEntryOn_grow γr.kv.c0 x.chain (st, x.log, lt) m) hlen $$ HcI Ha Hlb with Ha
+    (kvEntryOn_grow γr.kv.c0 x.chain (st, x.log, lt) _) hlenM $$ HcI Ha Hlb with Ha
   imodintro
   iframe Ha
   ipureintro
   exact ⟨Hpl m (by simp), hd, Hch, Hch.trans Hch0, Hcr⟩
+
+/-- `kv_applied_step_on` at an entry the fold does not mask (no claimed revocation a later claim superseded:
+a conf change, a request of another kind, a revocation the latest claim admits): the entry's own step. -/
+theorem kv_applied_step_on_ns (E : apply.AEnv GF) (γr : ReadNames)
+    (A : List EntryModel) (m : EntryModel) (x : apply.ApplyKV) (st : auth.AuthState)
+    (lt : LeaseTable)
+    (hlen : (kvEntryOn γr.kv.c0 x.chain (st, x.log, lt) m).2.1.length < 2 ^ 63)
+    (hns : ¬ revokeSkipped γr.kv.c0 (kvClaim γr.kv A) m) :
+    ⊢ srvKVInvsOn (GF := GF) E γr -∗ kvAppliedOn γr.raft γr.kv A x st lt -∗
+      srvRLogLb γr.raft (A ++ [m]) ={⊤}=∗
+      ⌜plainEntryOn γr.kv.lm m ∧ entryDetOn γr.kv.c0 (st, x.log, lt) m ∧ x.chain = γr.kv.ch0 ∧
+        x.chain = apply.alarmChain true false false ∧ x.crev = crevOf γr.kv A⌝ ∗
+      kvAppliedLOn γr.raft γr.kv (A ++ [m]) (kvEntryOn γr.kv.c0 x.chain (st, x.log, lt) m) := by
+  iintro #Hinvs Ha #Hlb
+  imod kv_applied_step_on E γr A m x st lt hlen $$ Hinvs Ha Hlb with ⟨%Hp, Ha⟩
+  irevert Ha
+  rw [maskEntry_of_not hns]
+  iintro Ha
+  imodintro
+  iframe Ha
+  ipureintro; exact Hp
 
 /-- **The apply thread's outcome is the model's** (`kv_applied_step_on` with the auth applier's
 outcome, E2s): any outcome `o` the apply thread reaches on `m` (`outcomeOn`) is the next state of
@@ -691,13 +716,14 @@ theorem kv_applied_out_on (E : apply.AEnv GF) (γr : ReadNames)
     (lt : LeaseTable) (o : OnState)
     (hlen : (kvEntryOn γr.kv.c0 x.chain (st, x.log, lt) m).2.1.length < 2 ^ 63)
     (hout : entryDetOn γr.kv.c0 (st, x.log, lt) m →
-      outcomeOn γr.kv.c0 x.chain (st, x.log, lt) m o) :
+      outcomeOn γr.kv.c0 x.chain (st, x.log, lt) m o)
+    (hns : ¬ revokeSkipped γr.kv.c0 (kvClaim γr.kv A) m) :
     ⊢ srvKVInvsOn (GF := GF) E γr -∗ kvAppliedOn γr.raft γr.kv A x st lt -∗
       srvRLogLb γr.raft (A ++ [m]) ={⊤}=∗
       ⌜plainEntryOn γr.kv.lm m ∧ x.chain = apply.alarmChain true false false⌝ ∗
       kvAppliedLOn γr.raft γr.kv (A ++ [m]) o := by
   iintro #Hinvs Ha #Hlb
-  imod kv_applied_step_on E γr A m x st lt hlen $$ Hinvs Ha Hlb with ⟨%Hp, Ha⟩
+  imod kv_applied_step_on_ns E γr A m x st lt hlen hns $$ Hinvs Ha Hlb with ⟨%Hp, Ha⟩
   obtain ⟨Hpl, hd, -, hch, -⟩ := Hp
   have ho := hout hd
   rw [outcomeOn_eq γr.kv.c0 x.chain (st, x.log, lt) o m hd ho]

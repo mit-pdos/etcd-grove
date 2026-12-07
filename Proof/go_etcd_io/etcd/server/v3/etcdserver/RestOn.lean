@@ -658,7 +658,8 @@ theorem applyResultIs_notNoSpace_revokeOn (rq : apply.IRRModel) (x x' : apply.Ap
       · unfold apply.dispatchAnswer
         rw [hk]
         dsimp only
-        icases Hans with ⟨%r, %hresp, Hrv⟩
+        icases Hans with (⟨%hcon, -⟩ | ⟨%r, %hresp, Hrv⟩)
+        · cases hcon.1
         simp only [apply.revokeOutcomeIs, apply.rejErrIs]
         icases Hrv with ⟨-, -, #HA⟩
         iunfold authApplyErrIs at HA
@@ -678,7 +679,9 @@ theorem applyResultIs_notNoSpace_revokeOn (rq : apply.IRRModel) (x x' : apply.Ap
     unfold apply.dispatchAnswer
     rw [hk]
     dsimp only
-    icases Hans with ⟨%r, %hresp, Hrv⟩
+    -- (lease timing S5 stage B) the skip disjunct: `ErrNotPrimary`'s rejection, not an applied revocation
+    icases Hans with (⟨%hcon, -⟩ | ⟨%r, %hresp, Hrv⟩)
+    · cases hcon.1
     simp only [apply.revokeOutcomeIs]
     icases Hrv with ⟨%hrn, #HaE, #HrE⟩
     ihave #Hn : notNoSpaceErr v.Err' $$ []
@@ -695,6 +698,7 @@ theorem applyResultIs_notNoSpace_revokeOn (rq : apply.IRRModel) (x x' : apply.Ap
       · ipureintro; exact hnn
       iexists v
       iframe Hvv HeI
+      iright
       iexists r
       isplitr
       · ipureintro; exact hresp

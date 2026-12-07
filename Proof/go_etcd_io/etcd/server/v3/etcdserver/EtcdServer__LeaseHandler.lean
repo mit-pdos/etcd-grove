@@ -95,7 +95,7 @@ theorem EtcdServer.LeaseHandler.wp_proof
   · iPkgInit
   ihave Hli : (go_etcd_io.etcd.server.v3.lease.leaseInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Plz
-  icases Hli with ⟨#HNF, -, -, -, -, -, -, -, -, -, #HNP⟩
+  icases Hli with ⟨#HNF, -, -, -, -, -, -, -, -, -, #HNP, -⟩
   ihave ⟨%et, %tm, #Het, #Htm⟩ := isServerReqM_cfgTicks E.authOn s E ρ $$ Hreq
   ihave #Hlr0 := Hlr
   iunfold srvLessorRd at Hlr0

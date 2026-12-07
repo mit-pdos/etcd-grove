@@ -45,7 +45,7 @@ theorem imageRestAt_ne_empty {γk : KVNames} {bootLog : List EntryM} {i : w64} {
   have hmem : mvcc.leaseName ∈ mvcc.restBuckets := by
     unfold mvcc.restBuckets; exact List.mem_cons_self ..
   have hl := hf mvcc.leaseName hmem
-  have hs := restLeasesWith_lease_isSome' f (kvTableOf γk.c0 γk.ch0 [] L).ids
+  have hs := restLeasesWith_lease_isSome' f (kvTableOf γk.c0 γk.ch0 [] (claimMask γk.c0 L)).ids
     (restModel γk.c0 bootLog L) (by rw [restModel_lease]; rfl)
   rw [← hl, hD] at hs
   simp at hs

@@ -144,7 +144,7 @@ theorem EtcdServer.waitLeaseAckWindow.wp_proof [HasExt clockExt]
   · iPkgInit
   ihave Hli : (go_etcd_io.etcd.server.v3.lease.leaseInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Plp
-  icases Hli with ⟨-, -, -, -, -, -, -, -, -, -, #Hnp⟩
+  icases Hli with ⟨-, -, -, -, -, -, -, -, -, -, #Hnp, -⟩
   iunfold go_etcd_io.etcd.server.v3.lease.leaseErrVar at Hnp
   icases Hnp with ⟨%eNP, #HeNP, -⟩
   ihave Hinit : (srvInit : IProp GF) $$ []
