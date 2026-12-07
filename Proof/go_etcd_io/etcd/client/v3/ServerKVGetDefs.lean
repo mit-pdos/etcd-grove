@@ -158,17 +158,9 @@ theorem wire_answer (o : OpFull) (hx : o.getExact) (st kvs : List EtcdKv) (more 
   subst hk'
   rw [wire_rangeSel] at hok hm
   refine ⟨wire_rangeKvsOk o hx _ _ hok, ?_⟩
-  cases hco : o.base.countOnly
-  · rw [ec, el, hco] at hm
-    rw [hm rfl hx.2.2.1]
-    simp
-  · obtain ⟨l, ⟨hperm, -⟩, hmore, -⟩ := h
-    have hpre : txn.srvPre (rangeWireOf o) st = [] := by
-      unfold txn.srvPre; rw [ec, hco]; rfl
-    rw [hpre] at hperm
-    have := List.Perm.eq_nil hperm
-    subst this
-    rw [hmore]; simp [txn.srvMore, hco]; omega
+  simp only [txn.srvMore, ec, el] at hm
+  rw [hm hx.2.2.1]
+  simp [Bool.and_assoc]
 
 /-- **A prefix get's answer is the state under the prefix** (a non-empty prefix: for the empty
 one, `isPrefixGet` reads from `"\x00"` on, which leaves out an empty key). -/

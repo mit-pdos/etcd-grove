@@ -1,0 +1,55 @@
+$ GOTOOLCHAIN=go1.27.3 GOFLAGS=-mod=mod go test -count=1 -race -v ./ttl/   # JSON log lines of embed filtered out
+=== RUN   TestTTLStatic
+    ttl_test.go:190: roles: [m0=follower m1=follower m2=leader]
+    ttl_test.go:228: m0 alice  lease=d0fa24e6ba1690d keys=true  -> OK id=d0fa24e6ba1690d ttl=599 keys=[a/1 a/2]
+    ttl_test.go:228: m0 alice  lease=d0fa24e6ba1690d keys=false -> OK id=d0fa24e6ba1690d ttl=599 keys=[]
+    ttl_test.go:224: m0 alice  lease=d0fa24e6ba1690f keys=true  -> PermissionDenied: etcdserver: permission denied
+    ttl_test.go:228: m0 alice  lease=d0fa24e6ba1690f keys=false -> OK id=d0fa24e6ba1690f ttl=599 keys=[]
+    ttl_test.go:228: m0 alice  lease=7777 keys=true  -> OK id=7777 ttl=-1 keys=[]
+    ttl_test.go:228: m0 root   lease=d0fa24e6ba1690f keys=true  -> OK id=d0fa24e6ba1690f ttl=599 keys=[a/3 b/1]
+    ttl_test.go:224: m0 none   lease=d0fa24e6ba1690d keys=true  -> InvalidArgument: etcdserver: user name is empty
+    ttl_test.go:224: m0 none   lease=d0fa24e6ba1690d keys=false -> InvalidArgument: etcdserver: user name is empty
+    ttl_test.go:224: m0 badtok lease=d0fa24e6ba1690d keys=true  -> Unauthenticated: etcdserver: invalid auth token
+    ttl_test.go:228: m1 alice  lease=d0fa24e6ba1690d keys=true  -> OK id=d0fa24e6ba1690d ttl=599 keys=[a/1 a/2]
+    ttl_test.go:228: m1 alice  lease=d0fa24e6ba1690d keys=false -> OK id=d0fa24e6ba1690d ttl=599 keys=[]
+    ttl_test.go:224: m1 alice  lease=d0fa24e6ba1690f keys=true  -> PermissionDenied: etcdserver: permission denied
+    ttl_test.go:228: m1 alice  lease=d0fa24e6ba1690f keys=false -> OK id=d0fa24e6ba1690f ttl=599 keys=[]
+    ttl_test.go:228: m1 alice  lease=7777 keys=true  -> OK id=7777 ttl=-1 keys=[]
+    ttl_test.go:228: m1 root   lease=d0fa24e6ba1690f keys=true  -> OK id=d0fa24e6ba1690f ttl=599 keys=[a/3 b/1]
+    ttl_test.go:224: m1 none   lease=d0fa24e6ba1690d keys=true  -> InvalidArgument: etcdserver: user name is empty
+    ttl_test.go:224: m1 none   lease=d0fa24e6ba1690d keys=false -> InvalidArgument: etcdserver: user name is empty
+    ttl_test.go:224: m1 badtok lease=d0fa24e6ba1690d keys=true  -> Unauthenticated: etcdserver: invalid auth token
+    ttl_test.go:228: m2 alice  lease=d0fa24e6ba1690d keys=true  -> OK id=d0fa24e6ba1690d ttl=599 keys=[a/1 a/2]
+    ttl_test.go:228: m2 alice  lease=d0fa24e6ba1690d keys=false -> OK id=d0fa24e6ba1690d ttl=599 keys=[]
+    ttl_test.go:224: m2 alice  lease=d0fa24e6ba1690f keys=true  -> PermissionDenied: etcdserver: permission denied
+    ttl_test.go:228: m2 alice  lease=d0fa24e6ba1690f keys=false -> OK id=d0fa24e6ba1690f ttl=599 keys=[]
+    ttl_test.go:228: m2 alice  lease=7777 keys=true  -> OK id=7777 ttl=-1 keys=[]
+    ttl_test.go:228: m2 root   lease=d0fa24e6ba1690f keys=true  -> OK id=d0fa24e6ba1690f ttl=599 keys=[a/3 b/1]
+    ttl_test.go:224: m2 none   lease=d0fa24e6ba1690d keys=true  -> InvalidArgument: etcdserver: user name is empty
+    ttl_test.go:224: m2 none   lease=d0fa24e6ba1690d keys=false -> InvalidArgument: etcdserver: user name is empty
+    ttl_test.go:224: m2 badtok lease=d0fa24e6ba1690d keys=true  -> Unauthenticated: etcdserver: invalid auth token
+--- PASS: TestTTLStatic (3.28s)
+=== RUN   TestTTLRace
+    ttl_test.go:252: roles: [m0=follower m1=leader m2=follower]
+    ttl_test.go:304: m0 other: DeadlineExceeded: context deadline exceeded
+    ttl_test.go:304: m2 other: DeadlineExceeded: context deadline exceeded
+    ttl_test.go:304: m1 other: DeadlineExceeded: context deadline exceeded
+    ttl_test.go:304: m1 other: DeadlineExceeded: context deadline exceeded
+    ttl_test.go:304: m0 other: DeadlineExceeded: context deadline exceeded
+    ttl_test.go:311: writer flips: 907
+    ttl_test.go:313: m0: ok 3928 (with an unreadable key: 0), permission denied 9963, other 2
+    ttl_test.go:313: m1: ok 7274 (with an unreadable key: 0), permission denied 9952, other 2
+    ttl_test.go:313: m2: ok 3954 (with an unreadable key: 0), permission denied 10431, other 1
+--- PASS: TestTTLRace (11.95s)
+=== RUN   TestTTLRevoke
+    ttl_test.go:324: roles: [m0=follower m1=leader m2=follower]
+    ttl_test.go:367: m2 authenticate: DeadlineExceeded: context deadline exceeded
+    ttl_test.go:367: m1 authenticate: DeadlineExceeded: context deadline exceeded
+    ttl_test.go:367: m0 authenticate: DeadlineExceeded: context deadline exceeded
+    ttl_test.go:393: grant/revoke rounds: 128, failed Authenticate calls: 6
+    ttl_test.go:395: m0: ok 6, permission denied 21, old revision 2, other 0
+    ttl_test.go:395: m1: ok 19, permission denied 28, old revision 0, other 0
+    ttl_test.go:395: m2: ok 8, permission denied 14, old revision 0, other 0
+--- PASS: TestTTLRevoke (11.90s)
+PASS
+ok  	axrevttl/ttl	28.296s

@@ -108,7 +108,7 @@ theorem backend.batchTx.UnsafeRange.wp_proof
     ⟨%db, %lg, %h, #Hbe, #Hlg, #Hlgn, #-, #-, #-, #-, #-, %HP⟩
   · iframe #
   unfold btW
-  icases Hw with ⟨Htx, Hpend, ⟨%G, Hwtx⟩⟩
+  icases Hw with ⟨Htx, Hpend, ⟨%G, Hwtx, #Hwr⟩⟩
   unfold isBucket
   icases Hbk with ⟨%bo, %Hbo, #-, #HName, #-⟩
   subst Hbo
@@ -144,7 +144,7 @@ theorem backend.batchTx.UnsafeRange.wp_proof
   iframe
   iexists G
   iunfold ownWTxG
-  iexact Hwtx
+  iframe Hwtx Hwr
 
 end proof
 

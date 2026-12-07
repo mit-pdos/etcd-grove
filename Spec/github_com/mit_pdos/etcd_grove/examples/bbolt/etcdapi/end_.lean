@@ -2,7 +2,7 @@
 
 `end(tx, commit)`: ends the open transaction `tx` of the server's database `c.γ` (W3c). Without
 `commit`: `rollback`, `codeOK`, a read-only transaction's reader slot back (`levelTok c.γ.lvl`,
-B10, as in `rollback.spec`). With `commit`: `tx.Commit()` over the commit LP
+B10, as in `rollback.spec`; a writer's share of bbolt's writer right, unsynced, R4-A). With `commit`: `tx.Commit()` over the commit LP
 (`srvCommit.law`, the note's §B) for the operation `tok`'s transaction `t` (writable, committing, asked
 to: `askedCommit`, its commit event still to come: `lpC`), whose data `T.cur` is `t` run from the base
 (`runTxnA`): `codeOK` or `codeErr`; on `codeOK` the commit event is durable (`Commit`'s synced mark,
@@ -51,7 +51,8 @@ abbrev «end».spec : Prop :=
       (if cm then iprop(srvCell sn q (.live c) ∗ ⌜code = cOK ∨ code = cErr⌝ ∗
           (⌜code = cOK⌝ → ∃ (es : List Ev) (τ : Clk), evDur (es ++ [Ev.commit tok t τ]) ∗ clkLb τ ∗
             ⌜stEnd es = T.base⌝))
-       else iprop(⌜code = cOK⌝ ∗ (if T.rw then emp else levelTok c.γ.lvl))) }}
+       else iprop(⌜code = cOK⌝ ∗ (if T.rw then iprop(∃ q, bbolt.txWr tx c.γ q ∗ bbolt.boltWr c.γ q false)
+         else levelTok c.γ.lvl))) }}
 
 end spec
 

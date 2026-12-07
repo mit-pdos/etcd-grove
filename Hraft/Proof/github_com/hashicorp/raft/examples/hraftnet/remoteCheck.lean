@@ -70,8 +70,10 @@ theorem remoteCheck.wp_proof
   wp_apply (wp_newGen v.Clients'.len (by rw [hul]; omega) (by rw [hul]; omega)) as %gf #Hgf
   wp_apply wp_attempt as %d -
   have hops : sint.Z ops = uint.Z ops := by word
-  wp_apply wp_Check (regR g) regS γp m v.Clients' D.clients cd _ ops d pendN_cluster lintestN_cluster
-    (regS_pendDec g) (regR_encOut_inj g) (fun st => by unfold regR; infer_instance) hrb
+  ihave #Hm' := EtcdGrove.lintest.isModel_const regS m $$ Hm
+  wp_apply wp_Check (regR g) (EtcdGrove.lintest.LinFam.const regS) (regR.vals g).dec γp m v.Clients'
+    D.clients cd _ ops d pendN_cluster lintestN_cluster
+    (PendDecV.toF (regS_pendDec g)) (regR_encOut_inj g) (fun st => by unfold regR regR.vals; infer_instance) hrb
     (by rw [hlen']; omega) (by rw [hops]; omega)
     (by rw [hlen', hops]
         have : (D.nc : Int) * uint.Z ops ≤ 256 * 2 ^ 20 :=
@@ -82,7 +84,7 @@ theorem remoteCheck.wp_proof
     $$ [Hlib Hbud]
   · iframe #
     iframe Hlib Hbud
-    unfold regR
+    unfold regR regR.vals
     iexact Hgf
   iapply HΦ
   itrivial

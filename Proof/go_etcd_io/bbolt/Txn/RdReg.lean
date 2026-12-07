@@ -42,7 +42,7 @@ theorem rd_names_alloc (c : TxViewC) (x : TxX) (v : View) :
   imod (ghost_map_insert_persist (GF := GF) null v (GMap.lookup_empty _)) $$ Hw with ⟨-, Hf⟩
   imod dghostVar_alloc (GF := GF) () with ⟨%γm, Hm⟩
   imodintro
-  iexists ⟨γv, γe, default, γr, default, γd, default, γw, γm⟩
+  iexists ⟨γv, γe, default, γr, default, γd, default, γw, γm, default⟩
   iframe
 
 /-- A fresh key of a finite map of naturals. -/

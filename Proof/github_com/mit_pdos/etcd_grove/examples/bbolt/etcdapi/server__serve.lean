@@ -467,10 +467,18 @@ theorem server.serve.wp_proof
     icases (threadTokFrom_succ 2 (by omega)).1 $$ Ht2 with ⟨H2, H3⟩
     ihave H1 : levelTok cfg.γ.lvl $$ [H1]
     · rw [hγ.2]; iexact H1
-    ihave Hpk : (if w then emp else iprop(levelTok cfg.γ.lvl ∗
+    -- a share of the writer right, for a writable transaction (R4-A: `srvWrShare`)
+    iapply (wp_ncfupd _ _ (by rfl))
+    unfold ncfupd
+    iintro Hnc
+    ihave Hsh := srvWrShare g sn cfg (sync.rfrac).half $$ [$Hsrv $Hcell]
+    imod Hsh $$ Hnc with ⟨Hnc, Hcell, %qw, Hwr⟩
+    imodintro
+    iframe Hnc
+    ihave Hpk : (if w then bbolt.boltWr cfg.γ qw false else iprop(levelTok cfg.γ.lvl ∗
           readAUOf cfg.γ (readPost sn g cfg (sync.rfrac).half k.tok))) ∗
         (if w then iprop(srvCell sn (sync.rfrac).half (.live cfg) ∗ lpR k.tok ∗ levelTok cfg.γ.lvl) else emp)
-        $$ [Hcell HlpR H1]
+        $$ [Hcell HlpR H1 Hwr]
     · cases w
       · isimp only [Bool.false_eq_true, ↓reduceIte]
         iframe H1
@@ -480,7 +488,7 @@ theorem server.serve.wp_proof
         iframe
     icases Hpk with ⟨Hpre, Hkeep⟩
     try wp_auto
-    wp_apply (hBegin true db cfg.γ w (readPost sn g cfg (sync.rfrac).half k.tok)) $$ [Hbolt Hpre]
+    wp_apply (hBegin true db cfg.γ w (readPost sn g cfg (sync.rfrac).half k.tok) qw false) $$ [Hbolt Hpre]
       as %tx %err Hpost
     · iframe Hbolt Hpre
     icases Hpost with (⟨%Herr, #Htxdb, %D, Htx⟩ | ⟨⟨%Herr, %Htx0⟩, -, Hback⟩)
@@ -511,6 +519,7 @@ theorem server.serve.wp_proof
           iframe Hdur Hτ
           ipureintro; exact ⟨hD.1, hv⟩
         · isimp only [↓reduceIte] at Htx
+          icases Htx with ⟨Htx, -⟩
           isimp only [↓reduceIte] at Hkeep
           isimp only [↓reduceIte]
           icases Hkeep with ⟨Hcell, Hlp, H1⟩

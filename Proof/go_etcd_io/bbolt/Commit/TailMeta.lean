@@ -94,7 +94,7 @@ theorem cm_wmeta_acc (K : BC) (tx : Loc) (r : TxReg) (m : Bool) (X : WX) :
         wtxW K tx r m (X.withMv mv)) := by
   unfold wtxW wtxCore wtxHeap txFields
   iintro ⟨⟨#Hpkg, #Hcore, %Hc, #Hreg, ⟨%Hh, ⟨Hwr, Hmg, Hme, Hpg, Hch, Hwf, Hmv, Hpm, Hbufs⟩,
-    Hrf, Hobjs, Hbobjs⟩, Hfills, Hbk, Hnl, Hdb, Hvo, Hst⟩, Hvc, Hmap⟩
+    Hrf, Hobjs, Hbobjs⟩, Hfills, Hbk, Hnl, Hdb, Hvo, Hst, Hln⟩, Hvc, Hmap⟩
   have hdb : r.db = K.db := Hc.1
   ihave Hdb : tx.[Tx, go!"db"] ↦{DFrac.own (txDbQ 1)} K.db $$ [Hdb]
   · rw [← hdb]; iexact Hdb

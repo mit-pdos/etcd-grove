@@ -42,7 +42,8 @@ theorem Tx.Rollback.wp_reader [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
     (tx : Loc) (γ : BoltName) (T : TxView) (hro : T.rw = false) :
     {{ boltTx (GF := GF) tx γ 1 T }}
       (App (Val (tx @!! go.GoType.PointerType Tx.ty @!! go!"Rollback")) (Val #()))
-    {{ RET #GoInterface.nil; txDone tx ∗ (if T.rw then emp else levelTok γ.lvl) }} := by
+    {{ RET #GoInterface.nil; txDone tx ∗
+        (if T.rw then iprop(∃ q, txWr tx γ q ∗ boltWr γ q false) else levelTok γ.lvl) }} := by
   iintro %Φ Ht HΦ
   unfold boltTx
   ihave Ht := (boltTx_rdTx _ _ tx 1 T hro).1 $$ Ht
@@ -94,7 +95,8 @@ theorem Tx.Rollback.wp_writer [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (hga
     (tx : Loc) (γ : BoltName) (T : TxView) (hrw : T.rw = true) :
     {{ boltTx (GF := GF) tx γ 1 T }}
       (App (Val (tx @!! go.GoType.PointerType Tx.ty @!! go!"Rollback")) (Val #()))
-    {{ RET #GoInterface.nil; txDone tx ∗ (if T.rw then emp else levelTok γ.lvl) }} := by
+    {{ RET #GoInterface.nil; txDone tx ∗
+        (if T.rw then iprop(∃ q, txWr tx γ q ∗ boltWr γ q false) else levelTok γ.lvl) }} := by
   wp_start as Ht
   unfold boltTx
   icases (boltTxDef_wtxW _ _ tx T hrw).1 $$ Ht with ⟨%K, %r, %c, %X, %HK, #Hfull, -, Hv, Hw, Hst, %Hf⟩
@@ -103,7 +105,7 @@ theorem Tx.Rollback.wp_writer [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (hga
   iunfold wtxW at Hw
   icases Hw with ⟨Hcore, Hvc, %l, Hmf, %Hl⟩
   iunfold wtxCore at Hcore
-  icases Hcore with ⟨#Hpkg, #Hkc, %Hc, #Hreg, Hh, Hfills, Hbk, Hnl, Hdb, #Hvo, Hstok⟩
+  icases Hcore with ⟨#Hpkg, #Hkc, %Hc, #Hreg, Hh, Hfills, Hbk, Hnl, Hdb, #Hvo, Hstok, Hln⟩
   obtain ⟨hdb, hrwr, htxn, hmg, hrootn⟩ := Hc
   simp only [statsTok, ↓reduceIte]
   ihave #Hcore' : isBoltCoreP K.B K.N K.db K.p K.sp K.t0 $$ []
@@ -184,12 +186,12 @@ theorem Tx.Rollback.wp_writer [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (hga
     ⟨X.v, w'.C.txid + 1, false, true, rfl,
       Or.inr (by rw [hfl']; exact FLPg.rollback_pending_none _ _), ⟨fun _ => hms2, fun _ => rfl⟩,
       fun _ => rfl⟩
-    $$ [Hcls Hfull Hvc Hmf Hpkg Hkc Hreg Hfills Hbk Hnl Hdb Hvo Hd Hrwl Hshape Hv Hst Hcur Hgfl
+    $$ [Hcls Hfull Hvc Hmf Hpkg Hkc Hreg Hfills Hbk Hnl Hdb Hvo Hd Hln Hrwl Hshape Hv Hst Hcur Hgfl
       Hgmap Hgout Hgwv Hfli Hop Hwa Hrwtx Hfile Hpath Hdsz Hmfw Hosm Hfo Hfd Hmc Hmob Hwc Hwb Hjunk
-      Hflo Hpair Hrcpt Hrf Hobj Hbobj Hwr Hmg Hme Hpgs Hch Hwfl Hmv Hpm Hbufs] as ⟨Hdone, -⟩
+      Hflo Hpair Hrcpt Hrf Hobj Hbobj Hwr Hmg Hme Hpgs Hch Hwfl Hmv Hpm Hbufs] as ⟨Hdone, -, %q, #Hwq, Hbw⟩
   · iunfold wtxEnd
     iframe Hfull Hrwl Hst Hcls
-    isplitl [Hvc Hmf Hpkg Hkc Hreg Hfills Hbk Hnl Hdb Hvo Hd Hrf Hobj Hbobj Hwr Hmg Hme Hpgs Hch
+    isplitl [Hvc Hmf Hpkg Hkc Hreg Hfills Hbk Hnl Hdb Hvo Hd Hln Hrf Hobj Hbobj Hwr Hmg Hme Hpgs Hch
       Hwfl Hmv Hpm Hbufs]
     · ileft
       unfold wtxW wtxCore statsTok wtxHeap txFields
@@ -208,8 +210,12 @@ theorem Tx.Rollback.wp_writer [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (hga
     ipureintro; exact ⟨hok', hwr, Hf.1.1.2.2.2.2.1⟩
   iapply HΦ
   simp only [hrw, ↓reduceIte]
-  unfold txDone
-  iframe
+  unfold txDone txWr boltWr
+  rw [← hB]
+  iframe Hdone
+  iexists q
+  iframe Hbw
+  iexact Hwq
 
 /-- **`Tx.Rollback`**, given `TxExclWGap` (the writer's exclusive part as `Commit` sees it). -/
 theorem Tx.Rollback.wp_proof' (hgap : TxExclWGap (GF := GF))

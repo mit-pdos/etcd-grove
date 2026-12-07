@@ -272,7 +272,8 @@ theorem Cursor.Last.wp_writerW [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
         hkvpre $$ [Hw Hcc Hs] as %k %vl %fl ⟨Hw, Hcc, Hs, #Hkv⟩
       · iframe; iframe #
       rw [hidxE]
-      ihave #Hca := wEntKV_curAt S.isRoot γ tx r X (wEs X S) _ k vl fl $$ [Hkv]
+      icases wtxWQ_rw' _ _ _ _ _ _ $$ Hw with ⟨Hw, %Hrwr⟩
+      ihave #Hca := wEntKV_curAt S.isRoot γ tx r X (wEs X S) _ k vl fl Hrwr $$ [Hkv]
       · iframe #
       try wp_auto
       by_cases Hfl : fl &&& W32 1 = W32 0
@@ -314,7 +315,8 @@ theorem Cursor.Last.wp_writerW [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
       hkvpre $$ [Hw Hcc Hs] as %k %vl %fl ⟨Hw, Hcc, Hs, #Hkv⟩
     · iframe; iframe #
     rw [hidxE]
-    ihave #Hca := wEntKV_curAt S.isRoot γ tx r X (wEs X S) _ k vl fl $$ [Hkv]
+    icases wtxWQ_rw' _ _ _ _ _ _ $$ Hw with ⟨Hw, %Hrwr⟩
+    ihave #Hca := wEntKV_curAt S.isRoot γ tx r X (wEs X S) _ k vl fl Hrwr $$ [Hkv]
     · iframe #
     try wp_auto
     by_cases Hfl : fl &&& W32 1 = W32 0

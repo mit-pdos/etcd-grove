@@ -21,6 +21,7 @@ namespace etcd_txnlin
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 open github_com.mit_pdos.etcd_grove.examples.lib.txnwork
+open Classical
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]

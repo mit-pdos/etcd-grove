@@ -2,7 +2,7 @@
 (B4 S13, 2026-12-04; `notes/etcd-crash-b4.md` §13; BB-1's route (c), `/shared/tmp/coord-03/bb1-open-crash.md`)
 **The `db` row of a first start's keep slot before the backend's move** (`e = false`): the state of the file
 `member/snap/db` in the crash-aware form minibolt uses (`Proof/os/CrashSt.lean`'s `CState`, the invariant's part
-`invResS`), every crash candidate of it what a first start's `Open` leaves (`dbLeft`'s two shapes), and the state's
+`invResS`), every crash candidate of it what a first start's `Open` leaves (`dbLeft`'s shapes), and the state's
 inode the file every crash of the snapshot directory's claim names `db`. Keyed by the claim `(js, hs)` (the slot's
 `dataKeepF` holds half of it), not by a path: `csInv`'s `FileAt` needs the file's directory a root, and `member/snap`
 is not one.
@@ -33,11 +33,13 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
 variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
 variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF] [L : GooseLocalGS GF]
 
-/-- **A crash candidate `f` of `db` is what a first start leaves** (`dbLeft`'s shapes): an interrupted `init`'s
-bytes, only while `blank` is false; or a database image, the empty one or the meta bucket alone unless `blank`,
-with its receipt. -/
-def dbGoodI (blank : Bool) (f : OsFile) : IProp GF :=
-  iprop(⌜blank = false ∧ bbolt.initLeft f.contents⌝ ∨
+/-- **A crash candidate `f` of `db`, of a state whose `OsMeta` is `m`, is what a first start leaves** (`dbLeft`'s
+shapes): an interrupted `init`'s bytes, only while `blank` is false; or (hF0e S3d) at any `blank`, a partly
+initialized file as bbolt's crash record gives it (`fileInitC`), the state's `OsMeta` and `f`'s bytes
+`initImgC` (the crash then makes `fileInitC` of `f`, `initImgC_crash`); or a database image, the empty one or
+the meta bucket alone unless `blank`, with its receipt. -/
+def dbGoodI (blank : Bool) (m : OsMeta) (f : OsFile) : IProp GF :=
+  iprop(⌜blank = false ∧ bbolt.initLeft f.contents⌝ ∨ ⌜bbolt.initImgC m f.contents⌝ ∨
     ∃ D : bbolt.Data, ⌜bbolt.boltImage f.contents D ∧ f.contents.length ≤ bbolt.boltMaxMapSize ∧
       (blank = true ∨ D = ∅ ∨ D = (∅ : bbolt.Data).insert go_etcd_io.etcd.server.v3.storage.schema.metaName ∅)⌝ ∗
       bbolt.boltImageRcpt (hG := ⟨G, L⟩) f.contents)
@@ -45,7 +47,7 @@ def dbGoodI (blank : Bool) (f : OsFile) : IProp GF :=
 /-- **Every crash candidate of the state is `dbGoodI`.** -/
 def dbStOk (blank : Bool) : CState → IProp GF
   | none => iprop(True)
-  | some (_, x) => iprop(□ ∀ f : OsFile, ⌜FileCrashedR x.vmeta x.vruns (some f)⌝ -∗ dbGoodI (L := L) blank f)
+  | some (_, x) => iprop(□ ∀ f : OsFile, ⌜FileCrashedR x.vmeta x.vruns (some f)⌝ -∗ dbGoodI (L := L) blank x.vmeta f)
 
 instance dbStOk_persistent (blank : Bool) (s : CState) : Persistent (dbStOk (L := L) blank s) := by
   rcases s with _ | ⟨i, x⟩ <;> unfold dbStOk <;> infer_instance
@@ -131,7 +133,7 @@ theorem dbKeepF_alloc (L : GooseLocalGS GF) [sem : @go.Semantics _ L.goose_go_lo
       simp only [CSt.Wf, durSt, List.length_map]
       exact ⟨hsz.symm, Nat.le_refl _, Nat.zero_le _, trivial⟩
     iunfold dbLeft at Hd
-    icases Hd with (⟨%hb, %m, %bs, Hm, Hb, %hm⟩ | ⟨%D, Hf, %hD⟩)
+    icases Hd with (⟨%hb, %m, %bs, Hm, Hb, %hm⟩ | Hf | ⟨%D, Hf, %hD⟩)
     · obtain ⟨-, hsz, hlo, hhi, hil⟩ := hm
       iapply hsplit m bs hsz $$ Hm Hb
       unfold dbStOk
@@ -139,6 +141,16 @@ theorem dbKeepF_alloc (L : GooseLocalGS GF) [sem : @go.Semantics _ L.goose_go_lo
       iintro %f %hc
       have := durSt_crashed hlo hhi hc
       unfold dbGoodI; ileft; ipureintro; rw [this]; exact ⟨hb, hil⟩
+    · -- (hF0e S3d) an interrupted `init`'s file as bbolt's crash record gives it
+      icases (bbolt.fileInitC_iff (hG := ⟨G, L⟩) i).1 $$ Hf with ⟨%m, %bs, Hm, Hb, %hI⟩
+      obtain ⟨-, hsz, hlo, hhi⟩ := bbolt.initImgC_size hI
+      iapply hsplit m bs hsz $$ Hm Hb
+      unfold dbStOk
+      imodintro
+      iintro %f %hc
+      have := durSt_crashed hlo hhi hc
+      have hvm : (durSt m bs).vmeta = m := by simp [CSt.vmeta, durSt]
+      unfold dbGoodI; iright; ileft; ipureintro; rw [this, hvm]; exact hI
     · unfold bbolt.fileHoldsMDur
       haveI : ∀ bs, Persistent (bbolt.boltImageRcpt (hG := ⟨G, L⟩) bs) :=
         fun bs => bbolt.boltImageRcpt_persistent (hG := ⟨G, L⟩) (sem := sem) bs
@@ -149,7 +161,7 @@ theorem dbKeepF_alloc (L : GooseLocalGS GF) [sem : @go.Semantics _ L.goose_go_lo
       imodintro
       iintro %f %hc
       have := durSt_crashed hlo hhi hc
-      unfold dbGoodI; iright; iexists D
+      unfold dbGoodI; iright; iright; iexists D
       rw [this]
       iframe Hrc
       ipureintro; exact ⟨himg, hlen, hD⟩
@@ -174,7 +186,7 @@ theorem dbKeepF_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF
   icases Hs with ⟨Hm, Hb⟩
   icases (invBytes_runs (L := L) i x).1 $$ Hb with Hb
   icases metaRes_take Q L L' D tt V' i hi x $$ Hr Hm Hb with ⟨%fo, %hfo, Hf, Hr, -, -⟩
-  obtain ⟨hfc, hnm, -⟩ := hfo
+  obtain ⟨hfc, hnm, hseen⟩ := hfo
   obtain ⟨f, rfl⟩ := Option.isSome_iff_exists.1 (hnm ⟨js, go!"db", hent⟩)
   unfold dbStOk
   ihave Hg := Hok $$ %f %hfc
@@ -183,14 +195,20 @@ theorem dbKeepF_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF
   icases Hf with ⟨Hm', Hb'⟩
   have hfs : f.size = f.contents.length := by simp [OsFile.contents]
   unfold dbGoodI dbLeft
-  icases Hg with (%hg | ⟨%D', %hg, #Hrc⟩)
+  icases Hg with (%hg | %hg | ⟨%D', %hg, #Hrc⟩)
   · ileft
     isplitr
     · ipureintro; exact hg.1
     iexists initMeta f, f.contents
     iframe Hm' Hb'
     ipureintro; exact ⟨rfl, hfs, hfs, hfs, hg.2⟩
-  · iright
+  · -- (hF0e S3d) `init`'s file, `fileInitC` again at the new generation
+    iright; ileft
+    iapply (bbolt.fileInitC_iff (hG := ⟨G, L'⟩) i).2
+    iexists initMeta f, f.contents
+    iframe Hm' Hb'
+    ipureintro; exact bbolt.initImgC_crash hg hseen
+  · iright; iright
     iexists D'
     isplitl [Hm' Hb']
     · unfold bbolt.fileHoldsMDur

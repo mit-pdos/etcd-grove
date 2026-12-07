@@ -135,7 +135,9 @@ abbrev kv.Delete.specM : Prop :=
 
 /-- `t.Commit()` on a builder at `b` over a `*kv` of the members `ms` (its registrations
 `kvRegs`, D44): the request `&pb.TxnRequest{Compare: cmps, Success: sus, Failure: fas}` (the
-transaction `txnWireOf b.model` on the wire, of plain operations within the txn package's model)
+transaction `txnWireOf b.model` on the wire, of the nested shape, `txnNestOk`, within protobuf's
+recursion limit, `txnDepthOk`, if read-only within the txn package's model; until 2026-12-06 of plain
+operations within the model, `notes/txn-nested.md`, Q2 lifted)
 through the `*kv`'s retry client's `Txn`, with the client's call options, by a caller that knows
 the members' committed indices at least `c` and the floor `F` (`knownAt`), with its update at
 the members (`txnUpd`; persistent, or ordinary over refusal-free members, D29): the call's answer
@@ -146,7 +148,8 @@ abbrev txn.Commit.specM : Prop :=
   ∀ (tp : Loc) (ms : List (SrvAt GF)) (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF))
     (b : TxnBuild) (c : w64) (F : mvcc.Log) (Q : KVState → IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ (txnObjAt tp (ms.map SrvAt.addr) ci cd b ∗ kvRegs ms ∗
-      ⌜TxnModel.plain b.model ∧ txnModelIn (txnWireOf b.model)⌝ ∗ knownAt ms c F ∗
+      ⌜txnNestOk (txnWireOf b.model) ∧ txnDepthOk (txnWireOf b.model) ∧
+        (txn.txnReadonly (txnWireOf b.model) = true → txnModelIn (txnWireOf b.model))⌝ ∗ knownAt ms c F ∗
       txnReqPre tp (ms.map SrvAt.addr) (txnUpd ms (txnWireOf b.model) Q) ∗
       ⌜txnSizeOk (txnWireOf b.model)⌝) }}
     (App (Val (tp @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.txn.ty @!! go!"Commit"))
@@ -154,12 +157,14 @@ abbrev txn.Commit.specM : Prop :=
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ (txnCallOut (txnAns ms c F (txnWireOf b.model) Q) resp err) }}
 
 /-- `txn.Commit.specM` over the members' registrations within the workload `wl` (`kvRegsW`; FIT (A) step 2,
-#81), for a transaction whose writes are within `wl` if it writes. -/
+#81), for a transaction whose writes are within `wl` if it writes (kvscw's merge, 2026-12-06: the
+transaction's premise `txn.Commit.specM`'s, nested, Q2 lifted). -/
 abbrev txn.Commit.specMW : Prop :=
   ∀ (tp : Loc) (ms : List (SrvAt GF)) (wl : Option KVWl) (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF))
     (b : TxnBuild) (c : w64) (F : mvcc.Log) (Q : KVState → IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ (txnObjAt tp (ms.map SrvAt.addr) ci cd b ∗ kvRegsW wl ms ∗
-      ⌜TxnModel.plain b.model ∧ txnModelIn (txnWireOf b.model) ∧
+      ⌜txnNestOk (txnWireOf b.model) ∧ txnDepthOk (txnWireOf b.model) ∧
+        (txn.txnReadonly (txnWireOf b.model) = true → txnModelIn (txnWireOf b.model)) ∧
         (txn.txnReadonly (txnWireOf b.model) = false → KVOp.inWO wl (.txn (txnWireOf b.model)))⌝ ∗
       knownAt ms c F ∗
       txnReqPre tp (ms.map SrvAt.addr) (txnUpd ms (txnWireOf b.model) Q) ∗
@@ -289,7 +294,7 @@ abbrev kv.Delete.specG : Prop :=
 `txn.Commit.specM`'s, in the transport's terms: the builder's `*kv` `api` over `conn`, the caller's
 request precondition at every attempt's metadata): `txnCallOut Q`. The request fits a gRPC message
 (`txnSizeOk`; 2026-10-30, `grpcInvokerOk`), and is nested within protobuf-go's recursion limit
-(2026-12-05, `kVClient.Txn.spec`'s premise: a plain transaction is, `txnModelDepth_wire_plain_limit`).
+(2026-12-05, `kVClient.Txn.spec`'s premise: `txnDepthOk`).
 An error carries the caller's error outcome `Ψe` (`ifcErrOut`; kvscw, #84, 2026-12-06: a refusal's
 description, as `kv.Get.specG`'s), or is the context's (`ctxErrIs`). -/
 abbrev txn.Commit.specG : Prop :=
@@ -415,7 +420,7 @@ theorem callErr_tooManyOps [go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.Type
       (ifcErrOut method addr Ψe err ∨ go_etcd_io.etcd.cache.v3.ctxErrIs err) -∗
       Ψe go_etcd_io.etcd.cache.v3.tooManyOpsDesc := by
   iintro Hri
-  icases Hri with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #H⟩
+  icases Hri with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #H, -⟩
   iapply (callErr_of_etcdErrorVar method addr Ψe err _ _ (by unfold handlerDescs; simp))
   unfold go_etcd_io.etcd.cache.v3.tooManyOpsDesc
   iexact H
@@ -478,7 +483,7 @@ theorem refusalOut_tooManyOps [go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.T
       (∃ d : GoString, go_etcd_io.etcd.cache.v3.descIs err d ∗ R d) -∗
       R go_etcd_io.etcd.cache.v3.tooManyOpsDesc := by
   iintro Hri
-  icases Hri with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #H⟩
+  icases Hri with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #H, -⟩
   iapply (refusalOut_of_etcdErrorVar _ _ err R)
   unfold go_etcd_io.etcd.cache.v3.tooManyOpsDesc
   iexact H

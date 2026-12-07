@@ -9,9 +9,12 @@ tests trace etcd (a `porcupine.Operation` per call, its call and return timestam
 **If the library is linearizable, porcupine never reports `Illegal`**, and with no timeout
 (`timeout <= 0`) it reports `Ok`. The premises:
 
-- `model` is porcupine's model `S` (`isModel`), with sequential specification `S.M`;
-- `apply` is logically atomic against `S.M` over the library's abstract state `libState`
-  (`applySpec`), which starts at `S.M.init`, on the inputs `i` with `inOk i` (the library's
+- `model` is porcupine's model `F.S L` (`isModel`) for every table `L` of the family `F`
+  (`LinFam`, `Proof/.../lintest/Defs.lean`: the table is chosen after the run, from the operations'
+  decodings; a run with one model `S` takes `LinFam.const S`);
+- `apply` is logically atomic against the family's model on decoded operations `F.M` over the
+  library's abstract state `libState` (`decApplySpec`: it commits a decoding, and returns an output
+  that holds it, `F.dOk`), which starts at `F.M.init`, on the inputs `i` with `inOk i` (the library's
   well-formed inputs: e.g. of the dynamic type it asserts), lent the calling client's thread
   token (each client is a goroutine `Run` forks);
 - `clock` is logically atomic and monotone over its abstract value `clockVal`
@@ -47,7 +50,7 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.lib.lintest.Assu
 
 /-- See the file header. -/
 abbrev Run.spec : Prop :=
-  ∀ (σ : Type) (S : ModelSpec GF σ) (m : Model) (apply gen clock : GoFunc)
+  ∀ (σ : Type) (F : LinFam GF σ) (m : Model) (apply gen clock : GoFunc)
     (inOk : GoInterface → IProp GF) (libState : σ → IProp GF) (clockVal : w64 → IProp GF) (t0 : w64) (Eapp Eclk : CoPset)
     (clients ops dur : w64),
   (↑lintestN : CoPset) ⊆ ⊤ \ Eapp → (↑lintestN : CoPset) ⊆ ⊤ \ Eclk →
@@ -55,8 +58,8 @@ abbrev Run.spec : Prop :=
   sint.Z clients * sint.Z ops < 2 ^ 60 →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.lintest ∗
       context.isClosedchanInit ∗
-      isModel S m ∗ applySpec S inOk libState Eapp apply ∗ genSpec gen inOk ∗
-      clockSpec clockVal Eclk clock ∗ libState S.M.init ∗ clockVal t0 }}
+      (□ ∀ L, isModel (F.S L) m) ∗ decApplySpec F inOk libState Eapp apply ∗ genSpec gen inOk ∗
+      clockSpec clockVal Eclk clock ∗ libState F.M.init ∗ clockVal t0 }}
     (App (App (App (App (App (App (App
       (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.lintest.Run))
       (Val #m)) (Val #apply)) (Val #gen)) (Val #clock)) (Val #clients)) (Val #ops))

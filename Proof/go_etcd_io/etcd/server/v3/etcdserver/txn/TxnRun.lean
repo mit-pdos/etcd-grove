@@ -617,20 +617,113 @@ theorem putTxnOp_ign_isSome (s0 : List EtcdKv) (o : OpFull) (h : PathIgnOk s0 (p
   unfold needsPrev at hn
   cases hv : o.ignoreValue <;> cases hl : o.ignoreLease <;> simp_all [PathIgnOk]
 
+/-! ## Plain transactions with keep-lease puts (kvscw P5, #84, 2026-12-06)
+
+`txnPlain` but for `IgnoreLease`: a put may also keep the key's lease (`putKeep`, `putIgnVal _ none`).
+The model's operations forget the request's `Lease` field, which `checkPut` still looks up
+(`checkLease`, skipped only at `0`); the request's predicate `requestOpIs` says it is `0` under
+`IgnoreLease` (`putWireOk`: `checkPutRequest`'s `ErrGRPCLeaseProvided`, `api/v3rpc/key.go:189`), so the
+lookup is skipped and `checkTxn` is still a function of the state. What the deployments that never
+enable auth admit (`KVNames.au = false`, coordinator-E's ruling (ii), #84 7461283247); `txnPlain`, what
+the auth-on texts admit, is unchanged. -/
+
+mutual
+/-- A plain operation, or a put keeping the key's lease (see the section header). -/
+def opPlainK : TxnOp → Prop
+  | .get o => o.base.rev = W64 0
+  | .put _ _ l => l = W64 0
+  | .putIgnVal _ l => l = some (W64 0) ∨ l = none
+  | .putKeep _ _ => True
+  | .delete _ => True
+  | .txn _ ts es => opsPlainK ts ∧ opsPlainK es
+
+/-- Every operation `opPlainK`. -/
+def opsPlainK : List TxnOp → Prop
+  | [] => True
+  | op :: ops => opPlainK op ∧ opsPlainK ops
+end
+
+/-- **A plain transaction, keep-lease puts admitted** (see the section header). -/
+def txnPlainK (t : TxnModel) : Prop := opsPlainK t.thenOps ∧ opsPlainK t.elseOps
+
+mutual
+theorem opPlainK_of_plain : ∀ op : TxnOp, opPlain op → opPlainK op
+  | .get _, h => h
+  | .put _ _ _, h => h
+  | .putIgnVal _ _, h => Or.inl h
+  | .putKeep _ _, _ => trivial
+  | .delete _, _ => trivial
+  | .txn _ ts es, h => ⟨opsPlainK_of_plain ts h.1, opsPlainK_of_plain es h.2⟩
+
+theorem opsPlainK_of_plain : ∀ ops : List TxnOp, opsPlain ops → opsPlainK ops
+  | [], _ => trivial
+  | op :: ops, h => ⟨opPlainK_of_plain op h.1, opsPlainK_of_plain ops h.2⟩
+end
+
+/-- A plain transaction is one with keep-lease puts admitted. -/
+theorem txnPlainK_of_plain (t : TxnModel) (h : txnPlain t) : txnPlainK t :=
+  ⟨opsPlainK_of_plain _ h.1, opsPlainK_of_plain _ h.2⟩
+
+theorem opsPlainK_get : ∀ (ops : List TxnOp) (i : Nat) (op : TxnOp), ops[i]? = some op →
+    opsPlainK ops → opPlainK op
+  | [], _, _, h, _ => by simp at h
+  | x :: ops, 0, op, h, hp => by
+    simp only [List.getElem?_cons_zero, Option.some.injEq] at h
+    subst h; exact hp.1
+  | x :: ops, i + 1, op, h, hp => by
+    simp only [List.getElem?_cons_succ] at h
+    exact opsPlainK_get ops i op h hp.2
+
+theorem txnPlainK_branch (t : TxnModel) (b : Bool) (h : txnPlainK t) : opsPlainK (t.branch b) := by
+  unfold TxnModel.branch; cases b
+  · exact h.2
+  · exact h.1
+
+mutual
+/-- An `opPlainK` operation's path names no lease (a kept lease is not checked: `PathLeaseOk`). -/
+theorem pathLeaseOk_plainK (s0 : List EtcdKv) (L : List w64) :
+    ∀ op : TxnOp, opPlainK op → PathLeaseOk s0 L op
+  | .get _, _ => by simp [PathLeaseOk]
+  | .put _ _ _, h => by simp only [opPlainK] at h; simp [PathLeaseOk, h]
+  | .putIgnVal _ _, h => by
+    simp only [opPlainK] at h; rcases h with h | h <;> subst h <;> simp [PathLeaseOk]
+  | .putKeep _ _, _ => by simp [PathLeaseOk]
+  | .delete _, _ => by simp [PathLeaseOk]
+  | .txn cs ts es, h => by
+    simp only [opPlainK] at h
+    simp only [PathLeaseOk]
+    split
+    · exact pathsLeaseOk_plainK s0 L ts h.1
+    · exact pathsLeaseOk_plainK s0 L es h.2
+
+theorem pathsLeaseOk_plainK (s0 : List EtcdKv) (L : List w64) :
+    ∀ ops : List TxnOp, opsPlainK ops → PathsLeaseOk s0 L ops
+  | [], _ => by simp [PathsLeaseOk]
+  | op :: ops, h => ⟨pathLeaseOk_plainK s0 L op h.1, pathsLeaseOk_plainK s0 L ops h.2⟩
+end
+
+/-- An `opPlainK` put's request names the lease `0` (an `IgnoreLease` one by `hz`, `checkPutRequest`'s). -/
+theorem putTxnOp_plainK_lease (o : OpFull) (hz : o.ignoreLease = true → o.leaseID = W64 0)
+    (h : opPlainK (putTxnOp o)) : o.leaseID = W64 0 := by
+  unfold putTxnOp at h
+  cases hv : o.ignoreValue <;> cases hl : o.ignoreLease <;> simp_all [opPlainK]
+
 /-! ## Leased transactions (unit T3, L3b, 2026-10-26)
 
 A plain transaction but for its puts' leases: every get reads the transaction's revision, every put
-names a lease of its own (any, not `IgnoreLease`). For such a transaction `checkTxn` fails exactly
-when a put of the path does not find the previous key-value it needs or names a lease that is not
-live (`PathsIgnOk`, `PathsLeaseOk`). -/
+names a lease of its own (any) or (kvscw P5, 2026-12-06) keeps the key's (`IgnoreLease`, the request's
+lease `0`: `requestOpIs`'s `putWireOk`). For such a transaction `checkTxn` fails exactly when a put of
+the path does not find the previous key-value it needs or names a lease that is not live
+(`PathsIgnOk`, `PathsLeaseOk`). Until P5 a put could not keep its lease here; that narrower reading
+is `txnLeased ∧ txnNoKeep` (`txnPlainL`, the auth-on texts'). -/
 
 mutual
 /-- A leased operation (see the section header). -/
 def opLeased : TxnOp → Prop
   | .get o => o.base.rev = W64 0
   | .put _ _ _ => True
-  | .putIgnVal _ l => l.isSome
-  | .putKeep _ _ => False
+  | .putIgnVal _ _ => True
+  | .putKeep _ _ => True
   | .delete _ => True
   | .txn _ ts es => opsLeased ts ∧ opsLeased es
 
@@ -647,8 +740,8 @@ mutual
 theorem opLeased_of_plain : ∀ op : TxnOp, opPlain op → opLeased op
   | .get _, h => h
   | .put _ _ _, _ => trivial
-  | .putIgnVal _ _, h => by simp only [opPlain] at h; subst h; rfl
-  | .putKeep _ _, h => h
+  | .putIgnVal _ _, _ => trivial
+  | .putKeep _ _, _ => trivial
   | .delete _, _ => trivial
   | .txn _ ts es, h => ⟨opsLeased_of_plain ts h.1, opsLeased_of_plain es h.2⟩
 
@@ -659,6 +752,82 @@ end
 
 theorem txnLeased_of_plain (t : TxnModel) (h : txnPlain t) : txnLeased t :=
   ⟨opsLeased_of_plain _ h.1, opsLeased_of_plain _ h.2⟩
+
+mutual
+theorem opLeased_of_plainK : ∀ op : TxnOp, opPlainK op → opLeased op
+  | .get _, h => h
+  | .put _ _ _, _ => trivial
+  | .putIgnVal _ _, _ => trivial
+  | .putKeep _ _, _ => trivial
+  | .delete _, _ => trivial
+  | .txn _ ts es, h => ⟨opsLeased_of_plainK ts h.1, opsLeased_of_plainK es h.2⟩
+
+theorem opsLeased_of_plainK : ∀ ops : List TxnOp, opsPlainK ops → opsLeased ops
+  | [], _ => trivial
+  | op :: ops, h => ⟨opLeased_of_plainK op h.1, opsLeased_of_plainK ops h.2⟩
+end
+
+/-- A transaction plain but for keep-lease puts is leased. -/
+theorem txnLeased_of_plainK (t : TxnModel) (h : txnPlainK t) : txnLeased t :=
+  ⟨opsLeased_of_plainK _ h.1, opsLeased_of_plainK _ h.2⟩
+
+mutual
+/-- **An operation keeps no lease** (kvscw P5): no `IgnoreLease` put at any depth (`putKeep`,
+`putIgnVal _ none`). What `opLeased` meant of a put until P5 (`txnPlainL`). -/
+def opNoKeep : TxnOp → Prop
+  | .putIgnVal _ l => l.isSome
+  | .putKeep _ _ => False
+  | .txn _ ts es => opsNoKeep ts ∧ opsNoKeep es
+  | _ => True
+
+/-- Every operation `opNoKeep`. -/
+def opsNoKeep : List TxnOp → Prop
+  | [] => True
+  | op :: ops => opNoKeep op ∧ opsNoKeep ops
+end
+
+/-- **A transaction keeps no lease** (see `opNoKeep`). -/
+def txnNoKeep (t : TxnModel) : Prop := opsNoKeep t.thenOps ∧ opsNoKeep t.elseOps
+
+mutual
+theorem opNoKeep_of_plain : ∀ op : TxnOp, opPlain op → opNoKeep op
+  | .get _, _ => by simp [opNoKeep]
+  | .put _ _ _, _ => by simp [opNoKeep]
+  | .putIgnVal _ _, h => by simp only [opPlain] at h; subst h; simp [opNoKeep]
+  | .putKeep _ _, h => h
+  | .delete _, _ => by simp [opNoKeep]
+  | .txn _ ts es, h => ⟨opsNoKeep_of_plain ts h.1, opsNoKeep_of_plain es h.2⟩
+
+theorem opsNoKeep_of_plain : ∀ ops : List TxnOp, opsPlain ops → opsNoKeep ops
+  | [], _ => trivial
+  | op :: ops, h => ⟨opNoKeep_of_plain op h.1, opsNoKeep_of_plain ops h.2⟩
+end
+
+/-- A plain transaction keeps no lease. -/
+theorem txnNoKeep_of_plain (t : TxnModel) (h : txnPlain t) : txnNoKeep t :=
+  ⟨opsNoKeep_of_plain _ h.1, opsNoKeep_of_plain _ h.2⟩
+
+mutual
+/-- **`opPlain` is `opPlainK` keeping no lease.** -/
+theorem opPlain_of_plainK : ∀ op : TxnOp, opPlainK op → opNoKeep op → opPlain op
+  | .get _, h, _ => h
+  | .put _ _ _, h, _ => h
+  | .putIgnVal _ _, h, hn => by
+    simp only [opPlainK] at h; simp only [opNoKeep] at hn
+    rcases h with h | h <;> subst h <;> simp_all [opPlain]
+  | .putKeep _ _, _, hn => hn.elim
+  | .delete _, _, _ => trivial
+  | .txn _ ts es, h, hn => ⟨opsPlain_of_plainK ts h.1 hn.1, opsPlain_of_plainK es h.2 hn.2⟩
+
+theorem opsPlain_of_plainK : ∀ ops : List TxnOp, opsPlainK ops → opsNoKeep ops → opsPlain ops
+  | [], _, _ => trivial
+  | op :: ops, h, hn => ⟨opPlain_of_plainK op h.1 hn.1, opsPlain_of_plainK ops h.2 hn.2⟩
+end
+
+/-- **`txnPlain` is `txnPlainK` keeping no lease.** -/
+theorem txnPlain_iff_plainK (t : TxnModel) : txnPlain t ↔ txnPlainK t ∧ txnNoKeep t :=
+  ⟨fun h => ⟨txnPlainK_of_plain t h, txnNoKeep_of_plain t h⟩,
+   fun h => ⟨opsPlain_of_plainK _ h.1.1 h.2.1, opsPlain_of_plainK _ h.1.2 h.2.2⟩⟩
 
 theorem opsLeased_get : ∀ (ops : List TxnOp) (i : Nat) (op : TxnOp), ops[i]? = some op →
     opsLeased ops → opLeased op
@@ -685,12 +854,13 @@ theorem pathsLeaseOk_get (s0 : List EtcdKv) (L : List w64) : ∀ (ops : List Txn
     simp only [List.getElem?_cons_succ] at h
     exact pathsLeaseOk_get s0 L ops i op h hp.2
 
-/-- A leased put's lease check is its request's lease's. -/
+/-- A put's lease check is its request's lease's (an `IgnoreLease` one's lease `0` by `hz`,
+`checkPutRequest`'s; kvscw P5, 2026-12-06: until then of a leased put, `opLeased`, which kept none). -/
 theorem putTxnOp_leaseOk (s0 : List EtcdKv) (L : List w64) (o : OpFull)
-    (hl : opLeased (putTxnOp o)) (h : PathLeaseOk s0 L (putTxnOp o)) :
+    (hz : o.ignoreLease = true → o.leaseID = W64 0) (h : PathLeaseOk s0 L (putTxnOp o)) :
     o.leaseID = W64 0 ∨ o.leaseID ∈ L := by
-  unfold putTxnOp at hl h
-  cases hv : o.ignoreValue <;> cases hi : o.ignoreLease <;> simp_all [opLeased, PathLeaseOk]
+  unfold putTxnOp at h
+  cases hv : o.ignoreValue <;> cases hi : o.ignoreLease <;> simp_all [PathLeaseOk]
 
 mutual
 /-- **A path's lease checks pass when every lease it names is `0` or live.** -/

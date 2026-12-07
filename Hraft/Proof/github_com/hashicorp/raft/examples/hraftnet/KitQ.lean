@@ -447,8 +447,8 @@ theorem not_cmdIn_es (γ : GNames) (es ns : RLog) (e : Entry) (he : e.kind = kCo
 
 /-- An operation's update gives its one-shot form (a write's `lin`, a read's `□ lin`). -/
 theorem slotUpd_linF (st : GName) (i : HIn) (Φ : HOut → IProp GF) :
-    slotUpd (Gg := hG.goose_globalGS) (regR st) i Φ ⊢ linF (Gg := hG.goose_globalGS) (regR st) i Φ := by
-  refine Entails.trans ?_ (lin_linF (Gg := hG.goose_globalGS) (regR st) i Φ)
+    slotUpd (Gg := hG.goose_globalGS) (regR st) i Φ ⊢ linFD (Gg := hG.goose_globalGS) (regR st) i Φ := by
+  refine Entails.trans ?_ (lin_linFD (Gg := hG.goose_globalGS) (regR st) i Φ)
   unfold slotUpd
   split
   · exact .rfl
@@ -459,9 +459,9 @@ theorem read_fire (st : GName) (i : HIn) (Φ : HOut → IProp GF) (s : service.R
     □ lin (Gg := hG.goose_globalGS) (regR st) i Φ ∗ ghostVar (A := service.Reg) st (1 : Qp).half s ⊢
       |={⊤ \ clusterE}=> ghostVar (A := service.Reg) st (1 : Qp).half s ∗ Φ (regB.step i s).2 := by
   iintro ⟨#Hlin, Hst⟩
-  ihave HF := lin_linF (Gg := hG.goose_globalGS) (regR st) i Φ $$ Hlin
-  unfold linF
-  simp only [regR]
+  ihave HF := lin_linFD (Gg := hG.goose_globalGS) (regR st) i Φ $$ Hlin
+  unfold linFD
+  simp only [regR, regR.vals]
   imod HF with ⟨%st', Hs, Hc⟩
   ihave %Hag := ghostVar_agree st _ _ _ _ $$ Hs Hst
   subst Hag
@@ -568,8 +568,8 @@ theorem clusterQ_linStep (γ : GNames) (g : KG) (fr : GName) :
   icases Hent with (⟨%-, Hupd⟩ | ⟨%es1, ⟨%hpre, %e1, %hl, %hk1, %hd1⟩, -, -⟩)
   · -- pending: fire the update
     ihave HF := slotUpd_linF (GF := GF) g.st i Φ $$ Hupd
-    unfold linF
-    simp only [regR]
+    unfold linFD
+    simp only [regR, regR.vals]
     have hmask : (⊤ \ clusterE : CoPset) ⊆ ⊤ \ ↑service.frN := by unfold clusterE; solve_ndisj
     imod fupd_mask_subseteq (PROP := IProp GF) hmask with Hclose
     imod HF with ⟨%st, Hs, Hc2⟩

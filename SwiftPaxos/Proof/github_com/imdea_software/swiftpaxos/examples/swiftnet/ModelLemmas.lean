@@ -141,16 +141,16 @@ variable [package_sem : github_com.imdea_software.swiftpaxos.examples.swiftnet.A
 
 /-- Distinct outputs have distinct bytes. -/
 theorem swR_encOut_inj (sys : St → IProp GF) (E : CoPset) (o o' : BStr)
-    (h : (swR sys E).encOut ((swR sys E).ov o) = (swR sys E).encOut ((swR sys E).ov o')) :
+    (h : (swR sys E).encOut o = (swR sys E).encOut o') :
     o = o' := by
-  simp only [swR] at h
+  simp only [swR, swR.vals, RVals.toR, RWire.ofValues] at h
   rw [encOutV_outV false o, encOutV_outV false o'] at h
   simp only [encOutB, Bool.false_eq_true, ↓reduceIte, List.cons.injEq, _root_.true_and] at h
   exact Subtype.ext h
 
 /-- **porcupine's model is the pending-writes model** of the far side's store `swR sys E`. -/
 theorem swS_pendDec (sys : St → IProp GF) (E : CoPset) :
-    PendDec (swR sys E) (swS (GF := GF)) :=
+    PendDecV (swR.vals sys E) (swS (GF := GF)) :=
   .ofTotal (fun _ => rfl) {
   init := rfl
   ok s i o := pM_step swB swDec s _ i _ (swDec_box i (.ok o))

@@ -118,7 +118,7 @@ theorem Bucket.node.wp_proof (hA : internal.common.Assert.spec (GF := GF) (hG :=
     Bucket.node.spec (GF := GF) (hG := hG) := by
   intro K tx r m X bl B pgid parent hB hlB hnodes hnn hready hpg0
   unfold wtxW wtxCore
-  wp_start as ⟨⟨#Hpkg, #Hcore, %Hr, #Hreg, Hh, Hfills, Hbk, Hnl, Hdb, Hvo, Hst⟩,
+  wp_start as ⟨⟨#Hpkg, #Hcore, %Hr, #Hreg, Hh, Hfills, Hbk, Hnl, Hdb, Hvo, Hst, Hln⟩,
     Hcells, ⟨%ml, Hmf⟩⟩
   ihave #Hcom : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt.internal.common $$ []
   · iPkgInit
@@ -345,8 +345,8 @@ theorem Bucket.node.wp_proof (hA : internal.common.Assert.spec (GF := GF) (hG :=
         refine ⟨Hlen, ⟨pgid.toNat, pg', 0, hpg', by simp, by simp [bytesAt], ?_⟩⟩
         rw [← hpaq]; simp [pageLoc]
     -- read the page into the node
-    have hsrc' : src' ≠ Src.stale := by
-      simp only [src', Write.inlSrc]; split <;> (try split) <;> simp
+    have hsrc' : src'.live := by
+      simp only [src', Write.inlSrc]; split <;> (try split) <;> simp [Src.live]
     wp_apply (hread X.v «$r0_ptr» _ pa src' pg wq hrd hfl hpa hpm2 hend hein) $$ [Hn Hsrc Hcells]
       as ⟨%s, Hn, Hs, Hcap, Hws, Hsrc, Hcells⟩
     · iframe
@@ -422,6 +422,32 @@ theorem Bucket.node.wp_proof (hA : internal.common.Assert.spec (GF := GF) (hG :=
       Write.objs_isSome_node Y.t bl { B' with ns := B'.ns.insert «$r0_ptr» r0 } «$r0_ptr»
         (by simp [Y, WX.addNode, WX.setBkt]) (by simp)
     ihave Hh := Write.wtxHeap_nloc_insert tx (DFrac.own 1) Y «$r0_ptr» (bl, pgid.toNat) hYl $$ Hh
+    icases loanL_loansAt r.n.loan 1 X.t.bs $$ Hln with ⟨%Hla, Hln⟩
+    have hB'ns : ∀ l rn, B'.ns !! l = some rn → srcsAt r.n.loan rn.ws := by
+      intro l rn hl
+      by_cases hp : parent = null
+      · simp only [B', hp, ↓reduceIte] at hl; exact loansAt_node Hla hB hl
+      · simp only [B', hp, ↓reduceIte] at hl
+        by_cases he : parent = l
+        · subst he
+          rw [GMap.lookup_insert] at hl; cases hl
+          have hk : parent ∈ Ls := by simp [Ls, hp]
+          rw [(Hjoin.2.2 parent hk).2.1]
+          exact loansAt_node Hla hB (hf parent hk).1
+        · rw [GMap.lookup_insert_ne _ _ he] at hl; exact loansAt_node Hla hB hl
+    have hr0 : srcsAt r.n.loan r0.ws := by
+      intro w hw
+      simp only [r0, pageWsAs, List.mem_map] at hw
+      obtain ⟨w', -, rfl⟩ := hw
+      dsimp only
+      split
+      · exact srcAt_ne_loan _ _ hsrc'.2
+      · trivial
+    ihave Hln := loanL_congr r.n.loan 1 X.t.bs Y.t.bs
+      (loansAt_setBkt (loansAt_setBkt Hla bl B' hB'ns) bl _ fun l rn hl => by
+        by_cases he : «$r0_ptr» = l
+        · subst he; rw [GMap.lookup_insert] at hl; cases hl; exact hr0
+        · rw [GMap.lookup_insert_ne _ _ he] at hl; exact hB'ns l rn hl) $$ Hln
     iapply HΦ
     iexists { Y with nloc := X.nloc.insert «$r0_ptr» (bl, pgid.toNat) }
     iframe; iframe #
@@ -445,7 +471,7 @@ theorem Bucket.node.wp_proof (hA : internal.common.Assert.spec (GF := GF) (hG :=
       refine ⟨hsrc', ?_⟩
       dsimp only
       split
-      · exact hsrc'
+      · exact hsrc'.1
       · simp
     · simp [r0, pageInodesAt, pageWsAs, pageWs]
     · show (if 0 < pageCount pg then keySliceAt pa pg 0 else slice.nil) = slice.nil ↔

@@ -78,7 +78,14 @@ instance CsG.countable : Pos.Countable CsG :=
   `Open` until a `Close`, which deposits it in `closedR`; so the holder knows the database open;
 - `cn`: `dghostVar (Option CsG)`, discarded: the crash invariant's client names (`cnReg`, W3 of
   `plans/bbolt-crash-plan.md`): `none` outside crash mode; what the committed data's crash part
-  (`crashPart`) is relative to.
+  (`crashPart`) is relative to;
+- `wr`: `FracAuth Nat`, the writer slot's count (R4-A, `boltWr`): the authority in the slot
+  (`wrSlot`), the fragments `◯F{q} k` with the clients (`boltWr γ q s`, `k = 0` when synced) or, for
+  a live writer's share, in the slot;
+- `wtk`: `ghostVar Unit`, the writer token: whole in `rwlock`'s resource while the writer side is
+  idle, in the slot while a writer holds it or the database is closed;
+- `wq`: `ghostVar Qp`, the live writer's share (½ the slot, ½ `beginRWTx` until it registers the
+  transaction, then whole in the slot).
 
 Not a name: `lvl`, the readers' level (B10, #88: `BoltName.lvl`, which `Open` takes from its
 caller): the pool lends a reader slot for a `levelTok lvl` (`isThreadPoolL`). -/
@@ -107,6 +114,9 @@ structure BNs where
   nf : GName
   clo : GName
   cn : GName
+  wr : GName
+  wtk : GName
+  wq : GName
   lvl : Nat
   deriving Inhabited
 
@@ -118,12 +128,13 @@ def bnsOf (gs : List GName) (l : Nat) : BNs :=
    gs.getD 8 default, gs.getD 9 default, gs.getD 10 default, gs.getD 11 default,
    gs.getD 12 default, gs.getD 13 default, gs.getD 14 default, gs.getD 15 default,
    gs.getD 16 default, gs.getD 17 default, gs.getD 18 default, gs.getD 19 default,
-   gs.getD 20 default, gs.getD 21 default, gs.getD 22 default, gs.getD 23 default, l⟩
+   gs.getD 20 default, gs.getD 21 default, gs.getD 22 default, gs.getD 23 default,
+   gs.getD 24 default, gs.getD 25 default, gs.getD 26 default, l⟩
 
 /-- The list of names `Open` returns (`⟨mkGs B, N, B.lvl⟩` is the database's `BoltName`). -/
 def mkGs (B : BNs) : List GName :=
   [B.st, B.bq, B.cur, B.fl, B.rds, B.fltx, B.mtok, B.map, B.out, B.mlk, B.wv, B.txs, B.dbl,
-    B.cls, B.t0, B.pool, B.mln, B.byt, B.fpb, B.opn, B.spr, B.nf, B.clo, B.cn]
+    B.cls, B.t0, B.pool, B.mln, B.byt, B.fpb, B.opn, B.spr, B.nf, B.clo, B.cn, B.wr, B.wtk, B.wq]
 
 /-- `bnsOf`'s level is its argument. -/
 @[simp] theorem bnsOf_lvl (gs : List GName) (l : Nat) : (bnsOf gs l).lvl = l := rfl
@@ -138,6 +149,8 @@ def pagesN (N : Namespace) : Namespace := N .@ "pages"
 def txsN (N : Namespace) : Namespace := N .@ "txs"
 /-- The reader pool. -/
 def poolN (N : Namespace) : Namespace := N .@ "pool"
+/-- The writer slot (R4-A, `wrSlot`). -/
+def wrN (N : Namespace) : Namespace := N .@ "wr"
 
 /-! ## Transactions -/
 
@@ -153,7 +166,8 @@ def poolN (N : Namespace) : Namespace := N .@ "pool"
 - `vw`: `ghostMap Loc View`, discarded fragments: the transaction's view at each base it had
   (`viewOf`, what `txBytes` and `boltCur` are relative to);
 - `mg`: `dghostVar Unit`, a reader's `managed` token (`mgOwn`, B2 `DB.View`): a discarded share
-  plus owned shares, the owned part never whole together with the discarded one. -/
+  plus owned shares, the owned part never whole together with the discarded one;
+- `loan`: `ghostMap Nat LoanX`, the writer's loan ledger (R6, `Inv/LoanDefs.lean`). -/
 structure TxNames where
   v : GName
   ex : GName
@@ -164,12 +178,15 @@ structure TxNames where
   pg : GName
   vw : GName
   mg : GName
+  /-- (R6) The writer's loan ledger (`ghostMap Nat LoanX`, `Inv/LoanDefs.lean`): auth fractional
+  in the writer's state while live, whole in its done entry after; a reader's is unused. -/
+  loan : GName := default
   deriving Inhabited, DecidableEq
 
 instance TxNames.countable : Pos.Countable TxNames :=
-  countableOfLeftInverse (fun n => (n.v, n.ex, n.bk, n.rbk, n.nl, n.done, n.pg, n.vw, n.mg))
+  countableOfLeftInverse (fun n => (n.v, n.ex, n.bk, n.rbk, n.nl, n.done, n.pg, n.vw, n.mg, n.loan))
     (fun p => ⟨p.1, p.2.1, p.2.2.1, p.2.2.2.1, p.2.2.2.2.1, p.2.2.2.2.2.1, p.2.2.2.2.2.2.1,
-      p.2.2.2.2.2.2.2.1, p.2.2.2.2.2.2.2.2⟩)
+      p.2.2.2.2.2.2.2.1, p.2.2.2.2.2.2.2.2.1, p.2.2.2.2.2.2.2.2.2⟩)
     (fun _ => rfl)
 
 /-- Where a read transaction's (`mmaplock`, `statlock`) reader-token pair comes from (round 4,
@@ -184,17 +201,19 @@ instance PairSrc.countable : Pos.Countable PairSrc :=
     (fun b => if b then .loan else .spare) (fun s => by cases s <;> rfl)
 
 /-- A registered transaction: its database, names, kind and pair source (`spare` for
-writers). -/
+writers), and (R4-A) a writer's share `wq` of the writer slot (`txWr`; `1` for readers). -/
 structure TxReg where
   db : Loc
   n : TxNames
   rw : Bool
   src : PairSrc
-  deriving Inhabited
+  wq : Qp
+
+instance TxReg.inhabited : Inhabited TxReg := ⟨⟨default, default, default, default, 1⟩⟩
 
 instance TxReg.countable : Pos.Countable TxReg :=
-  countableOfLeftInverse (fun r => (r.db, r.n, r.rw, r.src))
-    (fun p => ⟨p.1, p.2.1, p.2.2.1, p.2.2.2⟩) (fun _ => rfl)
+  countableOfLeftInverse (fun r => (r.db, r.n, r.rw, r.src, r.wq))
+    (fun p => ⟨p.1, p.2.1, p.2.2.1, p.2.2.2.1, p.2.2.2.2⟩) (fun _ => rfl)
 
 end bbolt
 end EtcdGrove

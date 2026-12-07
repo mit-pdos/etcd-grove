@@ -25,6 +25,35 @@ namespace github_com.despreston.go_craq.examples.craqnet
 
 open EtcdGrove github_com.mit_pdos.etcd_grove.examples.lib.remote
 
+/-- An input's code. -/
+def kinCode (i : KIn) : Bool × GoString × GoString :=
+  match i with
+  | ⟨.get k, _⟩ => (false, k, [])
+  | ⟨.put k x, _⟩ => (true, k, x)
+
+/-- The store's inputs' `Pos.Countable` (remote's slots keep them in ghost state). -/
+instance KIn_countable : Pos.Countable KIn :=
+  .ofInjective (fun i => Pos.Countable.encode (kinCode i)) (fun a b h => by
+    have h := Pos.encode_inj h
+    obtain ⟨a | ⟨a1, a2⟩, ha⟩ := a <;> obtain ⟨b | ⟨b1, b2⟩, hb⟩ := b <;>
+      simp only [kinCode, Prod.mk.injEq] at h
+    · obtain ⟨-, rfl, -⟩ := h; rfl
+    · exact absurd h.1 (by decide)
+    · exact absurd h.1 (by decide)
+    · obtain ⟨-, rfl, rfl⟩ := h; rfl)
+
+/-- An output's code. -/
+def koutCode : KOut → Option (Option GoString)
+  | .got v => some (v.map Subtype.val)
+  | .bad => none
+
+/-- The store's outputs' `Pos.Countable`. -/
+instance KOut_countable : Pos.Countable KOut :=
+  .ofInjective (fun o => Pos.Countable.encode (koutCode o)) (fun a b h => by
+    have h := Pos.encode_inj h
+    rcases a with (_ | ⟨a, ha⟩) | _ <;> rcases b with (_ | ⟨b, hb⟩) | _ <;>
+      simp_all [koutCode])
+
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
@@ -159,9 +188,9 @@ theorem sliceIndexRef_slice0 (b : GoSlice) (k : w64) (i : Int) :
 
 /-- A value the far side may answer is a bounded `Out`. -/
 theorem outOk_outV (γ : CraqNames) (v : GoInterface)
-    (h : (kvR (Gg := hG.goose_globalGS) γ).outOk v) :
+    (h : (kvR.vals (Gg := hG.goose_globalGS) γ).outOk v) :
     ∃ (u f : Bool) (w : Str8), v = outV u f w.1 := by
-  simp only [RBase.outOk, kvR] at h
+  simp only [RVals.outOk, kvR.vals] at h
   rcases h with ⟨o, ho⟩ | ⟨_, ho⟩ <;> subst ho
   · rcases o with (_ | x) | _
     · exact ⟨false, false, ⟨[], by simp⟩, rfl⟩

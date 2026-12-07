@@ -34,7 +34,7 @@ abbrev Cursor.search_w.spec : Prop :=
   ∀ (K : BC) (tx : Loc) (r : TxReg) (m : Bool) (X : WX) (bl : Loc) (B : BRec) (c : Loc)
     (stk : GoSlice) (els : List elemRef) (pid : w64) (key : GoSlice) (kr : KeyR) (kb : List w8),
   X.t.bs !! bl = some B → bktLocalOK X bl → pmFresh X → inlSrcOK X bl →
-  posOK X bl B pid → (B.ib.root' = W64 0 → pid = W64 0) →
+  posOK X bl B pid → (B.ib.root' = W64 0 → pid = W64 0) → kr.at r.n.loan →
   {{ wtxW (GF := GF) K tx r m X ∗ c ↦ Cursor.mk bl stk ∗ stk ↦* els ∗
       ownSliceCap elemRef stk (DFrac.own 1) ∗ keyR X.v key kr kb }}
     (App (App (Val (c @!! go.GoType.PointerType Cursor.ty @!! go!"search")) (Val #key)) (Val #pid))
@@ -49,7 +49,7 @@ abbrev Cursor.search_w.specQ : Prop :=
   ∀ (K : BC) (tx : Loc) (r : TxReg) (m : Bool) (q : Qp) (X : WX) (bl : Loc) (B : BRec) (c : Loc)
     (stk : GoSlice) (els : List elemRef) (pid : w64) (key : GoSlice) (kr : KeyR) (kb : List w8),
   X.t.bs !! bl = some B → bktLocalOK X bl → pmFresh X → inlSrcOK X bl →
-  posOK X bl B pid → (B.ib.root' = W64 0 → pid = W64 0) →
+  posOK X bl B pid → (B.ib.root' = W64 0 → pid = W64 0) → kr.at r.n.loan →
   {{ wtxWQ (GF := GF) K tx r m q X ∗ c ↦ Cursor.mk bl stk ∗ stk ↦* els ∗
       ownSliceCap elemRef stk (DFrac.own 1) ∗ keyR X.v key kr kb }}
     (App (App (Val (c @!! go.GoType.PointerType Cursor.ty @!! go!"search")) (Val #key)) (Val #pid))

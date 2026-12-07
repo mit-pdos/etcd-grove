@@ -72,7 +72,7 @@ theorem slotUpd_opUpd (γ : QNames) (i : QIn) (Φ : QOut → IProp GF) :
     slotUpd (Gg := Gg) (qR γ) i Φ ⊢ opUpd γ i.1 (regPost i Φ) := by
   cases h : i.1.put
   · have hw : (qR (Gg := Gg) γ).B.isWrite i = false := by
-      simp [qR, qB, outB, subB, kvB, h]
+      simp [qR, qR.vals, qB, outB, subB, kvB, h]
     rw [slotUpd_read _ hw]
     unfold opUpd
     rw [h]
@@ -82,7 +82,7 @@ theorem slotUpd_opUpd (γ : QNames) (i : QIn) (Φ : QOut → IProp GF) :
     iapply opAU_step
     iapply lin_opAU γ i Φ $$ H
   · have hw : (qR (Gg := Gg) γ).B.isWrite i = true := by
-      simp [qR, qB, outB, subB, kvB, h]
+      simp [qR, qR.vals, qB, outB, subB, kvB, h]
     rw [slotUpd_write _ hw]
     unfold opUpd
     rw [h]

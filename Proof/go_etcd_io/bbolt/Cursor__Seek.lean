@@ -81,7 +81,7 @@ theorem Cursor.Seek.wp_reader [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
   ihave Hb : rBktP (GF := GF) v tx b dq bv ibp pp $$ [HIB Htx Hbks Hpage Hroot Hnodes Hil]
   · unfold rBktP; iframe; iframe #
   wp_apply hseek K tx .loan qk T v b dq bv ibp pp c stk els key (KeyR.heap dk) kb hok.1
-    hok.2.1 $$ [Hk Hb Hc Hs Hcap Hkey]
+    hok.2.1 (KeyR.plain_heap _) $$ [Hk Hb Hc Hs Hcap Hkey]
     as %k %vl %fl ⟨%stk', %els', %e, %pid, %pg, Hk, Hb, Hc, Hs, Hcap, Hkey, %Hr, Hkv⟩
   · unfold keyR; iframe
   obtain ⟨hrt, hpa, hfl, hidx⟩ := Hr

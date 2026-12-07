@@ -44,17 +44,19 @@ transaction returned (persistent heap bytes, or bytes of its view, `viewOf_agree
 theorem delKey_keyR [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (B : BNs) (tx : Loc) (r : TxReg) (v : View) (key : GoSlice)
     (kb : List w8) (dk : DFrac) (own : Bool) :
     (if own then key ↦*{dk} kb else txBytesDef (GF := GF) B tx key kb) ∗ reg tx B r ∗ viewOf r v ⊢
-      ∃ kr, keyR v key kr kb ∗
+      ∃ kr, ⌜kr.at r.n.loan⌝ ∗ keyR v key kr kb ∗
         (keyR v key kr kb -∗ (if own then key ↦*{dk} kb else txBytesDef B tx key kb)) := by
   cases own
   · simp only [Bool.false_eq_true, ↓reduceIte]
     iintro ⟨#Hk, #Hreg, #Hvo⟩
     ihave #Hk' := Hk
     iunfold txBytesDef at Hk'
-    icases Hk' with (#Hs | ⟨%r', %v', #Hreg', #Hvo', %Hin⟩)
+    icases Hk' with (#Hs | ⟨%r', %v', #Hreg', #Hvo', %Hin⟩ | ⟨%r', %i, %dv, #Hreg', %Hrw', #Hl⟩)
     · iexists (KeyR.heap DFrac.discard)
       unfold keyR
       iframe Hs
+      isplitr
+      · ipureintro; trivial
       iintro -
       iexact Hk
     · iunfold reg at Hreg Hreg'
@@ -68,7 +70,22 @@ theorem delKey_keyR [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (B : BNs) (tx 
       iexists KeyR.view
       unfold keyR
       isplitr
+      · ipureintro; trivial
+      isplitr
       · ipureintro; exact Hin
+      iintro -
+      iexact Hk
+    · iunfold reg at Hreg Hreg'
+      icases Hreg with ⟨#Hreg, #Hreg_x⟩
+      icases Hreg' with ⟨#Hreg', -⟩
+      icombine Hreg Hreg' gives %hr
+      obtain ⟨-, rfl⟩ := hr
+      iexists (KeyR.loan r.n.loan i dv)
+      unfold keyR
+      isplitr
+      · ipureintro; rfl
+      isplitr
+      · iexact Hl
       iintro -
       iexact Hk
   · simp only [↓reduceIte]
@@ -76,36 +93,17 @@ theorem delKey_keyR [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (B : BNs) (tx 
     iexists (KeyR.heap dk)
     unfold keyR
     iframe Hk
+    isplitr
+    · ipureintro; trivial
     iintro H
     iexact H
 
 /-- A `keyR` key's bytes, lent by the writer's state (a view key through its cells). -/
 theorem keyR_wtxW_lend [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (K : BC) (tx : Loc) (r : TxReg) (m : Bool) (X : WX)
-    (key : GoSlice) (kr : KeyR) (kb : List w8) :
+    (key : GoSlice) (kr : KeyR) (kb : List w8) (hk : kr.at r.n.loan) :
     wtxW (GF := GF) K tx r m X ∗ keyR X.v key kr kb ⊢ ∃ dq : DFrac, key ↦*{dq} kb ∗
-      (key ↦*{dq} kb -∗ wtxW K tx r m X ∗ keyR X.v key kr kb) := by
-  cases kr with
-  | heap d =>
-    unfold keyR
-    iintro ⟨Hw, Hk⟩
-    iexists d
-    iframe Hk
-    iintro Hk
-    iframe
-  | view =>
-    unfold keyR
-    iintro ⟨Hw, %Hin⟩
-    icases wtxW_cells_acc K tx r m X $$ Hw with ⟨%Hbase, Hc, Hwb⟩
-    icases viewCells_src_acc wq X.v Hbase key Src.view kb (by intro h; cases h) $$ [Hc]
-      with ⟨%dq, Hk, Hcb⟩
-    · unfold srcOwn; iframe; ipureintro; exact Hin
-    iexists dq
-    iframe Hk
-    iintro Hk
-    ihave Hc := Hcb $$ Hk
-    ihave Hw := Hwb $$ Hc
-    iframe
-    ipureintro; exact Hin
+      (key ↦*{dq} kb -∗ wtxW K tx r m X ∗ keyR X.v key kr kb) :=
+  wtxW_keyR_acc K tx r m X key kr kb hk
 
 /-- The deferred line's lent resources: the closed transaction and `Delete`'s key. -/
 theorem delR_lend [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (B : BNs) (N : Namespace) (tx : Loc) (T : TxView)
@@ -179,7 +177,7 @@ theorem Bucket.Delete.wp_writer [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
   obtain ⟨hrr, hhd⟩ := Hhd
   subst r'
   have hbl := hD1 X hgens b n hhd
-  icases delKey_keyR (bnsOf γ.gs γ.lvl) tx r X.v key kb dk own $$ [Hko] with ⟨%kr, Hkr, Hkback⟩
+  icases delKey_keyR (bnsOf γ.gs γ.lvl) tx r X.v key kb dk own $$ [Hko] with ⟨%kr, %hkat, Hkr, Hkback⟩
   · iframe; iframe #
   icases wtxW_pkgInit K tx r true X $$ Hw with ⟨Hw, #Hpkg⟩
   icases putW_db_acc K tx r true X $$ Hw with ⟨#Hcore, Hdb, Hwdb⟩
@@ -204,7 +202,7 @@ theorem Bucket.Delete.wp_writer [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
   · iframe #; unfold dbLogger; iexact Hlgok
   have hR1 : (wtxW K tx r true X ∗ keyR X.v key kr kb : IProp GF) ⊢ ∃ dq : DFrac, key ↦*{dq} kb ∗
       (key ↦*{dq} kb -∗ wtxW K tx r true X ∗ keyR X.v key kr kb) :=
-    keyR_wtxW_lend K tx r true X key kr kb
+    keyR_wtxW_lend K tx r true X key kr kb hkat
   wp_bind (If _ _ _)
   iapply (wp_wand (Φ := fun v => iprop(⌜v = executeVal⌝ ∗ key_ptr ↦ key ∗ lg_ptr ↦ lg ∗
       wtxW K tx r true X ∗ keyR X.v key kr kb ∗
@@ -316,7 +314,7 @@ theorem Bucket.Delete.wp_writer [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
   · iframe; iframe #
   ihave Hw := Hwbc $$ Hsk Htx
   try wp_auto
-  wp_apply hseek K tx r true X b cu stk [] key kb kr hloc hpm $$
+  wp_apply hseek K tx r true X b cu stk [] key kb kr hloc hpm hkat $$
     [Hw Hc Hs Hcap Hkr] as %k %vl %fl ⟨%stk', %els, %pids, Hw, Hc, Hs, Hcap, Hkr, %Hrt, Hkv⟩
   · iframe
   try wp_auto
@@ -341,7 +339,7 @@ theorem Bucket.Delete.wp_writer [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
     | none =>
       icases Hkv with %Hnil
       obtain ⟨rfl, rfl, rfl⟩ := Hnil
-      icases keyR_wtxW_lend K tx r true X key kr kb $$ [Hw Hkr] with ⟨%dq, Hkk, Hkb⟩
+      icases keyR_wtxW_lend K tx r true X key kr kb hkat $$ [Hw Hkr] with ⟨%dq, Hkk, Hkb⟩
       · iframe
       wp_apply hEq key slice.nil dq DFrac.discard kb [] $$ [Hkk] as ⟨Hkk, -⟩
       · iframe; iapply ownSlice_nil
@@ -357,7 +355,7 @@ theorem Bucket.Delete.wp_writer [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
       ihave Hw : wtxWQ (GF := GF) K tx r true 1 X $$ [Hw]
       · rw [wtxWQ_one]; iexact Hw
       icases wtxWQ_keyR_src_acc K tx r true 1 X key kr kb k _ w.key
-        (WOpen.leafSrc_live X b B hB hloc _ hlks) $$ [Hw Hkr] with ⟨%d1, %d2, Hnm, Hkk, Hback⟩
+        (WOpen.leafSrc_live' X b B hB hloc _ hlks) hkat $$ [Hw Hkr] with ⟨%d1, %d2, Hnm, Hkk, Hback⟩
       · iframe; iframe #
       wp_apply hEq key k d1 d2 kb w.key $$ [Hnm Hkk] as ⟨Hnm, Hkk⟩
       · iframe
@@ -446,9 +444,17 @@ theorem Bucket.Delete.wp_writer [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
   rw [decide_eq_true hlive3]
   ihave Hkr : keyR X3.v key kr kb $$ [Hkr]
   · rw [k3]; iexact Hkr
-  wp_apply hdel X3.v l b rl wq key kb kr hnc.2.1 hnc.2.2.2.1 hnc.2.2.2.2.2.1 Hbase3
+  icases Hsk with ⟨Hstk, Hln⟩
+  iunfold loanL at Hln
+  icases Hln with ⟨%Hla, Hla⟩
+  icases keyR_ln_plain r.n.loan 1 X3.v key kr kb hkat $$ [Hkr Hla] with ⟨%kr', %hp', Hkr, Hkback'⟩
+  · iframe
+  wp_apply hdel X3.v l b rl wq key kb kr' hnc.2.1 hnc.2.2.2.1 hnc.2.2.2.2.2.1 Hbase3 hp'
     $$ [Hno Hcv Hkr] as ⟨Hpost, Hcv, Hkr⟩
   · iframe; try iframe #
+  icases Hkback' $$ Hkr with ⟨Hkr, Hla⟩
+  ihave Hsk : statsTok r true 1 ∗ loanL r.n.loan 1 X3.t.bs $$ [Hstk Hla]
+  · iframe Hstk; iunfold loanL; iframe Hla; ipureintro; exact Hla
   try wp_auto
   icases Hpost with (⟨%Hnf, Hno⟩ | ⟨%Hfd, %sl, Hno⟩)
   · -- the key in no entry of the leaf
@@ -501,6 +507,9 @@ theorem Bucket.Delete.wp_writer [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
     · iexact Hno
     · iexact Hbo
     · iexact Hf
+    ihave Hsk := stl_setNode_sub r _ 1
+      (X3.setNode b l (rl.withEntsU sl (rl.ins.eraseIdx (wsIdx rl.ws kb)) (wsDelAt rl.ws kb) true))
+      HB3 Hrl _ (fun w hw => Or.inl ((Write.wsDelAt_sublist rl.ws kb).subset hw)) rfl $$ Hsk
     ihave Hw := Hclose $$
       %(X3.setNode b l (rl.withEntsU sl (rl.ins.eraseIdx (wsIdx rl.ws kb)) (wsDelAt rl.ws kb) true))
       [] Hh Hcv Hsk

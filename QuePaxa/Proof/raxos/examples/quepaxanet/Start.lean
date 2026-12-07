@@ -358,7 +358,7 @@ theorem qp_start :
     (fun _ => repP (Gg := Gg) (RBase.svc (qR γ))) QpCfg.cfgD.serveAddrs $$ Hreg Hca with #Hpc
   ihave Hown : (qR (Gg := Gg) γ).sysState (qR (Gg := Gg) γ).B.init $$ [Hp]
   · rw [qR_init]
-    unfold qR ownState
+    unfold qR qR.vals ownState
     dsimp only
     iexists []
     iframe Hp

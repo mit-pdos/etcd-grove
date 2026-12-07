@@ -60,6 +60,7 @@ abbrev Bucket.Bucket_w.spec : Prop :=
     (nb : List w8) (kr : KeyR) (g : Nat),
   X.t.bs !! bl = some B → bktLocalOK X bl → pmFresh X →
   X.t.t.writable' = true → (∀ c, B.bm !! nb = some c → X.handles !! c = some (nb, g)) →
+  kr.at r.n.loan →
   {{ wtxW (GF := GF) K tx r m X ∗ keyR X.v name kr nb }}
     (App (Val (bl @!! go.GoType.PointerType Bucket.ty @!! go!"Bucket")) (Val #name))
   {{ (c : Loc), RET #c; ∃ X' : WX, wtxW K tx r m X' ∗ keyR X.v name kr nb ∗
@@ -109,7 +110,7 @@ theorem Bucket.Bucket_w.wp_proof
     (hopen : Bucket.openBucket_w.spec (GF := GF) (hG := hG))
     (hEq : bytes.Equal.spec (GF := GF) (hG := hG)) :
     Bucket.Bucket_w.spec (GF := GF) (hG := hG) := by
-  intro K tx r m X bl B name nb kr g hB hloc hpm hwr hhg
+  intro K tx r m X bl B name nb kr g hB hloc hpm hwr hhg hkat
   have hbmn : ∀ c, B.bm !! nb = some c → c ≠ null := by
     obtain ⟨-, B', hB', hc, -⟩ := hloc
     rw [hB] at hB'; cases hB'
@@ -125,8 +126,8 @@ theorem Bucket.Bucket_w.wp_proof
   ihave Hw := Hwb $$ Hbm
   rw [show (map.nil : Loc) = null from rfl, decide_eq_false Hbmn]
   wp_auto
-  icases wtxW_cells_acc K tx r m X $$ Hw with ⟨%Hbase, Hc, Hwb⟩
-  icases keyR_cells_acc wq X.v Hbase name kr nb $$ [Hn Hc] with ⟨%dn, Hnb, Hcb⟩
+  icases wtxW_srcRes_acc K tx r m X $$ Hw with ⟨%Hbase, Hc, Hwb⟩
+  icases keyR_srcRes_acc r.n.loan wq 1 X.v Hbase name kr nb hkat $$ [Hn Hc] with ⟨%dn, Hnb, Hcb⟩
   · iframe
   wp_apply wp_bytes_to_string $$ [Hnb] as Hnb
   · iexact Hnb
@@ -164,7 +165,7 @@ theorem Bucket.Bucket_w.wp_proof
     · iframe; iframe #
     ihave Hw := Hwb $$ Hst Htx
     try wp_auto
-    wp_apply hseek K tx r m X bl c stk [] name nb kr hloc hpm $$ [Hw Hc Hs Hcap Hn]
+    wp_apply hseek K tx r m X bl c stk [] name nb kr hloc hpm hkat $$ [Hw Hc Hs Hcap Hn]
       as %k %vl %fl ⟨%stk', %els, %pids, Hw, Hc, Hs, Hcap, Hn, %Hrt, Hkv⟩
     · iframe
     obtain ⟨Hp, Hr⟩ := Hrt
@@ -177,8 +178,8 @@ theorem Bucket.Bucket_w.wp_proof
     | none =>
       icases Hkv with %Hnil
       obtain ⟨rfl, rfl, rfl⟩ := Hnil
-      icases wtxW_cells_acc K tx r m X $$ Hw with ⟨%Hbase, Hc, Hwb⟩
-      icases keyR_cells_acc wq X.v Hbase name kr nb $$ [Hn Hc] with ⟨%d1, Hnm, Hcb⟩
+      icases wtxW_srcRes_acc K tx r m X $$ Hw with ⟨%Hbase, Hc, Hwb⟩
+      icases keyR_srcRes_acc r.n.loan wq 1 X.v Hbase name kr nb hkat $$ [Hn Hc] with ⟨%d1, Hnm, Hcb⟩
       · iframe
       wp_apply hEq name slice.nil d1 DFrac.discard nb [] $$ [Hnm] as ⟨Hnm, -⟩
       · iframe; iframe #; iapply ownSlice_nil
@@ -208,7 +209,7 @@ theorem Bucket.Bucket_w.wp_proof
       have hwm : w ∈ ws := List.mem_of_getElem? hw
       obtain ⟨hlk, hlv⟩ := WOpen.leaf_live X bl B hB hloc p hI ws hL w hwm
       icases wtxW_keyR_src_acc K tx r m X name kr nb k _ w.key
-        (WOpen.leafSrc_live X bl B hB hloc _ hlk) $$ [Hw Hn] with ⟨%d1, %d2, Hnm, Hkk, Hback⟩
+        (WOpen.leafSrc_live' X bl B hB hloc _ hlk) hkat $$ [Hw Hn] with ⟨%d1, %d2, Hnm, Hkk, Hback⟩
       · iframe; iframe #
       wp_apply hEq name k d1 d2 nb w.key $$ [Hnm Hkk] as ⟨Hnm, Hkk⟩
       · iframe
@@ -253,7 +254,8 @@ theorem Bucket.Bucket_w.wp_proof
           icases wtxW_heapOK' K tx r m X $$ Hw with ⟨Hw, %Hok⟩
           have htxB : B.bv.tx' = tx := (Hok.2.2.1 bl B hB).1
           wp_auto
-          wp_apply hopen K tx r m X bl B vl w.vs w.value hB hwr hlv h16 hinl $$ [Hw]
+          wp_apply hopen K tx r m X bl B vl w.vs w.value hB hwr
+            (by rcases hvs' with h | h <;> rw [h] <;> simp [Src.live]) h16 hinl $$ [Hw]
             as %c ⟨%C, Hw, Hco, Hfill, %Hcr⟩
           · iframe; iframe #
           obtain ⟨hcn, hrec⟩ := Hcr
@@ -270,7 +272,7 @@ theorem Bucket.Bucket_w.wp_proof
           wp_auto
           rw [show (map.nil : Loc) = null from rfl, decide_eq_false Hbmn]
           wp_auto
-          icases keyR_cells_acc wq X.v Hbase name kr nb $$ [Hn Hcells] with ⟨%d3, Hnm, Hcb⟩
+          icases keyR_srcRes_acc r.n.loan wq 1 X.v Hbase name kr nb hkat $$ [Hn Hcells] with ⟨%d3, Hnm, Hcb⟩
           · iframe
           wp_apply wp_bytes_to_string $$ [Hnm] as Hnm
           · iexact Hnm

@@ -142,6 +142,11 @@ theorem liveReach_rebase (X : WX) (b : Loc) (hr : liveReach X) : liveReach (X.re
 theorem Src.unview_ne_stale {s : Src} (h1 : s ≠ .stale) (h2 : s ≠ .view) : s.unview ≠ .stale := by
   cases s <;> simp_all [Src.unview]
 
+theorem Src.unview_live {s : Src} (h1 : s.live) (h2 : s ≠ .view) : s.unview.live := by
+  cases s with
+  | view => exact absurd rfl h2
+  | _ => exact h1
+
 /-- **No live view slice, so nothing live goes stale** (`derefOK`, over disjoint objects). -/
 theorem liveFresh_rebase (X : WX) (b : Loc) (hd : objsDisj X.t) (hc : derefOK X)
     (hf : liveFresh X) : liveFresh (X.rebase b) := by
@@ -156,9 +161,9 @@ theorem liveFresh_rebase (X : WX) (b : Loc) (hd : objsDisj X.t) (hc : derefOK X)
   refine ⟨fun w hw => ?_, fun hne => ?_⟩
   · simp only [NRec.unview, WEntry.unview, List.mem_map] at hw
     obtain ⟨w0, hw0, rfl⟩ := hw
-    exact ⟨Src.unview_ne_stale (h1 w0 hw0).1 (hvw w0 hw0).1,
+    exact ⟨Src.unview_live (h1 w0 hw0).1 (hvw w0 hw0).1,
       Src.unview_ne_stale (h1 w0 hw0).2 (hvw w0 hw0).2⟩
-  · exact Src.unview_ne_stale (h2 hne) hvk
+  · exact Src.unview_live (h2 hne) hvk
 
 /-! ## `allocate`'s premises kept -/
 

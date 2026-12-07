@@ -32,7 +32,7 @@ header, and an inline page after it when inline) from a live source: a new reade
 abbrev Bucket.openBucket_r.spec : Prop :=
   ∀ (K : BC) (tx : Loc) (src : PairSrc) (q : Qp) (T : TxView) (v : View) (b : Loc) (dq : DFrac)
     (bv : List w8) (ibp pp : Loc) (value : GoSlice) (vsr : Src) (cv : List w8),
-  vsr ≠ Src.stale → 16 ≤ cv.length → (inBucketRoot cv = 0 → 16 < cv.length) →
+  vsr.live → 16 ≤ cv.length → (inBucketRoot cv = 0 → 16 < cv.length) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt ∗ rdTxK (GF := GF) K tx src q T v ∗
       rBktP v tx b dq bv ibp pp ∗ srcOwn v value vsr cv }}
     (App (Val (b @!! go.GoType.PointerType Bucket.ty @!! go!"openBucket")) (Val #value))

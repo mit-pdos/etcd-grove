@@ -46,7 +46,7 @@ theorem reportAll.wp_proof
         ⌜ns[c]? = some a ∧ xs[c]? = some x⌝ ∗ svcAddr (Gg := hG.goose_globalGS) S a ∗
         budUnit (Gg := hG.goose_globalGS) a ∗ S.ivAt x (inp c) ∗ S.upd (inp c) (K c)))
       (fun c v ok => iprop(⌜ok = false⌝ ∨
-        (⌜ok = true⌝ ∗ ((∃ o, S.ovRcv v o ∗ K c o) ∨ ⌜S.unkAns (inp c) v⌝))))
+        (⌜ok = true⌝ ∗ ((∃ o, S.ovRcv v o ∗ K c o) ∨ S.unkRcv (inp c) v))))
       Htb Hxl) $$ [Htok Hper] as %outs %oks ⟨Htok, %Hl, Hres⟩
   · iframe Htok Hper
     iframe #

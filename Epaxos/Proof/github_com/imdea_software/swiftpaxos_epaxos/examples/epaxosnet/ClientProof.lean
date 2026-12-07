@@ -166,14 +166,16 @@ theorem Orch.wp_proof (wp_WellFormed : WellFormed.spec (GF := GF) (hG := hG))
     have : (EpCfg.cfgD.clients.length : Int) * sint.Z (W64 1 + x) ≤ (EpCfg.cfgD.clients.length : Int) * 2 :=
       Int.mul_le_mul_of_nonneg_left hops (by omega)
     omega
-  wp_apply wp_Check (epR γ) epS γp m v.Clients' clientAddrs cd _ (W64 1 + x) d pendN_ep lintestN_ep
-    (epS_pendDec γ) (epR_encOut_inj γ) (fun st => epR_timeless γ st) hrb hl31
+  ihave #Hm' := EtcdGrove.lintest.isModel_const (epS (GF := GF)) m $$ Hm
+  wp_apply wp_Check (epR γ) (EtcdGrove.lintest.LinFam.const epS) (epR.vals γ).dec γp m v.Clients'
+    clientAddrs cd _ (W64 1 + x) d pendN_ep lintestN_ep
+    (PendDecV.toF (epS_pendDec γ)) (epR_encOut_inj γ) (fun st => epR_timeless γ st) hrb hl31
     hops0 hprod 6 (by simp only [readTries]; word) $$ [Hlib Hbud]
   · iframe #
     iframe Hlib Hbud
     iapply (show ⊢ EtcdGrove.lintest.genSpec (GF := GF)
         (functions github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet.Gen [])
-        (fun x => iprop(∃ i, ⌜x = (epR (Gg := hG.goose_globalGS) γ).iv i⌝)) from wp_Gen)
+        (fun x => iprop(∃ i, ⌜x = (epR.vals (Gg := hG.goose_globalGS) γ).iv i⌝)) from wp_Gen)
   iapply HΦ
   itrivial
 
@@ -260,13 +262,14 @@ theorem Client.wp_proof (wp_WellFormed : WellFormed.spec (GF := GF) (hG := hG))
   isplit
   · -- the operation: `start(len(reps))`, then `Op` on the replicas' addresses
     iapply opMaybe_svcOp
-    unfold opMaybe
+    iapply opMaybe_ofValues
+    unfold opMaybeV
     iintro %sys %i %Ψ
     iintro !> %Φr ⟨%Hsys, Hupd, -⟩ HΦr
     subst Hsys
     ihave HU := slotUpd_lin _ i Ψ $$ Hupd
     ihave HU := lin_opU γ i Ψ $$ HU
-    simp only [epR, ivE, inV, inE]
+    simp only [epR.vals, ivE, inV, inE]
     wp_auto
     rw [hrl]
     try wp_auto
