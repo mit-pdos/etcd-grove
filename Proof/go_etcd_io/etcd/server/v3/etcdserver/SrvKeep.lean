@@ -21,6 +21,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.wal.UnsavedDefs
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.FileDur
 public import GooseLang.Ext.Fs.CrashTok
 public import Perennial.Ghost.GhostVar
+public import Perennial.Ghost.DGhostVar
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.DbKeep
 
 @[expose] public section
@@ -219,6 +220,12 @@ structure SrvKN (GF : BundledGFunctors) where
   γm : GName
   /-- the data directory's root inode (the snapshot directory's spine starts there) -/
   jd : Ino
+  /-- (hF0e, #84 7467838421 T3) one-shot: `wal.Create` succeeded (`dghostVar γc (own 1) false` while the first
+  start's row has `blank = false`, `dghostVar γc DFrac.discard true` from the update that flips `blank`) -/
+  γc : GName
+  /-- (hF0e, T3) one-shot: the first start's backend holds an image in both of its data (shot after
+  `restoreAlarms`' commit, before `NewServer` returns); a restart's allocation makes it shot -/
+  γi : GName
 
 end kn
 
@@ -325,7 +332,10 @@ def srvKeepAt (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GName) (Sr : Raft
         raftState γ.cl id RaftState.init ∗ (∃ x, nodeCrashTok γ.cl id x) ∗
         ghostMapAuth γd 1 (∅ : GMap w64 Unit) ∗
         (if e then ∃ k : SrvKN GF, ⌜srvKNOk γ id dd k ∧ kr (.first n s e) k ∧ k.h = h⌝ ∗
-            osSpineDur k.jd [go!"member", go!"snap"] k.J ∗ Kb k
+            osSpineDur k.jd [go!"member", go!"snap"] k.J ∗ Kb k ∗
+            -- (hF0e, #84 7467838421 T2) the tie of the WAL row's `blank` to `wal.Create`'s one-shot
+            ((⌜blank = false⌝ ∗ dghostVar k.γc (DFrac.own 1) false) ∨
+             (⌜blank = true⌝ ∗ dghostVar k.γc DFrac.discard true))
          else True)))
   | .restart true o => iprop(∃ k : SrvKN GF, ⌜srvKNOk γ id dd k ∧ kr (.restart true o) k⌝ ∗
       (srvDurKeep k.γ id k.νk k.h ∗ srvWalKeep k.h) ∗
