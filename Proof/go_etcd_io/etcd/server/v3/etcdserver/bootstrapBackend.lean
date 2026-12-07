@@ -64,7 +64,7 @@ recovery laws take (`tagIno γo.db md0.tagOf`), from the open's `newPostKM`. -/
 theorem isStopChansM_tagIno (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) (t : Option Fs.Ino) :
     isStopChansM (GF := GF) γ P W Pk b t ⊢ tagIno γ.db t := by
   unfold isStopChansM isStopChansAtM bModeTag
-  iintro ⟨%sc, %dc, %γsc, %γdc, -, -, -, -, -, %gm, %gc, %gt, %gk, %gic, -, -, Ht⟩
+  iintro ⟨%sc, %dc, %γsc, %γdc, -, -, -, -, -, %gm, %gc, %gt, %gk, %gic, %gout, -, -, Ht⟩
   iexact Ht
 
 /-- The open's output after the stop `Qc ⇒ Qs` (the crash mode's frame; plain mode has none). -/

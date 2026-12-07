@@ -1673,6 +1673,76 @@ theorem commitReq_true (γ : BNames) (P : BParams) (Pk : IProp GF) (b : Loc) :
   iintro !> -
   itrivial
 
+/-- (d6 (3b), 2026-12-07) **A committer's request served by the hooks, relational**: `hooksReq` whose post names the
+data the hook leaves, the data the commit then commits (`batchTxBuffered.unsafeCommit`). -/
+def hooksReqD (γ : BNames) (P : BParams) (Pk : IProp GF) (b t : Loc) (h : GoInterface)
+    (X : IProp GF) (Y : Data → IProp GF) : IProp GF :=
+  iprop(∃ ho : GoInterfaceOk, ⌜h = GoInterface.ok ho⌝ ∗
+    □ ∀ (st : BSess) (stop : Bool) (m u : Nat),
+      {{ batchLocked γ P b st ∗ Pk ∗ X ∗ ⌜hookPre P st⌝ ∗ payIn γ st stop m u }}
+        (App (Val #(methods ho.ty go!"OnPreCommitUnsafe" ho.v))
+          (Val #(interface.mkOk (go.GoType.PointerType batchTxBuffered.ty) #t)))
+      {{ RET #(); ∃ st' : BSess, batchLocked γ P b st' ∗ Pk ∗ Y st'.S ∗ payIn γ st stop m u ∗
+          ⌜hookStep P st st'⌝ }})
+
+instance hooksReqD_persistent (γ : BNames) (P : BParams) (Pk : IProp GF) (b t : Loc)
+    (h : GoInterface) (X : IProp GF) (Y : Data → IProp GF) : Persistent (hooksReqD γ P Pk b t h X Y) := by
+  unfold hooksReqD; infer_instance
+
+/-- (d6 (3b), 2026-12-07) **A commit's relational request** `X ⇒ Y D` at the data `D` it commits: a plain wand at
+every data, or the hooks'. -/
+def commitReqD (γ : BNames) (P : BParams) (Pk : IProp GF) (b : Loc) (X : IProp GF) (Y : Data → IProp GF) :
+    IProp GF :=
+  iprop(□ (X -∗ ∀ D : Data, Y D) ∨ ∃ (t : Loc) (h : GoInterface), bF go!"batchTx" b ↦□ t ∗
+    bF go!"hooks" b ↦□ h ∗ hooksReqD γ P Pk b t h X Y)
+
+instance commitReqD_persistent (γ : BNames) (P : BParams) (Pk : IProp GF) (b : Loc)
+    (X : IProp GF) (Y : Data → IProp GF) : Persistent (commitReqD γ P Pk b X Y) := by
+  unfold commitReqD; infer_instance
+
+/-- (d6 (3b)) **The hooks' request in its relational form**, its post at the hook's data by a ghost step `hY` under
+the batch lock. -/
+theorem hooksReqD_of_hooksReq (γ : BNames) (P : BParams) (Pk : IProp GF) (b t : Loc) (h : GoInterface)
+    (X Y0 : IProp GF) (Y : Data → IProp GF)
+    (hY : ∀ st : BSess, batchLocked (GF := GF) γ P b st ∗ Pk ∗ Y0 ⊢ |={⊤}=> batchLocked γ P b st ∗ Pk ∗ Y st.S) :
+    hooksReq (GF := GF) γ P Pk b t h X Y0 ⊢ hooksReqD γ P Pk b t h X Y := by
+  unfold hooksReq hooksReqD
+  iintro ⟨%ho, %Hho, #Hs⟩
+  iexists ho
+  isplitr
+  · ipureintro; exact Hho
+  iintro !> %st %stop %m %u !> %Φ Hpre HΦ
+  iapply wp_fupd
+  iapply Hs $$ %st %stop %m %u Hpre
+  inext
+  iintro ⟨%st', Hl, HPk, HY0, Hpay, %Hstep⟩
+  imod (hY st') $$ [$Hl $HPk $HY0] with ⟨Hl, HPk, HY⟩
+  imodintro
+  iapply HΦ
+  iexists st'
+  iframe Hl HPk HY Hpay
+  ipureintro; exact Hstep
+
+/-- (d6 (3b)) **A request is a relational one** at the constant post. -/
+theorem commitReqD_of_commitReq (γ : BNames) (P : BParams) (Pk : IProp GF) (b : Loc) (X Y : IProp GF) :
+    commitReq (GF := GF) γ P Pk b X Y ⊢ commitReqD γ P Pk b X (fun _ => Y) := by
+  unfold commitReq commitReqD
+  iintro (#Hw | ⟨%t, %h, #Ht, #Hh, #Hr⟩)
+  · ileft
+    iintro !> HX %D
+    iapply Hw $$ HX
+  · iright
+    iexists t, h
+    iframe Ht Hh
+    iapply hooksReqD_of_hooksReq γ P Pk b t h X Y (fun _ => Y) (fun st => by
+      iintro H; imodintro; iexact H) $$ Hr
+
+/-- No request, relational. -/
+theorem commitReqD_true (γ : BNames) (P : BParams) (Pk : IProp GF) (b : Loc) :
+    ⊢ commitReqD (GF := GF) γ P Pk b iprop(True) (fun _ => iprop(True)) := by
+  iapply commitReqD_of_commitReq
+  iapply commitReq_true
+
 /-- The backend's metrics fields (atomics). -/
 def metricsInv (b : Loc) : IProp GF :=
   iprop(inv (bN.@"metrics") iprop(∃ (a c d e : w64), bF go!"size" b ↦ a ∗
@@ -2248,6 +2318,12 @@ default `g` (the constructor passes the record token's name: nothing reads it). 
 def BMode.gicOr : BMode hlc GF → GName → GName
   | .plain, g => g
   | .crash _ _ _ _ gic _ _ _ _, _ => gic
+
+/-- (d6 (3b)) **The mode's sync output's name** (`bModeGout`): the crash mode's `gout`; in plain mode the default `g`
+(nothing reads it). -/
+def BMode.goutOr : BMode hlc GF → GName → GName
+  | .plain, g => g
+  | .crash _ _ _ _ _ gout _ _ _, _ => gout
 
 /-- (K-15; B1, 2026-12-05, d6 §13.4) **A commit point's certificate input in crash mode**, for the new committed data
 `S` with the frame `F`: either the frame splits into the batch lock's inputs at `S` (with the deleted entries' view

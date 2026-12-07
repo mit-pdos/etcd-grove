@@ -77,12 +77,12 @@ beside the inode in `bClosedM`). -/
 private theorem bbolt.kvGlue_DB__CloseK
     (h : bbolt.DB.Close.spec (GF := GF) (hG := hG)) :
   ∀ (db : Loc) (γ : BNames) (P : BParams) (W Pk : IProp GF) (i0 : Fs.Ino) (KB : Data → Data → IProp GF)
-    (IC : Data → IProp GF) (gic : GName) (γt : GName) (path : GoString) (C : backend.Data), γ.db.ns = dbNs path →
+    (IC : Data → Data → IProp GF) (Out : Data → IProp GF) (gic gout : GName) (γt : GName) (path : GoString) (C : backend.Data), γ.db.ns = dbNs path →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt ∗ isDB db γ.db ∗ ownDB db γ.db C ∗
-      cmtInvKc γ P W Pk i0 KB IC gic γt ∗ recTok γ ∗ tagIno γ.db (some i0) ∗ £ 1 }}
+      cmtInvKc γ P W Pk i0 KB IC Out gic gout γt ∗ recTok γ ∗ tagIno γ.db (some i0) ∗ £ 1 }}
     (App (Val (db @!! go.GoType.PointerType go_etcd_io.bbolt.DB.ty @!! go!"Close")) (Val #()))
   {{ (err : GoInterface), RET #err; ⌜err = GoInterface.nil⌝ ∗ bClosedM γ (some i0) C }} := by
-  intro db γ P W Pk i0 KB IC gic γt path C hns
+  intro db γ P W Pk i0 KB IC Out gic gout γt path C hns
   have hE : (↑cmtN : CoPset) ⊆ ⊤ \ ↑γ.db.ns := by rw [hns]; exact cmtN_dbNs path
   rcases hfs : theFs GF with _ | ⟨Sx, okx, hasx, nex⟩
   · simp only [backend.isDB, onFs_none hfs]
@@ -104,7 +104,7 @@ private theorem bbolt.kvGlue_DB__CloseK
       iauintro
       unfold atomic_acc
       iunfold cmtInvKc at Hinv
-      icases Hinv with ⟨-, -, -, -, #Hinv⟩
+      icases Hinv with ⟨-, -, -, -, -, -, -, #Hinv⟩
       iinv Hinv with Hb Hclose <;> try exact hE
       imod notCrashed_or_crashed $$ [$Hnc $Hb] with ⟨Hnc, Hb⟩
       iunfold cmtBodyK at Hb
@@ -240,13 +240,13 @@ theorem backend.backend.Close.wp_proof
     · iframe Htag Htg0
     cases md with
     | plain => simp [BMode.tagOf] at Htg
-    | crash i0' KB IC gic γt hh hKBt =>
+    | crash i0' KB IC Out gic gout γt hh hKBt =>
       simp only [BMode.tagOf, Option.some.injEq] at Htg
       subst Htg
       iunfold cmtInvM at Hcmt
       iunfold bModeTag at Htg0
-      icases Htg0 with ⟨%gm, %gc, %gt, %gk, %gic', -, -, #Hti⟩
-      wp_apply (hCloseC db' γ P W Pk _ KB IC gic γt path2 C hns) $$ [$Hisdb2 $Hown $Hcmt $Hhalf $Hti $Hlc4]
+      icases Htg0 with ⟨%gm, %gc, %gt, %gk, %gic', %gout', -, -, #Hti⟩
+      wp_apply (hCloseC db' γ P W Pk _ KB IC Out gic gout γt path2 C hns) $$ [$Hisdb2 $Hown $Hcmt $Hhalf $Hti $Hlc4]
         as %err ⟨%He, Hf⟩
       wp_apply sync.RWMutex.wp_Unlock_guard $$ [$Hwl $Hdbp]
       iapply HΦ

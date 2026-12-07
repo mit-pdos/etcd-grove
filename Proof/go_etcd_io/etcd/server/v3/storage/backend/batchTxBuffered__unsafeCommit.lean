@@ -122,9 +122,9 @@ theorem backend.batchTxBuffered.unsafeCommit.wp_proof
   have Hwf := sessWf_setHw Hwf
   have Hbg0 := bgOk_setHw true Hbg0
   wp_join iprop(∃ st' : BSess, batchLocked γ P b st' ∗ Pk ∗ ⌜hookStep P (st.setHw true) st'⌝ ∗
-      payIn γ (st.setHw true) stop m u ∗ t_ptr ↦ t ∗ Y) at next
+      payIn γ (st.setHw true) stop m u ∗ t_ptr ↦ t ∗ Y st'.S) at next
       with [Hl HWR t HX Hpay] as ⟨%st', Hl, HWR, %Hs, Hpay, t, HY⟩
-  · unfold commitReq
+  · unfold commitReqD
     icases Hrq with (#Hw | ⟨%t', %h', #Ht', #Hh', #Hrq⟩)
     · -- no request: the hook as `hooksSpec` says, `X` passed along
       ihave HY := Hw $$ HX
@@ -134,6 +134,7 @@ theorem backend.batchTxBuffered.unsafeCommit.wp_proof
         wp_auto
         wp_join_done
         iexists (st.setHw true)
+        ispecialize HY $$ %((st.setHw true).S)
         iframe
         ipureintro
         exact hookStep_refl P (st.setHw true)
@@ -144,6 +145,7 @@ theorem backend.batchTxBuffered.unsafeCommit.wp_proof
           exact ⟨rfl, Hroom, Hwin⟩
         wp_join_done
         iexists st'
+        ispecialize HY $$ %(st'.S)
         iframe
         ipureintro
         exact Hs
@@ -152,7 +154,7 @@ theorem backend.batchTxBuffered.unsafeCommit.wp_proof
       subst Heqt
       icombine Hh Hh' gives %Heqh
       subst Heqh
-      unfold hooksReq
+      unfold hooksReqD
       icases Hrq with ⟨%ho, %Hho, #Hhook⟩
       subst Hho
       wp_auto
@@ -267,10 +269,10 @@ theorem backend.batchTxBuffered.unsafeCommit.wp_proof
     iexact Ho
   have hA := armStep_of_obsIn γ P W Pk γ.db.ns _ st'.S nc (hF.trans bupd_intro)
   -- (K-17, K-18; B1) the certificate input: nothing in plain mode; else the frame's split (`certK`'s left)
-  ihave Hcert : cmtCert γ P W Pk iprop(obsInX γ P W Pk st'.S (dlR P st'.dl) ∗ obsRest γ P st') st'.S md $$ []
+  ihave Hcert : cmtCert γ P W Pk iprop(obsInX γ P W Pk st'.S (dlR P st'.dl) ∗ obsRest γ P st') st'.C st'.S md $$ []
   · cases md with
     | plain => simp only [cmtCert]; itrivial
-    | crash i0 KB IC gic γt hh hKBt =>
+    | crash i0 KB IC Out gic gout γt hh hKBt =>
       simp only [cmtCert]
       unfold certK
       ileft
@@ -294,7 +296,7 @@ theorem backend.batchTxBuffered.unsafeCommit.wp_proof
       iframe
       iframe Hlb
       ipureintro; exact hSC
-    icases Hres with (⟨%HA0, Hw, Hdb, #Htxdb, Hopn, HF, #Hlb'⟩ |
+    icases Hres with (⟨%HA0, Hw, Hdb, #Htxdb, Hopn, HF, #Hlb', #Hsyn⟩ |
       ⟨%HB, Hdb, Hpend, %tx', Htxf, Hrest⟩)
     · have HA : st'.pend = W64 0 ∧ false = false := by first | exact ⟨HA0, rfl⟩ | exact HA0
       icases HF with ⟨Ho, HoR⟩
@@ -336,7 +338,9 @@ theorem backend.batchTxBuffered.unsafeCommit.wp_proof
       obtain ⟨hsw, hfo, hv⟩ := commit_final (tx' := st'.tx) (cnt' := cnt') HP Hwf Hcw HWe Hs Hwf' (Or.inr ⟨HA.1, rfl⟩)
       imodintro
       iapply HΦ
-      iframe Hrr HWR Hpo HY HRr
+      isplitl [HY]
+      · iexists st'.S; iframe HY; iright; iexact Hsyn
+      iframe Hrr HWR Hpo HRr
       try simp only [Bool.false_eq_true, ↓reduceIte]
       ihave HWc := wq_join win W Qw $$ [$HW $HQw]
       iframe Hlb' HWc
@@ -351,7 +355,7 @@ theorem backend.batchTxBuffered.unsafeCommit.wp_proof
       ipureintro
       exact ⟨hfo, hv, by simp [commitSt], Hs.2.2.2.1⟩
     · try simp only [Bool.false_eq_true, ↓reduceIte]
-      icases Hrest with ⟨Hwtx, #Htxdb', Hopn, HF, #Hlb'⟩
+      icases Hrest with ⟨Hwtx, #Htxdb', Hopn, HF, #Hlb', #Hsyn⟩
       icases HF with ⟨Ho, HoR⟩
       icases lock_of_obsInX γ P W Pk st' (if win then L' else Lb) $$ [$Ho $HoR $Hvr] with ⟨HW, HWR, Hvr, Hv, Hhkd, Hfkh⟩
       try wp_auto
@@ -388,7 +392,9 @@ theorem backend.batchTxBuffered.unsafeCommit.wp_proof
       obtain ⟨hsw, hfo, hv⟩ := commit_final (tx' := tx') (cnt' := cnt') HP Hwf Hcw HWe Hs Hwf' (Or.inl rfl)
       imodintro
       iapply HΦ
-      iframe Hrr HWR Hpo HY HRr
+      isplitl [HY]
+      · iexists st'.S; iframe HY; iright; iexact Hsyn
+      iframe Hrr HWR Hpo HRr
       try simp only [Bool.false_eq_true, ↓reduceIte]
       ihave HWc := wq_join win W Qw $$ [$HW $HQw]
       iframe Hlb' HWc
@@ -445,7 +451,9 @@ theorem backend.batchTxBuffered.unsafeCommit.wp_proof
     imodintro
     iapply HΦ
     ihave HWc := wq_join win W Qw $$ [$HW $HQw]
-    iframe Hrr HWR HY HRr HWc
+    isplitl [HY]
+    · iexists st'.S; iframe HY; ileft; ipureintro; first | rfl | trivial | simp
+    iframe Hrr HWR HRr HWc
     unfold payOut
     simp only [Bool.true_eq_false, _root_.false_and, ↓reduceIte]
     iframe Hown Hbs Hpend Htok
