@@ -36,8 +36,8 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 /-- (hF0e S3) **The tie of the WAL row's `blank` to `wal.Create`'s one-shot `γc`**, as `srvKeepAt`'s
 `.first false _ true` row states it (T2, #84 7467838421). -/
 def srvCreateTie (k : SrvKN GF) (blank : Bool) : IProp GF :=
-  iprop((⌜blank = false⌝ ∗ dghostVar k.γc (DFrac.own 1) false) ∨
-    (⌜blank = true⌝ ∗ dghostVar k.γc DFrac.discard true))
+  iprop((⌜blank = false⌝ ∗ dghostVar k.γc (DFrac.own 1) (none : Option SrvOpenKeyT)) ∨
+    (⌜blank = true⌝ ∗ dghostVar k.γc DFrac.discard (some (srvOpenKey k))))
 
 /-- (hF0e S3, 2026-12-06; internal law) **The open backend keep's crash at a first start before raft's durability**:
 from the backend keep `KeepB` at the old generation `L` and the row's `wal.Create` tie at the WAL row's `blank`, its
