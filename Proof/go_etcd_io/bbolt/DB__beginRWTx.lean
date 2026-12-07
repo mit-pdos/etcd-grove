@@ -41,14 +41,16 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.bbolt.Assumptions]
 
 /-- **`db.beginRWTx()`**: a write transaction at the committed data `D` (`TxView.wr D`), of `db`
-(`txDBDef`); or an error (`beginErr`). -/
+(`txDBDef`), holding the share `q` of the writer right it takes (`txWrDef`, R4-A); or an error
+(`beginErr`), the share back. -/
 abbrev DB.beginRWTx.spec : Prop :=
-  ∀ (K : BC),
-  {{ K.full (GF := GF) }}
+  ∀ (K : BC) (q : Qp) (s : Bool),
+  {{ K.full (GF := GF) ∗ boltWrDef K.B q s }}
     (App (Val (K.db @!! go.GoType.PointerType DB.ty @!! go!"beginRWTx")) (Val #()))
   {{ (tx : Loc) (err : GoInterface), RET (PairV #tx #err);
-      (⌜err = interface.nil⌝ ∗ txDBDef K.B K.N tx K.db ∗ ∃ D : Data,
-        boltTxDef K.B K.N tx 1 (TxView.wr D)) ∨ (⌜tx = null⌝ ∗ beginErr err) }}
+      (⌜err = interface.nil⌝ ∗ txDBDef K.B K.N tx K.db ∗ txWrDef tx K.B q ∗ ∃ D : Data,
+        boltTxDef K.B K.N tx 1 (TxView.wr D)) ∨
+      (⌜tx = null⌝ ∗ beginErr err ∗ boltWrDef K.B q s) }}
 
 end spec
 
@@ -134,18 +136,21 @@ private instance BC_full_persistent_rw (K : BC) : Persistent (K.full (GF := GF))
 private instance BC_core_persistent_rw (K : BC) : Persistent (K.core (GF := GF)) := by
   unfold BC.core; infer_instance
 
+set_option maxHeartbeats 800000 in
 theorem DB.beginRWTx.wp_proof (wp_meta : DB.meta.spec (GF := GF) (hG := hG))
     (wp_Copy : internal.common.Meta.Copy.spec (GF := GF) (hG := hG))
     (wp_RootBucket : internal.common.Meta.RootBucket.spec (GF := GF) (hG := hG))
     (wp_IncTxid : internal.common.Meta.IncTxid.spec (GF := GF) (hG := hG))
     (wp_Release : internal.freelist.Interface.ReleasePendingPages.spec (GF := GF) (hG := hG)) :
     DB.beginRWTx.spec (GF := GF) (hG := hG) := by
-  intro K
-  wp_start as #Hfull
+  intro K q s
+  wp_start as ⟨#Hfull, Hwr⟩
   ihave #Hcore : K.core $$ []
   · unfold BC.full BC.core isBoltP; icases Hfull with ⟨$, -⟩
   ihave #Hrw : sync.isMutex K.db.[DB, go!"rwlock"] (rwR K.B K.db K.p K.sp K.t0) $$ []
   · unfold BC.full isBoltP; icases Hfull with ⟨-, $, -⟩
+  ihave #Hslot : inv (wrN K.N) (wrSlot K.B K.db K.p K.sp K.t0) $$ []
+  · unfold BC.full isBoltP; icases Hfull with ⟨-, -, -, -, $⟩
   ihave #Hcore' : isBoltCoreP K.B K.N K.db K.p K.sp K.t0 $$ []
   · unfold BC.core; iexact Hcore
   unfold isBoltCoreP
@@ -177,7 +182,7 @@ theorem DB.beginRWTx.wp_proof (wp_meta : DB.meta.spec (GF := GF) (hG := hG))
   icases HR with ⟨%C, %F, %cl, %fli, %wa, Hcur', Hst', Hcls', Hop', Hfl', Hwa', Hmlk, Hfa, Hro, #Hrcm, #Hsyn,
     %Hok, %HF⟩
   iunfold rwR at HW
-  icases HW with (⟨%w, Hwo, %Hwok, Hcls⟩ | Hclo)
+  icases HW with (⟨Htk, Hcls⟩ | Hclo)
   rotate_left
   · -- closed: `ErrDatabaseNotOpen`
     iunfold closedR at Hclo
@@ -194,11 +199,20 @@ theorem DB.beginRWTx.wp_proof (wp_meta : DB.meta.spec (GF := GF) (hG := hG))
     iright
     isplitr
     · ipureintro; rfl
+    iframe Hwr
     unfold beginErr
     isplitr
     · ipureintro; exact HNOn
     ileft; iexact HNO
-  -- the writer side idle
+  -- the writer side idle: out of the writer slot (R4-A), the share deposited
+  imod wr_lock K.B K.N K.db K.p K.sp K.t0 ⊤ CoPset.subseteq_top q s $$ [Hslot Htk Hwr]
+    with ⟨%w, %nw, %k, Hwo, Hwq, %Hwok⟩
+  · iframe; iframe #
+  obtain ⟨Hwok, Hwsy, Hwk⟩ := Hwok
+  icombine Hcls Hcls' gives % ⟨_, hcl⟩
+  subst hcl
+  obtain ⟨hok, htree, htx1⟩ := Hok rfl
+  wp_auto
   iunfold wdbOwn at Hwo
   icases Hwo with ⟨Hcg, Hst, Hflo, Hpair, Hrcpt⟩
   iunfold wdbCore at Hcg
@@ -208,28 +222,26 @@ theorem DB.beginRWTx.wp_proof (wp_meta : DB.meta.spec (GF := GF) (hG := hG))
   -- W3: the synced mark of the committed version, for the writer's registration (`regX`)
   ihave #Hmd := BC.core_mode K $$ Hcore
   imod bMeta_syncedB K.B K.N K.db K.p w.C [] w.m $$ Hmd Hosm with ⟨Hosm, #Hsyncd⟩
-  icombine Hcls Hcls' gives % ⟨_, hcl⟩
-  subst hcl
-  obtain ⟨hok, htree, htx1⟩ := Hok rfl
   icombine Hcur Hcur' gives % ⟨_, hC⟩
   subst hC
   icombine Hfli Hfl' gives %hfli
   subst hfli
-  wp_auto
+  try wp_auto
   rcases hms : w.ms with _ | ⟨b, l⟩
   · -- unmapped (a failed remap): `ErrInvalidMapping`
     iunfold mapFields at Hmf
     icases Hmf with ⟨Hdr, Hd, Hm0, Hm1⟩
     wp_auto
-    wp_apply sync.Mutex.wp_Unlock _ (rwR K.B K.db K.p K.sp K.t0) $$ [$Hsync $Hrw $Hrwl Hcls Hcur Hgfl
-      Hgmap Hgout Hgwv Hfli Hop Hwa Hrwtx Hfile Hpath Hdsz Hdr Hd Hm0 Hm1 Hosm Hfo Hfd Hmc Hmob Hwc
-      Hwb Hjunk Hst Hflo Hpair Hrcpt]
-    · iunfold rwR; ileft; iexists w
+    imod wr_unlock_err K.B K.N K.db K.p K.sp K.t0 ⊤ CoPset.subseteq_top q s w nw k ⟨Hwok, Hwsy, Hwk⟩
+      $$ [Hslot Hwq Hcur Hgfl Hgmap Hgout Hgwv Hfli Hop Hwa Hrwtx Hfile Hpath Hdsz Hdr Hd Hm0 Hm1 Hosm
+        Hfo Hfd Hmc Hmob Hwc Hwb Hjunk Hst Hflo Hpair Hrcpt] with ⟨Htk, Hwr⟩
+    · iframe Hslot Hwq
       unfold wdbOwn wdbCore wdbCoreG
       rw [hms]
       simp only [mapFields]
       iframe
-      try (ipureintro; exact Hwok)
+    wp_apply sync.Mutex.wp_Unlock _ (rwR K.B K.db K.p K.sp K.t0) $$ [$Hsync $Hrw $Hrwl Hcls Htk]
+    · iunfold rwR; ileft; iframe
     wp_apply sync.Mutex.wp_Unlock _ (metaR K.B K.db K.p) $$ [$Hsync $Hml $Hlk Hcur' Hst' Hcls' Hop'
       Hfl' Hwa' Hmlk Hfa Hro]
     · iunfold metaR; iexists w.C, F, false, w.fli, wa; iframe Hrcm Hsyn; iframe; ipureintro
@@ -238,6 +250,7 @@ theorem DB.beginRWTx.wp_proof (wp_meta : DB.meta.spec (GF := GF) (hG := hG))
     iright
     isplitr
     · ipureintro; rfl
+    iframe Hwr
     unfold beginErr
     isplitr
     · ipureintro; exact HIMn
@@ -256,6 +269,12 @@ theorem DB.beginRWTx.wp_proof (wp_meta : DB.meta.spec (GF := GF) (hG := hG))
     $$ [writable db meta' root pages Hmf Hmc] as %m %ibp %bm %nm %pm ⟨Hw, Hdb, Hme, Hrt, Hpg, Hmv, Hib, Hmaps, Hmf, Hmc, %Hmpos⟩
   · iframe
   icases Hmaps with ⟨Hpm, Hbm, Hnm⟩
+  -- before `db.rwtx = t`: the slot's half of `rwtx` for half of `datasz` (R4-A, `wr_swap`)
+  imod wr_swap K.B K.N K.db K.p K.sp K.t0 ⊤ CoPset.subseteq_top q k nw _ $$ [Hslot Hwq Hdsz]
+    with ⟨Hwq, Hdsz, Hrw2⟩
+  · iframe; iframe #
+  ihave Hrwtx := (typedPointsto_half_split _ (null : Loc) 1).2 $$ [Hrwtx Hrw2]
+  · iframe
   -- `ReleasePendingPages`
   icases (and_intro .rfl (flPgOwn_ok w.fli w.fl) : flPgOwn (GF := GF) w.fli w.fl ⊢ _ ∧ _) $$ Hflo
     with ⟨Hflo, %Hfln⟩
@@ -337,45 +356,59 @@ theorem DB.beginRWTx.wp_proof (wp_meta : DB.meta.spec (GF := GF) (hG := hG))
       (initMeta true (metaOf (w.C.slot w.C.txid))) (initRoot «$r0_ptr» bm nm ibp)
       (metaOf (w.C.slot w.C.txid)).root' (View.ofC b w.C))) (View.ofC b w.C) hbn
     with ⟨%n, Hv, Hex, Hbka, Hnla, Hdone, Hpga, Hpgt, #Hvw, #Hvn, Hvwo⟩
-  ihave Hbka := hdlAuth_of_empty (GF := GF) (⟨K.db, n, true, .loan⟩ : TxReg) $$ Hbka
-  ihave Hnla := nlAuth_of_empty (GF := GF) (⟨K.db, n, true, .loan⟩ : TxReg) $$ Hnla
+  ihave Hbka := hdlAuth_of_empty (GF := GF) (⟨K.db, n, true, .loan, q⟩ : TxReg) $$ Hbka
+  ihave Hnla := nlAuth_of_empty (GF := GF) (⟨K.db, n, true, .loan, q⟩ : TxReg) $$ Hnla
   ihave ⟨Hv1, Hv2⟩ := (ghostVar_split_half n.v 1 _).1 $$ Hv
   ihave ⟨Hd1, Hd2⟩ := (ghostVar_split_half n.done 1 false).1 $$ Hdone
   ihave ⟨Hmfa, Hmfb⟩ := mapFields_halve K.db (1 : Qp).half (some (b, l)) $$ Hmf
-  ihave Hx : txExcl K.B K.p K.sp K.t0 «$r0_ptr» ⟨K.db, n, true, .loan⟩ $$ [Hv1 Hd1 Hrwl Hcls Hcur Hgfl
-      Hgmap Hgout Hgwv Hfli Hop Hwa Hrwtx Hfile Hpath Hdsz Hmfa Hosm Hfo Hfd Hmc Hmob Hwc Hwb Hjunk
-      Hflo Hpair Hrcpt Hpga Hpgt]
-  · iunfold txExcl
-    iexists _, _
-    iframe Hv1 Hd1
-    simp only
-    iframe Hrwl Hcls
-    iexists w.released (w.fl.releasePending ro) S bs, ∅
-    isplitl [Hcur Hgfl Hgmap Hgout Hgwv Hfli Hop Hwa Hrwtx Hfile Hpath Hdsz Hmfa Hosm Hfo Hfd Hmc Hmob
-      Hwc Hwb Hjunk Hflo Hpair Hrcpt]
-    · unfold wdbLive wdbCoreG wLive
-      simp only [WDb.released, wx0]
-      rw [hms]
-      iframe
-    isplitl [Hpga Hpgt]
-    · iapply txShape_wx0 _ _ _ _ _ _ _ rfl hr0
-      iframe
-    ipureintro
-    refine ⟨Hwok', by simp only [WDb.released, wx0, View.ofC, mapLen]; rw [hms],
-      by simp only [WDb.released, wx0, View.ofC], ?_⟩
-    exact ⟨flViewU_wx0 w.C b _ _ _ _ _ _ htree hi hnp hmv hwf hbl hhwm, metaCopyOK_init w.C hok,
-      htree⟩
-  ihave Hrh : readerHandles (GF := GF) (⟨K.db, n, true, .loan⟩ : TxReg) $$ [Hvwo]
+  ihave Hrh : readerHandles (GF := GF) (⟨K.db, n, true, .loan, q⟩ : TxReg) $$ [Hvwo]
   · iunfold readerHandles; simp only [↓reduceIte]; iexact Hvwo
-  ihave #HrX : regX (GF := GF) K.B (⟨K.db, n, true, .loan⟩ : TxReg) $$ []
+  ihave #HrX : regX (GF := GF) K.B (⟨K.db, n, true, .loan, q⟩ : TxReg) $$ []
   · unfold regX viewOf
     simp only [↓reduceIte]
     iexists (View.ofC b w.C)
     simp only [View.ofC.proj_txid]
     iframe #
-  imod txs_register K.B K.N K.p K.sp K.t0 ⊤ CoPset.subseteq_top «$r0_ptr»
-    ⟨K.db, n, true, .loan⟩ _ $$ [Hti Hdb stats Hx Hd2 Hrh] with ⟨#Hreg, Hdb⟩
-  · iframe Hti Hdb stats Hd2 Hx Hrh; iframe #
+  -- the slot opened (R4-A, `wr_register`): `datasz` back, half of `rwtx` kept for it; the exclusive
+  -- part built, the transaction registered, the slot closed held
+  ihave Hrg : |={⊤}=> reg «$r0_ptr» K.B (⟨K.db, n, true, .loan, q⟩ : TxReg) ∗
+      «$r0_ptr».[Tx, go!"db"] ↦{DFrac.own ((1 : Qp).half + (1 : Qp).half.half)}
+        (⟨K.db, n, true, .loan, q⟩ : TxReg).db $$
+    [Hslot Hwq Hdsz Hrwtx Hv1 Hd1 Hrwl Hcls Hcur Hgfl Hgmap Hgout Hgwv Hfli Hop Hwa Hfile Hpath Hmfa
+      Hosm Hfo Hfd Hmc Hmob Hwc Hwb Hjunk Hflo Hpair Hrcpt Hpga Hpgt Hti Hdb stats Hd2 Hrh]
+  · imod wr_register K.B K.N K.db K.p K.sp K.t0 ⊤ CoPset.subseteq_top q k nw _ «$r0_ptr»
+      $$ [Hslot Hwq Hdsz Hrwtx] with ⟨Hdsz, Hrwtx, Hwcl⟩
+    · iframe; iframe #
+    ihave Hx : txExcl K.B K.p K.sp K.t0 «$r0_ptr» ⟨K.db, n, true, .loan, q⟩ $$ [Hv1 Hd1 Hrwl Hcls Hcur Hgfl
+        Hgmap Hgout Hgwv Hfli Hop Hwa Hrwtx Hfile Hpath Hdsz Hmfa Hosm Hfo Hfd Hmc Hmob Hwc Hwb Hjunk
+        Hflo Hpair Hrcpt Hpga Hpgt]
+    · iunfold txExcl
+      iexists _, _
+      iframe Hv1 Hd1
+      simp only
+      iframe Hrwl Hcls
+      iexists w.released (w.fl.releasePending ro) S bs, ∅
+      isplitl [Hcur Hgfl Hgmap Hgout Hgwv Hfli Hop Hwa Hrwtx Hfile Hpath Hdsz Hmfa Hosm Hfo Hfd Hmc Hmob
+        Hwc Hwb Hjunk Hflo Hpair Hrcpt]
+      · unfold wdbLive wdbCoreG wLive
+        simp only [WDb.released, wx0]
+        rw [hms]
+        iframe
+      isplitl [Hpga Hpgt]
+      · iapply txShape_wx0 _ _ _ _ _ _ _ rfl hr0
+        iframe
+      ipureintro
+      refine ⟨Hwok', by simp only [WDb.released, wx0, View.ofC, mapLen]; rw [hms],
+        by simp only [WDb.released, wx0, View.ofC], ?_⟩
+      exact ⟨flViewU_wx0 w.C b _ _ _ _ _ _ htree hi hnp hmv hwf hbl hhwm, metaCopyOK_init w.C hok,
+        htree⟩
+    imod txs_register K.B K.N K.p K.sp K.t0 ((⊤ : CoPset) \ ↑(wrN K.N)) (txsN_sub_wr K.N) «$r0_ptr»
+      ⟨K.db, n, true, .loan, q⟩ _ $$ [Hti Hdb stats Hx Hd2 Hrh] with ⟨#Hreg, Hdb⟩
+    · iframe Hti Hdb stats Hd2 Hx Hrh; iframe #
+    imod Hwcl $$ %(⟨K.db, n, true, .loan, q⟩ : TxReg) Hreg [] with -
+    · ipureintro; exact ⟨rfl, rfl⟩
+    imodintro; iframe Hdb; iexact Hreg
+  imod Hrg with ⟨#Hreg, Hdb⟩
   -- `metalock` unlocked (deferred), the transaction returned
   ihave Hro : flRoOpt w.fli F $$ [Hrol]
   · iunfold flRoOpt; simp only [Hfln, ↓reduceIte]
@@ -391,15 +424,20 @@ theorem DB.beginRWTx.wp_proof (wp_meta : DB.meta.spec (GF := GF) (hG := hG))
   · ipureintro; rfl
   isplitl []
   · unfold txDBDef
-    iexists ⟨K.db, n, true, .loan⟩
+    iexists ⟨K.db, n, true, .loan, q⟩
     iframe Hreg
     isplitl []
     · unfold isBoltDef; iexists K.p, K.sp, K.t0; unfold BC.full; iexact Hfull
     · ipureintro; rfl
+  isplitl []
+  · unfold txWrDef
+    iexists ⟨K.db, n, true, .loan, q⟩
+    iframe Hreg
+    ipureintro; exact ⟨rfl, rfl⟩
   iexists treeData w.C
   unfold boltTxDef
   simp only [TxView.wr, ↓reduceIte]
-  iexists K.db, K.p, K.sp, K.t0, ⟨K.db, n, true, .loan⟩, ((true, treeData w.C, treeData w.C, ∅) : TxViewC),
+  iexists K.db, K.p, K.sp, K.t0, ⟨K.db, n, true, .loan, q⟩, ((true, treeData w.C, treeData w.C, ∅) : TxViewC),
     (wx0 (txRoot (GF := GF) «$r0_ptr») (tx0 «$r0_ptr» bm nm ibp m pm slice.nil (W64 0))
       (initMeta true (metaOf (w.C.slot w.C.txid))) (initRoot «$r0_ptr» bm nm ibp)
       (metaOf (w.C.slot w.C.txid)).root' (View.ofC b w.C))

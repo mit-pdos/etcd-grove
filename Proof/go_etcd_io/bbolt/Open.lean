@@ -278,9 +278,9 @@ macro "open_ret" : tactic => `(tactic| (
   isplitr
   · ipureintro; exact ⟨rfl, hBl, hl⟩
   iframe Hst'
-  unfold isBolt boltIno boltCloser
+  unfold isBolt boltIno boltCloser boltWr
   rw [bnsOf_mkGs]
-  iframe Hclo
+  iframe Hclo Hbwr
   isplitr
   · iexact Hbolt
   isplitr
@@ -419,7 +419,7 @@ private theorem Open.wp_proofG [sync.Assumptions] [ExtSemantics fsExt] [FsSemOk]
         (∃ x : X, Back x ∗
           ((⌜err = GoInterface.nil⌝ ∗ ∃ (γ : BoltName) (i : Ino),
               ⌜γ.ns = N ∧ γ.lvl = lv ∧ Good x i⌝ ∗ isBolt db γ ∗ boltIno γ i ∗ boltState γ 1 D ∗
-              boltCloser γ ∗ (⌜Sy⌝ -∗ boltSyncs γ)) ∨
+              boltCloser γ ∗ boltWr γ 1 false ∗ (⌜Sy⌝ -∗ boltSyncs γ)) ∨
            ⌜err ≠ GoInterface.nil ∧ Ek⌝)) }} := by
   wp_start as ⟨#Hos, %HN, Hph, Hopts, HW, %Hok, Hlgr⟩
   ihave %Hoptnn := optsAt_nonnull _ _ _ $$ Hopts
@@ -1168,7 +1168,7 @@ private theorem Open.wp_proofG [sync.Assumptions] [ExtSemantics fsExt] [FsSemOk]
     iframe; iframe #
     done
   iunfold lfPost at Hlf
-  icases Hlf with ⟨%fl, %fli, #Hcore, #Hpl, Hw, Hst, Hflo, Hsp, Hcls, Hopn, Hclo, %Hwok⟩
+  icases Hlf with ⟨%fl, %fli, #Hcore, #Hpl, Hw, Hst, Hflo, Hsp, Hcls, Hopn, Hclo, Hwro, Hrwh, %Hwok⟩
   -- the client's committed data (`st`'s other half, the token, the crash part)
   ihave Hstate : boltStateDef (GF := GF) B 1 (treeData C) $$ [Hst1 Hbq Hseed]
   · unfold boltStateDef boltStateVDef; iexists C.txid; iframe
@@ -1192,7 +1192,7 @@ private theorem Open.wp_proofG [sync.Assumptions] [ExtSemantics fsExt] [FsSemOk]
   · -- `NoFreelistSync` (`Open.spec`'s options): done, no `hasSyncedFreelist()` call
     have hOW := open_writer (GF := GF) ⊤ B N dbl { p with cs := cs } sp _ Hwok
     rw [hWC, hWfl, hWfli] at hOW
-    imod hOW $$ [Hcore Hpl rwlock Hw Hst Hflo Hsp Hcls Hopn] with #Hbolt
+    imod hOW $$ [Hcore Hpl rwlock Hw Hst Hflo Hsp Hcls Hopn Hwro Hrwh] with ⟨#Hbolt, Hbwr⟩
     · iframe; iframe #
     open_ok
 
@@ -1296,8 +1296,8 @@ private theorem Open.wp_proofGC [sync.Assumptions] [ExtSemantics fsExt] [FsSemOk
     {{ (db : Loc) (err : GoInterface), RET (PairV #db #err); optsAt opts dq o ∗ W ∗
         (∃ x : X, Back x ∗
           ((⌜err = GoInterface.nil⌝ ∗ ∃ (γ : BoltName) (i : Ino), ⌜γ.ns = N ∧ γ.lvl = lv ∧ Good x i⌝ ∗
-              isBolt db γ ∗ boltIno γ i ∗ boltState γ (1 : Qp).half D ∗ boltCloser γ ∗ boltSyncs γ ∗
-              Q γ i ∗ osCommittedO (GF := GF) (Xo x)) ∨
+              isBolt db γ ∗ boltIno γ i ∗ boltState γ (1 : Qp).half D ∗ boltCloser γ ∗ boltWr γ 1 false ∗
+              boltSyncs γ ∗ Q γ i ∗ osCommittedO (GF := GF) (Xo x)) ∨
            ⌜err ≠ GoInterface.nil ∧ Ek⌝)) }} := by
   wp_start as ⟨#Hos, %HN, Hph, Hopts, HW, %Hok, Hlgr⟩
   ihave %Hoptnn := optsAt_nonnull _ _ _ $$ Hopts
@@ -1968,7 +1968,7 @@ private theorem Open.wp_proofGC [sync.Assumptions] [ExtSemantics fsExt] [FsSemOk
     iframe; iframe #
     done
   iunfold lfPost at Hlf
-  icases Hlf with ⟨%fl, %fli, #Hcore, #Hpl, Hw, Hst, Hflo, Hsp, Hcls, Hopn, Hclo, %Hwok⟩
+  icases Hlf with ⟨%fl, %fli, #Hcore, #Hpl, Hw, Hst, Hflo, Hsp, Hcls, Hopn, Hclo, Hwro, Hrwh, %Hwok⟩
   have hWC : (lfW C2 base L { m2 with maps := GMap.singleton base L } xs2 f fd fl fli).C = C2 := rfl
   have hWfl : (lfW C2 base L { m2 with maps := GMap.singleton base L } xs2 f fd fl fli).fl = fl := rfl
   have hWfli : (lfW C2 base L { m2 with maps := GMap.singleton base L } xs2 f fd fl fli).fli = fli :=
@@ -1981,7 +1981,7 @@ private theorem Open.wp_proofGC [sync.Assumptions] [ExtSemantics fsExt] [FsSemOk
   -- `NoFreelistSync` (the options'): done, no `hasSyncedFreelist()` call
   have hOW := open_writer (GF := GF) ⊤ B N dbl p sp _ Hwok
   rw [hWC, hWfl, hWfli] at hOW
-  imod hOW $$ [Hcore Hpl rwlock Hw Hst Hflo Hsp Hcls Hopn] with #Hbolt
+  imod hOW $$ [Hcore Hpl rwlock Hw Hst Hflo Hsp Hcls Hopn Hwro Hrwh] with ⟨#Hbolt, Hbwr⟩
   · iframe; iframe #
   -- success: `db` written under the page pool's protocol, the client's half of the committed data
   ihave Hst' : boltState (GF := GF) ⟨mkGs B, N, B.lvl⟩ (1 : Qp).half D $$ [Hcst]
@@ -2009,9 +2009,9 @@ private theorem Open.wp_proofGC [sync.Assumptions] [ExtSemantics fsExt] [FsSemOk
   isplitr
   · ipureintro; exact ⟨rfl, hBl, hgood⟩
   iframe Hst' HQ HC
-  unfold isBolt boltIno boltCloser
+  unfold isBolt boltIno boltCloser boltWr
   rw [bnsOf_mkGs]
-  iframe Hclo
+  iframe Hclo Hbwr
   isplitr
   · iexact Hbolt
   isplitr
@@ -2600,12 +2600,12 @@ theorem Open.wp_proof [sync.Assumptions]
     iframe
   iexists oc
   iframe Ho
-  icases Hr with (⟨%Hne, %γ, %i, %Hg, Hb, Hi, Hs, Hc, Hy⟩ | %He)
+  icases Hr with (⟨%Hne, %γ, %i, %Hg, Hb, Hi, Hs, Hc, Hw, Hy⟩ | %He)
   · ileft
     isplitr
     · ipureintro; exact Hne
     iexists γ, i
-    iframe Hb Hi Hs Hc Hy
+    iframe Hb Hi Hs Hc Hw Hy
     isplitr
     · ipureintro; exact Hg
     rcases oc with _ | ⟨x, s, i0⟩ <;> (unfold openDur; iempintro)
@@ -2664,12 +2664,12 @@ theorem Open.wp_proof [sync.Assumptions]
     iframe
   iexists oc
   iframe Ho
-  icases Hr with (⟨%Hne, %γ, %i, %Hg, Hb, Hi, Hs, Hc, Hy, HQ, HC⟩ | %He)
+  icases Hr with (⟨%Hne, %γ, %i, %Hg, Hb, Hi, Hs, Hc, Hw, Hy, HQ, HC⟩ | %He)
   · ileft
     isplitr
     · ipureintro; exact Hne
     iexists γ, i
-    iframe Hb Hi Hs Hc Hy HQ
+    iframe Hb Hi Hs Hc Hw Hy HQ
     isplitr
     · ipureintro; exact Hg
     rcases oc with _ | ⟨x, s, i0⟩

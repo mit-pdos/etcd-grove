@@ -152,7 +152,7 @@ theorem Tx.close_w.wp_proof
   icases Hw with ⟨Hcore, %ms', Hmf', Hcells⟩
   iunfold wtxCore at Hcore
   icases Hcore with ⟨#Hpkg, #Hkc, %Hc, #Hreg, Hh, -, -, -, Hdb, -, Hstok⟩
-  obtain ⟨hdb, -, htxn, -, hrootn, -⟩ := Hc
+  obtain ⟨hdb, hrw, htxn, -, hrootn, -⟩ := Hc
   rw [hdb]
   iunfold wdbLive at Hlive
   icases Hlive with ⟨Hcg, Hflo, Hpair, Hrcpt⟩
@@ -168,6 +168,8 @@ theorem Tx.close_w.wp_proof
   icases Hcore' with ⟨#Hdbl, #Ht0, %Ht0, -, #Hos, #Hfix, #Hml, #Hmm, #Hsl, #Hpi, #Hti, -⟩
   ihave #Hrw : sync.isMutex K.db.[DB, go!"rwlock"] (rwR K.B K.db K.p K.sp K.t0) $$ []
   · unfold BC.full isBoltP; icases Hfull with ⟨-, $, -⟩
+  ihave #Hslot : inv (wrN K.N) (wrSlot K.B K.db K.p K.sp K.t0) $$ []
+  · unfold BC.full isBoltP; icases Hfull with ⟨-, -, -, -, $⟩
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
   ihave #Hpkf : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt.internal.freelist $$ []
@@ -202,16 +204,23 @@ theorem Tx.close_w.wp_proof
   · iframe; iframe #
   -- `rwlock` unlocked: the writer side idle
   rw [Qp.half_add_half] at *
-  wp_apply sync.Mutex.wp_Unlock _ (rwR K.B K.db K.p K.sp K.t0) $$ [$Hsync $Hrw $Hrwl Hcls Hcur Hgfl
-    Hgmap Hgout Hgwv Hfli Hop Hwa Hrwtx Hfile Hpath Hdsz Hmf Hosm Hfo Hfd Hmc Hmob Hwc Hwb Hjunk Hst
-    Hflo Hpair Hrcpt]
-  · iunfold rwR
-    ileft
-    iexists w
-    iframe Hcls
+  -- R4-A: the slot held -> pending (`wr_unhold`) before `db.rwtx = nil`, then idle (`wr_unpend`),
+  -- the writer side deposited in it and the share given back
+  imod wr_unhold K.B K.N K.db K.p K.sp K.t0 ⊤ CoPset.subseteq_top tx r _ htxn
+    $$ [Hslot Hreg Hrwtx Hdsz] with ⟨%kk, %nn, Hrwtx, Hdsz, Hwq, %hkk⟩
+  · iframe; iframe #; ipureintro; exact hrw
+  wp_auto
+  imod wr_unpend K.B K.N K.db K.p K.sp K.t0 ⊤ CoPset.subseteq_top r.wq kk nn w _ hkk Hwok
+    $$ [Hslot Hwq Hdsz Hrwtx Hcur Hgfl Hgmap Hgout Hgwv Hfli Hop Hwa Hfile Hpath Hmf Hosm Hfo Hfd Hmc
+      Hmob Hwc Hwb Hjunk Hst Hflo Hpair Hrcpt] with ⟨Htk, Hbw⟩
+  · iframe Hslot Hwq Hdsz Hrwtx
+    iintro Hdsz Hrwtx
     unfold wdbOwn wdbCore wdbCoreG
     iframe
-    try (ipureintro; exact Hwok)
+  wp_apply sync.Mutex.wp_Unlock _ (rwR K.B K.db K.p K.sp K.t0) $$ [$Hsync $Hrw $Hrwl Hcls Htk]
+  · iunfold rwR
+    ileft
+    iframe
   -- the transaction done: its statistics persisted, the invariant's quarter of `tx.db` out
   iunfold statsTok at Hstok
   simp only [Bool.false_eq_true, ↓reduceIte] at *
@@ -240,7 +249,10 @@ theorem Tx.close_w.wp_proof
     wp_auto
     iapply HΦ
     iframe Hch
-    iunfold txDoneDef; iexists s; iexact Hsts
+    isplitl []
+    · iunfold txDoneDef; iexists s; iexact Hsts
+    iexists r.wq; iframe Hbw
+    unfold txWrDef; iexists r; iframe Hreg; ipureintro; exact ⟨hrw, rfl⟩
   · rw [decide_eq_false hsp]
     wp_auto
     wp_apply sync.RWMutex.wp_Lock_guard $$ [$Hsync $Hsl] as ⟨Hsw, HPs⟩
@@ -263,7 +275,10 @@ theorem Tx.close_w.wp_proof
     wp_auto
     iapply HΦ
     iframe Hch
-    iunfold txDoneDef; iexists s; iexact Hsts
+    isplitl []
+    · iunfold txDoneDef; iexists s; iexact Hsts
+    iexists r.wq; iframe Hbw
+    unfold txWrDef; iexists r; iframe Hreg; ipureintro; exact ⟨hrw, rfl⟩
 
 end proof
 
