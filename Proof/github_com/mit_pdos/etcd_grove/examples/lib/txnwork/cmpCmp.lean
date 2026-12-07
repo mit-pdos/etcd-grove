@@ -29,13 +29,16 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Assumptions]
 
-theorem cmpCmp.wp_proof (wp_cmpInt : cmpInt.spec (GF := GF) (hG := hG))
-    (wp_cmpStr : cmpStr.spec (GF := GF) (hG := hG)) :
+theorem cmpCmp.wp_proof (wp_cmpInt : cmpInt.spec (GF := GF) (hG := hG)) (wp_cmpStr : cmpStr.spec (GF := GF) (hG := hG)) :
     cmpCmp.spec (GF := GF) (hG := hG) := by
   intro a b
   wp_start
   simp only [cmpCmpO, compareLex, cmpOn]
   wp_auto
+  wp_apply wp_cmpInt
+  wp_if_destruct <;> first
+    | (rw [then_of_ne _ Hif]; iapply HΦ; itrivial)
+    | rw [then_of_eq _ Hif]
   wp_apply wp_cmpInt
   wp_if_destruct <;> first
     | (rw [then_of_ne _ Hif]; iapply HΦ; itrivial)

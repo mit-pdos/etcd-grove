@@ -1170,6 +1170,15 @@ theorem treeWp_txnStrct (cs : List CmpModel) (ts es : List TxnOp) (tsT esT : VTr
   · iexists fsl, fxs
     iframe HF Hfsl Hfu
 
+
+/-- **The client's put names the lease `0` under `IgnoreLease`** (`putOfOp`; kvscw P5: what
+`checkPutRequest` checks, so the server's `requestOpIs` holds of what the client sends). -/
+theorem putOfOp_wireOk (op : TxnOp) : txn.putWireOk (putOfOp op) := by
+  unfold txn.putWireOk
+  cases op with
+  | putIgnVal k l => cases l <;> simp [putOfOp, txn.putOpOf]
+  | _ => simp [putOfOp, txn.putOpOf]
+
 /-- **A put operation, stored.** -/
 theorem treeWp_reqOpPut (op : TxnOp) (hk : (putOfOp op).key.length < 2 ^ 32)
     (h1 : ∀ o, op ≠ .get o) (h2 : ∀ o, op ≠ .delete o) (h3 : ∀ cs ts es, op ≠ .txn cs ts es)
@@ -1207,7 +1216,9 @@ theorem treeWp_reqOpPut (op : TxnOp) (hk : (putOfOp op).key.length < 2 ^ 32)
       iframe HR
       iright; ileft
       iframe HW Hr
-      ipureintro; exact ⟨rfl, hop.symm⟩
+      isplitr
+      · ipureintro; exact ⟨rfl, hop.symm⟩
+      · ipureintro; exact putOfOp_wireOk _
     · ipureintro; trivial
   | putKeep k v =>
     unfold txn.requestOpIs delWireAtT
@@ -1219,7 +1230,9 @@ theorem treeWp_reqOpPut (op : TxnOp) (hk : (putOfOp op).key.length < 2 ^ 32)
       iframe HR
       iright; ileft
       iframe HW Hr
-      ipureintro; exact ⟨rfl, hop.symm⟩
+      isplitr
+      · ipureintro; exact ⟨rfl, hop.symm⟩
+      · ipureintro; exact putOfOp_wireOk _
     · ipureintro; trivial
   | putIgnVal k l =>
     unfold txn.requestOpIs delWireAtT
@@ -1231,7 +1244,9 @@ theorem treeWp_reqOpPut (op : TxnOp) (hk : (putOfOp op).key.length < 2 ^ 32)
       iframe HR
       iright; ileft
       iframe HW Hr
-      ipureintro; exact ⟨rfl, hop.symm⟩
+      isplitr
+      · ipureintro; exact ⟨rfl, hop.symm⟩
+      · ipureintro; exact putOfOp_wireOk _
     · ipureintro; trivial
 
 mutual
@@ -1470,12 +1485,12 @@ theorem pbTxnRequestT_reqSat : (pbTxnRequestT (GF := GF)).ReqSat := by
     iframe Hp Hfz
     ipureintro; exact Hu
   isplitr
-  · unfold txn.txnRequestIsU txn.txnRequestIs txnWireOk
+  · unfold txn.txnRequestIs0U txn.txnRequestIs0 txnWireOk
     isplitr
     · isplitr
       · isplitr
         · ipureintro; exact Hnn
-        iexact HF
+        iapply txn.txnFieldsIs_weak $$ HF
       iexists tc
       iexact Htu
     isplitr

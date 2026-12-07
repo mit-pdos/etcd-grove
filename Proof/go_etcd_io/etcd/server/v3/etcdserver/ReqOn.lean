@@ -629,10 +629,10 @@ instance infoBoundM_persistent (on : Bool) (s : Loc) (E : apply.AEnv GF) (tok : 
 -- (`putRefusedAt`, `txnRefusedAt`: in `KVRefused.lean`.)
 
 /-- **What a transaction's apply error says of its update** (kvscw P3, #84, 2026-12-05): of a
-plain transaction, if the error is `etcdserver/errors.ErrKeyNotFound`'s, the client's update fired at
+plain transaction (keep-lease puts admitted, `txn.txnPlainK`: kvscw P5), if the error is `etcdserver/errors.ErrKeyNotFound`'s, the client's update fired at
 a state where the transaction is refused (`txnRefusedAt`), with its result `Q` there. -/
 def txnRefusedRes (t : TxnModel) (Q : KVState → IProp GF) (err : GoInterface) : IProp GF :=
-  iprop(⌜txn.txnPlain t⌝ →
+  iprop(⌜txn.txnPlainK t⌝ →
     txn.errVarIs go_etcd_io.etcd.server.v3.etcdserver.errors.ErrKeyNotFound err -∗
       ∃ σ : KVState, Q σ ∗ ⌜txnRefusedAt t σ⌝)
 
@@ -1094,13 +1094,14 @@ theorem rqShape_put (lm : lease.Mode) (rq : apply.IRRModel) (hk : apply.dispatch
 /-- A transaction's shape at any lease mode, from its transaction's (`txn.TxnPre_of` needs only
 `txnShape`). -/
 theorem rqShape_txnL (lm : lease.Mode) (rq : apply.IRRModel) (hk : apply.dispatchKind rq = .txn)
-    (ht : ∀ t, rq.txn = some t → txn.txnShape t) (hn : ∀ t, rq.txn = some t → txn.txnKeysNodup t) :
+    (ht : ∀ t, rq.txn = some t → txn.txnShape t) (hn : ∀ t, rq.txn = some t → txn.txnKeysNodup t)
+    (hz : ∀ tw, rq.txnW = some tw → tw.wireOk) :
     rqShape lm rq := by
   refine ⟨fun on => ⟨by rw [hk]; decide, by rw [hk]; intro h; cases h⟩, fun log hs => ?_⟩
   unfold rqSmall at hs
   unfold apply.rqOk
   rw [hk] at hs ⊢
-  intro t ht'
+  refine ⟨fun t ht' => ?_, hz⟩
   exact ⟨txn.TxnPre_of log t (ht t ht') (hs t ht').1, (hs t ht').1.1, hn t ht', (hs t ht').2⟩
 
 /-- A grant's shape where the mode admits it. -/
@@ -1298,7 +1299,7 @@ theorem txnLeaseLive_of_tie (st : auth.AuthState) (lb : mvcc.Log) (lt : LeaseTab
   rcases hex with hpc | hlx
   · unfold plainCover at hpc
     rw [hk] at hpc
-    exact txnPathsLeaseOk_of_plain _ _ _ _ (hpc.2.2 _ htx)
+    exact txn.pathsLeaseOk_plainK _ _ _ (txn.txnPlainK_branch _ _ (hpc.2.2.1 _ htx))
   · unfold apply.leaseExactL at hlx
     rw [hk] at hlx
     exact (hlx _ htx).1 hne
@@ -1698,7 +1699,7 @@ theorem irrTxn_kind (tw : txn.TxnModelW) : apply.dispatchKind (irrTxn tw) = .txn
 (`txnPermit_reqPropOk`'s), for its wire transaction `tw`. -/
 theorem txnPermitOn_reqPropOk (γ : ServerRaftNames) (γk : KVNames)
     (Gb Gb' : apply.HeaderModel → IProp GF) (tw : txn.TxnModelW) (Q : KVState → IProp GF)
-    (γc : GName) (hb : ∀ hm, Gb' hm ⊢ Gb hm) :
+    (γc : GName) (hb : ∀ hm, Gb' hm ⊢ Gb hm) (hz : tw.wireOk) :
     txnPermitOn (GF := GF) γ γk Gb tw.toModel Q ⊢
       reqPropOkM true γ γk Gb' (irrTxn tw) (txnQhOn γk tw γc Q) := by
   unfold txnPermitOn
@@ -1720,8 +1721,10 @@ theorem txnPermitOn_reqPropOk (γ : ServerRaftNames) (γk : KVNames)
     · have hpl : plainCover (irrTxn tw) := by
         unfold plainCover
         rw [hk]
-        refine ⟨hns, hna, ?_⟩
-        intro t' h; simp only [irrTxn_txn, Option.some.injEq] at h; subst h; exact Hp
+        refine ⟨hns, hna, ?_, ?_⟩
+        · intro t' h; simp only [irrTxn_txn, Option.some.injEq] at h; subst h
+          exact txn.txnPlainK_of_plain _ Hp
+        · intro tw' h; simp only [irrTxn, Option.some.injEq] at h; subst h; exact hz
       exact Or.inl (plainReqL_of_plainReq _ _ ⟨hpl, putgetKind_kv _ (by simp only [hk]; simp)⟩)
     · refine Or.inl (Or.inr ⟨Hl, hns, hna, Or.inr ⟨hk, fun t' h => ?_⟩⟩)
       simp only [irrTxn_txn, Option.some.injEq] at h; subst h; exact Hp
@@ -1729,6 +1732,7 @@ theorem txnPermitOn_reqPropOk (γ : ServerRaftNames) (γk : KVNames)
   have hs : rqShape γk.lm (irrTxn tw) := rqShape_txnL _ _ hk (fun t' h => by
     simp only [irrTxn_txn, Option.some.injEq] at h; subst h; exact Ht.2.1) (fun t' h => by
     simp only [irrTxn_txn, Option.some.injEq] at h; subst h; exact Ht.2.2)
+    (fun tw' h => by simp only [irrTxn, Option.some.injEq] at h; subst h; exact hz)
   have hq : txnQhOn (GF := GF) γk tw γc Q =
       fun hm => grantedRes γk (apply.withHeader (irrTxn tw) hm) γc Q := rfl
   rw [hq]
@@ -1761,10 +1765,13 @@ theorem txnPermitOn_mono (γ : ServerRaftNames) (γk : KVNames)
 /-- **What a writing transaction `t` needs, in the auth mode `on`**: `txnPermit`'s (plain, its shape; auth-lease S3b: with auth on at the revocable lease mode, plain but for its puts'
 leases), and with auth on (`⌜on = true⌝ → …`) the update's grant under
 the caller's binding `Gb` (`writeGrantG`) told at the log `L₀` the caller saw. Off, it is
-`txnPermit` (`txnPermitM_false`, `txnPermit_of_false`); on, `txnPermitOn` (`txnPermitM_true`). -/
+`txnPermit` (`txnPermitM_false`, `txnPermit_of_false`); on, `txnPermitOn` (`txnPermitM_true`).
+(kvscw P5, #84, 2026-12-06) Off, a put may also keep the key's lease (`txn.txnPlainK`, coordinator-E's
+ruling (ii): keyed to the deployment's auth setting being off); on, as before. -/
 def txnPermitM (on : Bool) (γ : ServerRaftNames) (γk : KVNames) (Gb : apply.HeaderModel → IProp GF)
     (t : TxnModel) (Q : KVState → IProp GF) : IProp GF :=
-  iprop(⌜(txn.txnPlain t ∨ (on = true ∧ γk.lm = .revocable ∧ txnPlainL t)) ∧
+  iprop(⌜(txn.txnPlain t ∨ (on = false ∧ txn.txnPlainK t) ∨
+        (on = true ∧ γk.lm = .revocable ∧ txnPlainL t)) ∧
       txn.txnShape t ∧ txn.txnKeysNodup t⌝ ∗
     ∃ L₀ : List EntryModel, srvReqLogLb γ L₀ ∗
       kvAu1G γk (kvOpStep (.txn t)) (fun σ => iprop(⌜on = true⌝ → ∃ tw : txn.TxnModelW,
@@ -1779,7 +1786,7 @@ theorem txnPermitM_false (γ : ServerRaftNames) (γk : KVNames) (Gb : apply.Head
   imod srvReqLogLb_nil γ with #HL
   imodintro
   isplitr
-  · ipureintro; exact ⟨Or.inl Ht.1, Ht.2⟩
+  · ipureintro; exact ⟨Or.inr (Or.inl ⟨rfl, Ht.1⟩), Ht.2⟩
   iexists []
   iframe HL
   iapply kvAu1_G $$ Hau
@@ -1793,7 +1800,8 @@ theorem txnPermit_of_false (γ : ServerRaftNames) (γk : KVNames) (Gb : apply.He
   isplitr
   · ipureintro
     refine ⟨?_, Ht.2⟩
-    rcases Ht.1 with h | ⟨h, -⟩
+    rcases Ht.1 with h | ⟨-, h⟩ | ⟨h, -⟩
+    · exact txn.txnPlainK_of_plain _ h
     · exact h
     · cases h
   have hG : kvAu1G (GF := GF) γk (kvOpStep (.txn t)) (fun σ => iprop(⌜false = true⌝ →
@@ -1814,8 +1822,9 @@ theorem txnPermitM_true (γ : ServerRaftNames) (γk : KVNames) (Gb : apply.Heade
     isplitr
     · ipureintro
       refine ⟨?_, Ht.2⟩
-      rcases Ht.1 with h | ⟨-, h⟩
+      rcases Ht.1 with h | ⟨h, -⟩ | ⟨-, h⟩
       · exact Or.inl h
+      · cases h
       · exact Or.inr h
     iexists L₀
     iframe HL₀
@@ -1826,7 +1835,7 @@ theorem txnPermitM_true (γ : ServerRaftNames) (γk : KVNames) (Gb : apply.Heade
       refine ⟨?_, Ht.2⟩
       rcases Ht.1 with h | h
       · exact Or.inl h
-      · exact Or.inr ⟨rfl, h⟩
+      · exact Or.inr (Or.inr ⟨rfl, h⟩)
     iexists L₀
     iframe HL₀
     iapply (kvAu1G_mono γk _ _ _ Q (fun σ => by iintro H; iapply H; ipureintro; rfl)) $$ Hau
@@ -1874,7 +1883,7 @@ theorem txnKn_of_appliedErrM (on : Bool) (E : apply.AEnv GF) (ρ : ReqNames) (tw
       ∃ (L : List EntryModel) (lb : mvcc.Log) (skip : Bool), □ Q' L ∗
         ⌜modelOutM on ρ.kv (apply.withHeader (irrTxn tw) hm) L lb
             (.dispatched (.rejected .backend) skip) ∧
-          (txn.txnPlain tw.toModel → ¬ txn.PathsIgnOk (mvcc.stateAfter lb)
+          (txn.txnPlainK tw.toModel → ¬ txn.PathsIgnOk (mvcc.stateAfter lb)
             (tw.toModel.branch (txn.txnOk (mvcc.stateAfter lb) tw.toModel)))⌝ := by
   iintro #Pa #Pe #Hkn H
   subst hk
@@ -1990,7 +1999,7 @@ theorem txnRefusedRes_intro (on : Bool) (E : apply.AEnv GF) (ρ : ReqNames) (tw 
   icases CK with ⟨%xk, #HK, -⟩
   by_cases hk : err = interface.mkOk
       (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #xk
-  · by_cases hl : txn.txnPlain tw.toModel
+  · by_cases hl : txn.txnPlainK tw.toModel
     · ihave Hp := persistent_entails_left
         (P := iprop(isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗
           isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.errors ∗
@@ -2001,7 +2010,7 @@ theorem txnRefusedRes_intro (on : Bool) (E : apply.AEnv GF) (ρ : ReqNames) (tw 
         (Q := iprop(∃ (L : List EntryModel) (lb : mvcc.Log) (skip : Bool), □ Q' L ∗
           ⌜modelOutM on ρ.kv (apply.withHeader (irrTxn tw) hm) L lb
               (.dispatched (.rejected .backend) skip) ∧
-            (txn.txnPlain tw.toModel → ¬ txn.PathsIgnOk (mvcc.stateAfter lb)
+            (txn.txnPlainK tw.toModel → ¬ txn.PathsIgnOk (mvcc.stateAfter lb)
               (tw.toModel.branch (txn.txnOk (mvcc.stateAfter lb) tw.toModel)))⌝))
         (by
           iintro ⟨#Pa, #Pe, #Hkn, H⟩

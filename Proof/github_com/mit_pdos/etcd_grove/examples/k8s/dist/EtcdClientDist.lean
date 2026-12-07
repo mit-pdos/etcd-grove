@@ -239,7 +239,7 @@ theorem distEtcd_laws [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumption
     · iframe Hobj
       iframe #
       isplitr
-      · ipureintro; exact ⟨hp, hin⟩
+      · ipureintro; exact client.txnCommitPre_of_plain _ hp hin
       isplitr
       · ipureintro; exact fun _ => KVOp.inWO_none _
       isplitl [Hau1]
@@ -248,7 +248,7 @@ theorem distEtcd_laws [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumption
         iright; iright; iright
         isplitr
         · ipureintro
-          exact ⟨hro, ⟨(linkv.txnPlain_txnOf _ _ _).1, (linkv.txnPlain_txnOf _ _ _).2⟩⟩
+          exact ⟨hro, txn.txnPlainK_of_plain _ (linkv.txnPlain_txnOf _ _ _)⟩
         iunfold kvOpAu1 at Hau1
         iunfold kvAu1 at Hau1
         iexact Hau1

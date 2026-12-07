@@ -1,6 +1,6 @@
 /- Lean-first (no Rocq counterpart).
-`encTOp(e, x)` (`examples/etcd/dist/kvremote`): appends a transaction operation's encoding, every field in order in `enc`'s
-encodings (`tOpBytes`), to the encoder's bytes.
+
+`encTOp(e, x)` (kvremote.go): appends `tOpBytes x`. Changed: the type's new fields.
 -/
 module
 
@@ -14,13 +14,14 @@ namespace Perennial
 namespace github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote
 
 open Iris Iris.BI github_com.mit_pdos.etcd_grove.examples.etcd.dist.enc
-open github_com.mit_pdos.etcd_grove.examples.lib.txnwork
+open github_com.mit_pdos.etcd_grove.examples.lib.txnwork EtcdGrove.etcd_txnlin
 
 section spec
 variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.Assumptions]
+variable [tw_sem : github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Assumptions]
 
 /-- See the file header. -/
 abbrev encTOp.spec : Prop :=

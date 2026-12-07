@@ -1842,7 +1842,14 @@ abbrev rpctypesInit : IProp GF :=
     (∃ x : go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError,
       globalAddr go_etcd_io.etcd.api.v3.v3rpc.rpctypes.ErrTooManyOps ↦□
         interface.mkOk go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty #x ∗
-      ⌜x.desc' = go!"etcdserver: too many operations in txn request"⌝))
+      ⌜x.desc' = go!"etcdserver: too many operations in txn request"⌝) ∗
+    -- (kvscw-tw20, #84, 2026-12-06) `ErrInvalidSortOption` (`Error(ErrGRPCInvalidSortOption)`), the
+    -- one error `kv.Do` makes itself (a get's sort option out of the enumerations' range): an
+    -- `EtcdError` grpc's `status` accepts (`sortNamesOk_of_init`, `client/v3/SortNamesInit.lean`)
+    (∃ x : go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError,
+      globalAddr go_etcd_io.etcd.api.v3.v3rpc.rpctypes.ErrInvalidSortOption ↦□
+        interface.mkOk go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty #x ∗
+      statusErrOk (interface.mkOk go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty #x)))
 
 instance rpctypes_is_pkg_init_inst :
     IsPkgInit (IProp GF) pkg_id.go_etcd_io.etcd.api.v3.v3rpc.rpctypes :=
@@ -1898,7 +1905,7 @@ theorem descIs_rpctypesErrTooManyOps [go_etcd_io.etcd.api.v3.v3rpc.rpctypes.Etcd
       (globalAddr go_etcd_io.etcd.api.v3.v3rpc.rpctypes.ErrTooManyOps ↦□ err : IProp GF) -∗
       descIs err m -∗ ⌜m = tooManyOpsDesc⌝ := by
   iintro Hri
-  icases Hri with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #H⟩
+  icases Hri with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #H, -⟩
   unfold tooManyOpsDesc
   iapply descIs_of_etcdErrorVar $$ H
 

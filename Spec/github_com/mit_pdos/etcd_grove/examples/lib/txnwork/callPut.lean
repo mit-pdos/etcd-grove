@@ -1,13 +1,17 @@
 /- Lean-first (no Rocq counterpart).
 
-`callPut(cli, key, val)` (etcd_txnlin.go): a put of `key ↦ val` through `New`'s client `cli`
-that sends a write at most once, with an update fired at most once: the failed call's output
-(`errOut`), or the reply's at the state `σ` the update fired at (`Q σ`): `σ`'s next revision.
+`callPut(cli, key, val, ign)` (txnwork.go): a put of `key ↦ val` with the flags `ign` (`putOpts(ign)`:
+`IgnoreValue`, `IgnoreLease`; a word `Gen` draws, `0 ≤ ign < 4`) through a KV client of `γ` that sends a
+write once (`kvCli`), in a context with the request timeout, with the caller's update of `γ`'s state by
+the put the client sends, fired at most once: an unknown outcome's output (`errOutM`), or, for the
+state `σ` the update fired at (`Q σ`), the Go model's output of the put at `σ` (`mrun` of `putIn` at
+`gstOf σ`: the next revision, or the key-not-found refusal `Fail 1` when the server refuses the put at
+`σ`, `mrunL_putIn`). The request fits a gRPC message (`opSizeOk`). Restated 2026-12-06 (kvscw, #84)
+over the extended model (until then `linkv.putOp`'s plain put and `clientWriteOnce`'s client).
 -/
 module
 
-public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Calls
-public import Proof.go_etcd_io.etcd.client.v3.TimeoutCtx
+public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.CallDefs
 
 @[expose] public section
 
@@ -28,19 +32,18 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Assu
 
 /-- See the file header. -/
 abbrev callPut.spec : Prop :=
-  ∀ (cl : Loc) (ms : List (client.SrvAt GF))
-    (V : client.WEnv GF),
+  ∀ (cl api : Loc) (γ : KVNames) (key val : GoString) (ign : w64) (Q : KVState → IProp GF),
   errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty →
-  ∀ (key val : GoString) (Q : KVState → IProp GF), key.length ≤ inMax → val.length ≤ inMax →
-  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.txnwork ∗ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ (isNewClient cl (ms.map client.SrvAt.addr) V ∗
-      client.clientWriteOnce cl (ms.map client.SrvAt.addr) ∗
-      ([∗list] x ∈ ms, client.kvRegsAt x) ∗
-      ([∧list] x ∈ ms, kvOpAu1 x.γr.kv (.put (linkv.putOp key val)) Q)) }}
-    (App (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.txnwork.callPut)) (Val #cl))
-      (Val #key)) (Val #val))
-  {{ (y : Output), RET #y; levelTok 0 ∗ (⌜y = errOut⌝ ∨
-      ∃ σ : KVState, Q σ ∗
-        ⌜y = { zOut with Rev' := W64 ((σ.rev + 1 : Nat) : Int) } ∧ kvRevFits (σ.rev + 1)⌝) }}
+  0 ≤ sint.Z ign ∧ sint.Z ign < 4 → opSizeOk (opPutModel key val (putOptsM ign)) →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.txnwork ∗
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ (kvCli cl api γ ∗
+      AU <{ ∃∃ (σ : KVState), etcdKV γ σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
+        <{ etcdKV γ (kvOpStep (.put (putWireOf (opPutModel key val (putOptsM ign)))) σ) ∗ ⌜kvRoom σ⌝,
+          COMM Q σ }>) }}
+    (App (App (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.txnwork.callPut)) (Val #cl))
+      (Val #key)) (Val #val)) (Val #ign))
+  {{ (y : Output), RET #y; levelTok 0 ∗ (⌜y = errOutput⌝ ∨
+      ∃ σ : KVState, Q σ ∗ outOwn y (mrunL (putIn key val ign) (gstOf σ)).2.1) }}
 
 end spec
 

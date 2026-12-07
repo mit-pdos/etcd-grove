@@ -50,6 +50,7 @@ module
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.lintest.Base
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.lintest.LinTheory
 public import Perennial.ProgramLogic.AtomicFupd
+public import Perennial.Ghost.SavedProp
 
 @[expose] public section
 
@@ -135,29 +136,258 @@ theorem genSpecB_mono (f : GoFunc) (inOk : GoInterface → IProp GF) (n m : Int)
   · ipureintro; exact ⟨Hid.1, by omega⟩
   · iexact HΦ
 
+/-! ## The model family (D1, kv scw, 2026-12-06)
+
+An operation's values may hold pointers (txnwork's `Input`/`Output` hold slices), so porcupine's
+pure model can read them only through a table of the operations' decodings, chosen once the run is
+over (as k8s's `realMS L`, at check time): `LinFam`. The library is linearized against a model `M`
+on decoded operations `D`: at its linearization point it commits a decoding `d` (the output's
+pointers may not exist yet), and returns an output `o` with `dOk i o d` (persistent: e.g. `i` and
+`o` hold `d`, read-only). The checker's model is the family `S L` over tables `L : T`; `tab`: the
+decodings of any operations, each with its `dOk`, fit one table `L`, at which `S L` steps each
+operation as `M` steps its decoding and has its `ioOk`. `init`: every `S L` starts where `M` does.
+A run with one model `S` is the constant family `LinFam.const S` (`D := OpV`, one table). -/
+
+/-- **A model family** (see above). -/
+structure LinFam (GF : BundledGFunctors) (σ : Type) where
+  D : Type
+  D_countable : Pos.Countable D
+  M : SeqModel σ D
+  dOk : GoInterface → GoInterface → D → IProp GF
+  dOk_pers : ∀ i o d, Persistent (dOk i o d)
+  T : Type
+  S : T → ModelSpec GF σ
+  init : ∀ L, (S L).M.init = M.init
+  tab : ∀ ds : List (OpV × D), ([∗list] e ∈ ds, dOk e.1.1 e.1.2 e.2) ⊢
+    ∃ L : T, ⌜∀ e ∈ ds, ∀ s, (S L).M.step s e.1 = M.step s e.2⌝ ∗
+      [∗list] e ∈ ds, (S L).ioOk e.1.1 e.1.2
+  /-- **The model's states, ordered** (`le s t`: every decoding `s` allows, `t` allows, to a larger
+  state; `mono`): a library commits a state `s'` before its answer exists (`decApplySpec`), and the
+  answer, once chosen, steps the model to a state at least `s'`. By default equality (a model whose
+  next state the operation's input fixes). A model of sets of configurations (txnwork's `tSeq`, whose
+  next state keeps the configurations the answer is valid at) orders them by inclusion. -/
+  le : σ → σ → Prop := Eq
+  le_refl : ∀ s, le s s := by intro s; rfl
+  le_trans : ∀ a b c, le a b → le b c → le a c := by
+    intro a b c h1 h2; exact h1.trans h2
+  mono : ∀ s t d u, le s t → M.step s d = some u → ∃ u', M.step t d = some u' ∧ le u u' := by
+    intro s t d u h hs; subst h; exact ⟨u, hs, rfl⟩
+
+instance LinFam.countable (F : LinFam GF σ) : Pos.Countable F.D := F.D_countable
+
+instance LinFam.dOk_persistent (F : LinFam GF σ) (i o : GoInterface) (d : F.D) :
+    Persistent (F.dOk i o d) := F.dOk_pers i o d
+
+/-- The decodings' `dOk` facts. -/
+def decsOk (F : LinFam GF σ) (ds : List (OpV × F.D)) : IProp GF :=
+  iprop([∗list] e ∈ ds, F.dOk e.1.1 e.1.2 e.2)
+
+instance decsOk_persistent (F : LinFam GF σ) (ds : List (OpV × F.D)) :
+    Persistent (decsOk F ds) := by
+  unfold decsOk; infer_instance
+
+/-- The model on operations with their decodings: it steps as `M` steps the decoding. -/
+def liftM {D : Type} (M : SeqModel σ D) : SeqModel σ (OpV × D) where
+  init := M.init
+  step s x := M.step s x.2
+
+/-- The decodings `d` valid for a commit from `p.1` to `p.2` (`decApplySpec`'s return: `d` steps the
+model from `p.1` to a state at least `p.2`). -/
+def validFor (F : LinFam GF σ) (p : σ × σ) (d : F.D) : Prop :=
+  ∃ u, F.M.step p.1 d = some u ∧ F.le p.2 u
+
+/-- **The model on `runClient`'s records** (`decApplySpec`): a record is an operation with its decoding
+(`.inl d`, stepped as `F.M` steps `d`), or, between the operation's commit and its return, a key `k`
+(`.inr k`) of the states `P k = (s, s')` it committed from and to, which steps any state at least `s`
+to `s'`. The log runs to a state at least the library's (`linInvP`): a record's decoding, swapped in at
+return, steps to a state at least `s'` (`validFor`, `F.mono`). (The states are kept in `P`, a function
+the invariant holds, and not in the record: a client's records are ghost state, whose values must be
+countable.) -/
+def liftP (F : LinFam GF σ) (P : Nat → σ × σ) : SeqModel σ (OpV × (F.D ⊕ Nat)) where
+  init := F.M.init
+  step s x := match x.2 with
+    | .inl d => F.M.step s d
+    | .inr k => by classical exact if F.le (P k).1 s then some (P k).2 else none
+
+/-- A record with its decoding, as `runClient`'s ghost log keeps it (`liftP`). -/
+def inlRec {D : Type} (q : (OpV × D) × w64) : (OpV × (D ⊕ Nat)) × w64 :=
+  ((q.1.1, .inl q.1.2), q.2)
+
+/-- A library operation, logically atomic against the family's model on decodings, lent the calling
+goroutine's thread token: at its linearization point it takes the state from `s` to `s'`, before its
+answer exists; it returns an output `o` and a decoding `d` with `F.dOk i o d` that the model steps
+from `s` (the state it committed at) to a state at least `s'` (`F.le`: at the default, exactly `s'`).
+An answer chosen after the commit: a range's reply, whose order of a sort's ties etcd fixes after
+the read (`txn.srvRangeOk`), is valid at the committed state only. (Until 2026-12-06 it committed the
+decoding itself, `decApplySpecC`, which gives it: `decApplySpecC_A`.) -/
+def decApplySpec (F : LinFam GF σ) (inOk : GoInterface → IProp GF) (libState : σ → IProp GF)
+    (Eapp : CoPset) (f : GoFunc) : IProp GF :=
+  iprop(∀ i : GoInterface,
+    {{ inOk i ∗ threadTok }} <<{ ∀∀ s, libState s }>> (App (Val #f) (Val #i)) @@ Eapp
+    <<{ ∃∃ s', libState s' }>>
+    {{ (o : GoInterface) (d : F.D), RET #o;
+        F.dOk i o d ∗ ⌜∃ u, F.M.step s d = some u ∧ F.le s' u⌝ ∗ threadTok }})
+
+instance decApplySpec_persistent (F : LinFam GF σ) (inOk : GoInterface → IProp GF)
+    (libState : σ → IProp GF) (Eapp : CoPset) (f : GoFunc) :
+    Persistent (decApplySpec F inOk libState Eapp f) := by
+  unfold decApplySpec; infer_instance
+
+/-- **`decApplySpec`'s form committing the decoding** (its form until 2026-12-06): at its
+linearization point it commits a decoding `d` the model steps, and it returns an output `o` with
+`F.dOk i o d`. Kept for the libraries whose answer exists at their linearization point, which prove
+this form and get `decApplySpec` from it (`decApplySpecC_A`): every `applySpec` library, through
+`applySpec_constC` (lintest's `counter`, `logkv*`, KvRaft's `kvcheck`, RaftWitness's `kvwitness`,
+k8s's `etcd3` and `dist`), and, in its client-indexed form (`perclient`'s `decApplySpecId`), remote's
+node 0, from `Do`'s prophecy of the reply's bytes. -/
+def decApplySpecC (F : LinFam GF σ) (inOk : GoInterface → IProp GF) (libState : σ → IProp GF)
+    (Eapp : CoPset) (f : GoFunc) : IProp GF :=
+  iprop(∀ i : GoInterface,
+    {{ inOk i ∗ threadTok }} <<{ ∀∀ s, libState s }>> (App (Val #f) (Val #i)) @@ Eapp
+    <<{ ∃∃ s' d, libState s' ∗ ⌜F.M.step s d = some s'⌝ }>>
+    {{ (o : GoInterface), RET #o; F.dOk i o d ∗ threadTok }})
+
+instance decApplySpecC_persistent (F : LinFam GF σ) (inOk : GoInterface → IProp GF)
+    (libState : σ → IProp GF) (Eapp : CoPset) (f : GoFunc) :
+    Persistent (decApplySpecC F inOk libState Eapp f) := by
+  unfold decApplySpecC; infer_instance
+
+/-- Committing the decoding gives `decApplySpec` (the answer, chosen at the commit, steps to `s'`). -/
+theorem decApplySpecC_A (F : LinFam GF σ) (inOk : GoInterface → IProp GF)
+    (libState : σ → IProp GF) (Eapp : CoPset) (f : GoFunc) :
+    decApplySpecC F inOk libState Eapp f ⊢ decApplySpec F inOk libState Eapp f := by
+  iintro #Ha
+  unfold decApplySpec
+  iintro %i !> %Φ Hpre HAU
+  iunfold decApplySpecC at Ha
+  iapply Ha $$ %i Hpre
+  inext
+  imod HAU with ⟨%s, Hlib, Hk⟩
+  imodintro
+  iexists s
+  iframe Hlib
+  iintro %s' %d ⟨Hlib, %Hstep⟩
+  imod Hk $$ %s' Hlib with Hk
+  imodintro
+  iintro %o ⟨Hd, Htt⟩
+  iapply Hk $$ %o %d
+  iframe Hd Htt
+  ipureintro
+  exact ⟨s', Hstep, F.le_refl s'⟩
+
+theorem const_tab (S : ModelSpec GF σ) : ∀ ds : List (OpV × OpV),
+    ([∗list] e ∈ ds, iprop(⌜∀ s, S.M.step s (e.1.1, e.1.2) = S.M.step s e.2⌝ ∗
+      S.ioOk e.1.1 e.1.2)) ⊢
+    ⌜∀ e ∈ ds, ∀ s, S.M.step s e.1 = S.M.step s e.2⌝ ∗ [∗list] e ∈ ds, S.ioOk e.1.1 e.1.2
+  | [] => by
+    iintro -
+    isplitr
+    · ipureintro; intro e he; cases he
+    · iapply (BigSepL.bigSepL_nil (PROP := IProp GF)).2; iempintro
+  | e :: ds => by
+    iintro H
+    icases BigSepL.bigSepL_cons.1 $$ H with ⟨⟨%h1, Hio⟩, H⟩
+    icases const_tab S ds $$ H with ⟨%h2, H⟩
+    isplitr
+    · ipureintro
+      intro x hx
+      rcases List.mem_cons.1 hx with rfl | hx
+      · exact h1
+      · exact h2 x hx
+    · iapply BigSepL.bigSepL_cons.2
+      iframe
+
+/-- **The constant family**: one model `S`, decoding each operation as itself; `dOk i o d`: the
+model cannot tell `(i, o)` from `d`, and `S.ioOk i o`. -/
+abbrev LinFam.const (S : ModelSpec GF σ) : LinFam GF σ where
+  D := OpV
+  D_countable := inferInstance
+  M := S.M
+  dOk i o d := iprop(⌜∀ s, S.M.step s (i, o) = S.M.step s d⌝ ∗ S.ioOk i o)
+  dOk_pers _ _ _ := by infer_instance
+  T := Unit
+  S _ := S
+  init _ := rfl
+  tab ds := by
+    iintro H
+    iexists ()
+    iapply const_tab S ds
+    iexact H
+
+/-- `applySpec S` is `decApplySpecC` at the constant family. -/
+theorem applySpec_constC (S : ModelSpec GF σ) (inOk : GoInterface → IProp GF)
+    (libState : σ → IProp GF) (Eapp : CoPset) (f : GoFunc) :
+    applySpec S inOk libState Eapp f ⊢ decApplySpecC (LinFam.const S) inOk libState Eapp f := by
+  iintro #Ha
+  unfold decApplySpecC
+  iintro %i !> %Φ Hpre HAU
+  iunfold applySpec at Ha
+  iapply Ha $$ %i Hpre
+  inext
+  imod HAU with ⟨%s, Hlib, Hk⟩
+  imodintro
+  iexists s
+  iframe Hlib
+  iintro %s' %o ⟨Hlib, %Hstep⟩
+  imod Hk $$ %s' %(i, o) [Hlib] with Hk
+  · iframe; ipureintro; exact Hstep
+  imodintro
+  iintro %o' ⟨%Heq, Hio, Htt⟩
+  iapply Hk
+  iframe Htt
+  dsimp only [LinFam.const]
+  iframe Hio
+  ipureintro
+  exact Heq
+
+/-- `applySpec S` is `decApplySpec` at the constant family (statement unchanged). -/
+theorem applySpec_const (S : ModelSpec GF σ) (inOk : GoInterface → IProp GF)
+    (libState : σ → IProp GF) (Eapp : CoPset) (f : GoFunc) :
+    applySpec S inOk libState Eapp f ⊢ decApplySpec (LinFam.const S) inOk libState Eapp f :=
+  (applySpec_constC S inOk libState Eapp f).trans (decApplySpecC_A _ _ _ _ _)
+
 end defs
+
+section defsLC
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable {σ : Type}
+
+/-- `isModel S m` is the constant family's. -/
+theorem isModel_const (S : ModelSpec GF σ) (m : Model) :
+    isModel S m ⊢ □ ∀ L : (LinFam.const S).T, isModel ((LinFam.const S).S L) m := by
+  iintro #H
+  imodintro
+  iintro %L
+  dsimp only [LinFam.const]
+  iexact H
+
+end defsLC
 
 /-! ## The ghost log -/
 
 section ghost
 variable [GooseExts]
 
-/-- A client's ghost value: its records (an operation's input and output, and the clock's
-value at its linearization point) and the last value it read from the clock. -/
-abbrev ClientV := List (OpV × w64) × w64
+/-- A client's ghost value: its records (an operation's value `α`: its input and output with their
+decoding, `OpV × F.D`; and the clock's value at its linearization point) and the last value it read
+from the clock. -/
+abbrev ClientV (α : Type) := List (α × w64) × w64
 
 /-- Client `c`'s records as log entries. -/
-def toRecs (c : Nat) (Lc : List (OpV × w64)) : List (LinRec OpV) :=
+def toRecs {α : Type} (c : Nat) (Lc : List (α × w64)) : List (LinRec α) :=
   clientRecs c (Lc.map fun p => (p.1, sint.Z p.2))
 
 /-- Client `c`'s records in the ghost map (none if `c` is not there). -/
-def recsOf (Ls : GMap Nat ClientV) (c : Nat) : List (OpV × w64) :=
+def recsOf {α : Type} (Ls : GMap Nat (ClientV α)) (c : Nat) : List (α × w64) :=
   ((Ls.lookup c).map Prod.fst).getD []
 
 /-- What the invariant knows of the library's state `s`, the clock's value `t`, the log `L`
 and the clients' ghost values `Ls`, for `n` clients (see the file header). -/
-structure InvOk {σ : Type} (M : SeqModel σ OpV) (n : Nat) (s : σ) (t : w64)
-    (L : List (LinRec OpV)) (Ls : GMap Nat ClientV) : Prop where
+structure InvOk {σ α : Type} (M : SeqModel σ α) (n : Nat) (s : σ) (t : w64)
+    (L : List (LinRec α)) (Ls : GMap Nat (ClientV α)) : Prop where
   runs : run M M.init (L.map LinRec.io) = some s
   sorted : L.Pairwise fun a b => a.τ ≤ b.τ
   le_t : ∀ e ∈ L, e.τ ≤ sint.Z t
@@ -174,23 +404,49 @@ def ClientOk (id : w64) (hc : List Operation) (Lc : List (OpV × w64)) : Prop :=
     o.ClientId' = id ∧ (o.Input', o.Output') = p.1 ∧ sint.Z o.Call' ≤ sint.Z p.2 ∧
       sint.Z p.2 ≤ sint.Z o.Return'
 
+/-- A record without its decoding. -/
+def prjRec {D : Type} (q : (OpV × D) × w64) : OpV × w64 := (q.1.1, q.2)
+
 end ghost
 
 section inv
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable {σ : Type}
+variable {σ α : Type} [Pos.Countable α]
 
 /-- `Run`'s invariant (see the file header). -/
-abbrev linInv (M : SeqModel σ OpV) (libState : σ → IProp GF) (clockVal : w64 → IProp GF)
+abbrev linInv (M : SeqModel σ α) (libState : σ → IProp GF) (clockVal : w64 → IProp GF)
     (n : Nat) (γ : GName) : IProp GF :=
-  iprop(∃ (s : σ) (t : w64) (L : List (LinRec OpV)) (Ls : GMap Nat ClientV),
+  iprop(∃ (s : σ) (t : w64) (L : List (LinRec α)) (Ls : GMap Nat (ClientV α)),
     libState s ∗ clockVal t ∗ ghostMapAuth γ 1 Ls ∗ ⌜InvOk M n s t L Ls⌝)
 
 /-- Client `c`'s ghost value. -/
-abbrev clientTok (γ : GName) (c : Nat) (v : ClientV) : IProp GF :=
+abbrev clientTok (γ : GName) (c : Nat) (v : ClientV α) : IProp GF :=
   ghostMapElem γ c (DFrac.own 1) v
+
+/-- A log record of `runClient`'s (`liftP`), between its commit and its return (`.inr k`): the saved
+predicate `k` holds the decodings valid for its commit, `P k` (`validFor`), for the client to show, at
+return, that its decoding is one of them. -/
+def pendRec (F : LinFam GF σ) (P : Nat → σ × σ) (e : LinRec (OpV × (F.D ⊕ Nat))) : IProp GF :=
+  match e.io.2 with
+  | .inl _ => iprop(True)
+  | .inr k => savedPredOwn k DFrac.discard (fun d : F.D => iprop(⌜validFor F (P k) d⌝))
+
+instance pendRec_persistent (F : LinFam GF σ) (P : Nat → σ × σ) (e : LinRec (OpV × (F.D ⊕ Nat))) :
+    Persistent (pendRec F P e) := by
+  unfold pendRec; split <;> infer_instance
+
+/-- **`runClient`'s invariant** (`linInv` for a library that commits before its answer exists,
+`decApplySpec`): the library's state `s`, the log `L`, which runs at `liftP F P` to a state `u` at
+least `s`, its pending records' saved predicates (`pendRec`), the clock and the clients' ghost
+values. -/
+def linInvP (F : LinFam GF σ) (libState : σ → IProp GF) (clockVal : w64 → IProp GF) (n : Nat)
+    (γ : GName) : IProp GF :=
+  iprop(∃ (P : Nat → σ × σ) (s u : σ) (t : w64) (L : List (LinRec (OpV × (F.D ⊕ Nat))))
+      (Ls : GMap Nat (ClientV (OpV × (F.D ⊕ Nat)))),
+    libState s ∗ clockVal t ∗ ghostMapAuth γ 1 Ls ∗ ⌜F.le s u ∧ InvOk (liftP F P) n u t L Ls⌝ ∗
+    □ [∗list] e ∈ L, pendRec F P e)
 
 end inv
 

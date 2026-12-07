@@ -1,5 +1,5 @@
 /- Lean-first (no Rocq counterpart). The proof of `cacheKey` (`Spec/.../dist/client/cacheKey.lean`): `txnwork.Keys()`,
-then the key at `n mod 3`. -/
+then the key at `n mod 1024`. -/
 module
 
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.cacheKey
@@ -29,17 +29,18 @@ theorem cacheKey.wp_proof (wp_Keys : Keys.spec (GF := GF) (hG := hG)) :
   wp_auto
   wp_apply wp_Keys as %ksl ⟨Hk, -⟩
   ihave %Hkl := ownSlice_len $$ Hk
-  have hkl : ksl.len = W64 3 := by
-    have := Hkl.1; simp only [List.length_cons, List.length_nil] at this; word
+  have hwl : wksL.length = 1024 := by simp [wksL]
+  have hkl : ksl.len = W64 1024 := by
+    have := Hkl.1; rw [hwl] at this; word
   (try wp_auto)
   rw [hkl]
-  simp only [show ¬ uint.Z (W64 3) = 0 from by decide, ↓reduceIte]
+  simp only [show ¬ uint.Z (W64 1024) = 0 from by decide, ↓reduceIte]
   (try wp_auto)
-  have hk3 : 0 ≤ sint.Z (n % W64 3) ∧ sint.Z (n % W64 3) < sint.Z ksl.len := by
+  have hk3 : 0 ≤ sint.Z (n % W64 1024) ∧ sint.Z (n % W64 1024) < sint.Z ksl.len := by
     rw [hkl]; constructor <;> word
   rw [ite_eq_left_of_eq_true _ _ (eq_true hk3)]
-  list_elem wks (sint.Z (n % W64 3)).toNat as k
-  wp_apply wp_load_slice_index _ _ wks _ k hk3.1 $$ [Hk] as Hk
+  list_elem wksL (sint.Z (n % W64 1024)).toNat as k
+  wp_apply wp_load_slice_index _ _ wksL _ k hk3.1 $$ [Hk] as Hk
   · iframe; ipureintro; exact Hk_lookup
   (try wp_auto)
   iapply HΦ

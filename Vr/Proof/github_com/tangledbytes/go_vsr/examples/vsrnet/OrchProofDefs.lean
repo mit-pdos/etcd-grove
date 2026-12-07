@@ -72,7 +72,7 @@ set_option goose.wp.extras true
 
 /-- **porcupine's model is the pending-writes model** of the far side's store `kvR g`. -/
 theorem kvS_pendDec (g : Impl.GN) :
-    PendDec (kvR (GF := GF) (Gg := hG.goose_globalGS) g) (kvS (GF := GF)) :=
+    PendDecV (kvR.vals (GF := GF) (Gg := hG.goose_globalGS) g) (kvS (GF := GF)) :=
   .ofTotal (fun _ => rfl) {
   init := rfl
   ok s i o := linkv.pM_step kvB kvDec s _ i _ (kvDec_box i (.ok o))
@@ -82,10 +82,8 @@ theorem kvS_pendDec (g : Impl.GN) :
   noObs _ := rfl }
 
 theorem kvR_encOut_inj (g : Impl.GN) (o o' : KOut)
-    (h : (kvR (GF := GF) (Gg := hG.goose_globalGS) g).encOut
-        ((kvR (GF := GF) (Gg := hG.goose_globalGS) g).ov o) =
-      (kvR (GF := GF) (Gg := hG.goose_globalGS) g).encOut
-        ((kvR (GF := GF) (Gg := hG.goose_globalGS) g).ov o')) :
+    (h : (kvR (GF := GF) (Gg := hG.goose_globalGS) g).encOut o =
+      (kvR (GF := GF) (Gg := hG.goose_globalGS) g).encOut o') :
     o = o' :=
   encOut_inj o o' h
 

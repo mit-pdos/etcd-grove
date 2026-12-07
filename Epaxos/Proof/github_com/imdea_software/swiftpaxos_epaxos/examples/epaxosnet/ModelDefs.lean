@@ -133,10 +133,9 @@ variable [π : NetProtoGS]
 
 /-- Distinct outputs have distinct bytes. -/
 theorem epR_encOut_inj (γ : EpNames) (o o' : BStr)
-    (h : (epR (Gg := hG.goose_globalGS) γ).encOut ((epR (Gg := hG.goose_globalGS) γ).ov o) =
-      (epR (Gg := hG.goose_globalGS) γ).encOut ((epR (Gg := hG.goose_globalGS) γ).ov o')) :
+    (h : (epR (Gg := hG.goose_globalGS) γ).encOut o = (epR (Gg := hG.goose_globalGS) γ).encOut o') :
     o = o' := by
-  simp only [epR, encOutV_outV, encOutB] at h
+  simp only [epR, epR.vals, RVals.toR, RWire.ofValues, encOutV_outV, encOutB] at h
   exact Subtype.ext (List.cons.inj h).2
 
 /-- The empty answer, bounded. -/
@@ -144,7 +143,7 @@ def bEmpty : BStr := ⟨[], by simp⟩
 
 /-- **porcupine's model is the pending-writes model** of the far side's store `epR γ`. -/
 theorem epS_pendDec (γ : EpNames) :
-    PendDec (epR (Gg := hG.goose_globalGS) γ) (epS (GF := GF)) :=
+    PendDecV (epR.vals (Gg := hG.goose_globalGS) γ) (epS (GF := GF)) :=
   .ofTotal (fun _ => rfl) {
   init := rfl
   ok s i o := linkv.pM_step epB epDec s _ i _ (epDec_box i false o)

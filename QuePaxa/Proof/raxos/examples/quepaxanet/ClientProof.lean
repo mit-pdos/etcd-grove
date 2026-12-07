@@ -118,7 +118,8 @@ theorem Client.wp_proof
   isplit
   · -- the operation: `Op` over the client
     iapply opMaybe_svcOp
-    unfold opMaybe
+    iapply opMaybe_ofValues
+    unfold opMaybeV
     iintro %sys %i %Φo
     iintro !> %Φr ⟨%Hsys', HL, -⟩ HΦr
     subst Hsys'
