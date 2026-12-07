@@ -1,33 +1,32 @@
 /-
 Lean-first (no Rocq counterpart).
 
-`server.defrag`: a **DRAFT** proof (W5, helper H68, 2026-12-07), over its callees' specs and the server's
-laws (`srvLend`, `srvUnlend`, `srvClose`, `srvRename`, `srvReopenAU`, `srvOpened`), to find exactly what is
-still missing. Not linked (`etc/link-lean-first-etcdapi.txt` still lists `etcdapi_server__defrag` with no
-callees, for the interim axiom this file replaced): it does not land as is.
+`server.defrag`: its proof (W5; helpers H68, H74, 2026-12-07), over its callees' specs and the server's
+laws (`srvLend`, `srvUnlend`, `srvClose`, `srvRename`, `srvReopenAU`, `srvOpened`). It retires the interim
+axiom `server.defrag.wp_proof` (W3e, coordinator-E #88 7454673781): linked in `Link.lean` as
+`etcdapi_server__defrag`.
 
 The proof: `s.mu` write-locked (`RWMutex.wp_Lock_guard`, `srvMuR … 1`); the writer borrows the directory's
 whole call permission from `keyInv` (`keyInv_wborrow`: the writer's half of the key token turns `true`) and
 lends the live phase (`srvLend.law`: the cell at `lent c evs`, `srvXcl`, half of the data, `dataFits`).
 `os.Remove(db.tmp)` (`wp_rmName`, by what `db.tmp` holds: R7), `etcdOptions()` with `NoSync` set, `bolt.Open`
-of `db.tmp` at the caller's holder (`.caller false`: a fresh empty database, or an error, or a directory left
-there, which `Open` refuses), `defragdb` (`dataFits` from the lend: R5; R6 is `defragdb`'s own proof). A
-failure so far: `tmpdb.Close()` (`.tok`), `os.Remove(db.tmp)`, `srvUnlend.law`, `codeErr`. Then `s.db.Close()`
-at bbolt's crash record (`.inv true`, `srvClose.law`: `lent → closed`), `tmpdb.Sync()` and `tmpdb.Close()`
-(**the gaps R4**, below), `os.Rename(db.tmp, db)` (`os.Rename.specFileSnc` over `srvRename.law`), `syncDir`
+of `db.tmp` at the caller's holder (`.caller false`: a fresh empty database with the whole writer right
+`boltWr γt 1 false`, or an error, or a directory left there, which `Open` refuses), `defragdb` (`dataFits`
+from the lend: R5; R6 is `defragdb`'s own proof; the writer right lent and given back). A failure so far:
+`tmpdb.Close()` (`.tok`), `os.Remove(db.tmp)`, `srvUnlend.law`, `codeErr`. Then `s.db.Close()` at bbolt's
+crash record (`.inv true`, `srvClose.law`: `lent → closed`), `tmpdb.Sync()` (`DB.Sync.spec`: the writer right
+synced, `boltWr γt 1 true`) and `tmpdb.Close()` at `.caller true` (`DB.Close.spec`: the copy durable,
+`fileHoldsMDurC`; R4), `os.Rename(db.tmp, db)` (`os.Rename.specFileSnc` over `srvRename.law`), `syncDir`
 (the rename's entry committed: `dbNameCrash_logged`), `bolt.Open(db)` at the crash invariant's holder
-(`.inv (some ½) ½`, `srvReopenAU.law`: `closed → opening`), `srvOpened.law` (`opening → live`), `s.db = db`,
-the permission back (`keyInv_wreturn`), `Unlock`. Every panic is unreachable under `FsNoErr` and `srvMu`'s
-`PathFits (dir/db.tmp)` (R2).
+(`.inv (some ½) ½`, `srvReopenAU.law`: `closed → opening`), `srvOpened.law` (`opening → live`, with `Open`'s
+writer right), `s.db = db`, the permission back (`keyInv_wreturn`), `Unlock`. Every panic is unreachable
+under `FsNoErr` and `srvMu`'s `PathFits (dir/db.tmp)` (R2).
 
-**The gaps** (one `sorry` each, nothing else is assumed):
-- `gap_R4_dbSync`: `DB.Sync` has no spec at all in bbolt's API (no `Spec/go_etcd_io/bbolt/DB__Sync.lean`).
-- `gap_R4_closeDurable`: `DB.Close.spec` at the caller's holder gives only `fileHoldsM i D`, while
-  `srvRename.law` needs `fileHoldsMDurC i D` (the axiom's R4).
-R3 (a crash between the rename and `syncDir`) is not a gap of this proof: `srvRename.law` (proved) adds the
-copy to the closed phase's files `I` at the rename's commit, and `srvCrash.law` covers `closed`. R5 is
-`srvLend.law`'s `dataFits`; R6 is `defragdb.wp_proof` (H67); R7 is `wp_rmName` with `tmpDirClaim` and
-`Open`'s directory case.
+The interim axiom's obligations, discharged: R1 by `srvXcl`; R2 is `srvMu`'s premise; R3 (a crash between the
+rename and `syncDir`) by `srvRename.law`, which adds the copy to the closed phase's files `I` at the rename's
+commit, and `srvCrash.law`, which covers `closed`; R4 by bbolt R4-A (`DB.Sync.spec`, `Close` at
+`caller true`); R5 by `srvLend.law`'s `dataFits`; R6 by `defragdb.wp_proof` (H67, with `Bucket.Put`'s
+`putLoan`); R7 by `wp_rmName` with `tmpDirClaim` and `Open`'s directory case.
 -/
 module
 
@@ -37,6 +36,7 @@ public import Spec.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.syncDir
 public import Spec.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.etcdOptions
 public import Spec.go_etcd_io.bbolt.Open
 public import Spec.go_etcd_io.bbolt.DB__Close
+public import Spec.go_etcd_io.bbolt.DB__Sync
 public import Spec.os.RemoveDirS
 public import Spec.os.RemoveAbsentS
 public import Spec.os.RenameS
@@ -209,37 +209,6 @@ theorem crOut_file (j : Fs.Ino) (b : GoString) (h : Fs.NamesH) (dq : DFrac)
     iframe Hn
     ipureintro; simp [Fs.NamesH.log]
 
-/-! ## The gaps -/
-
-/-- **GAP R4 (a): `DB.Sync` has no spec.** bbolt's API (`Spec/go_etcd_io/bbolt/`) states no triple for
-`db.Sync()` (`fdatasync` of the database file, `db.go:1310`), which `defrag` calls on the `NoSync` copy
-before closing it. What this proof needs is only that it is safe and keeps the committed data, its error
-witnessing `¬ FsNoErr` (an `fdatasync` on a covered inode does not fail under `NoIoErr`); durability is
-asked of `Close` below (`gap_R4_closeDurable`), but a `DB.Sync.spec` giving a durable-file token that
-`Close` turns into `fileHoldsMDurC` is the other way to split it. Supplied by: bbolt's `DB.Sync.spec`
-(R4-A, the bbolt writer right `boltWr`, another lead's work, or a separate bbolt spec). -/
-theorem gap_R4_dbSync (db : Loc) (γ : bbolt.BoltName) (D : Data) :
-    {{ bbolt.isBolt (GF := GF) db γ ∗ bbolt.boltState γ 1 D }}
-      (App (Val (db @!! go.GoType.PointerType go_etcd_io.bbolt.DB.ty @!! go!"Sync")) (Val #()))
-    {{ (err : GoInterface), RET #err; bbolt.boltState γ 1 D ∗
-        ⌜err = GoInterface.nil ∨ ¬ Fs.FsNoErr⌝ }} := by
-  sorry
-
-/-- **GAP R4 (b): the non-crash `Close` of a `NoSync` database gives no durable file.** `DB.Close.spec` at
-the caller's holder (`.caller`: the database opened `.caller false`, outside bbolt's crash invariant) gives
-`fileHoldsM i D` on `nil`; `srvRename.law` takes `fileHoldsMDurC i D` (every byte durable, the size settled,
-no sync cut, the crash sizes known: what the crash-mode `Open` takes after a crash). `Close` does sync the
-file first (the fork's `f55d3ca`, `DB.Close.spec`'s docstring), and `defrag` also calls `tmpdb.Sync()` just
-before, so the fact is true of the code; what is missing is bbolt's statement of it at the caller's holder.
-Supplied by: R4-A (bbolt's writer right `boltWr`: a caller-mode `Close` after `Sync` gives `fileHoldsMDurC`),
-another lead's work. -/
-theorem gap_R4_closeDurable (db : Loc) (γ : bbolt.BoltName) (i : Fs.Ino) (D : Data) :
-    {{ bbolt.isBolt (GF := GF) db γ ∗ bbolt.boltIno γ i ∗ bbolt.boltCloser γ ∗ bbolt.boltState γ 1 D }}
-      (App (Val (db @!! go.GoType.PointerType go_etcd_io.bbolt.DB.ty @!! go!"Close")) (Val #()))
-    {{ (err : GoInterface), RET #err;
-        (⌜err = GoInterface.nil⌝ ∗ bbolt.fileHoldsMDurC i D) ∨ ⌜¬ Fs.FsNoErr⌝ }} := by
-  sorry
-
 end lemmas
 
 section proof
@@ -265,6 +234,8 @@ theorem server.defrag.wp_proof
       [ReceiptBoundLe GF (2 ^ 63)], bbolt.Open.spec (GF := GF) (hG := hG))
     (hDBClose : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
       bbolt.DB.Close.spec (GF := GF) (hG := hG))
+    (hSync : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
+      bbolt.DB.Sync.spec (GF := GF) (hG := hG))
     (wp_defragdb : defragdb.spec (GF := GF) (hG := hG))
     (wp_syncDir : syncDir.spec (GF := GF) (hG := hG))
     (hLend : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt], srvLend.law (GF := GF) (hG := hG))
@@ -391,17 +362,17 @@ theorem server.defrag.wp_proof
     ipureintro; right; rfl
   subst hoe
   try wp_auto
-  ihave Hgot : iprop(bbolt.boltState γt 1 ∅ ∗ bbolt.boltCloser γt) $$ [Hgot]
+  ihave Hgot : iprop(bbolt.boltState γt 1 ∅ ∗ bbolt.boltCloser γt ∗ bbolt.boltWr γt 1 false) $$ [Hgot]
   · simp only [bbolt.openGot]
-    icases Hgot with ⟨Hst, Hcl, -⟩
+    icases Hgot with ⟨Hst, Hcl, Hwr, -⟩
     iframe
-  icases Hgot with ⟨Htst, Htcl⟩
+  icases Hgot with ⟨Htst, Htcl, Htwr⟩
   icases crOut_file sn.dir tmpName h1 (DFrac.own 1) oc i' hci $$ Hco with ⟨%ht', Htn, %hti⟩
   -- `defragdb(s.db, tmpdb, limit)` (R5: `dataFits` from the lend)
   ihave Hl1 : levelTok c.γ.lvl $$ [Hl1]
   · rw [hγ.2]; iexact Hl1
   wp_apply (wp_defragdb odb tdb c.γ γt (1 : Qp).half (stEnd evs) (c.ν0 + (nCommits evs - c.n0)) limit hfitsD)
-    $$ [$Hpkg $Hodb $HstV $Hl1 $Htdb $Htst] as %derr ⟨HstV, Hl1, Hdr⟩
+    $$ [$Hpkg $Hodb $HstV $Hl1 $Htdb $Htst $Htwr] as %derr ⟨HstV, Hl1, Htwr, Hdr⟩
   ihave Hl1 : levelTok 1 $$ [Hl1]
   · rw [← hγ.2]; iexact Hl1
   icases Hdr with (⟨%hde, Htst⟩ | ⟨%hde, %Dt, Htst⟩)
@@ -460,13 +431,18 @@ theorem server.defrag.wp_proof
   · exfalso; exact hbad hne
   subst hce
   try wp_auto
-  -- `tmpdb.Sync()` (GAP R4 (a))
-  wp_apply (gap_R4_dbSync tdb γt (stEnd evs)) $$ [$Htdb $Htst] as %se ⟨Htst, %hse⟩
-  have hse' : se = GoInterface.nil := hse.resolve_right (fun h => h hne)
-  subst hse'
+  -- `tmpdb.Sync()` (R4): the writer right synced
+  wp_apply (hSync tdb γt false) $$ [$Htdb $Htcl $Htwr] as %se ⟨Htcl, Hsr⟩
+  icases Hsr with (⟨%hse, Htwr⟩ | ⟨⟨-, %hbad⟩, -, -⟩)
+  rotate_left
+  · exfalso; exact hbad hne
+  subst hse
   try wp_auto
-  -- `tmpdb.Close()` (GAP R4 (b)): the copy durable
-  wp_apply (gap_R4_closeDurable tdb γt i' (stEnd evs)) $$ [$Htdb $Htino $Htcl $Htst] as %ce2 Hcr2
+  -- `tmpdb.Close()` at the caller's holder with the synced writer right (R4): the copy durable
+  ihave Hch2 : bbolt.closeHold (GF := GF) (.caller true) γt i' (stEnd evs) $$ [Htst Htwr]
+  · simp only [bbolt.closeHold, ↓reduceIte]; iframe
+  wp_apply (hDBClose (.caller true) tdb γt i' (stEnd evs)) $$ [$Htdb $Htino $Htcl $Hch2] as %ce2 Hcr2
+  simp only [bbolt.closeGot, bbolt.closeErr, ↓reduceIte]
   icases Hcr2 with (⟨%hce2, Hdur⟩ | %hbad)
   rotate_left
   · exfalso; exact hbad hne
@@ -572,10 +548,10 @@ theorem server.defrag.wp_proof
   have hii : i = i' := by rw [hcur] at hci2; cases hci2; rfl
   subst hii
   unfold crOut
-  ihave Hgot2 : iprop(bbolt.boltState γ (1 : Qp).half (stEnd evs) ∗ bbolt.boltCloser γ ∗
+  ihave Hgot2 : iprop(bbolt.boltState γ (1 : Qp).half (stEnd evs) ∗ bbolt.boltCloser γ ∗ bbolt.boltWr γ 1 false ∗
       bbolt.boltSyncs γ ∗ srvCell sn (1 : Qp).half (.opening γ i)) $$ [Hgot2]
   · simp only [bbolt.openGot]; iexact Hgot2
-  icases Hgot2 with ⟨Hst2, Hcl2, #Hsy2, Hcell⟩
+  icases Hgot2 with ⟨Hst2, Hcl2, Hwr2, #Hsy2, Hcell⟩
   ihave Htdc := dirClaimAt_notDir (GF := GF) tmpName
     (ht'.log x (renFileEnt sn.dir tmpName sn.dir dbName i hd s0) (GMap.delete tmpName ht'.cur))
     (fun J hJ => by simp [Fs.NamesH.log] at hJ)
@@ -585,7 +561,7 @@ theorem server.defrag.wp_proof
   unfold ncfupd
   iintro Hnc
   ihave Hop := hOpened g sn γ i (stEnd evs) _ _ hlvl2 hcur
-    $$ [$Hsrv $Hcell $Hco2 $Hdnc' $Htn $Htdc $Hnino $Hst2 $Hcl2 $Hsy2]
+    $$ [$Hsrv $Hcell $Hco2 $Hdnc' $Htn $Htdc $Hnino $Hst2 $Hcl2 $Hsy2 $Hwr2]
   imod Hop $$ Hnc with ⟨Hnc, %c', %hc', Hcell⟩
   imod keyInv_wreturn ⊤ CoPset.subseteq_top sn R dir γs $$ [$Hkey $Hperm $Hkt] with Hkh
   imodintro
