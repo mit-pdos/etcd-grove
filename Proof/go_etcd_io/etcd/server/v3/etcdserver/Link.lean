@@ -933,7 +933,7 @@ public import Proof.time.ClockAtomicLinked
 public import Proof.time.AddMonoInterim
 public import Proof.go_etcd_io.etcd.server.v3.lease.LeasesNoExpiryUntil
 public import Perennial.Proof.math.bits.Link
-public import Proof.math.bits.Div64Interim
+public import Proof.math.bits.Div64Linked
 public import Perennial.Proof.errors.Link
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbLeaseKeepAliveRequestCodecOkLinked
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbLeaseKeepAliveResponseCodecOkLinked
@@ -1285,7 +1285,7 @@ theorem LeaseGrantRequest.wp_GetTTL :
 
 theorem config.ServerConfig.wp_LeaseLocalAckWindow :
     config.ServerConfig.LeaseLocalAckWindow.spec (GF := GF) (hG := hG) :=
-  config.ServerConfig.LeaseLocalAckWindow.wp_proof config.ServerConfig.wp_LeasePromoteExtensionOrDefault _root_.Perennial.math.bits.wp_Mul64 _root_.Perennial.EtcdGrove.math.bits.Div64.interim_wp_proof
+  config.ServerConfig.LeaseLocalAckWindow.wp_proof config.ServerConfig.wp_LeasePromoteExtensionOrDefault _root_.Perennial.math.bits.wp_Mul64 _root_.Perennial.EtcdGrove.math.bits.wp_Div64
 
 theorem lease.lessor.wp_isPrimary :
     lease.lessor.isPrimary.spec (GF := GF) (hG := hG) :=

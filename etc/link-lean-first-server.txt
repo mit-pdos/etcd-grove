@@ -390,11 +390,11 @@ etcdserver_isConnectedSince: time_Time__IsZero
 etcdserver_isConnectedToQuorumSince: numConnectedSince quorum
 config_ServerConfig__ReqTimeout:
 # (lease timing S5 stage B, #90, 2026-12-06) the lease-primary fix (lease_primary.go): the configuration's
-# D and δ (math/bits.Div64 interim, notes/perennial-changes.md), the claim record's read (2026-12-07: translated
+# D and δ (math/bits.Div64, proved here: Proof/math/bits/Div64Linked.lean), the claim record's read (2026-12-07: translated
 # with its body and proved over `metaReadTxAny`'s `claimRangeSpec`; until then a trust-boundary contract), and
 # the fix's functions (InvLeasePrimary.lean).
 config_ServerConfig__LeasePromoteExtensionOrDefault:
-config_ServerConfig__LeaseLocalAckWindow: config_ServerConfig__LeasePromoteExtensionOrDefault =_root_.Perennial.math.bits.wp_Mul64 =_root_.Perennial.EtcdGrove.math.bits.Div64.interim_wp_proof
+config_ServerConfig__LeaseLocalAckWindow: config_ServerConfig__LeasePromoteExtensionOrDefault =_root_.Perennial.math.bits.wp_Mul64 =_root_.Perennial.EtcdGrove.math.bits.wp_Div64
 schema_UnsafeReadLeasePrimaryClaim: binary_bigEndian__Uint64
 schema_ReadLeasePrimaryClaim: schema_UnsafeReadLeasePrimaryClaim
 EtcdServer__LeaseClaimCurrent:
