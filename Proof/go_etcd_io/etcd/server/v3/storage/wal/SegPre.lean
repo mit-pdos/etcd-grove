@@ -228,6 +228,163 @@ theorem recFrames_prefix (C : WalCodec) {xs ys : List WalRec} (h : xs <+: ys) :
   obtain ⟨zs, rfl⟩ := h
   rw [recFrames_append]; exact List.prefix_append _ _
 
+/-! ## An appended operation's records (moved from `SaveRecs`/`SaveAbs` for `TgtPre`) -/
+
+theorem segStart_le {cuts : List Nat} {N : Nat} (hc : ∀ b ∈ cuts, b ≤ N) (k : Nat) :
+    segStart cuts k ≤ N := by
+  unfold segStart
+  rw [List.getD_eq_getElem?_getD]
+  cases hk : (0 :: cuts)[k]? with
+  | none => simp
+  | some x =>
+    simp only [Option.getD_some]
+    rcases List.mem_cons.1 (List.mem_of_getElem? hk) with rfl | hx
+    · exact Nat.zero_le _
+    · exact hc x hx
+
+/-- **The segments after an appended operation**: the last one gains it. -/
+theorem segsOf_snoc_op (HM : WalHist) (x : WalOp) (cuts : List Nat)
+    (hc : ∀ b ∈ cuts, b ≤ HM.length) :
+    segsOf (HM ++ [x]) cuts = segsInit HM cuts ++ [HM.drop (segStart cuts cuts.length) ++ [x]] := by
+  rw [segsOf_split, segsInit_congr (P := HM ++ [x]) (Q := HM) (c := HM.length) hc (by simp),
+    List.drop_append_of_le_length (segStart_le hc _)]
+
+theorem histM_snoc (d : WalDur) (o : WalOpG WalEnt) :
+    histM { d with H := d.H ++ [o] } = histM d ++ [wop d.H o] := by simp [histM, histN_snoc']
+
+/-- **The segments' records after an appended operation**: the same but the last, which gains the
+operation's records `X` (as many as its (type, data) pairs), which the WAL's records gain too. -/
+theorem segRecs_snoc_op (C : WalCodec) (Mr : WalMarshal) (d : WalDur) (cuts : List Nat)
+    (o : WalOpG WalEnt) (hc : ∀ b ∈ cuts, b ≤ d.H.length) :
+    ∃ (A : List (List WalRec)) (L X : List WalRec), A.length = cuts.length ∧
+      segRecs C Mr d cuts = A ++ [L] ∧ segRecs C Mr { d with H := d.H ++ [o] } cuts = A ++ [L ++ X] ∧
+      recsOfSegs C Mr d.metadata (segsOf (histM { d with H := d.H ++ [o] }) cuts) =
+        recsOfSegs C Mr d.metadata (segsOf (histM d) cuts) ++ X ∧
+      X.length = (opDs Mr (wop d.H o)).length ∧ ∃ c, X = chainRecs C c (opDs Mr (wop d.H o)) := by
+  have hc' : ∀ b ∈ cuts, b ≤ (histM d).length := by simpa [histM, histN_length] using hc
+  let S0 := segsInit (histM d) cuts
+  let Ds := segsDs Mr d.metadata true [] S0
+  let hd := segHdrDs Mr d.metadata (if S0 = [] then true else false) S0.flatten
+  let B := List.flatMap (opDs Mr) ((histM d).drop (segStart cuts cuts.length))
+  let c0 := crcAfter C 0#32 Ds.flatten
+  refine ⟨chainSegs C 0#32 Ds, chainRecs C c0 (hd ++ B),
+    chainRecs C (crcAfter C c0 (hd ++ B)) (opDs Mr (wop d.H o)), ?_, ?_, ?_, ?_, ?_, _, rfl⟩
+  · simp only [Ds, length_chainSegs, length_segsDs, S0, length_segsInit]
+  · unfold segRecs
+    rw [segsOf_split, segsDs_snoc, chainSegs_snoc]
+  · unfold segRecs
+    rw [histM_snoc, segsOf_snoc_op _ _ _ hc', segsDs_snoc, chainSegs_snoc]
+    simp only [List.flatMap_append, List.flatMap_cons, List.flatMap_nil, List.append_nil,
+      ← List.append_assoc]
+    rw [chainRecs_append]
+  · unfold recsOfSegs
+    rw [histM_snoc, segsOf_snoc_op _ _ _ hc', segsOf_split, segsDs_snoc, segsDs_snoc,
+      List.flatten_append, List.flatten_append]
+    simp only [List.flatMap_append, List.flatMap_cons, List.flatMap_nil, List.append_nil,
+      List.flatten_cons, List.flatten_nil, ← List.append_assoc]
+    rw [chainRecs_append]
+    simp only [c0, hd, B, Ds, S0, crcAfter_append]
+  · exact length_chainRecs _ _ _
+
+/-! ## (TORN) The operations that write nothing -/
+
+theorem walZeroB_of_opDs_nil (Mr : WalMarshal) (H : List (WalOpG WalEnt)) (o : WalOpG WalEnt)
+    (h : opDs Mr (wop H o) = []) : walZeroB o = true := by
+  cases o with
+  | save hs es =>
+    unfold wop at h
+    simp only [WalOpG.toM, normOp] at h
+    by_cases he : es = []
+    · subst he
+      simp only [List.map_nil, ne_eq, not_true_eq_false, false_and, ite_false, opDs, List.nil_append] at h
+      by_cases hz : hsEmptyP hs
+      · simp [walZeroB, hz]
+      · simp [hz] at h
+    · exfalso
+      split at h <;> simp [opDs, he] at h
+  | snap m al => simp [wop, WalOpG.toM, normOp, opDs] at h
+  | drop hs => simp [wop, WalOpG.toM, normOp, opDs] at h
+
+theorem chainRecs_mem_td {C : WalCodec} {r : WalRec} :
+    ∀ {c : w32} {ds : List (w64 × List w8)}, r ∈ chainRecs C c ds → (r.typ, r.data) ∈ ds
+  | _, [] => by simp [chainRecs]
+  | c, (t, d) :: ds => by
+    intro h
+    simp only [chainRecs, List.mem_cons] at h
+    rcases h with rfl | h
+    · exact List.mem_cons_self
+    · exact List.mem_cons_of_mem _ (chainRecs_mem_td h)
+
+theorem walNzH_append (A B : List (WalOpG WalEnt)) : walNzH (A ++ B) = walNzH A ++ walNzH B := by
+  simp [walNzH, List.filter_append]
+
+theorem walNzH_prefix {A B : List (WalOpG WalEnt)} (h : A <+: B) : walNzH A <+: walNzH B :=
+  h.filter _
+
+theorem mem_drop_of_le {α : Type} {l : List α} {m n : Nat} (hmn : m ≤ n) {x : α} (h : x ∈ l.drop n) :
+    x ∈ l.drop m := by
+  have e : l.drop n = (l.drop m).drop (n - m) := by rw [List.drop_drop]; congr 1; omega
+  rw [e] at h; exact List.mem_of_mem_drop h
+
+/-- **The last segment's records past a prefix's are the records of the operations past it** (TORN): with
+the cuts in the prefix `I`, the last segment's records of `I` are a prefix of those of `I ++ Y`, and each
+record past them is a record of one of `Y`'s operations that write something. -/
+theorem lastSegRecs_suffix (C : WalCodec) (Mr : WalMarshal) (d : WalDur) (cuts : List Nat)
+    (I : List (WalOpG WalEnt)) (hc : ∀ b ∈ cuts, b ≤ I.length) :
+    ∀ Y : List (WalOpG WalEnt),
+      lastSegRecs C Mr { d with H := I } cuts <+: lastSegRecs C Mr { d with H := I ++ Y } cuts ∧
+      ∀ z ∈ (lastSegRecs C Mr { d with H := I ++ Y } cuts).drop (lastSegRecs C Mr { d with H := I } cuts).length,
+        ∃ o ∈ walNzH Y, RecOfOp Mr z o := by
+  intro Y
+  obtain ⟨R, rfl⟩ : ∃ R, Y = R.reverse := ⟨Y.reverse, by simp⟩
+  induction R with
+  | nil =>
+    simp only [List.reverse_nil, List.append_nil]
+    exact ⟨List.prefix_refl _, fun z hz => by simp at hz⟩
+  | cons o R ih =>
+    rw [List.reverse_cons]
+    generalize R.reverse = Y at ih ⊢
+    obtain ⟨hp, hm⟩ := ih
+    have hc' : ∀ b ∈ cuts, b ≤ ({ d with H := I ++ Y } : WalDur).H.length := fun b hb => by
+      simp only [List.length_append]; have := hc b hb; omega
+    obtain ⟨A, L, X, hA, hd, hd', -, -, c, hX⟩ := segRecs_snoc_op C Mr { d with H := I ++ Y } cuts o hc'
+    have eL : lastSegRecs C Mr { d with H := I ++ Y } cuts = L := by
+      unfold lastSegRecs; rw [hd, ← hA]; simp
+    have e' : ({ d with H := I ++ (Y ++ [o]) } : WalDur) =
+        { ({ d with H := I ++ Y } : WalDur) with H := ({ d with H := I ++ Y } : WalDur).H ++ [o] } := by
+      simp
+    have eL' : lastSegRecs C Mr { d with H := I ++ (Y ++ [o]) } cuts = L ++ X := by
+      rw [e']; unfold lastSegRecs; rw [hd', ← hA]; simp
+    rw [eL] at hp hm
+    rw [eL']
+    refine ⟨hp.trans (List.prefix_append _ _), fun z hz => ?_⟩
+    rw [List.drop_append_of_le_length hp.length_le, List.mem_append] at hz
+    rcases hz with hz | hz
+    · obtain ⟨o', ho', hr⟩ := hm z hz
+      exact ⟨o', by rw [walNzH_append]; exact List.mem_append_left _ ho', hr⟩
+    · have hzX : z ∈ X := hz
+      rw [hX] at hzX
+      have hmem : (z.typ, z.data) ∈ opDs Mr (wop (I ++ Y) o) := by
+        exact chainRecs_mem_td hzX
+      have hnz : walZeroB o = false := by
+        cases e : walZeroB o
+        · rfl
+        · exfalso
+          have hnil : opDs Mr (wop (I ++ Y) o) = [] := by
+            cases o with
+            | save hs es =>
+              simp only [walZeroB, Bool.and_eq_true, List.isEmpty_iff, decide_eq_true_eq] at e
+              obtain ⟨rfl, hz⟩ := e
+              simp [wop, WalOpG.toM, normOp, opDs, hz]
+            | snap m al => simp [walZeroB] at e
+            | drop hs => simp [walZeroB] at e
+          rw [hnil] at hmem; cases hmem
+      refine ⟨o, ?_, ⟨_, hmem⟩⟩
+      rw [walNzH_append]
+      apply List.mem_append_right
+      simp [walNzH, hnz]
+
+
 end segpre
 
 end WalFs

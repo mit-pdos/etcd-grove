@@ -50,7 +50,7 @@ theorem getD_append_last {α : Type} (A : List (List α)) (L : List α) (k : Nat
 theorem tailBound_snoc {C : WalCodec} {Mr : WalMarshal} {d : WalDur} {lay : WalLay}
     (o : WalOpG WalEnt) (hc : ∀ b ∈ lay.cuts, b ≤ d.H.length) (h : TailBound C Mr d lay) :
     TailBound C Mr { d with H := d.H ++ [o] } lay := by
-  obtain ⟨A, L, X, hA, h1, h2, -, -⟩ := segRecs_snoc_op C Mr d lay.cuts o hc
+  obtain ⟨A, L, X, hA, h1, h2, -, -, -⟩ := segRecs_snoc_op C Mr d lay.cuts o hc
   obtain ⟨jE, hj, hf⟩ := h
   rw [h1, getD_append_last A L _ hA] at hj hf
   refine ⟨jE, ?_, ?_⟩

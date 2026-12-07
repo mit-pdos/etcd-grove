@@ -210,7 +210,8 @@ def cutLay (lay : WalLay) (b : Nat) (g : SegG) (wr : Nat) : WalLay :=
     old := List.replicate g.bs.length 0
     wr := wr
     so := wr
-    z0 := 0 }
+    z0 := 0
+    tgt := [] }
 
 theorem cutLay_unpurge (pg : List SegG) (lay : WalLay) (b : Nat) (g : SegG) (wr : Nat) :
     cutLay (unpurge pg lay) b g wr = unpurge pg (cutLay lay b g wr) := by

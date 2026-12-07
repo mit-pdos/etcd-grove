@@ -68,3 +68,24 @@ the fix is a per-generation persistent ghost `(dir, inc) ↦ tgt` the invariant 
 as the plan's step-3 `walPreH` (`(dir, inc) ↦ H0`), so the two should be one ghost `(dir, inc) ↦ (pre, tgt)`;
 or a seventh `TailG` component (wide: every `.2.2.2.2.1`). Then thread `T` through `TailMetaE`,
 `TailMetaRP`/`RWP`, `walInvBody_pendStop`, `TailSyncPendE`, the five `hpv`s.
+
+## Item 2: `WalLay.pre` and `TgtPre` (TORN-3, 2026-12-07)
+
+`WalLay.pre`; `walZeroB`/`walNzH`, `RecOfOp` (type and data among `opDs Mr (normOp p o.toM)` for some
+state `p`), `TgtPre`, and `WalAbsD.tgtPre : NoAppend → TgtPre` (`Abs.lean`):
+
+    TgtPre Mr d lay := ∀ y ∈ lay.tgt, walNzH d.H <+: walNzH lay.pre ∧
+      ∃ o ∈ (walNzH lay.pre).drop (walNzH d.H).length, RecOfOp Mr y o
+
+Guarded by a record of `tgt` (so `cutLay`, `tgt := []`, and `Create` hold it vacuously), and only by
+`NoAppend` (not F-Z: zeros carry `tgt` along harmlessly). Kept: a commit while nothing is appended writes
+nothing, which `walNzH` erases (`walAbsD_snoc`); the crash sets `pre := crashPre d lay` (`lay.pre` if
+nothing was appended, else `d.H`) and proves it in `crashTo_start`, through `lastSegRecs_suffix`
+(`SegPre.lean`: the last segment's records past a prefix `I`'s are records of the writing operations of the
+suffix). Positions are never compared, only membership in `(walNzH pre).drop |walNzH d.H|`, so neither the
+zero operations nor the image's being shorter than `d.H` need an equality of records.
+
+Left for step 4/5: `RecOfOp` is per state record of a `save` *normalized* against an unknown state `p`
+(a `Save` of entries with an empty state writes `p`'s state record), so the torn disjunct's
+`walOpVse o = walOpVse o'` must compare the reader's op with `o'` normalized (`normOp p o'.toM`), not
+raw: one more refinement of the approved text to settle at step 5.

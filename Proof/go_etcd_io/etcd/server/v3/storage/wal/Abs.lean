@@ -94,6 +94,9 @@ structure WalLay where
   `z0` (`tailStop`'s target, `oldTgt`): the crash's target at its image (`CrashTo`), `[]` for a segment this
   generation created. -/
   tgt : List WalRec := []
+  /-- (TORN) The history whose records `tgt` holds past the history's own (`TgtPre`): the pre-crash
+  history, `[]` after `Create`. -/
+  pre : List (WalOpG WalEnt) := []
 
 /-- The history as the encoding layer has it: as written (`histN`, `WalNorm.lean`: a `Save` of
 entries with an empty state carries the state it writes, the torn-`Save` fix). -/
@@ -398,6 +401,31 @@ def recAny : WalRec → Prop := fun _ => True
 /-- **The target `X`**: an entry record (a pending run's, which `validSnapshotEntries` skips), or one of `X`'s
 records (TORN: the pre-crash history's records the tail may hold past the frames found). -/
 def walTgt (X : List WalRec) : WalRec → Prop := fun y => y.typ = entryType ∨ y ∈ X
+
+/-- **Nothing appended this generation** (TORN): the last segment's stream ends where the frames found at
+the generation's start end (`tailStop`'s guard). -/
+def NoAppend (C : WalCodec) (Mr : WalMarshal) (d : WalDur) (lay : WalLay) : Prop :=
+  lay.z0 = (segStream C Mr d lay.cuts lay.cuts.length).length
+
+/-- (TORN) **An operation that writes nothing**: `Save` of no entries and an empty state (`opDs` is `[]`,
+`notes/torn-wal.md`). -/
+def walZeroB : WalOpG WalEnt → Bool
+  | .save h es => es.isEmpty && decide (hsEmptyP h)
+  | _ => false
+
+/-- (TORN) **A history without the operations that write nothing.** -/
+def walNzH (H : List (WalOpG WalEnt)) : List (WalOpG WalEnt) := H.filter (fun o => !walZeroB o)
+
+/-- (TORN) **`y` is, by type and data, a record of the operation `o`** (written after some state). -/
+def RecOfOp (Mr : WalMarshal) (y : WalRec) (o : WalOpG WalEnt) : Prop :=
+  ∃ p, (y.typ, y.data) ∈ opDs Mr (normOp p o.toM)
+
+/-- (TORN) **The old tail's target comes from the pre-crash history** (`WalAbsD.tgtPre`, while nothing is
+appended): if `tgt` has a record, `d.H` is, up to the operations that write nothing, a prefix of `lay.pre`,
+and each record of `tgt` is a record of one of `lay.pre`'s operations past it. -/
+def TgtPre (Mr : WalMarshal) (d : WalDur) (lay : WalLay) : Prop :=
+  ∀ y ∈ lay.tgt, walNzH d.H <+: walNzH lay.pre ∧
+    ∃ o ∈ (walNzH lay.pre).drop (walNzH d.H).length, RecOfOp Mr y o
 
 open Classical in
 /-- **The old tail's target** (TORN, `notes/torn-wal.md`): `lay.tgt`, or nothing if `old` is zeros past `z0`
@@ -938,19 +966,22 @@ structure WalAbsD (C : WalCodec) (Mr : WalMarshal) (d : WalDur) (lay : WalLay) (
   prefix and raises `first` as much); so the last segment's is `|lay.cuts|` (`cuts`), at most the
   history's length (`cutPos`), which the invariant's step bound bounds (`walStepsLb`). -/
   seqName : ∀ k (g : SegG), lay.segs[k]? = some g → ∃ ix : Nat, g.name = walFileName (lay.first + k) ix
+  /-- (TORN) While nothing is appended this generation, the old tail's target comes from the pre-crash
+  history (`TgtPre`). -/
+  tgtPre : NoAppend C Mr d lay → TgtPre Mr d lay
 
 /-- `WalAbsD` does not read the removed segments (`pg`). -/
 theorem WalAbsD.setPg {C : WalCodec} {Mr : WalMarshal} {d : WalDur} {lay : WalLay} {ents : Ents}
     (h : WalAbsD C Mr d lay ents) (x : List SegG) : WalAbsD C Mr d { lay with pg := x } ents :=
   ⟨h.names, h.cuts, h.nameBound, h.cut, h.metas, h.intact, h.last, h.synced, h.lastSynced, h.fit,
-    h.tailStop, h.nonempty, h.cutPos, h.seqName⟩
+    h.tailStop, h.nonempty, h.cutPos, h.seqName, h.tgtPre⟩
 
 /-- `WalAbsD` reads the read position only through `cut`. -/
 theorem WalAbsD.setCut {C : WalCodec} {Mr : WalMarshal} {d : WalDur} {lay : WalLay} {ents : Ents}
     (h : WalAbsD C Mr d lay ents) {c : Nat} (hc : c = segStart lay.cuts lay.first)
     (hp : 0 < lay.first → c ≤ d.pur) : WalAbsD C Mr { d with cut := c } lay ents :=
   ⟨h.names, h.cuts, h.nameBound, ⟨hc, hp⟩, h.metas, h.intact, h.last, h.synced, h.lastSynced, h.fit,
-    h.tailStop, h.nonempty, h.cutPos, h.seqName⟩
+    h.tailStop, h.nonempty, h.cutPos, h.seqName, h.tgtPre⟩
 
 /-- **The last segment's facts, no resize window open on it.** -/
 theorem WalAbsD.lastEx {C : WalCodec} {Mr : WalMarshal} {d : WalDur} {lay : WalLay} {ents : Ents}
@@ -1313,11 +1344,6 @@ theorem walCrash_walFullD (d : WalDur) (pg : List SegG) (lay : WalLay) (o : Opti
 /-- The last segment's records. -/
 def lastSegRecs (C : WalCodec) (Mr : WalMarshal) (d : WalDur) (cuts : List Nat) : List WalRec :=
   (segRecs C Mr d cuts).getD cuts.length []
-
-/-- **Nothing appended this generation** (TORN): the last segment's stream ends where the frames found at
-the generation's start end (`tailStop`'s guard). -/
-def NoAppend (C : WalCodec) (Mr : WalMarshal) (d : WalDur) (lay : WalLay) : Prop :=
-  lay.z0 = (segStream C Mr d lay.cuts lay.cuts.length).length
 
 /-- **The crash target of a tail written this generation** (TORN): past the image `I`'s frames, the records of
 the last segment's intended records `d` has past `I`'s; none if nothing was appended this generation (the
