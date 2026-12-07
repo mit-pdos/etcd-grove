@@ -115,13 +115,15 @@ theorem tInv_dirAu (W : WalGS GF) (e : TEnv) (γ : TGS) (od : Option WalDur) :
     iframe
     ipureintro; rfl
 
-/-- **`ReadAll`'s update, committed with the state unchanged**, given its premise on the state: a pure part
+/-- **`ReadAll`'s update, committed at a state its update `f` fixes** (`f` raises `unl` to `walOpenPos`, which
+`Open`'s update already did: `walOpenRaise_self`), given its premise on the state: a pure part
 `P`, and a part `P2` that holds or the incarnation is torn (`walTornI`, persistent). -/
-theorem tInv_readAu (W : WalGS GF) (e : TEnv) (γ : TGS) (d : WalDur) (P P2 : WalDur → Prop) (hP : P d) :
+theorem tInv_readAu (W : WalGS GF) (e : TEnv) (γ : TGS) (d : WalDur) (P P2 : WalDur → Prop) (hP : P d)
+    (f : WalDur → WalDur) (hf : f d = d) :
     TInv (W := W) e γ ∗ tWalOwn γ (some d) ∗ □ (⌜P2 d⌝ ∨ WalFs.walTornI (W := W) (tWalDir e.area) 0) ⊢
       AU <{ ∃∃ d' : WalDur, WalFs.walDiskAtI (W := W) (tWalDir e.area) 0 d' ∗ ⌜P d'⌝ ∗
           (⌜P2 d'⌝ ∨ WalFs.walTornI (W := W) (tWalDir e.area) 0) }> @ WalFs.walAuMask, ∅
-        <{ WalFs.walDiskAtI (W := W) (tWalDir e.area) 0 d', COMM ⌜d' = d⌝ ∗ tWalOwn γ (some d) }> := by
+        <{ WalFs.walDiskAtI (W := W) (tWalDir e.area) 0 (f d'), COMM ⌜d' = d⌝ ∗ tWalOwn γ (some d) }> := by
   iintro ⟨#Hinv, Hwo, #Hp2⟩
   iauintro
   unfold atomic_acc
@@ -149,13 +151,19 @@ theorem tInv_readAu (W : WalGS GF) (e : TEnv) (γ : TGS) (d : WalDur) (P P2 : Wa
     · inext; iunfold TInvBody; iexists s, o1, oa, some d; iframe; iframe #; ipureintro; exact hfile
     imodintro
     iframe
-  · iintro Hwd
+  · rw [hf]
+    iintro Hwd
     imod Hclose2 with -
     imod Hclose $$ [Hs Ho1 Hwd Hw1] with -
     · inext; iunfold TInvBody; iexists s, o1, oa, some d; iframe; iframe #; ipureintro; exact hfile
     imodintro
     iframe
     ipureintro; rfl
+
+/-- `ReadAll`'s raise of `unl` fixes a state `Open`'s update raised at the same position. -/
+theorem walOpenRaise_self (s : w64 × w64) (d : WalDur) :
+    walOpenRaise s (walOpenRaise s d) = walOpenRaise s d := by
+  simp only [walOpenRaise, Nat.max_assoc, Nat.max_self]
 
 /-- **`Open`'s update, committed with the unlock position raised**: the stored oracle `o1` (no `Write`
 pending) accounts for the raised state through the member's candidate `cd` (`tCandOk o1 cd` of the

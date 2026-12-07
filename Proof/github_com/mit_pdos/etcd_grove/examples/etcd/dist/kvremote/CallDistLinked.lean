@@ -197,12 +197,13 @@ theorem client_Delete_dist_law_holds (hDel : kv.Delete.spec (GF := GF) (hG := hG
   rw [go_etcd_io.etcd.client.v3.Client.TypeAssumptions.ptr_Delete_unfold.method_unfold]
   wp_pures
   wp_auto
-  wp_apply (hDel api Γ.kv false ci cd key sl [] Q) $$ [Hlt Hau] as %resp %err ⟨Hlt, Hout⟩
+  ihave #HkvW := client.isKv_W api Γ.kv none false $$ Hkv
+  wp_apply (hDel api Γ.kv none false ci cd key sl [] Q) $$ [Hlt Hau] as %resp %err ⟨Hlt, Hout⟩
   · iframe Hlt
     iframe #
     isplitl []
     · ipureintro
-      refine ⟨?_, rfl⟩
+      refine ⟨?_, rfl, KVOp.inWO_none _⟩
       simp [op_simps, opDeletePanics, opGetPanics, OpFull.deletePanics]
     isplitl [Hau]
     · iunfold kvOpAu1 at Hau
@@ -223,7 +224,7 @@ theorem client_Delete_dist_law_holds (hDel : kv.Delete.spec (GF := GF) (hG := hG
   · iright
     ipureintro; exact Herr.1
 
-theorem client_Txn_dist_law_holds (wp_Txn : kv.Txn.spec (GF := GF) (hG := hG)) : client_Txn_dist.law (GF := GF) (hG := hG) := by
+theorem client_Txn_dist_law_holds [HasExt clockExt] (wp_Txn : kv.Txn.spec (GF := GF) (hG := hG)) : client_Txn_dist.law (GF := GF) (hG := hG) := by
   intro π cl api eps V Γ ci cd
   iintro %Φ ⟨#Pc, Hlt, #Hkc, #Hctx, #Hce⟩ HΦ
   ihave #Hkc' := Hkc
@@ -328,7 +329,7 @@ variable [NaInvG GF]
 
 /-- **`Call` across machines**: `Call_dist.spec` from the laws above at the client's linked specs
 (`kv.Get.spec` serves both the get and the list), and txnlin's and the client's linked helpers. -/
-theorem Call_dist_holds [HasExt reflectExt] : Call_dist.spec (GF := GF) (hG := hG) :=
+theorem Call_dist_holds [HasExt clockExt] [HasExt reflectExt] : Call_dist.spec (GF := GF) (hG := hG) :=
   Call_dist.wp_proof context.wp_WithTimeoutBackground context.wp_ErrAny wp_vrOf wp_kvsFrom
     wp_withKVs v3.wp_WithRange wp_cmpsFor wp_opsOf wp_thenOf wp_elseOf wp_txnRes wp_withRes
     client.v3.txn.wp_If client.v3.txn.wp_Then client.v3.txn.wp_Else

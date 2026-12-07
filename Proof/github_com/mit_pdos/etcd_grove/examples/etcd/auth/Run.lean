@@ -71,7 +71,7 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.etcd.auth.Assump
 
 set_option maxHeartbeats 1600000 in
 set_option maxHeartbeats 1600000 in
-theorem Run.wp_proof [HasExt reflectExt]
+theorem Run.wp_proof [HasExt clockExt] [HasExt reflectExt]
     (wp_Serve : etcdstart.Serve.spec (GF := GF) (hG := hG))
     (wp_NewClient : etcdstart.NewClient.spec (GF := GF) (hG := hG))
     (wp_BcryptCost : auth.authStore.BcryptCost.spec (GF := GF) (hG := hG))
@@ -175,8 +175,9 @@ theorem Run.wp_proof [HasExt reflectExt]
       imodintro
       iunfold idCred
       ipureintro; exact Hrb48
+    ihave #Honce := akHist_onceAu ρ.rd.kv $$ Hhist
     imod (ak_served_watch hP (akV R) addr pw srv E ρ.rd rfl hRE hRs
-        (by simp) (kvSame_refl _) hlog (by omega) rfl rfl rfl rfl)
+        (by simp) (kvSame_refl _) hlog (by omega) rfl rfl rfl rfl ρ.rd.kv rfl etcd_auth.changesOnce (fun _ h => h))
       $$ [] with ⟨#HWF, #Htag⟩
     · iframe; iframe #
     imodintro

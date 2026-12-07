@@ -22,6 +22,7 @@ open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3.etcdserver
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [HasExt clockExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
@@ -33,11 +34,12 @@ theorem watchChan.queueEvent.wp_proof
     watchChan.queueEvent.spec (GF := GF) (hG := hG) := by
   intro wc ch lg ctx cdw γch e S Q
   wp_start as ⟨#Hch, #Hctxf, #Hlg, #Hbl, #Hctx, #Hchan, Hsend⟩
+  imod machineClockLb_min with #Hmclk
   ihave #Pti : isPkgInit (PROP := IProp GF) pkg_id.time $$ []
   · iPkgInit
   (try wp_auto)
   wp_apply wp_with_defer as %defer defer
-  wp_apply_core time.wp_Now
+  wp_apply_core (time.wp_Now _) $$ [$Hmclk]
   iframe Pti
   iintro %t -
   wp_auto_lc 3
@@ -56,7 +58,7 @@ theorem watchChan.queueEvent.wp_proof
     inext
     iintro HQ
     wp_auto
-    wp_apply time.wp_Since as %d -
+    wp_apply (time.wp_Since _) $$ [$Hmclk] as %d -
     (try wp_auto)
     wp_apply wp_recordWait $$ [$Hbl]
     (try wp_auto)
@@ -75,7 +77,7 @@ theorem watchChan.queueEvent.wp_proof
     iintro ⟨#Hpd, -⟩
     icases Hsend with ⟨HS, -⟩
     wp_auto
-    wp_apply time.wp_Since as %d -
+    wp_apply (time.wp_Since _) $$ [$Hmclk] as %d -
     (try wp_auto)
     wp_apply wp_recordWait $$ [$Hbl]
     (try wp_auto)

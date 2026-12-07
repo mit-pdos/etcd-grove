@@ -35,7 +35,7 @@ attribute [local instance] kdStorageModel
 
 section client
 open NetFs in
-attribute [local instance] kvraftExts kvraftExtsSemantics kvraftExtsInterp kvraftExts_hasNet kvraftExts_hasFs kvraftExts_hasReflect
+attribute [local instance] kvraftExts kvraftExtsSemantics kvraftExtsInterp kvraftExts_hasNet kvraftExts_hasFs kvraftExts_hasReflect kvraftExts_hasClock
 variable [go_gctx : GoGlobalContext] [go.IntoValInj GoString] [go.BasicIntoValInj]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [Net.NetProtoGS] [KdStor GF]
 variable [sem : go.Semantics]

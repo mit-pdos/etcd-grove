@@ -1,13 +1,12 @@
 /-
-`time.Now()` (`time/time.go`) as a clock read with a linearization point (etcd-grove#90, S5 stage A;
-`notes/lease-timing-s5.md` §10-§11), in the shape of S2's `time.Now.spec` and `wp_clockNowAU`
-(Perennial branch `lease-clock/2026-12-06`, 195c7a6bd): from a bound `r` of this machine's clock
+`time.Now()` (`time/time.go`) as a clock read with a linearization point (etcd-grove#90, S5;
+`notes/lease-timing-s5.md` §10-§12): S2's `time.Now.spec` (Perennial branch `lease-clock/2026-12-06`,
+195c7a6bd) with its `wp_clockNowAU` at the read: from a bound `r` of this machine's clock
 (`machineClockLb`), a reading `mono ≥ r`, with the new bound, the global `startNano` `s`, and the
-result's monotonic reading `mono − s`; and, as `wp_clockNowAU` at the read, the caller's atomic
-update (`Clock.readAU r Q`: the real time's authority, the reading's place among the boot's
-readings, the previous reading and S3's drift step to it), which keeps `Q`. Perennial's current
-`time.Now.spec` says only "some `Time`". Interim: an axiom (`Proof/time/NowAtomicInterim.lean`)
-until S2 (with S3's drift step) proves it. Lean-first.
+result's monotonic reading `mono − s`; and the caller's atomic update (`Clock.readAU r Q`: the real
+time's authority, the reading's place among the boot's readings, the previous reading and S3's drift
+step to it), which keeps `Q`. Proved (`Proof/time/NowAtomic.lean`) from S2's `wp_clockNowAU` and the
+drift law (`Clock.readingDrift.law`, S3's, for the step). Lean-first.
 -/
 module
 
@@ -25,6 +24,7 @@ open Iris Iris.BI Clock
 
 section spec
 variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [HasExt clockExt]
 variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]

@@ -27,6 +27,7 @@ open Fs WalEnc WalFs
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp] [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
+variable [HasExt clockExt]
 variable [go_gctx : GoGlobalContext] [go.BasicIntoValInj]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [W : WalGS GF]
 variable [sem : go.Semantics]
@@ -49,6 +50,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.wp_proofIdle
   intro R jr r w lg locks ls lt f fd name dir i I j X hj b fl m bs hb hi hlen
   wp_start as ⟨#Harea, He, Hns, Hlg, #Hzap, Hlocks, Hls, #Hltf, #Henv, Hf, Hfd, Hk, HI, %hiI, Hn, Htf,
     Hcf, Hm, Hb⟩
+  imod machineClockLb_min with #Hmclk
   ihave #Hzpk : isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap $$ []
   · iPkgInit
   wp_auto
@@ -59,7 +61,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.wp_proofIdle
   iunfold wal.metricsInit at Hmet
   icases Hmet with ⟨⟨%hs, #Hhs, #Hhspec⟩, -, -⟩
   iunfold wal.histSpec at Hhspec
-  wp_apply wp_Now as %t -
+  wp_apply (wp_Now _) $$ [$Hmclk] as %t -
   wp_apply (wp_tail w locks ls lt (DFrac.own 1) (DFrac.own 1)) $$ [Hlocks Hls] as ⟨Hlocks, Hls⟩
   · iframe
   ihave #Hlt0 := Hltf
@@ -70,7 +72,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.wp_proofIdle
       (DFrac.own 1) fl hb hi hlen) $$ [Hf Hfd Hk HI Hn Htf Hcf Hm Hb]
       as %en ⟨Hf, Hfd, Hk, HI, Hn, Htf, Hcf, Hsy⟩
   · iframe; iexact Harea
-  wp_apply wp_Since as %dur -
+  wp_apply (wp_Since _) $$ [$Hmclk] as %dur -
   try wp_auto
   by_cases Hif : sint.Z (W64 1000000000) < sint.Z dur
   all_goals first | simp only [decide_eq_true Hif] | simp only [decide_eq_false Hif]

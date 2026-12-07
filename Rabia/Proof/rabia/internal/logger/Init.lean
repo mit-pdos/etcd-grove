@@ -40,7 +40,7 @@ variable [package_sem : _root_.Perennial.rabia.internal.logger.Assumptions]
 
 namespace rabia.internal.logger
 
-theorem wp_initialize'_lb [HasExt reflectExt] (get_is_pkg_init : GoString → IProp GF)
+theorem wp_initialize'_lb [HasExt clockExt] [HasExt reflectExt] (get_is_pkg_init : GoString → IProp GF)
     (Hinit : GetIsPkgInitProp pkg_id.rabia.internal.logger get_is_pkg_init) (σ0 : GMap GoString Bool) :
     {{ EtcdGrove.ownInitLb get_is_pkg_init σ0 }}
       (App (Val initialize') (Val #()))
@@ -61,7 +61,7 @@ theorem wp_initialize'_lb [HasExt reflectExt] (get_is_pkg_init : GoString → IP
   is_pkg_init_finish
 
 /-- Perennial's form, from `wp_initialize'_lb`. -/
-theorem wp_initialize' [HasExt reflectExt] (get_is_pkg_init : GoString → IProp GF)
+theorem wp_initialize' [HasExt clockExt] [HasExt reflectExt] (get_is_pkg_init : GoString → IProp GF)
     (Hinit : GetIsPkgInitProp pkg_id.rabia.internal.logger get_is_pkg_init) :
     {{ ownInitializing get_is_pkg_init }}
       (App (Val initialize') (Val #()))

@@ -57,19 +57,19 @@ variable [rem_sem : github_com.mit_pdos.etcd_grove.examples.lib.remote.Assumptio
 variable [NaInvG GF]
 
 /-- authkv's set-up at the cluster view, linked over the auth-on interim contracts. -/
-theorem wp_SetUpDist : etcd_auth.SetUp.spec_dist (GF := GF) (hG := hG) :=
+theorem wp_SetUpDist [HasExt clockExt] : etcd_auth.SetUp.spec_dist (GF := GF) (hG := hG) :=
   etcd_auth.SetUp.wp_proof_dist context.WithTimeoutBackgroundMd.wp_proof context.wp_ErrAny etcd_auth.wp_Principals
     etcd_auth.wp_keyOf etcd_dist.authd.KV_PutOn_dist.wp_proof etcd_dist.authd.Auth_UserAdd_dist.wp_proof
     etcd_dist.authd.Auth_UserGrantRole_dist.wp_proof etcd_dist.authd.Auth_RoleAdd_dist.wp_proof
     etcd_dist.authd.Auth_RoleGrantPermission_dist.wp_proof etcd_dist.authd.Auth_AuthEnable_dist.wp_proof
 
 /-- Root's barrier at every member, linked. -/
-theorem wp_barriersA : barriers.spec (GF := GF) (hG := hG) :=
+theorem wp_barriersA [HasExt clockExt] : barriers.spec (GF := GF) (hG := hG) :=
   barriers.wp_proof (barrier.wp_proof wp_newUserClient context.WithTimeoutBackgroundMd.wp_proof context.wp_ErrAny
     etcd_dist.authd.KV_GetOn_dist.wp_proof client.v3.Client.wp_Close)
 
 /-- **The auth workload's orchestrator, linked** at `principalsShare` (`WatchOn_dist` the interim axiom). -/
-theorem wp_RunAuth [HasExt reflectExt] : RunAuth.spec (GF := GF) (hG := hG) :=
+theorem wp_RunAuth [HasExt clockExt] [HasExt reflectExt] : RunAuth.spec (GF := GF) (hG := hG) :=
   RunAuth.wp_proof _ wp_newClientA wp_SetUpDist wp_barriersA wp_newUserClient wp_remotePrincipals
     ended.wp_proof checked.wp_proof context.WithTimeoutBackgroundMd.wp_proof context.wp_ErrAny
     etcd_dist.authd.KV_PutOn_dist.wp_proof etcd_dist.authd.WatchOn_dist.wp_proof
@@ -78,7 +78,7 @@ theorem wp_RunAuth [HasExt reflectExt] : RunAuth.spec (GF := GF) (hG := hG) :=
     etcd_auth.wp_CheckHistory etcd_auth.wp_LastIn etcd_auth.wp_Permitted
 
 /-- **`MainReady`'s auth arm, linked** (from `authShare`; W-6: `wlShare`'s kind-5 candidate). -/
-theorem wp_MainReadyAuth [HasExt reflectExt] : MainReadyAuth.spec (GF := GF) (hG := hG) :=
+theorem wp_MainReadyAuth [HasExt clockExt] [HasExt reflectExt] : MainReadyAuth.spec (GF := GF) (hG := hG) :=
   MainReadyAuth.wp_proof wp_NodeCount wp_RunAuth
 
 end links

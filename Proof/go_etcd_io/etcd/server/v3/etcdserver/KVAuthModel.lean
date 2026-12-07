@@ -187,57 +187,25 @@ decodes to a request of the auth-on log (`plainReqL lm`; N1b-1: no shape of its 
 condition on its range ends, Go's verdict being exact for every request), or to a grant
 or a revocation the mode admits
 (`grantPropOk`, `revokePropOk`), or to an admitted admin request (`apply.adminKindOk`) without a read
-field (`noSideEffect` false, E3o); (the no-mode plan's N3 m3b, 2026-12-04) or, in the cluster's compaction mode
-`cmp`, a compaction in M2's scope (`compactPropOk`, `plainEntryM`'s disjunct: the log is the union of the
-auth-off and auth-on logs). At `cmp = false` it means what it meant (`plainEntryOn_false`). -/
-def plainEntryOn (cmp : Bool) (lm : lease.Mode) (m : EntryModel) : Prop :=
+field (`noSideEffect` false, E3o); (the no-mode plan's N3 m3b, 2026-12-04) or a compaction in M2's scope
+(`compactPropOk`, `plainEntryM`'s disjunct: the log is the union of the auth-off and auth-on logs; Compact
+needs no permission under auth, and the auto-compactor proposes with no token; at any mode since the `cmp`
+removal's Stage B, 2026-12-06, and with no mode since Stage B′). -/
+def plainEntryOn (lm : lease.Mode) (m : EntryModel) : Prop :=
   m.typ = W32 0 → m.data ≠ [] → ∀ rq, apply.irrDecode m.data = some rq →
     ((plainReqL lm rq ∨ grantPropOk lm rq ∨ revokePropOk lm rq) ∨
-      (apply.adminKindOk rq ∧ apply.noSideEffect rq = false)) ∨ (cmp = true ∧ compactPropOk rq)
+      (apply.adminKindOk rq ∧ apply.noSideEffect rq = false)) ∨ compactPropOk rq
 
-/-- Every entry of the mode-`on` log at the compaction mode `cmp` and the lease mode `lm`. -/
-def plainLogOn (cmp : Bool) (lm : lease.Mode) (A : List EntryModel) : Prop :=
-  ∀ m ∈ A, plainEntryOn cmp lm m
+/-- Every entry of the mode-`on` log at the lease mode `lm`. -/
+def plainLogOn (lm : lease.Mode) (A : List EntryModel) : Prop :=
+  ∀ m ∈ A, plainEntryOn lm m
 
-/-- **Outside the compaction mode, no compaction** (N3 m3b): an entry of the mode-`on` log at
-`cmp = false` is one of the old disjuncts. -/
-theorem plainEntryOn_false {lm : lease.Mode} {m : EntryModel} (h : plainEntryOn false lm m) :
-    m.typ = W32 0 → m.data ≠ [] → ∀ rq, apply.irrDecode m.data = some rq →
-      (plainReqL lm rq ∨ grantPropOk lm rq ∨ revokePropOk lm rq) ∨
-        (apply.adminKindOk rq ∧ apply.noSideEffect rq = false) := by
-  intro ht hd rq hrq
-  rcases h ht hd rq hrq with h | ⟨h, -⟩
-  · exact h
-  · exact absurd h (by decide)
-
-/-- An entry of the mode-`on` log at `cmp = false` is one at any compaction mode. -/
-theorem plainEntryOn_of_false {cmp : Bool} {lm : lease.Mode} {m : EntryModel}
-    (h : plainEntryOn false lm m) : plainEntryOn cmp lm m :=
-  fun ht hd rq hrq => Or.inl (plainEntryOn_false h ht hd rq hrq)
-
-/-- **An entry of the mode-`on` log at `cmp = false` compacts nothing.** -/
-theorem plainEntryOn_false_nonCmp {lm : lease.Mode} {m : EntryModel} (h : plainEntryOn false lm m)
-    (ht : m.typ = W32 0) (hd : m.data ≠ []) (rq : apply.IRRModel) (hrq : apply.irrDecode m.data = some rq) :
+/-- **An admitted admin request is no compaction** (`adminKindOk` admits only admin kinds). -/
+theorem adminKindOk_nonCmp (rq : apply.IRRModel) (h : apply.adminKindOk rq) :
     apply.dispatchKind rq ≠ .compaction := by
-  rcases plainEntryOn_false h ht hd rq hrq with ((hp | ⟨-, hg, -⟩ | ⟨-, hr, -⟩) | ⟨ha, -⟩)
-  · exact plainReqL_nonCmp _ rq hp
-  · rw [hg]; decide
-  · rw [hr]; decide
-  · unfold apply.adminKindOk at ha
-    split at ha <;> simp_all
-
-/-- A log of the mode-`on` log at `cmp = false` is one at any compaction mode. -/
-theorem plainLogOn_of_false {cmp : Bool} {lm : lease.Mode} {A : List EntryModel}
-    (h : plainLogOn false lm A) : plainLogOn cmp lm A :=
-  fun m hm => plainEntryOn_of_false (h m hm)
-
-/-- **Outside the compaction mode, the compactions' claims are empty** (N3 m3b): a log of the mode-`on` log
-at `cmp = false` has every compaction claim (it has no compaction). With `plainLogOn_of_false`, `kvInvOn`'s
-pure part at `γk.cmp = false` is what it was before m3b. -/
-theorem cmpLogOk_of_plainLogOn_false (γk : KVNames) {lm : lease.Mode} {L : List EntryModel}
-    (h : plainLogOn false lm L) : cmpLogOk γk false L := by
-  intro i m hi ht hd rq hrq hk
-  exact absurd hk (plainEntryOn_false_nonCmp (h m (List.mem_of_getElem? hi)) ht hd rq hrq)
+  intro hk
+  unfold apply.adminKindOk at h
+  split at h <;> simp_all
 
 /-- **The keys' leases are live** (auth-lease S3a; derived from the log): every key the log's state
 attaches to a lease `id` has `id` in the table's ids. -/
@@ -557,13 +525,13 @@ theorem keysLeasesLive_kvRaftOfOn (c₀ : w64) (ch : apply.Chain) (log₀ : mvcc
   keysLeasesLive_of_liveSt _ (liveSt_kvRaftOfOn c₀ ch A _
     (fun kv hkv => Or.inl (mvcc.stateAfter_leaseZero log₀ h kv hkv)))
 
-/-- At the lease mode `none`, an entry of the mode-`on` log is what it was (no lease request). -/
-theorem plainEntryOn_none (m : EntryModel) (h : plainEntryOn false .none m) :
-    m.typ = W32 0 → m.data ≠ [] → ∀ rq, apply.irrDecode m.data = some rq →
-      plainReq rq ∨
-        (apply.adminKindOk rq ∧ apply.noSideEffect rq = false) := by
-  intro ht hd rq hrq
-  rcases plainEntryOn_false h ht hd rq hrq with ((h1 | h | h) | h)
+/-- At the lease mode `none`, a request of `plainEntryOn`'s disjuncts other than a compaction is what it
+was (no lease request). -/
+theorem plainEntryOn_none (rq : apply.IRRModel)
+    (h : (plainReqL .none rq ∨ grantPropOk .none rq ∨ revokePropOk .none rq) ∨
+      (apply.adminKindOk rq ∧ apply.noSideEffect rq = false)) :
+    plainReq rq ∨ (apply.adminKindOk rq ∧ apply.noSideEffect rq = false) := by
+  rcases h with ((h1 | h | h) | h)
   · exact Or.inl ((plainReqL_none rq).1 h1)
   · exact absurd h (grantPropOk_false rq)
   · exact absurd h (revokePropOk_none rq)
@@ -601,8 +569,8 @@ theorem plainReqL_nonGrant (lm : lease.Mode) (rq : apply.IRRModel) (h : plainReq
 
 /-- **At the lease mode `none`, an entry of the mode-`on` log changes no table** (a plain request, or an
 admin one, which is no write). -/
-theorem kvTable_plainOn_none {cmp : Bool} (c₀ : w64) (ch : apply.Chain) (lt : LeaseTable) (m : EntryModel)
-    (hp : plainEntryOn cmp .none m) : kvTable c₀ ch lt m = lt := by
+theorem kvTable_plainOn_none (c₀ : w64) (ch : apply.Chain) (lt : LeaseTable) (m : EntryModel)
+    (hp : plainEntryOn .none m) : kvTable c₀ ch lt m = lt := by
   unfold kvTable
   split
   · rename_i ht
@@ -614,9 +582,8 @@ theorem kvTable_plainOn_none {cmp : Bool} (c₀ : w64) (ch : apply.Chain) (lt : 
         unfold dispatchTable
         split
         · rfl
-        · rcases hp ht hd rq hdec with h | ⟨-, hc⟩
-          · rcases plainEntryOn_none m (fun _ _ rq' hrq' => Or.inl (by
-                rw [hdec] at hrq'; cases hrq'; exact h)) ht hd rq hdec with h | h
+        · rcases hp ht hd rq hdec with h | hc
+          · rcases plainEntryOn_none rq h with h | h
             · exact chainTable_plain rq lt h.1 ch
             · have hw : ¬ writeKind (apply.dispatchKind rq) := by
                 have hk := h.1
@@ -628,8 +595,8 @@ theorem kvTable_plainOn_none {cmp : Bool} (c₀ : w64) (ch : apply.Chain) (lt : 
   · rfl
 
 /-- At the lease mode `none`, every entry of the mode-`on` log keeps the table. -/
-theorem kvRaftOfOn_table_none (c₀ : w64) (ch : apply.Chain) {cmp : Bool} :
-    ∀ (s : OnState) (A : List EntryModel), plainLogOn cmp .none A → (kvRaftOfOn c₀ ch s A).2.2 = s.2.2
+theorem kvRaftOfOn_table_none (c₀ : w64) (ch : apply.Chain) :
+    ∀ (s : OnState) (A : List EntryModel), plainLogOn .none A → (kvRaftOfOn c₀ ch s A).2.2 = s.2.2
   | _, [], _ => rfl
   | s, m :: A, h => by
     have hm := h m (List.mem_cons_self ..)
@@ -736,7 +703,7 @@ theorem kvLeasesOn_nil (γk : KVNames) : kvLeases γk [] = [] := rfl
 /-- **At the lease mode `none` the table is empty** (Draft rev 4 §4, r4's named lemma): a log of the mode-`on`
 log at `none` grants no lease. -/
 theorem kvLeasesOn_none (γk : KVNames) (L : List EntryModel)
-    {cmp : Bool} (h : plainLogOn cmp .none L) : kvLeases γk L = [] := by
+    (h : plainLogOn .none L) : kvLeases γk L = [] := by
   unfold kvLeases kvFold; rw [kvRaftOfOn_table_none _ _ _ L h]
 
 /-- A log of no normal entries (the bootstrap log's configuration changes) has the empty table. -/
@@ -915,19 +882,19 @@ H-rr1) the start and requested logs' size facts (`kvLogSmall`, as `kvInv`'s). (A
 table, `kvLeases`), the log at the cluster's lease mode (`plainLogOn γk.lm`), the start log attaching
 no key to a lease (`mvcc.LogNoLease`), and the claim rights of the log's revocable-mode grant ids
 (`kvGrantIds`, as `kvInv`'s). The clients' half is kept whatever the mode (as `kvInv`'s since the no-mode plan's N3 m4).
-(The no-mode plan's N3 m3b, 2026-12-04) The log at the cluster's compaction mode too (`plainLogOn γk.cmp`,
-which admits a compaction in M2's scope in compaction mode), and, last, each committed compaction's claims
-(`cmpLogOk`, as `kvInv`'s). At `γk.cmp = false` it means what it meant (`plainLogOn_of_false`,
-`cmpLogOk_of_plainLogOn_false`). -/
+(The no-mode plan's N3 m3b, 2026-12-04) The log plain too (`plainLogOn`, which admits a
+compaction in M2's scope; until the `cmp` removal's Stage B′ only in compaction mode), and, last, each committed compaction's claims
+(`cmpLogOk`, as `kvInv`'s). (N3 3a-ii, 2026-12-06) `kvInv`'s tie `γk.rlog = γ.raft.log`, at its position,
+for the compaction permit (`kvRevLbZ` of a committed log's revision). -/
 def kvInvOn (γ : ServerRaftNames) (γk : KVNames) : IProp GF :=
   inv kvN iprop(∃ L : List EntryModel,
     srvRLog γ L ∗
     ghostVar γk.st (1 : Qp).half (kvStateOf (kvModel γk L) (kvLeases γk L)) ∗
     monoListAuthOwn γk.hist (1 : Qp).half (admStates γk L) ∗
-    ⌜plainLogOn γk.cmp γk.lm L ∧ detLogOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) L ∧ srvIdxOkW γ.ai0 L ∧
+    ⌜plainLogOn γk.lm L ∧ detLogOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) L ∧ srvIdxOkW γ.ai0 L ∧
       uint.Z γk.c0 ≤ uint.Z γ.ai0 ∧ γk.ch0 = apply.alarmChain true false false ∧
-      (γk.log0 ≠ [] ∧ mvcc.LogNoLease γk.log0) ∧ γ.raft.authOn = true ∧ kvLogSmall γk L ∧
-      cmpLogOk γk γk.cmp L⌝ ∗
+      (γk.log0 ≠ [] ∧ mvcc.LogNoLease γk.log0) ∧ γk.rlog = γ.raft.log ∧ γ.raft.authOn = true ∧
+      kvLogSmall γk L ∧ cmpLogOk γk L⌝ ∗
     kvWorkOn γ.raft γk L ∗ kvGrantIds γk L)
 
 instance kvInvOn_persistent (γ : ServerRaftNames) (γk : KVNames) :
@@ -1022,7 +989,7 @@ theorem kvInvOn_authOn (γ : ServerRaftNames) (γk : KVNames) :
   · inext; iexists L; iframe HL Hσ Hh Hw HG; ipureintro; exact Hok
   imodintro
   ipureintro
-  exact Hok.2.2.2.2.2.2.1
+  exact Hok.2.2.2.2.2.2.2.1
 
 /-- **The KV invariant's cluster runs auth off** (the auth-on pair's F8; `kvInvOn_authOn`'s). -/
 theorem kvInv_authOn (γ : ServerRaftNames) (γk : KVNames) :
@@ -1056,7 +1023,7 @@ theorem kvInvOn_alloc (γ : ServerRaftNames) (γk : KVNames) (E : CoPset)
     (hln : mvcc.LogNoLease γk.log0)
     (hlk : mvcc.LogPutsLe etcdKeyMax γk.log0)
     (hc : uint.Z γk.c0 ≤ uint.Z γ.ai0) (hao : γ.raft.authOn = true)
-    (hl0 : γk.log0.length ≤ 2 ^ 61) (hpo : kvPfxOk γk) :
+    (hl0 : γk.log0.length ≤ 2 ^ 61) (hpo : kvPfxOk γk) (hrl : γk.rlog = γ.raft.log) :
     ⊢ srvRLog (GF := GF) γ [] -∗ ghostVar γk.st (1 : Qp).half (kvStateOf γk.log0 []) -∗
       monoListAuthOwn γk.hist (1 : Qp).half [srvAuthSt0] ={E}=∗ kvInvOn γ γk := by
   iintro HL Hσ Hh
@@ -1073,7 +1040,7 @@ theorem kvInvOn_alloc (γ : ServerRaftNames) (γk : KVNames) (E : CoPset)
   · rw [show admStates γk [] = [srvAuthSt0] from rfl]; iexact Hh
   isplitr
   · ipureintro
-    refine ⟨fun m hm => by simp at hm, detLogOn_nil _ _ _, ?_, hc, hch, ⟨hlog, hln⟩, hao, ⟨hl0,
+    refine ⟨fun m hm => by simp at hm, detLogOn_nil _ _ _, ?_, hc, hch, ⟨hlog, hln⟩, hrl, hao, ⟨hl0,
       by simp⟩, fun i m hm => by simp at hm⟩
     intro n m hm; simp at hm
   isplitr
@@ -1467,7 +1434,7 @@ prefix `B` before applying its last entry. -/
 theorem kv_log_plain_on (γ : ServerRaftNames) (γk : KVNames)
     (B : List EntryModel) :
     ⊢ kvInvOn (GF := GF) γ γk -∗ srvRaftLogInv γ -∗ srvRLogLb γ B ={⊤}=∗
-      ⌜plainLogOn γk.cmp γk.lm B ∧ detLogOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) B ∧
+      ⌜plainLogOn γk.lm B ∧ detLogOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) B ∧
         γk.ch0 = apply.alarmChain true false false⌝ := by
   iintro #Hinv #Hr #HB
   iunfold kvInvOn at Hinv
@@ -1480,7 +1447,7 @@ theorem kv_log_plain_on (γ : ServerRaftNames) (γk : KVNames)
   · inext; iexists L; iframe HL Hσ Hh Hw HG; ipureintro; exact Hok
   imodintro
   ipureintro
-  refine ⟨srv_entry_transfer γ.ai0 B L (plainEntryOn γk.cmp γk.lm) ?_ ?_ ?_ HBi Hp.2.2 Hok.1,
+  refine ⟨srv_entry_transfer γ.ai0 B L (plainEntryOn γk.lm) ?_ ?_ ?_ HBi Hp.2.2 Hok.1,
     detLogOn_transfer γ _ _ _ B L Hok.2.2.2.1 HBi Hp.1 (fun m hm => (Hp.2.1 m hm).1) Hp.2.2 Hok.2.1, Hok.2.2.2.2.1⟩
   · intro m m' he h ht hd rq hdec
     have h1 := congrArg LogEntry.type he

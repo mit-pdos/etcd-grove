@@ -16,6 +16,7 @@ server's facts at the address (`watchAddrFacts`) and its mode (`modeTag`, `Work`
 -/
 module
 
+public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.OnceUpTo
 public import Proof.go_etcd_io.etcd.client.v3.AuthnServedOn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AuthSrv
 public import Spec.go_etcd_io.etcd.server.v3.auth.authStore__BcryptCost
@@ -67,7 +68,7 @@ theorem bcryptCostOk_of_field (wp : auth.authStore.BcryptCost.spec (GF := GF)) (
 `grpcRepliesFit`, which it gives `grpc.start'`. (Phase 7's switch, SW1, 2026-11-24) The server's
 streams `sms`, each meeting grpc's stream run contract at its content, are registered by the start;
 until then it gave the stream server `grpcStreamServerAt` to `ak_served_watch`. -/
-theorem ak_served_kv [HasExt reflectExt] (addr : GoString) (gs q p pa s : Loc) (lis : GoInterface)
+theorem ak_served_kv [HasExt clockExt] [HasExt reflectExt] (addr : GoString) (gs q p pa s : Loc) (lis : GoInterface)
     (E : apply.AEnv GF) (ρ : ReqNames) (cid mid n : w64) (il im iu ims is : GoFunc)
     (svcs : List GoString) (regs sregs : List (GoString × GoFunc × GoInterface))
     (sms : List (GrpcStreamMethod GF))
@@ -129,7 +130,10 @@ theorem ak_served_kv [HasExt reflectExt] (addr : GoString) (gs q p pa s : Loc) (
 `wk_served_nd`'s watch half, with the members' KV facts from the read view with auth on. (Phase 7's
 switch, SW1, 2026-11-24) From the `Watch` stream's registration, which the start makes
 (`ak_served_kv`, from `v3rpc.etcd_watch_served_chain`'s run contract): until then from the stream
-server `grpcStreamServerAt`, the chain's contracts and the run pools. -/
+server `grpcStreamServerAt`, the chain's contracts and the run pools. (The `cmp` removal's Stage B,
+2026-12-06) The watch condition from the workload's plan `Pw` (no revision writes a key twice), read
+through `kvReadAu` of the cluster's KV state (`etcdstart.srvOnce_of_plan`): until then from the
+mode, a cluster with auth on never compacting (`client.srvOnce_noCmp`). -/
 theorem ak_served_watch [mvcc_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
     (Hp : mvcc.api.persistent.law (GF := GF))
     (V : client.WEnv GF) (addr : GoString) (pw s : Loc) (E : apply.AEnv GF) (γr : ReadNames)
@@ -137,16 +141,19 @@ theorem ak_served_watch [mvcc_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assum
     (hlog : γr.kv.log0 = [[], []]) (hrb : receiptBound GF ≤ 2 ^ 62)
     -- (R9, the `lean` merge) the watch contract at the server's model and watch facts
     (hWM : V.WM = v3rpc.etcdModelOfServer V.R.E γr true) (hWL : V.WL = client.srvWL V.W)
-    (hH : V.W.histLb = srvApi.histLb γr true V.R.E.γs) (hC : V.W.crevOk = srvApi.crevOk γr) :
+    (hH : V.W.histLb = srvApi.histLb γr true V.R.E.γs) (hC : V.W.crevOk = srvApi.crevOk γr)
+    -- the watch condition's plan: no revision writes a key twice
+    (γk : KVNames) (hγk : γk.st = V.kv.st) (Pw : List (List mvcc.Change) → Prop)
+    (hPw : ∀ ch, Pw ch → ∀ cs ∈ ch, (cs.map mvcc.Change.key).Nodup) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isServerReadM true s E γr ∗ v3rpc.isWatchServer pw V.R ∗
         v3rpc.srvWOk V.W V.R.wsl v3rpc.wsN ∗
         ([∗list] m ∈ [v3rpc.watchMethod pw V.R V.W], isGrpcStreamMd addr m.name m.Up m.spec) ∗
-        client.eofOk ⊢
+        client.eofOk ∗ kvReadAu γk (fun σ => iprop(⌜Pw σ.changes⌝)) ⊢
       |={⊤}=> watchAddrFacts V ∗ auth.modeTag V.R.tag E.authMode := by
   haveI := v3rpc.srvWOk_persistent Hp V.W V.R.wsl v3rpc.wsN
-  iintro ⟨#Ppb, #Pv, #Hrd, #Hws, #HW, #Hss, #Heof⟩
+  iintro ⟨#Ppb, #Pv, #Hrd, #Hws, #HW, #Hss, #Heof, #Hau⟩
   ihave #Htag : auth.modeTag V.R.tag E.authMode $$ []
   · iunfold v3rpc.isWatchServer at Hws
     icases Hws with ⟨-, -, -, -, -, -, -, -, -, #Hok⟩
@@ -160,17 +167,9 @@ theorem ak_served_watch [mvcc_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assum
   · rw [hE]; iframe #
   ihave #Hwl := client.srvWLaws_of_ok V.W V.R.wsl v3rpc.wsN $$ HW
   ihave #Hlaws := client.watchLaws_srv V true γr hWM hWL hH $$ Hwl
-  -- auth on: the cluster never compacts (`srvKVInvsOn`'s mode)
-  ihave %Hcm : ⌜γr.kv.cmp = false⌝ $$ []
-  · iunfold isServerReadM at Hrd
-    icases Hrd with ⟨%v, Hrd⟩
-    iunfold srvReadFieldsAtM at Hrd
-    icases Hrd with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hkvi, -⟩
-    ihave #Hon := srvKVInvsM_true s E γr $$ Hkvi
-    iunfold srvKVInvsOn at Hon
-    icases Hon with ⟨-, -, -, -, -, -, -, %Hm, -⟩
-    ipureintro; exact Hm.1
-  ihave #Honce := client.srvOnce_noCmp V.W γr hC Hcm
+  -- the watch condition, from the workload's plan (the `cmp` removal's Stage B)
+  ihave #Honce := etcdstart.srvOnce_of_plan V γk hγk Pw hPw $$ [Hkf Hau]
+  · iframe #
   imodintro
   iframe Htag
   unfold watchAddrFacts

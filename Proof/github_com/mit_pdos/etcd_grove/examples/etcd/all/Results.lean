@@ -46,20 +46,20 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.etcd.all.Assumpt
 variable [NaInvG GF]
 
 /-- **`Main` does not panic** (`MainLinked.lean`'s `etcd_all.wp_Main`). -/
-theorem etcd_all_Main [HasExt reflectExt] :
+theorem etcd_all_Main [HasExt clockExt] [HasExt reflectExt] :
     etcd_all.Main.spec (GF := GF) (hG := hG) :=
   etcd_all.wp_Main
 
 /-- **`MainChecked`, the program's entry point, does not panic** (`MainLinked.lean`'s
 `etcd_all.wp_MainChecked`). -/
-theorem etcd_all_MainChecked [HasExt reflectExt] :
+theorem etcd_all_MainChecked [HasExt clockExt] [HasExt reflectExt] :
     etcd_all.MainChecked.spec (GF := GF) (hG := hG) :=
   etcd_all.wp_MainChecked
 
 end results
 
 section adequacy
-attribute [local instance] etcdNetExts etcdNetExtsSemantics etcdNetExtsInterp etcdNetExts_hasIdIssue etcdNetExts_hasReflect
+attribute [local instance] etcdNetExts etcdNetExtsSemantics etcdNetExtsInterp etcdNetExts_hasIdIssue etcdNetExts_hasReflect etcdNetExts_hasClock
   etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSem etcdFsSemOk
 variable [go_gctx : GoGlobalContext]
 

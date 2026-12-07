@@ -34,6 +34,7 @@ theorem toNat_lt_nat {a : Int} {n : Nat} (h0 : 0 ≤ a) (h : a < n) : a.toNat < 
 
 section
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext] [Perennial.gryff.GryffCfg]
+variable [HasExt clockExt]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [π : NetProtoGS]
 variable [sem : go.Semantics] [gryff_sem : src.gryff.Assumptions]
 variable [time_sem : time.Assumptions]
@@ -377,7 +378,8 @@ theorem wp_executeCommands (L : ExecLaws (GF := GF) k ρ r h p) (gR mtx ex : Loc
                 · ihave %hgn := typedPointsto_not_null _ _ _ $$ Hg
                   simp only [hgn, _root_.decide_false, Bool.not_false]
                   load_slot
-                  wp_apply time.wp_Now as %tn _
+                  imod machineClockLb_min with #Hmclk
+                  wp_apply (time.wp_Now _) $$ [$Hmclk] as %tn _
                   wp_apply time.Time.wp_Sub as %d _
                   wp_apply wp_slice_literal (V := GoInterface) _
                   isplitr

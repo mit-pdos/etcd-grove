@@ -3,14 +3,14 @@
 mode-on twin of `SnapRecvFacts.lean`'s `snapRecv_image`, over the cluster's mode-on image
 certificate (`srvImageOn`, `ImageOn.lean`) and the member's mode-on KV invariants (`srvKVInvsOn`).
 
-* the mode-on log, pure: its compaction revision `-1` (`crevOf_plainOn`: a mode-on log has no
-  compaction), its model restorable (`kvRaftOfOn_restorable`, `restoreLogOk_kvRaftOfOn`: an admin
+* the mode-on log, pure: its model restorable (`kvRaftOfOn_restorable`, `restoreLogOk_kvRaftOfOn`: an admin
   entry writes no revision);
 * an image's buckets but the auth ones (`bkRestAtNA`, `imageAtOn`'s clause): the lease and alarm
   buckets empty, the membership buckets the model's, the rest model at them (`*_NA`);
 * the KV invariant's facts of a committed prefix (`kv_log_plainOn`, `kv_log_ccOkOn`);
 * `snapRecv_imageOn`: `SnapImageFactsOn` (the facts `applySnapshot.specSnapM` takes in the mode
-  `on`), the restored log's receipt and the two permits (both `-1`'s: no compaction).
+  `on`), the restored log's receipt and the compaction revision's permit (`crevOf_cpOk_on`, N3 3a-ii:
+  a log of the compaction mode has compactions; until then `-1`, `crevOf_plainOn`, at `cmp = false`).
 
 Lean-first (no Rocq counterpart).
 -/
@@ -19,6 +19,7 @@ module
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapRecvFacts
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ImageOn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.KVApplyOn
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ApplyCmpArmOn
 
 @[expose] public section
 
@@ -39,43 +40,10 @@ theorem adminKindOk_kind [GooseExts] (rq : apply.IRRModel) (h : apply.adminKindO
   unfold apply.adminKindOk at h
   split at h <;> simp_all [writeKind]
 
-/-- A mode-on plain entry compacts nothing. -/
-theorem kvCrevEntry_plainOn [GooseExts] {lm : lease.Mode} (c₀ : w64) (ch : apply.Chain) (crev : Int)
-    (m : EntryModel) (h : plainEntryOn false lm m) : kvCrevEntry c₀ ch crev m = crev := by
-  unfold kvCrevEntry
-  split
-  · split
-    · rfl
-    · rename_i ht hd
-      split
-      · rename_i rq hrq
-        apply apply.dispatchCrev_nonCmp
-        exact plainEntryOn_false_nonCmp h ht hd rq hrq
-      · rfl
-  · rfl
-
-/-- **A mode-on log has no compaction**: its compaction revision is the start's `-1`. -/
-theorem crevOf_plainOn [GooseExts] {lm : lease.Mode} (γk : KVNames) (A : List EntryModel)
-    (h : plainLogOn false lm A) :
-    crevOf γk A = -1 := by
-  unfold crevOf kvCrevOf
-  generalize hc : (-1 : Int) = c₀
-  have key : ∀ (B : List EntryModel), plainLogOn false lm B →
-      ∀ c, B.foldl (kvCrevEntry γk.c0 γk.ch0) c = c := by
-    intro B
-    induction B with
-    | nil => intro _ c; rfl
-    | cons m B ih =>
-      intro hB c
-      simp only [List.foldl_cons]
-      rw [kvCrevEntry_plainOn _ _ _ _ (hB m (List.mem_cons_self))]
-      exact ih (fun m' hm' => hB m' (List.mem_cons_of_mem _ hm')) c
-  exact key A h c₀
-
 /-- A mode-on plain entry's write is restorable (`kvEntry_growsOk`'s, an admin entry writing
 nothing). -/
 theorem kvEntry_growsOkOn [GooseExts] (c₀ : w64) (ch : apply.Chain) (lt : LeaseTable)
-    (log : mvcc.Log) (m : EntryModel) {cmp : Bool} (hm : plainEntryOn cmp .none m) (hl : mvcc.LogNoLease log) :
+    (log : mvcc.Log) (m : EntryModel) (hm : plainEntryOn .none m) (hl : mvcc.LogNoLease log) :
     growsOk log (kvEntry c₀ ch lt log m) := by
   unfold kvEntry
   split
@@ -89,9 +57,8 @@ theorem kvEntry_growsOkOn [GooseExts] (c₀ : w64) (ch : apply.Chain) (lt : Leas
         split
         · exact growsOk_refl _
         · split
-          · rcases hm ht hd rq hdec with h | ⟨-, hc⟩
-            · rcases plainEntryOn_none m (fun _ _ rq' hrq' => Or.inl (by
-                  rw [hdec] at hrq'; cases hrq'; exact h)) ht hd rq hdec with hp | ⟨ha, -⟩
+          · rcases hm ht hd rq hdec with h | hc
+            · rcases plainEntryOn_none rq h with hp | ⟨ha, -⟩
               · exact chainLog_growsOk rq lt log hp.1 hl ch
               · rw [chainLog_nonwrite rq lt log (adminKindOk_kind rq ha).1 ch]
                 exact growsOk_refl _
@@ -103,7 +70,7 @@ theorem kvEntry_growsOkOn [GooseExts] (c₀ : w64) (ch : apply.Chain) (lt : Leas
 
 /-- A mode-on plain entry's step of the mode-on model is restorable. -/
 theorem kvEntryOn_growsOk [GooseExts] (c₀ : w64) (ch : apply.Chain)
-    (s : OnState) (m : EntryModel) {cmp : Bool} (hm : plainEntryOn cmp .none m)
+    (s : OnState) (m : EntryModel) (hm : plainEntryOn .none m)
     (hl : mvcc.LogNoLease s.2.1) : growsOk s.2.1 (kvEntryOn c₀ ch s m).2.1 := by
   unfold kvEntryOn
   split
@@ -120,15 +87,15 @@ theorem kvEntryOn_growsOk [GooseExts] (c₀ : w64) (ch : apply.Chain)
 
 /-- **The mode-on model of a mode-on log, from a lease-free start, is restorable**
 (`kvRaftSt_restorable`'s). -/
-theorem kvRaftOfOn_restorable [GooseExts] (c₀ : w64) (ch : apply.Chain) {cmp : Bool} :
-    ∀ (s₀ : OnState) (A : List EntryModel), plainLogOn cmp .none A →
+theorem kvRaftOfOn_restorable [GooseExts] (c₀ : w64) (ch : apply.Chain) :
+    ∀ (s₀ : OnState) (A : List EntryModel), plainLogOn .none A →
       mvcc.LogNoLease s₀.2.1 →
       mvcc.LogNoLease (kvRaftOfOn c₀ ch s₀ A).2.1 ∧
         ∀ cs ∈ (kvRaftOfOn c₀ ch s₀ A).2.1.drop s₀.2.1.length, cs ≠ []
   | s₀, [], _, hl => ⟨hl, by simp [kvRaftOfOn_nil]⟩
   | s₀, m :: A, hA, hl => by
-    have hm : plainEntryOn cmp .none m := hA m (by simp)
-    have hA' : plainLogOn cmp .none A := fun m' h => hA m' (by simp [h])
+    have hm : plainEntryOn .none m := hA m (by simp)
+    have hA' : plainLogOn .none A := fun m' h => hA m' (by simp [h])
     have hk : kvRaftOfOn c₀ ch s₀ (m :: A) = kvRaftOfOn c₀ ch (kvEntryOn c₀ ch s₀ m) A := rfl
     rw [hk]
     rcases kvEntryOn_growsOk c₀ ch s₀ m hm hl with he | ⟨cs, ⟨hne, hcs⟩, he⟩
@@ -158,7 +125,7 @@ theorem kvRaftOfOn_restorable [GooseExts] (c₀ : w64) (ch : apply.Chain) {cmp :
 
 /-- **`restoreLogOk` of the mode-on model's tail** (`restoreLogOk_kvRaftOf`'s). -/
 theorem restoreLogOk_kvRaftOfOn [GooseExts] (c₀ : w64) (ch : apply.Chain) (st : auth.AuthState)
-    {cmp : Bool} (A : List EntryModel) (hA : plainLogOn cmp .none A)
+    (A : List EntryModel) (hA : plainLogOn .none A)
     (hwf : mvcc.IdxWf (kvRaftOfOn c₀ ch (st, [[], []], []) A).2.1 []) :
     mvcc.restoreLogOk ((kvRaftOfOn c₀ ch (st, [[], []], []) A).2.1.drop 2) := by
   have hl0 : mvcc.LogNoLease ([[], []] : mvcc.Log) := by
@@ -412,38 +379,15 @@ structure SnapImageFactsOn [GooseExts] (γr : ReadNames) (d : mvcc.KBReal) (D : 
       (<[go!"alarm" := ∅]> (<[go!"lease" := ∅]> (backend.rbData d.P D))).lookup n) ∧
     (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A')).mem = memI
 
-/-- **A mode-on entry changes no lease table** (`kvTable_plainM`'s twin: an auth-on log's entries are
-plain KV requests or auth admin ones, none a lease's). -/
-theorem kvTable_plainOn [GooseExts] (c₀ : w64) (ch : apply.Chain) (lt : LeaseTable) (m : EntryModel)
-    (hp : plainEntryOn false .none m) : kvTable c₀ ch lt m = lt := by
-  unfold kvTable
-  split
-  · rename_i ht
-    split
-    · rfl
-    · rename_i hd
-      split
-      · rename_i rq hdec
-        unfold dispatchTable
-        split
-        · rfl
-        · rcases plainEntryOn_none m hp ht hd rq hdec with h | ⟨hk, -⟩
-          · exact chainTable_plain rq lt h.1 ch
-          · refine chainTable_nonwrite rq lt (fun hw => ?_) ch
-            unfold apply.adminKindOk at hk
-            rcases hw with hw | hw | hw | hw | hw <;> simp [hw] at hk
-      · rfl
-  · rfl
-
 /-- **A mode-on log grants no lease** (`kvTableOf_plainM`'s twin). -/
 theorem kvTableOf_plainOn [GooseExts] (c₀ : w64) (ch : apply.Chain) (A : List EntryModel)
-    (hp : plainLogOn false .none A) : ∀ lt, kvTableOf c₀ ch lt A = lt := by
+    (hp : plainLogOn .none A) : ∀ lt, kvTableOf c₀ ch lt A = lt := by
   induction A with
   | nil => intro lt; rfl
   | cons m A ih =>
     intro lt
     show kvTableOf c₀ ch (kvTable c₀ ch lt m) A = lt
-    rw [kvTable_plainOn c₀ ch lt m (hp m (List.mem_cons_self ..))]
+    rw [kvTable_plainOn_none c₀ ch lt m (hp m (List.mem_cons_self ..))]
     exact ih (fun m' hm' => hp m' (List.mem_cons_of_mem _ hm')) lt
 
 section lemmas
@@ -456,7 +400,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 /-- **A committed prefix is a mode-on log** (`kv_log_plain`'s, of the mode-on KV invariant). -/
 theorem kv_log_plainOn (γ : ServerRaftNames) (γk : KVNames)
     (B : List EntryModel) :
-    ⊢ kvInvOn (GF := GF) γ γk -∗ srvRaftLogInv γ -∗ srvRLogLb γ B ={⊤}=∗ ⌜plainLogOn γk.cmp γk.lm B⌝ := by
+    ⊢ kvInvOn (GF := GF) γ γk -∗ srvRaftLogInv γ -∗ srvRLogLb γ B ={⊤}=∗ ⌜plainLogOn γk.lm B⌝ := by
   iintro #Hinv #Hr #HB
   iunfold kvInvOn at Hinv
   iinv Hinv with >Hi Hclose
@@ -468,7 +412,7 @@ theorem kv_log_plainOn (γ : ServerRaftNames) (γk : KVNames)
   · inext; iexists L; iframe HL Hσ Hh Hw HG; ipureintro; exact Hok
   imodintro
   ipureintro
-  refine srv_entry_transfer γ.ai0 B L (plainEntryOn γk.cmp γk.lm) ?_ ?_ ?_ HBi Hp.2.2 Hok.1
+  refine srv_entry_transfer γ.ai0 B L (plainEntryOn γk.lm) ?_ ?_ ?_ HBi Hp.2.2 Hok.1
   · intro m m' he h ht hd rq hdec
     have h1 := congrArg LogEntry.type he
     have h2 := congrArg LogEntry.data he
@@ -570,7 +514,7 @@ its applied raft log `A` at the applied index `ai` below the snapshot's `i`, at 
 log's length, and its rest resource on the real backend `d` of the cluster `cl` (`hRO`): a
 committed `A'` with `SnapImageFactsOn` at `memI` the model's members, mvcc's image of the mode-on
 model's history at `A'` and its compaction revision (`dbImageOn`'s) and that revision's permit
-(`E.Cp`: `-1`, a mode-on log compacts nothing, `crevOf_plainOn`), `kvAppliedOn` and `srvRest`
+(`E.Cp`: `crevOf_cpOk_on`, N3 3a-ii; until then `-1`, at `γr.kv.cmp = false`), `kvAppliedOn` and `srvRest`
 given back. (R4, 2026-11-07, as `snapRecv_image`'s strict M1 restatement: over the restated
 `dbImageOn`; until then the restored log's receipt `restoreRcptM` and the permits `crevPermAt`.) -/
 theorem snapRecv_imageOn (γ : SrvRaft) (γr : ReadNames) (E : apply.AEnv GF) (i ai : w64)
@@ -668,7 +612,8 @@ theorem snapRecv_imageOn (γ : SrvRaft) (γr : ReadNames) (E : apply.AEnv GF) (i
     rw [hT] at hf hb
     refine ⟨f, hf, fun n hn hna => ?_⟩
     rw [hb n hn hna, hpre0, hrr, hc0, h0', List.nil_append]
-  have hcrev : crevOf γr.kv A' = -1 := crevOf_plainOn γr.kv A' (Hrows1.1 ▸ Hpl)
+  -- (N3 3a-ii) the image's compaction revision the store's permit (`crevOf_cpOk_on`)
+  imod crevOf_cpOk_on γr.raft γr.kv A' $$ HkI HrI HA' with HCp
   -- (auth-lease S3a, Draft rev 5 §5) the image's leased keys' leases are live in the mode's table
   have hl0 : mvcc.LogNoLease ([[], []] : mvcc.Log) := by
     intro cs hcs c hc; simp only [List.mem_cons, List.not_mem_nil, _root_.or_false] at hcs
@@ -714,12 +659,9 @@ theorem snapRecv_imageOn (γ : SrvRaft) (γr : ReadNames) (E : apply.AEnv GF) (i
   · ipureintro; exact hfacts
   isplitr
   · rw [← hk, ← hcr]; iexact Him0
-  -- the compaction revision's permit: `-1`
-  rw [Hw.2, hcrev]
-  iunfold kvCpOk
-  isplitl
-  · ileft; ipureintro; rfl
-  ipureintro; intro _; rfl
+  -- the compaction revision's permit (`crevOf_cpOk_on`)
+  rw [Hw.2]
+  iexact HCp
 
 /-- **The apply thread's KV ghost state jumps to a longer committed log, in the mode `on`**
 (`kv_cert_jump`'s counterpart): certified, at the mode-on model's state after `A'`. -/
@@ -819,7 +761,7 @@ theorem snapRecv_kv_jumpOn (E : apply.AEnv GF) (γr : ReadNames) (A A' : List En
     $$ HcI Ha Hlb with Ha
   imodintro
   isplitr
-  · ipureintro; exact Hch
+  · ipureintro; exact Hch.1
   iexact Ha
 
 end lemmas

@@ -53,7 +53,7 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.etcd.leasegrant.
 
 set_option maxHeartbeats 800000 in
 /-- See the file header. -/
-theorem Main.wp_proof [HasExt reflectExt]
+theorem Main.wp_proof [HasExt clockExt] [HasExt reflectExt]
     (wp_NewNop : zap.NewNop.spec (GF := GF) (hG := hG))
     (wp_holdToken : holdToken.spec (GF := GF) (hG := hG))
     (wp_StartServer : etcdstart.StartServer.spec (GF := GF) (hG := hG))
@@ -109,9 +109,9 @@ theorem Main.wp_proof [HasExt reflectExt]
   -- the ghost state `NewServer` takes (`alloc1`), at KV names that grant leases
   have hblen0 : boot.length = 1 := by rw [Hbf.boot.1]; rfl
   imod (etcdstart.alloc1W hne id ctxs boot Hbf (leasegrantDir id)
-      (dirOne_member id _) (by omega) (by omega) false 0 .mono .mono (lease.runCfg_mono HnE)) $$ Hmarsh
+      (dirOne_member id _) (by omega) (by omega) 0 .mono .mono (lease.runCfg_mono HnE)) $$ Hmarsh
     with ⟨%γ, %ρ, %E₀, %Φs, %γn, #Hpin, %Hal, Hmb, #Hnet, -⟩
-  obtain ⟨hvs, hrule, hboot, hγn1, hγn2, -, -, -, hlgρ⟩ := Hal
+  obtain ⟨hvs, hrule, hboot, hγn1, hγn2, -, -, hlgρ⟩ := Hal
   have hblen : (LogEntry.toEntries boot 0).length ≤ 2 ^ 60 := by
     simp [LogEntry.toEntries, hblen0]
   -- `StartServer("leasegrant", peerAddr, clientAddr, lg)`

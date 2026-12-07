@@ -59,7 +59,7 @@ theorem read_new : NewRead.spec (GF := GF) (hG := hG) := wp_NewRead
 /-- **The read loop** (`Spec/go_etcd_io/etcd/server/v3/etcdserver/read/Read__LinearizableReadLoop.lean`):
 it keeps the read invariant; a notifier is closed with `nil` only after its frozen need was
 confirmed by a read index the applied index reached. -/
-theorem read_loop : Read.LinearizableReadLoop.spec (GF := GF) (hG := hG) :=
+theorem read_loop [HasExt clockExt] : Read.LinearizableReadLoop.spec (GF := GF) (hG := hG) :=
   Read.wp_LinearizableReadLoop
 
 /-- **`LinearizableReadNotify`** (`Spec/go_etcd_io/etcd/server/v3/etcdserver/read/

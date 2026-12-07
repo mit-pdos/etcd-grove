@@ -41,6 +41,7 @@ namespace Transport
 
 section bag
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
+variable [HasExt clockExt]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable {V : Type} [Pos.Countable V] [ZeroVal V] [TypedPointsto (GF := GF) V] {t : go.GoType}
@@ -203,7 +204,7 @@ theorem wp_encodeFrame (m : message) (hwf : msgWf m) :
 
 /-- `writeFrame(c, f)`: sets the write deadline and writes `f`; `true` only if all of it was
 written. The writer's token grows by what was written, a prefix of `f`'s bytes. -/
-theorem wp_writeFrame (wp_SetWriteDeadline : net.Conn.SetWriteDeadline.spec (GF := GF) (hG := hG))
+theorem wp_writeFrame [HasExt clockExt] (wp_SetWriteDeadline : net.Conn.SetWriteDeadline.spec (GF := GF) (hG := hG))
     (wp_Write : net.Conn.Write.spec (GF := GF) (hG := hG))
     (cv : GoInterface) (cn : Nat) (a : GoString) (f : GoSlice) (bs : List w8) (dq : DFrac)
     (P : Proto GF) (W : List w8) :
@@ -213,13 +214,14 @@ theorem wp_writeFrame (wp_SetWriteDeadline : net.Conn.SetWriteDeadline.spec (GF 
   {{ (ok : Bool), RET #ok; f ↦*{dq} bs ∗
       ∃ w, ⌜w <+: bs ∧ (ok = true → w = bs)⌝ ∗ sendTok (Gg := hG.goose_globalGS) cn false P (W ++ w) }} := by
   wp_start as ⟨#Hc, Hs, #HP, Hf⟩
+  imod machineClockLb_min with #Hmclk
   ihave ⟨%ed, #Hed⟩ := ed_init $$ Hpkg
   unfold net.isConn
   icases Hc with ⟨%t, %la, %ra, %Hct, #Hca⟩
   subst Hct
   ihave #Hconn := sendTok_connIs cn false P W $$ Hs
   wp_auto
-  wp_apply time.wp_Now as %tm -
+  wp_apply (time.wp_Now _) $$ [$Hmclk] as %tm -
   wp_apply time.Time.wp_Add as %tm' -
   wp_apply wp_SetWriteDeadline t cn false a la ra tm' (fun _ => iprop(True)) $$ [] as %err1 -
   · iframe Hca
@@ -539,7 +541,7 @@ theorem wp_readFrame (wp_Read : net.Conn.Read.spec (GF := GF) (hG := hG))
     simp only [Bool.false_eq_true, ↓reduceIte]
     itrivial
 
-theorem wp_deliver (nd : Loc) (Ψ : message → IProp GF) (amap : GMap w64 GoString)
+theorem wp_deliver [HasExt clockExt] (nd : Loc) (Ψ : message → IProp GF) (amap : GMap w64 GoString)
     (ids : List w64) (m : message) :
   {{ isPkgInit (PROP := IProp GF) pkg ∗ is_node nd Ψ amap ids ∗ Ψ m ∗ ⌜msgWf m⌝ }}
     (App (Val (nd @!! go.GoType.PointerType tcpNode.ty @!! go!"deliver")) (Val #m))
@@ -580,7 +582,7 @@ theorem wp_deliver (nd : Loc) (Ψ : message → IProp GF) (amap : GMap w64 GoStr
     wp_end
 
 
-theorem wp_readLoop (wp_SetReadDeadline : net.Conn.SetReadDeadline.spec (GF := GF) (hG := hG))
+theorem wp_readLoop [HasExt clockExt] (wp_SetReadDeadline : net.Conn.SetReadDeadline.spec (GF := GF) (hG := hG))
     (wp_Read : net.Conn.Read.spec (GF := GF) (hG := hG))
     (wp_Close : net.Conn.Close.spec (GF := GF) (hG := hG))
     (nd : Loc) (Ψ : message → IProp GF) (amap : GMap w64 GoString)
@@ -591,6 +593,7 @@ theorem wp_readLoop (wp_SetReadDeadline : net.Conn.SetReadDeadline.spec (GF := G
     (App (Val (nd @!! go.GoType.PointerType tcpNode.ty @!! go!"readLoop")) (Val #c))
   {{ RET #(); True }} := by
   wp_start as ⟨#Hnd, #Hc, Hr, Hrdl⟩
+  imod machineClockLb_min with #Hmclk
   ihave #Hconn := recvTok_connIs cn true (wireProto Ψ) [] $$ Hr
   wp_auto
   ihave HI : (∃ done : List message,
@@ -608,7 +611,7 @@ theorem wp_readLoop (wp_SetReadDeadline : net.Conn.SetReadDeadline.spec (GF := G
   iunfold net.isConn at Hc'
   icases Hc' with ⟨%t, %la, %ra, %Hct, #Hca⟩
   subst Hct
-  wp_apply time.wp_Now as %tm -
+  wp_apply (time.wp_Now _) $$ [$Hmclk] as %tm -
   wp_apply time.Time.wp_Add as %tm' -
   icases Hrdl with ⟨%b0, Hrdl⟩
   wp_apply wp_SetReadDeadline t cn true a la ra tm'
@@ -656,7 +659,7 @@ theorem wp_readLoop (wp_SetReadDeadline : net.Conn.SetReadDeadline.spec (GF := G
   · exact Hd x hx
   · exact hwf
 
-theorem wp_acceptLoop (wp_Accept : net.Listener.Accept.spec (GF := GF) (hG := hG))
+theorem wp_acceptLoop [HasExt clockExt] (wp_Accept : net.Listener.Accept.spec (GF := GF) (hG := hG))
     (wp_SetReadDeadline : net.Conn.SetReadDeadline.spec (GF := GF) (hG := hG))
     (wp_Read : net.Conn.Read.spec (GF := GF) (hG := hG))
     (wp_Close : net.Conn.Close.spec (GF := GF) (hG := hG))
@@ -771,7 +774,7 @@ variable [π : NetProtoGS]
 
 set_option goose.wp.extras true
 
-theorem tcpNode.serve.wp_proof (wp_Listen : net.Listen.spec (GF := GF) (hG := hG))
+theorem tcpNode.serve.wp_proof [HasExt clockExt] (wp_Listen : net.Listen.spec (GF := GF) (hG := hG))
     (wp_Accept : net.Listener.Accept.spec (GF := GF) (hG := hG))
     (wp_SetReadDeadline : net.Conn.SetReadDeadline.spec (GF := GF) (hG := hG))
     (wp_Read : net.Conn.Read.spec (GF := GF) (hG := hG))
@@ -814,7 +817,7 @@ theorem tcpNode.serve.wp_proof (wp_Listen : net.Listen.spec (GF := GF) (hG := hG
   · (try iframe HnetPk)
     wp_end
 
-theorem tcpNetwork.send.wp_proof (wp_DialTimeout : net.DialTimeout.spec (GF := GF) (hG := hG))
+theorem tcpNetwork.send.wp_proof [HasExt clockExt] (wp_DialTimeout : net.DialTimeout.spec (GF := GF) (hG := hG))
     (wp_SetWriteDeadline : net.Conn.SetWriteDeadline.spec (GF := GF) (hG := hG))
     (wp_Write : net.Conn.Write.spec (GF := GF) (hG := hG))
     (wp_Close : net.Conn.Close.spec (GF := GF) (hG := hG)) :
@@ -1052,7 +1055,7 @@ theorem tcpNode.network.wp_proof : tcpNode.network.spec (GF := GF) (hG := hG) :=
   iapply BigSepM.bigSepM_empty.2
   iempintro
 
-theorem tcpNetwork.recv.wp_proof : tcpNetwork.recv.spec (GF := GF) (hG := hG) :=
+theorem tcpNetwork.recv.wp_proof [HasExt clockExt] : tcpNetwork.recv.spec (GF := GF) (hG := hG) :=
     fun Ψ nt nd amap ids me tmo hme => by
   wp_start as ⟨#Hnd, Hnet⟩
   unfold is_node
@@ -1110,7 +1113,7 @@ theorem tcpNetwork.recv.wp_proof : tcpNetwork.recv.spec (GF := GF) (hG := hG) :=
   iapply BigAndL.bigAndL_nil.2
   itrivial
 
-theorem tcpNetwork.poll.wp_proof : tcpNetwork.poll.spec (GF := GF) (hG := hG) :=
+theorem tcpNetwork.poll.wp_proof [HasExt clockExt] : tcpNetwork.poll.spec (GF := GF) (hG := hG) :=
     fun Ψ nt nd amap ids me hme => by
   wp_start as ⟨#Hnd, Hnet⟩
   unfold is_node

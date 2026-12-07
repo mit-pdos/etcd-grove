@@ -50,6 +50,7 @@ attribute [local instance] GooseGlobalGS.gooseInvGS
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
+variable [HasExt clockExt]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [EpCfg]
 variable [sem : go.Semantics]
@@ -200,6 +201,7 @@ theorem Client.wp_proof (wp_WellFormed : WellFormed.spec (GF := GF) (hG := hG))
     Client.spec (GF := GF) (hG := hG) := by
   intro γ c v hc
   wp_start as ⟨#Hrepr, #Hci, #Hra, #Hmap⟩
+  imod machineClockLb_min with #Hmclk
   ihave %Hlens := epaxos_dist.deployRepr_lens v _ $$ Hrepr
   ihave #Hrepr' := Hrepr
   iunfold epaxos_dist.deployRepr at Hrepr'
@@ -224,7 +226,7 @@ theorem Client.wp_proof (wp_WellFormed : WellFormed.spec (GF := GF) (hG := hG))
     word
   rw [hlc', decide_eq_false hlc]
   try wp_auto
-  wp_apply wp_Now as %t0 -
+  wp_apply (wp_Now _) $$ [$Hmclk] as %t0 -
   ipersist t0
   ipersist c
   ipersist reps
@@ -271,7 +273,7 @@ theorem Client.wp_proof (wp_WellFormed : WellFormed.spec (GF := GF) (hG := hG))
     rw [hrl]
     try wp_auto
     wp_apply wp_startDelay as %dl -
-    wp_apply wp_Since as %el -
+    wp_apply (wp_Since _) $$ [$Hmclk] as %el -
     wp_if_destruct
     all_goals (try wp_apply wp_Sleep)
     all_goals

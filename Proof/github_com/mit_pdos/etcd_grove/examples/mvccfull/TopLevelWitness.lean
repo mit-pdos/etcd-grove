@@ -29,7 +29,7 @@ namespace EtcdGrove
 
 
 open Iris Iris.BI
-attribute [local instance] etcdFsExts etcdFsExtsSemantics etcdFsExtsInterp etcdFsExts_hasIdIssue
+attribute [local instance] etcdFsExts etcdFsExtsSemantics etcdFsExtsInterp etcdFsExts_hasIdIssue etcdFsExts_hasClock
 
 open Robustness Fs
 
@@ -38,12 +38,13 @@ theorem mvccfull_robust.premisesSat
     assumption_sat% mvccfull_robust.spec := by
   intros
   have hr : RootForm (slashB :: go!"w") := rootForm_one _ (by decide)
-  exact ⟨slashB :: go!"w", freshState ((∅ : IdIssueState), fsOneRoot (slashB :: go!"w"), ((), ())),
-    ⟨((), (), ((), ())), ∅⟩, fsInit_fsOneRoot _ hr, rfl, rfl, 0, List.mem_singleton.2 rfl,
-    hfips, (robustStart_one (σ := freshState ((∅ : IdIssueState), fsOneRoot (slashB :: go!"w"), ((), ())))
-      (g := ⟨((), (), ((), ())), ∅⟩) (fresh_freshState _) (by exts_init)
+  exact ⟨slashB :: go!"w", freshState ((∅ : IdIssueState), fsOneRoot (slashB :: go!"w"), ((), default, ())),
+    ⟨((), (), ((), default, ())), ∅⟩, fsInit_fsOneRoot _ hr, rfl, rfl, 0, List.mem_singleton.2 rfl,
+    hfips, (robustStart_one (σ := freshState ((∅ : IdIssueState), fsOneRoot (slashB :: go!"w"), ((), default, ())))
+      (g := ⟨((), (), ((), default, ())), ∅⟩) (fresh_freshState _) (by exts_init)
       (by first
         | exts_init
+        | exact ⟨trivial, fsInit_fsOneRoot _ hr, trivial, ⟨rfl, rfl, rfl, rfl⟩, trivial⟩
         | exact ⟨trivial, fsInit_fsOneRoot _ hr, trivial, trivial⟩
         | exact ⟨trivial, fsInit_fsOneRoot _ hr, ⟨trivial, trivial⟩⟩
         | exact ⟨trivial, fsInit_fsOneRoot _ hr, trivial⟩)).1⟩

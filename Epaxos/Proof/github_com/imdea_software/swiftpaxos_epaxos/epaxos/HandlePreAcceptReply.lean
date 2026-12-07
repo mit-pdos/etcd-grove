@@ -24,6 +24,7 @@ variable [GooseExts]
 
 section heap
 variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
+variable [HasExt clockExt]
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [go.Semantics]
 variable [EpCfg]
 variable [epaxos.Assumptions] [HasExt netExt] [π : NetProtoGS]
@@ -190,6 +191,7 @@ theorem wp_handlePreAcceptReply (hS : replica.Replica.SendMsg.spec (GF := GF))
         (Val #l))
     {{ RET #(); repDone γ i r }} := by
   wp_start as ⟨#Hctx, Hrep, Hm, Hf, Houts⟩
+  imod machineClockLb_min with #Hmclk
   ihave #Hctx0 := Hctx
   unfold hdCtx
   icases Hctx with ⟨#Hpe, #Hpr, #Hrr, #Hfw, #Hro, #Hinv, #Hpo⟩
@@ -854,7 +856,7 @@ theorem wp_handlePreAcceptReply (hS : replica.Replica.SendMsg.spec (GF := GF))
           cases bz
           · try wp_auto
             wp_apply wp_map_lookup1 $$ [$Hsm] as Hsm
-            wp_apply time.wp_Now as %tnow -
+            wp_apply (time.wp_Now _) $$ [$Hmclk] as %tnow -
             wp_apply time.Time.wp_UnixNano' as %ns -
             wp_apply wp_mapInsert $$ [$Hsm] as Hsm
             try wp_auto

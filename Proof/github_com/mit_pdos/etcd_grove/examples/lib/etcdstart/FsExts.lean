@@ -25,6 +25,7 @@ about the runs in which no file system call that can succeed fails. The specs ho
 module
 
 public import Perennial.GooseLang.Ext.Reflect.Specs
+public import Perennial.GooseLang.Ext.Clock.Specs
 public import GooseLang.Ext.IdIssue.Specs
 public import GooseLang.Ext.Fs.Ghost
 public import GooseLang.Ext.Fs.SemOk
@@ -49,7 +50,7 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 /-- **The etcd examples' extensions**: the request ids' issue record (`idutil`'s `Generator.Next`)
 and the Linux file extension (`fileutil`'s package initializer). Last, Go's reflection (`reflectExt`, stateless: it steps only on
 `internal/reflectcore`'s primitive calls), as for every Go program. -/
-@[reducible] def etcdFsExts : GooseExts := ⟨[idIssueExt, Fs.fsExt, reflectExt]⟩
+@[reducible] def etcdFsExts : GooseExts := ⟨[idIssueExt, Fs.fsExt, reflectExt, clockExt]⟩
 
 attribute [local instance] etcdFsExts
 
@@ -140,7 +141,7 @@ abbrev etcdEnvAssumption [GooseExts] [GooseSemantics] [GoGlobalContext] [ElemExt
 /-- Their semantics: the request ids' issue record's, and the file extension's under `etcdSQ`
 (`etcdFsSem`; until S3e `Fs.fs_semantics`, every step of the model, with no assumption on the
 environment). -/
-@[reducible] def etcdFsExtsSemantics : GooseSemantics := ⟨(idIssue_semantics, etcdFsSem, reflect_semantics, ⟨⟩)⟩
+@[reducible] def etcdFsExtsSemantics : GooseSemantics := ⟨(idIssue_semantics, etcdFsSem, reflect_semantics, clock_semantics, ⟨⟩)⟩
 
 /-- The model's facts hold of the restricted semantics (`etcdSQ` keeps steps). -/
 theorem etcdFsSemOk : letI := etcdFsSem; Fs.FsSemOk :=
@@ -155,13 +156,13 @@ theorem etcdFsNoErr : letI := etcdFsSem; backend.FsNoErrAll := by
     Fs.fsStepSat_and_right (Fs.NoIoErr allIo) (Fs.NoMapLockErr allIo)⟩⟩
 
 /-- Their ghost state: each extension's own. -/
-@[reducible] def etcdFsExtsInterp : GooseInterp := ⟨(idIssue_interp, Fs.fs_interp, reflect_interp, ⟨⟩)⟩
+@[reducible] def etcdFsExtsInterp : GooseInterp := ⟨(idIssue_interp, Fs.fs_interp, reflect_interp, clock_interp, ⟨⟩)⟩
 
 /-- **The etcd examples' semantics, as their statements take it**: each extension's own (the request
 ids' issue record's, the Linux file extension's, `Fs.fs_semantics`, reflection's), no step removed; the
 statements cover the executions that satisfy `etcdEnvAssumption` (2026-12-04, #50). -/
 @[reducible] def etcdFsExtsReal : GooseSemantics :=
-  ⟨(idIssue_semantics, Fs.fs_semantics, reflect_semantics, ⟨⟩)⟩
+  ⟨(idIssue_semantics, Fs.fs_semantics, reflect_semantics, clock_semantics, ⟨⟩)⟩
 
 set_option linter.defProp false in
 /-- The statements' programs have the Linux file extension, at its own semantics (by computation). -/
@@ -173,6 +174,12 @@ set_option linter.defProp false in
 set_option linter.defProp false in
 /-- The statements' programs have the issue record (by computation). -/
 @[reducible] def etcdFsExtsReal_hasIdIssue : letI := etcdFsExtsReal; letI := etcdFsExtsInterp; HasExt idIssueExt :=
+  letI := etcdFsExtsReal; letI := etcdFsExtsInterp
+  { registered := rfl, sem_eq := rfl, interp_eq := rfl }
+
+set_option linter.defProp false in
+/-- The statements' programs have the clock extension (by computation). -/
+@[reducible] def etcdFsExtsReal_hasClock : letI := etcdFsExtsReal; letI := etcdFsExtsInterp; HasExt clockExt :=
   letI := etcdFsExtsReal; letI := etcdFsExtsInterp
   { registered := rfl, sem_eq := rfl, interp_eq := rfl }
 
@@ -198,6 +205,13 @@ theorem etcdFsExts_hasReflect : HasExt reflectExt where
   sem_eq := rfl
   interp_eq := rfl
 
+/-- The programs have the clock extension (`clockExt`, Perennial's: the machines' monotonic
+clocks, which `time.now` reads; by computation). -/
+theorem etcdFsExts_hasClock : HasExt clockExt where
+  registered := rfl
+  sem_eq := rfl
+  interp_eq := rfl
+
 /-- Every step of the restricted semantics has no I/O error (`etcdSQ`'s first half: what the WAL's
 no-error specs use). -/
 theorem etcdFsExts_sat : Fs.FsStepSat (Fs.NoIoErr allIo) (S := etcdFsSem) :=
@@ -212,7 +226,7 @@ theorem etcdFsExts_satL : Fs.FsStepSat (Fs.NoMapLockErr allIo) (S := etcdFsSem) 
   haveI : Fs.FsStepSat etcdSQ := Fs.fsSemWithS_sat etcdSQ etcdCQ
   Fs.fsStepSat_and_right (Fs.NoIoErr allIo) (Fs.NoMapLockErr allIo)
 
-attribute [local instance] etcdFsExts_hasFs etcdFsSemOk etcdFsExts_hasReflect
+attribute [local instance] etcdFsExts_hasFs etcdFsSemOk etcdFsExts_hasReflect etcdFsExts_hasClock
 
 section start
 variable [GoGlobalContext] {GF : BundledGFunctors}

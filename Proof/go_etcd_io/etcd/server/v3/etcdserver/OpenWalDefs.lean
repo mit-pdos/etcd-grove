@@ -499,6 +499,16 @@ theorem au_ownPorP {X : Type} (P : X → IProp GF) (φ ψ : X → Prop) (T : X �
     iframe Hp
     ipureintro; rfl
 
+/-- `au_ownPorP` at an update `f` that fixes `x0` (`WAL.ReadAll.spec`'s raise of `unl`, at a state `Open`'s update
+already raised): the commit gives `P x0` back. -/
+theorem au_ownPorPfix {X : Type} (P : X → IProp GF) (φ ψ : X → Prop) (T : X → IProp GF) (x0 : X) (hφ : φ x0)
+    (f : X → X) (hf : f x0 = x0) (E : CoPset) :
+    □ (⌜ψ x0⌝ ∨ T x0) ∗ P x0 ⊢ AU <{ ∃∃ x : X, P x ∗ ⌜φ x⌝ ∗ (⌜ψ x⌝ ∨ T x) }> @ E, ∅
+      <{ P (f x), COMM ⌜x = x0⌝ ∗ P x0 }> := by
+  have h := au_ownPorP P φ ψ T x0 hφ f E
+  rw [hf] at h
+  exact h
+
 section drop
 variable [ExtSemantics Fs.fsExt] [W : WalFs.WalGS GF]
 

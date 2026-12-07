@@ -22,6 +22,7 @@ namespace github_com.mit_pdos.etcd_grove.examples.lib.remote
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
+variable [HasExt clockExt]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem' : github_com.mit_pdos.etcd_grove.examples.lib.remote.Assumptions]
@@ -32,8 +33,9 @@ theorem deadline.wp_proof (wp_Now : time.Now.spec (GF := GF) (hG := hG))
     deadline.spec (GF := GF) (hG := hG) := by
   intro d
   wp_start
+  imod machineClockLb_min with #Hmclk
   wp_auto
-  wp_apply wp_Now as %tm -
+  wp_apply (wp_Now _) $$ [$Hmclk] as %tm -
   wp_apply wp_Add as %tm' -
   iapply HΦ
   itrivial

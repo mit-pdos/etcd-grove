@@ -37,7 +37,7 @@ namespace Perennial
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Net Dsv
 
-attribute [local instance] netShaExts netShaExtsSemantics netShaExtsInterp netShaExts_has
+attribute [local instance] netShaExts netShaExtsSemantics netShaExtsInterp netShaExts_has netShaExts_hasClock
 
 namespace github_com.imdea_software.swiftpaxos
 

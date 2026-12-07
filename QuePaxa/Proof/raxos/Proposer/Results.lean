@@ -28,10 +28,10 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : G
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics] [π : NetProtoGS]
 
-theorem NewProposer.wp_proof [raxos.replica.src.Assumptions] [raxos.proto.client.Assumptions] [raxos.examples.quepaxanet.Assumptions] [hyp.GrpcSpecs GF] [hyp.RandHyp GF] : NewProposer.spec (GF := GF) (hG := hG) := by
+theorem NewProposer.wp_proof [HasExt clockExt] [raxos.replica.src.Assumptions] [raxos.proto.client.Assumptions] [raxos.examples.quepaxanet.Assumptions] [hyp.GrpcSpecs GF] [hyp.RandHyp GF] : NewProposer.spec (GF := GF) (hG := hG) := by
   exact prop.wp_NewProposer
 
-theorem Proposer.runProposer.wp_proof [raxos.replica.src.Assumptions] [raxos.proto.client.Assumptions] [raxos.examples.quepaxanet.Assumptions] [hyp.GrpcSpecs GF] [hyp.RandHyp GF] : Proposer.runProposer.spec (GF := GF) (hG := hG) := by
+theorem Proposer.runProposer.wp_proof [HasExt clockExt] [raxos.replica.src.Assumptions] [raxos.proto.client.Assumptions] [raxos.examples.quepaxanet.Assumptions] [hyp.GrpcSpecs GF] [hyp.RandHyp GF] : Proposer.runProposer.spec (GF := GF) (hG := hG) := by
   intro γ c k p
   exact prop.wp_runProposer γ c k p
 

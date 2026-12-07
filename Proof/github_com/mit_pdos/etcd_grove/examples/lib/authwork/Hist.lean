@@ -118,10 +118,83 @@ history admits. -/
 def stateHistOk (σ : KVState) : Prop :=
   ∀ r, ∀ ev ∈ σ.revEvents r, evHistOk ev
 
-/-- **A KV operation the history admits**: from any state, the events of the revisions it adds
-are ones the history admits. -/
-def opHistOk (op : KVOp) : Prop :=
+/-- **No revision writes a key twice** (the `cmp` removal's Stage B, 2026-12-06): the watch
+condition's plan for authkv's members (`etcdstart.srvOnce_of_plan`, in place of a store that never
+compacts). -/
+def changesOnce (ch : List (List mvcc.Change)) : Prop :=
+  ∀ cs ∈ ch, (cs.map mvcc.Change.key).Nodup
+
+/-- A commit of changes of distinct keys keeps `changesOnce`. -/
+theorem changesOnce_commit (σ : KVState) (cs : List mvcc.Change) (h : changesOnce σ.changes)
+    (hcs : (cs.map mvcc.Change.key).Nodup) : changesOnce (σ.commit cs).changes := by
+  unfold KVState.commit
+  split
+  · exact h
+  · intro c hc
+    simp only [List.mem_append, List.mem_singleton] at hc
+    rcases hc with hc | rfl
+    · exact h c hc
+    · exact hcs
+
+/-- Revisions that change nothing write no key twice. -/
+theorem changesOnce_of_nil (ch : List (List mvcc.Change)) (h : ∀ cs ∈ ch, cs = []) :
+    changesOnce ch := by
+  intro cs hcs
+  rw [h cs hcs]; exact List.nodup_nil
+
+/-- **The events a KV operation adds are admitted**: from any state, the events of the revisions
+it adds are ones the history admits. -/
+def opEvOk (op : KVOp) : Prop :=
   ∀ (σ : KVState) (r : Nat), σ.rev < r → ∀ ev ∈ (kvOpStep op σ).revEvents r, evHistOk ev
+
+/-- **A KV operation writes no key twice in a revision** (keeps `changesOnce`). -/
+def opOnce (op : KVOp) : Prop :=
+  ∀ σ : KVState, changesOnce σ.changes → changesOnce (kvOpStep op σ).changes
+
+/-- **A KV operation the history admits**: the events it adds are admitted (`opEvOk`), and it
+writes no key twice in a revision (`opOnce`, the `cmp` removal's Stage B). -/
+def opHistOk (op : KVOp) : Prop := opEvOk op ∧ opOnce op
+
+/-- A filter of a sorted store's key-values, deleted, deletes distinct keys. -/
+theorem nodup_del_filter (s : List EtcdKv) (hs : s.Pairwise etcdKvLess) (p : EtcdKv → Bool) :
+    (((s.filter p).map fun v => mvcc.Change.del v.key).map mvcc.Change.key).Nodup := by
+  rw [List.map_map]
+  refine List.pairwise_map.2 ((hs.sublist List.filter_sublist).imp ?_)
+  intro a b hab heq
+  simp only [Function.comp, mvcc.Change.key] at heq
+  unfold etcdKvLess at hab
+  rw [heq] at hab
+  exact go.goStringLt_irrefl _ hab
+
+/-- A put writes one key. -/
+theorem opOnce_put (o : OpFull) : opOnce (.put o) := by
+  intro σ h
+  simp only [kvOpStep]
+  split
+  · exact h
+  split
+  · exact h
+  exact changesOnce_commit σ _ h (by simp)
+
+/-- A delete deletes its range's keys, distinct in the sorted store. -/
+theorem opOnce_delete (o : OpFull) : opOnce (.deleteRange o) := by
+  intro σ h
+  simp only [kvOpStep]
+  exact changesOnce_commit σ _ h (nodup_del_filter σ.kvs σ.kvs_sorted _)
+
+/-- A grant changes no revision. -/
+theorem opOnce_grant (id ttl : w64) : opOnce (.leaseGrant id ttl) := by
+  intro σ h
+  simp only [kvOpStep]
+  split <;> exact h
+
+/-- A revocation deletes its lease's keys, distinct in the sorted store. -/
+theorem opOnce_revoke (id : w64) : opOnce (.leaseRevoke id) := by
+  intro σ h
+  simp only [kvOpStep]
+  split
+  · exact changesOnce_commit σ _ h (nodup_del_filter σ.kvs σ.kvs_sorted _)
+  · exact h
 
 /-- An operation keeps the events of the revisions up to the state's: it commits at most one
 revision after them (`KVState.commit_at`, `commit_changesAt`), or changes only the lease table. -/
@@ -141,7 +214,7 @@ theorem stateHistOk_step (op : KVOp) (σ : KVState)
   by_cases hle : r ≤ σ.rev
   · rw [revEvents_kvOpStep op σ r hle] at hev
     exact h r ev hev
-  · exact hop σ r (by omega) ev hev
+  · exact hop.1 σ r (by omega) ev hev
 
 /-- The client's put of `k ↦ v` (no lease, no flag) commits the one change `put k v 0`. -/
 theorem kvOpStep_putKeyOp (k v : GoString) (σ : KVState) :
@@ -175,6 +248,7 @@ event is of its key and value. -/
 theorem opHistOk_putKey (k v : GoString)
     (h : permittedK (writerK k) k ∨ k = endKey ∨ setupPutK k v) :
     opHistOk (.put (client.putKeyOp k v)) := by
+  refine ⟨?_, opOnce_put _⟩
   intro σ r hr ev hev
   rw [kvOpStep_putKeyOp] at hev
   obtain ⟨b, rfl⟩ := revEvents_commit_one σ _ r hr ev hev
@@ -230,6 +304,16 @@ theorem stateHistOk_boot (γk : KVNames) (ps : List w64)
     stateHistOk (kvStateOf (kvModel γk (bootEntries bootLog))) := by
   rw [kvModelOn_boot γk ps bootLog hb, h0]
   apply stateHistOk_of_changes_nil
+  intro cs hcs
+  simp [kvStateOf] at hcs
+  exact hcs
+
+/-- **The boot state writes no key twice** (`stateHistOk_boot`'s, for `changesOnce`). -/
+theorem changesOnce_boot (γk : KVNames) (ps : List w64)
+    (bootLog : List EntryM) (hb : srvBootLogOk ps bootLog) (h0 : γk.log0 = [[], []]) :
+    changesOnce (kvStateOf (kvModel γk (bootEntries bootLog))).changes := by
+  rw [kvModelOn_boot γk ps bootLog hb, h0]
+  apply changesOnce_of_nil
   intro cs hcs
   simp [kvStateOf] at hcs
   exact hcs
@@ -312,7 +396,7 @@ def akHistN : Namespace := nroot .@ "authkv_hist"
 /-- **The history invariant** (S1; persistent): the client's half of the KV state, at a state
 whose every event the history admits. -/
 def akHistInv (γk : KVNames) : IProp GF :=
-  inv akHistN iprop(∃ σ : KVState, etcdKV γk σ ∗ ⌜stateHistOk σ⌝)
+  inv akHistN iprop(∃ σ : KVState, etcdKV γk σ ∗ ⌜stateHistOk σ ∧ changesOnce σ.changes⌝)
 
 instance akHistInv_persistent (γk : KVNames) :
     Persistent (akHistInv (GF := GF) γk) := by
@@ -327,7 +411,8 @@ theorem akHistN_mask : (↑akHistN : CoPset) ⊆ (⊤ \ ↑srvRaftN) \ ↑kvN :=
 
 /-- **The invariant's allocation**: from the client's half at a state the history admits (the
 boot state, before `SetUp`: no event). -/
-theorem akHist_alloc (γk : KVNames) (σ : KVState) (h : stateHistOk σ) :
+theorem akHist_alloc (γk : KVNames) (σ : KVState) (h : stateHistOk σ)
+    (h1 : changesOnce σ.changes) :
     etcdKV (GF := GF) γk σ ⊢ |={⊤}=> akHistInv γk := by
   iintro Hσ
   unfold akHistInv
@@ -335,7 +420,7 @@ theorem akHist_alloc (γk : KVNames) (σ : KVState) (h : stateHistOk σ) :
   inext
   iexists σ
   iframe Hσ
-  ipureintro; exact h
+  ipureintro; exact ⟨h, h1⟩
 
 /-- **A write's update under the invariant** (round 1, F-H1/F-H2): an update whose grant
 `G`, as it fires, makes the operation one the history admits keeps the invariant. The caller
@@ -372,7 +457,7 @@ theorem akHist_writeAu (γk : KVNames) (op : KVOp) (G Q : KVState → IProp GF) 
     imod Hclose2 with -
     imod HG $$ HGσ with ⟨%Hop, HQ⟩
     imod Hclose $$ [Hσ] with -
-    · inext; iexists _; iframe; ipureintro; exact stateHistOk_step op σ HS Hop
+    · inext; iexists _; iframe; ipureintro; exact ⟨stateHistOk_step op σ HS.1 Hop, Hop.2 σ HS.2⟩
     imodintro
     iexact HQ
 
@@ -409,7 +494,41 @@ theorem akHist_readAu (γk : KVNames) :
     · inext; iexists σ; iframe; ipureintro; exact HS
     imodintro
     imodintro
-    ipureintro; exact HS
+    ipureintro; exact HS.1
+
+/-- **The plan's read under the invariant** (the `cmp` removal's Stage B): `akHist_readAu`'s, at
+`changesOnce`, for the members' watch condition (`etcdstart.srvOnce_of_plan`). -/
+theorem akHist_onceAu (γk : KVNames) :
+    akHistInv (GF := GF) γk ⊢ kvReadAu γk (fun σ => iprop(⌜changesOnce σ.changes⌝)) := by
+  have Hm := akHistN_mask
+  iintro #Hinv
+  unfold kvReadAu kvAu
+  imodintro
+  iauintro
+  unfold atomic_acc
+  iunfold akHistInv at Hinv
+  iinv Hinv with >Hi Hclose
+  icases Hi with ⟨%σ, Hσ, %HS⟩
+  iapply fupd_mask_intro (show (∅ : CoPset) ⊆ ((⊤ \ ↑srvRaftN) \ ↑kvN) \ ↑akHistN from
+    Std.LawfulSet.empty_subset)
+  iintro Hclose2
+  isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
+  iexists σ
+  iframe Hσ
+  isplit
+  · iintro Hσ
+    imod Hclose2 with -
+    imod Hclose $$ [Hσ] with -
+    · inext; iexists σ; iframe; ipureintro; exact HS
+    imodintro
+    iempintro
+  · iintro ⟨Hσ, -⟩
+    imod Hclose2 with -
+    imod Hclose $$ [Hσ] with -
+    · inext; iexists σ; iframe; ipureintro; exact HS
+    imodintro
+    imodintro
+    ipureintro; exact HS.2
 
 /-- An update told nothing (`G := True`) is a plain one. -/
 theorem kvAu1G_true (γk : KVNames) (f : KVState → KVState) (Q : KVState → IProp GF) :

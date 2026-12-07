@@ -91,7 +91,7 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.etcd.auth3.Assum
 /-- **A member served** (`Run`'s `Serve` step): `etcdstart.Serve(s, addr)` with the ghost steps
 `ak_served_kv` and `ak_served_watch`; on success, the member's served facts at its environment and
 the thread token (from the `GoAttach` resources `grpcUpOn` holds). -/
-theorem serve_member [HasExt reflectExt]
+theorem serve_member [HasExt clockExt] [HasExt reflectExt]
     (wp_Serve : etcdstart.Serve.spec (GF := GF) (hG := hG))
     (wp_BcryptCost : auth.authStore.BcryptCost.spec (GF := GF) (hG := hG))
     (hP : mvcc.api.persistent.law (GF := GF))
@@ -105,7 +105,8 @@ theorem serve_member [HasExt reflectExt]
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗ client.eofOk ∗
-        zapLoggerOk lg ∗ netAddrFree addr ∗ etcdstart.memberUpOn s ρ E₀ lg γn id γa }}
+        zapLoggerOk lg ∗ netAddrFree addr ∗ etcdstart.memberUpOn s ρ E₀ lg γn id γa ∗
+        kvReadAu ρ.rd.kv (fun σ => iprop(⌜etcd_auth.changesOnce σ.changes⌝)) }}
       (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Serve)) (Val #s))
         (Val #addr))
     {{ (err : GoInterface), RET #err; ⌜err ≠ GoInterface.nil⌝ ∨
@@ -116,7 +117,7 @@ theorem serve_member [HasExt reflectExt]
             setupAuthServed addr s E { ρ with wait := γw } ∗
             isGrpcRpc addr authnMethod (client.etcdAuthenticateSpec γa) ∗
             watchAddrFacts (akV addr ρ R) ∗ auth.modeTag R.tag (.on γa)) }} := by
-  iintro %Φ ⟨#Pst, #Psrv, #Pv3, #Ppb, #Heo, #Hlgz, Haddr, Hup⟩ HΦ
+  iintro %Φ ⟨#Pst, #Psrv, #Pv3, #Ppb, #Heo, #Hlgz, Haddr, Hup, #Honce⟩ HΦ
   icases etcdstart.memberUpOn_served _ _ _ _ _ _ _ $$ Hup with ⟨%E, %cfg, %γw, %HE, #Hreq, #Hrd0,
     #Hlb, #Hsf, Hgo, Hlg3, Hbemu, #Hwb, Hstk, -, #Htls, #HBF, -⟩
   obtain ⟨HEa, HEo, HElg, HEtr, HEw⟩ := HE
@@ -173,7 +174,7 @@ theorem serve_member [HasExt reflectExt]
       iunfold idCred
       ipureintro; exact Hrb48
     imod (ak_served_watch hP (akV addr ρ R) addr pw s E ρ.rd rfl hRE hRs
-        (by simp [akV]) (kvSame_refl _) hlog (by omega) rfl rfl rfl rfl)
+        (by simp [akV]) (kvSame_refl _) hlog (by omega) rfl rfl rfl rfl ρ.rd.kv rfl etcd_auth.changesOnce (fun _ h => h))
       $$ [] with ⟨#HWF, #Htag⟩
     · iframe; iframe #
     imodintro
@@ -199,7 +200,7 @@ theorem serve_member [HasExt reflectExt]
 
 
 set_option maxHeartbeats 3200000 in
-theorem run.wp_proof [HasExt reflectExt]
+theorem run.wp_proof [HasExt clockExt] [HasExt reflectExt]
     (wp_Serve : etcdstart.Serve.spec (GF := GF) (hG := hG))
     (wp_NewClient : etcdstart.NewClient.spec (GF := GF) (hG := hG))
     (wp_BcryptCost : auth.authStore.BcryptCost.spec (GF := GF) (hG := hG))
@@ -246,6 +247,7 @@ theorem run.wp_proof [HasExt reflectExt]
   have hlog₃ : ρ₃.rd.kv.log0 = [[], []] := by rw [hs₃.2.2.2.1, hlog]
   (try wp_auto)
   -- `Serve(s1, a1)`, `Serve(s2, a2)`, `Serve(s3, a3)`: the thread token from member to member
+  ihave #Honce₁ := akHist_onceAu ρ₁.rd.kv $$ Hhist
   wp_apply (serve_member wp_Serve wp_BcryptCost hP hR s₁ lg a₁ ρ₁ E₁₀ γn id₁ γa₁ Htb HLv Hrb48
       Hbuq Hrf Hms hlog) $$ [Ha₁ Hup₁] as %serr₁ Hs₁
   · iframe; iframe #
@@ -259,6 +261,8 @@ theorem run.wp_proof [HasExt reflectExt]
   subst Hserr
   wp_auto
   ihave Hup₂ := Hup₂ $$ Htok
+  ihave #Honce₂ := akHist_onceAu ρ₂.rd.kv $$ []
+  · iapply akHistInv_same ρ₁ ρ₂ hs₂; iexact Hhist
   wp_apply (serve_member wp_Serve wp_BcryptCost hP hR s₂ lg a₂ ρ₂ E₂₀ γn id₂ γa₂ Htb HLv Hrb48
       Hbuq Hrf Hms hlog₂) $$ [Ha₂ Hup₂] as %serr₂ Hs₂
   · iframe; iframe #
@@ -272,6 +276,8 @@ theorem run.wp_proof [HasExt reflectExt]
   subst Hserr
   wp_auto
   ihave Hup₃ := Hup₃ $$ Htok
+  ihave #Honce₃ := akHist_onceAu ρ₃.rd.kv $$ []
+  · iapply akHistInv_same ρ₁ ρ₃ hs₃; iexact Hhist
   wp_apply (serve_member wp_Serve wp_BcryptCost hP hR s₃ lg a₃ ρ₃ E₃₀ γn id₃ γa₃ Htb HLv Hrb48
       Hbuq Hrf Hms hlog₃) $$ [Ha₃ Hup₃] as %serr₃ Hs₃
   · iframe; iframe #

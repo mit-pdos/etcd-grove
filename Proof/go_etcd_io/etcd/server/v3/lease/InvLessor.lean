@@ -1113,17 +1113,29 @@ def leaseItemsOwn (l : Loc) (I : GMap LeaseItem w64) (id : w64) : IProp GF :=
   iprop(∃ (sm : Loc) (S : GMap LeaseItem Unit), lsF go!"itemSet" l ↦{DFrac.own (1 : Qp).half} sm ∗
     sm ↦${DFrac.own (1 : Qp).half} S ∗ ⌜itemsFor I id S⌝)
 
+/-- **The clock facts of an anchor `a`** (needs the clock extension): this boot's `a.n`-th reading of
+this machine's clock, `a.mono` at real time `a.τ` (`machineReadingAt`, S2's), a bound of the clock
+(`machineClockLb a.mono`), and `time`'s `startNano` `a.s`. -/
+def anchorAt [hX : HasExt clockExt] (a : Clock.ClockAnchor) : IProp GF :=
+  iprop(machineReadingAt a.n (a.mono, a.τ) ∗ machineClockLb a.mono ∗
+    globalAddr _root_.Perennial.time.startNano ↦□ a.s)
+
+instance anchorAt_persistent [HasExt clockExt] (a : Clock.ClockAnchor) :
+    Persistent (anchorAt (GF := GF) a) := by
+  unfold anchorAt; infer_instance
+
 /-- **A lease's expiry anchor** (S5 stage A, 2026-12-06; persistent): `none`, or the `Now()` reading
-`refresh` computed the expiry from: this boot's `a.n`-th reading of this machine's clock, `a.mono` at
-real time `a.τ` (`Clock.machineReadingAt`), a bound of the clock (`Clock.machineClockLb a.mono`), and
-`time`'s `startNano` `a.s`. With the expiry `e` it bounds below the real time at which the clock
-reaches `e`: `realExpiry e oa` (`LeaseRealTime.lean`). Kept in `leaseMeta` beside the lessor's half
-of `l.expiry` (`notes/lease-timing-s5.md` §11 for how stage B extends it). -/
+`refresh` computed the expiry from, `anchorAt a`. With the expiry `e` it bounds below the real time at
+which the clock reaches `e`: `realExpiry e oa` (`LeaseRealTime.lean`). Kept in `leaseMeta` beside the
+lessor's half of `l.expiry` (`notes/lease-timing-s5.md` §11 for how stage B extends it). (S2 swap,
+2026-12-06, §12) The clock's ghost state is S2's, which exists in a program whose extensions include
+the clock (`HasExt clockExt`, a proposition): the anchor holds that fact (`∃ _ : HasExt clockExt`)
+rather than every definition reaching `leaseMeta` taking it as an instance; a proof with the instance
+gets the facts at it (`leaseAnchor_some_elim`, by proof irrelevance). -/
 def leaseAnchor (oa : Option Clock.ClockAnchor) : IProp GF :=
   match oa with
   | none => iprop(True)
-  | some a => iprop(Clock.machineReadingAt a.n (a.mono, a.τ) ∗ Clock.machineClockLb a.mono ∗
-      globalAddr _root_.Perennial.time.startNano ↦□ a.s)
+  | some a => BIBase.exists fun (hX : HasExt clockExt) => anchorAt (GF := GF) (hX := hX) a
 
 instance leaseAnchor_persistent (oa : Option Clock.ClockAnchor) :
     Persistent (leaseAnchor (GF := GF) oa) := by
@@ -1133,30 +1145,31 @@ theorem leaseAnchor_none_intro : ⊢ leaseAnchor (GF := GF) none := by
   show ⊢ iprop(True)
   itrivial
 
-theorem leaseAnchor_some_elim (a : Clock.ClockAnchor) :
-    leaseAnchor (GF := GF) (some a) ⊢ Clock.machineReadingAt a.n (a.mono, a.τ) ∗
-      Clock.machineClockLb a.mono ∗ globalAddr _root_.Perennial.time.startNano ↦□ a.s := by
-  simp only [leaseAnchor]
-  iintro H
+theorem leaseAnchor_some_elim [HasExt clockExt] (a : Clock.ClockAnchor) :
+    leaseAnchor (GF := GF) (some a) ⊢ machineReadingAt a.n (a.mono, a.τ) ∗
+      machineClockLb a.mono ∗ globalAddr _root_.Perennial.time.startNano ↦□ a.s := by
+  simp only [leaseAnchor, anchorAt]
+  iintro ⟨%hX, H⟩
   iexact H
 
-theorem leaseAnchor_some_intro (a : Clock.ClockAnchor) :
-    Clock.machineReadingAt a.n (a.mono, a.τ) ∗ Clock.machineClockLb a.mono ∗
+theorem leaseAnchor_some_intro [hX : HasExt clockExt] (a : Clock.ClockAnchor) :
+    machineReadingAt a.n (a.mono, a.τ) ∗ machineClockLb a.mono ∗
       globalAddr _root_.Perennial.time.startNano ↦□ a.s ⊢ leaseAnchor (GF := GF) (some a) := by
-  simp only [leaseAnchor]
+  simp only [leaseAnchor, anchorAt]
   iintro H
+  iexists hX
   iexact H
 
 /-- The bound of this machine's clock an anchor gives (`int64`'s minimum without one). -/
 def anchorBound : Option Clock.ClockAnchor → w64
-  | none => Clock.clockMinReading
+  | none => clockMinReading
   | some a => a.mono
 
-theorem leaseAnchor_bound (oa : Option Clock.ClockAnchor) :
-    leaseAnchor (GF := GF) oa ⊢ |==> Clock.machineClockLb (anchorBound oa) := by
+theorem leaseAnchor_bound [HasExt clockExt] (oa : Option Clock.ClockAnchor) :
+    leaseAnchor (GF := GF) oa ⊢ |==> machineClockLb (anchorBound oa) := by
   rcases oa with _ | a <;> simp only [anchorBound]
   · iintro -
-    iapply Clock.machineClockLb_min
+    iapply machineClockLb_min
   · iintro H
     icases leaseAnchor_some_elim a $$ H with ⟨-, #Hlb, -⟩
     imodintro

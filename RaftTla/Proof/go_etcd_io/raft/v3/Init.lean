@@ -312,7 +312,7 @@ theorem io_isPkgInit_Discard :
       ∃ w : GoInterface, typedPointsto (globalAddr io.Discard) w DFrac.discard := by
   with_unfolding_all exact (isPkgInit_access (PROP := IProp GF) pkg_id.io).trans sep_elim_left
 
-theorem wp_initialize' [HasExt reflectExt]
+theorem wp_initialize' [HasExt clockExt] [HasExt reflectExt]
     (hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off")
     (get_is_pkg_init : GoString → IProp GF)
     (Hinit : GetIsPkgInitProp pkg_id.go_etcd_io.raft.v3 get_is_pkg_init) :
@@ -370,7 +370,7 @@ theorem wp_initialize' [HasExt reflectExt]
   iapply wp_fupd
   repeat (first
     | (wp_apply log.wp_New $$ Hd5 as %_ ⟨%_, _⟩)
-    | (wp_apply _root_.Perennial.errors.wp_New_errorString as %_ ⟨#_, #_⟩)
+    | (wp_apply EtcdGrove.wp_New_errorString_cell as %_ ⟨#_, #_⟩)
     | wp_auto)
   iStructNamed «$r0»
   imod sync.init_Mutex iprop(True) ⊤ («$r0_ptr».[lockedRand, go!"mu"]) $$ mu [] with #Hmu
@@ -444,7 +444,7 @@ theorem wp_initialize' [HasExt reflectExt]
   · unfold stmapV
     iexact HSM
   iframe HES HEPD HGR HEmpty' HEC HEU HESU HESP HESL HisLocal HisResp Hmu HEB' HESOOD' HSM' HloggerMu
-  simp only [named, EtcdGrove.errorsNewVar]
+  simp only [named, EtcdGrove.errorsNewVar, EtcdGrove.errVarCell]
   iframe #
   ipureintro
   exact ⟨nofun, nofun, ⟨_, _, rfl⟩, nofun, nofun,

@@ -318,7 +318,7 @@ theorem warnLend_ans (hW : warnLend.law (GF := GF) (hG := hG)) (E : AEnv GF) (rq
       iintro ⟨#Har, Hrv, %Hn, %v', #Hv', ⟨%t, %r, %hpr, ⟨#Hpr, Hns⟩, ⟨Hown, %Hlog⟩, #Hrt⟩, HeI⟩
       ihave %e := typedPointsto_agree_wand _ _ _ _ _ $$ Har Hv'
       subst e
-      icases txn.txnRespRt_lent _ r _ _ _ _ $$ [$Hpr $Hrt $Hown] with ⟨%c, Hl, Hback⟩
+      icases txn.txnRespRt_lent _ _ _ r _ _ _ _ $$ [$Hpr $Hrt $Hown] with ⟨%c, Hl, Hback⟩
       iexists _
       isplitl [Hl]
       · iexact Hl

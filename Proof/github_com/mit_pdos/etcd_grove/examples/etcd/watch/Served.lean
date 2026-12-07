@@ -40,10 +40,10 @@ variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 variable [es_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- **etcd's server, started for a watch client, given the watch path's server facts and the
-watch condition** (`srvWOk V.W`, `srvOnce V.W`: the store does not compact, watchkv's and
-cachekv's, `client.srvOnce_noCmp`; or no revision writes a key twice, `compactkv`'s; watches across a
-compaction, W4, 2026-11-01). -/
-theorem wk_served_nd [HasExt reflectExt] (Hp : mvcc.api.persistent.law (GF := GF)) (V : client.WEnv GF) (addr : GoString)
+watch condition** (`srvWOk V.W`, `srvOnce V.W`: no revision writes a key twice, from the workload's
+plan, `etcdstart.srvOnce_of_plan`; until the `cmp` removal's Stage B, 2026-12-06, also a store that
+never compacted, `client.srvOnce_noCmp`; watches across a compaction, W4, 2026-11-01). -/
+theorem wk_served_nd [HasExt clockExt] [HasExt reflectExt] (Hp : mvcc.api.persistent.law (GF := GF)) (V : client.WEnv GF) (addr : GoString)
     (gs q p pw s : Loc) (lis : GoInterface) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
     (cid mid n : w64) (il im iu ims is : GoFunc) (svcs : List GoString)
     (regs sregs : List (GoString × GoFunc × GoInterface))
@@ -101,6 +101,7 @@ theorem wk_served_nd [HasExt reflectExt] (Hp : mvcc.api.persistent.law (GF := GF
   ihave #Hwl := client.srvWLaws_of_ok V.W V.R.wsl v3rpc.wsN $$ HW
   ihave #Hlaws := client.watchLaws_srv V false γr hWM hWL hH $$ Hwl
   ihave #Hput' := isGrpcRpc_mono _ _ _ _ (client.etcdPutSpecWl_none E _ cid mid) $$ Hput
+  ihave #Hdel' := isGrpcRpc_mono _ _ _ _ (client.etcdDeleteSpecWl_none E _ cid mid) $$ Hdel
   ihave #Htxn' := isGrpcRpc_mono _ _ _ _ (client.etcdTxnSpecWl_none E _ _ cid mid) $$ Htxn
   imodintro
   isplitl [Htok']

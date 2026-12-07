@@ -86,7 +86,7 @@ variable [NaInvG GF]
 
 /-- **The cache workload's orchestrator, linked** (the writers' calls as the watch workload's,
 `WatchLinked.wp_remoteWriters`, over N10a's linked `writerCodec`). -/
-theorem wp_RunCache [HasExt reflectExt] : RunCache.spec (GF := GF) (hG := hG) :=
+theorem wp_RunCache [HasExt clockExt] [HasExt reflectExt] : RunCache.spec (GF := GF) (hG := hG) :=
   RunCache.wp_proof (newClient.wp_proof zap.NewNop.wp_proof etcdstart.wp_NewClients)
     ended.wp_proof checked.wp_proof client.v3.kv.wp_Get Watch_dist.wp_proof RequestProgress_dist.wp_proof
     context.wp_ErrAny context.WithTimeoutBackground.wp_proof (WithPrefix.wp_proof getPrefix.wp_proof) WithRev.wp_proof

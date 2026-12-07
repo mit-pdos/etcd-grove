@@ -26,7 +26,9 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
-/-- **`s.AuthDisable(ctx, r)`** for a non-nil request `r`: `raftRequest` on the request
+/-- **`s.AuthDisable(ctx, r)`** for a non-nil request `r`, its hidden `unknownFields` read-only
+(`apply.ufRoIs`; kvscw-r1d, 2026-12-06: `proto.Marshal` copies them, and a concurrent writer faults it,
+`notes/axiom-review/marshalirr-uf-gotest/`; gRPC's decoder leaves them and nothing writes them after): `raftRequest` on the request
 `irrAuthDisable` (`&pb.InternalRaftRequest{AuthDisable: r}`), taken as the contract `authRaftOk` for the
 response type `*pb.AuthDisableResponse` (`AuthEntry.lean`: the proposal path is proved for the KV requests
 only, `reqPropOk`), over the caller's `P` answering `Q`; the outcome `authEntryOut`: the applied
@@ -35,7 +37,8 @@ this request is the apply layer's (`apply.adminPass`, for the header's principal
 abbrev EtcdServer.AuthDisable.spec : Prop :=
   ∀ (s : Loc) (ctx : GoInterfaceOk) (r : Loc) (P : IProp GF)
     (Q : Loc → GoInterface → IProp GF),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ ⌜r ≠ null⌝ ∗ P ∗
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ ⌜r ≠ null⌝ ∗
+      apply.ufRoIs etcdserverpb.AuthDisableRequest r ∗ P ∗
       authRaftOk s ctx (irrAuthDisable) etcdserverpb.AuthDisableResponse.ty P Q }}
     (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"AuthDisable"))
       (Val #(GoInterface.ok ctx))) (Val #r))

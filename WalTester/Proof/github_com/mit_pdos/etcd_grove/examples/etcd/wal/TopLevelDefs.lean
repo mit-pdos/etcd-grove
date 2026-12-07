@@ -30,7 +30,7 @@ namespace etcd_wal
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode go_etcd_io.raft.v3 Fs WalEnc WalFs
 
-attribute [local instance] fsExts fsExtsInterp
+attribute [local instance] fsExts fsExtsInterp fsExts_hasClock
 
 /-! ## The semantics -/
 
@@ -54,6 +54,10 @@ theorem tFsSemOk : letI := tFsSem; FsSemOk :=
 
 theorem tHasFs : letI := tExtsSem; letI := tFsSem; HasExt fsExt := fsExtsWithS_hasFs tSQ tQ
 theorem tHasReflect : letI := tExtsSem; HasExt reflectExt := fsExtsWithS_hasReflect tSQ tQ
+
+/-- The programs have the clock extension (`clockExt`, Perennial's: the machines' monotonic
+clocks, which `time.now` reads; by computation). -/
+theorem tHasClock : letI := tExtsSem; HasExt clockExt := fsExtsWithS_hasClock tSQ tQ
 
 theorem tSat : FsStepSat (NoIoErr tIo) (S := tFsSem) :=
   letI := tFsSem

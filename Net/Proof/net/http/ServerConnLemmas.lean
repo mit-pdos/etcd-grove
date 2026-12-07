@@ -28,6 +28,7 @@ namespace net.http
 
 section lemmas
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
+variable [HasExt clockExt]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics] [package_sem' : net.http.Assumptions]
 variable [π : NetProtoGS]
@@ -91,6 +92,7 @@ theorem wp_setState (c s : Loc) (nc : GoInterface) (st : w64)
     {{ RET #(); ∃ v : w64, sync.atomic.ownUint64 (structFieldRef net.http.conn go!"curState" c)
           (DFrac.own 1) v }} := by
   wp_start as ⟨#Hsrv, #Hs, %v, Hst⟩
+  imod machineClockLb_min with #Hmclk
   have h1 : ¬ (sint.Z (W64 255) < sint.Z st) := by
     have : sint.Z (W64 255) = 255 := by decide
     omega
@@ -102,15 +104,15 @@ theorem wp_setState (c s : Loc) (nc : GoInterface) (st : w64)
   icases Hs' with ⟨#Htime, #Hsync, #Hatomic, #Hmu, #Hcs⟩
   wp_auto
   all_goals repeat (first | wp_if_destruct | (wp_apply wp_trackConn $$ [$Hs]) |
-    (wp_apply time.wp_Now as %tn -) | (wp_apply time.Time.wp_Unix as %x -) | wp_auto)
+    (wp_apply (time.wp_Now _) $$ [$Hmclk] as %tn -) | (wp_apply time.Time.wp_Unix as %x -) | wp_auto)
   all_goals try (by_cases h4 : st = W64 4 <;> simp only [h4, decide_true, decide_false])
   all_goals repeat (first | wp_if_destruct | (wp_apply wp_trackConn $$ [$Hs]) |
-    (wp_apply time.wp_Now as %tn -) | (wp_apply time.Time.wp_Unix as %x -) | wp_auto)
+    (wp_apply (time.wp_Now _) $$ [$Hmclk] as %tn -) | (wp_apply time.Time.wp_Unix as %x -) | wp_auto)
   all_goals try simp only [h1, decide_false]
   all_goals repeat (first | wp_if_destruct | (wp_apply wp_trackConn $$ [$Hs]) |
-    (wp_apply time.wp_Now as %tn' -) | (wp_apply time.Time.wp_Unix as %x' -) | wp_auto)
+    (wp_apply (time.wp_Now _) $$ [$Hmclk] as %tn' -) | (wp_apply time.Time.wp_Unix as %x' -) | wp_auto)
   all_goals try (exfalso; omega)
-  all_goals try (wp_apply time.wp_Now as %tn'' -)
+  all_goals try (wp_apply (time.wp_Now _) $$ [$Hmclk] as %tn'' -)
   all_goals try (wp_apply time.Time.wp_Unix as %x'' -)
   all_goals try wp_auto
   all_goals try (

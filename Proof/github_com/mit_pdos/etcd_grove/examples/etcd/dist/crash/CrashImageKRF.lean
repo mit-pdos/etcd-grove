@@ -151,7 +151,7 @@ theorem imageRowsK (γ : SrvRaft) (ρo : ReqNames) (r : GName) (i : w64) (A : Li
         srvRLogLb (⟨{ γ with reg := r }, [], W64 0⟩ : ServerRaftNames) A ∗
         ⌜uint.Z i = uint.Z (W64 0) + A.length ∧
           imageRestAt ρo.rd.kv γ.boot i ([] ++ A) D ∧
-          imageStOk (kvModel ρo.rd.kv A) (crevOf ρo.rd.kv A)⌝ ∗
+          imageStOk (kvModel ρo.rd.kv A) (crevOf ρo.rd.kv A) ∧ bkTermRow A D⌝ ∗
         (∃ u : Bool, mvcc.api.mvccImage D (kvModel ρo.rd.kv A) (crevOf ρo.rd.kv A) u) ∗
         (⌜i = W64 0⌝ ∨ srvCIPair γ.cl i (metaTermOf D)) ∗
         confAt γ.cl (uint.nat i) m ∗ confRowW γ.cl i D m) := by
@@ -163,7 +163,7 @@ theorem imageRowsK (γ : SrvRaft) (ρo : ReqNames) (r : GName) (i : w64) (A : Li
   have e1 : srvRLogLb (GF := GF) ⟨γ, [], W64 0⟩ A ⊢ srvRLogLb ⟨{ γ with reg := r }, [], W64 0⟩ A := .rfl
   isplitr; · ipureintro; exact ⟨rfl, hc0⟩
   isplitr; · iapply e1; iexact HA
-  isplitr; · ipureintro; exact ⟨hi1, hi2, hi3⟩
+  isplitr; · ipureintro; exact ⟨hi1, hi2, hi3, hi4⟩
   isplitl [Hmv]; · iexact Hmv
   isplitr; · iexact Hpair
   isplitr; · iexact Hconf

@@ -35,7 +35,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantic
 variable [package_sem : github_com.xiang90.paxos.examples.paxosnet.Assumptions]
 
 /-- **A machine's boot**, from its empty package state, at the program's own table. -/
-theorem wp_boot [HasExt reflectExt] :
+theorem wp_boot [HasExt clockExt] [HasExt reflectExt] :
     {{ ownGoState (hG := hG.goose_localGS.goose_go_stateGS) ∅ }}
       (App (Val initialize') (Val #()))
     {{ RET #(); isPkgInit (PROP := IProp GF) paxosnetPkg }} := by

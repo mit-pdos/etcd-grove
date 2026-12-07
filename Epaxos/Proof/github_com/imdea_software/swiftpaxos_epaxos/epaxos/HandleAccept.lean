@@ -114,7 +114,7 @@ structure AccWf (i : Nat) (σ : RState) (ord : List w32) (m : Accept) : Prop whe
 set_option maxHeartbeats 4000000 in
 /-- **`handleAccept(accept)`**: from the instance lock's contents, the message, and the ghost
 step's outputs, the handler ends in the lock's invariant shape. -/
-theorem wp_handleAccept (hS : replica.Replica.SendMsg.spec (GF := GF)) (γ : EpNames) (i : Nat) (r rr : Loc)
+theorem wp_handleAccept [HasExt clockExt] (hS : replica.Replica.SendMsg.spec (GF := GF)) (γ : EpNames) (i : Nat) (r rr : Loc)
     (L : List GoString) (p : FwPtrs) (Rext : IProp GF) (ord : List w32) (σ : RState)
     (l : Loc) (m : Accept) (hw : AccWf i σ ord m) :
     {{ hdCtx (GF := GF) γ i r rr L p Rext ord ∗ ownRep γ i r σ ∗ ownAcceptNN l m ∗

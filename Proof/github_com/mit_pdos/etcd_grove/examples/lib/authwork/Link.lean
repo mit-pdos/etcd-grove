@@ -196,11 +196,11 @@ theorem v3.wp_OpTxn :
     EtcdGrove.OpTxn.spec (GF := GF) (hG := hG) :=
   EtcdGrove.OpTxn.wp_proof v3.Cmp.wp_Clone
 
-theorem context.wp_WithTimeoutBackgroundMd :
+theorem context.wp_WithTimeoutBackgroundMd [HasExt clockExt] :
     EtcdGrove.context.WithTimeoutBackgroundMd.spec (GF := GF) (hG := hG) :=
   EtcdGrove.context.WithTimeoutBackgroundMd.wp_proof
 
-theorem wp_SetUp [HasExt reflectExt] :
+theorem wp_SetUp [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.etcd_auth.SetUp.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcd_auth.SetUp.wp_proof context.wp_WithTimeoutBackgroundMd context.wp_ErrAny wp_Principals wp_keyOf client.v3.authClient.wp_UserAdd client.v3.authClient.wp_UserGrantRole client.v3.authClient.wp_RoleAdd client.v3.authClient.wp_RoleGrantPermission client.v3.authClient.wp_AuthEnable client_Put_on_law_holds
 
@@ -208,7 +208,7 @@ theorem metadata.wp_AppendToOutgoingContext [HasExt reflectExt] :
     EtcdGrove.metadata.AppendToOutgoingContext.spec (GF := GF) (hG := hG) :=
   EtcdGrove.metadata.AppendToOutgoingContext.wp_proof _root_.Perennial.EtcdGrove.strings.ToLower.wp_proof _root_.Perennial.context.wp_WithValue _root_.Perennial.sync.atomic.Value.wp_Load
 
-theorem wp_reqCtx [HasExt reflectExt] :
+theorem wp_reqCtx [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.etcd_auth.reqCtx.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcd_auth.reqCtx.wp_proof context.wp_WithTimeoutBackgroundMd context.wp_ErrAny metadata.wp_AppendToOutgoingContext
 
@@ -220,11 +220,11 @@ theorem v3.wp_Compare :
     EtcdGrove.Compare.spec (GF := GF) (hG := hG) :=
   EtcdGrove.Compare.wp_proof v3.Cmp.wp_Clone v3.Cmp.wp_ensureCompare v3.wp_mustInt64 v3.wp_mustInt64orLeaseID
 
-theorem wp_Work [HasExt reflectExt] :
+theorem wp_Work [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.etcd_auth.Work.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcd_auth.Work.wp_proof wp_keyOf wp_reqCtx wp_refused wp_checkKVs wp_checkTxnReads wp_Permitted context.wp_WithTimeoutBackgroundMd context.wp_ErrAny metadata.wp_AppendToOutgoingContext v3.wp_OpPut v3.wp_OpGet v3.wp_OpTxn v3.wp_Compare v3.wp_Value v3.wp_WithRange v3.wp_WithPrefix v3.wp_WithRev client.v3.watcher.wp_Watch client_Txn_on_law_holds client.v3.txn.wp_If client.v3.txn.wp_Then client.v3.txn.wp_Else work_put_law_holds work_delete_law_holds work_get_law_holds work_commit_law_holds then_commit_nested_refused_law_holds
 
-theorem context.wp_WithTimeoutBackground :
+theorem context.wp_WithTimeoutBackground [HasExt clockExt] :
     EtcdGrove.context.WithTimeoutBackground.spec (GF := GF) (hG := hG) :=
   EtcdGrove.context.WithTimeoutBackground.wp_proof
 

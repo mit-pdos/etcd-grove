@@ -19,7 +19,7 @@ namespace Perennial.github_com.imdea_software.swiftpaxos
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Net Dsv Perennial.fmt
 
 attribute [local instance] netShaExts netShaExtsSemantics netShaExtsInterp
-  GooseGlobalGS.gooseInvGS netShaExts_has netShaExts_hasSha256
+  GooseGlobalGS.gooseInvGS netShaExts_has netShaExts_hasSha256 netShaExts_hasClock
 
 /-- Registration `i`'s rpc address: `addrList[i]:portList[i]+1000` is replica node `k`'s rpc
 address (`RPCAddr`). -/

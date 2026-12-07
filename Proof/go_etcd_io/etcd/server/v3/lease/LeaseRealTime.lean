@@ -42,7 +42,7 @@ theorem realExpiry_le {e : _root_.Perennial.time.Time} {oa : Option ClockAnchor}
     {τ' : Rat}
     (ha : ∀ a, oa = some a → clockPairOk (a.mono, a.τ) (mono, τ') ∧ sint.Z a.mono ≤ sint.Z mono ∧
       s = a.s)
-    (hd : e.hasMono = true → d = subMonoOf e.ext' (nanoOf mono - s)) (hnp : sint.Z d ≤ 0) :
+    (hd : e.hasMono = true → d = time.subMonoOf e.ext' (time.nanoOf mono - s)) (hnp : sint.Z d ≤ 0) :
     ∀ E, realExpiry e oa = some E → E ≤ τ' := by
   intro E hE
   unfold realExpiry at hE
@@ -56,7 +56,7 @@ theorem realExpiry_le {e : _root_.Perennial.time.Time} {oa : Option ClockAnchor}
       obtain ⟨hm, hs, hpos⟩ := hc
       obtain ⟨hp, hv, rfl⟩ := ha a rfl
       have h1 := hd hm
-      have h2 : sint.Z e.ext' ≤ sint.Z (nanoOf mono - a.s) := subMonoOf_nonpos (h1 ▸ hnp)
+      have h2 : sint.Z e.ext' ≤ sint.Z (time.nanoOf mono - a.s) := subMonoOf_nonpos (h1 ▸ hnp)
       rw [nanoOf_pos (by omega), sint_sub_pos (by omega) hs] at h2
       exact reachBound_le_pair hp hv (by simp only; omega)
     · rw [if_neg hc] at hE; cases hE
@@ -96,9 +96,9 @@ theorem expiryFrag_agree (l : Loc) (oe : Option (DFrac × _root_.Perennial.time.
     iexact He
 
 /-- **What `l.Remaining()`'s result `d` says of the clock**, for the expiry `e` it read and an
-anchor `oa`: `d > 0`, or the deployment premise `leasesNoExpiry` is false and real time has
+anchor `oa` (S2's `realTimeLb`, with the clock extension): `d > 0`, or the deployment premise `leasesNoExpiry` is false and real time has
 reached some `τn` past `e`'s real-time expiry bound (`realExpiry e oa`) if it has one. -/
-def remainingOf (e : _root_.Perennial.time.Time) (oa : Option ClockAnchor) (d : w64) : IProp GF :=
+def remainingOf [HasExt clockExt] (e : _root_.Perennial.time.Time) (oa : Option ClockAnchor) (d : w64) : IProp GF :=
   iprop(⌜0 < sint.Z d⌝ ∨ (⌜¬ leasesNoExpiry⌝ ∗
     ∃ τn : Rat, realTimeLb τn ∗ ⌜∀ E, realExpiry e oa = some E → E ≤ τn⌝))
 

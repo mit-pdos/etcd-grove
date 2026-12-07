@@ -119,7 +119,7 @@ local macro "promote_err" Herr:ident : tactic => `(tactic| (
   · ipureintro; nofun
   iexact $Herr))
 
-theorem EtcdServer.PromoteMember.wp_proof
+theorem EtcdServer.PromoteMember.wp_proof [HasExt clockExt]
     (hPM : EtcdServer.promoteMember.spec (GF := GF) (hG := hG))
     (hWl : EtcdServer.waitLeader.spec (GF := GF) (hG := hG))
     (hReqT : config.ServerConfig.ReqTimeout.spec (GF := GF) (hG := hG))
@@ -224,8 +224,7 @@ theorem EtcdServer.PromoteMember.wp_proof
     ihave ⟨⟨%rv, #Hrf⟩, -⟩ := (isServerReqM_split _ _ _ _).1 $$ Hq
     ihave #Hrf' := Hrf
     iunfold srvReqFieldsAtM at Hrf'
-    icases Hrf' with ⟨-, -, -, -, -, -, #Hfg, #Hfgok, -, #Het, #Htm, -, -, -, -, #Hmid, #Hlead, -, -,
-      -, -, -, -, -, -, %Hcfg⟩
+    icases Hrf' with ⟨-, -, -, -, -, -, #Hfg, #Hfgok, -, #Het, #Htm, -, -, -, -, #Hmid, #Hlead, -, -, -, -, -, -, -, %Hcfg⟩
     wp_apply hReqT (structFieldRef EtcdServer go!"Cfg" s) rv.electionTicks rv.tickMs as %tmo -
     · iframe #
     (try wp_auto)

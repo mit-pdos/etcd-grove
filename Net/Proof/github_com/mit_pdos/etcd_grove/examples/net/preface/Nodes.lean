@@ -64,6 +64,7 @@ local notation "pkg" => pkg_id.github_com.mit_pdos.etcd_grove.examples.net.prefa
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
+variable [HasExt clockExt]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem' : preface.Assumptions]
@@ -93,12 +94,13 @@ theorem wp_serveConn
   unfold pfInvs connProto
   wp_start as ⟨⟨#HaddrInv, #HpfInv⟩, #HisConn, ⟨%ν, Hend, Hsrv, Hrcv, #Hlb0, #Hname⟩,
     #Heof, #Hed⟩
+  imod machineClockLb_min with #Hmclk
   iunfold net.isConn at HisConn
   icases HisConn with ⟨%t, %la, %ra, %Hct, #Hc⟩
   subst Hct
   icases pf_dirInv γm cn ν $$ HpfInv Hname with ⟨#HupInv, #HdownInv⟩
   wp_auto
-  wp_apply wp_Now as %tm -
+  wp_apply (wp_Now _) $$ [$Hmclk] as %tm -
   wp_apply wp_Add as %tm' -
   wp_apply wp_SetDeadline t cn true srvAddr la ra tm' (fun _ => iprop(∃ st', netEnd G cn true st'))
       $$ [Hend] as %err ⟨%res, ⟨%st1, Hend⟩, -⟩

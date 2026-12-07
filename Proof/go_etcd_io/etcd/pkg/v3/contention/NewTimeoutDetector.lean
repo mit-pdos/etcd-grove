@@ -41,6 +41,7 @@ end addrs
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [HasExt clockExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
@@ -85,6 +86,7 @@ theorem contention.TimeoutDetector.Observe.wp_tdOk (td : Loc) (to : w64) :
         @!! go!"Observe")) (Val #to))
     {{ (ok : Bool) (d : time.Duration), RET (PairV #ok #d); True }} := by
   wp_start as #Htd
+  imod machineClockLb_min with #Hmclk
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
   ihave #Htime : isPkgInit (PROP := IProp GF) pkg_id.time $$ []
@@ -97,7 +99,7 @@ theorem contention.TimeoutDetector.Observe.wp_tdOk (td : Loc) (to : w64) :
   iunfold tdLockInv at HR
   icases HR with ⟨%mref, %M, Hrec, Hm⟩
   (try wp_auto)
-  wp_apply time.wp_Now as %tnow -
+  wp_apply (time.wp_Now _) $$ [$Hmclk] as %tnow -
   (try wp_auto)
   wp_apply wp_map_lookup2 $$ [$Hm] as Hm
   cases hM : M !! to with

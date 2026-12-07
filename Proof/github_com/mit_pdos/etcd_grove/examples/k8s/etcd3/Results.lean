@@ -84,17 +84,17 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Assump
 variable [NaInvG GF]
 
 /-- **`Main` does not panic** (`Link.lean`'s `k8s_etcd3.wp_Main`). -/
-theorem k8setcd3_Main [HasExt reflectExt] :
+theorem k8setcd3_Main [HasExt clockExt] [HasExt reflectExt] :
     k8s_etcd3.Main.spec (GF := GF) (hG := hG) :=
   k8s_etcd3.wp_Main
 
 /-- **`MainCluster` does not panic** (`MainLinked.lean`'s `k8s_etcd3.wp_MainCluster`). -/
-theorem k8setcd3_MainCluster [HasExt reflectExt] :
+theorem k8setcd3_MainCluster [HasExt clockExt] [HasExt reflectExt] :
     k8s_etcd3.MainCluster.spec (GF := GF) (hG := hG) :=
   k8s_etcd3.wp_MainCluster
 
 /-- **`MainPartition` does not panic** (`MainLinked.lean`'s `k8s_etcd3.wp_MainPartition`). -/
-theorem k8setcd3_MainPartition [HasExt reflectExt] :
+theorem k8setcd3_MainPartition [HasExt clockExt] [HasExt reflectExt] :
     k8s_etcd3.MainPartition.spec (GF := GF) (hG := hG) :=
   k8s_etcd3.wp_MainPartition
 

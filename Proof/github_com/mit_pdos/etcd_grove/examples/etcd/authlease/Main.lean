@@ -241,7 +241,8 @@ theorem Main.wp_proof
   ihave #Hmsl : msl ↦*□ ((members k).zip gs).map (·.1) $$ []
   · rw [hxs1]; iexact Hmsl'
   wp_apply (wp_run ssl msl lg ss ((members k).zip gs) x0 γn _ hx0 hzl hpe Htb HLv Hrb48 Hbuq Hrf Hms hAs
-      hc0₀ hlog₀ hlm Hlp hns₀ hsc hσx) $$ [Hss Htok Hcfree Hups Hview Hetcd] as %r %Hr
+      hc0₀ hlog₀ hlm Hlp hns₀ hsc hσx
+      (etcd_auth.changesOnce_boot γk ps _ (srvBootLogOk_of_BootLog _ _ _ Hbf.boot) hlog)) $$ [Hss Htok Hcfree Hups Hview Hetcd] as %r %Hr
   · iframe; iframe #
   iapply HΦ; ipureintro; exact Hr
 

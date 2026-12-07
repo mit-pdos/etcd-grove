@@ -27,7 +27,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : context.Assumptions]
 
-theorem context.WithTimeoutBackgroundMd.wp_proof :
+theorem context.WithTimeoutBackgroundMd.wp_proof [HasExt clockExt] :
     context.WithTimeoutBackgroundMd.spec (GF := GF) (hG := hG) := by
   intro d
   iintro %Φ ⟨#Hpkg, -⟩ HΦ

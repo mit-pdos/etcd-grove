@@ -30,7 +30,7 @@ namespace etcd_dist
 open go_etcd_io.raft.v3 go_etcd_io.etcd.server.v3.etcdserver etcd_putget_dist
 
 attribute [local instance] etcdNetExts etcdNetExtsSemantics etcdNetExtsInterp etcdNetExts_hasIdIssue
-  etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSem
+  etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSem etcdNetExts_hasClock
 
 /-- **The deployment**: `putget_safe`'s member, its token its name, the compactor off, snapshots every entry, no
 token provider, no workload. -/
@@ -55,7 +55,7 @@ theorem satD_wf : satD.WellFormed := by
     unfold typed.Deployment.WellFormed leaseIdsApart typed.maxMembers typed.maxLen typed.maxNameLen
     rw [e, ha]
     refine ⟨by simp [satD], by simp [satD], ?_, ?_, ?_, rfl, by simp, by simp, ?_, ?_, by simp, ?_, ?_, ?_,
-      by simp, by simp, by simp, by simp, by simp, by simp, by simp [satD], ?_, ?_, ?_⟩
+      by simp, by simp, by simp, by simp, by simp, by simp [satD], ?_, ?_, ?_⟩
     · intro m hm
       simp only [satD, List.mem_singleton] at hm
       subst hm
