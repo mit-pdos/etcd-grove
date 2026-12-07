@@ -2197,25 +2197,15 @@ instance kbIcLaw_persistent (γ : BNames) (P : BParams) (W Pk : IProp GF) (KB : 
     Persistent (kbIcLaw γ P W Pk KB IC) := by
   unfold kbIcLaw; infer_instance
 
-/-- (d6 (3b), 2026-12-07) **The certificate law in its unary form** (before d6 (3b): the certificate of `S` alone,
-the payload not seen). It lifts into `kbIcLaw` (`kbIcLaw_lift`). -/
-def kbIcLawU (γ : BNames) (P : BParams) (W Pk : IProp GF) (IC : Data → IProp GF) : IProp GF :=
-  iprop(□ ∀ (S : Data) (X : VData), obsInX γ P W Pk S X -∗
-    |={(⊤ \ ↑γ.db.ns) \ ↑cmtN}=> obsInX γ P W Pk S X ∗ □ IC S)
-
-instance kbIcLawU_persistent (γ : BNames) (P : BParams) (W Pk : IProp GF) (IC : Data → IProp GF) :
-    Persistent (kbIcLawU γ P W Pk IC) := by
-  unfold kbIcLawU; infer_instance
-
-/-- (d6 (3b)) **A unary law lifts**: a producer that ignores the previous committed data proves the law at
-`fun _ S => IC S`, at any payload. -/
+/-- (d6 (3b)) **A unary producer lifts**: the certificate law in its form before d6 (3b) (the certificate of `S`
+alone, the payload not seen) proves the law at `fun _ S => IC S`, at any payload. -/
 theorem kbIcLaw_lift (γ : BNames) (P : BParams) (W Pk : IProp GF) (KB : Data → Data → IProp GF)
     (IC : Data → IProp GF) :
-    kbIcLawU (GF := GF) γ P W Pk IC ⊢ kbIcLaw γ P W Pk KB (fun _ S => IC S) := by
+    iprop(□ ∀ (S : Data) (X : VData), obsInX (GF := GF) γ P W Pk S X -∗
+      |={(⊤ \ ↑γ.db.ns) \ ↑cmtN}=> obsInX γ P W Pk S X ∗ □ IC S) ⊢
+      kbIcLaw γ P W Pk KB (fun _ S => IC S) := by
   iintro #Hl
   iunfold kbIcLaw
-  iunfold kbIcLawU at Hl
-  icases Hl with #Hl
   iintro !> %Dl %Dn %S %X HK Ho
   imod Hl $$ %S %X Ho with ⟨Ho, #Hic⟩
   imodintro

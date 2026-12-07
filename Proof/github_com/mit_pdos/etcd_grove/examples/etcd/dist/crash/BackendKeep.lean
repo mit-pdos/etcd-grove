@@ -158,8 +158,8 @@ content, bbolt's crash record, is not timeless), and the name `db`. (K-17: the m
 and its name `gic` existential, as `γ`, `P`, `W`, `Pk`: no server certificate is defined yet.) -/
 def KeepB (L : GooseLocalGS GF) (k : SrvKN GF) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, etcd_dist.atCtx L⟩
-  iprop(∃ (γ : BNames) (P : BParams) (W Pk : IProp GF) (IC : Data → IProp GF) (gic γt : GName), ⌜γ.db = k.γb⌝ ∗
-    cmtInvKc γ P W Pk k.i0 (srvKB k) IC gic γt ∗ token γt ∗ £ 1 ∗ srvDbName k)
+  iprop(∃ (γ : BNames) (P : BParams) (W Pk : IProp GF) (IC : Data → Data → IProp GF) (Out : Data → IProp GF) (gic gout γt : GName), ⌜γ.db = k.γb⌝ ∗
+    cmtInvKc γ P W Pk k.i0 (srvKB k) IC Out gic gout γt ∗ token γt ∗ £ 1 ∗ srvDbName k)
 
 end keeps
 
@@ -322,7 +322,7 @@ theorem memberBackend_law_KeepB (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, etcd_dist.atCtx L⟩
   iintro Hk #Hcr Hrest
   iunfold KeepB at Hk
-  icases Hk with ⟨%γ, %P, %W, %Pk, %IC, %gic, %γt, %hγ, #Hinv, Htok, Hlc, Hdn⟩
+  icases Hk with ⟨%γ, %P, %W, %Pk, %IC, %Out, %gic, %gout, %γt, %hγ, #Hinv, Htok, Hlc, Hdn⟩
   iunfold srvDbName at Hdn
   icases Hdn with ⟨%hfs, #Hsh, %h, Hn, #Hnc⟩
   -- first phase: the crashed tree's entry
@@ -333,7 +333,7 @@ theorem memberBackend_law_KeepB (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
   ihave Hbody : iprop(|={⊤}=> ((∃ Dl Dn : Data, dbCrashKeep γ.db k.i0 Dl Dn ∗ srvKB k Dl Dn) ∨
       (∃ Dl Dn : Data, dbFileDurC k.i0 Dn ∗ srvKB k Dl Dn))) $$ [Htok Hlc]
   · iunfold cmtInvKc at Hinv
-    icases Hinv with ⟨-, -, -, -, #Hinv⟩
+    icases Hinv with ⟨-, -, -, -, -, -, -, #Hinv⟩
     iinv Hinv with Hb Hclose
     imod lc_fupd_elim_later $$ Hlc Hb with Hb
     icases Hb with (Hb | ⟨-, Ht⟩)
@@ -429,7 +429,7 @@ theorem memberBackendF_law_KeepB : memberBackendF.law (KeepB (G := G)) := by
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, etcd_dist.atCtx L⟩
   iintro Hk #Hcr Hrest
   iunfold KeepB at Hk
-  icases Hk with ⟨%γ, %P, %W, %Pk, %IC, %gic, %γt, %hγ, #Hinv, Htok, Hlc, Hdn⟩
+  icases Hk with ⟨%γ, %P, %W, %Pk, %IC, %Out, %gic, %gout, %γt, %hγ, #Hinv, Htok, Hlc, Hdn⟩
   iunfold srvDbName at Hdn
   icases Hdn with ⟨%hfs, #Hsh, %h, Hn, #Hnc⟩
   imod nameCrash_crash Q (etcd_dist.atCtx L) (etcd_dist.atCtx L') [] false V' k.h.R k.J go!"db" (DFrac.own 1) h
@@ -438,7 +438,7 @@ theorem memberBackendF_law_KeepB : memberBackendF.law (KeepB (G := G)) := by
   ihave Hbody : iprop(|={⊤}=> ((∃ Dl Dn : Data, dbCrashKeep γ.db k.i0 Dl Dn ∗ srvKB k Dl Dn) ∨
       (∃ Dl Dn : Data, dbFileDurC k.i0 Dn ∗ srvKB k Dl Dn))) $$ [Htok Hlc]
   · iunfold cmtInvKc at Hinv
-    icases Hinv with ⟨-, -, -, -, #Hinv⟩
+    icases Hinv with ⟨-, -, -, -, -, -, -, #Hinv⟩
     iinv Hinv with Hb Hclose
     imod lc_fupd_elim_later $$ Hlc Hb with Hb
     icases Hb with (Hb | ⟨-, Ht⟩)

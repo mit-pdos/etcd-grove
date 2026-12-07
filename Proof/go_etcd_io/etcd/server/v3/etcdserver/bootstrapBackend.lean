@@ -78,7 +78,7 @@ theorem openOutM_stop {path : GoString} {γ : BNames} {P : BParams} {W Pk : BNam
     iintro - H Hnc
     imodintro
     iframe
-  | crash i0 KB IC gic γt h1 h2 =>
+  | crash i0 KB IC Out gic gout γt h1 h2 =>
     simp only [storage.openOutM]
     iintro #Hs ⟨Hi, HQ, Hf⟩ Hnc
     imod Hs $$ HQ Hnc with ⟨Hnc, HQ⟩
@@ -96,7 +96,7 @@ theorem openOutM_congr {path : GoString} {γ γ' : BNames} {P P' : BParams} {W W
     simp only [storage.openOutM]
     iintro H
     iexact H
-  | crash i0 KB IC gic γt h1 h2 =>
+  | crash i0 KB IC Out gic gout γt h1 h2 =>
     simp only [storage.openOutM]
     rw [hW, hPk]
     iintro H
@@ -140,7 +140,7 @@ theorem openOutM_frame {path : GoString} {γ : BNames} {P : BParams} {W Pk : BNa
     · itrivial
     iintro -
     iexact H
-  | crash i0 KB IC gic γt h1 h2 =>
+  | crash i0 KB IC Out gic gout γt h1 h2 =>
     simp only [storage.openOutM, openFrameM]
     iintro ⟨Hi, HQ, Hf⟩
     iframe HQ
