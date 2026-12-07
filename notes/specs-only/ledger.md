@@ -52,6 +52,34 @@ One entry per defect, newest first, in this format:
 - **Evidence.** H62's TEXTS.md §2 (the callees' specs). `defragdb.spec` stays unproved (its proof needs R6, bbolt).
 - **Decision.** OK coordinator-E #88 7467189490.
 
+## 2026-12-06: `auth.authStore.lockedReadTx.spec`/`.specLb`/`.specL` and the auth store's currency invariant `curInv`: an auth-on server's stop could not release the auth store's share of the backend (no proof of a stop at `.on γa`); the reads take the caller's `enabledVerdict M true`, and `curInv` gains a "closed off" branch (no-mode N3 m5a, design (c))
+
+- **Spec.** `Spec/go_etcd_io/etcd/server/v3/auth/authStore__lockedReadTx.lean` (proved), and the variant
+  `auth.authStore.lockedReadTx.specLb` (`Proof/.../auth/ReadLb.lean`); not `.specL` (`Proof/.../auth/Latest.lean`:
+  its caller, the apply thread, holds the write side `authWHeldM` and lends no currency, so it is unchanged);
+  the store's currency invariant `auth.curInv` (`Proof/.../auth/InvAuth.lean`, a definition no axiom names).
+  SpecPlan: `SpecPlan/Spec/go_etcd_io/etcd/server/v3/auth/authStore__lockedReadTx.lean` is an unexported helper's
+  spec, over opaque predicates; nothing to change there.
+- **Defect.** Every server is built at `E.authMode = .on γa` (m5a). `Cleanup`'s `backend.Close` needs the backend's
+  whole open token; at `.on γa` a quarter of it (`authOpenQ`) is the auth store's realization's, which comes back only
+  through the auth backend's lifecycle release, which needs the store's whole currency (`auth.authCur T 1`). The
+  currency invariant gives it whole only to `Recover` or to a holder of every reader ticket (`auth.authRd_abandon`),
+  and the stop holds neither (the revocation pool's tickets are in a persistent pool; others were dropped). So
+  `stop_cleanup_image` had no proof at `.on γa`.
+- **Evidence.** h9b's STOP (`/shared/tmp/zeldovich-coordinator/nomode-n3/m5/handoffs/h9b-next.md`, item 2) and the
+  survey `/shared/tmp/zeldovich-coordinator/nomode-n3/m5/stop-design.md` (Q3: every Go reader of the auth backend,
+  `CheckPassword`, `isOpPermitted`, `IsAdminPermitted`, calls `lockedReadTx` only after `IsAuthEnabled()` answered
+  true; Q5: with auth never enabled, nothing reads the auth backend after `be.Close`; with auth enabled, a request
+  can, the auth-store variant of `issues/etcd-read-after-backend-close-panic.md`).
+- **Change (before → after).** The two `lockedReadTx` specs' pre replace `⌜M.isOn = true⌝` by `enabledVerdict M true` (which implies it) (the caller's
+  `IsAuthEnabled` answer; every caller holds it: a stronger pre, it claims less). `curInv` gains (i) the conjunct
+  `⌜n = 0⌝ ∨ enabledVerdict (.on γa) true` (a reader in its section was let in by an enabled state) and (ii) in the
+  abandoned branch, beside its every token, the alternative `authHistOff γa` (the admin side's half of the history,
+  every recorded state disabled): the store "closed off". New lemma `auth.authRd_abandon_off` (no reader tickets:
+  `n = 0` from (i) and the frozen disabled history) gives the backend's lifecycle share back; the server's stop, at
+  the deployment's auth setting `ρ.rd.kv.au = false` (`srvStop.scope`), proves `authHistOff` from the KV invariant
+  (`authStateAt_disabled`'s argument). An auth-on (`au = true`) stop still has no proof (design (a), the census).
+- **Decision.** OK coordinator-E #84 7462969780 (design (c)).
 ## 2026-12-06: R8: `os.Remove.specFileS*` allow a no-effect error even when the file system does not fail on `d/b` (#88 W5; helper H61, texts H60; decided, OK coordinator-E #88 7466906984 (1))
 
 - **Spec.** `os.Remove.specFileS`, `specFileSnc` (`Spec/os/Remove.lean`), `specFileSncN`, `specFileSncNFmt`
@@ -92,34 +120,6 @@ One entry per defect, newest first, in this format:
 - **Decision.** OK coordinator-E #88 7466906984 (2) for the route and texts; the permission premise of
   `specCreateDirS` OK coordinator-E #88 7467028805. Applied on `i88w-w5` (helper H61).
 
-## 2026-12-06: `auth.authStore.lockedReadTx.spec`/`.specLb`/`.specL` and the auth store's currency invariant `curInv`: an auth-on server's stop could not release the auth store's share of the backend (no proof of a stop at `.on γa`); the reads take the caller's `enabledVerdict M true`, and `curInv` gains a "closed off" branch (no-mode N3 m5a, design (c))
-
-- **Spec.** `Spec/go_etcd_io/etcd/server/v3/auth/authStore__lockedReadTx.lean` (proved), and the variant
-  `auth.authStore.lockedReadTx.specLb` (`Proof/.../auth/ReadLb.lean`); not `.specL` (`Proof/.../auth/Latest.lean`:
-  its caller, the apply thread, holds the write side `authWHeldM` and lends no currency, so it is unchanged);
-  the store's currency invariant `auth.curInv` (`Proof/.../auth/InvAuth.lean`, a definition no axiom names).
-  SpecPlan: `SpecPlan/Spec/go_etcd_io/etcd/server/v3/auth/authStore__lockedReadTx.lean` is an unexported helper's
-  spec, over opaque predicates; nothing to change there.
-- **Defect.** Every server is built at `E.authMode = .on γa` (m5a). `Cleanup`'s `backend.Close` needs the backend's
-  whole open token; at `.on γa` a quarter of it (`authOpenQ`) is the auth store's realization's, which comes back only
-  through the auth backend's lifecycle release, which needs the store's whole currency (`auth.authCur T 1`). The
-  currency invariant gives it whole only to `Recover` or to a holder of every reader ticket (`auth.authRd_abandon`),
-  and the stop holds neither (the revocation pool's tickets are in a persistent pool; others were dropped). So
-  `stop_cleanup_image` had no proof at `.on γa`.
-- **Evidence.** h9b's STOP (`/shared/tmp/zeldovich-coordinator/nomode-n3/m5/handoffs/h9b-next.md`, item 2) and the
-  survey `/shared/tmp/zeldovich-coordinator/nomode-n3/m5/stop-design.md` (Q3: every Go reader of the auth backend,
-  `CheckPassword`, `isOpPermitted`, `IsAdminPermitted`, calls `lockedReadTx` only after `IsAuthEnabled()` answered
-  true; Q5: with auth never enabled, nothing reads the auth backend after `be.Close`; with auth enabled, a request
-  can, the auth-store variant of `issues/etcd-read-after-backend-close-panic.md`).
-- **Change (before → after).** The two `lockedReadTx` specs' pre replace `⌜M.isOn = true⌝` by `enabledVerdict M true` (which implies it) (the caller's
-  `IsAuthEnabled` answer; every caller holds it: a stronger pre, it claims less). `curInv` gains (i) the conjunct
-  `⌜n = 0⌝ ∨ enabledVerdict (.on γa) true` (a reader in its section was let in by an enabled state) and (ii) in the
-  abandoned branch, beside its every token, the alternative `authHistOff γa` (the admin side's half of the history,
-  every recorded state disabled): the store "closed off". New lemma `auth.authRd_abandon_off` (no reader tickets:
-  `n = 0` from (i) and the frozen disabled history) gives the backend's lifecycle share back; the server's stop, at
-  the deployment's auth setting `ρ.rd.kv.au = false` (`srvStop.scope`), proves `authHistOff` from the KV invariant
-  (`authStateAt_disabled`'s argument). An auth-on (`au = true`) stop still has no proof (design (a), the census).
-- **Decision.** OK coordinator-E #84 7462969780 (design (c)).
 ## 2026-12-06: `v3rpc.ctrlP` bounds the control responses' cancel reason by `EtcdPb.cancelReasonMax` (127) (#81, the Watch reply bound's step W6; helper s14c; decided, OK coordinator-E #81 7462907276 (e2))
 
 - **Spec.** `v3rpc.ctrlP` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/InvWatch.lean`), the predicate of the
