@@ -162,10 +162,10 @@ theorem typedW_encodes (w : Workload) (h : kindKnown w.kind) (hb : w.goBoundsOk)
     exact ⟨⟨by omega, by omega⟩, by omega, toNat_mul_lt _ _ (2 ^ 62) (by decide) h1 h3 h4⟩
   · obtain ⟨h1, h2⟩ := hb
     exact ⟨by omega, by omega⟩
-  · obtain ⟨h1, h2, h3, h4, h5, h6⟩ := hb
+  · obtain ⟨h1, h2, h3, h4, h5, h6, h7⟩ := hb
     have hm := toNat_mul_lt _ _ (2 ^ 60) (by decide) (by omega) h5 h6
     rw [Int.toNat_add h1 h3] at hm
-    exact ⟨⟨by omega, by omega, by omega⟩, by omega, by omega, hm⟩
+    exact ⟨⟨by omega, by omega, by omega⟩, by omega, by omega, hm, by omega⟩
 
 /-- The server configuration Go accepts encodes its typed configuration, which is supported. -/
 theorem typedCfg_encodes (c : ServerCfg) (hs : 1 ≤ uint.Z c.snapCount) (hc : 1 ≤ uint.Z c.catchUp)

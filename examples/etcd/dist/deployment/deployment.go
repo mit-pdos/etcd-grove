@@ -61,6 +61,12 @@ type Workload struct {
 // MaxDurable bounds the durable workload's Puts (restartN's keys: one byte after the prefix).
 const MaxDurable = 256
 
+// MaxTTLBound bounds the leaseTiming workload's MaxTTL (seconds): its lease promises are minted only
+// for expiries that carry a monotonic reading, and an expiry more than about 131 years ahead has
+// none (Go's time.Time drops its monotonic reading when Add overflows the wall encoding's 33 bits
+// of seconds, about 2^33 s from 1885).
+const MaxTTLBound = 1_000_000_000
+
 // AuthPrincipals is the auth workload's client machines: one per principal, len(authwork.Principals())
 // (examples/etcd/auth; checked by examples/etcd/dist's TestNodeCount).
 const AuthPrincipals = 4
@@ -235,7 +241,7 @@ func boundsOk(w Workload) bool {
 	case LeaseTiming:
 		n := c + w.Writers
 		return 0 <= c && c < 1<<30 && 0 <= w.Writers && w.Writers < 1<<30 && 0 <= o &&
-			(n == 0 || o <= (1<<60-1)/n)
+			(n == 0 || o <= (1<<60-1)/n) && w.MaxTTL <= MaxTTLBound
 	case Watch, Cache:
 		return 0 <= c && c < 1<<31 && 0 <= o && (c == 0 || o <= (1<<62-1)/c)
 	case Durable:

@@ -112,23 +112,24 @@ theorem boundsOk.wp_proof :
         sint.Z (cl + wr) = sint.Z cl + sint.Z wr := by intros; word
     have hiff : Workload.goBoundsOk ⟨W64 11, cl, op, mt, wr⟩ ↔
         (0 ≤ sint.Z cl ∧ sint.Z cl < 2 ^ 30 ∧ 0 ≤ sint.Z wr ∧ sint.Z wr < 2 ^ 30 ∧ 0 ≤ sint.Z op ∧
-          (cl + wr = W64 0 ∨ sint.Z op ≤ sint.Z (BitVec.sdiv (W64 (2 ^ 60 - 1)) (cl + wr)))) := by
+          (cl + wr = W64 0 ∨ sint.Z op ≤ sint.Z (BitVec.sdiv (W64 (2 ^ 60 - 1)) (cl + wr))) ∧
+          sint.Z mt ≤ 1000000000) := by
       unfold Workload.goBoundsOk; dsimp only
       rw [if_neg (by decide), if_neg (by decide), if_neg (by decide), if_pos rfl]
       have hB : sint.Z (W64 (2 ^ 60 - 1)) = 2 ^ 60 - 1 := by word
       constructor
-      · rintro ⟨h1, h2, h3, h4, h5, h6⟩
+      · rintro ⟨h1, h2, h3, h4, h5, h6, h7⟩
         have e := hs h1 h2 h3 h4
-        refine ⟨h1, h2, h3, h4, h5, ?_⟩
+        refine ⟨h1, h2, h3, h4, h5, ?_, h7⟩
         rcases h6 with h6 | h6
         · left; word
         · by_cases h0 : cl + wr = W64 0
           · left; exact h0
           · right
             rw [sdiv_pos _ _ (by word) (by word), hB, e]; exact h6
-      · rintro ⟨h1, h2, h3, h4, h5, h6⟩
+      · rintro ⟨h1, h2, h3, h4, h5, h6, h7⟩
         have e := hs h1 h2 h3 h4
-        refine ⟨h1, h2, h3, h4, h5, ?_⟩
+        refine ⟨h1, h2, h3, h4, h5, ?_, h7⟩
         rcases h6 with h6 | h6
         · left; rw [← e, h6]; rfl
         · by_cases h0 : sint.Z cl + sint.Z wr = 0
@@ -138,35 +139,30 @@ theorem boundsOk.wp_proof :
     rw [show decide (Workload.goBoundsOk ⟨W64 11, cl, op, mt, wr⟩) =
         decide (0 ≤ sint.Z cl ∧ sint.Z cl < 2 ^ 30 ∧ 0 ≤ sint.Z wr ∧ sint.Z wr < 2 ^ 30 ∧
           0 ≤ sint.Z op ∧
-          (cl + wr = W64 0 ∨ sint.Z op ≤ sint.Z (BitVec.sdiv (W64 (2 ^ 60 - 1)) (cl + wr)))) from
+          (cl + wr = W64 0 ∨ sint.Z op ≤ sint.Z (BitVec.sdiv (W64 (2 ^ 60 - 1)) (cl + wr))) ∧
+          sint.Z mt ≤ 1000000000) from
         decide_eq_decide.2 hiff]
     generalize hd : decide (0 ≤ sint.Z cl ∧ sint.Z cl < 2 ^ 30 ∧ 0 ≤ sint.Z wr ∧
           sint.Z wr < 2 ^ 30 ∧ 0 ≤ sint.Z op ∧
-          (cl + wr = W64 0 ∨ sint.Z op ≤ sint.Z (BitVec.sdiv (W64 (2 ^ 60 - 1)) (cl + wr)))) = d
+          (cl + wr = W64 0 ∨ sint.Z op ≤ sint.Z (BitVec.sdiv (W64 (2 ^ 60 - 1)) (cl + wr))) ∧
+          sint.Z mt ≤ 1000000000) = d
     clear hiff
     wp_start
     wp_auto
     repeat' wp_if_destruct
     all_goals (try (have hc0 : ¬ sint.Z (cl + wr) = 0 := by word); try simp only [hc0, ↓reduceIte]; try wp_auto)
+    all_goals (try (by_cases hq : sint.Z op ≤ sint.Z (BitVec.sdiv (W64 1152921504606846975) (cl + wr)) <;>
+      simp only [hq, decide_true, decide_false] <;> try wp_auto))
+    repeat' wp_if_destruct
     all_goals first
       | (obtain rfl : d = true := by
           rw [← hd]; clear hd hs; simp only [decide_eq_true_eq]
-          refine ⟨by word, by word, by word, by word, by word, ?_⟩
+          refine ⟨by word, by word, by word, by word, by word, ?_, by word⟩
           first | (left; first | trivial | rfl | word) | (right; word)
          wp_end)
       | (obtain rfl : d = false := by
           rw [← hd]; clear hd hs; simp only [decide_eq_false_iff_not]
-          rintro ⟨h1, h2, h3, h4, h5, -⟩; word
-         wp_end)
-      | (have hne : ¬ cl + wr = W64 0 := ‹_›
-         obtain rfl : d = decide (sint.Z op ≤ sint.Z (BitVec.sdiv (W64 1152921504606846975) (cl + wr))) := by
-          rw [← hd]; clear hd hs
-          apply decide_eq_decide.2
-          constructor
-          · rintro ⟨-, -, -, -, -, h | h⟩
-            · exact absurd h hne
-            · exact h
-          · intro h; exact ⟨by word, by word, by word, by word, by word, Or.inr h⟩
+          rintro ⟨h1, h2, h3, h4, h5, h6 | h6, h7⟩ <;> first | exact absurd h6 ‹_› | word
          wp_end)
   by_cases h1 : kd = W64 1
   · subst h1
