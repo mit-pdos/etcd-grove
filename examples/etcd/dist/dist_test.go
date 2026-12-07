@@ -348,6 +348,69 @@ func TestWellFormedMaxMembers(t *testing.T) {
 	t.Logf("%d members, initial cluster %d bytes", len(d.Members), len(s))
 }
 
+// TestWellFormedLeaseIds: condition 3's lease clause (IdsOk's low15, Lean's leaseIdsApart). etcd's
+// LeaseGrant picks the lease id reqIDGen.Next() & (1<<63 - 1), and idutil.NewGenerator puts the member
+// id's 16 low bits in the id's top 16, so two members whose ids agree on their 15 low bits can mint
+// the same lease id. The members' peers below were found by an offline search (token "lt15"): their
+// ids, which etcd's own cluster computes from the initial-cluster string (checked here against
+// deployment's ids), are 36cd8350ed2321db and 4dfbf07e8741a1db, equal in their 15 low bits and
+// different in their 16 low bits. A workload that grants leases (leaseTiming) is refused; one that
+// does not (putget) passes.
+func TestWellFormedLeaseIds(t *testing.T) {
+	addr := func(i int) (string, string) {
+		return fmt.Sprintf("10.77.%d.1:2380", i+1), fmt.Sprintf("10.77.%d.1:2379", i+1)
+	}
+	lws := []Workload{{Kind: deployment.LeaseTiming, Clients: 1, Writers: 1, Ops: 1, MaxTTL: 5}}
+	d, err := RandomDeployment("lt15", 3, addr, lws, testNodes(lws))
+	if err != nil {
+		t.Fatalf("a random leaseTiming deployment is not well formed: %v", err)
+	}
+	d.Cfg.Auth = false
+	if err := WellFormed(d); err != nil {
+		t.Fatalf("a leaseTiming deployment refused: %v", err)
+	}
+	bad := d
+	bad.Token = "lt15"
+	bad.Members = []Member{
+		{Name: "lt15-0", Peer: "10.77.1.1:2380", Client: "10.77.1.1:2379"},
+		{Name: "lt15-1", Peer: "10.77.2.109:2745", Client: "10.77.2.109:2379"},
+		{Name: "lt15-2", Peer: "10.77.3.1:2380", Client: "10.77.3.1:2379"},
+	}
+	// the ids etcd computes: its cluster from the initial-cluster string server.ConfigOf gives
+	um := types.URLsMap{}
+	for _, p := range server.ConfigOf(bad, 0).Cluster {
+		um[p.Name] = types.URLs{{Scheme: "http", Host: p.Addr}}
+	}
+	back, err := types.NewURLsMap(um.String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	cl, err := membership.NewClusterFromURLsMap(zap.NewNop(), bad.Token, back)
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := map[string]uint64{}
+	for _, m := range cl.Members() {
+		id[m.Name] = uint64(m.ID)
+	}
+	if id["lt15-0"] != 0x36cd8350ed2321db || id["lt15-1"] != 0x4dfbf07e8741a1db {
+		t.Fatalf("etcd's member ids %x, %x", id["lt15-0"], id["lt15-1"])
+	}
+	for _, m := range bad.Members {
+		if mine := uint64(membership.NewMember(m.Name, types.URLs{{Scheme: "http", Host: m.Peer}}, bad.Token, nil).ID); mine != id[m.Name] {
+			t.Fatalf("member %s: deployment's id %x, etcd's %x", m.Name, mine, id[m.Name])
+		}
+	}
+	if err := WellFormed(bad); err == nil || err.Error() != "member ids" {
+		t.Errorf("a leaseTiming deployment whose member ids share their 15 low bits: %v", err)
+	}
+	bad.Workloads = []Workload{{Kind: deployment.PutGet}}
+	bad.Nodes = [][]string{{}}
+	if err := WellFormed(bad); err != nil {
+		t.Errorf("a putget deployment whose member ids differ in their 16 low bits refused: %v", err)
+	}
+}
+
 // TestNodeCount checks that the auth workload's client machines are its principals.
 func TestNodeCount(t *testing.T) {
 	if deployment.NodeCount(Workload{Kind: deployment.Auth}) != len(authwork.Principals()) {

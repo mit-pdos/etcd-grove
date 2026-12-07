@@ -383,3 +383,16 @@ writers), `lt_start` (allocation, slot map, addresses), `ltNodePreG_of`, `ltNode
 fixed service, with `ltDoFixed.law`. `leasetiming/Linked.lean` links both (`wp_NodeSvc`, `wp_RunLeaseTimingSvc`, over
 every callee's proof); `DispatchLinked` uses them. The interim `Node.spec`/`RunLeaseTiming.spec` and their `sorry`
 proofs are deleted. Ledger: 2026-12-07, "class T's shares". No top-level statement changed.
+
+## Phase 6 (2026-12-07): the lease-id clause of `WellFormed` was already there
+
+The coordinator's Phase 6 asked `WellFormed` to reject a deployment whose members' bootstrap ids share their 15
+low bits. That check was already in place for leaseTiming. `deployment.IdsOk` (condition 3) refuses equal
+`id & 0x7fff` when a workload `grantsLeases`, which includes `LeaseTiming`. Its ids are `memberIDs`
+(`membership.NewMember` over `http://Peer` and the token). The Lean mirror is `leaseIdsApart` under
+`kindGrantsLeases` (kind 11) in `deployment/Defs.lean`, and `Deployment.WellFormed` in `DeploymentDefs.lean`.
+
+The only addition is a Go test, `TestWellFormedLeaseIds` (`examples/etcd/dist/dist_test.go`). Its peers were found
+offline (token `lt15`, ids `36cd8350ed2321db`, `4dfbf07e8741a1db`). The test checks that these ids equal the ones
+etcd's own cluster computes from the initial-cluster string. LeaseTiming is refused ("member ids"); putget is
+accepted. There is no driver or Lean change.
