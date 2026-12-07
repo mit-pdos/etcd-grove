@@ -241,6 +241,20 @@ inode. `γc`'s shot records it, so that the arm ties the slot's witness to its p
 def srvOpenKey (k : SrvKN GF) : SrvOpenKeyT := (walHKey k.h, k.cid, k.i0, k.J, k.jd)
 end openKey
 
+section keepCtx
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+
+/-- **The file system extension's instances** a run over the keep slot needs (M0 decision 2): `srvKeepInv`'s and the
+keep rows' context (`SrvKeep.lean`'s section `keepDefs`), carried by `SrvCustody.gen` so that a solo user's context
+has none (as `WalA` packs its own). (hNS H3, 2026-12-07: moved down here from `MemberDir.lean`, for
+`bootstrapContractK`.) -/
+structure SrvKeepCtx where
+  ext : ExtSemantics Fs.fsExt
+  semOk : Fs.FsSemOk (S := ext)
+  has : HasExt Fs.fsExt
+
+end keepCtx
+
 section keepDefs
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
@@ -300,8 +314,10 @@ def srvKeepPh (γph : GName) (q : Qp) (ph : SrvKeepPh) : IProp GF := ghostVar γ
 the generation, so the specs tie the slot's pieces to their binders without a ghost variable over `SrvKN`. -/
 abbrev SrvKeepKey (GF : BundledGFunctors) := SrvKeepPh → SrvKN GF → Prop
 
-/-- **A first start's key**: the pieces are this run's (`k.ρo = ρ`). -/
-def srvKeyF (ρ : ReqNames) : SrvKeepKey GF := fun _ k => k.ρo = ρ
+/-- **A first start's key**: the pieces are this run's (`k.ρo = ρ`), (hNS H3, 2026-12-07; etcd-grove-03 #84 7469658628)
+with T3's one-shots the names `γc`, `γi` allocated with the slot (pending; `srvMemberDir (gen, fresh)` carries them),
+so that the arm's and the slot's one-shots are the same. -/
+def srvKeyF (ρ : ReqNames) (γc γi : GName) : SrvKeepKey GF := fun _ k => k.ρo = ρ ∧ k.γc = γc ∧ k.γi = γi
 
 /-- **A restart's key**: the names the boot allocated from the image: the removal counter `γm` and the image's
 writer `ρo`. While the backend is closed and not yet opened (`.restart _ false`), its file is at the image's data
@@ -381,6 +397,18 @@ def srvKeepAt (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GName) (Sr : Raft
 
 
 def srvKeepN : Namespace := nroot.@"srvKeep"
+
+namespace bkImage
+
+/-- **The name `db` of the snapshot directory `k.J` names the backend file `k.i0`, across a crash** (hNS H3, 2026-12-07: moved down here from dist/crash's `BackendKeep.lean`, for the first-start contract's law (O1); name and body unchanged): the name's
+claim and its crash promise at the claim's history (`fileAtCrashF`'s rows at `durNamed`), with the shared mode's
+invariant on the run's roots (`nameCrash_crash` opens it; K-5) and the program's file-system instances (`srvKNOk`'s
+`theFs` fact: the new generation's `fileHolds` is at them; K-5). -/
+def srvDbName (k : SrvKN GF) : IProp GF :=
+  iprop(⌜∃ c, theFs GF = some c⌝ ∗ osSharedInv k.h.R ∗
+    ∃ h : NamesH, osNames k.J (.only [go!"db"]) (DFrac.own 1) h ∗ nameCrash h k.J go!"db" (durNamed k.i0))
+
+end bkImage
 
 end keepDefs
 
