@@ -751,7 +751,8 @@ knows `J`'s parent is no root), the program's file-system context (B7: `snapDir_
 `theFs`), and the backend's keep `KeepB k` (T10's: open or closed; K-2, 2026-12-03: the backend's open crash
 record `dbCrashKeep` is no row here, since the running backend's commit invariant `cmtInvKc` owns it and moves its
 data at every commit: it lives inside the open keep, and a stopped run's keep is this definition at the closed
-keep). Pure geometry (session 5, T8's from the boot's roots):
+keep); (hF0e D1, 2026-12-07) the first image committed (`γi` shot: a restart's rows hold it), which T10's law
+needs of the open keep's payload `srvKBF`. Pure geometry (session 5, T8's from the boot's roots):
 the data directory `dd` is a root at `jd`, the WAL area `h.r` a root at `h.jr`, other than `dd`, the WAL
 directory below it, `snapDirOf dd` the path `dd/member/snap`, and its index files' paths fit
 (`snapDir_split`'s premise). -/
@@ -760,7 +761,8 @@ def memberKeepR (C : etcd_dist.MemberCl) (cfg : go_etcd_io.etcd.server.v3.config
   iprop(∃ k : SrvKN GF,
     ⌜srvKNOk C.γ id cfg.DataDir' k ∧ etcd_dist.memberNmOk C.γk k.ρo⌝ ∗
     etcdstart.memberRestartFacts k.γ k.ρo id ∗ srvDurKeep k.γ id k.νk k.h ∗ srvWalKeep k.h ∗
-    srvSnapKeepK k cfg.DataDir' ∗ osSpineDur k.jd [go!"member", go!"snap"] k.J ∗ KeepB k)
+    srvSnapKeepK k cfg.DataDir' ∗ osSpineDur k.jd [go!"member", go!"snap"] k.J ∗ KeepB k ∗
+    dghostVar k.γi DFrac.discard true)
 
 end keepDefs
 

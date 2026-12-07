@@ -2,8 +2,8 @@
 
 # The open backend keep's crash at a first start, with `init`'s leftover (hF0e S3c, 2026-12-06)
 
-What the open backend keep at the payload `srvKBF` (`KeepB`'s body, `BackendKeep.lean`, with `srvKBF` in place of
-`srvKB`: the hF0e plan's D1, not wired yet) gives at a crash beside the WAL row's `wal.Create` tie (`srvCreateTie`):
+What the open backend keep at the payload `srvKBF` (`KeepB`'s body, `BackendKeep.lean`; hF0e D1, 2026-12-07: `KeepB`
+is at `srvKBF` since) gives at a crash beside the WAL row's `wal.Create` tie (`srvCreateTie`):
 the `db` file `k.i0`, taken out of the crash rest, left as `dbLeft i0 blank` or as `bbolt.fileInitC i0`, the bytes
 a crash inside `Open`'s `init` leaves (bbolt's `fileHoldsMDurCI`'s second arm).
 
@@ -157,7 +157,7 @@ theorem keepBF_crash_left (L L' : GooseLocalGS GF) (V' : Hist) (k : SrvKN GF) (Q
     iapply srvKBF_tie_dbLeft L L' k blank Dn k.i0 $$ HK Ht Hf'
 
 /-- (hF0e S3d, 2026-12-06) **`memberBackendF0.law` at `KeepB`'s body over `srvKBF`** (`KeepB` with `srvKBF` in
-place of `srvKB`, the hF0e plan's D1, not wired yet): `keepBF_crash_left`, whose `fileInitC` leftover is `dbLeft`'s
+place of `srvKB`, the hF0e plan's D1, wired 2026-12-07: `memberBackendF0_law_KeepB`): `keepBF_crash_left`, whose `fileInitC` leftover is `dbLeft`'s
 second arm. -/
 theorem memberBackendF0_law_bodyF :
     memberBackendF0.law (G := G) (fun L k =>
@@ -176,6 +176,36 @@ theorem memberBackendF0_law_bodyF :
   · iexact Hd
 
 end f0i
+
+section keepB
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt idIssueExt]
+variable [go_gctx : GoGlobalContext] [lctx : GoLocalContext]
+variable [Sf : ExtSemantics fsExt] [FsSemOk] [Hf : HasExt fsExt]
+variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+
+/-- (hF0e D1, 2026-12-07) **`memberBackendF0.law` at the open backend keep** `bkImage.KeepB`, now over `srvKBF`: its
+body is `memberBackendF0_law_bodyF`'s. -/
+theorem memberBackendF0_law_KeepB : memberBackendF0.law (bkImage.KeepB (G := G)) :=
+  memberBackendF0_law_bodyF
+
+variable [go.BasicIntoValInj] in
+/-- (hF0e D1, 2026-12-07) **B4-F0 with the backend open, at the concrete backend keeps**: `memberFirstCrashF0e.law`
+at `bkImage.KeepB`/`bkImage.KeepBc` (theorem A's `hF0e`, `EtcdBootCOff.lean`), by `memberFirstCrashF0e_law_holds`
+from `memberBackendF0_law_KeepB`, over the WAL's W1 (`hQ`), bbolt's crash premise (`hA1`), the configuration's WAL
+directory (`hwd`) and the receipt bound (`hrb`): at theorem A's arguments, `fun _ _ h => h.2`, `fun _ _ h => h.1`,
+`rfl` and its `hrb62`. -/
+theorem memberFirstCrashF0e_law_KeepB (C : etcd_dist.MemberCl)
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64) (Q : OsState → OsState → Prop)
+    (hQ : ∀ st st', Q st st' → WalFs.W1 walCodec st st')
+    (hA1 : ∀ st st', Q st st' → bbolt.BoltCrashDb st st')
+    (hwd : cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir')
+    (hrb : ReceiptBoundLe GF (2 ^ 62)) :
+    memberFirstCrashF0e.law C cfg id (bkImage.KeepB (G := G)) (bkImage.KeepBc (G := G)) Q :=
+  memberFirstCrashF0e_law_holds C cfg id _ _ Q hQ hA1 hwd hrb memberBackendF0_law_KeepB
+
+end keepB
 
 end memberCrash
 end EtcdGrove

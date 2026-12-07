@@ -158,12 +158,12 @@ theorem memberKeepS_of_srvKeepAt (C : etcd_dist.MemberCl) (cfg : go_etcd_io.etcd
       iframe Hcf Hlc
       iright
       simp only [srvKeepAt, ite_true]
-      icases Hk with ⟨%k, ⟨%hk, %hkk⟩, ⟨Hdur, Hwal⟩, Hsnap, Hsp, Hkb, -, -⟩
+      icases Hk with ⟨%k, ⟨%hk, %hkk⟩, ⟨Hdur, Hwal⟩, Hsnap, Hsp, Hkb, Hγi, -⟩
       iunfold memberKbOf at Hkb
       icases Hkb with ⟨Hrf, Hb⟩
       iunfold memberKeepR
       iexists k
-      iframe Hrf Hdur Hwal Hsnap Hsp Hb
+      iframe Hrf Hdur Hwal Hsnap Hsp Hb Hγi
       ipureintro; exact ⟨srvKNOk_reg hk, hkr _ _ hkk⟩
     | false =>
       iright
@@ -171,12 +171,12 @@ theorem memberKeepS_of_srvKeepAt (C : etcd_dist.MemberCl) (cfg : go_etcd_io.etcd
       iunfold memberKeepRK
       iframe Hcf Hlc
       simp only [srvKeepAt, Bool.false_eq_true, ite_false, ite_true]
-      icases Hk with ⟨%k, ⟨%hk, %hkk⟩, ⟨Hdur, Hwal⟩, Hsnap, Hsp, Hkb, -, -⟩
+      icases Hk with ⟨%k, ⟨%hk, %hkk⟩, ⟨Hdur, Hwal⟩, Hsnap, Hsp, Hkb, Hγi, -⟩
       iunfold memberKbcOf at Hkb
       icases Hkb with ⟨Hrf, Hb⟩
       iunfold memberKeepR
       iexists k
-      iframe Hrf Hdur Hwal Hsnap Hsp Hb
+      iframe Hrf Hdur Hwal Hsnap Hsp Hb Hγi
       ipureintro; exact ⟨srvKNOk_reg hk, hkr _ _ hkk⟩
   | stopped =>
     iright
@@ -184,18 +184,34 @@ theorem memberKeepS_of_srvKeepAt (C : etcd_dist.MemberCl) (cfg : go_etcd_io.etcd
     iunfold memberKeepRK
     iframe Hcf Hlc
     simp only [srvKeepAt]
-    icases Hk with ⟨%k, ⟨%hk, %hkk⟩, Hdur, Hwal, Hsnap, Hsp, Hkb, -, -⟩
+    icases Hk with ⟨%k, ⟨%hk, %hkk⟩, Hdur, Hwal, Hsnap, Hsp, Hkb, Hγi, -⟩
     iunfold memberKbcOf at Hkb
     icases Hkb with ⟨Hrf, Hb⟩
     iunfold memberKeepR
     iexists k
-    iframe Hrf Hdur Hwal Hsnap Hsp Hb
+    iframe Hrf Hdur Hwal Hsnap Hsp Hb Hγi
     ipureintro; exact ⟨srvKNOk_reg hk, hkr _ _ hkk⟩
+
+/-- (hF0e D1, 2026-12-07) **The slot after raft's durability moved, in a first start, with the first image not yet
+committed**: `.first true true true`'s content at a witness `k` with `γi` pending (its half, `false`) and the
+loop's half of the WAL view at `rnViewK0` (no `Save` yet; etcd-grove-03's fragment, #84 7468444054), with the
+cluster's facts and a later credit. A crash here goes to the first start's leftovers (`memberFirstL`, route 2: the
+hF0e plan's S3b), not to a restart: the backend has no image. -/
+def memberKeepFTP (C : etcd_dist.MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64)
+    (r : GName) (KeepB : GooseLocalGS GF → SrvKN GF → IProp GF) (kr : SrvKeepKey GF) (L : GooseLocalGS GF) :
+    IProp GF :=
+  letI : HeapGS HasLC.hasLC GF := ⟨G, etcd_dist.atCtx L⟩
+  iprop(memberClusterFacts C ∗ £ 1 ∗ ∃ k : SrvKN GF,
+    ⌜srvKNOk { C.γ with reg := r } id cfg.DataDir' k ∧ kr (.first true true true) k⌝ ∗
+    (srvDurKeep k.γ id k.νk k.h ∗ srvWalKeep k.h) ∗ srvSnapKeepK k cfg.DataDir' ∗
+    osSpineDur k.jd [go!"member", go!"snap"] k.J ∗ memberKbOf id KeepB L k ∗
+    dghostVar k.γi (DFrac.own (1 : Qp).half) false ∗ rnWalViewK k.νk rnViewK0)
 
 /-- **The slot after raft's durability moved, in a first start, is a restart keep** (B4 S5): at `.first true true
 true` the slot holds `.restart true true`'s content at a witness `k` (`srvKeepAt`, route 1), so with the cluster's facts
 and a later credit it is `memberKeepRK` at the open backend keep, as `memberKeepS_of_srvKeepAt`'s `.restart true true`
-case. -/
+case. (hF0e D1, 2026-12-07) Once the first image is committed (`γi` shot, which `memberKeepR` now holds); before,
+`memberKeepFTP` (route 2). -/
 theorem memberKeepRK_of_firstT (C : etcd_dist.MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     (id : w64) (r γd : GName) (Sr : RaftState) (KeepB KeepBc : GooseLocalGS GF → SrvKN GF → IProp GF)
     (kr : SrvKeepKey GF) (L : GooseLocalGS GF) (hkr : memberKrOk C.γk kr) :
@@ -203,19 +219,26 @@ theorem memberKeepRK_of_firstT (C : etcd_dist.MemberCl) (cfg : go_etcd_io.etcd.s
     memberClusterFacts C ∗ £ 1 ∗
       srvKeepAt { C.γ with reg := r } id cfg.DataDir' γd Sr (memberKbOf id KeepB L) (memberKbcOf id KeepBc L) kr
         (.first true true true) ⊢
-    memberKeepRK C cfg id KeepB L := by
+    memberKeepRK C cfg id KeepB L ∨ memberKeepFTP C cfg id r KeepB kr L := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, etcd_dist.atCtx L⟩
   iintro ⟨Hcf, Hlc, Hk⟩
-  iunfold memberKeepRK
-  iframe Hcf Hlc
   simp only [srvKeepAt, ite_true]
-  icases Hk with ⟨-, %k, ⟨%hk, %hkk⟩, ⟨Hdur, Hwal⟩, Hsnap, Hsp, Hkb, -⟩
-  iunfold memberKbOf at Hkb
-  icases Hkb with ⟨Hrf, Hb⟩
-  iunfold memberKeepR
-  iexists k
-  iframe Hrf Hdur Hwal Hsnap Hsp Hb
-  ipureintro; exact ⟨srvKNOk_reg hk, hkr _ _ hkk⟩
+  icases Hk with ⟨-, %k, ⟨%hk, %hkk⟩, ⟨Hdur, Hwal⟩, Hsnap, Hsp, Hkb, (#Hγi | ⟨Hγi, Hview⟩)⟩
+  · ileft
+    iunfold memberKeepRK
+    iframe Hcf Hlc
+    iunfold memberKbOf at Hkb
+    icases Hkb with ⟨Hrf, Hb⟩
+    iunfold memberKeepR
+    iexists k
+    iframe Hrf Hdur Hwal Hsnap Hsp Hb Hγi
+    ipureintro; exact ⟨srvKNOk_reg hk, hkr _ _ hkk⟩
+  · iright
+    iunfold memberKeepFTP
+    iframe Hcf Hlc
+    iexists k
+    iframe Hdur Hwal Hsnap Hsp Hkb Hγi Hview
+    ipureintro; exact ⟨hk, hkk⟩
 
 /-- **The crash handler's step on the slot** (P4-4, option 1): with the handler's later credit, the slot's crash
 token and `crashed` of `L`, the slot opened (its content: `srvKeepInv_crash`, the later stripped by the handler's
@@ -340,13 +363,18 @@ theorem memberFirstCrash_firstT_law_holds (C : etcd_dist.MemberCl)
   iintro Hk Hlc #Hcr Hrest Hic #Hosi
   iunfold memberKeepFT at Hk
   icases Hk with ⟨Hcf, Hlc2, %r, %γd, %Sr, %kr, %hkr, Hk⟩
-  ihave Hk : memberKeepRK C cfg id KeepB ⟨fl, lc', nh, gs, th, cr⟩ $$ [Hcf Hlc2 Hk]
+  ihave Hk : iprop(memberKeepRK C cfg id KeepB ⟨fl, lc', nh, gs, th, cr⟩ ∨
+      memberKeepFTP C cfg id r KeepB kr ⟨fl, lc', nh, gs, th, cr⟩) $$ [Hcf Hlc2 Hk]
   · iapply (memberKeepRK_of_firstT C cfg id r γd Sr KeepB KeepBc kr ⟨fl, lc', nh, gs, th, cr⟩ hkr)
     isplitl [Hcf]
     · iexact Hcf
     isplitl [Hlc2]
     · iexact Hlc2
     iexact Hk
+  icases Hk with (Hk | Hk)
+  rotate_left
+  · -- (hF0e D1, 2026-12-07) the first image not committed yet: route 2, a first start's leftovers (S3b)
+    sorry -- WIP (hF0e S3b: `memberKeepFTP` ⊢ the crash's `memberFirstL`)
   imod hR $$ Hk Hlc Hcr Hrest Hic Hosi with Hm
   iunfold etcd_dist.memberGen at Hm
   icases Hm with ⟨-, Hm⟩
