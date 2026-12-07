@@ -214,7 +214,7 @@ theorem EtcdServer.LeaseGrant.wp_proof
     · iapply grantIdOwn_nonRev ρ.kv rq hm
   ihave #HirrNo : irrNoHdrIs «$a1_ptr» rq $$ []
   · iunfold irrNoHdrIs
-    simp only [rq, irrLeaseGrant, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.irrField, apply.leaseGrantIs]
+    simp only [rq, irrLeaseGrant, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.downgradeVersionTestIs, apply.presentUfIs, apply.irrField, apply.leaseGrantIs]
     isplitr
     · ipureintro; exact Hirrn
     isplitr

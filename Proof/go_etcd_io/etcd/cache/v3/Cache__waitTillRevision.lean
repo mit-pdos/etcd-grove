@@ -23,6 +23,7 @@ open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.cache.v3
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [HasExt clockExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [EM : EtcdModel GF]
@@ -40,6 +41,7 @@ theorem Cache.waitTillRevision.wp_proof
     Cache.waitTillRevision.spec (GF := GF) (hG := hG) := by
   intro c cf γr γd cap ctx s rev
   wp_start as ⟨#Hc, #Hctx, Hrd⟩
+  imod machineClockLb_min with #Hmclk
   wp_auto
   wp_apply wp_with_defer as %defer defer
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
@@ -74,7 +76,7 @@ theorem Cache.waitTillRevision.wp_proof
     unfold storeRevLb
     iapply monoNatLbOwn_le (sint.nat rev) (by first | exact Int.toNat_le_toNat Hif | word) $$ Hlbst
   wp_apply wp_add cf.pr $$ [$HisPR]
-  wp_apply time.wp_Now as %t0 -
+  wp_apply (time.wp_Now _) $$ [$Hmclk] as %t0 -
   ihave #Hcfg' := Hcfg
   iStructNamedPrefix Hcfg' "Cfg"
   wp_apply (time.After.spec_pkgInit time.wp_After _) as %tch %γt #Htch
@@ -131,7 +133,7 @@ theorem Cache.waitTillRevision.wp_proof
   wp_auto
   wp_if_destruct
   · -- `latest.rev < rev`
-    wp_apply time.wp_Since as %d -
+    wp_apply (time.wp_Since _) $$ [$Hmclk] as %d -
     wp_if_destruct
     · -- timed out: `ErrCacheTimeout`
       wp_for_post

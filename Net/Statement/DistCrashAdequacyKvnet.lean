@@ -25,7 +25,7 @@ namespace Net
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Robustness NetFs
 
 attribute [local instance] kvraftExts kvraftExtsSemantics kvraftExtsInterp kvraftExtsCrashInterp
-  kvraftExts_hasNet kvraftExts_hasFs GooseGlobalGS.gooseInvGS
+  kvraftExts_hasNet kvraftExts_hasFs GooseGlobalGS.gooseInvGS kvraftExts_hasClock
 
 section kvnet
 variable [GoGlobalContext] {GF : BundledGFunctors} [hPre : GooseGpreS GF]

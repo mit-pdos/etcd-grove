@@ -31,7 +31,7 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode github_com.mit_pdos.
 
 open Fs
 
-attribute [local instance] fsExts fsExtsInterp fsExtsSemantics fsExts_hasFs
+attribute [local instance] fsExts fsExtsInterp fsExtsSemantics fsExts_hasFs fsExts_hasClock
 
 section adequacy
 

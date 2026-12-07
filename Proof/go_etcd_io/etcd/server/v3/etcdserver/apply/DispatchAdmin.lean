@@ -65,6 +65,7 @@ def apply.adminReqOf (rq : apply.IRRModel) : Option apply.AdminReq :=
 
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [HasExt clockExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
@@ -183,7 +184,8 @@ local macro "warn_pre" s:ident Hs:ident : tactic => `(tactic| (
 set_option hygiene false in
 /-- The deferred metrics with `success` (`ar.Err == nil`), lending `Pw` to the warning. -/
 local macro "ok_path" Pw:term : tactic => `(tactic| (
-  wp_apply time.wp_Since as %d -
+  wp_apply (time.wp_Since _) $$ [Hmclk] as %d -
+  all_goals try iexact Hmclk
   wp_apply hASO $$ []
   · ipureintro; exact ⟨by decide, by first | exact Hop | decide⟩
   wp_alloc s1 as Hs1
@@ -197,7 +199,8 @@ local macro "ok_path_nil" : tactic => `(tactic| (
   ihave HPw : iprop(True) $$ []
   · itrivial
   ihave #Hdw := apply.warnRespOk_nil (GF := GF) iprop(True)
-  wp_apply time.wp_Since as %d -
+  wp_apply (time.wp_Since _) $$ [Hmclk] as %d -
+  all_goals try iexact Hmclk
   wp_apply hASO $$ []
   · ipureintro; exact ⟨by decide, by first | exact Hop | decide⟩
   wp_alloc s1 as Hs1
@@ -223,7 +226,8 @@ local macro "err_path" Pw:term : tactic => `(tactic| (
     (HS.2 (fun tii h => by cases h; exact Hecl.1)))
     $$ [] as %b -
   · iframe Htree; ipureintro; exact HS.1
-  wp_apply time.wp_Since as %d -
+  wp_apply (time.wp_Since _) $$ [Hmclk] as %d -
+  all_goals try iexact Hmclk
   wp_apply hASO $$ []
   · ipureintro; exact ⟨by decide, by first | exact Hop | decide⟩
   wp_alloc s1 as Hs1
@@ -358,7 +362,7 @@ theorem apply.warnLend_admin (hW : apply.warnLend.law (GF := GF) (hG := hG)) (E 
 set_option linter.unusedVariables false in
 set_option maxHeartbeats 10000000 in
 /-- **`dispatch` on an admitted admin request** (see the file header). -/
-theorem apply.uberApplier.dispatch.wp_admin
+theorem apply.uberApplier.dispatch.wp_admin [HasExt clockExt]
     (hIs : errors.Is.spec (GF := GF) (hG := hG))
     (hASO : txn.ApplySecObserve.spec (GF := GF) (hG := hG))
     (hWER : txn.WarnOfExpensiveRequest.spec (GF := GF) (hG := hG))
@@ -367,6 +371,7 @@ theorem apply.uberApplier.dispatch.wp_admin
     apply.uberApplier.dispatch.adminSpec (GF := GF) (hG := hG) := by
   intro E p opts c a r rq skip v3 log Pre Q Post info W γa hh Own
   wp_start as ⟨#Hu, #Hw, Hres, Ha, #Hs, #Hadm, Hkv, Htt, %Hok, %HcE, Hown, Hrc, Hwb, HW, Hx⟩
+  imod machineClockLb_min with #Hmclk
   obtain ⟨Hmode, Hadmk, Hdok, Hrb⟩ := Hok
   ihave #Hu' := Hu
   iunfold apply.uberIs at Hu'
@@ -448,7 +453,7 @@ theorem apply.uberApplier.dispatch.wp_admin
   · iPkgInit
   wp_auto
   wp_apply wp_with_defer as %defer defer
-  wp_apply time.wp_Now as %start -
+  wp_apply (time.wp_Now _) $$ [$Hmclk] as %start -
   wp_if_destruct
   · -- ClusterVersionSet
     have hl : lCV ≠ null := by simpa using Hif

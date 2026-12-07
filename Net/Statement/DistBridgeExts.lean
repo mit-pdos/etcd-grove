@@ -412,7 +412,7 @@ theorem robust_of_distBootIT [lctx : GoLocalContext] (addrs : List GoString)
 
 /-- **`robust_of_distBootIT` over wildcard listeners and the protocol registry** (#80, 2026-12-04: the
 listener bridge `DistBridgeLis.lean`'s `robust_of_distProtoLisRBTE`, over any bundle with the net extension,
-for a deployment over `[netExt, fsExt, reflectExt]` whose machines read their environment: quepaxanet): the
+for a deployment over `[netExt, fsExt, reflectExt, clockExt]` whose machines read their environment: quepaxanet): the
 start also gets the protocol registry (`netProto_alloc`) and the listeners `las` unset (pairwise disjoint,
 disjoint from `addrs`: `addrs_lis_start`), and each machine's obligation is `DistBootWpST` (its whole start,
 from which, with the file extension, its environment: `localStart_fsEnv`). -/

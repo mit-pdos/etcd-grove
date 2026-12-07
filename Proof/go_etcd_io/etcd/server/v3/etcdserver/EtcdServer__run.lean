@@ -59,6 +59,7 @@ open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3.etcdserver
 
 section view
 variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [HasExt clockExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
@@ -973,7 +974,7 @@ restart form (`applyResR` at the restart point `⟨P.length, A₀⟩`, from `app
 `applyAll.specBatch` (`run_job_body`),
 the snapshot jobs over `applyAll.specSnapM` (`run_job_snapC`), the stop over `stop_split`,
 `raftNode.stop.spec` and `stopCleanupImage.spec`. -/
-theorem EtcdServer.run.wp_proofG
+theorem EtcdServer.run.wp_proofG [HasExt clockExt]
     (hSStop : schedule.Scheduler.Stop.spec (GF := GF) (hG := hG))
     (hRStop : raftNode.stop.spec (GF := GF) (hG := hG))
     (hCl : stopCleanupImage.spec (GF := GF) (hG := hG))
@@ -999,6 +1000,7 @@ theorem EtcdServer.run.wp_proofG
     EtcdServer.run.spec (GF := GF) (hG := hG) := by
   intro K s γ ci TM C E ρ γr Er γn γg γcx γd v b ai₀ at₀ c₀ x₀ dd c
   wp_start as ⟨%hP, Hpre, Htok⟩
+  imod machineClockLb_min with #Hmclk
   obtain ⟨hM, hRB⟩ := hP
   iunfold isServerRunC at Hpre
   iNamed Hpre
@@ -1169,7 +1171,7 @@ theorem EtcdServer.run.wp_proofG
             · (try wp_auto)
               wp_join_done
             · (try wp_auto)
-              wp_apply time.wp_Now as %tn -
+              wp_apply (time.wp_Now _) $$ [$Hmclk] as %tn -
               (try wp_auto)
               wp_apply sync.RWMutex.wp_Lock_guard (srvLeadTimeMuAddr s) (leadTimeP s) $$ [] as ⟨Hwl, HP⟩
               · iframe Hltg
@@ -1777,7 +1779,7 @@ theorem EtcdServer.run.wp_proofG
 
 
 /-- `run.spec`: `wp_proofG` over `Cleanup`'s and the image's callees (`stop_cleanup_image`). -/
-theorem EtcdServer.run.wp_proof
+theorem EtcdServer.run.wp_proof [HasExt clockExt]
     (hSStop : schedule.Scheduler.Stop.spec (GF := GF) (hG := hG))
     (hRStop : raftNode.stop.spec (GF := GF) (hG := hG))
     (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))

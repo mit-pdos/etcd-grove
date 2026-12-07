@@ -209,7 +209,7 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremo
 variable [π : NetProtoGS] [ρ : github_com.mit_pdos.etcd_grove.examples.lib.remote.RemoteGS]
 variable [NaInvG GF]
 
-theorem wp_Orch : Orch.spec (GF := GF) (hG := hG) :=
+theorem wp_Orch [HasExt clockExt] : Orch.spec (GF := GF) (hG := hG) :=
   Orch.wp_proof txnlinL.wp_Model wp_Codec txnlinL.wp_Gen EtcdGrove.remote.wp_Run
 
 end linkedNet
@@ -232,7 +232,7 @@ variable [π : NetProtoGS] [ρ : github_com.mit_pdos.etcd_grove.examples.lib.rem
 variable [NaInvG GF]
 
 /-- The kv Node, linked: `Call` across machines from `Call_dist_holds` (the client's linked KV specs). -/
-theorem wp_Node [HasExt reflectExt] : Node.spec (GF := GF) (hG := hG) :=
+theorem wp_Node [HasExt clockExt] [HasExt reflectExt] : Node.spec (GF := GF) (hG := hG) :=
   Node.wp_proof zap.NewNop.wp_proof EtcdGrove.etcdstart.wp_NewClients wp_Codec
     EtcdGrove.etcd_txnlin.Call_dist_holds
     (fun _ => EtcdGrove.remote.wp_ServeClient)

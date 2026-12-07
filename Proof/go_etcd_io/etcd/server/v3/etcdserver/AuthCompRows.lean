@@ -44,7 +44,7 @@ and retention, and the lease-granting mode, the environment's. Nothing with auth
 have no producer (`kvTieM`, ReqOn, is a different row: the request side's). -/
 def kvNameTiesM (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) : Prop :=
   match on with
-  | false => γr.kv.cmp = E.cmp ∧ (γr.kv.cret = E.cret ∧ γr.kv.lm = E.lm)
+  | false => γr.kv.cret = E.cret ∧ γr.kv.lm = E.lm
   | true => True
 
 /-- **The store's witness in the auth mode `on`** (R6, 2026-11-07, the `lean` merge: `srvKVInvs`'
@@ -84,9 +84,9 @@ def srvKVInvsC (C : AuthC) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) : IPr
   iprop(kvInvM C.isOn γr.raft γr.kv ∗ kvCertInvM C.isOn γr.raft γr.kv ∗
     srvRaftLogInv γr.raft ∗ □ srvApi.kvStoreInvG E.kv E.γ E.Nx E.Cp E.γs ∗
     ⌜envWitOk E ∧ E.Cp = kvCpOk γr.kv⌝ ∗ ⌜E.Nx = kvNxM C.isOn γr⌝ ∗
-    ⌜kvNameTiesM C.isOn E γr⌝ ∗ ⌜acModesOk C γr.kv.cmp γr.kv.lg⌝ ∗
+    ⌜kvNameTiesM C.isOn E γr⌝ ∗ ⌜acModesOk C γr.kv.lg⌝ ∗
     -- (auth-lease S3a) on, `srvKVInvsOn`'s lease-mode and empty-prefix rows
-    ⌜C.isOn = true → γr.kv.lm = E.lm ∧ γr.raft.pre = []⌝ ∗ acInv C s E γr ∗
+    ⌜C.isOn = true → γr.kv.lm = E.lm ∧ γr.raft.pre = [] ∧ γr.kv.cret = E.cret⌝ ∗ acInv C s E γr ∗
     -- (auth-lease S4 item 7b F4) the lessor-window tie (`srvKVInvs`'s, `srvKVInvsOn`'s)
     srvApi.winTieRes E (clusterNoSnap γr.raft.raft.cl → E.lg = false))
 
@@ -473,11 +473,11 @@ theorem srvKVInvsM_C (C : AuthC) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames)
     · iintro ⟨#H1, #H2, #H3, #Hs, %Hc, %HNx, %Hlm, #Hw⟩
       iframe H1 H2 H3 Hs
       isplitr
-      · ipureintro; exact ⟨Hc.2.2.1, Hc.2.2.2⟩
+      · ipureintro; exact ⟨Hc.2.1, Hc.2.2⟩
       isplitr
       · ipureintro; exact HNx
       isplitr
-      · ipureintro; exact ⟨Hc.1, Hc.2.1, Hlm⟩
+      · ipureintro; exact ⟨Hc.1, Hlm⟩
       isplitr
       · ipureintro; trivial
       isplitr
@@ -488,11 +488,11 @@ theorem srvKVInvsM_C (C : AuthC) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames)
     · iintro ⟨#H1, #H2, #H3, #Hs, %Hc, %HNx, %Ht, -, -, -, #Hw⟩
       iframe H1 H2 H3 Hs
       isplitr
-      · ipureintro; exact ⟨Ht.1, Ht.2.1, Hc.1, Hc.2⟩
+      · ipureintro; exact ⟨Ht.1, Hc.1, Hc.2⟩
       isplitr
       · ipureintro; exact HNx
       isplitl []
-      · ipureintro; exact Ht.2.2
+      · ipureintro; exact Ht.2
       iexact Hw
   | on γa =>
     dsimp only [AuthC.isOn, srvKVInvsM, srvKVInvsC, srvKVInvsOn, kvInvM, kvCertInvM, kvNameTiesM,
@@ -507,9 +507,9 @@ theorem srvKVInvsM_C (C : AuthC) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames)
       isplitr
       · ipureintro; trivial
       isplitr
-      · ipureintro; exact Hm.1
+      · ipureintro; trivial
       isplitr
-      · ipureintro; intro _; exact Hm.2
+      · ipureintro; intro _; exact Hm
       isplitl []
       · iapply (acInv_on (.on γa) γa rfl s E γr).2
         iframe Htie Hu
@@ -522,7 +522,7 @@ theorem srvKVInvsM_C (C : AuthC) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames)
       isplitr
       · ipureintro; exact HNx
       isplitl []
-      · ipureintro; exact ⟨Hm, Hlp rfl⟩
+      · ipureintro; exact Hlp rfl
       iexact Hw
 
 theorem srvAtomicsM_C (C : AuthC) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
@@ -884,13 +884,6 @@ theorem readCompose_C (C : AuthC) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames
     dsimp only [AuthC.isOn] at *
     iapply readCompose_on s E γr $$ H'
 
-/-- The KV names' tie gives the request view's (`kvTieM`). -/
-theorem kvTieM_of_names (on : Bool) (E : apply.AEnv GF) (γr : ReadNames)
-    (h : kvNameTiesM (GF := GF) on E γr) : kvTieM (GF := GF) on γr.kv.cmp E := by
-  cases on
-  · exact h.1
-  · trivial
-
 /-! ### What `applyAll`'s merged-snapshot window takes of the rows (the auth component's 2c) -/
 
 /-- **The applier row lends its core and the component's part** (`srvApplyKV_core` off,
@@ -940,45 +933,15 @@ theorem srvApplyKVC_coreA (C : AuthC) (s : Loc) (E : apply.AEnv GF) (γw : GName
   · iexact Hw
   iexact Hrd
 
-/-- **The apply thread's compaction revision is `-1` with auth on** (R6, 2026-11-07:
-`srvApplyKVOn_crev` at the component; `merged_imageC`'s `hcr`). -/
-theorem srvApplyKVC_crev (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
-    (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (γw : GName) (x : apply.ApplyKV)
-    (sa : auth.AuthState) :
-    isServerM (GF := GF) C.isOn s γ ci TM E ρ γr ⊢ srvApplyKVC C s E γw x sa ={⊤}=∗
-      srvApplyKVC C s E γw x sa ∗ ⌜C.isOn = true → x.crev = -1⌝ := by
-  cases C with
-  | off =>
-    iintro - H
-    iframe H
-    ipureintro; intro h; cases h
-  | on γa =>
-    have hK := srvApplyKVM_C (GF := GF) (.on γa) s E γw x sa
-    simp only [AuthC.isOn, srvApplyKVM_true] at hK
-    dsimp only [AuthC.isOn]
-    iintro #Hsrv H
-    ihave H : srvApplyKVOn s E γw x sa $$ [H]
-    · iapply hK.2 $$ H
-    iunfold isServerM at Hsrv
-    icases Hsrv with ⟨-, -, -, Hat, -, -⟩
-    iunfold srvAtomicsM at Hat
-    icases Hat with ⟨-, -, Hki⟩
-    ihave #Hinvs := srvKVInvsM_true s E γr $$ Hki
-    imod srvApplyKVOn_crev s E γr γw x sa $$ Hinvs H with ⟨H, %hc⟩
-    imodintro
-    isplitl [H]
-    · iapply hK.1 $$ H
-    ipureintro; intro _; exact hc
-
 /-- **The merged image's certificate** (`merged_image` off, `merged_imageOn` on): the window's
 image (`mergedImgM`, R4, 2026-11-07: until then the observation `mergedObsM` and the KV log's
-receipt), with the component's buckets at its image (`acImg`, `acBkts`). With auth on, the apply
-thread's compaction revision `-1` (`hcr`: `merged_imageOn`'s, `srvApplyKVOn_crev`). -/
+receipt), with the component's buckets at its image (`acImg`, `acBkts`). (N3 m3a-ii, 2026-12-06: the
+apply thread's compaction revision the model's, `kvAppliedM`'s, in both modes; until then, with auth on,
+a premise `x.crev = -1`.) -/
 theorem merged_imageC (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (ai : w64) (A : List EntryModel)
     (x : apply.ApplyKV) (sa : auth.AuthState) (D : backend.Data) (hC : E.authMode = C.mode)
-    (hlen : uint.Z ai = A.length) (h0 : γr.kv.c0 = W64 0 ∧ γr.kv.log0 = [[], []])
-    (hcr : C.isOn = true → x.crev = -1) :
+    (hlen : uint.Z ai = A.length) (h0 : γr.kv.c0 = W64 0 ∧ γr.kv.log0 = [[], []]) :
     mergedImgM E.authMode E.lg γr ai A x.log x.crev D ∗
       ⌜∃ r, acImg C sa r ∧ ∀ n, acBkts C n → D.lookup n = r.lookup n⌝ ∗
       isServerM C.isOn s γ ci TM E ρ γr ∗
@@ -996,8 +959,7 @@ theorem merged_imageC (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : M
     dsimp only [AuthC.isOn]
     rw [kvAppliedM_true]
     iintro ⟨#Hmi, %hobs, #Hsrv, Hka⟩
-    iapply (merged_imageOn s γ ci TM E ρ γr γa ai A x sa D (by simpa [AuthC.mode] using hC) hlen h0
-      (hcr rfl))
+    iapply (merged_imageOn s γ ci TM E ρ γr γa ai A x sa D (by simpa [AuthC.mode] using hC) hlen h0)
     iframe Hmi Hsrv Hka
     ipureintro
     obtain ⟨r, hQ, hr⟩ := hobs
@@ -1052,7 +1014,7 @@ theorem isServerC_lm (K : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : Me
     ihave #Hkvi := srvKVInvsM_true s E γr $$ HkM
     iunfold srvKVInvsOn at Hkvi
     icases Hkvi with ⟨-, -, -, -, -, -, -, %Hrows, -⟩
-    ipureintro; exact ⟨h, Hrows.2.1⟩
+    ipureintro; exact ⟨h, Hrows.1⟩
 
 /-- (auth-lease S4, 2026-11-16) **In the cluster's no-snapshot mode the raft node's restart log is
 empty** (`rnRestartOk_mode`). -/

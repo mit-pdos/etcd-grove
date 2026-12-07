@@ -45,7 +45,7 @@ theorem ak_alloc (hne : mvcc.api.names_nonempty.law) (id : w64) (ctxs : List (Li
         (Φs : w64 → w64 → List w8 → GName → IProp GF) (γn : NetNames GF) (σ₀ : KVState),
       ⌜γ.vs = [id] ∧ γ.rule = srvRule (W64 0) (LogEntry.toEntries boot 0) ∧
         γ.boot = LogEntry.toEntries boot 0 ∧ γn.N = srvNet γ ∧ γn.dir = akDir id ∧
-        stateHistOk σ₀ ∧ ρ.rd.kv.c0 = W64 0 ∧ ρ.rd.kv.log0 = [[], []]⌝ ∗
+        stateHistOk σ₀ ∧ changesOnce σ₀.changes ∧ ρ.rd.kv.c0 = W64 0 ∧ ρ.rd.kv.log0 = [[], []]⌝ ∗
       etcdstart.memberBootOn γ ctxs ρ E₀ Φs id ∗ netHttpOk γn id ∗
       etcdKV ρ.rd.kv σ₀ ∗ authHistView ρ.rd.kv [srvAuthSt0] := by
   have Hlow : uint.Z id % 2 ^ 16 ≠ 0 := Hbc.lowNz id (List.mem_singleton_self id)
@@ -61,7 +61,7 @@ theorem ak_alloc (hne : mvcc.api.names_nonempty.law) (id : w64) (ctxs : List (Li
       (by simp) (by simpa using Hid0.symm)) $$ Hmarsh
     with ⟨%γ, %issued, %cnt, %wn, %fs, %gen, %γk, %Hγ, -, #Hsrl, #Hkv, Hetcd, Hview, #Hcl, #H0, #Hpm, #Hrc,
       Hms, Hwns, Hpis⟩
-  obtain ⟨hvs, hrule, hboot, hreg, hc0, hch, hlog, hiss, -, hwn, hfs, hgen, hkc, hlm, -, -, -⟩ := Hγ
+  obtain ⟨hvs, hrule, hboot, hreg, hc0, hch, hlog, hiss, -, hwn, hfs, hgen, hlm, -, -, -⟩ := Hγ
   icases BigSepL.bigSepL_cons.1 $$ Hpis with ⟨#Hpi, -⟩
   icases BigSepL.bigSepL_cons.1 $$ Hms with ⟨⟨Hp, #Hkf, Hnb, Hsd⟩, -⟩
   icases BigSepL.bigSepL_cons.1 $$ Hwns with ⟨Hwn, -⟩
@@ -69,7 +69,7 @@ theorem ak_alloc (hne : mvcc.api.names_nonempty.law) (id : w64) (ctxs : List (Li
       (fun h => by rw [hlm] at h; cases h)) $$ Hkv Hp [Hwn]
     with ⟨%ρ, %Hρ, #Hkvρ, Hsh, Hnk, Hwt⟩
   · rw [hwn]; iexact Hwn
-  obtain ⟨hraft, hst, hc0', hch', hlog', hcok, hiss', hcnt, hpfx, hhist, hkc', hklg', hwn', hfs', hinc',
+  obtain ⟨hraft, hst, hc0', hch', hlog', hcok, hiss', hcnt, hpfx, hhist, hklg', hwn', hfs', hinc',
     hgen', -⟩ := Hρ
   ihave #Hpi' : idPfxInv ρ.ids.gen ρ.ids.pfx $$ []
   · rw [hgen', hgen, hpfx]; iexact Hpi
@@ -84,12 +84,15 @@ theorem ak_alloc (hne : mvcc.api.names_nonempty.law) (id : w64) (ctxs : List (Li
   have hσ : stateHistOk (kvStateOf (kvModel γk (bootEntries γ.boot))) :=
     stateHistOk_boot γk [id] γ.boot
       (by rw [hboot]; exact srvBootLogOk_of_BootLog _ _ _ Hbc.boot) hlog
+  have hσ1 : changesOnce (kvStateOf (kvModel γk (bootEntries γ.boot))).changes :=
+    changesOnce_boot γk [id] γ.boot
+      (by rw [hboot]; exact srvBootLogOk_of_BootLog _ _ _ Hbc.boot) hlog
   imodintro
   iexists γ, ρ, etcdstart.env₀ γm idx rev (srvApi.kvNx ρ.rd true), Φs, γn, kvStateOf (kvModel γk (bootEntries γ.boot))
   iframe Hnet
   isplitr
   · ipureintro
-    exact ⟨hvs, hrule, hboot, Hγn.1, Hγn.2, hσ, by rw [hc0', hc0], by rw [hlog', hlog]⟩
+    exact ⟨hvs, hrule, hboot, Hγn.1, Hγn.2, hσ, hσ1, by rw [hc0', hc0], by rw [hlog', hlog]⟩
   isplitr [Hetcd Hview]
   · iunfold etcdstart.memberBootOn
     simp only [etcdstart.env₀]
@@ -100,7 +103,7 @@ theorem ak_alloc (hne : mvcc.api.names_nonempty.law) (id : w64) (ctxs : List (Li
     isplitr
     · ipureintro
       exact ⟨rfl, by rw [hc0', hc0], by rw [hch', hch], by rw [hlog', hlog],
-        hpfx, rfl, trivial, by rw [hkc', hkc], trivial,
+        hpfx, rfl, trivial,
         by rw [hklg', hlm]; exact lease.runCfg_none (GF := GF), fun h => nomatch h⟩
     iunfold idNoZero
     rw [hiss', hiss]

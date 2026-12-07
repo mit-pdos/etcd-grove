@@ -28,6 +28,7 @@ open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3.etcdserver.apply go_e
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [HasExt clockExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
@@ -62,7 +63,8 @@ local macro "warn_pre" s:ident Hs:ident : tactic => `(tactic| (
 set_option hygiene false in
 /-- The deferred metrics with `success` (`ar.Err == nil`), lending `Pw` to the warning. -/
 local macro "ok_path" Pw:term : tactic => `(tactic| (
-  wp_apply time.wp_Since as %d -
+  wp_apply (time.wp_Since _) $$ [Hmclk] as %d -
+  all_goals try iexact Hmclk
   wp_apply hASO $$ []
   · ipureintro; exact ⟨by decide, by first | exact Hop | decide⟩
   wp_alloc s1 as Hs1
@@ -76,7 +78,8 @@ local macro "ok_path_nil" : tactic => `(tactic| (
   ihave HPw : iprop(True) $$ []
   · itrivial
   ihave #Hdw := apply.warnRespOk_nil (GF := GF) iprop(True)
-  wp_apply time.wp_Since as %d -
+  wp_apply (time.wp_Since _) $$ [Hmclk] as %d -
+  all_goals try iexact Hmclk
   wp_apply hASO $$ []
   · ipureintro; exact ⟨by decide, by first | exact Hop | decide⟩
   wp_alloc s1 as Hs1
@@ -102,7 +105,8 @@ local macro "err_path" Pw:term : tactic => `(tactic| (
     (HS.2 (fun tii h => by cases h; exact Hecl.1)))
     $$ [] as %b -
   · iframe Htree; ipureintro; exact HS.1
-  wp_apply time.wp_Since as %d -
+  wp_apply (time.wp_Since _) $$ [Hmclk] as %d -
+  all_goals try iexact Hmclk
   wp_apply hASO $$ []
   · ipureintro; exact ⟨by decide, by first | exact Hop | decide⟩
   wp_alloc s1 as Hs1
@@ -329,6 +333,7 @@ theorem apply.uberApplier.dispatch.wp_proof
   intro E p opts c a r rq skip v3 log F Pre Q Post rs info crev T U
   wp_start as ⟨#Hu, #Hw, Hres, Ha, #Hs, Hkv, #Hcp, %Hok, %Hwin, #Hcpr, #Hgp, HLt, HEv, #HGf, Hrv, %HcE, #HF,
     Htt, HFS, HSp, %Hrr, HRO, Hco⟩
+  imod machineClockLb_min with #Hmclk
   ihave #Hu' := Hu
   iunfold apply.uberIs at Hu'
   icases Hu' with ⟨%Hpn, #Hopts, #Hlg, #Has, #Hwad, %base, #Hbase, #Hbs, -⟩
@@ -405,7 +410,7 @@ theorem apply.uberApplier.dispatch.wp_proof
   · iPkgInit
   wp_auto
   wp_apply wp_with_defer as %defer defer
-  wp_apply time.wp_Now as %start -
+  wp_apply (time.wp_Now _) $$ [$Hmclk] as %start -
   wp_if_destruct
   · -- ClusterVersionSet
     have hl : lCV ≠ null := by simpa using Hif

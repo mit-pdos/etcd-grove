@@ -37,7 +37,7 @@ namespace github_com.xiang90.paxos.examples.paxosnet
 
 open github_com.mit_pdos.etcd_grove.examples.lib.remote.counter (remoteGF)
 
-attribute [local instance] netExts netExtsSemantics netExtsInterp netExts_hasNet
+attribute [local instance] netExts netExtsSemantics netExtsInterp netExts_hasNet netExts_hasClock
 
 /-- A machine's heap over `remoteGF` at the deployment's Go local context `lctx` (the heaps the
 proof makes, one per machine): the global ghost state `G` and the local `L`, its local context

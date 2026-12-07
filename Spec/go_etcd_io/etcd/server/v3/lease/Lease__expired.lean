@@ -19,6 +19,7 @@ open Iris Iris.BI go_etcd_io.etcd.server.v3.lease lease
 
 section spec
 variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [HasExt clockExt]
 variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
@@ -46,7 +47,7 @@ abbrev lease.Lease.expired.spec : Prop :=
     (App (Val (l @!! go.GoType.PointerType Lease.ty @!! go!"expired")) (Val #()))
   {{ (b : Bool), RET #b; leaseMetaAt id l q e oa ∗ levelTok leaseLvl ∗
       ⌜b = true → ¬ leasesNoExpiry⌝ ∗
-      (⌜b = false⌝ ∨ ∃ τn : Rat, Clock.realTimeLb τn ∗ ⌜∀ E, realExpiry e oa = some E → E ≤ τn⌝) }}
+      (⌜b = false⌝ ∨ ∃ τn : Rat, realTimeLb τn ∗ ⌜∀ E, realExpiry e oa = some E → E ≤ τn⌝) }}
 
 end spec
 

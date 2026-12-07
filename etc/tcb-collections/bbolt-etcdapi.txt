@@ -9,3 +9,7 @@
 # `roots PATTERN`: regular expressions selecting roots (etc/tcb-report.py --help);
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^Proof/github_com/mit_pdos/etcd_grove/examples/bbolt/etcdapi/
+axiom bbolt_etcdapi.server.defrag.wp_proof
+axiom reflect.DeepEqual.wp_proof_pgidSet
+axiom sort.SliceIsSorted.wp_proof
+axiom strings.ToLower.wp_proof

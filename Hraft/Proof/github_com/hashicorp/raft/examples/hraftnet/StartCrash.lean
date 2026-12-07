@@ -28,7 +28,7 @@ namespace github_com.hashicorp.raft.examples.hraftnet
 open EtcdGrove github_com.mit_pdos.etcd_grove.examples.lib.remote
 
 attribute [local instance] kvraftExts kvraftExtsSemantics kvraftExtsInterp kvraftExts_hasNet
-  kvraftExts_hasFs GooseGlobalGS.gooseInvGS
+  kvraftExts_hasFs GooseGlobalGS.gooseInvGS kvraftExts_hasClock
 
 section startAt
 variable [go_gctx : GoGlobalContext] {GF : BundledGFunctors} [hPre : GooseGpreS GF]
@@ -38,7 +38,7 @@ variable [go_gctx : GoGlobalContext] {GF : BundledGFunctors} [hPre : GooseGpreS 
 @[reducible] def anyLocalFs (lctx : GoLocalContext) (G : GooseGlobalGS .hasLC GF) : GooseLocalGS GF :=
   ⟨((⟨G.gooseAllG, default, default⟩ : NetLocalGS GF),
       ((⟨G.gooseAllG, default, default, default, default, default, default, default, default, default,
-        default, default, default, default, default, default, default, fun _ => go!""⟩ : Fs.OsGS GF), ((), ⟨⟩))), lctx,
+        default, default, default, default, default, default, default, fun _ => go!""⟩ : Fs.OsGS GF), ((), (⟨G.gooseAllG, default, default⟩ : ClockGS GF), ⟨⟩))), lctx,
     ⟨hPre.goose_preG_heap.na_heap_preG_inG, default⟩,
     goStateGSUpdatePre GF hPre.goose_preG_go_state G.gooseAllG default default,
     ⟨default, 2, by decide⟩, ⟨default⟩⟩

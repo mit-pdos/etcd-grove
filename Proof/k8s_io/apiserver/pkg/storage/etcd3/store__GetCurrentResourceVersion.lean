@@ -36,6 +36,7 @@ open go_etcd_io.etcd.server.v3.etcdserver
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [HasExt clockExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
@@ -49,6 +50,7 @@ theorem store.GetCurrentResourceVersion.wp_proof
     store.GetCurrentResourceVersion.spec (GF := GF) (hG := hG) := by
   intro _ Obj _ sp c ci cd k Q hk hkl
   wp_start as ⟨Hlt, #Hst, #Hctx, #Hce, Hau⟩
+  imod machineClockLb_min with #Hmclk
   iunfold isStore at Hst
   icases Hst with ⟨%Hsp, #Fcl, #Fcodec, #Fvi, #Fti, #Fdi, #Fpp, #Frp, #Fgr, #Fmt, #Flt, %Hlt, #Hkc, #Hkcl, #Hcon, #Hlst⟩
   iunfold k8sClient at Hkcl
@@ -76,7 +78,7 @@ theorem store.GetCurrentResourceVersion.wp_proof
   rw [hk] at Hpk
   obtain ⟨rfl, rfl⟩ := Hpk
   (try wp_auto)
-  wp_apply _root_.Perennial.time.wp_Now as %t0 -
+  wp_apply (_root_.Perennial.time.wp_Now _) $$ [$Hmclk] as %t0 -
   (try wp_auto)
   rw [method_unfold (t := go.GoType.PointerType go_etcd_io.etcd.client.v3.kubernetes.Client.ty)
     (m := go!"Get")]

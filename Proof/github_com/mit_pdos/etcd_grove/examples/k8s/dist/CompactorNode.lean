@@ -97,7 +97,7 @@ theorem CompactorNode.wp_proof
   wp_start as ⟨Htok, #Heps, #HcN⟩
   iunfold cN at HcN
   icases HcN with ⟨%π, %ρ, %Γ, %γr, %Hpp, #Haddr, #Hms, #HkvI, #Hw, #Hcs, #Hep⟩
-  obtain ⟨hauth, hcmp, hcret, hpl, htb, hlen⟩ := Hpp
+  obtain ⟨hauth, hcret, hpl, htb, hlen⟩ := Hpp
   icases (threadTok_level0 (GF := GF)).1 $$ Htok with ⟨Hlt, Hrest⟩
   ihave #Prem : isPkgInit (PROP := IProp GF)
       pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.remote $$ []
@@ -209,7 +209,7 @@ theorem CompactorNode.wp_proof
         iintro %sys %x %iv !> %Φr ⟨Hlt, -⟩ HΦr
         (try wp_auto)
         wp_apply (wp_NewOwn cl (distEtcd (etcd_dist.rotateL epsL (sint.nat c)) (Classical.choice hV) Γ) Γ.kv γ
-          (distEtcd_kvSame _ _ _) hcmp hcret) as %c' %γc ⟨Hic, Hlb⟩
+          (distEtcd_kvSame _ _ _) hcret) as %c' %γc ⟨Hic, Hlb⟩
         · iframe #
         (try wp_auto)
         wp_apply (wp_Sample cl γr Γ.kv Γ.kv γ c' cl γc (kvSame_refl _)) $$ [Hlt Hic Hlb]
@@ -408,7 +408,7 @@ theorem CompactorNode.wp_proof
         · iintro Hlt0
           (try wp_auto)
           wp_apply (wp_NewShared cl (distEtcd epsL (Classical.choice hV) Γ) Γ.kv γ
-            (distEtcd_kvSame _ _ _) hcmp hcret) $$ [Hlt0] as %c' ⟨Hlt0, %cl', %γc, Hic, Hlb⟩
+            (distEtcd_kvSame _ _ _) hcret) $$ [Hlt0] as %c' ⟨Hlt0, %cl', %γc, Hic, Hlb⟩
           · iframe #; iframe
             rw [show (distEtcd epsL (Classical.choice hV) Γ).eps = epsL from rfl]; iexact Heps2
           (try wp_auto)

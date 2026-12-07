@@ -23,14 +23,14 @@ namespace Perennial
 namespace github_com.mit_pdos.etcd_grove.examples.net.httpdriver
 
 open Iris Iris.BI Net
-attribute [local instance] netExts netExtsSemantics netExtsInterp netExts_hasNet
+attribute [local instance] netExts netExtsSemantics netExtsInterp netExts_hasNet netExts_hasClock
 
 open Robustness
 
 theorem httpdriver_robust.premisesSat : assumption_sat% httpdriver_robust.spec without [HEnv] := by
   intros
-  have hs : ∀ m, m ∈ [] ++ system (freshState ((default : Net.NetLocal), ((), ()))) (freshState ((default : Net.NetLocal), ((), ()))) → m.2 = freshState ((default : Net.NetLocal), ((), ())) := by simp [system]
-  refine ⟨freshState ((default : Net.NetLocal), ((), ())), freshState ((default : Net.NetLocal), ((), ())), (⟨((default : Net.NetGlobal), ((), ())), ∅⟩ : GlobalState),
+  have hs : ∀ m, m ∈ [] ++ system (freshState ((default : Net.NetLocal), ((), default, ()))) (freshState ((default : Net.NetLocal), ((), default, ()))) → m.2 = freshState ((default : Net.NetLocal), ((), default, ())) := by simp [system]
+  refine ⟨freshState ((default : Net.NetLocal), ((), default, ())), freshState ((default : Net.NetLocal), ((), default, ())), (⟨((default : Net.NetGlobal), ((), default, ())), ∅⟩ : GlobalState),
     ⟨by unfold httpAddrs; decide, by unfold httpAddrs; decide, rfl, fun m hm => by rw [hs m (by simpa using hm)]; rfl⟩,
     robustStart_same hs (fresh_freshState _) (by exts_init) (by exts_init)⟩
 

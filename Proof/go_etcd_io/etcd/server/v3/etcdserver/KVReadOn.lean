@@ -39,21 +39,22 @@ the entry meets the committer's obligation (`commitOkOn`: admitted and determina
 state after `L`), and its index the next. -/
 theorem kvInvOn_facts_snoc (γ : ServerRaftNames) (γk : KVNames)
     (L : List EntryModel) (e : EntryModel)
-    (hok : plainLogOn γk.cmp γk.lm L ∧ detLogOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) L ∧ srvIdxOkW γ.ai0 L ∧
+    (hok : plainLogOn γk.lm L ∧ detLogOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) L ∧ srvIdxOkW γ.ai0 L ∧
       uint.Z γk.c0 ≤ uint.Z γ.ai0 ∧ γk.ch0 = apply.alarmChain true false false ∧
-      (γk.log0 ≠ [] ∧ mvcc.LogNoLease γk.log0) ∧ γ.raft.authOn = true ∧ kvLogSmall γk L ∧
-      cmpLogOk γk γk.cmp L)
+      (γk.log0 ≠ [] ∧ mvcc.LogNoLease γk.log0) ∧ γk.rlog = γ.raft.log ∧ γ.raft.authOn = true ∧ kvLogSmall γk L ∧
+      cmpLogOk γk L)
     (hidx' : srvIdxOkW γ.ai0 (L ++ [e]))
-    (hc : commitOkOn γk.lm γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) L e) (hsz : L.length + 1 < 2 ^ 61) :
-    plainLogOn γk.cmp γk.lm (L ++ [e]) ∧ detLogOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) (L ++ [e]) ∧
+    (hc : commitOkOn γk.lm γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) L e) (hcl : cmpEntryOk γk L e)
+    (hsz : L.length + 1 < 2 ^ 61) :
+    plainLogOn γk.lm (L ++ [e]) ∧ detLogOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) (L ++ [e]) ∧
       srvIdxOkW γ.ai0 (L ++ [e]) ∧ uint.Z γk.c0 ≤ uint.Z γ.ai0 ∧
       γk.ch0 = apply.alarmChain true false false ∧
-      (γk.log0 ≠ [] ∧ mvcc.LogNoLease γk.log0) ∧ γ.raft.authOn = true ∧
-      kvLogSmall γk (L ++ [e]) ∧ cmpLogOk γk γk.cmp (L ++ [e]) := by
-  obtain ⟨hp, hd, -, hc0, hch, h0, hao, hsm, hcl⟩ := hok
+      (γk.log0 ≠ [] ∧ mvcc.LogNoLease γk.log0) ∧ γk.rlog = γ.raft.log ∧ γ.raft.authOn = true ∧
+      kvLogSmall γk (L ++ [e]) ∧ cmpLogOk γk (L ++ [e]) := by
+  obtain ⟨hp, hd, -, hc0, hch, h0, hrl, hao, hsm, hcl'⟩ := hok
   obtain ⟨hp', hd'⟩ := logOn_snoc γk.lm γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) L e hp hd hc
-  exact ⟨hp', hd', hidx', hc0, hch, h0, hao, kvLogSmall_snoc γk L e hsm hsz,
-    cmpLogOn_snoc γk γk.lm γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) L e hcl hc⟩
+  exact ⟨hp', hd', hidx', hc0, hch, h0, hrl, hao, kvLogSmall_snoc γk L e hsm hsz,
+    cmpLogOk_snoc γk L e hcl' hcl⟩
 
 /-- **A granted request's commit fires its client's update** (the ghost step at the commit, in
 the mode `on`): the invariant's half of the state's ghost variable at the committed log `L`'s model

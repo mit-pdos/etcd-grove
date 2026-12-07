@@ -47,7 +47,7 @@ theorem NewCompactor.wp_proof
     (wp_runCompactLoop : compactor.runCompactLoop.spec (GF := GF) (hG := hG))
     (wp_runWatchLoop : compactor.runWatchLoop.spec (GF := GF) (hG := hG)) :
     NewCompactor.spec (GF := GF) (hG := hG) := by
-  intro _ cl K γk Seen recorded _ _ iv ck f hsame hcmp hcret hiv
+  intro _ cl K γk Seen recorded _ _ iv ck f hsame hcret hiv
   wp_start as ⟨#Hcl, #Hko, #Hwo, #Hcas, #Hkr, #Hclose⟩
   ihave #Psync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
@@ -119,7 +119,7 @@ theorem NewCompactor.wp_proof
     (try wp_auto)
     wp_apply wp_with_defer as %defer defer
     (try wp_auto)
-    wp_apply (wp_runCompactLoop c cl K γk Seen recorded γc sc γs hsame hcmp hcret)
+    wp_apply (wp_runCompactLoop c cl K γk Seen recorded γc sc γs hsame hcret)
       $$ [$Hlt] as ⟨Hlt, -⟩
     · iframe #
     (try wp_auto)

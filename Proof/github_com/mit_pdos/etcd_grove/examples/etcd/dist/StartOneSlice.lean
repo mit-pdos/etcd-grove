@@ -69,7 +69,7 @@ theorem wp_StartServer1_slice (wp_StartServer : StartServer.specAt (GF := GF) (h
     (Htb : threadBound GF ≤ 2 ^ 28) (Hrb48 : receiptBound GF ≤ 2 ^ 48)
     (HrbN : receiptBound GF ≤ N + 1) (HwbN : N + 7 + bootWB ≤ backend.wbInit)
     (Hbuq : apply.backendUnderQuota) (Hdbo : storage.diskOk)
-    (c : ClusterNames) (Hcok : ClusterOk c [id] boot .none false 0 [id]) (γl : GName) :
+    (c : ClusterNames) (Hcok : ClusterOk c [id] boot .none 0 [id]) (γl : GName) :
     {{ (ghostMapAuth γl (1 : Qp).half (∅ : GMap Bool lease.LessorGV) ∗ lease.lessorSlot γl) ∗
         isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart ∗
         zapLoggerOk lg ∗ threadTok ∗ premises (GF := GF) name peer client N id ctxs boot ∗
@@ -84,7 +84,7 @@ theorem wp_StartServer1_slice (wp_StartServer : StartServer.specAt (GF := GF) (h
         (⌜err = GoInterface.nil⌝ ∗ ∃ (ρ : ReqNames) (E₀ : apply.AEnv GF) (γn : NetNames GF),
           memberUpL s ρ E₀ lg γn id .none γl ∗ ⌜kvCongr ρ.rd.kv c.γk⌝) }} := by
   iintro %Φ ⟨Hlslot, #Hpkg, #Hlgz, Htok, #Hprem, #Hcci, Hstart, #Hcf, Hsl⟩ HΦ
-  obtain ⟨hvs, hrule, hboot, hc0, hch, hlog, hiss, hwn, hfs, hgen, hkc, -, hklg, hpo, hns, -⟩ := Hcok
+  obtain ⟨hvs, hrule, hboot, hc0, hch, hlog, hiss, hwn, hfs, hgen, -, hklg, hpo, hns, -⟩ := Hcok
   iunfold premises at Hprem
   icases Hprem with #Hboot
   -- `proto.Marshal`'s bytes at the bootstrap log's conf changes (as `wp_StartServer1`)
@@ -101,7 +101,7 @@ theorem wp_StartServer1_slice (wp_StartServer : StartServer.specAt (GF := GF) (h
   imod (memberBoot_of_slice c.γ [id] ctxs (LogEntry.toEntries boot 0) (c.reg id)
       c.issued c.cnt c.wn c.fs c.gen c.γk (fun _ => srvFloorFacts (GF := GF) (c.idx id).slog)
       id γm (c.idx id) (c.cok id) (c.rev id) (xsOf [id] c.idx (idPfxOf (W16 (uint.Z id))))
-      Hx hiss hwn hfs hgen hc0 hch hlog hvs false hkc .none lease.runCfg_none hklg (fun h => nomatch h)
+      Hx hiss hwn hfs hgen hc0 hch hlog hvs .none lease.runCfg_none hklg (fun h => nomatch h)
       hpo rfl hns) $$ Hmarsh Hcf Hsl with ⟨%ρ, %Hρ, Hmb⟩
   -- the raft network of the one-member directory (as `alloc1`)
   imod (net1_alloc { c.γ with reg := c.reg id } peer id) with ⟨%γn, %Hγn, #Hnet⟩
@@ -112,7 +112,7 @@ theorem wp_StartServer1_slice (wp_StartServer : StartServer.specAt (GF := GF) (h
     dirOne_ok id _ (by intro h; apply Hbf.idLow; rw [h]; decide) hpl
   ihave Hfresh := memberStartRes_fresh _ _ γn rfl $$ Hstart
   wp_apply (wp_StartServer N name peer client lg (LogEntry.toEntries boot 0) ctxs (dir1 peer id) id
-      { c.γ with reg := c.reg id } ρ (env₀ γm (c.idx id) (c.rev id) (srvApi.kvNx ρ.rd false) false)
+      { c.γ with reg := c.reg id } ρ (env₀ γm (c.idx id) (c.rev id) (srvApi.kvNx ρ.rd false))
       (fun _ => srvFloorFacts (GF := GF) (c.idx id).slog) γn .none γl Htb Hrb48 HrbN HwbN hvs hrule hboot
       hblen Hγn.1 Hγn.2 Hdirok (by simp [dir1, dirOne]) (rafthttp.bootCfg_dirOne id _) hu hn hpf hcf Hbuq Hdbo)
     $$ [Hlslot Htok Hmb Hfresh] as %srv %err Hr
@@ -124,7 +124,7 @@ theorem wp_StartServer1_slice (wp_StartServer : StartServer.specAt (GF := GF) (h
   · iright
     isplitr
     · ipureintro; exact Herr
-    iexists ρ, env₀ γm (c.idx id) (c.rev id) (srvApi.kvNx ρ.rd false) false, γn
+    iexists ρ, env₀ γm (c.idx id) (c.rev id) (srvApi.kvNx ρ.rd false), γn
     iframe Hup
     ipureintro; exact Hρ.2.2.2.2.2
 

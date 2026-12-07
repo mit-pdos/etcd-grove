@@ -37,6 +37,7 @@ open Iris Iris.BI Iris.ProofMode _root_.Perennial.go_etcd_io.etcd.pkg.v3
 
 section args
 variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [HasExt clockExt]
 variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
@@ -68,7 +69,7 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.pkg.v3.traceutil.Assumptions]
 
-theorem traceutil.Trace.logInfo.wp_proof
+theorem traceutil.Trace.logInfo.wp_proof [HasExt clockExt]
     (hWF : traceutil.writeFields.spec (GF := GF) (hG := hG))
     (hRand : rand.Int31.spec (GF := GF) (hG := hG))
     (hZInt32 : zap.Int32.spec (GF := GF) (hG := hG))
@@ -80,6 +81,7 @@ theorem traceutil.Trace.logInfo.wp_proof
     traceutil.Trace.logInfo.spec (GF := GF) (hG := hG) := by
   intro t e d
   wp_start as Ht
+  imod machineClockLb_min with #Hmclk
   ihave #Ptime : isPkgInit (PROP := IProp GF) pkg_id.time $$ []
   · iPkgInit
   ihave #Pfmt : isPkgInit (PROP := IProp GF) pkg_id.fmt $$ []
@@ -93,7 +95,7 @@ theorem traceutil.Trace.logInfo.wp_proof
   icases traceutil.regions_of_steps ss $$ Hsf with ⟨%regs, Hregs, %Hin⟩
   have Hft : ¬ ((#false : val) = #true) := fun h => Bool.false_ne_true (go.intoVal_inj h)
   wp_auto
-  wp_apply time.wp_Now as %now -
+  wp_apply (time.wp_Now _) $$ [$Hmclk] as %now -
   (try wp_auto)
   wp_apply _root_.Perennial.time.Time.wp_ptr_Sub $$ endTime as %tot endTime
   (try wp_auto)

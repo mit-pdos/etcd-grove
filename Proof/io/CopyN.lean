@@ -1,7 +1,7 @@
 /-
 `io.CopyN` of a `*SectionReader` (see `Spec/io/CopyN.lean`), proved over Perennial's translation of
 Go's `CopyN`, `Copy`, `copyBuffer`, `LimitReader` and the `Read`s of `LimitedReader` and
-`SectionReader`, from the `ReaderAt` and `Writer` contracts (`io.readerAtOk`, `io.writerOk`). An
+`SectionReader`, from the `ReaderAt` and `Writer` contracts (`io.readerAtOk`, `io.writerOkLe`). An
 axiom until 2026-11-21 (S4, 2026-11-18).
 -/
 module
@@ -208,19 +208,31 @@ theorem io.wp_limReader_Read (l sr : Loc) (r : GoInterfaceOk) (off n W : w64) (P
 
 -- (`io.wp_LimitReader`: in `Proof/io/LimitedReader.lean` since 2026-12-05)
 
-/-- A call of `Write`, with `writerOk` kept folded in the caller's context. -/
-theorem io.wp_writer_Write (w : GoInterfaceOk) (Wr : Bool → List w8 → IProp GF)
-    (E : GoInterface → IProp GF) (p : GoSlice) (dq : DFrac) (chunk bs : List w8) (c : Bool) :
-    {{ io.writerOk w Wr E ∗ p ↦*{dq} chunk ∗ Wr c bs }}
+/-- A call of `Write`, with `writerOkLe` kept folded in the caller's context. -/
+theorem io.wp_writer_Write (w : GoInterfaceOk) (L : Nat) (Wr : Bool → List w8 → IProp GF)
+    (B : List w8 → List w8 → IProp GF) (E : GoInterface → IProp GF) (p : GoSlice) (dq : DFrac)
+    (chunk bs : List w8) (c : Bool) (hL : bs.length + chunk.length ≤ L) :
+    {{ io.writerOkLe w L Wr B E ∗ p ↦*{dq} chunk ∗ Wr c bs }}
       (App (Val #(methods w.ty go!"Write" w.v)) (Val #p))
-    {{ (n : w64) (err : GoInterface), RET (PairV #n #err);
-        ∃ k : Nat, p ↦*{dq} chunk ∗ Wr true (bs ++ chunk.take k) ∗
-          ⌜sint.Z n = k ∧ k ≤ chunk.length ∧ (err = GoInterface.nil → k = chunk.length)⌝ ∗
-          fmtErrorOkOrNil err ∗ (⌜err = GoInterface.nil⌝ ∨ E err) }} := by
+    {{ (n : w64) (err : GoInterface), RET (PairV #n #err); p ↦*{dq} chunk ∗
+        ((⌜err = GoInterface.nil ∧ sint.Z n = chunk.length⌝ ∗ Wr true (bs ++ chunk)) ∨
+         (⌜err ≠ GoInterface.nil⌝ ∗ fmtErrorOkOrNil err ∗ E err ∗
+          ((⌜sint.Z n < chunk.length⌝ ∗ B bs chunk) ∨
+           (⌜sint.Z n = chunk.length⌝ ∗ Wr true (bs ++ chunk))))) }} := by
   iintro %Φ ⟨#Hw, Hp, HWr⟩ HΦ
-  unfold io.writerOk
-  iapply Hw $$ %p %dq %chunk %bs %c [Hp HWr] HΦ
+  unfold io.writerOkLe
+  iapply Hw $$ %p %dq %chunk %bs %c %hL [Hp HWr] HΦ
   iframe Hp HWr
+
+theorem io.sintZ_of_nonneg (x : w64) (h : 0 ≤ sint.Z x) : sint.Z x = x.toNat := by
+  have hc := BitVec.toInt_eq_toNat_cond x
+  simp only [sint.Z] at h ⊢; split at hc <;> omega
+
+theorem io.sintZ_add_nat (W x : w64) (h : W.toNat + x.toNat < 2 ^ 63) :
+    sint.Z (W + x) = (W.toNat + x.toNat : Nat) := by
+  have hs : (W + x).toNat = W.toNat + x.toNat := by rw [BitVec.toNat_add]; omega
+  have hc := BitVec.toInt_eq_toNat_cond (W + x)
+  simp only [sint.Z]; split at hc <;> omega
 
 /-- The size of `copyBuffer`'s buffer for a limited reader of `n` bytes. -/
 def io.copySize (n : w64) : w64 :=
@@ -238,20 +250,23 @@ theorem io.copySize_bounds (n : w64) (hn : 0 ≤ sint.Z n) :
 
 /-- `copyBuffer(w, l, nil)` of the limited reader over a fresh section reader, `n` bytes long, and
 a writer without `ReadFrom`: it appends at most `n` bytes of the section, in order. -/
-theorem io.wp_copyBuffer (w : GoInterfaceOk) (Wr : Bool → List w8 → IProp GF) (c : Bool)
+theorem io.wp_copyBuffer (w : GoInterfaceOk) (Wr : Bool → List w8 → IProp GF)
+    (B : List w8 → List w8 → IProp GF) (c : Bool)
     (bs₀ : List w8) (l sr : Loc) (r : GoInterfaceOk) (off n : w64) (P : IProp GF)
     (Hd : Nat → w8 → Prop) (E : GoInterface → IProp GF) (hplain : io.writerPlain w)
     (hn : 0 ≤ sint.Z n) (hsum : off.toNat + n.toNat < 2 ^ 63) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.io ∗ io.writerOk w Wr E ∗ Wr c bs₀ ∗
+    {{ isPkgInit (PROP := IProp GF) pkg_id.io ∗ io.writerOkLe w (bs₀.length + n.toNat) Wr B E ∗ Wr c bs₀ ∗
         l ↦ io.limAt sr n (W64 0) ∗ sr ↦ io.secAt r off n (W64 0) ∗ io.readerAtOk r P Hd E ∗ P }}
       (App (App (App (Val (@! _root_.Perennial.io.copyBuffer)) (Val #(GoInterface.ok w)))
         (Val #(interface.mkOk (go.GoType.PointerType _root_.Perennial.io.LimitedReader.ty) #l)))
         (Val #(slice.nil)))
     {{ (written : w64) (err : GoInterface), RET (PairV #written #err);
-        ∃ (c' : Bool) (bs : List w8), P ∗ Wr c' (bs₀ ++ bs) ∗
+        P ∗ (http.errStrOk err ∨ E err) ∗
+        ((∃ (c' : Bool) (bs : List w8), Wr c' (bs₀ ++ bs) ∗
           ⌜sint.Z written = bs.length ∧ bs.length ≤ n.toNat ∧
             (∀ j x, bs[j]? = some x → Hd (off.toNat + j) x) ∧
-            (c' = true ∨ (c' = c ∧ bs = []))⌝ ∗ (http.errStrOk err ∨ E err) }} := by
+            (c' = true ∨ (c' = c ∧ bs = []))⌝) ∨
+         (⌜err ≠ GoInterface.nil ∧ sint.Z written < sint.Z n⌝ ∗ ∃ out xs : List w8, B out xs)) }} := by
   wp_start as ⟨#Hw, HWr, Hl, Hsr, #Hr, HP⟩
   ihave Hi := _root_.Perennial.io.isInit_access $$ Hpkg
   icases Hi with ⟨-, #HSW, #HIW, -, #HEOF, -⟩
@@ -344,60 +359,44 @@ theorem io.wp_copyBuffer (w : GoInterfaceOk) (Wr : Bool → List w8 → IProp GF
       simp only [hb, _root_.and_self, ↓reduceIte]
       wp_auto
       icases (ownSlice_split_all k sl _ _ ⟨by omega, by omega⟩).1 $$ Hsl with ⟨Hs1, Hs2⟩
-      wp_apply io.wp_writer_Write w Wr E _ (DFrac.own 1) (bv'.take (sint.nat k)) (bs₀ ++ bs) c'
-        $$ [Hs1 HWr] as %nw %ew ⟨%m, Hs1, HWr, %Hm, -, HEw⟩
-      · iframe Hw Hs1 HWr
-      have hsk : sint.nat k = k.toNat := by
+      have hsk0 : sint.nat k = k.toNat := by
         have : sint.nat k = (sint.Z k).toNat := rfl
         rw [this, hkz]; simp
-      rw [hsk] at Hm
-      rw [hsk]
       have htk : (bv'.take k.toNat).length = k.toNat := by simp only [List.length_take]; omega
-      rw [htk] at Hm
-      obtain ⟨hnw, hmk, hmew⟩ := Hm
-      wp_if_destruct
-      · exfalso; rw [show sint.Z (W64 0) = 0 from rfl] at Hif; omega
-      wp_if_destruct
-      · exfalso; rw [hkz] at Hif; omega
-      try wp_auto
-      have hmz : nw.toNat = m := by
-        have : sint.Z nw = nw.toInt := rfl
-        rw [BitVec.toInt_eq_toNat_cond] at this; split at this <;> omega
-      have hWnw : (W + nw).toNat = W.toNat + m := by rw [BitVec.toNat_add]; omega
-      have hlen' : (bs ++ (bv'.take k.toNat).take m).length = bs.length + m := by
-        simp only [List.length_append, List.length_take]; omega
-      have hWz' : sint.Z (W + nw) = (bs ++ (bv'.take k.toNat).take m).length := by
-        rw [hlen']; simp only [sint.Z]; rw [BitVec.toInt_eq_toNat_cond]; split <;> omega
-      have hbn' : (bs ++ (bv'.take k.toNat).take m).length ≤ n.toNat := by rw [hlen']; omega
-      have hHd' : ∀ j x, (bs ++ (bv'.take k.toNat).take m)[j]? = some x → Hd (off.toNat + j) x := by
+      have hbk : (bs₀ ++ bs).length + (bv'.take k.toNat).length ≤ bs₀.length + n.toNat := by
+        rw [htk]; simp only [List.length_append]; omega
+      rw [hsk0]
+      wp_apply io.wp_writer_Write w (bs₀.length + n.toNat) Wr B E _ (DFrac.own 1) (bv'.take k.toNat)
+          (bs₀ ++ bs) c' hbk $$ [Hs1 HWr] as %nw %ew ⟨Hs1, Hres⟩
+      · iframe Hw Hs1 HWr
+      rw [htk]
+      have hlen' : (bs ++ bv'.take k.toNat).length = bs.length + k.toNat := by
+        simp only [List.length_append, htk]
+      have hbn' : (bs ++ bv'.take k.toNat).length ≤ n.toNat := by rw [hlen']; omega
+      have hHd' : ∀ j x, (bs ++ bv'.take k.toNat)[j]? = some x → Hd (off.toNat + j) x := by
         intro j x hx
         by_cases hj : j < bs.length
         · rw [List.getElem?_append_left hj] at hx; exact hHd j x hx
-        · rw [List.getElem?_append_right (by omega), List.getElem?_take, List.getElem?_take] at hx
+        · rw [List.getElem?_append_right (by omega), List.getElem?_take] at hx
           split at hx
-          · split at hx
-            · have := hHdk (j - bs.length) x hx (by omega)
-              rw [show off.toNat + W.toNat + (j - bs.length) = off.toNat + j by omega] at this
-              exact this
-            · simp at hx
+          · have := hHdk (j - bs.length) x hx (by omega)
+            rw [show off.toNat + W.toNat + (j - bs.length) = off.toNat + j by omega] at this
+            exact this
           · simp at hx
-      rcases ew with ei | _
-      · -- the write failed: the loop ends
-        wp_auto
-        wp_for_post
-        iapply HΦ
-        iexists true, (bs ++ (bv'.take k.toNat).take m)
-        rw [← List.append_assoc]
-        iframe
-        isplitr
-        rotate_left
-        · iapply io.nilOr_errStrOk $$ HEw
-        ipureintro; exact ⟨hWz', hbn', hHd', Or.inl rfl⟩
+      have hWk : (W + k).toNat = W.toNat + k.toNat := by rw [BitVec.toNat_add]; omega
+      have hWz' : sint.Z (W + k) = (bs ++ bv'.take k.toNat).length := by
+        rw [hlen']; simp only [sint.Z]; rw [BitVec.toInt_eq_toNat_cond]; split <;> omega
+      icases Hres with (⟨%hok, HWr⟩ | ⟨%hne, -, HEw, Hres⟩)
       · -- the write succeeded: all `k` bytes
-        have hmk' : m = k.toNat := hmew rfl
-        have hnwk : nw = k := by apply BitVec.eq_of_toNat_eq; omega
+        obtain ⟨hew, hnw⟩ := hok
+        subst hew
+        have hnwk : nw = k := by apply BitVec.eq_of_toInt_eq; simp only [sint.Z] at hnw hkz; omega
         subst hnwk
-        wp_auto
+        wp_if_destruct
+        · exfalso; rw [show sint.Z (W64 0) = 0 from rfl] at Hif; omega
+        wp_if_destruct
+        · exfalso; omega
+        try wp_auto
         rcases er with ei | _
         · -- `er != nil`: the loop ends
           obtain ⟨ty, v⟩ := ei
@@ -411,43 +410,107 @@ theorem io.wp_copyBuffer (w : GoInterfaceOk) (Wr : Bool → List w8 → IProp GF
             wp_if_destruct
             · wp_for_post
               iapply HΦ
-              iexists true, (bs ++ (bv'.take nw.toNat).take m)
-              rw [← List.append_assoc]
-              iframe
+              iframe HP
               isplitr
-              rotate_left
               · ileft; iapply http.errStrOk_nil
+              ileft
+              iexists true, (bs ++ bv'.take nw.toNat)
+              rw [← List.append_assoc]
+              iframe HWr
               ipureintro; exact ⟨hWz', hbn', hHd', Or.inl rfl⟩
             · wp_for_post
               iapply HΦ
-              iexists true, (bs ++ (bv'.take nw.toNat).take m)
+              iframe HP HEr
+              ileft
+              iexists true, (bs ++ bv'.take nw.toNat)
               rw [← List.append_assoc]
-              iframe
+              iframe HWr
               ipureintro; exact ⟨hWz', hbn', hHd', Or.inl rfl⟩
           · simp only [hty, ↓reduceIte]
             wp_auto
             wp_for_post
             iapply HΦ
-            iexists true, (bs ++ (bv'.take nw.toNat).take m)
+            iframe HP HEr
+            ileft
+            iexists true, (bs ++ bv'.take nw.toNat)
             rw [← List.append_assoc]
-            iframe
+            iframe HWr
             ipureintro; exact ⟨hWz', hbn', hHd', Or.inl rfl⟩
         · -- `er == nil`: next iteration
           wp_auto
           wp_for_post
           iframe
-          iexists (W + nw), (bs ++ (bv'.take nw.toNat).take m), true, bv'
+          iexists (W + nw), (bs ++ bv'.take nw.toNat), true, bv'
           rw [← List.append_assoc]
           iframe
           isplitl [Hs1 Hs2]
           · have e := ownSlice_combine (GF := GF) (V := w8) nw sl (DFrac.own 1)
               (bv'.take nw.toNat) (bv'.drop nw.toNat) (W64 0) sl.len
-              ⟨by rw [htk, ← hsk]; rfl, by decide, by omega, by omega⟩
+              ⟨by rw [htk, ← hsk0]; rfl, by decide, by omega, by omega⟩
             rw [List.take_append_drop] at e
             iapply ownSlice_trivial_slice_2
             iapply e $$ Hs1 Hs2
           ipureintro
-          exact ⟨by omega, by rw [hWnw, hlen']; omega, hbn', hHd', Or.inl rfl⟩
+          exact ⟨by omega, by rw [hWk, hlen']; omega, hbn', hHd', Or.inl rfl⟩
+      · rcases ew with ei | _
+        rotate_left
+        · exact absurd rfl hne
+        icases Hres with (⟨%hlt, HB⟩ | ⟨%heq, HWr⟩)
+        · -- the write failed, the writer broken: the loop ends
+          have hW0 : sint.Z W = bs.length := by
+            simp only [sint.Z]; rw [BitVec.toInt_eq_toNat_cond]; split <;> omega
+          have hnz : sint.Z n = n.toNat := by
+            simp only [sint.Z]; rw [BitVec.toInt_eq_toNat_cond]; split <;> omega
+          wp_if_destruct
+          · -- `nw < 0`: counted as `0`
+            try wp_auto
+            wp_for_post
+            iapply HΦ
+            iframe HP
+            isplitl [HEw]
+            · iright; iexact HEw
+            iright
+            isplitr
+            · ipureintro
+              refine ⟨(by intro h; cases h), ?_⟩
+              rw [show W + W64 0 = W by word, hW0, hnz]; omega
+            iexists _, _
+            iexact HB
+          have h0 : 0 ≤ sint.Z nw := by rw [show sint.Z (W64 0) = 0 from rfl] at Hif; omega
+          have hnwN : sint.Z nw = nw.toNat := io.sintZ_of_nonneg nw h0
+          wp_if_destruct
+          · exfalso; omega
+          try wp_auto
+          wp_for_post
+          iapply HΦ
+          iframe HP
+          isplitl [HEw]
+          · iright; iexact HEw
+          iright
+          isplitr
+          · ipureintro
+            refine ⟨(by intro h; cases h), ?_⟩
+            rw [io.sintZ_add_nat W nw (by omega), hnz]; omega
+          iexists _, _
+          iexact HB
+        · -- the write failed after all `k` bytes: the loop ends
+          have hnwk : nw = k := by apply BitVec.eq_of_toInt_eq; simp only [sint.Z] at heq hkz; omega
+          subst hnwk
+          wp_if_destruct
+          · exfalso; rw [show sint.Z (W64 0) = 0 from rfl] at Hif; omega
+          wp_if_destruct
+          · exfalso; omega
+          try wp_auto
+          wp_for_post
+          iapply HΦ
+          iframe HP
+          isplitl [HEw]
+          · iright; iexact HEw
+          ileft
+          iexists true, (bs ++ bv'.take nw.toNat)
+          rw [← List.append_assoc]
+          iframe HWr
+          ipureintro; exact ⟨hWz', hbn', hHd', Or.inl rfl⟩
     · -- `nr == 0`: nothing written
       rw [show sint.Z (W64 0) = 0 from rfl, hkz] at Hif
       have hk0 : k = W64 0 := by apply BitVec.eq_of_toNat_eq; simp; omega
@@ -467,23 +530,28 @@ theorem io.wp_copyBuffer (w : GoInterfaceOk) (Wr : Bool → List w8 → IProp GF
           wp_if_destruct
           · wp_for_post
             iapply HΦ
-            iexists c', bs
-            iframe
+            iframe HP
             isplitr
-            rotate_left
             · ileft; iapply http.errStrOk_nil
+            ileft
+            iexists c', bs
+            iframe HWr
             ipureintro; exact ⟨hWz, hbn, hHd, hc'⟩
           · wp_for_post
             iapply HΦ
+            iframe HP HEr
+            ileft
             iexists c', bs
-            iframe
+            iframe HWr
             ipureintro; exact ⟨hWz, hbn, hHd, hc'⟩
         · simp only [hty, ↓reduceIte]
           wp_auto
           wp_for_post
           iapply HΦ
+          iframe HP HEr
+          ileft
           iexists c', bs
-          iframe
+          iframe HWr
           ipureintro; exact ⟨hWz, hbn, hHd, hc'⟩
       · -- `er == nil`: next iteration
         wp_auto
@@ -497,32 +565,32 @@ theorem io.wp_copyBuffer (w : GoInterfaceOk) (Wr : Bool → List w8 → IProp GF
     done)
 
 /-- `Copy(w, l)` is `copyBuffer(w, l, nil)` (`io.wp_copyBuffer`). -/
-theorem io.wp_Copy (w : GoInterfaceOk) (Wr : Bool → List w8 → IProp GF) (c : Bool)
+theorem io.wp_Copy (w : GoInterfaceOk) (Wr : Bool → List w8 → IProp GF)
+    (B : List w8 → List w8 → IProp GF) (c : Bool)
     (bs₀ : List w8) (l sr : Loc) (r : GoInterfaceOk) (off n : w64) (P : IProp GF)
     (Hd : Nat → w8 → Prop) (E : GoInterface → IProp GF) (hplain : io.writerPlain w)
     (hn : 0 ≤ sint.Z n) (hsum : off.toNat + n.toNat < 2 ^ 63) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.io ∗ io.writerOk w Wr E ∗ Wr c bs₀ ∗
+    {{ isPkgInit (PROP := IProp GF) pkg_id.io ∗ io.writerOkLe w (bs₀.length + n.toNat) Wr B E ∗ Wr c bs₀ ∗
         l ↦ io.limAt sr n (W64 0) ∗ sr ↦ io.secAt r off n (W64 0) ∗ io.readerAtOk r P Hd E ∗ P }}
       (App (App (Val (@! _root_.Perennial.io.Copy)) (Val #(GoInterface.ok w)))
         (Val #(interface.mkOk (go.GoType.PointerType _root_.Perennial.io.LimitedReader.ty) #l)))
     {{ (written : w64) (err : GoInterface), RET (PairV #written #err);
-        ∃ (c' : Bool) (bs : List w8), P ∗ Wr c' (bs₀ ++ bs) ∗
+        P ∗ (http.errStrOk err ∨ E err) ∗
+        ((∃ (c' : Bool) (bs : List w8), Wr c' (bs₀ ++ bs) ∗
           ⌜sint.Z written = bs.length ∧ bs.length ≤ n.toNat ∧
             (∀ j x, bs[j]? = some x → Hd (off.toNat + j) x) ∧
-            (c' = true ∨ (c' = c ∧ bs = []))⌝ ∗ (http.errStrOk err ∨ E err) }} := by
+            (c' = true ∨ (c' = c ∧ bs = []))⌝) ∨
+         (⌜err ≠ GoInterface.nil ∧ sint.Z written < sint.Z n⌝ ∗ ∃ out xs : List w8, B out xs)) }} := by
   wp_start as ⟨#Hw, HWr, Hl, Hsr, #Hr, HP⟩
   wp_auto
-  wp_apply io.wp_copyBuffer w Wr c bs₀ l sr r off n P Hd E hplain hn hsum
-    $$ [HWr Hl Hsr HP] as %wr %e ⟨%c', %bs, HP, HWr, %H, HE⟩
+  wp_apply io.wp_copyBuffer w Wr B c bs₀ l sr r off n P Hd E hplain hn hsum
+    $$ [HWr Hl Hsr HP] as %wr %e H
   · iframe; iframe #
   try wp_auto
-  iapply HΦ
-  iexists c', bs
-  iframe
-  ipureintro; exact H
+  iapply HΦ $$ H
 
 theorem io.CopyN.wp_proof : io.CopyN.spec (GF := GF) (hG := hG) := by
-  intro w Wr c bs₀ sr r off n P Hd E hplain hn
+  intro w Wr B c bs₀ sr r off n P Hd E hplain hn
   wp_start as ⟨#Hw, HWr, Hsr, #Hr, HP⟩
   unfold io.secReader
   icases Hsr with ⟨%hsec, Hsr⟩
@@ -545,22 +613,42 @@ theorem io.CopyN.wp_proof : io.CopyN.spec (GF := GF) (hG := hG) := by
         { r' := GoInterface.ok r, base' := off, off' := off, limit' := off + n, n' := n } by
       simp only [io.secAt, show off + W64 0 = off by word]]
     iexact Hsr
-  wp_apply io.wp_Copy w Wr c bs₀ l sr r off n P Hd E hplain hn hsum
-    $$ [HWr Hl Hsr HP] as %wr %e ⟨%c', %bs, HP, HWr, %H, HE⟩
+  wp_apply io.wp_Copy w Wr B c bs₀ l sr r off n P Hd E hplain hn hsum
+    $$ [HWr Hl Hsr HP] as %wr %e ⟨HP, HE, Hres⟩
   · iframe; iframe #
-  obtain ⟨hwr, hbn, hHd, hc'⟩ := H
   have hnz : sint.Z n = n.toNat := by
     simp only [sint.Z]; rw [BitVec.toInt_eq_toNat_cond]; split <;> omega
+  icases Hres with (⟨%c', %bs, HWr, %H⟩ | ⟨%hB, HB⟩)
+  rotate_left
+  · -- a `Write` failed and broke the writer: `written < n` and the error passed on
+    obtain ⟨hne, hlt⟩ := hB
+    try wp_auto
+    wp_if_destruct
+    · exfalso; subst Hif; omega
+    rcases e with ei | _
+    rotate_left
+    · exact absurd rfl hne
+    try wp_auto
+    wp_if_destruct
+    all_goals (
+      try wp_auto
+      iapply HΦ
+      iframe HP HE
+      iright
+      iframe HB
+      ipureintro; exact hne)
+  obtain ⟨hwr, hbn, hHd, hc'⟩ := H
   try wp_auto
   wp_if_destruct
   · -- `written == n`: `(n, nil)`
     try wp_auto
     iapply HΦ
-    iexists c', bs
-    iframe
+    iframe HP
     isplitr
-    rotate_left
     · ileft; iapply http.errStrOk_nil
+    ileft
+    iexists c', bs
+    iframe HWr
     ipureintro
     have : bs.length = n.toNat := by subst Hif; omega
     exact ⟨by omega, hbn, hHd, by simp [this], hc'⟩
@@ -575,23 +663,28 @@ theorem io.CopyN.wp_proof : io.CopyN.spec (GF := GF) (hG := hG) := by
       wp_if_destruct
       · try wp_auto
         iapply HΦ
+        iframe HP HE
+        ileft
         iexists c', bs
-        iframe
+        iframe HWr
         ipureintro; exact ⟨by omega, hbn, hHd, by simp [hne], hc'⟩
       · try wp_auto
         iapply HΦ
+        iframe HP HE
+        ileft
         iexists c', bs
-        iframe
+        iframe HWr
         ipureintro; exact ⟨by omega, hbn, hHd, by simp [hne], hc'⟩
     · try wp_auto
       wp_if_destruct
       · try wp_auto
         iapply HΦ
-        iexists c', bs
-        iframe
+        iframe HP
         isplitr
-        rotate_left
         · ileft; iexact HeofOk
+        ileft
+        iexists c', bs
+        iframe HWr
         ipureintro; exact ⟨by omega, hbn, hHd, by simp [hne, interface.mkOk], hc'⟩
       · exfalso
         have : wr.toNat = bs.length := by

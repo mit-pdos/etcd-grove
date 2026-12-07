@@ -19,7 +19,7 @@ namespace Perennial.github_com.imdea_software.swiftpaxos
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode Net Dsv
 
 attribute [local instance] netShaExts netShaExtsSemantics netShaExtsInterp
-  GooseGlobalGS.gooseInvGS netShaExts_has netShaExts_hasSha256
+  GooseGlobalGS.gooseInvGS netShaExts_has netShaExts_hasSha256 netShaExts_hasClock
 
 section proof
 variable [go_gctx : GoGlobalContext]
@@ -29,6 +29,7 @@ variable [client.Assumptions] [math.rand.Assumptions] [time.Assumptions]
 theorem client.NewBufferClient.wp_proof : client.NewBufferClient.spec (hG := hG) := by
   intro cl cid maddr mport reqNum
   wp_start as ⟨Hfresh, %Hreq⟩
+  imod machineClockLb_min with #Hmclk
   ihave Hfresh := (client.fresh_unfold _ _ _ _).1 $$ Hfresh
   icases Hfresh with ⟨%v, Hcl, #Hq, %Hv⟩
   ihave %Hnn := typedPointsto_not_null $$ Hcl
@@ -41,7 +42,7 @@ theorem client.NewBufferClient.wp_proof : client.NewBufferClient.spec (hG := hG)
   wp_apply (wp_slice_make2 (V := time.Time)) as %rt ⟨Hrt, Hrtc⟩
   · ipureintro; word
   ihave #Htm1 := client.time_init $$ Hpkg
-  wp_apply time.wp_Now $$ [$Htm1] as %tm -
+  wp_apply (time.wp_Now _) $$ [$Hmclk $Htm1] as %tm -
   wp_apply time.Time.wp_UnixNano as %x -
   -- `math/rand`'s specs, for some tokens (dsv-rabia's `math.rand.Hyps`); the kit only stores the
   -- `*Rand`, so the `Rand`'s token is dropped.

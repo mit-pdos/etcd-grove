@@ -43,7 +43,7 @@ namespace Perennial.github_com.imdea_software.swiftpaxos
 open Iris Iris.BI Net Perennial.net.rpc Dsv
 
 attribute [local instance] netShaExts netShaExtsSemantics netShaExtsInterp netShaExts_has
-  GooseGlobalGS.gooseInvGS
+  GooseGlobalGS.gooseInvGS netShaExts_hasClock
 
 /-- The handshake `DialHTTPPath(network, address, path)` writes (Net's). -/
 abbrev connectReq (path : GoString) : List w8 := net.rpc.connectReq path

@@ -61,7 +61,7 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode Net
 
 namespace github_com.mit_pdos.etcd_grove.examples.net.halfclose
 
-attribute [local instance] netExts netExtsSemantics netExtsInterp netExts_hasNet netExts_hasReflect
+attribute [local instance] netExts netExtsSemantics netExtsInterp netExts_hasNet netExts_hasReflect netExts_hasClock
   netExtsCrashInterp
 
 /- The global setup of `goose_dist_crash_adequacy` is under the global ghost state alone, whose
@@ -80,7 +80,7 @@ variable [GoGlobalContext] {GF : BundledGFunctors}
 
 /-- The server's program, from a spec of its `main` with precondition `P` (and the command's
 package initialized), under the command's package table. -/
-theorem wp_boot_server [hG : HeapGS .hasLC GF] [sem : go.Semantics]
+theorem wp_boot_server [HasExt clockExt] [hG : HeapGS .hasLC GF] [sem : go.Semantics]
     [server_sem : cmd.server.Assumptions] (P : IProp GF)
     (Hf : {{ isPkgInit (PROP := IProp GF)
           pkg_id.github_com.mit_pdos.etcd_grove.examples.net.halfclose.cmd.server ∗ P }}
@@ -104,7 +104,7 @@ theorem wp_boot_server [hG : HeapGS .hasLC GF] [sem : go.Semantics]
   ipureintro; rfl
 
 /-- The client's program, from a spec of its `main`, under the command's package table. -/
-theorem wp_boot_client [hG : HeapGS .hasLC GF] [sem : go.Semantics]
+theorem wp_boot_client [HasExt clockExt] [hG : HeapGS .hasLC GF] [sem : go.Semantics]
     [client_sem : cmd.client.Assumptions] (P : IProp GF)
     (Hf : {{ isPkgInit (PROP := IProp GF)
           pkg_id.github_com.mit_pdos.etcd_grove.examples.net.halfclose.cmd.client ∗ P }}
@@ -159,8 +159,8 @@ theorem halfclose_crash_safety_bounded [lctx : GoLocalContext] [sem : go.Semanti
       (∀ e, e ∈ tp → RealNotStuck e (σ, c.global)) ∧
       (∀ e, e ∈ tp → ¬ UnrecoveredPanic e) := by
   refine goose_dist_crash_adequacy (GF := GF) N T (system σs σc) g (fun _ v => v = #())
-    (fun _ p h => intoVal_ne_PanicV () p h.symm) ⟨Hconns, trivial, trivial⟩
-    (fun _ _ => ⟨trivial, trivial, trivial⟩) (fun i L => nodePre i L) ?_ ?_
+    (fun _ p h => intoVal_ne_PanicV () p h.symm) ⟨Hconns, trivial, trivial, trivial⟩
+    (fun _ _ => ⟨trivial, trivial, trivial, trivial⟩) (fun i L => nodePre i L) ?_ ?_
     n κs c Hsteps Hbound ?_ Hlive
   · -- the global setup and the first generation of every node
     intro G _

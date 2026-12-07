@@ -41,6 +41,61 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
   int64(d)` kept unless it wraps, else `stripMono`; `addSec` only clears the flag) and prove it over the
   translation (`Time.Add`, `addSec`, `stripMono`).
 - **Status.** Open; to be proposed on a branch off Perennial's `lean`.
+### The clock extension: per-machine monotonic clocks, a log of readings (2026-12-06, #90; Perennial branch `lease-clock/2026-12-06`, `195c7a6bd`)
+
+- **What.** `time.now` (behind `time.Now`, `Since`, `Until` and the timers) was three `ArbitraryInt`s, so no
+  spec could relate two readings and no execution assumption could constrain the clocks (etcd's leases need a
+  drift bound, #90). Perennial's branch makes it the operation `now` of an extension `clockExt` (`"time"`):
+  each machine's monotonic readings do not go back within a boot, the wall clock is any value (normalized
+  nanoseconds), a model-only real time advances at each reading and is recorded with it, every reading is
+  logged with its machine and boot in the shared state (`clockLog`), and no drift is bounded;
+  `runtimeIsBubbled` is `false`; the specs chain `machineClockLb`, and `wp_clockNowAU` gives real time.
+- **Here.** Every closed extension list gains `clockExt` (branch `lease-clock-pin/2026-12-06`, pinned at the
+  Perennial branch's head); the drift assumption over `clockLog` is S3's.
+- **Status.** Perennial branch reviewed in shape by the coordinator, not landed; the pin moves to its landed
+  commit when it lands.
+
+### The clock: a reading's drift bound from an execution assumption (2026-12-07, #90 S3)
+
+- **What is missing.** S3 states the drift assumption on executions (`Clock.EnvAssumption`,
+  `GooseLang/Ext/Clock/EnvAssumption.lean`: each reading within ρ of its boot's previous one, in S2's recorded
+  real time). The lease proof needs, at a reading, the bound between it and *any* earlier reading of the boot
+  (`Clock.readingDrift.law`, today the interim axiom `Clock.interim_readingDrift_law`). Proving it from the
+  assumption, as the file system's assumptions are (`Fs.fsSemWithS`, `RobustWithAssumption.of_filtered`), needs
+  two things S2 (Perennial `195c7a6bd`) does not have:
+  1. **Specs over a restricted clock semantics.** The proofs must run over the clock's semantics restricted to
+     the readings the assumption allows (as `Fs.fsSemWithS SQ Q`), so that a reading's update learns that its step
+     was allowed. `wp_clockNowAU`, `machineReadingAt`, `machineClockLb`, `ownRealTime` are stated at
+     `[HasExt clockExt]` with the instance `clock_semantics` (`HasExt.sem_eq`), so none applies to a program whose
+     clock semantics is a restriction. Needed: the clock's specs generic over the semantics, for any whose steps
+     are `ClockStep`s (the `FsSemOk` pattern: a class `ClockSemOk`), with `wp_clockNowAU`'s update receiving the
+     step's facts, and a stall for a state where the restriction leaves a reading no step (`fsSemStall`'s
+     pattern; for the clock, only once a boot's monotonic clock would pass `int64`'s maximum).
+  2. **The boot's whole history in the state interpretation.** A restricted step sees only the boot's previous
+     reading (`ClockLocal.last`, `lastReal`); the pairwise bound needs the whole history, and
+     `clockLocalCtx` ties its ghost list to the state only at its last element (`clockHistOk`). Needed: the
+     history in the model's state (a model-only field `ClockLocal.hist : List (w64 × Rat)`, the boot's readings,
+     `[]` at a crash, appended by a reading) with `clockLocalCtx`'s list equal to it, and `wp_clockNowAU`'s update
+     given the new history `hist'` and `□ ∀ k x, machineReadingAt k x -∗ ⌜hist'[k]? = some x⌝`. Then a semantics
+     restricted by the history form (`Clock.HistOk s'.hist`, `GooseLang/Ext/Clock/EnvFacts.lean`) gives the update
+     the bound against every earlier reading (`Clock.histOk_clockPairOk`, proved); the transfer from the step form
+     needs an invariant over the execution (each machine's `HistOk hist` and its last element `(last, lastReal)`),
+     a `RobustWithAssumption.of_filtered` with an invariant (`Robustness/Transfer.lean`, untrusted, here).
+- **Why not here.** Both are Perennial's: the clock's semantics and ghost state (1: its specs' instance; 2: a
+  model-only field of the trusted `ClockLocal`, and the interpretation). A ghost-only law cannot replace them: the
+  pairwise bound is a fact of the state interpretation's list, not of every `HeapGS` a proof could build, so the
+  present `readingDrift.law` (an entailment between two `machineReadingAt`s) is unprovable as stated, and its
+  replacement is a fact given at a reading, inside the interpretation.
+- **Workaround here.** The interim axiom `Clock.interim_readingDrift_law` (`Proof/time/ClockDriftInterim.lean`,
+  in `etc/tcb-collections/lease-timing.txt`; it reaches no exported statement). The pure core of the transfer
+  is proved (`Clock.histOk_pair`, `histOk_clockPairOk`, `driftOk_trans`).
+- **Change here once Perennial has it.** `readAU`'s update gains `□ ∀ k x, machineReadingAt k x -∗
+  ⌜clockPairOk x (mono, τ')⌝`; `readingDrift.law` and the axiom go; `Lease.Remaining.wp_proof` and
+  `time.now.atomic_wp_proof` use the update's fact (not only a Link change); the etcd deployments' proofs run
+  over the restricted clock semantics (`[HasExt clockExt]` at it), and the statement's transfer
+  (`etcdstart/EnvTransfer.lean`) gains the clock's part.
+- **Status.** Recorded, for S2's agent and coordinator-E (`notes/lease-timing-s3-packet.md` (g)). Not proposed
+  on a Perennial branch yet.
 
 ### Soundness: a field address through a nil pointer does not panic (2026-12-05, #85 leasehttp; worker-b57933be)
 
@@ -5668,6 +5723,12 @@ and `History` names Perennial's join.
 
 **The general fix** (a Perennial change on its own): translate `bytes/reader.go` with its bodies (at least `NewReader`, `Len`, `Read`, `Size`), as `bytes.Buffer`'s are since mit-pdos/perennial#670. With it, `bytes.NewReader.wp_proof` is proved over the translation (`&Reader{b, 0, -1}`), and the axiom retires.
 
+## `GMap`: lookups after folding inserts (2026-12-06, #88 W1)
+
+**Needed by** `stateOfA_dumpA` (`Proof/.../examples/bbolt/etcdapi/ModelLemmas.lean`): a state rebuilt from its dump
+is the state. Worked around locally by `foldl_insert_lookup_nmem` (inserting a list's entries leaves a key not in it
+alone) and `foldl_insert_lookup_mem` (with distinct keys, each key maps to its entry's value), stated for `GoString`
+keys. **The general fix**: both lemmas in `Perennial/Std/GMap.lean` for any key type.
 ## `ghostMapElem_op`: a ghost map entry splits at any `DFrac` composition (2026-12-06, B4-R (P1))
 
 **Needed by** the file extension's path claims at an unknown fraction (`GooseLang/Ext/Fs/TreeSharedClaims.lean`:
@@ -5679,3 +5740,14 @@ share of a `nameAtFQJ`'s directory side (whose `osPathS` is at an existential `D
 hL γ k dq2 v`, proved as `ghostMapElem_combine` is (`HeapView.frag_op_eqv`, `Agree.idemp`, `own_op`). **The general
 fix**: `ghostMapElem_op (k γ dq1 dq2 v) : k ↪[γ]{dq1 • dq2} v ⊣⊢ k ↪[γ]{dq1} v ∗ k ↪[γ]{dq2} v` in `GhostMap.lean`
 (perhaps with a `CombineSepAs`/`IntoSep` instance); `gElem_op` becomes a one-line corollary. Not proposed yet.
+
+## `io.writerOkLe`: an `io.Writer`'s contract up to a length bound (2026-12-06, #88 W3e)
+
+**Needed by** bbolt's `Tx.WriteTo.spec` (premise `io.writerOkLe w boltMaxMapSize …`, coordinator-E #88 7457573510)
+and `server.snapshot` of the etcd-API workload, which writes a snapshot to a `*os.File`: a file's writer contract holds
+only up to the model's bound (`io.writerStream`'s `lim`, `o0 + lim < 2 ^ 62`). Kept here beside `io.writerOk`
+(`Proof/io/SectionReader.lean`: `io.writerOkLe`, `io.writerOk_le`). **The general fix**, to be proposed to Perennial
+separately (designed on its own, not shaped by this proof): `io.Writer` contracts in Perennial's `io` with a length
+bound, and their bridge from `*os.File`'s `Write`; move these definitions there when it lands. Propose it in its
+final W/B form (`io.writerOkLe w L Wr B E`: a failed `Write` leaves the client's broken state `B`; coordinator-E #88
+7458132819).

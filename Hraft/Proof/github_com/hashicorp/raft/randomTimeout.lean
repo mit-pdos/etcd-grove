@@ -27,7 +27,7 @@ variable [package_sem : github_com.hashicorp.raft.Assumptions]
 
 open github_com.hashicorp.raft
 
-theorem github_com.hashicorp.raft.randomTimeout.wp_proof :
+theorem github_com.hashicorp.raft.randomTimeout.wp_proof [HasExt clockExt] :
     github_com.hashicorp.raft.randomTimeout.spec (GF := GF) (hG := hG) :=
   fun d => by
   wp_start as -

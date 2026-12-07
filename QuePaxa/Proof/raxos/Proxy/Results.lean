@@ -87,12 +87,12 @@ attribute [local instance] qpBufioDeps_holds qpNetDeps_holds qpFormatIntDeps_hol
   qpPrintfDeps_holds
 
 /-- `pr.Run()`, the proxy's main loop. -/
-theorem Proxy.Run.wp_proof [hyp.SortHyp GF] :
+theorem Proxy.Run.wp_proof [HasExt clockExt] [hyp.SortHyp GF] :
     Proxy.Run.spec (GF := GF) (hG := hG) :=
   run_proof_of (wp_calculateSequence wp_getLeaderSequence) (wp_updateEpochTime wp_hasAllDecided)
 
 /-- `NewProxy(...)`, the proxy's constructor. -/
-theorem NewProxy.wp_proof [hyp.UtcHyp GF] [hyp.RandHyp GF] :
+theorem NewProxy.wp_proof [HasExt clockExt] [hyp.UtcHyp GF] [hyp.RandHyp GF] :
     NewProxy.spec (GF := GF) (hG := hG) :=
   newProxy_proof
 

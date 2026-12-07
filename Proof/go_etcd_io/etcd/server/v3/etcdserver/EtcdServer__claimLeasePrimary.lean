@@ -33,7 +33,7 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 set_option maxHeartbeats 2000000 in
-theorem EtcdServer.claimLeasePrimary.wp_proof
+theorem EtcdServer.claimLeasePrimary.wp_proof [HasExt clockExt]
     (hReqT : config.ServerConfig.ReqTimeout.spec (GF := GF) (hG := hG))
     (hM : EtcdServer.MemberID.spec (GF := GF) (hG := hG)) :
     EtcdServer.claimLeasePrimary.spec (GF := GF) (hG := hG) := by

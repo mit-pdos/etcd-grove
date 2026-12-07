@@ -219,6 +219,78 @@ cannot break are generalized over `cmp` (the lease table: `kvTable_plainOn_none`
 `kvLeasesOn_none`, `kvRaftOfOn_table_mono`; the auth history's well-formedness: `SnapAuthRecover`'s `plainEntryOn_userAdd`,
 `plainEntryOn_roleAdd`, `kvEntryOn_wf`, `admStatesR_wf`, `srvHist_wf`). `kvInvOn_congr` also asks equal `cmp` and `cret`.
 
+## Milestone 3a-ii: the auth-on apply side off the compaction-free facts
+
+Branch `nomode-n3-3aii/2026-12-06`, off `lean` `b356818cb7` (m4), joint with the cmp removal's Stage B
+(`notes/nocmp-b-draft.md`, on `nocmp-b/2026-12-06`): B writes the gates' text (T5–T8), 3a-ii the auth-on apply
+proofs that let B's deletions be deletions of unused hypotheses.
+
+**Commit 1, items 1–2 (proof-internal).**
+- `kvAppliedOn` (`KVApplyOn.lean`) carries the apply thread's compaction revision, as `kvApplied` does. Before:
+  `iprop(kvAppliedLOn γ γk A (st, x.log, lt) ∗ ⌜x.chain = γk.ch0⌝)`; after:
+  `iprop(kvAppliedLOn γ γk A (st, x.log, lt) ∗ ⌜x.chain = γk.ch0 ∧ x.crev = crevOf γk A⌝)` (read by the `Spec/` triples
+  of `apply`, `applyEntries`, `applyEntryNormal`, `applyAll` through `kvAppliedM`: both pre and post claim more).
+  Kept at every step: `crevOf_applyStepOn`/`crevOf_entryStepOn` (`Apply` of an entry whose compaction is in M2's
+  scope, `plainEntryOn_cmpOk`, any `cmp`), `crevOf_snoc_nodata`, `crevOf_snoc_nonNormal`; `kvApplied_nextOn` and
+  `kv_entry_post_on` take the step's `hcr`; the start from `kvApplied`'s (`kvRun_nil_on`); a snapshot install from
+  `srvSnapAppliedG`'s `x'.crev = crevOf γr.kv A'`.
+- The image certificate reads the revision off `kvAppliedOn`: `merged_imageOn` and `merged_imageC` lose their
+  premise `x.crev = -1`; `srvApplyKVOn_crev` and `srvApplyKVC_crev` (which read `-1` off `kvCpOk`'s second conjunct
+  and `srvKVInvsOn`'s `γr.kv.cmp = false`) deleted; `ApplyAllSnap`'s install reads `x.crev` off `kvAppliedOn`.
+- `kv_applied_step_on` (and `kv_applied_out_on`) give `plainEntryOn γr.kv.cmp γr.kv.lm m` from `kvInvOn`'s
+  `plainLogOn γk.cmp`, without `srvKVInvsOn`'s `cmp = false`, and the revision `x.crev = crevOf γr.kv A`;
+  `kv_entry_pre_on` handles the compaction disjunct (no KV kind).
+- The compaction's claim over the auth-on invariant: `kv_entry_claim_on` (`ApplyCmpArmOn.lean`, `cmpEntryOk` from
+  `kvInvOn`'s `cmpLogOk` through `cmpEntryOk_transfer`; the auto-compactor's entries, an empty principal, as any other).
+
+**Commit 2, the rlog tie (gate text, ledger 2026-12-06, approved by coordinator-E #84 7452913032).** `kvInvOn`'s pure
+conjunct gains `kvInv`'s `γk.rlog = γ.raft.log`, at its position (before `γ.raft.authOn = true`); allocation passes it
+(`kvInvOn_alloc_boot`'s `hrl`, by `rfl` at `NewServerAllocOn`'s names; `kvInvOn_alloc`'s `hrl`), `kvInvOn_congr` asks equal
+`rlog`. Reach check of the strengthened `kvInvOn` before the joint land request (the lead's).
+
+**Commit 3, the permit with auth on.** `kv_revLbZ_of_rlogLb_on` and `crevOf_cpOk_on` (`ApplyCmpArmOn.lean`: the committed
+log's compaction revision is `kvCpOk` whole, from `kv_entry_claim_on`); the snapshot install's `E.Cp (crevOf γr.kv A')`
+(`snapRecv_imageOn`, `snapRecv_imageOnR`) from it, no longer `crevOf_plainOn` at `cmp = false`.
+
+**Commit 4, item 3: the compaction arm.** `applyEntryNormal.wp_proofOn` takes its entry as
+`plainEntryOn γr.kv.cmp E.lm m` (from `kv_applied_step_on`, and in the replay from `kv_log_plain_on`), no longer
+`plainEntryOn false` off `srvKVInvsOn`'s `γr.kv.cmp = false`, and splits on `plainEntryOn`'s compaction disjunct
+(destructured, no case on `γk.cmp`):
+- applied (`v3 = true`): a new arm, `apply.Apply` as the cluster-request arm, the log and the model's state kept
+  (`applyStep_cmp`, `kvEntryOn_cmp`), the certificate `kv_certPre_cmpOn` (new, `ApplyCmpArmOn.lean`:
+  `chainStep_cmp_log`), `cmpAdmit_of_entry` and `cmpPermRq_of_entry` from `kv_entry_claim_on` and
+  `kv_revLbZ_of_rlogLb_on` over `srvKVInvsOn`'s `E.Cp = kvCpOk γr.kv`, the rest buckets `srvRestM_applyP`
+  (`plainOrCmp`'s compaction), the result `applyResultIs_notNoSpace_cmpOn`; the crev step is `tail_on`'s
+  `crevOf_applyStepOn` (generic);
+- replay (`v3 = false`): a compaction joins the generic `apply.Apply` arm (`plainOrCmpG_of_cmpOn`, new, with
+  `adminKindOk_nonCmp`, `ApplyCmpArmOn.lean`).
+The stale, never-invoked `tail_off` macro is deleted. `applySnapshot.wp_proof`'s auth-on branch reads its
+`plainLogOn γr.kv.cmp .none` without `srvKVInvsOn`'s `cmp = false` (`kvTableOf_plainOn` generalized to any `cmp`
+through `KVAuthModel`'s `kvTable_plainOn_none`); `SnapRecvOn`'s now-unused `crevOf_plainOn`, `kvCrevEntry_plainOn` and
+`kvTable_plainOn` (at `cmp = false`) deleted. `apply.wp_proofOn` needed nothing (it hands normal entries to
+`applyEntryNormal.specOn`). `dbImageOn`'s docstring already reads "until then `-1`".
+
+What remains of `plainEntryOn_false`/`plainEntryOn_false_nonCmp`/`cmp = false` on the auth-on side: `KVApplyOn`'s
+`cmpLogOn_snoc`/`commitOkOn` (Stage B's T6, left); `KVAuthModel`'s own lemmas (`plainEntryOn_of_false`,
+`plainLogOn_of_false`, `cmpLogOk_of_plainLogOn_false`, `plainEntryOn_none`, whose callers build a `false` entry
+from a non-compaction disjunct); `srvKVInvsOn`'s producers (`EtcdServer__start`, allocation); the read side's
+`examples/etcd/auth/MainServe.lean` (`client.srvOnce_noCmp` at `γr.kv.cmp = false`: not the apply side); unnamed
+`Hrows` bindings (`SnapRecvOn`, `MergedImageOn`, `ApplyAllSnapLemmas`) that no proof step reads by name. Not done
+(not in scope): the on-mode `kv_prop_au_cmp`.
+
+**Joined with Stage B (2026-12-06).** `nocmp-b` merged (merge commits, at `ff61d0e32d`, `0a57fc91b3`, `6e1d535d77`):
+3a-ii's apply side kept at the 8 conflicted files, B's texts (T5–T8, `srvKVInvsOn`'s rows `lm ∧ pre ∧ cret`,
+`reqPropOkOn`'s compaction form) everywhere; T6's shapes at 3a-ii's sites (`plainEntryOn`'s last disjunct and
+`cmpEntryOk` without `cmp = true ∧`, `kvCpOk` a single disjunction). B's four interim `sorry`s marked for 3a-ii,
+replaced: `srvApplyKVOn_crev` stays deleted; `CompactEnv.kvRevLb_of_srvRevLbM`'s auth-on case
+(`kvCert_of_srvRevLb`, `kvNxOn` being `kvNxOff`'s body, then `kv_revLbZ_of_rlogLb_on`); `plainEntryOn_false`
+retired with `plainEntryOn_false_nonCmp`, `cmpLogOk_of_plainLogOn_false` and `cmpLogOn_snoc` (false since T6:
+`commitOkOn`'s `plainEntryOn false` admits a compaction), `kvInvOn_facts_snoc` taking the entry's `cmpEntryOk`
+(the non-compaction proposers by `cmpEntryOk_nonCmp`), `plainEntryOn_none` over one request's non-compaction
+disjuncts, `plainEntryOn_of_false` by `h`; and `kv_prop_au_on`'s compaction branch by the on-mode
+`kv_prop_au_cmp_on` (`ProposeOn.lean`: the proposer's `kvRevLbZ` bound below the committed log through `kvInvOn`'s
+rlog tie). `commitOkOn`'s docstring (B's) still says it admits no compaction.
+
 ## Draft (no Lean): milestone 4's third holder, the trusted packet
 
 Decided (coordinator-E, 2026-11-28): option (B), the uniform half with a trivial-invariant third holder. Today

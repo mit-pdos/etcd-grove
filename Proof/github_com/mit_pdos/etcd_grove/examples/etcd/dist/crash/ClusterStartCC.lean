@@ -45,24 +45,24 @@ theorem memberShareD_ok (c : ClusterNames) (lm : lease.Mode) (d : Deployment) (p
     (ctxs : List (List w8)) (boot : List LogEntry) (i : Nat) :
     memberShareD (GF := GF) c lm d ps ctxs boot i ⊢
       memberShareD (GF := GF) c lm d ps ctxs boot i ∗
-        ⌜∃ (cmp : Bool) (cret : Nat), ClusterOk c ps boot lm cmp cret d.ids d.cfg.auth⌝ := by
+        ⌜∃ cret : Nat, ClusterOk c ps boot lm cret d.ids d.cfg.auth⌝ := by
   iintro Hs
   iunfold memberShareD at Hs
-  icases Hs with ⟨%cmp, %cret, %Hok, Hr⟩
+  icases Hs with ⟨%cret, %Hok, Hr⟩
   isplitl [Hr]
   · iunfold memberShareD
-    iexists cmp, cret
+    iexists cret
     isplitr
     · ipureintro; exact Hok
     iexact Hr
-  · ipureintro; exact ⟨cmp, cret, Hok.1⟩
+  · ipureintro; exact ⟨cret, Hok.1⟩
 
 /-- The members' shares keep their names' `ClusterOk` (pure, when there is a member). -/
 theorem memberShares_ok (c : ClusterNames) (lm : lease.Mode) (d : Deployment) (ps : List w64)
     (ctxs : List (List w8)) (boot : List LogEntry) (ms : List Member) :
     ([∗list] i ↦ _m ∈ ms, memberShareD (GF := GF) c lm d ps ctxs boot i) ⊢
       ([∗list] i ↦ _m ∈ ms, memberShareD (GF := GF) c lm d ps ctxs boot i) ∗
-        ⌜ms ≠ [] → ∃ (cmp : Bool) (cret : Nat), ClusterOk c ps boot lm cmp cret d.ids d.cfg.auth⌝ := by
+        ⌜ms ≠ [] → ∃ cret : Nat, ClusterOk c ps boot lm cret d.ids d.cfg.auth⌝ := by
   cases ms with
   | nil =>
     iintro Hs
@@ -85,7 +85,7 @@ end share
 section crash
 
 attribute [local instance] etcdNetExts etcdNetExtsSemantics etcdNetExtsInterp etcdNetExts_hasIdIssue
-  etcdNetExts_hasReflect etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSem GooseGlobalGS.gooseInvGS etcdFsSemOk
+  etcdNetExts_hasReflect etcdNetExts_hasClock etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSem GooseGlobalGS.gooseInvGS etcdFsSemOk
 
 set_option maxHeartbeats 1600000 in
 /-- **The cluster's start with crashing members** (proved P4-35): for a well-formed deployment `d` of the first
@@ -128,11 +128,11 @@ theorem clusterStartDCC [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Sema
           KeepB KeepBc)
         etcdCQ)
     (hNS : ∀ (i : Nat) (L : GooseLocalGS etcdDistGF) (γph γt : GName) (kr : SrvKeepKey etcdDistGF) (ds : DirState)
-      (on cmp : Bool),
+      (on : Bool),
       NewServer.arm.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)
         (.gen ⟨inferInstance, inferInstance, inferInstance⟩ L γph γt kr
           (memberCrash.memberKbOf (memberIdD d i) KeepB) (memberCrash.memberKbcOf (memberIdD d i) KeepBc))
-        ds on cmp)
+        ds on)
     (hServe : ∀ L : GooseLocalGS etcdDistGF, Serve_dist.specCanon (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
     (wp_MarshalBoot : ∀ L : GooseLocalGS etcdDistGF,
       proto.MarshalBootConfChange.spec (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
@@ -142,8 +142,7 @@ theorem clusterStartDCC [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Sema
       bootstrap.specCrashContract (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
     (hFirst : ∀ (c : ClusterNames) (i : Nat), memberFirst_of_share.law c d boot i) :
     letI := etcdNetExtsCrashInterpD4b; (⊢ regCtx -∗ ([∗list] a ∈ d.members.flatMap (fun m => [m.peer, m.client]), addrUnset a) ={⊤}=∗
-      ∃ c : ClusterNames, ⌜c.γk.log0 = [[], []] ∧ c.γk.lm = .none ∧ c.γk.cmp = (cmpOf d).1 ∧
-          c.γk.cret = (cmpOf d).2 ∧ c.NamesInj⌝ ∗
+      ∃ c : ClusterNames, ⌜c.γk.log0 = [[], []] ∧ c.γk.lm = .none ∧ c.γk.cret = cretOf d ∧ c.NamesInj⌝ ∗
         clusterFactsOf (GF := etcdDistGF) c false ∗
         etcdKV c.γk (kvModelSt c.γk (bootEntries (LogEntry.toEntries boot 0))) ∗
         clientSvcFacts (cmsD d) (c.view false) ∗
@@ -162,26 +161,26 @@ theorem clusterStartDCC [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Sema
   obtain ⟨ha, hlm, hcmp⟩ := Hcls
   have hne : d.members ≠ [] := Hd.members.1
   have hcs := clusterStartDC (GF := etcdDistGF) d Hd boot Hbf (by unfold etcdSteps at Hrb; omega) .none
-    (nomatch ·) (cmpOf d).1 (cmpOf d).2 (cmpOf_bootCfg Hd) (cmpOf_auth Hd)
+    (nomatch ·) (cretOf d) (cretOf_bootCfg Hd) (cretOf_auth Hd)
   simp only [ha, Bool.false_eq_true, ↓reduceIte, ne_eq, not_true_eq_false, decide_false] at hcs
   iintro #Hreg Hs
   imod hcs $$ Hreg Hs with ⟨%c, %Hc, #Hcf, Hetcd, #Hcs, #Hsl, Hms⟩
   ihave Hms := memberShares_ok c .none d (distPs d) (distCtxs d) boot d.members $$ Hms
   icases Hms with ⟨Hms, %Hok⟩
-  obtain ⟨cmp', cret', Hok⟩ := Hok hne
+  obtain ⟨cret', Hok⟩ := Hok hne
   rw [ha] at Hok
-  obtain ⟨hlog, hlmc, hcmpc, hcret, hinj⟩ := Hc
+  obtain ⟨hlog, hlmc, hcret, hinj⟩ := Hc
   have Hcok : memberClOk (memberClD c d boot) := by
     simp only [memberClOk, memberClD, memberClOf]
     exact ⟨Hok.2.2.2.2.2.2.1, Hok.2.2.2.2.2.2.2.1, Hok.2.2.2.2.2.2.2.2.1, Hok.2.2.2.2.2.2.2.2.2.1,
-      Hok.2.2.2.1, Hok.2.2.2.2.1, hlog, Hok.1, Hok.2.2.2.2.2.2.2.2.2.2.2.2.1,
-      Hok.2.2.2.2.2.2.2.2.2.2.2.2.2.1, Hok.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1⟩
+      Hok.2.2.2.1, Hok.2.2.2.2.1, hlog, Hok.1, Hok.2.2.2.2.2.2.2.2.2.2.2.1,
+      Hok.2.2.2.2.2.2.2.2.2.2.2.2.1, Hok.2.2.2.2.2.2.2.2.2.2.2.2.2.1⟩
   have Hγb : c.γ.boot = LogEntry.toEntries boot 0 ∧ c.γ.rule = srvRule (W64 0) c.γ.boot :=
     ⟨Hok.2.2.1, by rw [Hok.2.2.1]; exact Hok.2.1⟩
   imodintro
   iexists c
   isplitr
-  · ipureintro; exact ⟨hlog, hlmc, hcmpc, hcret, hinj⟩
+  · ipureintro; exact ⟨hlog, hlmc, hcret, hinj⟩
   isplitr
   · iexact Hcf
   isplitl [Hetcd]

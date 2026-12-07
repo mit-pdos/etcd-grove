@@ -396,7 +396,7 @@ set_option pp.maxSteps 1000000 in
 /-- **`handlePrepareReply(preply)`**: from the instance lock's contents (`ownRep σ`), the message,
 and the ghost step's outputs (the fragment at the model's result, its pending broadcast), the
 handler ends in the lock's invariant shape (`repDone`). -/
-theorem wp_handlePrepareReply (hS : replica.Replica.SendMsg.spec (GF := GF))
+theorem wp_handlePrepareReply [HasExt clockExt] (hS : replica.Replica.SendMsg.spec (GF := GF))
     (hSQ : replica.Replica.SlowQuorumSize.spec (GF := GF)) (hNoop : state.NOOP.spec (GF := GF))
     (γ : EpNames) (i : Nat) (r rr : Loc) (L : List GoString) (p : FwPtrs) (Rext : IProp GF)
     (ord : List w32) (σ : RState) (l : Loc) (m : PrepareReply) (w : InstRec) (lb : LbRec)

@@ -37,14 +37,17 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.bbolt.Assumptions]
 
 /-- `tx.Bucket(name)`: a handle of the top-level bucket `n`, or nil if there is none (in a write
-transaction, the bucket's token given back at the handle: the cached one if there was one). -/
+transaction, the bucket's token given back at the handle: the cached one if there was one). The
+name is the caller's slice (`byTx = false`) or one the transaction returned (`byTx = true`,
+`txBytes`: a root cursor's key), given back as given (2026-12-06, #88). -/
 def Tx.Bucket.spec : Prop :=
   ∀ [HasExt osFsExt] (tx : Loc) (γ : BoltName) (q : Qp) (T : TxView) (o : Option Loc) (qc : Qp)
-    (name : GoSlice) (n : GoString) (dq : DFrac),
-  {{ boltTx (GF := GF) tx γ q T ∗ bktTok tx γ T [n] o qc ∗ name ↦*{dq} n ∗
+    (name : GoSlice) (n : GoString) (dq : DFrac) (byTx : Bool),
+  {{ boltTx (GF := GF) tx γ q T ∗ bktTok tx γ T [n] o qc ∗
+      (if byTx then txBytes tx γ name n else name ↦*{dq} n) ∗
       ⌜(T.rw && (T.cur.atPath [n]).any Ent.isBkt && o.isNone) = true → q = 1⌝ }}
     (App (Val (tx @!! go.GoType.PointerType Tx.ty @!! go!"Bucket")) (Val #name))
-  {{ (b : Loc), RET #b; boltTx tx γ q T ∗ name ↦*{dq} n ∗
+  {{ (b : Loc), RET #b; boltTx tx γ q T ∗ (if byTx then txBytes tx γ name n else name ↦*{dq} n) ∗
       (if (T.cur.atPath [n]).any Ent.isBkt
        then iprop(⌜b ≠ Loc.null ∧ (T.rw = true → ∀ b', o = some b' → b = b')⌝ ∗
          bktUse tx γ T.rw b [n] qc)

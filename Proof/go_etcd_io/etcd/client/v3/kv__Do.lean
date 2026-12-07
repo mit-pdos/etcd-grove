@@ -359,7 +359,7 @@ theorem kv.Do.wp_proof
     wp_retry_DeleteRange wp_ContextError api conn addrs ci om cd opv o
     (etcdPutSpecVW γ wl) (putStOk γ (putWireOf o) Q)
     (etcdRangeSpecV γ) (rangeStOk (rangeWireOf o) Q)
-    (etcdDeleteSpecV γ) (delStOk (deleteWireOf o) Q) (fun _ => iprop(True))) $$ [Hlt Hat Hrun]
+    (etcdDeleteSpecVW γ wl) (delStOk (deleteWireOf o) Q) (fun _ => iprop(True))) $$ [Hlt Hat Hrun]
   · iframe #
     iframe Hlt Hat
     isplitl [Hrun]; rotate_left
@@ -392,12 +392,12 @@ theorem kv.Do.wp_proof
     · iright
       iright
       isplitl []
-      · ipureintro; exact Hd
+      · ipureintro; exact Hd.1
       isplitl []
       · iapply (kvRegsVW_rpcDelete addrs γ wl) $$ Hregs
       ihave Hu := writeAu_upd dup γ _ Q $$ Hu
       iapply (kvReqPre_of_upd api addrs dup _ _
-        (delPre_V conn om γ (deleteWireOf o) Q))
+        (delPre_VW conn om γ wl (deleteWireOf o) Q Hd.2))
       isplitl []
       · iexact Hnr
       · iexact Hu

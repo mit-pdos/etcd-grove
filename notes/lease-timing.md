@@ -18,7 +18,7 @@ failing Go test and an `issues/` entry each; Perennial gets only a nondeterminis
 |---|---|---|---|
 | S1 | the Go workload, its non-vacuity test; the deployment's `WellFormed`/`Compatible` | lease-timing | workload done; wiring lands with S3 |
 | S2 | the per-machine clock in Perennial (`lease-clock/2026-12-06`) | coordinator-E's helper | design |
-| S3 | the drift condition; the statements take the workload and the assumption | lease-timing | next |
+| S3 | the drift condition; the statements take the workload and the assumption | lease-timing | stated (`Clock.EnvAssumption`), packet `lease-timing-s3-packet.md` out for review; transfer waits on Perennial (`perennial-changes.md`) |
 | S4 | etcd's stale-leader windows: reproduce, `issues/`, fork fix (`lease-s4/2026-12-06`) | coordinator-E's helper | reproducing |
 | S5 | the proof: timed lessor invariant, `Lease.expired` over the clock | lease-timing | after S2 |
 

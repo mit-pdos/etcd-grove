@@ -58,7 +58,7 @@ namespace etcd_dist
 open go_etcd_io.raft.v3 go_etcd_io.etcd.server.v3.etcdserver Robustness Fs
 
 attribute [local instance] etcdNetExts etcdNetExtsSemantics etcdNetExtsInterp etcdNetExts_hasIdIssue
-  etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSem
+  etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSem etcdNetExts_hasClock
 
 /-- The witness member: `putget_safe`'s witness member `putgetd`. -/
 def witnessMember : Member :=
@@ -78,11 +78,11 @@ theorem bootFacts_witness (d : Deployment) (hm : d.members = [witnessMember])
 
 /-- The witness member machine's start state: a fresh machine whose files are the member's two roots. -/
 def witnessMemberσ [GoLocalContext] : state :=
-  freshState ((∅ : IdIssueState), fsRoots etcd_putget_dist.memberRoots, (default : Net.NetLocal), ((), ()))
+  freshState ((∅ : IdIssueState), fsRoots etcd_putget_dist.memberRoots, (default : Net.NetLocal), ((), default, ()))
 
 /-- A witness client machine's start state: a fresh machine with the root `/tmp`. -/
 def witnessClientσ [GoLocalContext] : state :=
-  freshState ((∅ : IdIssueState), fsOneRoot (slashB :: go!"tmp"), (default : Net.NetLocal), ((), ()))
+  freshState ((∅ : IdIssueState), fsOneRoot (slashB :: go!"tmp"), (default : Net.NetLocal), ((), default, ()))
 
 theorem serverStart_witness [GoLocalContext] : ServerStart witnessMember witnessMemberσ :=
   ⟨etcd_putget_dist.memberRoots_init, etcd_putget_dist.memberRoots_walAreas⟩
@@ -168,7 +168,7 @@ def memberRoots (n : GoString) : List GoString := [walAreaOf (memberDataDir n), 
 /-- **The member `n`'s machine at the start**: a fresh process, its file system the two empty roots,
 no listener, no connection, an empty issue record. -/
 def memberState [GoLocalContext] (n : GoString) : state :=
-  freshState ((∅ : IdIssueState), fsRoots (memberRoots n), (default : Net.NetLocal), ((), ()))
+  freshState ((∅ : IdIssueState), fsRoots (memberRoots n), (default : Net.NetLocal), ((), default, ()))
 
 theorem memberRoots_init {n : GoString} (h : typed.nameOk n = true) : FsInit (fsRoots (memberRoots n)) := by
   obtain ⟨h1, h2⟩ := memberRoots_apart n
@@ -270,7 +270,7 @@ theorem clientStates_start [GoLocalContext] (n : Nat) :
 /-! ## `Robust`'s antecedents -/
 
 /-- The shared state at the start: no connection. -/
-def initGlobal : GlobalState := ⟨((), (), (default : Net.NetGlobal), ((), ())), ∅⟩
+def initGlobal : GlobalState := ⟨((), (), (default : Net.NetGlobal), ((), default, ())), ∅⟩
 
 theorem mem_mapIdx_snd {α β : Type _} {f : Nat → α → β} {g : β → α} (hg : ∀ i a, g (f i a) = a)
     {l : List α} {x : β} (hx : x ∈ l.mapIdx f) : g x ∈ l := by
@@ -301,10 +301,10 @@ theorem start_state [GoGlobalContext] [lctx : GoLocalContext] {σ : state}
   rcases h with ⟨n, hn, rfl⟩ | rfl
   · exact ⟨fresh_freshState _, trivial, memberRoots_init hn,
       by first | trivial | rfl | (simp <;> trivial),
-      by first | trivial | exact ⟨trivial, trivial⟩ | (constructor <;> trivial)⟩
+      by first | trivial | exact ⟨trivial, ⟨rfl, rfl, rfl, rfl⟩, trivial⟩ | exact ⟨trivial, trivial⟩ | (constructor <;> trivial)⟩
   · exact ⟨fresh_freshState _, trivial, fsInit_fsOneRoot _ etcd_putget_dist.tmp_rootForm,
       by first | trivial | rfl | (simp <;> trivial),
-      by first | trivial | exact ⟨trivial, trivial⟩ | (constructor <;> trivial)⟩
+      by first | trivial | exact ⟨trivial, ⟨rfl, rfl, rfl, rfl⟩, trivial⟩ | exact ⟨trivial, trivial⟩ | (constructor <;> trivial)⟩
 
 theorem initGlobal_init : extsInitGlobal initGlobal := by exts_init
 

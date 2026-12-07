@@ -37,6 +37,7 @@ instance notInterface_uint64_sendMergedSnap [GooseExts] : go.NotInterface go.uin
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [HasExt clockExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
@@ -58,6 +59,7 @@ theorem EtcdServer.sendMergedSnap.wp_proof
     EtcdServer.sendMergedSnap.spec (GF := GF) (hG := hG) := by
   intro s mg ml rc lg id stg tr γn S TS lid
   wp_start as ⟨Hgr, Hlr, #Hlgf, #Hlgnn, #Hidf, #Hinf, #Hstgf, #Hstg, #Htrf, #Htr, #Hmg, Hbun⟩
+  imod machineClockLb_min with #Hmclk
   ihave #Patm : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
   · iPkgInit
   ihave #Prpb : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.raftpb $$ []
@@ -113,7 +115,7 @@ theorem EtcdServer.sendMergedSnap.wp_proof
   · ipureintro; rfl
   iintro %fsl ⟨Hfsl, Hfcap⟩
   (try wp_auto)
-  wp_apply time.wp_Now as %now -
+  wp_apply (time.wp_Now _) $$ [$Hmclk] as %now -
   (try wp_auto)
   -- `s.r.transport.SendSnapshot(merged)`
   ihave #Htr' := Htr
@@ -222,7 +224,7 @@ theorem EtcdServer.sendMergedSnap.wp_proof
       imodintro
       (try wp_auto)
       -- `lg.Info("sent merged snapshot", append(fields, zap.Duration("took", time.Since(now)))...)`
-      wp_apply time.wp_Since as %d -
+      wp_apply (time.wp_Since _) $$ [$Hmclk] as %d -
       wp_apply hDur as %f4 -
       wp_apply wp_slice_literal
       isplitr

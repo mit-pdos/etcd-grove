@@ -45,7 +45,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [v3rpc_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 
 /-- **The auth-off `Watch` entry, served by a real member** (see the file header). -/
-theorem watchEnt_served [HasExt reflectExt] (s pw : Loc) (E : apply.AEnv GF) (γr : ReadNames)
+theorem watchEnt_served [HasExt clockExt] [HasExt reflectExt] (s pw : Loc) (E : apply.AEnv GF) (γr : ReadNames)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (C : v3rpc.GrpcCfg GF) (R : v3rpc.WSrv GF)
     (mid : w64) (γk : KVNames) (ics : List GoFunc) (ims is : GoFunc)
     (regs sregs : List (GoString × GoFunc × GoInterface))
@@ -165,7 +165,7 @@ theorem kvEnts_served (γk : KVNames) (wl : Option KVWl) (q : Loc) (il im iu : G
           (@! go_etcd_io.etcd.api.v3.etcdserverpb._KV_DeleteRange_Handler)
           (interface.mkOk (go.GoType.PointerType
             go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty) #q) [il, im, iu]
-          (client.etcdDeleteSpecV (GF := GF) γk) ∗
+          (client.etcdDeleteSpecVW (GF := GF) γk wl) ∗
         grpcRunNRMd (Req := pbTxnRequest) (Rep := pbTxnResponse)
           (@! go_etcd_io.etcd.api.v3.etcdserverpb._KV_Txn_Handler)
           (interface.mkOk (go.GoType.PointerType
@@ -208,7 +208,7 @@ theorem kvEnts_served (γk : KVNames) (wl : Option KVWl) (q : Loc) (il im iu : G
           go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty) #q) ∈ regs :=
       Hkv _ (by simp [v3rpc.kvRegs])
     refine .trans ?_ (unaryNREnt_served [il, im, iu] sics regs sregs _ _ _ pbDeleteRangeRequestT pbDeleteRangeResponseT
-      pbDeleteRangeRequest pbDeleteRangeResponse (client.etcdDeleteSpecV (GF := GF) γk) rfl rfl pbDeleteRangeRequestT_reg pbDeleteRangeResponseT_reg hm hnd)
+      pbDeleteRangeRequest pbDeleteRangeResponse (client.etcdDeleteSpecVW (GF := GF) γk wl) rfl rfl pbDeleteRangeRequestT_reg pbDeleteRangeResponseT_reg hm hnd)
     iintro #⟨-, -, #H3, -, -⟩
     iexact H3
   split at he
@@ -510,7 +510,7 @@ theorem leaseEnts_rev [EM : EtcdModel GF] (γl : GName) (R : IProp GF) (ql : Loc
 handlers' run contracts at the member's specs in its lease mode `lm` (as `etcdstart.kv_lease_served`'s,
 from the lease service `grpcLeaseUp` registered, the lease reads' and grant's server contracts and the
 run pools), then the view's entries from them (`leaseEnts_none`/`_mono`/`_rev`). -/
-theorem leaseEnts_served (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
+theorem leaseEnts_served [HasExt clockExt] (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
     (A : v3rpc.KVAns GF) (sics : List GoFunc) (regs sregs : List (GoString × GoFunc × GoInterface))
     (il im iu : GoFunc) (lm : lease.Mode) (hρ : ρ.rd = γr) (hm : γr.kv.lm = lm)
     (hA : A.revR = mvcc.api.mvccReaders E.γ 1) (hoff : E.authOn = false)
@@ -672,7 +672,7 @@ theorem leaseEnts_served (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : Re
 `kvNR.law` (`kvEnts_served`), the Lease entries from the member's run contracts in its mode
 (`leaseEnts_served`), the `Watch` entry from the watch chain (`watchEnt_served`) at the member id the peer
 control and the server's configuration agree on. -/
-theorem Serve_dist.servesOff_law_holds [HasExt netExt] [HasExt reflectExt]
+theorem Serve_dist.servesOff_law_holds [HasExt clockExt] [HasExt netExt] [HasExt reflectExt]
     [github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Assumptions]
     [go_etcd_io.etcd.client.v3.Assumptions] :
     Serve_dist.servesOff.law (GF := GF) (hG := hG) := by
@@ -688,9 +688,9 @@ theorem Serve_dist.servesOff_law_holds [HasExt netExt] [HasExt reflectExt]
     unfold apply.AEnv.authOn at hoff
     first | exact E.authOff (by assumption) | exact E.authOff (by simp_all [apply.AEnv.authOn])
   have hks : kvSame ρ.rd.kv Γ.kv := by
-    obtain ⟨h1, h2, h3, h4, -, -, h7, h8, h9, -, -, -⟩ := hk
-    exact ⟨h1, h2, h3, h4, h8, h7, h9⟩
-  have hlm : ρ.rd.kv.lm = Γ.kv.lm := hk.2.2.2.2.2.2.2.2.2.1
+    obtain ⟨h1, h2, h3, h4, -, -, h7, h8, -, -, -, -⟩ := hk
+    exact ⟨h1, h2, h3, h4, h7, h8⟩
+  have hlm : ρ.rd.kv.lm = Γ.kv.lm := hk.2.2.2.2.2.2.2.2.1
   iintro ⟨#Pv3, #Psrv, -, #Hpin, #HreqM, #HrdM, #HaLb, #Hrp, #Hrev, #Hsf, #Hlr, #Hcca, -, Hpc, Hup⟩
   iunfold etcdstart.grpcUpMAt at Hup
   icases Hup with ⟨%C, %q, %p, %pw, %pa, %il, %im, %iu, %ims, %is, %svcs, %regs, %sregs, %HC, #Hcfg,

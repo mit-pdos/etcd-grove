@@ -401,3 +401,73 @@ S2 is not ready; the lease proof starts against an interim, axiomatized clock sp
 6. The swap to S2 (a Link change): `RealTime.lean`'s ghost definitions give way to S2's (same names), the
    three interim axioms to S2's `time.Now.spec`/`time.Until.spec` lifted to atomic reads (S2's `wp_clockNowAU`)
    plus S3's transferred step and pairwise drift; `subMonoOf`/`nanoOf`/`clockMinReading` to S2's.
+
+## 12. The S2 swap (2026-12-06): the clock reads proved from S2, the drift law the one interim assumption
+
+S2 is the pin (merge of `lease-clock-pin/2026-12-06`, Perennial `lease-clock/2026-12-06` @ 195c7a6bd). Stage A's
+interim vocabulary and two of its three interim axioms go.
+
+### What was replaced
+
+- **The ghost vocabulary.** `GooseLang/Ext/Clock/RealTime.lean` no longer defines ghost state: `ownRealTime`,
+  `realTimeLb`, `machineClockLb`, `machineReadingAt`, their laws, `clockMinReading`, `Rat.posCountable` are S2's
+  (`Perennial/GooseLang/Ext/Clock/Specs.lean`), `subMonoOf`/`nanoOf` S2's `time.subMonoOf`/`time.nanoOf`. The
+  trusted opaques `Clock.interim_realTimeName`, `interim_machineClockName`, `interim_machineHistName` are gone. The
+  module keeps the pure drift vocabulary (`rho`, `driftOk`, `clockDriftStep`, `clockPairOk`, `reachBound`, the
+  `int64` lemmas, new `driftOk_of_pair`), `ClockAnchor`, `readAU` (unchanged: S2's update plus S3's step) and
+  `readingDrift.law`, now over S2's names with `[HasExt clockExt]`.
+- **`time.Now.interim_atomic_wp_proof`, `time.Until.interim_atomic_wp_proof`** (axioms) → theorems, linked in
+  `Proof/time/ClockAtomicLinked.lean` (`time.Now.wp_atomic`, `time.Until.wp_atomic`, the `=` callees of the server's
+  and mvccfull's Links). S2 has no atomic form of `now`/`runtimeNow`/`runtimeNano`/`Now`/`Until` (only
+  `wp_clockNowAU` at the extension call), so each gets one here, proved as S2 proves the plain one
+  (`Spec/time/{now_Atomic,runtimeNowAtomic,runtimeNanoAtomic}.lean` and their proofs; `NowAtomic`, `UntilAtomic`):
+  the caller's update is passed down to the one clock read of each path. `time.now.atomic_wp_proof` meets S2's
+  `wp_clockNowAU`: S2 gives the previous reading `(v, τ)` with `v ≤ mono`, `τ ≤ τ'`; `readAU`'s S3 step
+  `clockDriftStep (v, τ) (mono, τ')` comes from the drift law (`hDrift` on readings `n − 1` and `n`, then
+  `driftOk_of_pair`). So the step needs no assumption of its own: it is folded into the one law.
+- **The lease.** `leaseAnchor (some a)` is `∃ _ : HasExt clockExt, anchorAt a` (`anchorAt a`: S2's
+  `machineReadingAt a.n (a.mono, a.τ) ∗ machineClockLb a.mono ∗ startNano ↦□ a.s`, as before). S2's predicates
+  need the instance; held inside the anchor it does not propagate to `leaseMeta` and the hundreds of definitions
+  and specs that reach it. With the instance, `leaseAnchor_some_elim`/`_intro` give the same facts (the instance is
+  a proposition). `remainingOf`, and the specs of `refresh`, `Remaining`, `expired`, take `[HasExt clockExt]`;
+  the proofs that use them (`refresh`, `Remaining`, `expired`, `Less`, `Grant`, `Renew`, `Promote`,
+  `findExpiredLeases`) have it as a section variable, and the Links' results get the binder (`etc/link_exts.py`).
+  Ledger 2026-12-06 ("the clock specs ... move onto S2's").
+
+### What remains interim
+
+- **`Clock.interim_readingDrift_law : Clock.readingDrift.law`** (`Proof/time/ClockDriftInterim.lean`): the
+  pairwise drift bound between any two `machineReadingAt` readings of one boot. S2 carries no drift bound, by
+  design; S3's transfer discharges it, proving it inside S2's state interpretation (which holds each boot's
+  readings) from the step condition over the per-boot history, `driftOk_iff_step`
+  (`GooseLang/Ext/Clock/DriftLemmas.lean`) at its core (#90 7465041541). Users: `Remaining` (anchor against expiry
+  check) and `time.now.atomic_wp_proof` (the step `readAU` gives). Caveat for its review: as a law quantified over
+  every `HeapGS`, it states of any ghost names what S3 will give only of S2's state interpretation; S3's form (a
+  fact obtained inside the interpretation, at a read) removes that.
+- `lease.leasesNoExpiryUntil.wp_proof` is unchanged (not a clock axiom: §11).
+
+### Build and trust
+
+See STATUS.md's entry of this date for the build and the gates. `etc/tcb-baseline.txt` and the collection's
+baseline are updated by `etc/tcb-report.py --check --update` only on a full build.
+
+## §13. Near-miss: the interim drift law was an inconsistent axiom (2026-12-07)
+
+`Clock.interim_readingDrift_law` (stage A, kept through the S2 swap) stated the pairwise drift bound as a
+ghost-only entailment, `machineReadingAt i r ∗ machineReadingAt j r' ∗ ⌜i < j⌝ ⊢ drift bound`, quantified over
+every `HeapGS`. Nothing ties those ghost readings to the execution in such a statement: a proof may construct a
+`HeapGS` around ghost state holding any history, including one that violates the bound, and so (very likely)
+derive `False`. Found by S3's writer while trying to prove it by a transfer (#90 7468003714); not demonstrated
+in Lean. It never landed: it was on `lease-timing/2026-12-06` and the branches built on it, and reached the
+lease's `Remaining`, `Lease.expired` (through `Remaining`'s anchor) and `time.now.atomic_wp_proof`.
+
+What changed: the axiom is a `sorry` (`Proof/time/ClockDriftInterim.lean`), so everything resting on it is
+visibly unfinished and cannot land (coordinator-E, #90 7468021634). The bound will come from the clock read's
+atomic update instead, a fact of the read's step, over S2's restricted-semantics clock specs with the boot's
+whole history in the state (the Perennial change assigned to S2's agent on `lease-clock`), with the drift
+assumption carried by the transfer as for the file system.
+
+The lesson, for interim axioms generally: **an interim axiom must be a spec of a program step (a Hoare triple
+or an atomic update at a call), never a bare entailment about ghost state.** A ghost-only law is true only of
+the ghost state the real invariants maintain, and quantified over every `HeapGS` it asserts it of every ghost
+state a proof can build. Before writing one, ask what stops a proof from allocating ghost state that violates it.

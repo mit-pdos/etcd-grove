@@ -33,7 +33,7 @@ variable [v3rpc_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions
 /-- **`kv_served_tbl`, with the `GoAttach` resources given back** (decision 1b, 2026-11-24): its post
 and the member's `srvGoRes` (the thread token it holds), which the serving thread splits again for
 its own client calls (as `kv_lease_served_go`). -/
-theorem kv_served_tbl_go [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
+theorem kv_served_tbl_go [HasExt clockExt] [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
     (γr : ReadNames) (wl : Option KVWl) (gs : Loc) (lis : GoInterface) (addr : GoString) (cid mid : w64)
     (R : v3rpc.WSrv GF) (Hrb : receiptBound GF ≤ 2 ^ 48) (Hrf : grpcRepliesFit) (hρ : ρ.rd = γr)
     (HL : srvLevels (GF := GF)) :
@@ -82,7 +82,7 @@ theorem kv_served_tbl_go [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (ρ :
 /-- **etcd's KV calls registered at every address serving the member's table** (see the file
 header; phase 7's switch, SW1, 2026-11-24: relative to the table, `tableAt`, so that a bridge set to
 it serves them too, `StartBridge`); under `grpcRepliesFit` (`grpc.start'`'s). -/
-theorem kv_served_tbl [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
+theorem kv_served_tbl [HasExt clockExt] [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
     (γr : ReadNames) (wl : Option KVWl) (gs : Loc) (lis : GoInterface) (addr : GoString) (cid mid : w64)
     (R : v3rpc.WSrv GF) (Hrb : receiptBound GF ≤ 2 ^ 48) (Hrf : grpcRepliesFit) (hρ : ρ.rd = γr)
     (HL : srvLevels (GF := GF)) :
@@ -100,7 +100,7 @@ theorem kv_served_tbl [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (ρ : Re
 
 /-- **etcd's KV calls registered at the address** (see the file header); under `grpcRepliesFit`
 (`grpc.start'`'s). -/
-theorem kv_served [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
+theorem kv_served [HasExt clockExt] [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
     (γr : ReadNames) (wl : Option KVWl) (gs : Loc) (lis : GoInterface) (addr : GoString) (cid mid : w64)
     (R : v3rpc.WSrv GF) (Hrb : receiptBound GF ≤ 2 ^ 48) (Hrf : grpcRepliesFit) (hρ : ρ.rd = γr)
     (HL : srvLevels (GF := GF)) :
@@ -118,7 +118,7 @@ theorem kv_served [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (ρ : ReqNam
 
 /-- **`kv_served`, with the `GoAttach` resources given back** (decision 1b, 2026-11-24): `kv_served`'s
 post and the member's `srvGoRes` (`kv_served_tbl_go`). -/
-theorem kv_served_go [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
+theorem kv_served_go [HasExt clockExt] [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
     (γr : ReadNames) (wl : Option KVWl) (gs : Loc) (lis : GoInterface) (addr : GoString) (cid mid : w64)
     (R : v3rpc.WSrv GF) (Hrb : receiptBound GF ≤ 2 ^ 48) (Hrf : grpcRepliesFit) (hρ : ρ.rd = γr)
     (HL : srvLevels (GF := GF)) :
@@ -136,7 +136,7 @@ theorem kv_served_go [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (ρ : Req
 
 /-- **`kv_served_go` at no workload restriction** (FIT (A) step 2, #81): the KV calls at the unrestricted
 specs (`etcdKVAt`, `etcdKVAtW_none`), for the members of clusters pinned at `none`. -/
-theorem kv_served_go0 [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
+theorem kv_served_go0 [HasExt clockExt] [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
     (γr : ReadNames) (gs : Loc) (lis : GoInterface) (addr : GoString) (cid mid : w64)
     (R : v3rpc.WSrv GF) (Hrb : receiptBound GF ≤ 2 ^ 48) (Hrf : grpcRepliesFit) (hρ : ρ.rd = γr)
     (HL : srvLevels (GF := GF)) :
@@ -153,7 +153,7 @@ theorem kv_served_go0 [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (ρ : Re
   iframe Hserv Hkv' Hgo
 
 /-- **`kv_served` at no workload restriction** (`kv_served_go0` without the resources given back). -/
-theorem kv_served0 [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
+theorem kv_served0 [HasExt clockExt] [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
     (γr : ReadNames) (gs : Loc) (lis : GoInterface) (addr : GoString) (cid mid : w64)
     (R : v3rpc.WSrv GF) (Hrb : receiptBound GF ≤ 2 ^ 48) (Hrf : grpcRepliesFit) (hρ : ρ.rd = γr)
     (HL : srvLevels (GF := GF)) :
@@ -170,7 +170,7 @@ theorem kv_served0 [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (ρ : ReqNa
 
 /-- **`kv_served_tbl` at no workload restriction** (FIT (A) step 2, #81): the table's KV calls at the
 unrestricted specs (`etcdKVAtW_none`). -/
-theorem kv_served_tbl0 [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
+theorem kv_served_tbl0 [HasExt clockExt] [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
     (γr : ReadNames) (gs : Loc) (lis : GoInterface) (addr : GoString) (cid mid : w64)
     (R : v3rpc.WSrv GF) (Hrb : receiptBound GF ≤ 2 ^ 48) (Hrf : grpcRepliesFit) (hρ : ρ.rd = γr)
     (HL : srvLevels (GF := GF)) :

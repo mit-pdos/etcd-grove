@@ -33,7 +33,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
-theorem EtcdServer.waitAppliedIndex.wp_proof
+theorem EtcdServer.waitAppliedIndex.wp_proof [HasExt clockExt]
     (hGCI : EtcdServer.getCommittedIndex.spec (GF := GF) (hG := hG)) :
     EtcdServer.waitAppliedIndex.spec (GF := GF) (hG := hG) := by
   intro s E ρ γr

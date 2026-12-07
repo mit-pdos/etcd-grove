@@ -244,7 +244,7 @@ theorem wp_setupgRPC (γ : QNames) (c : QConf) (k : Nat) (s : Loc) :
     iexists ps; iframe; iframe #
     ipureintro; rw [Hi.2.2]; word
 
-theorem wp_createProposers
+theorem wp_createProposers [HasExt clockExt]
     (γ : QNames) (c : QConf) (k : Nat) (s : Loc) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗ srvProposers γ c k s }}
       (App (Val (s @!! go.GoType.PointerType Server.ty @!! go!"createProposers")) (Val #()))
@@ -306,7 +306,7 @@ theorem wp_createProposers
     ipureintro; simp only [List.length_append, List.length_singleton]; word
   · iapply HΦ; itrivial
 
-theorem wp_Server_StartProposers :
+theorem wp_Server_StartProposers [HasExt clockExt] :
     Server.StartProposers.spec (GF := GF) (hG := hG) := by
   intro γ c k s
   wp_start as Hs

@@ -69,6 +69,7 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode Fs WalEnc WalFs
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp] [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
+variable [HasExt clockExt]
 variable [go_gctx : GoGlobalContext] [go.BasicIntoValInj]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [W : WalGS GF]
 variable [sem : go.Semantics]
@@ -359,7 +360,8 @@ macro "create_named_cont" w:term:max tf:term:max "(" fA:tacticSeq ")" "(" fB:tac
       create_cleanup $w $tf ($fA) ($fB) ($fC)
     subst hperr
     try wp_auto
-    wp_apply wp_Now as %t0 -
+    wp_apply (wp_Now _) $$ [Hmclk] as %t0 -
+    all_goals try iexact Hmclk
     try wp_auto
     wp_apply wp_FsyncDir pf pfd r (DFrac.own 1) R jr .idle (x.1 + 1) $$ [Hpf Hpfd] as %ferr
       ⟨Hpf, Hpfd, Hfr⟩
@@ -403,7 +405,8 @@ macro "create_named_cont" w:term:max tf:term:max "(" fA:tacticSeq ")" "(" fB:tac
     iunfold wal.metricsInit at Hmet0
     icases Hmet0 with ⟨⟨%hfs, #Hhs, #Hhspec⟩, -, -⟩
     iunfold wal.histSpec at Hhspec
-    wp_apply wp_Since as %dur -
+    wp_apply (wp_Since _) $$ [Hmclk] as %dur -
+    all_goals try iexact Hmclk
     try wp_auto
     haveI _hni : go.NotInterface go.int64 := ⟨by unfold go.int64; trivial⟩
     wp_pures
@@ -547,6 +550,7 @@ theorem wal.Create.wp_proof (P : WalPbIn GF) (Mr : WalMarshal) (hnil : WalPbIn.N
     wal.Create.spec (GF := GF) P Mr := by
   intro lg R jr r dir nm mp md qp Q Pv ic hin hnmO hdl hr hmp hmd hmdne hMr hnoerr
   wp_start as ⟨#Hzap, #Hmd, #Hok, #Hdd, Hp, Hres, Hperm, Hu, Hau⟩
+  imod machineClockLb_min with #Hmclk
   try wp_auto
   wp_apply wp_with_defer as %defer Hdefer
   try wp_auto

@@ -17,6 +17,7 @@ open Iris Iris.BI Iris.ProofMode
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [HasExt clockExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
@@ -26,8 +27,9 @@ theorem clockwork.realClock.Now.wp_proof (wp_Now : time.Now.spec (GF := GF) (hG 
     clockwork.realClock.Now.spec (GF := GF) (hG := hG) := by
   intro rc
   wp_start
+  imod machineClockLb_min with #Hmclk
   wp_auto
-  wp_apply wp_Now as %t -
+  wp_apply (wp_Now _) $$ [$Hmclk] as %t -
   wp_end
 
 end proof

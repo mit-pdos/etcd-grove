@@ -32,7 +32,7 @@ namespace counter
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 
-attribute [local instance] Robustness.goExts Robustness.goExtsSemantics Robustness.goExtsInterp
+attribute [local instance] Robustness.goExts Robustness.goExtsSemantics Robustness.goExtsInterp Robustness.goExts_hasClock
 
 section adequacy
 

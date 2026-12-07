@@ -7,7 +7,7 @@ axiom EtcdServer.monitorStorageVersion.wp_proof
 axiom EtcdServer.rangeStream.wp_proof
 axiom NewLoggableTxnRequest.wp_proof
 axiom NewRaftLoggerZap.wp_proof
-axiom Perennial.Clock.interim_readingDrift_law
+sorry Perennial.Clock.interim_readingDrift_law
 axiom Perennial.context.WithCancel.wp_proofValBg
 axiom Perennial.encoding.gob.Decoder.Decode.wp_proof
 axiom Perennial.encoding.gob.Encoder.EncodeW.wp_proof
@@ -73,6 +73,7 @@ axiom auth.authStore.AuthInfoFromTLS.wp_proof
 axiom auth.newTokenProviderJWT.wp_proof
 axiom auth.redactToken.wp_proof
 axiom backend.newBoltLoggerZap.wp_proof
+axiom bbolt_etcdapi.server.defrag.wp_proof
 axiom bcrypt.CompareHashAndPassword.wp_proof
 axiom bcrypt.GenerateFromPassword.wp_proof
 axiom binary.WriteUint8.wp_proof

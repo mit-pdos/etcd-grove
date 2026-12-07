@@ -608,16 +608,15 @@ theorem EtcdServer.start.wp_proof
     have hmint : srvMintInv (GF := GF) { ρ with wait := γw } = srvMintInv ρ := rfl
     rw [hmint]
     iframe Q17
-    -- (M2's apply side, item 19) the KV names' mode and the certificates' invariant, the apply
-    -- side's (`srvKVInvs`)
+    -- (M2's apply side, item 19) the certificates' invariant, the apply side's (`srvKVInvs`)
     ihave #Hkvt := Hkvi
     iunfold srvKVInvsC at Hkvt
-    icases Hkvt with ⟨-, #HkcI, -, -, -, -, %Hktie, -, -⟩
+    icases Hkvt with ⟨-, #HkcI, -, -, -, -, -, -, -⟩
     have hkv : ({ ρ with wait := γw } : ReqNames).kv = γr.kv := by subst Hρrd; rfl
     have hrf : ({ ρ with wait := γw } : ReqNames).raft = γr.raft := by subst Hρrd; rfl
     rw [hkv, hrf]
     iframe HkcI
-    ipureintro; exact ⟨kvTieM_of_names _ E γr Hktie, Q19⟩
+    ipureintro; exact Q19
   icases Hrdb with ⟨%vd, #Hvd⟩
   iunfold srvReadBuilt at Hvd
   icases Hvd with ⟨#R1, #R2, %R3, #R4, #R5, #R6, #R7, #R8, #R9, #R10, #R11, #R12, #R13⟩
@@ -664,17 +663,18 @@ theorem EtcdServer.start.wp_proof
   subst Hcreq
   wp_join iprop(s_ptr ↦ s) at next with [s Hcr] as s
   · iunfold compactorRun at Hcr
-    icases Hcr with (%Hcpn | ⟨%Hoff, %T, %P, #Hcp, HT, HP⟩)
+    icases Hcr with (%Hcpn | ⟨%T, %P, #Hcp, HT, HP⟩)
     · rw [Hcpn]
       (try wp_auto)
       wp_join_done
-    -- the run's precondition, from the views (auth off, `compactorRun`'s)
-    have hCoff : C.isOn = false := by
-      rw [← AuthC.mode_isOn, ← hm, ← apply.AEnv.authOn_eq]; exact Hoff
-    ihave #Hreq0 : isServerReq s E { ρ with wait := γw } $$ []
-    · rw [← isServerReqM_false, ← hCoff]; iexact Hreq
-    ihave #Hrd0 : isServerRead s E γr $$ []
-    · rw [← isServerReadM_false, ← hCoff]; iexact Hrd
+    -- the run's precondition, from the views in the environment's auth mode (`compactorRun`'s;
+    -- the `cmp` removal's Stage B: until then auth off)
+    have hCon : C.isOn = E.authOn := by
+      rw [← AuthC.mode_isOn, ← hm, ← apply.AEnv.authOn_eq]
+    ihave #Hreq0 : isServerReqM E.authOn s E { ρ with wait := γw } $$ []
+    · rw [← hCon]; iexact Hreq
+    ihave #Hrd0 : isServerReadM E.authOn s E γr $$ []
+    · rw [← hCon]; iexact Hrd
     ihave Hcred0 := HNR
     imod Hcred0 with #Hcred
     imod HP $$ %({ ρ with wait := γw } : ReqNames) [] with HP

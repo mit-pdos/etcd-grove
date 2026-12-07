@@ -1,0 +1,557 @@
+// Independent review (2026-12-06) of proto.MarshalIRR.spec's strengthened error arm
+// (branch p2-a3/2026-12-06; commits 8b72e4b881, 8e28eac81e):
+//
+//	⌜err ≠ nil ∧ ¬ apply.irrUtf8Ok rq⌝ ∗ applyErrIs err ∗ notCtxTree err ∗ ⌜proto.marshalErrIs err⌝ ∗
+//	v3rpc.errMsgP err proto.marshalErrMsg
+//
+// protobuf-go v1.36.12, etcd at the fork's a86c6b48653c (etc/goose.py's etcd pin).
+// Run: GOTOOLCHAIN=go1.27.3 go test -v -count=1 ./...
+package marshalerrarm
+
+import (
+	"context"
+	stderrors "errors"
+	"fmt"
+	"math/rand"
+	"reflect"
+	"sort"
+	"strings"
+	"testing"
+	"unicode/utf8"
+
+	pb "go.etcd.io/etcd/api/v3/etcdserverpb"
+	"go.etcd.io/etcd/api/v3/v3rpc/rpctypes"
+	"go.etcd.io/etcd/server/v3/auth"
+	"go.etcd.io/etcd/server/v3/etcdserver/api/membership"
+	"go.etcd.io/etcd/server/v3/etcdserver/errors"
+	"go.etcd.io/etcd/server/v3/etcdserver/version"
+	"go.etcd.io/etcd/server/v3/lease"
+	"go.etcd.io/etcd/server/v3/storage/mvcc"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/reflect/protoreflect"
+	"google.golang.org/protobuf/types/dynamicpb"
+)
+
+// irrStrings of IrrModel.lean (the model's string positions), plus DowngradeVersionTestRequest.ver,
+// which irrUtf8Ok handles by requiring downgradeVersionTest = false.
+var modelStrings = map[string]bool{
+	"etcdserverpb.RequestHeader.username":                 true,
+	"etcdserverpb.InternalAuthenticateRequest.name":       true,
+	"etcdserverpb.InternalAuthenticateRequest.password":   true,
+	"etcdserverpb.InternalAuthenticateRequest.simple_token": true,
+	"etcdserverpb.AuthUserAddRequest.name":                true,
+	"etcdserverpb.AuthUserAddRequest.password":            true,
+	"etcdserverpb.AuthUserAddRequest.hashedPassword":      true,
+	"etcdserverpb.AuthUserDeleteRequest.name":             true,
+	"etcdserverpb.AuthUserGetRequest.name":                true,
+	"etcdserverpb.AuthUserChangePasswordRequest.name":     true,
+	"etcdserverpb.AuthUserChangePasswordRequest.password": true,
+	"etcdserverpb.AuthUserChangePasswordRequest.hashedPassword": true,
+	"etcdserverpb.AuthUserGrantRoleRequest.user":          true,
+	"etcdserverpb.AuthUserGrantRoleRequest.role":          true,
+	"etcdserverpb.AuthUserRevokeRoleRequest.name":         true,
+	"etcdserverpb.AuthUserRevokeRoleRequest.role":         true,
+	"etcdserverpb.AuthRoleAddRequest.name":                true,
+	"etcdserverpb.AuthRoleDeleteRequest.role":             true,
+	"etcdserverpb.AuthRoleGetRequest.role":                true,
+	"etcdserverpb.AuthRoleGrantPermissionRequest.name":    true,
+	"etcdserverpb.AuthRoleRevokePermissionRequest.role":   true,
+	"membershippb.ClusterVersionSetRequest.ver":           true,
+	"membershippb.Attributes.name":                        true,
+	"membershippb.Attributes.client_urls":                 true,
+	"membershippb.DowngradeInfoSetRequest.ver":            true,
+	"etcdserverpb.DowngradeVersionTestRequest.ver":        true, // irrUtf8Ok: downgradeVersionTest = false
+}
+
+type strPos struct {
+	path []protoreflect.FieldDescriptor // from InternalRaftRequest to the string field
+}
+
+func (p strPos) leaf() protoreflect.FieldDescriptor { return p.path[len(p.path)-1] }
+func (p strPos) String() string {
+	var s []string
+	for _, f := range p.path {
+		s = append(s, string(f.Name()))
+	}
+	return strings.Join(s, ".")
+}
+
+// walk finds every string field reachable from md (first path to each, BFS), and reports every
+// message that is not proto3, every map field and every extension range.
+func walk(t *testing.T, root protoreflect.MessageDescriptor) []strPos {
+	type item struct {
+		md   protoreflect.MessageDescriptor
+		path []protoreflect.FieldDescriptor
+	}
+	seen := map[protoreflect.FullName]bool{root.FullName(): true}
+	q := []item{{root, nil}}
+	var out []strPos
+	for len(q) > 0 {
+		it := q[0]
+		q = q[1:]
+		if it.md.Syntax() != protoreflect.Proto3 {
+			t.Errorf("non-proto3 message reachable: %s (%v)", it.md.FullName(), it.md.Syntax())
+		}
+		if it.md.ExtensionRanges().Len() > 0 {
+			t.Errorf("extension ranges in %s", it.md.FullName())
+		}
+		fs := it.md.Fields()
+		for i := 0; i < fs.Len(); i++ {
+			fd := fs.Get(i)
+			p := append(append([]protoreflect.FieldDescriptor{}, it.path...), fd)
+			if fd.IsMap() {
+				t.Errorf("map field reachable: %s", fd.FullName())
+			}
+			switch fd.Kind() {
+			case protoreflect.StringKind:
+				out = append(out, strPos{p})
+			case protoreflect.MessageKind, protoreflect.GroupKind:
+				if !seen[fd.Message().FullName()] {
+					seen[fd.Message().FullName()] = true
+					q = append(q, item{fd.Message(), p})
+				}
+			}
+		}
+	}
+	t.Logf("%d message types reachable from %s", len(seen), root.FullName())
+	return out
+}
+
+func irrDesc() protoreflect.MessageDescriptor {
+	return (&pb.InternalRaftRequest{}).ProtoReflect().Descriptor()
+}
+
+// TestStringPositions: check 1, the model's string positions are every string field of the request.
+func TestStringPositions(t *testing.T) {
+	ps := walk(t, irrDesc())
+	found := map[string]bool{}
+	for _, p := range ps {
+		fn := string(p.leaf().FullName())
+		found[fn] = true
+		card := "singular"
+		if p.leaf().IsList() {
+			card = "repeated"
+		}
+		t.Logf("string field %-60s %-8s %v  via %s", fn, card, p.leaf().Syntax(), p)
+		if !modelStrings[fn] {
+			t.Errorf("string field NOT in irrStrings: %s (via %s)", fn, p)
+		}
+	}
+	for fn := range modelStrings {
+		if !found[fn] {
+			t.Errorf("irrStrings names %s, which is no string field of the request", fn)
+		}
+	}
+	t.Logf("%d string fields reachable; model lists %d", len(found), len(modelStrings))
+}
+
+// set builds, in m, the path p with the leaf set to s (a repeated leaf: ["ok", s]).
+func set(m protoreflect.Message, p strPos, s string) {
+	for _, fd := range p.path[:len(p.path)-1] {
+		if fd.IsList() {
+			l := m.Mutable(fd).List()
+			e := l.NewElement()
+			l.Append(e)
+			m = e.Message()
+		} else {
+			m = m.Mutable(fd).Message()
+		}
+	}
+	leaf := p.leaf()
+	if leaf.IsList() {
+		l := m.Mutable(leaf).List()
+		l.Append(protoreflect.ValueOfString("ok"))
+		l.Append(protoreflect.ValueOfString(s))
+	} else {
+		m.Set(leaf, protoreflect.ValueOfString(s))
+	}
+}
+
+var invalids = []string{"\xff", "a\x80b", "\xc0\x80", "\xed\xa0\x80", "\xf4\x90\x80\x80", "\xe6\x97"}
+var valids = []string{"", "ok", "héllo", "日本", "\U0010FFFF", "\x00"}
+
+// TestEachPositionFails: check 1, every string position, invalid fails and valid succeeds, on
+// the generated message (fast path) and on dynamicpb over the same descriptor (reflective path).
+func TestEachPositionFails(t *testing.T) {
+	ps := walk(t, irrDesc())
+	for _, p := range ps {
+		for _, bad := range invalids {
+			// fast path: the generated *pb.InternalRaftRequest
+			r := &pb.InternalRaftRequest{}
+			set(r.ProtoReflect(), p, bad)
+			_, err := proto.Marshal(r)
+			if err == nil || fmt.Sprintf("%T", err) != "impl.errInvalidUTF8" {
+				t.Errorf("fast %s=%q: err %T %v", p, bad, err, err)
+			}
+			// reflective path
+			d := dynamicpb.NewMessage(irrDesc())
+			set(d, p, bad)
+			_, err = proto.Marshal(d)
+			if err == nil || fmt.Sprintf("%T", err) != "*errors.prefixError" ||
+				!strings.Contains(err.Error(), string(p.leaf().FullName())) {
+				t.Errorf("slow %s=%q: err %T %v", p, bad, err, err)
+			}
+		}
+		for _, good := range valids {
+			r := &pb.InternalRaftRequest{}
+			set(r.ProtoReflect(), p, good)
+			bs, err := proto.Marshal(r)
+			if err != nil {
+				t.Errorf("fast %s=%q valid: %v", p, good, err)
+			}
+			var back pb.InternalRaftRequest
+			if err := proto.Unmarshal(bs, &back); err != nil || !proto.Equal(&back, r) {
+				t.Errorf("fast %s=%q valid: round trip %v", p, good, err)
+			}
+			d := dynamicpb.NewMessage(irrDesc())
+			set(d, p, good)
+			if _, err := proto.Marshal(d); err != nil {
+				t.Errorf("slow %s=%q valid: %v", p, good, err)
+			}
+		}
+	}
+	t.Logf("%d positions x %d invalid x 2 paths fail; x %d valid succeed", len(ps), len(invalids), len(valids))
+}
+
+// TestBytesNotChecked: a request with every string field valid and every bytes field (keys,
+// values, range ends, permission keys, compare values, nested txn, unknown fields) invalid
+// UTF-8 marshals: only string fields are validated.
+func TestBytesNotChecked(t *testing.T) {
+	bad := []byte("\xff\xfe")
+	put := &pb.PutRequest{Key: bad, Value: bad}
+	inner := &pb.TxnRequest{
+		Compare: []*pb.Compare{{Key: bad, RangeEnd: bad, TargetUnion: &pb.Compare_Value{Value: bad}}},
+		Success: []*pb.RequestOp{{Request: &pb.RequestOp_RequestPut{RequestPut: put}}},
+	}
+	r := &pb.InternalRaftRequest{
+		Header:      &pb.RequestHeader{Username: "root"},
+		Range:       &pb.RangeRequest{Key: bad, RangeEnd: bad},
+		Put:         put,
+		DeleteRange: &pb.DeleteRangeRequest{Key: bad, RangeEnd: bad},
+		Txn: &pb.TxnRequest{
+			Compare: []*pb.Compare{{Key: bad, RangeEnd: bad, TargetUnion: &pb.Compare_Value{Value: bad}}},
+			Success: []*pb.RequestOp{{Request: &pb.RequestOp_RequestTxn{RequestTxn: inner}}},
+			Failure: []*pb.RequestOp{{Request: &pb.RequestOp_RequestRange{RequestRange: &pb.RangeRequest{Key: bad}}}},
+		},
+		AuthRoleRevokePermission: &pb.AuthRoleRevokePermissionRequest{Role: "r", Key: bad, RangeEnd: bad},
+		LeaseCheckpoint:          &pb.LeaseCheckpointRequest{Checkpoints: []*pb.LeaseCheckpoint{nil, {ID: 1}}},
+	}
+	r.ProtoReflect().SetUnknown(protoreflect.RawFields([]byte{0x9a, 0x05, 0x02, 0xff, 0xfe})) // field 83, bytes "\xff\xfe"
+	if _, err := proto.Marshal(r); err != nil {
+		t.Fatalf("bytes fields are not checked, yet: %v", err)
+	}
+	t.Logf("all bytes fields invalid UTF-8 (and a nil checkpoint, unknown bytes): Marshal ok")
+}
+
+// The keys of v3rpc's toGRPCErrorMap (server/v3/etcdserver/api/v3rpc/util.go:35-96), verbatim.
+var toGRPCErrorMap = map[error]error{
+	membership.ErrIDRemoved:           rpctypes.ErrGRPCMemberNotFound,
+	membership.ErrIDNotFound:          rpctypes.ErrGRPCMemberNotFound,
+	membership.ErrIDExists:            rpctypes.ErrGRPCMemberExist,
+	membership.ErrPeerURLexists:       rpctypes.ErrGRPCPeerURLExist,
+	membership.ErrMemberNotLearner:    rpctypes.ErrGRPCMemberNotLearner,
+	membership.ErrTooManyLearners:     rpctypes.ErrGRPCTooManyLearners,
+	errors.ErrNotEnoughStartedMembers: rpctypes.ErrMemberNotEnoughStarted,
+	errors.ErrLearnerNotReady:         rpctypes.ErrGRPCLearnerNotReady,
+
+	mvcc.ErrCompacted:         rpctypes.ErrGRPCCompacted,
+	mvcc.ErrFutureRev:         rpctypes.ErrGRPCFutureRev,
+	errors.ErrRequestTooLarge: rpctypes.ErrGRPCRequestTooLarge,
+	errors.ErrNoSpace:         rpctypes.ErrGRPCNoSpace,
+	errors.ErrTooManyRequests: rpctypes.ErrTooManyRequests,
+
+	errors.ErrNoLeader:                   rpctypes.ErrGRPCNoLeader,
+	errors.ErrNotLeader:                  rpctypes.ErrGRPCNotLeader,
+	errors.ErrLeaderChanged:              rpctypes.ErrGRPCLeaderChanged,
+	errors.ErrCanceled:                   rpctypes.ErrGRPCCanceled,
+	errors.ErrStopped:                    rpctypes.ErrGRPCStopped,
+	errors.ErrTimeout:                    rpctypes.ErrGRPCTimeout,
+	errors.ErrTimeoutDueToLeaderFail:     rpctypes.ErrGRPCTimeoutDueToLeaderFail,
+	errors.ErrTimeoutDueToConnectionLost: rpctypes.ErrGRPCTimeoutDueToConnectionLost,
+	errors.ErrTimeoutWaitAppliedIndex:    rpctypes.ErrGRPCTimeoutWaitAppliedIndex,
+	errors.ErrUnhealthy:                  rpctypes.ErrGRPCUnhealthy,
+	errors.ErrKeyNotFound:                rpctypes.ErrGRPCKeyNotFound,
+	errors.ErrCorrupt:                    rpctypes.ErrGRPCCorrupt,
+	errors.ErrBadLeaderTransferee:        rpctypes.ErrGRPCBadLeaderTransferee,
+
+	errors.ErrClusterVersionUnavailable:      rpctypes.ErrGRPCClusterVersionUnavailable,
+	errors.ErrWrongDowngradeVersionFormat:    rpctypes.ErrGRPCWrongDowngradeVersionFormat,
+	version.ErrInvalidDowngradeTargetVersion: rpctypes.ErrGRPCInvalidDowngradeTargetVersion,
+	version.ErrDowngradeInProcess:            rpctypes.ErrGRPCDowngradeInProcess,
+	version.ErrNoInflightDowngrade:           rpctypes.ErrGRPCNoInflightDowngrade,
+
+	lease.ErrLeaseNotFound:    rpctypes.ErrGRPCLeaseNotFound,
+	lease.ErrLeaseExists:      rpctypes.ErrGRPCLeaseExist,
+	lease.ErrLeaseTTLTooLarge: rpctypes.ErrGRPCLeaseTTLTooLarge,
+
+	auth.ErrRootUserNotExist:     rpctypes.ErrGRPCRootUserNotExist,
+	auth.ErrRootRoleNotExist:     rpctypes.ErrGRPCRootRoleNotExist,
+	auth.ErrUserAlreadyExist:     rpctypes.ErrGRPCUserAlreadyExist,
+	auth.ErrUserEmpty:            rpctypes.ErrGRPCUserEmpty,
+	auth.ErrUserNotFound:         rpctypes.ErrGRPCUserNotFound,
+	auth.ErrRoleAlreadyExist:     rpctypes.ErrGRPCRoleAlreadyExist,
+	auth.ErrRoleNotFound:         rpctypes.ErrGRPCRoleNotFound,
+	auth.ErrRoleEmpty:            rpctypes.ErrGRPCRoleEmpty,
+	auth.ErrAuthFailed:           rpctypes.ErrGRPCAuthFailed,
+	auth.ErrPermissionNotGiven:   rpctypes.ErrGRPCPermissionNotGiven,
+	auth.ErrPermissionDenied:     rpctypes.ErrGRPCPermissionDenied,
+	auth.ErrRoleNotGranted:       rpctypes.ErrGRPCRoleNotGranted,
+	auth.ErrPermissionNotGranted: rpctypes.ErrGRPCPermissionNotGranted,
+	auth.ErrAuthNotEnabled:       rpctypes.ErrGRPCAuthNotEnabled,
+	auth.ErrInvalidAuthToken:     rpctypes.ErrGRPCInvalidAuthToken,
+	auth.ErrInvalidAuthMgmt:      rpctypes.ErrGRPCInvalidAuthMgmt,
+	auth.ErrAuthOldRevision:      rpctypes.ErrGRPCAuthOldRevision,
+
+	context.Canceled:         rpctypes.ErrGRPCCanceled,
+	context.DeadlineExceeded: rpctypes.ErrGRPCDeadlineExceeded,
+}
+
+// togRPCError, util.go:98-108, verbatim (unexported upstream).
+func togRPCError(err error) error {
+	if stderrors.Is(err, context.Canceled) || stderrors.Is(err, context.DeadlineExceeded) {
+		return err
+	}
+	grpcErr, ok := toGRPCErrorMap[err]
+	if !ok {
+		return status.Error(codes.Unknown, err.Error())
+	}
+	return grpcErr
+}
+
+// proto.marshalErrMsg of MarshalIRR.lean.
+func marshalErrMsg(m string) bool {
+	return m == "string field contains invalid UTF-8" || strings.HasPrefix(m, "proto:")
+}
+
+func realErrors(t *testing.T) map[string]error {
+	// Fast path: what etcd's processInternalRaftRequestOnce gets (v3_server.go:1127) for a
+	// Header.Username that is not valid UTF-8.
+	_, fast := proto.Marshal(&pb.InternalRaftRequest{Header: &pb.RequestHeader{Username: "\xff"},
+		Put: &pb.PutRequest{Key: []byte("k")}})
+	_, fast2 := proto.Marshal(&pb.InternalRaftRequest{AuthUserAdd: &pb.AuthUserAddRequest{Name: "\xc0"}})
+	// Reflective path: the same request, through dynamicpb (no fast-path methods).
+	d := dynamicpb.NewMessage(irrDesc())
+	h := d.Mutable(irrDesc().Fields().ByName("header")).Message()
+	h.Set(h.Descriptor().Fields().ByName("username"), protoreflect.ValueOfString("\xff"))
+	_, slow := proto.Marshal(d)
+	d2 := dynamicpb.NewMessage(irrDesc())
+	set(d2, walkOne(t, "membershippb.Attributes.client_urls"), "\xff")
+	_, slow2 := proto.Marshal(d2)
+	return map[string]error{"fast": fast, "fast2": fast2, "slow": slow, "slow2": slow2}
+}
+
+func walkOne(t *testing.T, fn string) strPos {
+	for _, p := range walk(t, irrDesc()) {
+		if string(p.leaf().FullName()) == fn {
+			return p
+		}
+	}
+	t.Fatalf("no %s", fn)
+	return strPos{}
+}
+
+var errorStringT = reflect.TypeOf(stderrors.New("x"))
+
+// TestErrorProperties: checks 2 and 3.
+func TestErrorProperties(t *testing.T) {
+	errs := realErrors(t)
+	names := []string{"fast", "fast2", "slow", "slow2"}
+	var sentinel error
+	for _, n := range names {
+		err := errs[n]
+		if err == nil {
+			t.Fatalf("%s: nil", n)
+		}
+		rt := reflect.TypeOf(err)
+		t.Logf("%s: %%T=%T kind=%v pkg=%q msg=%q", n, err, rt.Kind(), pkgOf(rt), err.Error())
+		// marshalErrIs
+		switch rt.Kind() {
+		case reflect.Struct:
+			if rt.NumField() != 0 || rt.String() != "impl.errInvalidUTF8" ||
+				!reflect.ValueOf(err).IsZero() {
+				t.Errorf("%s: struct error not errInvalidUTF8{}", n)
+			}
+			if err != errs["fast"] {
+				t.Errorf("%s: two errInvalidUTF8{} differ under ==", n)
+			}
+		case reflect.Pointer:
+			if rt == errorStringT {
+				t.Errorf("%s: pointer to errors.errorString", n)
+			}
+			if rt.Elem().Name() != "prefixError" || pkgOf(rt) != "google.golang.org/protobuf/internal/errors" {
+				t.Errorf("%s: unexpected pointer type %v", n, rt)
+			}
+		default:
+			t.Errorf("%s: kind %v: marshalErrIs false", n, rt.Kind())
+		}
+		// marshalErrMsg, stable
+		if !marshalErrMsg(err.Error()) || err.Error() != err.Error() {
+			t.Errorf("%s: Error() %q fails marshalErrMsg", n, err.Error())
+		}
+		// unwrap chain
+		chain := []error{err}
+		for e := stderrors.Unwrap(err); e != nil; e = stderrors.Unwrap(e) {
+			chain = append(chain, e)
+		}
+		var desc []string
+		for _, e := range chain {
+			desc = append(desc, fmt.Sprintf("%T(%q)", e, e.Error()))
+			// plainErrNode: no As, GRPCStatus, Format; also no Is (so no node matches by method)
+			for _, m := range []string{"As", "GRPCStatus", "Format", "Is"} {
+				if _, ok := reflect.TypeOf(e).MethodByName(m); ok {
+					t.Errorf("%s: node %T has method %s", n, e, m)
+				}
+			}
+			if _, ok := e.(interface{ Unwrap() []error }); ok {
+				t.Errorf("%s: node %T has Unwrap() []error", n, e)
+			}
+		}
+		t.Logf("%s: chain %s", n, strings.Join(desc, " -> "))
+		if len(chain) != 2 {
+			t.Errorf("%s: chain length %d, want 2", n, len(chain))
+		}
+		last := chain[len(chain)-1]
+		if reflect.TypeOf(last) != errorStringT || last.Error() != "protobuf error" {
+			t.Errorf("%s: chain ends at %T %q", n, last, last.Error())
+		}
+		if sentinel == nil {
+			sentinel = last
+		} else if sentinel != last {
+			t.Errorf("%s: sentinel differs from fast path's", n)
+		}
+		// no context error in the tree
+		if stderrors.Is(err, context.Canceled) || stderrors.Is(err, context.DeadlineExceeded) {
+			t.Errorf("%s: errors.Is a context error", n)
+		}
+		for _, e := range chain {
+			if e == context.Canceled || e == context.DeadlineExceeded {
+				t.Errorf("%s: node == context error", n)
+			}
+		}
+		// etcd's error variables: neither ==, nor errors.Is, nor a map hit
+		hits := 0
+		for k := range toGRPCErrorMap {
+			if err == k || stderrors.Is(err, k) || stderrors.Is(k, err) {
+				t.Errorf("%s: matches etcd error %v", n, k)
+				hits++
+			}
+		}
+		if _, ok := toGRPCErrorMap[err]; ok {
+			t.Errorf("%s: toGRPCErrorMap hit", n)
+		}
+		// grpc's status: none in it
+		if _, ok := status.FromError(err); ok {
+			t.Errorf("%s: status.FromError ok", n)
+		}
+		// togRPCError: codes.Unknown with the message
+		g := togRPCError(err)
+		st, ok := status.FromError(g)
+		if !ok || st.Code() != codes.Unknown || st.Message() != err.Error() {
+			t.Errorf("%s: togRPCError -> %v", n, g)
+		}
+		if !utf8.ValidString(err.Error()) {
+			t.Errorf("%s: message not valid UTF-8", n)
+		}
+		t.Logf("%s: togRPCError -> code=%v desc=%q; etcd-error matches=%d", n, st.Code(), st.Message(), hits)
+	}
+	// The types of the map's keys (for marshalErrIs's "not *errors.errorString" disjunct).
+	types := map[string]int{}
+	for k := range toGRPCErrorMap {
+		types[fmt.Sprintf("%T", k)]++
+	}
+	var ks []string
+	for k, c := range types {
+		ks = append(ks, fmt.Sprintf("%s x%d", k, c))
+	}
+	sort.Strings(ks)
+	t.Logf("toGRPCErrorMap key types: %v", ks)
+}
+
+func pkgOf(t reflect.Type) string {
+	if t.Kind() == reflect.Pointer {
+		return t.Elem().PkgPath()
+	}
+	return t.PkgPath()
+}
+
+// --- utf8Valid (Proof/unicode/utf8/Valid.lean) against Go's utf8.ValidString ---
+
+func utf8Lead(n byte) (int, byte, byte, bool) {
+	switch {
+	case 0xC2 <= n && n <= 0xDF:
+		return 1, 0x80, 0xBF, true
+	case n == 0xE0:
+		return 2, 0xA0, 0xBF, true
+	case 0xE1 <= n && n <= 0xEC:
+		return 2, 0x80, 0xBF, true
+	case n == 0xED:
+		return 2, 0x80, 0x9F, true
+	case 0xEE <= n && n <= 0xEF:
+		return 2, 0x80, 0xBF, true
+	case n == 0xF0:
+		return 3, 0x90, 0xBF, true
+	case 0xF1 <= n && n <= 0xF3:
+		return 3, 0x80, 0xBF, true
+	case n == 0xF4:
+		return 3, 0x80, 0x8F, true
+	}
+	return 0, 0, 0, false
+}
+
+func cont(c byte) bool { return 0x80 <= c && c <= 0xBF }
+
+// utf8ValidB, transcribed from Valid.lean:31-43.
+func utf8ValidB(s []byte) bool {
+	for len(s) > 0 {
+		b := s[0]
+		if b < 0x80 {
+			s = s[1:]
+			continue
+		}
+		k, lo, hi, ok := utf8Lead(b)
+		if !ok || len(s) < k+1 || s[1] < lo || s[1] > hi {
+			return false
+		}
+		for i := 2; i <= k; i++ {
+			if !cont(s[i]) {
+				return false
+			}
+		}
+		s = s[k+1:]
+	}
+	return true
+}
+
+func TestUtf8ValidMatchesGo(t *testing.T) {
+	n := 0
+	buf := make([]byte, 3)
+	for l := 0; l <= 3; l++ {
+		max := 1 << (8 * l)
+		for x := 0; x < max; x++ {
+			for i := 0; i < l; i++ {
+				buf[i] = byte(x >> (8 * i))
+			}
+			s := buf[:l]
+			if utf8ValidB(s) != utf8.Valid(s) {
+				t.Fatalf("differ at %x", s)
+			}
+			n++
+		}
+	}
+	rng := rand.New(rand.NewSource(1))
+	alphabet := []byte{0x00, 0x41, 0x7f, 0x80, 0x8f, 0x90, 0x9f, 0xa0, 0xbf, 0xc0, 0xc1, 0xc2, 0xdf, 0xe0, 0xe1, 0xec, 0xed, 0xee, 0xef, 0xf0, 0xf1, 0xf3, 0xf4, 0xf5, 0xff}
+	for i := 0; i < 5_000_000; i++ {
+		l := 4 + rng.Intn(6)
+		s := make([]byte, l)
+		for j := range s {
+			s[j] = alphabet[rng.Intn(len(alphabet))]
+		}
+		if utf8ValidB(s) != utf8.Valid(s) {
+			t.Fatalf("differ at %x", s)
+		}
+		n++
+	}
+	t.Logf("utf8ValidB == utf8.Valid on %d strings (all of length <= 3, 5M random of length 4-9)", n)
+}

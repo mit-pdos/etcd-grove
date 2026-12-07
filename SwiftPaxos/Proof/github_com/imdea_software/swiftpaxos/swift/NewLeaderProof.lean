@@ -52,7 +52,7 @@ namespace Perennial.github_com.imdea_software.swiftpaxos
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode Net Dsv
 
 attribute [local instance] netShaExts netShaExtsSemantics netShaExtsInterp
-  GooseGlobalGS.gooseInvGS netShaExts_has netShaExts_hasSha256
+  GooseGlobalGS.gooseInvGS netShaExts_has netShaExts_hasSha256 netShaExts_hasClock
 
 section defs
 variable [go_gctx : GoGlobalContext]
@@ -593,6 +593,7 @@ theorem swift.Replica.handleNewLeader.wp_proofN (rp : Loc) (γ : sp.Names) (γc 
   iapply swift.nlHide_intro
   iintro #IH
   wp_start as ⟨HI, #Hl, #Hmok⟩
+  imod machineClockLb_min with #Hmclk
   ihave #Hl2 := Hl
   iStructNamedPrefix Hl2 "ML"
   ihave ⟨%ld, %v, %M0, %bs, %hd, %w, Hrun, Hop⟩ := (swift.runInvR_open rp γ γc γm x s).1 $$ HI
@@ -770,7 +771,7 @@ theorem swift.Replica.handleNewLeader.wp_proofN (rp : Loc) (γ : sp.Names) (γc 
   icases Hrf with ⟨%t, %fq, %rc, %nl, %bsN, %ppsl, %pp, Ft, FFQ, Frc, Fnl, Fbs, Hnl, FPP, Hpp,
     %Hpp, %Hnlr⟩
   ihave #Htm1 := swift.time_init $$ Hpkg
-  wp_apply wp_Now $$ [$Htm1] as %tn Htn
+  wp_apply (wp_Now _) $$ [$Hmclk $Htm1] as %tn Htn
   try wp_auto
   -- 6. the ack `&MNewLeaderAckN{r.Id, r.ballot, r.cballot}` and `fillNewLeaderAckN`
   try wp_auto

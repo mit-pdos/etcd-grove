@@ -212,7 +212,7 @@ refuses is the model's log of no committed prefix. -/
 def certPreW (E : AEnv GF) (c : Chain) (rq : IRRModel) (log : mvcc.Log) (X : Outcome → Prop) :
     IProp GF :=
   iprop(□ ∀ oc : Outcome, ⌜chainStep backendStep c rq log oc ∧ X oc⌝ -∗
-    E.Nx (oc.logAfter log))
+    E.Nx (oc.logAfter log) ∗ E.NxT (oc.logAfter log))
 
 instance certPreW_persistent (E : AEnv GF) (c : Chain) (rq : IRRModel) (log : mvcc.Log)
     (X : Outcome → Prop) : Persistent (certPreW E c rq log X) := by

@@ -46,6 +46,8 @@ theorem getRequestType.wp_proof : getRequestType.spec (GF := GF) (hG := hG) := b
   ihave %h3 := apply.optReqIs_nil l3 rq.txn _ apply.txnIs_nn $$ H3
   have e3 : rq.txn.isSome = !decide (l3 = null) := by
     cases hc : rq.txn <;> simp_all
+  ihave ⟨H4, -⟩ := apply.optReqIs_sep l4 rq.compaction apply.compactionIs
+    (fun c _ => apply.compactionPhysIs c) $$ H4
   ihave %h4 := apply.optReqIs_nil l4 rq.compaction _ apply.compactionIs_nn $$ H4
   have e4 : rq.compaction.isSome = !decide (l4 = null) := by
     cases hc : rq.compaction <;> simp_all
@@ -61,14 +63,17 @@ theorem getRequestType.wp_proof : getRequestType.spec (GF := GF) (hG := hG) := b
   ihave %h8 := apply.optReqIs_nil l8 rq.leaseCheckpoint _ apply.leaseCheckpointIs_nn $$ H8
   have e8 : rq.leaseCheckpoint.isSome = !decide (l8 = null) := by
     cases hc : rq.leaseCheckpoint <;> simp_all
+  ihave H9 := apply.presentUfIs_present _ _ _ $$ H9
   iunfold apply.presentIs at H9
   icases H9 with %h9
   have e9 : rq.authEnable = !decide (l9 = null) := by
     cases hc : rq.authEnable <;> simp_all
+  ihave H10 := apply.presentUfIs_present _ _ _ $$ H10
   iunfold apply.presentIs at H10
   icases H10 with %h10
   have e10 : rq.authDisable = !decide (l10 = null) := by
     cases hc : rq.authDisable <;> simp_all
+  ihave H11 := apply.presentUfIs_present _ _ _ $$ H11
   iunfold apply.presentIs at H11
   icases H11 with %h11
   have e11 : rq.authStatus = !decide (l11 = null) := by
@@ -94,10 +99,12 @@ theorem getRequestType.wp_proof : getRequestType.spec (GF := GF) (hG := hG) := b
   ihave %h18 := apply.optReqIs_nil l18 rq.authUserRevokeRole _ apply.authUserRevokeRoleIs_nn $$ H18
   have e18 : rq.authUserRevokeRole.isSome = !decide (l18 = null) := by
     cases hc : rq.authUserRevokeRole <;> simp_all
+  ihave H19 := apply.presentUfIs_present _ _ _ $$ H19
   iunfold apply.presentIs at H19
   icases H19 with %h19
   have e19 : rq.authUserList = !decide (l19 = null) := by
     cases hc : rq.authUserList <;> simp_all
+  ihave H20 := apply.presentUfIs_present _ _ _ $$ H20
   iunfold apply.presentIs at H20
   icases H20 with %h20
   have e20 : rq.authRoleList = !decide (l20 = null) := by
@@ -126,6 +133,7 @@ theorem getRequestType.wp_proof : getRequestType.spec (GF := GF) (hG := hG) := b
   ihave %h28 := apply.optReqIs_nil l28 rq.downgradeInfoSet _ apply.downgradeInfoSetIs_nn $$ H28
   have e28 : rq.downgradeInfoSet.isSome = !decide (l28 = null) := by
     cases hc : rq.downgradeInfoSet <;> simp_all
+  ihave H29 := apply.downgradeVersionTestIs_present _ _ $$ H29
   iunfold apply.presentIs at H29
   icases H29 with %h29
   have e29 : rq.downgradeVersionTest = !decide (l29 = null) := by

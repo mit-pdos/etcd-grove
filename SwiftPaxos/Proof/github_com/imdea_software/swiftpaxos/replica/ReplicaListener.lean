@@ -23,7 +23,7 @@ namespace Perennial.github_com.imdea_software.swiftpaxos
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode Net Dsv
 
 attribute [local instance] netShaExts netShaExtsSemantics netShaExtsInterp
-  GooseGlobalGS.gooseInvGS netShaExts_has netShaExts_hasSha256
+  GooseGlobalGS.gooseInvGS netShaExts_has netShaExts_hasSha256 netShaExts_hasClock
 
 section proof
 variable [go_gctx : GoGlobalContext]
@@ -77,6 +77,7 @@ theorem replica.Replica.replicaListener.wp_proof
     replica.Replica.replicaListener.spec (hG := hG) := by
   intro r γ γc γm γw N me rid br k cv cid R done ewsl e
   wp_start as ⟨#Hrep, %Hk, %Hrid, #Hc, #Hkind, Hrd, %Hat, #Hew, %Hewl, He⟩
+  imod machineClockLb_min with #Hmclk
   ihave #Hr := Hrep
   iunfold replica.isReplica at Hr
   icases Hr with ⟨%lg, %cfgp, %tbl, %pc, %fr, %nid, %ents, %γpc, %pwsl, %alsl, %latsl,
@@ -203,7 +204,7 @@ theorem replica.Replica.replicaListener.wp_proof
             wp_apply wp_load_slice_index _ _ _ _ lv Hrid.1 $$ [Hlat] as Hlat
             · iframe Hlat; ipureintro; exact hlv
             ihave #Htm1 := replica.time_init $$ Hpkg
-            wp_apply time.wp_Now $$ [$Htm1] as %tm -
+            wp_apply (time.wp_Now _) $$ [$Hmclk $Htm1] as %tm -
             wp_apply time.Time.wp_UnixNano' as %ns -
             try wp_auto
             wp_apply wp_store_slice_index _ _ _ _ $$ [Hlat] as Hlat
@@ -217,7 +218,7 @@ theorem replica.Replica.replicaListener.wp_proof
               iframe
               ipureintro; simp; omega
             ihave #Htm2 := replica.time_init $$ Hpkg
-            wp_apply time.wp_Now $$ [$Htm2] as %tm2 -
+            wp_apply (time.wp_Now _) $$ [$Hmclk $Htm2] as %tm2 -
             wp_apply time.Time.wp_UnixNano' as %ns2 -
             try wp_auto
             rw [ite_eq_left_of_eq_true _ _ (eq_true ⟨Hrid.1, by omega⟩)]

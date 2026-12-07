@@ -40,7 +40,7 @@ namespace github_com.mit_pdos.etcd_grove.examples.lib.remote.counter
 
 open github_com.mit_pdos.etcd_grove.examples.lib.remote EtcdGrove
 
-attribute [local instance] netExts netExtsSemantics netExtsInterp netExts_hasNet netExts_hasReflect
+attribute [local instance] netExts netExtsSemantics netExtsInterp netExts_hasNet netExts_hasReflect netExts_hasClock
   GooseGlobalGS.gooseInvGS
 
 section boot

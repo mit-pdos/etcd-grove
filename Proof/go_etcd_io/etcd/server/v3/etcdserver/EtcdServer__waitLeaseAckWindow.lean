@@ -114,7 +114,7 @@ local macro "ack_select" : tactic => `(tactic| (
   itrivial))
 
 set_option maxHeartbeats 4000000 in
-theorem EtcdServer.waitLeaseAckWindow.wp_proof
+theorem EtcdServer.waitLeaseAckWindow.wp_proof [HasExt clockExt]
     (hReqT : config.ServerConfig.ReqTimeout.spec (GF := GF) (hG := hG))
     (hW : config.ServerConfig.LeaseLocalAckWindow.spec (GF := GF) (hG := hG)) :
     EtcdServer.waitLeaseAckWindow.spec (GF := GF) (hG := hG) := by
@@ -193,7 +193,8 @@ theorem EtcdServer.waitLeaseAckWindow.wp_proof
   by_cases hc : cf.claim' = claim
   · rw [decide_eq_true hc]
     (try wp_auto)
-    wp_apply time.wp_Since as %d -
+    imod machineClockLb_min with #Hmclk
+    wp_apply (time.wp_Since _) $$ [$Hmclk] as %d -
     (try wp_auto)
     wp_if_destruct <;> first | ack_ret | ack_select
   · rw [decide_eq_false hc]

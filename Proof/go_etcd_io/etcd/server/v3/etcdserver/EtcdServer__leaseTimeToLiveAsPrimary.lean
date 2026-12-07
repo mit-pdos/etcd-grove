@@ -278,7 +278,7 @@ local macro "ttl_found" : tactic => `(tactic| (
 
 attribute [-instance] pure_wp_slice_for_range in
 set_option maxHeartbeats 3200000 in
-theorem EtcdServer.leaseTimeToLiveAsPrimary.wp_proof
+theorem EtcdServer.leaseTimeToLiveAsPrimary.wp_proof [HasExt clockExt]
     (hWai : EtcdServer.waitAppliedIndex.spec (GF := GF) (hG := hG))
     (hF : EtcdServer.leaseFreshRead.spec (GF := GF) (hG := hG))
     (hW : EtcdServer.waitLeaseAckWindow.spec (GF := GF) (hG := hG))

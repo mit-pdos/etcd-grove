@@ -35,7 +35,7 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 set_option maxHeartbeats 2000000 in
-theorem EtcdServer.leaseFreshRead.wp_proof
+theorem EtcdServer.leaseFreshRead.wp_proof [HasExt clockExt]
     (hReqT : config.ServerConfig.ReqTimeout.spec (GF := GF) (hG := hG)) :
     EtcdServer.leaseFreshRead.spec (GF := GF) (hG := hG) := by
   intro s E γr et tm w ctx cd
@@ -52,7 +52,8 @@ theorem EtcdServer.leaseFreshRead.wp_proof
   wp_auto
   wp_apply wp_with_defer as %defer defer
   (try wp_auto)
-  wp_apply _root_.Perennial.time.wp_Now as %c -
+  imod machineClockLb_min with #Hmclk
+  wp_apply (_root_.Perennial.time.wp_Now _) $$ [$Hmclk] as %c -
   (try wp_auto)
   wp_apply hReqT (structFieldRef EtcdServer go!"Cfg" s) et tm as %tmo -
   · iframe #

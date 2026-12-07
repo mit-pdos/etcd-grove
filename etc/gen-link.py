@@ -801,11 +801,17 @@ if ALIAS is None:
 EXTRA_IMPORTS["--k8setcd3"] += ["Proof.k8s_io.apiserver.pkg.storage.etcd3.InProcLinked"]
 # (#26, 2026-11-24) `bytes.Buffer`'s `Write` and `Bytes` proved over Perennial's (`=_root_.Perennial.bytes.*`)
 EXTRA_IMPORTS["--k8setcd3"] += ["Perennial.Proof.bytes.Link"]
+# (#88 W2) the etcd-API workload's checker talks over the net extension: its wire proofs take
+# `net.Conn.Read`/`Write`'s proofs (`=`-callees) and the sections its `HasExt` and protocol names.
+EXTRA_IMPORTS["--etcdapi"] = EXTRA_IMPORTS.get("--etcdapi", []) + ["Net.Proof.net.Conn__Read", "Net.Proof.net.Conn__Write", "Net.Proof.net.Conn__SetWriteDeadline", "Net.Proof.net.Conn__SetReadDeadline", "Perennial.Proof.time.Link", "Perennial.Proof.math.rand.Link", "Net.Proof.net.DialTimeout", "Net.Proof.net.Conn__Close", "Perennial.Proof.sync.Link", "Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.scw.Link", "Proof.github_com.anishathalye.porcupine.Link", "Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.WitnessLaw"]
+EXTS["--etcdapi"] = "[HasExt Net.netExt]"
+PKG_ASMS["--etcdapi"] = "[π : Net.NetProtoGS] [package_sem_net : net.Assumptions] [eg : EtcdGrove.bbolt_etcdapi.EtcdapiGS] [σ : Net.NetSlotGS]"
 EXTRA_IMPORTS["--server"] += ["Proof.bytes.BufferLinked"]
-# (S5 stage A, 2026-12-06) the interim clock axioms and the trust boundary of `leasesNoExpiry`, which
-# the lease's `refresh` and `Remaining` take (`=` callees; `notes/lease-timing-s5.md` §11)
+# (S5 stage A, 2026-12-06; S2 swap, §12) the atomic clock reads (S2's, with the interim drift law) and the
+# trust boundary of `leasesNoExpiry`, which the lease's `refresh` and `Remaining` take (`=` callees;
+# `notes/lease-timing-s5.md` §11-§12)
 for _m in ["--server"]:
-    EXTRA_IMPORTS.setdefault(_m, []).extend(["Proof.time.NowAtomicInterim", "Proof.time.UntilAtomicInterim", "Proof.time.ClockDriftInterim", "Proof.time.AddMonoInterim",
+    EXTRA_IMPORTS.setdefault(_m, []).extend(["Proof.time.ClockAtomicLinked", "Proof.time.AddMonoInterim",
                                               "Proof.go_etcd_io.etcd.server.v3.lease.LeasesNoExpiryUntil"])
 # (S5 stage B, 2026-12-06) `math/bits.Mul64` (Perennial's, an `=` callee) and the interim `Div64` axiom,
 # which `ServerConfig.LeaseLocalAckWindow` takes (`notes/perennial-changes.md`)
@@ -988,7 +994,7 @@ if ALIAS:
 # in non-atomic invariants (`Shared.lean`) of iris-lean's camera `NaInvG GF`, not yet in
 # Perennial's `allG`: their sections assume the instance (`notes/STATUS.md`, "Porcupine").
 NA_MODES = {"--porcupine", "--porcupine-dag", "--lintest", "--perclient", "--lintest-counter", "--lintest-logkv", "--lintest-logkvcompact", "--lintest-logkvsnap", "--lintest-logkvrw", "--lintest-logkvappend", "--linkv3p",
-            "--linkvtxn", "--linkvtxn-main", "--kvwitness", "--k8setcd3"}
+            "--linkvtxn", "--linkvtxn-main", "--kvwitness", "--k8setcd3", "--etcdapi"}
 # The modes whose store's storage model is a `def` made a local instance of the Link (kvreconf's
 # `kvrStorageModel`, `KvrStorage.lean`): its specs are stated at it, and raft's results over any
 # `[StorageModel GF]` are instantiated there.
@@ -1033,7 +1039,7 @@ EXTRA_IMPORTS["--mvccfull"] = ["Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api
                                # (P3, 2026-11-24) `absent`'s `errors.Is` (an `=` callee)
                                "Proof.errors.IsPathErrnoNotExist",
                                # (S5 stage A, 2026-12-06) as `--server`'s
-                               "Proof.time.NowAtomicInterim", "Proof.time.UntilAtomicInterim", "Proof.time.ClockDriftInterim", "Proof.time.AddMonoInterim",
+                               "Proof.time.ClockAtomicLinked", "Proof.time.AddMonoInterim",
                                "Proof.go_etcd_io.etcd.server.v3.lease.LeasesNoExpiryUntil"]
 EXTRA_VARS["--mvccfull"] = ("variable [mvcc_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]\n"
                             "variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]\n")

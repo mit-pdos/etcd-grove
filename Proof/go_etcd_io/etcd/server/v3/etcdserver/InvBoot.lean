@@ -655,11 +655,14 @@ The WAL's slot `wal.bootRes` (since 2026-11-24 without the token `dataDirFresh`,
 subsumes): the configuration's dedicated WAL directory
 the member's (`srvWalDirOf`, under its own `fsExt` root) and that WAL area fresh (`walAreaFresh`:
 what `wal.Create` takes of it), over layer 1's resources; until then the data directory alone, no
-dedicated WAL directory. -/
+dedicated WAL directory. (d6 §13.12.3 step (i), 2026-12-06; ledger) At every link `Lk` and row `Ir` the caller
+gives (`Lk.B`, `∀ γB, Ir γB`), as the `bootstrap.spec*` axioms: until then at `bootOk`'s defaults (`TLink.triv`,
+`fun _ => True`), so the server could not hand `bootstrap` its own link. -/
 def bootstrapContract (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs)
     (γ : SrvRaft) (id : w64) (ctxs : List (List w8)) (N : Nat) (dir : w64 → List GoString) :
     IProp GF :=
-  iprop(□ ({{ ⌜bootCfgOk cfg ∧ bootCfgFresh cfg U ∧ N + 7 + bootWB ≤ backend.wbInit ∧
+  iprop(□ ∀ (Lk : TLink GF) (Ir : backend.BNames → IProp GF),
+      ({{ ⌜bootCfgOk cfg ∧ bootCfgFresh cfg U ∧ N + 7 + bootWB ≤ backend.wbInit ∧
           storage.dbOpensOk⌝ ∗
         -- (sweep repairs 1, L4) a zap logger
         zapLoggerOk cfg.Logger' ∗
@@ -672,10 +675,13 @@ def bootstrapContract (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U :
         bootCfgRO cfg U ∗ memStorRegAuth (∅ : GMap Loc MemStorNamesRec) ∗
         wal.bootRes cfg ∗
         -- (keepfix (c), 2026-11-28) a committed entry of the cluster has a non-zero term (`bootstrap.spec`'s)
-        srvTermPos γ.cl }}
+        srvTermPos γ.cl ∗
+        -- (d6 §13.12.3 step (i), 2026-12-06) the caller's link (its boot part) and row, as `bootstrap.spec`
+        Lk.B ∗ (∀ γB : backend.BNames, Ir γB) }}
       (App (Val (@! bootstrap)) (Val #cfg))
     {{ (b : Loc) (err : GoInterface), RET (PairV #b #err);
-        ⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ bootOk cfg γ id ctxs N dir b }}))
+        ⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗
+          bootOk cfg γ id ctxs N dir b (Lk := Lk) (Ir := Ir) }}))
 
 instance bootstrapContract_persistent (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     (U : BootURLs) (γ : SrvRaft) (id : w64) (ctxs : List (List w8)) (N : Nat)
@@ -690,7 +696,8 @@ other members' peer addresses, not yet served). -/
 def bootstrapContractF (R : IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     (U : BootURLs) (γ : SrvRaft) (id : w64) (ctxs : List (List w8)) (N : Nat)
     (dir : w64 → List GoString) : IProp GF :=
-  iprop(□ ({{ R ∗ ⌜bootCfgOk cfg ∧ bootCfgFresh cfg U ∧ N + 7 + bootWB ≤ backend.wbInit ∧
+  iprop(□ ∀ (Lk : TLink GF) (Ir : backend.BNames → IProp GF),
+      ({{ R ∗ ⌜bootCfgOk cfg ∧ bootCfgFresh cfg U ∧ N + 7 + bootWB ≤ backend.wbInit ∧
           storage.dbOpensOk⌝ ∗
         zapLoggerOk cfg.Logger' ∗
         (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
@@ -698,10 +705,13 @@ def bootstrapContractF (R : IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.Se
         bootCfgRO cfg U ∗ memStorRegAuth (∅ : GMap Loc MemStorNamesRec) ∗
         wal.bootRes cfg ∗
         -- (keepfix (c), 2026-11-28) `bootstrapContract`'s premise (the merge of lean's frame form)
-        srvTermPos γ.cl }}
+        srvTermPos γ.cl ∗
+        -- (d6 §13.12.3 step (i), 2026-12-06) `bootstrapContract`'s link and row
+        Lk.B ∗ (∀ γB : backend.BNames, Ir γB) }}
       (App (Val (@! bootstrap)) (Val #cfg))
     {{ (b : Loc) (err : GoInterface), RET (PairV #b #err);
-        R ∗ (⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ bootOk cfg γ id ctxs N dir b) }}))
+        R ∗ (⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗
+          bootOk cfg γ id ctxs N dir b (Lk := Lk) (Ir := Ir)) }}))
 
 instance bootstrapContractF_persistent (R : IProp GF)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
@@ -721,8 +731,8 @@ theorem bootstrapContractF_of (R : IProp GF) (cfg : go_etcd_io.etcd.server.v3.co
   iunfold bootstrapContract at H
   iunfold bootstrapContractF
   imodintro
-  iintro %Φ !> ⟨HR, Hpre⟩ HΦ
-  iapply H $$ Hpre
+  iintro %Lk %Ir %Φ !> ⟨HR, Hpre⟩ HΦ
+  iapply H $$ %Lk %Ir Hpre
   iintro !> %b %err Hpost
   iapply HΦ
   iframe

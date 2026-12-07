@@ -68,7 +68,7 @@ theorem EtcdServer.RoleGrantPermission.wp_proof : EtcdServer.RoleGrantPermission
   ipersist DowngradeVersionTest
   ihave #HirrNo : irrNoHdrIs «$a1_ptr» (irrRoleGrantPermission name w) $$ []
   · iunfold irrNoHdrIs
-    simp only [irrRoleGrantPermission, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.irrField]
+    simp only [irrRoleGrantPermission, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.downgradeVersionTestIs, apply.presentUfIs, apply.irrField]
     isplitr
     · ipureintro; exact Hirrn
     isplitr

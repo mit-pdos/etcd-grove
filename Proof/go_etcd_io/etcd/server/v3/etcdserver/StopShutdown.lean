@@ -485,7 +485,7 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   icases Hki with ⟨-, -, #Hrl, #Hks, %Hwit, -⟩
   -- (keepfix (c)) a committed entry's term is not 0 (the stop commit's hook keeps `metaTMR`)
   ihave #Htp := srvRaftLogInv_termPos hTP _ $$ Hrl
-  obtain ⟨-, -, ⟨hw1, hw2, hw3, hw4⟩, -⟩ := Hwit
+  obtain ⟨-, ⟨hw1, hw2, hw3, hw4⟩, -⟩ := Hwit
   -- the lessor's stop right and the auth store's closer (the slot's)
   icases srvStop.cleanup_pieces C.s C.E $$ Hclp with ⟨⟨%lp, #Hlpa, Hlst⟩, #Hauth⟩
   ihave Hac := Hauth $$ %hoff

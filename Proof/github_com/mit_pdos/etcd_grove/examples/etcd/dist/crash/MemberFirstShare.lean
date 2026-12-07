@@ -37,7 +37,7 @@ open github_com.mit_pdos.etcd_grove.examples.etcd.dist
 section crash
 
 attribute [local instance] etcdNetExts etcdNetExtsSemantics etcdNetExtsInterp etcdNetExts_hasIdIssue
-  etcdNetExts_hasReflect etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSem GooseGlobalGS.gooseInvGS etcdFsSemOk
+  etcdNetExts_hasReflect etcdNetExts_hasClock etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSem GooseGlobalGS.gooseInvGS etcdFsSemOk
 
 /-- **The machine's fresh areas from its file start resources** (`wp_walAreas`'s body as an update): the
 data directories `Ds` of the machine's start state `st` (`etcdWalAreasInit`), distinct and fitting, give each
@@ -123,7 +123,7 @@ theorem memberFirst_of_share_law_holds [GoGlobalContext] [lctx : GoLocalContext]
   unfold memberShareD memberPcD memberPc memberGen memberDistFacts
   rw [Hauth]
   iintro Hshare Hfs Hgs
-  icases Hshare with ⟨%cmp, %cret, %-, #Hcf, #Hpeers, Hslice, #Haddr, -⟩
+  icases Hshare with ⟨%cret, %-, #Hcf, #Hpeers, Hslice, #Haddr, -⟩
   unfold Net.fsStartResG
   icases Hfs with ⟨#Hos, -, Htree⟩
   imod (walAreas_upd (hG := hG) ⟨etcdDistGF_allG⟩ etcdFsExts_sat etcdFsExts_satL (extLocal Fs.fsExt σ.world)

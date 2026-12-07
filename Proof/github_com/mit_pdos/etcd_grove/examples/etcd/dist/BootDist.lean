@@ -96,12 +96,12 @@ theorem bootstrapContract_of_specDist [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundL
   iintro #Hpkg #Hrt
   iunfold bootstrapContract
   imodintro
-  iintro %Φ !> Hpre HΦ
-  icases Hpre with ⟨%Hpure, Hz, Hfg, Hv, Hro, Hms, Hwal, Htp⟩
+  iintro %Lk %Ir %Φ !> Hpre HΦ
+  icases Hpre with ⟨%Hpure, Hz, Hfg, Hv, Hro, Hms, Hwal, Htp, HLB, HIr⟩
   have hnf : cfg.UnsafeNoFsync' = false := by
     obtain ⟨⟨-, -, -, -, -, -, h, -⟩, -⟩ := Hpure; exact h
-  iapply (hb cfg U γ N TLink.triv (fun _ => iprop(True)) h1 h64 hpeer hcl hnf hidr hune hplain hfips hiok hvs hbl hmem) $$
-    [Hz Hfg Hv Hro Hms Hwal Htp] HΦ
+  iapply (hb cfg U γ N Lk Ir h1 h64 hpeer hcl hnf hidr hune hplain hfips hiok hvs hbl hmem) $$
+    [Hz Hfg Hv Hro Hms Hwal Htp HLB HIr] HΦ
   isplitr
   · iexact Hrt
   isplitr
@@ -120,8 +120,7 @@ theorem bootstrapContract_of_specDist [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundL
   · iexact Hms
   isplitl [Hwal]
   · iapply wal.bootRes_bootResLeftD $$ Hwal
-  · iframe Htp
-    first | (iintro %_; itrivial) | (isplitr; (· itrivial); iintro %_; itrivial)
+  · iframe Htp HLB HIr
 
 /-- **`bootPremiseDist` from `bootstrap.specDist`**: for member `name` of the cluster with token `token`, at the
 peers `ps`, bootstrap log `bootLog`, contexts `ctxs`, directory `dir` and id `id`, when, for every URLs `U` the

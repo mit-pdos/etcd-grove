@@ -16,6 +16,7 @@ public import Spec.os.WriteLong
 public import Proof.os.WriteLongStep
 public import Perennial.Golang.Theory.IfJoin
 public import Proof.os.ErrorOk
+public import Proof.errors.ErrKnown
 
 @[expose] public section
 
@@ -43,14 +44,15 @@ variable [sem : go.Semantics]
 variable [os.Assumptions]
 
 /-- `f.Write(b)` of an empty `b` on an open fd: `(0, nil)` or `(0, err)`, the offset unchanged,
-nothing else touched (the model's empty-`Write` branch). -/
-theorem os.File.Write.wp_empty (f : Loc) (fd : w64) (name : GoString) (dqf : DFrac) (sl : GoSlice)
+nothing else touched (the model's empty-`Write` branch); its error is `nil` or a `*PathError` of a
+nonzero errno (`osErrKnown`, #88 W3e: what `errStrOk_of_osErrKnown` takes). `wp_empty`: without it. -/
+theorem os.File.Write.wp_emptyK (f : Loc) (fd : w64) (name : GoString) (dqf : DFrac) (sl : GoSlice)
     (dqs : DFrac) (o : w64) (hfd : 0 ≤ fd.toInt) :
     {{ os.ownFile (GF := GF) f fd name dqf ∗ os.ownOff (GF := GF) f o ∗ sl ↦*{dqs} ([] : List w8) }}
       (App (Val (f @!! go.GoType.PointerType os.File.ty @!! go!"Write")) (Val #sl))
     {{ (n : w64) (err : GoInterface), RET (PairV #n #err);
         ⌜n = W64 0⌝ ∗ os.ownFile f fd name dqf ∗ os.ownOff f o ∗ sl ↦*{dqs} ([] : List w8) ∗
-        fmtErrorOkOrNil err }} := by
+        fmtErrorOkOrNil err ∗ osErrKnown err }} := by
   unfold os.ownOff
   wp_start as ⟨Hf, ⟨%inner, #Hfi, Ho⟩, Hsl⟩
   ihave #Hf2 := Hfi
@@ -81,18 +83,43 @@ theorem os.File.Write.wp_empty (f : Loc) (fd : w64) (name : GoString) (dqf : DFr
     · ipureintro; rfl
     isplitl
     · iexists inner; iframe; iassumption
-    iapply fmtErrorOkOrNil_nil
+    isplitr
+    · iapply fmtErrorOkOrNil_nil
+    iapply osErrKnown_nil
   · rw [decide_eq_false he]
     try wp_auto
-    wp_apply os.wp_wrapErrno_ok _ inner name e he $$ Hn0 Hsys0 as %pe #Hpe
+    wp_apply os.wp_wrapErrno_errno _ inner name e $$ Hn0 as %pe #Hpe
     iapply HΦ
     iframe Hf Hsl
     isplitr
     · ipureintro; rfl
     isplitl
     · iexists inner; iframe; iassumption
-    iapply fmtErrorOkOrNil_of
+    isplitr
+    · iapply os.errnoPathErr_fmtErrorOkOrNil _ e he $$ Hsys0 Hpe
+    unfold osErrKnown
+    iright
+    iexists e
+    isplitr
+    · ipureintro; exact he
+    iright
     iexact Hpe
+
+/-- `f.Write(b)` of an empty `b` on an open fd (`wp_emptyK` without its `osErrKnown`). -/
+theorem os.File.Write.wp_empty (f : Loc) (fd : w64) (name : GoString) (dqf : DFrac) (sl : GoSlice)
+    (dqs : DFrac) (o : w64) (hfd : 0 ≤ fd.toInt) :
+    {{ os.ownFile (GF := GF) f fd name dqf ∗ os.ownOff (GF := GF) f o ∗ sl ↦*{dqs} ([] : List w8) }}
+      (App (Val (f @!! go.GoType.PointerType os.File.ty @!! go!"Write")) (Val #sl))
+    {{ (n : w64) (err : GoInterface), RET (PairV #n #err);
+        ⌜n = W64 0⌝ ∗ os.ownFile f fd name dqf ∗ os.ownOff f o ∗ sl ↦*{dqs} ([] : List w8) ∗
+        fmtErrorOkOrNil err }} := by
+  iintro %Φ Hpre HΦ
+  iapply os.File.Write.wp_emptyK f fd name dqf sl dqs o hfd $$ Hpre
+  inext
+  iintro %n %err ⟨%hn, Hf, Ho, Hsl, #Hek, -⟩
+  iapply HΦ
+  iframe Hf Ho Hsl Hek
+  ipureintro; exact hn
 
 set_option maxHeartbeats 2000000 in
 /-- `f.Write(b)` of a non-empty `b` of any length on an open fd at the offset `o` (`0 ≤ o ≤ size`,
@@ -102,8 +129,9 @@ wrote, in chunks of at most `maxRW`, `EINTR` retried), proved as `WriteAt`'s of 
 file as a write of all of `b` left it (`PwOut`, `pwPost`); on an error the file as a write that
 announced its first `A` bytes and landed its first `j` left it (`PwOutA`, `pwPostE`, as `specLong`'s
 failure), the count `n` the bytes the attempts before the failing one wrote (`n ≤ j`, `n < len(b)`:
-the failing attempt may have landed more, which Go does not count), and the offset `o + n`. -/
-theorem os.File.Write.wp_long
+the failing attempt may have landed more, which Go does not count), and the offset `o + n`. The
+error is `nil` or a `*PathError` of a nonzero errno (`osErrKnown`, #88 W3e). `wp_long`: without it. -/
+theorem os.File.Write.wp_longK
     (f : Loc) (fd : w64) (name : GoString) (dqf : DFrac) (sl : GoSlice) (data : List w8)
     (dqs : DFrac) (o : w64) (dq : DFrac) (d : OsFd) (m : OsMeta) (xs : List ByteG)
     (hfd : 0 ≤ fd.toInt) (hwr : d.writable = true) (h0 : 0 ≤ o.toInt) (hle : o.toNat ≤ m.size)
@@ -128,7 +156,7 @@ theorem os.File.Write.wp_long
               (¬ FsNoErrIno ∨ maxBytes < o.toNat + data.length)⌝ ∗
             osMeta d.ino (DFrac.own 1) (os.pwPostE m o.toNat A j E) ∗
             osBytes d.ino o.toNat (DFrac.own 1) ys ∗ os.ownOff f (o + n))) ∗
-        fmtErrorOkOrNil err }} := by
+        fmtErrorOkOrNil err ∗ osErrKnown err }} := by
   have hgap := hle
   have hxl := hxs
   unfold os.ownOff
@@ -363,12 +391,21 @@ theorem os.File.Write.wp_long
   · -- the attempt failed: `nn` written before it, the offset past them
     simp only [decide_eq_false he0, Bool.not_false]
     try wp_auto
-    wp_apply os.wp_wrapErrno_ok _ inner name e he0 $$ Hn Hsys as %pe #Hok
-    ihave #Hokn := EtcdGrove.fmtErrorOkOrNil_of _ $$ Hok
+    wp_apply os.wp_wrapErrno_errno _ inner name e $$ Hn as %pe #Hpe
+    ihave #Hokn := os.errnoPathErr_fmtErrorOkOrNil _ e he0 $$ Hsys Hpe
+    ihave #Hkn : osErrKnown (GF := GF) pe $$ []
+    · unfold osErrKnown
+      iright
+      iexists e
+      isplitr
+      · ipureintro; exact he0
+      iright
+      iexact Hpe
+    ihave %hpe0 := os.errnoPathErr_ne pe e $$ Hpe
     try wp_auto
     wp_for_post
     iapply HΦ
-    iframe Hokn
+    iframe Hokn Hkn
     isplitl [Hfd]
     · unfold os.ownFile; iexists inner; iframe; (repeat' isplitl []) <;> iassumption
     iframe Hsl Hosfd Hc
@@ -377,7 +414,7 @@ theorem os.File.Write.wp_long
     iframe Hm Hbs
     isplitr
     · ipureintro
-      exact ⟨(by intro h; cases h), hj', hA'l, hnn1, hnl, hys', hcj',
+      exact ⟨hpe0, hj', hA'l, hnn1, hnl, hys', hcj',
         (hneW he0).imp_right (fun h => by rw [hoffv] at h; omega)⟩
     iexists inner; iframe; iassumption
   subst he0
@@ -397,9 +434,10 @@ theorem os.File.Write.wp_long
     have hjn : max j (nnv.toNat + k) = data.length := by omega
     have hkA : k = A' - nnv.toNat := by omega
     ihave #Hokn := (EtcdGrove.fmtErrorOkOrNil_nil (GF := GF))
+    ihave #Hkn := (osErrKnown_nil (GF := GF))
     wp_for_post
     iapply HΦ
-    iframe Hokn
+    iframe Hokn Hkn
     isplitl [Hfd]
     · unfold os.ownFile; iexists inner; iframe; (repeat' isplitl []) <;> iassumption
     iframe Hsl Hosfd Hc
@@ -431,6 +469,40 @@ theorem os.File.Write.wp_long
     · iexact Hbs
     · iexact Hc
 
+
+/-- `f.Write(b)` of a non-empty `b` (`wp_longK` without its `osErrKnown`). -/
+theorem os.File.Write.wp_long
+    (f : Loc) (fd : w64) (name : GoString) (dqf : DFrac) (sl : GoSlice) (data : List w8)
+    (dqs : DFrac) (o : w64) (dq : DFrac) (d : OsFd) (m : OsMeta) (xs : List ByteG)
+    (hfd : 0 ≤ fd.toInt) (hwr : d.writable = true) (h0 : 0 ≤ o.toInt) (hle : o.toNat ≤ m.size)
+    (hlo : m.lo ≤ m.size) (hn : 0 < data.length)
+    (hxs : xs.length = min (o.toNat + data.length) m.size - o.toNat)
+    (hmax : o.toInt + data.length < 2 ^ 62) :
+    {{ osInv (GF := GF) ∗ os.ownFile (GF := GF) f fd name dqf ∗ os.ownOff (GF := GF) f o ∗
+        sl ↦*{dqs} data ∗ osFd (GF := GF) fd dq d ∗ osMeta (GF := GF) d.ino (DFrac.own 1) m ∗
+        osBytes (GF := GF) d.ino o.toNat (DFrac.own 1) xs ∗
+        mcellsAny (GF := GF) m.maps o.toNat (o.toNat + data.length) }}
+      (App (Val (f @!! go.GoType.PointerType os.File.ty @!! go!"Write")) (Val #sl))
+    {{ (n : w64) (err : GoInterface), RET (PairV #n #err);
+        os.ownFile f fd name dqf ∗ sl ↦*{dqs} data ∗ osFd fd dq d ∗
+        mcellsAny m.maps o.toNat (o.toNat + data.length) ∗
+        ((∃ ys : List ByteG, ⌜err = interface.nil ∧ n = W64 data.length ∧
+              os.PwOut m o.toNat data data.length xs ys⌝ ∗
+            osMeta d.ino (DFrac.own 1) (pwPost m o.toNat data.length data.length) ∗
+            osBytes d.ino o.toNat (DFrac.own 1) ys ∗ os.ownOff f (o + W64 data.length)) ∨
+         (∃ (j A E : Nat) (ys : List ByteG), ⌜err ≠ interface.nil ∧ j ≤ A ∧ A ≤ data.length ∧
+              n.toNat ≤ j ∧ n.toNat < data.length ∧
+              os.PwOutA m o.toNat data A j xs ys ∧ os.PwCutE o.toNat data.length j E ∧
+              (¬ FsNoErrIno ∨ maxBytes < o.toNat + data.length)⌝ ∗
+            osMeta d.ino (DFrac.own 1) (os.pwPostE m o.toNat A j E) ∗
+            osBytes d.ino o.toNat (DFrac.own 1) ys ∗ os.ownOff f (o + n))) ∗
+        fmtErrorOkOrNil err }} := by
+  iintro %Φ Hpre HΦ
+  iapply os.File.Write.wp_longK f fd name dqf sl data dqs o dq d m xs hfd hwr h0 hle hlo hn hxs hmax $$ Hpre
+  inext
+  iintro %n %err ⟨Hf, Hsl, Hfd, Hc, Hres, #Hek, -⟩
+  iapply HΦ
+  iframe Hf Hsl Hfd Hc Hres Hek
 
 end proof
 

@@ -32,7 +32,7 @@ variable [sem : go.Semantics]
 variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
-theorem inProcEtcd_laws_law_holds [HasExt reflectExt] : inProcEtcd_laws.law (GF := GF) (hG := hG) := by
+theorem inProcEtcd_laws_law_holds [HasExt clockExt] [HasExt reflectExt] : inProcEtcd_laws.law (GF := GF) (hG := hG) := by
   intro _ ms V
   exact inProcEtcd_laws (fun {_} => kubernetes.Client.wp_Get) (fun {_} => kubernetes.Client.wp_List)
     (fun {_} => kubernetes.Client.wp_OptimisticPut) (fun {_} => kubernetes.Client.wp_OptimisticDelete)

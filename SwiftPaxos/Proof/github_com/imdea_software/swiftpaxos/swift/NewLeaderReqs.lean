@@ -43,7 +43,7 @@ namespace Perennial.github_com.imdea_software.swiftpaxos
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode Net Dsv
 
 attribute [local instance] netShaExts netShaExtsSemantics netShaExtsInterp
-  GooseGlobalGS.gooseInvGS netShaExts_has netShaExts_hasSha256
+  GooseGlobalGS.gooseInvGS netShaExts_has netShaExts_hasSha256 netShaExts_hasClock
 
 /-- **The coverage of `c`'s rows** (see the file header; `sp.upd_report`'s h5, h6, h9 for the
 entries `XS ++ S`, the rest of h5/h6 by the base `B`):

@@ -54,7 +54,7 @@ theorem usm_slotDec_short (γ : QNames) (i : Nat) (ids : List GoString) :
   iintro #Hinv H
   iapply (slotDec_short γ ⊤ CoPset.subseteq_top i ids) $$ Hinv H
 
-theorem wp_updateStateMachine (γ : QNames) (γs : GName) (cf : QConf) (pr cb bm ebm : Loc) (sendResponse : Bool)
+theorem wp_updateStateMachine [HasExt clockExt] (γ : QNames) (γs : GName) (cf : QConf) (pr cb bm ebm : Loc) (sendResponse : Bool)
     (rl : GoSlice) (slots : List Slot) (L : List (Option (List GoString))) (c : w64)
     (D : List (List GoString)) (Bm : GMap GoString Batch) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗ usmShared γ γs pr cb bm ebm ∗
@@ -245,7 +245,8 @@ theorem wp_updateStateMachine (γ : QNames) (γs : GName) (cf : QConf) (pr cb bm
         wp_apply wp_executeClientBatches γ γs pr cb bm ebm s.decidedBatch' ids Bn _ E HE HBn.2.2.2
           HBn.2.1 HBn.2.2.1 $$ [Hm Hkv] as %rs %outs ⟨%E', Hm, %HE', Hkv, Hrs, Houts, %Hsto⟩
         · iframe Hcb Hst Hbm Hebm Hm Hkv Hids Hhas HknownN
-        wp_apply (lc := 2) wp_time_Now as %tn _
+        imod machineClockLb_min with #Hmclk6
+        wp_apply (lc := 2) (wp_time_Now _) $$ [$Hmclk6] as %tn _
         -- the ghost commit of the slot
         -- the answers, frozen (item 7) and shared with the writer goroutines that marshal them
         -- (`&batches[i]`)

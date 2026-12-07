@@ -307,3 +307,9 @@ stock ^Proof/go_etcd_io/etcd/server/v3/etcdserver/BootFinalizeR\.lean$ decl=^boo
 # (`InvCrashImage.lean`, a defs module) restated for a files form, its B2 premise `threadBound GF ≤ backend.rdPoolN`
 # (the reader pool `bootstrap` builds, `bootNewPool`) word for word: the same bound passed along, not a new one.
 spec-thread ^Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrapRestartBranch\.lean$
+
+# (#88 W3, 2026-12-06) The etcd-API workload's server, the owner of its levels: `s.mu`'s reader pool at level 0,
+# `db` at 1 (`c.γ.lvl = 1`), a snapshot's `sdb` at 2. Its connection functions take `3 ≤ threadBound GF` (level 2
+# exists below `threadTokFrom 1`), coordinator-E #88 7454063464, discharged once at the top level (W4) from the
+# statement's `2^30 - 1`: the levels' owner's own use, not a client's.
+spec-thread ^Spec/github_com/mit_pdos/etcd_grove/examples/bbolt/etcdapi/(Server|server__(view|shared|oneShot|serveSession|serve))\.lean$

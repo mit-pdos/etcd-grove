@@ -86,6 +86,7 @@ variable (E : apply.AEnv GF) (γ' : ApplyNames) (TM' : MetaCI → IProp GF) (ci 
 @[simp] theorem snapE_win : (snapE E γ' TM' ci d' g γB al ast lp cl be γL).win = E.win := rfl
 @[simp] theorem snapE_Wt : (snapE E γ' TM' ci d' g γB al ast lp cl be γL).Wt = E.Wt := rfl
 @[simp] theorem snapE_stq : (snapE E γ' TM' ci d' g γB al ast lp cl be γL).stq = E.stq := rfl
+@[simp] theorem snapE_NxT : (snapE E γ' TM' ci d' g γB al ast lp cl be γL).NxT = E.NxT := rfl
 @[simp] theorem snapE_Pk :
     (snapE E γ' TM' ci d' g γB al ast lp cl be γL).Pk = fun _ => batchLockInv γ' TM' := rfl
 @[simp] theorem snapE_BkTie :
@@ -107,7 +108,6 @@ variable (E : apply.AEnv GF) (γ' : ApplyNames) (TM' : MetaCI → IProp GF) (ci 
 @[simp] theorem snapE_lm : (snapE E γ' TM' ci d' g γB al ast lp cl be γL).lm = E.lm := rfl
 @[simp] theorem snapE_γbe : (snapE E γ' TM' ci d' g γB al ast lp cl be γL).γbe = E.γbe := rfl
 @[simp] theorem snapE_γlv : (snapE E γ' TM' ci d' g γB al ast lp cl be γL).γlv = E.γlv := rfl
-@[simp] theorem snapE_cmp : (snapE E γ' TM' ci d' g γB al ast lp cl be γL).cmp = E.cmp := rfl
 @[simp] theorem snapE_cret : (snapE E γ' TM' ci d' g γB al ast lp cl be γL).cret = E.cret := rfl
 @[simp] theorem snapE_γl : (snapE E γ' TM' ci d' g γB al ast lp cl be γL).γl = γL := rfl
 

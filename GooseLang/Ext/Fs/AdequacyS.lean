@@ -19,17 +19,17 @@ namespace Fs
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode
 
-attribute [local instance] fsExts fsExtsInterp fsExts_hasReflect
+attribute [local instance] fsExts fsExtsInterp fsExts_hasReflect fsExts_hasClock
 
 /-! ## Crash adequacy under premises on steps and crashes -/
 
 /-- The semantics of a program with Linux files, steps restricted by `SQ` and crashes by `Q`. -/
 @[reducible] def fsExtsSemanticsWithS (SQ : StepAssumption) (Q : OsState → OsState → Prop) :
-    @GooseSemantics fsExts := @GooseSemantics.mk fsExts (fsSemWithS SQ Q, reflect_semantics, ⟨⟩)
+    @GooseSemantics fsExts := @GooseSemantics.mk fsExts (fsSemWithS SQ Q, reflect_semantics, clock_semantics, ⟨⟩)
 
 @[reducible] def fsExtsCrashInterpWithS (SQ : StepAssumption) (Q : OsState → OsState → Prop) :
     @GooseCrashInterp fsExts (fsExtsSemanticsWithS SQ Q) fsExtsInterp :=
-  @GooseCrashInterp.mk fsExts (fsExtsSemanticsWithS SQ Q) fsExtsInterp (fs_crash_interpS SQ Q, reflect_crash_interp, ⟨⟩)
+  @GooseCrashInterp.mk fsExts (fsExtsSemanticsWithS SQ Q) fsExtsInterp (fs_crash_interpS SQ Q, reflect_crash_interp, clock_crash_interp, ⟨⟩)
 
 set_option linter.defProp false in
 /-- The program's extension is the file extension, with the restricted semantics: the specs, stated
@@ -43,6 +43,14 @@ set_option linter.defProp false in
 /-- The program has Go's reflection extension, with the restricted semantics (by computation). -/
 @[reducible] def fsExtsWithS_hasReflect (SQ : StepAssumption) (Q : OsState → OsState → Prop) :
     letI := fsExtsSemanticsWithS SQ Q; HasExt reflectExt :=
+  letI := fsExtsSemanticsWithS SQ Q
+  { registered := rfl, sem_eq := rfl, interp_eq := rfl }
+
+set_option linter.defProp false in
+/-- The programs have the clock extension (`clockExt`, Perennial's: the machines' monotonic
+clocks, which `time.now` reads; by computation). -/
+@[reducible] def fsExtsWithS_hasClock (SQ : StepAssumption) (Q : OsState → OsState → Prop) :
+    letI := fsExtsSemanticsWithS SQ Q; HasExt clockExt :=
   letI := fsExtsSemanticsWithS SQ Q
   { registered := rfl, sem_eq := rfl, interp_eq := rfl }
 
@@ -135,7 +143,7 @@ theorem fsSQ_crash_adequacy (SQ : StepAssumption) (Q : OsState → OsState → P
   haveI : FsSemOk := fsSemWithS_ok SQ Q hk
   intro N T e σ g φ hφ Hinit P Hstart Hwp n κs t2 σ2 b Hsteps Hbound Hthreads Hlive
   refine @goose_crash_adequacy fsExts fsExtsInterp (fsExtsSemanticsWithS SQ Q) _
-    (fsExtsCrashInterpWithS SQ Q) GF hPre N T e σ g φ hφ ⟨trivial, trivial, trivial⟩ ⟨Hinit, trivial, trivial⟩
+    (fsExtsCrashInterpWithS SQ Q) GF hPre N T e σ g φ hφ ⟨trivial, trivial, trivial, trivial⟩ ⟨Hinit, trivial, trivial, trivial⟩
     (fun L => iprop(⌜(gooseOsGS (L := L)).env = (extLocal fsExt σ.world).env⌝ ∗ P L))
     ?_ ?_ n κs t2 σ2 b Hsteps Hbound Hthreads Hlive
   · intro hG HN HT Hlctx
@@ -209,7 +217,7 @@ theorem fsSQ_crash_adequacy_below (SQ : StepAssumption) (Q : OsState → OsState
   haveI : FsSemOk := fsSemWithS_ok SQ Q hk
   intro N T e σ g φ hφ Hinit P Hstart Hwp n κs t2 σ2 b Hsteps Hbound Hthreads
   refine @goose_crash_adequacy_below fsExts fsExtsInterp (fsExtsSemanticsWithS SQ Q) _
-    (fsExtsCrashInterpWithS SQ Q) GF hPre N T e σ g φ hφ ⟨trivial, trivial, trivial⟩ ⟨Hinit, trivial, trivial⟩
+    (fsExtsCrashInterpWithS SQ Q) GF hPre N T e σ g φ hφ ⟨trivial, trivial, trivial, trivial⟩ ⟨Hinit, trivial, trivial, trivial⟩
     (fun L => iprop(⌜(gooseOsGS (L := L)).env = (extLocal fsExt σ.world).env⌝ ∗ P L))
     ?_ ?_ n κs t2 σ2 b Hsteps Hbound Hthreads
   · intro hG HN HT Hlctx

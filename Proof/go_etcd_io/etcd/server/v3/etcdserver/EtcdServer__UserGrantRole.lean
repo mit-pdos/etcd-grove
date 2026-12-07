@@ -68,7 +68,7 @@ theorem EtcdServer.UserGrantRole.wp_proof : EtcdServer.UserGrantRole.spec (GF :=
   ipersist DowngradeVersionTest
   ihave #HirrNo : irrNoHdrIs «$a1_ptr» (irrUserGrantRole user role) $$ []
   · iunfold irrNoHdrIs
-    simp only [irrUserGrantRole, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.irrField]
+    simp only [irrUserGrantRole, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.downgradeVersionTestIs, apply.presentUfIs, apply.irrField]
     isplitr
     · ipureintro; exact Hirrn
     isplitr

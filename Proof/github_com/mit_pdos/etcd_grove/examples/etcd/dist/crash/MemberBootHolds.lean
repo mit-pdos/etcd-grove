@@ -53,7 +53,7 @@ theorem memberGen_boot_law_holds (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3
     icases Hfirst with ⟨%n, %x, %γs, %cok, %rev, %reg, %Hx, Hsl, Hwal⟩
     imod (memberBoot_of_sliceK C.γ C.ps C.ctxs C.bl reg C.issued C.cnt C.wn C.fs C.gen C.γk
         (fun _ => srvFloorFacts (GF := GF) γs.slog) id γm γs cok rev x Hx hiss hwn hfs hgen hc0 hch hlog hvs
-        C.γk.cmp rfl .none lease.runCfg_none hklg (fun h => nomatch h) hpo rfl hns n
+        .none lease.runCfg_none hklg (fun h => nomatch h) hpo rfl hns n
         (⊤ \ ↑memberCrash.memberGenN)) $$ Hm Hcf Hsl with ⟨%ρ, %Hρ, Hmb⟩
     imodintro
     ileft

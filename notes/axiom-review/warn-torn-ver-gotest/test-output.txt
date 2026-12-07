@@ -1,0 +1,24 @@
+=== RUN   TestWarnTorn
+    warn_test.go:76: expensive run 0: exit=exit status 2 panic: runtime error: unsafe.String: ptr is nil and len is not zero [recovered, repanicked] | 
+    warn_test.go:76: expensive run 1: exit=exit status 2 panic: runtime error: unsafe.String: ptr is nil and len is not zero [recovered, repanicked] | 
+    warn_test.go:76: expensive run 2: exit=exit status 2 panic: runtime error: unsafe.String: ptr is nil and len is not zero [recovered, repanicked] | 
+    warn_test.go:76: expensive run 3: exit=exit status 2 panic: runtime error: unsafe.String: ptr is nil and len is not zero [recovered, repanicked] | 
+    warn_test.go:76: expensive run 4: exit=exit status 2 panic: runtime error: unsafe.String: ptr is nil and len is not zero [recovered, repanicked] | 
+    warn_test.go:76: failed run 0: exit=exit status 2 panic: runtime error: unsafe.String: ptr is nil and len is not zero [recovered, repanicked] | 
+    warn_test.go:76: failed run 1: exit=exit status 2 panic: runtime error: unsafe.String: ptr is nil and len is not zero [recovered, repanicked] | 
+    warn_test.go:76: failed run 2: exit=exit status 2 panic: runtime error: unsafe.String: ptr is nil and len is not zero [recovered, repanicked] | 
+    warn_test.go:76: failed run 3: exit=exit status 2 panic: runtime error: unsafe.String: ptr is nil and len is not zero [recovered, repanicked] | 
+    warn_test.go:76: failed run 4: exit=exit status 2 panic: runtime error: unsafe.String: ptr is nil and len is not zero [recovered, repanicked] | 
+    warn_test.go:76: expensive-control run 0: exit=<nil> WARN-RESULT returned 20000 times | 
+    warn_test.go:76: expensive-control run 1: exit=<nil> WARN-RESULT returned 20000 times | 
+    warn_test.go:76: expensive-control run 2: exit=<nil> WARN-RESULT returned 20000 times | 
+    warn_test.go:76: expensive-control run 3: exit=<nil> WARN-RESULT returned 20000 times | 
+    warn_test.go:76: expensive-control run 4: exit=<nil> WARN-RESULT returned 20000 times | 
+    warn_test.go:76: failed-control run 0: exit=<nil> WARN-RESULT returned 20000 times | 
+    warn_test.go:76: failed-control run 1: exit=<nil> WARN-RESULT returned 20000 times | 
+    warn_test.go:76: failed-control run 2: exit=<nil> WARN-RESULT returned 20000 times | 
+    warn_test.go:76: failed-control run 3: exit=<nil> WARN-RESULT returned 20000 times | 
+    warn_test.go:76: failed-control run 4: exit=<nil> WARN-RESULT returned 20000 times | 
+--- PASS: TestWarnTorn (6.13s)
+PASS
+ok  	warntornver	6.153s

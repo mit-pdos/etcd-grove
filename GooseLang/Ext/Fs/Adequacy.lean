@@ -1,6 +1,6 @@
 /-
 Adequacy, plain and with crashes, for a program whose extensions are the Linux file extension and
-Go's reflection (`[fsExt, reflectExt]`, `fsExts`; `reflectExt` is stateless). Untrusted.
+Go's reflection (`[fsExt, reflectExt, clockExt]`, `fsExts`; `reflectExt` is stateless). Untrusted.
 
 * The initial state of the extension is an `FsInit` state: no process state, nothing logged, every
   file named and on disk (the environment assumptions of `Impl.lean`'s header are what make a real
@@ -19,6 +19,7 @@ Go's reflection (`[fsExt, reflectExt]`, `fsExts`; `reflectExt` is stateless). Un
 module
 
 public import Perennial.GooseLang.Ext.Reflect.CrashInterp
+public import Perennial.GooseLang.Ext.Clock.CrashInterp
 public import GooseLang.Ext.Fs.CrashTok
 public import GooseLang.Ext.Fs.TreeSharedRes
 public import GooseLang.Ext.Fs.SemCongr
@@ -34,17 +35,17 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode
 
 /-- The extensions of a program with Linux files: that extension alone. Last, Go's reflection (`reflectExt`, stateless: it steps only on
 `internal/reflectcore`'s primitive calls), as for every Go program. -/
-@[reducible] def fsExts : GooseExts := ⟨[fsExt, reflectExt]⟩
+@[reducible] def fsExts : GooseExts := ⟨[fsExt, reflectExt, clockExt]⟩
 
 attribute [local instance] fsExts
 
-@[reducible] def fsExtsSemantics : GooseSemantics := ⟨(fs_semantics, reflect_semantics, ⟨⟩)⟩
+@[reducible] def fsExtsSemantics : GooseSemantics := ⟨(fs_semantics, reflect_semantics, clock_semantics, ⟨⟩)⟩
 
-@[reducible] def fsExtsInterp : GooseInterp := ⟨(fs_interp, reflect_interp, ⟨⟩)⟩
+@[reducible] def fsExtsInterp : GooseInterp := ⟨(fs_interp, reflect_interp, clock_interp, ⟨⟩)⟩
 
 attribute [local instance] fsExtsSemantics fsExtsInterp
 
-@[reducible] def fsExtsCrashInterp : GooseCrashInterp := ⟨(fs_crash_interp, reflect_crash_interp, ⟨⟩)⟩
+@[reducible] def fsExtsCrashInterp : GooseCrashInterp := ⟨(fs_crash_interp, reflect_crash_interp, clock_crash_interp, ⟨⟩)⟩
 
 attribute [local instance] fsExtsCrashInterp
 
@@ -62,7 +63,15 @@ set_option linter.defProp false in
   sem_eq := rfl
   interp_eq := rfl
 
-attribute [local instance] fsExts_hasFs fsExts_hasReflect
+set_option linter.defProp false in
+/-- The programs have the clock extension (`clockExt`, Perennial's: the machines' monotonic
+clocks, which `time.now` reads; by computation). -/
+@[reducible] def fsExts_hasClock : HasExt clockExt where
+  registered := rfl
+  sem_eq := rfl
+  interp_eq := rfl
+
+attribute [local instance] fsExts_hasFs fsExts_hasReflect fsExts_hasClock
 
 /-- Ghost state for a program with Linux files: one slot for each camera that `GooseGpreS` needs
 for `[fsExt]` (the extension needs only the universal camera, `AllG`, at slot 0), so that a client's
@@ -82,7 +91,7 @@ noncomputable instance fsGpreS : GooseGpreS fsGF where
   goose_preG_iris := ⟨⟨⟨1, rfl⟩, ⟨2, rfl⟩, ⟨3, rfl⟩⟩, ⟨⟨4, rfl⟩⟩⟩
   goose_preG_heap := ⟨⟨5, rfl⟩⟩
   goose_preG_proph := ⟨⟨⟨6, rfl⟩⟩⟩
-  goosePreGExts := (⟨allGOfSlot 0 rfl⟩, (), PUnit.unit)
+  goosePreGExts := (⟨allGOfSlot 0 rfl⟩, (), (allGOfSlot 0 rfl), PUnit.unit)
   goose_preG_go_state := ⟨@GhostVarG.mk _ _ ⟨7, rfl⟩⟩
   goosePreGAllG := allGOfSlot 0 rfl
 
@@ -146,7 +155,7 @@ theorem fs_adequacy [hPre : GooseGpreS GF] (N T : Nat) (e : Expr) (σ : state)
     (Hlive : RealThreadsBelow T n ([e], ((σ, g) : CfgState))) :
     (∀ v t2', t2 = Val v :: t2' → φ v) ∧ (∀ e2, e2 ∈ t2 → RealNotStuck e2 σ2) ∧
       (∀ e2, e2 ∈ t2 → ¬ UnrecoveredPanic e2) := by
-  refine goose_adequacy (GF := GF) N T e σ g φ hφ ⟨trivial, trivial, trivial⟩ ⟨Hinit, trivial, trivial⟩ ?_
+  refine goose_adequacy (GF := GF) N T e σ g φ hφ ⟨trivial, trivial, trivial, trivial⟩ ⟨Hinit, trivial, trivial, trivial⟩ ?_
     n κs t2 σ2 Hsteps Hbound Hthreads Hlive
   intro hG HN HT Hlctx
   iintro _ Hs Hgs Htok
@@ -195,7 +204,7 @@ theorem fs_crash_adequacy [hPre : GooseGpreS GF] (N T : Nat) (e : Expr) (σ : st
     (∀ v t2', t2 = Val v :: t2' → φ v) ∧
       (∀ e2, e2 ∈ t2 → RealNotStuck e2 σ2) ∧
       (∀ e2, e2 ∈ t2 → ¬ UnrecoveredPanic e2) := by
-  refine goose_crash_adequacy (GF := GF) N T e σ g φ hφ ⟨trivial, trivial, trivial⟩ ⟨Hinit, trivial, trivial⟩
+  refine goose_crash_adequacy (GF := GF) N T e σ g φ hφ ⟨trivial, trivial, trivial, trivial⟩ ⟨Hinit, trivial, trivial, trivial⟩
     (fun L => iprop(⌜(gooseOsGS (L := L)).env = (extLocal fsExt σ.world).env⌝ ∗ P L))
     ?_ ?_ n κs t2 σ2 b Hsteps Hbound Hthreads Hlive
   · intro hG HN HT Hlctx
@@ -230,11 +239,11 @@ end adequacy
 
 /-- The semantics of a program with Linux files, crashes restricted by the premise `Q`. -/
 @[reducible] def fsExtsSemanticsWith (Q : OsState → OsState → Prop) :
-    @GooseSemantics fsExts := @GooseSemantics.mk fsExts (fsSemWith Q, reflect_semantics, ⟨⟩)
+    @GooseSemantics fsExts := @GooseSemantics.mk fsExts (fsSemWith Q, reflect_semantics, clock_semantics, ⟨⟩)
 
 @[reducible] def fsExtsCrashInterpWith (Q : OsState → OsState → Prop) :
     @GooseCrashInterp fsExts (fsExtsSemanticsWith Q) fsExtsInterp :=
-  @GooseCrashInterp.mk fsExts (fsExtsSemanticsWith Q) fsExtsInterp (fs_crash_interpQ Q, reflect_crash_interp, ⟨⟩)
+  @GooseCrashInterp.mk fsExts (fsExtsSemanticsWith Q) fsExtsInterp (fs_crash_interpQ Q, reflect_crash_interp, clock_crash_interp, ⟨⟩)
 
 section adequacyQ
 variable [GoGlobalContext] {GF : BundledGFunctors}
@@ -247,12 +256,14 @@ theorem fsWith_extStep_iff (Q : OsState → OsState → Prop) (ext op : String) 
   unfold extStep
   refine exists_congr fun E => exists_congr fun h => ?_
   generalize ExtIn.ofNamed h = m
-  change ExtIn E [fsExt, reflectExt] at m
+  change ExtIn E [fsExt, reflectExt, clockExt] at m
   cases m with
   | here => exact Iff.rfl
   | there m => cases m with
     | here => exact Iff.rfl
-    | there m => cases m
+    | there m => cases m with
+      | here => exact Iff.rfl
+      | there m => cases m
 
 /-- **Crash adequacy for a program with Linux files, under a premise `Q` on crashes**: as
 `fs_crash_adequacy`, for executions of the semantics whose crash relation is `OsCrash ∧ Q`
@@ -295,7 +306,7 @@ theorem fsQ_crash_adequacy (Q : OsState → OsState → Prop) [hPre : GooseGpreS
       (∀ e2, e2 ∈ t2 → @RealNotStuck fsExts (fsExtsSemanticsWith Q) _ e2 σ2) ∧
       (∀ e2, e2 ∈ t2 → ¬ UnrecoveredPanic e2) := by
   refine @goose_crash_adequacy fsExts fsExtsInterp (fsExtsSemanticsWith Q) _
-    (fsExtsCrashInterpWith Q) GF hPre N T e σ g φ hφ ⟨trivial, trivial, trivial⟩ ⟨Hinit, trivial, trivial⟩
+    (fsExtsCrashInterpWith Q) GF hPre N T e σ g φ hφ ⟨trivial, trivial, trivial, trivial⟩ ⟨Hinit, trivial, trivial, trivial⟩
     (fun L => iprop(⌜(gooseOsGS (L := L)).env = (extLocal fsExt σ.world).env⌝ ∗ P L))
     ?_ ?_ n κs t2 σ2 b Hsteps Hbound Hthreads Hlive
   · intro hG HN HT Hlctx

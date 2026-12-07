@@ -126,7 +126,7 @@ theorem propose_outsWf {σ : RState} (batch : List Proposal)
 
 set_option maxHeartbeats 4000000 in
 /-- **`handlePropose(propose)`** in the run loop's form. -/
-theorem wp_handlePropose (hS : replica.Replica.SendMsg.spec (GF := GF)) : ProposeSpec (GF := GF) := by
+theorem wp_handlePropose [HasExt clockExt] (hS : replica.Replica.SendMsg.spec (GF := GF)) : ProposeSpec (GF := GF) := by
   intro γ i r rr L p Rext ord σ g hpo
   iintro %Φ ⟨#Hctx, Hrep, Hf, Hidle, Hg, Hcpc⟩ HΦ
   ihave #Hctx' := hdCtx_of_hctx $$ Hctx

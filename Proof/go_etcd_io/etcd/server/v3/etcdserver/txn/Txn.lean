@@ -472,7 +472,7 @@ theorem txn.Txn_read
   ihave ⟨Hro, #Hshell, Hout⟩ : (mvcc.api.mvccTxn (interface.mkOk wty wv) γ trace (.read σr) ∗
       txnRespShell resp ∗
       ((⌜err = GoInterface.nil⌝ ∗
-        txnResponseIs skip resp (W64 (σr.rev : Int)) t
+        txnResponseIs skip (W64 (σr.log.length : Int)) (mvcc.stateAfter σr.log) resp (W64 (σr.rev : Int)) t
           (srvRunTxn (W64 (σr.log.length : Int)) (mvcc.stateAfter σr.log) t).1
           (srvRunTxn (W64 (σr.log.length : Int)) (mvcc.stateAfter σr.log) t).2.2 ∗
         respHdrOwn (structFieldRef etcdserverpb.TxnResponse go!"Header" resp) ∗ txnRespRt resp) ∨

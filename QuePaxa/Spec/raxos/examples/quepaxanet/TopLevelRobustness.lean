@@ -184,7 +184,7 @@ end quepaxa_dist
 namespace raxos.examples.quepaxanet
 
 attribute [local instance] NetFs.kvraftExts NetFs.kvraftExtsSemantics NetFs.kvraftExtsInterp
-  NetFs.kvraftExts_hasNet NetFs.kvraftExts_hasFs
+  NetFs.kvraftExts_hasNet NetFs.kvraftExts_hasFs NetFs.kvraftExts_hasClock
 
 /-- See the file header. -/
 def quepaxa_robust.spec : Prop :=

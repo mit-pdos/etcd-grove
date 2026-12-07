@@ -12,7 +12,7 @@ persistent: every round reuses them.
   machine: `budUnit` is `True`); `threadBound ≤ 2^30` (`CallAll`'s).
 - `cN c addrsL epsL` (client machine `c`, `CompactorNode`): at some `π`, `ρ`, the machine's own service
   (`svcAddr compSvcG addrsL[c]`, what `remote.Serve` takes); the cluster at an auth-off view `Γ` with the
-  compactor-capable KV names (`Γ.kv.cmp`, `Γ.kv.cret = 0`: `NewOwn`/`NewShared`'s), its members at the endpoints
+  compactor-capable KV names (`Γ.kv.cret = 0`: `NewOwn`/`NewShared`'s), its members at the endpoints
   (`membersAt`, `plainEndpoints`: `ConnectRetry` and `cmpClient_of_new`), its KV invariant (`kvInv`, `Sample`'s),
   `threadBound ≤ 2^30`, and the arm's share: the writer's (`c = 0`, `writerShare`), a compactor machine's
   (`1 ≤ c`, `cmpShare`), and, for the shared compactors' machine (`c = compactorMachines - 1`), every endpoint's
@@ -62,7 +62,7 @@ instance cO_persistent (addrsL : List GoString) : Persistent (cO (hG := hG) addr
 /-- **A compactor client machine's share** (see the file header). -/
 def cN (c : w64) (addrsL epsL : List GoString) : IProp GF :=
   iprop(□ (∃ (π : NetProtoGS) (ρ : RemoteGS) (Γ : etcd_dist.DistView) (γr : ServerRaftNames),
-      ⌜Γ.auth = false ∧ Γ.kv.cmp = true ∧ Γ.kv.cret = 0 ∧ plainEndpoints epsL ∧
+      ⌜Γ.auth = false ∧ Γ.kv.cret = 0 ∧ plainEndpoints epsL ∧
         threadBound GF ≤ 2 ^ 30 ∧ epsL.length < 2 ^ 32⌝ ∗
       (∀ a, ⌜addrsL[sint.nat c]? = some a⌝ → svcAddr (Gg := hG.goose_globalGS) (compSvcG (GF := GF)) a) ∗
       etcd_dist.membersAt (Gg := hG.goose_globalGS) epsL Γ ∗ kvInv γr Γ.kv ∗

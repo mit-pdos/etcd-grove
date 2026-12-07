@@ -34,7 +34,7 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 
 /-! ## The ghost-state bundle -/
 
-attribute [local instance] trivialExts trivialExtsSemantics trivialExtsInterp trivialExts_hasExt trivialExts_hasReflect
+attribute [local instance] trivialExts trivialExtsSemantics trivialExtsInterp trivialExts_hasExt trivialExts_hasReflect trivialExts_hasClock
 
 /-- The universal camera at slot 0. -/
 @[instance_reducible] def antGF_allG : AllG antGF := ⟨⟨0, rfl⟩⟩
@@ -43,7 +43,7 @@ instance antGF_gooseGpreS : GooseGpreS antGF where
   goose_preG_iris := ⟨⟨⟨1, rfl⟩, ⟨2, rfl⟩, ⟨3, rfl⟩⟩, ⟨⟨4, rfl⟩⟩⟩
   goose_preG_heap := ⟨⟨5, rfl⟩⟩
   goose_preG_proph := ⟨⟨⟨6, rfl⟩⟩⟩
-  goosePreGExts := (⟨antGF_allG⟩, (), PUnit.unit)
+  goosePreGExts := (⟨antGF_allG⟩, (), antGF_allG, PUnit.unit)
   goose_preG_go_state := ⟨@GhostVarG.mk _ _ ⟨7, rfl⟩⟩
   goosePreGAllG := antGF_allG
 
@@ -76,8 +76,8 @@ theorem antithesis_adequate_of [lctx : GoLocalContext] [sem : go.Semantics]
   refine init_adequate_below (GF := antGF)
     github_com.mit_pdos.etcd_grove.examples.raft.antithesis.initialize'
     ((@! github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Main) #())
-    (fun v => v = #()) (fun p h => intoVal_ne_PanicV () p h.symm) σ g ⟨trivial, trivial, trivial⟩
-    ⟨trivial, trivial, trivial⟩ Hlctx Hinit Hthreads antThreadBound n κs t2 σ2 Hsteps fun hG HN HT => ?_
+    (fun v => v = #()) (fun p h => intoVal_ne_PanicV () p h.symm) σ g ⟨trivial, trivial, trivial, trivial⟩
+    ⟨trivial, trivial, trivial, trivial⟩ Hlctx Hinit Hthreads antThreadBound n κs t2 σ2 Hsteps fun hG HN HT => ?_
   letI : HeapGS .hasLC antGF := heapWith hG lctx
   haveI : ThreadBoundLe antGF (2 ^ 31 - 5) := ⟨Nat.le_of_eq HT⟩
   have Hfits : AntHarness.antRunFits antGF := by

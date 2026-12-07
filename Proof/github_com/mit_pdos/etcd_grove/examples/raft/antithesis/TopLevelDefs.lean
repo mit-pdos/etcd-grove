@@ -27,7 +27,7 @@ namespace EtcdGrove
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 
-attribute [local instance] trivialExts trivialExtsSemantics trivialExtsInterp trivialExts_hasExt
+attribute [local instance] trivialExts trivialExtsSemantics trivialExtsInterp trivialExts_hasExt trivialExts_hasClock
 
 /-- The functors: the universal camera (`AllG`) at slot 0, then invariants, later credits,
 GooseLang's heap, prophecies and package state. Every other slot is the unit functor. -/

@@ -236,7 +236,8 @@ theorem Main.wp_proof
       (bootEntries (LogEntry.toEntries boot 0)))) :=
     etcd_auth.stateHistOk_boot ρ₁.rd.kv ps _
       (srvBootLogOk_of_BootLog _ _ _ Hbf.boot) hlog₁
-  imod (etcd_auth.akHist_alloc ρ₁.rd.kv _ hσ₀) $$ Hetcd with #Hhist
+  imod (etcd_auth.akHist_alloc ρ₁.rd.kv _ hσ₀
+    (etcd_auth.changesOnce_boot ρ₁.rd.kv ps _ (srvBootLogOk_of_BootLog _ _ _ Hbf.boot) hlog₁)) $$ Hetcd with #Hhist
   obtain ⟨hn12, hn13, hn23⟩ := etcdstart.id_ne id₁ id₂ id₃ Hbf.idLow Hbf.idLow0
   have hd₁ : go!"http://" ++ peerAddr₁ ∈ dir3 id₁ id₂ id₃ id₁ := by simp [dir3]
   have hd₂ : go!"http://" ++ peerAddr₂ ∈ dir3 id₁ id₂ id₃ id₂ := by simp [dir3, hn12.symm]

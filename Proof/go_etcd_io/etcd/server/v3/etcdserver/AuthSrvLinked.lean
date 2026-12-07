@@ -30,7 +30,7 @@ variable [auth_sem : go_etcd_io.etcd.server.v3.auth.Assumptions]
 /-- **`authSrvTPAt true`** (see the file header; #50 F7 S2, P-A1: until then `authSrvTP_on`, which allocated the
 names): the simple provider at the caller's token names, the boot authorities the caller's
 (`auth.authBoot_given`), the kit in the mode `on γa`. -/
-theorem authSrvTPAt_on (h25 : auth.NewTokenProvider.specAt (GF := GF) (hG := hG))
+theorem authSrvTPAt_on [HasExt clockExt] (h25 : auth.NewTokenProvider.specAt (GF := GF) (hG := hG))
     (h_Debug : zap.Logger.Debug.spec (GF := GF) (hG := hG))
     (h_String : zap.String.spec (GF := GF) (hG := hG))
     (h_GTP : auth.tokenSimple.genTokenPrefix.spec (GF := GF) (hG := hG))

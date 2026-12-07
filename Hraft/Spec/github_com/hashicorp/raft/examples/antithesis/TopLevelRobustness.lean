@@ -214,7 +214,7 @@ end hraft_ant
 namespace github_com.hashicorp.raft.examples.antithesis
 
 section nocrash
-attribute [local instance] netExts netExtsSemantics netExtsInterp netExts_hasNet
+attribute [local instance] netExts netExtsSemantics netExtsInterp netExts_hasNet netExts_hasClock
 
 /-- See the file header. -/
 def hraft_antithesis_robust_nocrash.spec : Prop :=

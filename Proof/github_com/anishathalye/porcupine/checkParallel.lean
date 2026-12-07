@@ -36,7 +36,7 @@ variable [package_sem : github_com.anishathalye.porcupine.Assumptions]
 
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 4000000 in
-theorem checkParallel.wp_proof
+theorem checkParallel.wp_proof [HasExt clockExt]
     (wp_checkSingle : checkSingle.spec (GF := GF) (hG := hG)) :
     checkParallel.spec (GF := GF) (hG := hG) := by
   intro σ S m hsl sls hs cp dur Hlen Hn
@@ -235,7 +235,7 @@ theorem checkParallel.wp_proof
   · icases Hcan with (⟨-, Htok⟩ | ⟨%Hc, -⟩)
     rotate_left
     · cases Hc
-    simp only [Bool.not_false, decide_true, ↓reduceIte]
+    simp only [Bool.not_false, _root_.decide_true, ↓reduceIte]
     wp_auto_lc 4
     wp_apply_core chan.wp_select_blocking_nil
     iapply BigAndL.bigAndL_cons.2

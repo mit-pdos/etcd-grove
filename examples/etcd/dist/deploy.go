@@ -115,7 +115,7 @@ func RandomWorkloads(sz Sizes) []Workload {
 
 // randomCfg is a random supported server configuration for the workloads ws: the token provider
 // exactly if a workload needs it; the compactor off, in revision mode or in periodic mode (not beside
-// compact, nor beside the token provider); snapshots often or rarely.
+// compact); snapshots often or rarely.
 func randomCfg(ws []Workload) ServerCfg {
 	var c ServerCfg
 	auth, compact := false, false
@@ -126,11 +126,9 @@ func randomCfg(ws []Workload) ServerCfg {
 	c.Auth = auth
 	switch rand.IntN(4) {
 	case 1:
-		if !auth {
-			c.CompactorMode, c.Retention = deployment.CompactorRevision, pick[int64](1, 10, 1000)
-		}
+		c.CompactorMode, c.Retention = deployment.CompactorRevision, pick[int64](1, 10, 1000)
 	case 2:
-		if !auth && !compact {
+		if !compact {
 			c.CompactorMode, c.Retention = deployment.CompactorPeriodic, pick(int64(10*time.Millisecond), int64(time.Second))
 		}
 	}

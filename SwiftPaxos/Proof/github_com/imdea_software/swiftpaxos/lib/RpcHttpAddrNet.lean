@@ -20,7 +20,7 @@ namespace Perennial.github_com.imdea_software.swiftpaxos
 
 open Iris Iris.BI Net Perennial.net.rpc Dsv
 
-attribute [local instance] netShaExts netShaExtsSemantics netShaExtsInterp netShaExts_has
+attribute [local instance] netShaExts netShaExtsSemantics netShaExtsInterp netShaExts_has netShaExts_hasClock
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 /-- **`RpcHttpAddr` from Net's listener protocols** (the file header), for any package state. A

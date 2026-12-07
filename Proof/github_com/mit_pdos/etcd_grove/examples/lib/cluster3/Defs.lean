@@ -312,10 +312,9 @@ def watchEnv (cfg : github_com.mit_pdos.etcd_grove.examples.lib.cluster3.Config)
 refusal-free (`memberRegs`; phase 7's switch, SW1: until then `forwards b c`),
 its read view, etcd's KV specs registered at its client address and the address refusal-free, its
 watch server and `Watch` stream there, its names agreeing with the cluster's (the raft names but
-for the member's storage registry, `SrvRaft.reg`; what the KV model reads), and its server in the
-cluster's compaction mode `cmp`. -/
+for the member's storage registry, `SrvRaft.reg`; what the KV model reads), and its server built. -/
 def memberAt (γn : NetNames GF) (s : Loc) (id : w64) (ρ : ReqNames) (E : apply.AEnv GF)
-    (cid mid : w64) (R : v3rpc.WSrv GF) (b c : GoString) (γ : SrvRaft) (cmp : Bool)
+    (cid mid : w64) (R : v3rpc.WSrv GF) (b c : GoString) (γ : SrvRaft)
     (m : lease.Mode := .none) : IProp GF :=
   iprop(memberRegs m b s E ρ cid mid R ∗ ⌜noRefusalAt b⌝ ∗ isServerRead s E ρ.rd ∗
     servedRegs m c s E ρ cid mid ∗
@@ -326,15 +325,12 @@ def memberAt (γn : NetNames GF) (s : Loc) (id : w64) (ρ : ReqNames) (E : apply
       (fun md γs Dn => v3rpc.watchStreamSpec γs R (etcdstart.srvWOf E ρ.rd false)
         (auth.mdTokenOf md) Dn) ∗
     ⌜(∃ reg : GName, ρ.rd.raft = ⟨{ γ with reg := reg }, [], W64 0⟩) ∧ ρ.rd.kv.c0 = W64 0 ∧
-      ρ.rd.kv.ch0 = apply.alarmChain false false false ∧ ρ.rd.kv.log0 = [[], []] ∧
-      -- (M2, the storage side, review round 2's N1, the approval's item 13) the member's server in
-      -- the cluster's mode
-      E.cmp = cmp⌝)
+      ρ.rd.kv.ch0 = apply.alarmChain false false false ∧ ρ.rd.kv.log0 = [[], []]⌝)
 
 /-- `memberAt` at the mode `none` is its text before lease-mono3 (`etcdKVAt` unfolded). -/
 theorem memberAt_none (γn : NetNames GF) (s : Loc) (id : w64) (ρ : ReqNames) (E : apply.AEnv GF)
-    (cid mid : w64) (R : v3rpc.WSrv GF) (b c : GoString) (γ : SrvRaft) (cmp : Bool) :
-    memberAt γn s id ρ E cid mid R b c γ cmp .none =
+    (cid mid : w64) (R : v3rpc.WSrv GF) (b c : GoString) (γ : SrvRaft) :
+    memberAt γn s id ρ E cid mid R b c γ .none =
   iprop(memberRegs .none b s E ρ cid mid R ∗ ⌜noRefusalAt b⌝ ∗ isServerRead s E ρ.rd ∗
     isGrpcRpc c go!"/etcdserverpb.KV/Put" (EtcdGrove.client.etcdPutSpec E ρ.rd cid mid) ∗
     isGrpcRpcMd c go!"/etcdserverpb.KV/Range" (EtcdGrove.client.etcdRangeSpecE E ρ.rd cid mid) ∗
@@ -349,15 +345,12 @@ theorem memberAt_none (γn : NetNames GF) (s : Loc) (id : w64) (ρ : ReqNames) (
       (fun md γs Dn => v3rpc.watchStreamSpec γs R (etcdstart.srvWOf E ρ.rd false)
         (auth.mdTokenOf md) Dn) ∗
     ⌜(∃ reg : GName, ρ.rd.raft = ⟨{ γ with reg := reg }, [], W64 0⟩) ∧ ρ.rd.kv.c0 = W64 0 ∧
-      ρ.rd.kv.ch0 = apply.alarmChain false false false ∧ ρ.rd.kv.log0 = [[], []] ∧
-      -- (M2, the storage side, review round 2's N1, the approval's item 13) the member's server in
-      -- the cluster's mode
-      E.cmp = cmp⌝) := by
+      ρ.rd.kv.ch0 = apply.alarmChain false false false ∧ ρ.rd.kv.log0 = [[], []]⌝) := by
   simp only [memberAt, servedRegs, etcdstart.etcdKVAt_eq, sep_assoc_eq]
 
 instance memberAt_persistent (γn : NetNames GF) (s : Loc) (id : w64) (ρ : ReqNames)
     (E : apply.AEnv GF) (cid mid : w64) (R : v3rpc.WSrv GF) (b c : GoString) (γ : SrvRaft)
-    (cmp : Bool) (m : lease.Mode) : Persistent (memberAt γn s id ρ E cid mid R b c γ cmp m) := by
+    (m : lease.Mode) : Persistent (memberAt γn s id ρ E cid mid R b c γ m) := by
   unfold memberAt; infer_instance
 
 /-- **A member of the started cluster in the monotone mode gives its bridge's grant and listing**
@@ -365,8 +358,8 @@ instance memberAt_persistent (γn : NetNames GF) (s : Loc) (id : w64) (ρ : ReqN
 `b` at the specs at the member's lessor history (`etcdLeaseGrantSpec`, `etcdLeaseLeasesSpec` of
 `(mvcc.api.mvccLeases E.γ)`), its registrations at the bridge's address (`memberRegs`). -/
 theorem memberAt_mono (γn : NetNames GF) (s : Loc) (id : w64) (ρ : ReqNames) (E : apply.AEnv GF)
-    (cid mid : w64) (R : v3rpc.WSrv GF) (b c : GoString) (γ : SrvRaft) (cmp : Bool) :
-    memberAt γn s id ρ E cid mid R b c γ cmp .mono ⊢
+    (cid mid : w64) (R : v3rpc.WSrv GF) (b c : GoString) (γ : SrvRaft) :
+    memberAt γn s id ρ E cid mid R b c γ .mono ⊢
       isGrpcRpc b go!"/etcdserverpb.Lease/LeaseGrant"
           (etcdLeaseGrantSpec (EM := v3rpc.etcdModelOfServer E ρ.rd false) (mvcc.api.mvccLeases E.γ)) ∗
         isGrpcRpc b go!"/etcdserverpb.Lease/LeaseLeases" (etcdLeaseLeasesSpec (mvcc.api.mvccLeases E.γ)) := by
@@ -386,16 +379,16 @@ members' watch servers): the members' slice and the bridges'; each member (`memb
 place in the network (a reader's token of its transport), each bridge owned and not blackholed;
 in the mode `none`, the client's view of etcd's KV at the start store; the members' KV state
 variables agreeing, the
-first's in the compaction mode `cmp` at retention `0`. -/
-def clusterAt (cfg : github_com.mit_pdos.etcd_grove.examples.lib.cluster3.Config) (cmp : Bool)
+first's at retention `0`. -/
+def clusterAt (cfg : github_com.mit_pdos.etcd_grove.examples.lib.cluster3.Config)
     (id₁ id₂ id₃ : w64) (bootLog : List EntryM) (srvs brs : GoSlice)
     (γ : SrvRaft) (γn : NetNames GF) (ρ₁ ρ₂ ρ₃ : ReqNames) (E₁ E₂ E₃ : apply.AEnv GF)
     (cid₁ cid₂ cid₃ mid₁ mid₂ mid₃ : w64) (R₁ R₂ R₃ : v3rpc.WSrv GF) (s₁ s₂ s₃ : Loc)
     (br₁ br₂ br₃ : GoInterface) (m : lease.Mode := .none) : IProp GF :=
   iprop(srvs ↦*□ [s₁, s₂, s₃] ∗ brs ↦*□ [br₁, br₂, br₃] ∗
-    memberAt γn s₁ id₁ ρ₁ E₁ cid₁ mid₁ R₁ cfg.Bridge1' cfg.Client1' γ cmp m ∗
-    memberAt γn s₂ id₂ ρ₂ E₂ cid₂ mid₂ R₂ cfg.Bridge2' cfg.Client2' γ cmp m ∗
-    memberAt γn s₃ id₃ ρ₃ E₃ cid₃ mid₃ R₃ cfg.Bridge3' cfg.Client3' γ cmp m ∗
+    memberAt γn s₁ id₁ ρ₁ E₁ cid₁ mid₁ R₁ cfg.Bridge1' cfg.Client1' γ m ∗
+    memberAt γn s₂ id₂ ρ₂ E₂ cid₂ mid₂ R₂ cfg.Bridge2' cfg.Client2' γ m ∗
+    memberAt γn s₃ id₃ ρ₃ E₃ cid₃ mid₃ R₃ cfg.Bridge3' cfg.Client3' γ m ∗
     etcdstart.srvPeerCtl γn s₁ id₁ ∗ etcdstart.srvPeerCtl γn s₂ id₂ ∗ etcdstart.srvPeerCtl γn s₃ id₃ ∗
     bridge.ownBridge br₁ cfg.Client1' false ∗ bridge.ownBridge br₂ cfg.Client2' false ∗
     bridge.ownBridge br₃ cfg.Client3' false ∗
@@ -404,46 +397,46 @@ def clusterAt (cfg : github_com.mit_pdos.etcd_grove.examples.lib.cluster3.Config
     (match m with
     | .none => etcdKV ρ₁.rd.kv (kvModelSt ρ₁.rd.kv (bootEntries bootLog))
     | _ => iprop(True)) ∗
-    ⌜kvSame ρ₂.rd.kv ρ₁.rd.kv ∧ kvSame ρ₃.rd.kv ρ₁.rd.kv ∧ ρ₁.rd.kv.cmp = cmp ∧
+    ⌜kvSame ρ₂.rd.kv ρ₁.rd.kv ∧ kvSame ρ₃.rd.kv ρ₁.rd.kv ∧
       ρ₁.rd.kv.cret = 0⌝)
 
 /-- `clusterAt` at the mode `none` is its text before lease-mono3 (`rfl`). -/
-theorem clusterAt_none (cfg : github_com.mit_pdos.etcd_grove.examples.lib.cluster3.Config) (cmp : Bool)
+theorem clusterAt_none (cfg : github_com.mit_pdos.etcd_grove.examples.lib.cluster3.Config)
     (id₁ id₂ id₃ : w64) (bootLog : List EntryM) (srvs brs : GoSlice)
     (γ : SrvRaft) (γn : NetNames GF) (ρ₁ ρ₂ ρ₃ : ReqNames) (E₁ E₂ E₃ : apply.AEnv GF)
     (cid₁ cid₂ cid₃ mid₁ mid₂ mid₃ : w64) (R₁ R₂ R₃ : v3rpc.WSrv GF) (s₁ s₂ s₃ : Loc)
     (br₁ br₂ br₃ : GoInterface) :
-    clusterAt cfg cmp id₁ id₂ id₃ bootLog srvs brs γ γn ρ₁ ρ₂ ρ₃ E₁ E₂ E₃ cid₁ cid₂ cid₃ mid₁ mid₂ mid₃
+    clusterAt cfg id₁ id₂ id₃ bootLog srvs brs γ γn ρ₁ ρ₂ ρ₃ E₁ E₂ E₃ cid₁ cid₂ cid₃ mid₁ mid₂ mid₃
       R₁ R₂ R₃ s₁ s₂ s₃ br₁ br₂ br₃ .none =
   iprop(srvs ↦*□ [s₁, s₂, s₃] ∗ brs ↦*□ [br₁, br₂, br₃] ∗
-    memberAt γn s₁ id₁ ρ₁ E₁ cid₁ mid₁ R₁ cfg.Bridge1' cfg.Client1' γ cmp ∗
-    memberAt γn s₂ id₂ ρ₂ E₂ cid₂ mid₂ R₂ cfg.Bridge2' cfg.Client2' γ cmp ∗
-    memberAt γn s₃ id₃ ρ₃ E₃ cid₃ mid₃ R₃ cfg.Bridge3' cfg.Client3' γ cmp ∗
+    memberAt γn s₁ id₁ ρ₁ E₁ cid₁ mid₁ R₁ cfg.Bridge1' cfg.Client1' γ ∗
+    memberAt γn s₂ id₂ ρ₂ E₂ cid₂ mid₂ R₂ cfg.Bridge2' cfg.Client2' γ ∗
+    memberAt γn s₃ id₃ ρ₃ E₃ cid₃ mid₃ R₃ cfg.Bridge3' cfg.Client3' γ ∗
     etcdstart.srvPeerCtl γn s₁ id₁ ∗ etcdstart.srvPeerCtl γn s₂ id₂ ∗ etcdstart.srvPeerCtl γn s₃ id₃ ∗
     bridge.ownBridge br₁ cfg.Client1' false ∗ bridge.ownBridge br₂ cfg.Client2' false ∗
     bridge.ownBridge br₃ cfg.Client3' false ∗
     etcdKV ρ₁.rd.kv (kvModelSt ρ₁.rd.kv (bootEntries bootLog)) ∗
-    ⌜kvSame ρ₂.rd.kv ρ₁.rd.kv ∧ kvSame ρ₃.rd.kv ρ₁.rd.kv ∧ ρ₁.rd.kv.cmp = cmp ∧
+    ⌜kvSame ρ₂.rd.kv ρ₁.rd.kv ∧ kvSame ρ₃.rd.kv ρ₁.rd.kv ∧
       ρ₁.rd.kv.cret = 0⌝) := rfl
 
 /-- **The cluster started** (`StartCluster`'s success): `clusterAt` at some names. -/
-def clusterUp (cfg : github_com.mit_pdos.etcd_grove.examples.lib.cluster3.Config) (cmp : Bool)
+def clusterUp (cfg : github_com.mit_pdos.etcd_grove.examples.lib.cluster3.Config)
     (id₁ id₂ id₃ : w64) (bootLog : List EntryM) (srvs brs : GoSlice)
     (m : lease.Mode := .none) : IProp GF :=
   iprop(∃ (γ : SrvRaft) (γn : NetNames GF) (ρ₁ ρ₂ ρ₃ : ReqNames) (E₁ E₂ E₃ : apply.AEnv GF)
       (cid₁ cid₂ cid₃ mid₁ mid₂ mid₃ : w64) (R₁ R₂ R₃ : v3rpc.WSrv GF) (s₁ s₂ s₃ : Loc)
       (br₁ br₂ br₃ : GoInterface),
-    clusterAt cfg cmp id₁ id₂ id₃ bootLog srvs brs γ γn ρ₁ ρ₂ ρ₃ E₁ E₂ E₃ cid₁ cid₂ cid₃ mid₁ mid₂ mid₃
+    clusterAt cfg id₁ id₂ id₃ bootLog srvs brs γ γn ρ₁ ρ₂ ρ₃ E₁ E₂ E₃ cid₁ cid₂ cid₃ mid₁ mid₂ mid₃
       R₁ R₂ R₃ s₁ s₂ s₃ br₁ br₂ br₃ m)
 
 /-- `clusterUp` at the mode `none` is its text before lease-mono3 (`rfl`). -/
-theorem clusterUp_none (cfg : github_com.mit_pdos.etcd_grove.examples.lib.cluster3.Config) (cmp : Bool)
+theorem clusterUp_none (cfg : github_com.mit_pdos.etcd_grove.examples.lib.cluster3.Config)
     (id₁ id₂ id₃ : w64) (bootLog : List EntryM) (srvs brs : GoSlice) :
-    clusterUp (GF := GF) cfg cmp id₁ id₂ id₃ bootLog srvs brs .none =
+    clusterUp (GF := GF) cfg id₁ id₂ id₃ bootLog srvs brs .none =
   iprop(∃ (γ : SrvRaft) (γn : NetNames GF) (ρ₁ ρ₂ ρ₃ : ReqNames) (E₁ E₂ E₃ : apply.AEnv GF)
       (cid₁ cid₂ cid₃ mid₁ mid₂ mid₃ : w64) (R₁ R₂ R₃ : v3rpc.WSrv GF) (s₁ s₂ s₃ : Loc)
       (br₁ br₂ br₃ : GoInterface),
-    clusterAt cfg cmp id₁ id₂ id₃ bootLog srvs brs γ γn ρ₁ ρ₂ ρ₃ E₁ E₂ E₃ cid₁ cid₂ cid₃ mid₁ mid₂ mid₃
+    clusterAt cfg id₁ id₂ id₃ bootLog srvs brs γ γn ρ₁ ρ₂ ρ₃ E₁ E₂ E₃ cid₁ cid₂ cid₃ mid₁ mid₂ mid₃
       R₁ R₂ R₃ s₁ s₂ s₃ br₁ br₂ br₃) := rfl
 
 end cluster

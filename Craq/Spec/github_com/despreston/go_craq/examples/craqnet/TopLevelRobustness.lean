@@ -169,7 +169,7 @@ end craq_dist
 
 namespace github_com.despreston.go_craq.examples.craqnet
 
-attribute [local instance] netExts netExtsSemantics netExtsInterp netExts_hasNet
+attribute [local instance] netExts netExtsSemantics netExtsInterp netExts_hasNet netExts_hasClock
 
 /-- See the file header. -/
 def craq_robust.spec : Prop :=

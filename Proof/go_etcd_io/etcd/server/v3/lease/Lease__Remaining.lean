@@ -24,6 +24,7 @@ open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3.lease lease
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [HasExt clockExt]
 variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
@@ -95,12 +96,12 @@ theorem lease.Lease.Remaining.wp_proof
       iunfold remainingOf; ileft; ipureintro; exact Hd
     · -- otherwise: the read, within the drift bound of the anchor
       imod leaseAnchor_bound oa $$ Hanc with #Hlb
-      wp_apply (hUntil (anchorBound oa) e (fun τ' n mono => iprop(Clock.realTimeLb τ' ∗
+      wp_apply (hUntil (anchorBound oa) e (fun τ' n mono => iprop(realTimeLb τ' ∗
           ⌜∀ a, oa = some a → Clock.clockPairOk (a.mono, a.τ) (mono, τ')⌝)))
           $$ [$Htime $Hlb] as %d ⟨%mono, %s, %τ', %n, ⟨#Hτ, %Hp⟩, -, %Hr, #Hs, %Hd⟩
       · iunfold Clock.readAU
         iintro %mono %τ' %n %Hr #Hn Hprev Ho
-        ihave #Hτ := Clock.ownRealTime_lb τ' $$ Ho
+        ihave #Hτ := ownRealTime_lb τ' $$ Ho
         ihave %Hp : ⌜∀ a, oa = some a → Clock.clockPairOk (a.mono, a.τ) (mono, τ')⌝ $$ []
         · rcases oa with _ | a
           · ipureintro; intro a h; cases h

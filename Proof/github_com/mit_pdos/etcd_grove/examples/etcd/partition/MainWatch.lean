@@ -105,7 +105,18 @@ theorem checkOkK_of (γ : client.KMNames) (trs : List wkv) (upTo : w64) (evs : L
 
 set_option maxHeartbeats 1600000 in
 set_option maxRecDepth 8192 in
-theorem MainWatch.wp_proof [HasExt reflectExt]
+/-- **A watchkv log writes each key once per revision** (the watch condition's plan, `cluster3.memberOnce_of_plan`;
+`etcd_watch.WkLog.noDup`'s, for partition's copy of `WkLog`). -/
+theorem WkLog.keysNodup {P : List (GoString × GoString)} {L : mvcc.Log} (h : WkLog P L) :
+    ∀ cs ∈ L, (cs.map mvcc.Change.key).Nodup := by
+  intro cs hcs
+  obtain ⟨j, hj⟩ := List.getElem?_of_mem hcs
+  rcases Nat.lt_or_ge j 2 with h2 | h2
+  · rw [h.1 j cs h2 hj]; simp
+  · obtain ⟨k, v, -, rfl⟩ := h.2 j cs h2 hj
+    simp
+
+theorem MainWatch.wp_proof [HasExt clockExt] [HasExt reflectExt]
     (wp_GenAll : etcdstart.GenAll.spec (GF := GF) (hG := hG))
     (wp_NewNop : zap.NewNop.spec (GF := GF) (hG := hG))
     (wp_startCluster : startCluster.spec (GF := GF) (hG := hG))
@@ -188,7 +199,7 @@ theorem MainWatch.wp_proof [HasExt reflectExt]
   iunfold cluster3.clusterAt at Hcl
   icases Hcl with ⟨#Hsrvs, #Hbrs, #Hm₁, #Hm₂, #Hm₃, Hctl₁, Hctl₂, Hctl₃, Hob₁, Hob₂, Hob₃, Hetcd,
     %Hal⟩
-  obtain ⟨hst₂, hst₃, -, -⟩ := Hal
+  obtain ⟨hst₂, hst₃, -⟩ := Hal
   isimp only [cluster3.memberAt_none] at Hm₁ Hm₂ Hm₃
   icases Hm₁ with ⟨#Hmb₁, %Hb₁, #Hrd₁, #HPut₁, #HRange₁, #HDel₁, #HTxn₁, #HCmp₁, %Hnr₁, ⟨%pw₁, #Hws₁⟩,
     %HR₁, #Hwl₁, #Hstr₁, %Hp₁⟩
@@ -209,9 +220,9 @@ theorem MainWatch.wp_proof [HasExt reflectExt]
   icases Hmb₃ with ⟨#Hsb₃, #Hb₃⟩
   isimp only [cluster3.servedRegs, etcdstart.etcdKVAt_eq] at Hsb₃
   icases Hsb₃ with ⟨#BPut₃, #BRange₃, #BDel₃, #BTxn₃, #BCmp₃⟩
-  obtain ⟨hr₁, hc₁, hch₁, hlog₁, hoff₁⟩ := Hp₁
-  obtain ⟨hr₂, hc₂, hch₂, hlog₂, hoff₂⟩ := Hp₂
-  obtain ⟨hr₃, hc₃, hch₃, hlog₃, hoff₃⟩ := Hp₃
+  obtain ⟨hr₁, hc₁, hch₁, hlog₁⟩ := Hp₁
+  obtain ⟨hr₂, hc₂, hch₂, hlog₂⟩ := Hp₂
+  obtain ⟨hr₃, hc₃, hch₃, hlog₃⟩ := Hp₃
   -- the members' names are the history's (the first member's)
   -- (2026-10-27, the server port) the members' raft names are the cluster's but for each one's
   -- storage registry
@@ -234,7 +245,8 @@ theorem MainWatch.wp_proof [HasExt reflectExt]
   imod (client.kmInv_alloc ρ₁.rd.kv _ (wkW (trs.map pairOf)) hW0) $$ Hetcd
     with ⟨%γ, %Hγ, #Hkm, #Hlb0⟩
   obtain ⟨hγk, hγW⟩ := Hγ
-  -- each member's watch facts
+  -- each member's watch facts (the watch condition from the plan, through the adapter's read)
+  ihave #HWau := client.kmWAu γ $$ Hkm
   ihave #Hmw₁ : cluster3.memberWatch ρ₁.rd s₁ E₁ ρ₁ R₁ $$ []
   · iunfold cluster3.memberWatch
     isplitr
@@ -244,10 +256,12 @@ theorem MainWatch.wp_proof [HasExt reflectExt]
     isplitr
     · ipureintro; exact ⟨HR₁.2, hm₁, kvSame_refl _⟩
     iframe Hwl₁
-    ihave #Hi₁ := srvKVInvs_of_read s₁ E₁ ρ₁.rd $$ Hrd₁
-    iunfold srvKVInvs at Hi₁
-    icases Hi₁ with ⟨-, -, -, -, %Hm₁', -⟩
-    iapply (client.srvOnce_noCmp _ ρ₁.rd rfl (Hm₁'.1.trans hoff₁))
+    iapply (cluster3.memberOnce_of_plan R₁ s₁ E₁ ρ₁.rd HR₁.2 hlog₁ (by omega) γ.kv
+      (by rw [hγk]) γ.W (fun ch hw cs hcs => by
+        rw [hγW] at hw; exact WkLog.keysNodup hw.1 cs (List.mem_cons_of_mem _ hcs)))
+    isplitl []
+    · iexact Hrd₁
+    iexact HWau
   ihave #Hmw₂ : cluster3.memberWatch ρ₁.rd s₂ E₂ ρ₂ R₂ $$ []
   · iunfold cluster3.memberWatch
     isplitr
@@ -257,10 +271,12 @@ theorem MainWatch.wp_proof [HasExt reflectExt]
     isplitr
     · ipureintro; exact ⟨HR₂.2, hm₂, hst₂⟩
     iframe Hwl₂
-    ihave #Hi₂ := srvKVInvs_of_read s₂ E₂ ρ₂.rd $$ Hrd₂
-    iunfold srvKVInvs at Hi₂
-    icases Hi₂ with ⟨-, -, -, -, %Hm₂', -⟩
-    iapply (client.srvOnce_noCmp _ ρ₂.rd rfl (Hm₂'.1.trans hoff₂))
+    iapply (cluster3.memberOnce_of_plan R₂ s₂ E₂ ρ₂.rd HR₂.2 hlog₂ (by omega) γ.kv
+      (by rw [hγk]; exact hst₂.1.symm) γ.W (fun ch hw cs hcs => by
+        rw [hγW] at hw; exact WkLog.keysNodup hw.1 cs (List.mem_cons_of_mem _ hcs)))
+    isplitl []
+    · iexact Hrd₂
+    iexact HWau
   ihave #Hmw₃ : cluster3.memberWatch ρ₁.rd s₃ E₃ ρ₃ R₃ $$ []
   · iunfold cluster3.memberWatch
     isplitr
@@ -270,10 +286,12 @@ theorem MainWatch.wp_proof [HasExt reflectExt]
     isplitr
     · ipureintro; exact ⟨HR₃.2, hm₃, hst₃⟩
     iframe Hwl₃
-    ihave #Hi₃ := srvKVInvs_of_read s₃ E₃ ρ₃.rd $$ Hrd₃
-    iunfold srvKVInvs at Hi₃
-    icases Hi₃ with ⟨-, -, -, -, %Hm₃', -⟩
-    iapply (client.srvOnce_noCmp _ ρ₃.rd rfl (Hm₃'.1.trans hoff₃))
+    iapply (cluster3.memberOnce_of_plan R₃ s₃ E₃ ρ₃.rd HR₃.2 hlog₃ (by omega) γ.kv
+      (by rw [hγk]; exact hst₃.1.symm) γ.W (fun ch hw cs hcs => by
+        rw [hγW] at hw; exact WkLog.keysNodup hw.1 cs (List.mem_cons_of_mem _ hcs)))
+    isplitl []
+    · iexact Hrd₃
+    iexact HWau
   -- the first client's `Watcher`, with the members' facts, etcd's watch contract at the history
   ihave #Hconn := cluster3.watchEnv_conn wp_ErrAny hAs clusterCfg clusterCfg_ok R₁ R₂ R₃ ρ₁.rd wkPfx (by decide) hlog₁
     (by omega) s₁ s₂ s₃

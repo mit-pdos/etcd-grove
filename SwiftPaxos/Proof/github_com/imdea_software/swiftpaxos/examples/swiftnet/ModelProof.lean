@@ -41,7 +41,7 @@ open EtcdGrove EtcdGrove.linkv github_com.mit_pdos.etcd_grove.examples.lib.remot
 section proof
 
 attribute [local instance] Dsv.netShaExts Dsv.netShaExtsSemantics Dsv.netShaExtsInterp
-  Dsv.netShaExts_has
+  Dsv.netShaExts_has Dsv.netShaExts_hasClock
 
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]

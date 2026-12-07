@@ -120,7 +120,7 @@ theorem EtcdServer.UserAdd.wp_proof
     ipersist DowngradeVersionTest
     ihave #HirrNo : irrNoHdrIs «$a1_ptr» (irrUserAdd _) $$ []
     · iunfold irrNoHdrIs
-      simp only [irrUserAdd, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.irrField]
+      simp only [irrUserAdd, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.downgradeVersionTestIs, apply.presentUfIs, apply.irrField]
       isplitr
       · ipureintro; exact Hirrn
       isplitr
@@ -232,7 +232,7 @@ theorem EtcdServer.UserAdd.wp_proof
       ipersist DowngradeVersionTest
       ihave #HirrNo : irrNoHdrIs «$a1_ptr» (irrUserAdd _) $$ []
       · iunfold irrNoHdrIs
-        simp only [irrUserAdd, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.irrField]
+        simp only [irrUserAdd, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.downgradeVersionTestIs, apply.presentUfIs, apply.irrField]
         isplitr
         · ipureintro; exact Hirrn
         isplitr
@@ -314,7 +314,7 @@ theorem EtcdServer.UserAdd.wp_proof
       ipersist DowngradeVersionTest
       ihave #HirrNo : irrNoHdrIs «$a1_ptr» (irrUserAdd _) $$ []
       · iunfold irrNoHdrIs
-        simp only [irrUserAdd, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.irrField]
+        simp only [irrUserAdd, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.downgradeVersionTestIs, apply.presentUfIs, apply.irrField]
         isplitr
         · ipureintro; exact Hirrn
         isplitr
