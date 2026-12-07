@@ -171,6 +171,35 @@ theorem etcdhttp.peerLend_dgL (HT : 4 ≤ threadBound GF) (Rs : IProp GF) (s : L
   iapply (etcdhttp.threadTok_levels0123 (GF := GF) HT).2
   iframe
 
+/-- **The lease routes' need, under a later** (lease timing S5 stage B, `LeaseHandler`'s per-request resource):
+level 0 of the goroutine's token and the read loop's reader slot of the gRPC run pool's item, borrowed with level 3
+(as `peerLend_dgL`). -/
+theorem etcdhttp.peerLend_leaseL (HT : 4 ≤ threadBound GF) (Rs : IProp GF) (s : Loc) (E : apply.AEnv GF)
+    (γr : ReadNames) :
+    srvRunPool s E γr ⊢ http.rsLends iprop(Rs ∗ threadTok) iprop(▷ (levelTok 0 ∗ srvReadReader s γr)) := by
+  iintro #Hp
+  iunfold srvRunPool at Hp
+  icases Hp with ⟨%γ, #Hp⟩
+  unfold http.rsLends
+  iintro !> ⟨HR, Ht⟩
+  icases (etcdhttp.threadTok_levels0123 (GF := GF) HT).1 $$ Ht with ⟨H0, H1, H2, H3, H4⟩
+  imod threadPool.borrowL srvRunN 3 γ _ ⊤ (fun _ _ => CoPset.mem_full) $$ [Hp H3] with ⟨HI, Hl⟩
+  · iframe; iframe #
+  icases HI with ⟨Hm, Hrd, Hbe⟩
+  imodintro
+  isplitl [H0 Hrd]
+  · inext; iframe
+  iintro Hb
+  icases Hb with ⟨>H0, Hrd⟩
+  ihave HI : iprop(▷ (mvcc.api.mvccReaders E.γ 1 ∗ srvReadReader s γr ∗ srvBemuReader s)) $$ [Hm Hrd Hbe]
+  · inext; iframe
+  imod etcdhttp.giveBackL_later srvRunN 3 γ _ ⊤ (fun _ _ => CoPset.mem_full) $$ [Hp Hl HI] with H3
+  · iframe; iframe #
+  imodintro
+  iframe HR
+  iapply (etcdhttp.threadTok_levels0123 (GF := GF) HT).2
+  iframe
+
 /-- **The version route's need, under a later**: the `bemu` reader slot and the store token of the gRPC run
 pool's item, borrowed with level 3. -/
 theorem etcdhttp.peerLend_verL (HT : 4 ≤ threadBound GF) (Rs : IProp GF) (s : Loc) (E : apply.AEnv GF)

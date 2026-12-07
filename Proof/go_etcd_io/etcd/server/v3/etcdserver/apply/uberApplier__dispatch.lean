@@ -310,7 +310,8 @@ set_option hygiene false in
 `LeasePrimary` (`claimNext_other`, from `hk`) or without `v3` (`claimNext_false`), and its lease-primary resource, given
 back. -/
 local macro "claim_fin" : tactic => `(tactic| (
-  (try rw [apply.claimNext_other (by simp [hk])])
+  (try (have hkLP : dispatchKind rq ≠ .leasePrimary := by simp [hk]
+        rw [apply.claimNext_other hkLP]))
   (try rw [apply.claimNext_false])
   iframe Hcl Hlr))
 
@@ -346,7 +347,7 @@ theorem apply.uberApplier.dispatch.wp_proof
   imod machineClockLb_min with #Hmclk
   ihave #Hu' := Hu
   iunfold apply.uberIs at Hu'
-  icases Hu' with ⟨%Hpn, #Hopts, #Hlg, #Has, #Hwad, %base, #Hbase, #Hbs, -⟩
+  icases Hu' with ⟨%Hpn, #Hopts, #Hlg, #Has, #Hwad, %base, #Hbase, #Hbs, -, -, #Hlpf, #Hlp⟩
   ihave #Hopts' := Hopts
   iunfold apply.backendOptsOk at Hopts'
   icases Hopts' with ⟨#HlgN, -⟩
@@ -845,103 +846,221 @@ theorem apply.uberApplier.dispatch.wp_proof
     rw [if_pos hk] at *
     icases Hrv with ⟨Hrdat, #Hrev⟩
     -- the state's size (the lessor's sort premise) from `rqOk`'s revocation arm
-    ihave ⟨Hmp, Hrt⟩ := apply.kvOwnPre_mPre E c _ info log Pre Q Post $$ [$Hkv $Hres]
     -- (lease timing S5) the claim check: `LeaseClaimCurrent` asked only of a claimed revocation
     by_cases hcl : rq.leaseRevokeClaim ≠ W64 0
-    · -- (lease timing S5 stage B, ledger 2026-12-07) a primary's claimed revocation: `dispatch` asks
-      -- `a.leasePrimary.LeaseClaimCurrent(claim)` and skips it unless it is the latest claim (the KV fold's
-      -- `claimMask`); open until the apply thread ties `s.leaseClaimLatest` to `kvClaim` (the next step)
-      -- the apply thread's claim tie (ghost, steps 2/3/5)
-      sorry
-    have hc0 : rq.leaseRevokeClaim = W64 0 := Classical.byContradiction hcl
-    have hd : decide (rq.leaseRevokeClaim = W64 0) = true := decide_eq_true hc0
-    simp only [hd, Bool.not_true]
-    wp_auto
-    wp_apply HRev $$ %lLR %rq %x %log %T %(apply.restAfter rq true rs) %Pre %Q %Post %info
-      [Htt Hmp Hrdat HLt HRO] as %resp %err ⟨Hpost, Htt⟩
-    · iframe Htt
-      iunfold apply.revokePre
+    case' pos =>
+      -- (lease timing S5 stage B, the claim tie's ghost) a primary's claimed revocation: `dispatch` asks
+      -- `a.leasePrimary.LeaseClaimCurrent(claim)` (`lpOk`, at the apply thread's claim `cl`) and skips it
+      -- unless the claim is `cl` (`claimSkips`)
+      iunfold apply.lpOk at Hlp
+      icases Hlp with ⟨%li, %Hli, #HLCC, -⟩
+      have hd : decide (rq.leaseRevokeClaim = W64 0) = false := decide_eq_false (fun h => hcl h)
+      simp only [hd, Bool.not_false]
+      wp_auto
+      rw [Hli]
+      wp_auto
+      wp_apply HLCC $$ [$Hcl $Hlr] as %b ⟨%Hb, Hcl, Hlr⟩
+      have hb := Hb hcl
+      cases b
+      · -- skipped: `ErrNotPrimary`, no response, nothing changed (`.rejected .notPrimary`)
+        have hne : rq.leaseRevokeClaim ≠ cl := fun h => by simp [h] at hb
+        have hsk : apply.claimSkips cl rq true := ⟨rfl, hk, hcl, hne⟩
+        ihave ⟨Hkv, Hrt, HPre⟩ := apply.kvOwnPre_kvOwn true E log Pre Q Post $$ Hkv
+        icases apply.applyErrVars_notPrimary $$ Hev with ⟨%eP, #HeP, #HeI⟩
+        wp_auto
+        join_ar
+        (try ihave Hres := apply.chainResAny_of _ _ _ $$ Hres)
+        iframe Htt Hrt Hres
+        rw [apply.dispatchCrev_nonCmp c rq _ crev (by simp [hk])]
+        iframe Hco
+        iexists (GoInterface.ok ai), c, (Outcome.rejected .notPrimary)
+        simp only [apply.Outcome.logAfter]
+        iframe Ha Hs Hkv
+        isplitl [HLt]
+        · rw [apply.grantIds_rejected, apply.revokeIds_rejected]; iexact HLt
+        isplitl [HEv]
+        · rw [apply.grantIds_rejected]; iexact HEv
+        isplitl [Hrdat]
+        · iunfold apply.revokeOwn; rw [if_pos hk]; iframe Hrdat Hrev
+        isplitl [HRO]
+        · iexists (apply.grantTTLW rq)
+          isplitr
+          · ipureintro; exact apply.grantTTLOk_w rq
+          rw [apply.restAfter_kind _ _ _ (by simp [hk]) (by simp [hk]), apply.grantRest_rejected,
+            apply.revokeRest_rejected]
+          iexact HRO
+        isplitr
+        · ipureintro; exact apply.grantOutOk_nonGrant _ _ _ _ _ (by simp [hk])
+        isplitl [HPre]
+        · simp only [apply.cPost, ↓reduceIte]
+          iright; iframe HPre; ipureintro
+          exact ⟨by first | rfl | trivial, apply.dispatchCrev_nonCmp _ _ _ _ (by simp [hk]),
+            by rw [apply.grantIds_rejected, apply.revokeIds_rejected],
+            fun t => by
+              rw [apply.restAfter_kind _ _ _ (by simp [hk]) (by simp [hk]), apply.grantRest_rejected,
+                apply.revokeRest_rejected]⟩
+        isplitr
+        · ipureintro
+          refine ⟨?_, Or.inl rfl, by simp [apply.kvFloorOk, apply.isFloorKind, hk], by first | rfl | trivial, by first | rfl | trivial⟩
+          unfold apply.dispatchStepCl; rw [if_pos hsk]
+        isplitl []
+        · iintro %_; iapply (apply.chainClass_nonKV _ _ _ _ _ (by rw [hk]; rfl))
+        isplitl []
+        · iapply (apply.grantRes_not_grant _ _ _ _ (by simp [hk]))
+        isplitl []
+        · iunfold apply.revokeAnsR
+          rw [if_pos ⟨hk, hn⟩]
+          iexists _
+          iframe H0
+          iright
+          isplitr
+          · ipureintro; exact ⟨hcl, by first | rfl | trivial⟩
+          iunfold txn.errVarIs
+          iexists eP
+          iframe HeP
+          ipureintro; rfl
+        isplitl []
+        · iapply apply.resTrace_of $$ H0; iapply apply.traceRes_null
+        simp only [apply.dispatchResult, hk, apply.preV3Kind, _root_.or_true, ↓reduceIte]
+        iframe %hn
+        iexists _
+        iframe H0
+        isplitl; rotate_left
+        · iexact HeI
+        simp only [apply.dispatchAnswer, hk]
+        ileft
+        isplitr
+        · ipureintro; exact ⟨by first | rfl | trivial, by first | rfl | trivial⟩
+        iunfold txn.errVarIs
+        iexists eP
+        iframe HeP
+        ipureintro; rfl
+      -- the latest claim: the revocation goes on, as an unclaimed one
+      have hns : ¬ apply.claimSkips cl rq true := fun h => h.2.2.2 (by simpa using hb)
+    case' neg =>
+      have hc0 : rq.leaseRevokeClaim = W64 0 := Classical.byContradiction hcl
+      have hns : ¬ apply.claimSkips cl rq true := apply.not_claimSkips_claim0 hc0
+      have hd : decide (rq.leaseRevokeClaim = W64 0) = true := decide_eq_true hc0
+      simp only [hd, Bool.not_true]
+    all_goals
+      ihave ⟨Hmp, Hrt⟩ := apply.kvOwnPre_mPre E c _ info log Pre Q Post $$ [$Hkv $Hres]
+      wp_auto
+      wp_apply HRev $$ %lLR %rq %x %log %T %(apply.restAfter rq true rs) %Pre %Q %Post %info
+        [Htt Hmp Hrdat HLt HRO] as %resp %err ⟨Hpost, Htt⟩
+      · iframe Htt
+        iunfold apply.revokePre
+        isplitr
+        · ipureintro; exact ⟨hs, hk, hok.2.1, hok.2.2⟩
+        iframe HR Hcp Hmp
+        iunfold apply.revokeRes
+        iframe
+        iframe #
+        ipureintro
+        refine ⟨hok.1, ?_⟩
+        cases hlg : E.lg
+        · rw [Hwin.2 hlg]; exact apply.winTgt_none _ _ _
+        · exact Hwin.1 hlg
+      iunfold apply.kvPost at Hpost
+      icases Hpost with ⟨%oc, %Hst, ⟨Hans, HRa⟩, Hkv, Hres, HPP, #Hcls, -⟩
+      iunfold apply.revokeResAfter at HRa
+      icases HRa with ⟨Hrdat, -, HLt, HRO, Hra⟩
+      ihave ⟨Hans, #HeI⟩ := apply.keep_errIs (apply.revokeOutcomeIs_errIs _ _ _) $$ [$Hev $Hans]
+      join_ar
+      (try ihave Hres := apply.chainResAny_of _ _ _ $$ Hres)
+      iframe Htt Hrt Hres
+      rw [apply.dispatchCrev_nonCmp c rq _ crev (by simp [hk])]
+      iframe Hco
+      iexists (GoInterface.ok ai), c, oc
+      iframe Ha Hs Hkv
+      isplitl [HLt]
+      · rw [apply.grantIds_nonGrant _ _ _ _ (by simp [hk])]; iexact HLt
+      isplitl [HEv]
+      · rw [apply.grantIds_nonGrant _ _ _ _ (by simp [hk])]; iexact HEv
+      isplitl [Hrdat]
+      · iunfold apply.revokeOwn; rw [if_pos hk]; iframe Hrdat Hrev
+      isplitl [HRO]
+      · iexists (apply.grantTTLW rq)
+        isplitr
+        · ipureintro; exact apply.grantTTLOk_w rq
+        rw [apply.grantRest_nonGrant _ _ _ _ _ (by simp [hk])]; iexact HRO
       isplitr
-      · ipureintro; exact ⟨hs, hk, hok.2.1, hok.2.2⟩
-      iframe HR Hcp Hmp
-      iunfold apply.revokeRes
-      iframe
-      iframe #
-      ipureintro
-      refine ⟨hok.1, ?_⟩
-      cases hlg : E.lg
-      · rw [Hwin.2 hlg]; exact apply.winTgt_none _ _ _
-      · exact Hwin.1 hlg
-    iunfold apply.kvPost at Hpost
-    icases Hpost with ⟨%oc, %Hst, ⟨Hans, HRa⟩, Hkv, Hres, HPP, #Hcls, -⟩
-    iunfold apply.revokeResAfter at HRa
-    icases HRa with ⟨Hrdat, -, HLt, HRO, Hra⟩
-    ihave ⟨Hans, #HeI⟩ := apply.keep_errIs (apply.revokeOutcomeIs_errIs _ _ _) $$ [$Hev $Hans]
-    join_ar
-    (try ihave Hres := apply.chainResAny_of _ _ _ $$ Hres)
-    iframe Htt Hrt Hres
-    rw [apply.dispatchCrev_nonCmp c rq _ crev (by simp [hk])]
-    iframe Hco
-    iexists (GoInterface.ok ai), c, oc
-    iframe Ha Hs Hkv
-    isplitl [HLt]
-    · rw [apply.grantIds_nonGrant _ _ _ _ (by simp [hk])]; iexact HLt
-    isplitl [HEv]
-    · rw [apply.grantIds_nonGrant _ _ _ _ (by simp [hk])]; iexact HEv
-    isplitl [Hrdat]
-    · iunfold apply.revokeOwn; rw [if_pos hk]; iframe Hrdat Hrev
-    isplitl [HRO]
-    · iexists (apply.grantTTLW rq)
+      · ipureintro; exact apply.grantOutOk_nonGrant _ _ _ _ _ (by simp [hk])
+      isplitl [HPP]
+      · simp only [apply.cPost, ↓reduceIte]
+        icases HPP with (HP | ⟨HP, %hN⟩)
+        · ileft; iexact HP
+        · iright; iframe HP; ipureintro
+          refine ⟨hN.1, apply.dispatchCrev_nonCmp _ _ _ _ (by simp [hk]), ?_, fun t => ?_⟩
+          · rw [apply.grantIds_nonGrant _ _ _ _ (by simp [hk])]; exact hN.2.1
+          · have h2 := hN.2.2
+            rw [apply.restAfter_kind _ _ _ (by simp [hk]) (by simp [hk])] at h2
+            rw [apply.grantRest_nonGrant _ _ _ _ _ (by simp [hk]),
+              apply.restAfter_kind _ _ _ (by simp [hk]) (by simp [hk])]
+            exact h2
       isplitr
-      · ipureintro; exact apply.grantTTLOk_w rq
-      rw [apply.grantRest_nonGrant _ _ _ _ _ (by simp [hk])]; iexact HRO
-    isplitr
-    · ipureintro; exact apply.grantOutOk_nonGrant _ _ _ _ _ (by simp [hk])
-    isplitl [HPP]
-    · simp only [apply.cPost, ↓reduceIte]
-      icases HPP with (HP | ⟨HP, %hN⟩)
-      · ileft; iexact HP
-      · iright; iframe HP; ipureintro
-        refine ⟨hN.1, apply.dispatchCrev_nonCmp _ _ _ _ (by simp [hk]), ?_, fun t => ?_⟩
-        · rw [apply.grantIds_nonGrant _ _ _ _ (by simp [hk])]; exact hN.2.1
-        · have h2 := hN.2.2
-          rw [apply.restAfter_kind _ _ _ (by simp [hk]) (by simp [hk])] at h2
-          rw [apply.grantRest_nonGrant _ _ _ _ _ (by simp [hk]),
-            apply.restAfter_kind _ _ _ (by simp [hk]) (by simp [hk])]
-          exact h2
-    isplitr
-    · ipureintro
-      refine ⟨?_, Or.inl rfl, by simp [apply.kvFloorOk, apply.isFloorKind, hk], rfl, rfl⟩
-      refine apply.dispatchStepCl_of (apply.not_claimSkips_claim0 hc0) ?_
-      simp only [apply.dispatchStep, hk, apply.preV3Kind, apply.storeKind,
-        Bool.false_eq_true, _root_.or_self, ↓reduceIte]
-      exact Hst
-    isplitl []
-    · iintro %_; iexact Hcls
-    isplitl []
-    · iapply (apply.grantRes_not_grant _ _ _ _ (by simp [hk]))
-    isplitl [Hra]
-    · iunfold apply.revokeAnsR
-      rw [if_pos ⟨hk, hn⟩]
+      · ipureintro
+        refine ⟨?_, Or.inl rfl, by simp [apply.kvFloorOk, apply.isFloorKind, hk], rfl, rfl⟩
+        refine apply.dispatchStepCl_of hns ?_
+        simp only [apply.dispatchStep, hk, apply.preV3Kind, apply.storeKind,
+          Bool.false_eq_true, _root_.or_self, ↓reduceIte]
+        exact Hst
+      isplitl []
+      · iintro %_; iexact Hcls
+      isplitl []
+      · iapply (apply.grantRes_not_grant _ _ _ _ (by simp [hk]))
+      isplitl [Hra]
+      · iunfold apply.revokeAnsR
+        rw [if_pos ⟨hk, hn⟩]
+        iexists _
+        iframe H0
+        ileft; iexact Hra
+      isplitl []
+      · iapply apply.resTrace_of $$ H0; iapply apply.traceRes_null
+      simp only [apply.dispatchResult, hk, apply.preV3Kind, _root_.or_true, ↓reduceIte]
+      iframe %hn
       iexists _
       iframe H0
-      ileft; iexact Hra
-    isplitl []
-    · iapply apply.resTrace_of $$ H0; iapply apply.traceRes_null
-    simp only [apply.dispatchResult, hk, apply.preV3Kind, _root_.or_true, ↓reduceIte]
-    iframe %hn
-    iexists _
-    iframe H0
-    isplitl; rotate_left
-    · iexact HeI
-    simp only [apply.dispatchAnswer, hk]
-    iright; iexists resp; iframe Hans; ipureintro; rfl
+      isplitl; rotate_left
+      · iexact HeI
+      simp only [apply.dispatchAnswer, hk]
+      iright; iexists resp; iframe Hans; ipureintro; rfl
   have zLeaseRevoke : rq.leaseRevoke = none := nLR.1 (by simpa using Hif)
   wp_if_destruct
-  · -- LeasePrimary (lease timing S5 stage B, ledger 2026-12-07: admitted, `leasePrimaryKindOk`):
-    -- `a.leasePrimary.ApplyLeasePrimary(member)`, no KV step, a nil answer; open until the dispatch holds the
-    -- lease-primary applier's contract (`ApplyLeasePrimary`'s spec, in progress) and the apply thread's claim tie
-    sorry
+  · -- LeasePrimary (lease timing S5 stage B, ledger 2026-12-07: admitted, `leasePrimaryKindOk`; the claim tie's
+    -- ghost): `a.leasePrimary.ApplyLeasePrimary(member)` by the options' contract (`lpOk`) under the batch lock's
+    -- contract (`cPre true`), no KV step, a nil answer; the apply thread's claim moves to `cl + 1` (`claimNext`)
+    have hl : lLP ≠ null := by simpa using Hif
+    obtain ⟨x, hs⟩ := Option.ne_none_iff_exists'.mp (fun h => hl (nLP.2 h))
+    ihave #HR := apply.optReqIs_some _ _ _ _ hs $$ HLP
+    have hk : dispatchKind rq = .leasePrimary := by simp [dispatchKind, zClusterVersionSet, zClusterMemberAttrSet, zDowngradeInfoSet, zDowngradeVersionTest, zRange, zPut, zDeleteRange, zTxn, zCompaction, zLeaseGrant, zLeaseRevoke, hs]
+    iunfold apply.leasePrimaryIs at HR
+    icases HR with ⟨-, #HRm⟩
+    iunfold apply.lpOk at Hlp
+    icases Hlp with ⟨%li, %Hli, -, #HALP⟩
+    iunfold apply.kvOwnPre at Hkv
+    icases Hkv with ⟨Hst, HLl, HRD, %B, Hmb, Htok, #Hhk, Htie, Hwt, Hrt, Hcs⟩
+    simp only [apply.cPre, ↓reduceIte]
+    wp_auto
+    rw [Hli]
+    wp_auto
+    wp_apply HALP $$ [$Hcl $Hlr $Htie $Hhk $Hwt $Hrt $Hcs] as ⟨HP, Hcl, Hlr, Htie, Hrt⟩
+    ihave ⟨Htie, Hrt⟩ := apply.bkRTOf_intro E B $$ [$Htie $Hrt]
+    ihave Hkv : apply.kvOwn E log $$ [Hst Hmb Htok Htie HLl HRD]
+    · iunfold apply.kvOwn
+      iframe Hst HLl HRD
+      iunfold apply.kvBk
+      iexists B
+      iframe Hmb Htok Hhk Htie
+    ihave Hcl : apply.claimHalf E (apply.claimNext cl rq true) $$ [Hcl]
+    · rw [apply.claimNext_primary hk]; iexact Hcl
+    ihave #HeI : (applyErrIs GoInterface.nil : IProp GF) $$ []
+    · iapply applyErrIs_nil
+    join_ar
+    ihave HPP : apply.cPost true Pre Post
+        (apply.dispatchNoEff c rq true log crev T rs (Outcome.applied log false)) $$ [HP]
+    · simp only [apply.cPost, ↓reduceIte]; ileft; iexact HP
+    fin_same
+    ipureintro; exact ⟨rfl, rfl⟩
   have zLeasePrimary : rq.leasePrimary = none := nLP.1 (by simpa using Hif)
   wp_if_destruct
   · -- LeaseCheckpoint

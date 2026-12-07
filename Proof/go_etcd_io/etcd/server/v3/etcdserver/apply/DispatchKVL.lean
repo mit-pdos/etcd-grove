@@ -567,7 +567,7 @@ theorem apply.uberApplier.dispatch.wp_kvL [HasExt clockExt]
   have Hkk := Hx
   ihave #Hu' := Hu
   iunfold apply.uberIs at Hu'
-  icases Hu' with ⟨%Hpn, #Hopts, #Hlg, #Has, #Hwad, %base, #Hbase, #Hbs, -⟩
+  icases Hu' with ⟨%Hpn, #Hopts, #Hlg, #Has, #Hwad, %base, #Hbase, #Hbs, -, -, #Hlpf, #Hlp⟩
   ihave #Hopts' := Hopts
   iunfold apply.backendOptsOk at Hopts'
   icases Hopts' with ⟨#HlgN, -⟩
@@ -933,95 +933,114 @@ theorem apply.uberApplier.dispatch.wp_kvL [HasExt clockExt]
     ihave ⟨Hmp, Hrt⟩ := apply.kvOwnPre_mPre E c _ info log Pre Q Post $$ [$Hkv $Hres]
     -- (lease timing S5) the claim check: `LeaseClaimCurrent` asked only of a claimed revocation
     by_cases hcl : rq.leaseRevokeClaim ≠ W64 0
-    · -- (lease timing S5 stage B, ledger 2026-12-07) a primary's claimed revocation: `dispatch` asks
-      -- `a.leasePrimary.LeaseClaimCurrent(claim)` and skips it unless it is the latest claim (the KV fold's
-      -- `claimMask`); open until the apply thread ties `s.leaseClaimLatest` to `kvClaim` (the next step)
-      -- the apply thread's claim tie (ghost, steps 2/3/5)
-      sorry
-    have hc0 : rq.leaseRevokeClaim = W64 0 := Classical.byContradiction hcl
-    have hns : ¬ apply.claimSkips cl rq true := apply.not_claimSkips_claim0 hc0
-    ihave #Hcp := apply.certPreW_unguard E c rq log _ hns $$ Hcp
-    have hd : decide (rq.leaseRevokeClaim = W64 0) = true := decide_eq_true hc0
-    simp only [hd, Bool.not_true]
-    wp_auto
-    wp_apply HRevL $$ %lLR %rq %x %log %T %(apply.restAfter rq true rs) %Pre %Q %Post %info %hh
-      [Hmp HL Htt Hrdat HLt HRO] as %resp %err ⟨Htt, HL, Hpost⟩
-    · iframe HL Htt
-      iunfold apply.revokePreW
+    case' pos =>
+      -- (lease timing S5 stage B, the claim tie's ghost) a primary's claimed revocation: `dispatch` asks
+      -- `a.leasePrimary.LeaseClaimCurrent(claim)` (`lpOk`, at the apply thread's claim `cl`) and skips it
+      -- unless the claim is `cl` (`claimSkips`)
+      iunfold apply.lpOk at Hlp
+      icases Hlp with ⟨%li, %Hli, #HLCC, -⟩
+      have hd : decide (rq.leaseRevokeClaim = W64 0) = false := decide_eq_false (fun h => hcl h)
+      simp only [hd, Bool.not_false]
+      wp_auto
+      rw [Hli]
+      wp_auto
+      wp_apply HLCC $$ [$Hcl $Hlr] as %b ⟨%Hb, Hcl, Hlr⟩
+      have hb := Hb hcl
+      cases b
+      · -- skipped (`ErrNotPrimary`, `.rejected .notPrimary`): this spec's post states `kvOutL` of the outcome,
+        -- which no skip meets (a spec defect, `notes/specs-only/ledger.md` 2026-12-08: the post's `kvOutL`
+        -- is to be guarded by the claim, as the premises are)
+        sorry -- the apply thread's claim tie (ghost, steps 2/3/5)
+      -- the latest claim: the revocation goes on, as an unclaimed one
+      have hns : ¬ apply.claimSkips cl rq true := fun h => h.2.2.2 (by simpa using hb)
+      ihave #Hcp := apply.certPreW_unguard E c rq log _ hns $$ Hcp
+    case' neg =>
+      have hc0 : rq.leaseRevokeClaim = W64 0 := Classical.byContradiction hcl
+      have hns : ¬ apply.claimSkips cl rq true := apply.not_claimSkips_claim0 hc0
+      ihave #Hcp := apply.certPreW_unguard E c rq log _ hns $$ Hcp
+      have hd : decide (rq.leaseRevokeClaim = W64 0) = true := decide_eq_true hc0
+      simp only [hd, Bool.not_true]
+    all_goals
+      wp_auto
+      wp_apply HRevL $$ %lLR %rq %x %log %T %(apply.restAfter rq true rs) %Pre %Q %Post %info %hh
+        [Hmp HL Htt Hrdat HLt HRO] as %resp %err ⟨Htt, HL, Hpost⟩
+      · iframe HL Htt
+        iunfold apply.revokePreW
+        isplitr
+        · ipureintro; exact ⟨hs, hk, hok.2.1, hok.2.2⟩
+        ihave #HcpK := apply.certPreW_mono E c rq log _ _
+          (fun oc h => ⟨by simp only [apply.kvOutL, hk]; exact ⟨x, hs, h⟩, fun _ =>
+            apply.leaseExactL_other T rq log oc (by rw [hk]; decide) (by rw [hk]; decide)⟩) $$ Hcp
+        iframe HR HcpK Hmp
+        iunfold apply.revokeRes
+        iframe
+        iframe #
+        ipureintro
+        exact ⟨hok.1, fun ⟨oc, hX, hne⟩ => hwL T hns (fun _ => rfl) ⟨oc, by simp only [apply.kvOutL, hk]; exact ⟨x, hs, hX⟩, hne⟩⟩
+      iunfold apply.kvPostFL at Hpost
+      icases Hpost with ⟨%oc, %Hst0, ⟨Hans, HRa⟩, Hkv, Hres, HPP, #Hcls, -⟩
+      ihave Hkv := apply.kvOwn_of_atP E _ _ $$ Hkv
+      iunfold apply.revokeResAfter at HRa
+      icases HRa with ⟨Hrdat, -, HLt, HRO, Hra⟩
+      have Hst := Hst0.1
+      have HXo : apply.kvOutL E.authMode hh (auth.authInfoM info) ci rq log oc := by
+        simp only [apply.kvOutL, hk]; exact ⟨x, hs, Hst0.2.2⟩
+      ihave ⟨Hans, #HeI⟩ := apply.keep_errIs (apply.revokeOutcomeIs_errIs _ _ _) $$ [$Hev $Hans]
+      join_ar
+      (try ihave Hres := apply.chainResAny_of _ _ _ $$ Hres)
+      iframe Htt Hrt Hres
+      isplitl [Hrdat]
+      · iunfold apply.revokeOwn; rw [if_pos hk]; iframe Hrdat Hrev
+      isplitl [Hra]
+      · iunfold apply.revokeAnsR
+        rw [if_pos ⟨hk, hn⟩]
+        iexists _
+        iframe H0
+        ileft; iexact Hra
+      iexists (GoInterface.ok ai), c, oc
+      iframe Ha Hs Hkv HLt HRO
+      isplitl [HPP]
+      · simp only [apply.cPost, ↓reduceIte]
+        icases HPP with (HP | ⟨HP, %hN⟩)
+        · ileft; iexact HP
+        · iright; iframe HP; ipureintro
+          have hra := apply.restAfter_other rq true rs (by first | assumption | simp_all) (by first | assumption | simp_all)
+          obtain ⟨h1, h2, h3⟩ := hN
+          rw [hra] at h3 ⊢
+          exact ⟨h1, h2, h3⟩
       isplitr
-      · ipureintro; exact ⟨hs, hk, hok.2.1, hok.2.2⟩
-      ihave #HcpK := apply.certPreW_mono E c rq log _ _
-        (fun oc h => ⟨by simp only [apply.kvOutL, hk]; exact ⟨x, hs, h⟩, fun _ =>
-          apply.leaseExactL_other T rq log oc (by rw [hk]; decide) (by rw [hk]; decide)⟩) $$ Hcp
-      iframe HR HcpK Hmp
-      iunfold apply.revokeRes
-      iframe
-      iframe #
-      ipureintro
-      exact ⟨hok.1, fun ⟨oc, hX, hne⟩ => hwL T hns (fun _ => rfl) ⟨oc, by simp only [apply.kvOutL, hk]; exact ⟨x, hs, hX⟩, hne⟩⟩
-    iunfold apply.kvPostFL at Hpost
-    icases Hpost with ⟨%oc, %Hst0, ⟨Hans, HRa⟩, Hkv, Hres, HPP, #Hcls, -⟩
-    ihave Hkv := apply.kvOwn_of_atP E _ _ $$ Hkv
-    iunfold apply.revokeResAfter at HRa
-    icases HRa with ⟨Hrdat, -, HLt, HRO, Hra⟩
-    have Hst := Hst0.1
-    have HXo : apply.kvOutL E.authMode hh (auth.authInfoM info) ci rq log oc := by
-      simp only [apply.kvOutL, hk]; exact ⟨x, hs, Hst0.2.2⟩
-    ihave ⟨Hans, #HeI⟩ := apply.keep_errIs (apply.revokeOutcomeIs_errIs _ _ _) $$ [$Hev $Hans]
-    join_ar
-    (try ihave Hres := apply.chainResAny_of _ _ _ $$ Hres)
-    iframe Htt Hrt Hres
-    isplitl [Hrdat]
-    · iunfold apply.revokeOwn; rw [if_pos hk]; iframe Hrdat Hrev
-    isplitl [Hra]
-    · iunfold apply.revokeAnsR
-      rw [if_pos ⟨hk, hn⟩]
+      · ipureintro
+        refine ⟨?_, Or.inl rfl, by simp [apply.kvFloorOk, apply.isFloorKind, hk], rfl, rfl⟩
+        refine apply.dispatchStepCl_of hns ?_
+        simp only [apply.dispatchStep, hk, apply.preV3Kind, apply.storeKind,
+          Bool.false_eq_true, _root_.or_self, ↓reduceIte]
+        exact Hst
+      isplitl []
+      · iintro %_; iexact Hcls
+      isplitl []
+      · iapply apply.resTrace_of $$ H0; iapply apply.traceRes_null
+      isplitl [HL]
+      · iexact HL
+      isplitr
+      · ipureintro; intro _; exact HXo
+      isplitr
+      · ipureintro; intro _ _
+        exact apply.leaseExactL_other T rq log oc (by rw [hk]; decide) (by rw [hk]; decide)
+      simp only [apply.dispatchResult, hk, apply.preV3Kind, _root_.or_true, ↓reduceIte]
+      iframe %hn
       iexists _
       iframe H0
-      ileft; iexact Hra
-    iexists (GoInterface.ok ai), c, oc
-    iframe Ha Hs Hkv HLt HRO
-    isplitl [HPP]
-    · simp only [apply.cPost, ↓reduceIte]
-      icases HPP with (HP | ⟨HP, %hN⟩)
-      · ileft; iexact HP
-      · iright; iframe HP; ipureintro
-        have hra := apply.restAfter_other rq true rs (by first | assumption | simp_all) (by first | assumption | simp_all)
-        obtain ⟨h1, h2, h3⟩ := hN
-        rw [hra] at h3 ⊢
-        exact ⟨h1, h2, h3⟩
-    isplitr
-    · ipureintro
-      refine ⟨?_, Or.inl rfl, by simp [apply.kvFloorOk, apply.isFloorKind, hk], rfl, rfl⟩
-      refine apply.dispatchStepCl_of (apply.not_claimSkips_claim0 hc0) ?_
-      simp only [apply.dispatchStep, hk, apply.preV3Kind, apply.storeKind,
-        Bool.false_eq_true, _root_.or_self, ↓reduceIte]
-      exact Hst
-    isplitl []
-    · iintro %_; iexact Hcls
-    isplitl []
-    · iapply apply.resTrace_of $$ H0; iapply apply.traceRes_null
-    isplitl [HL]
-    · iexact HL
-    isplitr
-    · ipureintro; intro _; exact HXo
-    isplitr
-    · ipureintro; intro _ _
-      exact apply.leaseExactL_other T rq log oc (by rw [hk]; decide) (by rw [hk]; decide)
-    simp only [apply.dispatchResult, hk, apply.preV3Kind, _root_.or_true, ↓reduceIte]
-    iframe %hn
-    iexists _
-    iframe H0
-    isplitl; rotate_left
-    · iexact HeI
-    simp only [apply.dispatchAnswer, hk]
-    iright; iexists resp; iframe Hans; ipureintro; rfl
+      isplitl; rotate_left
+      · iexact HeI
+      simp only [apply.dispatchAnswer, hk]
+      iright; iexists resp; iframe Hans; ipureintro; rfl
   have zLeaseRevoke : rq.leaseRevoke = none := nLR.1 (by simpa using Hif)
   wp_if_destruct
-  · -- LeasePrimary (lease timing S5 stage B, ledger 2026-12-07: admitted, `leasePrimaryKindOk`):
-    -- `a.leasePrimary.ApplyLeasePrimary(member)`, no KV step, a nil answer; open until the dispatch holds the
-    -- lease-primary applier's contract (`ApplyLeasePrimary`'s spec, in progress) and the apply thread's claim tie
-    sorry
+  · -- LeasePrimary: not a KV kind (`authKVKind`), excluded by the premise
+    have hl : lLP ≠ null := by simpa using Hif
+    obtain ⟨x, hs⟩ := Option.ne_none_iff_exists'.mp (fun h => hl (nLP.2 h))
+    have hk : dispatchKind rq = .leasePrimary := by simp [dispatchKind, zClusterVersionSet, zClusterMemberAttrSet, zDowngradeInfoSet, zDowngradeVersionTest, zRange, zPut, zDeleteRange, zTxn, zCompaction, zLeaseGrant, zLeaseRevoke, hs]
+    exact absurd Hkk (by simp [apply.authKVKind, apply.isKVKind, hk])
   have zLeasePrimary : rq.leasePrimary = none := nLP.1 (by simpa using Hif)
   wp_if_destruct
   · -- LeaseCheckpoint

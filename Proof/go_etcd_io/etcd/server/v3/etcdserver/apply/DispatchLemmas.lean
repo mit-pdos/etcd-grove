@@ -223,6 +223,15 @@ theorem errVarIs_errIs (g : GoString) (err : GoInterface) :
   iunfold txn.errVarIs at H
   iapply errVar_applyErrIs g err $$ Hv H
 
+/-- (lease timing S5 stage B, the claim tie's ghost) `lease.ErrNotPrimary`'s error, `dispatch`'s claim check's
+answer, by `applyErrVars`. -/
+theorem applyErrVars_notPrimary :
+    go_etcd_io.etcd.server.v3.etcdserver.apply.applyErrVars (GF := GF) ⊢
+      ∃ e : GoInterfaceOk, globalAddr go_etcd_io.etcd.server.v3.lease.ErrNotPrimary ↦□
+        GoInterface.ok e ∗ applyErrIs (GoInterface.ok e) := by
+  iintro ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, H, -⟩
+  iapply errVarLeaf_get $$ H
+
 /-- A rejection's error. -/
 theorem rejErrIs_errIs (bk : GoInterface → IProp GF) (k : RejectKind) (err : GoInterface)
     (hbk : go_etcd_io.etcd.server.v3.etcdserver.apply.applyErrVars (GF := GF) ⊢

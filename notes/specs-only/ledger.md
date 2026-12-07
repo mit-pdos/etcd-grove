@@ -24366,3 +24366,32 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   `NewUberApplier.spec`'s now does, names `γ1 ci1 cl1` and `srvLpCtx s γ1 ci1 cl1 E1`; `srvSnapApplied_of_walk`
   supplies it at `snapE` from the new `isServerM` (`srvBeHooked`, `srvEnvOk`'s `srvLpFix`). Proof-internal
   (`defcone.py snapWalkPost` reaches no dist spec).
+
+## 2026-12-08 — the claim tie, piece 2 (lease timing S5 stage B, #90): `dispatch.kvSpecL`'s post states `kvOutL` of a skipped revocation; step 4's two helpers are false as stated
+
+- **Spec.** `apply.uberApplier.dispatch.kvSpecL`, and above it every KVL triple that passes `kvOutL` up
+  (`apply.uberApplier.Apply.kvSpecL`, `apply.Apply.kvSpecL`, `apply.uberKVC`).
+- **Defect.** The post's `⌜v3 = true → apply.kvOutL E.authMode hs (auth.authInfoM info) ci rq log o⌝` is unprovable when
+  the claim check skips a claimed revocation (`claimSkips cl rq true`, `o = .rejected .notPrimary`): `kvOutL`'s revocation
+  case is `authOutLL`, whose outcomes are `.rejected .auth` or a chain step, and no chain step is `.rejected .notPrimary`.
+  The premises were guarded by the claim on 2026-12-07 (`certPreVW … (¬ claimSkips ∧ kvOutLT …)`, `winTgtL`); the post
+  was not.
+- **Evidence.** `uber_applier.go`: `r.LeaseRevokeClaim != 0 && !a.leasePrimary.LeaseClaimCurrent(claim)` sets
+  `ar.Err = lease.ErrNotPrimary` before the chain runs. `DispatchKVL.lean`'s skipped case is the labelled `sorry` left there.
+- **Proposed change.** Before → after: `⌜v3 = true → kvOutL … rq log o⌝` → `⌜v3 = true → ¬ apply.claimSkips cl rq v3 →
+  kvOutL … rq log o⌝` (a weaker post), and the same guard on the posts that restate it up to `uberKVC` (in `Serve_dist`'s
+  cone: `uberKVC ← srvUberOn ← …`; its users take `¬ claimSkips` from claim `0`, every client's request).
+- **Also (step 4).** `ClaimKeyTie.lean`'s `srvClaimKey_tie` and `srvClaimLoad_tie` are false as stated: both quantify over
+  any reader (`r`/`rt`) whose claim read is `claimRangeSpec`'s (any bytes), so nothing ties the bytes read to `γcl` or to
+  `A₀`. Proving them needs the claim key tracked in the backend: the key a hook key of `KBReal.P` (or another owned key),
+  its value tied to the claim ghost in the batch lock's invariant (`batchLockInv`/`metaTMR`, through `E.Pk`), and the
+  durable image's certificate (`dbImage`) recording the claim of the image's log (received snapshots, restarts).
+  `metaTMR` and `dbImage` reach `Serve_dist`'s cone (`defcone.py`: `srvBuiltG ← srvMetaSnap ← metaTMR`,
+  `srvNet ← srvImageM ← srvImage ← dbImage`): a stronger invariant there, outside the approved scope.
+- **Decision.** open: coordinator (both items).
+- **`srvPeerServeOk` (2026-12-08, asked by the coordinator: `NewPeerHandlerDistProof` against `LeaseHandler.spec` of
+  d36bc67435).** Its body's read view `∃ on, isServerReadM on s E ρ.rd` → `isServerReadM E.authOn s E ρ.rd` (sealed,
+  `@[no_expose]`; in `Serve_dist`'s cone through `NewPeerHandlerDist.lean`): `LeaseHandler.spec` takes the views at
+  `E.authOn`, and the only producer, `srvPeerServeOk_intro`, has them there (`isServerReqM_authOn`). New lemmas
+  `srvPeerServeOk_readA`, `etcdhttp.peerLend_leaseL` (the lease routes' `▷ (levelTok 0 ∗ srvReadReader s γr)`, lent from
+  the run pool as `peerLend_dgL`).
