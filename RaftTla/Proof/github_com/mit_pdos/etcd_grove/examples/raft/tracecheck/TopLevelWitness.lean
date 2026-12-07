@@ -27,7 +27,7 @@ namespace Perennial
 namespace EtcdGrove
 
 open Iris Iris.BI Iris.ProofMode go_etcd_io.raft.v3
-attribute [local instance] trivialExts trivialExtsSemantics trivialExtsInterp trivialExts_hasExt
+attribute [local instance] trivialExts trivialExtsSemantics trivialExtsInterp trivialExts_hasExt trivialExts_hasClock
 
 open Robustness
 
@@ -35,7 +35,7 @@ theorem raft_tracecheck_robust.premisesSat
     (hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off") :
     assumption_sat% raft_tracecheck_robust.spec := by
   intros
-  exact ⟨freshState ((∅ : IdIssueState), ((), ())), ⟨((), ((), ())), ∅⟩,
+  exact ⟨freshState ((∅ : IdIssueState), ((), default, ())), ⟨((), ((), default, ())), ∅⟩,
     hfips, (robustStart_one (fresh_freshState _) (by exts_init) (by exts_init)).1⟩
 
 end EtcdGrove

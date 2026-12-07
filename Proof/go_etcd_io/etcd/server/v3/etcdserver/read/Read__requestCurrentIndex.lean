@@ -99,7 +99,7 @@ local macro "rci_resend" fcN:term:max : tactic => `(tactic| (
 
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 4000000 in
-theorem read.Read.requestCurrentIndex.wp_proof
+theorem read.Read.requestCurrentIndex.wp_proof [HasExt clockExt]
     (hSRI : read.Read.sendReadIndex.spec (GF := GF) (hG := hG))
     (hZU : zap.Uint64.spec (GF := GF) (hG := hG))
     (hZD : zap.Duration.spec (GF := GF) (hG := hG))

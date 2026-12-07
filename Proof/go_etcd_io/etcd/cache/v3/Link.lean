@@ -376,7 +376,7 @@ theorem ringBuffer.wp_RebaseHistory :
     ringBuffer.RebaseHistory.spec (GF := GF) (hG := hG) :=
   ringBuffer.RebaseHistory.wp_proof
 
-theorem store.wp_Restore [HasExt reflectExt] :
+theorem store.wp_Restore [HasExt clockExt] [HasExt reflectExt] :
     store.Restore.spec (GF := GF) (hG := hG) :=
   store.Restore.wp_proof btree.wp_New wp_kvItemLess wp_newKVItem btree.BTree.wp_ReplaceOrInsert ringBuffer.wp_RebaseHistory wp_newClonedSnapshot ringBuffer.wp_Append
 
@@ -496,7 +496,7 @@ theorem wp_WithWaitTimeout :
     WithWaitTimeout.spec (GF := GF) (hG := hG) :=
   WithWaitTimeout.wp_proof
 
-theorem wp_newStore [HasExt reflectExt] :
+theorem wp_newStore [HasExt clockExt] [HasExt reflectExt] :
     newStore.spec (GF := GF) (hG := hG) :=
   newStore.wp_proof btree.wp_New wp_kvItemLess wp_newRingBuffer
 
@@ -576,11 +576,11 @@ theorem conditionalProgressRequestor.wp_remove :
     conditionalProgressRequestor.remove.spec (GF := GF) (hG := hG) :=
   conditionalProgressRequestor.remove.wp_proof
 
-theorem Cache.wp_waitTillRevision :
+theorem Cache.wp_waitTillRevision [HasExt clockExt] :
     Cache.waitTillRevision.spec (GF := GF) (hG := hG) :=
   Cache.waitTillRevision.wp_proof store.wp_LatestRev conditionalProgressRequestor.wp_add conditionalProgressRequestor.wp_remove
 
-theorem Cache.wp_Get :
+theorem Cache.wp_Get [HasExt clockExt] :
     Cache.Get.spec (GF := GF) (hG := hG) :=
   Cache.Get.wp_proof store.wp_LatestRev Cache.wp_WaitReady wp_OpGet Cache.wp_validateGet Op.wp_RangeBytes Op.wp_Rev Op.wp_IsSerializable Cache.wp_serverRevision Cache.wp_waitTillRevision store.wp_Get
 
@@ -616,7 +616,7 @@ theorem Cache.wp_WaitForNextResync :
     Cache.WaitForNextResync.spec (GF := GF) (hG := hG) :=
   Cache.WaitForNextResync.wp_proof demux.wp_WaitForNextResync
 
-theorem Cache.wp_WaitForRevision :
+theorem Cache.wp_WaitForRevision [HasExt clockExt] :
     Cache.WaitForRevision.spec (GF := GF) (hG := hG) :=
   Cache.WaitForRevision.wp_proof store.wp_LatestRev
 
@@ -652,7 +652,7 @@ theorem Cache.wp_applyStorage :
     Cache.applyStorage.spec (GF := GF) (hG := hG) :=
   Cache.applyStorage.wp_proof store.wp_Apply
 
-theorem Cache.wp_get [HasExt reflectExt] :
+theorem Cache.wp_get [HasExt clockExt] [HasExt reflectExt] :
     Cache.get.spec (GF := GF) (hG := hG) :=
   Cache.get.wp_proof wp_WithPrefix store.wp_Restore
 
@@ -700,7 +700,7 @@ theorem Cache.wp_watch [HasExt reflectExt] :
     Cache.watch.spec (GF := GF) (hG := hG) :=
   Cache.watch.wp_proof demux.wp_Init wp_newWatcher demux.wp_Register Cache.wp_applyStorage Cache.wp_watchEvents demux.wp_Unregister
 
-theorem Cache.wp_getWatch [HasExt reflectExt] :
+theorem Cache.wp_getWatch [HasExt clockExt] [HasExt reflectExt] :
     Cache.getWatch.spec (GF := GF) (hG := hG) :=
   Cache.getWatch.wp_proof Cache.wp_get Cache.wp_watch
 
@@ -708,7 +708,7 @@ theorem wp_defaultConfig :
     defaultConfig.spec (GF := GF) (hG := hG) :=
   defaultConfig.wp_proof
 
-theorem Cache.wp_getWatchLoop [HasExt reflectExt] :
+theorem Cache.wp_getWatchLoop [HasExt clockExt] [HasExt reflectExt] :
     Cache.getWatchLoop.spec (GF := GF) (hG := hG) :=
   Cache.getWatchLoop.wp_proof wp_defaultConfig Cache.wp_getWatch fmt.wp_Printf time.Duration.wp_String
 
@@ -732,11 +732,11 @@ theorem notifier.wp_notify :
     notifier.notify.spec (GF := GF) (hG := hG) :=
   notifier.notify.wp_proof
 
-theorem demux.wp_resyncLoop :
+theorem demux.wp_resyncLoop [HasExt clockExt] :
     demux.resyncLoop.spec (GF := GF) (hG := hG) :=
   demux.resyncLoop.wp_proof demux.wp_resyncLaggingWatchers notifier.wp_notify
 
-theorem wp_NewDemux :
+theorem wp_NewDemux [HasExt clockExt] :
     NewDemux.spec (GF := GF) (hG := hG) :=
   NewDemux.wp_proof wp_newDemux demux.wp_resyncLoop
 
@@ -756,7 +756,7 @@ theorem conditionalProgressRequestor.wp_run :
     conditionalProgressRequestor.run.spec (GF := GF) (hG := hG) :=
   conditionalProgressRequestor.run.wp_proof fmt.wp_Printf
 
-theorem wp_newCache [HasExt reflectExt] :
+theorem wp_newCache [HasExt clockExt] [HasExt reflectExt] :
     newCache.spec (GF := GF) (hG := hG) :=
   newCache.wp_proof wp_newStore wp_newReady wp_newConditionalProgressRequestor wp_NewDemux Cache.wp_getWatchLoop conditionalProgressRequestor.wp_run
 
@@ -768,15 +768,15 @@ theorem realTimer.wp_Stop :
     realTimer.Stop.spec (GF := GF) (hG := hG) :=
   realTimer.Stop.wp_proof
 
-theorem realTimer.wp_Reset :
+theorem realTimer.wp_Reset [HasExt clockExt] :
     realTimer.Reset.spec (GF := GF) (hG := hG) :=
   realTimer.Reset.wp_proof
 
-theorem realClock.wp_NewTimer :
+theorem realClock.wp_NewTimer [HasExt clockExt] :
     realClock.NewTimer.spec (GF := GF) (hG := hG) :=
   realClock.NewTimer.wp_proof realTimer.wp_Chan realTimer.wp_Stop realTimer.wp_Reset
 
-theorem wp_New [HasExt reflectExt] :
+theorem wp_New [HasExt clockExt] [HasExt reflectExt] :
     New.spec (GF := GF) (hG := hG) :=
   New.wp_proof wp_defaultConfig wp_newCache realClock.wp_NewTimer
 

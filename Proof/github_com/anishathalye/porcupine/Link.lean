@@ -154,23 +154,23 @@ theorem wp_checkSingle :
     EtcdGrove.porcupine.checkSingle.spec (GF := GF) (hG := hG) :=
   EtcdGrove.porcupine.checkSingle.wp_proof wp_makeLinkedEntries wp_insertBefore wp_newBitset bitset.wp_set bitset.wp_clear bitset.wp_clone wp_cacheKey wp_cacheContains wp_lift wp_unlift
 
-theorem wp_checkParallel :
+theorem wp_checkParallel [HasExt clockExt] :
     EtcdGrove.porcupine.checkParallel.spec (GF := GF) (hG := hG) :=
   EtcdGrove.porcupine.checkParallel.wp_proof wp_checkSingle
 
-theorem wp_checkOperations :
+theorem wp_checkOperations [HasExt clockExt] :
     EtcdGrove.porcupine.checkOperations.spec (GF := GF) (hG := hG) :=
   EtcdGrove.porcupine.checkOperations.wp_proof wp_fillDefault wp_makeEntries wp_checkParallel
 
-theorem wp_CheckOperations :
+theorem wp_CheckOperations [HasExt clockExt] :
     EtcdGrove.porcupine.CheckOperations.spec (GF := GF) (hG := hG) :=
   EtcdGrove.porcupine.CheckOperations.wp_proof wp_checkOperations
 
-theorem wp_CheckOperationsTimeout :
+theorem wp_CheckOperationsTimeout [HasExt clockExt] :
     EtcdGrove.porcupine.CheckOperationsTimeout.spec (GF := GF) (hG := hG) :=
   EtcdGrove.porcupine.CheckOperationsTimeout.wp_proof wp_checkOperations
 
-theorem wp_CheckOperationsVerbose :
+theorem wp_CheckOperationsVerbose [HasExt clockExt] :
     EtcdGrove.porcupine.CheckOperationsVerbose.spec (GF := GF) (hG := hG) :=
   EtcdGrove.porcupine.CheckOperationsVerbose.wp_proof wp_checkOperations
 

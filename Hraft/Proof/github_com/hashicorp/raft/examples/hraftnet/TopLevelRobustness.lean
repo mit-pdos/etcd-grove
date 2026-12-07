@@ -98,7 +98,7 @@ theorem clusterPs_split [ρ : RemoteGS] (K : HCluster GF) (γp : PendNames) (d :
 end shares
 
 section nocrash
-attribute [local instance] netExts netExtsSemantics netExtsInterp netExts_hasNet netExts_hasReflect
+attribute [local instance] netExts netExtsSemantics netExtsInterp netExts_hasNet netExts_hasReflect netExts_hasClock
   GooseGlobalGS.gooseInvGS
 
 /-- **hashicorp raft over Go's net, closed, over every deployment** (see the statement's file). -/
@@ -195,7 +195,7 @@ after its check (`rserver.rserverBad_crashBoot`, `wp_*Prog_bad`). -/
 section crash
 open NetFs
 attribute [local instance] kvraftExts kvraftExtsSemantics kvraftExtsInterp kvraftExtsCrashInterp
-  kvraftExts_hasNet kvraftExts_hasFs kvraftExts_hasReflect GooseGlobalGS.gooseInvGS
+  kvraftExts_hasNet kvraftExts_hasFs kvraftExts_hasReflect kvraftExts_hasClock GooseGlobalGS.gooseInvGS
 
 /-- **hraft with servers that crash and restart, over every deployment** (the statement's file,
 `hraft_robust`). -/

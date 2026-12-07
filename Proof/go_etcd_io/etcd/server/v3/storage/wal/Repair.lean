@@ -62,6 +62,7 @@ open Fs WalEnc WalFs
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp] [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
+variable [HasExt clockExt]
 variable [go_gctx : GoGlobalContext] [go.BasicIntoValInj]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [W : WalGS GF]
 variable [sem : go.Semantics]
@@ -174,6 +175,7 @@ theorem wal.Repair.wp_proof (Mr : WalMarshal)
   intro lg R jr r dir nm qp Q ic hin hnmO hr hdl
   have hdl' : dir.length < 4096 := hdl.1
   wp_start as ⟨#Hzap, #Hok, Hp, Hres, Hperm, Hu, Hau⟩
+  imod machineClockLb_min with #Hmclk
   ihave #Hok' := Hok
   iunfold WalFs.walAreaOk at Hok'
   icases Hok' with ⟨#Hinv, #Hosi, #Hsi, %hrb0, %hrb1, -⟩
@@ -599,7 +601,7 @@ theorem wal.Repair.wp_proof (Mr : WalMarshal)
       subst hte
       try wp_auto
       -- `fileutil.Fsync(f.File)`
-      wp_apply wp_Now as %t0 -
+      wp_apply (wp_Now _) $$ [$Hmclk] as %t0 -
       try wp_auto
       iunfold walLockedTokI at Hl
       icases Hl with ⟨Htk, Hpk, Hcf, HIl⟩
@@ -637,7 +639,7 @@ theorem wal.Repair.wp_proof (Mr : WalMarshal)
       iunfold wal.metricsInit at Hmet
       icases Hmet with ⟨⟨%hs, #Hhs, #Hhspec⟩, -, -⟩
       iunfold wal.histSpec at Hhspec
-      wp_apply wp_Since as %dur -
+      wp_apply (wp_Since _) $$ [$Hmclk] as %dur -
       try wp_auto
       haveI _hni : go.NotInterface go.int64 := ⟨by unfold go.int64; trivial⟩
       wp_pures

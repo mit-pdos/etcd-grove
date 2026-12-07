@@ -29,7 +29,7 @@ open github_com.mit_pdos.etcd_grove.examples.lib.remote
 open github_com.imdea_software.swiftpaxos.examples.swiftnet
 
 attribute [local instance] netShaExts netShaExtsSemantics netShaExtsInterp netShaExts_has
-  netShaExts_hasSha256 GooseGlobalGS.gooseInvGS
+  netShaExts_hasSha256 netShaExts_hasClock GooseGlobalGS.gooseInvGS
 
 namespace cnode
 

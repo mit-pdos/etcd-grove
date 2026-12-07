@@ -35,7 +35,7 @@ open Iris Iris.BI Net
 namespace rabia.examples.rabianet
 
 section
-attribute [local instance] netExts netExtsSemantics netExtsInterp netExts_hasNet
+attribute [local instance] netExts netExtsSemantics netExtsInterp netExts_hasNet netExts_hasClock
 /-- The statement's conclusion, restated (an agent's definition: kitlibs-check unfolds it). -/
 def conclusion [GoGlobalContext] [GoLocalContext] : Prop :=
   ∀ (σ : Nat → state) (g : GlobalState) (threads : Nat),

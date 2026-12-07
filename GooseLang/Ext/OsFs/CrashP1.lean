@@ -159,14 +159,14 @@ end gen
 /-- The semantics of a program whose only extension is the Linux file extension, with crashes
 restricted by `Q`. -/
 @[reducible] def osFsExtsSemanticsWith (Q : OsState → OsState → Prop) :
-    @GooseSemantics osFsExts := @GooseSemantics.mk osFsExts (osFsSemWith Q, reflect_semantics, ⟨⟩)
+    @GooseSemantics osFsExts := @GooseSemantics.mk osFsExts (osFsSemWith Q, reflect_semantics, clock_semantics, ⟨⟩)
 
 @[reducible] def osFsExtsCrashInterpWith (Q : OsState → OsState → Prop) :
     @GooseCrashInterp osFsExts (osFsExtsSemanticsWith Q) osFsExtsInterp :=
-  @GooseCrashInterp.mk osFsExts (osFsExtsSemanticsWith Q) osFsExtsInterp (os_crash_interpQ Q, reflect_crash_interp, ⟨⟩)
+  @GooseCrashInterp.mk osFsExts (osFsExtsSemanticsWith Q) osFsExtsInterp (os_crash_interpQ Q, reflect_crash_interp, clock_crash_interp, ⟨⟩)
 
 section adequacy
-attribute [local instance] osFsExts osFsExtsSemantics osFsExtsInterp osFsExts_hasOsFs
+attribute [local instance] osFsExts osFsExtsSemantics osFsExtsInterp osFsExts_hasOsFs osFsExts_hasClock
 variable [GoGlobalContext] {GF : BundledGFunctors}
 
 /-- The extension's steps are the same in both semantics. -/
@@ -177,12 +177,14 @@ theorem osFsWith_extStep_iff (Q : OsState → OsState → Prop) (ext op : String
   unfold extStep
   refine exists_congr fun E => exists_congr fun h => ?_
   generalize ExtIn.ofNamed h = m
-  change ExtIn E [osFsExt, reflectExt] at m
+  change ExtIn E [osFsExt, reflectExt, clockExt] at m
   cases m with
   | here => exact Iff.rfl
   | there m => cases m with
     | here => exact Iff.rfl
-    | there m => cases m
+    | there m => cases m with
+      | here => exact Iff.rfl
+      | there m => cases m
 
 /-- **Crash adequacy for a program with Linux files, under a premise `Q` on crashes**: as
 `osFs_crash_adequacy`, for executions of the semantics whose crash relation is
@@ -221,7 +223,7 @@ theorem osFsQ_crash_adequacy (Q : OsState → OsState → Prop) [hPre : GooseGpr
       (∀ e2, e2 ∈ t2 → @RealNotStuck osFsExts (osFsExtsSemanticsWith Q) _ e2 σ2) ∧
       (∀ e2, e2 ∈ t2 → ¬ UnrecoveredPanic e2) := by
   refine @goose_crash_adequacy osFsExts osFsExtsInterp (osFsExtsSemanticsWith Q) _
-    (osFsExtsCrashInterpWith Q) GF hPre N T e σ g φ hφ ⟨trivial, trivial, trivial⟩ ⟨Hinit, trivial, trivial⟩ P
+    (osFsExtsCrashInterpWith Q) GF hPre N T e σ g φ hφ ⟨trivial, trivial, trivial, trivial⟩ ⟨Hinit, trivial, trivial, trivial⟩ P
     ?_ ?_ n κs t2 σ2 b Hsteps Hbound Hthreads Hlive
   · intro hG HN HT Hlctx
     iintro _ Hs Hgs

@@ -110,7 +110,7 @@ variable [txnwork_sem : github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Assu
 variable [π : NetProtoGS] [ρ : github_com.mit_pdos.etcd_grove.examples.lib.remote.RemoteGS]
 variable [NaInvG GF]
 
-theorem wp_Orch : Orch.spec (GF := GF) (hG := hG) :=
+theorem wp_Orch [HasExt clockExt] : Orch.spec (GF := GF) (hG := hG) :=
   Orch.wp_proof EtcdGrove.etcd_txnlin.wp_Model wp_Codec EtcdGrove.etcd_txnlin.wp_Gen EtcdGrove.remote.wp_Run
 
 end linkedNet
@@ -141,14 +141,14 @@ theorem nodeKeepWrite_pending_law_holds : nodeKeepWrite_pending.law (GF := GF) (
 
 /-- The kv Node over an extension, linked: `Call` across machines from `Call_dist_holds` (the client's
 linked KV specs); the keep-lease transaction write's case, empty since P5 (`nodeKeepWrite_pending_law_holds`). -/
-theorem wp_NodeT [HasExt reflectExt] : Node.specT (GF := GF) (hG := hG) :=
+theorem wp_NodeT [HasExt clockExt] [HasExt reflectExt] : Node.specT (GF := GF) (hG := hG) :=
   Node.wp_proofT zap.NewNop.wp_proof EtcdGrove.etcdstart.wp_NewClients wp_Codec
     EtcdGrove.etcd_txnlin.Call_dist_holds
     (fun _ => EtcdGrove.remote.wp_ServeClient)
     nodeKeepWrite_pending_law_holds
 
 /-- The kv Node, linked (`wp_NodeT` with no extension). -/
-theorem wp_Node [HasExt reflectExt] : Node.spec (GF := GF) (hG := hG) :=
+theorem wp_Node [HasExt clockExt] [HasExt reflectExt] : Node.spec (GF := GF) (hG := hG) :=
   fun G c addr eps epsL => wp_NodeT G (fun _ => iprop(True)) (fun _ _ => by iintro -; imodintro; itrivial)
     c addr eps epsL
 

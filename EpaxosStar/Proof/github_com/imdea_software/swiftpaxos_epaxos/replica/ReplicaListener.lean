@@ -30,6 +30,7 @@ attribute [local instance] GooseGlobalGS.gooseInvGS
 
 section heap
 variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
+variable [HasExt clockExt]
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [go.Semantics]
 variable [EpCfg]
 variable [epaxos.Assumptions] [HasExt netExt] [π : NetProtoGS]
@@ -92,6 +93,7 @@ theorem replica.Replica.replicaListener.spec_holds
     replica.Replica.replicaListener.spec (GF := GF) := by
   intro γ r id L p Rext j c cid side rd
   wp_start as ⟨#Hrun, #Hfz, #Hph1, %Hj, Hlis⟩
+  imod machineClockLb_min with #Hmclk
   have hnR5 := nR_ge
   have hnR7 := nR_le
   unfold fwRun0
@@ -319,7 +321,7 @@ theorem replica.Replica.replicaListener.spec_holds
     wp_apply wp_load_slice_index p.lat (j : Int) ls (DFrac.own 1) (ls.getD j (W64 0)) (by omega)
       $$ [Hls] as Hls
     · iframe; ipureintro; simpa using hlj
-    wp_apply hNow as %tm _
+    wp_apply (hNow _) $$ [$Hmclk] as %tm _
     wp_apply hNano as %x _
     wp_apply wp_store_slice_index p.lat (j : Int) ls _ $$ [Hls] as Hls
     · iframe; ipureintro; omega
@@ -330,7 +332,7 @@ theorem replica.Replica.replicaListener.spec_holds
       ipureintro; simp [Hlen]
     wp_apply sync.Mutex.wp_Unlock $$ [$Hmu $Hlocked Hcore HRext]
     · unfold fwLockInv; iframe
-    wp_apply hNow as %tm2 _
+    wp_apply (hNow _) $$ [$Hmclk] as %tm2 _
     wp_apply hNano as %x2 _
     icases Hew with ⟨%ev, Hew⟩
     rw [hjz, if_pos (show 0 ≤ (j : Int) ∧ (j : Int) < sint.Z p.ewma.len by omega)]

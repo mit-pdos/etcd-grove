@@ -28,10 +28,10 @@ open Iris Iris.BI Net
 
 namespace github_com.mit_pdos.etcd_grove.examples.lib.grpcdriver
 
--- (#80, 2026-12-04) over `[netExt, fsExt, reflectExt]`: gRPC's initialization reads the environment
+-- (#80, 2026-12-04) over `[netExt, fsExt, reflectExt, clockExt]`: gRPC's initialization reads the environment
 -- (`GRPC_BINARY_LOG_FILTER`), which is the Linux file extension's (`Fs.OsState.env`)
 attribute [local instance] NetFs.kvraftExts NetFs.kvraftExtsSemantics NetFs.kvraftExtsInterp
-  NetFs.kvraftExts_hasNet
+  NetFs.kvraftExts_hasNet NetFs.kvraftExts_hasClock
 
 /-- The boot program of a command: run its package's initializer `init`, then call its `main`
 (as goose calls a function: resolve it, then apply it). -/

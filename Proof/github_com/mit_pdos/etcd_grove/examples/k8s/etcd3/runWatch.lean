@@ -25,6 +25,7 @@ open github_com.mit_pdos.etcd_grove.examples.k8s.etcd3 (Input Output Obj)
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [HasExt clockExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
@@ -41,6 +42,7 @@ theorem runWatch.wp_proof
     runWatch.spec (GF := GF) (hG := hG) := by
   intro _ _ sp c γk x k n Q hS hQ hQQ hnr htb hok
   wp_start as ⟨Hlt, #Hst, #Hsw, #Hwl, #Hrs, HQ0, #HQup⟩
+  imod machineClockLb_min with #Hmclk
   wp_auto
   cases hsk : x.Skip'
   rotate_left
@@ -53,14 +55,14 @@ theorem runWatch.wp_proof
     exact ⟨rfl, rfl, Or.inl rfl⟩
   obtain ⟨hk, hkl, hn, hn63⟩ := hok hsk
   wp_auto
-  wp_apply wp_Now as %t -
+  wp_apply (wp_Now _) $$ [$Hmclk] as %t -
   wp_apply (wp_watchEvents sp c γk x k n Q hS hQ hQQ hnr htb hk hkl hn hn63) $$ [$Hlt HQ0]
     as %sl %rsl %failed ⟨Hlt, Hr⟩
   · iframe #; iframe HQ0
   simp only [github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.hiccupDuration]
   -- the hiccup sleep
   wp_join iprop(True) at next
-  · wp_apply wp_Since as %d -
+  · wp_apply (wp_Since _) $$ [$Hmclk] as %d -
     wp_if_destruct
     · wp_apply wp_Sleep
       wp_join_done; itrivial

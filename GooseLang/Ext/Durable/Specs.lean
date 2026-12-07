@@ -28,6 +28,7 @@ Notes:
 module
 
 public import Perennial.GooseLang.Ext.Reflect.Specs
+public import Perennial.GooseLang.Ext.Clock.Specs
 public import Perennial.GooseLang.Lifting
 public import Perennial.Ghost.GhostVar
 public import Perennial.Golang.Defn.PostLang
@@ -461,13 +462,13 @@ section closed
 
 /-- A program whose only extension is the durable state. Last, Go's reflection (`reflectExt`, stateless: it steps only on
 `internal/reflectcore`'s primitive calls), as for every Go program. -/
-@[reducible] def durableExts : GooseExts := ⟨[durableExt, reflectExt]⟩
+@[reducible] def durableExts : GooseExts := ⟨[durableExt, reflectExt, clockExt]⟩
 
 attribute [local instance] durableExts
 
-@[reducible] def durableExtsSemantics : GooseSemantics := ⟨(durable_semantics, reflect_semantics, ⟨⟩)⟩
+@[reducible] def durableExtsSemantics : GooseSemantics := ⟨(durable_semantics, reflect_semantics, clock_semantics, ⟨⟩)⟩
 
-@[reducible] def durableExtsInterp : GooseInterp := ⟨(durable_interp, reflect_interp, ⟨⟩)⟩
+@[reducible] def durableExtsInterp : GooseInterp := ⟨(durable_interp, reflect_interp, clock_interp, ⟨⟩)⟩
 
 attribute [local instance] durableExtsSemantics durableExtsInterp
 
@@ -482,6 +483,13 @@ theorem durableExts_hasExt : HasExt durableExt where
 /-- The programs have Go's reflection extension (`reflectExt`, stateless: it steps only on
 `internal/reflectcore`'s primitive calls; by computation). -/
 theorem durableExts_hasReflect : HasExt reflectExt where
+  registered := rfl
+  sem_eq := rfl
+  interp_eq := rfl
+
+/-- The programs have the clock extension (`clockExt`, Perennial's: the machines' monotonic
+clocks, which `time.now` reads; by computation). -/
+theorem durableExts_hasClock : HasExt clockExt where
   registered := rfl
   sem_eq := rfl
   interp_eq := rfl

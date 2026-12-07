@@ -20,7 +20,7 @@ namespace Perennial.github_com.imdea_software.swiftpaxos
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode Net Dsv wire
 
 attribute [local instance] netShaExts netShaExtsSemantics netShaExtsInterp
-  GooseGlobalGS.gooseInvGS netShaExts_has netShaExts_hasSha256
+  GooseGlobalGS.gooseInvGS netShaExts_has netShaExts_hasSha256 netShaExts_hasClock
 
 section marshal
 
@@ -122,7 +122,7 @@ namespace Perennial.github_com.imdea_software.swiftpaxos
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode Net Dsv wire
 
 attribute [local instance] netShaExts netShaExtsSemantics netShaExtsInterp
-  GooseGlobalGS.gooseInvGS netShaExts_has netShaExts_hasSha256
+  GooseGlobalGS.gooseInvGS netShaExts_has netShaExts_hasSha256 netShaExts_hasClock
 
 section proofs
 variable [go_gctx : GoGlobalContext]
@@ -283,6 +283,7 @@ theorem replica.Replica.SendBeacon.wp_proof
     replica.Replica.SendBeacon.spec (hG := hG) := by
   intro r γ γc γm γw N me rid
   wp_start as ⟨#Hrep, %Hrid⟩
+  imod machineClockLb_min with #Hmclk
   ihave #Hr := Hrep
   iunfold replica.isReplica at Hr
   icases Hr with ⟨%lg, %cfgp, %tbl, %pc, %fr, %nid, %ents, %γpc, %pwsl, %alsl, %latsl,
@@ -348,7 +349,7 @@ theorem replica.Replica.SendBeacon.wp_proof
       iexact HQ0
     wp_apply wire.wp_WriteByte_sink w cv _ _ W (W8 6) $$ [$Hwr $Hs $HQ1] as %e1 Hs
     ihave #Htm1 := replica.time_init $$ Hpkg
-    wp_apply time.wp_Now $$ [$Htm1] as %tm -
+    wp_apply (time.wp_Now _) $$ [$Hmclk $Htm1] as %tm -
     wp_apply time.Time.wp_UnixNano' as %ts -
     try wp_auto
     ihave #Hsk := wire.bufio_sinkOk w cv _ _ $$ []

@@ -26,7 +26,7 @@ namespace etcd_wal
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode go_etcd_io.raft.v3 Fs WalEnc WalFs
 
-attribute [local instance] fsExts fsExtsInterp tExtsSem tFsSem tFsSemOk tHasFs tHasReflect tSat tSatL
+attribute [local instance] fsExts fsExtsInterp tExtsSem tFsSem tFsSemOk tHasFs tHasReflect tHasClock tSat tSatL
 
 open Robustness
 
@@ -48,17 +48,17 @@ theorem etcd_wal_safe.premisesSat
     (hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off") :
     assumption_sat% etcd_wal_safe.spec := by
   intros
-  exact ⟨freshState (fsRoots tRoots, ((), ())), ⟨((), ((), ())), ∅⟩, tEnv0,
+  exact ⟨freshState (fsRoots tRoots, ((), default, ())), ⟨((), ((), default, ())), ∅⟩, tEnv0,
     tRoots_init, rfl, by decide, by decide, by decide,
     ⟨rfl, (fsRoots_mem _ 0).2 (by decide), fun _ _ => fsRoots_entry _ _ _,
       (fsRoots_mem _ 1).2 (by decide), fsRoots_entry _ _ _, fsRoots_entry _ _ _⟩,
-    hfips, (robustStart_one (σ := freshState (fsRoots tRoots, ((), ()))) (g := ⟨((), ((), ())), ∅⟩)
+    hfips, (robustStart_one (σ := freshState (fsRoots tRoots, ((), default, ()))) (g := ⟨((), ((), default, ())), ∅⟩)
       (fresh_freshState _) (by exts_init)
       (by first
         | exts_init
         | exact ⟨tRoots_init, trivial, trivial⟩
         | exact ⟨tRoots_init, ⟨trivial, trivial⟩⟩
-        | exact ⟨tRoots_init, trivial⟩)).2⟩
+        | exact ⟨tRoots_init, trivial, rfl, trivial⟩)).2⟩
 
 end etcd_wal
 end EtcdGrove

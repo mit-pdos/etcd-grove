@@ -559,7 +559,7 @@ theorem Session.wp_Orphan :
     EtcdGrove.concurrency.Session.Orphan.spec (GF := GF) (hG := hG) :=
   EtcdGrove.concurrency.Session.Orphan.wp_proof
 
-theorem Session.wp_Close :
+theorem Session.wp_Close [HasExt clockExt] :
     EtcdGrove.concurrency.Session.Close.spec (GF := GF) (hG := hG) :=
   EtcdGrove.concurrency.Session.Close.wp_proof Session.wp_Orphan
 

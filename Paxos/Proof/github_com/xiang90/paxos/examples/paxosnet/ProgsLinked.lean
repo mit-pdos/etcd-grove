@@ -210,7 +210,7 @@ section good
 variable [PxCfg] [π : NetProtoGS]
 
 /-- **The orchestrator's machine** (see the file header). -/
-theorem wp_orchProg [ρ : RemoteGS] (wp_Orch : Orch.spec (GF := GF) (hG := hG)) (Γ : Names)
+theorem wp_orchProg [HasExt clockExt] [ρ : RemoteGS] (wp_Orch : Orch.spec (GF := GF) (hG := hG)) (Γ : Names)
     (γp : PendNames) (hrb : receiptBound GF ≤ 2 ^ 63) :
     ⊢ orchShare (G := hG.goose_globalGS) Γ γp -∗ ownGoState (hG := hG.goose_localGS.goose_go_stateGS) ∅ -∗
       WP (paxos_dist.orchProg cfgD) @ Stuckness.NotStuck; ⊤ {{ v, ⌜v = #()⌝ }} := by
@@ -229,7 +229,7 @@ theorem wp_orchProg [ρ : RemoteGS] (wp_Orch : Orch.spec (GF := GF) (hG := hG)) 
   ipureintro; rfl
 
 /-- **Client `c`'s machine** (see the file header). -/
-theorem wp_clientProg [ρ : RemoteGS] (wp_Client : Client.spec (GF := GF) (hG := hG)) (Γ : Names)
+theorem wp_clientProg [HasExt clockExt] [ρ : RemoteGS] (wp_Client : Client.spec (GF := GF) (hG := hG)) (Γ : Names)
     (c : Nat) (hc : c < cfgD.nc) :
     ⊢ clientShare (G := hG.goose_globalGS) Γ c -∗ ownGoState (hG := hG.goose_localGS.goose_go_stateGS) ∅ -∗
       WP (paxos_dist.clientProg cfgD c) @ Stuckness.NotStuck; ⊤ {{ v, ⌜v = #()⌝ }} := by
@@ -248,7 +248,7 @@ theorem wp_clientProg [ρ : RemoteGS] (wp_Client : Client.spec (GF := GF) (hG :=
   exact hF.elim
 
 /-- **Acceptor `i`'s machine** (see the file header). -/
-theorem wp_accProg (wp_Acceptor : Acceptor.spec (GF := GF) (hG := hG)) (Γ : Names) (i : Nat)
+theorem wp_accProg [HasExt clockExt] (wp_Acceptor : Acceptor.spec (GF := GF) (hG := hG)) (Γ : Names) (i : Nat)
     (hi : i < cfgD.na) :
     ⊢ accShare (G := hG.goose_globalGS) Γ i -∗ ownGoState (hG := hG.goose_localGS.goose_go_stateGS) ∅ -∗
       WP (paxos_dist.accProg cfgD i) @ Stuckness.NotStuck; ⊤ {{ v, ⌜v = #()⌝ }} := by
@@ -267,7 +267,7 @@ theorem wp_accProg (wp_Acceptor : Acceptor.spec (GF := GF) (hG := hG)) (Γ : Nam
   exact hF.elim
 
 /-- **Learner `j`'s machine** (see the file header). -/
-theorem wp_lrnProg (wp_Learner : Learner.spec (GF := GF) (hG := hG)) (Γ : Names) (j : Nat)
+theorem wp_lrnProg [HasExt clockExt] (wp_Learner : Learner.spec (GF := GF) (hG := hG)) (Γ : Names) (j : Nat)
     (hj : j < cfgD.nl) :
     ⊢ lrnShare (G := hG.goose_globalGS) Γ -∗ ownGoState (hG := hG.goose_localGS.goose_go_stateGS) ∅ -∗
       WP (paxos_dist.lrnProg cfgD j) @ Stuckness.NotStuck; ⊤ {{ v, ⌜v = #()⌝ }} := by
@@ -287,7 +287,7 @@ theorem wp_lrnProg (wp_Learner : Learner.spec (GF := GF) (hG := hG)) (Γ : Names
 end good
 
 /-- **The orchestrator's machine on a malformed deployment** (see the file header). -/
-theorem wp_orchProg_bad (wp_OrchBad : Orch.specBad (GF := GF) (hG := hG))
+theorem wp_orchProg_bad [HasExt clockExt] (wp_OrchBad : Orch.specBad (GF := GF) (hG := hG))
     (d : paxos_dist.Deployment) (hd : ¬ d.WF) :
     ⊢ ownGoState (hG := hG.goose_localGS.goose_go_stateGS) ∅ -∗
       WP (paxos_dist.orchProg d) @ Stuckness.NotStuck; ⊤ {{ v, ⌜v = #()⌝ }} := by
@@ -303,7 +303,7 @@ theorem wp_orchProg_bad (wp_OrchBad : Orch.specBad (GF := GF) (hG := hG))
   ipureintro; rfl
 
 /-- **Client `c`'s machine on a malformed deployment** (see the file header). -/
-theorem wp_clientProg_bad (wp_ClientBad : Client.specBad (GF := GF) (hG := hG))
+theorem wp_clientProg_bad [HasExt clockExt] (wp_ClientBad : Client.specBad (GF := GF) (hG := hG))
     (d : paxos_dist.Deployment) (hd : ¬ d.WF) (c : Nat) :
     ⊢ ownGoState (hG := hG.goose_localGS.goose_go_stateGS) ∅ -∗
       WP (paxos_dist.clientProg d c) @ Stuckness.NotStuck; ⊤ {{ v, ⌜v = #()⌝ }} := by
@@ -319,7 +319,7 @@ theorem wp_clientProg_bad (wp_ClientBad : Client.specBad (GF := GF) (hG := hG))
   ipureintro; rfl
 
 /-- **Acceptor `i`'s machine on a malformed deployment** (see the file header). -/
-theorem wp_accProg_bad (wp_AcceptorBad : Acceptor.specBad (GF := GF) (hG := hG))
+theorem wp_accProg_bad [HasExt clockExt] (wp_AcceptorBad : Acceptor.specBad (GF := GF) (hG := hG))
     (d : paxos_dist.Deployment) (hd : ¬ d.WF) (i : Nat) :
     ⊢ ownGoState (hG := hG.goose_localGS.goose_go_stateGS) ∅ -∗
       WP (paxos_dist.accProg d i) @ Stuckness.NotStuck; ⊤ {{ v, ⌜v = #()⌝ }} := by
@@ -335,7 +335,7 @@ theorem wp_accProg_bad (wp_AcceptorBad : Acceptor.specBad (GF := GF) (hG := hG))
   ipureintro; rfl
 
 /-- **Learner `j`'s machine on a malformed deployment** (see the file header). -/
-theorem wp_lrnProg_bad (wp_LearnerBad : Learner.specBad (GF := GF) (hG := hG))
+theorem wp_lrnProg_bad [HasExt clockExt] (wp_LearnerBad : Learner.specBad (GF := GF) (hG := hG))
     (d : paxos_dist.Deployment) (hd : ¬ d.WF) (j : Nat) :
     ⊢ ownGoState (hG := hG.goose_localGS.goose_go_stateGS) ∅ -∗
       WP (paxos_dist.lrnProg d j) @ Stuckness.NotStuck; ⊤ {{ v, ⌜v = #()⌝ }} := by

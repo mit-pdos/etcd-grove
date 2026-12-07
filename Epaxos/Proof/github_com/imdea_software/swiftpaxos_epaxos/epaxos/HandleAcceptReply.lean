@@ -30,6 +30,7 @@ variable [GooseExts]
 
 section heap
 variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
+variable [HasExt clockExt]
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [go.Semantics]
 variable [EpCfg]
 variable [epaxos.Assumptions] [HasExt netExt] [π : NetProtoGS]
@@ -49,7 +50,7 @@ structure ARWf (i : Nat) (σ : RState) (ord : List w32) (m : AcceptReply) (w : I
 
 set_option maxHeartbeats 4000000 in
 /-- **`handleAcceptReply(areply)`**. -/
-theorem wp_handleAcceptReply (hS : replica.Replica.SendMsg.spec (GF := GF))
+theorem wp_handleAcceptReply [HasExt clockExt] (hS : replica.Replica.SendMsg.spec (GF := GF))
     (γ : EpNames) (i : Nat) (r rr : Loc) (L : List GoString) (p : FwPtrs) (Rext : IProp GF)
     (ord : List w32) (σ : RState) (l : Loc) (m : AcceptReply) (w : InstRec) (lb : LbRec)
     (hw : ARWf i σ ord m w lb) :
@@ -59,6 +60,7 @@ theorem wp_handleAcceptReply (hS : replica.Replica.SendMsg.spec (GF := GF))
         (Val #l))
     {{ RET #(); repDone γ i r }} := by
   wp_start as ⟨#Hctx, Hrep, Hm, Hf, Houts⟩
+  imod machineClockLb_min with #Hmclk
   have hnR5 := nR_ge
   have hnR7 := nR_le
   ihave #Hctx0 := Hctx
@@ -392,7 +394,7 @@ theorem wp_handleAcceptReply (hS : replica.Replica.SendMsg.spec (GF := GF))
         iStructNamed HStm2
         wp_auto
         wp_apply wp_map_lookup1 $$ [$Hsm] as Hsm
-        wp_apply time.wp_Now as %tnow -
+        wp_apply (time.wp_Now _) $$ [$Hmclk] as %tnow -
         wp_apply time.Time.wp_UnixNano' as %ns -
         wp_apply wp_mapInsert $$ [$Hsm] as Hsm
         ihave Hcore := Hcl $$ Hsm

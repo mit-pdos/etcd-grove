@@ -47,6 +47,7 @@ open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3.etcdserver.api go_etc
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [HasExt clockExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
@@ -149,6 +150,7 @@ theorem rafthttp.snapshotSender.send.wp_proof
     rafthttp.snapshotSender.send.spec (GF := GF) (hG := hG) := by
   intro Rh pid s m ml rc
   wp_start as ⟨#Hs, #Hmsg, Hb⟩
+  imod machineClockLb_min with #Hmclk
   iunfold snapBundleTo at Hb
   icases Hb with ⟨%st, %sn, %D, %Tb, #Hml, #Hsw, #HP, HO, %Hst, #HTb, Hrs, #Himg⟩
   obtain ⟨Hsnap, Hsn, Hrsp, Hto⟩ := Hst
@@ -166,7 +168,7 @@ theorem rafthttp.snapshotSender.send.wp_proof
     ⟨%vSI, #HSI, %HSIl⟩, ⟨%vSFl, #HSFl', %HSFll⟩, ⟨%vSSec, #HSSec, %HSSecl⟩, -⟩
   wp_apply wp_with_defer as %defer defer
   (try wp_auto)
-  wp_apply wp_Now as %t0 -
+  wp_apply (wp_Now _) $$ [$Hmclk] as %t0 -
   (try wp_auto)
   wp_apply hGetTo.1 ml DFrac.discard DFrac.discard false st $$ [$Hml] as -
   haveI : go.NotInterface go.uint64 := ⟨by unfold go.uint64; trivial⟩
@@ -252,7 +254,7 @@ theorem rafthttp.snapshotSender.send.wp_proof
     icases Hmet with ⟨#HInc, -⟩
     wp_apply HInc
     (try wp_auto)
-    wp_apply wp_Since as %dd -
+    wp_apply (wp_Since _) $$ [$Hmclk] as %dd -
     (try wp_auto)
     wp_apply hSeconds as %fs -
     with_to hHWLV vSSec HSSecl

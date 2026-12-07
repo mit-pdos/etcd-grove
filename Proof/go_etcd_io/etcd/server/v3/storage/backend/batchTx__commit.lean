@@ -29,6 +29,7 @@ open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3.storage.backend backe
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [HasExt clockExt]
 variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
@@ -438,6 +439,7 @@ theorem backend.batchTx.commit.wp_proof
   replace hStats := bbolt.kvGlue_Tx__Stats_kv hStats
   intro γ P W Pk b t db st stop n F md hArm
   wp_start as ⟨#Hb, #Hcmt, #Htag, #Ht, Hw, Hown, #Htxdb, Hmu, Hopn, Hsp, Hcert, #HfkS, %hSC⟩
+  imod machineClockLb_min with #Hmclk
   icases isBackend_cmtInvE γ P W Pk b $$ Hb with ⟨-, %path, %hns⟩
   replace hCommit := bbolt.kvGlue_Tx__Commit_kvM hCommit md
   icases isBackend_bt γ P W Pk b t $$ [Hb Ht] with
@@ -482,7 +484,7 @@ theorem backend.batchTx.commit.wp_proof
   · cases stop
     · exact absurd ⟨Hif, rfl⟩ hA
     try wp_auto
-    wp_apply time.wp_Now as %start -
+    wp_apply (time.wp_Now _) $$ [$Hmclk] as %start -
     wp_apply (hCommit db st.tx γ P W Pk path true st.C st.S n F hArm hns) $$ [$Hown $Htxdb $Hwtx $Hcmt $HfkS $Hopn $Hsp $Hcert]
       as %err ⟨#Hdone, Hr⟩
     wp_apply (hStats st.tx) $$ [$Hdone] as %s1 -
@@ -494,7 +496,7 @@ theorem backend.batchTx.commit.wp_proof
     wp_apply (hStats st.tx) $$ [$Hdone] as %s3 -
     wp_apply hSeconds as %f3 -
     wp_apply Hs3
-    wp_apply time.wp_Since as %d -
+    wp_apply (time.wp_Since _) $$ [$Hmclk] as %d -
     wp_apply hSeconds as %f4 -
     wp_apply Hs4
     wp_apply (wp_commitsAdd b (W64 1)) $$ [$Hmi] as %nc -
@@ -528,7 +530,7 @@ theorem backend.batchTx.commit.wp_proof
         iexact Hf
       · exact absurd rfl Herr
   · try wp_auto
-    wp_apply time.wp_Now as %start -
+    wp_apply (time.wp_Now _) $$ [$Hmclk] as %start -
     wp_apply (hCommit db st.tx γ P W Pk path stop st.C st.S n F hArm hns) $$ [$Hown $Htxdb $Hwtx $Hcmt $HfkS $Hopn $Hsp $Hcert]
       as %err ⟨#Hdone, Hr⟩
     wp_apply (hStats st.tx) $$ [$Hdone] as %s1 -
@@ -540,7 +542,7 @@ theorem backend.batchTx.commit.wp_proof
     wp_apply (hStats st.tx) $$ [$Hdone] as %s3 -
     wp_apply hSeconds as %f3 -
     wp_apply Hs3
-    wp_apply time.wp_Since as %d -
+    wp_apply (time.wp_Since _) $$ [$Hmclk] as %d -
     wp_apply hSeconds as %f4 -
     wp_apply Hs4
     wp_apply (wp_commitsAdd b (W64 1)) $$ [$Hmi] as %nc -

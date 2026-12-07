@@ -34,7 +34,7 @@ open Iris Iris.BI Net
 
 namespace rabia.examples.rabianet
 
-attribute [local instance] netExts netExtsSemantics netExtsInterp netExts_hasNet
+attribute [local instance] netExts netExtsSemantics netExtsInterp netExts_hasNet netExts_hasClock
 
 /-- The boot program of a command: run its package's initializer `init`, then call its `main`. -/
 def boot [GoGlobalContext] (init : val) (main : GoString) : Expr :=

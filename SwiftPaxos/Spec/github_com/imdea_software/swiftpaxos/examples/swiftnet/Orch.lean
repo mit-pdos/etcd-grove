@@ -21,7 +21,7 @@ open github_com.mit_pdos.etcd_grove.examples.lib.remote
 open github_com.imdea_software.swiftpaxos.examples.swiftnet (KIn swS0)
 
 attribute [local instance] netShaExts netShaExtsSemantics netShaExtsInterp
-  GooseGlobalGS.gooseInvGS netShaExts_has netShaExts_hasSha256
+  GooseGlobalGS.gooseInvGS netShaExts_has netShaExts_hasSha256 netShaExts_hasClock
 
 local notation "swiftnetPkg" => pkg_id.github_com.imdea_software.swiftpaxos.examples.swiftnet
 

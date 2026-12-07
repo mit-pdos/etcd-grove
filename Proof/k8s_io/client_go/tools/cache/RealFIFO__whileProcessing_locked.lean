@@ -21,6 +21,7 @@ open Iris Iris.BI Iris.ProofMode k8s_io.client_go.tools.cache
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [HasExt clockExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
@@ -35,6 +36,7 @@ theorem RealFIFO.whileProcessing_locked.wp_proof
     RealFIFO.whileProcessing_locked.spec (GF := GF) (hG := hG) := by
   intro f γ OK ch uwp mp h pf R
   wp_start as ⟨#Hguard, #Hinv, #Huwp, #Hbs, #Hmp, #Hh, #Hhok, Hlk, HR, Hwp⟩
+  imod machineClockLb_min with #Hmclk
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
   ihave #Htime : isPkgInit (PROP := IProp GF) pkg_id.time $$ []
@@ -52,13 +54,13 @@ theorem RealFIFO.whileProcessing_locked.wp_proof
   cases uwp with
   | false =>
     (try wp_auto)
-    wp_apply time.wp_Now as %t0 -
+    wp_apply (time.wp_Now _) $$ [$Hmclk] as %t0 -
     (try wp_auto)
     wp_apply_core wp_wand $$ Hwp
     iintro %r ⟨%err, %hr, HRe⟩
     subst hr
     (try wp_auto)
-    wp_apply time.wp_Since as %el -
+    wp_apply (time.wp_Since _) $$ [$Hmclk] as %el -
     (try wp_auto)
     wp_apply wp_sec as %x -
     (try wp_auto)
@@ -81,13 +83,13 @@ theorem RealFIFO.whileProcessing_locked.wp_proof
         ipureintro; exact Hic
       wp_apply sync.RWMutex.wp_Unlock_guard $$ [$Hsync $Hlk $Htok]
       (try wp_auto)
-      wp_apply time.wp_Now as %t0 -
+      wp_apply (time.wp_Now _) $$ [$Hmclk] as %t0 -
       (try wp_auto)
       wp_apply_core wp_wand $$ Hwp
       iintro %r ⟨%err, %hr, HRe⟩
       subst hr
       (try wp_auto)
-      wp_apply time.wp_Since as %el -
+      wp_apply (time.wp_Since _) $$ [$Hmclk] as %el -
       (try wp_auto)
       wp_apply wp_sec as %x -
       (try wp_auto)
@@ -101,13 +103,13 @@ theorem RealFIFO.whileProcessing_locked.wp_proof
       iapply HΦ
       iframe
     · (try wp_auto)
-      wp_apply time.wp_Now as %t0 -
+      wp_apply (time.wp_Now _) $$ [$Hmclk] as %t0 -
       (try wp_auto)
       wp_apply_core wp_wand $$ Hwp
       iintro %r ⟨%err, %hr, HRe⟩
       subst hr
       (try wp_auto)
-      wp_apply time.wp_Since as %el -
+      wp_apply (time.wp_Since _) $$ [$Hmclk] as %el -
       (try wp_auto)
       wp_apply wp_sec as %x -
       (try wp_auto)

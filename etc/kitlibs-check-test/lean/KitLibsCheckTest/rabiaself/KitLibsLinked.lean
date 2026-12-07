@@ -36,7 +36,7 @@ axiom rand_ax : rnd.math.rand.Hyps GF
 axiom no_signals_ax : sig.NoSignals sig.quietSigs GF
 end
 
-attribute [local instance] netExts netExtsSemantics netExtsInterp netExts_hasNet
+attribute [local instance] netExts netExtsSemantics netExtsInterp netExts_hasNet netExts_hasClock
 
 /-- The non-vacuity instance (the file header). -/
 theorem kitLibs_nonvacuity : kitLibs.premise := by

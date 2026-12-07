@@ -41,7 +41,7 @@ open github_com.mit_pdos.etcd_grove.examples.etcd.dist
 open github_com.mit_pdos.etcd_grove.examples.lib.remote
 
 attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNetExts_hasIdIssue
-  etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSemStall etcdFsSemOk GooseGlobalGS.gooseInvGS
+  etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSemStall etcdFsSemOk GooseGlobalGS.gooseInvGS etcdNetExts_hasClock
 
 /-- **`EtcdBootNC` at the well-formed deployments of a class `P`**: the same start update and boot WPs,
 with `P d` one more hypothesis. -/

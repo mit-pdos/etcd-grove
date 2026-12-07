@@ -30,6 +30,7 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode Net
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
+variable [HasExt clockExt]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [π : NetProtoGS] [σs : NetSlotGS]
@@ -54,6 +55,7 @@ theorem grpc.clientTransportStream.handleRSTStream.wp_proof
     grpc.clientTransportStream.handleRSTStream.spec (GF := GF) (hG := hG) := by
   intro s cs Svc Pc fs κ ent γ E I ci cd errCode
   wp_start as ⟨#Hs, #Hctx, HUr, HU⟩
+  imod machineClockLb_min with #Hmclk
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
   ihave #Hi : (_root_.Perennial.go_etcd_io.etcd.cache.v3.grpcInit (hG := hG) : IProp GF) $$ []
@@ -136,7 +138,7 @@ theorem grpc.clientTransportStream.handleRSTStream.wp_proof
          | (guard_hyp hD : cd.Deadline = none
             (try wp_auto))
          | ((try wp_auto)
-            wp_apply wp_Now as %tn -
+            wp_apply (wp_Now _) $$ [$Hmclk] as %tn -
             (try wp_auto)
             wp_apply wp_After $$ [$d] as %b Hd
             cases hb : b

@@ -31,7 +31,7 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 variable [go_etcd_io.bbolt.Assumptions] [go_uber_org.zap.Assumptions] [_root_.Perennial.time.Assumptions]
 
-theorem backend.backend.run.wp_proof
+theorem backend.backend.run.wp_proof [HasExt clockExt]
     (hSP : backend.batchTx.safePending.spec (GF := GF) (hG := hG))
     (hlock : backend.batchTx.lock.spec (GF := GF) (hG := hG))
     (hC : backend.batchTxBuffered.commit.spec (GF := GF) (hG := hG))

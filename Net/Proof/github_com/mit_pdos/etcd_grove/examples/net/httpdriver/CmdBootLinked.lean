@@ -38,7 +38,7 @@ theorem bootG : github_com.mit_pdos.etcd_grove.examples.net.httpdriver.BootG (ge
 
 set_option maxHeartbeats 4000000 in
 /-- **Command `server`'s boot** (see the file header). -/
-theorem wp_boot [HasExt reflectExt] (HEnv : net.http.GodebugHttpmuxgo121Not1) :
+theorem wp_boot [HasExt clockExt] [HasExt reflectExt] (HEnv : net.http.GodebugHttpmuxgo121Not1) :
     {{ ownGoState (hG := hG.goose_localGS.goose_go_stateGS) ∅ }}
       (App (Val initialize') (Val #()))
     {{ RET #(); ownInitializing (getIsPkgInit (GF := GF)) ∗
@@ -80,7 +80,7 @@ theorem bootG : github_com.mit_pdos.etcd_grove.examples.net.httpdriver.BootG (ge
 
 set_option maxHeartbeats 4000000 in
 /-- **Command `client`'s boot** (see the file header). -/
-theorem wp_boot [HasExt reflectExt] (HEnv : net.http.GodebugHttpmuxgo121Not1) :
+theorem wp_boot [HasExt clockExt] [HasExt reflectExt] (HEnv : net.http.GodebugHttpmuxgo121Not1) :
     {{ ownGoState (hG := hG.goose_localGS.goose_go_stateGS) ∅ }}
       (App (Val initialize') (Val #()))
     {{ RET #(); ownInitializing (getIsPkgInit (GF := GF)) ∗

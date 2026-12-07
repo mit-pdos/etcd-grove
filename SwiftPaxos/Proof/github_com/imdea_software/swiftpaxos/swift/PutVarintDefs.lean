@@ -15,7 +15,7 @@ namespace Perennial.github_com.imdea_software.swiftpaxos
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode Net Dsv
 
 attribute [local instance] netShaExts netShaExtsSemantics netShaExtsInterp
-  GooseGlobalGS.gooseInvGS netShaExts_has netShaExts_hasSha256
+  GooseGlobalGS.gooseInvGS netShaExts_has netShaExts_hasSha256 netShaExts_hasClock
 
 theorem swift.uvarint_ge (m : Nat) (h : 128 ≤ m) :
     sp.uvarint m = W8 ((m % 128 + 128 : Nat) : Int) :: sp.uvarint (m / 128) := by

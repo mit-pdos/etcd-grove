@@ -63,12 +63,12 @@ variable [rem_sem : github_com.mit_pdos.etcd_grove.examples.lib.remote.Assumptio
 variable [NaInvG GF]
 
 /-- The per-request context of the lease checks, linked. -/
-theorem wp_reqCtxD [HasExt reflectExt] : reqCtx.spec (GF := GF) (hG := hG) :=
+theorem wp_reqCtxD [HasExt clockExt] [HasExt reflectExt] : reqCtx.spec (GF := GF) (hG := hG) :=
   reqCtx.wp_proof context.WithTimeoutBackgroundMd.wp_proof context.wp_ErrAny
     etcd_auth.metadata.wp_AppendToOutgoingContext
 
 /-- **The authLease workload's orchestrator, linked** (see the file header). -/
-theorem wp_RunAuthLease [HasExt reflectExt] : RunAuthLease.spec (GF := GF) (hG := hG) :=
+theorem wp_RunAuthLease [HasExt clockExt] [HasExt reflectExt] : RunAuthLease.spec (GF := GF) (hG := hG) :=
   RunAuthLease.wp_proof wp_newClientA wp_SetUpDist wp_barriersA wp_newUserClient
     (grantPut.wp_proof context.WithTimeoutBackgroundMd.wp_proof context.wp_ErrAny WithLease.wp_proof
       etcd_dist.authd.Lease_GrantOn_dist.wp_proof etcd_dist.authd.KV_PutOn_dist.wp_proof)

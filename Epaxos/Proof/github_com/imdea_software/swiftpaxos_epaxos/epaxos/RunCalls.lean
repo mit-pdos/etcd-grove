@@ -81,7 +81,7 @@ theorem wp_deliverCall (k : MsgKind) (meth : GoString) (hs : HandlerSpec (GF := 
   iexact Hpost
 
 /-- The commit's critical section (`wp_handleCommit`). -/
-theorem wp_commitCall (hP : dlog.Logger.Printf.spec (GF := GF)) (hS : CmdStringSpec (GF := GF)) (γ : EpNames)
+theorem wp_commitCall [HasExt clockExt] (hP : dlog.Logger.Printf.spec (GF := GF)) (hS : CmdStringSpec (GF := GF)) (γ : EpNames)
     (i : Nat) (r rr : Loc) (L : List GoString) (p : FwPtrs) (Rext : IProp GF)
     (ord : List w32) (l : Loc) (m : Msg) (fr n : Nat)
     (hk : m.kind = some .commit) (hfr : fr < nR) (hne : fr ≠ i) (hi : i < nR)

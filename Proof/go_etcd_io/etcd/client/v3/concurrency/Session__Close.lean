@@ -24,7 +24,7 @@ variable [EM : EtcdModel GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.client.v3.concurrency.Assumptions]
 
-theorem Session.Close.wp_proof (hO : Session.Orphan.spec (GF := GF) (hG := hG)) :
+theorem Session.Close.wp_proof [HasExt clockExt] (hO : Session.Orphan.spec (GF := GF) (hG := hG)) :
     Session.Close.spec (GF := GF) (hG := hG) := by
   intro s γ client id
   wp_start as ⟨Hlt, #Hs⟩
