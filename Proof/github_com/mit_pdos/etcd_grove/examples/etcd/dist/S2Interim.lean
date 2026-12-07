@@ -8,10 +8,10 @@ switch (2026-11-24) #24's own `grpcAddrAt a (etcdSvc Γ mid)`. The table `etcdSv
 2026-11-28): with auth off, etcd's KV methods at the view's specs, flagged as never refusing, its lease
 methods at the member's lessor and its `Watch` stream at the view (#84 part 2, 2026-12-05), and no other
 method; with auth on (#84 part 2 AO3) `etcdSvcOn`'s fifteen entries (`SvcOnDefs.lean`; `Authenticate`'s since (a3),
-2026-12-06), `LeaseTimeToLive` still `etcdSvcRest`'s, and no other method (see their docstrings).
+2026-12-06, `LeaseTimeToLive`'s since TTL, 2026-12-07), and no other method (see their docstrings).
 
-One axiom (`etcdSvcRest`; the start law `etcdAddr_set` is a theorem); the server side's axiom is
-`ServeDist.lean`. Every other declaration is a definition or a proved law.
+No axiom (`etcdSvcRest`, the lawless entries, went with TTL, 2026-12-07; the start law `etcdAddr_set` is a
+theorem); the server side's axiom is `ServeDist.lean`. Every declaration is a definition or a proved law.
 -/
 module
 
@@ -40,21 +40,8 @@ open Iris Iris.BI Iris.ProofMode Net
 
 /-! ## The address fact (over phase 7 S2's interface; the table: `etcdSvc`) -/
 
-/-- **The entries of etcd's table that no law describes** (interim, axiomatized; heap-free, the same on
-every machine). `etcdSvc` takes one entry of an auth-on view from it, `Lease/LeaseTimeToLive` (`etcdSvcOn`; since
-#84 part 2 AO3, 2026-12-05, an auth-on view's other entries are defined, until then all were this axiom's; `Auth/Authenticate`
-was this axiom's until (a3), 2026-12-06; since W (c),
-2026-12-05, an auth-off view's are defined: KV, lease, `Watch`, and no other method). It has no law: no proof learns an entry of it, so nothing calls such a method through grpc's
-`Invoke` (`isGrpcRpcMd` needs the entry) or opens such a stream, and a server serves it through
-`Server.Serve` only by registering no method under its names (`grpcServes`: every call there gets
-`Unimplemented`). The cross-machine axioms of those methods (`Lease_*_dist`, `Watch_dist`, `Auth_*_dist`,
-the `*On_dist` KV ones) are their contracts; `Serve_dist` is the only server of these entries. A table is
-data, so the axiom is consistent (`GrpcSvc` is inhabited). Retired entry by entry as each method's view
-spec is written (`notes/etcdsvc-b.md`). -/
-axiom etcdSvcRest [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext]
-    [GoLocalContext] [go.Semantics] [go_etcd_io.etcd.client.v3.Assumptions]
-    {GF : BundledGFunctors} [GooseGlobalGS .hasLC GF]
-    (Γ : DistView) (mid : w64) : GrpcSvc GF
+/- (#84 part 2 TTL, 2026-12-07) The axiom `etcdSvcRest`, the table's lawless entries, is gone: its last method,
+`Lease/LeaseTimeToLive`, has an auth-on entry (`authon.etcdLeaseTTLSpecVOn`). -/
 
 /-! ## etcd's lease methods at a member's lessor (#84 part 2, group L, 2026-12-04; `notes/p2-L.md`) -/
 
@@ -381,13 +368,13 @@ def authon.etcdWatchSvcOn (Γ : DistView) (mid : w64) : GrpcSvc GF := fun name =
   else none
 
 /-- **etcd's table at the member `mid` of an auth-on view `Γ`** (#84 part 2 AO3; heap-free; `notes/p2-AO3.md`): the
-fifteen entries written in AO2 (`SvcOnDefs.lean`, each proved both ways in `AuthOn*.lean`), every unary one flagged
+fifteen entries written since AO2 (`SvcOnDefs.lean`, each proved both ways in `AuthOn*.lean`), every unary one flagged
 as possibly refusing (`nr = false`: an auth-on member refuses a call its check rejects), at its messages' wire parts:
 
 * `KV`: `Put`, `Range`, `DeleteRange`, `Txn` (`authon.etcdPutSpecVOn Γ`, `etcdRangeSpecVOn Γ mid`,
   `etcdDeleteSpecVOn Γ`, `etcdTxnSpecVOn Γ mid`);
-* `Lease`: `LeaseGrant`, `LeaseRevoke`, `LeaseLeases` (`etcdLeaseGrantSpecVOn Γ mid`, `etcdLeaseRevokeSpecVOn Γ mid`,
-  `etcdLeaseLeasesSpecVOn Γ mid`);
+* `Lease`: `LeaseGrant`, `LeaseRevoke`, `LeaseLeases`, `LeaseTimeToLive` (`etcdLeaseGrantSpecVOn Γ mid`,
+  `etcdLeaseRevokeSpecVOn Γ mid`, `etcdLeaseLeasesSpecVOn Γ mid`, `etcdLeaseTTLSpecVOn Γ mid`);
 * `Watch` (`etcdWatchSvcOn Γ mid`, a stream);
 * `Auth`: `Authenticate` (`authon.etcdAuthenticateSpecV Γ mid`, since #84 part 2 (a3), 2026-12-06), `UserAdd`,
   `UserGrantRole`, `RoleAdd`, `RoleGrantPermission`, `AuthEnable` (`etcdUserAddSpecV Γ`, ...).
@@ -398,8 +385,8 @@ while `New_user_dist`'s post (`passwordChecked`/`enabledVerdict` at `Γ.au mid`)
 the store's check on success (`passwordOkV`) and an error clause: the description `authNotEnabledDesc` only under
 `enabledVerdict (.on (Γ.au mid)) false` (`notes/p2-authn.md` §9).
 
-One method stays `etcdSvcRest Γ mid`'s (no law), since its axiom promises an answer and a `none` name may carry no
-promise: `Lease/LeaseTimeToLive`, until the decision on its reply's keys (#84 7441759406; `Lease_TimeToLiveOn_dist`).
+`Lease/LeaseTimeToLive`'s entry (#84 part 2 TTL, 2026-12-07; until then the axiom `etcdSvcRest`'s, with no law)
+carries, with keys, the server's check on each key the reply returns (`Lease_TimeToLiveOn_dist`'s).
 
 Every other name has no entry. -/
 def etcdSvcOn (Γ : DistView) (mid : w64) : GrpcSvc GF := fun name =>
@@ -418,7 +405,7 @@ def etcdSvcOn (Γ : DistView) (mid : w64) : GrpcSvc GF := fun name =>
   else if name = go!"/etcdserverpb.Lease/LeaseLeases" then
     some (.unary ⟨leaseLeasesReqWire, leaseLeasesRespWire, authon.etcdLeaseLeasesSpecVOn Γ mid, false⟩)
   else if name = go!"/etcdserverpb.Lease/LeaseTimeToLive" then
-    etcdSvcRest Γ mid name
+    some (.unary ⟨leaseTTLReqWire, leaseTTLRespWire, authon.etcdLeaseTTLSpecVOn Γ mid, false⟩)
   else if name = go!"/etcdserverpb.Watch/Watch" then
     authon.etcdWatchSvcOn Γ mid name
   else if name = go!"/etcdserverpb.Auth/Authenticate" then
@@ -448,7 +435,8 @@ the member's lessor (#84 part 2, L); its `Watch` stream `etcdWatchSvc Γ.kv mid`
 2026-12-05); and every other method has no entry (`none`: a server serves it by registering nothing
 under its name, every call gets `Unimplemented`, and no client spec can call it). With auth on (#84 part 2
 AO3, 2026-12-05) its entries are `etcdSvcOn Γ mid`'s: fifteen auth-on entries (`Authenticate`'s since (a3),
-2026-12-06), possibly refusing, `LeaseTimeToLive` still `etcdSvcRest Γ mid`'s (no law), every other method none. Until AO3 every auth-on entry was `etcdSvcRest`'s.
+2026-12-06, `LeaseTimeToLive`'s since TTL, 2026-12-07), possibly refusing, every other method none. Until AO3 every
+auth-on entry was the axiom `etcdSvcRest`'s (no law; gone with TTL).
 
 What serving it claims (`Serve_dist`, `grpcServesEnt`): an auth-off member's KV handlers, through its
 interceptors, meet the view specs (its in-process specs at names `kvCongr` to `Γ.kv`, `etcdPutSpecV_M`,
