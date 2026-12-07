@@ -27,6 +27,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.KeepSlotRows
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvCrashImage
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootValues
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvBoot
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.FirstContractK
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.StopApi
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvServe
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvWatchBuilt
@@ -247,15 +248,17 @@ def cfgOk (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (
 specs as callees and the `bootGo` ties move into `cfgOk`): a first start's `bootstrapContractF` at the boot
 contexts and the frame `R`; a stop's image `bootstrapRestartContract`; a crash image the crash contract `bootstrapCrashContract`
 (M3 decision: a crashed directory restarts under it, not the graceful one) with the deployment's names as `bootstrap.specCrashContract` takes them.
-By the custody `κ` too (hNS H1, 2026-12-07: ledger "hNS H1"), today with the same bodies at `solo` and `gen`; H3 gives
-`(gen, fresh)` a first-start crash-mode contract over the keep slot's lent rows (`gen`'s directory holds a first
-start's leftovers, which `bootstrapContractF`'s fresh areas are not). -/
+By the custody `κ` too (hNS H1, 2026-12-07: ledger "hNS H1"); (hNS H3, 2026-12-07: ledger "hNS H3") `(gen, fresh)` is the
+first-start crash-mode contract over the keep slot's lent rows, `bootstrapContractK` (`gen`'s directory holds a first
+start's leftovers, which `bootstrapContractF`'s fresh areas are not); the other cases have the same bodies at `solo` and
+`gen`. -/
 def bootContract (κ : SrvCustody GF) (R : IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     (U : BootURLs) (γ : SrvRaft) (id : w64) (N : Nat) (dir : w64 → List GoString) (ds : DirState) : IProp GF :=
   letI : MemStorReg GF := ⟨γ.reg⟩
   match κ, ds with
   | .solo, .fresh ctxs => bootstrapContractF R cfg U γ id ctxs N dir
-  | .gen .., .fresh ctxs => bootstrapContractF R cfg U γ id ctxs N dir
+  -- (hNS H3, 2026-12-07) a first start over the generation's keep slot: the crash-mode contract over the slot's rows
+  | .gen X L γph γt kr KbL KbcL, .fresh ctxs => bootstrapContractK R cfg U γ id ctxs N dir X L γph γt kr KbL KbcL
   | _, .stopped _ => iprop(bootstrapRestartContract cfg U γ id N dir ∗ ⌜cfg.AutoCompactionRetention' = W64 0⌝)
   | _, .crashed _ => iprop(bootstrapCrashContract cfg U γ id N dir ∗
       ⌜γ.vs = bootGo.ps U cfg.InitialClusterToken' ∧ γ.vs ≠ [] ∧ γ.vs.Nodup ∧ W64 0 ∉ γ.vs ∧ id ∈ γ.vs ∧

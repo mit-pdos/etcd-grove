@@ -37,6 +37,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.Memb
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NewServerArm
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.MemberDirLaws
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.CrashInterim
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.BootFirstK
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.ServeDistCanonical
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.AdequacyMember
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.MainDeploymentRun
@@ -192,10 +193,12 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
     (hServe : ∀ L : GooseLocalGS etcdDistGF, Serve_dist.specCanon (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
     (wp_MarshalBoot : ∀ L : GooseLocalGS etcdDistGF,
       proto.MarshalBootConfChange.spec (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
-    -- (P4-25, decided by etcd-grove-03) `bootstrap`'s dist spec, for the first start's `bootstrapContract`
-    -- (`bootPremiseDist_of_specDist`, as `MainLogger.wp_proof`); the linking module passes `bootstrap.wp_proof_dist`
-    (wp_bootstrap_dist : ∀ L : GooseLocalGS etcdDistGF, ∀ [MemStorReg etcdDistGF],
-      _root_.Perennial.EtcdGrove.bootstrap.specDist (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
+    -- (hNS H3, 2026-12-07) `bootstrap`'s first-start crash-mode contract at the dist shape, for the first start's
+    -- `bootstrapContractK` (`bootPremiseDistK_of_firstK`): the open law `bootstrap.firstK.law` (H7 proves it); until H3
+    -- (P4-25) `bootstrap`'s dist spec `bootstrap.specDist`, which the linking module passed as `bootstrap.wp_proof_dist`,
+    -- for the plain `bootstrapContract`
+    (hBK : ∀ L : GooseLocalGS etcdDistGF, ∀ [MemStorReg etcdDistGF],
+      _root_.Perennial.EtcdGrove.bootstrap.firstK.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
     -- (P4-33, decided by etcd-grove-03) `bootstrap`'s crash contract, for the restart's `#HbootC`
     -- (`NewServer.specArmC_distK`'s precondition): `bootstrap.specCrashContract` (S5: proved, the server Link's
     -- `wp_bootstrapCrashContract`, which the linking module passes; until M-1 the interim law `bootstrapCrashContract.law`)
@@ -390,8 +393,8 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
             -- (P4-25) `bootstrap`'s contract at the member's registry `r` (`bootPremiseDist`, as `MainLogger.wp_proof`)
             -- (P4-31) `bootstrap`'s spec at the ambient instance `hG` (not `atCtx ⟨fl, lctx, …⟩`)
             have wpBD : ∀ [MemStorReg etcdDistGF],
-                _root_.Perennial.EtcdGrove.bootstrap.specDist (GF := etcdDistGF) (hG := hG) :=
-              wp_bootstrap_dist ⟨fl, lctx, nh, gs, th, cr⟩
+                _root_.Perennial.EtcdGrove.bootstrap.firstK.law (GF := etcdDistGF) (hG := hG) :=
+              hBK ⟨fl, lctx, nh, gs, th, cr⟩
             letI : MemStorReg etcdDistGF := ⟨r⟩
             haveI : ThreadBoundLe etcdDistGF (2 ^ 29) := ⟨by rw [h3]; unfold etcdThreads; omega⟩
             haveI : ReceiptBoundLe etcdDistGF (2 ^ 60) := ⟨by unfold etcdSteps at h2; omega⟩
@@ -399,9 +402,12 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
               (by rw [hidm']; exact gms_zip_mem d i m hm)
             ihave #Pesrv : isPkgInit (PROP := IProp etcdDistGF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver $$ []
             · iPkgInit
-            ihave #Hbp := bootPremiseDist_of_specDist wpBD (2 ^ 48 - 1)
+            ihave #Hbp := bootPremiseDistK_of_firstK wpBD (2 ^ 48 - 1)
                 (distPs d) (LogEntry.toEntries boot 0) (distCtxs d) (dirD d) d.token (gmOf m).Name'
-                (urlsN (gmsD d) (gmOf m)) (memberIdD d i) Hfips Hidr HU ⟨boot, Hbf.boot, rfl⟩ $$ Pesrv
+                (urlsN (gmsD d) (gmOf m)) (memberIdD d i) ⟨inferInstance, inferInstance, inferInstance⟩
+                ⟨fl, lctx, nh, gs, th, cr⟩ γph γt (srvKeyF ρ)
+                (memberCrash.memberKbOf (memberIdD d i) KeepB) (memberCrash.memberKbcOf (memberIdD d i) KeepBc)
+                Hfips Hidr HU ⟨boot, Hbf.boot, rfl⟩ $$ Pesrv
             -- (P4-26) the configuration: member `i`'s, auth off (as `MainLogger.wp_proof`)
             iunfold configRepr at Hcfg
             icases Hcfg with ⟨%m', %Hm', -⟩
@@ -526,7 +532,7 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
                       CatchUp' := (configOf d m cl).CatchUp', Auth' := false } lg cluster pu cu
                     (interface.mkOk go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty.PointerType #fgp) = cfgv at wpNS2 ⊢
             iapply wpNS2 $$ [Htok Hnb Hids Hwtok Hidx Hcokm Hrev Hnk Hreg Hwa Hva Hph Hlh Hls Hγa]
-            · iunfold bootPremiseDist at Hbp
+            · iunfold bootPremiseDistK at Hbp
               subst hcfgv
               -- (P4-30) framed one by one (a bare `iframe` on this context does not finish); the bundles by their
               -- introduction laws
@@ -569,7 +575,6 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
                 iExactEq Hsls'; rfl
               isplitr
               · simp only [MemberDir.bootContract]
-                iapply bootstrapContractF_of
                 iapply Hbp
                 · ipureintro
                   exact ⟨⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩, Hurls, Hcok.2.2.2.2.2.2.2.1,

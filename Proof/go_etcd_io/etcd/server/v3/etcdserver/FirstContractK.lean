@@ -23,8 +23,10 @@ with the slot step at each line):
   `.first false false true`; on an error, the phase half at some phase. The frame `R`, the link `Lk` and the row `Ir`
   are `bootstrapContractF`'s.
 
-With T2's Bool `γc` (the `Option` key that records the open's fields, so that the arm names the slot's witness after
-the call, is hf0e's follow-up to S2; the witness's identification, the draft's F3, is H4's). Generic in the slot's
+Over hf0e's Q3 `γc` (`e1d1042513`: a `dghostVar` over `Option SrvOpenKeyT`, pending `none`, shot at the witness's
+`srvOpenKey`), so that the post's shot and the slot's row agree on the witness's open-fixed key; the identification of
+the slot's witness with the post's from it (the draft's F3, an injectivity lemma over `srvOpenKey` and `srvKPayEq`) is
+H4's. Generic in the slot's
 keeps `KbL`/`KbcL`: the server's backend keep (`bkImage.KeepB`) is dist/crash's, which discharges (O1)-(O3) by
 unfolding it. Not yet proved (H7: the lent `TouchDirAll`s and probe, a create-capable crash-mode backend open, a lent
 `wal.Create` with an update at its success, the draft's §5); open points recorded there: F5 (`wal.Unsaved`'s `false`
@@ -149,9 +151,9 @@ def bootstrapContractK (R : IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.Se
         srvKeepInv (lctx := hG.goose_localGS.goose_go_local_context) γ id cfg.DataDir' γd RaftState.init
           (KbL L) (KbcL L) kr γph γt0 L ∗
         srvKeepPh γph (1 : Qp).half (.first false false false) ∗
-        -- (T2, T3) the witness's `γc`, pending (the slot's row holds it from the open on), and the payload's initial
+        -- (T2, T3; Q3) the witness's `γc`, pending (the slot's row holds it from the open on), and the payload's initial
         -- resource (dist: `γi`'s pending half)
-        dghostVar kp.γc (DFrac.own 1) false ∗ Ki ∗
+        dghostVar kp.γc (DFrac.own 1) (none : Option SrvOpenKeyT) ∗ Ki ∗
         -- the crash-mode open: the payload's step law, the saved certificate predicate, the certificate law at every
         -- inode the open names or creates
         kbStepI KB IC ∗ savedPredOwn gic DFrac.discard IC ∗
@@ -170,8 +172,8 @@ def bootstrapContractK (R : IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.Se
             -- the open's commit invariant at the caller's mode (the boot window's commits move its payload)
             (∃ (γB : BNames) (P : BParams) (W Pk : IProp GF),
               ⌜γB.db = k.γb⌝ ∗ cmtInvKc γB P W Pk k.i0 KB IC gic γt) ∗
-            -- (T2) `γc` shot at `wal.Create`'s step
-            dghostVar kp.γc DFrac.discard true ∗
+            -- (T2, Q3) `γc` shot at `wal.Create`'s step, recording the witness's open-fixed key
+            dghostVar kp.γc DFrac.discard (some (srvOpenKey k)) ∗
             srvKeepPh γph (1 : Qp).half (.first false false true)) }}))
 
 instance bootstrapContractK_persistent (R : IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
