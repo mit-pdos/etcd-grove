@@ -295,10 +295,21 @@ theorem walAbsD_snoc {C : WalCodec} {Mr : WalMarshal} {d : WalDur} {lay : WalLay
       unfold NoAppend; rw [hS, hX0] at hz; simpa [recFrames, frames] using hz
     have hnz : walNzH (d.H ++ [o]) = walNzH d.H := by
       rw [walNzH_append]; simp [walNzH, walZeroB_of_opDs_nil Mr d.H o hnil]
+    have hzb := walZeroB_of_opDs_nil Mr d.H o hnil
+    have hls : walLastHS ((d.H ++ [o]).map WalOpG.toM) = walLastHS (d.H.map WalOpG.toM) := by
+      cases o with
+      | save hs es =>
+        simp only [walZeroB, Bool.and_eq_true, List.isEmpty_iff, decide_eq_true_eq] at hzb
+        unfold walLastHS
+        rw [List.map_append, List.foldl_append]
+        simp only [List.map_cons, List.map_nil, List.foldl_cons, List.foldl_nil, WalOpG.toM]
+        exact phsNext_of_hsEmptyP hzb.2
+      | snap m al => simp [walZeroB] at hzb
+      | drop hs => simp [walZeroB] at hzb
     intro y hy
     have := htp hz2 y hy
     show walNzH (d.H ++ [o]) <+: _ ∧ _
-    rw [hnz]; exact this
+    rw [hnz, hls]; exact this
 
 /-! ## The sync's commit -/
 

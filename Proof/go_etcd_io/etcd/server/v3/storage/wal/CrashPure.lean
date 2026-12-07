@@ -414,7 +414,7 @@ theorem crashTo_start (C : WalCodec) (Mr : WalMarshal) (d : WalDur) (lay : WalLa
       have hnI := walNzH_prefix hIp
       have hlen : (walNzH I).length ≤ (walNzH d.H).length := hnI.length_le
       show walNzH I <+: walNzH (crashPre C Mr d lay) ∧
-        ∃ o ∈ (walNzH (crashPre C Mr d lay)).drop (walNzH I).length, RecOfOp Mr y o
+        ∃ o ∈ (walNzH (crashPre C Mr d lay)).drop (walNzH I).length, RecOfOp Mr (walLastHS (I.map WalOpG.toM)) y o
       change y ∈ crashTgtR C Mr d lay I at hy
       by_cases hna : NoAppend C Mr d lay
       · rw [crashTgtR_noApp hna] at hy
@@ -424,7 +424,7 @@ theorem crashTo_start (C : WalCodec) (Mr : WalMarshal) (d : WalDur) (lay : WalLa
           · exact hy
         obtain ⟨hp, o, ho, hr⟩ := habs.tgtPre hna y hy'
         unfold crashPre; rw [if_pos hna]
-        exact ⟨hnI.trans hp, o, mem_drop_of_le hlen ho, hr⟩
+        exact ⟨hnI.trans hp, o, mem_drop_of_le hlen ho, recOfOp_prefix hIp hr⟩
       · rw [crashTgtR_app hna] at hy
         unfold crashTgtL at hy
         rw [if_neg (show ¬ (lay.z0 = (segStream C Mr d lay.cuts lay.cuts.length).length) from hna)] at hy

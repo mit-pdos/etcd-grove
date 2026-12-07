@@ -9,6 +9,7 @@ patches. Proved in `Proof/go_etcd_io/etcd/server/v3/storage/wal/ValidSnapshotEnt
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.CreateDefs
+public import Proof.go_etcd_io.etcd.server.v3.storage.wal.VseTorn
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.PkgInit
 public import Proof.go_etcd_io.etcd.server.v3.storage.WalDisk
 public import GeneratedProof.go_etcd_io.etcd.server.v3.storage.wal
@@ -39,8 +40,12 @@ keeping the snapshot records at or below the last state record's commit. Its res
 `walValidSnaps` of the history from the read position `cut` (the first remaining segment's start), or
 an error; with no WAL at `dir` (`o = none`) it fails (`readWALNames`). Or the files hold a record whose
 `Type` a crash tore to 0 (`walTornI`): the loop has no `default` arm (S/wal.go:1080-1114) and reads on past
-it, so its commit may be the torn `Save`'s; then the list is any list of snapshot objects, and `ReadAll` on
-this incarnation fails (its premise).
+it, so its commit may be the torn `Save`'s; then the list is `walValidSnaps` of the history extended by
+operations `os`, each a state-only `Save`, a snapshot or a drop (`TornOp`) that stands, up to a `Save`'s entries
+(`walOpVse`) and normalized against some state (`normOp`), for an operation of the WAL's pre-crash history `H0`
+(`walPreH`, fixed for the generation) past its own history (both up to the operations that write nothing,
+`walNzH`); when `os` is not empty, the history is (so erased) a prefix of `H0` (TORN, ledger 2026-12-07 and its
+amendments: only membership is claimed, not order). `ReadAll` on this incarnation fails (its premise).
 
 The caller holds the lock token (`walUnlockedTok`, framed, as the main tree's: W4a.1, finding F-W4b-2):
 no handle of the generation is open, so the whole history is in the segments and no segment changes
@@ -62,7 +67,11 @@ abbrev wal.ValidSnapshotEntries.spec (Mr : WalMarshal) : Prop :=
       ∃ o : Option WalDur, Q o ∗
       (⌜err ≠ GoInterface.nil⌝ ∨ ∃ (d : WalDur) (ps : List Loc), ⌜o = some d⌝ ∗ sl ↦*□ ps ∗
         (walSnapsAt ps (walValidSnaps (d.H.map WalOpG.toM) d.cut) ∨
-         WalFs.walTornI dir ic ∗ ∃ L, walSnapsAt ps L)) }}
+         WalFs.walTornI dir ic ∗ ∃ (H0 : List (WalOpG WalEnt)) (os : WalHist), WalFs.walPreH dir H0 ∗
+           ⌜(os = [] ∨ walNzH d.H <+: walNzH H0) ∧
+             ∀ o ∈ os, TornOp o ∧ ∃ o' ∈ (walNzH H0).drop (walNzH d.H).length, ∃ p,
+               walOpVse o = walOpVse (normOp p o'.toM)⌝ ∗
+           walSnapsAt ps (walValidSnaps (d.H.map WalOpG.toM ++ os) d.cut))) }}
 
 end spec
 

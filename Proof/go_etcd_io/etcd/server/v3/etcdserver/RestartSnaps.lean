@@ -2,7 +2,8 @@
 (bootstrap restart, 2026-12-02, #34's plan) **`recoverSnapshot`'s `ValidSnapshotEntries` on a restart's files.**
 `recoverSnapshot` (`bootstrap.go:449-478`) calls `wal.ValidSnapshotEntries(lg, cfg.WALDir())` and opens the WAL at
 the record of the highest index (`newestSnapshotEntry`). Its proved spec (`wal.ValidSnapshotEntries.spec`) has a
-torn disjunct: when a crash tore a record's `Type` byte to 0 (`walTornI`), the list is any list. Here, over the
+torn disjunct: when a crash tore a record's `Type` byte to 0 (`walTornI`), the list is that of the history extended
+by records of the pre-crash history (`walPreH`; TORN step 5), which this file forgets. Here, over the
 files a restart holds (`walFilesC`, `srvFilesCH`'s WAL half) and the area's share beside them (`walAreaHeld`), the
 same call (`wal.ValidSnapshotEntries.specFiles`, derived from the proved spec: `specFiles_of_spec`), with the
 files given back in a form that keeps the call's answer (`walFilesVS`): the snapshot pairs are the files' valid ones
@@ -339,7 +340,7 @@ theorem wal.ValidSnapshotEntries.specFiles_of_spec
     obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8⟩ := hf
     have hfc : walFilesFactsC id cid σ Hs d := ⟨h1, h2, h3, h4, h5, h6, h7, h8 rfl⟩
     iright
-    icases Hs with (Hs | ⟨#Ht, %L, Hs⟩)
+    icases Hs with (Hs | ⟨#Ht, %H0, %os, -, -, Hs⟩)
     · iexists ps, walValidSnaps (d.H.map WalOpG.toM) d.cut
       isplitr
       · iexact Hsl
@@ -351,7 +352,7 @@ theorem wal.ValidSnapshotEntries.specFiles_of_spec
       isplitr
       · ipureintro; exact hfc
       ileft; ipureintro; rfl
-    · iexists ps, L
+    · iexists ps, _
       isplitr
       · iexact Hsl
       isplitl [Hs]

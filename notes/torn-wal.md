@@ -197,3 +197,35 @@ operation was written after (`normFrom` of `pre`'s prefix: the record of `normOp
 derive `hne` when `walLastHS (walNzH d.H)` is non-empty (an empty one makes every earlier state empty too, so an empty
 record changes nothing: then the fold needs `vseHs`' last state to be the history's, a second lemma); (b) keep order
 in `RestEnc`'s target (`tail_decodeB` gives `z ∈ R.drop j` per record, not the order). (a) is the smaller change.
+
+## TORN-6 (2026-12-07): step 6, the premise fix, step 5
+
+**Step 6, the crash's export.** `walCrash_pure` returns, for each WAL kept, `lay'.pre = lay.pre ∨ lay'.pre = d.H`
+(`crashTo_start` returns `lay'.pre = crashPre C Mr d lay`; a crash to a pending cut's alternative `lay0` gives
+`crashPre … lay0`, so `AltOk` now carries `lay0.pre = lay.pre`, kept by every step that rebuilds it). The crash view
+`walCrashWal` gains `walCrashPre W W' s s'` (`Crash.lean`): the old generation's `walPreAuth P`, frozen, `PreTie P Lo`
+with its layouts `Lo` (keys those of `s.wal`), and `□ ∀ d dd lay, ⌜s.wal !! d = some dd ∧ Lo !! d = some lay ∧
+(s'.wal !! d).isSome⌝ -∗ ∃ H0, walPreH (W := W') d H0 ∗ ⌜H0 = lay.pre ∨ H0 = dd.H⌝`. Not `= crashPre d lay` as the
+brief had it: the pending-cut alternative's `NoAppend` is not `lay`'s, and the server only uses the disjunction (the
+boot's provenance for `lay.pre`, the generation's for `d.H`); with `PreTie` (`oldTgt lay ≠ [] → P !! d = lay.pre`) the
+server ties `lay.pre` to the old generation's `walPreH` where it matters. No consumer yet (server step 2c).
+
+**The premise fix.** `RecOfOp Mr P y o := ∃ p, (y.typ, y.data) ∈ opDs Mr (normOp p o.toM) ∧ (¬ hsEmptyP P → ¬ hsEmptyP p)`,
+and `TgtPre` uses `P := walLastHS (d.H.map WalOpG.toM)`: the coordinator's "name the state the op was written after"
+in the weaker form the fold needs (the producers give it by `walLastHS_ne_prefix`: a state stays non-empty along a
+history). Kept by `lastSegRecs_suffix`, the crash's `NoAppend` case (`recOfOp_prefix`) and `SaveAbs`'s zero commit
+(`walLastHS` unchanged by a zero operation). In `VseTorn`: `vseRec_of_normOp` (a record of `normOp p o'` is neutral,
+a `TornOp`'s, or an empty state record with `p` empty), `vseRest_dropEmpty` and `vseOut_tornE` (empty state records
+allowed when the history's last state is empty: if the last state record read is empty, the state operations are
+dropped, since then the reader's last state and `walLastHS` are both empty).
+
+**Step 5.** `vseOut_tornRead` (`VseTorn`): on a torn tail, what the loop read (`acc`, a prefix of the reader's records
+that stops at or holds a type-0 record) gives `walValidSnaps (d.H.map toM ++ os) d.cut` with each `o` a `TornOp` and
+`TornQ Mr d lay o` (`oldTgt lay ≠ []`, the erased prefix, `o` standing for an op of `(walNzH lay.pre).drop …`). Needed:
+`walReadFiles_running` keeps the target (`y.typ = 0 ∨ (RecEnc ∧ walTgt (oldTgt lay) y)`, generalized in place), and
+the pinned loop's invariant remembers why `FilesAt` was lost (`TailTorn ∧ ∃ y ∈ acc, y.typ = 0`, `vse_stepZ`: the
+loop leaves `FilesAt` only at a type-0 record); without it `acc` could be any prefix. `specPinned`'s torn disjunct:
+`⌜TailTorn⌝ ∗ ∃ os, ⌜∀ o ∈ os, TornOp o ∧ TornQ Mr d lay o⌝ ∗ walSnapsAt ps (walValidSnaps (d.H.map toM ++ os) d.cut)`.
+The outer spec gets `walPreH` from the pin (`walInvBody_pinIdle`/`pinAll`/`walInv_openAll` return
+`∃ H0, walPreH dir H0 ∗ ⌜oldTgt lay ≠ [] → H0 = lay.pre⌝`, by `walTailsRes_preGet`). Final text: the ledger's TORN-6
+amendment. Consumers (`RestartSnaps` ×2, `OpenWalLinked`, WalTester's `restartRead`) forget the new parts.

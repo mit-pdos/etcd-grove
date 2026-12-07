@@ -25437,7 +25437,8 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   `notes/torn-wal.md` (branch `torn-wal/2026-12-07`).
   The same approval covers comparing the reader's op with `o'` normalized (`walOpVse o = walOpVse (normOp p o'.toM)`)
   if step 5 needs it (`RecOfOp` is per state record of a normalized `save`); recorded as a further amendment when made.
-- **Amendment (TORN-5, 2026-12-07; proposed, not yet decided).** Two refinements found by steps 3-4
+- **Amendment (TORN-5, 2026-12-07; approved by etcd-grove-03 2026-12-07, (1) as proposed, (2) by the proposed fix, not the
+  record-order alternative).** Two refinements found by steps 3-4
   (`notes/torn-wal.md`, "Step 3", "Step 4"): (1) `walPreH dir H0` keyed by the directory for the generation, not
   `(dir, inc)` (a layout with an old target exists only at the boot incarnation), and the prefix claim guarded by
   `os ≠ []` (`os = [] ∨ walNzH d.H <+: walNzH H0`), since for a WAL discarded and re-created in the generation `H0` is
@@ -25445,3 +25446,21 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   of entries written while the running state was empty, resets the reader's last state, which no `os` reproduces);
   `TgtPre`'s `RecOfOp` (`∃ p`) cannot exclude it, so the proposal is to name the state `pre`'s operation was written
   after (`normOp (walLastHS (pre.take i)) pre[i]`) and handle an empty `walLastHS (walNzH d.H)` separately.
+- **Amendment (TORN-6, 2026-12-07): the approved text, as landed on `torn-wal/2026-12-07`.** The torn disjunct of
+  `wal.ValidSnapshotEntries.spec` is now
+  ```lean
+  WalFs.walTornI dir ic ∗ ∃ (H0 : List (WalOpG WalEnt)) (os : WalHist), WalFs.walPreH dir H0 ∗
+    ⌜(os = [] ∨ walNzH d.H <+: walNzH H0) ∧
+      ∀ o ∈ os, TornOp o ∧ ∃ o' ∈ (walNzH H0).drop (walNzH d.H).length, ∃ p,
+        walOpVse o = walOpVse (normOp p o'.toM)⌝ ∗
+    walSnapsAt ps (walValidSnaps (d.H.map WalOpG.toM ++ os) d.cut)
+  ```
+  Against the proposal: `os` is a list of operations as the reader decodes them (`WalHist`, not `WalOpG WalEnt`);
+  `walPreH dir H0` keyed by the directory (amendment TORN-5 (1)); the prefix claimed only when `os ≠ []`; each `o` is a
+  `TornOp` (a `Save` with no entries and a non-empty state, a snapshot, a drop; more than the proposal, free from the
+  fold) compared with `o'` normalized against some state (amendment TORN-3's pre-approval). The non-empty-state premise
+  (TORN-5 (2)) is carried by `RecOfOp Mr P y o` (`W/Abs.lean`): the state `p` the record was written after is not empty
+  if the prefix's last state `P` is not (`TgtPre` takes `P := walLastHS (d.H.map WalOpG.toM)`), a weaker form of
+  "names `walLastHS (pre.take i)`" that is all the fold uses; an empty state record read past the head then means the
+  history's last state is empty, and `vseOut_tornE` (`W/VseTorn.lean`) drops the state operations (the reader's last
+  state is then empty too, or the last non-empty one). `notes/torn-wal.md`, "TORN-6".

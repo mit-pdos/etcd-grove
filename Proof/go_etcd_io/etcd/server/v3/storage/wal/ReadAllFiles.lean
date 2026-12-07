@@ -62,14 +62,16 @@ theorem tailLast_img {C : WalCodec} {Mr : WalMarshal} {d : WalDur} {lay : WalLay
 
 /-- **What `ReadAll`'s reader reads from the named segments from the `kk`-th on** (see the file
 header): the WAL's records, a torn `Save`'s entry records, then `Y`, nothing or a run headed by a
-`Type`-0 record (`StopAt`, W1 step 2), the latter only on a torn tail (`TailTorn`). -/
+`Type`-0 record (`StopAt`, W1 step 2), the latter only on a torn tail (`TailTorn`), each of its records of type 0
+or an encoding in the old tail's target (`tailStop`'s, TORN step 5). -/
 theorem walReadFiles_running {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {d : WalDur} {lay : WalLay}
     {ents : Ents} (hab : WalAbsD C Mr d lay ents) (hex : TailExact lay)
     (hwr : lay.wr = (segStream C Mr d lay.cuts lay.cuts.length).length) (kk : Nat)
     (hkk : kk < lay.segs.length) :
     ∃ es : List EntryM,
       (es ≠ [] → lay.z0 = (segStream C Mr d lay.cuts lay.cuts.length).length) ∧
-      ∃ Y : List WalRec, (∀ y ∈ Y.head?, y.typ = 0#64) ∧ (∀ y ∈ Y, y.typ = 0#64 ∨ RecEnc Mr y) ∧
+      ∃ Y : List WalRec, (∀ y ∈ Y.head?, y.typ = 0#64) ∧
+      (∀ y ∈ Y, y.typ = 0#64 ∨ (RecEnc Mr y ∧ walTgt (oldTgt lay) y)) ∧
       (Y ≠ [] → TailTorn C Mr d lay) ∧
       (walDecodeFiles C ((lay.segs.drop kk).map segImg) 0#32).recs =
         (recsOfSegs C Mr d.metadata (segsOf (histM d) lay.cuts)).drop
@@ -183,7 +185,7 @@ theorem walReadFiles_running {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {d : W
       (by rw [hold, recFrames_append, List.length_append, ← hstreamL, chainEnd_chainRecs, ← hz0]; exact hrE)
     refine ⟨es, fun _ => hz0, _, hY.1, ?_, fun hne => ?_, hY.2⟩
     · rw [hold, recFrames_append, List.length_append, ← hstreamL, chainEnd_chainRecs, ← hz0]
-      exact fun y hy => (hRE y hy).imp id And.left
+      exact fun y hy => hRE y hy
     obtain ⟨y, Y', hYc⟩ := List.exists_cons_of_ne_nil hne
     have hy0 := hY.1 y (by rw [hYc]; rfl)
     refine ⟨by rw [hS]; exact hz0, y, ?_, hy0⟩

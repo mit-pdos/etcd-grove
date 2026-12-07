@@ -326,6 +326,43 @@ theorem mem_drop_of_le {α : Type} {l : List α} {m n : Nat} (hmn : m ≤ n) {x 
   have e : l.drop n = (l.drop m).drop (n - m) := by rw [List.drop_drop]; congr 1; omega
   rw [e] at h; exact List.mem_of_mem_drop h
 
+/-- The last state of a history is not empty if its prefix's is not (`phsNext` keeps a state until a non-empty
+one). -/
+theorem walLastHS_ne_foldl : ∀ (B : WalHist) (q : HardStateM), ¬ hsEmptyP q →
+    ¬ hsEmptyP (B.foldl (fun p o => match o with | .save h _ => phsNext p h | .snap _ _ => p | .drop _ => p) q)
+  | [], _, h => h
+  | o :: B, q, h => by
+    rw [List.foldl_cons]
+    apply walLastHS_ne_foldl B
+    cases o with
+    | save hs es =>
+      show ¬ hsEmptyP (phsNext q hs)
+      unfold phsNext
+      split
+      · exact h
+      · rename_i hc; exact hc
+    | snap m al => exact h
+    | drop hs => exact h
+
+theorem walLastHS_ne_append (A B : WalHist) (h : ¬ hsEmptyP (walLastHS A)) :
+    ¬ hsEmptyP (walLastHS (A ++ B)) := by
+  unfold walLastHS at h ⊢
+  rw [List.foldl_append]
+  exact walLastHS_ne_foldl B _ h
+
+theorem walLastHS_ne_prefix {A B : List (WalOpG WalEnt)} (hp : A <+: B)
+    (h : ¬ hsEmptyP (walLastHS (A.map WalOpG.toM))) : ¬ hsEmptyP (walLastHS (B.map WalOpG.toM)) := by
+  obtain ⟨C, rfl⟩ := hp
+  rw [List.map_append]
+  exact walLastHS_ne_append _ _ h
+
+/-- (TORN-6) `RecOfOp` against a longer prefix's last state. -/
+theorem recOfOp_prefix {Mr : WalMarshal} {A B : List (WalOpG WalEnt)} (hp : A <+: B) {y : WalRec}
+    {o : WalOpG WalEnt} (h : RecOfOp Mr (walLastHS (B.map WalOpG.toM)) y o) :
+    RecOfOp Mr (walLastHS (A.map WalOpG.toM)) y o := by
+  obtain ⟨p, hm, hne⟩ := h
+  exact ⟨p, hm, fun hA => hne (walLastHS_ne_prefix hp hA)⟩
+
 /-- **The last segment's records past a prefix's are the records of the operations past it** (TORN): with
 the cuts in the prefix `I`, the last segment's records of `I` are a prefix of those of `I ++ Y`, and each
 record past them is a record of one of `Y`'s operations that write something. -/
@@ -334,7 +371,7 @@ theorem lastSegRecs_suffix (C : WalCodec) (Mr : WalMarshal) (d : WalDur) (cuts :
     ∀ Y : List (WalOpG WalEnt),
       lastSegRecs C Mr { d with H := I } cuts <+: lastSegRecs C Mr { d with H := I ++ Y } cuts ∧
       ∀ z ∈ (lastSegRecs C Mr { d with H := I ++ Y } cuts).drop (lastSegRecs C Mr { d with H := I } cuts).length,
-        ∃ o ∈ walNzH Y, RecOfOp Mr z o := by
+        ∃ o ∈ walNzH Y, RecOfOp Mr (walLastHS (I.map WalOpG.toM)) z o := by
   intro Y
   obtain ⟨R, rfl⟩ : ∃ R, Y = R.reverse := ⟨Y.reverse, by simp⟩
   induction R with
@@ -379,7 +416,7 @@ theorem lastSegRecs_suffix (C : WalCodec) (Mr : WalMarshal) (d : WalDur) (cuts :
             | snap m al => simp [walZeroB] at e
             | drop hs => simp [walZeroB] at e
           rw [hnil] at hmem; cases hmem
-      refine ⟨o, ?_, ⟨_, hmem⟩⟩
+      refine ⟨o, ?_, ⟨_, hmem, fun hI => walLastHS_ne_prefix (List.prefix_append I Y) hI⟩⟩
       rw [walNzH_append]
       apply List.mem_append_right
       simp [walNzH, hnz]

@@ -416,16 +416,18 @@ def walZeroB : WalOpG WalEnt → Bool
 /-- (TORN) **A history without the operations that write nothing.** -/
 def walNzH (H : List (WalOpG WalEnt)) : List (WalOpG WalEnt) := H.filter (fun o => !walZeroB o)
 
-/-- (TORN) **`y` is, by type and data, a record of the operation `o`** (written after some state). -/
-def RecOfOp (Mr : WalMarshal) (y : WalRec) (o : WalOpG WalEnt) : Prop :=
-  ∃ p, (y.typ, y.data) ∈ opDs Mr (normOp p o.toM)
+/-- (TORN) **`y` is, by type and data, a record of the operation `o`**, written after a state `p` that is not
+empty if `P` is not (TORN-6: `P` is the last state of a prefix of the history `o` was written after; the state
+the record names is empty only if `p` is, `VseTorn.vseRec_of_normOp`). -/
+def RecOfOp (Mr : WalMarshal) (P : HardStateM) (y : WalRec) (o : WalOpG WalEnt) : Prop :=
+  ∃ p, (y.typ, y.data) ∈ opDs Mr (normOp p o.toM) ∧ (¬ hsEmptyP P → ¬ hsEmptyP p)
 
 /-- (TORN) **The old tail's target comes from the pre-crash history** (`WalAbsD.tgtPre`, while nothing is
 appended): if `tgt` has a record, `d.H` is, up to the operations that write nothing, a prefix of `lay.pre`,
 and each record of `tgt` is a record of one of `lay.pre`'s operations past it. -/
 def TgtPre (Mr : WalMarshal) (d : WalDur) (lay : WalLay) : Prop :=
   ∀ y ∈ lay.tgt, walNzH d.H <+: walNzH lay.pre ∧
-    ∃ o ∈ (walNzH lay.pre).drop (walNzH d.H).length, RecOfOp Mr y o
+    ∃ o ∈ (walNzH lay.pre).drop (walNzH d.H).length, RecOfOp Mr (walLastHS (d.H.map WalOpG.toM)) y o
 
 open Classical in
 /-- **The old tail's target** (TORN, `notes/torn-wal.md`): `lay.tgt`, or nothing if `old` is zeros past `z0`

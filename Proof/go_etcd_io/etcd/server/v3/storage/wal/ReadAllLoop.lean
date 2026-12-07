@@ -158,7 +158,7 @@ theorem readFiles_dec {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {U : WalUnmar
       · rw [h] at h1; simp [entryType, stateType] at h1
       · rw [h] at h1; simp [entryType, snapshotType] at h1
       · rw [h] at h1; simp [entryType, snapDropType] at h1
-  · rcases hYe r hr with h0 | ⟨h1, h2, h3, h4⟩
+  · rcases hYe r hr with h0 | ⟨⟨h1, h2, h3, h4⟩, -⟩
     · refine ⟨fun h => ?_, fun h => ?_, fun h => ?_, fun h => ?_⟩ <;> rw [h0] at h <;>
         simp [entryType, stateType, snapshotType, snapDropType] at h
     · refine ⟨fun h => ?_, fun h => ?_, fun h => ?_, fun h => ?_⟩

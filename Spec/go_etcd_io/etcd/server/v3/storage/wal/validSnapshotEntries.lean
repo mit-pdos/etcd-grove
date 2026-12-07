@@ -7,8 +7,9 @@ caller's pin holds (W8 of `notes/wal-fsext-plan.md`; `VsePin.lean`): not atomic,
   program's halves of every segment and of the directory's claim, a path to the directory: the names
   read (`readWALNames`), every segment opened read-only and decoded, the snapshot records at or below the
   last state's commit returned (`walValidSnaps` of the history from the read position), or, when the
-  tail is torn (`TailTorn`: a record of type 0 the reader accepts, which the loop reads past), any list
-  of snapshot objects; or an error; the resources back.
+  tail is torn (`TailTorn`: a record of type 0 the reader accepts, which the loop reads past), those of the
+  history extended by operations `os`, each a state-only `Save`, a snapshot or a drop standing for one of the
+  layout's pre-crash history's past the WAL's own (`TornQ`, TORN step 5); or an error; the resources back.
 * `specAbsent`: no WAL at `r/nm` (the area's claim holds nothing there): `readWALNames` fails.
 
 Both errors come with `errors.Is(err, os.ErrNotExist)`'s termination (`vseErrIs`: the retry test).
@@ -17,6 +18,7 @@ Lean-first; proved in `Proof/go_etcd_io/etcd/server/v3/storage/wal/validSnapshot
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.VsePin
+public import Proof.go_etcd_io.etcd.server.v3.storage.wal.VseTorn
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.PkgInit
 public import Proof.go_etcd_io.etcd.server.v3.storage.WalDisk
 public import Spec.go_uber_org.zap.Defs
@@ -64,7 +66,8 @@ abbrev go_etcd_io.etcd.server.v3.storage.wal.validSnapshotEntries.specPinned (Mr
       ((⌜err ≠ GoInterface.nil⌝ ∗ wal.vseErrIs err) ∨
        (⌜err = GoInterface.nil⌝ ∗ ∃ ps : List Loc, sl ↦*□ ps ∗
           (walSnapsAt ps (walValidSnaps (d.H.map WalOpG.toM) d.cut) ∨
-            ⌜TailTorn walCodec Mr d lay⌝ ∗ ∃ L, walSnapsAt ps L))) }}
+            ⌜TailTorn walCodec Mr d lay⌝ ∗ ∃ os : WalHist, ⌜∀ o ∈ os, TornOp o ∧ TornQ Mr d lay o⌝ ∗
+              walSnapsAt ps (walValidSnaps (d.H.map WalOpG.toM ++ os) d.cut)))) }}
 
 /-- See the file header. -/
 abbrev go_etcd_io.etcd.server.v3.storage.wal.validSnapshotEntries.specAbsent : Prop :=

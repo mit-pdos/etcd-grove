@@ -21,6 +21,9 @@ module
 
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.VsePure
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.Abs
+public import Proof.go_etcd_io.etcd.server.v3.storage.wal.ReadAllFiles
+public import Proof.go_etcd_io.etcd.server.v3.storage.wal.TailTorn
+public import Proof.go_etcd_io.etcd.server.v3.storage.wal.ReadAllOk
 
 @[expose] public section
 
@@ -216,10 +219,10 @@ def EmptySt (U : WalUnmarshal) (td : w64 × List w8) : Prop :=
 entries, or an empty state record, written only when the state it was written after, `p`, is empty. -/
 theorem vseRec_of_normOp {U : WalUnmarshal} {M : WalMarshal} (hU : U.Ok M) {td : w64 × List w8}
     {p : HardStateM} {o' : WalOp} (hm : td ∈ opDs M (normOp p o')) :
-    VseNeutral td ∨ (∃ o, TornOp o ∧ walOpVse o = walOpVse (normOp p o') ∧ opDs M o = [td]) ∨
+    (¬ EmptySt U td ∧ (VseNeutral td ∨ ∃ o, TornOp o ∧ walOpVse o = walOpVse (normOp p o') ∧ opDs M o = [td])) ∨
       (EmptySt U td ∧ hsEmptyP p) := by
   by_cases hE : EmptySt U td
-  · right; right
+  · right
     refine ⟨hE, ?_⟩
     obtain ⟨ht, h, hd, he⟩ := hE
     cases o' with
@@ -254,9 +257,7 @@ theorem vseRec_of_normOp {U : WalUnmarshal} {M : WalMarshal} (hU : U.Ok M) {td :
     | drop h0 =>
       simp only [normOp, opDs, List.mem_singleton] at hm
       subst hm; simp [snapDropType, stateType] at ht
-  · rcases vseRec_of_recOfOp hU hm (fun ht h hd he => hE ⟨ht, h, hd, he⟩) with h | h
-    · exact .inl h
-    · exact .inr (.inl h)
+  · exact .inl ⟨hE, vseRec_of_recOfOp hU hm (fun ht h hd he => hE ⟨ht, h, hd, he⟩)⟩
 
 /-- A state record moves the reader's state to its own, whatever the state before (given it decodes). -/
 theorem vseHsStep_state (U : WalUnmarshal) (h h' : HardStateM) {td : w64 × List w8} (ht : td.1 = stateType)
@@ -407,6 +408,148 @@ theorem vseOut_tornE {U : WalUnmarshal} {M : WalMarshal} (hU : U.Ok M) (md : Lis
   unfold vseOut vseColl vseHs at *
   simp only [List.foldl_append, hph, hc]
   rw [hh _ (fun h => by rw [hhs]; exact hE h)]
+
+
+/-! ## The torn tail as `validSnapshotEntries` reads it (TORN step 5) -/
+
+/-- **What a record read past a torn tail's head stands for** (TORN step 5): an operation of the layout's pre-crash
+history past the WAL's own (up to the operations that write nothing), normalized against some state, up to its
+entries; read only where the old tail has a target. -/
+def TornQ (Mr : WalMarshal) (d : WalDur) (lay : WalLay) (o : WalOp) : Prop :=
+  oldTgt lay ≠ [] ∧ walNzH d.H <+: walNzH lay.pre ∧
+    ∃ o' ∈ (walNzH lay.pre).drop (walNzH d.H).length, ∃ p, walOpVse o = walOpVse (normOp p o'.toM)
+
+/-- A prefix of `N ++ Y`, `N` with no type-0 record, that stops at a type-0 record or holds one, holds `N`. -/
+theorem prefix_split_typ0 {N Y acc : List WalRec} (h : acc <+: N ++ Y) (hN : ∀ y ∈ N, y.typ ≠ 0#64)
+    (hc : (∃ rest, N ++ Y = acc ++ rest ∧ ∀ y ∈ rest.head?, y.typ = 0#64) ∨ ∃ y ∈ acc, y.typ = 0#64) :
+    ∃ Y', acc = N ++ Y' ∧ Y' <+: Y := by
+  obtain ⟨t, ht⟩ := h
+  rcases List.append_eq_append_iff.1 ht with ⟨a', hN', -⟩ | ⟨c', hacc, hY⟩
+  · cases a' with
+    | nil => exact ⟨[], by rw [hN', List.append_nil, List.append_nil], List.nil_prefix⟩
+    | cons z a'' =>
+      exfalso
+      rcases hc with ⟨rest, hr, hh⟩ | ⟨y, hy, hy0⟩
+      · rw [hN', List.append_assoc] at hr
+        have e := List.append_cancel_left hr
+        rw [← e] at hh
+        exact hN z (by rw [hN']; simp) (hh z (by simp))
+      · exact hN y (by rw [hN']; exact List.mem_append_left _ hy) hy0
+  · exact ⟨c', hacc, ⟨t, hY.symm⟩⟩
+
+/-- **`validSnapshotEntries`' result on a torn tail** (TORN step 5): what its loop read, `acc` (a prefix of what the
+reader reads that stops at, or holds, a type-0 record), gives `walValidSnaps` of the history extended by operations,
+each a `TornOp` standing for one of the layout's pre-crash history's (`TornQ`). -/
+theorem vseOut_tornRead {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {U : WalUnmarshal} (hU : U.Ok Mr)
+    {d : WalDur} {lay : WalLay} {ents : Ents} (hab : WalAbsD C Mr d lay ents) (hex : TailExact lay)
+    (hwr : lay.wr = (segStream C Mr d lay.cuts lay.cuts.length).length) (ht : TailTorn C Mr d lay)
+    (acc : List WalRec) (hacc : acc <+: (walDecodeFiles C (lay.segs.map segImg) 0#32).recs)
+    (hc : (∃ rest, (walDecodeFiles C (lay.segs.map segImg) 0#32).recs = acc ++ rest ∧
+        ∀ y ∈ rest.head?, y.typ = 0#64) ∨ ∃ y ∈ acc, y.typ = 0#64) :
+    ∃ os : WalHist, (∀ o ∈ os, TornOp o ∧ TornQ Mr d lay o) ∧
+      vseOut U (acc.map (fun r => (r.typ, r.data))) = walValidSnaps (d.H.map WalOpG.toM ++ os) d.cut := by
+  have hne : lay.segs ≠ [] := hab.nonempty
+  have hkk : 0 < lay.segs.length := List.length_pos_iff.2 hne
+  obtain ⟨hcp, hlt, hfl⟩ := hab.cuts
+  obtain ⟨hcut, -⟩ := hab.cut
+  have hle : ∀ b ∈ lay.cuts, b ≤ (histM d).length := fun b hb => cut_le_length (hcp b hb)
+  obtain ⟨es, -, Y, -, hYc, -, hrun⟩ := walReadFiles_running hC hab hex hwr 0 hkk
+  rw [List.drop_zero, Nat.add_zero] at hrun
+  rw [hrun] at hacc hc
+  have hN : ∀ y ∈ (recsOfSegs C Mr d.metadata (segsOf (histM d) lay.cuts)).drop
+        (recsOfSegs C Mr d.metadata ((segsOf (histM d) lay.cuts).take lay.first)).length ++
+      chainRecs C (chainEnd C 0#32 (recsOfSegs C Mr d.metadata (segsOf (histM d) lay.cuts))) (pendDs Mr es),
+      y.typ ≠ 0#64 := by
+    intro r hr h0
+    rcases List.mem_append.1 hr with hr | hr
+    · exact histRec_typ_ne_zero C Mr _ _ r (List.mem_of_mem_drop hr) h0
+    · have ht := typOk_chainRecs C _ (pendDs Mr es) (dsTyp_pendDs Mr es) r hr
+      simp only [TypOk, h0] at ht
+      simp at ht
+  obtain ⟨Y', rfl, hY'⟩ := prefix_split_typ0 hacc hN hc
+  -- each record past the pending run: type 0, an entry, or a record of the target (`TgtPre`)
+  have hTP := hab.tgtPre ht.1
+  have hcls : ∀ y ∈ Y', y.typ = 0#64 ∨ y.typ = entryType ∨
+      (¬ EmptySt U (y.typ, y.data) ∧ (VseNeutral (y.typ, y.data) ∨
+        ∃ o, TornOp o ∧ TornQ Mr d lay o ∧ opDs Mr o = [(y.typ, y.data)])) ∨
+      (EmptySt U (y.typ, y.data) ∧ hsEmptyP (walLastHS (d.H.map WalOpG.toM))) := by
+    intro y hy
+    rcases hYc y (hY'.subset hy) with h0 | ⟨-, hT⟩
+    · exact .inl h0
+    · rcases hT with he | hmem
+      · exact .inr (.inl he)
+      · right; right
+        have hot : oldTgt lay ≠ [] := List.ne_nil_of_mem hmem
+        have hyt : y ∈ lay.tgt := by
+          unfold oldTgt at hmem; split at hmem
+          · cases hmem
+          · exact hmem
+        obtain ⟨hpre, o', ho', p, hm, hpe⟩ := hTP y hyt
+        rcases vseRec_of_normOp hU hm with ⟨hnE, h1 | ⟨o, hto, hv, hd⟩⟩ | ⟨hE, hpE⟩
+        · exact .inl ⟨hnE, .inl h1⟩
+        · exact .inl ⟨hnE, .inr ⟨o, hto, ⟨hot, hpre, o', ho', p, hv⟩, hd⟩⟩
+        · exact .inr ⟨hE, Classical.byContradiction fun hn => hpe hn hpE⟩
+  have hr : ∀ td ∈ Y'.map (fun r => (r.typ, r.data)), VseNeutral td ∨
+      (∃ o, TornOp o ∧ TornQ Mr d lay o ∧ opDs Mr o = [td]) ∨ EmptySt U td := by
+    intro td htd
+    obtain ⟨y, hy, rfl⟩ := List.mem_map.1 htd
+    rcases hcls y hy with h0 | he | ⟨-, h1 | h1⟩ | ⟨hE, -⟩
+    · left; show VseNeutral (y.typ, y.data); rw [h0]; exact vseNeutral_zero _
+    · left; simp [VseNeutral, he, entryType, stateType, snapshotType, snapDropType]
+    · exact .inl h1
+    · exact .inr (.inl h1)
+    · exact .inr (.inr hE)
+  have hE : (∃ td ∈ Y'.map (fun r => (r.typ, r.data)), EmptySt U td) →
+      hsEmptyP (walLastHS (d.H.map WalOpG.toM)) := by
+    rintro ⟨td, htd, hE⟩
+    obtain ⟨y, hy, rfl⟩ := List.mem_map.1 htd
+    rcases hcls y hy with h0 | he | ⟨hnE, -⟩ | ⟨-, h⟩
+    · exfalso; have h1 := hE.1; simp only at h1; rw [h0] at h1; simp [stateType] at h1
+    · exfalso; have h1 := hE.1; simp only at h1; rw [he] at h1; simp [entryType, stateType] at h1
+    · exact absurd hE hnE
+    · exact h
+  rw [List.map_append, List.map_append, chainRecs_map]
+  unfold pendDs
+  generalize hSs : segsOf (histM d) lay.cuts = Ss at *
+  have hSsl : Ss.length = lay.cuts.length + 1 := by rw [← hSs]; simp [segsOf]
+  have hflat : Ss.flatten = histM d := by
+    rw [← hSs]; exact segsOf_flatten _ _ (hlt.imp Nat.le_of_lt) hle
+  have hp : lay.first < Ss.length := by omega
+  have hk := length_flatten_take_segsOf (I := histM d) hlt hle (p := lay.first) (by omega)
+  rw [hSs] at hk
+  have hk0 : 0 < lay.first → (Ss.take lay.first).flatten ≠ [] := by
+    intro hp0 hnil
+    have h0 := congrArg List.length hnil
+    rw [hk, List.length_nil] at h0
+    obtain ⟨q, hq⟩ : ∃ q, lay.first = q + 1 := ⟨lay.first - 1, by omega⟩
+    have hq' : q < lay.cuts.length := by omega
+    rw [hq, segStart_succ hq'] at h0
+    have := hab.cutPos _ (List.getElem_mem hq')
+    omega
+  have hseg : ((recsOfSegs C Mr d.metadata Ss).drop (recsOfSegs C Mr d.metadata (Ss.take lay.first)).length).map
+      (fun r => (r.typ, r.data)) =
+      (segsDs Mr d.metadata (decide (lay.first = 0)) (Ss.take lay.first).flatten (Ss.drop lay.first)).flatten := by
+    by_cases hp0 : lay.first = 0
+    · rw [hp0]
+      simp only [List.take_zero, List.drop_zero, decide_true, List.flatten_nil]
+      have h0 : (recsOfSegs C Mr d.metadata []).length = 0 := by simp [recsOfSegs, segsDs, chainRecs]
+      rw [h0, List.drop_zero, recsOfSegs_map]
+    · have hpre : Ss.take lay.first ≠ [] := by
+        intro h; have := congrArg List.length h
+        rw [List.length_take, List.length_nil] at this; omega
+      have e := recsOfSegs_drop_map C Mr d.metadata hpre (Ss.drop lay.first)
+      rw [List.take_append_drop] at e
+      rw [e, decide_eq_false hp0]
+  rw [hseg]
+  have hE' : (∃ td ∈ Y'.map (fun r => (r.typ, r.data)), EmptySt U td) → hsEmptyP (walLastHS Ss.flatten) := by
+    rw [hflat, histM, walLastHS_histN]; exact hE
+  obtain ⟨os, hos, heq⟩ := vseOut_tornE hU d.metadata Ss lay.first hp hk0
+    (by rw [hflat]; exact normFrom_idem _ _) es (Y'.map (fun r => (r.typ, r.data))) (TornQ Mr d lay) hr hE'
+  refine ⟨os, hos, ?_⟩
+  rw [heq, hflat, hk, ← hcut]
+  have hn : histM d ++ os = normH (d.H.map WalOpG.toM ++ os) := by
+    rw [normH_append, normFrom_tornOps os (fun o ho => (hos o ho).1)]; rfl
+  rw [hn, walValidSnaps_normH]
 
 end pure
 
