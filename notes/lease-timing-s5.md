@@ -301,12 +301,28 @@ clock. Then the transfer needs neither execution-dependent initial ghost state n
 | operation | clock read = linearization point | undecided at the read | how it is handled |
 |---|---|---|---|
 | grant apply on the primary | `refresh`'s `Now`: `E := τ + TTL/(1+ρ)` | the reply | promise `X = τ + TTL/(1+ρ)` minted at the read; `τ ≥ τ0` by the request's `realTimeLb` |
-| renewal on primary A | `Renew`'s `Now` (`r`): `E := τ_r + TTL/(1+ρ)` | whether it is acknowledged (`r − c ≤ δ`, decided later against `confirmedAt`) | **no prophecy**. The promise `X = τ_r + TTL/(1+ρ)` is minted at the acknowledgement, from `τ_r` recorded at `r`. It holds from `r` on: A's `E` covers it, and a later primary's covers it through the confirmation's fact (below) |
+| renewal on primary A | `Renew`'s `Now` (`r`): `E := max(E, τ_r + TTL/(1+ρ))` (**pending the pin move to `lease-fix3/2026-12-07`**; at `102a12b5d8`, `E := τ_r + TTL/(1+ρ)`, which is wrong: below) | whether it is acknowledged (`r − c ≤ δ`, decided later against `confirmedAt`) | **no prophecy**. The promise `X = τ_r + TTL/(1+ρ)` is minted at the acknowledgement, from `τ_r` recorded at `r`. It holds from `r` on: A's `E` covers it, and a later primary's covers it through the confirmation's fact (below), **provided no later `Renew` lowers that primary's `E`** |
 | confirmation | the `c` read, before `LinearizableReadNotify` | whether the check passes | at `c`'s atomic update, A registers `(k, τ_c, S)` in the promotion invariant, with `S` the promotion records existing then. After the read, `S`'s records are applied, so a passing check excludes the newer claims in `S`. Any other newer promotion is created later, when global time is already ≥ `τ_c`, so its `τ_p ≥ τ_c` |
 | `Promote(D)` (own claim applied) | its `Now`: `E := τ_p + (TTL + D)/(1+ρ)` for every lease | nothing | the promotion record `(claim, τ_p)` is created at the read. For every registered confirmation of an older claim, `τ_p ≥ τ_c`, so `E ≥ τ_c + (TTL+D)/(1+ρ) ≥ X` for every promise acknowledged under it (a pure lemma: `δ/(1−ρ) ≤ D/(1+ρ)`) |
 | expiry pass (`Lease.expired`) | its `Now` (`n`), finding `v_n ≥ expiry` | whether the revoke it proposes applies (the apply-side claim check) | **no prophecy**. `τ_n ≥ E` is recorded at the read, persistently, on the revoke request. The apply uses it only if the claim check passes; a skipped revoke changes nothing |
 | `TimeToLive`, found | the answer's `Remaining` read | whether the window check passes | the reported TTL is a lower bound on the lessor's `E`; no client promise is needed |
 | `TimeToLive`, not found | the fresh confirmation's `c` | as for the confirmation | as for the confirmation, plus "not found under claim k after a confirmed read means revoked" |
+
+**The renewal row's gap (2026-12-07, found writing stage B's ghost; #90).** `waitLeaseAckWindow` acknowledges a
+renewal with the current confirmation, which may have read before the renewal (`c < r ≤ c + δ` on A's clock), so
+a promise A acknowledges reaches `X ≤ τ_c + δ/(1−ρ) + TTL/(1+ρ)`. A later primary B (claim applied after A's
+confirmation, so `τ_p ≥ τ_c`) covers it at its promotion, `E_B = τ_p + (TTL + D)/(1+ρ)` (the Promote row). But at
+`102a12b5d8` B's own `Renew` sets `E_B := τ_r(B) + TTL/(1+ρ)`, dropping `D`: with `τ_p ≤ τ_r(B) < τ0 ≤ τ_r(A)` (a
+keepalive to B, then one to A within A's window), `E_B < X_A` by up to `δ/(1−ρ)`, and B's expiry pass can revoke
+the lease, with B's current claim, before `X_A`. Deterministic evidence at the lessor: the fork's
+`TestLessorRenewKeepsPromoteExtension` (remaining 15 s after `Promote(5s)`, 10 s after `Renew`). Fix (approved in
+principle, coordinator-E #90 7469179336): while primary, `Renew` keeps `max(old expiry, now + TTL)`
+(`Lease.refreshKeepLater`, fork branch `lease-fix3/2026-12-07`, `8604c13`); the pin moves with the rest of S5.
+With it every primary's `E` only grows from its promotion's while it is primary, so the chain holds across
+successive promotions: a promise acknowledged under claim `k'` is at most `τ_c + δ/(1−ρ) + TTL/(1+ρ)` for a
+confirmation with `τ_c ≤ τ_p` of every later promotion, each of whose `E` stays at least `τ_p + (TTL+D)/(1+ρ)`.
+The lessor's invariant keeps the anchor of the expiry it keeps (a `Renew` that keeps the old expiry keeps its
+anchor).
 
 So **no prophecy is needed.** Every value decided after a read (an acknowledgement, or whether a revoke
 applies) uses only facts recorded at that read, and they stay true. If the fix's code reads the clock
