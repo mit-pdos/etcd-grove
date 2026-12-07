@@ -396,7 +396,7 @@ private theorem DB.Close.wp_core
       by_cases hsp : s = true ∧ p.cs = none ∧ FsNoErr
       · -- R4-A, `caller true` outside crash mode: the file synced (`wSynced`), so the sync is of the
         -- empty run from 0 (`fdatasync.wp_S`), which keeps it synced, with no cut
-        have hws := hsw hsp.1 hsp.2.2
+        have hws := hsw hsp.1 hsp.2.1 hsp.2.2
         have hcov : w.m.Covers 0 ([] : List ByteG).length := by
           intro b _ h1 h2; have := hws.2.1; omega
         ihave Hosm : osMeta p.ino (DFrac.own 1) w.m $$ [Hosm]
@@ -448,7 +448,7 @@ private theorem DB.Close.wp_core
       iframe
       ipureintro
       exact ⟨rfl, rfl, fun h => absurd rfl h, fun _ hc => absurd (hnsc hc) (by decide),
-        fun _ h1 _ hf => hsw h1 hf⟩
+        fun _ h1 h2 hf => hsw h1 h2 hf⟩
   obtain ⟨hms', hmm', hse, hlh, hmsy⟩ := hsyn
   have hL : ∀ b l, w.ms = some (b, l) → 8192 ≤ l := by
     intro b l h

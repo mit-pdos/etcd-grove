@@ -1,9 +1,10 @@
 /-
 The writer slot (R4-A, `boltWr`/`txWr`; the design: core LOG, session 2): the invariant `wrSlot` at
 `wrN N` holds the writer right's authority `●F n` (`Inv/Wr.lean`), `n` the writers begun since the
-last `DB.Sync`, and the writer side in one of four states:
+last `DB.Sync`, and the writer side in one of five states:
 - `wrIdle n`: no writer; the idle writer side (`wdbOwn`, what `rwlock`'s resource held before R4-A),
-  the slot's half of `db.rwtx` (`null`), and, at `n = 0`, the file synced (`wSynced`);
+  the slot's half of `db.rwtx` (`null`), and, at `n = 0`, the file synced (`wSynced`, outside
+  crash mode and when the file system does not fail: what `DB.Close` at `caller true` needs);
 - `wrPend n`: a writer between taking the idle side and registering (`beginRWTx`), or between giving
   up its registration's half of `db.rwtx` and depositing the idle side (`Tx.close_w`): its share's
   fragment, the writer token, half of `wq` (the writer holds the other) recording the share, the
@@ -12,8 +13,10 @@ last `DB.Sync`, and the writer side in one of four states:
   refutes;
 - `wrHeld`: a registered writer `tx`: half of `db.rwtx` at `tx`, its share's fragment (raised), the
   token, its registration with its share (`reg`, `r.wq`);
-- `wrClosed`: the token, half of the closer token (`closedR` the other) and the slot's half of
-  `db.rwtx`.
+- `wrClosed`: the token, a quarter of the closer token (`closedR` holds half, the store's closed
+  `slotsOs` a quarter) and the slot's half of `db.rwtx`;
+- `wrSync`: `DB.Sync` holds the idle side (it takes no lock): the whole right's fragment, an
+  eighth of the closer token and a quarter of `db.rwtx` (`Sync` holds the rest of both), `wq` whole.
 Every transition is a ghost step; the idle side is not timeless, so a writer taking it gets it under
 a later (`▷ wdbOwn`), which its next program step strips.
 -/
@@ -71,7 +74,7 @@ instance txWrDef_persistent (tx : Loc) (B : BNs) (q : Qp) : Persistent (txWrDef 
 def wrIdle (B : BNs) (db : Loc) (p : BFile) (sp : Loc) (t0 : Nat) (n : Nat) : IProp GF :=
   iprop(∃ w : WDb, wdbOwn B db p sp t0 w ∗
     db.[DB, go!"rwtx"] ↦{DFrac.own (1 : Qp).half} (null : Loc) ∗
-    (∃ x : Qp × Nat × Nat, ghostVar B.wq 1 x) ∗ ⌜wdbOK w ∧ (n = 0 → FsNoErr → wSynced w)⌝)
+    (∃ x : Qp × Nat × Nat, ghostVar B.wq 1 x) ∗ ⌜wdbOK w ∧ (n = 0 → p.cs = none → FsNoErr → wSynced w)⌝)
 
 /-- The slot's state while a writer takes or gives back the idle side. -/
 def wrPend (B : BNs) (db : Loc) (n : Nat) : IProp GF :=
@@ -256,7 +259,7 @@ theorem wr_lock (hE : ↑(wrN N) ⊆ E) (q : Qp) (s : Bool) :
     inv (wrN N) (wrSlot (GF := GF) B db p sp t0) ∗ ghostVar B.wtk 1 () ∗ boltWrDef B q s ⊢
     |={E}=> ∃ (w : WDb) (n k : Nat), ▷ wdbOwn B db p sp t0 w ∗
       ghostVar B.wq (1 : Qp).half (q, k, n) ∗
-      ⌜wdbOK w ∧ (n = 0 → FsNoErr → wSynced w) ∧ (s = true → k = 0)⌝ := by
+      ⌜wdbOK w ∧ (n = 0 → p.cs = none → FsNoErr → wSynced w) ∧ (s = true → k = 0)⌝ := by
   iintro ⟨#Hinv, Htk, Hwr⟩
   imod inv_acc hE $$ Hinv with ⟨Hi, Hclose⟩
   unfold wrSlot
@@ -303,7 +306,7 @@ theorem wdbOwn_dsz (w : WDb) :
 /-- **`beginRWTx` gives the idle side back** (an error before its store of `db.rwtx`): pending
 to idle, the share's fragment and the token back. -/
 theorem wr_unlock_err (hE : ↑(wrN N) ⊆ E) (q : Qp) (s : Bool) (w : WDb) (n k : Nat)
-    (hw : wdbOK w ∧ (n = 0 → FsNoErr → wSynced w) ∧ (s = true → k = 0)) :
+    (hw : wdbOK w ∧ (n = 0 → p.cs = none → FsNoErr → wSynced w) ∧ (s = true → k = 0)) :
     inv (wrN N) (wrSlot (GF := GF) B db p sp t0) ∗ wdbOwn B db p sp t0 w ∗
       ghostVar B.wq (1 : Qp).half (q, k, n) ⊢
     |={E}=> ghostVar B.wtk 1 () ∗ boltWrDef B q s := by
@@ -562,7 +565,7 @@ theorem wr_close (hE : ↑(wrN N) ⊆ E) (s : Bool) :
     inv (wrN N) (wrSlot (GF := GF) B db p sp t0) ∗ ghostVar B.wtk 1 () ∗
       ghostVar B.clo 1 () ∗ (⌜s = false⌝ ∨ boltWrDef B 1 s) ⊢
     |={E}=> ∃ w : WDb, ▷ wdbOwn B db p sp t0 w ∗ ghostVar B.clo (1 : Qp).half () ∗
-      ghostVar B.clo (1 : Qp).half.half () ∗ ⌜wdbOK w ∧ (s = true → FsNoErr → wSynced w)⌝ := by
+      ghostVar B.clo (1 : Qp).half.half () ∗ ⌜wdbOK w ∧ (s = true → p.cs = none → FsNoErr → wSynced w)⌝ := by
   iintro ⟨#Hinv, Htk, Hclo, Hor⟩
   imod inv_acc hE $$ Hinv with ⟨Hi, Hclose⟩
   unfold wrSlot
@@ -571,7 +574,7 @@ theorem wr_close (hE : ↑(wrN N) ⊆ E) (s : Bool) :
   · unfold wrIdle
     imod later_exists_except0 $$ Hid with ⟨%w, Hid⟩
     icases Hid with ⟨Hw, >Hrw, >Hq, >%Hok⟩
-    ihave %hsy : ⌜s = true → FsNoErr → wSynced w⌝ $$ [Ha Hor]
+    ihave %hsy : ⌜s = true → p.cs = none → FsNoErr → wSynced w⌝ $$ [Ha Hor]
     · icases Hor with (%hs | Hwr)
       · ipureintro; intro h; rw [hs] at h; cases h
       · unfold boltWrDef
@@ -688,7 +691,7 @@ theorem wr_loc_hqh (l : Loc) (a b c : Loc) :
 fragment reset to `0` (the side synced when the file system does not fail), on an error raised; the
 closer token whole and the whole right back, synced iff `ok`. -/
 theorem wr_sync_end (hE : ↑(wrN N) ⊆ E) (ok : Bool) (w : WDb)
-    (hw : wdbOK w ∧ (ok = true → FsNoErr → wSynced w)) :
+    (hw : wdbOK w ∧ (ok = true → p.cs = none → FsNoErr → wSynced w)) :
     inv (wrN N) (wrSlot (GF := GF) B db p sp t0) ∗ ghostVar B.clo (1 : Qp).half () ∗
       ghostVar B.clo (1 : Qp).half.half () ∗ ghostVar B.clo (1 : Qp).half.half.half () ∗
       db.[DB, go!"rwtx"] ↦{DFrac.own (1 : Qp).half.half} (null : Loc) ∗ wdbOwn B db p sp t0 w ⊢
