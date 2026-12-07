@@ -65,7 +65,7 @@ theorem wp_osUnlinkSN (R : Roots) (d b : GoString) (j i : Ino) (N : NameSet) (dq
       rcases mem_remove _ _ _ _ _ hx with rfl | hx
       · exact hlt _ (mem_of_reach htw (reach_of_lookup hp))
       · exact hlt _ hx
-    rcases hres with ⟨i', j0, b0, hfi, hpar, hr⟩ | ⟨e, he, rfl, rfl⟩
+    rcases hres with ⟨-, i', j0, b0, hfi, hpar, hr⟩ | ⟨e, he, rfl, rfl⟩
     · rw [parent_child hp hb] at hpar
       obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hpar)
       rw [lookup_child hw.roots hp hb, hent st hat] at hfi
@@ -155,7 +155,7 @@ theorem wp_osUnlinkSN_none (R : Roots) (d b : GoString) (j : Ino) (N : NameSet) 
     simp only [IsFsStep] at Hst
     obtain ⟨p', k', s', hv, -, -, hres⟩ := Hst
     obtain ⟨rfl, rfl⟩ := tokPath_inj hv
-    rcases hres with ⟨i, -, -, hl, -⟩ | ⟨e, he0, rfl, rfl⟩
+    rcases hres with ⟨-, i, -, -, hl, -⟩ | ⟨e, he0, rfl, rfl⟩
     · rw [pathNames_child hw hp hb hbN] at hl; exact absurd hl (hi i)
     · exact ⟨rfl, _, rfl, e, he0, rfl⟩
   iintro #Hinv #Hsi Hp Hn Hk HΦ
@@ -193,7 +193,7 @@ theorem wp_osRmdirSN_none (R : Roots) (d b : GoString) (j : Ino) (N : NameSet) (
     simp only [IsFsStep] at Hst
     obtain ⟨p', k', s', hv, -, -, hres⟩ := Hst
     obtain ⟨rfl, rfl⟩ := tokPath_inj hv
-    rcases hres with ⟨J, -, -, ⟨hl, -⟩, -⟩ | ⟨e, he0, rfl, rfl⟩
+    rcases hres with ⟨-, J, -, -, ⟨hl, -⟩, -⟩ | ⟨e, he0, rfl, rfl⟩
     · rw [pathNames_child hw hp hb hbN] at hl; exact absurd hl (hi J)
     · exact ⟨rfl, _, rfl, e, he0, rfl⟩
   iintro #Hinv #Hsi Hp Hn Hk HΦ

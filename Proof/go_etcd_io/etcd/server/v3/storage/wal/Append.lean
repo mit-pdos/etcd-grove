@@ -198,7 +198,7 @@ theorem walInvBody_append (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino
   subst Hcpe
   imod walTailsRes_append C Mr s Ls F dir γ tg o $$ Htl Hk Hv with ⟨%d, %lay, %g0, %hp, Hk, Hv, Htlc⟩
   obtain ⟨hd, hl, hg, htg, hZ⟩ := hp
-  obtain ⟨lay1, nm, hj, hl1, hA, hjr, hnm, hc, habs, hcr⟩ := HW.1 dir d hd
+  obtain ⟨lay1, nm, hj, hl1, hA, hjr, hnm, hc, habs, ⟨⟨_e0, hF⟩, _, _⟩⟩ := HW.1 dir d hd
   rw [hl] at hl1; cases hl1
   have hcuts : ∀ b ∈ lay.cuts, b ≤ d.H.length := fun b hb => by
     have := walCutPos_le (habs.cuts.1 b hb)
@@ -246,7 +246,10 @@ theorem walInvBody_append (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino
   isplitl [Hdk Hcp]
   · iexists K, none
     iframe Hdk Hcp
-    ipureintro; exact dirKeysOk_append o hd Hdko
+    ipureintro
+    refine dirKeysOk_append o hd (fun lay' hl' => ?_) Hdko
+    rw [hl] at hl'; cases hl'
+    exact crashTgt_snoc (d := walFullD d lay.pg lay) o hF (fun _ => hZ)
   ihave Hnms := walNamesRes_congr R jr r Ls s (walAppS s dir d o)
     (namedSub_ins s dir d _ hd rfl) $$ Hnms
   iframe Hnms; ipureintro; exact ⟨HAt, walsBounded_app Hbd.1 rfl hd rfl rfl hox, Hbd.2⟩

@@ -54,10 +54,17 @@ theorem decStep_zeroWord (C : WalCodec) (last : Bool) {bs : List w8} {off : Nat}
 section crash
 variable [GooseExts]
 
+/-- (TORN) **The old tail's target is within the layout's.** -/
+theorem walTgt_oldTgt {lay : WalLay} {y : WalRec} (h : walTgt (oldTgt lay) y) : walTgt lay.tgt y := by
+  unfold oldTgt at h; split at h
+  · exact walTgt_nil h
+  · exact h
+
+
 /-- **A zero length word at `off` (or fewer than 8 bytes left) is a `PendStopW`** (the empty run; bytes
 8-9 need nothing under a zero word, `Typ89At`'s first case). -/
 theorem pendStopW_zeroWord {C : WalCodec} {Mr : WalMarshal} {img : List w8} {off : Nat} {c : w32}
-    (hz : ∀ j, j < 8 → img.getD (off + j) 0 = 0) : PendStopW C Mr img off c :=
+    {T : WalRec → Prop} (hz : ∀ j, j < 8 → img.getD (off + j) 0 = 0) : PendStopW C Mr img off c T :=
   pendStopW_nil (decStep_zeroWord C true hz) (.inl hz)
 
 
@@ -69,7 +76,8 @@ theorem crashTo_tailP {C : WalCodec} {Mr : WalMarshal} {d : WalDur} {lay : WalLa
     (habs : WalAbsD C Mr d lay ents) (hnd : (lay.segs.map (·.ino)).Nodup)
     (hg : lay.segs.getLast? = some g)
     (m0 : Nat) (hm0 : segStart lay.cuts lay.cuts.length ≤ m0)
-    (h0 : CrashTo C Mr { d with m := m0 } lay m' fo0) (hfo : ∀ i, i ≠ g.ino → fo0 i = fo i)
+    {T0 : List (WalOpG WalEnt) → WalRec → Prop}
+    (h0 : CrashTo C Mr { d with m := m0 } lay m' fo0 T0) (hfo : ∀ i, i ≠ g.ino → fo0 i = fo i)
     (himg : ∀ f, fo g.ino = some f →
       (segStream C Mr d lay.cuts lay.cuts.length).length ≤ f.size ∧
       ∀ b, b < f.size → b < (segStream C Mr d lay.cuts lay.cuts.length).length + 8 →
@@ -116,7 +124,7 @@ theorem crashTo_tailP {C : WalCodec} {Mr : WalMarshal} {d : WalDur} {lay : WalLa
     rw [hg] at hg''
     cases hg''
     change segStream C Mr d lay.cuts lay.cuts.length <+: imgOf (fo g.ino) ∧ PendStopW C Mr
-      (imgOf (fo g.ino)) (segStream C Mr d lay.cuts lay.cuts.length).length _
+      (imgOf (fo g.ino)) (segStream C Mr d lay.cuts lay.cuts.length).length _ (crashTgt C Mr d lay d.H)
     simp only [imgOf, hf, Option.map_some, Option.getD_some]
     generalize segStream C Mr d lay.cuts lay.cuts.length = S at hlen hval ⊢
     refine ⟨prefix_of_getD (by rw [contents_length]; exact hlen) (fun b hb => ?_),

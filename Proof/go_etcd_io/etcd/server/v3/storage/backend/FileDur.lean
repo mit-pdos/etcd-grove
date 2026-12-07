@@ -138,6 +138,17 @@ def fileFreeDurF (path : GoString) : IProp GF :=
     osPathS R d dq j ∗ osCallPerm (callKey R d) qc ∗ osNames j (.only [b]) (DFrac.own 1) h ∗
     nameCrash h j b (· = none))
 
+/-- (hNS H3, 2026-12-07) **`fileFreeDurF` at the fraction `q` of the name's claim** (as `fileFreeFQ` is `fileFreeF`'s):
+a first start's crash-mode `bootstrap` gives code half of the snapshot directory's claims (`snapFreeAllQ`), the keep
+slot keeping the other half. `fileFreeDurF` is it at `q = 1` (`fileFreeDurF_Q`, `rfl`). -/
+def fileFreeDurFQ (path : GoString) (q : Qp) : IProp GF :=
+  iprop(∃ (R : Roots) (d b : GoString) (dq : DFrac) (j : Ino) (qc : Qp) (h : NamesH),
+    ⌜path = child d b ∧ NameOk b ∧ h.cur !! b = none ∧ PathFits path⌝ ∗ osInv ∗ osSharedInv R ∗
+    osPathS R d dq j ∗ osCallPerm (callKey R d) qc ∗ osNames j (.only [b]) (DFrac.own q) h ∗
+    nameCrash h j b (· = none))
+
+theorem fileFreeDurF_Q (path : GoString) : fileFreeDurF (GF := GF) path = fileFreeDurFQ path 1 := rfl
+
 theorem fileAtCrashF_fileAtF (path : GoString) (D : Data) (P : Ino → Option Node → Prop) :
     fileAtCrashF (GF := GF) path D P ⊢ fileAtF path D := by
   unfold fileAtCrashF fileAtF nameAtF
@@ -238,6 +249,12 @@ def fileAtDurS (path : GoString) (D : Data) : IProp GF := onFs (fileAtCrashFS pa
 
 /-- **The name `path` is free, after every crash too** (exclusive). -/
 def fileFreeDur (path : GoString) : IProp GF := onFs (fileFreeDurF path)
+
+/-- (hNS H3) **`fileFreeDur` at the fraction `q` of the name's claim** (`fileFreeDurFQ`); `fileFreeDur` is `q = 1`
+(`fileFreeDur_Q`, `rfl`). -/
+def fileFreeDurQ (path : GoString) (q : Qp) : IProp GF := onFs (fileFreeDurFQ path q)
+
+theorem fileFreeDur_Q (path : GoString) : fileFreeDur (GF := GF) path = fileFreeDurQ path 1 := rfl
 
 theorem fileAtDur_fileAt (path : GoString) (D : Data) :
     fileAtDur (GF := GF) path D ⊢ fileAt path D := by

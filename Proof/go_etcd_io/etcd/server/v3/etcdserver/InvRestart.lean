@@ -718,9 +718,7 @@ variable [MemStorReg GF]
 -- 2026-11-11, D2 (b)) as that method's proved post (`bootstrappedWAL__MemoryStorage.lean`); until
 -- then an opaque here.
 
-/-- **The rows' share of a name's claim** (etcd-grove-03 #50 7438061588: the constant `½`; code holds the other half).
-(Moved here from `InvCrashImage.lean` by (G1) = (B1), 2026-12-06: `bootOkRK`'s crash-mode `Hpath` names it.) -/
-def srvRowShare : Qp := (1 : Qp).half
+-- (hNS H3, 2026-12-07) `srvRowShare` moved down to `InvBoot.lean` (`bootOkK`'s crash-mode `Hpath` names it too).
 
 /-- **The bootstrapped record of a restart** (DRAFT, R2c; `bootOk`'s restart case, L3): `bootOk`
 with the changes marked `[R2c]`: no peers (so `RestartNode`), the storage rebuilt from the WAL's

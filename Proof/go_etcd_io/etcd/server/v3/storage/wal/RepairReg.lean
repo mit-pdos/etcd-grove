@@ -53,11 +53,12 @@ theorem repair_register (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString) 
       osNames (L := hG.goose_localGS) lay.j (.except X) (DFrac.own (1 : Qp).half) hj ∗
       osMeta (L := hG.goose_localGS) gL.ino (DFrac.own (1 : Qp).half) gL.om ∗
       osBytes (L := hG.goose_localGS) gL.ino 0 (DFrac.own (1 : Qp).half) gL.bs ∗
-      ∃ (γ : GName) (H : List (WalOpG WalEnt)) (md : List w8) (cuts : List Nat) (k wr : Nat),
-        walTailsFrag (W := W) (<[dir := γ]> (∅ : GMap GoString GName)) ∗ walPendTok (W := W) dir γ k ∗
+      ∃ (γ : GName) (H : List (WalOpG WalEnt)) (md : List w8) (cuts : List Nat) (k wr : Nat)
+        (t : List WalRec),
+        walTailsFrag (W := W) (<[dir := γ]> (∅ : GMap GoString GName)) ∗ walLentTokT (W := W) dir γ k true t ∗
         tailVar (W := W) γ ((H, md, cuts, wr, gL.ino, none) : TailG) ∗
         ⌜wr = (tailStream Mr H md cuts).length ∧ wr ≤ tg ∧
-          TailMetaRP Mr (tailCrc Mr H md cuts) wr tg gL.om gL.bs⌝ := by
+          TailMetaRP Mr (tailCrc Mr H md cuts) wr tg t gL.om gL.bs⌝ := by
   iintro #Hinv Hnc #Hk HlI Hn Htf Hm Hb
   icases walLockedTokI_incQ (W := W) I $$ HlI with ⟨HI, HlI⟩
   have hgLm : gL ∈ lay.segs := List.mem_of_getLast? hgL
@@ -88,7 +89,7 @@ theorem repair_register (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString) 
   iframe Hnc Hn Hm Hb
   isplitl [HI HlI]
   · iapply HlI $$ HI
-  iexists γ, d'.H, d'.metadata, lay'.cuts, lay'.old.length, lay'.wr
+  iexists γ, d'.H, d'.metadata, lay'.cuts, lay'.old.length, lay'.wr, lay'.tgt
   iframe Htf Hpt
   isplitl [Hv]
   · unfold tailVar tailG; iexact Hv

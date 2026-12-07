@@ -84,7 +84,8 @@ theorem walInvBody_pinIdle (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : In
         walOutFrag (W := W) ⟨(lay.segs.drop (k lay)).map (·.ino), [(lay.j, .except X)], []⟩ ∗
         ([∗list] g ∈ lay.segs.drop (k lay), segRes (L := L) g) ∗
         osNames (L := L) lay.j (.except X) (DFrac.own (1 : Qp).half) hj ∗
-        (⌜¬ TailTorn C Mr d lay⌝ ∨ walTornI (W := W) dir (incOf I dir)) := by
+        (⌜¬ TailTorn C Mr d lay⌝ ∨ walTornI (W := W) dir (incOf I dir)) ∗
+        (∃ H0, walPreH (W := W) dir H0 ∗ ⌜oldTgt lay ≠ [] → H0 = lay.pre⌝) := by
   iintro Hb Hu
   unfold walInvBody
   icases Hb with ⟨%Ls, %cl, %n, %F, Hg, %Har, Hcl, Hn, Hlays, %HW, %HWC, HCR, Htl, %Hab, %HNm, Hpk,
@@ -101,6 +102,7 @@ theorem walInvBody_pinIdle (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : In
   icases walTailsRes_idle C Mr s Ls F $$ Htl Htf with ⟨%hidle, Htl, Htf⟩
   imod walTailsRes_tornIns C Mr s Ls F dir d lay I hd hl habs (hidle dir d lay hd hl) $$ Htl Htf HI with
     ⟨Htl, Htf, HI, Htorn⟩
+  imod walTailsRes_preGet C Mr s Ls F dir lay hl $$ Htl with ⟨Htl, Hpre⟩
   ihave Hl := Hl $$ HI
   have hF0 : F = ∅ := (GMap.lookup_empty_iff F).1 hF
   subst hF0
@@ -131,7 +133,7 @@ theorem walInvBody_pinIdle (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : In
       segsAll_nodup_segs HW.2.2.1 hl, (HNm dir lay hl).1 hj ⟨X, hX, hcX, hcoh⟩⟩
   imodintro
   iexists lay, X, hj, I
-  iframe HS Hnm Hl Htf Hnf Hkey Htorn
+  iframe HS Hnm Hl Htf Hnf Hkey Htorn Hpre
   isplitr
   · ipureintro; exact hpure
   isplitl [Hg Hcl Hn Hlays HCR Htl Hpk HKa Hca Hnms]

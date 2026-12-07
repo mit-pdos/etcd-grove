@@ -1560,10 +1560,10 @@ theorem lk_commit (hCm : backend.batchTxBuffered.Commit.spec (GF := GF) (hG := h
   iunfold unRr' at HRr'
   icases HRr' with ⟨Hx, Hlq, %hl⟩
   iapply wp_fupd
-  wp_apply (hCm d.γB d.P W Pk d.be t q0 iprop(True) iprop(True)) $$ [$Hb $Ht $Hq $Hw] as ⟨Hq, -⟩
+  wp_apply (hCm d.γB d.P W Pk d.be t q0 iprop(True) (fun _ => iprop(True))) $$ [$Hb $Ht $Hq $Hw] as ⟨Hq, -⟩
   · isplitr
     · itrivial
-    iapply commitReq_true
+    iapply commitReqD_true
   imod real_return γ d s0 q0 bs st hs w Hv hl $$ [$Hinv $Hx $Hlq $Hro $Hsw $Hq] with HT
   imodintro
   iapply HΦ
@@ -1985,10 +1985,10 @@ theorem real_forceCommit (hFC : backend.backend.ForceCommit.spec (GF := GF) (hG 
   iintro ⟨#Hpkg, #Hb, #Hinv⟩ !> %Φ ⟨⟨HT, HHk⟩, Hw⟩ HΦ
   imod real_borrow γ d s0 q0 $$ [$Hinv $HT] with ⟨%cs, %hs, %rc, %w, %st, Hlq, Hro, Hbt, Hsw, Hq, %Hbr⟩
   iapply wp_fupd
-  wp_apply (hFC d.γB d.P W Pk d.be q0 iprop(True) iprop(True)) $$ [$Hb $Hq $Hw] as ⟨Hq, -⟩
+  wp_apply (hFC d.γB d.P W Pk d.be q0 iprop(True) (fun _ => iprop(True))) $$ [$Hb $Hq $Hw] as ⟨Hq, -⟩
   · isplitr
     · itrivial
-    iapply commitReq_true
+    iapply commitReqD_true
   imod real_unborrow γ d s0 q0 cs hs rc w st Hbr.1 Hbr.2.1 Hbr.2.2 $$ [$Hinv $Hbt $Hlq $Hro $Hsw $Hq] with HT
   imodintro
   iapply HΦ

@@ -206,7 +206,7 @@ open's frame") **The frame an open's output holds in the mode `md`** (`storage.o
 def openFrameM (md : BMode HasLC.hasLC GF) (Qc : IProp GF) : IProp GF :=
   match md with
   | .plain => iprop(True)
-  | .crash _ _ _ _ _ _ _ => Qc
+  | .crash _ _ _ _ _ _ _ _ _ => Qc
 
 /-- **The mode-specific part of `RecoverSnapshotBackend`'s bundle** (`rsbRecPreM`'s last row), for the snapshot of
 index `j` over the data `Dj`, the old backend `γo` opened at the tag `t`: the backend path's claim at code's

@@ -85,7 +85,7 @@ theorem walInvBody_readReg (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : In
         walInvBody (L := L) (W := W) C Mr R jr r s ∗ walDirKey (W := W) dir i j X ∗ walIncQ (W := W) I ∗
         osNames (L := L) j (.except X) (DFrac.own (1 : Qp).half) hj0 ∗
         walTailsFrag (W := W) (<[dir := γ]> (∅ : GMap GoString GName)) ∗
-        walPendTok (W := W) dir γ lay.old.length ∗
+        walLentTokT (W := W) dir γ lay.old.length true lay.tgt ∗
         (letI := walAllG (W := W); ghostVar γ (1 : Qp).half (tailG d lay gl.ino none)) ∗
         ([∗list] g ∈ gs, osMeta (L := L) g.ino (DFrac.own (1 : Qp).half) g.om ∗
           osBytes (L := L) g.ino 0 (DFrac.own (1 : Qp).half) g.bs) := by
@@ -332,6 +332,7 @@ theorem walInv_readCommitReg {Lo : List (GoString × Qp)} (C : WalCodec) (Mr : W
   imodintro
   iframe Hnc Hn Hh Ho
   iexists dc, d, lay, kk, γ, s, nm, q, hn
+  ihave Hpt := walLentTokT_forget (W := W) _ _ _ _ _ $$ Hpt
   iframe HQ Hp Hlen Hnn Hnf Hlb Htf Hpt Hv
   isplitr
   · iexists I0; iframe HpI; ipureintro; exact hI0

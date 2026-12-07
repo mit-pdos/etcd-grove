@@ -41,20 +41,20 @@ def TailMetaRW (m : Fs.OsMeta) (bs : List Fs.ByteG) : Prop :=
 chain value `c`, accepts a run of entry records in the bytes below `tg`, then nothing or a type-0 record
 (`PendStopW`); and a tail torn from `o0` is still torn below `tg` (`RepairEnd`: past a torn head `Repair`
 truncates on the reader's path past it; design §34.2 item 6). -/
-def TailMetaRP [GooseExts] (Mr : WalMarshal) (c : w32) (o0 tg : Nat) (m : Fs.OsMeta) (bs : List Fs.ByteG) :
-    Prop :=
+def TailMetaRP [GooseExts] (Mr : WalMarshal) (c : w32) (o0 tg : Nat) (T : List WalRec) (m : Fs.OsMeta)
+    (bs : List Fs.ByteG) : Prop :=
   TailMetaR m bs ∧ (tg = o0 ∨ ∃ b x, o0 ≤ b ∧ b < tg ∧ bs[b]? = some x ∧ x.1 ≠ 0) ∧
-    PendStopW walCodec Mr ((bs.take tg).map (·.1)) o0 c ∧
+    PendStopW walCodec Mr ((bs.take tg).map (·.1)) o0 c (walTgt T) ∧
     (TornAt walCodec (bs.map (·.1)) o0 c → TornAt walCodec ((bs.take tg).map (·.1)) o0 c)
 
 /-- **The tail after `Repair`'s truncate to `tg` landed**: `TailMetaRW`, and the reader's stop of
 `TailMetaRP` on its bytes. -/
-def TailMetaRWP [GooseExts] (Mr : WalMarshal) (c : w32) (o0 : Nat) (m : Fs.OsMeta) (bs : List Fs.ByteG) :
-    Prop :=
-  TailMetaRW m bs ∧ o0 ≤ m.size ∧ PendStopW walCodec Mr (bs.map (·.1)) o0 c
+def TailMetaRWP [GooseExts] (Mr : WalMarshal) (c : w32) (o0 : Nat) (T : List WalRec) (m : Fs.OsMeta)
+    (bs : List Fs.ByteG) : Prop :=
+  TailMetaRW m bs ∧ o0 ≤ m.size ∧ PendStopW walCodec Mr (bs.map (·.1)) o0 c (walTgt T)
 
-theorem TailMetaRWP.tailMetaE [GooseExts] {Mr : WalMarshal} {c : w32} {o0 : Nat} {m : Fs.OsMeta}
-    {bs : List Fs.ByteG} (h : TailMetaRWP Mr c o0 m bs) : TailMetaE Mr c o0 m bs :=
+theorem TailMetaRWP.tailMetaE [GooseExts] {Mr : WalMarshal} {c : w32} {o0 : Nat} {T : List WalRec}
+    {m : Fs.OsMeta} {bs : List Fs.ByteG} (h : TailMetaRWP Mr c o0 T m bs) : TailMetaE Mr c o0 T m bs :=
   ⟨h.1.1, h.1.2.1, h.2.1, h.2.2⟩
 
 section handle
@@ -66,17 +66,17 @@ variable [package_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
 variable [os_sem : os.Assumptions] [ioutil_sem : go_etcd_io.etcd.pkg.v3.ioutil.Assumptions]
 
 /-- **The handle's tail, lent, at any offset** (see the file header): `walTailP … o0 sz [] k p tm` with
-the file's offset `off`. -/
+the file's offset `off`; `tm` reads the target `t` the lent token names (TORN, `walLentTokT`). -/
 def walTailPO (f : Loc) (fd : w64) (name : GoString) (dir : GoString) (γ : GName) (i : Ino)
     (H : List (WalOpG WalEnt)) (md : List w8) (cuts : List Nat) (o0 sz : Nat) (k : Nat) (p : Bool)
-    (off : w64) (tm : Fs.OsMeta → List Fs.ByteG → Prop) : IProp GF :=
+    (off : w64) (tm : List WalRec → Fs.OsMeta → List Fs.ByteG → Prop) : IProp GF :=
   letI := walAllG (W := W)
   iprop(os.ownFile f fd name (DFrac.own 1) ∗ (∃ (rd : Bool) (lo lk : Option Bool), osFd fd (DFrac.own 1) ⟨i, rd, true, lo, lk⟩ ∗
     fdLocks fd ⟨i, rd, true, lo, lk⟩) ∗
-    os.ownOff f off ∗ walLentTokB (W := W) dir γ k p ∗
+    os.ownOff f off ∗ ∃ t : List WalRec, walLentTokT (W := W) dir γ k p t ∗
     ∃ (m : OsMeta) (bs : List ByteG),
     osMeta i (DFrac.own (1 : Qp).half) m ∗ osBytes i 0 (DFrac.own (1 : Qp).half) bs ∗
-    ⌜m.size = sz ∧ tm m bs ∧ sz < 2 ^ 62 ∧ 0 ≤ fd.toInt⌝ ∗
+    ⌜m.size = sz ∧ tm t m bs ∧ sz < 2 ^ 62 ∧ 0 ≤ fd.toInt⌝ ∗
     ghostVar γ (1 : Qp).half ((H, md, cuts, o0, i, none) : TailG))
 
 /-- `walTailP` at an empty `out` is `walTailPO` at the write position (forgetting that the tail is locked,
@@ -85,14 +85,17 @@ theorem walTailP_po (f : Loc) (fd : w64) (name : GoString) (dir : GoString) (γ 
     (H : List (WalOpG WalEnt)) (md : List w8) (cuts : List Nat) (o0 sz : Nat) (k : Nat) (p : Bool)
     (tm : Fs.OsMeta → List Fs.ByteG → Prop) :
     walTailP (W := W) f fd name dir γ i H md cuts o0 sz [] k p tm ⊢
-      walTailPO (W := W) f fd name dir γ i H md cuts o0 sz k p (W64 o0) tm := by
+      walTailPO (W := W) f fd name dir γ i H md cuts o0 sz k p (W64 o0) (fun _ => tm) := by
   unfold walTailP walTailPO
   rw [show ((o0 : Int) + (([] : List w8).length : Int)) = (o0 : Int) by simp]
   simp only [List.length_nil, Nat.add_zero]
   iintro ⟨Hf, ⟨%rd, %lo, %lk, Hfd, Hl⟩, Ho, Hk, %m, %bs, Hm, Hb, %hp, Hv⟩
-  iframe Hf Ho Hk
+  icases walLentTokB_openT $$ Hk with ⟨%t, Hk⟩
+  iframe Hf Ho
   isplitl [Hfd Hl]
   · iexists rd, lo, lk; iframe Hfd; iapply fdLocksW_locks $$ Hl
+  iexists t
+  iframe Hk
   iexists m, bs
   iframe
   ipureintro; exact ⟨hp.1, hp.2.1, hp.2.2.1, hp.2.2.2.1⟩

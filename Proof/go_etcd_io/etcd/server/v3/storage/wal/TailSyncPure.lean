@@ -168,7 +168,7 @@ theorem crashOk_sync {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {d : WalDur} {
         simp only [imgOf, hfg, Option.map_some, Option.getD_some, syncImg_length] at hb ⊢
         exact syncImg_getD _ _ _ hb
   have h0 := hok m' fo0 hr hf0 hn0 hw0
-  have h' : CrashTo C Mr d (syncLay lay pre g0) m' fo0 :=
+  have h' :=
     crashTo_congr_lay (lay := lay) (lay' := syncLay lay pre g0) rfl rfl rfl rfl rfl hinos h0
   exact crashTo_tailM hC habs hZ hB hnd hg hxs d.m habs0.lastSynced h' hfo (hf _ hgm) (hnmd _ hgm) hw
 

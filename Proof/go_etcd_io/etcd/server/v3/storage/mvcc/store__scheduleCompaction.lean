@@ -849,7 +849,7 @@ theorem mvcc.store.scheduleCompaction.wp_proof
   imod mvcc.kbWTSupply_take γ.kb $$ [$Hsup $Hr2] with Hwt2
   wp_apply (h15 _ lst bs (Or.inl Hbs)) $$ [$HlastS $HlastC] as %lst2 ⟨HlastS, HlastC⟩
   (try wp_auto)
-  wp_apply HForce $$ %iprop(True) %iprop(True) [HRT Hwt2] as ⟨HRT, -⟩
+  wp_apply HForce $$ %iprop(True) %(fun _ : backend.Data => iprop(True)) [HRT Hwt2] as ⟨HRT, -⟩
   · iframe HRT Hwt2
     isplitr; · itrivial
     iapply mvcc.storeReq_true

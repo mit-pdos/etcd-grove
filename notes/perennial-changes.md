@@ -17,7 +17,7 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
 
 ## Open
 
-### The clock extension: per-machine monotonic clocks (2026-12-06, #90; Perennial branch `lease-clock/2026-12-06`, `5519c6f70`)
+### The clock extension: per-machine monotonic clocks (2026-12-06, #90; Perennial branch `lease-clock/2026-12-06`, `5519c6f70`; landed on Perennial's `lean` as `20b2314b6`, 2026-12-07)
 
 - **What.** `time.now` (behind `time.Now`, `Since`, `Until` and the timers) was three `ArbitraryInt`s, so no
   spec could relate two readings and no execution assumption could constrain the clocks (etcd's leases need a

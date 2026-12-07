@@ -263,12 +263,13 @@ theorem resumeCtx_of_api (d' : KBReal) (r : CmpRecs) (u : Bool) (hru : r.resumes
   icases Hif with ⟨Hhook, %Hfdq, HPre, Hrun, Hupd, HX, Hreq⟩
   ihave #Hreq : backend.commitReq (GF := GF) d'.γB d'.P Pk d'.be X Y $$ [Hreq]
   · iunfold storageReq at Hreq; iexact Hreq
-  ihave #HreqK : kbReq (GF := GF) (some d') X Y $$ []
+  ihave #HreqK : kbReq (GF := GF) (some d') X (fun _ => Y) $$ []
   · simp only [kbReq]
     iunfold bkReq
     iright
     iexists (lateW d'.gx), Pk
     iframe Hbk'
+    iapply backend.commitReqD_of_commitReq
     iexact Hreq
   by_cases hf : f = func.nil
   · subst hf

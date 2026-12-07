@@ -64,7 +64,7 @@ recovery laws take (`tagIno γo.db md0.tagOf`), from the open's `newPostKM`. -/
 theorem isStopChansM_tagIno (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) (t : Option Fs.Ino) :
     isStopChansM (GF := GF) γ P W Pk b t ⊢ tagIno γ.db t := by
   unfold isStopChansM isStopChansAtM bModeTag
-  iintro ⟨%sc, %dc, %γsc, %γdc, -, -, -, -, -, %gm, %gc, %gt, %gk, %gic, -, -, Ht⟩
+  iintro ⟨%sc, %dc, %γsc, %γdc, -, -, -, -, -, %gm, %gc, %gt, %gk, %gic, %gout, -, -, Ht⟩
   iexact Ht
 
 /-- The open's output after the stop `Qc ⇒ Qs` (the crash mode's frame; plain mode has none). -/
@@ -78,7 +78,7 @@ theorem openOutM_stop {path : GoString} {γ : BNames} {P : BParams} {W Pk : BNam
     iintro - H Hnc
     imodintro
     iframe
-  | crash i0 KB IC gic γt h1 h2 =>
+  | crash i0 KB IC Out gic gout γt h1 h2 =>
     simp only [storage.openOutM]
     iintro #Hs ⟨Hi, HQ, Hf⟩ Hnc
     imod Hs $$ HQ Hnc with ⟨Hnc, HQ⟩
@@ -96,7 +96,7 @@ theorem openOutM_congr {path : GoString} {γ γ' : BNames} {P P' : BParams} {W W
     simp only [storage.openOutM]
     iintro H
     iexact H
-  | crash i0 KB IC gic γt h1 h2 =>
+  | crash i0 KB IC Out gic gout γt h1 h2 =>
     simp only [storage.openOutM]
     rw [hW, hPk]
     iintro H
@@ -140,7 +140,7 @@ theorem openOutM_frame {path : GoString} {γ : BNames} {P : BParams} {W Pk : BNa
     · itrivial
     iintro -
     iexact H
-  | crash i0 KB IC gic γt h1 h2 =>
+  | crash i0 KB IC Out gic gout γt h1 h2 =>
     simp only [storage.openOutM, openFrameM]
     iintro ⟨Hi, HQ, Hf⟩
     iframe HQ

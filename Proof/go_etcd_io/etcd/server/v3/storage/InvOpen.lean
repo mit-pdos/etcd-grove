@@ -167,7 +167,7 @@ caller's `Qc` and the directory's side of the name (`nameDirF`) (`backend.New.sp
 def openOutM (path : GoString) (γ : BNames) (P : BParams) (W Pk : BNames → IProp GF) (noFsync : Bool) (Qc : IProp GF) :
     BMode HasLC.hasLC GF → IProp GF
   | .plain => iprop(backend.bPath γ.db path ∗ (⌜noFsync = false⌝ -∗ backend.dbOpts γ.db))
-  | .crash i0 KB IC gic γt _ _ => iprop(cmtInvKc γ P (W γ) (Pk γ) i0 KB IC gic γt ∗ Qc ∗
+  | .crash i0 KB IC Out gic gout γt _ _ => iprop(cmtInvKc γ P (W γ) (Pk γ) i0 KB IC Out gic gout γt ∗ Qc ∗
       onFs iprop(∃ (j : Fs.Ino) (b : GoString), backend.nameDirF path j b))
 
 end preds

@@ -1,6 +1,7 @@
 package semantics
 
 import (
+	"encoding/binary"
 	"errors"
 	"fmt"
 	"os"
@@ -192,6 +193,64 @@ func TestPermOwnerUmask(t *testing.T) {
 		t.Logf("dir mode 0700 umask %#o: mkdir %d create-in %d (mode %#o)", c.umask, s.create, s.inner, s.mode)
 		if s.create != 0 || s.inner != c.want {
 			t.Errorf("umask %#o: dir mkdir %d create-in %d, want 0 %d", c.umask, s.create, s.inner, c.want)
+		}
+	}
+}
+
+// posixACL is a minimal POSIX ACL xattr value (version 2, the kernel's posix_acl_xattr format):
+// user::u group::g other::o, the three base entries (ACL_UNDEFINED_ID as their id).
+func posixACL(u, g, o uint16) []byte {
+	b := make([]byte, 4+3*8)
+	binary.LittleEndian.PutUint32(b, 2)
+	for i, e := range [][2]uint16{{0x01, u}, {0x04, g}, {0x20, o}} { // ACL_USER_OBJ, ACL_GROUP_OBJ, ACL_OTHER
+		binary.LittleEndian.PutUint16(b[4+8*i:], e[0])
+		binary.LittleEndian.PutUint16(b[6+8*i:], e[1])
+		binary.LittleEndian.PutUint32(b[8+8*i:], 0xffffffff)
+	}
+	return b
+}
+
+// A default ACL (C's environment: none on a covered directory whose user:: entry lacks rwx): under a
+// parent whose default ACL has user::r-x, the kernel ignores the umask and masks the mode with the
+// ACL, so a 0o600 file nobody creates is 0o400 (reopen O_RDWR: EACCES) and a 0o700 directory is
+// 0o500 (create in it: EACCES), modes the models allow. With user::rwx, or no default ACL, both
+// work. The ACL is set as root with setxattr(system.posix_acl_default), as setfacl -d does.
+func TestPermOwnerDefaultACL(t *testing.T) {
+	if os.Getuid() != 0 {
+		t.Skip("needs root")
+	}
+	d := permDir(t, 0o777)
+	for i, c := range []struct {
+		name              string
+		acl               []byte // nil: no default ACL
+		want              int
+		fileMode, dirMode uint32
+	}{
+		{"default ACL user::r-x group::rwx other::rwx", posixACL(5, 7, 7), eacces, 0o400, 0o500},
+		{"default ACL user::rwx group::rwx other::rwx", posixACL(7, 7, 7), 0, 0o600, 0o700},
+		{"no default ACL", nil, 0, 0o600, 0o700},
+	} {
+		parent := fmt.Sprintf("%s/a%d", d, i)
+		if err := os.Mkdir(parent, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chmod(parent, 0o777); err != nil {
+			t.Fatal(err)
+		}
+		if c.acl != nil {
+			if err := syscall.Setxattr(parent, "system.posix_acl_default", c.acl, 0); err != nil {
+				t.Fatalf("setxattr system.posix_acl_default on %s: %v", parent, err)
+			}
+		}
+		r := asNobodyPerm(t, "file", parent+"/f", 0o600, 0o022)
+		t.Logf("%s: file perm 0600 umask 022: create %d write %d reopen O_RDWR %d (mode %#o)", c.name, r.create, r.write, r.reopen, r.mode)
+		if r.create != 0 || r.write != 0 || r.reopen != c.want || r.mode != c.fileMode {
+			t.Errorf("%s: file create %d write %d reopen %d mode %#o, want 0 0 %d %#o", c.name, r.create, r.write, r.reopen, r.mode, c.want, c.fileMode)
+		}
+		s := asNobodyPerm(t, "dir", parent+"/d", 0o700, 0o022)
+		t.Logf("%s: dir mode 0700 umask 022: mkdir %d create-in %d (mode %#o)", c.name, s.create, s.inner, s.mode)
+		if s.create != 0 || s.inner != c.want || s.mode != c.dirMode {
+			t.Errorf("%s: dir mkdir %d create-in %d mode %#o, want 0 %d %#o", c.name, s.create, s.inner, s.mode, c.want, c.dirMode)
 		}
 	}
 }

@@ -332,12 +332,13 @@ theorem watchableStore.Restore.wp_api
       simp only [Bool.false_eq_true, ↓reduceIte]
       iframe Hhook HPre HX
     have hres : r.resumes = true := by rw [hru, hu]
-    ihave #HreqK : kbReq (GF := GF) (some d') X Y $$ []
+    ihave #HreqK : kbReq (GF := GF) (some d') X (fun _ => Y) $$ []
     · simp only [kbReq]
       iunfold bkReq
       iright
       iexists (lateW d'.gx), Pk'
       iframe Hbk'
+      iapply backend.commitReqD_of_commitReq
       iunfold storageReq at Hreq
       iexact Hreq
     by_cases hf : f = func.nil
@@ -629,12 +630,13 @@ theorem store.Restore.wp_api
       simp only [Bool.false_eq_true, ↓reduceIte]
       iframe Hhook HPre HX
     have hres : r.resumes = true := by rw [hru, hu]
-    ihave #HreqK : kbReq (GF := GF) (some d') X Y $$ []
+    ihave #HreqK : kbReq (GF := GF) (some d') X (fun _ => Y) $$ []
     · simp only [kbReq]
       iunfold bkReq
       iright
       iexists (lateW d'.gx), Pk'
       iframe Hbk'
+      iapply backend.commitReqD_of_commitReq
       iunfold storageReq at Hreq
       iexact Hreq
     by_cases hf : f = func.nil

@@ -96,7 +96,7 @@ Opaque Iris predicates (10): `mvccState`, `isMvcc`, `mvccOpen`, `mvccBackend`, `
 `mvccClosed`; and at the storage boundary (the design "mvcc's API over
 its storage abstraction", approved by the user, 2026-11-06: no name of etcd's backend here; etcd's
 backend is one storage, `mvcc/EtcdBackend.lean`): `MvccStorage`, `storageVal`, `storageHook`,
-`storageReq`, `storageRest`, `mvccReaderN`, `mvccStorageFor`. Opaque pure names: the types `MvccName`, `WsName`;
+`storageReq`, `storageReqD`, `storageSynced`, `storageRest`, `mvccReaderN`, `mvccStorageFor`. Opaque pure names: the types `MvccName`, `WsName`;
 `mvccLeases`, `wsChanOf`, `wsChanNames`. Definitions: `hookRun`, `mvccDeleter`, `compactChanOk`, `hashStoreOk`,
 `wrespIs`, the contracts and bundles, the pure state and `wsRecvOk`.
 -/
@@ -333,6 +333,17 @@ what a forced commit (`Commit`, a compaction's, a resumed one's) turns `X` into.
 @[no_expose] def storageReq (B : MvccStorage) (Pk X Y : IProp GF) : IProp GF :=
   backend.commitReq (B : KBReal).γB (B : KBReal).P Pk (B : KBReal).be X Y
 
+/-- (d6 (3b) step 3, 2026-12-07) **A relational commit request on the storage**, from `X` to `Y D` at the data `D`
+the commit commits, its batch lock's invariant `Pk` (sealed): what `Commit` serves (`storageReqD_of_storageReq`: a
+plain request is one, at the constant post). -/
+@[no_expose] def storageReqD (B : MvccStorage) (Pk X : IProp GF) (Y : backend.Data → IProp GF) : IProp GF :=
+  backend.commitReqD (B : KBReal).γB (B : KBReal).P Pk (B : KBReal).be X Y
+
+/-- (d6 (3b) step 3, 2026-12-07) **The storage's data `D` synced** (sealed; persistent): what a forced commit says
+of the data it committed (in plain mode nothing; in crash mode the storage's sync output). -/
+@[no_expose] def storageSynced (B : MvccStorage) (D : backend.Data) : IProp GF :=
+  backend.bSynced (B : KBReal).γB D
+
 /-- **What the store gives back of a storage it no longer uses** (sealed; `Restore`'s give-back of
 the old storage). -/
 @[no_expose] def storageRest (B : MvccStorage) : IProp GF :=
@@ -443,6 +454,20 @@ instance hookIs_persistent (B : MvccStorage) (f : GoFunc) : Persistent (hookIs (
 instance storageReq_persistent (B : MvccStorage) (Pk X Y : IProp GF) :
     Persistent (storageReq (GF := GF) B Pk X Y) := by
   unfold storageReq; infer_instance
+
+instance storageReqD_persistent (B : MvccStorage) (Pk X : IProp GF) (Y : backend.Data → IProp GF) :
+    Persistent (storageReqD (GF := GF) B Pk X Y) := by
+  unfold storageReqD; infer_instance
+
+instance storageSynced_persistent (B : MvccStorage) (D : backend.Data) :
+    Persistent (storageSynced (GF := GF) B D) := by
+  unfold storageSynced; infer_instance
+
+/-- (d6 (3b) step 3) **A commit request is a relational one** at the constant post. -/
+theorem storageReqD_of_storageReq (B : MvccStorage) (Pk X Y : IProp GF) :
+    storageReq (GF := GF) B Pk X Y ⊢ storageReqD B Pk X (fun _ => Y) := by
+  unfold storageReq storageReqD
+  exact backend.commitReqD_of_commitReq _ _ _ _ X Y
 
 /-- The `WatchResponse` value `v` is the response `r`; its events are the receiver's own copies
 (`evOwn`: their fields read-only, their `PrevKv` fields owned; k8s 7f-3b, `newWatcherBatch` copies
@@ -639,13 +664,14 @@ abbrev KV.Compact.contract (ty : go.GoType) (v : val) : Prop :=
        (⌜sint.Z rev ≤ σ.crev⌝ ∗ globalAddr ErrCompacted ↦□ err ∗ Pre ∗ X ∗ compactChanOk ch) ∨
        (⌜(σ.rev : Int) < sint.Z rev ∧ ch = chan.nil⌝ ∗ globalAddr ErrFutureRev ↦□ err ∗ Pre ∗ X)) }}
 
-/-- **`Commit()`**: the backend's forced commit (`X` to `Y`). -/
+/-- **`Commit()`**: the backend's forced commit (`X` to `Y D` at the data `D` it commits, `D` synced; d6 (3b) step 3,
+2026-12-07: until then `X` to `Y` over `storageReq`, which `storageReqD_of_storageReq` turns into this at `fun _ => Y`). -/
 abbrev KV.Commit.contract (ty : go.GoType) (v : val) : Prop :=
-  ∀ (γ : MvccName) (q : Qp) (B : MvccStorage) (Pk X Y : IProp GF),
+  ∀ (γ : MvccName) (q : Qp) (B : MvccStorage) (Pk X : IProp GF) (Y : backend.Data → IProp GF),
   {{ pkgInit ∗ isMvcc (interface.mkOk ty v) γ ∗ mvccReaders γ 1 ∗ mvccBackend γ q B Pk ∗
-      X ∗ storageReq B Pk X Y }}
+      X ∗ storageReqD B Pk X Y }}
     (App (Val #(methods ty go!"Commit" v)) (Val #()))
-  {{ RET #(); mvccReaders γ 1 ∗ mvccBackend γ q B Pk ∗ Y }}
+  {{ RET #(); mvccReaders γ 1 ∗ mvccBackend γ q B Pk ∗ ∃ D : backend.Data, Y D ∗ storageSynced B D }}
 
 /-- **`Restore(b')`** from the backend `B'` holding the history `σ'.log` compacted at `σ'.crev`
 (decision 3, the user, 2026-11-03: at any share of the new backend's post-lock hook): by the

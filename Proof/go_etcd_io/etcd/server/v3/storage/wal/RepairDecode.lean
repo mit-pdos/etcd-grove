@@ -447,7 +447,7 @@ theorem walRepairFile {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {d : WalDur} 
       (es ≠ [] → lay.z0 = lay.wr) ∧
       (∀ tg c', RepPath C (segImg gL) (recFrames C rs).length (chainEnd C 0#32 rs) tg c' →
         PendStopW C Mr ((segImg gL).take tg) lay.wr
-          (chainEnd C 0#32 (recsOfSegs C Mr d.metadata (segsOf (histM d) lay.cuts)))) ∧
+          (chainEnd C 0#32 (recsOfSegs C Mr d.metadata (segsOf (histM d) lay.cuts))) (walTgt lay.tgt)) ∧
       (∀ tg c', RepairEnd C (segImg gL) rs tg c' →
         TornAt C (segImg gL) lay.wr (chainEnd C 0#32 (recsOfSegs C Mr d.metadata (segsOf (histM d) lay.cuts))) →
         TornAt C ((segImg gL).take tg) lay.wr
@@ -516,7 +516,7 @@ theorem walRepairFile {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {d : WalDur} 
         TornAt C lay.old lay.z0 c ∧ lay.z0 = S.length) ∧
       RestEnc C Mr (segImg gL)
         (recFrames C (lastRecs C Mr d.metadata A Sl ++ chainRecs C c (pendDs Mr es))).length
-        (chainEnd C c (chainRecs C c (pendDs Mr es))) ∧
+        (chainEnd C c (chainRecs C c (pendDs Mr es))) (walTgt lay.tgt) ∧
       HeadAt C (segImg gL)
         (recFrames C (lastRecs C Mr d.metadata A Sl ++ chainRecs C c (pendDs Mr es))).length
         (chainEnd C c (chainRecs C c (pendDs Mr es))) ∧
@@ -576,7 +576,7 @@ theorem walRepairFile {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {d : WalDur} 
           rw [hold, recFrames_append, List.length_append, ← hstreamL, chainEnd_chainRecs, ← hz0] at ha
           exact ⟨tornAt_of_pend hC hfE hpE hrE ha, hz0⟩
         · rw [hold, recFrames_append, List.length_append, ← hstreamL, chainEnd_chainRecs, ← hz0]
-          exact hRE
+          exact hRE.mono (fun _ => walTgt_oldTgt)
         · rw [hold, recFrames_append, List.length_append, ← hstreamL, chainEnd_chainRecs, ← hz0]
           exact hHE
         · rw [hold, recFrames_append, List.length_append, ← hstreamL, chainEnd_chainRecs, ← hz0]

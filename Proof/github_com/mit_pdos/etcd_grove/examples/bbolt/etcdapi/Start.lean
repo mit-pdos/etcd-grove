@@ -281,6 +281,8 @@ theorem srvGen0_alloc (L : GooseLocalGS GF) [_semL : @go.Semantics _ L.goose_go_
     iframe Hosi Hsh Hcp Hsn Htm Hsd Htd Hkey
     isplitr
     · iapply osPathS_root L st.fs.roots dir' (DFrac.own 1) j hR hrj
+    isplitr
+    · ipureintro; exact hrj
     unfold dbClaim; iexact Hdb2
   isplitl [Hd]
   · unfold srvDead; iexact Hd

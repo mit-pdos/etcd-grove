@@ -37,8 +37,8 @@ theorem schema.alarmBackend.ForceCommit.wp_proof
   ihave #Hbpkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend $$ []
   · iPkgInit
   wp_auto
-  ihave #Hcr := backend.commitReq_true (GF := GF) γ P Pk be
-  wp_apply (hFC γ P W Pk be qo iprop(True) iprop(True)) $$ [$Hbpkg $HB $Ho $Hwb $Hcr] as ⟨Ho, -⟩
+  ihave #Hcr := backend.commitReqD_true (GF := GF) γ P Pk be
+  wp_apply (hFC γ P W Pk be qo iprop(True) (fun _ => iprop(True))) $$ [$Hbpkg $HB $Ho $Hwb $Hcr] as ⟨Ho, -⟩
   iapply HΦ
   iframe Ho
 

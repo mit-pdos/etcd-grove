@@ -136,13 +136,15 @@ private theorem mvcc.store.Compact.wp_plainC (hcore : mvcc.store.Compact.core (G
         (fun _ => iprop(True)))
       iexact Hperm
     · iintro !>; itrivial
-  ihave #HreqS : mvcc.storeReq (GF := GF) ((γ : mvcc.StoreNames).withPhys p) X Y $$ []
+  ihave #HreqS : mvcc.storeReq (GF := GF) ((γ : mvcc.StoreNames).withPhys p) X (fun _ => Y) $$ []
   · simp only [mvcc.storeReq, mvcc.StoreNames.withPhys_kb, hpk]
     iunfold mvcc.kbReq
     iunfold mvcc.bkReq
     iright
     iexists (mvcc.lateW d.gx), P
-    iframe Hbk Hreq
+    iframe Hbk
+    iapply backend.commitReqD_of_commitReq
+    iexact Hreq
   ihave #Hsup' : mvcc.kbWTSupplyM (GF := GF) ((γ : mvcc.StoreNames).withPhys p).kb $$ []
   · rw [mvcc.StoreNames.withPhys_kb]; iexact Hsup
   -- the hook's context: set, the hook's facts and the caller's contract; nil, the unset arm
