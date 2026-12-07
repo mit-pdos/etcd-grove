@@ -698,6 +698,51 @@ theorem kv_prop_auW (γ : ServerRaftNames) (γk : KVNames) (d : List w8) (rq : a
       rw [← kvModelSt_plain γk L (KVNames.lm_of_lg_false Hlg ▸ Hok.1), Hag]
       iexact HQ
 
+/-- **A client's update refutes a granting cluster** (the `Serve_dist`-cone change 1 (a), 2026-12-07):
+beside the KV invariant, a client's update (`kvAu1G`) opened once and aborted shows `γk.lg = false`
+(`kvSt_client_lg`: in a granting cluster the invariant and the share invariant own the state's two
+halves). What refutes a leased transaction asked with auth off at the revocable mode
+(`txnPermit_of_falseI`). -/
+theorem kvAu1G_lg (γ : ServerRaftNames) (γk : KVNames) (f : KVState → KVState)
+    (G Q : KVState → IProp GF) (E : CoPset) (hE : ⊤ \ ↑srvRaftN ⊆ E) :
+    ⊢ kvInv (GF := GF) γ γk -∗ kvAu1G γk f G Q ={E}=∗ kvAu1G γk f G Q ∗ ⌜γk.lg = false⌝ := by
+  have Hdisj := kvN_raftN
+  have HkvM := kvMainN_sub
+  have hkv : (↑kvN : CoPset) ⊆ E := fun p hp => hE p (Hdisj p hp)
+  have hkvM : (↑kvMainN : CoPset) ⊆ E := fun p hp => hkv p (HkvM p hp)
+  have hsub : ((⊤ \ ↑srvRaftN) \ ↑kvN : CoPset) ⊆ E \ ↑kvN := by
+    intro p hp
+    rw [Iris.Std.LawfulSet.mem_diff] at hp ⊢
+    exact ⟨hE p hp.1, hp.2⟩
+  iintro #Hinv Hau
+  iunfold kvInv at Hinv
+  icases Hinv with ⟨#Hinv, #HinvSh⟩
+  iinv Hinv with >Hi Hclose
+  icases Hi with ⟨%L, HL, Hσ, %Hok, #Hw, HG⟩
+  imod kvShare_open γk E hkv $$ HinvSh with ⟨Hso, Hsb⟩
+  imod (fupd_mask_subseteq hsub) with Hmask
+  iunfold kvAu1G at Hau
+  ihave Hacc := aupd_aacc $$ Hau
+  unfold atomic_acc
+  imod Hacc with Hacc
+  isimp only [texist_cons, texist_nil, Std.Tele.app, ULift.down] at Hacc
+  icases Hacc with ⟨%σ, Hc, Hucl⟩
+  iunfold etcdKV at Hc
+  ihave %Hlg := kvSt_client_lg γk _ _ $$ Hso Hσ Hc
+  icases Hucl with ⟨Habort, -⟩
+  imod Habort $$ [Hc] with Hau
+  · iunfold etcdKV; iexact Hc
+  imod Hmask with -
+  imod Hsb $$ Hso with -
+  imod Hclose $$ [HL Hσ HG] with -
+  · inext; iexists L; iframe HL Hσ Hw HG; ipureintro; exact Hok
+  imodintro
+  isplitl [Hau]
+  · iunfold kvAu1G
+    isimp only [texist_cons, texist_nil, Std.Tele.app, ULift.down]
+    iexact Hau
+  ipureintro; exact Hlg
+
 
 /-- **A grant proposal's update, from the KV invariant** (the lease-grant stage's §2.7, 2026-11-03,
 the user's (C)): in a cluster that grants leases, the invariant owns the KV state's ghost variable

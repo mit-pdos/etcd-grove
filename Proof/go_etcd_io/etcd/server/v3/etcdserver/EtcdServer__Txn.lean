@@ -986,7 +986,9 @@ theorem EtcdServer.Txn.wp_proof
       (try isimp only [hro, Bool.false_eq_true, ↓reduceIte] at Hnp)
       icases Hnp with ⟨#Hpin, %Hwl, Hnp⟩
       iunfold kvWlIsM at Hpin
-      ihave Hnp := txnPermit_of_false _ _ _ _ _ $$ Hnp
+      -- (the `Serve_dist`-cone change 1 (a)) a leased transaction is refuted beside the KV invariant
+      ihave #HkvI := isServerReq_kvInv s E ρ $$ Hsrv
+      imod (txnPermit_of_falseI ρ.raft ρ.kv _ _ _ ⊤ CoPset.subseteq_top) $$ HkvI Hnp with Hnp
       iunfold txnPermit at Hnp
       icases Hnp with ⟨%Htp, Hnp⟩
       wp_apply hRR s E ρ ctx3 _ «$a1_ptr» (irrTxn tw) (fun L => kvRes γc Q (kvStateOf (kvModel ρ.kv L)))

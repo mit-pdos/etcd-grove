@@ -36,4 +36,8 @@ nomention leasesNoExpiry
 # Not yet applied, so today nothing mentions it; unverified (no tcb report on a built tree).
 nomention validUntil
 allow-mention etcd_dist.Serve_dist.wp_proof validUntil
+# The revoke right `revokeTok` (decision 1, #90 7469419173), the same polarity: minted by Grant's entry and
+# consumed by Revoke's, so `Serve_dist` alone may mention it.
+nomention revokeTok
+allow-mention etcd_dist.Serve_dist.wp_proof revokeTok
 # Baseline: written by the first `--check --update` on a built tree (no build on this branch yet).

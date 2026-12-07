@@ -1788,7 +1788,7 @@ theorem etcd_txnHandlerM [HasExt clockExt] [HasExt reflectExt] (p s : Loc) (E : 
   icases Hr with ⟨#Hreq, #Hw⟩
   ihave ⟨%ts, %es, #Htq, #Htw, %Hmod⟩ := txnReq_of_requestIs r t $$ [$Hreq $Hw]
   ihave ⟨%d, Hdep, %Hdp, %HdQ⟩ : iprop(∃ d : v3rpc.KVDep GF, v3rpc.kvDepOwnM E.authOn s E ρ γr (auth.mdTokenOf md) d ∗
-      ⌜v3rpc.kvDepPreL (E.authOn = true ∧ ρ.kv.lm = .revocable) d (.txn t.cmps ts es)⌝ ∗
+      ⌜v3rpc.kvDepPreL (ρ.kv.lm = .revocable) d (.txn t.cmps ts es)⌝ ∗
       ⌜(txn.txnReadonly t = true ∧ ((d = .none ∧ Q = fun _ => iprop(True)) ∨ d = .read Q)) ∨
         (txn.txnReadonly t = false ∧ d = .op1 (.txn t) Q)⌝) $$ [Hnp]
   · icases Hnp with (%Hro | ⟨%Hrs, #Hau⟩ | ⟨%Hw, Hau⟩)
@@ -1823,7 +1823,7 @@ theorem etcd_txnHandlerM [HasExt clockExt] [HasExt reflectExt] (p s : Loc) (E : 
       right
       have hfl := v3rpc.txnModelOf_ops Hmod
       obtain ⟨-, hpl, hn1, hn2, hs1, hs2⟩ := Hw
-      exact ⟨⟨Q, rfl⟩, hpl.imp id (fun h => ⟨⟨h.1, h.2.1⟩, h.2.2⟩),
+      exact ⟨⟨Q, rfl⟩, hpl,
         siblingSafeL_of_model ts t.thenOps hfl.1 hs1,
         siblingSafeL_of_model es t.elseOps hfl.2 hs2, hn1, hn2⟩
   rw [v3rpc.kvServerAt_revR p s (v3rpc.srvKVAnsM E.authOn s E ρ γr wl (W64 0) [] .none 0 none)

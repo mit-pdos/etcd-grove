@@ -13,9 +13,10 @@ One entry per defect, newest first, in this format:
 - **Scope.** Three changes in `Serve_dist`'s cone, approved by coordinator-E (#90 7469105213): (1) leased Txns
   in the revocable mode, (2) an auth-off revocable `LeaseRevoke` entry and `Lease_RevokeLive_dist`, (3) Grant's
   promise in the reply. **Landing:** only with the etcd pin bump to stage B's `lease-fix2`, after one fresh
-  non-author review against the fixed Go. **State (2026-12-07): none of the three is applied**; each is blocked
-  in today's tree by a proved theorem that would need a `sorry` (the rules allow none), below. No Lean file
-  changed; the texts are the proposed ones.
+  non-author review against the fixed Go. **State (2026-12-07): (1)'s option (a) applied up to the member
+  specs (`etcdTxnSpecW`, `etcdTxnSpecMW`), stopped at the view and `txn.Commit.spec` (below); (2) and (3) not
+  applied**: each is blocked in today's tree by a proved theorem that would need a `sorry` (the rules allow
+  none), below; their texts are the proposed ones. The revoke right `revokeTok` (decision 1, below) is defined.
 - **(1) Leased Txns, `txn.Commit.spec` (`Spec/go_etcd_io/etcd/client/v3/txn__Commit.lean`). Pending coordinator-E.**
   - *Approved wording, before*: pre `⌜TxnModel.plain b.model ∧ txnModelIn (txnWireOf b.model)⌝`; write arm
     `⌜txn.txnReadonly (txnWireOf b.model) = false ∧ txn.txnPlain (txnWireOf b.model) ∧ KVOp.inWO wl (.txn (txnWireOf b.model))⌝ ∗ AU …`.
@@ -43,6 +44,51 @@ One entry per defect, newest first, in this format:
     it: `⌜TxnModel.plain b.model⌝ ∨ (⌜γ.lm = .revocable ∧ TxnModel.leased b.model⌝ ∗ isKvL kv γ)`, a departure
     from the approved wording. (With (c) the dist `Txn` entry's service is still `Serve_dist.servesOff_law_holds`'s
     to prove, through `kvNR.law`, so (c) also moves `kvEnts_served`; to be checked when chosen.)
+  - *Change 1, option (a), as applied (2026-12-07; coordinator-E, #90).* **Finding that shrinks it**: the
+    off log need not change. With auth off, a client's update fires only at `γk.lg = false`
+    (`kvSt_client_lg`: the KV invariant owns the state whole in a granting cluster), so `γk.lm = .none`
+    (`KVNames.lm_of_lg_false`); a leased transaction asked at `γk.lm = .revocable` with auth off is refuted
+    in the handler by opening its update once beside `kvInv` and aborting it (`kvAu1G_lg`, new, KVLemmas;
+    `txnPermit_of_falseI`, new, ReqOn). So `reqPropOkW`, `txnPermit`, `plainReq`/`revokePropOk` and the off
+    apply are unchanged (nothing near `revokePropOk` moves). In-process, auth off at `.revocable`, the
+    widened entry is thus vacuous, as the plain one already is there. Before → after:
+    - `txnPermitM` (ReqOn): `⌜(txn.txnPlain t ∨ (on = true ∧ γk.lm = .revocable ∧ txnPlainL t)) ∧ …⌝` →
+      `⌜(txn.txnPlain t ∨ (γk.lm = .revocable ∧ txnPlainL t)) ∧ …⌝` (the server's `EtcdServer.Txn.spec` pre;
+      off, the leased disjunct is refuted as above).
+    - `v3rpc.kvDepPreML` (ServerKVOn): `kvDepPreL (on = true ∧ lm = .revocable) d q ∧ kvReqInWO wl q` →
+      `kvDepPreL (kvLeaseOkML on lm q) d q ∧ kvReqInWO wl q`, new `kvLeaseOkML on lm : KVReq → Prop`:
+      `.txn _ _ _ ↦ lm = .revocable`, otherwise `on = true ∧ lm = .revocable` (a put's lease stays auth-on only).
+      `txnPermitM_of_dep`'s premise alike (`on = true ∧` dropped).
+    - `client.etcdTxnSpecMW` (KVServiceOn): `(txn.txnPlain t ∨ (on = true ∧ ρ.kv.lm = .revocable ∧ txnPlainL t))`
+      → `(txn.txnPlain t ∨ (ρ.kv.lm = .revocable ∧ txnPlainL t))`.
+    - `client.etcdTxnSpecW` (KVService; a member's registered `Txn`, at its own names), write arm:
+      `⌜txn.txnReadonly t = false ∧ txn.txnPlain t⌝` → `⌜txn.txnReadonly t = false ∧ (txn.txnPlain t ∨
+      (γw.kv.lm = .revocable ∧ txn.txnLeased t))⌝`. `txn.txnLeased` is `txnPlainL`'s body (`txnPlainL t :=
+      txn.txnLeased t`): the client package does not import `KVAuthModel`.
+    - **Stopped: the view level (`txnUpdK`/`txnUpdKV`, so `etcdTxnSpecV`/`etcdTxnSpecVW` and the dist KV entry
+      `etcdKvSvc`'s `Txn`, which is `etcdTxnSpecVW γk wl`) and `txn.Commit.spec`.** Proposed, not applied:
+      `txnUpdK`/`txnUpdKV`'s write arm `⌜… ∧ (txn.txnPlain t ∨ (γ.lm = .revocable ∧ txn.txnLeased t))⌝`, and
+      `txn.Commit.spec`'s `⌜txn.txnReadonly (txnWireOf b.model) = false ∧ (txn.txnPlain (txnWireOf b.model) ∨
+      (γ.lm = .revocable ∧ txn.txnLeased (txnWireOf b.model))) ∧ KVOp.inWO wl …⌝`. *Blocker (soundness, a second
+      one beside the off server's, which (a) removed)*: the view's names `γk` and an in-process member's `γr.kv` are
+      tied only by `kvSame`, which does not include the lease mode `lm`. The in-process conversion
+      `etcdTxnSpecV_plain` (`etcdTxnSpecV γk ⊢ |==> etcdTxnSpec E γr γr …`, under `kvRegsV_of_regsAt`,
+      `isKv_of_members`, `isKv_of_regs`, `isKv_of_newClient`, `etcdTxnSpecV_M`, `etcd_kvRunOksV`) would have to turn
+      a leased update at `γk.lm = .revocable` into one at `γr.kv.lm = .revocable`, which nothing gives; at
+      `γr.kv.lm = .none` the member's cluster does not grant (`γr.kv.lg = false`), the client's `etcdKV` halves
+      exist (the shared `st`), and the off server cannot apply a leased transaction (`txnAppliedOk`'s
+      `PathsLeaseOk` at `lt = []`). The `kvSame` premises are in statements (`Spec/.../k8s/compactor/check.lean`,
+      `apiserver.lean`, `NewShared.lean`, `NewOwn.lean`: `∀ x ∈ ms, kvSame x.γr.kv γk`), so adding `lm` to
+      `kvSame` or to these lemmas changes exported results (option (b)). The dist path has the tie
+      (`Serve_dist.servesOff.law`'s `kvCongr ρ.rd.kv Γ.kv`, whose `lm` clause), but `Serve_dist.kvNR.law` takes only
+      `kvSame` and the entry spec `etcdTxnSpecVW` is the one in-process registrations share, so widening the dist
+      entry needs its own wide view spec and `kvNR.law` at `kvCongr` (or an `lm` premise): option (c)'s shape,
+      which also gives `txn.Commit.spec` its leased disjunct only through a dist-only client fact (`isKvL`).
+    - **Not applied: the builder premise and `TxnModel.leased`.** `TxnModel.plain` is "no nested transaction in
+      either branch" (`TxnOp.plain`), not a lease condition: a leased builder model is `TxnModel.plain` already, and
+      leases are only the write arm's (`txn.txnPlain`), as in `Txn_CommitOn_dist`, whose pre has no builder
+      disjunct. A `TxnModel.leased` would be `TxnModel.plain` again; the premise stays
+      `⌜TxnModel.plain b.model ∧ txnModelIn (txnWireOf b.model)⌝`.
 - **(2) Auth-off revocable `LeaseRevoke` entry, `Lease_RevokeLive_dist`. Blocked (needs stage B's server).**
   - *Before*: `etcdLeaseSvc γl lm` (`dist/S2Interim.lean`) holds `LeaseGrant`, `LeaseLeases`, `LeaseTimeToLive`; no
     `LeaseRevoke` entry with auth off; no `Lease_RevokeLive_dist`.
@@ -54,8 +100,9 @@ One entry per defect, newest first, in this format:
     (R : IProp GF), Γ.kv.lm = .revocable → Γ.auth = false → {{ isPkgInit … ∗ levelTok 0 ∗ leaseClientAtL cl lp
     eps V Γ M ∗ ctxOk ctx cd ∗ ctxErrClient ctx cd ∗ R ∗ □ kvAu1 Γ.kv (kvOpStep (.leaseRevoke id)) Q }} lp.Revoke(ctx, id)
     {{ resp err, levelTok 0 ∗ ((⌜err = nil⌝ ∗ ∃ m, leaseRevokeRespMsg resp m ∗ ∃ σ, Q σ) ∨ ⌜err ≠ nil ∧ resp = null⌝) }}`,
-    `R` documented "the revoke right `revokeTok Γ L`, pending coordinator-E's decision 1; today's callers take
-    `True`"; proved from `lessor.Revoke.spec` as `Lease_GrantLive_dist` is.
+    with `R := revokeTok Γ id` (decision 1, below: consumed, so the right goes with the revocation), its
+    docstring saying that a client revoking a lease it did not grant (Go allows it; no workload of ours does) is
+    outside what the spec covers; proved from `lessor.Revoke.spec` as `Lease_GrantLive_dist` is.
   - *Blocker*: the auth-off half of `Serve_dist` is proved (`Serve_dist.servesOff_law_holds`, `leaseEnts_served`,
     `ServeOffLinked.lean`) from the member's run contracts, and the in-process auth-off revoke carries no client
     update: `v3rpc.lessorRevokeOkM false` has `leaseRevokePermitM false … = True` and `leaseRevokeResT false … = True`,
@@ -89,10 +136,19 @@ One entry per defect, newest first, in this format:
     `Serve_dist.servesOff_law_holds` break; with the client placement `etcd_leaseGrantLiveMethodsOk` breaks. The
     `none` case alone is provable (`⌜none = some τ0⌝` is false). **Missing**: stage B's lessor promises (the
     member's grant fact giving `validUntil Γ id (promiseUntil τ0 ttl)` for a request sent after `τ0`).
-- **Trust point.** `etc/tcb-collections/lease-timing.txt`: `nomention validUntil` with `allow-mention
-  etcd_dist.Serve_dist.wp_proof validUntil`: once (3) lands, `Serve_dist`'s mention of `validUntil` (through
-  `etcdSvc`) is the change set's one remaining trust point. Unverified (no tcb report on a built tree); today
-  nothing mentions `validUntil`.
+- **Decision 1, the revoke right `revokeTok Γ L` (approved, coordinator-E #90 7469419173).** Before: none; the
+  KeepAliveOnce not-found arm `□ ∀ X, validUntil Γ L X -∗ realTimeLb X` is false if another client revoked `L`
+  before its promises passed. After: `DistView` gains a name family `rt : w64 → GName` (default constant, as `lp`;
+  `DistViewDef.lean`), and `revokeTok Γ L := token (Γ.rt L)`, exclusive (`revokeTok_exclusive`;
+  `dist/LeaseValidUntil.lean`): **applied** (`a55e403254`). Its slots, with (2) and (3): `Grant`'s success post
+  mints `revokeTok Γ m.id`; `Lease_RevokeLive_dist`'s pre consumes it (`R` above); KeepAliveOnce's not-found arm
+  is `revokeTok Γ L -∗ □ ∀ X, validUntil Γ L X -∗ realTimeLb X`, and the `validUntil`/`own/k` law holds under
+  `revokeTok Γ L -∗ …` (the owner keeps the right while it renews; the workload revokes only after dropping
+  ownership). The server side (the off-log revocation consuming it) is stage B's.
+- **Trust point.** `etc/tcb-collections/lease-timing.txt`: `nomention validUntil` and `nomention revokeTok`, each
+  with `allow-mention etcd_dist.Serve_dist.wp_proof`: once (2) and (3) land, `Serve_dist`'s mentions (through
+  `etcdSvc`: Grant's promise and minted right, Revoke's consumed right) are the change set's one remaining trust
+  point. Unverified (no tcb report on a built tree); today nothing mentions either.
 - **Stage B's claim-aware KV fold**: written by stage B.
 - **Decision.** Pending coordinator-E (all three).
 

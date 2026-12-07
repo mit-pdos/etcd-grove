@@ -315,7 +315,9 @@ transaction: what the client's builder sends) within the txn package's model (`t
 read-only, gets at the transaction's revision, no sort cut early by a limit), who knows the
 committed index `c` and has the floor `F`, gets a reply message `m` with `txnReplied`. A writing
 transaction (2026-10-15, unit T2) is plain in the KV model (`txn.txnPlain`: its gets at revision
-`0`, its puts with no lease and no `IgnoreLease`), with the
+`0`, its puts with no lease and no `IgnoreLease`), or (the `Serve_dist`-cone change 1 (a), 2026-12-07)
+at the member's revocable lease mode plain but for its puts' leases (`txn.txnLeased`, the auth-on log's
+`txnPlainL`; with auth off the member refutes it, `txnPermit_of_falseI`), with the
 caller's update over the whole state `kvOpAu1 (.txn t) Q` (fired at most once, since
 2026-10-20, linkv-txn stage A; persistent `kvOpAu` until then), whose `Q` of the state it
 linearized at the reply carries (unit W-M3: in `txnReplied`, at the state of the log the write
@@ -328,7 +330,8 @@ def etcdTxnSpecW (E : apply.AEnv GF) (γw γr : ReadNames) (cid mid : w64) :
     iprop(⌜TxnModel.plain t ∧ txnModelIn t⌝ ∗ ∃ Q : KVState → IProp GF,
       (⌜txn.txnReadonly t = true ∧ Q = fun _ => iprop(True)⌝ ∨
         (⌜txn.txnReadonly t = true ∧ txn.txnSerializable t = false⌝ ∗ kvReadAu γr.kv Q) ∨
-        (⌜txn.txnReadonly t = false ∧ txn.txnPlain t⌝ ∗
+        (⌜txn.txnReadonly t = false ∧
+            (txn.txnPlain t ∨ (γw.kv.lm = .revocable ∧ txn.txnLeased t))⌝ ∗
           kvOpAu1 γw.kv (.txn t) Q)) ∗
       ∃ (c : w64) (F : mvcc.Log), committedAtLeast γr c ∗
       srvApi.kvLogLb E.γs F ∗
@@ -1568,7 +1571,15 @@ theorem txnSpec_of (ms : List (SrvAt GF)) (c : w64) (F : mvcc.Log) (t : TxnModel
       · ipureintro; exact ⟨hp, hin⟩
       iexists Q
       iunfold txnUpdAt at Hu
-      iframe Hu
+      isplitl [Hu]
+      · icases Hu with (%H | ⟨%H, #Ha⟩ | ⟨%H, Ha⟩)
+        · ileft; ipureintro; exact H
+        · iright; ileft; isplitr
+          · ipureintro; exact H
+          iexact Ha
+        · iright; iright; isplitr
+          · ipureintro; exact ⟨H.1, Or.inl H.2⟩
+          iexact Ha
       iexists c, F
       iframe Hcx HFx
       iintro %m Hm #Hrv
@@ -3313,7 +3324,7 @@ theorem etcdTxnSpecV_plain (E : apply.AEnv GF) (γr : ReadNames) (cid mid : w64)
         rw [kvReadAu_names γr.kv γk hk.1]; iexact Ha
       · iright; iright
         isplitr
-        · ipureintro; exact H
+        · ipureintro; exact ⟨H.1, Or.inl H.2⟩
         rw [kvOpAu1_names γr.kv γk hk.1]; iexact Ha
     iexists (W64 0), []
     isplitr

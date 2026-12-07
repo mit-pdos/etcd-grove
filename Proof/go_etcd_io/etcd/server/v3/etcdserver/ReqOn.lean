@@ -1405,13 +1405,15 @@ theorem txnPermitOn_mono (γ : ServerRaftNames) (γk : KVNames)
       iapply writeGrantG_mono γk Gb Gb' _ L₀ σ hb $$ Hg) $$ Hau
   iexact Hau
 
-/-- **What a writing transaction `t` needs, in the auth mode `on`**: `txnPermit`'s (plain, its shape; auth-lease S3b: with auth on at the revocable lease mode, plain but for its puts'
-leases), and with auth on (`⌜on = true⌝ → …`) the update's grant under
+/-- **What a writing transaction `t` needs, in the auth mode `on`**: `txnPermit`'s (plain, its shape; auth-lease S3b: at the revocable lease mode, plain but for its puts'
+leases, with auth off too since the `Serve_dist`-cone change 1 (a), 2026-12-07), and with auth on
+(`⌜on = true⌝ → …`) the update's grant under
 the caller's binding `Gb` (`writeGrantG`) told at the log `L₀` the caller saw. Off, it is
-`txnPermit` (`txnPermitM_false`, `txnPermit_of_false`); on, `txnPermitOn` (`txnPermitM_true`). -/
+`txnPermit` (`txnPermitM_false`; back, `txnPermit_of_falseI`, beside the KV invariant: off, a leased
+transaction's update refutes the revocable mode, `kvAu1G_lg`); on, `txnPermitOn` (`txnPermitM_true`). -/
 def txnPermitM (on : Bool) (γ : ServerRaftNames) (γk : KVNames) (Gb : apply.HeaderModel → IProp GF)
     (t : TxnModel) (Q : KVState → IProp GF) : IProp GF :=
-  iprop(⌜(txn.txnPlain t ∨ (on = true ∧ γk.lm = .revocable ∧ txnPlainL t)) ∧
+  iprop(⌜(txn.txnPlain t ∨ (γk.lm = .revocable ∧ txnPlainL t)) ∧
       txn.txnShape t ∧ txn.txnKeysNodup t⌝ ∗
     ∃ L₀ : List EntryModel, srvReqLogLb γ L₀ ∗
       kvAu1G γk (kvOpStep (.txn t)) (fun σ => iprop(⌜on = true⌝ → ∃ tw : txn.TxnModelW,
@@ -1431,18 +1433,16 @@ theorem txnPermitM_false (γ : ServerRaftNames) (γk : KVNames) (Gb : apply.Head
   iframe HL
   iapply kvAu1_G $$ Hau
 
-/-- Off, `txnPermitM` gives `txnPermit` (the committer supplies the vacuous gate). -/
+/-- Off, `txnPermitM` of a plain transaction gives `txnPermit` (the committer supplies the vacuous
+gate). -/
 theorem txnPermit_of_false (γ : ServerRaftNames) (γk : KVNames) (Gb : apply.HeaderModel → IProp GF)
-    (t : TxnModel) (Q : KVState → IProp GF) :
+    (t : TxnModel) (Q : KVState → IProp GF) (hp : txn.txnPlain t) :
     txnPermitM (GF := GF) false γ γk Gb t Q ⊢ txnPermit γk t Q := by
   unfold txnPermit txnPermitM kvOpAu1
   iintro ⟨%Ht, %L₀, -, Hau⟩
   isplitr
   · ipureintro
-    refine ⟨?_, Ht.2⟩
-    rcases Ht.1 with h | ⟨h, -⟩
-    · exact h
-    · cases h
+    exact ⟨hp, Ht.2⟩
   have hG : kvAu1G (GF := GF) γk (kvOpStep (.txn t)) (fun σ => iprop(⌜false = true⌝ →
       ∃ tw : txn.TxnModelW, ⌜tw.toModel = t⌝ ∗ writeGrantG γk Gb (irrTxn tw) L₀ σ)) Q ⊢
       kvAu1 γk (kvOpStep (.txn t)) Q := by
@@ -1450,6 +1450,35 @@ theorem txnPermit_of_false (γ : ServerRaftNames) (γk : KVNames) (Gb : apply.He
     exact aupd_post_mono (fun _ _ => sep_mono_right (sep_emp.2.trans (sep_mono_right (by
       iintro - %h; cases h))))
   iapply hG $$ Hau
+
+/-- **Off, `txnPermitM` gives `txnPermit`, beside the KV invariant** (the `Serve_dist`-cone change 1
+(a), 2026-12-07): a plain transaction's by `txnPermit_of_false`; a leased one (at `γk.lm = .revocable`)
+is refuted, its client's update showing `γk.lg = false` (`kvAu1G_lg`), so `γk.lm = .none`. -/
+theorem txnPermit_of_falseI (γ : ServerRaftNames) (γk : KVNames) (Gb : apply.HeaderModel → IProp GF)
+    (t : TxnModel) (Q : KVState → IProp GF) (E : CoPset) (hE : ⊤ \ ↑srvRaftN ⊆ E) :
+    ⊢ kvInv (GF := GF) γ γk -∗ txnPermitM false γ γk Gb t Q ={E}=∗ txnPermit γk t Q := by
+  iintro #Hinv H
+  ihave %Ht : iprop(⌜txn.txnPlain t ∨ (γk.lm = .revocable ∧ txnPlainL t)⌝) $$ [H]
+  · iunfold txnPermitM at H
+    icases H with ⟨%Ht, -⟩
+    ipureintro; exact Ht.1
+  rcases Ht with hp | ⟨hlm, -⟩
+  · imodintro
+    iapply txnPermit_of_false γ γk Gb t Q hp $$ H
+  · iunfold txnPermitM at H
+    icases H with ⟨-, %L₀, -, Hau⟩
+    imod kvAu1G_lg γ γk _ _ _ E hE $$ Hinv Hau with ⟨-, %hlg⟩
+    rw [KVNames.lm_of_lg_false hlg] at hlm
+    cases hlm
+
+/-- The KV invariant, from a server seen as a proposer with auth off. -/
+theorem isServerReq_kvInv (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
+    isServerReq (GF := GF) s E ρ ⊢ kvInv ρ.raft ρ.kv := by
+  iintro #H
+  ihave ⟨%v, #Hf⟩ := isServerReq_fields s E ρ $$ H
+  iunfold srvReqFieldsAt at Hf
+  icases Hf with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hkv, -⟩
+  iexact Hkv
 
 /-- On, `txnPermitM` is `txnPermitOn`. -/
 theorem txnPermitM_true (γ : ServerRaftNames) (γk : KVNames) (Gb : apply.HeaderModel → IProp GF)
@@ -1460,20 +1489,14 @@ theorem txnPermitM_true (γ : ServerRaftNames) (γk : KVNames) (Gb : apply.Heade
   · iintro ⟨%Ht, %L₀, #HL₀, Hau⟩
     isplitr
     · ipureintro
-      refine ⟨?_, Ht.2⟩
-      rcases Ht.1 with h | ⟨-, h⟩
-      · exact Or.inl h
-      · exact Or.inr h
+      exact Ht
     iexists L₀
     iframe HL₀
     iapply (kvAu1G_mono γk _ _ _ Q (fun σ => by iintro H %_; iexact H)) $$ Hau
   · iintro ⟨%Ht, %L₀, #HL₀, Hau⟩
     isplitr
     · ipureintro
-      refine ⟨?_, Ht.2⟩
-      rcases Ht.1 with h | h
-      · exact Or.inl h
-      · exact Or.inr ⟨rfl, h⟩
+      exact Ht
     iexists L₀
     iframe HL₀
     iapply (kvAu1G_mono γk _ _ _ Q (fun σ => by iintro H; iapply H; ipureintro; rfl)) $$ Hau
