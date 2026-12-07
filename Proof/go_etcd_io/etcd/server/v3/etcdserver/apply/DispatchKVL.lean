@@ -194,6 +194,26 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.apply.Assumptions]
 
+open Iris.ProofMode in
+/-- (Lease timing S5 stage B, ledger 2026-12-07, the skip guard) **The certificates the KV triples ask, guarded by
+the claim**: a certificate of the outcomes `X` admits is one of those it admits when the claim `cl` does not skip
+`rq` (the triples' premise: a revocation `dispatch` skips at `cl` never reaches the chain). -/
+theorem apply.certPreVW_guard (cl : w64) (v3 : Bool) (E : apply.AEnv GF) (c : apply.Chain) (rq : IRRModel)
+    (log : mvcc.Log) (X : apply.Outcome → Prop) :
+    apply.certPreVW v3 E c rq log X ⊢
+      apply.certPreVW v3 E c rq log (fun oc => And (Not (apply.claimSkips cl rq v3)) (X oc)) := by
+  cases v3
+  · simp only [apply.certPreVW, Bool.false_eq_true, ↓reduceIte]; exact .rfl
+  · simp only [apply.certPreVW, ↓reduceIte]
+    exact apply.certPreW_mono E c rq log _ _ (fun oc hx => hx.2)
+
+/-- The guarded certificate at a request the claim does not skip is the unguarded one. -/
+theorem apply.certPreW_unguard {cl : w64} {v3 : Bool} (E : apply.AEnv GF) (c : apply.Chain) (rq : IRRModel)
+    (log : mvcc.Log) (X : apply.Outcome → Prop) (h : ¬ apply.claimSkips cl rq v3) :
+    apply.certPreW E c rq log (fun oc => And (Not (apply.claimSkips cl rq v3)) (X oc)) ⊢
+      apply.certPreW E c rq log X :=
+  apply.certPreW_mono E c rq log _ _ (fun oc hx => ⟨h, hx⟩)
+
 /-- **`a.dispatch(r, shouldApplyV3)` on a KV request, the verdict at the latest state** (see the
 file header): `dispatch.spec`'s triple for a KV request or a revocation (`authKVKind`, auth-lease S2: with
 the revocation's resources as `dispatch.spec` threads them, the live set's half `T`, `revokeOwn`, the
@@ -212,9 +232,10 @@ abbrev apply.uberApplier.dispatch.kvSpecL : Prop :=
       apply.irrWrapperIs r rq skip ∗ apply.chainRes c a info ∗
       structFieldRef uberApplier go!"applyV3" p ↦ a ∗ apply.applierSpec E c a ∗
       apply.kvOwnPre v3 E log Pre Q Post ∗
-      apply.certPreVW v3 E c rq log (apply.kvOutLT E.authMode E.lg hs (auth.authInfoM info) ci rq log T) ∗
+      apply.certPreVW v3 E c rq log (fun oc => And (Not (apply.claimSkips cl rq v3))
+        (apply.kvOutLT E.authMode E.lg hs (auth.authInfoM info) ci rq log T oc)) ∗
       ⌜apply.rqOk E.lm log rq ∧ apply.dispatchOk E.authOn rq⌝ ∗
-      ⌜(E.lg = true → apply.winTgtL E.authMode hs (auth.authInfoM info) ci rq log E.win T) ∧
+      ⌜(E.lg = true → ¬ apply.claimSkips cl rq v3 → apply.winTgtL E.authMode hs (auth.authInfoM info) ci rq log E.win T) ∧
         (E.lg = false → E.win = none)⌝ ∗ ⌜c.authOn = E.authOn⌝ ∗
       srvApi.kvLogLb E.γs F ∗ apply.applyTok E ∗ E.FS ∗ (if v3 then apply.ciSplit E Pre else iprop(True)) ∗ E.RO rs ∗
       apply.ltHalf E T ∗ apply.revokeOwn E rq ∗
@@ -527,12 +548,12 @@ theorem apply.uberApplier.dispatch.wp_kvL [HasExt clockExt]
   intro E p opts c a r rq skip v3 log F Pre Q Post rs info ci L hh T cl
   wp_start as ⟨#Hu, #Hw, Hres, Ha, #Hs, Hkv, #Hcp, %Hok, %Hwin, %HcE, #HF, Htt, HFS, HSp, HRO, HLt, Hrv, #HKV, HL, %Hx⟩
   imod machineClockLb_min with #Hmclk
-  have hwL : ∀ L' : List w64, (E.lg = true → L' = T) →
+  have hwL : ∀ L' : List w64, ¬ apply.claimSkips cl rq v3 → (E.lg = true → L' = T) →
       (∃ oc, apply.kvOutL E.authMode hh (auth.authInfoM info) ci rq log oc ∧ oc ≠ .rejected .auth) →
-      apply.winTgt E.win rq log L' := fun L' h hx => by
+      apply.winTgt E.win rq log L' := fun L' hns h hx => by
     cases hlg : E.lg
     · rw [Hwin.2 hlg]; exact apply.winTgt_none _ _ _
-    · rw [h hlg]; exact Hwin.1 hlg hx
+    · rw [h hlg]; exact Hwin.1 hlg hns hx
   have Hkk := Hx
   ihave #Hu' := Hu
   iunfold apply.uberIs at Hu'
@@ -753,6 +774,8 @@ theorem apply.uberApplier.dispatch.wp_kvL [HasExt clockExt]
     obtain ⟨x, hs⟩ := Option.ne_none_iff_exists'.mp (fun h => hl (nPu.2 h))
     ihave #HR := apply.optReqIs_some _ _ _ _ hs $$ HPu
     have hk : dispatchKind rq = .put := by simp [dispatchKind, zClusterVersionSet, zClusterMemberAttrSet, zDowngradeInfoSet, zDowngradeVersionTest, zRange, hs]
+    have hns : ¬ apply.claimSkips cl rq true := apply.not_claimSkips_kind (by rw [hk]; decide)
+    ihave #Hcp := apply.certPreW_unguard E c rq log _ hns $$ Hcp
     have hok := Hok.1
     simp only [rqOk, hk] at hok
     ihave ⟨Hmp, Hrt⟩ := apply.kvOwnPre_mPre E c _ info log Pre Q Post $$ [$Hkv $Hres]
@@ -769,7 +792,7 @@ theorem apply.uberApplier.dispatch.wp_kvL [HasExt clockExt]
       iframe HR
       iexists Lm
       isplitr
-      · ipureintro; exact fun ⟨oc, hX, hne⟩ => hwL Lm HLm ⟨oc, by simp only [apply.kvOutL, hk]; exact ⟨x, hs, hX⟩, hne⟩
+      · ipureintro; exact fun ⟨oc, hX, hne⟩ => hwL Lm hns HLm ⟨oc, by simp only [apply.kvOutL, hk]; exact ⟨x, hs, hX⟩, hne⟩
       iframe HcpK Hmp
     iunfold apply.kvPostFL at Hpost
     icases Hpost with ⟨%oc, %Hst0, Hans, ⟨%Lk, %Hex, Hkv⟩, Hres, HPP, #Hcls, -⟩
@@ -790,6 +813,8 @@ theorem apply.uberApplier.dispatch.wp_kvL [HasExt clockExt]
     obtain ⟨x, hs⟩ := Option.ne_none_iff_exists'.mp (fun h => hl (nDe.2 h))
     ihave #HR := apply.optReqIs_some _ _ _ _ hs $$ HDe
     have hk : dispatchKind rq = .deleteRange := by simp [dispatchKind, zClusterVersionSet, zClusterMemberAttrSet, zDowngradeInfoSet, zDowngradeVersionTest, zRange, zPut, hs]
+    have hns : ¬ apply.claimSkips cl rq true := apply.not_claimSkips_kind (by rw [hk]; decide)
+    ihave #Hcp := apply.certPreW_unguard E c rq log _ hns $$ Hcp
     have hok := Hok.1
     simp only [rqOk, hk] at hok
     ihave ⟨Hmp, Hrt⟩ := apply.kvOwnPre_mPre E c _ info log Pre Q Post $$ [$Hkv $Hres]
@@ -803,7 +828,7 @@ theorem apply.uberApplier.dispatch.wp_kvL [HasExt clockExt]
           apply.leaseExactL_other T rq log oc (by rw [hk]; decide) (by rw [hk]; decide)⟩) $$ Hcp
       iframe HR HcpK Hmp
       iexists T; ipureintro
-      exact fun ⟨oc, hX, hne⟩ => hwL T (fun _ => rfl) ⟨oc, by simp only [apply.kvOutL, hk]; exact ⟨x, hs, hX⟩, hne⟩
+      exact fun ⟨oc, hX, hne⟩ => hwL T hns (fun _ => rfl) ⟨oc, by simp only [apply.kvOutL, hk]; exact ⟨x, hs, hX⟩, hne⟩
     iunfold apply.kvPostFL at Hpost
     icases Hpost with ⟨%oc, %Hst0, Hans, ⟨%Lk, %Hex, Hkv⟩, Hres, HPP, #Hcls, -⟩
     ihave ⟨%HLk, Hkv, HLt⟩ := apply.kvOwnAt_ltHalf E _ Lk T $$ [$Hkv $HLt]
@@ -823,6 +848,8 @@ theorem apply.uberApplier.dispatch.wp_kvL [HasExt clockExt]
     obtain ⟨x, hs⟩ := Option.ne_none_iff_exists'.mp (fun h => hl (nTx.2 h))
     ihave #HR := apply.optReqIs_some _ _ _ _ hs $$ HTx
     have hk : dispatchKind rq = .txn := by simp [dispatchKind, zClusterVersionSet, zClusterMemberAttrSet, zDowngradeInfoSet, zDowngradeVersionTest, zRange, zPut, zDeleteRange, hs]
+    have hns : ¬ apply.claimSkips cl rq true := apply.not_claimSkips_kind (by rw [hk]; decide)
+    ihave #Hcp := apply.certPreW_unguard E c rq log _ hns $$ Hcp
     have hok := Hok.1
     simp only [rqOk, hk] at hok
     obtain ⟨tw, htw⟩ : ∃ tw, rq.txnW = some tw := by
@@ -847,7 +874,7 @@ theorem apply.uberApplier.dispatch.wp_kvL [HasExt clockExt]
         iexists Lm
         isplitr
         · ipureintro
-          exact ⟨fun ⟨oc, hX, hne⟩ => hwL Lm HLm ⟨oc, by simp only [apply.kvOutL, hk]; exact ⟨tw, htw, hX⟩, hne⟩,
+          exact ⟨fun ⟨oc, hX, hne⟩ => hwL Lm hns HLm ⟨oc, by simp only [apply.kvOutL, hk]; exact ⟨tw, htw, hX⟩, hne⟩,
             (hok x hs).2.2.1⟩
         iframe HcpK Hmp
       ipureintro; exact htw
@@ -900,6 +927,8 @@ theorem apply.uberApplier.dispatch.wp_kvL [HasExt clockExt]
       -- the apply thread's claim tie (ghost, steps 2/3/5)
       sorry
     have hc0 : rq.leaseRevokeClaim = W64 0 := Classical.byContradiction hcl
+    have hns : ¬ apply.claimSkips cl rq true := apply.not_claimSkips_claim0 hc0
+    ihave #Hcp := apply.certPreW_unguard E c rq log _ hns $$ Hcp
     have hd : decide (rq.leaseRevokeClaim = W64 0) = true := decide_eq_true hc0
     simp only [hd, Bool.not_true]
     wp_auto
@@ -917,7 +946,7 @@ theorem apply.uberApplier.dispatch.wp_kvL [HasExt clockExt]
       iframe
       iframe #
       ipureintro
-      exact ⟨hok.1, fun ⟨oc, hX, hne⟩ => hwL T (fun _ => rfl) ⟨oc, by simp only [apply.kvOutL, hk]; exact ⟨x, hs, hX⟩, hne⟩⟩
+      exact ⟨hok.1, fun ⟨oc, hX, hne⟩ => hwL T hns (fun _ => rfl) ⟨oc, by simp only [apply.kvOutL, hk]; exact ⟨x, hs, hX⟩, hne⟩⟩
     iunfold apply.kvPostFL at Hpost
     icases Hpost with ⟨%oc, %Hst0, ⟨Hans, HRa⟩, Hkv, Hres, HPP, #Hcls, -⟩
     ihave Hkv := apply.kvOwn_of_atP E _ _ $$ Hkv

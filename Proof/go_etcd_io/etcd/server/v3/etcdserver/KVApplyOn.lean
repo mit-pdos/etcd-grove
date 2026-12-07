@@ -213,6 +213,17 @@ theorem crevOf_applyStepOn (γk : KVNames) (A : List EntryModel) (m : EntryModel
     · have h1 := (hok hk).2.2; have h2 := h.1; rw [h1] at h2; cases h2
     · rw [h.2]; exact (apply.dispatchCrev_nonCmp _ _ _ _ hk).symm
 
+/-- (Lease timing S5 stage B, ledger 2026-12-07) **The compaction revision after a skipped claimed revocation**
+(`crevOf_applyStepOn`'s skip case): `dispatch` changes nothing, and a revocation moves no compaction revision. -/
+theorem crevOf_skipOn (γk : KVNames) (A : List EntryModel) (m : EntryModel) (rq : apply.IRRModel)
+    (x : apply.ApplyKV) (ht : m.typ = W32 0) (hd : m.data ≠ []) (hdec : apply.irrDecode m.data = some rq)
+    (hv : decide (uint.Z γk.c0 < uint.Z m.index) = true) (hk : apply.dispatchKind rq = .leaseRevoke)
+    (hch : x.chain = γk.ch0) (hcr : x.crev = crevOf γk A) : x.crev = crevOf γk (A ++ [m]) := by
+  rw [crevOf_snoc, ← hcr, ← hch]
+  unfold kvCrevEntry
+  rw [if_pos ht, if_neg hd, hdec, hv]
+  exact (apply.dispatchCrev_nonCmp _ _ _ _ (by rw [hk]; decide)).symm
+
 /-- `crevOf_applyStepOn` at `applyEntryNormal`'s step (`entryStep`), above the start's index. -/
 theorem crevOf_entryStepOn (γk : KVNames) (A : List EntryModel) (m : EntryModel) (x x' : apply.ApplyKV)
     (out : apply.ApplyOut) {cl : w64}

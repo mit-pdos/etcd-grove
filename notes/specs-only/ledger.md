@@ -8,6 +8,55 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-07: the latest-state KV triples' certificate and window premises are guarded by the claim (`¬ apply.claimSkips cl rq v3`): a skipped claimed revocation's certificate is unprovable with auth on (lease timing S5 stage B, the claim tie; closes the auth-on skip `sorry` of `EtcdServer__applyEntryNormal.lean`)
+
+- **Spec.** Four triples: `apply.Apply.kvSpecL` and `apply.uberKVC` (`apply/ApplyFnKVL.lean`),
+  `apply.uberApplier.Apply.kvSpecL` (`apply/ApplyKVL.lean`) and `apply.uberApplier.dispatch.kvSpecL`
+  (`apply/DispatchKVL.lean`). In each, the certificate premise
+  `certPreVW v3 E c rq log (kvOutLT … T)` becomes `certPreVW v3 E c rq log (fun oc => ¬ claimSkips cl rq v3 ∧
+  kvOutLT … T oc)` (the outcome filter: the certificates of the outcomes of a request the claim `cl` does not skip),
+  and the window premise `E.lg = true → winTgtL …` becomes `E.lg = true → ¬ claimSkips cl rq v3 → winTgtL …`.
+  Nothing else changes; the posts are unchanged. The fourth triple, `dispatch.kvSpecL`, was not in the first
+  proposal: it was added because `uberApplier.Apply.wp_kvL` forwards its two premises to it unchanged, so guarding the
+  other three alone leaves their skip case short of `dispatch`'s precondition (the same defect one level down).
+  New lemmas: `apply.certPreVW_guard` (an unguarded certificate gives the guarded one, for the callers),
+  `apply.certPreW_unguard` (the guarded one at a request the claim does not skip gives the unguarded one, for
+  `dispatch.wp_kvL`'s arms: put, delete, transaction, revocation with claim `0`).
+- **Defect.** With auth on, a claimed revocation the apply thread's claim skips (`claimSkips (kvClaim γr.kv A) rq true`,
+  equivalently `revokeSkipped`) cannot be given these premises. `certPreW` asks `E.Nx (oc.logAfter log)` for every
+  outcome the chain and `kvOutLT` admit, and for a revocation that includes `.applied (revokeLog log id) false`
+  (`backendStep`; `leaseExactL` constrains no revocation). `E.Nx = kvNxOn` certifies only `kvModel A'` of a committed
+  prefix `A'`, and the model masks the skipped entry (`kv_applied_step_on` at `maskEntry`: the log after it is
+  `log`), so the revoked log is the model of no committed prefix whenever the lease still has keys, which is
+  reachable (a primary's claimed revocation superseded by the next primary's claim before it applies). `winTgtL`
+  fails the same way: the entry's window targets the masked log's items. With auth off the log is lease-free and
+  `revokeLog` keeps it, which is why the auth-off skip case closed.
+- **Evidence.** The auth-on skip case of `EtcdServer__applyEntryNormal.lean` (the `sorry` under
+  `by_cases hrs : revokeSkipped …`); `certPreW` (`apply/AuthApplyLatest.lean`), `kvNxOn` (`KVApplyOn.lean`),
+  `backendStep`'s revocation case (`apply/Chain.lean`). Precedent: the entry of 2026-11-15 ("the latest track's
+  certificate premise for a leased put or transaction -- unprovable at a dead lease"), fixed by narrowing the
+  certificate's outcome filter (`kvOutLT`'s `leaseExactL`); this narrows it the same way. The guard matches the code:
+  `uber_applier.go`'s `dispatch` checks the claim (`LeaseRevokeClaim != 0 && !LeaseClaimCurrent(...)`, answering
+  `ErrNotPrimary`) before calling the applier chain, so a skipped revocation reaches no backend and needs no
+  certificate or window; `dispatch.wp_kvL`'s claimed-revocation arm is that path (still the claim-tie `sorry`).
+- **Cone.** `defcone.py uberKVC kvSpecL` (the session's scripts): `uberKVC` is in `Serve_dist`'s cone
+  (`srvUberOn` → `srvKVInvsM` → `srvReadFieldsAtM` → `isServerReadM` → `memberUpOn`, `memberUpOnL`, `srvBuiltG`,
+  `specG_dist`, `specGAt`, `specGAtA`, `specCanon`, `srvPeerServeOk`, `carried`: `ServeDist.lean`,
+  `NewServerDist.lean`, `ServeDistCanonical.lean`, `ServeDistR.lean`, `NewPeerHandlerDist.lean`, the dist
+  `TopLevelRobustness.lean`, `remoteWriters.lean`); the three `kvSpecL` abbrevs reach no dist statement. The change
+  weakens a precondition of a triple `uberKVC` asserts (the method's contract), so `Serve_dist` asks less of its
+  environment: the safe direction. It extends the fold item's `Serve_dist` change set (coordinator-E #90
+  7469105213, item 4, as the entries below).
+- **Change (before → after).** As above. Consumers repaired: `dispatch.wp_kvL` (the window lemma `hwL` takes the
+  guard's fact; each KV arm unguards its certificate), `applyEntryNormal`'s two `Apply_kvSpecL_win` calls (the KV and
+  revocation arms: `certPreVW_guard`, the window's extra argument ignored); `Apply_kvSpecL_win` restated with
+  `kvSpecL`. The auth-on skip case is proved: the model step at the masked entry (`kv_applied_step_on`, the state
+  kept), the call with both premises vacuous, `.rejected .notPrimary` with `x' = x` (`applyStepCl_skip`), new
+  `srvRestT_applySkip` (`RestOn.lean`, the table kept: `appliedTableM_true_snoc` at `maskEntry`) and `crevOf_skipOn`
+  (`KVApplyOn.lean`), `applyResultIs_notNoSpace_skip` reused.
+- **Decision.** approved: coordinator (this session's coordinator, 2026-12-07; the fourth triple approved on the
+  same terms: precondition-only, in no dist cone).
+
 ## 2026-12-07: `entryStep` (and `batchStep`, `entriesStep`) state the apply step at the apply thread's claim (`applyStepCl`), and the waiter's result predicates (`resultIsW`, `resultIsWOn`, `resPostM`, `resultIsM`) at some claim (`applyStepW`): a skipped claimed revocation satisfied neither (lease timing S5 stage B, the claim tie; the "Open" of the entry below: closed with auth off, the auth-on skip case still `sorry`)
 
 - **Spec.** (1, the apply thread) `entryStep` (`InvApplier.lean`) gains a first argument `cl : w64` and states
@@ -230,6 +279,8 @@ One entry per defect, newest first, in this format:
   as every `KVNames` is built (`c0 = 0`, `log0 = [[], []]`; a restart keeps the cluster's names), so `KVNames`
   gains no field. `kvModel_eqv` holds again: above `c0` the mask reads only an entry's type and data, a masked
   entry is a filler, so the mask commutes with `opsOf` (`opsOf_claimMaskFrom`, `KVLemmas.lean`).
+- **Review.** coordinator-E approved `lease-fix3` at `f8de9a71d4` (#90 7473742157); the pin stays. The e2e lease
+  filter matched no tests; the S4 e2e reproductions are the e2e coverage.
 
 ## 2026-12-07: `EtcdServer.LeaseHandler.spec` cannot be proved against the fix's handler: its route need (`levelTok 0`) has no read-loop reader slot for the server's `leaseRenewAsPrimary`/`leaseTimeToLiveAsPrimary`, and it lacks `isServerReqM`; leasehttp's handler functions become generic in the per-request resource (`renewFnOk X`, `ttlFnOk X`, `leaseHandlerOk X`), lent under a later (lease timing S5 stage B, #90; branch `lease-s5b/2026-12-06`)
 

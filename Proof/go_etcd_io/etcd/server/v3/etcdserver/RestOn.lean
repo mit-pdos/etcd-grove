@@ -569,6 +569,41 @@ theorem srvRestT_applyR (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryMod
     ipureintro; exact leaseTTLsGeReq_sub (hfb hlg) hsub
   iapply srvReqs_sub E _ _ hsub $$ HQ
 
+open Iris.ProofMode in
+/-- (Lease timing S5 stage B, ledger 2026-12-07) **`srvRestT` one entry later, a skipped claimed revocation**
+(`srvRest_applySkip`'s counterpart at a table `T`): `dispatch` answers it `ErrNotPrimary` (`.rejected .notPrimary`),
+changing nothing; the live set, the rest buckets and the table stay. -/
+theorem srvRestT_applySkip (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) (m : EntryModel)
+    (rq : apply.IRRModel) (sk : Bool) (f : w64 → w64) (T : LeaseTable)
+    (ht : m.typ = W32 0) (hd : m.data ≠ []) (hdec : apply.irrDecode m.data = some rq)
+    (hv3 : true = decide (uint.Z γr.kv.c0 < uint.Z m.index))
+    (hr : revokePropOk E.lm rq)
+    (hfb : E.lg = true → leaseTTLsGeReq T f) :
+    srvGrantIf E ∗ srvReqsIf E T ∗
+      apply.ltHalf E (apply.revokeIdsA rq true (.dispatched (.rejected .notPrimary) sk) (srvIds E T.ids)) ∗
+      E.RO (apply.revokeRestA (srvIds E T.ids) rq true (.dispatched (.rejected .notPrimary) sk)
+        (apply.restOut rq true (.dispatched (.rejected .notPrimary) sk) (apply.restLeasesWith f (srvIds E T.ids)
+          (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A))))) ∗
+      srvEver E (A ++ [m]) ⊢
+      srvRestT E γr T (A ++ [m]) := by
+  have hk := hr.2.1
+  have hlg : E.lg = true := apply.AEnv.lg_true_of_lm (by rw [hr.1]; decide)
+  have hnc := dispatchKind_leaseRevoke_noCluster rq hk
+  have hra : ∀ r, apply.restAfter rq true r = r := fun r => apply.restAfter_other rq true r hnc.1 hnc.2
+  have hre : restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ (A ++ [m])) =
+      restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A) := by
+    rw [← List.append_assoc, restModel_append, restEntry_normal _ _ rq _ ht hd hdec, ← hv3, hra]
+  simp only [apply.revokeIdsA, apply.revokeRestA, apply.revokeIds_rejected, apply.revokeRest_rejected,
+    apply.restOut, hra]
+  unfold srvRestT srvRestAt srvGrantIf srvIds srvReqsIf
+  simp only [hlg, ↓reduceIte]
+  rw [hre]
+  iintro ⟨#HG, #HQ, HL, HR, HU⟩
+  iframe HL HG HU HQ
+  iexists f
+  iframe HR
+  ipureintro; exact hfb hlg
+
 end leaseArm
 
 section leaseNoSpace
