@@ -396,3 +396,35 @@ The only addition is a Go test, `TestWellFormedLeaseIds` (`examples/etcd/dist/di
 offline (token `lt15`, ids `36cd8350ed2321db`, `4dfbf07e8741a1db`). The test checks that these ids equal the ones
 etcd's own cluster computes from the initial-cluster string. LeaseTiming is refused ("member ids"); putget is
 accepted. There is no driver or Lean change.
+
+## Phase 7 (2026-12-07): no re-grant; `renew` stopped on the wall-clock fallback
+
+**The re-grant case closes.** No id is granted twice in a run. The log's revocable grant ids have no repeat
+(`kvGrantIds`' `U.Nodup` with `kvPfxOk`, `InvRequest.lean:841`; `U` from `idutil`'s `IdIssue` record; the 15-bit
+prefixes apart by `leaseIdsApart`). So every grant is the id's ordinal 0.
+
+`keepAliveOnce.law` (`ClientLaws.lean`) now takes the caller's `revokeTok Γ L g` and gives it back in every arm. Its
+success arm is `validUntil Γ L g (promiseUntil τ0 t)` (was `∃ g', … ∗ (⌜g' = g⌝ ∨ grantEnded Γ L g)`). The right is
+needed in the pre because `g' = g` is false for a `g` no grant minted. `revoke.law`'s text is unchanged; its
+re-grant caveat is discharged. The ledger records this under decision 1's "No re-grant" (the 2026-12-07 change set),
+with the server-side obligation: stage B's authority mints `rt L g` and allocates `lp L g` exactly at the log's
+grants.
+
+**`cache.renew` is not provable as specified: not done.** The spec says it never panics, but in the model it can.
+- *The wall-clock fallback.* Go's `Before` compares monotonic readings only when both times carry one; otherwise it
+  compares wall clocks. The clock extension's wall clock is arbitrary (`Ext/Clock/Impl.lean`), and `time.Now` drops
+  the monotonic reading when the wall clock is outside Go's window (1885 to 2157). `time.Now.atomicSpec` accordingly
+  says nothing of `hasMono`. So after a not-found reply, `time.Now().Before(e.deadline)` may compare wall clocks and
+  be true, and assertion 2 panics in the model. On Linux it is reachable too. Set the wall clock past 2157, acquire
+  (the deadline has no monotonic reading), then set the clock back and let the lease expire: `renew` panics, and
+  `get` serves its cached value while the wall-clock comparison says the deadline is ahead (a stale read). It is also
+  reachable through a deadline far in the future on the wall clock, with real time far ahead of it.
+- *`Time.Add` has no value spec* (Perennial's `time.Time.Add.spec`: post `True`), so `guaranteed.spec` says nothing
+  of the deadline `d`. The success arm's new `deadlineOk` cannot be shown. In Go, `Add` also drops the monotonic
+  reading when `t0.ext + d` overflows int64, which the model allows.
+- *The pairwise drift* (the task's one expected gap) is the third.
+
+Options, to decide: (a) a driver fix that does not rely on the wall-clock fallback, so the property is checked only
+on monotonic readings (Go cannot test for a monotonic reading directly; `t != t.Round(0)` can); (b) a trusted
+restriction of the clock extension's wall clock, which Linux does not give (the wall clock can be set to 2200); (c)
+specs of `Time.Add` and `time.Now` with their monotonic results, in Perennial.

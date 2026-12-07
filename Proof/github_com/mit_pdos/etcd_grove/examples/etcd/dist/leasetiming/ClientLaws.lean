@@ -15,10 +15,11 @@ and decision 1, and the 2026-12-06 entry below it):
 
 The promises and the revoke right are per grant (`validUntil Γ L g X`, `revokeTok Γ L g`; phase-2 decision 1,
 2026-12-07): `g` is the ordinal of the grant among the cluster's grants of the id `L` (`LeaseValidUntil.lean`), which
-`Grant`'s success names (an existential: the client cannot observe it), since etcd grants an id again once its lease
-is gone. `KeepAliveOnce` and `Revoke` name only the id: what they say of a grant `g` is stated for any `g` the caller
-names (its own, in the workload). The remaining hazard (an id re-granted while an earlier grant's holder still acts on
-it by id) is the docstrings' of `keepAliveOnce.law` and `revoke.law`.
+`Grant`'s success names (an existential: the client cannot observe it). `KeepAliveOnce` and `Revoke` name only the
+id, and take the caller's right `revokeTok Γ L g`, so they speak of the caller's grant `g`. No id is granted twice in a
+run (the 2026-12-07 ledger entry's decision 1, "No re-grant"): the log's revocable grant ids have no repeat
+(`kvGrantIds`' `U.Nodup` with `kvPfxOk`, `InvRequest.lean`; `idutil`'s `IdIssue` record across a member's boots,
+`leaseIdsApart` for the 15-bit prefix), so the id's live grant, if any, is the right's grant `g`.
 
 Not here (stopped, #90: with auth off at `.revocable` no client KV update is satisfiable today): the leased
 `txn.Commit` (law (a)) and the `own/k` law (law (e)).
@@ -66,8 +67,7 @@ instance realTimeLbO_persistent (oτ : Option Rat) : Persistent (realTimeLbO (GF
   cases oτ <;> unfold realTimeLbO <;> infer_instance
 
 /-- **Grant `g` of lease `L` has ended, for a holder of its revoke right**: a client holding `revokeTok Γ L g` (so no
-client revoked that grant) learns that every promise of the grant has passed. `KeepAliveOnce`'s not-found arm, and
-its success arm when the id's live grant is a later one. -/
+client revoked that grant) learns that every promise of the grant has passed. `KeepAliveOnce`'s not-found arm. -/
 def grantEnded (Γ : DistView) (L : w64) (g : Nat) : IProp GF :=
   iprop(revokeTok Γ L g -∗ □ ∀ X : Rat, validUntil Γ L g X -∗ realTimeLb X)
 
@@ -97,17 +97,13 @@ abbrev grantPromise.law : Prop :=
         revokeTok Γ m.id g) ∨
       ⌜err ≠ GoInterface.nil ∧ resp = null⌝) }}
 
-/-- **(c) `(*lessor).KeepAliveOnce(ctx, L)` at the view** (the ledger's 2026-12-06 text, with decision 1). The caller
-read its clock before sending (`realTimeLb τ0`). Go's `KeepAliveOnce` retries until a reply or a halting error, and
-turns a reply of TTL `≤ 0` into `ErrLeaseNotFound` with the reply. The request names only the id; the law speaks of
-any grant `g` of it the caller names (its own). So: a reply of TTL `t > 0`, no error, and the id's live grant `g'`
-promised until `promiseUntil τ0 t`, which is `g` or else `g` has ended (`grantEnded`: the reply renewed a later grant
-of the id, possible only if the id was granted again after `g` expired); or a reply of TTL `t ≤ 0` with an error, and
-grant `g` has ended (no grant of the id is live, so none of `g`'s promises outlives it unless a client revoked `g`, which
-the holder of its right excludes); or an error and no reply. The wand consumes the right, as the ledger's text; the
-workload drops ownership there anyway. (The success arm's `g' ≠ g` case is the re-grant hazard: the workload's
-`renew` then believes it still owns its key under a grant another client holds; its proof needs the case excluded,
-`notes/lease-timing-scw-proof.md`, "Per-grant rights".) -/
+/-- **(c) `(*lessor).KeepAliveOnce(ctx, L)` at the view** (the ledger's 2026-12-06 text, with decision 1 and its "No
+re-grant"). The caller read its clock before sending (`realTimeLb τ0`) and holds the right of its grant `g` of `L`,
+which it gets back. Go's `KeepAliveOnce` retries until a reply or a halting error, and turns a reply of TTL `≤ 0` into
+`ErrLeaseNotFound` with the reply. So: a reply of TTL `t > 0`, no error, and grant `g` promised until
+`promiseUntil τ0 t` (no id is granted twice, so the renewed grant is the right's); or a reply of TTL `t ≤ 0` with an
+error, and grant `g` has ended (`grantEnded`: no grant of the id is live, so none of `g`'s promises outlives it unless a
+client revoked `g`, which the holder of its right excludes); or an error and no reply. -/
 abbrev keepAliveOnce.law : Prop :=
   ∀ [π : NetProtoGS] (cl lp : Loc) (eps : List GoString) (V : WEnv GF) (Γ : DistView) (M : w64 → Prop)
     (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (L : w64) (g : Nat) (τ0 : Rat),
@@ -115,23 +111,21 @@ abbrev keepAliveOnce.law : Prop :=
   Γ.auth = false →
   (∀ a b : w64, Γ.ls a = Γ.ls b → a = b) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗
-      leaseClientAtL cl lp eps V Γ M ∗ ctxOk ctx cd ∗ ctxErrClient ctx cd ∗ realTimeLb τ0 }}
+      leaseClientAtL cl lp eps V Γ M ∗ ctxOk ctx cd ∗ ctxErrClient ctx cd ∗ realTimeLb τ0 ∗ revokeTok Γ L g }}
     (App (App (Val (lp @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.lessor.ty @!! go!"KeepAliveOnce"))
       (Val #(GoInterface.ok ctx))) (Val #L))
-  {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗
+  {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ revokeTok Γ L g ∗
       ((⌜resp ≠ null⌝ ∗ ∃ t : w64,
         structFieldRef go_etcd_io.etcd.client.v3.LeaseKeepAliveResponse go!"TTL" resp ↦□ t ∗
-        ((⌜err = GoInterface.nil ∧ 0 < sint.Z t⌝ ∗ ∃ g' : Nat, validUntil Γ L g' (promiseUntil τ0 t) ∗
-            (⌜g' = g⌝ ∨ grantEnded Γ L g)) ∨
+        ((⌜err = GoInterface.nil ∧ 0 < sint.Z t⌝ ∗ validUntil Γ L g (promiseUntil τ0 t)) ∨
          (⌜err ≠ GoInterface.nil ∧ sint.Z t ≤ 0⌝ ∗ grantEnded Γ L g))) ∨
       ⌜err ≠ GoInterface.nil ∧ resp = null⌝) }}
 
 /-- **(d) `(*lessor).Revoke(ctx, id)`, auth off, revocable mode** (the ledger's proposed `Lease_RevokeLive_dist`, change
 (2), with `R := revokeTok Γ id g`): the caller's update of the KV by the revocation (`kvAu1`, boxed: the client may send
 it more than once), and the revoke right of the caller's grant `g` of `id`, consumed (the right goes with the
-revocation). The request names only the id: the law is sound only if the id's live grant, if any, is `g` when the
-revocation applies, which a re-grant of the id after `g` expired breaks (the revocation would end another client's
-grant `g'` before its promises; open, `notes/lease-timing-scw-proof.md`, "Per-grant rights"). `nil` and the reply,
+revocation). The request names only the id; no id is granted twice (decision 1's "No re-grant"), so the id's live
+grant, if any, is `g` when the revocation applies, and the revocation ends no other client's grant. `nil` and the reply,
 and the update's result at the state it fired at; or an error and no reply. A client revoking a lease it did not grant
 (Go allows it; no workload of ours does) is outside what this law covers: it holds no right to give. The KV update in the
 pre is the blocked part (#90: no client KV update is satisfiable at auth off/`.revocable` today); the workload's

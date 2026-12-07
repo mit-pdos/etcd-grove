@@ -175,6 +175,30 @@ One entry per defect, newest first, in this format:
   owns its key. In etcd a re-grant of a server-chosen id needs an id collision (`idutil`'s generator: member id's low
   16 bits, a millisecond timestamp, a counter), not excluded by any proved fact. To decide: a server-side premise
   (ids never granted twice), or accept the hazard as a named assumption.
+  **No re-grant (2026-12-07; coordinator's decision, phase 7 of the lease-timing proof): the hazard is closed.** No
+  id is granted twice in a run, from facts the model already has. The log's revocable grant ids are `U` masked, with
+  `U.Nodup` and the grant prefixes distinct after the mask (`kvGrantIds`, `kvPfxOk`, `InvRequest.lean:841`). `U` comes
+  from `idutil`'s trusted `Next` model (`idIssueExt`'s `IdIssue` record: distinct across a member's boots), and the
+  members' 15-bit prefixes are apart (`leaseIdsApart`, `WellFormed`'s condition 3, `lmOf_revocable_apart`). No new
+  axiom. So every grant of an id is its ordinal 0, and the id's live grant, if any, is the one whose right the caller
+  holds.
+  *Before → after* (`leasetiming/ClientLaws.lean`):
+  - `keepAliveOnce.law`'s pre gains `revokeTok Γ L g`, and every arm of its post gives the right back
+    (`levelTok 0 ∗ revokeTok Γ L g ∗ …`).
+  - Its success arm `∃ g', validUntil Γ L g' (promiseUntil τ0 t) ∗ (⌜g' = g⌝ ∨ grantEnded Γ L g)` becomes
+    `validUntil Γ L g (promiseUntil τ0 t)`.
+  - Its not-found arm `grantEnded Γ L g` is unchanged (the caller applies it with the returned right).
+  - `revoke.law`: text unchanged, as it already consumes `revokeTok Γ id g`. Its "sound only if the live grant is `g`"
+    caveat is discharged by the same fact.
+  *Why the right is in the pre*: `g' = g` is false for a `g` that no grant minted. Holding `revokeTok Γ L g` shows that
+  grant `g` of `L` happened, because stage B mints `Γ.rt L g` only at the apply of the id's `g`-th grant. With no
+  repeat, that grant is the id's only one.
+  *Server-side obligation* (stage B, with its per-grant `lp`/`rt` authority): the authority mints `rt L g` and
+  allocates `lp L g` exactly at the log's grants, which `kvGrantIds` lists without repeat. A client-held
+  `revokeTok Γ L g` is then the live grant's right, and the lessor's renewal of `L` extends `Γ.lp L g`'s promise list.
+  Today's `kvGrantIds` speaks of the log's ids only, not of the ghost names, so the link from a held right to the
+  log's grant is stage B's to state with its authority. Nothing proved changes: the laws are hypotheses of the
+  workload's proofs, and no proof uses `keepAliveOnce.law` yet.
 - **Trust point.** `etc/tcb-collections/lease-timing.txt`: `nomention validUntil` and `nomention revokeTok`, each
   with `allow-mention etcd_dist.Serve_dist.wp_proof`: once (2) and (3) land, `Serve_dist`'s mentions (through
   `etcdSvc`: Grant's promise and minted right, Revoke's consumed right) are the change set's one remaining trust
