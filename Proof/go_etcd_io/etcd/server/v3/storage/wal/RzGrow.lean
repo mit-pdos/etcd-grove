@@ -374,7 +374,7 @@ theorem crashOkA_rzLandG {C : WalCodec} {Mr : WalMarshal} {d : WalDur}
     CrashOkA C Mr d (tailLay lay pre (rzLandG g0 tr tg w n zs) lay.wr) alt cl k := by
   have hbs := rzSeg_bs_of_le (tr := tr) (n := n) hlen (show g0.om.size ≤ tg by omega)
   obtain ⟨t, ht⟩ := segBytesX_rzLandG (tr := tr) (n := n) hlen hgrow hw hzl hzf hzs
-  refine crashOkA_same hnd hs rfl rfl rfl rfl rfl rfl rfl (fun fo h => ?_) ?_ (fun b hb => ?_)
+  refine crashOkA_same hnd hs rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl (fun fo h => ?_) ?_ (fun b hb => ?_)
     hok
   · rw [hbs]; exact fileCrashedR_rzLandG hlen hgrow hw hzl hzs h
   · rw [← ht, List.length_append]; omega

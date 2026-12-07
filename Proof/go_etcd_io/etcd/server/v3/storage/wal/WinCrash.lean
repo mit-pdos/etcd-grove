@@ -61,6 +61,7 @@ theorem crashOkA_same {C : WalCodec} {Mr : WalMarshal} {d : WalDur}
     (hs1 : lay1.segs = pre ++ [g1]) (hs2 : lay2.segs = pre ++ [g2]) (hino : g2.ino = g1.ino)
     (hjr : lay2.jr = lay1.jr) (hnm : lay2.nm = lay1.nm) (hj : lay2.j = lay1.j)
     (hcuts : lay2.cuts = lay1.cuts) (hfirst : lay2.first = lay1.first)
+    (hz0 : lay2.z0 = lay1.z0) (hold : lay2.old = lay1.old) (htgt : lay2.tgt = lay1.tgt)
     (hfc : ∀ fo, FileCrashedR g2.om [(0, DFrac.own (1 : Qp).half, g2.bs)] fo →
       FileCrashedR g1.om [(0, DFrac.own (1 : Qp).half, g1.bs)] fo)
     (hlen : (segBytesX g1).length ≤ (segBytesX g2).length)
@@ -95,7 +96,9 @@ theorem crashOkA_same {C : WalCodec} {Mr : WalMarshal} {d : WalDur}
         fun b _ => rfl⟩
     · exact ⟨segBytesX g2, by rw [← hino]; exact segBytesOf_mem hnd2 hg2, hlen, hcand⟩
   rcases hok m' fo hr hf1 hn1 hw1 with h | ⟨la, hla, h⟩
-  · left; exact crashTo_congr_lay hjr hnm hj hcuts hfirst hinos h
+  · left
+    have h' := crashTo_congr_lay hjr hnm hj hcuts hfirst hinos h
+    rwa [← crashTgt_congr hz0 hold htgt hcuts] at h'
   · right; exact ⟨la, hla, h⟩
 
 end win

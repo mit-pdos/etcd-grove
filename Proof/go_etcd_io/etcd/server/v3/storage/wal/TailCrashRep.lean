@@ -1083,7 +1083,8 @@ theorem crashTo_tailR {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {d : WalDur} 
     (hg : lay.segs.getLast? = some g) (hR : RepOld lay)
     (hS : (segStream C Mr d lay.cuts lay.cuts.length).length = lay.wr)
     (m0 : Nat) (hm0 : segStart lay.cuts lay.cuts.length ≤ m0)
-    (h0 : CrashTo C Mr { d with m := m0 } lay m' fo0) (hfo : ∀ i, i ≠ g.ino → fo0 i = fo i)
+    {T0 : List (WalOpG WalEnt) → WalRec → Prop}
+    (h0 : CrashTo C Mr { d with m := m0 } lay m' fo0 T0) (hfo : ∀ i, i ≠ g.ino → fo0 i = fo i)
     (himg : ∀ f, fo g.ino = some f →
       lay.wr ≤ f.size ∧ f.size ≤ (segBytesX g).length ∧
       (∀ b, b < lay.wr → f.cache b = (segStream C Mr d lay.cuts lay.cuts.length).getD b 0) ∧
@@ -1132,7 +1133,7 @@ theorem crashTo_tailR {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {d : WalDur} 
     cases hg''
     change segStream C Mr d lay.cuts lay.cuts.length <+: imgOf (fo g.ino) ∧ PendStopW C Mr
       (imgOf (fo g.ino)) (segStream C Mr d lay.cuts lay.cuts.length).length
-        (WalEnc.chainEnd C 0#32 (recsOfSegs C Mr d.metadata (segsOf (histM d) lay.cuts))) recAny
+        (WalEnc.chainEnd C 0#32 (recsOfSegs C Mr d.metadata (segsOf (histM d) lay.cuts))) (crashTgt C Mr d lay d.H)
     have himgf : imgOf (fo g.ino) = f.contents := by simp only [imgOf, hf, Option.map_some, Option.getD_some]
     rw [himgf]
     have hpreS : segStream C Mr d lay.cuts lay.cuts.length <+: f.contents :=
@@ -1220,7 +1221,9 @@ theorem crashTo_tailR {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {d : WalDur} 
     have hP := habs.tailStop (by rw [← hR.1, hS])
     rw [← hR.1, ← hS, hSR, chainEnd_allRecs_split, hR'] at hP
     obtain ⟨es, hfE, hpE, hsE, hrE, hhE, hyE⟩ := hP
-    refine pendStopW_transferB hC (fun _ _ => trivial) (by rw [contents_length]; omega) es _ _ hfE hpE hsE hrE hhE hyE ?_ ?_
+    have hNA : NoAppend C Mr d lay := by unfold NoAppend; rw [hS, hR.1]
+    refine PendStopW.mono (crashTgt_of_old hNA) (pendStopW_transferB hC (fun _ h => .inl h)
+      (by rw [contents_length]; omega) es _ _ hfE hpE hsE hrE hhE hyE ?_ ?_)
     · exact hag
     · intro b hb
       by_cases hbf : b < f.size

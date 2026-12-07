@@ -576,7 +576,7 @@ theorem walRepairFile {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {d : WalDur} 
           rw [hold, recFrames_append, List.length_append, ← hstreamL, chainEnd_chainRecs, ← hz0] at ha
           exact ⟨tornAt_of_pend hC hfE hpE hrE ha, hz0⟩
         · rw [hold, recFrames_append, List.length_append, ← hstreamL, chainEnd_chainRecs, ← hz0]
-          exact hRE
+          exact hRE.mono (fun _ _ => trivial)
         · rw [hold, recFrames_append, List.length_append, ← hstreamL, chainEnd_chainRecs, ← hz0]
           exact hHE
         · rw [hold, recFrames_append, List.length_append, ← hstreamL, chainEnd_chainRecs, ← hz0]

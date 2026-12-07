@@ -49,14 +49,15 @@ theorem newSeg_name (fo : Ino → Option Fs.OsFile) (g : SegG) : (newSeg fo g).n
 
 /-- **The next generation's layout** after a crash keeping the segments from the `q`-th on, the
 last segment's stream `z` bytes long. -/
-def crashLay (fo : Ino → Option Fs.OsFile) (lay : WalLay) (q z : Nat) : WalLay :=
+def crashLay (fo : Ino → Option Fs.OsFile) (lay : WalLay) (q z : Nat) (t : List WalRec) : WalLay :=
   { lay with
     first := lay.first + q
     segs := (lay.segs.drop q).map (newSeg fo)
     old := (lay.segs.getLast?.map (fun g => imgOf (fo g.ino))).getD []
     wr := z
     so := z
-    z0 := z }
+    z0 := z
+    tgt := t }
 
 theorem contents_length (f : Fs.OsFile) : f.contents.length = f.size := by
   simp [Fs.OsFile.contents]
@@ -235,32 +236,32 @@ theorem crashTo_start (C : WalCodec) (Mr : WalMarshal) (d : WalDur) (lay : WalLa
     pur := min d.pur I.length }
   let S := segStream C Mr d' lay.cuts lay.cuts.length
   have hS : S = segStream C Mr { d with H := I } lay.cuts lay.cuts.length := rfl
-  have hold : (crashLay fo lay q S.length).old = f0.contents := by
+  have hold : (crashLay fo lay q S.length (crashTgtR C Mr d lay I)).old = f0.contents := by
     simp [crashLay, hg0, hf0, imgOf]
-  have hmem : ∀ g ∈ (crashLay fo lay q S.length).segs, ∃ g1 ∈ lay.segs.drop q, ∃ f,
+  have hmem : ∀ g ∈ (crashLay fo lay q S.length (crashTgtR C Mr d lay I)).segs, ∃ g1 ∈ lay.segs.drop q, ∃ f,
       fo g1.ino = some f ∧ g = { g1 with om := initMeta f, bs := f.contents.map durB } := by
     intro g hg
     obtain ⟨g1, hg1, rfl⟩ := List.mem_map.1 hg
     obtain ⟨f, hf⟩ := hsome g1 hg1
     exact ⟨g1, hg1, f, hf, newSeg_some hf⟩
-  have hlast' : (crashLay fo lay q S.length).segs.getLast? =
+  have hlast' : (crashLay fo lay q S.length (crashTgtR C Mr d lay I)).segs.getLast? =
       some { g0 with om := initMeta f0, bs := f0.contents.map durB } := by
     simp only [crashLay, List.getLast?_map, List.getLast?_drop, ite_eq_right (show ¬ lay.segs.length ≤ q by omega),
       hg0, Option.map_some, newSeg_some hf0]
-  have hmapIno : (crashLay fo lay q S.length).segs.map (·.ino) = (lay.segs.drop q).map (·.ino) := by
+  have hmapIno : (crashLay fo lay q S.length (crashTgtR C Mr d lay I)).segs.map (·.ino) = (lay.segs.drop q).map (·.ino) := by
     simp only [crashLay, List.map_map]
     exact List.map_congr_left (fun g _ => newSeg_ino fo g)
-  have hmapName : (crashLay fo lay q S.length).segs.map (·.name) = (lay.segs.drop q).map (·.name) := by
+  have hmapName : (crashLay fo lay q S.length (crashTgtR C Mr d lay I)).segs.map (·.name) = (lay.segs.drop q).map (·.name) := by
     simp only [crashLay, List.map_map]
     exact List.map_congr_left (fun g _ => newSeg_name fo g)
-  have hlenSegs : (crashLay fo lay q S.length).segs.length = lay.segs.length - q := by
+  have hlenSegs : (crashLay fo lay q S.length (crashTgtR C Mr d lay I)).segs.length = lay.segs.length - q := by
     simp [crashLay]
   have hcutsLen := habs.cuts.2.2
-  have hne' : (crashLay fo lay q S.length).segs ≠ [] := by
+  have hne' : (crashLay fo lay q S.length (crashTgtR C Mr d lay I)).segs ≠ [] := by
     intro h; have := congrArg List.length h; rw [hlenSegs] at this; simp at this; omega
   have hpreS : S <+: f0.contents := hpre0
   have hSlen : S.length ≤ f0.contents.length := hpreS.length_le
-  refine ⟨d', crashLay fo lay q S.length, ⟨Or.inr ⟨I, segStart lay.cuts (lay.first + q), walImgS_walImg himg,
+  refine ⟨d', crashLay fo lay q S.length (crashTgtR C Mr d lay I), ⟨Or.inr ⟨I, segStart lay.cuts (lay.first + q), walImgS_walImg himg,
     hpur, rfl⟩, himg⟩, rfl, rfl, hent, ?abs, ?fit, rfl, rfl, rfl, ?lastbs, ?sub, ?inos, rfl, ?names, ?tz⟩
   case abs =>
     constructor
@@ -273,11 +274,11 @@ theorem crashTo_start (C : WalCodec) (Mr : WalMarshal) (d : WalDur) (lay : WalLa
     · -- cuts
       refine ⟨fun b hb => walCutPos_of_take (le_segStart_length hsorted b hb) htI (habs.cuts.1 b hb),
         hsorted, ?_⟩
-      show lay.first + q + (crashLay fo lay q S.length).segs.length = lay.cuts.length + 1
+      show lay.first + q + (crashLay fo lay q S.length (crashTgtR C Mr d lay I)).segs.length = lay.cuts.length + 1
       rw [hlenSegs]; omega
     · -- name bound
       intro k g hk
-      have hk' : (crashLay fo lay q S.length).segs[k]? = ((lay.segs.drop q)[k]?).map (newSeg fo) := by
+      have hk' : (crashLay fo lay q S.length (crashTgtR C Mr d lay I)).segs[k]? = ((lay.segs.drop q)[k]?).map (newSeg fo) := by
         simp [crashLay]
       rw [hk', List.getElem?_drop] at hk
       cases hg1 : lay.segs[q + k]? with
@@ -288,7 +289,7 @@ theorem crashTo_start (C : WalCodec) (Mr : WalMarshal) (d : WalDur) (lay : WalLa
         subst hk
         obtain ⟨sq, ix, hn, hix, hb⟩ := habs.nameBound (q + k) g1 hg1
         refine ⟨sq, ix, by rw [newSeg_name]; exact hn, hix, fun hpos => ?_⟩
-        have e : lay.first + (q + k) = (crashLay fo lay q S.length).first + k := by
+        have e : lay.first + (q + k) = (crashLay fo lay q S.length (crashTgtR C Mr d lay I)).first + k := by
           simp only [crashLay]; omega
         rw [← e]
         have := hb (by omega)
@@ -303,7 +304,7 @@ theorem crashTo_start (C : WalCodec) (Mr : WalMarshal) (d : WalDur) (lay : WalLa
       simp [initMeta, contents_length, SegExact]
     · -- intact
       intro k g hk hg
-      have hk' : (crashLay fo lay q S.length).segs[k]? = ((lay.segs.drop q)[k]?).map (newSeg fo) := by
+      have hk' : (crashLay fo lay q S.length (crashTgtR C Mr d lay I)).segs[k]? = ((lay.segs.drop q)[k]?).map (newSeg fo) := by
         simp [crashLay]
       rw [hk'] at hg
       cases hg1 : (lay.segs.drop q)[k]? with
@@ -341,7 +342,7 @@ theorem crashTo_start (C : WalCodec) (Mr : WalMarshal) (d : WalDur) (lay : WalLa
           subst hx
           unfold ByteOk
           by_cases hbS : b < S.length
-          · have hbS' : b < (crashLay fo lay q S.length).so := hbS
+          · have hbS' : b < (crashLay fo lay q S.length (crashTgtR C Mr d lay I)).so := hbS
             simp only [hbS', decide_true, ite_true]
             have hSb : S.getD b 0 = y := by
               obtain ⟨t, ht⟩ := hpreS
@@ -350,8 +351,8 @@ theorem crashTo_start (C : WalCodec) (Mr : WalMarshal) (d : WalDur) (lay : WalLa
               cases hb; rfl
             show durB y = durB (S.getD b 0)
             rw [hSb]
-          · have hbS' : ¬ b < (crashLay fo lay q S.length).so := hbS
-            have hbS'' : ¬ b < (crashLay fo lay q S.length).wr := hbS
+          · have hbS' : ¬ b < (crashLay fo lay q S.length (crashTgtR C Mr d lay I)).so := hbS
+            have hbS'' : ¬ b < (crashLay fo lay q S.length (crashTgtR C Mr d lay I)).wr := hbS
             simp only [hbS', hbS'', decide_false]
             refine ⟨[], ?_, by simp, fun _ => rfl, ?_⟩ <;> simp [List.getD_eq_getElem?_getD, hb]
       · rw [hold]
@@ -375,15 +376,16 @@ theorem crashTo_start (C : WalCodec) (Mr : WalMarshal) (d : WalDur) (lay : WalLa
       have hp := (segs_pre C Mr d.metadata (P := histN I) (Q := histN d.H)
         (le_segStart_length hsorted) htI hpI).1
       exact fun r hr => habs.fit r (hp.subset hr)
-    · -- tail stop
+    · -- tail stop (TORN: the crash's target at the image is the new layout's)
       intro _
+      apply pendStopW_oldTgt
       rw [hold]
       exact hstop0
     · exact hne'
     · exact habs.cutPos
     · -- sequence names
       intro k g hk
-      have hk' : (crashLay fo lay q S.length).segs[k]? = ((lay.segs.drop q)[k]?).map (newSeg fo) := by
+      have hk' : (crashLay fo lay q S.length (crashTgtR C Mr d lay I)).segs[k]? = ((lay.segs.drop q)[k]?).map (newSeg fo) := by
         simp [crashLay]
       rw [hk', List.getElem?_drop] at hk
       cases hg1 : lay.segs[q + k]? with

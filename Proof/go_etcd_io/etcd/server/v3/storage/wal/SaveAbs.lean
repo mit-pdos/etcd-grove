@@ -48,26 +48,39 @@ theorem walImg_snoc {E : Type} {H : List (WalOpG E)} {m : Nat} {I : List (WalOpG
     refine ⟨hh, es, k, by rw [List.getElem?_append_left hjl]; exact hj, hk, ?_⟩
     rw [hI, List.take_append_of_le_length hjH]
 
-theorem crashTo_snoc {C : WalCodec} {Mr : WalMarshal} {d : WalDur} {lay : WalLay} {m' : Tree}
-    {fo : Ino → Option Fs.OsFile} (o : WalOpG WalEnt) (h : CrashTo C Mr d lay m' fo) :
-    CrashTo C Mr { d with H := d.H ++ [o] } lay m' fo := by
+theorem crashTo_snocT {C : WalCodec} {Mr : WalMarshal} {d : WalDur} {lay : WalLay} {m' : Tree}
+    {fo : Ino → Option Fs.OsFile} {T : List (WalOpG WalEnt) → WalRec → Prop} (o : WalOpG WalEnt)
+    (h : CrashTo C Mr d lay m' fo T) :
+    CrashTo C Mr { d with H := d.H ++ [o] } lay m' fo T := by
   rcases h with h | ⟨q, I, h1, h2, h3, hI, h5⟩
   · exact Or.inl h
   · exact Or.inr ⟨q, I, h1, h2, h3, walImgS_snoc o hI, h5⟩
 
+/-- **The crash target survives a commit** (TORN, `notes/torn-wal.md`): `crashTgt`'s targets of `d` are
+`d ++ [o]`'s (`crashTgt_snoc`). -/
+def TgtSnoc (C : WalCodec) (Mr : WalMarshal) (d : WalDur) (o : WalOpG WalEnt) (lay : WalLay) : Prop :=
+  ∀ I y, crashTgt C Mr d lay I y → crashTgt C Mr { d with H := d.H ++ [o] } lay I y
+
+theorem crashTo_snoc {C : WalCodec} {Mr : WalMarshal} {d : WalDur} {lay : WalLay} {m' : Tree}
+    {fo : Ino → Option Fs.OsFile} (o : WalOpG WalEnt) (hT : TgtSnoc C Mr d o lay)
+    (h : CrashTo C Mr d lay m' fo) :
+    CrashTo C Mr { d with H := d.H ++ [o] } lay m' fo :=
+  (crashTo_snocT o h).mono hT
+
 /-- **`Save`'s commit keeps the crash condition** (with any alternative layout). -/
 theorem crashOkA_snoc {C : WalCodec} {Mr : WalMarshal} {d : WalDur} {lay : WalLay}
-    {alt : Option WalLay} {cl : List Claim} {n : Nat} (o : WalOpG WalEnt)
+    {alt : Option WalLay} {cl : List Claim} {n : Nat} (o : WalOpG WalEnt) (hT : TgtSnoc C Mr d o lay)
+    (hTa : ∀ l, alt = some l → TgtSnoc C Mr d o l)
     (h : CrashOkA C Mr d lay alt cl n) : CrashOkA C Mr { d with H := d.H ++ [o] } lay alt cl n := by
   intro m' fo hr hf hn hw
   rcases h m' fo hr hf hn hw with h | ⟨lay0, ha, h⟩
-  · exact Or.inl (crashTo_snoc o h)
-  · exact Or.inr ⟨lay0, ha, crashTo_snoc o h⟩
+  · exact Or.inl (crashTo_snoc o hT h)
+  · exact Or.inr ⟨lay0, ha, crashTo_snoc o (hTa lay0 ha) h⟩
 
 theorem crashOk_snoc {C : WalCodec} {Mr : WalMarshal} {d : WalDur} {lay : WalLay}
-    {cl : List Claim} {n : Nat} (o : WalOpG WalEnt)
+    {cl : List Claim} {n : Nat} (o : WalOpG WalEnt) (hT : TgtSnoc C Mr d o lay)
     (h : CrashOk C Mr d lay cl n) : CrashOk C Mr { d with H := d.H ++ [o] } lay cl n := by
-  rw [← crashOkA_none_iff] at h ⊢; exact crashOkA_snoc o h
+  rw [← crashOkA_none_iff] at h ⊢; exact crashOkA_snoc o hT (fun _ h => by cases h) h
 
 /-! ## The segments' records -/
 
@@ -141,6 +154,68 @@ theorem recFrames_eq_nil {C : WalCodec} {X : List WalRec} (h : recFrames C X = [
   | cons r X =>
     have := congrArg List.length h
     simp [recFrames, frames] at this
+
+/-- **`z0` is at most the last segment's stream** (`TailWin`). -/
+theorem WalAbsD.z0_le {C : WalCodec} {Mr : WalMarshal} {d : WalDur} {lay : WalLay} {ents : Ents}
+    (h : WalAbsD C Mr d lay ents) : lay.z0 ≤ (segStream C Mr d lay.cuts lay.cuts.length).length := by
+  obtain ⟨g, hg⟩ : ∃ g, lay.segs.getLast? = some g := by
+    cases e : lay.segs.getLast? with
+    | none => exact absurd (List.getLast?_eq_none_iff.1 e) h.nonempty
+    | some g => exact ⟨g, rfl⟩
+  obtain ⟨-, h2, -, -, -, h6, -⟩ := h.lastWin g hg
+  omega
+
+/-- **A commit keeps the crash target** (TORN, `notes/torn-wal.md`): the last segment's records only grow;
+if the operation adds a record it runs under F-Z (`hZ`), so the old tail's target is empty and the target
+may switch to the history's records. -/
+theorem crashTgt_snoc {C : WalCodec} {Mr : WalMarshal} {d : WalDur} {lay : WalLay} {ents : Ents}
+    (o : WalOpG WalEnt) (habs : WalAbsD C Mr d lay ents)
+    (hZ : opDs Mr (wop d.H o) ≠ [] → TailZeros lay) : TgtSnoc C Mr d o lay := by
+  have hc : ∀ b ∈ lay.cuts, b ≤ d.H.length := fun b hb => by
+    have := walCutPos_le (habs.cuts.1 b hb); simpa [histM] using this
+  obtain ⟨A, L, X, hA, hd, hd', -, hX⟩ := segRecs_snoc_op C Mr d lay.cuts o hc
+  have hz0 := habs.z0_le
+  have hL : lastSegRecs C Mr d lay.cuts = L := by
+    unfold lastSegRecs; rw [hd, ← hA]; simp
+  have hL' : lastSegRecs C Mr { d with H := d.H ++ [o] } lay.cuts = L ++ X := by
+    unfold lastSegRecs; rw [hd', ← hA]; simp
+  have hS : segStream C Mr d lay.cuts lay.cuts.length = recFrames C L := by
+    unfold segStream; rw [hd, ← hA]; simp
+  have hS' : segStream C Mr { d with H := d.H ++ [o] } lay.cuts lay.cuts.length = recFrames C (L ++ X) := by
+    unfold segStream; rw [hd', ← hA]; simp
+  rw [hS] at hz0
+  intro I y hy
+  apply walTgt_sub _ hy
+  intro z hz
+  by_cases hX0 : X = []
+  · have hseg : segRecs C Mr { d with H := d.H ++ [o] } lay.cuts = segRecs C Mr d lay.cuts := by
+      rw [hd, hd', hX0, List.append_nil]
+    have e : crashTgtR C Mr { d with H := d.H ++ [o] } lay I = crashTgtR C Mr d lay I := by
+      unfold crashTgtR NoAppend crashTgtL lastSegRecs segStream; rw [hseg]
+    rw [e]; exact hz
+  · have hTZ := hZ (fun h => hX0 (List.length_eq_zero_iff.1 (by rw [hX, h]; rfl)))
+    have hlt : (recFrames C L).length < (recFrames C (L ++ X)).length := by
+      have hne : recFrames C X ≠ [] := fun h => hX0 (recFrames_eq_nil h)
+      rw [recFrames_append, List.length_append]
+      have : 0 < (recFrames C X).length := by
+        cases e : recFrames C X with
+        | nil => exact absurd e hne
+        | cons _ _ => simp
+      omega
+    have hng : ¬ NoAppend C Mr { d with H := d.H ++ [o] } lay := by unfold NoAppend; rw [hS']; omega
+    rw [crashTgtR_app hng]
+    unfold crashTgtL
+    rw [hS', hL']
+    simp only [show ¬ lay.z0 = (recFrames C (L ++ X)).length by omega, ite_false]
+    by_cases hg : NoAppend C Mr d lay
+    · rw [crashTgtR_noApp hg, oldTgt_zeros hTZ] at hz; cases hz
+    · rw [crashTgtR_app hg] at hz
+      unfold crashTgtL at hz
+      rw [hS, hL] at hz
+      have hg' : ¬ lay.z0 = (recFrames C L).length := by unfold NoAppend at hg; rwa [hS] at hg
+      simp only [hg', ite_false] at hz
+      rw [List.drop_append]
+      exact List.mem_append_left _ hz
 
 /-- **`Save`'s commit keeps the static relation**, the layout unchanged: given that, if the
 operation adds a record, the bytes under the tail's stream from the start's frames on are zeros

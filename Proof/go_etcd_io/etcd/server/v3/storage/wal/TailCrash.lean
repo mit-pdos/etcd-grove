@@ -44,10 +44,6 @@ variable [GooseExts]
 
 /-! ## The last segment's records -/
 
-/-- The last segment's records. -/
-def lastSegRecs (C : WalCodec) (Mr : WalMarshal) (d : WalDur) (cuts : List Nat) : List WalRec :=
-  (segRecs C Mr d cuts).getD cuts.length []
-
 /-- The segments before the last. -/
 def initSegs (d : WalDur) (cuts : List Nat) : List WalHist := segsInit (histM d) cuts
 
@@ -420,14 +416,6 @@ theorem lastRecs_drop_noCrc_recEnc (C : WalCodec) (Mr : WalMarshal) (d : WalDur)
   exact ⟨noCrc_chainRecs C _ _ (DsNoCrc.flatMap fun o _ => dsNoCrc_opDs Mr o) y hy,
     recEnc_chainRecs C Mr _ _ (DsEnc.flatMap fun o _ => dsEnc_opDs Mr o) y hy⟩
 
-/-- **The crash target of a tail written this generation** (TORN): past the image `I`'s frames, the records of
-the last segment's intended records `d` has past `I`'s; none if nothing was appended this generation (the
-reader then reads only type-0 records past the torn head, `crashTo_tailL`). -/
-def crashTgtL (C : WalCodec) (Mr : WalMarshal) (d : WalDur) (lay : WalLay) (I : List (WalOpG WalEnt)) :
-    List WalRec :=
-  if lay.z0 = (segStream C Mr d lay.cuts lay.cuts.length).length then []
-  else (lastSegRecs C Mr d lay.cuts).drop (lastSegRecs C Mr { d with H := I } lay.cuts).length
-
 /-- **The crash of a tail written this generation, its image of any length** (I3b, `wal-tc6`): as
 `crashTo_tailM`, the tail's image `f` at least `max so z0` long, no longer than its bytes, each byte
 below its size one of its bytes' candidates (a resize window on the tail leaves such images: a
@@ -437,12 +425,13 @@ theorem crashTo_tailL {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {d : WalDur} 
     (habs : WalAbsD C Mr d lay ents) (hZ : TailZeros lay) (hB : TailBound C Mr d lay)
     (hnd : (lay.segs.map (·.ino)).Nodup) (hg : lay.segs.getLast? = some g) (hex : SegExact g)
     (m0 : Nat) (hm0 : segStart lay.cuts lay.cuts.length ≤ m0)
-    (h0 : CrashTo C Mr { d with m := m0 } lay m' fo0) (hfo : ∀ i, i ≠ g.ino → fo0 i = fo i)
+    {T0 : List (WalOpG WalEnt) → WalRec → Prop}
+    (h0 : CrashTo C Mr { d with m := m0 } lay m' fo0 T0) (hfo : ∀ i, i ≠ g.ino → fo0 i = fo i)
     (himg0 : ∀ f, fo g.ino = some f → max lay.so lay.z0 ≤ f.size ∧ f.size ≤ g.bs.length ∧
       ∀ b, b < f.size → ∃ s, (f.cache b, s) ∈ (g.bs.getD b (0, [])).2)
     (hn : g.ino ∈ walInos (entsOf m' lay.j) → (fo g.ino).isSome)
     (hw : W1G C (walInos (entsOf m' lay.j)) (fun i => imgOf (fo i)) (segBytesOf lay)) :
-    CrashTo C Mr d lay m' fo (fun I => walTgt (crashTgtL C Mr d lay I)) := by
+    CrashTo C Mr d lay m' fo := by
   rcases h0 with hl | ⟨q, I0, hent, hq, hinos, hI0, hLI0, hpur, hmid, -⟩
   · exact Or.inl hl
   have hsorted := habs.cuts.2.1
@@ -576,9 +565,9 @@ theorem crashTo_tailL {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {d : WalDur} 
       R.take j := by
     rw [← hes, lastRecs_tailImg C Mr d _ hsorted hLH, hR, hnI, Nat.add_sub_cancel' hhdr]
   -- TORN: the records read past the torn head are the target's
-  have hTgt : ∀ z ∈ R.drop j, z ∈ crashTgtL C Mr d lay (tailImg Mr d lay.cuts nI) := by
+  have hTgt : ∀ z ∈ R.drop j, z ∈ crashTgtR C Mr d lay (tailImg Mr d lay.cuts nI) := by
     intro z hz
-    unfold crashTgtL
+    unfold crashTgtR NoAppend crashTgtL
     split
     · rename_i hgd
       exfalso
@@ -671,13 +660,13 @@ theorem crashTo_tailM {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {d : WalDur} 
     (habs : WalAbsD C Mr d lay ents) (hZ : TailZeros lay) (hB : TailBound C Mr d lay)
     (hnd : (lay.segs.map (·.ino)).Nodup) (hg : lay.segs.getLast? = some g) (hex : SegExact g)
     (m0 : Nat) (hm0 : segStart lay.cuts lay.cuts.length ≤ m0)
-    (h0 : CrashTo C Mr { d with m := m0 } lay m' fo0) (hfo : ∀ i, i ≠ g.ino → fo0 i = fo i)
+    {T0 : List (WalOpG WalEnt) → WalRec → Prop}
+    (h0 : CrashTo C Mr { d with m := m0 } lay m' fo0 T0) (hfo : ∀ i, i ≠ g.ino → fo0 i = fo i)
     (hfc : FileCrashedR g.om [(0, DFrac.own (1 : Qp).half, g.bs)] (fo g.ino))
     (hn : g.ino ∈ walInos (entsOf m' lay.j) → (fo g.ino).isSome)
     (hw : W1G C (walInos (entsOf m' lay.j)) (fun i => imgOf (fo i)) (segBytesOf lay)) :
     CrashTo C Mr d lay m' fo := by
-  refine CrashTo.mono (fun _ _ _ => trivial)
-    (crashTo_tailL hC habs hZ hB hnd hg hex m0 hm0 h0 hfo (fun f hf => ?_) hn hw)
+  refine crashTo_tailL hC habs hZ hB hnd hg hex m0 hm0 h0 hfo (fun f hf => ?_) hn hw
   obtain ⟨-, hlo, hhi, hrun, -⟩ := hfc f hf
   have hmlo := hex.1
   have hmhi := hex.2
@@ -698,7 +687,8 @@ theorem crashTo_tail {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {d : WalDur} {
     {ents : Ents} {m' : Tree} {fo fo0 : Ino → Option Fs.OsFile} {g : SegG}
     (habs : WalAbsD C Mr d lay ents) (hZ : TailZeros lay) (hB : TailBound C Mr d lay)
     (hnd : (lay.segs.map (·.ino)).Nodup) (hg : lay.segs.getLast? = some g) (hex : SegExact g)
-    (h0 : CrashTo C Mr d lay m' fo0) (hfo : ∀ i, i ≠ g.ino → fo0 i = fo i)
+    {T0 : List (WalOpG WalEnt) → WalRec → Prop}
+    (h0 : CrashTo C Mr d lay m' fo0 T0) (hfo : ∀ i, i ≠ g.ino → fo0 i = fo i)
     (hfc : FileCrashedR g.om [(0, DFrac.own (1 : Qp).half, g.bs)] (fo g.ino))
     (hn : g.ino ∈ walInos (entsOf m' lay.j) → (fo g.ino).isSome)
     (hw : W1G C (walInos (entsOf m' lay.j)) (fun i => imgOf (fo i)) (segBytesOf lay)) :
@@ -787,8 +777,9 @@ theorem w1G_sync (C : WalCodec) (js : List Ino) (img : Ino → List w8)
 
 /-- `CrashTo` reads the files only at the layout's segments. -/
 theorem crashTo_congr_fo {C : WalCodec} {Mr : WalMarshal} {d : WalDur} {lay : WalLay} {m' : Tree}
-    {fo fo' : Ino → Option Fs.OsFile} (hfo : ∀ g ∈ lay.segs, fo g.ino = fo' g.ino)
-    (h : CrashTo C Mr d lay m' fo) : CrashTo C Mr d lay m' fo' := by
+    {fo fo' : Ino → Option Fs.OsFile} {T : List (WalOpG WalEnt) → WalRec → Prop}
+    (hfo : ∀ g ∈ lay.segs, fo g.ino = fo' g.ino)
+    (h : CrashTo C Mr d lay m' fo T) : CrashTo C Mr d lay m' fo' T := by
   rcases h with h | ⟨q, I, h1, h2, h3, h4, h5, h6, h7, h8⟩
   · exact Or.inl h
   refine Or.inr ⟨q, I, h1, h2, h3, h4, h5, h6, fun k g hk hkc => ?_, fun g hg => ?_⟩
@@ -799,8 +790,8 @@ theorem crashTo_congr_fo {C : WalCodec} {Mr : WalMarshal} {d : WalDur} {lay : Wa
 theorem crashTo_congr_lay {C : WalCodec} {Mr : WalMarshal} {d : WalDur} {lay lay' : WalLay}
     {m' : Tree} {fo : Ino → Option Fs.OsFile} (hjr : lay'.jr = lay.jr) (hnm : lay'.nm = lay.nm)
     (hj : lay'.j = lay.j) (hcuts : lay'.cuts = lay.cuts) (hfirst : lay'.first = lay.first)
-    (hinos : lay'.segs.map (·.ino) = lay.segs.map (·.ino))
-    (h : CrashTo C Mr d lay m' fo) : CrashTo C Mr d lay' m' fo := by
+    (hinos : lay'.segs.map (·.ino) = lay.segs.map (·.ino)) {T : List (WalOpG WalEnt) → WalRec → Prop}
+    (h : CrashTo C Mr d lay m' fo T) : CrashTo C Mr d lay' m' fo T := by
   have hlen : lay'.segs.length = lay.segs.length := by
     rw [← List.length_map (f := (·.ino)), hinos, List.length_map]
   rcases h with h | ⟨q, I, h1, h2, h3, h4, h5, h6, h7, h8⟩

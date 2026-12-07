@@ -166,11 +166,21 @@ theorem walAbsD_syncP {C : WalCodec} {Mr : WalMarshal} {d : WalDur} {lay : WalLa
     rw [htail]; exact Nat.le_refl _
   · exact segStart_le hc _
   · intro _
-    simp only [syncLayP, syncLay, hSm]
-    rw [← hP.1]
-    refine pendStopW_congr ?_ (by simp <;> omega) (by simp <;> omega) hpv
-    rw [List.drop_append_of_le_length (by simp), List.drop_eq_nil_of_le (by simp), List.nil_append,
-      List.map_drop]
+    -- TORN: zeros past `z0` (F-Z of the synced layout) read nothing; else the handle's reader's stop `hpv`
+    -- must carry the layout's target, which the handle cannot name yet (`notes/torn-wal.md`)
+    by_cases hTZ : TailZeros (syncLayP lay pre g0)
+    · exact pendStopW_zeros (drop_eq_replicate_of_zeros hTZ)
+    · have hpv' : PendStopW C Mr (g0.bs.map (·.1)) lay.wr
+          (WalEnc.chainEnd C 0#32 (recsOfSegs C Mr d.metadata (segsOf (histM d) lay.cuts)))
+          (walTgt lay.tgt) := sorry -- TORN WIP: `hpv` with the layout's target
+      have e : oldTgt (syncLayP lay pre g0) = lay.tgt := by
+        unfold oldTgt; rw [if_neg hTZ]; rfl
+      rw [e]
+      simp only [syncLayP, syncLay, hSm]
+      rw [← hP.1]
+      refine pendStopW_congr ?_ (by simp <;> omega) (by simp <;> omega) hpv'
+      rw [List.drop_append_of_le_length (by simp), List.drop_eq_nil_of_le (by simp), List.nil_append,
+        List.map_drop]
   · simp [syncLayP, syncLay]
 
 
@@ -300,9 +310,10 @@ theorem crashOk_syncP {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {d : WalDur} 
         simp only [imgOf, hfg, Option.map_some, Option.getD_some, syncImg_length] at hb ⊢
         rw [syncImg_getD _ _ _ hb, segBytesX_getD_lt hb]
   have h0 := hok m' fo0 hr hf0 hn0 hw0
-  have h' : CrashTo C Mr d (syncLayP lay pre g0) m' fo0 :=
+  have h' : CrashTo C Mr d (syncLayP lay pre g0) m' fo0 (crashTgt C Mr d lay) :=
     crashTo_congr_lay (lay := lay) (lay' := syncLayP lay pre g0) rfl rfl rfl rfl rfl hinos h0
-  have h'' : CrashTo C Mr { { d with m := d.H.length } with m := d.m } (syncLayP lay pre g0) m' fo0 := by
+  have h'' : CrashTo C Mr { { d with m := d.H.length } with m := d.m } (syncLayP lay pre g0) m' fo0
+      (crashTgt C Mr d lay) := by
     cases d; exact h'
   have hsz := (habs.metas (syncTail g0) hgm).1
   have hzf : ∀ z, (syncTail g0).om.zf = some z →

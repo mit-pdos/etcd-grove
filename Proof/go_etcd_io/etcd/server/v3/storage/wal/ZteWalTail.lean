@@ -64,7 +64,7 @@ theorem pendStop_of_tailLast {C : WalCodec} {Mr : WalMarshal} {d : WalDur} {lay 
     · rw [List.getD_eq_getElem?_getD, List.getElem?_eq_none (by simp; omega)]; rfl
   · have hst := habs.tailStop (by rw [← hR.1, hS])
     rw [← hR.1] at hst
-    exact pendStopW_congr hdv hwo (by simp; omega) hst
+    exact pendStopW_congr hdv hwo (by simp; omega) (hst.mono (fun _ _ => trivial))
 
 end pure
 

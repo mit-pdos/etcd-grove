@@ -50,3 +50,21 @@ zeros past `z0`, nothing to read there). `tailStop` targets `walTgt (oldTgt lay)
 gives the `else` form (both `[]` under `G`); `crashTo_tailR` (`RepOld`, so `G`) passes `tailStop`'s target
 through; at the crash, `crashLay`'s new `tgt` is the target at the image, and where the new `old` is zeros
 past `z0` (`TailZeros` of the new layout) `pendStopW_zeros` gives any target.
+
+## Item 1 landed on the branch: `WalLay.tgt` and the switch-over (TORN-3, 2026-12-07)
+
+`WalLay.tgt`; `oldTgt`, `NoAppend`, `crashTgtL`/`crashTgtR`/`crashTgt` (`Abs.lean`); `CrashTo`'s default target is
+`crashTgt C Mr d lay`; `tailStop` targets `walTgt (oldTgt lay)`; `crashLay` takes the new `tgt`
+(`crashTgtR d lay I`); `crashTo_tailL`/`crashTo_tailW` keep `tail_decodeB`'s membership; `crashTo_snoc` takes
+`TgtSnoc` (`crashTgt_snoc`, from `WalAbsD` and `Append`'s F-Z); `crashTo_congr_lay`/`_fo` and the decoders'
+old condition `h0` are generic in the target; `crashOkA_same` takes `z0`/`old`/`tgt` equal.
+
+**Open: one `sorry -- TORN WIP`**, `walAbsD_syncP`'s `tailStop` (`TailSyncLayP.lean`) when the synced tail is
+not zeros past `z0`: the handle's reader's stop `hpv` (`TailMetaE`, from `walInvBody_pendStop`) is `recAny`,
+and must become `walTgt lay.tgt`. Each of its derivations gives that target (congruence from `tailStop` when
+nothing changed, zeros after a truncate), but the handle cannot name `lay.tgt`: it sees the tail through
+`TailG` (`(H, md, cuts, wr, i, fl)`). `lay.tgt` is constant within a generation (only `crashLay` sets it), so
+the fix is a per-generation persistent ghost `(dir, inc) ↦ tgt` the invariant agrees with — the same shape
+as the plan's step-3 `walPreH` (`(dir, inc) ↦ H0`), so the two should be one ghost `(dir, inc) ↦ (pre, tgt)`;
+or a seventh `TailG` component (wide: every `.2.2.2.2.1`). Then thread `T` through `TailMetaE`,
+`TailMetaRP`/`RWP`, `walInvBody_pendStop`, `TailSyncPendE`, the five `hpv`s.

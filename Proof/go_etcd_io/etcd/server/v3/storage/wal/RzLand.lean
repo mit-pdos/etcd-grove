@@ -130,7 +130,7 @@ theorem crashOkA_rzLand {C : WalCodec} {Mr : WalMarshal} {d : WalDur}
   have hXl : (segBytesX (rzLand g0 tg n)).length = (segBytesX (rzSeg g0 true tg n)).length := by
     have := congrArg List.length hX; simpa using this
   have hmin : min g0.om.size tg = tg := Nat.min_eq_right htg
-  refine crashOkA_same hnd hs rfl rfl rfl rfl rfl rfl rfl (fun fo h => ?_) (Nat.le_of_eq hXl.symm)
+  refine crashOkA_same hnd hs rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl (fun fo h => ?_) (Nat.le_of_eq hXl.symm)
     (fun b hb => ?_) hok
   · have h' := fileCrashedR_rsPostK_rz (m := g0.om) (tg := tg) (n := n) (xs := g0.bs.drop tg)
       (ys := g0.bs.take tg) htg (by simp; omega) (by simp; omega) h
