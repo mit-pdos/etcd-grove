@@ -253,8 +253,9 @@ theorem Cursor.keyValue_ws.wp_proofQ
       (leafKsize pg i) hsrcS (by omega) hk32 Hlb.1 Hlb.2 $$ Hsrc
     ihave #Hvs := Write.srcLoc_sub X.v e.page' src pg (elemOff i + leafPos pg i + leafKsize pg i)
       (leafVsize pg i) hsrcS (by omega) hv32 Hlb.1 Hlb.2 $$ Hsrc
-    ihave #Hks2 := WKVs.srcOwn_ent X.v _ src _ hsrcS $$ Hks
-    ihave #Hvs2 := WKVs.srcOwn_ent X.v _ src _ hsrcS $$ Hvs
+    ihave %HsL := Write.srcLoc_live X.v e.page' src pg $$ Hsrc
+    ihave #Hks2 := WKVs.srcOwn_ent X.v _ src _ (HsL hsrcS) $$ Hks
+    ihave #Hvs2 := WKVs.srcOwn_entV r.n.loan X.v _ src _ hsrcS (srcAt_ne_loan _ _ (HsL hsrcS).2) $$ Hvs
     ihave Hs := Hsback $$ He
     rw [show (els0 ++ [e]).set (↑els0.length : Int).toNat e = els0 ++ [e] by simp]
     have hkloc : (e.page' +ₗ ((elemOff i : Nat) : Int)) +ₗ uint.Z le.pos' =
@@ -315,6 +316,7 @@ theorem Cursor.keyValue_ws.wp_proofQ
     have hlv := hnsl l rn hrn
     have hnc := hclean.2.2.2.2.2.2.2.1 l rn hrn
     icases wtxWQ_node_len K tx r m q X bl B l rn hB hrn hlv $$ Hw with ⟨Hw, %H63⟩
+    icases wtxWQ_loansAt _ _ _ _ _ _ $$ Hw with ⟨Hw, %Hla⟩
     icases wtxWQ_node_cells_acc K tx r m q X bl B l rn hB hrn hlv $$ Hw with ⟨%Hbase, Ho, Hcells, Hwb⟩
     isimp only [objOwn] at Ho
     icases Ho with ⟨Hn, Hins, Hcapn, Hws, Hch, Hchcap, Hnk⟩
@@ -404,9 +406,9 @@ theorem Cursor.keyValue_ws.wp_proofQ
     have hwks : w.ks.live := (hnc.2.2.2.2.2.1 w hwm).1
     have hwvs : w.vs ≠ Src.stale := (hnc.2.2.2.2.2.1 w hwm).2
     have hk0 : 0 < w.key.length := hnc.2.2.2.2.1 w hwm
-    ihave %Hkl := srcOwn_len_r X.v it.key' w.ks w.key hwks $$ Hik
+    ihave %Hkl := srcOwn_len_r X.v it.key' w.ks w.key hwks.1 $$ Hik
     ihave #Hik2 := WKVs.srcOwn_ent X.v _ _ _ hwks $$ Hik
-    ihave #Hiv2 := WKVs.srcOwn_ent X.v _ _ _ hwvs $$ Hiv
+    ihave #Hiv2 := WKVs.srcOwn_entV r.n.loan X.v _ _ _ hwvs (Hla bl B l rn hB hrn w hwm) $$ Hiv
     iapply Hclose $$ He inodes Hins Hws
     unfold wEntKV
     have hiN : e.index'.toNat = (sint.Z e.index').toNat := by omega

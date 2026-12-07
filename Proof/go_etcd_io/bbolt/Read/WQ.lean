@@ -214,6 +214,25 @@ theorem wtxWQ_hdlFrags (K : BC) (tx : Loc) (r : TxReg) (m : Bool) (q : Qp) (X : 
   iintro ⟨⟨Hpkg, Hcore, Hr, Hreg, Hh, Hfills, ⟨Hbk, #Hf⟩, Hrest⟩, Hcells, Hmap⟩
   iframe; iframe #
 
+/-- A writer's registration is writable. -/
+theorem wtxWQ_rw' (K : BC) (tx : Loc) (r : TxReg) (m : Bool) (q : Qp) (X : WX) :
+    wtxWQ (GF := GF) K tx r m q X ⊢ wtxWQ K tx r m q X ∗ ⌜r.rw = true⌝ := by
+  unfold wtxWQ wtxCoreQ
+  iintro ⟨⟨Hpkg, Hcore, %Hr, Hrest⟩, Hcells, Hmap⟩
+  iframe
+  isplitr
+  · ipureintro; exact Hr
+  ipureintro; exact Hr.2.1
+
+/-- A writer's records' loans are its ledger's. -/
+theorem wtxWQ_loansAt (K : BC) (tx : Loc) (r : TxReg) (m : Bool) (q : Qp) (X : WX) :
+    wtxWQ (GF := GF) K tx r m q X ⊢ wtxWQ K tx r m q X ∗ ⌜loansAt r.n.loan X.t.bs⌝ := by
+  unfold wtxWQ wtxCoreQ
+  iintro ⟨⟨Hpkg, Hcore, Hr, Hreg, Hh, Hfills, Hbk, Hnl, Hdb, Hview, Hst, Hln⟩, Hcells, Hmap⟩
+  icases loanL_loansAt r.n.loan q X.t.bs $$ Hln with ⟨%h, Hln⟩
+  iframe
+  ipureintro; exact h
+
 end wq
 
 end bbolt
