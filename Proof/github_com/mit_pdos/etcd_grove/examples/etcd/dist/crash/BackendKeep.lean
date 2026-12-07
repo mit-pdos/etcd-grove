@@ -118,9 +118,9 @@ def bkBootData (D : Data) : Prop := metaIdxOf D = W64 0
 (`bkPreImage`) or boot data after `wal.Create` (`bkBootData`, `γc` shot). `srvKB`'s floor and `νk.sd` tie are in the
 image branch only. -/
 def srvKBF [HeapGS HasLC.hasLC GF] (k : SrvKN GF) (Dl Dn : Data) : IProp GF :=
-  iprop((dghostVar k.γc DFrac.discard true ∗ srvKB k Dl Dn) ∨
+  iprop(((∃ key : SrvOpenKeyT, dghostVar k.γc DFrac.discard (some key)) ∗ srvKB k Dl Dn) ∨
     (dghostVar k.γi (DFrac.own (1 : Qp).half) false ∗
-      (⌜bkPreImage Dl ∧ bkPreImage Dn⌝ ∨ dghostVar k.γc DFrac.discard true ∗ ⌜bkBootData Dl ∧ bkBootData Dn⌝)))
+      (⌜bkPreImage Dl ∧ bkPreImage Dn⌝ ∨ (∃ key : SrvOpenKeyT, dghostVar k.γc DFrac.discard (some key)) ∗ ⌜bkBootData Dl ∧ bkBootData Dn⌝)))
 
 /-- (hF0e) **`srvKBF` at one of its two data** (`srvKB_at`'s analogue): each branch is per data. -/
 theorem srvKBF_at [HeapGS HasLC.hasLC GF] (k : SrvKN GF) (Dl Dn D : Data) (hD : D = Dl ∨ D = Dn) :
