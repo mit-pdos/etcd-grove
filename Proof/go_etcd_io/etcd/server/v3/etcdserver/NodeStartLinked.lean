@@ -12,6 +12,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ReplaySeed
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.replayTermsFromStorage
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NodeBridgeLinked
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NodeStartLaws
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvWalCrashSteps
 
 @[expose] public section
 
@@ -83,7 +84,7 @@ theorem raftNode_of_StartNode
   iapply wp_fupd
   wp_apply (wp_bnr E γr b ss wal cl sd dq bv cv lok γs [] hw pv ps ctxs
     (fun K => iprop(memStorInvT bv.storage' γs γr.cl K (srvStoredOrigin γr.cl E.γr.cursor pin 0) ∗
-      memStorMeta bv.storage' γs (HardStateM.mk (W64 0) (W64 0) (W64 0)))) .fresh (fun sv => iprop(snapshotValid γr.cl sv ∗ (srvStoredOrigin γr.cl E.γr.cursor pin 0) sv)) (fun _ => by iintro ⟨H, -⟩; iexact H))
+      memStorMeta bv.storage' γs (HardStateM.mk (W64 0) (W64 0) (W64 0)))) .fresh (fun _ => iprop(True)) (fun sv => iprop(snapshotValid γr.cl sv ∗ (srvStoredOrigin γr.cl E.γr.cursor pin 0) sv)) (fun _ => by iintro ⟨H, -⟩; iexact H))
     $$ [Hb Hc Hbs Hpeers HrS Hvac Hwrec]
     as %r Hpost
   · iframe #; iframe Hb Hc Hpeers
@@ -335,7 +336,7 @@ theorem raftNode_of_RestartNode
   wp_apply (wp_bnr E γr b ss wal cl sd dq bv cv lok γs [] hw pv [] ctxs
     (fun K => iprop(memStorInvT bv.storage' γs γr.cl K (srvStoredOrigin γr.cl E.γr.cursor pin σ.b) ∗ memStorMeta bv.storage' γs σ.hs ∗
       memSnapNone γs (walSnapCS σ cs)))
-    (.restart σ cs S (min A₀.length σ.commit) (Membership.simple γr.cfg) A₀) (fun sv => iprop(snapshotValid γr.cl sv ∗ (srvStoredOrigin γr.cl E.γr.cursor pin σ.b) sv)) (fun _ => by iintro ⟨H, -⟩; iexact H))
+    (.restart σ cs S (min A₀.length σ.commit) (Membership.simple γr.cfg) A₀) (fun _ => iprop(True)) (fun sv => iprop(snapshotValid γr.cl sv ∗ (srvStoredOrigin γr.cl E.γr.cursor pin σ.b) sv)) (fun _ => by iintro ⟨H, -⟩; iexact H))
     $$ [Hb Hc Hrest Hval Hpeers HrS Hvac Hwrec]
     as %r Hpost
   · iframe #; iframe Hb Hc Hpeers
@@ -343,13 +344,15 @@ theorem raftNode_of_RestartNode
     · ipureintro; exact ⟨Hhb, Hwal, HtrC⟩
     isplitl [Hwrec]
     · simp only [rnBootWal]
+      -- (d6 (3b) step 1) the records' snapshot durable at the trivial hook
+      icases rnRestartWal_snapDurTriv γr.cl _ hw σ $$ Hwrec with ⟨Hwrec, #Hwd⟩
       isplitl [Hwrec]
       · iexact Hwrec
       isplitr
       · ipureintro; exact Hwvok
       isplitr
       · iexact Hcert
-      iexact HP
+      iframe HP Hwd
     simp only [rnBootPre]
     isplitr
     · ipureintro; exact ⟨Hcfg, Hba', Nat.min_le_right _ _, Hboot, Hcs, Hhold, Hnsm⟩

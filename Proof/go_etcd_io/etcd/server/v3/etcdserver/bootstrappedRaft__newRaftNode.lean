@@ -45,7 +45,7 @@ theorem bootstrappedRaft.newRaftNode.wp_proof
     -- restatement is pending, #50)
     (hRestartAlloc : rnRestartAllocK.law (GF := GF)) :
     bootstrappedRaft.newRaftNode.spec (GF := GF) (hG := hG) := by
-  intro E γr b ss wal cl sd dq bv cv lok γs pre hw pv ps ctxs Q bt
+  intro E γr b ss wal cl sd dq bv cv lok γs pre hw pv ps ctxs Q bt sdK
   letI := srvStor (GF := GF) γr
   intro SV hPers hValid
   wp_start as Hpre
@@ -74,7 +74,7 @@ theorem bootstrappedRaft.newRaftNode.wp_proof
       isNode nn γr.cl srvClusterN cv.ID' ∗ nodeRunning nn γr.cl srvClusterN 1 ∗ nodeTagPin γr.cl nn SV ∗
       rnBootPost γr nn K bv cv ps ctxs bt ∗ Q K ∗
       -- (P5) the crash-aware durability, allocated once the node is started
-      ∃ νk : WalNamesK GF, ⌜νk.ν.h = hw ∧ νk.sd = (fun _ => iprop(True))⌝ ∗
+      ∃ νk : WalNamesK GF, ⌜νk.ν.h = hw ∧ νk.sd = sdK⌝ ∗
         rnDurInvK γr cv.ID' νk hw ∗ nodeArm nn γr.cl νk.x ∗ rnWalViewK νk (bt.view γr, none) ∗
         token νk.ν.stop ∗ token νk.ν.app ∗ walCommitLb νk.ν (bt.view γr).l ∗
         -- (CS-5) at a first start, the crash tokens
@@ -135,7 +135,7 @@ theorem bootstrappedRaft.newRaftNode.wp_proof
       subst Hnd
       -- (P5) the crash-aware durability over the fresh records, at raft's initial state
       iunfold rnBootWal at Hwal
-      imod rnDurK_alloc_fresh γr cv.ID' x (fun _ => iprop(True)) hw $$ Hwal Hrst
+      imod rnDurK_alloc_fresh γr cv.ID' x sdK hw $$ Hwal Hrst
         with ⟨%νk, %Hνk, #Hdur, Hwv, Hwst, Hwap, #Hwlb, Htk⟩
       imodintro
       (try wp_auto)
@@ -227,9 +227,8 @@ theorem bootstrappedRaft.newRaftNode.wp_proof
       icases Hrst with ⟨Hrst, %HSS⟩
       subst HSS
       iunfold rnBootWal at Hwal
-      icases Hwal with ⟨Hwr, %Hvw, #Hwc, #Hwl0⟩
-      icases rnRestartWal_snapDurTriv γr.cl _ hw σ $$ Hwr with ⟨Hwr, #Hwd⟩
-      imod hRestartAlloc γr cv.ID' x (fun _ => iprop(True)) hw σ S' _ Hvw $$ Hwr Hwc Hwd Hwl0 Hrst
+      icases Hwal with ⟨Hwr, %Hvw, #Hwc, #Hwl0, #Hwd⟩
+      imod hRestartAlloc γr cv.ID' x sdK hw σ S' _ Hvw $$ Hwr Hwc Hwd Hwl0 Hrst
         with ⟨%νk, %Hνk, #Hdur, Hwv, Hwst, Hwap, #Hwlb⟩
       imodintro
       (try wp_auto)
