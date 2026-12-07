@@ -120,7 +120,7 @@ theorem walAbs_crashOk_start (C : WalCodec) (_hC : C.Ok) (Mr : WalMarshal) (d : 
       rw [e]; exact List.take_prefix _ _
     · have := habs.tailStop hdur.2.2
       rw [hdur.2.2] at this
-      exact this
+      exact this.mono (crashTgt_of_old hdur.2.2)
 
 end start
 

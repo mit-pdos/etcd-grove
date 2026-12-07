@@ -71,7 +71,7 @@ theorem dirKeysOk_cutSynced {C : WalCodec} {Mr : WalMarshal} {R : Roots} {jr : I
       have hi : g0.ino ∉ lay0.segs.map (·.ino) := by
         intro hm
         obtain ⟨g', hg', hgi⟩ := List.mem_map.1 hm
-        obtain ⟨-, -, -, -, ⟨t, ht⟩, hlen⟩ := hA
+        obtain ⟨-, -, -, -, ⟨t, ht⟩, hlen, -⟩ := hA
         have htne : t ≠ [] := by
           intro h0; rw [h0, List.append_nil] at ht; rw [ht] at hlen; exact Nat.lt_irrefl _ hlen
         have hg0t : g0 ∈ t := by

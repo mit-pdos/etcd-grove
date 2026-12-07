@@ -206,7 +206,7 @@ theorem wal.ValidSnapshotEntries.wp_proof (Mr : WalMarshal)
   iintro Hnc
   imod walInv_openAll walCodec Mr R jr r dir nm N _ h Wn Q ic hin (hok.1 nm hnm)
     $$ Hinv Hsi Hnc Hu Hau HN Hsf with ⟨Hnc, HN, Hsf, %o, HQ, Hcase⟩
-  icases Hcase with (⟨⟨%ho, %hNnm, %hcn⟩, Hu⟩ | ⟨%d, %lay, %X, %hj, ⟨%hle, %hpin⟩, Hpin, -, Htorn⟩)
+  icases Hcase with (⟨⟨%ho, %hNnm, %hcn⟩, Hu⟩ | ⟨%d, %lay, %X, %hj, ⟨%hle, %hpin⟩, Hpin, -, Htorn, %H0, #Hph, %hH0⟩)
   · -- no WAL: every attempt fails at `readWALNames`
     subst ho
     imodintro
@@ -233,7 +233,11 @@ theorem wal.ValidSnapshotEntries.wp_proof (Mr : WalMarshal)
         WalFs.walUnlockedTok ∗ ∃ o : Option WalDur, Q o ∗
         (⌜err ≠ GoInterface.nil⌝ ∨ ∃ (d : WalDur) (ps : List Loc), ⌜o = some d⌝ ∗ sl ↦*□ ps ∗
           (walSnapsAt ps (walValidSnaps (d.H.map WalOpG.toM) d.cut) ∨
-           WalFs.walTornI dir ic ∗ ∃ L, walSnapsAt ps L))))
+           WalFs.walTornI dir ic ∗ ∃ (H0 : List (WalOpG WalEnt)) (os : WalHist), WalFs.walPreH dir H0 ∗
+             ⌜(os = [] ∨ walNzH d.H <+: walNzH H0) ∧
+               ∀ o ∈ os, TornOp o ∧ ∃ o' ∈ (walNzH H0).drop (walNzH d.H).length, ∃ p,
+                 walOpVse o = walOpVse (normOp p o'.toM)⌝ ∗
+             walSnapsAt ps (walValidSnaps (d.H.map WalOpG.toM ++ os) d.cut)))))
       wp_String wp_Int wp_Error wp_Warn hcall) $$ [Hp Hperm HN Hsf Hcl Hu HQ] as %sl %err HΨ
     · iframe; iframe #
       iintro %sl %err ⟨-, -, -, -, Hp, Hperm, HN⟩ Hout Hnc
@@ -272,7 +276,8 @@ theorem wal.ValidSnapshotEntries.wp_proof (Mr : WalMarshal)
           ((⌜err ≠ GoInterface.nil⌝ ∗ wal.vseErrIs err) ∨
            (⌜err = GoInterface.nil⌝ ∗ ∃ ps : List Loc, sl ↦*□ ps ∗
               (walSnapsAt ps (walValidSnaps (d.H.map WalOpG.toM) d.cut) ∨
-                ⌜TailTorn walCodec Mr d lay⌝ ∗ ∃ L, walSnapsAt ps L))) }} := by
+                ⌜TailTorn walCodec Mr d lay⌝ ∗ ∃ os : WalHist, ⌜∀ o ∈ os, TornOp o ∧ TornQ Mr d lay o⌝ ∗
+                  walSnapsAt ps (walValidSnaps (d.H.map WalOpG.toM ++ os) d.cut)))) }} := by
       iintro %Φ' ⟨#Hpk, #Hz, #Hok2, Hpd', Hperm', HS', Hj'⟩ HΦ'
       wp_apply wp_pinned lg R jr r dir qd d lay X hj ⟨hljr, hX, hcoh, habs, hidle, hnd, hsn⟩ hdl
         $$ [Hpd' Hperm' HS' Hj'] as %sl %err ⟨Hpd', Hperm', HS', Hj', Hres⟩
@@ -283,12 +288,17 @@ theorem wal.ValidSnapshotEntries.wp_proof (Mr : WalMarshal)
     wp_apply (wal.ValidSnapshotEntries.wp_core lg dir _
       (fun sl => iprop(∃ ps : List Loc, sl ↦*□ ps ∗
         (walSnapsAt ps (walValidSnaps (d.H.map WalOpG.toM) d.cut) ∨
-          ⌜TailTorn walCodec Mr d lay⌝ ∗ ∃ L, walSnapsAt ps L)))
+          ⌜TailTorn walCodec Mr d lay⌝ ∗ ∃ os : WalHist, ⌜∀ o ∈ os, TornOp o ∧ TornQ Mr d lay o⌝ ∗
+            walSnapsAt ps (walValidSnaps (d.H.map WalOpG.toM ++ os) d.cut))))
       (fun sl err => iprop(osPathS R r (DFrac.own qp) jr ∗ walAreaRes jr ∗ osCallPerm (callKey R r) 1 ∗
         WalFs.walUnlockedTok ∗ ∃ o : Option WalDur, Q o ∗
         (⌜err ≠ GoInterface.nil⌝ ∨ ∃ (d : WalDur) (ps : List Loc), ⌜o = some d⌝ ∗ sl ↦*□ ps ∗
           (walSnapsAt ps (walValidSnaps (d.H.map WalOpG.toM) d.cut) ∨
-           WalFs.walTornI dir ic ∗ ∃ L, walSnapsAt ps L))))
+           WalFs.walTornI dir ic ∗ ∃ (H0 : List (WalOpG WalEnt)) (os : WalHist), WalFs.walPreH dir H0 ∗
+             ⌜(os = [] ∨ walNzH d.H <+: walNzH H0) ∧
+               ∀ o ∈ os, TornOp o ∧ ∃ o' ∈ (walNzH H0).drop (walNzH d.H).length, ∃ p,
+                 walOpVse o = walOpVse (normOp p o'.toM)⌝ ∗
+             walSnapsAt ps (walValidSnaps (d.H.map WalOpG.toM ++ os) d.cut)))))
       wp_String wp_Int wp_Error wp_Warn hcall)
       $$ [Hpd Hperm HS Hj Hp HN Hsf Hcl HQ Hl Htf Hnf Ho Htorn] as %sl %err HΨ
     · iframe; iframe #
@@ -315,14 +325,27 @@ theorem wal.ValidSnapshotEntries.wp_proof (Mr : WalMarshal)
         isplitr
         · ipureintro; rfl
         iframe Hsl
-        icases Hsn with (Hsn | ⟨%ht, %L, HL⟩)
+        rw [hdc'.1, hdc'.2.2.2.1]
+        icases Hsn with (Hsn | ⟨%ht, %os, %hos, HL⟩)
         · ileft
-          rw [hdc'.1, hdc'.2.2.2.1]
           iexact Hsn
         · iright
           icases Htorn with (%hnt | #Ht)
           · exact absurd ht hnt
-          · iframe Ht; iexists L; iexact HL
+          · -- TORN step 5: the pinned layout's `pre` is the generation's `walPreH` where it has a target
+            iframe Ht
+            iexists H0, os
+            iframe Hph HL
+            ipureintro
+            refine ⟨?_, fun o ho => ?_⟩
+            · cases os with
+              | nil => exact .inl rfl
+              | cons o os' =>
+                obtain ⟨-, hot, hpre, -⟩ := hos o List.mem_cons_self
+                rw [hH0 hot]; exact .inr hpre
+            · obtain ⟨hto, hot, -, o', ho', p, hv⟩ := hos o ho
+              rw [hH0 hot]
+              exact ⟨hto, o', ho', p, hv⟩
     iapply HΦ $$ HΨ
 
 

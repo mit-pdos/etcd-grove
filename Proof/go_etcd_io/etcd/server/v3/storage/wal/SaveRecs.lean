@@ -26,25 +26,6 @@ open WalEnc
 section recs
 variable [GooseExts]
 
-theorem segStart_le {cuts : List Nat} {N : Nat} (hc : ∀ b ∈ cuts, b ≤ N) (k : Nat) :
-    segStart cuts k ≤ N := by
-  unfold segStart
-  rw [List.getD_eq_getElem?_getD]
-  cases hk : (0 :: cuts)[k]? with
-  | none => simp
-  | some x =>
-    simp only [Option.getD_some]
-    rcases List.mem_cons.1 (List.mem_of_getElem? hk) with rfl | hx
-    · exact Nat.zero_le _
-    · exact hc x hx
-
-/-- **The segments after an appended operation**: the last one gains it. -/
-theorem segsOf_snoc_op (HM : WalHist) (x : WalOp) (cuts : List Nat)
-    (hc : ∀ b ∈ cuts, b ≤ HM.length) :
-    segsOf (HM ++ [x]) cuts = segsInit HM cuts ++ [HM.drop (segStart cuts cuts.length) ++ [x]] := by
-  rw [segsOf_split, segsInit_congr (P := HM ++ [x]) (Q := HM) (c := HM.length) hc (by simp),
-    List.drop_append_of_le_length (segStart_le hc _)]
-
 theorem histMap_snoc (H : List (WalOpG WalEnt)) (o : WalOpG WalEnt) :
     (H ++ [o]).map WalOpG.toM = H.map WalOpG.toM ++ [o.toM] := by simp
 

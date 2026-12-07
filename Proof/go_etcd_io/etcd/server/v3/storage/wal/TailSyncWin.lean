@@ -93,7 +93,7 @@ theorem walAbsD_syncW {C : WalCodec} {Mr : WalMarshal} {d : WalDur} {lay : WalLa
   obtain ⟨h1, h2, h3, h4, -, h6, h7, h8, -⟩ := h.lastWin g0 hg0
   refine { names := ?_, cuts := ?_, nameBound := ?_, cut := h.cut, metas := ?_, intact := ?_,
            last := ?_, synced := ?_, lastSynced := ?_, fit := h.fit, tailStop := ?_,
-           nonempty := ?_, cutPos := h.cutPos, seqName := fun k g hk => by
+           nonempty := ?_, cutPos := h.cutPos, tgtPre := h.tgtPre, seqName := fun k g hk => by
              rw [hget] at hk
              obtain ⟨g1, hg1, rfl⟩ := Option.map_eq_some_iff.1 hk
              obtain ⟨ix, hn⟩ := h.seqName k g1 hg1
@@ -354,7 +354,7 @@ theorem crashOk_syncW {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {d : WalDur} 
         simp only [imgOf, hfg, Option.map_some, Option.getD_some, syncImg_length] at hb ⊢
         rw [syncImg_getD _ _ _ hb, segBytesX_getD_lt (by omega)]
   have h0 := hok m' fo0 hr hf0 hn0 hw0
-  have h' : CrashTo C Mr d (syncLayW lay pre g0) m' fo0 :=
+  have h' :=
     crashTo_congr_lay (lay := lay) (lay' := syncLayW lay pre g0) rfl rfl rfl rfl rfl hinos h0
   exact crashTo_tailM hC habs hZ' hB hnd hg hxs d.m habs0.lastSynced h' hfo (hf _ hgm)
     (hnmd _ hgm) hw
@@ -480,19 +480,19 @@ theorem syncLay_any {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {R : Roots} {jr
       L.cuts = lay.cuts ∧ L.wr = lay.wr ∧ L.pg = lay.pg ∧ TailZeros L ∧
       TailBound C Mr { d with m := d.H.length } L ∧
       WalsOk C Mr R jr (walSyncS s dir d) (<[dir := L]> Ls) cl n ∧
-      DirKeysOk C Mr jr (walSyncS s dir d) (<[dir := L]> Ls) cl n K none := by
+      DirKeysOk C Mr jr (walSyncS s dir d) (<[dir := L]> Ls) cl n K none ∧ L.tgt = lay.tgt := by
   have hok : CrashOk C Mr (walFullD d lay.pg lay) (unpurge lay.pg lay) cl n :=
     (crashOkA_none_iff _ _ _ _ _ _).1 (hK.2.1 dir d lay hd hl (by simp))
   by_cases hex : SegExact g0
   · exact ⟨syncLay lay pre g0, rfl, rfl, rfl, rfl, rfl, rfl, hZ, tailBound_sync habs hs htail,
       walsOk_sync hC hW hd hl hs htail hZ hzf hex hok,
-      dirKeysOk_sync hC hW hd hl hs htail hZ hzf hex hK⟩
+      dirKeysOk_sync hC hW hd hl hs htail hZ hzf hex hK, rfl⟩
   · have hg0 : lay.segs.getLast? = some g0 := by rw [hs]; simp
     have hwz := habs.winZero g0 hg0 hex hZ
     exact ⟨syncLayW lay pre g0, rfl, rfl, rfl, rfl, rfl, rfl, tailZeros_syncW hZ,
       tailBound_syncW habs hs htail,
       walsOk_syncW hC hW hd hl hs htail (Or.inl hZ) hzf hex hwz hok,
-      dirKeysOk_syncW hC hW hd hl hs htail (Or.inl hZ) hzf hex hwz hK⟩
+      dirKeysOk_syncW hC hW hd hl hs htail (Or.inl hZ) hzf hex hwz hK, rfl⟩
 
 end syncw
 

@@ -470,7 +470,7 @@ theorem wal.Repair.wp_proof (Mr : WalMarshal)
       imod walInv_keyExcl walCodec Mr R jr r ⊤ CoPset.subseteq_top dir _ lay.j X $$ Hinv Hnc Hkey
         with ⟨Hnc, %hXb⟩
       imod repair_register Mr R jr r dir I d lay X hj gL rs habs hnd hsn hgL hSz hRF off c hoff
-        $$ Hinv Hnc Hkey Hl Hj Htf Hm Hb with ⟨Hnc, Hl, Hj, Hm, Hb, %γ, %H, %md, %cuts, %k, %wr, Htf, Hpt, Hv, ⟨%hwrS, %hwt, %hTM⟩⟩
+        $$ Hinv Hnc Hkey Hl Hj Htf Hm Hb with ⟨Hnc, Hl, Hj, Hm, Hb, %γ, %H, %md, %cuts, %k, %wr, %tgt, Htf, Hpt, Hv, ⟨%hwrS, %hwt, %hTM⟩⟩
       imodintro
       iframe Hnc
       rw [child_repBroken]
@@ -566,9 +566,11 @@ theorem wal.Repair.wp_proof (Mr : WalMarshal)
         $$ [Hf Hfd Hlks Hoff Hpt Hm Hb Hv] as %terr Htr
       · iframe Hok Hlf
         iunfold walTailPO
-        iframe Hf Hoff Hpt
+        iframe Hf Hoff
         isplitl [Hfd Hlks]
         · iexists true, lo, lk; iframe
+        iexists tgt
+        iframe Hpt
         iexists gL.om, gL.bs
         iframe Hm Hb
         isplitr
