@@ -8,6 +8,93 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-06: the auth-off `txn.Commit.spec` admits only flat transactions (`TxnModel.plain`), the KV workload sends nested ones (Q2 lifted; coordinator-E #84 7455878627)
+
+- **Spec.** `Spec/go_etcd_io/etcd/client/v3/txn__Commit.lean` (`txn.Commit.spec`), with the auth-off side
+  mirroring it: `txn.Commit.specM` (`KVMembers.lean`), `etcdTxnSpecW`/`etcdTxnSpec`, `txnSpec_of`, `txnPre_V`
+  (`KVService.lean`), `client_txn_any`, `client_txn_end_to_end` (`Results.lean`). SpecPlan's
+  `txn__Commit.lean` already admits nested transactions.
+- **Defect.** Too weak (not false): the premise `TxnModel.plain b.model` excludes every nested operation, a
+  scope restriction recorded 2026-10-30 (`notes/txn-nested.md`, Q2). `txnwork`'s generator draws nested `Txn`s
+  (Upamanyu, #84 7446667820), so `callTxn` cannot call `Commit` on a generated input; the view's `Txn`
+  (`etcdTxnSpecV`, T3) and the member's (`etcdTxnSpecEW`) already admit them.
+- **Evidence.** kvscw-call7's blocker (`call-status.md`); `post-nested.md` ask (1).
+- **Change (before → after).** `txn.Commit.spec`: `⌜TxnModel.plain b.model ∧ txnModelIn (txnWireOf b.model)⌝` →
+  `⌜txnDepthOk t ∧ (txnRefusal t = none → txnNestOk t ∧ (txn.txnReadonly t = true → txnModelIn t))⌝`
+  (`t = txnWireOf b.model`); `specM`, `client_txn_any`, `client_txn_end_to_end`: → `txnNestOk t ∧ txnDepthOk t ∧
+  (txn.txnReadonly t = true → txnModelIn t)`; `etcdTxnSpecW`: `⌜TxnModel.plain t ∧ txnModelIn t⌝` →
+  `⌜txn.txnReadonly t = true → txnModelIn t⌝`, its writing arm `txnPlain t` → `txnPlain t ∧ txnNestOk t`. Every
+  pre is weaker for the client (flat callers: `txnCommitPre_of_plain`, `txnNestPre_of_plain`); the registration
+  claims more of the member, which proves it (`etcdTxnSpecM_false`). Posts unchanged.
+- **Decision.** Approved by coordinator-E (#84 7455878627); on `kvscw-proof/2026-12-05`.
+## 2026-12-06: W5's defrag vocabulary: `SrvCell.lent` records the log, the `closed` phase holds `fileHoldsMDurCI`, five new laws (`srvLend`, `srvUnlend`, `srvClose`, `srvRename`, `srvReopenAU`) (#88 W5; helper H64, texts H62; decided, OK coordinator-E #88 7467189490)
+
+- **Spec.** etcdapi's server vocabulary (`Proof/github_com/mit_pdos/etcd_grove/examples/bbolt/etcdapi/SrvInv.lean`):
+  `SrvCell`, `srvPhase`; the new laws `srvLend.law`, `srvUnlend.law`, `srvClose.law`, `srvRename.law`,
+  `srvReopenAU.law` and the helper `renDbH`. No spec-plan counterpart (the workload is this repository's).
+- **Defect.** The `lent c` phase could not be turned back into `live c`: the live phase pins the writer's half of the
+  committed data at `c.ν0 + (nCommits evs - c.n0)`, and nothing in `lent c` related `srvRec`'s version to `c.ν0`. The
+  `closed` phase held `fileHoldsMDurC`, but `Open`'s update (`openFileC`, a `fileHoldsMDurCI`) gives back a disjunction on
+  abort, which cannot be put back into a list of `fileHoldsMDurC`. No law moved the cell through lend, close, rename and
+  reopen (`server.defrag` is an axiom until W5).
+- **Evidence.** H62's texts (`TEXTS.md` §0, §1): `srvUnlend` with a bare `lent c` needs an agreement on the version that
+  `boltCrashRec` does not give; `srvReopenAU`'s abort path. No event is appended while lent (every appending law needs
+  `live`), so recording `evs` in `lent` is sound.
+- **Change.** `lent (c : DbCfg) (evs : List Ev)` with the phase `⌜evs = evs0⌝ ∗ srvRec …`; `closed`'s list over
+  `bbolt.fileHoldsMDurCI`; the five laws as in TEXTS.md §1 (`srvReopenAU` raises `δ` to `nCommits evs`; `srvRename`
+  gives nothing back on a no-effect rename). Proved (`*_law_holds`, `SrvLaws.lean`).
+- **Decision.** OK coordinator-E #88 7467189490.
+
+## 2026-12-06: R5: `LogWf.fits`, `dataFits`, `txnKeepsFits`; `askedCommit` records `⌜txnKeepsFits t⌝` (#88 W5; helper H64, texts H62; decided, OK coordinator-E #88 7467189490)
+
+- **Spec.** etcdapi's log vocabulary (`Ghost.lean`): `LogWf` (new last field `fits`), `askedCommit` (a new conjunct
+  `⌜txnKeepsFits t⌝`), `tok_askCommit` (a premise `txnKeepsFits t`); new `dataFits`, `txnKeepsFits`.
+- **Defect.** Nothing recorded that the server's committed data stays within bbolt's limits (bucket names and keys
+  non-empty and at most `MaxKeySize`, entries at most `bboltEntryMax`), which `defragdb` needs: without it the copy's
+  `CreateBucketIfNotExists`/`Put` may fail, a panic in `defragdb`.
+- **Evidence.** `Tx.CreateBucketIfNotExists.spec`'s premise and error condition, `Bucket.Put.spec`'s error condition;
+  every committed transaction's ops are `opOk` (`oneShot.spec`'s `Hops`, `session`'s), which keep `dataFits`
+  (`txnKeepsFits_of_opOk`, `Proto.lean`).
+- **Change.** As in H62's TEXTS.md §3: the semantic closure property in `askedCommit`, minted by `tok_askCommit` from
+  `opOk`; no law's or `«end».spec`'s text changes. Rejected: a premise on `srvCommit.law` (moves `«end».spec`) and
+  threading `dataFits` through `runOp`/`end`.
+- **Decision.** OK coordinator-E #88 7467189490.
+
+## 2026-12-06: W5's new specs `defragdb.spec` (with `dataFits`) and `syncDir.spec` (#88 W5; helper H64, texts H62; decided, OK coordinator-E #88 7467189490)
+
+- **Spec.** New: `Spec/github_com/mit_pdos/etcd_grove/examples/bbolt/etcdapi/defragdb.lean` (the workload's copy of
+  etcd's `backend.defragdb`) and `syncDir.lean` (etcd's `syncParentDir`, the workload's copy). The spec plan's nearest
+  counterpart is `backend__Defrag.spec` (etcd's backend, not the workload's): no change there.
+- **Defect.** None (new specs): recorded because they are new statements. `defragdb.spec` takes `dataFits D` (the
+  three panics of the copy unreachable) and allows an error (bbolt's `Begin(true)`/`Commit` error arms are
+  unconditional); `syncDir.spec` has no error arm under `FsNoErrOn (· = dir)` and `PathFits dir`.
+- **Evidence.** H62's TEXTS.md §2 (the callees' specs). `defragdb.spec` stays unproved (its proof needs R6, bbolt).
+- **Decision.** OK coordinator-E #88 7467189490.
+
+## 2026-12-07: hNS H1: `MemberDir.bootContract` takes the custody κ; theorem A's `hNS` split into `hNSF`/`hNSC`
+
+- **Spec.** `NewServer.spec`'s `#Hboot` row (`Spec/go_etcd_io/etcd/server/v3/etcdserver/NewServer.lean`,
+  `NewServer.specCase`) and `MemberDir.bootContract` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/MemberDir.lean`);
+  the gated law `NewServer.arm.law` at `.gen` custody, theorem A's hypothesis `hNS`
+  (`Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/EtcdBootCOff.lean`, `etcdBootCOff_holds`) and its
+  callees `clusterStartDCC`, `member_crash_boot`. SpecPlan: nothing (the plan has no custody).
+- **Defect.** The `(gen, fresh)` arm's contract is `bootContract … (.fresh ctxs) = bootstrapContractF`, the
+  plain-mode first start's (fresh areas, `wal.bootRes`, a plain backend open), while its directory
+  `srvMemberDir (.gen …) (.fresh _)` holds a first start's leftovers (`dataAreaLeftK`, half of each claim inside the
+  keep slot) and the slot's flips (`e` at the backend open, `blank` at `wal.Create`) happen inside `bootstrap`: the
+  arm cannot be proved over that contract. `bootContract` does not see the custody, so it cannot give `gen` another.
+- **Evidence.** The hNS survey (`/shared/tmp/zeldovich-coordinator/nomode-n3/hns/survey.md`, finding 1); d6
+  §13.10.5 item 1 (`notes/etcd-dist-d6.md`: "the boot backend's law needs a crash-mode `bootstrap`"); the old
+  `specArmF_distK` had the same `#Hboot`.
+- **Change (before → after).** H1, no meaning change: `MemberDir.bootContract R cfg U γ id N dir ds` →
+  `MemberDir.bootContract κ R cfg U γ id N dir ds`, a `match κ, ds` whose cases have today's bodies (`(_, fresh)`:
+  `bootstrapContractF`; `stopped`: the restart contract; `crashed`: the crash contract), so that H3 changes only the
+  `(gen, fresh)` body (to a first-start crash-mode contract over the slot's lent rows); `#Hboot` is
+  `MemberDir.bootContract κ R …`. Theorem A's `hNS` (`∀ … ds, arm.law (gen …) ds`) becomes `hNSF` (`∀ … ctxs,
+  arm.law (gen …) (.fresh ctxs)`) and `hNSC` (`∀ … w, arm.law (gen …) (.crashed w)`); the `(gen, stopped)` case is
+  proved (`NewServer.arm_law_gen_stopped`: its directory is `False`).
+- **Decision.** OK coordinator-E #84 7467644147 ("H1 is the first landable step"; "(a) a κ-dependent
+  MemberDir.bootContract: OK, it belongs in H1").
 ## 2026-12-06: `auth.authStore.lockedReadTx.spec`/`.specLb`/`.specL` and the auth store's currency invariant `curInv`: an auth-on server's stop could not release the auth store's share of the backend (no proof of a stop at `.on γa`); the reads take the caller's `enabledVerdict M true`, and `curInv` gains a "closed off" branch (no-mode N3 m5a, design (c))
 
 - **Spec.** `Spec/go_etcd_io/etcd/server/v3/auth/authStore__lockedReadTx.lean` (proved), and the variant
@@ -213,6 +300,102 @@ One entry per defect, newest first, in this format:
   `Start.lean` and `srvCrash_law_holds` hand out the halves (first start: the empty directory; a crash: `snap`'s
   entry read as `db`'s, through the invariant's half).
 - **Decision.** OK coordinator-E #88 7459993874 (the fact), 7460114673 (the db-shaped carrying); applied.
+## 2026-12-06: `txn.opPlain` (kvscw P5, #84): admitting `putKeep`/`putIgnVal _ none` needs a wire fact the apply cannot see, and moves trusted axioms (decided: (a), after (a′), with conditions)
+
+- **Spec.** `txn.opPlain`/`opsPlain`/`txnPlain`, `txn.opLeased`/`opsLeased`/`txnLeased` (`Proof/go_etcd_io/etcd/server/v3/
+  etcdserver/txn/TxnRun.lean`), `txn.requestOpIs` (`txn/Requests.lean`), and through them `checkTxn.spec`/`Txn.spec`'s
+  `txnLeased` tie, `apply.backendStep`/`leaseExactL`, `plainCover`, `txnPlainL`, the client's `etcdTxnSpecV`/`txn.Commit`.
+- **Defect.** txnwork's Gen puts with `IgnoreLease` (`txnOpOf` gives `.putKeep`, `.putIgnVal _ none`), which are not
+  `opPlain`, so `txn.Commit.spec`'s writing arm gives no update for them (tw18).
+- **Go evidence** (fork `a86c6b48653c`). `txn/put.go`: `checkLease` looks up `p.Lease` whatever `IgnoreLease` says (skipped
+  only at `0`); `checkAndGetPrevKV` refuses a missing key under either flag (`ErrKeyNotFound`); `put` writes the previous
+  key-value's lease (`leaseID = prevKV.KVs[0].Lease`) and value (`IgnoreValue`). `txn.go`: `checkTxn` runs `checkPut` on
+  the path at the read view, `executeTxn` re-reads `getPrevKV` at the write view before `put`. `api/v3rpc/key.go:189`:
+  `checkPutRequest` refuses `IgnoreLease && Lease != 0` (`ErrGRPCLeaseProvided`). So the model's step for the two
+  operations (`srvOp`: the key's lease at the current state, `PathIgnOk` at the path's start) is right, and `checkTxn` is a
+  function of the state for them **exactly when the request's `Lease` is `0`**, which the model's `TxnOp` forgets.
+- **Proposed change (P5 as planned).** `opPlain (.putKeep _ _) := True`, `opPlain (.putIgnVal _ l) := l = some 0 ∨ l = none`;
+  `opLeased` of both `True`; `requestOpIs`'s put case gains `o.ignoreLease = true → o.leaseID = 0`; `putTxnOp_plain_lease`
+  and `putTxnOp_leaseOk` take that fact. Draft of the pure part: `/shared/tmp/zeldovich-coordinator/kvscw/p5-txnrun-draft.patch`.
+- **Why it stops.** (1) `requestOpIs` is also produced by the **apply**, from the decoded entry (`optReqIs_txnW` via
+  `requestOpIsW_plain`, in `uberApplier.dispatch`, `DispatchKVL`, `DispatchAdmin`, `Apply`, `ApplyFnAdmin`,
+  `getRequestType`), where the bytes carry no such fact: it would have to enter `apply.rqOk`'s txn arm (a wire fact on
+  `rq.txnW`) and every txn proposer's `rqShape`, and `plainCover` (the auth model's `txnPutsW_plain` reads the wire lease).
+  The plan names only `kvServer.Txn` and the client as producers. (2) Rule #8 (`nomention`, all roots, base `d6d6c72161`,
+  log `kvscw/p5-nomention.log`): 30 axioms mention the changed names. A stronger `txnRequestIs` sits in `apply.txnPre`, the
+  applier `Txn` triple's pre inside `applierTriples` (the R1 path): `EtcdServer.leaseTimeToLive`, `EtcdServer.rangeStream`,
+  `etcd_dist.NewPeerHandler_dist`, `etcd_dist.Serve_dist` **claim more**. A wider `txnPlain` is a caller premise of
+  `etcd_dist.authd.Txn_CommitOn_dist` (**claims more**: auth-on now admits keep-lease puts, against T4 "auth-on
+  unchanged"); the other 24 (`authd.*_dist`, `Watch_dist`, `RequestProgress_dist`, `monitor*`, `etcd_noRefusal`) reach
+  `txnPlain`/`rqOk`/`plainCover` through the server's shared state, polarity unread. `NewLoggableTxnRequest`,
+  `storage.NewBackendQuota` (nested `Cost` triple in its post) claim less; `pbTxnRequestT_reg` (the registry's
+  `TxnRequest` model) moves its `recv`, backed by the proved send (`putOfOp` sends lease `0`).
+- **Decision.** (a), after (a′), with these conditions (coordinator-E, #84 7460644670): P5 in full, under one review with
+  (a′)'s claims on the same applier triple, coordinated with m5a; (c) is out, not even as an interim. 1. The wire fact
+  (lease `0` under `IgnoreLease`) comes from code: on the client the proved send; on the server `checkPutRequest` on every
+  path to a proposal, carried through `rqOk`: an obligation the proposers discharge, never assumed at the apply. 2. The
+  five "claim more" axioms get a non-author review with Go: for `leaseTimeToLive`, `rangeStream`, `NewPeerHandler_dist`,
+  `Serve_dist`, does every applied txn op with `IgnoreLease` carry wire lease `0`, including entries from peers through raft
+  and from restart replay? For `Txn_CommitOn_dist`: admitting keep-lease puts at auth-on contradicts T4 ("auth-on
+  unchanged"): key the new admission to `au = false` (m5a's `KVNames.au`), or show Go's auth-on path accepts the same
+  requests and come back to coordinator-E; T4 does not move silently. 3. The 20 axioms of unread polarity are all read, in
+  the same `nomention` pass as (a′)'s. 4. This Decision.
+- **Ruling (ii)** (coordinator-E, #84 7461283247): key the admission to `au = false` (m5a's `KVNames.au`); auth-on
+  unchanged (T4 does not move); the auth-on admission ((i), true of Go: `p5-keeplease.md`) is a later candidate.
+- **Implementation** (kvscw-p5d, branch `kvscw-p5d/2026-12-06`, a draft on top of the unlanded m5a,
+  `origin/nomode-n3-5a` @ `5db5b1da91`). Before → after:
+  - `txn.opPlain`/`opsPlain`/`txnPlain`: **unchanged** (what the auth-on texts admit: `etcdTxnSpecVOn`, `Txn_CommitOn_dist`,
+    `txnPermitOn`, `txnUpdAtOn`). New `txn.opPlainK`/`opsPlainK`/`txnPlainK` (`TxnRun.lean`): `opPlain` but
+    `putIgnVal _ l := l = some 0 ∨ l = none`, `putKeep _ _ := True`; `txnPlain ↔ txnPlainK ∧ txnNoKeep`
+    (`txnPlain_iff_plainK`; new `opNoKeep`/`txnNoKeep`: no `putKeep`, no `putIgnVal _ none`, at any depth).
+  - `txn.opLeased` (so `txnLeased`, and through it `checkTxn.spec`'s and `Txn.spec`'s error tie, `apply.leaseExactL`):
+    `putIgnVal _ l := l.isSome` → `True`, `putKeep := False` → `True`. `txnPlainL t := txnLeased t` →
+    `txnLeased t ∧ txnNoKeep t` (**same meaning** as before: the auth-on revocable arm does not move).
+  - New `txn.putWireOk o := o.ignoreLease = true → o.leaseID = 0`, `TxnOpW.wireOk`/`opsWireOk`, `TxnModelW.wireOk`
+    (`Requests.lean`). `txn.requestOpIs`'s put arm: `… ∗ putRequestIs r o` → `… ∗ putRequestIs r o ∗ ⌜putWireOk o⌝`
+    (so `requestOpsIs`, `txnFieldsIs`, `txnRequestIs` are stronger). `requestOpIsW_plain`/`txnRequestIsW_plain` take the
+    wire's `wireOk`; `txnRequestIs_Wz` gives it.
+  - `apply.rqOk`'s txn arm: `∀ t, rq.txn = some t → P t` → `(∀ t, rq.txn = some t → P t) ∧ ∀ tw, rq.txnW = some tw →
+    tw.wireOk` (the proposers' obligation; `apply.optReqIs_txnW` takes it at the apply, `optReqIs_txnW_null` for the
+    type switches that only read nil-ness).
+  - `apply.backendStep`'s txn rejection tie: `txn.txnPlain t → ¬ PathsIgnOk …` → `txn.txnPlainK t → ¬ PathsIgnOk …`.
+  - `plainCover`'s txn arm: `∀ t, rq.txn = some t → txn.txnPlain t` → `(∀ t, rq.txn = some t → txn.txnPlainK t) ∧
+    ∀ tw, rq.txnW = some tw → tw.wireOk` (the KV invariant's log: not keyed, since `kvInv` is one for both settings; no
+    proposer at `au = true` proposes a keep-lease txn: `txnPermitM true` is strict).
+  - Permits: `txnPermit` (auth off): `txnPlain` → `txnPlainK`; `txnPermitM on`: `txnPlain t ∨ (on = true ∧ …)` →
+    `txnPlain t ∨ (on = false ∧ txnPlainK t) ∨ (on = true ∧ …)`; `txnPermitOn` unchanged. `txnPermit_reqPropOk`,
+    `txnPermitOn_reqPropOk`, `rqShape_txnL` take the wire transaction's `wireOk` (from `txnRequestIs_Wz` in
+    `EtcdServer.Txn`). `txnRefusedRes`, `txnKn_of_appliedErrM`, v3rpc's `txnErrDesc`: `txnPlain` → `txnPlainK` (the
+    key-not-found refusal is told of keep-lease txns too).
+  - v3rpc: new `ReqOp.wireOk`, `opCheck_wireOk`/`txnCheck_wireOk` (from `checkPutRequest`'s model `putCheck`), passed by
+    `kvServer.Txn` (`kvTxnOk_of_serverM`) to `txnReqIs_txnRequestIs`. `kvDepPre`'s txn arm `txnPlain` → `txnPlainK`;
+    `kvDepPreL lr` → `kvDepPreL kp lr` (`txnPlain t ∨ (kp ∧ txnPlainK t) ∨ (lr ∧ txnPlainL t)`); `kvDepPreM on :=
+    kvDepPre` → `kvDepPreL (on = false) False`; `kvDepPreML on lm := kvDepPreL (on = false) (on = true ∧ …)`;
+    `kvDepPreOn lm := kvDepPreL False (…)` (auth on: unchanged meaning).
+  - Client: `txnUpdKV`, `etcdTxnSpecW` and the other auth-off views of `KVService.lean` (so `etcdTxnSpecV`/`VW`, served
+    only at `au = false`, client `Results` `hon`): `txnPlain` → `txnPlainK`; the M view `etcdTxnSpecM on`: `+ (on = false ∧
+    txnPlainK t)`; `txn.Commit.spec`'s writing arm: `txnPlain` → `txnPlainK`. New `putOfOp_wireOk` (the client sends lease
+    `0` under `IgnoreLease`). The codec registry's `client.pbTxnRequest.recv`: `txn.txnRequestIs` → `txn.txnRequestIs0`
+    (the pre-P5 body under a new name: a sender may set `IgnoreLease` with a lease, so `recv` must not claim
+    `putWireOk`; the handler has it from its own check). `pbTxnRequestT_reg`'s meaning is unchanged.
+  - txnwork: `txnUpd` at `txnPlainK`; new `genIn_plainK` (every generated transaction, at every depth); `txnKeepW` is
+    `¬ txnPlainK` and empty (`not_txnKeepW`): **Apply's `sorry txnKeepWrite_pending` and its law are gone**; kvremote's
+    `nodeKeepWrite_pending_law_holds` (`Link.lean`) is vacuous by `not_txnKeepW`.
+  - **On `lean` after m5a landed** (kvscw-p5land, 2026-12-06). (1) `lean`'s F1 fix had moved `recv` to
+    `txn.txnRequestIsU` (`txnRequestIs` ∗ every level's unknown fields), which after P5 holds the wire fact: `recv` is
+    `txn.txnRequestIs0U r t ∗ txnWireOk r t` (new `txnRequestIs0U := txnRequestIs0 ∗ ∃ c, txnReqUfRo rt c`, F1's form
+    without the wire fact; `txnRequestIsU_weak`); `pbTxnRequestT_reg`'s meaning is still the pre-P5 one (F1's).
+    `v3rpc.txnReqIsU_txnRequestIsU` takes the handler check's wire fact, as `txnReqIs_txnRequestIs` does. (2) **Defect
+    found at the build** (client `Results` had been behind m5a's red): the quota's `apply.quotaReqOk` txn arm took
+    `txn.txnRequestIs`, now with the wire fact, but `quotaKVServer.Txn` runs `BackendQuota.Cost` on the received request
+    before `kvServer.Txn`'s `checkTxnRequest`, so no handler could give it. `apply.quotaReqOk`'s txn arm:
+    `∃ m, txn.txnRequestIs p m` → `∃ m, txn.txnRequestIs0 p m` (the pre-P5 body: Cost reads only the fields' sizes);
+    `RequestOp.GetRequestPut.spec`/`GetRequestTxn.spec` (only `Cost` calls them): pre `txn.requestOpIs` →
+    `txn.requestOpIs0`, `GetRequestTxn`'s post `txn.txnFieldsIs` → `txn.txnFieldsIs0`. Weaker pres (the specs
+    `BackendQuota.Cost`, `quotaKVServer.Txn`/`Put`, `quotaAlarmer.check` take `quotaReqOk`); the axiom
+    `storage.NewBackendQuota.wp_proof` (nested `Cost` triple in its post) is back to its pre-P5 meaning, not "claims
+    less" (`notes/axiom-review/p5-keeplease.md`).
+
 ## 2026-12-06: `txn.WarnOfExpensiveRequest.spec`/`WarnOfFailedRequest.spec` (trusted) are false: their pre `apply.internalRaftRequestIs` owns neither `DowngradeVersionTestRequest.Ver` nor `CompactionRequest.Physical`, which `String()` formats; their pre takes `apply.internalRaftRequestFullIs`, and the uber-applier's contracts the full wrapper, so four server axioms claim more (fix (a′), coordinator-E #84 7457326070, step 2; kvscw-r1a)
 
 - **Spec.** `Spec/go_etcd_io/etcd/server/v3/etcdserver/txn/WarnOf{Expensive,Failed}Request.lean` (axioms). With
@@ -1020,6 +1203,80 @@ One entry per defect, newest first, in this format:
 
 A change that needs the user's approval (a spec's statement at the client boundary, new
 client-visible ghost state, a trust-boundary spec) says so in **Decision** and waits for it.
+
+## 2026-12-06 — remote's store and perclient over owned values: `RBase` extends `RWire`, `PendDec` over lintest's `LinFam`, perclient's `Run`/`History` over a family (#84 kv scw, approved by coordinator-E 7454673676)
+
+- **Spec.** `Net/Spec/.../examples/lib/remote/`: `Run.spec`, `Check.spec`, `Do.spec` (`Do.spec_svc` unchanged);
+  `Spec/.../examples/lib/lintest/perclient/`: `Run.spec`, `History.spec`, the internal `runClient.spec`. The vocabulary in
+  `Net/Proof/.../lib/remote/{Defs,Pend}.lean` (`RBase`, `RBase.svc`, `codecOk`, `opMaybe`, `PendDec`, `pendLib`, `pendBody`,
+  `pendCtx`, `linAU`, `pend_commit_core`, `pend_choice`) and `Proof/.../lintest/perclient/Defs.lean` (`decApplySpecId`). No
+  SpecPlan counterpart.
+- **Defect.** `RBase` fixed every input and output to one Go value (`iv i`, `ov o`, `ivAt x i := ⌜x = iv i⌝`), and `PendDec`
+  checked porcupine's one model on those values. kvremote's inputs and outputs are txnwork's `Input`/`Output`, which hold
+  slices: a model value is described by a Go value through memory, and porcupine can read it only through a table of
+  decodings chosen after the run (lintest's D1, the entry below). Neither can be stated over fixed values.
+- **Evidence.** kvremote's store (`examples/etcd/dist/kvremote`) over txnwork's `Input`/`Output`; the ledger entry
+  2026-11-25 ("`remote.PendDec` ... cannot describe txnlin's model"); the texts and the draft
+  (`/shared/tmp/zeldovich-coordinator/kvscw/remote-redesign.md`, `tw2-status.md` "## tw10").
+- **Change (before → after).** As approved (`remote-redesign.md`, "Exact texts"):
+  - `RBase GF St J I O` extends `RWire GF I O` (owned, persistent `ivAt`/`ovAt`/`ovRcv`, bytes `encIn i`/`encOut o` of the
+    model values); `unk i` stays a fixed Go value, with its bytes `encUnk`. `RBase.svc` takes its wire.
+  - The fixed-value store is `RVals` (the old `RBase`, field for field) with `abbrev RVals.toR`, whose wire is
+    `RWire.ofValues`; a pure user's `X` becomes `X.vals : RVals` and `abbrev X := (X.vals …).toR`, so every name the
+    `TopLevelRobustness` files use is kept.
+  - `codecOk R cd`: `wireOk (RBase.svc R) cd` and `IsRead`/`Unknown` over `R.ivAt x i`, `IsUnknown` false over `R.ovRcv v o`,
+    true on `unk i`. `opMaybe` is `svcOp (RBase.svc R)`'s text (given `R.ivAt x i`, returns `R.ovAt v o` or `unk i`).
+  - `PendDec R F dec` over lintest's family `F : LinFam GF (PSet St J)` and a decoding `dec : I → Ans O → F.D`: `ok`/`errW`/
+    `errR` over `F.M.step s (dec i …)`, and two owned laws `dOk_ok : R.ivAt x i ∗ R.ovRcv v o ⊢ F.dOk x v (dec i (.ok o))`,
+    `dOk_err : R.ivAt x i ⊢ F.dOk x (R.unk i) (dec i .err)` (for `ioOk_ok`/`ioOk_err`). `pendLib`/`pendBody`/`pendCtx`/`linAU`
+    over `F` (history `List F.D`); `linAU`'s continuation takes the decoding committed.
+  - The twins `RVals`, `codecOkV`, `opMaybeV`, `PendDecV` (the old texts over `RVals`) with the bridges `codecOk_ofValues`,
+    `opMaybe_ofValues`, `PendDecV.toF : PendDecV R S → PendDec R.toR (LinFam.const S) R.dec`; `pend_alloc`/`readNoop` keep
+    their `ModelSpec` signature (the family forms `pend_allocF`/`readNoopF`); `Coe (ModelSpec GF σ) (LinFam GF σ)`. The twins
+    are definitions and bridges, not second specs, kept for the pure users' existing proofs and to be retired when those
+    proofs move to the owned forms (coordinator-E's condition).
+  - remote `Run`/`Check`: `(S : ModelSpec)` → `(F : LinFam) (dec)`; `PendDec R S` → `PendDec R F dec`; `hinj` over
+    `R.encOut o`; pre `isModel S m` → `□ ∀ L, isModel (F.S L) m`, `genSpec gen (∃ i, ⌜x = R.iv i⌝)` → `(∃ i, R.ivAt x i)`,
+    `pendCtx R F γ ∗ pendLib F γ F.M.init`. Post unchanged. `Do`: takes `x` with `R.ivAt x i`; answers `R.ovRcv v o`.
+  - perclient: `decApplySpecId F` (lintest's `decApplySpec` with the client index; `applySpecId_const` from `applySpecId S`);
+    `Run`: `(F : LinFam)`, `□ ∀ L, isModel (F.S L) m`, `decApplySpecId F …`, `libState F.M.init`; `History`: the same pre, the
+    post `∃ L : F.T, … opsIoOk (F.S L) hs ∗ … Linearizable (F.S L).M (histOf hs) …`; `runClient` as lintest's under D1.
+  - Every pure user takes `LinFam.const S`, `X.vals.dec`, `PendDecV.toF`, `isModel_const`, `applySpecId_const`; no
+    `TopLevelRobustness` text (Spec or Proof) and no trusted text changes.
+- **Decision.** Approved by coordinator-E (#84 7454673676), with the twins and the `Coe`, the twins marked for retirement.
+  Branch `kvscw-tw/2026-12-05`.
+
+## 2026-12-06 — lintest D1 as built: the run logs decodings (`LinFam`, `decApplySpec`), not operations against a table that holds them (departs from post-d1's text; #84 kv scw, approved as built by coordinator-E 7454070616)
+
+- **Spec.** `Spec/.../examples/lib/lintest/`: `Run.spec`, `RunLin.spec`, `RunLin2.spec`, `RunLin2.specChk`, and the
+  internal `runClient.spec`; `perclient.runClient.spec` (an annotation only). The vocabulary in `Proof/.../lib/lintest/Defs.lean`:
+  `LinFam`, `decApplySpec`, `liftM`, `decsOk`, `LinFam.const`, `applySpec_const`, `isModel_const`. No SpecPlan counterpart.
+- **Defect.** post-d1's text (the kv scw lead's proposal approved in direction by coordinator-E 7447602323) had `applySpec`
+  commit against `(S L).M` for a table `L` holding the operation, the final check at `S L_final`. Not provable for txnwork's
+  `Apply`: at its linearization point (inside `call`) the Go `Output` and its slices do not exist yet, so no table can hold
+  the committed `(i, o)`, and a placeholder output in a growing first-match table can collide with a later one.
+- **Evidence.** The D1 helper's attempt (`/shared/tmp/zeldovich-coordinator/kvscw/tw2-status.md`, "## tw8"); txnwork's
+  `Apply` (`examples/lib/txnwork`), whose output is built after the commit.
+- **Change (before → after).** The library commits a **decoding** `d` against a model `M` on decoded operations, and returns
+  an output with a persistent `dOk i o d`; the checker's model is a family `S : T → ModelSpec`, and `tab` picks, after the
+  run, one table at which `S L` steps every operation as `M` steps its decoding.
+  - New: `structure LinFam GF σ` (`D` countable, `M : SeqModel σ D`, `dOk`, `T`, `S : T → ModelSpec GF σ`,
+    `init : ∀ L, (S L).M.init = M.init`, `tab`); `decApplySpec F inOk libState Eapp f` = `applySpec` with the commit
+    `∃∃ s' d, libState s' ∗ ⌜F.M.step s d = some s'⌝` and the post `{{ o, RET #o; F.dOk i o d ∗ threadTok }}`.
+    `applySpec` itself is **unchanged** (STM, `Apply` specs).
+  - `Run`/`RunLin`/`RunLin2`/`specChk`: `(S : ModelSpec GF σ)` → `(F : LinFam GF σ)`; pre `isModel S m ∗ applySpec S inOk
+    libState Eapp apply` → `(□ ∀ L, isModel (F.S L) m) ∗ decApplySpec F inOk libState Eapp apply`; `libState S.M.init` →
+    `libState F.M.init`. `Run`'s post unchanged; `RunLin`/`RunLin2`: `∃ lops, … opsIoOk S lops ∗ ⌜… IsLinearization S.M …⌝`
+    → `∃ lops (L : F.T), … opsIoOk (F.S L) lops ∗ ⌜… IsLinearization (F.S L).M …⌝`; `specChk`: `Sc : F.T → ModelSpec GF σc`,
+    its two premises quantified over `L`, pre `□ ∀ L, isModel (Sc L) m`.
+  - `runClient.spec` (internal): `decApplySpec F`, `linInv (liftM F.M)`, `clientTok (α := OpV × F.D)`, post
+    `(Lc : List ((OpV × F.D) × w64))`, `ClientOk id hc (Lc.map prjRec)`, `decsOk F (Lc.map Prod.fst)` for `opsIoOk S hc`.
+  - Existing users take the constant family `LinFam.const S` (`D := OpV`, `T := Unit`) through `applySpec_const` and
+    `isModel_const`: counter, every logkv variant, kvraft's `kvcheck`, kvwitness, perclient, k8s's `etcd3.Check` and
+    `dist.RunStore`; their statements and every `TopLevelRobustness` text are unchanged.
+  - One spec per function: `LinFam` is one bundle argument.
+- **Decision.** Approved as built by coordinator-E (#84 7454070616); branch `kvscw-tw/2026-12-05`, commit `935d060b5f`.
+  The remote/perclient part (owned values, the family through `perclient`) is a separate entry, before its proof.
 
 ## 2026-12-05: bbolt's `Open` has two specs (plain `Open.spec`, crash-mode `Open.specC`); the N1+B7 crash form is false at an absent name (#88 B7′, approved coordinator-E #88 7447663077)
 
@@ -21809,6 +22066,27 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   handler error is attributable to the view; the refusal facts are stated only for `dup = false`.
 - **SpecPlan.** Its `kv.Put.spec` is over `Cluster`/`etcdState`, a different vocabulary; no convergence now.
 - **Decision.** The kvscw lead's brief to srv12 (#84).
+## 2026-12-06 — `kv.Put.spec`'s error arm excludes a transaction's refusal descriptions (#84 kvscw, helper call3; proved, no trust change)
+
+- **Spec.** `kv.Put.spec` (and `kv.Do.spec`'s put arm), `Spec/go_etcd_io/etcd/client/v3/`; the def `putErrV` (`KVService.lean`).
+- **Defect.** srv12's error arm gave, for `dup = false`, only `∃ d, descIs err d ∗ (⌜d = keyNotFoundDesc⌝ -∗ …)`: it did not
+  exclude `d = dupKeyDesc`/`tooManyOpsDesc`. txnwork's `callPut` runs `failOf(err)` on every error, so by the specs a put
+  could answer `Fail 2`/`Fail 3`, which the model (`mrunL`, kind 1) never does: `call`/`Call` could not prove the put arm.
+- **Evidence.** T2's `etcdPutSpecV` gives the error outcome only at descriptions outside `kvRefusalDescs` or at
+  key-not-found's; etcd answers `ErrDuplicateKey`/`ErrTooManyOps` only from `kvServer.Txn`'s checks.
+- **Change** (`W := putWireOf (opPutModel key val opts)`):
+  - `kv.Put.spec` post error arm: `(⌜dup = false⌝ -∗ ∃ d, descIs err d ∗ (⌜d = keyNotFoundDesc⌝ -∗ ∃ σ, Q σ ∗ ⌜putRefusedAt
+    W σ⌝))` → `(⌜dup = false⌝ -∗ ∃ d, descIs err d ∗ ⌜d ≠ dupKeyDesc ∧ d ≠ tooManyOpsDesc⌝ ∗ (⌜d = keyNotFoundDesc⌝ -∗ ∃ σ,
+    Q σ ∗ ⌜putRefusedAt W σ⌝))`.
+  - `kv.Do.spec` post: `∃ d, descIs err d ∗ (⌜d = keyNotFoundDesc⌝ -∗ …)` → `∃ d, descIs err d ∗ ⌜d ≠ dupKeyDesc ∧ d ≠
+    tooManyOpsDesc⌝ ∗ (⌜d = keyNotFoundDesc⌝ -∗ …)` (inside the `⌜op_m.t = W64 2 ∧ dup = false ∧ err ≠ nil⌝ -∗` arm).
+  - `putErrV o Q d`: `⌜d = keyNotFoundDesc⌝ -∗ …` → `⌜d ≠ dupKeyDesc ∧ d ≠ tooManyOpsDesc⌝ ∗ (⌜d = keyNotFoundDesc⌝ -∗ …)`
+    (`putPre_V` proves it from `etcdPutSpecV`'s two arms; `kv.Do.wp_proof`: outside `handlerDescs` neither holds).
+  - Callers: none edited (every user drops the arm); built green: `kv__Put`, `kv__Do`, `kv__Get`, `kv__Delete`, `KMPut`,
+    `ClientPutGet` and the leaves `RunCompact`, `RunDurable`, `RunPutGet`, `WatchLinked`, `putget.TopLevelRobustness`
+    (`SeedShared`, `kvremote.CallDistLinked`: blocked on this branch by txnwork's stale `Enc`/old Spec texts, unrelated).
+- **SpecPlan.** Its `kv.Put.spec` is over `Cluster`/`etcdState`; no convergence now.
+- **Decision.** Approved by the kvscw lead (#84), brief to helper call3.
 ## 2026-12-05 — new: the specs of examples/bbolt/etcdapi's checker (W2) (#88, workload lead's helper H6; decided, coordinator-E #88 7450568060)
 
 - **Spec.** New texts, no existing spec changes: `Spec/github_com/mit_pdos/etcd_grove/examples/bbolt/etcdapi/`
@@ -23129,6 +23407,394 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
 - **Decision.** Approved by coordinator-E (#88 7449895886: "OK to both as posted"; the ledger entry and the SpecPlan
   mirror required with it).
 
+## 2026-12-06: txnwork's `Gen.spec` and `Keys.spec` hold only once the package is initialized (kvscw-tw12, #84)
+
+- **Spec.** `Spec/github_com/mit_pdos/etcd_grove/examples/lib/txnwork/Gen.lean`, `Keys.lean` (no SpecPlan counterpart).
+- **Defect.** `Gen.spec` was `⊢ lintest.genSpec (functions Gen []) genInOk` and `Keys.spec`'s precondition `True`, but
+  `Gen` calls `genFrom` and `Keys` calls `workloadKeys`, whose specs (approved with the kv scw specs, like every txnwork
+  helper's) take `isPkgInit` of txnwork; neither proof can produce it from nothing. `Keys.spec` also named the old key
+  list `wks` (three keys), gone with the old model.
+- **Change (before → after).** `Gen.spec`: `⊢ lintest.genSpec …` → `isPkgInit txnwork ⊢ lintest.genSpec …` (the
+  callers, `Check`/`Orch`, hold it: their own specs take txnwork's initialized package through their package's).
+  `Keys.spec`: pre `True` → `isPkgInit txnwork`; post `out ↦* wks ∗ …` → `out ↦* wksL ∗ …`.
+- **Decision.** Taken by the helper as the minimal fix (the premise every sibling spec has); for the lead to confirm.
+
+## 2026-12-06: remote's `lin` commits a deterministic answer; etcd's range answer is relational (kvscw-tw13/14, #84)
+
+- **Spec.** The shared remote library, `Net/Proof/.../examples/lib/remote/Defs.lean` (`RBase`, `linF`, `lin`, `lin_acc`)
+  and `Pend.lean` (`PendDec.ok`, `PendDec.pendOk_ok`, `pend_commit_core`); no SpecPlan counterpart. No `Spec/`,
+  `TopLevelRobustness`, trusted or `models/` text changes.
+- **Defect.** `lin` committed `(R.B.step (R.mi i) st).2` and `PendDec.ok` stepped the model at that answer, but etcd's
+  reply to a range sorted by a target other than the key, with ties, is relational (Go's `sort.Sort` is unstable;
+  `txn.srvRangeOk`), and txnwork's `Gen` generates such ranges (top level and nested in Txns). No deterministic `B` on
+  `GSt` matches the far side, so kvremote's store could not be an `RBase` over `txnFam` (txnwork's own `TStep.ok` already
+  takes any `o` with `outEqualL …`).
+- **Evidence.** kvscw-tw12's blocker (tw2-status "## tw12"); design `relans.md` (tw13); `isObs`/`obsOk` cannot express it
+  (an observation does not step the state and has no err rule; remote requires `noObs`).
+- **Change (before → after).** `RBase` gains `ansOk : J → St → O → Prop := fun j st o => o = (B.step j st).2` and
+  `ansOk_read : ∀ j st, good st → B.isWrite j = false → ∃ o, ansOk j st o` (default `⟨_, rfl⟩`). `linF`/`lin` commit
+  any `o` with `⌜R.ansOk (R.mi i) st o⌝`, the state stepping to `(R.B.step (R.mi i) st).1` (before: `Φ (R.B.step …).2`).
+  `PendDec.ok`, `pendOk_ok`, `pend_commit_core` take `(o) (ha : R.ansOk (R.mi i) st o)` and give `dec i (.ok o)`.
+  Meaning unchanged at the default `ansOk` (every store before kvremote). Twin `linFD`/`lin_linFD` (the old commit form,
+  `hdet` autoParam `rfl`) for the 9 parts' far sides, to be retired with `RVals`/`PendDecV` once they move to the
+  relational form. kvremote sets `B := TS`, `ansOk x st o := outEqualL x (mrunL x st).2.2 o (mrunL x st).2.1 = true`,
+  with `ansOk_read` proved (the `take n` witness), not assumed.
+- **Decision.** Approved by coordinator-E (#84 7456369126: Option 1 with the `linFD` twin; kvremote's `ansOk_read` proved).
+
+## 2026-12-06: remote's unknown-answer decoding (`wireOk`: `ok = true → x = v`) is false for kvremote's codec (kvscw-tw14, #84)
+
+- **Spec.** The shared remote library's `wireOk` (`Net/Proof/.../lib/remote/Defs.lean`), its last triple: `DecOut` on an
+  unknown answer's bytes `encUnk v` returns exactly `v` when it accepts; hence kvremote's `Codec.spec` (`codecOk (kvR …)`).
+- **Defect.** kvremote's `DecOutput` builds the output's slices with `make([]txnwork.TRes, 0, n)` and `decKVs`, and
+  Perennial's `make` of capacity 0 returns an arbitrary non-null address (`wp_slice_make3`). So decoding the bytes of
+  `Output{Err: true}` (nil slices) returns an `Output` with fresh slice fields, not the value `boxOut errOut`: the
+  triple's postcondition fails. A fixed-value store (`RVals`) decodes to its value; an owned one (slices) cannot.
+- **Evidence.** `examples/etcd/dist/kvremote/kvremote.go` `DecOutput`; `.lake/packages/perennial/Perennial/Golang/Theory/
+  Slice.lean` `wp_slice_make3` (cap = 0 case). Found while porting kvremote's store to `txnFam` (owned values).
+- **Proposed change.** Describe the unknown answer by an owned predicate, as `ovRcv` does outputs: e.g. an `RSvc`/`RBase`
+  field `unkRcv : I → GoInterface → IProp GF` (persistent; default `⌜v = unk i⌝`), `wireOk`'s last triple giving
+  `unkRcv i x`, and `PendDec.dOk_err` over it (kvremote: `∃ y, x = boxOut y ∗ outOwn y errM`). No change at the default.
+- **Decision.** Approved by coordinator-E (#84 7456976202), with the before/after and the importers in the land
+  request. Applied by kvscw-tw21: see "2026-12-06: remote's `unkRcv` applied" below.
+
+## 2026-12-06: kvremote's `Orch.spec`/`Codec.spec` restated over the owned store `kvR G sys Eop` and `txnFam` (kvscw-tw15, #84)
+
+- **Spec.** `Spec/.../dist/kvremote/Orch.lean` (`kvOrchPre`, its `Orch.spec` unchanged as text) and
+  `Spec/.../dist/kvremote/Codec.lean` (`Codec.spec`), kvremote's own functions.
+- **Defect.** Both named the old store `kvR G γk γc` (fixed values over `TSo`/`linkv.MI`, with a change list `γc`) and
+  porcupine's model `linkvtxnSG` (`linkv.pM TS decOp`), which kvscw-tw14 replaced by the owned `kvR G sys Eop` over
+  `txnFam` (cd8b0337f3): the specs no longer typechecked.
+- **Change (before → after).**
+  - `Codec.spec`: `∀ (G : InPred) (γk : KVNames) (γc : GName), … codecOk (kvR G γk γc) cd` →
+    `∀ (G : InM → Prop) (sys : GSt → IProp GF) (Eop : CoPset), … codecOk (kvR G sys Eop) cd`.
+  - `kvOrchPre ns ops`: `∃ γk γc γ, ⌜bounds⌝ ∗ [∗list] remoteAddr (kvR kvAll γk γc) a ∗ mapCtx (I := VIn kvAll) ∗
+    pendCtx (kvR kvAll γk γc) linkvtxnSG γ ∗ pendLib linkvtxnSG γ linkvtxnSG.M.init ∗ budUnits` →
+    `∃ γk γ, ⌜bounds⌝ (same) ∗ [∗list] remoteAddr (kvRG kvAll (kvSys γk) kvEop) a ∗ mapCtx (I := VIn kvAll) ∗
+    pendCtx (kvRG kvAll (kvSys γk) kvEop) txnFamG γ ∗ pendLib txnFamG γ txnFamG.M.init ∗ budUnits` (same). `kvRG`/`txnFamG`
+    (`kvremote/Store.lean`) are `kvR`/`txnFam` at the global ghost state (values `True`, decoding facts `False`), equal to
+    them by `rfl` under `remoteAddr`/`pendCtx`/`pendLib` (`remoteAddr_kvRG`, `pendCtx_kvRG`, `pendLib_txnFamG`);
+    `kvSys γk st := ∃ σ, etcdKV γk σ ∗ ⌜gstOf σ = st⌝`, `kvEop := srvRaftN ∪ kvN` (`kvremote/NodeUpd.lean`); `kvAll : InM →
+    Prop := True`. The change list `γc` and `kvSys`'s old facts (`GoodKV`, `ChangesGen`, `compacted = 0`, `base`) are gone.
+    `linkvtxnSG` deleted.
+  - `Orch.wp_proof` proved over them (callees `Model.spec`, `Codec.spec`, `Gen.spec`, `remote.Run.spec` at `St := GSt`,
+    `I := VIn kvAll`, `O := VOut`, `F := txnFam`, `dec := kvDec`).
+  - `kvNodePre G c addr eps` (`Spec/.../kvremote/Node.lean`; `Node.spec`'s text otherwise unchanged): `∃ Γ γc, ⌜…⌝ ∗
+    membersAt eps Γ ∗ remoteAddr (kvR G Γ.kv γc) addr` with `G : InPred` → `∃ Γ, ⌜…⌝ (same) ∗ membersAt eps Γ ∗
+    remoteAddr (kvRG G (kvSys Γ.kv) kvEop) addr` with `G : InM → Prop` (`kvNodePreL`, `Node.spec`'s `G` likewise).
+    `Node.wp_proof` NOT ported (it needs `txnwork.Call`'s spec over the new model, kvscw-proof's call path, and a range's
+    update: `NodeUpd.lean`'s header).
+  - No `TopLevelRobustness`/`TopLevelDefs` text moves. Their consumers (`kvremote/Start.lean` `kvOrchPre` intro,
+    `MembersStart`'s `kvSys_boot`, `AdequacyClient`, dist `Start.lean`'s cache workload over `kvSys … γc`) are to be ported.
+- **Decision.** Proof-internal restatement of kvremote's own specs to the store approved for #84 (lead's tw15 brief).
+
+## 2026-12-06: lintest's `decApplySpec` and remote's `lin` commit the state step only; the answer is chosen at return (kvscw-tw16, #84; coordinator-E 7457510251, option (A))
+
+- **Spec.** lintest `decApplySpec` (`Proof/.../examples/lib/lintest/Defs.lean`, with `LinFam`) and remote `lin`/`linF`
+  (`Net/Proof/.../examples/lib/remote/Defs.lean`); internally lintest's `runClient.spec`.
+- **Defect.** Both committed the operation's answer at the linearization point (`decApplySpec`: a decoding
+  `d = (input, answer)` with `F.M.step s d = some s'`; `lin`: `∀∀ o, ⌜ansOk st o⌝ ∗ …, COMM Φ o`). etcd's read update
+  does not have the answer when it commits: `kv.Get.spec`'s AU commits at `σ` and the reply is related to `σ` only in
+  the post (`srvRangeOk`; the server's sort is unstable on ties). So a range, and a Txn with a nested range, could not be
+  linearized through txnwork's in-process `Apply` nor kvremote's `lin`. In `txnFam`'s model the next state also depends
+  on the answer (`tSeq` keeps only the configurations where it is valid), so "commit `F.M.next s i`" is false there.
+- **Evidence.** kvscw-tw15 (kvremote `NodeUpd`: put/del commit, ranges cannot); kvscw-tw16 design
+  (`/shared/tmp/zeldovich-coordinator/kvscw/defer.md`).
+- **Change (before → after).**
+  - `LinFam`: new fields `le` (default `Eq`), `le_refl`, `le_trans`, `mono` (all defaulted: every existing family is
+    unchanged); `txnFam` sets `le := ⊆` with `mono := tSeq_mono`.
+  - `decApplySpec`'s update: `<<{ ∃∃ s' d, libState s' ∗ ⌜F.M.step s d = some s'⌝ }>> {{ (o), RET #o; F.dOk i o d ∗
+    threadTok }}` → `<<{ ∃∃ s', libState s' }>> {{ (o) (d : F.D), RET #o; F.dOk i o d ∗ ⌜∃ u, F.M.step s d = some u ∧
+    F.le s' u⌝ ∗ threadTok }}`. The old text is kept as `decApplySpecC` (`decApplySpecC_A : decApplySpecC ⊢
+    decApplySpec`); `applySpec_const`'s statement is unchanged.
+  - remote `lin`: `<{ ∀∀ o, ⌜R.ansOk (R.mi i) st o⌝ ∗ R.sysState (R.B.step (R.mi i) st).1, COMM Φ o }>` →
+    `<{ R.sysState (R.B.step (R.mi i) st).1, COMM ansFor R i st Φ }>`, with `ansFor R i st Φ := □ ∀ o, ⌜R.ansOk (R.mi
+    i) st o⌝ ={⊤∖Eop}=∗ Φ o`; `linF` likewise. The old text is kept as `linA` (`lin_linA`). `lin_linF`, `lin_linFD`,
+    `linF_read_lin`, `slotUpd`, `RBase.svc`: statements unchanged.
+  - `RBase.ansOk_read` deleted (only kvremote's `Store` set it; `StoreAns.kvAns_read` deleted if dead).
+  - Internal `runClient.spec` (final text, kvscw-tw17): pre `inv lintestN (linInv (liftM F.M) clockVal n γ) ∗ clientTok
+    (α := OpV × F.D) γ (sint.nat id) ([], lr)` → `inv lintestN (linInvP F libState clockVal n γ) ∗ clientTok (α := OpV ×
+    (F.D ⊕ Nat)) γ (sint.nat id) ([], lr)`; post `clientTok γ (sint.nat id) (Lc, lr')` (over `Lc : List ((OpV × F.D) ×
+    w64)`) → `clientTok γ (sint.nat id) (Lc.map inlRec, lr')`, the rest unchanged (`ClientOk id hc (Lc.map prjRec)`,
+    `decsOk F (Lc.map Prod.fst)`). `linInvP` (`lintest/Defs.lean`) is `linInv` over the model `liftP F P`, where a
+    pending operation is logged at its commit as `.inr k`, stepping by `P k = (s, s')` (`F.le s` then `s'`), with `P`
+    existential in the invariant (σ is not countable, so it cannot sit in a ghost map) and each `.inr k` record carrying
+    `savedPredOwn k DFrac.discard (validFor F (P k))` (`pendRec`); at return the decoding `d` the update gives is valid
+    at `P k` (`savedPred_valid_agree`) and the record is swapped to `.inl d` (`InvOk.swapLe`, `liftP_refine`). The
+    draft's `.inr (s, s')` records were replaced by this because `σ × σ` is not `Pos.Countable`.
+- **Meaning of unchanged texts.** The lintest Spec files (Run, RunLin, RunLin2, RunLin2Chk) and the remote Spec files
+  (Do, counter Client, Check, Run) keep their text, but `decApplySpec` is now a weaker hypothesis (their theorems are
+  stronger), and under `lin` the far side's obligation is weaker while the dialer's is stronger. No
+  `TopLevelRobustness`, `TopLevelDefs`, `models/` or trusted text moves.
+- **Decision.** Approved by coordinator-E (#84 7457510251): (A) as drafted; delete `ansOk_read`; keep the C-forms
+  (`decApplySpecC`, `linA`) with a docstring naming their remaining users (remote's node 0, the C-form libraries).
+## 2026-12-06: a range inside a Txn pins `More` (kvscw-proof10, #84)
+
+- **Spec.** `txn.responseOpIs` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/txn/InvTxn.lean`, the server's response of
+  a Txn's operation) and `opRespRel` (`Proof/go_etcd_io/etcd/client/v3/KVService.lean`, trusted: it reaches
+  `txnStOkV`/`etcdTxnSpecV`, the table `Serve_dist` claims, and `etcdTxnSpecVOn`/`Txn_CommitOn_dist` through
+  `opRespsRel`), the get arm; the lemma `txn.srvRangeOk_rangeKvsOk` (`txn/RangeModel.lean`). No SpecPlan counterpart.
+- **Defect.** The get arm of both left a nested range's `More` unconstrained, so txnwork's model comparison of a Txn's
+  results (`outEqualL`, whose nested range compares `More`) could not be proved from the reply.
+- **Evidence.** `executeTxn` applies a nested `RangeRequest` with the same `executeRange` as a top-level `Range`; Go check
+  `notes/axiom-review/kvscw-txn-more-gotest/` (012376d6c8, embedded etcd at the pin): nested `More` = top-level `More` =
+  `!countOnly && 0 < limit < |sel|` in all 275 cases. The server proof already had the fact (`srvRangeOk_rangeKvsOk`'s
+  third conjunct) and dropped it.
+- **Change (before → after).** Get arm, after `rangeKvsOk o sel kvs' ∧ kvs = …`: `… ∧ (sint.Z o.base.limit < 2 ^ 63 - 1 →
+  more = (!o.base.countOnly && srvMore o sel))` (both relations). `srvRangeOk_rangeKvsOk`'s third conjunct:
+  `countOnly = false → limit < 2^63-1 → more = decide (0 < limit ∧ limit < |rangeSel s o|)` →
+  `limit < 2^63-1 → more = (!countOnly && srvMore o (rangeSel s o))`. Proved by the server (`rangeResult_txn`,
+  `executeTxn`), not assumed; no axiom changes.
+- **Decision.** Approved by coordinator-E (#84 7456646718, texts of `post-more.md`).
+## 2026-12-06: txnwork `call`/`Call` over the extended model (kvscw-tw18, #84)
+
+- **Spec.** `call.spec`, `Call.spec` (`Spec/github_com/mit_pdos/etcd_grove/examples/lib/txnwork/{call,Call}.lean`);
+  txnwork-internal (no trusted, `TopLevel*` or `models/` text). New defs `callUpdM`, `callResM`, `outOkAt`,
+  `staticRef` (`Proof/.../txnwork/CallInDefs.lean`). No SpecPlan counterpart.
+- **Defect.** Both were stated over the old model (`decIn x = some i`, old `GenIn x`, `callUpd`/`callRes` over `MI`,
+  `outAt i σ`, `New`'s client `isNewClient`/`clientWriteOnce`/`kvRegsAt` of members `ms`), which the extended model
+  (kvscw D1) replaced; their callees (`callRange`, `callPut`, `callDel`, `callTxn`, restated by kvscw-call3..9) take
+  `kvCli cl api γ` and an `InM` held by `inOwn`.
+- **Evidence.** The callee specs; `call`'s Go body (a dispatch on `in.Kind`). Proved (`call.wp_proof`, `Call.wp_proof`).
+- **Change (before → after).** `call.spec`: binders `(cl : Loc) (ms : List (client.SrvAt GF)) (V : client.WEnv GF)`,
+  `(x : Input) (i : MI) (Q)`, premises `decIn x = some i → GenIn x`, pre `isNewClient cl (ms.map addr) V ∗
+  clientWriteOnce cl .. ∗ [∗list] kvRegsAt ∗ [∧list] sv ∈ ms, callUpd sv.γr.kv i Q`, post `⌜y = errOut⌝ ∨ ∃ σ, callRes
+  i Q σ ∗ ⌜y.Err' = false ∧ kvRevFits σ.rev ∧ (GoodKV σ → y = outAt i σ)⌝` →
+  binders `(cl api : Loc) (γ : KVNames) (x : Input) (m : InM) (Q)`, premise `GenIn m`, pre `inOwn x m ∗ kvCli cl api γ ∗
+  sortNamesOk ∗ callUpdM γ m Q`, post `outOwn y errOutM ∨ ∃ ym, outOwn y ym ∗ (⌜staticRef m ∧ ∀ st, (mrunL m st).1 = st
+  ∧ outOkAt m st ym⌝ ∨ ∃ σ, callResM m Q σ ∗ ⌜¬ staticRef m → GoodSt (gstOf σ) → outOkAt m (gstOf σ) ym⌝)`.
+  `callUpdM γ m Q`: by kind, `callRange`'s `□ (⌜Q trivial⌝ ∨ read AU)`, `callPut`'s and `callDel`'s AU, `callTxn`'s
+  `txnUpd γ (txW m) Q`; `callResM`: `□ Q σ`, `Q σ`, `txnResAt (txW m) Q σ`. `outOkAt m st ym := outEqualL m (mrunL m
+  st).2.2 ym (mrunL m st).2.1 = true` (`TStep.ok`'s premise); `staticRef m := m.kind = W64 3 ∧ txnRefusal (txW m) ≠
+  none` (the handler's check refuses it: the model's `Fail 2` at every store). `Call.spec`: the same, its input
+  `boxIn x`, its post `∃ y, ⌜v = boxOut y⌝ ∗ (call's)` (before: `⌜v = boxOut errOut⌝ ∨ ∃ y σ, callRes i Q σ ∗ ⌜v =
+  boxOut y ∧ …⌝`). The premises `callTxn`, `callRange`, `callPut`, `callDel` take of the input (`txnDepthOk`,
+  `txnNestOk`, `txnModelIn`, `txnSizeOk`, `opSizeOk`, ...) are derived from `GenIn` (`GenWire.lean`).
+- **Decision.** The obvious restatement over the extended model (brief of kvscw-tw18); `¬ staticRef m →` in the
+  fired arm because `callTxn.spec`'s key-not-found arm does not exclude a statically refused transaction (its update is
+  then none, and `Apply` gives such a call a `Q` that never holds).
+## 2026-12-06: txnwork `Apply` over the extended model and lintest's (A) (kvscw-tw18, #84)
+
+- **Spec.** `Apply.spec` (`Spec/github_com/mit_pdos/etcd_grove/examples/lib/txnwork/Apply.lean`); txnwork-internal
+  (no trusted, `TopLevel*` or `models/` text); its users `txnlin.Check`, `partition.Apply` (later rounds, not changed).
+  `linkvState`/`linkvInv` restated with it (`Proof/.../txnwork/Inv.lean`). Not yet proved.
+- **Defect.** Stated over the old model (`linkvtxnS`'s step committed with the output, `linkvInOk`) in `applySpec`'s
+  form, which lintest's commit-then-answer `decApplySpec` (design (A), `defer.md`) replaced; and over `New`'s client of
+  members `ms`, where `call` (its only callee) now takes `kvCli cl api γk` (its callees' premise, kvscw-call3..9).
+- **Evidence.** `lintest/Defs.lean`'s `decApplySpec`; `call.spec` (2026-12-06 entry above).
+- **Change (before → after).** Binders `(γ) (cl) (ms : List (client.SrvAt GF)) (V)`, premises `AsTarget → ms ≠ [] →`,
+  persistent pre `isNewClient cl (ms.map addr) V -∗ clientWriteOnce cl .. -∗ [∗list] kvRegsAt -∗ [∗list] sv ∈ ms,
+  linkvInv γ sv.γr.kv`, triple `{{ linkvInOk i ∗ levelTok 0 }} <<{ ∀∀ S, linkvState γ S }>> Apply cl i @@ linkvE
+  <<{ ∃∃ S' o, linkvState γ S' ∗ ⌜linkvtxnS.M.step S (i, o) = some S'⌝ }>> {{ RET #o; linkvtxnS.ioOk i o ∗ levelTok 0 }}`
+  → binders `(γ) (cl api : Loc) (γk : KVNames)`, premise `AsTarget →`, persistent pre `kvCli cl api γk -∗ sortNamesOk
+  -∗ linkvInv γ γk`, triple `{{ genInOk i ∗ levelTok 0 }} <<{ ∀∀ S, linkvState γ S }>> Apply cl i @@ linkvE
+  <<{ ∃∃ S', linkvState γ S' }>> {{ (o) (d : InM × linkv.Ans OutM), RET #o; txnDOk i o d ∗ ⌜∃ u, tSeq.step S d = some
+  u ∧ ∀ c, S' c → u c⌝ ∗ levelTok 0 }}` (`decApplySpec txnFam genInOk (linkvState γ) linkvE`, unfolded).
+  `linkvState γ S := ∃ c₀, ghostVar γ.h ½ c₀ ∗ ⌜S = reach c₀⌝` (`reach c₀ := PReach TS c₀`).
+- **Decision.** The obvious restatement (brief of kvscw-tw18). The client premise follows `call`'s: `Check` (later
+  round) owes `kvCli`/`sortNamesOk` of `New`'s client where it owed `isNewClient`/`kvRegsAt`, at one KV name `γk`.
+## 2026-12-06: txnlin `Check`, partition `Apply` and `clientOk` over txnwork's restated `Apply` (kvscw-tw20, #84)
+
+- **Spec.** `Check.spec` (`Spec/github_com/mit_pdos/etcd_grove/examples/etcd/txnlin/Check.lean`), `Apply.spec`
+  (`Spec/.../etcd/partition/Apply.lean`) and its vocabulary `clientOk` (`Proof/.../etcd/partition/Defs.lean`, also
+  in partition's `Check.spec`, whose text is unchanged). Example-internal (no trusted, `TopLevel*` or `models/`
+  text). No SpecPlan counterpart.
+- **Defect.** Stated over the old model and txnwork's old `Apply.spec` (`linkvInOk`, `linkvtxnS`'s step committed
+  with the output, `applySpec`'s form; `New`'s client of members `ms` with registrations at each and the invariant
+  at each member's KV names), which the 2026-12-06 entry "txnwork `Apply` over the extended model and lintest's
+  (A)" replaced: `Apply` now takes `kvCli cl api γk ∗ sortNamesOk ∗ linkvInv γ γk` and is `decApplySpec txnFam
+  genInOk (linkvState γ) linkvE`.
+- **Evidence.** txnwork's `Apply.spec`; lintest's `Run.spec` (takes `decApplySpec`).
+- **Change (before → after).** txnlin `Check.spec`: binders `(γ) (cl : Loc) (ep : GoString) (V : client.WEnv GF)
+  (E : apply.AEnv GF) (γr : ReadNames) (cid mid : w64) (clients ops dur)`, pre `isPkgInit txnlin ∗
+  isClosedchanInit ∗ isNewClient cl [ep] V ∗ clientWriteOnce cl [ep] ∗ isGrpcRpcMd ep Put (etcdPutSpecE E γr cid
+  mid) ∗ … Range … ∗ isGrpcRpc ep DeleteRange … ∗ … Txn … ∗ isGrpcRpc ep Compact … ∗ linkvInv γ γr.kv ∗ linkvState γ
+  (linkv.pInit TS)` → binders `(γ) (cl api : Loc) (γk : KVNames) (clients ops dur)`, pre `isPkgInit txnlin ∗
+  isClosedchanInit ∗ kvCli cl api γk ∗ linkvInv γ γk ∗ linkvState γ (linkv.pInit TS)`; premises and post unchanged.
+  partition `Apply.spec`: triple `{{ linkvInOk i ∗ levelTok 0 }} <<{ ∀∀ S, linkvState γ S }>> Apply cls i @@ linkvE
+  <<{ ∃∃ S' o, linkvState γ S' ∗ ⌜linkvtxnS.M.step S (i, o) = some S'⌝ }>> {{ RET #o; linkvtxnS.ioOk i o ∗ levelTok
+  0 }}` → `{{ genInOk i ∗ levelTok 0 }} <<{ ∀∀ S, linkvState γ S }>> Apply cls i @@ linkvE <<{ ∃∃ S', linkvState γ
+  S' }>> {{ (o) (d : InM × linkv.Ans OutM), RET #o; txnDOk i o d ∗ ⌜∃ u, tSeq.step S d = some u ∧ ∀ c, S' c → u c⌝ ∗
+  levelTok 0 }}` (txnwork's); binders and premises unchanged. `clientOk γ cl`: `∃ ms V, ⌜ms ≠ []⌝ ∗ isNewClient cl
+  (ms.map addr) V ∗ clientWriteOnce cl (ms.map addr) ∗ [∗list] kvRegsAt ∗ [∗list] sv ∈ ms, linkvInv γ sv.γr.kv` →
+  `∃ api γk, kvCli cl api γk ∗ linkvInv γ γk`.
+- **Decision.** The obvious restatement, following txnwork's `Apply.spec` (brief of kvscw-tw20). `sortNamesOk` is
+  not a premise: the proofs (`txnlin.Check`, `partition.Apply`) prove it from the packages' facts
+  (`sortNamesOk_of_init`, `client/v3/SortNamesInit.lean`), for which `rpctypesInit` (`cache/v3/Base.lean`) gains a
+  last conjunct, `ErrInvalidSortOption` an `EtcdError` with `statusErrOk` (proved by `rpctypes`' translated
+  initializer, `InitLinked.lean`, generated by `etc/gen-init.py`: no axiom). `Main` (both) turns `New`'s client into
+  `kvCli` (`kvCli_of_newClient`, `txnwork/KvCliNew.lean`, over `client.isKv_of_newClient`).
+- **Also (meaning, no text).** txnlinfaultsN's `clusterUp` (`Proof/.../txnlinfaultsN/Defs.lean`, `startCluster.spec`'s
+  post): each client member `sv.γr.kv.st = γk.st` → `kvSame sv.γr.kv γk` (stronger; `allocN`'s `memberGOk` gives it),
+  what `kvCli_of_newClient` takes. `rpctypesInit` gains its last conjunct (above): stronger, proved.
+## 2026-12-06: dist client `cacheKey` and `checkCacheLin` over txnwork's extended model (kvscw-cache, #84)
+
+- **Spec.** `cacheKey.spec`, `checkCacheLin.spec` (`Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/client/`).
+  Example-internal (no trusted, `TopLevel*` or `models/` text). No SpecPlan counterpart.
+- **Defect.** Stated over the old model: `cacheKey`'s key set `wks` (three keys) no longer exists (txnwork's
+  `Keys()` returns `wksL`, its 1024 keys, since the key-space change `1488aea276`); `checkCacheLin`'s model
+  `linkvtxnS` now takes the decoding table `L` (`txnwork/Defs.lean`), and `txnwork.Model.spec` gives its
+  `initSpec`/`stepSpec`/`isEqHash` for every `L`.
+- **Evidence.** The Go (`cacheKey`: `keys[n % len(keys)]` of `txnwork.Keys()`); `Spec/.../txnwork/Keys.lean`,
+  `Model.lean`; perclient's `History.spec` post (`∃ L`, `Linearizable (F.S L).M`).
+- **Change (before → after).** `cacheKey.spec` post `⌜k ∈ wks⌝` → `⌜k ∈ wksL⌝`. `checkCacheLin.spec` binders
+  `(osl) (hs)` → `(osl) (hs) (L : List (OpV × (InM × OutM)))`, premise `Linearizable linkvtxnS.M (histOf hs)` →
+  `Linearizable (linkvtxnS L).M (histOf hs)`, pre `opsIoOk linkvtxnS hs` → `opsIoOk (linkvtxnS L) hs`; post unchanged.
+- **Decision.** The obvious restatement (brief of kvscw-cache). Both proved (VM green).
+
+## 2026-12-06: remote's `unkRcv` applied; `Do`/`Report`/`reportAll` posts over it (kvscw-tw21, #84)
+
+- **Spec.** The shared remote library (`Net/Proof/.../lib/remote/Defs.lean`: `RSvc`, `RBase`, `wireOk`, `codecOk`;
+  `DoSvc.lean`: `doCodecOk`; `Pend.lean`: `PendDec.dOk_err`), `Net/Spec/.../lib/remote/Do.lean` (`Do.spec_svc`,
+  `Do.spec`), `Net/Spec/.../lib/remote/Report.lean` (`Report.spec`), and `Spec/.../etcd/dist/client/reportAll.lean`
+  (`reportAll.spec`, which restates `Report`'s post per index). No `TopLevel*`/`models/` text.
+- **Defect.** The entry above ("remote's unknown-answer decoding ... is false for kvremote's codec").
+- **Change (before → after).**
+  - `RSvc` gains `unkRcv : I → GoInterface → IProp GF := fun i v => ⌜unkAns i v⌝` and `unkRcv_persistent`.
+    `RBase` gains `unkRcv : I → GoInterface → IProp GF := fun i v => ⌜v = unk i⌝`, `unkRcv_persistent` and
+    `unkRcv_unk : ∀ i, ⊢ unkRcv i (unk i)` (all defaulted); `RBase.svc` passes `unkRcv`.
+  - `wireOk`'s last triple: post `⌜ok = true → x = v⌝` → `⌜ok = true⌝ -∗ S.unkRcv i x`.
+  - `codecOk`'s last triple: `∀ i, {{ True }} IsUnknown (R.unk i) {{ RET #true; True }}` → `∀ i v, {{ R.unkRcv i v }}
+    IsUnknown v {{ RET #true; True }}` (the old one follows by `unkRcv_unk`).
+  - `doCodecOk`'s last triple: `∀ i v, ⌜S.unkOut i v⌝ -∗ {{ True }} IsUnknown v …` → `∀ i v, {{ ⌜S.unkOut i v⌝ ∨
+    S.unkRcv i v }} IsUnknown v …`.
+  - `PendDec.dOk_err`: `∀ x i, R.ivAt x i ⊢ F.dOk x (R.unk i) (dec i .err)` → `∀ x v i, R.ivAt x i ∗ R.unkRcv i v ⊢
+    F.dOk x v (dec i .err)`.
+  - `Do.spec_svc` post: `Ψ ∗ (⌜S.unkOut i v⌝ ∨ ∃ o, …)` → `Ψ ∗ (⌜S.unkOut i v⌝ ∨ S.unkRcv i v ∨ ∃ o, …)`.
+    `Do.spec` post: `(⌜v = R.unk i⌝ ∗ Ψ)` → `(R.unkRcv i v ∗ Ψ)`.
+  - `Report.spec` post: `… ∨ ⌜S.unkAns i v⌝` → `… ∨ S.unkRcv i v`; `reportAll.spec` the same per index
+    (`⌜S.unkAns (inp c) v⌝` → `S.unkRcv (inp c) v`).
+  - kvremote's `kvR` sets `unkRcv _ x := ∃ y : Output, ⌜x = boxOut y⌝ ∗ outOwn y errM` (`unkRcv_unk` by
+    `outOwn_errOut`); every other store and service keeps the default.
+- **Meaning.** At the default every statement is the old one (`unkRcv i v` is `⌜v = unk i⌝`, resp. `⌜unkAns i v⌝`,
+  and `R.unk i` satisfies it); only kvremote's store is weaker, as the Go code requires.
+- **Decision.** Approved (coordinator-E, #84 7456976202).
+
+## 2026-12-06: kvremote's `Call_dist.spec` restated over txnwork's `Call.spec` (kvscw-tw21, #84)
+
+- **Spec.** `Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/kvremote/CallDist.lean` (`Call_dist.spec`,
+  example-internal: no SpecPlan counterpart, no `TopLevel*`/`models/` text).
+- **Defect.** Stated over txnwork's old model (`decIn x = some i`, `MI`, `callUpd`, `callRes`, `outAt`, the fixed
+  output values), which the 2026-12-06 entries on txnwork's extended model replaced; `decIn` no longer exists.
+- **Evidence.** txnwork's `Call.spec` (`Spec/.../lib/txnwork/Call.lean`, restated 2026-12-06 by kvscw-tw18).
+- **Change (before → after).** Binders `(cl api eps V Γ)`, premises `Γ.auth = false`, `AsTarget EtcdError`,
+  `∀ x i Q, decIn x = some i → GenIn x →`, pre `isPkgInit txnwork ∗ isPkgInit client.v3 ∗ levelTok 0 ∗ kvClientAt
+  cl api eps V Γ ∗ callUpd Γ.kv i Q`, post `levelTok 0 ∗ (⌜v = boxOut errOut⌝ ∨ ∃ y σ, callRes i Q σ ∗ ⌜v = boxOut y
+  ∧ y.Err' = false ∧ kvRevFits σ.rev ∧ (GoodKV σ → y = outAt i σ)⌝)` → `Call.spec` at the view: binders `(cl api
+  eps V Γ) (x : Input) (m : InM) (Q)`, premises `Γ.auth = false`, `AsTarget EtcdError`, `GenIn m`, pre
+  `isPkgInit txnwork ∗ isPkgInit client.v3 ∗ levelTok 0 ∗ (inOwn x m ∗ kvClientAt cl api eps V Γ ∗ callUpdM Γ.kv m
+  Q)`, post `Call.spec`'s, unchanged. Proved from `Call.spec` (`kvCli` from `kvClientAt`, `kvCli_of_kvClientAt`;
+  `sortNamesOk` from the packages' facts, `sortNamesOk_of_init`), no longer by copies of txnlin's call proofs.
+- **Decision.** The obvious restatement (brief of kvscw-tw21, from kvscw-tw20's suggestion).
+
+## 2026-12-06: kvremote's client machine share over an extension of the store's state (B1; kvscw-tw21, #84)
+
+- **Spec.** `Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/kvremote/Node.lean` (`kvNodePre`, `kvNodePreL`;
+  new `kvNodePreT`, `kvNodePreLT`, `Node.specT`) and its vocabulary `kvSys` (`Proof/.../dist/kvremote/NodeUpd.lean`;
+  new `kvSysT`, `srvStep`). Example-internal: no SpecPlan counterpart, no `TopLevel*`/`models/` text.
+- **Defect.** The cache workload (dist client) needs one invariant holding the client half `etcdKV Γ.kv σ` with the
+  change list's authority at `σ.changes`; since kvscw-tw15 the client machines' store state is `kvSys γk st := ∃ σ,
+  etcdKV γk σ ∗ ⌜gstOf σ = st⌝`, which relates the state after a node's write to the one before only through
+  `gstOf`, so the list cannot be advanced (cache helper's B1, `tw2-status.md` "## cache").
+- **Change (before → after).** `kvSys γk st := ∃ σ, etcdKV γk σ ∗ ⌜gstOf σ = st⌝` → `kvSysT γk T st := ∃ σ, etcdKV γk
+  σ ∗ T σ ∗ ⌜gstOf σ = st⌝`, `kvSys γk := kvSysT γk (fun _ => True)` (same meaning). `kvNodePre G c addr eps` (body
+  over `kvRG G (kvSys Γ.kv) kvEop`) → `kvNodePreT G T c addr eps` (body over `kvRG G (kvSysT Γ.kv T) kvEop`),
+  `kvNodePre G := kvNodePreT G (fun _ => True)` (same meaning); `kvNodePreL` likewise over `kvNodePreLT`. New
+  `Node.specT : ∀ G T, (∀ (x : VIn G) σ, T σ ∗ ⌜kvRoom σ⌝ ⊢ |==> T (srvStep x.1 σ)) → ∀ c addr eps epsL, {{ isPkgInit
+  kvremote ∗ eps ↦* epsL ∗ kvNodePreLT G T c addr epsL }} Node c addr eps {{ RET #(); True }}`, `srvStep x σ` the
+  server step of a put, a delete or a transaction (`kvOpStep`), else `σ`. `Node.spec`'s text unchanged (the instance at
+  `T := fun _ => True`).
+- **Decision.** Option (1) of B1, the kvscw lead's decision (2026-12-06, relayed to kvscw-tw21). Node's proof is not
+  ported yet (see `tw2-status.md` "## tw21"): `Node.specT` is stated, `NodeUpd`'s updates take `T` and the law.
+
+
+## 2026-12-06: `cacheGet` over remote's decoded model (B3; kvscw-cache3, #84)
+
+- **Spec.** `cacheGet.spec` (`Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/client/cacheGet.lean`), internal to
+  the dist client's `RunCache` (its only caller is `cacheHistory`'s apply closure). No SpecPlan counterpart, no
+  `TopLevel*`/`models/` text.
+- **Defect.** The spec was written against the old cache model (lintest's update `linAUH γkm γ x K` over Go values,
+  `K : GoInterface → IProp`, post `K (boxOut y) ∗ (cacheS γkm).ioOk ..`), which no longer exists: remote's `Pend` now
+  commits a decoding (`linAU F γ Eapp K`, `K : F.D → IProp`), the cache's store is kvremote's over `txnFam`
+  (`D = InM × Ans OutM`), and perclient's `decApplySpecId` (what `cacheHistory`'s closure must meet) asks for `F.dOk i o d`
+  (txnwork's `txnDOk`: `outOwn y ym` with `ansOf ym = d.2`) at the decoding `d` the update committed. Also the Go
+  function changed (`1488aea276`): it now returns txnwork's `Output{Rev, Count, More, KVs}` of the reply, not a value.
+- **Evidence.** `tw2-status.md` "## cache2" (B3 correction); `PendH.lean` at `2fbbaa5539` (the readers commit
+  `(x, ok (mrunL x st).2.1)` at the state they fire at).
+- **Change (before → after).** Binders `(x : VIn kvAll) (k) (K : GoInterface → IProp GF)` with `decIn x.1 = some (.get k)`
+  → `(k : GoString) (K : DH → IProp GF)` with `k ∈ wksL` (the reader's input is the model input `cacheRangeM k`);
+  pre `▷ linAUH γkm γ x.1 K` → `▷ linAUH γ K`; post `K (boxOut y) ∗ (cacheS γkm).ioOk (boxIn x.1) (boxOut y) ∗
+  slotUsed γ cl j x.1` → `(∃ ym : OutM, K (cacheRangeM k, ansOf ym) ∗ outOwn y ym) ∗ slotUsed γ cl j (cacheRangeM k)`
+  (an answer: `ym` the model's output at the state the read linearizes at, `(mrunL (cacheRangeM k) st).2.1`; an error:
+  `errOutM`, `ansOf = .err`). The rest (cache fields, store reader, `levelTok 0`, `pendCtxH`, the boot's lower bound, the
+  slots) unchanged.
+- **Decision.** The cache2 plan (kvscw lead's brief to kvscw-cache3): proof-internal to the dist client.
+## 2026-12-06: txnwork's call path: the unknown output is `Output{Err: true}` itself, and `call`'s outputs have its literals' shape (kvscw-tw22, #84)
+
+- **Spec.** `Spec/github_com/mit_pdos/etcd_grove/examples/lib/txnwork/{failOf,callRange,callPut,callDel,callTxn,call,Call}.lean`
+  and `Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/kvremote/CallDist.lean` (its post is `Call.spec`'s);
+  vocabulary: new `errOutput` (`Proof/.../txnwork/ClientOps.lean`) and `outShape` (`Proof/.../txnwork/CallInDefs.lean`).
+  Example-internal: no SpecPlan counterpart, no `TopLevel*`/`models/` text.
+- **Defect.** (1) The unknown outcome's arm said only `outOwn y errOutM` (some `Output` holding `Err: true` and empty
+  slices), but remote's serving side (`opMaybe`/`svcOp`) needs the answer to BE the store's unknown value `R.unk i`
+  (`boxOut (Output{Err: true})`), and Go returns exactly that literal (`return Output{Err: true}` in `failOf`,
+  `callRange`, `callDel`; `failOf`'s in `callPut`/`callTxn`). (2) kvremote's store outputs `VOut` need their encoding
+  to fit a slice; `call`'s post bounded an answer only through `outEqualL` against the model's, which does not look
+  at a refusal's slices, at a put's/delete's key-values and results, at a transaction's key-values, or at a non-range
+  result's key-values (kvscw-tw21's blockers 1 and 2, `tw2-status.md` "## tw21").
+- **Change (before → after).** Every error arm `outOwn y errOutM` → `⌜y = errOutput⌝` (`errOutput := {zero Output with
+  Err' := true}`; `outOwn errOutput errOutM` is a lemma, `outOwn_errOutput`). `callRange`'s reply arm also gives
+  `⌜ym.res = []⌝`. `call`/`Call`/`Call_dist` reply arms also give `outShape m ym`: in the refused-transaction arm
+  unconditionally, in the other under the same premises as `outOkAt` (`¬ staticRef m → GoodSt (gstOf σ) → outOkAt m
+  (gstOf σ) ym ∧ outShape m ym`), where `outShape m ym := (ym.fail ≠ 0 → ym = failOutM ym.fail) ∧ (m.kind ≠ 0 → ym.kvs =
+  []) ∧ (m.kind ∈ {0,1,2} → ym.res = []) ∧ ∀ r ∈ ym.res, r.kind ≠ 0 → r.kvs = []` (what the Go literals build:
+  `Output{Fail: f}`, `Output{Rev, KVs, Count, More}`, `Output{Rev}`, `Output{Rev, N}`, `Output{Rev, Ok, Res}`, `txnRes`'s
+  `TRes{Kind: TPut}`/`TRes{Kind: TDel, N}`/`TRes{Kind: TTxn, Ok}`). Strengthenings only (posts), every one proved.
+- **Decision.** The kvscw lead's decisions 1 and 2 for kvscw-tw22 (exactness through the chain; the shape where the Go
+  determines it, the byte bound then derived in kvremote from `outEqualL`, the shape and the store's `kvGood`).
+
+## 2026-12-06: dist client `cacheGen` over txnwork's extended model, the writers' values txnwork's (kvscw-cachego2, #84)
+
+- **Spec.** `cacheGen.spec` (`Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/client/cacheGen.lean`).
+  Example-internal (no trusted, `TopLevel*` or `models/` text). No SpecPlan counterpart. New beside it:
+  `txnwork`'s `Vals.spec` (`Spec/.../examples/lib/txnwork/Vals.lean`: post `out ↦* valsL ∗ ownSliceCap`).
+- **Defect.** Stated at `CacheHistDefs`' `cacheInOk` (`⌜CacheIn w id i⌝`, over the old model's `Input`: `GenIn x`,
+  `isPut x`, `decIn x`), which no longer exists in the extended model (an `Input` holds slices; the model input is
+  an `InM` held by `inOwn`). And it was unprovable for the Go: the writers' values came from `etcdstart.Gen`
+  (`"a"`..`"d"`), while `GenIn`'s put arm takes only txnwork's values `valsL` (`"v0"`..`"v7"`).
+- **Evidence.** `tw2-status.md` "## cache" B2; coordinator-E's decision (#84 7461974522, option (i)): the Go writer
+  now draws its key from `txnwork.Keys()` and its value from the new `txnwork.Vals()`, each uniform
+  (`examples/etcd/dist/client/watch.go`); `CacheGenIn.lean`'s `genIn_cachePut`/`genIn_cacheRange`.
+- **Change (before → after).** Statement text unchanged (`∀ w, 0 ≤ sint.Z w → {{ isPkgInit client }} cacheGen #w
+  {{ f, RET #f; perclient.genSpecId f (cacheInOk (sint.nat w)) }}`); `cacheInOk` is now `CacheStore.lean`'s:
+  `cacheInOk w id i := ∃ (x : Input) (m : InM), ⌜i = boxIn x ∧ GenIn m ∧ (if sint.Z id < w then cacheG m else
+  ∃ k, m = cacheRangeM k)⌝ ∗ inOwn x m` (was `⌜CacheIn w id i⌝`, `CacheIn` as above).
+- **Decision.** coordinator-E's option (i) for the Go; the restatement is the cache workload's input predicate of
+  `CacheStore` (kvscw-cache2). Proved (`cacheGen.wp_proof` over `Keys`, `Vals`, `cacheKey`, `RandomUint64`).
+
+## 2026-12-06: dist client `cacheHistory` over txnwork's family and the cache's new store (kvscw-cache4, #84)
+
+- **Spec.** `cacheHistory.spec` (`Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/client/cacheHistory.lean`).
+  Example-internal (no trusted, `TopLevel*` or `models/` text); its only user is `RunCache`'s proof. No SpecPlan
+  counterpart.
+- **Defect.** Stated over the old model: the cache's own model `cacheS γkm` (its `ioOk` carrying each Put's fact),
+  `MH`, `pendLibH γkm γ MH.init`, `mapCtx (I := VIn isPut)`, the writers' addresses at `kvR isPut γkm.kv γkm.ch`,
+  the old pure `CacheIn` and `wks`; none exists in the extended model (txnwork's family `txnFam`, remote's
+  decoding `Pend`, `PendH` over `cacheR γkm`, `CacheStore`'s `cacheInOk` over `InM`).
+- **Evidence.** perclient's `History.spec` now returns `∃ L, opsIoOk (txnFam.S L) hs ∗ … Linearizable (txnFam.S L).M`
+  with a client-indexed `Q id i o` that sees the output; `PendH.pendH_choice` gives a writer's Put fact
+  (`putFact`) at `Do`'s return, not in the model's `ioOk`.
+- **Change (before → after).** Premise `∀ k ∈ wks, cf.pfx <+: k` → `∀ k ∈ wksL, …`. Pre: `pendLibH γkm γ MH.init`
+  → `pendLibH γ tSeq.init`; `mapCtx (I := VIn isPut)` → `(I := VIn cacheG)`; `remoteAddr (kvR isPut γkm.kv γkm.ch) a`
+  → `remoteAddr (cacheR γkm) a`. Post: `opsIoOk (cacheS γkm) hs` → `∃ L, … opsIoOk (linkvtxnS L) hs`, `Linearizable MH
+  (histOf hs)` → `Linearizable (linkvtxnS L).M (histOf hs)`; `[∗list] cacheQ γ γp o.ClientId' o.Input'` →
+  `[∗list] cacheQ γkm γ γp ns.length o.ClientId' o.Input' o.Output'`, where `cacheQ γkm γ γp w id i o := ∃ j x m,
+  ⌜i = boxIn x ∧ x.Kind' = m.kind ∧ x.Key' = m.key ∧ x.Val' = m.val⌝ ∗ slotUsed γ id j m ∗ rdDone γp (id, j) ∗
+  □ cacheOkFact γkm w id i o` and `cacheOkFact γkm w id i o := ∀ x y, ⌜id < w ∧ i = boxIn x ∧ o = boxOut y ∧
+  y.Err' = false⌝ -∗ okFactKM γkm {Rev' := y.Rev', Key' := x.Key', Val' := x.Val'}` (the Put facts move from the
+  model's `ioOk` to `Q`); `CacheIn w id i` is now `cacheInOk`'s pure part (`∃ x m, i = boxIn x ∧ GenIn m ∧ (if id <
+  w then cacheG m else ∃ k, m = cacheRangeM k) ∧ x.Kind' = m.kind ∧ x.Key' = m.key ∧ x.Val' = m.val`).
+- **Decision.** kvscw lead's brief for kvscw-cache4 (step 2: cacheHistory at perclient's `decApplySpecId` over
+  `txnFam`); `checkCacheLin` already takes `∀ L`.
 ## 2026-12-06 — new: the specs of `examples/bbolt/etcdapi`'s server functions (W3b–e; #88 workload lead, helper H13; proposed)
 
 - **Spec.** New texts, no existing spec changed, in `Spec/github_com/mit_pdos/etcd_grove/examples/bbolt/etcdapi/`:
@@ -24436,3 +25102,243 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
      (`NoSpaceDeadAdminOn.lean`), since their one user needs only "not `ErrNoSpace`"; no per-operation exclusion.
 - **Decision.** Approved: coordinator-E #84 7461084901 ("(B), then (A)"; "ledger entry first"); as built, both
   departures, #84 7465346087 (land (A) on its own, F1 on top).
+
+## 2026-12-07 — `bbolt Bucket.Put.spec`: the value lent (`putLoan`), not persistent (R6, W5; #88, track i88b)
+
+- **Spec.** `Spec/go_etcd_io/bbolt/Bucket__Put.lean`, in place: `value ↦*□ vb` becomes `value ↦*{dv} vb` (a new last
+  binder `dv`); every error arm gives the value back, the success arm gives `putLoan tx γ value dv vb`. New in
+  `Spec/go_etcd_io/bbolt/Api.lean`: the sealed `putLoan`, the law `putLoan_done` (`txDone tx ∗ putLoan … ⊢ |={E}=>
+  v ↦*{dv} vb`, `↑γ.ns ⊆ E`) and the corollary `txBytes_lend` (of `txBytes_acc` and `boltTx_fractional`).
+- **Defect.** The persistent `↦*□` cannot be given for a value read from another open transaction: etcd's `defragdb`
+  puts `v` from `odb`'s `ForEach` (a `txBytes` slice into `odb`'s mapping, which `Close` unmaps) into `tmpdb`.
+- **Evidence.** W5's plan (`/shared/tmp/zeldovich-coordinator/issue88w/h59/PLAN.md`, R6); helper R6D's texts
+  (`/shared/tmp/zeldovich-proving-3/i88b/r6d/TEXTS.md`): today's spec follows from the new one at `dv := DFrac.discard`
+  (checked in the draft), so no caller loses anything.
+- **Proposed change.** As above. SpecPlan's `Put` (`SpecPlan/Spec/go_etcd_io/bbolt/Bucket__Put.lean`) already has the
+  loan; its fractional `boltTx … q`, paths/`bktUse` and the `ErrTxNotWritable`/`ErrIncompatibleValue` arms are
+  **deferred**: they would reach every caller and every `Bucket` spec, and R6 needs none of them.
+- **Decision.** coordinator-E #88 7467825089 (texts), OK'd in 7467834003.
+
+## 2026-12-07 — SpecPlan `Bbolt.excl.spec`'s `putLoan` clause is false (found by R6's proof design; #88, track i88b)
+
+- **Spec.** `SpecPlan/Spec/go_etcd_io/bbolt/Api.lean` (`excl.spec`: `putLoan tx γ v dv vb ∗ putLoan tx γ v dv vb ⊢ False`).
+- **Defect.** False of the code: a client splits `v ↦* vb` into two halves and calls `Put(k1, v)` and `Put(k2, v)`,
+  legal Go (bbolt keeps both entries' values by reference), which gives two equal loans.
+- **Evidence.** R6D's TEXTS.md §2 (`/shared/tmp/zeldovich-proving-3/i88b/r6d/TEXTS.md`).
+- **Proposed change.** Drop the clause: `putLoan` is not exclusive.
+- **Decision.** coordinator-E #88 7467825089 §5, OK'd in 7467834003.
+## 2026-12-07 — `bbolt DB.Sync`, and the writer right `boltWr` (R4-A, W5): convergence, not divergence (#88, track i88b)
+
+- **Spec.** New `Spec/go_etcd_io/bbolt/DB__Sync.lean`; `boltWr γ q s` and `txWr tx γ q` (`Spec/go_etcd_io/bbolt/Api.lean`),
+  fractional, the flag combining by `&&` (`boltWr_split`, `boltWr_combine`, `boltWr_unsync`, `txWr_agree`); in place:
+  `Open.spec` (`openGot`, both holders gain `boltWr γ 1 false`), `DB.Begin.spec` (binders `q s`; at `w = true` the pre
+  takes `boltWr γ q s`, the error arm gives it back, the success arm gives `txWr tx γ q`), `Tx.Commit.spec` and
+  `Tx.Rollback.spec` (a writer gives back `∃ q, txWr tx γ q ∗ boltWr γ q false`), `CloseHold.caller dur`
+  (`ApiClose.lean`: at `dur = true` the caller hands over `boltWr γ 1 true` and gets `fileHoldsMDurC`; `.caller false`
+  is the old `.caller`); etcdapi's `rollback`/`end_` (a writer's rollback gives back its share, unsynced).
+- **Why a share, not an exclusive right** (#88 7467879976). etcdapi's `serve`/`oneShot` call `Begin(true)` from
+  concurrent goroutines, and bbolt's `rwlock`, not the client, serializes them: an exclusive right in `Begin(true)`'s pre
+  would make them unprovable. The construction: the writer slot's invariant holds an authoritative pair `(1, n)`, `n`
+  the writers begun since the last `DB.Sync`; a share holds a fragment `(q, k)`, the fragments summing to the
+  authoritative pair; `boltWr γ q s := ∃ k, ◯ (q, k) ∗ ⌜s → k = 0⌝`. `Begin(true)` keeps its share's fragment with the
+  live writer and raises `n` and that fragment's `k` by one, so at `q = 1` no writer is live, and with `s = true`,
+  `k = n = 0`; `DB.Sync`, owning all of it, resets `n` to `0`. The `&&` keeps the flag honest: a writer's share comes
+  back with `k ≥ 1`.
+- **Relation to SpecPlan.** SpecPlan's `DB.Sync` (`SpecPlan/Spec/go_etcd_io/bbolt/DB__Sync.lean`) lets a sync race
+  commits: it takes any share of the close right and an atomic update on `BoltSt.sync`. The main tree proves the
+  no-concurrent-writer instance: the whole `boltCloser`, plus the writer right `boltWr γ s`, which `Begin(true)` takes and
+  `Commit`/`Rollback` return at `false`. Success gives `boltWr γ true`. `DB.Close.spec` at `caller true` turns that into
+  `fileHoldsMDurC`, the defrag copy's durability before its rename (etcd's `defrag`: a `NoSync` copy, then
+  `tmpdb.Sync()`, then `tmpdb.Close()`).
+- **Why not the racing form.** `DB.Sync` takes no lock, and in the main tree's caller mode the file's `OsMeta` sits with
+  the writer side (`rwlock`'s resource or the live writer). `Close` does not sync a `NoSync` database (`db.go:891`).
+  Evidence: H63's F1–F3 (`/shared/tmp/zeldovich-coordinator/issue88w/h63/TEXTS.md`).
+- **Proposed change.** None to SpecPlan for now: the main tree's spec is the racing spec's instance with no concurrent
+  writer. SpecPlan's `Begin(true)` does not take a writer right; it would if SpecPlan's spec is ever proved in this form.
+- **Decision.** coordinator-E #88 7467433422 (R4-A; Q2, an invariant keyed by `boltWr`; `DB.Sync.spec` proved, not an
+  axiom; a convergence note); the texts, #88 7467580662, OK'd in 7467599688; the fractional right, #88 7467879976,
+  OK'd in 7467886194.
+
+## 2026-12-07 — `syscall.Fdatasync` / bbolt `fdatasync`: an all-bytes, cut-clearing atomic sibling (`specDCA`) beside the dirty-range plain specs (R4-A, `DB.Sync`; #88, track i88b)
+
+- **Spec.** New `syscall.Fdatasync.specDCA` (`Spec/syscall/Fdatasync.lean`) and bbolt `fdatasync.specDCA`
+  (`Spec/go_etcd_io/bbolt/fdatasync.lean`, plain mode only): every byte of the file `[0, size)` borrowed through an
+  update opened around the `Fsync` step; success gives `{ m.synced with cut := none }` and the bytes `durB`.
+- **Defect.** `DB.Sync.spec` (proved) needs the cut cleared, hence every byte whole, but in plain mode the store slots'
+  bytes sit in `pagesInv` (read at fractions by readers), so they can be borrowed only inside the atomic step; the
+  plain triples (`syscall.Fdatasync.spec`/`.specB`, bbolt `fdatasync.spec`/`.specC`) take only the dirty range and
+  cannot be opened around.
+- **Evidence.** Helper CORE's analysis (`/shared/tmp/zeldovich-proving-3/i88b/`, #88 7468162531); proved over the new
+  Fs lemmas `wp_osFsyncDC`/`wp_osFsyncDCNE` (`GooseLang/Ext/Fs/ClearCut*.lean`, not trusted).
+- **Proposed change.** Two specs for now, since the coverage differs (all bytes and clearing the cut, against the dirty
+  range, plus crash mode): they are incomparable. **Follow-up (R4-A's immediate one):** one atomic spec parameterized
+  by its coverage, from which both are derived; texts to coordinator-E before editing.
+- **Decision.** coordinator-E #88 7469094909 (siblings OK), 7469179179 (the fallback: siblings plus this entry; the
+  single parameterized spec as the immediate follow-up).
+## 2026-12-06: txnwork `Model`'s state representation, `closure.spec` (cacheoom, kvscw #84)
+
+- **Specs.** `txnwork.closure.spec`; `txnwork.Model.spec` (text unchanged; its representation `stRepB`, through
+  `Steps.lean`'s `GOk`, changes); new `txnwork.maxRev.spec`.
+- **Defect (performance, not soundness).** The cache workload's linearizability check (`checkCacheLin`) ran out of memory in
+  the full robust run (46 GB in round 1, OOM-killed in round 2, before and after cachego2's change): `Model`'s `Step` closed
+  every state under pending failed writes taking effect, and a failed write that never takes effect stays pending, so with
+  p of them every later state held about e·p! configurations, each a copy of the store (measured on recorded round histories,
+  3-8 failed Puts each: p=4 1.8 GB, p=6 >38 GB in 47 s, p=8 out of memory; `/shared/tmp/zeldovich-coordinator/kvscw/cacheoom/`).
+  Not fixable by round size (the failed Puts come early, one fault failing every writer at once: 40-op prefixes still run out
+  of memory) nor by per-key checking (the outputs carry the global revision).
+- **Change (same model).** A state stands for what its configurations reach by late effects (`GOk gs S := S = reachOf gs`,
+  was `GClosed gs ∧ S = setOf gs`); `Step` closes only as far as the answer needs (`closure(s, max)` with `max = maxRev(out)`:
+  the answer's revision, the largest `int64` for a refusal; nothing for an error), then steps, and leaves its result
+  unclosed. `closure.spec`: new argument `m`, post `ClosureOk gs ogs m` (reached from `gs`; every configuration reached at a
+  revision `≤ m` is in it up to equivalence) instead of `ClosureOk gs ogs ∧ GClosed ogs`. `Model.spec`'s statement (verdicts
+  and next states are `tM (decL L)`'s) is unchanged: the model is the same, the proof says so (`step_lazy_ok`), and so do
+  the Go tests (`TestLazyClosure`: 20000 random histories, every operation kind, failed writes late or never, refusals,
+  corrupted outputs, against the eager model; `TestDifferential` against etcd's robustness model). The recorded histories
+  now check in under 1.6 s and 370 MB.
+- **Decision.** Taken under coordinator-E's ruling (#84 7465931580: "a performance fix that changes nothing semantically").
+- **Follow-up (same day): pending writes kept sorted; the cache round's size.** The lazy closure left a second blowup
+  (the eager model has it too): porcupine backtracking through hundreds of levels after a cache Get blocked by a fault,
+  where failed writes linearized in different orders gave unequal states. `step` now inserts a failed write among the
+  pending ones in `cmpInput`'s order (new `txnwork.insertPend.spec`, `insertPendL`; `stepL`'s failed write is
+  `⟨g.st, insertPendL g.pend x⟩`, was `x :: g.pend`; `step.spec`'s text unchanged; `stepL_sound` now up to `CfgEquiv`).
+  Same model: the pending inputs were already a multiset (`CfgEquiv`), `insertPendL_perm`. Offline, the history that ran out
+  of memory checks in 37 s / 7.3 GB (others ≤ 4 s / 0.75 GB); the full robust run still had a 6m25s / 58 GB round at
+  `cache(4,200)`, so the dist test's cache round is `cache(4,100)` (`Sizes.CacheOps`, test harness only, not translated):
+  8 rounds at 100 checked in ≤ 16 s, ≤ 400 MB, found 33-122 (non-vacuous).
+
+## 2026-12-06: `grpc.handlerDescs` lacks `authNotEnabledDesc`, so `Authenticate`'s auth-on table entry binds no server (#84 part 2 (a3), F1)
+
+- **Spec.** `handlerDescs` (`Proof/google_golang_org/grpc/InvGrpcBase.lean`, trusted: what `grpcHandlerOwnOkMd`'s error
+  outcome and `grpc.ClientConn.Invoke.wp_proof` relay), as of T1 (kvscw-srv `73cd1d96df`: five descriptions).
+- **Defect.** (a3)'s `etcdSvcOn` entry for `Authenticate` (`etcdAuthenticateSpecV`) gives the caller's `Ψe` at
+  `authNotEnabledDesc` only under `enabledVerdict … false`. A handler owes `Ψe m` only for `m ∈ handlerDescs`, and grpc
+  relays only those, so the clause binds no server: a fake server that always answers `ErrGRPCAuthNotEnabled` meets the
+  entry, and `New_user_dist` then concludes `enabledVerdict (.on γa) false` where it is false.
+- **Evidence.** `notes/axiom-review/p2-authn-a3.md` (item 4), with its Go module. The description's only source is
+  `toGRPCErrorMap[auth.ErrAuthNotEnabled]` (`api/v3rpc/util.go:88`), and that error comes only from
+  `auth/store.go:339,367`, which read the store's real enabled flag. No fallback, context or interceptor route makes it
+  (a 3-member cluster, 17,971 concurrent `Authenticate` calls across 8 auth toggles).
+- **Proposed change.** (F1) `handlerDescs` gains `authNotEnabledDesc` as its sixth element (after T1's three). Every
+  `grpcHandlerOwnOkMd` proof then delivers `Ψe` at it, or shows its error never has it, as T1 did for `kvRefusalDescs`
+  (`ctxErrDescs` and `grpcErrMapAuthOk` exclude it already). Its reach: `nomention handlerDescs` with nested-triple
+  polarity, and a fresh non-author review (T1's, extended to the sixth description).
+- **Decision.** F1: coordinator-E #84 7457826795. Placed on p2-a3 over T1 (option 3 of 7458062113, posted 7460435777).
+
+## 2026-12-06: `v3rpc.AuthServer.Authenticate.spec` asks `errMsgP` of every server error and gives `togRPCError` no hint, so the 9.1 table lemma cannot be proved (#84 part 2 (a3), F1)
+
+- **Spec.** `v3rpc.AuthServer.Authenticate.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/AuthServer__Authenticate.lean`)
+  and its outcome `v3rpc.authWrapOutP` (`v3rpc/InvAuthServer.lean`).
+- **Defect.** With `authNotEnabledDesc ∈ handlerDescs` (F1, the entry above), `Authenticate`'s handler owes the entry's
+  error clause at that description, so it needs `notes/p2-authn.md` §9.1's table lemma: the gRPC error has
+  `authNotEnabledDesc` only if the server's error was `ErrAuthNotEnabled`. Its pass-through case needs `grpcErrOut`'s hint
+  (`⌜¬ L⌝`, kvscw #84) that a marshal error, which is no leaf (`notCtxTree`), is not passed through: `ctxPassed` constrains
+  only leaves (§9.7, deviation 1). The spec gives `grpcErrOut P e0 err` at `L := False`, so the case is open. Its premise
+  also asks `errMsgP e0 Pm` of every server error, where `togRPCError.spec` needs only `errMsgUnlisted` (the fallback alone
+  reads the message; kvscw #84 changed `togRPCError.spec` so, 2026-12-05).
+- **Evidence.** `notes/p2-authn.md` §9.7 (9.1 not provable as stated); `togRPCError.spec` (`… errMsgUnlisted err P ∗
+  □ (⌜L⌝ -∗ notCtxTree err)`), which `AuthServer.Authenticate`'s proof calls.
+- **Proposed change.** The spec takes the caller's hint `L : GoInterface → Prop` beside `Pm`; its premise on the server's
+  errors becomes `Q null e0 ∗ errMsgUnlisted e0 Pm ∗ □ (⌜L e0⌝ -∗ notCtxTree e0)`; its outcome `authWrapOutP Pm L Q`,
+  whose error arm has `grpcErrOut Pm e0 err (L e0)`. Today's spec is its instance at `L := fun _ => False` with the premise
+  weakened (`errMsgUnlisted_of_errMsgP`): it claims more. Its proof passes both to `togRPCError.spec`. Authenticate's
+  handler takes `Pm := (· ≠ authNotEnabledDesc)` (`errMsgP_of_authnErrIs`) and `L := proto.marshalErrIs` (`authnErrIs`'
+  marshal errors are `marshalErrIs`, which carries `notCtxTree`). No axiom states it (it is proved; `nomention` to confirm).
+
+## 2026-12-07: `dbLeft` admits no leftover of an interrupted bbolt `init` but `initLeft`'s, at `blank = false` only (hF0e, #84)
+
+- **Spec.** `etcdserver.dbLeft` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/BootLeft.lean`), the `member/snap/db` file a
+  crash inside a first start leaves; the axiom `bootstrap.wp_proof_dist` mentions it (S0's `nomention`, #84).
+- **Defect.** A crash of the open backend's crash record gives `bbolt.fileHoldsMDurCI i0 D'`, whose `init` arm
+  (`D' = ∅ ∗ fileInitC i0`) holds whenever the crash fell inside `Open`'s `init`: the crash-mode `Open` makes the record at
+  the file's create (`open_alloc_initG`, `Open/CommitInit.lean`), before `init`. `dbLeft` misses two of those leftovers:
+  (1) at `blank = true` (after `wal.Create`) it has no init arm at all, and the record cannot tell that `init` finished
+  (`syncPrem`'s `bR a ⊣⊢ bR a'`, `Inv/BFileSync.lean`); (2) at `blank = false`, `fileInitC` admits files neither arm
+  covers: meta 0 valid over its pages beside a torn meta 1 (not `initLeft`: a meta validates; not an image: `fileOK` needs
+  txid ≥ 1, meta 0's is 0), and `init`'s whole database without `fileHoldsMDur`'s receipt `⧖ 1`. So
+  `memberBackendF0.law` (hF0e's backend step) is unprovable over today's `dbLeft`.
+- **Evidence.** helper S3c (`crash/MemberBackendF0I.lean`, `keepBF_crash_left`: everything but the `fileInitC` disjunct);
+  bbolt pin `8ca0aa7` `db.go:823-866` `needsInit`: the file re-initialized unless it is `init`'s whole image or both
+  metas validate over their pages (then opened: `init`'s empty database, txid 1); `etcdserver/bootstrap.go:77-99` (an
+  unsaved WAL's backend removed unread; Unsaved's error arm, which keeps the WAL, is excluded by the WAL area's
+  `NoIoErr` premise). Fresh non-author review: `notes/axiom-review/hf0e-dbleft-init.md` (SOUND WITH CAVEATS).
+- **Proposed change.** `dbLeft i blank` gains a third disjunct `bbolt.fileInitC i`, at any `blank`; the old arms unchanged
+  (no producer changes; its consumers gain a case). `bootstrap.wp_proof_dist`'s pre widens, so the axiom claims more:
+  `nomention` over all roots for `dbLeft`, a fresh non-author review against the pin's Go, polarity note. Alternative
+  (b), a bbolt init-done mark exported through `boltIno` and carried by `KeepB` (est. 300+ lines), rejected.
+- **Decision.** (a): coordinator-E #84 7469955283. Implemented on `hf0e-s3c/2026-12-07` (`2ee8177e9c`): `dbLeft`'s middle arm
+  `bbolt.fileInitC i`; bbolt `initImgC` with `fileInitC_iff`, `initImgC_crash`; `DbKeep.dbGoodI blank m f` gains the arm
+  `initImgC m f.contents` (internal). `nomention dbLeft` (all roots): only `bootstrap.wp_proof_dist`.
+## 2026-12-07: `v3rpc.leaseTTLOut` and `client.etcdLeaseTTLSpecMdW` drop the server's verdict on the returned keys, so `LeaseTimeToLive` has no auth-on entry a server meets (#84 part 2, TTL)
+
+- **Spec.** `v3rpc.LeaseServer.LeaseTimeToLive.spec`'s outcome `v3rpc.leaseTTLOut` (`v3rpc/InvLeaseRead.lean`) and the
+  in-process spec `client.etcdLeaseTTLSpecMdW` (`client/v3/LeaseSpecs.lean`), which the member's handler
+  (`etcdLeaseTTLHandlerOkMd`, `client/v3/LeaseReadServed.lean`) registers.
+- **Defect.** `EtcdServer.LeaseTimeToLive.spec`'s success arm, when `Keys` is asked, gives the second check of
+  `checkLeaseTimeToLiveKeys` over exactly the keys it returns: `leaseCheckFrom (srvTLSId s) E tok n (fun info => [∗list] k ∈
+  ks, auth.permVerdictFrom E.authMode n info k [] .read nil)`. `leaseTTLOut` keeps the keys' ownership and drops it, and
+  `etcdLeaseTTLSpecMdW` has no conjunct over `r.keys`. (So does `v3rpc.ttlAns`, the server's answer as `LeaseServer`'s
+  proof reads it: `ServerLeaseRead.lean` drops the check, "(F7 fork) … which `ttlAns` does not state".) The client's cross-machine axiom `Lease_TimeToLiveOn_dist` claims it
+  (its `kss` conjunct), so an auth-on entry built from today's `MdW` is too weak for the client side, and the entry stays
+  `etcdSvcRest`'s (the entry below).
+- **Evidence.** `Spec/.../etcdserver/EtcdServer__LeaseTimeToLive.lean` (the post's `w.Keys'` conjunct);
+  `Spec/.../examples/etcd/dist/LeaseTimeToLiveOnDist.lean` (the post's `leaseCheckD … [∗list] k ∈ kss, …`).
+- **Proposed change.** (T1) `leaseTTLOut`'s keys conjunct gains `(if v.Keys' then leaseCheckFrom (srvTLSId s) E tok n
+  (fun info => [∗list] k ∈ ks, auth.permVerdictFrom E.authMode n info k [] .read GoInterface.nil) else True)`, as the
+  server's post has it (the handler's own `ErrLeaseNotFound` reply has `ks = []`), and so does `ttlAns`'s
+  success arm (its keys conjunct becomes the server's post's, which `ServerLeaseRead` then passes on). (T2) `etcdLeaseTTLSpecMdW`'s reply
+  continuation gains `(if req.2 then leaseCheckFrom T E (auth.mdTokenOf md) n (fun info => [∗list] k ∈ r.keys,
+  auth.permVerdictFrom E.authMode n info k [] .read GoInterface.nil) else True) -∗`. Both claim more and are proved; their
+  reach is a `nomention` with polarity.
+- **Decision.** OK: coordinator-E #84 7469519748 (T1–T3 and the order; `nomention` with polarity, fresh review with a Go check of `checkLeaseTimeToLiveKeys`).
+
+## 2026-12-07: `etcdSvcOn`'s `LeaseTimeToLive` entry is the lawless axiom `etcdSvcRest`'s (#84 part 2, TTL)
+
+- **Spec.** `etcd_dist.etcdSvcOn` (`Proof/.../examples/etcd/dist/S2Interim.lean`) and the axiom `etcd_dist.etcdSvcRest`.
+- **Defect.** An auth-on view's `/etcdserverpb.Lease/LeaseTimeToLive` entry is `etcdSvcRest Γ mid`'s, an axiom with no
+  law, until the reply's keys were decided (#84 7441759406). Since #81 (b) (2026-12-05) `LeaseTTLRespM.keys` and
+  `leaseTTLRespTree` carry them (K-a2; grpc lead 14, #81 7469468993: nothing in flight), so the axiom is no longer needed.
+- **Proposed change.** (T3) A heap-free entry `authon.etcdLeaseTTLSpecVOn Γ mid` (`dist/SvcOnDefs.lean`): T2 at the view's
+  names (`.on (Γ.au mid)`, the lessor `Γ.ls mid`, `leaseCheckV`), without the TTL row's `R` (not heap-free; the client
+  axiom claims nothing of TTL). Its `_M` lemma (member side, under `memberWV`) and `_D` lemma (to `Lease_TimeToLiveOn_dist`'s
+  post), as AO2's for `LeaseLeases`. `etcdSvcOn`'s row becomes `some (.unary ⟨leaseTTLReqWire, leaseTTLRespWire,
+  authon.etcdLeaseTTLSpecVOn Γ mid, false⟩)`, and the axiom `etcdSvcRest` is deleted (−1). `Serve_dist` then claims the new
+  entry: a fresh non-author review with a Go check of the keys verdict.
+- **Decision.** OK: coordinator-E #84 7469519748 (T1–T3 and the order; `nomention` with polarity, fresh review with a Go check of `checkLeaseTimeToLiveKeys`).
+## 2026-12-07: `srvCrashImageAt`/`srvCrashImageAtK` exclude a reachable crash image, the `db` at index 0 without the `alarm` bucket (B4-R, D3)
+
+- **Spec (defs).** `srvCrashImageAt` and `srvCrashImageAtK` (`Proof/.../etcdserver/InvCrashImage.lean`), and their copy
+  `srvCrashImageRest` (`KeepSlotRows.lean`, "`srvCrashImageAt`'s rows but ..."; the slot split `srvCrashImage_splitK`
+  passes the row through). SpecPlan: none.
+- **Defect.** The pure row requires `imageRestAt ρ.rd.kv γ.boot i (ρ.rd.raft.pre ++ A) D`, which needs the `alarm` bucket.
+  A first start's backend commits `NewAuthStore`'s data (no `alarm` bucket) and then `restoreAlarms`' (which creates it).
+  bbolt's crash model keeps either of the last two commits, and the first WAL `Save` can come before the next backend
+  commit, so a crash can leave the `db` at index 0 without the bucket beside a WAL with saves; the next start restarts
+  from it. The image excluded it.
+- **Evidence.** The Go chain above. Go handles the image: the restart's `restoreAlarms` creates the bucket idempotently
+  and reads no alarms (`v3alarm.NewAlarmStore.wp_proof` covers a missing bucket: `CreateAlarmBucket`'s post is the bucket
+  `(r.lookup "alarm").getD ∅`).
+- **Change (applied).** In the three definitions, the conjunct becomes
+  `imageRestAt … i … D ∨ (i = W64 0 ∧ D.lookup go!"alarm" = none ∧ imageRestAt … i … (D.insert go!"alarm" ∅))`.
+  `imageRestAt`, `restBootBk`, `mvccImage`, the other rows and every axiom unchanged. The parallel change in the first-start
+  payload (`bkImg`'s disjunct) is another session's.
+- **Reach (`etc/tcb-report.py` `nomention`, all 10269 roots, built lean `912a619d26`, before the edit; log
+  `/shared/tmp/ba0-scan.log`).** No axiom mentions `srvCrashImageAt`, `srvCrashImageAtK`, `srvCrashImage` or
+  `srvCrashImageK` (definitions unfolded). `imageRestAt`: `bootstrap.wp_proofRestart` and `etcd_dist.Serve_dist.wp_proof`
+  (known; `imageRestAt` is not changed). `srvCrashImageRest` was not in the scan; it is named only by `srvMemberDir`'s
+  `gen … crashed` case (beside `srvCrashImageAt` in its `solo … crashed` case, so an axiom naming `srvMemberDir` would have
+  shown) and by `MemberSlotAlloc`.
+- **Fallout.** Producers take the left disjunct (`BackendImage.crashImage_ofR`, `CrashImageKRFHolds`).
+  `srvCrashImageAt_disk` (`NewServerRAt.lean`, no users): its guard gains `0 < γ.cl.bootLen`, so `bootLen ≤ i` makes
+  `i ≠ 0` and refutes the new case (the reason in its right disjunct gains the same conjunct). `srvRowsInit_ofImage`
+  (`SrvRowsFromImage.lean`, no users): the stored index is read in both cases (the alarm bucket is not the meta one);
+  building `bkImg` in the new case needs `bkImg`'s disjunct, so it is a marked `sorry` until that lands. No consumer
+  passes the new case to an axiom.
+- **Decision.** Coordinator-E #84 7469099951 ("D3").
+- **Follow-up (2026-12-07, `bkImg`).** `bkImg` (`BackendImage.lean`) gains the same disjunct in its pure row
+  (decision #84 7468034386, 7470550615; hf0e asked us to add it 2026-12-07); `restBootBk`, `imageRestAt` unchanged.
+  `bkImgRest_ci` reads the stored index in both cases. `srvRowsInit_ofImage`'s `sorry` is closed (the disjunct carries
+  over as `hi`). Users: `crashImage_ofR` passes it through to `srvCrashImageAt`; `imageRowsK`'s and `bkImg_pure`'s
+  posts carry it (so `srvKeepRF_crash_law_holds` passes it to `srvCrashImageAtK`); `bkImgAny_not_fresh` refutes both
+  cases (neither has `members`); `memberBackend_phase2` and `srvKeepRF_crash_law_holds` read the index by
+  `bkImgRest_ci`. Reach (`etc/tcb-report.py` `nomention bkImg`/`bkImgAny`, all 10295 roots, after the edit): no axiom
+  mentions them. `tcb --check`: matches (0 sorries).

@@ -44,7 +44,8 @@ theorem leaseTxnD_ok (k : GoString) (L : w64) (hkl : k.length ≤ 2 ^ 20) :
       simp only [TxnOp.bytesLe]; exact ⟨hkl, by decide⟩
     · intro o ho; simp [leaseTxn, txnWireOf] at ho
     · simp [TxnModel.nodes, leaseTxn, txnWireOf, opWire, TxnOp.nodes]
-  · simp [txnPlainL, txn.txnLeased, leaseTxn, txnWireOf, opWire, txn.opsLeased, txn.opLeased]
+  · simp [txnPlainL, txn.txnLeased, txn.txnNoKeep, leaseTxn, txnWireOf, opWire, txn.opsLeased, txn.opLeased,
+      txn.opsNoKeep, txn.opNoKeep]
   · refine ⟨by simp [leaseTxn, txnWireOf], ?_, by simp [leaseTxn, txnWireOf, txnOpsNoZeroEnd]⟩
     simp [leaseTxn, txnWireOf, opWire, txnOpsNoZeroEnd, txnOpNoZeroEnd]
 

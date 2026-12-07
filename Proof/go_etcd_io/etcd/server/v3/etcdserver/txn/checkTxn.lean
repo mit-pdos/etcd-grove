@@ -206,7 +206,7 @@ theorem txn.checkTxn_strong
       $$ [] as -
     · iframe Hrsl; ipureintro; rw [hiZ]; exact hp
     icases txn.requestOpIs_cases p op $$ Hop with ⟨%Hpn, (⟨%w, %r, %o, %Hopk, #HR, #Hw, #Hr⟩ |
-      ⟨%w, %r, %o, %Hopk, #HR, #Hw, #Hr⟩ | ⟨%w, %_, %o, %Hopk, #HR, -, -⟩ |
+      ⟨%w, %r, %o, ⟨%Hopk, %Hoz⟩, #HR, #Hw, #Hr⟩ | ⟨%w, %_, %o, %Hopk, #HR, -, -⟩ |
       ⟨%w, %r, %cs, %ts, %es, %Hopk, #HR, #Hw, #Hr⟩)⟩
     · -- a range
       subst Hopk
@@ -324,7 +324,7 @@ theorem txn.checkTxn_strong
         · ipureintro
           refine ⟨by simp, rfl, fun hpl hig => ?_⟩
           first
-            | exact Hne.2 ((txn.putTxnOp_leaseOk s0 Lv o (txn.opsLeased_get ops i _ hop (Hpl0 hpl))
+            | exact Hne.2 ((txn.putTxnOp_leaseOk s0 Lv o Hoz
                 (txn.pathsLeaseOk_get s0 Lv ops i _ hop hig.2)).resolve_left Hne.1)
             | (have := txn.putTxnOp_ign_isSome s0 o (txn.pathsIgnOk_get s0 ops i _ hop hig.1) Hne.1
                rw [Hne.2] at this; cases this)

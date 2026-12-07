@@ -551,12 +551,13 @@ theorem runClient.wp_proof (wp_Codec : Codec.spec (GF := GF) (hG := hG))
   isplit
   · -- the operation: client `c`'s request
     iapply opMaybe_svcOp
-    unfold opMaybe
+    iapply opMaybe_ofValues
+    unfold opMaybeV
     iintro %sys %i %Φo
     iintro !> %Φr ⟨⟨%Hsys, #Hs⟩, HL, Hu⟩ HΦr
     subst Hsys
     ihave HAU := slotUpd_opAU γ i Φo $$ HL
-    simp only [kvR, inV]
+    simp only [kvR.vals, inV]
     wp_auto
     rw [← kvInV_inVal]
     wp_apply wp_Op γ c l i.1 (fun _ _ o => Φo (clampO o)) hc i.2.1 $$ [$Hpkg $Hs $HAU $Hu]

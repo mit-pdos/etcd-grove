@@ -27,8 +27,10 @@ half is the server's thread's, then `s.mu`'s), and the phase's resources (`srvPh
 - `live c`: the database `c.γ` open (`DbCfg`: its file `c.i`, the version `c.ν0` it had when the
   log had `c.n0` commits): the record `(D_jx, D_n)` with `δ ≤ jx ≤ n ≤ jx + 1`, half of the
   committed data at the version `c.ν0 + (n - c.n0)`, `boltIno`, `boltSyncs`, the claim naming `c.i`
-  durably, and what only defragmentation uses (`srvXcl`: `boltCloser`, the server's half of the claim on
-  `db`, the claim on `db.tmp`).
+  durably, what only defragmentation uses (`srvXcl`: `boltCloser`, the server's half of the claim on
+  `db`, the claim on `db.tmp`), and a share of bbolt's writer right (`boltWr`, R4-A: `Open` gives all of it,
+  `srvOpened.law` deposits it; each writing session takes half of what is there for its `Begin(true)`, `srvWrShare`,
+  and drops what its `Commit`/`Rollback` gives back: the server never syncs `db`, so nothing needs the whole right).
 - `lent c`: as `live c`, with the half of the committed data and `srvXcl` lent (to defragmentation's
   crash-mode `DB.Close`, `DB.Close.spec` at `CloseHold.inv`).
 - `closed evs h`: the database closed (by defragmentation): the name `db` names, after every crash,
@@ -50,6 +52,7 @@ module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.Ghost
 public import Spec.go_etcd_io.bbolt.Open
+public import Spec.os.RenameS
 public import Perennial.GooseLang.NotCrashed
 
 @[expose] public section
@@ -165,7 +168,7 @@ theorem LogWf.truncate {evs : List Ev} {δ : Nat} (h : LogWf evs δ) (j' : Nat) 
   have hsub : ∀ e, e ∈ durPre evs j' → e ∈ evs := fun e he => by
     rw [← ht]; exact List.mem_append_left _ he
   refine ⟨by rw [nCommits_durPre evs j' hj]; exact Nat.le_refl _, fun tok t' τ hm => h.commit_wc tok t' τ (hsub _ hm),
-    fun k hk => ?_, ?_, ?_, ?_⟩
+    fun k hk => ?_, ?_, ?_, ?_, fun k hk => ?_⟩
   · rw [nCommits_durPre evs j' hj] at hk
     rw [stOf_durPre evs j' k hk]
     exact h.vals k (by omega)
@@ -178,6 +181,9 @@ theorem LogWf.truncate {evs : List Ev} {δ : Nat} (h : LogWf evs δ) (j' : Nat) 
   · have := h.sorted
     rw [← ht, List.map_append] at this
     exact this.sublist (List.sublist_append_left _ _)
+  · rw [nCommits_durPre evs j' hj] at hk
+    rw [stOf_durPre evs j' k hk]
+    exact h.fits k (by omega)
 
 end pure
 
@@ -232,16 +238,16 @@ inductive SrvCell where
   | boot (evs : List Ev) (h : Fs.NamesH)
   | opening (γ : bbolt.BoltName) (i : Fs.Ino)
   | live (c : DbCfg)
-  | lent (c : DbCfg)
+  | lent (c : DbCfg) (evs : List Ev)
   | closed (evs : List Ev) (h : Fs.NamesH)
 
 /-- A phase as a sum (for the countable instance). -/
 def SrvCell.toSum : SrvCell →
-    (List Ev × Fs.NamesH) ⊕ ((bbolt.BoltName × Fs.Ino) ⊕ (DbCfg ⊕ (DbCfg ⊕ (List Ev × Fs.NamesH))))
+    (List Ev × Fs.NamesH) ⊕ ((bbolt.BoltName × Fs.Ino) ⊕ (DbCfg ⊕ ((DbCfg × List Ev) ⊕ (List Ev × Fs.NamesH))))
   | .boot evs h => .inl (evs, h)
   | .opening γ i => .inr (.inl (γ, i))
   | .live c => .inr (.inr (.inl c))
-  | .lent c => .inr (.inr (.inr (.inl c)))
+  | .lent c evs => .inr (.inr (.inr (.inl (c, evs))))
   | .closed evs h => .inr (.inr (.inr (.inr (evs, h))))
 
 instance SrvCell.countable : Pos.Countable SrvCell :=
@@ -325,12 +331,13 @@ def srvPhase (j : Fs.Ino) (evs : List Ev) (δ : Nat) : SrvCell → IProp GF
       ∃ h, dbClaim j h ∗ ⌜h.cur !! dbName = some (.file i)⌝ ∗
         dbNameCrash j h (fun v => v = some (.file i) ∨ (v = none ∧ stEnd evs = ∅)))
   | .live c => iprop(srvRec j c evs δ ∗
-      bbolt.boltStateV c.γ (1 : Qp).half (stEnd evs) (c.ν0 + (nCommits evs - c.n0)) ∗ srvXcl j c)
-  | .lent c => srvRec j c evs δ
+      bbolt.boltStateV c.γ (1 : Qp).half (stEnd evs) (c.ν0 + (nCommits evs - c.n0)) ∗ srvXcl j c ∗
+      ∃ q : Qp, bbolt.boltWr c.γ q false)
+  | .lent c evs0 => iprop(⌜evs = evs0⌝ ∗ srvRec j c evs δ ∗ ∃ q : Qp, bbolt.boltWr c.γ q false)
   | .closed evs0 h => iprop(⌜evs = evs0⌝ ∗ ∃ I : List Fs.Ino, dbClaim j h ∗
       ⌜∃ i ∈ I, h.cur !! dbName = some (.file i)⌝ ∗
       dbNameCrash j h (fun v => ∃ i ∈ I, v = some (.file i)) ∗
-      [∗list] i ∈ I, bbolt.fileHoldsMDurC i (stEnd evs))
+      [∗list] i ∈ I, bbolt.fileHoldsMDurCI i (stEnd evs))
 
 /-- The generation's cell at fraction `q`: the server's phase `c`. -/
 def srvCell (sn : SrvNames) (q : Qp) (c : SrvCell) : IProp GF := ghostVar sn.cell q c
@@ -470,7 +477,7 @@ abbrev srvOpenAU.law : Prop :=
 
 /-- **`Open`'s return** (opening to live, #88 ask 2): with `Open`'s post (the other half of the committed data
 `D`, the closer, `boltSyncs`, the file `i`, the server's half of the claim on `db` at `h`, now naming `i`),
-the claim on `db.tmp` with its directory's (`tmpDirClaim`; `srvBoot`'s) and the name's durable crash promise at `h` (the caller builds it: from
+the claim on `db.tmp` with its directory's (`tmpDirClaim`; `srvBoot`'s), the writer right (`boltWr γ 1 false`, R4-A) and the name's durable crash promise at `h` (the caller builds it: from
 the boot promise if `Open` found the file, from the create's commit if it created it), the cell moves from
 `opening γ i` to `live c` for a configuration `c` of `γ` and `i` (`c.ν0` the version of `D`, `c.n0` the log's
 commits). -/
@@ -481,8 +488,86 @@ abbrev srvOpened.law : Prop :=
       Fs.osNames sn.dir (.only [dbName]) (DFrac.own (1 : Qp).half) h ∗
       dbNameCrash sn.dir h (· = some (.file i)) ∗
       Fs.osNames sn.dir (.only [tmpName]) (DFrac.own 1) ht ∗ tmpDirClaim ht ∗
-      bbolt.boltIno γ i ∗ bbolt.boltState γ (1 : Qp).half D ∗ bbolt.boltCloser γ ∗ bbolt.boltSyncs γ ⊢
+      bbolt.boltIno γ i ∗ bbolt.boltState γ (1 : Qp).half D ∗ bbolt.boltCloser γ ∗ bbolt.boltSyncs γ ∗
+      bbolt.boltWr γ 1 false ⊢
       |NC={⊤}=> ∃ c : DbCfg, ⌜c.γ = γ ∧ c.i = i⌝ ∗ srvCell sn (1 : Qp).half (.live c)
+
+/-- **The claim on `db` after the rename's outcome `o`** (`renFileOut`'s target claim, `Fs.claimOut`, of
+`db.tmp`'s file `i'` renamed over `db` in the directory `j`): as it was (no effect), or with the rename
+logged at `x` (by a call begun at `s`), `db` naming `i'`. -/
+def renDbH (j i' : Fs.Ino) (h : Fs.NamesH) : Option (Nat × Nat) → Fs.NamesH
+  | none => h
+  | some (x, s) => h.log x (renFileEnt j tmpName j dbName i' h s) (<[dbName := .file i']> h.cur)
+
+/-- **The lend** (live → lent; `server.defrag`, `s.mu` write-held, W5): the holder of the cell's other half
+(the lock's, `srvShare … 1`'s) takes, with the invariant's half, the phase's half of the committed data at
+its version and `srvXcl`; the cell records the log `evs` it lent at (no event is appended while it is lent:
+every law that appends one needs `live`), so `srvUnlend` gives back exactly what was taken. The data lent fits
+bbolt's limits (`LogWf.fits` at `n`), what `defragdb` copies. -/
+abbrev srvLend.law : Prop :=
+  ∀ (g : Nat) (sn : SrvNames) (c : DbCfg),
+    srvCtx (GF := GF) g sn ∗ logCtx ∗ srvCell sn (1 : Qp).half (.live c) ⊢
+      |NC={⊤}=> ∃ evs : List Ev, srvCell sn (1 : Qp).half (.lent c evs) ∗ srvXcl sn.dir c ∗
+        bbolt.boltStateV c.γ (1 : Qp).half (stEnd evs) (c.ν0 + (nCommits evs - c.n0)) ∗
+        ⌜dataFits (stEnd evs)⌝
+
+/-- **The unlend** (lent → live): what the lend took, given back (`defrag`'s failures before `db.Close()`:
+`bolt.Open` of `db.tmp` or `defragdb` failed). -/
+abbrev srvUnlend.law : Prop :=
+  ∀ (g : Nat) (sn : SrvNames) (c : DbCfg) (evs : List Ev),
+    srvCtx (GF := GF) g sn ∗ srvCell sn (1 : Qp).half (.lent c evs) ∗ srvXcl sn.dir c ∗
+      bbolt.boltStateV c.γ (1 : Qp).half (stEnd evs) (c.ν0 + (nCommits evs - c.n0)) ⊢
+      |NC={⊤}=> srvCell sn (1 : Qp).half (.live c)
+
+/-- **The close** (lent → closed), `DB.Close.spec`'s update at the holder `.inv true Q` (`closeHold`'s, at
+`D := stEnd evs`): at `Close`'s commit point the lent phase's crash record is handed over for the durable file
+`c.i`, the phase becomes `closed evs hd` with `I = [c.i]`. The writer's half of the claim on `db` (`srvXcl`'s)
+comes back with the cell pinned at its history `hd` (the invariant's half agrees). The premise `c.γ.ns = dbN`
+as `srvCommit`'s: the update's outer mask `⊤ \ ↑c.γ.ns` must hold `srvN`. -/
+abbrev srvClose.law : Prop :=
+  ∀ (g : Nat) (sn : SrvNames) (c : DbCfg) (evs : List Ev) (hd : Fs.NamesH),
+    c.γ.ns = dbN →
+    srvCtx (GF := GF) g sn ∗ srvCell sn (1 : Qp).half (.lent c evs) ∗
+      Fs.osNames sn.dir (.only [dbName]) (DFrac.own (1 : Qp).half) hd ⊢
+      bbolt.ncAU true (fun Q' => iprop(AU <{ ∃∃ (Dl Dn : Data), ▷ bbolt.boltCrashRec c.γ c.i Dl Dn }>
+          @ ⊤ \ ↑c.γ.ns, ∅ <{ ⌜Dn = stEnd evs⌝ ∗ bbolt.fileHoldsMDurC c.i (stEnd evs), COMM Q' }>))
+        iprop(srvCell sn (1 : Qp).half (.closed evs hd) ∗
+          Fs.osNames sn.dir (.only [dbName]) (DFrac.own (1 : Qp).half) hd ∗
+          ⌜hd.cur !! dbName = some (.file c.i)⌝)
+
+/-- **The rename** of `db.tmp` (the copy's file `i'`, durable at `D_n`) over `db` (closed → closed),
+`os.Rename.specFileSnc`'s update with the writer's half of `db.tmp`'s claim and the invariant's half of
+`db`'s (`dbClaim`): at the rename's commit `i'` joins the files `I` `db` may name after a crash (same `n`, `X`
+in `dbNameCrash`: a crash keeps the rename's entry or not, `db` naming `i'` or one of `I`); the cell moves to
+the claim's new history (`renDbH`); the writer's half of `db.tmp`'s claim comes back as the outcome left it. -/
+abbrev srvRename.law : Prop :=
+  ∀ (g : Nat) (sn : SrvNames) (evs : List Ev) (h ht : Fs.NamesH) (i' : Fs.Ino),
+    srvCtx (GF := GF) g sn ∗ srvCell sn (1 : Qp).half (.closed evs h) ∗
+      Fs.osNames sn.dir (.only [tmpName]) (DFrac.own (1 : Qp).half) ht ∗ bbolt.fileHoldsMDurC i' (stEnd evs) ⊢
+      Fs.osAUnc iprop(Fs.osNames sn.dir (.only [tmpName]) (DFrac.own (1 : Qp).half) ht ∗ dbClaim sn.dir h)
+        (renFileOut sn.dir sn.dir i' (.only [tmpName]) (.only [dbName]) tmpName dbName ht h
+          (DFrac.own (1 : Qp).half) (DFrac.own (1 : Qp).half))
+        (fun o => iprop(srvCell sn (1 : Qp).half (.closed evs (renDbH sn.dir i' h o)) ∗
+          Fs.claimOut sn.dir (.only [tmpName]) (DFrac.own (1 : Qp).half) ht
+            (renFileEnt sn.dir tmpName sn.dir dbName i' h) (GMap.delete tmpName ht.cur) o))
+
+/-- **`Open`'s update at the reopen** (closed → opening; `srvOpenAU.law` at the closed phase): `Open.spec` at
+the holder `.inv (some ½) ½ (fun γ i => srvCell sn ½ (.opening γ i))`. The writer supplies the name's
+narrowed crash promise (after the rename and `syncDir`: `db` names `i` after every crash); the update's file
+is the closed phase's `i` (`openFileC`), the other files of `I` are dropped; at the commit every commit of
+the log is durable (`δ := n`, the opening phase's: hence `logCtx`). -/
+abbrev srvReopenAU.law : Prop :=
+  ∀ (g : Nat) (sn : SrvNames) (evs : List Ev) (h : Fs.NamesH) (i : Fs.Ino),
+    h.cur !! dbName = some (.file i) →
+    srvCtx (GF := GF) g sn ∗ logCtx ∗ srvCell sn (1 : Qp).half (.closed evs h) ∗
+      dbNameCrash sn.dir h (· = some (.file i)) ⊢
+      Fs.osAUnc iprop(Fs.osNames sn.dir (.only [dbName]) (DFrac.own (1 : Qp).half) h ∗
+          bbolt.openFileC h dbName (stEnd evs))
+        (fun x : bbolt.BoltName × Option (Nat × Nat × Fs.Ino) × Fs.Ino =>
+          iprop(⌜x.1.ns = dbN ∧ crIno dbName h x.2.1 x.2.2⌝ ∗
+            bbolt.boltCrashRec x.1 x.2.2 (stEnd evs) (stEnd evs) ∗
+            crOut sn.dir dbName h (DFrac.own (1 : Qp).half) x.2.1))
+        (fun x => srvCell sn (1 : Qp).half (.opening x.1 x.2.2)) (bbolt.boltAuMaskC dbN)
 
 end defs
 

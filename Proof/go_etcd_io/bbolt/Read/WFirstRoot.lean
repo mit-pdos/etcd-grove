@@ -139,6 +139,7 @@ theorem srcLoc_locOwn (v : View) (p : Loc) (s : Src) (bs : List w8) :
   | view => iintro %H; ileft; ipureintro; exact H
   | own dq => iintro #H; iright; iexact H
   | stale => iintro %H; exact H.elim
+  | loan _ _ => iintro %H; exact H.elim
 
 /-- **The root reference's persistent part** (`wStkOwn`): its registry fragment, its inline page's
 bytes. -/

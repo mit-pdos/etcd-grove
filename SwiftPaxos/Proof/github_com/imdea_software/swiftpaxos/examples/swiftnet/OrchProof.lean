@@ -148,14 +148,16 @@ theorem examples.swiftnet.Orch.wp_proof
     have h8 : (nClients : Int) ≤ 130 := by have := hnc.2; omega
     have := Int.mul_le_mul h8 hx1 hx0 (by omega)
     omega
-  wp_apply wp_Check (swRK γk) swS γp m addrs clientAddrs cd g (W64 1 + x) d pendN_sw lintestN_sw
-    (swS_pendDec _ _) (swR_encOut_inj _ _) (fun st => sysK_timeless γk st) hrb
+  ihave #Hm' := EtcdGrove.lintest.isModel_const (swS (GF := netDistGF)) m $$ Hm
+  wp_apply wp_Check (swRK γk) (EtcdGrove.lintest.LinFam.const swS) (swR.vals (sysK γk) swEop).dec γp m
+    addrs clientAddrs cd g (W64 1 + x) d pendN_sw lintestN_sw
+    (PendDecV.toF (swS_pendDec _ _)) (swR_encOut_inj _ _) (fun st => sysK_timeless γk st) hrb
     (by rw [hlen']; have := hnc.2; omega) hx0 hprod 24
     (by simp only [readTries]; word)
     $$ [Hlib Hbud]
   · iframe #
     iframe Hlib Hbud
-    simp only [swRK, swR]
+    simp only [swRK, swR, swR.vals]
     iexact Hg
   iapply HΦ
   itrivial

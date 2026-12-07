@@ -132,6 +132,7 @@ theorem kvNodeBoot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics
     · iintro %_
       rw [nodeShare_eq _ d (W64 n) w c a (by omega) (by rw [hnN]; exact hl)]
       iunfold kvNodePreL
+      iunfold kvNodePreLT
       isplitl [Hlt]
       · iexact Hlt
       isplitr

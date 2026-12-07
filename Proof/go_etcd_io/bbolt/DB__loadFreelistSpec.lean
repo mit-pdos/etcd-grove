@@ -92,6 +92,7 @@ def lfPost (B : BNs) (N : Namespace) (db sp f : Loc) (fd : w64) (p : BFile)
     wdbCore B db p (lfW C b L m xs f fd fl fli) ∗ ghostVar B.st (1 : Qp).half.half (treeData C, C.txid) ∗
     flPgOwn fli fl ∗ sparePair B db sp ∗ ghostVar B.cls (1 : Qp).half false ∗
     dghostVar B.opn (DFrac.own 1) false ∗ ghostVar B.clo 1 () ∗
+    openWr B ∗ db.[DB, go!"rwtx"] ↦{DFrac.own (1 : Qp).half} (null : Loc) ∗
     ⌜wdbOK (lfW C b L m xs f fd fl fli)⌝)
 
 /-- **`db.loadFreelist()` at `Open`**. -/

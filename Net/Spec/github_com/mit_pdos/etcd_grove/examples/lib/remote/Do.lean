@@ -40,7 +40,8 @@ variable {St I O : Type} [Pos.Countable I] [Pos.Countable O]
 
 /-- **`Do` over a service** (`DoSvc`, K10-0 §3): the file header's spec, with the input a Go value `x`
 describing `i` (`S.ivAt x i`), and an answered output described by the returned value as the dialer's
-`DecOut` returns it (`S.ovRcv v o`; an unknown output is one of `S.unkOut i`). An
+`DecOut` returns it (`S.ovRcv v o`; an unknown output is one of `S.unkOut i`, `Unknown`'s, or one
+`DecOut` returns for an unknown answer, `S.unkRcv i v`). An
 output that is an unknown one (`S.isUnk o`) is returned as unknown: with `Ψ` and the update with no result's
 facts of it (`Fu o`), as the unknown answer is (the slot's update with no result is `S.upd i Fu`). The choice
 gets a later credit (`£ 1`, K10-13: a caller whose update is under a `▷`, as lintest's atomic update, strips it
@@ -58,20 +59,20 @@ abbrev Do.spec_svc : Prop :=
         else (Ψ ∗ S.upd i Fu)) }}
     (App (App (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.remote.Do)) (Val #a)) (Val #x)) (Val #cd)) (Val #d))
   {{ (v : GoInterface), RET #v; (∃ o, S.ovRcv v o ∗ ⌜S.isUnk o = false⌝ ∗ Φ o) ∨
-      (Ψ ∗ (⌜S.unkOut i v⌝ ∨ ∃ o, S.ovRcv v o ∗ ⌜S.isUnk o = true⌝ ∗ Fu o)) }}
+      (Ψ ∗ (⌜S.unkOut i v⌝ ∨ S.unkRcv i v ∨ ∃ o, S.ovRcv v o ∗ ⌜S.isUnk o = true⌝ ∗ Fu o)) }}
 
 /-- See the file header. -/
 abbrev Do.spec : Prop :=
-  ∀ {J : Type} (R : RBase GF St J I O) (a : GoString) (i : I) (Φ : O → IProp GF) (Ψ : IProp GF)
-    (cd : remote.Codec) (d : w64),
+  ∀ {J : Type} (R : RBase GF St J I O) (a : GoString) (x : GoInterface) (i : I) (Φ : O → IProp GF)
+    (Ψ : IProp GF) (cd : remote.Codec) (d : w64),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.remote ∗ mapCtx (Gg := hG.goose_globalGS) (I := I) ∗ remoteAddr (Gg := hG.goose_globalGS) R a ∗
-      codecOk R cd ∗ budUnits (Gg := hG.goose_globalGS) a readTries ∗ (if R.B.isWrite (R.mi i) then iprop(True) else □ lin (Gg := hG.goose_globalGS) R i (fun _ => iprop(True))) ∗
+      codecOk R cd ∗ R.ivAt x i ∗ budUnits (Gg := hG.goose_globalGS) a readTries ∗ (if R.B.isWrite (R.mi i) then iprop(True) else □ lin (Gg := hG.goose_globalGS) R i (fun _ => iprop(True))) ∗
       (∀ (known : Bool) (bs : List w8), |={⊤}=> if known then
         (∃ Φb : O → IProp GF, slotUpd (Gg := hG.goose_globalGS) R i Φb ∗
-          (∀ o, ⌜R.encOut (R.ov o) = bs⌝ -∗ Φb o -∗ £ 1 ={⊤}=∗ Φ o))
+          (∀ o, ⌜R.encOut o = bs⌝ -∗ Φb o -∗ £ 1 ={⊤}=∗ Φ o))
         else (Ψ ∗ lin (Gg := hG.goose_globalGS) R i (fun _ => iprop(True)))) }}
-    (App (App (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.remote.Do)) (Val #a)) (Val #(R.iv i))) (Val #cd)) (Val #d))
-  {{ (v : GoInterface), RET #v; (∃ o, ⌜v = R.ov o⌝ ∗ Φ o) ∨ (⌜v = R.unk i⌝ ∗ Ψ) }}
+    (App (App (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.remote.Do)) (Val #a)) (Val #x)) (Val #cd)) (Val #d))
+  {{ (v : GoInterface), RET #v; (∃ o, R.ovRcv v o ∗ Φ o) ∨ (R.unkRcv i v ∗ Ψ) }}
 
 end spec
 

@@ -53,11 +53,12 @@ theorem viewCells_halves (q : Qp) (v : View) :
 persistent bytes for a heap one; and back. The view's base is positive (`mapFields`; batch 21:
 `viewCells_slices_acc` needs it for an empty slice). -/
 theorem srcOwn_acc (q : Qp) (v : View) (s : GoSlice) (src : Src) (bs : List w8)
-    (hs : src ≠ Src.stale) (hb : 0 < v.base.addr) :
+    (hs : src.live) (hb : 0 < v.base.addr) :
     srcOwn (GF := GF) v s src bs ∗ viewCells q v ⊢ ∃ dq : DFrac, s ↦*{dq} bs ∗
       (s ↦*{dq} bs -∗ srcOwn v s src bs ∗ viewCells q v) := by
   cases src with
-  | stale => exact absurd rfl hs
+  | stale => exact absurd rfl hs.1
+  | loan γ i => exact absurd rfl (hs.2 γ i)
   | own dq0 =>
     unfold srcOwn
     iintro ⟨#Hs, Hv⟩

@@ -534,6 +534,11 @@ instance rnDurInvK_persistent (γn : SrvRaft) (id : w64) (νk : WalNamesK GF) (h
 def rnWalViewK (νk : WalNamesK GF) (vk : WalViewK) : IProp GF :=
   iprop(ghostVar νk.ν.view (1 : Qp).half vk ∗ token νk.ν.ok)
 
+/-- (hF0e, #84 7468444054) **The view a first start's `newRaftNode` allocates `rnDurInvK` at**
+(`rnDurK_alloc_fresh`): the fresh WAL's view `walView0`, no snapshot in progress. The first start's slot row
+`.first true …` holds the loop's half at it until the first image is committed (no `Save` yet). -/
+abbrev rnViewK0 : WalViewK := (walView0, none)
+
 /-! ## The WAL contract with the history (statements) -/
 
 /-- **The contract's `Save`, with the history** (to be proved in the contract, from

@@ -110,7 +110,7 @@ theorem spG_splitX {X : WX} {bl : Loc} {B : BRec} {psOld psNew : List (Loc × NR
       (p.2.nv.key' = slice.nil ∨ 0 < p.2.key.length) ∧
       (∀ c ∈ p.2.cs, (c ∈ X.live ∨ c ∈ psNew.map (·.1)) ∧
         (nsIns B.ns (psOld ++ psNew) !! c).isSome) ∧
-      wsLive p.2.ws ∧ (p.2.nv.key' ≠ slice.nil → p.2.ksrc ≠ Src.stale))
+      wsLive p.2.ws ∧ (p.2.nv.key' ≠ slice.nil → p.2.ksrc.live))
     (hroot : bl ∈ X.liveB → B.bv.rootNode' ≠ null → ∃ rt,
       nodeRootIn { B with ns := nsIns B.ns (psOld ++ psNew) } B.bv.rootNode' rt ∧
         (rt ∈ X.live ∨ rt ∈ psNew.map (·.1)))

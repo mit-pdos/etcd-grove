@@ -301,10 +301,10 @@ theorem start_state [GoGlobalContext] [lctx : GoLocalContext] {σ : state}
   rcases h with ⟨n, hn, rfl⟩ | rfl
   · exact ⟨fresh_freshState _, trivial, memberRoots_init hn,
       by first | trivial | rfl | (simp <;> trivial),
-      by first | trivial | exact ⟨trivial, ⟨rfl, rfl, rfl⟩, trivial⟩ | exact ⟨trivial, trivial⟩ | (constructor <;> trivial)⟩
+      by first | trivial | exact ⟨trivial, rfl, trivial⟩ | exact ⟨trivial, trivial⟩ | (constructor <;> trivial)⟩
   · exact ⟨fresh_freshState _, trivial, fsInit_fsOneRoot _ etcd_putget_dist.tmp_rootForm,
       by first | trivial | rfl | (simp <;> trivial),
-      by first | trivial | exact ⟨trivial, ⟨rfl, rfl, rfl⟩, trivial⟩ | exact ⟨trivial, trivial⟩ | (constructor <;> trivial)⟩
+      by first | trivial | exact ⟨trivial, rfl, trivial⟩ | exact ⟨trivial, trivial⟩ | (constructor <;> trivial)⟩
 
 theorem initGlobal_init : extsInitGlobal initGlobal := by exts_init
 

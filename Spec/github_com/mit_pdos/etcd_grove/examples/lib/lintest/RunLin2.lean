@@ -14,7 +14,8 @@ operations of the trace in an order that linearizes them (as `RunLin`'s), each c
 it returns (`HistOk`, porcupine's premise: k8s 7g, for a second check of the trace). `RunLin` is
 `RunLin2` with an empty second group.
 
-It is a corollary of `RunLin2`'s one spec, `RunLin2.specChk` (`RunLin2Chk.lean`), at one model (`Sc := S`):
+It is a corollary of `RunLin2`'s one spec, `RunLin2.specChk` (`RunLin2Chk.lean`), at the family's models
+(`Sc := F.S`):
 `RunLin2.spec_of_specChk`. Callers take `RunLin2.specChk` and apply the corollary.
 -/
 module
@@ -40,7 +41,7 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.lib.lintest.Assu
 
 /-- See the file header. -/
 abbrev RunLin2.spec : Prop :=
-  ∀ (σ : Type) (S : ModelSpec GF σ) (m : Model) (apply gen clock : GoFunc)
+  ∀ (σ : Type) (F : LinFam GF σ) (m : Model) (apply gen clock : GoFunc)
     (inOk : GoInterface → IProp GF) (libState : σ → IProp GF) (clockVal : w64 → IProp GF) (t0 : w64) (Eapp Eclk : CoPset)
     (clients ops clients2 ops2 dur : w64),
   (↑lintestN : CoPset) ⊆ ⊤ \ Eapp → (↑lintestN : CoPset) ⊆ ⊤ \ Eclk →
@@ -49,17 +50,17 @@ abbrev RunLin2.spec : Prop :=
   sint.Z clients * sint.Z ops + sint.Z clients2 * sint.Z ops2 < 2 ^ 60 →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.lintest ∗
       context.isClosedchanInit ∗
-      isModel S m ∗ applySpec S inOk libState Eapp apply ∗ genSpec gen inOk ∗
-      clockSpec clockVal Eclk clock ∗ libState S.M.init ∗ clockVal t0 }}
+      (□ ∀ L, isModel (F.S L) m) ∗ decApplySpec F inOk libState Eapp apply ∗ genSpec gen inOk ∗
+      clockSpec clockVal Eclk clock ∗ libState F.M.init ∗ clockVal t0 }}
     (App (App (App (App (App (App (App (App (App
       (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.lintest.RunLin2))
       (Val #m)) (Val #apply)) (Val #gen)) (Val #clock)) (Val #clients)) (Val #ops))
       (Val #clients2)) (Val #ops2)) (Val #dur))
   {{ (r : GoString) (lsl : GoSlice), RET (PairV #r #lsl);
       ⌜r ≠ go!"Illegal" ∧ (sint.Z dur ≤ 0 → r = go!"Ok")⌝ ∗
-      (⌜r = go!"Ok"⌝ -∗ ∃ lops : List Operation, lsl ↦* lops ∗ opsIoOk S lops ∗
+      (⌜r = go!"Ok"⌝ -∗ ∃ (lops : List Operation) (L : F.T), lsl ↦* lops ∗ opsIoOk (F.S L) lops ∗
         ⌜(lops.length : Int) = sint.Z clients * sint.Z ops + sint.Z clients2 * sint.Z ops2 ∧
-          Theory.IsLinearization S.M (histOf lops) (List.range lops.length) ∧ HistOk lops⌝) }}
+          Theory.IsLinearization (F.S L).M (histOf lops) (List.range lops.length) ∧ HistOk lops⌝) }}
 
 end spec
 

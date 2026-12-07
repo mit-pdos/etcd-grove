@@ -55,7 +55,7 @@ theorem apply.applierV3Capped.Txn.wp_proof
     iright; ileft
     isplitr
     · ipureintro; rfl
-    iexists t; iexact Hr
+    iexists t; iapply txn.txnRequestIs_weak $$ Hr
   iintro %cost -
   wp_auto
   wp_if_destruct

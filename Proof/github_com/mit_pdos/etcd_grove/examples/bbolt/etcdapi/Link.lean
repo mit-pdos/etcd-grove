@@ -77,6 +77,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.server
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.session
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.sortStrings
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.stateOf
+public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.syncDir
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.unsafeRange
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.upTo
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.upToKey
@@ -98,6 +99,7 @@ public import Proof.os.Remove
 public import Proof.os.RemoveDirS
 public import Proof.os.OpenFileExclS
 public import Proof.os.File__Close
+public import Proof.os.File__SyncS
 public import Proof.go_etcd_io.bbolt.Link
 
 @[expose] public section
@@ -423,6 +425,10 @@ theorem server.wp_serveSession [HasExt clockExt] :
 theorem server.wp_serve [HasExt clockExt] :
     EtcdGrove.bbolt_etcdapi.server.serve.spec (GF := GF) (hG := hG) :=
   EtcdGrove.bbolt_etcdapi.server.serve.wp_proof wp_recv wp_send wp_answer wp_rollback dec.wp_byte1 dec.wp_bool1 dec.wp_u64 dec.wp_ops enc.wp_byte1 server.wp_defrag server.wp_oneShot server.wp_view server.wp_shared server.wp_serveSession bbolt.DB.wp_Begin srvRead_law_holds srvRaise_law_holds srvVals_law_holds srvReset_law_holds _root_.Perennial.net.Conn.Close.wp_proof
+
+theorem wp_syncDir :
+    EtcdGrove.bbolt_etcdapi.syncDir.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.bbolt_etcdapi.syncDir.wp_proof _root_.Perennial.EtcdGrove.os.File.Sync.wp_proofDirS
 
 end links_hasLC
 

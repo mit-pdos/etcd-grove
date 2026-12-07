@@ -74,7 +74,7 @@ theorem rd_src (K : BC) (tx : Loc) (src : PairSrc) (q : Qp) (T : TxView) (v : Vi
     (hn : off + n ≤ pg.length) (hn32 : n < 2 ^ 32) :
     rdTxK (GF := GF) K tx src q T v ∗ rBktP v tx b dqb bv ibp pp ⊢
       (rdTxK K tx src q T v ∗ rBktP v tx b dqb bv ibp pp) ∗
-      ∃ s : Src, ⌜s ≠ Src.stale⌝ ∗
+      ∃ s : Src, ⌜s.live⌝ ∗
         srcOwn v (slice.mk (l +ₗ ((off : Nat) : Int)) (W64 (n : Int)) (W64 (n : Int))) s
           (bytesAt pg off n) := by
   have hl := bytesAt_length pg off n hn
@@ -98,7 +98,7 @@ theorem rd_src (K : BC) (tx : Loc) (src : PairSrc) (q : Qp) (T : TxView) (v : Vi
           ileft; ipureintro; exact Hv
         iexists Src.view
         isplitr
-        · ipureintro; intro e; cases e
+        · ipureintro; first | exact Src.live_view | exact Src.live_own _
         unfold srcOwn
         ipureintro
         exact ⟨inViewLoc_sub v pp _ Hv off n hn, by rw [hl]; exact hn32, by rw [hl], by rw [hl]⟩
@@ -108,7 +108,7 @@ theorem rd_src (K : BC) (tx : Loc) (src : PairSrc) (q : Qp) (T : TxView) (v : Vi
           iright; iexact Hb
         iexists (Src.own DFrac.discard)
         isplitr
-        · ipureintro; intro e; cases e
+        · ipureintro; first | exact Src.live_view | exact Src.live_own _
         unfold srcOwn
         icases Read.bytesPointsto_sub_acc pp DFrac.discard (inlinePage bv) (bytesAt (inlinePage bv) off n)
           off (by rw [hl]; exact hn) (by rw [hl]) $$ Hb with ⟨Hs, -⟩
@@ -125,7 +125,7 @@ theorem rd_src (K : BC) (tx : Loc) (src : PairSrc) (q : Qp) (T : TxView) (v : Vi
     iframe H
     iexists Src.view
     isplitr
-    · ipureintro; intro e; cases e
+    · ipureintro; first | exact Src.live_view | exact Src.live_own _
     unfold srcOwn
     ipureintro
     exact ⟨inViewLoc_page v pid pg' hpg off n hn, by rw [hl]; exact hn32, by rw [hl], by rw [hl]⟩
@@ -173,11 +173,12 @@ theorem viewCells_split_r (q1 q2 : Qp) (v : View) :
 /-- **A live slice's bytes, read** (persistent bytes, or bytes of the view through its cells),
 and back. -/
 theorem viewCells_src_acc (qc : Qp) (v : View) (hb : 0 < v.base.addr) (s : GoSlice) (sr : Src)
-    (bs : List w8) (hs : sr ≠ Src.stale) :
+    (bs : List w8) (hs : sr.live) :
     srcOwn (GF := GF) v s sr bs ∗ viewCells qc v ⊢ ∃ dq : DFrac, s ↦*{dq} bs ∗
       (s ↦*{dq} bs -∗ viewCells qc v) := by
   cases sr with
-  | stale => exact absurd rfl hs
+  | stale => exact absurd rfl hs.1
+  | loan γ i => exact absurd rfl (hs.2 γ i)
   | own d =>
     unfold srcOwn
     iintro ⟨#Hs, Hv⟩
@@ -206,10 +207,71 @@ theorem viewCells_src_acc (qc : Qp) (v : View) (hb : 0 < v.base.addr) (s : GoSli
     iapply Ho.2
     iexact Hb
 
+/-- **A writer's sources' resource** (R6): the view's cells at `qc` and the loan ledger `g` at
+`ql`, what a kept slice's bytes are read through (`srcRes_acc`). -/
+def srcRes (g : GName) (qc ql : Qp) (v : View) : IProp GF :=
+  iprop(viewCells qc v ∗ loanAuth g ql)
+
+/-- The sources' resource splits in halves. -/
+theorem srcRes_halves (g : GName) (qc ql : Qp) (v : View) :
+    srcRes (GF := GF) g qc ql v ⊣⊢ srcRes g qc.half ql.half v ∗ srcRes g qc.half ql.half v := by
+  unfold srcRes
+  have h1 := viewCells_split_r (GF := GF) qc.half qc.half v
+  rw [Qp.half_add_half] at h1
+  have h2 := (loanAuth_fractional (GF := GF) g).fractional ql.half ql.half
+  rw [Qp.half_add_half] at h2
+  constructor
+  · iintro ⟨Hv, Hl⟩
+    icases h1.1 $$ Hv with ⟨Hv1, Hv2⟩
+    icases h2.1 $$ Hl with ⟨Hl1, Hl2⟩
+    isplitl [Hv1 Hl1]
+    · iframe
+    · iframe
+  · iintro ⟨⟨Hv1, Hl1⟩, ⟨Hv2, Hl2⟩⟩
+    isplitl [Hv1 Hv2]
+    · iapply h1.2; iframe
+    · iapply h2.2; iframe
+
+private theorem srcRes_acc_live (g : GName) (qc ql : Qp) (v : View) (hb : 0 < v.base.addr)
+    (s : GoSlice) (sr : Src) (bs : List w8) (hs : sr.live) :
+    srcOwn (GF := GF) v s sr bs ∗ srcRes g qc ql v ⊢ ∃ dq : DFrac, s ↦*{dq} bs ∗
+      (s ↦*{dq} bs -∗ srcRes g qc ql v) := by
+  unfold srcRes
+  iintro ⟨Hs, Hv, Hl⟩
+  icases viewCells_src_acc qc v hb s sr bs hs $$ [Hs Hv] with ⟨%dq, Hb, Hback⟩
+  · iframe
+  iexists dq
+  iframe Hb
+  iintro Hb
+  iframe Hl
+  iapply Hback $$ Hb
+
+/-- **A kept slice's bytes, read through the sources' resource** (a value lent to `Put` through
+the ledger `g`, its loans the records'), and back. -/
+theorem srcRes_acc (g : GName) (qc ql : Qp) (v : View) (hb : 0 < v.base.addr) (s : GoSlice)
+    (sr : Src) (bs : List w8) (hs : sr ≠ Src.stale) (hg : srcAt g sr) :
+    srcOwn (GF := GF) v s sr bs ∗ srcRes g qc ql v ⊢ ∃ dq : DFrac, s ↦*{dq} bs ∗
+      (s ↦*{dq} bs -∗ srcRes g qc ql v) := by
+  cases sr with
+  | loan γ i =>
+    simp only [srcAt] at hg; subst hg
+    unfold srcOwn srcRes
+    iintro ⟨⟨%dv, #Hw, -⟩, Hv, Hl⟩
+    icases loanAuth_acc γ ql i (s, dv, bs) $$ [Hl Hw] with ⟨Hb, Hback⟩
+    · iframe; iframe #
+    iexists _
+    iframe Hb
+    iintro Hb
+    iframe Hv
+    iapply Hback $$ Hb
+  | stale => exact absurd rfl hs
+  | view => exact srcRes_acc_live g qc ql v hb s _ bs Src.live_view
+  | own d => exact srcRes_acc_live g qc ql v hb s _ bs (Src.live_own d)
+
 /-- **Two live slices' bytes, read together** out of `rdTxK`, and back. -/
 theorem rdTxK_src2_acc (K : BC) (tx : Loc) (src : PairSrc) (q : Qp) (T : TxView) (v : View)
-    (s1 s2 : GoSlice) (r1 r2 : Src) (b1 b2 : List w8) (h1 : r1 ≠ Src.stale)
-    (h2 : r2 ≠ Src.stale) :
+    (s1 s2 : GoSlice) (r1 r2 : Src) (b1 b2 : List w8) (h1 : r1.live)
+    (h2 : r2.live) :
     rdTxK (GF := GF) K tx src q T v ∗ srcOwn v s1 r1 b1 ∗ srcOwn v s2 r2 b2 ⊢
       ∃ d1 d2 : DFrac, s1 ↦*{d1} b1 ∗ s2 ↦*{d2} b2 ∗
         (s1 ↦*{d1} b1 -∗ s2 ↦*{d2} b2 -∗ rdTxK K tx src q T v) := by
@@ -231,34 +293,101 @@ theorem rdTxK_src2_acc (K : BC) (tx : Loc) (src : PairSrc) (q : Qp) (T : TxView)
   iapply (viewCells_split_r qc.half qc.half v).2
   iframe
 
-/-- Where a key a reader searches for is: caller-owned bytes, or bytes of the view. -/
+/-- Where a key a reader searches for is: caller-owned bytes, bytes of the view, or (R6) a value
+lent to a writer's `Put` (the loan `i` of the ledger `g` at the share `dv`), which the writer's
+transaction returned (`Get`) and its caller passes as a key (`Tx.Bucket`, `Delete`). -/
 inductive KeyR where
   | heap (dk : DFrac)
   | view
+  | loan (g : GName) (i : Nat) (dv : DFrac)
+
+/-- A key that is not a loan (its bytes readable without a ledger). -/
+def KeyR.plain : KeyR → Prop
+  | .loan _ _ _ => False
+  | _ => True
+
+/-- A key whose loan, if it is one, is of the ledger `g`. -/
+def KeyR.at (g : GName) : KeyR → Prop
+  | .loan γ _ _ => γ = g
+  | _ => True
+
+theorem KeyR.plain.at {kr : KeyR} (h : kr.plain) (g : GName) : kr.at g := by
+  cases kr <;> simp_all [KeyR.plain, KeyR.at]
+
+@[simp] theorem KeyR.plain_heap (dk : DFrac) : (KeyR.heap dk).plain := trivial
+@[simp] theorem KeyR.plain_view : KeyR.view.plain := trivial
+@[simp] theorem KeyR.at_heap (g : GName) (dk : DFrac) : (KeyR.heap dk).at g := trivial
+@[simp] theorem KeyR.at_view (g : GName) : KeyR.view.at g := trivial
 
 /-- The key `key` holding `kb` from `kr`. -/
 def keyR (v : View) (key : GoSlice) (kr : KeyR) (kb : List w8) : IProp GF :=
   match kr with
   | .heap dk => iprop(key ↦*{dk} kb)
   | .view => iprop(⌜inViewAt v key kb⌝)
+  | .loan g i dv => iprop(i ↪[g]□ ((key, dv, kb) : LoanX))
 
-/-- A live slice is a key. -/
-theorem srcOwn_keyR (v : View) (s : GoSlice) (sr : Src) (bs : List w8) (hs : sr ≠ Src.stale) :
-    srcOwn (GF := GF) v s sr bs ⊢ ∃ kr, keyR v s kr bs := by
+/-- A live slice is a key, not a loan. -/
+theorem srcOwn_keyR (v : View) (s : GoSlice) (sr : Src) (bs : List w8) (hs : sr.live) :
+    srcOwn (GF := GF) v s sr bs ⊢ ∃ kr, ⌜kr.plain⌝ ∗ keyR v s kr bs := by
   cases sr with
-  | stale => exact absurd rfl hs
-  | own d => unfold srcOwn; iintro H; iexists (KeyR.heap DFrac.discard); unfold keyR; iexact H
-  | view => unfold srcOwn; iintro %H; iexists KeyR.view; unfold keyR; ipureintro; exact H
+  | stale => exact absurd rfl hs.1
+  | loan γ i => exact absurd rfl (hs.2 γ i)
+  | own d =>
+    unfold srcOwn; iintro H; iexists (KeyR.heap DFrac.discard); unfold keyR; iframe H
+    ipureintro; trivial
+  | view =>
+    unfold srcOwn; iintro %H; iexists KeyR.view; unfold keyR
+    isplitl <;> ipureintro
+    · trivial
+    · exact H
+
+/-- **A lent key's bytes, out of its ledger** (R6): a key of the ledger `g` is, with the ledger
+at `ql`, a plain key (a lent one: its bytes at the ledger's share), and back. -/
+theorem keyR_ln_plain (g : GName) (ql : Qp) (v : View) (key : GoSlice) (kr : KeyR) (kb : List w8)
+    (hk : kr.at g) :
+    keyR (GF := GF) v key kr kb ∗ loanAuth g ql ⊢ ∃ kr' : KeyR, ⌜kr'.plain⌝ ∗ keyR v key kr' kb ∗
+      (keyR v key kr' kb -∗ keyR v key kr kb ∗ loanAuth g ql) := by
+  cases kr with
+  | loan γ i dv =>
+    simp only [KeyR.at] at hk; subst hk
+    unfold keyR
+    iintro ⟨#Hf, Ha⟩
+    icases loanAuth_acc γ ql i ((key, dv, kb) : LoanX) $$ [Ha] with ⟨Hb, Hback⟩
+    · iframe; iframe #
+    iexists (KeyR.heap (dfScale dv ql))
+    isplitr
+    · ipureintro; trivial
+    iframe Hb
+    iintro Hb
+    iframe #
+    iapply Hback $$ Hb
+  | heap d =>
+    iintro ⟨Hk, Ha⟩
+    iexists (KeyR.heap d)
+    iframe Hk
+    isplitr
+    · ipureintro; trivial
+    iintro Hk
+    iframe
+  | view =>
+    iintro ⟨Hk, Ha⟩
+    iexists KeyR.view
+    iframe Hk
+    isplitr
+    · ipureintro; trivial
+    iintro Hk
+    iframe
 
 /-- **A reader bucket's page and a key, read together**, and back. -/
 theorem rd_page_key_acc (K : BC) (tx : Loc) (src : PairSrc) (q : Qp) (T : TxView) (v : View)
     (b : Loc) (dqb : DFrac) (bv : List w8) (ibp pp : Loc) (pid : Nat) (l : Loc) (pg : List w8)
-    (h : rPageAt v bv pp pid = some (l, pg)) (key : GoSlice) (kr : KeyR) (kb : List w8) :
+    (h : rPageAt v bv pp pid = some (l, pg)) (key : GoSlice) (kr : KeyR) (kb : List w8) (hp : kr.plain) :
     rdTxK (GF := GF) K tx src q T v ∗ rBktP v tx b dqb bv ibp pp ∗ keyR v key kr kb ⊢
       ∃ dq dk, bytesPointsto l dq pg ∗ key ↦*{dk} kb ∗
         (bytesPointsto l dq pg -∗ key ↦*{dk} kb -∗
           rdTxK K tx src q T v ∗ rBktP v tx b dqb bv ibp pp ∗ keyR v key kr kb) := by
   cases kr with
+  | loan _ _ _ => exact hp.elim
   | heap dk =>
     unfold keyR
     iintro ⟨Hk, Hb0, Hkey⟩
@@ -324,7 +453,7 @@ theorem rd_page_key_acc (K : BC) (tx : Loc) (src : PairSrc) (q : Qp) (T : TxView
     icases rdTxK_cells_acc K tx src q T v $$ Hk with ⟨%qc, Hc, Hkb⟩
     rw [← Qp.half_add_half qc]
     icases (viewCells_split_r qc.half qc.half v).1 $$ Hc with ⟨Hc1, Hc2⟩
-    icases viewCells_src_acc qc.half v Hbase key Src.view kb (by intro e; cases e) $$ [Hc2]
+    icases viewCells_src_acc qc.half v Hbase key Src.view kb Src.live_view $$ [Hc2]
       with ⟨%dk, Hkey, Hkeyb⟩
     · iframe; unfold srcOwn; ipureintro; exact Hin
     icases Hpg with (%Hv | #Hp)
@@ -355,7 +484,8 @@ theorem rd_page_key_acc (K : BC) (tx : Loc) (src : PairSrc) (q : Qp) (T : TxView
 theorem rd_slice_key_acc (K : BC) (tx : Loc) (src : PairSrc) (q : Qp) (T : TxView) (v : View)
     (b : Loc) (dqb : DFrac) (bv : List w8) (ibp pp : Loc) (pid : Nat) (l : Loc) (pg : List w8)
     (h : rPageAt v bv pp pid = some (l, pg)) (off n : Nat) (hn : off + n ≤ pg.length)
-    (hn63 : n < 2 ^ 63) (hn0 : 0 < n) (key : GoSlice) (kr : KeyR) (kb : List w8) :
+    (hn63 : n < 2 ^ 63) (hn0 : 0 < n) (key : GoSlice) (kr : KeyR) (kb : List w8)
+    (hp : kr.plain) :
     rdTxK (GF := GF) K tx src q T v ∗ rBktP v tx b dqb bv ibp pp ∗ keyR v key kr kb ⊢ ∃ dq dk,
       slice.mk (l +ₗ ((off : Nat) : Int)) (W64 (n : Int)) (W64 (n : Int)) ↦*{dq} bytesAt pg off n ∗
       key ↦*{dk} kb ∗
@@ -363,7 +493,7 @@ theorem rd_slice_key_acc (K : BC) (tx : Loc) (src : PairSrc) (q : Qp) (T : TxVie
         key ↦*{dk} kb -∗ rdTxK K tx src q T v ∗ rBktP v tx b dqb bv ibp pp ∗ keyR v key kr kb) := by
   have hlen : (bytesAt pg off n).length = n := by unfold bytesAt; simp; omega
   iintro H
-  icases rd_page_key_acc K tx src q T v b dqb bv ibp pp pid l pg h key kr kb $$ H
+  icases rd_page_key_acc K tx src q T v b dqb bv ibp pp pid l pg h key kr kb hp $$ H
     with ⟨%dq, %dk, Hb, Hkey, Hback⟩
   icases Read.bytesPointsto_bounds l dq pg (by intro e; simp [e] at hn; omega) $$ Hb
     with ⟨Hb, %Hbd⟩

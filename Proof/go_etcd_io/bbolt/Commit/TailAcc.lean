@@ -143,7 +143,7 @@ theorem cm_write_acc (K : BC) (tx : Loc) (r : TxReg) (m : Bool) (X : WX) :
         tx.[Tx, go!"pages"] ↦ pml -∗ pml ↦$ (∅ : GMap w64 Loc) -∗ wtxW K tx r m (X.clearPages pml)) := by
   unfold wtxW wtxCore wtxHeap txFields
   iintro ⟨⟨#Hpkg, #Hcore, %Hc, #Hreg, ⟨%Hh, ⟨Hwr, Hmg, Hme, Hpg, Hch, Hwf, Hmv, Hpm, Hbufs⟩,
-    Hrf, Hobjs, Hbobjs⟩, Hfills, Hbk, Hnl, Hdb, Hvo, Hst⟩, Hvc, Hmap⟩
+    Hrf, Hobjs, Hbobjs⟩, Hfills, Hbk, Hnl, Hdb, Hvo, Hst, Hln⟩, Hvc, Hmap⟩
   have hdb : r.db = K.db := Hc.1
   ihave Hdb : tx.[Tx, go!"db"] ↦{DFrac.own (txDbQ 1)} K.db $$ [Hdb]
   · rw [← hdb]; iexact Hdb

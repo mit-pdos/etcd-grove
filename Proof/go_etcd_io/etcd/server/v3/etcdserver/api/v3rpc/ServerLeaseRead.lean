@@ -64,8 +64,7 @@ theorem raftLeaseRead_of_server (hTTL : EtcdServer.LeaseTimeToLive.spec (GF := G
     iapply HΦ
     iframe
     iunfold ttlAns
-    -- (F7 fork) the server's post also carries the returned keys' check, which `ttlAns` does not state
-    icases Hans with (⟨%He, ⟨%w, Hw, %Hh, %Hid, Hhv, Huf, #Hf, ⟨%kbs, %ks, Hks, Hkbs, -⟩⟩, #Hout, #Hcf⟩ | Herr)
+    icases Hans with (⟨%He, ⟨%w, Hw, %Hh, %Hid, Hhv, Huf, #Hf, ⟨%kbs, %ks, Hks, Hkbs, Hkv⟩⟩, #Hout, #Hcf⟩ | Herr)
     · ileft
       iframe Hout Hcf
       isplitr
@@ -75,7 +74,7 @@ theorem raftLeaseRead_of_server (hTTL : EtcdServer.LeaseTimeToLive.spec (GF := G
       · ipureintro; exact Hh
       isplitr
       · ipureintro; exact Hid
-      iexists kbs, ks; iframe Hks Hkbs
+      iexists kbs, ks; iframe Hks Hkbs Hkv
     · iright; iexact Herr
   · iunfold lessorLeasesOk
     iintro %ci %tok %cd %r %n %m !> %Φ ⟨⟨HRD, Htok⟩, HR, #Hctx, #Hlib, #HtokC, #Hpub, #Hllb⟩ HΦ

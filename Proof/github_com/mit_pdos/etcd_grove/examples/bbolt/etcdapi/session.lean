@@ -838,7 +838,7 @@ theorem session.wp_proof (wp_Intn : math.rand.Intn.spec (GF := GF) (hG := hG))
         unfold histView isHist
         iexact Hh
       · try wp_auto
-        imod tok_askCommit tok ⟨true, ops, true⟩ _ $$ [$Hund $Htc] with #Hac
+        imod tok_askCommit tok ⟨true, ops, true⟩ _ (txnKeepsFits_of_opOk _ Hops) $$ [$Hund $Htc] with #Hac
         ihave He : encOwn e_ptr [] $$ [e]
         · unfold encOwn
           iexists _

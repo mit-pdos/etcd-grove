@@ -218,13 +218,21 @@ theorem kv.Put.wp_proof
     -- (kvscw, #84) the error's description, with the refusal outcome `kv.Do` gives at it (none if the
     -- error is the context's, whose description is no handler's, or if the client may resend)
     ihave ⟨%d, #Hd, W⟩ : iprop(∃ d : GoString, go_etcd_io.etcd.cache.v3.descIs err d ∗
-        (⌜dup = false⌝ -∗ ⌜d = go_etcd_io.etcd.cache.v3.keyNotFoundDesc⌝ -∗
-          ∃ σ : KVState, Q σ ∗ ⌜putRefusedAt (putWireOf (opPutModel key val gs)) σ⌝)) $$ [Heo]
+        (⌜dup = false⌝ -∗
+          ⌜d ≠ go_etcd_io.etcd.cache.v3.dupKeyDesc ∧ d ≠ go_etcd_io.etcd.cache.v3.tooManyOpsDesc⌝ ∗
+          (⌜d = go_etcd_io.etcd.cache.v3.keyNotFoundDesc⌝ -∗
+          ∃ σ : KVState, Q σ ∗ ⌜putRefusedAt (putWireOf (opPutModel key val gs)) σ⌝))) $$ [Heo]
     · icases Heo with (#Hci | Heo)
       · ihave ⟨%m, #Hm, %hm⟩ := ctxErrIs_descOut err Hce' $$ Hci
         iexists m
         iframe Hm
-        iintro - %he
+        iintro -
+        isplitr
+        · ipureintro
+          constructor <;> (intro he; subst he)
+          · exact hm dupKeyDesc_mem_handlerDescs
+          · exact hm tooManyOpsDesc_mem_handlerDescs
+        iintro %he
         subst he
         exact absurd keyNotFoundDesc_mem_handlerDescs hm
       · cases dup
@@ -260,6 +268,11 @@ theorem kv.Put.wp_proof
     · ihave ⟨%m, #Hm, %hm⟩ := ctxErrIs_descOut err' (Herr'.2 Hne).2 $$ hctx
       iexists m
       iframe Hm
+      isplitr
+      · ipureintro
+        constructor <;> (intro he; subst he)
+        · exact hm dupKeyDesc_mem_handlerDescs
+        · exact hm tooManyOpsDesc_mem_handlerDescs
       iintro %he
       subst he
       exact absurd keyNotFoundDesc_mem_handlerDescs hm

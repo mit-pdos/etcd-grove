@@ -781,7 +781,7 @@ theorem ivK_inOf (x : KIn) : ivK x = interface.mkOk In.ty #(inOf x) := by
 `Check` premise; finding F4: a put's success and a get's not found are the one output `got none`,
 so `ovK` decodes back to its output whatever the input). -/
 theorem kvS_pendDec (γ : CraqNames) :
-    PendDec (kvR (Gg := hG.goose_globalGS) γ) (kvS (GF := GF)) :=
+    PendDecV (kvR.vals (Gg := hG.goose_globalGS) γ) (kvS (GF := GF)) :=
   .ofTotal (fun _ => rfl) {
   init := rfl
   ok s i o := by
@@ -801,10 +801,9 @@ theorem kvS_pendDec (γ : CraqNames) :
 
 /-- **Distinct outputs have distinct bytes** (remote's `Check` premise; finding F4). -/
 theorem kvR_encOut_inj (γ : CraqNames) (o o' : KOut)
-    (h : (kvR (Gg := hG.goose_globalGS) γ).encOut ((kvR (Gg := hG.goose_globalGS) γ).ov o) =
-      (kvR (Gg := hG.goose_globalGS) γ).encOut ((kvR (Gg := hG.goose_globalGS) γ).ov o')) :
+    (h : (kvR (Gg := hG.goose_globalGS) γ).encOut o = (kvR (Gg := hG.goose_globalGS) γ).encOut o') :
     o = o' := by
-  simp only [kvR] at h
+  simp only [kvR, kvR.vals, RVals.toR, RWire.ofValues] at h
   obtain ⟨f, w, hv, he⟩ := encOutV_ovK o
   obtain ⟨f', w', hv', he'⟩ := encOutV_ovK o'
   rw [he, he'] at h

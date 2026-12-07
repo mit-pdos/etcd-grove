@@ -84,8 +84,8 @@ theorem etcd_kv_safe_nocrash.premisesSat :
     simp [machines, servers, clients, nodeMachines] at hm
     -- (etcd_safe crash line, D4a) `etcdFsSemStall`'s `initLocal` is `FsInit`: given explicitly
     rcases hm with rfl | rfl | rfl
-    · exact ⟨trivial, serverStart_witness.1, by first | trivial | rfl | (simp <;> trivial), by first | trivial | exact ⟨trivial, ⟨rfl, rfl, rfl⟩, trivial⟩ | exact ⟨trivial, trivial⟩ | (constructor <;> trivial)⟩
-    all_goals exact ⟨trivial, clientStart_witness, by first | trivial | rfl | (simp <;> trivial), by first | trivial | exact ⟨trivial, ⟨rfl, rfl, rfl⟩, trivial⟩ | exact ⟨trivial, trivial⟩ | (constructor <;> trivial)⟩
+    · exact ⟨trivial, serverStart_witness.1, by first | trivial | rfl | (simp <;> trivial), by first | trivial | exact ⟨trivial, rfl, trivial⟩ | exact ⟨trivial, trivial⟩ | (constructor <;> trivial)⟩
+    all_goals exact ⟨trivial, clientStart_witness, by first | trivial | rfl | (simp <;> trivial), by first | trivial | exact ⟨trivial, rfl, trivial⟩ | exact ⟨trivial, trivial⟩ | (constructor <;> trivial)⟩
 
 end etcd_dist
 end EtcdGrove

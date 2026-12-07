@@ -150,7 +150,10 @@ theorem imageRowsK (γ : SrvRaft) (ρo : ReqNames) (r : GName) (i : w64) (A : Li
           { γ with reg := r } ∧ ρo.rd.kv.c0 = W64 0⌝ ∗
         srvRLogLb (⟨{ γ with reg := r }, [], W64 0⟩ : ServerRaftNames) A ∗
         ⌜uint.Z i = uint.Z (W64 0) + A.length ∧
-          imageRestAt ρo.rd.kv γ.boot i ([] ++ A) D ∧
+          -- (A)/(D3), 2026-12-07: `bkImg`'s rest row
+          (imageRestAt ρo.rd.kv γ.boot i ([] ++ A) D ∨
+            (i = W64 0 ∧ D.lookup go!"alarm" = none ∧
+              imageRestAt ρo.rd.kv γ.boot i ([] ++ A) (D.insert go!"alarm" ∅))) ∧
           imageStOk (kvModel ρo.rd.kv A) (crevOf ρo.rd.kv A) ∧ bkTermRow A D⌝ ∗
         (∃ u : Bool, mvcc.api.mvccImage D (kvModel ρo.rd.kv A) (crevOf ρo.rd.kv A) u) ∗
         (⌜i = W64 0⌝ ∨ srvCIPair γ.cl i (metaTermOf D)) ∗

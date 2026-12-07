@@ -60,6 +60,31 @@ theorem ite_true_acc {c : Bool} (P : IProp GF) (h : c = true) :
 theorem splitX_handles (X : WX) (bl : Loc) (B : BRec) (a b : List (Loc × NRec)) :
     (splitX X bl B a b).handles = X.handles := rfl
 
+/-- A cut's segments hold entries of the cut list (R6: the pieces' loans). -/
+theorem cutWs_mem' {α : Type} : ∀ (ps : List (List α)) (ws : List WEntry) (seg : List WEntry),
+    seg ∈ cutWs ps ws → ∀ w ∈ seg, w ∈ ws
+  | [], _, _, h => by simp [cutWs] at h
+  | a :: ps, ws, seg, h => by
+    simp only [cutWs, List.mem_cons] at h
+    rcases h with rfl | h
+    · intro w hw; exact List.mem_of_mem_take hw
+    · intro w hw; exact List.mem_of_mem_drop (cutWs_mem' ps _ seg h w hw)
+
+/-- The pieces' entries are their segments' (R6). -/
+theorem pieceRecs_wsMem (P : WEntry → Prop) (rN : NRec) (one : Bool) :
+    ∀ (xs : List (Loc × node × List Inode)) (wss : List (List WEntry)) (b : Bool),
+    (∀ seg ∈ wss, ∀ w ∈ seg, P w) → ∀ p ∈ pieceRecs rN one xs wss b, ∀ w ∈ p.2.ws, P w
+  | x :: xs, w :: ws, b, h => by
+    intro p hp
+    simp only [pieceRecs, List.mem_cons] at hp
+    rcases hp with rfl | hp
+    · intro e he
+      simp only [splitRec] at he
+      split at he <;> exact h w List.mem_cons_self e he
+    · exact pieceRecs_wsMem P rN one xs ws false (fun seg hs => h seg (List.mem_cons_of_mem _ hs)) p hp
+  | [], _, _, _ => by intro p hp; simp [pieceRecs] at hp
+  | _ :: _, [], _, _ => by intro p hp; simp [pieceRecs] at hp
+
 theorem w4096 : (W64 4096).toNat = 4096 := rfl
 
 /-- **The split's resources out of the writer's state, a top node** (`n`'s parent `null`). -/
@@ -82,7 +107,8 @@ theorem split_open_top (K : BC) (tx : Loc) (r : TxReg) (m : Bool) (X1 : WX) (bl 
         splitPost n rN (zero_val node) [] xs -∗ splitBack K tx r m X1 bl n rN xs) := by
   obtain ⟨B, hb, hrn⟩ := node_bs_of hn
   iintro Hw
-  icases (wtxW_frame K tx r m X1).1 $$ Hw with ⟨Hh, Hfills, Hdb, Hst, Hfr⟩
+  icases (wtxW_frame K tx r m X1).1 $$ Hw with ⟨Hh, Hfills, Hdb, ⟨Hst, Hln⟩, Hfr⟩
+  icases loanL_loansAt r.n.loan 1 X1.t.bs $$ Hln with ⟨%Hla, Hln⟩
   icases splitFr_pers K tx r X1 $$ Hfr with ⟨#Hpers, %Hrdb, Hfr⟩
   ihave %Hok := wtxHeap_heapOK tx (DFrac.own 1) X1 $$ Hh
   have htx : B.bv.tx' = tx := (Hok.2.2.1 bl B hb).1
@@ -134,10 +160,24 @@ theorem split_open_top (K : BC) (tx : Loc) (r : TxReg) (m : Bool) (X1 : WX) (bl 
       (List.mem_singleton_self _) (by intro p hp; simp at hp; subst hp; exact hrn)
       (by intro p hp; simp at hp; subst hp; exact Or.inl rfl) (fun h => absurd h0 h)
     iexists splitX X1 bl B [(n, rN)] [], [rN.ws], rN.nv.parent', rp'
-    isplitl [Hh Hfills Hdb Hst Hfr]
+    isplitl [Hh Hfills Hdb Hst Hln Hfr]
     · iapply (wtxW_frame K tx r m _).2
       rw [splitFr_splitX, splitX_handles]
       iframe
+      iapply loanL_congr r.n.loan 1 X1.t.bs _ (loansAt_splitX Hla bl B hb _ _ ?_)
+      · intro p hp w hw
+        simp only [List.mem_append, List.mem_cons, List.not_mem_nil, _root_.or_false, _root_.or_assoc] at hp
+        all_goals first
+          | (subst hp; simp only [splitRec, ite_true, newParRec] at hw
+             first
+               | exact Hla bl B _ _ hb hrn w (List.mem_of_mem_take hw)
+               | exact Hla bl B _ _ hb hrn w hw
+               | exact Hla bl B _ _ hb hrn w hw
+               | simp at hw)
+          | exact pieceRecs_wsMem (fun w => srcAt r.n.loan w.vs) rN false _ _ _
+              (fun seg hs w hw => Hla bl B n rN hb hrn w (List.mem_of_mem_drop (cutWs_mem' _ _ seg hs w hw)))
+              p hp w hw
+      iexact Hln
     ipureintro
     refine ⟨⟨hrel, fun _ txid ml fl hG => ?_⟩, ?_⟩
     · rw [splitX_same hb (by
@@ -222,10 +262,25 @@ theorem split_open_top (K : BC) (tx : Loc) (r : TxReg) (m : Bool) (X1 : WX) (bl 
       have := spG_top hb hrn hlv hbl h0 hsh0 hpl hpv hB0 hfr hplf (fun rt h => hrt B rt hb h) hG
       rw [e1, e2] at this; exact this
     iexists _, _, pl, newParRec pv' ((x0 :: rest).map (·.1))
-    isplitl [Hh Hfills Hdb Hst Hfr]
+    isplitl [Hh Hfills Hdb Hst Hln Hfr]
     · iapply (wtxW_frame K tx r m _).2
       rw [splitFr_splitX, splitX_handles]
       iframe
+      iapply loanL_congr r.n.loan 1 X1.t.bs _ (loansAt_splitX Hla bl B hb _ _ ?_)
+      · intro p hp w hw
+        simp only [List.mem_append, List.mem_cons, List.not_mem_nil, _root_.or_false, _root_.or_assoc] at hp
+        rcases hp with hp | hp | hp
+        all_goals first
+          | (subst hp; simp only [splitRec, ite_true, newParRec] at hw
+             first
+               | exact Hla bl B _ _ hb hrn w (List.mem_of_mem_take hw)
+               | exact Hla bl B _ _ hb hrn w hw
+               | exact Hla bl B _ _ hb hrn w hw
+               | simp at hw)
+          | exact pieceRecs_wsMem (fun w => srcAt r.n.loan w.vs) rN false _ _ _
+              (fun seg hs w hw => Hla bl B n rN hb hrn w (List.mem_of_mem_drop (cutWs_mem' _ _ seg hs w hw)))
+              p hp w hw
+      iexact Hln
     ipureintro
     refine ⟨⟨hrel, fun hroot txid ml fl hG => hGt txid ml fl (hroot h0 h2) hG⟩, fun x hx => ?_⟩
     have := hfits x hx
@@ -256,7 +311,8 @@ theorem split_open_child (K : BC) (tx : Loc) (r : TxReg) (m : Bool) (X1 : WX) (b
   have hrp : B.ns !! rN.nv.parent' = some rp := by
     unfold WX.node at hrpX; rw [hb] at hrpX; exact hrpX
   iintro Hw
-  icases (wtxW_frame K tx r m X1).1 $$ Hw with ⟨Hh, Hfills, Hdb, Hst, Hfr⟩
+  icases (wtxW_frame K tx r m X1).1 $$ Hw with ⟨Hh, Hfills, Hdb, ⟨Hst, Hln⟩, Hfr⟩
+  icases loanL_loansAt r.n.loan 1 X1.t.bs $$ Hln with ⟨%Hla, Hln⟩
   icases splitFr_pers K tx r X1 $$ Hfr with ⟨#Hpers, %Hrdb, Hfr⟩
   ihave %Hok := wtxHeap_heapOK tx (DFrac.own 1) X1 $$ Hh
   have htx : B.bv.tx' = tx := (Hok.2.2.1 bl B hb).1
@@ -347,10 +403,25 @@ theorem split_open_child (K : BC) (tx : Loc) (r : TxReg) (m : Bool) (X1 : WX) (b
         · exact Or.inr rfl)
       (fun _ => ⟨rp, by simp⟩)
     iexists splitX X1 bl B [(n, rN), (rN.nv.parent', rp)] [], [rN.ws], rN.nv.parent', rp'
-    isplitl [Hh Hfills Hdb Hst Hfr]
+    isplitl [Hh Hfills Hdb Hst Hln Hfr]
     · iapply (wtxW_frame K tx r m _).2
       rw [splitFr_splitX, splitX_handles]
       iframe
+      iapply loanL_congr r.n.loan 1 X1.t.bs _ (loansAt_splitX Hla bl B hb _ _ ?_)
+      · intro p hp w hw
+        simp only [List.mem_append, List.mem_cons, List.not_mem_nil, _root_.or_false, _root_.or_assoc] at hp
+        rcases hp with hp | hp
+        all_goals first
+          | (subst hp; simp only [splitRec, ite_true, newParRec] at hw
+             first
+               | exact Hla bl B _ _ hb hrn w (List.mem_of_mem_take hw)
+               | exact Hla bl B _ _ hb hrn w hw
+               | exact Hla bl B _ _ hb hrp w hw
+               | simp at hw)
+          | exact pieceRecs_wsMem (fun w => srcAt r.n.loan w.vs) rN false _ _ _
+              (fun seg hs w hw => Hla bl B n rN hb hrn w (List.mem_of_mem_drop (cutWs_mem' _ _ seg hs w hw)))
+              p hp w hw
+      iexact Hln
     ipureintro
     refine ⟨⟨hrel, fun _ txid ml fl hG => ?_⟩, ?_⟩
     · rw [splitX_same hb (by
@@ -441,10 +512,25 @@ theorem split_open_child (K : BC) (tx : Loc) (r : TxReg) (m : Bool) (X1 : WX) (b
       have := spG_child hb hrn hlv hbl hsh0 hrp hplv hpv hpcs hB0 hfr hG
       rw [e1, e2] at this; exact this
     iexists _, _, rN.nv.parent', { rp with nv := pv', cs := pcs' }
-    isplitl [Hh Hfills Hdb Hst Hfr]
+    isplitl [Hh Hfills Hdb Hst Hln Hfr]
     · iapply (wtxW_frame K tx r m _).2
       rw [splitFr_splitX, splitX_handles]
       iframe
+      iapply loanL_congr r.n.loan 1 X1.t.bs _ (loansAt_splitX Hla bl B hb _ _ ?_)
+      · intro p hp w hw
+        simp only [List.mem_append, List.mem_cons, List.not_mem_nil, _root_.or_false, _root_.or_assoc] at hp
+        rcases hp with hp | hp | hp
+        all_goals first
+          | (subst hp; simp only [splitRec, ite_true, newParRec] at hw
+             first
+               | exact Hla bl B _ _ hb hrn w (List.mem_of_mem_take hw)
+               | exact Hla bl B _ _ hb hrn w hw
+               | exact Hla bl B _ _ hb hrp w hw
+               | simp at hw)
+          | exact pieceRecs_wsMem (fun w => srcAt r.n.loan w.vs) rN false _ _ _
+              (fun seg hs w hw => Hla bl B n rN hb hrn w (List.mem_of_mem_drop (cutWs_mem' _ _ seg hs w hw)))
+              p hp w hw
+      iexact Hln
     ipureintro
     refine ⟨⟨hrel, fun _ txid ml fl hG => hGc txid ml fl hG⟩, fun x hx => ?_⟩
     have := hfits x hx

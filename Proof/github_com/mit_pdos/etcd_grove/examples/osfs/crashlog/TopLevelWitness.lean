@@ -37,7 +37,7 @@ theorem crash_robust.premisesSat : assumption_sat% crash_robust.spec := by
     fun k h => absurd ((h0 _).symm.trans h) (by simp),
     0,
     (robustStart_one (σ := freshState (fsOneRoot (slashB :: go!"w"), ((), default, ()))) (g := ⟨((), ((), default, ())), ∅⟩)
-      (fresh_freshState _) (by exts_init) (by exact ⟨fsInit_fsOneRoot _ hr, trivial, ⟨rfl, rfl, rfl⟩, trivial⟩)).2⟩
+      (fresh_freshState _) (by exts_init) (by exact ⟨fsInit_fsOneRoot _ hr, trivial, rfl, trivial⟩)).2⟩
 
 end osfs_crashlog
 end EtcdGrove

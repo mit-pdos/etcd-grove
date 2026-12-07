@@ -40,11 +40,12 @@ instance cfgOk_persistent (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) 
     Persistent (cfgOk (GF := GF) cfg U γ id dir ρ m N) := by
   unfold cfgOk; infer_instance
 
-instance bootContract_persistent (R : IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
-    (U : BootURLs) (γ : SrvRaft) (id : w64) (N : Nat) (dir : w64 → List GoString) (ds : DirState) :
-    Persistent (bootContract (GF := GF) R cfg U γ id N dir ds) := by
+instance bootContract_persistent (κ : SrvCustody GF) (R : IProp GF)
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft) (id : w64) (N : Nat)
+    (dir : w64 → List GoString) (ds : DirState) :
+    Persistent (bootContract (GF := GF) κ R cfg U γ id N dir ds) := by
   unfold bootContract
-  cases ds <;> infer_instance
+  cases κ <;> cases ds <;> infer_instance
 
 /-- **`envOk`'s introduction** from today's premises (`Hpkg`, `Hcci` and the pure ones). -/
 theorem envOk_intro (hvoff : EtcdVerifyOff (GF := GF)) (htb : threadBound GF ≤ backend.rdPoolN)

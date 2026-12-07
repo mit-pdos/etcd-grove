@@ -107,7 +107,7 @@ theorem node_bsQ {X : WX} {bl l : Loc} {r : NRec} (hn : X.node bl l = some r) :
 theorem spG_setNode (hn : X.node bl l = some r) (hq : nodeQ r r')
     (hbk : r'.nv.bucket' = r.nv.bucket') (hk : ∀ w ∈ r'.ws, 0 < w.key.length)
     (hkey : r'.nv.key' = slice.nil ∨ 0 < r'.key.length) (hwl : wsLive r'.ws)
-    (hks : r'.nv.key' ≠ slice.nil → r'.ksrc ≠ Src.stale)
+    (hks : r'.nv.key' ≠ slice.nil → r'.ksrc.live)
     {txid : w64} {ml : Nat} {fl : FLPg} (h : spG X txid ml fl) :
     spG (X.setNode bl l r') txid ml fl := by
   obtain ⟨B, hB, hr⟩ := node_bsQ hn

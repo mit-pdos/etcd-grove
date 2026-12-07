@@ -335,6 +335,24 @@ def etcdLeaseLeasesSpecVOn (Γ : DistView) (mid : w64) :
               leaseKeysVerdictFrom (.on (Γ.au mid)) n info (Γ.ls mid) i id .read))) -∗
         Φ r)
 
+/-- **The auth-on `Lease/LeaseTimeToLive` entry of `Γ` at member `mid`** (`client.etcdLeaseTTLSpecMdW` at the view,
+#84 part 2 TTL, 2026-12-07): the reply's lease is the request's; the check passed at the token (with keys, read on every
+key the lease holds from `m` on); with keys, the check passed on each key the reply returns. The TTL row's fact is left
+out (`R` is not heap-free; `Lease_TimeToLiveOn_dist` claims nothing of TTL or GrantedTTL). -/
+def etcdLeaseTTLSpecVOn (Γ : DistView) (mid : w64) :
+    GrpcMd → w64 × Bool → (LeaseTTLRespM → IProp GF) → (GoString → IProp GF) → IProp GF :=
+  fun md (req : w64 × Bool) (Φ : LeaseTTLRespM → IProp GF) (Ψe : GoString → IProp GF) =>
+    iprop((□ ∀ d, Ψe d) ∗ ∃ n m : Nat, auth.authPubLbM (.on (Γ.au mid)) n ∗ lease.lessorLb (Γ.ls mid) m ∗
+      ∀ r : LeaseTTLRespM, ⌜r.id = req.1⌝ -∗
+        leaseCheckV (Γ.au mid) Γ.kv.rlog (auth.mdTokenOf md) n
+          (fun info => if req.2 then leaseKeysVerdictFrom (.on (Γ.au mid)) n info (Γ.ls mid) m req.1 .read
+            else iprop(True)) -∗
+        (if req.2 then leaseCheckV (Γ.au mid) Γ.kv.rlog (auth.mdTokenOf md) n
+            (fun info => [∗list] k ∈ r.keys,
+              auth.permVerdictFrom (.on (Γ.au mid)) n info k [] .read GoInterface.nil)
+         else iprop(True)) -∗
+        Φ r)
+
 /-! ### From `AuthOnLeaseW` -/
 
 /-- **The auth-on `Lease/LeaseGrant` entry of `Γ` at member `mid`** (`client.etcdLeaseGrantSpecOnW` at the view;
@@ -367,14 +385,29 @@ def etcdLeaseRevokeSpecVOn (Γ : DistView) (mid : w64) :
 
 /-! ### From `AuthOnAuthn` -/
 
-/-- **The auth-on `Auth/Authenticate` entry of `Γ`**: a reply's token is bound by the requested log to the user
-named in the request. Not in `etcdSvcOn` (`Authenticate` is `etcdSvcRest`'s there): as a table entry, with every
-error allowed and no content, it was refuted (`notes/axiom-review/p2-AO3.md`); kept, with its lemmas, for the entry
-that also carries `CheckPassword`'s verdict once the member's spec does. -/
-def etcdAuthenticateSpecV (Γ : DistView) :
-    GoString × GoString → (GoString → IProp GF) → IProp GF :=
-  fun (m : GoString × GoString) (Φ : GoString → IProp GF) =>
-    iprop(∀ t, tokLogD Γ.kv.rlog t m.1 -∗ Φ t)
+/-- **The store's password check succeeded, heap-free** (#84 part 2 (a3)): `auth.passwordChecked M u rev nil`'s content
+at `.on γa` (`authViewSnap`'s body written out: it is declared over the heap), auth enabled at some recorded state of
+`γa` and `rev` the revision of a recorded view in which the user `u` is present
+(`passwordOkV_iff`, `AuthOnAuthn.lean`). `passwordChecked`'s error disjunct, false at `nil`, names the auth package's error
+variables (`authErrOf`, a `↦□`), which a table entry may not (`etc/heapfree-check.py`). -/
+def passwordOkV (γa : auth.AuthNames) (u : GoString) (rev : w64) : IProp GF :=
+  iprop(auth.enabledVerdict (.on γa) true ∗ ∃ v : auth.BkView,
+    (∃ ja ju jr : Nat, auth.authStateAt γa ja v.atAuth ∗ auth.authStateAt γa ju v.atUsers ∗
+      auth.authStateAt γa jr v.atRoles ∗ ⌜0 ≤ ju ∧ 0 ≤ jr ∧ ju ≤ ja ∧ jr ≤ ja⌝) ∗
+    ⌜uint.nat rev = v.atAuth.revision ∧ (v.atUsers.users.lookup u).isSome⌝)
+
+/-- **`Authenticate` at member `mid`, auth on** (#84 part 2 (a3)): `client.etcdAuthenticateSpecWMd` at the member's
+names `Γ.au mid`, the token's issue replaced by its binding in the requested log (`tokLogD`, R1) and the store's check
+by its heap-free content (`passwordOkV`). In `etcdSvcOn`.
+AO2's entry (a reply's binding, every error allowed with no content) was refuted as a table entry
+(`notes/axiom-review/p2-AO3.md`); this one adds the store's check on success (`passwordOkV`, `passwordChecked … nil`'s content) and the error
+clause at `ErrAuthNotEnabled`'s description (`authNotEnabledDesc` only under `enabledVerdict … false`). -/
+def etcdAuthenticateSpecV (Γ : DistView) (mid : w64) :
+    GrpcMd → GoString × GoString → (GoString → IProp GF) → (GoString → IProp GF) → IProp GF :=
+  fun _md m Φ Ψe => iprop(
+    (□ ∀ d, (⌜d = go_etcd_io.etcd.cache.v3.authNotEnabledDesc⌝ -∗ auth.enabledVerdict (.on (Γ.au mid)) false) -∗ Ψe d) ∗
+    ∀ t, tokLogD Γ.kv.rlog t m.1 -∗
+      (∃ rev : w64, passwordOkV (Γ.au mid) m.1 rev) -∗ Φ t)
 
 /-! ### From `AuthOnAdminV` -/
 

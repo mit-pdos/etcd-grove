@@ -44,7 +44,7 @@ theorem grpcdriver_robust.premisesSat : assumption_sat% grpcdriver_robust.spec :
     -- (env80; #80: the Linux extension's) every machine's files start as `fsOneRoot`, whose environment is empty
     fun m hm => by rw [hs m (by simpa using hm)]; rfl,
     robustStart_same hs (fresh_freshState _) (by exts_init)
-      ⟨rfl, fsInit_fsOneRoot _ tmpDir_rootForm, trivial, ⟨rfl, rfl, rfl⟩, trivial⟩⟩
+      ⟨rfl, fsInit_fsOneRoot _ tmpDir_rootForm, trivial, rfl, trivial⟩⟩
 
 end github_com.mit_pdos.etcd_grove.examples.lib.grpcdriver
 end Perennial

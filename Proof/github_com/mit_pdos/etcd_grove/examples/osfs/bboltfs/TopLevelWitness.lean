@@ -45,7 +45,7 @@ theorem bootCrashRobust.premisesSat : assumption_sat% bootCrashRobust.spec := by
       (fresh_freshState _) (by exts_init)
       (by first
         | exts_init
-        | exact ⟨fsInit_fsOneRoot _ hr, trivial, ⟨rfl, rfl, rfl⟩, trivial⟩
+        | exact ⟨fsInit_fsOneRoot _ hr, trivial, rfl, trivial⟩
         | exact ⟨fsInit_fsOneRoot _ hr, trivial, trivial⟩
         | exact ⟨fsInit_fsOneRoot _ hr, ⟨trivial, trivial⟩⟩
         | exact ⟨fsInit_fsOneRoot _ hr, trivial⟩)).2⟩

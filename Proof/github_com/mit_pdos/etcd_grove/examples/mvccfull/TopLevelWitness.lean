@@ -44,7 +44,7 @@ theorem mvccfull_robust.premisesSat
       (g := ⟨((), (), ((), default, ())), ∅⟩) (fresh_freshState _) (by exts_init)
       (by first
         | exts_init
-        | exact ⟨trivial, fsInit_fsOneRoot _ hr, trivial, ⟨rfl, rfl, rfl⟩, trivial⟩
+        | exact ⟨trivial, fsInit_fsOneRoot _ hr, trivial, rfl, trivial⟩
         | exact ⟨trivial, fsInit_fsOneRoot _ hr, trivial, trivial⟩
         | exact ⟨trivial, fsInit_fsOneRoot _ hr, ⟨trivial, trivial⟩⟩
         | exact ⟨trivial, fsInit_fsOneRoot _ hr, trivial⟩)).1⟩

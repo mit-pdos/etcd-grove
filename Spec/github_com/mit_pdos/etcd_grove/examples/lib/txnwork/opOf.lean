@@ -1,12 +1,13 @@
 /- Lean-first (no Rocq counterpart).
 
-`opOf(op)` (etcd_txnlin.go): the client's operation of a transaction operation that decodes to `m`
-(`decTOp`): `OpGet(k)`, `OpPut(k, v)` or `OpDelete(k)` (`clientOp m`).
+`opOf(in, from, op)` (txnwork.go): the client's `Op` of the transaction operation `op` of the
+transaction at place `from` of the input `in` (`m`): its tree `opTL m from op` (`OpPut` with
+`putOpts`, `OpDelete` with `delOpts`, `OpGet` with `rangeOpts`, a nested transaction's `OpTxn` of
+its node's comparisons and branches). New (the old text was over `decTOp`, without nesting).
 -/
 module
 
-public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Defs
-public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Client
+public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.OpTree
 
 @[expose] public section
 
@@ -21,17 +22,18 @@ open Iris Iris.BI github_com.mit_pdos.etcd_grove.examples.lib.txnwork
 section spec
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Assumptions]
 
 /-- See the file header. -/
 abbrev opOf.spec : Prop :=
-  ∀ (op : TOp) (m : linkv.MOp GoString GoString), decTOp op = some m →
+  ∀ (x : Input) (m : InM) (fr : w64) (op : TOp),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.txnwork ∗
-      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 }}
-    (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.txnwork.opOf)) (Val #op))
-  {{ (o : go_etcd_io.etcd.client.v3.Op), RET #o; opFullAt o (clientOp m) }}
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ inOwn x m ∗ ⌜-1 ≤ sint.Z fr⌝ }}
+    (App (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.txnwork.opOf)) (Val #x))
+      (Val #fr)) (Val #op))
+  {{ (o : go_etcd_io.etcd.client.v3.Op), RET #o; opTAtC false o (opTL m (sint.Z fr) op) }}
 
 end spec
 

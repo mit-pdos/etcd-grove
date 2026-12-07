@@ -58,6 +58,11 @@ theorem LogWf_nil : LogWf [] 0 where
     subst hk0
     intro n b k v hb
     simp [stOf, stAfter, commitsOf] at hb
+  fits := fun k hk => by
+    have hk0 : k = 0 := Nat.le_zero.1 hk
+    subst hk0
+    intro n b hb
+    simp [stOf, stAfter, commitsOf] at hb
   reads_nodup := by simp [readToks]
   commits_nodup := by simp [commitToks]
   sorted := by simp

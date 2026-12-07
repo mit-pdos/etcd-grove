@@ -730,7 +730,7 @@ theorem EtcdServer.Txn.wp_proof
       ipersist ClusterMemberAttrSet
       ipersist DowngradeInfoSet
       ipersist DowngradeVersionTest
-      ihave #⟨%tw, %Htw, #HrtW⟩ := txn.txnRequestIs_W _ t $$ Hrt
+      ihave #⟨%tw, ⟨%Htw, %Htz⟩, #HrtW⟩ := txn.txnRequestIs_Wz _ t $$ Hrt
       subst Htw
       ipersist unknownFields
       ihave #Hpu0 := apply.ufRoIs_of_eq_nil etcdserverpb.InternalRaftRequest _ _ rfl $$ unknownFields
@@ -770,7 +770,7 @@ theorem EtcdServer.Txn.wp_proof
         isplitl [Hnp]
         · iapply reqPropOkM_of_false ρ.raft ρ.kv _ (irrTxn tw) _
             (attrIdOk_of_kind _ _ (by simp [apply.dispatchKind, irrTxn, apply.irrEmpty]))
-          iapply txnPermit_reqPropOk ρ.kv tw Q γc wl
+          iapply txnPermit_reqPropOk ρ.kv tw Q γc wl Htz
           iframe Hpin
           isplitr
           · ipureintro; exact Hwl
@@ -837,7 +837,7 @@ theorem EtcdServer.Txn.wp_proof
           rw [← HLlb]; iexists []; iframe HQ; ipureintro
           refine ⟨fun _ => rfl, fun _ => ?_⟩
           rw [ht']
-          exact txnPathsLeaseOk_of_plain _ _ _ _ Htp.1
+          exact txn.pathsLeaseOk_plainK _ _ _ (txn.txnPlainK_branch _ _ Htp.1)
         ipureintro
         refine ⟨trivial, Hwire, Ht', ?_, Hstep, Hfl' log' false rfl, Hskip⟩
         have := Hwire
@@ -968,7 +968,7 @@ theorem EtcdServer.Txn.wp_proof
       ipersist ClusterMemberAttrSet
       ipersist DowngradeInfoSet
       ipersist DowngradeVersionTest
-      ihave #⟨%tw, %Htw, #HrtW⟩ := txn.txnRequestIs_W _ t $$ Hrt
+      ihave #⟨%tw, ⟨%Htw, %Htz⟩, #HrtW⟩ := txn.txnRequestIs_Wz _ t $$ Hrt
       subst Htw
       ipersist unknownFields
       ihave #Hpu0 := apply.ufRoIs_of_eq_nil etcdserverpb.InternalRaftRequest _ _ rfl $$ unknownFields
@@ -1001,7 +1001,7 @@ theorem EtcdServer.Txn.wp_proof
         · iintro !> -; iapply HtokR; first | itrivial | (ipureintro; trivial)
         isplitl [Hau]
         · iapply txnPermitOn_reqPropOk ρ.raft ρ.kv _ _ tw Q γc
-            (fun _ => BIBase.Entails.rfl)
+            (fun _ => BIBase.Entails.rfl) Htz
           iunfold txnPermitOn
           isplitr
           · ipureintro; exact Ht

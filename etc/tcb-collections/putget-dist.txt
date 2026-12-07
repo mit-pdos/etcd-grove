@@ -36,7 +36,6 @@ axiom binary.WriteUint8.wp_proof
 axiom bootstrap.wp_proofOne
 axiom context.WithValue.wp_proof
 axiom etcd_dist.Serve_dist.wp_proof
-axiom etcd_dist.etcdSvcRest
 axiom fmt.SscanfWalName.wp_proof
 axiom go_humanize.Bytes.wp_proof
 axiom grpc.ClientConn.Invoke.wp_proof

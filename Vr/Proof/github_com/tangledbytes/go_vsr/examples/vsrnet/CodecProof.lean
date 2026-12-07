@@ -43,7 +43,8 @@ theorem Codec.wp_proof : Codec.spec (GF := GF) (hG := hG) := by
   wp_func_lits
   wp_auto
   iapply HΦ
-  unfold codecOk kvR
+  iapply codecOk_ofValues
+  unfold codecOkV kvR.vals
   simp only
   isplitr
   · -- EncIn

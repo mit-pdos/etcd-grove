@@ -1,9 +1,10 @@
 /- Lean-first (no Rocq counterpart).
 
 `Codec()` (`examples/etcd/dist/kvremote`): txnlin's codec, a `remote.Codec` of seven function
-literals, which computes the encodings and decodings of the far side's store `kvR G γk γc` (`codecOk`,
-`remote/Defs.lean`), for every input predicate `G`, `γk` and `γc` (the codec does not look at the store's state): an input `boxIn x`
-is `EncInput`'s bytes (`inputBytes x`), an output `boxOut y` `EncOutput`'s (`outputBytes y`); `IsRead`
+literals, which computes the encodings and decodings of the far side's store `kvR G sys Eop` (`codecOk`,
+`remote/Defs.lean`), for every input predicate `G`, state `sys` and mask `Eop` (the codec does not look at the
+store's state): an input `boxIn x` holding `x` (`inOwn`) is `EncInput`'s bytes (`inputBytes x`), an output
+`boxOut y` holding `o` (`outOwn`) `EncOutput`'s (`outputBytes o`); `IsRead`
 is `!IsWrite`, which is the model input's `!isWrite`; `Unknown` is `Output{Err: true}` (`errOut`),
 `IsUnknown` the field `Err`.
 -/
@@ -31,10 +32,10 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremo
 
 /-- See the file header. -/
 abbrev Codec.spec : Prop :=
-  ∀ (G : InPred) (γk : KVNames) (γc : GName),
+  ∀ (G : InM → Prop) (sys : GSt → IProp GF) (Eop : CoPset),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote }}
     (App (Val (@! github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.Codec)) (Val #()))
-  {{ (cd : remote.Codec), RET #cd; codecOk (kvR (GF := GF) G γk γc) cd }}
+  {{ (cd : remote.Codec), RET #cd; codecOk (kvR (GF := GF) G sys Eop) cd }}
 
 end spec
 

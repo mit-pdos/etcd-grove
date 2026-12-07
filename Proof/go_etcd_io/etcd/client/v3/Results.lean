@@ -160,10 +160,10 @@ mutual
 included, recursively): the txn package's `requestOpIs` of an operation is `v3rpc.reqOpIs` of a
 request operation whose model it is. -/
 theorem reqOp_of_requestOp (p : Loc) : ∀ op : TxnOp,
-    txn.requestOpIs (GF := GF) p op ⊢ ∃ u : v3rpc.ReqOp, v3rpc.reqOpIs p u ∗ ⌜v3rpc.ReqOp.toTxnOp u = some op⌝
+    txn.requestOpIs0 (GF := GF) p op ⊢ ∃ u : v3rpc.ReqOp, v3rpc.reqOpIs p u ∗ ⌜v3rpc.ReqOp.toTxnOp u = some op⌝
   | .txn cs ts es => by
     iintro #H
-    iunfold txn.requestOpIs at H
+    iunfold txn.requestOpIs0 at H
     icases H with ⟨%Hn, %w, %r, #Hu, #Hw, %Hr, %csl, %ssl, %fsl, %cps, %sps, %fps, #Hc, #Hcs, #Hcm,
       #Hs, #Hss, #Hsm, #Hf, #Hfs, #Hfm⟩
     ihave ⟨%ts', #Hts, %Hts'⟩ := reqOps_of_requestOps sps ts $$ Hsm
@@ -183,7 +183,7 @@ theorem reqOp_of_requestOp (p : Loc) : ∀ op : TxnOp,
     · ipureintro; simp [v3rpc.ReqOp.toTxnOp, Hts', Hes']
   | .get o => by
     iintro #H
-    iunfold txn.requestOpIs at H
+    iunfold txn.requestOpIs0 at H
     icases H with ⟨%Hn, %u, %w, %r, %o', #Hu, (⟨%Hx, #Hw, #Hr⟩ | ⟨%Hx, -⟩ | ⟨%Hx, -⟩)⟩
     · obtain ⟨rfl, Ho⟩ := Hx
       cases Ho
@@ -198,7 +198,7 @@ theorem reqOp_of_requestOp (p : Loc) : ∀ op : TxnOp,
     · cases Hx.2
   | .delete o => by
     iintro #H
-    iunfold txn.requestOpIs at H
+    iunfold txn.requestOpIs0 at H
     icases H with ⟨%Hn, %u, %w, %r, %o', #Hu, (⟨%Hx, -⟩ | ⟨%Hx, -⟩ | ⟨%Hx, #Hw, #Hr⟩)⟩
     · cases Hx.2
     · exfalso
@@ -213,7 +213,7 @@ theorem reqOp_of_requestOp (p : Loc) : ∀ op : TxnOp,
       · ipureintro; rfl
   | .put k v l => by
     iintro #H
-    iunfold txn.requestOpIs at H
+    iunfold txn.requestOpIs0 at H
     icases H with ⟨%Hn, %u, %w, %r, %o', #Hu, (⟨%Hx, -⟩ | ⟨%Hx, #Hw, #Hr⟩ | ⟨%Hx, -⟩)⟩
     · cases Hx.2
     · obtain ⟨rfl, Ho⟩ := Hx
@@ -225,7 +225,7 @@ theorem reqOp_of_requestOp (p : Loc) : ∀ op : TxnOp,
     · cases Hx.2
   | .putKeep k l => by
     iintro #H
-    iunfold txn.requestOpIs at H
+    iunfold txn.requestOpIs0 at H
     icases H with ⟨%Hn, %u, %w, %r, %o', #Hu, (⟨%Hx, -⟩ | ⟨%Hx, #Hw, #Hr⟩ | ⟨%Hx, -⟩)⟩
     · cases Hx.2
     · obtain ⟨rfl, Ho⟩ := Hx
@@ -237,7 +237,7 @@ theorem reqOp_of_requestOp (p : Loc) : ∀ op : TxnOp,
     · cases Hx.2
   | .putIgnVal k l => by
     iintro #H
-    iunfold txn.requestOpIs at H
+    iunfold txn.requestOpIs0 at H
     icases H with ⟨%Hn, %u, %w, %r, %o', #Hu, (⟨%Hx, -⟩ | ⟨%Hx, #Hw, #Hr⟩ | ⟨%Hx, -⟩)⟩
     · cases Hx.2
     · obtain ⟨rfl, Ho⟩ := Hx
@@ -250,7 +250,7 @@ theorem reqOp_of_requestOp (p : Loc) : ∀ op : TxnOp,
 
 /-- **The operations of the server's copy are the handler's request operations** (in order). -/
 theorem reqOps_of_requestOps : ∀ (ps : List Loc) (ops : List TxnOp),
-    txn.requestOpsIs (GF := GF) ps ops ⊢
+    txn.requestOpsIs0 (GF := GF) ps ops ⊢
       ∃ us : List v3rpc.ReqOp, v3rpc.reqOpsIs ps us ∗ ⌜v3rpc.ReqOp.toTxnOps us = some ops⌝
   | [], [] => by
     iintro -
@@ -260,7 +260,7 @@ theorem reqOps_of_requestOps : ∀ (ps : List Loc) (ops : List TxnOp),
     ipureintro; rfl
   | p :: ps, op :: ops => by
     iintro H
-    iunfold txn.requestOpsIs at H
+    iunfold txn.requestOpsIs0 at H
     icases H with ⟨H1, H2⟩
     ihave ⟨%u, H1, %Hu⟩ := reqOp_of_requestOp p op $$ H1
     ihave ⟨%us, H2, %Hus⟩ := reqOps_of_requestOps ps ops $$ H2
@@ -269,8 +269,8 @@ theorem reqOps_of_requestOps : ∀ (ps : List Loc) (ops : List TxnOp),
     iframe H1 H2
     ipureintro
     simp [v3rpc.ReqOp.toTxnOps, Hu, Hus]
-  | [], _ :: _ => by iintro H; iunfold txn.requestOpsIs at H; iexfalso; iexact H
-  | _ :: _, [] => by iintro H; iunfold txn.requestOpsIs at H; iexfalso; iexact H
+  | [], _ :: _ => by iintro H; iunfold txn.requestOpsIs0 at H; iexfalso; iexact H
+  | _ :: _, [] => by iintro H; iunfold txn.requestOpsIs0 at H; iexfalso; iexact H
 end
 
 /-- `delWireAtT` is persistent. -/
@@ -335,15 +335,15 @@ end
 a transaction `t` (nested ones included), as decoded (`txnRequestIs`, `txnWireOk`), is the handler's
 request `txnReqIs r t.cmps ts es` with its wire facts, whose model is `t`. -/
 theorem txnReq_of_requestIs (r : Loc) (t : TxnModel) :
-    txn.txnRequestIsU (GF := GF) r t ∗ txnWireOk r t ⊢
+    txn.txnRequestIs0U (GF := GF) r t ∗ txnWireOk r t ⊢
       ∃ ts es : List v3rpc.ReqOp, v3rpc.txnReqIsU r t.cmps ts es ∗ v3rpc.txnReqWire r ts es ∗
         ⌜v3rpc.txnModelOf t.cmps ts es = some t⌝ := by
   iintro ⟨#HreqU, #Hw⟩
-  iunfold txn.txnRequestIsU at HreqU
+  iunfold txn.txnRequestIs0U at HreqU
   icases HreqU with ⟨#Hreq, %tc, #Htu⟩
-  iunfold txn.txnRequestIs at Hreq
+  iunfold txn.txnRequestIs0 at Hreq
   icases Hreq with ⟨%Hrn, Hreq⟩
-  iunfold txn.txnFieldsIs at Hreq
+  iunfold txn.txnFieldsIs0 at Hreq
   icases Hreq with ⟨%csl, %ssl, %fsl, %cps, %sps, %fps, #Hc, #Hcs, #Hcm, #Hs, #Hss, #Hsm,
     #Hf, #Hfs, #Hfm⟩
   ihave ⟨%ts, #Hts, %Hts'⟩ := reqOps_of_requestOps sps t.thenOps $$ Hsm
@@ -1453,12 +1453,14 @@ theorem etcd_rangeHandlerM [HasExt clockExt] [HasExt reflectExt] (p s : Loc) (E 
         iintro %Hm
         have hm := Hm.2
         simp only [handlerDescs, List.mem_cons, List.mem_singleton, List.not_mem_nil, _root_.or_false] at hm
-        rcases hm with hm | hm | hm | hm | hm
+        rcases hm with hm | hm | hm | hm | hm | hm
         rotate_left 2
-        -- (kvscw, #84) a range error has no KV refusal's description (`rangeErrDesc`)
-        · exact absurd (by simp [go_etcd_io.etcd.cache.v3.kvRefusalDescs, hm]) Hkv
-        · exact absurd (by simp [go_etcd_io.etcd.cache.v3.kvRefusalDescs, hm]) Hkv
-        · exact absurd (by simp [go_etcd_io.etcd.cache.v3.kvRefusalDescs, hm]) Hkv
+        -- (kvscw, #84) a range error has no KV refusal's description (`rangeErrDesc`), nor (#84 part 2
+        -- F1) `authNotEnabledDesc`
+        · exact absurd (by simp [go_etcd_io.etcd.cache.v3.kvRefusalDescs, hm]) Hkv.1
+        · exact absurd (by simp [go_etcd_io.etcd.cache.v3.kvRefusalDescs, hm]) Hkv.1
+        · exact absurd (by simp [go_etcd_io.etcd.cache.v3.kvRefusalDescs, hm]) Hkv.1
+        · exact absurd hm Hkv.2
         · icases Hfu with (%Hfu | Hfu)
           · exact absurd hm Hfu
           icases HΨr with ⟨HΨf, -⟩
@@ -1850,7 +1852,7 @@ theorem etcd_txnHandlerM [HasExt clockExt] [HasExt reflectExt] (p s : Loc) (E : 
   unfold grpcHandlerOkMd
   iintro %t %Φ %Ψe %ci %cd %r !> %Ψ ⟨Hslot, #Hctx, #Hrc, #Hr, Hspec⟩ HΨ
   ihave #Htr := ctxTraceIs_none_of_runCtx ci $$ Hrc
-  rw [show (pbTxnRequest (GF := GF)).recv r t = iprop(txn.txnRequestIsU r t ∗ txnWireOk r t)
+  rw [show (pbTxnRequest (GF := GF)).recv r t = iprop(txn.txnRequestIs0U r t ∗ txnWireOk r t)
     from rfl]
   iunfold grpcSpecAt at Hspec
   icases Hspec with ⟨%md, #Hmd, Hspec⟩
@@ -1945,10 +1947,10 @@ theorem etcd_txnHandlerM [HasExt clockExt] [HasExt reflectExt] (p s : Loc) (E : 
   icases Hspec with ⟨#HΨe, %Hpl, %Q, Hnp, %c, %F, %na, #Hc0, #HF, #Hna, Hspec⟩
   have hin := Hpl
   ihave ⟨%d, Hdep, %Hdp, %HdQ, %Hplain⟩ : iprop(∃ d : v3rpc.KVDep GF, v3rpc.kvDepOwnM ρ.kv.au s E ρ γr (auth.mdTokenOf md) d ∗
-      ⌜v3rpc.kvDepPreL (ρ.kv.au = true ∧ ρ.kv.lm = .revocable) d (.txn t.cmps ts es)⌝ ∗
+      ⌜v3rpc.kvDepPreL (ρ.kv.au = false) (ρ.kv.au = true ∧ ρ.kv.lm = .revocable) d (.txn t.cmps ts es)⌝ ∗
       ⌜(txn.txnReadonly t = true ∧ ((d = .none ∧ Q = fun _ => iprop(True)) ∨ d = .read Q)) ∨
         (txn.txnReadonly t = false ∧ d = .op1 (.txn t) Q)⌝ ∗
-      ⌜txn.txnReadonly t = false → ρ.kv.au = false → txn.txnPlain t⌝) $$ [Hnp]
+      ⌜txn.txnReadonly t = false → ρ.kv.au = false → txn.txnPlainK t⌝) $$ [Hnp]
   · icases Hnp with (%Hro | ⟨%Hrs, #Hau⟩ | ⟨%Hw, Hau⟩)
     · iexists .none
       rw [show v3rpc.kvDepOwnM (GF := GF) ρ.kv.au s E ρ γr (auth.mdTokenOf md) .none = iprop(True) from rfl]
@@ -1974,14 +1976,15 @@ theorem etcd_txnHandlerM [HasExt clockExt] [HasExt reflectExt] (p s : Loc) (E : 
         v3rpc.kvOpAuM ρ.kv.au (srvTLSId s) E ρ (auth.mdTokenOf md) (.txn t) Q from rfl]
       iframe Hau
       ipureintro
-      refine ⟨?_, Or.inr ⟨Hw.1, rfl⟩, fun _ hoff => Hw.2.1.elim id (fun h => by rw [hoff] at h; cases h.1)⟩
+      refine ⟨?_, Or.inr ⟨Hw.1, rfl⟩, fun _ hoff => Hw.2.1.elim (txn.txnPlainK_of_plain t)
+        (fun h => h.elim And.right (fun h => absurd h.1 (by simp [hoff])))⟩
       intro t' ht'
       rw [Hmod] at ht'
       cases ht'
       right
       have hfl := v3rpc.txnModelOf_ops Hmod
       obtain ⟨-, hpl, hn1, hn2, hs1, hs2⟩ := Hw
-      exact ⟨⟨Q, rfl⟩, hpl.imp id (fun h => ⟨⟨h.1, h.2.1⟩, h.2.2⟩),
+      exact ⟨⟨Q, rfl⟩, hpl.imp id (fun h => h.imp id (fun h => ⟨⟨h.1, h.2.1⟩, h.2.2⟩)),
         siblingSafeL_of_model ts t.thenOps hfl.1 hs1,
         siblingSafeL_of_model es t.elseOps hfl.2 hs2, hn1, hn2⟩
   rw [v3rpc.kvServerAt_revR p s (v3rpc.srvKVAnsM ρ.kv.au s E ρ γr wl (W64 0) [] .none 0 none)
@@ -2650,13 +2653,14 @@ theorem etcd_kvRunOksM [HasExt clockExt] [HasExt reflectExt] (p q s : Loc)
   ihave #Hqt := v3rpc.quotaKV_txnHandlerOkMd_of v3rpc.quotaKVServer.wp_Txn (etcdTxnSpecMWl ρ.kv.au (srvTLSId s) E ρ γr wl cid mid) q s
     ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.kvServer.ty, #p⟩ (etcdKVSlot s E γr)
     (by intro r m
-        change iprop(txn.txnRequestIsU (GF := GF) r m ∗ txnWireOk r m) ⊢ _
+        change iprop(txn.txnRequestIs0U (GF := GF) r m ∗ txnWireOk r m) ⊢ _
         iintro ⟨Hr, -⟩
         iunfold apply.quotaReqOk
         iright; ileft
         isplitr
         · ipureintro; rfl
-        ihave Hb := txn.txnRequestIsU_base r m $$ Hr
+        iunfold txn.txnRequestIs0U at Hr
+        icases Hr with ⟨Hb, -⟩
         iexists m; iexact Hb) $$ []
   · iframe #
   ihave #Hqp := v3rpc.quotaKV_putHandlerOkMd_of v3rpc.quotaKVServer.wp_Put (etcdPutSpecMWl ρ.kv.au (srvTLSId s) E ρ wl cid mid) q s
@@ -3251,7 +3255,8 @@ theorem client_delete_any [HasExt reflectExt] (api : Loc) (ms : List (SrvAt GF))
 theorem client_txn_anyW [HasExt reflectExt] (tp : Loc) (ms : List (SrvAt GF)) (wl : Option KVWl) (c : w64)
     (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (b : TxnBuild)
     (Q : KVState → IProp GF) (F : mvcc.Log)
-    (hp : TxnModel.plain b.model) (hin : txnModelIn (txnWireOf b.model))
+    (hok : txnNestOk (txnWireOf b.model) ∧ txnDepthOk (txnWireOf b.model) ∧
+      (txn.txnReadonly (txnWireOf b.model) = true → txnModelIn (txnWireOf b.model)))
     (hw : txn.txnReadonly (txnWireOf b.model) = false → KVOp.inWO wl (.txn (txnWireOf b.model)))
     (hsz : txnSizeOk (txnWireOf b.model)) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗
@@ -3274,7 +3279,7 @@ theorem client_txn_anyW [HasExt reflectExt] (tp : Loc) (ms : List (SrvAt GF)) (w
     isplitl []
     · iunfold kvRegsW; iframe #
     isplitl []
-    · ipureintro; exact ⟨hp, hin, hw⟩
+    · ipureintro; exact ⟨hok.1, hok.2.1, hok.2.2, hw⟩
     isplitl []
     · iunfold knownAt; iframe #
     isplitl [Hnp]; rotate_left
@@ -3317,12 +3322,14 @@ theorem client_txn_anyW [HasExt reflectExt] (tp : Loc) (ms : List (SrvAt GF)) (w
 /-- **`Commit()` through a client of the members `ms`** (see the section header;
 `txn.Commit.spec`): etcd's KV specs registered at the members, their committed indices at least
 `c` and floor `F`, and the caller's update at each member's names (`[∧ list]`), persistent or on a
-builder that sends a write at most once; `nil` with the reply's `txnReplied` of some member, or an
-error. -/
+builder that sends a write at most once, the transaction of the nested shape within protobuf's
+recursion limit, if read-only within the model (until 2026-12-06 plain: `notes/txn-nested.md`, Q2
+lifted); `nil` with the reply's `txnReplied` of some member, or an error. -/
 theorem client_txn_any [HasExt reflectExt] (tp : Loc) (ms : List (SrvAt GF)) (c : w64)
     (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (b : TxnBuild)
     (Q : KVState → IProp GF) (F : mvcc.Log)
-    (hp : TxnModel.plain b.model) (hin : txnModelIn (txnWireOf b.model))
+    (hok : txnNestOk (txnWireOf b.model) ∧ txnDepthOk (txnWireOf b.model) ∧
+      (txn.txnReadonly (txnWireOf b.model) = true → txnModelIn (txnWireOf b.model)))
     (hsz : txnSizeOk (txnWireOf b.model)) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗
         txnObjAt tp (ms.map SrvAt.addr) ci cd b ∗ ([∗list] x ∈ ms, kvRegsAt x) ∗
@@ -3337,7 +3344,7 @@ theorem client_txn_any [HasExt reflectExt] (tp : Loc) (ms : List (SrvAt GF)) (c 
             txnReplied x.E x.γr x.γr c F (txnWireOf b.model) Q x.cid x.mid m) ∨
           (⌜err ≠ GoInterface.nil ∧ resp = null⌝ ∗ kvErr err)) }} := by
   iintro %Φ ⟨#Pc, Hlt, Hobj, #Hregs, #Hfacts, Hnp⟩ HΦ
-  iapply (client_txn_anyW tp ms none c ci cd b Q F hp hin (fun _ => KVOp.inWO_none _) hsz)
+  iapply (client_txn_anyW tp ms none c ci cd b Q F hok (fun _ => KVOp.inWO_none _) hsz)
     $$ [Hlt Hobj Hnp] HΦ
   iframe Hlt Hobj Hnp
   iframe #
@@ -3601,9 +3608,9 @@ theorem client_delete_end_to_end [HasExt reflectExt] (api : Loc) (addr : List Go
 
 /-- **`client_txn_end_to_end`** (the vertical slice's unit V2): `Commit()` of the client's
 transaction builder at the state `b` (`txnObjAt`: from `kv.Txn` on a `*kv` over a connection to
-the server at `addr`, then `If`/`Then`/`Else`), whose operations are plain (as `Then`'s and
-`Else`'s are, from `txnOpOf`: `txnOpOf_plain`) and, if read-only, within the txn package's model
-(`txnModelIn`), with `Txn` registered with etcd's spec, by a client that knows the committed index
+the server at `addr`, then `If`/`Then`/`Else`), of the nested shape (`txnNestOk`) within protobuf's
+recursion limit (`txnDepthOk`) and, if read-only, within the txn package's model (`txnModelIn`; until
+2026-12-06 of plain operations: `notes/txn-nested.md`, Q2 lifted), with `Txn` registered with etcd's spec, by a client that knows the committed index
 `c` and has the floor `F`: `nil` and the reply's message `m` with `txnReplied` at `c` and `F` for
 the transaction the server decodes (`txnWireOf b.model`), with (2026-10-15, unit T2) `Q` of the
 state at which the caller's update over the whole state, `kvOpAu1 (.txn (txnWireOf b.model)) Q`,
@@ -3616,8 +3623,10 @@ state of the log read `txnReplied` carries. `client_txn_any` at one server's mem
 path's and read loop's being the same, `ρ.rd = γr`), its update persistent. -/
 theorem client_txn_end_to_end [HasExt reflectExt] (tp : Loc) (addr : List GoString) (E : apply.AEnv GF) (γr : ReadNames)
     (c cid mid : w64) (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (b : TxnBuild)
-    (F : mvcc.Log) (Q : KVState → IProp GF) (hp : TxnModel.plain b.model)
-    (hin : txnModelIn (txnWireOf b.model)) (hsz : txnSizeOk (txnWireOf b.model)) :
+    (F : mvcc.Log) (Q : KVState → IProp GF)
+    (hok : txnNestOk (txnWireOf b.model) ∧ txnDepthOk (txnWireOf b.model) ∧
+      (txn.txnReadonly (txnWireOf b.model) = true → txnModelIn (txnWireOf b.model)))
+    (hsz : txnSizeOk (txnWireOf b.model)) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ txnObjAt tp addr ci cd b ∗
         kvRegs (srvsAt addr E γr cid mid) ∗
         committedAtLeast γr c ∗ srvApi.kvLogLb E.γs F ∗
@@ -3644,7 +3653,7 @@ theorem client_txn_end_to_end [HasExt reflectExt] (tp : Loc) (addr : List GoStri
       iunfold txnUpdAt
       iright; iright
       iframe Hau
-      ipureintro; exact H
+      ipureintro; exact ⟨H.1, txn.txnPlainK_of_plain _ H.2⟩
   iunfold kvRegs at Hrpc
   ihave #Hfs := srvsAt_sep addr E γr cid mid iprop(committedAtLeast γr c ∗ srvApi.kvLogLb E.γs F)
     (fun x : SrvAt GF => iprop(committedAtLeast x.γr c ∗ srvApi.kvLogLb x.E.γs F))
@@ -3652,7 +3661,7 @@ theorem client_txn_end_to_end [HasExt reflectExt] (tp : Loc) (addr : List GoStri
   · iframe #
   ihave #Hus := srvsAt_box addr E γr cid mid (txnUpdAt γr γr (txnWireOf b.model) Q)
     (fun x : SrvAt GF => txnUpdAt x.γr x.γr (txnWireOf b.model) Q) (fun _ _ => .rfl) $$ Hu
-  iapply (client_txn_any tp (srvsAt addr E γr cid mid) c ci cd b Q F hp hin hsz)
+  iapply (client_txn_any tp (srvsAt addr E γr cid mid) c ci cd b Q F hok hsz)
     $$ [Hlt Hobj]
   · rw [srvsAt_addr]
     iframe Hlt

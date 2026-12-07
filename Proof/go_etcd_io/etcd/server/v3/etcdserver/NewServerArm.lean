@@ -4,7 +4,8 @@
 `notes/etcd-one-spec-plan.md` §1.4): `dsProved κ ds`, the cases `NewServer.wp_proof` proves from the cores
 (`(solo, fresh)`: `wp_proofGAtA`; `(solo, stopped)`: `wp_proofRG`), and `NewServer.arm.law κ ds`, the
 case itself, which the proof takes for the other cases (`(solo, crashed)`, `(gen, _)`) as the hypothesis `hU`. A
-solo caller discharges `hU` vacuously (`dsProved_solo_fresh`, `dsProved_solo_stopped`).
+solo caller discharges `hU` vacuously (`dsProved_solo_fresh`, `dsProved_solo_stopped`); the case `(gen, stopped)`
+is proved (`NewServer.arm_law_gen_stopped`: its directory is `False`).
 -/
 module
 
@@ -45,6 +46,24 @@ theorem dsProved_solo_stopped (w : DirImage) :
 `dsProved κ ds` fails (today `wp_proofC`'s window and theorem A's `hNS`). -/
 abbrev NewServer.arm.law (κ : SrvCustody GF) (ds : DirState) : Prop :=
   NewServer.specCase (GF := GF) (hG := hG) κ ds
+
+/-- A stopped image is never in the generation's keep slot: the directory predicate is `False`. -/
+theorem srvMemberDir_gen_stopped (X : SrvKeepCtx) (L : GooseLocalGS GF) (γph γt : GName) (kr : SrvKeepKey GF)
+    (KbL KbcL : GooseLocalGS GF → SrvKN GF → IProp GF) (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoString)
+    (w : DirImage) :
+    srvMemberDir (GF := GF) (.gen X L γph γt kr KbL KbcL) γ ρ id dd (.stopped w) ⊢ False := by
+  unfold srvMemberDir; exact .rfl
+
+/-- **The gated law at `(gen, stopped)`** (hNS H1, 2026-12-07): no run keeps a stopped image, the directory is `False`;
+so theorem A's `hNS` is its two other `gen` cases, `hNSF` (`fresh`) and `hNSC` (`crashed`). -/
+theorem NewServer.arm_law_gen_stopped (X : SrvKeepCtx) (L : GooseLocalGS GF) (γph γt : GName) (kr : SrvKeepKey GF)
+    (KbL KbcL : GooseLocalGS GF → SrvKN GF → IProp GF) (w : DirImage) :
+    NewServer.arm.law (GF := GF) (hG := hG) (.gen X L γph γt kr KbL KbcL) (.stopped w) := by
+  intro cfg U γ id ρ E₀ N γn dir m γl γa R _
+  iintro %Φ ⟨-, -, -, -, Hdir, -⟩ _
+  iexfalso
+  iapply srvMemberDir_gen_stopped X L γph γt kr KbL KbcL γ ρ id cfg.DataDir' w
+  iexact Hdir
 
 end law
 

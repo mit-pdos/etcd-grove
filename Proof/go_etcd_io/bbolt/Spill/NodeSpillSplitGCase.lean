@@ -83,7 +83,7 @@ theorem spG_node {txid : w64} {ml : Nat} {fl : FLPg} (hG : spG X1 txid ml fl)
     (hb : X1.t.bs !! bl = some B) (hrn : B.ns !! n = some rN) (hlv : n ∈ X1.live) :
     (∀ w ∈ rN.ws, 0 < w.key.length) ∧ (rN.nv.key' = slice.nil ∨ 0 < rN.key.length) ∧
     (∀ c ∈ rN.cs, c ∈ X1.live ∧ (B.ns !! c).isSome) ∧ wsLive rN.ws ∧
-    (rN.nv.key' ≠ slice.nil → rN.ksrc ≠ Src.stale) ∧ rN.nv.bucket' = bl := by
+    (rN.nv.key' ≠ slice.nil → rN.ksrc.live) ∧ rN.nv.bucket' = bl := by
   obtain ⟨-, -, ⟨dA, -⟩, hF, -⟩ := hG
   obtain ⟨f, a, b, c⟩ := dA bl B n rN hb hrn hlv
   obtain ⟨d, e⟩ := hF bl B n rN hb hrn hlv

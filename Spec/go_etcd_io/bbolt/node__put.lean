@@ -41,7 +41,7 @@ abbrev node.put.spec : Prop :=
     (oldKey newKey value : GoSlice) (okb nkb vb : List w8) (oks nks vs : Src) (pgId : w64)
     (flags : w32),
   r.nv.bucket' = bl → r.capOwn = true → wsSorted r.ws → wsLive r.ws → pgId.toNat < mv.pgid'.toNat →
-  0 < okb.length → 0 < nkb.length → oks ≠ Src.stale → nks ≠ Src.stale → vs ≠ Src.stale → 0 < v.base.addr →
+  0 < okb.length → 0 < nkb.length → oks.live → nks.live → vs ≠ Src.stale → 0 < v.base.addr →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt ∗
       objOwn v n (DFrac.own 1) true (WObj.node bl r) ∗ viewCells qv v ∗
       bl.[Bucket, go!"tx"] ↦{dqt} tx ∗ tx.[Tx, go!"meta"] ↦{dqm} mp ∗ mp ↦{dqm} mv ∗
