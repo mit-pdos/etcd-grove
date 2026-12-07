@@ -420,31 +420,36 @@ slot over a first start's leftovers (B4 S3), raft's initial durable state and va
 WAL's `wal.bootResLeftK`, the armed vacancy `nodeVacantA`), the slot at `.first false false false` with half of its
 phase, and the slot's crash token (the crash handler's: `memberKeepS_of_srvKeepInv`). -/
 theorem srvKeepFirst_alloc (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft) (id : w64)
-    (γd : GName) (Kb Kbc : SrvKN GF → IProp GF) (kr : SrvKeepKey GF) (E : CoPset) :
+    (γd : GName) (Kb Kbc : SrvKN GF → IProp GF) (kr : WalA GF → SrvKeepKey GF)
+    (hkr : ∀ a ph k, kr a ph k → k.h.toWalA = a) (E : CoPset) :
     £ 2 ∗ wal.bootResLeftD0 (GF := GF) cfg ∗ raftState γ.cl id RaftState.init ∗ nodeVacant γ.cl id ∗
       ghostMapAuth γd 1 (∅ : GMap w64 Unit) ⊢ |={E}=>
       wal.bootResLeftK cfg ∗ (∃ x, nodeVacantA γ.cl id x) ∗
-      ∃ γph γt, srvKeepInv (lctx := hG.goose_localGS.goose_go_local_context) γ id cfg.DataDir' γd RaftState.init Kb Kbc kr γph γt
-          hG.goose_localGS ∗
+      -- (hNS H4, 2026-12-07) the key at the leftovers' WAL area `a` (`srvKeyF`'s), which the row records
+      ∃ (γph γt : GName) (a : WalA GF), srvKeepInv (lctx := hG.goose_localGS.goose_go_local_context) γ id cfg.DataDir' γd
+          RaftState.init Kb Kbc (kr a) γph γt hG.goose_localGS ∗
         srvKeepPh γph (1 : Qp).half (.first false false false) ∗ token (GF := GF) γt := by
   iintro ⟨Hlc, Hb, Hrs, Hv, Hm⟩
   imod wal_bootResLeftD_splitK (GF := GF) cfg E $$ Hb with ⟨Hb, %h, %blank, %hdir, Hwk, Hns, Hdk⟩
   imod nodeVacant_arm γ.cl id E $$ Hv with ⟨%x, Hva, Hct⟩
-  imod srvKeepInv_alloc (lctx := hG.goose_localGS.goose_go_local_context) γ id cfg.DataDir' γd RaftState.init Kb Kbc kr
-    hG.goose_localGS (.first false false false) E $$ Hlc [Hwk Hns Hdk Hrs Hct Hm] with ⟨%γph, %γt, Hinv, Hph, Htk⟩
+  imod srvKeepInv_alloc (lctx := hG.goose_localGS.goose_go_local_context) γ id cfg.DataDir' γd RaftState.init Kb Kbc
+    (kr h.toWalA) hG.goose_localGS (.first false false false) E $$ Hlc [Hwk Hns Hdk Hrs Hct Hm]
+    with ⟨%γph, %γt, Hinv, Hph, Htk⟩
   · simp only [srvKeepAt, Bool.false_eq_true, ite_false]
     isplitr
     · ipureintro; simp
     iexists h, blank
     iframe Hwk Hns Hdk Hrs Hm
     isplitr
-    · ipureintro; exact hdir
+    · ipureintro
+      obtain ⟨h1, h2, h3, h4, h5⟩ := hdir
+      exact ⟨h1, h2, h3, h4, h5, fun k ph hk => hkr _ ph k hk⟩
     iexists x; iexact Hct
   imodintro
   iframe Hb
   isplitl [Hva]
   · iexists x; iexact Hva
-  iexists γph, γt
+  iexists γph, γt, h.toWalA
   iframe Hinv Hph Htk
 
 /-- **A restart's slot** (P4-5; P4-6: what the image gives directly): with four later credits (two for the slot's

@@ -99,8 +99,11 @@ theorem bootstrappedRaft.newRaftNode.wp_proof
         rfl
       rw [Hlen0]
       (try wp_auto)
-      -- `raft.StartNode(b.config, b.peers)`: the node API's unified `StartNode`
-      ihave Hau : AU <{ ∃∃ (S : RaftState), raftState γr.cl cv.ID' S ∗ ⌜S = RaftState.init⌝ }>
+      -- `raft.StartNode(b.config, b.peers)`: the node API's unified `StartNode` (its update over
+      -- `▷ raftState`, with the crash token: `StartNode.au_nc`)
+      ihave Hrst : ▷ raftState γr.cl cv.ID' RaftState.init $$ [Hrst]
+      · imodintro; iexact Hrst
+      ihave Hau : AU <{ ∃∃ (S : RaftState), ▷ raftState γr.cl cv.ID' S ∗ ⌜S = RaftState.init⌝ }>
           @ ⊤ \ ↑srvClusterN, ∅
           <{ raftState γr.cl cv.ID' S, COMM raftState γr.cl cv.ID' RaftState.init }> $$ [Hrst]
       · iauintro
@@ -122,6 +125,7 @@ theorem bootstrappedRaft.newRaftNode.wp_proof
           imod Hclose with -
           imodintro
           iexact H
+      ihave Hau := StartNode.au_nc _ _ _ _ $$ Hau
       iapply wp_fupd
       wp_apply (wp_StartNode γr γr.cl srvClusterN ps ctxs bv.config' cv lok
           ⟨go.GoType.PointerType MemoryStorage.ty, #bv.storage'⟩

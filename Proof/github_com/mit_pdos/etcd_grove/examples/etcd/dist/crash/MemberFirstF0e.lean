@@ -111,7 +111,7 @@ theorem memberFirstCrashF0e_law_holds (C : etcd_dist.MemberCl)
   icases Hk with ⟨#Hcf, Hlc2, %r, %γd, %Sr, %kr, %s, %hkr, #Hids, Hk⟩
   simp only [srvKeepAt, Bool.false_eq_true, ↓reduceIte]
   icases Hk with ⟨-, %h, %blank, %hp, Hwk, Hrow, Hdk, Hrs, ⟨%x, Htok⟩, Hγd, ⟨%k, %hk, #Hsp, HKb, Htie⟩⟩
-  obtain ⟨hdir, hin, hcl, hsio, hr⟩ := hp
+  obtain ⟨hdir, hin, hcl, hsio, hr, -⟩ := hp
   obtain ⟨hkOk, -, hkh⟩ := hk
   have hkjd : (cfg.DataDir', k.jd) ∈ h.R := hkh ▸ hkOk.2.2.2.2.2.1
   subst hkh

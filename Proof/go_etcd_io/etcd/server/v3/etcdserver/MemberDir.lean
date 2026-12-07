@@ -157,7 +157,9 @@ def srvMemberDir (κ : SrvCustody GF) (γ : SrvRaft) (ρ : ReqNames) (id : w64) 
         srvCrashImageAt γ w.ρo id dd w.S w.σ w.i w.A w.D w.mb w.M)
   | .gen X L γph γt kr KbL KbcL, .fresh ctxs =>
       letI := X.ext; letI := X.semOk; letI := X.has
-      iprop(∃ γd γc γi : GName, ⌜kr = srvKeyF ρ γc γi ∧ γ.snapLoc id = some γd⌝ ∗
+      -- (hNS H4, 2026-12-07) the key also pins raft's names, the WAL area `a` and the snapshot hook `sd`
+      iprop(∃ (γd γc γi : GName) (a : WalA GF) (sd : w64 → IProp GF),
+        ⌜kr = srvKeyF ρ γ γc γi a sd ∧ γ.snapLoc id = some γd⌝ ∗
         -- (hNS H3, 2026-12-07) T3's one-shots, pending, their names the key's (allocated with the slot)
         dghostVar γc (DFrac.own 1) (none : Option SrvOpenKeyT) ∗ dghostVar γi (DFrac.own 1) false ∗
         ((walAreaFreshK (srvWalDirOf dd) ∗ dataAreaLeftK dd false) ∨

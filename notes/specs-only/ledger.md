@@ -8,6 +8,46 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-07: hNS H4: the first start's key pins raft's names, the WAL area and the snapshot hook (`srvKeyF ρ γ γc γi a sd`); `srvKPayEq` pins `νk.sd` and the area
+
+- **Spec.** `srvKeyF` and `srvKeepAt`'s `.first false` row (`Proof/go_etcd_io/etcd/server/v3/etcdserver/SrvKeep.lean`),
+  `srvMemberDir (gen, fresh)` (`MemberDir.lean`, read by `NewServer.spec`'s `(gen, fresh)` case), `srvKPayEq`
+  (`FirstContractK.lean`, read by `bootstrapContractK`, theorem A's open law `hBK`). SpecPlan: nothing (no keep slot).
+- **Defect.** The gen arm cannot name the slot's witness after `bootstrap` (F3): `walH_eq_of_key` needs the two WAL
+  handles' areas equal, which no ghost variable can record and nothing pinned; `srvDurKeep k.γ` needs `k.γ = γ`, which
+  `srvKNOk` leaves free up to the registry; and `srvKPayEq`'s `k.νk = kp.νk` cannot hold at the `n` flip, where
+  `newRaftNode` allocates `νk` (its `ν.h` is `wal.Create`'s handle).
+- **Evidence.** `/shared/tmp/zeldovich-coordinator/nomode-n3/hns/h4-draft.md` G3, G5, §3, §4.
+- **Change (before → after).** `srvKeyF ρ γc γi := k.ρo = ρ ∧ k.γc = γc ∧ k.γi = γi` → `srvKeyF ρ γ γc γi a sd :=
+  … ∧ k.γ = γ ∧ … ∧ k.h.toWalA = a ∧ k.νk.sd = sd`; the `.first false` row's pure facts gain `∀ k ph, kr ph k →
+  k.h.toWalA = h.toWalA` (the key's witnesses are over the row's area; `srvKeepFirst_alloc` takes the key as a function
+  of the area); `srvMemberDir (gen, fresh)`: `∃ γd γc γi, ⌜kr = srvKeyF ρ γc γi ∧ …⌝` → `∃ γd γc γi a sd, ⌜kr = srvKeyF ρ
+  γ γc γi a sd ∧ …⌝` (dist: `a` the leftovers' area, `sd = True`); `srvKPayEq`: `k.νk = kp.νk` → `k.νk.sd = kp.νk.sd`, and
+  `∧ k.h.toWalA = kp.h.toWalA`. No axiom mentions any of them.
+- **Decision.** Q-C, Q-D agreed etcd-grove-03 #84 7471796484.
+
+## 2026-12-07: hNS H4: `StartNode.spec`'s update in the crash-aware form (`notCrashed -∗ AU <▷ raftState …> <…, COMM notCrashed ∗ Q>`), as `RestartNode.spec`'s
+
+- **Spec.** `StartNode.spec` (`Spec/go_etcd_io/raft/v3/StartNode.lean`), with the Draft's `StartNode.gatedSpec`
+  (`Proof/go_etcd_io/raft/v3/TracedApiDraft.lean`) and `StartNode.tracedSpec` (`TracedNodeApi.lean`), whose update is
+  `StartNode.spec`'s; the new corollary `StartNode.au_nc` (`InvNodeRule.lean`, beside `restartAu_nc`); the new law
+  `nodeVacantA_crashTok_agree` (`InvNodeRule.lean`, beside `nodeCrash`; a theorem of raft's API, no spec change).
+  SpecPlan's `StartNode.spec` keeps its plain update (the plan has no crash token; as for `RestartNode`).
+- **Defect.** The update is a plain `AU` over `raftState` with no later: a client keeping `raftState` in a crash
+  invariant `inv (… ∨ crashed ∗ tok)` (the server's keep slot, `srvKeepInv`, whose `.first false false true` row holds
+  it at a first start: hNS H4) cannot open it inside the update (no `notCrashed` to refute the crashed side, and the
+  invariant's body is later-ed while `raftState` is not timeless). `RestartNode.spec` had the same gap and was changed
+  2026-11-22 (ledger `RestartNode`).
+- **Evidence.** `/shared/tmp/zeldovich-coordinator/nomode-n3/hns/h4-draft.md` G1; B4-R's `wal.Exist.spec`
+  (`notes/etcd-crash-b4r-r4.md:15-25`).
+- **Change (before → after).** Pre: `AU <{ ∃∃ S, raftState γ cv.ID' S ∗ ⌜S = RaftState.init⌝ }> @ ⊤ \ ↑N, ∅
+  <{ raftState γ cv.ID' S, COMM Q }>` → `(notCrashed -∗ AU <{ ∃∃ S, ▷ raftState γ cv.ID' S ∗ ⌜S = RaftState.init⌝ }>
+  @ ⊤ \ ↑N, ∅ <{ raftState γ cv.ID' S, COMM notCrashed ∗ Q }>)`; posts unchanged. The same in `gatedSpec` and
+  `tracedSpec`. A plain client passes `StartNode.au_nc` of an update over `▷ raftState` (one line). The proof fires
+  the update at the start's ghost step with the step's `notCrashed` and a later credit (`raft_start_boot`'s accessor
+  given and giving back `notCrashed`, as `raft_restart`'s).
+- **Decision.** OK coordinator-E #84 7475584992 (Q-A: in place, `StartNode.au_nc` a corollary; Q-E: the law).
+
 ## 2026-12-07: hNS H3: the first start's crash-mode boot contract (`bootstrapContractK`), `MemberDir.bootContract (gen, fresh)` over it; theorem A's open law `hBK`
 
 - **Spec.** `MemberDir.bootContract`'s `(gen, fresh)` case (`Proof/go_etcd_io/etcd/server/v3/etcdserver/MemberDir.lean`,

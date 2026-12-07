@@ -370,6 +370,23 @@ def rnBootKeep (γr : SrvRaft) (id : w64) (νk : WalNamesK GF) : RNBoot → IPro
   | .fresh => iprop(token νk.tk ∗ nodeCrashTok γr.cl id νk.x)
   | .restart .. => iprop(emp)
 
+/-- (hNS H4, 2026-12-07) **A first start's durable state and WAL history, lent** (a keep slot's `.first false false
+true` row holds them, `gen`): `StartNode`'s read of raft's durable state (`bootstrap.go:654`, its update in the
+crash-aware form, `StartNode.spec`), and the allocation of the crash-aware durability after it, at the step
+`raftStatusMu.Lock()` (`:656`), whose crash-token update opens the lender: raft's state and the open WAL `h`'s empty
+history out, and, from `rnDurK_alloc_freshE` at the arm `x` and the snapshot hook `sd`, the invariant, the loop's half
+of the view at `rnViewK0`, the durability's crash token and the stop's token in, for the lender's `Qa`. -/
+def rnFreshLendK (γr : SrvRaft) (id : w64) (h : WalH GF) (x : CrashNames) (sd : w64 → IProp GF)
+    (Qr : IProp GF) (Qa : WalNamesK GF → IProp GF) : IProp GF :=
+  letI := srvStor (GF := GF) γr
+  iprop(
+    (notCrashed -∗
+      AU <{ ∃∃ S : RaftState, ▷ raftState γr.cl id S ∗ ⌜S = RaftState.init⌝ }> @ ⊤ \ ↑srvClusterN, ∅
+        <{ raftState γr.cl id S, COMM notCrashed ∗ Qr }>) ∗
+    (|NC={⊤, ∅}=> ▷ raftState γr.cl id RaftState.init ∗ ▷ walHistH h [] true ∗
+      ∀ νk : WalNamesK GF, ⌜νk.x = x ∧ νk.sd = sd ∧ νk.ν.h = h⌝ -∗
+        rnDurInvK γr id νk h -∗ rnWalViewK νk rnViewK0 -∗ token νk.tk -∗ token νk.ν.stop ={∅, ⊤}=∗ Qa νk))
+
 end defs
 
 end EtcdGrove
