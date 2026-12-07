@@ -50,7 +50,7 @@ abbrev mvcc.store.Compact.core : Prop :=
       mvcc.isStore s γ ∗ mvcc.compactRightR s γ c ∗
       mvcc.crevPermAt γ (sint.Z rev) ∗ mvcc.lockCtxM γ P hk Pre Q Post dq ∗
       traceutil.ownTrace trace te ∗ mvcc.storeRT γ ∗ mvcc.kbWTSupplyM γ.kb ∗ S ∗
-      mvcc.cmpCb γ c c (sint.Z rev) Fok Fce Ffr ∗ X ∗ mvcc.storeReq γ X Y }}
+      mvcc.cmpCb γ c c (sint.Z rev) Fok Fce Ffr ∗ X ∗ mvcc.storeReq γ X (fun _ => Y) }}
     (App (App (Val (s @!! go.GoType.PointerType store.ty @!! go!"Compact")) (Val #trace)) (Val #rev))
   {{ (ch : GoChan) (err : GoInterface), RET (PairV #ch #err); traceutil.ownTrace trace te ∗
       mvcc.storeRT γ ∗ mvcc.lockBackM γ P hk dq ∗ S ∗

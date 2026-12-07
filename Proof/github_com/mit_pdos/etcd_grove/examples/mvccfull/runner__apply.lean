@@ -1154,11 +1154,11 @@ theorem runner.apply.wp_proof
       have := hRdSplit v.ι.kv (nw - 1) 1; rwa [Nat.sub_add_cancel hnw] at this
     icases hR1.1 $$ Hrdrs with ⟨Hrdrs, Hr1⟩
     wp_auto
-    wp_apply (hKCommit v.ι.kv 1 _ iprop(True) iprop(True) iprop(True)) $$ [Hr1 Hback]
+    wp_apply (hKCommit v.ι.kv 1 _ iprop(True) iprop(True) (fun _ => iprop(True))) $$ [Hr1 Hback]
       as ⟨Hr1, Hback, -⟩
     · iframe #; iframe
       isplitr; · itrivial
-      rw [etcdStorage_req]; iapply backend.commitReq_true
+      rw [etcdStorage_reqD]; iapply backend.commitReqD_true
     (try wp_auto)
     ihave Hrdrs := hR1.2 $$ [$Hrdrs $Hr1]
     ihave Hkv : mF go!"kv" mp ↦{DFrac.own qw} v.kv $$ [Hkv]

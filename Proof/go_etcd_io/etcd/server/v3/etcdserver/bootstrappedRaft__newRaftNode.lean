@@ -45,7 +45,7 @@ theorem bootstrappedRaft.newRaftNode.wp_proof
     -- restatement is pending, #50)
     (hRestartAlloc : rnRestartAllocK.law (GF := GF)) :
     bootstrappedRaft.newRaftNode.spec (GF := GF) (hG := hG) := by
-  intro E γr b ss wal cl sd dq bv cv lok γs pre hw pv ps ctxs Q bt
+  intro E γr b ss wal cl sd dq bv cv lok γs pre hw pv ps ctxs Q bt sdK sdO
   letI := srvStor (GF := GF) γr
   intro SV hPers hValid
   wp_start as Hpre
@@ -74,7 +74,7 @@ theorem bootstrappedRaft.newRaftNode.wp_proof
       isNode nn γr.cl srvClusterN cv.ID' ∗ nodeRunning nn γr.cl srvClusterN 1 ∗ nodeTagPin γr.cl nn SV ∗
       rnBootPost γr nn K bv cv ps ctxs bt ∗ Q K ∗
       -- (P5) the crash-aware durability, allocated once the node is started
-      ∃ νk : WalNamesK GF, ⌜νk.ν.h = hw ∧ νk.sd = (fun _ => iprop(True))⌝ ∗
+      ∃ νk : WalNamesK GF, ⌜νk.ν.h = hw ∧ νk.sd = sdK⌝ ∗
         rnDurInvK γr cv.ID' νk hw ∗ nodeArm nn γr.cl νk.x ∗ rnWalViewK νk (bt.view γr, none) ∗
         token νk.ν.stop ∗ token νk.ν.app ∗ walCommitLb νk.ν (bt.view γr).l ∗
         -- (CS-5) at a first start, the crash tokens
@@ -135,7 +135,7 @@ theorem bootstrappedRaft.newRaftNode.wp_proof
       subst Hnd
       -- (P5) the crash-aware durability over the fresh records, at raft's initial state
       iunfold rnBootWal at Hwal
-      imod rnDurK_alloc_fresh γr cv.ID' x (fun _ => iprop(True)) hw $$ Hwal Hrst
+      imod rnDurK_alloc_fresh γr cv.ID' x sdK hw $$ Hwal Hrst
         with ⟨%νk, %Hνk, #Hdur, Hwv, Hwst, Hwap, #Hwlb, Htk⟩
       imodintro
       (try wp_auto)
@@ -227,9 +227,8 @@ theorem bootstrappedRaft.newRaftNode.wp_proof
       icases Hrst with ⟨Hrst, %HSS⟩
       subst HSS
       iunfold rnBootWal at Hwal
-      icases Hwal with ⟨Hwr, %Hvw, #Hwc, #Hwl0⟩
-      icases rnRestartWal_snapDurTriv γr.cl _ hw σ $$ Hwr with ⟨Hwr, #Hwd⟩
-      imod hRestartAlloc γr cv.ID' x (fun _ => iprop(True)) hw σ S' _ Hvw $$ Hwr Hwc Hwd Hwl0 Hrst
+      icases Hwal with ⟨Hwr, %Hvw, #Hwc, #Hwl0, #Hwd⟩
+      imod hRestartAlloc γr cv.ID' x sdK hw σ S' _ Hvw $$ Hwr Hwc Hwd Hwl0 Hrst
         with ⟨%νk, %Hνk, #Hdur, Hwv, Hwst, Hwap, #Hwlb⟩
       imodintro
       (try wp_auto)
@@ -283,9 +282,22 @@ theorem bootstrappedRaft.newRaftNode.wp_proof
   wp_apply (wp_newRaftNode E γr cv.ID' nn pre bv.storage' γs K νk ss
     (raftNodeConfig.mk view bv.lg' _ (interface.mkOk (go.GoType.PointerType node.ty) #nn.loc) bv.storage' st
       bv.heartbeat' GoInterface.nil) bt.a0 bt.t0 bt.P bt.commit0 bt.snap0) $$ []
-    as %r ⟨%γw, %Hγw, Hbuilt⟩
+    as %r ⟨%γw0, %Hγw, Hbuilt⟩
   · iframe #
     ipureintro; exact ⟨Hhb, bt.P_prefix⟩
+  -- (d6 (3b) step 2) the wrapper's names with the caller's own-snapshot evidence `sdO` (`newRaftNode`
+  -- claims nothing of `sdo`, and nothing it gives reads it)
+  ihave Hbuilt : rnBuilt E { γw0 with sdo := sdO } r
+      (raftNodeConfig.mk view bv.lg' _ (interface.mkOk (go.GoType.PointerType node.ty) #nn.loc) bv.storage' st
+        bv.heartbeat' GoInterface.nil) bt.P $$ [Hbuilt]
+  · iExactEq Hbuilt; rfl
+  replace Hγw : _ := (show ∀ γ : RNNames GF, γ = { γw0 with sdo := sdO } →
+      (γ.node = γr ∧ γ.id = cv.ID' ∧ γ.nl = nn ∧ γ.pre = pre ∧ γ.ms = bv.storage' ∧ γ.γs = γs ∧
+        γ.key = K ∧ γ.walK = νk ∧ γ.ss = ss ∧ γ.a0 = bt.a0 ∧ γ.t0 = bt.t0 ∧ γ.commit0 = bt.commit0 ∧
+        γ.snap0 = bt.snap0) ∧ γ.sdo = sdO from by
+    rintro γ rfl; exact ⟨Hγw, rfl⟩) _ rfl
+  generalize hγw : ({ γw0 with sdo := sdO } : RNNames GF) = γw at Hγw ⊢
+  obtain ⟨Hγw, Hγsdo⟩ := Hγw
   (try wp_auto)
   ihave Hb : b ↦{dq} bv $$ [lgB heartbeatB peersB configB storageB]
   · iapply typedPointsto_combine _ _ _ Hbnn
@@ -296,7 +308,7 @@ theorem bootstrappedRaft.newRaftNode.wp_proof
   isplitr
   · ipureintro
     obtain ⟨h1, h2, h3, h4, h5, h6, -, h8, h8', h9, h10⟩ := Hγw
-    refine ⟨h1, h2, h3, h4, h5, h6, ?_, ?_, h8', h9, h10⟩
+    refine ⟨h1, h2, h3, h4, h5, h6, ?_, ?_, Hγsdo, h8', h9, h10⟩
     · simp only [RNNames.wal, h8]; exact Hνk.1
     · rw [h8]; exact Hνk.2
   obtain ⟨-, -, -, -, -, -, hkey, hwal, hss, -⟩ := Hγw

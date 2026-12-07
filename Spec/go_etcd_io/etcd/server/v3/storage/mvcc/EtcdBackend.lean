@@ -94,6 +94,12 @@ theorem etcdStorage_hookIs (bk : KBReal) (f : GoFunc) :
 theorem etcdStorage_req (bk : KBReal) (Pk X Y : IProp GF) :
     storageReq (etcdStorage bk) Pk X Y = backend.commitReq bk.γB bk.P Pk bk.be X Y := by rfl
 
+theorem etcdStorage_reqD (bk : KBReal) (Pk X : IProp GF) (Y : backend.Data → IProp GF) :
+    storageReqD (etcdStorage bk) Pk X Y = backend.commitReqD bk.γB bk.P Pk bk.be X Y := by rfl
+
+theorem etcdStorage_synced (bk : KBReal) (D : backend.Data) :
+    storageSynced (GF := GF) (etcdStorage bk) D = backend.bSynced bk.γB D := by rfl
+
 theorem etcdStorage_rest (bk : KBReal) :
     storageRest (GF := GF) (etcdStorage bk) =
       iprop([∗list] _x ∈ List.replicate (backend.rdStockN - 2) (), backend.bOpen bk.γB backend.rdOpen) :=

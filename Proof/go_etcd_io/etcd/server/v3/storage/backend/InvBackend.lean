@@ -1673,6 +1673,76 @@ theorem commitReq_true (γ : BNames) (P : BParams) (Pk : IProp GF) (b : Loc) :
   iintro !> -
   itrivial
 
+/-- (d6 (3b), 2026-12-07) **A committer's request served by the hooks, relational**: `hooksReq` whose post names the
+data the hook leaves, the data the commit then commits (`batchTxBuffered.unsafeCommit`). -/
+def hooksReqD (γ : BNames) (P : BParams) (Pk : IProp GF) (b t : Loc) (h : GoInterface)
+    (X : IProp GF) (Y : Data → IProp GF) : IProp GF :=
+  iprop(∃ ho : GoInterfaceOk, ⌜h = GoInterface.ok ho⌝ ∗
+    □ ∀ (st : BSess) (stop : Bool) (m u : Nat),
+      {{ batchLocked γ P b st ∗ Pk ∗ X ∗ ⌜hookPre P st⌝ ∗ payIn γ st stop m u }}
+        (App (Val #(methods ho.ty go!"OnPreCommitUnsafe" ho.v))
+          (Val #(interface.mkOk (go.GoType.PointerType batchTxBuffered.ty) #t)))
+      {{ RET #(); ∃ st' : BSess, batchLocked γ P b st' ∗ Pk ∗ Y st'.S ∗ payIn γ st stop m u ∗
+          ⌜hookStep P st st'⌝ }})
+
+instance hooksReqD_persistent (γ : BNames) (P : BParams) (Pk : IProp GF) (b t : Loc)
+    (h : GoInterface) (X : IProp GF) (Y : Data → IProp GF) : Persistent (hooksReqD γ P Pk b t h X Y) := by
+  unfold hooksReqD; infer_instance
+
+/-- (d6 (3b), 2026-12-07) **A commit's relational request** `X ⇒ Y D` at the data `D` it commits: a plain wand at
+every data, or the hooks'. -/
+def commitReqD (γ : BNames) (P : BParams) (Pk : IProp GF) (b : Loc) (X : IProp GF) (Y : Data → IProp GF) :
+    IProp GF :=
+  iprop(□ (X -∗ ∀ D : Data, Y D) ∨ ∃ (t : Loc) (h : GoInterface), bF go!"batchTx" b ↦□ t ∗
+    bF go!"hooks" b ↦□ h ∗ hooksReqD γ P Pk b t h X Y)
+
+instance commitReqD_persistent (γ : BNames) (P : BParams) (Pk : IProp GF) (b : Loc)
+    (X : IProp GF) (Y : Data → IProp GF) : Persistent (commitReqD γ P Pk b X Y) := by
+  unfold commitReqD; infer_instance
+
+/-- (d6 (3b)) **The hooks' request in its relational form**, its post at the hook's data by a ghost step `hY` under
+the batch lock. -/
+theorem hooksReqD_of_hooksReq (γ : BNames) (P : BParams) (Pk : IProp GF) (b t : Loc) (h : GoInterface)
+    (X Y0 : IProp GF) (Y : Data → IProp GF)
+    (hY : ∀ st : BSess, batchLocked (GF := GF) γ P b st ∗ Pk ∗ Y0 ⊢ |={⊤}=> batchLocked γ P b st ∗ Pk ∗ Y st.S) :
+    hooksReq (GF := GF) γ P Pk b t h X Y0 ⊢ hooksReqD γ P Pk b t h X Y := by
+  unfold hooksReq hooksReqD
+  iintro ⟨%ho, %Hho, #Hs⟩
+  iexists ho
+  isplitr
+  · ipureintro; exact Hho
+  iintro !> %st %stop %m %u !> %Φ Hpre HΦ
+  iapply wp_fupd
+  iapply Hs $$ %st %stop %m %u Hpre
+  inext
+  iintro ⟨%st', Hl, HPk, HY0, Hpay, %Hstep⟩
+  imod (hY st') $$ [$Hl $HPk $HY0] with ⟨Hl, HPk, HY⟩
+  imodintro
+  iapply HΦ
+  iexists st'
+  iframe Hl HPk HY Hpay
+  ipureintro; exact Hstep
+
+/-- (d6 (3b)) **A request is a relational one** at the constant post. -/
+theorem commitReqD_of_commitReq (γ : BNames) (P : BParams) (Pk : IProp GF) (b : Loc) (X Y : IProp GF) :
+    commitReq (GF := GF) γ P Pk b X Y ⊢ commitReqD γ P Pk b X (fun _ => Y) := by
+  unfold commitReq commitReqD
+  iintro (#Hw | ⟨%t, %h, #Ht, #Hh, #Hr⟩)
+  · ileft
+    iintro !> HX %D
+    iapply Hw $$ HX
+  · iright
+    iexists t, h
+    iframe Ht Hh
+    iapply hooksReqD_of_hooksReq γ P Pk b t h X Y (fun _ => Y) (fun st => by
+      iintro H; imodintro; iexact H) $$ Hr
+
+/-- No request, relational. -/
+theorem commitReqD_true (γ : BNames) (P : BParams) (Pk : IProp GF) (b : Loc) :
+    ⊢ commitReqD (GF := GF) γ P Pk b iprop(True) (fun _ => iprop(True)) := by
+  iapply commitReqD_of_commitReq
+  iapply commitReq_true
+
 /-- The backend's metrics fields (atomics). -/
 def metricsInv (b : Loc) : IProp GF :=
   iprop(inv (bN.@"metrics") iprop(∃ (a c d e : w64), bF go!"size" b ↦ a ∗
@@ -1786,8 +1856,8 @@ over the file `i0`; read-only under the name `γ.txb` names, beside the name `gk
 (`recTok`). Whoever opens the backend learns it (`isBackend` holds it beside its mode's commit invariant), and two
 tags of one backend agree (`bModeTag_agree`). -/
 def bModeTag (γ : BNames) (t : Option Fs.Ino) : IProp GF :=
-  iprop(∃ gm gc gt gk gic : GName, dghostVar γ.txb DFrac.discard ((gm, gc, gt) : GName × GName × GName) ∗
-    dghostVar gt DFrac.discard ((t, gk, gic) : Option Fs.Ino × GName × GName) ∗ tagIno γ.db t)
+  iprop(∃ gm gc gt gk gic gout : GName, dghostVar γ.txb DFrac.discard ((gm, gc, gt) : GName × GName × GName) ∗
+    dghostVar gt DFrac.discard ((t, gk, gic, gout) : Option Fs.Ino × GName × GName × GName) ∗ tagIno γ.db t)
 
 instance bModeTag_persistent (γ : BNames) (t : Option Fs.Ino) : Persistent (bModeTag (GF := GF) γ t) := by
   unfold bModeTag; infer_instance
@@ -1796,7 +1866,7 @@ instance bModeTag_persistent (γ : BNames) (t : Option Fs.Ino) : Persistent (bMo
 theorem bModeTag_agree (γ : BNames) (t t' : Option Fs.Ino) :
     bModeTag (GF := GF) γ t ∗ bModeTag γ t' ⊢ ⌜t = t'⌝ := by
   unfold bModeTag
-  iintro ⟨⟨%gm, %gc, %gt, %gk, %gic, #Hn, #Ht, -⟩, ⟨%gm', %gc', %gt', %gk', %gic', #Hn', #Ht', -⟩⟩
+  iintro ⟨⟨%gm, %gc, %gt, %gk, %gic, %gout, #Hn, #Ht, -⟩, ⟨%gm', %gc', %gt', %gk', %gic', %gout', #Hn', #Ht', -⟩⟩
   icombine Hn Hn' gives %Hag
   simp only [Prod.mk.injEq] at Hag
   obtain ⟨-, rfl, rfl, rfl⟩ := Hag
@@ -1808,9 +1878,9 @@ theorem bModeTag_agree (γ : BNames) (t t' : Option Fs.Ino) :
 component of the tag's value (`bModeTag`); in crash mode `cmtInvKc` holds it beside `savedPredOwn gic DFrac.discard IC`,
 so that two holders of the backend's certificate predicate agree (`bModeGic_agree`). -/
 def bModeGic (γ : BNames) (gic : GName) : IProp GF :=
-  iprop(∃ (gm gc gt : GName) (t : Option Fs.Ino) (gk : GName),
+  iprop(∃ (gm gc gt : GName) (t : Option Fs.Ino) (gk gout : GName),
     dghostVar γ.txb DFrac.discard ((gm, gc, gt) : GName × GName × GName) ∗
-    dghostVar gt DFrac.discard ((t, gk, gic) : Option Fs.Ino × GName × GName))
+    dghostVar gt DFrac.discard ((t, gk, gic, gout) : Option Fs.Ino × GName × GName × GName))
 
 instance bModeGic_persistent (γ : BNames) (gic : GName) : Persistent (bModeGic (GF := GF) γ gic) := by
   unfold bModeGic; infer_instance
@@ -1819,17 +1889,18 @@ instance bModeGic_persistent (γ : BNames) (gic : GName) : Persistent (bModeGic 
 theorem bModeGic_agree (γ : BNames) (gic gic' : GName) :
     bModeGic (GF := GF) γ gic ∗ bModeGic γ gic' ⊢ ⌜gic = gic'⌝ := by
   unfold bModeGic
-  iintro ⟨⟨%gm, %gc, %gt, %t, %gk, #Hn, #Ht⟩, ⟨%gm', %gc', %gt', %t', %gk', #Hn', #Ht'⟩⟩
+  iintro ⟨⟨%gm, %gc, %gt, %t, %gk, %gout, #Hn, #Ht⟩, ⟨%gm', %gc', %gt', %t', %gk', %gout', #Hn', #Ht'⟩⟩
   icombine Hn Hn' gives %Hag
   simp only [Prod.mk.injEq] at Hag
   obtain ⟨-, rfl, rfl, rfl⟩ := Hag
   icombine Ht Ht' gives %Hag'
   simp only [Prod.mk.injEq] at Hag'
-  ipureintro; exact Hag'.2.2.2
+  ipureintro; exact Hag'.2.2.2.1
 
 /-- Two holders of the backend's certificate predicate (at the one name, `bModeGic_agree`) agree on it, a later
 off. -/
-theorem bModeGic_savedPred_agree (γ : BNames) (gic gic' : GName) (IC IC' : Data → IProp GF) (S : Data) :
+theorem bModeGic_savedPred_agree (γ : BNames) (gic gic' : GName) (IC IC' : Data × Data → IProp GF)
+    (S : Data × Data) :
     bModeGic (GF := GF) γ gic ∗ savedPredOwn gic DFrac.discard IC ∗
       bModeGic γ gic' ∗ savedPredOwn gic' DFrac.discard IC' ⊢ ▷ (IC S ≡ IC' S) := by
   iintro ⟨#Hg, #Hs, #Hg', #Hs'⟩
@@ -1837,13 +1908,45 @@ theorem bModeGic_savedPred_agree (γ : BNames) (gic gic' : GName) (IC IC' : Data
   subst He
   iapply saved_pred_agree gic DFrac.discard DFrac.discard IC IC' S $$ Hs Hs'
 
+/-- (d6 (3b), 2026-12-07) **The name `gout` of the crash mode's saved sync output** (persistent): the fourth component
+of the tag's value (`bModeTag`); in crash mode `cmtInvKc` holds it beside `savedPredOwn gout DFrac.discard Out`, so that
+a holder of a commit's output (`bSynced`) and the opener agree on it (`bModeGout_savedPred_agree`). -/
+def bModeGout (γ : BNames) (gout : GName) : IProp GF :=
+  iprop(∃ (gm gc gt : GName) (t : Option Fs.Ino) (gk gic : GName),
+    dghostVar γ.txb DFrac.discard ((gm, gc, gt) : GName × GName × GName) ∗
+    dghostVar gt DFrac.discard ((t, gk, gic, gout) : Option Fs.Ino × GName × GName × GName))
+
+instance bModeGout_persistent (γ : BNames) (gout : GName) : Persistent (bModeGout (GF := GF) γ gout) := by
+  unfold bModeGout; infer_instance
+
+/-- Two names of one backend's sync output agree. -/
+theorem bModeGout_agree (γ : BNames) (gout gout' : GName) :
+    bModeGout (GF := GF) γ gout ∗ bModeGout γ gout' ⊢ ⌜gout = gout'⌝ := by
+  unfold bModeGout
+  iintro ⟨⟨%gm, %gc, %gt, %t, %gk, %gic, #Hn, #Ht⟩, ⟨%gm', %gc', %gt', %t', %gk', %gic', #Hn', #Ht'⟩⟩
+  icombine Hn Hn' gives %Hag
+  simp only [Prod.mk.injEq] at Hag
+  obtain ⟨-, rfl, rfl, rfl⟩ := Hag
+  icombine Ht Ht' gives %Hag'
+  simp only [Prod.mk.injEq] at Hag'
+  ipureintro; exact Hag'.2.2.2.2
+
+/-- Two holders of the backend's sync output (at the one name, `bModeGout_agree`) agree on it, a later off. -/
+theorem bModeGout_savedPred_agree (γ : BNames) (gout gout' : GName) (Out Out' : Data → IProp GF) (D : Data) :
+    bModeGout (GF := GF) γ gout ∗ savedPredOwn gout DFrac.discard Out ∗
+      bModeGout γ gout' ∗ savedPredOwn gout' DFrac.discard Out' ⊢ ▷ (Out D ≡ Out' D) := by
+  iintro ⟨#Hg, #Hs, #Hg', #Hs'⟩
+  ihave %He := bModeGout_agree γ gout gout' $$ [$Hg $Hg']
+  subst He
+  iapply saved_pred_agree gout DFrac.discard DFrac.discard Out Out' D $$ Hs Hs'
+
 /-- (T1, B4-R R4 point 3, 2026-12-05) **The crash record's token at the fraction `dq`, with the value `b`** (the name
 `gk` in the tag's value): a `Bool` `dghostVar`, `false` while the record is the backend's, `true` (discarded) once
 the crash-mode `Close` handed the record to bbolt (`recClosed`). -/
 def recTokD (γ : BNames) (dq : DFrac) (b : Bool) : IProp GF :=
-  iprop(∃ (gm gc gt : GName) (t : Option Fs.Ino) (gk gic : GName),
+  iprop(∃ (gm gc gt : GName) (t : Option Fs.Ino) (gk gic gout : GName),
     dghostVar γ.txb DFrac.discard ((gm, gc, gt) : GName × GName × GName) ∗
-    dghostVar gt DFrac.discard ((t, gk, gic) : Option Fs.Ino × GName × GName) ∗ dghostVar gk dq b)
+    dghostVar gt DFrac.discard ((t, gk, gic, gout) : Option Fs.Ino × GName × GName × GName) ∗ dghostVar gk dq b)
 
 instance recTokD_timeless (γ : BNames) (dq : DFrac) (b : Bool) : Timeless (recTokD (GF := GF) γ dq b) := by
   unfold recTokD; infer_instance
@@ -1878,13 +1981,13 @@ instance recClosed_persistent (γ : BNames) : Persistent (recClosed (GF := GF) �
 theorem recTokD_valid (γ : BNames) (dq dq' : DFrac) (b b' : Bool) :
     recTokD (GF := GF) γ dq b ∗ recTokD γ dq' b' ⊢ ⌜✓ (dq • dq') ∧ b = b'⌝ := by
   unfold recTokD
-  iintro ⟨⟨%gm, %gc, %gt, %t, %gk, %gic, #Hn, #Ht, Hk⟩, ⟨%gm', %gc', %gt', %t', %gk', %gic', #Hn', #Ht', Hk'⟩⟩
+  iintro ⟨⟨%gm, %gc, %gt, %t, %gk, %gic, %gout, #Hn, #Ht, Hk⟩, ⟨%gm', %gc', %gt', %t', %gk', %gic', %gout', #Hn', #Ht', Hk'⟩⟩
   icombine Hn Hn' gives %Hag
   simp only [Prod.mk.injEq] at Hag
   obtain ⟨-, rfl, rfl, rfl⟩ := Hag
   icombine Ht Ht' gives %Hag'
   simp only [Prod.mk.injEq] at Hag'
-  obtain ⟨-, -, rfl, -⟩ := Hag'
+  obtain ⟨-, -, rfl, -, -⟩ := Hag'
   iapply dghostVar_valid_2 gk b dq b' dq' $$ Hk Hk'
 
 /-- The stop's half and the whole token exclude each other. -/
@@ -1914,30 +2017,30 @@ theorem recTokF_recClosed (γ : BNames) : recTokF (GF := GF) γ ∗ recClosed γ
 /-- The whole token is the stop's two halves. -/
 theorem recTokF_halves (γ : BNames) : recTokF (GF := GF) γ ⊢ recTok γ ∗ recTok γ := by
   unfold recTokF recTok recTokD
-  iintro ⟨%gm, %gc, %gt, %t, %gk, %gic, #Hn, #Ht, Hk⟩
+  iintro ⟨%gm, %gc, %gt, %t, %gk, %gic, %gout, #Hn, #Ht, Hk⟩
   have h := dghostVar_split (GF := GF) gk false (DFrac.own (1 : Qp).half) (DFrac.own (1 : Qp).half)
   rw [DFrac.op_own, Qp.half_add_half] at h
   icases h $$ Hk with ⟨Hk1, Hk2⟩
   isplitl [Hk1]
-  · iexists gm, gc, gt, t, gk, gic
+  · iexists gm, gc, gt, t, gk, gic, gout
     iframe Hn Ht Hk1
-  · iexists gm, gc, gt, t, gk, gic
+  · iexists gm, gc, gt, t, gk, gic, gout
     iframe Hn Ht Hk2
 
 /-- (T1) **`Close`'s commit**: the stop's two halves, flipped to `true` and discarded, give the closed witness. -/
 theorem recTok_close (γ : BNames) : recTok (GF := GF) γ ∗ recTok γ ⊢ |==> recClosed γ := by
   unfold recTok recClosed recTokD
-  iintro ⟨⟨%gm, %gc, %gt, %t, %gk, %gic, #Hn, #Ht, Hk⟩, ⟨%gm', %gc', %gt', %t', %gk', %gic', #Hn', #Ht', Hk'⟩⟩
+  iintro ⟨⟨%gm, %gc, %gt, %t, %gk, %gic, %gout, #Hn, #Ht, Hk⟩, ⟨%gm', %gc', %gt', %t', %gk', %gic', %gout', #Hn', #Ht', Hk'⟩⟩
   icombine Hn Hn' gives %Hag
   simp only [Prod.mk.injEq] at Hag
   obtain ⟨-, rfl, rfl, rfl⟩ := Hag
   icombine Ht Ht' gives %Hag'
   simp only [Prod.mk.injEq] at Hag'
-  obtain ⟨-, -, rfl, -⟩ := Hag'
+  obtain ⟨-, -, rfl, -, -⟩ := Hag'
   imod dghostVar_update_halves true gk false false $$ Hk Hk' with ⟨Hk, -⟩
   imod dghostVar_persist gk (1 : Qp).half true $$ Hk with #Hk
   imodintro
-  iexists gm, gc, gt, t, gk, gic
+  iexists gm, gc, gt, t, gk, gic, gout
   iframe Hn Ht Hk
 
 /-- **A registration's entry** at the commit count `c` and the committed data `Dc`, of the
@@ -2040,12 +2143,23 @@ open Classical in
 resource, with an explicit image certificate `IC S` of the new committed data `S`): the fallback becomes the old
 committed data unless the commit kept it, the committed data the new one. The opener supplies it (`newFileM`'s
 crash case), and the commit invariant keeps it (`cmtInvKc`). -/
-def kbStepI (KB : Data → Data → IProp GF) (IC : Data → IProp GF) : IProp GF :=
-  iprop(□ ∀ (Dl Dn S : Data), KB Dl Dn -∗ □ IC S ==∗ KB (if S = Dn then Dl else Dn) S)
+def kbStepI (KB : Data → Data → IProp GF) (IC : Data → Data → IProp GF) : IProp GF :=
+  iprop(□ ∀ (Dl Dn S : Data), KB Dl Dn -∗ □ IC Dn S ==∗ KB (if S = Dn then Dl else Dn) S)
 
-instance kbStepI_persistent (KB : Data → Data → IProp GF) (IC : Data → IProp GF) :
+instance kbStepI_persistent (KB : Data → Data → IProp GF) (IC : Data → Data → IProp GF) :
     Persistent (kbStepI KB IC) := by
   unfold kbStepI; infer_instance
+
+/-- (d6 (3b), 2026-12-07) **The payload's resync after a commit**: once the commit's data `Dn` is durable (the record
+resynced to `(Dn, Dn)` by the batch transaction's live writer, `dbCrashKeep_syncTx`), the payload at `(Dl, Dn)` becomes
+the payload at `(Dn, Dn)`, with the client's persistent output `Out Dn`. The opener supplies it, the commit invariant
+keeps it. -/
+def kbSyncI (KB : Data → Data → IProp GF) (Out : Data → IProp GF) : IProp GF :=
+  iprop(□ ∀ (Dl Dn : Data), KB Dl Dn ==∗ KB Dn Dn ∗ □ Out Dn)
+
+instance kbSyncI_persistent (KB : Data → Data → IProp GF) (Out : Data → IProp GF) :
+    Persistent (kbSyncI KB Out) := by
+  unfold kbSyncI; infer_instance
 
 /-- (B1, 2026-12-05, d6 §13.4) **The batch lock's inputs at `S` with the deleted entries' view `X` named**
 (`obsIn`'s existential opened, `obsIn_eq`). -/
@@ -2073,56 +2187,77 @@ and a commit point derives it from a frame that splits into the inputs and a res
 and the inputs consumed, `kbIcLawOld`'s text with `obsIn ∨ obsInW` on the left; (W-real), 2026-12-05, deleted
 `obsInW`, the inputs at an `Unlock` window's commit point, since the window's commit applies the caller's wand for
 real and its frame holds `W`.) -/
-def kbIcLaw (γ : BNames) (P : BParams) (W Pk : IProp GF) (IC : Data → IProp GF) : IProp GF :=
-  iprop(□ ∀ (S : Data) (X : VData), obsInX γ P W Pk S X -∗
-    |={(⊤ \ ↑γ.db.ns) \ ↑cmtN}=> obsInX γ P W Pk S X ∗ □ IC S)
+def kbIcLaw (γ : BNames) (P : BParams) (W Pk : IProp GF) (KB : Data → Data → IProp GF)
+    (IC : Data → Data → IProp GF) : IProp GF :=
+  iprop(□ ∀ (Dl Dn S : Data) (X : VData), KB Dl Dn -∗ obsInX γ P W Pk S X -∗
+    |={(⊤ \ ↑γ.db.ns) \ ↑cmtN}=> KB Dl Dn ∗ obsInX γ P W Pk S X ∗ □ IC Dn S)
 
-instance kbIcLaw_persistent (γ : BNames) (P : BParams) (W Pk : IProp GF) (IC : Data → IProp GF) :
-    Persistent (kbIcLaw γ P W Pk IC) := by
+instance kbIcLaw_persistent (γ : BNames) (P : BParams) (W Pk : IProp GF) (KB : Data → Data → IProp GF)
+    (IC : Data → Data → IProp GF) :
+    Persistent (kbIcLaw γ P W Pk KB IC) := by
   unfold kbIcLaw; infer_instance
+
+/-- (d6 (3b)) **A unary producer lifts**: the certificate law in its form before d6 (3b) (the certificate of `S`
+alone, the payload not seen) proves the law at `fun _ S => IC S`, at any payload. -/
+theorem kbIcLaw_lift (γ : BNames) (P : BParams) (W Pk : IProp GF) (KB : Data → Data → IProp GF)
+    (IC : Data → IProp GF) :
+    iprop(□ ∀ (S : Data) (X : VData), obsInX (GF := GF) γ P W Pk S X -∗
+      |={(⊤ \ ↑γ.db.ns) \ ↑cmtN}=> obsInX γ P W Pk S X ∗ □ IC S) ⊢
+      kbIcLaw γ P W Pk KB (fun _ S => IC S) := by
+  iintro #Hl
+  iunfold kbIcLaw
+  iintro !> %Dl %Dn %S %X HK Ho
+  imod Hl $$ %S %X Ho with ⟨Ho, #Hic⟩
+  imodintro
+  iframe HK Ho Hic
 
 /-- (B1) **The client law in its form before B1** (without its `obsInW` disjunct, which (W-real) deleted): the
 inputs at `S` give the certificate with no update. It implies the law (`kbIcLaw_old_new`), so a proof of it is a
 proof of the law. -/
-def kbIcLawOld (γ : BNames) (P : BParams) (W Pk : IProp GF) (IC : Data → IProp GF) : IProp GF :=
-  iprop(□ ∀ S : Data, obsIn γ P W Pk S -∗ □ IC S)
+def kbIcLawOld (γ : BNames) (P : BParams) (W Pk : IProp GF) (KB : Data → Data → IProp GF)
+    (IC : Data → Data → IProp GF) : IProp GF :=
+  iprop(□ ∀ (Dl Dn S : Data), KB Dl Dn -∗ obsIn γ P W Pk S -∗ □ IC Dn S)
 
-instance kbIcLawOld_persistent (γ : BNames) (P : BParams) (W Pk : IProp GF) (IC : Data → IProp GF) :
-    Persistent (kbIcLawOld γ P W Pk IC) := by
+instance kbIcLawOld_persistent (γ : BNames) (P : BParams) (W Pk : IProp GF) (KB : Data → Data → IProp GF)
+    (IC : Data → Data → IProp GF) :
+    Persistent (kbIcLawOld γ P W Pk KB IC) := by
   unfold kbIcLawOld; infer_instance
 
 /-- (B1) **The old law implies the new**: from `obsInX`, `obsIn` by `obsIn_eq`, the certificate by the old law, the
 inputs kept since the certificate is persistent. -/
-theorem kbIcLaw_old_new (γ : BNames) (P : BParams) (W Pk : IProp GF) (IC : Data → IProp GF) :
-    kbIcLawOld (GF := GF) γ P W Pk IC ⊢ kbIcLaw γ P W Pk IC := by
-  have h : ∀ (S : Data) (X : VData),
-      kbIcLawOld (GF := GF) γ P W Pk IC ∗ obsInX γ P W Pk S X ⊢ □ IC S := by
-    intro S X
-    iintro ⟨#Hl, Ho⟩
+theorem kbIcLaw_old_new (γ : BNames) (P : BParams) (W Pk : IProp GF) (KB : Data → Data → IProp GF)
+    (IC : Data → Data → IProp GF) :
+    kbIcLawOld (GF := GF) γ P W Pk KB IC ⊢ kbIcLaw γ P W Pk KB IC := by
+  have h : ∀ (Dl Dn S : Data) (X : VData),
+      kbIcLawOld (GF := GF) γ P W Pk KB IC ∗ (KB Dl Dn ∗ obsInX γ P W Pk S X) ⊢ □ IC Dn S := by
+    intro Dl Dn S X
+    iintro ⟨#Hl, HK, Ho⟩
     ihave Ho := (obsIn_eq γ P W Pk S).2 $$ [Ho]
     · iexists X; iexact Ho
     iunfold kbIcLawOld at Hl
     icases Hl with #Hl
-    iapply Hl $$ %S Ho
+    iapply Hl $$ %Dl %Dn %S HK Ho
   iintro #Hl
   iunfold kbIcLaw
-  iintro !> %S %X Ho
-  ihave Hr := persistent_entails_left (h S X) $$ [Hl Ho]
+  iintro !> %Dl %Dn %S %X HK Ho
+  ihave Hr := persistent_entails_left (h Dl Dn S X) $$ [Hl HK Ho]
   · isplitl []
     · iexact Hl
-    · iexact Ho
-  icases Hr with ⟨⟨_, Ho⟩, #Hic⟩
+    · iframe HK Ho
+  icases Hr with ⟨⟨_, HK, Ho⟩, #Hic⟩
   imodintro
-  iframe Ho Hic
+  iframe HK Ho Hic
 
 /-- **The backend's mode** (G1): `plain` (today's: `dbHalf` in the commit invariant), or `crash i0 KB`: bbolt's
 crash record of the file `i0` holds the half, with the client's payload `KB Dl Dn`: timeless (the invariant's
 content is opened under a later), with its step law, at the program's later credits (the crash laws'); and the
 name `γt` of the token that closes the commit invariant on its crashed side (`cmtInvKc`; K-10: the generation's
-crash handler holds it, the caller chooses the name). -/
+crash handler holds it, the caller chooses the name). (d6 (3b), 2026-12-07) The certificate `IC Dn S` relational, and
+the client's sync output `Out` (`kbSyncI`) saved at `gout`. -/
 inductive BMode (hlc : HasLC) (GF : BundledGFunctors) where
   | plain : BMode hlc GF
-  | crash (i0 : Fs.Ino) (KB : Data → Data → IProp GF) (IC : Data → IProp GF) (gic : GName) (γt : GName)
+  | crash (i0 : Fs.Ino) (KB : Data → Data → IProp GF) (IC : Data → Data → IProp GF) (Out : Data → IProp GF)
+      (gic gout : GName) (γt : GName)
       (hlc_eq : hlc = HasLC.hasLC) (hKBt : ∀ Dl Dn, Timeless (KB Dl Dn)) : BMode hlc GF
 
 /-- **The commit invariant's content in crash mode**: the record at the committed data `Dc` (fallback `Dl`) with
@@ -2142,19 +2277,22 @@ def cmtBodyK (γ : BNames) (P : BParams) (W Pk : IProp GF) (i0 : Fs.Ino) (KB : D
 the invariant on the crashed side; every opener in the generation refutes that side with `notCrashed` (the commit
 points through bbolt's crash-aware updates, `ncAU true`; the ghost steps as `|NC=>` updates). -/
 def cmtInvKc (γ : BNames) (P : BParams) (W Pk : IProp GF) (i0 : Fs.Ino) (KB : Data → Data → IProp GF)
-    (IC : Data → IProp GF) (gic : GName) (γt : GName) : IProp GF :=
-  iprop(kbStepI KB IC ∗ kbIcLaw γ P W Pk IC ∗ bModeGic γ gic ∗ savedPredOwn gic DFrac.discard IC ∗
+    (IC : Data → Data → IProp GF) (Out : Data → IProp GF) (gic gout : GName) (γt : GName) : IProp GF :=
+  iprop(kbStepI KB IC ∗ kbSyncI KB Out ∗ kbIcLaw γ P W Pk KB IC ∗
+    bModeGic γ gic ∗ savedPredOwn gic DFrac.discard (fun p : Data × Data => IC p.1 p.2) ∗
+    bModeGout γ gout ∗ savedPredOwn gout DFrac.discard Out ∗
     inv cmtN iprop(cmtBodyK γ P W Pk i0 KB γt ∨ (crashed ∗ token γt)))
 
 instance cmtInvKc_persistent (γ : BNames) (P : BParams) (W Pk : IProp GF) (i0 : Fs.Ino)
-    (KB : Data → Data → IProp GF) (IC : Data → IProp GF) (gic : GName) (γt : GName) :
-    Persistent (cmtInvKc (GF := GF) γ P W Pk i0 KB IC gic γt) := by
+    (KB : Data → Data → IProp GF) (IC : Data → Data → IProp GF) (Out : Data → IProp GF) (gic gout : GName)
+    (γt : GName) :
+    Persistent (cmtInvKc (GF := GF) γ P W Pk i0 KB IC Out gic gout γt) := by
   unfold cmtInvKc; infer_instance
 
 /-- **The commit invariant in the mode `md`** (G1). -/
 def cmtInvM (γ : BNames) (P : BParams) (W Pk : IProp GF) : BMode hlc GF → IProp GF
   | .plain => cmtInv γ P W Pk
-  | .crash i0 KB IC gic γt _ _ => cmtInvKc γ P W Pk i0 KB IC gic γt
+  | .crash i0 KB IC Out gic gout γt _ _ => cmtInvKc γ P W Pk i0 KB IC Out gic gout γt
 
 instance cmtInvM_persistent (γ : BNames) (P : BParams) (W Pk : IProp GF) (md : BMode hlc GF) :
     Persistent (cmtInvM γ P W Pk md) := by
@@ -2163,55 +2301,72 @@ instance cmtInvM_persistent (γ : BNames) (P : BParams) (W Pk : IProp GF) (md : 
 /-- (G1 (β)) **The mode's tag**: `none` plain, the file `i0` in crash mode. -/
 def BMode.tagOf : BMode hlc GF → Option Fs.Ino
   | .plain => none
-  | .crash i0 _ _ _ _ _ _ => some i0
+  | .crash i0 _ _ _ _ _ _ _ _ => some i0
 
 /-- (K-16) **The mode's certificate predicate's name** (`bModeGic`): the crash mode's `gic`; in plain mode the
 default `g` (the constructor passes the record token's name: nothing reads it). -/
 def BMode.gicOr : BMode hlc GF → GName → GName
   | .plain, g => g
-  | .crash _ _ _ gic _ _ _, _ => gic
+  | .crash _ _ _ _ gic _ _ _ _, _ => gic
+
+/-- (d6 (3b)) **The mode's sync output's name** (`bModeGout`): the crash mode's `gout`; in plain mode the default `g`
+(nothing reads it). -/
+def BMode.goutOr : BMode hlc GF → GName → GName
+  | .plain, g => g
+  | .crash _ _ _ _ _ gout _ _ _, _ => gout
 
 /-- (K-15; B1, 2026-12-05, d6 §13.4) **A commit point's certificate input in crash mode**, for the new committed data
 `S` with the frame `F`: either the frame splits into the batch lock's inputs at `S` (with the deleted entries' view
 `X` named, `obsInX`) and a rest `R`, both ways (the commit point applies the client law `kbIcLaw` to the inputs, which
 gives them back, and puts the frame together again), or the certificate itself. -/
-def certK (γ : BNames) (P : BParams) (W Pk : IProp GF) (F : IProp GF) (S : Data) (IC : Data → IProp GF) :
-    IProp GF :=
+def certK (γ : BNames) (P : BParams) (W Pk : IProp GF) (F : IProp GF) (Dn S : Data)
+    (IC : Data → Data → IProp GF) : IProp GF :=
   iprop((∃ (X : VData) (R : IProp GF),
-      ⌜(F ⊢ obsInX γ P W Pk S X ∗ R) ∧ (obsInX γ P W Pk S X ∗ R ⊢ F)⌝) ∨ □ IC S)
+      ⌜(F ⊢ obsInX γ P W Pk S X ∗ R) ∧ (obsInX γ P W Pk S X ∗ R ⊢ F)⌝) ∨ □ IC Dn S)
 
-/-- (K-15; B1) The certificate of `S` from the client law and a commit point's certificate input, the frame kept: an
-update at the commit point's mask. -/
-theorem certK_get (γ : BNames) (P : BParams) (W Pk : IProp GF) (F : IProp GF) (S : Data)
-    (IC : Data → IProp GF) :
-    kbIcLaw (GF := GF) γ P W Pk IC ∗ certK γ P W Pk F S IC ∗ F ={(⊤ \ ↑γ.db.ns) \ ↑cmtN}=∗ F ∗ □ IC S := by
-  iintro ⟨#Hl, Hc, HF⟩
+/-- (K-15; B1) The certificate of `S` from the client law and a commit point's certificate input, the frame and the
+payload kept: an update at the commit point's mask. -/
+theorem certK_get (γ : BNames) (P : BParams) (W Pk : IProp GF) (F : IProp GF) (KB : Data → Data → IProp GF)
+    (Dl Dn S : Data) (IC : Data → Data → IProp GF) :
+    kbIcLaw (GF := GF) γ P W Pk KB IC ∗ certK γ P W Pk F Dn S IC ∗ KB Dl Dn ∗ F ={(⊤ \ ↑γ.db.ns) \ ↑cmtN}=∗
+      KB Dl Dn ∗ F ∗ □ IC Dn S := by
+  iintro ⟨#Hl, Hc, HK, HF⟩
   unfold certK
   icases Hc with (⟨%X, %R, %Hs⟩ | #Hic)
   · ihave HF := Hs.1 $$ HF
     icases HF with ⟨Ho, HR⟩
     iunfold kbIcLaw at Hl
     icases Hl with #Hl
-    ihave Hu := Hl $$ %S %X Ho
-    imod Hu with ⟨Ho, #Hic⟩
+    ihave Hu := Hl $$ %Dl %Dn %S %X HK Ho
+    imod Hu with ⟨HK, Ho, #Hic⟩
     imodintro
-    iframe Hic
+    iframe Hic HK
     iapply Hs.2
     iframe
   · imodintro
-    iframe HF Hic
+    iframe HK HF Hic
 
 /-- (K-15) **What the opener's fresh-names update gives beyond `W γ ∗ Pk γ ∗ K γ`, in the mode `md`**: nothing in
 plain mode, the client law of the certificate at the backend's names in crash mode (`cmtInvKc` keeps it). -/
 def kbIcM (P : BParams) (W Pk : BNames → IProp GF) (md : BMode hlc GF) (γ : BNames) : IProp GF :=
   match md with
   | .plain => iprop(emp)
-  | .crash _ _ IC _ _ _ _ => kbIcLaw γ P (W γ) (Pk γ) IC
+  | .crash _ KB IC _ _ _ _ _ _ => kbIcLaw γ P (W γ) (Pk γ) KB IC
 
-/-- (K-15) **A commit point's certificate input in the mode `md`**: nothing in plain mode, `certK` in crash mode. -/
-def cmtCert (γ : BNames) (P : BParams) (W Pk : IProp GF) (F : IProp GF) (S : Data) : BMode hlc GF → IProp GF
+/-- (K-15) **A commit point's certificate input in the mode `md`**: nothing in plain mode, `certK` in crash mode, at
+the committed data `Dn` the commit starts from (d6 (3b)). -/
+def cmtCert (γ : BNames) (P : BParams) (W Pk : IProp GF) (F : IProp GF) (Dn S : Data) : BMode hlc GF → IProp GF
   | .plain => iprop(True)
-  | .crash _ _ IC _ _ _ _ => certK γ P W Pk F S IC
+  | .crash _ _ IC _ _ _ _ _ _ => certK γ P W Pk F Dn S IC
+
+/-- (d6 (3b), 2026-12-07) **The data `D` synced, as the backend's mode says** (persistent): nothing at the plain tag;
+the client's output `Out D` in crash mode (`kbSyncI`), at the output saved at the tag's `gout`. -/
+def bSynced (γ : BNames) (D : Data) : IProp GF :=
+  iprop(bModeTag γ none ∨ ∃ (gout : GName) (Out : Data → IProp GF),
+    bModeGout γ gout ∗ savedPredOwn gout DFrac.discard Out ∗ □ Out D)
+
+instance bSynced_persistent (γ : BNames) (D : Data) : Persistent (bSynced (GF := GF) γ D) := by
+  unfold bSynced; infer_instance
 
 /-- **What a stopping commit hands out at the mode tag `t`** (G1 (β): the tag, not the mode): the commit invariant's half at the closed data
 (plain: `Close` closes bbolt with it), or the record's token (crash: the record stays in the invariant, `Close`

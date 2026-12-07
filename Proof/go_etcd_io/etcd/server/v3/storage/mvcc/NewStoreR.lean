@@ -511,7 +511,7 @@ theorem mvcc.NewStore.wp_proofR
   (try wp_auto)
   -- `s.b.ForceCommit()`
   ihave #Hrq0 := mvcc.storeReq_true (GF := GF) γ
-  wp_apply HForce $$ %iprop(True) %iprop(True) [$Hrt1 $Hwt2] as ⟨Hrt1, -⟩
+  wp_apply HForce $$ %iprop(True) %(fun _ : backend.Data => iprop(True)) [$Hrt1 $Hwt2] as ⟨Hrt1, -⟩
   · iframe #
   ispecialize Hrts $$ Hrt1
   (try wp_auto)
