@@ -25405,3 +25405,44 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   `levelTok γo.lvl ∗`, outside the disjunction (every exit gives it back); the header says so. `server.defrag` passes
   `Open`'s right and gets it back for `tmpdb.Sync()`.
 - **Decision.** OK: coordinator-E #88 7473772959.
+
+## 2026-12-07: `ForceCommit.spec`, `KV.Commit.contract` and the backend's crash mode cannot say what a forced commit synced (d6 (3b) step 3, #84)
+
+- **Spec.** `backend.backend.ForceCommit.spec` (`Spec/go_etcd_io/etcd/server/v3/storage/backend/backend__ForceCommit.lean`);
+  `KV.Commit.contract` (`Spec/go_etcd_io/etcd/server/v3/storage/mvcc/Api.lean`, a component of `isKV`, so of `isMvcc`), with
+  the sealed `storageReqD`/`storageSynced` beside `storageReq`; the backend API (`InvBackend.lean`, importable in
+  `etc/api/backend.txt`): `BMode.crash`, `bModeTag`/`bModeGic` (a fourth component, `bModeGout`), `kbStepI`, `kbSyncI` (new),
+  `kbIcLaw` (`kbIcLawOld`, `kbIcLaw_old_new`, `kbIcLaw_lift` new), `certK`/`certK_get`, `kbIcM`, `cmtCert`, `cmtInvKc`,
+  `hooksReqD`/`commitReqD`/`bSynced` (new), `commitReqD_of_commitReq`, `hooksReqD_of_hooksReq` (new). SpecPlan: `beReq`
+  (`SpecPlan/Spec/go_etcd_io/etcd/server/v3/storage/backend/Api.lean`) already hands the per-call step the committed image;
+  the relational request moves `ForceCommit.spec` toward it.
+- **Defect.** (a) The snapshot (`EtcdServer.snapshot`, `server.go:2142-2160`: `KV().Commit()`, then `SaveSnap`) needs
+  `ai ≤ idx D` for the data `D` the commit synced. `commitReq`'s post (`hooksReq`'s, so `ForceCommit.spec`'s and
+  `KV.Commit.contract`'s) is a fixed `Y : IProp`, with no access to the data the commit commits, which the hook
+  (`OnPreCommitUnsafe`, saving `consistentIndex`) has just written. (b) Nothing gives the client of a crash-mode backend
+  anything about a commit's durability: the payload `KB Dl Dn` keeps the fallback `Dl` after the commit returned, so no
+  floor can be raised (`srvKB`'s). (c) The payload's step must see the previous committed data (the floor's monotone step):
+  `IC S` becomes `IC Dn S`, and the certificate law sees `KB`.
+- **Evidence.** `server.go:2121-2160`, `mvcc/kvstore.go:286-290`, `backend.go:380-382`, `batch_tx.go:281-306,381-384`,
+  `storage/hooks.go:45-54`, `cindex.go:142-150`; `/shared/tmp/coord-03/3b-step3-texts.md` §0, §1 (branch `coord03-notes`,
+  `notes/coord03/d6-3b-step3-texts.md`), `/shared/tmp/coord-03/d6-3b-plan.md` §1, §3 (i)-(ii).
+- **Change.** `ForceCommit.spec` before:
+  `∀ … (X Y : IProp GF), {{ … ∗ X ∗ commitReq γ P Pk b X Y }} b.ForceCommit() {{ RET #(); bOpen γ qo ∗ Y }}`;
+  after: `∀ … (X : IProp GF) (Y : Data → IProp GF), {{ … ∗ X ∗ commitReqD γ P Pk b X Y }} b.ForceCommit()
+  {{ RET #(); bOpen γ qo ∗ ∃ D : Data, Y D ∗ bSynced γ D }}`, with `commitReqD … X Y := □ (X -∗ ∀ D, Y D) ∨ ∃ t h,
+  bF "batchTx" b ↦□ t ∗ bF "hooks" b ↦□ h ∗ hooksReqD γ P Pk b t h X Y` (`hooksReqD`: `hooksReq` whose post is
+  `Y st'.S`, the data the hook leaves) and `bSynced γ D := bModeTag γ none ∨ ∃ gout Out, bModeGout γ gout ∗
+  savedPredOwn gout DFrac.discard Out ∗ □ Out D`. `KV.Commit.contract` before: `∀ γ q B (Pk X Y : IProp GF), {{ … ∗ X ∗
+  storageReq B Pk X Y }} Commit() {{ RET #(); mvccReaders γ 1 ∗ mvccBackend γ q B Pk ∗ Y }}`; after: `(Y : backend.Data →
+  IProp GF)`, pre `storageReqD B Pk X Y`, post `… ∗ ∃ D : backend.Data, Y D ∗ storageSynced B D`. Both imply the old forms
+  (`Y := fun _ => Y0`, `commitReqD_of_commitReq`/`storageReqD_of_storageReq`, the synced part dropped). Backend API:
+  `BMode.crash i0 KB (IC : Data → IProp GF) gic γt …` becomes `BMode.crash i0 KB (IC : Data → Data → IProp GF)
+  (Out : Data → IProp GF) gic gout γt …`; the tag's value `(t, gk, gic)` becomes `(t, gk, gic, gout)` (`bModeGout` new);
+  `kbStepI KB IC := □ ∀ Dl Dn S, KB Dl Dn -∗ □ IC S ==∗ KB (if S = Dn then Dl else Dn) S` becomes `… -∗ □ IC Dn S ==∗ …`;
+  new `kbSyncI KB Out := □ ∀ Dl Dn, KB Dl Dn ==∗ KB Dn Dn ∗ □ Out Dn`; `kbIcLaw γ P W Pk IC := □ ∀ S X, obsInX … S X -∗
+  |={…}=> obsInX … S X ∗ □ IC S` becomes `kbIcLaw γ P W Pk KB IC := □ ∀ Dl Dn S X, KB Dl Dn -∗ obsInX … S X -∗ |={…}=>
+  KB Dl Dn ∗ obsInX … S X ∗ □ IC Dn S` (unary producers lift by `kbIcLaw_lift`); `certK`'s right disjunct `□ IC S` becomes
+  `□ IC Dn S`; `cmtInvKc` gains `kbSyncI KB Out ∗ bModeGout γ gout ∗ savedPredOwn gout DFrac.discard Out`. Every crash-mode
+  commit resyncs the record and the payload to `(S, S)` once bbolt's commit has synced; `ForceCommit` returns the output.
+- **Decision.** Coordinator-E #84 (OK to step 3's texts, with `bModeGout`, one law `kbIcLaw` with `kbIcLaw_lift`, and
+  `ForceCommit.spec`/`KV.Commit.contract` changed in place).
