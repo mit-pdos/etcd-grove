@@ -148,7 +148,7 @@ theorem wp_NodeT [HasExt clockExt] [HasExt reflectExt] : Node.specT (GF := GF) (
     nodeKeepWrite_pending_law_holds
 
 /-- The kv Node, linked (`wp_NodeT` with no extension). -/
-theorem wp_Node [HasExt reflectExt] : Node.spec (GF := GF) (hG := hG) :=
+theorem wp_Node [HasExt clockExt] [HasExt reflectExt] : Node.spec (GF := GF) (hG := hG) :=
   fun G c addr eps epsL => wp_NodeT G (fun _ => iprop(True)) (fun _ _ => by iintro -; imodintro; itrivial)
     c addr eps epsL
 

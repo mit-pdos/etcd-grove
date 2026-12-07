@@ -248,7 +248,7 @@ theorem etcd_authenticateHandlerOkMd [HasExt clockExt] (p s : Loc) (E : apply.AE
 /-- **etcd's `Authenticate`, as the service runs it, with auth on at `γa`** (`grpcHandlerOwnOk` at the plain
 `etcdAuthenticateSpec`; C1's A5): `etcd_authenticateHandlerOkMd`'s, at the plain spec, every error's `Ψe` given
 (`etcdAuthenticateSpecWMd_of`, `grpcHandlerOwnOkMd_spec_mono`; #84 part 2 (a3)). -/
-theorem etcd_authenticateHandlerOk (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
+theorem etcd_authenticateHandlerOk [HasExt clockExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
     (γa : auth.AuthNames) (hγa : E.authMode = .on γa) (ast : GoInterfaceOk) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
