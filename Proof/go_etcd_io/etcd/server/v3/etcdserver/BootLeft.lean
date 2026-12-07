@@ -301,6 +301,16 @@ theorem wal.bootRes_bootResLeftD [go.Semantics] [go_etcd_io.etcd.server.v3.etcds
   · ipureintro; exact hw
   iapply memberAreasFresh_left $$ Ha
 
+namespace bkImage
+
+/-- (hF0e, #84 7467838421 T1; hNS H3, 2026-12-07: moved down here from dist/crash's `BackendKeep.lean`, beside `dbLeft`, for the first-start contract's law (O3)) **`CreateMetaBucket`'s data, or none**: what a first start's backend commits from its
+open to `wal.Create`'s success (`bootstrap.go:103`→`:233`; the pre-commit hook writes nothing at index 0, defrag is
+off). -/
+def bkPreImage (D : backend.Data) : Prop :=
+  D = ∅ ∨ D = (∅ : backend.Data).insert go_etcd_io.etcd.server.v3.storage.schema.metaName ∅
+
+end bkImage
+
 end defs
 
 end EtcdGrove
