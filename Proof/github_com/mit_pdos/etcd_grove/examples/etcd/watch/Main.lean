@@ -55,7 +55,7 @@ public import Proof.go_etcd_io.etcd.cache.v3.Cache__watchEvents
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.watch.Served
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.OnceUpTo
 public import Proof.github_com.mit_pdos.etcd_grove.PkgInitMemo
-public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Boot
+public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.BootKV
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Served
 
 @[expose] public section

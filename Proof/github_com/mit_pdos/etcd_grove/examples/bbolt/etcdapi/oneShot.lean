@@ -227,7 +227,7 @@ theorem oneShot.wp_proof (wp_dial : dial.spec (GF := GF) (hG := hG))
         with ⟨%tok, %Htokf, Hw, Hhc, Hf⟩
       unfold tokFresh
       icases Hf with ⟨-, #Htc, HlpR, HlpC, Hund, HrecT, Hunrec⟩
-      imod tok_askCommit tok t _ $$ [$Hund $Htc] with #Hac
+      imod tok_askCommit tok t _ (txnKeepsFits_of_opOk t Hops) $$ [$Hund $Htc] with #Hac
       imodintro
       iexists tok
       isplitr

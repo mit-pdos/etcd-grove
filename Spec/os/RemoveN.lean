@@ -47,7 +47,8 @@ abbrev os.Remove.specFileSncN : Prop :=
       osAUnc (osNames j N (DFrac.own r) h) (rmFileOutN j N b i h (DFrac.own r)) Q }}
     (App (Val (@! os.Remove)) (Val #(child d b)))
   {{ (err : GoInterface), RET #err; osPathS R d dq j ∗ osCallPerm (callKey R d) qc ∗
-      ∃ o, ⌜err = interface.nil → o.isSome⌝ ∗ Q o ∗ rmFileOutN j N b i h (DFrac.own q) o }}
+      ∃ o, ⌜(err = interface.nil → o.isSome) ∧ (FsNoErrAt (child d b) → err = interface.nil)⌝ ∗ Q o ∗
+        rmFileOutN j N b i h (DFrac.own q) o }}
 
 /-- `specFileSncN` with `os`'s package fact and, in the post, the error one `fmt` formats
 (`fmtErrorOkOrNil`, as `Spec/os/Remove.lean`'s `specFileSnc`): what a caller returning `Remove`'s error
@@ -61,7 +62,8 @@ abbrev os.Remove.specFileSncNFmt : Prop :=
       osAUnc (osNames j N (DFrac.own r) h) (rmFileOutN j N b i h (DFrac.own r)) Q }}
     (App (Val (@! os.Remove)) (Val #(child d b)))
   {{ (err : GoInterface), RET #err; fmtErrorOkOrNil err ∗ osPathS R d dq j ∗ osCallPerm (callKey R d) qc ∗
-      ∃ o, ⌜err = interface.nil → o.isSome⌝ ∗ Q o ∗ rmFileOutN j N b i h (DFrac.own q) o }}
+      ∃ o, ⌜(err = interface.nil → o.isSome) ∧ (FsNoErrAt (child d b) → err = interface.nil)⌝ ∗ Q o ∗
+        rmFileOutN j N b i h (DFrac.own q) o }}
 
 end spec
 

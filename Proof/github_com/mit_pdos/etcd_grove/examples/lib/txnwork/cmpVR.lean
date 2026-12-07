@@ -6,8 +6,8 @@ The proof of `cmpVR`: field by field.
 module
 
 public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.cmpVR
-public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.cmpStr
 public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.cmpInt
+public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.cmpStr
 
 @[expose] public section
 
@@ -29,14 +29,17 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Assumptions]
 
-theorem cmpVR.wp_proof (wp_cmpStr : cmpStr.spec (GF := GF) (hG := hG))
-    (wp_cmpInt : cmpInt.spec (GF := GF) (hG := hG)) :
+theorem cmpVR.wp_proof (wp_cmpInt : cmpInt.spec (GF := GF) (hG := hG)) (wp_cmpStr : cmpStr.spec (GF := GF) (hG := hG)) :
     cmpVR.spec (GF := GF) (hG := hG) := by
   intro a b
   wp_start
   simp only [cmpVRO, compareLex, cmpOn]
   wp_auto
   wp_apply wp_cmpStr
+  wp_if_destruct <;> first
+    | (rw [then_of_ne _ Hif]; iapply HΦ; itrivial)
+    | rw [then_of_eq _ Hif]
+  wp_apply wp_cmpInt
   wp_if_destruct <;> first
     | (rw [then_of_ne _ Hif]; iapply HΦ; itrivial)
     | rw [then_of_eq _ Hif]

@@ -620,7 +620,7 @@ theorem mvcc.watchableStore.progressIfSync.wp_proof
         rw [Hcsw]
         exact mvcc.mem_dedupL.2 (List.mem_filterMap.2 ⟨key, (Hkset key).2 (by rw [Hu]; rfl), Hu⟩)
       ipureintro
-      simp
+      simp [mvcc.api.evRevs]
     iunfold mvcc.notifiedLent at Hwl
     icases Hwl with ⟨Hwl, -⟩
     ihave Hwlog : mvcc.wlogQ γ sync.rfrac σ.Lmu $$ [Hwl Hla]

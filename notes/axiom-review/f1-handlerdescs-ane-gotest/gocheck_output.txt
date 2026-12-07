@@ -1,0 +1,396 @@
+=== RUN   TestGrpcOwnErrors
+    descs_test.go:231: handler returns ErrGRPCAuthNotEnabled                          FailedPrecondition "etcdserver: authentication is not enabled"  <-- description
+    descs_test.go:231: handler returns errors.New(desc)                               Unknown            "etcdserver: authentication is not enabled"  <-- description
+    descs_test.go:231: generated Unimplemented (handler)                              Unimplemented      "method Compact not implemented"
+    descs_test.go:231: unknown service named by the description                       Unimplemented      "unknown service etcdserver: authentication is not enabled"
+    descs_test.go:231: unknown method named by the description                        Unimplemented      "unknown method etcdserver: authentication is not enabled for service etcdserverpb.KV"
+    descs_test.go:231: malformed method name                                          Unimplemented      "malformed method name: \"etcdserver: authentication is not enabled\""
+    descs_test.go:231: request above the server's limit                               ResourceExhausted  "grpc: received message larger than max (4099 vs. 1024)"
+    descs_test.go:231: reply above the client's limit                                 ResourceExhausted  "grpc: received message larger than max (65547 vs. 1024)"
+    descs_test.go:231: context canceled before the call                               Canceled           "context canceled"
+    descs_test.go:231: deadline during the call                                       DeadlineExceeded   "context deadline exceeded"
+    descs_test.go:231: context canceled with a cause                                  Canceled           "context canceled"
+    descs_test.go:231: metadata with the description as a value                       OK                 ""
+    descs_test.go:231: connection refused                                             Unavailable        "connection error: desc = \"transport: Error while dialing: dial tcp 127.0.0.1:39639: connect: connection refused\""
+    descs_test.go:231: closed connection                                              Canceled           "grpc: the client connection is closing"
+    descs_test.go:231: non-gRPC peer: 404 text body                                   Unimplemented      "unexpected HTTP status code received from server: 404 (Not Found); transport: received unexpected content-type \"text/plain\"\ndata: \"etcdserver: authentication is not enabled\""
+    descs_test.go:231: non-gRPC peer writing the trailer itself (outside the model)   FailedPrecondition "etcdserver: authentication is not enabled"  <-- description
+--- PASS: TestGrpcOwnErrors (0.07s)
+=== RUN   TestEtcdSweep
+    descs_test.go:488:     3  disabled | Auth.AuthStatus | OK | 
+    descs_test.go:488:     3  disabled | Auth.Authenticate root | FailedPrecondition | etcdserver: authentication is not enabled  <-- description
+    descs_test.go:488:     3  disabled | Auth.Authenticate unknown | FailedPrecondition | etcdserver: authentication is not enabled  <-- description
+    descs_test.go:488:     3  disabled | Auth.Authenticate wrong pw | FailedPrecondition | etcdserver: authentication is not enabled  <-- description
+    descs_test.go:488:     3  disabled | Auth.RoleAdd empty | InvalidArgument | etcdserver: role name is empty
+    descs_test.go:488:     3  disabled | Auth.RoleAdd | OK | 
+    descs_test.go:488:     3  disabled | Auth.RoleDelete missing | FailedPrecondition | etcdserver: role name not found
+    descs_test.go:488:     3  disabled | Auth.RoleGet | OK | 
+    descs_test.go:488:     3  disabled | Auth.RoleGrantPermission missing | FailedPrecondition | etcdserver: role name not found
+    descs_test.go:488:     3  disabled | Auth.RoleGrantPermission | OK | 
+    descs_test.go:488:     3  disabled | Auth.RoleList | OK | 
+    descs_test.go:488:     3  disabled | Auth.RoleRevokePermission | FailedPrecondition | etcdserver: role name not found
+    descs_test.go:488:     3  disabled | Auth.UserAdd empty | InvalidArgument | etcdserver: user name is empty
+    descs_test.go:488:     3  disabled | Auth.UserAdd existing | FailedPrecondition | etcdserver: user name already exists
+    descs_test.go:488:     3  disabled | Auth.UserAdd | OK | 
+    descs_test.go:488:     3  disabled | Auth.UserChangePassword | FailedPrecondition | etcdserver: user name not found
+    descs_test.go:488:     3  disabled | Auth.UserDelete missing | FailedPrecondition | etcdserver: user name not found
+    descs_test.go:488:     3  disabled | Auth.UserGet | OK | 
+    descs_test.go:488:     3  disabled | Auth.UserGrantRole missing | FailedPrecondition | etcdserver: user name not found
+    descs_test.go:488:     3  disabled | Auth.UserGrantRole | OK | 
+    descs_test.go:488:     3  disabled | Auth.UserList | OK | 
+    descs_test.go:488:     3  disabled | Auth.UserRevokeRole | FailedPrecondition | etcdserver: user name not found
+    descs_test.go:488:     3  disabled | Cluster.MemberList | OK | 
+    descs_test.go:488:     1  disabled | KV.Compact | OK | 
+    descs_test.go:488:     2  disabled | KV.Compact | OutOfRange | etcdserver: mvcc: required revision has been compacted
+    descs_test.go:488:     3  disabled | KV.DeleteRange | OK | 
+    descs_test.go:488:     3  disabled | KV.Put bad lease | NotFound | etcdserver: requested lease not found
+    descs_test.go:488:     3  disabled | KV.Put empty key | InvalidArgument | etcdserver: key is not provided
+    descs_test.go:488:     3  disabled | KV.Put ignore_value missing | InvalidArgument | etcdserver: key not found
+    descs_test.go:488:     3  disabled | KV.Put | OK | 
+    descs_test.go:488:     3  disabled | KV.Range future rev | OutOfRange | etcdserver: mvcc: required revision is a future revision
+    descs_test.go:488:     3  disabled | KV.Range serializable | OK | 
+    descs_test.go:488:     3  disabled | KV.Range | OK | 
+    descs_test.go:488:     3  disabled | KV.Txn dup key | InvalidArgument | etcdserver: duplicate key given in txn request
+    descs_test.go:488:     3  disabled | KV.Txn empty op | InvalidArgument | etcdserver: key not found
+    descs_test.go:488:     3  disabled | KV.Txn too many ops | InvalidArgument | etcdserver: too many operations in txn request
+    descs_test.go:488:     3  disabled | KV.Txn | OK | 
+    descs_test.go:488:     3  disabled | Lease.Grant | OK | 
+    descs_test.go:488:     3  disabled | Lease.Leases | OK | 
+    descs_test.go:488:     3  disabled | Lease.Revoke missing | NotFound | etcdserver: requested lease not found
+    descs_test.go:488:     3  disabled | Lease.TimeToLive missing | OK | 
+    descs_test.go:488:     3  disabled | Maintenance.Alarm | OK | 
+    descs_test.go:488:     3  disabled | Maintenance.Defragment | OK | 
+    descs_test.go:488:     3  disabled | Maintenance.Hash | OK | 
+    descs_test.go:488:     3  disabled | Maintenance.HashKV | OK | 
+    descs_test.go:488:     3  disabled | Maintenance.Status | OK | 
+    descs_test.go:488:     3  disabled+canceled | Auth.AuthStatus | Canceled | context canceled
+    descs_test.go:488:     3  disabled+canceled | Auth.Authenticate root | Canceled | context canceled
+    descs_test.go:488:     3  disabled+canceled | Auth.Authenticate unknown | Canceled | context canceled
+    descs_test.go:488:     3  disabled+canceled | Auth.Authenticate wrong pw | Canceled | context canceled
+    descs_test.go:488:     3  disabled+canceled | Auth.RoleAdd empty | Canceled | context canceled
+    descs_test.go:488:     3  disabled+canceled | Auth.RoleAdd | Canceled | context canceled
+    descs_test.go:488:     3  disabled+canceled | Auth.RoleDelete missing | Canceled | context canceled
+    descs_test.go:488:     3  disabled+canceled | Auth.RoleGet | Canceled | context canceled
+    descs_test.go:488:     3  disabled+canceled | Auth.RoleGrantPermission missing | Canceled | context canceled
+    descs_test.go:488:     3  disabled+canceled | Auth.RoleGrantPermission | Canceled | context canceled
+    descs_test.go:488:     3  disabled+canceled | Auth.RoleList | Canceled | context canceled
+    descs_test.go:488:     3  disabled+canceled | Auth.RoleRevokePermission | Canceled | context canceled
+    descs_test.go:488:     3  disabled+canceled | Auth.UserAdd empty | Canceled | context canceled
+    descs_test.go:488:     3  disabled+canceled | Auth.UserAdd existing | Canceled | context canceled
+    descs_test.go:488:     3  disabled+canceled | Auth.UserAdd | Canceled | context canceled
+    descs_test.go:488:     3  disabled+canceled | Auth.UserChangePassword | Canceled | context canceled
+    descs_test.go:488:     3  disabled+canceled | Auth.UserDelete missing | Canceled | context canceled
+    descs_test.go:488:     3  disabled+canceled | Auth.UserGet | Canceled | context canceled
+    descs_test.go:488:     3  disabled+canceled | Auth.UserGrantRole missing | Canceled | context canceled
+    descs_test.go:488:     3  disabled+canceled | Auth.UserGrantRole | Canceled | context canceled
+    descs_test.go:488:     3  disabled+canceled | Auth.UserList | Canceled | context canceled
+    descs_test.go:488:     3  disabled+canceled | Auth.UserRevokeRole | Canceled | context canceled
+    descs_test.go:488:     3  disabled+canceled | Cluster.MemberList | Canceled | context canceled
+    descs_test.go:488:     3  disabled+canceled | KV.Compact | Canceled | context canceled
+    descs_test.go:488:     3  disabled+canceled | KV.DeleteRange | Canceled | context canceled
+    descs_test.go:488:     3  disabled+canceled | KV.Put bad lease | Canceled | context canceled
+    descs_test.go:488:     3  disabled+canceled | KV.Put empty key | Canceled | context canceled
+    descs_test.go:488:     3  disabled+canceled | KV.Put ignore_value missing | Canceled | context canceled
+    descs_test.go:488:     3  disabled+canceled | KV.Put | Canceled | context canceled
+    descs_test.go:488:     3  disabled+canceled | KV.Range future rev | Canceled | context canceled
+    descs_test.go:488:     3  disabled+canceled | KV.Range serializable | Canceled | context canceled
+    descs_test.go:488:     3  disabled+canceled | KV.Range | Canceled | context canceled
+    descs_test.go:488:     3  disabled+canceled | KV.Txn dup key | Canceled | context canceled
+    descs_test.go:488:     3  disabled+canceled | KV.Txn empty op | Canceled | context canceled
+    descs_test.go:488:     3  disabled+canceled | KV.Txn too many ops | Canceled | context canceled
+    descs_test.go:488:     3  disabled+canceled | KV.Txn | Canceled | context canceled
+    descs_test.go:488:     3  disabled+canceled | Lease.Grant | Canceled | context canceled
+    descs_test.go:488:     3  disabled+canceled | Lease.Leases | Canceled | context canceled
+    descs_test.go:488:     3  disabled+canceled | Lease.Revoke missing | Canceled | context canceled
+    descs_test.go:488:     3  disabled+canceled | Lease.TimeToLive missing | Canceled | context canceled
+    descs_test.go:488:     3  disabled+canceled | Maintenance.Alarm | Canceled | context canceled
+    descs_test.go:488:     3  disabled+canceled | Maintenance.Defragment | Canceled | context canceled
+    descs_test.go:488:     3  disabled+canceled | Maintenance.Hash | Canceled | context canceled
+    descs_test.go:488:     3  disabled+canceled | Maintenance.HashKV | Canceled | context canceled
+    descs_test.go:488:     3  disabled+canceled | Maintenance.Status | Canceled | context canceled
+    descs_test.go:488:     3  disabled-again/stale-token | Auth.AuthStatus | OK | 
+    descs_test.go:488:     3  disabled-again/stale-token | Auth.Authenticate root | FailedPrecondition | etcdserver: authentication is not enabled  <-- description
+    descs_test.go:488:     3  disabled-again/stale-token | Auth.Authenticate unknown | FailedPrecondition | etcdserver: authentication is not enabled  <-- description
+    descs_test.go:488:     3  disabled-again/stale-token | Auth.Authenticate wrong pw | FailedPrecondition | etcdserver: authentication is not enabled  <-- description
+    descs_test.go:488:     3  disabled-again/stale-token | Auth.RoleAdd empty | InvalidArgument | etcdserver: role name is empty
+    descs_test.go:488:     3  disabled-again/stale-token | Auth.RoleAdd | OK | 
+    descs_test.go:488:     3  disabled-again/stale-token | Auth.RoleDelete missing | FailedPrecondition | etcdserver: role name not found
+    descs_test.go:488:     3  disabled-again/stale-token | Auth.RoleGet | OK | 
+    descs_test.go:488:     3  disabled-again/stale-token | Auth.RoleGrantPermission missing | FailedPrecondition | etcdserver: role name not found
+    descs_test.go:488:     3  disabled-again/stale-token | Auth.RoleGrantPermission | OK | 
+    descs_test.go:488:     3  disabled-again/stale-token | Auth.RoleList | OK | 
+    descs_test.go:488:     3  disabled-again/stale-token | Auth.RoleRevokePermission | FailedPrecondition | etcdserver: role name not found
+    descs_test.go:488:     3  disabled-again/stale-token | Auth.UserAdd empty | InvalidArgument | etcdserver: user name is empty
+    descs_test.go:488:     3  disabled-again/stale-token | Auth.UserAdd existing | FailedPrecondition | etcdserver: user name already exists
+    descs_test.go:488:     3  disabled-again/stale-token | Auth.UserAdd | OK | 
+    descs_test.go:488:     3  disabled-again/stale-token | Auth.UserChangePassword | FailedPrecondition | etcdserver: user name not found
+    descs_test.go:488:     3  disabled-again/stale-token | Auth.UserDelete missing | FailedPrecondition | etcdserver: user name not found
+    descs_test.go:488:     3  disabled-again/stale-token | Auth.UserGet | OK | 
+    descs_test.go:488:     3  disabled-again/stale-token | Auth.UserGrantRole missing | FailedPrecondition | etcdserver: user name not found
+    descs_test.go:488:     3  disabled-again/stale-token | Auth.UserGrantRole | OK | 
+    descs_test.go:488:     3  disabled-again/stale-token | Auth.UserList | OK | 
+    descs_test.go:488:     3  disabled-again/stale-token | Auth.UserRevokeRole | FailedPrecondition | etcdserver: user name not found
+    descs_test.go:488:     3  disabled-again/stale-token | Cluster.MemberList | OK | 
+    descs_test.go:488:     3  disabled-again/stale-token | KV.Compact | OutOfRange | etcdserver: mvcc: required revision has been compacted
+    descs_test.go:488:     3  disabled-again/stale-token | KV.DeleteRange | OK | 
+    descs_test.go:488:     3  disabled-again/stale-token | KV.Put bad lease | NotFound | etcdserver: requested lease not found
+    descs_test.go:488:     3  disabled-again/stale-token | KV.Put empty key | InvalidArgument | etcdserver: key is not provided
+    descs_test.go:488:     3  disabled-again/stale-token | KV.Put ignore_value missing | InvalidArgument | etcdserver: key not found
+    descs_test.go:488:     3  disabled-again/stale-token | KV.Put | OK | 
+    descs_test.go:488:     3  disabled-again/stale-token | KV.Range future rev | OutOfRange | etcdserver: mvcc: required revision is a future revision
+    descs_test.go:488:     3  disabled-again/stale-token | KV.Range serializable | OK | 
+    descs_test.go:488:     3  disabled-again/stale-token | KV.Range | OK | 
+    descs_test.go:488:     3  disabled-again/stale-token | KV.Txn dup key | InvalidArgument | etcdserver: duplicate key given in txn request
+    descs_test.go:488:     3  disabled-again/stale-token | KV.Txn empty op | InvalidArgument | etcdserver: key not found
+    descs_test.go:488:     3  disabled-again/stale-token | KV.Txn too many ops | InvalidArgument | etcdserver: too many operations in txn request
+    descs_test.go:488:     3  disabled-again/stale-token | KV.Txn | OK | 
+    descs_test.go:488:     3  disabled-again/stale-token | Lease.Grant | OK | 
+    descs_test.go:488:     3  disabled-again/stale-token | Lease.Leases | OK | 
+    descs_test.go:488:     3  disabled-again/stale-token | Lease.Revoke missing | NotFound | etcdserver: requested lease not found
+    descs_test.go:488:     3  disabled-again/stale-token | Lease.TimeToLive missing | OK | 
+    descs_test.go:488:     3  disabled-again/stale-token | Maintenance.Alarm | OK | 
+    descs_test.go:488:     3  disabled-again/stale-token | Maintenance.Defragment | OK | 
+    descs_test.go:488:     3  disabled-again/stale-token | Maintenance.Hash | OK | 
+    descs_test.go:488:     3  disabled-again/stale-token | Maintenance.HashKV | OK | 
+    descs_test.go:488:     3  disabled-again/stale-token | Maintenance.Status | OK | 
+    descs_test.go:488:     3  enabled/alice | Auth.AuthStatus | OK | 
+    descs_test.go:488:     3  enabled/alice | Auth.Authenticate root | OK | 
+    descs_test.go:488:     3  enabled/alice | Auth.Authenticate unknown | InvalidArgument | etcdserver: authentication failed, invalid user ID or password
+    descs_test.go:488:     3  enabled/alice | Auth.Authenticate wrong pw | InvalidArgument | etcdserver: authentication failed, invalid user ID or password
+    descs_test.go:488:     3  enabled/alice | Auth.RoleAdd empty | PermissionDenied | etcdserver: permission denied
+    descs_test.go:488:     3  enabled/alice | Auth.RoleAdd | PermissionDenied | etcdserver: permission denied
+    descs_test.go:488:     3  enabled/alice | Auth.RoleDelete missing | PermissionDenied | etcdserver: permission denied
+    descs_test.go:488:     3  enabled/alice | Auth.RoleGet | OK | 
+    descs_test.go:488:     3  enabled/alice | Auth.RoleGrantPermission missing | PermissionDenied | etcdserver: permission denied
+    descs_test.go:488:     3  enabled/alice | Auth.RoleGrantPermission | PermissionDenied | etcdserver: permission denied
+    descs_test.go:488:     3  enabled/alice | Auth.RoleList | PermissionDenied | etcdserver: permission denied
+    descs_test.go:488:     3  enabled/alice | Auth.RoleRevokePermission | PermissionDenied | etcdserver: permission denied
+    descs_test.go:488:     3  enabled/alice | Auth.UserAdd empty | PermissionDenied | etcdserver: permission denied
+    descs_test.go:488:     3  enabled/alice | Auth.UserAdd existing | PermissionDenied | etcdserver: permission denied
+    descs_test.go:488:     3  enabled/alice | Auth.UserAdd | PermissionDenied | etcdserver: permission denied
+    descs_test.go:488:     3  enabled/alice | Auth.UserChangePassword | PermissionDenied | etcdserver: permission denied
+    descs_test.go:488:     3  enabled/alice | Auth.UserDelete missing | PermissionDenied | etcdserver: permission denied
+    descs_test.go:488:     3  enabled/alice | Auth.UserGet | OK | 
+    descs_test.go:488:     3  enabled/alice | Auth.UserGrantRole missing | PermissionDenied | etcdserver: permission denied
+    descs_test.go:488:     3  enabled/alice | Auth.UserGrantRole | PermissionDenied | etcdserver: permission denied
+    descs_test.go:488:     3  enabled/alice | Auth.UserList | PermissionDenied | etcdserver: permission denied
+    descs_test.go:488:     3  enabled/alice | Auth.UserRevokeRole | PermissionDenied | etcdserver: permission denied
+    descs_test.go:488:     3  enabled/alice | Cluster.MemberList | OK | 
+    descs_test.go:488:     3  enabled/alice | KV.Compact | PermissionDenied | etcdserver: permission denied
+    descs_test.go:488:     3  enabled/alice | KV.DeleteRange | PermissionDenied | etcdserver: permission denied
+    descs_test.go:488:     3  enabled/alice | KV.Put bad lease | NotFound | etcdserver: requested lease not found
+    descs_test.go:488:     3  enabled/alice | KV.Put empty key | InvalidArgument | etcdserver: key is not provided
+    descs_test.go:488:     3  enabled/alice | KV.Put ignore_value missing | PermissionDenied | etcdserver: permission denied
+    descs_test.go:488:     3  enabled/alice | KV.Put | OK | 
+    descs_test.go:488:     3  enabled/alice | KV.Range future rev | OutOfRange | etcdserver: mvcc: required revision is a future revision
+    descs_test.go:488:     3  enabled/alice | KV.Range serializable | OK | 
+    descs_test.go:488:     3  enabled/alice | KV.Range | OK | 
+    descs_test.go:488:     3  enabled/alice | KV.Txn dup key | InvalidArgument | etcdserver: duplicate key given in txn request
+    descs_test.go:488:     3  enabled/alice | KV.Txn empty op | InvalidArgument | etcdserver: key not found
+    descs_test.go:488:     3  enabled/alice | KV.Txn too many ops | InvalidArgument | etcdserver: too many operations in txn request
+    descs_test.go:488:     3  enabled/alice | KV.Txn | PermissionDenied | etcdserver: permission denied
+    descs_test.go:488:     3  enabled/alice | Lease.Grant | OK | 
+    descs_test.go:488:     3  enabled/alice | Lease.Leases | OK | 
+    descs_test.go:488:     3  enabled/alice | Lease.Revoke missing | NotFound | etcdserver: requested lease not found
+    descs_test.go:488:     3  enabled/alice | Lease.TimeToLive missing | OK | 
+    descs_test.go:488:     3  enabled/alice | Maintenance.Alarm | OK | 
+    descs_test.go:488:     3  enabled/alice | Maintenance.Defragment | PermissionDenied | etcdserver: permission denied
+    descs_test.go:488:     3  enabled/alice | Maintenance.Hash | PermissionDenied | etcdserver: permission denied
+    descs_test.go:488:     3  enabled/alice | Maintenance.HashKV | PermissionDenied | etcdserver: permission denied
+    descs_test.go:488:     3  enabled/alice | Maintenance.Status | OK | 
+    descs_test.go:488:     3  enabled/bad-token | Auth.AuthStatus | Unauthenticated | etcdserver: invalid auth token
+    descs_test.go:488:     3  enabled/bad-token | Auth.Authenticate root | OK | 
+    descs_test.go:488:     3  enabled/bad-token | Auth.Authenticate unknown | InvalidArgument | etcdserver: authentication failed, invalid user ID or password
+    descs_test.go:488:     3  enabled/bad-token | Auth.Authenticate wrong pw | InvalidArgument | etcdserver: authentication failed, invalid user ID or password
+    descs_test.go:488:     3  enabled/bad-token | Auth.RoleAdd empty | Unauthenticated | etcdserver: invalid auth token
+    descs_test.go:488:     3  enabled/bad-token | Auth.RoleAdd | Unauthenticated | etcdserver: invalid auth token
+    descs_test.go:488:     3  enabled/bad-token | Auth.RoleDelete missing | Unauthenticated | etcdserver: invalid auth token
+    descs_test.go:488:     3  enabled/bad-token | Auth.RoleGet | Unauthenticated | etcdserver: invalid auth token
+    descs_test.go:488:     3  enabled/bad-token | Auth.RoleGrantPermission missing | Unauthenticated | etcdserver: invalid auth token
+    descs_test.go:488:     3  enabled/bad-token | Auth.RoleGrantPermission | Unauthenticated | etcdserver: invalid auth token
+    descs_test.go:488:     3  enabled/bad-token | Auth.RoleList | Unauthenticated | etcdserver: invalid auth token
+    descs_test.go:488:     3  enabled/bad-token | Auth.RoleRevokePermission | Unauthenticated | etcdserver: invalid auth token
+    descs_test.go:488:     3  enabled/bad-token | Auth.UserAdd empty | Unauthenticated | etcdserver: invalid auth token
+    descs_test.go:488:     3  enabled/bad-token | Auth.UserAdd existing | Unauthenticated | etcdserver: invalid auth token
+    descs_test.go:488:     3  enabled/bad-token | Auth.UserAdd | Unauthenticated | etcdserver: invalid auth token
+    descs_test.go:488:     3  enabled/bad-token | Auth.UserChangePassword | Unauthenticated | etcdserver: invalid auth token
+    descs_test.go:488:     3  enabled/bad-token | Auth.UserDelete missing | Unauthenticated | etcdserver: invalid auth token
+    descs_test.go:488:     3  enabled/bad-token | Auth.UserGet | Unauthenticated | etcdserver: invalid auth token
+    descs_test.go:488:     3  enabled/bad-token | Auth.UserGrantRole missing | Unauthenticated | etcdserver: invalid auth token
+    descs_test.go:488:     3  enabled/bad-token | Auth.UserGrantRole | Unauthenticated | etcdserver: invalid auth token
+    descs_test.go:488:     3  enabled/bad-token | Auth.UserList | Unauthenticated | etcdserver: invalid auth token
+    descs_test.go:488:     3  enabled/bad-token | Auth.UserRevokeRole | Unauthenticated | etcdserver: invalid auth token
+    descs_test.go:488:     3  enabled/bad-token | Cluster.MemberList | Unauthenticated | etcdserver: invalid auth token
+    descs_test.go:488:     3  enabled/bad-token | KV.Compact | Unauthenticated | etcdserver: invalid auth token
+    descs_test.go:488:     3  enabled/bad-token | KV.DeleteRange | Unauthenticated | etcdserver: invalid auth token
+    descs_test.go:488:     3  enabled/bad-token | KV.Put bad lease | Unauthenticated | etcdserver: invalid auth token
+    descs_test.go:488:     3  enabled/bad-token | KV.Put empty key | InvalidArgument | etcdserver: key is not provided
+    descs_test.go:488:     3  enabled/bad-token | KV.Put ignore_value missing | Unauthenticated | etcdserver: invalid auth token
+    descs_test.go:488:     3  enabled/bad-token | KV.Put | Unauthenticated | etcdserver: invalid auth token
+    descs_test.go:488:     3  enabled/bad-token | KV.Range future rev | Unauthenticated | etcdserver: invalid auth token
+    descs_test.go:488:     3  enabled/bad-token | KV.Range serializable | Unauthenticated | etcdserver: invalid auth token
+    descs_test.go:488:     3  enabled/bad-token | KV.Range | Unauthenticated | etcdserver: invalid auth token
+    descs_test.go:488:     3  enabled/bad-token | KV.Txn dup key | InvalidArgument | etcdserver: duplicate key given in txn request
+    descs_test.go:488:     3  enabled/bad-token | KV.Txn empty op | InvalidArgument | etcdserver: key not found
+    descs_test.go:488:     3  enabled/bad-token | KV.Txn too many ops | InvalidArgument | etcdserver: too many operations in txn request
+    descs_test.go:488:     3  enabled/bad-token | KV.Txn | Unauthenticated | etcdserver: invalid auth token
+    descs_test.go:488:     3  enabled/bad-token | Lease.Grant | Unauthenticated | etcdserver: invalid auth token
+    descs_test.go:488:     3  enabled/bad-token | Lease.Leases | Unauthenticated | etcdserver: invalid auth token
+    descs_test.go:488:     3  enabled/bad-token | Lease.Revoke missing | Unauthenticated | etcdserver: invalid auth token
+    descs_test.go:488:     3  enabled/bad-token | Lease.TimeToLive missing | Unauthenticated | etcdserver: invalid auth token
+    descs_test.go:488:     3  enabled/bad-token | Maintenance.Alarm | Unauthenticated | etcdserver: invalid auth token
+    descs_test.go:488:     3  enabled/bad-token | Maintenance.Defragment | Unauthenticated | etcdserver: invalid auth token
+    descs_test.go:488:     3  enabled/bad-token | Maintenance.Hash | Unauthenticated | etcdserver: invalid auth token
+    descs_test.go:488:     3  enabled/bad-token | Maintenance.HashKV | Unauthenticated | etcdserver: invalid auth token
+    descs_test.go:488:     3  enabled/bad-token | Maintenance.Status | Unauthenticated | etcdserver: invalid auth token
+    descs_test.go:488:     3  enabled/no-token | Auth.AuthStatus | OK | 
+    descs_test.go:488:     3  enabled/no-token | Auth.Authenticate root | OK | 
+    descs_test.go:488:     3  enabled/no-token | Auth.Authenticate unknown | InvalidArgument | etcdserver: authentication failed, invalid user ID or password
+    descs_test.go:488:     3  enabled/no-token | Auth.Authenticate wrong pw | InvalidArgument | etcdserver: authentication failed, invalid user ID or password
+    descs_test.go:488:     3  enabled/no-token | Auth.RoleAdd empty | InvalidArgument | etcdserver: user name is empty
+    descs_test.go:488:     3  enabled/no-token | Auth.RoleAdd | InvalidArgument | etcdserver: user name is empty
+    descs_test.go:488:     3  enabled/no-token | Auth.RoleDelete missing | InvalidArgument | etcdserver: user name is empty
+    descs_test.go:488:     3  enabled/no-token | Auth.RoleGet | InvalidArgument | etcdserver: user name is empty
+    descs_test.go:488:     3  enabled/no-token | Auth.RoleGrantPermission missing | InvalidArgument | etcdserver: user name is empty
+    descs_test.go:488:     3  enabled/no-token | Auth.RoleGrantPermission | InvalidArgument | etcdserver: user name is empty
+    descs_test.go:488:     3  enabled/no-token | Auth.RoleList | InvalidArgument | etcdserver: user name is empty
+    descs_test.go:488:     3  enabled/no-token | Auth.RoleRevokePermission | InvalidArgument | etcdserver: user name is empty
+    descs_test.go:488:     3  enabled/no-token | Auth.UserAdd empty | InvalidArgument | etcdserver: user name is empty
+    descs_test.go:488:     3  enabled/no-token | Auth.UserAdd existing | InvalidArgument | etcdserver: user name is empty
+    descs_test.go:488:     3  enabled/no-token | Auth.UserAdd | InvalidArgument | etcdserver: user name is empty
+    descs_test.go:488:     3  enabled/no-token | Auth.UserChangePassword | InvalidArgument | etcdserver: user name is empty
+    descs_test.go:488:     3  enabled/no-token | Auth.UserDelete missing | InvalidArgument | etcdserver: user name is empty
+    descs_test.go:488:     3  enabled/no-token | Auth.UserGet | InvalidArgument | etcdserver: user name is empty
+    descs_test.go:488:     3  enabled/no-token | Auth.UserGrantRole missing | InvalidArgument | etcdserver: user name is empty
+    descs_test.go:488:     3  enabled/no-token | Auth.UserGrantRole | InvalidArgument | etcdserver: user name is empty
+    descs_test.go:488:     3  enabled/no-token | Auth.UserList | InvalidArgument | etcdserver: user name is empty
+    descs_test.go:488:     3  enabled/no-token | Auth.UserRevokeRole | InvalidArgument | etcdserver: user name is empty
+    descs_test.go:488:     3  enabled/no-token | Cluster.MemberList | InvalidArgument | etcdserver: user name is empty
+    descs_test.go:488:     3  enabled/no-token | KV.Compact | InvalidArgument | etcdserver: user name is empty
+    descs_test.go:488:     3  enabled/no-token | KV.DeleteRange | InvalidArgument | etcdserver: user name is empty
+    descs_test.go:488:     3  enabled/no-token | KV.Put bad lease | InvalidArgument | etcdserver: user name is empty
+    descs_test.go:488:     3  enabled/no-token | KV.Put empty key | InvalidArgument | etcdserver: key is not provided
+    descs_test.go:488:     3  enabled/no-token | KV.Put ignore_value missing | InvalidArgument | etcdserver: user name is empty
+    descs_test.go:488:     3  enabled/no-token | KV.Put | InvalidArgument | etcdserver: user name is empty
+    descs_test.go:488:     3  enabled/no-token | KV.Range future rev | InvalidArgument | etcdserver: user name is empty
+    descs_test.go:488:     3  enabled/no-token | KV.Range serializable | InvalidArgument | etcdserver: user name is empty
+    descs_test.go:488:     3  enabled/no-token | KV.Range | InvalidArgument | etcdserver: user name is empty
+    descs_test.go:488:     3  enabled/no-token | KV.Txn dup key | InvalidArgument | etcdserver: duplicate key given in txn request
+    descs_test.go:488:     3  enabled/no-token | KV.Txn empty op | InvalidArgument | etcdserver: key not found
+    descs_test.go:488:     3  enabled/no-token | KV.Txn too many ops | InvalidArgument | etcdserver: too many operations in txn request
+    descs_test.go:488:     3  enabled/no-token | KV.Txn | InvalidArgument | etcdserver: user name is empty
+    descs_test.go:488:     3  enabled/no-token | Lease.Grant | InvalidArgument | etcdserver: user name is empty
+    descs_test.go:488:     3  enabled/no-token | Lease.Leases | InvalidArgument | etcdserver: user name is empty
+    descs_test.go:488:     3  enabled/no-token | Lease.Revoke missing | InvalidArgument | etcdserver: user name is empty
+    descs_test.go:488:     3  enabled/no-token | Lease.TimeToLive missing | InvalidArgument | etcdserver: user name is empty
+    descs_test.go:488:     3  enabled/no-token | Maintenance.Alarm | InvalidArgument | etcdserver: user name is empty
+    descs_test.go:488:     3  enabled/no-token | Maintenance.Defragment | InvalidArgument | etcdserver: user name is empty
+    descs_test.go:488:     3  enabled/no-token | Maintenance.Hash | InvalidArgument | etcdserver: user name is empty
+    descs_test.go:488:     3  enabled/no-token | Maintenance.HashKV | InvalidArgument | etcdserver: user name is empty
+    descs_test.go:488:     3  enabled/no-token | Maintenance.Status | InvalidArgument | etcdserver: user name is empty
+    descs_test.go:488:     3  enabled/root | Auth.AuthStatus | OK | 
+    descs_test.go:488:     3  enabled/root | Auth.Authenticate root | OK | 
+    descs_test.go:488:     3  enabled/root | Auth.Authenticate unknown | InvalidArgument | etcdserver: authentication failed, invalid user ID or password
+    descs_test.go:488:     3  enabled/root | Auth.Authenticate wrong pw | InvalidArgument | etcdserver: authentication failed, invalid user ID or password
+    descs_test.go:488:     3  enabled/root | Auth.RoleAdd empty | InvalidArgument | etcdserver: role name is empty
+    descs_test.go:488:     3  enabled/root | Auth.RoleAdd | OK | 
+    descs_test.go:488:     3  enabled/root | Auth.RoleDelete missing | FailedPrecondition | etcdserver: role name not found
+    descs_test.go:488:     3  enabled/root | Auth.RoleGet | OK | 
+    descs_test.go:488:     3  enabled/root | Auth.RoleGrantPermission missing | FailedPrecondition | etcdserver: role name not found
+    descs_test.go:488:     3  enabled/root | Auth.RoleGrantPermission | OK | 
+    descs_test.go:488:     3  enabled/root | Auth.RoleList | OK | 
+    descs_test.go:488:     3  enabled/root | Auth.RoleRevokePermission | FailedPrecondition | etcdserver: role name not found
+    descs_test.go:488:     3  enabled/root | Auth.UserAdd empty | InvalidArgument | etcdserver: user name is empty
+    descs_test.go:488:     3  enabled/root | Auth.UserAdd existing | FailedPrecondition | etcdserver: user name already exists
+    descs_test.go:488:     3  enabled/root | Auth.UserAdd | OK | 
+    descs_test.go:488:     3  enabled/root | Auth.UserChangePassword | FailedPrecondition | etcdserver: user name not found
+    descs_test.go:488:     3  enabled/root | Auth.UserDelete missing | FailedPrecondition | etcdserver: user name not found
+    descs_test.go:488:     3  enabled/root | Auth.UserGet | OK | 
+    descs_test.go:488:     3  enabled/root | Auth.UserGrantRole missing | FailedPrecondition | etcdserver: user name not found
+    descs_test.go:488:     3  enabled/root | Auth.UserGrantRole | OK | 
+    descs_test.go:488:     3  enabled/root | Auth.UserList | OK | 
+    descs_test.go:488:     3  enabled/root | Auth.UserRevokeRole | FailedPrecondition | etcdserver: user name not found
+    descs_test.go:488:     3  enabled/root | Cluster.MemberList | OK | 
+    descs_test.go:488:     3  enabled/root | KV.Compact | OutOfRange | etcdserver: mvcc: required revision has been compacted
+    descs_test.go:488:     1  enabled/root | KV.DeleteRange | InvalidArgument | etcdserver: revision of auth store is old
+    descs_test.go:488:     2  enabled/root | KV.DeleteRange | OK | 
+    descs_test.go:488:     2  enabled/root | KV.Put bad lease | InvalidArgument | etcdserver: revision of auth store is old
+    descs_test.go:488:     1  enabled/root | KV.Put bad lease | NotFound | etcdserver: requested lease not found
+    descs_test.go:488:     3  enabled/root | KV.Put empty key | InvalidArgument | etcdserver: key is not provided
+    descs_test.go:488:     2  enabled/root | KV.Put ignore_value missing | InvalidArgument | etcdserver: key not found
+    descs_test.go:488:     1  enabled/root | KV.Put ignore_value missing | InvalidArgument | etcdserver: revision of auth store is old
+    descs_test.go:488:     3  enabled/root | KV.Put | OK | 
+    descs_test.go:488:     3  enabled/root | KV.Range future rev | OutOfRange | etcdserver: mvcc: required revision is a future revision
+    descs_test.go:488:     3  enabled/root | KV.Range serializable | OK | 
+    descs_test.go:488:     3  enabled/root | KV.Range | OK | 
+    descs_test.go:488:     3  enabled/root | KV.Txn dup key | InvalidArgument | etcdserver: duplicate key given in txn request
+    descs_test.go:488:     3  enabled/root | KV.Txn empty op | InvalidArgument | etcdserver: key not found
+    descs_test.go:488:     3  enabled/root | KV.Txn too many ops | InvalidArgument | etcdserver: too many operations in txn request
+    descs_test.go:488:     2  enabled/root | KV.Txn | InvalidArgument | etcdserver: revision of auth store is old
+    descs_test.go:488:     1  enabled/root | KV.Txn | OK | 
+    descs_test.go:488:     3  enabled/root | Lease.Grant | OK | 
+    descs_test.go:488:     3  enabled/root | Lease.Leases | OK | 
+    descs_test.go:488:     3  enabled/root | Lease.Revoke missing | NotFound | etcdserver: requested lease not found
+    descs_test.go:488:     3  enabled/root | Lease.TimeToLive missing | OK | 
+    descs_test.go:488:     3  enabled/root | Maintenance.Alarm | OK | 
+    descs_test.go:488:     3  enabled/root | Maintenance.Defragment | OK | 
+    descs_test.go:488:     3  enabled/root | Maintenance.Hash | OK | 
+    descs_test.go:488:     3  enabled/root | Maintenance.HashKV | OK | 
+    descs_test.go:488:     3  enabled/root | Maintenance.Status | OK | 
+    descs_test.go:488:     3  racing-disable/alice | Auth.AuthStatus | OK | 
+    descs_test.go:488:     3  racing-disable/alice | Auth.Authenticate root | FailedPrecondition | etcdserver: authentication is not enabled  <-- description
+    descs_test.go:488:     3  racing-disable/alice | Auth.Authenticate unknown | FailedPrecondition | etcdserver: authentication is not enabled  <-- description
+    descs_test.go:488:     3  racing-disable/alice | Auth.Authenticate wrong pw | FailedPrecondition | etcdserver: authentication is not enabled  <-- description
+    descs_test.go:488:     3  racing-disable/alice | Auth.RoleAdd empty | InvalidArgument | etcdserver: role name is empty
+    descs_test.go:488:     3  racing-disable/alice | Auth.RoleAdd | OK | 
+    descs_test.go:488:     3  racing-disable/alice | Auth.RoleDelete missing | FailedPrecondition | etcdserver: role name not found
+    descs_test.go:488:     3  racing-disable/alice | Auth.RoleGet | OK | 
+    descs_test.go:488:     3  racing-disable/alice | Auth.RoleGrantPermission missing | FailedPrecondition | etcdserver: role name not found
+    descs_test.go:488:     3  racing-disable/alice | Auth.RoleGrantPermission | OK | 
+    descs_test.go:488:     3  racing-disable/alice | Auth.RoleList | OK | 
+    descs_test.go:488:     3  racing-disable/alice | Auth.RoleRevokePermission | FailedPrecondition | etcdserver: role name not found
+    descs_test.go:488:     3  racing-disable/alice | Auth.UserAdd empty | InvalidArgument | etcdserver: user name is empty
+    descs_test.go:488:     3  racing-disable/alice | Auth.UserAdd existing | FailedPrecondition | etcdserver: user name already exists
+    descs_test.go:488:     3  racing-disable/alice | Auth.UserAdd | OK | 
+    descs_test.go:488:     3  racing-disable/alice | Auth.UserChangePassword | FailedPrecondition | etcdserver: user name not found
+    descs_test.go:488:     3  racing-disable/alice | Auth.UserDelete missing | FailedPrecondition | etcdserver: user name not found
+    descs_test.go:488:     3  racing-disable/alice | Auth.UserGet | OK | 
+    descs_test.go:488:     3  racing-disable/alice | Auth.UserGrantRole missing | FailedPrecondition | etcdserver: user name not found
+    descs_test.go:488:     3  racing-disable/alice | Auth.UserGrantRole | OK | 
+    descs_test.go:488:     3  racing-disable/alice | Auth.UserList | OK | 
+    descs_test.go:488:     3  racing-disable/alice | Auth.UserRevokeRole | FailedPrecondition | etcdserver: user name not found
+    descs_test.go:488:     3  racing-disable/alice | Cluster.MemberList | OK | 
+    descs_test.go:488:     2  racing-disable/alice | KV.Compact | OutOfRange | etcdserver: mvcc: required revision has been compacted
+    descs_test.go:488:     1  racing-disable/alice | KV.Compact | PermissionDenied | etcdserver: permission denied
+    descs_test.go:488:     3  racing-disable/alice | KV.DeleteRange | OK | 
+    descs_test.go:488:     3  racing-disable/alice | KV.Put bad lease | NotFound | etcdserver: requested lease not found
+    descs_test.go:488:     3  racing-disable/alice | KV.Put empty key | InvalidArgument | etcdserver: key is not provided
+    descs_test.go:488:     3  racing-disable/alice | KV.Put ignore_value missing | InvalidArgument | etcdserver: key not found
+    descs_test.go:488:     3  racing-disable/alice | KV.Put | OK | 
+    descs_test.go:488:     3  racing-disable/alice | KV.Range future rev | OutOfRange | etcdserver: mvcc: required revision is a future revision
+    descs_test.go:488:     3  racing-disable/alice | KV.Range serializable | OK | 
+    descs_test.go:488:     3  racing-disable/alice | KV.Range | OK | 
+    descs_test.go:488:     3  racing-disable/alice | KV.Txn dup key | InvalidArgument | etcdserver: duplicate key given in txn request
+    descs_test.go:488:     3  racing-disable/alice | KV.Txn empty op | InvalidArgument | etcdserver: key not found
+    descs_test.go:488:     3  racing-disable/alice | KV.Txn too many ops | InvalidArgument | etcdserver: too many operations in txn request
+    descs_test.go:488:     2  racing-disable/alice | KV.Txn | OK | 
+    descs_test.go:488:     1  racing-disable/alice | KV.Txn | PermissionDenied | etcdserver: permission denied
+    descs_test.go:488:     3  racing-disable/alice | Lease.Grant | OK | 
+    descs_test.go:488:     3  racing-disable/alice | Lease.Leases | OK | 
+    descs_test.go:488:     3  racing-disable/alice | Lease.Revoke missing | NotFound | etcdserver: requested lease not found
+    descs_test.go:488:     3  racing-disable/alice | Lease.TimeToLive missing | OK | 
+    descs_test.go:488:     3  racing-disable/alice | Maintenance.Alarm | OK | 
+    descs_test.go:488:     2  racing-disable/alice | Maintenance.Defragment | OK | 
+    descs_test.go:488:     1  racing-disable/alice | Maintenance.Defragment | PermissionDenied | etcdserver: permission denied
+    descs_test.go:488:     2  racing-disable/alice | Maintenance.Hash | OK | 
+    descs_test.go:488:     1  racing-disable/alice | Maintenance.Hash | PermissionDenied | etcdserver: permission denied
+    descs_test.go:488:     2  racing-disable/alice | Maintenance.HashKV | OK | 
+    descs_test.go:488:     1  racing-disable/alice | Maintenance.HashKV | PermissionDenied | etcdserver: permission denied
+    descs_test.go:488:     3  racing-disable/alice | Maintenance.Status | OK | 
+{"level":"error","ts":"2026-12-06T23:38:19.937214Z","caller":"embed/etcd.go:907","msg":"setting up serving from embedded etcd failed.","error":"mux: server closed","stacktrace":"go.etcd.io/etcd/server/v3/embed.(*Etcd).errHandler\n\t/home/ubuntu/go/pkg/mod/github.com/upamanyus/etcd/server/v3@v3.0.0-20261205215301-a86c6b48653c/embed/etcd.go:907\ngo.etcd.io/etcd/server/v3/embed.(*serveCtx).startHandler.func1\n\t/home/ubuntu/go/pkg/mod/github.com/upamanyus/etcd/server/v3@v3.0.0-20261205215301-a86c6b48653c/embed/serve.go:91"}
+{"level":"error","ts":"2026-12-06T23:38:19.937219Z","caller":"embed/etcd.go:907","msg":"setting up serving from embedded etcd failed.","error":"http: Server closed","stacktrace":"go.etcd.io/etcd/server/v3/embed.(*Etcd).errHandler\n\t/home/ubuntu/go/pkg/mod/github.com/upamanyus/etcd/server/v3@v3.0.0-20261205215301-a86c6b48653c/embed/etcd.go:907\ngo.etcd.io/etcd/server/v3/embed.(*serveCtx).startHandler.func1\n\t/home/ubuntu/go/pkg/mod/github.com/upamanyus/etcd/server/v3@v3.0.0-20261205215301-a86c6b48653c/embed/serve.go:91"}
+{"level":"error","ts":"2026-12-06T23:38:19.937459Z","caller":"embed/etcd.go:907","msg":"setting up serving from embedded etcd failed.","error":"accept tcp 127.0.0.1:42411: use of closed network connection","stacktrace":"go.etcd.io/etcd/server/v3/embed.(*Etcd).errHandler\n\t/home/ubuntu/go/pkg/mod/github.com/upamanyus/etcd/server/v3@v3.0.0-20261205215301-a86c6b48653c/embed/etcd.go:907\ngo.etcd.io/etcd/server/v3/embed.(*Etcd).startHandler.func1\n\t/home/ubuntu/go/pkg/mod/github.com/upamanyus/etcd/server/v3@v3.0.0-20261205215301-a86c6b48653c/embed/etcd.go:901"}
+{"level":"error","ts":"2026-12-06T23:38:19.953060Z","caller":"embed/etcd.go:907","msg":"setting up serving from embedded etcd failed.","error":"accept tcp 127.0.0.1:42193: use of closed network connection","stacktrace":"go.etcd.io/etcd/server/v3/embed.(*Etcd).errHandler\n\t/home/ubuntu/go/pkg/mod/github.com/upamanyus/etcd/server/v3@v3.0.0-20261205215301-a86c6b48653c/embed/etcd.go:907\ngo.etcd.io/etcd/server/v3/embed.(*Etcd).startHandler.func1\n\t/home/ubuntu/go/pkg/mod/github.com/upamanyus/etcd/server/v3@v3.0.0-20261205215301-a86c6b48653c/embed/etcd.go:901"}
+--- PASS: TestEtcdSweep (1.35s)
+PASS
+ok  	axrevf1/descs	1.461s

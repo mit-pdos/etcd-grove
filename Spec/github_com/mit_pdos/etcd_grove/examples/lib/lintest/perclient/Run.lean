@@ -33,13 +33,14 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.lib.lintest.perc
 
 /-- See the file header. -/
 abbrev Run.spec : Prop :=
-  ∀ (σ : Type) (S : ModelSpec GF σ) (m : Model) (apply gen clock : GoFunc)
+  ∀ (σ : Type) (F : LinFam GF σ) (m : Model) (apply gen clock : GoFunc)
     (inOk : w64 → GoInterface → IProp GF) (libState : σ → IProp GF) (P : Nat → IProp GF)
     (clockVal : w64 → IProp GF) (t0 : w64) (Eapp Eclk : CoPset) (clients ops dur : w64),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.lintest.perclient ∗
       context.isClosedchanInit ∗
-      isModel S m ∗ applySpecId S inOk (fun _ _ _ => iprop(True)) libState Eapp clients P apply ∗ genSpecId gen inOk ∗
-      clockSpec clockVal Eclk clock ∗ libState S.M.init ∗ clockVal t0 ∗
+      (□ ∀ L, isModel (F.S L) m) ∗
+      decApplySpecId F inOk (fun _ _ _ => iprop(True)) libState Eapp clients P apply ∗ genSpecId gen inOk ∗
+      clockSpec clockVal Eclk clock ∗ libState F.M.init ∗ clockVal t0 ∗
       ([∗list] c ∈ List.range (sint.nat clients), calls (P c) (sint.nat ops)) ∗
       ⌜(↑lintestN : CoPset) ⊆ ⊤ \ Eapp ∧ (↑lintestN : CoPset) ⊆ ⊤ \ Eclk ∧ 0 ≤ sint.Z clients ∧
         sint.Z clients < 2 ^ 31 ∧ 0 ≤ sint.Z ops ∧

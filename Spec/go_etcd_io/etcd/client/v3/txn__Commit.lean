@@ -23,7 +23,10 @@ variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
 /-- `t.Commit()` on a builder at `b` made from a `*kv` of etcd's KV `γ` (`txnKvIs`, `isKv`, D44): the
 request `&pb.TxnRequest{Compare: cmps, Success: sus, Failure: fas}` (the transaction
-`txnWireOf b.model` on the wire, of plain operations within the txn package's model) through the
+`txnWireOf b.model` on the wire, within protobuf's recursion limit, `txnDepthOk`; if the handler's check
+accepts it, of the nested shape, `txnNestOk`, and if read-only within the txn package's model: the view's
+premise, `etcdTxnSpecV`; until 2026-12-06 of plain operations within the model, `notes/txn-nested.md`,
+Q2 lifted) through the
 `*kv`'s retry client's `Txn`, with the client's call options, with the caller's update of `γ`'s
 state (none if etcd's handler check refuses the transaction, `txnRefusal`: kvscw, #84, 2026-12-06):
 none or a persistent atomic read if read-only; if writing (plain in the KV model; since N1b-4
@@ -50,14 +53,16 @@ abbrev txn.Commit.spec : Prop :=
     (ctx : GoInterfaceOk) (ctx_desc : context.ContextDesc (IProp GF)) (b : TxnBuild)
     (Q : KVState → IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ (txnObjAt txn_ptr addr ctx ctx_desc b ∗ txnKvIs txn_ptr kv ∗ isKvW kv γ wl dup ∗
-      ⌜TxnModel.plain b.model ∧ txnModelIn (txnWireOf b.model)⌝ ∗
+      ⌜txnDepthOk (txnWireOf b.model) ∧ (txnRefusal (txnWireOf b.model) = none →
+        txnNestOk (txnWireOf b.model) ∧
+        (txn.txnReadonly (txnWireOf b.model) = true → txnModelIn (txnWireOf b.model)))⌝ ∗
       ⌜txn.txnReadonly (txnWireOf b.model) = false → KVOp.inWO wl (.txn (txnWireOf b.model))⌝ ∗
       (⌜txnRefusal (txnWireOf b.model) ≠ none⌝ ∨
       □?dup (⌜txn.txnReadonly (txnWireOf b.model) = true ∧ Q = fun _ => iprop(True)⌝ ∨
         (⌜txn.txnReadonly (txnWireOf b.model) = true ∧ txn.txnSerializable (txnWireOf b.model) = false⌝ ∗
           □ AU <{ ∃∃ (σ : KVState), etcdKV γ σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
             <{ etcdKV γ σ ∗ ⌜kvRoom σ⌝, COMM □ Q σ }>) ∨
-        (⌜txn.txnReadonly (txnWireOf b.model) = false ∧ txn.txnPlain (txnWireOf b.model)⌝ ∗
+        (⌜txn.txnReadonly (txnWireOf b.model) = false ∧ txn.txnPlainK (txnWireOf b.model)⌝ ∗
           AU <{ ∃∃ (σ : KVState), etcdKV γ σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
             <{ etcdKV γ (kvOpStep (.txn (txnWireOf b.model)) σ) ∗ ⌜kvRoom σ⌝, COMM Q σ }>))) ∗
       ⌜txnSizeOk (txnWireOf b.model)⌝) }}

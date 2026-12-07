@@ -5,7 +5,7 @@ endpoints `eps`.
   `wlNodeShare w c addr eps` (`client/Shares.lean`; its kv and writer arms at `Rotate(eps, c)`, its auth arm
   `authNodePre` at `eps`: F7 S13), its level token, and the pure facts the dispatch and the boot give (`wlPure w`: the client
   count's bound; at most `typed.maxMembers` endpoints; the endpoints plain; `nodeMachinePure`). kv and cache:
-  `kvremote.Node` (`NodeMain.specKv`, at `kvNodePreL kvAll` and `kvNodePreL isPut`); watch: the writer
+  `kvremote.Node` (`NodeMain.specKv`, at `kvNodePreL kvAll` and `kvNodePreLT cacheG (cacheT γc)`); watch: the writer
   (`NodeMainWatch.spec`); auth: the principal machine (`NodeMainAuth.spec`); the other kinds
   have no client machine (it returns).
 - `NodeMain.specKv` (M1): **the kv arm only** (kinds `KV`, 0, and `Cache`, 2, which share it): of such a workload, when `c` is one of its

@@ -1,14 +1,10 @@
 /- Lean-first (no Rocq counterpart).
 
-`cmpOf(c)` (etcd_txnlin.go): the client's comparison of a transaction comparison that decodes to
-`m` (`decCmp`): `Compare(Value(k), "=", v)`, `Compare(Version(k), "=", n)` or
-`Compare(ModRevision(k), "=", n)`, the comparison the model's is sent as (`linkv.cmpOf`).
+`cmpOf(c)` (txnwork.go): the client's comparison of `c` (`cmpM`).
 -/
 module
 
-public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Defs
-public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Enc
-public import Proof.go_etcd_io.etcd.client.v3.InvCmp
+public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.ClientOps
 
 @[expose] public section
 
@@ -29,11 +25,10 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Assu
 
 /-- See the file header. -/
 abbrev cmpOf.spec : Prop :=
-  ∀ (c : Cmp) (m : linkv.MCmp GoString GoString), decCmp c = some m →
-  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.txnwork ∗
-      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 }}
+  ∀ (c : Cmp),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.txnwork ∗ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 }}
     (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.txnwork.cmpOf)) (Val #c))
-  {{ (c' : go_etcd_io.etcd.client.v3.Cmp), RET #c'; cmpAt c' (linkv.cmpOf m) }}
+  {{ (c' : go_etcd_io.etcd.client.v3.Cmp), RET #c'; cmpAt c' (cmpM c) }}
 
 end spec
 

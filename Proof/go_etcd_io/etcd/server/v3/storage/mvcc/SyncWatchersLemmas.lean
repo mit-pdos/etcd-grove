@@ -744,8 +744,10 @@ theorem sw_evsWf_extend (γ : WsNames) (r : WatchRange) (lo : Nat) (evsw : List 
   iframe HlbC HrlC
   isplitr
   · ipureintro; exact Or.inl hD
+  have heqm : watchEvents L r lo m = watchEvents C r lo m :=
+    watchEvents_cmp hcmp.symm r Hb (Or.inl (by omega))
   iapply evsExactOr_mono γ lo (fun h => by
-    rw [h, watchEvents_cmp hcmp.symm r Hb (Or.inl (by omega)), ← watchEvents_append C r hlo hm])
+    rw [h, heqm, ← watchEvents_append C r hlo hm])
     (fun hn => ⟨fun hne => by
       by_cases he : evsw = []
       · rw [he, List.nil_append] at hne
@@ -753,19 +755,21 @@ theorem sw_evsWf_extend (γ : WsNames) (r : WatchRange) (lo : Nat) (evsw : List 
       · have := hn.1 he; omega,
       fun ev hev => by
         rcases List.mem_append.1 hev with h | h
-        · exact hn.2 ev h
-        · exact HposC r m D ev h⟩) $$ He
+        · exact hn.2.1 ev h
+        · exact HposC r m D ev h, by
+      rw [watchEvents_append C r hlo hm, ← heqm]
+      exact hn.2.2.append (List.Sublist.refl _)⟩) $$ He
 
 /-- A doomed watcher's delivered events, any events added (`syncWatchers`' read from a compaction
 revision that changes a key twice: per watcher, 2026-11-05). -/
 theorem sw_evsWf_doom (γ : WsNames) (r : WatchRange) (lo : Nat) (evs : List EvM) (D : Nat)
     (C : Log) (hD : D ≤ C.length) (hne : evs ≠ [] → lo < D) (hpos : ∀ ev ∈ evs, evPos ev)
-    (hrb : receiptBound GF ≤ 2 ^ 48) :
+    (hsub : List.Sublist evs (watchEvents C r lo D)) (hrb : receiptBound GF ≤ 2 ^ 48) :
     idxCert (GF := GF) γ.st.idx C ∗ certOk γ.st C ∗ api.nlLb γ.st.api C ∗ relLb γ C.length ∗ doomed γ lo ⊢
       evsWf γ r lo evs D := by
   iintro ⟨#HC, #HokC, #HnC, #HrlC, #Hd⟩
   ihave #HlbC := evLog_of_cert _ _ hrb $$ [$HC $HokC $HnC]
-  iapply evsWf_doomed γ r lo evs D C (Or.inl hD) hne hpos $$ [$HlbC $HrlC $Hd]
+  iapply evsWf_doomed γ r lo evs D C (Or.inl hD) hne hpos hsub $$ [$HlbC $HrlC $Hd]
 
 /-- **A watcher's step in `syncWatchers`, exact or doomed** (per watcher, 2026-11-05): its
 delivered events extended with its batch, the range's events of `[m, X)` (the scan kept them all),
@@ -784,6 +788,7 @@ theorem sw_evsWf_step (γ : WsNames) (r : WatchRange) (lo : Nat) (evsw evs : Lis
     ihave %Hpw := evsWf_pos γ r lo evsw m $$ Hwf
     ihave #HlbC := evLog_of_cert _ _ hrb $$ [$HC $HokC $HnC]
     ihave %HposC := evLog_pos _ _ $$ HlbC
+    ihave %Hsw := evsWf_sub_at γ r lo evsw m C (by omega) $$ [$Hwf $HlbC]
     ihave #Hd := Hdm $$ %hD
     iapply sw_evsWf_doom γ r lo (evsw ++ evs) X C hX (fun hne => by
       by_cases he : evsw = []
@@ -794,7 +799,8 @@ theorem sw_evsWf_step (γ : WsNames) (r : WatchRange) (lo : Nat) (evsw evs : Lis
       (fun ev hev => by
         rcases List.mem_append.1 hev with h | h
         · exact Hpw ev h
-        · exact HposC r m X ev (hsub.subset h)) hrb $$ [$HC $HokC $HnC $HrlC $Hd]
+        · exact HposC r m X ev (hsub.subset h))
+      (by rw [watchEvents_append C r hlo hm]; exact Hsw.append hsub) hrb $$ [$HC $HokC $HnC $HrlC $Hd]
 
 /-- **Revision `c` changing a key twice dooms a watcher reading from it** (pure): a watcher from
 `lo ≤ c` is past its exactness condition at `c`. -/
