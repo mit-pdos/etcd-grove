@@ -25397,3 +25397,34 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   `levelTok γo.lvl ∗`, outside the disjunction (every exit gives it back); the header says so. `server.defrag` passes
   `Open`'s right and gets it back for `tmpdb.Sync()`.
 - **Decision.** OK: coordinator-E #88 7473772959.
+## 2026-12-07: `wal.ValidSnapshotEntries.spec`'s torn disjunct loses which records it read (TORN step 1)
+
+- **Spec.** `wal.ValidSnapshotEntries.spec` (`Spec/go_etcd_io/etcd/server/v3/storage/wal/ValidSnapshotEntries.lean`),
+  its torn disjunct `WalFs.walTornI dir ic ∗ ∃ L, walSnapsAt ps L`. SpecPlan: none.
+- **Defect.** On a torn incarnation the list is any list, so nothing ties a returned pair to a snapshot record the
+  WAL was ever given, and `wal.ValidSnapshotEntries.tornLaw` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/ValidSnapshotEntriesTorn.lean`,
+  a `?` law) cannot be proved from it. The fix the S6 handoff tried (pairs of `d.H` only, with a raised commit) is false:
+  past the synced point the tail may hold the frames of several pre-crash operations, a snapshot or drop record among
+  them, read on past a torn `Type` byte (counterexample in `notes/vse-torn-post.md` on `s6-wal/2026-12-03`
+  `9a573cbf25`; #50 7465046023).
+- **Evidence.** The WAL already proves the needed fact at the crash and then weakens it: `tail_decodeB`
+  (`W/TailCrashPure.lean:827-840`, `W/` = `Proof/go_etcd_io/etcd/server/v3/storage/wal/`) concludes that each record
+  the reader accepts past the torn head is `z.typ = 0 ∨ z ∈ R.drop j`, `R` the pre-crash history's last-segment records;
+  `crashTo_tailL` (`W/TailCrash.lean:630`) keeps only `RecEnc` of it (`RestEnc`, `W/Abs.lean:386`). Plan:
+  `/shared/tmp/coord-03/tornlaw-plan.md` (b).
+- **Change (proposed).** The torn disjunct becomes (old-or-new: each pair is from the image's history or from a record
+  of the pre-crash history `H0` past it):
+  ```lean
+  WalFs.walTornI dir ic ∗ ∃ (H0 os : List (WalOpG WalEnt)), WalFs.walPreH dir ic H0 ∗
+    ⌜d.H <+: H0 ∧ ∀ o ∈ os, ∃ o' ∈ H0.drop d.H.length, walOpVse o = walOpVse o'⌝ ∗
+    walSnapsAt ps (walValidSnaps ((d.H ++ os).map WalOpG.toM) d.cut)
+  ```
+  with `WalFs.walPreH dir i H0` a persistent ghost fact (`(dir, i) ↪[W.γpre]□ H0`, allocated at each incarnation's
+  start: `H0` the pre-crash history, `[]` after `Create`) and `walOpVse` forgetting a `save`'s entries (the reader
+  looks only at its state record). Only membership is claimed, not order (all `tail_decodeB` gives). The non-torn
+  disjunct is unchanged; the old torn disjunct follows by forgetting, so this generalizes the spec in place (no twin).
+  `specPinned`'s torn branch gets the same form with `⌜TailTorn …⌝` and `H0 := lay.pre`.
+- **Reach.** A proved spec strengthened in place (its consumers `RestartSnaps.specFiles_of_spec`/`specFilesR_of_spec`,
+  `OpenWalLinked`, WalTester's `restartRead` forget the new parts); no axiom mentions it (a text pass finds none, no
+  entry in `etc/tcb-baseline.txt` or `etc/tcb-collections/`; to confirm by `etc/tcb-report.py` `nomention` before landing).
+- **Decision.** etcd-grove-03 (owner of the crash line).
