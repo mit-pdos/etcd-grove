@@ -20,6 +20,7 @@ public import Proof.github_com.anishathalye.porcupine.Init
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Init
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.enc.Init
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.Init
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming.Init
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.authwork.Init
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Init
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.lintest.Init

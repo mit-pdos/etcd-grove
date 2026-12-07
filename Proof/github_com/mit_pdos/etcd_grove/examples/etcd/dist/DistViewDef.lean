@@ -38,17 +38,29 @@ member publishes anything and nothing about it changes across a restart.
 * `au mid`: member `mid`'s auth names (F7, 2026-11-26, the approved design's P-A1, `notes/etcd-dist-f7.md`).
   No axiom reads it yet: the auth-on drafts (`AuthViewDist.lean`) read it, sound because `Serve_dist` requires
   the member's auth store at `Γ.au mid` with auth on (`memberUpOnL`, F7 step 3, 2026-11-26; the review
-  `notes/axiom-review/f7-a.md`); the starts without auth names set it to a constant (`ofKV`, `auNone`). -/
+  `notes/axiom-review/f7-a.md`); the starts without auth names set it to a constant (`ofKV`, `auNone`).
+* `lp L g` (#90 S5, 2026-12-07, coordinator-E #90 7468010031; per grant since coordinator-E's phase-2 decision 1,
+  2026-12-07): the promise names of lease `L`'s grant `g` (the `g`-th grant of the id `L` in the cluster's applied
+  history, counted from 0), a mono-list of real times per grant (`validUntil Γ L g X`, `LeaseValidUntil.lean`). No axiom reads it yet: `etcdLeaseGrantSpecLiveW`'s
+  promise (approved (a), to land with the etcd pin bump to stage B's fix) will, with the start allocating the
+  names (one mono-list per lease); the starts that allocate none set it to a constant (`ofKV`, `view`).
+* `rt L g` (#90, 2026-12-07, coordinator-E #90 7469419173; per grant, phase-2 decision 1): the revoke right of lease
+  `L`'s grant `g`, an exclusive token (`revokeTok Γ L g`, `LeaseValidUntil.lean`) minted by that grant's success and
+  consumed by `Revoke`'s spec. Per grant, not per id: etcd grants an id again once its lease is gone, and a per-id
+  token minted at each grant would exist twice. No axiom reads it yet; the starts set it to a constant until they
+  allocate one token per grant. -/
 structure DistView [GooseExts] where
   kv : KVNames
   ls : w64 → GName
   auth : Bool
   au : w64 → EtcdGrove.auth.AuthNames
+  lp : w64 → Nat → GName := fun _ _ => 0
+  rt : w64 → Nat → GName := fun _ _ => 0
 
 /-- **The auth-off view at the KV names `γk`**, its lessor names a constant until P-L1 and its auth names a
 constant until P-A1's start (no contract reads either yet): a start's view (`ClusterNames.view`). -/
 def DistView.ofKV [GooseExts] (γk : KVNames) : DistView :=
-  ⟨γk, fun _ => 0, false, fun _ => ⟨0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0⟩⟩
+  ⟨γk, fun _ => 0, false, fun _ => ⟨0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0⟩, fun _ _ => 0, fun _ _ => 0⟩
 
 
 end etcd_dist

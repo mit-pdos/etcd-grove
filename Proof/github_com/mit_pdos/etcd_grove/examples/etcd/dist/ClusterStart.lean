@@ -85,7 +85,7 @@ names `c.au`, and the auth mode `on` (off by default: the start of an auth-off c
 `memberUp`; #50 F7 S2: `on = true` for an auth-on cluster). At `lsNone`/`auNone` and auth off it is
 `DistView.ofKV c.γk`. -/
 def ClusterNames.view [GooseExts] (c : ClusterNames) (on : Bool := false) : DistView :=
-  ⟨c.γk, c.ls, on, c.au⟩
+  ⟨c.γk, c.ls, on, c.au, fun _ _ => 0, fun _ _ => 0⟩
 
 /-- **The start's names are distinct per member** (over all of `w64`): what the lease contracts and the proposed
 `Serve_dist`'s guarded premise need of `Γ.ls` and `Γ.au`. -/

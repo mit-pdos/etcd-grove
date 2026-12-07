@@ -313,62 +313,6 @@ abbrev linkvInOk (i : GoInterface) : IProp GF :=
 
 end defs
 
-/-! ## The calls -/
-
-section proofs
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt idIssueExt]
-variable [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
-variable [sem : go.Semantics]
--- (2026-10-22) the client's and the server's package assumptions, not linkvtxn's: any caller of
--- `New`'s client uses these calls (also `client/v3/kubernetes`)
-variable [go_etcd_io.etcd.client.v3.Assumptions]
-variable [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
-
-/-- `opRespsMsg` element by element. -/
-theorem opRespsMsg_getElem (ps : List Loc) (ms : List OpRespM) :
-    opRespsMsg (GF := GF) ps ms ⊢
-      ⌜ps.length = ms.length⌝ ∗ □ ∀ (k : Nat) (p : Loc) (m : OpRespM), ⌜ps[k]? = some p⌝ -∗
-        ⌜ms[k]? = some m⌝ -∗ opRespMsg p m := by
-  induction ps generalizing ms with
-  | nil =>
-    cases ms with
-    | nil =>
-      iintro -
-      isplitr
-      · ipureintro; rfl
-      imodintro
-      iintro %k %p %m %Hp
-      simp at Hp
-    | cons m ms =>
-      unfold opRespsMsg
-      iintro %H
-      exact H.elim
-  | cons p ps ih =>
-    cases ms with
-    | nil =>
-      unfold opRespsMsg
-      iintro %H
-      exact H.elim
-    | cons m ms =>
-      show opRespMsg p m ∗ opRespsMsg ps ms ⊢ _
-      iintro ⟨#Hp, Hr⟩
-      ihave ⟨%Hl, #Hall⟩ := ih ms $$ Hr
-      isplitr
-      · ipureintro; simp [Hl]
-      imodintro
-      iintro %k %p' %m' %Hp' %Hm'
-      cases k with
-      | zero =>
-        simp only [List.getElem?_cons_zero, Option.some.injEq] at Hp' Hm'
-        subst Hp' Hm'
-        iexact Hp
-      | succ k =>
-        simp only [List.getElem?_cons_succ] at Hp' Hm'
-        iapply Hall $$ %k %p' %m' %Hp' %Hm'
-
-end proofs
-
 end etcd_txnlin
 end EtcdGrove
 end Perennial

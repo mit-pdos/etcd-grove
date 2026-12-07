@@ -1,0 +1,158 @@
+/-
+Lean-first (no Rocq counterpart).
+
+**The lease-timing workload's client-call laws** (etcd-grove#90 S5 stage C, `notes/lease-timing-scw-proof.md`, "The
+node side"): the lease calls of the cache machine, each a Hoare triple shaped like a callee spec, stated as
+`abbrev <name>.law : Prop`. The workload's proofs take them as hypotheses (CLAUDE.md, "Import tiers: a proof takes
+a linked lemma as a law"), so they do not wait on the server-side changes that will prove them. The texts are the
+ledger's (`notes/specs-only/ledger.md`, "2026-12-07: the `Serve_dist`-cone lease change set", changes (2) and (3)
+and decision 1, and the 2026-12-06 entry below it):
+
+- `grantPromise.law`: `Lease_GrantLive_dist.spec` with the caller's choice `oτ` (change (3)) and the minted revoke
+  right (decision 1);
+- `keepAliveOnce.law`: `(*lessor).KeepAliveOnce` at the view (the 2026-12-06 entry's text with decision 1);
+- `revoke.law`: `Lease_RevokeLive_dist` with `R := revokeTok Γ id g`, consumed (change (2)).
+
+The promises and the revoke right are per grant (`validUntil Γ L g X`, `revokeTok Γ L g`; phase-2 decision 1,
+2026-12-07): `g` is the ordinal of the grant among the cluster's grants of the id `L` (`LeaseValidUntil.lean`), which
+`Grant`'s success names (an existential: the client cannot observe it), since etcd grants an id again once its lease
+is gone. `KeepAliveOnce` and `Revoke` name only the id: what they say of a grant `g` is stated for any `g` the caller
+names (its own, in the workload). The remaining hazard (an id re-granted while an earlier grant's holder still acts on
+it by id) is the docstrings' of `keepAliveOnce.law` and `revoke.law`.
+
+Not here (stopped, #90: with auth off at `.revocable` no client KV update is satisfiable today): the leased
+`txn.Commit` (law (a)) and the `own/k` law (law (e)).
+
+`validUntil`, `promiseUntil`, `revokeTok` (`LeaseValidUntil.lean`) stay abstract: the workload's proofs use only
+their names and `revokeTok_exclusive`.
+
+Defs tier (no proof).
+-/
+module
+
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.ClientViewDist
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.LeaseValidUntil
+
+@[expose] public section
+
+noncomputable section
+
+set_option linter.unusedSectionVars false
+
+namespace Perennial
+namespace EtcdGrove
+namespace leasetiming
+
+open Iris Iris.BI Net client Clock go_etcd_io.etcd.api.v3 go_etcd_io.etcd.server.v3.etcdserver
+open etcd_dist etcd_dist.view
+
+section laws
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt idIssueExt] [HasExt netExt] [HasExt reflectExt]
+variable [HasExt clockExt]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
+variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+variable [cache_sem : go_etcd_io.etcd.cache.v3.Assumptions]
+variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
+
+/-- Real time has reached `τ0`, if the caller chose one: `True` at `none`. -/
+def realTimeLbO : Option Rat → IProp GF
+  | none => iprop(True)
+  | some τ0 => realTimeLb τ0
+
+instance realTimeLbO_persistent (oτ : Option Rat) : Persistent (realTimeLbO (GF := GF) oτ) := by
+  cases oτ <;> unfold realTimeLbO <;> infer_instance
+
+/-- **Grant `g` of lease `L` has ended, for a holder of its revoke right**: a client holding `revokeTok Γ L g` (so no
+client revoked that grant) learns that every promise of the grant has passed. `KeepAliveOnce`'s not-found arm, and
+its success arm when the id's live grant is a later one. -/
+def grantEnded (Γ : DistView) (L : w64) (g : Nat) : IProp GF :=
+  iprop(revokeTok Γ L g -∗ □ ∀ X : Rat, validUntil Γ L g X -∗ realTimeLb X)
+
+/-- **(b) `(*lessor).Grant(ctx, ttl)` with the promise and the minted revoke right** (`Lease_GrantLive_dist.spec`
+extended per the ledger's change (3) and decision 1). The caller chooses `oτ`: at `some τ0` it holds `realTimeLb τ0`
+(it read its clock before sending), and the reply's lease is promised until `promiseUntil τ0 m.ttl`; at `none` the
+post is `Lease_GrantLive_dist.spec`'s plus the right. Success names the new grant's ordinal `g` (the number of
+earlier grants of the id `m.id` in the cluster's applied history) and mints `revokeTok Γ m.id g`, which no earlier
+grant of the id minted: sound with ids granted again. -/
+abbrev grantPromise.law : Prop :=
+  ∀ [π : NetProtoGS] (cl lp : Loc) (eps : List GoString) (V : WEnv GF) (Γ : DistView) (M : w64 → Prop)
+    (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (ttl : w64) (oτ : Option Rat),
+  Γ.kv.lm = .revocable →
+  Γ.auth = false →
+  (∀ a b : w64, Γ.ls a = Γ.ls b → a = b) →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗
+      leaseClientAtL cl lp eps V Γ M ∗ ctxOk ctx cd ∗ ctxErrClient ctx cd ∗ realTimeLbO oτ }}
+    (App (App (Val (lp @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.lessor.ty @!! go!"Grant"))
+      (Val #(GoInterface.ok ctx))) (Val #ttl))
+  {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗
+      ((⌜err = GoInterface.nil⌝ ∗ ∃ m : LeaseGrantRespM,
+        structFieldRef go_etcd_io.etcd.client.v3.LeaseGrantResponse go!"ID" resp ↦□ m.id ∗
+        structFieldRef go_etcd_io.etcd.client.v3.LeaseGrantResponse go!"TTL" resp ↦□ m.ttl ∗
+        ⌜m.id ≠ W64 0⌝ ∗ (∃ mid : w64, ⌜M mid⌝ ∗ ∃ (i : Nat) (l : Loc),
+          lease.leaseLiveFrom (Γ.ls mid) i m.id l ∗ lease.leaseReqIs (Γ.ls mid) m.id ttl) ∗
+        ∃ g : Nat, (∀ τ0 : Rat, ⌜oτ = some τ0⌝ -∗ validUntil Γ m.id g (promiseUntil τ0 m.ttl)) ∗
+        revokeTok Γ m.id g) ∨
+      ⌜err ≠ GoInterface.nil ∧ resp = null⌝) }}
+
+/-- **(c) `(*lessor).KeepAliveOnce(ctx, L)` at the view** (the ledger's 2026-12-06 text, with decision 1). The caller
+read its clock before sending (`realTimeLb τ0`). Go's `KeepAliveOnce` retries until a reply or a halting error, and
+turns a reply of TTL `≤ 0` into `ErrLeaseNotFound` with the reply. The request names only the id; the law speaks of
+any grant `g` of it the caller names (its own). So: a reply of TTL `t > 0`, no error, and the id's live grant `g'`
+promised until `promiseUntil τ0 t`, which is `g` or else `g` has ended (`grantEnded`: the reply renewed a later grant
+of the id, possible only if the id was granted again after `g` expired); or a reply of TTL `t ≤ 0` with an error, and
+grant `g` has ended (no grant of the id is live, so none of `g`'s promises outlives it unless a client revoked `g`, which
+the holder of its right excludes); or an error and no reply. The wand consumes the right, as the ledger's text; the
+workload drops ownership there anyway. (The success arm's `g' ≠ g` case is the re-grant hazard: the workload's
+`renew` then believes it still owns its key under a grant another client holds; its proof needs the case excluded,
+`notes/lease-timing-scw-proof.md`, "Per-grant rights".) -/
+abbrev keepAliveOnce.law : Prop :=
+  ∀ [π : NetProtoGS] (cl lp : Loc) (eps : List GoString) (V : WEnv GF) (Γ : DistView) (M : w64 → Prop)
+    (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (L : w64) (g : Nat) (τ0 : Rat),
+  Γ.kv.lm = .revocable →
+  Γ.auth = false →
+  (∀ a b : w64, Γ.ls a = Γ.ls b → a = b) →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗
+      leaseClientAtL cl lp eps V Γ M ∗ ctxOk ctx cd ∗ ctxErrClient ctx cd ∗ realTimeLb τ0 }}
+    (App (App (Val (lp @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.lessor.ty @!! go!"KeepAliveOnce"))
+      (Val #(GoInterface.ok ctx))) (Val #L))
+  {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗
+      ((⌜resp ≠ null⌝ ∗ ∃ t : w64,
+        structFieldRef go_etcd_io.etcd.client.v3.LeaseKeepAliveResponse go!"TTL" resp ↦□ t ∗
+        ((⌜err = GoInterface.nil ∧ 0 < sint.Z t⌝ ∗ ∃ g' : Nat, validUntil Γ L g' (promiseUntil τ0 t) ∗
+            (⌜g' = g⌝ ∨ grantEnded Γ L g)) ∨
+         (⌜err ≠ GoInterface.nil ∧ sint.Z t ≤ 0⌝ ∗ grantEnded Γ L g))) ∨
+      ⌜err ≠ GoInterface.nil ∧ resp = null⌝) }}
+
+/-- **(d) `(*lessor).Revoke(ctx, id)`, auth off, revocable mode** (the ledger's proposed `Lease_RevokeLive_dist`, change
+(2), with `R := revokeTok Γ id g`): the caller's update of the KV by the revocation (`kvAu1`, boxed: the client may send
+it more than once), and the revoke right of the caller's grant `g` of `id`, consumed (the right goes with the
+revocation). The request names only the id: the law is sound only if the id's live grant, if any, is `g` when the
+revocation applies, which a re-grant of the id after `g` expired breaks (the revocation would end another client's
+grant `g'` before its promises; open, `notes/lease-timing-scw-proof.md`, "Per-grant rights"). `nil` and the reply,
+and the update's result at the state it fired at; or an error and no reply. A client revoking a lease it did not grant
+(Go allows it; no workload of ours does) is outside what this law covers: it holds no right to give. The KV update in the
+pre is the blocked part (#90: no client KV update is satisfiable at auth off/`.revocable` today); the workload's
+`release` takes it from its caller. -/
+abbrev revoke.law : Prop :=
+  ∀ [π : NetProtoGS] (cl lp : Loc) (eps : List GoString) (V : WEnv GF) (Γ : DistView) (M : w64 → Prop)
+    (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (id : w64) (g : Nat) (Q : KVState → IProp GF),
+  Γ.kv.lm = .revocable →
+  Γ.auth = false →
+  (∀ a b : w64, Γ.ls a = Γ.ls b → a = b) →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗
+      leaseClientAtL cl lp eps V Γ M ∗ ctxOk ctx cd ∗ ctxErrClient ctx cd ∗ revokeTok Γ id g ∗
+      □ kvAu1 Γ.kv (kvOpStep (.leaseRevoke id)) Q }}
+    (App (App (Val (lp @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.lessor.ty @!! go!"Revoke"))
+      (Val #(GoInterface.ok ctx))) (Val #id))
+  {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗
+      ((⌜err = GoInterface.nil⌝ ∗ ∃ m : LeaseRevokeRespM, leaseRevokeRespMsg resp m ∗ ∃ σ : KVState, Q σ) ∨
+      ⌜err ≠ GoInterface.nil ∧ resp = null⌝) }}
+
+end laws
+
+end leasetiming
+end EtcdGrove
+end Perennial

@@ -1,5 +1,5 @@
 /-
-`(*lessor).Grant(ctx, ttl)` at a member, revocable lease mode, by a client of a member at another machine, at the cluster view (`notes/etcd-dist-plan.md` §18.4; an
+`(*lessor).Grant(ctx, ttl)`, revocable lease mode, by a client of members' endpoints at another machine, at the cluster view (`notes/etcd-dist-plan.md` §18.4; an
 interim trust-boundary axiom until #24's S2 client side: `Proof/.../etcd/dist/LeaseGrantLiveDist.lean`). Lean-first (no Rocq
 counterpart).
 -/
@@ -28,9 +28,16 @@ variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [cache_sem : go_etcd_io.etcd.cache.v3.Assumptions]
 variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
-/-- **`Lease_GrantLive_dist`: `(*lessor).Grant(ctx, ttl)` at member `mid`, revocable lease
-mode** (mirrors `lessor.Grant.spec` at `etcdLeaseGrantSpecLive γl`, i.e. `etcdLeaseGrantSpecLiveW`;
-clientv3's `Grant` sends `ID = 0`, the filter's request). After P-L1 only. Its premise `(∀ a b, Γ.ls a = Γ.ls b → a = b)`
+/-- **`Lease_GrantLive_dist`: `(*lessor).Grant(ctx, ttl)` by a client of the endpoints `eps`, each
+serving a member of `Γ` admitted by `M`, revocable lease mode** (mirrors `lessor.Grant.spec` at every
+endpoint's registration, `etcdLeaseGrantSpecLiveV (Γ.ls mid)`, weakened to one spec for all of them,
+`leaseGrantLiveM Γ M`; clientv3's `Grant` sends `ID = 0`, the filter's request). The client does not
+know which endpoint's member answers (grpc's balancer picks one per attempt), so the reply's lease is
+live in the lessor of SOME admitted member (`M mid`). A client of the one endpoint of member `mid`
+(`leaseClientAt`) is the instance `eps := [ep]`, `M := (· = mid)` (`leaseClientAtL_of_one`): the lease
+is then in `mid`'s lessor; the lease-timing workload's client of the cluster's rotated endpoints
+(`clientv3.New(Rotate(eps, c))`, `membersAt`) is `M := fun _ => True` (`leaseClientAtL_of_members`).
+(Generalized from one endpoint on 2026-12-07.) After P-L1 only. Its premise `(∀ a b, Γ.ls a = Γ.ls b → a = b)`
 (F2 axiom review, 2026-11-26, `notes/axiom-review/f2-lease-axioms.md`; ledger 2026-11-26): the members' lessor
 names distinct, so that one member's lessor facts are not another's (`LeaseLeases` reads the member's own
 lessor, with no read index); the view has no member set, so the premise is over every id. `DistView.ofKV`
@@ -39,7 +46,7 @@ lessor, with no read index); the view has no member set, so the premise is over 
 start must also run it with `lease.leasesNoExpiry` (`lease.runCfg _ .mono`, through `kvCongr`'s `lm`); a run
 without it is outside every closed theorem. -/
 abbrev Lease_GrantLive_dist.spec : Prop :=
-  ∀ [π : NetProtoGS] (cl lp : Loc) (ep : GoString) (V : WEnv GF) (Γ : DistView) (mid : w64)
+  ∀ [π : NetProtoGS] (cl lp : Loc) (eps : List GoString) (V : WEnv GF) (Γ : DistView) (M : w64 → Prop)
     (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (ttl : w64),
   Γ.kv.lm = .revocable →
   -- (#84 part 2, group L, 2026-12-04) an auth-off view: its lease entries are defined (`etcdLeaseSvc`)
@@ -47,14 +54,14 @@ abbrev Lease_GrantLive_dist.spec : Prop :=
   -- (F2 axiom review, 2026-11-26) the members' lessor names distinct (see the docstring)
   (∀ a b : w64, Γ.ls a = Γ.ls b → a = b) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗
-      leaseClientAt cl lp ep V Γ mid ∗ ctxOk ctx cd ∗ ctxErrClient ctx cd }}
+      leaseClientAtL cl lp eps V Γ M ∗ ctxOk ctx cd ∗ ctxErrClient ctx cd }}
     (App (App (Val (lp @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.lessor.ty @!! go!"Grant"))
       (Val #(GoInterface.ok ctx))) (Val #ttl))
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗
       ((⌜err = GoInterface.nil⌝ ∗ ∃ m : LeaseGrantRespM,
         structFieldRef go_etcd_io.etcd.client.v3.LeaseGrantResponse go!"ID" resp ↦□ m.id ∗
         structFieldRef go_etcd_io.etcd.client.v3.LeaseGrantResponse go!"TTL" resp ↦□ m.ttl ∗
-        ⌜m.id ≠ W64 0⌝ ∗ ∃ (i : Nat) (l : Loc),
+        ⌜m.id ≠ W64 0⌝ ∗ ∃ mid : w64, ⌜M mid⌝ ∗ ∃ (i : Nat) (l : Loc),
           lease.leaseLiveFrom (Γ.ls mid) i m.id l ∗ lease.leaseReqIs (Γ.ls mid) m.id ttl) ∨
       ⌜err ≠ GoInterface.nil ∧ resp = null⌝) }}
 

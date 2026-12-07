@@ -122,6 +122,15 @@ theorem wellFormed_wlPure {d : Deployment} (hw : d.WellFormed) {w : Workload} (h
     refine ⟨by rw [hn]; decide, by rw [hn]; decide, fun h => ?_, fun h => ?_⟩
     · rcases h with h | h <;> rw [hk] at h <;> exact absurd h (by decide)
     · rw [hk] at h; exact absurd h (by decide)
+  | leaseTiming c n o m =>
+    obtain ⟨hk, hc, hn', ho, -⟩ := henc
+    simp only [typed.Workload.BoundsOk] at hbw
+    have hn : w.goNodeCount = w.clients + w.writers := by simp [Workload.goNodeCount, hk]
+    have hs : sint.Z (w.clients + w.writers) = sint.Z w.clients + sint.Z w.writers := by
+      have := hbw.1; have := hbw.2.1; word
+    refine ⟨by rw [hn, hs]; omega, by rw [hn, hs]; omega, fun h => ?_, fun h => ?_⟩
+    · rcases h with h | h <;> rw [hk] at h <;> exact absurd h (by decide)
+    · rw [hk] at h; exact absurd h (by decide)
   | _ =>
     have hk := henc
     simp only [typed.Workload.Encodes] at hk
@@ -262,6 +271,12 @@ theorem wlShare_leaseExpiry (h : w.kind = W64 9) :
 
 theorem wlShare_durable (h : w.kind = W64 10) : wlShare (Gg := Gg) w eps ns = durableShare (Gg := Gg) eps := by
   unfold wlShare; rw [if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_pos h]
+
+/-- **`leaseTiming`'s orchestrator share: none yet** (kind 11; its proof, `notes/lease-timing-scw-proof.md`,
+will give it one). -/
+theorem wlShare_leaseTiming (h : w.kind = W64 11) : wlShare (Gg := Gg) w eps ns = iprop(True) := by
+  unfold wlShare
+  rw [if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_neg (by rw [h]; decide)]
 
 theorem wlShare_other (h : ¬ kindKnown w.kind) : wlShare (Gg := Gg) w eps ns = iprop(True) := by
   unfold wlShare

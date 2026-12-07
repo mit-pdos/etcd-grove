@@ -104,10 +104,22 @@ then, with auth on, also the shape the permission cache decided). -/
 def kvDepPreM (_on : Bool) (d : KVDep GF) (q : KVReq) : Prop :=
   kvDepPre d q
 
+/-- **Where a request's leases are admitted, in the auth mode `on` and the lease mode `lm`** (the
+`Serve_dist`-cone change 1 (a), 2026-12-07): a transaction's at the revocable lease mode, in either
+auth mode (with auth off the server refutes it, `txnPermit_of_falseI`); a put's with auth on at the
+revocable lease mode only. -/
+def kvLeaseOkML (on : Bool) (lm : lease.Mode) : KVReq → Prop
+  | .txn _ _ _ => lm = .revocable
+  | _ => on = true ∧ lm = .revocable
+
+theorem kvLeaseOkML_true (lm : lease.Mode) (q : KVReq) : kvLeaseOkML true lm q ↔ lm = .revocable := by
+  cases q <;> simp [kvLeaseOkML]
+
 /-- **What a request must be, in the auth mode `on` and the lease mode `lm`** (auth-lease S4 item 5):
-`kvDepPreM`'s, leases admitted with auth on at the revocable lease mode (`kvDepPreL`). -/
+`kvDepPreM`'s, leases admitted at the revocable lease mode (`kvDepPreL`): a put's with auth on, a
+transaction's in either mode (`kvLeaseOkML`, since the `Serve_dist`-cone change 1 (a), 2026-12-07). -/
 def kvDepPreML (on : Bool) (lm : lease.Mode) (wl : Option KVWl) (d : KVDep GF) (q : KVReq) : Prop :=
-  kvDepPreL (on = true ∧ lm = .revocable) d q ∧
+  kvDepPreL (kvLeaseOkML on lm q) d q ∧
     -- (FIT (A) step 2, #81) a put's and a writing transaction's writes within the workload
     kvReqInWO wl q
 
@@ -117,7 +129,7 @@ theorem kvDepPreML_of_M (on : Bool) (lm : lease.Mode) (wl : Option KVWl) (d : KV
 
 theorem kvDepPreML_of_on (lm : lease.Mode) (wl : Option KVWl) (d : KVDep GF) (q : KVReq)
     (h : kvDepPreOn lm d q) (hw : kvReqInWO wl q) : kvDepPreML true lm wl d q :=
-  ⟨kvDepPreL_mono _ _ (fun h' => ⟨rfl, h'⟩) d q h, hw⟩
+  ⟨kvDepPreL_mono _ _ (fun h' => (kvLeaseOkML_true lm q).2 h') d q h, hw⟩
 
 /-- **A successful `Range` of `o` with auth on** (`rangeAnsOkM` with auth on). -/
 abbrev rangeAnsOkOn (E : apply.AEnv GF) (γr : ReadNames) (c : w64) (F : mvcc.Log) (o : OpFull)
@@ -479,7 +491,7 @@ theorem putPermitM_of_dep (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNam
     (wl : Option KVWl) (hd : kvDepPreML on ρ.kv.lm wl d (.put o)) :
     kvDepOwnM on s E ρ γr tok d ⊢ putPermitM on ρ.raft ρ.kv Gb o (opDepQ d) := by
   have hd1 := hd
-  simp only [kvDepPreML, kvDepPreL] at hd1
+  simp only [kvDepPreML, kvDepPreL, kvLeaseOkML] at hd1
   obtain ⟨⟨⟨Q, rfl⟩, hl⟩, -⟩ := hd1
   cases on with
   | false =>
@@ -530,7 +542,7 @@ binding `Gb` as `putPermitM_of_dep`'s. -/
 theorem txnPermitM_of_dep (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
     (tok : Option GoString) (d : KVDep GF) (t : TxnModel) (Gb : apply.HeaderModel → IProp GF)
     (hGb : on = true → ∀ hm, Gb hm ⊢ hdrBoundT (srvTLSId s) E.authMode tok hm)
-    (hd : (∃ Q, d = .op1 (.txn t) Q) ∧ (txn.txnPlain t ∨ (on = true ∧ ρ.kv.lm = .revocable ∧ txnPlainL t)))
+    (hd : (∃ Q, d = .op1 (.txn t) Q) ∧ (txn.txnPlain t ∨ (ρ.kv.lm = .revocable ∧ txnPlainL t)))
     (hs : txn.txnShape t ∧ txn.txnKeysNodup t) :
     kvDepOwnM on s E ρ γr tok d ⊢ txnPermitM on ρ.raft ρ.kv Gb t (opDepQ d) := by
   obtain ⟨⟨Q, rfl⟩, hp⟩ := hd
@@ -1330,7 +1342,7 @@ theorem kvTxnOk_of_serverM (hTxn : EtcdServer.Txn.spec (GF := GF) (hG := hG))
   obtain ⟨Hck, Hdp, HivT, HivE, Hin, Hro⟩ := Hok
   obtain ⟨ts', es', hts, hes, hm⟩ := txnModelOf_of_check Hck
   simp only [srvKVAnsM] at Hin ⊢
-  simp only [kvDepPreML, kvDepPreL] at Hro
+  simp only [kvDepPreML, kvDepPreL, kvLeaseOkML] at Hro
   obtain ⟨Hro, Hrw⟩ := Hro
   icases Hcall with ⟨Hcall, Hrc, Hdep, #HF, #Hn, #HtokK, #Hpin⟩
   iunfold srvCall at Hcall
@@ -1343,7 +1355,7 @@ theorem kvTxnOk_of_serverM (hTxn : EtcdServer.Txn.spec (GF := GF) (hG := hG))
   cases hro : txn.txnReadonly t
   · -- a writing transaction: through raft, as `Put`
     have hdp' : (∃ Q, d = .op1 (.txn t) Q) ∧
-        (txn.txnPlain t ∨ ((E.authOn = true ∧ ρ.kv.lm = .revocable) ∧ txnPlainL t)) ∧
+        (txn.txnPlain t ∨ (ρ.kv.lm = .revocable ∧ txnPlainL t)) ∧
         ReqOp.siblingSafeL ts ∧ ReqOp.siblingSafeL es ∧ txn.OpsNoCut t.thenOps ∧
         txn.OpsNoCut t.elseOps := by
       rcases Hro t hm with ⟨h, -⟩ | h
@@ -1360,7 +1372,7 @@ theorem kvTxnOk_of_serverM (hTxn : EtcdServer.Txn.spec (GF := GF) (hG := hG))
     ihave Hdep := txnPermitM_of_dep E.authOn s E ρ γr tok d t
       (hdrBoundM E.authOn s E tok)
       (fun h hm => by rw [h]; exact hdrBoundM_tok s E _ hm)
-      ⟨hq, hpl.imp id (fun h => ⟨h.1.1, h.1.2, h.2⟩)⟩ ⟨hsh, hkn⟩ $$ Hdep
+      ⟨hq, hpl⟩ ⟨hsh, hkn⟩ $$ Hdep
     simp only [hro, Bool.false_eq_true, ↓reduceIte] at hT
     wp_apply hT $$ [Hlt Hcred Hrc Hdep] as %resp %err ⟨Hlt, Hrc, Hres⟩
     · iframe #; iframe Hlt Hcred Hrc Hdep

@@ -40,4 +40,15 @@ axioms ^Proof/net/http/ReqContextInterim
 # stage A narrowed its axiom to `lease.leasesNoExpiryUntil.wp_proof`): no axiom of the trust base may
 # mention it (#90 7465041541). Its `mention` lines below are what is left to remove, `--update` only shrinks them.
 nomention leasesNoExpiry
+# (2026-12-07, the `Serve_dist`-cone lease change set, #90 7469105213; ledger entry of that date) a lease's
+# real-time promise `validUntil` (dist/LeaseValidUntil.lean) may be claimed by no axiom but `Serve_dist`: once
+# Grant's promise is in the auth-off table's `LeaseGrant` entry, `Serve_dist`'s mention of it (through
+# `etcdSvc`) is the change set's one remaining trust point, until stage B's lessor promises prove the entry.
+# Not yet applied, so today nothing mentions it; unverified (no tcb report on a built tree).
+nomention validUntil
+allow-mention etcd_dist.Serve_dist.wp_proof validUntil
+# The revoke right `revokeTok` (decision 1, #90 7469419173), the same polarity: minted by Grant's entry and
+# consumed by Revoke's, so `Serve_dist` alone may mention it.
+nomention revokeTok
+allow-mention etcd_dist.Serve_dist.wp_proof revokeTok
 # Baseline: written by the first `--check --update` on a built tree (no build on this branch yet).
