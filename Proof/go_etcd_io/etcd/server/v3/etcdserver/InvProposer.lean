@@ -23,7 +23,7 @@ fresh-data tokens; every token is of data that decode to a request claimed under
 proposer that claims a fresh id for its data mints the data's token: `srv_claim_mint`; and, since
 2026-10-16, stage R7b, the read contexts' mint `srvRdFreshInv`: the read loop's request ids mint
 raft's fresh read-context tokens and read credits, `srvRdFresh_mint`), and (2026-10-14,
-unit T1) the **KV invariant** (`kvInv ρ.raft ρ.kv`: the server's half of raft's committed log with
+unit T1) the **KV invariant** (`kvInvOff ρ.raft ρ.kv`: the server's half of raft's committed log with
 the KV ghost state; a proposal's update is built from it, `kv_prop_au`; until then the client
 log's other half, `srvCLogInv`, and a trivial update).
 
@@ -482,7 +482,7 @@ def srvReqFieldsAt (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (v : ReqFields)
       (structFieldRef raftNode go!"raftNodeConfig" (structFieldRef EtcdServer go!"r" s)) ↦□ v.tr ∗
     srvPeersOk v.cluster v.cid v.tr ∗
     srvIndexInvs s E ∗
-    srvMintInv ρ ∗ kvInv ρ.raft ρ.kv ∗ kvCertInv ρ.raft ρ.kv ∗
+    srvMintInv ρ ∗ kvInvOff ρ.raft ρ.kv ∗ kvCertInvOff ρ.raft ρ.kv ∗
     ⌜structFieldRef EtcdServer go!"Cfg" s ≠ null ∧ v3rpc.etcdMaxRequestBytesOk (uint.nat v.maxReq)⌝)
 
 instance srvReqFieldsAt_persistent (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (v : ReqFields) :
@@ -513,17 +513,17 @@ theorem isServerReq_fields (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
   iintro ⟨H, -⟩
   iexact H
 
-/-- **The cluster's workload pin, from its KV invariant** (FIT (A) step 2): `kvWork`'s, persistent. -/
+/-- **The cluster's workload pin, from its KV invariant** (FIT (A) step 2): `kvWorkOff`'s, persistent. -/
 theorem kvInv_pin (γ : ServerRaftNames) (γk : KVNames) (M : CoPset) (hM : ↑kvN ⊆ M) :
-    ⊢ kvInv (GF := GF) γ γk ={M}=∗ ∃ wl, kvWlIs γk wl := by
+    ⊢ kvInvOff (GF := GF) γ γk ={M}=∗ ∃ wl, kvWlIs γk wl := by
   iintro #Hinv
-  iunfold kvInv at Hinv
+  iunfold kvInvOff at Hinv
   icases Hinv with ⟨#Hinv, -⟩
   have HkvM : (↑kvMainN : CoPset) ⊆ M := fun p hp => hM p (kvMainN_sub p hp)
   iinv Hinv with >Hi Hclose
   icases Hi with ⟨%L, HL, Hσ, %Hok, #Hw, HG⟩
   ihave #Hpin : iprop(∃ wl, kvWlIs (GF := GF) γk wl) $$ []
-  · iunfold kvWork at Hw
+  · iunfold kvWorkOff at Hw
     icases Hw with ⟨-, -, %wl0, #Hp, -⟩
     iexists wl0; iexact Hp
   imod Hclose $$ [HL Hσ HG] with -

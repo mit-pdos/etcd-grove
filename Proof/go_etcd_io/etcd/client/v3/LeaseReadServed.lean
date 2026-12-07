@@ -161,9 +161,9 @@ over the lease-read contract at the run resource `S` and the revision reader `A.
 bounds `n` (the auth store) and `m` (the lessor's history): `LeaseServer.LeaseTimeToLive`'s answer,
 persisted, is the reply's message, about the asked lease. -/
 theorem etcd_leaseTTLHandlerOk (lp s : Loc) (A : v3rpc.KVAns GF) (cid mid : w64)
-    (E : apply.AEnv GF) (γl : GName) (S : IProp GF) (n m : Nat) :
+    (E : apply.AEnv GF) (au : Bool) (γl : GName) (S : IProp GF) (n m : Nat) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
-        v3rpc.leaseServerAt lp s A cid mid ∗ v3rpc.raftLeaseRead s E γl S A.revR ∗
+        v3rpc.leaseServerAt lp s A cid mid ∗ v3rpc.raftLeaseRead au s E γl S A.revR ∗
         auth.authPubLbM E.authMode n ∗ lease.lessorLb γl m ⊢
       grpcHandlerOk (lp @!! go.GoType.PointerType
           go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.LeaseServer.ty @!! go!"LeaseTimeToLive")
@@ -179,9 +179,9 @@ theorem etcd_leaseTTLHandlerOk (lp s : Loc) (A : v3rpc.KVAns GF) (cid mid : w64)
   ihave #Hnetc := netCtxOk_of_runCtx ci $$ Hrc
   ihave #Hcausec := ctxCauseOk_of_runCtx ci $$ Hrc
   ihave ⟨%tok, #HtokC0⟩ := auth.ctxToken_of_libCtxOk ci $$ Hlibc
-  ihave #HtokC : iprop(□ (⌜E.authOn = true⌝ → auth.ctxToken (GoInterface.ok ci) tok)) $$ []
+  ihave #HtokC : iprop(□ (⌜au = true⌝ → auth.ctxToken (GoInterface.ok ci) tok)) $$ []
   · iintro !> -; iexact HtokC0
-  iapply (v3rpc.LeaseServer.wp_LeaseTimeToLive lp s A cid mid E γl S ci cd tok r DFrac.discard v n m)
+  iapply (v3rpc.LeaseServer.wp_LeaseTimeToLive lp s A cid mid E γl S ci cd tok au r DFrac.discard v n m)
     $$ [HS Hrev]
   · iframe; iframe #
   inext
@@ -230,9 +230,9 @@ theorem leaseStatus_persist (p : Loc) (ids : List w64) (k : Nat) :
 `etcd_leaseTTLHandlerOk`): the reply lists the lessor's IDs at some index of its history, or
 none. -/
 theorem etcd_leaseLeasesHandlerOk (lp s : Loc) (A : v3rpc.KVAns GF) (cid mid : w64)
-    (E : apply.AEnv GF) (γl : GName) (S : IProp GF) (n m : Nat) :
+    (E : apply.AEnv GF) (au : Bool) (γl : GName) (S : IProp GF) (n m : Nat) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
-        v3rpc.leaseServerAt lp s A cid mid ∗ v3rpc.raftLeaseRead s E γl S A.revR ∗
+        v3rpc.leaseServerAt lp s A cid mid ∗ v3rpc.raftLeaseRead au s E γl S A.revR ∗
         auth.authPubLbM E.authMode n ∗ lease.lessorLb γl m ⊢
       grpcHandlerOk (lp @!! go.GoType.PointerType
           go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.LeaseServer.ty @!! go!"LeaseLeases")
@@ -243,9 +243,9 @@ theorem etcd_leaseLeasesHandlerOk (lp s : Loc) (A : v3rpc.KVAns GF) (cid mid : w
   iapply wp_fupd
   ihave #Hlibc := libCtxOk_of_runCtx ci $$ Hrc
   ihave ⟨%tok, #HtokC0⟩ := auth.ctxToken_of_libCtxOk ci $$ Hlibc
-  ihave #HtokC : iprop(□ (⌜E.authOn = true⌝ → auth.ctxToken (GoInterface.ok ci) tok)) $$ []
+  ihave #HtokC : iprop(□ (⌜au = true⌝ → auth.ctxToken (GoInterface.ok ci) tok)) $$ []
   · iintro !> -; iexact HtokC0
-  iapply (v3rpc.LeaseServer.wp_LeaseLeases lp s A cid mid E γl S ci cd tok r n m) $$ [HS Hrev]
+  iapply (v3rpc.LeaseServer.wp_LeaseLeases lp s A cid mid E γl S ci cd tok au r n m) $$ [HS Hrev]
   · iframe; iframe #
   inext
   iintro %resp %err ⟨HS, Hrev, Hout, #HSe⟩
@@ -413,11 +413,11 @@ the contract's slot (`raftLeaseRead_server`'s `E.RD ∗ levelTok 0`, the store's
 rearranged (`grpcHandlerOk_slot`), promoted through the `*quotaLeaseServer` `q`, under the
 interceptors. -/
 theorem etcd_leaseReadMethodsOk (lp q s : Loc) (A : v3rpc.KVAns GF) (cid mid : w64)
-    (E : apply.AEnv GF) (γr : ReadNames) (γl : GName) (il im iu : GoFunc)
+    (E : apply.AEnv GF) (au : Bool) (γr : ReadNames) (γl : GName) (il im iu : GoFunc)
     (hA : A.revR = mvcc.api.mvccReaders E.γ 1) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         v3rpc.leaseServerAt lp s A cid mid ∗
-        v3rpc.raftLeaseRead s E γl iprop(E.RD ∗ levelTok 0) (mvcc.api.mvccReaders E.γ 1) ∗
+        v3rpc.raftLeaseRead au s E γl iprop(E.RD ∗ levelTok 0) (mvcc.api.mvccReaders E.γ 1) ∗
         auth.authPubLbM E.authMode 0 ∗ lease.lessorLb γl 0 ∗
         v3rpc.quotaLeaseServerAt q
           ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.LeaseServer.ty, #lp⟩ s ∗
@@ -427,7 +427,7 @@ theorem etcd_leaseReadMethodsOk (lp q s : Loc) (A : v3rpc.KVAns GF) (cid mid : w
       [∗list] m ∈ etcdLeaseReadMethods q,
         grpcMethodOkMd #m.handler m.srv [il, im, iu] (etcdGrpcSlot s E γr) m.spec := by
   iintro ⟨#Pv, #Hat, #HL0, #Hn, #Hm, #Hq, #Hil, #Him, #Hiu⟩
-  ihave #HL : v3rpc.raftLeaseRead s E γl iprop(E.RD ∗ levelTok 0) A.revR $$ []
+  ihave #HL : v3rpc.raftLeaseRead au s E γl iprop(E.RD ∗ levelTok 0) A.revR $$ []
   · rw [hA]; iexact HL0
   -- the handler's slot: the KV slot, the quota check's `bemu` reader and the level-0 token, with the
   -- interceptors' lent resources
@@ -461,9 +461,9 @@ theorem etcd_leaseReadMethodsOk (lp q s : Loc) (A : v3rpc.KVAns GF) (cid mid : w
     unfold etcdGrpcSlot
     iintro ⟨⟨Hrs, HRs⟩, -⟩
     iframe
-  ihave #Ht := etcd_leaseTTLHandlerOk lp s A cid mid E γl iprop(E.RD ∗ levelTok 0) 0 0 $$ []
+  ihave #Ht := etcd_leaseTTLHandlerOk lp s A cid mid E au γl iprop(E.RD ∗ levelTok 0) 0 0 $$ []
   · iframe #
-  ihave #Hl := etcd_leaseLeasesHandlerOk lp s A cid mid E γl iprop(E.RD ∗ levelTok 0) 0 0 $$ []
+  ihave #Hl := etcd_leaseLeasesHandlerOk lp s A cid mid E au γl iprop(E.RD ∗ levelTok 0) 0 0 $$ []
   · iframe #
   ihave #Ht' := grpcHandlerOk_slot _ _ _ _ etcdLeaseTTLSpec h1 h2 $$ Ht
   ihave #Hl' := grpcHandlerOk_slot _ _ _ _ etcdLeaseLeasesSpecAny h1 h2 $$ Hl
@@ -519,9 +519,9 @@ reader `A.revR`: the call is made at the caller's lower bounds `n`, `m`; `LeaseS
 answer (`leaseTTLOut`) carries the check relative to `n` on both arms (Freeze §10 T1), at the request
 context's token, which is the attempt's metadata's (`auth.ctxToken_of_ctxInMD`). -/
 theorem etcdLeaseTTLHandlerOkMd (lp s : Loc) (A : v3rpc.KVAns GF) (cid mid : w64)
-    (E : apply.AEnv GF) (γl : GName) (S : IProp GF) :
+    (E : apply.AEnv GF) (au : Bool) (γl : GName) (S : IProp GF) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
-        v3rpc.leaseServerAt lp s A cid mid ∗ v3rpc.raftLeaseRead s E γl S A.revR ⊢
+        v3rpc.leaseServerAt lp s A cid mid ∗ v3rpc.raftLeaseRead au s E γl S A.revR ⊢
       grpcHandlerOkMd (lp @!! go.GoType.PointerType
           go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.LeaseServer.ty @!! go!"LeaseTimeToLive")
         iprop(S ∗ A.revR) (etcdLeaseTTLSpecMd (srvTLSId s) (leaseTTLRow s γl) E γl) := by
@@ -529,7 +529,7 @@ theorem etcdLeaseTTLHandlerOkMd (lp s : Loc) (A : v3rpc.KVAns GF) (cid mid : w64
   unfold grpcHandlerOkMd grpcSpecAt etcdLeaseTTLSpecMd etcdLeaseTTLSpecMdW
   iintro %req %Φ %Ψe %ci %cd %r !> %Ψ ⟨⟨HS, Hrev⟩, #Hctx, #Hrc, #Hr, %md, #Hmd, ⟨#HΨe, %n, %m, #Hn, #Hm, Hk⟩⟩ HΨ
   ihave #HtokC0 := auth.ctxToken_of_ctxInMD ci md $$ Hmd
-  ihave #HtokC : iprop(□ (⌜E.authOn = true⌝ → auth.ctxToken (GoInterface.ok ci) (auth.mdTokenOf md))) $$ []
+  ihave #HtokC : iprop(□ (⌜au = true⌝ → auth.ctxToken (GoInterface.ok ci) (auth.mdTokenOf md))) $$ []
   · iintro !> -; iexact HtokC0
   rw [show (pbLeaseTimeToLiveRequest (GF := GF)).recv r req =
       iprop(∃ v : etcdserverpb.LeaseTimeToLiveRequest, r ↦□ v ∗ ⌜(v.ID', v.Keys') = req⌝) from rfl]
@@ -539,7 +539,7 @@ theorem etcdLeaseTTLHandlerOkMd (lp s : Loc) (A : v3rpc.KVAns GF) (cid mid : w64
   ihave #Hlibc := libCtxOk_of_runCtx ci $$ Hrc
   ihave #Hnetc := netCtxOk_of_runCtx ci $$ Hrc
   ihave #Hcausec := ctxCauseOk_of_runCtx ci $$ Hrc
-  iapply (v3rpc.LeaseServer.wp_LeaseTimeToLive lp s A cid mid E γl S ci cd (auth.mdTokenOf md) r DFrac.discard v n m)
+  iapply (v3rpc.LeaseServer.wp_LeaseTimeToLive lp s A cid mid E γl S ci cd (auth.mdTokenOf md) au r DFrac.discard v n m)
     $$ [HS Hrev]
   · iframe; iframe #
   inext
@@ -588,9 +588,9 @@ Freeze §4.2, any auth mode; as `etcdLeaseTTLHandlerOkMd`): the listing is the l
 `≥ m` (`leaseLeasesOut`'s; its empty-listing arm gone, Freeze §4.4 F4), with each lease's verdict at
 the attempt's token. -/
 theorem etcdLeaseLeasesHandlerOkMd (lp s : Loc) (A : v3rpc.KVAns GF) (cid mid : w64)
-    (E : apply.AEnv GF) (γl : GName) (S : IProp GF) :
+    (E : apply.AEnv GF) (au : Bool) (γl : GName) (S : IProp GF) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
-        v3rpc.leaseServerAt lp s A cid mid ∗ v3rpc.raftLeaseRead s E γl S A.revR ⊢
+        v3rpc.leaseServerAt lp s A cid mid ∗ v3rpc.raftLeaseRead au s E γl S A.revR ⊢
       grpcHandlerOkMd (lp @!! go.GoType.PointerType
           go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.LeaseServer.ty @!! go!"LeaseLeases")
         iprop(S ∗ A.revR) (etcdLeaseLeasesSpecMd (srvTLSId s) E γl) := by
@@ -598,11 +598,11 @@ theorem etcdLeaseLeasesHandlerOkMd (lp s : Loc) (A : v3rpc.KVAns GF) (cid mid : 
   unfold grpcHandlerOkMd grpcSpecAt etcdLeaseLeasesSpecMd etcdLeaseLeasesSpecMdW
   iintro %req %Φ %Ψe %ci %cd %r !> %Ψ ⟨⟨HS, Hrev⟩, #Hctx, #Hrc, -, %md, #Hmd, ⟨#HΨe, %n, %m, #Hn, #Hm, Hk⟩⟩ HΨ
   ihave #HtokC0 := auth.ctxToken_of_ctxInMD ci md $$ Hmd
-  ihave #HtokC : iprop(□ (⌜E.authOn = true⌝ → auth.ctxToken (GoInterface.ok ci) (auth.mdTokenOf md))) $$ []
+  ihave #HtokC : iprop(□ (⌜au = true⌝ → auth.ctxToken (GoInterface.ok ci) (auth.mdTokenOf md))) $$ []
   · iintro !> -; iexact HtokC0
   iapply wp_fupd
   ihave #Hlibc := libCtxOk_of_runCtx ci $$ Hrc
-  iapply (v3rpc.LeaseServer.wp_LeaseLeases lp s A cid mid E γl S ci cd (auth.mdTokenOf md) r n m) $$ [HS Hrev]
+  iapply (v3rpc.LeaseServer.wp_LeaseLeases lp s A cid mid E γl S ci cd (auth.mdTokenOf md) au r n m) $$ [HS Hrev]
   · iframe; iframe #
   inext
   iintro %resp %err ⟨HS, Hrev, Hout, #HSe⟩
@@ -654,11 +654,11 @@ def etcdLeaseReadMethodsMd (q s : Loc) (E : apply.AEnv GF) (γl : GName) : List 
 level-0 token** (auth-lease S4; as `etcd_leaseReadMethodsOk`, without the lower bounds, which the
 specs' callers supply). -/
 theorem etcd_leaseReadMethodsOkMd (lp q s : Loc) (A : v3rpc.KVAns GF) (cid mid : w64)
-    (E : apply.AEnv GF) (γr : ReadNames) (γl : GName) (il im iu : GoFunc)
+    (E : apply.AEnv GF) (au : Bool) (γr : ReadNames) (γl : GName) (il im iu : GoFunc)
     (hA : A.revR = mvcc.api.mvccReaders E.γ 1) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         v3rpc.leaseServerAt lp s A cid mid ∗
-        v3rpc.raftLeaseRead s E γl iprop(E.RD ∗ levelTok 0) (mvcc.api.mvccReaders E.γ 1) ∗
+        v3rpc.raftLeaseRead au s E γl iprop(E.RD ∗ levelTok 0) (mvcc.api.mvccReaders E.γ 1) ∗
         v3rpc.quotaLeaseServerAt q
           ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.LeaseServer.ty, #lp⟩ s ∗
         srvInterceptorOk il (srvLgReader s) v3rpc.learnerReqOk ∗
@@ -667,7 +667,7 @@ theorem etcd_leaseReadMethodsOkMd (lp q s : Loc) (A : v3rpc.KVAns GF) (cid mid :
       [∗list] m ∈ etcdLeaseReadMethodsMd q s E γl,
         grpcMethodOkMd #m.handler m.srv [il, im, iu] (etcdGrpcSlot s E γr) m.spec := by
   iintro ⟨#Pv, #Hat, #HL0, #Hq, #Hil, #Him, #Hiu⟩
-  ihave #HL : v3rpc.raftLeaseRead s E γl iprop(E.RD ∗ levelTok 0) A.revR $$ []
+  ihave #HL : v3rpc.raftLeaseRead au s E γl iprop(E.RD ∗ levelTok 0) A.revR $$ []
   · rw [hA]; iexact HL0
   have h1 : iprop((etcdKVSlot s E γr ∗ srvBemuReader s) ∗
         [∗list] R ∈ etcdIcRs s, R) ⊢
@@ -699,9 +699,9 @@ theorem etcd_leaseReadMethodsOkMd (lp q s : Loc) (A : v3rpc.KVAns GF) (cid mid :
     unfold etcdGrpcSlot
     iintro ⟨⟨Hrs, HRs⟩, -⟩
     iframe
-  ihave #Ht := etcdLeaseTTLHandlerOkMd lp s A cid mid E γl iprop(E.RD ∗ levelTok 0) $$ []
+  ihave #Ht := etcdLeaseTTLHandlerOkMd lp s A cid mid E au γl iprop(E.RD ∗ levelTok 0) $$ []
   · iframe #
-  ihave #Hl := etcdLeaseLeasesHandlerOkMd lp s A cid mid E γl iprop(E.RD ∗ levelTok 0) $$ []
+  ihave #Hl := etcdLeaseLeasesHandlerOkMd lp s A cid mid E au γl iprop(E.RD ∗ levelTok 0) $$ []
   · iframe #
   ihave #Ht' := grpcHandlerOkMd_slot _ _ _ _ (etcdLeaseTTLSpecMd (srvTLSId s) (leaseTTLRow s γl) E γl) h1 h2 $$ Ht
   ihave #Hl' := grpcHandlerOkMd_slot _ _ _ _ (etcdLeaseLeasesSpecMd (srvTLSId s) E γl) h1 h2 $$ Hl
@@ -754,7 +754,7 @@ at any auth mode (nothing in the handler path uses the mode) and at the lease-re
 The auth-off `etcd_leaseReadMethodsOk`'s specs (`etcdLeaseTTLSpec`, `etcdLeaseLeasesSpecAny`) stay
 proved on their own. -/
 theorem etcd_lease_read_served (addr : GoString) (ql pl s : Loc) (A : v3rpc.KVAns GF)
-    (lcid lmid : w64) (E : apply.AEnv GF) (γr : ReadNames) (γl : GName) (il im iu : GoFunc)
+    (lcid lmid : w64) (E : apply.AEnv GF) (au : Bool) (γr : ReadNames) (γl : GName) (il im iu : GoFunc)
     (regs : List (GoString × GoFunc × GoInterface)) (sms : List (GrpcStreamMethod GF))
     (hA : A.revR = mvcc.api.mvccReaders E.γ 1)
     (hregs : ∀ x ∈ v3rpc.leaseRegs ql, x ∈ regs) (HL : srvLevels (GF := GF)) :
@@ -763,14 +763,14 @@ theorem etcd_lease_read_served (addr : GoString) (ql pl s : Loc) (A : v3rpc.KVAn
       v3rpc.quotaLeaseServerAt ql
         ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.LeaseServer.ty, #pl⟩ s ∗
       v3rpc.leaseServerAt pl s A lcid lmid ∗
-      v3rpc.raftLeaseRead s E γl iprop(E.RD ∗ levelTok 0) (mvcc.api.mvccReaders E.γ 1) ∗
+      v3rpc.raftLeaseRead au s E γl iprop(E.RD ∗ levelTok 0) (mvcc.api.mvccReaders E.γ 1) ∗
       srvInterceptorOk il (srvLgReader s) v3rpc.learnerReqOk ∗ srvInterceptorOk im iprop(True) v3rpc.learnerReqOk ∗
       srvInterceptorOk iu (levelTok 0) v3rpc.learnerReqOk ∗
       grpcServerAt addr [il, im, iu] regs etcdTys sms ∗ srvRevokeBuilt s E ∗ srvRunPool s E γr ⊢
     |={⊤}=> isGrpcRpcMd addr go!"/etcdserverpb.Lease/LeaseTimeToLive" (etcdLeaseTTLSpecMd (srvTLSId s) (leaseTTLRow s γl) E γl) ∗
       isGrpcRpcMd addr go!"/etcdserverpb.Lease/LeaseLeases" (etcdLeaseLeasesSpecMd (srvTLSId s) E γl) := by
   iintro ⟨#Pv, -, #Hq, #Hat, #HL0, #Hil, #Him, #Hiu, #Hsa, #Hb, #Hrpl⟩
-  ihave #Hms := etcd_leaseReadMethodsOkMd pl ql s A lcid lmid E γr γl il im iu hA $$ []
+  ihave #Hms := etcd_leaseReadMethodsOkMd pl ql s A lcid lmid E au γr γl il im iu hA $$ []
   · iframe #
   have h1 : srvRunBundle s E γr ⊢ (etcdGrpcSlot s E γr) ∗ iprop(True) := by
     iintro H

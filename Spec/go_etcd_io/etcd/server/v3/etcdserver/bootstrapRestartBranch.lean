@@ -253,7 +253,7 @@ theorem bootstrapCrashContract.kept_of_core [ReceiptBoundLe GF (2 ^ 60)]
   imodintro
   iintro %σ %Hs %i %L %D %M %a %γd %γm %c %Hp
   obtain ⟨h1, h2, h3, h4, h5, h6, hpos, hbl, h7, h8, h9, h10, hso, h11, h12, hvot, h13, h14, h15, h16⟩ := Hp
-  have hc := h cfg U γ id N dir ps σ Hs i L D M a (monoNatAuthOwn γm 1 c) γd (srvImageM γ.authOn γ) (fun j => monoNatLbOwn γm (uint.nat j + 1)) TLink.triv (fun _ => iprop(True))
+  have hc := h cfg U γ id N dir ps σ Hs i L D M a (monoNatAuthOwn γm 1 c) γd (srvImageM γ) (fun j => monoNatLbOwn γm (uint.nat j + 1)) TLink.triv (fun _ => iprop(True))
     walFilesRT_opens Hvs Hvsb Hpsne Hpsnd
     Hps0 Hidps Hlog hpos hbl Hid HidOk Hdir ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, hvot, h13, h14, h16⟩
     (fun _ => hso)
@@ -277,7 +277,7 @@ theorem bootstrapCrashContract.kept_of_core [ReceiptBoundLe GF (2 ^ 60)]
     isplitl [Hpre]
     · ileft; iexact Hpre
     isplitr
-    · iexists (γd, srvImageM γ.authOn γ, fun j => monoNatLbOwn γm (uint.nat j + 1))
+    · iexists (γd, srvImageM γ, fun j => monoNatLbOwn γm (uint.nat j + 1))
       isplitr
       · iintro !>; iexact Hh
       iintro %j' %hj' Hsv Hγm' Hlc
@@ -319,7 +319,7 @@ theorem bootstrapCrashContract.recover_of_core [ReceiptBoundLe GF (2 ^ 60)]
   imodintro
   iintro %σ %Hs %i %D %j %Ls %Ds %M %R' %a %γd %γm %c %Hp
   obtain ⟨h1, h2, hmeta, h4, h5, hbl, hbb, h6, h7, h8, h9, h10, h11, h12, h13, hvot, h14, h15, h16, h17, h18⟩ := Hp
-  have hc := h cfg U γ id N dir ps σ Hs i D j Ls Ds M R' a (monoNatAuthOwn γm 1 c) γd (srvImageM γ.authOn γ) (fun j => monoNatLbOwn γm (uint.nat j + 1)) TLink.triv (fun _ => iprop(True))
+  have hc := h cfg U γ id N dir ps σ Hs i D j Ls Ds M R' a (monoNatAuthOwn γm 1 c) γd (srvImageM γ) (fun j => monoNatLbOwn γm (uint.nat j + 1)) TLink.triv (fun _ => iprop(True))
     walFilesRT_opens Hvs Hvsb Hpsne Hpsnd Hps0
     Hidps Hlog
     Hid HidOk Hdir hmeta hbl
@@ -345,7 +345,7 @@ theorem bootstrapCrashContract.recover_of_core [ReceiptBoundLe GF (2 ^ 60)]
     isplitl [Hpre]
     · ileft; iexact Hpre
     isplitr
-    · iexists (γd, srvImageM γ.authOn γ, fun j => monoNatLbOwn γm (uint.nat j + 1))
+    · iexists (γd, srvImageM γ, fun j => monoNatLbOwn γm (uint.nat j + 1))
       isplitr
       · iintro !>; iexact Hh
       iintro %j' %hj' Hsv Hγm' Hlc
@@ -449,9 +449,9 @@ theorem bootstrapRestartContract.kept_of_core [ReceiptBoundLe GF (2 ^ 60)]
         srvRestartDirs cfg.DataDir' ∗
         (⌜γ.snapLoc id = some γd ∧ c ≤ uint.nat i + 1⌝ ∗
           -- (F1 option 2, 2026-12-04) the prefix's handle (a crash image's) or the open one (a graceful stop's)
-          (snapDirPre (config.snapDirOf cfg.DataDir') γd (srvImageM γ.authOn γ)
+          (snapDirPre (config.snapDirOf cfg.DataDir') γd (srvImageM γ)
               (fun j => monoNatLbOwn γm (uint.nat j + 1)) ∨
-            snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImageM γ.authOn γ)
+            snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImageM γ)
               (fun j => monoNatLbOwn γm (uint.nat j + 1))) ∗
           monoNatAuthOwn γm 1 c) ∗
         threadTok ∗ Lk.B ∗ (∀ γB : backend.BNames, Ir γB) }}
@@ -459,11 +459,11 @@ theorem bootstrapRestartContract.kept_of_core [ReceiptBoundLe GF (2 ^ 60)]
     {{ (b : Loc) (err : GoInterface), RET (PairV #b #err); threadTok ∗
         (⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ bootOkR cfg γ id N dir σ Hs i L D M b (Lk := Lk) (Ir := Ir) ∗
           memStorCells M ∗ monoNatAuthOwn γm 1 c ∗
-          snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImageM γ.authOn γ)
+          snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImageM γ)
             (fun j => monoNatLbOwn γm (uint.nat j + 1))) }} := by
   iintro #Hpkg
   obtain ⟨h1, h2, h3, h4, h5, h6, hpos, hbl, h7, h8, h9, h10, hso, h11, h12, hvot, h13, h14, h16⟩ := Hp
-  have hc := h cfg U γ id N dir ps σ Hs i L D M a (monoNatAuthOwn γm 1 c) γd (srvImageM γ.authOn γ) (fun j => monoNatLbOwn γm (uint.nat j + 1)) Lk Ir
+  have hc := h cfg U γ id N dir ps σ Hs i L D M a (monoNatAuthOwn γm 1 c) γd (srvImageM γ) (fun j => monoNatLbOwn γm (uint.nat j + 1)) Lk Ir
     walFilesRT_opens Hvs Hvsb Hpsne Hpsnd
     Hps0 Hidps Hlog hpos hbl Hid HidOk Hdir ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, hvot, h13, h14, h16⟩
     (fun _ => hso)
@@ -481,7 +481,7 @@ theorem bootstrapRestartContract.kept_of_core [ReceiptBoundLe GF (2 ^ 60)]
     isplitl [Hpre]
     · iexact Hpre
     isplitr
-    · iexists (γd, srvImageM γ.authOn γ, fun j => monoNatLbOwn γm (uint.nat j + 1))
+    · iexists (γd, srvImageM γ, fun j => monoNatLbOwn γm (uint.nat j + 1))
       isplitr
       · iintro !>; iexact Hh
       iintro %j' %hj' Hsv Hγm' Hlc
@@ -538,9 +538,9 @@ theorem bootstrapRestartContract.recover_of_core [ReceiptBoundLe GF (2 ^ 60)]
         srvRestartDirs cfg.DataDir' ∗
         (⌜γ.snapLoc id = some γd ∧ c ≤ σ.b + 1⌝ ∗
           -- (F1 option 2, 2026-12-04) the prefix's handle (a crash image's) or the open one (a graceful stop's)
-          (snapDirPre (config.snapDirOf cfg.DataDir') γd (srvImageM γ.authOn γ)
+          (snapDirPre (config.snapDirOf cfg.DataDir') γd (srvImageM γ)
               (fun j => monoNatLbOwn γm (uint.nat j + 1)) ∨
-            snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImageM γ.authOn γ)
+            snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImageM γ)
               (fun j => monoNatLbOwn γm (uint.nat j + 1))) ∗
           monoNatAuthOwn γm 1 c) ∗
         threadTok ∗ Lk.B ∗ (∀ γB : backend.BNames, Ir γB) }}
@@ -548,11 +548,11 @@ theorem bootstrapRestartContract.recover_of_core [ReceiptBoundLe GF (2 ^ 60)]
     {{ (b : Loc) (err : GoInterface), RET (PairV #b #err); threadTok ∗
         (⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ bootOkR cfg γ id N dir σ Hs j Ls Ds M b (Lk := Lk) (Ir := Ir) ∗ R' ∗
           memStorCells M ∗ monoNatAuthOwn γm 1 c ∗
-          snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImageM γ.authOn γ)
+          snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImageM γ)
             (fun j => monoNatLbOwn γm (uint.nat j + 1))) }} := by
   iintro #Hpkg
   obtain ⟨h1, h2, hmeta, h4, h5, hbl, hbb, h6, h7, h8, h9, h10, h11, h12, h13, hvot, h14, h15, h16, h18⟩ := Hp
-  have hc := h cfg U γ id N dir ps σ Hs i D j Ls Ds M R' a (monoNatAuthOwn γm 1 c) γd (srvImageM γ.authOn γ) (fun j => monoNatLbOwn γm (uint.nat j + 1)) Lk Ir
+  have hc := h cfg U γ id N dir ps σ Hs i D j Ls Ds M R' a (monoNatAuthOwn γm 1 c) γd (srvImageM γ) (fun j => monoNatLbOwn γm (uint.nat j + 1)) Lk Ir
     walFilesRT_opens Hvs Hvsb Hpsne
     Hpsnd Hps0 Hidps Hlog Hid HidOk Hdir hmeta hbl
     ⟨h1, h2, hmeta.1, h4, h5, hbb, h6, h7, h8, h9, h10, h11, h12, h13, hvot, h14, h15, h16, h18⟩
@@ -571,7 +571,7 @@ theorem bootstrapRestartContract.recover_of_core [ReceiptBoundLe GF (2 ^ 60)]
     isplitl [Hpre]
     · iexact Hpre
     isplitr
-    · iexists (γd, srvImageM γ.authOn γ, fun j => monoNatLbOwn γm (uint.nat j + 1))
+    · iexists (γd, srvImageM γ, fun j => monoNatLbOwn γm (uint.nat j + 1))
       isplitr
       · iintro !>; iexact Hh
       iintro %j' %hj' Hsv Hγm' Hlc

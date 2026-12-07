@@ -87,3 +87,16 @@ it. Reading during or after mvcc's own `Close` is allowed (it touches no backend
 - An earlier reproduction (2026-11-03, at upamanyus/etcd `249d76bea`, upstream `main` of 2026-10 with
   fixes) stopped an embedded server with `e.Server.Stop()` while it served serializable `Get`s: 5 of 5
   runs panicked the same way.
+- The auth store's variant (found by code reading, 2026-12-06; no test of its own): with auth
+  enabled, a request that reaches the server after `Cleanup` reads the closed backend through the
+  auth store too. `Cleanup`'s `authStore.Close`
+  ([`store.go`](https://github.com/etcd-io/etcd/blob/4b0b745025716b893c64dbee443e3f969931a16b/server/auth/store.go),
+  `Close`) only disables the token provider: it neither waits for readers nor turns `enabled` off, so
+  `CheckPassword`, `isOpPermitted` (every permission check of `Range`, `Put`, `Txn`, ...) and
+  `IsAdminPermitted`, after `IsAuthEnabled()` answers true, call `lockedReadTx`, whose read
+  transaction is the closed backend's (`UnsafeGetUser` → `UnsafeRange` on the nil `bolt.Tx`). The same
+  root cause, reached on the same path (the removed member's gRPC server still serving), before the
+  store's own read. With auth never enabled the three return at the `IsAuthEnabled()` check, so the
+  variant needs auth on. The proof's stop is proved only for a deployment that never enables auth
+  (`srvStop.scope`, `ρ.rd.kv.au = false`; `auth.authRd_abandon_off`): an auth-on stop would need the
+  same gate.

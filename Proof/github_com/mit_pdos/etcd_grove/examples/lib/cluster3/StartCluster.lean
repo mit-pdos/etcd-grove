@@ -164,7 +164,7 @@ theorem StartCluster.wp_proof
   subst Herr
   wp_auto
   iunfold memberServed at Hup₁
-  icases Hup₁ with ⟨%E₁', %γw₁, %cid₁, %mid₁, %HE₁, #Hreq₁, #Hrd₁, Hgo₁, Hctl₁, #Hsr₁,
+  icases Hup₁ with ⟨%E₁', %γw₁, %cid₁, %mid₁, %HE₁, #Hreq₁, #Hrd₁, #Hlb₁, Hgo₁, Hctl₁, #Hsr₁,
     ⟨%pw₁, %R₁, #Hws₁, %HR₁, #Hwl₁, #Hstr₁, #Htb₁⟩, %Hnr₁⟩
   iunfold srvGoRes at Hgo₁
   icases Hgo₁ with ⟨-, Htok⟩
@@ -190,7 +190,7 @@ theorem StartCluster.wp_proof
   subst Herr
   wp_auto
   iunfold memberServed at Hup₂
-  icases Hup₂ with ⟨%E₂', %γw₂, %cid₂, %mid₂, %HE₂, #Hreq₂, #Hrd₂, Hgo₂, Hctl₂, #Hsr₂,
+  icases Hup₂ with ⟨%E₂', %γw₂, %cid₂, %mid₂, %HE₂, #Hreq₂, #Hrd₂, #Hlb₂, Hgo₂, Hctl₂, #Hsr₂,
     ⟨%pw₂, %R₂, #Hws₂, %HR₂, #Hwl₂, #Hstr₂, #Htb₂⟩, %Hnr₂⟩
   iunfold srvGoRes at Hgo₂
   icases Hgo₂ with ⟨-, Htok⟩
@@ -216,7 +216,7 @@ theorem StartCluster.wp_proof
   subst Herr
   wp_auto
   iunfold memberServed at Hup₃
-  icases Hup₃ with ⟨%E₃', %γw₃, %cid₃, %mid₃, %HE₃, #Hreq₃, #Hrd₃, Hgo₃, Hctl₃, #Hsr₃,
+  icases Hup₃ with ⟨%E₃', %γw₃, %cid₃, %mid₃, %HE₃, #Hreq₃, #Hrd₃, #Hlb₃, Hgo₃, Hctl₃, #Hsr₃,
     ⟨%pw₃, %R₃, #Hws₃, %HR₃, #Hwl₃, #Hstr₃, #Htb₃⟩, %Hnr₃⟩
   iunfold srvGoRes at Hgo₃
   icases Hgo₃ with ⟨-, Htok⟩

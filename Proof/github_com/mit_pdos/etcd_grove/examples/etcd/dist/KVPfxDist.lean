@@ -774,7 +774,7 @@ theorem kvPfx_seen [go_etcd_io.raft.v3.Assumptions] (γk : KVNames) (p : GoStrin
     have h2 := client.kvClientN_mask x (nclose_subseteq client.kvClientN "share" x h)
     rw [Std.LawfulSet.mem_diff] at h2
     exact h2.2 hx
-  imod (kv_revLbZ_le γr γk (⊤ \ ↑kvShareN) hE n σ) $$ Hkv Hlb Hσ with ⟨Hσ, %Hn⟩
+  imod (client.kv_revLbZ_leM γr γk (⊤ \ ↑kvShareN) hE n σ) $$ Hkv Hlb Hσ with ⟨Hσ, %Hn⟩
   ihave #Hl := monoListLbOwn_get γh 1 σ.changes $$ Hh
   imod Hcloses $$ [Hσ Hviews Hh] with -
   · inext; iexists σ; iframe Hσ Hviews Hh; ipureintro; exact Hσok

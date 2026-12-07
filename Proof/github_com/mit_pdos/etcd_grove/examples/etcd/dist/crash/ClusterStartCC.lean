@@ -127,12 +127,11 @@ theorem clusterStartDCC [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Sema
           (memberCrash.memberKeepFOf (memberClD c d boot) (memberCfgD d i) (memberIdD d i) KeepB KeepBc)
           KeepB KeepBc)
         etcdCQ)
-    (hNS : ∀ (i : Nat) (L : GooseLocalGS etcdDistGF) (γph γt : GName) (kr : SrvKeepKey etcdDistGF) (ds : DirState)
-      (on : Bool),
+    (hNS : ∀ (i : Nat) (L : GooseLocalGS etcdDistGF) (γph γt : GName) (kr : SrvKeepKey etcdDistGF) (ds : DirState),
       NewServer.arm.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)
         (.gen ⟨inferInstance, inferInstance, inferInstance⟩ L γph γt kr
           (memberCrash.memberKbOf (memberIdD d i) KeepB) (memberCrash.memberKbcOf (memberIdD d i) KeepBc))
-        ds on)
+        ds)
     (hServe : ∀ L : GooseLocalGS etcdDistGF, Serve_dist.specCanon (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
     (wp_MarshalBoot : ∀ L : GooseLocalGS etcdDistGF,
       proto.MarshalBootConfChange.spec (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
@@ -174,7 +173,7 @@ theorem clusterStartDCC [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Sema
     simp only [memberClOk, memberClD, memberClOf]
     exact ⟨Hok.2.2.2.2.2.2.1, Hok.2.2.2.2.2.2.2.1, Hok.2.2.2.2.2.2.2.2.1, Hok.2.2.2.2.2.2.2.2.2.1,
       Hok.2.2.2.1, Hok.2.2.2.2.1, hlog, Hok.1, Hok.2.2.2.2.2.2.2.2.2.2.2.1,
-      Hok.2.2.2.2.2.2.2.2.2.2.2.2.1, Hok.2.2.2.2.2.2.2.2.2.2.2.2.2.1⟩
+      Hok.2.2.2.2.2.2.2.2.2.2.2.2.1, Hok.2.2.2.2.2.2.2.2.2.2.2.2.2.1, Hok.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2⟩
   have Hγb : c.γ.boot = LogEntry.toEntries boot 0 ∧ c.γ.rule = srvRule (W64 0) c.γ.boot :=
     ⟨Hok.2.2.1, by rw [Hok.2.2.1]; exact Hok.2.1⟩
   imodintro

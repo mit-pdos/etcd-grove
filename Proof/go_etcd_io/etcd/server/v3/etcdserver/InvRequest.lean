@@ -117,7 +117,7 @@ over raft's node API; until then here, over raft's protocol) -/
 `notes/decisions.md`, "Every KV operation as a persistent atomic update on the whole state". The
 abstract state of etcd's KV is one exclusive predicate `etcdKV γk σ` (`σ : KVState`, the store at
 its latest revision: every key-value and the current revision), half of a ghost variable whose
-other half is in the KV invariant (`kvInv`) with the server's half of raft's committed log `L`,
+other half is in the KV invariant (`kvInvOff`) with the server's half of raft's committed log `L`,
 `σ` being the state of the KV model of `L` (`kvModelSt γk L`). A client keeps `etcdKV`
 in its own invariant (a per-key view, if it wants one, is its ghost map beside it). The invariant
 also keeps `L` plain at the workload (`plainLog`, D19q): the only updates raft can fire
@@ -143,7 +143,7 @@ def attrEntryOk (S : GSet w64) (m : EntryModel) : Prop :=
   m.typ = W32 0 → m.data ≠ [] → ∀ rq, apply.irrDecode m.data = some rq → attrIdOk S rq
 
 /-- **The committed log's attribute requests name members of `S`** (a new conjunct of the KV
-invariant's workload facts, `kvWork`; the cluster-rows stage, 2026-11-02). -/
+invariant's workload facts, `kvWorkOff`; the cluster-rows stage, 2026-11-02). -/
 def attrLogOk (S : GSet w64) (L : List EntryModel) : Prop := ∀ m ∈ L, attrEntryOk S m
 
 theorem attrLogOk_append (S : GSet w64) (A B : List EntryModel) :
@@ -182,7 +182,7 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 /-- The KV ghost state's names and the start state the model is folded from: the state's ghost
 variable (`st`, halves: `etcdKV`'s and the KV invariant's), the consistent index `c0`, the chain
 `ch0` and the log `log0` of the state the server started at; and the KV logs' certificates
-(`cok`: mvcc's `certOk` map, `kvCertInv`) with the longest certified log's length (`hi`, a ghost
+(`cok`: mvcc's `certOk` map, `kvCertInvOff`) with the longest certified log's length (`hi`, a ghost
 variable whose halves the certificates' invariant and the apply thread hold). 2026-10-15 (unit
 T2): `st` replaces T1's points-to map and the non-plain credit's token. 2026-10-18 (D19c): the
 request ids' names `ids` (the generator's: `ReqNames.ids` is this), under which the KV invariant
@@ -197,11 +197,11 @@ structure KVNames where
   cok : GName
   hi : GName
   ids : IdNames
-  /-- The auth history's mono-list (the auth-mode merge's 5b: `kvInvOn`'s half and a client's
+  /-- The auth history's mono-list (the auth-mode merge's 5b: `kvInv`'s half and a client's
   view, `authHistView`; unused with auth off). -/
   hist : GName := 0
   /-- The cluster's log of requested raft entries (`SrvRaft.log`: one for the cluster, every
-  member's `ServerRaftNames.raft.log`; `kvInv`'s tie `γk.rlog = γ.raft.log`), where a revision
+  member's `ServerRaftNames.raft.log`; `kvInvOff`'s tie `γk.rlog = γ.raft.log`), where a revision
   reached is read (`kvRevLb`; the client's `kv.Compact`, 2026-10-31). -/
   rlog : GName := 0
   /-- (C3's server stage, 2026-11-02, the user's) The cluster's compaction retention: every
@@ -228,6 +228,14 @@ structure KVNames where
   for every member, as `cret`. A ghost name, not the workload: the workload is the binder `wl` of the specs that
   depend on it, which they tie to the cluster's by `kvWlIs γk wl`. -/
   wlg : GName := 0
+  /-- (No-mode N3 m5a, 2026-12-06) **The deployment's auth setting**: whether the cluster may enable
+  auth, one for every member, as `cret`. Every server runs etcd's auth store and auth applier (Go's
+  `NewServer` always builds them; auth is a state of the fold); `false` (the default) is a deployment
+  whose clients never administer it, so no admin entry commits (`kvInv`'s `γk.au = false → noAdminAbove`),
+  the fold's auth state stays disabled (`srvAuthSt0`) and every check passes: the request views'
+  auth-off arms, keyed on it, promise no refusal. `true`: a client may enable auth (the views'
+  auth-on arms: refusals possible, the header bound to the context). -/
+  au : Bool := false
 
 
 /-- **Whether the cluster's requests may grant leases** (the lease-expiry plan's X7 option (iii),
@@ -281,12 +289,16 @@ theorem kvN_raftN : (↑kvN : CoPset) ⊆ ⊤ \ ↑srvRaftN :=
 client's atomic update, at `(⊤ \ ↑srvRaftN) \ ↑kvN`, can fire with it open. -/
 def kvShN : Namespace := kvN .@ "share"
 
-/-- The namespace of the KV invariant's own invariant (`kvInv`), `kvShN`'s sibling inside `kvN`. -/
+/-- The namespace of the KV invariant's own invariant (`kvInvOff`), `kvShN`'s sibling inside `kvN`. -/
 def kvMainN : Namespace := kvN .@ "main"
 
 theorem kvMainN_sub : (↑kvMainN : CoPset) ⊆ ↑kvN := nclose_subseteq kvN "main"
 
 theorem kvShN_sub : (↑kvShN : CoPset) ⊆ ↑kvN := nclose_subseteq kvN "share"
+
+/-- A mask holding `kvN` holds `kvMainN`. -/
+theorem kvMainN_sub_of {E : CoPset} (h : (↑kvN : CoPset) ⊆ E) : (↑kvMainN : CoPset) ⊆ E :=
+  fun p hp => h p (kvMainN_sub p hp)
 
 theorem kvShN_kvMainN : (↑kvShN : CoPset) ⊆ ⊤ \ ↑kvMainN :=
   mask_ndot_ne' kvN "share" "main" (by decide)
@@ -306,7 +318,7 @@ theorem kvShN_sub_main (E : CoPset) (hE : ↑kvN ⊆ E) : (↑kvShN : CoPset) �
   rw [Iris.Std.LawfulSet.mem_diff] at h ⊢
   exact ⟨hE p (kvShN_sub p hp), h.2⟩
 
-/-- The mask a client's atomic update runs at is inside the one left by `kvInv`'s own invariant. -/
+/-- The mask a client's atomic update runs at is inside the one left by `kvInvOff`'s own invariant. -/
 theorem kvN_diff_main (E : CoPset) : (E \ ↑kvN : CoPset) ⊆ E \ ↑kvMainN := by
   intro p hp
   rw [Iris.Std.LawfulSet.mem_diff] at hp ⊢
@@ -388,6 +400,12 @@ theorem kvFold_off (γk : KVNames) (L : List EntryModel) (h : noAuthEnable γk.c
   · unfold kvModel kvFold kvRaftOf; rw [h2]
   · unfold kvLeases kvFold; rw [h2]; exact kvRaftSt_snd _ _ L (γk.log0, [])
 
+/-- **With no admin entry above `c0`, the fold's auth state is the start's** (`srvAuthSt0`; the KV
+invariant at the auth setting `false`, no-mode N3 m5a amendment). -/
+theorem kvAuth_noAdmin (γk : KVNames) (L : List EntryModel) (h : noAdminAbove γk.c0 L) :
+    kvAuth γk L = srvAuthSt0 :=
+  kvRaftOfOn_noAdmin γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) L h
+
 theorem kvModel_off (γk : KVNames) (L : List EntryModel) (h : noAuthEnable γk.c0 L) :
     kvModel γk L = kvRaftOf γk.c0 γk.ch0 γk.log0 L := (kvFold_off γk L h).2.1
 
@@ -444,8 +462,8 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 
 
 /-- **The log `l` is the off model of a committed raft log** (persistent; strict M1, 2026-11-05):
-`KVStoreApi.lean`'s raft witness `kvNx γr false`, by `rfl` (`kvNx_off`), stated here below the
-model's other mode; the chain's `E.Nx` in the mode off (`srvKVInvs`' tie). Here, beside the model, since 2026-11-06
+`KVStoreApi.lean`'s raft witness `kvNx γr`, by `rfl` (`kvNx_off`), stated here below the
+model's other mode; the chain's `E.Nx` in the mode off (`srvKVInvsOff`' tie). Here, beside the model, since 2026-11-06
 (the tie needs it below `InvApplier`). Replaces mvcc's certificate `certOk`, which
 the KV certificate `kvCert` gave (`kvCert_certOk`). -/
 def kvNxOff (γ : ServerRaftNames) (γk : KVNames) (l : mvcc.Log) : IProp GF :=
@@ -581,7 +599,7 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 /-- **The cluster's KV workload is `wl`** (persistent; FIT (A) step 2, #81): the agreement at `γk.wlg`,
-allocated with the KV invariant (`srvClusterBoot_allocG`'s `wl`, default `none`), whose `kvWork` keeps every
+allocated with the KV invariant (`srvClusterBoot_allocG`'s `wl`, default `none`), whose `kvWorkOff` keeps every
 committed entry's writes within `wl` (`kvWlOk`). -/
 def kvWlIs (γk : KVNames) (wl : Option KVWl) : IProp GF := dghostVar γk.wlg DfracDiscarded wl
 
@@ -620,7 +638,7 @@ theorem kvWlIs_alloc (γk : KVNames) (wl : Option KVWl) :
   unfold kvWlIs
   iexact Hg
 
-/-- **The pin by auth mode**: off, `kvWlIs`; on, no restriction (`kvInvOn` keeps none, and the auth-on permits
+/-- **The pin by auth mode**: off, `kvWlIs`; on, no restriction (`kvInv` keeps none, and the auth-on permits
 take none). -/
 def kvWlIsM (on : Bool) (γk : KVNames) (wl : Option KVWl) : IProp GF :=
   match on with
@@ -656,19 +674,19 @@ shape (`logShape`: a request's premise at every log but for its size clauses; a 
 audit phase B3), and every id claimed; (2026-11-02, the cluster-rows stage) every attribute
 request names a voter of `cfg` (`attrLogOk`); (FIT (A) step 2, #81, 2026-12-06) and the cluster's pinned
 workload, every committed entry's writes within it (`kvWlIs`, `kvWlOk`; `none`: no restriction). -/
-def kvWork (cfg : SrvRaft) (γk : KVNames) (L : List EntryModel) : IProp GF :=
+def kvWorkOff (cfg : SrvRaft) (γk : KVNames) (L : List EntryModel) : IProp GF :=
   iprop(⌜logShape γk.lm L ∧ ccLogOk cfg L ∧ logPutsOk L ∧ mvcc.LogPutsLe etcdKeyMax γk.log0 ∧
       attrLogOk cfg.cfg L⌝ ∗
     ([∗list] m ∈ L, entryClaim γk.ids m) ∗
     ∃ wl : Option KVWl, kvWlIs γk wl ∗ ⌜kvWlOk wl γk.log0 L⌝)
 
 instance kvWork_persistent (cfg : SrvRaft) (γk : KVNames) (L : List EntryModel) :
-    Persistent (kvWork (GF := GF) cfg γk L) := by
-  unfold kvWork; infer_instance
+    Persistent (kvWorkOff (GF := GF) cfg γk L) := by
+  unfold kvWorkOff; infer_instance
 
 instance kvWork_timeless (cfg : SrvRaft) (γk : KVNames) (L : List EntryModel) :
-    Timeless (kvWork (GF := GF) cfg γk L) := by
-  unfold kvWork; infer_instance
+    Timeless (kvWorkOff (GF := GF) cfg γk L) := by
+  unfold kvWorkOff; infer_instance
 
 end kvGhostG3
 
@@ -755,7 +773,7 @@ theorem kvSt_three_halves (γk : KVNames) (a b c : KVState) :
   ihave %h := ghostVar_valid_2 γk.st a 1 c (1 : Qp).half $$ H1 Hc
   exact (kvStQ_one_add_false _ h.1).elim
 
-/-- **What `kvInv` lends of the share invariant while it is open** (the no-mode plan's N3 m4,
+/-- **What `kvInvOff` lends of the share invariant while it is open** (the no-mode plan's N3 m4,
 `kvShare_open`): nothing in a cluster that grants no leases (`γk.lg = false`); else the share
 invariant's half of the KV state's ghost variable (`kvShareInv`). -/
 def kvShareOwn (γk : KVNames) : IProp GF :=
@@ -1124,7 +1142,7 @@ attribute [local instance] GooseGlobalGS.gooseInvGS
 
 /-- **The KV state's share invariant** (the no-mode plan's N3 m4, 2026-12-04): in a cluster that grants
 leases, the half of the KV state's ghost variable that is the clients' elsewhere (`etcdKV`), so that
-`kvInv` holds a half in every mode. At `kvShN`, inside `kvN`, so it can be open beside a client's atomic
+`kvInvOff` holds a half in every mode. At `kvShN`, inside `kvN`, so it can be open beside a client's atomic
 update (at `(⊤ \ ↑srvRaftN) \ ↑kvN`). -/
 def kvShareInv (γk : KVNames) : IProp GF :=
   inv kvShN iprop(∃ σ : KVState, ghostVar γk.st (1 : Qp).half σ)
@@ -1136,7 +1154,7 @@ instance kvShareInv_persistent (γk : KVNames) : Persistent (kvShareInv (GF := G
 (after `ai0`, consecutive, plain, every entry above the start's consistent index) and the other
 half of the state's ghost variable at the state of `L`'s model; the start's chain the base chain
 with auth disabled and no alarm, the start log not empty; and (D19c, 2026-10-18) the workload
-facts of `L` (`kvWork`), which every update the server hands raft checks of its entry. (2026-10-27:
+facts of `L` (`kvWorkOff`), which every update the server hands raft checks of its entry. (2026-10-27:
 `L` the requested entries only, `srvRLog`; the start's consistent index at most the start index, so
 that every entry of a log after the start is above it, `kvModel_eqv`.) (M2's apply side, item 5,
 2026-10-31: "plain" in the cluster's compaction mode `γk.cmp`, `plainLogM`: a compaction in M2's
@@ -1152,18 +1170,18 @@ carry): the member runs in its cluster's mode (`kvInv_authOn`). (The lease-expir
 2026-11-04) And, last, the claim rights of the generated ids behind the log's revocable-mode grant
 ids (`kvGrantIds`; empty in another mode). (2026-11-05, H-rr1) And the start and requested logs'
 size facts (`kvLogSmall`), which give every update's firing state its room (`kvRoom_model`). -/
-def kvInv (γ : ServerRaftNames) (γk : KVNames) : IProp GF :=
+def kvInvOff (γ : ServerRaftNames) (γk : KVNames) : IProp GF :=
   iprop(inv kvMainN iprop(∃ L : List EntryModel,
     srvRLog γ L ∗ ghostVar γk.st (1 : Qp).half (kvModelSt γk L) ∗
     ⌜plainLogM γk.lm L ∧ srvIdxOkW γ.ai0 L ∧ uint.Z γk.c0 ≤ uint.Z γ.ai0 ∧
       γk.ch0 = apply.alarmChain false false false ∧ (γk.log0 ≠ [] ∧ mvcc.LogNoLease γk.log0) ∧ cmpLogOk γk L ∧
       γk.rlog = γ.raft.log ∧ γ.raft.authOn = false ∧ kvLogSmall γk L⌝ ∗
-      kvWork γ.raft γk L ∗ kvGrantIds γk L) ∗
+      kvWorkOff γ.raft γk L ∗ kvGrantIds γk L) ∗
   □ (⌜γk.lg = true⌝ → kvShareInv γk))
 
 instance kvInv_persistent (γ : ServerRaftNames) (γk : KVNames) :
-    Persistent (kvInv (GF := GF) γ γk) := by
-  unfold kvInv; infer_instance
+    Persistent (kvInvOff (GF := GF) γ γk) := by
+  unfold kvInvOff; infer_instance
 
 end kvGhostG1
 
@@ -1174,9 +1192,9 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 
-/-- **Opening the share invariant beside `kvInv`'s own** (the no-mode plan's N3 m4): with `kvInv`'s
+/-- **Opening the share invariant beside `kvInvOff`'s own** (the no-mode plan's N3 m4): with `kvInvOff`'s
 invariant open (the mask `E \ ↑kvMainN`), the share invariant opens too when the cluster grants
-leases, leaving the mask `E \ ↑kvN` that `kvInv` left before m4; what it lends (`kvShareOwn`) goes
+leases, leaving the mask `E \ ↑kvN` that `kvInvOff` left before m4; what it lends (`kvShareOwn`) goes
 back with the closing view shift. -/
 theorem kvShare_open (γk : KVNames) (E : CoPset) (hE : ↑kvN ⊆ E) :
     ⊢ □ (⌜γk.lg = true⌝ → kvShareInv (GF := GF) γk) ={E \ ↑kvMainN, E \ ↑kvN}=∗
@@ -1221,7 +1239,7 @@ theorem kvShare_open (γk : KVNames) (E : CoPset) (hE : ↑kvN ⊆ E) :
 
 
 /-- **Two KV names the KV invariant cannot tell apart** (R2d-1, Q8 (a), 2026-11-06): they agree on
-every field `kvInv` reads (the state's variable `st`, the start values `c0`, `ch0`, `log0`, the
+every field the merged `kvInv` reads (the state's variable `st`, the start values `c0`, `ch0`, `log0`, the
 claims' map `ids.issued` and its wait names `ids.wn`, the cluster's compaction mode `cmp`, its
 requested log `rlog`, retention `cret` and lease mode `lm`, the grant prefixes `gps`; lease-mono3
 step 2: until then the one prefix `kvPfx`), and may differ on a member's own (`cok`, `hi`, `hist`,
@@ -1249,9 +1267,9 @@ start values and the claims' map; not a member's certificate map, its applied
 height or its slots and prefix. -/
 theorem kvInv_congr (γs : ServerRaftNames) (γk γk' : KVNames)
     (h : kvCongr γk γk') :
-    kvInv (GF := GF) γs γk = kvInv γs γk' := by
+    kvInvOff (GF := GF) γs γk = kvInvOff γs γk' := by
   obtain ⟨h1, h2, h3, h4, h6, h7, h9, h10, h11, h12, hw, h13⟩ := h
-  unfold kvInv kvWork kvGrantIds idUnclaimed entryClaim kvModelSt kvLeases kvModel kvFold idRegdAt idWaitIs cmpLogOk
+  unfold kvInvOff kvWorkOff kvGrantIds idUnclaimed entryClaim kvModelSt kvLeases kvModel kvFold idRegdAt idWaitIs cmpLogOk
     cmpEntryOk kvModel kvFold KVNames.lg kvLogSmall kvShareInv kvWlIs
   rw [propext h13, h1, h2, h3, h4, h6, h7, h9, h10, h11, h12, hw]
 
@@ -1496,21 +1514,21 @@ def kvcN : Namespace := nroot .@ "server_kv_cert"
 
 /-- The certificates' map `C` (length ↦ log), below `hi`, each the KV model of a prefix of the
 committed raft log `Lb`. -/
-def certMapOk (γk : KVNames) (C : GMap w64 mvcc.Log) (hi : Nat) (Lb : List EntryModel) : Prop :=
+def certMapOkOff (γk : KVNames) (C : GMap w64 mvcc.Log) (hi : Nat) (Lb : List EntryModel) : Prop :=
   ∀ n l, C.lookup n = some l → l.length ≤ hi ∧ n = W64 (l.length : Int) ∧ l.length < 2 ^ 63 ∧
     ∃ A, A <+: Lb ∧ kvModel γk A = l
 
 /-- **The certificates' invariant**: the map's authority, half of `hi`, a committed raft log
 bounding the certified logs' raft logs; the start log of at least `NewStore`'s two revisions
 (so no certificate is the store's free one, `0 ↦ []`, and every model log has two). -/
-def kvCertInv (γ : ServerRaftNames) (γk : KVNames) : IProp GF :=
+def kvCertInvOff (γ : ServerRaftNames) (γk : KVNames) : IProp GF :=
   inv kvcN iprop(∃ (C : GMap w64 mvcc.Log) (hi : Nat) (Lb : List EntryModel),
     ghostMapAuth γk.cok 1 C ∗ ghostVar γk.hi (1 : Qp).half hi ∗ srvRLogLb γ Lb ∗
-    ⌜certMapOk γk C hi Lb ∧ 2 ≤ γk.log0.length⌝)
+    ⌜certMapOkOff γk C hi Lb ∧ 2 ≤ γk.log0.length⌝)
 
 instance kvCertInv_persistent (γ : ServerRaftNames) (γk : KVNames) :
-    Persistent (kvCertInv (GF := GF) γ γk) := by
-  unfold kvCertInv; infer_instance
+    Persistent (kvCertInvOff (GF := GF) γ γk) := by
+  unfold kvCertInvOff; infer_instance
 
 /-- **A KV log's certificate** (persistent): `NewStore`'s (at most two revisions) or an element
 of the map. -/
@@ -1713,10 +1731,10 @@ prefixes `gps`, distinct after the mask (E3 (c), `kvPfxOk`), so the masked ids a
 (`leaseIdMask_nodup_of_pfxs`). -/
 theorem kv_grantIds_nodup (γ : ServerRaftNames) (γk : KVNames) (E : CoPset) (hE : ↑kvN ⊆ E)
     (L₀ : List EntryModel) :
-    ⊢ kvInv (GF := GF) γ γk -∗ srvReqLogLb γ L₀ ={E}=∗
+    ⊢ kvInvOff (GF := GF) γ γk -∗ srvReqLogLb γ L₀ ={E}=∗
       ⌜(logRevGrantIds γk.lm L₀).Nodup⌝ := by
   iintro #Hinv #Hlb
-  iunfold kvInv at Hinv
+  iunfold kvInvOff at Hinv
   icases Hinv with ⟨#Hinv, #HinvSh⟩
   have HkvM := kvMainN_sub
   iinv Hinv with >Hi Hclose
@@ -1769,7 +1787,7 @@ def kvCmpPermit (γk : KVNames) (c : Int) : IProp GF :=
   iprop(⌜0 < c⌝ ∗ kvRevLbZ γk (c + γk.cret))
 
 /-- **The compaction revision `c` is permitted** (persistent; strict M1, 2026-11-06: what the
-server's chain permit `E.Cp` is, `srvKVInvs`/`srvKVInvsOn`; `KVStoreApi`'s `crevOk γr` is it at
+server's chain permit `E.Cp` is, `srvKVInvsOff`/`srvKVInvs`; `KVStoreApi`'s `crevOk γr` is it at
 `γr.kv`): never compacted (`-1`) or a cluster permit. (The `cmp` removal's Stage B, 2026-12-06: no
 longer `-1` in a cluster of compaction mode `false`.) -/
 def kvCpOk (γk : KVNames) (c : Int) : IProp GF :=
@@ -1872,10 +1890,10 @@ every linearizable read whose update fires after the bound was known reads at a 
 least `n`. -/
 theorem kv_revLbZ_le (γ : ServerRaftNames) (γk : KVNames) (E : CoPset) (hE : ↑kvN ⊆ E) (n : Int)
     (σ : KVState) :
-    ⊢ kvInv (GF := GF) γ γk -∗ kvRevLbZ γk n -∗ etcdKV γk σ ={E}=∗
+    ⊢ kvInvOff (GF := GF) γ γk -∗ kvRevLbZ γk n -∗ etcdKV γk σ ={E}=∗
       etcdKV γk σ ∗ ⌜n ≤ (σ.rev : Int)⌝ := by
   iintro #Hinv #Hlb Hc
-  iunfold kvInv at Hinv
+  iunfold kvInvOff at Hinv
   icases Hinv with ⟨#Hinv, #HinvSh⟩
   have HkvM := kvMainN_sub
   iinv Hinv with >Hi Hclose
@@ -3670,7 +3688,8 @@ def isReqAuthBound (st : GoInterface) (RD : IProp GF) (M : auth.AuthMode) : IPro
       {{ (b : Bool), RET #b; RD ∗ auth.enabledVerdictFrom M n b }}) ∗
     □ (∀ (n : Nat) (ctx : GoInterfaceOk) (tok : Option GoString),
       {{ auth.authPubLbM M n ∗ context.libCtxOk ctx ∗
-          □ (⌜M.isOn = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) ∗ auth.ctxDoneAny ctx ∗ RD }}
+          □ (∀ i : Nat, auth.enabledVerdictFrom M i true ={⊤}=∗
+            auth.ctxToken (GoInterface.ok ctx) tok) ∗ auth.ctxDoneAny ctx ∗ RD }}
         (App (Val #(methods ai.ty go!"AuthInfoFromCtx" ai.v)) (Val #(GoInterface.ok ctx)))
       {{ (a : Loc) (err : GoInterface), RET (PairV #a #err); RD ∗ authInfoOpt a ∗
           authApplyErrIs err ∗ auth.ctxBound M tok a ∗

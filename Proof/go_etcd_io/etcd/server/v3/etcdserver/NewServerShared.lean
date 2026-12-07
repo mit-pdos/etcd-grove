@@ -225,6 +225,44 @@ theorem authHistTie_alloc (E : apply.AEnv GF) (γr : ReadNames) (stl : Loc) (Eu 
     iexact Ht
   | _ => iintro - -; imodintro; itrivial
 
+-- (no-mode N3 m5a) moved from `NewServer.lean`, for the restart's proof too
+/-- `time.Duration(ttl) * time.Second` is positive for a TTL in `(0, 2 ^ 32)` seconds. -/
+theorem tokenTTL_pos (x : w64) (h1 : 0 < uint.Z x) (h2 : uint.Z x < 2 ^ 32) :
+    0 < sint.Z (x * W64 1000000000) := by
+  have hm : uint.Z (x * W64 1000000000) = uint.Z x * 1000000000 := by word
+  have hlt : uint.Z (x * W64 1000000000) < 2 ^ 63 := by rw [hm]; omega
+  have hpos : 0 < uint.Z (x * W64 1000000000) := by rw [hm]; omega
+  generalize x * W64 1000000000 = y at hlt hpos
+  word
+
+/-- **The readiness cell, at the auth names' with auth on** (#50 F7 S2, P-A1): with auth on, the caller's
+`srvAuthNamesFresh γa` gives the cell `γa.rdy` (`srvTpInv_alloc_given`) and leaves the provider's part
+`authNamesFreshTP γa`; with auth off, a fresh cell (`srvTpInv_alloc`). -/
+theorem srvTpInv_allocA (s srvp : Loc) (on : Bool) (γa : auth.AuthNames) :
+    (⌜on = true⌝ -∗ srvAuthNamesFresh (GF := GF) γa) ⊢ |={⊤}=> ∃ γy : GName, ⌜on = true → γa.rdy = γy⌝ ∗
+      monoNatAuthOwn γy (1 : Qp).half 0 ∗ srvTpInv s srvp γy ∗ (⌜on = true⌝ -∗ authNamesFreshTP γa) := by
+  cases on
+  · iintro -
+    imod (srvTpInv_alloc (GF := GF) s srvp) with ⟨%γy, H1, #Hi⟩
+    imodintro
+    iexists γy
+    iframe H1 Hi
+    isplitr
+    · ipureintro; intro h; cases h
+    iintro %h; cases h
+  · iintro H
+    ihave H := H $$ []
+    · ipureintro; rfl
+    iunfold srvAuthNamesFresh at H
+    icases H with ⟨Htp, Hy⟩
+    imod (srvTpInv_alloc_given (GF := GF) s srvp γa.rdy) $$ Hy with ⟨H1, #Hi⟩
+    imodintro
+    iexists γa.rdy
+    iframe H1 Hi
+    isplitr
+    · ipureintro; intro _; rfl
+    iintro -; iexact Htp
+
 end proof
 
 end EtcdGrove

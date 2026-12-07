@@ -59,14 +59,14 @@ def memberBuiltR (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γ
     (id : w64) (N : Nat) (served : Bool) : IProp GF :=
   iprop(∃ (γA : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF)
       (γrn : RNNames GF) (b : GoInterface) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
-      (γk : GName) (τ : SrvTr GF) (at₀ : w64) (A : List EntryModel),
-    ⌜envAgree E E₀ ∧ E.authOn = false ∧ cfg.Logger' = lg ∧ cfg.TracerOptions' = slice.nil ∧
-      cfg.WatchProgressNotifyInterval' = 0 ∧
+      (γk : GName) (τ : SrvTr GF) (at₀ : w64) (A : List EntryModel) (γa : auth.AuthNames),
+    ⌜envAgree E E₀ ∧ E.authMode = .on γa ∧ ρ.rd.kv.au = false ∧ cfg.Logger' = lg ∧
+      cfg.TracerOptions' = slice.nil ∧ cfg.WatchProgressNotifyInterval' = 0 ∧
       cfg.MaxTxnOps' = W64 128⌝ ∗
     srvServeStock s E ∗
     srvWatchBuilt s E ∗
-    srvBuiltR s γA ci TM E ρ ρ.rd
-      (srvEr ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A) id (srvTrKey γn γk) (srvTrStopK γk))
+    srvBuiltR γa s γA ci TM E ρ ρ.rd
+      (srvErM ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A) id (srvTrKey γn γk) (srvTrStopK γk))
       γrn b (W64 0) at₀ (W64 0) (restartKV ρ.rd.kv A) N ∗
     srvServeBuilt s E cfg ∗ srvSVRes s E ∗ srvMonitorsOff s ∗ srvMonitorRes s ∗
     srvReadyCloser s E ∗ srvNetMember γn s id τ ∗ srvTrTok γn τ ∗
@@ -87,9 +87,11 @@ registered (`idKeyFactAt`), from which the claims' invariant gives its prefix go
 (`memberBoot_restartFacts`). -/
 def memberRestartFacts (γ : SrvRaft) (ρ : ReqNames) (id : w64) : IProp GF :=
   iprop(⌜ρ.rd.raft = ⟨γ, [], W64 0⟩ ∧
-      ρ.rd.kv.c0 = W64 0 ∧ ρ.rd.kv.ch0 = apply.alarmChain false false false ∧
+      ρ.rd.kv.c0 = W64 0 ∧ ρ.rd.kv.ch0 = apply.alarmChain true false false ∧
       ρ.rd.kv.log0 = [[], []] ∧ ρ.ids.pfx = idPfxOf (W16 (uint.Z id)) ∧
-      lease.runCfg (GF := GF) ρ.rd.kv.lm .none⌝ ∗
+      lease.runCfg (GF := GF) ρ.rd.kv.lm .none ∧
+      -- (no-mode N3 m5a) the deployment's auth setting off (`memberBoot`'s)
+      ρ.rd.kv.au = false⌝ ∗
     -- (auth-lease S4, 2026-11-16) the cluster outside raft's no-snapshot mode (`RestartNode`'s)
     ⌜¬ clusterNoSnap γ.cl⌝ ∗
     srvRaftLogInv ρ.rd.raft ∗
@@ -123,17 +125,17 @@ theorem memberBoot_restartFacts (γ : SrvRaft) (ctxs : List (List w8)) (ρ : Req
   iunfold memberBoot at H
   icases H with ⟨%Hρ, %Hnsn, Hnb, #Hsrl, #Hidc, #Hpfxi, #Hkf, #Hnz, #Hpm, #Hrc, Hsh, Hwt, Hfr, Hcok, Hrev,
     Hrdf, #Hkv, Hreg, Hsd⟩
-  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8⟩ := Hρ
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9⟩ := Hρ
   isplitr
   · iunfold memberRestartFacts
     isplitr
-    · ipureintro; exact ⟨h1, h2, h3, h4, h5, h8⟩
+    · ipureintro; exact ⟨h1, h2, h3, h4, h5, h8, h9⟩
     isplitr
     · ipureintro; exact Hnsn
     iframe #
   iunfold memberBoot
   isplitr
-  · ipureintro; exact ⟨h1, h2, h3, h4, h5, h6, h7, h8⟩
+  · ipureintro; exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9⟩
   isplitr
   · ipureintro; exact Hnsn
   iframe
@@ -157,10 +159,12 @@ node's boot token, the storage registry and the snapshot directory (the image ho
 def memberRestartBoot (γ : SrvRaft) (ρ : ReqNames) (E₀ : apply.AEnv GF)
     (Φs : w64 → w64 → List w8 → GName → IProp GF) (id : w64) : IProp GF :=
   iprop(⌜ρ.rd.raft = ⟨γ, [], W64 0⟩ ∧
-      ρ.rd.kv.c0 = W64 0 ∧ ρ.rd.kv.ch0 = apply.alarmChain false false false ∧
+      ρ.rd.kv.c0 = W64 0 ∧ ρ.rd.kv.ch0 = apply.alarmChain true false false ∧
       ρ.rd.kv.log0 = [[], []] ∧ ρ.ids.pfx = idPfxOf (W16 (uint.Z id)) ∧
       Φs ρ.ids.pfx = srvFloorFact E₀ ∧
-      E₀.Nx = srvApi.kvNx ρ.rd false ∧ lease.runCfg (GF := GF) ρ.rd.kv.lm .none⌝ ∗
+      E₀.Nx = srvApi.kvNx ρ.rd ∧ lease.runCfg (GF := GF) ρ.rd.kv.lm .none ∧
+      -- (no-mode N3 m5a) the deployment's auth setting off
+      ρ.rd.kv.au = false⌝ ∗
     -- (auth-lease S4, 2026-11-16) the cluster outside raft's no-snapshot mode (`RestartNode`'s)
     ⌜¬ clusterNoSnap γ.cl⌝ ∗
     srvRaftLogInv ρ.rd.raft ∗
@@ -207,7 +211,7 @@ def restartReqNames (ρ : ReqNames) (cursor applied committed notifier logs pend
     (inc : Nat) : ReqNames :=
   let ids : IdNames := ⟨ρ.ids.issued, ρ.ids.cnt, slot, ρ.ids.pfx, ρ.ids.wn, inc, ρ.ids.fs, ipend, ρ.ids.gen⟩
   let kv : KVNames := ⟨ρ.rd.kv.st, ρ.rd.kv.c0, ρ.rd.kv.ch0, ρ.rd.kv.log0, cok, hi, ids, ρ.rd.kv.hist,
-    ρ.rd.kv.rlog, ρ.rd.kv.cret, ρ.rd.kv.lm, ρ.rd.kv.gps, ρ.rd.kv.wlg⟩
+    ρ.rd.kv.rlog, ρ.rd.kv.cret, ρ.rd.kv.lm, ρ.rd.kv.gps, ρ.rd.kv.wlg, ρ.rd.kv.au⟩
   ⟨ρ.wait, ⟨cursor, applied, committed, notifier, logs, pend, ρ.rd.raft, kv⟩⟩
 
 theorem restartReqNames_restartNames (ρ : ReqNames)
@@ -234,7 +238,7 @@ theorem memberRestartFacts_alloc (hne : mvcc.api.names_nonempty.law) (γ : SrvRa
   iintro #Hf
   iunfold memberRestartFacts at Hf
   icases Hf with ⟨%Hρ, %Hnsn, #Hsrl, #Hidc, #Hpfxi, #Hnz, #Hpm, #Hrc, #Hkv, %x, #Hkf⟩
-  obtain ⟨h1, h2, h3, h4, h5, h7⟩ := Hρ
+  obtain ⟨h1, h2, h3, h4, h5, h7, hau⟩ := Hρ
   imod (idKeyFact_pfxOk _ _ _ _ _ _ _ _ E HE) $$ Hidc Hkf with %Hpok
   imod newServerNames_alloc (GF := GF) with ⟨%γs, %cok, %rev, Hidx, Hcok, Hrev⟩
   have γm : mvcc.api.MvccName := Classical.choice hne.1
@@ -252,17 +256,18 @@ theorem memberRestartFacts_alloc (hne : mvcc.api.names_nonempty.law) (γ : SrvRa
   have hR := restartReqNames_restartNames ρ cursor γa γc γn γl γp cok γhi γsl γpd inc
   imodintro
   iexists restartReqNames ρ cursor γa γc γn γl γp cok γhi γsl γpd inc,
-    env₀ γm γs rev (srvApi.kvNx (restartReqNames ρ cursor γa γc γn γl γp cok γhi γsl γpd inc).rd false),
+    env₀ γm γs rev (srvApi.kvNx (restartReqNames ρ cursor γa γc γn γl γp cok γhi γsl γpd inc).rd),
     (fun _ => srvFloorFacts γs.slog)
   isplitr
   · ipureintro; exact ⟨hR, rfl⟩
   iunfold memberRestartBoot
-  rw [kvInv_congr _ _ _ hR.2.1.symm, hR.1,
+  obtain ⟨c1, c2, c3, c4, c5, c6, c7, c8, c9, c10, c11, c12⟩ := hR.2.1.symm
+  rw [kvInvOn_congr _ _ _ ⟨c1, c2, c3, c4, c5, c6, rfl, c9, c10, c12, c8, c7, rfl, c11⟩, hR.1,
     srvPropMint_congr _ (restartReqNames ρ cursor γa γc γn γl γp cok γhi γsl γpd inc).ids ρ.ids rfl]
   simp only [restartReqNames, env₀, ReqNames.ids, ReqNames.kv, IdNames.key]
   isplitr
   · ipureintro
-    refine ⟨h1, h2, h3, h4, h5, ?_, ?_, h7⟩ <;> first | trivial | rfl
+    refine ⟨h1, h2, h3, h4, h5, ?_, ?_, h7, hau⟩ <;> first | trivial | rfl
   isplitr
   · ipureintro; exact Hnsn
   iframe Hsrl Hidc Hpfxi Hkf' Hpm Hrc Hkv Hidx Hcok Hrev

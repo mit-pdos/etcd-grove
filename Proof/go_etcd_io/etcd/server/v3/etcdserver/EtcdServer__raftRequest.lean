@@ -118,8 +118,8 @@ theorem EtcdServer.raftRequest.wp_proof
         iframe Hhb
         isplitr
         · ipureintro; exact Hwire
-        ihave #HaT := authnErrM_of_admin (GF := GF) E.authOn E rq' (GoInterface.ok ei) Hstep.1.1
-        iapply (appliedErrM_intro E.authOn E ρ rq' F _ (Qh hm) res v L y y' .rejected hve Hnn Hstep Hao) $$
+        ihave #HaT := authnErrM_of_admin (GF := GF) ρ.kv.au E rq' (GoInterface.ok ei) Hstep.1.1
+        iapply (appliedErrM_intro ρ.kv.au E ρ rq' F _ (Qh hm) res v L y y' .rejected hve Hnn Hstep Hao) $$
           HL Hv [] Hcert HMint HtM HQL HaT
         simp only [apply.applyResultIs]
         iexact Hrej
@@ -143,8 +143,8 @@ theorem EtcdServer.raftRequest.wp_proof
         iframe Hhb
         isplitr
         · ipureintro; exact Hwire
-        ihave #HaT := authnErrM_of_ar (GF := GF) E.authOn E res rq' o skip v (GoInterface.ok ei) hve (by simp) $$ Hau Hv
-        iapply (appliedErrM_intro E.authOn E ρ rq' F _ (Qh hm) res v L y y' (.dispatched o skip) hve Hnn
+        ihave #HaT := authnErrM_of_ar (GF := GF) ρ.kv.au E res rq' o skip v (GoInterface.ok ei) hve (by simp) $$ Hau Hv
+        iapply (appliedErrM_intro ρ.kv.au E ρ rq' F _ (Qh hm) res v L y y' (.dispatched o skip) hve Hnn
           Hstep Hao) $$ HL Hv [Hans] Hcert HMint HtM HQL HaT
         simp only [apply.applyResultIs, apply.dispatchResult, or_true, ↓reduceIte]
         isplitr
@@ -155,9 +155,9 @@ theorem EtcdServer.raftRequest.wp_proof
         rw [← hve]
         iexact HerrIs
       · -- (E3x) no error: an admin request's step succeeded
-        ihave %Hadm := adminDoneM_of_tie E.authOn ρ.kv rq' L res o skip v hve $$ HtM Hv
+        ihave %Hadm := adminDoneM_of_tie ρ.kv.au ρ.kv rq' L res o skip v hve $$ HtM Hv
         -- (C1's A3) an `Authenticate`'s response
-        ihave Hau' := authnAnsM_of_ar E.authOn E res rq' o skip v hve $$ Hau Hv
+        ihave Hau' := authnAnsM_of_ar ρ.kv.au E res rq' o skip v hve $$ Hau Hv
         ihave Hga' := grantAnsM_of_ar E res rq' o skip v hve $$ Hga Hv
         ihave Hva' := revokeAnsM_of_ar E res rq' o skip v hve $$ Hva Hv
         (try wp_auto)

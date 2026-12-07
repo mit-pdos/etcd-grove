@@ -107,49 +107,36 @@ theorem kvLogLb_len (Hp : mvcc.api.persistent.law (GF := GF))
 
 /-- The readers' view, in either auth mode, holds the KV invariants at its names (`srvReadFieldsAtM`). -/
 theorem isServerReadM_kvInvs (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
-    isServerReadM (GF := GF) on s E γr ⊢ srvKVInvsM on s E γr := by
+    isServerReadM (GF := GF) on s E γr ⊢ srvKVInvsU s E γr := by
   unfold isServerReadM srvReadFieldsAtM
   iintro ⟨%v, ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #H, -⟩⟩
   iexact H
 
-/-- The KV names' retention is the environment's, in either auth mode (`srvKVInvs`'s tie off,
-`srvKVInvsOn`'s on: the `cmp` removal's Stage B, 2026-12-06). -/
-theorem srvKVInvsM_cret (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
-    srvKVInvsM (GF := GF) on s E γr ⊢ ⌜γr.kv.cret = E.cret⌝ := by
-  cases on
-  · iintro #H
-    iunfold srvKVInvsM at H
-    iunfold srvKVInvs at H
-    icases H with ⟨-, -, -, -, %Hm, -⟩
-    ipureintro; exact Hm.1
-  · iintro #H
-    ihave #H' := srvKVInvsM_true s E γr $$ H
-    iunfold srvKVInvsOn at H'
-    icases H' with ⟨-, -, -, -, -, -, -, %Hm2, -⟩
-    ipureintro; exact Hm2.2.2
+/-- The KV names' retention is the environment's, in either auth mode (`srvKVInvsOff`'s tie off,
+`srvKVInvs`'s on: the `cmp` removal's Stage B, 2026-12-06). -/
+theorem srvKVInvsM_cret (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
+    srvKVInvsU (GF := GF) s E γr ⊢ ⌜γr.kv.cret = E.cret⌝ := by
+  iintro #H
+  ihave #H' := srvKVInvsM_true s E γr $$ H
+  iunfold srvKVInvs at H'
+  icases H' with ⟨-, -, -, -, -, -, -, %Hm2, -⟩
+  ipureintro; exact Hm2.2.2
 
 /-- **A revision the store has reached is the KV's, in either auth mode** (`kvRevLb_of_srvRevLb` off;
-on, over `kvInvOn`'s tie `γk.rlog = γ.raft.log`: the `cmp` removal's Stage B, 2026-12-06, for the
+on, over `kvInv`'s tie `γk.rlog = γ.raft.log`: the `cmp` removal's Stage B, 2026-12-06, for the
 compactor with auth on). -/
-theorem kvRevLb_of_srvRevLbM (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (r : w64) :
-    ⊢ srvKVInvsM (GF := GF) on s E γr -∗ srvRevLb E (sint.Z r) ={⊤}=∗ kvRevLb γr.kv r := by
-  cases on
-  · iintro #H #Hlb
-    iunfold srvKVInvsM at H
-    iunfold srvKVInvs at H
-    icases H with ⟨#Hkv, -, #Hrl, -, -, %HNx, -⟩
-    iapply (kvRevLb_of_srvRevLb γr.raft γr.kv E HNx ⊤ (fun _ _ => CoPset.mem_full)
-      (fun _ _ => CoPset.mem_full) r) $$ Hkv Hrl Hlb
-  · -- (N3 3a-ii) the witness a committed log's model (`kvCert_of_srvRevLb`: `kvNxOn` is `kvNxOff`'s
-    -- body), its revision the KV's over `kvInvOn`'s tie (`kv_revLbZ_of_rlogLb_on`)
-    iintro #H #Hlb
-    ihave #H' := srvKVInvsM_true s E γr $$ H
-    iunfold srvKVInvsOn at H'
-    icases H' with ⟨#Hkv, -, #Hrl, -, -, -, %HNx, -⟩
-    have hNx : E.Nx = kvNxOff γr.raft γr.kv := by rw [HNx]; rfl
-    ihave ⟨%A, #HA, %HAr⟩ := kvCert_of_srvRevLb γr.raft γr.kv E hNx r $$ Hlb
-    iunfold kvRevLb
-    iapply (kv_revLbZ_of_rlogLb_on γr.raft γr.kv A (sint.Z r) HAr) $$ Hkv Hrl HA
+theorem kvRevLb_of_srvRevLbM (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (r : w64) :
+    ⊢ srvKVInvsU (GF := GF) s E γr -∗ srvRevLb E (sint.Z r) ={⊤}=∗ kvRevLb γr.kv r := by
+  -- (N3 3a-ii) the witness a committed log's model (`kvCert_of_srvRevLb`: `kvNxOn` is `kvNxOff`'s
+  -- body), its revision the KV's over `kvInv`'s tie (`kv_revLbZ_of_rlogLb_on`)
+  iintro #H #Hlb
+  ihave #H' := srvKVInvsM_true s E γr $$ H
+  iunfold srvKVInvs at H'
+  icases H' with ⟨#Hkv, -, #Hrl, -, -, -, %HNx, -⟩
+  have hNx : E.Nx = kvNxOff γr.raft γr.kv := by rw [HNx]; rfl
+  ihave ⟨%A, #HA, %HAr⟩ := kvCert_of_srvRevLb γr.raft γr.kv E hNx r $$ Hlb
+  iunfold kvRevLb
+  iapply (kv_revLbZ_of_rlogLb_on γr.raft γr.kv A (sint.Z r) HAr) $$ Hkv Hrl HA
 
 /-- **The server is the compactor's `Compactable`** (review round 1, S3-3), for any permit `P`
 that gives a positive revision the cluster's retention behind one the store has reached
@@ -162,7 +149,7 @@ theorem compactableOk_server_of (hC : EtcdServer.Compact.spec (GF := GF) (hG := 
     (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (P : Int → IProp GF)
     (hP : ∀ r, P r ⊢ ⌜0 < r⌝ ∗ srvRevLb E (r + E.cret)) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-      isServerReqM E.authOn s E ρ ∗ isServerReadM E.authOn s E ρ.rd ∗ idCred ρ.ids 1 ⊢
+      isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E ρ.rd ∗ idCred ρ.ids 1 ⊢
       v3compactor.compactableOk
         (interface.mkOk (go.GoType.PointerType EtcdServer.ty) #s) P (srvCompactR s E) := by
   iintro ⟨#Hpkg, #Hsrv, #Hsrd, #Hcred⟩
@@ -175,9 +162,9 @@ theorem compactableOk_server_of (hC : EtcdServer.Compact.spec (GF := GF) (hG := 
   ihave ⟨%Hr, #Hlb⟩ := hP r $$ Hpm
   iunfold srvCompactR at HR
   icases HR with ⟨Hlt, Hlr, Hrd, Hmr⟩
-  ihave #Hkvi := isServerReadM_kvInvs E.authOn s E ρ.rd $$ Hsrd
-  ihave ⟨#HkS, %Hwit⟩ := srvKVInvsM_kvStoreInv E.authOn s E ρ.rd $$ Hkvi
-  ihave %Hcrt := srvKVInvsM_cret E.authOn s E ρ.rd $$ Hkvi
+  ihave #Hkvi := isServerReadM_kvInvs ρ.kv.au s E ρ.rd $$ Hsrd
+  ihave ⟨#HkS, %Hwit⟩ := srvKVInvsM_kvStoreInv s E ρ.rd $$ Hkvi
+  ihave %Hcrt := srvKVInvsM_cret s E ρ.rd $$ Hkvi
   haveI := Hwit.1
   haveI := Hwit.2.1
   haveI := Hwit.2.2.1
@@ -196,7 +183,7 @@ theorem compactableOk_server_of (hC : EtcdServer.Compact.spec (GF := GF) (hG := 
   icases Hreq with ⟨%v, Hp, %Hv, Hvu⟩
   ihave #Hlbv : srvRevLb E (sint.Z (W64 (r + ρ.rd.kv.cret) : w64)) $$ []
   · rw [hfit]; iexact Hlb'
-  imod (kvRevLb_of_srvRevLbM E.authOn s E ρ.rd (W64 (r + ρ.rd.kv.cret))) $$ Hkvi Hlbv with #Hrev
+  imod (kvRevLb_of_srvRevLbM s E ρ.rd (W64 (r + ρ.rd.kv.cret))) $$ Hkvi Hlbv with #Hrev
   ihave #Hrev' : kvRevLbZ ρ.rd.kv (r + ρ.rd.kv.cret) $$ []
   · iapply kvRevLbZ_mono ρ.rd.kv (r + ρ.rd.kv.cret) (sint.Z (W64 (r + ρ.rd.kv.cret) : w64))
       (by omega)
@@ -222,7 +209,7 @@ theorem compactableOk_server (hC : EtcdServer.Compact.spec (GF := GF) (hG := hG)
     (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (ret : Int) (hret : 0 ≤ ret)
     (hcr : (E.cret : Int) ≤ ret) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-      isServerReqM E.authOn s E ρ ∗ isServerReadM E.authOn s E ρ.rd ∗ idCred ρ.ids 1 ⊢
+      isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E ρ.rd ∗ idCred ρ.ids 1 ⊢
       v3compactor.compactableOk
         (interface.mkOk (go.GoType.PointerType EtcdServer.ty) #s)
         (v3compactor.revPermit (srvRevLb E) ret) (srvCompactR s E) := by
@@ -242,7 +229,7 @@ theorem compactableOk_server_periodic (hC : EtcdServer.Compact.spec (GF := GF) (
     (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (period : Int) (γf : GName)
     (hcr : E.cret = 0) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-      isServerReqM E.authOn s E ρ ∗ isServerReadM E.authOn s E ρ.rd ∗ idCred ρ.ids 1 ⊢
+      isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E ρ.rd ∗ idCred ρ.ids 1 ⊢
       v3compactor.compactableOk
         (interface.mkOk (go.GoType.PointerType EtcdServer.ty) #s)
         (v3compactor.perPermit (srvRevLb E) period γf) (srvCompactR s E) := by
@@ -263,7 +250,7 @@ theorem compactableOk_server_mode (hC : EtcdServer.Compact.spec (GF := GF) (hG :
     (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (mode : GoString) (ret : Int) (γf : GName)
     (hcr : if mode = go!"revision" then 0 ≤ ret ∧ (E.cret : Int) ≤ ret else E.cret = 0) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-      isServerReqM E.authOn s E ρ ∗ isServerReadM E.authOn s E ρ.rd ∗ idCred ρ.ids 1 ⊢
+      isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E ρ.rd ∗ idCred ρ.ids 1 ⊢
       v3compactor.compactableOk
         (interface.mkOk (go.GoType.PointerType EtcdServer.ty) #s)
         (v3compactor.modePermit mode (srvRevLb E) ret γf) (srvCompactR s E) := by
@@ -285,12 +272,12 @@ theorem revGetterOk_server (Hp : mvcc.api.persistent.law (GF := GF))
     (Hr : mvcc.api.mvccState_reachable.law (GF := GF)) (hsh : mvcc.api.shapes.law (GF := GF))
     (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (kv : GoInterface) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc ∗
-      srvKVAddr s ↦□ kv ∗ isServerReadM E.authOn s E γr ⊢
+      srvKVAddr s ↦□ kv ∗ isServerReadM γr.kv.au s E γr ⊢
       v3compactor.revGetterOk (srvRevLb E) kv (srvCompactR s E) := by
   haveI := Hp.1
   iintro ⟨#Pmv, #HkvA0, #Hsrd⟩
-  ihave #Hkvi := isServerReadM_kvInvs E.authOn s E γr $$ Hsrd
-  ihave ⟨#HkS, %Hwit⟩ := srvKVInvsM_kvStoreInv E.authOn s E γr $$ Hkvi
+  ihave #Hkvi := isServerReadM_kvInvs γr.kv.au s E γr $$ Hsrd
+  ihave ⟨#HkS, %Hwit⟩ := srvKVInvsM_kvStoreInv s E γr $$ Hkvi
   haveI := Hwit.1
   haveI := Hwit.2.1
   haveI := Hwit.2.2.1

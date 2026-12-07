@@ -122,7 +122,7 @@ header): for a plain KV request of the entry `m` above `c₀`, at the start chai
 no alarm, determinate at the model's state `s` (whose auth part is the latest state of `hs`) (a
 transaction's verdict on its own permissions by `txnVerdictOwn_of`, E3e), every outcome the verdict at the latest
 state admits leaves the model's log after `m`, which has the mode's raft witness (strict M1,
-2026-11-06: `kvNxOn`, which `srvKVInvsOn` ties `E.Nx` to, in place of the KV certificate `kvCert`
+2026-11-06: `kvNxOn`, which `srvKVInvs` ties `E.Nx` to, in place of the KV certificate `kvCert`
 and mvcc's `certOk`, as `kv_certPre`). -/
 theorem kv_certPreW_on (E : apply.AEnv GF) (γ : ServerRaftNames) (γk : KVNames)
     (hNx : E.Nx = kvNxOn γ γk) (c₀ : w64)
@@ -184,7 +184,7 @@ theorem kv_entry_pre_on (E : apply.AEnv GF) (γr : ReadNames)
     (γa : auth.AuthNames) (hs : List auth.AuthState) (hl : hs.getLast? = some st)
     (hlen : (kvEntryOn γr.kv.c0 x.chain (st, x.log, kvLeases γr.kv A) m).2.1.length < 2 ^ 63)
     (hNxT : E.NxT = E.Nx) :
-    ⊢ srvKVInvsOn (GF := GF) E γr -∗ kvAppliedOn γr.raft γr.kv A x st (kvLeases γr.kv A) -∗
+    ⊢ srvKVInvs (GF := GF) E γr -∗ kvAppliedOn γr.raft γr.kv A x st (kvLeases γr.kv A) -∗
       srvRLogLb γr.raft (A ++ [m]) ={⊤}=∗
       ⌜plainReqL γr.kv.lm rq ∧ apply.needAdminPermission rq = false ∧
         entryDetOn γr.kv.c0 (st, x.log, kvLeases γr.kv A) m ∧ x.chain = apply.alarmChain true false false⌝ ∗
@@ -194,7 +194,7 @@ theorem kv_entry_pre_on (E : apply.AEnv GF) (γr : ReadNames)
       kvAppliedLOn γr.raft γr.kv (A ++ [m]) (kvEntryOn γr.kv.c0 x.chain (st, x.log, kvLeases γr.kv A) m) := by
   iintro #Hinvs Ha #Hlb
   ihave #Hinvs' := Hinvs
-  iunfold srvKVInvsOn at Hinvs'
+  iunfold srvKVInvs at Hinvs'
   icases Hinvs' with ⟨-, -, -, -, -, -, %HNx, %Hrows, -⟩
   imod kv_applied_step_on E γr A m x st _ hlen $$ Hinvs Ha Hlb with ⟨%Hp, Ha⟩
   obtain ⟨Hpl, hdet, -, hch, -⟩ := Hp
@@ -214,7 +214,7 @@ theorem kv_entry_pre_on (E : apply.AEnv GF) (γr : ReadNames)
   have hlm : E.lg = false → γr.kv.lm = .none := fun hg => by
     rw [Hrows.1]; exact apply.AEnv.lm_of_lg_false hg
   ihave #Hinvs'' := Hinvs
-  iunfold srvKVInvsOn at Hinvs''
+  iunfold srvKVInvs at Hinvs''
   icases Hinvs'' with ⟨#HkI, -, #HrI, -⟩
   imod (kvInvOn_keysA γr (A ++ [m])) $$ HkI HrI Hlb with %Hkeys
   ihave #Hc : iprop(kvNxOn γr.raft γr.kv (kvEntryOn γr.kv.c0 x.chain (st, x.log, kvLeases γr.kv A) m).2.1) $$ [Ha]

@@ -42,7 +42,7 @@ theorem v3rpc.LeaseServer.LeaseLeases.wp_proof
     (hTog : v3rpc.togRPCError.spec (GF := GF) (hG := hG))
     (hFill : v3rpc.header.fill.spec (GF := GF) (hG := hG)) :
     v3rpc.LeaseServer.LeaseLeases.spec (GF := GF) (hG := hG) := by
-  intro p s A cid mid E γl S ci cd tok r n m
+  intro p s A cid mid E γl S ci cd tok au r n m
   wp_start as ⟨#Hls, #HL, HS, HR, #Hctx, #Hlib, #HtokC, #Hpub, #Hllb⟩
   ihave #Hls' := Hls
   iunfold v3rpc.leaseServerAt at Hls'

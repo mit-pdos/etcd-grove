@@ -30,38 +30,23 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- **The image law**: the image certificate of index `j` and data `D` (in either auth mode) gives `D`'s meta keys at
 `j` with its stored term, and the stored pair committed (or `j = 0`). -/
-theorem srvImageM_meta (on : Bool) (γ : SrvRaft) (j : w64) (D : backend.Data) :
-    srvImageM (GF := GF) on γ j D ⊢
+theorem srvImageM_meta (γ : SrvRaft) (j : w64) (D : backend.Data) :
+    srvImageM (GF := GF) γ j D ⊢
       ⌜metaIs D (j, metaTermOf D)⌝ ∗ (⌜j = W64 0⌝ ∨ □ srvCIPair γ.cl j (metaTermOf D)) := by
-  cases on
-  · simp only [srvImageM]
-    unfold srvImage dbImage
-    iintro ⟨⟨%γk, -, %A, %u, -, %hp, -⟩, #Hp⟩
-    have hI := hp.2.1
-    unfold imageRestAt at hI
-    obtain ⟨hci, ⟨t, ht⟩, -⟩ := hI
-    have hm : metaIs D (j, t) := ⟨hci, ht⟩
-    isplitr
-    · ipureintro
-      rw [metaTermOf_of_metaIs hm]
-      exact hm
-    icases Hp with (%h | #h)
-    · ileft; ipureintro; exact h
-    · iright; imodintro; iexact h
-  · simp only [srvImageM]
-    unfold srvImageOn dbImageOn
-    iintro ⟨⟨%γk, -, %A, %u, -, %hp, -⟩, #Hp⟩
-    have hI := hp.2.1
-    unfold imageRestAtOn at hI
-    obtain ⟨hci, ⟨t, ht⟩, -⟩ := hI
-    have hm : metaIs D (j, t) := ⟨hci, ht⟩
-    isplitr
-    · ipureintro
-      rw [metaTermOf_of_metaIs hm]
-      exact hm
-    icases Hp with (%h | #h)
-    · ileft; ipureintro; exact h
-    · iright; imodintro; iexact h
+  simp only [srvImageM]
+  unfold srvImageOn dbImageOn
+  iintro ⟨⟨%γk, -, %A, %u, -, %hp, -⟩, #Hp⟩
+  have hI := hp.2.1
+  unfold imageRestAtOn at hI
+  obtain ⟨hci, ⟨t, ht⟩, -⟩ := hI
+  have hm : metaIs D (j, t) := ⟨hci, ht⟩
+  isplitr
+  · ipureintro
+    rw [metaTermOf_of_metaIs hm]
+    exact hm
+  icases Hp with (%h | #h)
+  · ileft; ipureintro; exact h
+  · iright; imodintro; iexact h
 
 /-- **The revival's take from the crash contract's snapshot directory** (`bootstrapBackend.specRestartAt`'s take, at
 the token `snapSaved γd`): the directory's bare handle (F1 option 2) at the member's images and removal counter `γm`, and the counter's
@@ -69,7 +54,7 @@ authority at `c ≤ k + 1`, give, for a saved index `j` above `k` (and `b`), the
 raised to `j + 1` sealed in it), its meta keys at `j` and its stored pair committed. -/
 theorem srvSnapTake (sd : GoString) (γ : SrvRaft) (γd γm : GName) (c : Nat) (k b : w64)
     (hc : c ≤ uint.nat k + 1) :
-    ⊢ snapDirInvB sd γd (srvImageM (GF := GF) γ.authOn γ) (fun j => monoNatLbOwn γm (uint.nat j + 1)) -∗
+    ⊢ snapDirInvB sd γd (srvImageM (GF := GF) γ) (fun j => monoNatLbOwn γm (uint.nat j + 1)) -∗
       monoNatAuthOwn γm 1 c -∗
       ∀ j : w64, ⌜uint.Z k < uint.Z j ∧ uint.Z b < uint.Z j⌝ -∗ snapSaved γd j -∗ £ 1 -∗
         |NC={⊤}=> ∃ (Dj : backend.Data) (Rj : IProp GF), storage.snapHeld (snap.snapDBPath sd j) Dj Rj ∗
@@ -82,10 +67,10 @@ theorem srvSnapTake (sd : GoString) (γ : SrvRaft) (γd γm : GName) (c : Nat) (
   icases Htake with ⟨Hno, Hup⟩
   iunfold snapRmM at Hno
   iunfold snapRmM at Hup
-  imod snapDir_take sd γd (srvImageM γ.authOn γ) (fun j => monoNatLbOwn γm (uint.nat j + 1)) j
+  imod snapDir_take sd γd (srvImageM γ) (fun j => monoNatLbOwn γm (uint.nat j + 1)) j
       (monoNatAuthOwn γm 1 c) (monoNatAuthOwn γm 1 (uint.nat j + 1))
       $$ Hlc Hsd Hsv Hγm Hno Hup Hnc with ⟨Hnc, %Dj, Hheld, #HimgJ⟩
-  ihave ⟨%hmJ, #HprJ⟩ := srvImageM_meta γ.authOn γ j Dj $$ HimgJ
+  ihave ⟨%hmJ, #HprJ⟩ := srvImageM_meta γ j Dj $$ HimgJ
   imodintro
   iframe Hnc
   iexists Dj, iprop(monoNatAuthOwn γm 1 (uint.nat j + 1))

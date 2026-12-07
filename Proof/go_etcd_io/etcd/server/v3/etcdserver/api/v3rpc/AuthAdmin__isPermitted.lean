@@ -32,8 +32,9 @@ theorem v3rpc.AuthAdmin.isPermitted.wp_proof
     (hAI : EtcdServer.AuthInfoFromCtx.spec (GF := GF) (hG := hG))
     (hAS : EtcdServer.AuthStore.spec (GF := GF) (hG := hG)) :
     v3rpc.AuthAdmin.isPermitted.spec (GF := GF) (hG := hG) := by
-  intro aa s E ctx cd tok n
-  wp_start as ⟨#Haa, #Hlb, #Hctx, #Hlib, #HtokC, HRD⟩
+  intro aa s E ctx cd tok au n
+  wp_start as ⟨#Haa, #Hlb, #Hctx, #Hlib, #HtokA, #Hdis, HRD⟩
+  ihave #HtokC := auth.tokGate_of_au au E.authMode (GoInterface.ok ctx) tok $$ [$HtokA $Hdis]
   iunfold v3rpc.authAdminIs at Haa
   icases Haa with ⟨%Hann0, #Hag, #Hau⟩
   ihave #Hnil := srvAdminNilOk_of_srvAuthAt s E $$ Hau

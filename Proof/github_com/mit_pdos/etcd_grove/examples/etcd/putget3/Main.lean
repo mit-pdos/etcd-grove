@@ -286,7 +286,7 @@ theorem Main.wp_proof [HasExt reflectExt]
     iapply HΦ; itrivial
   subst Herr
   wp_auto
-  icases etcdstart.memberUp_served _ _ _ _ _ _ _ $$ Hup₁ with ⟨%E, %cfg, %γw, %HEc, #Hreq, #Hrd,
+  icases etcdstart.memberUp_served _ _ _ _ _ _ _ $$ Hup₁ with ⟨%E, %cfg, %γw, %HEc, #Hreq, #Hrd, #Hlb,
     #Hsf, Hgo, Hlg3, Hbemu, #Hwb, Hstk, -, -⟩
   iunfold srvGoRes at Hgo
   icases Hgo with ⟨Hwgr, Htok⟩
@@ -312,7 +312,7 @@ theorem Main.wp_proof [HasExt reflectExt]
   subst Herr
   wp_auto
   icases etcdstart.memberUp_served _ _ _ _ _ _ _ $$ Hup₂ with
-    ⟨%E', %cfg', %γw', -, -, -, -, Hgo₂, -⟩
+    ⟨%E', %cfg', %γw', -, -, -, -, -, Hgo₂, -⟩
   iunfold srvGoRes at Hgo₂
   icases Hgo₂ with ⟨-, Htok⟩
   wp_apply (wp_StartMember N name₃ peerAddr₃ clientAddr₃ go!"putget3"
@@ -337,18 +337,16 @@ theorem Main.wp_proof [HasExt reflectExt]
   subst Herr
   wp_auto
   icases etcdstart.memberUp_served _ _ _ _ _ _ _ $$ Hup₃ with
-    ⟨%E'', %cfg'', %γw'', -, -, -, -, Hgo₃, -⟩
+    ⟨%E'', %cfg'', %γw'', -, -, -, -, -, Hgo₃, -⟩
   iunfold srvGoRes at Hgo₃
   icases Hgo₃ with ⟨-, Htok⟩
   ihave Hgo : srvGoRes s₁ $$ [Hwgr Htok]
   · iunfold srvGoRes; iframe
-  obtain ⟨HEa, HEo, HElg, HEtr, HEw, HEmto⟩ := HEc
-  ihave #HpinM := kvWlIsM_none E.authOn ρ₁.kv $$ Hpin₁
+  obtain ⟨HEa, Hau, ⟨γa, HEm⟩, HElg, HEtr, HEw, HEmto⟩ := HEc
+  have HEany : E.authMode ≠ .any := by rw [HEm]; exact nofun
+  ihave #HpinM := kvWlIsM_none ρ₁.kv.au ρ₁.kv $$ Hpin₁
   -- `Serve(s, clientAddr)`, with etcd's KV calls registered at the address
   haveI := Hms
-  ihave ⟨%HsvOff, #HreqM, #HrdM, #Hlb⟩ := etcdstart.serveViews_off s₁ E { ρ₁ with wait := γw } ρ₁.rd
-    $$ []
-  · iframe #
   ihave #HzlgC : zapLoggerOk cfg.Logger' $$ []
   · rw [HElg]; iexact Hlgz
   wp_apply (wp_Serve s₁ clientAddr₁ E { ρ₁ with wait := γw } ρ₁.rd none cfg
@@ -356,11 +354,10 @@ theorem Main.wp_proof [HasExt reflectExt]
     $$ [Hac Hlg3 Hbemu Hgo Hstk] as %serr Hs
   · iframe; iframe #
     isplitr
-    · ipureintro; exact ⟨HEtr, HEw, Hms, Hbuq, HsvOff.2, Htb, HEmto⟩
+    · ipureintro; exact ⟨HEtr, HEw, Hms, Hbuq, HEany, Htb, HEmto⟩
     iintro %gs %lis %cid %mid %R Hg
-    rw [HsvOff.1]
     ihave Hg := etcdstart.grpcUpM_false _ _ _ _ _ _ _ _ _ _ $$ Hg
-    iapply (etcdstart.kv_served_go0 s₁ E { ρ₁ with wait := γw } ρ₁.rd gs lis clientAddr₁ cid mid R Hrb48 Hrf rfl HLv)
+    iapply (etcdstart.kv_served_go0 s₁ E { ρ₁ with wait := γw } ρ₁.rd gs lis clientAddr₁ cid mid R Hrb48 Hrf rfl HLv Hau)
     iframe; iframe #
   icases Hs with (%Hserr | ⟨%Hserr, %cid, %mid, %R, #Hkv, Hgo⟩)
   · cases serr with

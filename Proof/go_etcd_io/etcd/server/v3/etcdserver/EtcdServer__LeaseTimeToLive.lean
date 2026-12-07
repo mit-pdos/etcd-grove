@@ -16,6 +16,7 @@ public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__checkLeaseTi
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__requireAuthInfo
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__AuthStore
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeaseCheckLemmas
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RevokeCtx
 
 @[expose] public section
 
@@ -46,8 +47,7 @@ theorem EtcdServer.LeaseTimeToLive.wp_proof
     EtcdServer.LeaseTimeToLive.spec (GF := GF) (hG := hG) := by
   intro Hpeers s E ρ γr γl ctx cd tok r dq v n m
   wp_start as ⟨#Hq, #Hr, #Hau, #Hlb, #Hlr, #Hpub, #Hmlb, #Hctx, #Hlib, #HtokC, #Hnet, #Hcause, HRD, #Hpool, Htok, %Hbound, Hreq⟩
-  ihave #HtokA : □ (⌜E.authMode.isOn = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) $$ []
-  · iintro !> %h; iapply HtokC; ipureintro; exact h
+  ihave #Hdis := isServerReadM_disabledGate ρ.kv.au s E γr $$ Hr
   ihave ⟨%st, %cca, #Has, #Hreqa, #Hreqb, #Hcca, #HLb⟩ := leaseCheckSetup s E n $$ [$Hau $Hlb $Hpub]
   iunfold isAuthStoreLeaseLb at HLb
   icases HLb with ⟨%ai, %Hai, #HEn, #HRev, -, -, -⟩
@@ -71,7 +71,7 @@ theorem EtcdServer.LeaseTimeToLive.wp_proof
   ihave #Htx : mvcc.txnCtx (GF := GF) ctx cd $$ []
   · iunfold mvcc.txnCtx; iright; iexact Hctx
   (try wp_auto)
-  wp_apply (hReq s E ctx cd n tok) $$ [$HRD] as %err ⟨HRD, #HoutC, #Hfrom, #Hav⟩
+  wp_apply (hReq s E ctx cd n tok ρ.kv.au) $$ [$HRD] as %err ⟨HRD, #HoutC, #Hfrom, #Hav⟩
   · iframe #
   ihave #Hout := authedOutB_of_C s E.authMode n _ err $$ HoutC
   ihave #Hout' := Hout
@@ -96,7 +96,7 @@ theorem EtcdServer.LeaseTimeToLive.wp_proof
   | true =>
     (try wp_auto)
     -- `rev, err = s.checkLeaseTimeToLive(ctx, lease.LeaseID(r.ID))`
-    wp_apply (hChk s E γl ctx cd tok v.ID' n m) $$ [$HRD $Htok] as %rev0 %err1
+    wp_apply (hChk s E γl ctx cd tok ρ.kv.au v.ID' n m) $$ [$HRD $Htok] as %rev0 %err1
         ⟨HRD, Htok, #He1, Hok⟩
     · iframe #; ipureintro; exact Hbound
     (try wp_auto)
@@ -137,7 +137,7 @@ theorem EtcdServer.LeaseTimeToLive.wp_proof
       ihave ⟨Hw, %Hwn⟩ := typedPointsto_not_null_dup _ _ _ $$ Hw
       iStructNamed Hw
       (try wp_auto)
-      wp_apply (hKeys s E ctx cd tok w.Keys' kbs n) $$ [HRD Hks Hkbs]
+      wp_apply (hKeys s E ctx cd tok ρ.kv.au w.Keys' kbs n) $$ [HRD Hks Hkbs]
           as %err4 ⟨HRD, Hks, %ks, HL2, #He4, Hok4⟩
       · iframe; iframe #
       ihave Hw : resp ↦ w $$ [state Header ID TTL GrantedTTL Keys unknownFields sizeCache]

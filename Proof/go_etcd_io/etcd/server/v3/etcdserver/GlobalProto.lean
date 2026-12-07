@@ -51,9 +51,9 @@ example (γ : SrvRaft) (r : GName) :
     srvNet (hG := ⟨G, { L₁ with goose_go_local_context := lctx }⟩) { γ with reg := r } =
       srvNet (hG := ⟨G, { L₂ with goose_go_local_context := lctx }⟩) γ := rfl
 
-example (on : Bool) (γ : SrvRaft) (i : w64) (D : backend.Data) :
-    srvImageM (hG := ⟨G, { L₁ with goose_go_local_context := lctx }⟩) on γ i D =
-      srvImageM (hG := ⟨G, { L₂ with goose_go_local_context := lctx }⟩) on γ i D := rfl
+example (γ : SrvRaft) (i : w64) (D : backend.Data) :
+    srvImageM (hG := ⟨G, { L₁ with goose_go_local_context := lctx }⟩) γ i D =
+      srvImageM (hG := ⟨G, { L₂ with goose_go_local_context := lctx }⟩) γ i D := rfl
 
 end global
 

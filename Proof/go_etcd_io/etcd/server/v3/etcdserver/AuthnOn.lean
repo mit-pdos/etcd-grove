@@ -168,7 +168,8 @@ theorem authnRaft_on (hRR : EtcdServer.raftRequest.spec (GF := GF) (hG := hG))
   ihave #HtokR : □ (⌜true = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) $$ []
   · iintro !> -; iexact Htk
   have hRR := hRR s E ρ
-  rw [show E.authOn = true by rw [apply.AEnv.authOn_eq, hγa]; rfl] at hRR
+  ihave %hau := isServerReqM_au true s E ρ $$ Hsrv
+  rw [hau] at hRR
   ihave #Hperm := reqPropOkM_true_authn (GF := GF) ρ.raft ρ.kv
     (hdrBoundM true s E tok) name pre hpre
   wp_apply hRR ctx cd tok p (irrAuthenticate ⟨name, [], pre⟩) _ F rfl (apply.irrDepthOk_of_txnW_none rfl) $$ [Hlt Hrd Hid Hhdr]

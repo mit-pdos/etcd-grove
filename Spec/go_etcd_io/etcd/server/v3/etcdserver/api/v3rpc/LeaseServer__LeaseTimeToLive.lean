@@ -48,12 +48,12 @@ Its causes are context errors or etcd's no-leader error (`v3rpc.ctxCauseOk`: `ct
 abbrev v3rpc.LeaseServer.LeaseTimeToLive.spec : Prop :=
   ∀ (p s : Loc) (A : v3rpc.KVAns GF) (cid mid : w64) (E : apply.AEnv GF) (γl : GName)
     (S : IProp GF) (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF))
-    (tok : Option GoString) (r : Loc)
+    (tok : Option GoString) (au : Bool) (r : Loc)
     (dq : DFrac) (v : etcdserverpb.LeaseTimeToLiveRequest) (n m : Nat),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
-      v3rpc.leaseServerAt p s A cid mid ∗ v3rpc.raftLeaseRead s E γl S A.revR ∗ S ∗ A.revR ∗
+      v3rpc.leaseServerAt p s A cid mid ∗ v3rpc.raftLeaseRead au s E γl S A.revR ∗ S ∗ A.revR ∗
       context.isContext ci cd ∗ context.libCtxOk ci ∗
-      □ (⌜E.authOn = true⌝ → auth.ctxToken (GoInterface.ok ci) tok) ∗ http.netCtxOk ci ∗ v3rpc.ctxCauseOk ci ∗ auth.authPubLbM E.authMode n ∗ lease.lessorLb γl m ∗
+      □ (⌜au = true⌝ → auth.ctxToken (GoInterface.ok ci) tok) ∗ http.netCtxOk ci ∗ v3rpc.ctxCauseOk ci ∗ auth.authPubLbM E.authMode n ∗ lease.lessorLb γl m ∗
       r ↦{dq} v }}
     (App (App (Val (p @!! go.GoType.PointerType v3rpc.LeaseServer.ty @!! go!"LeaseTimeToLive"))
       (Val #(GoInterface.ok ci))) (Val #r))

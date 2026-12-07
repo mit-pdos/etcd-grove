@@ -141,16 +141,14 @@ theorem Main.wp_proof [HasExt reflectExt]
     iapply HΦ; ipureintro; right; rfl
   subst Herr
   wp_auto
-  icases etcdstart.memberUp_served _ _ _ _ _ _ _ $$ Hup with ⟨%E, %cfg, %γw, %HEc, #Hreq, #Hrd,
+  icases etcdstart.memberUp_served _ _ _ _ _ _ _ $$ Hup with ⟨%E, %cfg, %γw, %HEc, #Hreq, #Hrd, #Hlb,
     #Hsf, Hgo, Hlg3, Hbemu, #Hwb, Hstk, -, -⟩
-  obtain ⟨HEa, HEo, HElg, HEtr, HEw, HEmto⟩ := HEc
-  ihave #HpinM := kvWlIsM_none E.authOn ρ.kv $$ Hpin
+  obtain ⟨HEa, Hau, ⟨γa, HEm⟩, HElg, HEtr, HEw, HEmto⟩ := HEc
+  have HEany : E.authMode ≠ .any := by rw [HEm]; exact nofun
+  ihave #HpinM := kvWlIsM_none ρ.kv.au ρ.kv $$ Hpin
   -- `Serve(s, clientAddr)`: (D29) the member never refuses (authentication off, a voter, the
   -- members' axiom), and etcd's KV calls registered at the address
   haveI := Hms
-  ihave ⟨%HsvOff, #HreqM, #HrdM, #Hlb⟩ := etcdstart.serveViews_off srv E { ρ with wait := γw } ρ.rd
-    $$ []
-  · iframe #
   ihave #HzlgC : zapLoggerOk cfg.Logger' $$ []
   · rw [HElg]; iexact Hlgz
   wp_apply (wp_Serve srv go!"127.0.0.1:23896" E { ρ with wait := γw } ρ.rd none cfg
@@ -160,16 +158,15 @@ theorem Main.wp_proof [HasExt reflectExt]
     $$ [Haddr Hlg3 Hbemu Hgo Hstk] as %serr Hs
   · iframe; iframe #
     isplitr
-    · ipureintro; exact ⟨HEtr, HEw, Hms, Hbuq, HsvOff.2, Htb, HEmto⟩
+    · ipureintro; exact ⟨HEtr, HEw, Hms, Hbuq, HEany, Htb, HEmto⟩
     iintro %gs %lis %cid %mid %R Hg
-    rw [HsvOff.1]
     ihave Hg := etcdstart.grpcUpM_false _ _ _ _ _ _ _ _ _ _ $$ Hg
     ihave ⟨Hg, %Hnr⟩ := etcdstart.grpcUp_noRefusal srv E { ρ with wait := γw } ρ.rd none gs lis
-      go!"127.0.0.1:23896" cid mid R HEo $$ [Hg]
+      go!"127.0.0.1:23896" cid mid R Hau $$ [Hg]
     · iframe; iframe #
     imod (etcdstart.kvWatch_served0 Hp Hr srv E { ρ with wait := γw } ρ.rd cfg gs lis
       go!"127.0.0.1:23896" cid mid R Hrb48 Hrf rfl HLv Hms
-      (by rw [sync.rwmutex.actualMaxReaders_unseal]; omega)) $$ [Hg Hstk] with ⟨Hserv, #Hkv, #Hwr, Hgo⟩
+      (by rw [sync.rwmutex.actualMaxReaders_unseal]; omega) Hau) $$ [Hg Hstk] with ⟨Hserv, #Hkv, #Hwr, Hgo⟩
     · iframe; iframe #
     imodintro
     iframe Hserv Hkv Hwr Hgo
@@ -279,7 +276,7 @@ theorem Main.wp_proof [HasExt reflectExt]
   ihave #Pctx : isPkgInit (PROP := IProp GF) pkg_id.context $$ []
   · iPkgInit
   ihave #Hwregs : ([∗list] sv; w ∈ [x]; [(srv, R)], etcdstart.watchRegAt sv.addr w.1 sv.E sv.γr w.2 ∗
-      isServerRead w.1 sv.E sv.γr) $$ []
+      isServerReadM sv.γr.kv.au w.1 sv.E sv.γr) $$ []
   · iapply BigSepL2.bigSepL2_singleton.2
     iframe #
   have hmem1 : ∀ sv ∈ [x], v3rpc.memberOf ρ.rd.raft ρ.rd.kv sv.γr := by

@@ -38,12 +38,13 @@ server's `e0`, `configure`'s answer, or `Pin` kept and the guard's refusal (`adm
 the caller's lower bound `n` of the auth store's published index). -/
 abbrev v3rpc.ClusterServer.MemberUpdate.spec : Prop :=
   ∀ (p s cl : Loc) (E : apply.AEnv GF) (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF))
-    (tok : Option GoString) (r : Loc) (dq : DFrac) (id : w64) (psl : GoSlice) (dp : DFrac)
+    (tok : Option GoString) (au : Bool) (r : Loc) (dq : DFrac) (id : w64) (psl : GoSlice) (dp : DFrac)
     (ps : List GoString) (Pin : IProp GF) (Qin : GoSlice → GoInterface → IProp GF) (n : Nat),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
       v3rpc.clusterServerIs p s cl ∗ v3rpc.clusterHdrOk s cl ∗ srvAuthAt s E ∗
       □ auth.authPubLbM E.authMode n ∗ mvcc.txnCtx ctx cd ∗ context.libCtxOk ctx ∗
-      □ (⌜E.authMode.isOn = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) ∗ E.RD ∗ Pin ∗
+      □ (⌜au = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) ∗
+      □ (⌜au = false⌝ → ∀ i : Nat, auth.enabledVerdictFrom E.authMode i true ={⊤}=∗ False) ∗ E.RD ∗ Pin ∗
       structFieldRef etcdserverpb.MemberUpdateRequest go!"ID" r ↦{dq} id ∗
       structFieldRef etcdserverpb.MemberUpdateRequest go!"PeerURLs" r ↦{dq} psl ∗ psl ↦*{dp} ps ∗
       configureCcOk s E ctx (W32 2) id Pin iprop(True) (memCfgAns Qin) }}

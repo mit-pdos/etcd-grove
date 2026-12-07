@@ -181,12 +181,12 @@ at any bucket map agreeing with the image's data on them. -/
 theorem membersDecode_of_image (γk : KVNames) (bootLog : List EntryM) (i : w64) (L : List EntryModel)
     (D : backend.Data) (bk : GMap GoString backend.BktData) (hI : imageRestAt γk bootLog i L D)
     (hbk : ∀ n, membership.memberBkts n → bk.lookup n = D.lookup n) : membership.membersDecode bk := by
-  obtain ⟨-, -, f, -, hf⟩ := hI
-  have hdec := membersDecode_restLeasesWith f (kvTableOf γk.c0 γk.ch0 [] L).ids _
+  obtain ⟨f, -, hf⟩ := imageRestAt_rest hI
+  have hdec := membersDecode_restLeasesWith f (kvLeases γk L).ids _
     (membersDecode_restModel γk.c0 bootLog L)
   unfold membership.membersDecode at hdec ⊢
-  rw [hbk _ (Or.inl rfl), hbk _ (Or.inr rfl), hf _ (by simp [mvcc.restBuckets]),
-    hf _ (by simp [mvcc.restBuckets])]
+  rw [hbk _ (Or.inl rfl), hbk _ (Or.inr rfl), hf _ (by simp [mvcc.restBuckets]) (by unfold auth.authBkts; decide),
+    hf _ (by simp [mvcc.restBuckets]) (by unfold auth.authBkts; decide)]
   exact hdec
 
 end pure

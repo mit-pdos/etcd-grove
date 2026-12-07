@@ -83,7 +83,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
     (al ast lp cl : Loc) (x : apply.ApplyKV) (A : List EntryModel)
     (hRO : E.RO = srvRestOwnH E.authMode d.γB cl (srvObjsOn al ast lp cl d.be))
     -- (P6.2, 2026-11-03, F9) a mode the server runs in, in place of `hoff`; `Recover` with auth on
-    (hany : E.authMode ≠ .any)
+    (hany : E.authMode ≠ .any) (hon : E.authMode.isOn = true)
     (hRecOn : E.authOn = true → authRecoverOn.spec (GF := GF) (hG := hG))
     -- (the lease-expiry plan's S2–S4, Probe 4, 2026-11-05) the image's lease records `recs`, which
     -- `Recover` restores at the mode `mono` (`Lr` their ids in the caller's order, `reqOf` their
@@ -167,7 +167,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
        -- (keepfix (c) step 1, #50) the mirror, and the image's stored pair committed: the reload's store
        ciRaftTerm γ.ci rt ∗ □ srvCIPair γr.raft.raft.cl sv.Metadata'.Index' tI ∗
-       isServerM E.authOn s γ ci TM E ρ γr ∗
+       isServerM s γ ci TM E ρ γr ∗
        taSnapshotAddr ap ↦□ sn ∗ ownSnapM sn DFrac.discard sv ∗
        taNotifycAddr ap ↦□ nc ∗ isNotify2 γnc nc
          iprop(∃ (j : Nat) (m : SnapshotMetadataM), walSnapRec γw.wal.h j m ∗
@@ -188,7 +188,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
        storage.isBackendHooks hk
          ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.cindex.consistentIndex.ty, #ci⟩ lgh ∗
        applyThread γ st ∗ applyBackend γ ci b ∗
-       srvApplyKVM E.authOn s E ρ.wait x (kvAuth γr.kv A) ∗ E.RO r0 ∗
+       srvApplyKVM s E ρ.wait x (kvAuth γr.kv A) ∗ E.RO r0 ∗
        apply.ltHalf E L0 ∗ apply.everOwn E U ∗
        -- (in the monotone mode, every id of `U` live: `ever_live_modeM`)
        □ (⌜mono = true → ∀ u ∈ U, u ∈ L0⌝ -∗
@@ -350,13 +350,13 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   · iPkgInit
   ihave #Hschpkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema $$ []
   · iPkgInit
-  ihave #HtpS := isServerM_termPos srvTermPos_of_cluster_holds E.authOn s γ ci TM E ρ γr $$ Hsrv
+  ihave #HtpS := isServerM_termPos srvTermPos_of_cluster_holds s γ ci TM E ρ γr $$ Hsrv
   ihave #Hhooks := hooksOk_server_fut (Rw := TRow.triv) hOn hSave hPut hBUR hID hName hSafe γr.raft.raft.cl γ π0 ci d.P
     (fun _ => mvcc.api.mvccW gx') hk lgh hP.2.2.1 hP.2.2.2 $$ [$Hspkg $Hbpkg $Hschpkg $Hcipkg $Hbh $Hisci $HtpS $Hinv]
   -- (2026-11-06, `notes/begin-tok-plan.md`) `OpenSnapshotBackend`'s instance, from the server's bound
   ihave %Htb0 : ⌜threadBound GF ≤ backend.rdPoolN⌝ $$ [Hsrv]
   · iunfold isServerM at Hsrv
-    icases Hsrv with ⟨-, -, -, -, -, -, %h⟩
+    icases Hsrv with ⟨-, -, -, -, -, -, %h, -⟩
     ipureintro; exact h
   haveI : ThreadBoundLe GF (2 ^ 29) := ⟨by unfold backend.rdPoolN at Htb0; omega⟩
   -- (#30, 2026-11-22) and its receipt bound, `backend.New`'s
@@ -382,7 +382,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   -- counted stock (`backend.newPostK_pool`), within the server's thread bound (`isServer`'s)
   ihave %Hrdb : ⌜threadBound GF ≤ backend.rdPoolN⌝ $$ [Hsrv]
   · iunfold isServerM at Hsrv
-    icases Hsrv with ⟨-, -, -, -, -, -, %h⟩
+    icases Hsrv with ⟨-, -, -, -, -, -, %h, -⟩
     ipureintro; exact h
   -- (2026-11-29, the meta-read fix) the pool from `rdPoolN - 1` of them, one spare: the apply
   -- thread's meta reader's slot of the new backend
@@ -484,7 +484,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   -- the apply thread's KV resources (P6.2: by the mode, `srvApplyKVM_open`); (the lease-expiry
   -- plan's step 2) the lessor's range deleter, `Hrdat`
   -- (the mvcc merge) the row by the mode (`srvApplyKVM_open`)
-  ihave HKV := (srvApplyKVM_open _ _ _ _ _ _).1 $$ HKV
+  ihave HKV := (srvApplyKVM_open _ _ _ _ _).1 $$ HKV
   icases HKV with ⟨%ua, Hua, #Hufor, HaKV, Hbo, Hrev, Hauar, ⟨%w0, %RD0, #Hwf, #Hwok, HRD0⟩, Hrdat⟩
   ihave #Haus := applierFor_envAus ua E $$ Hufor
   -- (auth-lease S4 item 7b F4) the lessor window freed (the tie's free marker, outside the no-snapshot mode),
@@ -496,7 +496,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   icases HfF with ⟨-, -, -, -, -, %HenvF, -⟩
   iunfold srvAtomicsM at HatF
   icases HatF with ⟨-, -, #HkviF⟩
-  ihave ⟨#HwTie, %HwOkF⟩ := srvKVInvsM_winTie E.authOn s E γr $$ HkviF
+  ihave ⟨#HwTie, %HwOkF⟩ := srvKVInvsM_winTie s E γr $$ HkviF
   have hwin0 : E.win = none := HenvF.2.2.1.1
   have hEw : ({ E with win := none } : apply.AEnv GF) = E := by rw [← hwin0]
   iunfold srvApplyKVW at HaKV
@@ -548,13 +548,13 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   imod ltHalf_agree_upd E Ll L0 Lr $$ HlLt HL0 with ⟨%HLeq, HLt1, HLt2⟩
   iunfold lease.lessorUserW at HlUser
   icases HlUser with ⟨HlOwn, HlRd, HlRv⟩
-  -- the store invariant and the store's handle (`isServer`'s `srvKVInvs`)
+  -- the store invariant and the store's handle (`isServer`'s `srvKVInvsOff`)
   ihave #Hsrv3 := Hsrv
   iunfold isServerM at Hsrv3
   icases Hsrv3 with ⟨-, -, -, #Hat3, -⟩
   iunfold srvAtomicsM at Hat3
   icases Hat3 with ⟨-, -, #Hkvi⟩
-  ihave ⟨#HkS, %Hkm⟩ := srvKVInvsM_kvStoreInvW E.authOn s E γr $$ Hkvi
+  ihave ⟨#HkS, %Hkm⟩ := srvKVInvsM_kvStoreInvW s E γr $$ Hkvi
   rw [Hkm.1, Hkm.2]
   ihave #HkS' := HkS
   iunfold srvApi.kvStoreInvG at HkS'
@@ -677,7 +677,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   -- (R4, 2026-11-07; auth-lease S3a §5) `KV.Restore`'s pending items are the image's leased keys
   -- (`hnl`: each lease among `Recover`'s live set `Lr`), each short (the log's puts', `Hkey`): its
   -- `leaseOwn` at `Lr` and those items; the model by the mode
-  imod (srvKVInvsM_keysA E.authOn s E γr A') $$ Hkvi HA' with %Hkey
+  imod (srvKVInvsM_keysA s E γr A') $$ Hkvi HA' with %Hkey
   have hpi : mvcc.pendItems (kvModel γr.kv A') [] =
       mvcc.leaseItemsOf (mvcc.stateAfter (kvModel γr.kv A')) := mvcc.api.pendItems_nil _
   have hit : ∀ it lid, (mvcc.pendItems (srvApi.stAt (kvModel γr.kv A')
@@ -724,12 +724,12 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   · iunfold srvApi.winTieRes at HwTie
     icases HwTie with ⟨%γtw, %HWt, #Hti, -⟩
     rw [hstq, HWt, Hkm.2]
-    ihave #Hnx : srvApi.kvNx (GF := GF) γr E.authOn (kvModel γr.kv A') $$ []
+    ihave #Hnx : srvApi.kvNx (GF := GF) γr (kvModel γr.kv A') $$ []
     · iunfold srvApi.kvNx; iexists A'; iframe HA'; ipureintro; exact ⟨rfl, Hkey⟩
-    ihave HAU := srvApi.au_restore_tie (srvApi.kvNx γr E.authOn) (srvApi.crevOk γr) Hp E.kv E.γ E.γs _
+    ihave HAU := srvApi.au_restore_tie (srvApi.kvNx γr) (srvApi.crevOk γr) Hp E.kv E.γ E.γs _
       (mvccLeases E.γ) γtw x.log (kvModel γr.kv A') x.crev (crevOf γr.kv A') hlA hcA
       $$ HkS Hti HwSt HcrO HlWt Hnx HCp
-    iapply (srvApi.restorePreA_of_au Hp E.kv E.γ (srvApi.kvNx γr E.authOn) (srvApi.crevOk γr) E.γs d d' (E.Pk d)
+    iapply (srvApi.restorePreA_of_au Hp E.kv E.γ (srvApi.kvNx γr) (srvApi.crevOk γr) E.γs d d' (E.Pk d)
       (batchLockInv (γ.withPh (futPhys π0 d'.γB)) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P))
       (srvApi.stAt (kvModel γr.kv A') (crevOf γr.kv A')) u Lr (DFrac.own (1 : Qp).half)
       func.nil iprop(True) (batchLockInv (γ.withPh (futPhys π0 d'.γB)) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P))
@@ -951,7 +951,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   imod (backend.plHook_persist (GF := GF) d'.γB g) $$ HnH with #HplRO
   wp_apply (wp_authRecoverM s ast aubl sfv.lg E γr ua A A' d d' (mvcc.api.mvccW d'.gx)
       (batchLockInv (γ.withPh (futPhys π0 d'.γB)) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P)) g
-      (((backend.rbData d.P D).insert go!"lease" lb).insert go!"alarm" ∅) hkb hany
+      (((backend.rbData d.P D).insert go!"lease" lb).insert go!"alarm" ∅) hkb hany hon
       (snapAuthImgR_of _ γr d.P D A A' hauthI) hAA' (by rw [hP']; exact halbi.2) Hlgnn Hgnn hRecOn)
     $$ [HauR HoAu Hauar HnOh HnPl HthT HnRB HnRA HnTok HoOh]
     as ⟨HnAu, HnOh, HnPl, HthT, HnRB, HoOh, Hauar⟩
@@ -1005,7 +1005,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   rw [hd2, mvcc.api.etcdStorage_rest]
   -- (the backend-auth-split stage) with the old backend's pool's shares; (2026-11-29, the meta-read
   -- fix) and its meta reader's, from the old `applyMeta` (the protocol's names were the old backend's)
-  ihave ⟨%Bo, %HBo⟩ := isServerM_names _ _ _ _ _ _ _ _ $$ Hsrv
+  ihave ⟨%Bo, %HBo⟩ := isServerM_names _ _ _ _ _ _ _ $$ Hsrv
   obtain ⟨hBo, hBo1, hBo2⟩ := HBo
   have hBod : Bo = d := srvBkTie_inj Bo d (hBo.symm.trans hkb)
   subst Bo

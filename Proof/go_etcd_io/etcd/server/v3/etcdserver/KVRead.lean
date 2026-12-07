@@ -106,14 +106,14 @@ theorem lc_join6 : ⊢ £ 1 -∗ £ 1 -∗ £ 1 -∗ £ 1 -∗ £ 1 -∗ £ 1 -�
 extending the lower bound): `l` is the KV model of a committed raft log `L` through an index at
 least the round's read index, and raft's witness gives the client's `□ Q L` (three credits: two for
 raft's witness, one for the saved predicate's agreement; 2026-10-27: six, `srvReadWit`'s five).
-(Strict M1, 2026-11-06: the witness `E.Nx l`, which `srvKVInvs` ties to `kvNxOff`, in place of
+(Strict M1, 2026-11-06: the witness `E.Nx l`, which `srvKVInvsOff` ties to `kvNxOff`, in place of
 mvcc's `certOk`.) -/
 theorem readWit_fire (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (Q : List EntryModel → IProp GF)
     (g : GName) (l : mvcc.Log) :
-    ⊢ srvAppliedInv s E γr -∗ srvKVInvs E γr -∗ readWitAt γr Q g l -∗ E.Nx l -∗ £ 6
+    ⊢ srvAppliedInv s E γr -∗ srvKVInvsOff E γr -∗ readWitAt γr Q g l -∗ E.Nx l -∗ £ 6
       ={⊤}=∗ ∃ L : List EntryModel, srvRLogLb γr.raft L ∗ ⌜kvModel γr.kv L = l⌝ ∗ □ Q L := by
   iintro #Hainv #Hkvi Hw Hc Hlc
-  iunfold srvKVInvs at Hkvi
+  iunfold srvKVInvsOff at Hkvi
   icases Hkvi with ⟨-, -, -, -, -, %HNx, -⟩
   rw [HNx]
   ihave #Hc := Hc
