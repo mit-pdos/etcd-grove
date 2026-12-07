@@ -25219,3 +25219,28 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   weakened (`errMsgUnlisted_of_errMsgP`): it claims more. Its proof passes both to `togRPCError.spec`. Authenticate's
   handler takes `Pm := (· ≠ authNotEnabledDesc)` (`errMsgP_of_authnErrIs`) and `L := proto.marshalErrIs` (`authnErrIs`'
   marshal errors are `marshalErrIs`, which carries `notCtxTree`). No axiom states it (it is proved; `nomention` to confirm).
+
+## 2026-12-07: `dbLeft` admits no leftover of an interrupted bbolt `init` but `initLeft`'s, at `blank = false` only (hF0e, #84)
+
+- **Spec.** `etcdserver.dbLeft` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/BootLeft.lean`), the `member/snap/db` file a
+  crash inside a first start leaves; the axiom `bootstrap.wp_proof_dist` mentions it (S0's `nomention`, #84).
+- **Defect.** A crash of the open backend's crash record gives `bbolt.fileHoldsMDurCI i0 D'`, whose `init` arm
+  (`D' = ∅ ∗ fileInitC i0`) holds whenever the crash fell inside `Open`'s `init`: the crash-mode `Open` makes the record at
+  the file's create (`open_alloc_initG`, `Open/CommitInit.lean`), before `init`. `dbLeft` misses two of those leftovers:
+  (1) at `blank = true` (after `wal.Create`) it has no init arm at all, and the record cannot tell that `init` finished
+  (`syncPrem`'s `bR a ⊣⊢ bR a'`, `Inv/BFileSync.lean`); (2) at `blank = false`, `fileInitC` admits files neither arm
+  covers: meta 0 valid over its pages beside a torn meta 1 (not `initLeft`: a meta validates; not an image: `fileOK` needs
+  txid ≥ 1, meta 0's is 0), and `init`'s whole database without `fileHoldsMDur`'s receipt `⧖ 1`. So
+  `memberBackendF0.law` (hF0e's backend step) is unprovable over today's `dbLeft`.
+- **Evidence.** helper S3c (`crash/MemberBackendF0I.lean`, `keepBF_crash_left`: everything but the `fileInitC` disjunct);
+  bbolt pin `8ca0aa7` `db.go:823-866` `needsInit`: the file re-initialized unless it is `init`'s whole image or both
+  metas validate over their pages (then opened: `init`'s empty database, txid 1); `etcdserver/bootstrap.go:77-99` (an
+  unsaved WAL's backend removed unread; Unsaved's error arm, which keeps the WAL, is excluded by the WAL area's
+  `NoIoErr` premise). Fresh non-author review: `notes/axiom-review/hf0e-dbleft-init.md` (SOUND WITH CAVEATS).
+- **Proposed change.** `dbLeft i blank` gains a third disjunct `bbolt.fileInitC i`, at any `blank`; the old arms unchanged
+  (no producer changes; its consumers gain a case). `bootstrap.wp_proof_dist`'s pre widens, so the axiom claims more:
+  `nomention` over all roots for `dbLeft`, a fresh non-author review against the pin's Go, polarity note. Alternative
+  (b), a bbolt init-done mark exported through `boltIno` and carried by `KeepB` (est. 300+ lines), rejected.
+- **Decision.** (a): coordinator-E #84 7469955283. Implemented on `hf0e-s3c/2026-12-07` (`2ee8177e9c`): `dbLeft`'s middle arm
+  `bbolt.fileInitC i`; bbolt `initImgC` with `fileInitC_iff`, `initImgC_crash`; `DbKeep.dbGoodI blank m f` gains the arm
+  `initImgC m f.contents` (internal). `nomention dbLeft` (all roots): only `bootstrap.wp_proof_dist`.
