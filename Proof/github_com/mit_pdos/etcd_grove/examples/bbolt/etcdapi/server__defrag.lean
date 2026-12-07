@@ -86,6 +86,11 @@ theorem defrag_pathFits_db {dir : GoString} (h : Fs.PathFits (Fs.child dir tmpNa
       simp only [Fs.child, List.append_assoc, List.cons_append]; rfl⟩
   ⟨Nat.lt_of_le_of_lt hp.length_le h.1, fun s hs hl => h.2 s (hs.trans hp.isInfix) hl⟩
 
+/-- `dir` fits when `dir/db.tmp` does (a prefix). -/
+theorem defrag_pathFits_dir {dir : GoString} (h : Fs.PathFits (Fs.child dir tmpName)) : Fs.PathFits dir :=
+  have hp : dir <+: Fs.child dir tmpName := ⟨_ :: tmpName, rfl⟩
+  ⟨Nat.lt_of_le_of_lt hp.length_le h.1, fun s hs hl => h.2 s (hs.trans hp.isInfix) hl⟩
+
 section lemmas
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt]
 variable [go_gctx : GoGlobalContext]
@@ -95,6 +100,14 @@ variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.Assumptions]
 variable [package_sem' : net.Assumptions]
 variable [eg : EtcdapiGS] [π : NetProtoGS] [σ : NetSlotGS]
+
+/-- The directory's path as two halves. -/
+theorem defrag_osPathS_halves (R : Fs.Roots) (d : GoString) (j : Fs.Ino) :
+    Fs.osPathS (GF := GF) R d (DFrac.own 1) j ⊣⊢
+      Fs.osPathS R d (DFrac.own (1 : Qp).half) j ∗ Fs.osPathS R d (DFrac.own (1 : Qp).half) j := by
+  have h := Fs.osPathS_frac (GF := GF) R d (1 : Qp).half (1 : Qp).half j
+  rw [Qp.half_add_half] at h
+  exact h
 
 /-- **The writer borrows the directory's whole call permission** (`keyInv`'s free state): the writer's half
 of the key token (`srvShare 1`'s) and the invariant's turn `true`. The borrowed states disagree: a writer's
@@ -376,7 +389,231 @@ theorem server.defrag.wp_proof
     iapply HΦ
     iframe Hl1
     ipureintro; right; rfl
-  sorry
+  subst hoe
+  try wp_auto
+  ihave Hgot : iprop(bbolt.boltState γt 1 ∅ ∗ bbolt.boltCloser γt) $$ [Hgot]
+  · simp only [bbolt.openGot]
+    icases Hgot with ⟨Hst, Hcl, -⟩
+    iframe
+  icases Hgot with ⟨Htst, Htcl⟩
+  icases crOut_file sn.dir tmpName h1 (DFrac.own 1) oc i' hci $$ Hco with ⟨%ht', Htn, %hti⟩
+  -- `defragdb(s.db, tmpdb, limit)` (R5: `dataFits` from the lend)
+  ihave Hl1 : levelTok c.γ.lvl $$ [Hl1]
+  · rw [hγ.2]; iexact Hl1
+  wp_apply (wp_defragdb odb tdb c.γ γt (1 : Qp).half (stEnd evs) (c.ν0 + (nCommits evs - c.n0)) limit hfitsD)
+    $$ [$Hpkg $Hodb $HstV $Hl1 $Htdb $Htst] as %derr ⟨HstV, Hl1, Hdr⟩
+  ihave Hl1 : levelTok 1 $$ [Hl1]
+  · rw [← hγ.2]; iexact Hl1
+  icases Hdr with (⟨%hde, Htst⟩ | ⟨%hde, %Dt, Htst⟩)
+  rotate_left
+  · -- `defragdb` failed: `tmpdb.Close()`, `os.Remove(db.tmp)`, the lend undone, `codeErr`
+    obtain ⟨dei, rfl⟩ : ∃ e, derr = GoInterface.ok e := by
+      cases derr with
+      | nil => exact absurd rfl hde
+      | ok e => exact ⟨e, rfl⟩
+    try wp_auto
+    ihave Hch : bbolt.closeHold (GF := GF) .tok γt i' Dt $$ []
+    · simp only [bbolt.closeHold]; iempintro
+    wp_apply (hDBClose .tok tdb γt i' Dt) $$ [$Htdb $Htino $Htcl $Hch] as %ce -
+    try wp_auto
+    ihave Htdc := dirClaimAt_notDir (GF := GF) tmpName ht' (fun J hJ => by rw [hti] at hJ; cases hJ)
+    wp_apply (wp_rmName hRmAbs hRmFile hRmDir tmpName defrag_tmpName_ok R dir sn.dir 1 ht')
+      $$ [$Pos $Hos $Hsi $Hpath $Hperm $Htn $Htdc] as %e1 ⟨Hpath, Hperm, %h3, Htn, Htdc, -⟩
+    try wp_auto
+    iapply (wp_ncfupd _ _ (by rfl))
+    unfold ncfupd
+    iintro Hnc
+    ihave Hun := hUnlend g sn c evs $$ [$Hsrv $Hcell Hcl Hdq Htn Htdc $HstV]
+    · iunfold srvXcl; iframe Hcl; iexists hd, h3; iframe
+    imod Hun $$ Hnc with ⟨Hnc, Hcell⟩
+    imod keyInv_wreturn ⊤ CoPset.subseteq_top sn R dir γs $$ [$Hkey $Hperm $Hkt] with Hkh
+    imodintro
+    iframe Hnc
+    wp_apply sync.RWMutex.wp_Unlock_guard (sMu s) (srvMuR (GF := GF) s g sn R dir)
+      $$ [$Psync $Hlocked Hdbp Hcell Hkh Hpath]
+    · iunfold srvMuR
+      iexists c
+      iframe Hpath
+      iunfold srvShare
+      iexists odb
+      iframe Hdbp Hodb Hgen Hcell Hkh
+      iexists R2, dir2, j2, γs2
+      iexact Hsa2
+    try wp_auto
+    iapply HΦ
+    iframe Hl1
+    ipureintro; right; rfl
+  subst hde
+  try wp_auto
+  -- `s.db.Close()` at bbolt's crash record: lent → closed (`srvClose.law`)
+  ihave Hst : bbolt.boltState c.γ (1 : Qp).half (stEnd evs) $$ [HstV]
+  · iapply (bbolt.boltState_eq_V _ _ _).2; iexists _; iexact HstV
+  ihave Hau := hCloseLaw g sn c evs hd hγ.1 $$ [$Hsrv $Hcell $Hdq]
+  ihave Hch : bbolt.closeHold (GF := GF) (.inv true iprop(srvCell sn (1 : Qp).half (.closed evs hd) ∗
+      Fs.osNames sn.dir (.only [dbName]) (DFrac.own (1 : Qp).half) hd ∗
+      ⌜hd.cur !! dbName = some (.file c.i)⌝)) c.γ c.i (stEnd evs) $$ [Hst Hau]
+  · simp only [bbolt.closeHold]; iframe
+  wp_apply (hDBClose _ odb c.γ c.i (stEnd evs)) $$ [$Hodb $Hino $Hcl $Hch] as %ce Hcr
+  simp only [bbolt.closeGot, bbolt.closeErr]
+  icases Hcr with (⟨%hce, Hcell, Hdq, %hdc⟩ | %hbad)
+  rotate_left
+  · exfalso; exact hbad hne
+  subst hce
+  try wp_auto
+  -- `tmpdb.Sync()` (GAP R4 (a))
+  wp_apply (gap_R4_dbSync tdb γt (stEnd evs)) $$ [$Htdb $Htst] as %se ⟨Htst, %hse⟩
+  have hse' : se = GoInterface.nil := hse.resolve_right (fun h => h hne)
+  subst hse'
+  try wp_auto
+  -- `tmpdb.Close()` (GAP R4 (b)): the copy durable
+  wp_apply (gap_R4_closeDurable tdb γt i' (stEnd evs)) $$ [$Htdb $Htino $Htcl $Htst] as %ce2 Hcr2
+  icases Hcr2 with (⟨%hce2, Hdur⟩ | %hbad)
+  rotate_left
+  · exfalso; exact hbad hne
+  subst hce2
+  try wp_auto
+  -- `os.Rename(db.tmp, db)` over `srvRename.law`: closed → closed, the copy among the files `db` may name
+  icases (Fs.osNames_join sn.dir _ _ _ ht' (Qp.half_add_half 1)).2 $$ Htn with ⟨Htn1, Htn2⟩
+  ihave Hau := hRenLaw g sn evs hd ht' i' $$ [$Hsrv $Hcell $Htn2 $Hdur]
+  icases Fs.osPathS_sameRoot R dir tmpName dbName _ sn.dir $$ Hpath with ⟨Hpath, %hsr⟩
+  icases (defrag_osPathS_halves R dir sn.dir).1 $$ Hpath with ⟨Hp1, Hp2⟩
+  have hdnd : ∀ J, hd.cur !! dbName ≠ some (.dir J) := fun J hJ => by rw [hdc] at hJ; cases hJ
+  simp only [dbClaim]
+  wp_apply (hRename dir tmpName dir dbName sn.dir sn.dir i' (.only [tmpName]) (.only [dbName]) R
+      (DFrac.own (1 : Qp).half) (DFrac.own (1 : Qp).half) ht' hd (1 : Qp).half (1 : Qp).half
+      (1 : Qp).half (1 : Qp).half 1 _ defrag_tmpName_ok defrag_dbName_ok defrag_tmpName_mem defrag_dbName_mem
+      (defrag_claims_ne sn.dir) hti hdnd (Qp.half_add_half 1) (Qp.half_add_half 1) hsr)
+    $$ [$Hos $Hsi $Hp1 $Hp2 $Hperm $Htn1 $Hdq $Hau] as %rerr ⟨Hp1, Hp2, Hperm, %o, %ho, HQ, Hout⟩
+  by_cases hre : rerr = GoInterface.nil
+  rotate_left
+  · exfalso
+    exact ho.2 hre ⟨hne.on, hfits, defrag_pathFits_db hfits⟩
+  subst hre
+  obtain ⟨⟨x, s0⟩, rfl⟩ : ∃ xs, o = some xs := Option.isSome_iff_exists.mp (ho.1 rfl)
+  ihave Hpath : Fs.osPathS R dir (DFrac.own 1) sn.dir $$ [Hp1 Hp2]
+  · iapply (defrag_osPathS_halves R dir sn.dir).2; iframe
+  icases HQ with ⟨Hcell, Htn2⟩
+  unfold renFileOut
+  icases Hout with ⟨-, Htn1, Hdq⟩
+  ihave Hdq : Fs.osNames sn.dir (.only [dbName]) (DFrac.own (1 : Qp).half)
+      (renDbH sn.dir i' hd (some (x, s0))) $$ [Hdq]
+  · iapply (claimOut_renDbH sn.dir i' hd _ (some (x, s0))).1; iexact Hdq
+  ihave Htn : Fs.osNames sn.dir (.only [tmpName]) (DFrac.own 1)
+      (ht'.log x (renFileEnt sn.dir tmpName sn.dir dbName i' hd s0) (GMap.delete tmpName ht'.cur))
+      $$ [Htn1 Htn2]
+  · iapply (Fs.osNames_join sn.dir _ _ _ _ (Qp.half_add_half 1)).1
+    simp only [Fs.claimOut]
+    iframe
+  try wp_auto
+  -- `syncDir(s.dir)`: the rename's entry committed, so `db` names the copy after every crash
+  have hnext : (renDbH sn.dir i' hd (some (x, s0))).next = x + 1 := by
+    simp [renDbH, Fs.NamesH.next, Fs.NamesH.log]
+  iapply fupd_wp
+  imod Fs.osNames_next R sn.dir _ _ _ CoPset.subseteq_top $$ Hsi Hdq with ⟨Hdq, #Hlb⟩
+  imodintro
+  ihave #Hlb' : Fs.osLogLb (GF := GF) (x + 1) $$ [Hlb]
+  · rw [← hnext]; iexact Hlb
+  wp_apply (wp_syncDir dir R sn.dir (DFrac.own 1) 1 (x + 1) hne.on (defrag_pathFits_dir hfits))
+    $$ [$Hpkg $Hos $Hsi $Hpath $Hperm $Hlb'] as ⟨Hpath, Hperm, #Hc⟩
+  have hw : (renFileEnt sn.dir tmpName sn.dir dbName i' hd s0).op.Writes sn.dir dbName :=
+    Or.inl (by simp [renFileEnt, Fs.MetaOp.slots])
+  ihave #Hdnc := dbNameCrash_logged sn.dir hd x (renFileEnt sn.dir tmpName sn.dir dbName i' hd s0)
+    (<[dbName := Fs.Node.file i']> hd.cur) (x + 1) (Nat.lt_succ_self x) hw $$ Hc
+  have hcur : (renDbH sn.dir i' hd (some (x, s0))).cur !! dbName = some (.file i') := by
+    simp [renDbH, Fs.NamesH.log]
+  ihave #Hdnc' : dbNameCrash (GF := GF) sn.dir (renDbH sn.dir i' hd (some (x, s0)))
+      (· = some (.file i')) $$ [Hdnc]
+  · have hc : (<[dbName := Fs.Node.file i']> hd.cur) !! dbName = some (.file i') := by simp
+    simp only [renDbH]
+    rw [← hc]; iexact Hdnc
+  try wp_auto
+  -- `bolt.Open(db)` at the crash invariant's holder (`srvReopenAU.law`): closed → opening
+  wp_apply wp_opts as %opts2 ⟨Hopts2, %hok2⟩
+  ihave Hau := hReopen g sn evs _ i' hcur $$ [$Hsrv $Hlog $Hcell $Hdnc']
+  ihave Hhold : bbolt.openHold (GF := GF) (.inv (some (1 : Qp).half) (1 : Qp).half
+      (fun γ i => srvCell sn (1 : Qp).half (.opening γ i))) dbN sn.dir dbName
+      (renDbH sn.dir i' hd (some (x, s0))) (stEnd evs) $$ [Hdq Hau]
+  · simp only [bbolt.openHold]
+    isplitl [Hdq]
+    · iexact Hdq
+    iexact Hau
+  ihave Hopts2 : bbolt.openOpts (GF := GF) (.inv (some (1 : Qp).half) (1 : Qp).half
+      (fun γ i => srvCell sn (1 : Qp).half (.opening γ i))) opts2 (DFrac.own 1) etcdOptsM $$ [Hopts2]
+  · unfold bbolt.openOpts; iexact Hopts2
+  wp_apply (hOpen (.inv (some (1 : Qp).half) (1 : Qp).half
+        (fun γ i => srvCell sn (1 : Qp).half (.opening γ i)))
+      dbN 1 R dir dbName (DFrac.own 1) sn.dir 1 _ (W32 384) opts2 (DFrac.own 1) etcdOptsM (stEnd evs)
+      defrag_dbName_ok (by decide)
+      (by simp only [bbolt.openPrem]
+          exact ⟨hne, (fun J hJ => by rw [hcur] at hJ; cases hJ), Qp.half_add_half 1⟩))
+    $$ [$Pbolt $Hos $Hsi $Hpath $Hperm $Hhold $Hopts2]
+    as %ndb %nerr ⟨-, Hpath, Hperm, %oc2, Hco2, Hor2⟩
+  · iframe
+    isplitr
+    · ipureintro; exact defrag_dbN_osN
+    isplitr
+    · ipureintro; exact hok2
+    ileft; ipureintro; rfl
+  icases Hor2 with (⟨%hne2, %γ, %i, ⟨%hns2, %hlvl2, %hci2⟩, #Hndb, #Hnino, Hgot2, -⟩ | %hbad)
+  rotate_left
+  · exfalso
+    exact (hbad.2 (fun J hJ => by simp at hJ)).elim (fun h => h hne)
+      (fun h => h (defrag_pathFits_db hfits))
+  subst hne2
+  ihave Hco2 : crOut sn.dir dbName (renDbH sn.dir i' hd (some (x, s0))) (DFrac.own (1 : Qp).half) oc2
+    $$ [Hco2]
+  · simp only [bbolt.openOut]; iexact Hco2
+  rcases oc2 with _ | ⟨x2, s2, i2⟩
+  rotate_left
+  · unfold crOut
+    icases Hco2 with ⟨%hbad, -, -⟩
+    exfalso; rw [hcur] at hbad; cases hbad.1
+  simp only [crIno] at hci2
+  have hii : i = i' := by rw [hcur] at hci2; cases hci2; rfl
+  subst hii
+  unfold crOut
+  ihave Hgot2 : iprop(bbolt.boltState γ (1 : Qp).half (stEnd evs) ∗ bbolt.boltCloser γ ∗
+      bbolt.boltSyncs γ ∗ srvCell sn (1 : Qp).half (.opening γ i)) $$ [Hgot2]
+  · simp only [bbolt.openGot]; iexact Hgot2
+  icases Hgot2 with ⟨Hst2, Hcl2, #Hsy2, Hcell⟩
+  ihave Htdc := dirClaimAt_notDir (GF := GF) tmpName
+    (ht'.log x (renFileEnt sn.dir tmpName sn.dir dbName i hd s0) (GMap.delete tmpName ht'.cur))
+    (fun J hJ => by simp [Fs.NamesH.log] at hJ)
+  try wp_auto
+  -- opening → live (`srvOpened.law`), the permission back, `Unlock`, `codeOK`
+  iapply (wp_ncfupd _ _ (by rfl))
+  unfold ncfupd
+  iintro Hnc
+  ihave Hop := hOpened g sn γ i (stEnd evs) _ _ hlvl2 hcur
+    $$ [$Hsrv $Hcell $Hco2 $Hdnc' $Htn $Htdc $Hnino $Hst2 $Hcl2 $Hsy2]
+  imod Hop $$ Hnc with ⟨Hnc, %c', %hc', Hcell⟩
+  imod keyInv_wreturn ⊤ CoPset.subseteq_top sn R dir γs $$ [$Hkey $Hperm $Hkt] with Hkh
+  imodintro
+  iframe Hnc
+  obtain ⟨hcγ, hci⟩ := hc'
+  wp_apply sync.RWMutex.wp_Unlock_guard (sMu s) (srvMuR (GF := GF) s g sn R dir)
+    $$ [$Psync $Hlocked Hdbp Hcell Hkh Hpath]
+  · iunfold srvMuR
+    iexists c'
+    iframe Hpath
+    iunfold srvShare
+    iexists ndb
+    iframe Hdbp Hcell Hkh
+    isplitr
+    · rw [hcγ]; iexact Hndb
+    isplitr
+    · iunfold srvGenCtx
+      iframe Hsrv Hlog Hclk
+      rw [hcγ, hci]
+      isplitr
+      · ipureintro; exact ⟨hns2, hlvl2⟩
+      iframe Hsy2 Hnino
+    iexists R2, dir2, j2, γs2
+    iexact Hsa2
+  try wp_auto
+  iapply HΦ
+  iframe Hl1
+  ipureintro; left; rfl
 
 end proof
 
