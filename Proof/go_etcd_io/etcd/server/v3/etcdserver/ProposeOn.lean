@@ -339,7 +339,10 @@ auth-mode merge's step 5, 2026-10-29): for some header `hm` the server stamped o
 committed prefix `L` of the server's requested log before the write's entry extends the caller's
 lower bound `L₀` (`srvReqLogLb`), the model grants the stamped request there (`grantedAt`), and
 `L`'s KV state is the one the update linearizes at; (5b) and a lower bound of the auth history
-along `L` (`authHistLb`). (Auth-lease S4, the thaw of 2026-11-18, approved by the user: option
+along `L` (`authHistLb`); (C2, #84 part 2, 2026-12-07: coordinator-E #84 7473763835, option (i)) and a
+lower bound of the requested log `γk.rlog` at `L` (`monoListLbOwn`), from the requested log's authority at
+the commit (the granted arm of the apply), so that a caller can state a write's check at one prefix
+(`writeCheckedD`). (Auth-lease S4, the thaw of 2026-11-18, approved by the user: option
 (A)) At a revocable-mode grant of the id `g` (`rqRevGrantId`), `g` is fresh in `σ`'s history: no key
 had the lease `g` at any revision up to `σ`'s (the log's grant ids are distinct, `kvGrantIds`, and
 every lease ever attached is a grant id of the log, `kvStateOf_grant_fresh`). It rests on what makes

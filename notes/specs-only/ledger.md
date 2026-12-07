@@ -25366,4 +25366,4 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   `Lease_GrantOn_dist`, `Lease_RevokeOn_dist`) and `Serve_dist`, through the table's entries. In both cases the update is
   told more, which is a weaker premise, so they claim more. `nomention writeGrantG` with polarity, and a fresh non-author
   review.
-- **Decision.** (pending)
+- **Decision.** OK: coordinator-E #84 7473763835 (the text; the two law proofs in C2; `nomention writeGrantG` with polarity and a fresh non-author review of `Serve_dist` and the five client axioms). n3: the apply state is free (#84 7472143909).
