@@ -65,7 +65,7 @@ under the lease-TTL row (`leaseTTLRow s γl`; the lease-expiry plan's E3, 2026-1
 `GrantedTTL` is the lease's TTL at an index `≥ m`, or the lease is absent from `m` on; an error
 `errors.Is` finds to be `ErrLeaseNotFound` (`errIsTrue`) means it is absent from `m` on. (R-W D11, 2026-12-05) The
 response's and its header's unknown fields (owned, at their schemas) and its keys (owned) are kept, for the reply's
-freeze. -/
+freeze; with `Keys`, so is the server's check on each returned key (#84 part 2 TTL, 2026-12-07). -/
 def ttlAns (s : Loc) (E : apply.AEnv GF) (γl : GName) (tok : Option GoString) (n m : Nat)
     (v : etcdserverpb.LeaseTimeToLiveRequest) (resp : Loc) (err : GoInterface) : IProp GF :=
   iprop((⌜err = GoInterface.nil⌝ ∗
@@ -74,7 +74,10 @@ def ttlAns (s : Loc) (E : apply.AEnv GF) (γl : GName) (tok : Option GoString) (
         (∃ hv : etcdserverpb.ResponseHeader, w.Header' ↦ hv ∗
           ∃ uh : List w8, hv.unknownFields' ↦* uh ∗ ⌜ufWire EtcdPb.respHeaderSchema uh⌝) ∗
         (∃ u : List w8, w.unknownFields' ↦* u ∗ ⌜ufWire EtcdPb.leaseTTLRespSchema u⌝) ∗
-        (∃ (kbs : List GoSlice) (ks : List (List w8)), w.Keys' ↦* kbs ∗ [∗list] kb;k ∈ kbs;ks, kb ↦* k) ∗
+        (∃ (kbs : List GoSlice) (ks : List (List w8)), w.Keys' ↦* kbs ∗ ([∗list] kb;k ∈ kbs;ks, kb ↦* k) ∗
+          (if v.Keys' then leaseCheckFrom (srvTLSId s) E tok n
+              (fun info => [∗list] k ∈ ks, auth.permVerdictFrom E.authMode n info k [] .read GoInterface.nil)
+           else iprop(True))) ∗
         □ (leaseTTLRow s γl -∗
             (∃ i : Nat, ⌜m ≤ i⌝ ∗ lease.leaseTTLAt γl i v.ID' w.GrantedTTL') ∨
             lease.leaseAbsentFrom γl m v.ID')) ∗
@@ -181,14 +184,18 @@ the rest zero: no keys); or `nil` and a non-nil error. Under the lease-TTL row (
 the lease-expiry plan's E3, 2026-11-05): the server's response's `GrantedTTL` is the lease's TTL at an
 index `≥ m`, or the lease is absent from `m` on; the handler's own (TTL `-1`) means it is absent from
 `m` on. (R-W D11, 2026-12-05) The response's unknown fields (owned, at its schema; `nil` in the handler's own) and its
-keys (owned) are kept, for the reply's freeze. -/
+keys (owned) are kept, for the reply's freeze; with `Keys`, so is the server's check on each returned key
+(the handler's own reply has none; #84 part 2 TTL, 2026-12-07). -/
 def leaseTTLOut (s : Loc) (E : apply.AEnv GF) (γl : GName) (tok : Option GoString) (n m : Nat)
     (v : etcdserverpb.LeaseTimeToLiveRequest) (cid mid : w64) (resp : Loc) (err : GoInterface) :
     IProp GF :=
   iprop((⌜err = GoInterface.nil⌝ ∗ ∃ w : etcdserverpb.LeaseTimeToLiveResponse,
       resp ↦ w ∗ ⌜w.ID' = v.ID'⌝ ∗ leaseHdrDone w.Header' cid mid ∗
       (∃ u : List w8, w.unknownFields' ↦* u ∗ ⌜ufWire EtcdPb.leaseTTLRespSchema u⌝) ∗
-      (∃ (kbs : List GoSlice) (ks : List (List w8)), w.Keys' ↦* kbs ∗ [∗list] kb;k ∈ kbs;ks, kb ↦* k) ∗
+      (∃ (kbs : List GoSlice) (ks : List (List w8)), w.Keys' ↦* kbs ∗ ([∗list] kb;k ∈ kbs;ks, kb ↦* k) ∗
+        (if v.Keys' then leaseCheckFrom (srvTLSId s) E tok n
+            (fun info => [∗list] k ∈ ks, auth.permVerdictFrom E.authMode n info k [] .read GoInterface.nil)
+         else iprop(True))) ∗
       authedOutB s E.authMode tok GoInterface.nil ∗
       leaseCheckFrom (srvTLSId s) E tok n
         (fun info => if v.Keys' then leaseKeysVerdictFrom E.authMode n info γl m v.ID' .read
