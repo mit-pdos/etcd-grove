@@ -31,6 +31,48 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
 - **Status.** Perennial branch reviewed in shape by the coordinator, not landed; the pin moves to its landed
   commit when it lands.
 
+### The clock: a reading's drift bound from an execution assumption (2026-12-07, #90 S3)
+
+- **What is missing.** S3 states the drift assumption on executions (`Clock.EnvAssumption`,
+  `GooseLang/Ext/Clock/EnvAssumption.lean`: each reading within ρ of its boot's previous one, in S2's recorded
+  real time). The lease proof needs, at a reading, the bound between it and *any* earlier reading of the boot
+  (`Clock.readingDrift.law`, today the interim axiom `Clock.interim_readingDrift_law`). Proving it from the
+  assumption, as the file system's assumptions are (`Fs.fsSemWithS`, `RobustWithAssumption.of_filtered`), needs
+  two things S2 (Perennial `195c7a6bd`) does not have:
+  1. **Specs over a restricted clock semantics.** The proofs must run over the clock's semantics restricted to
+     the readings the assumption allows (as `Fs.fsSemWithS SQ Q`), so that a reading's update learns that its step
+     was allowed. `wp_clockNowAU`, `machineReadingAt`, `machineClockLb`, `ownRealTime` are stated at
+     `[HasExt clockExt]` with the instance `clock_semantics` (`HasExt.sem_eq`), so none applies to a program whose
+     clock semantics is a restriction. Needed: the clock's specs generic over the semantics, for any whose steps
+     are `ClockStep`s (the `FsSemOk` pattern: a class `ClockSemOk`), with `wp_clockNowAU`'s update receiving the
+     step's facts, and a stall for a state where the restriction leaves a reading no step (`fsSemStall`'s
+     pattern; for the clock, only once a boot's monotonic clock would pass `int64`'s maximum).
+  2. **The boot's whole history in the state interpretation.** A restricted step sees only the boot's previous
+     reading (`ClockLocal.last`, `lastReal`); the pairwise bound needs the whole history, and
+     `clockLocalCtx` ties its ghost list to the state only at its last element (`clockHistOk`). Needed: the
+     history in the model's state (a model-only field `ClockLocal.hist : List (w64 × Rat)`, the boot's readings,
+     `[]` at a crash, appended by a reading) with `clockLocalCtx`'s list equal to it, and `wp_clockNowAU`'s update
+     given the new history `hist'` and `□ ∀ k x, machineReadingAt k x -∗ ⌜hist'[k]? = some x⌝`. Then a semantics
+     restricted by the history form (`Clock.HistOk s'.hist`, `GooseLang/Ext/Clock/EnvFacts.lean`) gives the update
+     the bound against every earlier reading (`Clock.histOk_clockPairOk`, proved); the transfer from the step form
+     needs an invariant over the execution (each machine's `HistOk hist` and its last element `(last, lastReal)`),
+     a `RobustWithAssumption.of_filtered` with an invariant (`Robustness/Transfer.lean`, untrusted, here).
+- **Why not here.** Both are Perennial's: the clock's semantics and ghost state (1: its specs' instance; 2: a
+  model-only field of the trusted `ClockLocal`, and the interpretation). A ghost-only law cannot replace them: the
+  pairwise bound is a fact of the state interpretation's list, not of every `HeapGS` a proof could build, so the
+  present `readingDrift.law` (an entailment between two `machineReadingAt`s) is unprovable as stated, and its
+  replacement is a fact given at a reading, inside the interpretation.
+- **Workaround here.** The interim axiom `Clock.interim_readingDrift_law` (`Proof/time/ClockDriftInterim.lean`,
+  in `etc/tcb-collections/lease-timing.txt`; it reaches no exported statement). The pure core of the transfer
+  is proved (`Clock.histOk_pair`, `histOk_clockPairOk`, `driftOk_trans`).
+- **Change here once Perennial has it.** `readAU`'s update gains `□ ∀ k x, machineReadingAt k x -∗
+  ⌜clockPairOk x (mono, τ')⌝`; `readingDrift.law` and the axiom go; `Lease.Remaining.wp_proof` and
+  `time.now.atomic_wp_proof` use the update's fact (not only a Link change); the etcd deployments' proofs run
+  over the restricted clock semantics (`[HasExt clockExt]` at it), and the statement's transfer
+  (`etcdstart/EnvTransfer.lean`) gains the clock's part.
+- **Status.** Recorded, for S2's agent and coordinator-E (`notes/lease-timing-s3-packet.md` (g)). Not proposed
+  on a Perennial branch yet.
+
 ### Soundness: a field address through a nil pointer does not panic (2026-12-05, #85 leasehttp; worker-b57933be)
 
 - **Gap (unsound).** `go.structFieldRef_step` (`Perennial/Golang/Defn/PostLang.lean:424`, its own FIXME) steps
