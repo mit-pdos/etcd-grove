@@ -152,6 +152,11 @@ One entry per defect, newest first, in this format:
   is `revokeTok Γ L -∗ □ ∀ X, validUntil Γ L X -∗ realTimeLb X`, and the `validUntil`/`own/k` law holds under
   `revokeTok Γ L -∗ …` (the owner keeps the right while it renews; the workload revokes only after dropping
   ownership). The server side (the off-log revocation consuming it) is stage B's.
+  **Open (soundness of minting, found 2026-12-07)**: the KV model lets a revoked id be granted again
+  (`leaseGrantOk` asks only that the id is not live), and `revokeTok` is exclusive per id: a Grant that mints
+  `revokeTok Γ L` for an `L` already granted once in the run would give two tokens, so `False`. Minting is
+  sound only with a server fact that no id is granted twice in a run (or a right per grant, not per id). Today
+  it is only a law's hypothesis (`leasetiming.grantPromise.law`), proved nowhere; stage B's Grant must supply it.
 - **Trust point.** `etc/tcb-collections/lease-timing.txt`: `nomention validUntil` and `nomention revokeTok`, each
   with `allow-mention etcd_dist.Serve_dist.wp_proof`: once (2) and (3) land, `Serve_dist`'s mentions (through
   `etcdSvc`: Grant's promise and minted right, Revoke's consumed right) are the change set's one remaining trust

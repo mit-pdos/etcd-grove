@@ -1,0 +1,89 @@
+/-
+Lean-first (no Rocq counterpart).
+
+**The cache machine's resource, lease side** (etcd-grove#90 S5 stage C; `notes/lease-timing-scw-proof.md`, "The node
+side"): what the cache machine's system `sys` (a `*cache`) owns between calls, as far as it is about leases and the
+clock. Its KV side (R2's `own/k ∈ σ` disjunct, R1's pending writes) is **blocked: client KV updates unsatisfiable at
+auth off/`.revocable` (#90)** and is not here.
+
+- `deadlineOk a d X`: the deadline `d` (a `time.Time` with a monotonic reading) is, from the anchor reading `a` (the
+  `t0` read: the boot's `a.n`-th reading `(a.mono, a.τ)`, `startNano` `a.s`), no later on the clock than the clock can
+  reach by real time `X` at its slowest rate: `a.τ + (d.ext + a.s − a.mono)/(1 − ρ) ≤ X`. Then a later reading
+  `mono' < d.ext + a.s` at real time `τ'` has `τ' < X` (S3's pairwise drift between the anchor and that reading).
+- `ownedRes Γ L d`: an owned entry's lease side: `L`'s revoke right, and a promise `validUntil Γ L X` with an anchor
+  and `deadlineOk`. `validUntil`/`revokeTok` stay abstract.
+- `entryRes Γ e`: the entry `e` (a `*entry`) owned, and `ownedRes` when its `owned` is set.
+- `cacheRes Γ c`: the cache `c`'s fields (read-only), its map owned, every entry's `entryRes`, and the client: a lease
+  client of the cluster's endpoints (`leaseClientAtL … (fun _ => True)`).
+
+Defs tier.
+-/
+module
+
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming.ClientLaws
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming.Base
+
+@[expose] public section
+
+noncomputable section
+
+set_option linter.unusedSectionVars false
+
+namespace Perennial
+namespace EtcdGrove
+namespace leasetiming
+
+open Iris Iris.BI Net client Clock
+open etcd_dist etcd_dist.view
+open github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming
+
+section pure
+variable [GooseExts]
+
+/-- **The deadline `d` is covered by the promise `X` from the anchor `a`** (see the file header). -/
+def deadlineOk (a : ClockAnchor) (d : time.Time) (X : Rat) : Prop :=
+  d.hasMono = true ∧
+    a.τ + ((sint.Z d.ext' + sint.Z a.s - sint.Z a.mono : Int) : Rat) / (1 - rho) ≤ X
+
+end pure
+
+section defs
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt idIssueExt] [HasExt netExt] [HasExt reflectExt]
+variable [HasExt clockExt]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
+variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+variable [cache_sem : go_etcd_io.etcd.cache.v3.Assumptions]
+variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
+
+/-- An anchor reading kept by the cache (as the lessor's `anchorAt`, `lease/InvLessor.lean`): the boot's `a.n`-th
+reading, a bound of the clock, and `startNano`. -/
+def cacheAnchor (a : ClockAnchor) : IProp GF :=
+  iprop(machineReadingAt a.n (a.mono, a.τ) ∗ machineClockLb a.mono ∗
+    globalAddr _root_.Perennial.time.startNano ↦□ a.s)
+
+instance cacheAnchor_persistent (a : ClockAnchor) : Persistent (cacheAnchor (GF := GF) a) := by
+  unfold cacheAnchor; infer_instance
+
+/-- **An owned entry's lease side** (see the file header). -/
+def ownedRes (Γ : DistView) (L : w64) (d : time.Time) : IProp GF :=
+  iprop(revokeTok Γ L ∗ ∃ (X : Rat) (a : ClockAnchor), validUntil Γ L X ∗ cacheAnchor a ∗ ⌜deadlineOk a d X⌝)
+
+/-- **The entry `e`, with its lease side when owned.** -/
+def entryRes (Γ : DistView) (e : Loc) : IProp GF :=
+  iprop(∃ v : github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming.entry, e ↦ v ∗ if v.owned' then ownedRes Γ v.lease' v.deadline' else True)
+
+/-- **The cache machine's system `c`, lease side** (`tok sys`'s skeleton; see the file header). -/
+def cacheRes [π : NetProtoGS] (Γ : DistView) (c : Loc) : IProp GF :=
+  iprop(∃ (cli mref : Loc) (ents : GMap GoString Loc) (lp : Loc) (eps : List GoString) (V : WEnv GF),
+    structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming.cache go!"cli" c ↦□ cli ∗ structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming.cache go!"ents" c ↦□ mref ∗
+    mref ↦$ ents ∗ ([∗map] _k ↦ e ∈ ents, entryRes Γ e) ∗
+    leaseClientAtL cli lp eps V Γ (fun _ => True))
+
+end defs
+
+end leasetiming
+end EtcdGrove
+end Perennial
