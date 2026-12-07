@@ -27,6 +27,50 @@ One entry per defect, newest first, in this format:
   pre is weaker for the client (flat callers: `txnCommitPre_of_plain`, `txnNestPre_of_plain`); the registration
   claims more of the member, which proves it (`etcdTxnSpecM_false`). Posts unchanged.
 - **Decision.** Approved by coordinator-E (#84 7455878627); on `kvscw-proof/2026-12-05`.
+## 2026-12-06: W5's defrag vocabulary: `SrvCell.lent` records the log, the `closed` phase holds `fileHoldsMDurCI`, five new laws (`srvLend`, `srvUnlend`, `srvClose`, `srvRename`, `srvReopenAU`) (#88 W5; helper H64, texts H62; decided, OK coordinator-E #88 7467189490)
+
+- **Spec.** etcdapi's server vocabulary (`Proof/github_com/mit_pdos/etcd_grove/examples/bbolt/etcdapi/SrvInv.lean`):
+  `SrvCell`, `srvPhase`; the new laws `srvLend.law`, `srvUnlend.law`, `srvClose.law`, `srvRename.law`,
+  `srvReopenAU.law` and the helper `renDbH`. No spec-plan counterpart (the workload is this repository's).
+- **Defect.** The `lent c` phase could not be turned back into `live c`: the live phase pins the writer's half of the
+  committed data at `c.ν0 + (nCommits evs - c.n0)`, and nothing in `lent c` related `srvRec`'s version to `c.ν0`. The
+  `closed` phase held `fileHoldsMDurC`, but `Open`'s update (`openFileC`, a `fileHoldsMDurCI`) gives back a disjunction on
+  abort, which cannot be put back into a list of `fileHoldsMDurC`. No law moved the cell through lend, close, rename and
+  reopen (`server.defrag` is an axiom until W5).
+- **Evidence.** H62's texts (`TEXTS.md` §0, §1): `srvUnlend` with a bare `lent c` needs an agreement on the version that
+  `boltCrashRec` does not give; `srvReopenAU`'s abort path. No event is appended while lent (every appending law needs
+  `live`), so recording `evs` in `lent` is sound.
+- **Change.** `lent (c : DbCfg) (evs : List Ev)` with the phase `⌜evs = evs0⌝ ∗ srvRec …`; `closed`'s list over
+  `bbolt.fileHoldsMDurCI`; the five laws as in TEXTS.md §1 (`srvReopenAU` raises `δ` to `nCommits evs`; `srvRename`
+  gives nothing back on a no-effect rename). Proved (`*_law_holds`, `SrvLaws.lean`).
+- **Decision.** OK coordinator-E #88 7467189490.
+
+## 2026-12-06: R5: `LogWf.fits`, `dataFits`, `txnKeepsFits`; `askedCommit` records `⌜txnKeepsFits t⌝` (#88 W5; helper H64, texts H62; decided, OK coordinator-E #88 7467189490)
+
+- **Spec.** etcdapi's log vocabulary (`Ghost.lean`): `LogWf` (new last field `fits`), `askedCommit` (a new conjunct
+  `⌜txnKeepsFits t⌝`), `tok_askCommit` (a premise `txnKeepsFits t`); new `dataFits`, `txnKeepsFits`.
+- **Defect.** Nothing recorded that the server's committed data stays within bbolt's limits (bucket names and keys
+  non-empty and at most `MaxKeySize`, entries at most `bboltEntryMax`), which `defragdb` needs: without it the copy's
+  `CreateBucketIfNotExists`/`Put` may fail, a panic in `defragdb`.
+- **Evidence.** `Tx.CreateBucketIfNotExists.spec`'s premise and error condition, `Bucket.Put.spec`'s error condition;
+  every committed transaction's ops are `opOk` (`oneShot.spec`'s `Hops`, `session`'s), which keep `dataFits`
+  (`txnKeepsFits_of_opOk`, `Proto.lean`).
+- **Change.** As in H62's TEXTS.md §3: the semantic closure property in `askedCommit`, minted by `tok_askCommit` from
+  `opOk`; no law's or `«end».spec`'s text changes. Rejected: a premise on `srvCommit.law` (moves `«end».spec`) and
+  threading `dataFits` through `runOp`/`end`.
+- **Decision.** OK coordinator-E #88 7467189490.
+
+## 2026-12-06: W5's new specs `defragdb.spec` (with `dataFits`) and `syncDir.spec` (#88 W5; helper H64, texts H62; decided, OK coordinator-E #88 7467189490)
+
+- **Spec.** New: `Spec/github_com/mit_pdos/etcd_grove/examples/bbolt/etcdapi/defragdb.lean` (the workload's copy of
+  etcd's `backend.defragdb`) and `syncDir.lean` (etcd's `syncParentDir`, the workload's copy). The spec plan's nearest
+  counterpart is `backend__Defrag.spec` (etcd's backend, not the workload's): no change there.
+- **Defect.** None (new specs): recorded because they are new statements. `defragdb.spec` takes `dataFits D` (the
+  three panics of the copy unreachable) and allows an error (bbolt's `Begin(true)`/`Commit` error arms are
+  unconditional); `syncDir.spec` has no error arm under `FsNoErrOn (· = dir)` and `PathFits dir`.
+- **Evidence.** H62's TEXTS.md §2 (the callees' specs). `defragdb.spec` stays unproved (its proof needs R6, bbolt).
+- **Decision.** OK coordinator-E #88 7467189490.
+
 ## 2026-12-06: `auth.authStore.lockedReadTx.spec`/`.specLb`/`.specL` and the auth store's currency invariant `curInv`: an auth-on server's stop could not release the auth store's share of the backend (no proof of a stop at `.on γa`); the reads take the caller's `enabledVerdict M true`, and `curInv` gains a "closed off" branch (no-mode N3 m5a, design (c))
 
 - **Spec.** `Spec/go_etcd_io/etcd/server/v3/auth/authStore__lockedReadTx.lean` (proved), and the variant
@@ -55,6 +99,46 @@ One entry per defect, newest first, in this format:
   the deployment's auth setting `ρ.rd.kv.au = false` (`srvStop.scope`), proves `authHistOff` from the KV invariant
   (`authStateAt_disabled`'s argument). An auth-on (`au = true`) stop still has no proof (design (a), the census).
 - **Decision.** OK coordinator-E #84 7462969780 (design (c)).
+## 2026-12-06: R8: `os.Remove.specFileS*` allow a no-effect error even when the file system does not fail on `d/b` (#88 W5; helper H61, texts H60; decided, OK coordinator-E #88 7466906984 (1))
+
+- **Spec.** `os.Remove.specFileS`, `specFileSnc` (`Spec/os/Remove.lean`), `specFileSncN`, `specFileSncNFmt`
+  (`Spec/os/RemoveN.lean`), proved (one lemma, `os.Remove.wp_fileSncNFmt`, `Proof/os/RemoveParts.lean`).
+- **Defect.** The post says only `err = nil → o.isSome`: a caller that knows the file system does not fail on `d/b`
+  (`FsNoErrAt`) cannot conclude that the file is gone. `server.defrag`'s `os.Remove(dir/db.tmp)` needs it, so that its
+  `bolt.Open` of `db.tmp` finds no file (the error refuted under `FsNoErr`).
+- **Evidence.** `unlink_noErrAt` (`GooseLang/Ext/Fs/NoErrRemoveSteps.lean`): an `unlink(2)` of a covered file answers 0
+  (no `EINTR`), and the Go code returns `nil` when the unlink's error is nil.
+- **Change.** In place: the post's pure becomes `(err = interface.nil → o.isSome) ∧ (FsNoErrAt (child d b) → err =
+  interface.nil)` in all four; proved through a new `Fs.wp_osUnlinkSNW` (`Proof/os/RemoveAllNE.lean`, `wp_osUnlinkSN`
+  with its errno witnessed). A strengthening of proved specs: no axiom moves. Four caller edits (`hok'.1`, `hoc.1`).
+  No spec-plan counterpart (`SpecPlan/` has no fs-extension `os.Remove` arm).
+- **Decision.** OK coordinator-E #88 7466906984 (1).
+
+## 2026-12-06: R7, bbolt `Open` of a name holding a directory: `Open.spec`'s `.caller` holder and `os.OpenFile` have no case for it (#88 W5; helper H61, texts H60; decided, OK coordinator-E #88 7466906984 (2), 7467028805 (the os arm's permission premise))
+
+- **Spec.** `bbolt.Open.spec` (`Spec/go_etcd_io/bbolt/Open.lean`, vocabulary `openHold` in `ApiOpen.lean`), proved; a new
+  os arm `os.OpenFile.specCreateDirS` (`Spec/os/OpenFileDirS.lean`); the spec plan's
+  `SpecPlan/Spec/go_etcd_io/bbolt/Open.lean`.
+- **Defect.** `openHold (.caller _)` needs `nameHolds h b D` (a file, or nothing), so defrag cannot call `Open` on
+  `db.tmp` when it holds a directory (R7: nothing the server holds excludes one); and `os.OpenFile`'s `specCreateS`
+  excludes a directory (premise) while `specCreateExclS` needs `O_EXCL`.
+- **Evidence.** Go: `bolt.Open` calls `os.OpenFile(path, O_RDWR|O_CREATE, mode)`; Linux answers `EISDIR` on a directory
+  and the extension agrees (`OpenEffect` opens a directory only `O_RDONLY` without `O_CREAT`); the step lemma
+  `Fs.wp_osOpenCreateSN_dir` (`Proof/os/OpenCreateDirN.lean`); `TestH37TmpDir` (`notes/axiom-review/etcdapi-defrag.md`).
+- **Proposed change.** `openHold (.caller _)`'s name part `nameHolds h b D ∨ ⌜∃ J, h.cur !! b = some (.dir J)⌝`;
+  `Open.spec`'s error witness `(∀ J, h.cur !! b ≠ some (.dir J)) → ¬ FsNoErr ∨ ¬ PathFits (child d b)`; the private
+  `nameHolds_notDir` made a public law of `ApiS`; the new arm `os.OpenFile.specCreateDirS` (an error, a nil file, the
+  claim unchanged), proved over `wp_osOpenCreateSN_dir`. **The spec plan converges with no edit**: its `Open.spec`'s
+  error arm has no condition (an error is always allowed), so a directory at the path is already covered; the real
+  spec's error witness is the stronger divergence, recorded here.
+- **Found while implementing (H61).** The approved text of `os.OpenFile.specCreateDirS` has no permission premise, but
+  the Go model's `modelCreatePerm` (`Proof/os/CreatePerm.lean`) is stuck when `flag` creates and `perm &&& 0o600 ≠
+  0o600`: the arm as approved is false (unprovable). Every sibling arm (`specCreateS`, `specCreateExclS`) takes
+  `perm &&& W32 0o600 = W32 0o600`, which bbolt's caller has (`openFileDb_shared`'s `hpm`, from `Open.spec`'s `mode`
+  premise). Applied: `specCreateDirS` takes `perm &&& W32 0o600 = W32 0o600` (after the `O_CREAT` premise).
+- **Decision.** OK coordinator-E #88 7466906984 (2) for the route and texts; the permission premise of
+  `specCreateDirS` OK coordinator-E #88 7467028805. Applied on `i88w-w5` (helper H61).
+
 ## 2026-12-06: `v3rpc.ctrlP` bounds the control responses' cancel reason by `EtcdPb.cancelReasonMax` (127) (#81, the Watch reply bound's step W6; helper s14c; decided, OK coordinator-E #81 7462907276 (e2))
 
 - **Spec.** `v3rpc.ctrlP` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/InvWatch.lean`), the predicate of the
@@ -88,7 +172,10 @@ One entry per defect, newest first, in this format:
   `snap` (`snapDirClaim`, `SrvInv.lean`).
 - **Proposed change (W5).** Either a `snapDirClaim`-like disjunct beside `srvXcl`'s claim on `db.tmp` (the directory's
   claim from the crash law's `Hall`, as for `snap`), or a fact that `db.tmp` never holds a directory.
-- **Decision.** For later (W5); nothing changes now.
+- **Decision.** For later (W5); nothing changes now. **Resolved** (OK coordinator-E #88 7466906984 (2), helper H61): the
+  `snapDirClaim`-like route: `dirClaimAt b`, `tmpDirClaim` in `srvXcl`, `srvBoot` and `srvOpened.law`'s pre, minted with
+  `snap`'s by `srv_dirClaims` (crash law, first boot), `wp_rmSnap` generalized to `wp_rmName`; bbolt `Open`'s
+  directory case in the entry above.
 
 ## 2026-12-06: etcdapi's `s.dir` call key made whole for the snapshot: `srvMuR`'s share replaced by a key invariant borrowed under the read token or the write lock (#88 W3e, `server.snapshot`; helper H46; decided, OK coordinator-E #88 7460783217 (option 1), 7460858457 (with the reader token, entry below))
 
@@ -24891,6 +24978,57 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
 - **Decision.** OK'd by coordinator-E (#88 7457087572), condition: every uncommitted error path decides before the
   update is opened (met: `Tx.Commit_err.spec`'s carrier), and a `nomention` on `Tx.Commit.spec` at the head.
 
+## 2026-12-06 — `mvcc.api.wsRecvOk` item 6, the Watch reply bound (e1), with `watcher.send.spec`'s cap premise (A), `victimBatchOk`'s cap (B) and `evsWf`'s doomed sublist (C) (#81 W5; helper s14e)
+
+- **Spec.** `mvcc.api.wsRecvOk` (`Spec/go_etcd_io/etcd/server/v3/storage/mvcc/ApiState.lean`, the watch guarantee);
+  and, to prove it, `mvcc.watcher.send.spec` (`Spec/.../mvcc/watcher__send.lean`), `mvcc.victimBatchOk` and
+  `mvcc.evsWf` (`Proof/.../mvcc/InvWatchStore.lean`), and the channel invariant's `mvcc.respOk`.
+- **Defect.** The guarantee says nothing of how many revisions one watch response spans, and ties a response's
+  events to the log only under `onceUpTo` (item 2). The Watch reply bound (#81, `grpc/s14w/WATCH-PLAN.md` §3 (e1))
+  needs both, unconditionally: each response's events a sublist of the notified log's, at at most `watchBatchMax`
+  (1000) revisions. `respOk` is set only in `watcher.send`'s proof, whose pre bounds neither: nothing bounds `evm`'s
+  revisions, and `evsWf`'s doomed branch (past `onceUpTo`, after a compaction at a revision that writes a key twice)
+  keeps only `evPos`.
+- **Evidence.** Go: `eventBatch.add` (`watcher_group.go:39-64`) drops events past `watchBatchMaxRevs = 1000`
+  revisions; `notify` panics on a batch of more than one revision (`watchable_store.go:484-489`); victims are resent
+  whole by `moveVictims`. Lean: `memberBatch_evRevs_le` (`mvcc/WatchBatchCap.lean`, events in revision order);
+  `sw_evsWf_step` (`SyncWatchersLemmas.lean`) already has the doomed batch as a sublist (`hsub`) and drops it.
+  `evRevs` counts distinct revisions with `eraseDups` (Lean core), not Mathlib's `dedup`, as written in the plan.
+- **Proposed change.**
+  - (e1) `wsRecvOk`'s item 1 gains, per `r ∈ rs`, `r.evs <+ logEvents σ.notifiedLog 0 σ.notifiedLog.length ∧
+    (evRevs r.evs).length ≤ watchBatchMax`; docstring item 6: "(#81, the Watch reply bound) each response's events
+    are events of the notified log, in its order, at no more than `watchBatchMax` revisions (`eventBatch.add`'s cap;
+    `notify` sends one revision)."
+  - (A) `watcher.send.spec`'s last pure premise gains `(mvcc.api.evRevs evm).length ≤ mvcc.api.watchBatchMax`.
+  - (B) `victimBatchOk` gains `(api.evRevs B.evs).length ≤ api.watchBatchMax`.
+  - (C) `evsWf`'s doomed branch gains `List.Sublist evs (watchEvents L r lo d)`.
+  - `respOk` carries the two facts of (e1) from `watcher.send` to the receiver.
+- **Reach** (`reach4m.py`; `grpc/s14w/reach-*.txt`, `grpc/s14e/reach-*.txt`): `wsRecvOk` 21 axioms through
+  `etcdWatchDnV ← watchDnT ← mvccOk ← rcvSnapG`; `respOk`, `evsWf`, `victimBatchOk` the same 21 through
+  `mvcc.api.isMvcc` (sealed, `@[no_expose]`, `Api.lean:199`); `watcher.send.spec` none. `nomention` over all roots
+  at s14e's head `9ed67a071b` (before the change): `wsRecvOk` 18 axioms, `respOk`/`evsWf`/`victimBatchOk` 21 each,
+  `evRevs`/`watchBatchMax`/`watcher.send.spec` 0. Polarity: `Serve_dist` and the server-side axioms holding the
+  store claim more (true of Go: the cap and `notify`'s one revision; non-author check by a separate helper); the
+  client axioms (`Watch_dist`, `RequestProgress_dist`, the 15 `authd.*_dist`) take the guarantee as a premise and
+  claim less.
+- **Decision.** OK coordinator-E #81 7462907276 (e1), 7465359282 (A)-(C). The onceUpTo-conditioned fallback is out.
+- **Amendment (2026-12-06, helper s14f): `respShape`, not `respOk`, carries the two facts of (e1).** The
+  implementation (`726ea59f52`) leaves `mvcc.respOk` (`InvWatchStore.lean`) unchanged and adds the two facts
+  instead as the last conjuncts of `mvcc.api.sent.respShape` (`Proof/.../mvcc/Api/SentInv.lean`, a defs
+  module), the shape a send records in its `SentFact` (`SentFact.holds`'s first conjunct): `List.Sublist r.evs
+  (logEvents L 0 L.length) ∧ (evRevs r.evs).length ≤ watchBatchMax`, `L` the notified-log lower bound at the
+  send; the receiver gets them through `wsRecvOk_of_sent'` (with `logEvents_sub_prefix`, `L <+: σ.notifiedLog`
+  by `lbsOk`). The send's proof establishes them directly from `watcher.send.spec`'s pre ((A) and (C)).
+  Reach (`reach4m.py`, `grpc/s14f/reach-*.txt`): `reach4m.py mvcc.api.sent.respShape` finds 0 axioms, a gap
+  of the textual tool: its user `SentFact.holds` is applied by dot notation (`f.holds`, in
+  `StreamLog.stepOk`), which it does not resolve. From `mvcc.api.sent.stepOk` (the next user): 21 axioms, the
+  same set as `respOk`'s (`s14w/reach-mvcc.respOk.txt`), every chain through the sealed `mvcc.api.isMvcc`
+  (`@[no_expose]`, `Spec/.../mvcc/Api.lean:199`): `isMvcc ← isMvccWatchable ← isWatchableStore ←
+  watchStoreInv ← watchStoreBody ← memberRes ← watcherChan ← watchChanInv ← chanApi ← api.chanApiAt ←
+  api.sent.LogWF ← api.sent.stepOk ← SentFact.holds ← respShape`. So it sits inside the sealed `isMvcc`, as
+  `respOk` would have. Notation: (e1)'s and (C)'s `<+` are written `List.Sublist …` in `ApiState.lean`,
+  `InvWatchStore.lean` and `SentInv.lean`, because the infix sublist notation is scoped in `List`, which none of
+  these files opens; the statements are the same.
 ## 2026-12-06 — `Open.spec` gains `openDur` (#88 ask 2, the created `db` name's durability; helper H55)
 
 - **Spec.** `bbolt.Open.spec` (`Spec/go_etcd_io/bbolt/Open.lean`), a theorem; vocabulary in `ApiOpen.lean`.

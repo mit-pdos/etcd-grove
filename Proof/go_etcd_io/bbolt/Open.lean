@@ -27,6 +27,7 @@ public import Spec.go_etcd_io.bbolt.fdatasync
 public import Proof.go_etcd_io.bbolt.Inv.SyncUses
 public import Spec.os.File__Stat
 public import Spec.os.OpenFileS
+public import Spec.os.OpenFileDirS
 public import Proof.os.WriteFileLemmas
 public import Spec.os.File__Name
 public import Proof.go_etcd_io.bbolt.Options
@@ -2026,18 +2027,6 @@ private theorem Open.wp_proofGC [sync.Assumptions] [ExtSemantics fsExt] [FsSemOk
 section canon
 variable [go.BasicIntoValInj] [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
 
-/-- The name holds no directory. -/
-private theorem nameHolds_notDir (h : NamesH) (b : GoString) (D : Data) :
-    nameHolds (GF := GF) h b D ⊢ nameHolds h b D ∗ ⌜∀ J, h.cur !! b ≠ some (.dir J)⌝ := by
-  unfold nameHolds
-  iintro (⟨%i, %hi, H⟩ | %hn)
-  · isplitl
-    · ileft; iexists i; iframe H; ipureintro; exact hi
-    · ipureintro; intro J hJ; rw [hi] at hJ; cases hJ
-  · isplitl
-    · iright; ipureintro; exact hn
-    · ipureintro; intro J hJ; rw [hn.1] at hJ; cases hJ
-
 /-- **The mappable file the open left at the name, opened** (the existing file holding `D`, or the
 created one, empty). -/
 private theorem nameHolds_opened (j : Ino) (h : NamesH) (b : GoString) (D : Data)
@@ -2096,16 +2085,32 @@ private theorem openFile_specCreateS_of_Snc
 whole; the file the open left at the name, mappable. -/
 private theorem openFileDb_shared
     (hCS : os.OpenFile.specCreateS (GF := GF) (hG := hG))
+    (hCD : os.OpenFile.specCreateDirS (GF := GF) (hG := hG))
     (R : Roots) (d b : GoString) (dq : DFrac) (j : Ino) (qc : Qp) (h : NamesH) (perm : w32)
     (D : Data) (hb : NameOk b) (hpm : perm &&& W32 0o600 = W32 0o600) :
-    openFileDb.spec (GF := GF) (hG := hG) (¬ FsNoErr ∨ ¬ PathFits (child d b)) (· ≤ 0xFFFFFFFFFFFF)
+    openFileDb.spec (GF := GF) (hG := hG)
+      ((∀ J, h.cur !! b ≠ some (.dir J)) → ¬ FsNoErr ∨ ¬ PathFits (child d b)) (· ≤ 0xFFFFFFFFFFFF)
       iprop(isPkgInit (PROP := IProp GF) pkg_id.os ∗ osSharedInv R ∗ osPathS R d dq j ∗ osCallPerm (callKey R d) qc ∗
-        osNames j (.only [b]) (DFrac.own 1) h ∗ nameHolds h b D)
+        osNames j (.only [b]) (DFrac.own 1) h ∗ (nameHolds h b D ∨ ⌜∃ J, h.cur !! b = some (.dir J)⌝))
       (fun oc : Option (Nat × Nat × Ino) =>
         iprop(osPathS (GF := GF) R d dq j ∗ osCallPerm (callKey R d) qc ∗ crOut j b h (DFrac.own 1) oc))
       (fun oc i => crIno b h oc i) (child d b) perm D := by
   iintro %Φ ⟨#Hos, #Hospkg, #Hsi, Hp, Hperm, Hn, Hnh⟩ HΦ
   obtain ⟨hfl, hcr, htr⟩ := boltOpenFlag_create
+  icases Hnh with (Hnh | %hdir)
+  rotate_left
+  · -- a directory at the name: `os.OpenFile` fails with no effect (R7)
+    obtain ⟨J, hJ⟩ := hdir
+    wp_apply hCD d b (W64 0x42) perm R j J dq (DFrac.own 1) h qc hfl hcr hpm hb hJ
+        $$ [$Hospkg $Hos $Hsi $Hp $Hperm $Hn]
+      as %f %err ⟨%herr, #Hok, Hp, Hperm, Hn⟩
+    iapply HΦ
+    iexists none
+    dsimp only
+    iframe Hp Hperm Hok
+    isplitl [Hn]
+    · unfold crOut; iexact Hn
+    iright; ipureintro; exact ⟨herr.1, herr.2, fun hnd => absurd hJ (hnd J)⟩
   icases nameHolds_notDir h b D $$ Hnh with ⟨Hnh, %hnd⟩
   icases (osNames_join j _ _ _ h (Qp.half_add_half 1)).2 $$ Hn with ⟨Hn, Hr⟩
   ihave Hau := os.osAU_triv (A := Option (Nat × Nat × Ino))
@@ -2133,7 +2138,7 @@ private theorem openFileDb_shared
       iexact Hfd
     · iapply fmtErrorOkOrNil_nil
   · iframe Hp Hperm Ho Hok
-    iright; ipureintro; exact herr
+    iright; ipureintro; exact ⟨herr.1, herr.2.1, fun _ => herr.2.2⟩
 
 /-- Half of a discardable fraction (`dfHalf dq • dfHalf dq = dq`). -/
 private def dfHalf : DFrac → DFrac
@@ -2524,8 +2529,9 @@ private theorem openFileDbCN_shared
 omit [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] in
 set_option maxHeartbeats 4000000 in
 /-- **`Open.spec`** (#88 B7′: the one spec, by cases on the holder `hd`).
-- `caller sy`: `Open.wp_proofG` at `Ek := ¬ FsNoErr ∨ ¬ PathFits (child d b)` (every callee's error arm
-  witnesses `¬ FsNoErr`, the open's either), the file mappable (`nameHolds`), the options' witness half of
+- `caller sy`: `Open.wp_proofG` at `Ek := (∀ J, h.cur !! b ≠ some (.dir J)) → ¬ FsNoErr ∨ ¬ PathFits (child d b)`
+  (every callee's error arm witnesses `¬ FsNoErr`, the open's either; at a directory, `os.OpenFile.specCreateDirS`'s
+  error, R7), the file mappable (`nameHolds`), the options' witness half of
   `optsAtNoErrS`'s points-to.
 - `inv qo r Q`: `Open.wp_proofGC` at `Ek := ¬ PathFits (child d b)` (`FsNoErr` a premise), the options'
   witness half of `optsAtSyncs`'s points-to (its `optsNoErr` fields, and `NoSync`/`NoGrowSync` off), the
@@ -2534,6 +2540,7 @@ set_option maxHeartbeats 4000000 in
 theorem Open.wp_proof [sync.Assumptions]
     (hCS : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt],
       os.OpenFile.specCreateSnc (GF := GF) (hG := hG))
+    (hCD : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt], os.OpenFile.specCreateDirS (GF := GF) (hG := hG))
     (hName : os.File.Name.spec (GF := GF) (hG := hG))
     (hFlock : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt], flock.spec (GF := GF) (hG := hG))
     (hStat : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt], os.File.Stat.spec (GF := GF) (hG := hG))
@@ -2571,14 +2578,15 @@ theorem Open.wp_proof [sync.Assumptions]
   icases pt_split_half opts v dqo $$ Hv with ⟨Hv1, Hv2⟩
   iapply Open.wp_proofG hName hFlock hStat hSize hNI hInit hGPS hMmap hLoad hSync hFds hPoison
     hBegin hCommit hClose hclose hLogger hOptStr hModeStr _ _ _ N l (child d b) mode opts (dfHalf dqo) o D
-    (¬ FsNoErr ∨ ¬ PathFits (child d b)) (· ≤ 0xFFFFFFFFFFFF) (opts ↦{dfHalf dqo} v) Or.inl
+    ((∀ J, h.cur !! b ≠ some (.dir J)) → ¬ FsNoErr ∨ ¬ PathFits (child d b)) (· ≤ 0xFFFFFFFFFFFF)
+    (opts ↦{dfHalf dqo} v) (fun hf _ => Or.inl hf)
     (fun _ hn => Or.inr hn)
     (optsW_timeout _ opts (dfHalf dqo) v hv.2)
-    (optsW_nfs (¬ FsNoErr ∨ ¬ PathFits (child d b)) opts (dfHalf dqo) v hv.2)
+    (optsW_nfs ((∀ J, h.cur !! b ≠ some (.dir J)) → ¬ FsNoErr ∨ ¬ PathFits (child d b)) opts (dfHalf dqo) v hv.2)
     (optsW_mmap _ opts (dfHalf dqo) v hv.2) (sy = true)
     (fun dqx x => optsW_nsS opts (dfHalf dqo) v sy (fun h => (hvs.2.2 h).1) dqx x)
     (fun dqx x => optsW_ngsS opts (dfHalf dqo) v sy (fun h => (hvs.2.2 h).2) dqx x)
-    (openFileDb_shared (openFile_specCreateS_of_Snc hCS) R d b dq j qc h mode D hb hpm) $$ [Hp Hperm Hn Hnh Hv1 Hv2 Hlgr]
+    (openFileDb_shared (openFile_specCreateS_of_Snc hCS) hCD R d b dq j qc h mode D hb hpm) $$ [Hp Hperm Hn Hnh Hv1 Hv2 Hlgr]
   · iframe; iframe #
     isplitr
     · ipureintro; exact HN
@@ -2677,7 +2685,7 @@ theorem Open.wp_proof [sync.Assumptions]
     · dsimp only [openDur, Option.map_some]
       unfold osCommittedO
       iexact HC
-  · iright; ipureintro; exact ⟨He.1, Or.inr He.2⟩
+  · iright; ipureintro; exact ⟨He.1, fun _ => Or.inr He.2⟩
 
 end canonC
 

@@ -58,6 +58,11 @@ theorem LogWf_nil : LogWf [] 0 where
     subst hk0
     intro n b k v hb
     simp [stOf, stAfter, commitsOf] at hb
+  fits := fun k hk => by
+    have hk0 : k = 0 := Nat.le_zero.1 hk
+    subst hk0
+    intro n b hb
+    simp [stOf, stAfter, commitsOf] at hb
   reads_nodup := by simp [readToks]
   commits_nodup := by simp [commitToks]
   sorted := by simp
@@ -211,7 +216,10 @@ theorem srvGen0_alloc (L : GooseLocalGS GF) [_semL : @go.Semantics _ L.goose_go_
   icases (BigSepL.bigSepL_perm (List.perm_cons_erase hmem)).1 $$ Hall with Hall
   icases BigSepL.bigSepL_cons.1 $$ Hall with ⟨Hj, Hall⟩
   have htwfV : Fs.TreeWf st.fs.roots (Fs.Hist.now V) := by rw [hVn]; exact htwf
-  ihave Hsd := srv_snapDirClaim L st.fs.roots V dir' j htwfV hrj $$ Hall
+  ihave Hds := srv_dirClaims L st.fs.roots V dir' j [snapName, tmpName] (by unfold snapName tmpName; decide)
+    htwfV hrj $$ Hall
+  icases BigSepL.bigSepL_cons.1 $$ Hds with ⟨Hsd, Hds⟩
+  icases BigSepL.bigSepL_cons.1 $$ Hds with ⟨Htd, -⟩
   imod srv_osNames_split_only L st.fs.roots V j ⊤ CoPset.subseteq_top [dbName, snapName, tmpName] []
     srvNames_nodup (by simp) $$ Hsh Hj with ⟨-, Hl⟩
   icases BigSepL.bigSepL_cons.1 $$ Hl with ⟨Hdb, Hl⟩
@@ -264,13 +272,13 @@ theorem srvGen0_alloc (L : GooseLocalGS GF) [_semL : @go.Semantics _ L.goose_go_
   iexists ⟨γc, γd, j, γk⟩, st.fs.roots, DFrac.own 1
   isplitr
   · unfold srvCtx; iexact Hinv
-  isplitl [Hc2 Hdb2 Hsn Htm Hcp Hsd Hkey]
+  isplitl [Hc2 Hdb2 Hsn Htm Hcp Hsd Htd Hkey]
   · unfold srvBoot
     iexists [], Fs.namesOf V j (.only [dbName]), st.fs.roots, DFrac.own 1,
       Fs.namesOf V j (.only [snapName]), Fs.namesOf V j (.only [tmpName])
     isplitl [Hc2]
     · unfold srvCell; iexact Hc2
-    iframe Hosi Hsh Hcp Hsn Htm Hsd Hkey
+    iframe Hosi Hsh Hcp Hsn Htm Hsd Htd Hkey
     isplitr
     · iapply osPathS_root L st.fs.roots dir' (DFrac.own 1) j hR hrj
     unfold dbClaim; iexact Hdb2

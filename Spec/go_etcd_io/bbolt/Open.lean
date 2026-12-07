@@ -43,7 +43,7 @@ file** while `Open` runs (`hd : OpenHold`, `Spec/go_etcd_io/bbolt/ApiOpen.lean`)
   options under which the specs hold (`OptsM.ok`) and a logger bbolt may call. On success the handle
   `isBolt db γ` in the caller's namespace (`γ.ns = N`, disjoint from OsFs's `osN`), the file's inode
   (`boltIno γ i`, `crIno b h oc i`: the file the name held, or the one `os.OpenFile` created, outcome `oc`),
-  and `openGot`; on an error, `¬ FsNoErr ∨ ¬ PathFits (child d b)` (a step of the file model failed in a
+  and `openGot`; on an error, when the name held no directory, `¬ FsNoErr ∨ ¬ PathFits (child d b)` (a step of the file model failed in a
   way `NoIoErr`/`NoMapLockErr` exclude, `Fs.fsNoErr_of`; or the path does not fit, wal-fsfix 2026-11-20).
   The bounds the owner needs (`notes/bounds-plan.md`, B1): fewer than `2 ^ 30 - 1` live threads
   (`mmaplock` admits `2 ^ 30 - 1` readers: a slot for each read transaction, lent for the reader's
@@ -55,7 +55,8 @@ file** while `Open` runs (`hd : OpenHold`, `Spec/go_etcd_io/bbolt/ApiOpen.lean`)
 - **`caller sy`** (the plain open, S3f, over the shared mode of the tree): the whole claim on the name
   (`osNames j (.only [b]) 1 h`) and `nameHolds h b D` (a mappable file holding `D` at `b`, `fileHoldsM`:
   at most `maxMapSize` bytes, else `mmap` fails with "mmap too large"; or nothing, `D = ∅`, and `Open`
-  creates the file), the claim coming back as the open left it (`crOut`, `Spec/os/OpenFileS.lean`); options
+  creates the file), or a directory at `b` (`os.OpenFile` with `O_CREATE` fails on it with no effect,
+  `EISDIR`: then only the error, the claim given back unchanged), the claim coming back as the open left it (`crOut`, `Spec/os/OpenFileS.lean`); options
   under which `Open` has no error of its own (`optsAtNoErrS`: no `Timeout`, so a `flock` conflict is
   retried; `NoFreelistSync`, so no write transaction is committed; an `InitialMmapSize` `mmapSize`
   accepts), and at the sync index `sy` (KC-15) `NoSync`/`NoGrowSync` off. On success all of the committed
@@ -111,7 +112,8 @@ abbrev Open.spec : Prop :=
         ((⌜err = GoInterface.nil⌝ ∗ ∃ (γ : BoltName) (i : Ino),
             ⌜γ.ns = N ∧ γ.lvl = l ∧ crIno b h oc i⌝ ∗ isBolt db γ ∗ boltIno γ i ∗ openGot hd γ i D ∗
             openDur hd oc) ∨
-         ⌜err ≠ GoInterface.nil ∧ (¬ FsNoErr ∨ ¬ PathFits (child d b))⌝)) }}
+         ⌜err ≠ GoInterface.nil ∧
+           ((∀ J, h.cur !! b ≠ some (.dir J)) → ¬ FsNoErr ∨ ¬ PathFits (child d b))⌝)) }}
 
 end spec
 
