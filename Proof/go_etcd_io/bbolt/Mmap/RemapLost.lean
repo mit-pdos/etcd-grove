@@ -69,8 +69,9 @@ theorem wtxCore_rebase (K : BC) (tx : Loc) (r : TxReg) (m : Bool) (X : WX) (b : 
     wtxCore (GF := GF) K tx r m X ∗ viewBase r { X.v with base := b } ⊢
       wtxCore K tx r m (X.rebase b) := by
   unfold wtxCore
-  iintro ⟨⟨Hpkg, Hc, %Hp, Hreg, Hh, Hf, Hbk, Hnl, Hdb, -, Hst⟩, Hv⟩
+  iintro ⟨⟨Hpkg, Hc, %Hp, Hreg, Hh, Hf, Hbk, Hnl, Hdb, -, Hst, Hln⟩, Hv⟩
   ihave Hh := wtxHeap_rebase tx (DFrac.own 1) X b hcov $$ Hh
+  ihave Hln := loanL_rebase (g := r.n.loan) (q := 1) X b $$ Hln
   iframe
   ipureintro; exact Hp
 

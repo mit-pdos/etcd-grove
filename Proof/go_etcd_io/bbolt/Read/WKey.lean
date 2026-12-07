@@ -44,7 +44,7 @@ theorem keyR_cells_acc (q : Qp) (v : View) (hb : 0 < v.base.addr) (key : GoSlice
   | view =>
     simp only [keyR]
     iintro ⟨%Hin, Hc⟩
-    icases srcOwn_acc q v key Src.view kb (by intro h; cases h) hb $$ [Hc] with ⟨%dk, Hk, Hkb⟩
+    icases srcOwn_acc q v key Src.view kb Src.live_view hb $$ [Hc] with ⟨%dk, Hk, Hkb⟩
     · iframe; unfold srcOwn; ipureintro; exact Hin
     iexists dk
     iframe Hk
@@ -78,7 +78,7 @@ theorem cells_page_keyR_acc (q : Qp) (v : View) (hb : 0 < v.base.addr) (pa : Loc
 /-- **A key and a live slice's bytes, read together** out of `wtxW` (the key caller-owned or the
 view's), and back (`bytes.Equal(name, k)` after a writer's search). -/
 theorem wtxW_keyR_src_acc (K : BC) (tx : Loc) (r : TxReg) (m : Bool) (X : WX) (key : GoSlice)
-    (kr : KeyR) (kb : List w8) (s : GoSlice) (sr : Src) (bs : List w8) (hs : sr ≠ Src.stale) :
+    (kr : KeyR) (kb : List w8) (s : GoSlice) (sr : Src) (bs : List w8) (hs : sr.live) :
     wtxW (GF := GF) K tx r m X ∗ keyR X.v key kr kb ∗ srcOwn X.v s sr bs ⊢
       ∃ d1 d2 : DFrac, key ↦*{d1} kb ∗ s ↦*{d2} bs ∗
         (key ↦*{d1} kb -∗ s ↦*{d2} bs -∗ wtxW K tx r m X ∗ keyR X.v key kr kb) := by

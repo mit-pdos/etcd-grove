@@ -151,7 +151,8 @@ theorem Tx.close_w.wp_proof
     · iframe Hc; iexists _; iframe Hmf; ileft; ipureintro; rfl
   icases Hw with ⟨Hcore, %ms', Hmf', Hcells⟩
   iunfold wtxCore at Hcore
-  icases Hcore with ⟨#Hpkg, #Hkc, %Hc, #Hreg, Hh, -, -, -, Hdb, -, Hstok⟩
+  icases Hcore with ⟨#Hpkg, #Hkc, %Hc, #Hreg, Hh, -, -, -, Hdb, -, Hstok, Hln⟩
+  have hrwc : r.rw = true := Hc.2.1
   obtain ⟨hdb, -, htxn, -, hrootn, -⟩ := Hc
   rw [hdb]
   iunfold wdbLive at Hlive
@@ -215,7 +216,10 @@ theorem Tx.close_w.wp_proof
   -- the transaction done: its statistics persisted, the invariant's quarter of `tx.db` out
   iunfold statsTok at Hstok
   simp only [Bool.false_eq_true, ↓reduceIte] at *
-  imod txs_close K.B K.N K.p K.sp K.t0 ⊤ CoPset.subseteq_top tx r $$ [Hti Hreg Hstok]
+  ihave Hnl : (if r.rw then loanAuth (GF := GF) r.n.loan 1 else iprop(emp)) $$ [Hln]
+  · rw [hrwc]; simp only [↓reduceIte]
+    iunfold loanL at Hln; icases Hln with ⟨-, H⟩; iexact H
+  imod txs_close K.B K.N K.p K.sp K.t0 ⊤ CoPset.subseteq_top tx r $$ [Hti Hreg Hstok Hnl]
     with ⟨Hdb4, ⟨%s, #Hsts⟩, -⟩
   · iframe; iframe #
   rw [hdb]

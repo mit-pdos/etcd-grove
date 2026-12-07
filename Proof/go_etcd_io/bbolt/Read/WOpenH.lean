@@ -273,7 +273,7 @@ variable [package_sem : go_etcd_io.bbolt.Assumptions]
 
 /-- **Two live slices' bytes**, out of `wtxW` (the view's cells, halved) and back. -/
 theorem wtxW_src2_acc (K : BC) (tx : Loc) (r : TxReg) (m : Bool) (X : WX) (s1 s2 : GoSlice)
-    (a1 a2 : Src) (b1 b2 : List w8) (h1 : a1 ≠ Src.stale) (h2 : a2 ≠ Src.stale) :
+    (a1 a2 : Src) (b1 b2 : List w8) (h1 : a1.live) (h2 : a2.live) :
     wtxW (GF := GF) K tx r m X ∗ srcOwn X.v s1 a1 b1 ∗ srcOwn X.v s2 a2 b2 ⊢
       ∃ d1 d2 : DFrac, s1 ↦*{d1} b1 ∗ s2 ↦*{d2} b2 ∗
         (s1 ↦*{d1} b1 -∗ s2 ↦*{d2} b2 -∗ wtxW K tx r m X) := by

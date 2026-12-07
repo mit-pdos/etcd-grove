@@ -111,6 +111,40 @@ theorem wp_copy_kept (q : Qp) (v : View) (dst s : GoSlice) (src : Src) (bs : Lis
     iframe
     iapply Hback $$ Hb
 
+/-- **`copy(dst, s)` of a kept value** (R6: a value lent to `Put` read from the writer's ledger
+`g`, its loans the records'): `dst` gets the bytes, the view's cells and the ledger back. -/
+theorem wp_copy_keptV (g : GName) (q ql : Qp) (v : View) (dst s : GoSlice) (src : Src)
+    (bs : List w8) (hs : src ≠ Src.stale) (hg : srcAt g src) :
+    {{ dst ↦* List.replicate bs.length (W8 0) ∗ viewCells (GF := GF) q v ∗ loanAuth g ql ∗
+        srcOwn v s src bs }}
+      (App (App (Val #(functions go.copy [go.GoType.SliceType go.byte])) (Val #dst)) (Val #s))
+    {{ (k : w64), RET #k; dst ↦* bs ∗ viewCells q v ∗ loanAuth g ql }} := by
+  cases src with
+  | stale => exact absurd rfl hs
+  | loan γ i =>
+    simp only [srcAt] at hg; subst hg
+    iintro %Φ ⟨Hd, Hv, Hl, #Hs⟩ HΦ
+    unfold srcOwn
+    icases Hs with ⟨%dv, #Hw, %Hlen⟩
+    icases loanAuth_acc γ ql i (s, dv, bs) $$ [Hl] with ⟨Hb, Hback⟩
+    · iframe; iframe #
+    wp_apply wp_slice_copy (V := w8) dst _ s bs _ $$ [$Hd $Hb] as %k ⟨-, Hd, Hb⟩
+    iapply HΦ
+    rw [List.length_replicate, List.take_length, List.drop_replicate, Nat.sub_self,
+      List.replicate_zero, List.append_nil]
+    iframe
+    iapply Hback $$ Hb
+  | view =>
+    iintro %Φ ⟨Hd, Hv, Hl, #Hs⟩ HΦ
+    wp_apply wp_copy_kept q v dst s Src.view bs Src.live_view $$ [Hd Hv] as %k ⟨Hd, Hv⟩
+    · iframe; iframe #
+    iapply HΦ; iframe
+  | own d =>
+    iintro %Φ ⟨Hd, Hv, Hl, #Hs⟩ HΦ
+    wp_apply wp_copy_kept q v dst s (Src.own d) bs (Src.live_own d) $$ [Hd Hv] as %k ⟨Hd, Hv⟩
+    · iframe; iframe #
+    iapply HΦ; iframe
+
 end copy
 
 end bbolt
