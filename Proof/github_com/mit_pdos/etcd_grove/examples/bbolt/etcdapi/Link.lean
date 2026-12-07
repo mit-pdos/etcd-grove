@@ -28,6 +28,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.dec__r
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.dec__str
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.dec__u64
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.defrag
+public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.defragdb
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.dial
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.dump
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.enc__bool1
@@ -101,6 +102,7 @@ public import Proof.os.RemoveDirS
 public import Proof.os.OpenFileExclS
 public import Proof.os.File__Close
 public import Proof.os.File__SyncS
+public import Proof.os.RenameS
 public import Proof.net.ListenProto
 public import Net.Proof.net.Listen
 public import Net.Proof.net.Listener__Accept
@@ -374,9 +376,17 @@ theorem dec.wp_ops :
     EtcdGrove.bbolt_etcdapi.dec.ops.spec (GF := GF) (hG := hG) :=
   EtcdGrove.bbolt_etcdapi.dec.ops.wp_proof dec.wp_u64 dec.wp_op
 
+theorem wp_defragdb :
+    EtcdGrove.bbolt_etcdapi.defragdb.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.bbolt_etcdapi.defragdb.wp_proof bbolt.DB.wp_Begin bbolt.Tx.wp_Cursor bbolt.Cursor.wp_First bbolt.Cursor.wp_Next bbolt.Tx.wp_Bucket bbolt.Tx.wp_CreateBucketIfNotExists bbolt.Bucket.wp_ForEach bbolt.Bucket.wp_Put bbolt.Tx.wp_Commit wp_rollback
+
+theorem wp_syncDir :
+    EtcdGrove.bbolt_etcdapi.syncDir.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.bbolt_etcdapi.syncDir.wp_proof _root_.Perennial.EtcdGrove.os.File.Sync.wp_proofDirS
+
 theorem server.wp_defrag :
     EtcdGrove.bbolt_etcdapi.server.defrag.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.bbolt_etcdapi.server.defrag.wp_proof
+  EtcdGrove.bbolt_etcdapi.server.defrag.wp_proof _root_.Perennial.EtcdGrove.os.Remove.wp_proofAbsentS _root_.Perennial.EtcdGrove.os.Remove.wp_proofFileS _root_.Perennial.EtcdGrove.os.Remove.wp_proofDirS _root_.Perennial.EtcdGrove.os.Rename.wp_proofFileSnc wp_etcdOptions bbolt.wp_Open bbolt.DB.wp_Close bbolt.DB.wp_Sync wp_defragdb wp_syncDir srvLend_law_holds srvUnlend_law_holds srvClose_law_holds srvRename_law_holds srvReopenAU_law_holds srvOpened_law_holds
 
 theorem wp_forEach :
     EtcdGrove.bbolt_etcdapi.forEach.spec (GF := GF) (hG := hG) :=
@@ -433,10 +443,6 @@ theorem server.wp_serve :
 theorem wp_Server :
     EtcdGrove.bbolt_etcdapi.Server.spec (GF := GF) (hG := hG) :=
   EtcdGrove.bbolt_etcdapi.Server.wp_proof wp_WellFormed wp_etcdOptions bbolt.wp_Open (_root_.Perennial.EtcdGrove.net.Listen.wp_proofProto _root_.Perennial.net.Listen.wp_proof) _root_.Perennial.net.Listener.Accept.wp_proof server.wp_serve srvOpenAU_law_holds srvOpened_law_holds
-
-theorem wp_syncDir :
-    EtcdGrove.bbolt_etcdapi.syncDir.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.bbolt_etcdapi.syncDir.wp_proof _root_.Perennial.EtcdGrove.os.File.Sync.wp_proofDirS
 
 end links_hasLC
 
