@@ -826,7 +826,7 @@ theorem DB.commit.wp_proof (wp_mmap : DB.mmap.spec (GF := GF) (hG := hG))
   have hcov3 : (pwPost m2 (4096 * hwm) 4096 4096).Covers (4096 * hwm) ys.length :=
     covers_touch_clean m2 (pwPost m2 (4096 * hwm) 4096 4096) (min (4096 * hwm) m2.size)
       (4096 * hwm + 4096) (4096 * hwm) ys.length Hok2 rfl rfl (by omega) (by omega)
-  wp_apply wp_Fdatasync fd (DFrac.own (1 : Qp).half) ⟨γ.ino, true, true, none, some true⟩ (pwPost m2 (4096 * hwm) 4096 4096)
+  wp_apply syscall.Fdatasync.spec_run wp_Fdatasync fd (DFrac.own (1 : Qp).half) ⟨γ.ino, true, true, none, some true⟩ (pwPost m2 (4096 * hwm) 4096 4096)
       (4096 * hwm) ys hcov3 $$ [Hfd Hm Hpg] as %e ⟨Hfd, Hs⟩
   · iframe Hfd Hm Hpg; iframe #
   icases Hs with (⟨%He, Hm, Hpg⟩ | ⟨%He, Hm, Hpg⟩)
@@ -1051,7 +1051,7 @@ theorem DB.commit.wp_proof (wp_mmap : DB.mmap.spec (GF := GF) (hG := hG))
   have hcov6 : (pwPost m4 (4096 * i) 4096 4096).Covers 0 X.length :=
     covers_touch_clean m4 (pwPost m4 (4096 * i) 4096 4096) (min (4096 * i) m4.size)
       (4096 * i + 4096) 0 X.length hm4o rfl rfl (by omega) (by omega)
-  wp_apply wp_Fdatasync fd (DFrac.own (1 : Qp).half) ⟨γ.ino, true, true, none, some true⟩ (pwPost m4 (4096 * i) 4096 4096)
+  wp_apply syscall.Fdatasync.spec_run wp_Fdatasync fd (DFrac.own (1 : Qp).half) ⟨γ.ino, true, true, none, some true⟩ (pwPost m4 (4096 * i) 4096 4096)
       0 X hcov6 $$ [Hfd Hm Hmxw] as %e2 ⟨Hfd, Hs⟩
   · iframe Hfd Hm Hmxw; iframe #
   icases Hs with (⟨%He2, Hm, Hmxw⟩ | ⟨%He2, Hm, Hmxw⟩)

@@ -8,7 +8,7 @@ counterpart).
   obligation from `bDur_trunc_idle`, the new bytes' exclusivity tokens added to the authority
   (`exMap_grow`). Grown, the share is `bMetaT` (the crash sizes the old size and the new one until the sync), the grown
   range joining the ranges since the last sync.
-* `wp_bSync`: `File.Sync` from `bMetaT`, as `wp_bFdatasync` (`Inv/BFileSync.lean`).
+* `wp_bSync`: `File.Sync` from `bMetaT`, as bbolt's former `wp_bFdatasync` (now `wp_bFdatasyncP`/`wp_bFdatasyncCrash`, `Inv/BFileSync.lean`).
 -/
 module
 
@@ -254,7 +254,7 @@ theorem wp_bTruncate (hT : os.File.Truncate.spec (GF := GF) (hG := hG))
     unfold fmtErrorOkOrNil; itrivial
 
 variable [os.Assumptions] in
-/-- **`File.Sync` of bbolt's file after a growing truncate**, in either mode (`wp_bFdatasync`'s
+/-- **`File.Sync` of bbolt's file after a growing truncate**, in either mode (the former `wp_bFdatasync`'s
 shape, from `bMetaT`). -/
 theorem wp_bSync (hS : os.File.Sync.specB (GF := GF) (hG := hG))
     (hSC : os.File.Sync.specCrashILR (GF := GF) (hG := hG))

@@ -248,3 +248,12 @@ its view). **Verdict: survives**: no execution of the real Go code violates what
 
 Agrees with H64's note on all four points; re-checked H64's "H37 §2" claim path by path. Open in the proof, not
 falsities: R4 (durable non-crash `Close` of the NoSync copy) and R6 (borrowed slices across the copy's commits).
+
+## Closed: the axiom is retired by a proof (W5, H74, 2026-12-07)
+
+`server.defrag.wp_proof` is now a theorem (`Proof/github_com/mit_pdos/etcd_grove/examples/bbolt/etcdapi/server__defrag.lean`,
+H68's draft finished by H74), over its callees' specs and the server's laws, linked as `etcdapi_server__defrag`; the spec
+(`server.defrag.spec`) is unchanged. R4 came from bbolt R4-A (`DB.Sync.spec`, `DB.Close.spec` at `caller true` giving
+`fileHoldsMDurC`), with `tmpdb`'s writer right threaded through `defragdb` (its spec gained `boltWr γt 1 false` in and out,
+ledger 2026-12-07, coordinator-E #88 7473772959); R6 is `defragdb.wp_proof` (H67) over R6's `Bucket.Put.spec`/`putLoan`;
+R1-R3, R5, R7 as the proof's header says. Commit: see `git log` of that file (branch `i88w-w5c/2026-12-07`).

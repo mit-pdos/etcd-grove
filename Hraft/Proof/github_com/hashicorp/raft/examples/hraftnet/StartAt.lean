@@ -37,7 +37,7 @@ variable [go_gctx : GoGlobalContext] {GF : BundledGFunctors} [hPre : GooseGpreS 
 
 /-- Some local ghost state over `G` (its names arbitrary; its Go context `lctx`): the start's heap's. -/
 @[reducible] def anyLocal (lctx : GoLocalContext) (G : GooseGlobalGS .hasLC GF) : GooseLocalGS GF :=
-  ⟨((⟨G.gooseAllG, default, default⟩ : NetLocalGS GF), ((), (⟨G.gooseAllG, default⟩ : ClockGS GF), ⟨⟩)), lctx,
+  ⟨((⟨G.gooseAllG, default, default⟩ : NetLocalGS GF), ((), (⟨G.gooseAllG, default, default, default⟩ : ClockGS GF), ⟨⟩)), lctx,
     ⟨hPre.goose_preG_heap.na_heap_preG_inG, default⟩,
     goStateGSUpdatePre GF hPre.goose_preG_go_state G.gooseAllG default default,
     ⟨default, 2, by decide⟩, ⟨default⟩⟩
