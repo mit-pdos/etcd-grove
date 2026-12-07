@@ -246,7 +246,7 @@ end hraft_dist
 namespace github_com.hashicorp.raft.examples.hraftnet
 
 section nocrash
-attribute [local instance] netExts netExtsSemantics netExtsInterp netExts_hasNet
+attribute [local instance] netExts netExtsSemantics netExtsInterp netExts_hasNet netExts_hasClock
 
 /-- See the file header. -/
 def hraft_nocrash_robust.spec : Prop :=

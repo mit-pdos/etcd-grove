@@ -35,7 +35,7 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.lease.Assumptions]
 
-theorem lease.lessor.scheduleCheckpointIfNeeded.wp_proof
+theorem lease.lessor.scheduleCheckpointIfNeeded.wp_proof [HasExt clockExt]
     (hRem : lease.Lease.getRemainingTTL.spec (GF := GF) (hG := hG))
     (hSec : time.Duration.Seconds.spec (GF := GF) (hG := hG))
     (hLen : lease.LeaseQueue.Len.spec (GF := GF) (hG := hG))
@@ -52,6 +52,7 @@ theorem lease.lessor.scheduleCheckpointIfNeeded.wp_proof
   intro lp l cp h hx id r t dq1 dq2 dq3
   haveI : go.NotInterface go.int64 := ⟨by simp [go.int64]⟩
   wp_start as ⟨#Hcfg, Hcp, Hh, Hhq, #HID, Hrem, Httl⟩
+  imod machineClockLb_min with #Hmclk
   ihave #Hheap : isPkgInit (PROP := IProp GF) pkg_id.container.heap $$ []
   · iPkgInit
   ihave #Hzap : isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap $$ []
@@ -95,7 +96,7 @@ theorem lease.lessor.scheduleCheckpointIfNeeded.wp_proof
       · iframe #
       wp_join_done
     (try wp_auto)
-    wp_apply hNow as %tn -
+    wp_apply (hNow _) $$ [$Hmclk] as %tn -
     (try wp_auto)
     wp_apply hAdd as %ta -
     (try wp_auto)

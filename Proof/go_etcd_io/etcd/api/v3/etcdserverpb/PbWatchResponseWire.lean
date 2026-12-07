@@ -555,7 +555,9 @@ theorem known_watchResp (num wt : Nat) :
         ((num = 2 ∨ num = 3 ∨ num = 4 ∨ num = 5 ∨ num = 7) ∧ wt = 0) := by
   simp only [Wire.known, watchRespSchema, List.any_cons, List.any_nil, Bool.or_false, Bool.or_eq_true,
     Bool.and_eq_true, beq_iff_eq, List.contains_cons, List.contains_nil]
-  constructor <;> intro h <;> omega
+  constructor
+  · rintro (⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩) <;> decide
+  · rintro (⟨rfl | rfl | rfl, rfl⟩ | ⟨rfl | rfl | rfl | rfl | rfl, rfl⟩) <;> decide
 
 theorem watchRespStep_len (c : WatchRespC) (num : Nat) (hn : num = 1 ∨ num = 6 ∨ num = 11) (bs : List w8) :
     watchRespStep c num 2 bs =

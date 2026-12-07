@@ -56,7 +56,7 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 open Fs BC
   github_com.mit_pdos.etcd_grove.examples.osfs.walfs
 
-attribute [local instance] fsExts fsExtsSemantics fsExtsInterp fsExts_hasFs fsExtsCrashInterp fsExts_hasReflect
+attribute [local instance] fsExts fsExtsSemantics fsExtsInterp fsExts_hasFs fsExtsCrashInterp fsExts_hasReflect fsExts_hasClock
 
 section gen
 variable [GoGlobalContext] {GF : BundledGFunctors} [G : GooseGlobalGS .hasLC GF]

@@ -35,6 +35,7 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [HasExt clockExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
@@ -62,6 +63,7 @@ theorem github_com.hashicorp.raft.Raft.replicateTo.wp_proof
     github_com.hashicorp.raft.Raft.replicateTo.spec (GF := GF) (hG := hG) :=
   fun r γ rc i T j s γs lastIndex tid => by
   wp_start as ⟨#Hr, #Hs, #Hl, #Hlb, #Hstop, Hf, Htok, #Hled⟩
+  imod machineClockLb_min with #Hmclk
   ihave #Hcell := replShared_nextCell r γ rc i T j s $$ Hs
   ihave ⟨#HInv, -⟩ := isRaft_proto r γ rc i $$ Hr
   wp_auto
@@ -235,7 +237,7 @@ theorem github_com.hashicorp.raft.Raft.replicateTo.wp_proof
   imod histLb_now γ ⊤ (by solve_ndisj) [] [] (by simp) $$ [HInv HS Hds] with ⟨%ss, #Hss, -⟩
   · iframe #; iframe
   ihave #Haer := aeReq_intro γ rq' i T prev pt ents lci ss hT $$ [$Hbody $Hvalid $Hss]
-  wp_apply wp_Now as %st' -
+  wp_apply (wp_Now _) $$ [$Hmclk] as %st' -
   ihave ⟨%x, %rpcCh, #Htrans, #HrpcCh, #Htr⟩ := isRaft_transport r γ rc i $$ Hr
   unfold isTransport
   icases Htr with ⟨-, -, -, -, -, -, -, #HAE, -⟩

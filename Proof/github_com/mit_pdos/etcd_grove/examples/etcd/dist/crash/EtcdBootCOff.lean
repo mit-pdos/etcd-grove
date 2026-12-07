@@ -38,7 +38,7 @@ open github_com.mit_pdos.etcd_grove.examples.etcd.dist
 section crash
 
 attribute [local instance] etcdNetExts etcdNetExtsSemantics etcdNetExtsInterp etcdNetExts_hasIdIssue
-  etcdNetExts_hasReflect etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSem GooseGlobalGS.gooseInvGS etcdFsSemOk
+  etcdNetExts_hasReflect etcdNetExts_hasClock etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSem GooseGlobalGS.gooseInvGS etcdFsSemOk
 
 set_option maxHeartbeats 1600000 in
 /-- **A: the first class boots with crashing members** (design §4.5, task A): `EtcdBootCAt`'s body at a
@@ -81,12 +81,12 @@ theorem etcdBootCOff_holds [GoGlobalContext] [lctx : GoLocalContext] [sem : go.S
       memberCrash.memberFirstCrashR.law (memberClD c d boot) (memberCfgD d i) (memberIdD d i)
         (bkImage.KeepB (G := G)) (bkImage.KeepBc (G := G)) etcdCQ) →
     (∀ [π : NetProtoGS] (i : Nat) (L : GooseLocalGS etcdDistGF) (γph γt : GName) (kr : SrvKeepKey etcdDistGF)
-        (ds : DirState) (on cmp : Bool),
+        (ds : DirState) (on : Bool),
       NewServer.arm.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)
         (.gen ⟨inferInstance, inferInstance, inferInstance⟩ L γph γt kr
           (memberCrash.memberKbOf (memberIdD d i) (bkImage.KeepB (G := G)))
           (memberCrash.memberKbcOf (memberIdD d i) (bkImage.KeepBc (G := G))))
-        ds on cmp) →
+        ds on) →
     (∀ [π : NetProtoGS] (L : GooseLocalGS etcdDistGF),
       Serve_dist.specCanon (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)) →
     (∀ (L : GooseLocalGS etcdDistGF), ∀ [MemStorReg etcdDistGF],

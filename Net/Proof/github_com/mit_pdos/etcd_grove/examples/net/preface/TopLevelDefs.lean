@@ -31,7 +31,7 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode Net
 namespace github_com.mit_pdos.etcd_grove.examples.net.preface
 
 attribute [local instance] netExts netExtsSemantics netExtsInterp netExts_hasNet
-  netExtsCrashInterp
+  netExtsCrashInterp netExts_hasClock
 
 /-- The program of a command whose package's initializer is `init` and whose `main` is `main`:
 initialize the command's package (and so its imports), then call its `main` (as goose calls a

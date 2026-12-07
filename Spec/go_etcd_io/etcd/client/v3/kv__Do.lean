@@ -27,7 +27,8 @@ is one) with the caller's persistent atomic read of `γ`'s state or, `Q` trivial
 no lease or a delete (any range end since N1b-4, `WithFromKey`'s included), with the caller's atomic update of `γ`'s state by it (`kvOpStep`), persistent if the
 client's writes may be delivered more than once (`□?dup`), all of the request the server reads (`rangeWireOf o`, `putWireOf o`, `deleteWireOf o`); a transaction
 (`OpTxn`, `Op.toTxnRequest`) is not specified here (`kv.Txn`'s builder sends one:
-`txn.Commit`). (FIT (A) step 2, #81, S-4) A put within the cluster's workload `wl` (`KVOp.inWO`). -/
+`txn.Commit`). (FIT (A) step 2, #81, S-4) A put within the cluster's workload `wl` (`KVOp.inWO`); (#81 7457510385)
+a delete too. -/
 def doRunOk (γ : KVNames) (wl : Option KVWl) (dup : Bool) (o : OpFull) (Q : KVState → IProp GF) : IProp GF :=
   iprop((⌜o.t = W64 1⌝ ∗ sortNamesIf o.base.sortSet ∗
       □ (⌜Q = fun _ => iprop(True)⌝ ∨ (⌜(rangeWireOf o).base.serializable = false⌝ ∗
@@ -36,7 +37,7 @@ def doRunOk (γ : KVNames) (wl : Option KVWl) (dup : Bool) (o : OpFull) (Q : KVS
     (⌜o.t = W64 2 ∧ (putWireOf o).leaseID = W64 0 ∧ KVOp.inWO wl (.put (putWireOf o))⌝ ∗
       □?dup (AU <{ ∃∃ (σ : KVState), etcdKV γ σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
         <{ etcdKV γ (kvOpStep (.put (putWireOf o)) σ) ∗ ⌜kvRoom σ⌝, COMM Q σ }>)) ∨
-    (⌜o.t = W64 3⌝ ∗
+    (⌜o.t = W64 3 ∧ KVOp.inWO wl (.deleteRange (deleteWireOf o))⌝ ∗
       □?dup (AU <{ ∃∃ (σ : KVState), etcdKV γ σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
         <{ etcdKV γ (kvOpStep (.deleteRange (deleteWireOf o)) σ) ∗ ⌜kvRoom σ⌝, COMM Q σ }>)))
 

@@ -43,21 +43,21 @@ variable [raft_sem : go_etcd_io.raft.v3.Assumptions]
 variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.k8s.compactor.Assumptions]
 
-theorem k8s_compactor.wp_WriterAt [HasExt reflectExt] : k8s_compactor.WriterAt.spec (GF := GF) (hG := hG) :=
+theorem k8s_compactor.wp_WriterAt [HasExt clockExt] [HasExt reflectExt] : k8s_compactor.WriterAt.spec (GF := GF) (hG := hG) :=
   k8s_compactor.WriterAt.wp_proof context.wp_Background context.WithTimeoutBackground.wp_proof
     context.wp_ErrAny strconv.Itoa.wp_proof client.client_Put_kv_law_holds
 
 theorem k8s_compactor.wp_CheckLog : k8s_compactor.CheckLog.spec (GF := GF) (hG := hG) :=
   k8s_compactor.CheckLog.wp_proof strconv.ParseInt.wp_proof
 
-theorem k8s_compactor.wp_Sample [HasExt reflectExt] : k8s_compactor.Sample.spec (GF := GF) (hG := hG) :=
+theorem k8s_compactor.wp_Sample [HasExt clockExt] [HasExt reflectExt] : k8s_compactor.Sample.spec (GF := GF) (hG := hG) :=
   k8s_compactor.Sample.wp_proof k8s.compactor.wp_CompactRevision k8s.compactor.wp_Stop
     context.wp_Background context.WithTimeoutBackground.wp_proof context.wp_ErrAny client.v3.kv.wp_Get
 
-theorem k8s_compactor.wp_NewOwn [HasExt reflectExt] : k8s_compactor.NewOwn.spec (GF := GF) (hG := hG) :=
+theorem k8s_compactor.wp_NewOwn [HasExt clockExt] [HasExt reflectExt] : k8s_compactor.NewOwn.spec (GF := GF) (hG := hG) :=
   k8s_compactor.NewOwn.wp_proof k8s.wp_NewCompactor
 
-theorem k8s_compactor.wp_NewShared [HasExt reflectExt] : k8s_compactor.NewShared.spec (GF := GF) (hG := hG) :=
+theorem k8s_compactor.wp_NewShared [HasExt clockExt] [HasExt reflectExt] : k8s_compactor.NewShared.spec (GF := GF) (hG := hG) :=
   k8s_compactor.NewShared.wp_proof k8s.wp_StartCompactorPerEndpoint
 
 end results

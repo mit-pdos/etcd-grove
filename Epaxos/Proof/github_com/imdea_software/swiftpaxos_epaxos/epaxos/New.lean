@@ -48,7 +48,7 @@ theorem replicate_row_eq :
   rw [show (10485760 : Nat) = MAX_INSTANCE from rfl]; rfl
 
 set_option maxHeartbeats 4000000 in
-theorem wp_New_of (hRN : replica.New.spec (GF := GF)) (hReg : rpc.Table.Register.spec (GF := GF))
+theorem wp_New_of [HasExt clockExt] (hRN : replica.New.spec (GF := GF)) (hReg : rpc.Table.Register.spec (GF := GF))
     (hCP : replica.Replica.ConnectToPeers.spec (GF := GF))
     (hCCP : replica.Replica.ComputeClosestPeers.spec (GF := GF))
     (hWC : replica.Replica.WaitForClientConnections.spec (GF := GF))

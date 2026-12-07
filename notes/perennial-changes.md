@@ -17,6 +17,20 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
 
 ## Open
 
+### The clock extension: per-machine monotonic clocks, a log of readings (2026-12-06, #90; Perennial branch `lease-clock/2026-12-06`, `195c7a6bd`)
+
+- **What.** `time.now` (behind `time.Now`, `Since`, `Until` and the timers) was three `ArbitraryInt`s, so no
+  spec could relate two readings and no execution assumption could constrain the clocks (etcd's leases need a
+  drift bound, #90). Perennial's branch makes it the operation `now` of an extension `clockExt` (`"time"`):
+  each machine's monotonic readings do not go back within a boot, the wall clock is any value (normalized
+  nanoseconds), a model-only real time advances at each reading and is recorded with it, every reading is
+  logged with its machine and boot in the shared state (`clockLog`), and no drift is bounded;
+  `runtimeIsBubbled` is `false`; the specs chain `machineClockLb`, and `wp_clockNowAU` gives real time.
+- **Here.** Every closed extension list gains `clockExt` (branch `lease-clock-pin/2026-12-06`, pinned at the
+  Perennial branch's head); the drift assumption over `clockLog` is S3's.
+- **Status.** Perennial branch reviewed in shape by the coordinator, not landed; the pin moves to its landed
+  commit when it lands.
+
 ### Soundness: a field address through a nil pointer does not panic (2026-12-05, #85 leasehttp; worker-b57933be)
 
 - **Gap (unsound).** `go.structFieldRef_step` (`Perennial/Golang/Defn/PostLang.lean:424`, its own FIXME) steps
@@ -5643,6 +5657,12 @@ and `History` names Perennial's join.
 
 **The general fix** (a Perennial change on its own): translate `bytes/reader.go` with its bodies (at least `NewReader`, `Len`, `Read`, `Size`), as `bytes.Buffer`'s are since mit-pdos/perennial#670. With it, `bytes.NewReader.wp_proof` is proved over the translation (`&Reader{b, 0, -1}`), and the axiom retires.
 
+## `GMap`: lookups after folding inserts (2026-12-06, #88 W1)
+
+**Needed by** `stateOfA_dumpA` (`Proof/.../examples/bbolt/etcdapi/ModelLemmas.lean`): a state rebuilt from its dump
+is the state. Worked around locally by `foldl_insert_lookup_nmem` (inserting a list's entries leaves a key not in it
+alone) and `foldl_insert_lookup_mem` (with distinct keys, each key maps to its entry's value), stated for `GoString`
+keys. **The general fix**: both lemmas in `Perennial/Std/GMap.lean` for any key type.
 ## `ghostMapElem_op`: a ghost map entry splits at any `DFrac` composition (2026-12-06, B4-R (P1))
 
 **Needed by** the file extension's path claims at an unknown fraction (`GooseLang/Ext/Fs/TreeSharedClaims.lean`:
@@ -5654,3 +5674,14 @@ share of a `nameAtFQJ`'s directory side (whose `osPathS` is at an existential `D
 hL γ k dq2 v`, proved as `ghostMapElem_combine` is (`HeapView.frag_op_eqv`, `Agree.idemp`, `own_op`). **The general
 fix**: `ghostMapElem_op (k γ dq1 dq2 v) : k ↪[γ]{dq1 • dq2} v ⊣⊢ k ↪[γ]{dq1} v ∗ k ↪[γ]{dq2} v` in `GhostMap.lean`
 (perhaps with a `CombineSepAs`/`IntoSep` instance); `gElem_op` becomes a one-line corollary. Not proposed yet.
+
+## `io.writerOkLe`: an `io.Writer`'s contract up to a length bound (2026-12-06, #88 W3e)
+
+**Needed by** bbolt's `Tx.WriteTo.spec` (premise `io.writerOkLe w boltMaxMapSize …`, coordinator-E #88 7457573510)
+and `server.snapshot` of the etcd-API workload, which writes a snapshot to a `*os.File`: a file's writer contract holds
+only up to the model's bound (`io.writerStream`'s `lim`, `o0 + lim < 2 ^ 62`). Kept here beside `io.writerOk`
+(`Proof/io/SectionReader.lean`: `io.writerOkLe`, `io.writerOk_le`). **The general fix**, to be proposed to Perennial
+separately (designed on its own, not shaped by this proof): `io.Writer` contracts in Perennial's `io` with a length
+bound, and their bridge from `*os.File`'s `Write`; move these definitions there when it lands. Propose it in its
+final W/B form (`io.writerOkLe w L Wr B E`: a failed `Write` leaves the client's broken state `B`; coordinator-E #88
+7458132819).

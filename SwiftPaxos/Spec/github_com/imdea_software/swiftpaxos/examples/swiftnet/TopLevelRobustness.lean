@@ -183,7 +183,7 @@ end swiftpaxos_dist
 
 namespace github_com.imdea_software.swiftpaxos.examples.swiftnet
 
-attribute [local instance] netShaExts netShaExtsSemantics netShaExtsInterp netShaExts_has
+attribute [local instance] netShaExts netShaExtsSemantics netShaExtsInterp netShaExts_has netShaExts_hasClock
 
 /-- See the file header. -/
 def swiftpaxos_robust.spec : Prop :=

@@ -54,7 +54,7 @@ namespace etcd_putget_dist
 open Iris Iris.BI Iris.ProgramLogic Robustness go_etcd_io.raft.v3 Net
 
 attribute [local instance] etcdNetExts etcdNetExtsSemantics etcdNetExtsInterp etcdNetExts_hasIdIssue
-  etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSem GooseGlobalGS.gooseInvGS
+  etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSem GooseGlobalGS.gooseInvGS etcdNetExts_hasClock
 
 /-- **The addresses the start sets**: the peer address if the member's check passes (`AddrOk` of both,
 distinct), the client address if the client's does; distinct and valid by construction
@@ -176,7 +176,7 @@ theorem putget_shares [G : GooseGlobalGS .hasLC putgetGF] [π : NetProtoGS]
   have hb' : receiptBound putgetGF ≤ 2 ^ 48 := hb
   iintro #Hreg Hs
   imod (etcdstart.clusterAllocN (GF := putgetGF) [id] [id] (List.Perm.refl _) id
-      (List.mem_singleton_self id) ctxs boot Hbf (by omega) (by omega) .none (fun h => nomatch h) false 0)
+      (List.mem_singleton_self id) ctxs boot Hbf (by omega) (by omega) .none (fun h => nomatch h) 0)
     with ⟨%γ, %γk, %issued, %cnt, %wn, %fs, %gen, %idx, %cok, %rev, %reg, %Hγ, #Hf, Hsl, Hetcd⟩
   isimp only [ne_eq, not_true_eq_false, decide_false, Bool.false_eq_true, ↓reduceIte] at Hetcd
   icases BigSepL.bigSepL_cons.1 $$ Hsl with ⟨Hsl, -⟩

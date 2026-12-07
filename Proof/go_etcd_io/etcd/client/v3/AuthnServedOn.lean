@@ -93,7 +93,7 @@ A5): the `*AuthServer` `p` of the server `s` in the mode `on` (`isServerReqM tru
 `isServerReadM true`, the id budget), whose auth store `ast` meets `authnStoreOk`: given the run's
 slot (`authnSlot`), the decoded request (its `Password` the run's own) and `etcdAuthenticateSpec`,
 its slot back and on success a reply whose token was issued to the user named. -/
-theorem etcd_authenticateHandlerOk (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
+theorem etcd_authenticateHandlerOk [HasExt clockExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
     (γa : auth.AuthNames) (hγa : E.authMode = .on γa) (ast : GoInterfaceOk) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
@@ -299,7 +299,7 @@ registration in `v3rpc.authRegs` (per-type stage B3: the server at `addr` with t
 borrowing from the server's built pools and run pool, `srvRevokeBuilt`, `srvRunPool`, with the
 levels `srvLevels`). Premises: the server's with auth on, the `*AuthServer` over it,
 its auth store's bcrypt cost (`bcryptCostOk`) and `Authenticate` side (`authnStoreOk`, at the server's reader resource). -/
-theorem etcd_kv_auth_served_on [HasExt reflectExt] (addr : GoString) (p q pa s : Loc)
+theorem etcd_kv_auth_served_on [HasExt clockExt] [HasExt reflectExt] (addr : GoString) (p q pa s : Loc)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (cid mid n : w64) (il im iu : GoFunc)
     (ast : GoInterfaceOk) (regs : List (GoString × GoFunc × GoInterface)) (sms : List (GrpcStreamMethod GF))
     (γa : auth.AuthNames) (hγa : E.authMode = .on γa)
@@ -467,7 +467,9 @@ theorem etcd_kv_auth_served_on [HasExt reflectExt] (addr : GoString) (p q pa s :
     (etcdPutSpecM_true (srvTLSId s) E ρ cid mid md o Φ Ψe).trans
       (etcdPutSpecMWl_none true (srvTLSId s) E ρ cid mid md o Φ Ψe)) $$ H1
   ihave #H2' := isGrpcRpcMd_mono _ _ _ _ (etcdRangeSpecM_true (srvTLSId s) E γr cid mid) $$ H2
-  ihave #H3' := isGrpcRpcMd_mono _ _ _ _ (etcdDeleteSpecM_true (srvTLSId s) E ρ cid mid) $$ H3
+  ihave #H3' := isGrpcRpcMd_mono _ _ _ _ (fun md o Φ Ψe =>
+    (etcdDeleteSpecM_true (srvTLSId s) E ρ cid mid md o Φ Ψe).trans
+      (etcdDeleteSpecMWl_none true (srvTLSId s) E ρ cid mid md o Φ Ψe)) $$ H3
   ihave #H4' := isGrpcRpcMd_mono _ _ _ _ (fun md t Φ Ψe =>
     (etcdTxnSpecM_true (srvTLSId s) E ρ γr cid mid md t Φ Ψe).trans
       (etcdTxnSpecMWl_none true (srvTLSId s) E ρ γr cid mid md t Φ Ψe)) $$ H4
@@ -503,7 +505,7 @@ on (`etcdLeaseGrantSpecOn`, `etcdLeaseRevokeSpecOn`), each run on a fork of grpc
 run slot from the server's built pools and run pool. The lessor contracts with auth on come from the
 server's views with auth on (`v3rpc.lessorGrantOkLiveM_server`, `v3rpc.lessorRevokeOkM_server`; the
 auth guard from the views, `srvAuthAt_of_viewsM`). -/
-theorem etcd_lease_auth_served_on (addr : GoString) (ql pl s : Loc) (A : v3rpc.KVAns GF)
+theorem etcd_lease_auth_served_on [HasExt clockExt] (addr : GoString) (ql pl s : Loc) (A : v3rpc.KVAns GF)
     (lcid lmid : w64) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (il im iu : GoFunc)
     (regs : List (GoString × GoFunc × GoInterface)) (sms : List (GrpcStreamMethod GF)) (γa : auth.AuthNames)
     (hγa : E.authMode = .on γa) (hlm : ρ.rd.kv.lm = .revocable) (hρ : ρ.rd = γr)

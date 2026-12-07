@@ -36,7 +36,7 @@ set_option goose.wp.extras true
 
 set_option maxHeartbeats 2000000 in
 /-- `NewProxy(...)` (`NewProxy.spec`). -/
-theorem newProxy_proof
+theorem newProxy_proof [HasExt clockExt]
     [raxos.replica.src.Assumptions] [raxos.proto.client.Assumptions] [ha : hyp.AtoiSpec GF] [hu : hyp.UtcHyp GF] [hr : hyp.RandHyp GF] :
     NewProxy.spec (GF := GF) (hG := hG) := by
   intro γ c k cv toProp fromProp fromRec toFetch fromFetch toDec γ1 γ2 γ3 γ4 γ5 γ6 srv cb γs logPath
@@ -55,7 +55,8 @@ theorem newProxy_proof
   wp_apply (wp_make_bag_n (V := raxos.common.OutgoingRPC) (outP γ) (W64 1000000) (by word)) as %outc ⟨%γo, #Houtc⟩
   wp_apply (wp_slice_make2 (V := Slot) (W64 0)) as %rl ⟨Hrl, Hrlc⟩
   · ipureintro; word
-  wp_apply wp_time_Now as %t1 -
+  imod machineClockLb_min with #Hmclk3
+  wp_apply (wp_time_Now _) $$ [$Hmclk3] as %t1 -
   wp_apply (wp_slice_make2 (V := GoString) (W64 0)) as %tb ⟨Htb, Htbc⟩
   · ipureintro; word
   wp_apply (wp_slice_make2 (V := w64) (W64 0)) as %ls ⟨Hls, Hlsc⟩
@@ -67,7 +68,8 @@ theorem newProxy_proof
   wp_apply (wp_slice_make2 (V := Loc) (W64 1000000)) as %its ⟨Hits, Hitsc⟩
   · ipureintro; word
   wp_apply (wp_make_bag_n (V := ProposeRequestIndex) (reqIdxP γq) (W64 10000) (by word)) as %pri ⟨%γpri, #Hpri⟩
-  wp_apply wp_time_Now as %t2 -
+  imod machineClockLb_min with #Hmclk4
+  wp_apply (wp_time_Now _) $$ [$Hmclk4] as %t2 -
   wp_apply (wp_slice_make2 (V := EpochTime) (W64 0)) as %et ⟨Het, Hetc⟩
   · ipureintro; word
   wp_apply (wp_make_bag_n (V := ClientBatchTime) (fun v => cbReqP γ v.batch') (W64 100000) (by word)) as %cbt ⟨%γcbt, #Hcbt⟩
@@ -271,7 +273,8 @@ theorem newProxy_proof
         wp_alloc cs0 as Hcs0
         wp_auto
         wp_apply wp_RegisterRPC pr_ptr rt _ _ (W8 2) $$ [$rpcTable $Hrt] as %rp2 ⟨Hrt, Hrp2⟩
-        wp_apply wp_time_Now as %t3 -
+        imod machineClockLb_min with #Hmclk5
+        wp_apply (wp_time_Now _) $$ [$Hmclk5] as %t3 -
         wp_apply hu.UTC as %t4 -
         wp_apply time.Time.wp_UnixNano as %sd -
         wp_apply hr.Seed

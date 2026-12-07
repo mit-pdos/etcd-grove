@@ -18,6 +18,7 @@ open Iris Iris.BI Iris.ProofMode _root_.Perennial.go_etcd_io.etcd.pkg.v3
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [HasExt clockExt]
 variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
@@ -26,12 +27,13 @@ variable [package_sem : go_etcd_io.etcd.pkg.v3.traceutil.Assumptions]
 theorem traceutil.Trace.Step.wp_proof : traceutil.Trace.Step.spec (GF := GF) (hG := hG) := by
   intro t e msg fields
   wp_start as ⟨Ht, Hf⟩
+  imod machineClockLb_min with #Hmclk
   iunfold traceutil.ownTrace at Ht
   icases Ht with ⟨%v, %ss, Ht, Hfs, Hss, Hcap, Hsf, %He, #Hlz⟩
   wp_auto
   cases hd : v.stepDisabled'
   · wp_auto
-    wp_apply time.wp_Now as %now -
+    wp_apply (time.wp_Now _) $$ [$Hmclk] as %now -
     wp_apply wp_slice_literal (V := traceutil.step)
       [({ time' := now, msg' := msg, fields' := fields, isSubTraceStart' := false, isSubTraceEnd' := false } : traceutil.step)]
     isplitr

@@ -23,6 +23,7 @@ open Iris Iris.BI Iris.ProofMode
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [HasExt clockExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
@@ -34,9 +35,10 @@ theorem rate.Limiter.Reserve.wp_proof
     rate.Limiter.Reserve.spec (GF := GF) (hG := hG) := by
   intro rl
   wp_start as #Hl
+  imod machineClockLb_min with #Hmclk
   iapply wp_fupd
   wp_auto
-  wp_apply wp_Now as %now -
+  wp_apply (wp_Now _) $$ [$Hmclk] as %now -
   wp_method_call
   wp_call
   wp_auto

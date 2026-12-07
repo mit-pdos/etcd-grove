@@ -53,7 +53,7 @@ open Iris Iris.BI Iris.ProofMode Iris.ProgramLogic Iris.Std Robustness NetFsUdp 
 open go_etcd_io.raft.v3 kvraft
 open raft_kvreconf (bootVoters)
 
-attribute [local instance] kvraftUdpExts kvraftUdpExtsSemantics kvraftUdpExtsInterp kvraftUdpExtsCrashInterp kvraftUdpExts_hasReflect
+attribute [local instance] kvraftUdpExts kvraftUdpExtsSemantics kvraftUdpExtsInterp kvraftUdpExtsCrashInterp kvraftUdpExts_hasReflect kvraftUdpExts_hasClock
   kvraftUdpExts_hasNet kvraftUdpExts_hasFs kvraftUdpExts_hasUdp GooseGlobalGS.gooseInvGS kdStorageModel
 
 /-! ## The bridge, over `[netExt, fsExt, udpExt]` (as `Net.robust_of_netFsBoot`) -/
@@ -173,8 +173,8 @@ theorem robust_of_netFsUdpBoot [lctx : GoLocalContext] (addrs : List GoString)
     fun _ m hm => List.mem_append_right _ (List.mem_of_getElem? hm)
   have H := goose_dist_mixed_crash_adequacy_below (GF := GF) (n + 1) threads crashing stable g
     (fun _ v => v = #()) (fun _ p h => intoVal_ne_PanicV () p h.symm)
-    ⟨hig.1, trivial, hig.2.2.1, trivial, trivial⟩
-    (fun m hm => ⟨trivial, (hil m hm).2.1, trivial, trivial, trivial⟩) (fun i L => crashPreU crashing i L) ?_ ?_
+    ⟨hig.1, trivial, hig.2.2.1, trivial, trivial, trivial⟩
+    (fun m hm => ⟨trivial, (hil m hm).2.1, trivial, trivial, trivial, trivial⟩) (fun i L => crashPreU crashing i L) ?_ ?_
     n κs c hsteps (Nat.lt_succ_self n) (fun m hm => (hfresh m hm).2.2) i tp σ hi
   · exact ⟨H.2.1 e he, H.2.2 e he⟩
   · intro G HN

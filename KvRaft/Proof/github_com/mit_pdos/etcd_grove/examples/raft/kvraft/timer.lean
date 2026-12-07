@@ -27,7 +27,7 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.raft.kvraft.Assu
 variable [raft_sem : go_etcd_io.raft.v3.Assumptions]
 variable [net_sem : net.Assumptions]
 
-theorem timer.wp_proof :
+theorem timer.wp_proof [HasExt clockExt] :
     timer.spec (GF := GF) (hG := hG) := by
   intro d
   wp_start

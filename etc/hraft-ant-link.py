@@ -93,7 +93,7 @@ def generate():
         t = open(lk, encoding="utf-8").read()
         mod = hl.module_of(lk)
         ens = "EtcdGrove." if re.search(r"^namespace EtcdGrove\b", t, re.M) else ""
-        for m in re.finditer(r"^theorem\s+(\S+)\s*:\s*(\S+)\.spec\b", t, re.M):
+        for m in re.finditer(r"^theorem\s+(\S+)(?:\s*\[[^\]]*\])*\s*:\s*(\S+)\.spec\b", t, re.M):
             spec = m.group(2)
             r = (mod, "_root_.Perennial." + ens + m.group(1))
             if spec.startswith("_root_.Perennial."):
@@ -186,7 +186,11 @@ def main():
         for e in errors:
             print(e, file=sys.stderr)
         sys.exit(1)
-    sys.stdout.write(out)
+    # the extensions the applied results need (`etc/link_exts.py`: the clock's, through raft's timers)
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import link_exts  # noqa: E402
+    import proof_roots  # noqa: E402
+    sys.stdout.write(link_exts.add_ext_binders(out, ROOT, proof_roots.PERENNIAL))
 
 
 if __name__ == "__main__":

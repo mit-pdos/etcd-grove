@@ -57,7 +57,7 @@ variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.etcd.compacted.Assumptions]
 
 set_option maxHeartbeats 800000 in
-theorem Main.wp_proof [HasExt reflectExt]
+theorem Main.wp_proof [HasExt clockExt] [HasExt reflectExt]
     (wp_NewNop : zap.NewNop.spec (GF := GF) (hG := hG))
     (wp_StartPeriodicServer : etcdstart.StartPeriodicServer.spec (GF := GF) (hG := hG))
     (wp_Serve : etcdstart.Serve.spec (GF := GF) (hG := hG))
@@ -112,9 +112,9 @@ theorem Main.wp_proof [HasExt reflectExt]
   -- the ghost state `NewServer` takes (`alloc1`)
   have hblen0 : boot.length = 1 := by rw [Hbf.boot.1]; rfl
   imod (etcdstart.alloc1_falseW hne id ctxs boot Hbf (putgetcDir id) (dirOne_member id _)
-      (by omega) (by omega) (cmp := true)) $$ Hmarsh
+      (by omega) (by omega)) $$ Hmarsh
     with ⟨%γ, %ρ, %E₀, %Φs, %γn, #Hpin, %Hal, Hmb, #Hnet, Hetcd⟩
-  obtain ⟨hvs, hrule, hboot, hγn1, hγn2, hlog, -, hkr⟩ := Hal
+  obtain ⟨hvs, hrule, hboot, hγn1, hγn2, hlog, hkr⟩ := Hal
   have hblen : (LogEntry.toEntries boot 0).length ≤ 2 ^ 60 := by
     simp [LogEntry.toEntries, hblen0]
   -- `StartPeriodicServer("putgetc", "127.0.0.1:23801", clientAddr, period, lg)` (periodic mode,

@@ -54,7 +54,7 @@ theorem mem_hdrSet (hs : List (GoString × GoString)) (k v : GoString) (kv : GoS
   · exact Or.inr (List.mem_singleton.1 h)
 
 set_option maxHeartbeats 4000000 in
-theorem downgradeEnabledHandler.ServeHTTP.wp_proof
+theorem downgradeEnabledHandler.ServeHTTP.wp_proof [HasExt clockExt]
     (hRespHeader : http.RespHeader_spec (GF := GF))
     (hHeaderSet : http.HeaderSet_spec (GF := GF))
     (hError : ∀ H : http.HttpNet GF, http.Error_spec H)

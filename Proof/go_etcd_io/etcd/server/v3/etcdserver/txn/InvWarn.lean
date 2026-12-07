@@ -166,8 +166,9 @@ theorem txnRespShow_of_rd (resp : Loc) : roTxnRespRd (GF := GF) resp ⊢ txnResp
   iapply txnRespShow_of_roOps resp sl ps $$ Hr Hs Hps
 
 /-- A range's response of a transaction, read-only. -/
-theorem roOpRd_of_responseOpIs (skip : Bool) (p : Loc) (o : OpFull) (res : TxnOpResult) :
-    responseOpIs (GF := GF) skip p (.get o) res ⊢ roOpRd p := by
+theorem roOpRd_of_responseOpIs (skip : Bool) (s0 : List EtcdKv) (rv : w64) (s : List EtcdKv) (p : Loc)
+    (o : OpFull) (res : TxnOpResult) :
+    responseOpIs (GF := GF) skip s0 rv s p (.get o) res ⊢ roOpRd p := by
   cases res with
   | range sel n =>
     unfold responseOpIs
@@ -191,24 +192,24 @@ theorem roOpRd_of_responseOpIs (skip : Bool) (p : Loc) (o : OpFull) (res : TxnOp
   | txn ok rs => unfold responseOpIs; iintro #⟨-, %u, %w, %r, -, H⟩; iexfalso; iexact H
 
 /-- The responses of gets, read-only. -/
-theorem roOps_of_responseOpsIs (skip : Bool) :
-    ∀ (ps : List Loc) (ops : List TxnOp) (rs : List TxnOpResult), ops.all opIsGet = true →
-      responseOpsIs (GF := GF) skip ps ops rs ⊢ [∗list] p ∈ ps, roOpRd p
-  | [], [], [], _ => by iintro -; iapply BigSepL.bigSepL_nil.2; itrivial
-  | p :: ps, op :: ops, r :: rs, h => by
+theorem roOps_of_responseOpsIs (skip : Bool) (s0 : List EtcdKv) (rv : w64) :
+    ∀ (s : List EtcdKv) (ps : List Loc) (ops : List TxnOp) (rs : List TxnOpResult), ops.all opIsGet = true →
+      responseOpsIs (GF := GF) skip s0 rv s ps ops rs ⊢ [∗list] p ∈ ps, roOpRd p
+  | _, [], [], [], _ => by iintro -; iapply BigSepL.bigSepL_nil.2; itrivial
+  | s, p :: ps, op :: ops, r :: rs, h => by
     simp only [List.all_cons, Bool.and_eq_true] at h
     unfold responseOpsIs
     iintro ⟨Hp, H⟩
     iapply BigSepL.bigSepL_cons.2
     isplitl [Hp]
     · cases op with
-      | get o => iapply roOpRd_of_responseOpIs skip p o r $$ Hp
+      | get o => iapply roOpRd_of_responseOpIs skip s0 rv s p o r $$ Hp
       | _ => simp [opIsGet] at h
-    · iapply roOps_of_responseOpsIs skip ps ops rs h.2 $$ H
-  | [], [], _ :: _, _ => by unfold responseOpsIs; iintro H; iexfalso; iexact H
-  | [], _ :: _, _, _ => by unfold responseOpsIs; iintro H; iexfalso; iexact H
-  | _ :: _, [], _, _ => by unfold responseOpsIs; iintro H; iexfalso; iexact H
-  | _ :: _, _ :: _, [], _ => by unfold responseOpsIs; iintro H; iexfalso; iexact H
+    · iapply roOps_of_responseOpsIs skip s0 rv _ ps ops rs h.2 $$ H
+  | _, [], [], _ :: _, _ => by unfold responseOpsIs; iintro H; iexfalso; iexact H
+  | _, [], _ :: _, _, _ => by unfold responseOpsIs; iintro H; iexfalso; iexact H
+  | _, _ :: _, [], _, _ => by unfold responseOpsIs; iintro H; iexfalso; iexact H
+  | _, _ :: _, _ :: _, [], _ => by unfold responseOpsIs; iintro H; iexfalso; iexact H
 
 /-- The skeletons of gets, made read-only (their `ResponseRange` still `nil`). -/
 theorem roOps_of_opsSkel (s0 : List EtcdKv) :
@@ -238,9 +239,9 @@ theorem roOps_of_opsSkel (s0 : List EtcdKv) :
   | _ :: _, [], _ => by unfold opsSkel; iintro H; iexfalso; iexact H
 
 /-- **A read-only transaction's response**, read-only. -/
-theorem roTxnRespRd_of (skip : Bool) (resp : Loc) (rev : w64) (t : TxnModel) (ok : Bool)
-    (rs : List TxnOpResult) (hro : txnReadonly t = true) :
-    txnResponseIs (GF := GF) skip resp rev t ok rs ⊢ roTxnRespRd resp := by
+theorem roTxnRespRd_of (skip : Bool) (rv : w64) (s : List EtcdKv) (resp : Loc) (rev : w64) (t : TxnModel)
+    (ok : Bool) (rs : List TxnOpResult) (hro : txnReadonly t = true) :
+    txnResponseIs (GF := GF) skip rv s resp rev t ok rs ⊢ roTxnRespRd resp := by
   unfold txnResponseIs txnRespFieldsIs respsIs
   iintro #⟨%Hn, %h, #Hh, %Hhn, #Hrev, #Hok, %sl, %ps, #Hr, #Hs, #Hops⟩
   iunfold roTxnRespRd
@@ -254,20 +255,20 @@ theorem roTxnRespRd_of (skip : Bool) (resp : Loc) (rev : w64) (t : TxnModel) (ok
   have hb : (t.branch ok).all opIsGet = true := by
     simp only [txnReadonly, List.all_append, Bool.and_eq_true] at hro
     cases ok <;> simp [TxnModel.branch, hro.1, hro.2]
-  iapply roOps_of_responseOpsIs skip ps _ rs hb $$ Hops
+  iapply roOps_of_responseOpsIs skip s rv s ps _ rs hb $$ Hops
 
 /-- A partly filled read-only transaction's responses: the ranges before the `n`-th answered
 (`responseOpsIs`), the others' skeletons (`opsSkel`), made read-only. -/
-theorem roOps_split (skip : Bool) (s0 : List EtcdKv) (ps : List Loc) (ops : List TxnOp)
-    (rs : List TxnOpResult) (n : Nat) (hg : ops.all opIsGet = true) :
-    responseOpsIs (GF := GF) skip (ps.take n) (ops.take n) rs ⊢
+theorem roOps_split (skip : Bool) (s0 : List EtcdKv) (rv : w64) (s : List EtcdKv) (ps : List Loc)
+    (ops : List TxnOp) (rs : List TxnOpResult) (n : Nat) (hg : ops.all opIsGet = true) :
+    responseOpsIs (GF := GF) skip s0 rv s (ps.take n) (ops.take n) rs ⊢
       opsSkel s0 (ps.drop n) (ops.drop n) -∗ |==> [∗list] p ∈ ps, roOpRd p := by
   iintro #Hd Hs
   have hg1 : (ops.take n).all opIsGet = true := by
     rw [List.all_eq_true] at hg ⊢; intro x hx; exact hg x (List.mem_of_mem_take hx)
   have hg2 : (ops.drop n).all opIsGet = true := by
     rw [List.all_eq_true] at hg ⊢; intro x hx; exact hg x (List.mem_of_mem_drop hx)
-  ihave H1 := roOps_of_responseOpsIs skip _ _ rs hg1 $$ Hd
+  ihave H1 := roOps_of_responseOpsIs skip s0 rv s _ _ rs hg1 $$ Hd
   imod roOps_of_opsSkel s0 _ _ hg2 $$ Hs with H2
   have hsplit : (([∗list] p ∈ ps.take n, roOpRd (GF := GF) p) ∗
       ([∗list] p ∈ ps.drop n, roOpRd (GF := GF) p)) ⊢ [∗list] p ∈ ps, roOpRd p := by

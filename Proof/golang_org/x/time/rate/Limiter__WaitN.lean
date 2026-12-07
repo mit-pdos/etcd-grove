@@ -25,6 +25,7 @@ open Iris Iris.BI Iris.ProofMode golang_org.x.time
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [HasExt clockExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
@@ -36,8 +37,9 @@ theorem rate.Limiter.WaitN.wp_proof
     rate.Limiter.WaitN.spec (GF := GF) (hG := hG) := by
   intro rl c cd n
   wp_start as ⟨#Hl, #Hc⟩
+  imod machineClockLb_min with #Hmclk
   wp_auto
-  wp_apply wp_Now as %now -
+  wp_apply (wp_Now _) $$ [$Hmclk] as %now -
   wp_apply wp_wait $$ [$Hpkg $Hl $Hc] as %err -
   · iunfold rate.newTimerOk
     iintro %d

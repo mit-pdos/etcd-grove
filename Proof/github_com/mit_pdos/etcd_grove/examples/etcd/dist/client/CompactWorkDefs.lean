@@ -23,8 +23,8 @@ with the whole-KV facts restricted to its prefix and its history:
   the state's history extends the caller's bound `l0` and the start's, keeps the discipline, and the fired key
   `k` reads `v`.
 
-**The share** (what the start supplies; global): `compactShare eps`: a view `Γ` with auth off, in compaction
-mode at retention `1` (`Γ.kv.cmp`, `Γ.kv.cret`), every endpoint serving a member of it (`membersAt`), the KV
+**The share** (what the start supplies; global): `compactShare eps`: a view `Γ` with auth off, at retention `1`
+(`Γ.kv.cret`), every endpoint serving a member of it (`membersAt`), the KV
 invariant at the cluster's raft names (`kvInv`, a revision the cluster reached bounds a later read's,
 `kvPfx_seen`), the prefix `cw/` owned under `cwOk` from a start state of revision at least `1`, and the owner's
 half at `[]`.
@@ -398,7 +398,7 @@ variable {GF : BundledGFunctors} [Gg : GooseGlobalGS .hasLC GF] [π : NetProtoGS
 /-- **compact's orchestrator share at the endpoints `eps`** (`RunCompact.spec`'s; see the file header). -/
 def compactShare (eps : List GoString) : IProp GF :=
   iprop(∃ (Γ : DistView) (γr : ServerRaftNames) (γ γh : GName) (σ₀ : KVState),
-    ⌜Γ.auth = false ∧ Γ.kv.cmp = true ∧ Γ.kv.cret = 1 ∧ 1 ≤ σ₀.rev⌝ ∗ membersAt eps Γ ∗
+    ⌜Γ.auth = false ∧ Γ.kv.cret = 1 ∧ 1 ≤ σ₀.rev⌝ ∗ membersAt eps Γ ∗
     kvInv γr Γ.kv ∗ kvPfxH Γ.kv compactPfx γ cwOk γh σ₀ ∗
     ghostVar γ (1 : Qp).half ([] : List EtcdKv))
 

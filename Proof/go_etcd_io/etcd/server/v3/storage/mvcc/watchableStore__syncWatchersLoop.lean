@@ -25,6 +25,7 @@ open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3.storage.mvcc
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [HasExt clockExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
@@ -40,6 +41,7 @@ theorem mvcc.watchableStore.syncWatchersLoop.wp_proof
     mvcc.watchableStore.syncWatchersLoop.spec (GF := GF) (hG := hG) := by
   intro s st γ
   wp_start as ⟨#Hws, HR, Hdone⟩
+  imod machineClockLb_min with #Hmclk
   ihave #Hws0 := Hws
   iunfold mvcc.isWatchableStore at Hws0
   iNamedSuffix Hws0 "W"
@@ -74,7 +76,7 @@ theorem mvcc.watchableStore.syncWatchersLoop.wp_proof
   obtain ⟨Hset, Hsrb, Hurst⟩ := HsetR
   iunfold mvcc.watchStoreBody at HP
   iNamed HP
-  wp_apply time.wp_Now as %tm -
+  wp_apply (time.wp_Now _) $$ [$Hmclk] as %tm -
   (try wp_auto)
   wp_apply hSize $$ [$Hunsynced] as ⟨Hunsynced, %Hsz⟩
   (try wp_auto)
@@ -92,7 +94,7 @@ theorem mvcc.watchableStore.syncWatchersLoop.wp_proof
     wp_apply hSync $$ [$Hws $HR] as %n HR
     (try wp_auto)
     wp_join_done
-  wp_apply +noauto time.wp_Since as %d -
+  wp_apply +noauto (time.wp_Since _) $$ [$Hmclk] as %d -
   wp_auto_lc 2
   wp_apply hDelay as %r %Hr
   wp_apply hReset $$ [$Ht]

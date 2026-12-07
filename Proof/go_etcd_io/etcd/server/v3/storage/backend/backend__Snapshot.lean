@@ -305,7 +305,7 @@ private theorem bbolt.snapGlue_TxSizeRo (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsS
     iapply HΦ; iexact Hl
 
 /-- `b.Snapshot()`: see the file header. -/
-theorem backend.backend.Snapshot.wp_proof
+theorem backend.backend.Snapshot.wp_proof [HasExt clockExt]
     (hCommit : backend.batchTxBuffered.Commit.specCnt (GF := GF) (hG := hG))
     (hBegin : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
 , bbolt.DB.Begin.spec (GF := GF) (hG := hG))
@@ -327,6 +327,7 @@ theorem backend.backend.Snapshot.wp_proof
   replace hSize := bbolt.snapGlue_TxSizeRo hSize
   intro hTB γ P W Pk b qo R Q
   wp_start as ⟨#Hb, Hopen, Hwb, Htok, Hrd, HR, #Hwand⟩
+  imod machineClockLb_min with #Hmclk
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
   ihave #Hw : obsWand γ P W Pk R Q $$ []
@@ -424,7 +425,7 @@ theorem backend.backend.Snapshot.wp_proof
       as ⟨%d, warningTimeout, %Hd⟩
     · iexists _; iframe warningTimeout; ipureintro; omega
     · iexists _; iframe warningTimeout; ipureintro; omega
-    wp_apply hNow as %st -
+    wp_apply (hNow _) $$ [$Hmclk] as %st -
     wp_apply (lc := 2) hNewTicker d as %tk %tch %γt #Htk
     · ipureintro; exact Hd
     ihave #Htk' := Htk
@@ -447,7 +448,7 @@ theorem backend.backend.Snapshot.wp_proof
       inext
       iintro %tm0 -
       wp_auto_lc 2
-      wp_apply hSince as %dur -
+      wp_apply (hSince _) $$ [$Hmclk] as %dur -
       wp_apply hDuration as %f1 -
       wp_apply hInt64 as %f2 -
       wp_apply hBytes as %str -
@@ -472,7 +473,7 @@ theorem backend.backend.Snapshot.wp_proof
       iapply broadcast_chan_receive _ _ _ _ _ $$ HscU
       iintro ⟨-, -⟩
       try wp_auto
-      wp_apply hSince as %dur -
+      wp_apply (hSince _) $$ [$Hmclk] as %dur -
       wp_apply hSeconds as %secs -
       try wp_auto
       wp_apply Hsst

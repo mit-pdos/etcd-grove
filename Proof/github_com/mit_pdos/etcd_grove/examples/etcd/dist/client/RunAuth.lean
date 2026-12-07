@@ -120,7 +120,8 @@ theorem RunAuth.wp_proof
   ihave %Hok := addrOk_of_leaseMembers Γ addrs $$ Hms
   ihave #Hmem := membersAt_of_leaseMembers Γ addrs $$ Hms
   -- the history invariant, over the boot state (no event)
-  imod (akHist_alloc Γ.kv σ0 (stateHistOk_of_changes_nil σ0 hσ0)) $$ HkV with #Hhist
+  imod (akHist_alloc Γ.kv σ0 (stateHistOk_of_changes_nil σ0 hσ0) (changesOnce_of_nil _ hσ0)) $$ HkV
+    with #Hhist
   -- `a0, au := eps[0], eps[1%k]`
   have hkl : uint.nat eps.len = addrs.length := by word
   have hk63 : addrs.length < 2 ^ 63 := by word

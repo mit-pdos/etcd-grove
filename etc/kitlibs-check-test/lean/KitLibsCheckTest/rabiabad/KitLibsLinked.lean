@@ -44,7 +44,7 @@ axiom getEnvInt_ax : ∀ (s : GoString),
     {{ (⌜True⌝ : IProp GF) }} (App (Val (@! rabia.internal.config.getEnvInt)) (Val #s)) {{ (x : w64), RET #x; True }}
 end
 
-attribute [local instance] netExts netExtsSemantics netExtsInterp netExts_hasNet
+attribute [local instance] netExts netExtsSemantics netExtsInterp netExts_hasNet netExts_hasClock
 
 /-- The non-vacuity instance (the file header). -/
 theorem kitLibs_nonvacuity : kitLibs.premise := by

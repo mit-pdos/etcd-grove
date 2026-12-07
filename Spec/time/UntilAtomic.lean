@@ -1,11 +1,11 @@
 /-
-`time.Until(t)` (`time/time.go`) as a clock read with a linearization point (etcd-grove#90, S5 stage
-A; `notes/lease-timing-s5.md` §10-§11), in the shape of S2's `time.Until.spec` (Perennial branch
-`lease-clock/2026-12-06`, 195c7a6bd) with the read's atomic update of `time.Now.atomicSpec`
-(`Spec/time/NowAtomic.lean`): Go's `Until` reads the clock once (`runtimeNano()`, or `Now()` when `t`
-has no monotonic reading or in a `synctest` bubble), and for a `t` with a monotonic reading the
-result is `subMono(t.ext, runtimeNano() − startNano)`. Interim: an axiom
-(`Proof/time/UntilAtomicInterim.lean`) until S2 (with S3's drift step) proves it. Lean-first.
+`time.Until(t)` (`time/time.go`) as a clock read with a linearization point (etcd-grove#90, S5;
+`notes/lease-timing-s5.md` §10-§12): S2's `time.Until.spec` (Perennial branch `lease-clock/2026-12-06`,
+195c7a6bd) with the read's atomic update of `time.Now.atomicSpec` (`Spec/time/NowAtomic.lean`): Go's
+`Until` reads the clock once (`runtimeNano()`, or `Now()` when `t` has no monotonic reading or in a
+`synctest` bubble, which the model has not), and for a `t` with a monotonic reading the result is
+`subMono(t.ext, runtimeNano() − startNano)`. Proved (`Proof/time/UntilAtomic.lean`) over the atomic
+forms of its callees. Lean-first.
 -/
 module
 
@@ -23,6 +23,7 @@ open Iris Iris.BI Clock
 
 section spec
 variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [HasExt clockExt]
 variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
@@ -38,7 +39,7 @@ abbrev time.Until.atomicSpec : Prop :=
   {{ (d : w64), RET #d;
       ∃ (mono s : w64) (τ' : Rat) (n : Nat), Q τ' n mono ∗ machineClockLb mono ∗
         ⌜sint.Z r ≤ sint.Z mono⌝ ∗ globalAddr time.startNano ↦□ s ∗
-        ⌜t.hasMono = true → d = subMonoOf t.ext' (nanoOf mono - s)⌝ }}
+        ⌜t.hasMono = true → d = time.subMonoOf t.ext' (time.nanoOf mono - s)⌝ }}
 
 end spec
 

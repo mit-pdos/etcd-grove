@@ -47,7 +47,7 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode Net NetFs Robustness
 
 namespace github_com.mit_pdos.etcd_grove.examples.net.echo
 
-attribute [local instance] kvraftExts kvraftExtsSemantics kvraftExtsInterp kvraftExtsCrashInterp kvraftExts_hasReflect
+attribute [local instance] kvraftExts kvraftExtsSemantics kvraftExtsInterp kvraftExtsCrashInterp kvraftExts_hasReflect kvraftExts_hasClock
   kvraftExts_hasNet kvraftExts_hasFs GooseGlobalGS.gooseInvGS
 
 /-- A command's boot program over `[netExt, fsExt]` (`TopLevelDefs.lean`'s `boot`, which is over

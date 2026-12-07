@@ -60,10 +60,10 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.cache.v3.Assumptions]
 
 /-- `New(client, prefix, opts...)` (`Spec/go_etcd_io/etcd/cache/v3/New.lean`). -/
-theorem cache_New [HasExt reflectExt] : New.spec (GF := GF) (hG := hG) := wp_New
+theorem cache_New [HasExt clockExt] [HasExt reflectExt] : New.spec (GF := GF) (hG := hG) := wp_New
 
 /-- `c.Get(ctx, key, opts...)` (`Spec/go_etcd_io/etcd/cache/v3/Cache__Get.lean`). -/
-theorem cache_Get : Cache.Get.spec (GF := GF) (hG := hG) := Cache.wp_Get
+theorem cache_Get [HasExt clockExt] : Cache.Get.spec (GF := GF) (hG := hG) := Cache.wp_Get
 
 /-- `c.Watch(ctx, key, opts...)` (`Spec/go_etcd_io/etcd/cache/v3/Cache__Watch.lean`). -/
 theorem cache_Watch : Cache.Watch.spec (GF := GF) (hG := hG) := Cache.wp_Watch
@@ -112,7 +112,7 @@ theorem cache_Watch_delivery (pfx key rangeEnd : GoString) (sr : w64) (L : List 
     ipureintro; exact H
 
 /-- `c.WaitForRevision(ctx, rev)`. -/
-theorem cache_WaitForRevision : Cache.WaitForRevision.spec (GF := GF) (hG := hG) :=
+theorem cache_WaitForRevision [HasExt clockExt] : Cache.WaitForRevision.spec (GF := GF) (hG := hG) :=
   Cache.wp_WaitForRevision
 
 /-- `c.WaitForNextResync(ctx)`. -/
@@ -148,7 +148,7 @@ variable [cache_sem : go_etcd_io.etcd.cache.v3.Assumptions]
 (`newCacheResult`) at the clients' model of etcd over its KV state (`client.etcdModelOfKV γ`, with
 the adapter's invariant `kmInv γ`, `client.kmInv_alloc` from the KV state's half): the cache's
 `Get`s and `Watch`es then speak of etcd's KV state. -/
-theorem cache_end_to_end_client [HasExt reflectExt] (cl w api : Loc) (γ : client.KMNames) (dup : Bool)
+theorem cache_end_to_end_client [HasExt clockExt] [HasExt reflectExt] (cl w api : Loc) (γ : client.KMNames) (dup : Bool)
     (pfx : GoString) (hp : pfx ≠ [])
     (hpl : pfx.length ≤ 2 ^ 28) (sl : GoSlice)
     (gs : List (Config → Config)) :
@@ -179,7 +179,7 @@ for the client `clientv3.New(cfg)` returns (`isNewClient cl [ep] V`, `client_New
 its `KV` a client of the KV `γ.kv` from the members' registrations at `ep` (`client.isKv_of_regs`),
 its `Watcher` etcd's client watcher, a client watcher of `γ.kv` (`isNewClient_watcher`, given the
 watch server's facts at `ep`, `watchAddrFacts V`, at `γ.kv`'s state, `V.kst`). -/
-theorem cache_end_to_end_new [HasExt reflectExt] [_root_.Perennial.errors.Assumptions] [_root_.Perennial.fmt.Assumptions]
+theorem cache_end_to_end_new [HasExt clockExt] [HasExt reflectExt] [_root_.Perennial.errors.Assumptions] [_root_.Perennial.fmt.Assumptions]
     [go_etcd_io.etcd.api.v3.v3rpc.rpctypes.Assumptions]
     [mvcc_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
     (hAs : _root_.Perennial.errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty) (cl : Loc) (ep : GoString) (V : client.WEnv GF)
@@ -236,7 +236,7 @@ at `addr` (`kvRegs`, the server's request names' read names `γr`), and the watc
 packages' facts `watchAddrFacts` lists beyond the stream's. With `clientv3.New`'s result at `addr`
 these are what `cache_end_to_end_new` takes (and `isServerRead`, `sortNamesOk`, `kvAnyAu`). Under
 `grpcRepliesFit` (`grpc.start'`'s, 2026-10-31). -/
-theorem etcd_cache_served [HasExt reflectExt] [mvcc_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
+theorem etcd_cache_served [HasExt clockExt] [HasExt reflectExt] [mvcc_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
     (V : client.WEnv GF) (addr : GoString)
     (gs q p pw s : Loc) (lis : GoInterface) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (wl : Option KVWl)
     (cid mid n : w64) (il im iu ims is : GoFunc) (svcs : List GoString)

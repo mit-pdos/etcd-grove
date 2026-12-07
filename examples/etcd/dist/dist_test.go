@@ -162,7 +162,8 @@ func TestWellFormed(t *testing.T) {
 			t.Errorf("member %s's id %x refused", m.Name, id)
 		}
 	}
-	// the token provider only with the compactor off
+	// the token provider beside either compactor (the cmp removal's Stage B, 2026-12-06; until then
+	// only with the compactor off)
 	au := []Workload{{Kind: deployment.Auth}}
 	d, err := RandomDeployment("wf", 3, addr, au, testNodes(au))
 	if err != nil {
@@ -170,12 +171,12 @@ func TestWellFormed(t *testing.T) {
 	}
 	bad = d
 	bad.Cfg.CompactorMode, bad.Cfg.Retention = deployment.CompactorRevision, 10
-	if WellFormed(bad) == nil {
-		t.Error("the token provider beside a revision compactor passed")
+	if err := WellFormed(bad); err != nil {
+		t.Errorf("the token provider beside a revision compactor failed: %v", err)
 	}
 	bad.Cfg.CompactorMode, bad.Cfg.Retention = deployment.CompactorPeriodic, int64(time.Second)
-	if WellFormed(bad) == nil {
-		t.Error("the token provider beside a periodic compactor passed")
+	if err := WellFormed(bad); err != nil {
+		t.Errorf("the token provider beside a periodic compactor failed: %v", err)
 	}
 	// the client machines: their number, their addresses
 	kv := []Workload{{Kind: deployment.KV, Clients: 2, Ops: 3}}

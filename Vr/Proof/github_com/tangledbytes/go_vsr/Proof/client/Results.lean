@@ -44,7 +44,7 @@ variable [sort.Assumptions]
 
 theorem client.New.wp : client.New.spec (GF := GF) (hG := hG) :=
   client.New.wp_proof ipv4port.IPv4Port.FromHostPort.wp ipv4port.ByLess.sorter.wp queue.New.wp
-theorem client.Client.Request.wp
+theorem client.Client.Request.wp [HasExt clockExt]
     (wp_TCP_Send : network.TCP.Send.spec (GF := GF) (hG := hG))
     (wp_ToWriter : ∀ _jc : models_lab.jsoncodec.JsonCodec GF,
       events.Event.ToWriter.spec (GF := GF) (hG := hG)) :
@@ -54,7 +54,7 @@ theorem client.Client.Submit.wp
     (wp_Logger_Error : log.slog.Logger.Error.spec (GF := GF) (hG := hG)) :
     client.Client.Submit.spec (GF := GF) (hG := hG) :=
   client.Client.Submit.wp_proof wp_Logger_Error queue.Queue.Push.wp
-theorem client.Client.Run.wp
+theorem client.Client.Run.wp [HasExt clockExt]
     (wp_TCP_Send : network.TCP.Send.spec (GF := GF) (hG := hG))
     (wp_ToWriter : ∀ _jc : models_lab.jsoncodec.JsonCodec GF,
       events.Event.ToWriter.spec (GF := GF) (hG := hG))

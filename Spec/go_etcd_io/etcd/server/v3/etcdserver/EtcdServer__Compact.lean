@@ -7,6 +7,7 @@ module
 public import Proof.go_opentelemetry_io.otel.trace.Defs
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvProposer
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ReqOn
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ReadOn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.CompactMode
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.CompactReq
 public import Proof.context.LibKeys
@@ -48,13 +49,16 @@ sets `Physical`; the physical wait, `Physc` and `ForceCommit`, is the gRPC calle
 yet) at a revision the KV has reached (`kvRevLb`: the apply's `store.Compact` needs it, M2's review
 round 1, S2-3; since the client's `kv.Compact`, 2026-10-31, the cluster's bound in place of the
 store's own certificate `srvRevLb`, weaker: a client's comes from another member's reply, the
-compactor's permit gives the store's, `kvRevLb_of_srvRevLb`), on a server in compaction
-mode (`isServerReq` with `⌜E.cmp = true⌝`: the KV invariant admits the compaction entry in the
-cluster's compaction mode, S2-1; M2's apply side, item 15, 2026-10-31: until then the compaction
-mode's own view, `isServerReqC`; the readers' names the request path's, `ρ.rd`, F5-2: the
-proposal's reached revision from the certificates `isServerRead` reaches. Go serves a client's
-`Compact` RPC with the auto-compactor off too; such a server's invariant admits no compaction entry,
-so a client compaction at an off server stays outside the model, review round 2's S-6): it proposes the
+compactor's permit gives the store's, `kvRevLb_of_srvRevLb`), on any server, **in the environment's
+auth mode** (`isServerReqM E.authOn`, `isServerReadM E.authOn`: the `cmp` removal's Stage B,
+2026-12-06, so that the compactor runs with auth on; until then the mode-off views `isServerReq`,
+`isServerRead`. No token premise: `processInternalRaftRequestOnce` reads the context's token, which
+`libCtxOk` says is some token, whatever it is; with auth on the compaction is proposed under
+`reqPropOkOn`'s compaction form, which reads no principal; the
+KV invariant admits the compaction entry at any mode since the `cmp` removal's Stage B, 2026-12-06:
+until then `⌜E.cmp = true⌝`, S2-1, and a client compaction at a server of mode `false` stayed
+outside the model, review round 2's S-6; the readers' names the request path's, `ρ.rd`, F5-2: the
+proposal's reached revision from the certificates `isServerRead` reaches): it proposes the
 compaction through raft and returns `compactOutIs`, under a context carrying no trace (`traceutil.ctxTraceIs ctx
 none`: `traceutil.EnsureTrace` reads `ctx.Value(TraceKey{})` and writes to a trace it finds; M2's
 freeze repair, `notes/decisions.md`, "The compactor's contract after the freeze"),
@@ -84,7 +88,7 @@ abbrev EtcdServer.Compact.spec : Prop :=
   -- item 35) a revision past `0`
   1 ≤ r →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-      isServerReq s E ρ ∗ ⌜E.cmp = true⌝ ∗ isServerRead s E ρ.rd ∗ srvLeadTimeReader s ∗
+      isServerReqM E.authOn s E ρ ∗ isServerReadM E.authOn s E ρ.rd ∗ srvLeadTimeReader s ∗
       srvLgReader s ∗ E.RD ∗
       mvcc.api.mvccReaders E.γ 1 ∗ idCred ρ.ids 1 ∗
       context.isContext ctx cd ∗ context.libCtxOk ctx ∗ trace.spanCtxOk ctx ∗ traceutil.ctxTraceIs ctx none ∗

@@ -27,7 +27,7 @@ open Iris Iris.BI Net
 
 namespace github_com.mit_pdos.etcd_grove.examples.net.httpdriver
 
-attribute [local instance] netExts netExtsSemantics netExtsInterp netExts_hasNet
+attribute [local instance] netExts netExtsSemantics netExtsInterp netExts_hasNet netExts_hasClock
 
 /-- The boot program of a command: run its package's initializer `init`, then call its `main`
 (as goose calls a function: resolve it, then apply it). -/

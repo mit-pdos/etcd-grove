@@ -51,7 +51,7 @@ namespace Net
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Robustness NetFs
 
 attribute [local instance] kvraftExts kvraftExtsSemantics kvraftExtsInterp kvraftExtsCrashInterp
-  kvraftExts_hasNet kvraftExts_hasFs GooseGlobalGS.gooseInvGS
+  kvraftExts_hasNet kvraftExts_hasFs GooseGlobalGS.gooseInvGS kvraftExts_hasClock
 
 section bridge
 variable [GoGlobalContext] {GF : BundledGFunctors} [hPre : GooseGpreS GF]
@@ -192,8 +192,8 @@ theorem robust_of_netFsBoot [lctx : GoLocalContext] (addrs : List GoString)
   have hfst : ∀ (k : Nat) (m : Expr × state), stable[k]? = some m → m ∈ crashing ++ stable :=
     fun _ m hm => List.mem_append_right _ (List.mem_of_getElem? hm)
   have H := goose_dist_mixed_crash_adequacy (GF := GF) (n + 1) (n + 2) crashing stable g
-    (fun _ v => v = #()) (fun _ p h => intoVal_ne_PanicV () p h.symm) ⟨Hconns, trivial, trivial, trivial⟩
-    (fun m hm => ⟨trivial, Hfs m hm, trivial, trivial⟩) (fun i L => crashPre crashing i L) ?_ ?_
+    (fun _ v => v = #()) (fun _ p h => intoVal_ne_PanicV () p h.symm) ⟨Hconns, trivial, trivial, trivial, trivial⟩
+    (fun m hm => ⟨trivial, Hfs m hm, trivial, trivial, trivial⟩) (fun i L => crashPre crashing i L) ?_ ?_
     n κs c hsteps.nsteps (Nat.lt_succ_self n) (fun m hm => (hfresh m hm).2.2)
     (DistCrashThreadsBelow.of_single (distInit_threads hfresh)) i tp σ hi
   · exact ⟨H.2.1 e he, H.2.2 e he⟩

@@ -61,19 +61,19 @@ variable [NaInvG GF]
 
 /-- **`MainChecked`, the program's entry point, does not panic** (`MainLinked.lean`'s
 `k8s_all.wp_MainChecked`). -/
-theorem k8s_all_MainChecked [HasExt reflectExt] :
+theorem k8s_all_MainChecked [HasExt clockExt] [HasExt reflectExt] :
     k8s_all.MainChecked.spec (GF := GF) (hG := hG) :=
   k8s_all.wp_MainChecked
 
 /-- **`Main` does not panic** (`MainLinked.lean`'s `k8s_all.wp_Main`). -/
-theorem k8s_all_Main [HasExt reflectExt] :
+theorem k8s_all_Main [HasExt clockExt] [HasExt reflectExt] :
     k8s_all.Main.spec (GF := GF) (hG := hG) :=
   k8s_all.wp_Main
 
 end results
 
 section adequacy
-attribute [local instance] etcdNetExts etcdNetExtsSemantics etcdNetExtsInterp etcdNetExts_hasIdIssue etcdNetExts_hasReflect
+attribute [local instance] etcdNetExts etcdNetExtsSemantics etcdNetExtsInterp etcdNetExts_hasIdIssue etcdNetExts_hasReflect etcdNetExts_hasClock
   etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSem etcdFsSemOk
 variable [go_gctx : GoGlobalContext]
 

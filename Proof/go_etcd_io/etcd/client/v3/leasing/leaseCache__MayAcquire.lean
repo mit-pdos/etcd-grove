@@ -18,6 +18,7 @@ open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.client.v3.leasing go_etcd_io.et
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [HasExt clockExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [EM : EtcdModel GF]
@@ -27,6 +28,7 @@ variable [package_sem : go_etcd_io.etcd.client.v3.leasing.Assumptions]
 theorem leaseCache.MayAcquire.wp_proof : leaseCache.MayAcquire.spec (GF := GF) (hG := hG) := by
   intro lc γ pfx X Qr key
   wp_start as ⟨#Hlc, Hrd, #Hpeek⟩
+  imod machineClockLb_min with #Hmclk
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
   unfold leaseCacheReader
@@ -57,7 +59,7 @@ theorem leaseCache.MayAcquire.wp_proof : leaseCache.MayAcquire.spec (GF := GF) (
   | some t =>
     simp only [Option.isSome_some]
     wp_auto
-    wp_apply time.wp_Since as %d -
+    wp_apply (time.wp_Since _) $$ [$Hmclk] as %d -
     iapply HΦ
     iframe
     iexists st

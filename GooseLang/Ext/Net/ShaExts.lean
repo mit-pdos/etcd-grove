@@ -11,6 +11,7 @@ and the machines' ghost state `netDistGF`. Until 2026-12-01 swiftpaxos's kit's `
 module
 
 public import Perennial.GooseLang.Ext.Reflect.Specs
+public import Perennial.GooseLang.Ext.Clock.Specs
 public import GooseLang.Ext.Net.Adequacy
 public import GooseLang.Ext.Net.Proto
 public import Perennial.GooseLang.Ext.Sha256.Specs
@@ -31,17 +32,17 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net
 
 /-- The extensions of the machines: TCP, and SHA-256 with `sha256NoCollisionFilter`. Last, Go's reflection (`reflectExt`, stateless: it steps only on
 `internal/reflectcore`'s primitive calls), as for every Go program. -/
-@[reducible] def netShaExts : GooseExts := ⟨[netExt, sha256Ext sha256NoCollisionFilter, reflectExt]⟩
+@[reducible] def netShaExts : GooseExts := ⟨[netExt, sha256Ext sha256NoCollisionFilter, reflectExt, clockExt]⟩
 
 /-- The semantics of `netShaExts`. -/
 @[reducible] def netShaExtsSemantics : @GooseSemantics netShaExts :=
   letI := netShaExts
-  ⟨(net_semantics, sha256_semantics sha256NoCollisionFilter, reflect_semantics, ⟨⟩)⟩
+  ⟨(net_semantics, sha256_semantics sha256NoCollisionFilter, reflect_semantics, clock_semantics, ⟨⟩)⟩
 
 /-- The ghost state of `netShaExts`. -/
 @[reducible] def netShaExtsInterp : @GooseInterp netShaExts :=
   letI := netShaExts
-  ⟨(net_interp, sha256_interp sha256NoCollisionFilter, reflect_interp, ⟨⟩)⟩
+  ⟨(net_interp, sha256_interp sha256NoCollisionFilter, reflect_interp, clock_interp, ⟨⟩)⟩
 
 set_option linter.defProp false in
 /-- `netShaExts` has the TCP extension. -/
@@ -71,12 +72,20 @@ set_option linter.defProp false in
   letI := netShaExts; letI := netShaExtsSemantics; letI := netShaExtsInterp
   { registered := rfl, sem_eq := rfl, interp_eq := rfl }
 
+set_option linter.defProp false in
+/-- The programs have the clock extension (`clockExt`, Perennial's: the machines' monotonic
+clocks, which `time.now` reads; by computation). -/
+@[reducible] def netShaExts_hasClock :
+    @HasExt netShaExts netShaExtsSemantics netShaExtsInterp clockExt _ _ :=
+  letI := netShaExts; letI := netShaExtsSemantics; letI := netShaExtsInterp
+  { registered := rfl, sem_eq := rfl, interp_eq := rfl }
+
 /-- Collision resistance holds of the filter (Perennial's). -/
 theorem netSha_noCollision : Sha256NoCollision sha256NoCollisionFilter :=
   sha256NoCollisionFilter_noCollision
 
 section gf
-attribute [local instance] netShaExts netShaExtsSemantics netShaExtsInterp netShaExts_hasReflect
+attribute [local instance] netShaExts netShaExtsSemantics netShaExtsInterp netShaExts_hasReflect netShaExts_hasClock
 
 /-- The ghost state of a machine of the deployment (the lab's `netDistGF`): remote's `remoteGF`
 (`Net`'s `netGF` with iris-lean's non-atomic invariants at slot 8, which remote's `Check` needs,
@@ -100,7 +109,7 @@ instance netShaGpreS : GooseGpreS netDistGF where
   goose_preG_iris := ⟨⟨⟨1, rfl⟩, ⟨2, rfl⟩, ⟨3, rfl⟩⟩, ⟨⟨4, rfl⟩⟩⟩
   goose_preG_heap := ⟨⟨5, rfl⟩⟩
   goose_preG_proph := ⟨⟨⟨6, rfl⟩⟩⟩
-  goosePreGExts := (⟨allGOfSlot 0 rfl⟩, allGOfSlot 0 rfl, (), PUnit.unit)
+  goosePreGExts := (⟨allGOfSlot 0 rfl⟩, allGOfSlot 0 rfl, (), (allGOfSlot 0 rfl), PUnit.unit)
   goose_preG_go_state := ⟨@GhostVarG.mk _ _ ⟨7, rfl⟩⟩
   goosePreGAllG := allGOfSlot 0 rfl
 

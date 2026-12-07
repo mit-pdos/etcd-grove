@@ -24,6 +24,7 @@ open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.api.v3
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [HasExt clockExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
@@ -36,6 +37,7 @@ theorem lessor.sendKeepAliveLoop.wp_proof
     lessor.sendKeepAliveLoop.spec (GF := GF) (hG := hG) := by
   intro l addr st γ Up Md Dn cd L
   wp_start as ⟨Hl0, #Hl, #Hst, #Hz, Htok⟩
+  imod machineClockLb_min with #Hmclk
   iunfold lessorAt at Hl
   icases Hl with ⟨%dc, %γd, %sc, %scd, %lg, %d, %γr, #Hdc, #Hdcu, #Hsc, ⟨#Hscc, #HscO⟩, #Hlg, #Hlgok, #Hd,
     #Hrem, #Hmu, #Honce⟩
@@ -51,7 +53,7 @@ theorem lessor.sendKeepAliveLoop.wp_proof
   · iexists L; iframe
   wp_for IH
   (try wp_auto)
-  wp_apply time.wp_Now as %now -
+  wp_apply (time.wp_Now _) $$ [$Hmclk] as %now -
   (try wp_auto)
   wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, Hinv⟩
   iunfold lessorInv at Hinv

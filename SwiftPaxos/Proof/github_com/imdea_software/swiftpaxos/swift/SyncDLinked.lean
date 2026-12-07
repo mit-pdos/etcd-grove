@@ -25,7 +25,7 @@ namespace Perennial.github_com.imdea_software.swiftpaxos
 open Iris Iris.BI Iris.ProgramLogic Net Dsv
 
 attribute [local instance] netShaExts netShaExtsSemantics netShaExtsInterp
-  GooseGlobalGS.gooseInvGS netShaExts_has netShaExts_hasSha256
+  GooseGlobalGS.gooseInvGS netShaExts_has netShaExts_hasSha256 netShaExts_hasClock
 
 section link
 variable [go_gctx : GoGlobalContext]
@@ -36,7 +36,7 @@ variable [swift.Assumptions] [replica.Assumptions] [github_com.orcaman.concurren
   [github_com.emirpasic.gods.maps.treemap.Assumptions]
 
 /-- **`handleSync` at the descriptors' state** (see the file header). -/
-theorem swift.Replica.wp_handleSyncD (γ : sp.Names) (γc γm : GName) (rp : Loc) (x : swift.RunX)
+theorem swift.Replica.wp_handleSyncD [HasExt clockExt] (γ : sp.Names) (γc γm : GName) (rp : Loc) (x : swift.RunX)
     (wp_NRC : swift.NewReplyChan.specIH (hG := hG))
     -- OPEN (sv-swb, task 4): a committed command's descriptor (`*syncEntry`)
     (wp_getCD : swift.Replica.getCmdDesc.syncSpecI (hG := hG) (swift.descEpS γ γc γm x rp) γ
@@ -52,7 +52,7 @@ theorem swift.Replica.wp_handleSyncD (γ : sp.Names) (γc γm : GName) (rp : Loc
     (swift.Replica.stopDescs.wp_specI γ x rp) wp_getCD
 
 /-- **`handleNewLeaderAckNs` at the descriptors' state** (see the file header). -/
-theorem swift.Replica.wp_handleNewLeaderAckNsD (γ : sp.Names) (γc γm : GName) (rp : Loc)
+theorem swift.Replica.wp_handleNewLeaderAckNsD [HasExt clockExt] (γ : sp.Names) (γc γm : GName) (rp : Loc)
     (x : swift.RunX) (wp_NRC : swift.NewReplyChan.specIH (hG := hG))
     (wp_getCD : swift.Replica.getCmdDesc.syncSpecI (hG := hG) (swift.descEpS γ γc γm x rp) γ
       x.syncN.γcl x.syncN.γdl rp x.N)

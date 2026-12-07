@@ -812,10 +812,10 @@ theorem noAuthEnable_sub (c₀ : w64) {A B : List EntryModel} (hs : ∀ m ∈ A,
 
 /-- **A plain log has no `AuthEnable`** (`plainLogM`: a plain request is of a proposer's kind
 `putgetKind`, the others a compaction, a grant or a revocation). -/
-theorem noAuthEnable_of_plainLogM (c₀ : w64) {cmp : Bool} {lm : lease.Mode} (A : List EntryModel)
-    (h : plainLogM cmp lm A) : noAuthEnable c₀ A := by
+theorem noAuthEnable_of_plainLogM (c₀ : w64) {lm : lease.Mode} (A : List EntryModel)
+    (h : plainLogM lm A) : noAuthEnable c₀ A := by
   intro m hm rq ht hd hdec _ hk
-  rcases h m hm ht hd rq hdec with hp | ⟨-, hc⟩ | ⟨-, hg⟩ | ⟨-, hr⟩
+  rcases h m hm ht hd rq hdec with hp | hc | ⟨-, hg⟩ | ⟨-, hr⟩
   · have h2 := hp.2; rw [hk] at h2; simp [putgetKind] at h2
   · have h2 := hc.1.1; rw [hk] at h2; cases h2
   · have h2 := hg.1; rw [hk] at h2; cases h2

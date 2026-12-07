@@ -4,7 +4,7 @@
 
 **Two statements** (`notes/etcd-dist-plan.md` §11-§15): `etcd_robust.spec` (`etcd_safe`, with crashes)
 and `etcd_robust_nocrash.spec` (`etcd_safe_nocrash`, no machine crashing), both over the fixed bundle
-`etcdNetExts` (`[idIssueExt, fsExt, netExt, reflectExt]`, each extension's own semantics, `etcdNetExtsReal`),
+`etcdNetExts` (`[idIssueExt, fsExt, netExt, reflectExt, clockExt]`, each extension's own semantics, `etcdNetExtsReal`),
 for the executions that satisfy etcd's environment assumptions (`RobustWithAssumption etcdEnvAssumption`,
 below). **The covered executions exclude a WAL or bbolt file (or any file) reaching ext4's 16 TiB limit.**
 Not proved yet.
@@ -112,7 +112,7 @@ namespace etcd_dist
 open Robustness go_etcd_io.raft.v3
 
 attribute [local instance] etcdNetExts etcdNetExtsReal etcdNetExtsInterp etcdNetExtsReal_hasIdIssue
-  etcdNetExtsReal_hasFs etcdNetExtsReal_hasNet
+  etcdNetExtsReal_hasFs etcdNetExtsReal_hasNet etcdNetExtsReal_hasClock
 
 /-- **`etcd_safe`** (see the file header): every deployment of an etcd cluster on machines that may
 crash and restart, and of its checking clients on machines that never crash (each workload an

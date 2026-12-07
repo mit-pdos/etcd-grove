@@ -45,7 +45,7 @@ namespace Perennial.github_com.imdea_software.swiftpaxos
 open Iris Iris.BI Iris.ProgramLogic Net Dsv
 
 attribute [local instance] netShaExts netShaExtsSemantics netShaExtsInterp
-  GooseGlobalGS.gooseInvGS netShaExts_has netShaExts_hasSha256
+  GooseGlobalGS.gooseInvGS netShaExts_has netShaExts_hasSha256 netShaExts_hasClock
 
 section helpers
 variable [go_gctx : GoGlobalContext]
@@ -68,7 +68,7 @@ epoch's states, instantiated with the descriptors' state in SyncDLinked.lean): t
 `EpR`, the halted one `EpH`, the new one `EpS`, the stopped descriptors' `DF`, with their
 hypotheses (`replyChan.stop`, `stopDescs`, `EpS_start`, `getCmdDesc.syncSpecI`); every other
 callee linked. -/
-theorem swift.Replica.wp_handleSync (γ : sp.Names) (γc γm : GName) (rp : Loc) (x : swift.RunX)
+theorem swift.Replica.wp_handleSync [HasExt clockExt] (γ : sp.Names) (γc γm : GName) (rp : Loc) (x : swift.RunX)
     (EpR EpH : GMap swift.CommandId Loc → IProp netDistGF)
     (EpS : sp.SyncMsg → List sp.CmdId → IProp netDistGF) (DF : Nat → Loc → IProp netDistGF)
     (PS : Nat → GMap GoString GoInterface → IProp netDistGF)
@@ -101,7 +101,7 @@ theorem swift.Replica.wp_handleSync (γ : sp.Names) (γc γm : GName) (rp : Loc)
     (fun γ γc γm γl x c => sp.cmdIs_wf (γ := γ) (γc := γc) (γm := γm) (γl := γl) x c)
 
 /-- `wp_handleSync` with the run loop's own reader (`specIR`, round 25 SW4). -/
-theorem swift.Replica.wp_handleSyncR (γ : sp.Names) (γc γm : GName) (rp : Loc) (x : swift.RunX)
+theorem swift.Replica.wp_handleSyncR [HasExt clockExt] (γ : sp.Names) (γc γm : GName) (rp : Loc) (x : swift.RunX)
     (EpR EpH : GMap swift.CommandId Loc → IProp netDistGF)
     (EpS : sp.SyncMsg → List sp.CmdId → IProp netDistGF) (DF : Nat → Loc → IProp netDistGF)
     (PS : Nat → GMap GoString GoInterface → IProp netDistGF)
@@ -136,7 +136,7 @@ theorem swift.Replica.wp_handleSyncR (γ : sp.Names) (γc γm : GName) (rp : Loc
 /-- **`handleNewLeaderAckNs`, linked** (over the linked `handleSync`): the same hypotheses, and
 `MSync`'s marshaling `hmarsh` (round 18: proved, `swift.MSync.marshal_proofG` at the link's
 codec, MarshalSync.lean; the send is `SendToAllP`'s). -/
-theorem swift.Replica.wp_handleNewLeaderAckNs (γ : sp.Names) (γc γm : GName) (rp : Loc)
+theorem swift.Replica.wp_handleNewLeaderAckNs [HasExt clockExt] (γ : sp.Names) (γc γm : GName) (rp : Loc)
     (x : swift.RunX) (EpR EpH : GMap swift.CommandId Loc → IProp netDistGF)
     (EpS : sp.SyncMsg → List sp.CmdId → IProp netDistGF) (DF : Nat → Loc → IProp netDistGF)
     (PS : Nat → GMap GoString GoInterface → IProp netDistGF)

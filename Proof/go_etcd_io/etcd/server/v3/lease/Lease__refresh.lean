@@ -22,6 +22,7 @@ open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3.lease lease
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [HasExt clockExt]
 variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
@@ -41,9 +42,9 @@ theorem lease.Lease.refresh.wp_proof
   ihave #Htime : isPkgInit (PROP := IProp GF) pkg_id.time $$ []
   · iPkgInit
   -- the clock read: the caller's update, and the reading noted
-  imod Clock.machineClockLb_min with #Hmin
-  wp_apply (hNow Clock.clockMinReading
-      (fun τ' n mono => iprop(Q τ' n mono ∗ Clock.machineReadingAt n (mono, τ'))))
+  imod machineClockLb_min with #Hmin
+  wp_apply (hNow clockMinReading
+      (fun τ' n mono => iprop(Q τ' n mono ∗ machineReadingAt n (mono, τ'))))
       $$ [$Htime $Hmin HAU] as %now ⟨%mono, %s, %τ', %n, ⟨HQ, #Hn⟩, #Hlb, -, #Hs, -⟩
   · iunfold Clock.readAU
     iintro %mono %τ' %n %Hr #Hn Hprev Ho

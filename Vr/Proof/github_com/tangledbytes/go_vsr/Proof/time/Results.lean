@@ -26,16 +26,16 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : G
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
 variable [package_sem : time.Assumptions]
 
-theorem time.NewReal.wp : time.NewReal.spec (GF := GF) (hG := hG) := time.NewReal.wp_proof
+theorem time.NewReal.wp [HasExt clockExt] : time.NewReal.spec (GF := GF) (hG := hG) := time.NewReal.wp_proof
 /-- Unprovable as stated: `#(methods time.Time.ty "Now" #t)` has no semantics (an interface
 type's method value is not defined; the code calls `MethodResolve time.Time.ty "Now" #t`, which
 steps to the dynamic type's method). Proved in the code's form: `time.wp_Now_resolve`. -/
-theorem time.Time.Now.wp : time.Time.Now.spec (GF := GF) (hG := hG) := fun t ht => time.wp_Now_resolve t ht
-theorem time.NewTimer.wp : time.NewTimer.spec (GF := GF) (hG := hG) := time.NewTimer.wp_proof
-theorem time.Timer.Reset.wp : time.Timer.Reset.spec (GF := GF) (hG := hG) := time.Timer.Reset.wp_proof
-theorem time.Timer.Done.wp : time.Timer.Done.spec (GF := GF) (hG := hG) := time.Timer.Done.wp_proof
-theorem time.Timer.SetState.wp : time.Timer.SetState.spec (GF := GF) (hG := hG) := time.Timer.SetState.wp_proof
-theorem time.Timer.State.wp : time.Timer.State.spec (GF := GF) (hG := hG) := time.Timer.State.wp_proof
+theorem time.Time.Now.wp [HasExt clockExt] : time.Time.Now.spec (GF := GF) (hG := hG) := fun t ht => time.wp_Now_resolve t ht
+theorem time.NewTimer.wp [HasExt clockExt] : time.NewTimer.spec (GF := GF) (hG := hG) := time.NewTimer.wp_proof
+theorem time.Timer.Reset.wp [HasExt clockExt] : time.Timer.Reset.spec (GF := GF) (hG := hG) := time.Timer.Reset.wp_proof
+theorem time.Timer.Done.wp [HasExt clockExt] : time.Timer.Done.spec (GF := GF) (hG := hG) := time.Timer.Done.wp_proof
+theorem time.Timer.SetState.wp [HasExt clockExt] : time.Timer.SetState.spec (GF := GF) (hG := hG) := time.Timer.SetState.wp_proof
+theorem time.Timer.State.wp [HasExt clockExt] : time.Timer.State.spec (GF := GF) (hG := hG) := time.Timer.State.wp_proof
 
 end results
 

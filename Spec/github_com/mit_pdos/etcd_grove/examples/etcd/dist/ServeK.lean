@@ -19,7 +19,7 @@ S0's draft (`notes/etcd-dist-restart-axioms.md` §2) except:
 post. On success (`err = nil`) at auth off it gives back the right to stop the gRPC server it returns (`G gs E`) and
 the member's right to stop its etcd server (`srvStopRight s E ρ.rd.raft.raft ρ mid dd`), which `memberUpL` holds and
 `Serve_dist` consumes with it; at auth on it gives nothing (`memberUpOnL` holds no `srvStopRight`; review F3 of
-`notes/axiom-review/gracefulstop-dist.md`). The stop's scope (`E.authOn = false ∧ E.cmp = E₀.cmp`) is
+`notes/axiom-review/gracefulstop-dist.md`). The stop's scope (`E.authOn = false`) is
 `memberUp_stop`'s. `G gs E` is made from the gRPC run pool `memberUpL` holds (since #85 S3, 2026-12-05, built at
 `Start`; until then the raw stocks), which the peer server's routes borrow from too: the constraint on the stop this
 puts (it must drain the peer server) is `GracefulStopDist.lean`'s header.
@@ -76,7 +76,7 @@ abbrev serve_dist.spec (f : val) (G : Loc → apply.AEnv GF → IProp GF) : Prop
   {{ (gs : Loc) (err : GoInterface), RET (PairV #gs #err);
       ⌜err ≠ GoInterface.nil⌝ ∨
       ⌜err = GoInterface.nil⌝ ∗ (if Γ.auth then True else ∃ (E : apply.AEnv GF) (dd : GoString),
-        ⌜E.authOn = false ∧ E.cmp = E₀.cmp⌝ ∗ G gs E ∗ srvStopRight s E ρ.rd.raft.raft ρ mid dd) }}
+        ⌜E.authOn = false⌝ ∗ G gs E ∗ srvStopRight s E ρ.rd.raft.raft ρ mid dd) }}
 
 end spec
 

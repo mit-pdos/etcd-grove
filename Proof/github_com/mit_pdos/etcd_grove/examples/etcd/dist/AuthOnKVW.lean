@@ -127,8 +127,8 @@ theorem writeGrantGL_G (γk : KVNames) (Gb : apply.HeaderModel → IProp GF) (rq
 theorem writeGrantGL_kvCongr {γk γk' : KVNames} (h : kvCongr γk γk') (hh : γk.hist = γk'.hist)
     (Gb : apply.HeaderModel → IProp GF) (rq₀ : apply.IRRModel) (L₀ : List EntryModel)
     (σ : KVState) : writeGrantGL (GF := GF) γk Gb rq₀ L₀ σ = writeGrantGL γk' Gb rq₀ L₀ σ := by
-  have hlm : γk.lm = γk'.lm := h.2.2.2.2.2.2.2.2.2.1
-  have hrl : γk.rlog = γk'.rlog := h.2.2.2.2.2.2.2.1
+  have hlm : γk.lm = γk'.lm := h.2.2.2.2.2.2.2.2.1
+  have hrl : γk.rlog = γk'.rlog := h.2.2.2.2.2.2.1
   unfold writeGrantGL
   simp only [admStates_kvCongr h, authHistLb_hist hh, kvModel_kvCongr h, kvLeases_kvCongr h,
     grantedAt_kvCongr_eq h, hlm, hrl]
@@ -285,7 +285,7 @@ theorem etcdPutSpecVOn_M (hrb : receiptBound GF ≤ 2 ^ 62) (T : IProp GF) [Pers
   · iexact HF
   iexists Q
   isplitr
-  · ipureintro; rw [hk.2.2.2.2.2.2.2.2.2.1]; exact Hl
+  · ipureintro; rw [hk.2.2.2.2.2.2.2.2.1]; exact Hl
   isplitl [Hau]
   · unfold kvOpAuOnL
     iexists L₀

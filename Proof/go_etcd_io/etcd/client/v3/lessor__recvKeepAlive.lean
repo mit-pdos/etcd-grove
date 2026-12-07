@@ -25,6 +25,7 @@ open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.api.v3
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [HasExt clockExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
@@ -39,6 +40,7 @@ theorem lessor.recvKeepAlive.wp_proof
     lessor.recvKeepAlive.spec (GF := GF) (hG := hG) := by
   intro l addr resp m
   wp_start as ⟨#Hl, #Hresp⟩
+  imod machineClockLb_min with #Hmclk
   iunfold keepAliveRespMsg at Hresp
   icases Hresp with ⟨%Hnn, %h, #Hh, #Hid, #Httl⟩
   iunfold lessorAt at Hl
@@ -87,10 +89,10 @@ theorem lessor.recvKeepAlive.wp_proof
       icases Hka with ⟨%chsS, %ctxsS, %chs, %ctxs, %dl, %nk, %kd, %γkd, Hchs, Hchsl, Hchscap,
         Hctxs, Hctxsl, Hctxscap, %Hlen, Hdl, Hnk, #Hkd, Hpend, Htoks, #Hctxok, #Hpair⟩
       (try wp_auto)
-      wp_apply time.wp_Now as %t1 -
+      wp_apply (time.wp_Now _) $$ [$Hmclk] as %t1 -
       wp_apply time.Time.wp_Add as %t2 -
       (try wp_auto)
-      wp_apply time.wp_Now as %t3 -
+      wp_apply (time.wp_Now _) $$ [$Hmclk] as %t3 -
       wp_apply time.Time.wp_Add as %t4 -
       (try wp_auto)
       ihave %Hsll := ownSlice_len $$ Hchsl

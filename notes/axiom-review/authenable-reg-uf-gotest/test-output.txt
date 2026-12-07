@@ -1,0 +1,11 @@
+=== RUN   TestUnknownFieldsStable
+requests=4000 changed-after-handler=0
+--- PASS: TestUnknownFieldsStable (1.37s)
+=== RUN   TestUnknownFieldsStable
+requests=4000 changed-after-handler=0
+--- PASS: TestUnknownFieldsStable (1.21s)
+=== RUN   TestUnknownFieldsStable
+requests=4000 changed-after-handler=0
+--- PASS: TestUnknownFieldsStable (1.21s)
+PASS
+ok  	github.com/mit-pdos/etcd-grove/examples/axiomcx/authreg	4.919s

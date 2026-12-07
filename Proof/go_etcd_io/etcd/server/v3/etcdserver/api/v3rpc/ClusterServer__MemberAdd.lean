@@ -28,6 +28,7 @@ open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3.etcdserver.api
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [HasExt clockExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
@@ -149,6 +150,7 @@ theorem v3rpc.ClusterServer.MemberAdd.wp_proof
   intro p s cl E ctx cd tok r dq psl ps lrn Pin Pm Qm Qin n Hne Hplain
   wp_start as ⟨#Hcs, #Hh, #Hau, #Hlb, #Hctx, #Hlib, #HtokC, HRD, HPin, HPm, Hrp, Hps, Hrl, #Hnm,
     #Hmay, #Hconf⟩
+  imod machineClockLb_min with #Hmclk
   ihave #Hcs' := Hcs
   iunfold v3rpc.clusterServerIs at Hcs'
   icases Hcs' with ⟨#Hcl, #Hsv⟩
@@ -158,7 +160,7 @@ theorem v3rpc.ClusterServer.MemberAdd.wp_proof
   wp_apply (hURLs psl dq ps Hne Hplain) $$ [Hps] as %us %uvs ⟨Hps, Hus, %Huvs⟩
   · iframe #; iframe Hps
   (try wp_auto)
-  wp_apply time.wp_Now as %tv -
+  wp_apply (time.wp_Now _) $$ [$Hmclk] as %tv -
   (try wp_auto)
   iunfold v3rpc.newMemberOk at Hnm
   icases Hnm with ⟨#HnL, #HnM⟩

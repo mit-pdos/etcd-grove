@@ -20,6 +20,7 @@ open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.client.v3.leasing go_etcd_io.et
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [HasExt clockExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [EM : EtcdModel GF]
@@ -30,6 +31,7 @@ theorem leaseCache.clearOldRevokes.wp_proof :
     leaseCache.clearOldRevokes.spec (GF := GF) (hG := hG) := by
   intro lc γ pfx X ctx cs
   wp_start as ⟨#Hlc, #Hctx, #Hstep⟩
+  imod machineClockLb_min with #Hmclk
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
   unfold isLeaseCache
@@ -94,7 +96,7 @@ theorem leaseCache.clearOldRevokes.wp_proof :
       iNamed HP
       wp_auto
       wp_apply time.Time.wp_ptr_Add $$ [$lr] as %t1 lr
-      wp_apply time.wp_Since as %d -
+      wp_apply (time.wp_Since _) $$ [$Hmclk] as %d -
       wp_if_destruct
       · wp_apply wp_mapDelete $$ [$Hm] as Hm
         unfold forMapPostcondition

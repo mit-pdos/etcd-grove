@@ -190,6 +190,7 @@ theorem mabAcc_drop (ps : List Nat) (h : ps ≠ []) : (mabAcc ps).drop 1 = seqSt
 
 section proofs
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
+variable [HasExt clockExt]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics] [π : NetProtoGS]
 variable [raxos.replica.src.Assumptions] [raxos.proto.client.Assumptions]
@@ -261,6 +262,7 @@ theorem wp_updateEpochTime (wp_hasAllDecided : hasAllDecided_spec (GF := GF) (hG
     updateEpochTime_spec (GF := GF) (hG := hG) := by
   intro c k pr i rl slots
   wp_start as ⟨#Hc, %Hok, Hep, Hrl, Hsl⟩
+  imod machineClockLb_min with #Hmclk
   ihave #Hc2 := Hc
   iunfold sharedConsts at Hc2
   icases Hc2 with ⟨-, -, -, -, #Hlm, -, #Hepz, #Hn⟩
@@ -306,7 +308,7 @@ theorem wp_updateEpochTime (wp_hasAllDecided : hasAllDecided_spec (GF := GF) (hG
       "Het" ∷ pr.[Proxy, go!"epochTimes"] ↦ et ∗ "pr" ∷ pr_ptr ↦ pr ∗ "epoch" ∷ epoch_ptr ↦ ep) with [Hel Het pr epoch]
     as ⟨%s1, Hel, Het, pr, epoch⟩
   · repeat' (first | wp_auto | simp only [Hb, _root_.and_self, ↓reduceIte])
-    wp_apply time.wp_Now as %t -
+    wp_apply (time.wp_Now _) $$ [$Hmclk] as %t -
     repeat' (first | wp_auto | simp only [Hb, _root_.and_self, ↓reduceIte])
     isplitl []
     · itrivial
@@ -322,7 +324,7 @@ theorem wp_updateEpochTime (wp_hasAllDecided : hasAllDecided_spec (GF := GF) (hG
       iapply HΦ; iframe
       iunfold epochOwn; iexists et, _; iframe
     · repeat' (first | wp_auto | simp only [Hb, _root_.and_self, ↓reduceIte])
-      wp_apply time.wp_Now as %t -
+      wp_apply (time.wp_Now _) $$ [$Hmclk] as %t -
       repeat' (first | wp_auto | simp only [Hb, _root_.and_self, ↓reduceIte])
       ihave Hets := Hets $$ Hel
       iapply HΦ; iframe

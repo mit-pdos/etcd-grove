@@ -77,7 +77,7 @@ private theorem servedRegs_of_lease (m : lease.Mode) (hm : m ≠ .none) (c : GoS
   | revocable => exact .rfl
 
 set_option maxHeartbeats 1000000 in
-theorem StartMember.wp_proof [HasExt reflectExt]
+theorem StartMember.wp_proof [HasExt clockExt] [HasExt reflectExt]
     (wp_NewMember : etcdstart.NewMember.spec (GF := GF) (hG := hG))
     (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG))
     (wp_Listen : net.Listen.spec (GF := GF) (hG := hG))
@@ -88,7 +88,7 @@ theorem StartMember.wp_proof [HasExt reflectExt]
     (hP : mvcc.api.persistent.law (GF := GF)) (hR : mvcc.api.mvccState_reachable.law (GF := GF)) :
     StartMember.spec (GF := GF) (hG := hG) := by
   intro cfg N name peerAddr client peer cluster lg sl₁ sl₂ sl₃ ps bootLog ctxs dir id γ ρ E₀
-    Φs γn cmp lm Hcfg
+    Φs γn lm Hcfg
     Htb HLv Hrb48 HrbN HwbN hvs hrule hboot hblen Hγn1 Hγn2 Hdirok Hdir Hdirps HnL Hpf Hcf Hbuq Hrf Hdbo Hmux Hms
     HlP
   -- `Serve`'s thread bound, from the member's
@@ -98,8 +98,8 @@ theorem StartMember.wp_proof [HasExt reflectExt]
   -- (lease-mono3) the KV names' lease mode, out of the boot bundle (`kv_lease_served_watch`'s)
   iunfold memberBoot at Hmb
   icases Hmb with ⟨%Hp, Hmb⟩
-  have hm : ρ.rd.kv.lm = lm := lease.runCfg_lm Hp.2.2.2.2.2.2.2.2.2
-  ihave Hmb : memberBoot γ ctxs ρ E₀ Φs id cmp lm $$ [Hmb]
+  have hm : ρ.rd.kv.lm = lm := lease.runCfg_lm Hp.2.2.2.2.2.2.2
+  ihave Hmb : memberBoot γ ctxs ρ E₀ Φs id lm $$ [Hmb]
   · iunfold memberBoot; iframe; ipureintro; exact Hp
   -- the client address's listen right, out of the fresh bundle (to the client listener); the rest
   -- to `NewMember`
@@ -132,7 +132,7 @@ theorem StartMember.wp_proof [HasExt reflectExt]
   wp_apply (wp_NewMember N name peerAddr client cfg.Token' cfg.SnapCount' cfg.SnapCatchUp' peer
       cluster lg
       (GMap.insert cfg.Name3' sl₃ (GMap.insert cfg.Name2' sl₂ (GMap.insert cfg.Name1' sl₁ ∅)))
-      (initURLs3 cfg) (urlsOk cfg peerAddr client) ps bootLog ctxs dir id γ ρ E₀ Φs γn cmp lm
+      (initURLs3 cfg) (urlsOk cfg peerAddr client) ps bootLog ctxs dir id γ ρ E₀ Φs γn lm
       (by omega) Hrb48 HrbN HwbN hvs hrule hboot hblen Hγn1 Hγn2 Hdirok Hdir Hdirps
       ⟨rfl, rfl, ⟨_, _, _, rfl⟩, rfl⟩ Hpf Hcf
       (etcdstart.utf8Keys_insert _ _ _ Hcfg.utf3 (etcdstart.utf8Keys_insert _ _ _ Hcfg.utf2
@@ -337,6 +337,7 @@ theorem StartMember.wp_proof [HasExt reflectExt]
     ihave #Hwa := BigSepL.bigSepL_singleton.1 $$ Hsa
     try simp only [EtcdGrove.v3rpc.watchMethod, v3rpc.pbWatchRequestT, v3rpc.pbWatchResponseT]
     ihave #G1' := isGrpcRpc_mono _ _ _ _ (EtcdGrove.client.etcdPutSpecWl_none E _ cid mid) $$ G1
+    ihave #G3' := isGrpcRpc_mono _ _ _ _ (EtcdGrove.client.etcdDeleteSpecWl_none E _ cid mid) $$ G3
     ihave #G4' := isGrpcRpc_mono _ _ _ _ (EtcdGrove.client.etcdTxnSpecWl_none E _ _ cid mid) $$ G4
     imodintro
     iunfold memberRegs
@@ -353,8 +354,9 @@ theorem StartMember.wp_proof [HasExt reflectExt]
   isplitr; · ipureintro; rfl
   iexists E, γw, cid, mid
   ihave #HPut' := isGrpcRpc_mono _ _ _ _ (EtcdGrove.client.etcdPutSpecWl_none E _ cid mid) $$ HPut
+  ihave #HDel' := isGrpcRpc_mono _ _ _ _ (EtcdGrove.client.etcdDeleteSpecWl_none E _ cid mid) $$ HDel
   ihave #HTxn' := isGrpcRpc_mono _ _ _ _ (EtcdGrove.client.etcdTxnSpecWl_none E _ _ cid mid) $$ HTxn
-  iframe Hgo2 HPut' HRange HDel HTxn' HCmp Hctl
+  iframe Hgo2 HPut' HRange HDel' HTxn' HCmp Hctl
   iframe #
   isplitl []
   · ipureintro

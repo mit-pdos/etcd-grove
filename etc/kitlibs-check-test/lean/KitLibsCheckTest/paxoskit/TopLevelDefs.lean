@@ -35,7 +35,7 @@ open Iris Iris.BI Net
 
 namespace github_com.xiang90.paxos.examples.paxosnet
 
-attribute [local instance] netExts netExtsSemantics netExtsInterp netExts_hasNet
+attribute [local instance] netExts netExtsSemantics netExtsInterp netExts_hasNet netExts_hasClock
 
 /-- The boot program of a command: run its package's initializer `init`, then call its `main`. -/
 def boot [GoGlobalContext] (init : val) (main : GoString) : Expr :=

@@ -275,7 +275,7 @@ theorem leasehttp.intResp_size (i x t : w64) :
 set_option maxHeartbeats 4000000 in
 -- the keys' loop is proved by `leasehttp.wp_slice_for_range_ro`, at the `slice.forRange` it is about
 attribute [-instance] pure_wp_slice_for_range in
-theorem leasehttp.leaseHandler.ServeHTTP.wp_proof
+theorem leasehttp.leaseHandler.ServeHTTP.wp_proof [HasExt clockExt]
     (hRespHeader : http.RespHeader_spec (GF := GF))
     (hHeaderSet : http.HeaderSet_spec (GF := GF))
     (hError : ∀ H : http.HttpNet GF, http.Error_spec H)

@@ -34,7 +34,7 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.k8s.compactor.As
 theorem NewShared.wp_proof
     (wp_StartCompactorPerEndpoint : k8s.StartCompactorPerEndpoint.spec (GF := GF) (hG := hG)) :
     NewShared.spec (GF := GF) (hG := hG) := by
-  intro _ cl K γk γ hsame hcmp hcret
+  intro _ cl K γk γ hsame hcret
   wp_start as ⟨Hlt, #HK, #Hko, #Hwo, #Hsh, #Heps⟩
   ihave #Pe3 : isPkgInit (PROP := IProp GF) pkg_id.k8s_io.apiserver.pkg.storage.etcd3 $$ []
   · iPkgInit
@@ -44,7 +44,7 @@ theorem NewShared.wp_proof
   ihave #Hkr := k8s_dist.keyReadOk_of_cinvD γk γ $$ Hsh
   wp_auto
   wp_apply (wp_StartCompactorPerEndpoint cl K γk (k8s_dist.seenOkD γ) (fun _ => iprop(True)) _ hsame
-      hcmp hcret (by decide)) $$ [$Hlt] as %c ⟨Hlt, %cl', %γc, #Hc, #H0⟩
+      hcret (by decide)) $$ [$Hlt] as %c ⟨Hlt, %cl', %γc, #Hc, #H0⟩
   · iframe #
   (try wp_auto)
   iapply HΦ

@@ -55,6 +55,7 @@ open go_etcd_io.etcd.server.v3.etcdserver
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [HasExt clockExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
@@ -111,6 +112,7 @@ theorem store.GetList.wp_proof
   have hKind : go.IsStrictlyComparable _root_.Perennial.reflect.Kind.underlying w64 := wp_KindCompare
   intro _ Obj _ sp c L ci cd key opts lx rv0 cont0 rem0 k n sel emp Q P hQ hP hnr
   wp_start as ⟨#Hst, %Hpre, #Hsel, #Hlc, #Hrs, #Hctx, #Hce, #Hk8, #Hnd, Htt, %htb, Hlx, HQ, #HP⟩
+  imod machineClockLb_min with #Hmclk
   obtain ⟨hk, hkl, hrv, hmatch, hcont, hn63, hlim⟩ := Hpre
   ihave #Hst0 := Hst
   iunfold isStore at Hst
@@ -216,7 +218,7 @@ theorem store.GetList.wp_proof
   wp_apply (wp_ValidateListOptions Obj c.S (c.pathPrefix ++ k) c.vi opts n hcont hrv hmatch) $$ []
   · iframe #
   (try wp_auto)
-  wp_apply _root_.Perennial.time.wp_Now as %t0 -
+  wp_apply (_root_.Perennial.time.wp_Now _) $$ [$Hmclk] as %t0 -
   (try wp_auto)
   wp_bind (App (Val #af) _)
   ihave #Haf' := Haf
