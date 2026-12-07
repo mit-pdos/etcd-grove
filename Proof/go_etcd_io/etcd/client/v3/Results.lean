@@ -913,10 +913,10 @@ theorem readQ_of_ansM (on : Bool) (γr : ReadNames) (d : v3rpc.KVDep GF) (Q : KV
     (h : (d = .none ∧ Q = fun _ => iprop(True)) ∨ d = .read Q) :
     (if ser then iprop(True) else
       ∃ L : List EntryModel, srvRLogLb γr.raft L ∗ ⌜kvModel γr.kv L = log⌝ ∗
-        ⌜on = true → γr.kv.lm = .none → kvLeases γr.kv L = []⌝ ∗
+        ⌜γr.kv.lm = .none → kvLeases γr.kv L = []⌝ ∗
         □ v3rpc.rangeDepQM on γr.kv d L : IProp GF) ⊢
       (if ser then iprop(True) else
-        ∃ lt, ⌜on = false ∨ γr.kv.lm = .none → lt = []⌝ ∗ □ Q (kvStateOf log lt)) := by
+        ∃ lt, ⌜γr.kv.lm = .none → lt = []⌝ ∗ □ Q (kvStateOf log lt)) := by
   cases hs : ser
   · simp only [Bool.false_eq_true, ↓reduceIte]
     iintro ⟨%L, -, %HL, %Hg, #HQ⟩
@@ -925,27 +925,16 @@ theorem readQ_of_ansM (on : Bool) (γr : ReadNames) (d : v3rpc.KVDep GF) (Q : KV
       isplitl []
       · ipureintro; intro _; rfl
       iintro !>; itrivial
-    · cases on
-      · iexists []
-        isplitl []
-        · ipureintro; intro _; rfl
-        have hst : kvStM false γr.kv L = kvStateOf (kvModel γr.kv L) [] := rfl
-        simp only [v3rpc.rangeDepQM]
-        rw [hst, HL]
-        iintro !>
-        iexact HQ
-      · iexists kvLeases γr.kv L
-        isplitl []
-        · ipureintro
-          rintro (h | h)
-          · cases h
-          · exact Hg rfl h
-        have hst : kvStM true γr.kv L =
-            kvStateOf (kvModel γr.kv L) (kvLeases γr.kv L) := rfl
-        simp only [v3rpc.rangeDepQM]
-        rw [hst, HL]
-        iintro !>
-        iexact HQ
+    · -- (#90) both modes at the model's whole state
+      iexists kvLeases γr.kv L
+      isplitl []
+      · ipureintro; exact Hg
+      have hst : kvStM on γr.kv L =
+          kvStateOf (kvModel γr.kv L) (kvLeases γr.kv L) := rfl
+      simp only [v3rpc.rangeDepQM]
+      rw [hst, HL]
+      iintro !>
+      iexact HQ
   · simp only [↓reduceIte]; iintro -; itrivial
 
 /-- **A failed range's read facts as the client's** (k8s etcd3 7c-2 part 2, S7): the server's

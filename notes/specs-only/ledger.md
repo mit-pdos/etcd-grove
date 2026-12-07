@@ -8,6 +8,53 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-07: auth-off KV results at the full model state `kvModelSt` (leases included), not the lease-free `kvStOff`/`lt = []` (lease timing #90, the deposited-update design's `kvStOff` → `kvModelSt` switch; `specCanon` change set, the deposited-update item)
+
+- **Spec.** Three groups, the auth-off half of each taking auth-on's form.
+  - *The read side's state function* (`InvRequest.lean`, `read/Inv.lean`, `InvStart.lean`, `ReadOn.lean`): the
+    default `F` of `kvDep`, `regOk`, `isReadNotify`, `readInv`, `readCompose`, `isReadPre`, `isReadLoopPre` and
+    `srvStarted`, before `F := kvStOff γk` (`kvStateOf (kvModel γk L)`, no lease table), after `F := kvModelSt γk`
+    (`kvStateOf (kvModel γk L) (kvLeases γk L)`); `kvStM on γk`, before `kvStOff γk` at `false` and `kvModelSt γk`
+    at `true`, after `kvModelSt γk` at both. `kvStOff` is deleted.
+  - *The write side's result* (`reqPropOkW`, `InvRequest.lean`): a write's `Qr`, before
+    `fun L => □ Q (kvStateOf (kvModel γk L))` / `fun L => kvRes γc Q (kvStateOf (kvModel γk L))`, after the same
+    at `kvModelSt γk L`.
+  - *The lease-table guard of the success posts*: `EtcdServer.Put.spec`, `EtcdServer.DeleteRange.spec`,
+    `txnAppliedOk` (`EtcdServer.Txn.spec`'s, `InvRead.lean`), `v3rpc.putApplied`, `v3rpc.deleteApplied`,
+    `v3rpc.txnAppliedAns` (`ServerKV.lean`), and the client's `putReplied`, `deleteReplied`, `txnReplied`,
+    `rangeReplyOk`, `rangeErrReply` (`KVService.lean`): before `∃ lt, ⌜E.authOn = false ∨ lm = .none → lt = []⌝ ∗
+    Q (kvStateOf log lt)`, after `∃ lt, ⌜lm = .none → lt = []⌝ ∗ Q (kvStateOf log lt)` (auth-on's guard, which
+    `srvKVCoreM_leases_none` and `kv_read_logOn` now give in both modes).
+- **Defect.** In a cluster that grants leases (`γk.lg`, `lm ≠ .none`) the KV invariant's state is
+  `kvModelSt γk L`, whose lease table is the log's; the auth-off results were stated at the lease-free state, true
+  there only because no client could hold `etcdKV` beside the share invariant (`kvShareInv`, `kvSt_client_lg`):
+  every auth-off KV result in a granting cluster is vacuous. The deposited-update design (#90 7474529967) deletes the
+  share, so clients hold the KV half in every mode; their results must then be at the state their updates fire at,
+  which has the leases.
+- **Evidence.** `kvInv`'s `ghostVar γk.st ½ (kvModelSt γk L)` (`InvRequest.lean`); `kv_fire_reads`' and
+  `kv_prop_auW`'s off arms reach the lease-free state only through `kvModelSt_plain` at `γk.lg = false` and
+  `kvSt_client_lg` (vacuity) otherwise; auth on (`kvInvOn`, `kvStM true`) already states them at `kvModelSt`.
+- **Who loses what.** No client loses a guarantee it could use. At `lm = .none` (`γk.lg = false`) the two states
+  are equal (`kvModelSt_plain`: a plain `.none` log has the empty table) and the new guard still gives `lt = []`.
+  At `lm ≠ .none` with auth off the old posts said `lt = []`, which the new ones do not; but there the
+  preconditions asked a client update on `etcdKV`, which no client can hold (`kvSt_three_halves`), so the old posts
+  were vacuous. The text of the posts is weaker only there.
+- **Cone.** `defcone.py kvStOff kvStM` (this session's copy of the s5b script): the read side reaches `Serve_dist`
+  through `isReadNotify`'s default → `srvReadFieldsAt` → `isServerRead` → `memberUp`, `memberUpL` (`ServeDist.lean`,
+  `StartMemberDist.lean`, `GracefulStopDist.lean`, `NewServerDist.lean`, `ServeDistCanonical.lean`) and
+  `srvReadFieldsAtM` → `isServerReadM` → `memberUpOn`, `memberUpOnL`, `specCanon`, `srvBuiltG`, `specG_dist`,
+  `specGAt`, `specGAtA`, `srvPeerServeOk`, `carried` (`NewServerDist.lean`, `ServeDistR.lean`,
+  `NewPeerHandlerDist.lean`, the dist `TopLevelRobustness.lean`, `remoteWriters.lean`): the meaning of the member's
+  read notifier in `Serve_dist`'s premises changes (its deposits are read at `kvModelSt`). `defcone.py reqPropOkW
+  txnAppliedOk putApplied deleteApplied txnAppliedAns putReplied deleteReplied txnReplied rangeReplyOk
+  rangeErrReply`: no `Serve_dist` statement (the auth-on dist entries `KVPutOnDist`, `KVDeleteOnDist`,
+  `TxnCommitOnDist`, `CallDist` through `etcdPutSpecMW` and the like, whose `on = true` arm is unchanged). The view
+  specs `etcd*SpecV` already quantify the table (`∃ C lt, □ Q (kvStateOf C lt)`): unchanged. `specCanon` change set,
+  the deposited-update item.
+- **Change (before → after).** As above.
+- **Decision.** approved, #90 7475305595/7475910208 (the deposited-update design; this is its `kvStOff` →
+  `kvModelSt` switch).
+
 ## 2026-12-07: the latest-state KV triples' certificate and window premises are guarded by the claim (`¬ apply.claimSkips cl rq v3`): a skipped claimed revocation's certificate is unprovable with auth on (lease timing S5 stage B, the claim tie; closes the auth-on skip `sorry` of `EtcdServer__applyEntryNormal.lean`)
 
 - **Spec.** Four triples: `apply.Apply.kvSpecL` and `apply.uberKVC` (`apply/ApplyFnKVL.lean`),

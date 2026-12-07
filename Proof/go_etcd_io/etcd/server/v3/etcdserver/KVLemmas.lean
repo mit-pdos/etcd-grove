@@ -66,11 +66,17 @@ theorem kvModel_snoc_state (γk : KVNames) (L : List EntryModel) (e : EntryModel
     kvTable_base γk.c0 _ e rq ht hd hdec hidx]
   exact kvStateOf_backendLog _ rq _ (kvModel_ne_nil γk L h0)
 
+/-- **A plain committed log of the lease mode `none` has the empty lease table** (#90, 2026-12-07:
+`kvModelSt_plain`'s table, the guard `lm = .none → lt = []` with auth off). -/
+theorem kvLeases_plain_none (γk : KVNames) (L : List EntryModel) (h : plainLogM .none L) :
+    kvLeases γk L = [] := by
+  rw [kvLeases_offM γk L h, kvTableOf_plainM _ _ _ (claimMaskFrom_forall h (fun _ _ _ hd => absurd rfl hd))]
+
 /-- **A plain committed log's state has no lease** (unit T3, L3a). -/
 theorem kvModelSt_plain (γk : KVNames) (L : List EntryModel) (h : plainLogM .none L) :
     kvModelSt γk L = kvStateOf (kvModel γk L) := by
   unfold kvModelSt
-  rw [kvLeases_offM γk L h, kvTableOf_plainM _ _ _ (claimMaskFrom_forall h (fun _ _ _ hd => absurd rfl hd))]
+  rw [kvLeases_plain_none γk L h]
 
 /-- A write-free entry keeps the model's log. -/
 theorem kvModel_snoc_nonwrite (γk : KVNames) (L : List EntryModel) (e : EntryModel)
@@ -680,8 +686,6 @@ theorem kv_prop_auW (γ : ServerRaftNames) (γk : KVNames) (d : List w8) (rq : a
     icases Hacc with ⟨%σ, Hc, Hucl⟩
     iunfold etcdKV at Hc
     ihave %Hag := ghostVar_agree γk.st _ _ _ _ $$ Hσ Hc
-    -- (C): a client's half refutes a granting cluster
-    ihave %Hlg := kvSt_client_lg γk _ _ $$ Hso Hσ Hc
     isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
     imodintro
     iexists L
@@ -730,7 +734,7 @@ theorem kv_prop_auW (γ : ServerRaftNames) (γk : KVNames) (d : List w8) (rq : a
         exact kvInv_facts_snoc γ γk L e Hok hidx' (plainEntry_of_data _ d rq hed hdec hplain) (by omega)
       imodintro
       iintro !>
-      rw [← kvModelSt_plain γk L (KVNames.lm_of_lg_false Hlg ▸ Hok.1), Hag]
+      rw [Hag]
       iexact HQ
   · -- (D21 M6) a plain write, with its client's update fired at most once, the result left at
     -- its token
@@ -755,8 +759,6 @@ theorem kv_prop_auW (γ : ServerRaftNames) (γk : KVNames) (d : List w8) (rq : a
     icases Hacc with ⟨%σ, Hc, Hucl⟩
     iunfold etcdKV at Hc
     ihave %Hag := ghostVar_agree γk.st _ _ _ _ $$ Hσ Hc
-    -- (C): a client's half refutes a granting cluster
-    ihave %Hlg := kvSt_client_lg γk _ _ $$ Hso Hσ Hc
     isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
     imodintro
     iexists L
@@ -806,7 +808,7 @@ theorem kv_prop_auW (γ : ServerRaftNames) (γk : KVNames) (d : List w8) (rq : a
         exact kvInv_facts_snoc γ γk L e Hok hidx' (plainEntry_of_data _ d rq hed hdec hplain) (by omega)
       imodintro
       iintro !>
-      rw [← kvModelSt_plain γk L (KVNames.lm_of_lg_false Hlg ▸ Hok.1), Hag]
+      rw [Hag]
       iexact HQ
 
 /-- **A client's update refutes a granting cluster** (the `Serve_dist`-cone change 1 (a), 2026-12-07):
@@ -1085,8 +1087,8 @@ theorem kv_prop_au (γ : ServerRaftNames) (γk : KVNames) (d : List w8) (rq : ap
 /-- **A result predicate of the KV model of the log is one the server's two logs agree on**
 (2026-10-27): the KV invariant keeps the start's consistent index at most the start index
 (`kvModel_eqv`). -/
-theorem kv_qinv (γ : ServerRaftNames) (γk : KVNames) (Q : mvcc.Log → IProp GF) :
-    ⊢ kvInv (GF := GF) γ γk -∗ srvQInv γ (fun L => Q (kvModel γk L)) := by
+theorem kv_qinv (γ : ServerRaftNames) (γk : KVNames) (Q : KVState → IProp GF) :
+    ⊢ kvInv (GF := GF) γ γk -∗ srvQInv γ (fun L => Q (kvModelSt γk L)) := by
   iintro #Hinv
   iunfold srvQInv
   iintro !> %A %B %Hab #HA
@@ -1099,12 +1101,14 @@ theorem kv_qinv (γ : ServerRaftNames) (γk : KVNames) (Q : mvcc.Log → IProp G
   · inext; iexists L; iframe HL Hσ Hw HG; ipureintro; exact Hok
   imodintro
   inext
-  rw [← (kvModel_eqv γ γk A B Hab Hok.2.2.1).1]
+  have hAB := kvModel_eqv γ γk A B Hab Hok.2.2.1
+  rw [show kvModelSt γk B = kvModelSt γk A by unfold kvModelSt; rw [hAB.1, hAB.2]]
   iexact HA
 
-/-- The result predicates `reqPropOk` admits are of the KV model of the log. -/
+/-- The result predicates `reqPropOk` admits are of the KV model's state of the log (#90: its whole
+state `kvModelSt`, until then its log's). -/
 theorem reqPropOk_shape (γk : KVNames) (rq : apply.IRRModel) (Qr : List EntryModel → IProp GF) :
-    reqPropOk (GF := GF) γk rq Qr ⊢ ⌜∃ Q : mvcc.Log → IProp GF, Qr = fun L => Q (kvModel γk L)⌝ := by
+    reqPropOk (GF := GF) γk rq Qr ⊢ ⌜∃ Q : KVState → IProp GF, Qr = fun L => Q (kvModelSt γk L)⌝ := by
   iintro Hok
   iunfold reqPropOk at Hok
   icases Hok with (Hok | ⟨%Hc, -⟩ | ⟨%Hg, -⟩ | %Hl)
@@ -1115,8 +1119,8 @@ theorem reqPropOk_shape (γk : KVNames) (rq : apply.IRRModel) (Qr : List EntryMo
   iunfold reqPropOkW at Hok
   icases Hok with (%Hno | ⟨%op, %Q, %Hop, -⟩ | ⟨%op, %Q, %γc, %Hop, -⟩)
   · ipureintro; exact ⟨fun _ => iprop(True), Hno.2.2.2⟩
-  · ipureintro; exact ⟨fun l => iprop(□ Q (kvStateOf l)), Hop.2.2.2⟩
-  · ipureintro; exact ⟨fun l => kvRes γc Q (kvStateOf l), Hop.2.2.2⟩
+  · ipureintro; exact ⟨fun σ => iprop(□ Q σ), Hop.2.2.2⟩
+  · ipureintro; exact ⟨fun σ => kvRes γc Q σ, Hop.2.2.2⟩
 
 theorem reqPropOk_qinv (γ : ServerRaftNames) (γk : KVNames) (rq : apply.IRRModel)
     (Qr : List EntryModel → IProp GF) :
@@ -1176,7 +1180,6 @@ theorem kv_fire_reads (γk : KVNames) (L : List EntryModel) (hpl : plainLogM γk
     icases Hacc with ⟨%σ, Hc, Hucl⟩
     iunfold etcdKV at Hc
     ihave %Hag := ghostVar_agree γk.st _ _ _ _ $$ Hσ Hc
-    ihave %Hlg := kvSt_client_lg γk _ _ $$ Hso Hσ Hc
     icases Hucl with ⟨-, Hcommit⟩
     isimp only [tforall_cons, tforall_nil, Std.Tele.app, ULift.down] at Hcommit
     imod Hcommit $$ [Hc] with #HQ0
@@ -1194,7 +1197,7 @@ theorem kv_fire_reads (γk : KVNames) (L : List EntryModel) (hpl : plainLogM γk
       iframe HQ
       rw [HQeq]
       iintro !> !>
-      rw [kvStOff, ← kvModelSt_plain γk L (KVNames.lm_of_lg_false Hlg ▸ hpl), Hag]
+      rw [Hag]
       iexact HQ0
     · iexact Hrest
 
@@ -1254,8 +1257,9 @@ theorem readQs_qinv (γ : ServerRaftNames) (γk : KVNames) (gs : List GName) :
   icases Hi with ⟨%L, HL, Hσ, %Hok, #Hw, HG⟩
   imod Hclose $$ [HL Hσ HG] with -
   · inext; iexists L; iframe HL Hσ Hw HG; ipureintro; exact Hok
-  ihave HB := readQs_eqv γk (kvStOff γk) A B
-    (by simp only [kvStOff, (kvModel_eqv γ γk A B Hab Hok.2.2.1).1]) gs $$ Hgs HA
+  have hAB := kvModel_eqv γ γk A B Hab Hok.2.2.1
+  ihave HB := readQs_eqv γk (kvModelSt γk) A B
+    (by unfold kvModelSt; rw [hAB.1, hAB.2]) gs $$ Hgs HA
   imodintro
   inext
   iintro !>

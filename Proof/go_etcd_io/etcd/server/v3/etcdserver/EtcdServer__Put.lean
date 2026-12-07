@@ -186,7 +186,7 @@ theorem EtcdServer.Put.wp_proof
     icases Hperm with ⟨%Hl0, Hperm⟩
     have hRR := EtcdServer.raftRequest.spec_off hRR
     wp_apply hRR s E ρ ctx2 _ «$a1_ptr» (irrPut op)
-        (fun L => kvRes γc Q (kvStateOf (kvModel ρ.kv L))) F rfl (apply.irrDepthOk_of_txnW_none rfl)
+        (fun L => kvRes γc Q (kvModelSt ρ.kv L)) F rfl (apply.irrDepthOk_of_txnW_none rfl)
         (by simp [apply.dispatchKind, irrPut, apply.irrEmpty]) rfl
         $$ [Hrd Hard Hcred Header Hperm] as %resp %err ⟨Hrd, Hard, Hres⟩
     · iframe # Hrd Hard Hcred
@@ -226,6 +226,9 @@ theorem EtcdServer.Put.wp_proof
       wp_auto_lc 1
       -- the put's result, with its token
       imod kvRes_take γc Q _ ⊤ CoPset.subseteq_top $$ HQq Htok Hlc1 with HQ
+      -- (#90) the result's table is empty at the lease mode `none`
+      imod isServerReq_leases_none s E ρ Lq $$ [] HLq with %Hlt
+      · rw [← isServerReqM_false]; iexact Hsrv
       (try wp_auto)
       wp_apply HEnd
       (try wp_auto)
@@ -241,9 +244,12 @@ theorem EtcdServer.Put.wp_proof
       isplitr
       · ipureintro; exact Hwf
       rw [Hxlb, ← HLlb]
+      -- (#90) the result at the model's whole state, its table empty at the lease mode `none`
       isplitl [HQ]
-      · iexists []; iframe HQ; ipureintro
-        exact ⟨fun _ => rfl, fun h => KVState.leaseMissing_zero _ (Hl0 ▸ h)⟩
+      · iexists kvLeases ρ.kv Lq
+        rw [show kvStateOf (kvModel ρ.kv Lq) (kvLeases ρ.kv Lq) = kvModelSt ρ.kv Lq from rfl]
+        iframe HQ; ipureintro
+        exact ⟨Hlt, fun h => KVState.leaseMissing_zero _ (Hl0 ▸ h)⟩
       isplitr
       · iunfold hdrBoundM; ipureintro; trivial
       iintro !> %h; cases h
@@ -327,9 +333,7 @@ theorem EtcdServer.Put.wp_proof
       isplitl [HQ]
       · iexists kvLeases ρ.kv Lq; iframe HQ; ipureintro
         refine ⟨?_, Hlive⟩
-        rintro (h | h)
-        · cases h
-        · exact Hlt h
+        exact Hlt
       isplitr
       · iexact Hhb
       iintro !> -

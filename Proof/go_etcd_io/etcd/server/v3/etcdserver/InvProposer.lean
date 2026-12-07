@@ -252,7 +252,7 @@ whole state; 2026-10-19, D21 M6: its update fired at most once, its result left 
 theorem putPermit_reqPropOk (γk : KVNames) (op : OpFull) (Q : KVState → IProp GF) (γc : GName)
     (wl : Option KVWl) :
     kvWlIs (GF := GF) γk wl ∗ ⌜KVOp.inWO wl (.put op)⌝ ∗ putPermit γk op Q ⊢
-      reqPropOk γk (irrPut op) (fun L => kvRes γc Q (kvStateOf (kvModel γk L))) := by
+      reqPropOk γk (irrPut op) (fun L => kvRes γc Q (kvModelSt γk L)) := by
   unfold putPermit
   iintro ⟨#Hpin, %Hwl, H⟩; iapply reqPropOk_of_W; iunfold reqPropOkW; irevert H
   iintro ⟨%Hl, Hau⟩
@@ -283,7 +283,7 @@ theorem putPermit_reqPropOk (γk : KVNames) (op : OpFull) (Q : KVState → IProp
 theorem deletePermit_reqPropOk (γk : KVNames) (op : OpFull) (Q : KVState → IProp GF)
     (γc : GName) (wl : Option KVWl) :
     kvWlIs (GF := GF) γk wl ∗ ⌜KVOp.inWO wl (.deleteRange op)⌝ ∗ deletePermit γk op Q ⊢
-      reqPropOk γk (irrDeleteRange op) (fun L => kvRes γc Q (kvStateOf (kvModel γk L))) := by
+      reqPropOk γk (irrDeleteRange op) (fun L => kvRes γc Q (kvModelSt γk L)) := by
   unfold deletePermit
   have hk : apply.dispatchKind (irrDeleteRange op) = .deleteRange := by
     simp [apply.dispatchKind, irrDeleteRange, apply.irrEmpty]
@@ -310,7 +310,7 @@ theorem deletePermit_reqPropOk (γk : KVNames) (op : OpFull) (Q : KVState → IP
 theorem txnPermit_reqPropOk (γk : KVNames) (tw : txn.TxnModelW) (Q : KVState → IProp GF)
     (γc : GName) (wl : Option KVWl) :
     kvWlIs (GF := GF) γk wl ∗ ⌜KVOp.inWO wl (.txn tw.toModel)⌝ ∗ txnPermit γk tw.toModel Q ⊢
-      reqPropOk γk (irrTxn tw) (fun L => kvRes γc Q (kvStateOf (kvModel γk L))) := by
+      reqPropOk γk (irrTxn tw) (fun L => kvRes γc Q (kvModelSt γk L)) := by
   unfold txnPermit
   have hk : apply.dispatchKind (irrTxn tw) = .txn := by
     simp [apply.dispatchKind, irrTxn, apply.irrEmpty]

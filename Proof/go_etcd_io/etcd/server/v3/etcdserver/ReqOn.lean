@@ -1482,6 +1482,25 @@ theorem isServerReq_kvInv (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
   icases Hf with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hkv, -⟩
   iexact Hkv
 
+/-- **At the lease mode `none`, a requested log's lease table is empty, from a server seen as a proposer
+with auth off** (#90, 2026-12-07: the guard `lm = .none → lt = []` of the auth-off write results, now at
+the model's whole state; `kv_log_plain`, `kvLeases_plain_none`). -/
+theorem isServerReq_leases_none (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (L : List EntryModel) :
+    ⊢ isServerReq (GF := GF) s E ρ -∗ srvRLogLb ρ.raft L ={⊤}=∗
+      ⌜ρ.kv.lm = .none → kvLeases ρ.kv L = []⌝ := by
+  iintro #H #HL
+  ihave ⟨%v, #Hf⟩ := isServerReq_fields s E ρ $$ H
+  iunfold srvReqFieldsAt at Hf
+  icases Hf with ⟨-, -, -, -, #Hrn, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hkv, -⟩
+  iunfold srvRaftNode at Hrn
+  icases Hrn with ⟨%n, -, #Hrp⟩
+  iunfold raftPropose at Hrp
+  icases Hrp with ⟨%ni, -, #HrI, -⟩
+  imod kv_log_plain ρ.raft ρ.kv L $$ Hkv HrI HL with %Hpc
+  imodintro; ipureintro
+  intro hlm
+  exact kvLeases_plain_none _ _ (hlm ▸ Hpc.1)
+
 /-- On, `txnPermitM` is `txnPermitOn`. -/
 theorem txnPermitM_true (γ : ServerRaftNames) (γk : KVNames) (Gb : apply.HeaderModel → IProp GF)
     (t : TxnModel) (Q : KVState → IProp GF) :

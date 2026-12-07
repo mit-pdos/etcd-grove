@@ -993,7 +993,7 @@ theorem EtcdServer.Txn.wp_proof
       imod (txnPermit_of_falseI ρ.raft ρ.kv _ _ _ ⊤ CoPset.subseteq_top) $$ HkvI Hnp with Hnp
       iunfold txnPermit at Hnp
       icases Hnp with ⟨%Htp, Hnp⟩
-      wp_apply hRR s E ρ ctx3 _ «$a1_ptr» (irrTxn tw) (fun L => kvRes γc Q (kvStateOf (kvModel ρ.kv L)))
+      wp_apply hRR s E ρ ctx3 _ «$a1_ptr» (irrTxn tw) (fun L => kvRes γc Q (kvModelSt ρ.kv L))
           F rfl (apply.irrDepthOk_irrTxn (Hdpt hro)) (by simp [apply.dispatchKind, irrTxn, apply.irrEmpty]) rfl
           $$ [Hlt Hard Hcred Header Hnp] as %resp %err ⟨Hlt, Hard, Hres⟩
       · iframe # Hlt Hard Hcred
@@ -1035,6 +1035,8 @@ theorem EtcdServer.Txn.wp_proof
         wp_auto_lc 1
         -- the transaction's result, with its token
         imod kvRes_take γc Q _ ⊤ CoPset.subseteq_top $$ HQq Htok Hlc1 with HQ
+        -- (#90) the result's table is empty at the lease mode `none`
+        imod isServerReq_leases_none s E ρ Lq $$ Hsrv HLq with %Hlt0
         (try wp_auto)
         wp_apply HEnd
         (try wp_auto)
@@ -1061,8 +1063,12 @@ theorem EtcdServer.Txn.wp_proof
             subst this
             simp [apply.withHeader, irrTxn] at Ht'
             exact Ht'.symm
-          rw [Hxlb, ← HLlb]; iexists []; iframe HQ; ipureintro
-          refine ⟨fun _ => rfl, fun _ => ?_⟩
+          rw [Hxlb, ← HLlb]
+          -- (#90) the result at the model's whole state, its table empty at the lease mode `none`
+          iexists kvLeases ρ.kv Lq
+          rw [show kvStateOf (kvModel ρ.kv Lq) (kvLeases ρ.kv Lq) = kvModelSt ρ.kv Lq from rfl]
+          iframe HQ; ipureintro
+          refine ⟨Hlt0, fun _ => ?_⟩
           rw [ht']
           exact txnPathsLeaseOk_of_plain _ _ _ _ Htp.1
         ipureintro
@@ -1278,9 +1284,7 @@ theorem EtcdServer.Txn.wp_proof
             exact Ht'.symm
           iexists kvLeases ρ.kv Lq; iframe HQ; ipureintro
           refine ⟨?_, fun hne => ?_⟩
-          · rintro (h | h)
-            · simp_all
-            · exact Hlt h
+          · exact Hlt
           · rw [ht']; exact Hlive hne
         ipureintro
         refine ⟨trivial, Hwire, Ht', ?_, Hstep, Hfl' log' false rfl, Hskip⟩

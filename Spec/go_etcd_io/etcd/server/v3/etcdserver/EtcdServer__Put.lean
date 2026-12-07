@@ -70,7 +70,7 @@ abbrev EtcdServer.Put.spec : Prop :=
           srvApi.kvLogLb E.γs x'.log ∗ revMinted E x.log x'.log ∗ appliedWit ρ.rd x'.log ∗
           E.Nx x'.log ∗
           ⧖ (mvcc.logCh x'.log) ∗ ⌜mvcc.LogWf' x'.log ∧ x'.log.length + 3 ≤ 2 ^ 63⌝ ∗
-          (∃ lt, ⌜(E.authOn = false ∨ ρ.kv.lm = .none → lt = []) ∧
+          (∃ lt, ⌜(ρ.kv.lm = .none → lt = []) ∧
               ¬ (kvStateOf x.log lt).leaseMissing op.leaseID⌝ ∗ Q (kvStateOf x.log lt)) ∗
           hdrBoundM E.authOn s E tok hm ∗
           □ (⌜E.authOn = true⌝ → ∃ L, ⌜grantedAt ρ.kv (apply.withHeader (irrPut op) hm) L⌝ ∗

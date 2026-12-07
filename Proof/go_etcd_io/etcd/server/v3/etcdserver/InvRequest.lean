@@ -1719,14 +1719,14 @@ def reqPropOkW (γk : KVNames) (rq : apply.IRRModel) (Qr : List EntryModel → I
   iprop((⌜plainReq rq ∧ ¬ writeKind (apply.dispatchKind rq) ∧ rqShape γk.lm rq ∧
       Qr = fun _ => iprop(True)⌝) ∨
     (∃ (op : KVOp) (Q : KVState → IProp GF), ⌜plainReq rq ∧ reqKVOp rq = some op ∧
-        rqShape γk.lm rq ∧ Qr = fun L => iprop(□ Q (kvStateOf (kvModel γk L)))⌝ ∗
+        rqShape γk.lm rq ∧ Qr = fun L => iprop(□ Q (kvModelSt γk L))⌝ ∗
       -- (FIT (A) step 2, #81) the cluster's workload, the request within it
       (∃ wl, kvWlIs γk wl ∗ ⌜reqInWO wl rq⌝) ∗ kvOpAu γk op Q) ∨
     -- (2026-10-19, D21 M6) its client's update fired at most once, the result left at the
     -- token `γc` (`kvRes`)
     (∃ (op : KVOp) (Q : KVState → IProp GF) (γc : GName), ⌜plainReq rq ∧
         reqKVOp rq = some op ∧ rqShape γk.lm rq ∧
-        Qr = fun L => kvRes γc Q (kvStateOf (kvModel γk L))⌝ ∗
+        Qr = fun L => kvRes γc Q (kvModelSt γk L)⌝ ∗
       (∃ wl, kvWlIs γk wl ∗ ⌜reqInWO wl rq⌝) ∗ kvOpAu1 γk op Q))
 
 end kvGhost
@@ -2013,18 +2013,14 @@ theorem reqPropOk_of_W (γk : KVNames) (rq : apply.IRRModel) (Qr : List EntryMod
 
 /-! ### Reads: a client's deposit and the results of a list of clients -/
 
-/-- **The KV state of the committed log `L` in the auth mode `off`** (its model's, as the KV
-invariant's ghost state on plain logs, `kvModelSt_plain`): the read side's default (E3r). -/
-@[reducible] def kvStOff (γk : KVNames) (L : List EntryModel) : KVState := kvStateOf (kvModel γk L)
-
 /-- **A client's read deposit** for the result predicate `Q` over committed logs: a read update
 with result `Q0`, `Q` being `□ Q0` of the state of the log's model (2026-10-15, unit T2: the whole
 state, T1's was a key's value); or no update at all (`Q` trivial: a read with no client update,
 the read-only `Txn`'s). The state of a log is `F`'s (the auth plan's E3r, 2026-10-27: the read side
-is generic in it), by default the auth mode `off`'s model's (`kvStOff`; with auth on, the mode-`on`
-model's, `kvModelSt`). -/
+is generic in it), by default the model's whole state `kvModelSt`, leases included, the KV invariant's
+in every mode (#90, 2026-12-07: until then the lease-free `kvStOff` with auth off; ledger of that date). -/
 def kvDep (γk : KVNames) (Q : List EntryModel → IProp GF)
-    (F : List EntryModel → KVState := kvStOff γk) : IProp GF :=
+    (F : List EntryModel → KVState := kvModelSt γk) : IProp GF :=
   iprop((∃ Q0 : KVState → IProp GF,
     ⌜Q = fun L => iprop(□ Q0 (F L))⌝ ∗ kvReadAu γk Q0) ∨
     ⌜Q = fun _ => iprop(True)⌝)
@@ -2034,7 +2030,7 @@ instance kvDep_persistent (γk : KVNames) (Q : List EntryModel → IProp GF)
   unfold kvDep; infer_instance
 
 /-- A registered client: its result predicate (a saved predicate at `g`) and its deposit. -/
-def regOk (γk : KVNames) (g : GName) (F : List EntryModel → KVState := kvStOff γk) : IProp GF :=
+def regOk (γk : KVNames) (g : GName) (F : List EntryModel → KVState := kvModelSt γk) : IProp GF :=
   iprop(∃ Q : List EntryModel → IProp GF, savedPredOwn g DFrac.discard Q ∗ kvDep γk Q F)
 
 instance regOk_persistent (γk : KVNames) (g : GName) (F : List EntryModel → KVState) :
@@ -3535,8 +3531,8 @@ back; 2026-10-13, unit 4a: Perennial's `RWMutex` bounds the readers), returns `n
 applied index has reached the committed index the caller knew of (`readIndexOk`), or an error
 the gRPC layer can take (`applyErrIs`: the read loop's `ErrStopped`, `ErrLeaderChanged`, ...,
 `errors.New` errors, or the context's `Canceled`/`DeadlineExceeded`; 2026-10-12, unit 3b, as
-`raftPropose`), and which (`readErrIs`; k8s etcd3 7c-2 part 2, S3b, 2026-11-06). The deposit at the state function `F` (E3r; by default the mode `off`'s). -/
-def isReadNotify (r : Loc) (γr : ReadNames) (F : List EntryModel → KVState := kvStOff γr.kv) :
+`raftPropose`), and which (`readErrIs`; k8s etcd3 7c-2 part 2, S3b, 2026-11-06). The deposit at the state function `F` (E3r; by default `kvModelSt`, #90). -/
+def isReadNotify (r : Loc) (γr : ReadNames) (F : List EntryModel → KVState := kvModelSt γr.kv) :
     IProp GF :=
   iprop(□ (∀ (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (c : w64) (g : GName)
       (Q : List EntryModel → IProp GF),
