@@ -94,7 +94,7 @@ def srvFieldsBuilt (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM : M
       cfgTickMsAddr (srvCfgAddr s) ↦□ v.tickMs ∗
       isNotifier v.firstCommit ∗ isAlarmStore v.alarmStore ∗ srvBeHooked s γ ci cl E ∗
       -- (lease timing S5 stage B, 2026-12-06) the claim fields (`NewServer`'s)
-      srvLeaseClaimInv s)
+      srvLeaseClaimInv s E.γcl)
 
 instance srvFieldsBuilt_persistent (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster)
     (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (v : SrvFields) :

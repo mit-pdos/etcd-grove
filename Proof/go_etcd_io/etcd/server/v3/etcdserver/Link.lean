@@ -2964,7 +2964,7 @@ theorem EtcdServer.wp_MendPeer :
 
 theorem EtcdServer.wp_NewUberApplier [HasExt clockExt] :
     EtcdServer.NewUberApplier.spec (GF := GF) (hG := hG) :=
-  EtcdServer.NewUberApplier.wp_proof EtcdServer.wp_KV apply.wp_NewUberApplier
+  EtcdServer.NewUberApplier.wp_proof EtcdServer.wp_KV apply.wp_NewUberApplier EtcdServer.wp_ApplyLeasePrimary EtcdServer.wp_LeaseClaimCurrent
 
 theorem EtcdServer.wp_NextRequestID :
     EtcdServer.NextRequestID.spec (GF := GF) (hG := hG) :=

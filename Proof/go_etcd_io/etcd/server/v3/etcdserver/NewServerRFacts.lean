@@ -237,14 +237,14 @@ theorem srvRest_restart (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryMod
           authBoot).insert go!"authUsers" ∅).insert go!"authRoles" ∅).insert go!"alarm" ∅)) ∗
       membership.clusterMem cl (restModel c0 boot A).mem ∗ H ∗
       apply.ltHalf E (appliedTable γr A).ids ∗ srvGrantIf E ∗ srvReqsIf E (appliedTable γr A) ∗
-      (∃ U : List w64, apply.everOwn E U ∗ ⌜srvEverOk E A U⌝) ⊢ srvRest E γr A := by
+      (∃ U : List w64, apply.everOwn E U ∗ ⌜srvEverOk E A U⌝) ⊢ srvRestB E γr A := by
   obtain ⟨f, hf, hb⟩ := HbkR
   have hT : srvIds E (appliedTable γr A).ids = (appliedTable γr A).ids := by
     unfold srvIds; cases h : E.lg
     · simp only [Bool.false_eq_true, ↓reduceIte]; exact (hng h).symm
     · rfl
   iintro ⟨Hrb, Hmem, HH, HL, #HG, #HQ, ⟨%U, HU, %HU⟩⟩
-  iapply srvRest_close
+  iapply srvRestB_close
   iexists f
   rw [hT]
   isplitr

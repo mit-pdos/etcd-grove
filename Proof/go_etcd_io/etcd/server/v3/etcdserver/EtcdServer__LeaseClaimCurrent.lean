@@ -30,24 +30,42 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 theorem EtcdServer.LeaseClaimCurrent.wp_proof :
     EtcdServer.LeaseClaimCurrent.spec (GF := GF) (hG := hG) := by
-  intro s claim
-  wp_start as #Hci
+  intro s γcl claim h
+  wp_start as ⟨#Hci, Hh⟩
   (try wp_auto)
-  wp_apply (srvClaimLatest_wp_load s) $$ [] as %pl #Hpo
-  · iframe #
+  wp_apply (srvClaimLatest_wp_load s γcl h) $$ [Hh] as %pl ⟨%c, #Hpo, %Hag, Hh⟩
+  · iframe #; iframe Hh
   (try wp_auto)
-  iunfold claimPtrOk at Hpo
-  icases Hpo with (%Hnil | ⟨%c, #Hc⟩)
+  iunfold claimPtrAt at Hpo
+  icases Hpo with (⟨%Hnil, %Hc0⟩ | ⟨%lc, #Hc, %Hn⟩)
   · subst Hnil
     (try wp_auto)
     iapply HΦ
-    itrivial
+    iframe Hh
+    ipureintro
+    cases h with
+    | none => trivial
+    | some cl =>
+      intro hne
+      have := Hag cl rfl
+      subst this; subst Hc0
+      exact (decide_eq_false hne).symm
   · ihave ⟨Hr, %Hrnn⟩ := typedPointsto_not_null_dup _ _ _ $$ Hc
     iStructNamed Hr
     (try wp_auto)
-    first
-      | (iapply HΦ; itrivial)
-      | (wp_if_destruct <;> ((try wp_auto); iapply HΦ; itrivial))
+    (try wp_if_destruct)
+    · exact absurd rfl Hrnn
+    · (try wp_auto)
+      iapply HΦ
+      iframe Hh
+      ipureintro
+      cases h with
+      | none => trivial
+      | some cl =>
+        intro _
+        have := Hag cl rfl
+        subst this; subst Hn
+        exact decide_eq_decide.mpr eq_comm
 
 end proof
 

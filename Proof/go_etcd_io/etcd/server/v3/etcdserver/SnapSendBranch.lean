@@ -688,7 +688,9 @@ theorem mergedCreate_window_replay
   -- the snapshot's write-back token
   imod srvWTPool_take_extra_d E γp d _ $$ Hpool Hr1 Hl1 Hg with ⟨Ht1, Hg⟩
   -- the rest buckets, at the image of the applied log's leases (lease-expiry)
-  ihave ⟨%f, %Hfb, HRs, HLt, #HGI, #HRq, HEv⟩ := srvRestRpM_open E.authOn E γr A rest $$ HRs
+  iunfold srvRestRpM at HRs
+  icases HRs with ⟨HRs, Hclh⟩
+  ihave ⟨%f, %Hfb, HRs, HLt, #HGI, #HRq, HEv⟩ := srvRestRpMB_open E.authOn E γr A rest $$ HRs
   rw [hRO]
   iunfold srvRestOwnH at HRs
   icases HRs with ⟨Hro, HH⟩
@@ -856,8 +858,10 @@ theorem mergedCreate_window_replay
       isplitl [Hra]
       · iexact Hra
       iexact Hw
-    isplitl [Hrc Hrn Hcl HH HLt HEv]
-    · iapply srvRestRpM_close
+    isplitl [Hrc Hrn Hcl HH HLt HEv Hclh]
+    · iunfold srvRestRpM
+      iframe Hclh
+      iapply srvRestRpMB_close
       iframe HLt HGI HRq HEv
       iexists f
       isplitr

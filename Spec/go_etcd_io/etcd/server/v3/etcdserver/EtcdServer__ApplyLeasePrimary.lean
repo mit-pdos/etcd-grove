@@ -11,7 +11,6 @@ module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvLeasePrimary
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvApplier
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvApplyAll
 
 @[expose] public section
 
@@ -33,25 +32,29 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
-/-- **`s.ApplyLeasePrimary(member)`**, the apply thread (`isServer`, its view of the server, which holds the
-claim fields and its backend's contract, `srvBeHooked`), with the wake-up channel (`srvLeaseConfInv`), a reader slot
-of `bemu` (`s.Backend()`) with the apply thread's share of the current backend's ghost variable `E.γbe` at `d`'s key
-(which ties `s.Backend()`'s backend to `d`) and the thread's token (the lessor's `Promote`); and (ledger 2026-12-07)
-what its write under the batch lock takes, as `applyConfChange`'s: the environment's backend `d` (`E.BkTie`), its
-frozen post-lock hook, a write-back token and the reader token of `d`, and the critical-section contract at `d`'s
-batch-lock invariant. It takes the lock (`Post`), reads the previous claim's number `prev` and puts the claim
-`(prev + 1, member)` into `Meta` (`schema.UnsafeUpdateLeasePrimaryClaim`) and unlocks; it returns the slot, the
-share, the token and the reader token. -/
+/-- **`s.ApplyLeasePrimary(member)`**, the apply thread (lease timing S5 stage B, the claim tie's ghost, ledger
+2026-12-07: what `dispatch` lends the `LeasePrimaryApplier`, `apply.lpOk`): the server's current backend with its
+hooks (`srvBeHooked`, its post-lock hook `E.f` not nil), its lease-primary facts (`srvLeaseFacts`: the claim fields
+at the claim ghost `E.γcl`, the wake-up channel, the lessor, the member id), the apply thread's half of the claim
+ghost at `c`, a reader slot of `bemu` (`s.Backend()`) with a share of the current backend's ghost variable `E.γbe` at
+`d`'s key (which ties `s.Backend()`'s backend to `d`) and the thread's token (the lessor's `Promote`); and (ledger
+2026-12-07) what its write under the batch lock takes, as `applyConfChange`'s: the environment's backend `d`
+(`E.BkTie`), its frozen post-lock hook, a write-back token and the reader token of `d`, and the critical-section
+contract at `d`'s batch-lock invariant. It takes the lock (`Post`), reads the previous claim's number `prev` (`c`,
+the claim key's tie) and puts the claim `(prev + 1, member)` into `Meta` (`schema.UnsafeUpdateLeasePrimaryClaim`),
+unlocks and makes `leaseClaimLatest` the claim `c + 1`, the half with it; it returns the slot, the share, the token
+and the reader token. -/
 abbrev EtcdServer.ApplyLeasePrimary.spec : Prop :=
-  ∀ (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames)
-    (γr : ReadNames) (member : w64) (d : mvcc.KBReal) (dq : DFrac) (Pre Q Post : IProp GF),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ isServer s γ ci TM E ρ γr ∗
-      srvLeaseConfInv s ∗ srvBemuReaderAt s E.γbe E.γlv ∗ threadTok ∗
+  ∀ (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (E : apply.AEnv GF) (member : w64) (d : mvcc.KBReal)
+    (dq : DFrac) (c : w64) (Pre Q Post : IProp GF),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ srvBeHooked s γ ci cl E ∗
+      ⌜E.f ≠ func.nil⌝ ∗ srvLeaseFacts s E.γcl E.lg E.authMode.isOn ∗
+      dghostVar E.γcl (DFrac.own (1 : Qp).half) c ∗ srvBemuReaderAt s E.γbe E.γlv ∗ threadTok ∗
       E.BkTie d ∗ dghostVar E.γbe dq (bkKey d) ∗ backend.plHookRO d.γB E.f ∗ apply.bkWT d ∗ apply.bkRT d ∗
       srvApi.csContractA (E.Pk d) E.f Pre Q Post }}
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"ApplyLeasePrimary")) (Val #member))
-  {{ RET #(); Post ∗ srvBemuReaderAt s E.γbe E.γlv ∗ threadTok ∗ dghostVar E.γbe dq (bkKey d) ∗
-      apply.bkRT d }}
+  {{ RET #(); Post ∗ dghostVar E.γcl (DFrac.own (1 : Qp).half) (c + W64 1) ∗ srvBemuReaderAt s E.γbe E.γlv ∗
+      threadTok ∗ dghostVar E.γbe dq (bkKey d) ∗ apply.bkRT d }}
 
 end spec
 

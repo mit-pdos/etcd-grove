@@ -51,7 +51,7 @@ theorem apply.uberKVL_of_base
   subst Hau Hle
   ihave #Hu' := Hu
   iunfold apply.uberIs at Hu'
-  icases Hu' with ⟨-, -, -, -, -, %base, #Hbf, -, -, #Hbase⟩
+  icases Hu' with ⟨-, -, -, -, -, %base, #Hbf, -, -, #Hbase, -⟩
   iunfold apply.baseAuth at Hbase
   icases Hbase with ⟨%pa, %inner, %Hpa, #Hai, #HinW, #Has, #Hle⟩
   ihave #Hin := apply.applierSpecW_at _ _ _ $$ HinW

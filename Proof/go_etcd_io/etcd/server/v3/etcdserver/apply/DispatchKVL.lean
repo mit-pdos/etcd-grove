@@ -240,9 +240,9 @@ abbrev apply.uberApplier.dispatch.kvSpecL : Prop :=
       srvApi.kvLogLb E.γs F ∗ apply.applyTok E ∗ E.FS ∗ (if v3 then apply.ciSplit E Pre else iprop(True)) ∗ E.RO rs ∗
       apply.ltHalf E T ∗ apply.revokeOwn E rq ∗
       apply.applierKVL E c ci a L ∗ L hs ∗
-      ⌜apply.authKVKind (apply.dispatchKind rq) = true⌝ }}
+      ⌜apply.authKVKind (apply.dispatchKind rq) = true⌝ ∗ apply.claimHalf E cl ∗ apply.lrOwn E }}
     (App (App (Val (p @!! go.GoType.PointerType uberApplier.ty @!! go!"dispatch")) (Val #r)) (Val #v3))
-  {{ (ar : Loc), RET #ar; apply.applyTok E ∗ apply.bkRTOf E ∗ apply.chainResAny c a ∗
+  {{ (ar : Loc), RET #ar; apply.claimHalf E (apply.claimNext cl rq v3) ∗ apply.lrOwn E ∗ apply.applyTok E ∗ apply.bkRTOf E ∗ apply.chainResAny c a ∗
       E.FS ∗ apply.revokeOwn E rq ∗ apply.revokeAnsR E rq ar ∗
       ∃ (a' : GoInterface) (c' : apply.Chain) (o : apply.Outcome),
         structFieldRef uberApplier go!"applyV3" p ↦ a' ∗ apply.applierSpec E c' a' ∗
@@ -522,6 +522,15 @@ local macro "fin_kvL" : tactic => `(tactic| (
   simp only [apply.dispatchAnswer, hk]))
 
 set_option hygiene false in
+/-- (Lease timing S5 stage B, the claim tie's ghost) The apply thread's claim, unchanged by a request other than
+`LeasePrimary` (`claimNext_other`, from `hk`) or without `v3` (`claimNext_false`), and its lease-primary resource, given
+back. -/
+local macro "claim_fin" : tactic => `(tactic| (
+  (try rw [apply.claimNext_other (by simp [hk])])
+  (try rw [apply.claimNext_false])
+  iframe Hcl Hlr))
+
+set_option hygiene false in
 /-- A case of the second `switch` at the join point (`R` of the `wp_join` below): `ar` (made
 read-only) and `op` as computed, then the postcondition of `dispatch` at `ar`. -/
 local macro "join_ar" : tactic => `(tactic| (
@@ -532,7 +541,8 @@ local macro "join_ar" : tactic => `(tactic| (
   iframe a r ar op H0 HeI
   -- (prove-etcdserver, 2026-11-20) `op` is a literal operation name: valid UTF-8, for the metrics
   isplitr
-  · ipureintro; decide))
+  · ipureintro; decide
+  claim_fin))
 
 
 set_option linter.unusedVariables false in
@@ -546,7 +556,7 @@ theorem apply.uberApplier.dispatch.wp_kvL [HasExt clockExt]
     (hWL : apply.warnLend.law (GF := GF) (hG := hG)) :
     apply.uberApplier.dispatch.kvSpecL (GF := GF) (hG := hG) := by
   intro E p opts c a r rq skip v3 log F Pre Q Post rs info ci L hh T cl
-  wp_start as ⟨#Hu, #Hw, Hres, Ha, #Hs, Hkv, #Hcp, %Hok, %Hwin, %HcE, #HF, Htt, HFS, HSp, HRO, HLt, Hrv, #HKV, HL, %Hx⟩
+  wp_start as ⟨#Hu, #Hw, Hres, Ha, #Hs, Hkv, #Hcp, %Hok, %Hwin, %HcE, #HF, Htt, HFS, HSp, HRO, HLt, Hrv, #HKV, HL, %Hx, Hcl, Hlr⟩
   imod machineClockLb_min with #Hmclk
   have hwL : ∀ L' : List w64, ¬ apply.claimSkips cl rq v3 → (E.lg = true → L' = T) →
       (∃ oc, apply.kvOutL E.authMode hh (auth.authInfoM info) ci rq log oc ∧ oc ≠ .rejected .auth) →
@@ -680,6 +690,8 @@ theorem apply.uberApplier.dispatch.wp_kvL [HasExt clockExt]
     (try wp_auto)
     ok_path_nil
     iapply HΦ
+    rw [apply.claimNext_false]
+    iframe Hcl Hlr
     iframe HFS Hrv
     ihave ⟨Hkv, Hrt, Hc⟩ := apply.kvOwnPre_kvOwn false E log Pre Q Post $$ Hkv
     ihave Hres := apply.chainResAny_of _ _ _ $$ Hres
@@ -706,7 +718,7 @@ theorem apply.uberApplier.dispatch.wp_kvL [HasExt clockExt]
     · ipureintro; intro h; cases h
     isplitr
     · ipureintro; intro h; cases h
-    simp only [apply.dispatchResult, hpre, Bool.false_eq_true, or_self, ↓reduceIte]
+    simp only [apply.dispatchResult, hpre, Bool.false_eq_true, _root_.or_self, ↓reduceIte]
     ipureintro; trivial
   (try wp_auto)
   ihave #HSp : apply.ciSplit E Pre $$ [HSp]
@@ -719,8 +731,8 @@ theorem apply.uberApplier.dispatch.wp_kvL [HasExt clockExt]
       (err : GoError) (physc : GoChan) (trace : Loc) (opS : GoString),
       a_ptr ↦ p ∗ r_ptr ↦ r ∗ ar_ptr ↦ «$r0_ptr» ∗ op_ptr ↦ opS ∗ ⌜utf8Valid opS⌝ ∗
       «$r0_ptr» ↦□ Result.mk resp err physc trace ∗ applyErrIs err ∗
-      (apply.applyTok E ∗ apply.bkRTOf E ∗ apply.chainResAny c (GoInterface.ok ai) ∗
-        apply.revokeOwn E rq ∗ apply.revokeAnsR E rq «$r0_ptr» ∗
+      (apply.claimHalf E (apply.claimNext cl rq true) ∗ apply.lrOwn E ∗ apply.applyTok E ∗ apply.bkRTOf E ∗
+        apply.chainResAny c (GoInterface.ok ai) ∗ apply.revokeOwn E rq ∗ apply.revokeAnsR E rq «$r0_ptr» ∗
         ∃ (a' : GoInterface) (c' : apply.Chain) (o : apply.Outcome),
           structFieldRef uberApplier go!"applyV3" p ↦ a' ∗ apply.applierSpec E c' a' ∗
           apply.kvOwn E (o.logAfter log) ∗
@@ -735,7 +747,7 @@ theorem apply.uberApplier.dispatch.wp_kvL [HasExt clockExt]
           ⌜true = true → apply.kvOutL E.authMode hh (auth.authInfoM info) ci rq log o⌝ ∗
           ⌜true = true → E.lg = true → apply.leaseExactL T rq log o⌝ ∗
           apply.dispatchResult rq true log skip «$r0_ptr» o))
-    with [a r ar op «$r0» Hres Ha Hkv Htt HL HRO HLt Hrv]
+    with [a r ar op «$r0» Hres Ha Hkv Htt HL HRO HLt Hrv Hcl Hlr]
   · -- Range
     have hl : lRa ≠ null := by simpa using Hif
     obtain ⟨x, hs⟩ := Option.ne_none_iff_exists'.mp (fun h => hl (nRa.2 h))
@@ -1173,7 +1185,7 @@ theorem apply.uberApplier.dispatch.wp_kvL [HasExt clockExt]
   iintro Hj
   imod Hj with ⟨%resp, %err, %physc, %trace, %opS, a, r, ar, op, %Hop, #H0, #HeI, Hpost⟩
   -- (#81 F1) the reply lent to the warnings (`apply.warnLend_ans`), and back
-  icases Hpost with ⟨Hq1, Hq2, Hq3, Hq4, Hrv, %a', %c', %o, Hq5, Hq6, Hq7, Hq8, Hq9, Hq10, Hq11, Hq12,
+  icases Hpost with ⟨Hqc, Hql, Hq1, Hq2, Hq3, Hq4, Hrv, %a', %c', %o, Hq5, Hq6, Hq7, Hq8, Hq9, Hq10, Hq11, Hq12,
     Hq13, Hq14, Hq15, Hq16, Hdr⟩
   icases apply.warnLend_ans hWL E rq log skip «$r0_ptr» o _
       (apply.warnKind_of_kv _ (apply.authKVKind_cases _ Hkk)) $$ [$H0 $Hrv $Hdr]
@@ -1185,7 +1197,7 @@ theorem apply.uberApplier.dispatch.wp_kvL [HasExt clockExt]
     ihave ⟨Hrv, Hdr⟩ := Hbw $$ HPw
     iapply HΦ
     iframe HFS
-    iframe Hq1 Hq2 Hq3 Hq4 Hrv
+    iframe Hqc Hql Hq1 Hq2 Hq3 Hq4 Hrv
     iexists a', c', o
     iframe
 

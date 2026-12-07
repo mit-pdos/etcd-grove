@@ -169,7 +169,7 @@ theorem EtcdServer.waitLeaseAckWindow.wp_proof [HasExt clockExt]
   · iexact Hctx
   wp_for
   (try wp_auto)
-  wp_apply (srvClaimMine_wp_load s) $$ [] as %m -
+  wp_apply (srvClaimMine_wp_load s E.γcl) $$ [] as %m -
   · iframe #
   (try wp_auto)
   -- `if s.leaseClaimMine.Load() != claim`: `ErrNotPrimary` (not this member's claim any more)

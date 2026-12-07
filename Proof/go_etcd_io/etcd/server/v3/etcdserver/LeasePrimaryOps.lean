@@ -30,37 +30,49 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
-/-- **`Load` of `leaseClaimLatest`**: a pointer that is nil or a read-only claim. -/
-theorem srvClaimLatest_wp_load (s : Loc) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ srvLeaseClaimInv (GF := GF) s }}
+/-- **`Load` of `leaseClaimLatest`**: a pointer at the claim the ghost holds (`claimPtrAt`); (the claim tie's
+ghost, ledger 2026-12-07) with the caller's optional half of it (`claimHalfOpt`), that claim the half's. -/
+theorem srvClaimLatest_wp_load (s : Loc) (γcl : GName) (h : Option w64) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ srvLeaseClaimInv (GF := GF) s γcl ∗
+        claimHalfOpt γcl h }}
       (App (Val ((srvClaimLatestAddr s) @!! go.GoType.PointerType
           (_root_.Perennial.sync.atomic.Pointer.ty leaseClaim.ty) @!! go!"Load")) (Val #()))
-    {{ (pl : Loc), RET #pl; claimPtrOk pl }} := by
-  iintro %Φ ⟨#Hpkg, #Hci⟩ HΦ
+    {{ (pl : Loc), RET #pl; ∃ c : w64, claimPtrAt pl c ∗ ⌜∀ cl, h = some cl → c = cl⌝ ∗ claimHalfOpt γcl h }} := by
+  iintro %Φ ⟨#Hpkg, #Hci, Hh⟩ HΦ
   ihave #Hatomic : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
   · iPkgInit
   iunfold srvLeaseClaimInv at Hci
   icases Hci with ⟨#Hinv, -, -⟩
-  wp_apply_core (sync.atomic.Pointer.wp_Load (T' := leaseClaim) leaseClaim.ty (srvClaimLatestAddr s) (DFrac.own 1)) $$ [] [HΦ]
+  wp_apply_core (sync.atomic.Pointer.wp_Load (T' := leaseClaim) leaseClaim.ty (srvClaimLatestAddr s) (DFrac.own 1)) $$ [] [HΦ Hh]
   · iexact Hatomic
   iinv Hinv with Hi Hclose
   iapply fupd_mask_intro (Std.LawfulSet.empty_subset)
   iintro Hmask
   inext
-  icases Hi with ⟨%pl, %m, Hp, #Hpo, Hm⟩
+  icases Hi with ⟨%pl, %m, %c, Hp, #Hpo, Hg, Hm⟩
+  ihave %Hag : ⌜∀ cl, h = some cl → c = cl⌝ $$ [Hg Hh]
+  · cases h with
+    | none => ipureintro; intro cl hc; cases hc
+    | some cl =>
+      iunfold claimHalfOpt at Hh
+      ihave %Hc := dghostVar_agree _ _ _ _ _ $$ Hg Hh
+      ipureintro; intro cl' hc; cases hc; exact Hc
   iexists pl
   iframe Hp
   iintro Hp
   imod Hmask with -
-  imod Hclose $$ [Hp Hm] with -
-  · inext; iexists pl, m; iframe Hp Hm Hpo
+  imod Hclose $$ [Hp Hm Hg] with -
+  · inext; iexists pl, m, c; iframe Hp Hm Hg Hpo
   imodintro
   (try wp_auto)
-  iapply HΦ $$ Hpo
+  iapply HΦ
+  iexists c
+  iframe Hpo Hh
+  ipureintro; exact Hag
 
 /-- **`Store` into `leaseClaimMine`** (any value: this slice ties it to nothing). -/
-theorem srvClaimMine_wp_store (s : Loc) (v : w64) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ srvLeaseClaimInv (GF := GF) s }}
+theorem srvClaimMine_wp_store (s : Loc) (γcl : GName) (v : w64) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ srvLeaseClaimInv (GF := GF) s γcl }}
       (App (Val ((srvClaimMineAddr s) @!! go.GoType.PointerType
           _root_.Perennial.sync.atomic.Uint64.ty @!! go!"Store")) (Val #v))
     {{ RET #(); True }} := by
@@ -75,48 +87,51 @@ theorem srvClaimMine_wp_store (s : Loc) (v : w64) :
   iapply fupd_mask_intro (Std.LawfulSet.empty_subset)
   iintro Hmask
   inext
-  icases Hi with ⟨%pl, %m, Hp, #Hpo, Hm⟩
+  icases Hi with ⟨%pl, %m, %c, Hp, #Hpo, Hg, Hm⟩
   iexists m
   iframe Hm
   iintro Hm
   imod Hmask with -
-  imod Hclose $$ [Hp Hm] with -
-  · inext; iexists pl, v; iframe Hp Hm Hpo
+  imod Hclose $$ [Hp Hm Hg] with -
+  · inext; iexists pl, v, c; iframe Hp Hm Hg Hpo
   imodintro
   (try wp_auto)
   iapply HΦ; itrivial
 
-/-- **`Store` into `leaseClaimLatest`** of a nil or read-only claim. -/
-theorem srvClaimLatest_wp_store (s : Loc) (p : Loc) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ srvLeaseClaimInv (GF := GF) s ∗ claimPtrOk p }}
+/-- **`Store` into `leaseClaimLatest`** of a pointer at the claim `c'` (`claimPtrAt`), (the claim tie's ghost,
+ledger 2026-12-07) with the apply thread's half of the claim: both halves move to `c'`. -/
+theorem srvClaimLatest_wp_store (s : Loc) (γcl : GName) (p : Loc) (c c' : w64) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ srvLeaseClaimInv (GF := GF) s γcl ∗
+        claimPtrAt p c' ∗ dghostVar γcl (DFrac.own (1 : Qp).half) c }}
       (App (Val ((srvClaimLatestAddr s) @!! go.GoType.PointerType
           (_root_.Perennial.sync.atomic.Pointer.ty leaseClaim.ty) @!! go!"Store")) (Val #p))
-    {{ RET #(); True }} := by
-  iintro %Φ ⟨#Hpkg, #Hci, #Hp⟩ HΦ
+    {{ RET #(); dghostVar γcl (DFrac.own (1 : Qp).half) c' }} := by
+  iintro %Φ ⟨#Hpkg, #Hci, #Hp, Hh⟩ HΦ
   ihave #Hatomic : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
   · iPkgInit
   iunfold srvLeaseClaimInv at Hci
   icases Hci with ⟨#Hinv, -, -⟩
-  wp_apply_core (sync.atomic.Pointer.wp_Store (T' := leaseClaim) leaseClaim.ty (srvClaimLatestAddr s) p) $$ [] [HΦ]
+  wp_apply_core (sync.atomic.Pointer.wp_Store (T' := leaseClaim) leaseClaim.ty (srvClaimLatestAddr s) p) $$ [] [HΦ Hh]
   · iexact Hatomic
   iinv Hinv with Hi Hclose
   iapply fupd_mask_intro (Std.LawfulSet.empty_subset)
   iintro Hmask
   inext
-  icases Hi with ⟨%pl, %m, Hpl, -, Hm⟩
+  icases Hi with ⟨%pl, %m, %c0, Hpl, -, Hg, Hm⟩
   iexists pl
   iframe Hpl
   iintro Hpl
   imod Hmask with -
-  imod Hclose $$ [Hpl Hm] with -
-  · inext; iexists p, m; iframe Hpl Hm Hp
+  imod dghostVar_update_halves c' _ _ _ $$ Hg Hh with ⟨Hg, Hh⟩
+  imod Hclose $$ [Hpl Hm Hg] with -
+  · inext; iexists p, m, c'; iframe Hpl Hm Hg Hp
   imodintro
   (try wp_auto)
-  iapply HΦ; itrivial
+  iapply HΦ $$ Hh
 
 /-- **`Load` of `leaseClaimMine`**: some value. -/
-theorem srvClaimMine_wp_load (s : Loc) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ srvLeaseClaimInv (GF := GF) s }}
+theorem srvClaimMine_wp_load (s : Loc) (γcl : GName) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ srvLeaseClaimInv (GF := GF) s γcl }}
       (App (Val ((srvClaimMineAddr s) @!! go.GoType.PointerType
           _root_.Perennial.sync.atomic.Uint64.ty @!! go!"Load")) (Val #()))
     {{ (m : w64), RET #m; True }} := by
@@ -131,13 +146,13 @@ theorem srvClaimMine_wp_load (s : Loc) :
   iapply fupd_mask_intro (Std.LawfulSet.empty_subset)
   iintro Hmask
   inext
-  icases Hi with ⟨%pl, %m, Hp, #Hpo, Hm⟩
+  icases Hi with ⟨%pl, %m, %c, Hp, #Hpo, Hg, Hm⟩
   iexists m
   iframe Hm
   iintro Hm
   imod Hmask with -
-  imod Hclose $$ [Hp Hm] with -
-  · inext; iexists pl, m; iframe Hp Hm Hpo
+  imod Hclose $$ [Hp Hm Hg] with -
+  · inext; iexists pl, m, c; iframe Hp Hm Hg Hpo
   imodintro
   (try wp_auto)
   iapply HΦ; itrivial
@@ -283,7 +298,7 @@ fields, the lessor and its contract, the member id and the leadership. -/
 theorem isServer_leasePrimary (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) :
     isServer (GF := GF) s γ ci TM E ρ γr ⊢ ∃ (l : GoInterface) (id : w64),
-      srvLeaseClaimInv s ∗ srvLessorAddr s ↦□ l ∗ lessorOk E.lg E.authMode.isOn l ∗
+      srvLeaseClaimInv s E.γcl ∗ srvLessorAddr s ↦□ l ∗ lessorOk E.lg E.authMode.isOn l ∗
       srvMemberIDAddr s ↦□ id ∗ srvLeadInv s := by
   iintro #H
   iunfold isServer at H

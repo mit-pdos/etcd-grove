@@ -113,6 +113,15 @@ theorem adminKindOk_nonRevoke (rq : apply.IRRModel) (h : apply.adminKindOk rq) :
   rw [hk] at h
   exact h
 
+/-- An admin request is not a lease-primary claim (the claim tie's ghost: an admin entry keeps the
+claim, `apply.claimNext_other`). -/
+theorem adminKindOk_nonPrimary (rq : apply.IRRModel) (h : apply.adminKindOk rq) :
+    apply.dispatchKind rq ≠ .leasePrimary := by
+  intro hk
+  unfold apply.adminKindOk at h
+  rw [hk] at h
+  exact h
+
 /-- An admitted admin request sets neither cluster field (`dispatchKind` tries them first). -/
 theorem adminKindOk_noCluster (rq : apply.IRRModel) (h : apply.adminKindOk rq) :
     rq.clusterVersionSet = none ∧ rq.clusterMemberAttrSet = none := by
@@ -399,15 +408,15 @@ open Iris.ProofMode in
 theorem srvRest_admin (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) (m : EntryModel)
     (rq : apply.IRRModel) (ht : m.typ = W32 0) (hd : m.data ≠ [])
     (hdec : apply.irrDecode m.data = some rq) (hk : apply.adminKindOk rq) :
-    srvRest E γr A ⊢ srvRest E γr (A ++ [m]) := by
+    srvRestB E γr A ⊢ srvRestB E γr (A ++ [m]) := by
   obtain ⟨h1, h2⟩ := adminKindOk_noCluster rq hk
   have hg : apply.dispatchKind rq ≠ .leaseGrant := fun h => by
     unfold apply.adminKindOk at hk; rw [h] at hk; exact hk
   have hr : apply.dispatchKind rq ≠ .leaseRevoke := fun h => by
     unfold apply.adminKindOk at hk; rw [h] at hk; exact hk
   iintro H
-  ihave ⟨H, HU⟩ := (srvRest_eq_at E γr A).1 $$ H
-  iapply srvRest_snoc E γr A m (appliedTable_nonLease γr A m rq ht hd hdec hg hr)
+  ihave ⟨H, HU⟩ := (srvRestB_eq_at E γr A).1 $$ H
+  iapply srvRestB_snoc E γr A m (appliedTable_nonLease γr A m rq ht hd hdec hg hr)
   rw [restEntry_normal _ _ rq _ ht hd hdec, apply.restAfter_other rq _ _ h1 h2]
   iframe H HU
 

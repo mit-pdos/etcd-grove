@@ -170,8 +170,12 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
     -- (auth-lease S4 item 7b F4) outside the no-snapshot mode: the lessor window freed before `Recover`
     (hns : ¬ clusterNoSnap γr.raft.raft.cl)
     -- (keepfix (c) step 1) the raft term's mirror, not 0 (after `applyAll`'s `SetRaftTerm`)
-    (rt : w64) (hrt : rt ≠ W64 0) :
+    (rt : w64) (hrt : rt ≠ W64 0)
+    -- (the claim tie's ghost, ledger 2026-12-07) the apply thread's half of the claim ghost (at any `cw`), and the
+    -- image's stored index the end of its log `A'` (`loadLeaseClaim`'s pin, helper (b))
+    (cw : w64) (hiA : uint.Z sv.Metadata'.Index' = uint.Z γr.raft.ai0 + A'.length) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
+       dghostVar E.γcl (DFrac.own (1 : Qp).half) cw ∗
        -- (keepfix (c) step 1, #50) the mirror, and the image's stored pair committed: the reload's store
        ciRaftTerm γ.ci rt ∗ □ srvCIPair γr.raft.raft.cl sv.Metadata'.Index' tI ∗
        isServerM E.authOn s γ ci TM E ρ γr ∗
@@ -256,8 +260,8 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
         (Val #ap))
     {{ RET #(); snapWalkPost s ep sv γ ci E ρ γr d D A A' x ss (config.backendPathOf cfg.DataDir') hk γt γn t c rs idm lp al ast cl memI
         quota wad Lr recs U reqOf ∗ notifyRcvN γnc 1 ∗ threadTok ∗ epReplayConfAddr ep ↦ (null : Loc) ∗ rnWalTokA γw (srvRAddr s) q ∗
-        ciRaftTerm γ.ci rt }} := by
-  wp_start as ⟨Hrtm, #HcpI, #Hsrv, #Hsn, #Hsnap, #Hnc, #Hncb, HwT, Hrcv, Hai, Hat, Hdsi, Hlr, Hbr, #Hcfg, #Hcfgl, #Hssf, #Hhkf, #Hiss, Hfile, Hpath, #Hfg, #Hvoff, #Hbh, Hst, Hab, HKV, HRS, HL0, HEv0, #HRqs, #HGrs, #Hlinv, #Hlpf, #Hlrev, #Hlcfg, #Hkvf, #Him, HCp, #HkSz, #HWP, #Hstpf, #Hsws, #Hsdinv, #Half, #HisAl, #Haustf, #Hclf, #Hirc, #Hclgz, #Hcidc, #Htrf, Htlive, #Hmidf, #Hmembers, Hmsi, Hcs0, ⟨%boot, Hboot⟩, #Hfgf, #Hfgok, #Hqbf, #Hwadf, #HoSC, HoOh, HthT, HauR, #HA', #HmetaB⟩
+        ciRaftTerm γ.ci rt ∗ dghostVar E.γcl (DFrac.own (1 : Qp).half) (srvClaimM E.authMode.isOn γr A') }} := by
+  wp_start as ⟨Hclh, Hrtm, #HcpI, #Hsrv, #Hsn, #Hsnap, #Hnc, #Hncb, HwT, Hrcv, Hai, Hat, Hdsi, Hlr, Hbr, #Hcfg, #Hcfgl, #Hssf, #Hhkf, #Hiss, Hfile, Hpath, #Hfg, #Hvoff, #Hbh, Hst, Hab, HKV, HRS, HL0, HEv0, #HRqs, #HGrs, #Hlinv, #Hlpf, #Hlrev, #Hlcfg, #Hkvf, #Him, HCp, #HkSz, #HWP, #Hstpf, #Hsws, #Hsdinv, #Half, #HisAl, #Haustf, #Hclf, #Hirc, #Hclgz, #Hcidc, #Htrf, Htlive, #Hmidf, #Hmembers, Hmsi, Hcs0, ⟨%boot, Hboot⟩, #Hfgf, #Hfgok, #Hqbf, #Hwadf, #HoSC, HoOh, HthT, HauR, #HA', #HmetaB⟩
   ihave #Hsrv' := Hsrv
   iunfold isServerM at Hsrv'
   icases Hsrv' with ⟨-, -, ⟨%sfv, #Hfl⟩, #Hatm, -⟩
@@ -694,8 +698,10 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   · first | (rw [← HlvEq]; iexact HlokC) | (rw [HlvEq]; iexact HlokC)
   iclear HlvC
   iclear HlokC
-  wp_apply (hLLC s _ _ _ _ (mvcc.bkRTx d'.γB d'.P d'.be)) $$ [HrtM] as HrtM
-  · iframe HlciC Hlpf HlokL
+  -- (the claim tie's ghost) the claim loaded is the claim of the image's log `A'` (its stored index, `hmeta`, `hiA`)
+  wp_apply (hLLC s _ _ _ _ _ (mvcc.bkRTx d'.γB d'.P d'.be) _ γr A' D (sv.Metadata'.Index', tI) hmeta hiA)
+      $$ [HrtM Hclh] as ⟨HrtM, Hclh⟩
+  · iframe HlciC Hlpf HlokL HA' Hclh
     isplitl [HrtM]
     · iunfold mvcc.bkRTx; iunfold apply.bkRT at HrtM; iExactEq HrtM; rfl
     iintro !> %Φ' !> - HΦ'
@@ -1265,11 +1271,12 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
     $$ [HbeA HnAl] as %ua' ⟨HbeA, HnAl, %up', %opts', %Hua', %Hopts', Hube⟩
   · iframe #; iframe HbeA HnAl
   ihave HnAl := alarmEmpty_beOn al d'.be $$ HnAl
-  ihave Hube : iprop(∀ E1 : apply.AEnv GF, apply.backendOptsOk E1 opts' -∗
+  ihave Hube : iprop(∀ (E1 : apply.AEnv GF) (γ1 : ApplyNames) (ci1 : Loc) (cl1 : Cluster),
+      apply.backendOptsOk E1 opts' -∗ srvLpCtx s γ1 ci1 cl1 E1 -∗
       apply.uberIs E1 up' opts' ∗ apply.uberOwn E1 up' (apply.alarmChain E1.authOn false false))
       $$ [Hube]
-  · iintro %E1 Hbo
-    icases Hube $$ %E1 Hbo with ⟨Hu, %ns, %cr, %hz, Ho⟩
+  · iintro %E1 %γ1 %ci1 %cl1 Hbo Hlp
+    icases Hube $$ %E1 %γ1 %ci1 %cl1 Hbo Hlp with ⟨Hu, %ns, %cr, %hz, Ho⟩
     obtain ⟨rfl, rfl⟩ := hz trivial
     iframe Hu Ho
   (try wp_auto)
@@ -1296,7 +1303,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   imodintro
   wp_pures
   iapply HΦ
-  iframe Hrcv HthT Hboot Hrtm
+  iframe Hrcv HthT Hboot Hrtm Hclh
   ihave HnPl : backend.bkRPool (GF := GF) d'.γB d'.P d'.be $$ [HnPl]
   · rw [hP']; iexact HnPl
   ihave #HnB2 : backend.isBackend (GF := GF) d'.γB d'.P (mvcc.api.mvccW d'.gx)

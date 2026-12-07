@@ -165,10 +165,13 @@ theorem srvSnapApplied_of_walk [bkSem : go_etcd_io.etcd.server.v3.storage.backen
       srvClusterAddr s ↦□ cl ∗ membership.isRaftCluster cl ∗ srvKVAddr s ↦□ E.kv ∗
       srvWTPool E γp ∗ srvGrantIf E ∗
       snapWalkPost s ep sv γ ci E ρ γr d D A A' x ss (config.backendPathOf cfg.DataDir') hk γt γn t c rs idm lp al ast cl memI
-        quota wad Lr recs U reqOf ⊢
+        quota wad Lr recs U reqOf ∗
+      -- (the claim tie's ghost, ledger 2026-12-07) the apply thread's half at the image's log's claim
+      -- (`loadLeaseClaim`'s, the walk's)
+      dghostVar E.γcl (DFrac.own (1 : Qp).half) (srvClaimM E.authMode.isOn γr A') ⊢
     |={⊤}=> srvSnapAppliedG E.authOn s ep sv γ ci E ρ γr d A' ss (config.backendPathOf cfg.DataDir') γt γn t c rs idm lp al ast cl := by
   iintro ⟨#Hpkg, #Hsrv, #HalA, #HauA, #HleA, #HclA, #Hlcfg, #Hrcn, #Hlinv, #Hlpf, #Half,
-    #HisAl, #Haustf, #Hclf, #Hirc, #Hkvf, #HWP, #HGI, Hw⟩
+    #HisAl, #Haustf, #Hclf, #Hirc, #Hkvf, #HWP, #HGI, Hw, Hclh⟩
   subst hLr
   iunfold snapWalkPost at Hw
   icases Hw with ⟨%d', %π0, %g, %up', %opts', %L, %spc, %jf, %γcf, %w0, %RD0, %up, %lg, %ua,
@@ -203,8 +206,22 @@ theorem srvSnapApplied_of_walk [bkSem : go_etcd_io.etcd.server.v3.storage.backen
   · iframe #
   -- step 4: the applier state
   -- (P6.2) the new applier at `E'`, and the auth part of the row there, by the mode (`kvAuthM_snap`)
+  -- (the claim tie's ghost) the lease-primary applier's context at the new environment, from the server's view
+  ihave #Hlp' : srvLpCtx s (snapγ γ π0 d'.γB) ci γr.raft.raft.cl
+      (snapE E (snapγ γ π0 d'.γB) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P) ci d' g d'.γB al ast lp cl d'.be γL) $$ []
+  · ihave #Hs4 := Hsrv'
+    iunfold isServerM at Hs4
+    icases Hs4 with ⟨-, -, ⟨%v4, Hf4⟩, -⟩
+    iunfold srvFieldsAtM at Hf4
+    icases Hf4 with ⟨-, -, -, -, %Hpk4, %Henv4, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hbh4, -⟩
+    iunfold srvLpCtx
+    iframe Hpkg Hbh4
+    ipureintro
+    obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, h⟩ := Henv4
+    exact ⟨Hpk4.2.2, h⟩
   ihave ⟨#Hub', Huo'⟩ := Hube $$
-    %(snapE E (snapγ γ π0 d'.γB) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P) ci d' g d'.γB al ast lp cl d'.be γL) Hbo'
+    %(snapE E (snapγ γ π0 d'.γB) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P) ci d' g d'.γB al ast lp cl d'.be γL)
+    %(snapγ γ π0 d'.γB) %ci %γr.raft.raft.cl Hbo' Hlp'
   ihave Hauar := kvAuthM_snap (γL := γL) s γ ci E π0 d.P d' g up' opts' al ast lp cl ua γr A' hany
     ⟨ho4, ho5⟩ $$ [Hauar]
   · iframe #; iframe Hauar
@@ -247,6 +264,14 @@ theorem srvSnapApplied_of_walk [bkSem : go_etcd_io.etcd.server.v3.storage.backen
     cl _ memI A' rfl f E.authOn hbkG hmem hf
     $$ [Hrb Hrn Hcm Halb Haub Hclb Hleb HLt2 HEv]
   · iframe Hrb Hrn Hcm Halb Haub Hclb Hleb HLt2 HGI HRqT HEv
+  -- (the claim tie's ghost) the rows with the apply thread's half of the claim ghost (`snapE` keeps `γcl`)
+  ihave HRest : srvRestM E.authOn (snapE E (snapγ γ π0 d'.γB) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P)
+      ci d' g d'.γB al ast lp cl d'.be γL) γr A' $$ [HRest Hclh]
+  · iunfold srvRestM
+    iframe HRest
+    iunfold apply.claimHalf
+    iExactEq Hclh
+    rfl
   -- step 7: the rest, framed
   icases Hcso with #Hcso
   ihave Hcs := epCsOk_of_csOptA spc sv.Metadata'.ConfState' hcsz $$ Hcso

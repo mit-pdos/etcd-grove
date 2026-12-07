@@ -622,7 +622,9 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   have hBon : B.E.authOn = false := by unfold apply.AEnv.authOn; rw [hBam]; rfl
   ihave HRs : srvRestRpM B.E.authOn B.E C.γr G rG $$ [HRs]
   · rw [hBon, srvRestRpM_false]; iexact HRs
-  ihave ⟨%f, %Hfb, HRs, -, -, -⟩ := srvRestRpM_open B.E.authOn B.E C.γr G rG $$ HRs
+  iunfold srvRestRpM at HRs
+  icases HRs with ⟨HRs, -⟩
+  ihave ⟨%f, %Hfb, HRs, -, -, -⟩ := srvRestRpMB_open B.E.authOn B.E C.γr G rG $$ HRs
   rw [hRO]
   iunfold srvRestOwnH at HRs
   icases HRs with ⟨Hro, -⟩

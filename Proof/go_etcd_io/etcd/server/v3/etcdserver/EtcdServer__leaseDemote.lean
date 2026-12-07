@@ -30,7 +30,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 theorem EtcdServer.leaseDemote.wp_proof :
     EtcdServer.leaseDemote.spec (GF := GF) (hG := hG) := by
-  intro s lg on l
+  intro s γcl lg on l
   wp_start as ⟨#Hci, #Hlf, #Hlok⟩
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
@@ -44,7 +44,7 @@ theorem EtcdServer.leaseDemote.wp_proof :
   (try wp_auto)
   wp_apply sync.Mutex.wp_Lock $$ [$Hsync $Hmu] as ⟨Hlk, -⟩
   (try wp_auto)
-  wp_apply (srvClaimMine_wp_store s (W64 0)) $$ []
+  wp_apply (srvClaimMine_wp_store s γcl (W64 0)) $$ []
   · iframe #
   (try wp_auto)
   wp_apply HDemote

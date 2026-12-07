@@ -65,7 +65,8 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.apply.Assumptions]
 2026-10-30; persistent): `ua` is the uber-applier `p`, whose `Apply` method has
 `uberApplier.Apply.kvSpecL`'s triple at the base chain's KV triples `ci` and the latest-state
 family `L` (what `uberKVL` gives with that triple, `uberKVC_of`). In the method form
-`apply.Apply.spec` calls it in. (Strict M1, 2026-11-06: at `Apply.kvSpecL`'s restated resources.) -/
+`apply.Apply.spec` calls it in. (Strict M1, 2026-11-06: at `Apply.kvSpecL`'s restated resources.) (Lease timing S5
+stage B, ledger 2026-12-07) With the claim half and the lease-primary resource, as `uberApplier.Apply.kvSpecL`. -/
 def apply.uberKVC (ua : GoInterface) (E : apply.AEnv GF) (ci : apply.Chain)
     (L : List auth.AuthState → IProp GF) : IProp GF :=
   iprop(∃ p : Loc, ⌜ua = interface.mkOk (go.GoType.PointerType uberApplier.ty) #p⌝ ∗
@@ -80,9 +81,10 @@ def apply.uberKVC (ua : GoInterface) (E : apply.AEnv GF) (ci : apply.Chain)
         ⌜skip = true → rq.txn.isSome = true⌝ ∗ srvApi.kvLogLb E.γs F ∗ apply.applyTok E ∗
         E.FS ∗ (if v3 then apply.ciSplit E Pre else iprop(True)) ∗ E.RO rs ∗
         apply.ltHalf E T ∗ apply.revokeOwn E rq ∗ L hs ∗
-        ⌜x.chain = apply.baseChain E.authOn ∧ apply.authKVKind (apply.dispatchKind rq) = true⌝ }}
+        ⌜x.chain = apply.baseChain E.authOn ∧ apply.authKVKind (apply.dispatchKind rq) = true⌝ ∗
+        apply.claimHalf E cl ∗ apply.lrOwn E }}
       (App (App (Val (p @!! go.GoType.PointerType uberApplier.ty @!! go!"Apply")) (Val #r)) (Val #v3))
-    {{ (ar : Loc), RET #ar; apply.applyTok E ∗ apply.bkRTOf E ∗ E.FS ∗ apply.revokeOwn E rq ∗
+    {{ (ar : Loc), RET #ar; apply.claimHalf E (apply.claimNext cl rq v3) ∗ apply.lrOwn E ∗ apply.applyTok E ∗ apply.bkRTOf E ∗ E.FS ∗ apply.revokeOwn E rq ∗
       ∃ (x' : apply.ApplyKV) (out : apply.ApplyOut),
         apply.uberOwn E p x'.chain ∗ apply.kvOwn E x'.log ∗
         apply.cPost v3 Pre Post (apply.applyNoEff rq v3 x x' T rs out) ∗
@@ -108,7 +110,8 @@ triples at the latest state (`uberKVL`), the current chain the base one, the lat
 for its principal (`kvOutL` at `principalOf rq`). (Strict M1, 2026-11-06: the apply thread's KV
 resources as `uberApplier.Apply.spec` takes them, `kvOwnPre` with the contract at `kvBk`'s backend,
 in place of the hook's triple, `Pre`, `applyKV` and `storeWT`; the floor `kvLogLb`; the thread's
-token in and back with a reader token of the backend.) -/
+token in and back with a reader token of the backend.) (Lease timing S5 stage B, ledger 2026-12-07) With the claim
+half and the lease-primary resource (`uberKVC`'s). -/
 abbrev apply.Apply.kvSpecL : Prop :=
   ∀ (lg e : Loc) (m : EntryModel) (ua w : GoInterface) (v3 : Bool) (E : apply.AEnv GF)
     (Pre Q Post : IProp GF) (x : apply.ApplyKV) (rq : apply.IRRModel) (id : w64) (RD : IProp GF)
@@ -126,10 +129,12 @@ abbrev apply.Apply.kvSpecL : Prop :=
       srvApi.kvLogLb E.γs F ∗ apply.applyTok E ∗
       E.FS ∗ (if v3 then apply.ciSplit E Pre else iprop(True)) ∗ E.RO rs ∗
       apply.ltHalf E T ∗ apply.revokeOwn E rq ∗ L hs ∗
-      ⌜x.chain = apply.baseChain E.authOn ∧ apply.authKVKind (apply.dispatchKind rq) = true⌝ }}
+      ⌜x.chain = apply.baseChain E.authOn ∧ apply.authKVKind (apply.dispatchKind rq) = true⌝ ∗
+      apply.claimHalf E cl ∗ apply.lrOwn E }}
     (App (App (App (App (App (Val (@! go_etcd_io.etcd.server.v3.etcdserver.apply.Apply))
       (Val #lg)) (Val #e)) (Val #ua)) (Val #w)) (Val #v3))
-  {{ (ar : Loc) (id' : w64), RET (PairV #ar #id'); apply.applyTok E ∗ apply.bkRTOf E ∗
+  {{ (ar : Loc) (id' : w64), RET (PairV #ar #id'); apply.claimHalf E (apply.claimNext cl rq v3) ∗ apply.lrOwn E ∗
+      apply.applyTok E ∗ apply.bkRTOf E ∗
       RD ∗ E.FS ∗ apply.revokeOwn E rq ∗
       apply.resultErrOk ar ∗ apply.resTrace ar ∗
       ⌜id' = id⌝ ∗
@@ -167,10 +172,10 @@ theorem apply.uberKVC_of (hUA : apply.uberApplier.Apply.kvSpecL (GF := GF) (hG :
   isplitr
   · ipureintro; exact Hua
   iintro !> %x %r %rq %skip %v3 %F %Pre %Q %Post %rs %hs %T %cl
-  wp_start_folded as ⟨#Hwr, Hown, Hkv, Hcp, %Hp1, %Hpw, %Hp2, HF, Htt, HFS, HSp, HRO, HLt, Hrv, HL, %Hx⟩
+  wp_start_folded as ⟨#Hwr, Hown, Hkv, Hcp, %Hp1, %Hpw, %Hp2, HF, Htt, HFS, HSp, HRO, HLt, Hrv, HL, %Hx, Hcl, Hlr⟩
   wp_apply (hUA E p opts x r rq skip v3 F Pre Q Post rs ci L hs T cl)
-      $$ [Hown Hkv Hcp HF Htt HFS HSp HRO HLt Hrv HL] as %ar HQ
-  · iframe # Hown Hkv Hcp HF Htt HFS HSp HRO HLt Hrv HL
+      $$ [Hown Hkv Hcp HF Htt HFS HSp HRO HLt Hrv HL Hcl Hlr] as %ar HQ
+  · iframe # Hown Hkv Hcp HF Htt HFS HSp HRO HLt Hrv HL Hcl Hlr
     isplitr
     · ipureintro; exact Hp1
     isplitr
@@ -184,7 +189,7 @@ theorem apply.uberKVC_of (hUA : apply.uberApplier.Apply.kvSpecL (GF := GF) (hG :
 theorem apply.Apply.wp_kvL (hA : apply.Apply.spec (GF := GF) (hG := hG)) :
     apply.Apply.kvSpecL (GF := GF) (hG := hG) := by
   intro lg e m ua w v3 E Pre Q Post x rq id RD K G ot F rs ci L hh T cl
-  wp_start_folded as ⟨#Hfor, #Hwok, HRD, HK, #Hlg, #He, Hkv, #Hcp, %Hprem, %Hwin, #HF, Htt, HFS, HSp, HRO, HLt, Hrv, HL, %Hx⟩
+  wp_start_folded as ⟨#Hfor, #Hwok, HRD, HK, #Hlg, #He, Hkv, #Hcp, %Hprem, %Hwin, #HF, Htt, HFS, HSp, HRO, HLt, Hrv, HL, %Hx, Hcl, Hlr⟩
   obtain ⟨Hdec, Hid, Hrq, Hdk⟩ := Hprem
   iunfold apply.uberKVC at Hfor
   icases Hfor with ⟨%p, %Hua, #Htr⟩
@@ -195,8 +200,8 @@ theorem apply.Apply.wp_kvL (hA : apply.Apply.spec (GF := GF) (hG := hG)) :
   wp_apply (hA lg e m (interface.mkOk (go.GoType.PointerType uberApplier.ty) #p) w v3 rq id RD K G ot
       iprop(apply.uberOwn E p x.chain ∗ apply.kvOwnPre v3 E x.log Pre Q Post ∗ apply.applyTok E ∗ E.FS ∗
         (if v3 then apply.ciSplit E Pre else iprop(True)) ∗ E.RO rs ∗ apply.ltHalf E T ∗
-        apply.revokeOwn E rq ∗ L hh)
-      (fun sk ar => iprop(apply.applyTok E ∗ apply.bkRTOf E ∗ E.FS ∗ apply.revokeOwn E rq ∗
+        apply.revokeOwn E rq ∗ L hh ∗ apply.claimHalf E cl ∗ apply.lrOwn E)
+      (fun sk ar => iprop(apply.claimHalf E (apply.claimNext cl rq v3) ∗ apply.lrOwn E ∗ apply.applyTok E ∗ apply.bkRTOf E ∗ E.FS ∗ apply.revokeOwn E rq ∗
         ∃ (x' : apply.ApplyKV) (out : apply.ApplyOut),
         apply.uberOwn E p x'.chain ∗ apply.kvOwn E x'.log ∗
         apply.cPost v3 Pre Post (apply.applyNoEff rq v3 x x' T rs out) ∗
@@ -209,26 +214,26 @@ theorem apply.Apply.wp_kvL (hA : apply.Apply.spec (GF := GF) (hG := hG)) :
         ⌜∀ o, out = .dispatched o sk → v3 = true →
           apply.kvOutL E.authMode hh (auth.authInfoM (apply.principalOf rq)) ci rq x.log o⌝ ∗
         ⌜∀ o b, out = .dispatched o b → v3 = true → E.lg = true → apply.leaseExactL T rq x.log o⌝)))
-      $$ [HRD HK Hown Hkv Htt HFS HSp HRO HLt Hrv HL] as %ar %id' ⟨HRD, %Hid', Hout⟩
-  · iframe # HRD HK Hown Hkv Htt HFS HSp HRO HLt Hrv HL
+      $$ [HRD HK Hown Hkv Htt HFS HSp HRO HLt Hrv HL Hcl Hlr] as %ar %id' ⟨HRD, %Hid', Hout⟩
+  · iframe # HRD HK Hown Hkv Htt HFS HSp HRO HLt Hrv HL Hcl Hlr
     isplitr
     · ipureintro; exact ⟨Hdec, Hid⟩
     iexists ⟨go.GoType.PointerType uberApplier.ty, #p⟩
     isplitr
     · ipureintro; rfl
     iintro !> %r %sk
-    wp_start_folded as ⟨#Hwr, %Hskt, Hown, Hkv, Htt, HFS, HSp, HRO, HLt, Hrv, HL⟩
+    wp_start_folded as ⟨#Hwr, %Hskt, Hown, Hkv, Htt, HFS, HSp, HRO, HLt, Hrv, HL, Hcl, Hlr⟩
     wp_apply Htr $$ %x %r %rq %sk %v3 %F %Pre %Q %Post %rs %hh %T %cl
-        [Hown Hkv Htt HFS HSp HRO HLt Hrv HL] as %ar HQ
-    · iframe # Hown Hkv Htt HFS HSp HRO HLt Hrv HL
+        [Hown Hkv Htt HFS HSp HRO HLt Hrv HL Hcl Hlr] as %ar HQ
+    · iframe # Hown Hkv Htt HFS HSp HRO HLt Hrv HL Hcl Hlr
       ipureintro; exact ⟨⟨Hrq, Hdk⟩, Hwin, Hskt, Hx⟩
     iapply HΦ; iexact HQ
   subst Hid'
-  icases Hout with (⟨%sk, ⟨Htt, Hrt, HFS, Hrv, %x', %out, Hown, Hkv, HPP, HLt, HRO, Hra, %Hst, Htr, Hres, #Hauth, HL, %HXo, %HXe⟩, Hwv⟩ |
-    ⟨%Hnil, HG, Hown, Hkv, Htt, HFS, HSp, HRO, HLt, Hrv, HL⟩)
+  icases Hout with (⟨%sk, ⟨Hcl, Hlr, Htt, Hrt, HFS, Hrv, %x', %out, Hown, Hkv, HPP, HLt, HRO, Hra, %Hst, Htr, Hres, #Hauth, HL, %HXo, %HXe⟩, Hwv⟩ |
+    ⟨%Hnil, HG, Hown, Hkv, Htt, HFS, HSp, HRO, HLt, Hrv, HL, Hcl, Hlr⟩)
   · ihave ⟨#Hok, Hres⟩ := apply.applyResultIs_resultErrOk rq v3 x.log ar out $$ Hres
     iapply HΦ
-    iframe Htt Hrt HRD HFS Hrv
+    iframe Hcl Hlr Htt Hrt HRD HFS Hrv
     iframe Hok Htr
     isplitr
     · ipureintro; rfl
@@ -255,7 +260,8 @@ theorem apply.Apply.wp_kvL (hA : apply.Apply.spec (GF := GF) (hG := hG)) :
     subst Har
     ihave ⟨Hkv, Hrt, HPre⟩ := apply.kvOwnPre_kvOwn v3 E x.log Pre Q Post $$ Hkv
     iapply HΦ
-    iframe Htt Hrt HRD HFS Hrv
+    rw [apply.claimNext_other (fun h => by simp [apply.authKVKind, apply.isKVKind, h] at Hx)]
+    iframe Hcl Hlr Htt Hrt HRD HFS Hrv
     isplitr
     · iunfold apply.resultErrOk; ileft; ipureintro; rfl
     isplitr

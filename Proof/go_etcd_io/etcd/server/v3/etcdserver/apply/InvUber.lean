@@ -86,6 +86,23 @@ def claimSkips (cl : w64) (rq : IRRModel) (v3 : Bool) : Prop :=
 noncomputable instance (cl : w64) (rq : IRRModel) (v3 : Bool) : Decidable (claimSkips cl rq v3) :=
   Classical.propDecidable _
 
+/-- (Lease timing S5 stage B, the claim tie's ghost, ledger 2026-12-07) **The apply thread's lease-primary claim after
+`rq`** dispatched at the claim `cl`: one more for a `LeasePrimary` request with `v3` (`ApplyLeasePrimary` numbers the
+claim the previous one plus one), else `cl` (without `v3` `dispatch` returns before its `switch`). -/
+def claimNext (cl : w64) (rq : IRRModel) (v3 : Bool) : w64 :=
+  if v3 = true ∧ dispatchKind rq = .leasePrimary then cl + W64 1 else cl
+
+theorem claimNext_other {cl : w64} {rq : IRRModel} {v3 : Bool} (h : dispatchKind rq ≠ .leasePrimary) :
+    claimNext cl rq v3 = cl := by
+  unfold claimNext; rw [if_neg (fun h' => h h'.2)]
+
+theorem claimNext_false {cl : w64} {rq : IRRModel} : claimNext cl rq false = cl := by
+  unfold claimNext; rw [if_neg (fun h' => by cases h'.1)]
+
+theorem claimNext_primary {cl : w64} {rq : IRRModel} (h : dispatchKind rq = .leasePrimary) :
+    claimNext cl rq true = cl + W64 1 := by
+  unfold claimNext; rw [if_pos ⟨rfl, h⟩]
+
 theorem not_claimSkips_kind {cl : w64} {rq : IRRModel} {v3 : Bool} (h : dispatchKind rq ≠ .leaseRevoke) :
     ¬ claimSkips cl rq v3 := fun h' => h h'.2.1
 
@@ -102,6 +119,20 @@ theorem not_claimSkips_admin [GooseExts] {cl : w64} {rq : IRRModel} {v3 : Bool} 
     ¬ claimSkips cl rq v3 := fun h => by
   have h2 := ((rqOk_leaseRevoke lm log rq h.2.1).1 hok).2.1.2.1
   rw [hna] at h2; cases h2
+
+/-- (Lease timing S5 stage B, ledger 2026-12-07) An admitted request (`rqOk`) needing the admin permission is no
+`LeasePrimary` (`leasePrimaryKindOk`): the auth layer's admin rejection leaves the claim as it is. -/
+theorem not_leasePrimary_admin [GooseExts] {rq : IRRModel} {lm : lease.Mode} {log : mvcc.Log}
+    (hok : rqOk lm log rq) (hna : needAdminPermission rq = true) : dispatchKind rq ≠ .leasePrimary := fun hk => by
+  simp only [rqOk, hk, leasePrimaryKindOk] at hok
+  rw [hna] at hok; exact absurd hok.2.1 (by decide)
+
+/-- (Lease timing S5 stage B, ledger 2026-12-07) An admitted request (`rqOk`) without side effect is no `LeasePrimary`
+(`leasePrimaryKindOk`): `Apply`'s skip leaves the claim as it is. -/
+theorem not_leasePrimary_noSide [GooseExts] {rq : IRRModel} {lm : lease.Mode} {log : mvcc.Log}
+    (hok : rqOk lm log rq) (hns : noSideEffect rq = true) : dispatchKind rq ≠ .leasePrimary := fun hk => by
+  simp only [rqOk, hk, leasePrimaryKindOk] at hok
+  rw [hns] at hok; exact absurd hok.2.2 (by decide)
 
 /-- An admitted request (`rqOk`) without side effect is no revocation (`revokeKindOk`). -/
 theorem not_claimSkips_noSide [GooseExts] {cl : w64} {rq : IRRModel} {v3 : Bool} {lm : lease.Mode}
@@ -443,8 +474,52 @@ instance baseAuth_persistent (E : AEnv GF) (opts : ApplierOptions) (a : GoInterf
     Persistent (baseAuth E opts a) := by
   unfold baseAuth; infer_instance
 
+/-- (Lease timing S5 stage B, the claim tie's ghost, ledger 2026-12-07) **The apply thread's half of the latest
+applied lease-primary claim** `c` (`E.γcl`; the other half the server's claim invariant's). -/
+def claimHalf (E : AEnv GF) (c : w64) : IProp GF := dghostVar E.γcl (DFrac.own (1 : Qp).half) c
+
+instance claimHalf_timeless (E : AEnv GF) (c : w64) : Timeless (claimHalf E c) := by
+  unfold claimHalf; infer_instance
+
+/-- (the claim tie's ghost) **What the `LeasePrimaryApplier`'s methods borrow beside the claim**: the environment's
+lease-primary resource `E.LR` at a backend the tie names (the server's: its reader slot of `s.bemu`, a thread token,
+its share of the current backend's ghost variable and its lease-primary facts, `srvLR`). -/
+def lrOwn (E : AEnv GF) : IProp GF := iprop(∃ B : mvcc.KBReal, E.BkTie B ∗ E.LR B)
+
+/-- `claimHalf` and `lrOwn` do not read the window. -/
+theorem claimHalf_win (E : AEnv GF) (w : Option lease.LWin) (c : w64) :
+    claimHalf { E with win := w } c = claimHalf E c := rfl
+
+theorem lrOwn_win (E : AEnv GF) (w : Option lease.LWin) : lrOwn { E with win := w } = lrOwn E := rfl
+
+/-- (Lease timing S5 stage B, the claim tie's ghost, ledger 2026-12-07) **The options' `LeasePrimaryApplier` `lp`**
+(the server, `server.go`'s `LeasePrimary: s`), persistently: `LeaseClaimCurrent(claim)`, with the apply thread's half at
+`cl`, answers whether a claim other than `0` is `cl` (the latest applied claim); `ApplyLeasePrimary(member)`, with the
+half at `cl`, the batch lock's critical-section contract at the tie's backend `B` (its hook, a write-back token and
+its reader token, as `kvOwnPre` holds them), takes the lock (`Post`) and moves the claim to `cl + 1`. Both borrow
+`lrOwn E` and give it back. -/
+def lpOk (E : AEnv GF) (lp : GoInterface) : IProp GF :=
+  iprop(∃ li : GoInterfaceOk, ⌜lp = GoInterface.ok li⌝ ∗
+    □ (∀ (claim cl : w64),
+      {{ claimHalf E cl ∗ lrOwn E }} (App (Val #(methods li.ty go!"LeaseClaimCurrent" li.v)) (Val #claim))
+      {{ (b : Bool), RET #b; ⌜claim ≠ W64 0 → b = decide (claim = cl)⌝ ∗ claimHalf E cl ∗ lrOwn E }}) ∗
+    □ (∀ (member cl : w64) (B : mvcc.KBReal) (Pre Q Post : IProp GF),
+      {{ claimHalf E cl ∗ lrOwn E ∗ E.BkTie B ∗ mvcc.api.hookIs B E.f ∗ bkWT B ∗ bkRT B ∗
+          srvApi.csContractA (E.Pk B) E.f Pre Q Post }}
+        (App (Val #(methods li.ty go!"ApplyLeasePrimary" li.v)) (Val #member))
+      {{ RET #(); Post ∗ claimHalf E (cl + W64 1) ∗ lrOwn E ∗ E.BkTie B ∗ bkRT B }}))
+
+instance lpOk_persistent (E : AEnv GF) (lp : GoInterface) : Persistent (lpOk E lp) := by
+  unfold lpOk; infer_instance
+
+/-- `lpOk` does not read the window. -/
+theorem lpOk_win (E : AEnv GF) (w : Option lease.LWin) (lp : GoInterface) :
+    lpOk { E with win := w } lp = lpOk E lp := rfl
+
 /-- **The `*uberApplier` `p`, persistently**: the fields `NewUberApplier` wrote from the options
-`opts` (whose contracts hold in `E`), the base chain's applier (`newApplierV3`'s). -/
+`opts` (whose contracts hold in `E`), the base chain's applier (`newApplierV3`'s); (lease timing S5 stage B, the claim
+tie's ghost, ledger 2026-12-07) its `leasePrimary` field, the options' `LeasePrimaryApplier`, with its contract
+(`lpOk`). -/
 def uberIs (E : AEnv GF) (p : Loc) (opts : ApplierOptions) : IProp GF :=
   iprop(⌜p ≠ null⌝ ∗ backendOptsOk E opts ∗
     structFieldRef uberApplier go!"lg" p ↦□ opts.Logger' ∗
@@ -455,7 +530,9 @@ def uberIs (E : AEnv GF) (p : Loc) (opts : ApplierOptions) : IProp GF :=
       -- (the auth plan's E2m) its shape, for its admin triples (`applierAdmin_baseX`)
       baseShape opts base ∗
       -- (the auth plan's E3k) its auth layer, for its KV triples at the latest state
-      baseAuth E opts base)
+      baseAuth E opts base ∗
+      -- (lease timing S5 stage B, the claim tie's ghost) its lease-primary applier
+      structFieldRef uberApplier go!"leasePrimary" p ↦□ opts.LeasePrimary' ∗ lpOk E opts.LeasePrimary')
 
 instance uberIs_persistent (E : AEnv GF) (p : Loc) (opts : ApplierOptions) :
     Persistent (uberIs E p opts) := by
