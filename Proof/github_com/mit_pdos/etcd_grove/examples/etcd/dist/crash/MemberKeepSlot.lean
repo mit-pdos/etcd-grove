@@ -158,7 +158,7 @@ theorem memberKeepS_of_srvKeepAt (C : etcd_dist.MemberCl) (cfg : go_etcd_io.etcd
       iframe Hcf Hlc
       iright
       simp only [srvKeepAt, ite_true]
-      icases Hk with ⟨%k, ⟨%hk, %hkk⟩, ⟨Hdur, Hwal⟩, Hsnap, Hsp, Hkb⟩
+      icases Hk with ⟨%k, ⟨%hk, %hkk⟩, ⟨Hdur, Hwal⟩, Hsnap, Hsp, Hkb, -, -⟩
       iunfold memberKbOf at Hkb
       icases Hkb with ⟨Hrf, Hb⟩
       iunfold memberKeepR
@@ -171,7 +171,7 @@ theorem memberKeepS_of_srvKeepAt (C : etcd_dist.MemberCl) (cfg : go_etcd_io.etcd
       iunfold memberKeepRK
       iframe Hcf Hlc
       simp only [srvKeepAt, Bool.false_eq_true, ite_false, ite_true]
-      icases Hk with ⟨%k, ⟨%hk, %hkk⟩, ⟨Hdur, Hwal⟩, Hsnap, Hsp, Hkb⟩
+      icases Hk with ⟨%k, ⟨%hk, %hkk⟩, ⟨Hdur, Hwal⟩, Hsnap, Hsp, Hkb, -, -⟩
       iunfold memberKbcOf at Hkb
       icases Hkb with ⟨Hrf, Hb⟩
       iunfold memberKeepR
@@ -184,7 +184,7 @@ theorem memberKeepS_of_srvKeepAt (C : etcd_dist.MemberCl) (cfg : go_etcd_io.etcd
     iunfold memberKeepRK
     iframe Hcf Hlc
     simp only [srvKeepAt]
-    icases Hk with ⟨%k, ⟨%hk, %hkk⟩, Hdur, Hwal, Hsnap, Hsp, Hkb⟩
+    icases Hk with ⟨%k, ⟨%hk, %hkk⟩, Hdur, Hwal, Hsnap, Hsp, Hkb, -, -⟩
     iunfold memberKbcOf at Hkb
     icases Hkb with ⟨Hrf, Hb⟩
     iunfold memberKeepR
@@ -209,7 +209,7 @@ theorem memberKeepRK_of_firstT (C : etcd_dist.MemberCl) (cfg : go_etcd_io.etcd.s
   iunfold memberKeepRK
   iframe Hcf Hlc
   simp only [srvKeepAt, ite_true]
-  icases Hk with ⟨-, %k, ⟨%hk, %hkk⟩, ⟨Hdur, Hwal⟩, Hsnap, Hsp, Hkb⟩
+  icases Hk with ⟨-, %k, ⟨%hk, %hkk⟩, ⟨Hdur, Hwal⟩, Hsnap, Hsp, Hkb, -⟩
   iunfold memberKbOf at Hkb
   icases Hkb with ⟨Hrf, Hb⟩
   iunfold memberKeepR

@@ -104,6 +104,47 @@ theorem srvKB_at [HeapGS HasLC.hasLC GF] (k : SrvKN GF) (Dl Dn D : Data) (hD : D
     · iexists c; iframe Ha; ipureintro; omega
     · iexists γf, f; iframe Hfa; ipureintro; exact ⟨hsd, by omega⟩
 
+/-- (hF0e, #84 7467838421 T1) **`CreateMetaBucket`'s data, or none**: what a first start's backend commits from its
+open to `wal.Create`'s success (`bootstrap.go:103`→`:233`; the pre-commit hook writes nothing at index 0, defrag is
+off). -/
+def bkPreImage (D : Data) : Prop :=
+  D = ∅ ∨ D = (∅ : Data).insert go_etcd_io.etcd.server.v3.storage.schema.metaName ∅
+
+/-- (hF0e, #84 7467838421 T1) **A first start's data from `wal.Create` to the first image**: consistent index 0. -/
+def bkBootData (D : Data) : Prop := metaIdxOf D = W64 0
+
+/-- (hF0e, #84 7467838421 T1) **The server's payload, a first start's boot window included**: an image after
+`wal.Create` (`srvKB`, with `γc` shot), or, before the first image (`γi` pending, half here), a pre-image
+(`bkPreImage`) or boot data after `wal.Create` (`bkBootData`, `γc` shot). `srvKB`'s floor and `νk.sd` tie are in the
+image branch only. -/
+def srvKBF [HeapGS HasLC.hasLC GF] (k : SrvKN GF) (Dl Dn : Data) : IProp GF :=
+  iprop((dghostVar k.γc DFrac.discard true ∗ srvKB k Dl Dn) ∨
+    (dghostVar k.γi (DFrac.own (1 : Qp).half) false ∗
+      (⌜bkPreImage Dl ∧ bkPreImage Dn⌝ ∨ dghostVar k.γc DFrac.discard true ∗ ⌜bkBootData Dl ∧ bkBootData Dn⌝)))
+
+/-- (hF0e) **`srvKBF` at one of its two data** (`srvKB_at`'s analogue): each branch is per data. -/
+theorem srvKBF_at [HeapGS HasLC.hasLC GF] (k : SrvKN GF) (Dl Dn D : Data) (hD : D = Dl ∨ D = Dn) :
+    srvKBF k Dl Dn ⊢ srvKBF k D D := by
+  unfold srvKBF
+  iintro (⟨#Hc, HK⟩ | ⟨Hi, (%hp | ⟨#Hc, %hb⟩)⟩)
+  · ileft
+    iframe Hc
+    iapply srvKB_at k Dl Dn D hD $$ HK
+  · iright
+    iframe Hi
+    ileft; ipureintro
+    rcases hD with rfl | rfl
+    · exact ⟨hp.1, hp.1⟩
+    · exact ⟨hp.2, hp.2⟩
+  · iright
+    iframe Hi
+    iright
+    iframe Hc
+    ipureintro
+    rcases hD with rfl | rfl
+    · exact ⟨hb.1, hb.1⟩
+    · exact ⟨hb.2, hb.2⟩
+
 /-- **The name `db` of the snapshot directory `k.J` names the backend file `k.i0`, across a crash**: the name's
 claim and its crash promise at the claim's history (`fileAtCrashF`'s rows at `durNamed`), with the shared mode's
 invariant on the run's roots (`nameCrash_crash` opens it; K-5) and the program's file-system instances (`srvKNOk`'s

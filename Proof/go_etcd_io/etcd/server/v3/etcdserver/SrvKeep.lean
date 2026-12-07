@@ -325,7 +325,11 @@ def srvKeepAt (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GName) (Sr : Raft
   | .first n s e => iprop(⌜s = n ∧ (n = true → e = true)⌝ ∗
       if n then iprop(∃ k : SrvKN GF, ⌜srvKNOk γ id dd k ∧ kr (.first n s e) k⌝ ∗
         (srvDurKeep k.γ id k.νk k.h ∗ srvWalKeep k.h) ∗ srvSnapKeepK k dd ∗
-        osSpineDur k.jd [go!"member", go!"snap"] k.J ∗ Kb k)
+        osSpineDur k.jd [go!"member", go!"snap"] k.J ∗ Kb k ∗
+        -- (hF0e, #84 7468444054, etcd-grove-03's fragment) the first image committed, or not yet and no `Save` yet
+        -- (the loop's half of the view at the one `newRaftNode` allocated)
+        (dghostVar k.γi DFrac.discard true ∨
+          (dghostVar k.γi (DFrac.own (1 : Qp).half) false ∗ rnWalViewK k.νk rnViewK0)))
       else iprop(∃ (h : WalH GF) (blank : Bool), ⌜h.dir = srvWalDirOf dd ∧ WalFs.InArea h.r h.dir go!"wal" ∧
           cleanAbsPath h.r ∧ h.Sio.path h.dir ∧ (h.r, h.jr) ∈ h.R⌝ ∗ srvWalKeep h ∗ walNoSaveF h blank ∗
         dataKeepF h dd blank e ∗
@@ -340,7 +344,9 @@ def srvKeepAt (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GName) (Sr : Raft
   | .restart true o => iprop(∃ k : SrvKN GF, ⌜srvKNOk γ id dd k ∧ kr (.restart true o) k⌝ ∗
       (srvDurKeep k.γ id k.νk k.h ∗ srvWalKeep k.h) ∗
       srvSnapKeepK k dd ∗
-      osSpineDur k.jd [go!"member", go!"snap"] k.J ∗ (if o then Kb k else Kbc k))
+      osSpineDur k.jd [go!"member", go!"snap"] k.J ∗ (if o then Kb k else Kbc k) ∗
+      -- (hF0e, #84 7467838421 T2) a restart's witness: both one-shots shot
+      dghostVar k.γi DFrac.discard true ∗ dghostVar k.γc DFrac.discard true)
   -- (P4-5, P4-6: decided by etcd-grove-03) before `newRaftNode`, only what the image gives directly: raft's state
   -- `Sr` with the vacancy's crash token and the snapshot directory's keep, at the member's snapshot names `γd'` and
   -- a removal counter `γm` that the key holds of (`srvKeyAt`: every witness with the writer `ρo`, the counter `γm`
@@ -357,7 +363,9 @@ def srvKeepAt (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GName) (Sr : Raft
       (if o then True else £ 1 ∗ £ 1))
   | .stopped => iprop(∃ k : SrvKN GF, ⌜srvKNOk γ id dd k ∧ kr .stopped k⌝ ∗
       srvDurKeep k.γ id k.νk k.h ∗ srvWalKeep k.h ∗ srvSnapKeepK k dd ∗
-      osSpineDur k.jd [go!"member", go!"snap"] k.J ∗ Kbc k)
+      osSpineDur k.jd [go!"member", go!"snap"] k.J ∗ Kbc k ∗
+      -- (hF0e, #84 7467838421 T2) both one-shots shot
+      dghostVar k.γi DFrac.discard true ∗ dghostVar k.γc DFrac.discard true)
 
 
 def srvKeepN : Namespace := nroot.@"srvKeep"
