@@ -56,16 +56,19 @@ theorem Client.wp_proof
   isplit
   · -- the operation: a `Do` at the server
     iapply opMaybe_svcOp
-    unfold opMaybe
+    iapply opMaybe_ofValues
+    unfold opMaybeV
     iintro %sys %i %Φ
     iintro !> %Φr ⟨-, HL, -⟩ HΦr
     wp_auto
     wp_apply (wp_Codec γs) as %cd' #Hcd'
     wp_apply wp_attempt as %d' -
-    rw [show (boxB i : GoInterface) = (cR (GF := GF) γs).iv i from rfl]
+    rw [show (boxB i : GoInterface) = (cR.vals (GF := GF) γs).iv i from rfl]
     ihave Hbu := budUnits_none (Gg := hG.goose_globalGS) sa hsa readTries
-    wp_apply wp_Do (cR γs) sa i Φ iprop(True) cd' d' $$ [HL] as %v Hv
+    wp_apply wp_Do (cR γs) sa ((cR.vals (GF := GF) γs).iv i) i Φ iprop(True) cd' d' $$ [HL] as %v Hv
     · iframe #
+      isplitr
+      · ipureintro; rfl
       isplitr [HL]
       · cases hw : (cR (GF := GF) γs).B.isWrite ((cR (GF := GF) γs).mi i)
         · simp only [Bool.false_eq_true, ↓reduceIte]

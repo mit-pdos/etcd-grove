@@ -100,7 +100,7 @@ variable [GooseExts] [GoGlobalContext] {GF : BundledGFunctors}
 
 /-- **The far side's store** over the base state `sys` of the map and the mask `E` of its update
 (see the file header). -/
-def swR (sys : St → IProp GF) (E : CoPset) : RBase GF St KIn KIn BStr where
+def swR.vals (sys : St → IProp GF) (E : CoPset) : RVals GF St KIn KIn BStr where
   B := swB
   sysState := sys
   Eop := E
@@ -112,6 +112,13 @@ def swR (sys : St → IProp GF) (E : CoPset) : RBase GF St KIn KIn BStr where
   reads_stay i st h := by rw [swB_get i h]
   encIn_len := encInB_len
   encOut_len := encOutV_len
+
+/-- The store, its values fixed (the `⌜x = iv i⌝` instance). -/
+abbrev swR (sys : St → IProp GF) (E : CoPset) : RBase GF St KIn KIn BStr := (swR.vals sys E).toR
+
+/-- The store's state is timeless when `sys` is. -/
+instance swR_vals_timeless (sys : St → IProp GF) (E : CoPset) [h : ∀ st, Timeless (sys st)] (st : St) :
+    Timeless ((swR.vals sys E).sysState st) := h st
 
 end base
 

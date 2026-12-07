@@ -4,54 +4,79 @@
 # `linkvtxn`.
 #
 # the porcupine model (examples/lib/txnwork/txnwork.go: Model and its helpers; linkv-txn stage E)
-lookup:
-setKey:
-delKey:
-put: lookup setKey
-holds: lookup
-cmpsOf:
-thenOf:
-elseOf:
-resOf:
-kvsOf:
-withRes:
-withKVs:
-vrEqual:
-inputEqual:
-runOps: lookup put delKey
-mstep: lookup put delKey holds runOps cmpsOf thenOf elseOf withRes withKVs
-isWrite: thenOf elseOf
-resEqual: vrEqual
-outEqual: vrEqual resEqual kvsOf resOf
-storeEqual: vrEqual
-configEqual: storeEqual inputEqual
-removeAt:
 cmpInt:
 cmpStr:
-cmpTOp: cmpInt cmpStr
+cmpBool:
+cmpROpt: cmpInt cmpBool
+cmpTOp: cmpInt cmpROpt cmpStr
 cmpCmp: cmpInt cmpStr
-cmpInput: cmpInt cmpStr cmpCmp cmpTOp
-cmpVR: cmpStr cmpInt
+cmpCmps: cmpInt cmpCmp
+cmpTOps: cmpInt cmpTOp
+cmpNode: cmpCmps cmpTOps
+cmpInput: cmpInt cmpStr cmpROpt cmpCmps cmpTOps cmpNode
+cmpVR: cmpInt cmpStr
 cmpStore: cmpInt cmpStr cmpVR
 cmpConfig: cmpStore cmpInt cmpInput
+vrEqual:
+kvEqual: vrEqual
+inputEqual: cmpInput
+storeEqual: vrEqual
+configEqual: storeEqual inputEqual
+find:
+lookup: find
+setKey: find
+put: lookup setKey
+putIgn: lookup put
+holds: lookup cmpStr cmpInt
+holdsAll: holds
+inRange:
+delRange: inRange
+effOrder:
+tgtCmp: cmpInt cmpStr
+sortKVs: tgtCmp
+rangeAll: inRange effOrder sortKVs
+more:
+hasKey:
+wset__covers: hasKey inRange
+union: hasKey
+nodeTx:
+topTx:
+txWrites: nodeTx
+txHasRange: nodeTx
+tooManyOps: nodeTx
+ignOk: nodeTx holdsAll lookup
+branchOk: nodeTx union wset__covers
+etcdIntervals: nodeTx union wset__covers hasKey
+runTx: nodeTx holdsAll putIgn delRange rangeAll more
+mrun: rangeAll more lookup putIgn delRange topTx tooManyOps branchOk ignOk runTx
+mstep: mrun
+isWrite: topTx txWrites
+rangeMatch: tgtCmp kvEqual
+resEqual: rangeMatch
+outEqual: rangeMatch resEqual
+removeAt:
 addConfig: cmpConfig
 closure: addConfig mstep removeAt
-step: isWrite mstep outEqual
-txnwork_Model: step addConfig closure configEqual
+maxRev:
+insertPend: cmpInput
+step: isWrite mrun outEqual insertPend
+txnwork_Model: step addConfig closure maxRev configEqual
 #
 # `Apply` and its callees (examples/lib/txnwork/txnwork.go: `call`, one function per kind, and the
 # client's builders; linkv-txn stage F); the clientv3 functions linked here as the leasing
 # package's are, under this package's assumptions
 vrOf:
+resultOp:
+failOf:
 NewOp:
 IsOptsWithPrefix: NewOp
 IsOptsWithFromKey: NewOp
 Op__applyOpts:
-OpGet: IsOptsWithPrefix IsOptsWithFromKey Op__applyOpts
 OpPut: Op__applyOpts
 OpDelete: IsOptsWithPrefix IsOptsWithFromKey Op__applyOpts
 Value:
 Version:
+CreateRevision:
 ModRevision:
 proto_ClonePb:
 cloneCompare: proto_ClonePb =pbCmpC_codecOk_linked
@@ -60,15 +85,28 @@ Cmp__ensureCompare:
 mustInt64:
 mustInt64orLeaseID: mustInt64
 v3_Compare: Cmp__Clone Cmp__ensureCompare mustInt64 mustInt64orLeaseID
+OpTxn: Cmp__Clone
+WithFromKey:
 WithRange:
+WithSort:
+WithLimit:
+WithKeysOnly:
+WithIgnoreValue:
+WithIgnoreLease:
 ResponseOp__GetResponseRange:
 ResponseOp__GetResponseDeleteRange:
-cmpOf: Value Version ModRevision v3_Compare
-opOf: OpGet OpPut OpDelete
+ResponseOp__GetResponseTxn:
+cmpOf: resultOp Value Version CreateRevision ModRevision v3_Compare
+cmpsFor: cmpOf
+putOpts: WithIgnoreValue WithIgnoreLease
+delOpts: WithFromKey WithRange
+rangeOpts: WithFromKey WithRange WithSort WithLimit WithKeysOnly
+# opOf's range arm: OpGet over rangeOpts's resource, `opGet_res` (client/v3 OpGetRes.lean, over NewOp)
+opOf: putOpts delOpts rangeOpts nodeTx cmpsFor OpPut OpDelete NewOp OpTxn
 opsOf: opOf
-cmpsFor: cmpsOf cmpOf
 kvsFrom: vrOf
-txnRes: vrOf ResponseOp__GetResponseRange ResponseOp__GetResponseDeleteRange
+# proved (kvscw-call5, 2026-12-06): txnRes (its recursion by induction inside the proof)
+txnRes: nodeTx kvsFrom ResponseOp__GetResponseRange ResponseOp__GetResponseDeleteRange ResponseOp__GetResponseTxn
 # each call in a context with the request timeout (notes/client-timeouts-plan.md, D-T2):
 # `context.WithTimeout` of `Background()`'s trust-boundary axiom, a context's `Err` (in
 # `context`'s `Link.lean`)
@@ -78,14 +116,27 @@ context_ErrAny: @
 # methods (`@`, the client's `Link.lean`) and the laws of the client's linked calls (`=`,
 # `ClientPutGet.lean`'s and `CallsLinked.lean`'s `*_law_holds`)
 txn__If: @
+kv__Get: @
+kv__Put: @
+kv__Delete: @
+kv__Txn: @
+txn__Commit: @
 txn__Then: @
 txn__Else: @
-callGet: context_WithTimeoutBackground context_ErrAny vrOf =client.client_Get_st_law_holds
-callList: context_WithTimeoutBackground context_ErrAny kvsFrom withKVs WithRange =client_List_st_law_holds
-callPut: context_WithTimeoutBackground context_ErrAny =client.client_Put_st_law_holds
-callDel: context_WithTimeoutBackground context_ErrAny =client.client_Delete_st_law_holds
-callTxn: context_WithTimeoutBackground context_ErrAny cmpsFor opsOf thenOf elseOf txnRes withRes =client.client_Txn_st_law_holds txn__If txn__Then txn__Else =txn_Commit_st_law_holds
-call: callGet callList callPut callDel callTxn
+# proved (kvscw-call3, 2026-12-06): callPut, callDel
+callPut: context_WithTimeoutBackground context_ErrAny putOpts kv__Put failOf
+callDel: context_WithTimeoutBackground context_ErrAny delOpts kv__Delete
+# proved (kvscw-call4, 2026-12-06): callRange
+callRange: context_WithTimeoutBackground context_ErrAny rangeOpts kv__Get kvsFrom
+# proved (kvscw-call9, 2026-12-06): callTxn, at the wire level, over the builder's `kv.Txn.spec` and
+# `txn.{If,Then,Else,Commit}.spec` through the `KV` field
+callTxn: context_WithTimeoutBackground context_ErrAny topTx cmpsFor opsOf kv__Txn txn__If txn__Then txn__Else txn__Commit txnRes failOf
+# proved (kvscw-tw18, 2026-12-06): call, over the extended model (its premises from `GenIn`,
+# `GenWire.lean`; a transaction's results compared by `txn_outEqual`)
+call: callRange callPut callDel callTxn
+# proved (kvscw-tw19, 2026-12-06): Apply, over lintest's commit-then-answer `decApplySpec` and the
+# extended model (`ApplySteps.lean`); its one open case (a writing transaction with an IgnoreLease put) is
+# empty since P5 (kvscw-p5d, 2026-12-06: `txn.Commit.spec` takes `txnPlainK`, `not_txnKeepW`)
 txnwork_Apply: call isWrite
 # remote's client machine (etcd-dist kv, examples/etcd/dist/kvremote): call without prophecies; isWrite exported
 txnwork_Call: call
@@ -93,8 +144,27 @@ txnwork_IsWrite: isWrite
 #
 # the generator, `Check` (over the driver's, `@`) and `Main` (over the examples' shared start's,
 # `common`'s, `@`), as linkv's (linkv-txn stage G)
-workloadKeys:
-pick:
-genFrom: workloadKeys pick
-txnwork_Gen: genFrom
+keyName:
+valName:
+workloadKeys: keyName
+opCount:
+sortNoneLimit:
+liveBugShape: sortNoneLimit topTx tooManyOps txHasRange branchOk etcdIntervals
+gen__upTo:
+gen__left:
+gen__key: keyName
+gen__val: valName
+gen__end: gen__key
+gen__ign: gen__val
+gen__cmp: gen__key gen__val gen__upTo
+gen__cmps: gen__upTo gen__cmp
+gen__opt: gen__upTo sortNoneLimit
+gen__node: gen__key gen__end gen__ign gen__opt gen__left gen__upTo gen__cmp opCount
+gen__op: gen__key gen__end gen__ign gen__opt gen__node
+gen__ops: gen__op
+genAny: gen__key gen__end gen__ign gen__opt gen__upTo gen__cmps gen__ops opCount
+genFrom: genAny liveBugShape
+Full:
+txnwork_Gen: Full genFrom
 txnwork_Keys: workloadKeys
+txnwork_Vals: valName

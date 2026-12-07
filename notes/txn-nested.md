@@ -7,6 +7,13 @@ frozen statement changed, no new axiom ("Proved", below; branch `txn-nested`, of
 reviewed by the `spec-reviewer` twice (round 1: findings 1-10; round 2: B1-B3, C1-C3), and every
 finding fixed.
 
+**Q2 lifted** (2026-12-06, coordinator-E's ruling #84 7455878627, after Upamanyu's 7446667820 put
+nested `Txn`s into the KV workload): the auth-off `Commit` (`txn.Commit.spec`, `specM`, `etcdTxnSpec`,
+`client_txn_any`, `client_txn_end_to_end`) takes the view's premise (`txnNestOk`, `txnDepthOk`, the
+gated `txnModelIn`) instead of `TxnModel.plain`; `srvRunTxn_wire` holds at every depth. The texts:
+`notes/decisions.md`, "Nested transactions with auth off too: Q2 lifted". What below says of the
+auth-off side's plain restriction is history.
+
 ## The freeze (2026-10-31)
 
 The statements are approved (the user, 2026-10-30) and the wire model's axiom review
@@ -77,7 +84,8 @@ for `lintest-logkvcompact`/`logkvsnap`'s docstring line, which `lean` has too.
   auth-on registrations), R1/D4 (the client's auth-on `Commit`), S1-S4 (the linked specs): approved
   as drafted.
 - **Q2**: the auth-off `Commit` stays plain-only, a recorded scope restriction (`notes/decisions.md`,
-  "Nested transactions with auth on only"; the text is in "The auth-off side", below).
+  "Nested transactions with auth on only"; the text is in "The auth-off side", below). **Lifted
+  2026-12-06** (see the status above).
 - **Q3**: keep the `spec_plain` corollaries (S1′).
 - **Q4**: the `axiom` skill reviews the stronger `pbTxnRequest` wire model with grpc's `Invoke` after
   the statements are in code (open: protobuf-go's unmarshal recursion limit, stack depth on a deep
@@ -870,4 +878,4 @@ to do with (or before) the auth-mode merge; the merge takes the on side's premis
 - `Then`/`Else` still exclude leaves `txnOpOf` rejects (a get at another revision, `WithIgnoreValue`
   with a value): unchanged from today (the transaction model has no operation for them).
 - `toRequestOp`'s post does not say the request is fresh (owned); unchanged.
-- The auth-off `Commit` stays plain-only (the recorded scope restriction above; Q2).
+- The auth-off `Commit` stays plain-only (the recorded scope restriction above; Q2). Lifted 2026-12-06.

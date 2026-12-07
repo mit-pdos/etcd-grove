@@ -167,7 +167,7 @@ theorem txn_Commit_stW [HasExt reflectExt] (tp : Loc)
         BigAndL.bigAndL_persistent fun {_ _} _ => inferInstance
       exact intuitionistic_alias.trans (intuitionistically_mono (BigAndL.bigAndL_mono hm))
     ihave #Hau' := hbox $$ Hau
-    wp_apply (client.client_txn_anyW tp ms wl (W64 0) ci cd b Q [] hp hin hwl hsz) $$ [Hlt Hobj]
+    wp_apply (client.client_txn_anyW tp ms wl (W64 0) ci cd b Q [] (client.txnNestPre_of_plain _ hp hin) hwl hsz) $$ [Hlt Hobj]
       as %resp %err ⟨Hlt, Hout⟩
     · iframe Hlt Hobj
       iframe #
@@ -211,11 +211,11 @@ theorem txn_Commit_stW [HasExt reflectExt] (tp : Loc)
         isplitr
         · ipureintro
           rw [hw]
-          exact ⟨hro, linkv.txnPlain_txnOf cs t e⟩
+          exact ⟨hro, txn.txnPlainK_of_plain _ (linkv.txnPlain_txnOf cs t e)⟩
         rw [hw]
         iExactEq H; rfl
     ihave Hau' := (BigAndL.bigAndL_mono hm) $$ Hau
-    wp_apply (client.client_txn_anyW tp ms wl (W64 0) ci cd b Q [] hp hin hwl hsz)
+    wp_apply (client.client_txn_anyW tp ms wl (W64 0) ci cd b Q [] (client.txnNestPre_of_plain _ hp hin) hwl hsz)
       $$ [Hlt Hobj Hau' Hone]
       as %resp %err ⟨Hlt, Hout⟩
     · iframe Hlt Hobj

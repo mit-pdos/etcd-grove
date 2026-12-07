@@ -30,13 +30,13 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.lib.lintest.Assu
 theorem RunLin.wp_proof
     (wp_RunLin2Chk : RunLin2.specChk (GF := GF) (hG := hG)) :
     RunLin.spec (GF := GF) (hG := hG) :=
-    fun σ S m apply gen clock inOk libState clockVal t0 Eapp Eclk clients ops dur HEapp HEclk
+    fun σ F m apply gen clock inOk libState clockVal t0 Eapp Eclk clients ops dur HEapp HEclk
       Hc0 Hc31 Hops Hbound => by
   have wp_RunLin2 := RunLin2.spec_of_specChk wp_RunLin2Chk
   wp_start as ⟨#Hcc, #Hmodel, #Happly, #Hgen, #Hclock, Hlib, Hclk⟩
   wp_auto
   have H0 : sint.Z (W64 0) = 0 := rfl
-  wp_apply wp_RunLin2 σ S m apply gen clock inOk libState clockVal t0 Eapp Eclk clients ops
+  wp_apply wp_RunLin2 σ F m apply gen clock inOk libState clockVal t0 Eapp Eclk clients ops
     (W64 0) (W64 0) dur HEapp HEclk Hc0 (by rw [H0]; omega) (by rw [H0]; omega) Hops (by rw [H0]; omega)
     (by rw [H0]; omega) $$ [$Hlib $Hclk] as %r %lsl ⟨%Hr, Hlin⟩
   · iframe #
@@ -44,8 +44,8 @@ theorem RunLin.wp_proof
   isplitr
   · ipureintro; exact Hr
   iintro %Hok
-  icases Hlin $$ %Hok with ⟨%lops, Hl, #Hio, %Hp⟩
-  iexists lops
+  icases Hlin $$ %Hok with ⟨%lops, %L, Hl, #Hio, %Hp⟩
+  iexists lops, L
   iframe Hl Hio
   ipureintro
   refine ⟨?_, Hp.2.1⟩

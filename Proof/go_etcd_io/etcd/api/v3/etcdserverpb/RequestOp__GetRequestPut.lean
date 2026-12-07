@@ -29,7 +29,7 @@ theorem RequestOp.GetRequestPut.wp_proof : RequestOp.GetRequestPut.spec (GF := G
   wp_start as #Hp
   cases op
   case txn cs ts es =>
-    iunfold txn.requestOpIs at Hp
+    iunfold txn.requestOpIs0 at Hp
     icases Hp with ⟨%Hnn, %w, %r, #Hreq, -⟩
     wp_auto
     wp_if_destruct
@@ -38,7 +38,7 @@ theorem RequestOp.GetRequestPut.wp_proof : RequestOp.GetRequestPut.spec (GF := G
       refine ⟨rfl, fun o h => ?_⟩
       revert h; unfold txn.putTxnOp; (repeat' split) <;> simp
   all_goals
-    iunfold txn.requestOpIs at Hp
+    iunfold txn.requestOpIs0 at Hp
     icases Hp with ⟨%Hnn, %u, %w, %r, %o', #Hreq, Hc⟩
     icases Hc with (⟨%Hu, #Hw, #Hr⟩ | ⟨%Hu, #Hw, #Hr⟩ | ⟨%Hu, #Hw, #Hr⟩) <;>
       (obtain ⟨Hu, Hop⟩ := Hu; subst Hu) <;>

@@ -362,11 +362,10 @@ variable {GF : BundledGFunctors} [Gg : GooseGlobalGS HasLC.hasLC GF]
 
 /-- Distinct outputs have distinct bytes. -/
 theorem qR_encOut_inj (γ : QNames) (o o' : QOut)
-    (h : (qR (Gg := Gg) γ).encOut ((qR (Gg := Gg) γ).ov o) =
-      (qR (Gg := Gg) γ).encOut ((qR (Gg := Gg) γ).ov o')) : o = o' := by
+    (h : (qR (Gg := Gg) γ).encOut o = (qR (Gg := Gg) γ).encOut o') : o = o' := by
   have hb : ∀ o : QOut, (encOutB false o.1.found o.1.v).length < 2 ^ 63 := by
     intro o; have := o.2; unfold qOutOk at this; simp [encOutB]; omega
-  simp only [qR, qov] at h
+  simp only [qR, qR.vals, RVals.toR, RWire.ofValues, qov] at h
   rw [encOutV_outV _ _ _ (hb o), encOutV_outV _ _ _ (hb o')] at h
   simp only [encOutB, List.cons.injEq] at h
   obtain ⟨-, hf, hv⟩ := h
@@ -386,7 +385,7 @@ variable [sem : go.Semantics] [bvi : go.BasicIntoValInj]
 variable [package_sem : raxos.examples.quepaxanet.Assumptions]
 
 /-- **porcupine's model is the pending-writes model** of the far side's store `qR γ`. -/
-theorem qS_pendDec (γ : QNames) : PendDec (qR (Gg := hG.goose_globalGS) γ) (qS (GF := GF)) :=
+theorem qS_pendDec (γ : QNames) : PendDecV (qR.vals (Gg := hG.goose_globalGS) γ) (qS (GF := GF)) :=
   .ofTotal (fun _ => rfl) {
   init := rfl
   ok s i o := by
@@ -503,12 +502,14 @@ theorem Orch.wp_proof
       Int.mul_le_mul (by omega) (by omega) (by omega) (by omega)
     omega
   have c4 : sint.nat (W64 1 + x) * readTries ≤ 60 := by simp only [readTries]; word
-  wp_apply wp_Check (qR γ) qS γp m addrs QpCfg.cfgD.serveAddrs cd gen (W64 1 + x) d pendN_raxos
-    lintestN_raxos (qS_pendDec γ) (qR_encOut_inj γ) (fun st => qR_timeless γ st) hrb
+  ihave #Hm' := EtcdGrove.lintest.isModel_const qS m $$ Hm
+  wp_apply wp_Check (qR γ) (EtcdGrove.lintest.LinFam.const qS) (qR.vals γ).dec γp m addrs
+    QpCfg.cfgD.serveAddrs cd gen (W64 1 + x) d pendN_raxos
+    lintestN_raxos (PendDecV.toF (qS_pendDec γ)) (qR_encOut_inj γ) (fun st => qR_timeless γ st) hrb
     c1 c2 c3 60 c4 $$ [Hlib Hbud]
   · iframe #
     iframe Hlib Hbud
-    simp only [qR]; iexact Hgen
+    simp only [qR, qR.vals, RVals.toR, RWire.ofValues]; iexact Hgen
   iapply HΦ
   itrivial
 

@@ -314,7 +314,8 @@ theorem clientNode.wp_proof (γ : SwiftNames netDistGF) (γk : GName) (c : Nat) 
   · iapply codecOk_wireOk $$ Hcd
   isplit
   · iapply opMaybe_svcOp
-    unfold opMaybe
+    iapply opMaybe_ofValues
+    unfold opMaybeV
     iintro %sys %i %Ψ
     iintro !> %Φr ⟨%Hsys, Hupd, -⟩ HΦr
     subst Hsys

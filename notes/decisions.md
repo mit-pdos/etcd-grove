@@ -27234,6 +27234,10 @@ the skip can then go.
 
 ## Nested transactions with auth on only (2026-10-30 · `notes/txn-nested.md`, the user's Q2)
 
+*Superseded* (2026-12-06) by "Nested transactions with auth off too (Q2 lifted)", below: the auth-off
+`Commit` now takes the view's premise; the "response relation proved for plain operations only" was the
+recipes' flat-model results' restriction, not `Commit`'s.
+
 The auth-on `Commit` (`client_txn_on`, `etcdTxnSpecOn`) admits writing transactions with nested
 transactions (`txnNestOk`); the auth-off one (`txn.Commit.spec`, `etcdTxnSpec`, `client_txn_any`)
 keeps `TxnModel.plain`: its response relation (`txnSpec_of`, `ServerKVTxn.srvRunTxn_wire`: `srvOp` of
@@ -45660,4 +45664,27 @@ workload internally, tied to those premises by `kvWlIs`. The pin's name is a gho
 - *Kept names.* The predicates not generalized now (`isKv`, `kvRegsAt`, `etcdAddrAt`, `etcdPutSpecV`, ...) are the
   bounded forms at `none`, which mean what they meant (`KVOp.inWO none op ⊣⊢ True`); their generalization (FIT step
   5) is a separate trusted review. Auth on stays unrestricted (`kvWlIsM true _ wl := ⌜wl = none⌝`).
+
+## Nested transactions with auth off too: Q2 lifted (2026-12-06 · kvscw, #84)
+
+Coordinator-E's ruling (#84 7455878627) on the kvscw lead's ask (`post-nested.md`), after Upamanyu's
+(#84 7446667820) put nested `Txn`s into the KV workload (`txnwork`'s generator draws them, per the approved
+Go): the recorded scope restriction Q2 ("Nested transactions with auth on only", above) is lifted, no
+stopgap. What the auth-off side takes now, the view's premise (`etcdTxnSpecV`'s accepted case, T3):
+- `txn.Commit.spec` (the view's client spec): `TxnModel.plain b.model ∧ txnModelIn (txnWireOf b.model)` →
+  `txnDepthOk t ∧ (txnRefusal t = none → txnNestOk t ∧ (txn.txnReadonly t = true → txnModelIn t))` at
+  `t = txnWireOf b.model`: the depth bound always (`kVClient.Txn.spec`'s, the request is marshalled whether
+  or not the handler refuses it), the shape only for a transaction the handler's check accepts (the view
+  asks nothing more of a refused one). Weaker: every caller keeps working (`txnCommitPre_of_plain`).
+- `txn.Commit.specM` (the members' client spec), `client_txn_any`, `client_txn_end_to_end`:
+  `txnNestOk t ∧ txnDepthOk t ∧ (txn.txnReadonly t = true → txnModelIn t)` (`txnNestPre_of_plain` for a
+  flat caller); `txnSpec_of` takes `txnNestOk` and the gated `txnModelIn`.
+- `etcdTxnSpecW`/`etcdTxnSpec` (the auth-off registration, proved by the member: `etcdTxnSpecM_false`): the
+  premise `TxnModel.plain t ∧ txnModelIn t` → `txn.txnReadonly t = true → txnModelIn t`, the writing arm
+  gains `txnNestOk t` (as `etcdTxnSpecEW`'s, which the member already met for nested transactions). The
+  registration claims more of the server, which proves it.
+- At depth, pure: `srvRunTxn_wire` (`srvOp_opWire`, `srvOps_map_opWire`, mutual structural recursion) has no
+  plain premise. `plain_branch`/`flat_branch` stay: they serve the recipes' and `KMTxn`'s results, whose
+  target is the txn package's flat client model (`runTxn` via `srvRunTxn_runTxn_flat`), a restriction of
+  those results' own, not of `Commit`.
 

@@ -225,6 +225,8 @@ theorem rwInv_fired (γc γt γp : GName) (c : StoreCfg GF Obj) (key : GoString)
     (hand : KVState → Bool) (W : IProp GF) (Φ : KVState → IProp GF) (σ1 : KVState) :
     rwInv γc γt γp c key hand W Φ ∗ dghostVar γc DFrac.discard (some σ1) ∗
       dghostVar γt (DFrac.own 1) () ∗ £ 1 ⊢ |={⊤}=> Φ σ1 := by
+  -- `icases` on the invariant's `▷ ∃ σ, …` needs an inhabitant of `KVState` (`intoExists_later`)
+  haveI : Inhabited KVState := ⟨{ compacted := 0, base := ∅, changes := [] }⟩
   iintro ⟨#Hc, #Hv, Htok, Hlc⟩
   iunfold rwInv at Hc
   iinv Hc with Hi Hclose
@@ -309,6 +311,8 @@ theorem rwInv_readAu (γk : KVNames) (γc γt γp : GName) (c : StoreCfg GF Obj)
     (W : IProp GF) [Timeless W] (Φ : KVState → IProp GF) (R m : w64) :
     rwInv γc γt γp c key hand W Φ ∗ dghostVar γp DFrac.discard (some (R, m)) ∗
       k8sAuRW γk c step W Φ ⊢ kvReadAu γk (rdQ γc γp c key hand R m) := by
+  -- `icases` on the invariant's `▷ ∃ σ, …` needs an inhabitant of `KVState` (`intoExists_later`)
+  haveI : Inhabited KVState := ⟨{ compacted := 0, base := ∅, changes := [] }⟩
   have h : rwInv γc γt γp c key hand W Φ ∗ dghostVar γp DFrac.discard (some (R, m)) ∗
       k8sAuRW γk c step W Φ ⊢
       AU <{ ∃∃ (σ : KVState), etcdKV γk σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅

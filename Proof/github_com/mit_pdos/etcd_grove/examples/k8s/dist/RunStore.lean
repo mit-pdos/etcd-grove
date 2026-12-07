@@ -354,16 +354,18 @@ theorem RunStore.wp_proof
     $$ [Hpinned] with #Ipinned
   · inext; iexists _; iexact Hpinned
   have h60' : sint.Z w.Clients' * sint.Z w.Ops' + sint.Z w.Watchers' * sint.Z w.WOps' < 2 ^ 60 := by omega
-  wp_apply wp_Run _ (distS (seedSharedL r1 r2)) _ acceptS m _ _ clk
+  wp_apply wp_Run _ (lintest.LinFam.const (distS (seedSharedL r1 r2))) _ (fun _ => acceptS) m _ _ clk
     (inOkD c (seedSharedL r1 r2) addrsL.length) libState clockVal (W64 0) E (↑k8sdistClockN) _ _ _ _ _
-    (acceptS_lin _) (fun _ _ => by dsimp only [acceptS]; iintro -; ipureintro; trivial) hE lintestN_k8sdistClockN hC hW h31 hO hWO h60'
-    $$ [Hcc Hlib Ht0] as %rr %lsl ⟨%Hrr, %lops, Hlops, #Hio, %Hl⟩
+    (fun _ => acceptS_lin _) (fun _ _ _ => by dsimp only [acceptS]; iintro -; ipureintro; trivial) hE lintestN_k8sdistClockN hC hW h31 hO hWO h60'
+    $$ [Hcc Hlib Ht0] as %rr %lsl ⟨%Hrr, %lops, %LT, Hlops, #Hio, %Hl⟩
   · isplitl [Hcc]
     · iexact Hcc
     isplitr
-    · iapply github_com.anishathalye.porcupine.isModel_of_step; iframe Hinit Hstep Heh; ipureintro; exact ⟨Hp, Hsc⟩
+    · iintro !> %L
+      iapply github_com.anishathalye.porcupine.isModel_of_step; iframe Hinit Hstep Heh; ipureintro; exact ⟨Hp, Hsc⟩
     isplitr
-    · iunfold lintest.applySpec
+    · iapply lintest.applySpec_const
+      iunfold lintest.applySpec
       iintro %i
       imodintro
       iintro %Φ' ⟨Hin, Htt⟩ HAU

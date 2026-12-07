@@ -111,14 +111,16 @@ section pure2
 variable [GooseExts]
 
 /-- **A leased transaction in the auth-on log** (auth-lease S3a): plain but for its puts' leases (its gets
-at revision `0`, no `IgnoreLease`, `IgnoreValue` as a plain one's, a put's lease free): `txn.txnLeased`. -/
-def txnPlainL (t : TxnModel) : Prop := txn.txnLeased t
+at revision `0`, no `IgnoreLease`, `IgnoreValue` as a plain one's, a put's lease free): `txn.txnLeased`
+keeping no lease (`txn.txnNoKeep`; kvscw P5, 2026-12-06: `txn.txnLeased` alone until P5 widened it to
+keep-lease puts, so this predicate means what it meant). -/
+def txnPlainL (t : TxnModel) : Prop := txn.txnLeased t ∧ txn.txnNoKeep t
 
 theorem txnPlainL_of_plain (t : TxnModel) (h : txn.txnPlain t) : txnPlainL t :=
-  txn.txnLeased_of_plain t h
+  ⟨txn.txnLeased_of_plain t h, txn.txnNoKeep_of_plain t h⟩
 
 /-- A leased transaction of the auth-on log is one of the txn specs' (`txn.txnLeased`). -/
-theorem txnLeased_of_txnPlainL (t : TxnModel) (h : txnPlainL t) : txn.txnLeased t := h
+theorem txnLeased_of_txnPlainL (t : TxnModel) (h : txnPlainL t) : txn.txnLeased t := h.1
 
 /-- **A request of the auth-on log at the lease mode `lm`** (auth-lease S3a): a plain request
 (`plainReq`), or, at the revocable mode, a put with any lease or a transaction plain but for its puts'

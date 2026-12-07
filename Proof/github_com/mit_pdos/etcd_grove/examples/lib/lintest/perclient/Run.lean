@@ -35,12 +35,12 @@ theorem Run.wp_proof
     (wp_History : History.spec (GF := GF) (hG := hG))
     (wp_CheckOperationsVerbose : porcupine.CheckOperationsVerbose.spec (GF := GF) (hG := hG)) :
     Run.spec (GF := GF) (hG := hG) :=
-    fun σ S m apply gen clock inOk libState P clockVal t0 Eapp Eclk clients ops dur => by
+    fun σ F m apply gen clock inOk libState P clockVal t0 Eapp Eclk clients ops dur => by
   wp_start as ⟨#Hcc, #Hmodel, #Happly, #Hgen, #Hclock, Hlib, Hclk, Hcalls, %Hpre⟩
   wp_auto
   obtain ⟨HEapp, HEclk, Hc0, Hc31, Hops0, Hbound⟩ := Hpre
-  wp_apply wp_History σ S apply gen clock inOk (fun _ _ _ => iprop(True)) libState P clockVal t0 Eapp Eclk clients ops
-    false $$ [Hlib Hclk Hcalls] as %osl %hs ⟨Hops, -, #Hio, -, -, -, %Hh⟩
+  wp_apply wp_History σ F apply gen clock inOk (fun _ _ _ => iprop(True)) libState P clockVal t0 Eapp Eclk clients ops
+    false $$ [Hlib Hclk Hcalls] as %osl %hs ⟨%L, Hops, -, #Hio, -, -, -, %Hh⟩
   · iframe #
     iframe
     isplitr
@@ -48,7 +48,8 @@ theorem Run.wp_proof
       ipureintro; exact Hc31
     ipureintro; exact ⟨HEapp, HEclk, Hc0, Hops0, Hbound⟩
   imod ownSlice_persist osl _ _ $$ Hops with #Hops
-  wp_apply wp_CheckOperationsVerbose σ S m osl hs DFrac.discard dur $$ [$Hops]
+  ihave #HmL := Hmodel $$ %L
+  wp_apply wp_CheckOperationsVerbose σ (F.S L) m osl hs DFrac.discard dur $$ [$Hops]
     as %r %info ⟨%Hr, Hli⟩
   · iframe #; ipureintro; exact Hh.1
   have Hres := checkResult_complete Hr Hh.2.1
