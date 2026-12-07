@@ -18,7 +18,7 @@ public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.RunW
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.RunCache
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.RunPutGet
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.RunDurable
-public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.RunLeaseTiming
+public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.RunLeaseTimingSvc
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.RunLeaseRead
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.RunLeaseCatchup
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.RunLeaseExpiry
@@ -96,7 +96,8 @@ theorem MainReady.wp_proof
     (hCo : RunCompact.spec (GF := GF) (hG := hG))
     (hPG : RunPutGet.spec (GF := GF) (hG := hG))
     (hDu : RunDurable.spec (GF := GF) (hG := hG))
-    (hLT : RunLeaseTiming.spec (GF := GF) (hG := hG))
+    (hLT : RunLeaseTiming.specSvc (GF := GF) (hG := hG))
+    (hLaw : EtcdGrove.leasetiming.ltDoFixed.law (GF := GF) (hG := hG))
     (hLR : RunLeaseRead.spec (GF := GF) (hG := hG))
     (hLC : RunLeaseCatchup.spec (GF := GF) (hG := hG))
     (hLE : RunLeaseExpiry.spec (GF := GF) (hG := hG))
@@ -399,9 +400,21 @@ theorem MainReady.wp_proof
       iapply HΦ; ipureintro; trivial
     · wp_func_call; wp_call; wp_auto
       iapply HΦ; ipureintro; trivial
-  · -- leaseTiming: `RunLeaseTiming` (no share yet, `wlShare_leaseTiming`)
+  · -- leaseTiming: `RunLeaseTiming` (`RunLeaseTiming.specSvc` at the fixed service, `ltDoFixed.law`), from
+    -- `ltOrchShare` (`wlShare_leaseTiming`)
     rw [wlShare_leaseTiming hk]
-    wp_start as ⟨%Hp, Htok, #Heps, #Hnodes, #Hready, -⟩
+    wp_start as ⟨%Hp, Htok, #Heps, #Hnodes, #Hready, Hsh⟩
+    obtain ⟨hpure, hpl, hV, htb, hrb, hAs⟩ := Hp
+    iunfold EtcdGrove.leasetiming.ltOrchShare at Hsh
+    icases Hsh with ⟨%Γ, %γ, %Hb, #Hm, #Hmc, Hns, HK⟩
+    obtain ⟨hvok, hl31, hops0, hmul⟩ := Hb
+    icases BigSepL.bigSepL_sep_eqv.1 $$ Hns with ⟨#Hsa, Hbud⟩
+    iunfold EtcdGrove.leasetiming.ltK at HK
+    icases HK with ⟨Hlib, -⟩
+    ihave Hcalls : ([∗list] a ∈ ns, EtcdGrove.perclient.calls
+        (budUnits (Gg := hG.goose_globalGS) a readTries) (sint.nat w.ops)) $$ [Hbud]
+    · iapply (BigSepL.bigSepL_mono (fun {_ a} _ => EtcdGrove.leasetiming.budUnits_calls' (hG := hG) a readTries
+        (sint.nat w.ops))) $$ Hbud
     ihave %Hel := ownSlice_len _ _ _ $$ Heps
     ihave %Hnl := ownSlice_len _ _ _ $$ Hnodes
     wp_auto
@@ -415,9 +428,14 @@ theorem MainReady.wp_proof
       wp_auto
       iunfold readySpec at Hready
       wp_apply Hready
-      icases (threadTok_level0 (GF := GF)).1 $$ Htok with ⟨Hlt, -⟩
-      wp_apply (hLT nodes ns w.clients w.ops w.maxTTL) $$ [Hlt] as %r -
-      · iframe #; iframe
+      wp_apply (hLT (EtcdGrove.leasetiming.ltUpd (Gg := hG.goose_globalGS) γ Γ)
+          (EtcdGrove.leasetiming.ltLib (Gg := hG.goose_globalGS) γ) EtcdGrove.leasetiming.ltEapp
+          (fun a => budUnits (Gg := hG.goose_globalGS) a readTries) nodes ns w.clients w.ops w.maxTTL
+          (hLaw γ Γ w.clients w.maxTTL) EtcdGrove.leasetiming.lintestN_ltEapp
+          (Nat.le_trans hrb (Nat.pow_le_pow_right (by decide) (by decide))) hl31 hops0 hmul)
+        $$ [Hlib Hcalls] as %r -
+      · iframe #
+        iframe
       iapply HΦ; ipureintro; trivial
     · wp_func_call; wp_call; wp_auto
       iapply HΦ; ipureintro; trivial

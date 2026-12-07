@@ -1,25 +1,26 @@
 /-
 Lean-first (no Rocq counterpart).
 
-# The lease-timing machines' share and their operations' laws, parametric in the slot update
+# The lease-timing machines' share and their operations' laws
 
-`Node`'s structure (`notes/lease-timing-scw-proof.md`, "The node side"), over the service `ltSvc (upd Γ)` (`Wire.lean`)
-whose slot update `upd` is a parameter until the node's invariant can define it (its KV half is blocked, #90):
+`Node`'s structure (`notes/lease-timing-scw-proof.md`, "The node side"), over the service `ltSvc (ltUpd γ Γ)`
+(`Wire.lean`) at the start's names `γ` and view `Γ`, the fixed slot update `ltUpd` (`Ghost.lean`; phase 5):
 
 - `ltClient Γ eps V cl`: what `NewClients` gives a machine of its client `cl` of the endpoints `eps`, with the start's
   address facts of them (`membersAt`): what the operations' proofs build their client facts from (`leaseClientAtL`,
   `kvClientAt`).
-- `ltNodePre upd addr eps`: a machine's share of the start, as kvremote's `kvNodePre`: for some view `Γ` of the
-  cluster (auth off, revocable lease mode, the members' lessor names distinct), its endpoints members of `Γ`
-  (`membersAt`) and its address serving `ltSvc (upd Γ)` (`svcAddr`); the pure facts `NewClients` and the client's
-  calls take (plain endpoints, `EtcdError` an `errors.As` target, a watch environment).
+- `ltNodePre γ addr eps`: a machine's share of the start at the names `γ`, as kvremote's `kvNodePre`: for some view
+  `Γ` of the cluster (auth off, revocable lease mode, the members' lessor names distinct), its endpoints members of
+  `Γ` (`membersAt`), the machines' invariant `ltInv γ Γ` and its address serving `ltSvc (ltUpd γ Γ)` (`svcAddr`);
+  the pure facts `NewClients` and the client's calls take (plain endpoints, `EtcdError` an `errors.As` target, a
+  watch environment).
 - `newCacheAt cl c m`: `Node`'s fresh cache, `&cache{cli: cl, ents: make(map)}`.
 
-The operations' facts are `CacheOp.spec upd` and `WriterOp.spec upd` (`Spec/.../leasetiming/{CacheOp,WriterOp}.lean`).
+The operations' facts are `CacheOp.spec` and `WriterOp.spec` (`Spec/.../leasetiming/{CacheOp,WriterOp}.lean`).
 -/
 module
 
-public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming.Wire
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming.Ghost
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming.ClientLaws
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.KvDefs
 public import Perennial.Proof.errors.Base
@@ -38,9 +39,6 @@ namespace leasetiming
 open Iris Iris.BI Net client etcd_dist
 open github_com.mit_pdos.etcd_grove.examples.lib.remote
 open github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming
-
-/-- A slot update of the machines' service at each view (see the file header). -/
-abbrev LtUpd (GF : BundledGFunctors) [GooseExts] := DistView → Input → (Output → IProp GF) → IProp GF
 
 section view
 variable [GooseExts] [GoLocalContext] [GoGlobalContext] [GoSemanticsFunctions]
@@ -71,10 +69,10 @@ instance ltClient_persistent (Γ : DistView) (eps : List GoString) (V : WEnv GF)
   unfold ltClient; infer_instance
 
 /-- **A machine's share** (see the file header), at the global ghost state only. -/
-def ltNodePre (upd : LtUpd GF) (addr : GoString) (eps : List GoString) : IProp GF :=
+def ltNodePre (γ : LtNames) (addr : GoString) (eps : List GoString) : IProp GF :=
   iprop(∃ Γ : DistView, ⌜ltViewOk Γ ∧ plainEndpoints eps ∧ Nonempty (WEnv GF)⌝ ∗
-    membersAt (Gg := hG.goose_globalGS) eps Γ ∗
-    svcAddr (Gg := hG.goose_globalGS) (ltSvc (upd Γ)).toRSvc addr)
+    membersAt (Gg := hG.goose_globalGS) eps Γ ∗ ltInv (Gg := hG.goose_globalGS) γ Γ ∗
+    svcAddr (Gg := hG.goose_globalGS) (ltSvc (ltUpd (Gg := hG.goose_globalGS) γ Γ)).toRSvc addr)
 
 /-- **`Node`'s fresh cache** (see the file header). -/
 def newCacheAt (cl c : Loc) (m : GoMap) : IProp GF :=

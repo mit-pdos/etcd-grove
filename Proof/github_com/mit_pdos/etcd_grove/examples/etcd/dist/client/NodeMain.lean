@@ -15,7 +15,7 @@ public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Node
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Rotate
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.NodeWith
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.NodeCount
-public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming.Node
+public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming.NodeSvc
 
 @[expose] public section
 
@@ -88,13 +88,14 @@ variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 variable [raft_sem : go_etcd_io.raft.v3.Assumptions]
 
-theorem NodeMain.wp_proof
+theorem NodeMain.wp_proof [esrv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+    [cache_sem : go_etcd_io.etcd.cache.v3.Assumptions]
     (hNC : NodeCount.spec (GF := GF) (hG := hG))
     (hKv : ∀ [π : NetProtoGS] [ρ : RemoteGS] (G : InPred),
       NodeMain.specKv (GF := GF) (hG := hG) (kvNodePreL (GF := GF) (ρ := ρ) G))
     (hW : NodeMainWatch.spec (GF := GF) (hG := hG))
     (hA : NodeMainAuth.spec (GF := GF) (hG := hG))
-    (hLT : EtcdGrove.leasetiming.Node.spec (GF := GF) (hG := hG)) :
+    (hLT : ∀ [π : NetProtoGS] [ρ : RemoteGS], EtcdGrove.leasetiming.Node.specSvc (GF := GF) (hG := hG)) :
     NodeMain.spec (GF := GF) (hG := hG) := by
   intro π ρ w c addr eps epsL
   by_cases hk0 : w.kind = W64 0
@@ -167,10 +168,13 @@ theorem NodeMain.wp_proof
       iframe
     iapply HΦ; ipureintro; trivial
   by_cases hk11 : w.kind = W64 11
-  · -- leaseTiming: `leasetiming.Node` (no share yet: `wlNodeShare` of kind 11 is `True`)
-    rw [wlNodeShare_other hk0 hk1 hk2 hk5]
-    wp_start as ⟨%Hp, Hlt, #Heps, -⟩
+  · -- leaseTiming: `leasetiming.Node` (`Node.specSvc`), from `ltNodePreG` (`wlNodeShare_leaseTiming`)
+    rw [wlNodeShare_leaseTiming hk11]
+    wp_start as ⟨%Hp, Hlt, #Heps, Hsh⟩
+    obtain ⟨hpure, hlen, hpl, hV, htb, hAs⟩ := Hp
+    unfold typed.maxMembers at hlen
     ihave %Hel := ownSlice_len _ _ _ $$ Heps
+    ihave ⟨%γ, Hpre⟩ := EtcdGrove.leasetiming.ltNodePre_of (hG := hG) addr epsL ⟨hpl, hV⟩ $$ Hsh
     wp_auto
     wp_if_destruct
     · iapply HΦ; ipureintro; trivial
@@ -179,10 +183,14 @@ theorem NodeMain.wp_proof
     · iapply HΦ; ipureintro; trivial
     wp_if_destruct
     · iapply HΦ; ipureintro; trivial
+    rename_i hc0 hcn _
+    have hcz : 0 ≤ sint.Z c := by have : sint.Z (W64 0) = 0 := rfl; omega
+    have hcl : sint.Z c + epsL.length ≤ 2 ^ 63 := by have := hpure.2.1; omega
     simp only [Workload.val, hk11]
     wp_auto
-    wp_apply (hLT c w.clients addr eps epsL w.maxTTL) $$ [Hlt]
+    wp_apply (hLT γ c w.clients addr eps epsL w.maxTTL hcz hcl) $$ [Hlt Hpre]
     · iframe #; iframe
+      ipureintro; exact htb
     iapply HΦ; ipureintro; trivial
   -- no client machine: `NodeCount` is `0`, `NodeMain` returns
   have hgn : w.goNodeCount = W64 0 := by

@@ -349,3 +349,37 @@ proofs (the node's invariant).
   (`NodeDefs.lean`: `Γ.auth = false ∧ Γ.kv.lm = .revocable ∧ …`), used by `ltNodePre`/`ltOrchShare` and the client
   laws, and the class's `lmOf d`: those change, the law does not. Provable; no change to the law.
 Verdict: no rephrasing needed.
+
+## Phase 5 (2026-12-07): fixed `ltUpd`/`ltK`, class T's shares wired, the interim specs gone
+
+**The fixed definitions** (`Proof/.../leasetiming/Ghost.lean`; the coordinator's (a), option 1). `LtNames` (`lib`:
+the model's ghost variable). The model state `LtSt` is a function (not countable), so the ghost variable holds
+`ltEnc s`, the registers of `ltKeys "lt/" 3` (the only keys `Gen` makes). `ltLib γ s` is lintest's half (the
+orchestrator's `libState`), `ltInv γ Γ` (namespace `ltN`) the other half with `ltInvKV γ Γ s`. `ltAU γ x Φ`: the
+model's atomic update on `ltLib γ` at `⊤ ∖ ltEapp` (`ltEapp` = raft commit ∪ `kvN` ∪ `ltN`, disjoint from lintest's,
+`lintestN_ltEapp`), the far side choosing the output and next state. `ltUpd γ Γ x Φ`: a Put `ltAU ∨ (ltLostWrite γ x ∗
+∀ o, Φ o)`; a Get `ltAU ∨ □ ∀ o, Φ o` (`Do.spec_svc` wants a read's update boxed for its other attempts; the design's
+`□ ltAU` cannot be built from lintest's one-shot update); other kinds `∀ o, Φ o`. `ltK γ Γ := ltLib γ ltInit ∗ ltKV γ Γ`.
+`lt_alloc`: fresh `γ`, `ltK` and `ltInv`.
+
+**The gaps, named.**
+- **`ltLostWrite γ x`** (`Ghost.lean`): the lost-write alternative's resource, R1's pending token, is `True`. A
+  machine taking that disjunct writes the KV with no model step, which R1 needs the token for: so the gap bites in
+  `CacheOp.wp_proof`/`WriterOp.wp_proof` (`sorry`). `ltDo_law_holds` uses the disjunct the other way (it commits the
+  unknown output itself and hands `True ∗ ∀ o, Fu o`).
+- **`ltInvKV`, `ltKV`**: the KV halves (KV state, R1, R2), `True` until the KV ruling.
+- **`ltDo_law_holds : ltDoFixed.law`** (`Proof/.../leasetiming/Linked.lean`, `sorry`): `ltDo.law` at `ltUpd γ Γ`,
+  `ltLib γ`, `ltEapp`, `budUnits a readTries`, for all `γ`, `Γ`, `caches`, `maxTTL`; `MainReady` takes
+  `ltDoFixed.law` (`StartDefs.lean`) as a hypothesis, `DispatchLinked` passes it.
+- **`CacheOp.wp_proof`, `WriterOp.wp_proof`** (`Proof/.../leasetiming/{CacheOp,WriterOp}.lean`, `sorry`): the specs
+  are now `∀ γ Γ`, with `ltInv γ Γ` in the pre, at `ltUpd γ Γ`.
+
+**Wiring.** `ltNodePre γ` (NodeDefs) holds `ltInv γ Γ`; `Node.specSvc`, `CacheOp.spec`, `WriterOp.spec` are `∀ γ`.
+`StartDefs.lean`: `ltOrchShare eps ns nops` and `ltNodePreG addr eps` with `∃ Γ γ` (agreed through `svcAddr`, as watch's
+writers), `lt_start` (allocation, slot map, addresses), `ltNodePreG_of`, `ltNodePre_of` (`NodeMain` adds its pure facts),
+`ltDoFixed.law`, `budUnits_calls'`. `Shares.lean`'s kind-11 arms are those; `wlNodeShare_other` takes `kind ≠ 11`;
+`Start.lean`'s T arm calls `lt_start` (`class_authOff`'s T disjunct now carries `0 ≤ ops`, `len(ns)·ops < 2⁶⁰`).
+`NodeMain`'s kind-11 arm calls `Node.specSvc` (from `ltNodePre_of`); `MainReady`'s calls `RunLeaseTiming.specSvc` at the
+fixed service, with `ltDoFixed.law`. `leasetiming/Linked.lean` links both (`wp_NodeSvc`, `wp_RunLeaseTimingSvc`, over
+every callee's proof); `DispatchLinked` uses them. The interim `Node.spec`/`RunLeaseTiming.spec` and their `sorry`
+proofs are deleted. Ledger: 2026-12-07, "class T's shares". No top-level statement changed.

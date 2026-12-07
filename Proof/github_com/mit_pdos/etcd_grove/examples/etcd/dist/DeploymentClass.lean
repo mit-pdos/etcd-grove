@@ -650,8 +650,8 @@ pure facts the start needs:
 - P: at least one of `compact`/`putget`/`durable` (kinds 3, 4, 10), the others of these or `leaseRead`, no client
   machine, the lease mode `none`;
 - T: the `leaseTiming` workload `s` at index `j` (kind 11) with its client machines `ns`, its caches then its
-  writers (fewer than `2 ^ 31`), every other workload a `leaseRead` with no client machine, the lease mode
-  `revocable`. -/
+  writers (fewer than `2 ^ 31`; `len(ns) · ops < 2 ^ 60`, `RunLeaseTiming`'s), every other workload a `leaseRead`
+  with no client machine, the lease mode `revocable`. -/
 theorem class_authOff {d : Deployment} (Hd : d.WellFormed) (ha : d.cfg.auth = false) :
     (d.workloads = [] ∧ d.nodes = []) ∨
     (d.workloads ≠ [] ∧ (∀ w ∈ d.workloads, w.kind = W64 7 ∨ w.kind = W64 8 ∨ w.kind = W64 9) ∧
@@ -669,6 +669,7 @@ theorem class_authOff {d : Deployment} (Hd : d.WellFormed) (ha : d.cfg.auth = fa
       (∀ (j' : Nat) (w' : Workload), d.workloads[j']? = some w' → j' ≠ j → w'.kind = W64 7) ∧
       (∀ (j' : Nat) (ns' : List GoString), d.nodes[j']? = some ns' → j' ≠ j → ns' = []) ∧
       ns.length < 2 ^ 31 ∧ (ns.length : Int) = sint.Z s.clients + sint.Z s.writers ∧
+      0 ≤ sint.Z s.ops ∧ (ns.length : Int) * sint.Z s.ops < 2 ^ 60 ∧
       lmOf d = .revocable) := by
   have Hd' := Hd
   obtain ⟨t, he, hw⟩ := Hd'
@@ -823,12 +824,18 @@ theorem class_authOff {d : Deployment} (Hd : d.WellFormed) (ha : d.cfg.auth = fa
     obtain ⟨hk, hc, hn, ho, -⟩ := hen
     simp only [typed.Workload.BoundsOk] at hb
     simp only [typed.Workload.nodeCount] at hl
-    refine Or.inr (Or.inr (Or.inr (Or.inr ⟨j, gs, ns, hgs, hns, hk, hoth', ?_, by omega, ?_, ?_⟩)))
+    refine Or.inr (Or.inr (Or.inr (Or.inr ⟨j, gs, ns, hgs, hns, hk, hoth', ?_, by omega, ?_, ?_, ?_, ?_⟩)))
     · intro j' ns' hn' hne
       obtain ⟨tw, w, htw, -, -, hl'⟩ := hnode hn'
       rw [hoth j' tw htw hne] at hl'
       exact List.eq_nil_of_length_eq_zero hl'
     · rw [hl, hc, hn]; push_cast; rfl
+    · rw [ho]; omega
+    · rw [hl, ho]
+      have h3 := hb.2.2.1
+      have h4 : (((c + n) * o : Nat) : Int) < 2 ^ 60 := by exact_mod_cast h3
+      push_cast at h4
+      exact h4
     · unfold lmOf
       have hne : ∀ k : w64, k ≠ W64 7 → k ≠ W64 11 → d.hasKind k = false := by
         intro k h7 h11

@@ -1,11 +1,13 @@
 /- Lean-first (no Rocq counterpart).
 
 `WriterOp(sys, input)` (`examples/etcd/dist/leasetiming`): a writer machine's operation, as `remote`'s far operation
-(`svcOp`) of the machines' service `ltSvc (upd Γ)`, at the slot update `upd` (a parameter: `NodeDefs.lean`). As
-`CacheOp.spec`: for a view meeting the premises and a client `cl` of it, after an update, some resource `tok` of the
+(`svcOp`) of the machines' service `ltSvc (ltUpd γ Γ)`, at the fixed slot update `ltUpd` (`Ghost.lean`). As
+`CacheOp.spec`: for start names `γ`, a view meeting the premises, the machines' invariant and a client `cl` of it,
+after an update, some resource `tok` of the
 writer's system (its client's KV facts, with the node's invariant's fragments) such that `WriterOp` is the service's
-operation over `tok`, and the boxed client with the level token is `tok` of it. No proof: it waits on the node's
-invariant (blocked, #90); `Node`'s proof takes it as a callee spec (`NodeSvc.lean`).
+operation over `tok`, and the boxed client with the level token is `tok` of it. Its proof is `sorry`
+(`Proof/.../WriterOp.lean`): it waits on the invariant's KV half (blocked, #90) and `ltLostWrite`; `Node`'s proof
+takes it as a callee spec (`NodeSvc.lean`).
 -/
 module
 
@@ -35,13 +37,13 @@ variable [cache_sem : go_etcd_io.etcd.cache.v3.Assumptions]
 variable [π : NetProtoGS] [ρ : RemoteGS]
 
 /-- See the file header. -/
-abbrev WriterOp.spec (upd : LtUpd GF) : Prop :=
-  ∀ (Γ : DistView) (a : GoString) (eps : List GoString) (V : WEnv GF) (cl : Loc),
+abbrev WriterOp.spec : Prop :=
+  ∀ (γ : LtNames) (Γ : DistView) (a : GoString) (eps : List GoString) (V : WEnv GF) (cl : Loc),
   ltViewOk Γ →
   isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming ∗
-      ltClient Γ eps V cl ⊢
+      ltInv (Gg := hG.goose_globalGS) γ Γ ∗ ltClient Γ eps V cl ⊢
     |={⊤}=> ∃ tok : GoInterface → IProp GF,
-      svcOp (ltSvc (upd Γ)).toRSvc a tok
+      svcOp (ltSvc (ltUpd (Gg := hG.goose_globalGS) γ Γ)).toRSvc a tok
         (functions github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming.WriterOp []) ∗
       (levelTok 0 -∗ tok (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.client.v3.Client.ty) #cl))
 

@@ -23758,3 +23758,29 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   reasons in `etc/ufwrite-allow.txt`. Result today: no violation; `RangeRequest`'s and `InternalRaftRequest`'s
   `PbModelMergeFrom`/`PbModelDecodeField` are seen and accepted for owning the whole struct (`rangeReqDecSt`/`irrDecSt`:
   `l ↦ v`), as sentinels. F1 stays latent, now guarded. Step 2 (own every level's `unknownFields`) is open.
+
+## 2026-12-07 — class T's shares: `wlShare`/`wlNodeShare`'s kind-11 arms, `wlNodeShare_other`'s premise, `wlShare_leaseTiming`, `class_authOff`'s T disjunct (#90, lease-timing phase 5)
+
+- **Specs.** `wlShare`, `wlNodeShare` (`Proof/.../dist/client/Shares.lean`, shared by every class), their laws
+  `wlShare_leaseTiming`, `wlNodeShare_other` (new: `wlNodeShare_leaseTiming`), and `class_authOff`
+  (`DeploymentClass.lean`), whose T disjunct gains the workload's operation bounds. No top-level statement unfolds
+  `wlShare`/`wlNodeShare` (`Spec/.../dist/TopLevelRobustness.lean` and `TopLevelDefs.lean` do not import `Shares.lean`).
+- **Before → after.**
+  - `wlShare w eps ns`, kind 11: `True` (the `else`) → `ltOrchShare eps ns w.ops` (`leasetiming/StartDefs.lean`: a
+    view `Γ` and names `γ`, `ltViewOk Γ`, the bounds `len(ns) < 2³¹`, `0 ≤ ops`, `len(ns)·ops < 2⁶⁰`, `membersAt`,
+    `mapCtx`, each node's `svcAddr (ltSvc (ltUpd γ Γ))` and `ops·readTries` call units, `ltK γ Γ`).
+  - `wlNodeShare w c addr eps`, kind 11: `True` → `ltNodePreG addr eps` (`∃ Γ γ, ⌜ltViewOk Γ⌝ ∗ membersAt eps Γ ∗
+    ltInv γ Γ ∗ svcAddr (ltSvc (ltUpd γ Γ)) addr`).
+  - `wlShare_leaseTiming`: `= True` → `= ltOrchShare eps ns w.ops`.
+  - `wlNodeShare_other`: premises `kind ≠ 0, 1, 2, 5` → also `kind ≠ 11` (its one caller, `NodeMain`'s kind-11 arm,
+    now uses `wlNodeShare_leaseTiming`; `Start.lean`'s T arm too).
+  - `class_authOff`'s T disjunct: gains `0 ≤ sint.Z s.ops ∧ len(ns) · sint.Z s.ops < 2⁶⁰` (from the typed workload's
+    `BoundsOk`, `(c + w) · o < 2⁶⁰`), which `lt_start` puts in `ltOrchShare` for `RunLeaseTiming.specSvc`.
+- **Reason.** Class T's orchestrator and machines must see one view and one set of names (the machines' service
+  `ltSvc (ltUpd γ Γ)` and `RunLeaseTiming.specSvc`'s `ltDo.law` at it), given by the start (`lt_start`, as watch's
+  `watch_start`), so that `MainReady` and `NodeMain` call `RunLeaseTiming.specSvc` and `Node.specSvc` and the interim
+  `RunLeaseTiming.spec`/`Node.spec` (and their `sorry` proofs) go.
+- **Decision.** The coordinator's (#90, 2026-12-07): (a) fixed definitions `ltUpd γ`, `ltK γ Γ` in class T's own
+  modules (`leasetiming/Ghost.lean`), at names `γ : LtNames` the shares quantify (option 1: no `DistView` field); only
+  class T's arms change. `ltK`'s KV part (`ltKV`), the invariant's KV half (`ltInvKV`) and the lost-write
+  alternative's resource (`ltLostWrite`) are `True` until the KV ruling: redefining them touches no other class.

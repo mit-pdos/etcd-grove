@@ -1,12 +1,14 @@
 /- Lean-first (no Rocq counterpart).
 
 `CacheOp(sys, input)` (`examples/etcd/dist/leasetiming`): a cache machine's operation, as `remote`'s far operation
-(`svcOp`) of the machines' service `ltSvc (upd Γ)`, at the slot update `upd` (a parameter: `NodeDefs.lean`). For a
-view `Γ` meeting the client laws' premises (`ltViewOk`) and a client `cl` of it (`ltClient`), after an update, some
+(`svcOp`) of the machines' service `ltSvc (ltUpd γ Γ)`, at the fixed slot update `ltUpd` (`Ghost.lean`). For start
+names `γ`, a view `Γ` meeting the client laws' premises (`ltViewOk`), the machines' invariant `ltInv γ Γ` and a
+client `cl` of `Γ` (`ltClient`), after an update, some
 resource `tok` of the cache's system (`cacheRes`'s, with the node's invariant's fragments: to be defined with the
 proof) such that `CacheOp` is the service's operation over `tok`, and `Node`'s fresh cache with the level token is
-`tok` of the boxed cache. No proof: it waits on the node's invariant (its KV half is blocked, #90) and is proved for
-the `upd` that invariant defines; `Node`'s proof takes it as a callee spec (`NodeSvc.lean`).
+`tok` of the boxed cache. Its proof is `sorry` (`Proof/.../CacheOp.lean`): it waits on the invariant's KV half
+(`ltInvKV`, blocked, #90) and the lost-write alternative's resource (`ltLostWrite`); `Node`'s proof takes it as a
+callee spec (`NodeSvc.lean`).
 -/
 module
 
@@ -36,13 +38,13 @@ variable [cache_sem : go_etcd_io.etcd.cache.v3.Assumptions]
 variable [π : NetProtoGS] [ρ : RemoteGS]
 
 /-- See the file header. -/
-abbrev CacheOp.spec (upd : LtUpd GF) : Prop :=
-  ∀ (Γ : DistView) (a : GoString) (eps : List GoString) (V : WEnv GF) (cl : Loc),
+abbrev CacheOp.spec : Prop :=
+  ∀ (γ : LtNames) (Γ : DistView) (a : GoString) (eps : List GoString) (V : WEnv GF) (cl : Loc),
   ltViewOk Γ →
   isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming ∗
-      ltClient Γ eps V cl ⊢
+      ltInv (Gg := hG.goose_globalGS) γ Γ ∗ ltClient Γ eps V cl ⊢
     |={⊤}=> ∃ tok : GoInterface → IProp GF,
-      svcOp (ltSvc (upd Γ)).toRSvc a tok
+      svcOp (ltSvc (ltUpd (Gg := hG.goose_globalGS) γ Γ)).toRSvc a tok
         (functions github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming.CacheOp []) ∗
       (∀ (c : Loc) (m : GoMap), levelTok 0 -∗ newCacheAt cl c m -∗
         tok (interface.mkOk (go.GoType.PointerType
