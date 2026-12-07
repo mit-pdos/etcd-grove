@@ -114,6 +114,13 @@ S3f): `Open` gives it, `DB.Close` (and its variants) consumes it. So a holder kn
 @[no_expose] def boltCloser [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (γ : BoltName) : IProp GF :=
   ghostVar (bnsOf γ.gs γ.lvl).clo 1 ()
 
+/-- **The writer right of `γ`, synced or not** (exclusive, timeless; R4-A, #88 7467599688): while it is held no
+writable transaction of `γ` is live. `Open` gives it at `false`. `DB.Begin` at `w = true` takes it, and the writer's
+`Commit`/`Rollback` give it back at `false`. `s = true`: no writable transaction began since a successful `DB.Sync`,
+so every byte of the file is durable and its size settled (`DB.Close.spec` at `caller true`). -/
+@[no_expose] def boltWr [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (γ : BoltName) (s : Bool) : IProp GF :=
+  iprop(True) -- R4-A WIP: the internals step sets it to `ghostVar (bnsOf γ.gs γ.lvl).wr (1 : Qp).half (some s)`
+
 /-- **The committed data of `γ` is `D`**, at fraction `q`: the client's view, which the
 atomic updates of `Begin(false)` and `Commit` act on (fractional: a read needs some fraction, a
 commit all of it). Survives `Close` (the data then stays `D`). -/
@@ -359,6 +366,9 @@ later gets it back at once). -/
 @[instance] theorem boltCloser_timeless (γ : BoltName) :
     Timeless (boltCloser (GF := GF) γ) := by
   unfold boltCloser; infer_instance
+@[instance] theorem boltWr_timeless (γ : BoltName) (s : Bool) :
+    Timeless (boltWr (GF := GF) γ s) := by
+  unfold boltWr; infer_instance
 
 /-- The closer token is exclusive. -/
 theorem boltCloser_excl (γ : BoltName) :
