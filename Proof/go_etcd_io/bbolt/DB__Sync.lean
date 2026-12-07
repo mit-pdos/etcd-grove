@@ -306,9 +306,21 @@ private theorem wp_sync_call (wp_fdatasyncDCA : fdatasync.specDCA (GF := GF) (hG
         exact ⟨wdbOK_m w _ rfl rfl hok, fun h => absurd h (by decide)⟩
       iright; iframe Hfe; ipureintro; exact ⟨rfl, he⟩
 
-theorem DB.Sync.wp_proof (wp_Logger : DB.Logger.spec (GF := GF) (hG := hG))
-    (wp_fdatasyncDCA : fdatasync.specDCA (GF := GF) (hG := hG))
-    (wp_fdatasync : fdatasync.spec (GF := GF) (hG := hG)) :
+end proof
+
+section main
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+variable [package_sem : go_etcd_io.bbolt.Assumptions]
+
+theorem DB.Sync.wp_proof
+    (wp_Logger : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt], DB.Logger.spec (GF := GF) (hG := hG))
+    (wp_fdatasyncDCA : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt],
+      fdatasync.specDCA (GF := GF) (hG := hG))
+    (wp_fdatasync : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt],
+      fdatasync.spec (GF := GF) (hG := hG)) :
     DB.Sync.spec (GF := GF) (hG := hG) := by
   intro _ _ _ db γ s
   wp_start as ⟨#Hdb, Hclo, Hwr⟩
@@ -341,9 +353,85 @@ theorem DB.Sync.wp_proof (wp_Logger : DB.Logger.spec (GF := GF) (hG := hG))
   wp_bind (App (Val (GoInstruction (Convert go.untypedBool go.bool))) _)
   wp_apply wp_logger_ne_discard lg Hlgty $$ [] as %bl -
   · iframe #; unfold dbLogger; iexact Hlgok
-  sorry
+  ihave %hgoos : ⌜goosLinux⌝ $$ []
+  · iapply goosLinux_of_pkgInit $$ Hpkg
+  ihave %hgoarch : ⌜goarchAmd64⌝ $$ []
+  · iapply goarchAmd64_of_pkgInit $$ Hpkg
+  unfold goosLinux at hgoos
+  unfold goarchAmd64 at hgoarch
+  cases bl
+  · -- the logger is `discardLogger`: no logging
+    wp_auto
+    wp_bind (App (Val #(functions fdatasync [])) (Val #db))
+    iapply wp_sync_call wp_fdatasyncDCA wp_fdatasync (bnsOf γ.gs γ.lvl) γ.ns db p sp t0 w Hwok hnsp hosE
+      $$ [Hosm Hfile Hfo Hfd Hmob Hwb Hcur Hfl Hc1 Hc2 Hc3 Hback]
+    · isplitr
+      · iexact Hpkg
+      isplitr
+      · iexact Hos
+      isplitr
+      · iexact Hci
+      isplitr
+      · iexact Hpi
+      isplitl [Hosm]
+      · iexact Hosm
+      isplitl [Hfile]
+      · iexact Hfile
+      isplitl [Hfo]
+      · iexact Hfo
+      isplitl [Hfd]
+      · iexact Hfd
+      isplitl [Hmob]
+      · iexact Hmob
+      isplitl [Hwb]
+      · iexact Hwb
+      isplitl [Hcur]
+      · iexact Hcur
+      isplitl [Hfl]
+      · iexact Hfl
+      isplitl [Hc1]
+      · iexact Hc1
+      isplitl [Hc2]
+      · iexact Hc2
+      isplitl [Hc3]
+      · iexact Hc3
+      iexact Hback
+    inext
+    iintro %err ⟨Hc1, Hc2, Hc3, %ok, %w', Hw, %hw', Hres⟩
+    ihave Hwo := Hw $$ Hpath
+    imod wr_sync_end (bnsOf γ.gs γ.lvl) γ.ns db p sp t0 ⊤ CoPset.subseteq_top ok w' hw'
+      $$ [Hc1 Hc2 Hc3 Hr Hwo] with ⟨Hclo, Hwr⟩
+    · isplitr
+      · iexact Hslot
+      isplitl [Hc1]
+      · iexact Hc1
+      isplitl [Hc2]
+      · iexact Hc2
+      isplitl [Hc3]
+      · iexact Hc3
+      isplitl [Hr]
+      · iexact Hr
+      · iexact Hwo
+    try wp_auto
+    iapply HΦ
+    isplitl [Hclo]
+    · iexact Hclo
+    icases Hres with (⟨%hok, %he⟩ | ⟨%hok, #Hfe⟩)
+    · subst hok he
+      ileft
+      isplitr
+      · ipureintro; rfl
+      · iexact Hwr
+    · obtain ⟨rfl, he⟩ := hok
+      iright
+      isplitr
+      · ipureintro; exact he
+      isplitr
+      · iexact Hfe
+      · iexact Hwr
+  · sorry
 
-end proof
+end main
 
 end bbolt
 end EtcdGrove
