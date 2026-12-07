@@ -1559,7 +1559,8 @@ theorem wp_logStepSWGQ (op : String) (v : val) (hv : v.isPanic = false) (R : Roo
       (∃ rj ∈ R, IsUnder rj.1 pc ∧ ∀ c ∈ cl, ReachFrom st.tree rj.2 c.1))
     (hE : ↑osN ⊆ E) (hE' : ↑osShN ⊆ E) (Φ : val → IProp GF)
     (hO : op ≠ "OutClose" := by decide)
-    (hl : ¬ LockOp op := by simp [LockOp]) (hM : op ≠ "Mmap" := by decide) :
+    (hl : ¬ LockOp op := by simp [LockOp]) (hM : op ≠ "Mmap" := by decide)
+    (hn : ¬ StallOp op := by first | decide | (simp only [StallOp]; decide) | simp_all [StallOp]) :
     ⊢ osInv (L := L) -∗ osSharedInv (L := L) R -∗ F -∗
       ([∗list] c ∈ cl, osNames (L := L) c.1 c.2.1 (DFrac.own 1) c.2.2.1) -∗
       osCallSG (L := L) k s0 pc q gd -∗
@@ -1575,7 +1576,7 @@ theorem wp_logStepSWGQ (op : String) (v : val) (hv : v.isPanic = false) (R : Roo
   iintro #Hinv #Hsi HF Hcl Hk HΦ1
   iapply wp_logStepSWGQD op v hv R k s0 pc q gd oF cl curF F P W G hne hwr hslots hnext hdir hadd
     (fun st Γn _ hR hcoh _ => by iintro HA _ HF; iapply hF st Γn hR hcoh $$ HA HF)
-    hprog hpost hworld htree hE hE' Φ hO hl hM $$ Hinv Hsi HF Hcl Hk HΦ1
+    hprog hpost hworld htree hE hE' Φ hO hl hM hn $$ Hinv Hsi HF Hcl Hk HΦ1
 
 /-- **A step that logs `o` for the call `k`** (or only ends it), the claims `cl` (whole) written:
 from what it finds of the state (`P`, given by the caller's resources `F` through the claims'
@@ -2109,7 +2110,8 @@ theorem wp_logStepSGD (op : String) (v : val) (hv : v.isPanic = false) (R : Root
       (∃ rj ∈ R, IsUnder rj.1 pc ∧ ∀ c ∈ cl, ReachFrom st.tree rj.2 c.1))
     (hE : ↑osN ⊆ E) (hE' : ↑osShN ⊆ E) (Φ : val → IProp GF)
     (hO : op ≠ "OutClose" := by decide) (hl : ¬ LockOp op := by simp [LockOp])
-    (hM : op ≠ "Mmap" := by decide) :
+    (hM : op ≠ "Mmap" := by decide)
+    (hn : ¬ StallOp op := by first | decide | (simp only [StallOp]; decide) | simp_all [StallOp]) :
     ⊢ osInv (L := L) -∗ osSharedInv (L := L) R -∗ F -∗
       ([∗list] c ∈ cl, osNames (L := L) c.1 c.2.1 (DFrac.own 1) c.2.2.1) -∗
       osCallSG (L := L) k s0 pc q gd -∗
@@ -2145,7 +2147,7 @@ theorem wp_logStepSGD (op : String) (v : val) (hv : v.isPanic = false) (R : Root
     (fun st _ _ hw hR _ hP hat _ _ => by
       obtain ⟨-, -, h3⟩ := htree st hw hR hP hat
       exact h3)
-    hE hE' Φ hO hl hM $$ Hinv Hsi HF Hcl Hk
+    hE hE' Φ hO hl hM hn $$ Hinv Hsi HF Hcl Hk
   iintro %w Hq HF Hp
   iapply HΦ $$ %w Hq HF
   icases Hp with (⟨%hW, -, Hp⟩ | ⟨%hW, %n, %x, -, Hp⟩)

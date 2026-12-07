@@ -76,12 +76,12 @@ theorem openat_noErr {fd : w64} {c : GoString} {df : OsDirFd} (hne : AtNoErr c) 
     have hsucc : IsFsStep "Openat" (PairV (#fd) (#c)) st (osRes (#fd'') 0)
         (st.setProc { st.proc with dfds := <[fd'' := ⟨K, .idle⟩]> st.proc.dfds }) :=
       ⟨fd, c, df, rfl, hcN, hdf, .inl ⟨hfit, K, fd'', hK, hfd'', rfl, rfl⟩⟩
-    obtain ⟨r, hr⟩ := (h1.sat _ _ _ _ _ _ _ _ _ hs ⟨fd, c, df, rfl, hdf, hall _ _, hfit⟩).1
+    obtain ⟨r, hr⟩ := (h1.sat _ _ _ _ _ _ _ _ _ hs (hn := by simp [StallOp]) ⟨fd, c, df, rfl, hdf, hall _ _, hfit⟩).1
       ⟨_, _, hsucc, ⟨_, rfl⟩⟩
     exact absurd hr (hzero r)
   · have hc : MapLockCovers Sio "Openat" (PairV (#fd) (#c)) st :=
       ⟨⟨fd, c, df, rfl, hdf, hall _ _⟩, fun fd'' h => hf ⟨fd'', h⟩⟩
-    rcases h2.sat _ _ _ _ _ _ _ _ _ hs hc ⟨_, st, isFsStep_openat_eintr hst, Or.inr rfl⟩ with
+    rcases h2.sat _ _ _ _ _ _ _ _ _ hs (hn := by simp [StallOp]) hc ⟨_, st, isFsStep_openat_eintr hst, Or.inr rfl⟩ with
       ⟨r, hr⟩ | hr
     · exact absurd hr (hzero r)
     · injection hr with hr
