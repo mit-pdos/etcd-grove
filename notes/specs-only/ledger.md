@@ -24395,3 +24395,16 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   `E.authOn`, and the only producer, `srvPeerServeOk_intro`, has them there (`isServerReqM_authOn`). New lemmas
   `srvPeerServeOk_readA`, `etcdhttp.peerLend_leaseL` (the lease routes' `▷ (levelTok 0 ∗ srvReadReader s γr)`, lent from
   the run pool as `peerLend_dgL`).
+- **Rulings (coordinator, 2026-12-08).** (1) Step 4 approved: the backend tracks the claim key (a hook key of
+  `KBReal.P`, or an owned key), its value tied to the claim ghost in `batchLockInv`/`metaTMR` through `E.Pk`, and
+  `dbImage` records the image log's claim; in the `specCanon` change set as "internal: the backend's claim key in the
+  member contract" (the same kind as the claim half). The exact before/after of `KBReal.P`, `ciKeys`, `metaTMR`,
+  `batchLockInv`, `dbImage` and the two `ClaimKeyTie` statements (restated over the server's backend, no longer any
+  reader) goes here with the change. (2) The skip: `kvSpecL`'s post is **not** weakened; instead `kvOutL` is computed
+  with the claim-aware outcome (today it is claim-free: `authOutLL` over `chainStep backendStep`), a skipped claimed
+  revocation the identity with `.rejected .notPrimary`, with a `_claim0` lemma (equal on claim-0 requests), within
+  the fold item; stop if it strengthens a cone post. (3) Piece 3 after (1) and (2): `resultIsW`/`resultIsWOn`/
+  `resPostM`/`resultIsM` at `applyStepCl (kvClaim L)`, ledger with before/after and a cone check first. (4) The
+  level-0 token: `revokeExpiredLease.spec` takes the goroutine's levels (1, 2), not `GoAttach`; the lease package's
+  owner adapts (`Lease.Remaining.spec` takes `levelTok leaseLvl`, `leaseLvl = 0`, `InvLessor.lean:1185`); stop if in
+  the cone.
