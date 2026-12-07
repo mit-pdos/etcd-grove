@@ -934,7 +934,7 @@ theorem rebal_loeb
           dsimp only [rmParent, NRec.withEntsU, WX.setBkt_v]
           simp only [hncp.2.1, ↓reduceIte]
           by_cases hpk : rp.nv.key' = slice.nil
-          · simp only [hpk, ne_eq, not_true_eq_false, and_false, ↓reduceIte]
+          · simp only [hpk, ne_eq, not_true_eq_false, _root_.and_false, ↓reduceIte]
             rw [cs_erase]; iframe
           simp only [hpk, ne_eq, not_false_eq_true, _root_.and_self, ↓reduceIte]
           isplitl [Hp]
@@ -1588,7 +1588,7 @@ theorem rebal_loeb
             dsimp only [mgParent, NRec.withEntsU]
             simp only [hcp.2.1, ↓reduceIte]
             by_cases hpk : rp2.nv.key' = slice.nil
-            · simp only [hpk, ne_eq, not_true_eq_false, and_false, ↓reduceIte]
+            · simp only [hpk, ne_eq, not_true_eq_false, _root_.and_false, ↓reduceIte]
               rw [cs_erase]; iframe
             simp only [hpk, ne_eq, not_false_eq_true, _root_.and_self, ↓reduceIte]
             isplitl [Hp]
