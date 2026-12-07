@@ -253,7 +253,7 @@ theorem Node.wp_proofT (wp_NewNop : zap.NewNop.spec (GF := GF) (hG := hG))
       have hk0 : x.1.kind ≠ W64 0 := fun h => hrd (Or.inl h)
       have hr : x.1.kind = W64 3 → client.txnRefusal (txW x.1) = none :=
         fun hk => Classical.byContradiction fun h => hs ⟨hk, h⟩
-      have h3 : x.1.kind = W64 3 → txn.txnReadonly (txW x.1) = false ∧ txn.txnPlain (txW x.1) := by
+      have h3 : x.1.kind = W64 3 → txn.txnReadonly (txW x.1) = false ∧ txn.txnPlainK (txW x.1) := by
         intro hk
         have hro : txn.txnReadonly (txW x.1) = false := by
           cases h : txn.txnReadonly (txW x.1)

@@ -99,7 +99,7 @@ theorem txnCommitKv_of (hCommit : txn.Commit.spec (GF := GF) (hG := hG)) :
       iright; iright; iright
       isplitl []
       · ipureintro
-        exact ⟨hro, ⟨(linkv.txnPlain_txnOf cs t e).1, (linkv.txnPlain_txnOf cs t e).2⟩⟩
+        exact ⟨hro, txn.txnPlainK_of_plain _ (linkv.txnPlain_txnOf cs t e)⟩
       iunfold kvOpAu1 at Hau
       iunfold kvAu1 at Hau
       iExactEq Hau; rfl

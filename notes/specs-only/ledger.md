@@ -270,6 +270,20 @@ One entry per defect, newest first, in this format:
   - txnwork: `txnUpd` at `txnPlainK`; new `genIn_plainK` (every generated transaction, at every depth); `txnKeepW` is
     `¬ txnPlainK` and empty (`not_txnKeepW`): **Apply's `sorry txnKeepWrite_pending` and its law are gone**; kvremote's
     `nodeKeepWrite_pending_law_holds` (`Link.lean`) is vacuous by `not_txnKeepW`.
+  - **On `lean` after m5a landed** (kvscw-p5land, 2026-12-06). (1) `lean`'s F1 fix had moved `recv` to
+    `txn.txnRequestIsU` (`txnRequestIs` ∗ every level's unknown fields), which after P5 holds the wire fact: `recv` is
+    `txn.txnRequestIs0U r t ∗ txnWireOk r t` (new `txnRequestIs0U := txnRequestIs0 ∗ ∃ c, txnReqUfRo rt c`, F1's form
+    without the wire fact; `txnRequestIsU_weak`); `pbTxnRequestT_reg`'s meaning is still the pre-P5 one (F1's).
+    `v3rpc.txnReqIsU_txnRequestIsU` takes the handler check's wire fact, as `txnReqIs_txnRequestIs` does. (2) **Defect
+    found at the build** (client `Results` had been behind m5a's red): the quota's `apply.quotaReqOk` txn arm took
+    `txn.txnRequestIs`, now with the wire fact, but `quotaKVServer.Txn` runs `BackendQuota.Cost` on the received request
+    before `kvServer.Txn`'s `checkTxnRequest`, so no handler could give it. `apply.quotaReqOk`'s txn arm:
+    `∃ m, txn.txnRequestIs p m` → `∃ m, txn.txnRequestIs0 p m` (the pre-P5 body: Cost reads only the fields' sizes);
+    `RequestOp.GetRequestPut.spec`/`GetRequestTxn.spec` (only `Cost` calls them): pre `txn.requestOpIs` →
+    `txn.requestOpIs0`, `GetRequestTxn`'s post `txn.txnFieldsIs` → `txn.txnFieldsIs0`. Weaker pres (the specs
+    `BackendQuota.Cost`, `quotaKVServer.Txn`/`Put`, `quotaAlarmer.check` take `quotaReqOk`); the axiom
+    `storage.NewBackendQuota.wp_proof` (nested `Cost` triple in its post) is back to its pre-P5 meaning, not "claims
+    less" (`notes/axiom-review/p5-keeplease.md`).
 
 ## 2026-12-06: `txn.WarnOfExpensiveRequest.spec`/`WarnOfFailedRequest.spec` (trusted) are false: their pre `apply.internalRaftRequestIs` owns neither `DowngradeVersionTestRequest.Ver` nor `CompactionRequest.Physical`, which `String()` formats; their pre takes `apply.internalRaftRequestFullIs`, and the uber-applier's contracts the full wrapper, so four server axioms claim more (fix (a′), coordinator-E #84 7457326070, step 2; kvscw-r1a)
 

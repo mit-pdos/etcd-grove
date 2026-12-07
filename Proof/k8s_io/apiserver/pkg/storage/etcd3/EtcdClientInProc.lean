@@ -108,7 +108,7 @@ theorem cas_commit [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
       isplitr
       · ipureintro
         rw [hw]
-        exact ⟨hro, linkv.txnPlain_txnOf _ _ _⟩
+        exact ⟨hro, txn.txnPlainK_of_plain _ (linkv.txnPlain_txnOf _ _ _)⟩
       rw [hw]
       iexact H
   ihave Hau' := (BigAndL.bigAndL_mono hm) $$ Hau

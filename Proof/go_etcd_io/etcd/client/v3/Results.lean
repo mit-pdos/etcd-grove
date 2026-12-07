@@ -1974,7 +1974,8 @@ theorem etcd_txnHandlerM [HasExt reflectExt] (p s : Loc) (E : apply.AEnv GF) (ρ
         v3rpc.kvOpAuM ρ.kv.au (srvTLSId s) E ρ (auth.mdTokenOf md) (.txn t) Q from rfl]
       iframe Hau
       ipureintro
-      refine ⟨?_, Or.inr ⟨Hw.1, rfl⟩, fun _ hoff => Hw.2.1.elim id (fun h => by rw [hoff] at h; cases h.1)⟩
+      refine ⟨?_, Or.inr ⟨Hw.1, rfl⟩, fun _ hoff => Hw.2.1.elim (txn.txnPlainK_of_plain t)
+        (fun h => h.elim And.right (fun h => absurd h.1 (by simp [hoff])))⟩
       intro t' ht'
       rw [Hmod] at ht'
       cases ht'
@@ -2650,13 +2651,14 @@ theorem etcd_kvRunOksM [HasExt reflectExt] (p q s : Loc)
   ihave #Hqt := v3rpc.quotaKV_txnHandlerOkMd_of v3rpc.quotaKVServer.wp_Txn (etcdTxnSpecMWl ρ.kv.au (srvTLSId s) E ρ γr wl cid mid) q s
     ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.kvServer.ty, #p⟩ (etcdKVSlot s E γr)
     (by intro r m
-        change iprop(txn.txnRequestIsU (GF := GF) r m ∗ txnWireOk r m) ⊢ _
+        change iprop(txn.txnRequestIs0U (GF := GF) r m ∗ txnWireOk r m) ⊢ _
         iintro ⟨Hr, -⟩
         iunfold apply.quotaReqOk
         iright; ileft
         isplitr
         · ipureintro; rfl
-        ihave Hb := txn.txnRequestIsU_base r m $$ Hr
+        iunfold txn.txnRequestIs0U at Hr
+        icases Hr with ⟨Hb, -⟩
         iexists m; iexact Hb) $$ []
   · iframe #
   ihave #Hqp := v3rpc.quotaKV_putHandlerOkMd_of v3rpc.quotaKVServer.wp_Put (etcdPutSpecMWl ρ.kv.au (srvTLSId s) E ρ wl cid mid) q s
@@ -3649,7 +3651,7 @@ theorem client_txn_end_to_end [HasExt reflectExt] (tp : Loc) (addr : List GoStri
       iunfold txnUpdAt
       iright; iright
       iframe Hau
-      ipureintro; exact H
+      ipureintro; exact ⟨H.1, txn.txnPlainK_of_plain _ H.2⟩
   iunfold kvRegs at Hrpc
   ihave #Hfs := srvsAt_sep addr E γr cid mid iprop(committedAtLeast γr c ∗ srvApi.kvLogLb E.γs F)
     (fun x : SrvAt GF => iprop(committedAtLeast x.γr c ∗ srvApi.kvLogLb x.E.γs F))

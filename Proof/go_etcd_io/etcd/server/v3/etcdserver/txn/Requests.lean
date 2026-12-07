@@ -691,6 +691,26 @@ theorem requestOpsIs_elem :
     iintro ⟨-, H⟩
     iapply requestOpsIs_elem ps ops i p h $$ H
 
+/-- The `i`-th request of the list (`requestOpsIs0`). -/
+theorem requestOpsIs0_elem :
+    ∀ (ps : List Loc) (ops : List TxnOp) (i : Nat) (p : Loc), ps[i]? = some p →
+      requestOpsIs0 (GF := GF) ps ops ⊢ ∃ op, ⌜ops[i]? = some op⌝ ∗ requestOpIs0 p op
+  | [], _, _, _, h => by simp at h
+  | _ :: _, [], _, _, _ => by unfold requestOpsIs0; iintro H; iexfalso; iexact H
+  | q :: ps, op :: ops, 0, p, h => by
+    simp only [List.getElem?_cons_zero, Option.some.injEq] at h
+    subst h
+    unfold requestOpsIs0
+    iintro ⟨H, -⟩
+    iexists op
+    iframe H
+    ipureintro; rfl
+  | q :: ps, op :: ops, i + 1, p, h => by
+    simp only [List.getElem?_cons_succ] at h ⊢
+    unfold requestOpsIs0
+    iintro ⟨-, H⟩
+    iapply requestOpsIs0_elem ps ops i p h $$ H
+
 /-- A `*pb.RequestOp` of `requestOpIs`: not nil, its `Request` oneof read-only, one of the four
 wrappers, holding a non-nil request. -/
 theorem requestOpIs_req (p : Loc) (op : TxnOp) :
