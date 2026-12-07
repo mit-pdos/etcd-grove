@@ -42,8 +42,10 @@ One entry per defect, newest first, in this format:
   already in the change set by the entry below.
 - **Change (before → after).** As above. No skip disjunct; `KVState`, `kvOpStep`, `kvFold`, `kvClaim`, `claimMask`
   unchanged.
-- **Decision.** approved: coordinator (the claim at the apply thread for `entryStep`; the result predicates' `∃ cl` is
-  this session's, flagged for review).
+- **Decision.** approved: coordinator (the claim at the apply thread for `entryStep`). The result predicates' `∃ cl`
+  (`applyStepW`) is approved by the coordinator as **interim, replaced at ghost step 5**: once the ghost claim tie
+  (steps 2, 3, 5) exists, the waiter's predicates state the exact claim; this is part of those steps' done-criterion,
+  and nothing lands with `applyStepW` still "some claim".
 
 ## 2026-12-07: the apply thread's lease table is masked by the lease-primary claim (`appliedTable` over `claimMask`, and the image's `bkRestAtL` with it), and `dispatch` checks the claim ahead of the chain (`RejectKind.notPrimary`, `claimSkips`, `dispatchStepCl`, `applyStepCl`, the apply thread's claim `cl` in `dispatch.spec`, `Apply.spec` and their `kvSpecL`s), with a skipped revocation's answer `ErrNotPrimary` and no response (lease timing S5 stage B, claim tie steps 2/3/5)
 
