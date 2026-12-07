@@ -296,7 +296,7 @@ theorem rebal_loeb
     · exact Or.inr h
   obtain ⟨hI1, hR1⟩ := rblX_start X w.fl bl dfc B n rn hI hb hrn hdfc'
   ihave Hln := loanL_congr r.n.loan 1 X.t.bs (X.setBkt bl (rblStart B n rn)).t.bs
-    (by rw [← hX1]; exact loansAt_setNode Hla bl n _ (show srcsAt _ (rblClear rn).ws from loansAt_node Hla hb hrn)) $$ Hln
+    (by rw [← hX1]; exact loansAt_setNode Hla bl n _ (by have h := loansAt_node Hla hb hrn; exact h)) $$ Hln
   ihave Hw : wtxW K tx r m (X.setBkt bl (rblStart B n rn)) $$
     [Hh Hfills Hbk Hnl Hdbf Hview Hst Hln Hcells Hmap]
   · iapply (wtxW_split K tx r m _).2; unfold wtxCore
