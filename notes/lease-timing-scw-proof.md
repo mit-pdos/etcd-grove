@@ -303,3 +303,49 @@ overflow) and `Prefix = "lt/"`. No step needed pairwise drift.
 - The law (the pending-writes invariant) and `CacheOp`/`WriterOp`'s proofs (the node's invariant).
 - `RunLeaseTiming`: its interim spec has no share; a strengthened spec needs `Tally`'s (none yet: it type-asserts
   `op.Input.(Input)`/`op.Output.(Output)`, which `ioOk` gives) and the start's share (`wlShare_leaseTiming`).
+
+## Phase 4 (2026-12-07): `Tally`, `RunLeaseTiming` over `Run`, class T's one view, `ltDo.law` checked
+
+**Item 1.** `Tally.spec` (`Spec/.../leasetiming/Tally.lean`): from `sl ↦*{dq} ops`, `opsIoOk (ltS ks) ops` and
+`len(ops) < 2^60` it returns (the `at` slice keeps entries in `[0, len(h)]`, so `h[j-1]` is in bounds; every input and
+output is boxed, so the type assertions hold; the counters wrap, `last` is any map). `Counts.String.spec`: returns.
+Both proved, no `sorry`. `RunSized`/`RunPrefix`/`Run`'s posts gain `opsIoOk (ltS keys) hs` and `len(hs) < 2^60`
+(from `History`'s length and `ns.length * ops < 2^60`), proved. `RunLeaseTiming.specSvc`
+(`Spec/.../dist/client/RunLeaseTimingSvc.lean`): `Run.spec`'s premises (`ltDo.law` at `ltKeys "lt/" 3`, the masks
+and bounds) and precondition plus `isPkgInit client`; it returns. Proved (`RunLeaseTiming.wp_proofSvc`, from
+`Run`, `Tally`, `Counts.String`'s specs). The interim `RunLeaseTiming.spec` stays for `MainReady`'s kind-11 arm,
+with its `sorry` proof.
+
+**Item 2: the shared view.** The other classes (watch's `watch_start`, cache's, auth's `authShare`/`authNodePre`)
+give one view by allocating the slot map (`mapCtx_alloc`) and setting the nodes' addresses to the service *at the
+start's `Γ`* (`addrs_set_proto`) once, then handing the orchestrator `∃ Γ, … ∗ [∗list] svcAddr (svc Γ) a` and each
+node `∃ Γ, membersAt ∗ svcAddr (svc Γ) addr`. The node's `∃ Γ` is not tied to the orchestrator's by an equality:
+`svcAddr` is the address's persistent protocol registration, so both name the one protocol `addrs_set_proto`
+set (the proofs never need `Γ = Γ'`). Class T does the same (`Proof/.../leasetiming/StartDefs.lean`):
+`ltOrchShare upd K eps ns nops` (`∃ Γ, ⌜ltViewOk Γ⌝ ∗ membersAt ∗ mapCtx ∗ [∗list] (svcAddr (ltSvc (upd Γ)) a ∗
+budUnits a (nops·readTries)) ∗ K Γ`), `ltNodePreG upd addr eps` (`ltNodePre` at the global ghost state),
+`lt_start` (the allocation, as `watch_start`) and `ltNodePreG_of`, proved. `K Γ`, the KV-dependent part (the
+library state at `ltM`'s initial state, the pending writes), is a parameter until the KV ruling.
+
+**Not wired in (needs a shared-definition change, held for the coordinator).** `wlShare`'s and `wlNodeShare`'s
+kind-11 arms (`client/Shares.lean`) are `True`. Wiring needs: (a) `wlShare`'s kind 11 `ltOrchShare upd K eps ns
+w.ops` and `wlNodeShare`'s kind 11 `ltNodePreG upd addr eps`, where `upd` and `K` must come from somewhere: both
+definitions are shared by every class and have no parameter for them (a fixed `ltUpd`/`ltK` defined once, or new
+parameters of `wlShare`/`wlNodeShare` and of `startShares`); (b) `wlNodeShare_other`'s premises gain `kind ≠ 11`
+(its callers: `Start.lean` class T's `hX`, `NodeMain.lean`); (c) `wlShare_leaseTiming`'s right side changes
+(`MainReady`); (d) Start.lean's T arm calls `lt_start` (it needs the class's nodes' `addrUnset` and `ns.Nodup`, as
+watch's arm). `MainReady`/`NodeMain` then call the `specSvc`s, which needs `ltDo.law` and `CacheOp`/`WriterOp`'s
+proofs (the node's invariant).
+
+**Item 3: `ltDo.law` against the KV ruling.** The law names no KV namespace, mode or view: it is over `U`,
+`libState`, `Eapp`, `P` (`RunLaw.lean`); the only mask fact is `RunSized`'s `lintestN ⊆ ⊤ ∖ Eapp`, and it hands back
+`applyTok`, `ioOk` and the step equality, no KV resource.
+- (i) `kvShN` out of `kvN`, clients get `kvShareInv`: the node's update opens `kvMainN` and `kvShN` (and the
+  pending-writes invariant) when its commit fires the call's AU. Take `Eapp` ⊇ those names: `lintestN`
+  (`nroot.@"lintest"`) is disjoint from `kvN`'s, as kvremote's `lintestN_kvEop` already shows for its `kvEop`.
+  `P a` can carry any per-node token the update needs. Provable; no change.
+- (ii) client KV updates stay unsatisfiable at auth off/`.revocable`, the workload moves to another mode or path:
+  the law is unchanged (nothing in it pins the mode). What pins `.revocable` and auth off is `ltViewOk`
+  (`NodeDefs.lean`: `Γ.auth = false ∧ Γ.kv.lm = .revocable ∧ …`), used by `ltNodePre`/`ltOrchShare` and the client
+  laws, and the class's `lmOf d`: those change, the law does not. Provable; no change to the law.
+Verdict: no rephrasing needed.

@@ -51,8 +51,8 @@ abbrev RunSized.spec : Prop :=
       [∗list] a ∈ ns, perclient.calls (P a) (sint.nat ops) }}
     (App (App (App (App (App (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming.RunSized))
       (Val #pfx)) (Val #nkeys)) (Val #maxWait)) (Val #nodes)) (Val #caches)) (Val #ops)) (Val #maxTTL))
-  {{ (sl : GoSlice) (hs : List Operation), RET #sl; sl ↦*□ hs ∗
-      ⌜Linearizable (ltS (GF := GF) (ltKeys pfx nkeys)).M (histOf hs)⌝ }}
+  {{ (sl : GoSlice) (hs : List Operation), RET #sl; sl ↦*□ hs ∗ opsIoOk (ltS (GF := GF) (ltKeys pfx nkeys)) hs ∗
+      ⌜Linearizable (ltS (GF := GF) (ltKeys pfx nkeys)).M (histOf hs) ∧ (hs.length : Int) < 2 ^ 60⌝ }}
 
 end spec
 

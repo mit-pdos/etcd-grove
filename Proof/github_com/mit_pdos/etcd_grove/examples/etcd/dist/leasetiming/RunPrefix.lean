@@ -51,9 +51,10 @@ theorem RunPrefix.wp_proof
     (by decide) hlen hops hmul $$ [Hpre] as %sl %hs Hr
   · iframe
   (try wp_auto)
-  icases Hr with ⟨#Hs, %Hl⟩
+  icases Hr with ⟨#Hs, #Hio, %Hl⟩
   iapply HΦ
   iframe Hs
+  iframe Hio
   ipureintro
   exact Hl
 

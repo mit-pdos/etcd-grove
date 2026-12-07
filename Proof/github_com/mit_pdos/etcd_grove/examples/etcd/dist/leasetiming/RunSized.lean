@@ -162,7 +162,11 @@ theorem RunSized.wp_proof
   iapply HΦ
   iframe #
   ipureintro
-  exact Hhist.2.1
+  refine ⟨Hhist.2.1, ?_⟩
+  have e : sint.nat nodes.len = (sint.Z nodes.len).toNat := rfl
+  rw [Hhist.2.2.1]
+  rw [Hal.1, e, Int.toNat_of_nonneg Hal.2] at hmul
+  exact hmul
 
 end proof
 
