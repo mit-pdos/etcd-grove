@@ -9,7 +9,7 @@ same pieces.
 -/
 module
 
-public import Proof.go_etcd_io.bbolt.Open.CloseFile
+public import Proof.go_etcd_io.bbolt.Open.CloseBytes
 public import Proof.go_etcd_io.bbolt.Open.CloseFlx
 
 @[expose] public section

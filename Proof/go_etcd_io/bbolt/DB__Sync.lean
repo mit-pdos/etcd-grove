@@ -18,6 +18,7 @@ public import Proof.go_etcd_io.bbolt.Inv.SyncUses
 public import Proof.go_etcd_io.bbolt.Inv.SyncBytes
 public import Proof.go_etcd_io.bbolt.Inv.WrSlot
 public import Proof.go_etcd_io.bbolt.Open.Facts
+public import Proof.go_etcd_io.bbolt.Mmap.Infra
 public import Proof.go_etcd_io.bbolt.Mmap.LoggerDefs
 public import Proof.go_etcd_io.bbolt.Mmap.LoggerNe
 import all Spec.go_etcd_io.bbolt.Api
