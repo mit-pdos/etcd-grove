@@ -21,6 +21,7 @@ open Iris Iris.BI Iris.ProofMode golang_org.x.time
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [HasExt clockExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
@@ -32,8 +33,9 @@ theorem rate.Reservation.Cancel.wp_proof
     rate.Reservation.Cancel.spec (GF := GF) (hG := hG) := by
   intro r rv dq
   wp_start as ⟨Hr, #Hl⟩
+  imod machineClockLb_min with #Hmclk
   wp_auto
-  wp_apply wp_Now as %now -
+  wp_apply (wp_Now _) $$ [$Hmclk] as %now -
   wp_apply wp_CancelAt $$ [$Hpkg $Hr $Hl] as Hr
   iapply HΦ
   iexact Hr

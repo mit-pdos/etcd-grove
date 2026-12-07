@@ -2735,39 +2735,45 @@ theorem bt_metaPut (hUP : backend.batchTxBuffered.UnsafePut.spec (GF := GF) (hG 
     push_cast; omega
   iapply bt_unlockOAt hUL γ P W Pk b t $$ [$Hpkg $Hb $Ht]
 
-/-- The backend's `ForceCommit()`, as mvcc's contract states it. -/
+/-- The backend's `ForceCommit()`, as mvcc's contract states it (d6 (3b) step 3: relational, the post at the data the
+commit committed, synced: `ForceCommit.spec`'s post verbatim). -/
 theorem bk_forceCommit (hFC : backend.backend.ForceCommit.spec (GF := GF) (hG := hG))
     (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       isBackend γ P W Pk b ⊢
-      □ (∀ (X Y : IProp GF), {{ bkRTx γ P b ∗ wbTok γ ∗ X ∗ bkReq γ P b X Y }}
+      □ (∀ (X : IProp GF) (Y : backend.Data → IProp GF), {{ bkRTx γ P b ∗ wbTok γ ∗ X ∗ bkReq γ P b X Y }}
           (App (Val #(methods (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty)
             go!"ForceCommit" #b)) (Val #()))
-        {{ RET #(); bkRTx γ P b ∗ Y }}) := by
+        {{ RET #(); bkRTx γ P b ∗ ∃ D : backend.Data, Y D ∗ bSynced γ D }}) := by
   iintro ⟨#Hpkg, #Hb⟩ !> %X %Y %Φ !> ⟨Hrt, Hwb, HX, #Hrq⟩ HΦ
   iunfold bkRTx at Hrt
   icases Hrt with ⟨Hrd, Ho⟩
   iunfold bkReq at Hrq
   icases Hrq with (#Hw | ⟨%W', %Pk', #Hb', #Hcr⟩)
   · -- a plain wand
-    ihave #Hcr : commitReq γ P Pk b X Y $$ []
-    · unfold commitReq
+    ihave #Hcr : commitReqD γ P Pk b X Y $$ []
+    · unfold commitReqD
       ileft
-      iintro !> HX'
-      iapply Hw $$ HX'
-    wp_apply (hFC γ P W Pk b rdOpen X Y) $$ [$Hb $Ho $Hwb $HX] as ⟨Ho, HY⟩
+      iexact Hw
+    wp_apply (hFC γ P W Pk b rdOpen X Y) $$ [$Hb $Ho $Hwb $HX] as ⟨Ho, %D, HY, #HD⟩
     · iframe #
     iapply HΦ
     iunfold bkRTx
-    iframe Hrd HY
-    iexact Ho
+    iframe Hrd
+    isplitl [Ho]
+    · iexact Ho
+    iexists D
+    iframe HY HD
   · -- a request the backend's hooks serve
-    wp_apply (hFC γ P W' Pk' b rdOpen X Y) $$ [$Hb' $Ho $Hwb $HX] as ⟨Ho, HY⟩
+    wp_apply (hFC γ P W' Pk' b rdOpen X Y) $$ [$Hb' $Ho $Hwb $HX] as ⟨Ho, %D, HY, #HD⟩
     · iframe #
     iapply HΦ
     iunfold bkRTx
-    iframe Hrd HY
-    iexact Ho
+    iframe Hrd
+    isplitl [Ho]
+    · iexact Ho
+    iexists D
+    iframe HY HD
 
 end batch2
 
@@ -3452,7 +3458,7 @@ theorem isKeyBackendG_of_backendC
       isKeyBackendG
         (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b)
         (bkView γ) (bkRTx γ P b) (wbTok γ) (bkNoCmpF γ) keyPutOk (bkDel γ) W W iprop(True) Cmp Pk
-        (bkHookIs γ) (bkReq γ P b) (fun r => iprop(rbPart γ (· = leaseName) r ∗ ⌜leaseParams P⌝))
+        (bkHookIs γ) (bkReq γ P b) (bSynced γ) (fun r => iprop(rbPart γ (· = leaseName) r ∗ ⌜leaseParams P⌝))
         (bkBt b) (backend.srSlot b) (backend.srHeld b) (bkMW γ)
         (fun dq => plHookAt γ dq func.nil) (bOpen γ rdOpen) := by
   iintro ⟨#Hpkg, #Hsch, #Hb, #Hsafe, #Hfv⟩
@@ -3666,7 +3672,7 @@ theorem isKeyBackendG_of_backend
       isKeyBackendG
         (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b)
         (bkView γ) (bkRTx γ P b) (wbTok γ) (bkNoCmpF γ) keyPutOk Del W W iprop(True) Cmp Pk
-        (bkHookIs γ) (bkReq γ P b) (fun r => iprop(rbPart γ (· = leaseName) r ∗ ⌜leaseParams P⌝))
+        (bkHookIs γ) (bkReq γ P b) (bSynced γ) (fun r => iprop(rbPart γ (· = leaseName) r ∗ ⌜leaseParams P⌝))
         (bkBt b) (MW := bkMW γ) (HN := fun dq => plHookAt γ dq func.nil) (RO := bOpen γ rdOpen) := by
   iintro ⟨#Hpkg, #Hsch, #Hb, #Hsafe, #Hnd, #Hfv⟩
   ihave #HC := isKeyBackendG_of_backendC hrFE hCRT hRT hBT hFC hSz hSzU hcRL hcRU hcUR hrRL hrRU hrUR
@@ -3740,12 +3746,14 @@ theorem storeBackendT_of_backend
     unfold storeCmp kbCmp; rw [hk]; unfold kbCmpM; simp [hcm]
   have hrq : storeReq (GF := GF) γ = bkReq d.γB d.P d.be := by
     unfold storeReq kbReq; rw [hk]
+  have hsy : storeSyn (GF := GF) γ = bSynced d.γB := by
+    unfold storeSyn kbSyn; rw [hk]
   have hrb : storeRb (GF := GF) γ = fun r => iprop(rbPart d.γB (· = leaseName) r ∗ ⌜leaseParams d.P⌝) := by
     unfold storeRb kbRb; rw [hk]
   have hbt : storeBt (GF := GF) γ = bkBt d.be := by
     unfold storeBt kbBt; rw [hk]
   iunfold storeBackendT
-  rw [hv, hrt, hro, hwt, hpo, hw, hhf, hrq, hrb, hbt, hk]
+  rw [hv, hrt, hro, hwt, hpo, hw, hhf, hrq, hsy, hrb, hbt, hk]
   simp only [kbWi, kbNoCmpF, kbMWv, kbSR, kbSRh]
   rw [show kbHookNilAt (GF := GF) (some d) = fun dq => plHookAt d.γB dq func.nil from rfl]
   -- (question 5's core stage) the slots of a store that does not compact are anything
@@ -3876,6 +3884,8 @@ theorem storeBackendT_of_backendC
     funext g; unfold hookFn kbHookIs; rw [hk]
   have hrq : storeReq (GF := GF) γ = bkReq d.γB d.P d.be := by
     unfold storeReq kbReq; rw [hk]
+  have hsy : storeSyn (GF := GF) γ = bSynced d.γB := by
+    unfold storeSyn kbSyn; rw [hk]
   have hrb : storeRb (GF := GF) γ = fun r => iprop(rbPart d.γB (· = leaseName) r ∗ ⌜leaseParams d.P⌝) := by
     unfold storeRb kbRb; rw [hk]
   have hbt : storeBt (GF := GF) γ = bkBt d.be := by
@@ -3888,7 +3898,7 @@ theorem storeBackendT_of_backendC
   have hhn : kbHookNilAt (GF := GF) γ.kb = fun dq => plHookAt d.γB dq func.nil := by
     funext dq; unfold kbHookNilAt; rw [hk]
   iunfold storeBackendT
-  rw [hv, hrt, hro, hwt, hpo, hw, hhf, hrq, hrb, hbt, hsr, hsrh, hmw, hnc, hwi, hhn]
+  rw [hv, hrt, hro, hwt, hpo, hw, hhf, hrq, hsy, hrb, hbt, hsr, hsrh, hmw, hnc, hwi, hhn]
   -- the new bridge at the store's compaction condition, over the backend's deletable keys
   ihave #HC := isKeyBackendG_of_backendC hrFE hCRT hRT hBT hFC hSz hSzU hcRL hcRU hcUR hrRL hrRU hrUR
     hLI hLO hSP hUL hbUR hCB hDel hID hName hSafe (storeCmp γ) (fun _ => hLSR) (fun _ => hUSR)

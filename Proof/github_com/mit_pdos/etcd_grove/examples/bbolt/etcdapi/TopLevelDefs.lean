@@ -45,11 +45,11 @@ files at the start as on disk (`Fs.FsInit`, `fsSemWithS`'s
 
 attribute [local instance] kvraftExts
 
-/-- **The extensions' semantics**: the extensions are `kvraftExts` (`[Net.netExt, Fs.fsExt, reflectExt]`:
+/-- **The extensions' semantics**: the extensions are `kvraftExts` (`[Net.netExt, Fs.fsExt, reflectExt, clockExt]`:
 the net extension, the Linux file extension, Go's reflection), the net extension's semantics its own
 (every fault it allows), the file extension's `etcdapiFsSem`, reflection's its own (stateless). -/
 @[reducible] def etcdapiSemantics : GooseSemantics :=
-  ⟨(Net.net_semantics, etcdapiFsSem, reflect_semantics, ⟨⟩)⟩
+  ⟨(Net.net_semantics, etcdapiFsSem, reflect_semantics, clock_semantics, ⟨⟩)⟩
 
 /-- The file extension is among the extensions (by computation). -/
 instance etcdapiElemFs : ElemExt Fs.fsExt := ⟨rfl⟩

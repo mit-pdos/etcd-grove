@@ -125,7 +125,7 @@ theorem fsSemStall_sat (SQ : StepAssumption) (Q : OsState → OsState → Prop) 
 /-- The semantics of a program with Linux files, the file extension's restricted by `SQ` and `Q`, with
 the proof-only stall. -/
 @[reducible] def fsExtsSemanticsStall (SQ : StepAssumption) (Q : OsState → OsState → Prop) :
-    @GooseSemantics fsExts := @GooseSemantics.mk fsExts (fsSemStall SQ Q, reflect_semantics, ⟨⟩)
+    @GooseSemantics fsExts := @GooseSemantics.mk fsExts (fsSemStall SQ Q, reflect_semantics, clock_semantics, ⟨⟩)
 
 section fs
 attribute [local instance] fsExts
@@ -143,7 +143,7 @@ theorem fsExtsStall_extStep_env (SQ : StepAssumption) (Q : OsState → OsState �
   refine ⟨E, hE, ?_⟩
   have hn : E.name = ext := extNamed_name hE
   generalize ExtIn.ofNamed hE = m at hst ⊢
-  change ExtIn E [fsExt, reflectExt] at m
+  change ExtIn E [fsExt, reflectExt, clockExt] at m
   cases m with
   | here =>
     have hq := ha hn.symm
@@ -153,7 +153,9 @@ theorem fsExtsStall_extStep_env (SQ : StepAssumption) (Q : OsState → OsState �
     exact ⟨h', s', g'', Or.inl (And.intro hs hq), rfl⟩
   | there m => cases m with
     | here => exact hst
-    | there m => cases m
+    | there m => cases m with
+      | here => exact hst
+      | there m => cases m
 
 /-- An extension step of `fsExtsSemanticsStall SQ Q` from a state gives a real one from it. -/
 theorem fsExtsStall_extStep_ex (SQ : StepAssumption) (Q : OsState → OsState → Prop) {ext op : String}
@@ -166,7 +168,7 @@ theorem fsExtsStall_extStep_ex (SQ : StepAssumption) (Q : OsState → OsState �
     obtain ⟨e'', σg'', H⟩ := H
     exact ⟨e'', σg'', E, hE, H⟩
   generalize ExtIn.ofNamed hE = m at hst ⊢
-  change ExtIn E [fsExt, reflectExt] at m
+  change ExtIn E [fsExt, reflectExt, clockExt] at m
   cases m with
   | here =>
     unfold extStepAt at hst ⊢
@@ -175,7 +177,9 @@ theorem fsExtsStall_extStep_ex (SQ : StepAssumption) (Q : OsState → OsState �
     exact ⟨e'', _, h'', st'', (), hr, rfl⟩
   | there m => cases m with
     | here => exact ⟨e', σg', hst⟩
-    | there m => cases m
+    | there m => cases m with
+      | here => exact ⟨e', σg', hst⟩
+      | there m => cases m
 
 /-- A real crash that satisfies `Q` is one of `fsExtsSemanticsStall SQ Q`. -/
 theorem fsExtsStall_crash_env (SQ : StepAssumption) (Q : OsState → OsState → Prop) [ElemExt fsExt]

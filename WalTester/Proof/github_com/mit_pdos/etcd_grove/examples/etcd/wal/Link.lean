@@ -170,6 +170,7 @@ variable [go_etcd_io.etcd.client.pkg.v3.fileutil.Assumptions]
 variable [_root_.Perennial.fmt.Assumptions]
 variable [_root_.Perennial.strings.Assumptions]
 variable [go_etcd_io.etcd.pkg.v3.ioutil.Assumptions]
+variable [HasExt clockExt]
 variable [_root_.Perennial.encoding.binary.Assumptions]
 variable [_root_.Perennial.bufio.Assumptions]
 variable [_root_.Perennial.internal.stringslite.Assumptions]
@@ -250,7 +251,7 @@ theorem os.File.wp_Close :
     _root_.Perennial.EtcdGrove.os.File.Close.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.os.File.Close.wp_proof
 
-theorem github_com.mit_pdos.etcd_grove.examples.lib.durable.wp_tryRead :
+theorem github_com.mit_pdos.etcd_grove.examples.lib.durable.wp_tryRead [HasExt clockExt] :
     _root_.Perennial.EtcdGrove.github_com.mit_pdos.etcd_grove.examples.lib.durable.tryRead.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.github_com.mit_pdos.etcd_grove.examples.lib.durable.tryRead.wp_proof
     _root_.Perennial.EtcdGrove.walTester.errors.wp_IsPathErrnoNotExist
@@ -259,12 +260,12 @@ theorem github_com.mit_pdos.etcd_grove.examples.lib.durable.wp_tryRead :
     _root_.Perennial.EtcdGrove.walTester.os.File.wp_ReadAtLong
     _root_.Perennial.EtcdGrove.walTester.os.File.wp_Close
 
-theorem github_com.mit_pdos.etcd_grove.examples.lib.durable.wp_Read :
+theorem github_com.mit_pdos.etcd_grove.examples.lib.durable.wp_Read [HasExt clockExt] :
     _root_.Perennial.EtcdGrove.github_com.mit_pdos.etcd_grove.examples.lib.durable.Read.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.github_com.mit_pdos.etcd_grove.examples.lib.durable.Read.wp_proof
     _root_.Perennial.EtcdGrove.walTester.github_com.mit_pdos.etcd_grove.examples.lib.durable.wp_tryRead
 
-theorem etcd_wal.wp_loadOracle :
+theorem etcd_wal.wp_loadOracle [HasExt clockExt] :
     _root_.Perennial.EtcdGrove.etcd_wal.loadOracle.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.etcd_wal.loadOracle.wp_proof
     _root_.Perennial.EtcdGrove.walTester.etcd_wal.wp_decodeOracle
@@ -301,7 +302,7 @@ theorem filepathlite.wp_FromSlash :
     _root_.Perennial.EtcdGrove.filepathlite.FromSlash.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.filepathlite.FromSlash.wp_proof
 
-theorem filepathlite.wp_VolumeName :
+theorem filepathlite.wp_VolumeName [HasExt clockExt] :
     _root_.Perennial.EtcdGrove.filepathlite.VolumeName.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.filepathlite.VolumeName.wp_proof
     _root_.Perennial.EtcdGrove.walTester.filepathlite.wp_volumeNameLen
@@ -327,7 +328,7 @@ theorem filepathlite.wp_postClean :
     _root_.Perennial.EtcdGrove.filepathlite.postClean.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.filepathlite.postClean.wp_proof
 
-theorem filepathlite.wp_Clean :
+theorem filepathlite.wp_Clean [HasExt clockExt] :
     _root_.Perennial.EtcdGrove.filepathlite.Clean.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.filepathlite.Clean.wp_proof
     _root_.Perennial.EtcdGrove.walTester.filepathlite.lazybuf.wp_index
@@ -338,40 +339,40 @@ theorem filepathlite.wp_Clean :
     _root_.Perennial.EtcdGrove.walTester.filepathlite.wp_postClean
     _root_.Perennial.EtcdGrove.walTester.filepathlite.wp_FromSlash
 
-theorem filepathlite.wp_Dir :
+theorem filepathlite.wp_Dir [HasExt clockExt] :
     _root_.Perennial.EtcdGrove.filepathlite.Dir.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.filepathlite.Dir.wp_proof
     _root_.Perennial.EtcdGrove.walTester.filepathlite.wp_VolumeName
     _root_.Perennial.EtcdGrove.walTester.filepathlite.wp_IsPathSeparator
     _root_.Perennial.EtcdGrove.walTester.filepathlite.wp_Clean
 
-theorem filepath.wp_Dir :
+theorem filepath.wp_Dir [HasExt clockExt] :
     _root_.Perennial.EtcdGrove.filepath.Dir.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.filepath.Dir.wp_proof
     _root_.Perennial.EtcdGrove.walTester.filepathlite.wp_Dir
 
-theorem filepathlite.wp_Base :
+theorem filepathlite.wp_Base [HasExt clockExt] :
     _root_.Perennial.EtcdGrove.filepathlite.Base.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.filepathlite.Base.wp_proof
     _root_.Perennial.EtcdGrove.walTester.filepathlite.wp_IsPathSeparator
     _root_.Perennial.EtcdGrove.walTester.filepathlite.wp_VolumeName
 
-theorem filepath.wp_Base :
+theorem filepath.wp_Base [HasExt clockExt] :
     _root_.Perennial.EtcdGrove.filepath.Base.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.filepath.Base.wp_proof
     _root_.Perennial.EtcdGrove.walTester.filepathlite.wp_Base
 
-theorem filepath.wp_Clean :
+theorem filepath.wp_Clean [HasExt clockExt] :
     _root_.Perennial.EtcdGrove.filepath.Clean.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.filepath.Clean.wp_proof
     _root_.Perennial.EtcdGrove.walTester.filepathlite.wp_Clean
 
-theorem filepath.wp_join :
+theorem filepath.wp_join [HasExt clockExt] :
     _root_.Perennial.EtcdGrove.filepath.join.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.filepath.join.wp_proof
     _root_.Perennial.EtcdGrove.walTester.filepath.wp_Clean
 
-theorem filepath.wp_Join :
+theorem filepath.wp_Join [HasExt clockExt] :
     _root_.Perennial.EtcdGrove.filepath.Join.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.filepath.Join.wp_proof
     _root_.Perennial.EtcdGrove.walTester.filepath.wp_join
@@ -396,7 +397,7 @@ theorem os.wp_RenameFileSnc :
     _root_.Perennial.EtcdGrove.os.Rename.specFileSnc (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.os.Rename.wp_proofFileSnc
 
-theorem github_com.mit_pdos.etcd_grove.examples.lib.durable.wp_tryWrite :
+theorem github_com.mit_pdos.etcd_grove.examples.lib.durable.wp_tryWrite [HasExt clockExt] :
     _root_.Perennial.EtcdGrove.github_com.mit_pdos.etcd_grove.examples.lib.durable.tryWrite.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.github_com.mit_pdos.etcd_grove.examples.lib.durable.tryWrite.wp_proof
     _root_.Perennial.EtcdGrove.walTester.filepath.wp_Dir
@@ -409,12 +410,12 @@ theorem github_com.mit_pdos.etcd_grove.examples.lib.durable.wp_tryWrite :
     _root_.Perennial.EtcdGrove.walTester.os.File.wp_Close
     _root_.Perennial.EtcdGrove.walTester.os.wp_RenameFileSnc
 
-theorem github_com.mit_pdos.etcd_grove.examples.lib.durable.wp_Write :
+theorem github_com.mit_pdos.etcd_grove.examples.lib.durable.wp_Write [HasExt clockExt] :
     _root_.Perennial.EtcdGrove.github_com.mit_pdos.etcd_grove.examples.lib.durable.Write.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.github_com.mit_pdos.etcd_grove.examples.lib.durable.Write.wp_proof
     _root_.Perennial.EtcdGrove.walTester.github_com.mit_pdos.etcd_grove.examples.lib.durable.wp_tryWrite
 
-theorem etcd_wal.wp_storeOracle :
+theorem etcd_wal.wp_storeOracle [HasExt clockExt] :
     _root_.Perennial.EtcdGrove.etcd_wal.storeOracle.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.etcd_wal.storeOracle.wp_proof
     _root_.Perennial.EtcdGrove.walTester.etcd_wal.wp_encodeOracle
@@ -643,17 +644,17 @@ theorem etcd_wal.wp_walFold :
     _root_.Perennial.EtcdGrove.walTester.etcd_wal.wp_phsNext
     _root_.Perennial.EtcdGrove.walTester.etcd_wal.wp_appendEnts
 
-theorem filepathlite.wp_Ext :
+theorem filepathlite.wp_Ext [HasExt clockExt] :
     _root_.Perennial.EtcdGrove.filepathlite.Ext.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.filepathlite.Ext.wp_proof
     _root_.Perennial.EtcdGrove.walTester.filepathlite.wp_IsPathSeparator
 
-theorem filepath.wp_Ext :
+theorem filepath.wp_Ext [HasExt clockExt] :
     _root_.Perennial.EtcdGrove.filepath.Ext.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.filepath.Ext.wp_proof
     _root_.Perennial.EtcdGrove.walTester.filepathlite.wp_Ext
 
-theorem go_etcd_io.etcd.client.pkg.v3.fileutil.wp_ReadDir :
+theorem go_etcd_io.etcd.client.pkg.v3.fileutil.wp_ReadDir [HasExt clockExt] :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.client.pkg.v3.fileutil.ReadDir.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.client.pkg.v3.fileutil.ReadDir.wp_proof
     _root_.Perennial.sort.wp_Strings _root_.Perennial.EtcdGrove.walTester.filepath.wp_Ext
@@ -671,7 +672,7 @@ theorem fmt.wp_ErrorfErrs :
     _root_.Perennial.EtcdGrove.fmt.ErrorfErrs.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.fmt.ErrorfErrs.wp_proof
 
-theorem go_etcd_io.etcd.client.pkg.v3.fileutil.wp_TryLockFile :
+theorem go_etcd_io.etcd.client.pkg.v3.fileutil.wp_TryLockFile [HasExt clockExt] :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.client.pkg.v3.fileutil.TryLockFile.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.client.pkg.v3.fileutil.TryLockFile.wp_proof
     _root_.Perennial.EtcdGrove.walTester.os.File.wp_Fd
@@ -688,7 +689,7 @@ theorem strings.wp_HasSuffix :
     _root_.Perennial.EtcdGrove.strings.HasSuffix.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.strings.HasSuffix.wp_proof
 
-theorem etcd_wal.wp_purgeRound :
+theorem etcd_wal.wp_purgeRound [HasExt clockExt] :
     _root_.Perennial.EtcdGrove.etcd_wal.purgeRound.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.etcd_wal.purgeRound.wp_proof
     _root_.Perennial.EtcdGrove.walTester.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_ReadDir
@@ -697,14 +698,14 @@ theorem etcd_wal.wp_purgeRound :
     _root_.Perennial.EtcdGrove.walTester.strings.wp_HasSuffix
     _root_.Perennial.EtcdGrove.walTester.os.File.wp_Close
 
-theorem etcd_wal.member.wp_sync :
+theorem etcd_wal.member.wp_sync [HasExt clockExt] :
     _root_.Perennial.EtcdGrove.etcd_wal.member.sync.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.etcd_wal.member.sync.wp_proof
     _root_.Perennial.EtcdGrove.walTester.etcd_wal.wp_storeOracle (fun W : WalGS GF =>
     (_root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.WAL.wp_Sync (walRaftP
     (GF := GF)) walRaftMr))
 
-theorem etcd_wal.member.wp_close :
+theorem etcd_wal.member.wp_close [HasExt clockExt] :
     _root_.Perennial.EtcdGrove.etcd_wal.member.close.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.etcd_wal.member.close.wp_proof
     _root_.Perennial.EtcdGrove.walTester.etcd_wal.wp_storeOracle (fun W : WalGS GF =>
@@ -750,6 +751,7 @@ variable [go_etcd_io.etcd.client.pkg.v3.fileutil.Assumptions]
 variable [_root_.Perennial.fmt.Assumptions]
 variable [_root_.Perennial.strings.Assumptions]
 variable [go_etcd_io.etcd.pkg.v3.ioutil.Assumptions]
+variable [HasExt clockExt]
 variable [_root_.Perennial.encoding.binary.Assumptions]
 variable [_root_.Perennial.bufio.Assumptions]
 variable [_root_.Perennial.internal.stringslite.Assumptions]
@@ -768,7 +770,7 @@ variable [FsStepSat (NoMapLockErr Sio)]
 variable [time.Assumptions]
 variable [go_etcd_io.raft.v3.raftpb.Assumptions]
 
-theorem etcd_wal.wp_restartRead
+theorem etcd_wal.wp_restartRead [HasExt clockExt]
     (P : WalPbIn GF) (U : WalUnmarshal) (HsO : Loc → HardStateM → IProp GF) (h_Mr_DropOk :
     walRaftMr.DropOk) (h_U_Ok : U.Ok walRaftMr) (h_U_SnapCoh : U.SnapCoh) (h_WalDecEnvSupply :
     WalDecEnvSupply (GF := GF)) (h_WalHsOwn : WalHsOwn P U HsO) (h_WalHsOwn_2 : WalHsOwn
@@ -797,7 +799,7 @@ theorem etcd_wal.wp_restartRead
     _root_.Perennial.EtcdGrove.walTester.etcd_wal.wp_storeOracle
     _root_.Perennial.EtcdGrove.walTester.etcd_wal.wp_fromRaft
 
-theorem etcd_wal.member.wp_restart
+theorem etcd_wal.member.wp_restart [HasExt clockExt]
     (P : WalPbIn GF) (U : WalUnmarshal) (HsO : Loc → HardStateM → IProp GF) (h_Mr_DropOk :
     walRaftMr.DropOk) (h_U_Ok : U.Ok walRaftMr) (h_U_SnapCoh : U.SnapCoh) (h_WalDecEnvSupply :
     WalDecEnvSupply (GF := GF)) (h_WalHsOwn : WalHsOwn P U HsO) (h_WalHsOwn_2 : WalHsOwn
@@ -815,7 +817,7 @@ theorem etcd_wal.member.wp_restart
     _root_.Perennial.EtcdGrove.walTester.etcd_wal.member.wp_resume
     _root_.Perennial.EtcdGrove.walTester.etcd_wal.wp_fits
 
-theorem etcd_wal.member.wp_save
+theorem etcd_wal.member.wp_save [HasExt clockExt]
     (h_WalPbIn_GetIndexLaw : WalPbIn.GetIndexLaw (walRaftP (GF := GF))) (h_WalPbIn_IsEmptyLaw :
     WalPbIn.IsEmptyLaw (walRaftP (GF := GF))) (h_WalPbIn_MarshalEntLaw : WalPbIn.MarshalEntLaw
     (walRaftP (GF := GF)) walRaftMr) (h_WalPbIn_MarshalHsLaw : WalPbIn.MarshalHsLaw (walRaftP
@@ -836,7 +838,7 @@ theorem etcd_wal.member.wp_save
     h_WalPbIn_MarshalHsLaw h_WalPbIn_MustSyncLaw h_WalPbIn_SizeLaw h_WalPbIn_ZeroLaw
     h_WalPbIn_ZeroStLaw))
 
-theorem etcd_wal.member.wp_opEntries
+theorem etcd_wal.member.wp_opEntries [HasExt clockExt]
     (h_WalPbIn_GetIndexLaw : WalPbIn.GetIndexLaw (walRaftP (GF := GF))) (h_WalPbIn_IsEmptyLaw :
     WalPbIn.IsEmptyLaw (walRaftP (GF := GF))) (h_WalPbIn_MarshalEntLaw : WalPbIn.MarshalEntLaw
     (walRaftP (GF := GF)) walRaftMr) (h_WalPbIn_MarshalHsLaw : WalPbIn.MarshalHsLaw (walRaftP
@@ -854,7 +856,7 @@ theorem etcd_wal.member.wp_opEntries
     h_WalPbIn_IsEmptyLaw h_WalPbIn_MarshalEntLaw h_WalPbIn_MarshalHsLaw h_WalPbIn_MustSyncLaw
     h_WalPbIn_SizeLaw h_WalPbIn_ZeroLaw h_WalPbIn_ZeroStLaw)
 
-theorem etcd_wal.member.wp_opResend
+theorem etcd_wal.member.wp_opResend [HasExt clockExt]
     (h_WalPbIn_GetIndexLaw : WalPbIn.GetIndexLaw (walRaftP (GF := GF))) (h_WalPbIn_IsEmptyLaw :
     WalPbIn.IsEmptyLaw (walRaftP (GF := GF))) (h_WalPbIn_MarshalEntLaw : WalPbIn.MarshalEntLaw
     (walRaftP (GF := GF)) walRaftMr) (h_WalPbIn_MarshalHsLaw : WalPbIn.MarshalHsLaw (walRaftP
@@ -871,7 +873,7 @@ theorem etcd_wal.member.wp_opResend
     h_WalPbIn_IsEmptyLaw h_WalPbIn_MarshalEntLaw h_WalPbIn_MarshalHsLaw h_WalPbIn_MustSyncLaw
     h_WalPbIn_SizeLaw h_WalPbIn_ZeroLaw h_WalPbIn_ZeroStLaw)
 
-theorem etcd_wal.member.wp_opCommit
+theorem etcd_wal.member.wp_opCommit [HasExt clockExt]
     (h_WalPbIn_GetIndexLaw : WalPbIn.GetIndexLaw (walRaftP (GF := GF))) (h_WalPbIn_IsEmptyLaw :
     WalPbIn.IsEmptyLaw (walRaftP (GF := GF))) (h_WalPbIn_MarshalEntLaw : WalPbIn.MarshalEntLaw
     (walRaftP (GF := GF)) walRaftMr) (h_WalPbIn_MarshalHsLaw : WalPbIn.MarshalHsLaw (walRaftP
@@ -887,7 +889,7 @@ theorem etcd_wal.member.wp_opCommit
     h_WalPbIn_IsEmptyLaw h_WalPbIn_MarshalEntLaw h_WalPbIn_MarshalHsLaw h_WalPbIn_MustSyncLaw
     h_WalPbIn_SizeLaw h_WalPbIn_ZeroLaw h_WalPbIn_ZeroStLaw)
 
-theorem etcd_wal.member.wp_opTerm
+theorem etcd_wal.member.wp_opTerm [HasExt clockExt]
     (h_WalPbIn_GetIndexLaw : WalPbIn.GetIndexLaw (walRaftP (GF := GF))) (h_WalPbIn_IsEmptyLaw :
     WalPbIn.IsEmptyLaw (walRaftP (GF := GF))) (h_WalPbIn_MarshalEntLaw : WalPbIn.MarshalEntLaw
     (walRaftP (GF := GF)) walRaftMr) (h_WalPbIn_MarshalHsLaw : WalPbIn.MarshalHsLaw (walRaftP
@@ -903,7 +905,7 @@ theorem etcd_wal.member.wp_opTerm
     h_WalPbIn_IsEmptyLaw h_WalPbIn_MarshalEntLaw h_WalPbIn_MarshalHsLaw h_WalPbIn_MustSyncLaw
     h_WalPbIn_SizeLaw h_WalPbIn_ZeroLaw h_WalPbIn_ZeroStLaw)
 
-theorem etcd_wal.member.wp_saveSnap
+theorem etcd_wal.member.wp_saveSnap [HasExt clockExt]
     (h_WalPbIn_IsEmptyLaw : WalPbIn.IsEmptyLaw (walRaftP (GF := GF))) (h_WalPbIn_MarshalHsLaw :
     WalPbIn.MarshalHsLaw (walRaftP (GF := GF)) walRaftMr) :
     _root_.Perennial.EtcdGrove.etcd_wal.member.saveSnap.spec (GF := GF) (hG := hG) :=
@@ -913,7 +915,7 @@ theorem etcd_wal.member.wp_saveSnap
     (_root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.WAL.wp_SaveSnapshot
     (walRaftP (GF := GF)) walRaftMr h_WalPbIn_IsEmptyLaw h_WalPbIn_MarshalHsLaw))
 
-theorem etcd_wal.member.wp_opOwnSnap
+theorem etcd_wal.member.wp_opOwnSnap [HasExt clockExt]
     (h_WalPbIn_IsEmptyLaw : WalPbIn.IsEmptyLaw (walRaftP (GF := GF))) (h_WalPbIn_MarshalHsLaw :
     WalPbIn.MarshalHsLaw (walRaftP (GF := GF)) walRaftMr) :
     _root_.Perennial.EtcdGrove.etcd_wal.member.opOwnSnap.spec (GF := GF) (hG := hG) :=
@@ -926,7 +928,7 @@ theorem etcd_wal.member.wp_opOwnSnap
     (_root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.WAL.wp_ReleaseLockToR
     (walRaftP (GF := GF)) walRaftMr)) _root_.Perennial.EtcdGrove.walTester.etcd_wal.wp_purgeRound
 
-theorem etcd_wal.member.wp_opRecvSnap
+theorem etcd_wal.member.wp_opRecvSnap [HasExt clockExt]
     (h_WalPbIn_GetIndexLaw : WalPbIn.GetIndexLaw (walRaftP (GF := GF))) (h_WalPbIn_IsEmptyLaw :
     WalPbIn.IsEmptyLaw (walRaftP (GF := GF))) (h_WalPbIn_MarshalEntLaw : WalPbIn.MarshalEntLaw
     (walRaftP (GF := GF)) walRaftMr) (h_WalPbIn_MarshalHsLaw : WalPbIn.MarshalHsLaw (walRaftP
@@ -946,7 +948,7 @@ theorem etcd_wal.member.wp_opRecvSnap
     (_root_.Perennial.EtcdGrove.walTester.etcd_wal.member.wp_saveSnap h_WalPbIn_IsEmptyLaw
     h_WalPbIn_MarshalHsLaw) _root_.Perennial.EtcdGrove.walTester.etcd_wal.member.wp_sync
 
-theorem etcd_wal.member.wp_step
+theorem etcd_wal.member.wp_step [HasExt clockExt]
     (P : WalPbIn GF) (U : WalUnmarshal) (HsO : Loc → HardStateM → IProp GF) (h_Mr_DropOk :
     walRaftMr.DropOk) (h_U_Ok : U.Ok walRaftMr) (h_U_SnapCoh : U.SnapCoh) (h_WalDecEnvSupply :
     WalDecEnvSupply (GF := GF)) (h_WalHsOwn : WalHsOwn P U HsO) (h_WalHsOwn_2 : WalHsOwn
@@ -986,7 +988,7 @@ theorem etcd_wal.member.wp_step
     h_U_SnapCoh h_WalDecEnvSupply h_WalHsOwn h_WalHsOwn_2 h_WalPbIn_CloneStLaw
     h_WalPbIn_GetIndexLaw h_WalPbIn_GetTermLaw h_WalPbIn_UnmarshalEntLaw)
 
-theorem etcd_wal.wp_Boot
+theorem etcd_wal.wp_Boot [HasExt clockExt]
     (P : WalPbIn GF) (U : WalUnmarshal) (HsO : Loc → HardStateM → IProp GF) (h_Mr_DropOk :
     walRaftMr.DropOk) (h_U_Ok : U.Ok walRaftMr) (h_U_SnapCoh : U.SnapCoh) (h_WalDecEnvSupply :
     WalDecEnvSupply (GF := GF)) (h_WalHsOwn : WalHsOwn P U HsO) (h_WalHsOwn_2 : WalHsOwn
@@ -1023,7 +1025,7 @@ theorem etcd_wal.wp_Boot
     _root_.Perennial.EtcdGrove.walTester.etcd_wal.rnd.wp_choose
     _root_.Perennial.EtcdGrove.walTester.etcd_wal.member.wp_close
 
-theorem etcd_wal.wp_Main
+theorem etcd_wal.wp_Main [HasExt clockExt]
     (P : WalPbIn GF) (U : WalUnmarshal) (HsO : Loc → HardStateM → IProp GF) (h_Mr_DropOk :
     walRaftMr.DropOk) (h_U_Ok : U.Ok walRaftMr) (h_U_SnapCoh : U.SnapCoh) (h_WalDecEnvSupply :
     WalDecEnvSupply (GF := GF)) (h_WalHsOwn : WalHsOwn P U HsO) (h_WalHsOwn_2 : WalHsOwn

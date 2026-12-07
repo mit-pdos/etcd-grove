@@ -21,7 +21,7 @@ namespace Perennial.github_com.imdea_software.swiftpaxos
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode Net Dsv
 
 attribute [local instance] netShaExts netShaExtsSemantics netShaExtsInterp
-  GooseGlobalGS.gooseInvGS netShaExts_has netShaExts_hasSha256
+  GooseGlobalGS.gooseInvGS netShaExts_has netShaExts_hasSha256 netShaExts_hasClock
 
 section proof
 variable [go_gctx : GoGlobalContext]
@@ -32,10 +32,11 @@ theorem client.BufferClient.RegisterReply.wp_proof :
     client.BufferClient.RegisterReply.specI (hG := hG) := by
   intro b bv γ cid γd γch vsl bs seq
   wp_start as ⟨#Hb, #Hbag, #Hv, #Hdone, Htok, %Hseq⟩
+  imod machineClockLb_min with #Hmclk
   ihave #Hbf := Hb
   iStructNamed Hbf
   wp_auto
-  wp_apply time.wp_Now $$ [$Hpkg] as %tm -
+  wp_apply (time.wp_Now _) $$ [$Hmclk $Hpkg] as %tm -
   ipersist «$v»
   wp_apply wp_bag_send γch bv.Reply' «$v_ptr» (client.replyP γ cid γd) $$ [Htok]
   · iframe #

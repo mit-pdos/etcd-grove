@@ -42,7 +42,7 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode Net Robustness EtcdG
 namespace github_com.mit_pdos.etcd_grove.examples.lib.grpcdriver
 
 attribute [local instance] NetFs.kvraftExts NetFs.kvraftExtsSemantics NetFs.kvraftExtsInterp
-  NetFs.kvraftExts_hasNet NetFs.kvraftExts_hasFs NetFs.kvraftExts_hasReflect GooseGlobalGS.gooseInvGS
+  NetFs.kvraftExts_hasNet NetFs.kvraftExts_hasFs NetFs.kvraftExts_hasReflect NetFs.kvraftExts_hasClock GooseGlobalGS.gooseInvGS
 
 theorem grpcdriver_robust : grpcdriver_robust.spec := by
   intro _ lctx sem srv_sem cli_sem _ σs σc g hd Hbinlog

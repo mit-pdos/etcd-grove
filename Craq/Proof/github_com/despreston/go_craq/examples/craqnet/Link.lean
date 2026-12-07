@@ -111,7 +111,7 @@ theorem wp_WellFormed : WellFormed.spec (GF := GF) (hG := hG) :=
   WellFormed.wp_proof Deployment.Addrs.wp_proof EtcdGrove.scw.wp_AddrOk
 
 /-- The coordinator's machine. -/
-theorem wp_Coordinator [LogSpecs GF] [craq_dist.DeployCfg] [HasExt reflectExt] : Coordinator.spec (GF := GF) (hG := hG) :=
+theorem wp_Coordinator [HasExt clockExt] [LogSpecs GF] [craq_dist.DeployCfg] [HasExt reflectExt] : Coordinator.spec (GF := GF) (hG := hG) :=
   Coordinator.wp_proof wp_WellFormed net.rpc.RegisterName.wp_fresh
     (net.rpc.HandleHTTP.wp_proof
       (net.rpc.Server.HandleHTTP.wp_proof net.http.Handle.wp net.rpc.Server.ServeHTTP.wp))
@@ -119,7 +119,7 @@ theorem wp_Coordinator [LogSpecs GF] [craq_dist.DeployCfg] [HasExt reflectExt] :
     (coordinator.coord_svc assign.holds collect.holds) factory net.http.ListenAndServe.wp_rpc
 
 /-- Every chain machine (F1 discharged, `cnewArg_RemoveNode`; F3 discharged, `nodeSpec_errOk`). -/
-theorem wp_Node [LogSpecs GF] [craq_dist.DeployCfg] [HasExt reflectExt] : Node.spec (GF := GF) (hG := hG) :=
+theorem wp_Node [HasExt clockExt] [LogSpecs GF] [craq_dist.DeployCfg] [HasExt reflectExt] : Node.spec (GF := GF) (hG := hG) :=
   Node.wp_proof wp_WellFormed net.rpc.RegisterName.wp_fresh
     (net.rpc.HandleHTTP.wp_proof
       (net.rpc.Server.HandleHTTP.wp_proof net.http.Handle.wp net.rpc.Server.ServeHTTP.wp))
@@ -128,12 +128,12 @@ theorem wp_Node [LogSpecs GF] [craq_dist.DeployCfg] [HasExt reflectExt] : Node.s
     net.http.ListenAndServe.wp_rpc wp_awaitConf
     (fun cfg a => nodeSpec_errOk cfg.γ cfg.chain a)
 
-theorem wp_Client [LogSpecs GF] [ρ : RemoteGS] [craq_dist.DeployCfg] :
+theorem wp_Client [HasExt clockExt] [LogSpecs GF] [ρ : RemoteGS] [craq_dist.DeployCfg] :
     Client.spec (GF := GF) (hG := hG) :=
   Client.wp_proof wp_WellFormed wp_awaitConf net.rpc.SetCodec.wp wp_NewNodeClient
     wp_NewCoordinatorClient Codec.wp_proof EtcdGrove.remote.wp_ServeClient
 
-theorem wp_Orch [LogSpecs GF] [ρ : RemoteGS] [craq_dist.DeployCfg] : Orch.spec (GF := GF) (hG := hG) :=
+theorem wp_Orch [HasExt clockExt] [LogSpecs GF] [ρ : RemoteGS] [craq_dist.DeployCfg] : Orch.spec (GF := GF) (hG := hG) :=
   Orch.wp_proof wp_WellFormed wp_configure Model.wp_proof Codec.wp_proof gens.wp_proof
     EtcdGrove.remote.wp_Check
 

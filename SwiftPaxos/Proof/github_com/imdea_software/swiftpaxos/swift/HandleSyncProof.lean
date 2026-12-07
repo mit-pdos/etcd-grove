@@ -33,7 +33,7 @@ namespace Perennial.github_com.imdea_software.swiftpaxos
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode Net Dsv
 
 attribute [local instance] netShaExts netShaExtsSemantics netShaExtsInterp
-  GooseGlobalGS.gooseInvGS netShaExts_has netShaExts_hasSha256
+  GooseGlobalGS.gooseInvGS netShaExts_has netShaExts_hasSha256 netShaExts_hasClock
 
 section proof
 variable [go_gctx : GoGlobalContext]
@@ -83,6 +83,7 @@ theorem swift.Replica.handleSync.wp_proofR (EpR EpH : GMap swift.CommandId Loc �
   haveI := swift.hlog.cmdId_intoValInj (sem := sem)
   wp_start as ⟨#Hctx, #Hninv, #Hrr, #Hsctx, #HPC, HrdR, Hst, Hep, Hsf, #Hssc, #HMapsP, #HM, #HlbL, Hrow,
     %Hpre⟩
+  imod machineClockLb_min with #Hmclk
   ihave HMaps := HMapsP
   iunfold swift.syncMaps at HMaps
   icases HMaps with ⟨%rep, %bl, %ph, %cm, %dp, %phM, %cmM, %dpM, #Hls, #Hph, #Hcm, #Hdp, %HMf, #HMs⟩
@@ -199,7 +200,7 @@ theorem swift.Replica.handleSync.wp_proofR (EpR EpH : GMap swift.CommandId Loc �
       iunfold swift.syncFieldsOwn at Hsf
       icases Hsf with ⟨%t0, %rc, %fq, %pd, %pdM, Hrs, Hpd, HpdM, Hrc, Hfq⟩
       ihave #Htm1 := swift.time_init $$ Hpkg
-      wp_apply wp_Now $$ [$Htm1] as %t _
+      wp_apply (wp_Now _) $$ [$Hmclk $Htm1] as %t _
       try wp_auto
       try wp_auto
       wp_apply (wp_stop rc v.propsM) $$ [$Hep $Hrc] as ⟨HepH, Hrc⟩
@@ -1324,7 +1325,7 @@ theorem swift.Replica.handleSync.wp_proofR (EpR EpH : GMap swift.CommandId Loc �
     · exact swift.wp_touch_noFmt _ HsqF)) $$ [$Hlsl3] as -
   try wp_auto
   ihave #Htm2 := swift.time_init $$ Hpkg
-  wp_apply wp_Now $$ [$Htm2] as %tn _
+  wp_apply (wp_Now _) $$ [$Hmclk $Htm2] as %tn _
   wp_apply (wp_Sub tn t0) as %dur _
   try wp_auto
   wp_bind (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType (go.GoType.InterfaceType [])))))

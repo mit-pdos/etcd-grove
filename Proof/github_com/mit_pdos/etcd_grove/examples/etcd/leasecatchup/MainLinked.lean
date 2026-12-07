@@ -47,11 +47,11 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.etcd.leasecatchu
 theorem etcd_leasecatchup.wp_config : etcd_leasecatchup.config.spec (GF := GF) (hG := hG) :=
   etcd_leasecatchup.config.wp_proof
 
-theorem etcd_leasecatchup.wp_grant [HasExt reflectExt] : etcd_leasecatchup.grant.spec (GF := GF) (hG := hG) :=
+theorem etcd_leasecatchup.wp_grant [HasExt clockExt] [HasExt reflectExt] : etcd_leasecatchup.grant.spec (GF := GF) (hG := hG) :=
   etcd_leasecatchup.grant.wp_proof context.wp_Background context.WithTimeoutBackground.wp_proof
     context.wp_ErrAny client.v3.lessor.wp_Grant
 
-theorem etcd_leasecatchup.wp_leases [HasExt reflectExt] : etcd_leasecatchup.leases.spec (GF := GF) (hG := hG) :=
+theorem etcd_leasecatchup.wp_leases [HasExt clockExt] [HasExt reflectExt] : etcd_leasecatchup.leases.spec (GF := GF) (hG := hG) :=
   etcd_leasecatchup.leases.wp_proof context.wp_Background context.WithTimeoutBackground.wp_proof
     context.wp_ErrAny client.v3.lessor.wp_Leases
 
@@ -60,7 +60,7 @@ theorem etcd_leasecatchup.wp_listed : etcd_leasecatchup.listed.spec (GF := GF) (
 
 /-- **`run` does not panic** (`Spec/github_com/mit_pdos/etcd_grove/examples/etcd/leasecatchup/run.lean`),
 over its callees' linked results. -/
-theorem etcd_leasecatchup.wp_run [HasExt reflectExt] :
+theorem etcd_leasecatchup.wp_run [HasExt clockExt] [HasExt reflectExt] :
     etcd_leasecatchup.run.spec (GF := GF) (hG := hG) :=
   etcd_leasecatchup.run.wp_proof etcd_leasecatchup.wp_config cluster3.wp_StartCluster
     etcdstart.wp_NewClients etcd_leasecatchup.wp_grant etcd_leasecatchup.wp_leases
@@ -69,7 +69,7 @@ theorem etcd_leasecatchup.wp_run [HasExt reflectExt] :
 /-- **The multi-member lease example's `Main` does not panic** (see the file header;
 `Spec/github_com/mit_pdos/etcd_grove/examples/etcd/leasecatchup/Main.lean`), under `run`'s
 semantic premises. -/
-theorem etcd_leasecatchup.wp_Main [HasExt reflectExt] :
+theorem etcd_leasecatchup.wp_Main [HasExt clockExt] [HasExt reflectExt] :
     etcd_leasecatchup.Main.spec (GF := GF) (hG := hG) :=
   etcd_leasecatchup.Main.wp_proof zap.NewNop.wp_proof etcd_leasecatchup.wp_run
 

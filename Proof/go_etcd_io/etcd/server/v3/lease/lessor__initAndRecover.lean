@@ -282,8 +282,8 @@ theorem lease.lessor.initAndRecover.wp_proof
     iunfold queueHeap at Hys
     icases Hys with ⟨%h', Hh, Hhq⟩
     -- `le.b.ForceCommit()`
-    ihave #Hcr := backend.commitReq_true (GF := GF) γB P Pk be
-    wp_apply (hFC γB P W Pk be qo iprop(True) iprop(True)) $$ [$HB $Ho $Hwb2 $Hcr] as ⟨Ho, -⟩
+    ihave #Hcr := backend.commitReqD_true (GF := GF) γB P Pk be
+    wp_apply (hFC γB P W Pk be qo iprop(True) (fun _ => iprop(True))) $$ [$HB $Ho $Hwb2 $Hcr] as ⟨Ho, -⟩
     iapply HΦ
     iexists ls, h', ys
     iframe

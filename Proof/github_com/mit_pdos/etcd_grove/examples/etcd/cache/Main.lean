@@ -135,7 +135,7 @@ theorem ckWatch_opts :
 
 set_option maxHeartbeats 1600000 in
 set_option maxRecDepth 8192 in
-theorem Main.wp_proof [HasExt reflectExt]
+theorem Main.wp_proof [HasExt clockExt] [HasExt reflectExt]
     (wp_GenAll : etcdstart.GenAll.spec (GF := GF) (hG := hG))
     (wp_Writer : etcdstart.Writer.spec (GF := GF) (hG := hG))
     (wp_MaxRev : etcdstart.MaxRev.spec (GF := GF) (hG := hG))

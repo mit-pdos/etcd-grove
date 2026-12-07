@@ -539,7 +539,7 @@ theorem wp_membersToProtoMembers :
     EtcdGrove.v3rpc.membersToProtoMembers.spec (GF := GF) (hG := hG) :=
   EtcdGrove.v3rpc.membersToProtoMembers.wp_proof
 
-theorem ClusterServer.wp_MemberAdd [HasExt reflectExt] :
+theorem ClusterServer.wp_MemberAdd [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.v3rpc.ClusterServer.MemberAdd.spec (GF := GF) (hG := hG) :=
   EtcdGrove.v3rpc.ClusterServer.MemberAdd.wp_proof EtcdServer.wp_AddMember types.wp_NewURLs ClusterServer.wp_header wp_membersToProtoMembers wp_togRPCError
 
@@ -547,7 +547,7 @@ theorem ClusterServer.wp_MemberList :
     EtcdGrove.v3rpc.ClusterServer.MemberList.spec (GF := GF) (hG := hG) :=
   EtcdGrove.v3rpc.ClusterServer.MemberList.wp_proof EtcdServer.wp_MemberList ClusterServer.wp_header wp_membersToProtoMembers wp_togRPCError
 
-theorem ClusterServer.wp_MemberPromote [HasExt reflectExt] :
+theorem ClusterServer.wp_MemberPromote [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.v3rpc.ClusterServer.MemberPromote.spec (GF := GF) (hG := hG) :=
   EtcdGrove.v3rpc.ClusterServer.MemberPromote.wp_proof EtcdServer.wp_PromoteMember ClusterServer.wp_header wp_membersToProtoMembers wp_togRPCError
 
@@ -755,7 +755,7 @@ theorem wp_logUnaryRequestStats :
     EtcdGrove.v3rpc.logUnaryRequestStats.spec (GF := GF) (hG := hG) :=
   EtcdGrove.v3rpc.logUnaryRequestStats.wp_proof
 
-theorem wp_newLogUnaryInterceptor :
+theorem wp_newLogUnaryInterceptor [HasExt clockExt] :
     EtcdGrove.v3rpc.newLogUnaryInterceptor.spec (GF := GF) (hG := hG) :=
   EtcdGrove.v3rpc.newLogUnaryInterceptor.wp_proof EtcdServer.wp_Logger wp_logUnaryRequestStats
 
@@ -783,7 +783,7 @@ theorem cancellableContext.wp_Cancel :
     EtcdGrove.v3rpc.cancellableContext.Cancel.spec (GF := GF) (hG := hG) :=
   EtcdGrove.v3rpc.cancellableContext.Cancel.wp_proof
 
-theorem wp_monitorLeader :
+theorem wp_monitorLeader [HasExt clockExt] :
     EtcdGrove.v3rpc.monitorLeader.spec (GF := GF) (hG := hG) :=
   EtcdGrove.v3rpc.monitorLeader.wp_proof EtcdServer.wp_GoAttach EtcdServer.wp_StoppingNotify EtcdServer.wp_Leader cancellableContext.wp_Cancel
 
@@ -795,7 +795,7 @@ theorem cancellableContext.wp_Err :
     EtcdGrove.v3rpc.cancellableContext.Err.spec (GF := GF) (hG := hG) :=
   EtcdGrove.v3rpc.cancellableContext.Err.wp_proof
 
-theorem wp_newStreamInterceptor :
+theorem wp_newStreamInterceptor [HasExt clockExt] :
     EtcdGrove.v3rpc.newStreamInterceptor.spec (GF := GF) (hG := hG) :=
   EtcdGrove.v3rpc.newStreamInterceptor.wp_proof wp_monitorLeader api.wp_IsCapabilityEnabled EtcdServer.wp_MemberID EtcdServer.wp_IsMemberExist EtcdServer.wp_IsLearner metadata.MD.wp_Get utf8.wp_ValidString prometheus.CounterVec.wp_WithLabelValues metadata.wp_FromIncomingContext EtcdServer.wp_Leader wp_newCancellableContext cancellableContext.wp_Cancel cancellableContext.wp_Err
 
@@ -831,7 +831,7 @@ theorem grpc_prometheus.ServerMetrics.wp_InitializeMetrics :
     EtcdGrove.grpc_prometheus.ServerMetrics.InitializeMetrics.spec (GF := GF) (hG := hG) :=
   EtcdGrove.grpc_prometheus.ServerMetrics.InitializeMetrics.wp_proof
 
-theorem wp_Server :
+theorem wp_Server [HasExt clockExt] :
     EtcdGrove.v3rpc.Server.spec (GF := GF) (hG := hG) :=
   EtcdGrove.v3rpc.Server.wp_proof grpc.wp_CustomCodec grpc.wp_StatsHandler otelgrpc.wp_NewServerHandler grpc.wp_ChainUnaryInterceptor grpc.wp_ChainStreamInterceptor grpc.wp_MaxRecvMsgSize grpc.wp_MaxSendMsgSize grpc.wp_MaxConcurrentStreams grpc.wp_NewServer wp_getServerMetrics wp_newLogUnaryInterceptor grpc_prometheus.ServerMetrics.wp_UnaryServerInterceptor wp_newUnaryInterceptor grpc_prometheus.ServerMetrics.wp_StreamServerInterceptor wp_newStreamInterceptor config.ServerConfig.wp_MaxRequestBytesWithOverhead wp_NewQuotaKVServer etcdserverpb.wp_RegisterKVServer wp_NewWatchServer etcdserverpb.wp_RegisterWatchServer wp_NewQuotaLeaseServer etcdserverpb.wp_RegisterLeaseServer wp_NewClusterServer etcdserverpb.wp_RegisterClusterServer wp_NewAuthServer etcdserverpb.wp_RegisterAuthServer health.wp_NewServer wp_newHealthNotifier grpc_health_v1.wp_RegisterHealthServer wp_NewMaintenanceServer etcdserverpb.wp_RegisterMaintenanceServer grpc_prometheus.ServerMetrics.wp_InitializeMetrics
 
@@ -971,7 +971,7 @@ theorem kvServer.wp_Compact :
     EtcdGrove.v3rpc.kvServer.Compact.spec (GF := GF) (hG := hG) :=
   EtcdGrove.v3rpc.kvServer.Compact.wp_proof AuthAdmin.wp_isPermitted wp_togRPCError header.wp_fill
 
-theorem kvServer.wp_RangeStream :
+theorem kvServer.wp_RangeStream [HasExt clockExt] :
     EtcdGrove.v3rpc.kvServer.RangeStream.spec (GF := GF) (hG := hG) :=
   EtcdGrove.v3rpc.kvServer.RangeStream.wp_proof wp_checkRangeStreamRequest wp_togRPCError headerFillingRangeStream.wp_Send EtcdServer.wp_RangeStream
 
@@ -1007,7 +1007,7 @@ theorem quotaLeaseServer.wp_LeaseGrant :
     EtcdGrove.v3rpc.quotaLeaseServer.LeaseGrant.spec (GF := GF) (hG := hG) :=
   EtcdGrove.v3rpc.quotaLeaseServer.LeaseGrant.wp_proof quotaAlarmer.wp_check
 
-theorem serverWatchStream.wp_close :
+theorem serverWatchStream.wp_close [HasExt clockExt] :
     EtcdGrove.v3rpc.serverWatchStream.close.spec (GF := GF) (hG := hG) :=
   EtcdGrove.v3rpc.serverWatchStream.close.wp_proof mvcc.api.mvccApi_shapes_law mvcc.api.mvccApi_persistent_law_holds
 
@@ -1023,15 +1023,15 @@ theorem traceutil.Tracer.wp_Start :
     EtcdGrove.traceutil.Tracer.Start.spec (GF := GF) (hG := hG) :=
   EtcdGrove.traceutil.Tracer.Start.wp_proof
 
-theorem serverWatchStream.wp_recvLoop :
+theorem serverWatchStream.wp_recvLoop [HasExt clockExt] :
     EtcdGrove.v3rpc.serverWatchStream.recvLoop.spec (GF := GF) (hG := hG) :=
   EtcdGrove.v3rpc.serverWatchStream.recvLoop.wp_proof mvcc.api.mvccApi_shapes_law mvcc.api.mvccApi_persistent_law_holds serverWatchStream.wp_isWatchPermitted serverWatchStream.wp_newResponseHeader wp_FiltersFromRequest errors.wp_Is traceutil.Tracer.wp_Start trace.wp_WithAttributes «attribute».wp_String «attribute».wp_Int64 «attribute».wp_Bool zap.Logger.wp_Error zap.wp_Error rpctypes.EtcdError.wp_Error _root_.Perennial.fmt.wp_Sprintf codes.Code.wp_String
 
-theorem serverWatchStream.wp_sendLoop [HasExt reflectExt] :
+theorem serverWatchStream.wp_sendLoop [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.v3rpc.serverWatchStream.sendLoop.spec (GF := GF) (hG := hG) :=
   EtcdGrove.v3rpc.serverWatchStream.sendLoop.wp_proof serverWatchStream.wp_newResponseHeader wp_GetProgressReportInterval wp_isClientCtxErr mvcc.api.mvccApi_shapes_law mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds wp_IsCreateEvent context.wp_TODO mvcc.api.mvccApi_wsChan_recv_law_holds mvcc.api.mvccApi_wsRecv_ok_law_holds mvcc.api.mvccApi_wsSentLb_zero_law_holds verify.wp_Assert _root_.Perennial.time.wp_NewTicker _root_.Perennial.time.Ticker.wp_Stop time.Duration.wp_Seconds time.Duration.wp_Seconds_ptr zap.Logger.wp_Debug zap.Logger.wp_Warn zap.wp_Error prometheus.CounterVec.wp_WithLabelValues mvcc.wp_ReportEventReceived
 
-theorem watchServer.wp_Watch [HasExt reflectExt] :
+theorem watchServer.wp_Watch [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.v3rpc.watchServer.Watch.spec (GF := GF) (hG := hG) :=
   EtcdGrove.v3rpc.watchServer.Watch.wp_proof mvcc.api.mvccApi_shapes_law mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccReaders_split_law_holds serverWatchStream.wp_recvLoop serverWatchStream.wp_sendLoop serverWatchStream.wp_close wp_isClientCtxErr errors.wp_IsCtxErr errors.wp_Is errors.wp_IsStatusErr zap.Logger.wp_Debug zap.Logger.wp_Warn zap.wp_Error prometheus.CounterVec.wp_WithLabelValues
 

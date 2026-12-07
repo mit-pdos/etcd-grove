@@ -127,6 +127,9 @@ structure RNNames [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext] (
   -- at a first start (`newRaftNode`'s)
   commit0 : Nat
   snap0 : Nat
+  -- (d6 (3b) step 2, 2026-12-07) the server's evidence for its own snapshots (the apply thread's
+  -- `SaveSnap`): `rnWalTokA`'s own-snapshot law turns `sdo j` into the WAL hook's `walK.sd j`
+  sdo : w64 → IProp GF
 
 /-- (P5) The WAL durability's names (`rnDurInv`'s, now inside the crash-aware `walK`). -/
 abbrev RNNames.wal [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext] {GF : BundledGFunctors} (γ : RNNames GF) : WalNames GF := γ.walK.ν
@@ -1812,8 +1815,10 @@ def rnWalTokA (γ : RNNames GF) (r : Loc) (q : Qp) : IProp GF :=
   iprop(∃ st : GoInterface, rnStorageAddr r ↦□ st ∗ storage.walOpen γ.wal.h q ∗
     token γ.wal.app ∗ rnDurInvK γ.node γ.id γ.walK γ.wal.h ∗ walStorRd st γ.wal.h ∗
     isWalStorage st γ.wal.h γ.ss ∗
-    -- (P5, T6 placeholder) the snapshot directory's durability the trivial one, until T6 links it
-    ⌜γ.walK.sd = fun _ => iprop(True)⌝)
+    -- (d6 (3b) step 2, 2026-12-07: until then the T6 placeholder `γ.walK.sd = fun _ => True`) the own
+    -- snapshot's hook: the server's evidence `γ.sdo j` gives the snapshot directory's durability `walK.sd j`;
+    -- the evidence itself still trivial (`γ.sdo = fun _ => True`) until (3b)'s step 5 deposits it
+    □ (∀ j : w64, γ.sdo j -∗ γ.walK.sd j) ∗ ⌜γ.sdo = fun _ => iprop(True)⌝)
 
 /-- (2026-11-03, R2b-1 stage 6) **The loop's share of the WAL**: half the open token, the stop's
 claim (`ν.stop`) and what `Close` takes besides the records (the member's metadata, the purge's
@@ -2518,9 +2523,10 @@ def isRaftNode (E : RNEnv GF) (γ : RNNames GF) (r : Loc) : IProp GF :=
     "#Hdur" ∷ rnDurInvK γ.node γ.id γ.walK γ.wal.h ∗
     -- (P5) the node's arm (`StartNode`'s/`RestartNode`'s), which a pending batch's record names (`rnPendRec`)
     "#Harm" ∷ (letI := srvStor (GF := GF) γ.node; nodeArm γ.nl γ.node.cl γ.walK.x) ∗
-    -- (P5, T6 placeholder) the snapshot directory's durability (`WalNamesK.sd`) the trivial one, until T6
-    -- links it to the snapshotter's `snapDurable`
-    "%Hsd" ∷ ⌜γ.walK.sd = fun _ => iprop(True)⌝ ∗
+    -- (d6 (3b) step 2, 2026-12-07: until then the T6 placeholder `γ.walK.sd = fun _ => True`) the received
+    -- snapshot's hook: a snapshot saved in the member's directory, if it has one (`snapSaved`, the
+    -- transport's; `nodeSnapLocal`'s shape), is durable at the WAL's hook (`WalNamesK.sd`)
+    "#Hsd" ∷ □ (∀ j : w64, (∀ γd : GName, ⌜γ.node.snapLoc γ.id = some γd⌝ -∗ snapSaved γd j) -∗ γ.walK.sd j) ∗
     "#Hhb" ∷ rnHeartbeatAddr r ↦□ hb ∗
     "#Htr" ∷ rnTransportAddr r ↦□ tr ∗ "#Htri" ∷ isRNTransport E tr ∗
     "#Hmsc" ∷ rnMsgSnapCAddr r ↦□ msc ∗
@@ -2550,8 +2556,6 @@ instance isRaftNode_persistent (E : RNEnv GF) (γ : RNNames GF) (r : Loc) :
     iframe #
     isplitr
     · ipureintro; exact Hmsγ
-    isplitr
-    · ipureintro; exact Hsd
     ipureintro; exact Hnif
 
 /-- The right to close `done` (the loop's: its deferred `onStop`). -/

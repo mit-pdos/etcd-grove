@@ -161,7 +161,7 @@ end vr_dist
 
 namespace github_com.tangledbytes.go_vsr.examples.vsrnet
 
-attribute [local instance] netExts netExtsSemantics netExtsInterp netExts_hasNet
+attribute [local instance] netExts netExtsSemantics netExtsInterp netExts_hasNet netExts_hasClock
 
 /-- See the file header. -/
 def vr_robust.spec : Prop :=

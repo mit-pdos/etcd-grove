@@ -64,7 +64,7 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.bbolt.Assumptions]
 
-theorem flock.wp_proof [syscall.Assumptions]
+theorem flock.wp_proof [HasExt clockExt] [syscall.Assumptions]
     (hFd : os.File.Fd.spec (GF := GF) (hG := hG))
     (hFlock : syscall.Flock.spec (GF := GF) (hG := hG))
     (hNow : time.Now.spec (GF := GF) (hG := hG))
@@ -75,6 +75,7 @@ theorem flock.wp_proof [syscall.Assumptions]
   intro db f fd p d dqf ex tmo hd
   obtain ⟨exv, hexv⟩ : ∃ b, ex = b := ⟨ex, rfl⟩
   wp_start as ⟨#Hos, Hf, Hfo, Hfd⟩
+  imod machineClockLb_min with #Hmclk
   ihave #Hsyspkg : isPkgInit (PROP := IProp GF) pkg_id.syscall $$ []
   · iPkgInit
   ihave #Hsys := syscall.errnoOk_of_isPkgInit $$ Hsyspkg
@@ -92,7 +93,7 @@ theorem flock.wp_proof [syscall.Assumptions]
     rw [decide_eq_false htmo]
     simp only [Bool.not_false, ↓reduceIte]
     try wp_auto
-    wp_apply hNow as %t0 -
+    wp_apply (hNow _) $$ [$Hmclk] as %t0 -
     try wp_auto
   all_goals
     ihave Ht : (∃ tt : time.Time, t_ptr ↦ tt : IProp GF) $$ [t]
@@ -174,7 +175,7 @@ theorem flock.wp_proof [syscall.Assumptions]
         rw [decide_eq_false htmo']
         simp only [Bool.not_false, ↓reduceIte]
         try wp_auto
-        wp_apply hSince as %dd -
+        wp_apply (hSince _) $$ [$Hmclk] as %dd -
         try wp_auto
         by_cases hgt : sint.Z (tmo - W64 50000000) < sint.Z dd
         case' pos =>

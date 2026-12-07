@@ -35,7 +35,7 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode Net Robustness
 namespace github_com.mit_pdos.etcd_grove.examples.lib.remote
 
 attribute [local instance] netExts netExtsSemantics netExtsInterp netExts_hasNet
-  GooseGlobalGS.gooseInvGS
+  GooseGlobalGS.gooseInvGS netExts_hasClock
 
 section start
 variable [GoGlobalContext]

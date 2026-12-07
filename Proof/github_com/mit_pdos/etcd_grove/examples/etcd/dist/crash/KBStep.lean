@@ -57,8 +57,9 @@ theorem srvICF_img (γ : SrvRaft) (ρo : ReqNames) (γr : GName) (D0 S : Data)
 /-- **The step law of the floored payload** (`kbStepI` at `srvICF`): the new pair names `S` and one of the old two,
 all images at an index at least `D0`'s, or the generation retired (by either side); the counters are untouched. -/
 theorem srvKBWF_step (γ : SrvRaft) (ρo : ReqNames) (γm γf γr : GName) (D0 : Data) :
-    ⊢ kbStepI (GF := GF) (srvKBWF γ ρo γm γf γr D0) (srvICF γ ρo γr D0) := by
+    ⊢ kbStepI (GF := GF) (srvKBWF γ ρo γm γf γr D0) (fun _ S => srvICF γ ρo γr D0 S) := by
   unfold kbStepI
+  dsimp only
   imodintro
   iintro %Dl %Dn %S HK #HI
   unfold srvKBWF srvICF bkPayload
@@ -77,6 +78,25 @@ theorem srvKBWF_step (γ : SrvRaft) (ρo : ReqNames) (γm γf γr : GName) (D0 :
   · simp only [hSn, ↓reduceIte]
     iframe Hn HS
     ipureintro; exact ⟨hD.2, hS⟩
+
+/-- (d6 (3b), 2026-12-07) **The floored payload's resync** (`kbSyncI`, at the trivial output until (3b)'s step 4): the
+payload at `(Dl, Dn)` holds at `(Dn, Dn)` (its images and bounds are per data). -/
+theorem srvKBWF_sync (γ : SrvRaft) (ρo : ReqNames) (γm γf γr : GName) (D0 : Data) :
+    ⊢ kbSyncI (GF := GF) (srvKBWF γ ρo γm γf γr D0) (fun _ => iprop(True)) := by
+  unfold kbSyncI
+  imodintro
+  iintro %Dl %Dn HK
+  unfold srvKBWF bkPayload
+  icases HK with ⟨HP, Hc, Hf⟩
+  imodintro
+  isplitl [HP Hc Hf]
+  · iframe Hc Hf
+    icases HP with (#Hr | ⟨⟨#Hl, #Hn⟩, %hD⟩)
+    · ileft; iexact Hr
+    · iright
+      iframe Hn
+      ipureintro; exact ⟨hD.2, hD.2⟩
+  · iintro !>; itrivial
 
 end kb
 
@@ -207,11 +227,11 @@ snapshot's certificate (`bkImgAny γ B.ρo Ds`) and index (`metaIdxOf B.Dn ≤ m
 theorem srvRenStepLent (Nk : Namespace) (hNk : (↑Nk : CoPset) ⊆ osAuMask)
     (hcmt : (↑cmtN : CoPset) ⊆ osAuMask \ ↑Nk)
     (Wt : RowPh → IProp GF) (γ : SrvRaft) (id : w64) (dd : GoString) (B : SrvRowsB GF) (KT KP : IProp GF)
-    (w : WalPh) (j : w64) (γo : BNames) (P : BParams) (W Pk : IProp GF) (IC : Data → IProp GF) (gic : GName)
+    (w : WalPh) (j : w64) (γo : BNames) (P : BParams) (W Pk : IProp GF) (IC : Data → Data → IProp GF) (Out : Data → IProp GF) (gic gout : GName)
     (γd : DBNames) (src dst dsn : GoString) (Ds : Data) (hdst : dst = child dsn go!"db") :
     srvFilesLent Nk Wt (srvRowsT id B KT (fun g => srvKBWF γ B.ρo B.γm B.γf g B.Dn))
         (srvRowsP dd B KP (fun g => srvKBWF γ B.ρo B.γm B.γf g B.Dn)) ∗
-      cmtInvKc γo P W Pk B.i0 (srvKBWF γ B.ρo B.γm B.γf B.γr B.Dn) IC gic B.γt ∗ recClosed γo ∗
+      cmtInvKc γo P W Pk B.i0 (srvKBWF γ B.ρo B.γm B.γf B.γr B.Dn) IC Out gic gout B.γt ∗ recClosed γo ∗
       □ bkImgAny γ B.ρo Ds ∗ ⌜uint.nat (metaIdxOf B.Dn) ≤ uint.nat (metaIdxOf Ds)⌝ ∗
       Wt ⟨w, .stopped⟩ ⊢
     renStep src dst γd none (some srvRowShare) B.J (fun i => onFs (bbolt.fileHoldsMDurS i Ds))
@@ -245,7 +265,7 @@ theorem srvRenStepLent (Nk : Namespace) (hNk : (↑Nk : CoPset) ⊆ osAuMask)
   isimp only [srvRowsT, srvBkRowT, onFs_some hfs, bkNameHQ] at HT
   icases HT with ⟨HWal, -, ⟨%h0, Hn0, #Hc0⟩, Hl1, Hl2, Htok, Hv, Hv1, Hpend⟩
   -- the old backend's file and payload taken (code's `recClosed`, the row's token)
-  imod cmtKc_take γo P W Pk B.i0 (srvKBWF γ B.ρo B.γm B.γf B.γr B.Dn) IC gic B.γt (osAuMask \ ↑Nk)
+  imod cmtKc_take γo P W Pk B.i0 (srvKBWF γ B.ρo B.γm B.γf B.γr B.Dn) IC Out gic gout B.γt (osAuMask \ ↑Nk)
       (fun _ _ => inferInstance) hcmt $$ [$Hinv $Hrc $Htok $Hnc] with ⟨Hnc, #Hst, %Dl, %Dn, Hfd, HK⟩
   -- the row's half of `db`'s claim joins code's lent one ((J1): the same directory)
   icases osNames_agree B.J (.only [go!"db"]) _ _ h0 h' $$ Hn0 H2 with %hh
@@ -262,7 +282,7 @@ theorem srvRenStepLent (Nk : Namespace) (hNk : (↑Nk : CoPset) ⊆ osAuMask)
     iintro ⟨H1, H2⟩
     imod Hmcl with -
     icases (osNames_frac B.J (.only [go!"db"]) l2 srvRowShare h0).1 $$ H2 with ⟨H2, Hn0⟩
-    imod cmtKc_untake γo P W Pk B.i0 (srvKBWF γ B.ρo B.γm B.γf B.γr B.Dn) IC gic B.γt (osAuMask \ ↑Nk) Dl Dn
+    imod cmtKc_untake γo P W Pk B.i0 (srvKBWF γ B.ρo B.γm B.γf B.γr B.Dn) IC Out gic gout B.γt (osAuMask \ ↑Nk) Dl Dn
       hcmt hfs' $$ [$Hinv $Hst $Hrc $Hfd $HK] with Htok
     imod Hcl $$ %(⟨w, .stopped⟩ : RowPh) %(Std.IsPreorder.le_refl _) [HWal Hn0 Hl1 Hl2 Htok Hv Hv1 Hpend] [] with HW
     · isimp only [srvRowsT, srvBkRowT, onFs_some hfs, bkNameHQ]
@@ -285,7 +305,7 @@ theorem srvRenStepLent (Nk : Namespace) (hNk : (↑Nk : CoPset) ⊆ osAuMask)
       isimp only [renFileOut, Fs.logOut, Fs.claimOut]
       icases Hβ with ⟨-, H1, H2⟩
       icases (osNames_frac B.J (.only [go!"db"]) l2 srvRowShare h0).1 $$ H2 with ⟨H2, Hn0⟩
-      imod cmtKc_untake γo P W Pk B.i0 (srvKBWF γ B.ρo B.γm B.γf B.γr B.Dn) IC gic B.γt (osAuMask \ ↑Nk) Dl Dn
+      imod cmtKc_untake γo P W Pk B.i0 (srvKBWF γ B.ρo B.γm B.γf B.γr B.Dn) IC Out gic gout B.γt (osAuMask \ ↑Nk) Dl Dn
         hcmt hfs' $$ [$Hinv $Hst $Hrc $Hfd $HK] with Htok
       imod Hcl $$ %(⟨w, .stopped⟩ : RowPh) %(Std.IsPreorder.le_refl _) [HWal Hn0 Hl1 Hl2 Htok Hv Hv1 Hpend] []
         with -
@@ -389,19 +409,20 @@ leaves code the witness there, (B4-R R7, (P1)'s treatment) with code's half of t
 shot naming its inode (`srvOpen1Qc`; code keeps half of the directory's side for it, as `srvOpen0Lent`). -/
 theorem srvOpen1Lent (Nk : Namespace) (Wt : RowPh → IProp GF) (γ : SrvRaft) (id : w64) (dd : GoString)
     (B : SrvRowsB GF) (KT KP : IProp GF) (w : WalPh) (j : w64) (P : BParams) (W Pk : BNames → IProp GF)
-    (IC : Data → IProp GF) (gic : GName) (dst dsn : GoString) (is : Ino) (Ds : Data)
+    (IC : Data → Data → IProp GF) (Out : Data → IProp GF) (gic gout : GName) (dst dsn : GoString) (is : Ino) (Ds : Data)
     (hdst : dst = child dsn go!"db")
     (hNk : (↑Nk : CoPset) ⊆ (((⊤ : CoPset) \ ↑(dbNs dst)) \ ↑osN) \ ↑osShN) :
     srvFilesLent Nk Wt (srvRowsT id B KT (fun g => srvKBWF γ B.ρo B.γm B.γf g B.Dn))
         (srvRowsP dd B KP (fun g => srvKBWF γ B.ρo B.γm B.γf g B.Dn)) ∗
       srvSnapShot B.γs is Ds ∗ token B.γt1 ∗
-      kbStepI (srvKBWF γ B.ρo B.γm B.γf B.γr1 B.Dn) IC ∗ savedPredOwn gic DFrac.discard IC ∗
+      kbStepI (srvKBWF γ B.ρo B.γm B.γf B.γr1 B.Dn) IC ∗ kbSyncI (srvKBWF γ B.ρo B.γm B.γf B.γr1 B.Dn) Out ∗
+      savedPredOwn gic DFrac.discard (fun p : Data × Data => IC p.1 p.2) ∗ savedPredOwn gout DFrac.discard Out ∗
       fileAtID dst srvRowShare is B.J (fun i => iprop(Wt ⟨w, .renamed j⟩ ∗ srvSnapShot B.γs i Ds)) ⊢
     newFileM dst false Ds (srvOpen1Qc Wt B w j dst) P W Pk
-      (.crash is (srvKBWF γ B.ρo B.γm B.γf B.γr1 B.Dn) IC gic B.γt1 rfl (fun _ _ => inferInstance)) := by
+      (.crash is (srvKBWF γ B.ρo B.γm B.γf B.γr1 B.Dn) IC Out gic gout B.γt1 rfl (fun _ _ => inferInstance)) := by
   rcases hfs : theFs GF with _ | ⟨S, ok, has, ne⟩
   · simp only [fileAtID, onFs_none hfs]
-    iintro ⟨-, -, -, -, -, Hf⟩
+    iintro ⟨-, -, -, -, -, -, -, Hf⟩
     iexfalso; iexact Hf
   letI := S; letI := ok; letI := has
   have hfs' : ∃ c, theFs GF = some c := ⟨_, hfs⟩
@@ -416,7 +437,7 @@ theorem srvOpen1Lent (Nk : Namespace) (Wt : RowPh → IProp GF) (γ : SrvRaft) (
   have hle : (⟨w, .renamed j⟩ : RowPh) ≤ ⟨w, .open1 j⟩ :=
     ⟨Std.IsPreorder.le_refl w, by simp [BkPh.rank], fun j1 j2 h1 h2 => Option.some.inj (h1.symm.trans h2)⟩
   simp only [newFileM, fileAtID, nameAtFQJD, srvOpen1Qc, nameAtFQJ, onFs_some hfs]
-  iintro ⟨#Hlent, #Hs, Htok, Hstep, Hsv, ⟨%R, %d, %b, %dq, %qc, %h, %hp, #Hinv, #Hsh, Hp, Hc, Hn, #Hnc⟩, HW, -⟩
+  iintro ⟨#Hlent, #Hs, Htok, Hstep, Hsync, Hsv, Hso, ⟨%R, %d, %b, %dq, %qc, %h, %hp, #Hinv, #Hsh, Hp, Hc, Hn, #Hnc⟩, HW, -⟩
   obtain ⟨hpath, hb, hi, hfit⟩ := hp
   have hbdb : b = go!"db" := by
     have h1 := congrArg baseOf (hpath.symm.trans hdst)
@@ -428,11 +449,9 @@ theorem srvOpen1Lent (Nk : Namespace) (Wt : RowPh → IProp GF) (γ : SrvRaft) (
   iunfold srvFilesLent at Hlent
   isplitr
   · ipureintro; trivial
-  isplitr [Hstep Hsv]
+  isplitr [Hstep Hsync Hsv Hso]
   rotate_left
-  · isplitl [Hstep]
-    · iexact Hstep
-    · iexact Hsv
+  · iframe Hstep Hsync Hsv Hso
   iexists B.J, go!"db", h
   isplitr
   · ipureintro; exact hi
@@ -516,7 +535,7 @@ theorem srvOpen1Lent (Nk : Namespace) (Wt : RowPh → IProp GF) (γ : SrvRaft) (
       isimp only [srvRowsP, srvBkRowP, onFs_some hfs]
       icases HP with ⟨#HWP, #HSh⟩
       iframe HWP HSh
-      iexists is, Ds, IC, gic, P, W, Pk
+      iexists is, Ds, IC, Out, gic, gout, P, W, Pk
       iframe Hs Hrec
     try dsimp only
     imodintro
@@ -547,18 +566,19 @@ unchanged (the counters back, `srvKBWF_counters`). The commit closes them at `�
 and leaves code the witness there. -/
 theorem srvOpen0Lent (Nk : Namespace) (Wt : RowPh → IProp GF) (γ : SrvRaft) (id : w64) (dd : GoString)
     (B : SrvRowsB GF) (w : WalPh) (P : BParams) (W Pk : BNames → IProp GF)
-    (IC : Data → IProp GF) (gic : GName) (dst dsn : GoString)
+    (IC : Data → Data → IProp GF) (Out : Data → IProp GF) (gic gout : GName) (dst dsn : GoString)
     (hdst : dst = child dsn go!"db")
     (hNk : (↑Nk : CoPset) ⊆ (((⊤ : CoPset) \ ↑(dbNs dst)) \ ↑osN) \ ↑osShN) :
     srvFilesLent Nk Wt (srvRowsT id B (srvKBC B.γm B.γf B.Dn) (fun g => srvKBWF γ B.ρo B.γm B.γf g B.Dn))
         (srvRowsP dd B (bkPayload γ B.ρo B.Dn B.Dn) (fun g => srvKBWF γ B.ρo B.γm B.γf g B.Dn)) ∗
-      kbStepI (srvKBWF γ B.ρo B.γm B.γf B.γr B.Dn) IC ∗ savedPredOwn gic DFrac.discard IC ∗
+      kbStepI (srvKBWF γ B.ρo B.γm B.γf B.γr B.Dn) IC ∗ kbSyncI (srvKBWF γ B.ρo B.γm B.γf B.γr B.Dn) Out ∗
+      savedPredOwn gic DFrac.discard (fun p : Data × Data => IC p.1 p.2) ∗ savedPredOwn gout DFrac.discard Out ∗
       onFs (nameAtFQJ dst srvRowShare B.i0 B.J) ∗ Wt ⟨w, .settled⟩ ⊢
     newFileM dst false B.Dn (iprop(Wt ⟨w, .open0⟩ ∗ onFs (nameAtFQJ dst srvRowShare B.i0 B.J))) P W Pk
-      (.crash B.i0 (srvKBWF γ B.ρo B.γm B.γf B.γr B.Dn) IC gic B.γt rfl (fun _ _ => inferInstance)) := by
+      (.crash B.i0 (srvKBWF γ B.ρo B.γm B.γf B.γr B.Dn) IC Out gic gout B.γt rfl (fun _ _ => inferInstance)) := by
   rcases hfs : theFs GF with _ | ⟨S, ok, has, ne⟩
   · simp only [onFs_none hfs]
-    iintro ⟨-, -, -, Hf, -⟩
+    iintro ⟨-, -, -, -, -, Hf, -⟩
     iexfalso; iexact Hf
   letI := S; letI := ok; letI := has
   have hfs' : ∃ c, theFs GF = some c := ⟨_, hfs⟩
@@ -573,7 +593,7 @@ theorem srvOpen0Lent (Nk : Namespace) (Wt : RowPh → IProp GF) (γ : SrvRaft) (
   have hle : (⟨w, .settled⟩ : RowPh) ≤ ⟨w, .open0⟩ :=
     ⟨Std.IsPreorder.le_refl w, by simp [BkPh.rank], fun j1 j2 h1 _ => by simp [BkPh.idx] at h1⟩
   simp only [newFileM, nameAtFQJ, onFs_some hfs]
-  iintro ⟨#Hlent, Hstep, Hsv, ⟨%R, %d, %b, %dq, %qc, %h, %hp, #Hinv, #Hsh, Hp, Hc, Hn⟩, HW⟩
+  iintro ⟨#Hlent, Hstep, Hsync, Hsv, Hso, ⟨%R, %d, %b, %dq, %qc, %h, %hp, #Hinv, #Hsh, Hp, Hc, Hn⟩, HW⟩
   obtain ⟨hpath, hb, hi, hfit⟩ := hp
   have hbdb : b = go!"db" := by
     have h1 := congrArg baseOf (hpath.symm.trans hdst)
@@ -586,11 +606,9 @@ theorem srvOpen0Lent (Nk : Namespace) (Wt : RowPh → IProp GF) (γ : SrvRaft) (
   iunfold srvFilesLent at Hlent
   isplitr
   · ipureintro; trivial
-  isplitr [Hstep Hsv]
+  isplitr [Hstep Hsync Hsv Hso]
   rotate_left
-  · isplitl [Hstep]
-    · iexact Hstep
-    · iexact Hsv
+  · iframe Hstep Hsync Hsv Hso
   iexists B.J, go!"db", h
   isplitr
   · ipureintro; exact hi
@@ -678,7 +696,7 @@ theorem srvOpen0Lent (Nk : Namespace) (Wt : RowPh → IProp GF) (γ : SrvRaft) (
       isimp only [srvRowsP, srvBkRowP, onFs_some hfs]
       icases HP with ⟨#HWP, #HSh, -⟩
       iframe HWP HSh
-      iexists IC, gic, P, W, Pk
+      iexists IC, Out, gic, gout, P, W, Pk
       iexact Hrec
     try dsimp only
     imodintro
@@ -738,31 +756,33 @@ invariant (`cmtInvKc γo … B.i0`, from its crash-mode open), the snapshot's ce
 theorem srvRecLent (Nk : Namespace) (hNk : (↑Nk : CoPset) ⊆ osAuMask)
     (hcmt : (↑cmtN : CoPset) ⊆ osAuMask \ ↑Nk)
     (Wt : RowPh → IProp GF) (γ : SrvRaft) (id : w64) (dd : GoString) (B : SrvRowsB GF) (KT KP : IProp GF)
-    (w : WalPh) (j : w64) (γo : BNames) (P0 : BParams) (W0 Pk0 : IProp GF) (IC0 : Data → IProp GF) (gic0 : GName)
+    (w : WalPh) (j : w64) (γo : BNames) (P0 : BParams) (W0 Pk0 : IProp GF) (IC0 : Data → Data → IProp GF)
+    (Out0 : Data → IProp GF) (gic0 gout0 : GName)
     (γd : DBNames) (src dst dsn : GoString) (Ds : Data) (c jx : w64) (nf : Bool)
-    (P : BParams) (W Pk : BNames → IProp GF) (gic : GName)
+    (P : BParams) (W Pk : BNames → IProp GF) (gic gout : GName)
     (hdst : dst = child dsn go!"db")
     (hNk1 : (↑Nk : CoPset) ⊆ (((⊤ : CoPset) \ ↑(dbNs dst)) \ ↑osN) \ ↑osShN)
     (hnf : nf = false) (hc : metaIdxOf B.Dn = c) (hj : metaIdxOf Ds = jx) (hlt : uint.Z c < uint.Z jx) :
     srvFilesLent Nk Wt (srvRowsT id B KT (fun g => srvKBWF γ B.ρo B.γm B.γf g B.Dn))
         (srvRowsP dd B KP (fun g => srvKBWF γ B.ρo B.γm B.γf g B.Dn)) ∗
-      cmtInvKc γo P0 W0 Pk0 B.i0 (srvKBWF γ B.ρo B.γm B.γf B.γr B.Dn) IC0 gic0 B.γt ∗
+      cmtInvKc γo P0 W0 Pk0 B.i0 (srvKBWF γ B.ρo B.γm B.γf B.γr B.Dn) IC0 Out0 gic0 gout0 B.γt ∗
       □ bkImgAny γ B.ρo Ds ∗ Wt ⟨w, .stopped⟩ ∗ token B.γt1 ∗
-      savedPredOwn gic DFrac.discard (srvICF γ B.ρo B.γr1 B.Dn) ⊢
+      savedPredOwn gic DFrac.discard (fun p : Data × Data => srvICF γ B.ρo B.γr1 B.Dn p.2) ∗
+      savedPredOwn gout DFrac.discard (fun _ : Data => iprop(True)) ⊢
     (recClosed γo -∗
       renStep src dst γd none (some srvRowShare) B.J (fun i => onFs (bbolt.fileHoldsMDurS i Ds))
         (fun is => iprop(Wt ⟨w, .renamed j⟩ ∗ srvSnapShot B.γs is Ds))) ∗
     (∀ is : Fs.Ino, fileAtID dst srvRowShare is B.J (fun i => iprop(Wt ⟨w, .renamed j⟩ ∗ srvSnapShot B.γs i Ds)) -∗
       renamedDur src dst -∗
       newFileM dst nf Ds (srvOpen1Qc Wt B w j dst) P W Pk
-        (.crash is (srvKBWF γ B.ρo B.γm B.γf B.γr1 B.Dn) (srvICF γ B.ρo B.γr1 B.Dn) gic B.γt1 rfl
-          (fun _ _ => inferInstance))) := by
+        (.crash is (srvKBWF γ B.ρo B.γm B.γf B.γr1 B.Dn) (fun _ S => srvICF γ B.ρo B.γr1 B.Dn S)
+          (fun _ => iprop(True)) gic gout B.γt1 rfl (fun _ _ => inferInstance))) := by
   subst hnf
   have hI := srvRecIdx B.Dn Ds c jx hc hj hlt
-  iintro ⟨#Hlent, #Hinv, #HI, HW, Htok, #Hsv⟩
+  iintro ⟨#Hlent, #Hinv, #HI, HW, Htok, #Hsv, #Hso⟩
   isplitl [HW]
   · iintro #Hrc
-    iapply srvRenStepLent Nk hNk hcmt Wt γ id dd B KT KP w j γo P0 W0 Pk0 IC0 gic0 γd src dst dsn Ds hdst
+    iapply srvRenStepLent Nk hNk hcmt Wt γ id dd B KT KP w j γo P0 W0 Pk0 IC0 Out0 gic0 gout0 γd src dst dsn Ds hdst
     iframe Hlent Hinv Hrc HI HW
     ipureintro; exact hI
   iintro %is Hf -
@@ -771,6 +791,7 @@ theorem srvRecLent (Nk : Namespace) (hNk : (↑Nk : CoPset) ⊆ osAuMask)
     iexfalso; iexact Hf
   letI := S; letI := ok; letI := has
   ihave #Hstep := srvKBWF_step (GF := GF) γ B.ρo B.γm B.γf B.γr1 B.Dn
+  ihave #Hsync := srvKBWF_sync (GF := GF) γ B.ρo B.γm B.γf B.γr1 B.Dn
   have hF : fileAtID (GF := GF) dst srvRowShare is B.J
       (fun i => iprop(Wt ⟨w, .renamed j⟩ ∗ srvSnapShot B.γs i Ds)) ⊢
       fileAtID dst srvRowShare is B.J (fun i => iprop(Wt ⟨w, .renamed j⟩ ∗ srvSnapShot B.γs i Ds)) ∗
@@ -779,8 +800,9 @@ theorem srvRecLent (Nk : Namespace) (hNk : (↑Nk : CoPset) ⊆ osAuMask)
     iintro ⟨Hn, HW, #Hs⟩
     iframe Hn HW Hs
   ihave ⟨Hf, #Hs⟩ := hF $$ Hf
-  iapply srvOpen1Lent Nk Wt γ id dd B KT KP w j P W Pk (srvICF γ B.ρo B.γr1 B.Dn) gic dst dsn is Ds hdst hNk1
-  iframe Hlent Hs Htok Hstep Hsv Hf
+  iapply srvOpen1Lent Nk Wt γ id dd B KT KP w j P W Pk (fun _ S => srvICF γ B.ρo B.γr1 B.Dn S) (fun _ => iprop(True))
+    gic gout dst dsn is Ds hdst hNk1
+  iframe Hlent Hs Htok Hstep Hsync Hsv Hso Hf
 
 open Classical in
 /-- **Code's half of `db`'s claim, minted** ((T3a), task 4): where the slot's rows are formed at `RowPh.init`, the

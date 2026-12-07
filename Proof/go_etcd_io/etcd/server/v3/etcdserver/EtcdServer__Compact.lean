@@ -43,6 +43,7 @@ open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3 go_etcd_io.etcd.serve
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [HasExt clockExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
@@ -237,6 +238,7 @@ theorem EtcdServer.Compact.wp_proof
   intro s E ρ ctx cd p r Hr1
   haveI := Hp.1
   wp_start as ⟨#Hsrv, #Hsrd, Hlt, Hlr, Hrd, Hmr, #Hcred, #Hctx, #Hlib, #Hspc, #Htrc, #Hlb, Hreq⟩
+  imod machineClockLb_min with #Hmclk
   ihave ⟨%logS, #Hc0, %HlogS⟩ := isServerReadM_log0 ρ.kv.au s E ρ.rd $$ Hsrd
   -- the store invariant (the readers' view's KV invariants, either mode), for `s.kv.Rev()`
   ihave #Hkvi := isServerReadM_kvInvs ρ.kv.au s E ρ.rd $$ Hsrd
@@ -301,7 +303,7 @@ theorem EtcdServer.Compact.wp_proof
   icases Hsp with ⟨%si, %Hsi, #HEnd, -, -⟩
   subst Hsi
   (try wp_auto)
-  wp_apply time.wp_Now as %now -
+  wp_apply (time.wp_Now _) $$ [$Hmclk] as %now -
   (try wp_auto)
   -- the server's read fields: the logger's and the store's (for `Logger()` and `s.kv.Rev()`)
   ihave #Hsrd' := Hsrd

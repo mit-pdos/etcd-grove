@@ -22,6 +22,7 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [HasExt clockExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
@@ -35,12 +36,13 @@ theorem github_com.hashicorp.raft.followerReplication.setLastContact.wp_proof
     github_com.hashicorp.raft.followerReplication.setLastContact.spec (GF := GF) (hG := hG) :=
   fun r γ rc i T j s => by
   wp_start as #Hs
+  imod machineClockLb_min with #Hmclk
   ihave #Hlcl := replShared_contact r γ rc i T j s $$ Hs
   unfold rwLock
   icases Hlcl with ⟨%γp, #Hguard, #Hpool⟩
   wp_auto
   wp_apply (sync.RWMutex.wp_Lock_guard _ _) $$ [$Hguard] as ⟨Hlocked, HP⟩
-  wp_apply wp_Now as %t -
+  wp_apply (wp_Now _) $$ [$Hmclk] as %t -
   icases HP with ⟨%t0, Ht⟩
   wp_auto
   wp_apply (sync.RWMutex.wp_Unlock_guard _ _) $$ [$Hlocked Ht]

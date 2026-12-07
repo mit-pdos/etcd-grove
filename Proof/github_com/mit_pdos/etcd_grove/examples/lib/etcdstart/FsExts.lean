@@ -25,6 +25,7 @@ about the runs in which no file system call that can succeed fails. The specs ho
 module
 
 public import Perennial.GooseLang.Ext.Reflect.Specs
+public import Perennial.GooseLang.Ext.Clock.Specs
 public import GooseLang.Ext.IdIssue.Specs
 public import GooseLang.Ext.Fs.Ghost
 public import GooseLang.Ext.Fs.SemOk
@@ -50,7 +51,7 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 /-- **The etcd examples' extensions**: the request ids' issue record (`idutil`'s `Generator.Next`)
 and the Linux file extension (`fileutil`'s package initializer). Last, Go's reflection (`reflectExt`, stateless: it steps only on
 `internal/reflectcore`'s primitive calls), as for every Go program. -/
-@[reducible] def etcdFsExts : GooseExts := ⟨[idIssueExt, Fs.fsExt, reflectExt]⟩
+@[reducible] def etcdFsExts : GooseExts := ⟨[idIssueExt, Fs.fsExt, reflectExt, clockExt]⟩
 
 attribute [local instance] etcdFsExts
 
@@ -143,7 +144,7 @@ a call no step (`Fs.fsSemStall`, `GooseLang/Ext/Fs/Stall.lean`). Until then `Fs.
   Fs.fsSemStall (Fs.StepAssumption.and etcdSQ (Fs.NoFileMax allIo)) etcdCQ
 
 /-- Their semantics: the request ids' issue record's, and the file extension's `etcdFsSemStall`. -/
-@[reducible] def etcdFsExtsStall : GooseSemantics := ⟨(idIssue_semantics, etcdFsSemStall, reflect_semantics, ⟨⟩)⟩
+@[reducible] def etcdFsExtsStall : GooseSemantics := ⟨(idIssue_semantics, etcdFsSemStall, reflect_semantics, clock_semantics, ⟨⟩)⟩
 
 /-- The model's facts hold of the restricted semantics (`etcdSQ` keeps steps, `NoFileMax` constrains only
 the calls that may stall). -/
@@ -166,13 +167,13 @@ theorem etcdFsNoErr : letI := etcdFsSemStall; backend.FsNoErrAll := by
     Fs.fsStepSat_and_right (Fs.NoIoErr allIo) (Fs.NoMapLockErr allIo)⟩⟩
 
 /-- Their ghost state: each extension's own. -/
-@[reducible] def etcdFsExtsInterp : GooseInterp := ⟨(idIssue_interp, Fs.fs_interp, reflect_interp, ⟨⟩)⟩
+@[reducible] def etcdFsExtsInterp : GooseInterp := ⟨(idIssue_interp, Fs.fs_interp, reflect_interp, clock_interp, ⟨⟩)⟩
 
 /-- **The etcd examples' semantics, as their statements take it**: each extension's own (the request
 ids' issue record's, the Linux file extension's, `Fs.fs_semantics`, reflection's), no step removed; the
 statements cover the executions that satisfy `etcdEnvAssumption` (2026-12-04, #50). -/
 @[reducible] def etcdFsExtsReal : GooseSemantics :=
-  ⟨(idIssue_semantics, Fs.fs_semantics, reflect_semantics, ⟨⟩)⟩
+  ⟨(idIssue_semantics, Fs.fs_semantics, reflect_semantics, clock_semantics, ⟨⟩)⟩
 
 set_option linter.defProp false in
 /-- The statements' programs have the Linux file extension, at its own semantics (by computation). -/
@@ -184,6 +185,12 @@ set_option linter.defProp false in
 set_option linter.defProp false in
 /-- The statements' programs have the issue record (by computation). -/
 @[reducible] def etcdFsExtsReal_hasIdIssue : letI := etcdFsExtsReal; letI := etcdFsExtsInterp; HasExt idIssueExt :=
+  letI := etcdFsExtsReal; letI := etcdFsExtsInterp
+  { registered := rfl, sem_eq := rfl, interp_eq := rfl }
+
+set_option linter.defProp false in
+/-- The statements' programs have the clock extension (by computation). -/
+@[reducible] def etcdFsExtsReal_hasClock : letI := etcdFsExtsReal; letI := etcdFsExtsInterp; HasExt clockExt :=
   letI := etcdFsExtsReal; letI := etcdFsExtsInterp
   { registered := rfl, sem_eq := rfl, interp_eq := rfl }
 
@@ -205,6 +212,13 @@ theorem etcdFsExts_hasFs : letI := etcdFsSemStall; HasExt Fs.fsExt where
 /-- The programs have Go's reflection extension (`reflectExt`, stateless: it steps only on
 `internal/reflectcore`'s primitive calls; by computation). -/
 theorem etcdFsExts_hasReflect : HasExt reflectExt where
+  registered := rfl
+  sem_eq := rfl
+  interp_eq := rfl
+
+/-- The programs have the clock extension (`clockExt`, Perennial's: the machines' monotonic
+clocks, which `time.now` reads; by computation). -/
+theorem etcdFsExts_hasClock : HasExt clockExt where
   registered := rfl
   sem_eq := rfl
   interp_eq := rfl
@@ -231,7 +245,7 @@ theorem etcdFsExts_satM : Fs.FsStepSat (Fs.NoFileMax allIo) (S := etcdFsSemStall
   haveI : Fs.FsStepSat (Fs.StepAssumption.and etcdSQ (Fs.NoFileMax allIo)) := Fs.fsSemStall_sat _ etcdCQ
   Fs.fsStepSat_and_right etcdSQ (Fs.NoFileMax allIo)
 
-attribute [local instance] etcdFsExts_hasFs etcdFsSemOk etcdFsExts_hasReflect
+attribute [local instance] etcdFsExts_hasFs etcdFsSemOk etcdFsExts_hasReflect etcdFsExts_hasClock
 
 section start
 variable [GoGlobalContext] {GF : BundledGFunctors}

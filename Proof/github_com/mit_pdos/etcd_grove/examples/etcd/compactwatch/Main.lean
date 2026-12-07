@@ -88,7 +88,7 @@ instance prevOk_persistent (γl : GName) (pk : GoString) (pr : w64) :
 
 set_option maxHeartbeats 800000 in
 set_option maxRecDepth 8192 in
-theorem Main.wp_proof [HasExt reflectExt]
+theorem Main.wp_proof [HasExt clockExt] [HasExt reflectExt]
     (wp_NewNop : zap.NewNop.spec (GF := GF) (hG := hG))
     (wp_StartCompactingServer : etcdstart.StartCompactingServer.spec (GF := GF) (hG := hG))
     (wp_Serve : etcdstart.Serve.spec (GF := GF) (hG := hG))

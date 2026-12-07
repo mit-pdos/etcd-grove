@@ -1,6 +1,6 @@
 /-
 The closed list of extensions of a networked program with Linux files: the net extension and the
-Linux file extension, `[Net.netExt, Fs.fsExt, reflectExt]` (`kvraftExts`; Go's reflection, stateless, last), with its semantics, ghost state,
+Linux file extension, `[Net.netExt, Fs.fsExt, reflectExt, clockExt]` (`kvraftExts`; Go's reflection, stateless, last), with its semantics, ghost state,
 crash interpretation, the `HasExt` instances of both, ghost state `kvraftGF` for it, and the
 projections of its start and crash resources onto each extension's; what kvraft's top-level theorem
 (`notes/kvraft-robust-goal.md`) fixes as its extensions, and what its distributed crash adequacy
@@ -17,6 +17,7 @@ connection and no machine a listener (`Net.NetGlobal.init`, `Net.NetLocal.init`:
 module
 
 public import Perennial.GooseLang.Ext.Reflect.CrashInterp
+public import Perennial.GooseLang.Ext.Clock.CrashInterp
 public import GooseLang.Ext.Net.Adequacy
 public import GooseLang.Ext.Fs.Adequacy
 public import Perennial.GooseLang.InitAdequacy
@@ -34,18 +35,18 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode
 /-- The extensions of a networked program with Linux files: the net extension, then the Linux file
 extension. Last, Go's reflection (`reflectExt`, stateless: it steps only on
 `internal/reflectcore`'s primitive calls), as for every Go program. -/
-@[reducible] def kvraftExts : GooseExts := ⟨[Net.netExt, Fs.fsExt, reflectExt]⟩
+@[reducible] def kvraftExts : GooseExts := ⟨[Net.netExt, Fs.fsExt, reflectExt, clockExt]⟩
 
 attribute [local instance] kvraftExts
 
-@[reducible] def kvraftExtsSemantics : GooseSemantics := ⟨(Net.net_semantics, (Fs.fs_semantics, reflect_semantics, ⟨⟩))⟩
+@[reducible] def kvraftExtsSemantics : GooseSemantics := ⟨(Net.net_semantics, (Fs.fs_semantics, reflect_semantics, clock_semantics, ⟨⟩))⟩
 
-@[reducible] def kvraftExtsInterp : GooseInterp := ⟨(Net.net_interp, (Fs.fs_interp, reflect_interp, ⟨⟩))⟩
+@[reducible] def kvraftExtsInterp : GooseInterp := ⟨(Net.net_interp, (Fs.fs_interp, reflect_interp, clock_interp, ⟨⟩))⟩
 
 attribute [local instance] kvraftExtsSemantics kvraftExtsInterp
 
 @[reducible] def kvraftExtsCrashInterp : GooseCrashInterp :=
-  ⟨(Net.net_crash_interp, (Fs.fs_crash_interp, reflect_crash_interp, ⟨⟩))⟩
+  ⟨(Net.net_crash_interp, (Fs.fs_crash_interp, reflect_crash_interp, clock_crash_interp, ⟨⟩))⟩
 
 attribute [local instance] kvraftExtsCrashInterp
 
@@ -69,11 +70,19 @@ set_option linter.defProp false in
   sem_eq := rfl
   interp_eq := rfl
 
-attribute [local instance] kvraftExts_hasNet kvraftExts_hasFs kvraftExts_hasReflect
+set_option linter.defProp false in
+/-- The programs have the clock extension (`clockExt`, Perennial's: the machines' monotonic
+clocks, which `time.now` reads; by computation). -/
+@[reducible] def kvraftExts_hasClock : HasExt clockExt where
+  registered := rfl
+  sem_eq := rfl
+  interp_eq := rfl
+
+attribute [local instance] kvraftExts_hasNet kvraftExts_hasFs kvraftExts_hasReflect kvraftExts_hasClock
 
 /-- The interpretations of `[netExt, fsExt]` accept every initial state of the semantics
 (`Net.net_init_compat`, `Fs.fs_init_compat`): Perennial's `*_adequacy_init` theorems apply. -/
-theorem kvraftInitCompat : GooseInitCompat := ⟨Net.net_init_compat, Fs.fs_init_compat, reflect_init_compat, trivial⟩
+theorem kvraftInitCompat : GooseInitCompat := ⟨Net.net_init_compat, Fs.fs_init_compat, reflect_init_compat, clock_init_compat, trivial⟩
 
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
@@ -100,7 +109,7 @@ noncomputable instance kvraftGpreS : GooseGpreS kvraftGF where
   goose_preG_iris := ⟨⟨⟨1, rfl⟩, ⟨2, rfl⟩, ⟨3, rfl⟩⟩, ⟨⟨4, rfl⟩⟩⟩
   goose_preG_heap := ⟨⟨5, rfl⟩⟩
   goose_preG_proph := ⟨⟨⟨6, rfl⟩⟩⟩
-  goosePreGExts := (⟨allGOfSlot 0 rfl⟩, (⟨allGOfSlot 0 rfl⟩, (), PUnit.unit))
+  goosePreGExts := (⟨allGOfSlot 0 rfl⟩, (⟨allGOfSlot 0 rfl⟩, (), (allGOfSlot 0 rfl), PUnit.unit))
   goose_preG_go_state := ⟨@GhostVarG.mk _ _ ⟨7, rfl⟩⟩
   goosePreGAllG := allGOfSlot 0 rfl
 
@@ -170,8 +179,8 @@ theorem kvraft_dist_crash_adequacy (N T : Nat)
       (∀ v tp', tp = Val v :: tp' → φ i v) ∧
       (∀ e, e ∈ tp → RealNotStuck e (σ, c.global)) ∧
       (∀ e, e ∈ tp → ¬ UnrecoveredPanic e) :=
-  goose_dist_crash_adequacy (GF := kvraftGF) N T es g φ hφ ⟨Hconns, trivial, trivial, trivial⟩
-    (fun m hm => ⟨trivial, Hfs m hm, trivial, trivial⟩) P Hstart
+  goose_dist_crash_adequacy (GF := kvraftGF) N T es g φ hφ ⟨Hconns, trivial, trivial, trivial, trivial⟩
+    (fun m hm => ⟨trivial, Hfs m hm, trivial, trivial, trivial⟩) P Hstart
     (by
       -- the crash obligation's later credit is not needed
       intro hG HN HT i e σ Hes Hlctx

@@ -51,7 +51,7 @@ namespace EtcdGrove
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode go_etcd_io.raft.v3
 
-attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNetExts_hasIdIssue etcdNetExts_hasReflect
+attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNetExts_hasIdIssue etcdNetExts_hasReflect etcdNetExts_hasClock
   etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSemStall etcdFsSemOk etcdFsNoErr
 
 /-! ## The ghost-state bundle -/
@@ -63,7 +63,7 @@ instance etcdGF_gooseGpreS : GooseGpreS etcdGF where
   goose_preG_iris := ⟨⟨⟨1, rfl⟩, ⟨2, rfl⟩, ⟨3, rfl⟩⟩, ⟨⟨4, rfl⟩⟩⟩
   goose_preG_heap := ⟨⟨5, rfl⟩⟩
   goose_preG_proph := ⟨⟨⟨6, rfl⟩⟩⟩
-  goosePreGExts := (⟨etcdGF_allG⟩, ⟨etcdGF_allG⟩, ⟨etcdGF_allG⟩, (), PUnit.unit)
+  goosePreGExts := (⟨etcdGF_allG⟩, ⟨etcdGF_allG⟩, ⟨etcdGF_allG⟩, (), etcdGF_allG, PUnit.unit)
   goose_preG_go_state := ⟨@GhostVarG.mk _ _ ⟨7, rfl⟩⟩
   goosePreGAllG := etcdGF_allG
 
@@ -162,7 +162,7 @@ theorem etcd_adequate_of [lctx : GoLocalContext] [sem : go.Semantics]
       (etcdDirs (uint.nat k₅)) (etcd_all.etcdDirs_nodup _ hk₅)
       (etcd_all.etcdStarts (uint.nat k₅)) etcd_all.etcdBridges
       (etcd_all.etcdAddrs_perm _) (etcd_all.etcdDirs_perm _)
-      σ g ⟨trivial, trivial, Hg.2.2.1, trivial, trivial⟩ ⟨trivial, Hfs, trivial, trivial, trivial⟩ Hlctx Hinit Hthreads
+      σ g ⟨trivial, trivial, Hg.2.2.1, trivial, trivial, trivial⟩ ⟨trivial, Hfs, trivial, trivial, trivial, trivial⟩ Hlctx Hinit Hthreads
       github_com.mit_pdos.etcd_grove.examples.etcd.all.regQs etcd_regQsOk HAs HDs
       (2 ^ 28) n κs t2 σ2 Hsteps' fun hG HN HT HE => ?_
     intro _
@@ -210,7 +210,7 @@ theorem etcd_adequate_of [lctx : GoLocalContext] [sem : go.Semantics]
       (App (Val (@! github_com.mit_pdos.etcd_grove.examples.etcd.all.MainChecked)) (Val #k₅))
       (fun v => v = #()) (fun p h => intoVal_ne_PanicV () p h.symm)
       [] List.nodup_nil [] List.nodup_nil [] [] (List.Perm.refl _) (List.Perm.refl _)
-      σ g ⟨trivial, trivial, Hg.2.2.1, trivial, trivial⟩ ⟨trivial, Hfs, trivial, trivial, trivial⟩ Hlctx Hinit Hthreads
+      σ g ⟨trivial, trivial, Hg.2.2.1, trivial, trivial, trivial⟩ ⟨trivial, Hfs, trivial, trivial, trivial, trivial⟩ Hlctx Hinit Hthreads
       github_com.mit_pdos.etcd_grove.examples.etcd.all.regQs etcd_regQsOk
       (fun a ha => by cases ha) ⟨fun d hd => (by cases hd), List.Pairwise.nil⟩
       (2 ^ 28) n κs t2 σ2 Hsteps' fun hG HN HT HE => ?_

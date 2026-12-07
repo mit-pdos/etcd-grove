@@ -348,9 +348,9 @@ end gen
 
 /-! ## Crash adequacy with the changes in flight -/
 
-attribute [local instance] osFsExts osFsExtsSemantics osFsExtsInterp osFsExts_hasOsFs
+attribute [local instance] osFsExts osFsExtsSemantics osFsExtsInterp osFsExts_hasOsFs osFsExts_hasClock
 
-@[reducible] def osFsExtsCrashInterpT : GooseCrashInterp := ⟨(os_crash_interpT, reflect_crash_interp, ⟨⟩)⟩
+@[reducible] def osFsExtsCrashInterpT : GooseCrashInterp := ⟨(os_crash_interpT, reflect_crash_interp, clock_crash_interp, ⟨⟩)⟩
 
 attribute [local instance] osFsExtsCrashInterpT
 
@@ -389,7 +389,7 @@ theorem osFs_crash_adequacyT [hPre : GooseGpreS GF] (N T : Nat) (e : Expr) (σ :
     (∀ v t2', t2 = Val v :: t2' → φ v) ∧
       (∀ e2, e2 ∈ t2 → RealNotStuck e2 σ2) ∧
       (∀ e2, e2 ∈ t2 → ¬ UnrecoveredPanic e2) := by
-  refine goose_crash_adequacy (GF := GF) N T e σ g φ hφ ⟨trivial, trivial, trivial⟩ ⟨Hinit, trivial, trivial⟩ P
+  refine goose_crash_adequacy (GF := GF) N T e σ g φ hφ ⟨trivial, trivial, trivial, trivial⟩ ⟨Hinit, trivial, trivial, trivial⟩ P
     ?_ ?_ n κs t2 σ2 b Hsteps Hbound Hthreads Hlive
   · intro hG HN HT Hlctx
     iintro _ Hs Hgs
