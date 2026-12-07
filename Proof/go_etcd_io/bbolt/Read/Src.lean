@@ -74,7 +74,7 @@ theorem rd_src (K : BC) (tx : Loc) (src : PairSrc) (q : Qp) (T : TxView) (v : Vi
     (hn : off + n ≤ pg.length) (hn32 : n < 2 ^ 32) :
     rdTxK (GF := GF) K tx src q T v ∗ rBktP v tx b dqb bv ibp pp ⊢
       (rdTxK K tx src q T v ∗ rBktP v tx b dqb bv ibp pp) ∗
-      ∃ s : Src, ⌜s ≠ Src.stale⌝ ∗
+      ∃ s : Src, ⌜s.live⌝ ∗
         srcOwn v (slice.mk (l +ₗ ((off : Nat) : Int)) (W64 (n : Int)) (W64 (n : Int))) s
           (bytesAt pg off n) := by
   have hl := bytesAt_length pg off n hn
@@ -98,7 +98,7 @@ theorem rd_src (K : BC) (tx : Loc) (src : PairSrc) (q : Qp) (T : TxView) (v : Vi
           ileft; ipureintro; exact Hv
         iexists Src.view
         isplitr
-        · ipureintro; intro e; cases e
+        · ipureintro; first | exact Src.live_view | exact Src.live_own _
         unfold srcOwn
         ipureintro
         exact ⟨inViewLoc_sub v pp _ Hv off n hn, by rw [hl]; exact hn32, by rw [hl], by rw [hl]⟩
@@ -108,7 +108,7 @@ theorem rd_src (K : BC) (tx : Loc) (src : PairSrc) (q : Qp) (T : TxView) (v : Vi
           iright; iexact Hb
         iexists (Src.own DFrac.discard)
         isplitr
-        · ipureintro; intro e; cases e
+        · ipureintro; first | exact Src.live_view | exact Src.live_own _
         unfold srcOwn
         icases Read.bytesPointsto_sub_acc pp DFrac.discard (inlinePage bv) (bytesAt (inlinePage bv) off n)
           off (by rw [hl]; exact hn) (by rw [hl]) $$ Hb with ⟨Hs, -⟩
@@ -125,7 +125,7 @@ theorem rd_src (K : BC) (tx : Loc) (src : PairSrc) (q : Qp) (T : TxView) (v : Vi
     iframe H
     iexists Src.view
     isplitr
-    · ipureintro; intro e; cases e
+    · ipureintro; first | exact Src.live_view | exact Src.live_own _
     unfold srcOwn
     ipureintro
     exact ⟨inViewLoc_page v pid pg' hpg off n hn, by rw [hl]; exact hn32, by rw [hl], by rw [hl]⟩
