@@ -5,7 +5,9 @@ fresh database `tmpdb` (W5, `server.defrag`'s step). In one read transaction of 
 caller lends its `levelTok`, given back by the deferred `rollback`) it walks the root's buckets in order, creates
 each in `tmpdb` and puts each of its entries there, committing `tmpdb`'s write transaction and beginning
 another after every `limit` entries; then commits. The caller holds a share `q` of `odb`'s committed data `D` at
-its version `ν` (unchanged: the read update is the caller's own share) and all of `tmpdb`'s, empty. Every name
+its version `ν` (unchanged: the read update is the caller's own share) and all of `tmpdb`'s, empty. It also
+holds all of `tmpdb`'s writer right (`boltWr γt 1 false`, R4-A: `Open`'s), which each `Begin(true)` takes and each
+`Commit`/`rollback` gives back unsynced (`txWr_agree` recovers the share), given back for the caller's `tmpdb.Sync()`. Every name
 and key of `D` fits bbolt's limits (`dataFits`): then `tx.Bucket(next)` finds every root name (a bucket's,
 `rootCurEnts`), and `CreateBucketIfNotExists` and `Put` never fail, so the three panics are unreachable. Outcome:
 `nil` and `tmpdb` holding `D`; or an error (a `Begin` or `Commit` of `tmpdb` failed: bbolt's specs do not
@@ -41,10 +43,10 @@ abbrev defragdb.spec : Prop :=
   dataFits D →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi ∗
       bbolt.isBolt odb γo ∗ bbolt.boltStateV γo q D ν ∗ levelTok γo.lvl ∗
-      bbolt.isBolt tmpdb γt ∗ bbolt.boltState γt 1 ∅ }}
+      bbolt.isBolt tmpdb γt ∗ bbolt.boltState γt 1 ∅ ∗ bbolt.boltWr γt 1 false }}
     (App (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.defragdb)) (Val #odb))
       (Val #tmpdb)) (Val #limit))
-  {{ (err : GoInterface), RET #err; bbolt.boltStateV γo q D ν ∗ levelTok γo.lvl ∗
+  {{ (err : GoInterface), RET #err; bbolt.boltStateV γo q D ν ∗ levelTok γo.lvl ∗ bbolt.boltWr γt 1 false ∗
       ((⌜err = GoInterface.nil⌝ ∗ bbolt.boltState γt 1 D) ∨
        (⌜err ≠ GoInterface.nil⌝ ∗ ∃ Dt : Data, bbolt.boltState γt 1 Dt)) }}
 

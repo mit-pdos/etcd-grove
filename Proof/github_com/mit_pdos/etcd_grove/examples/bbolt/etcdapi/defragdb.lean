@@ -12,6 +12,9 @@ transaction is done, at each commit), whole again for the deferred `rollback`. T
 adds it empty), `ForEach`'s: the first `i` entries of the `j`-th; a commit inside the visitor commits
 that, and the next `Begin(true)` starts at it, so `Tx.Bucket(next)` finds the bucket. `dataFits D`
 excludes `CreateBucketIfNotExists`'s and `Put`'s errors. At the end `stateOfA (dumpA D) = D`.
+`tmpdb`'s writer right (`boltWr γt 1 false`, R4-A) goes to each `Begin(true)` and comes back from its
+`Commit`/`rollback` (`dfg_wr_back`: the share given back is the whole one the writer began with, `txWr_agree`);
+both invariants keep the live writer's `txWr ttx γt 1`.
 -/
 module
 
@@ -226,6 +229,15 @@ private theorem dfg_tx_split [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsE
   have h := (bbolt.boltTx_fractional (GF := GF) tx γ T).fractional (1 : Qp).half (1 : Qp).half
   rwa [Qp.half_add_half] at h
 
+/-- A writer's share given back by its `Commit`/`rollback`, against the whole share it began with. -/
+private theorem dfg_wr_back [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] (tx : Loc) (γ : bbolt.BoltName) :
+    ⊢ bbolt.txWr (GF := GF) tx γ 1 -∗ (∃ q, bbolt.txWr tx γ q ∗ bbolt.boltWr γ q false) -∗ bbolt.boltWr γ 1 false := by
+  iintro #Hw ⟨%q, #Hw', Hb⟩
+  ihave %hq := bbolt.txWr_agree tx γ 1 q $$ [Hw Hw']
+  · iframe Hw Hw'
+  subst hq
+  iexact Hb
+
 theorem defragdb.wp_proof
     (hBegin : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
       bbolt.DB.Begin.spec (GF := GF) (hG := hG))
@@ -248,14 +260,14 @@ theorem defragdb.wp_proof
     (wp_rollback : rollback.spec (GF := GF) (hG := hG)) :
     defragdb.spec (GF := GF) (hG := hG) := by
   intro _ _ _ odb tmpdb γo γt q D ν limit hfits
-  wp_start as ⟨#Hio, Ho, Hlvl, #Hit, Ht⟩
+  wp_start as ⟨#Hio, Ho, Hlvl, #Hit, Ht, Hwr⟩
   wp_auto
   wp_apply wp_with_defer as %defer Hdefer
   try wp_auto
-  have hB1 := hBegin false tmpdb γt true (fun _ => iprop(emp))
+  have hB1 := hBegin false tmpdb γt true (fun _ => iprop(emp)) 1 false
   simp only [↓reduceIte] at hB1
-  wp_apply hB1 $$ [$Hit] as %tmptx %err Hb
-  icases Hb with (⟨%Herr, #Httdb, %D0, Htt⟩ | ⟨⟨%Herr, %Hnull⟩, -, -⟩)
+  wp_apply hB1 $$ [$Hit $Hwr] as %tmptx %err Hb
+  icases Hb with (⟨%Herr, #Httdb, %D0, Htt, #Htw⟩ | ⟨⟨%Herr, %Hnull⟩, -, Hwr⟩)
   rotate_left
   · -- the first `Begin(true)` failed
     obtain ⟨ei, rfl⟩ : ∃ ei, err = GoInterface.ok ei := by
@@ -264,7 +276,7 @@ theorem defragdb.wp_proof
       | ok ei => exact ⟨ei, rfl⟩
     try wp_auto
     iapply HΦ
-    iframe Ho Hlvl
+    iframe Ho Hlvl Hwr
     iright
     isplitr; · ipureintro; exact Herr
     iexists ∅
@@ -272,7 +284,7 @@ theorem defragdb.wp_proof
   subst Herr
   try wp_auto
   ihave Hau := defrag_readAU γo q D ν $$ Ho
-  have hB2 := hBegin false odb γo false (fun p : Data × Nat => iprop(⌜p = (D, ν)⌝ ∗ bbolt.boltStateV γo q D ν))
+  have hB2 := hBegin false odb γo false (fun p : Data × Nat => iprop(⌜p = (D, ν)⌝ ∗ bbolt.boltStateV γo q D ν)) 1 false
   wp_apply hB2 $$ [Hlvl Hau] as %tx %err Hb
   · iframe Hio
     isimp only [Bool.false_eq_true, ↓reduceIte]
@@ -290,10 +302,11 @@ theorem defragdb.wp_proof
     imod defrag_readAU_self γo _ $$ Hau with ⟨%Dν, %hDν, Ho⟩
     imodintro
     try wp_auto
-    wp_apply wp_rollback tmptx γt (bbolt.TxView.wr D0) $$ [$Htt] as ⟨-, -⟩
+    wp_apply wp_rollback tmptx γt (bbolt.TxView.wr D0) $$ [$Htt] as ⟨-, Hrb⟩
+    ihave Hwr := dfg_wr_back tmptx γt $$ Htw Hrb
     try wp_auto
     iapply HΦ
-    iframe Ho Hlvl
+    iframe Ho Hlvl Hwr
     iright
     isplitr; · ipureintro; exact Herr
     iexists ∅
@@ -323,7 +336,7 @@ theorem defragdb.wp_proof
       "Hcur" ∷ bbolt.boltCur tx γo c (bbolt.TxView.ro Dr) (bbolt.rootCurEnts Dr) (some p) ∗
       "#Hcj" ∷ bbolt.curAt tx γo (bbolt.rootCurEnts Dr) j ck cv ∗
       "%Hj" ∷ ⌜j < (bbolt.rootCurEnts Dr).length → p = j⌝ ∗
-      "Ht" ∷ bbolt.boltState γt 1 Dc ∗ "Htt" ∷ bbolt.boltTx ttx γt 1 Tt ∗
+      "Ht" ∷ bbolt.boltState γt 1 Dc ∗ "Htt" ∷ bbolt.boltTx ttx γt 1 Tt ∗ "#Htw" ∷ bbolt.txWr ttx γt 1 ∗
       "%HTt" ∷ ⌜Tt.rw = true ∧ Tt.base = Dc ∧ Tt.cur = stateOfA ((dumpA Dr).take j)⌝ ∗
       "Hpool" ∷ dfgPool tx γo (bbolt.TxView.ro Dr) ttx : IProp GF)
       $$ [«$iter_next» next tmptx count Hcur Hat Ht Htt Hpool]
@@ -340,7 +353,7 @@ theorem defragdb.wp_proof
     rw [he]
     icases Hcj with %Hnil
     obtain ⟨rfl, rfl⟩ := Hnil
-    simp only [Bool.not_true, ↓reduceIte, decide_true]
+    simp only [Bool.not_true, ↓reduceIte, _root_.decide_true]
     cleanup_bool_decide
     try wp_auto
     have hj : (dumpA Dr).length ≤ j := by
@@ -348,7 +361,7 @@ theorem defragdb.wp_proof
     obtain ⟨hrw, hbase, hcur⟩ := HTt
     rw [List.take_of_length_le hj, stateOfA_dumpA] at hcur
     wp_apply (hCommit false ttx γt Tt (fun _ => bbolt.boltState γt 1 Tt.cur) (bbolt.boltState γt 1 Dc))
-      $$ [Htt Ht] as %err ⟨#Hdone, Hr⟩
+      $$ [Htt Ht] as %err ⟨#Hdone, Hwb, Hr⟩
     · iframe Htt
       isplitr; · ipureintro; exact hrw
       iframe Ht
@@ -364,9 +377,10 @@ theorem defragdb.wp_proof
     imodintro
     try wp_auto
     wp_apply wp_rollback tx γo (bbolt.TxView.ro Dr) $$ [$Htx] as ⟨-, Hlvl⟩
+    ihave Hwr := dfg_wr_back ttx γt $$ Htw Hwb
     try wp_auto
     iapply HΦ
-    iframe Ho Hlvl
+    iframe Ho Hlvl Hwr
     rw [hcur]
     icases Hr with (⟨%He, %ν2, HQ, -⟩ | ⟨%He, (⟨%ν2, HQ⟩ | HR)⟩)
     · ileft; iframe HQ; ipureintro; exact He
@@ -379,7 +393,7 @@ theorem defragdb.wp_proof
     rw [he]
     icases Hcj with ⟨%Hnn, #Hek, #Hev⟩
     rw [_root_.decide_eq_false Hnn]
-    simp only [Bool.not_false, ↓reduceIte, decide_true]
+    simp only [Bool.not_false, ↓reduceIte, _root_.decide_true]
     try wp_auto
     -- the `j`-th bucket of the dump
     have hlt : j < (bbolt.rootCurEnts Dr).length := (List.getElem?_eq_some_iff.1 he).1
@@ -426,12 +440,12 @@ theorem defragdb.wp_proof
       (fun i => iprop(∃ (ttx : Loc) (tb : Loc) (cnt : w64) (Tt : bbolt.TxView) (Dc : Data),
         "tmptx" ∷ tmptx_ptr ↦ ttx ∗ "tmpb" ∷ tmpb_ptr ↦ tb ∗ "count" ∷ count_ptr ↦ cnt ∗
         "next" ∷ np ↦ ck ∗ "limit" ∷ limit_ptr ↦ limit ∗ "tmpdb" ∷ tmpdb_ptr ↦ tmpdb ∗
-        "Ht" ∷ bbolt.boltState γt 1 Dc ∗ "Htt" ∷ bbolt.boltTx ttx γt 1 Tt ∗
+        "Ht" ∷ bbolt.boltState γt 1 Dc ∗ "Htt" ∷ bbolt.boltTx ttx γt 1 Tt ∗ "#Htw" ∷ bbolt.txWr ttx γt 1 ∗
         "#Htb" ∷ bbolt.boltBkt ttx γt tb e.1 (Tt.gen e.1) ∗
         "%HTt" ∷ ⌜Tt.rw = true ∧ Tt.base = Dc ∧
           Tt.cur = stateOfA ((dumpA Dr).take j ++ [(e.1, (bktEnts m).take i)])⌝ ∗
         "Hpool" ∷ dfgPool tx γo (bbolt.TxView.ro Dr) ttx))
-      (fun _ _ => iprop(∃ Dt : Data, bbolt.boltState γt 1 Dt ∗
+      (fun _ _ => iprop(bbolt.boltWr γt 1 false ∗ ∃ Dt : Data, bbolt.boltState γt 1 Dt ∗
         bbolt.boltTx tx γo (1 : Qp).half (bbolt.TxView.ro Dr))))
       $$ [$Htx tmptx tmpb count next limit tmpdb Ht Hfw Hpool] as %ferr ⟨Htx, Hr⟩
     · isplitr
@@ -441,7 +455,7 @@ theorem defragdb.wp_proof
       · iexists ttx, tb, cnt, Tt.setBkt e.1 ∅, Dc
         rw [show (Tt.setBkt e.1 ∅).gen = Tt.gen from rfl]
         iframe
-        iframe Htb
+        iframe Htb Htw
         ipureintro
         refine ⟨hrw, hbase, ?_⟩
         show GMap.insert e.1 (∅ : BktData) Tt.cur = _
@@ -461,7 +475,7 @@ theorem defragdb.wp_proof
       · -- more than `limit` entries: commit and begin again
         obtain ⟨hrw1, hbase1, hcur1⟩ := HTt
         wp_apply (hCommit false ttx1 γt Tt1 (fun _ => bbolt.boltState γt 1 Tt1.cur) (bbolt.boltState γt 1 Dc1))
-          $$ [Htt Ht] as %cerr ⟨#Hdone, Hr⟩
+          $$ [Htt Ht] as %cerr ⟨#Hdone, Hwb, Hr⟩
         · iframe Htt
           isplitr; · ipureintro; exact hrw1
           iframe Ht
@@ -472,6 +486,7 @@ theorem defragdb.wp_proof
         iapply fupd_wp
         imod dfgPool_done tx γo (bbolt.TxView.ro Dr) ttx1 $$ [Hdone Hpool] with Hpl
         · iframe Hdone Hpool
+        ihave Hwr := dfg_wr_back ttx1 γt $$ Htw Hwb
         imodintro
         icases Hr with (⟨%Hce, %ν2, Ht, -⟩ | ⟨%Hce, Hst⟩)
         rotate_left
@@ -485,13 +500,14 @@ theorem defragdb.wp_proof
           iframe Htx
           iright
           isplitr; · ipureintro; exact Hce
+          iframe Hwr
           icases Hst with (⟨%ν2, Ht⟩ | Ht)
           · iexists _; iframe
           · iexists _; iframe
         subst Hce
         try wp_auto
-        wp_apply hB1 $$ [$Hit] as %ntx %berr Hbg
-        icases Hbg with (⟨%Hbe, #Hntdb, %D2, Hntt⟩ | ⟨⟨%Hbe, %Hnull⟩, -, -⟩)
+        wp_apply hB1 $$ [$Hit $Hwr] as %ntx %berr Hbg
+        icases Hbg with (⟨%Hbe, #Hntdb, %D2, Hntt, #Hntw⟩ | ⟨⟨%Hbe, %Hnull⟩, -, Hwr⟩)
         rotate_left
         · -- the `Begin` failed
           obtain ⟨ei, rfl⟩ : ∃ ei, berr = GoInterface.ok ei := by
@@ -503,6 +519,7 @@ theorem defragdb.wp_proof
           iframe Htx
           iright
           isplitr; · ipureintro; exact Hbe
+          iframe Hwr
           iexists _; iframe
         subst Hbe
         try wp_auto
@@ -561,7 +578,7 @@ theorem defragdb.wp_proof
         iexists ntx, b2, W64 0, (bbolt.TxView.wr D2).setBkt e.1 (GMap.insert e'.1 e'.2 (bktOfA ((bktEnts m).take i))), Tt1.cur
         rw [show ((bbolt.TxView.wr D2).setBkt e.1 (GMap.insert e'.1 e'.2 (bktOfA ((bktEnts m).take i)))).gen = (bbolt.TxView.wr D2).gen from rfl]
         iframe
-        iframe Htb
+        iframe Htb Hntw
         ipureintro
         refine ⟨hrw2, hbase2, ?_⟩
         show GMap.insert e.1 (GMap.insert e'.1 e'.2 (bktOfA ((bktEnts m).take i))) (bbolt.TxView.wr D2).cur = _
@@ -594,14 +611,14 @@ theorem defragdb.wp_proof
         iexists ttx1, tb1, (cnt1 + W64 1), (Tt1).setBkt e.1 (GMap.insert e'.1 e'.2 (bktOfA ((bktEnts m).take i))), Dc1
         rw [show ((Tt1).setBkt e.1 (GMap.insert e'.1 e'.2 (bktOfA ((bktEnts m).take i)))).gen = (Tt1).gen from rfl]
         iframe
-        iframe Htb
+        iframe Htb Htw
         ipureintro
         refine ⟨hrw2, hbase2, ?_⟩
         show GMap.insert e.1 (GMap.insert e'.1 e'.2 (bktOfA ((bktEnts m).take i))) (Tt1).cur = _
         rw [hcur2, List.take_add_one, he']
         simp only [Option.toList_some]
         exact dfg_cur_put _ _ _ _
-    icases Hr with (⟨%Hfe, HI3⟩ | ⟨%i, ⟨%Hfe, -⟩, %Dt, Ht, Hpl⟩)
+    icases Hr with (⟨%Hfe, HI3⟩ | ⟨%i, ⟨%Hfe, -⟩, Hwr, %Dt, Ht, Hpl⟩)
     rotate_left
     · -- a `Commit` or `Begin` of `tmpdb` failed in the visitor
       obtain ⟨ei, rfl⟩ : ∃ ei, ferr = GoInterface.ok ei := by
@@ -615,7 +632,7 @@ theorem defragdb.wp_proof
       wp_apply wp_rollback tx γo (bbolt.TxView.ro Dr) $$ [$Htx] as ⟨-, Hlvl⟩
       try wp_auto
       iapply HΦ
-      iframe Ho Hlvl
+      iframe Ho Hlvl Hwr
       iright
       isplitr; · ipureintro; exact Hfe
       iexists Dt; iexact Ht
@@ -631,6 +648,7 @@ theorem defragdb.wp_proof
     iexists p + 1, (if p + 1 < (bbolt.rootCurEnts Dr).length then p + 1 else p), next_ptr, ck2, cv2,
       ttx', cnt', Tt', Dc'
     iframe
+    iframe Htw
     isplitl []; · iunfold bbolt.curAt at Hat3; iexact Hat3
     ipureintro
     obtain ⟨h1, h2, h3⟩ := HTt
