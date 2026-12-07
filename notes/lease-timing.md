@@ -36,6 +36,24 @@ fork's fixes of the three windows.
 
 Newest first, as `notes/specs-only/ledger.md`: what changed from #90's issue body, and why.
 
+### 2026-12-07: design gap: an auth-off granting cluster's KV service is vacuous, so the cache's KV proof would be too
+
+- **Finding** (a read-only trace on `lease-scw-proof/2026-12-06`, prompted by the scw track's caveat): with auth off at
+  `lm = .revocable` no client can build a KV atomic update. `kvShareInv` holds the client's half of `γk.st` under
+  `kvShN ⊆ kvN`, which a client update's mask excludes. `clusterStartDC` gives such a cluster `True`, not `etcdKV`, and
+  `kvSt_client_lg`/`kvAu1G_lg` refute any client update at `lg = true`. So Put, Delete, writing Txns and linearizable
+  Ranges are unsatisfiable, and reads say only "the range of some σ". This is by design, under the user's ruling (C) of
+  2026-11-03 ("a granting cluster makes no claim about etcd's KV service"). No dist workload until class T ran KV
+  operations auth-off at `.revocable`.
+- **Why it matters.** The cache workload exists to test exactly that cluster's KV service, so its KV-dependent proof would
+  hold vacuously.
+- **Proposed** (#90 7469921259): move `kvShN` out of `kvN` and hand clients `kvShareInv` at the cluster's start. A
+  client's update lends its half, the server fires it, and the server opens the share itself only for grants and
+  revocations. It is inside the proved server, so it adds no trust. It changes `Serve_dist`'s auth-off claim at
+  `.revocable` from vacuous to real.
+- **Decision.** Pending coordinator-E (it reverses ruling (C) for granting clusters). Until then the scw track's
+  KV-dependent proofs stop.
+
 ### 2026-12-07: S3's statement texts approved by Frans and Upamanyu
 
 - **What.** S3's packet (`notes/lease-timing-s3-packet.md` @ `5f68378224`): (1) form B,
