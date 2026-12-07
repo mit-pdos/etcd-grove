@@ -73,7 +73,7 @@ theorem wOK_createPut (X : WX) (l : Loc) (B : BRec) (r : NRec) (e : WEntry) (ib 
     (hnew : bktLoc X e.key = none) (hnr : ∀ k c, B.bm !! k = some c → c ≠ X.rl)
     (hk : 0 < e.key.length) (hkm : e.key.length ≤ maxKeySize) (hfl : isBktFlag e.flags)
     (hval : e.value = emptyBktVal ib) (h0 : ib.root' = W64 0) (hpg : e.pgid = W64 0)
-    (hks : e.ks ≠ Src.stale) (hvs : e.vs = Src.own DFrac.discard)
+    (hks : e.ks.live) (hvs : e.vs = Src.own DFrac.discard)
     (hins : ins.length = (wsPutAt r.ws e.key e).length) :
     wOK (X.setNode X.rl l (r.withEnts s ins (wsPutAt r.ws e.key e))) := by
   obtain ⟨B0, r0, bnd, hB0, hr0, hlf0, hbk, hkin⟩ := hlf

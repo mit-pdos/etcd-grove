@@ -42,9 +42,6 @@ private instance reg_persistent_loan (tx : Loc) (B : BNs) (r : TxReg) :
     Persistent (reg (GF := GF) tx B r) := by
   unfold reg; infer_instance
 
-private instance isBoltCoreP_persistent_loan (B : BNs) (N : Namespace) (db : Loc) (p : BFile)
-    (sp : Loc) (t0 : Nat) : Persistent (isBoltCoreP (GF := GF) B N db p sp t0) := by
-  unfold isBoltCoreP; infer_instance
 
 /-- Two half tokens of a loan and a persistent fragment are never together. -/
 private theorem loan_halves_discard (g : GName) (i : Nat) (x y : LoanX) :
@@ -74,29 +71,31 @@ theorem putLoanDef_done (B : BNs) (N : Namespace) (E : CoPset) (tx : Loc) (v : G
   imod txs_open B N p sp t0 E hE' tx r $$ [] with ⟨He, Hcl⟩
   · iframe Hinv Hreg
   unfold txEntry
-  icases He with (⟨-, -, >Hst, -⟩ | ⟨>Hdone, >Hex, >Hst, >Hln⟩)
+  icases He with (⟨-, -, >Hst, -⟩ | ⟨>Hdone, >Hex, >Hst, Hln⟩)
   · icases Hst with ⟨%s', Hst⟩
     iexfalso
     iapply txStats_own_discard_false $$ [Hst Hs]
     iframe Hst Hs
   · simp only [hrw, ↓reduceIte]
+    icases Hln with >Hln
     iunfold loansBack at Hln
     icases Hln with ⟨%L, Ha, Hm⟩
     icombine Ha Hw gives %hl
     icases (BigSepM.bigSepM_delete
-      (Φ := fun i x => iprop(x.1 ↦*{x.2.1} x.2.2 ∨ i ↪[r.n.loan]{#(1 : Qp).half} x) : _ → _ → IProp GF)
+      (Φ := (fun i x => iprop(x.1 ↦*{x.2.1} x.2.2 ∨ i ↪[r.n.loan]{#(1 : Qp).half} x) :
+        Nat → LoanX → IProp GF))
       hl).1 $$ Hm with ⟨(Hb | Ht), Hm⟩
     · imod Hcl $$ [Hdone Hex Hst Ha Hm Htok] with -
       · inext
         iright
         iframe Hdone Hex Hst
-        simp only [hrw, ↓reduceIte]
+        try simp only [hrw, ↓reduceIte]
         iunfold loansBack
         iexists L
         iframe Ha
         iapply (BigSepM.bigSepM_delete
-          (Φ := fun i x => iprop(x.1 ↦*{x.2.1} x.2.2 ∨ i ↪[r.n.loan]{#(1 : Qp).half} x) :
-            _ → _ → IProp GF) hl).2
+          (Φ := (fun i x => iprop(x.1 ↦*{x.2.1} x.2.2 ∨ i ↪[r.n.loan]{#(1 : Qp).half} x) :
+            Nat → LoanX → IProp GF)) hl).2
         iframe Hm
         iright
         iexact Htok

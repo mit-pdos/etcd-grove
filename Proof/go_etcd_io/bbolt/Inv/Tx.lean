@@ -439,7 +439,7 @@ def wtxFrac (B : BNs) (tx : Loc) (r : TxReg) (q : Qp) (T : TxView) (X : WX) : IP
     tx.[Tx, go!"db"] ↦{DFrac.own (txDbQ q)} r.db ∗
     (∃ l : Nat, mapFields r.db (DFrac.own (QpMul q (1 : Qp).half.half))
       (some (X.v.base, l) : MapSt) ∗ ⌜∀ id pg, X.v.pages !! id = some pg → (id + 1) * 4096 ≤ l⌝) ∗
-    loanL r.n.loan q X ∗ viewW r X.v ∗
+    loanL r.n.loan q X.t.bs ∗ viewW r X.v ∗
     ⌜wOK X ∧ T.rw = true ∧ T.cur = wtxData X ∧ T.base = X.v.data ∧ gensOK T X ∧ tx ≠ null ∧
       X.t.t.managed' = false ∧ txRoot (GF := GF) tx ≠ null ∧ 0 < X.t.t.meta'.addr ∧ wrFacts X ∧
       wrCurFacts T X⌝)
@@ -832,7 +832,7 @@ private theorem wtxFrac_fractional (B : BNs) (tx : Loc) (r : TxReg) (T : TxView)
       isplitl [H1]
       · iframe; ipureintro; exact h1
       · iframe; ipureintro; exact h1
-  have h9 := loanL_fractional (GF := GF) r.n.loan X
+  have h9 := loanL_fractional (GF := GF) r.n.loan X.t.bs
   unfold wtxFrac viewW viewOf viewBase
   infer_instance
 

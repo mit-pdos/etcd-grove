@@ -95,7 +95,7 @@ theorem Cursor.nsearch_n.wp_proofQ
       unfold wOwn
       simp only [↓reduceIte]
       icases Hw1 with ⟨%Hfp, Hik, Hiv⟩
-      have Hwks : w.ks ≠ Src.stale := (Hlive w (List.mem_of_getElem? Hw_lookup)).1
+      have Hwks : w.ks.live := (Hlive w (List.mem_of_getElem? Hw_lookup)).1
       icases srcOwn_acc q.half v it.key' w.ks w.key Hwks Hbase $$ [Hik Hv2] with ⟨%dik, Hik, Hikb⟩
       · iframe
       wp_apply hC $$ [Hik Hk] as ⟨Hik, Hk⟩

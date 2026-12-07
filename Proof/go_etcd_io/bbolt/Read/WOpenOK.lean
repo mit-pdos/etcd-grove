@@ -287,7 +287,7 @@ theorem lPath_posI (els : List elemRef) (pids : List w64) (hp : lPath X bl els p
 /-- Every entry of a leaf of a searchable bucket is live. -/
 theorem leaf_live (p : w64) (hI : posI X B p) (ws : List WEntry)
     (hL : ltree X bl p = some (true, ws)) (w : WEntry) (hw : w ∈ ws) :
-    w.ks ≠ Src.stale ∧ w.vs ≠ Src.stale := by
+    w.ks.live ∧ w.vs ≠ Src.stale := by
   have hc := bktC X bl B hB hb
   rcases hI with ⟨l, rn, hres, hrn⟩ | ⟨h0, hrn, rfl⟩ | ⟨hi, ht, hnm, -, -⟩
   · rw [ltree_node X bl B p l rn hB hres hrn] at hL

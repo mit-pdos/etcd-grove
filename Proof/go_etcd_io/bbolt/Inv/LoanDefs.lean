@@ -63,10 +63,10 @@ def srcAt (g : GName) : Src → Prop
 section loans
 variable [GooseExts]
 
-/-- **Every loan source of the records `X` is one of the ledger `g`'s** (its buckets' nodes'
+/-- **Every loan source of the records' buckets `bs` is one of the ledger `g`'s** (its nodes'
 entries' values; keys are never lent, `Src.live`). -/
-def loansAt (g : GName) (X : WX) : Prop :=
-  ∀ bl B l rn, X.t.bs !! bl = some B → B.ns !! l = some rn → ∀ w ∈ rn.ws, srcAt g w.vs
+def loansAt (g : GName) (bs : GMap Loc BRec) : Prop :=
+  ∀ bl B l rn, bs !! bl = some B → B.ns !! l = some rn → ∀ w ∈ rn.ws, srcAt g w.vs
 
 theorem srcAt_ne_loan (g : GName) (s : Src) (h : ∀ γ i, s ≠ .loan γ i) : srcAt g s := by
   cases s <;> simp_all [srcAt]
@@ -88,9 +88,10 @@ by `q`. -/
 def loanAuth (g : GName) (q : Qp) : IProp GF :=
   iprop(∃ L : GMap Nat LoanX, ghostMapAuth g q L ∗ [∗map] _i ↦ x ∈ L, loanBytes q x)
 
-/-- **The writer's ledger at `q`, with its records `X`** (`wtxCoreQ`'s and `wtxFrac`'s last
-part): every loan source of `X` is the ledger's. -/
-def loanL (g : GName) (q : Qp) (X : WX) : IProp GF := iprop(⌜loansAt g X⌝ ∗ loanAuth g q)
+/-- **The writer's ledger at `q`, with its records' buckets `bs`** (`wtxCoreQ`'s and `wtxFrac`'s
+last part, of `X.t.bs`): every loan source of `bs` is the ledger's. -/
+def loanL (g : GName) (q : Qp) (bs : GMap Loc BRec) : IProp GF :=
+  iprop(⌜loansAt g bs⌝ ∗ loanAuth g q)
 
 /-- **A done writer's ledger** (its done entry): every loan's bytes, or the caller's half token
 given back for them. -/
@@ -101,7 +102,8 @@ def loansBack (g : GName) : IProp GF :=
 instance loanAuth_timeless (g : GName) (q : Qp) : Timeless (loanAuth (GF := GF) g q) := by
   unfold loanAuth loanBytes; infer_instance
 
-instance loanL_timeless (g : GName) (q : Qp) (X : WX) : Timeless (loanL (GF := GF) g q X) := by
+instance loanL_timeless (g : GName) (q : Qp) (X : GMap Loc BRec) :
+    Timeless (loanL (GF := GF) g q X) := by
   unfold loanL; infer_instance
 
 instance loansBack_timeless (g : GName) : Timeless (loansBack (GF := GF) g) := by
@@ -122,17 +124,17 @@ theorem loanAuth_fractional (g : GName) : Fractional (fun q => loanAuth (GF := G
     ihave %h := ghostMapAuth_agree g q1 q2 L1 L2 $$ H1 H2
     ipureintro; exact h
 
-theorem loanL_fractional (g : GName) (X : WX) : Fractional (fun q => loanL (GF := GF) g q X) := by
+theorem loanL_fractional (g : GName) (X : GMap Loc BRec) : Fractional (fun q => loanL (GF := GF) g q X) := by
   have := loanAuth_fractional (GF := GF) g
   unfold loanL; infer_instance
 
 /-- The ledger's records may change to `X'` whose loans are the ledger's. -/
-theorem loanL_congr (g : GName) (q : Qp) (X X' : WX) (h : loansAt g X') :
+theorem loanL_congr (g : GName) (q : Qp) (X X' : GMap Loc BRec) (h : loansAt g X') :
     loanL (GF := GF) g q X ⊢ loanL g q X' := by
   unfold loanL; iintro ⟨-, H⟩; iframe H; ipureintro; exact h
 
 /-- The ledger's loans fact. -/
-theorem loanL_loansAt (g : GName) (q : Qp) (X : WX) :
+theorem loanL_loansAt (g : GName) (q : Qp) (X : GMap Loc BRec) :
     loanL (GF := GF) g q X ⊢ ⌜loansAt g X⌝ ∗ loanL g q X := by
   unfold loanL; iintro ⟨%h, H⟩; iframe H; isplitr <;> ipureintro <;> exact h
 

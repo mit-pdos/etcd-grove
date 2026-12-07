@@ -479,7 +479,7 @@ theorem pieceOne_wp (hAlloc : Tx.allocate.spec (GF := GF) (hG := hG))
       icases BigSepL2.bigSepL2_cons.1 $$ Hws with ⟨H, -⟩
       iexact H
     icases (wOwn_true' _ _ _).1 $$ Hw0 with ⟨%-, #Hk0, -⟩
-    have hw0l : w0.ks ≠ Src.stale ∧ w0.vs ≠ Src.stale := hwl w0 (by rw [hws0]; simp)
+    have hw0l : w0.ks.live ∧ w0.vs ≠ Src.stale := hwl w0 (by rw [hws0]; simp)
     have hw0k : 0 < w0.key.length := hkl w0 (by rw [hws0]; simp)
     ihave Hins : ra.nv.inodes' ↦* (i0 :: is) $$ [Hins]
     · rw [← hins0]; iexact Hins

@@ -232,6 +232,20 @@ theorem srcRes_halves (g : GName) (qc ql : Qp) (v : View) :
     · iapply h1.2; iframe
     · iapply h2.2; iframe
 
+private theorem srcRes_acc_live (g : GName) (qc ql : Qp) (v : View) (hb : 0 < v.base.addr)
+    (s : GoSlice) (sr : Src) (bs : List w8) (hs : sr.live) :
+    srcOwn (GF := GF) v s sr bs ∗ srcRes g qc ql v ⊢ ∃ dq : DFrac, s ↦*{dq} bs ∗
+      (s ↦*{dq} bs -∗ srcRes g qc ql v) := by
+  unfold srcRes
+  iintro ⟨Hs, Hv, Hl⟩
+  icases viewCells_src_acc qc v hb s sr bs hs $$ [Hs Hv] with ⟨%dq, Hb, Hback⟩
+  · iframe
+  iexists dq
+  iframe Hb
+  iintro Hb
+  iframe Hl
+  iapply Hback $$ Hb
+
 /-- **A kept slice's bytes, read through the sources' resource** (a value lent to `Put` through
 the ledger `g`, its loans the records'), and back. -/
 theorem srcRes_acc (g : GName) (qc ql : Qp) (v : View) (hb : 0 < v.base.addr) (s : GoSlice)
@@ -250,20 +264,9 @@ theorem srcRes_acc (g : GName) (qc ql : Qp) (v : View) (hb : 0 < v.base.addr) (s
     iintro Hb
     iframe Hv
     iapply Hback $$ Hb
-  | _ =>
-    unfold srcRes
-    iintro ⟨Hs, Hv, Hl⟩
-    icases viewCells_src_acc qc v hb s _ bs (by
-        first
-        | exact Src.live_view
-        | exact Src.live_own _
-        | exact absurd rfl hs) $$ [Hs Hv] with ⟨%dq, Hb, Hback⟩
-    · iframe
-    iexists dq
-    iframe Hb
-    iintro Hb
-    iframe Hl
-    iapply Hback $$ Hb
+  | stale => exact absurd rfl hs
+  | view => exact srcRes_acc_live g qc ql v hb s _ bs Src.live_view
+  | own d => exact srcRes_acc_live g qc ql v hb s _ bs (Src.live_own d)
 
 /-- **Two live slices' bytes, read together** out of `rdTxK`, and back. -/
 theorem rdTxK_src2_acc (K : BC) (tx : Loc) (src : PairSrc) (q : Qp) (T : TxView) (v : View)
@@ -384,7 +387,7 @@ theorem rd_page_key_acc (K : BC) (tx : Loc) (src : PairSrc) (q : Qp) (T : TxView
     icases rdTxK_cells_acc K tx src q T v $$ Hk with ⟨%qc, Hc, Hkb⟩
     rw [← Qp.half_add_half qc]
     icases (viewCells_split_r qc.half qc.half v).1 $$ Hc with ⟨Hc1, Hc2⟩
-    icases viewCells_src_acc qc.half v Hbase key Src.view kb (by intro e; cases e) $$ [Hc2]
+    icases viewCells_src_acc qc.half v Hbase key Src.view kb Src.live_view $$ [Hc2]
       with ⟨%dk, Hkey, Hkeyb⟩
     · iframe; unfold srcOwn; ipureintro; exact Hin
     icases Hpg with (%Hv | #Hp)

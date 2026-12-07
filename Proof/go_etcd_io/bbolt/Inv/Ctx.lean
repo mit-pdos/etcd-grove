@@ -117,7 +117,7 @@ def wtxCore (K : BC) (tx : Loc) (r : TxReg) (m : Bool) (X : WX) : IProp GF :=
     wtxHeap tx (DFrac.own 1) X ∗ fills X.handles (DFrac.own 1) ∗
     hdlAuth r 1 X.handles ∗ nlAuth r 1 X.nloc ∗
     tx.[Tx, go!"db"] ↦{DFrac.own (txDbQ 1)} r.db ∗ viewBase r X.v ∗ statsTok r m 1 ∗
-    loanL r.n.loan 1 X)
+    loanL r.n.loan 1 X.t.bs)
 
 /-- **The writer's working state** (U0b): what a writer's internal functions run over, from its
 operations through `Commit`'s rebalance and spill. It is `wtxFrac` at `1` without its facts
@@ -141,7 +141,7 @@ def wtxCoreQ (K : BC) (tx : Loc) (r : TxReg) (m : Bool) (q : Qp) (X : WX) : IPro
     wtxHeap tx (DFrac.own q) X ∗ fills X.handles (DFrac.own q) ∗
     hdlAuth r q X.handles ∗ nlAuth r q X.nloc ∗
     tx.[Tx, go!"db"] ↦{DFrac.own (txDbQ q)} r.db ∗ viewBase r X.v ∗ statsTok r m q ∗
-    loanL r.n.loan q X)
+    loanL r.n.loan q X.t.bs)
 
 /-- **The writer's working state at fraction `q`** (U6w, "Writer reads at a fraction" of
 `notes/bbolt-proof-plan.md`): `wtxW` with `wtxCoreQ` at `q`, the view's cells at `q · wq` and the
@@ -486,7 +486,7 @@ theorem boltTxDef_wtxW (B : BNs) (N : Namespace) (tx : Loc) (T : TxView) (hrw : 
   · iintro ⟨%db, %p, %sp, %t0, %r, %c, %X, %Hc, #Hreg, #Hb, Hv, Hex, Hw⟩
     unfold wtxFrac viewW
     simp only [QpMul_one_left_c]
-    icases Hw with ⟨Hh, Hf, Hvc, Hst, Hbk, Hnl, Hdb, ⟨%l, Hmf, %Hl⟩, ⟨#Hvf, #Hvo⟩, %Hfacts⟩
+    icases Hw with ⟨Hh, Hf, Hvc, Hst, Hbk, Hnl, Hdb, ⟨%l, Hmf, %Hl⟩, Hln, ⟨#Hvf, #Hvo⟩, %Hfacts⟩
     iexists ⟨B, N, db, p, sp, t0⟩, r, c, X
     obtain ⟨hT, hdb, hrw'⟩ := Hc
     obtain ⟨h1, -, h3, h4, h5, h6, h7, h8, hma, h9, h10⟩ := Hfacts
@@ -494,7 +494,7 @@ theorem boltTxDef_wtxW (B : BNs) (N : Namespace) (tx : Loc) (T : TxView) (hrw : 
     · ipureintro; exact ⟨rfl, rfl, hT⟩
     unfold BC.full
     iframe Hb Hv Hst Hvf
-    isplitl [Hh Hf Hvc Hbk Hnl Hdb Hex Hmf]
+    isplitl [Hh Hf Hvc Hbk Hnl Hdb Hex Hmf Hln]
     · unfold wtxW wtxCore statsTok BC.core
       simp only [↓reduceIte]
       ihave #Hpk : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt $$ []
@@ -502,7 +502,7 @@ theorem boltTxDef_wtxW (B : BNs) (N : Namespace) (tx : Loc) (T : TxView) (hrw : 
         icases Hb with ⟨⟨-, -, -, $, -⟩, -⟩
       ihave #Hc : isBoltCoreP B N db p sp t0 $$ []
       · unfold isBoltP; icases Hb with ⟨$, -⟩
-      iframe Hpk Hc Hreg Hh Hf Hbk Hnl Hvc Hvo Hex
+      iframe Hpk Hc Hreg Hh Hf Hbk Hnl Hvc Hvo Hex Hln
       iframe Hdb
       isplitr
       · ipureintro; exact ⟨hdb, hrw', h6, h7, h8, hma⟩
@@ -512,7 +512,7 @@ theorem boltTxDef_wtxW (B : BNs) (N : Namespace) (tx : Loc) (T : TxView) (hrw : 
     obtain ⟨rfl, rfl, hT⟩ := HK
     unfold wtxW wtxCore statsTok
     simp only [↓reduceIte]
-    icases Hw with ⟨⟨-, -, %Hr, #Hreg, Hh, Hf, Hbk, Hnl, Hdb, #Hvo, Hex⟩, Hvc, %l, Hmf, %Hl⟩
+    icases Hw with ⟨⟨-, -, %Hr, #Hreg, Hh, Hf, Hbk, Hnl, Hdb, #Hvo, Hex, Hln⟩, Hvc, %l, Hmf, %Hl⟩
     iexists K.db, K.p, K.sp, K.t0, r, c, X
     isplitr
     · ipureintro; exact ⟨hT, Hr.1, Hr.2.1⟩
@@ -525,6 +525,7 @@ theorem boltTxDef_wtxW (B : BNs) (N : Namespace) (tx : Loc) (T : TxView) (hrw : 
     · iexact Hdb
     isplitl [Hmf]
     · iexists l; iframe Hmf; ipureintro; exact Hl
+    iframe Hln
     isplitr
     · unfold viewW; iframe #
     ipureintro
@@ -550,7 +551,7 @@ theorem boltTxDef_wtxWQ (B : BNs) (N : Namespace) (tx : Loc) (q : Qp) (T : TxVie
   constructor
   · iintro ⟨%db, %p, %sp, %t0, %r, %c, %X, %Hc, #Hreg, #Hb, Hv, Hex, Hw⟩
     unfold wtxFrac viewW
-    icases Hw with ⟨Hh, Hf, Hvc, Hst, Hbk, Hnl, Hdb, ⟨%l, Hmf, %Hl⟩, ⟨#Hvf, #Hvo⟩, %Hfacts⟩
+    icases Hw with ⟨Hh, Hf, Hvc, Hst, Hbk, Hnl, Hdb, ⟨%l, Hmf, %Hl⟩, Hln, ⟨#Hvf, #Hvo⟩, %Hfacts⟩
     iexists ⟨B, N, db, p, sp, t0⟩, r, c, X
     obtain ⟨hT, hdb, hrw'⟩ := Hc
     obtain ⟨h1, -, h3, h4, h5, h6, h7, h8, hma, h9, h10⟩ := Hfacts
@@ -558,7 +559,7 @@ theorem boltTxDef_wtxWQ (B : BNs) (N : Namespace) (tx : Loc) (q : Qp) (T : TxVie
     · ipureintro; exact ⟨rfl, rfl, hT⟩
     unfold BC.full
     iframe Hb Hv Hst Hvf
-    isplitl [Hh Hf Hvc Hbk Hnl Hdb Hex Hmf]
+    isplitl [Hh Hf Hvc Hbk Hnl Hdb Hex Hmf Hln]
     · unfold wtxWQ wtxCoreQ statsTok BC.core
       simp only [↓reduceIte]
       ihave #Hpk : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt $$ []
@@ -566,7 +567,7 @@ theorem boltTxDef_wtxWQ (B : BNs) (N : Namespace) (tx : Loc) (q : Qp) (T : TxVie
         icases Hb with ⟨⟨-, -, -, $, -⟩, -⟩
       ihave #Hc : isBoltCoreP B N db p sp t0 $$ []
       · unfold isBoltP; icases Hb with ⟨$, -⟩
-      iframe Hpk Hc Hreg Hh Hf Hbk Hnl Hvc Hvo Hex
+      iframe Hpk Hc Hreg Hh Hf Hbk Hnl Hvc Hvo Hex Hln
       iframe Hdb
       isplitr
       · ipureintro; exact ⟨hdb, hrw', h6, h7, h8, hma⟩
@@ -576,7 +577,7 @@ theorem boltTxDef_wtxWQ (B : BNs) (N : Namespace) (tx : Loc) (q : Qp) (T : TxVie
     obtain ⟨rfl, rfl, hT⟩ := HK
     unfold wtxWQ wtxCoreQ statsTok
     simp only [↓reduceIte]
-    icases Hw with ⟨⟨-, -, %Hr, #Hreg, Hh, Hf, Hbk, Hnl, Hdb, #Hvo, Hex⟩, Hvc, %l, Hmf, %Hl⟩
+    icases Hw with ⟨⟨-, -, %Hr, #Hreg, Hh, Hf, Hbk, Hnl, Hdb, #Hvo, Hex, Hln⟩, Hvc, %l, Hmf, %Hl⟩
     iexists K.db, K.p, K.sp, K.t0, r, c, X
     isplitr
     · ipureintro; exact ⟨hT, Hr.1, Hr.2.1⟩
@@ -588,6 +589,7 @@ theorem boltTxDef_wtxWQ (B : BNs) (N : Namespace) (tx : Loc) (q : Qp) (T : TxVie
     · iexact Hdb
     isplitl [Hmf]
     · iexists l; iframe Hmf; ipureintro; exact Hl
+    iframe Hln
     isplitr
     · unfold viewW; iframe #
     ipureintro

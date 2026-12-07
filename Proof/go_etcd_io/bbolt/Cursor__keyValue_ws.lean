@@ -401,7 +401,7 @@ theorem Cursor.keyValue_ws.wp_proofQ
     ihave Hins := Hsb $$ Hit
     rw [list_set_lookup_self _ _ _ Hit_lookup]
     have hwm : w ∈ rn.ws := List.mem_of_getElem? Hw_lookup
-    have hwks : w.ks ≠ Src.stale := (hnc.2.2.2.2.2.1 w hwm).1
+    have hwks : w.ks.live := (hnc.2.2.2.2.2.1 w hwm).1
     have hwvs : w.vs ≠ Src.stale := (hnc.2.2.2.2.2.1 w hwm).2
     have hk0 : 0 < w.key.length := hnc.2.2.2.2.1 w hwm
     ihave %Hkl := srcOwn_len_r X.v it.key' w.ks w.key hwks $$ Hik

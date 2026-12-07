@@ -30,7 +30,7 @@ variable [package_sem : go_etcd_io.bbolt.Assumptions]
 /-- **`n.del(key)` with a live persistent key** (`srcOwn`, not stale), from `node.del.spec`. -/
 theorem node.del.specS (hDel : node.del.spec (GF := GF) (hG := hG))
     (v : View) (n bl : Loc) (r : NRec) (qv : Qp) (key : GoSlice) (kb : List w8) (ks : Src)
-    (hc : r.capOwn = true) (hs : wsSorted r.ws) (hl : wsLive r.ws) (hks : ks ≠ Src.stale)
+    (hc : r.capOwn = true) (hs : wsSorted r.ws) (hl : wsLive r.ws) (hks : ks.live)
     (hb : 0 < v.base.addr) :
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt ∗
       objOwn v n (DFrac.own 1) true (WObj.node bl r) ∗ viewCells qv v ∗ srcOwn v key ks kb }}

@@ -425,7 +425,7 @@ theorem wOK_putLeaf (X : WX) (bl l : Loc) (B : BRec) (r : NRec) (k : List w8) (e
     (hok : wOK X) (hd : objsDisj X.t) (hroot : bl ≠ X.rl) (hlf : leafFor X bl k l)
     (hB : X.t.bs !! bl = some B) (hr : B.ns !! l = some r)
     (hek : e.key = k) (hk : 0 < k.length) (hbnd : entryBytesFit k.length e.value.length e.pgid)
-    (hfl : ¬ isBktFlag e.flags) (hpg : e.pgid = W64 0) (hks : e.ks ≠ Src.stale)
+    (hfl : ¬ isBktFlag e.flags) (hpg : e.pgid = W64 0) (hks : e.ks.live)
     (hvs : e.vs ≠ Src.stale) (hins : ins.length = (wsPutAt r.ws k e).length) :
     wOK (X.setNode bl l (r.withEnts s ins (wsPutAt r.ws k e))) := by
   obtain ⟨B0, r0, bnd, hB0, hr0, hlf0, hbk, hkin⟩ := hlf

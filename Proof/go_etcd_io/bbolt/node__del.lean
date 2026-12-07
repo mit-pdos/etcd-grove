@@ -85,7 +85,7 @@ theorem node.del.wp_proof (hK : internal.common.Inode.Key.spec (GF := GF) (hG :=
       unfold wOwn
       simp only [↓reduceIte]
       icases Hw1 with ⟨%Hfp, Hik, Hiv⟩
-      have Hwks : w.ks ≠ Src.stale := (Hlive w (List.mem_of_getElem? Hw_lookup)).1
+      have Hwks : w.ks.live := (Hlive w (List.mem_of_getElem? Hw_lookup)).1
       icases srcOwn_acc qv.half v it.key' w.ks w.key Hwks Hbase $$ [Hik Hv2] with ⟨%dik, Hik, Hikb⟩
       · iframe
       wp_apply hC $$ [Hik Hk] as ⟨Hik, Hk⟩
@@ -150,7 +150,7 @@ theorem node.del.wp_proof (hK : internal.common.Inode.Key.spec (GF := GF) (hG :=
   try wp_auto
   icases BigSepL2.bigSepL2_lookup_acc Hit_lookup Hw_lookup $$ Hws with ⟨Hw1, Hwsback⟩
   icases (Write.wOwn_live v it w).1 $$ Hw1 with ⟨%Hfp, Hik, Hiv⟩
-  have Hwks : w.ks ≠ Src.stale := (Hlive w (List.mem_of_getElem? Hw_lookup)).1
+  have Hwks : w.ks.live := (Hlive w (List.mem_of_getElem? Hw_lookup)).1
   icases srcOwn_acc qv.half v it.key' w.ks w.key Hwks Hbase $$ [Hik Hv2] with ⟨%dik, Hik, Hikb⟩
   · iframe
   wp_apply hE $$ [Hik Hk] as ⟨Hik, Hk⟩
