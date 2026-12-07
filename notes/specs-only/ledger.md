@@ -25460,6 +25460,30 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   `RNBoot.isFresh`); `rnRestartAllocK.law`'s post `rnWalViewK νk (…)` → `rnWalViewKF νk (…) false`. Both stronger posts of proved specs,
   generalized in place. `nomention` (all roots): no axiom mentions either, nor `rnWalViewKF`, `RNBoot.isFresh`, `rnBootKeep`.
 - **Decision.** (a): etcd-grove-03 #84 7472439108; texts to coordinator-E before queuing.
+## 2026-12-07: `etcdserver.writeGrantG` gives no lower bound of the requested log at the grant's prefix, so the auth-on write entries need the named laws `kvWriteC2`/`leaseWriteC2` (#84 part 2, C2)
+
+- **Spec.** `etcdserver.writeGrantG` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/ProposeOn.lean`): the grant a write's
+  update is told when it fires at the commit. It is part of the vocabulary of the member specs (`EtcdServer.Put.spec` and
+  its siblings, through `kvAu1G … (writeGrantG …)`) and of the client axioms' `writeAuD` (`dist/AuthViewDist.lean`).
+- **Defect.** It gives the grant's prefix `L` with `L₀ <+: L`, `authHistLb` and `grantedAt`, but no lower bound of the
+  requested log `γk.rlog` at `L`. `writeCheckedD`, what the auth-on write axioms' posts claim, wants one prefix with all
+  of them. The reply's grant (`writeGrantOn`) has only a raft-log bound, convertible only under the server's invariant.
+  So the auth-on write entries use a separate vocabulary (`authon.writeGrantGL`, with the bound) and their server side is
+  the unproved named laws `Serve_dist.kvWriteC2.law` and `leaseWriteC2.law` (`dist/AuthOnKVLaws.lean`).
+- **Evidence.** `notes/p2-AO.md`, "C2" and "AO0 decisions". At the commit, where the grant is made (`ProposeOn.lean`,
+  the granted arm), the apply's invariant holds the requested log's authority at `L` (`HL`, which gives `srvReqLogLb γ L`)
+  and the tie `γk.rlog = γ.raft.log`.
+- **Proposed change.** (C2 option (i), coordinator-E #84 7439488860.) `writeGrantG`'s body gains
+  `monoListLbOwn γk.rlog L` after `authHistLb γk (admStates γk L)`. That is exactly `authon.writeGrantGL`'s text, which
+  becomes `writeGrantG`, so the C2-form specs (`etcdPutSpecOnL`, `etcdDeleteSpecOnL`, `etcdTxnSpecOnL`,
+  `etcdLease{Grant,Revoke}SpecOnL`) become the member's own. The laws `kvWriteC2.law`/`leaseWriteC2.law` are then
+  `client.etcd_kvRunOksM` and its lease counterpart; they become theorems, and the C2-form copies go. It is proved at the
+  producer, the granted arm of the commit, from `HL` and the tie. The member specs claim more: the update is told more.
+  Reach: the five client axioms whose premise is `writeAuD` (`KV_PutOn_dist`, `KV_DeleteOn_dist`, `Txn_CommitOn_dist`,
+  `Lease_GrantOn_dist`, `Lease_RevokeOn_dist`) and `Serve_dist`, through the table's entries. In both cases the update is
+  told more, which is a weaker premise, so they claim more. `nomention writeGrantG` with polarity, and a fresh non-author
+  review.
+- **Decision.** OK: coordinator-E #84 7473763835 (the text; the two law proofs in C2; `nomention writeGrantG` with polarity and a fresh non-author review of `Serve_dist` and the five client axioms). n3: the apply state is free (#84 7472143909).
 ## 2026-12-07: `bootstrappedRaft.newRaftNode.spec` pins the WAL snapshot hook `γw.walK.sd` to `True` (d6 (3b) steps 1-2, #84 G4)
 
 - **Spec.** `bootstrappedRaft.newRaftNode.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrappedRaft__newRaftNode.lean`),

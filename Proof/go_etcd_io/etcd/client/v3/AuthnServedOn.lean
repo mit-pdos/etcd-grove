@@ -575,20 +575,13 @@ def etcdLeaseMethodsOn (q s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) : List (G
      interface.mkOk (go.GoType.PointerType
        go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaLeaseServer.ty) #q, pbLeaseRevokeRequestT_reg, pbLeaseRevokeResponseT_reg⟩]
 
-/-- **etcd's server serves `LeaseGrant` and `LeaseRevoke` with auth on** (auth-lease S3c, Draft §7.3,
-decision C8; as `etcd_kv_auth_served_on`, from the persistent server token `grpcServerAt`, so that the
-caller registers the KV and Auth methods too): in the revocable lease mode, the gRPC server at `addr`
-serves the Lease service's grant and revocation (registered on the `*quotaLeaseServer` `ql` over the
-`*LeaseServer` `pl`, `v3rpc.leaseRegs ql` among the registrations) at etcd's metadata specs with auth
-on (`etcdLeaseGrantSpecOn`, `etcdLeaseRevokeSpecOn`), each run on a fork of grpc's borrowing the KV's
-run slot from the server's built pools and run pool. The lessor contracts with auth on come from the
-server's views with auth on (`v3rpc.lessorGrantOkLiveM_server`, `v3rpc.lessorRevokeOkM_server`; the
-auth guard from the views, `srvAuthAt_of_viewsM`). -/
-theorem etcd_lease_auth_served_on [HasExt clockExt] (addr : GoString) (ql pl s : Loc) (A : v3rpc.KVAns GF)
-    (lcid lmid : w64) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (il im iu : GoFunc)
-    (regs : List (GoString × GoFunc × GoInterface)) (sms : List (GrpcStreamMethod GF)) (γa : auth.AuthNames)
-    (hγa : E.authMode = .on γa) (hlm : ρ.rd.kv.lm = .revocable) (hρ : ρ.rd = γr)
-    (hregs : ∀ x ∈ v3rpc.leaseRegs ql, x ∈ regs) (HL : srvLevels (GF := GF)) :
+/-- **etcd's `LeaseGrant` and `LeaseRevoke` with auth on meet grpc's run contract** (`etcd_lease_auth_served_on`'s
+part before `grpc.serve`, as `etcd_kvRunOksM` is `etcd_kv_servedM_with`'s; #84 part 2 C2, 2026-12-07): in the revocable
+lease mode, the generated handlers on the `*quotaLeaseServer` `ql` over the `*LeaseServer` `pl`, under the chain
+`[il, im, iu]`, at etcd's metadata specs with auth on (`etcdLeaseMethodsOn`), the runs borrowing the KV's run slot. -/
+theorem etcd_leaseRunOks_on [HasExt clockExt] (ql pl s : Loc) (A : v3rpc.KVAns GF)
+    (lcid lmid : w64) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (il im iu : GoFunc) (γa : auth.AuthNames)
+    (hγa : E.authMode = .on γa) (hlm : ρ.rd.kv.lm = .revocable) (hρ : ρ.rd = γr) (HL : srvLevels (GF := GF)) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       isServerReqM true s E ρ ∗ isServerReadM true s E γr ∗ □ (|==> idCred ρ.ids 1) ∗
@@ -597,10 +590,9 @@ theorem etcd_lease_auth_served_on [HasExt clockExt] (addr : GoString) (ql pl s :
       v3rpc.leaseServerAt pl s A lcid lmid ∗
       srvInterceptorOk il (srvLgReader s) v3rpc.learnerReqOk ∗ srvInterceptorOk im iprop(True) v3rpc.learnerReqOk ∗
       srvInterceptorOk iu (levelTok 0) v3rpc.learnerReqOk ∗
-      grpcServerAt addr [il, im, iu] regs etcdTys sms ∗ srvRevokeBuilt s E ∗ srvRunPool s E γr ⊢
-    |={⊤}=> isGrpcRpcMd addr go!"/etcdserverpb.Lease/LeaseGrant" (etcdLeaseGrantSpecOn (srvTLSId s) E ρ (mvcc.api.mvccLeases E.γ)) ∗
-      isGrpcRpcMd addr go!"/etcdserverpb.Lease/LeaseRevoke" (etcdLeaseRevokeSpecOn (srvTLSId s) E ρ) := by
-  iintro ⟨#Pv, #Ps, #Hsrv, #Hsrd, #HNR, #Hq, #Hat, #Hil, #Him, #Hiu, #Hl, #Hb, #Hrpl⟩
+      srvRevokeBuilt s E ∗ srvRunPool s E γr ⊢
+    □ [∗list] m ∈ etcdLeaseMethodsOn ql s E ρ, grpcRunOkMd #m.handler m.srv [il, im, iu] m.spec := by
+  iintro ⟨#Pv, #Ps, #Hsrv, #Hsrd, #HNR, #Hq, #Hat, #Hil, #Him, #Hiu, #Hb, #Hrpl⟩
   have hon : E.authOn = true := by unfold apply.AEnv.authOn; rw [hγa]; rfl
   have hlg : srvGrantsLeases E ρ := by
     unfold srvGrantsLeases; rw [KVNames.lg_eq, hlm]; decide
@@ -691,6 +683,36 @@ theorem etcd_lease_auth_served_on [HasExt clockExt] (addr : GoString) (ql pl s :
     iapply BigSepL.bigSepL_nil.2
     itrivial
   ihave #Hks := etcd_runOks_of_slot [il, im, iu] s E γr HL (etcdLeaseMethodsOn ql s E ρ) $$ [Hms]
+  · iframe #
+  iexact Hks
+
+/-- **etcd's server serves `LeaseGrant` and `LeaseRevoke` with auth on** (auth-lease S3c, Draft §7.3,
+decision C8; as `etcd_kv_auth_served_on`, from the persistent server token `grpcServerAt`, so that the
+caller registers the KV and Auth methods too): in the revocable lease mode, the gRPC server at `addr`
+serves the Lease service's grant and revocation (registered on the `*quotaLeaseServer` `ql` over the
+`*LeaseServer` `pl`, `v3rpc.leaseRegs ql` among the registrations) at etcd's metadata specs with auth
+on (`etcdLeaseGrantSpecOn`, `etcdLeaseRevokeSpecOn`), each run on a fork of grpc's borrowing the KV's
+run slot from the server's built pools and run pool. The lessor contracts with auth on come from the
+server's views with auth on (`v3rpc.lessorGrantOkLiveM_server`, `v3rpc.lessorRevokeOkM_server`; the
+auth guard from the views, `srvAuthAt_of_viewsM`). -/
+theorem etcd_lease_auth_served_on [HasExt clockExt] (addr : GoString) (ql pl s : Loc) (A : v3rpc.KVAns GF)
+    (lcid lmid : w64) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (il im iu : GoFunc)
+    (regs : List (GoString × GoFunc × GoInterface)) (sms : List (GrpcStreamMethod GF)) (γa : auth.AuthNames)
+    (hγa : E.authMode = .on γa) (hlm : ρ.rd.kv.lm = .revocable) (hρ : ρ.rd = γr)
+    (hregs : ∀ x ∈ v3rpc.leaseRegs ql, x ∈ regs) (HL : srvLevels (GF := GF)) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
+      isServerReqM true s E ρ ∗ isServerReadM true s E γr ∗ □ (|==> idCred ρ.ids 1) ∗
+      v3rpc.quotaLeaseServerAt ql
+        ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.LeaseServer.ty, #pl⟩ s ∗
+      v3rpc.leaseServerAt pl s A lcid lmid ∗
+      srvInterceptorOk il (srvLgReader s) v3rpc.learnerReqOk ∗ srvInterceptorOk im iprop(True) v3rpc.learnerReqOk ∗
+      srvInterceptorOk iu (levelTok 0) v3rpc.learnerReqOk ∗
+      grpcServerAt addr [il, im, iu] regs etcdTys sms ∗ srvRevokeBuilt s E ∗ srvRunPool s E γr ⊢
+    |={⊤}=> isGrpcRpcMd addr go!"/etcdserverpb.Lease/LeaseGrant" (etcdLeaseGrantSpecOn (srvTLSId s) E ρ (mvcc.api.mvccLeases E.γ)) ∗
+      isGrpcRpcMd addr go!"/etcdserverpb.Lease/LeaseRevoke" (etcdLeaseRevokeSpecOn (srvTLSId s) E ρ) := by
+  iintro ⟨#Pv, #Ps, #Hsrv, #Hsrd, #HNR, #Hq, #Hat, #Hil, #Him, #Hiu, #Hl, #Hb, #Hrpl⟩
+  ihave #Hks := etcd_leaseRunOks_on ql pl s A lcid lmid E ρ γr il im iu γa hγa hlm hρ HL $$ []
   · iframe #
   imod (grpc.serve addr [il, im, iu] regs etcdTys sms (etcdLeaseMethodsOn ql s E ρ)
     (by
