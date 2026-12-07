@@ -435,7 +435,7 @@ theorem wp_osOpenTruncSQ (R : Roots) (d b : GoString) (j i : Ino) (N : NameSet) 
   have hc1 : TreeCohS (truncSt (st.metaEnd k) i f) Γdf (GMap.delete k Γc) Γg :=
     (treeCohS_metaEnd hc k hk).congr rfl rfl rfl rfl rfl
   obtain ⟨-, hres⟩ := hres
-  rcases hres with ⟨-, st1, tgt, fd, heff, hfree, hst, rfl⟩ | ⟨e, he, -, rfl, hst⟩
+  rcases hres with ⟨-, -, st1, tgt, fd, heff, hfree, hst, rfl⟩ | ⟨e, he, -, rfl, hst⟩
   · unfold OpenEffect at heff
     rw [hl0] at heff
     obtain ⟨⟨f', hf', hst1⟩, rfl⟩ := heff
@@ -476,7 +476,7 @@ theorem wp_osOpenTruncSQ (R : Roots) (d b : GoString) (j i : Ino) (N : NameSet) 
     · unfold osCallPerm; rw [← hkd b, ← hR]; iexact Hq
     · iright; iexact Hrs
     rw [if_pos rfl]; iexact Hfd
-  · rcases hst with rfl | ⟨tgt, heff⟩
+  · rcases hst with rfl | ⟨-, tgt, heff⟩
     · -- no effect
       imod osWorld_filesSame (filesSame_refl _) (heapRendered_congr rfl rfl rfl rfl Hr) Hfr $$ Hw
         with Hw

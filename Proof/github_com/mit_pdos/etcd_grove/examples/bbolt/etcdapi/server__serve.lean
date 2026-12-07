@@ -181,7 +181,7 @@ theorem server.serve.wp_proof
     · iPkgInit
     ihave #Hmu' := Hmu
     unfold srvMu
-    icases Hmu' with ⟨%R, %dir, %jd, %γsd, #Hdir, #Hshr, %Hpf, #Hguard, ⟨%γp, #Hpool⟩, #Hsa⟩
+    icases Hmu' with ⟨%R, %dir, %jd, %γsd, #Hdir, #Hshr, #Hguard, ⟨%γp, #Hpool⟩, #Hsa⟩
     iapply fupd_wp
     imod threadPool.borrowL srvMuN 0 γp _ ⊤ (fun _ _ => CoPset.mem_full) $$ [Hpool H0] with ⟨HR, Hloan⟩
     · iframe Hpool H0
@@ -280,7 +280,7 @@ theorem server.serve.wp_proof
     · iPkgInit
     ihave #Hmu' := Hmu
     unfold srvMu
-    icases Hmu' with ⟨%R, %dir, %jd, %γsd, #Hdir, #Hshr, %Hpf, #Hguard, ⟨%γp, #Hpool⟩, #Hsa⟩
+    icases Hmu' with ⟨%R, %dir, %jd, %γsd, #Hdir, #Hshr, #Hguard, ⟨%γp, #Hpool⟩, #Hsa⟩
     iapply fupd_wp
     imod threadPool.borrowL srvMuN 0 γp _ ⊤ (fun _ _ => CoPset.mem_full) $$ [Hpool H0] with ⟨HR, Hloan⟩
     · iframe Hpool H0
@@ -361,7 +361,7 @@ theorem server.serve.wp_proof
     · iPkgInit
     ihave #Hmu' := Hmu
     unfold srvMu
-    icases Hmu' with ⟨%R, %dir, %jd, %γsd, #Hdir, #Hshr, %Hpf, #Hguard, ⟨%γp, #Hpool⟩, #Hsa⟩
+    icases Hmu' with ⟨%R, %dir, %jd, %γsd, #Hdir, #Hshr, #Hguard, ⟨%γp, #Hpool⟩, #Hsa⟩
     iapply fupd_wp
     imod threadPool.borrowL srvMuN 0 γp _ ⊤ (fun _ _ => CoPset.mem_full) $$ [Hpool H0] with ⟨HR, Hloan⟩
     · iframe Hpool H0
@@ -438,7 +438,7 @@ theorem server.serve.wp_proof
     · iPkgInit
     ihave #Hmu' := Hmu
     unfold srvMu
-    icases Hmu' with ⟨%R, %dir, %jd, %γsd, #Hdir, #Hshr, %Hpf, #Hguard, ⟨%γp, #Hpool⟩, #Hsa⟩
+    icases Hmu' with ⟨%R, %dir, %jd, %γsd, #Hdir, #Hshr, #Hguard, ⟨%γp, #Hpool⟩, #Hsa⟩
     iapply fupd_wp
     imod threadPool.borrowL srvMuN 0 γp _ ⊤ (fun _ _ => CoPset.mem_full) $$ [Hpool H0] with ⟨HR, Hloan⟩
     · iframe Hpool H0

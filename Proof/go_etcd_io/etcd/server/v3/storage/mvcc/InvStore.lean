@@ -1924,8 +1924,9 @@ bucket the caller holds as `View q m` (any fraction `q`), which the caller keeps
 `L` to lock it (`keyReadSnap`: its `RLock` gives the reader's token, its `RUnlock` takes it),
 and whose `BatchTx()` is a batch transaction over the view, its lock holding `W`;
 `ForceCommit()`, for a session's token `WT` (`RT` lent), returns (the commit to disk has no
-effect on the view), serving a request `X ⇒ Y` the backend serves (`Req`: by default a plain wand;
-the real backend's, `bkReq`: its hooks', D22 the stored-index window, 2026-10-23); `Size()`/`SizeInUse()` return some number. The snapshots may miss keys
+effect on the view), serving a request from `X` to `Y D` at the data `D` it commits (`Req`: by default a plain wand into every
+`Y D`; the real backend's, `bkReq`: its hooks', D22 the stored-index window, 2026-10-23; d6 (3b) step 3: relational),
+`D` synced as the instance says (`Syn`: by default nothing; the real backend's, `bSynced`); `Size()`/`SizeInUse()` return some number. The snapshots may miss keys
 compaction may have deleted (`Del`, `snapThin`), and the batch transaction's lock, after
 `NewStore`'s first `Unlock`, holds `W` with the deposit witness `Dep` (persistent, its own).
 Where the backend supports mvcc's compaction (`Cmp`): the job's calls, with no effect on the
@@ -1942,7 +1943,8 @@ merge with the compaction, unit 5a). -/
 def isKeyBackendG (b : GoInterface) (View : Qp → Bucket → IProp GF) (RT WT NC : IProp GF)
     (PutOk : Bucket → Puts → GoString → GoString → Prop) (Del : GoString → IProp GF)
     (W Wi Dep : IProp GF) (Cmp : Prop) (P : IProp GF) (HF : val → IProp GF)
-    (Req : IProp GF → IProp GF → IProp GF := fun X Y => iprop(□ (X -∗ Y)))
+    (Req : IProp GF → (backend.Data → IProp GF) → IProp GF := fun X Y => iprop(□ (X -∗ ∀ D, Y D)))
+    (Syn : backend.Data → IProp GF := fun _ => iprop(True))
     (Rb : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True))
     (Bt : GoInterfaceOk → IProp GF := fun _ => iprop(True))
     (SR SRh : IProp GF := iprop(True)) (MW : backend.FkVals → backend.VData → IProp GF) (HN : DFrac → IProp GF := fun _ => iprop(False))
@@ -1960,9 +1962,9 @@ def isKeyBackendG (b : GoInterface) (View : Qp → Bucket → IProp GF) (RT WT N
     □ ({{ True }} (App (Val #(methods bi.ty go!"BatchTx" bi.v)) (Val #()))
       {{ (bt : GoInterfaceOk), RET #(GoInterface.ok bt);
           isBatchTxG bt View RT WT PutOk Del W Wi Dep Cmp P HF Rb Bt MW HN }}) ∗
-    □ (∀ (X Y : IProp GF),
+    □ (∀ (X : IProp GF) (Y : backend.Data → IProp GF),
       {{ RT ∗ WT ∗ X ∗ Req X Y }} (App (Val #(methods bi.ty go!"ForceCommit" bi.v)) (Val #()))
-      {{ RET #(); RT ∗ Y }}) ∗
+      {{ RET #(); RT ∗ ∃ D : backend.Data, Y D ∗ Syn D }}) ∗
     □ ({{ True }} (App (Val #(methods bi.ty go!"Size" bi.v)) (Val #()))
       {{ (n : w64), RET #n; True }}) ∗
     □ ({{ True }} (App (Val #(methods bi.ty go!"SizeInUse" bi.v)) (Val #()))
@@ -1980,9 +1982,10 @@ def isKeyBackendG (b : GoInterface) (View : Qp → Bucket → IProp GF) (RT WT N
 instance isKeyBackendG_persistent {RO : IProp GF} (b : GoInterface) (View : Qp → Bucket → IProp GF)
     (RT WT NC : IProp GF) (PutOk : Bucket → Puts → GoString → GoString → Prop)
     (Del : GoString → IProp GF) (W Wi Dep : IProp GF) (Cmp : Prop) (P : IProp GF) (HF : val → IProp GF)
-    (Req : IProp GF → IProp GF → IProp GF) (Rb : GMap GoString backend.BktData → IProp GF)
+    (Req : IProp GF → (backend.Data → IProp GF) → IProp GF) (Syn : backend.Data → IProp GF)
+    (Rb : GMap GoString backend.BktData → IProp GF)
     (Bt : GoInterfaceOk → IProp GF) (SR SRh : IProp GF) (MW : backend.FkVals → backend.VData → IProp GF) (HN : DFrac → IProp GF) :
-    Persistent (isKeyBackendG b View RT WT NC PutOk Del W Wi Dep Cmp P HF Req Rb Bt SR SRh MW HN RO) := by
+    Persistent (isKeyBackendG b View RT WT NC PutOk Del W Wi Dep Cmp P HF Req Syn Rb Bt SR SRh MW HN RO) := by
   unfold isKeyBackendG; infer_instance
 
 /-- The batch transaction without its nil-hook clause (`HN := False`; `batchTxSpecG_noNil`). -/
@@ -2006,11 +2009,12 @@ without it see (the store's own uses but the resumed compaction's lock). -/
 theorem isKeyBackendG_noNil {RO : IProp GF} (b : GoInterface) (View : Qp → Bucket → IProp GF)
     (RT WT NC : IProp GF) (PutOk : Bucket → Puts → GoString → GoString → Prop)
     (Del : GoString → IProp GF) (W Wi Dep : IProp GF) (Cmp : Prop) (P : IProp GF)
-    (HF : val → IProp GF) (Req : IProp GF → IProp GF → IProp GF)
+    (HF : val → IProp GF) (Req : IProp GF → (backend.Data → IProp GF) → IProp GF)
+    (Syn : backend.Data → IProp GF)
     (Rb : GMap GoString backend.BktData → IProp GF) (Bt : GoInterfaceOk → IProp GF)
     (SR SRh : IProp GF) (MW : backend.FkVals → backend.VData → IProp GF) (HN : DFrac → IProp GF) :
-    isKeyBackendG (GF := GF) b View RT WT NC PutOk Del W Wi Dep Cmp P HF Req Rb Bt SR SRh MW HN RO ⊢
-    isKeyBackendG b View RT WT NC PutOk Del W Wi Dep Cmp P HF Req Rb Bt SR SRh MW (RO := RO) := by
+    isKeyBackendG (GF := GF) b View RT WT NC PutOk Del W Wi Dep Cmp P HF Req Syn Rb Bt SR SRh MW HN RO ⊢
+    isKeyBackendG b View RT WT NC PutOk Del W Wi Dep Cmp P HF Req Syn Rb Bt SR SRh MW (RO := RO) := by
   iintro #H
   iunfold isKeyBackendG at H
   iunfold isKeyBackendG
@@ -2338,23 +2342,41 @@ theorem kbSRM_of_kbSR (kb : Option KBReal) : kbSR (GF := GF) kb ⊢ kbSRM kb := 
   · exact .rfl
   · iintro -; itrivial
 
-/-- **The real backend's commit requests** (D22 the stored-index window, 2026-10-23): a plain wand,
-or a request its hooks serve (`backend.commitReq`) for some batch-lock and hooks' resources of
-the backend. -/
-def bkReq (γB : backend.BNames) (P : backend.BParams) (b : Loc) (X Y : IProp GF) : IProp GF :=
-  iprop(□ (X -∗ Y) ∨ ∃ W Pk : IProp GF, backend.isBackend γB P W Pk b ∗
-    backend.commitReq γB P Pk b X Y)
+/-- **The real backend's commit requests** (D22 the stored-index window, 2026-10-23; d6 (3b) step 3: relational, the
+post at the data the commit commits): a plain wand into every `Y D`, or a request its hooks serve
+(`backend.commitReqD`) for some batch-lock and hooks' resources of the backend. -/
+def bkReq (γB : backend.BNames) (P : backend.BParams) (b : Loc) (X : IProp GF) (Y : backend.Data → IProp GF) :
+    IProp GF :=
+  iprop(□ (X -∗ ∀ D, Y D) ∨ ∃ W Pk : IProp GF, backend.isBackend γB P W Pk b ∗
+    backend.commitReqD γB P Pk b X Y)
 
-instance bkReq_persistent (γB : backend.BNames) (P : backend.BParams) (b : Loc) (X Y : IProp GF) :
-    Persistent (bkReq γB P b X Y) := by
+instance bkReq_persistent (γB : backend.BNames) (P : backend.BParams) (b : Loc) (X : IProp GF)
+    (Y : backend.Data → IProp GF) : Persistent (bkReq γB P b X Y) := by
   unfold bkReq; infer_instance
 
-/-- The commit requests `ForceCommit` serves in the instance `kb`: mvcc's assumed backend's
-are plain wands; the real backend's, `bkReq`. -/
-def kbReq (kb : Option KBReal) : IProp GF → IProp GF → IProp GF :=
+/-- (d6 (3b) step 3) **A request the backend's hooks serve is one of the real backend's** (`bkReq`'s right disjunct). -/
+theorem bkReq_of_commitReqD (γB : backend.BNames) (P : backend.BParams) (b : Loc) (W Pk X : IProp GF)
+    (Y : backend.Data → IProp GF) :
+    backend.isBackend (GF := GF) γB P W Pk b ∗ backend.commitReqD γB P Pk b X Y ⊢ bkReq γB P b X Y := by
+  unfold bkReq
+  iintro ⟨#Hbk, #Hrq⟩
+  iright
+  iexists W, Pk
+  iframe Hbk Hrq
+
+/-- The commit requests `ForceCommit` serves in the instance `kb`: mvcc's assumed backend's are plain wands (into
+every `Y D`); the real backend's, `bkReq`. -/
+def kbReq (kb : Option KBReal) : IProp GF → (backend.Data → IProp GF) → IProp GF :=
   match kb with
-  | none => fun X Y => iprop(□ (X -∗ Y))
+  | none => fun X Y => iprop(□ (X -∗ ∀ D, Y D))
   | some d => bkReq d.γB d.P d.be
+
+/-- (d6 (3b) step 3) **What `ForceCommit` says of the data it committed** in the instance `kb`: nothing of mvcc's
+assumed backend; of the real backend, `backend.bSynced` (plain mode, or the crash mode's sync output). -/
+def kbSyn (kb : Option KBReal) : backend.Data → IProp GF :=
+  match kb with
+  | none => fun _ => iprop(True)
+  | some d => backend.bSynced d.γB
 
 /-- The condition on a put in the instance `kb`. -/
 def kbPutOk (kb : Option KBReal) : Bucket → Puts → GoString → GoString → Prop :=
@@ -2393,41 +2415,56 @@ abbrev storeOpen (γ : StoreNames) : IProp GF := kbOpen γ.kb
 abbrev storeWT (γ : StoreNames) : IProp GF := kbWT γ.kb
 
 /-- The store's backend's commit requests (`kbReq`). -/
-abbrev storeReq (γ : StoreNames) : IProp GF → IProp GF → IProp GF := kbReq γ.kb
+abbrev storeReq (γ : StoreNames) : IProp GF → (backend.Data → IProp GF) → IProp GF := kbReq γ.kb
 
-instance kbReq_persistent (kb : Option KBReal) (X Y : IProp GF) :
+/-- The store's backend's synced data (`kbSyn`; d6 (3b) step 3). -/
+abbrev storeSyn (γ : StoreNames) : backend.Data → IProp GF := kbSyn γ.kb
+
+instance kbReq_persistent (kb : Option KBReal) (X : IProp GF) (Y : backend.Data → IProp GF) :
     Persistent (kbReq (GF := GF) kb X Y) := by
   unfold kbReq; cases kb <;> dsimp only <;> infer_instance
 
-/-- A plain wand is a request every instance serves. -/
-theorem storeReq_of_wand (γ : StoreNames) (X Y : IProp GF) :
-    □ (X -∗ Y) ⊢ storeReq (GF := GF) γ X Y := by
+instance kbSyn_persistent (kb : Option KBReal) (D : backend.Data) : Persistent (kbSyn (GF := GF) kb D) := by
+  unfold kbSyn; cases kb <;> dsimp only <;> infer_instance
+
+/-- A plain wand into every `Y D` is a request every instance serves. -/
+theorem storeReq_of_wandD (γ : StoreNames) (X : IProp GF) (Y : backend.Data → IProp GF) :
+    □ (X -∗ ∀ D, Y D) ⊢ storeReq (GF := GF) γ X Y := by
   unfold storeReq kbReq
   cases γ.kb with
   | none => iintro #H; iexact H
   | some d => unfold bkReq; iintro #H; ileft; iexact H
 
+/-- A plain wand is a request every instance serves, at the constant post (what the callers that ask nothing of a
+commit's data take). -/
+theorem storeReq_of_wand (γ : StoreNames) (X Y : IProp GF) :
+    □ (X -∗ Y) ⊢ storeReq (GF := GF) γ X (fun _ => Y) := by
+  iintro #H
+  iapply storeReq_of_wandD
+  iintro !> HX %D
+  iapply H $$ HX
+
 /-- No request. -/
-theorem storeReq_true (γ : StoreNames) : ⊢ storeReq (GF := GF) γ iprop(True) iprop(True) := by
+theorem storeReq_true (γ : StoreNames) : ⊢ storeReq (GF := GF) γ iprop(True) (fun _ => iprop(True)) := by
   iapply storeReq_of_wand
   iintro !> -
   itrivial
 
 /-- **A backend contract serving the store's requests serves plain wands** (`isKeyBackendG`'s
-default `Req`; D22 the stored-index window, 2026-10-23): what the callers that ask nothing of a
-commit take. -/
+default `Req` and `Syn`; D22 the stored-index window, 2026-10-23; d6 (3b) step 3: the synced data dropped): what the
+callers that ask nothing of a commit take. -/
 theorem isKeyBackendG_wand {RO : IProp GF} {b : GoInterface} {View : Qp → Bucket → IProp GF} {RT WT NC : IProp GF}
     {PutOk : Bucket → Puts → GoString → GoString → Prop} {Del : GoString → IProp GF}
     {W Wi Dep : IProp GF} {Cmp : Prop} {P : IProp GF} {HF : val → IProp GF} {γ : StoreNames}
     {Rb : GMap GoString backend.BktData → IProp GF} {Bt : GoInterfaceOk → IProp GF}
     {SR SRh : IProp GF} {MW : backend.FkVals → backend.VData → IProp GF} {HN : DFrac → IProp GF} :
-    isKeyBackendG (GF := GF) b View RT WT NC PutOk Del W Wi Dep Cmp P HF (storeReq γ) Rb Bt
+    isKeyBackendG (GF := GF) b View RT WT NC PutOk Del W Wi Dep Cmp P HF (storeReq γ) (storeSyn γ) Rb Bt
         SR SRh MW HN RO ⊢
       isKeyBackendG b View RT WT NC PutOk Del W Wi Dep Cmp P HF (Rb := Rb) (Bt := Bt) (SR := SR)
         (SRh := SRh) (MW := MW) (RO := RO) := by
   iintro #H
-  ihave #H := isKeyBackendG_noNil (RO := RO) b View RT WT NC PutOk Del W Wi Dep Cmp P HF (storeReq γ) Rb Bt
-    SR SRh MW HN $$ H
+  ihave #H := isKeyBackendG_noNil (RO := RO) b View RT WT NC PutOk Del W Wi Dep Cmp P HF (storeReq γ) (storeSyn γ)
+    Rb Bt SR SRh MW HN $$ H
   unfold isKeyBackendG
   icases H with ⟨%bi, %Hbi, #H1, #H2, #H3, #HFc, #H5, #H6, #Hwk, #H7⟩
   iexists bi
@@ -2435,11 +2472,16 @@ theorem isKeyBackendG_wand {RO : IProp GF} {b : GoInterface} {View : Qp → Buck
   isplitr
   · ipureintro; exact Hbi
   iintro !> %X %Y %Φ !> ⟨Hrt, Hwt, HX, #Hw⟩ HΦ
-  iapply HFc $$ %X %Y [Hrt Hwt HX] HΦ
-  iframe Hrt Hwt HX
-  iapply storeReq_of_wand
-  iintro !>
-  iexact Hw
+  iapply HFc $$ %X %Y [Hrt Hwt HX]
+  · iframe Hrt Hwt HX
+    iapply storeReq_of_wandD
+    iexact Hw
+  inext
+  iintro ⟨Hrt, %D, HY, -⟩
+  iapply HΦ
+  iframe Hrt
+  iexists D
+  iframe HY
 
 /-- The store's condition on its backend's puts (`kbPutOk`). -/
 abbrev storePutOk (γ : StoreNames) : Bucket → Puts → GoString → GoString → Prop := kbPutOk γ.kb
@@ -3908,11 +3950,11 @@ theorem isKeyBackendG_cmpOn (b : GoInterface) (s : Loc) (γ : StoreNames) (Dep P
     (HF : val → IProp GF) (h : storeCmp γ) :
     isKeyBackendG (GF := GF) b (bucketView γ) (storeRT γ) (storeWT γ) iprop(False)
       (storePutOk γ) (delKey γ)
-      (storeW s γ) (kbWi γ.kb) Dep (storeCmp γ) P HF (storeReq γ) (storeRb γ) (storeBt γ)
+      (storeW s γ) (kbWi γ.kb) Dep (storeCmp γ) P HF (storeReq γ) (storeSyn γ) (storeRb γ) (storeBt γ)
       (kbSR γ.kb) (kbSRh γ.kb) (kbMWv γ.kb γ.bucket) (kbHookNilAt γ.kb) (storeOpen γ) ⊢
     isKeyBackendG b (bucketView γ) (storeRT γ) (storeWT γ) iprop(False)
       (storePutOk γ) (delKey γ)
-      (storeW s γ) (kbWi γ.kb) Dep True P HF (storeReq γ) (storeRb γ) (storeBt γ)
+      (storeW s γ) (kbWi γ.kb) Dep True P HF (storeReq γ) (storeSyn γ) (storeRb γ) (storeBt γ)
       (kbSR γ.kb) (kbSRh γ.kb) (kbMWv γ.kb γ.bucket) (kbHookNilAt γ.kb) (storeOpen γ) := by
   rw [eq_true h]
 
@@ -4707,7 +4749,7 @@ def physOk (s : Loc) (γ : StoreNames) (o : StoreObjs) : IProp GF :=
     "#Hhook" ∷ hookP γ Ph ∗
     "#Hbk" ∷ isKeyBackendG o.b (bucketView γ) (storeRT γ) (storeWT γ) iprop(False)
       (storePutOk γ) (delKey γ)
-      (storeW s γ) (kbWi γ.kb) Dep (storeCmp γ) Ph (hookFn γ) (storeReq γ) (storeRb γ) (storeBt γ)
+      (storeW s γ) (kbWi γ.kb) Dep (storeCmp γ) Ph (hookFn γ) (storeReq γ) (storeSyn γ) (storeRb γ) (storeBt γ)
       (kbSR γ.kb) (kbSRh γ.kb) (kbMWv γ.kb γ.bucket) (kbHookNilAt γ.kb) (storeOpen γ) ∗
     "#Hdep" ∷ □ Dep ∗
     "#Hti" ∷ isTreeIndex o.ti γ.idx ∗
@@ -5400,7 +5442,7 @@ with some deposit witness. -/
 def storeBackend (b : GoInterface) (s : Loc) (γ : StoreNames) (P : IProp GF) : IProp GF :=
   iprop(∃ Dep : IProp GF, isKeyBackendG b (bucketView γ) (storeRT γ) (storeWT γ)
     (kbNoCmpF γ.kb γ.bucket) (storePutOk γ)
-    (delKey γ) (storeW s γ) (kbWi γ.kb) Dep (storeCmp γ) P (hookFn γ) (storeReq γ) (storeRb γ) (storeBt γ)
+    (delKey γ) (storeW s γ) (kbWi γ.kb) Dep (storeCmp γ) P (hookFn γ) (storeReq γ) (storeSyn γ) (storeRb γ) (storeBt γ)
     (kbSR γ.kb) (kbSRh γ.kb) (kbMWv γ.kb γ.bucket) (kbHookNilAt γ.kb) (storeOpen γ))
 
 instance storeBackend_persistent (b : GoInterface) (s : Loc) (γ : StoreNames) (P : IProp GF) :
@@ -5415,7 +5457,7 @@ backend's batch transaction, so it has no witness of its own. -/
 def storeBackendT (b : GoInterface) (s : Loc) (γ : StoreNames) (P : IProp GF) : IProp GF :=
   isKeyBackendG b (bucketView γ) (storeRT γ) (storeWT γ) (kbNoCmpF γ.kb γ.bucket) (storePutOk γ)
     (delKey γ) (storeW s γ)
-    (kbWi γ.kb) iprop(True) (storeCmp γ) P (hookFn γ) (storeReq γ) (storeRb γ) (storeBt γ)
+    (kbWi γ.kb) iprop(True) (storeCmp γ) P (hookFn γ) (storeReq γ) (storeSyn γ) (storeRb γ) (storeBt γ)
     (kbSR γ.kb) (kbSRh γ.kb) (kbMWv γ.kb γ.bucket) (kbHookNilAt γ.kb) (storeOpen γ)
 
 instance storeBackendT_persistent (b : GoInterface) (s : Loc) (γ : StoreNames) (P : IProp GF) :

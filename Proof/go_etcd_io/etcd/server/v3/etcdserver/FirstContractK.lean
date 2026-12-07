@@ -76,13 +76,14 @@ variable [sem : go.Semantics]
 
 /-- **The mode of a first start's backend open** (the draft's F2), over the file `i0` the open names or creates: the
 caller's payload `KB` (timeless), certificate `IC` saved at `gic`, and crashed-side token's name `γt`. -/
-def srvFirstMd (KB : Data → Data → IProp GF) (hKB : ∀ Dl Dn, Timeless (KB Dl Dn)) (IC : Data → IProp GF)
-    (gic γt : GName) (i0 : Fs.Ino) : BMode HasLC.hasLC GF :=
-  .crash i0 KB IC gic γt rfl hKB
+def srvFirstMd (KB : Data → Data → IProp GF) (hKB : ∀ Dl Dn, Timeless (KB Dl Dn)) (IC : Data → Data → IProp GF)
+    (Out : Data → IProp GF)
+    (gic gout γt : GName) (i0 : Fs.Ino) : BMode HasLC.hasLC GF :=
+  .crash i0 KB IC Out gic gout γt rfl hKB
 
 theorem srvFirstMd_tagOf (KB : Data → Data → IProp GF) (hKB : ∀ Dl Dn, Timeless (KB Dl Dn))
-    (IC : Data → IProp GF) (gic γt : GName) (i0 : Fs.Ino) :
-    (srvFirstMd KB hKB IC gic γt i0).tagOf = some i0 := rfl
+    (IC : Data → Data → IProp GF) (Out : Data → IProp GF) (gic gout γt : GName) (i0 : Fs.Ino) :
+    (srvFirstMd KB hKB IC Out gic gout γt i0).tagOf = some i0 := rfl
 
 variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
 
@@ -91,10 +92,10 @@ commit invariant over the file `k.i0` at the caller's mode, the token of its cra
 `db` of the snapshot directory `k.J` (`bkImage.srvDbName`) are the slot's open backend keep `Kb k`. (dist/crash: `Kb :=
 bkImage.KeepB L`, whose body this is, once its payload is `srvKBF`, whose fields `srvKPayEq` fixes.) -/
 def srvOpenKbLaw (Kb : SrvKN GF → IProp GF) (kp : SrvKN GF) (KB : Data → Data → IProp GF)
-    (IC : Data → IProp GF) (gic γt : GName) : IProp GF :=
+    (IC : Data → Data → IProp GF) (Out : Data → IProp GF) (gic gout γt : GName) : IProp GF :=
   iprop(□ ∀ (k : SrvKN GF) (γB : BNames) (P : BParams) (W Pk : IProp GF),
     ⌜srvKPayEq k kp ∧ γB.db = k.γb⌝ -∗
-    cmtInvKc γB P W Pk k.i0 KB IC gic γt -∗ token γt -∗ £ 1 -∗ bkImage.srvDbName k -∗ Kb k)
+    cmtInvKc γB P W Pk k.i0 KB IC Out gic gout γt -∗ token γt -∗ £ 1 -∗ bkImage.srvDbName k -∗ Kb k)
 
 /-- (O2) **The keep across `wal.Create`'s handle**: the witness's WAL handle replaced by the created WAL's, over the
 same area (`h.toWalA = k.h.toWalA`), with its cluster id, keeps the keep. (dist/crash: `KeepB` reads `k.h` only through
@@ -139,7 +140,7 @@ def bootstrapContractK (R : IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.Se
   iprop(□ ∀ (Lk : TLink GF) (Ir : backend.BNames → IProp GF)
       -- the snapshot directory's map, the caller's witness, the open's mode and the payload's initial resource
       (γd : GName) (kp : SrvKN GF) (KB : Data → Data → IProp GF) (hKB : ∀ Dl Dn, Timeless (KB Dl Dn))
-      (IC : Data → IProp GF) (gic γt : GName) (Ki : IProp GF),
+      (IC : Data → Data → IProp GF) (Out : Data → IProp GF) (gic gout γt : GName) (Ki : IProp GF),
     ⌜γ.snapLoc id = some γd ∧ ∀ k : SrvKN GF, srvKPayEq k kp → ∀ ph, kr ph k⌝ -∗
     ({{ R ∗ ⌜bootCfgOk cfg ∧ bootCfgFresh cfg U ∧ N + 7 + bootWB ≤ backend.wbInit ∧ storage.dbOpensOk⌝ ∗
         zapLoggerOk cfg.Logger' ∗
@@ -156,10 +157,11 @@ def bootstrapContractK (R : IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.Se
         dghostVar kp.γc (DFrac.own 1) (none : Option SrvOpenKeyT) ∗ Ki ∗
         -- the crash-mode open: the payload's step law, the saved certificate predicate, the certificate law at every
         -- inode the open names or creates
-        kbStepI KB IC ∗ savedPredOwn gic DFrac.discard IC ∗
-        □ (∀ i0 : Fs.Ino, bootIcLaw γ.cl (bootP (storage.openLimit cfg)) (srvFirstMd KB hKB IC gic γt i0)) ∗
+        kbStepI KB IC ∗ kbSyncI KB Out ∗ savedPredOwn gic DFrac.discard (fun p : Data × Data => IC p.1 p.2) ∗
+        savedPredOwn gout DFrac.discard Out ∗
+        □ (∀ i0 : Fs.Ino, bootIcLaw γ.cl (bootP (storage.openLimit cfg)) (srvFirstMd KB hKB IC Out gic gout γt i0)) ∗
         -- the caller's laws
-        srvPreImgLaw KB Ki ∗ srvOpenKbLaw (KbL L) kp KB IC gic γt ∗ srvRehandleKbLaw (KbL L) ∗
+        srvPreImgLaw KB Ki ∗ srvOpenKbLaw (KbL L) kp KB IC Out gic gout γt ∗ srvRehandleKbLaw (KbL L) ∗
         srvTermPos γ.cl ∗
         Lk.B ∗ (∀ γB : backend.BNames, Ir γB) }}
       (App (Val (@! bootstrap)) (Val #cfg))
@@ -171,7 +173,7 @@ def bootstrapContractK (R : IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.Se
             bootOkK cfg γ id ctxs N dir b (some k.i0) (Lk := Lk) (Ir := Ir) (hw := some h) ∗
             -- the open's commit invariant at the caller's mode (the boot window's commits move its payload)
             (∃ (γB : BNames) (P : BParams) (W Pk : IProp GF),
-              ⌜γB.db = k.γb⌝ ∗ cmtInvKc γB P W Pk k.i0 KB IC gic γt) ∗
+              ⌜γB.db = k.γb⌝ ∗ cmtInvKc γB P W Pk k.i0 KB IC Out gic gout γt) ∗
             -- (T2, Q3) `γc` shot at `wal.Create`'s step, recording the witness's open-fixed key
             dghostVar kp.γc DFrac.discard (some (srvOpenKey k)) ∗
             srvKeepPh γph (1 : Qp).half (.first false false true)) }}))
