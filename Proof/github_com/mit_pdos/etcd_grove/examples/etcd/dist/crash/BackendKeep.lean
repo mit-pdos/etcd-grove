@@ -104,11 +104,8 @@ theorem srvKB_at [HeapGS HasLC.hasLC GF] (k : SrvKN GF) (Dl Dn D : Data) (hD : D
     · iexists c; iframe Ha; ipureintro; omega
     · iexists γf, f; iframe Hfa; ipureintro; exact ⟨hsd, by omega⟩
 
-/-- (hF0e, #84 7467838421 T1) **`CreateMetaBucket`'s data, or none**: what a first start's backend commits from its
-open to `wal.Create`'s success (`bootstrap.go:103`→`:233`; the pre-commit hook writes nothing at index 0, defrag is
-off). -/
-def bkPreImage (D : Data) : Prop :=
-  D = ∅ ∨ D = (∅ : Data).insert go_etcd_io.etcd.server.v3.storage.schema.metaName ∅
+-- (hNS H3, 2026-12-07) `bkPreImage` moved down to etcdserver's `BootLeft.lean` (the first-start contract's law (O3)
+-- names it), name and body unchanged.
 
 /-- (hF0e, #84 7467838421 T1) **A first start's data from `wal.Create` to the first image**: consistent index 0. -/
 def bkBootData (D : Data) : Prop := metaIdxOf D = W64 0
@@ -145,13 +142,8 @@ theorem srvKBF_at [HeapGS HasLC.hasLC GF] (k : SrvKN GF) (Dl Dn D : Data) (hD : 
     · exact ⟨hb.1, hb.1⟩
     · exact ⟨hb.2, hb.2⟩
 
-/-- **The name `db` of the snapshot directory `k.J` names the backend file `k.i0`, across a crash**: the name's
-claim and its crash promise at the claim's history (`fileAtCrashF`'s rows at `durNamed`), with the shared mode's
-invariant on the run's roots (`nameCrash_crash` opens it; K-5) and the program's file-system instances (`srvKNOk`'s
-`theFs` fact: the new generation's `fileHolds` is at them; K-5). -/
-def srvDbName [HeapGS HasLC.hasLC GF] (k : SrvKN GF) : IProp GF :=
-  iprop(⌜∃ c, theFs GF = some c⌝ ∗ osSharedInv k.h.R ∗
-    ∃ h : NamesH, osNames k.J (.only [go!"db"]) (DFrac.own 1) h ∗ nameCrash h k.J go!"db" (durNamed k.i0))
+-- (hNS H3, 2026-12-07) `srvDbName` moved down to etcdserver's `SrvKeep.lean` (the first-start contract's law (O1)
+-- names it), name and body unchanged.
 
 /-- **The closed backend keep** at generation `L`: the durable file at `k.Dn`, the payload at `(k.Dn, k.Dn)`, the
 name `db`. -/

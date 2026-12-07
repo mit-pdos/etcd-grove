@@ -370,6 +370,18 @@ def srvKeepAt (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GName) (Sr : Raft
 
 def srvKeepN : Namespace := nroot.@"srvKeep"
 
+namespace bkImage
+
+/-- **The name `db` of the snapshot directory `k.J` names the backend file `k.i0`, across a crash** (hNS H3, 2026-12-07: moved down here from dist/crash's `BackendKeep.lean`, for the first-start contract's law (O1); name and body unchanged): the name's
+claim and its crash promise at the claim's history (`fileAtCrashF`'s rows at `durNamed`), with the shared mode's
+invariant on the run's roots (`nameCrash_crash` opens it; K-5) and the program's file-system instances (`srvKNOk`'s
+`theFs` fact: the new generation's `fileHolds` is at them; K-5). -/
+def srvDbName (k : SrvKN GF) : IProp GF :=
+  iprop(⌜∃ c, theFs GF = some c⌝ ∗ osSharedInv k.h.R ∗
+    ∃ h : NamesH, osNames k.J (.only [go!"db"]) (DFrac.own 1) h ∗ nameCrash h k.J go!"db" (durNamed k.i0))
+
+end bkImage
+
 end keepDefs
 
 section slot
