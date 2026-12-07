@@ -13,8 +13,9 @@ directory's whole call permission, the key token's half, `γs`'s other half), `s
 address's protocols, then the accept loop: each connection (`accept_rdl_au`: `acceptedS`) is served by a
 `serve` goroutine on the thread token its `go` statement gives it (`wp_fork_tok_body`).
 
-Two facts no spec or law gives are isolated as gap lemmas (`gap_dirRoot`, `gap_tmpFits`), see their
-docstrings.
+The directory is a root of the shared tree (`srvBoot`'s `⌜(dir, sn.dir) ∈ R⌝`), so its path is free at any
+fraction (`Fs.osPathS_root`) for `s.mu`'s and `s.snapMu`'s shares. One fact no spec or law gives is isolated
+as a gap lemma (`gap_tmpFits`), see its docstring.
 -/
 module
 
@@ -172,27 +173,14 @@ private theorem srvMuR_fractional (s : Loc) (g : Nat) (sn : SrvNames) (R : Fs.Ro
     · iapply (Fs.osPathS_frac R dir p q sn.dir).2
       iframe
 
-/-- **Gap (a premise `Server.spec` lacks): the server's directory is a root of the shared tree.** `s.mu`'s
-resource holds the directory's path at the whole fraction (`srvMuR … 1`, what `init_RWMutex` takes) and
-`s.snapMu`'s another share of it (`snapRes`'s `osPathS R dir (own qd) j`), while `Open` takes a third (at
-`srvBoot`'s `dq`); a path with components holds a fraction of each component's claim (`osSpine`), so the three
-fit only if the path has no components: `dir` is a root of `R`, whose path is free at any fraction
-(`Fs.osPathS_root`). True of the deployment: W4 starts the server at a root directory (`srvGen`'s
-`⌜(dir, sn.dir) ∈ R⌝`, `Start.lean`, which `srvCrash.law` keeps), but `srvBoot` (`Server.spec`'s pre) does not
-carry it. Proposed fix: `srvBoot sn dir` gains `⌜(dir, sn.dir) ∈ R⌝` beside its `osPathS R dir dq sn.dir`
-(both `srvGen0_alloc` and `srvCrash_law_holds` have it: the roots are the same `R`, and `sn'.dir = sn.dir`);
-or `srvMuR`'s and `snapRes`'s path shares are made to fit in one (e.g. `srvMuR` at `q * ½`). -/
-private theorem gap_dirRoot (R : Fs.Roots) (dir : GoString) (dq : DFrac) (j : Fs.Ino) :
-    Fs.osSharedInv (L := hG.goose_localGS) R ∗ Fs.osPathS (L := hG.goose_localGS) R dir dq j ⊢
-      ⌜(dir, j) ∈ R⌝ := sorry
-
 /-- **Gap (a premise `Server.spec` lacks): `d.Dir/db.tmp` fits** (`Fs.PathFits`): `srvMu`'s conjunct, which
 `server.defrag`'s path calls need (R2 of the defrag spec: "a premise of `srvMu`, which `Server` must discharge: a
 statement question with Upamanyu", `server__defrag.lean`). Nothing `Server` runs checks the length of `d.Dir`
 (`WellFormed` checks only the address; `Open`'s success gives no `PathFits`), so it holds only of a deployment
 whose directory is short enough (`d.Dir` of at most `4096 - 8` bytes, no component over 255 bytes). Proposed
-fix: `Server.spec` takes `Fs.PathFits (Fs.child d.Dir' tmpName)` as a pure premise (beside `Fs.FsNoErr`), which
-the top level discharges from the deployment's fixed directory. -/
+fix: `Server.spec` takes `Fs.PathFits (Fs.child d.Dir' tmpName)` as a pure premise (beside `Fs.FsNoErr`); but the
+top level cannot discharge it as stated (`bbolt_etcd_robust.spec` quantifies over every `d`, and a root's path has no
+length bound, `RootForm`): open, with coordinator-E (#88 7470293265). -/
 private theorem gap_tmpFits (d : EDeployment) : Fs.PathFits (Fs.child d.Dir' tmpName) := sorry
 
 end helpers2
@@ -236,7 +224,7 @@ theorem Server.wp_proof
   icases Haddr with (%Hf | #Ha)
   · simp at Hf
   unfold srvBoot
-  icases Hboot with ⟨%evs, %h, %R, %dq, %hs, %ht, Hcell, #Hosi, #Hsi, Hpath, Hperm, Hdbc, Hsn, Hsdc, Htm,
+  icases Hboot with ⟨%evs, %h, %R, %dq, %hs, %ht, Hcell, #Hosi, #Hsi, Hpath, %hroot, Hperm, Hdbc, Hsn, Hsdc, Htm,
     Htdc, Hkey⟩
   iapply (wp_ncfupd _ _ (by rfl))
   unfold ncfupd
@@ -298,7 +286,6 @@ theorem Server.wp_proof
   icases Hst with ⟨dir, mu, db, snapMu, -⟩
   -- the server `s` (`«$r0_ptr»`): `s.dir` read-only, the locks and their resources
   ipersist dir
-  icases gap_dirRoot R d.Dir' dq sn.dir $$ [$Hsi $Hpath] with %hroot
   iapply fupd_wp
   imod Fs.osPathS_root (E := ⊤) R d.Dir' sn.dir (DFrac.own 1) hroot CoPset.subseteq_top $$ Hsi with Hp1
   imod Fs.osPathS_root (E := ⊤) R d.Dir' sn.dir (DFrac.own 1) hroot CoPset.subseteq_top $$ Hsi with Hp2

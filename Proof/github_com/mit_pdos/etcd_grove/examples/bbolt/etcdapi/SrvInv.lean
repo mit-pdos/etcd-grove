@@ -357,7 +357,7 @@ def srvInv (g : Nat) (sn : SrvNames) : IProp GF :=
 def srvCtx (g : Nat) (sn : SrvNames) : IProp GF := inv srvN (srvInv (GF := GF) g sn)
 
 /-- **The server's start, its thread's part** (`Server`'s pre): its half of the cell at the boot,
-the directory `dir` (inode `sn.dir`: its path, the **whole** call permission of its key, OsFs's
+the directory `dir` (inode `sn.dir`, a root of the shared tree's roots `R`: its path, the **whole** call permission of its key, OsFs's
 invariants), the other half of the claim on `db` (`Open.spec`'s `osCrOwn (some ½)`), the whole claims on
 `snap` and `db.tmp`, each with the claim on the directory it holds, if any (for `s.snapMu` and defragmentation), and the
 generation's whole key token (`sn.key` at `false`: `Server` puts half and the call permission in `keyInv`,
@@ -366,7 +366,7 @@ def srvBoot (sn : SrvNames) (dir : GoString) : IProp GF :=
   iprop(∃ (evs : List Ev) (h : Fs.NamesH) (R : Fs.Roots) (dq : DFrac)
       (hs ht : Fs.NamesH),
     srvCell sn (1 : Qp).half (.boot evs h) ∗ Fs.osInv ∗ Fs.osSharedInv R ∗
-    Fs.osPathS R dir dq sn.dir ∗ Fs.osCallPerm (Fs.callKey R dir) 1 ∗ dbClaim sn.dir h ∗
+    Fs.osPathS R dir dq sn.dir ∗ ⌜(dir, sn.dir) ∈ R⌝ ∗ Fs.osCallPerm (Fs.callKey R dir) 1 ∗ dbClaim sn.dir h ∗
     Fs.osNames sn.dir (.only [snapName]) (DFrac.own 1) hs ∗ snapDirClaim hs ∗
     Fs.osNames sn.dir (.only [tmpName]) (DFrac.own 1) ht ∗ tmpDirClaim ht ∗ ghostVar sn.key (1 : Qp) false)
 

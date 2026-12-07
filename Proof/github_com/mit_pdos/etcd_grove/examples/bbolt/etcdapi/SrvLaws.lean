@@ -2155,6 +2155,8 @@ theorem srvCrash_law_holds : srvCrash.law (GF := GF) := by
     iframe Hosi' Hsh' Hcp Hsn Htm Hsd Htd Hkey
     isplitr
     · iapply osPathS_root L' R dir dq sn.dir hR hroot
+    isplitr
+    · ipureintro; exact hroot
     unfold dbClaim; iexact Hdb2
   isplitl [Hd]
   · unfold srvDead; iexact Hd
