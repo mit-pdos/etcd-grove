@@ -163,7 +163,9 @@ def srvMemberDir (κ : SrvCustody GF) (γ : SrvRaft) (ρ : ReqNames) (id : w64) 
         srvCrashImageAt γ w.ρo id dd w.S w.σ w.i w.A w.D w.mb w.M)
   | .gen X L γph γt kr KbL KbcL, .fresh ctxs =>
       letI := X.ext; letI := X.semOk; letI := X.has
-      iprop(∃ γd : GName, ⌜kr = srvKeyF ρ ∧ γ.snapLoc id = some γd⌝ ∗
+      iprop(∃ γd γc γi : GName, ⌜kr = srvKeyF ρ γc γi ∧ γ.snapLoc id = some γd⌝ ∗
+        -- (hNS H3, 2026-12-07) T3's one-shots, pending, their names the key's (allocated with the slot)
+        dghostVar γc (DFrac.own 1) (none : Option SrvOpenKeyT) ∗ dghostVar γi (DFrac.own 1) false ∗
         ((walAreaFreshK (srvWalDirOf dd) ∗ dataAreaLeftK dd false) ∨
          (walAreaBlankK (srvWalDirOf dd) ∗ dataAreaLeftK dd true) ∨
          (walAreaUnnamedK (srvWalDirOf dd) ∗ dataAreaLeftK dd false)) ∗ (∃ x, nodeVacantA γ.cl id x) ∗

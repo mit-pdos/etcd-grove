@@ -353,16 +353,19 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
           -- `srvCrashImage_splitK` then `srvKeepRestart_alloc` at the key `srvKeyR ρo γm D`, `srvKeyR_at`), the
           -- slot closed at its booted arm (`£ 1 ∗ token γb`), then `hNSF`/`hNSC` at the arm and `isServerBuiltC_of_gapK`
           icases Hb with (⟨%ρ, %E₀, %Φs, %r, %Hkc, Hmb, Hwb⟩ | Hb)
-          · -- (P4-22, P4-24) a first start: the keep slot at `.first false false false`, the key `srvKeyF ρ`
+          · -- (P4-22, P4-24) a first start: the keep slot at `.first false false false`, the key `srvKeyF ρ γc γi`
             iunfold etcdstart.memberBoot at Hmb
             icases Hmb with ⟨%Hρb, %Hnsn, ⟨Hnb, Hrs, Hv⟩, #Hsrl, #Hidc, #Hpfxi, #Hidk, #HNZ0, #Hpmint, #Hrdctx,
               Hids, Hwtok, Hidx, Hcokm, Hrev, Hnk, #Hkvinv, Hreg, %γd, %Hsloc, Hsdir⟩
             icases (lc_split (n := 2) (m := 3)).1 $$ Hlc3 with ⟨Hlc2, Hlr⟩
             icases (lc_split (n := 2) (m := 1)).1 $$ Hlr with ⟨-, Hl1⟩
+            -- (hNS H3, 2026-12-07) T3's one-shots, pending, their names the key's (`srvKeyF ρ γc γi`)
+            imod (dghostVar_alloc (GF := etcdDistGF) (none : Option SrvOpenKeyT)) with ⟨%γc, Hγc⟩
+            imod (dghostVar_alloc (GF := etcdDistGF) false) with ⟨%γi, Hγi⟩
             imod (srvKeepFirst_alloc (memberCfgD d i) { (memberClD c d boot).γ with reg := r } (memberIdD d i) γd
               (memberCrash.memberKbOf (memberIdD d i) KeepB ⟨fl, lctx, nh, gs, th, cr⟩)
               (memberCrash.memberKbcOf (memberIdD d i) KeepBc ⟨fl, lctx, nh, gs, th, cr⟩)
-              (srvKeyF ρ) (⊤ \ ↑memberCrash.memberGenN)) $$ [Hlc2 Hwb Hrs Hv Hsdir]
+              (srvKeyF ρ γc γi) (⊤ \ ↑memberCrash.memberGenN)) $$ [Hlc2 Hwb Hrs Hv Hsdir]
               with ⟨Hwbk, Hva, %γph, %γt, #Hkinv, Hph, Htkt⟩
             · iframe
             -- (B4 S8) the member's facts for the generation slot's booted arm (`memberSlotIds`)
@@ -383,9 +386,9 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
             imod Hclose $$ [Hl1 Htkb Htkt] with -
             · inext; iright; ileft
               iframe Hl1 Htkb
-              iexists r, γd, RaftState.init, srvKeyF ρ, γph, γt
+              iexists r, γd, RaftState.init, srvKeyF ρ γc γi, γph, γt
               iframe Hkinv Htkt Hsids
-              ipureintro; exact memberCrash.memberKrOk_keyF Hkc
+              ipureintro; exact memberCrash.memberKrOk_keyF γc γi Hkc
             imodintro
             iframe Hnc
             -- a fresh lessor name and its slot (lessor option (3); P4-33: in the first start's arm only)
@@ -405,7 +408,7 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
             ihave #Hbp := bootPremiseDistK_of_firstK wpBD (2 ^ 48 - 1)
                 (distPs d) (LogEntry.toEntries boot 0) (distCtxs d) (dirD d) d.token (gmOf m).Name'
                 (urlsN (gmsD d) (gmOf m)) (memberIdD d i) ⟨inferInstance, inferInstance, inferInstance⟩
-                ⟨fl, lctx, nh, gs, th, cr⟩ γph γt (srvKeyF ρ)
+                ⟨fl, lctx, nh, gs, th, cr⟩ γph γt (srvKeyF ρ γc γi)
                 (memberCrash.memberKbOf (memberIdD d i) KeepB) (memberCrash.memberKbcOf (memberIdD d i) KeepBc)
                 Hfips Hidr HU ⟨boot, Hbf.boot, rfl⟩ $$ Pesrv
             -- (P4-26) the configuration: member `i`'s, auth off (as `MainLogger.wp_proof`)
@@ -493,10 +496,10 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
             -- (P4-31) the law at the ambient instance `hG` (`atCtx ⟨fl, lctx, …⟩` is it only up to unfolding, which the
             -- precondition's `isPkgInit` against `Pesrv` does not finish)
             have hNSa : NewServer.arm.law (GF := etcdDistGF) (hG := hG)
-                (.gen ⟨inferInstance, inferInstance, inferInstance⟩ ⟨fl, lctx, nh, gs, th, cr⟩ γph γt (srvKeyF ρ)
+                (.gen ⟨inferInstance, inferInstance, inferInstance⟩ ⟨fl, lctx, nh, gs, th, cr⟩ γph γt (srvKeyF ρ γc γi)
                   (memberCrash.memberKbOf (memberIdD d i) KeepB) (memberCrash.memberKbcOf (memberIdD d i) KeepBc))
                 (.fresh (distCtxs d)) :=
-              hNSF ⟨fl, lctx, nh, gs, th, cr⟩ γph γt (srvKeyF ρ) (distCtxs d)
+              hNSF ⟨fl, lctx, nh, gs, th, cr⟩ γph γt (srvKeyF ρ γc γi) (distCtxs d)
             (try wp_auto)
             -- (P4-29) back to the hypotheses' form of the configuration (`wp_auto` reduced `configOf`'s fields):
             -- at the reduced form, `wp_apply`'s unification with the spec runs out of memory
@@ -531,7 +534,7 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
                       Retention' := (configOf d m cl).Retention', SnapCount' := (configOf d m cl).SnapCount',
                       CatchUp' := (configOf d m cl).CatchUp', Auth' := false } lg cluster pu cu
                     (interface.mkOk go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty.PointerType #fgp) = cfgv at wpNS2 ⊢
-            iapply wpNS2 $$ [Htok Hnb Hids Hwtok Hidx Hcokm Hrev Hnk Hreg Hwa Hva Hph Hlh Hls Hγa]
+            iapply wpNS2 $$ [Htok Hnb Hids Hwtok Hidx Hcokm Hrev Hnk Hreg Hwa Hva Hph Hlh Hls Hγa Hγc Hγi]
             · iunfold bootPremiseDistK at Hbp
               subst hcfgv
               -- (P4-30) framed one by one (a bare `iframe` on this context does not finish); the bundles by their
@@ -587,11 +590,15 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
               isplitl [Htok]
               · iexact Htok
               -- the data directory held by the generation's keep slot (`srvMemberDir (gen …) (fresh _)`)
-              isplitl [Hwa Hva Hph Hnb Hreg]
+              isplitl [Hwa Hva Hph Hnb Hreg Hγc Hγi]
               · simp only [srvMemberDir]
-                iexists γd
+                iexists γd, γc, γi
                 isplitr
                 · ipureintro; exact ⟨trivial, Hsloc⟩
+                isplitl [Hγc]
+                · iexact Hγc
+                isplitl [Hγi]
+                · iexact Hγi
                 isplitl [Hwa]
                 · iExactEq Hwa; rfl
                 isplitl [Hva]

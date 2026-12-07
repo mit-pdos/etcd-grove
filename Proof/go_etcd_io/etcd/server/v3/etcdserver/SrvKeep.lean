@@ -300,8 +300,10 @@ def srvKeepPh (γph : GName) (q : Qp) (ph : SrvKeepPh) : IProp GF := ghostVar γ
 the generation, so the specs tie the slot's pieces to their binders without a ghost variable over `SrvKN`. -/
 abbrev SrvKeepKey (GF : BundledGFunctors) := SrvKeepPh → SrvKN GF → Prop
 
-/-- **A first start's key**: the pieces are this run's (`k.ρo = ρ`). -/
-def srvKeyF (ρ : ReqNames) : SrvKeepKey GF := fun _ k => k.ρo = ρ
+/-- **A first start's key**: the pieces are this run's (`k.ρo = ρ`), (hNS H3, 2026-12-07; etcd-grove-03 #84 7469658628)
+with T3's one-shots the names `γc`, `γi` allocated with the slot (pending; `srvMemberDir (gen, fresh)` carries them),
+so that the arm's and the slot's one-shots are the same. -/
+def srvKeyF (ρ : ReqNames) (γc γi : GName) : SrvKeepKey GF := fun _ k => k.ρo = ρ ∧ k.γc = γc ∧ k.γi = γi
 
 /-- **A restart's key**: the names the boot allocated from the image: the removal counter `γm` and the image's
 writer `ρo`. While the backend is closed and not yet opened (`.restart _ false`), its file is at the image's data
