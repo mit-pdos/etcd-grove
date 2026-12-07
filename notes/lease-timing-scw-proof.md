@@ -202,14 +202,59 @@ WriterOp`, from the methods' specs. Each takes `tok` and `upd i Φ`, and returns
    (`Code/go_etcd_io/etcd/client/v3.toml`) names neither `Client.KeepAliveOnce` (so there is no
    `ptr_KeepAliveOnce_unfold`) nor `lessor.KeepAliveOnce` (so it has no body). `renew`'s proof needs the first; the
    law's proof (server side) needs the second.
-4. **Lease-id uniqueness.** `grantPromise.law` mints `revokeTok Γ m.id` on every success, so two successes with one id
-   would give two exclusive tokens. The KV model's `leaseGrantOk` only asks that the id not be live (`id ∉ lt.ids`), so
-   a revoked id may be granted again. The server side must show that no id is granted twice in a run (etcd's
-   `reqIDGen`: a member prefix and a time-based counter; no client of a T deployment asks for an explicit id). R2's "no
-   unknown-outcome write guarded by `L` while owned" rests on the same fact: a stale owner's
-   `If LeaseValue(own/k) = L` write could otherwise apply under a later owner of the same id.
-5. `ctx()` (`context.WithTimeout(Background, RequestTimeout)`) needs a spec (as `client.wp_WithTimeout_bg`, with its
-   `errors.AsTarget` premise), and `levelTok 0` is threaded through every client call.
+4. **Lease-id uniqueness** (superseded in part, 2026-12-07 phase 2: see "Per-grant rights" below). Minting is now
+   per grant, so sound with ids granted again; what remains is the re-grant hazard of the id-named calls.
+5. `ctx()`: specified and proved (2026-12-07, phase 2; `ctx.lean`, from `client.wp_WithTimeout_bg`). `levelTok 0` is
+   threaded through every client call.
 6. The KV half (R1, R2's KV disjunct, `get`/`put`/`WriterOp`, laws (a) and (e)): **blocked** (#90).
 
 No Go bug found in `leasetiming.go` by this reading.
+
+## Phase 2 (2026-12-07): per-grant rights, `ctx`, the codec, `Node`'s structure
+
+### Per-grant rights
+
+`DistView.lp`/`rt : w64 → Nat → GName`; `validUntil Γ L g X`, `revokeTok Γ L g`, where `g` is the ordinal of the grant
+among the cluster's grants of the id `L` (the number of earlier ones). Not `leaseLiveFrom`'s index (one member's lessor
+history index) nor a KV-model position (`LeaseTable` keeps only live leases). The promise is per grant too: a grant
+revoked early leaves a promise that a later grant's not-found keepalive must not claim has passed. Laws:
+`grantPromise.law`'s success names its `g` (existential); `keepAliveOnce.law` takes the caller's `g`: not-found gives
+`grantEnded Γ L g` (`revokeTok Γ L g -∗ □ ∀ X, validUntil Γ L g X -∗ realTimeLb X`), success gives the renewed grant
+`g'` with `⌜g' = g⌝ ∨ grantEnded Γ L g`; `revoke.law` consumes `revokeTok Γ id g`. `ownedRes` holds `∃ g`. Ledger:
+decision 1's paragraph.
+
+**The re-grant hazard (open).** The calls after `Grant` name an id: once grant `g` has expired and the id is granted
+again to another client (`g'`), the old holder's `Revoke` ends `g'` before its promises (so `revoke.law` is sound only
+if the id's live grant is the caller's when the revocation applies) and its `KeepAliveOnce` renews `g'` (`renew` then
+believes it still owns its key: its proof is stuck in the `g' ≠ g` case). In etcd this needs a server-chosen id to
+collide (`idutil`'s generator: the member id's low 16 bits, a millisecond timestamp, a counter); nothing proved
+excludes it. Not a bug of `leasetiming.go` as such (it is etcd's API: leases are named by recyclable ids), but the
+workload's safety rests on it. To decide (coordinator): a server-side premise that ids are never granted twice, or a
+named assumption.
+
+### The codec and the service skeleton (`Wire.lean`, `Codec.lean`)
+
+`inputBytes`/`outputBytes` (every field, `enc`'s encodings) with injectivity, cut to a slice (`inEnc`, `outEnc`);
+`unkOutput = Output{Unknown: true}`; `ltIsWrite` (not a Get); `ltSvc upd : DoSvc GF Input Output`, the fixed-value wire
+of `boxIn`/`boxOut`, `unkAns i v := v = boxOut unkOutput`, `isUnk o := o.Unknown`, the slot update `upd` a parameter.
+`Codec.spec : ∀ upd, … doCodecOk (ltSvc upd) cd` (`wireOk` and `IsRead`/`Unknown`/`IsUnknown`).
+
+### `Node`'s structure (`NodeDefs.lean`, `NodeSvc.lean`, `CacheOp.lean`, `WriterOp.lean`)
+
+`Node.specSvc upd`: the interim `Node.spec`'s pre plus the thread bound, `c` a rotation index, and the share
+`ltNodePre upd addr eps` (a view `Γ` with `ltViewOk`, `membersAt eps Γ`, `svcAddr (ltSvc (upd Γ)) addr`). The interim
+`Node.spec` stays for `NodeMain`'s kind-11 arm. Proved from `CacheOp.spec upd`/`WriterOp.spec upd` (callee specs, no
+proof: after an update, some `tok` with `svcOp (ltSvc (upd Γ)) a tok CacheOp`, and the fresh system with the level
+token is `tok` of it), so the `sorry` is in those two specs' (future) proofs. `upd : LtUpd GF = DistView → Input →
+(Output → IProp) → IProp`.
+
+### `RunSized`/`RunPrefix`/`Run`: not done
+
+What it needs, beyond `Codec` and `Attempt`: a `Gen` spec (`genSpecId`, none yet), `CounterClock`, `perclient.History`
+with `applySpecId` for `apply(c, in) = Do(nodes[c], in, codec, d)`, and the verdict:
+`CheckOperationsVerbose.specP` at `isModelP (ltS ks)` (`ModelSpec.lean`) gives `Illegal → ¬ Linearizable`, which
+`History`'s `Linearizable` refutes. The `applySpecId` step is where `upd` gets its orchestrator-side content: from
+lintest's AU (and `Do.spec_svc`'s choice: the update for a known answer, or the unknown output committed by the
+orchestrator), the analogue of kvremote's `pend_choice`, whose pending writes are R1's (blocked). Plan: state it as a
+law over `Do` (`Do(a, boxIn i, cd, d)` with lintest's AU for `i` gives `K` of the output returned) and prove `RunSized`
+parametric in it, as `Node` is in the op specs.

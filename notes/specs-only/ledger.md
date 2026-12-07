@@ -152,11 +152,29 @@ One entry per defect, newest first, in this format:
   is `revokeTok Γ L -∗ □ ∀ X, validUntil Γ L X -∗ realTimeLb X`, and the `validUntil`/`own/k` law holds under
   `revokeTok Γ L -∗ …` (the owner keeps the right while it renews; the workload revokes only after dropping
   ownership). The server side (the off-log revocation consuming it) is stage B's.
-  **Open (soundness of minting, found 2026-12-07)**: the KV model lets a revoked id be granted again
-  (`leaseGrantOk` asks only that the id is not live), and `revokeTok` is exclusive per id: a Grant that mints
-  `revokeTok Γ L` for an `L` already granted once in the run would give two tokens, so `False`. Minting is
-  sound only with a server fact that no id is granted twice in a run (or a right per grant, not per id). Today
-  it is only a law's hypothesis (`leasetiming.grantPromise.law`), proved nowhere; stage B's Grant must supply it.
+  **Per grant, not per id (2026-12-07, coordinator-E's phase-2 decision 1; supersedes the "Open (soundness of
+  minting)" note).** Reason: a revoked id can be granted again (the lessor allows it once the lease is deleted:
+  `leaseGrantOk` asks only that the id is not live), and a per-id token minted at each grant would exist twice, so
+  `False`. Change: `DistView.lp` and `DistView.rt` are `w64 → Nat → GName` (defaults `fun _ _ => 0`; `ofKV`,
+  `ClusterNames.view`), `revokeTok Γ L g := token (Γ.rt L g)` and `validUntil Γ L g X` (at `Γ.lp L g`), where `g` is
+  the grant's ordinal: the number of earlier grants of the id `L` in the cluster's applied history. Not
+  `leaseLiveFrom`'s index (a lessor history index of one member, which no other member shares) nor a position in the
+  KV model (its `LeaseTable` holds only the live leases, so it names no grant once revoked). The promise is per grant
+  too: a promise of a grant revoked early, before its expiry, must not constrain a later grant of the id (the
+  keepalive's not-found arm for the later grant would otherwise claim the early grant's promise had passed). Laws
+  (`leasetiming/ClientLaws.lean`): `Grant`'s success names its grant (`∃ g`) and mints `revokeTok Γ m.id g`, its
+  promise `validUntil Γ m.id g …`; `KeepAliveOnce` (the request names only the id) states, for any grant `g` the
+  caller names, `grantEnded Γ L g := revokeTok Γ L g -∗ □ ∀ X, validUntil Γ L g X -∗ realTimeLb X` in the not-found
+  arm (no grant of the id is live, so `g` ended, by expiry unless revoked, which the right's holder excludes), and in
+  the success arm the renewed grant `g'` with `⌜g' = g⌝ ∨ grantEnded Γ L g`; `Revoke` consumes `revokeTok Γ id g`.
+  Within decision 1's intent (the right still goes with the grant and the revocation; only its index changes).
+  **Open (the re-grant hazard, found 2026-12-07)**: `KeepAliveOnce` and `Revoke` name an id, so after grant `g`
+  expires and the id is granted again (`g'`, another client's), the old holder's `Revoke` ends `g'` before its
+  promises, and its `KeepAliveOnce` renews `g'`. `revoke.law` is sound only if the id's live grant, if any, is the
+  caller's `g` when the revocation applies; the workload's `renew` (success with `g' ≠ g`) would believe it still
+  owns its key. In etcd a re-grant of a server-chosen id needs an id collision (`idutil`'s generator: member id's low
+  16 bits, a millisecond timestamp, a counter), not excluded by any proved fact. To decide: a server-side premise
+  (ids never granted twice), or accept the hazard as a named assumption.
 - **Trust point.** `etc/tcb-collections/lease-timing.txt`: `nomention validUntil` and `nomention revokeTok`, each
   with `allow-mention etcd_dist.Serve_dist.wp_proof`: once (2) and (3) land, `Serve_dist`'s mentions (through
   `etcdSvc`: Grant's promise and minted right, Revoke's consumed right) are the change set's one remaining trust

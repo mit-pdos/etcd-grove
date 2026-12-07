@@ -7,10 +7,13 @@ Renew (`step` does nothing on a kind other than Get and Put). The cluster is aut
 distinct lessor names (the lease laws' premises).
 
 How the proof goes (`notes/lease-timing-scw-proof.md`, "The node side"): `t0 := time.Now()` at real time `τ0`
-(`time.Now.atomicSpec`, `realTimeLb τ0`); `KeepAliveOnce` (`keepAliveOnce.law` at `τ0`); on TTL `≤ 0` the entry's
-revoke right gives `□ ∀ X, validUntil Γ L X -∗ realTimeLb X`, so the entry's promise `X` has passed; the `time.Now()`
+(`time.Now.atomicSpec`, `realTimeLb τ0`); `KeepAliveOnce` (`keepAliveOnce.law` at `τ0` and the entry's grant `g`); on
+TTL `≤ 0` the entry's revoke right gives `□ ∀ X, validUntil Γ L g X -∗ realTimeLb X` (`grantEnded`), so the entry's
+promise `X` has passed; the `time.Now()`
 after it reads at `τ' ≥ X`, and the pairwise drift from the entry's anchor with `deadlineOk` gives `mono' ≥ deadline`,
-so `Before` is false. On TTL `> 0`, the new promise with `guaranteed`'s deadline and the anchor `t0`. Not provable yet:
+so `Before` is false. On TTL `> 0`, the new promise with `guaranteed`'s deadline and the anchor `t0`, when the renewed
+grant is the entry's own (`g' = g`); when it is a later grant of the id, the entry's own has ended and its key is
+another client's: the re-grant hazard, open (`notes/lease-timing-scw-proof.md`, "Per-grant rights"). Not provable yet:
 S3's pairwise drift at a read, `Time.Add`'s monotonic spec (`guaranteed`), and the translation's `(*Client).KeepAliveOnce`
 (the etcd project's goose filter names neither `Client.KeepAliveOnce` nor `lessor.KeepAliveOnce`).
 -/

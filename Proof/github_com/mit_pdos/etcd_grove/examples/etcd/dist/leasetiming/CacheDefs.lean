@@ -10,8 +10,9 @@ auth off/`.revocable` (#90)** and is not here.
   `t0` read: the boot's `a.n`-th reading `(a.mono, a.τ)`, `startNano` `a.s`), no later on the clock than the clock can
   reach by real time `X` at its slowest rate: `a.τ + (d.ext + a.s − a.mono)/(1 − ρ) ≤ X`. Then a later reading
   `mono' < d.ext + a.s` at real time `τ'` has `τ' < X` (S3's pairwise drift between the anchor and that reading).
-- `ownedRes Γ L d`: an owned entry's lease side: `L`'s revoke right, and a promise `validUntil Γ L X` with an anchor
-  and `deadlineOk`. `validUntil`/`revokeTok` stay abstract.
+- `ownedRes Γ L d`: an owned entry's lease side: for some grant `g` of `L` (the one the entry's acquisition got; the
+  Go entry does not record it), its revoke right, and a promise `validUntil Γ L g X` with an anchor and `deadlineOk`.
+  `validUntil`/`revokeTok` stay abstract.
 - `entryRes Γ e`: the entry `e` (a `*entry`) owned, and `ownedRes` when its `owned` is set.
 - `cacheRes Γ c`: the cache `c`'s fields (read-only), its map owned, every entry's `entryRes`, and the client: a lease
   client of the cluster's endpoints (`leaseClientAtL … (fun _ => True)`).
@@ -69,7 +70,8 @@ instance cacheAnchor_persistent (a : ClockAnchor) : Persistent (cacheAnchor (GF 
 
 /-- **An owned entry's lease side** (see the file header). -/
 def ownedRes (Γ : DistView) (L : w64) (d : time.Time) : IProp GF :=
-  iprop(revokeTok Γ L ∗ ∃ (X : Rat) (a : ClockAnchor), validUntil Γ L X ∗ cacheAnchor a ∗ ⌜deadlineOk a d X⌝)
+  iprop(∃ g : Nat, revokeTok Γ L g ∗ ∃ (X : Rat) (a : ClockAnchor), validUntil Γ L g X ∗ cacheAnchor a ∗
+    ⌜deadlineOk a d X⌝)
 
 /-- **The entry `e`, with its lease side when owned.** -/
 def entryRes (Γ : DistView) (e : Loc) : IProp GF :=
