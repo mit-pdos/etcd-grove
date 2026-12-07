@@ -31,6 +31,10 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.apply.Assumptions]
 variable [storage_sem : go_etcd_io.etcd.server.v3.storage.Assumptions]
 variable [pb_sem : go_etcd_io.etcd.api.v3.etcdserverpb.Assumptions]
 
+instance txnFieldsIs0_persistent_cost (r : Loc) (cs : List CmpModel) (ts es : List TxnOp) :
+    Persistent (txn.txnFieldsIs0 (GF := GF) r cs ts es) := by
+  unfold txn.txnFieldsIs0; infer_instance
+
 /-- `costPut(r)` of a put request returns. -/
 theorem storage.costPut_wp (r : Loc) (o : OpFull) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage ∗ txn.putRequestIs r o }}
