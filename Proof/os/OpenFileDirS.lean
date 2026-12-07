@@ -1,7 +1,8 @@
 /-
 The proof of `Spec/os/OpenFileDirS.lean`: the model's `EINTR` loop by Löb induction, each attempt a
 `CallBegin` (the log's length at least the claim's last change, `osNames_next`) and the extension's `Open`
-of a name holding a directory with `O_CREAT`, which fails with no effect (`wp_osOpenCreateSN_dir`). An
+of a name holding a directory (or a path that does not fit, without `O_TRUNC`) with `O_CREAT`, which fails with
+no effect (`wp_osOpenCreateSN_dir`). An
 `EINTR` retries; any other errno builds the `PathError`. The existing-name loop of
 `Proof/os/OpenFileExclS.lean`, without the atomic update.
 -/
@@ -32,7 +33,7 @@ variable [os.Assumptions]
 
 theorem os.OpenFile.wp_proofCreateDirS : os.OpenFile.specCreateDirS (GF := GF) (hG := hG) := by
   intro d b flag perm R j J dq dqn h qc hfl hcr hpm hb hJ
-  generalize hfl' : flag ||| W64 0x80000 = fl at hfl hcr ⊢
+  generalize hfl' : flag ||| W64 0x80000 = fl at hfl hcr hJ ⊢
   have hbN : (NameSet.only [b]).Mem b := by simp [NameSet.Mem]
   wp_start as ⟨#Hos, #Hsi, Hp, Hperm, Hn⟩
   wp_create_perm (os.CreatePermOk_of_perm _ hpm)

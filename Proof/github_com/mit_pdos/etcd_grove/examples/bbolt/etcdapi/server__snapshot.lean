@@ -245,7 +245,7 @@ theorem server.snapshot.wp_proof
   ihave Hopts := optsAtSyncs_noErrS opts (DFrac.own 1) etcdOptsM false $$ Hopts
   ihave Hopts : bbolt.openOpts (GF := GF) (.caller false) opts (DFrac.own 1) etcdOptsM $$ [Hopts]
   · unfold bbolt.openOpts; iexact Hopts
-  ihave Hhold : bbolt.openHold (GF := GF) (.caller false) snapDbN j snapName h2 D $$ [Hn Hnh]
+  ihave Hhold : bbolt.openHold (GF := GF) (.caller false) snapDbN dir j snapName h2 D $$ [Hn Hnh]
   · simp only [bbolt.openHold]
     isplitl [Hn]
     · iexact Hn

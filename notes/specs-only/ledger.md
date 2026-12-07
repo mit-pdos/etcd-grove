@@ -23,6 +23,34 @@ One entry per defect, newest first, in this format:
   the producers put it in, `Server`'s proof uses it, `gap_dirRoot` removed. Rejected: shrinking `srvMuR`'s and
   `snapRes`'s path shares to fit beside `Open`'s (more fraction bookkeeping, for a fact the deployment gives).
 - **Decision.** OK coordinator-E #88 7470263605.
+## 2026-12-07: bbolt `Open` takes a caller-held name at a path that does not fit, and gives `PathFits` on success (#88 option (e), change 2; track i88b; decided, OK coordinator-E #88 7473736040)
+
+- **Spec.** `bbolt.openHold` (`Spec/go_etcd_io/bbolt/ApiOpen.lean`) takes the directory path `d`; its `.caller` case
+  gains a third disjunct `⌜¬ PathFits (child d b)⌝`; new `bbolt.openFits hd p` (`PathFits p` at `.caller`, `True` at
+  `.inv`); `Open.spec`'s pre is `openHold hd N d j b h D` and its success's pure part gains `openFits hd (child d b)`.
+  No spec-plan counterpart.
+- **Defect.** etcdapi's `defrag` needed `PathFits (dir/db.tmp)` as a top-level premise (`srvMu`) only to rule out a
+  stale `db.tmp` it cannot remove at a path that does not fit, before `Open(db.tmp)`, and to know the path fits after
+  `Open` succeeds; the Go returns `codeErr` there, never panics (Gap 2, option (e)).
+- **Evidence.** R2's `Open` step: a path that does not fit has no success (`GooseLang/Ext/Fs/Impl.lean`); change 1
+  (entry below) gives `os.OpenFile`'s no-effect failure there; helper H72's check
+  (`/shared/tmp/zeldovich-coordinator/issue88w/h72/FINDINGS.md`).
+- **Change.** As in **Spec**; the pre weakens (a third way in), the post strengthens. Clients mechanical.
+- **Decision.** OK coordinator-E #88 7473736040 (option (e)); exact texts 7473778628.
+
+## 2026-12-07: `os.OpenFile.specCreateDirS` also covers a path that does not fit (#88 option (e), change 1; helper H76; decided, OK coordinator-E #88 7473736040)
+
+- **Spec.** `os.OpenFile.specCreateDirS` (`Spec/os/OpenFileDirS.lean`); with it the internal
+  `Fs.wp_osOpenCreateSN_dir`/`openCreateDirStep` (`Proof/os/OpenCreateDirN.lean`). No spec-plan counterpart.
+- **Defect.** bbolt's `Open` cannot be given a caller-held name at a path that does not fit (`PathFits`, R2): a stale
+  `db.tmp` under a too-long directory (defragmentation). The only spec of `os.OpenFile` with `O_CREAT` on a name whose
+  open must fail with no effect required the name to hold a directory.
+- **Evidence.** R2's `Open` step (`GooseLang/Ext/Fs/Impl.lean`): a path that does not fit has no success and fails with
+  `st' = st0` (its effectful failure needs `PathFits`); the step's `trunc → ¬ BusyAt` conjunct is a premise on the
+  target, so without `O_TRUNC` the step is never stuck there.
+- **Change.** Premise `h.cur !! b = some (.dir J)` becomes `h.cur !! b = some (.dir J) ∨ (¬ PathFits (child d b) ∧
+  (flag ||| W64 0x80000).toNat / O_TRUNC % 2 = 0)`; the post is unchanged (an error, a nil file, the claim unchanged).
+- **Decision.** OK coordinator-E #88 7473736040 (option (e), change 1).
 
 ## 2026-12-06: the auth-off `txn.Commit.spec` admits only flat transactions (`TxnModel.plain`), the KV workload sends nested ones (Q2 lifted; coordinator-E #84 7455878627)
 
