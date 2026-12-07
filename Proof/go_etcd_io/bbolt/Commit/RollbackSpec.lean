@@ -6,6 +6,7 @@ paths"): its spec, for `Commit`'s error paths and `commitFreelist`'s. Proof:
 module
 
 public import Proof.go_etcd_io.bbolt.Inv.Ctx
+public import Proof.go_etcd_io.bbolt.Inv.WrSlot
 
 @[expose] public section
 
@@ -45,7 +46,7 @@ abbrev Tx.rollback.spec : Prop :=
   rbOK X ws w →
   {{ wtxEnd (GF := GF) K tx r X ws w }}
     (App (Val (tx @!! go.GoType.PointerType Tx.ty @!! go!"rollback")) (Val #()))
-  {{ RET #(); txDoneDef tx }}
+  {{ RET #(); txDoneDef tx ∗ ∃ q : Qp, txWrDef tx K.B q ∗ boltWrDef K.B q false }}
 
 end spec
 

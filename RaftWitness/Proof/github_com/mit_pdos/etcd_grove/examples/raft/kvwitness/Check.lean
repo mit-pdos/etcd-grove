@@ -198,14 +198,15 @@ theorem Check.wp_proof
     · iexists Hs0; iframe; ipureintro; exact HH0
     · iexists Hs0; iframe; ipureintro; exact HH0
   wp_apply wp_Model as %m #Hm
-  wp_apply wp_Run KVMap kvS m _ _ clock kvInOk (rkvVal γd) clockVal t0 checkMask Eclk clients ops
+  wp_apply wp_Run KVMap (lintest.LinFam.const kvS) m _ _ clock kvInOk (rkvVal γd) clockVal t0 checkMask Eclk clients ops
     (W64 0) lintestN_checkMask HN H0 H31 Hops Hmul $$ [Hc2 Ht0]
   · isplitr
     · iexact Hcc
     isplitr
-    · iexact Hm
+    · iapply lintest.isModel_const; iexact Hm
     isplitr
     · -- `apply`
+      iapply lintest.applySpec_const
       unfold lintest.applySpec
       iintro %i
       iintro !> %Φ' ⟨%Hin, Htt⟩ HAU

@@ -205,15 +205,16 @@ theorem Check.wp_proof
   try wp_auto
   wp_apply wp_CounterClock clockN (by omega) $$ [$Hlpkg] as %clk ⟨%clockVal, #Hclk, Ht0⟩
   try wp_auto
-  wp_apply wp_lintestRun KVMap kvS m _ _ clk kvInOk (rkvVal γd) clockVal (W64 0) checkMask ↑clockN
+  wp_apply wp_lintestRun KVMap (lintest.LinFam.const kvS) m _ _ clk kvInOk (rkvVal γd) clockVal (W64 0) checkMask ↑clockN
     (W64 4) (W64 100) (W64 0) lintestN_checkMask lintestN_clockN (by decide) (by decide) (by decide)
     (by decide) $$ [Hc2 Ht0]
   · isplitr
     · iexact Hcc
     isplitr
-    · iexact Hm
+    · iapply lintest.isModel_const; iexact Hm
     isplitr
     · -- `apply`
+      iapply lintest.applySpec_const
       unfold lintest.applySpec
       iintro %i
       iintro !> %Φ' ⟨%Hin, Htt⟩ HAU

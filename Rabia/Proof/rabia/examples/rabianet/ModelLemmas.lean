@@ -197,10 +197,9 @@ variable [bvi : go.BasicIntoValInj] [package_sem : rabia.examples.rabianet.Assum
 
 /-- Distinct outputs have distinct bytes. -/
 theorem kvR_encOut_inj (γ : Names) (o o' : KOut)
-    (h : (kvR (Gg := hG.goose_globalGS) γ).encOut ((kvR (Gg := hG.goose_globalGS) γ).ov o) =
-      (kvR (Gg := hG.goose_globalGS) γ).encOut ((kvR (Gg := hG.goose_globalGS) γ).ov o')) :
+    (h : (kvR (Gg := hG.goose_globalGS) γ).encOut o = (kvR (Gg := hG.goose_globalGS) γ).encOut o') :
     o = o' := by
-  simp only [kvR, outV] at h
+  simp only [kvR, kvR.vals, RVals.toR, RWire.ofValues, outV] at h
   rw [encOutV_out _ (outVal_len o), encOutV_out _ (outVal_len o')] at h
   apply outVal_inj
   rcases o with ⟨o, ho⟩; rcases o' with ⟨o', ho'⟩
@@ -214,7 +213,7 @@ theorem kvR_encOut_inj (γ : Names) (o o' : KOut)
     | got w => cases v <;> cases w <;> simp_all [outVal, encOutB]
 
 /-- **porcupine's model is the pending-writes model** of the far side's store `kvR γ`. -/
-theorem kvS_pendDec (γ : Names) : PendDec (kvR (Gg := hG.goose_globalGS) γ) (kvS (GF := GF)) :=
+theorem kvS_pendDec (γ : Names) : PendDecV (kvR.vals (Gg := hG.goose_globalGS) γ) (kvS (GF := GF)) :=
   .ofTotal (fun _ => rfl) {
   init := rfl
   ok s i o := linkv.pM_step kvB kvDec s _ i _ (kvDec_box i (.ok o))

@@ -1,9 +1,6 @@
 /- Lean-first (no Rocq counterpart).
 
-`step(c, in, out)` (etcd_txnlin.go): the configurations `c` steps to by `(in, out)` (`stepL`): a
-call that returned no error took effect and answered the model's output; a failed write becomes
-pending; a failed read does nothing. Its premises bound the lengths (`mstep`'s, and the pending
-list's `make`).
+`step(c, in, out)` (txnwork.go): the configurations `c` steps to by `(in, out)` (`stepL`: `outEqual` against `mrun`'s output), `c` a configuration `Bounded` (any `n`), the input of the workload's size.
 -/
 module
 
@@ -19,7 +16,6 @@ namespace etcd_txnlin
 
 open Iris Iris.BI github_com.mit_pdos.etcd_grove.examples.lib.txnwork
 
-
 section spec
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
@@ -29,11 +25,10 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Assu
 
 /-- See the file header. -/
 abbrev step.spec : Prop :=
-  ∀ (c : mcfg) (g : GCfg) (x : Input) (y : Output),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.txnwork ∗ cfgOwn c g ∗ ⌜g.st.kvs.length + 4 < 2 ^ 63 ∧ g.pend.length + 1 < 2 ^ 63⌝ }}
+  ∀ (c : mcfg) (g : GCfg) (n : Nat) (x : Input) (xm : InM) (y : Output) (ym : OutM),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.txnwork ∗ cfgOwn c g ∗ inOwn x xm ∗ outOwn y ym ∗ ⌜Bounded n g ∧ WorkIn xm ∧ g.pend.length + 1 < 2 ^ 63⌝ }}
     (App (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.txnwork.step)) (Val #c)) (Val #x)) (Val #y))
-  {{ (r : GoSlice) (cs : List mcfg), RET #r;
-      r ↦* cs ∗ [∗list] c';g' ∈ cs;stepL g x y, cfgOwn c' g' }}
+  {{ (r : GoSlice) (cs : List mcfg), RET #r; r ↦* cs ∗ [∗list] c';g' ∈ cs;stepL g xm ym, cfgOwn c' g' }}
 
 end spec
 

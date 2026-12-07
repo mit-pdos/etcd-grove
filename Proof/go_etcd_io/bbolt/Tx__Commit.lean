@@ -42,10 +42,10 @@ theorem Tx.Commit.wp_proof
         <{ ⌜D' = T.base⌝ ∗ syncedB (bnsOf γ.gs γ.lvl) ν ∗ boltStateV γ 1 T.cur (ν + 1), COMM Q' (ν + 1) }>)) Q := by
     refine wand_elim_right.trans ?_
     unfold boltSynced; exact .rfl
-  wp_apply wp_Commit_err nc tx γ T Q _ hP $$ [Hpre] as %err ⟨Hdone, Hpost⟩
+  wp_apply wp_Commit_err nc tx γ T Q _ hP $$ [Hpre] as %err ⟨Hdone, Hwr, Hpost⟩
   · iexact Hpre
   iapply HΦ
-  iframe Hdone
+  iframe Hdone Hwr
   icases Hpost with (⟨%He, %ν, HQ, #Hsy⟩ | ⟨%Hne, -, H⟩)
   · ileft
     isplitr

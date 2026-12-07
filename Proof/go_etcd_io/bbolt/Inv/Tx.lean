@@ -1212,7 +1212,7 @@ instance boltBktDef_persistent (B : BNs) (tx b : Loc) (n : GoString) (g : Nat) :
     Persistent (boltBktDef (GF := GF) B tx b n g) := by
   unfold boltBktDef reg handleFrag viewOf rBkt locOwn
   refine @exists_persistent _ _ _ _ (fun r => ?_)
-  rcases r with ⟨db, n, rw, src⟩
+  rcases r with ⟨db, n, rw, src, wq⟩
   cases rw <;> simp only [Bool.false_eq_true, ↓reduceIte] <;> infer_instance
 
 instance txBytesDef_persistent (B : BNs) (tx : Loc) (s : GoSlice) (b : GoString) :
@@ -1229,13 +1229,13 @@ instance boltCurDef_timeless (B : BNs) (tx c : Loc) (T : TxView) (es : List Bolt
   have h1 : Timeless (boltCurBktDef (GF := GF) B tx c T es pos) := by
     unfold boltCurBktDef
     refine @exists_timeless _ _ _ _ (fun r => ?_)
-    rcases r with ⟨db, n, rw, src⟩
+    rcases r with ⟨db, n, rw, src, wq⟩
     unfold reg handleFrag viewOf
     cases rw <;> simp only [Bool.false_eq_true, ↓reduceIte] <;> infer_instance
   have h2 : Timeless (boltCurRootDef (GF := GF) B tx c T es pos) := by
     unfold boltCurRootDef
     refine @exists_timeless _ _ _ _ (fun r => ?_)
-    rcases r with ⟨db, n, rw, src⟩
+    rcases r with ⟨db, n, rw, src, wq⟩
     unfold reg viewOf
     cases rw <;> simp only [Bool.false_eq_true, ↓reduceIte] <;> infer_instance
   infer_instance

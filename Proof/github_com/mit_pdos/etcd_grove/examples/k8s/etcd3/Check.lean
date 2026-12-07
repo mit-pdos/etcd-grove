@@ -88,13 +88,15 @@ theorem Check.wp_proof
   · iframe Hinit Hstep Heh
     ipureintro; exact ⟨Hp, Hsc⟩
   wp_apply wp_CounterClock clockN Hrb as %clock ⟨%clockVal, #Hclk, Hc0⟩
-  wp_apply wp_Run (linkv.PSet HSt Input) (k8setcd3S g0) m _ _ clock (kInOk c g0.st.rv) (kState γ g0) clockVal
+  ihave #HmF := lintest.isModel_const _ m $$ Hm
+  wp_apply wp_Run (linkv.PSet HSt Input) (lintest.LinFam.const (k8setcd3S g0)) m _ _ clock (kInOk c g0.st.rv) (kState γ g0) clockVal
     (W64 0) drvE ↑clockN clients ops watchers wops dur lintestN_drvE lintestN_clockN H0 Hw0 H31 Hops
     Hwops Hmul
     $$ [Hks Hc0]
-  · iframe Hc0 Hcc Hm Hclk
+  · iframe Hc0 Hcc HmF Hclk
     isplitr
     · -- the closure: `Apply`'s update, passed through its return
+      iapply lintest.applySpec_const
       unfold lintest.applySpec
       iintro %i
       imodintro
@@ -136,7 +138,7 @@ theorem Check.wp_proof
   wp_auto
   by_cases hr : r = go!"Ok"
   · subst hr
-    ihave ⟨%lops, Hl, #Hio, %Hlops⟩ := Hok $$ %rfl
+    ihave ⟨%lops, %L, Hl, #Hio, %Hlops⟩ := Hok $$ %rfl
     obtain ⟨Hlen, Hlin, Hhist⟩ := Hlops
     ihave %Hbox := k8s_correctness.opsIoOk_boxes g0 lops $$ Hio
     simp only [decide_true, Bool.not_true]

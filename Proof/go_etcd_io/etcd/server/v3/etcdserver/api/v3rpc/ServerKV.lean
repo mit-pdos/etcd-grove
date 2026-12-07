@@ -329,7 +329,7 @@ def kvDepPre (d : KVDep GF) : KVReq → Prop
   | .deleteRange o => ∃ Q, d = .op1 (.deleteRange o) Q
   | .txn cs ts es => ∀ t, txnModelOf cs ts es = some t →
       (txn.txnReadonly t = true ∧ ∀ Q, d = .read Q → txn.txnSerializable t = false) ∨
-      ((∃ Q, d = .op1 (.txn t) Q) ∧ txn.txnPlain t ∧
+      ((∃ Q, d = .op1 (.txn t) Q) ∧ txn.txnPlainK t ∧
         ReqOp.siblingSafeL ts ∧ ReqOp.siblingSafeL es ∧ txn.OpsNoCut t.thenOps ∧
         txn.OpsNoCut t.elseOps)
 

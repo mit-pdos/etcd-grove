@@ -419,6 +419,8 @@ theorem kWatch_alloc [Pos.Countable Obj] (c : StoreCfg GF Obj) (W : WatchSpec GF
         kProdSt { γ0 with inc := inc, res := res, raws := raws, evs := evs } cd [] ∗
         kProcSt { γ0 with inc := inc, res := res, raws := raws, evs := evs } procd alive 1 ∗
         spscConsumer res ([] : List k8s_io.apimachinery.pkg.watch.Event) := by
+  -- a witness state for the result invariant's `∃ σ` (`default`)
+  haveI : Inhabited KVState := ⟨{ compacted := 0, base := ∅, changes := [] }⟩
   iintro #HcI HoI #HcR HoR Hpx
   imod mono_list_own_alloc (GF := GF) ([] : List KRaw) with ⟨%raws, Hr, #Hrlb⟩
   ihave ⟨Hr1, Hr2⟩ : monoListAuthOwn (GF := GF) raws (1 : Qp).half ([] : List KRaw) ∗

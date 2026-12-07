@@ -2775,6 +2775,17 @@ initializers (`error.go`, `metadatafields.go`) are untranslated: the trust-bound
             'ipersist HErrGRPCNotSupportedForLearner', 'ipersist HErrNoLeader', 'ipersist HErrAuthNotEnabled',
             # (kvscw, #84, 2026-12-05) the client-side KV refusals
             'ipersist HErrKeyNotFound', 'ipersist HErrDuplicateKey', 'ipersist HErrTooManyOps',
+            # (kvscw-tw20, #84, 2026-12-06) `ErrInvalidSortOption`, an `EtcdError` grpc's `status` accepts
+            # (its `statusErrOk` only inside `HISO`: a bare `statusErrOk` hypothesis misleads `iframe #`)
+            'ipersist HErrInvalidSortOption',
+            'ihave #HISO : iprop(∃ x : go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError,',
+            '    globalAddr go_etcd_io.etcd.api.v3.v3rpc.rpctypes.ErrInvalidSortOption ↦□',
+            '      interface.mkOk go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty #x ∗',
+            '    go_etcd_io.etcd.cache.v3.statusErrOk (GF := GF)',
+            '      (interface.mkOk go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty #x)) $$ []',
+            '· iexists xErrInvalidSortOption; iframe HErrInvalidSortOption',
+            '  iapply (EtcdGrove.rpctypes_etcdError_statusErrOk EtcdGrove.rpctypes.EtcdError.Error.wp_proof HtyRpc',
+            '    xErrInvalidSortOption)',
             'ihave #HFRS : iprop(□ ∀ e : GoInterfaceOk, globalAddr ErrFutureRev ↦□ GoInterface.ok e -∗',
             '    go_etcd_io.etcd.cache.v3.errorStringSpec e) $$ []',
             '· iintro !> %e He',
@@ -3750,7 +3761,7 @@ _V_WERRS = ['ErrGRPCInvalidAuthToken', 'ErrGRPCAuthOldRevision', 'ErrGRPCUserEmp
             'ErrGRPCPermissionDenied', 'ErrGRPCWatchCanceled']
 # (kvscw, #84, 2026-12-05) the indices of `context.Canceled`/`DeadlineExceeded` among `toGRPCErrorMap`'s
 # keys (checked against the literal below, `_EMKEYS`), and the unfolding that decides their messages are
-# neither read error's description nor a KV refusal's (`ctxErrDescs`)
+# neither read error's description nor a KV refusal's nor `authNotEnabledDesc` (`ctxErrDescs`)
 _EMKEYS_CTX = (51, 52)
 _UNF_ALLD = ('unfold go_etcd_io.etcd.cache.v3.futureRevDesc go_etcd_io.etcd.cache.v3.compactedDesc '
              'go_etcd_io.etcd.cache.v3.kvRefusalDescs go_etcd_io.etcd.cache.v3.keyNotFoundDesc '

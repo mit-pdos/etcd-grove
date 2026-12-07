@@ -1,0 +1,202 @@
+// kvscw-call9 (2026-12-06): the Go check for the "More for a range inside a Txn" change
+// (post-more.md: txn.responseOpIs / opRespRel get arm gain
+// `limit < 2^63-1 → more = (!countOnly && srvMore o sel)`).
+//
+// Against a real embedded etcd at the pinned fork (examples/go.mod's replaces), for every
+// combination of range options below, it compares
+//   (1) ResponseRange.More of the range inside a Txn (depth 1, and nested at depth 2 and 3),
+//   (2) More of a top-level Range with the same options at the Txn's revision,
+//   (3) the model: !countOnly && 0 < limit && limit < |sel|, where sel = the keys in range
+//       passing the revision filters, computed client-side from an unfiltered read.
+// Also a range after a put in the same Txn (sel is the intermediate state's).
+package kvscwtxnmore
+
+import (
+	"context"
+	"fmt"
+	"net/url"
+	"testing"
+	"time"
+
+	"go.etcd.io/etcd/api/v3/mvccpb"
+	clientv3 "go.etcd.io/etcd/client/v3"
+	"go.etcd.io/etcd/server/v3/embed"
+)
+
+type opt struct {
+	name     string
+	sortT    clientv3.SortTarget
+	sortO    clientv3.SortOrder
+	sorted   bool
+	minMod   int64
+	maxCre   int64
+	count    bool
+	keysOnly bool
+}
+
+func TestTxnRangeMore(t *testing.T) {
+	cfg := embed.NewConfig()
+	cfg.Dir = t.TempDir()
+	cu, _ := url.Parse("http://127.0.0.1:23795")
+	pu, _ := url.Parse("http://127.0.0.1:23805")
+	cfg.ListenClientUrls = []url.URL{*cu}
+	cfg.AdvertiseClientUrls = []url.URL{*cu}
+	cfg.ListenPeerUrls = []url.URL{*pu}
+	cfg.AdvertisePeerUrls = []url.URL{*pu}
+	cfg.InitialCluster = "default=http://127.0.0.1:23805"
+	cfg.LogLevel = "error"
+	e, err := embed.StartEtcd(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer e.Close()
+	<-e.Server.ReadyNotify()
+	cli, err := clientv3.New(clientv3.Config{Endpoints: []string{cu.String()}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cli.Close()
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+
+	// p/k0..p/k4, values in reverse order; k1 and k3 rewritten later (mod revisions differ).
+	for i := 0; i < 5; i++ {
+		if _, err := cli.Put(ctx, fmt.Sprintf("p/k%d", i), fmt.Sprintf("v%d", 9-i)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	r, _ := cli.Put(ctx, "p/k1", "w1")
+	midRev := r.Header.Revision // k1's new mod revision
+	if _, err := cli.Put(ctx, "p/k3", "w3"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := cli.Put(ctx, "q/other", "x"); err != nil {
+		t.Fatal(err)
+	}
+	all, err := cli.Get(ctx, "p/", clientv3.WithPrefix())
+	if err != nil {
+		t.Fatal(err)
+	}
+	rev := all.Header.Revision
+	t.Logf("store at rev %d: %d keys under p/ (k1 rewritten at %d, k3 at %d)", rev, len(all.Kvs), midRev, midRev+1)
+
+	opts := []opt{
+		{name: "key-asc(default)"},
+		{name: "key-desc", sortT: clientv3.SortByKey, sortO: clientv3.SortDescend, sorted: true},
+		{name: "value-asc", sortT: clientv3.SortByValue, sortO: clientv3.SortAscend, sorted: true},
+		{name: "version-desc", sortT: clientv3.SortByVersion, sortO: clientv3.SortDescend, sorted: true},
+		{name: "modrev-asc", sortT: clientv3.SortByModRevision, sortO: clientv3.SortAscend, sorted: true},
+		{name: "create-desc", sortT: clientv3.SortByCreateRevision, sortO: clientv3.SortDescend, sorted: true},
+		{name: "minModRev(k1,k3 only)", minMod: midRev},
+		{name: "maxCreateRev(k0..k2)", maxCre: all.Kvs[2].CreateRevision},
+		{name: "value-asc+minModRev", sortT: clientv3.SortByValue, sortO: clientv3.SortAscend, sorted: true, minMod: midRev},
+		{name: "keys-only", keysOnly: true},
+		{name: "keys-only+value-desc", sortT: clientv3.SortByValue, sortO: clientv3.SortDescend, sorted: true, keysOnly: true},
+		{name: "count-only", count: true},
+		{name: "count-only+value-asc", sortT: clientv3.SortByValue, sortO: clientv3.SortAscend, sorted: true, count: true},
+	}
+	selOf := func(kvs []*mvccpb.KeyValue, o opt) int {
+		n := 0
+		for _, kv := range kvs {
+			if o.minMod != 0 && kv.ModRevision < o.minMod {
+				continue
+			}
+			if o.maxCre != 0 && kv.CreateRevision > o.maxCre {
+				continue
+			}
+			n++
+		}
+		return n
+	}
+	build := func(o opt, l int64, extra ...clientv3.OpOption) []clientv3.OpOption {
+		os := []clientv3.OpOption{clientv3.WithPrefix(), clientv3.WithLimit(l)}
+		if o.sorted {
+			os = append(os, clientv3.WithSort(o.sortT, o.sortO))
+		}
+		if o.minMod != 0 {
+			os = append(os, clientv3.WithMinModRev(o.minMod))
+		}
+		if o.maxCre != 0 {
+			os = append(os, clientv3.WithMaxCreateRev(o.maxCre))
+		}
+		if o.count {
+			os = append(os, clientv3.WithCountOnly())
+		}
+		if o.keysOnly {
+			os = append(os, clientv3.WithKeysOnly())
+		}
+		return append(os, extra...)
+	}
+	nest := func(op clientv3.Op, depth int) clientv3.Op {
+		for d := 1; d < depth; d++ {
+			op = clientv3.OpTxn(nil, []clientv3.Op{op}, nil)
+		}
+		return op
+	}
+	unnest := func(tr *clientv3.TxnResponse, depth int) (bool, int64, int) {
+		resp := tr.Responses[0]
+		for d := 1; d < depth; d++ {
+			resp = resp.GetResponseTxn().Responses[0]
+		}
+		rr := resp.GetResponseRange()
+		return rr.More, rr.Count, len(rr.Kvs)
+	}
+	nTrue, nFalse, nCases := 0, 0, 0
+	for _, o := range opts {
+		sel := selOf(all.Kvs, o)
+		for _, l := range []int64{0, 1, 2, int64(sel) - 1, int64(sel), int64(sel) + 1, 1024} {
+			if l < 0 {
+				continue
+			}
+			model := !o.count && 0 < l && l < int64(sel)
+			top, err := cli.Get(ctx, "p/", build(o, l, clientv3.WithRev(rev))...)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for depth := 1; depth <= 3; depth++ {
+				tr, err := cli.Txn(ctx).Then(nest(clientv3.OpGet("p/", build(o, l)...), depth)).Commit()
+				if err != nil {
+					t.Fatal(err)
+				}
+				if tr.Header.Revision != rev {
+					t.Fatalf("store moved: %d != %d", tr.Header.Revision, rev)
+				}
+				more, cnt, nk := unnest(tr, depth)
+				t.Logf("%-24s limit=%-4d depth=%d |sel|=%d  txn.More=%-5v top.More=%-5v model=%-5v (txn count=%d kvs=%d; top count=%d kvs=%d)",
+					o.name, l, depth, sel, more, top.More, model, cnt, nk, top.Count, len(top.Kvs))
+				nCases++
+				if more != top.More || more != model {
+					t.Errorf("MISMATCH %s limit=%d depth=%d: txn %v top %v model %v", o.name, l, depth, more, top.More, model)
+				}
+				if more {
+					nTrue++
+				} else {
+					nFalse++
+				}
+			}
+		}
+	}
+	// A range after a put in the same Txn: sel is the intermediate state's (6 keys).
+	for _, l := range []int64{5, 6} {
+		tr, err := cli.Txn(ctx).Then(clientv3.OpPut("p/k5", "v"), clientv3.OpGet("p/", clientv3.WithPrefix(), clientv3.WithLimit(l))).Commit()
+		if err != nil {
+			t.Fatal(err)
+		}
+		rr := tr.Responses[1].GetResponseRange()
+		model := 0 < l && l < 6
+		t.Logf("put p/k5 then get limit=%d: txn.More=%v model(|sel|=6)=%v count=%d kvs=%d", l, rr.More, model, rr.Count, len(rr.Kvs))
+		nCases++
+		if rr.More != model {
+			t.Errorf("MISMATCH put-then-get limit=%d: %v vs %v", l, rr.More, model)
+		}
+		if rr.More {
+			nTrue++
+		} else {
+			nFalse++
+		}
+		if _, err := cli.Delete(ctx, "p/k5"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Logf("%d cases: More=true %d, More=false %d; txn = top-level = model in all", nCases, nTrue, nFalse)
+}

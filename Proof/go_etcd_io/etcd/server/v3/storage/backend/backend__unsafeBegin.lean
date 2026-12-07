@@ -49,13 +49,13 @@ private theorem bbolt.kvGlue_DB__Begin_kv (h : ∀ [ExtSemantics Fs.fsExt] [Fs.F
     iexfalso; iexact H
   · simp only [backend.ownDB, backend.isDB, backend.txLive, backend.ownWTx, backend.ownWTxG,
       backend.txDB, onFs_some hfs]
-    cases w <;> simp only [Bool.false_eq_true, ↓reduceIte] <;>
-      iintro %Φ ⟨-, ⟨#Hdb, Hs, Hrest⟩, Htok⟩ HΦ
-    · icases dbRestF_lvl γ $$ Hrest with ⟨Hrest, %hl0⟩
+    cases w <;> simp only [Bool.false_eq_true, ↓reduceIte]
+    · iintro %Φ ⟨-, ⟨#Hdb, Hs, Hrest⟩, Htok⟩ HΦ
+      icases dbRestF_lvl γ $$ Hrest with ⟨Hrest, %hl0⟩
       icases rdRest_split γ hl0 $$ Htok with ⟨Htok, Hrr⟩
       ihave Hau := backend.boltState_read_au_q γ (1 : Qp).half D $$ Hs
       ihave Hau := bbolt.readAU_of_unversioned γ _ $$ Hau
-      have h' := h false db γ false (fun p => iprop(bbolt.boltState γ (1 : Qp).half D ∗ ⌜p.1 = D⌝))
+      have h' := h false db γ false (fun p => iprop(bbolt.boltState γ (1 : Qp).half D ∗ ⌜p.1 = D⌝)) 1 false
       simp only [bbolt.ncAUd, Bool.false_eq_true, ↓reduceIte] at h'
       iapply wp_fupd
       wp_apply h' $$ [$Hdb $Htok $Hau] as %tx %err Hr
@@ -70,10 +70,12 @@ private theorem bbolt.kvGlue_DB__Begin_kv (h : ∀ [ExtSemantics Fs.fsExt] [Fs.F
         imodintro
         iapply HΦ; iframe Hs Hdb Hrest
         ileft; iframe Htok; ipureintro; exact He.1
-    · have h' := h false db γ true (fun _ => iprop(emp))
+    · simp only [backend.wrTok, backend.wTxWr, onFs_some hfs]
+      iintro %Φ ⟨-, ⟨#Hdb, Hs, Hrest⟩, Hwr⟩ HΦ
+      have h' := h false db γ true (fun _ => iprop(emp)) 1 false
       simp only [↓reduceIte] at h'
-      wp_apply h' $$ [$Hdb] as %tx %err Hr
-      icases Hr with (⟨%He, #Htd, %D', Htx⟩ | ⟨%He, -, -⟩)
+      wp_apply h' $$ [$Hdb $Hwr] as %tx %err Hr
+      icases Hr with (⟨%He, #Htd, %D', Htx, #Hw⟩ | ⟨%He, -, Hwr⟩)
       · icases persistent_entails_right (bbolt.boltTx_base tx γ 1 (1 : Qp).half (TxView.wr D') D) $$ [Htx Hs]
           with ⟨%Hb, Htx, Hs⟩
         · iframe Htx Hs
@@ -84,10 +86,9 @@ private theorem bbolt.kvGlue_DB__Begin_kv (h : ∀ [ExtSemantics Fs.fsExt] [Fs.F
         iframe Htd
         iexists (fun _ => 0)
         rw [← wView_wr]
-        iexact Htx
+        iframe Htx Hw
       · iapply HΦ; iframe Hs Hdb Hrest
-        ileft; unfold wrTok; isplitr; · ipureintro; exact He.1
-        itrivial
+        ileft; iframe Hwr; ipureintro; exact He.1
 
 theorem backend.backend.unsafeBegin.wp_proof
     (hBegin : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]

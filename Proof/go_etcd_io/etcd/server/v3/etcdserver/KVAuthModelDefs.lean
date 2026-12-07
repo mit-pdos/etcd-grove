@@ -379,6 +379,48 @@ theorem txnPutsW_plain (t : txn.TxnModelW) (h : txn.txnPlain t.toModel) :
   · exact opsPutsW_plain _ h.1 o ho
   · exact opsPutsW_plain _ h.2 o ho
 
+mutual
+/-- A wire operation plain but for keep-lease puts, its puts `wireOk`, has puts with the lease `0` (kvscw P5). -/
+theorem opPutsW_plainK : ∀ (op : txn.TxnOpW), txn.opPlainK op.toOp → op.wireOk → ∀ o ∈ apply.opPutsW op,
+    o.leaseID = W64 0
+  | .get _, _, _, o, ho => by simp [apply.opPutsW] at ho
+  | .delete _, _, _, o, ho => by simp [apply.opPutsW] at ho
+  | .put o', h, hz, o, ho => by
+    simp only [apply.opPutsW, List.mem_singleton] at ho
+    subst ho
+    simp only [txn.TxnOpW.wireOk, txn.putWireOk] at hz
+    exact txn.putTxnOp_plainK_lease o hz h
+  | .txn _ ts es, h, hz, o, ho => by
+    simp only [txn.TxnOpW.toOp, txn.opPlainK] at h
+    simp only [txn.TxnOpW.wireOk] at hz
+    simp only [apply.opPutsW, List.mem_append] at ho
+    rcases ho with ho | ho
+    · exact opsPutsW_plainK ts h.1 hz.1 o ho
+    · exact opsPutsW_plainK es h.2 hz.2 o ho
+
+theorem opsPutsW_plainK : ∀ (ops : List txn.TxnOpW), txn.opsPlainK (txn.TxnOpW.toOps ops) →
+    txn.TxnOpW.opsWireOk ops → ∀ o ∈ apply.opsPutsW ops, o.leaseID = W64 0
+  | [], _, _, o, ho => by simp [apply.opsPutsW] at ho
+  | op :: ops, h, hz, o, ho => by
+    simp only [txn.TxnOpW.toOps, txn.opsPlainK] at h
+    simp only [txn.TxnOpW.opsWireOk] at hz
+    simp only [apply.opsPutsW, List.mem_append] at ho
+    rcases ho with ho | ho
+    · exact opPutsW_plainK op h.1 hz.1 o ho
+    · exact opsPutsW_plainK ops h.2 hz.2 o ho
+end
+
+/-- **A transaction plain but for keep-lease puts, its puts `wireOk`, has puts with the lease `0`**
+(kvscw P5; `txnPutsW_plain`'s). -/
+theorem txnPutsW_plainK (t : txn.TxnModelW) (h : txn.txnPlainK t.toModel) (hz : t.wireOk) :
+    ∀ o ∈ apply.txnPutsW t, o.leaseID = W64 0 := by
+  intro o ho
+  simp only [apply.txnPutsW, List.mem_append] at ho
+  simp only [txn.txnPlainK, txn.TxnModelW.toModel] at h
+  rcases ho with ho | ho
+  · exact opsPutsW_plainK _ h.1 hz.1 o ho
+  · exact opsPutsW_plainK _ h.2 hz.2 o ho
+
 /-- A plain request's lease part passes at any state, at the lease items of a log's state (no key is
 attached to the lease `0`). -/
 theorem leaseGrantedM_of_plainCover (st : auth.AuthState) (log : mvcc.Log) (rq : apply.IRRModel)
@@ -394,10 +436,10 @@ theorem leaseGrantedM_of_plainCover (st : auth.AuthState) (log : mvcc.Log) (rq :
     rw [hp.2.2 o ho]; exact h0
   · rename_i hk
     intro t htx o ho
-    have hpl : txn.txnPlain t.toModel := by
-      unfold plainCover at hp; rw [hk] at hp
-      exact hp.2.2 t.toModel (by rw [← apply.IRRModel.txnW_map, htx]; rfl)
-    rw [txnPutsW_plain t hpl o ho]; exact h0
+    unfold plainCover at hp; rw [hk] at hp
+    have hpl : txn.txnPlainK t.toModel :=
+      hp.2.2.1 t.toModel (by rw [← apply.IRRModel.txnW_map, htx]; rfl)
+    rw [txnPutsW_plainK t hpl (hp.2.2.2 t htx) o ho]; exact h0
   · rename_i hk
     unfold plainCover at hp; rw [hk] at hp; exact hp.elim
   · trivial

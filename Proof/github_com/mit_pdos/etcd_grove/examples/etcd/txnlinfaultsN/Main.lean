@@ -20,6 +20,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.partition.Alloc
 public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.cluster3.Partitioner
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.partition.Check
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Boot
+public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.KvCliNew
 public import Spec.go_uber_org.zap.NewNop
 public import Proof.github_com.mit_pdos.etcd_grove.PkgInitMemo
 
@@ -108,7 +109,6 @@ theorem Main.wp_proof
   imod (etcd_txnlin.linkvInv_alloc_boot γk Hlog (fun _ _ => True) ps
       (LogEntry.toEntries boot 0) (srvBootLogOk_of_BootLog _ _ _ Hbf.boot) ⊤) $$ Hetcd
     with ⟨%γl, #Hlinv, Hst⟩
-  ihave #Hinvs := linkvInvs_of γl γk svs (fun sv h => (Hsv sv h).1) $$ Hlinv
   -- (D29) the bridges' addresses are refusal-free: every client's writes are sent at most once
   have hnr : ∀ a ∈ bridges k, noRefusalAt a := by
     intro a ha
@@ -119,18 +119,20 @@ theorem Main.wp_proof
     intro h
     have := congrArg List.length Hsva
     rw [h, bridges_length] at this; simp at this; omega
+  -- (kvscw-tw20) each client a KV client of the cluster's KV names (`kvCli_of_newClient`), with the
+  -- instance's invariant there
   ihave #Hok : ([∗list] cl ∈ cls, etcd_partition.clientOk γl cl) $$ []
   · iapply (BigSepL.bigSepL_impl (Φ := fun _ cl =>
       iprop(∃ V : EtcdGrove.client.WEnv GF, isNewClient cl (bridges k) V))) $$ Hnc
     iintro !> %i %cl %_ ⟨%V, #HV⟩
+    ihave ⟨%api, #Hkvc⟩ := (etcd_txnlin.kvCli_of_newClient cl svs (bridges k) V γk Hsva
+      (fun sv h => (Hsv sv h).1) (by omega)) $$ []
+    · iframe #
+      iunfold EtcdGrove.client.clientWriteOnce
+      ipureintro; exact hnr
     iunfold etcd_partition.clientOk
-    iexists svs, V
-    rw [Hsva]
+    iexists api, γk
     iframe #
-    isplitr
-    · ipureintro; exact hsvne
-    iunfold EtcdGrove.client.clientWriteOnce
-    ipureintro; exact hnr
   -- `partition.Check(clis, clients, ops, 0)`
   ihave #Pp : isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.partition
     $$ []

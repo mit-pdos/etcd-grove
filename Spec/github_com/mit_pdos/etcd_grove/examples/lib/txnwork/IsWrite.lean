@@ -1,7 +1,6 @@
 /- Lean-first (no Rocq counterpart).
 
-`IsWrite(in)` (linkvtxn.go): `isWrite`, exported (remote's codec, `examples/etcd/dist/kvremote`):
-whether an input may write (`isWriteL`).
+`IsWrite(in)` (txnwork.go): `isWrite`, exported (remote's codec, `examples/etcd/dist/kvremote`).
 -/
 module
 
@@ -26,10 +25,10 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Assu
 
 /-- See the file header. -/
 abbrev IsWrite.spec : Prop :=
-  ∀ (x : Input),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.txnwork }}
+  ∀ (x : Input) (m : InM),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.txnwork ∗ inOwn x m }}
     (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.txnwork.IsWrite)) (Val #x))
-  {{ RET #(isWriteL x); True }}
+  {{ RET #(isWriteL m); True }}
 
 end spec
 

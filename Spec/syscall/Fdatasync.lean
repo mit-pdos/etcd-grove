@@ -60,6 +60,21 @@ abbrev syscall.Fdatasync.specB : Prop :=
       ((⌜e = 0⌝ ∗ ∃ c, osMeta d.ino (DFrac.own 1) (m.bsynced c)) ∨
        (⌜e ≠ 0 ∧ e ≠ EINTR ∧ ¬ FsNoErr⌝ ∗ osMeta d.ino (DFrac.own 1) m)) }}
 
+/-- **`syscall.Fdatasync(fd)` clearing the cut, its bytes taken atomically** (R4-A, #88 7469094909, coordinator-E;
+`DB.Sync` in plain mode): every byte of the file (`xs`, from `0`, the size long) is obtained from `P` by an update
+opened around the `Fsync` step only (so the bytes may sit in an invariant), given back durable on success; the
+`OsMeta` synced with no cut, or, on an error the file system can give, unchanged. -/
+abbrev syscall.Fdatasync.specDCA : Prop :=
+  ∀ (fd : w64) (dq : DFrac) (d : OsFd) (m : OsMeta) (E : CoPset) (P : IProp GF) (Q : Bool → IProp GF),
+  ↑osN ⊆ E →
+  {{ osInv (GF := GF) ∗ osFd (GF := GF) fd dq d ∗ osMeta (GF := GF) d.ino (DFrac.own 1) m ∗ P ∗
+      (P ={⊤, E}=∗ ∃ xs : List ByteG, ⌜xs.length = m.size⌝ ∗ osBytes (GF := GF) d.ino 0 (DFrac.own 1) xs ∗
+        ∀ ok : Bool, osBytes d.ino 0 (DFrac.own 1) (if ok then xs.map (fun x => durB x.1) else xs) ={E, ⊤}=∗ Q ok) }}
+    (App (Val (@! syscall.Fdatasync)) (Val #fd))
+  {{ (e : w64), RET #(errnoErr e); osFd fd dq d ∗
+      ((⌜e = 0⌝ ∗ Q true ∗ osMeta d.ino (DFrac.own 1) { m.synced with cut := none }) ∨
+       (⌜e ≠ 0 ∧ e ≠ EINTR ∧ ¬ FsNoErrIno⌝ ∗ Q false ∗ osMeta d.ino (DFrac.own 1) m)) }}
+
 end spec
 
 end EtcdGrove

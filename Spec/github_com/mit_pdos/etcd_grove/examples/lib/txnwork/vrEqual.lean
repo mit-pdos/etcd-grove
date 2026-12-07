@@ -1,6 +1,6 @@
 /- Lean-first (no Rocq counterpart).
 
-`vrEqual(a, b)` (etcd_txnlin.go): `a = b`.
+`vrEqual(a, b)` (txnwork.go): `a = b` (now four fields).
 -/
 module
 
@@ -16,7 +16,6 @@ namespace etcd_txnlin
 
 open Iris Iris.BI github_com.mit_pdos.etcd_grove.examples.lib.txnwork
 
-
 section spec
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
@@ -24,6 +23,7 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Assumptions]
 
+open Classical in
 /-- See the file header. -/
 abbrev vrEqual.spec : Prop :=
   ∀ (a b : VR),

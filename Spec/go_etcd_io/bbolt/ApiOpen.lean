@@ -80,7 +80,7 @@ def openOpts (hd : OpenHold GF) (opts : Loc) (dq : DFrac) (o : OptsM) : IProp GF
   | .inv _ _ _ => optsAtSyncs opts dq o
 
 /-- **What `Open` takes of the name and the file, by the holder**: the caller's whole claim and the
-file (`nameHolds`); or the caller's part of the claim (`osCrOwn`) and the atomic update over the
+file (`nameHolds`), or a directory at the name (then `Open` fails: R7); or the caller's part of the claim (`osCrOwn`) and the atomic update over the
 invariant's share `r` of it and the file as a crash leaves it (`openFileC`), at `boltAuMaskC N`,
 committed (by `Open`'s first use of an existing file, or by `os.OpenFile`'s create of an absent one)
 with the database's crash record at `(D, D)` and the invariant's share of the claim as the outcome
@@ -92,7 +92,8 @@ restart's lent rows, `srvFilesLent`); `Open` opens it at each of `os.OpenFile`'s
 def openHold (hd : OpenHold GF) (N : Namespace) (j : Ino) (b : GoString) (h : NamesH) (D : Data) :
     IProp GF :=
   match hd with
-  | .caller _ => iprop(osNames j (.only [b]) (DFrac.own 1) h ∗ nameHolds h b D)
+  | .caller _ => iprop(osNames j (.only [b]) (DFrac.own 1) h ∗
+      (nameHolds h b D ∨ ⌜∃ J, h.cur !! b = some (.dir J)⌝))
   | .inv qo r Q => iprop(osCrOwn j b h qo ∗
       osAUnc iprop(osNames j (.only [b]) (DFrac.own r) h ∗ openFileC h b D)
         (fun x : BoltName × Option (Nat × Nat × Ino) × Ino => iprop(⌜x.1.ns = N ∧ crIno b h x.2.1 x.2.2⌝ ∗
@@ -109,11 +110,11 @@ def openOut (hd : OpenHold GF) (j : Ino) (b : GoString) (h : NamesH) (oc : Optio
 
 /-- **The open database's state, by the holder**: all of the committed data (and, when the options
 sync, `boltSyncs`); or half of it (the crash record holds the other), `boltSyncs` (crash mode's options
-sync; #88 7448226247) and the update's `Q γ i`. -/
+sync; #88 7448226247) and the update's `Q γ i`. Both with the writer right, unsynced (`boltWr γ 1 false`, R4-A). -/
 def openGot (hd : OpenHold GF) (γ : BoltName) (i : Ino) (D : Data) : IProp GF :=
   match hd with
-  | .caller sy => iprop(boltState γ 1 D ∗ boltCloser γ ∗ (⌜sy = true⌝ -∗ boltSyncs γ))
-  | .inv _ _ Q => iprop(boltState γ (1 : Qp).half D ∗ boltCloser γ ∗ boltSyncs γ ∗ Q γ i)
+  | .caller sy => iprop(boltState γ 1 D ∗ boltCloser γ ∗ boltWr γ 1 false ∗ (⌜sy = true⌝ -∗ boltSyncs γ))
+  | .inv _ _ Q => iprop(boltState γ (1 : Qp).half D ∗ boltCloser γ ∗ boltWr γ 1 false ∗ boltSyncs γ ∗ Q γ i)
 
 /-- **The create made durable** (#88 ask 2): at the crash invariant's holder, if `os.OpenFile` created `b`
 (outcome `some (x, s, i)`), its log entry `x` is committed: `Open`'s `fdatasync` of the new file commits its

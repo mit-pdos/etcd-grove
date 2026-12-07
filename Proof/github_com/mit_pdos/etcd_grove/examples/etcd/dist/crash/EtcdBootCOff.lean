@@ -53,8 +53,10 @@ quantified over the protocol registry `π` and the bootstrap log `boot` the proo
 * (`hNT`, 2026-12-05: the WAL's never-torn wand at a first start's crash before any `Save`, `walNotTornBoot.law`, is
   no longer a hypothesis: WT-1's route (1), the clean incarnation, proves it inside `memberFirst_walCrash`);
 * `hR`: B4-R, `memberFirstCrashR.law` (a restart before `newRaftNode`, and the pre-boot case; named law, unproved);
-* `hNS`: `NewServer.arm.law` at the generation's custody and the concrete keeps (one-spec M3, 2026-12-06; until then
-  `NewServer.crashAware_dist.law`) (law now, crash-aware later: the user's decision);
+* `hNSF`, `hNSC`: `NewServer.arm.law` at the generation's custody and the concrete keeps, its `fresh` and `crashed`
+  cases (hNS H1, 2026-12-07: until then one hypothesis `hNS` over every directory state; its `stopped` case is proved,
+  `NewServer.arm_law_gen_stopped`; one-spec M3, 2026-12-06; until then `NewServer.crashAware_dist.law`) (law now,
+  crash-aware later: the user's decision);
 * `hServe`: `Serve_dist.specCanon` (a draft definition: no axiom or proof asserts it yet);
 * `hCrashC`: `bootstrap.specCrashContract` (proved by S5, the server Link's `wp_bootstrapCrashContract`).
 T7's crash law with the stopped case (`clusterStartDCC`'s `hcrash`) is P6 (`memberGenS_crash_law_holds`) from the
@@ -81,12 +83,19 @@ theorem etcdBootCOff_holds [GoGlobalContext] [lctx : GoLocalContext] [sem : go.S
       memberCrash.memberFirstCrashR.law (memberClD c d boot) (memberCfgD d i) (memberIdD d i)
         (bkImage.KeepB (G := G)) (bkImage.KeepBc (G := G)) etcdCQ) →
     (∀ [π : NetProtoGS] (i : Nat) (L : GooseLocalGS etcdDistGF) (γph γt : GName) (kr : SrvKeepKey etcdDistGF)
-        (ds : DirState),
+        (ctxs : List (List w8)),
       NewServer.arm.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)
         (.gen ⟨inferInstance, inferInstance, inferInstance⟩ L γph γt kr
           (memberCrash.memberKbOf (memberIdD d i) (bkImage.KeepB (G := G)))
           (memberCrash.memberKbcOf (memberIdD d i) (bkImage.KeepBc (G := G))))
-        ds) →
+        (.fresh ctxs)) →
+    (∀ [π : NetProtoGS] (i : Nat) (L : GooseLocalGS etcdDistGF) (γph γt : GName) (kr : SrvKeepKey etcdDistGF)
+        (w : DirImage),
+      NewServer.arm.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)
+        (.gen ⟨inferInstance, inferInstance, inferInstance⟩ L γph γt kr
+          (memberCrash.memberKbOf (memberIdD d i) (bkImage.KeepB (G := G)))
+          (memberCrash.memberKbcOf (memberIdD d i) (bkImage.KeepBc (G := G))))
+        (.crashed w)) →
     (∀ [π : NetProtoGS] (L : GooseLocalGS etcdDistGF),
       Serve_dist.specCanon (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)) →
     (∀ (L : GooseLocalGS etcdDistGF), ∀ [MemStorReg etcdDistGF],
@@ -104,7 +113,7 @@ theorem etcdBootCOff_holds [GoGlobalContext] [lctx : GoLocalContext] [sem : go.S
             Net.fsStartResG L (extLocal Fs.fsExt m.2.world) -∗
             ownGoState (hG := L.goose_go_stateGS) ∅ ={⊤}=∗ Pc i L) ∗
           [∗list] j ↦ _m ∈ clients d σc ++ nodeMachines d σn, Ps j := by
-  intro G hb hF0e hR hNS hServe hCrashC
+  intro G hb hF0e hR hNSF hNSC hServe hCrashC
   have hrb62 : ReceiptBoundLe etcdDistGF (2 ^ 62) := ⟨by unfold etcdSteps at hb; omega⟩
   -- P6 at the concrete keeps: `hB`/`hBc` are proved (`memberBackend_law_KeepB`/`_KeepBc`); bbolt's `hA1` and the
   -- WAL's `hQ` are `etcdCQ`'s two conjuncts
@@ -131,7 +140,7 @@ theorem etcdBootCOff_holds [GoGlobalContext] [lctx : GoLocalContext] [sem : go.S
   simp only [Deployment.addrs]
   icases BigSepL.bigSepL_append.1 $$ Hs with ⟨Hm, Hn⟩
   have hcs := clusterStartDCC d Hd ⟨ha, hlm, hcmp⟩ boot Hbf Henv Hfips Hmux hb (bkImage.KeepB (G := G)) (bkImage.KeepBc (G := G))
-    (fun c i L => memberGen_boot_law_holds (hG := ⟨G, atCtx L⟩) _ _ _) (hcrash boot) hNS hServe
+    (fun c i L => memberGen_boot_law_holds (hG := ⟨G, atCtx L⟩) _ _ _) (hcrash boot) hNSF hNSC hServe
     (fun L => _root_.Perennial.EtcdGrove.proto.wp_MarshalBootConfChange (hG := ⟨G, atCtx L⟩))
     (fun L => bootstrap.wp_proof_dist (hG := ⟨G, atCtx L⟩)) hCrashC
     (fun c i => memberFirst_of_share_law_holds Hd ha hb c boot i)

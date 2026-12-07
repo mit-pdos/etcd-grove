@@ -163,8 +163,8 @@ theorem apply.applierV3backend.Txn.wp_proof
     · ipureintro
       unfold apply.chainStep apply.backendStep
       rw [hk]
-      exact ⟨⟨t, ht, Or.inl ⟨rfl, fun hp hig => Herr.2.2.2 (txn.txnLeased_of_plain t hp)
-        ⟨hig, txn.pathsLeaseOk_plain _ _ _ (txn.txnPlain_branch t _ hp)⟩⟩⟩, fun _ _ h => by cases h⟩
+      exact ⟨⟨t, ht, Or.inl ⟨rfl, fun hp hig => Herr.2.2.2 (txn.txnLeased_of_plainK t hp)
+        ⟨hig, txn.pathsLeaseOk_plainK _ _ _ (txn.txnPlainK_branch t _ hp)⟩⟩⟩, fun _ _ h => by cases h⟩
     simp only [apply.txnAnswerIs, apply.txnOutcomeIs, apply.rejErrIs, apply.Outcome.logAfter]
     iframe Hres He
     isplitl []

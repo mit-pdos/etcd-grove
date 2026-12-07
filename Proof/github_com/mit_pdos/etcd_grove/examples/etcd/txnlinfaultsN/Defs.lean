@@ -114,7 +114,7 @@ def clusterUp (k : Nat) (bootLog : List EntryM) (srvs brs clis : GoSlice) : IPro
       (cls : List Loc) (svs : List (EtcdGrove.client.SrvAt GF)),
     srvs ↦*□ ss ∗ brs ↦*□ bs ∗ clis ↦* cls ∗
     ⌜cls.length = k ∧ svs.map EtcdGrove.client.SrvAt.addr = bridges k ∧ γk.log0 = [[], []] ∧
-      ∀ sv ∈ svs, sv.γr.kv.st = γk.st ∧ noRefusalAt sv.addr⌝ ∗
+      ∀ sv ∈ svs, kvSame sv.γr.kv γk ∧ noRefusalAt sv.addr⌝ ∗
     ([∗list] sv ∈ svs, EtcdGrove.client.kvRegsAt sv) ∗
     ([∗list] s ∈ ss, ∃ id : w64, etcdstart.srvPeerCtl γn s id) ∗
     ([∗list] br ∈ bs, ∃ addr : GoString, bridge.ownBridge br addr false) ∗

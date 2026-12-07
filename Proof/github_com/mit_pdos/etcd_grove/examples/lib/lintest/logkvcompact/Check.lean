@@ -60,7 +60,9 @@ theorem Check.wp_proof
   imod ownSlice_persist $$ Hvals with #Hvals
   wp_apply wp_Model as %m #Hm
   ihave #Happ := wp_Apply γ s $$ Hpkg Hs
-  wp_apply wp_Run GoString regS m _ _ clock regInOk (regState γ) clockVal t0 ∅ Eclk clients ops
+  ihave #HmF := lintest.isModel_const _ m $$ Hm
+  ihave #HappF := lintest.applySpec_const _ _ _ _ _ $$ Happ
+  wp_apply wp_Run GoString (lintest.LinFam.const regS) m _ _ clock regInOk (regState γ) clockVal t0 ∅ Eclk clients ops
     dur (by simp) HN H0 H31 Hops Hmul $$ [Hst Ht0]
   · iframe
     iframe #
