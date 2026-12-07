@@ -43,6 +43,70 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.As
 variable [package_sem' : net.Assumptions]
 variable [eg : EtcdapiGS] [π : NetProtoGS] [σ : NetSlotGS]
 
+/-- A bucket of the dump is one of the data's, with its entries (`hashRead`'s). -/
+private theorem dfg_dumpA_get (D : Data) (j : Nat) (p : GoString × List BoltEnt)
+    (h : (dumpA D)[j]? = some p) : ∃ m, D !! p.1 = some m ∧ p.2 = bktEnts m := by
+  rw [dumpA_eq, List.getElem?_map] at h
+  cases hs : (sortedEnts D)[j]? with
+  | none => rw [hs] at h; cases h
+  | some e =>
+    rw [hs] at h
+    simp only [Option.map_some, Option.some.injEq] at h
+    subst h
+    exact ⟨e.2, (mem_sortedEnts D e).1 (List.mem_of_getElem? hs), rfl⟩
+
+/-- The root's entries are the dump's names, each with the empty value (`hashRead`'s). -/
+private theorem dfg_rootCurEnts_dumpA (D : Data) :
+    bbolt.rootCurEnts D = (dumpA D).map (fun p => (p.1, ([] : GoString))) := by
+  rw [dumpA_eq, List.map_map]
+  unfold bbolt.rootCurEnts sortedEnts
+  rw [← List.map_mergeSort (r := fun a b => !decide (go.GoStringLt b.1 a.1))
+    (fun _ _ _ _ => rfl)]
+  rfl
+
+private theorem dfg_stateOfA_snoc (l : List (GoString × List BoltEnt)) (x : GoString × List BoltEnt) :
+    stateOfA (l ++ [x]) = GMap.insert x.1 (bktOfA x.2) (stateOfA l) := by
+  unfold stateOfA; rw [List.foldl_append]; rfl
+
+private theorem dfg_bktOfA_snoc (l : List BoltEnt) (e : BoltEnt) :
+    bktOfA (l ++ [e]) = GMap.insert e.1 e.2 (bktOfA l) := by
+  unfold bktOfA; rw [List.foldl_append]; rfl
+
+private theorem dfg_dumpA_nodup (D : Data) : ((dumpA D).map Prod.fst).Nodup := by
+  rw [dumpA_eq, List.map_map]
+  have hnd : ((sortedEnts D).map Prod.fst).Nodup :=
+    (((List.mergeSort_perm D.toList _).map Prod.fst).nodup_iff).2 (GMap.toList_keys_nodup D)
+  exact hnd
+
+/-- The `j`-th name of the dump is none of the first `j`'s. -/
+private theorem dfg_take_lookup_none (D : Data) (j : Nat) (p : GoString × List BoltEnt)
+    (h : (dumpA D)[j]? = some p) : stateOfA ((dumpA D).take j) !! p.1 = none := by
+  unfold stateOfA
+  rw [foldl_insert_lookup_nmem bktOfA p.1 _ ∅ ?_]
+  · rfl
+  intro hmem
+  have hnd := dfg_dumpA_nodup D
+  have hlt : j < (dumpA D).length := (List.getElem?_eq_some_iff.1 h).1
+  have hsplit : (dumpA D).map Prod.fst =
+      ((dumpA D).take j).map Prod.fst ++ ((dumpA D).drop j).map Prod.fst := by
+    rw [← List.map_append, List.take_append_drop]
+  rw [hsplit] at hnd
+  have hdrop : p.1 ∈ ((dumpA D).drop j).map Prod.fst := by
+    rw [List.drop_eq_getElem_cons hlt]
+    have : (dumpA D)[j] = p := (List.getElem?_eq_some_iff.1 h).2
+    rw [this]
+    exact List.mem_cons_self
+  exact (List.nodup_append.1 hnd).2.2 _ hmem _ hdrop rfl
+
+/-- Every entry of a bucket of `D` fits bbolt's limits. -/
+private theorem dfg_fits_ent (D : Data) (hf : dataFits D) (n : GoString) (m : BktData)
+    (hm : D !! n = some m) (i : Nat) (e : BoltEnt) (he : (bktEnts m)[i]? = some e) :
+    0 < e.1.length ∧ e.1.length ≤ bbolt.maxKeySize ∧ e.1.length + e.2.length ≤ bbolt.bboltEntryMax := by
+  have hmem : m !! e.1 = some e.2 := by
+    rw [bktEnts_eq_sortedEnts] at he
+    exact (mem_sortedEnts m e).1 (List.mem_of_getElem? he)
+  exact (hf n m hm).2.2 e.1 e.2 hmem
+
 /-- The read update of a holder of a share of the committed data: it reads its own share. -/
 theorem defrag_readAU [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] (γ : bbolt.BoltName) (q : Qp) (D : Data) (ν : Nat) :
     bbolt.boltStateV (GF := GF) γ q D ν ⊢
@@ -80,6 +144,62 @@ theorem defrag_readAU_self [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt
   imodintro
   iexists (D, ν)
   iexact HQ
+
+/-- The share of `odb`'s read transaction `tx` set aside for the loans of `Put`'s values to `tmpdb`'s
+transaction `t`: a fraction `p` of `tx` on hand, and the rest of the half back once `t` is done. -/
+def dfgPool [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] (tx : Loc) (γ : bbolt.BoltName)
+    (T : bbolt.TxView) (t : Loc) : IProp GF :=
+  iprop(∃ p : Qp, bbolt.boltTx tx γ p T ∗
+    (bbolt.txDone t -∗ bbolt.boltTx tx γ p T ={⊤}=∗ bbolt.boltTx tx γ (1 : Qp).half T))
+
+theorem dfgPool_new [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] (tx : Loc)
+    (γ : bbolt.BoltName) (T : bbolt.TxView) (t : Loc) :
+    bbolt.boltTx (GF := GF) tx γ (1 : Qp).half T ⊢ dfgPool tx γ T t := by
+  iintro H
+  unfold dfgPool
+  iexists (1 : Qp).half
+  iframe H
+  iintro - H
+  imodintro
+  iexact H
+
+theorem dfgPool_done [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] (tx : Loc)
+    (γ : bbolt.BoltName) (T : bbolt.TxView) (t : Loc) :
+    bbolt.txDone (GF := GF) t ∗ dfgPool tx γ T t ⊢ |={⊤}=> bbolt.boltTx tx γ (1 : Qp).half T := by
+  unfold dfgPool
+  iintro ⟨#Hd, %p, H, W⟩
+  iapply W $$ Hd H
+
+theorem dfgPool_lend [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] (tx : Loc)
+    (γ γt : bbolt.BoltName) (T : bbolt.TxView) (t : Loc) (v : GoSlice) (vb : GoString) :
+    bbolt.txBytes (GF := GF) tx γ v vb ∗ dfgPool tx γ T t ⊢
+      ∃ dq : DFrac, v ↦*{dq} vb ∗ (bbolt.putLoan t γt v dq vb -∗ dfgPool tx γ T t) := by
+  unfold dfgPool
+  iintro ⟨#Hb, %p, H, W⟩
+  ihave L := bbolt.txBytes_lend (GF := GF) tx γ p T v vb $$ [Hb H]
+  · iframe Hb H
+  icases L with ⟨%dq, Hs, Hh, Hw⟩
+  iexists dq
+  iframe Hs
+  iintro Hloan
+  iexists p.half
+  iframe Hh
+  iintro #Hd Hh2
+  imod bbolt.putLoan_done ⊤ t γt v dq vb CoPset.subseteq_top $$ [Hd Hloan] with Hs
+  · iframe Hd Hloan
+  ihave Hh1 := Hw $$ Hs
+  ihave Hfull : bbolt.boltTx tx γ p T $$ [Hh1 Hh2]
+  · have h := ((bbolt.boltTx_fractional (GF := GF) tx γ T).fractional p.half p.half).2
+    rw [Qp.half_add_half] at h
+    iapply h
+    iframe Hh1 Hh2
+  iapply W $$ Hd Hfull
+
+theorem dfg_tx_split [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] (tx : Loc)
+    (γ : bbolt.BoltName) (T : bbolt.TxView) :
+    bbolt.boltTx (GF := GF) tx γ 1 T ⊣⊢ bbolt.boltTx tx γ (1 : Qp).half T ∗ bbolt.boltTx tx γ (1 : Qp).half T := by
+  have h := (bbolt.boltTx_fractional (GF := GF) tx γ T).fractional (1 : Qp).half (1 : Qp).half
+  rwa [Qp.half_add_half] at h
 
 theorem defragdb.wp_proof
     (hBegin : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
@@ -156,8 +276,87 @@ theorem defragdb.wp_proof
   subst Herr
   try isimp only [Bool.false_eq_true, ↓reduceIte] at Htx
   icases Htx with ⟨Htx, %ν', ⟨%hDν, Ho⟩, -⟩
+  obtain ⟨rfl, -⟩ := Prod.mk.inj hDν
   try wp_auto
-  sorry
+  icases (dfg_tx_split tx γo (bbolt.TxView.ro Dr)).1 $$ Htx with ⟨Htx, Hpl⟩
+  ihave Hpool := dfgPool_new tx γo (bbolt.TxView.ro Dr) tmptx $$ Hpl
+  wp_apply hCursor $$ [$Htx] as %c ⟨Htx, Hcur⟩
+  try wp_auto
+  wp_apply hFirst $$ [$Htx $Hcur] as %k0 %v0 ⟨Htx, Hcur, #Hat⟩
+  try wp_auto
+  icases persistent_entails_right (bbolt.boltTx_base tmptx γt 1 1 (bbolt.TxView.wr D0) ∅) $$ [Htt Ht]
+    with ⟨%Hb0, Htt, Ht⟩
+  · iframe Htt Ht
+  have hD0 : D0 = ∅ := Hb0 rfl
+  subst hD0
+  have hlen : (bbolt.rootCurEnts Dr).length = (dumpA Dr).length := by
+    rw [dfg_rootCurEnts_dumpA, List.length_map]
+  ihave HI : (∃ (j p : Nat) (np : Loc) (ck cv : GoSlice) (ttx : Loc) (cnt : w64) (Tt : bbolt.TxView)
+      (Dc : Data),
+      "Hitn" ∷ «$iter_next_ptr» ↦ np ∗ "next" ∷ np ↦ ck ∗
+      "tmptx" ∷ tmptx_ptr ↦ ttx ∗ "count" ∷ count_ptr ↦ cnt ∗
+      "Hcur" ∷ bbolt.boltCur tx γo c (bbolt.TxView.ro Dr) (bbolt.rootCurEnts Dr) (some p) ∗
+      "#Hcj" ∷ bbolt.curAt tx γo (bbolt.rootCurEnts Dr) j ck cv ∗
+      "%Hj" ∷ ⌜j < (bbolt.rootCurEnts Dr).length → p = j⌝ ∗
+      "Ht" ∷ bbolt.boltState γt 1 Dc ∗ "Htt" ∷ bbolt.boltTx ttx γt 1 Tt ∗
+      "%HTt" ∷ ⌜Tt.rw = true ∧ Tt.base = Dc ∧ Tt.cur = stateOfA ((dumpA Dr).take j)⌝ ∗
+      "Hpool" ∷ dfgPool tx γo (bbolt.TxView.ro Dr) ttx : IProp GF)
+      $$ [«$iter_next» next tmptx count Hcur Hat Ht Htt Hpool]
+  · iexists 0, 0, next_ptr, k0, v0, tmptx, W64 0, bbolt.TxView.wr ∅, ∅
+    iframe
+    iframe #
+    ipureintro
+    exact ⟨fun _ => rfl, rfl, rfl, rfl⟩
+  iclear Hat
+  wp_for HI
+  cases he : (bbolt.rootCurEnts Dr)[j]? with
+  | none =>
+    unfold bbolt.curAt
+    rw [he]
+    icases Hcj with %Hnil
+    obtain ⟨rfl, rfl⟩ := Hnil
+    simp only [Bool.not_true, ↓reduceIte, decide_true]
+    cleanup_bool_decide
+    try wp_auto
+    have hj : (dumpA Dr).length ≤ j := by
+      rw [← hlen]; exact List.getElem?_eq_none_iff.1 he
+    obtain ⟨hrw, hbase, hcur⟩ := HTt
+    rw [List.take_of_length_le hj, stateOfA_dumpA] at hcur
+    wp_apply (hCommit false ttx γt Tt (fun _ => bbolt.boltState γt 1 Tt.cur) (bbolt.boltState γt 1 Dc))
+      $$ [Htt Ht] as %err ⟨#Hdone, Hr⟩
+    · iframe Htt
+      isplitr; · ipureintro; exact hrw
+      iframe Ht
+      iintro Ht
+      dsimp only [bbolt.ncAUd]
+      rw [hbase]
+      iapply bbolt.boltState_commit_au γt Dc Tt.cur $$ Ht
+    iapply fupd_wp
+    imod dfgPool_done tx γo (bbolt.TxView.ro Dr) ttx $$ [Hdone Hpool] with Hpl
+    · iframe Hdone Hpool
+    ihave Htx := (dfg_tx_split tx γo (bbolt.TxView.ro Dr)).2 $$ [Htx Hpl]
+    · iframe Htx Hpl
+    imodintro
+    try wp_auto
+    wp_apply wp_rollback tx γo (bbolt.TxView.ro Dr) $$ [$Htx] as ⟨-, Hlvl⟩
+    try wp_auto
+    iapply HΦ
+    iframe Ho Hlvl
+    rw [hcur]
+    icases Hr with (⟨%He, %ν2, HQ, -⟩ | ⟨%He, (⟨%ν2, HQ⟩ | HR)⟩)
+    · ileft; iframe HQ; ipureintro; exact He
+    · iright; isplitr; · ipureintro; exact He
+      iexists Dr; iexact HQ
+    · iright; isplitr; · ipureintro; exact He
+      iexists Dc; iexact HR
+  | some e =>
+    unfold bbolt.curAt
+    rw [he]
+    icases Hcj with ⟨%Hnn, #Hek, #Hev⟩
+    rw [_root_.decide_eq_false Hnn]
+    simp only [Bool.not_false, ↓reduceIte, decide_true]
+    try wp_auto
+    sorry
 
 end proof
 
