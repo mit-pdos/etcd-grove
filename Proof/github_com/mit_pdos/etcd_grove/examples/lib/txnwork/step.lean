@@ -9,6 +9,7 @@ public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.step
 public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.isWrite
 public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.mrun
 public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.outEqual
+public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.insertPend
 
 @[expose] public section
 
@@ -45,7 +46,8 @@ theorem cfgOwn_intro (c : mcfg) (g : GCfg) (xs : List Input) :
 
 theorem step.wp_proof (wp_isWrite : isWrite.spec (GF := GF) (hG := hG))
     (wp_mrun : mrun.spec (GF := GF) (hG := hG))
-    (wp_outEqual : outEqual.spec (GF := GF) (hG := hG)) :
+    (wp_outEqual : outEqual.spec (GF := GF) (hG := hG))
+    (wp_insertPend : insertPend.spec (GF := GF) (hG := hG)) :
     step.spec (GF := GF) (hG := hG) := by
   intro c g n x xm y ym
   wp_start as ⟨#Hc, #Hin, #Hout, %Hb⟩
@@ -123,38 +125,31 @@ theorem step.wp_proof (wp_isWrite : isWrite.spec (GF := GF) (hG := hG))
       isplit
       · iexact Hcp
       · iexact Hxs
-    · -- a failed write: pending
+    · -- a failed write: pending, in order (`insertPend`)
       try wp_auto
-      wp_apply wp_slice_make3 (V := Input) (W64 0) (c.pend'.len + W64 1) ⟨by word, by word⟩
-        as %o0 ⟨Ho, Hocap, -⟩
-      rw [List.replicate_zero]
-      wp_apply wp_slice_literal (l := [x])
-      isplitr
-      · ipureintro; rfl
-      iintro %lsl ⟨Hl1, _⟩
-      wp_apply wp_slice_append $$ [$Ho $Hocap $Hl1] as %o1 ⟨Ho, Hocap, -⟩
-      wp_apply +noauto wp_slice_append $$ [$Ho $Hocap $Hcp] as %o2 ⟨Ho, Hocap, -⟩
-      rw [List.nil_append, List.singleton_append]
-      ipersist Ho
-      wp_auto
+      wp_apply wp_insertPend c.pend' xs g.pend x xm $$ [] as %o2 ⟨%ys, #Ho, #Hys⟩
+      · isplit
+        · iexact Hcp
+        isplit
+        · iexact Hxs
+        isplit
+        · iexact Hin
+        · ipureintro; have := Hb.2.2; omega
       wp_apply wp_slice_literal (l := [(⟨c.st', o2⟩ : mcfg)])
       isplitr
       · ipureintro; rfl
       iintro %lsl2 ⟨Hl2, _⟩
       wp_auto
       iapply HΦ
-      rw [show stepL g xm ym = [⟨g.st, xm :: g.pend⟩] by simp [stepL, hE', hw]]
+      rw [show stepL g xm ym = [⟨g.st, insertPendL g.pend xm⟩] by simp [stepL, hE', hw]]
       iframe
       iapply (BigSepL2.bigSepL2_singleton (PROP := IProp GF)).2
-      iapply cfgOwn_intro _ _ (x :: xs)
+      iapply cfgOwn_intro _ _ ys
       isplit
       · iexact Hcs
       isplit
       · iexact Ho
-      · iapply (BigSepL2.bigSepL2_cons (PROP := IProp GF)).2
-        isplit
-        · iexact Hin
-        · iexact Hxs
+      · iexact Hys
 
 end proof
 

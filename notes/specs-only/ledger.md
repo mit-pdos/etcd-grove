@@ -24940,3 +24940,33 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
      (`NoSpaceDeadAdminOn.lean`), since their one user needs only "not `ErrNoSpace`"; no per-operation exclusion.
 - **Decision.** Approved: coordinator-E #84 7461084901 ("(B), then (A)"; "ledger entry first"); as built, both
   departures, #84 7465346087 (land (A) on its own, F1 on top).
+## 2026-12-06: txnwork `Model`'s state representation, `closure.spec` (cacheoom, kvscw #84)
+
+- **Specs.** `txnwork.closure.spec`; `txnwork.Model.spec` (text unchanged; its representation `stRepB`, through
+  `Steps.lean`'s `GOk`, changes); new `txnwork.maxRev.spec`.
+- **Defect (performance, not soundness).** The cache workload's linearizability check (`checkCacheLin`) ran out of memory in
+  the full robust run (46 GB in round 1, OOM-killed in round 2, before and after cachego2's change): `Model`'s `Step` closed
+  every state under pending failed writes taking effect, and a failed write that never takes effect stays pending, so with
+  p of them every later state held about e·p! configurations, each a copy of the store (measured on recorded round histories,
+  3-8 failed Puts each: p=4 1.8 GB, p=6 >38 GB in 47 s, p=8 out of memory; `/shared/tmp/zeldovich-coordinator/kvscw/cacheoom/`).
+  Not fixable by round size (the failed Puts come early, one fault failing every writer at once: 40-op prefixes still run out
+  of memory) nor by per-key checking (the outputs carry the global revision).
+- **Change (same model).** A state stands for what its configurations reach by late effects (`GOk gs S := S = reachOf gs`,
+  was `GClosed gs ∧ S = setOf gs`); `Step` closes only as far as the answer needs (`closure(s, max)` with `max = maxRev(out)`:
+  the answer's revision, the largest `int64` for a refusal; nothing for an error), then steps, and leaves its result
+  unclosed. `closure.spec`: new argument `m`, post `ClosureOk gs ogs m` (reached from `gs`; every configuration reached at a
+  revision `≤ m` is in it up to equivalence) instead of `ClosureOk gs ogs ∧ GClosed ogs`. `Model.spec`'s statement (verdicts
+  and next states are `tM (decL L)`'s) is unchanged: the model is the same, the proof says so (`step_lazy_ok`), and so do
+  the Go tests (`TestLazyClosure`: 20000 random histories, every operation kind, failed writes late or never, refusals,
+  corrupted outputs, against the eager model; `TestDifferential` against etcd's robustness model). The recorded histories
+  now check in under 1.6 s and 370 MB.
+- **Decision.** Taken under coordinator-E's ruling (#84 7465931580: "a performance fix that changes nothing semantically").
+- **Follow-up (same day): pending writes kept sorted; the cache round's size.** The lazy closure left a second blowup
+  (the eager model has it too): porcupine backtracking through hundreds of levels after a cache Get blocked by a fault,
+  where failed writes linearized in different orders gave unequal states. `step` now inserts a failed write among the
+  pending ones in `cmpInput`'s order (new `txnwork.insertPend.spec`, `insertPendL`; `stepL`'s failed write is
+  `⟨g.st, insertPendL g.pend x⟩`, was `x :: g.pend`; `step.spec`'s text unchanged; `stepL_sound` now up to `CfgEquiv`).
+  Same model: the pending inputs were already a multiset (`CfgEquiv`), `insertPendL_perm`. Offline, the history that ran out
+  of memory checks in 37 s / 7.3 GB (others ≤ 4 s / 0.75 GB); the full robust run still had a 6m25s / 58 GB round at
+  `cache(4,200)`, so the dist test's cache round is `cache(4,100)` (`Sizes.CacheOps`, test harness only, not translated):
+  8 rounds at 100 checked in ≤ 16 s, ≤ 400 MB, found 33-122 (non-vacuous).

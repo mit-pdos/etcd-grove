@@ -1,6 +1,8 @@
 /- Lean-first (no Rocq counterpart).
 
-`closure(s)` (txnwork.go): every configuration reachable by pending writes taking effect (`ClosureOk`), sorted, closed, `Bounded` as its argument's.
+`closure(s, max)` (txnwork.go): every configuration reachable by pending writes taking effect at a
+revision at most `max` (`ClosureOk`), sorted, `Bounded` as its argument's.
+Changed (cacheoom, 2026-12-06): the bound `max`; the result no longer closed (`GClosed`, gone).
 -/
 module
 
@@ -25,10 +27,10 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Assu
 
 /-- See the file header. -/
 abbrev closure.spec : Prop :=
-  ∀ (sl : GoSlice) (cs : List mcfg) (gs : List GCfg) (dq : DFrac) (n : Nat),
+  ∀ (sl : GoSlice) (cs : List mcfg) (gs : List GCfg) (dq : DFrac) (n : Nat) (m : w64),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.txnwork ∗ sl ↦*{dq} cs ∗ ([∗list] c;g ∈ cs;gs, cfgOwn c g) ∗ ⌜n < 2 ^ 62 ∧ (∀ g ∈ gs, Bounded n g)⌝ }}
-    (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.txnwork.closure)) (Val #sl))
-  {{ (out : GoSlice) (ocs : List mcfg) (ogs : List GCfg), RET #out; sl ↦*{dq} cs ∗ out ↦*□ ocs ∗ ([∗list] c;g ∈ ocs;ogs, cfgOwn c g) ∗ ⌜ClosureOk gs ogs ∧ GClosed ogs ∧ CfgSorted ogs ∧ ∀ g ∈ ogs, Bounded n g⌝ }}
+    (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.txnwork.closure)) (Val #sl)) (Val #m))
+  {{ (out : GoSlice) (ocs : List mcfg) (ogs : List GCfg), RET #out; sl ↦*{dq} cs ∗ out ↦*□ ocs ∗ ([∗list] c;g ∈ ocs;ogs, cfgOwn c g) ∗ ⌜ClosureOk gs ogs m ∧ CfgSorted ogs ∧ ∀ g ∈ ogs, Bounded n g⌝ }}
 
 end spec
 

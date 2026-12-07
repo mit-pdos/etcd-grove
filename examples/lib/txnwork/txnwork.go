@@ -1171,8 +1171,10 @@ func removeAt(pend []Input, i int) []Input {
 	return append(out, pend[i+1:]...)
 }
 
-// closure adds to s every configuration reachable by pending writes taking effect.
-func closure(s state) state {
+// closure adds to s every configuration reachable by pending writes taking effect at a revision
+// of at most max: a pending write never lowers the revision, so a configuration above max is
+// skipped with every one reachable from it.
+func closure(s state, max int64) state {
 	out := state{}
 	work := append([]mcfg{}, s...)
 	for len(work) > 0 {
@@ -1185,10 +1187,36 @@ func closure(s state) state {
 		}
 		for i, w := range c.pend {
 			st, _ := mstep(w, c.st)
-			work = append(work, mcfg{st: st, pend: removeAt(c.pend, i)})
+			if st.rev <= max {
+				work = append(work, mcfg{st: st, pend: removeAt(c.pend, i)})
+			}
 		}
 	}
 	return out
+}
+
+// maxRev is the highest revision a configuration may be at to answer out, an answer (not an
+// error: Model's Step): one that is not a refusal carries the store's revision after the call,
+// which is at least the configuration's; a refusal carries none (any revision: the largest int64).
+func maxRev(out Output) int64 {
+	if out.Fail != FNone {
+		return 1<<63 - 1
+	}
+	return out.Rev
+}
+
+// insertPend returns the pending writes pend (sorted by cmpInput) with in, sorted (a new slice):
+// pending writes are a multiset (any may take effect at any later time), so that the order in which
+// failed writes were linearized does not make two states differ (porcupine's cache, Model's Equal).
+func insertPend(pend []Input, in Input) []Input {
+	i := 0
+	for i < len(pend) && cmpInput(pend[i], in) < 0 {
+		i++
+	}
+	out := make([]Input, 0, len(pend)+1)
+	out = append(out, pend[:i]...)
+	out = append(out, in)
+	return append(out, pend[i:]...)
 }
 
 // step returns the configurations c steps to by (in, out): a call that returned no error took
@@ -1197,10 +1225,7 @@ func closure(s state) state {
 func step(c mcfg, in Input, out Output) []mcfg {
 	if out.Err {
 		if isWrite(in) {
-			pend := make([]Input, 0, len(c.pend)+1)
-			pend = append(pend, in)
-			pend = append(pend, c.pend...)
-			return []mcfg{{st: c.st, pend: pend}}
+			return []mcfg{{st: c.st, pend: insertPend(c.pend, in)}}
 		}
 		return []mcfg{c}
 	}
@@ -1215,19 +1240,52 @@ func step(c mcfg, in Input, out Output) []mcfg {
 // returned no error took effect at once and answered as the model; a call refused
 // deterministically (Output.Fail) did nothing and was refused as the model refuses it; a failed
 // write may take effect at any later time, or never; a failed read constrains nothing.
+//
+// A state stands for the configurations reachable from its own by pending writes taking effect
+// (TxnModel.lean's model state): Step first adds those it needs (closure, only those at a
+// revision the answer allows: maxRev), then steps each, so that a state holds no configuration
+// only a late effect reaches (a history with p failed writes that never took effect would
+// otherwise carry about p! configurations, each a copy of the store, in every state). An error's
+// step needs none: a failed write becomes pending, a failed read does nothing.
+//
+// Why this is the same model as closing every state (accepting exactly the same histories): let
+// R(S) be what the configurations S reach by late effects. The model's next state after (in, out)
+// is R of the steps of R(S). (1) An error: a failed write's step of a configuration c reached from
+// g in S is c with in pending, which g with in pending reaches (in waits); a failed read's is c;
+// so R of the steps of S is the same set. (2) An answer: a configuration steps by (in, out) only
+// if out is the model's answer, so out's revision is the revision after the call, at least the
+// configuration's (a refusal gives no bound: every configuration is kept); late effects never
+// lower the revision, so every configuration that can step, and every one on the way to it, is at
+// a revision of at most maxRev(out): closure(S, maxRev(out)) holds them all (up to the order of
+// the pending writes), and stepping it gives a list whose R is the model's next state. A state is
+// thus a list whose R is the eager model's state; the verdict is "the list is not empty", and R of
+// a list is empty exactly when the list is. Equal compares lists, so two equal states stand for
+// the same set (it may miss that two different lists do, which only costs porcupine a cache hit).
+// Proved in Lean (Model.spec, unchanged: Step's verdict and next state are the model's,
+// TxnModel.lean's; the argument above is step_lazy_ok, err_complete, ok_complete), and tested:
+// TestLazyClosure (20000 random histories against the eager model) and TestDifferential
+// (against etcd's robustness model).
+//
+// A configuration's pending writes are kept sorted (step's insertPend, cmpInput's order; closure's
+// removeAt keeps the order): they are a multiset, so two linearizations that failed the same
+// writes in different orders reach equal states, which porcupine's cache then explores once (the
+// model's sets of configurations are up to the order of the pending writes: CfgEquiv).
 func Model() porcupine.Model {
 	return porcupine.Model{
 		Init: func() any { return state{mcfg{st: store{rev: 1}}} },
 		Step: func(st, input, output any) (bool, any) {
 			in := input.(Input)
 			out := output.(Output)
+			cs := st.(state)
+			if !out.Err {
+				cs = closure(cs, maxRev(out))
+			}
 			next := state{}
-			for _, c := range st.(state) {
+			for _, c := range cs {
 				for _, d := range step(c, in, out) {
 					next = addConfig(next, d)
 				}
 			}
-			next = closure(next)
 			return len(next) > 0, next
 		},
 		Equal: func(a, b any) bool {

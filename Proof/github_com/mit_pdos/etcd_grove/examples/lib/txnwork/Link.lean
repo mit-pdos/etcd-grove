@@ -84,12 +84,14 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.holdsAll
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.ignOk
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.inRange
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.inputEqual
+public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.insertPend
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.isWrite
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.keyName
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.kvEqual
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.kvsFrom
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.liveBugShape
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.lookup
+public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.maxRev
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.more
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.mrun
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.mstep
@@ -554,6 +556,10 @@ theorem wp_genFrom :
     EtcdGrove.etcd_txnlin.genFrom.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcd_txnlin.genFrom.wp_proof wp_genAny wp_liveBugShape
 
+theorem wp_insertPend :
+    EtcdGrove.etcd_txnlin.insertPend.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.etcd_txnlin.insertPend.wp_proof wp_cmpInput
+
 theorem wp_txWrites :
     EtcdGrove.etcd_txnlin.txWrites.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcd_txnlin.txWrites.wp_proof wp_nodeTx
@@ -565,6 +571,10 @@ theorem wp_isWrite :
 theorem wp_kvEqual :
     EtcdGrove.etcd_txnlin.kvEqual.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcd_txnlin.kvEqual.wp_proof wp_vrEqual
+
+theorem wp_maxRev :
+    EtcdGrove.etcd_txnlin.maxRev.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.etcd_txnlin.maxRev.wp_proof
 
 theorem wp_rangeMatch :
     EtcdGrove.etcd_txnlin.rangeMatch.spec (GF := GF) (hG := hG) :=
@@ -580,7 +590,7 @@ theorem wp_outEqual :
 
 theorem wp_step :
     EtcdGrove.etcd_txnlin.step.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.etcd_txnlin.step.wp_proof wp_isWrite wp_mrun wp_outEqual
+  EtcdGrove.etcd_txnlin.step.wp_proof wp_isWrite wp_mrun wp_outEqual wp_insertPend
 
 theorem wp_IsWrite :
     EtcdGrove.etcd_txnlin.IsWrite.spec (GF := GF) (hG := hG) :=
@@ -596,7 +606,7 @@ theorem wp_Keys :
 
 theorem wp_Model :
     EtcdGrove.etcd_txnlin.Model.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.etcd_txnlin.Model.wp_proof wp_step wp_addConfig wp_closure wp_configEqual
+  EtcdGrove.etcd_txnlin.Model.wp_proof wp_step wp_addConfig wp_closure wp_maxRev wp_configEqual
 
 theorem wp_Vals :
     EtcdGrove.etcd_txnlin.Vals.spec (GF := GF) (hG := hG) :=
