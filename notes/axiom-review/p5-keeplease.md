@@ -210,3 +210,55 @@ builds; their expected polarity is in the second table (from the carriers above)
 | `authd.Txn_CommitOn_dist` | its caller premise `txn.txnPlain … ∨ (… ∧ txnPlainL …)`: unchanged in meaning; (B) through its client handle | mixed (B) only: **T4 does not move** (ruling (ii)). |
 | the other `authd.*_dist`, `Watch_dist`, `RequestProgress_dist` | (A) unchanged in meaning; (A′) where a handle reaches the off entry; (B) | mixed, as in the pre-P5 read; (A′) claims more where established/handed on in a post. |
 | `bootstrapDist`, `BootDist`, `S2Interim`, `server.AdequacyMember`, `putgetk.Defs`, `tracing.Start` | unknown until walked | to be read when m5a builds. |
+
+## The final walk, on `lean` after m5a landed (rule #8; kvscw-p5land, 2026-12-06)
+
+The same walk and the same changed names, on `kvscw-p5d/2026-12-06` merged with `lean` (m5a landed, `f954b923aa`) and
+built in full: **273 axiom modules, none skipped**; **27 axioms reach a changed name** (log: the kvscw track's
+`p5land-walk.log`). Two facts read the table:
+
+- `txnPlainL` is on the changed list because its body changed (`txnLeased` → `txnLeased ∧ txnNoKeep`), but its meaning
+  did not (`txnLeased` widened only by keep-lease puts and `putIgnVal _ none`, which `txnNoKeep` excludes). So the
+  auth-on entry `etcdTxnSpecVOn` reaching `txnPlainL` is carrier (A) **unchanged in meaning**.
+- (A′) is the auth-off entry `etcdSvc`/`etcdSvcW` at `Γ.auth = false` (`etcdKvSvc(W) → client.etcdTxnSpecVW →
+  etcdTxnSpecV → client.txnUpdKV`, now at `txnPlainK`). Each `authd.*` axiom takes `Γ.auth = true` as a premise, so its
+  (A′) branch never applies: **vacuous**.
+
+`etc/tcb-report.py`'s `nomention` of the same names over all roots (`p5land-nomention.log`) finds 25 of the 27: the
+two others (`etcd_noOtherRefusal`, `etcdhttp.peerMemberPromoteHandler.ServeHTTP.wp_proofRaft`) are in no root's trust
+base. `storage.NewBackendQuota` and `pbTxnRequestT_reg` mention none of them.
+
+**Rows that differ from the expected table above:**
+
+1. `storage.NewBackendQuota.wp_proof`: expected "claims less"; **no longer reached** (same as before P5). The quota's
+   `apply.quotaReqOk` now takes `txn.txnRequestIs0` (the pre-P5 body): `quotaKVServer.Txn` runs `BackendQuota.Cost` on the
+   received request before `kvServer.Txn`'s `checkTxnRequest`, so a quota pre with the wire fact could not be given by
+   any handler (found when client `Results` built; ledger P5 entry, "On `lean` after m5a landed").
+2. `pbTxnRequestT_reg`: still not reached; `recv` is now `txn.txnRequestIs0U ∗ txnWireOk` (`lean`'s F1 form without the
+   wire fact).
+3. `authd.Txn_CommitOn_dist`: expected "(B) only". The walk also finds its own caller premise reaching `txnPlainL`
+   directly (unchanged in meaning: **T4 does not move**), and (A′) through `txnReadCheckedD → servedBy → etcdAddrAt →
+   etcdSvc` (vacuous at its `Γ.auth = true`).
+4. `Serve_dist`: expected "the auth-on entry reaches no changed name". It reaches `txnPlainL` through
+   `etcdAddrAtW → etcdSvcW → etcdSvcOn → authon.etcdTxnSpecVOn` (unchanged in meaning). Otherwise as expected: (A′)
+   claims more at `Γ.auth = false`; (C), (D) through `memberUpOnL`.
+5. `bootstrapDist`, `BootDist`, `S2Interim`, `server.AdequacyMember`, `putgetk.Defs`, `tracing.Start` (expected:
+   "unknown until walked"): **none of their axioms reaches a changed name** (same).
+
+| Axiom | Carriers found (first changed name) | Polarity |
+|---|---|---|
+| `authd.{Auth_AuthEnable, Auth_RoleAdd, Auth_RoleGrantPermission, Auth_UserAdd, Auth_UserGrantRole}_dist` | (A) `authClientAt → membersAt → etcdAddrAt → etcdSvcOn → etcdTxnSpecVOn → txnPlainL`; (A′) `… → etcdKvSvc → txnUpdKV`; (B) `… → srvKVFacts → kvInv → plainCover`, `rqOk` | (A) same; (A′) vacuous (`Γ.auth = true`); (B) mixed, as expected |
+| `authd.{KV_PutOn, KV_DeleteOn}_dist` | (A)/(A′) `writeCheckedD → servedBy → etcdAddrAt`; (B) `userClientAt` | as expected; (A′) vacuous |
+| `authd.KV_GetOn_dist` | (A)/(A′) `readCheckedD → servedBy`; (B) `userClientAt` | as expected; (A′) vacuous |
+| `authd.{Lease_GrantOn, Lease_LeasesOn, Lease_RevokeOn, Lease_TimeToLiveOn}_dist` | (A)/(A′) and (B) through `leaseUserAt → view.leaseClientAt` | as expected; (A′) vacuous |
+| `authd.New_user_dist` | (A)/(A′) `membersAt`; (B) `isNewClient` | as expected; (A′) vacuous |
+| `authd.WatchOn_dist` | (A)/(A′) `watchFloorsD`; (B) `watchClientAt` | as expected; (A′) vacuous |
+| `authd.Txn_CommitOn_dist` | its premise `→ txnPlainL`; (A′) `txnReadCheckedD → servedBy`; (B) `userClientAt` | **differs (row 3)**: T4 unchanged; (A′) vacuous; (B) mixed |
+| `Watch_dist`, `RequestProgress_dist` | (A)/(A′) `watchClientAt → membersAt → etcdAddrAt`; (B) `watchClientAt` | as expected: (A) same; (A′) in the pre (an assumption: claims less); (B) mixed |
+| `NewPeerHandler_dist` | (C) `srvPeerServeOk → … → rqOk`, `leaseExactL`, `backendStep`, `txnRequestIs`; (D) `isServerReqM → plainCover`, `txnPlainL` | as expected: **claims more** (never calls the applier; reviewed, condition 2) |
+| `Serve_dist` | (A) `etcdAddrAtW → etcdSvcOn → txnPlainL`; (A′) `etcdAddrAtW → etcdKvSvcW → txnUpdKV`; (C)/(D) `memberUpOnL` | **differs (row 4)** only by (A) reaching `txnPlainL` (same meaning); (A′) **claims more** at `Γ.auth = false`, as expected |
+| `EtcdServer.leaseTimeToLive`, `EtcdServer.rangeStream` | (C), (D), as in the first walk | **claims more**, as before |
+| `etcd_noRefusal`, `etcd_noOtherRefusal`, `EtcdServer.monitorStorageVersion`, `etcdhttp.peerMemberPromoteHandler.ServeHTTP.wp_proofRaft` | (D), as in the first walk | mixed, as before |
+| `EtcdServer.monitorClusterVersions` | (E), (D) | vacuous / mixed, as before |
+| `NewLoggableTxnRequest` | pre `txnRequestIs` | claims less, as before |
+| `storage.NewBackendQuota` | not reached | **differs (row 1)**: same as before P5 |
