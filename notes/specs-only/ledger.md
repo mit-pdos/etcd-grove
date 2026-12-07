@@ -25447,6 +25447,19 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   `bkImgRest_ci`. Reach (`etc/tcb-report.py` `nomention bkImg`/`bkImgAny`, all 10295 roots, after the edit): no axiom
   mentions them. `tcb --check`: matches (0 sorries).
 
+## 2026-12-07: `bootstrappedRaft.newRaftNode.spec`'s post hides the crash-aware view's fresh flag (hF0e S3b, #84)
+
+- **Spec.** `bootstrappedRaft.newRaftNode.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrappedRaft__newRaftNode.lean`), its post's
+  loop half of the crash-aware view; and the internal `rnRestartAllocK.law`'s post (`InvWalCrash.lean`).
+- **Defect.** hF0e S3b (route 2: a crash after `newRaftNode` and before the first image is a first start's leftover) keys the WAL history's
+  emptiness on a fresh flag carried by the view ghost (`rnWalViewKF νk vk f`, `rnWalViewK := ∃ f, …`; etcd-grove-03 #84 7471796484 (i), with
+  the deviations it accepted in 7472439108). The post gives `rnWalViewK`, so the producer of `srvKeepAt`'s `.first true` γi-pending row
+  (`NewServer.arm.law`'s proof) cannot get `rnWalViewKF … rnViewK0 true`.
+- **Evidence.** `rnDurK_alloc_fresh` gives `rnWalViewKF νk rnViewK0 true`; `∃ f` cannot be undone.
+- **Proposed change.** The post's `rnWalViewK γw.walK (bt.view γr, none)` → `rnWalViewKF γw.walK (bt.view γr, none) bt.isFresh` (new
+  `RNBoot.isFresh`); `rnRestartAllocK.law`'s post `rnWalViewK νk (…)` → `rnWalViewKF νk (…) false`. Both stronger posts of proved specs,
+  generalized in place. `nomention` (all roots): no axiom mentions either, nor `rnWalViewKF`, `RNBoot.isFresh`, `rnBootKeep`.
+- **Decision.** (a): etcd-grove-03 #84 7472439108; texts to coordinator-E before queuing.
 ## 2026-12-07: `bootstrappedRaft.newRaftNode.spec` pins the WAL snapshot hook `γw.walK.sd` to `True` (d6 (3b) steps 1-2, #84 G4)
 
 - **Spec.** `bootstrappedRaft.newRaftNode.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrappedRaft__newRaftNode.lean`),
@@ -25573,3 +25586,70 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   `store.compactLockfree.spec`, `store.Compact.core`) and `Restore`'s resumed commit (`resumeCtxM`) take
   `storeReq γ X (fun _ => Y)`; `srvKVCommitOk_of_kv` keeps its statement (`storageReqD_of_storageReq`, `fun _ => Y`,
   `storageSynced` dropped); §1.10's `commitReqD_freeze` (`SnapSendBranch.lean`) beside `commitReq_freeze`.
+## 2026-12-07: `wal.ValidSnapshotEntries.spec`'s torn disjunct loses which records it read (TORN step 1)
+
+- **Spec.** `wal.ValidSnapshotEntries.spec` (`Spec/go_etcd_io/etcd/server/v3/storage/wal/ValidSnapshotEntries.lean`),
+  its torn disjunct `WalFs.walTornI dir ic ∗ ∃ L, walSnapsAt ps L`. SpecPlan: none.
+- **Defect.** On a torn incarnation the list is any list, so nothing ties a returned pair to a snapshot record the
+  WAL was ever given, and `wal.ValidSnapshotEntries.tornLaw` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/ValidSnapshotEntriesTorn.lean`,
+  a `?` law) cannot be proved from it. The fix the S6 handoff tried (pairs of `d.H` only, with a raised commit) is false:
+  past the synced point the tail may hold the frames of several pre-crash operations, a snapshot or drop record among
+  them, read on past a torn `Type` byte (counterexample in `notes/vse-torn-post.md` on `s6-wal/2026-12-03`
+  `9a573cbf25`; #50 7465046023).
+- **Evidence.** The WAL already proves the needed fact at the crash and then weakens it: `tail_decodeB`
+  (`W/TailCrashPure.lean:827-840`, `W/` = `Proof/go_etcd_io/etcd/server/v3/storage/wal/`) concludes that each record
+  the reader accepts past the torn head is `z.typ = 0 ∨ z ∈ R.drop j`, `R` the pre-crash history's last-segment records;
+  `crashTo_tailL` (`W/TailCrash.lean:630`) keeps only `RecEnc` of it (`RestEnc`, `W/Abs.lean:386`). Plan:
+  `/shared/tmp/coord-03/tornlaw-plan.md` (b).
+- **Change (proposed).** The torn disjunct becomes (old-or-new: each pair is from the image's history or from a record
+  of the pre-crash history `H0` past it):
+  ```lean
+  WalFs.walTornI dir ic ∗ ∃ (H0 os : List (WalOpG WalEnt)), WalFs.walPreH dir ic H0 ∗
+    ⌜d.H <+: H0 ∧ ∀ o ∈ os, ∃ o' ∈ H0.drop d.H.length, walOpVse o = walOpVse o'⌝ ∗
+    walSnapsAt ps (walValidSnaps ((d.H ++ os).map WalOpG.toM) d.cut)
+  ```
+  with `WalFs.walPreH dir i H0` a persistent ghost fact (`(dir, i) ↪[W.γpre]□ H0`, allocated at each incarnation's
+  start: `H0` the pre-crash history, `[]` after `Create`) and `walOpVse` forgetting a `save`'s entries (the reader
+  looks only at its state record). Only membership is claimed, not order (all `tail_decodeB` gives). The non-torn
+  disjunct is unchanged; the old torn disjunct follows by forgetting, so this generalizes the spec in place (no twin).
+  `specPinned`'s torn branch gets the same form with `⌜TailTorn …⌝` and `H0 := lay.pre`.
+- **Reach.** A proved spec strengthened in place (its consumers `RestartSnaps.specFiles_of_spec`/`specFilesR_of_spec`,
+  `OpenWalLinked`, WalTester's `restartRead` forget the new parts); no axiom mentions it (a text pass finds none, no
+  entry in `etc/tcb-baseline.txt` or `etc/tcb-collections/`; to confirm by `etc/tcb-report.py` `nomention` before landing).
+- **Decision.** etcd-grove-03 (owner of the crash line).
+- **Amendment (TORN-3, 2026-12-07; approved by etcd-grove-03 2026-12-07: empty saves write nothing and the reader
+  computes nothing from them, so the claim's meaning is unchanged).** An empty `Save` (`hs` empty, no
+  entries) appends to `d.H` and writes no byte (`WAL.Save.spec`'s update always appends; `wal.Save` returns early;
+  `opDs` is `[]`), so `d.H <+: H0` fails after one under the guard. Compare with the zero operations erased:
+  `d.H <+: H0` becomes `walNzH d.H <+: walNzH H0` and `H0.drop d.H.length` becomes `(walNzH H0).drop (walNzH d.H).length`
+  (`walNzH` filters out `save h []` with `hsEmptyP h`, which has no records and leaves `walLastHS` unchanged).
+  `notes/torn-wal.md` (branch `torn-wal/2026-12-07`).
+  The same approval covers comparing the reader's op with `o'` normalized (`walOpVse o = walOpVse (normOp p o'.toM)`)
+  if step 5 needs it (`RecOfOp` is per state record of a normalized `save`); recorded as a further amendment when made.
+- **Amendment (TORN-5, 2026-12-07; approved by etcd-grove-03 2026-12-07, (1) as proposed, (2) by the proposed fix, not the
+  record-order alternative).** Two refinements found by steps 3-4
+  (`notes/torn-wal.md`, "Step 3", "Step 4"): (1) `walPreH dir H0` keyed by the directory for the generation, not
+  `(dir, inc)` (a layout with an old target exists only at the boot incarnation), and the prefix claim guarded by
+  `os ≠ []` (`os = [] ∨ walNzH d.H <+: walNzH H0`), since for a WAL discarded and re-created in the generation `H0` is
+  the boot WAL's; (2) the fold needs each state record of the target to hold a non-empty state (an empty one, a `Save`
+  of entries written while the running state was empty, resets the reader's last state, which no `os` reproduces);
+  `TgtPre`'s `RecOfOp` (`∃ p`) cannot exclude it, so the proposal is to name the state `pre`'s operation was written
+  after (`normOp (walLastHS (pre.take i)) pre[i]`) and handle an empty `walLastHS (walNzH d.H)` separately.
+- **Amendment (TORN-6, 2026-12-07): the approved text, as landed on `torn-wal/2026-12-07`.** The torn disjunct of
+  `wal.ValidSnapshotEntries.spec` is now
+  ```lean
+  WalFs.walTornI dir ic ∗ ∃ (H0 : List (WalOpG WalEnt)) (os : WalHist), WalFs.walPreH dir H0 ∗
+    ⌜(os = [] ∨ walNzH d.H <+: walNzH H0) ∧
+      ∀ o ∈ os, TornOp o ∧ ∃ o' ∈ (walNzH H0).drop (walNzH d.H).length, ∃ p,
+        walOpVse o = walOpVse (normOp p o'.toM)⌝ ∗
+    walSnapsAt ps (walValidSnaps (d.H.map WalOpG.toM ++ os) d.cut)
+  ```
+  Against the proposal: `os` is a list of operations as the reader decodes them (`WalHist`, not `WalOpG WalEnt`);
+  `walPreH dir H0` keyed by the directory (amendment TORN-5 (1)); the prefix claimed only when `os ≠ []`; each `o` is a
+  `TornOp` (a `Save` with no entries and a non-empty state, a snapshot, a drop; more than the proposal, free from the
+  fold) compared with `o'` normalized against some state (amendment TORN-3's pre-approval). The non-empty-state premise
+  (TORN-5 (2)) is carried by `RecOfOp Mr P y o` (`W/Abs.lean`): the state `p` the record was written after is not empty
+  if the prefix's last state `P` is not (`TgtPre` takes `P := walLastHS (d.H.map WalOpG.toM)`), a weaker form of
+  "names `walLastHS (pre.take i)`" that is all the fold uses; an empty state record read past the head then means the
+  history's last state is empty, and `vseOut_tornE` (`W/VseTorn.lean`) drops the state operations (the reader's last
+  state is then empty too, or the last non-empty one). `notes/torn-wal.md`, "TORN-6".

@@ -109,18 +109,18 @@ theorem pendStopT_dichotomy {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {img : 
     exact ⟨es, hfit, ⟨rest, hrest⟩, fun r len c' h => ha ⟨r, len, c', h⟩⟩
 
 theorem PendStopW.toT {C : WalCodec} {Mr : WalMarshal} {img : List w8} {off : Nat} {c : w32}
-    (h : PendStopW C Mr img off c) : PendStopT C Mr img off c := by
+    {T : WalRec → Prop} (h : PendStopW C Mr img off c T) : PendStopT C Mr img off c := by
   obtain ⟨es, hf, hp, hs, -⟩ := h
   exact ⟨es, hf, hp, hs⟩
 
 /-- **The dichotomy, for `tailStop`'s stage-3 form.** -/
 theorem pendStopW_dichotomy {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {img : List w8} {off : Nat}
-    {c : w32} (h : PendStopW C Mr img off c) : TornAt C img off c ∨ PendStop C Mr img off c :=
+    {c : w32} {T : WalRec → Prop} (h : PendStopW C Mr img off c T) : TornAt C img off c ∨ PendStop C Mr img off c :=
   pendStopT_dichotomy hC h.toT
 
 /-- **Not torn, `tailStop`'s stage-3 form is today's `PendStop`.** -/
 theorem PendStopW.strong {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {img : List w8} {off : Nat}
-    {c : w32} (h : PendStopW C Mr img off c) (hn : ¬ TornAt C img off c) : PendStop C Mr img off c :=
+    {c : w32} {T : WalRec → Prop} (h : PendStopW C Mr img off c T) (hn : ¬ TornAt C img off c) : PendStop C Mr img off c :=
   (pendStopW_dichotomy hC h).resolve_left hn
 
 /-- **Today's tail is not torn**: after the pending run the reader accepts nothing, and the run's
@@ -446,13 +446,13 @@ theorem Typ89.take_path {C : WalCodec} {bs : List w8} {o o' : Nat} {c c' : w32}
       (ih hb.2 (h89.next hs) hp' ho' hv)
 
 /-- **`PendStopW` on a prefix ending on the reader's path** past the run's end (`Repair`'s truncate). -/
-theorem PendStopW.take_path {C : WalCodec} {Mr : WalMarshal} {bs : List w8} {off : Nat} {c : w32}
-    {es : List EntryM} (hfit : RecsFit C (chainRecs C c (pendDs Mr es)))
+theorem PendStopW.take_path {C : WalCodec} {Mr : WalMarshal} {T : WalRec → Prop} {bs : List w8}
+    {off : Nat} {c : w32} {es : List EntryM} (hfit : RecsFit C (chainRecs C c (pendDs Mr es)))
     (hpre : recFrames C (chainRecs C c (pendDs Mr es)) <+: bs.drop off)
     (hstop : StopAt C true bs (off + (recFrames C (chainRecs C c (pendDs Mr es))).length)
       (crcAfter C c (pendDs Mr es)))
     (hrest : RestEnc C Mr bs (off + (recFrames C (chainRecs C c (pendDs Mr es))).length)
-      (crcAfter C c (pendDs Mr es)))
+      (crcAfter C c (pendDs Mr es)) T)
     (hhead : HeadAt C bs (off + (recFrames C (chainRecs C c (pendDs Mr es))).length)
       (crcAfter C c (pendDs Mr es)))
     (h89 : Typ89 C bs (off + (recFrames C (chainRecs C c (pendDs Mr es))).length)
@@ -460,7 +460,7 @@ theorem PendStopW.take_path {C : WalCodec} {Mr : WalMarshal} {bs : List w8} {off
     {tg : Nat} {c' : w32}
     (hp : RepPath C bs (off + (recFrames C (chainRecs C c (pendDs Mr es))).length)
       (crcAfter C c (pendDs Mr es)) tg c')
-    (hle : off ≤ bs.length) : PendStopW C Mr (bs.take tg) off c := by
+    (hle : off ≤ bs.length) : PendStopW C Mr (bs.take tg) off c T := by
   obtain ⟨t, ht⟩ := hpre
   have hfe : off + (recFrames C (chainRecs C c (pendDs Mr es))).length ≤ bs.length := by
     have := congrArg List.length ht; simp only [List.length_append, List.length_drop] at this; omega

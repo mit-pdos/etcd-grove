@@ -5,7 +5,7 @@
 `ZeroToEnd`'s growth of the WAL's lent tail (`ReadAll`'s, after its truncate to the write position `wr`)
 back to the size `tg` it had: `fallocSup` (`fallocate`) and `os.truncSup` (the fallback's truncate past
 the size), built from `walInv`, the caller's tie its lent token of kind `false` and half of the tail
-record, idle (`walTailKeyL dir γ (some (k, false)) ∗ tailVar γ (H, md, cuts, wr, i, none)`), as
+record, idle (`walTailKeyL dir γ (some (k, false, tl)) ∗ tailVar γ (H, md, cuts, wr, i, none)`), as
 `walTail_truncSup` (`TruncSup.lean`). The supplies are told `lo ≤ wr` of the state (the truncate's landing
 left `lo := min lo wr`, which the growth's attempts only lower; `ZeroToEnd.specAu`'s `Q`), and the
 truncate's also that the state is at most `tg` long. The target is at most the lent `|old|` (`htg : tg ≤
@@ -90,17 +90,17 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF] [W : WalGS G
 
 /-- **The tie of the growth supplies**: the lent token of kind `false` and the caller's half of the
 tail record, idle. -/
-def growTie (dir : GoString) (γ : GName) (k : Nat) (H : List (WalOpG WalEnt)) (md : List w8)
+def growTie (dir : GoString) (γ : GName) (k : Nat) (tl : List WalEnc.WalRec) (H : List (WalOpG WalEnt)) (md : List w8)
     (cuts : List Nat) (wr : Nat) (i : Ino) : IProp GF :=
-  iprop(walTailKeyL (W := W) dir γ (some (k, false)) ∗
+  iprop(walTailKeyL (W := W) dir γ (some (k, false, tl)) ∗
     tailVar (W := W) γ ((H, md, cuts, wr, i, none) : TailG))
 
 /-- **The caller's part of a growth's finish**: the tie, the growth in flight on the record (the
 start's `t`, `n`, the `OsMeta` and bytes it found), and the start's facts. -/
-def growFinP (dir : GoString) (γ : GName) (k : Nat) (H : List (WalOpG WalEnt)) (md : List w8)
+def growFinP (dir : GoString) (γ : GName) (k : Nat) (tl : List WalEnc.WalRec) (H : List (WalOpG WalEnt)) (md : List w8)
     (cuts : List Nat) (wr : Nat) (i : Ino) (tr : Bool) (tg t n : Nat) (m0 : OsMeta)
     (bs0 : List ByteG) : IProp GF :=
-  iprop(walTailKeyL (W := W) dir γ (some (k, false)) ∗
+  iprop(walTailKeyL (W := W) dir γ (some (k, false, tl)) ∗
     tailVar (W := W) γ ((H, md, cuts, wr, i, some ⟨t, 0, [], n, m0, bs0, some (tr, tg)⟩) : TailG) ∗
     ⌜min m0.lo tg ≤ wr ∧ m0.size ≤ tg ∧ tg ≤ k ∧ (∀ z, m0.zf = some z → m0.size ≤ z) ∧
       bs0.length = m0.size⌝)
@@ -123,7 +123,7 @@ theorem segResF_grow (F : GMap Ino SegFl) (g1 : SegG) (t n : Nat) (tr : Bool) (t
 change found `m0`, `bs0`) replaced by `rzLandG` with the size `w`, the record idle; the caller's halves
 of the landed `OsMeta` and of the bytes grown over. -/
 theorem walTail_growLand (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString) (s : AbsDiskState)
-    (dir : GoString) (γ : GName) (k : Nat) (H : List (WalOpG WalEnt)) (md : List w8) (cuts : List Nat) (wr : Nat)
+    (dir : GoString) (γ : GName) (k : Nat) (tl : List WalEnc.WalRec) (H : List (WalOpG WalEnt)) (md : List w8) (cuts : List Nat) (wr : Nat)
     (Ls : GMap GoString WalLay) (cl : List Claim) (nn : Nat) (F : GMap Ino SegFl) (d : WalDur)
     (lay : WalLay) (pre : List SegG) (g1 : SegG) (tr : Bool) (tg w t n : Nat) (m0 : OsMeta)
     (bs0 : List ByteG) (zs : List Cands)
@@ -141,8 +141,8 @@ theorem walTail_growLand (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString)
             WalsOk walCodec Mr R jr s (<[dir := tailLay lay pre g wr']> Ls) cl nn ∧
             (∀ K c, DirKeysOk walCodec Mr jr s Ls cl nn K c →
               DirKeysOk walCodec Mr jr s (<[dir := tailLay lay pre g wr']> Ls) cl nn K c) ∧
-            TailRK (some (k, false)) (tailLay lay pre g wr') ∧
-            (∀ k', some (k, false) = some (k', true) → false = true → TailTorn walCodec Mr d lay →
+            TailRK (some (k, false, tl)) (tailLay lay pre g wr') ∧
+            (∀ k' tx, some (k, false, tl) = some (k', true, tx) → false = true → TailTorn walCodec Mr d lay →
               TornHandle walCodec Mr d lay → TornHandle walCodec Mr d (tailLay lay pre g wr'))⌝ -∗
           segResF F' g -∗
           tailVar (W := W) γ (tailG d (tailLay lay pre g wr') g.ino (F' !! g.ino)) -∗
@@ -182,7 +182,7 @@ theorem walTail_growLand (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString)
   imod tailVar_upd γ _ _ (tailG d (tailLay lay pre (rzLandG g0' tr tg w n zs) lay.wr)
     (rzLandG g0' tr tg w n zs).ino ((GMap.delete g1.ino F) !! (rzLandG g0' tr tg w n zs).ino))
     $$ Hv Hv' with ⟨Hv, Hv'⟩
-  have hRK : TailRK (some (k, false)) (tailLay lay pre (rzLandG g0' tr tg w n zs) lay.wr) := by
+  have hRK : TailRK (some (k, false, tl)) (tailLay lay pre (rzLandG g0' tr tg w n zs) lay.wr) := by
     obtain ⟨lay1, nm1, hj1, hl1, -, -, -, -, habs, -⟩ := hW.1 dir d hd
     rw [hl] at hl1; cases hl1
     have hhiX := (habs.lastWin _ (show lay.segs.getLast? = some (rzSeg g0' tr tg n) by
@@ -191,7 +191,7 @@ theorem walTail_growLand (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString)
       (by rw [hg0om]; exact hgrow) hw (by rw [hg0om]; exact hzl) (by rw [hg0om]; exact hzf)
       (fun j c h1 h2 => by rw [hg0om] at h2; exact hzc j c h2 h1))
   ihave Hb := Hclose $$ %(rzLandG g0' tr tg w n zs) %lay.wr %(GMap.delete g1.ino F) [] [Hm2 Hbt Hz2] Hv'
-  · ipureintro; exact ⟨by rw [e1], by rw [e1], hFd, Or.inl rfl, hW', hDK', hRK, fun _ h => by cases h⟩
+  · ipureintro; exact ⟨by rw [e1], by rw [e1], hFd, Or.inl rfl, hW', hDK', hRK, fun _ _ h => by cases h⟩
   · have hn : (GMap.delete g1.ino F) !! (rzLandG g0' tr tg w n zs).ino = none := by
       rw [e1]; exact GMap.lookup_delete_eq _ _
     unfold segResF; rw [hn]; dsimp only
@@ -208,7 +208,7 @@ theorem walTail_growLand (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString)
 /-- **A growth that did not land, in the invariant** (both kinds): the in-flight layout kept, idle; the
 caller's half of the announced `OsMeta`. -/
 theorem walTail_growUndone (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString) (s : AbsDiskState)
-    (dir : GoString) (γ : GName) (k : Nat) (H : List (WalOpG WalEnt)) (md : List w8) (cuts : List Nat) (wr : Nat)
+    (dir : GoString) (γ : GName) (k : Nat) (tl : List WalEnc.WalRec) (H : List (WalOpG WalEnt)) (md : List w8) (cuts : List Nat) (wr : Nat)
     (Ls : GMap GoString WalLay) (cl : List Claim) (nn : Nat) (F : GMap Ino SegFl) (d : WalDur)
     (lay : WalLay) (pre : List SegG) (g1 : SegG) (tr : Bool) (tg t n : Nat) (m0 : OsMeta)
     (bs0 : List ByteG)
@@ -223,8 +223,8 @@ theorem walTail_growUndone (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoStrin
             WalsOk walCodec Mr R jr s (<[dir := tailLay lay pre g wr']> Ls) cl nn ∧
             (∀ K c, DirKeysOk walCodec Mr jr s Ls cl nn K c →
               DirKeysOk walCodec Mr jr s (<[dir := tailLay lay pre g wr']> Ls) cl nn K c) ∧
-            TailRK (some (k, false)) (tailLay lay pre g wr') ∧
-            (∀ k', some (k, false) = some (k', true) → false = true → TailTorn walCodec Mr d lay →
+            TailRK (some (k, false, tl)) (tailLay lay pre g wr') ∧
+            (∀ k' tx, some (k, false, tl) = some (k', true, tx) → false = true → TailTorn walCodec Mr d lay →
               TornHandle walCodec Mr d lay → TornHandle walCodec Mr d (tailLay lay pre g wr'))⌝ -∗
           segResF F' g -∗
           tailVar (W := W) γ (tailG d (tailLay lay pre g wr') g.ino (F' !! g.ino)) -∗
@@ -252,7 +252,7 @@ theorem walTail_growUndone (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoStrin
   have htake : bs0.take (min m0.size tg) = bs0 := by
     rw [hmin]; exact List.take_of_length_le (by omega)
   ihave Hb := Hclose $$ %g1 %lay.wr %(GMap.delete g1.ino F) [] [Hm2 Hbt] Hv'
-  · ipureintro; exact ⟨rfl, rfl, hFd, Or.inl rfl, hW', hDK', by rw [tailLay_self hs]; exact hR, fun _ h => by cases h⟩
+  · ipureintro; exact ⟨rfl, rfl, hFd, Or.inl rfl, hW', hDK', by rw [tailLay_self hs]; exact hR, fun _ _ h => by cases h⟩
   · unfold segResF; rw [GMap.lookup_delete_eq]; dsimp only
     unfold segRes
     obtain ⟨-, -, hom, hbs, -⟩ := hok
@@ -269,15 +269,15 @@ theorem walTail_growUndone (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoStrin
 
 /-- **The finish's update of `fallocate`'s growth** (see the file header). -/
 theorem walTail_fallocFin (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString) (dir : GoString)
-    (γ : GName) (k : Nat) (H : List (WalOpG WalEnt)) (md : List w8) (cuts : List Nat) (wr : Nat)
+    (γ : GName) (k : Nat) (tl : List WalEnc.WalRec) (H : List (WalOpG WalEnt)) (md : List w8) (cuts : List Nat) (wr : Nat)
     (i : Ino) (tg t n : Nat) (m0 : OsMeta) (bs0 : List ByteG) :
     ⊢ walInv (W := W) walCodec Mr R jr r -∗
-      growFinP (W := W) dir γ k H md cuts wr i false tg t n m0 bs0 -∗
+      growFinP (W := W) dir γ k tl H md cuts wr i false tg t n m0 bs0 -∗
       osAUnc (A := w64) (rsTok false t i tg m0 [] n) (rsOutF i tg m0 n)
-        (fun e => iprop(fallocOutH i tg m0 e ∗ (walTailKeyL (W := W) dir γ (some (k, false)) ∗
+        (fun e => iprop(fallocOutH i tg m0 e ∗ (walTailKeyL (W := W) dir γ (some (k, false, tl)) ∗
           tailVar (W := W) γ ((H, md, cuts, wr, i, none) : TailG)))) := by
   iintro #Hinv HP
-  iapply osAUnc_coiter _ _ _ (growFinP (W := W) dir γ k H md cuts wr i false tg t n m0 bs0) $$ [] HP
+  iapply osAUnc_coiter _ _ _ (growFinP (W := W) dir γ k tl H md cuts wr i false tg t n m0 bs0) $$ [] HP
   iintro !> HP
   unfold osAUncPre
   iintro Hnc
@@ -287,13 +287,13 @@ theorem walTail_fallocFin (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString
   unfold growFinP
   icases HP with ⟨Hk, Hv, %hf⟩
   obtain ⟨hlo, hgrow, htg, hzf, hlen⟩ := hf
-  ihave Hk := walTailKeyL_toLB (W := W) dir γ (some (k, false)) false (fun _ h => by cases h) $$ Hk
-  icases walInvBody_tailW walCodec Mr R jr r s dir γ (some (k, false)) false _ m0 $$ Hb Hk Hv [] with
+  ihave Hk := walTailKeyL_toLB (W := W) dir γ (some (k, false, tl)) false (fun _ _ h => by cases h) $$ Hk
+  icases walInvBody_tailW walCodec Mr R jr r s dir γ (some (k, false, tl)) false _ m0 $$ Hb Hk Hv [] with
     ⟨%Ls, %cl, %nn, %F, %d, %lay, %pre, %g1, %hp, Hseg, Hk, Hv, Hv', -, Hclose⟩
   · dsimp only [tailHeld]; iempintro
-  ihave Hk := walTailKeyLB_toL (W := W) dir γ (some (k, false)) false (fun _ h => by cases h) $$ Hk
+  ihave Hk := walTailKeyLB_toL (W := W) dir γ (some (k, false, tl)) false (fun _ _ h => by cases h) $$ Hk
   obtain ⟨hd, hl, hs, htg0, hW, -, -, hZK, -, hold⟩ := hp
-  have hold' : lay.old.length = k := hold k false rfl
+  have hold' : lay.old.length = k := hold k false tl rfl
   have htgv := htg0
   simp only [tailG, Prod.mk.injEq] at htgv
   obtain ⟨hH, hmd, hcuts, hwrl, hino, hF⟩ := htgv
@@ -315,7 +315,7 @@ theorem walTail_fallocFin (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString
     imod Hcl'
     ihave Hseg : segResF F g1 $$ [Htok Hbt]
     · rw [segResF_grow F g1 t n false tg m0 bs0 hF.symm hlen hgrow]; iframe; ipureintro; exact hok
-    ihave Hb := walInvBody_tailW_same walCodec Mr R jr r s dir γ Ls cl nn F d lay pre g1 hW hl hs (some (k, false)) (TailZK.rk hZK)
+    ihave Hb := walInvBody_tailW_same walCodec Mr R jr r s dir γ Ls cl nn F d lay pre g1 hW hl hs (some (k, false, tl)) (TailZK.rk hZK)
       $$ Hclose Hseg Hv'
     imod Hcl $$ [Hb]
     · iexists s; iexact Hb
@@ -338,7 +338,7 @@ theorem walTail_fallocFin (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString
     · unfold rsDoneK
       icases Hd with ⟨%zs, %hzs, Hm, Hbz, -⟩
       obtain ⟨hzl, -, hzc⟩ := hzs
-      imod walTail_growLand Mr R jr r s dir γ k H md cuts wr Ls cl nn F d lay pre g1 false tg w t n m0
+      imod walTail_growLand Mr R jr r s dir γ k tl H md cuts wr Ls cl nn F d lay pre g1 false tg w t n m0
         bs0 zs hd hl hs hW hH hmd hcuts hwrl hZK hok (by omega) hlen hw.1 hw.2.1 hzf (by omega) hzl hzc
         $$ Hclose Hv' Hv Hbt Hm Hbz with ⟨Hb, Hv, Hm1, Hz1⟩
       imod Hcl $$ [Hb]
@@ -373,7 +373,7 @@ theorem walTail_fallocFin (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString
         iright; iexists w; iframe Hdone; ipureintro; exact ⟨hw.1, hw.2.1⟩
     · unfold rsUndoneK
       icases Hu with ⟨Hm, -, -⟩
-      imod walTail_growUndone Mr R jr r s dir γ k H md cuts wr Ls cl nn F d lay pre g1 false tg t n m0
+      imod walTail_growUndone Mr R jr r s dir γ k tl H md cuts wr Ls cl nn F d lay pre g1 false tg t n m0
         bs0 hl hs hW hH hmd hcuts hwrl hZK hok hlen hgrow $$ Hclose Hv' Hv Hbt Hm with ⟨Hb, Hv, Hm1⟩
       imod Hcl $$ [Hb]
       · iexists s; iexact Hb
@@ -393,25 +393,25 @@ theorem walTail_fallocFin (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString
       rw [← eU]; iexact Hm1
 
 /-- **The caller's part of a growth's start**: its tie and its half of the tail's `OsMeta`. -/
-def growStartP (dir : GoString) (γ : GName) (k : Nat) (H : List (WalOpG WalEnt)) (md : List w8)
+def growStartP (dir : GoString) (γ : GName) (k : Nat) (tl : List WalEnc.WalRec) (H : List (WalOpG WalEnt)) (md : List w8)
     (cuts : List Nat) (wr : Nat) (i : Ino) (m0 : OsMeta) : IProp GF :=
-  iprop(growTie (W := W) dir γ k H md cuts wr i ∗ osMeta i (DFrac.own (1 : Qp).half) m0)
+  iprop(growTie (W := W) dir γ k tl H md cuts wr i ∗ osMeta i (DFrac.own (1 : Qp).half) m0)
 
 /-- **The supply of `fallocate`'s growth of the lent tail to `tg ≤ k`** (see the file header), told
 `lo ≤ wr` of the state (and, as `walTail_truncSupG`'s, that it is at most `tg` long). -/
 theorem walTail_fallocSup (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString) (dir : GoString)
-    (γ : GName) (k : Nat) (H : List (WalOpG WalEnt)) (md : List w8) (cuts : List Nat) (wr : Nat)
+    (γ : GName) (k : Nat) (tl : List WalEnc.WalRec) (H : List (WalOpG WalEnt)) (md : List w8) (cuts : List Nat) (wr : Nat)
     (i : Ino) (tg : Nat) (htg : tg ≤ k) (hS : wr = (tailStream Mr H md cuts).length) :
     ⊢ walInv (W := W) walCodec Mr R jr r -∗
-      fallocSup (growTie (W := W) dir γ k H md cuts wr i) i tg (fun m => m.lo ≤ wr ∧ m.size ≤ tg) := by
+      fallocSup (growTie (W := W) dir γ k tl H md cuts wr i) i tg (fun m => m.lo ≤ wr ∧ m.size ≤ tg) := by
   iintro #Hinv
   unfold fallocSup
   iintro !> %m0 %hsz0 %hP0' HK Hm
   obtain ⟨hP0, -⟩ := hP0'
   unfold fallocAuW
-  ihave HP : growStartP (W := W) dir γ k H md cuts wr i m0 $$ [HK Hm]
+  ihave HP : growStartP (W := W) dir γ k tl H md cuts wr i m0 $$ [HK Hm]
   · unfold growStartP; iframe
-  iapply osAUnc_coiter _ _ _ (growStartP (W := W) dir γ k H md cuts wr i m0) $$ [] HP
+  iapply osAUnc_coiter _ _ _ (growStartP (W := W) dir γ k tl H md cuts wr i m0) $$ [] HP
   iintro !> HP
   unfold osAUncPre
   iintro Hnc
@@ -420,14 +420,14 @@ theorem walTail_fallocSup (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString
   icases Hb with ⟨%s, Hb⟩
   unfold growStartP growTie
   icases HP with ⟨⟨Hk, Hv⟩, Hm⟩
-  ihave Hk := walTailKeyL_toLB (W := W) dir γ (some (k, false)) false (fun _ h => by cases h) $$ Hk
-  icases walInvBody_tailW walCodec Mr R jr r s dir γ (some (k, false)) false _ m0 $$ Hb Hk Hv [Hm] with
+  ihave Hk := walTailKeyL_toLB (W := W) dir γ (some (k, false, tl)) false (fun _ _ h => by cases h) $$ Hk
+  icases walInvBody_tailW walCodec Mr R jr r s dir γ (some (k, false, tl)) false _ m0 $$ Hb Hk Hv [Hm] with
     ⟨%Ls, %cl, %nn, %F, %d, %lay, %pre, %g0, %hp, Hseg, Hk, Hv, Hv', Hm, Hclose⟩
   · dsimp only [tailHeld]; iexact Hm
   dsimp only [tailHeld]
-  ihave Hk := walTailKeyLB_toL (W := W) dir γ (some (k, false)) false (fun _ h => by cases h) $$ Hk
+  ihave Hk := walTailKeyLB_toL (W := W) dir γ (some (k, false, tl)) false (fun _ _ h => by cases h) $$ Hk
   obtain ⟨hd, hl, hs, htg0, hW, ⟨ents, habs⟩, hcut0, hZK, hB, hold⟩ := hp
-  have hold' : lay.old.length = k := hold k false rfl
+  have hold' : lay.old.length = k := hold k false tl rfl
   have htgv := htg0
   simp only [tailG, Prod.mk.injEq] at htgv
   obtain ⟨hH, hmd, hcuts, hwrl, hino, hF⟩ := htgv
@@ -461,7 +461,7 @@ theorem walTail_fallocSup (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString
     icases (osMeta_halves _ _).1 $$ HmA with ⟨Hm1, Hm2⟩
     ihave Hseg : segResF F g0 $$ [Hm2 Hb2]
     · rw [eseg]; iframe
-    ihave Hb := walInvBody_tailW_same walCodec Mr R jr r s dir γ Ls cl nn F d lay pre g0 hW hl hs (some (k, false)) (TailZK.rk hZK)
+    ihave Hb := walInvBody_tailW_same walCodec Mr R jr r s dir γ Ls cl nn F d lay pre g0 hW hl hs (some (k, false, tl)) (TailZK.rk hZK)
       $$ Hclose Hseg Hv'
     imod Hcl $$ [Hb]
     · iexists s; iexact Hb
@@ -491,7 +491,7 @@ theorem walTail_fallocSup (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString
       %(<[g0.ino := (⟨t, 0, [], n, g0.om, g0.bs, some (false, tg)⟩ : SegFl)]> F) [] [Htok Hb2] Hv'
     · ipureintro
       exact ⟨rfl, rfl, hFi, Or.inl rfl, hW', hDK', hZK.elim Or.inl fun h => Or.inr
-        (repOld_rzGrow hs h hn.1 hsz0 (by omega) hsz.symm hn.2), fun _ h => by cases h⟩
+        (repOld_rzGrow hs h hn.1 hsz0 (by omega) hsz.symm hn.2), fun _ _ h => by cases h⟩
     · rw [segResF_grow _ (rzSeg g0 false tg n) t n false tg g0.om g0.bs hFg hsz.symm hsz0,
         show (rzSeg g0 false tg n).ino = g0.ino from rfl]
       iframe
@@ -501,7 +501,7 @@ theorem walTail_fallocSup (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString
     · iexists s; iexact Hb
     imodintro
     rw [etg]
-    iapply walTail_fallocFin Mr R jr r dir γ k H md cuts wr g0.ino tg t n g0.om g0.bs $$ Hinv [Hk Hv]
+    iapply walTail_fallocFin Mr R jr r dir γ k tl H md cuts wr g0.ino tg t n g0.om g0.bs $$ Hinv [Hk Hv]
     unfold growFinP
     iframe
     ipureintro; exact ⟨by omega, hsz0, htg, hn.2.1, hsz.symm⟩
@@ -511,15 +511,15 @@ theorem walTail_fallocSup (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString
 
 /-- **The finish's update of the fallback's truncate past the size** (see the file header). -/
 theorem walTail_truncGFin (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString) (dir : GoString)
-    (γ : GName) (k : Nat) (H : List (WalOpG WalEnt)) (md : List w8) (cuts : List Nat) (wr : Nat)
+    (γ : GName) (k : Nat) (tl : List WalEnc.WalRec) (H : List (WalOpG WalEnt)) (md : List w8) (cuts : List Nat) (wr : Nat)
     (i : Ino) (tg t n : Nat) (m0 : OsMeta) (bs0 : List ByteG) :
     ⊢ walInv (W := W) walCodec Mr R jr r -∗
-      growFinP (W := W) dir γ k H md cuts wr i true tg t n m0 bs0 -∗
+      growFinP (W := W) dir γ k tl H md cuts wr i true tg t n m0 bs0 -∗
       osAUnc (A := w64) (rsTok true t i tg m0 [] n) (rsOutT i tg m0 [] n)
-        (fun e => iprop(os.truncOutH i tg m0 [] n e ∗ (walTailKeyL (W := W) dir γ (some (k, false)) ∗
+        (fun e => iprop(os.truncOutH i tg m0 [] n e ∗ (walTailKeyL (W := W) dir γ (some (k, false, tl)) ∗
           tailVar (W := W) γ ((H, md, cuts, wr, i, none) : TailG)))) := by
   iintro #Hinv HP
-  iapply osAUnc_coiter _ _ _ (growFinP (W := W) dir γ k H md cuts wr i true tg t n m0 bs0) $$ [] HP
+  iapply osAUnc_coiter _ _ _ (growFinP (W := W) dir γ k tl H md cuts wr i true tg t n m0 bs0) $$ [] HP
   iintro !> HP
   unfold osAUncPre
   iintro Hnc
@@ -529,13 +529,13 @@ theorem walTail_truncGFin (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString
   unfold growFinP
   icases HP with ⟨Hk, Hv, %hf⟩
   obtain ⟨hlo, hgrow, htg, hzf, hlen⟩ := hf
-  ihave Hk := walTailKeyL_toLB (W := W) dir γ (some (k, false)) false (fun _ h => by cases h) $$ Hk
-  icases walInvBody_tailW walCodec Mr R jr r s dir γ (some (k, false)) false _ m0 $$ Hb Hk Hv [] with
+  ihave Hk := walTailKeyL_toLB (W := W) dir γ (some (k, false, tl)) false (fun _ _ h => by cases h) $$ Hk
+  icases walInvBody_tailW walCodec Mr R jr r s dir γ (some (k, false, tl)) false _ m0 $$ Hb Hk Hv [] with
     ⟨%Ls, %cl, %nn, %F, %d, %lay, %pre, %g1, %hp, Hseg, Hk, Hv, Hv', -, Hclose⟩
   · dsimp only [tailHeld]; iempintro
-  ihave Hk := walTailKeyLB_toL (W := W) dir γ (some (k, false)) false (fun _ h => by cases h) $$ Hk
+  ihave Hk := walTailKeyLB_toL (W := W) dir γ (some (k, false, tl)) false (fun _ _ h => by cases h) $$ Hk
   obtain ⟨hd, hl, hs, htg0, hW, -, -, hZK, -, hold⟩ := hp
-  have hold' : lay.old.length = k := hold k false rfl
+  have hold' : lay.old.length = k := hold k false tl rfl
   have htgv := htg0
   simp only [tailG, Prod.mk.injEq] at htgv
   obtain ⟨hH, hmd, hcuts, hwrl, hino, hF⟩ := htgv
@@ -557,7 +557,7 @@ theorem walTail_truncGFin (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString
     imod Hcl'
     ihave Hseg : segResF F g1 $$ [Htok Hbt]
     · rw [segResF_grow F g1 t n true tg m0 bs0 hF.symm hlen hgrow]; iframe; ipureintro; exact hok
-    ihave Hb := walInvBody_tailW_same walCodec Mr R jr r s dir γ Ls cl nn F d lay pre g1 hW hl hs (some (k, false)) (TailZK.rk hZK)
+    ihave Hb := walInvBody_tailW_same walCodec Mr R jr r s dir γ Ls cl nn F d lay pre g1 hW hl hs (some (k, false, tl)) (TailZK.rk hZK)
       $$ Hclose Hseg Hv'
     imod Hcl $$ [Hb]
     · iexists s; iexact Hb
@@ -579,7 +579,7 @@ theorem walTail_truncGFin (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString
     · unfold rsDoneK
       icases Hd with ⟨%zs, %hzs, Hm, Hbz, -⟩
       obtain ⟨hzl, -, hzc⟩ := hzs
-      imod walTail_growLand Mr R jr r s dir γ k H md cuts wr Ls cl nn F d lay pre g1 true tg tg t n m0
+      imod walTail_growLand Mr R jr r s dir γ k tl H md cuts wr Ls cl nn F d lay pre g1 true tg tg t n m0
         bs0 zs hd hl hs hW hH hmd hcuts hwrl hZK hok (by omega) hlen hgrow (Nat.le_refl _) hzf (by omega) hzl hzc
         $$ Hclose Hv' Hv Hbt Hm Hbz with ⟨Hb, Hv, Hm1, Hz1⟩
       imod Hcl $$ [Hb]
@@ -611,7 +611,7 @@ theorem walTail_truncGFin (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString
         ileft; iexact Hdone
     · unfold rsUndoneK
       icases Hu with ⟨Hm, -, -⟩
-      imod walTail_growUndone Mr R jr r s dir γ k H md cuts wr Ls cl nn F d lay pre g1 true tg t n m0
+      imod walTail_growUndone Mr R jr r s dir γ k tl H md cuts wr Ls cl nn F d lay pre g1 true tg t n m0
         bs0 hl hs hW hH hmd hcuts hwrl hZK hok hlen hgrow $$ Hclose Hv' Hv Hbt Hm with ⟨Hb, Hv, Hm1⟩
       imod Hcl $$ [Hb]
       · iexists s; iexact Hb
@@ -638,19 +638,19 @@ theorem walTail_truncGFin (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString
 /-- **The supply of the fallback's truncate of the lent tail past its size, to `tg ≤ k`** (see the file
 header), told `lo ≤ wr` of the state and that it is at most `tg` long. -/
 theorem walTail_truncSupG (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString) (dir : GoString)
-    (γ : GName) (k : Nat) (H : List (WalOpG WalEnt)) (md : List w8) (cuts : List Nat) (wr : Nat)
+    (γ : GName) (k : Nat) (tl : List WalEnc.WalRec) (H : List (WalOpG WalEnt)) (md : List w8) (cuts : List Nat) (wr : Nat)
     (i : Ino) (tg : Nat) (htg : tg ≤ k) (hS : wr = (tailStream Mr H md cuts).length) :
     ⊢ walInv (W := W) walCodec Mr R jr r -∗
-      os.truncSup (growTie (W := W) dir γ k H md cuts wr i) i tg (fun m => m.lo ≤ wr ∧ m.size ≤ tg) := by
+      os.truncSup (growTie (W := W) dir γ k tl H md cuts wr i) i tg (fun m => m.lo ≤ wr ∧ m.size ≤ tg) := by
   iintro #Hinv
   unfold os.truncSup
   iintro !> %m0 %xs0 %hxs0 %hP0' HK Hm -
   obtain ⟨hP0, hsz0⟩ := hP0'
   obtain rfl : xs0 = [] := List.eq_nil_of_length_eq_zero (by omega)
   unfold os.truncAuW
-  ihave HP : growStartP (W := W) dir γ k H md cuts wr i m0 $$ [HK Hm]
+  ihave HP : growStartP (W := W) dir γ k tl H md cuts wr i m0 $$ [HK Hm]
   · unfold growStartP; iframe
-  iapply osAUnc_coiter _ _ _ (growStartP (W := W) dir γ k H md cuts wr i m0) $$ [] HP
+  iapply osAUnc_coiter _ _ _ (growStartP (W := W) dir γ k tl H md cuts wr i m0) $$ [] HP
   iintro !> HP
   unfold osAUncPre
   iintro Hnc
@@ -659,14 +659,14 @@ theorem walTail_truncSupG (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString
   icases Hb with ⟨%s, Hb⟩
   unfold growStartP growTie
   icases HP with ⟨⟨Hk, Hv⟩, Hm⟩
-  ihave Hk := walTailKeyL_toLB (W := W) dir γ (some (k, false)) false (fun _ h => by cases h) $$ Hk
-  icases walInvBody_tailW walCodec Mr R jr r s dir γ (some (k, false)) false _ m0 $$ Hb Hk Hv [Hm] with
+  ihave Hk := walTailKeyL_toLB (W := W) dir γ (some (k, false, tl)) false (fun _ _ h => by cases h) $$ Hk
+  icases walInvBody_tailW walCodec Mr R jr r s dir γ (some (k, false, tl)) false _ m0 $$ Hb Hk Hv [Hm] with
     ⟨%Ls, %cl, %nn, %F, %d, %lay, %pre, %g0, %hp, Hseg, Hk, Hv, Hv', Hm, Hclose⟩
   · dsimp only [tailHeld]; iexact Hm
   dsimp only [tailHeld]
-  ihave Hk := walTailKeyLB_toL (W := W) dir γ (some (k, false)) false (fun _ h => by cases h) $$ Hk
+  ihave Hk := walTailKeyLB_toL (W := W) dir γ (some (k, false, tl)) false (fun _ _ h => by cases h) $$ Hk
   obtain ⟨hd, hl, hs, htg0, hW, ⟨ents, habs⟩, hcut0, hZK, hB, hold⟩ := hp
-  have hold' : lay.old.length = k := hold k false rfl
+  have hold' : lay.old.length = k := hold k false tl rfl
   have htgv := htg0
   simp only [tailG, Prod.mk.injEq] at htgv
   obtain ⟨hH, hmd, hcuts, hwrl, hino, hF⟩ := htgv
@@ -702,7 +702,7 @@ theorem walTail_truncSupG (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString
     icases (osMeta_halves _ _).1 $$ HmA with ⟨Hm1, Hm2⟩
     ihave Hseg : segResF F g0 $$ [Hm2 Hb2]
     · rw [eseg]; iframe
-    ihave Hb := walInvBody_tailW_same walCodec Mr R jr r s dir γ Ls cl nn F d lay pre g0 hW hl hs (some (k, false)) (TailZK.rk hZK)
+    ihave Hb := walInvBody_tailW_same walCodec Mr R jr r s dir γ Ls cl nn F d lay pre g0 hW hl hs (some (k, false, tl)) (TailZK.rk hZK)
       $$ Hclose Hseg Hv'
     imod Hcl $$ [Hb]
     · iexists s; iexact Hb
@@ -732,7 +732,7 @@ theorem walTail_truncSupG (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString
       %(<[g0.ino := (⟨t, 0, [], n, g0.om, g0.bs, some (true, tg)⟩ : SegFl)]> F) [] [Htok Hb2] Hv'
     · ipureintro
       exact ⟨rfl, rfl, hFi, Or.inl rfl, hW', hDK', hZK.elim Or.inl fun h => Or.inr
-        (repOld_rzGrow hs h hn.1 hsz0 (by omega) hsz.symm hn.2), fun _ h => by cases h⟩
+        (repOld_rzGrow hs h hn.1 hsz0 (by omega) hsz.symm hn.2), fun _ _ h => by cases h⟩
     · rw [segResF_grow _ (rzSeg g0 true tg n) t n true tg g0.om g0.bs hFg hsz.symm hsz0,
         show (rzSeg g0 true tg n).ino = g0.ino from rfl]
       iframe
@@ -742,7 +742,7 @@ theorem walTail_truncSupG (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString
     · iexists s; iexact Hb
     imodintro
     rw [etg]
-    iapply walTail_truncGFin Mr R jr r dir γ k H md cuts wr g0.ino tg t n g0.om g0.bs $$ Hinv [Hk Hv]
+    iapply walTail_truncGFin Mr R jr r dir γ k tl H md cuts wr g0.ino tg t n g0.om g0.bs $$ Hinv [Hk Hv]
     unfold growFinP
     iframe
     ipureintro; exact ⟨by omega, hsz0, htg, hn.2.1, hsz.symm⟩

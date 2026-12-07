@@ -6,7 +6,8 @@
 `etcdapi.Deployment`: the server's address, the server's database directory), passed to both machines'
 programs as a Go value (`deploymentLit d`). Both programs first check `d` (Go's `etcdapi.WellFormed`: the
 address valid, `scw.AddrOk`, the net extension's `Net.addrOk`) and return at once if the check fails, so
-the statement takes no assumption on `d`.
+the statement assumes nothing of `d`'s address. Of `d.dir` it makes one initial-state assumption, stated
+in the start condition below: the directory is empty at start.
 
 The workload uses only the part of bbolt's API that etcd's backend (`server/storage/backend` at
 `etc/goose.py`'s etcd pin) uses, the way it uses it (the package comment of `etcdapi.go` lists each call
@@ -46,8 +47,8 @@ The machines (`bbolt_etcdapi.crashing d σs`, `bbolt_etcdapi.stable d σc`; `Top
   is sound with an ever-growing number of rounds, and every round checks the durability of every
   earlier round's acknowledged commits, through the audit chain.
 
-So in every execution of fewer than `etcdapiStepBound` (`2 ^ 60`) steps along which each machine keeps
-fewer than `etcdapiThreads` (`2 ^ 30 - 1`) live threads and every step satisfies the environment assumptions below, no thread of either machine is
+So in every execution within the step bound along which each machine stays within the thread bound
+(both below) and every step satisfies the environment assumptions below, no thread of either machine is
 stuck and none has an unrecovered panic (`RobustWithAssumption`, `Robustness/Statement.lean`, judged
 against the extensions' own semantics): every round's history is strictly
 serializable, every acknowledged commit survives the server's crashes (power losses included) and
@@ -56,9 +57,10 @@ panics, under every crash and restart of the server and every fault the net exte
 Safety only: a round whose client never gets an answer keeps the checker waiting, which the theorem
 allows.
 
-**The bounds** (`TopLevelDefs.lean`): steps below `2 ^ 60`, where porcupine's verified check stops
+**The bounds** (`TopLevelDefs.lean`). The step bound, `etcdapiStepBound`: steps below `2 ^ 60`, where porcupine's verified check stops
 applying (`HistOk`: a round's history shorter than `2 ^ 60`; interim, below the checker's `int64` clock's
-`2 ^ 63`, #88 7454979800); threads below `Robustness.rwmutexMaxReaders - 1` (`2 ^ 30 - 1`): a `sync.RWMutex` admits
+`2 ^ 63`, #88 7454979800). The thread bound, `etcdapiThreads`: fewer than `Robustness.rwmutexMaxReaders - 1`
+(`2 ^ 30 - 1`) live threads per machine, because a `sync.RWMutex` admits
 `2 ^ 30 - 1` readers (bbolt's `mmaplock`, held by every read transaction, and the server's `mu`, held by
 every connection's transaction), a limit of the code since both programs fork without end, and one fewer
 for bbolt's writer's own read lock of `mmaplock` (`freepages`), which Perennial's `RWMutex` model counts.
@@ -69,10 +71,9 @@ and the machines and the network to start in their extensions' initial states (n
 connection; the files as on disk, `Fs.FsInit`).
 
 **The extensions are fixed**: `kvraftExts` (the net extension, the Linux file extension, Go's
-reflection), each at its own semantics (`kvraftExtsSemantics`). **The environment assumptions**
+reflection, the machines' monotonic clocks `clockExt`), each at its own semantics (`kvraftExtsSemantics`). **The environment assumptions**
 (`Fs.EnvAssumption etcdSQ bbolt.BoltCrashDb`, on every step of the execution; an execution that takes a step
-they exclude is covered up to that step; until 2026-12-04 the file extension's semantics restricted by
-them, `etcdapiSemantics`, #50): no file operation returns an I/O error where it could succeed and no
+they exclude is covered up to that step): no file operation returns an I/O error where it could succeed and no
 `flock`/`mmap`/`munmap` error (`etcdSQ`: `NoIoErr`, `NoMapLockErr`), and every crash keeps bbolt's crash
 condition `bbolt.BoltCrashDb` (a validating meta page of a file named `db` is not torn). Their environment, in prose: one server per file system, nothing else
 touches its tree, and a crashed server's file system is synced before it restarts or loses power
