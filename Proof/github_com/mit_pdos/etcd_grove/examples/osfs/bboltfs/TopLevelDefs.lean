@@ -30,7 +30,7 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode github_com.mit_pdos.
 
 open Fs
 
-attribute [local instance] fsExts fsExtsInterp
+attribute [local instance] fsExts fsExtsInterp fsExts_hasClock
 
 local instance : GooseSemantics := fsExtsSemanticsWithS AnyStep P1
 

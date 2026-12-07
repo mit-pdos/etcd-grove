@@ -44,6 +44,7 @@ set_option goose.wp.extras true
 
 section
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] [Perennial.gryff.model.GrN] [Perennial.gryff.GryffCfg]
+variable [HasExt clockExt]
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [π : NetProtoGS] [sem : go.Semantics]
 variable [gA : examples.gryffnet.Assumptions] [fa : src.fastrpc.Assumptions] [wire.BufioSpecs GF]
 variable [binA : wire.BinaryVarintHyps GF]
@@ -162,6 +163,7 @@ theorem NewReplica_core (wp_rfl : lib.io.ReadFull.specLt (GF := GF) (hG := hG))
         ∃ (ρ : replica2.Repl2Names) (kr : Fin model.nR), ⌜kr.val = uint.nat id⌝ ∗
           replica2.isReplica γ ρ kr rep }} := by
   wp_start as ⟨#Hcodec, #Hsh, #Hprotos, #Hreg, Hsl, Hready, Hglob, #Hdep⟩
+  imod machineClockLb_min with #Hmclk
   iapply wp_fupd
   ihave #Hgsmr : isPkgInit (PROP := IProp GF) pkg_id.gryff.src.genericsmr $$ []
   · iPkgInit
@@ -367,7 +369,7 @@ theorem NewReplica_core (wp_rfl : lib.io.ReadFull.specLt (GF := GF) (hG := hG))
   -- `rand.Seed(time.Now().UnixNano() << 4 | int64(id))`
   ihave #Hrand : isPkgInit (PROP := IProp GF) pkg_id.math.rand $$ []
   · iPkgInit
-  wp_apply time.wp_Now as %tn -
+  wp_apply (time.wp_Now _) $$ [$Hmclk] as %tn -
   try wp_auto
   wp_apply (time.Time.wp_UnixNano' tn) as %un -
   try wp_auto

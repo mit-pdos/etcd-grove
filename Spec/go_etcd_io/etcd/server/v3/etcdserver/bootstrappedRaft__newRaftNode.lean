@@ -72,7 +72,10 @@ abbrev bootstrappedRaft.newRaftNode.spec : Prop :=
     (pre : List EntryModel) (h : WalH GF)
     (pv : List Peer) (ps : List w64) (ctxs : List (List w8)) (Q : GName → IProp GF)
     -- (restart S3 item 5, Q35 (a)) how the node boots
-    (bt : RNBoot),
+    (bt : RNBoot)
+    -- (d6 (3b) steps 1-2, 2026-12-07) the WAL durability's snapshot hook (`WalNamesK.sd`; until then
+    -- `True`) and the server's own-snapshot evidence (`RNNames.sdo`)
+    (sdK sdO : w64 → IProp GF),
   letI := srvStor (GF := GF) γr
   ∀ (SV : SnapshotM → IProp GF) [∀ sv, Persistent (SV sv)],
   (∀ sv, SV sv ⊢ snapshotValid γr.cl sv) →
@@ -89,7 +92,7 @@ abbrev bootstrappedRaft.newRaftNode.spec : Prop :=
       -- (P5, 2026-11-25: until then the caller's `rnDurInv` at the WAL names `ν`) the open WAL's records as
       -- the boot hands them over (`rnBootWal`): the crash-aware durability is allocated here, once the
       -- node is started (raft's durable state, which it holds, is the wrapper's only then)
-      "Hwal" ∷ rnBootWal γr cv.ID' h bt ∗
+      "Hwal" ∷ rnBootWal γr cv.ID' h sdK bt ∗
       -- (wal-link L3) the snapshotter (`NewStorage`'s precondition)
       "#Hssi" ∷ snap.isSnapshotter ss sd ∗
       -- (premise-fixes-6) the wrapper's logger a zap logger (`newRaftNode`'s, which it logs through)
@@ -113,7 +116,7 @@ abbrev bootstrappedRaft.newRaftNode.spec : Prop :=
   {{ (r : Loc), RET #r;
       ∃ (n : NodeH) (γw : RNNames GF) (f : GoFunc) (st : GoInterface) (terms : GoSlice),
         ⌜γw.node = γr ∧ γw.id = cv.ID' ∧ γw.nl = n ∧ γw.pre = pre ∧ γw.ms = bv.storage' ∧
-          γw.γs = γs ∧ γw.wal.h = h ∧ γw.walK.sd = (fun _ => iprop(True)) ∧ γw.ss = ss ∧ γw.a0 = bt.a0 ∧ γw.t0 = bt.t0 ∧ γw.commit0 = bt.commit0 ∧
+          γw.γs = γs ∧ γw.wal.h = h ∧ γw.walK.sd = sdK ∧ γw.sdo = sdO ∧ γw.ss = ss ∧ γw.a0 = bt.a0 ∧ γw.t0 = bt.t0 ∧ γw.commit0 = bt.commit0 ∧
           γw.snap0 = bt.snap0⌝ ∗
         -- the node API's node and (2026-10-30, the repair) its whole running token
         isNode n γr.cl srvClusterN cv.ID' ∗
@@ -138,8 +141,10 @@ abbrev bootstrappedRaft.newRaftNode.spec : Prop :=
         b ↦{dq} bv ∗ bv.peers' ↦*{dq} pv ∗
         -- (P5) the crash-aware durability (`rnDurInvK`) allocated at the boot's view (`RNBoot.view`), with
         -- the node's arm, the loop's half of the view, the stop's and the apply thread's tokens and the
-        -- handed log's lower bound; the snapshot directory's durability `sd` trivial until T6 links it
-        rnDurInvK γr cv.ID' γw.walK h ∗ nodeArm n γr.cl γw.walK.x ∗ rnWalViewK γw.walK (bt.view γr, none) ∗
+        -- handed log's lower bound; the snapshot directory's durability the caller's `sdK`;
+        -- (hF0e S3e, #84 7472439108: until then `rnWalViewK`, the flag hidden) the view's fresh flag the boot's
+        -- (`RNBoot.isFresh`: `true` at a first start, until its first `Save`/`SaveSnap`)
+        rnDurInvK γr cv.ID' γw.walK h ∗ nodeArm n γr.cl γw.walK.x ∗ rnWalViewKF γw.walK (bt.view γr, none) bt.isFresh ∗
         token γw.wal.stop ∗ token γw.wal.app ∗ walCommitLb γw.wal (bt.view γr).l ∗
         -- (CS-5, 2026-12-02) at a first start, the durability's and raft's arm's crash tokens (`rnBootKeep`)
         rnBootKeep γr cv.ID' γw.walK bt ∗

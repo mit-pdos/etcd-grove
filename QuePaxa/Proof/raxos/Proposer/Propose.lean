@@ -229,7 +229,7 @@ macro "final_check" : tactic => `(tactic| (
     itrivial))
 
 set_option maxHeartbeats 16000000 in
-theorem wp_handleProposeRequest (γ : QNames) (c : QConf) (k : Nat) (p : Loc) (msg : ProposeRequest) :
+theorem wp_handleProposeRequest [HasExt clockExt] (γ : QNames) (c : QConf) (k : Nat) (p : Loc) (msg : ProposeRequest) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗ proposerP γ c k p ∗
         proposeReqD γ k msg }}
       (App (Val (p @!! go.GoType.PointerType Proposer.ty @!! go!"handleProposeRequest"))

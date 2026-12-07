@@ -50,7 +50,7 @@ it allows), the file extension's restricted by `SQ` on steps and `Q` on crashes 
 reflection's own (stateless). -/
 @[reducible] def kvraftExtsWithS (SQ : Fs.StepAssumption) (Q : Fs.OsState → Fs.OsState → Prop) :
     GooseSemantics :=
-  ⟨(Net.net_semantics, Fs.fsSemWithS SQ Q, reflect_semantics, ⟨⟩)⟩
+  ⟨(Net.net_semantics, Fs.fsSemWithS SQ Q, reflect_semantics, clock_semantics, ⟨⟩)⟩
 
 /-- The crash interpretations of `kvraftExtsWithS SQ Q`: the net extension's (nothing), the file
 extension's at `fsSemWithS SQ Q` (`Fs.fs_crash_interpS SQ Q`: as under the crash premise `Q`),
@@ -58,7 +58,7 @@ reflection's (nothing). -/
 @[reducible] def kvraftExtsCrashInterpS (SQ : Fs.StepAssumption) (Q : Fs.OsState → Fs.OsState → Prop) :
     letI := kvraftExtsWithS SQ Q; letI := kvraftExtsInterp; GooseCrashInterp :=
   letI := kvraftExtsWithS SQ Q; letI := kvraftExtsInterp
-  ⟨(Net.net_crash_interp, Fs.fs_crash_interpS (Fs.fsSemWithS SQ Q) Q (fun _ _ h => h), reflect_crash_interp, ⟨⟩)⟩
+  ⟨(Net.net_crash_interp, Fs.fs_crash_interpS (Fs.fsSemWithS SQ Q) Q (fun _ _ h => h), reflect_crash_interp, clock_crash_interp, ⟨⟩)⟩
 
 set_option linter.defProp false in
 /-- The programs have the net extension, with the restricted semantics (by computation). -/
@@ -84,12 +84,21 @@ set_option linter.defProp false in
   letI := kvraftExtsWithS SQ Q; letI := kvraftExtsInterp
   { registered := rfl, sem_eq := rfl, interp_eq := rfl }
 
+set_option linter.defProp false in
+/-- The programs have the clock extension (`clockExt`, Perennial's: the machines' monotonic
+clocks, which `time.now` reads; by computation). -/
+@[reducible] def kvraftExtsWithS_hasClock (SQ : Fs.StepAssumption)
+    (Q : Fs.OsState → Fs.OsState → Prop) :
+    letI := kvraftExtsWithS SQ Q; letI := kvraftExtsInterp; HasExt clockExt :=
+  letI := kvraftExtsWithS SQ Q; letI := kvraftExtsInterp
+  { registered := rfl, sem_eq := rfl, interp_eq := rfl }
+
 /-- The interpretations of `kvraftExtsWithS SQ Q` accept every initial state of the semantics
 (`kvraftInitCompat` with the file extension's `Fs.fs_init_compatS`). -/
 theorem kvraftInitCompatS (SQ : Fs.StepAssumption) (Q : Fs.OsState → Fs.OsState → Prop) :
     letI := kvraftExtsWithS SQ Q; letI := kvraftExtsInterp; GooseInitCompat :=
   letI := kvraftExtsWithS SQ Q; letI := kvraftExtsInterp
-  ⟨Net.net_init_compat, Fs.fs_init_compatS SQ Q, reflect_init_compat, trivial⟩
+  ⟨Net.net_init_compat, Fs.fs_init_compatS SQ Q, reflect_init_compat, clock_init_compat, trivial⟩
 
 /-- **The crash resources of `kvraftExtsWithS SQ Q` split** as `Net.robust_of_dist_crash_adequacy_fsT`
 asks: the file extension's (crash premise `Q`) and nothing else (the net extension's and reflection's
@@ -105,7 +114,7 @@ theorem kvraftExts_crashStart_splitS (SQ : Fs.StepAssumption) (Q : Fs.OsState �
   intro L L'
   show iprop(iprop(emp) ∗
     (Fs.osLocalCrashStart Q (Fs.gooseOsGS (L := L)) (Fs.gooseOsGS (L := L')) ∗
-      (iprop(emp) ∗ iprop(emp)))) ⊢ _
+      (iprop(emp) ∗ (iprop(emp) ∗ iprop(emp))))) ⊢ _
   iintro ⟨-, Hf, -⟩
   isplitl [Hf]
   · iexact Hf
@@ -146,7 +155,7 @@ theorem kvraftExts_extStep_env [ElemExt Fs.fsExt] {ext op : String} {v : val} {�
   refine ⟨E, hE, ?_⟩
   have hn : E.name = ext := extNamed_name hE
   generalize ExtIn.ofNamed hE = m at hst ⊢
-  change ExtIn E [Net.netExt, Fs.fsExt, reflectExt] at m
+  change ExtIn E [Net.netExt, Fs.fsExt, reflectExt, clockExt] at m
   cases m with
   | here => exact hst
   | there m => cases m with
@@ -158,7 +167,9 @@ theorem kvraftExts_extStep_env [ElemExt Fs.fsExt] {ext op : String} {v : val} {�
       exact ⟨h', s', g'', And.intro hs hq, rfl⟩
     | there m => cases m with
       | here => exact hst
-      | there m => cases m
+      | there m => cases m with
+        | here => exact hst
+        | there m => cases m
 
 /-- An extension step of `kvraftExtsWithS SQ Q` is a real one. -/
 theorem kvraftExts_extStep_sub {ext op : String} {v : val} {σg : CfgState} {e' : Expr}
@@ -168,7 +179,7 @@ theorem kvraftExts_extStep_sub {ext op : String} {v : val} {σg : CfgState} {e' 
   obtain ⟨E, hE, hst⟩ := h
   refine ⟨E, hE, ?_⟩
   generalize ExtIn.ofNamed hE = m at hst ⊢
-  change ExtIn E [Net.netExt, Fs.fsExt, reflectExt] at m
+  change ExtIn E [Net.netExt, Fs.fsExt, reflectExt, clockExt] at m
   cases m with
   | here => exact hst
   | there m => cases m with
@@ -178,7 +189,9 @@ theorem kvraftExts_extStep_sub {ext op : String} {v : val} {σg : CfgState} {e' 
       exact ⟨h', s', g'', And.left hs, heq⟩
     | there m => cases m with
       | here => exact hst
-      | there m => cases m
+      | there m => cases m with
+        | here => exact hst
+        | there m => cases m
 
 /-- A real crash that satisfies `Q` is one of `kvraftExtsWithS SQ Q`. -/
 theorem kvraftExts_crash_env [ElemExt Fs.fsExt] {σ σ' : state}

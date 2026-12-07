@@ -42,12 +42,13 @@ theorem openExclExistsStep [GooseExts] [GoGlobalContext] [go.BasicIntoValInj] {s
   rw [hcall] at hk'; cases hk'
   obtain ⟨-, hres⟩ := hres
   have hl : (st.metaEnd k).lookup (child d b) = st.tree.entry j b := lookup_child hw.roots hp hb
-  rcases hres with ⟨hx, -⟩ | ⟨e, he, -, rfl, hst⟩
+  rcases hres with ⟨-, hx, -⟩ | ⟨e, he, -, rfl, hst⟩
   · have hn : (st.metaEnd k).lookup (child d b) = none := hx hex'
     rw [hl] at hn; exact absurd hn hd
-  · rcases hst with rfl | ⟨tgt, heff⟩
+  · rcases hst with rfl | heff
     · exact ⟨e, he, rfl, rfl⟩
-    · unfold OpenEffect at heff
+    · obtain ⟨-, tgt, heff⟩ := heff
+      unfold OpenEffect at heff
       rw [hl] at heff
       cases hen : st.tree.entry j b with
       | none => exact absurd hen hd

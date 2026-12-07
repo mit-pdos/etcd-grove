@@ -228,6 +228,29 @@ and history. -/
 def snapDirOwn (p : w64 → GoString) : IProp GF :=
   iprop(∃ (J : Fs.Ino) (h : Fs.NamesH), snapDirOwnAt p J h)
 
+/-- (hNS H3, 2026-12-07) **`snapDirOwnAt` at the fraction `q0` of the claim on the directory's names**: a first start's
+crash-mode `bootstrap` gives code half of it (`bootOkK`'s crash-mode `Hsdo`), the keep slot's data row keeping the other
+half. `snapDirOwnAt` is `q0 = 1` (`snapDirOwnAt_Q`, `rfl`). -/
+def snapDirOwnAtQ (p : w64 → GoString) (J : Fs.Ino) (h : Fs.NamesH) (q0 : Qp) : IProp GF :=
+  backend.onFs iprop(∃ (sd : GoString) (R : Fs.Roots) (q qc : Qp) (n : Nat),
+    ⌜p = snapDBPath sd⌝ ∗ Fs.osInv ∗ Fs.osSharedInv R ∗ Fs.osPathS R sd (DFrac.own q) J ∗
+    Fs.osCallPerm (Fs.callKey R sd) qc ∗ Fs.osNames J (.except snapDirNames) (DFrac.own q0) h ∗
+    Fs.osCommitLb n ∗
+    ⌜∀ (b : GoString), (Fs.NameSet.except snapDirNames).Mem b → b ≠ go!".touch" →
+      ∀ K : Nat → Prop, (∀ xe ∈ h.ents, xe.1 < n → K xe.1) → ∀ J' : Fs.Ino, h.valAfter J K b ≠ some (.dir J')⌝ ∗
+    ⌜∀ (b : GoString), (Fs.NameSet.except snapDirNames).Mem b →
+      ∀ K : Nat → Prop, (∀ xe ∈ h.ents, xe.1 < n → K xe.1) → h.valAfter J K b ≠ none → b.length ≤ 255⌝)
+
+theorem snapDirOwnAt_Q (p : w64 → GoString) (J : Fs.Ino) (h : Fs.NamesH) :
+    snapDirOwnAt (GF := GF) p J h = snapDirOwnAtQ p J h 1 := rfl
+
+/-- (hNS H3) **`snapDirOwn` at the fraction `q0`** (`snapDirOwnAtQ`); `snapDirOwn` is `q0 = 1` (`snapDirOwn_Q`,
+`rfl`). -/
+def snapDirOwnQ (p : w64 → GoString) (q0 : Qp) : IProp GF :=
+  iprop(∃ (J : Fs.Ino) (h : Fs.NamesH), snapDirOwnAtQ p J h q0)
+
+theorem snapDirOwn_Q (p : w64 → GoString) : snapDirOwn (GF := GF) p = snapDirOwnQ p 1 := rfl
+
 /-- **A new generation's right on the snapshot directory `sd`, before the crash law** (F1, 2026-12-04, etcd-grove-03's
 OK on #50 7402458574): `snapDirOwn`'s body at the crashed history `V`'s own claim on `sd`'s directory `J`
 (`namesOf V J`, nothing logged), without the no-directory fact, which only the old generation's claim and the crash

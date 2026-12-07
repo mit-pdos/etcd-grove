@@ -42,6 +42,7 @@ theorem committedOrExecuted_setInst_status (s : RState) (q i : w32) (c c' : Copy
 
 section
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] [Perennial.gryff.GryffCfg]
+variable [HasExt clockExt]
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [π : NetProtoGS] [sem : go.Semantics]
 variable [gA : examples.gryffnet.Assumptions] [fa : src.fastrpc.Assumptions] [wire.BufioSpecs GF]
 variable [binA : wire.BinaryVarintHyps GF] -- H1-R6 / N-1
@@ -65,6 +66,7 @@ theorem handleAcceptReply_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin mo
         go!"handleAcceptReply")) (Val #p))
     {{ RET #(); replicaOwn ρ k r s' ∗ pendingOuts γ ρ k r t [] }} := by
   wp_start as ⟨Hrep, Hown, Hpend, Hh, Hmsg⟩
+  imod machineClockLb_min with #Hmclk
   icases handler_open γ ρ k r h s $$ [$Hrep $Hh $Hown] with ⟨%gR, %pa, %co, %xs, #Henv, Hparts⟩
   icases (msgAt_acceptReply' ..).1 $$ Hmsg with ⟨%g, Hp, %Hg⟩
   unfold parts
@@ -227,7 +229,7 @@ theorem handleAcceptReply_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin mo
     generalize hlb1 : ({ lb with acceptOKs := lb.acceptOKs + 1 } : LB) = lb1 at hlc
     obtain ⟨s2, hs2, hs', hbc⟩ := leaderCommit_cases s s' outs _ _ c lb1 hlc
     clear hlc hcases
-    wp_apply time.wp_Now as %tn _
+    wp_apply (time.wp_Now _) $$ [$Hmclk] as %tn _
     rw [ite_eq_left (show 0 ≤ sint.Z (W64 (sint.Z g.Replica')) ∧
         sint.Z (W64 (sint.Z g.Replica')) < sint.Z ispS.len by
       have h1 := HispSlen.1; have h2 := HispSlen.2; rw [hqw]; rw [h1] at hqlt; word)]

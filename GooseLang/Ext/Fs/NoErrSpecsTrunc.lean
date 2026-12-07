@@ -55,7 +55,7 @@ theorem wp_osOpenCreateSW (R : Roots) (d b : GoString) (j : Ino) (dq : DFrac) (h
         obtain ⟨hh, hh', Hsem⟩ := Hsem
         exact .inl (open_failure_eintr ⟨hpp _ rfl, hf⟩
           (openCreate_succ hfl hcr (htr.imp id (fun h0 => by rw [hent]; exact h0)) hw hcall hp hb
-            (fun J => by rw [hent]; exact hnd J)) Hst Hsem fd e he hne)
+            (fun J => by rw [hent]; exact hnd J) hf) Hst Hsem fd e he hne)
       · exact .inr hW)
 
 /-- **`open(O_TRUNC)` of `d/b`, a name holding the file `i`, its error witnessed**
@@ -92,7 +92,7 @@ theorem wp_osOpenTruncSW (R : Roots) (d b : GoString) (j i : Ino) (N : NameSet) 
         obtain ⟨p', fl', k', s', hv, -, -, hk', hres⟩ := Hst'
         obtain ⟨rfl, rfl, rfl⟩ := tokPathFl_inj hv
         have hnb : ¬ BusyAt (st.metaEnd k) i := hres.1 (by simp [htr]) i hl
-        exact .inl (open_failure_eintr ⟨hpp _ rfl, hf⟩ (openTrunc_succ hfl htr hw hcall hl hnb) Hst Hsem
+        exact .inl (open_failure_eintr ⟨hpp _ rfl, hf⟩ (openTrunc_succ hfl htr hw hcall hl hnb hf) Hst Hsem
           fd e he hne)
       · exact .inr hW)
 

@@ -20,7 +20,7 @@ Only the extensions whose semantics and ghost state are global instances are car
 import os
 import re
 
-PROPAGATED = ("reflectExt",)
+PROPAGATED = ("reflectExt", "clockExt")
 
 _DECL = re.compile(r"^(?:private |protected )?(?:theorem|lemma) ([^\s:({\[]+)", re.M)
 

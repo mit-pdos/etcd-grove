@@ -37,7 +37,7 @@ namespace github_com.tangledbytes.go_vsr.examples.vsrnet
 open EtcdGrove github_com.mit_pdos.etcd_grove.examples.lib.remote github_com.tangledbytes.go_vsr
 open github_com.mit_pdos.etcd_grove.examples.lib.remote.counter (remoteGF)
 
-attribute [local instance] netExts netExtsSemantics netExtsInterp netExts_hasNet netExts_hasReflect
+attribute [local instance] netExts netExtsSemantics netExtsInterp netExts_hasNet netExts_hasReflect netExts_hasClock
   GooseGlobalGS.gooseInvGS
 
 /-- **vr, over every deployment** (see the statement's file). -/

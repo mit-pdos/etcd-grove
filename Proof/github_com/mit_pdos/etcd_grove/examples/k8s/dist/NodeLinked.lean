@@ -86,7 +86,7 @@ variable [perclient_sem : github_com.mit_pdos.etcd_grove.examples.lib.lintest.pe
 theorem wp_holdForever : holdForever.spec (GF := GF) (hG := hG) :=
   holdForever.wp_proof time.Sleep.wp_proof
 
-theorem wp_newKubeClient : newKubeClient.spec (GF := GF) (hG := hG) :=
+theorem wp_newKubeClient [HasExt clockExt] : newKubeClient.spec (GF := GF) (hG := hG) :=
   newKubeClient.wp_proof EtcdGrove.kubernetes.wp_New zap.NewNop.wp_proof EtcdGrove.etcdstart.grpc.wp_WithNoProxy
     time.Sleep.wp_proof
 
@@ -106,7 +106,7 @@ theorem wp_StoreCodec : StoreCodec.spec (GF := GF) (hG := hG) :=
     (k8s_etcd3.IsWrite.wp_proof k8s_etcd3.wp_isWrite)
 
 /-- **An API server machine, linked** (at its share `sN`). -/
-theorem wp_StoreNode : StoreNode.spec (GF := GF) (hG := hG) (sN (hG := hG)) :=
+theorem wp_StoreNode [HasExt clockExt] : StoreNode.spec (GF := GF) (hG := hG) (sN (hG := hG)) :=
   StoreNode.wp_proof (etcd_putget_dist.wenv_nonempty mvcc.api.mvccApi_names_nonempty_law_holds)
     etcd_dist.Rotate.wp_proof wp_newKubeClient k8s_etcd3.wp_NewStoreOnly k8s_etcd3.wp_Serve wp_StoreCodec
     (fun {_ _} => EtcdGrove.remote.wp_Serve) storeClients.wp_proof wp_holdForever wp_compacted
@@ -114,7 +114,7 @@ theorem wp_StoreNode : StoreNode.spec (GF := GF) (hG := hG) (sN (hG := hG)) :=
     EtcdGrove.rpctypesEtcdError_asTarget k8s_etcd3.storageErrTyOk_holds
 
 /-- **A compactor machine, linked** (at its share `cN`). -/
-theorem wp_CompactorNode : CompactorNode.spec (GF := GF) (hG := hG) (cN (hG := hG)) :=
+theorem wp_CompactorNode [HasExt clockExt] : CompactorNode.spec (GF := GF) (hG := hG) (cN (hG := hG)) :=
   CompactorNode.wp_proof (etcd_putget_dist.wenv_nonempty mvcc.api.mvccApi_names_nonempty_law_holds)
     (fun {_} => etcd_dist_client.ConnectRetry.wp_proof
       (etcd_dist_client.newClient.wp_proof zap.NewNop.wp_proof etcdstart.wp_NewClients) time.Sleep.wp_proof)
@@ -124,7 +124,7 @@ theorem wp_CompactorNode : CompactorNode.spec (GF := GF) (hG := hG) (cN (hG := h
     EtcdGrove.rpctypesEtcdError_asTarget
 
 /-- **The compactor orchestrator, linked** (at its share `cO`). -/
-theorem wp_RunCompactor : RunCompactor.spec (GF := GF) (hG := hG) (cO (hG := hG)) :=
+theorem wp_RunCompactor [HasExt clockExt] : RunCompactor.spec (GF := GF) (hG := hG) (cO (hG := hG)) :=
   RunCompactor.wp_proof wp_AwaitAccept etcd_dist_client.CallAll.wp_proof
     (fun {_ _} => EtcdGrove.remote.wp_Report) wp_compactorCodec k8s_compactor.wp_CheckLog ended.wp_proof
     (itoa.wp_proof strconv.Itoa.wp_proof)

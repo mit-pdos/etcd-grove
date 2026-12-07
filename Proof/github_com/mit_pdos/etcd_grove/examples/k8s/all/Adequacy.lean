@@ -49,7 +49,7 @@ namespace EtcdGrove
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode go_etcd_io.raft.v3
 
-attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNetExts_hasIdIssue etcdNetExts_hasReflect
+attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNetExts_hasIdIssue etcdNetExts_hasReflect etcdNetExts_hasClock
   etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSemStall etcdFsSemOk etcdFsNoErr
 
 /-! ## The ghost-state bundle -/
@@ -61,7 +61,7 @@ instance k8sGF_gooseGpreS : GooseGpreS k8sGF where
   goose_preG_iris := ⟨⟨⟨1, rfl⟩, ⟨2, rfl⟩, ⟨3, rfl⟩⟩, ⟨⟨4, rfl⟩⟩⟩
   goose_preG_heap := ⟨⟨5, rfl⟩⟩
   goose_preG_proph := ⟨⟨⟨6, rfl⟩⟩⟩
-  goosePreGExts := (⟨k8sGF_allG⟩, ⟨k8sGF_allG⟩, ⟨k8sGF_allG⟩, (), PUnit.unit)
+  goosePreGExts := (⟨k8sGF_allG⟩, ⟨k8sGF_allG⟩, ⟨k8sGF_allG⟩, (), k8sGF_allG, PUnit.unit)
   goose_preG_go_state := ⟨@GhostVarG.mk _ _ ⟨7, rfl⟩⟩
   goosePreGAllG := k8sGF_allG
 
@@ -181,7 +181,7 @@ theorem k8s_adequate_below [lctx : GoLocalContext] [sem : go.Semantics]
       (k8s_etcd3N.startAddrs (uint.nat k₁) ++ k8s_compactorN.startAddrs (uint.nat k₂))
       (k8s_etcd3N.bridges (uint.nat k₁) ++ k8s_compactorN.bridges (uint.nat k₂))
       (k8s_all.k8sAddrs_perm _ _) (k8s_all.k8sDirs_perm _ _)
-      σ g ⟨trivial, trivial, Hg.2.2.1, trivial, trivial⟩ ⟨trivial, Hfs, trivial, trivial, trivial⟩ Hlctx Hinit Hthreads
+      σ g ⟨trivial, trivial, Hg.2.2.1, trivial, trivial, trivial⟩ ⟨trivial, Hfs, trivial, trivial, trivial, trivial⟩ Hlctx Hinit Hthreads
       github_com.mit_pdos.etcd_grove.examples.k8s.all.regQs k8s_regQsOk HAs HDs
       (2 ^ 28) n κs t2 σ2 Hsteps' fun hG HN HT HE => ?_
     intro _
@@ -228,7 +228,7 @@ theorem k8s_adequate_below [lctx : GoLocalContext] [sem : go.Semantics]
         (Val #k₂)) (Val #n₂))
       (fun v => v = #()) (fun p h => intoVal_ne_PanicV () p h.symm)
       [] List.nodup_nil [] List.nodup_nil [] [] (List.Perm.refl _) (List.Perm.refl _)
-      σ g ⟨trivial, trivial, Hg.2.2.1, trivial, trivial⟩ ⟨trivial, Hfs, trivial, trivial, trivial⟩ Hlctx Hinit Hthreads
+      σ g ⟨trivial, trivial, Hg.2.2.1, trivial, trivial, trivial⟩ ⟨trivial, Hfs, trivial, trivial, trivial, trivial⟩ Hlctx Hinit Hthreads
       github_com.mit_pdos.etcd_grove.examples.k8s.all.regQs k8s_regQsOk
       (fun a ha => by cases ha) ⟨fun d hd => (by cases hd), List.Pairwise.nil⟩
       (2 ^ 28) n κs t2 σ2 Hsteps' fun hG HN HT HE => ?_

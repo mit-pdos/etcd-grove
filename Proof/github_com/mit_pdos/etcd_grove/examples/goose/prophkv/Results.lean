@@ -45,7 +45,7 @@ namespace goose_prophkv
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 open github_com.mit_pdos.etcd_grove.examples.goose.prophkv
 
-attribute [local instance] trivialExts trivialExtsSemantics trivialExtsInterp
+attribute [local instance] trivialExts trivialExtsSemantics trivialExtsInterp trivialExts_hasClock
 
 /-! ## The ghost-state bundle -/
 
@@ -71,7 +71,7 @@ instance prophkvGF_gooseGpreS : GooseGpreS prophkvGF where
   goose_preG_iris := ⟨⟨⟨1, rfl⟩, ⟨2, rfl⟩, ⟨3, rfl⟩⟩, ⟨⟨4, rfl⟩⟩⟩
   goose_preG_heap := ⟨⟨5, rfl⟩⟩
   goose_preG_proph := ⟨⟨⟨6, rfl⟩⟩⟩
-  goosePreGExts := (⟨prophkvGF_allG⟩, (), PUnit.unit)
+  goosePreGExts := (⟨prophkvGF_allG⟩, (), prophkvGF_allG, PUnit.unit)
   goose_preG_go_state := ⟨@GhostVarG.mk _ _ ⟨7, rfl⟩⟩
   goosePreGAllG := prophkvGF_allG
 
@@ -149,7 +149,7 @@ theorem goose_prophkv_safe [lctx : GoLocalContext] [sem : go.Semantics]
       (∀ e2, e2 ∈ t2 → RealNotStuck e2 σ2) ∧
       (∀ e2, e2 ∈ t2 → ¬ UnrecoveredPanic e2) := by
   refine goose_adequacy (GF := prophkvGF) (n + 1) (n + 2) prog σ g (fun v => v = #()) ?_
-    ⟨trivial, trivial, trivial⟩ ⟨trivial, trivial, trivial⟩ ?_ n κs t2 σ2 Hsteps (by omega) Hthreads
+    ⟨trivial, trivial, trivial, trivial⟩ ⟨trivial, trivial, trivial, trivial⟩ ?_ n κs t2 σ2 Hsteps (by omega) Hthreads
     (realThreadsBelow_single Hthreads)
   · intro p h
     exact intoVal_ne_PanicV () p h.symm

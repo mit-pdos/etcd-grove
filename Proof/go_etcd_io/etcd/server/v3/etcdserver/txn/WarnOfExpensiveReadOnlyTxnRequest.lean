@@ -27,6 +27,7 @@ open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.api.v3
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [HasExt clockExt]
 variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
@@ -41,6 +42,7 @@ theorem txn.WarnOfExpensiveReadOnlyTxnRequest.wp_proof
     txn.WarnOfExpensiveReadOnlyTxnRequest.spec (GF := GF) (hG := hG) := by
   intro lg d now r t resp err P
   wp_start as ⟨#Hlg, #Hr, HP, Hresp⟩
+  imod machineClockLb_min with #Hmclk
   ihave #Hpp : isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.proto $$ []
   · iPkgInit
   ihave #Hfmt : isPkgInit (PROP := IProp GF) pkg_id.fmt $$ []
@@ -50,7 +52,7 @@ theorem txn.WarnOfExpensiveReadOnlyTxnRequest.wp_proof
   ihave #Hpb : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb $$ []
   · iPkgInit
   (try wp_auto)
-  wp_apply time.wp_Since as %el -
+  wp_apply (time.wp_Since _) $$ [$Hmclk] as %el -
   wp_if_destruct
   · (try wp_auto)
     iapply HΦ

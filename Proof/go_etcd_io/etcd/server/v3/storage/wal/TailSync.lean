@@ -245,7 +245,7 @@ theorem walInvBody_sync (C : WalCodec) (hC : C.Ok) (Mr : WalMarshal) (R : Roots)
   have hZ : TailZeros lay := hZB.1
   have hmH : d.m ≤ d.H.length := habs.synced.1
   -- the synced layout: `syncLay`, or `syncLayW` in a resize window
-  obtain ⟨Lw, hLs, hLj, hLnm, hLc, hLw, hLpg, hLZ, hLB, hLW, hLK⟩ :=
+  obtain ⟨Lw, hLs, hLj, hLnm, hLc, hLw, hLpg, hLZ, hLB, hLW, hLK, -⟩ :=
     syncLay_any hC HW hd hl hs htail hZ hzf Hdko habs
   -- the ghost state at the synced state
   iunfold walGhost at Hg

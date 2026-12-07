@@ -162,12 +162,13 @@ theorem startAt_startSt [L : GooseLocalGS GF] (p : GoString) (R : Roots) (m : Tr
 
 end start
 
-attribute [local instance] fsExts fsExtsInterp fsExts_hasReflect
+attribute [local instance] fsExts fsExtsInterp fsExts_hasReflect fsExts_hasClock
 
 local instance : GooseSemantics := fsExtsSemanticsWithS AnyStep P1
 local instance : ExtSemantics fsExt := fsSemWithS AnyStep P1
 local instance : HasExt fsExt := fsExtsWithS_hasFs AnyStep P1
 local instance : HasExt reflectExt := fsExtsWithS_hasReflect AnyStep P1
+local instance : HasExt clockExt := fsExtsWithS_hasClock AnyStep P1
 
 section adequacy
 variable [GoGlobalContext] {GF : BundledGFunctors}
@@ -183,7 +184,7 @@ def bootPre [G : GooseGlobalGS .hasLC GF] (R : Roots) (dir : GoString) (L : Goos
 /-- `bootCrashSafety` for executions of fewer than `N` steps along which fewer than `T ≤ 2 ^ 30`
 threads are live (`RealCrashNstepsBelow`: the thread bound on the execution itself, Perennial's
 `goose_crash_adequacy_below`, so `N` is not bounded by `T`). -/
-theorem bootCrashSafety_bounded [lctx : GoLocalContext] [sem : go.Semantics]
+theorem bootCrashSafety_bounded [HasExt clockExt] [lctx : GoLocalContext] [sem : go.Semantics]
     [package_sem : Assumptions]
     [hPre : GooseGpreS GF]
     (N T : Nat) (hT : T ≤ 2 ^ 30) (σ : state) (g : GlobalState) (dir : GoString)
@@ -304,7 +305,7 @@ theorem bootCrashSafety_bounded [lctx : GoLocalContext] [sem : go.Semantics]
 
 /-- **minibolt's crash safety** (`BootCrashSafety`, `BootP1.lean`: executions along which fewer
 than `2 ^ 30` threads are live), under the hypotheses of the file header: the `os.file`/`os.fileStat` field instances. -/
-theorem bootCrashSafety [lctx : GoLocalContext] [sem : go.Semantics]
+theorem bootCrashSafety [HasExt clockExt] [lctx : GoLocalContext] [sem : go.Semantics]
     [package_sem : Assumptions]
     (dir : GoString) :
     BootCrashSafety dir := by

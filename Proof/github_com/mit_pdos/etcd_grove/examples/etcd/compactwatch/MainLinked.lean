@@ -50,7 +50,7 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.etcd.compactwatc
 
 /-- `checkCompactRev` (C3's watch side, 2026-11-02), over the client's `Watch`, `etcdstart.CompactRev`
 and the context's functions. -/
-theorem etcd_compactwatch.wp_checkCompactRev [HasExt reflectExt] :
+theorem etcd_compactwatch.wp_checkCompactRev [HasExt clockExt] [HasExt reflectExt] :
     etcd_compactwatch.checkCompactRev.spec (GF := GF) (hG := hG) :=
   etcd_compactwatch.checkCompactRev.wp_proof context.wp_Background context.WithTimeoutBackground.wp_proof
     context.wp_ErrAny WithRev.wp_proof client.v3.watcher.wp_Watch etcdstart.wp_CompactRev
@@ -59,7 +59,7 @@ theorem etcd_compactwatch.wp_checkCompactRev [HasExt reflectExt] :
 /-- **The adequacy example's `Main` does not panic** (see the file header;
 `Spec/github_com/mit_pdos/etcd_grove/examples/etcd/compactwatch/Main.lean`), over
 its callees' linked results. -/
-theorem etcd_compactwatch.wp_Main [HasExt reflectExt] :
+theorem etcd_compactwatch.wp_Main [HasExt clockExt] [HasExt reflectExt] :
     etcd_compactwatch.Main.spec (GF := GF) (hG := hG) :=
   etcd_compactwatch.Main.wp_proof zap.NewNop.wp_proof etcdstart.wp_StartCompactingServer etcdstart.wp_Serve
     etcdstart.wp_NewClient context.wp_Background context.WithTimeoutBackground.wp_proof

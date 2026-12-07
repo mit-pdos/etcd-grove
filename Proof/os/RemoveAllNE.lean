@@ -36,7 +36,7 @@ theorem unlink_isVal {k : Nat} {p : GoString}
   have hst := (fsStepV_of_ne (by decide) (FsSemOk.step_sub _ _ _ _ _ _ _ _ _ hs)).1
   simp only [IsFsStep] at hst
   obtain ⟨p', k', s0, hv, htn, hcall, hr⟩ := hst
-  rcases hr with ⟨-, -, -, -, -, ⟨-, rfl⟩ | ⟨-, -, rfl, -⟩⟩ | ⟨-, -, rfl, -⟩ <;> exact ⟨_, rfl⟩
+  rcases hr with ⟨-, -, -, -, -, -, ⟨-, rfl⟩ | ⟨-, -, rfl, -⟩⟩ | ⟨-, -, rfl, -⟩ <;> exact ⟨_, rfl⟩
 
 /-- A step of `rmdir(2)` returns a value. -/
 theorem rmdir_isVal {k : Nat} {p : GoString}
@@ -46,7 +46,7 @@ theorem rmdir_isVal {k : Nat} {p : GoString}
   have hst := (fsStepV_of_ne (by decide) (FsSemOk.step_sub _ _ _ _ _ _ _ _ _ hs)).1
   simp only [IsFsStep] at hst
   obtain ⟨p', k', s0, hv, htn, hcall, hr⟩ := hst
-  rcases hr with ⟨-, -, -, -, -, ⟨-, rfl⟩ | ⟨-, -, rfl, -⟩⟩ | ⟨-, -, rfl, -⟩ <;> exact ⟨_, rfl⟩
+  rcases hr with ⟨-, -, -, -, -, -, ⟨-, rfl⟩ | ⟨-, -, rfl, -⟩⟩ | ⟨-, -, rfl, -⟩ <;> exact ⟨_, rfl⟩
 
 /-- A step of `open(2)` returns a value. -/
 theorem open_isVal {k : Nat} {p : GoString} {fl : w64}
@@ -58,10 +58,10 @@ theorem open_isVal {k : Nat} {p : GoString} {fl : w64}
   simp only [IsFsStep] at hst
   rcases hst with ⟨p1, fl1, t1, s1, hv1, htp1, hfl1, hc1, htr1, hr⟩ |
     ⟨p1, fl1, t1, s1, hv1, hn1, ha1, hro1, hc1, hr⟩
-  · rcases hr with ⟨-, -, -, fd, -, -, -, rfl⟩ | ⟨e, -, -, rfl, -⟩
+  · rcases hr with ⟨-, -, -, -, fd, -, -, -, rfl⟩ | ⟨e, -, -, rfl, -⟩
     · exact ⟨_, _, rfl⟩
     · exact ⟨_, _, rfl⟩
-  · rcases hr with ⟨fd, -, -, rfl⟩ | ⟨e, -, -, rfl⟩
+  · rcases hr with ⟨-, fd, -, -, rfl⟩ | ⟨e, -, -, rfl⟩
     · exact ⟨_, _, rfl⟩
     · exact ⟨_, _, rfl⟩
 

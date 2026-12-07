@@ -43,11 +43,11 @@ programs write), and every machine's files at the start as on disk (`Fs.FsInit`,
 
 attribute [local instance] kvraftExts
 
-/-- **The extensions' semantics**: the extensions are `kvraftExts` (`[Net.netExt, Fs.fsExt, reflectExt]`:
+/-- **The extensions' semantics**: the extensions are `kvraftExts` (`[Net.netExt, Fs.fsExt, reflectExt, clockExt]`:
 the net extension, the Linux file extension, Go's reflection), the net extension's semantics its own
 (every fault it allows), the file extension's `netscwFsSem`, reflection's its own (stateless). -/
 @[reducible] def netscwSemantics : GooseSemantics :=
-  ⟨(Net.net_semantics, netscwFsSem, reflect_semantics, ⟨⟩)⟩
+  ⟨(Net.net_semantics, netscwFsSem, reflect_semantics, clock_semantics, ⟨⟩)⟩
 
 /-- The file extension is among the extensions (by computation). -/
 instance netscwElemFs : ElemExt Fs.fsExt := ⟨rfl⟩

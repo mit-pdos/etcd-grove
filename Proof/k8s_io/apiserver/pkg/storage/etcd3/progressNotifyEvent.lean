@@ -22,6 +22,7 @@ open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3.etcdserver
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [HasExt clockExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
@@ -31,10 +32,11 @@ variable [package_sem : k8s_io.apiserver.pkg.storage.etcd3.Assumptions]
 theorem progressNotifyEvent.wp_proof : progressNotifyEvent.spec (GF := GF) (hG := hG) := by
   intro rev
   wp_start as -
+  imod machineClockLb_min with #Hmclk
   ihave #Pti : isPkgInit (PROP := IProp GF) pkg_id.time $$ []
   · iPkgInit
   wp_auto
-  wp_apply _root_.Perennial.time.wp_Now as %t0 -
+  wp_apply (_root_.Perennial.time.wp_Now _) $$ [$Hmclk] as %t0 -
   (try wp_auto)
   iapply HΦ
   iexists _

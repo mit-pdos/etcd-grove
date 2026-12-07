@@ -51,7 +51,7 @@ theorem wp_History :
     EtcdGrove.perclient.History.spec (GF := GF) (hG := hG) :=
   EtcdGrove.perclient.History.wp_proof wp_runClient
 
-theorem wp_Run :
+theorem wp_Run [HasExt clockExt] :
     EtcdGrove.perclient.Run.spec (GF := GF) (hG := hG) :=
   EtcdGrove.perclient.Run.wp_proof wp_History porcupine.wp_CheckOperationsVerbose
 

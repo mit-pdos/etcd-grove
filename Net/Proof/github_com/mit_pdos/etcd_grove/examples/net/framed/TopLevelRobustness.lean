@@ -24,7 +24,7 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode Net
 namespace github_com.mit_pdos.etcd_grove.examples.net.framed
 
 attribute [local instance] netExts netExtsSemantics netExtsInterp netExts_hasNet
-  netExtsCrashInterp
+  netExtsCrashInterp netExts_hasClock
 
 attribute [local instance] GooseGlobalGS.gooseInvGS
 

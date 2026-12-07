@@ -279,7 +279,7 @@ theorem wp_Segment (wp_CreateS : os.OpenFile.specCreateS (GF := GF) (hG := hG))
   have hall : (ys ++ List.replicate (65536 - 8) xb).length =
       (pwPost (rsPost false newMeta 65536 65536) (W64 0).toNat dataC.length dataC.length).size := by
     rw [List.length_append, hyl, List.length_replicate]; simp only [pwPost, rsPost, pwSize, dataC]; decide
-  wp_apply wp_Fdatasync fd (DFrac.own 1) ⟨i, true, true, some true, none⟩ _ 0 _ (OsMeta.covers_whole _ hall)
+  wp_apply syscall.Fdatasync.spec_run wp_Fdatasync fd (DFrac.own 1) ⟨i, true, true, some true, none⟩ _ 0 _ (OsMeta.covers_whole _ hall)
       $$ [Hos Hfd Hm Hb] as %e3 ⟨Hfd, Hr⟩
   · iframe; iexact Hos
   icases Hr with (⟨%he3, Hm, Hb⟩ | ⟨%he3, -, -⟩)

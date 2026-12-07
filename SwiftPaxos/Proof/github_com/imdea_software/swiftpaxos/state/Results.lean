@@ -21,7 +21,7 @@ namespace Perennial.github_com.imdea_software.swiftpaxos
 
 open Iris Net Dsv
 
-attribute [local instance] netShaExts netShaExtsSemantics netShaExtsInterp
+attribute [local instance] netShaExts netShaExtsSemantics netShaExtsInterp netShaExts_hasClock
 
 section link
 variable [go_gctx : GoGlobalContext]

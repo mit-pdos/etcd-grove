@@ -47,12 +47,12 @@ theorem walLentRes_unregLent (T : GMap GoString GName) (Ls : GMap GoString WalLa
     ⊢ walLentTokB (W := W) dir γ k p -∗ walLentRes (W := W) T Ls tt ==∗
       walTailKey (W := W) dir γ ∗ walLentRes (W := W) (GMap.delete dir T) Ls tt := by
   unfold walLentRes
-  iintro Hl ⟨%M, Ha, %HZ, %HI, Htr, Hm⟩
-  icases walLentTokB_open $$ Hl with ⟨%b, Hl⟩
-  icases walLentTok_lookup M dir γ k p b $$ Ha Hl with %hM
-  ihave ⟨⟨-, Hk⟩, Hm⟩ := (BigSepM.bigSepM_delete (Φ := fun (dir : GoString) (x : GName × Nat × Bool × Bool) =>
-    iprop(⌜LentOk T Ls dir x⌝ ∗ walTailKey (W := W) dir x.1)) hM).1 $$ Hm
-  imod walLentTok_delete M dir γ k p b $$ Ha Hl with Ha
+  iintro Hl ⟨%M, Ha, %HZ, %HI, Htr, Hpr, Hm⟩
+  icases walLentTokB_open $$ Hl with ⟨%b, %t, Hl⟩
+  icases walLentTok_lookup M dir γ k p b t $$ Ha Hl with %hM
+  ihave ⟨⟨-, Hk⟩, Hm⟩ := (BigSepM.bigSepM_delete (Φ := fun (dir : GoString) (x : LentE) =>
+    iprop(⌜LentOkT T Ls dir x⌝ ∗ walTailKey (W := W) dir x.1)) hM).1 $$ Hm
+  imod walLentTok_delete M dir γ k p b t $$ Ha Hl with Ha
   imodintro
   iframe Hk
   iexists _
@@ -75,15 +75,17 @@ theorem walLentRes_unregLent (T : GMap GoString GName) (Ls : GMap GoString WalLa
   · iapply walTornRes_change _ _ _ _ tt (fun Tc hr ht => ⟨hr.upd dir
       (fun d e => GMap.lookup_delete_ne _ (Ne.symm e)) (fun d e => GMap.lookup_delete_ne _ (Ne.symm e))
       (fun _ => ⟨fun _ => Or.inl (GMap.lookup_delete _ _),
-        fun _ _ h' => by rw [GMap.lookup_delete_eq] at h'; cases h'⟩), ht⟩) $$ Htr
+        fun _ _ _ h' => by rw [GMap.lookup_delete_eq] at h'; cases h'⟩), ht⟩) $$ Htr
+  isplitl [Hpr]
+  · iexact Hpr
   iapply BigSepM.bigSepM_mono (fun {k' x} hk => ?_) $$ Hm
   iintro ⟨%hx, Hk⟩
   iframe Hk
   ipureintro
   have e : k' ≠ dir := by
     change GMap.delete dir M !! k' = some x at hk; rintro rfl; rw [GMap.lookup_delete_eq] at hk; cases hk
-  obtain ⟨hT, hl⟩ := hx
-  exact ⟨by rw [GMap.lookup_delete_ne _ (Ne.symm e)]; exact hT, hl⟩
+  obtain ⟨⟨hT, hl⟩, htg⟩ := hx
+  exact ⟨⟨by rw [GMap.lookup_delete_ne _ (Ne.symm e)]; exact hT, hl⟩, htg⟩
 
 /-- **The open handle's tail record removed by the lent token** (`walTailsRes_close` with the token in
 place of the key; see the file header). -/

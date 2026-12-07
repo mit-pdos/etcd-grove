@@ -60,7 +60,7 @@ variable [reg : EtcdGrove.k8s.CompactorRegistry]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.k8s.compactor.Assumptions]
 
 set_option maxHeartbeats 1600000 in
-theorem Main.wp_proof [HasExt reflectExt]
+theorem Main.wp_proof [HasExt clockExt] [HasExt reflectExt]
     (wp_NewNop : zap.NewNop.spec (GF := GF) (hG := hG))
     (wp_StartCompactingServer : etcdstart.StartCompactingServer.spec (GF := GF) (hG := hG))
     (wp_Serve : etcdstart.Serve.spec (GF := GF) (hG := hG))

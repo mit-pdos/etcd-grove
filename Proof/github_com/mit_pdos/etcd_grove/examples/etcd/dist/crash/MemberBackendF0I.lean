@@ -2,8 +2,8 @@
 
 # The open backend keep's crash at a first start, with `init`'s leftover (hF0e S3c, 2026-12-06)
 
-What the open backend keep at the payload `srvKBF` (`KeepB`'s body, `BackendKeep.lean`, with `srvKBF` in place of
-`srvKB`: the hF0e plan's D1, not wired yet) gives at a crash beside the WAL row's `wal.Create` tie (`srvCreateTie`):
+What the open backend keep at the payload `srvKBF` (`KeepB`'s body, `BackendKeep.lean`; hF0e D1, 2026-12-07: `KeepB`
+is at `srvKBF` since) gives at a crash beside the WAL row's `wal.Create` tie (`srvCreateTie`):
 the `db` file `k.i0`, taken out of the crash rest, left as `dbLeft i0 blank` or as `bbolt.fileInitC i0`, the bytes
 a crash inside `Open`'s `init` leaves (bbolt's `fileHoldsMDurCI`'s second arm).
 
@@ -75,8 +75,8 @@ payload `srvKBF` (the commit invariant opened with `crashed` and closed on its c
 theorem keepBF_crash_left (L L' : GooseLocalGS GF) (V' : Hist) (k : SrvKN GF) (Q : OsState → OsState → Prop)
     (blank : Bool) (hQ : ∀ st st', Q st st' → bbolt.BoltCrashDb st st') :
     ⊢ (letI : HeapGS HasLC.hasLC GF := ⟨G, etcd_dist.atCtx L⟩;
-        iprop(∃ (γ : BNames) (P : BParams) (W Pk : IProp GF) (IC : Data → IProp GF) (gic γt : GName),
-          ⌜γ.db = k.γb⌝ ∗ cmtInvKc γ P W Pk k.i0 (srvKBF k) IC gic γt ∗ token γt ∗ £ 1 ∗ srvDbName k)) -∗
+        iprop(∃ (γ : BNames) (P : BParams) (W Pk : IProp GF) (IC : Data → Data → IProp GF) (Out : Data → IProp GF) (gic gout γt : GName),
+          ⌜γ.db = k.γb⌝ ∗ cmtInvKc γ P W Pk k.i0 (srvKBF k) IC Out gic gout γt ∗ token γt ∗ £ 1 ∗ srvDbName k)) -∗
       srvCreateTie k blank -∗ crashed (hC := L.goose_crashGS) -∗
       crashRest Q (gooseOsGS (L := etcd_dist.atCtx L)) (gooseOsGS (L := etcd_dist.atCtx L')) [] false V' ={⊤}=∗
       ∃ i0 : Ino, ⌜V'.now.entry k.J go!"db" = some (.file i0)⌝ ∗
@@ -84,7 +84,7 @@ theorem keepBF_crash_left (L L' : GooseLocalGS GF) (V' : Hist) (k : SrvKN GF) (Q
         (bbolt.fileInitC (hG := ⟨G, etcd_dist.atCtx L'⟩) i0 ∨ dbLeft (hG := ⟨G, etcd_dist.atCtx L'⟩) i0 blank) := by
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, etcd_dist.atCtx L⟩
   iintro Hk Ht #Hcr Hrest
-  icases Hk with ⟨%γ, %P, %W, %Pk, %IC, %gic, %γt, %hγ, #Hinv, Htok, Hlc, Hdn⟩
+  icases Hk with ⟨%γ, %P, %W, %Pk, %IC, %Out, %gic, %gout, %γt, %hγ, #Hinv, Htok, Hlc, Hdn⟩
   iunfold srvDbName at Hdn
   icases Hdn with ⟨%hfs, #Hsh, %h, Hn, #Hnc⟩
   -- first phase: the crashed tree's entry
@@ -95,7 +95,7 @@ theorem keepBF_crash_left (L L' : GooseLocalGS GF) (V' : Hist) (k : SrvKN GF) (Q
   ihave Hbody : iprop(|={⊤}=> ((∃ Dl Dn : Data, dbCrashKeep γ.db k.i0 Dl Dn ∗ srvKBF k Dl Dn) ∨
       (∃ Dl Dn : Data, dbFileDurC k.i0 Dn ∗ srvKBF k Dl Dn))) $$ [Htok Hlc]
   · iunfold cmtInvKc at Hinv
-    icases Hinv with ⟨-, -, -, -, #Hinv⟩
+    icases Hinv with ⟨-, -, -, -, -, -, -, #Hinv⟩
     iinv Hinv with Hb Hclose
     imod lc_fupd_elim_later $$ Hlc Hb with Hb
     icases Hb with (Hb | ⟨-, Ht⟩)
@@ -157,13 +157,13 @@ theorem keepBF_crash_left (L L' : GooseLocalGS GF) (V' : Hist) (k : SrvKN GF) (Q
     iapply srvKBF_tie_dbLeft L L' k blank Dn k.i0 $$ HK Ht Hf'
 
 /-- (hF0e S3d, 2026-12-06) **`memberBackendF0.law` at `KeepB`'s body over `srvKBF`** (`KeepB` with `srvKBF` in
-place of `srvKB`, the hF0e plan's D1, not wired yet): `keepBF_crash_left`, whose `fileInitC` leftover is `dbLeft`'s
+place of `srvKB`, the hF0e plan's D1, wired 2026-12-07: `memberBackendF0_law_KeepB`): `keepBF_crash_left`, whose `fileInitC` leftover is `dbLeft`'s
 second arm. -/
 theorem memberBackendF0_law_bodyF :
     memberBackendF0.law (G := G) (fun L k =>
       letI : HeapGS HasLC.hasLC GF := ⟨G, etcd_dist.atCtx L⟩
-      iprop(∃ (γ : BNames) (P : BParams) (W Pk : IProp GF) (IC : Data → IProp GF) (gic γt : GName),
-        ⌜γ.db = k.γb⌝ ∗ cmtInvKc γ P W Pk k.i0 (srvKBF k) IC gic γt ∗ token γt ∗ £ 1 ∗ srvDbName k)) := by
+      iprop(∃ (γ : BNames) (P : BParams) (W Pk : IProp GF) (IC : Data → Data → IProp GF) (Out : Data → IProp GF) (gic gout γt : GName),
+        ⌜γ.db = k.γb⌝ ∗ cmtInvKc γ P W Pk k.i0 (srvKBF k) IC Out gic gout γt ∗ token γt ∗ £ 1 ∗ srvDbName k)) := by
   intro L L' V' k Q blank hQ
   iintro Hk Ht Hcr Hr
   imod keepBF_crash_left L L' V' k Q blank hQ $$ Hk Ht Hcr Hr with ⟨%i0, %hi, Hr, Hd⟩
@@ -176,6 +176,36 @@ theorem memberBackendF0_law_bodyF :
   · iexact Hd
 
 end f0i
+
+section keepB
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt idIssueExt]
+variable [go_gctx : GoGlobalContext] [lctx : GoLocalContext]
+variable [Sf : ExtSemantics fsExt] [FsSemOk] [Hf : HasExt fsExt]
+variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+
+/-- (hF0e D1, 2026-12-07) **`memberBackendF0.law` at the open backend keep** `bkImage.KeepB`, now over `srvKBF`: its
+body is `memberBackendF0_law_bodyF`'s. -/
+theorem memberBackendF0_law_KeepB : memberBackendF0.law (bkImage.KeepB (G := G)) :=
+  memberBackendF0_law_bodyF
+
+variable [go.BasicIntoValInj] in
+/-- (hF0e D1, 2026-12-07) **B4-F0 with the backend open, at the concrete backend keeps**: `memberFirstCrashF0e.law`
+at `bkImage.KeepB`/`bkImage.KeepBc` (theorem A's `hF0e`, `EtcdBootCOff.lean`), by `memberFirstCrashF0e_law_holds`
+from `memberBackendF0_law_KeepB`, over the WAL's W1 (`hQ`), bbolt's crash premise (`hA1`), the configuration's WAL
+directory (`hwd`) and the receipt bound (`hrb`): at theorem A's arguments, `fun _ _ h => h.2`, `fun _ _ h => h.1`,
+`rfl` and its `hrb62`. -/
+theorem memberFirstCrashF0e_law_KeepB (C : etcd_dist.MemberCl)
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64) (Q : OsState → OsState → Prop)
+    (hQ : ∀ st st', Q st st' → WalFs.W1 walCodec st st')
+    (hA1 : ∀ st st', Q st st' → bbolt.BoltCrashDb st st')
+    (hwd : cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir')
+    (hrb : ReceiptBoundLe GF (2 ^ 62)) :
+    memberFirstCrashF0e.law C cfg id (bkImage.KeepB (G := G)) (bkImage.KeepBc (G := G)) Q :=
+  memberFirstCrashF0e_law_holds C cfg id _ _ Q hQ hA1 hwd hrb memberBackendF0_law_KeepB
+
+end keepB
 
 end memberCrash
 end EtcdGrove

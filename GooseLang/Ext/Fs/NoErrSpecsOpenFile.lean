@@ -66,7 +66,7 @@ theorem openCreate_succ {st : OsState} {d b : GoString} {j : Ino} {k s0 : Nat} {
     (hfl : OpenFlagsOk fl.toNat) (hcr : fl.toNat / O_CREAT % 2 = 1)
     (htr : fl.toNat / O_TRUNC % 2 = 0 ∨ st.tree.entry j b = none)
     (hw : FsTreeWf st) (hcall : st.proc.calls !! k = some (s0, child d b)) (hp : st.lookup d = some (.dir j))
-    (hb : NameOk b) (hnd : ∀ J, st.tree.entry j b ≠ some (.dir J)) :
+    (hb : NameOk b) (hnd : ∀ J, st.tree.entry j b ≠ some (.dir J)) (hfit : PathFits (child d b)) :
     ∀ fd, FdFree st fd →
       ∃ st'', IsFsStep "Open" (PairV (osTokV k) (PairV (#(child d b)) (#fl))) st (osRes (#fd) 0) st'' := by
   intro fd hfree
@@ -80,7 +80,7 @@ theorem openCreate_succ {st : OsState} {d b : GoString} {j : Ino} {k s0 : Nat} {
       ⟨(fun _ i' hi' => by
         have hi2 : (st.metaEnd k).lookup (child d b) = some (.file i') := hi'
         rw [hl, hen] at hi2; cases hi2),
-      .inl ⟨fun hx => absurd hx (by simp [openFlagsOk_exclF hfl]), ((st0.setFile st0.fs.nextIno newFile).takeIno).metaDo (.create j b st0.fs.nextIno) s0,
+      .inl ⟨hfit, fun hx => absurd hx (by simp [openFlagsOk_exclF hfl]), ((st0.setFile st0.fs.nextIno newFile).takeIno).metaDo (.create j b st0.fs.nextIno) s0,
         .file st.fs.nextIno, fd, ?_, hfree, rfl, rfl⟩⟩⟩⟩
     unfold OpenEffect
     rw [hl, hen]
@@ -93,7 +93,7 @@ theorem openCreate_succ {st : OsState} {d b : GoString} {j : Ino} {k s0 : Nat} {
       have htr' : decide ((fl.toNat / O_TRUNC) % 2 = 1) = false := by simp [htr0]
       obtain ⟨f, hf⟩ := file_of_entry hw hen
       refine ⟨_, .inl ⟨child d b, fl, k, s0, rfl, .inr (treeName_child hp hb), .inl hfl, hcall,
-        fun h => absurd h (by simp [htr']), .inl ⟨fun hx => absurd hx (by simp [openFlagsOk_exclF hfl]), st.metaEnd k, .file i, fd, ?_, hfree, rfl, rfl⟩⟩⟩
+        fun h => absurd h (by simp [htr']), .inl ⟨hfit, fun hx => absurd hx (by simp [openFlagsOk_exclF hfl]), st.metaEnd k, .file i, fd, ?_, hfree, rfl, rfl⟩⟩⟩
       unfold OpenEffect
       rw [hl, hen]
       refine ⟨⟨f, hf, ?_⟩, rfl⟩
@@ -103,7 +103,7 @@ theorem openCreate_succ {st : OsState} {d b : GoString} {j : Ino} {k s0 : Nat} {
 theorem openFile_succ {st : OsState} {d b : GoString} {i : Ino} {k s0 : Nat} {fl : w64}
     (hfl : OpenFlagsOk fl.toNat) (htr : fl.toNat / O_TRUNC % 2 = 0)
     (hw : FsTreeWf st) (hcall : st.proc.calls !! k = some (s0, child d b))
-    (hl : st.lookup (child d b) = some (.file i)) :
+    (hl : st.lookup (child d b) = some (.file i)) (hfit : PathFits (child d b)) :
     ∀ fd, FdFree st fd →
       ∃ st'', IsFsStep "Open" (PairV (osTokV k) (PairV (#(child d b)) (#fl))) st (osRes (#fd) 0) st'' := by
   intro fd hfree
@@ -115,7 +115,7 @@ theorem openFile_succ {st : OsState} {d b : GoString} {i : Ino} {k s0 : Nat} {fl
     exact this i (named_of_lookup hl)
   obtain ⟨f, hf⟩ := hfile
   refine ⟨_, .inl ⟨child d b, fl, k, s0, rfl, treePath_of_lookup hl, .inl hfl, hcall,
-    fun h => absurd h (by simp [htr']), .inl ⟨fun hx => absurd hx (by simp [openFlagsOk_exclF hfl]), st.metaEnd k, .file i, fd, ?_, hfree, rfl, rfl⟩⟩⟩
+    fun h => absurd h (by simp [htr']), .inl ⟨hfit, fun hx => absurd hx (by simp [openFlagsOk_exclF hfl]), st.metaEnd k, .file i, fd, ?_, hfree, rfl, rfl⟩⟩⟩
   unfold OpenEffect
   rw [hl0]
   refine ⟨⟨f, hf, ?_⟩, rfl⟩
@@ -125,7 +125,8 @@ theorem openFile_succ {st : OsState} {d b : GoString} {i : Ino} {k s0 : Nat} {fl
 theorem openTrunc_succ {st : OsState} {d b : GoString} {i : Ino} {k s0 : Nat} {fl : w64}
     (hfl : OpenFlagsOk fl.toNat) (htr : fl.toNat / O_TRUNC % 2 = 1)
     (hw : FsTreeWf st) (hcall : st.proc.calls !! k = some (s0, child d b))
-    (hl : st.lookup (child d b) = some (.file i)) (hnb : ¬ BusyAt (st.metaEnd k) i) :
+    (hl : st.lookup (child d b) = some (.file i)) (hnb : ¬ BusyAt (st.metaEnd k) i)
+    (hfit : PathFits (child d b)) :
     ∀ fd, FdFree st fd →
       ∃ st'', IsFsStep "Open" (PairV (osTokV k) (PairV (#(child d b)) (#fl))) st (osRes (#fd) 0) st'' := by
   intro fd hfree
@@ -139,7 +140,7 @@ theorem openTrunc_succ {st : OsState} {d b : GoString} {i : Ino} {k s0 : Nat} {f
     ⟨(fun _ i' hi' => by
       have hi2 : (st.metaEnd k).lookup (child d b) = some (.file i') := hi'
       rw [hl0] at hi2; cases hi2; exact hnb),
-    .inl ⟨fun hx => absurd hx (by simp [openFlagsOk_exclF hfl]), if decide (fl.toNat / O_TRUNC % 2 = 1) = true then
+    .inl ⟨hfit, fun hx => absurd hx (by simp [openFlagsOk_exclF hfl]), if decide (fl.toNat / O_TRUNC % 2 = 1) = true then
         (st.metaEnd k).stampFile i (fun n => let c := OsChange.ofResize i f 0 true;
           (f.announce c n).land c c.hi 0)
       else st.metaEnd k, .file i, fd, ?_, hfree, rfl, rfl⟩⟩⟩⟩
@@ -181,7 +182,7 @@ theorem wp_osOpenCreateSNE (Sio : IoSet) [FsStepSat (NoIoErr Sio)] [FsStepSat (N
     (fun st _e' _st' hw hcall hp hent Hst Hsem => by
       obtain ⟨hh, hh', Hsem⟩ := Hsem
       exact open_failure_eintr hS
-        (openCreate_succ hfl hcr (.inl htr) hw hcall hp hb (fun J => by rw [hent]; exact hnd J)) Hst Hsem)
+        (openCreate_succ hfl hcr (.inl htr) hw hcall hp hb (fun J => by rw [hent]; exact hnd J) hS.2) Hst Hsem)
 
 /-- **`open(2)` of `d/b`, holding the file `i`, without `O_TRUNC`, with no error** (shared mode;
 `d/b` covered): `wp_osOpenFileS'`, a failure's errno `EINTR`. -/
@@ -202,7 +203,7 @@ theorem wp_osOpenFileSNE (Sio : IoSet) [FsStepSat (NoIoErr Sio)] [FsStepSat (NoM
   wp_osOpenFileSQ R d b j i N dq dqn h k s0 q fl hfl htr hb hN hi hE hE' Φ (· = EINTR)
     (fun st _e' _st' hw hcall hl Hst Hsem => by
       obtain ⟨hh, hh', Hsem⟩ := Hsem
-      exact open_failure_eintr hS (openFile_succ hfl htr hw hcall hl) Hst Hsem)
+      exact open_failure_eintr hS (openFile_succ hfl htr hw hcall hl hS.2) Hst Hsem)
 
 /-- **`open(2)` of `d/b`, holding the file `i`, without `O_TRUNC`, its error witnessed** (shared mode,
 `wp_osOpenFileS`, wal-fsfix2): an errno other than `EINTR` (which the models retry) only when the file

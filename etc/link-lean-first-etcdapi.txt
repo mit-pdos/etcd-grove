@@ -96,6 +96,7 @@ bbolt_Bucket__Delete: @
 bbolt_Tx__WriteTo: @
 bbolt_Open: @
 bbolt_DB__Close: @
+bbolt_DB__Sync: @
 etcdapi_server__snapshot: =_root_.Perennial.EtcdGrove.os.Remove.wp_proofAbsentS =_root_.Perennial.EtcdGrove.os.Remove.wp_proofFileS =_root_.Perennial.EtcdGrove.os.Remove.wp_proofDirS =_root_.Perennial.EtcdGrove.os.OpenFile.wp_proofCreateExclS =_root_.Perennial.EtcdGrove.os.File.Close.wp_proof etcdapi_fileWriter__Write bbolt_Tx__WriteTo etcdapi_etcdOptions bbolt_Open bbolt_DB__View etcdapi_hashRead bbolt_DB__Close
 etcdapi_server__runOp: etcdapi_writes etcdapi_hashRead etcdapi_server__snapshot bbolt_Tx__CreateBucketIfNotExists bbolt_Tx__DeleteBucket bbolt_Tx__Bucket bbolt_Bucket__Get bbolt_Bucket__Cursor etcdapi_unsafeRange etcdapi_upToKey etcdapi_forEach bbolt_Bucket__Put bbolt_Bucket__Delete
 bbolt_Tx__Commit: @
@@ -108,9 +109,15 @@ etcdapi_server__shared: bbolt_DB__Begin etcdapi_server__runOp etcdapi_rollback =
 # the directory sync of defragmentation (W5, H64): os's directory `Sync` taken as a term (its spec binds the file
 # extension's instances); `os.Open`'s and `Close`'s no-error lemmas imported
 etcdapi_syncDir: =_root_.Perennial.EtcdGrove.os.File.Sync.wp_proofDirS
-# defragmentation (W3e): an interim axiom on the workload's own code until W5 (coordinator-E #88 7454673781)
-etcdapi_server__defrag:
+# the copy of defragmentation (W5, H67): odb's buckets into tmpdb, a commit every `limit` entries
+etcdapi_defragdb: bbolt_DB__Begin bbolt_Tx__Cursor bbolt_Cursor__First bbolt_Cursor__Next bbolt_Tx__Bucket bbolt_Tx__CreateBucketIfNotExists bbolt_Bucket__ForEach bbolt_Bucket__Put bbolt_Tx__Commit etcdapi_rollback
+# defragmentation (W3e's interim axiom retired by W5's proof, H68/H74): os's Remove and Rename taken as terms (their specs
+# bind the file extension's instances), bbolt's Open/Close/Sync, the copy, the directory sync and the server's laws
+etcdapi_server__defrag: =_root_.Perennial.EtcdGrove.os.Remove.wp_proofAbsentS =_root_.Perennial.EtcdGrove.os.Remove.wp_proofFileS =_root_.Perennial.EtcdGrove.os.Remove.wp_proofDirS =_root_.Perennial.EtcdGrove.os.Rename.wp_proofFileSnc etcdapi_etcdOptions bbolt_Open bbolt_DB__Close bbolt_DB__Sync etcdapi_defragdb etcdapi_syncDir =srvLend_law_holds =srvUnlend_law_holds =srvClose_law_holds =srvRename_law_holds =srvReopenAU_law_holds =srvOpened_law_holds
 # the session loop (W3d, H38)
 etcdapi_server__serveSession: etcdapi_recv etcdapi_send etcdapi_server__runOp etcdapi_end_ etcdapi_rollback etcdapi_dec__byte1 etcdapi_dec__op etcdapi_dec__bool1 etcdapi_enc__result etcdapi_enc__byte1
 # the connection's server (W3d, H38)
 etcdapi_server__serve: etcdapi_recv etcdapi_send etcdapi_answer etcdapi_rollback etcdapi_dec__byte1 etcdapi_dec__bool1 etcdapi_dec__u64 etcdapi_dec__ops etcdapi_enc__byte1 etcdapi_server__defrag etcdapi_server__oneShot etcdapi_server__view etcdapi_server__shared etcdapi_server__serveSession bbolt_DB__Begin =srvRead_law_holds =srvRaise_law_holds =srvVals_law_holds =srvReset_law_holds =_root_.Perennial.net.Conn.Close.wp_proof
+# the server's machine (W3d, H70): `Listen` at the address's protocols (`specProto` over Net's `Listen`), Net's
+# `Accept`, each connection forked to `serve`; the boot's laws
+etcdapi_Server: etcdapi_WellFormed etcdapi_etcdOptions bbolt_Open =(_root_.Perennial.EtcdGrove.net.Listen.wp_proofProto _root_.Perennial.net.Listen.wp_proof) =_root_.Perennial.net.Listener.Accept.wp_proof etcdapi_server__serve =srvOpenAU_law_holds =srvOpened_law_holds

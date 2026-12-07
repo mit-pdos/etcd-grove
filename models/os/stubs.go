@@ -9,6 +9,7 @@
 package os
 
 import (
+	"internal/syscall/unix"
 	"sync"
 	"syscall"
 )
@@ -119,6 +120,30 @@ func fsUnlink(name string) uintptr { return modelGcErrno(syscall.Unlink(name)) }
 
 // fsRmdir is CallBegin of name, then rmdir(name): the errno. GooseLang: the extension's Rmdir.
 func fsRmdir(name string) uintptr { return modelGcErrno(syscall.Rmdir(name)) }
+
+// fsUnlinkat is CallBegin of label, then unlinkat(fd, name, 0): the errno. GooseLang: the extension's
+// Unlinkat, its call begun on label, a path the step does not read (RemoveAll's model passes the
+// entry's path). Go: os's removefileat without its EINTR loop (the model has it).
+func fsUnlinkat(fd int, name, label string) uintptr {
+	return modelGcErrno(unix.Unlinkat(fd, name, 0))
+}
+
+// fsRmdirat is CallBegin of label, then unlinkat(fd, name, AT_REMOVEDIR): the errno. GooseLang: the
+// extension's Rmdirat. Go: os's removedirat without its EINTR loop.
+func fsRmdirat(fd int, name, label string) uintptr {
+	return modelGcErrno(unix.Unlinkat(fd, name, unix.AT_REMOVEDIR))
+}
+
+// fsOpenDirAt is openat(fd, name, O_RDONLY|O_DIRECTORY|O_NOFOLLOW|O_CLOEXEC): (fd', errno).
+// GooseLang: the extension's Openat. Go: os's rootOpenDir's openat without its EINTR loop (and
+// without its symlink check: the roots' trees have no symlinks).
+func fsOpenDirAt(fd int, name string) (int, uintptr) {
+	nfd, err := unix.Openat(fd, name, syscall.O_RDONLY|syscall.O_DIRECTORY|syscall.O_NOFOLLOW|syscall.O_CLOEXEC, 0)
+	if err != nil {
+		return -1, modelGcErrno(err)
+	}
+	return nfd, 0
+}
 
 // fsDirReadNext is the next name of the directory fd: (name, done, errno), done 1 at the end.
 // GooseLang: the extension's DirReadNext. Go: the names of one getdents pass, kept per fd.

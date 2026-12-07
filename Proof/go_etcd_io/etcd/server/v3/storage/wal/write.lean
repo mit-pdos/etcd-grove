@@ -22,6 +22,7 @@ open WalEnc WalFs
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [HasExt clockExt]
 variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
@@ -37,6 +38,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.write.wp_proofNE
   intro pw wi W B ok out pend u us d ds dq lenField hus hds hpc hok
   iintro #Hw
   wp_start as ⟨#Henv, Hpw, Hout, Hu, Hd⟩
+  imod machineClockLb_min with #Hmclk
   iunfold encEnv at Henv
   icases Henv with ⟨#Hproto, #Hbin, #Hsync, #Htime, #Hmet⟩
   iunfold wal.metricsInit at Hmet
@@ -45,7 +47,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.write.wp_proofNE
   wp_apply (encoding.binary.wp_LittleEndian_PutUint64_of wp_Put u us [] lenField hus) $$ [Hu] as Hu
   · rw [List.append_nil]; iexact Hu
   rw [List.append_nil]
-  wp_apply wp_Now as %t -
+  wp_apply (wp_Now _) $$ [$Hmclk] as %t -
   have h8 : (u64Le lenField).length < 2 ^ 62 := by rw [u64Le_length]; decide
   wp_apply (wp_PWrite pw wi W B ok out pend u (u64Le lenField) (DFrac.own 1) h8 hpc
     (hpc _ _ ⟨ds, rfl⟩ hok)) $$ [Hw] [Hpw Hout Hu]
@@ -79,7 +81,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.write.wp_proofNE
     as %n2 %err2 ⟨%pend2, Hpw, Hd, Hres2⟩
   · iexact Hw
   · iframe
-  wp_apply wp_Since as %dur -
+  wp_apply (wp_Since _) $$ [$Hmclk] as %dur -
   haveI : go.NotInterface go.int64 := ⟨by unfold go.int64; trivial⟩
   try wp_auto
   wp_apply wp_Seconds as %fl -

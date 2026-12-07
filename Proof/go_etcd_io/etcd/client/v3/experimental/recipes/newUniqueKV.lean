@@ -22,6 +22,7 @@ open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.client.v3.experimental.recipes 
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [HasExt clockExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [EM : EtcdModel GF]
@@ -32,6 +33,7 @@ theorem newUniqueKV.wp_proof (hPNK : putNewKV.spec (GF := GF) (hG := hG)) :
     newUniqueKV.spec (GF := GF) (hG := hG) := by
   intro kv pfx kp val lo
   wp_start as ⟨Hlt, #Hkv, #Hlo, %Hk⟩
+  imod machineClockLb_min with #Hmclk
   ihave Hri : (recipesInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hpkg
   icases Hri with ⟨⟨%eK, #HeK, %HeKl⟩, -, -, -⟩
@@ -45,7 +47,7 @@ theorem newUniqueKV.wp_proof (hPNK : putNewKV.spec (GF := GF) (hG := hG)) :
       "Hval" ∷ val_ptr ↦ val) $$ [kv Hprefix val]
   · iframe
   wp_for IH
-  wp_apply time.wp_Now as %t -
+  wp_apply (time.wp_Now _) $$ [$Hmclk] as %t -
   wp_apply time.Time.wp_UnixNano' t as %x -
   (try wp_auto)
   wp_apply wp_slice_literal

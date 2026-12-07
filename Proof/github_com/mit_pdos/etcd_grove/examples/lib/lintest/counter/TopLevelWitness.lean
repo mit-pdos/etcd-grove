@@ -21,13 +21,13 @@ namespace lintest
 namespace counter
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
-attribute [local instance] Robustness.goExts Robustness.goExtsSemantics Robustness.goExtsInterp
+attribute [local instance] Robustness.goExts Robustness.goExtsSemantics Robustness.goExtsInterp Robustness.goExts_hasClock
 
 open Robustness
 
 theorem counter_robust.premisesSat : assumption_sat% counter_robust.spec := by
   intros
-  exact ⟨freshState ((), PUnit.unit), ⟨((), PUnit.unit), ∅⟩,
+  exact ⟨freshState ((), default, PUnit.unit), ⟨((), default, PUnit.unit), ∅⟩,
     (robustStart_one (fresh_freshState _) (by exts_init) (by exts_init)).1⟩
 
 end counter

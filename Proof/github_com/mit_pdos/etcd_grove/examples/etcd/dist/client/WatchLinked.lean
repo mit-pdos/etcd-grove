@@ -67,12 +67,12 @@ variable [rem_sem : github_com.mit_pdos.etcd_grove.examples.lib.remote.Assumptio
 variable [NaInvG GF]
 
 /-- `newClient`, linked. -/
-theorem wp_newClient [HasExt reflectExt] : newClient.spec (GF := GF) (hG := hG) :=
+theorem wp_newClient [HasExt clockExt] [HasExt reflectExt] : newClient.spec (GF := GF) (hG := hG) :=
   newClient.wp_proof zap.NewNop.wp_proof EtcdGrove.etcdstart.wp_NewClients
 
 /-- A writer machine's call, linked: `Writer` across machines over `kv.Put.spec` (the client's linked
 contract). -/
-theorem wp_writerOp [HasExt reflectExt] : writerOp.spec (GF := GF) (hG := hG) :=
+theorem wp_writerOp [HasExt clockExt] [HasExt reflectExt] : writerOp.spec (GF := GF) (hG := hG) :=
   writerOp.wp_proof (Writer_dist.wp_proof EtcdGrove.etcdstart.context.wp_WithTimeoutBackground EtcdGrove.context.wp_ErrAny
     client.v3.kv.wp_Put)
 
@@ -83,13 +83,13 @@ theorem wp_writerCodec : writerCodec.spec (GF := GF) (hG := hG) :=
     EtcdGrove.enc.Dec.wp_Done
 
 /-- The writers' remote calls, linked (`Report` at the writers' wire, `CallAll`'s goroutines). -/
-theorem wp_remoteWriters : remoteWriters.spec (GF := GF) (hG := hG) :=
+theorem wp_remoteWriters [HasExt clockExt] : remoteWriters.spec (GF := GF) (hG := hG) :=
   remoteWriters.wp_proof (reportAll.wp_proof CallAll.wp_proof (fun {_ _ _ _ _ _} => EtcdGrove.remote.wp_Report))
     wp_writerCodec writerAttempt.wp_proof
 
 /-- **The watch workload's orchestrator, linked**: over `Watch_dist` (N3's interim contract) and the
 writers' calls. -/
-theorem wp_RunWatch [HasExt reflectExt] : RunWatch.spec (GF := GF) (hG := hG) :=
+theorem wp_RunWatch [HasExt clockExt] [HasExt reflectExt] : RunWatch.spec (GF := GF) (hG := hG) :=
   RunWatch.wp_proof (GenAll_receipts.wp_proof EtcdGrove.etcdstart.wp_Gen) wp_newClient ended.wp_proof checked.wp_proof
     Watch_dist.wp_proof (WithPrefix.wp_proof getPrefix.wp_proof) WithRev.wp_proof
     WithProgressNotify.wp_proof WithCreatedNotify.wp_proof
@@ -97,7 +97,7 @@ theorem wp_RunWatch [HasExt reflectExt] : RunWatch.spec (GF := GF) (hG := hG) :=
     EtcdGrove.etcdstart.wp_Collect EtcdGrove.etcdstart.wp_Check
 
 /-- **A watch writer machine, linked**: `NodeMain`'s watch arm, its calls `writerOp` over `kv.Put.spec`. -/
-theorem wp_NodeMainWatch [HasExt reflectExt] : NodeMainWatch.spec (GF := GF) (hG := hG) :=
+theorem wp_NodeMainWatch [HasExt clockExt] [HasExt reflectExt] : NodeMainWatch.spec (GF := GF) (hG := hG) :=
   NodeMainWatch.wp_proof wp_NodeCount Rotate.wp_proof wp_newClient wp_writerCodec writerAttempt.wp_proof
     wp_writerOp (fun {_ _} => EtcdGrove.remote.wp_ServeClient)
 

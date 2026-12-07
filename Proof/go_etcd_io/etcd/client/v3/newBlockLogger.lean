@@ -22,6 +22,7 @@ open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.api.v3 go_etcd_io.etcd.cache.v3
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [HasExt clockExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
@@ -32,14 +33,15 @@ theorem newBlockLogger.wp_proof :
     newBlockLogger.spec (GF := GF) (hG := hG) := by
   intro α A iv th nowf lf
   wp_start as ⟨#Hnow, #Hlf⟩
+  imod machineClockLb_min with #Hmclk
   wp_auto
   iapply wp_fupd
   wp_if_destruct
-  · wp_apply time.wp_Now as %t0 -
+  · wp_apply (time.wp_Now _) $$ [$Hmclk] as %t0 -
     ihave #Hnf : (□ ∀ Φ : val → IProp GF, ▷ (∀ t : _root_.Perennial.time.Time, Φ #t) -∗
         WP (App (Val #(functions _root_.Perennial.time.Now [])) (Val #())) {{ Φ }}) $$ []
     · imodintro; iintro %Φ' HΦ'
-      wp_apply time.wp_Now as %t1 -
+      wp_apply (time.wp_Now _) $$ [$Hmclk] as %t1 -
       iapply HΦ'
     ihave %Hnn := typedPointsto_not_null _ _ _ $$ «$r0»
     iStructNamed «$r0»

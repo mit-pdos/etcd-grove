@@ -32,7 +32,7 @@ namespace Perennial.encoding.gob
 
 open Iris Iris.BI Dsv
 
-attribute [local instance] netShaExts netShaExtsSemantics netShaExtsInterp
+attribute [local instance] netShaExts netShaExtsSemantics netShaExtsInterp netShaExts_hasClock
 
 open github_com.imdea_software.swiftpaxos (SwiftNetPkgState)
 open github_com.imdea_software.swiftpaxos.sp (SyncWire KitVal GobFmt)

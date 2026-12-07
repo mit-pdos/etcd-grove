@@ -155,7 +155,7 @@ end paxos_dist
 
 namespace github_com.xiang90.paxos.examples.paxosnet
 
-attribute [local instance] netExts netExtsSemantics netExtsInterp netExts_hasNet
+attribute [local instance] netExts netExtsSemantics netExtsInterp netExts_hasNet netExts_hasClock
 
 /-- See the file header. -/
 def paxos_robust.spec : Prop :=

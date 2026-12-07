@@ -41,7 +41,7 @@ variable [models_lab.jsoncodec.JsonCodec GF]
 /-- `New.lean`: the members parsed (`FromHostPort`) and sorted (`sort.Sort` through
 `ByLess.sorter`, by `ipv4port.portLt`), `NewLogs`, the maps, the queue at `replica.sqElem γ tcp`,
 the timers; the facts `committedBy 0 []`, `linPrefix []` by `ghost_fact'`. -/
-theorem replica.New.wp : replica.New.spec (GF := GF) (hG := hG) :=
+theorem replica.New.wp [HasExt clockExt] : replica.New.spec (GF := GF) (hG := hG) :=
   replica.New.wp_proof ipv4port.IPv4Port.FromHostPort.wp ipv4port.ByLess.sorter.wp
     log.NewLogs.wp_proof queue.New.wp time.NewTimer.wp
 
@@ -54,7 +54,7 @@ theorem replica.Replica.Submit.wp : replica.Replica.Submit.spec (GF := GF) (hG :
 `setIsRunning(false)`, `replica.wp_consumeSQ` and `replica.wp_checkTimers` (over `replica.ownR`;
 `repInv` does not read `running`). Hypotheses: the logger methods (`LibHyps.lean`), `TCP.Send`,
 `Event.ToWriter` (at every codec). -/
-theorem replica.Replica.Run.wp
+theorem replica.Replica.Run.wp [HasExt clockExt]
     (wp_Debug : log.slog.Logger.Debug.spec (GF := GF) (hG := hG))
     (wp_Info : log.slog.Logger.Info.spec (GF := GF) (hG := hG))
     (wp_Warn : log.slog.Logger.Warn.spec (GF := GF) (hG := hG))

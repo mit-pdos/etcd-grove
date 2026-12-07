@@ -45,6 +45,7 @@ open go_etcd_io.etcd.server.v3.etcdserver
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [HasExt clockExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
@@ -65,6 +66,7 @@ theorem store.updateOnce.wp_proof
   intro _ Obj _ E _ sp c ci cd span key dest o0 rv0 st s x dsl v p ign pre f o' W Φu U _
     hk hkl hU hpre hok hosz hw
   wp_start as ⟨Hlt, #Hst, #Hctx, #Hce, %Hspn, Hos, #Hfrom, %Hign, #Hdsl, Hout, %Hv, HW, #Hau⟩
+  imod machineClockLb_min with #Hmclk
   ihave Hst' := Hst
   iunfold isStore at Hst'
   icases Hst' with ⟨%Hsp, #Fcl, #Fcodec, #Fvi, #Fti, #Fdi, #Fpp, #Frp, #Fgr, #Fmt, #Flt, %Hlt, #Hkc, #Hkcl, #Hcon, #Hlst⟩
@@ -113,7 +115,7 @@ theorem store.updateOnce.wp_proof
     · iframe #
       ipureintro; exact Hspn
     (try wp_auto)
-    wp_apply _root_.Perennial.time.wp_Now as %t0 -
+    wp_apply (_root_.Perennial.time.wp_Now _) $$ [$Hmclk] as %t0 -
     (try wp_auto)
     ihave Hau' := (rwLaws_kvAus c key (updStep key ign c.S.zero pre f) W Φu U hU
       (.txn (kubernetes.optPutTxn key val s.rev true)) (Or.inr ⟨_, _, rfl⟩)

@@ -30,7 +30,7 @@ open Iris Iris.BI go_etcd_io.raft.v3 etcdstart
 section pure
 
 attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNetExts_hasIdIssue
-  etcdNetExts_hasFs etcdNetExts_hasNet
+  etcdNetExts_hasFs etcdNetExts_hasNet etcdNetExts_hasClock
 
 /-- **The program's addresses are distinct.** -/
 theorem k8sAddrs_nodup (k₁ k₂ : Nat) (hk₁ : k₁ ≤ 1000) (hk₂ : k₂ ≤ 1000) :

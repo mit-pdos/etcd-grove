@@ -337,12 +337,14 @@ the second phase. **Second phase**, from raft's durable outputs (`memberDurOut`,
 generation's claim on `db`, shares of the snapshot directory's path and call permission, and (K-5, 2026-12-03,
 decided by etcd-grove-03; `notes/etcd-crash-t7.md` § "K-5") the new generation's file-system invariants
 `osInv ∗ osSharedInv k.h.R` and the fit of the backend's path (what `fileHolds` at the new generation needs
-beside the claim): the image rows at some index `i`, raft's state back. -/
+beside the claim): the image rows at some index `i`, raft's state back. (hF0e D1, 2026-12-07) With the first image
+committed (`γi` shot, which a restart's rows hold): the open keep's payload `srvKBF` has a first start's boot window
+too, which no image is. -/
 abbrev memberBackend.law (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64)
     (KeepB : GooseLocalGS GF → SrvKN GF → IProp GF) : Prop :=
   ∀ (L L' : GooseLocalGS GF) (V' : Hist) (k : SrvKN GF) (Q : OsState → OsState → Prop),
     (∀ st st', Q st st' → bbolt.BoltCrashDb st st') →
-    ⊢ KeepB L k -∗ crashed (hC := L.goose_crashGS) -∗
+    ⊢ KeepB L k -∗ dghostVar k.γi DFrac.discard true -∗ crashed (hC := L.goose_crashGS) -∗
       crashRest Q (gooseOsGS (L := etcd_dist.atCtx L)) (gooseOsGS (L := etcd_dist.atCtx L')) [] false V' ={⊤}=∗
       ∃ i0 : Ino, ⌜V'.now.entry k.J go!"db" = some (.file i0)⌝ ∗
         crashRest Q (gooseOsGS (L := etcd_dist.atCtx L)) (gooseOsGS (L := etcd_dist.atCtx L'))
@@ -363,7 +365,9 @@ abbrev memberBackend.law (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (
 (`memberBackend.law`'s first phase, without the second, which needs raft's durable outputs a crash before raft's
 durability moved does not have): from the backend keep `KeepB` at the old generation `L`, its `crashed` and the crash
 rest before any file was taken, the inode `i0` the crashed tree names `db` in the snapshot directory `k.J`, taken
-out of the crash rest; the file at the new generation durable at some data `D'`; and
+out of the crash rest; the file at the new generation durable at some data `D'`, or (hF0e D1, 2026-12-07: a first
+start's crash inside `Open`'s `init`, which the open keep's payload `srvKBF` no longer refutes) at `D' = ∅` the bytes
+`init` left (`bbolt.fileInitC`, as `bbolt.fileHoldsMDurCI`'s second arm); and
 back, the old generation's shared mode on the run's roots and its claim on the name `db` (for the data directory's
 crash, which reads `k.J`'s other names). Proved for both backend keeps (`BackendKeep.lean`: `memberBackendF_law_KeepB`,
 `memberBackendF_law_KeepBc`). -/
@@ -374,7 +378,8 @@ abbrev memberBackendF.law (KeepB : GooseLocalGS GF → SrvKN GF → IProp GF) : 
       crashRest Q (gooseOsGS (L := etcd_dist.atCtx L)) (gooseOsGS (L := etcd_dist.atCtx L')) [] false V' ={⊤}=∗
       ∃ (i0 : Ino) (D' : Data), ⌜V'.now.entry k.J go!"db" = some (.file i0)⌝ ∗
         crashRest Q (gooseOsGS (L := etcd_dist.atCtx L)) (gooseOsGS (L := etcd_dist.atCtx L')) [i0] false V' ∗
-        fileHoldsMDur (hG := ⟨G, etcd_dist.atCtx L'⟩) i0 D' ∗
+        (fileHoldsMDur (hG := ⟨G, etcd_dist.atCtx L'⟩) i0 D' ∨
+          (⌜D' = ∅⌝ ∗ bbolt.fileInitC (hG := ⟨G, etcd_dist.atCtx L'⟩) i0)) ∗
         osSharedInv (L := etcd_dist.atCtx L) k.h.R ∗
         ∃ h : NamesH, osNames (L := etcd_dist.atCtx L) k.J (.only [go!"db"]) (DFrac.own 1) h
 

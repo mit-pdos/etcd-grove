@@ -1,13 +1,14 @@
 /- Lean-first (no Rocq counterpart).
 
-`s.defrag(limit)`: etcd's blocking defragmentation (W3e; a per-function **axiom** until W5 proves it, a
-trust change reviewed before it exists, coordinator-E #88 7454673781). With `s.mu` write-locked (it takes
+`s.defrag(limit)`: etcd's blocking defragmentation (W3e; a per-function **axiom** from W3e, a
+trust change reviewed before it existed, coordinator-E #88 7454673781, until W5 proved it, 2026-12-07). With `s.mu` write-locked (it takes
 the lock itself: `srvMu`'s guard, `RWMutex.wp_Lock_guard`'s `srvMuR … 1`), it removes `dir/db.tmp`, opens
 it with etcd's options but `NoSync`, copies the database into it (`defragdb`, reading `db` at level 1),
 and then closes `db`, syncs and closes the copy, renames it over `dir/db`, syncs the directory and reopens
-`db` (`s.db` the new database, at level 1). A failure before `db` is closed answers `codeErr` and leaves
-everything as it was; after it, every failure panics, which `FsNoErr` and `srvMu`'s `PathFits` of
-`dir/db.tmp` make unreachable. No event: the log and the data are unchanged (`srvCtx`'s phase is `live`
+`db` (`s.db` the new database, at level 1). A failure before `db` is closed (among them `dir/db.tmp` not fitting:
+`bolt.Open` fails there with no effect) answers `codeErr` and leaves everything as it was; after it, every failure
+panics, which `FsNoErr` and the `PathFits` of `dir/db.tmp` that `Open`'s success gives make unreachable (#88 option
+(e): no length bound on `dir` in `srvMu`). No event: the log and the data are unchanged (`srvCtx`'s phase is `live`
 again, at a new database `c'` holding `stEnd evs`); the caller has no `lp` token to spend, and the
 checker's defragmentation is a known operation with no event. A crash in the middle finds `srvCtx` in
 `live`, `lent` or `closed` (or `opening`), each of which `srvCrash.law` covers. The caller lends

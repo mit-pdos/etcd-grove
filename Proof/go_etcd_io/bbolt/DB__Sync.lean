@@ -2,11 +2,11 @@
 The proof of `Spec/go_etcd_io/bbolt/DB__Sync.lean` (R4-A, #88): `DB.Sync` takes no lock; the caller's
 closer token and whole writer right exclude `Close` and every writer, so the writer slot lends it the
 idle writer side (`wr_sync_begin`: the slot's syncing state `wrSync`). Outside crash mode, when the file
-system does not fail (whole pages), the sync is `fdatasync.specDCA`, with every byte of the file taken
-around the sync step from the writer side and the store (`store_borrow`, `sync_file_bytes`): on success
-the `OsMeta` synced with no cut (`mSyn`), what `boltWr γ 1 true` promises `DB.Close` at `caller true`;
-otherwise (crash mode, or a file system that can fail) `fdatasync.spec` (`fdatasync.wp_R`), which
-needs no bytes, and the synced flag promises nothing there (the slot's idle fact is under
+system does not fail (whole pages), the sync is `fdatasync.spec` at the coverage `whole`, with every
+byte of the file taken around the sync step from the writer side and the store (`store_borrow`,
+`sync_file_bytes`): on success the `OsMeta` synced with no cut (`mSyn`), what `boltWr γ 1 true` promises
+`DB.Close` at `caller true`; otherwise (crash mode, or a file system that can fail) `fdatasync.spec` on
+held ranges (`fdatasync.wp_R`), which needs no bytes, and the synced flag promises nothing there (the slot's idle fact is under
 `p.cs = none ∧ FsNoErr`). The side goes back with `wr_sync_end`: on success the right's count reset.
 The logging (a debug line, and a deferred line of the outcome) is `DB.Begin_err`'s.
 -/
@@ -88,7 +88,7 @@ private theorem wdbOwn_sync (B : BNs) (db : Loc) (p : BFile) (sp : Loc) (t0 : Na
   rw [e]
   iframe
 
-/-- What `DB.Sync`'s sync step borrows the file's bytes with (`fdatasync.specDCA`'s `P`): the store's
+/-- What `DB.Sync`'s sync step borrows the file's bytes with (`fdatasync.spec`'s `P`): the store's
 invariant, the writer side's parts of the committed state and freelist, seven eighths of the closer
 token (the database open), the metas' and the writer side's bytes. -/
 private def syncP (B : BNs) (N : Namespace) (p : BFile) (w : WDb) : IProp GF :=
@@ -104,13 +104,14 @@ private def syncQ (B : BNs) (p : BFile) (w : WDb) (_ : Bool) : IProp GF :=
     ghostVar B.clo (1 : Qp).half.half () ∗ ghostVar B.clo (1 : Qp).half.half.half () ∗
     metaOsBytes p (DFrac.own 1) w.C ∗ wBytesX p w.W (flxS w.C w.fl w.wb) w.wb w.m.size)
 
-/-- **The sync step's update** (`fdatasync.specDCA`'s): the store's slots borrowed (`store_borrow`),
-the file's bytes as one run (`sync_file_bytes`), and back, durable or not, with the same values. -/
+/-- **The sync step's update** (`fdatasync.spec`'s, at the coverage `whole`): the store's slots
+borrowed (`store_borrow`), the file's bytes as one range from 0 (`sync_file_bytes`), and back, durable
+or not, with the same values. -/
 private theorem sync_upd (B : BNs) (N : Namespace) (p : BFile) (w : WDb) (hok : wdbOK w)
     (hcs : p.cs = none) (hal : w.m.size % 4096 = 0) :
-    ⊢ (syncP (GF := GF) B N p w ={⊤, ⊤ \ ↑(pagesN N)}=∗ ∃ xs : List ByteG, ⌜xs.length = w.m.size⌝ ∗
-        osBytes p.ino 0 (DFrac.own 1) xs ∗
-        ∀ ok : Bool, osBytes p.ino 0 (DFrac.own 1) (if ok then xs.map (fun x => durB x.1) else xs)
+    ⊢ (syncP (GF := GF) B N p w ={⊤, ⊤ \ ↑(pagesN N)}=∗ ∃ R : List (Nat × List ByteG),
+        ⌜bCovOk p .whole w.m R ∧ syncPrem (GF := GF) p plainA plainA w.m [] R⌝ ∗ bRanges p R ∗
+        ∀ ok : Bool, bRanges p (if ok = true ∧ SyncCov.whole ≠ .noBytes then rDur R else R)
           ={⊤ \ ↑(pagesN N), ⊤}=∗ syncQ B p w ok) := by
   unfold syncP
   iintro ⟨#Hpi, Hcur, Hfl, H1, H2, H3, Hmob, Hwb⟩
@@ -143,13 +144,19 @@ private theorem sync_upd (B : BNs) (N : Namespace) (p : BFile) (w : WDb) (hok : 
     · iexact HS
     · iexact HX
   imodintro
-  iexists xs
+  iexists [(0, xs)]
   isplitr
-  · ipureintro; exact hxl
+  · ipureintro; exact ⟨fun _ _ => ⟨0, xs, rfl, rfl, hxl⟩, syncPrem_none hcs _ _ _ _ _⟩
   isplitl [Hxs]
-  · iapply (bBytes_none hcs 0 _ xs).1 $$ Hxs
+  · iapply (bRanges_single p 0 xs).2 $$ Hxs
   iintro %ok Hys
-  ihave Hys := (bBytes_none hcs 0 _ _).2 $$ Hys
+  ihave Hys : bBytes p 0 (DFrac.own 1) (if ok = true then xs.map (fun x => durB x.1) else xs) $$ [Hys]
+  · cases ok
+    · simp only [Bool.false_eq_true, false_and, ↓reduceIte]
+      iapply (bRanges_single p 0 xs).1 $$ Hys
+    · simp only [ne_eq, reduceCtorEq, not_false_eq_true, true_and, ↓reduceIte, rDur, List.map_cons,
+        List.map_nil]
+      iapply (bRanges_single p 0 _).1 $$ Hys
   ispecialize Hb $$ %(if ok = true then xs.map (fun x => durB x.1) else xs)
   ihave Hb := Hb $$ %(by cases ok <;> simp) Hys
   icases Hb with ⟨Hmob, Hwb, HS, HX⟩
@@ -174,8 +181,7 @@ private theorem sync_upd (B : BNs) (N : Namespace) (p : BFile) (w : WDb) (hok : 
 (`wdbOwn_sync`): the side back (but the path, which the deferred log reads), its facts, and the
 outcome: success (`ok`; the side synced outside crash mode when the file system does not fail), or
 an error, witnessing `¬ FsNoErr`, a `fmtErrorOk` one. -/
-private theorem wp_sync_call (wp_fdatasyncDCA : fdatasync.specDCA (GF := GF) (hG := hG))
-    (wp_fdatasync : fdatasync.spec (GF := GF) (hG := hG)) (B : BNs) (N : Namespace) (db : Loc)
+private theorem wp_sync_call (wp_fdatasync : fdatasync.spec (GF := GF) (hG := hG)) (B : BNs) (N : Namespace) (db : Loc)
     (p : BFile) (sp : Loc) (t0 : Nat) (w : WDb) (hok : wdbOK w) (hnsp : bNsOk p)
     (hosE : (↑osN : CoPset) ⊆ (⊤ : CoPset) \ ↑(pagesN N)) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt ∗ osInv (GF := GF) ∗ bCsInv p ∗
@@ -206,8 +212,10 @@ private theorem wp_sync_call (wp_fdatasyncDCA : fdatasync.specDCA (GF := GF) (hG
   by_cases hD : p.cs = none ∧ FsNoErr
   · obtain ⟨hcs, hfs⟩ := hD
     have hal : w.m.size % 4096 = 0 := hok.2.2.2.2.2.2.2.2.2.2.2.2.1.2.2 hfs
-    ihave Hosm : osMeta p.ino (DFrac.own 1) w.m $$ [Hosm]
-    · rw [← bMeta_none hcs w.C [] w.m]; iexact Hosm
+    ihave Hosm : bWShare p plainA w.m [] $$ [Hosm]
+    · rw [bWShare_none hcs, ← bMeta_none hcs w.C [] w.m]; iexact Hosm
+    ihave #Hcr : osCreatedAtO (GF := GF) p.ino none $$ []
+    · iapply osCreatedAtO_none
     ihave HP : syncP (GF := GF) B N p w $$ [Hcur Hfl H1 H2 H3 Hmob Hwb]
     · unfold syncP
       isplitr
@@ -226,17 +234,20 @@ private theorem wp_sync_call (wp_fdatasyncDCA : fdatasync.specDCA (GF := GF) (hG
       · iexact Hmob
       · iexact Hwb
     ihave Hupd := sync_upd B N p w hok hcs hal
-    iapply wp_fdatasyncDCA db w.f w.fd p w.m (DFrac.own (1 : Qp).half) (DFrac.own (1 : Qp).half)
-      ((⊤ : CoPset) \ ↑(pagesN N)) (syncP B N p w) (syncQ B p w) hcs hosE
-      $$ [Hfile Hfo Hfd Hosm HP Hupd]
+    iapply wp_fdatasync db w.f w.fd p plainA plainA w.m [] .whole none (DFrac.own (1 : Qp).half)
+      (DFrac.own (1 : Qp).half) ((⊤ : CoPset) \ ↑(pagesN N)) (syncP B N p w) (syncQ B p w) hnsp hosE
+      (fun h => absurd hcs h) $$ [Hfile Hfo Hfd Hosm HP Hupd]
     · iframe; iframe #
     inext
     iintro %err ⟨Hfile, Hfo, Hfd, Hr⟩
-    icases Hr with (⟨%he, HQ, Hosm⟩ | ⟨%he, #Hfe, HQ, Hosm⟩)
+    icases Hr with (⟨%he, HQ, -, %c, Hosm⟩ | ⟨%he, #Hfe, HQ, Hosm⟩)
     · unfold syncQ
       icases HQ with ⟨Hcur, Hfl, H1, H2, H3, Hmob, Hwb⟩
       ihave Hosm : bMeta p w.C [] { w.m.synced with cut := none } $$ [Hosm]
-      · rw [bMeta_none hcs]; iexact Hosm
+      · rw [bMeta_none hcs]
+        rw [bWShare_none hcs] at *
+        simp only [OsMeta.syncedBy]
+        iexact Hosm
       ihave Hw := Hback $$ %({ w.m.synced with cut := none } : OsMeta) %rfl Hosm Hfile Hfo Hfd Hmob Hwb Hcur Hfl
       iapply HΦ
       isplitl [H1]
@@ -254,7 +265,7 @@ private theorem wp_sync_call (wp_fdatasyncDCA : fdatasync.specDCA (GF := GF) (hG
     · unfold syncQ
       icases HQ with ⟨Hcur, Hfl, H1, H2, H3, Hmob, Hwb⟩
       ihave Hosm : bMeta p w.C [] w.m $$ [Hosm]
-      · rw [bMeta_none hcs]; iexact Hosm
+      · rw [bMeta_none hcs, ← bWShare_none hcs plainA w.m []]; iexact Hosm
       ihave Hw := Hback $$ %w.m %rfl Hosm Hfile Hfo Hfd Hmob Hwb Hcur Hfl
       iapply HΦ
       isplitl [H1]
@@ -318,8 +329,6 @@ variable [package_sem : go_etcd_io.bbolt.Assumptions]
 
 theorem DB.Sync.wp_proof
     (wp_Logger : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt], DB.Logger.spec (GF := GF) (hG := hG))
-    (wp_fdatasyncDCA : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt],
-      fdatasync.specDCA (GF := GF) (hG := hG))
     (wp_fdatasync : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt],
       fdatasync.spec (GF := GF) (hG := hG)) :
     DB.Sync.spec (GF := GF) (hG := hG) := by
@@ -364,7 +373,7 @@ theorem DB.Sync.wp_proof
   · -- the logger is `discardLogger`: no logging
     wp_auto
     wp_bind (App (Val #(functions fdatasync [])) (Val #db))
-    iapply wp_sync_call wp_fdatasyncDCA wp_fdatasync (bnsOf γ.gs γ.lvl) γ.ns db p sp t0 w Hwok hnsp hosE
+    iapply wp_sync_call wp_fdatasync (bnsOf γ.gs γ.lvl) γ.ns db p sp t0 w Hwok hnsp hosE
       $$ [Hosm Hfile Hfo Hfd Hmob Hwb Hcur Hfl Hc1 Hc2 Hc3 Hback]
     · isplitr
       · iexact Hpkg
@@ -450,7 +459,7 @@ theorem DB.Sync.wp_proof
     · log_args_ok
     try wp_auto
     wp_bind (App (Val #(functions fdatasync [])) (Val #db))
-    iapply wp_sync_call wp_fdatasyncDCA wp_fdatasync (bnsOf γ.gs γ.lvl) γ.ns db p sp t0 w Hwok hnsp hosE
+    iapply wp_sync_call wp_fdatasync (bnsOf γ.gs γ.lvl) γ.ns db p sp t0 w Hwok hnsp hosE
       $$ [Hosm Hfile Hfo Hfd Hmob Hwb Hcur Hfl Hc1 Hc2 Hc3 Hback]
     · isplitr
       · iexact Hpkg

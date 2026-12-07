@@ -37,7 +37,7 @@ namespace etcd_putgetk_dist
 open Iris Iris.BI Iris.ProgramLogic Robustness go_etcd_io.raft.v3 Net etcd_putget_dist
 
 attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNetExts_hasIdIssue
-  etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSemStall GooseGlobalGS.gooseInvGS
+  etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSemStall GooseGlobalGS.gooseInvGS etcdNetExts_hasClock
 
 /-- **The machines' boot WPs** (see the file header): at `putgetK_safe.spec`'s premises, the start
 update from the deployment's addresses unset to a share per machine from which its boot program is safe. -/

@@ -23,6 +23,7 @@ open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3.etcdserver
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [HasExt clockExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
@@ -77,6 +78,7 @@ theorem v2stats.NewServerStats.wp_proof (wp_Now : time.Now.spec (GF := GF) (hG :
     v2stats.NewServerStats.spec (GF := GF) (hG := hG) := by
   intro name id
   wp_start
+  imod machineClockLb_min with #Hmclk
   iapply wp_fupd
   ihave #Htime : isPkgInit (PROP := IProp GF) pkg_id.time $$ []
   · iPkgInit
@@ -85,7 +87,7 @@ theorem v2stats.NewServerStats.wp_proof (wp_Now : time.Now.spec (GF := GF) (hG :
   generalize «$r0_ptr» = p at *
   ihave %Hnn := typedPointsto_not_null $$ Hs
   iStructNamed Hs
-  wp_apply wp_Now as %t -
+  wp_apply (wp_Now _) $$ [$Hmclk] as %t -
   (try wp_auto)
   irename: (_ ↦ (_ : go_etcd_io.etcd.server.v3.etcdserver.api.v2stats.statsQueue)) => Hq1
   imod v2stats.sq_init _ _ rfl rfl rfl (by simp only; decide) rfl $$ Hq1 with #Hq1

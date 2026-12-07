@@ -99,7 +99,7 @@ theorem wp_osOpenFileSN' (R : Roots) (d b : GoString) (j i : Ino) (N : NameSet) 
   ihave Hw : osWorld (L := L) st Γb Γm Γf Γt h0 $$ [HAb HAm HAf HAt Htok Hcells Hσ]
   · unfold osWorld; iframe; ipureintro; exact Hwc
   obtain ⟨-, hres⟩ := hres
-  rcases hres with ⟨-, st1, tgt, fd, heff, hfree, hst, rfl⟩ | ⟨e, he, hnoent, rfl, hst⟩
+  rcases hres with ⟨-, -, st1, tgt, fd, heff, hfree, hst, rfl⟩ | ⟨e, he, hnoent, rfl, hst⟩
   · unfold OpenEffect at heff
     rw [hl0] at heff
     obtain ⟨⟨f', -, hst1⟩, rfl⟩ := heff
@@ -135,7 +135,7 @@ theorem wp_osOpenFileSN' (R : Roots) (d b : GoString) (j i : Ino) (N : NameSet) 
     · unfold osCallPerm; rw [← hkd b, ← hR]; iexact Hq
     rw [if_pos rfl]; iexact Hfd
   · have hst' : st' = st.metaEnd k := by
-      rcases hst with rfl | ⟨tgt, heff⟩
+      rcases hst with rfl | ⟨-, tgt, heff⟩
       · rfl
       · unfold OpenEffect at heff; rw [hl0] at heff
         obtain ⟨⟨f', -, h1⟩, -⟩ := heff

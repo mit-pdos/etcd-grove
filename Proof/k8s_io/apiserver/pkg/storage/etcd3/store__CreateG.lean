@@ -48,6 +48,7 @@ open go_etcd_io.etcd.server.v3.etcdserver
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [HasExt clockExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
@@ -70,6 +71,7 @@ theorem store.CreateG.wp_proof
     store.CreateG.spec (GF := GF) (hG := hG) := by
   intro _ Obj _ sp c ci cd key obj o rv out o0 rv0 k Ψ U hk hkl hosz hrv hU
   wp_start as ⟨Hlt, #Hst, #Hctx, #Hce, #Hk8, Hobj, Hout, Hau⟩
+  imod machineClockLb_min with #Hmclk
   iunfold isStore at Hst
   icases Hst with ⟨%Hsp, #Fcl, #Fcodec, #Fvi, #Fti, #Fdi, #Fpp, #Frp, #Fgr, #Fmt, #Flt, %Hlt, #Hkc, #Hkcl, #Hcon, #Hlst⟩
   iunfold k8sClient at Hkcl
@@ -172,7 +174,7 @@ theorem store.CreateG.wp_proof
       · iframe #
         ipureintro; exact Hspn
       (try wp_auto)
-      wp_apply _root_.Perennial.time.wp_Now as %t0 -
+      wp_apply (_root_.Perennial.time.wp_Now _) $$ [$Hmclk] as %t0 -
       (try wp_auto)
       have hpfx : c.pfx <+: c.pathPrefix ++ k := prepareKeyM_prefix _ _ _ _ _ hk
       have hdv : c.S.dec v = some (o, true) := c.S.dec_toS_encode o v Hv

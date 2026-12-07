@@ -64,7 +64,7 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode Net
 
 namespace github_com.mit_pdos.etcd_grove.examples.net.echo
 
-attribute [local instance] netExts netExtsSemantics netExtsInterp netExts_hasNet netExts_hasReflect
+attribute [local instance] netExts netExtsSemantics netExtsInterp netExts_hasNet netExts_hasReflect netExts_hasClock
   netExtsCrashInterp
 
 /- The global setup of `goose_dist_crash_adequacy` is under the global ghost state alone, whose
@@ -137,8 +137,8 @@ theorem echo_crash_safety_bounded [lctx : GoLocalContext] [sem : go.Semantics]
       (∀ e, e ∈ tp → RealNotStuck e (σ, c.global)) ∧
       (∀ e, e ∈ tp → ¬ UnrecoveredPanic e) := by
   refine goose_dist_crash_adequacy (GF := GF) N T (system σs σc σj) g (fun _ v => v = #())
-    (fun _ p h => intoVal_ne_PanicV () p h.symm) ⟨Hconns, trivial, trivial⟩
-    (fun _ _ => ⟨trivial, trivial, trivial⟩) (fun i L => nodePre i L) ?_ ?_
+    (fun _ p h => intoVal_ne_PanicV () p h.symm) ⟨Hconns, trivial, trivial, trivial⟩
+    (fun _ _ => ⟨trivial, trivial, trivial, trivial⟩) (fun i L => nodePre i L) ?_ ?_
     n κs c Hsteps Hbound ?_ Hlive
   · -- the global setup and the first generation of every node
     intro G _

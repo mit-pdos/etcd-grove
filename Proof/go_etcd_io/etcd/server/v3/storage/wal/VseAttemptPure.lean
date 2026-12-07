@@ -307,6 +307,32 @@ theorem vse_step {GF : BundledGFunctors} {C : WalCodec} (hC : C.Ok) {R0 : DecOut
   · rw [List.map_drop]; exact laterOk_drop hLO k
   · rw [hkD, List.drop_drop]
 
+/-- (TORN step 5) **`vse_step` remembering where the frame boundaries were lost**: the loop leaves `FilesAt` only
+at a record of type 0 (`filesAt_ok`), which `acc` then holds, beside the torn tail `TT`. -/
+theorem vse_stepZ {GF : BundledGFunctors} {C : WalCodec} (hC : C.Ok) {R0 : DecOut} {acc : List WalRec}
+    {fs fsD : List (DecFile GF)} {kD k off off' : Nat} {c c' : w32} {r : WalRec} {fs' : List (List w8)}
+    {TT : Prop}
+    (hL : VsLoop C R0 acc (fsD.map (·.bs)) off c)
+    (hFA : FilesAt C (fsD.map (·.bs)) off c ∨ (TT ∧ ∃ y ∈ acc, y.typ = 0#64))
+    (hLO : LaterOk C (fsD.map (·.bs))) (hkD : fsD = fs.drop kD)
+    (h : goDecode C (fsD.map (·.bs)) off c = .ok r fs' off' c') (hfs : (fsD.drop k).map (·.bs) = fs')
+    (hnc : ¬ (r.typ = crcType ∧ crcRecBad c' r)) (hz : ¬ TT → r ∈ R0.recs → r.typ ≠ 0#64) :
+    r ∈ R0.recs ∧ VsLoop C R0 (acc ++ [r]) ((fsD.drop k).map (·.bs)) off' (rdCrc c' r) ∧
+      (FilesAt C ((fsD.drop k).map (·.bs)) off' (rdCrc c' r) ∨ (TT ∧ ∃ y ∈ acc ++ [r], y.typ = 0#64)) ∧
+      LaterOk C ((fsD.drop k).map (·.bs)) ∧ fsD.drop k = fs.drop (kD + k) := by
+  subst hfs
+  obtain ⟨h1, h2⟩ := vsLoop_ok hL h hnc
+  refine ⟨h1, h2, ?_, ?_, ?_⟩
+  · rcases hFA with hF | ⟨hT, y, hy, hy0⟩
+    · rcases filesAt_ok hC hF h hnc with hF' | h0
+      · exact .inl hF'
+      · by_cases hT : TT
+        · exact .inr ⟨hT, r, List.mem_append_right _ (List.mem_singleton_self r), h0⟩
+        · exact absurd h0 (hz hT h1)
+    · exact .inr ⟨hT, y, List.mem_append_left _ hy, hy0⟩
+  · rw [List.map_drop]; exact laterOk_drop hLO k
+  · rw [hkD, List.drop_drop]
+
 /-- `vse_step` where the caller stops at a `Type`-0 record (`T := False`): the record's type is not 0. -/
 theorem vse_step_ne0 {GF : BundledGFunctors} {C : WalCodec} (hC : C.Ok) {R0 : DecOut} {acc : List WalRec}
     {fs fsD : List (DecFile GF)} {kD k off off' : Nat} {c c' : w32} {r : WalRec} {fs' : List (List w8)}

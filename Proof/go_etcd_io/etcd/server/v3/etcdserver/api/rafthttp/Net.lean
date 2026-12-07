@@ -210,6 +210,14 @@ indices that has every index (`w64` is finite): what a fresh data directory's sn
 def snapFreeAll (p : w64 → GoString) : IProp GF :=
   iprop(∃ F : GMap w64 Unit, ⌜∀ i, F.lookup i ≠ none⌝ ∗ [∗map] i ↦ _x ∈ F, backend.fileFreeDur (p i))
 
+/-- (hNS H3, 2026-12-07) **`snapFreeAll` at the fraction `q` of each name's claim** (`backend.fileFreeDurQ`): what a
+first start's crash-mode `bootstrap` gives code (`bootOkK`'s crash-mode `Hsfree`), the keep slot's data row keeping the
+other half of the snapshot directory's claims. `snapFreeAll` is `q = 1` (`snapFreeAll_Q`, `rfl`). -/
+def snapFreeAllQ (p : w64 → GoString) (q : Qp) : IProp GF :=
+  iprop(∃ F : GMap w64 Unit, ⌜∀ i, F.lookup i ≠ none⌝ ∗ [∗map] i ↦ _x ∈ F, backend.fileFreeDurQ (p i) q)
+
+theorem snapFreeAll_Q (p : w64 → GoString) : snapFreeAll (GF := GF) p = snapFreeAllQ p 1 := rfl
+
 /-- **A file of the snapshot directory `sd` at index `i`, holding `D`** (D6-T6, 2026-11-25): durable
 (`backend.fileAtDurS`: its bytes and its name survive every crash) when its index is saved (`E`), linked
 but not yet durable (`backend.fileAtPend`: its bytes durable, its name maybe not, `SaveDBFrom` between its

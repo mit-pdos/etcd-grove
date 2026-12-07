@@ -25,7 +25,7 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode Net NetFs
 namespace github_com.hashicorp.raft.examples.hraftnet
 
 attribute [local instance] kvraftExts kvraftExtsSemantics kvraftExtsInterp kvraftExts_hasNet
-  kvraftExts_hasFs GooseGlobalGS.gooseInvGS
+  kvraftExts_hasFs GooseGlobalGS.gooseInvGS kvraftExts_hasClock
 
 section boot
 variable [GoGlobalContext] {GF : BundledGFunctors}

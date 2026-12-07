@@ -68,7 +68,7 @@ theorem bcryptCostOk_of_field (wp : auth.authStore.BcryptCost.spec (GF := GF)) (
 `grpcRepliesFit`, which it gives `grpc.start'`. (Phase 7's switch, SW1, 2026-11-24) The server's
 streams `sms`, each meeting grpc's stream run contract at its content, are registered by the start;
 until then it gave the stream server `grpcStreamServerAt` to `ak_served_watch`. -/
-theorem ak_served_kv [HasExt reflectExt] (addr : GoString) (gs q p pa s : Loc) (lis : GoInterface)
+theorem ak_served_kv [HasExt clockExt] [HasExt reflectExt] (addr : GoString) (gs q p pa s : Loc) (lis : GoInterface)
     (E : apply.AEnv GF) (ρ : ReqNames) (cid mid n : w64) (il im iu ims is : GoFunc)
     (svcs : List GoString) (regs sregs : List (GoString × GoFunc × GoInterface))
     (sms : List (GrpcStreamMethod GF))

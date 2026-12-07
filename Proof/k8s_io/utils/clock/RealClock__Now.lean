@@ -22,6 +22,7 @@ open Iris Iris.BI
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [HasExt clockExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
@@ -30,8 +31,9 @@ variable [package_sem : k8s_io.utils.clock.Assumptions]
 theorem clock.RealClock.Now.wp_proof : clock.RealClock.Now.spec (GF := GF) (hG := hG) := by
   intro c
   wp_start
+  imod machineClockLb_min with #Hmclk
   wp_auto
-  wp_apply time.wp_Now as %t -
+  wp_apply (time.wp_Now _) $$ [$Hmclk] as %t -
   iapply HΦ; itrivial
 
 end proof

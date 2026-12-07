@@ -82,17 +82,6 @@ structure IoSet where
   ino : OsState → Ino → Prop
   path : GoString → Prop
 
-/-- **A path Linux accepts by its length**: shorter than `PATH_MAX` (4096 bytes, the terminating NUL
-included: `getname` fails with `ENAMETOOLONG` at 4096), and no component longer than `NAME_MAX` (255
-bytes: every run of 256 bytes holds a `/`; the walk fails with `ENAMETOOLONG` when it reaches a longer
-component, `ext4_lookup`'s check, unless an earlier component is missing or not a directory, `ENOENT`/
-`ENOTDIR` first). The semantics does not bound lengths (a longer path is given the outcomes of
-a short one, a success included, which Linux never takes: more behaviours, sound); `NoIoErr` covers
-only the paths that fit (2026-11-19, the user's decision on the attack's finding A1;
-`examples/osfs/semantics/assumption_no_io_err.go`, measured: `TestNoIoErrNameTooLong`). -/
-def PathFits (p : GoString) : Prop :=
-  p.length < 4096 ∧ ∀ q : GoString, q <:+: p → q.length = 256 → slashB ∈ q
-
 section noIoErr
 variable [GooseExts] [GoGlobalContext]
 
@@ -107,7 +96,10 @@ are covered on an fd of a covered inode (since 2026-11-19), a lock call only whe
 (`LockStep`, `locks_spurious_eagain.go`); a covered blocking one ends with errno 0 or waits (its wait, a
 step since 2026-11-20, counts as `ErrnoZero`: the user's approval of option (A)). `flock` is not covered here: `NoMapLockErr` covers it (in the
 same form, its non-blocking `EAGAIN` allowed; the user's decision of 2026-11-20: one assumption per call, but for an `open` with no free fd, which both may name, `noIoErr_noMapLockErr_keeps`). A path call is covered only on
-paths that fit (`PathFits`, each of `rename`'s two). -/
+paths that fit (`PathFits`, each of `rename`'s two). The calls relative to a directory fd (`unlinkat`,
+with or without `AT_REMOVEDIR`, and `openat` of a directory: `Unlinkat`, `Rmdirat`, `Openat`; 2026-12-06,
+#88, pending review) are covered as the other calls on a directory fd, on an fd of a covered directory
+(by inode), and only on a name that fits (`PathFits`, at most 255 bytes). -/
 def IoCovers (S : IoSet) (o : String) (v : val) (st : OsState) : Prop :=
   match o with
   | "Fsync" | "Close" | "Fstat" =>
@@ -127,6 +119,11 @@ def IoCovers (S : IoSet) (o : String) (v : val) (st : OsState) : Prop :=
       FdOpen st fd d ∧ S.ino st d.ino ∧ cmd.toNat = F_OFD_SETLKW
   | "DirReadNext" => ∃ (fd : w64) (df : OsDirFd), v = #fd ∧ st.proc.dfds !! fd = some df ∧
       S.ino st df.ino
+  | "Unlinkat" | "Rmdirat" => ∃ (k : Nat) (fd : w64) (b : GoString) (df : OsDirFd),
+      v = PairV (osTokV k) (PairV (#fd) (#b)) ∧ st.proc.dfds !! fd = some df ∧ S.ino st df.ino ∧
+      PathFits b
+  | "Openat" => ∃ (fd : w64) (b : GoString) (df : OsDirFd), v = PairV (#fd) (#b) ∧
+      st.proc.dfds !! fd = some df ∧ S.ino st df.ino ∧ PathFits b
   | _ => False
 
 /-- The outcome `e'` of the operation `o` has errno 0: a success. For a directory read
@@ -137,7 +134,7 @@ the user's approval of option (A)): so a covered blocking request ends with errn
 fails (the semantics' only step to a call is the same call's wait). -/
 def ErrnoZero (o : String) (e' : Expr) : Prop :=
   match o with
-  | "PWriteFinish" | "Fstat" | "PRead" | "Open" => ∃ r : val, e' = osRes r 0
+  | "PWriteFinish" | "Fstat" | "PRead" | "Open" | "Openat" => ∃ r : val, e' = osRes r 0
   | "OfdLock" => e' = Val (#(0 : w64)) ∨ ∃ w : val, e' = ExternalOp fsExt.name "OfdLock" (Val w)
   | "DirReadNext" => ∃ (b : GoString) (dn e : w64), e' = Val (PairV (#b) (PairV (#dn) (#e))) ∧
       (e = 0 ∨ e = ENOENT)
@@ -156,7 +153,13 @@ since 2026-11-23, the user's approval for claim #34, `wal.Exist`): of the call `
 `v`, from `st`: `ENOENT` when the path has no entry and its parent is a directory (the last
 component's lookup finds nothing: `unlink(2)`, `rmdir(2)`, and `open(2)` without `O_CREAT` from a
 state with a free fd, the result fd `-1`); `EISDIR` for an `unlink` of a directory; `ENOTEMPTY` for an
-`rmdir` of a directory with an entry. Nothing for any other case or call (an `open` with no free fd
+`rmdir` of a directory with an entry; and the same two of the calls relative to a directory fd
+(2026-12-06, #88, pending review): `EISDIR` for an `unlinkat` without `AT_REMOVEDIR` of a name holding
+a directory, `ENOTEMPTY` for an `unlinkat` with it of a name holding a directory with an entry
+(`examples/osfs/semantics/meta_at_calls.go`, measured; no `ENOENT` case for them: a covered `unlinkat` of
+an absent name may fail with any errno; `os.RemoveAll`'s model takes an `ENOENT` for success, which a
+covered `unlinkat` then gives only for an absent name: a present file's succeeds, a directory's gives
+`EISDIR`). Nothing for any other case or call (an `open` with no free fd
 included: Linux takes the fd first, `EMFILE`, and `NoMapLockErr` speaks of it). Each case is one
 where the semantics has no success (`Impl.lean`: `Unlink` succeeds only on a file, `Rmdir` only on an
 empty directory, both only where the entry exists; `Open` without `O_CREAT` only where the path
@@ -173,6 +176,13 @@ def PathErrno (o : String) (v : val) (st : OsState) (e' : Expr) : Prop :=
   | "Open" => ∃ (k : Nat) (p : GoString) (fl : w64), v = PairV (osTokV k) (PairV (#p) (#fl)) ∧
       ((fl.toNat / O_CREAT % 2 = 0 ∧ st.lookup p = none ∧ st.ParentDir p ∧ ∃ fd, FdFree st fd) →
         e' = osRes (#(-1 : w64)) ENOENT)
+  | "Unlinkat" => ∃ (k : Nat) (fd : w64) (b : GoString) (df : OsDirFd),
+      v = PairV (osTokV k) (PairV (#fd) (#b)) ∧ st.proc.dfds !! fd = some df ∧
+      ((∃ j, st.tree.entry df.ino b = some (.dir j)) → e' = Val (#EISDIR))
+  | "Rmdirat" => ∃ (k : Nat) (fd : w64) (b : GoString) (df : OsDirFd),
+      v = PairV (osTokV k) (PairV (#fd) (#b)) ∧ st.proc.dfds !! fd = some df ∧
+      ((∃ j c n, st.tree.entry df.ino b = some (.dir j) ∧ st.tree.entry j c = some n) →
+        e' = Val (#ENOTEMPTY))
   | _ => True
 
 end noIoErr
@@ -183,8 +193,10 @@ from that state (`ErrnoZero`). It excludes, on those files: a failing `fsync`/`f
 `ENOSPC`, `EDQUOT`); a `pwrite` ending with an errno (`EIO`, `ENOSPC`, `EDQUOT`, `EINTR`) where a write
 of at least one byte could land (its offset below `maxBytes`, or no data); a failing `ftruncate` or
 `fallocate` of a size up to `maxBytes`; a failing `fstat`, `pread` or `close` of a covered file, or
-`fsync`/`close` of a covered directory; and a failing `open`, `rename`, `mkdir`, `unlink` or `rmdir`
-on a covered path that fits (`PathFits`) where the call can succeed (the path resolves as the call
+`fsync`/`close` of a covered directory; a failing `open`, `rename`, `mkdir`, `unlink` or `rmdir`
+on a covered path that fits (`PathFits`), and (since 2026-12-06, #88, pending review) a failing
+`unlinkat` (with or without `AT_REMOVEDIR`) or `openat` of a directory, on a name that fits under an fd
+of a covered directory, where the call can succeed (the path resolves as the call
 needs; the model always has a free fd for `open`, so `EMFILE`/`ENFILE` are excluded too, which the
 environment's fd limits make true: `Impl.lean`'s "Environment", `env_config.go`). Since 2026-11-19 also: a failing blocking OFD lock request (`fcntl` with
 `F_OFD_SETLKW`) on a covered file that no other description conflicts with (`LockConflict`: another
@@ -217,23 +229,39 @@ no signal interrupts these calls; and no other process locks or unlocks them, th
 already takes the roots' files to be the process's own, `examples/osfs/semantics/locks_ofd.go`)
 (`examples/osfs/semantics/assumption_no_io_err.go`). **Permissions** (configuration C's environment,
 `Impl.lean`'s "Environment"; 2026-11-19, the user's approvals via etcd-grove-03): the process may search
-every ancestor of a root and search and write every covered directory, and read and write every covered
-file (no `EACCES`, on the walk or on an `open` for writing), no covered directory's sticky bit denies a
+every ancestor of a root and search, read and write every covered directory, and read and write every
+covered file (no `EACCES`, on the walk, on an `open` for writing, or on an `open`/`openat` of a directory,
+which needs read; the read added 2026-12-06, #88 R2, finding F2 of
+`notes/axiom-review/fs-r2-pathfits.md`, held for Upamanyu's and Frans's review: a statement about the
+tree at boot, the program's own `mkdir`s granting their owner read, write and search under the umask
+clause held with it, branch `i88w-permenv`), no covered directory's sticky bit denies a
 removal or rename, no covered file or directory has the immutable or append-only attribute, the sysctls
 `fs.protected_symlinks` and `fs.protected_regular` deny nothing, an idmapped mount (if any) maps the
 process's fsuid and fsgid (no `EOVERFLOW` from `may_create`), and no Linux security module, seccomp
 filter or fanotify permission event denies or fails a call on them (no `EPERM`/`EACCES` from
 `may_delete`, `may_create`, `inode_permission` or an LSM hook; no `SECCOMP_RET_ERRNO`; no `FAN_DENY`);
 measured as contrasts in `assumption_no_io_err_test.go` (`TestNoIoErrPermissions`, `TestNoIoErrPermAncestor`,
-`TestNoIoErrPermFileWrite`, `TestNoIoErrProtectedSymlinks`, `TestNoIoErrProtectedRegular`). The clause is
+`TestNoIoErrPermFileWrite`, `TestNoIoErrPermDirRead`, `TestNoIoErrProtectedSymlinks`, `TestNoIoErrProtectedRegular`). The clause is
 stated for covered files and directories whose modes grant the owner that access (read and write; read,
 write and search), which the program's own calls cannot undo: the trusted models are stuck on an
 `O_CREAT` open whose `perm` lacks owner read or write and on a `mkdir` whose mode lacks owner read, write
 or search (`models/os/model.go`'s `modelCreatePerm`, `models/syscall/model.go`'s `Mkdir`; etcd-grove#88,
 2026-12-06), and no translated code can `chmod` (`examples/osfs/semantics/meta_perm_owner.go`: measured as
-a non-root user, such modes give `EACCES` on the later `open` or walk).
+a non-root user, such modes give `EACCES` on the later `open` or walk). The process umask has no owner
+bits (`umask & 0o700 = 0`), so the modes the models allow keep the owner's access (measured as a contrast:
+`TestPermOwnerUmask`); no translated code can change the umask (`syscall.Umask`, `unix.Umask` are names
+only: `Code/syscall/chunk0.lean`, `Code/golang_org/x/sys/unix/chunk0.lean`; Perennial's own `syscall`
+translation too). No covered directory has a default ACL whose `user::` entry lacks rwx (under a default
+ACL the kernel ignores the umask and masks the mode with the ACL's entries: a `0o600` create or `0o700`
+`mkdir` below one with `user::r-x` gives `0o400` or `0o500`; measured as a contrast: `TestPermOwnerDefaultACL`;
+a directory the program makes inherits its parent's default ACL, so this holds of it too); like the umask,
+initial state: no translated code can set an ACL (`syscall.Setxattr`, `syscall.Removexattr`,
+`unix.Setxattr`, `unix.Lsetxattr`, `unix.Fsetxattr` and the raw `syscall.Syscall`/`Syscall6`/`RawSyscall`
+are names only: `Code/syscall/chunk0.lean`, `Code/golang_org/x/sys/unix/chunk0.lean`; Perennial's own
+`syscall` translation too, `Perennial/Code/syscall/chunk0.lean`).
 **Fds and locks** (configuration C's environment too; 2026-11-19, the user's decisions on the attack's
-findings F2' and F1'): at every `open` the process holds fewer fds than its `RLIMIT_NOFILE` soft limit
+findings F2' and F1'): at every `open` and `openat` (`os.RemoveAll` holding one fd per directory level,
+this bounds the depth of the trees it removes) the process holds fewer fds than its `RLIMIT_NOFILE` soft limit
 and the system's open files are below `fs.file-max` (no `EMFILE`/`ENFILE`; measured as a contrast:
 `TestNoIoErrEmfile`); and no fd is closed while a lock call on it is in flight
 (`env_no_close_during_lock.go`).
@@ -280,7 +308,9 @@ variable [GooseExts] [GoGlobalContext]
 inode at the step: `flock` and `mmap` on an fd of the file, `munmap` and `madvise` (2026-11-17,
 pending the user's review) of a mapping of it, by its base; or an `open`
 of a path `S` covers (by path, its argument) from a state with **no free fd** (`FdFree`: every
-nonnegative fd taken; 2026-11-17, pending the user's review). -/
+nonnegative fd taken; 2026-11-17, pending the user's review); or, as that `open`, an `openat` of a
+directory (`Openat`) under an fd of a directory `S` covers (by inode at the step) from a state with no
+free fd (2026-12-06, #88, coordinator-E's decision, pending review). -/
 def MapLockCovers (S : IoSet) (o : String) (v : val) (st : OsState) : Prop :=
   match o with
   | "Flock" => ∃ (fd how : w64) (d : OsFd), v = PairV (#fd) (#how) ∧ FdOpen st fd d ∧ S.ino st d.ino
@@ -289,6 +319,8 @@ def MapLockCovers (S : IoSet) (o : String) (v : val) (st : OsState) : Prop :=
       st.proc.maps !! base = some m ∧ S.ino st m.ino
   | "Open" => (∃ (t : Nat) (p : GoString) (fl : w64), v = PairV (osTokV t) (PairV (#p) (#fl)) ∧
       S.path p) ∧ ∀ fd, ¬ FdFree st fd
+  | "Openat" => (∃ (fd : w64) (b : GoString) (df : OsDirFd), v = PairV (#fd) (#b) ∧
+      st.proc.dfds !! fd = some df ∧ S.ino st df.ino) ∧ ∀ fd, ¬ FdFree st fd
   | "Madvise" => ∃ (base : Loc) (w : val) (m : OsMap), v = PairV (#base) w ∧
       st.proc.maps !! base = some m ∧ S.ino st m.ino
   | _ => False
@@ -302,10 +334,11 @@ for `mmap`, also the step to itself with no room in the address space (`MmapStal
 call does not return, Go's out of memory; see `NoMapLockErr`); for `open` with no free fd,
 `EINTR` with the fd `-1`, which every model of `open` in `TrustedCode/os.lean` retries, so the Go
 call does not return (out of descriptors, as out of memory; see `NoMapLockErr`), or errno 0 (a
-success, which the semantics does not have with no free fd). -/
+success, which the semantics does not have with no free fd); the same for `openat` with no free fd
+(`os.RemoveAll`'s model retries its `EINTR`, `modelOpenDirAtLoop`; 2026-12-06, #88). -/
 def MapLockOk (o : String) (v : val) (e' : Expr) : Prop :=
   match o with
-  | "Open" => (∃ r : val, e' = osRes r 0) ∨ e' = osRes (#(-1 : w64)) EINTR
+  | "Open" | "Openat" => (∃ r : val, e' = osRes r 0) ∨ e' = osRes (#(-1 : w64)) EINTR
   | "Flock" => e' = Val (#(0 : w64)) ∨
       (∃ (fd how : w64) (ex : Bool), v = PairV (#fd) (#how) ∧ flockReq how.toNat = some (some ex, true) ∧
         e' = Val (#EAGAIN)) ∨
@@ -338,7 +371,11 @@ Go call does not return there: fd exhaustion is treated as memory exhaustion (`m
 covered `open` that resolves its path never fail. Linux's own limit is far below the model's
 (`EMFILE` at `RLIMIT_NOFILE`, `examples/osfs/semantics/assumption_no_map_lock_err.go`), and `NoIoErr`
 already excludes `EMFILE` on a covered path wherever the model has a free fd; the model's state with
-none takes `2 ^ 63` opens, more than a run's steps (`receiptBound`). With a free fd this clause says
+none takes `2 ^ 63` opens, more than a run's steps (`receiptBound`). The same of an `openat` of a
+directory under an fd of a covered directory (2026-12-06, #88, coordinator-E's decision, pending
+review: `os.RemoveAll`'s model, whose `nil` on `ENOENT` from `openat` must mean the name is gone):
+with no free fd it fails with `EINTR`, retried (`modelOpenDirAtLoop`); with a free fd `NoIoErr` and
+the environment's fd limits (`Impl.lean`'s "Environment") already exclude `EMFILE` there. With a free fd this clause says
 nothing (the two assumptions name disjoint steps, `noIoErr_noMapLockErr_keeps`).
 
 What it does **not** exclude: a blocking `flock` request's wait on a conflict (the semantics has no

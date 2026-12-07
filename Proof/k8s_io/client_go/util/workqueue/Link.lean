@@ -226,15 +226,15 @@ theorem rate.Limiter.wp_reserveN :
     EtcdGrove.rate.Limiter.reserveN.spec (GF := GF) (hG := hG) :=
   EtcdGrove.rate.Limiter.reserveN.wp_proof _root_.Perennial.time.Time.wp_Add rate.Limiter.wp_advance rate.Limit.wp_durationFromTokens
 
-theorem rate.Limiter.wp_Reserve :
+theorem rate.Limiter.wp_Reserve [HasExt clockExt] :
     EtcdGrove.rate.Limiter.Reserve.spec (GF := GF) (hG := hG) :=
   EtcdGrove.rate.Limiter.Reserve.wp_proof _root_.Perennial.time.wp_Now rate.Limiter.wp_reserveN
 
-theorem rate.Reservation.wp_Delay :
+theorem rate.Reservation.wp_Delay [HasExt clockExt] :
     EtcdGrove.rate.Reservation.Delay.spec (GF := GF) (hG := hG) :=
   EtcdGrove.rate.Reservation.Delay.wp_proof _root_.Perennial.time.wp_Now _root_.Perennial.time.Time.wp_Sub
 
-theorem TypedBucketRateLimiter.wp_When :
+theorem TypedBucketRateLimiter.wp_When [HasExt clockExt] :
     EtcdGrove.workqueue.TypedBucketRateLimiter.When.spec (GF := GF) (hG := hG) :=
   EtcdGrove.workqueue.TypedBucketRateLimiter.When.wp_proof rate.Limiter.wp_Reserve rate.Reservation.wp_Delay
 
@@ -246,7 +246,7 @@ theorem TypedBucketRateLimiter.wp_NumRequeues :
     EtcdGrove.workqueue.TypedBucketRateLimiter.NumRequeues.spec (GF := GF) (hG := hG) :=
   EtcdGrove.workqueue.TypedBucketRateLimiter.NumRequeues.wp_proof
 
-theorem wp_DefaultTypedControllerRateLimiter :
+theorem wp_DefaultTypedControllerRateLimiter [HasExt clockExt] :
     EtcdGrove.workqueue.DefaultTypedControllerRateLimiter.spec (GF := GF) (hG := hG) :=
   EtcdGrove.workqueue.DefaultTypedControllerRateLimiter.wp_proof wp_NewTypedItemExponentialFailureRateLimiter rate.wp_NewLimiter wp_NewTypedMaxOfRateLimiter TypedBucketRateLimiter.wp_When TypedBucketRateLimiter.wp_Forget TypedBucketRateLimiter.wp_NumRequeues
 
@@ -370,15 +370,15 @@ theorem wp_newDelayingQueue :
     EtcdGrove.workqueue.newDelayingQueue.spec (GF := GF) (hG := hG) :=
   EtcdGrove.workqueue.newDelayingQueue.wp_proof wp_newRetryMetrics delayingType.wp_waitingLoop
 
-theorem clock.RealClock.wp_Now :
+theorem clock.RealClock.wp_Now [HasExt clockExt] :
     EtcdGrove.clock.RealClock.Now.spec (GF := GF) (hG := hG) :=
   EtcdGrove.clock.RealClock.Now.wp_proof
 
-theorem clock.RealClock.wp_NewTimer :
+theorem clock.RealClock.wp_NewTimer [HasExt clockExt] :
     EtcdGrove.clock.RealClock.NewTimer.spec (GF := GF) (hG := hG) :=
   EtcdGrove.clock.RealClock.NewTimer.wp_proof
 
-theorem clock.RealClock.wp_NewTicker :
+theorem clock.RealClock.wp_NewTicker [HasExt clockExt] :
     EtcdGrove.clock.RealClock.NewTicker.spec (GF := GF) (hG := hG) :=
   EtcdGrove.clock.RealClock.NewTicker.wp_proof
 
@@ -398,7 +398,7 @@ theorem clock.realTicker.wp_Stop :
     EtcdGrove.clock.realTicker.Stop.spec (GF := GF) (hG := hG) :=
   EtcdGrove.clock.realTicker.Stop.wp_proof
 
-theorem wp_NewTypedDelayingQueueWithConfig :
+theorem wp_NewTypedDelayingQueueWithConfig [HasExt clockExt] :
     EtcdGrove.workqueue.NewTypedDelayingQueueWithConfig.spec (GF := GF) (hG := hG) :=
   EtcdGrove.workqueue.NewTypedDelayingQueueWithConfig.wp_proof klog.wp_Background wp_NewTypedWithConfig wp_newDelayingQueue clock.RealClock.wp_Now clock.RealClock.wp_NewTimer clock.RealClock.wp_NewTicker clock.realTimer.wp_C clock.realTimer.wp_Stop clock.realTicker.wp_C clock.realTicker.wp_Stop
 
@@ -418,7 +418,7 @@ theorem wp_NewTypedItemFastSlowRateLimiter :
     EtcdGrove.workqueue.NewTypedItemFastSlowRateLimiter.spec (GF := GF) (hG := hG) :=
   EtcdGrove.workqueue.NewTypedItemFastSlowRateLimiter.wp_proof TypedItemFastSlowRateLimiter.wp_When TypedItemFastSlowRateLimiter.wp_Forget TypedItemFastSlowRateLimiter.wp_NumRequeues
 
-theorem wp_NewTypedRateLimitingQueueWithConfig :
+theorem wp_NewTypedRateLimitingQueueWithConfig [HasExt clockExt] :
     EtcdGrove.workqueue.NewTypedRateLimitingQueueWithConfig.spec (GF := GF) (hG := hG) :=
   EtcdGrove.workqueue.NewTypedRateLimitingQueueWithConfig.wp_proof wp_NewTypedDelayingQueueWithConfig
 

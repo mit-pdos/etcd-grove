@@ -25,7 +25,7 @@ variable [EM : EtcdModel GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.cache.v3.Assumptions]
 
-theorem realClock.NewTimer.wp_proof (hChan : realTimer.Chan.spec (GF := GF) (hG := hG))
+theorem realClock.NewTimer.wp_proof [HasExt clockExt] (hChan : realTimer.Chan.spec (GF := GF) (hG := hG))
     (hStop : realTimer.Stop.spec (GF := GF) (hG := hG))
     (hReset : realTimer.Reset.spec (GF := GF) (hG := hG)) :
     realClock.NewTimer.spec (GF := GF) (hG := hG) := by

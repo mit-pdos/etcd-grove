@@ -68,6 +68,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.WalDir
 public import Proof.go_etcd_io.etcd.server.v3.storage.WalLayoutFits
 public import Proof.go_etcd_io.etcd.client.pkg.v3.transport.Defs
 public import Spec.os.OpenFileTruncS
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.RenStep
 
 @[expose] public section
 
@@ -108,7 +109,31 @@ member** (`bootFs.restartDir` of each): what `bootstrap`'s two `TouchDirAll`s (`
 def srvRestartDirs (dd : GoString) : IProp GF :=
   iprop(bootFs.restartDir dd ∗ bootFs.restartDir (path.joinModel [dd, go!"member"]))
 
+/-- (hNS H3, 2026-12-07) **`bootFs.restartDir` at the fraction `q0` of the claim on `.touch`**: a first start's
+crash-mode `bootstrap` gives code half of the data directory's claims (`bootOkK`'s crash-mode `HrDirs`), the keep slot's
+data row keeping the other half. `bootFs.restartDir` is `q0 = 1` (`bootFs.restartDir_Q`, `rfl`). -/
+def bootFs.restartDirQ (d : GoString) (q0 : Qp) : IProp GF :=
+  backend.onFs iprop(∃ (R : Fs.Roots) (J : Fs.Ino) (dq : DFrac) (hJ : Fs.NamesH) (qc : Qp),
+    ⌜d.length < 2 ^ 60⌝ ∗ Fs.osInv ∗ Fs.osSharedInv R ∗ Fs.osAboveInv ∗ Fs.osPathS R d dq J ∗
+    Fs.osCallPerm (Fs.callKey R d) qc ∗ Fs.osNames J (.only [go!".touch"]) (DFrac.own q0) hJ ∗
+    (⌜hJ.cur !! go!".touch" = none⌝ ∨
+      ∃ i, ⌜hJ.cur !! go!".touch" = some (.file i)⌝ ∗ trFile i False))
+
+theorem bootFs.restartDir_Q (d : GoString) : bootFs.restartDir (GF := GF) d = bootFs.restartDirQ d 1 := rfl
+
+/-- (hNS H3) **`srvRestartDirs` at the fraction `q0`** (`bootFs.restartDirQ` of each); `srvRestartDirs` is `q0 = 1`
+(`srvRestartDirs_Q`, `rfl`). -/
+def srvRestartDirsQ (dd : GoString) (q0 : Qp) : IProp GF :=
+  iprop(bootFs.restartDirQ dd q0 ∗ bootFs.restartDirQ (path.joinModel [dd, go!"member"]) q0)
+
+theorem srvRestartDirs_Q (dd : GoString) : srvRestartDirs (GF := GF) dd = srvRestartDirsQ dd 1 := rfl
+
 end restartDirs
+
+/-- **The rows' share of a name's claim** (etcd-grove-03 #50 7438061588: the constant `½`; code holds the other half).
+(Moved here from `InvCrashImage.lean` by (G1) = (B1), 2026-12-06: `bootOkRK`'s crash-mode `Hpath` names it; hNS H3,
+2026-12-07: moved down from `InvRestart.lean`, name and body unchanged, for `bootOkK`'s.) -/
+def srvRowShare : Qp := (1 : Qp).half
 
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp]
@@ -303,11 +328,19 @@ raft's names `γ` and the bootstrap log `bootLog`, the backend's write-back budg
 2026-10-17: what the backend has, within its `2 ^ 62` bound, `backend.bgOk`: `N` for the applied
 entries, `NewServer.spec`'s lifetime bound, and seven for the construction: `mvcc.New` two,
 `NewLessor` one, `NewAuthStore` two, `NewAlarmStore` one, `SetTxPostLockInsideApplyHook` one;
-until then `2 ^ 64 + 3`, which no backend has); the post-lock hook unset (nil). -/
-def bootOk (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft) (id : w64)
-    (ctxs : List (List w8)) (N : Nat) (dir : w64 → List GoString) (b : Loc)
+until then `2 ^ 64 + 3`, which no backend has); the post-lock hook unset (nil).
+(hNS H3, 2026-12-07; coordinator-E #84 7469560227 Q2: generalized in place, as `bootOkRK` for `bootOkR`, "one source")
+At the backend open's mode tag `t`: plain (`none`, `bootOk`, `bootOk_eq`: today's text, `rfl`), or crash mode
+(`some i0`, the first start's crash-mode contract `bootstrapContractK`), where six rows are lent, the keep slot holding
+the rest: the WAL (`Hwal`, `wal.bootOkL` at the created WAL `h`, the parameter `hw` when given: the history handle
+is in the slot's `walNoSaveF`, the area's crash token in `srvWalKeep`), the backend's post at the tag (`Hnew`,
+`newPostKM … t`: the stop channels at the tag), code's share of the backend path's claim (`Hpath`, as `bootOkRK`'s),
+and code's half of the snapshot and data directories' claims (`Hsdo`, `Hsfree`, `HrDirs`: the slot's data row
+`dataKeepF` holds the other half). -/
+def bootOkK (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft) (id : w64)
+    (ctxs : List (List w8)) (N : Nat) (dir : w64 → List GoString) (b : Loc) (t : Option Fs.Ino)
     (Rw : TRow GF := TRow.triv) (Lk : TLink GF := TLink.triv)
-    (Ir : backend.BNames → IProp GF := fun _ => iprop(True)) : IProp GF :=
+    (Ir : backend.BNames → IProp GF := fun _ => iprop(True)) (hw : Option (WalH GF) := none) : IProp GF :=
   iprop(∃ (bs : bootstrappedServer) (sto : bootstrappedStorage) (bk : bootstrappedBackend)
       (bw : bootstrappedWAL) (bc : bootstrappedCluster) (bv : bootstrappedRaft) (cv : Config)
       (lok : GoInterfaceOk) (γs : MemStorNames) (pv : List Peer) (ps : List w64)
@@ -325,7 +358,11 @@ def bootOk (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft) 
     -- (2026-10-31, `notes/axiom-review/savesnap.md`) the WAL, which `NewStorage`'s contract takes
     -- (2026-11-03, the WAL's API, approved change 2; its slot, the slot convention) the new WAL
     -- opened in the configuration's WAL directory, and the purge's right (`wal.bootOk`)
-    "Hwal" ∷ wal.bootOk cfg id cid bw.w' ∗
+    -- (hNS H3) at the tag `t`: crash mode, lent (`wal.bootOkL`; `wal.bootOkL_bundle` rebuilds `wal.bootOk`)
+    "Hwal" ∷ (match t with
+      | none => wal.bootOk cfg id cid bw.w'
+      | some _ => ∃ h : WalH GF, ⌜hw = none ∨ hw = some h⌝ ∗ wal.bootOkL cfg id cid bw.w' h ∗
+          (∃ qp, walAreaHeld h.toWalA qp)) ∗
     -- (D22 S-i, 2026-10-19) the snapshotter (`bootstrapSnapshot`'s `snap.New(lg, cfg.SnapDir())`,
     -- its fields set once), which the transport's snapshot handler and `applySnapshot` use
     -- (restart S6a, approved by the user 2026-11-13 via etcd-grove-81) in the data directory's
@@ -342,11 +379,17 @@ def bootOk (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft) 
     -- directory but `db` and the canonical `.snap.db` names, which `bootstrapSnapshot` carves and the
     -- directory's invariant keeps, `snapDir_init`; until then an environment right over an opaque
     -- predicate)
-    "Hsdo" ∷ snap.snapDirOwn (snap.snapDBPath (config.snapDirOf cfg.DataDir')) ∗
+    -- (hNS H3) at the tag `t`: crash mode, code's half (`snapDirOwnQ`)
+    "Hsdo" ∷ (match t with
+      | none => snap.snapDirOwn (snap.snapDBPath (config.snapDirOf cfg.DataDir'))
+      | some _ => snap.snapDirOwnQ (snap.snapDBPath (config.snapDirOf cfg.DataDir')) (1 : Qp).half) ∗
     -- (S5, 2026-11-18) and the claims on that directory's snapshot names, every index's, free
     -- (`snapFreeAll`: the shared mode's claims on the names `bootstrap`'s new snapshot directory has,
     -- none of them a file), which the directory's invariant keeps for `SaveDBFrom`
-    "Hsfree" ∷ snapFreeAll (snap.snapDBPath (config.snapDirOf cfg.DataDir')) ∗
+    -- (hNS H3) at the tag `t`: crash mode, code's half (`snapFreeAllQ`)
+    "Hsfree" ∷ (match t with
+      | none => snapFreeAll (snap.snapDBPath (config.snapDirOf cfg.DataDir'))
+      | some _ => snapFreeAllQ (snap.snapDBPath (config.snapDirOf cfg.DataDir')) (1 : Qp).half) ∗
     -- `b.raft`: `NodeStartSpec`'s premises
     -- (2026-11-03, S2: until then `heartbeat ≠ 0`, false at `TickMs = 2 ^ 58`) the heartbeat as Go
     -- computes it (`time.Duration(cfg.TickMs) * time.Millisecond`, `bootstrap.go:563`, wrapping)
@@ -531,8 +574,12 @@ def bootOk (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft) 
     -- contract's premise, `N + 7 + bootWB ≤ wbInit`, until then the post's `%HN`); and what
     -- `bootstrap` adds: the store's registration right (`bootBackend_of_bootLeft`
     -- turns `newPostK` into the resources `NewServer` uses)
-    "Hnew" ∷ backend.newPostK d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
-      (fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P (Ir γB))) (bootLeft N) d.be D ∗
+    -- (hNS H3) at the tag `t` (`newPostKM`; `newPostK` is the tag `none`'s, `backend.newPostK_eq`)
+    "Hnew" ∷ (match t with
+      | none => backend.newPostK d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
+          (fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P (Ir γB))) (bootLeft N) d.be D
+      | some _ => backend.newPostKM d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
+          (fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P (Ir γB))) (bootLeft N) d.be D t) ∗
     -- (2026-11-01, the user's decision, "bootOk's boot metadata") the boot data's meta keys are the
     -- protocol's initial ones: the consistent index and term stored in `D`'s `Meta` bucket are
     -- `γA.m0` (what `HmetaB`'s reads return and `batchLockInv γA`'s mirror starts at; a restart's
@@ -566,17 +613,37 @@ def bootOk (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft) 
     -- `storage.OpenSnapshotBackend` renames a received image onto it (`os.Rename`'s axiom takes it).
     -- (S5, 2026-11-18) The claim on that name, which names the backend's file (`backend.bPath`, what
     -- `backend.New` gives with the backend; until then the opaque `pathOwn`)
-    "Hpath" ∷ backend.bPath d.γB.db (config.backendPathOf cfg.DataDir') ∗
+    -- (hNS H3) at the tag `t`: crash mode, code's share in some directory `J`, as `bootOkRK`'s (the keep slot's
+    -- `KeepB` holds the name `db`, `srvDbName`; Q4, the claim's split, as B4-R settles it)
+    "Hpath" ∷ (match t with
+      | none => backend.bPath d.γB.db (config.backendPathOf cfg.DataDir')
+      | some _ => ∃ J : Fs.Ino, backend.bPathQ d.γB.db (config.backendPathOf cfg.DataDir') srvRowShare J) ∗
     -- (2026-11-04, the restart plan's R2b-3d, the user's approval) the backend's file is the
     -- configuration's backend path (`bootstrapBackend`'s `OpenBackend(cfg, ...)`, whose post gives it)
     "#Hbfile" ∷ backend.bFile d.γB (config.backendPathOf cfg.DataDir') ∗
     -- (AR-10 graceful rows, 2026-12-03; coordinator-E #50 7394149881) the data and member directories as a
     -- restart's `TouchDirAll`s take them (`srvRestartDirs`), for the graceful image (first start: `bootFs.touchMember.law` and `bootstrapSnapshot` give them)
-    "HrDirs" ∷ srvRestartDirs cfg.DataDir')
+    -- (hNS H3) at the tag `t`: crash mode, code's half (`srvRestartDirsQ`)
+    "HrDirs" ∷ (match t with
+      | none => srvRestartDirs cfg.DataDir'
+      | some _ => srvRestartDirsQ cfg.DataDir' (1 : Qp).half))
     -- (R-D1, 2026-11-04) no row for the error paths' close: `bootstrappedServer.Close` is
     -- translated and proved (`bootstrappedServer.Close.spec`, one-shot: it takes the backend's whole
     -- open token), and `NewServer`'s proof reassembles what it takes; until then the opaque
     -- `"#Hclose" ∷ □ {{ True }} b.Close() {{ True }}`, false (a second call panics)
+
+/-- **The bootstrapped record `b`** (`bootOkK`'s docstring) **at the plain open's tag**: `bootOkK … none`, the text it
+had before hNS H3 (`bootOk_eq`, `rfl`; coordinator-E #84 7469560227 Q2). -/
+def bootOk (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft) (id : w64)
+    (ctxs : List (List w8)) (N : Nat) (dir : w64 → List GoString) (b : Loc)
+    (Rw : TRow GF := TRow.triv) (Lk : TLink GF := TLink.triv)
+    (Ir : backend.BNames → IProp GF := fun _ => iprop(True)) : IProp GF :=
+  bootOkK cfg γ id ctxs N dir b none Rw Lk Ir
+
+theorem bootOk_eq (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft) (id : w64)
+    (ctxs : List (List w8)) (N : Nat) (dir : w64 → List GoString) (b : Loc) (Rw : TRow GF) (Lk : TLink GF)
+    (Ir : backend.BNames → IProp GF) :
+    bootOk (GF := GF) cfg γ id ctxs N dir b Rw Lk Ir = bootOkK cfg γ id ctxs N dir b none Rw Lk Ir := rfl
 
 /-- **The configuration's URLs, as `bootstrap` reads them** (D19r (F), 2026-10-18): the peer and
 client URL slices and the initial cluster's map (member name to its peer URLs' slice), with their

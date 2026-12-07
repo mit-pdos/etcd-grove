@@ -20,6 +20,7 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [HasExt clockExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
@@ -31,6 +32,7 @@ theorem github_com.hashicorp.raft.Raft.setLastContact.wp_proof :
     github_com.hashicorp.raft.Raft.setLastContact.spec (GF := GF) (hG := hG) := by
   intro r γ rc i
   wp_start as #His
+  imod machineClockLb_min with #Hmclk
   ihave #Hl := isRaft_locks r γ rc i $$ His
   unfold raftLocks rwLock
   icases Hl with ⟨-, -, ⟨%γp, #Hguard, -⟩, -⟩
@@ -39,7 +41,7 @@ theorem github_com.hashicorp.raft.Raft.setLastContact.wp_proof :
   · iframe #
   iunfold lastContactP at HP
   icases HP with ⟨%t, Hp⟩
-  wp_apply time.wp_Now as %t' _
+  wp_apply (time.wp_Now _) $$ [$Hmclk] as %t' _
   wp_apply (sync.RWMutex.wp_Unlock_guard _ (lastContactP r)) $$ [Hlk Hp]
   · iframe Hlk
     inext
