@@ -177,7 +177,8 @@ theorem wtxW_bktOpen (K : BC) (tx : Loc) (r : TxReg) (m : Bool) (X : WX) (bl : L
         |==> (wtxW K tx r m ((X.setBkt bl { B with bm := B.bm.insert name c }).addBkt c C (name, g)) ∗
           c ↪[r.n.bk]□ (name, g)) := by
   unfold wtxW wtxCore
-  iintro ⟨⟨Hpkg, Hcore, %Hr, Hreg, Hh, Hfills, Hbk, Hnl, Hdb, Hview, Hst⟩, Hcells, Hmap⟩
+  iintro ⟨⟨Hpkg, Hcore, %Hr, Hreg, Hh, Hfills, Hbk, Hnl, Hdb, Hview, Hst, Hln⟩, Hcells, Hmap⟩
+  icases loanL_loansAt r.n.loan 1 X.t.bs $$ Hln with ⟨%Hla, Hln⟩
   icases wtxHeap_heapOK tx (DFrac.own 1) X $$ Hh with %Hok
   have htxB : B.bv.tx' = tx := (Hok.2.2.1 bl B hB).1
   icases wtxHeap_bkt_acc tx (DFrac.own 1) X bl B hB hlB $$ Hh with ⟨Hb, Hback⟩
@@ -201,6 +202,11 @@ theorem wtxW_bktOpen (K : BC) (tx : Loc) (r : TxReg) (m : Bool) (X : WX) (bl : L
   imod (ghost_map_insert_persist c (name, g) hhd') $$ Hbk with ⟨Hbk, #Hfr⟩
   ihave #Hhf := hdlFrags_insert r X.handles c (name, g) hhd $$ [Hhf Hfr]
   · iframe #
+  ihave Hln := loanL_congr r.n.loan 1 X.t.bs
+    ((X.setBkt bl { B with bm := B.bm.insert name c }).addBkt c C (name, g)).t.bs
+    (loansAt_setBkt (X := X.setBkt bl { B with bm := B.bm.insert name c })
+      (loansAt_setBkt Hla bl _ (fun l rn hr => loansAt_node Hla hB hr)) c C
+      (fun l rn hr => by rw [hns] at hr; simp at hr)) $$ Hln
   imodintro
   iframe Hfr
   unfold WX.addBkt WX.setBkt
@@ -220,7 +226,7 @@ theorem wtxW_stats_acc (K : BC) (tx : Loc) (r : TxReg) (m : Bool) (X : WX) :
     wtxW (GF := GF) K tx r m X ⊢ K.core ∗ reg tx K.B r ∗ statsTok r m 1 ∗
       (statsTok r m 1 -∗ wtxW K tx r m X) := by
   unfold wtxW wtxCore
-  iintro ⟨⟨#Hpkg, #Hcore, %Hr, #Hreg, Hh, Hfills, Hbk, Hnl, Hdb, Hview, Hst⟩, Hcells, Hmap⟩
+  iintro ⟨⟨#Hpkg, #Hcore, %Hr, #Hreg, Hh, Hfills, Hbk, Hnl, Hdb, Hview, Hst, Hln⟩, Hcells, Hmap⟩
   iframe Hst; iframe Hcore; iframe Hreg
   iintro Hst
   iframe; iframe #
@@ -234,7 +240,7 @@ theorem wtxW_cursor_acc (K : BC) (tx : Loc) (r : TxReg) (m : Bool) (X : WX) (bl 
       ∃ dq : DFrac, bl.[Bucket, go!"tx"] ↦{dq} tx ∗
         (statsTok r m 1 -∗ bl.[Bucket, go!"tx"] ↦{dq} tx -∗ wtxW K tx r m X) := by
   unfold wtxW wtxCore
-  iintro ⟨⟨#Hpkg, #Hcore, %Hr, #Hreg, Hh, Hfills, Hbk, Hnl, Hdb, Hview, Hst⟩, Hcells, Hmap⟩
+  iintro ⟨⟨#Hpkg, #Hcore, %Hr, #Hreg, Hh, Hfills, Hbk, Hnl, Hdb, Hview, Hst, Hln⟩, Hcells, Hmap⟩
   icases wtxHeap_heapOK tx (DFrac.own 1) X $$ Hh with %Hok
   have htx : B.bv.tx' = tx := (Hok.2.2.1 bl B hb).1
   icases wtxHeap_bkt_obj_acc tx (DFrac.own 1) X bl B (bobjs_bkt X.t bl B hb) $$ Hh with ⟨Ho, Hhb⟩

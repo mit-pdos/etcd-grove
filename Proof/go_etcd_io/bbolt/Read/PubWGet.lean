@@ -151,7 +151,7 @@ theorem wtxWQ_stats_acc (K : BC) (tx : Loc) (r : TxReg) (m : Bool) (q : Qp) (X :
     wtxWQ (GF := GF) K tx r m q X ⊢ K.core ∗ reg tx K.B r ∗ statsTok r m q ∗
       (statsTok r m q -∗ wtxWQ K tx r m q X) := by
   unfold wtxWQ wtxCoreQ
-  iintro ⟨⟨#Hpkg, #Hcore, %Hr, #Hreg, Hh, Hfills, Hbk, Hnl, Hdb, Hview, Hst⟩, Hcells, Hmap⟩
+  iintro ⟨⟨#Hpkg, #Hcore, %Hr, #Hreg, Hh, Hfills, Hbk, Hnl, Hdb, Hview, Hst, Hln⟩, Hcells, Hmap⟩
   iframe Hst; iframe Hcore; iframe Hreg
   iintro Hst
   iframe; iframe #
@@ -184,7 +184,7 @@ theorem wtxWQ_handle (K : BC) (tx : Loc) (r r' : TxReg) (m : Bool) (q : Qp) (X :
 /-- **A key and a live slice's bytes, read together** out of `wtxWQ`, and back. -/
 theorem wtxWQ_keyR_src_acc (K : BC) (tx : Loc) (r : TxReg) (m : Bool) (q : Qp) (X : WX)
     (key : GoSlice) (kr : KeyR) (kb : List w8) (s : GoSlice) (sr : Src) (bs : List w8)
-    (hs : sr ≠ Src.stale) :
+    (hs : sr.live) :
     wtxWQ (GF := GF) K tx r m q X ∗ keyR X.v key kr kb ∗ srcOwn X.v s sr bs ⊢
       ∃ d1 d2 : DFrac, key ↦*{d1} kb ∗ s ↦*{d2} bs ∗
         (key ↦*{d1} kb -∗ s ↦*{d2} bs -∗ wtxWQ K tx r m q X ∗ keyR X.v key kr kb) := by

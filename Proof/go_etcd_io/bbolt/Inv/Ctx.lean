@@ -225,11 +225,44 @@ theorem stl_congr (r : TxReg) (m : Bool) (q : Qp) (bs bs' : GMap Loc BRec)
 
 /-- The ledger's name clause, out of the statistics' token and the ledger. -/
 theorem stl_loansAt (r : TxReg) (m : Bool) (q : Qp) (bs : GMap Loc BRec) :
-    statsTok (GF := GF) r m q ∗ loanL r.n.loan q bs ⊢ ⌜loansAt r.n.loan bs⌝ := by
-  iintro ⟨-, Hl⟩
-  unfold loanL
-  icases Hl with ⟨%h, -⟩
+    statsTok (GF := GF) r m q ∗ loanL r.n.loan q bs ⊢
+      ⌜loansAt r.n.loan bs⌝ ∗ (statsTok r m q ∗ loanL r.n.loan q bs) := by
+  iintro ⟨Hs, Hl⟩
+  icases loanL_loansAt r.n.loan q bs $$ Hl with ⟨%h, Hl⟩
+  iframe
   ipureintro; exact h
+
+/-- The statistics' token and the ledger moved to records whose buckets are `X`'s with a node's
+new record, whose loans are the ledger's given the old ones'. -/
+theorem stl_setNode (r : TxReg) (m : Bool) (q : Qp) {X : WX} (X' : WX) (bl l : Loc) (rn : NRec)
+    (hr : loansAt r.n.loan X.t.bs → srcsAt r.n.loan rn.ws) (hX : X'.t.bs = (X.setNode bl l rn).t.bs) :
+    statsTok (GF := GF) r m q ∗ loanL r.n.loan q X.t.bs ⊢ statsTok r m q ∗ loanL r.n.loan q X'.t.bs := by
+  iintro Hs
+  icases stl_loansAt r m q X.t.bs $$ Hs with ⟨%h, Hs⟩
+  iapply stl_congr r m q X.t.bs X'.t.bs (by rw [hX]; exact loansAt_setNode h bl l rn (hr h)) $$ Hs
+
+/-- `stl_setNode` with the old record's entries. -/
+theorem stl_setNode_ws (r : TxReg) (m : Bool) (q : Qp) {X : WX} (X' : WX) {bl l : Loc} {B : BRec}
+    {rn : NRec} (hB : X.t.bs !! bl = some B) (hr : B.ns !! l = some rn) (rn' : NRec)
+    (hws : rn'.ws = rn.ws) (hX : X'.t.bs = (X.setNode bl l rn').t.bs) :
+    statsTok (GF := GF) r m q ∗ loanL r.n.loan q X.t.bs ⊢ statsTok r m q ∗ loanL r.n.loan q X'.t.bs :=
+  stl_setNode r m q X' bl l rn' (fun h => by rw [hws]; exact loansAt_node h hB hr) hX
+
+/-- The statistics' token and the ledger moved to records whose buckets are `X`'s with a bucket's
+new record of the same nodes. -/
+theorem stl_setBkt_ns (r : TxReg) (m : Bool) (q : Qp) {X : WX} (X' : WX) {bl : Loc} {B : BRec}
+    (hB : X.t.bs !! bl = some B) (B' : BRec) (hns : B'.ns = B.ns)
+    (hX : X'.t.bs = (X.setBkt bl B').t.bs) :
+    statsTok (GF := GF) r m q ∗ loanL r.n.loan q X.t.bs ⊢ statsTok r m q ∗ loanL r.n.loan q X'.t.bs := by
+  iintro Hs
+  icases stl_loansAt r m q X.t.bs $$ Hs with ⟨%h, Hs⟩
+  iapply stl_congr r m q X.t.bs X'.t.bs (by
+    rw [hX]; exact loansAt_setBkt h bl B' fun l rn hr => by rw [hns] at hr; exact loansAt_node h hB hr) $$ Hs
+
+/-- The statistics' token and the ledger moved to records with the same buckets. -/
+theorem stl_same (r : TxReg) (m : Bool) (q : Qp) {X : WX} (X' : WX) (hX : X'.t.bs = X.t.bs) :
+    statsTok (GF := GF) r m q ∗ loanL r.n.loan q X.t.bs ⊢ statsTok r m q ∗ loanL r.n.loan q X'.t.bs := by
+  rw [hX]
 
 /-- **The writer's working state at fraction `q`** (U6w, "Writer reads at a fraction" of
 `notes/bbolt-proof-plan.md`): `wtxW` with `wtxCoreQ` at `q`, the view's cells at `q · wq` and the

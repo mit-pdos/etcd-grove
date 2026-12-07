@@ -69,6 +69,7 @@ theorem wtxW_dead_acc (K : BC) (tx : Loc) (r : TxReg) (m : Bool) (X : WX) (bl : 
   icases (BigSepM.bigSepM_delete (M := GMap Loc) Ho).1 $$ Hbk with ⟨Hb, Hbk⟩
   iframe Hb
   iintro %B' Hb
+  ihave Hst := stl_same r m 1 (X.setDead bl B') rfl $$ Hst
   iapply Hwback $$ %(X.setDead bl B') [] [Hf Hrf Hm Hbk Hb] Hv Hst
   · ipureintro; exact ⟨rfl, rfl, rfl⟩
   isplitr

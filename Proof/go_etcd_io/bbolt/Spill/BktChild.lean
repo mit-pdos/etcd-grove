@@ -379,6 +379,7 @@ theorem Bucket.spill.wp_child (hNS : node.spill.spec' (GF := GF) (hG := hG))
     · dsimp only [bkRooted]
       iframe
     · iframe
+    ihave Hst := stl_setBkt_ns r m 1 (X1.setBkt bl (bkRooted B1 rt rr.nv.pgid')) HB1 _ rfl rfl $$ Hst
     ihave Hw := Hclose $$ %(X1.setBkt bl (bkRooted B1 rt rr.nv.pgid')) [] Hh Hv Hst
     · ipureintro; exact ⟨rfl, rfl, rfl⟩
     try wp_auto
