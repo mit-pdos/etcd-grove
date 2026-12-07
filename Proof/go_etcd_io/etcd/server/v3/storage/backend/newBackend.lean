@@ -109,14 +109,17 @@ private theorem bbolt.kvGlue_Open
     have h'' := h' (.caller (!u)) (dbNs (child d b)) 0 R d b dqp j qc hn mode opts dq (o.toBolt false f) D hb hpm
       trivial
     dsimp only [bbolt.openHold, bbolt.openOpts, bbolt.openOut, bbolt.openGot] at h''
+    icases bbolt.nameHolds_notDir hn b D $$ Hnh with ⟨Hnh, %hnd⟩
+    ihave Hnh : (bbolt.nameHolds hn b D ∨ ⌜∃ J, hn.cur !! b = some (.dir J)⌝) $$ [Hnh]
+    · ileft; iexact Hnh
     wp_apply h''
       $$ [$Hpkg $Hinv $Hsh $Hpath $Hcp $Hnm $Hnh $Hbo $Hlog']
       as %db %err ⟨Hbo, Hpath, Hcp, %oc, Hcr, Hres⟩
     · iframe %Hok'
       ipureintro; exact dbNs_osN _
-    icases Hres with (⟨%He, %γ, %i, %hnc, #Hdb, #Hino, Hst, Hcl, Hsy⟩ | %Hbad)
+    icases Hres with (⟨%He, %γ, %i, %hnc, #Hdb, #Hino, ⟨Hst, Hcl, Hsy⟩, -⟩ | %Hbad)
     rotate_left
-    · exact Hbad.2.elim (absurd hne) (absurd hfit)
+    · exact (Hbad.2 hnd).elim (absurd hne) (absurd hfit)
     obtain ⟨hns, hl0, hci⟩ := hnc
     icases crOut_file j b hn (DFrac.own 1) oc i hci $$ Hcr with ⟨%h'', Hnm, %hh'⟩
     ihave Hbo := Hback $$ Hbo
@@ -587,9 +590,9 @@ private theorem bbolt.kvGlue_OpenC
       dsimp only [osCrOutO]
       iexfalso; iexact Ho
     | none =>
-    icases Hres with (⟨%He, %γ, %i, %hg, #Hdb, #Hino, Hst, Hcl, -, #Hri, HQc⟩ | %Hbad)
+    icases Hres with (⟨%He, %γ, %i, %hg, #Hdb, #Hino, ⟨Hst, Hcl, -, #Hri, HQc⟩, -⟩ | %Hbad)
     rotate_left
-    · exact Hbad.2.elim (absurd hne) (absurd hfit)
+    · exact (Hbad.2 (fun J hJ => by rw [hcur] at hJ; cases hJ)).elim (absurd hne) (absurd hfit)
     obtain ⟨hns, hl0, hci⟩ := hg
     have hii : i = i0 := by
       simp only [crIno] at hci

@@ -29,7 +29,7 @@ attribute [local instance] fsExts fsExtsInterp fsExts_hasReflect
 
 @[reducible] def fsExtsCrashInterpWithS (SQ : StepAssumption) (Q : OsState → OsState → Prop) :
     @GooseCrashInterp fsExts (fsExtsSemanticsWithS SQ Q) fsExtsInterp :=
-  @GooseCrashInterp.mk fsExts (fsExtsSemanticsWithS SQ Q) fsExtsInterp (fs_crash_interpS SQ Q, reflect_crash_interp, ⟨⟩)
+  @GooseCrashInterp.mk fsExts (fsExtsSemanticsWithS SQ Q) fsExtsInterp (fs_crash_interpS (fsSemWithS SQ Q) Q (fun _ _ h => h), reflect_crash_interp, ⟨⟩)
 
 set_option linter.defProp false in
 /-- The program's extension is the file extension, with the restricted semantics: the specs, stated

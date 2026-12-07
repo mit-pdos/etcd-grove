@@ -456,7 +456,7 @@ theorem srvKeepRestart_alloc (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GN
     (x : CrashNames) (E : CoPset)
     (hsl : γ.snapLoc id = some γd') (hkr : srvKeyAt kr (.restart false false) ρo γm Dn) :
     £ 4 ∗ raftState γ.cl id S ∗ nodeCrashTok γ.cl id x ∗
-      snapDirKeep (config.snapDirOf dd) γd' (srvImageM γ.authOn γ) (fun j => monoNatLbOwn γm (uint.nat j + 1))
+      snapDirKeep (config.snapDirOf dd) γd' (srvImageM γ) (fun j => monoNatLbOwn γm (uint.nat j + 1))
       ⊢ |={E}=>
       ∃ γph γt, srvKeepInv (lctx := hG.goose_localGS.goose_go_local_context) γ id dd γd S Kb Kbc kr γph γt
           hG.goose_localGS ∗
@@ -487,7 +487,7 @@ theorem srvCrashImage_splitK (γ : SrvRaft) (ρo : ReqNames) (id : w64) (dd : Go
       ∃ (γm γd' : GName) (x : CrashNames), ⌜γ.snapLoc id = some γd'⌝ ∗
         srvCrashImageRest γ ρo id dd S σ i A D mb M γm ∗ nodeVacantA γ.cl id x ∗
         raftState γ.cl id S ∗ nodeCrashTok γ.cl id x ∗
-        snapDirKeep (config.snapDirOf dd) γd' (srvImageM γ.authOn γ) (fun j => monoNatLbOwn γm (uint.nat j + 1)) := by
+        snapDirKeep (config.snapDirOf dd) γd' (srvImageM γ) (fun j => monoNatLbOwn γm (uint.nat j + 1)) := by
   iintro Him
   iunfold srvCrashImageAt at Him
   icases Him with ⟨Hv, Hrs, %hρ, Hlog, %hi, Hmv, Hci, Hconf, Hcw, Hwi, Hreg, Hfl, Hsn⟩

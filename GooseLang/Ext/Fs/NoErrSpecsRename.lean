@@ -98,7 +98,8 @@ theorem wp_logStepSQ (op : String) (v : val) (hv : v.isPanic = false) (R : Roots
       (∃ rj ∈ R, IsUnder rj.1 pc ∧ ∀ c ∈ cl, ReachFrom st.tree rj.2 c.1))
     (hE : ↑osN ⊆ E) (hE' : ↑osShN ⊆ E) (Φ : val → IProp GF)
     (hO : op ≠ "OutClose" := by decide) (hl : ¬ LockOp op := by simp [LockOp])
-    (hM : op ≠ "Mmap" := by decide) :
+    (hM : op ≠ "Mmap" := by decide)
+    (hn : ¬ StallOp op := by first | decide | (simp only [StallOp]; decide) | simp_all [StallOp]) :
     ⊢ osInv (L := L) -∗ osSharedInv (L := L) R -∗ F -∗
       ([∗list] c ∈ cl, osNames (L := L) c.1 c.2.1 (DFrac.own 1) c.2.2.1) -∗
       osCallS (L := L) k s0 pc q -∗
@@ -130,7 +131,7 @@ theorem wp_logStepSQ (op : String) (v : val) (hv : v.isPanic = false) (R : Roots
     (fun st _ _ hw hR _ hP hat _ _ => by
       obtain ⟨-, -, h3⟩ := htree st hw hR hP hat
       exact h3)
-    hE hE' Φ hO hl hM $$ Hinv Hsi HF Hcl Hk
+    hE hE' Φ hO hl hM hn $$ Hinv Hsi HF Hcl Hk
   iintro %w Hq HF Hp
   iapply HΦ $$ %w Hq HF
   icases Hp with (⟨%hW, -, Hp⟩ | ⟨%hW, %n, %x, -, Hp⟩)

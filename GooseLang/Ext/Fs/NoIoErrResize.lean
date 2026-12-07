@@ -31,16 +31,20 @@ theorem ftFinish_noErr {Sio : IoSet} [FsStepSat (NoIoErr Sio)] (hS : ∀ st i, S
     ∀ h st g e' h' st' g', (st.proc.inflight !! t = some c0 ∧ c0.kind = .truncate sz ∧
         c0.target ≤ maxBytes) →
       S.step tf "FtruncateFinish" (osTokV t) h st g e' h' st' g' →
-      ∃ r, e' = Val r ∧ r = #(0 : w64) := by
+      (∃ r, e' = Val r ∧ r = #(0 : w64)) ∨ e' = stallLoop := by
   intro h st g e' h' st' g' ⟨hc0, hk0, htg⟩ hs
-  have hf := fsStepV_of_ne (by decide) (FsSemOk.step_sub _ _ _ _ _ _ _ _ _ hs)
+  rcases fsStepSat_or_stall (SQ := NoIoErr Sio) hs with ⟨hs', hq⟩ | he
+  rotate_left
+  · exact .inr he
+  left
+  have hf := fsStepV_of_ne (by decide) hs'
   obtain ⟨hst, -, -⟩ := hf
   simp only [IsFsStep] at hst
   obtain ⟨t', c, sz', f, hv, hc, hk, hfl, -⟩ := hst
   have htt : t = t' := by injection hv with hv; exact extVal_inj hv
   subst htt
   rw [hc0] at hc; cases hc
-  have hz := noIoErr_step (Sio := Sio) hs (by simp only [IoCovers]; exact ⟨t, c0, rfl, hc0, hS _ _⟩)
+  have hz := (hq (by simp only [IoCovers]; exact ⟨t, c0, rfl, hc0, hS _ _⟩)).1
     ⟨Val (#(0 : w64)), (st.doneInflight t).setFile c0.ino (f.land c0 c0.hi c0.target),
       by simp only [IsFsStep]; exact ⟨t, c0, sz', f, rfl, hc0, hk, hfl, .inl ⟨htg, by trivial, by trivial⟩⟩,
       (rfl : Val (#(0 : w64)) = Val (#(0 : w64)))⟩
@@ -53,16 +57,20 @@ theorem fallocFinish_noErr {Sio : IoSet} [FsStepSat (NoIoErr Sio)] (hS : ∀ st 
     ∀ h st g e' h' st' g', (st.proc.inflight !! t = some c0 ∧ c0.kind = .falloc sz ∧
         c0.target ≤ maxBytes) →
       S.step tf "FallocFinish" (osTokV t) h st g e' h' st' g' →
-      ∃ r, e' = Val r ∧ r = #(0 : w64) := by
+      (∃ r, e' = Val r ∧ r = #(0 : w64)) ∨ e' = stallLoop := by
   intro h st g e' h' st' g' ⟨hc0, hk0, htg⟩ hs
-  have hf := fsStepV_of_ne (by decide) (FsSemOk.step_sub _ _ _ _ _ _ _ _ _ hs)
+  rcases fsStepSat_or_stall (SQ := NoIoErr Sio) hs with ⟨hs', hq⟩ | he
+  rotate_left
+  · exact .inr he
+  left
+  have hf := fsStepV_of_ne (by decide) hs'
   obtain ⟨hst, -, -⟩ := hf
   simp only [IsFsStep] at hst
   obtain ⟨t', c, sz', f, hv, hc, hk, hfl, -⟩ := hst
   have htt : t = t' := by injection hv with hv; exact extVal_inj hv
   subst htt
   rw [hc0] at hc; cases hc
-  have hz := noIoErr_step (Sio := Sio) hs (by simp only [IoCovers]; exact ⟨t, c0, rfl, hc0, hS _ _⟩)
+  have hz := (hq (by simp only [IoCovers]; exact ⟨t, c0, rfl, hc0, hS _ _⟩)).1
     ⟨Val (#(0 : w64)), (st.doneInflight t).setFile c0.ino (f.land c0 c0.hi c0.target),
       by simp only [IsFsStep]; exact ⟨t, c0, sz', f, rfl, hc0, hk, hfl, .inl ⟨htg, by trivial, by trivial⟩⟩,
       (rfl : Val (#(0 : w64)) = Val (#(0 : w64)))⟩
@@ -114,8 +122,9 @@ theorem wp_osFallocFinishW (t : Nat) (p : Ino) (tg : Nat) (m : OsMeta) (n : Nat)
       (fun (st : OsState) => ∃ c, st.proc.inflight !! t = some c ∧ c.kind = rsKind false tg ∧
         c.target = tg)
       (rsTok_inflight false t p tg m [] n) (· = #(0 : w64))
-      (fun h st g e' h' st' g' ⟨c, hc, hk, htc⟩ hs => fallocFinish_noErr (Sio := Sio) hi t c tg
-        h st g e' h' st' g' ⟨hc, hk, htc ▸ htg⟩ hs) _ $$ Ht
+      stallLoop (fun h st g e' h' st' g' ⟨c, hc, hk, htc⟩ hs => fallocFinish_noErr (Sio := Sio) hi t c tg
+        h st g e' h' st' g' ⟨hc, hk, htc ▸ htg⟩ hs) _ (wp_stallLoop _) _ _ $$ [Ht]
+    · iapply acc_self $$ Ht
     iintro Ht
     iapply wp_osFallocFinish t p tg m n hgrow hE $$ Hinv Ht
     iintro %e Hr %he

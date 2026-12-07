@@ -6,7 +6,7 @@ Lean-first (no Rocq counterpart).
 `KVWl`: the keys a cluster's writes may name and the longest value they may write, plain data. A cluster's is
 chosen at its allocation and pinned by `kvWlIs γk wl` (`InvRequest.lean`); the specs that depend on it take it as
 a binder `wl : Option KVWl` (`none`: no restriction) and state `⌜KVOp.inWO wl op⌝` of the operations they write.
-The KV invariant's `kvWork` keeps every committed entry's writes within the pinned workload (`kvWlOk`), so the KV
+The KV invariant's `kvWorkOff` keeps every committed entry's writes within the pinned workload (`kvWlOk`), so the KV
 model of the committed log is within it (`kvRaftOfOn_in`; `kvModel_in`, `InvRequest.lean`), and so is every state
 of it (`mvcc.stateAt_in`): the reply-size bounds of FIT (A) step 3 rest on it. The walk is `KVKeys.lean`'s, with
 `mvcc.ChIn` in place of `mvcc.ChPutsLe`.

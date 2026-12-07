@@ -19,7 +19,7 @@ namespace Perennial
 namespace EtcdGrove
 
 /-- **The lease table of the applied log** `A`, after the raft node's prefix: the auth-free
-model's (`kvTableOf`; the auth mode off's twin of `appliedTableM true`, until N2 merges them; until
+model's (`kvTableOf`; the auth mode off's twin of `appliedTableM`, until N2 merges them; until
 N1b-2, 2026-11-28, written `kvLeases γr.kv (γr.raft.pre ++ A)`, which was this). -/
 def appliedTable [GooseExts] (γr : ReadNames) (A : List EntryModel) : LeaseTable :=
   kvTableOf γr.kv.c0 γr.kv.ch0 [] (γr.raft.pre ++ A)

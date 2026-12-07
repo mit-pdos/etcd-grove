@@ -15,6 +15,7 @@ public import Spec.errors.IsCtxErr
 public import Spec.errors.IsStatusErr
 public import Proof.errors.CtxErr
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.SrvCtxWeak
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RevokeCtx
 
 @[expose] public section
 
@@ -131,6 +132,7 @@ theorem EtcdServer.PromoteMember.wp_proof
   intro s E ρ γr ctx cd tok id Pin Pm Qm Qin Qfw n
   wp_start as ⟨#Hq, #Hr, #Hprt, #Hau, #Hlb, #Hctx, #Hlib, #HtokC, HRD, HPin, HPm, #Hmay, #Hconf,
     #Hfw⟩
+  ihave #Hdis := isServerReadM_disabledGate ρ.kv.au s E γr $$ Hr
   -- `errors.IsCtxErr` takes `context`'s initialization (errors-is-axioms, 2026-11-22)
   ihave #Pctx : isPkgInit (PROP := IProp GF) pkg_id.context $$ []
   · iPkgInit
@@ -144,7 +146,7 @@ theorem EtcdServer.PromoteMember.wp_proof
   wp_auto
   wp_apply wp_with_defer as %defer defer
   (try wp_auto)
-  wp_apply (hPM s E ctx cd tok id Pin Pm (memChkAns Qm) (memCfgAns Qin) n) $$ [$HRD $HPin $HPm]
+  wp_apply (hPM s E ctx cd tok ρ.kv.au id Pin Pm (memChkAns Qm) (memCfgAns Qin) n) $$ [$HRD $HPin $HPm]
     as %sl %err ⟨HRD, Hout⟩
   · iframe #
     iunfold mvcc.txnCtx; iright; iexact Hctx

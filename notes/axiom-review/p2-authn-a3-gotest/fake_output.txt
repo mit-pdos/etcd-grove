@@ -1,0 +1,6 @@
+=== RUN   TestNewSucceedsOnFakeAuthNotEnabled
+{"level":"warn","ts":"2026-12-06T12:58:23.086641Z","logger":"etcd-client","caller":"v3@v3.0.0-20261205215301-a86c6b48653c/retry_interceptor.go:68","msg":"retrying of unary invoker failed","target":"etcd-endpoints://0x1/127.0.0.1:44301","peer":"Peer{Addr: '127.0.0.1:44301', LocalAddr: '127.0.0.1:52662', AuthInfo: 'insecure'}","method":"/etcdserverpb.Auth/Authenticate","attempt":0,"error":"rpc error: code = FailedPrecondition desc = etcdserver: authentication is not enabled"}
+    fake_test.go:66: New succeeded against a fake server answering ErrAuthNotEnabled: the df11a127bb entry is refuted
+--- PASS: TestNewSucceedsOnFakeAuthNotEnabled (0.01s)
+PASS
+ok  	a3review/fake	0.027s

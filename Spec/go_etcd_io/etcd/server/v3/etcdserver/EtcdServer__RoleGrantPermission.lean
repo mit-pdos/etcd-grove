@@ -32,11 +32,13 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 response type `*pb.AuthRoleGrantPermissionResponse` (`AuthEntry.lean`: the proposal path is proved for the KV requests
 only, `reqPropOk`), over the caller's `P` answering `Q`; the outcome `authEntryOut`: the applied
 response (typed) with `Q resp nil`, or `nil` and the error with `Q null err`. The admin check of
-this request is the apply layer's (`apply.adminPass`, for the header's principal). -/
+this request is the apply layer's (`apply.adminPass`, for the header's principal).
+Its own `unknownFields` read-only (`apply.ufRoIs`; F1's fix, 2026-12-06, `notes/specs-only/ledger.md`: `proto.MarshalIRR` copies them when the request is proposed; its nested messages' are its predicate's). -/
 abbrev EtcdServer.RoleGrantPermission.spec : Prop :=
   ∀ (s : Loc) (ctx : GoInterfaceOk) (r : Loc) (name : GoString) (w : Option auth.PermW) (P : IProp GF)
     (Q : Loc → GoInterface → IProp GF),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ apply.authRoleGrantPermissionIs r (name, w) ∗ P ∗
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ apply.authRoleGrantPermissionIs r (name, w) ∗
+      apply.ufRoIs etcdserverpb.AuthRoleGrantPermissionRequest r ∗ P ∗
       authRaftOk s ctx (irrRoleGrantPermission name w) etcdserverpb.AuthRoleGrantPermissionResponse.ty P Q }}
     (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"RoleGrantPermission"))
       (Val #(GoInterface.ok ctx))) (Val #r))

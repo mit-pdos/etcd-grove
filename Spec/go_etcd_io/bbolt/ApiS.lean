@@ -47,6 +47,18 @@ theorem nameHolds_new [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (h : NamesH)
   · ipureintro; exact hb
   iapply fileHoldsM_new $$ H
 
+/-- A name holding the database holds no directory. -/
+theorem nameHolds_notDir [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (h : NamesH) (b : GoString) (D : Data) :
+    nameHolds (GF := GF) h b D ⊢ nameHolds h b D ∗ ⌜∀ J, h.cur !! b ≠ some (.dir J)⌝ := by
+  unfold nameHolds
+  iintro (⟨%i, %hi, H⟩ | %hn)
+  · isplitl
+    · ileft; iexists i; iframe H; ipureintro; exact hi
+    · ipureintro; intro J hJ; rw [hi] at hJ; cases hJ
+  · isplitl
+    · iright; ipureintro; exact hn
+    · ipureintro; intro J hJ; rw [hn.1] at hJ; cases hJ
+
 end vocab
 
 end bbolt

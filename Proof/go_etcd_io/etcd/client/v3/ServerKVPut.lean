@@ -301,14 +301,14 @@ instance kvLeasedPutTodo_persistent (api : Loc) (E : apply.AEnv GF) (γr : ReadN
 quiet or model context with `ctxErrClient`): `putResult`. 2026-10-15 (unit T2): a put with no
 lease with the caller's update `kvAnyAu` (etcd's `Put` spec over the whole state), one with a
 lease by the premise `kvLeasedPutTodo`. -/
-theorem kv_put_result [HasExt reflectExt] (api : Loc) (addr : List GoString) (s : Loc) (E : apply.AEnv GF)
+theorem kv_put_result [HasExt reflectExt] (api : Loc) (addr : List GoString) (s : Loc) (E : apply.AEnv GF) (au : Bool)
     (γr : ReadNames) (cid mid : w64) (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF))
     (key val : GoString) (sl : GoSlice) (gs : List (OpFull → OpFull)) (op : TxnOp) (lo : w64)
     (pfx : GoString)
     (h : ¬ (opPutModel key val gs).putPanics ∧ txnOpOf (opPutModel key val gs) = some op ∧
       op.Under pfx ∧ (opPutModel key val gs).t = W64 2 ∧ opSizeOk (opPutModel key val gs))
     (hrb : receiptBound GF ≤ 2 ^ 62) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ isServerRead s E γr ∗
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ isServerReadM au s E γr ∗
         kvObjAt api addr ∗ kvRegs (srvsAt addr E γr cid mid) ∗
         ctxOk ci cd ∗ ctxErrClient ci cd ∗ optsAt sl gs ∗
         etcdReached (EM := v3rpc.etcdModelOfServer E γr false) lo ∗ kvAnyAu E γr ∗ kvLeasedPutTodo api E γr }}
@@ -326,10 +326,10 @@ theorem kv_put_result [HasExt reflectExt] (api : Loc) (addr : List GoString) (s 
     iapply Ht $$ [Hlt] HΦ
     iframe #
     iframe Hlt
-  ihave #Hinvs := srvKVInvs_of_read s E γr $$ Hsrd
+  ihave #Hinvs := srvKVInvs_of_readM au s E γr $$ Hsrd
   ihave %HNx := srvKVInvs_nx E γr $$ Hinvs
   imod (nx_of_reached E γr lo) $$ [$Hinvs $Hlo] with ⟨%lf, Hcl, %Hll⟩
-  ihave ⟨%F, #HF, %HF2⟩ := floor0_of_read s E γr $$ Hsrd
+  ihave ⟨%F, #HF, %HF2⟩ := floor0_of_readM au s E γr $$ Hsrd
   iunfold kvAnyAu at Hany
   imod Hany $$ %(KVOp.put (putWireOf (opPutModel key val gs))) %lf Hcl with #Hau
   -- (2026-10-19, D21 M6) a persistent update, its result persistent
@@ -371,14 +371,14 @@ theorem kv_put_result [HasExt reflectExt] (api : Loc) (addr : List GoString) (s 
 
 /-- **A real `*kv` meets the recipes' put contract** (`isEtcdPutKVTodo`) at the server's model:
 `kv.Put(context.TODO(), ...)` returns `putResult` (see the file header). Premises: the
-registration of etcd's `Put` at `addr`, the server's read side (`isServerRead`: the first
+registration of etcd's `Put` at `addr`, the server's read side (`isServerReadM`: the first
 floor and the KV invariants), the receipts' bound (`hrb`, since strict M1: a reply's log is
 small by its receipt), and that `errors.As` can take `*rpctypes.EtcdError` (`hAs`). -/
-theorem isEtcdPutKVTodo_of_kv [HasExt reflectExt] (api : Loc) (addr : List GoString) (s : Loc) (E : apply.AEnv GF)
+theorem isEtcdPutKVTodo_of_kv [HasExt reflectExt] (api : Loc) (addr : List GoString) (s : Loc) (E : apply.AEnv GF) (au : Bool)
     (γr : ReadNames) (cid mid : w64) (pfx : GoString)
     (hAs : errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty)
     (hrb : receiptBound GF ≤ 2 ^ 62) :
-    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ isServerRead s E γr ∗
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ isServerReadM au s E γr ∗
         kvObjAt api addr ∗ kvRegs (srvsAt addr E γr cid mid) ∗
         kvAnyAu E γr ∗ kvLeasedPutTodo api E γr ⊢
       isEtcdPutKVTodo (EM := v3rpc.etcdModelOfServer E γr false) (kvIfaceOf api) pfx := by
@@ -386,7 +386,7 @@ theorem isEtcdPutKVTodo_of_kv [HasExt reflectExt] (api : Loc) (addr : List GoStr
   unfold isEtcdPutKVTodo
   iintro !> %key %val %sl %gs %op %lo %Φ !> ⟨Hlt, #Hopts, #Hlo, %Hp⟩ HΦ
   imod (todo_ctx (GF := GF) hAs) with ⟨%cd, #Hctx, #Hce⟩
-  iapply (kv_put_result api addr s E γr cid mid todoCtxVal cd key val sl gs op lo pfx Hp hrb) $$ [Hlt]
+  iapply (kv_put_result api addr s E au γr cid mid todoCtxVal cd key val sl gs op lo pfx Hp hrb) $$ [Hlt]
   · (try iframe Hlt)
     iframe #
   iexact HΦ
@@ -492,7 +492,7 @@ theorem deleteResult_of_reply (E : apply.AEnv GF) (γw : ReadNames) (F : Log) (l
 
 /-- **`kv.Delete` on a `*kv` over a connection to etcd's server, in the clients' model** (at a
 quiet or model context with `ctxErrClient`): `deleteResult`. -/
-theorem kv_delete_result [HasExt reflectExt] (api : Loc) (addr : List GoString) (s : Loc) (E : apply.AEnv GF)
+theorem kv_delete_result [HasExt reflectExt] (api : Loc) (addr : List GoString) (s : Loc) (E : apply.AEnv GF) (au : Bool)
     (γr : ReadNames) (cid mid : w64) (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF))
     (key : GoString) (sl : GoSlice) (gs : List (OpFull → OpFull)) (lo : w64) (pfx : GoString)
     (h : ¬ opDeletePanics key gs ∧
@@ -500,7 +500,7 @@ theorem kv_delete_result [HasExt reflectExt] (api : Loc) (addr : List GoString) 
       (opDeleteModel key gs).t = W64 3 ∧
       opSizeOk (opDeleteModel key gs))
     (hrb : receiptBound GF ≤ 2 ^ 62) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ isServerRead s E γr ∗
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ isServerReadM au s E γr ∗
         kvObjAt api addr ∗ kvRegs (srvsAt addr E γr cid mid) ∗
         ctxOk ci cd ∗ ctxErrClient ci cd ∗ optsAt sl gs ∗
         etcdReached (EM := v3rpc.etcdModelOfServer E γr false) lo ∗ kvAnyAu E γr }}
@@ -510,10 +510,10 @@ theorem kv_delete_result [HasExt reflectExt] (api : Loc) (addr : List GoString) 
         deleteResult (EM := v3rpc.etcdModelOfServer E γr false) pfx lo (opDeleteModel key gs) err) }} := by
   obtain ⟨hpan, hu, ht, hsz⟩ := h
   iintro %Φ ⟨#Pc, Hlt, #Hsrd, #Hkv, #Hrpc, #Hctx, #Hce, #Hopts, #Hlo, #Hnp⟩ HΦ
-  ihave #Hinvs := srvKVInvs_of_read s E γr $$ Hsrd
+  ihave #Hinvs := srvKVInvs_of_readM au s E γr $$ Hsrd
   ihave %HNx := srvKVInvs_nx E γr $$ Hinvs
   imod (nx_of_reached E γr lo) $$ [$Hinvs $Hlo] with ⟨%lf, Hcl, %Hll⟩
-  ihave ⟨%F, #HF, %HF2⟩ := floor0_of_read s E γr $$ Hsrd
+  ihave ⟨%F, #HF, %HF2⟩ := floor0_of_readM au s E γr $$ Hsrd
   iunfold kvAnyAu at Hnp
   imod Hnp $$ %(KVOp.deleteRange (deleteWireOf (opDeleteModel key gs))) %lf Hcl with #Hau
   -- (2026-10-20, linkv-txn stage A) a persistent update, its result persistent
@@ -554,11 +554,11 @@ theorem kv_delete_result [HasExt reflectExt] (api : Loc) (addr : List GoString) 
 
 /-- **A real `*kv` meets the recipes' delete contract** (`isEtcdDeleteKVTodo`) at the server's
 model: `kv.Delete(context.TODO(), ...)` returns `deleteResult` (see the file header). -/
-theorem isEtcdDeleteKVTodo_of_kv [HasExt reflectExt] (api : Loc) (addr : List GoString) (s : Loc) (E : apply.AEnv GF)
+theorem isEtcdDeleteKVTodo_of_kv [HasExt reflectExt] (api : Loc) (addr : List GoString) (s : Loc) (E : apply.AEnv GF) (au : Bool)
     (γr : ReadNames) (cid mid : w64) (pfx : GoString)
     (hAs : errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty)
     (hrb : receiptBound GF ≤ 2 ^ 62) :
-    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ isServerRead s E γr ∗
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ isServerReadM au s E γr ∗
         kvObjAt api addr ∗ kvRegs (srvsAt addr E γr cid mid) ∗
         kvAnyAu E γr ⊢
       isEtcdDeleteKVTodo (EM := v3rpc.etcdModelOfServer E γr false) (kvIfaceOf api) pfx := by
@@ -567,7 +567,7 @@ theorem isEtcdDeleteKVTodo_of_kv [HasExt reflectExt] (api : Loc) (addr : List Go
   iintro !> %key %sl %gs %lo %Φ !> ⟨Hlt, #Hopts, #Hlo, %Hp⟩ HΦ
   imod (todo_ctx (GF := GF) hAs) with ⟨%cd, #Hctx, #Hce⟩
   -- (N1b-4) the recipes' contract still names the range end not `[0]`; the delete no longer needs it
-  iapply (kv_delete_result api addr s E γr cid mid todoCtxVal cd key sl gs lo pfx
+  iapply (kv_delete_result api addr s E au γr cid mid todoCtxVal cd key sl gs lo pfx
     ⟨Hp.1, Hp.2.1, Hp.2.2.2⟩ hrb) $$ [Hlt]
   · (try iframe Hlt)
     iframe #

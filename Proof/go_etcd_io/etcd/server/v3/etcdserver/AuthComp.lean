@@ -114,16 +114,15 @@ off, the store's field (`srvAuthApplyRes`); on, the base applier's auth layer an
 at `st` on the current backend. -/
 @[no_expose] def acRes (C : AuthC) (s : Loc) (E : apply.AEnv GF) (ua : GoInterface)
     (st : auth.AuthState) : IProp GF :=
-  match C with
-  | .off => srvAuthApplyRes s E
-  | .on _ => iprop(srvUberBase s ua E ∗ srvAuthApplyResB s E st)
+  -- (no-mode N3 m5a) one row in both arms: the server's (`kvAuthM`); an `off` component is never
+  -- a server's (`isServerM_off`)
+  iprop(srvUberBase s ua E ∗ srvAuthApplyResB s E st)
 
 /-- **The component's invariants** (persistent): nothing off; on, the store's history tied to the
 committed log and the uber-applier's latest-state contracts. -/
 @[no_expose] def acInv (C : AuthC) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) : IProp GF :=
-  match C with
-  | .off => iprop(True)
-  | .on _ => iprop(authHistTie E γr ∗ srvUberOn s)
+  -- (no-mode N3 m5a) one row in both arms (an `off` component is never a server's)
+  iprop(authHistTie E γr ∗ srvUberOn s)
 
 /-- **The rights to issue tokens at the consistent index `k`**: nothing off; on, the rights'
 authority below an index at most `k`. -/
@@ -208,7 +207,7 @@ theorem acBkts_rest (C : AuthC) (n : GoString) (h : acBkts C n) : n ∈ mvcc.res
 /-! ### Bridges to today's mode-indexed names (stage 2 rewrites with them, then deletes them) -/
 
 theorem kvAuthM_eq (C : AuthC) (s : Loc) (E : apply.AEnv GF) (ua : GoInterface)
-    (st : auth.AuthState) : kvAuthM C.isOn s E ua st = acRes C s E ua st := by
+    (st : auth.AuthState) : kvAuthM s E ua st = acRes C s E ua st := by
   cases C <;> rfl
 
 theorem srvTokRights_eq (C : AuthC) (E : apply.AEnv GF) (k : w64) (hC : E.authMode = C.mode) :
@@ -247,6 +246,10 @@ theorem acSnapKit_apply (C : AuthC) (ast : Loc) (RD : IProp GF) :
 
 /-! ### Opening, with auth on only (`srvEntryStep`'s on case; a departure until layer A) -/
 
+/-- (no-mode N3 m5a) The row is the server's in both arms. -/
+theorem acRes_any (C : AuthC) (s : Loc) (E : apply.AEnv GF) (ua : GoInterface) (st : auth.AuthState) :
+    acRes C s E ua st ⊣⊢ srvUberBase s ua E ∗ srvAuthApplyResB s E st := .rfl
+
 theorem acRes_on (C : AuthC) (γa : auth.AuthNames) (hM : C = .on γa) (s : Loc)
     (E : apply.AEnv GF) (ua : GoInterface) (st : auth.AuthState) :
     acRes C s E ua st ⊣⊢ srvUberBase s ua E ∗ srvAuthApplyResB s E st := by
@@ -268,13 +271,9 @@ theorem acTok_init (C : AuthC) (E : apply.AEnv GF) (k : w64) (hC : E.authMode = 
   rw [← srvTokRights_eq C E k hC]
   exact srvTokRights_init E k
 
-theorem acRes_off (s : Loc) (E : apply.AEnv GF) (ua : GoInterface) (st : auth.AuthState) :
-    srvAuthApplyRes s E ⊢ acRes .off s E ua st :=
-  .rfl
-
-theorem acInv_off (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
-    ⊢ acInv (GF := GF) .off s E γr := by
-  dsimp only [acInv, AuthC.mode, AuthC.isOn]; itrivial
+/-- (no-mode N3 m5a) The component's invariants, in either arm. -/
+theorem acInv_eq (C : AuthC) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
+    acInv (GF := GF) C s E γr ⊣⊢ authHistTie E γr ∗ srvUberOn s := .rfl
 
 /-- Off, the token rights are nothing (whatever the environment). -/
 theorem acTok_off (k : w64) : acTok (GF := GF) .off k = iprop(True) := by
@@ -423,13 +422,9 @@ theorem acRead_of_res (C : AuthC) (s : Loc) (E : apply.AEnv GF) (ua : GoInterfac
     acRes C s E ua st ⊢ acRead C s E := by
   cases C with
   | off =>
-    unfold acRes acRead srvAuthApplyRes srvAuthLb
-    iintro ⟨%stl, #Hf, -⟩
-    iexists (auth.authIface stl)
-    iframe Hf
-    rw [hC]
-    simp only [AuthC.mode, authStoreLbM]
-    itrivial
+    dsimp only [acRes, acRead]
+    iintro ⟨#Hb, -⟩
+    iapply srvAuthLb_of_uberBase s ua E $$ Hb
   | on γa =>
     dsimp only [acRes, acRead, AuthC.mode, AuthC.isOn]
     iintro ⟨#Hb, -⟩
@@ -444,15 +439,10 @@ theorem acRes_read (C : AuthC) (s : Loc) (E : apply.AEnv GF) (ua : GoInterface)
     acRes C s E ua st ⊢ acRes C s E ua st ∗ acRead C s E := by
   cases C with
   | off =>
-    unfold acRes acRead srvAuthApplyRes srvAuthLb
-    iintro ⟨%stl, #Hf, H⟩
-    isplitl
-    · iexists stl; iframe Hf; iexact H
-    iexists (auth.authIface stl)
-    iframe Hf
-    rw [hC]
-    simp only [AuthC.mode, authStoreLbM]
-    itrivial
+    dsimp only [acRes, acRead]
+    iintro ⟨#Hb, HR⟩
+    iframe Hb HR
+    iapply srvAuthLb_of_uberBase s ua E $$ Hb
   | on γa =>
     dsimp only [acRes, acRead, AuthC.mode, AuthC.isOn]
     iintro ⟨#Hb, HR⟩

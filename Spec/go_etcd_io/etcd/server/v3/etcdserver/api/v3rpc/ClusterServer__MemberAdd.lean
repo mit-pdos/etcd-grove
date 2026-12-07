@@ -42,14 +42,15 @@ covers; another request (a bad URL: `ErrGRPCMemberBadURLs`; `https`, a path, an 
 covered. -/
 abbrev v3rpc.ClusterServer.MemberAdd.spec : Prop :=
   ∀ (p s cl : Loc) (E : apply.AEnv GF) (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF))
-    (tok : Option GoString) (r : Loc) (dq : DFrac) (psl : GoSlice) (ps : List GoString)
+    (tok : Option GoString) (au : Bool) (r : Loc) (dq : DFrac) (psl : GoSlice) (ps : List GoString)
     (lrn : Bool) (Pin Pm : IProp GF) (Qm : GoInterface → IProp GF)
     (Qin : GoSlice → GoInterface → IProp GF) (n : Nat),
   ps ≠ [] → (∀ u ∈ ps, types.plainPeerURL u) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
       v3rpc.clusterServerIs p s cl ∗ v3rpc.clusterHdrOk s cl ∗ srvAuthAt s E ∗
       □ auth.authPubLbM E.authMode n ∗ mvcc.txnCtx ctx cd ∗ context.libCtxOk ctx ∗
-      □ (⌜E.authMode.isOn = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) ∗ E.RD ∗ Pin ∗ Pm ∗
+      □ (⌜au = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) ∗
+      □ (⌜au = false⌝ → ∀ i : Nat, auth.enabledVerdictFrom E.authMode i true ={⊤}=∗ False) ∗ E.RD ∗ Pin ∗ Pm ∗
       structFieldRef etcdserverpb.MemberAddRequest go!"PeerURLs" r ↦{dq} psl ∗ psl ↦*{dq} ps ∗
       structFieldRef etcdserverpb.MemberAddRequest go!"IsLearner" r ↦{dq} lrn ∗
       v3rpc.newMemberOk ∗

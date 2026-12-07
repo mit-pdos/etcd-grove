@@ -39,8 +39,9 @@ theorem v3rpc.ClusterServer.MemberUpdate.wp_proof
     (hM2P : v3rpc.membersToProtoMembers.spec (GF := GF) (hG := hG))
     (hTog : v3rpc.togRPCError.spec (GF := GF) (hG := hG)) :
     v3rpc.ClusterServer.MemberUpdate.spec (GF := GF) (hG := hG) := by
-  intro p s cl E ctx cd tok r dq id psl dp ps Pin Qin n
-  wp_start as ⟨#Hcs, #Hh, #Hau, #Hlb, #Hctx, #Hlib, #HtokC, HRD, HPin, Hrid, Hrpu, Hps, #Hconf⟩
+  intro p s cl E ctx cd tok au r dq id psl dp ps Pin Qin n
+  wp_start as ⟨#Hcs, #Hh, #Hau, #Hlb, #Hctx, #Hlib, #HtokA, #Hdis, HRD, HPin, Hrid, Hrpu, Hps, #Hconf⟩
+  ihave #HtokC := auth.tokGate_of_au au E.authMode (GoInterface.ok ctx) tok $$ [$HtokA $Hdis]
   ihave #Hcs' := Hcs
   iunfold v3rpc.clusterServerIs at Hcs'
   icases Hcs' with ⟨#Hcl, #Hsv⟩
@@ -48,7 +49,7 @@ theorem v3rpc.ClusterServer.MemberUpdate.wp_proof
   · iPkgInit
   ihave Hn := ownSlice_nil (V := GoString) (GF := GF) (DFrac.own 1)
   wp_auto
-  wp_apply (hUM s E ctx cd tok _ dp (DFrac.own 1) ps [] Pin (memCfgAns Qin) n)
+  wp_apply (hUM s E ctx cd tok au _ dp (DFrac.own 1) ps [] Pin (memCfgAns Qin) n)
     $$ [$HRD $HPin Hps Hn] as %sl %err ⟨HRD, Hsls, Hout⟩
   · iframe #
     iunfold memberSlices

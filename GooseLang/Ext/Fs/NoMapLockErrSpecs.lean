@@ -32,8 +32,9 @@ theorem noMapLockErr_step {Sio : IoSet} [hsat : FsStepSat (NoMapLockErr Sio)] {o
     {v : val} {h : GMap Loc (NonAtomic val)} {st : OsState} {g : Unit} {e' : Expr}
     {h' : GMap Loc (NonAtomic val)} {st' : OsState} {g' : Unit}
     (hs : S.step tf o v h st g e' h' st' g') (hc : MapLockCovers Sio o v st)
-    (hex : ∃ e'' st'', IsFsStep o v st e'' st'' ∧ MapLockOk o v e'') : MapLockOk o v e' :=
-  hsat.sat o v h st g e' h' st' g' hs hc hex
+    (hex : ∃ e'' st'', IsFsStep o v st e'' st'' ∧ MapLockOk o v e'')
+    (hn : ¬ StallOp o := by first | decide | (simp only [StallOp]; decide) | simp_all [StallOp]) : MapLockOk o v e' :=
+  hsat.sat o v h st g e' h' st' g' hs hn hc hex
 
 /-- Every step of `munmap` returns 0 when every inode is covered. -/
 theorem munmap_noErr {Sio : IoSet} [FsStepSat (NoMapLockErr Sio)] (hS : ∀ st i, Sio.ino st i)

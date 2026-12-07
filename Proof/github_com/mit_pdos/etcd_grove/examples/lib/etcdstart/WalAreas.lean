@@ -91,7 +91,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF]
 program's file system instances, at the WAL ghost state `W`, every inode in the no-I/O-error set (and,
 wal-fsfix2, the no-lock-error set), `dir` fitting. -/
 abbrev etcdWalArea (W : WalFs.WalGS GF) (hsat : Fs.FsStepSat (Fs.NoIoErr allIo))
-    (hsatL : Fs.FsStepSat (Fs.NoMapLockErr allIo)) (R : Fs.Roots)
+    (hsatL : Fs.FsStepSat (Fs.NoMapLockErr allIo)) (hsatM : Fs.FsStepSat (Fs.NoFileMax allIo)) (R : Fs.Roots)
     (j : Fs.Ino) (r dir : GoString) (hfits : Fs.DirFits dir) : WalA GF where
   ext := inferInstance
   semOk := inferInstance
@@ -101,6 +101,7 @@ abbrev etcdWalArea (W : WalFs.WalGS GF) (hsat : Fs.FsStepSat (Fs.NoIoErr allIo))
   sat := hsat
   satL := hsatL
   cov := fun _ _ => trivial
+  satM := ⟨hsatM⟩
   R := R
   jr := j
   r := r
@@ -125,6 +126,7 @@ roots among them), each data directory `d` of `Ds` (a member's, `memberDataDir`)
 `walAreaFresh (srvWalDirOf d)` and (2026-11-19) its `dataAreaFresh d`. -/
 theorem walAreasFresh_boot [go.BasicIntoValInj] (hPre : AbsDiskGpreS GF)
     (hsat : Fs.FsStepSat (Fs.NoIoErr allIo)) (hsatL : Fs.FsStepSat (Fs.NoMapLockErr allIo))
+    (hsatM : Fs.FsStepSat (Fs.NoFileMax allIo))
     (R : Fs.Roots) (V : Fs.Hist) (hV : V.2 = [])
     (hR : Fs.RootsOk R) (hrb : ReceiptBoundLe GF (2 ^ 62)) :
     ∀ (Ds : List GoString) (Js : List Fs.Ino) (M : GMap GoString Unit), Ds.Nodup →
@@ -229,7 +231,7 @@ theorem walAreasFresh_boot [go.BasicIntoValInj] (hPre : AbsDiskGpreS GF)
     iapply BigSepL.bigSepL_cons.2
     iframe Hrest
     unfold memberAreasFresh0
-    iexists etcdWalArea W hsat hsatL R j (walAreaOf d) (srvWalDirOf d) (hF d List.mem_cons_self)
+    iexists etcdWalArea W hsat hsatL hsatM R j (walAreaOf d) (srvWalDirOf d) (hF d List.mem_cons_self)
     isplitr
     · ipureintro; exact hrj
     isplitl [Hres Hu Hc Hsp Hpd Hown HIq]
@@ -263,6 +265,7 @@ invariant of the mapped cells and the tree's shared view, `osShared`) follows fr
 directory's `walAreaFresh` and (2026-11-19) `dataAreaFresh`. -/
 theorem wp_walAreas [go.BasicIntoValInj] (hPre : AbsDiskGpreS GF)
     (hsat : Fs.FsStepSat (Fs.NoIoErr allIo)) (hsatL : Fs.FsStepSat (Fs.NoMapLockErr allIo))
+    (hsatM : Fs.FsStepSat (Fs.NoFileMax allIo))
     (st : Fs.OsState) (hfs : Fs.FsInit st)
     (Ds : List GoString) (hDs : Ds.Nodup) (hW : etcdWalAreasInit st Ds)
     (hF : ∀ d ∈ Ds, Fs.DirFits (srvWalDirOf d))
@@ -297,7 +300,7 @@ theorem wp_walAreas [go.BasicIntoValInj] (hPre : AbsDiskGpreS GF)
       | cons c cs => simp [joinPath] at hrc
     rw [GMap.lookup_delete_ne _ hne]
     exact Fs.permMap_lookup st.fs.roots _ (.inr ⟨j, hrj⟩)
-  imod walAreasFresh_boot hPre hsat hsatL st.fs.roots (st.fs.treeDur, []) rfl hR hrb Ds
+  imod walAreasFresh_boot hPre hsat hsatL hsatM st.fs.roots (st.fs.treeDur, []) rfl hR hrb Ds
     ((GMap.toList (Fs.Hist.now (st.fs.treeDur, []))).map (·.1)) (GMap.delete [] (Fs.permMap st.fs.roots))
     hDs (fun d hd => (hW d hd).1) hF
     (fun d hd => by

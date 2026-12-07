@@ -138,7 +138,7 @@ theorem authErrVarIs_not_leaseNotFound (err : GoInterface) (e : GoInterfaceOk) :
   ihave #Hall := EtcdGrove.errVarApart_cells go_etcd_io.etcd.server.v3.lease.ErrLeaseNotFound
     go!"lease not found" go_etcd_io.etcd.server.v3.auth.authErrMsgs
     (go_etcd_io.etcd.server.v3.auth.authErrMsgs_ne_of _ (by decide)) $$ CLNF AUC
-  ihave #Hap2 := Hall $$ %g %Hg.1
+  ihave #Hap2 := Hall $$ %g %(authErrVarNames_sub Hg.1)
   iunfold errVarApart at Hap2
   icases Hap2 with ⟨%e2, %e3, #H2, #H3, %Hne⟩
   icombine He H2 gives %h2

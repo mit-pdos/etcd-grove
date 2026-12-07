@@ -6,6 +6,7 @@ module
 public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.watchableStore__notify
 public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.watchableStore__addVictim
 public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.watcher__send
+public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.WatchBatchCap
 public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.newWatcherBatch
 public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.watcherGroup__delete
 
@@ -791,7 +792,11 @@ theorem memberRes_final (γ : WsNames) (σ : WsState) (ilog : Log) (pend : List 
           · rw [if_neg h] at hnb; exact Option.some.inj hnb
         have hBn : B.evs ≠ [] := by
           rw [hBeq]; intro h0; simp only at h0; rw [if_pos h0] at hnb; cases hnb
-        refine ⟨⟨fun h => by rw [hBeq] at h; exact absurd rfl h, fun ev hev => ?_⟩, hBn⟩
+        have hBcap : (api.evRevs B.evs).length ≤ api.watchBatchMax := by
+          rw [hBeq]; dsimp only; rw [← hN]
+          exact Nat.le_trans (evRevs_const_le_one _ _ (watchEvents_next_modRev ilog pend hne r0))
+            (by unfold api.watchBatchMax; omega)
+        refine ⟨⟨fun h => by rw [hBeq] at h; exact absurd rfl h, fun ev hev => ?_, hBcap⟩, hBn⟩
         have hlo' := Hlo (List.ne_nil_of_mem hev)
         rw [hBeq] at hev
         have hm := watchEvents_next_modRev ilog pend hne r0 ev (by rw [hN]; exact hev)
@@ -888,7 +893,12 @@ theorem memberRes_final (γ : WsNames) (σ : WsState) (ilog : Log) (pend : List 
           rw [h, watchEvents_cmp hcmp.symm r HLb (Or.inl (by simp; omega)),
             watchEvents_append (ilog ++ [pend]) r (show γw.lo ≤ N by omega)
               (show N ≤ N + 1 by omega), hwE, List.append_nil])
-          (fun hn => ⟨fun hne => by have := hn.1 hne; omega, hn.2⟩) $$ HLe
+          (fun hn => ⟨fun hne => by have := hn.1 hne; omega, hn.2.1, by
+            have h2 := hn.2.2
+            rw [hdN, watchEvents_cmp hcmp.symm r HLb (Or.inl (by simp; omega))] at h2
+            rw [watchEvents_append (ilog ++ [pend]) r (show γw.lo ≤ N by omega)
+              (show N ≤ N + 1 by omega), hwE, List.append_nil]
+            exact h2⟩) $$ HLe
       · have hd : d = γw.lo := by omega
         rw [show max γw.lo (N + 1) = γw.lo by omega, ← hd]
         iexact Hwf
@@ -1073,8 +1083,14 @@ theorem mvcc.watchableStore.notify.wp_proof
           exact (mvcc.watchEvents_append _ _ (by omega) (by omega)).symm)
         (fun hn => ⟨fun _ => by omega, fun ev hev => by
           rcases List.mem_append.1 hev with h | h
-          · exact hn.2 ev h
-          · rw [hB] at h; exact HposN r' _ _ ev h⟩) $$ HLe
+          · exact hn.2.1 ev h
+          · rw [hB] at h; exact HposN r' _ _ ev h, by
+          have h2 := hn.2.2
+          rw [hdN, mvcc.watchEvents_cmp hcmp.symm r' HLb (Or.inl (by simp; omega))] at h2
+          rw [hB]
+          dsimp only
+          rw [mvcc.watchEvents_append (ilog ++ [pend]) r' (show γw.lo ≤ N by omega) (show N ≤ N + 1 by omega)]
+          exact h2.append (List.Sublist.refl _)⟩) $$ HLe
     subst hB
     iunfold mvcc.ownEventBatch at HB
     icases HB with ⟨%sl, %ps, Heb, Hsl, Hcap, %Hlen, HevB⟩
@@ -1114,7 +1130,8 @@ theorem mvcc.watchableStore.notify.wp_proof
       isplitr
       · ileft; ipureintro; rfl
       ipureintro
-      refine ⟨Hlen, rfl, fun _ => rfl, ?_, ?_⟩
+      refine ⟨Hlen, rfl, fun _ => rfl, ?_, ?_,
+        Nat.le_trans (mvcc.evRevs_const_le_one _ _ hmod) (by unfold mvcc.api.watchBatchMax; omega)⟩
       · intro ev hev; rw [hmod ev hev]; exact Int.le_refl _
       · intro _ ev hev; rw [hmod ev hev]
         have : sint.Z (W64 (N : Int) : w64) = N := by word

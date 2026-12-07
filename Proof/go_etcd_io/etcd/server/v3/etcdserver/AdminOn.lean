@@ -279,10 +279,11 @@ theorem authRaftOk_on (hRR : EtcdServer.raftRequest.spec (GF := GF) (hG := hG))
   iunfold adminPreOn at HP
   icases HP with ⟨#Hpkg, #Hsrv, Hrd, Hard, Hcred, #Hctx, #Hlib, #HtokC, #Hspc, #Hst, #HF, #Hhh⟩
   ihave %hon := isServerReqM_authOn true s E ρ $$ Hsrv
+  ihave %hau := isServerReqM_au true s E ρ $$ Hsrv
   ihave #HtokR : □ (⌜true = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) $$ []
   · iintro !> -; iapply HtokC; ipureintro; first | rfl | exact hon
   have hRR := hRR s E ρ
-  rw [hon] at hRR
+  rw [hau] at hRR
   ihave Hperm : reqPropOkM true ρ.raft ρ.kv (hdrBoundM true s E tok) rq
       (adminQh ρ.kv rq Qa) $$ []
   · iapply reqPropOkM_true_admin (GF := GF) ρ.raft ρ.kv _ rq Qa ha hna
@@ -335,9 +336,9 @@ theorem authRaftOk_on (hRR : EtcdServer.raftRequest.spec (GF := GF) (hG := hG))
     iright
     isplitr
     · ipureintro; exact Hne
-    icases Hfail with (⟨%hm, %rq', %Hwire, Herr, -⟩ | ⟨-, Hdep⟩)
+    icases Hfail with (⟨%hm, %rq', %Hwire, Herr, -⟩ | ⟨-, HpF0, Hdep, -⟩)
     · ileft; iexists hm, rq'; rw [hon]; iframe Herr; ipureintro; exact Hwire
-    · iright; iexact Hdep
+    · iright; iframe HpF0 Hdep
 
 end lemmas
 

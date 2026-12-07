@@ -106,7 +106,8 @@ theorem osOutFd_nonneg (fd : w64) : osOutFd (L := L) fd ⊢ ⌜0 ≤ fd.toInt⌝
 continuation also gets and gives back `ofdCtx`). -/
 theorem wp_fs_stepO (o : String) (v : val) (Φ : val → IProp GF) (hv : v.isPanic = false)
     (hE : ↑osN ⊆ E) (hl : ¬ LockOp o := by simp [LockOp])
-    (hM : o ≠ "Mmap" := by decide) :
+    (hM : o ≠ "Mmap" := by decide)
+    (hn : ¬ StallOp o := by first | decide | (simp only [StallOp]; decide) | simp_all [StallOp]) :
     ⊢ osInv (L := L) -∗
       (∀ st Γb Γm Γf Γt h, osWorld st Γb Γm Γf Γt h -∗ treeCtx (gooseOsGS (L := L)) st -∗
           ofdCtx (gooseOsGS (L := L)) st ={E \ ↑osN, ∅}=∗
@@ -139,7 +140,7 @@ theorem wp_fs_stepO (o : String) (v : val) (Φ : val → IProp GF) (hv : v.isPan
       (fun _ _ _ _ _ h1 h2 => mapsTo_unique Hwc.1 h1 h2) (Or.inl Hst)
   inext
   iintro %e' %h' %σ' %g' %Hst -
-  have Hst := fsStepV_of_ne hM (FsSemOk.step_sub _ _ _ _ _ _ _ _ _ Hst)
+  have Hst := fsStepV_of_ne hM (FsSemOk.step_sub _ _ _ _ _ _ _ _ _ Hst hn)
     (by rintro rfl; obtain ⟨_, _, _, hx, -, -⟩ := Hex; simp [IsFsStep] at hx)
   imod Hcont $$ %e' %h' %σ' %Hst with ⟨%Γb', %Γm', %Γf', %Γt', Hw, Hn, Hof, Hwp⟩
   unfold osWorld

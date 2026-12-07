@@ -450,18 +450,28 @@ theorem wp_osPWriteFinish_g (t : Nat) (p : Ino) (off : Nat) (data : List w8) (n 
   icases (csOwnG_busy _ _ _ (by simp)).1 $$ Hown with ⟨Hv, Hb1, %Hwf⟩
   obtain ⟨hl, hab, hfb, hfz⟩ := Hwf
   dsimp only at hl hab hfb hfz
-  iapply (wp_atomic (E2 := (⊤ : CoPset) \ ↑N))
+  iapply wp_osPWriteFinishK true t p off data m (cfRange m bs off data.length) n hN $$ Hos
+  iintro Hnc
   imod hacc ⊤ _ (show ↑N ⊆ (⊤ : CoPset) from CoPset.subseteq_top) $$ Hinv Hv with ⟨Hr, %Hok', Hclose⟩
   have hcut : m.cut = none := Hok'.2
   dsimp only [invResS, metaRes]
   icases Hr with ⟨Ht, Hb2⟩
   unfold pwTok
   icases Ht with ⟨Ht, %hpw⟩
-  obtain ⟨hgap, hd, hxl⟩ := hpw
+  obtain ⟨hgap, hd, hxl⟩ := id hpw
   have hlo : cfLo m off = off := Nat.min_eq_left hgap
   imodintro
-  iapply wp_osPWriteFinishK true t p off data m (cfRange m bs off data.length) n hN $$ Hos [Ht]
-  · unfold pwTok; iframe; ipureintro; exact ⟨hgap, hd, hxl⟩
+  iframe Hnc
+  isplitl [Ht]
+  · iframe Ht; ipureintro; exact hpw
+  isplit
+  · -- the stall: the invariant closed again, unchanged
+    iintro Ht
+    imod Hclose $$ %(⟨m, bs, fa, fb, .write t off data n⟩ : CSt) %Hok' [Ht Hb2] with -
+    · dsimp only [invResS, metaRes]; isplitl [Ht]
+      · iexact Ht
+      · iexact Hb2
+    imodintro; itrivial
   iintro %k %e %zs %hke %hzt %- Hm Hrg Hc
   have hk := hke.1
   icases (osMeta_halves _ _).1 $$ Hm with ⟨Hm1, Hm2⟩
@@ -694,13 +704,23 @@ theorem wp_osFtruncateFinish_g (t : Nat) (p : Ino) (sz n : Nat) (N : Namespace)
   obtain ⟨hl, hab, hfb, hgrow⟩ := Hwf
   dsimp only at hl hab hfb hgrow
   have hmin : min m.size sz = m.size := Nat.min_eq_left hgrow
-  iapply (wp_atomic (E2 := (⊤ : CoPset) \ ↑N))
+  iapply wp_osFtruncateFinishK false t p sz m [] n (fun h => by cases h) hN $$ Hos
+  iintro Hnc
   imod hacc ⊤ _ (show ↑N ⊆ (⊤ : CoPset) from CoPset.subseteq_top) $$ Hinv Hv with ⟨Hr, %Hok', Hclose⟩
   have hcut : m.cut = none := Hok'.2
   icases (show invResS (L := L) (some (p, ⟨m, bs, fa, fb, .trunc t sz n⟩)) ⊢ rsTok (L := L) true t p sz m [] n ∗
     invBytes (L := L) p ⟨m, bs, fa, fb, .trunc t sz n⟩ from .rfl) $$ Hr with ⟨Ht, Hb2⟩
   imodintro
-  iapply wp_osFtruncateFinish t p sz m [] n hN $$ Hos Ht
+  iframe Hnc Ht
+  isplit
+  · -- the stall: the invariant closed again, unchanged
+    iintro Ht
+    imod Hclose $$ %(⟨m, bs, fa, fb, .trunc t sz n⟩ : CSt) %Hok' [Ht Hb2] with -
+    · iapply (show rsTok (L := L) true t p sz m [] n ∗ invBytes (L := L) p ⟨m, bs, fa, fb, .trunc t sz n⟩ ⊢
+        invResS (L := L) (some (p, ⟨m, bs, fa, fb, .trunc t sz n⟩)) from .rfl)
+      iframe
+    imodintro; itrivial
+  rw [rsDoneK_false, rsUndoneK_false]
   iintro %e Hres
   -- the two outcomes, as states
   have hG : ∀ (Q : IProp GF), (csGrownOwnG (L := L) Tok p m bs fa fb sz n -∗ Q) ⊢

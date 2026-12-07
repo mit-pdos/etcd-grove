@@ -161,18 +161,19 @@ theorem findKey_lease_zero {s : List EtcdKv} (hs : mvcc.LeaseZero s) (k : GoStri
 
 mutual
 /-- **Without `w.keys.length ≤ w.writesMax`, a server's run of operations within the shape attaches no lease**
-(at a state whose key-values carry none). -/
-theorem srvOps_noLease {w : KVWl} (hb : ¬ w.keys.length ≤ w.writesMax) (s0 : List EtcdKv) (r : w64) :
+(at a state whose key-values carry none). Named `…W`: `KVModelRestore.lean` declares `srvOps_noLease`, and the two
+modules are imported together (W4, 2026-12-06). -/
+theorem srvOps_noLeaseW {w : KVWl} (hb : ¬ w.keys.length ≤ w.writesMax) (s0 : List EtcdKv) (r : w64) :
     ∀ (ops : List TxnOp) (s : List EtcdKv), mvcc.LeaseZero s → TxnOps.inW w ops →
       ChNoLease (txn.srvOps s0 r s ops).1
   | [], s, _, _ => by simp [txn.srvOps_nil, ChNoLease]
   | op :: ops, s, hs, hp => by
     rw [txn.srvOps_cons]
-    have h1 := srvOp_noLease hb s0 r op s hs hp.1
-    exact chNoLease_append h1 (srvOps_noLease hb s0 r ops _ (hs.applyChanges r _ h1) hp.2)
+    have h1 := srvOp_noLeaseW hb s0 r op s hs hp.1
+    exact chNoLease_append h1 (srvOps_noLeaseW hb s0 r ops _ (hs.applyChanges r _ h1) hp.2)
 
-/-- One operation's (`srvOps_noLease`). -/
-theorem srvOp_noLease {w : KVWl} (hb : ¬ w.keys.length ≤ w.writesMax) (s0 : List EtcdKv) (r : w64) :
+/-- One operation's (`srvOps_noLeaseW`). -/
+theorem srvOp_noLeaseW {w : KVWl} (hb : ¬ w.keys.length ≤ w.writesMax) (s0 : List EtcdKv) (r : w64) :
     ∀ (op : TxnOp) (s : List EtcdKv), mvcc.LeaseZero s → TxnOp.inW w op →
       ChNoLease (txn.srvOp s0 r s op).1
   | .get o, s, _, _ => by simp [txn.srvOp, ChNoLease]
@@ -208,8 +209,8 @@ theorem srvOp_noLease {w : KVWl} (hb : ¬ w.keys.length ≤ w.writesMax) (s0 : L
   | .txn cs ts es, s, hs, hp => by
     rw [txn.srvOp_txn]
     split
-    · exact srvOps_noLease hb s0 r ts s hs hp.1
-    · exact srvOps_noLease hb s0 r es s hs hp.2
+    · exact srvOps_noLeaseW hb s0 r ts s hs hp.1
+    · exact srvOps_noLeaseW hb s0 r es s hs hp.2
 end
 
 /-- **A log's leased puts within the shape**: `w.keys.length ≤ w.writesMax` (what every put attaching a lease
@@ -290,8 +291,8 @@ theorem backendLog_revs (w : KVWl) (lt : LeaseTable) (rq : apply.IRRModel) (log 
               (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_trans hin.2.2 (Nat.le_max_right _ _)))
         · unfold txn.srvRunTxn TxnModel.branch
           split
-          · exact srvOps_noLease hb _ _ _ _ (hlz hb) hin.1
-          · exact srvOps_noLease hb _ _ _ _ (hlz hb) hin.2.1
+          · exact srvOps_noLeaseW hb _ _ _ _ (hlz hb) hin.1
+          · exact srvOps_noLeaseW hb _ _ _ _ (hlz hb) hin.2.1
       · exact ⟨hr, hle⟩
     · exact ⟨hr, hle⟩
   · split

@@ -88,17 +88,17 @@ abbrev EtcdServer.Txn.spec : Prop :=
     (Q : KVState → IProp GF) (Qr : List EntryModel → IProp GF) (ot : Option Loc) (te : Bool)
     (F : mvcc.Log) (n : Nat),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-      isServerReqM E.authOn s E ρ ∗ isServerReadM E.authOn s E γr ∗
+      isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗
       srvLeadTimeReader s ∗ idCred ρ.ids 1 ∗
       srvRdCall s E γr c ∗ context.isContext ctx cd ∗ context.libCtxOk ctx ∗
-      □ (⌜E.authOn = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) ∗ trace.spanCtxOk ctx ∗ traceutil.ctxTraceIs ctx ot ∗
-      traceutil.ownTraceOpt ot te ∗ txn.txnRequestIs r t ∗
+      □ (⌜ρ.kv.au = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) ∗ trace.spanCtxOk ctx ∗ traceutil.ctxTraceIs ctx ot ∗
+      traceutil.ownTraceOpt ot te ∗ txn.txnRequestIsU r t ∗
       ⌜txn.txnReadonly t = true → txn.txnGetsOk t ∧ E.authMode ≠ .any⌝ ∗
       ⌜txn.txnReadonly t = false → apply.txnDepthOk t⌝ ∗ srvApi.kvLogLb E.γs F ∗
       (if txn.txnReadonly t then
-         iprop(srvAuthLb s E ∗ auth.authPubLbM E.authMode n ∗ kvDep γr.kv Qr (kvStM E.authOn γr.kv))
-       else iprop(kvWlIsM E.authOn ρ.kv wl ∗ ⌜KVOp.inWO wl (.txn t)⌝ ∗
-         txnPermitM E.authOn ρ.raft ρ.kv (hdrBoundM E.authOn s E tok) t Q)) }}
+         iprop(srvAuthLb s E ∗ auth.authPubLbM E.authMode n ∗ kvDep γr.kv Qr (kvStM ρ.kv.au γr.kv))
+       else iprop(kvWlIsM ρ.kv.au ρ.kv wl ∗ ⌜KVOp.inWO wl (.txn t)⌝ ∗
+         txnPermitM ρ.kv.au ρ.raft ρ.kv (hdrBoundM ρ.kv.au s E tok) t Q)) }}
     (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"Txn"))
       (Val #(GoInterface.ok ctx))) (Val #r))
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
@@ -107,20 +107,20 @@ abbrev EtcdServer.Txn.spec : Prop :=
         iprop(idCred ρ.ids 1 ∗
           ((⌜err = GoInterface.nil ∧ resp ≠ null⌝ ∗
               (∃ (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (m : Nat), ⌜n ≤ m⌝ ∗
-                txnClassFrom E.authMode m info t ∗ infoBoundM E.authOn s E tok info ∗
+                txnClassFrom E.authMode m info t ∗ infoBoundM ρ.kv.au s E tok info ∗
                 auth.authPubLbM E.authMode m ∗
                 (if txn.txnSerializable t then iprop(True) else authFloorAt E.authMode γr c m)) ∗
-              txnReadOkM E.authOn E γr c F t Qr resp) ∨
+              txnReadOkM E γr c F t Qr resp) ∨
            (⌜err ≠ GoInterface.nil⌝ ∗ applyErrIs err ∗
               txnWhyOut s E.authMode n tok t err ∗ txnRoErrIs err)))
       else
         iprop((⌜err = GoInterface.nil ∧ resp ≠ null⌝ ∗ txnAppliedOk E ρ.rd F t Q resp ∗
-            □ (⌜E.authOn = true⌝ → ∃ (tw : txn.TxnModelW) (hm : apply.HeaderModel) (L : List EntryModel),
+            □ (⌜ρ.kv.au = true⌝ → ∃ (tw : txn.TxnModelW) (hm : apply.HeaderModel) (L : List EntryModel),
               ⌜tw.toModel = t ∧ grantedAt ρ.kv (apply.withHeader (irrTxn tw) hm) L⌝ ∗
-              hdrBoundM E.authOn s E tok hm ∗
-              pubAfterM E.authOn E ρ (apply.withHeader (irrTxn tw) hm) L)) ∨
+              hdrBoundM ρ.kv.au s E tok hm ∗
+              pubAfterM ρ.kv.au E ρ (apply.withHeader (irrTxn tw) hm) L)) ∨
           (⌜resp = null ∧ err ≠ GoInterface.nil⌝ ∗ applyErrIs err ∗
-            txnErrOkM E.authOn s E ρ tok F t Q err)) }}
+            txnErrOkM ρ.kv.au s E ρ tok F t Q err)) }}
 
 end spec
 

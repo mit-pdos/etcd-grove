@@ -56,10 +56,10 @@ exclude a WAL or bbolt file, or any other, reaching that limit: no `pwrite` at o
 only fail, not after), and no `flock`/`mmap`/`munmap` error (`NoMapLockErr`); the crash conditions
 (`etcdCQ`) are vacuous: the machine does not crash. **The Iris assumptions `Hprem₁`/`Hprem₂`** (the
 clusters' `bootstrap` contracts) are triples of the program logic, and stay stated over the semantics
-the triples are proved in, the file extension restricted by the same conditions (`etcdNetExtsSemantics`,
+the triples are proved in, the file extension restricted by the same conditions, with the proof-only stall (`etcdNetExtsStall`,
 `letI` in their types): a triple over the restricted semantics and one over the real semantics are
 different facts, and the proof uses the former, as before 2026-12-04. So this statement alone keeps the
-restricted semantics (`Fs.fsSemWithS etcdSQ etcdCQ`) in the definitions it is written in, through these
+restricted semantics (`etcdFsSemStall`) in the definitions it is written in, through these
 two hypotheses only.
 
 **The `fips140` setting** (an assumption on the machines' initial state, the plain line before the
@@ -83,6 +83,7 @@ module
 public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.all.TopLevelDefs
 public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.MainDefs
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.WalAreasInit
+public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.EnvTransfer
 public import Robustness.Statement
 
 @[expose] public section
@@ -138,12 +139,12 @@ def k8s_robust_single_process.spec : Prop :=
     (HDs : dataDirsAbsent (k8sProgram k₁ clients ops watchers wops n₁ k₂ n₂)
       (k8sProgDirs k₁ k₂))
     -- (Iris, over the semantics the program logic's triples are proved in: the file extension restricted
-    -- by the environment assumptions, `etcdNetExtsSemantics`; see the file header)
+    -- by the environment assumptions, with the proof-only stall, `etcdNetExtsStall`; see the file header)
     (Hprem₁ : ∀ n : Nat, n + 1 ≤ 2 ^ 48 → ∀ hG : HeapGS .hasLC k8sGF,
-      letI := etcdNetExtsSemantics;
+      letI := etcdNetExtsStall;
       ⊢ k8s_etcd3N.premises (GF := k8sGF) (hG := k8sHeapAt hG lctx) (uint.nat k₁) n ids ps ctxs boot)
     (Hprem₂ : ∀ n : Nat, n + 1 ≤ 2 ^ 48 → ∀ hG : HeapGS .hasLC k8sGF,
-      letI := etcdNetExtsSemantics;
+      letI := etcdNetExtsStall;
       ⊢ k8s_compactorN.premises (GF := k8sGF) (hG := k8sHeapAt hG lctx) (uint.nat k₂) n ids' ps'
           ctxs' boot')
     (σ : state) (g : GlobalState) (Hfs : Fs.FsInit (extLocal Fs.fsExt σ.world))

@@ -5,6 +5,7 @@ module
 
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__MemberList
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__requireAuthInfo
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RevokeCtx
 
 @[expose] public section
 
@@ -32,8 +33,9 @@ theorem EtcdServer.MemberList.wp_proof
     EtcdServer.MemberList.spec (GF := GF) (hG := hG) := by
   intro s E ρ γr ctx cd tok r lin dq c g Q n
   wp_start as ⟨#Hq, #Hr, #Hlb, #Hctx, #Hlib, #HtokC, HRD, Hlin, Hrr, #Hc, #HsQ, #HdQ⟩
+  ihave #Hdis := isServerReadM_disabledGate ρ.kv.au s E γr $$ Hr
   ihave #Hau : srvAuthAt s E $$ []
-  · iapply (srvAuthAt_of_viewsM E.authOn s E ρ γr); iframe #
+  · iapply (srvAuthAt_of_viewsM ρ.kv.au s E ρ γr); iframe #
   ihave #Hr' := Hr
   iunfold isServerReadM at Hr'
   icases Hr' with ⟨%vr, Hr'⟩
@@ -53,7 +55,7 @@ theorem EtcdServer.MemberList.wp_proof
   (try wp_auto)
   cases lin
   · (try wp_auto)
-    wp_apply (hReq s E ctx cd n tok) $$ [$HRD] as %err ⟨HRD, #HoutC, -, -⟩
+    wp_apply (hReq s E ctx cd n tok ρ.kv.au) $$ [$HRD] as %err ⟨HRD, #HoutC, -, -⟩
     · iframe #
     ihave #Hout := authedOut_of_C _ _ _ _ _ $$ HoutC
     iunfold authedOut at Hout
@@ -112,7 +114,7 @@ theorem EtcdServer.MemberList.wp_proof
     · (try wp_auto)
       ihave Hri' : (readIndexOk γr c ∗ readServed γr c g) $$ [Hri]
       · iapply Hri; ipureintro; rfl
-      wp_apply (hReq s E ctx cd n tok) $$ [$HRD] as %err2 ⟨HRD, #HoutC, -, -⟩
+      wp_apply (hReq s E ctx cd n tok ρ.kv.au) $$ [$HRD] as %err2 ⟨HRD, #HoutC, -, -⟩
       · iframe #
       ihave #Hout := authedOut_of_C _ _ _ _ _ $$ HoutC
       iunfold authedOut at Hout

@@ -152,7 +152,7 @@ theorem MainPartition.wp_proof
   have hrb : receiptBound GF ≤ 2 ^ 62 := by omega
   have htb : threadBound GF ≤ 2 ^ 30 := by omega
   ihave ⟨-, #Hrd0⟩ := k8s_etcd3N.regs_lookup ms ws 0 sv0 w0 hsv0 hw0 $$ Hwregs
-  ihave #Hinvs := srvKVInvs_of_read w0.1 sv0.E sv0.γr $$ Hrd0
+  ihave #Hinvs := EtcdGrove.client.srvKVInvs_of_readM _ w0.1 sv0.E sv0.γr $$ Hrd0
   iunfold srvKVInvs at Hinvs
   icases Hinvs with ⟨#Hkvi, -⟩
   -- the example's invariant, at the cluster's start store (no key)

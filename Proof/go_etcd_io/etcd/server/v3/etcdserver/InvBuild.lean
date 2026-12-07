@@ -75,11 +75,12 @@ def envAgree (E E' : apply.AEnv GF) : Prop :=
 base chain with auth disabled and no alarm, no compaction yet (`-1`). -/
 def bootKV : apply.ApplyKV := ⟨[[], []], apply.alarmChain false false false, -1⟩
 
-/-- **The start with auth on or off** (the auth plan's E2i, 2026-10-26): the base chain's auth
-layer enabled when `on` (`NewServer.specM`); `bootKV` is its mode off (`bootKVOf_false`). -/
-def bootKVOf (on : Bool) : apply.ApplyKV := ⟨[[], []], apply.alarmChain on false false, -1⟩
-
-theorem bootKVOf_false : bootKVOf false = bootKV := rfl
+/-- **The start of a server's apply thread** (the auth plan's E2i, 2026-10-26; no-mode N3 m5a,
+2026-12-06): `bootKV` with the base chain's auth layer on, the layer of every built server (each at
+`.on γa`; with the deployment's auth off, `KVNames.au = false`, the store stays disabled,
+`noAuthEnable`). Until then `bootKVOf on`, at the mode `on`, whose argument
+was `true` at every use once every server was at `.on γa`. -/
+def bootKVOn : apply.ApplyKV := ⟨[[], []], apply.alarmChain true false false, -1⟩
 
 /-- The bootstrap log as the server's entries. -/
 def bootEntries (bootLog : List EntryM) : List EntryModel := bootLog.map EntryModel.ofM
@@ -261,7 +262,7 @@ log where the size clauses hold, `rqShape`), and every entry's id is claimed und
 generator (`batchWaitOk`): what the raft contract's `E.C` asks beyond the KV invariant
 (`rnEnvOk_of_cluster`). A premise of `NewServer.spec` until D19c (2026-10-18, D13c); since then
 proved (`clusterWorkloadOk_of`, `BuildGap.lean`) from the KV invariant, which keeps every
-committed entry's shape and id claim (`kvWork`), and the reserved id `0` (`idNoZero`); at an
+committed entry's shape and id claim (`kvWorkOff`), and the reserved id `0` (`idNoZero`); at an
 update, as it opens the KV invariant. Until D19c's move (2026-10-18) it asked the apply premises
 themselves over every run from `x₀` at the consistent index `c₀` (`entriesOk`), whose size
 clauses were the residual premise `clusterLogBound`; the apply thread now checks those at the log
@@ -281,11 +282,11 @@ instance clusterWorkloadOk_persistent (ρ : ReqNames) (E : apply.AEnv GF) :
 /-- `srvFieldsBuilt` (D22 receiver epochs, S7a, 2026-10-23: the same; until then `srvFieldsBuilt`
 had the uber-applier, `srvUberApplyAddr`, `applierFor`, a KV row of `srvBuildGap`). -/
 def srvFieldsBuiltNA (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM : MetaCI → IProp GF)
-    (E : apply.AEnv GF) (v : SrvFields) : IProp GF :=
+    (E : apply.AEnv GF) (au : Bool) (v : SrvFields) : IProp GF :=
   iprop(srvLgAddr s ↦□ v.lg ∗ zapLoggerOk v.lg ∗
       ⌜E.Pk = (fun _ => batchLockInv γ TM) ∧ v.hook = #E.f ∧ E.f ≠ func.nil⌝ ∗ ⌜srvEnvOk s γ ci E v.cluster⌝ ∗
       hookSpec γ ci cl TM v.hook ∗
-      srvLessorAddr s ↦□ v.lessor ∗ lessorOk E.lg E.authMode.isOn v.lessor ∗
+      srvLessorAddr s ↦□ v.lessor ∗ lessorOk E.lg au v.lessor ∗
       srvFirstCommitAddr s ↦□ v.firstCommit ∗ srvAlarmStoreAddr s ↦□ v.alarmStore ∗
       srvClusterAddr s ↦□ v.cluster ∗ membership.isRaftCluster v.cluster ∗
       srvQuotaAddr s ↦□ v.quota ∗
@@ -295,8 +296,8 @@ def srvFieldsBuiltNA (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM :
       isNotifier v.firstCommit ∗ isAlarmStore v.alarmStore ∗ srvBeHooked s γ ci cl E)
 
 instance srvFieldsBuiltNA_persistent (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster)
-    (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (v : SrvFields) :
-    Persistent (srvFieldsBuiltNA s γ ci cl TM E v) := by
+    (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (au : Bool) (v : SrvFields) :
+    Persistent (srvFieldsBuiltNA s γ ci cl TM E au v) := by
   unfold srvFieldsBuiltNA; infer_instance
 
 /-- `srvReadBuilt` without the KV rows (`srvKVAddr` and the store's handle: `srvBuildGap`). -/
@@ -339,7 +340,7 @@ def srvBuilt (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
     (b : GoInterface) (ai₀ c₀ : w64) (x₀ : apply.ApplyKV) (N : Nat)
     (LW : IProp GF := rnWalTokL γn (srvRAddr s)) : IProp GF :=
   iprop("#Hci" ∷ isServerCI s γ ci γr.raft.raft.cl ∗
-    "#Hfb" ∷ (∃ v : SrvFields, srvFieldsBuiltNA s γ ci γr.raft.raft.cl TM E v) ∗
+    "#Hfb" ∷ (∃ v : SrvFields, srvFieldsBuiltNA s γ ci γr.raft.raft.cl TM E γr.kv.au v) ∗
     "#Hreqb" ∷ (∃ v : ReqFields, srvReqBuilt s E ρ v) ∗
     "#Hrdb" ∷ (∃ v : ReadFields, srvReadBuiltNK s E v) ∗
     "#Hrunb" ∷ (∃ v : RunFields, srvRunBuilt s v) ∗
@@ -347,7 +348,7 @@ def srvBuilt (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
     "Hcrun" ∷ (∃ c : GoInterface, srvCompactorAddr s ↦□ c ∗ compactorRun s E c) ∗
     "#Hsab" ∷ srvApplyAllBuilt s γr ∗
     "#Hai" ∷ srvAppliedInv s E γr ∗
-    "#Hkvi" ∷ srvKVInvs E γr ∗
+    "#Hkvi" ∷ srvKVInvsOff E γr ∗
     "#Hti" ∷ inv srvN (∃ t : w64, sync.atomic.ownUint64 (srvTermAddr s) (DFrac.own 1) t) ∗
     "#Hci'" ∷ srvCommittedInv s γr ∗
     "#Hrn" ∷ isRaftNode Er γn (srvRAddr s) ∗

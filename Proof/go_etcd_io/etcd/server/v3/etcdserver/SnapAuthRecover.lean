@@ -506,7 +506,7 @@ abbrev authRecoverOn.spec : Prop :=
       authBeOn ast dO.be ∗ authApplyResB (.on γa) ast sa dO PkO fO RD ∗
       auth.authInv ast R (.on γa) ∗ authSchemaSnap γa R ∗ ⌜RD = auth.authRd ast R (.on γa)⌝ ∗
       authHistTie E γr ∗ srvRLogLb γr.raft A' ∗
-      -- (review R1's F2) the image's committed log a mode-on log (`kvInvOn`'s), whose admin entries
+      -- (review R1's F2) the image's committed log a mode-on log (`kvInv`'s), whose admin entries
       -- are bounded (`adminKindOk`)
       ⌜A <+: A' ∧ sa = kvAuth γr.kv A ∧ A'.length < 2 ^ 61 ∧ plainLogOn γr.kv.lm A'⌝ ∗
       ⌜lg ≠ null⌝ ∗ ablOn abl dn.be lg ∗
@@ -549,7 +549,7 @@ theorem authRecoverOn_glue (hRec : auth.authStore.Recover.spec (GF := GF) (hG :=
   iunfold auth.authOwnFu at Hfu
   icases Hfu with ⟨Hown, Hfu⟩
   iunfold authInstallPre at Hins
-  icases Hins with ⟨#Hlife, -, #Hsteps, -⟩
+  icases Hins with ⟨#Hlife, -, #Hsteps, -, #Hcinv⟩
   iunfold auth.authWHeld at HTh
   icases HTh with ⟨HT, Hbk0⟩
   -- the tie's half: the history a prefix of the image's, the cap at it
@@ -661,7 +661,7 @@ theorem authRecoverOn_glue (hRec : auth.authStore.Recover.spec (GF := GF) (hG :=
   · iunfold authStepsAny at Hsteps
     iapply Hsteps
   isplitr
-  · iunfold authInstallPre; iframe Hlife' HwH Hsteps HLend
+  · iunfold authInstallPre; iframe Hlife' HwH Hsteps HLend Hcinv
   iunfold auth.authRd; iframe Hrd1 Hrd2 Hrd3 HR
 
 end glue
@@ -711,12 +711,9 @@ def snapAuthImgM (M : auth.AuthMode) (γr : ReadNames) (P : backend.BParams) (D 
 premise): the image's rest buckets, the lessor's and the alarm store's aside (the lease bucket
 the records', `imageLeasesAt`; the alarm bucket empty); with auth on, all but the auth ones (the rest model does not model the admin writes:
 its auth buckets stay `authBoot`). -/
-def snapRestImgM (on : Bool) (γr : ReadNames) (P : backend.BParams) (D : backend.Data)
+def snapRestImgM (γr : ReadNames) (P : backend.BParams) (D : backend.Data)
     (A' : List EntryModel) : Prop :=
-  match on with
-  | false => (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A')).bk =
-      <[go!"alarm" := ∅]> (<[go!"lease" := ∅]> (backend.rbData P D))
-  | true => ∀ n, ¬ auth.authBkts n →
+  ∀ n, ¬ auth.authBkts n →
       (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A')).bk.lookup n =
       (<[go!"alarm" := ∅]> (<[go!"lease" := ∅]> (backend.rbData P D))).lookup n
 

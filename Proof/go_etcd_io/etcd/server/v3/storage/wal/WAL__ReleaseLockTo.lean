@@ -6,7 +6,7 @@ over the locks reads each lock's file name (`walLockNamed`: `Name()`, `filepath.
 (all non-tail locks, `walLockH`); the reslice `w.locks[smaller:]` keeps the tail last
 (`ownSlice_slice_with_cap`). Over a share of the handle since wal-link L1a (2026-11-17, `notes/wal-link-scope.md`
 §8): after the lock the share gives the handle (`walOpenWS_acquire`, `walHdl_open`), which goes back before
-the unlock (`walOpenWS_release`, `walHdl_close`: the tail's stream untouched, its room kept). The former
+the unlock (`walOpenWS_release`, `walHdl_close`: the tail's stream untouched, its step guarantee kept). The former
 `specNoErr`'s proof; the former `spec` is its corollary `specR` (`spec_R`). Lean-first.
 -/
 module
@@ -67,7 +67,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReleaseLockTo.wp_proof
   imod walOpenWS_acquire Sio P Mr w dir γ q $$ [Hw Hlocked Hlc1] with ⟨-, Hheld, Hh⟩
   · iframe Hw Hlocked Hlc1
   imodintro
-  icases walHdl_open Sio P Mr w dir γ.inc $$ Hh with ⟨%h, Hh, %hD, %hmd, Hr, %hroom, %hinc⟩
+  icases walHdl_open Sio P Mr w dir γ.inc $$ Hh with ⟨%h, Hh, %hD, %hmd, Hr, %hsat, %hinc⟩
   iunfold walHandleIn at Hh
   icases Hh with ⟨%lg, %df, %sp, %e, %fp, %lt, %f, %mds, %locks, %lfs, %fd, %dfd, %name, %dnm, %j,
     %rc, Hlg, #Hzap, Hdir, Hdf, Hdff, Hmd, #Hmds, Hsp, #Hst, Hdec, Hrc, Hns, #Hmu', Henti, Hsnapi,
@@ -268,7 +268,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReleaseLockTo.wp_proof
       Hsnapi He Henc Hlocks Hls Hcap Hfp Hpipe Hopen Hf Hfdo Hoff Htk Hm Hbs Hv Hcl Hpd Hperm Hdfd Hout Hnf
       Htf HlksI] with ⟨Hw, Hlocked⟩
     · iframe Hpers Hheld
-      iapply walHdl_close Sio P Mr w dir h hD hmd hroom _ hinc
+      iapply walHdl_close Sio P Mr w dir h hD hmd hsat _ hinc
       iframe Hr
       iunfold walHandleIn
       iexists lg, df, sp, e, fp, lt, f, mds, locks, lfs, fd, dfd, name, dnm, j, rc
@@ -411,7 +411,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReleaseLockTo.wp_proof
     Hsnapi He Henc Hlocks Hls Hcap Hfp Hpipe Hopen Hf Hfdo Hoff Htk Hm Hbs Hv Hcl Hpd Hperm Hdfd Hout Hnf
     Htf HlksI] with ⟨Hw, Hlocked⟩
   · iframe Hpers Hheld
-    iapply walHdl_close Sio P Mr w dir h hD hmd hroom _ hinc
+    iapply walHdl_close Sio P Mr w dir h hD hmd hsat _ hinc
     iframe Hr
     iunfold walHandleIn
     iexists lg, df, sp, e, fp, lt, f, mds, slice.slice locks Loc sm' locks.len,

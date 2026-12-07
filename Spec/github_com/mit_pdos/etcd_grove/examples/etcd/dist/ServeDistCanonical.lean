@@ -42,7 +42,7 @@ variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 lease mode `.none`, so the tie `γl = Γ.ls mid` is required only at `Γ.auth = true ∨ Γ.kv.lm ≠ .none`. It rests on:
 `kvCongr` keeps `lm` (the view's lease mode is the member's, `kvCongr ρ.rd.kv Γ.kv`); `lease.bootCfg` forces
 `lm = m` (the construction's lease mode is the view's); `etcdSvcRest` (since #84 part 2 AO3 only an auth-on view's
-`LeaseTimeToLive` and `Authenticate`) has no law, and the defined auth-on entries (`etcdSvcOn`) read `Γ.ls mid`/
+`LeaseTimeToLive`; `Authenticate` too until (a3), 2026-12-06) has no law, and the defined auth-on entries (`etcdSvcOn`) read `Γ.ls mid`/
 `Γ.au mid` only at `Γ.auth = true`, where the tie is required; and no client view or share that
 reads `Γ.ls` is ungated. A change that breaks any of these (a lease axiom at `.none`, mode-agnostic lease axioms,
 `kvCongr` dropping `lm`, a law for `etcdSvcRest`, an auth-on entry read at `Γ.auth = false`, an ungated reader of `Γ.ls`) re-reviews this gate.
@@ -52,8 +52,8 @@ reads `Γ.ls` is ungated. A change that breaks any of these (a lease axiom at `.
 
 Open (AR-6's S4, about the approved `Serve_dist` as much as this draft): mixed clusters, where an auth-off and an
 auth-on member share raft names. If one could be built, an auth-on member's committed `AuthEnable` would falsify the
-auth-off member's never-refusing KV entries in real etcd; AR-6 believes `kvInv` and `kvInvOn` cannot both hold over
-one raft log's ghost state (unverified). -/
+auth-off member's never-refusing KV entries in real etcd; AR-6 believes the merged `kvInv` cannot hold at both
+auth settings (`au = false` and `au = true`) over one raft log's ghost state (unverified). -/
 abbrev Serve_dist.specCanon : Prop :=
   ∀ [ThreadBoundLe GF (2 ^ 28)] [ReceiptBoundLe GF (2 ^ 48)]
     [π : NetProtoGS] (s : Loc) (a : GoString) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF)

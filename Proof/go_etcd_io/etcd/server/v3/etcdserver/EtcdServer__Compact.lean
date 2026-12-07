@@ -237,10 +237,10 @@ theorem EtcdServer.Compact.wp_proof
   intro s E ρ ctx cd p r Hr1
   haveI := Hp.1
   wp_start as ⟨#Hsrv, #Hsrd, Hlt, Hlr, Hrd, Hmr, #Hcred, #Hctx, #Hlib, #Hspc, #Htrc, #Hlb, Hreq⟩
-  ihave ⟨%logS, #Hc0, %HlogS⟩ := isServerReadM_log0 E.authOn s E ρ.rd $$ Hsrd
+  ihave ⟨%logS, #Hc0, %HlogS⟩ := isServerReadM_log0 ρ.kv.au s E ρ.rd $$ Hsrd
   -- the store invariant (the readers' view's KV invariants, either mode), for `s.kv.Rev()`
-  ihave #Hkvi := isServerReadM_kvInvs E.authOn s E ρ.rd $$ Hsrd
-  ihave ⟨#HkS, %Hew⟩ := srvKVInvsM_kvStoreInv E.authOn s E ρ.rd $$ Hkvi
+  ihave #Hkvi := isServerReadM_kvInvs ρ.kv.au s E ρ.rd $$ Hsrd
+  ihave ⟨#HkS, %Hew⟩ := srvKVInvsM_kvStoreInv s E ρ.rd $$ Hkvi
   haveI := Hew.1
   haveI := Hew.2.1
   haveI := Hew.2.2.1
@@ -252,9 +252,15 @@ theorem EtcdServer.Compact.wp_proof
   · iapply isPkgInit_access $$ Hpkg
   icases Hinit with ⟨-, ⟨-, -, -, ⟨%tr, #Htr⟩, -⟩, -⟩
   iunfold compactReqIs at Hreq
-  icases Hreq with ⟨%rv, Hreq, %Hrv⟩
+  icases Hreq with ⟨%rv, Hreq, %Hrv, %cdu, %cuu, Hcu⟩
   ihave ⟨Hreq, %Hpnn⟩ := typedPointsto_not_null_dup _ _ _ $$ Hreq
   iStructNamed Hreq
+  -- its unknown fields, read-only from here on (`proto.MarshalIRR` reads them; F1's fix)
+  ipersist unknownFields
+  imod ownSlice_persist _ _ _ $$ Hcu with #Hcu
+  ihave #Hcuf := apply.ufRoIs_of_cells go_etcd_io.etcd.api.v3.etcdserverpb.CompactionRequest _ _ _ $$ [unknownFields Hcu]
+  · iframe unknownFields Hcu
+  iclear unknownFields
   ihave #Ppb : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb $$ []
   · iPkgInit
   ihave #Pattr : isPkgInit (PROP := IProp GF) pkg_id.go_opentelemetry_io.otel.«attribute» $$ []
@@ -358,27 +364,37 @@ theorem EtcdServer.Compact.wp_proof
   ipersist ClusterMemberAttrSet
   ipersist DowngradeInfoSet
   ipersist DowngradeVersionTest
+  ipersist unknownFields
+  ihave #Hpu0 := apply.ufRoIs_of_eq_nil go_etcd_io.etcd.api.v3.etcdserverpb.InternalRaftRequest _ _ rfl $$ unknownFields
   ihave #HirrNo : irrNoHdrIs «$a1_ptr» (irrCompaction rv.Revision') $$ []
   · iunfold irrNoHdrIs
-    simp only [irrCompaction, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.downgradeVersionTestIs, apply.presentUfIs, apply.irrField,
-      apply.compactionIs, apply.compactionPhysIs]
     isplitr
-    · ipureintro; exact Hirrn
-    isplitr
-    · have h0 : (W64 0 : w64) = 0 := by decide
-      rw [h0]; iexact ID
-    repeat (isplitr; · iexists _; iframe #; try (ipureintro; simp))
-    -- the compaction: the caller's request, at its revision
-    isplitr
-    · iexists p
+    · simp only [irrCompaction, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.downgradeVersionTestIs, apply.presentUfIs, apply.irrField,
+        apply.compactionIs, apply.compactionPhysIs]
       isplitr
-      · iexact Compaction
+      · ipureintro; exact Hirrn
       isplitr
-      · isplitr
-        · ipureintro; exact Hpnn
-        · iexact Revision
-      iexists rv.Physical'
-      iexact Physical
+      · have h0 : (W64 0 : w64) = 0 := by decide
+        rw [h0]; iexact ID
+      repeat (isplitr; · iexists _; iframe #; try (ipureintro; simp))
+      -- the compaction: the caller's request, at its revision
+      isplitr
+      · iexists p
+        isplitr
+        · iexact Compaction
+        isplitr
+        · isplitr
+          · ipureintro; exact Hpnn
+          · iexact Revision
+        iexists rv.Physical'
+        iexact Physical
+      repeat (isplitr; · iexists _; iframe #; try (ipureintro; simp))
+      iexists _; iframe #; try (ipureintro; simp)
+    -- every `unknownFields` (F1's fix): the request's own, then each field's
+    iunfold apply.irrUfNoHdrIs
+    simp only [irrCompaction, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.downgradeVersionTestIs, apply.presentUfIs, apply.irrField, apply.compactionIs, apply.compactionPhysIs]
+    isplitr
+    · iexact Hpu0
     repeat (isplitr; · iexists _; iframe #; try (ipureintro; simp))
     iexists _; iframe #; try (ipureintro; simp)
   (try wp_auto)
@@ -401,11 +417,11 @@ theorem EtcdServer.Compact.wp_proof
   iunfold metadata.incomingCtxOk at Hin
   icases Hin with ⟨%md, #Hmd⟩
   ihave #Htok := auth.ctxToken_of_ctxInMD ctx2 md $$ Hmd
-  ihave #HtokM : □ (⌜E.authOn = true⌝ → auth.ctxToken (GoInterface.ok ctx2) (auth.mdTokenOf md)) $$ []
+  ihave #HtokM : □ (⌜ρ.kv.au = true⌝ → auth.ctxToken (GoInterface.ok ctx2) (auth.mdTokenOf md)) $$ []
   · iintro !> %_; iexact Htok
-  ihave Hprop : reqPropOkM E.authOn ρ.raft ρ.kv (hdrBoundM true s E (auth.mdTokenOf md))
+  ihave Hprop : reqPropOkM ρ.kv.au ρ.raft ρ.kv (hdrBoundM true s E (auth.mdTokenOf md))
       (irrCompaction rv.Revision') (fun _ _ => iprop(True)) $$ []
-  · cases E.authOn
+  · cases ρ.kv.au
     · iunfold reqPropOkM
       isplitl
       · iexists (fun _ => iprop(True))
@@ -444,7 +460,7 @@ theorem EtcdServer.Compact.wp_proof
   icases Hres with (⟨%Herr, %hm, %rq', %Hw, Htrr0, %L, -, Hres0, -⟩ | ⟨⟨%Hrn, %Hne⟩, #HaE, -⟩)
   · -- proposed: the apply thread's result, with its trace
     subst Herr
-    ihave Hcr := compactResultIs_ofM E.authOn E ρ (irrCompaction rv.Revision') rq' hm [] res L hcp Hw
+    ihave Hcr := compactResultIs_ofM ρ.kv.au E ρ (irrCompaction rv.Revision') rq' hm [] res L hcp Hw
       $$ [$Htrr0 $Hres0]
     iunfold compactResultIs at Hcr
     icases Hcr with ⟨%Hresnn, %av, #Hav, Htrr, Hbr⟩

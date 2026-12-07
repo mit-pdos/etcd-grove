@@ -41,7 +41,8 @@ or none, and metadata meeting `outTokOkS`; the handler's refusal path is `isWatc
 process: `watchon-dist.md` F5, `f9-auth-combined-review.md` D1), which the member's watch handler meets as in
 its in-process proof (`watchUp`; with auth off, since #84 part 2 W (c), 2026-12-05, at the table's defined entry
 `etcdWatchSvc Γ.kv mid`: each response the handler's `watchDn` at its own watch server and facts, which
-`watchSrvAtV` binds to `mid`, auth mode `off` and `Γ.kv`'s history and compaction permits, with its certified logs
+`watchSrvAtV` binds to `mid`, the member's auth mode `.on γa` (no-mode N3 m5a: every member runs its auth store, kept
+disabled with the deployment's setting `ρ.kv.au = false`; until then auth mode `off`) and `Γ.kv`'s history and compaction permits, with its certified logs
 persistent, what the member's `srvKVFacts` at KV names `kvSame` to `Γ.kv` and `srvWOk` give: `srvKVFacts_fire`,
 `srvKVFacts_cmp`, `srvWOk`'s persistence law;
 `notes/axiom-review/p2-watch-c.md`), and raw writes, which establish no protocol (grpc-go closes a connection
@@ -59,8 +60,9 @@ it is `mid` (`memberUpL`'s id), so every call meets the spec the member's handle
 entry (`grpcServesEnt`) means the member's KV handler, through etcd's unary chain, meets `grpcRunNRMd`: no error
 it returns has a description among `refusalDescs`. True of etcd at the pin (`etcd_noRefusal`'s argument):
 * the three auth refusals (`togRPCError`'s `ErrUserEmpty`, `ErrInvalidAuthToken`, `ErrAuthOldRevision`) come
-  only from checks that return them with authentication enabled. The member's auth store starts disabled
-  (`memberUpL`: `E.authOn = false`) and stays so: enabling it is an `AuthEnable` call, an Auth entry of the
+  only from checks that return them with authentication enabled. The member's auth store (at `.on γa`) starts
+  disabled (`memberUpL`: the deployment's setting `ρ.kv.au = false`, whose KV invariant keeps `noAdminAbove` (hence `noAuthEnable`); until
+  no-mode N3 m5a, `E.authOn = false`) and stays so: enabling it is an `AuthEnable` call, an Auth entry of the
   table, which an auth-off view does not have (`none` since #84 part 2 W (c), 2026-12-05; before, `etcdSvcRest`'s,
   with no law: either way no proof calls it);
 * the learner refusal (`interceptor.go:54`, under `IsMemberExist(MemberID()) && IsLearner()`): the member is a

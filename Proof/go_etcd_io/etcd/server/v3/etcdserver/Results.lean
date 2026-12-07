@@ -32,7 +32,7 @@ applied index's waiters triggered at the new applied index, under raft's no-snap
 `applied_log_at` (each `setAppliedIndex` publishes the KV log after its entry as the log applied
 through that index, `appliedLogAt`, which agrees; since unit C2a, 2026-10-14, the log is deposited
 ahead, `applied_predeposit`, before the entry's result reaches its proposer, and the applied logs
-grow with the index, `appliedMono`); with `range_linearizable`, a linearizable read
+grow with the index, `appliedMono`); with `EtcdServer.Range.spec`, a linearizable read
 at the committed index `c` returns the state of a log extending the one applied through some
 index `ci₀ ≥ c`, and that log is exactly the apply thread's after the entry `ci₀`. The read
 loop's contracts are met by the server's objects: `read_server` (`isReadServer` for `*EtcdServer`)
@@ -54,6 +54,8 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ModeSpecs
 public import Proof.go_etcd_io.etcd.server.v3.auth.TokenKeeperRun
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AuthBound
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.Link
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NewServer
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NewServerR
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__Authenticate
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.Results
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.WarnLendLinked
@@ -220,12 +222,12 @@ then the batch took `winNoMergedSendR` over a borrowed `T` and `srvSnapBagN`. -/
 theorem applyAll_model [HasExt reflectExt] : EtcdServer.applyAll.spec (GF := GF) (hG := hG) :=
   EtcdServer.wp_applyAll
 
-/-- **The applied logs** (the apply-side half of `range_linearizable`'s log; the request path's
+/-- **The applied logs** (the apply-side half of a linearizable read's log, `EtcdServer.Range.spec`; the request path's
 unit 4b): `setAppliedIndex` (linked), right after the entry at index `v'` with mvcc's certificate
 of the KV log `L`, publishes `L` as the log applied through `v'` (`appliedLogAt γr v' L`; deposited
 ahead since unit C2a, 2026-10-14, `srvAppliedPre`, `applied_predeposit`); `apply`
 (linked) does it for every entry, so its result's index has the KV's log after the batch; and the
-log applied through an index is unique. Together with `range_linearizable`: a linearizable read at
+log applied through an index is unique. Together with `EtcdServer.Range.spec`: a linearizable read at
 the committed index `c` returns the state of a log extending the one applied through some index
 `ci₀ ≥ c`, and that log is exactly the apply thread's after the entry at `ci₀`. (R2d'a swap batch 3,
 2026-11-06) `apply.spec` is the restart form (`apply.specAt (· ≠ .any)`: the applied index `g` the
@@ -240,17 +242,18 @@ theorem applied_log_at [HasExt reflectExt] :
   ⟨EtcdServer.wp_setAppliedIndex, EtcdServer.wp_apply, appliedLogAt_agree⟩
 
 /-- **`*EtcdServer` meets the read loop's `server` contract** (`isReadServer`, the request path's
-unit 4b; its nine methods linked): from the server's facts (`isServerReq`, `isServerRead`), with
+unit 4b; its nine methods linked): from the server's views at the deployment's auth setting `au`
+(`isServerReqM`, `isServerReadM`; no-mode N3 m5a: until then the auth-off views), with
 the caller's resource `srvReadLR s` (the logger's and the two notifiers' reader slots) and the id
 resource `idCred ρ.ids 1` (the id budget; since R7b the id's `NextRequestID` also mints raft's
 fresh read-context token and read credit from the server's mint, at the read names `ρ.rd = γr`). -/
-theorem read_server (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
+theorem read_server (au : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
     (hρ : ρ.rd = γr) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-        isServerReq s E ρ ∗ isServerRead s E γr ⊢
+        isServerReqM au s E ρ ∗ isServerReadM au s E γr ⊢
       isReadServer (interface.mkOk (go.GoType.PointerType EtcdServer.ty) #s) γr (srvReadLR s)
         (idCred ρ.ids 1) :=
-  isReadServer_of_server EtcdServer.wp_ApplyWait EtcdServer.wp_Done EtcdServer.wp_Stopping
+  isReadServer_of_serverM au EtcdServer.wp_ApplyWait EtcdServer.wp_Done EtcdServer.wp_Stopping
     EtcdServer.wp_LeaderChanged EtcdServer.wp_FirstCommitInTermNotify EtcdServer.wp_NextRequestID
     EtcdServer.wp_RequestTimeout EtcdServer.wp_AppliedIndex EtcdServer.wp_Logger s E ρ γr hρ
 
@@ -472,110 +475,6 @@ theorem put_applied : EtcdServer.Put.spec (GF := GF) (hG := hG) :=
 theorem deleteRange_applied : EtcdServer.DeleteRange.spec (GF := GF) (hG := hG) :=
   EtcdServer.wp_DeleteRange
 
-/-- **`request_delivered`** (the request path's unit 4d; linked `applyEntryNormal` at a known
-registration): the apply thread, applying the normal entry `m` whose data decode to the request
-`rq` with id `id`, where `id` was registered with the consumer token `t` (`waitRegd`, what the
-proposer's `Register` returned), applies it in full (`out.waived = false`: neither skipped as
-side-effect-free nor its ranges skipped, `SkipRangeExecution`) unless that registration is gone
-(`waitGone`: a `Trigger(id, _)` took it out of the registry before the apply thread's
-`IsRegistered`, the proposer's own `Trigger(id, nil)` on giving up, or a `Trigger` with a result
-from an earlier application of the same id). With `request_handoff`: a proposer still waiting
-(its consumer token unspent) receives the result of its entry's full application, unless its
-context ended first. Since 2026-10-14 (unit C2a), with the apply thread's applied-index resources
-at `v = m.index - 1` (`srvAppliedOwn`, the log `appliedLogAt γr v x.log`) and the entry committed
-(`committedAtLeast γr m.index`): the KV log after the entry is deposited ahead as the log applied
-through `m.index` (`srvAppliedPre`), the witness the result carries. (D22 S8d, 2026-10-26: with
-`v3`, the state loaded, `stLoaded γ st = st`, as `apply`'s `ConsistentIndex` leaves it:
-`applyEntryNormal`'s premise, `notes/decisions.md`.) (2026-11-02, the cluster-rows stage, the
-user's approval: the voters members of the rest state at `A`, `srvMemCover`, which `dispatch`'s
-`restReqOk` needs of a member attributes request; the apply loop's `srvApRes` holds it.) -/
-theorem request_delivered (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
-    (E : apply.AEnv GF) (ρ : ReqNames) (b : GoInterface) (e : Loc) (m : EntryModel)
-    (st : ApplyState) (v3 : Bool) (x : apply.ApplyKV) (γr : ReadNames) (rq : apply.IRRModel)
-    (id : w64) (t : GName) (v : w64) (A : List EntryModel) (hne : m.data ≠ [])
-    (hdec : apply.irrDecode m.data = some rq) (hid : apply.irrId rq = some id)
-    -- (keepfix (c) step 1) the apply thread's mirror of the raft term field, not `0`
-    (rt : w64) (hrt : rt ≠ W64 0) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ ciRaftTerm γ.ci rt ∗
-        isServer s γ ci TM E ρ γr ∗ entryWaitOk ρ E m ∗ waitRegd ρ.wait id t ∗ entryAt e m ∗
-        applyThread γ st ∗ applyBackend γ ci b ∗ srvLgReader s ∗ srvGoRes s ∗
-        mvcc.api.mvccReaders E.γ 1 ∗ srvApplyKV s E ρ.wait x ∗ srvWT E ∗ srvFS s ∗
-        srvAppliedOwn γr v ∗ appliedLogAt γr v x.log ∗ committedAtLeast γr m.index ∗
-        kvApplied γr.raft γr.kv A x ∗ srvRest E γr A ∗
-        ⌜srvMemCover γr.raft γr.kv.c0 A⌝ ∗ srvRLogLb γr.raft (A ++ [m]) ∗
-        ⌜uint.Z v = uint.Z γr.raft.ai0 + A.length ∧ v3 = decide (uint.Z γr.kv.c0 < uint.Z m.index)⌝ ∗
-        ⌜uint.Z m.index = uint.Z v + 1⌝ ∗
-        ⌜st.pending = false ∧ entryOk .none x m ∧ m.typ = W32 0⌝ ∗
-        (if v3 then iprop(ciApplying ci m.index m.term ∗
-            ⌜m.index = st.p + 1 ∧ uint.Z st.p < uint.Z m.index ∧
-              uint.Z (ciEff γ st.k) < uint.Z m.index ∧ stLoaded γ st = st⌝)
-         else iprop(True)) }}
-      (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"applyEntryNormal"))
-        (Val #e)) (Val #v3))
-    {{ RET #(); applyBackend γ ci b ∗ ciRaftTerm γ.ci rt ∗ srvLgReader s ∗ srvGoRes s ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvFS s ∗
-        (∃ (x' : apply.ApplyKV) (out : apply.ApplyOut), srvApplyKV s E ρ.wait x' ∗
-          ⌜entryStep m v3 x x' out⌝ ∗ (⌜out.waived = false⌝ ∨ waitGone ρ.wait id t) ∗
-          srvAppliedPre γr v m.index x'.log ∗ kvApplied γr.raft γr.kv (A ++ [m]) x' ∗
-          srvRest E γr (A ++ [m])) ∗
-        (if v3 then iprop(ciApplying ci m.index m.term ∗
-            ∃ eff : w64, applyThread γ ⟨m.index, m.index, eff, false⟩)
-         else applyThread γ st) }} := by
-  cases v3
-  · -- (R2d'a, Q23 (a)) vacuous: the KV invariant's `c0 ≤ ai0` puts the entry, after the applied
-    -- index, above `c0`
-    iintro %Φ ⟨#Hpkg, -, #Hsrv, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, %HkA, %Hvi, -, -⟩ -
-    imod isServerM_c0_le false s γ ci TM E ρ γr $$ [] with %Hc0
-    · rw [isServerM_false]; iexact Hsrv
-    exfalso
-    have h1 := HkA.2
-    rw [decide_eq_true (show uint.Z γr.kv.c0 < uint.Z m.index by omega)] at h1
-    cases h1
-  have hAEN := EtcdServer.applyEntryNormal.spec_off EtcdServer.wp_applyEntryNormal
-      s γ ci TM E ρ b e m st true x γr (some t) v A [] (restModel γr.kv.c0 γr.raft.raft.boot []) rt
-  simp only [↓reduceIte] at hAEN ⊢
-  iintro %Φ ⟨#Hpkg, Hrt, #Hsrv, #Hewo, #Hreg, #He, Hst, Hbe, Hlr, Hgr, Hmr, HKV, Hwt, Hfs, Hao, #HLv, #Hcm, Hka,
-    HRS, %Hmc, #HAm, %HkA, %Hvi, %Hpo, Hv3⟩ HΦ
-  imod authOn_false_of_off s γ ci TM E ρ γr ρ.wait x A $$ [$Hsrv $HKV $Hka] with ⟨%hoff, HKV, Hka⟩
-  iapply (hAEN hoff hrt)
-    $$ [Hrt Hst Hbe Hlr Hgr Hmr HKV Hwt Hfs Hv3 Hao Hka HRS]
-  · iframe Hrt Hst Hbe Hlr Hgr Hmr HKV Hwt Hfs Hv3 Hao Hka HRS
-    iframe #
-    isplitr
-    · iunfold entryRegd
-      imodintro
-      iintro %rq' %id' %h
-      have : rq' = rq := by rw [hdec] at h; exact (Option.some.inj h.1).symm
-      subst this
-      have : id' = id := by rw [hid] at h; exact (Option.some.inj h.2).symm
-      subst this
-      iunfold waitRegdOpt
-      iframe Hreg
-      iintro %h; cases h
-    ipureintro
-    exact ⟨Hmc, ⟨HkA.1, of_decide_eq_true HkA.2.symm⟩, Hvi, Hpo.1, entryOk_of_false _ _ _ Hpo.2.1,
-      Hpo.2.2⟩
-  inext
-  iintro ⟨Hbe, Hrt, Hlr, Hgr, Hmr, Hfs, ⟨%x', %out, HKV, %Hstep, #Hdel, Hpre, Hka, HRS⟩, Hpost⟩
-  iapply HΦ
-  iframe Hbe Hrt Hlr Hgr Hmr Hfs Hpost
-  iexists x', out
-  iframe HKV Hpre Hka HRS
-  isplitr
-  · ipureintro; exact Hstep
-  iunfold entryDelivered at Hdel
-  icases Hdel with (%Hw | ⟨%rq', %id', %h, #Hg⟩)
-  · ileft; ipureintro
-    rcases Hw with h | h
-    · exact absurd h hne
-    · exact h
-  · iright
-    have : rq' = rq := by rw [hdec] at h; exact (Option.some.inj h.1).symm
-    subst this
-    have : id' = id := by rw [hid] at h; exact (Option.some.inj h.2).symm
-    subst this
-    iunfold waitGoneOpt at Hg
-    iexact Hg
-
 /-- **The wait registry** (`pkg/wait`'s `New`, linked). -/
 theorem wait_new : wait.New.spec (GF := GF) (hG := hG) :=
   wait.wp_New
@@ -627,263 +526,10 @@ theorem deleteRange_applied_model (op op' : OpFull) (hm : apply.HeaderModel) (rq
 
 /-! ## The read side and `Txn` (unit 3b of the request path)
 
-**`range_serializable`**, **`range_linearizable`** (linked `EtcdServer.Range`, restated): a
-`(resp, nil)` of `Range` is the txn package's answer at a certified log of at least `NewStore`'s
-two revisions, the response header's id fields owned (for the gRPC layer to fill); serializable,
-in the client model's terms (`txn.rangeResultClient`: `rangeKvsOk` of `rangeSel` of the state
-read, for a sort not cut early); linearizable, read after the read index (`readIndexOk γr c`:
-the applied index reached an index at least the committed index `c` the caller knew of, the read
-loop's contract `isReadNotify`) and, since the request path's unit 4b, of a log extending the log the
-apply thread had applied through some index `ci₀ ≥ c` (`appliedLogAt γr ci₀ L₀`, `L₀ <+: log`; see
-`applied_log_at`). An error is one the
-gRPC layer can take (`applyErrIs`: the read loop's, the auth store's, `ErrFutureRev`, the
-context's).
-
-**`txn_readonly`** (linked `EtcdServer.Txn` at a read-only request): the server's run of the
-transaction at a certified log (`txnReadOk`, both serializability modes: after the read index
-unless every get is serializable), the id credit back. **`txn_applied`** (at a writing request,
-with its client's update over the whole state, `txnPermit`; 2026-10-15, unit T2; within protobuf's
-recursion limit, `apply.txnDepthOk`, 2026-10-31, `issues/etcd-txn-nested-depth-apply-panic.md`): the apply
-thread's application of the request the proposed data decode to (`txnAppliedOk`, with `□ Q` of the
-state the update linearized at: unit W-M3, the state of the log the transaction met),
-possibly with header-only ranges (`SkipRangeExecution`: the apply loops call the wait's
-`IsRegistered` knowing nothing of the id's registration, so the model admits the run of a
-transaction whose waiter had timed out, the plan's suspect 2, here for a waiter that did not;
-`request_delivered` excludes it at a known registration, unless that registration is gone), or
-the apply's or the proposal's
-error. **`txn_applied_model`** (pure): through the uber-applier's chain the outcome is `alarmTxn`
-(the txn package's `txnModel` or a layer's rejection), the log after the outcome's. -/
-
-section read
-variable [GooseExts] [GooseSemantics] [GooseInterp] [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [HasExt idIssueExt]
-variable [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
-variable [sem : go.Semantics]
-variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
-
-open go_etcd_io.etcd.api.v3
-
-/-- **`range_linearizable`** (see the section header). -/
-theorem range_linearizable [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
-    (c : w64) (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (r : Loc) (o : OpFull)
-    (ot : Option Loc) (te : Bool) (F : mvcc.Log)
-    (hlin : o.base.serializable = false) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-        isServerReq s E ρ ∗ isServerRead s E γr ∗ srvRdCall s E γr c ∗ context.isContext ctx cd ∗ context.libCtxOk ctx ∗
-        traceutil.ctxTraceIs ctx ot ∗ traceutil.ownTraceOpt ot te ∗ txn.rangeRequestIs r o ∗ ⌜txn.validSortTarget o⌝ ∗
-        srvApi.kvLogLb E.γs F }}
-      (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"Range"))
-        (Val #(GoInterface.ok ctx))) (Val #r))
-    {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); srvRdCall s E γr c ∗
-        ((⌜err = GoInterface.nil ∧ resp ≠ null⌝ ∗ ∃ log : mvcc.Log, srvApi.kvLogLb E.γs log ∗
-            ⌜2 ≤ log.length ∧ log.length + 3 ≤ 2 ^ 63 ∧ F <+: log⌝ ∗ readIndexOk γr c ∗
-            (∃ (ci₀ : w64) (L₀ : mvcc.Log), ⌜uint.Z c ≤ uint.Z ci₀⌝ ∗ appliedLogAt γr ci₀ L₀ ∗
-              ⌜L₀ <+: log⌝) ∗
-            (∃ crev : Int,
-              txn.rangeResult resp GoInterface.nil log (W64 ((log.length : Int) - 1)) crev o true) ∗
-            txn.respHdrOwn (structFieldRef etcdserverpb.RangeResponse go!"Header" resp)) ∨
-         (⌜resp = null ∧ err ≠ GoInterface.nil⌝ ∗ applyErrIs err)) }} := by
-  iintro %Φ ⟨#Hp, #Hq, #Hd, Hrc, #Hctx, #Hlib, Hct, Hot, #Hr, %Hv, #HF⟩ HΦ
-  -- `Range.spec` at the off view (the mode is off, the floor `0`)
-  ihave %hon := isServerReq_authOff s E ρ $$ Hq
-  ihave #HaLb := srvAuthLb_off s E ρ $$ Hq
-  have hoff : E.authMode = .off := by
-    unfold apply.AEnv.authOn at hon
-    first | exact E.authOff (by assumption) | exact E.authOff (by simp_all [apply.AEnv.authOn])
-  ihave #HtokN : □ (⌜false = true⌝ → auth.ctxToken (GoInterface.ok ctx) none) $$ []
-  · iintro !> %h; cases h
-  ihave #HtokF : □ (False → auth.ctxToken (GoInterface.ok ctx) none) $$ []
-  · iintro !> %h; cases h
-  have h' := EtcdServer.wp_Range s E ρ γr c ctx cd none r o ot te (fun _ => iprop(True)) F 0
-    (by rw [hoff]; intro h; cases h)
-  rw [hon] at h'
-  rw [isServerReqM_false, isServerReadM_false, kvStM_false] at h'
-  simp only [rangeReadOkM_false] at h'
-  iapply h' $$ [Hrc Hct Hot]
-  · iframe #; iframe Hrc Hct Hot
-    isplitr
-    · rw [hoff]; unfold auth.authPubLbM; ipureintro; trivial
-    isplitr
-    · ipureintro; exact Hv
-    iunfold kvDep; iright; ipureintro; rfl
-  inext
-  iintro %resp %err ⟨Hrc, H⟩
-  iapply HΦ
-  iframe Hrc
-  icases H with (⟨%Hok, -, H⟩ | H)
-  · ileft
-    iunfold rangeReadOk at H
-    simp only [hlin, Bool.false_eq_true, ↓reduceIte]
-    icases H with ⟨%log, #Hc, -, -, %Hl, #Hrl, -, #Hres, Hown, -⟩
-    iunfold readLogOk at Hrl
-    icases Hrl with ⟨#Hri, #Hlog⟩
-    isplitr
-    · ipureintro; exact Hok
-    iexists log
-    iframe Hc Hri Hlog Hres Hown
-    ipureintro; exact Hl.2
-  · iright
-    icases H with ⟨%Hn, #He, -⟩
-    iframe He
-    ipureintro; exact Hn
-
-/-- **`range_serializable`** (see the section header): in the client model's terms, for a
-request whose sort is not cut early (a serializable one's whole answer: it takes no read index;
-a linearizable one's adds `range_linearizable`'s `readIndexOk`). -/
-theorem range_serializable [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
-    (c : w64) (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (r : Loc) (o : OpFull)
-    (ot : Option Loc) (te : Bool) (F : mvcc.Log)
-    (hcut : ¬ txn.cutEarly o) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-        isServerReq s E ρ ∗ isServerRead s E γr ∗ srvRdCall s E γr c ∗ context.isContext ctx cd ∗ context.libCtxOk ctx ∗
-        traceutil.ctxTraceIs ctx ot ∗ traceutil.ownTraceOpt ot te ∗ txn.rangeRequestIs r o ∗ ⌜txn.validSortTarget o⌝ ∗
-        srvApi.kvLogLb E.γs F }}
-      (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"Range"))
-        (Val #(GoInterface.ok ctx))) (Val #r))
-    {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); srvRdCall s E γr c ∗
-        ((⌜err = GoInterface.nil ∧ resp ≠ null⌝ ∗ ∃ log : mvcc.Log, srvApi.kvLogLb E.γs log ∗
-            ⌜2 ≤ log.length ∧ log.length + 3 ≤ 2 ^ 63⌝ ∗
-            (∃ crev : Int,
-              txn.rangeResultClient resp GoInterface.nil log (W64 ((log.length : Int) - 1)) crev o true) ∗
-            txn.respHdrOwn (structFieldRef etcdserverpb.RangeResponse go!"Header" resp)) ∨
-         (⌜resp = null ∧ err ≠ GoInterface.nil⌝ ∗ applyErrIs err)) }} := by
-  iintro %Φ ⟨#Hp, #Hq, #Hd, Hrc, #Hctx, #Hlib, Hct, Hot, #Hr, %Hv, #HF⟩ HΦ
-  ihave %Hset := txn.rangeRequestIs_sortSet r o $$ Hr
-  -- `Range.spec` at the off view (the mode is off, the floor `0`)
-  ihave %hon := isServerReq_authOff s E ρ $$ Hq
-  ihave #HaLb := srvAuthLb_off s E ρ $$ Hq
-  have hoff : E.authMode = .off := by
-    unfold apply.AEnv.authOn at hon
-    first | exact E.authOff (by assumption) | exact E.authOff (by simp_all [apply.AEnv.authOn])
-  ihave #HtokN : □ (⌜false = true⌝ → auth.ctxToken (GoInterface.ok ctx) none) $$ []
-  · iintro !> %h; cases h
-  ihave #HtokF : □ (False → auth.ctxToken (GoInterface.ok ctx) none) $$ []
-  · iintro !> %h; cases h
-  have h' := EtcdServer.wp_Range s E ρ γr c ctx cd none r o ot te (fun _ => iprop(True)) F 0
-    (by rw [hoff]; intro h; cases h)
-  rw [hon] at h'
-  rw [isServerReqM_false, isServerReadM_false, kvStM_false] at h'
-  simp only [rangeReadOkM_false] at h'
-  iapply h' $$ [Hrc Hct Hot]
-  · iframe #; iframe Hrc Hct Hot
-    isplitr
-    · rw [hoff]; unfold auth.authPubLbM; ipureintro; trivial
-    isplitr
-    · ipureintro; exact Hv
-    iunfold kvDep; iright; ipureintro; rfl
-  inext
-  iintro %resp %err ⟨Hrc, H⟩
-  iapply HΦ
-  iframe Hrc
-  icases H with (⟨%Hok, -, H⟩ | H)
-  · ileft
-    iunfold rangeReadOk at H
-    icases H with ⟨%log, #Hcert, -, -, %Hlen, -, -, #Hres, Hown, -⟩
-    isplitr
-    · ipureintro; exact Hok
-    iexists log
-    iframe Hcert Hown
-    isplitr
-    · ipureintro; exact ⟨Hlen.2.1, Hlen.2.2.1⟩
-    icases Hres with ⟨%crev, #Hres⟩
-    iexists crev
-    iapply txn.rangeResult_client _ _ _ _ crev o true Hset hcut $$ Hres
-  · iright
-    icases H with ⟨%Hn, #He, -⟩
-    iframe He
-    ipureintro; exact Hn
-
-/-- **`txn_readonly`** (see the section header). -/
-theorem txn_readonly [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (c : w64)
-    (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (r : Loc) (t : TxnModel)
-    (ot : Option Loc) (te : Bool) (F : mvcc.Log)
-    (hro : txn.txnReadonly t = true) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-        isServerReq s E ρ ∗ isServerRead s E γr ∗ srvLeadTimeReader s ∗ idCred ρ.ids 1 ∗
-        srvRdCall s E γr c ∗ context.isContext ctx cd ∗ context.libCtxOk ctx ∗ trace.spanCtxOk ctx ∗ traceutil.ctxTraceIs ctx ot ∗
-        traceutil.ownTraceOpt ot te ∗ txn.txnRequestIs r t ∗
-        ⌜txn.txnGetsOk t⌝ ∗ srvApi.kvLogLb E.γs F }}
-      (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"Txn"))
-        (Val #(GoInterface.ok ctx))) (Val #r))
-    {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
-        srvLeadTimeReader s ∗ srvRdCall s E γr c ∗ idCred ρ.ids 1 ∗
-        ((⌜err = GoInterface.nil ∧ resp ≠ null⌝ ∗ txnReadOk E γr c F t (fun _ => iprop(True)) resp) ∨
-         (⌜err ≠ GoInterface.nil⌝ ∗ applyErrIs err)) }} := by
-  iintro %Φ ⟨#Hp, #Hq, #Hd, Hlt, Hcr, Hrc, #Hctx, #Hlib, #Hspc, Hct, Hot, #Hr, %Hg, #HF⟩ HΦ
-  ihave %hon := isServerReq_authOn s E ρ $$ Hq
-  have hM : E.authMode = .off := by
-    unfold apply.AEnv.authOn at hon
-    first | exact E.authOff (by assumption) | exact E.authOff (by simp_all [apply.AEnv.authOn])
-  ihave #Hlb := srvAuthLb_off s E ρ $$ Hq
-  ihave #HtokN : □ (⌜false = true⌝ → auth.ctxToken (GoInterface.ok ctx) none) $$ []
-  · iintro !> %h; cases h
-  ihave #HtokF : □ (False → auth.ctxToken (GoInterface.ok ctx) none) $$ []
-  · iintro !> %h; cases h
-  have hT := EtcdServer.wp_Txn s E ρ γr none c ctx cd none r t (fun _ => iprop(True)) (fun _ => iprop(True))
-    ot te F 0
-  rw [hon] at hT
-  simp only [hro, ↓reduceIte, txnReadOkM_false, isServerReqM_false, isServerReadM_false,
-    kvStM_false] at hT
-  iapply hT $$ [Hlt Hcr Hrc Hct Hot]
-  · iframe #; iframe Hlt Hcr Hrc Hct Hot
-    isplitr
-    · ipureintro; exact fun _ => ⟨Hg, by rw [hM]; simp⟩
-    isplitr
-    · ipureintro; intro h; cases h
-    rw [hM]
-    isplitr
-    · unfold auth.authPubLbM; itrivial
-    iunfold kvDep; iright; ipureintro; rfl
-  inext
-  iintro %resp %err ⟨Hlt, Hrc, Hcr, H⟩
-  iapply HΦ
-  iframe Hlt Hrc Hcr
-  icases H with (⟨%Hok, -, H⟩ | ⟨%Hne, #HE, -⟩)
-  · ileft; iframe H; ipureintro; exact Hok
-  · iright; iframe HE; ipureintro; exact Hne
-
-/-- **`txn_applied`** (see the section header). -/
-theorem txn_applied [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (wl : Option KVWl) (c : w64)
-    (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (r : Loc) (t : TxnModel)
-    (Q : KVState → IProp GF) (ot : Option Loc) (te : Bool) (F : mvcc.Log)
-    (hw : txn.txnReadonly t = false) (hd : apply.txnDepthOk t) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-        isServerReq s E ρ ∗ isServerRead s E γr ∗ srvLeadTimeReader s ∗ idCred ρ.ids 1 ∗
-        srvRdCall s E γr c ∗ context.isContext ctx cd ∗ context.libCtxOk ctx ∗ trace.spanCtxOk ctx ∗ traceutil.ctxTraceIs ctx ot ∗
-        traceutil.ownTraceOpt ot te ∗ txn.txnRequestIs r t ∗ srvApi.kvLogLb E.γs F ∗
-        txnPermit ρ.kv t Q ∗
-        -- (FIT (A) step 2, #81) the cluster's workload, the transaction's writes within it
-        kvWlIs ρ.kv wl ∗ ⌜KVOp.inWO wl (.txn t)⌝ }}
-      (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"Txn"))
-        (Val #(GoInterface.ok ctx))) (Val #r))
-    {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
-        srvLeadTimeReader s ∗ srvRdCall s E γr c ∗
-        ((⌜err = GoInterface.nil ∧ resp ≠ null⌝ ∗ txnAppliedOk E ρ.rd F t Q resp) ∨
-         (⌜resp = null ∧ err ≠ GoInterface.nil⌝ ∗ applyErrIs err ∗ txnErrOk E ρ F t err)) }} := by
-  iintro %Φ ⟨#Hp, #Hq, #Hd, Hlt, Hcr, Hrc, #Hctx, #Hlib, #Hspc, Hct, Hot, #Hr, #HF, Hnp, #Hpin, %Hwl⟩ HΦ
-  ihave %hon := isServerReq_authOn s E ρ $$ Hq
-  imod txnPermitM_false ρ.raft ρ.kv (hdrBoundM false s E none) t Q $$ Hnp with Hnp
-  ihave #HtokN : □ (⌜false = true⌝ → auth.ctxToken (GoInterface.ok ctx) none) $$ []
-  · iintro !> %h; cases h
-  ihave #HtokF : □ (False → auth.ctxToken (GoInterface.ok ctx) none) $$ []
-  · iintro !> %h; cases h
-  have hT := EtcdServer.wp_Txn s E ρ γr wl c ctx cd none r t Q (fun _ => iprop(True)) ot te F 0
-  rw [hon] at hT
-  simp only [hw, Bool.false_eq_true, ↓reduceIte, isServerReqM_false, isServerReadM_false, kvWlIsM_false] at hT
-  iapply hT $$ [Hlt Hcr Hrc Hct Hot Hnp]
-  · iframe #; iframe Hlt Hcr Hrc Hct Hot Hnp; ipureintro; exact ⟨fun h => h.elim, fun _ => hd, Hwl⟩
-  inext
-  iintro %resp %err ⟨Hlt, Hrc, H⟩
-  iapply HΦ
-  iframe Hlt Hrc
-  icases H with (⟨%Hok, Ha, -⟩ | ⟨%He, #Herr, Hf⟩)
-  · ileft; iframe Ha; ipureintro; exact Hok
-  · iright; iframe Herr
-    isplitr
-    · ipureintro; exact He
-    iapply txnErrOkM_elim $$ Hf
-
-end read
+**`txn_applied_model`** (pure): through the uber-applier's chain the outcome is `alarmTxn` (the txn
+package's `txnModel` or a layer's rejection), the log after the outcome's. (No-mode N3 m5a, 2026-12-06:
+the mode-off results `range_linearizable`, `range_serializable`, `txn_readonly`, `txn_applied` and
+`request_delivered`, over the mode-off views, deleted: every server runs its auth store.) -/
 
 /-- **What a successful writing `Txn` applied** (pure; the success components of `txn_applied`):
 through the uber-applier's chain `alarmChain on ns cr`, the transaction `t'` of the decoded request
@@ -2109,7 +1755,7 @@ theorem auth_store_new_on (lg : Loc) (ab tp : GoInterface) (cost : w64) (bi : Go
           {{ RET #(); T }}) ∗
         T ∗ Wb ∗ Wb ∗ Wb ∗ Wb ∗ srvApi.csContractA P f Pre Q Post ∗ auth.tokenProviderOkA tp (.on γa) A ∗ A ∗
         auth.authOwn (.on γa) hs ∗ auth.authStoreInit γa hs stl ∗
-        auth.capNext (.on γa) hs (auth.bump stl) }}
+        (∀ _h : stl.revision = 0, auth.capNext (.on γa) hs (auth.bump stl)) }}
       (App (App (App (App (Val (@! go_etcd_io.etcd.server.v3.auth.NewAuthStore)) (Val #lg))
         (Val #ab)) (Val #tp)) (Val #cost))
     {{ (st : GoInterface), RET #st; ∃ (stp : Loc) (hs' : List auth.AuthState),
@@ -2254,25 +1900,28 @@ theorem srv_auth_tp_on : authSrvTPAt (GF := GF) (hG := hG) true :=
     schema.authReadTx.wp_UnsafeGetAllUsers schema.authBackend.wp_CreateAuthBuckets
     backend.batchTxBuffered.wp_LockOutsideApply backend.batchTxBuffered.wp_UnsafeCreateBucket
 
-/-- **The same with auth off** (`authSrvTP_off`): of `NewTokenProvider`'s proof and
-`NewAuthStore`'s axiom, what `NewServer`'s proof takes today. -/
-theorem srv_auth_tp_off : authSrvTPAt (GF := GF) (hG := hG) false :=
-  authSrvTPAt_of_TP false rfl (authSrvTP_off auth.wp_NewTokenProvider auth.wp_NewAuthStore)
+/-- (m5a) **The uber-applier's kit with auth on** (`uberKitM`), as `server_new_auth_on` and the restart's
+linking (`wp_NewServerR`, `wp_NewServerRAt`) take it. -/
+theorem srv_uber_kit_on : uberKitM (GF := GF) (hG := hG) :=
+  ⟨apply_uber_apply_kv_latest, apply_uber_apply_admin_latest, apply_range_latest,
+      apply_delete_range_latest, apply_put_latest, apply_txn_latest, apply_lease_revoke_latest,
+      apply_UserAdd_fuelX,
+      apply_RoleAdd_fuelX, apply_UserGrantRole_fuelX, apply_RoleGrantPermission_fuelX,
+      apply_AuthEnable_fuelX, apply_AuthDisable_fuelX, apply_UserDelete_fuelX, apply_UserChangePassword_fuelX, apply_UserRevokeRole_fuelX, apply_RoleDelete_fuelX, apply_RoleRevokePermission_fuelX,
+      apply_Authenticate_specX,
+      EtcdGrove.apply.authApplierV3.Apply.wp_latest
+      Perennial.EtcdGrove.apply.wp_needAdminPermission,
+      Perennial.EtcdGrove.apply.applierV3backend.wp_Apply⟩
 
-/-- **`NewServer` with auth on** (the auth plan's E2k): `NewServer.specM true`, the server started with
-the simple token provider and the auth store of `srv_auth_tp_on` (its proofs, not `NewAuthStore`'s
-axiom), the apply environment's auth on, the start's chain with the auth layer enabled; every callee
-linked as in `wp_NewServer` (`NewServer.wp_proofM`, whose mode off gives `wp_NewServer`'s
-statement). No named premise (auth-schema-srv A7, 2026-11-19: until then D22's `authSchemaSrv`, now
-proved; before auth-schema-fix S1, the false `auth.ValidSpec`). Since E2w (2026-10-26) its KV
-invariant is the mode's (`kvInvM true`, `kvInvOn`), allocatable at the bootstrap log
-(`kvInvOn_alloc_boot`), and its post the mode-indexed built part (`srvBuiltG true`): until then it
-took `kvInv`, whose start chain is mode-`off`, so its precondition was unsatisfiable
-(`kvInv_ch0_on_false`, E2p). -/
+/-- **`NewServer`** (the auth plan's E2k; no-mode N3 m5a, 2026-12-06: every server at auth on, `NewServer.specG`,
+until then `NewServer.specM true` beside the auth-off `wp_NewServer`): the server started with the simple token provider
+and the auth store of `srv_auth_tp_on` (its proofs, not `NewAuthStore`'s axiom), the apply environment's auth on, the
+start's chain with the auth layer enabled; the uber-applier's kit `srv_uber_kit_on`. No named premise (auth-schema-srv
+A7, 2026-11-19: until then D22's `authSchemaSrv`, now proved; before auth-schema-fix S1, the false `auth.ValidSpec`). -/
 theorem server_new_auth_on
     :
-    NewServer.specM (GF := GF) (hG := hG) true :=
-  NewServer.wp_proofM true zap.Logger.wp_Error zap.wp_Error zap.Logger.wp_Info zap.Logger.wp_Warn
+    NewServer.specG (GF := GF) (hG := hG) :=
+  NewServer.wp_proofG zap.Logger.wp_Error zap.wp_Error zap.Logger.wp_Info zap.Logger.wp_Warn
     v2stats.wp_NewServerStats membership.RaftCluster.wp_String v2stats.wp_NewLeaderStats
     types.ID.wp_String_ptr bootstrappedRaft.wp_newRaftNode srvApi_wp_Ready srvApi_wp_Advance
     srvApi_wp_Stop srvApi_wp_Tick srvApi_wp_ReadIndex types.URLs.wp_StringSlice
@@ -2280,15 +1929,7 @@ theorem server_new_auth_on
     prometheus.GaugeVec.wp_With membership.RaftCluster.wp_SetVersionChangedNotifier
     EtcdServer.wp_Logger config.ServerConfig.wp_ReqTimeout EtcdServer.wp_FeatureEnabled
     time.Duration.wp_Seconds_ptr math.wp_Ceil lease.wp_NewLessorAt srv_auth_tp_on
-    ⟨apply_uber_apply_kv_latest, apply_uber_apply_admin_latest, apply_range_latest,
-    apply_delete_range_latest, apply_put_latest, apply_txn_latest, apply_lease_revoke_latest,
-    apply_UserAdd_fuelX,
-    apply_RoleAdd_fuelX, apply_UserGrantRole_fuelX, apply_RoleGrantPermission_fuelX,
-    apply_AuthEnable_fuelX, apply_AuthDisable_fuelX, apply_UserDelete_fuelX, apply_UserChangePassword_fuelX, apply_UserRevokeRole_fuelX, apply_RoleDelete_fuelX, apply_RoleRevokePermission_fuelX,
-    apply_Authenticate_specX,
-    EtcdGrove.apply.authApplierV3.Apply.wp_latest
-    Perennial.EtcdGrove.apply.wp_needAdminPermission,
-    Perennial.EtcdGrove.apply.applierV3backend.wp_Apply⟩ mvcc.api.mvccApi_New_wp_proof
+    srv_uber_kit_on mvcc.api.mvccApi_New_wp_proof
     mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds
     mvcc.api.mvccApi_shapes_law mvcc.api.mvccApi_mvccImage_fresh_law_holds
     mvcc.api.mvccApi_etcdStorage_open_law_holds mvcc.api.mvccApi_backendRest_open_law_holds
@@ -2323,13 +1964,65 @@ theorem server_new_auth_on
     lease.lessor.wp_Revoke v3alarm.AlarmStore.wp_Get
     bootstrappedServer.wp_Close backend.backend.wp_LockForSafeRangeDelete backend.backend.wp_UnlockForSafeRangeDelete backend.batchTxBuffered.wp_UnsafePut EtcdServer.wp_Compact raftNode_of_StartNode_law_holds srvTermPos_of_cluster_holds
 
-/-- **`NewServer` with auth on, at the caller's names** (#84, the dist proof's linked result): `NewServer.specGAtA
-true`, with the lessor's and the auth store's names at the caller's (`specGAtA`'s
-`γl`, `γa`). The argument list is `server_new_auth_on`'s (`srv_auth_tp_on`, the `uberKitM true` tuple), through
-`NewServer.wp_proofGAtA`, plus the compacting store's four specs (as `wp_NewServerAtA`'s). -/
-theorem wp_NewServerGAtA_authOn :
-    NewServer.specGAtA (GF := GF) (hG := hG) true :=
-  NewServer.wp_proofGAtA true zap.Logger.wp_Error zap.wp_Error zap.Logger.wp_Info zap.Logger.wp_Warn
+/-- (no-mode N3 m5a) **`NewServer` at `specG`, by the name the examples' `Link` takes** (`etcdserver_NewServer+G`):
+`server_new_auth_on`. -/
+theorem wp_NewServerG :
+    NewServer.specG (GF := GF) (hG := hG) :=
+  server_new_auth_on
+
+/-- (no-mode N3 m5a) **`NewServer` with the lessor at the caller's name** (`NewServer.specGAt`, the examples'
+`etcdserver_NewServer+GAt`): `NewServer.wp_proofGAt` over `server_new_auth_on`'s argument list. -/
+theorem wp_NewServerGAt :
+    NewServer.specGAt (GF := GF) (hG := hG) :=
+  NewServer.wp_proofGAt zap.Logger.wp_Error zap.wp_Error zap.Logger.wp_Info zap.Logger.wp_Warn
+    v2stats.wp_NewServerStats membership.RaftCluster.wp_String v2stats.wp_NewLeaderStats
+    types.ID.wp_String_ptr bootstrappedRaft.wp_newRaftNode srvApi_wp_Ready srvApi_wp_Advance
+    srvApi_wp_Stop srvApi_wp_Tick srvApi_wp_ReadIndex types.URLs.wp_StringSlice
+    idutil.wp_NewGenerator notify.wp_NewNotifier wp_addFeatureGateMetrics
+    prometheus.GaugeVec.wp_With membership.RaftCluster.wp_SetVersionChangedNotifier
+    EtcdServer.wp_Logger config.ServerConfig.wp_ReqTimeout EtcdServer.wp_FeatureEnabled
+    time.Duration.wp_Seconds_ptr math.wp_Ceil lease.wp_NewLessorAt srv_auth_tp_on
+    srv_uber_kit_on mvcc.api.mvccApi_New_wp_proof
+    mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds
+    mvcc.api.mvccApi_shapes_law mvcc.api.mvccApi_mvccImage_fresh_law_holds
+    mvcc.api.mvccApi_etcdStorage_open_law_holds mvcc.api.mvccApi_backendRest_open_law_holds
+    mvcc.api.mvccApi_mvccReaders_split_law_holds mvcc.api.mvccApi_mvccClosed_rest_law_holds
+    mvcc.api.mvccApi_mvccStorageFor_rest_law_holds wp_newCorruptionChecker
+    mvcc.api.mvccApi_watchableStore_HashStorage_wp_api schema.wp_NewAuthBackend v3compactor.wp_New
+    EtcdServer.wp_restoreAlarms EtcdServer.wp_NewUberApplier
+    EtcdServer.wp_getTxPostLockInsideApplyHook backend.backend.wp_SetTxPostLockInsideApplyHook
+    config.ServerConfig.wp_PeerDialTimeout membership.RaftCluster.wp_ID membership.RaftCluster.wp_Version
+    rafthttp.Transport.wp_Start rafthttp.Transport.wp_AddRemote rafthttp.Transport.wp_AddPeer
+    rafthttp.peer.wp_stop rafthttp.remote.wp_stop mvcc.api.mvccApi_watchableStore_Close_wp_api
+    schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket
+    lease.lessor.wp_GetLease lease.lessor.wp_Attach lease.lessor.wp_Detach
+    lease.lessor.wp_SetRangeDeleter lease.lessor.wp_Lookup lease.lessor.wp_Grant
+    lease.lessor.wp_Checkpoint lease.Lease.wp_TTL lease.lessor.wp_Promote lease.lessor.wp_Demote
+    lease.lessor.wp_ExpiredLeasesC backend.backend.wp_ConcurrentReadTx backend.backend.wp_ReadTx
+    backend.backend.wp_BatchTx backend.backend.wp_ForceCommit backend.backend.wp_Size
+    backend.backend.wp_SizeInUse backend.concurrentReadTx.wp_RLock
+    backend.concurrentReadTx.wp_RUnlock backend.concurrentReadTx.wp_UnsafeRange
+    backend.readTx.wp_RLock backend.readTx.wp_RUnlock backend.readTx.wp_UnsafeRange
+    backend.batchTxBuffered.wp_LockInsideApply backend.batchTxBuffered.wp_LockOutsideApply
+    backend.batchTxBuffered.wp_UnsafeSeqPut backend.batchTxBuffered.wp_Unlock
+    backend.batchTxBuffered.wp_UnsafeRange backend.batchTxBuffered.wp_UnsafeCreateBucket
+    srvApi_wp_Propose EtcdServer.wp_MemberID EtcdServer.wp_Leader EtcdServer.wp_Term
+    EtcdServer.wp_ForceSnapshot consistentIndex.wp_ConsistentIndex EtcdServer.wp_ClusterVersion
+    srvApi_wp_MemSnapshot srvApi_wp_ApplyConfChange srvApi_wp_MemInitialState
+    srvApi_wp_MemLastIndex srvApi_wp_MemFirstIndex srvApi_wp_MemTerm srvApi_wp_MemEntries
+    srvApi_wp_Step srvApi_wp_ReportUnreachable srvApi_wp_ReportSnapshot EtcdServer.wp_Process
+    EtcdServer.wp_IsIDRemoved EtcdServer.wp_ReportUnreachable EtcdServer.wp_ReportSnapshot
+    backend.batchTxBuffered.wp_UnsafeDelete 
+    
+    lease.lessor.wp_Revoke v3alarm.AlarmStore.wp_Get
+    bootstrappedServer.wp_Close backend.backend.wp_LockForSafeRangeDelete backend.backend.wp_UnlockForSafeRangeDelete backend.batchTxBuffered.wp_UnsafePut EtcdServer.wp_Compact raftNode_of_StartNode_law_holds srvTermPos_of_cluster_holds
+
+/-- **`NewServer` at the caller's names** (#84, the dist proof's linked result; no-mode N3 m5a: every server at auth
+on): `NewServer.specGAtA`, with the lessor's and the auth store's names at the caller's (`specGAtA`'s `γl`, `γa`).
+The argument list is `server_new_auth_on`'s, through `NewServer.wp_proofGAtA`. -/
+theorem wp_NewServerGAtA :
+    NewServer.specGAtA (GF := GF) (hG := hG) :=
+  NewServer.wp_proofGAtA zap.Logger.wp_Error zap.wp_Error zap.Logger.wp_Info zap.Logger.wp_Warn
     v2stats.wp_NewServerStats membership.RaftCluster.wp_String v2stats.wp_NewLeaderStats
     types.ID.wp_String_ptr bootstrappedRaft.wp_newRaftNode srvApi_wp_Ready srvApi_wp_Advance
     srvApi_wp_Stop srvApi_wp_Tick srvApi_wp_ReadIndex types.URLs.wp_StringSlice
@@ -2382,18 +2075,22 @@ theorem wp_NewServerGAtA_authOn :
     backend.batchTxBuffered.wp_UnsafePut EtcdServer.wp_Compact
     raftNode_of_StartNode_law_holds srvTermPos_of_cluster_holds
 
-/-- **`NewServer` at the caller's names, in both auth modes** (#84): `NewServer.specGAtA on` for every `on`; at auth off `wp_NewServerAtA` (the generated Link's), at auth on `wp_NewServerGAtA_authOn`. -/
-theorem wp_NewServerGAtA :
-    ∀ on : Bool, NewServer.specGAtA (GF := GF) (hG := hG) on
-  | false => wp_NewServerAtA
-  | true => wp_NewServerGAtA_authOn
+/-- (m5a) **The restart at auth on** (`NewServer.wp_proofR`, `wp_proofRAt`: the server built at `.on γa`, the
+deployment's `au = false`): linked here, not in `Link`, for the token provider and auth store with auth
+on (`srv_auth_tp_on`) and the uber-applier's kit (`srv_uber_kit_on`), as `server_new_auth_on`. -/
+theorem wp_NewServerR :
+    NewServer.specR (GF := GF) (hG := hG) :=
+  NewServer.wp_proofR zap.Logger.wp_Error zap.wp_Error zap.Logger.wp_Info zap.Logger.wp_Warn v2stats.wp_NewServerStats membership.RaftCluster.wp_String v2stats.wp_NewLeaderStats types.ID.wp_String_ptr bootstrappedRaft.wp_newRaftNode srvApi_wp_Ready srvApi_wp_Advance srvApi_wp_Stop srvApi_wp_Tick srvApi_wp_ReadIndex types.URLs.wp_StringSlice idutil.wp_NewGenerator notify.wp_NewNotifier wp_addFeatureGateMetrics prometheus.GaugeVec.wp_With membership.RaftCluster.wp_SetVersionChangedNotifier EtcdServer.wp_Logger config.ServerConfig.wp_ReqTimeout EtcdServer.wp_FeatureEnabled time.Duration.wp_Seconds_ptr math.wp_Ceil lease.wp_NewLessorAt srv_auth_tp_on srv_uber_kit_on mvcc.api.mvccApi_New_wp_proof mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds mvcc.api.mvccApi_shapes_law mvcc.api.mvccApi_mvccImage_fresh_law_holds mvcc.api.mvccApi_etcdStorage_open_law_holds mvcc.api.mvccApi_backendRest_open_law_holds mvcc.api.mvccApi_mvccReaders_split_law_holds mvcc.api.mvccApi_mvccClosed_rest_law_holds mvcc.api.mvccApi_mvccStorageFor_rest_law_holds wp_newCorruptionChecker mvcc.api.mvccApi_watchableStore_HashStorage_wp_api schema.wp_NewAuthBackend v3compactor.wp_New EtcdServer.wp_restoreAlarms EtcdServer.wp_NewUberApplier EtcdServer.wp_getTxPostLockInsideApplyHook backend.backend.wp_SetTxPostLockInsideApplyHook config.ServerConfig.wp_PeerDialTimeout membership.RaftCluster.wp_ID membership.RaftCluster.wp_Version rafthttp.Transport.wp_Start rafthttp.Transport.wp_AddRemote rafthttp.Transport.wp_AddPeer rafthttp.peer.wp_stop rafthttp.remote.wp_stop mvcc.api.mvccApi_watchableStore_Close_wp_api schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket lease.lessor.wp_GetLease lease.lessor.wp_Attach lease.lessor.wp_Detach lease.lessor.wp_SetRangeDeleter lease.lessor.wp_Lookup lease.lessor.wp_Grant lease.lessor.wp_Checkpoint lease.Lease.wp_TTL lease.lessor.wp_Promote lease.lessor.wp_Demote lease.lessor.wp_ExpiredLeasesC backend.backend.wp_ConcurrentReadTx backend.backend.wp_ReadTx backend.backend.wp_BatchTx backend.backend.wp_ForceCommit backend.backend.wp_Size backend.backend.wp_SizeInUse backend.concurrentReadTx.wp_RLock backend.concurrentReadTx.wp_RUnlock backend.concurrentReadTx.wp_UnsafeRange backend.readTx.wp_RLock backend.readTx.wp_RUnlock backend.readTx.wp_UnsafeRange backend.batchTxBuffered.wp_LockInsideApply backend.batchTxBuffered.wp_LockOutsideApply backend.batchTxBuffered.wp_UnsafeSeqPut backend.batchTxBuffered.wp_Unlock backend.batchTxBuffered.wp_UnsafeRange backend.batchTxBuffered.wp_UnsafeCreateBucket srvApi_wp_Propose EtcdServer.wp_MemberID EtcdServer.wp_Leader EtcdServer.wp_Term EtcdServer.wp_ForceSnapshot consistentIndex.wp_ConsistentIndex EtcdServer.wp_ClusterVersion srvApi_wp_MemSnapshot srvApi_wp_ApplyConfChange srvApi_wp_MemInitialState srvApi_wp_MemLastIndex srvApi_wp_MemFirstIndex srvApi_wp_MemTerm srvApi_wp_MemEntries srvApi_wp_Step srvApi_wp_ReportUnreachable srvApi_wp_ReportSnapshot EtcdServer.wp_Process EtcdServer.wp_IsIDRemoved EtcdServer.wp_ReportUnreachable EtcdServer.wp_ReportSnapshot backend.batchTxBuffered.wp_UnsafeDelete lease.lessor.wp_Revoke v3alarm.AlarmStore.wp_Get bootstrappedServer.wp_Close
+
+/-- (m5a) `wp_NewServerR`'s, at the crash restart's spec (`specRAt`). -/
+theorem wp_NewServerRAt :
+    NewServer.specRAt (GF := GF) (hG := hG) :=
+  NewServer.wp_proofRAt zap.Logger.wp_Error zap.wp_Error zap.Logger.wp_Info zap.Logger.wp_Warn v2stats.wp_NewServerStats membership.RaftCluster.wp_String v2stats.wp_NewLeaderStats types.ID.wp_String_ptr bootstrappedRaft.wp_newRaftNode srvApi_wp_Ready srvApi_wp_Advance srvApi_wp_Stop srvApi_wp_Tick srvApi_wp_ReadIndex types.URLs.wp_StringSlice idutil.wp_NewGenerator notify.wp_NewNotifier wp_addFeatureGateMetrics prometheus.GaugeVec.wp_With membership.RaftCluster.wp_SetVersionChangedNotifier EtcdServer.wp_Logger config.ServerConfig.wp_ReqTimeout EtcdServer.wp_FeatureEnabled time.Duration.wp_Seconds_ptr math.wp_Ceil lease.wp_NewLessorAt srv_auth_tp_on srv_uber_kit_on mvcc.api.mvccApi_New_wp_proof mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds mvcc.api.mvccApi_shapes_law mvcc.api.mvccApi_mvccImage_fresh_law_holds mvcc.api.mvccApi_etcdStorage_open_law_holds mvcc.api.mvccApi_backendRest_open_law_holds mvcc.api.mvccApi_mvccReaders_split_law_holds mvcc.api.mvccApi_mvccClosed_rest_law_holds mvcc.api.mvccApi_mvccStorageFor_rest_law_holds wp_newCorruptionChecker mvcc.api.mvccApi_watchableStore_HashStorage_wp_api schema.wp_NewAuthBackend v3compactor.wp_New EtcdServer.wp_restoreAlarms EtcdServer.wp_NewUberApplier EtcdServer.wp_getTxPostLockInsideApplyHook backend.backend.wp_SetTxPostLockInsideApplyHook config.ServerConfig.wp_PeerDialTimeout membership.RaftCluster.wp_ID membership.RaftCluster.wp_Version rafthttp.Transport.wp_Start rafthttp.Transport.wp_AddRemote rafthttp.Transport.wp_AddPeer rafthttp.peer.wp_stop rafthttp.remote.wp_stop mvcc.api.mvccApi_watchableStore_Close_wp_api schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket lease.lessor.wp_GetLease lease.lessor.wp_Attach lease.lessor.wp_Detach lease.lessor.wp_SetRangeDeleter lease.lessor.wp_Lookup lease.lessor.wp_Grant lease.lessor.wp_Checkpoint lease.Lease.wp_TTL lease.lessor.wp_Promote lease.lessor.wp_Demote lease.lessor.wp_ExpiredLeasesC backend.backend.wp_ConcurrentReadTx backend.backend.wp_ReadTx backend.backend.wp_BatchTx backend.backend.wp_ForceCommit backend.backend.wp_Size backend.backend.wp_SizeInUse backend.concurrentReadTx.wp_RLock backend.concurrentReadTx.wp_RUnlock backend.concurrentReadTx.wp_UnsafeRange backend.readTx.wp_RLock backend.readTx.wp_RUnlock backend.readTx.wp_UnsafeRange backend.batchTxBuffered.wp_LockInsideApply backend.batchTxBuffered.wp_LockOutsideApply backend.batchTxBuffered.wp_UnsafeSeqPut backend.batchTxBuffered.wp_Unlock backend.batchTxBuffered.wp_UnsafeRange backend.batchTxBuffered.wp_UnsafeCreateBucket srvApi_wp_Propose EtcdServer.wp_MemberID EtcdServer.wp_Leader EtcdServer.wp_Term EtcdServer.wp_ForceSnapshot consistentIndex.wp_ConsistentIndex EtcdServer.wp_ClusterVersion srvApi_wp_MemSnapshot srvApi_wp_ApplyConfChange srvApi_wp_MemInitialState srvApi_wp_MemLastIndex srvApi_wp_MemFirstIndex srvApi_wp_MemTerm srvApi_wp_MemEntries srvApi_wp_Step srvApi_wp_ReportUnreachable srvApi_wp_ReportSnapshot EtcdServer.wp_Process EtcdServer.wp_IsIDRemoved EtcdServer.wp_ReportUnreachable EtcdServer.wp_ReportSnapshot backend.batchTxBuffered.wp_UnsafeDelete lease.lessor.wp_Revoke v3alarm.AlarmStore.wp_Get bootstrappedServer.wp_Close
 
 end serverAuth
 
 #print axioms Perennial.EtcdGrove.srv_auth_tp_on
-#print axioms Perennial.EtcdGrove.srv_auth_tp_off
 #print axioms Perennial.EtcdGrove.server_new_auth_on
-#print axioms Perennial.EtcdGrove.wp_NewServerGAtA_authOn
 #print axioms Perennial.EtcdGrove.wp_NewServerGAtA
 
 section serverAuthAlloc
@@ -2404,7 +2101,7 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- **A new cluster's resources with auth on** (the auth plan's E2z, `NewServerAllocOn.lean`):
-`srvClusterBoot_alloc`'s, with the mode-`on` KV invariant `kvInvOn _ _` (and, 5b, the client's
+`srvClusterBoot_alloc`'s, with the mode-`on` KV invariant `kvInv _ _` (and, 5b, the client's
 view of the auth history, `authHistView`) at the start
 chain with auth on; with `server_member_alloc_on`, what `server_new_auth_on`'s caller allocates.
 (2026-11-09, raft-entsize [r3a]/[r3a']: the boot premises as one `BootCore`, which adds the bound
@@ -2419,7 +2116,10 @@ theorem server_cluster_alloc_on (ps : List w64) (ctxs : List (List w8)) (boot : 
     (hgps : lm = .revocable → gp ∈ gps ∧ (gps.map (· &&& leaseIdMask)).Nodup :=
       by first | exact fun h => nomatch h | exact fun _ => ⟨List.mem_singleton_self _, (by simp)⟩)
     -- (auth-lease S4, D-k) raft's no-snapshot mode, the caller's choice (`cluster_alloc_ns`'s)
-    (ns : Bool := false) :
+    (ns : Bool := false)
+    -- (no-mode N3 m5a) the deployment's auth setting and the cluster's workload pin
+    (au : Bool := false) (wl : Option KVWl := none)
+    (hwlau : au = true → wl = none := by first | exact fun h => nomatch h | exact fun _ => rfl) :
     ⊢ bootMarshal (GF := GF) ps ctxs (LogEntry.toEntries boot 0) ={⊤}=∗
       ∃ (γ : SrvRaft) (issued cnt wn fs gen : GName) (γk : KVNames),
         ⌜γ.vs = ps ∧ γ.rule = srvRule (W64 0) (LogEntry.toEntries boot 0) ∧ γ.boot = LogEntry.toEntries boot 0 ∧ γ.reg = reg ∧
@@ -2427,12 +2127,13 @@ theorem server_cluster_alloc_on (ps : List w64) (ctxs : List (List w8)) (boot : 
           γk.ids.issued = issued ∧ γk.ids.cnt = cnt ∧ γk.ids.wn = wn ∧ γk.ids.fs = fs ∧ γk.ids.gen = gen ∧
           γk.lm = lm ∧ γk.ids.pfx = gp ∧ γk.gps = gps ∧
           -- (F7 S13) the KV names' raft log is raft's
-          γk.rlog = γ.log⌝ ∗
+          γk.rlog = γ.log ∧ γk.au = au⌝ ∗
         -- (auth-lease S4, D-k) in raft's no-snapshot mode exactly when `ns` (`cluster_alloc_ns`'s)
         ⌜clusterNoSnap γ.cl ↔ ns = true⌝ ∗
         srvRaftLogInv (⟨γ, [], W64 0⟩ : ServerRaftNames) ∗
-        kvInvOn ⟨γ, [], W64 0⟩ γk ∗
-        etcdKV γk (kvStateOf (kvModel γk (bootEntries γ.boot))) ∗
+        kvInv ⟨γ, [], W64 0⟩ γk ∗ kvWlIs γk wl ∗
+        (if γk.lg = true ∧ γk.au = false then iprop(True) else
+          etcdKV γk (kvStateOf (kvModel γk (bootEntries γ.boot)))) ∗
         -- (5b) the client's view of the auth history, at the start
         authHistView γk [srvAuthSt0] ∗
         idClusterInv issued cnt wn fs gen srvFloorFacts ∗ (W64 0) ↪[issued]□ (none : Option IdClaimV) ∗
@@ -2448,14 +2149,14 @@ theorem server_cluster_alloc_on (ps : List w64) (ctxs : List (List w8)) (boot : 
         -- (linkv-txn stage B1, 2026-10-20) each member's entry of the registries' map
         ([∗list] id ∈ ps, idWaitTokAt wn (idPfxOf (W16 (uint.Z id)), 0)) ∗
         [∗list] id ∈ ps, idPfxInv gen (idPfxOf (W16 (uint.Z id))) :=
-  srvClusterBootOn_alloc ps ctxs boot xs reg Hrb Hrb2 Hbc Hnd Hne Hnz lm gp gps hgps ns
+  srvClusterBootOn_alloc ps ctxs boot xs reg Hrb Hrb2 Hbc Hnd Hne Hnz lm gp gps hgps ns au wl hwlau
 
 /-- **A member's names with auth on** (`srvMemberBootOn_alloc`): the mode-`on` KV invariant at
-its names, as `NewServer.specM true`'s `kvInvM true`. -/
+its names, as `NewServer.specM true`'s `kvInv`. -/
 theorem server_member_alloc_on (γ : SrvRaft) (cnt : GName) (γk : KVNames) (id : w64)
     (cok : GName)
     (hpfx : γk.lm = .revocable → idPfxOf (W16 (uint.Z id)) ∈ γk.gps) (hpo : kvPfxOk γk) :
-    ⊢ kvInvOn (GF := GF) ⟨γ, [], W64 0⟩ γk -∗
+    ⊢ kvInv (GF := GF) ⟨γ, [], W64 0⟩ γk -∗
       (idPfxOf (W16 (uint.Z id)), 0) ↪[cnt] ((([] : List w64), (none : Option Loc)) : IdKeyEntry) -∗
       idWaitTokAt γk.ids.wn (idPfxOf (W16 (uint.Z id)), 0) ==∗
       ∃ ρ : ReqNames,
@@ -2466,20 +2167,22 @@ theorem server_member_alloc_on (γ : SrvRaft) (cnt : GName) (γk : KVNames) (id 
           ρ.rd.kv.lm = γk.lm ∧
           ρ.ids.wn = γk.ids.wn ∧ ρ.ids.fs = γk.ids.fs ∧ ρ.ids.inc = 0 ∧ ρ.ids.gen = γk.ids.gen ∧
           -- (F7 S2, 2026-11-26) the read names' KV names `kvCongr` to the cluster's (`srvMemberBoot_alloc`'s)
-          kvCongr ρ.rd.kv γk⌝ ∗
-        kvInvM true ⟨γ, [], W64 0⟩ ρ.rd.kv ∗ idShare ρ.ids ∗
+          kvCongr ρ.rd.kv γk ∧
+          -- (no-mode N3 m5a) the deployment's auth setting the cluster's
+          ρ.rd.kv.au = γk.au⌝ ∗
+        kvInv ⟨γ, [], W64 0⟩ ρ.rd.kv ∗ idShare ρ.ids ∗
         srvReadNamesFreshNK ρ.rd ∗ idWaitTok ρ.ids :=
   srvMemberBootOn_alloc γ cnt γk id cok hpfx hpo
 
 /-- **`start`'s construction premise in the auth mode, from `NewServer.specM`'s built part**
 (`isServerBuilt_of_gapM`, E2z): `isServerBuilt` with auth off, `isServerBuiltOn` (the mode-`on`
 rows, the apply thread's KV ghost state over the mode-`on` model) with auth on. -/
-theorem server_built_gap_on (on : Bool) (s : Loc) (γ : ApplyNames) (ci : Loc)
+theorem server_built_gap_on (s : Loc) (γ : ApplyNames) (ci : Loc)
     (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (Er : RNEnv GF)
     (γn : RNNames GF) (b : GoInterface) (ai₀ at₀ c₀ : w64) (x₀ : apply.ApplyKV) (N : Nat) :
-    srvBuiltG on s γ ci TM E ρ γr Er γn b ai₀ c₀ x₀ N ∗ srvBuildGap s γn γr.cursor ai₀ at₀ ⊢
-      isServerBuiltM on s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N :=
-  isServerBuilt_of_gapM on s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N
+    srvBuiltG s γ ci TM E ρ γr Er γn b ai₀ c₀ x₀ N ∗ srvBuildGap s γn γr.cursor ai₀ at₀ ⊢
+      isServerBuiltM s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N :=
+  isServerBuilt_of_gapM s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N
 
 end serverAuthAlloc
 
@@ -2511,45 +2214,6 @@ theorem server_start [HasExt reflectExt] : EtcdServer.start.spec (GF := GF) (hG 
 (`isServer…C`). -/
 theorem server_Start [HasExt reflectExt] : EtcdServer.Start.spec (GF := GF) (hG := hG) := EtcdServer.wp_Start
 
-/-- **`start` gives the request path's views** (the request path's unit 4c): from the construction
-premise, `start` returns the views `range_linearizable`, `txn_applied` and the v3rpc results take
-(`isServerReq`, `isServerRead`), the read loop's `server` contract over them (`read_server`), and
-the read loop's lock's reader slots that `start` hands on (`srvRdCall`'s `srvReadReader`;
-`srvStartReadN`: revoke-open, 2026-11-06, `actualMaxReaders` less those `start` keeps for the
-revocation's outer goroutine, `srvRevokeCtx`): those results are conditional
-on `isServerBuilt` and the stop's slot (`srvStop.slot`, R2c-3) alone (and each call's own
-resources). The slot is what `NewServer` keeps for the stop (`NewServer.specG`'s post, the sealed
-`srvStop.keep`), at the raft environment `Er` whose transport stop right is that slot's
-(`srvEr`'s `ST`, `srvTrStopK γk`; `srvStop.slot_intro`). -/
-theorem start_gives_views [HasExt reflectExt] (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
-    (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (Er : RNEnv GF) (γn : RNNames GF)
-    (b : GoInterface) (ai₀ at₀ c₀ : w64) (x₀ : apply.ApplyKV) (N : Nat)
-    (Hrb : receiptBound GF ≤ N + 1) (Hrb48 : receiptBound GF ≤ 2 ^ 48) (Hai0 : ai₀ = W64 0) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-        isServerBuilt s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N ∗ srvStop.slot s E γn Er }}
-      (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"start")) (Val #()))
-    {{ RET #(); ∃ γw : GName, isServerReq s E { ρ with wait := γw } ∗ isServerRead s E γr ∗
-        isReadServer (interface.mkOk (go.GoType.PointerType EtcdServer.ty) #s) γr (srvReadLR s)
-          (idCred ρ.ids 1) ∗
-        [∗list] _x ∈ List.replicate srvStartReadN (), srvReadReader s γr }} := by
-  iintro %Φ ⟨#Hpkg, Hb, Hsk⟩ HΦ
-  -- `start.spec` at the slot's `off`
-  imod isServerBuilt_offC s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N $$ [Hb Hsk] with ⟨%hm, Hb⟩
-  · iframe Hb Hsk
-  have h' := server_start false s γ ci TM .off E ρ γr Er γn b ai₀ at₀ c₀ x₀ N
-  simp only [srvStopReqK, rnWalTokLM, cond_false, AuthC.isOn, isServerReqM_false, isServerReadM_false, kvStM_false] at h'
-  iapply h' $$ [Hb]
-  · iframe Hpkg Hb
-    ipureintro; exact ⟨hm, Hrb48, Hrb, Hai0⟩
-  inext
-  iintro ⟨%γw, #Hreq, #Hrd, -, Hst, -⟩
-  iunfold srvStarted at Hst
-  iNamed Hst
-  ihave #Hrs := read_server s E { ρ with wait := γw } γr Hρrd $$ [$Hpkg $Hreq $Hrd]
-  iapply HΦ
-  iexists γw
-  iframe Hreq Hrd Hrs Hrds
-
 /-- **The FIFO scheduler's contract** (`schedule.Scheduler.Schedule`, the trust boundary; the request
 path's unit 4c): a job scheduled with a tracked chain runs after every job scheduled before it on
 the same scheduler, its `Prev` the previous job's `Post` (`schedPre`/`schedPost`, the queue of saved
@@ -2580,15 +2244,10 @@ end goroutines
 #print axioms Perennial.EtcdGrove.EtcdServer.wp_apply
 #print axioms Perennial.EtcdGrove.EtcdServer.wp_applyEntryNormal
 #print axioms Perennial.EtcdGrove.request_handoff
-#print axioms Perennial.EtcdGrove.request_delivered
 #print axioms Perennial.EtcdGrove.put_applied
 #print axioms Perennial.EtcdGrove.deleteRange_applied
 #print axioms Perennial.EtcdGrove.put_applied_model
 #print axioms Perennial.EtcdGrove.deleteRange_applied_model
-#print axioms Perennial.EtcdGrove.range_linearizable
-#print axioms Perennial.EtcdGrove.range_serializable
-#print axioms Perennial.EtcdGrove.txn_readonly
-#print axioms Perennial.EtcdGrove.txn_applied
 #print axioms Perennial.EtcdGrove.txn_applied_model
 #print axioms Perennial.EtcdGrove.wait_new
 #print axioms Perennial.EtcdGrove.idutil_next
@@ -2655,7 +2314,7 @@ theorem apply_kv_entry_pre_on (E : EtcdGrove.apply.AEnv GF) (γr : ReadNames)
     (γa : auth.AuthNames) (hs : List auth.AuthState) (hl : hs.getLast? = some st)
     (hlen : (kvEntryOn γr.kv.c0 x.chain (st, x.log, kvLeases γr.kv A) m).2.1.length < 2 ^ 63)
     (hNxT : E.NxT = E.Nx) :
-    ⊢ srvKVInvsOn (GF := GF) E γr -∗ kvAppliedOn γr.raft γr.kv A x st (kvLeases γr.kv A) -∗
+    ⊢ srvKVInvs (GF := GF) E γr -∗ kvAppliedOn γr.raft γr.kv A x st (kvLeases γr.kv A) -∗
       srvRLogLb γr.raft (A ++ [m]) ={⊤}=∗
       ⌜plainReqL γr.kv.lm rq ∧ EtcdGrove.apply.needAdminPermission rq = false ∧
         entryDetOn γr.kv.c0 (st, x.log, kvLeases γr.kv A) m ∧ x.chain = EtcdGrove.apply.alarmChain true false false⌝ ∗
@@ -2698,12 +2357,12 @@ variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- **The applied index's deposit in the auth mode** (the auth plan's E3i, `AppliedOn.lean`): the
 apply thread deposits the log after the next entry, the mode's model of the committed raft log. -/
-theorem server_applied_predeposit_on (on : Bool) (s : Loc) (E : EtcdGrove.apply.AEnv GF)
+theorem server_applied_predeposit_on (s : Loc) (E : EtcdGrove.apply.AEnv GF)
     (γr : ReadNames) (v v' : w64) (L₀ L : mvcc.Log) (hv : uint.Z v' = uint.Z v + 1)
     (hp : L₀ <+: L) :
-    ⊢ srvAppliedInvM (GF := GF) on s E γr -∗ srvAppliedOwn γr v -∗ appliedLogAt γr v L₀ -∗
-      kvLogAtM on γr v' L ={⊤}=∗ srvAppliedPre γr v v' L :=
-  applied_predepositM on s E γr v v' L₀ L hv hp
+    ⊢ srvAppliedInvM (GF := GF) s E γr -∗ srvAppliedOwn γr v -∗ appliedLogAt γr v L₀ -∗
+      kvLogAtM γr v' L ={⊤}=∗ srvAppliedPre γr v v' L :=
+  applied_predepositM s E γr v v' L₀ L hv hp
 
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.apply.Assumptions]
 variable [errors_sem : _root_.Perennial.errors.Assumptions]
@@ -2777,7 +2436,6 @@ end Perennial
 #print axioms Perennial.EtcdGrove.server_run
 #print axioms Perennial.EtcdGrove.server_start
 #print axioms Perennial.EtcdGrove.server_Start
-#print axioms Perennial.EtcdGrove.start_gives_views
 #print axioms Perennial.EtcdGrove.scheduler_fifo
 #print axioms Perennial.EtcdGrove.server_raft_node_start
 

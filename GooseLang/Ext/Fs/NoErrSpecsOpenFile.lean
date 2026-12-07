@@ -48,13 +48,13 @@ theorem open_failure_eintr {Sio : IoSet} [hio : FsStepSat (NoIoErr Sio)]
   by_cases hf : ∃ fd', FdFree st fd'
   · obtain ⟨fd', hfd'⟩ := hf
     obtain ⟨st'', hs''⟩ := hsucc fd' hfd'
-    obtain ⟨r, hr⟩ := (hio.sat _ _ _ _ _ _ _ _ _ hs ⟨k, p, fl, rfl, hS.1, hS.2⟩).1
+    obtain ⟨r, hr⟩ := (hio.sat _ _ _ _ _ _ _ _ _ hs (hn := by simp [StallOp]) ⟨k, p, fl, rfl, hS.1, hS.2⟩).1
       ⟨_, st'', hs'', ⟨_, rfl⟩⟩
     exact absurd hr (hzero r)
   · have hc : MapLockCovers Sio "Open" (PairV (osTokV k) (PairV (#p) (#fl))) st :=
       ⟨⟨k, p, fl, rfl, hS.1⟩, fun fd' h => hf ⟨fd', h⟩⟩
     obtain ⟨st'', hs'', -⟩ := isFsStep_open_eintr hst
-    rcases hml.sat _ _ _ _ _ _ _ _ _ hs hc ⟨_, st'', hs'', Or.inr rfl⟩ with ⟨r, hr⟩ | hr
+    rcases hml.sat _ _ _ _ _ _ _ _ _ hs (hn := by simp [StallOp]) hc ⟨_, st'', hs'', Or.inr rfl⟩ with ⟨r, hr⟩ | hr
     · exact absurd hr (hzero r)
     · injection hr with hr
       injection hr with _ hr

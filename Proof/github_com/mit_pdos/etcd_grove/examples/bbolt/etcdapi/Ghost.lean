@@ -257,6 +257,20 @@ it as absent). -/
 def valsNE (D : Data) : Prop :=
   ∀ (n : GoString) (b : BktData) (k v : GoString), D !! n = some b → b !! k = some v → v ≠ []
 
+/-- **Every name and key of `D` within bbolt's limits** (R5 of the defrag spec): what copying `D` into a
+fresh database needs (`defragdb`: `Tx.CreateBucketIfNotExists.spec`'s premise and its non-error case,
+`Bucket.Put.spec`'s non-error case): every bucket name and key non-empty and at most `MaxKeySize` bytes,
+every entry (key and value) at most `bboltEntryMax`. -/
+def dataFits (D : Data) : Prop :=
+  ∀ (n : GoString) (b : BktData), D !! n = some b →
+    0 < n.length ∧ n.length ≤ bbolt.maxKeySize ∧
+    ∀ (k v : GoString), b !! k = some v →
+      0 < k.length ∧ k.length ≤ bbolt.maxKeySize ∧ k.length + v.length ≤ bbolt.bboltEntryMax
+
+/-- **The transaction `t` keeps `dataFits`**: run on a state within bbolt's limits, it leaves one (a
+transaction of `opOk` operations does, `txnKeepsFits_of_opOk`; what `askedCommit` records of `t`). -/
+def txnKeepsFits (t : TxnA) : Prop := ∀ D, dataFits D → dataFits (runTxnA D t).1
+
 /-- The longest prefix of `es` whose events have indices at most `δ`: every event before the
 `δ+1`-th commit. -/
 def durPre : List Ev → Nat → List Ev
@@ -278,6 +292,8 @@ structure LogWf (evs : List Ev) (δ : Nat) : Prop where
   commits_nodup : (commitToks evs).Nodup
   /-- the times do not decrease -/
   sorted : (evs.map evClk).Pairwise clkLe
+  /-- every state's names and keys within bbolt's limits (R5 of the defrag spec: what `defragdb` copies) -/
+  fits : ∀ k, k ≤ nCommits evs → dataFits (stOf evs k)
 
 /-- **A known outcome's event** in the log prefix `es`: `es` ends with the event of `tok` at `τ` (a
 commit of `t` if `t` is writable and commits, else a read), and the results `rs` are `t`'s run on the
@@ -466,9 +482,10 @@ def recTok (tok : Tok) : IProp GF := token tok.h
 /-- `tok`'s client has not decided whether it asks to commit (exclusive). -/
 def tokUndecided (tok : Tok) : IProp GF := monoListAuthOwn (A := Option TxnA) tok.a 1 []
 
-/-- **`tok`'s client asked to commit `t`** (persistent; a commit event of `t` needs it). -/
+/-- **`tok`'s client asked to commit `t`** (persistent; a commit event of `t` needs it), a transaction
+that keeps bbolt's limits (`txnKeepsFits`: its operations are `opOk`, R5 of the defrag spec). -/
 def askedCommit (tok : Tok) (t : TxnA) : IProp GF :=
-  iprop(monoListIdxOwn tok.a 0 (some t) ∗ ∃ τ, tokCall tok τ)
+  iprop(monoListIdxOwn tok.a 0 (some t) ∗ ⌜txnKeepsFits t⌝ ∗ ∃ τ, tokCall tok τ)
 
 /-- **`tok`'s client sends no commit request, ever** (persistent; exclusive of `askedCommit`). -/
 def noCommit (tok : Tok) : IProp GF := monoListIdxOwn tok.a 0 (none : Option TxnA)
@@ -1217,7 +1234,7 @@ theorem tok_noCommit (tok : Tok) : tokUndecided (GF := GF) tok ⊢ |==> noCommit
   ipureintro; rfl
 
 /-- **The decision to commit `t`** (`tok`'s client asks to commit it). -/
-theorem tok_askCommit (tok : Tok) (t : TxnA) (τ : Clk) :
+theorem tok_askCommit (tok : Tok) (t : TxnA) (τ : Clk) (hkf : txnKeepsFits t) :
     tokUndecided (GF := GF) tok ∗ tokCall tok τ ⊢ |==> askedCommit tok t := by
   unfold tokUndecided askedCommit
   iintro ⟨Ha, #Hc⟩
@@ -1228,6 +1245,8 @@ theorem tok_askCommit (tok : Tok) (t : TxnA) (τ : Clk) :
     iexists [] ++ [(some t : Option TxnA)]
     iframe Hlb
     ipureintro; rfl
+  isplitr
+  · ipureintro; exact hkf
   · iexists τ
     iexact Hc
 

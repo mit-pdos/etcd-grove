@@ -98,8 +98,8 @@ theorem server.snapshot.wp_proof
   try wp_auto
   have hpath : (dir ++ [47#8, 115#8, 110#8, 97#8, 112#8] : GoString) = Fs.child dir snapName := rfl
   rw [hpath]
-  wp_apply (wp_rmSnap hRmAbs hRmFile hRmDir R dir j qd hs) $$ [$Pos $Hos $Hsi $Hpath $Hperm $Hn $Hdc]
-    as %e0 ⟨Hpath, Hperm, %h1, Hn, Hdc⟩
+  wp_apply (wp_rmName hRmAbs hRmFile hRmDir snapName snapName_ok R dir j qd hs) $$ [$Pos $Hos $Hsi $Hpath $Hperm $Hn $Hdc]
+    as %e0 ⟨Hpath, Hperm, %h1, Hn, Hdc, -⟩
   try wp_auto
   wp_apply (wp_createSnap hOpenX R dir j qd 1 h1 (W64 2 ||| W64 64 ||| W64 128) (W32 384)
       (by unfold Fs.OpenExclOk Fs.O_CREAT Fs.O_EXCL Fs.O_CLOEXEC; decide) (by decide))
@@ -179,8 +179,8 @@ theorem server.snapshot.wp_proof
       as %cerr ⟨-, -, -⟩
     try wp_auto
     ihave Hdc := snapDirClaim_notDir (GF := GF) h2 (fun J hJ => by rw [hi] at hJ; cases hJ)
-    wp_apply (wp_rmSnap hRmAbs hRmFile hRmDir R dir j qd h2) $$ [$Pos $Hos $Hsi $Hpath $Hperm $Hn Hdc]
-      as %e1 ⟨Hpath, Hperm, %hX, Hn, Hdc⟩
+    wp_apply (wp_rmName hRmAbs hRmFile hRmDir snapName snapName_ok R dir j qd h2) $$ [$Pos $Hos $Hsi $Hpath $Hperm $Hn Hdc]
+      as %e1 ⟨Hpath, Hperm, %hX, Hn, Hdc, -⟩
     · iexact Hdc
     try wp_auto
     iapply fupd_wp
@@ -213,8 +213,8 @@ theorem server.snapshot.wp_proof
   | ok ce =>
     try wp_auto
     ihave Hdc := snapDirClaim_notDir (GF := GF) h2 (fun J hJ => by rw [hi] at hJ; cases hJ)
-    wp_apply (wp_rmSnap hRmAbs hRmFile hRmDir R dir j qd h2) $$ [$Pos $Hos $Hsi $Hpath $Hperm $Hn Hdc]
-      as %e1 ⟨Hpath, Hperm, %hX, Hn, Hdc⟩
+    wp_apply (wp_rmName hRmAbs hRmFile hRmDir snapName snapName_ok R dir j qd h2) $$ [$Pos $Hos $Hsi $Hpath $Hperm $Hn Hdc]
+      as %e1 ⟨Hpath, Hperm, %hX, Hn, Hdc, -⟩
     · iexact Hdc
     try wp_auto
     iapply fupd_wp
@@ -249,7 +249,7 @@ theorem server.snapshot.wp_proof
   · simp only [bbolt.openHold]
     isplitl [Hn]
     · iexact Hn
-    · iexact Hnh
+    · ileft; iexact Hnh
   wp_apply (hOpen (.caller false) snapDbN 2 R dir snapName (DFrac.own qd) j 1 h2 (W32 384) opts
       (DFrac.own 1) etcdOptsM D snapName_ok (by decide) trivial)
     $$ [$Pbolt $Hos $Hsi $Hpath $Hperm $Hhold $Hopts]
@@ -265,7 +265,7 @@ theorem server.snapshot.wp_proof
   icases crOut_snapFile j h2 i hi oc $$ Hco with ⟨%h3, Hn, %hf3⟩
   ihave Hdc := snapDirClaim_notDir (GF := GF) h3
     (fun J hJ => by obtain ⟨i', hi'⟩ := hf3; rw [hi'] at hJ; cases hJ)
-  icases Hor with (⟨%hoe, %γ', %i', ⟨%hns, %hlvl, -⟩, #Hdb, Hino, Hgot⟩ | %hoe)
+  icases Hor with (⟨%hoe, %γ', %i', ⟨%hns, %hlvl, -⟩, #Hdb, Hino, Hgot, -⟩ | %hoe)
   rotate_left
   · -- `bolt.Open` failed
     obtain ⟨hne, -⟩ := hoe
@@ -274,8 +274,8 @@ theorem server.snapshot.wp_proof
       | nil => exact absurd rfl hne
       | ok e => exact ⟨e, rfl⟩
     try wp_auto
-    wp_apply (wp_rmSnap hRmAbs hRmFile hRmDir R dir j qd h3) $$ [$Pos $Hos $Hsi $Hpath $Hperm $Hn Hdc]
-      as %e1 ⟨Hpath, Hperm, %hX, Hn, Hdc⟩
+    wp_apply (wp_rmName hRmAbs hRmFile hRmDir snapName snapName_ok R dir j qd h3) $$ [$Pos $Hos $Hsi $Hpath $Hperm $Hn Hdc]
+      as %e1 ⟨Hpath, Hperm, %hX, Hn, Hdc, -⟩
     · iexact Hdc
     try wp_auto
     iapply fupd_wp
@@ -334,8 +334,8 @@ theorem server.snapshot.wp_proof
   · simp only [bbolt.closeHold]; iempintro
   wp_apply (hDBClose .tok db γ' i' D) $$ [$Hdb $Hino $Hcl $Hch] as %ce -
   try wp_auto
-  wp_apply (wp_rmSnap hRmAbs hRmFile hRmDir R dir j qd h3) $$ [$Pos $Hos $Hsi $Hpath $Hperm $Hn Hdc]
-    as %e1 ⟨Hpath, Hperm, %hX, Hn, Hdc⟩
+  wp_apply (wp_rmName hRmAbs hRmFile hRmDir snapName snapName_ok R dir j qd h3) $$ [$Pos $Hos $Hsi $Hpath $Hperm $Hn Hdc]
+    as %e1 ⟨Hpath, Hperm, %hX, Hn, Hdc, -⟩
   · iexact Hdc
   icases Hvr with (⟨%hve, %dsl, Hbsp, Hd⟩ | ⟨%hve, -, -⟩)
   rotate_left
