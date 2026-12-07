@@ -227,7 +227,7 @@ theorem mvcc_backend_bridge {P : backend.BParams} (hP : mvcc.bridgeParams P)
         (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b)
         (mvcc.bkView γ) (mvcc.bkRTx γ P b) (backend.wbTok γ) (mvcc.bkNoCmpF γ) mvcc.keyPutOk Del W W
         iprop(True) Cmp
-        Pk (mvcc.bkHookIs γ) (mvcc.bkReq γ P b)
+        Pk (mvcc.bkHookIs γ) (mvcc.bkReq γ P b) (backend.bSynced γ)
         (fun r => iprop(backend.rbPart γ (· = mvcc.leaseName) r ∗ ⌜mvcc.leaseParams P⌝)) (mvcc.bkBt b)
         (MW := mvcc.bkMW γ) (RO := backend.bOpen γ backend.rdOpen) := by
   -- (M2, item 31) the bridge's nil-hook clause dropped (`isKeyBackendG_noNil`)

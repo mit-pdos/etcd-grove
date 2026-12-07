@@ -25488,4 +25488,9 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   `… ∗ ∃ D : backend.Data, Y D ∗ mvcc.storeSyn γ D`. The fixed-`Y` users (compaction's, `Restore`/`New`'s) take `fun _ => Y`
   (`storeReq_of_wand : □ (X -∗ Y) ⊢ storeReq γ X (fun _ => Y)`) and drop `storeSyn`. Every new form implies the old (`Y :=
   fun _ => Y0`, `Syn` dropped), so `isMvcc` gets stronger. Exact texts: `/shared/tmp/coord-03/3b-mvcc-clause.md`.
-- **Decision.** Pending: coordinator-E asked for the clause text before the ripple (#84).
+- **Decision.** Approved by coordinator-E (#84), the clause text as written. Built 2026-12-07 (D6-3B-4) as the change
+  says, plus: `storeReq_of_wandD : □ (X -∗ ∀ D, Y D) ⊢ storeReq γ X Y` (the general plain request, what
+  `isKeyBackendG_wand` uses), `kbSyn_persistent`; compaction's specs (`store.updateCompactRev.spec`,
+  `store.compactLockfree.spec`, `store.Compact.core`) and `Restore`'s resumed commit (`resumeCtxM`) take
+  `storeReq γ X (fun _ => Y)`; `srvKVCommitOk_of_kv` keeps its statement (`storageReqD_of_storageReq`, `fun _ => Y`,
+  `storageSynced` dropped); §1.10's `commitReqD_freeze` (`SnapSendBranch.lean`) beside `commitReq_freeze`.

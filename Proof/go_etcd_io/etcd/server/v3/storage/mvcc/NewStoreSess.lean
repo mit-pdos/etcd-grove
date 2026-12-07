@@ -43,7 +43,7 @@ def mvcc.storeSessT (b : GoInterface) (s : Loc) (γ : mvcc.StoreNames) (P : IPro
   iprop(∃ Del : GoString → IProp GF,
     mvcc.isKeyBackendG b (mvcc.bucketView γ) (mvcc.storeRT γ) (mvcc.storeWT γ)
       (mvcc.kbNoCmpF γ.kb γ.bucket) (mvcc.storePutOk γ) Del (mvcc.storeW s γ) (mvcc.kbWi γ.kb)
-      iprop(True) (mvcc.storeCmp γ) P (mvcc.hookFn γ) (mvcc.storeReq γ) (mvcc.storeRb γ)
+      iprop(True) (mvcc.storeCmp γ) P (mvcc.hookFn γ) (mvcc.storeReq γ) (mvcc.storeSyn γ) (mvcc.storeRb γ)
       (mvcc.storeBt γ) (mvcc.kbSR γ.kb) (mvcc.kbSRh γ.kb) (mvcc.kbMWv γ.kb γ.bucket)
       (mvcc.kbHookNilAt γ.kb) (mvcc.storeOpen γ))
 
@@ -70,10 +70,10 @@ theorem mvcc.storeSessT_session (b : GoInterface) (s : Loc) (γ : mvcc.StoreName
           {{ (bt : GoInterfaceOk), RET #(GoInterface.ok bt);
               ∃ LockedO : Nat → IProp GF, mvcc.batchTxInitSpec bt (mvcc.storeRT γ) (mvcc.storeWT γ)
                 (mvcc.storeW s γ) (mvcc.kbWi γ.kb) iprop(True) LockedO P }}) ∗
-        □ (∀ (X Y : IProp GF),
+        □ (∀ (X : IProp GF) (Y : backend.Data → IProp GF),
           {{ mvcc.storeRT γ ∗ mvcc.storeWT γ ∗ X ∗ mvcc.storeReq γ X Y }}
             (App (Val #(methods bi.ty go!"ForceCommit" bi.v)) (Val #()))
-          {{ RET #(); mvcc.storeRT γ ∗ Y }}) := by
+          {{ RET #(); mvcc.storeRT γ ∗ ∃ D : backend.Data, Y D ∗ mvcc.storeSyn γ D }}) := by
   iintro #H
   iunfold mvcc.storeSessT at H
   icases H with ⟨%Del, #H⟩

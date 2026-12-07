@@ -123,7 +123,7 @@ def mvcc.storeBackendTR (b : GoInterface) (s : Loc) (γ : mvcc.StoreNames) (P : 
     (r : mvcc.CmpRecs) : IProp GF :=
   mvcc.isKeyBackendGR b (mvcc.bucketView γ) (mvcc.storeRT γ) (mvcc.storeWT γ)
     (mvcc.kbRecs γ.kb γ.bucket r) r (mvcc.storePutOk γ) (mvcc.delKey γ) (mvcc.storeW s γ)
-    (mvcc.kbWi γ.kb) iprop(True) (mvcc.storeCmp γ) P (mvcc.hookFn γ) (mvcc.storeReq γ) (mvcc.storeRb γ)
+    (mvcc.kbWi γ.kb) iprop(True) (mvcc.storeCmp γ) P (mvcc.hookFn γ) (mvcc.storeReq γ) (mvcc.storeSyn γ) (mvcc.storeRb γ)
     (mvcc.storeBt γ) (mvcc.kbSR γ.kb) (mvcc.kbSRh γ.kb) (mvcc.kbMWv γ.kb γ.bucket) (mvcc.kbHookNilAt γ.kb) (mvcc.storeOpen γ)
 
 theorem mvcc.storeBackendTR_empty (b : GoInterface) (s : Loc) (γ : mvcc.StoreNames) (P : IProp GF) :
@@ -267,7 +267,7 @@ backend `d'`. Given at the new backend only (the store's new names are allocated
 def mvcc.resumeCtxM (d' : mvcc.KBReal) (r : mvcc.CmpRecs) (P : IProp GF) (hk : Option val)
     (Pre Q Post : IProp GF) (dq : DFrac) (X Y : IProp GF) : IProp GF :=
   if r.resumes then
-    iprop(X ∗ mvcc.kbReq (some d') X Y ∗
+    iprop(X ∗ mvcc.kbReq (some d') X (fun _ => Y) ∗
       match hk with
       | some f => iprop(mvcc.bkHookIs d'.γB f ∗ mvcc.csContract P f Pre Q Post)
       | none => iprop(mvcc.kbHookNilAt (some d') dq ∗ Pre ∗ (P ∗ Pre ={⊤}=∗ P ∗ Post)))
@@ -300,7 +300,7 @@ theorem mvcc.resumeCtxM_lock (γ' : mvcc.StoreNames) (d' : mvcc.KBReal) (r : mvc
     (P : IProp GF) (hk : Option val) (Pre Q Post : IProp GF) (dq : DFrac) (X Y : IProp GF)
     (hk' : γ'.kb = some d') (hr : r.resumes = true) :
     mvcc.resumeCtxM (GF := GF) d' r P hk Pre Q Post dq X Y ∗ mvcc.hookP γ' P ⊢
-      mvcc.lockCtxM γ' P hk Pre Q Post dq ∗ X ∗ mvcc.storeReq γ' X Y := by
+      mvcc.lockCtxM γ' P hk Pre Q Post dq ∗ X ∗ mvcc.storeReq γ' X (fun _ => Y) := by
   unfold mvcc.resumeCtxM
   simp only [hr, ↓reduceIte]
   iintro ⟨⟨HX, #Hreq, Hh⟩, #Hhp⟩
