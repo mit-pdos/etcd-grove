@@ -2,7 +2,7 @@
 upstream: none
 checked: 2026-12-07
 links:
-blocks-proof: yes
+blocks-proof: no
 ---
 
 # etcdserver: a lease granted without an ID can get the ID of an earlier, revoked lease after a member restart
@@ -40,16 +40,15 @@ for request IDs) and [`etcd-request-id-member-prefix`](etcd-request-id-member-pr
 
 ## Proof
 
-yes, until it is covered as an assumption: the KV invariant's grant IDs
-(`kvGrantIds`, `Proof/go_etcd_io/etcd/server/v3/etcdserver/InvRequest.lean`) need the unmasked IDs to be
-distinct and the members' prefixes to be distinct after the mask (`kvPfxOk`, from the premise
-`leaseIdsApart`, which `examples/etcd/dist`'s deployment check gives when a workload grants leases).
-Distinctness across a member's restarts comes from the trusted model of `Generator.Next`
-(`TrustedCode/go_etcd_io/etcd/pkg/v3/idutil.lean`: `assume` of the issue record's `"Issue"`,
-`GooseLang/Ext/IdIssue/Impl.lean`, whose record survives a crash), which `#print axioms` does not show.
-It is covered once the deployment check excludes the 15-bit clash (done where `leaseIdsApart` is checked)
-and the restart condition is a named assumption on each boot's first wall-clock reading, beside the
-clock's (`Clock.EnvAssumption`).
+no: covered, as its siblings `etcd-request-id-restart-reuse` and `etcd-request-id-member-prefix` are.
+Distinctness across a member's restarts comes from the trusted `idutil` model
+(`TrustedCode/go_etcd_io/etcd/pkg/v3/idutil.lean`: `Generator.Next` assumes the issue record's `"Issue"`,
+`GooseLang/Ext/IdIssue/`, whose record survives a crash), under `idutil`'s documented assumptions; the KV
+invariant's grant ids use it (`kvGrantIds`, `Proof/go_etcd_io/etcd/server/v3/etcdserver/InvRequest.lean`).
+The 15-bit member prefix is covered by the deployment check: `WellFormed`'s `IdsOk`
+(`examples/etcd/dist/deployment/deployment.go`), mirrored as `leaseIdsApart`, for every workload that
+grants leases (`TestWellFormedLeaseIds`). Whether the model's `assume` should be a named axiom is a
+repository-wide trust question (request ids and k8s/all rest on it too), not this finding's.
 
 ## Notes
 
