@@ -288,7 +288,7 @@ theorem Bucket.DeleteBucket.wp_root
       obtain ⟨hlks, -⟩ := WOpen.leaf_live X X.rl R hR hloc p hpI ws hL w hwm
       icases wtxW_cells_acc K tx r false X $$ Hw with ⟨%Hbase, Hcells, Hwbc⟩
       icases viewCells_src_acc wq X.v Hbase k _ w.key
-        (WOpen.leafSrc_live X X.rl R hR hloc _ hlks) $$ [Hcells] with ⟨%dk, Hkk, Hcb⟩
+        (WOpen.leafSrc_live' X X.rl R hR hloc _ hlks) $$ [Hcells] with ⟨%dk, Hkk, Hcb⟩
       · iframe; iframe #
       iexists w.key, dk
       iframe Hkk
@@ -513,6 +513,9 @@ theorem Bucket.DeleteBucket.wp_root
   · iexact Hno
   · iexact Hbo
   · iexact Hf
+  ihave Hsk := stl_setNode_sub r _ 1
+    (X6.setNode X.rl l (rl.withEntsU sl (rl.ins.eraseIdx (wsIdx rl.ws n)) (wsDelAt rl.ws n) true))
+    HB6 Hrl _ (fun w hw => Or.inl ((Write.wsDelAt_sublist rl.ws n).subset hw)) rfl $$ Hsk
   ihave Hw := Hclose $$
     %(X6.setNode X.rl l (rl.withEntsU sl (rl.ins.eraseIdx (wsIdx rl.ws n)) (wsDelAt rl.ws n) true))
     [] Hh Hcv Hsk

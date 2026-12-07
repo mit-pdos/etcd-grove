@@ -416,7 +416,7 @@ theorem Bucket.Put.wp_writer [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
   · iframe; iframe #
   ihave Hw := Hwbc $$ Hsk Htx
   try wp_auto
-  wp_apply hseek K tx r true X b cu stk [] nk kb (KeyR.heap DFrac.discard) hloc hpm $$
+  wp_apply hseek K tx r true X b cu stk [] nk kb (KeyR.heap DFrac.discard) hloc hpm (KeyR.at_heap _ _) $$
     [Hw Hc Hs Hcap] as %k %vl %fl ⟨%stk', %els, %pids, Hw, Hc, Hs, Hcap, -, %Hrt, Hkv⟩
   · iframe; unfold keyR; iexact Hnk
   try wp_auto

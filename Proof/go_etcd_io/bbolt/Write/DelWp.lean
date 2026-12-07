@@ -84,7 +84,8 @@ theorem delKey_keyR [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (B : BNs) (tx 
       unfold keyR
       isplitr
       · ipureintro; rfl
-      iframe #
+      isplitr
+      · iexact Hl
       iintro -
       iexact Hk
   · simp only [↓reduceIte]
@@ -506,6 +507,9 @@ theorem Bucket.Delete.wp_writer [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
     · iexact Hno
     · iexact Hbo
     · iexact Hf
+    ihave Hsk := stl_setNode_sub r _ 1
+      (X3.setNode b l (rl.withEntsU sl (rl.ins.eraseIdx (wsIdx rl.ws kb)) (wsDelAt rl.ws kb) true))
+      HB3 Hrl _ (fun w hw => Or.inl ((Write.wsDelAt_sublist rl.ws kb).subset hw)) rfl $$ Hsk
     ihave Hw := Hclose $$
       %(X3.setNode b l (rl.withEntsU sl (rl.ins.eraseIdx (wsIdx rl.ws kb)) (wsDelAt rl.ws kb) true))
       [] Hh Hcv Hsk

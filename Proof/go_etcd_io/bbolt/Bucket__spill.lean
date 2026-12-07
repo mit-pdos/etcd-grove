@@ -14,6 +14,7 @@ public import Proof.go_etcd_io.bbolt.Spill.BktLoopStep
 public import Proof.go_etcd_io.bbolt.Spill.BktEnd
 public import Proof.go_etcd_io.bbolt.Spill.BktEndPend
 public import Proof.go_etcd_io.bbolt.Spill.NodeSpillTailWp
+public import Proof.go_etcd_io.bbolt.Write.WOkLeaf
 public import Proof.go_etcd_io.bbolt.Spill.BktLoopHeap
 public import Proof.go_etcd_io.bbolt.Spill.BktPm
 public import Proof.go_etcd_io.bbolt.Commit.AssembleAcc
@@ -214,12 +215,12 @@ theorem _root_.Perennial.EtcdGrove.bbolt.Bucket.spill.wp_proof (hNS : node.spill
       rw [← Hv12]
       try wp_auto
       icases wtxW_bkt_root_acc K tx r m X2 c C1 C.bv.rootNode' rn1 HC1 HcL1 Hrn1 Hl1 $$ Hw
-        with ⟨%Hbase2, Ho, Hno, Hcells, Hdbf, -, Hwb2⟩
+        with ⟨⟨%Hbase2, %Hsa2⟩, Ho, Hno, Hcells, Hdbf, -, Hwb2⟩
       isimp only [objOwn] at Ho
       icases Ho with ⟨G1, G2, G3, G4, G5, G6, G7, G8, G9, G10⟩
       icases (objOwn_live_node _ _ _ _ _).1 $$ Hno with ⟨Hn, Hins, Hcap, Hws, Hch, Hchcap, Hkey⟩
       icases Hws with #Hws
-      icases wOwns_write_acc X2.v Hbase2 rn1.ins rn1.ws wq Hwl1 $$ [Hws Hcells]
+      icases wOwns_write_acc r.n.loan X2.v Hbase2 rn1.ins rn1.ws wq 1 Hwl1 Hsa2 $$ [Hws Hcells]
         with ⟨%qk, %qv, Hib, Hibback⟩
       · iframe; iexact Hws
       rw [← Hroot1]
@@ -270,7 +271,7 @@ theorem _root_.Perennial.EtcdGrove.bbolt.Bucket.spill.wp_proof (hNS : node.spill
       wp_apply wp_string_to_bytes key as %ksl2 ⟨Hksl2, -⟩
       icases wtxW_cells_acc K tx r m X2 $$ Hw with ⟨%Hbase, Hcells, Hwbc⟩
       icases viewCells_src_acc wq X2.v Hbase k _ we.key
-        (WOpen.leafSrc_live X2 X.rl Br HBr HlocR _ hlk) $$ [Hcells] with ⟨%dk, Hkk, Hcb⟩
+        (WOpen.leafSrc_live' X2 X.rl Br HBr HlocR _ hlk) $$ [Hcells] with ⟨%dk, Hkk, Hcb⟩
       · iframe; iframe #
       wp_apply hEq ksl2 k (DFrac.own 1) dk key we.key $$ [Hksl2 Hkk] as ⟨-, Hkk⟩
       · iframe
@@ -313,8 +314,8 @@ theorem _root_.Perennial.EtcdGrove.bbolt.Bucket.spill.wp_proof (hNS : node.spill
       have Hbase3 : 0 < X3.v.base.addr := by rw [Hv3]; exact Hbase
       wp_apply hPut X3.v l X.rl rl tx X3.t.t.meta' X3.t.mv (DFrac.own 1) (DFrac.own 1) wq ok nk val key key
           (inlineVal C1.ib rn1.ws) (Src.own DFrac.discard) (Src.own DFrac.discard) (Src.own DFrac.discard)
-          (W64 0) (W32 1) Hrlb Hcap Hsrt Hwl (by simpa using Hmk) Hkl Hkl (by intro h; cases h)
-          (by intro h; cases h) (by intro h; cases h) Hbase3
+          (W64 0) (W32 1) Hrlb Hcap Hsrt Hwl (by simpa using Hmk) Hkl Hkl (Src.live_own _)
+          (Src.live_own _) (by intro h; cases h) Hbase3
         $$ [Hno Hv Q2 Hmeta Hmv] as ⟨%sl, %ins', Hno, Hv, Q2, Hmeta, Hmv⟩
       · iframe; iframe #; unfold srcOwn; iframe #
       try wp_auto
@@ -332,6 +333,9 @@ theorem _root_.Perennial.EtcdGrove.bbolt.Bucket.spill.wp_proof (hNS : node.spill
         rw [if_pos Hroot1, Htx3]
         iframe
       · iframe
+      ihave Hst := stl_setNode_sub r m 1 (X3.setNode X.rl l (rl.withEnts sl ins'
+          (wsPutAt rl.ws key ⟨W32 1, W64 0, key, inlineVal C1.ib rn1.ws, Src.own DFrac.discard, Src.own DFrac.discard⟩))) HB3 Hrl _
+        (fun w hw => (Write.mem_wsPutAt' hw).imp id (fun h => by subst h; simp [srcAt])) rfl $$ Hst
       ihave Hw := Hclose $$ %(X3.setNode X.rl l (rl.withEnts sl ins'
           (wsPutAt rl.ws key ⟨W32 1, W64 0, key, inlineVal C1.ib rn1.ws, Src.own DFrac.discard, Src.own DFrac.discard⟩))) [] Hh Hv Hst
       · ipureintro; rw [setNode_eq X3 X.rl l B3 _ HB3]; exact ⟨rfl, rfl, rfl⟩
@@ -454,7 +458,7 @@ theorem _root_.Perennial.EtcdGrove.bbolt.Bucket.spill.wp_proof (hNS : node.spill
           wp_apply wp_string_to_bytes key as %ksl2 ⟨Hksl2, -⟩
           icases wtxW_cells_acc K tx r m X2 $$ Hw with ⟨%Hbase, Hcells, Hwbc⟩
           icases viewCells_src_acc wq X2.v Hbase k _ we.key
-            (WOpen.leafSrc_live X2 X.rl Br HBr HlocR _ hlk) $$ [Hcells] with ⟨%dk, Hkk, Hcb⟩
+            (WOpen.leafSrc_live' X2 X.rl Br HBr HlocR _ hlk) $$ [Hcells] with ⟨%dk, Hkk, Hcb⟩
           · iframe; iframe #
           wp_apply hEq ksl2 k (DFrac.own 1) dk key we.key $$ [Hksl2 Hkk] as ⟨-, Hkk⟩
           · iframe
@@ -497,8 +501,8 @@ theorem _root_.Perennial.EtcdGrove.bbolt.Bucket.spill.wp_proof (hNS : node.spill
           have Hbase3 : 0 < X3.v.base.addr := by rw [Hv3]; exact Hbase
           wp_apply hPut X3.v l X.rl rl tx X3.t.t.meta' X3.t.mv (DFrac.own 1) (DFrac.own 1) wq ok nk val key key
               (encode C2.ib) (Src.own DFrac.discard) (Src.own DFrac.discard) (Src.own DFrac.discard)
-              (W64 0) (W32 1) Hrlb Hcap Hsrt Hwl (by simpa using Hmk) Hkl Hkl (by intro h; cases h)
-              (by intro h; cases h) (by intro h; cases h) Hbase3
+              (W64 0) (W32 1) Hrlb Hcap Hsrt Hwl (by simpa using Hmk) Hkl Hkl (Src.live_own _)
+              (Src.live_own _) (by intro h; cases h) Hbase3
             $$ [Hno Hv Q2 Hmeta Hmv] as ⟨%sl, %ins', Hno, Hv, Q2, Hmeta, Hmv⟩
           · iframe; iframe #; unfold srcOwn; iframe #
           try wp_auto
@@ -516,6 +520,9 @@ theorem _root_.Perennial.EtcdGrove.bbolt.Bucket.spill.wp_proof (hNS : node.spill
             rw [if_pos Hroot1, Htx3]
             iframe
           · iframe
+          ihave Hst := stl_setNode_sub r m 1 (X3.setNode X.rl l (rl.withEnts sl ins'
+              (wsPutAt rl.ws key ⟨W32 1, W64 0, key, encode C2.ib, Src.own DFrac.discard, Src.own DFrac.discard⟩))) HB3 Hrl _
+            (fun w hw => (Write.mem_wsPutAt' hw).imp id (fun h => by subst h; simp [srcAt])) rfl $$ Hst
           ihave Hw := Hclose $$ %(X3.setNode X.rl l (rl.withEnts sl ins'
               (wsPutAt rl.ws key ⟨W32 1, W64 0, key, encode C2.ib, Src.own DFrac.discard, Src.own DFrac.discard⟩))) [] Hh Hv Hst
           · ipureintro; rw [setNode_eq X3 X.rl l B3 _ HB3]; exact ⟨rfl, rfl, rfl⟩
@@ -710,6 +717,9 @@ theorem _root_.Perennial.EtcdGrove.bbolt.Bucket.spill.wp_proof (hNS : node.spill
     · dsimp only [bkRooted]
       iframe
     · iframe
+    icases stl_loansAt r m 1 _ $$ Hst with ⟨%HlaS, Hst⟩
+    ihave Hst := stl_congr r m 1 _ (X2.setBkt X.rl (bkRooted B1 rt rr.nv.pgid')).t.bs
+      (loansAt_setBkt_from HlaS HB1 _ (nsFrom_self B1)) $$ Hst
     ihave Hw := Hclose $$ %(X2.setBkt X.rl (bkRooted B1 rt rr.nv.pgid')) [] Hh Hv Hst
     · ipureintro; exact ⟨rfl, rfl, rfl⟩
     try wp_auto
