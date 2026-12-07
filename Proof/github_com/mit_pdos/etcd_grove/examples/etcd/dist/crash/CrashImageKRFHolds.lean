@@ -617,7 +617,7 @@ theorem srvKeepRF_crash_law_holds (Q : OsState → OsState → Prop) : srvKeepRF
   isplitl [HrS]; · iexact HrS
   isplitr; · ipureintro; exact hr1
   isplitr; · iexact HA2
-  isplitr; · ipureintro; exact hr2
+  isplitr; · ipureintro; exact ⟨hr2.1, .inl hr2.2.1, hr2.2.2⟩
   isplitl [Hmv]; · iexact Hmv
   isplitr; · iexact Hpair
   isplitr; · iexact Hconf2

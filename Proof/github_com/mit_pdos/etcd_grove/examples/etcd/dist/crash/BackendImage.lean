@@ -242,7 +242,7 @@ theorem crashImage_ofR (k : SrvKN GF) (id : w64) (dd : GoString) (r' : GName) (S
   isplitl [HrS]; · iexact HrS
   isplitr; · ipureintro; exact ⟨rfl, hc0⟩
   isplitr; · iapply e1; iexact HA
-  isplitr; · ipureintro; exact ⟨hi1, hi2, hi3⟩
+  isplitr; · ipureintro; exact ⟨hi1, .inl hi2, hi3⟩
   isplitl [Hmv]; · iexact Hmv
   isplitr; · iexact Hpair
   isplitr; · iexact Hconf

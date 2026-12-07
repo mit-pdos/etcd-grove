@@ -24542,3 +24542,34 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   weakened (`errMsgUnlisted_of_errMsgP`): it claims more. Its proof passes both to `togRPCError.spec`. Authenticate's
   handler takes `Pm := (· ≠ authNotEnabledDesc)` (`errMsgP_of_authnErrIs`) and `L := proto.marshalErrIs` (`authnErrIs`'
   marshal errors are `marshalErrIs`, which carries `notCtxTree`). No axiom states it (it is proved; `nomention` to confirm).
+
+## 2026-12-07: `srvCrashImageAt`/`srvCrashImageAtK` exclude a reachable crash image, the `db` at index 0 without the `alarm` bucket (B4-R, D3)
+
+- **Spec (defs).** `srvCrashImageAt` and `srvCrashImageAtK` (`Proof/.../etcdserver/InvCrashImage.lean`), and their copy
+  `srvCrashImageRest` (`KeepSlotRows.lean`, "`srvCrashImageAt`'s rows but ..."; the slot split `srvCrashImage_splitK`
+  passes the row through). SpecPlan: none.
+- **Defect.** The pure row requires `imageRestAt ρ.rd.kv γ.boot i (ρ.rd.raft.pre ++ A) D`, which needs the `alarm` bucket.
+  A first start's backend commits `NewAuthStore`'s data (no `alarm` bucket) and then `restoreAlarms`' (which creates it).
+  bbolt's crash model keeps either of the last two commits, and the first WAL `Save` can come before the next backend
+  commit, so a crash can leave the `db` at index 0 without the bucket beside a WAL with saves; the next start restarts
+  from it. The image excluded it.
+- **Evidence.** The Go chain above. Go handles the image: the restart's `restoreAlarms` creates the bucket idempotently
+  and reads no alarms (`v3alarm.NewAlarmStore.wp_proof` covers a missing bucket: `CreateAlarmBucket`'s post is the bucket
+  `(r.lookup "alarm").getD ∅`).
+- **Change (applied).** In the three definitions, the conjunct becomes
+  `imageRestAt … i … D ∨ (i = W64 0 ∧ D.lookup go!"alarm" = none ∧ imageRestAt … i … (D.insert go!"alarm" ∅))`.
+  `imageRestAt`, `restBootBk`, `mvccImage`, the other rows and every axiom unchanged. The parallel change in the first-start
+  payload (`bkImg`'s disjunct) is another session's.
+- **Reach (`etc/tcb-report.py` `nomention`, all 10269 roots, built lean `912a619d26`, before the edit; log
+  `/shared/tmp/ba0-scan.log`).** No axiom mentions `srvCrashImageAt`, `srvCrashImageAtK`, `srvCrashImage` or
+  `srvCrashImageK` (definitions unfolded). `imageRestAt`: `bootstrap.wp_proofRestart` and `etcd_dist.Serve_dist.wp_proof`
+  (known; `imageRestAt` is not changed). `srvCrashImageRest` was not in the scan; it is named only by `srvMemberDir`'s
+  `gen … crashed` case (beside `srvCrashImageAt` in its `solo … crashed` case, so an axiom naming `srvMemberDir` would have
+  shown) and by `MemberSlotAlloc`.
+- **Fallout.** Producers take the left disjunct (`BackendImage.crashImage_ofR`, `CrashImageKRFHolds`).
+  `srvCrashImageAt_disk` (`NewServerRAt.lean`, no users): its guard gains `0 < γ.cl.bootLen`, so `bootLen ≤ i` makes
+  `i ≠ 0` and refutes the new case (the reason in its right disjunct gains the same conjunct). `srvRowsInit_ofImage`
+  (`SrvRowsFromImage.lean`, no users): the stored index is read in both cases (the alarm bucket is not the meta one);
+  building `bkImg` in the new case needs `bkImg`'s disjunct, so it is a marked `sorry` until that lands. No consumer
+  passes the new case to an axiom.
+- **Decision.** Coordinator-E #84 7469099951 ("D3").
