@@ -63,7 +63,7 @@ theorem Cursor.search_w.wp_aux
     ⊢ (∀ (K : BC) (tx : Loc) (r : TxReg) (m : Bool) (q : Qp) (X : WX) (bl : Loc) (B : BRec) (c : Loc)
         (stk : GoSlice) (els : List elemRef) (pid : w64) (key : GoSlice) (kr : KeyR) (kb : List w8),
       ⌜X.t.bs !! bl = some B ∧ bktLocalOK X bl ∧ pmFresh X ∧ inlSrcOK X bl ∧
-        posOK X bl B pid ∧ (B.ib.root' = W64 0 → pid = W64 0)⌝ →
+        posOK X bl B pid ∧ (B.ib.root' = W64 0 → pid = W64 0) ∧ kr.at r.n.loan⌝ →
       ∀ Φ, (wtxWQ K tx r m q X ∗ c ↦ Cursor.mk bl stk ∗ stk ↦* els ∗
           ownSliceCap elemRef stk (DFrac.own 1) ∗ keyR X.v key kr kb) -∗
         ▷ (∀ (stk' : GoSlice) (path : List elemRef) (pids : List w64),
@@ -76,7 +76,7 @@ theorem Cursor.search_w.wp_aux
       : IProp GF) := by
   iloeb as IH
   iintro %K %tx %r %m %q %X %bl %B %c %stk %els %pid %key %kr %kb %Hh %Φ ⟨Hw, Hc, Hs, Hcap, Hkey⟩ HΦ
-  obtain ⟨hB, hloc, hpm, hinl, hpos, hpid0⟩ := Hh
+  obtain ⟨hB, hloc, hpm, hinl, hpos, hpid0, hkat⟩ := Hh
   have hlive : bl ∈ X.liveB := hloc.1
   have hnmnn := bktLocalOK_nm_nonnull X bl B hloc hB
   obtain ⟨-, B0, hB0, hclean, hkeys, hpgl, hnsl, hvw⟩ := id hloc
@@ -115,7 +115,11 @@ theorem Cursor.search_w.wp_aux
     wp_auto
     rw [decide_eq_false hnn0]
     wp_auto
-    icases wtxWQ_node_cells_acc K tx r m q X bl B n rn hB hrn hlv $$ Hw with ⟨%Hbase, Ho, Hcells, Hwb⟩
+    icases wtxWQ_node_srcRes_acc K tx r m q X bl B n rn hB hrn hlv $$ Hw with ⟨%Hbase, Ho, Hcells, Hwb⟩
+    iunfold srcRes at Hcells
+    icases Hcells with ⟨Hcells, Hla⟩
+    icases keyR_ln_plain r.n.loan q X.v key kr kb hkat $$ [Hkey Hla] with ⟨%kr', %hp', Hkey, Hkback⟩
+    · iframe
     isimp only [objOwn] at Ho
     icases Ho with ⟨Hn, Hins, Hcapn, Hws, Hch, Hchcap, Hnk⟩
     icases typedPointsto_not_null_dup _ _ _ $$ Hn with ⟨Hn, %Hnn⟩
@@ -149,7 +153,7 @@ theorem Cursor.search_w.wp_aux
         simp only [TypedPointsto.typedPointstoDef]
         iframe
       icases (viewCells_halves (QpMul q wq) X.v).1 $$ Hcells with ⟨Hv1, Hv2⟩
-      icases keyR_cells_acc (QpMul q wq).half X.v Hbase key kr kb $$ [Hkey Hv1] with ⟨%dk, Hk, Hkb⟩
+      icases keyR_cells_acc (QpMul q wq).half X.v Hbase key kr' kb hp' $$ [Hkey Hv1] with ⟨%dk, Hk, Hkb⟩
       · iframe
       have Hlen : sint.Z rn.nv.inodes'.len = (rn.ws.length : Int) := by word
       have hsorted := hnc.2.2.2.1
@@ -318,7 +322,9 @@ theorem Cursor.search_w.wp_aux
       · iapply (viewCells_halves (QpMul q wq) X.v).2; iframe
       ihave Ho : objOwn X.v n (DFrac.own q) true (.node bl rn) $$ [Hn Hins Hcapn Hws Hch Hchcap Hnk]
       · simp only [objOwn]; iframe
-      ihave Hw := Hwb $$ Ho Hcells
+      icases Hkback $$ Hkey with ⟨Hkey, Hla⟩
+      ihave Hw := Hwb $$ Ho [Hcells Hla]
+      · iunfold srcRes; iframe
       rw [Hfp.2]
       have hk' : (sint.Z ri).toNat = k := by omega
       obtain ⟨hR1, -, -⟩ := hR
@@ -328,9 +334,9 @@ theorem Cursor.search_w.wp_aux
         have := hclean.2.2.2.2.2.2.1 h0 n rn hrn
         rw [hleaf] at this; cases this
       have Hch' : X.t.bs !! bl = some B ∧ bktLocalOK X bl ∧ pmFresh X ∧ inlSrcOK X bl ∧
-          posOK X bl B w.pgid ∧ (B.ib.root' = W64 0 → w.pgid = W64 0) :=
+          posOK X bl B w.pgid ∧ (B.ib.root' = W64 0 → w.pgid = W64 0) ∧ kr.at r.n.loan :=
         ⟨hB, hloc, hpm, hinl, posOK_node_child X bl B n rn k w hloc hB hrn hleaf Hw_lookup,
-          fun h => absurd h hroot⟩
+          fun h => absurd h hroot, hkat⟩
       wp_apply IH $$ %K %tx %r %m %q %X %bl %B %c %s1 %(els ++ [⟨null, n, ri⟩]) %w.pgid %key %kr %kb
         %Hch' [Hw Hc Hs Hcap Hkey] as %stk'' %path' %pids' ⟨Hw, Hc, Hs, Hcap, Hkey, %Hrt⟩
       · iframe
@@ -351,10 +357,12 @@ theorem Cursor.search_w.wp_aux
       rw [hri]; exact nRoute_lroute rn.ws kb k hR1
     · -- a leaf node
       wp_auto
-      wp_apply hnn c bl s1 els ⟨null, n, W64 0⟩ X.v bl rn q (QpMul q wq) key kr kb hnn0 hnc.2.2.2.1
-        hnc.2.2.2.2.2.1 Hbase $$ [Hc Hs Ho Hcells Hkey] as ⟨Hc, Hs, Ho, Hcells, Hkey⟩
+      wp_apply hnn c bl s1 els ⟨null, n, W64 0⟩ X.v bl rn q (QpMul q wq) key kr' kb hnn0 hnc.2.2.2.1
+        hnc.2.2.2.2.2.1 Hbase hp' $$ [Hc Hs Ho Hcells Hkey] as ⟨Hc, Hs, Ho, Hcells, Hkey⟩
       · iframe
-      ihave Hw := Hwb $$ Ho Hcells
+      icases Hkback $$ Hkey with ⟨Hkey, Hla⟩
+      ihave Hw := Hwb $$ Ho [Hcells Hla]
+      · iunfold srcRes; iframe
       try wp_auto
       iapply HΦ $$ %s1 %([⟨null, n, W64 (wsIdx rn.ws kb : Int)⟩] : List elemRef) %([pid] : List w64)
       iframe
@@ -379,8 +387,8 @@ theorem Cursor.search_w.wp_aux
     rw [hw] at hw'
     simp only [Option.some.injEq, Prod.mk.injEq] at hw'
     obtain ⟨rfl, rfl⟩ := hw'
-    icases wtxWQ_cells_acc K tx r m q X $$ Hw with ⟨%Hbase, Hcells, Hwb⟩
-    icases cells_page_keyR_acc (QpMul q wq) X.v Hbase pa (pgSrc B) pg key kr kb $$ [Hcells Hkey]
+    icases wtxWQ_srcRes_acc K tx r m q X $$ Hw with ⟨%Hbase, Hcells, Hwb⟩
+    icases srcRes_page_keyR_acc r.n.loan (QpMul q wq) q X.v Hbase pa (pgSrc B) pg key kr kb hkat $$ [Hcells Hkey]
       with ⟨%dq, %dk, Hp, Hk, Hpb⟩
     · iframe; iframe #
     icases Read.bytesPointsto_bounds pa dq pg (by intro e; simp [e] at h16) $$ Hp with ⟨Hp, %Hlb⟩
@@ -662,11 +670,11 @@ theorem Cursor.search_w.wp_aux
       rw [hpw]
       have Hch' : X.t.bs !! bl = some B ∧ bktLocalOK X bl ∧ pmFresh X ∧ inlSrcOK X bl ∧
           posOK X bl B (pageW pg k).pgid ∧
-          (B.ib.root' = W64 0 → (pageW pg k).pgid = W64 0) :=
+          (B.ib.root' = W64 0 → (pageW pg k).pgid = W64 0) ∧ kr.at r.n.loan :=
         ⟨hB, hloc, hpm, hinl, by
           rw [(pageW_branch pg k hbr).2]
           exact posOK_page_child X bl B pid pg k hroot htw hnmf hpgv hbr hkc,
-          fun h => absurd h hroot⟩
+          fun h => absurd h hroot, hkat⟩
       wp_apply IH $$ %K %tx %r %m %q %X %bl %B %c %s1 %(els ++ [⟨pa, null, ri⟩]) %(pageW pg k).pgid
         %key %kr %kb %Hch' [Hw Hc Hs Hcap Hkey] as %stk'' %path' %pids' ⟨Hw, Hc, Hs, Hcap, Hkey, %Hrt⟩
       · iframe
@@ -715,11 +723,11 @@ theorem Cursor.search_w.wp_proofQ
     (hS : Read.sort.SearchEv.spec (GF := GF) (hG := hG))
     (hC : bytes.Compare.spec (GF := GF) (hG := hG)) :
     Cursor.search_w.specQ (GF := GF) (hG := hG) := by
-  intro K tx r m q X bl B c stk els pid key kr kb hB hloc hpm hinl hpos hpid0
+  intro K tx r m q X bl B c stk els pid key kr kb hB hloc hpm hinl hpos hpid0 hkat
   iintro %Φ Hpre HΦ
   have hP : X.t.bs !! bl = some B ∧ bktLocalOK X bl ∧ pmFresh X ∧ inlSrcOK X bl ∧
-      posOK X bl B pid ∧ (B.ib.root' = W64 0 → pid = W64 0) :=
-    ⟨hB, hloc, hpm, hinl, hpos, hpid0⟩
+      posOK X bl B pid ∧ (B.ib.root' = W64 0 → pid = W64 0) ∧ kr.at r.n.loan :=
+    ⟨hB, hloc, hpm, hinl, hpos, hpid0, hkat⟩
   iapply (Cursor.search_w.wp_aux hpn hnp hnn hIL hIB hBE hCnt hBK hBP hIK hIP hS hC) $$ %K %tx %r %m %q
     %X %bl %B %c %stk %els %pid %key %kr %kb %hP Hpre
   inext
@@ -744,9 +752,9 @@ theorem Cursor.search_w.wp_proof
     (hS : Read.sort.SearchEv.spec (GF := GF) (hG := hG))
     (hC : bytes.Compare.spec (GF := GF) (hG := hG)) :
     Cursor.search_w.spec (GF := GF) (hG := hG) := by
-  intro K tx r m X bl B c stk els pid key kr kb hB hloc hpm hinl hpos hpid0
+  intro K tx r m X bl B c stk els pid key kr kb hB hloc hpm hinl hpos hpid0 hkat
   have h := Cursor.search_w.wp_proofQ hpn hnp hnn hIL hIB hBE hCnt hBK hBP hIK hIP hS hC
-    K tx r m 1 X bl B c stk els pid key kr kb hB hloc hpm hinl hpos hpid0
+    K tx r m 1 X bl B c stk els pid key kr kb hB hloc hpm hinl hpos hpid0 hkat
   simp only [wtxWQ_one] at h
   exact h
 
