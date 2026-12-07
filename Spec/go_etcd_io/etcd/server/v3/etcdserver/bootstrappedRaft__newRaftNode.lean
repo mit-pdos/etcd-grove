@@ -149,7 +149,7 @@ abbrev bootstrappedRaft.newRaftNode.spec : Prop :=
         -- the node's arm, the loop's half of the view, the stop's and the apply thread's tokens and the
         -- handed log's lower bound; the snapshot directory's durability the caller's `sdK`;
         -- (hF0e S3e, #84 7472439108: until then `rnWalViewK`, the flag hidden) the view's fresh flag the boot's
-        -- (`RNBoot.isFresh`: `true` at a first start, until its first `Save`/`SaveSnap`)
+        -- (`RNBoot.isFresh`: `true` at a first start, until its first `Save`/`SaveSnap`; hNS H4: in `rnBootOwn`)
         rnDurInvK γr cv.ID' γw.walK h ∗ nodeArm n γr.cl γw.walK.x ∗
         token γw.wal.app ∗ walCommitLb γw.wal (bt.view γr).l ∗
         -- (hNS H4, 2026-12-07: until then the post's own conjuncts) the loop's half of the view, the stop's

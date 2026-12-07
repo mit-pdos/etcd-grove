@@ -8,6 +8,31 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-07: hNS H4 (4a): `bootstrappedRaft.newRaftNode.spec` and `NodeStartSpec` generalized in place over a first start's lend (`ln : Option RNLend`)
+
+- **Spec.** `bootstrappedRaft.newRaftNode.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrappedRaft__newRaftNode.lean`)
+  and `NodeStartSpec` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/NodeStart.lean`: the statement of
+  `raftNode_of_StartNode.law` and of the exported `server_raft_node_start`), with their vocabulary `rnBootPre`, `rnBootWal`
+  (`InvNodeStart.lean`; new `RNLend`, `rnBootOwn`, and in `NodeStart.lean` `rnStartVac`, `rnStartOwn`, `rnLoopTokPreK`).
+  SpecPlan's `newRaftNode` spec: nothing (no crash-aware first start).
+- **Defect.** A crash-aware first start (dist's `gen`, hNS H4) cannot call `newRaftNode` over today's spec: raft's durable
+  state and the WAL's empty history are in the keep slot's `.first false false true` row, not the caller's, and must move
+  into the crash-aware durability inside the row's update (the flip), with the loop's view half, the stop's token and the
+  crash tokens going back into the row.
+- **Evidence.** `/shared/tmp/zeldovich-coordinator/nomode-n3/hns/h4-draft.md` G1, G2, §2.3, §2.4; exact texts
+  `/shared/tmp/zeldovich-coordinator/nomode-n3/hns/h4-step4-text.md`.
+- **Change (before → after).** Both statements gain `(ln : Option (RNLend GF))` (`RNLend := {x, Qr, Qa}`). `newRaftNode.spec`:
+  `rnBootWal γr cv.ID' h sdK bt` → `rnBootWal γr cv.ID' h sdK ln bt` (at `some l, .fresh`: `rnFreshLendK γr id h l.x sd l.Qr
+  l.Qa`); `rnBootPre … SV bt` → `rnBootPre … SV ln bt` (at `some l, .fresh`: `nodeVacantA … l.x` in place of `nodeVacant ∗
+  raftState`; at `some _, .restart`: `False`); post `rnWalViewKF γw.walK (bt.view γr, none) bt.isFresh ∗ token γw.wal.stop ∗
+  … ∗ rnBootKeep γr cv.ID' γw.walK bt` → `rnBootOwn γr cv.ID' γw.walK bt ln` (at `none` the three, at `some l`
+  `⌜γw.walK.x = l.x⌝ ∗ l.Qr ∗ l.Qa γw.walK`). `NodeStartSpec`: `raftState … ∗ nodeVacant …` → `rnStartVac γr cv.ID' ln`;
+  `walHistH hw [] true` → `rnBootWal γr cv.ID' hw sdK ln .fresh`; post `rnLoopTok γw [] ∗ … ∗ token γw.wal.stop ∗ … ∗ token
+  γw.walK.tk ∗ nodeCrashTok …` → `… ∗ rnStartOwn γw ln` (at `none` the four, at `some l` `rnLoopTokPreK γw ∗ ⌜γw.walK.x = l.x⌝ ∗
+  l.Qr ∗ l.Qa γw.walK`). At `ln = none` every statement is today's (by `simp only`/`iunfold`); the solo callers pass `none`.
+  No axiom names any of them.
+- **Decision.** Q-G (in place, no variant): coordinator-E #84 7475584992. Exact text: pending coordinator-E's OK.
+
 ## 2026-12-07: hNS H4: the first start's key pins raft's names, the WAL area and the snapshot hook (`srvKeyF ρ γ γc γi a sd`); `srvKPayEq` pins `νk.sd` and the area
 
 - **Spec.** `srvKeyF` and `srvKeepAt`'s `.first false` row (`Proof/go_etcd_io/etcd/server/v3/etcdserver/SrvKeep.lean`),
