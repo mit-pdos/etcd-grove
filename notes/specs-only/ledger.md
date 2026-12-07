@@ -25446,3 +25446,18 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   commit resyncs the record and the payload to `(S, S)` once bbolt's commit has synced; `ForceCommit` returns the output.
 - **Decision.** Coordinator-E #84 (OK to step 3's texts, with `bModeGout`, one law `kbIcLaw` with `kbIcLaw_lift`, and
   `ForceCommit.spec`/`KV.Commit.contract` changed in place).
+- **As built (2026-12-07, branch `d6-3b-s3/2026-12-07`, D6-3B-2).** (a) The resync is not `dbCrashKeep_dbHalf` +
+  `dbCrashKeep_new` at the fresh `begin(true)` (that route needs `dbOpts` in the commit invariant and a writer at generation
+  0, which `begin`'s spec hides): `batchTx.commit` resyncs at its live writer (the fresh one after a commit, the old one in
+  a no-op) by bbolt's new API theorem `boltTx_synced` (a writer's registration carries the synced mark of its base version;
+  `Spec/go_etcd_io/bbolt/ApiCrash.lean`) and `boltCrashHole_synced` (`cmtK_sync`, `CommitK.lean`); `batchTx.commit.spec`'s
+  non-stopping posts gain `bSynced γ st.S`, its certificate input `cmtCert … st.C st.S md`. (b) The backend-internal specs
+  `batchTxBuffered.{unsafeCommit,commit,Commit}` (and `Commit.specCnt`) take `commitReqD` and return
+  `∃ D, Y D ∗ (⌜stop = true⌝ ∨ bSynced γ D)` (`Commit`: `bSynced γ D`); `CommitAndStop.spec` keeps `commitReq`. (c)
+  `kbIcLaw_lift` states the unary law inline (no second name). (d) The server's crash producers take the trivial
+  instances: `fun _ S => srvICF … S`, `Out := fun _ => True`, `srvKBWF_sync`. (e) **Not done**: §1.9 (`KV.Commit.contract`,
+  `storageReqD`, `storageSynced`) and §1.10. `store.Commit.spec` is not the contract: it serves `storeReq γ X Y` through
+  mvcc's generic key backend (`isKeyBackendG`'s `ForceCommit` clause, `Req : IProp → IProp → IProp`, instance `kbReq`, the
+  assumed backend's a plain wand; `RestoreRecs`' `isKeyBackendGR` likewise), so a relational contract needs a relational
+  `ForceCommit` clause with an instance's synced predicate in `isKeyBackendG`/`isKeyBackendGR` (23 files) before
+  `store.Commit.spec`, `KV.Commit.contract` and its 13 users.
