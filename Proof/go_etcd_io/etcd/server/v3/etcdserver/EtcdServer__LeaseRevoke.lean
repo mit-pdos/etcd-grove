@@ -153,8 +153,7 @@ theorem EtcdServer.LeaseRevoke.wp_proof
     simp [rq, irrLeaseRevoke, apply.dispatchKind, apply.irrEmpty]
   have Hrk : apply.revokeKindOk rq :=
     ⟨Hk, by simp [rq, irrLeaseRevoke, apply.needAdminPermission, apply.irrEmpty],
-      by simp [rq, irrLeaseRevoke, apply.noSideEffect, apply.irrEmpty],
-      by simp [rq, irrLeaseRevoke, apply.irrEmpty]⟩
+      by simp [rq, irrLeaseRevoke, apply.noSideEffect, apply.irrEmpty]⟩
   have Hshape : rqShape ρ.kv.lm rq := by
     refine ⟨fun on => ⟨by rw [Hk]; decide, by rw [Hk]; intro h; cases h⟩, fun log hs => ?_⟩
     have hput : apply.putOk log ∧ (mvcc.stateAfter log).length ≤ 2 ^ 62 := by

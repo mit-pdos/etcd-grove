@@ -166,6 +166,7 @@ lease_Lease__getRemainingTTL:
 lease_Lease__TTL:
 lease_Lease__Demoted:
 lease_Lease__refresh: lease_Lease__getRemainingTTL =_root_.Perennial.EtcdGrove.time.Now.wp_atomic =_root_.Perennial.EtcdGrove.time.Time.Add.interim_mono_wp_proof
+lease_Lease__refreshKeepLater: lease_Lease__getRemainingTTL =_root_.Perennial.EtcdGrove.time.Now.wp_atomic =_root_.Perennial.EtcdGrove.time.Time.Add.interim_mono_wp_proof =_root_.Perennial.time.Time.wp_After
 lease_Lease__forever:
 lease_Lease__persistTo: schema_MustUnsafePutLease
 lease_lessor__isPrimary:
@@ -389,11 +390,13 @@ etcdserver_isConnectedSince: time_Time__IsZero
 etcdserver_isConnectedToQuorumSince: numConnectedSince quorum
 config_ServerConfig__ReqTimeout:
 # (lease timing S5 stage B, #90, 2026-12-06) the lease-primary fix (lease_primary.go): the configuration's
-# D and δ (math/bits.Div64 interim, notes/perennial-changes.md), the claim record's read (names only, a
-# trust-boundary contract), and the fix's functions (InvLeasePrimary.lean).
+# D and δ (math/bits.Div64 interim, notes/perennial-changes.md), the claim record's read (2026-12-07: translated
+# with its body and proved over `metaReadTxAny`'s `claimRangeSpec`; until then a trust-boundary contract), and
+# the fix's functions (InvLeasePrimary.lean).
 config_ServerConfig__LeasePromoteExtensionOrDefault:
 config_ServerConfig__LeaseLocalAckWindow: config_ServerConfig__LeasePromoteExtensionOrDefault =_root_.Perennial.math.bits.wp_Mul64 =_root_.Perennial.EtcdGrove.math.bits.Div64.interim_wp_proof
-schema_ReadLeasePrimaryClaim:
+schema_UnsafeReadLeasePrimaryClaim: binary_bigEndian__Uint64
+schema_ReadLeasePrimaryClaim: schema_UnsafeReadLeasePrimaryClaim
 EtcdServer__LeaseClaimCurrent:
 EtcdServer__kickLeasePrimary:
 EtcdServer__leaseDemote:
@@ -407,7 +410,8 @@ EtcdServer__waitLeaseAckWindow: config_ServerConfig__ReqTimeout config_ServerCon
 EtcdServer__claimLeasePrimary: config_ServerConfig__ReqTimeout EtcdServer__MemberID
 EtcdServer__leasePrimaryLoop: config_ServerConfig__LeaseLocalAckWindow EtcdServer__confirmLeaseClaim EtcdServer__claimLeasePrimary EtcdServer__isLeader
 EtcdServer__loadLeaseClaim: schema_ReadLeasePrimaryClaim EtcdServer__leaseDemote
-EtcdServer__ApplyLeasePrimary: consistentIndex__ConsistentApplyingIndex EtcdServer__Backend backend__BatchTx EtcdServer__MemberID EtcdServer__leasePromote EtcdServer__leaseDemote
+schema_UnsafeUpdateLeasePrimaryClaim: binary_bigEndian__PutUint64
+EtcdServer__ApplyLeasePrimary: EtcdServer__Backend backend__BatchTx batchTxBuffered__LockInsideApply schema_UnsafeReadLeasePrimaryClaim batchTxBuffered__UnsafeRange schema_UnsafeUpdateLeasePrimaryClaim batchTxBuffered__UnsafePut batchTxBuffered__Unlock schema_bucket__ID schema_bucket__Name schema_bucket__IsSafeRangeBucket EtcdServer__MemberID EtcdServer__leasePromote EtcdServer__leaseDemote
 membership_RaftCluster__ID:
 proto_MarshalIRR:
 # A trust-boundary axiom of the request path (unit 2, 2026-10-12): a context's `Value` at
@@ -493,7 +497,7 @@ EtcdServer__LeaseTimeToLive: EtcdServer__requireAuthInfo+C EtcdServer__checkLeas
 # `waitLeader` (names-only; `waitAppliedIndex` proved by prove-etcdserver, `waitLeader` by prove-srvloops)
 # and the forwarding, `leasehttp.RenewHTTP`. (prove-ps2-renew, 2026-11-21) `Renew` proved over the
 # real code: its `select`'s receives on close-once channels, the refresh under the write lock.
-lease_lessor__Renew: lease_lessor__isPrimary lease_Lease__Remaining lease_Lease__refresh lease_LeaseExpiredNotifier__RegisterOrUpdate
+lease_lessor__Renew: lease_lessor__isPrimary lease_Lease__Remaining lease_Lease__refreshKeepLater lease_LeaseExpiredNotifier__RegisterOrUpdate
 EtcdServer__raftStatus:
 EtcdServer__isActive: raftNode__getLatestTickTs
 EtcdServer__ensureLeadership: EtcdServer__Logger EtcdServer__isActive raftNode__getLatestTickTs zap_Time zap_Logger__Debug config_ServerConfig__ReqTimeout EtcdServer__raftStatus EtcdServer__MemberID zap_Error zap_Uint64 zap_Logger__Warn
@@ -507,9 +511,16 @@ bytes_NewReader:
 leasehttp_ClientDo:
 leasehttp_readResponse: =http.respRead_ok =http.respReadAny_of_ok =http.RespClose_ok httputil_GracefulClose =_root_.Perennial.io.wp_ReadAll fmt_ErrorfPlain
 leasehttp_TimeToLiveHTTP: proto_MarshalPb proto_UnmarshalPb =pbLeaseIntReqC_codecOk_linked =pbLeaseIntRespC_codecOk_linked bytes_NewReader =http.NewRequest_ok =http.HeaderSetPtr_ok =http.WithContext_ok leasehttp_ClientDo leasehttp_readResponse fmt_ErrorfPlain
-# (#85, 2026-12-04) the peer lease handler's constructor, `&leaseHandler{l, waitch}`. Its `ServeHTTP`
-# (proved but for two `sorry`s, #85 7399641735, 7400268474) is not linked yet.
+# (#85, 2026-12-04) the peer lease handler's constructor, `&leaseHandler{waitch, renew, timeToLive}`.
 leasehttp_NewHandler:
+# (lease timing S5 stage B, 2026-12-07) the peer lease handler's `ServeHTTP` (one `sorry`: a nil
+# `LeaseTimeToLiveRequest`, `nonissues/etcd-leasehttp-internal-nil-ttlreq-panic.md`) over the net/http
+# boundary, and `s.LeaseHandler()` over it, `ApplyWaitCommit` and the lease-primary functions (its own
+# `sorry`s: `http.srvReqCtx_isContext`, the time-to-live answer's size bound)
+io_ReadAllScratch:
+leasehttp_leaseHandler__ServeHTTP: =http.RespHeader_ok =http.HeaderSet_ok =http.Error_ok =http.respWrite_ok =http.bodyRead_ok =http.MaxBytesReader_ok =http.ReqBodyClose_ok io_ReadAllScratch =_root_.Perennial.errors.wp_AsType errors_Is proto_UnmarshalPb proto_MarshalPb =pbLeaseKeepAliveReqC_codecOk_linked =pbLeaseKeepAliveRespC_codecOk_linked =pbLeaseIntReqC_codecOk_linked =pbLeaseIntRespC_codecOk_linked =http.ReqContext_ok
+EtcdServer__ApplyWaitCommit: EtcdServer__getCommittedIndex
+EtcdServer__LeaseHandler: leasehttp_NewHandler EtcdServer__ApplyWaitCommit EtcdServer__leaseRenewAsPrimary EtcdServer__leaseTimeToLiveAsPrimary leasehttp_leaseHandler__ServeHTTP
 EtcdServer__LeaseRenew: EtcdServer__ensureLeadership EtcdServer__waitAppliedIndex EtcdServer__waitLeader EtcdServer__checkLeaseRenew EtcdServer__leaseRenewAsPrimary lease_lessor__Lookup leasehttp_RenewHTTP EtcdServer__isLeader EtcdServer__FeatureEnabled config_ServerConfig__ReqTimeout traceutil_Tracer__Start trace_WithAttributes attribute_Int64 errors_Is errors_IsCtxErr errors_IsStatusErr EtcdServer__Logger zap_Error zap_Logger__Warn
 # auth-mediation M2 (2026-11-20): the promotion's entry point (local, or forwarded to the leader as
 # `LeaseRenew` forwards; `promoteMemberHTTP`, names only, is the spec's contract `promoteHTTPOk`)

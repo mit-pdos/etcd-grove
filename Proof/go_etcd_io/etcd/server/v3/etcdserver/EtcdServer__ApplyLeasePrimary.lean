@@ -1,13 +1,13 @@
 /-
 Proof of `Spec/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__ApplyLeasePrimary.lean` (lease timing S5
-stage B, #90, 2026-12-06; the first slice, safety): the applying index, the backend's batch
-transaction, the claim record's write under its lock, then the claim stored into `leaseClaimLatest` (a
-fresh read-only `leaseClaim`), and `leasePromote` at this member's claim, else `leaseDemote`.
-
-`sorry`s only over the backend write, one per statement (`tx.LockInsideApply()`,
-`schema.UnsafeUpdateLeasePrimaryClaim`, `tx.Unlock()`: goose nests them so that `wp_join` binds one at a
-time): blocked on the KV model's claim, ledger 2026-12-06 (the claim record in the meta bucket,
-which the backend's model does not have). Lean-first.
+stage B, #90, 2026-12-06; the first slice, safety; the fork at `7da211ad`, lease-fix3): the backend's batch
+transaction (`s.Backend()`, the apply thread's backend `d` by its share of `E.γbe`), the claim record's read and
+write under its lock (2026-12-07, ledger 2026-12-07: `LockInsideApply` under the caller's critical-section contract,
+the server's `srvBeHooked` contract of `d` at `E.Pk d`; `schema.UnsafeReadLeasePrimaryClaim`'s read of the batch
+transaction, `bt_claimRange`; `schema.UnsafeUpdateLeasePrimaryClaim`'s put of the next number, the backend's
+`UnsafePut` of an untracked, non-hook key of the hooks' bucket `Meta`; `Unlock`, nothing the readers see changed,
+one write-back), then the claim stored into `leaseClaimLatest` (a fresh read-only `leaseClaim`), and
+`leasePromote` at this member's claim, else `leaseDemote`. Lean-first.
 -/
 module
 
@@ -16,9 +16,16 @@ public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__Backend
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__MemberID
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__leasePromote
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__leaseDemote
-public import Spec.go_etcd_io.etcd.server.v3.etcdserver.cindex.consistentIndex__ConsistentApplyingIndex
 public import Spec.go_etcd_io.etcd.server.v3.storage.backend.backend__BatchTx
+public import Spec.go_etcd_io.etcd.server.v3.storage.backend.batchTxBuffered__LockInsideApply
+public import Spec.go_etcd_io.etcd.server.v3.storage.backend.batchTxBuffered__UnsafePut
+public import Spec.go_etcd_io.etcd.server.v3.storage.backend.batchTxBuffered__UnsafeRange
+public import Spec.go_etcd_io.etcd.server.v3.storage.schema.UnsafeReadLeasePrimaryClaim
+public import Spec.go_etcd_io.etcd.server.v3.storage.schema.UnsafeUpdateLeasePrimaryClaim
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.UnlockBare
+public import Proof.go_etcd_io.etcd.server.v3.storage.schema.MemberBkts
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeasePrimaryOps
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.MetaReadAnyBackend
 
 @[expose] public section
 
@@ -40,54 +47,202 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
+/-- **The batch transaction's raw read of the lease-primary claim**, holding its lock (`batchLocked γ P b st`,
+the token, unchanged): no value or one, any bytes, readable while the lock is held (`claimRangeSpec`, persistently; as
+`rt_claimRange` for the shared read transaction). -/
+theorem ApplyLeasePrimary.bt_claimRange
+    (hUR : backend.batchTxBuffered.UnsafeRange.spec (GF := GF) (hG := hG))
+    (hID : schema.bucket.ID.spec (GF := GF) (hG := hG))
+    (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
+    (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG))
+    (γ : backend.BNames) (P : backend.BParams) (W Pk : IProp GF) (b t : Loc) (st : backend.BSess) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
+      backend.isBackend γ P W Pk b ∗ backend.bF go!"batchTx" b ↦□ t ⊢
+      □ claimRangeSpec ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.batchTxBuffered.ty, #t⟩
+        (backend.batchLocked γ P b st) := by
+  iintro ⟨#Hpkg, #Hsch, #Hb, #Ht⟩
+  imodintro
+  unfold claimRangeSpec
+  iintro %bk %key %Φ #HM #Hkey Hl HΦ
+  ihave #Hbk := mvcc.meta_isBucket hID hName hSafe bk $$ [$Hsch $HM]
+  ihave #Hnil : (slice.nil ↦*□ ([] : List w8) : IProp GF) $$ []
+  · iapply ownSlice_nil
+  iapply wp_fupd
+  wp_apply (hUR γ P W Pk b t st bk mvcc.metaBI key slice.nil go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes [] DFrac.discard
+      DFrac.discard (W64 0) (by simp) false)
+    $$ [$Hb $Ht $Hl $Hbk $Hkey $Hnil] as %ks %vs ⟨Hl, -, -, Hout, #Hcap⟩
+  irevert Hout
+  rw [backend.cursorRange_single _ _ _ (backend.bktEnts_sorted _), backend.lastVal_bktEnts]
+  split
+  next v _ =>
+    iintro Hout
+    imod backend.kvsOutRd_single _ γ.db st.tx ks vs go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes v $$ Hout
+      with ⟨%ksl, %vsl, -, -, #Hv, #Hrv1⟩
+    imodintro
+    iapply HΦ $$ %ks %vs
+    isplitr [Hl]
+    · unfold svValsA
+      iexists [vsl]
+      iframe Hv
+      iright
+      iexists vsl, []
+      isplitr
+      · ipureintro; rfl
+      iintro !> Hl
+      ihave Hc := Hcap $$ %vsl %v %st Hrv1 Hl
+      ihave Hc2 := Hc $$ []
+      · ipureintro; rfl
+      icases Hc2 with ⟨%dq, Hs, Hcl⟩
+      iexists dq, v
+      iframe Hs
+      iexact Hcl
+    · iexact Hl
+  next _ =>
+    iintro Hout
+    imod backend.kvsOutRd_nil _ γ.db st.tx ks vs $$ Hout with ⟨-, #Hv⟩
+    imodintro
+    iapply HΦ $$ %ks %vs
+    isplitr [Hl]
+    · unfold svValsA
+      iexists []
+      iframe Hv
+      ileft
+      ipureintro; rfl
+    · iexact Hl
+
 set_option maxHeartbeats 2000000 in
 theorem EtcdServer.ApplyLeasePrimary.wp_proof
-    (hCAI : consistentIndex.ConsistentApplyingIndex.spec (GF := GF) (hG := hG))
     (hB : EtcdServer.Backend.spec (GF := GF) (hG := hG))
     (hBT : backend.backend.BatchTx.spec (GF := GF) (hG := hG))
+    (hLI : backend.batchTxBuffered.LockInsideApply.spec (GF := GF) (hG := hG))
+    (hUR : schema.UnsafeReadLeasePrimaryClaim.spec (GF := GF) (hG := hG))
+    (hRg : backend.batchTxBuffered.UnsafeRange.spec (GF := GF) (hG := hG))
+    (hUU : schema.UnsafeUpdateLeasePrimaryClaim.spec (GF := GF) (hG := hG))
+    (hUP : backend.batchTxBuffered.UnsafePut.spec (GF := GF) (hG := hG))
+    (hUL : backend.batchTxBuffered.Unlock.spec (GF := GF) (hG := hG))
+    (hID : schema.bucket.ID.spec (GF := GF) (hG := hG))
+    (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
+    (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG))
     (hM : EtcdServer.MemberID.spec (GF := GF) (hG := hG))
     (hP : EtcdServer.leasePromote.spec (GF := GF) (hG := hG))
     (hD : EtcdServer.leaseDemote.spec (GF := GF) (hG := hG)) :
     EtcdServer.ApplyLeasePrimary.spec (GF := GF) (hG := hG) := by
-  intro s γ ci TM E ρ γr a t member
-  wp_start as ⟨#Hs, #Hcf, Hap, Hbr, Htt⟩
+  intro s γ ci TM E ρ γr member d dq Pre Q Post
+  wp_start as ⟨#Hs, #Hcf, Hbr, Htt, Htie, Hkey, #Hhk, Hwt, Hrt, Hcs⟩
   ihave ⟨%l, %id, #Hci, #Hl, #Hlok, #Hmid, #Hlead⟩ := isServer_leasePrimary _ _ _ _ _ _ _ $$ Hs
   ihave #Hs' := Hs
   iunfold isServer at Hs'
-  icases Hs' with ⟨-, #HsCI, -⟩
-  iunfold isServerCI at HsCI
-  icases HsCI with ⟨#Hcif, -⟩
-  ihave #Pci : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.cindex $$ []
-  · iPkgInit
+  icases Hs' with ⟨-, -, ⟨%v, #Hf⟩, -⟩
+  -- the server's backend contract (`srvBeHooked`): `d` is the environment's backend
+  iunfold srvFieldsAt at Hf
+  icases Hf with ⟨-, -, -, -, %HPk, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hbh, -⟩
+  iunfold srvBeHooked at Hbh
+  icases Hbh with ⟨%B, %bh, %lgh, %gx, %HBp, -, -, -, #HBe⟩
+  ihave %HdB : ⌜d = B⌝ $$ [Htie]
+  · rw [HBp.1]; iunfold srvBkTie at Htie; iexact Htie
+  subst HdB
+  obtain ⟨hTie, hKeys, -, hPkd, -, -⟩ := HBp
+  have hfnn : E.f ≠ func.nil := HPk.2.2
+  ihave #HBd : backend.isBackend d.γB d.P (mvcc.api.mvccW gx) (E.Pk d) d.be $$ []
+  · rw [hPkd]; iexact HBe
   ihave #Pbe : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend $$ []
   · iPkgInit
+  ihave #Psc : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema $$ []
+  · iPkgInit
+  iunfold srvApi.csContractA at Hcs
+  icases Hcs with ⟨HPre, Hrun, Hcl⟩
   wp_auto
-  wp_apply (hCAI ci a t) $$ [Hap] as Hap
-  · iframe #; iframe Hap
-  (try wp_auto)
-  wp_apply (hB s E.γbe E.γlv) $$ [Hbr] as %b ⟨Hbr, %d, %Hb, #Hro⟩
-  · iframe #; iframe Hbr
+  -- `s.Backend()`: `d`'s, by the apply thread's share of `E.γbe`
+  wp_apply (hB s E.γbe E.γlv (some (dq, bkKey d))) $$ [Hbr Hkey] as %b ⟨Hbr, Hkey, %d', ⟨%Hb, %Hk⟩, -⟩
+  · iframe #; iframe Hbr; iexact Hkey
+  have hk : bkKey d = bkKey d' := Hk _ rfl
+  have hbe : d'.be = d.be := (congrArg Prod.snd hk).symm
   subst Hb
-  iunfold srvBeRO at Hro
-  icases Hro with ⟨%gx, %Pk, #Hbe, -⟩
+  rw [hbe]
   (try wp_auto)
-  wp_apply (hBT d.γB d.P (mvcc.api.mvccW gx) Pk d.be) $$ [] as %tx -
+  wp_apply (hBT d.γB d.P (mvcc.api.mvccW gx) (E.Pk d) d.be) $$ [] as %tx #Htx
   · iframe #
   -- the basic steps only (`wp_auto` would go into `LockInsideApply`'s body)
   repeat (first | wp_pure | wp_load | wp_store | wp_alloc_auto)
-  -- `tx.LockInsideApply()`, `schema.UnsafeUpdateLeasePrimaryClaim(tx, index, member)`, `tx.Unlock()`
-  -- (each its own statement: blocked on the KV model's claim, ledger 2026-12-06)
-  wp_join iprop(True) at next 1
-  · sorry -- `tx.LockInsideApply()`: blocked on the KV model's claim, ledger 2026-12-06
-  iintro -
-  (try wp_pures)
-  wp_join iprop(True) at next 1
-  · sorry -- `schema.UnsafeUpdateLeasePrimaryClaim(tx, index, member)`: blocked on the KV model's claim, ledger 2026-12-06
-  iintro -
-  (try wp_pures)
-  wp_join iprop(True) at next 1
-  · sorry -- `tx.Unlock()`: blocked on the KV model's claim, ledger 2026-12-06
-  iintro -
+  -- `tx.LockInsideApply()`: the hook's triple from the caller's contract
+  have hrun : mvcc.api.hookRun (GF := GF) (E.Pk d) E.f Pre Q =
+      iprop(□ {{ E.Pk d ∗ Pre }} (App (Val #E.f) (Val #())) {{ RET #(); Q }}) := by
+    unfold mvcc.api.hookRun; exact if_neg hfnn
+  rw [hrun]
+  iunfold apply.bkRT at Hrt
+  icases Hrt with ⟨Hrd, Ho⟩
+  wp_apply (hLI d.γB d.P (mvcc.api.mvccW gx) (E.Pk d) d.be tx backend.rdOpen DFrac.discard E.f Pre Q)
+    $$ [$Pbe $HBd $Htx $Ho $Hhk $HPre Hrun] as ⟨%st, Hlk, %Hfree, HW, HQ, Ho, -⟩
+  · iright
+    iframe Hrun
+    ipureintro; exact hfnn
+  imod Hcl $$ HQ with ⟨HPk', HPost⟩
+  repeat (first | wp_pure | wp_load | wp_store | wp_alloc_auto)
+  icases backend.isBackend_b d.γB d.P (mvcc.api.mvccW gx) (E.Pk d) d.be $$ HBd with ⟨%t', %rt, %db, %lg', -, -, -, -, -,
+    -, -, -, -, -, -, %HPw⟩
+  have hlim := HPw.2.2.1
+  have hp0 := Hfree.2.1
+  -- the claim's key: `Meta`'s, untracked, no hook key, no compaction key
+  have hhas : d.P.has mvcc.metaBI := hKeys.1
+  have hHB : d.P.HB mvcc.metaBI.name = true := hKeys.2.1
+  have hRB : d.P.RB mvcc.metaBI.name = false := hKeys.2.2.2.2.2.2.1
+  have hSB : d.P.SB mvcc.metaBI.name = false := schema.kb_SB d _ (by decide)
+  have hHK : d.P.HK mvcc.metaBI.name go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes = false := by
+    simp only [mvcc.KBReal.P]; decide
+  have hfk : ¬ backend.fkKey mvcc.metaBI.name go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes := by
+    unfold backend.fkKey; decide
+  have hlen0 : 0 < go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes.length := by decide
+  have hlen1 : go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes.length ≤ backend.maxKeySize := by
+    unfold backend.maxKeySize; decide
+  have hhv : ∀ v, d.P.hk mvcc.metaBI.name go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes = true →
+      d.P.HV go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes v := by
+    intro v h; unfold backend.BParams.hk at h; rw [hHK] at h; simp at h
+  -- `schema.UnsafeReadLeasePrimaryClaim(tx)`: the previous claim, under the lock (`bt_claimRange`)
+  ihave #Hcr := ApplyLeasePrimary.bt_claimRange hRg hID hName hSafe d.γB d.P (mvcc.api.mvccW gx) (E.Pk d) d.be tx st
+    $$ [$Pbe $Psc $HBd $Htx]
+  wp_apply (hUR ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.batchTxBuffered.ty, #tx⟩
+      iprop(backend.batchLocked d.γB d.P d.be st)) $$ [Hlk] as %prev %mem' %ok Hlk
+  · iframe Hcr Hlk
+  repeat (first | wp_pure | wp_load | wp_store | wp_alloc_auto)
+  let st1 := st.put mvcc.metaBI go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes (u64Be (prev + W64 1) ++ u64Be member)
+    false false
+  -- `schema.UnsafeUpdateLeasePrimaryClaim(tx, number, member)`: its put triple, the backend's `UnsafePut`
+  wp_apply (hUU ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.batchTxBuffered.ty, #tx⟩
+      iprop(backend.batchLocked d.γB d.P d.be st) iprop(backend.batchLocked d.γB d.P d.be st1) (prev + W64 1)
+      member) $$ [Hlk]
+  · iframe Hlk
+    iintro !> %bk %key %val %Φ' !> ⟨#Hmb, #Hk, Hv, Hl⟩ HΦ'
+    ipersist Hv
+    ihave #Hbk : backend.isBucket bk mvcc.metaBI $$ []
+    · iapply mvcc.meta_isBucket hID hName hSafe $$ [$Psc $Hmb]
+    ihave Hhkp := backend.hkPut_of_not_HK (GF := GF) d.γB d.P mvcc.metaBI.name
+      go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes st.S hHK
+    ihave Hfkp := backend.fkPut_other (GF := GF) d.γB mvcc.metaBI.name go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes hfk
+    ihave Hrbp : backend.rbPut d.γB d.P mvcc.metaBI.name st.S $$ []
+    · simp only [backend.rbPut, hRB, Bool.false_eq_true, ↓reduceIte]; itrivial
+    wp_apply (hUP d.γB d.P (mvcc.api.mvccW gx) (E.Pk d) d.be tx st bk mvcc.metaBI key val
+        go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes (u64Be (prev + W64 1) ++ u64Be member) hhas hlen0 hlen1 (by omega)
+        (fun h => absurd h (by rw [hSB]; decide)) (fun h => absurd h hfk) (hhv _) false false
+        (_hkc := by decide))
+      $$ [$Pbe $HBd $Htx $Hl $Hbk $Hk $Hv $Hhkp $Hrbp $Hfkp] as ⟨Hl, -, -, -⟩
+    iapply HΦ'
+    iexact Hl
+  iintro Hlk
+  repeat (first | wp_pure | wp_load | wp_store | wp_alloc_auto)
+  -- `tx.Unlock()`: a write into a hook bucket, nothing the readers see changed; one write-back
+  have hvs : backend.viewSame d.P st1 :=
+    mvcc.viewSame_putHB HPw hHB hhas (backend.viewSame_of_freeOk Hfree)
+  have hroom : sint.Z st1.pend + d.P.hookMax < 2 ^ 58 := by
+    have h2 := HPw.2.2.2.1
+    have : sint.Z st1.pend = sint.Z st.pend + 1 := by
+      show sint.Z (st.pend + W64 1) = _; word
+    omega
+  ihave ⟨#Hth, %Hnw⟩ := backend.viewSame_thin d.γB d.P _ hvs
+  iunfold apply.bkWT at Hwt
+  wp_apply (backend.batchTxBuffered.Unlock.bare hUL d.γB d.P (mvcc.api.mvccW gx) (E.Pk d) d.be tx st1 Post
+      Hfree.2.2.2.2.1 hroom) $$ [$Pbe $HBd $Htx $Hlk $Hwt HW HPk' HPost] as HPost
+  · ileft; iframe HW HPk' HPost Hth; ipureintro; exact Hnw
   -- `wp_auto` allocates the claim (`«$a0_ptr»`)
   (try wp_auto)
   ipersist «$a0»
@@ -98,16 +253,18 @@ theorem EtcdServer.ApplyLeasePrimary.wp_proof
   · iframe #
   (try wp_auto)
   wp_if_destruct <;> first
-    | (wp_apply (hP s E.lg E.authMode.isOn l a) $$ [Htt] as Htt
+    | (wp_apply (hP s E.lg E.authMode.isOn l (prev + W64 1)) $$ [Htt] as Htt
        · iframe #; iframe Htt
        (try wp_auto)
        iapply HΦ
-       iframe)
+       iframe
+       iunfold apply.bkRT; iframe)
     | (wp_apply (hD s E.lg E.authMode.isOn l) $$ []
        · iframe #
        (try wp_auto)
        iapply HΦ
-       iframe)
+       iframe
+       iunfold apply.bkRT; iframe)
 
 end proof
 

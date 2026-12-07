@@ -402,8 +402,10 @@ theorem srvHist_wf  {lm : lease.Mode} (γk : KVNames) (A' : List EntryModel) (hl
   have hrev' : (kvAuth γk A').revision ≤ A'.length + 1 := by
     have h1 : ((auth.bump auth.bootState, γk.log0, []) : OnState).1.revision = 1 := rfl
     rw [h1] at hrev
+    rw [kvAuth_unmasked]
     show (kvRaftOfOn γk.c0 γk.ch0 (auth.bump auth.bootState, γk.log0, []) A').1.revision ≤ A'.length + 1
     omega
+  rw [kvAuth_unmasked] at hrev' ⊢
   refine ⟨?_, auth.permsFit_of_small _ hlast.2 (by omega), hlast.2, hrev'⟩
   intro x hx
   unfold srvHist at hx

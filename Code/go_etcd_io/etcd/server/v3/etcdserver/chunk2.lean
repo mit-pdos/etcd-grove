@@ -82,8 +82,8 @@ attribute [instance] hashKVHandler.TypeAssumptions.type_repr
 class leaseClaim.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   type_repr : go.TypeReprUnderlying leaseClaim.underlying leaseClaim
   underlying : go.UnderlyingDirectedEq leaseClaim.ty leaseClaim.underlying
-  get_index : ∀ (x : leaseClaim), go.IsGoStepPureDetTagged under (StructFieldGet leaseClaim.underlying go!"index") #x (Val #(x.index'))
-  set_index : ∀ (x : leaseClaim) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet leaseClaim.underlying go!"index") (PairV #x #y) (Val #(({ x with index' := y } : leaseClaim)))
+  get_number : ∀ (x : leaseClaim), go.IsGoStepPureDetTagged under (StructFieldGet leaseClaim.underlying go!"number") #x (Val #(x.number'))
+  set_number : ∀ (x : leaseClaim) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet leaseClaim.underlying go!"number") (PairV #x #y) (Val #(({ x with number' := y } : leaseClaim)))
   get_member : ∀ (x : leaseClaim), go.IsGoStepPureDetTagged under (StructFieldGet leaseClaim.underlying go!"member") #x (Val #(x.member'))
   set_member : ∀ (x : leaseClaim) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet leaseClaim.underlying go!"member") (PairV #x #y) (Val #(({ x with member' := y } : leaseClaim)))
   method_set : go.MethodSetIs leaseClaim.ty []
@@ -91,8 +91,8 @@ class leaseClaim.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] 
 
 attribute [instance] leaseClaim.TypeAssumptions.type_repr
   leaseClaim.TypeAssumptions.underlying
-  leaseClaim.TypeAssumptions.get_index
-  leaseClaim.TypeAssumptions.set_index
+  leaseClaim.TypeAssumptions.get_number
+  leaseClaim.TypeAssumptions.set_number
   leaseClaim.TypeAssumptions.get_member
   leaseClaim.TypeAssumptions.set_member
   leaseClaim.TypeAssumptions.method_set

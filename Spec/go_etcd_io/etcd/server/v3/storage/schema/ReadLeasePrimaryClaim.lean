@@ -1,7 +1,8 @@
 /-
 `schema.ReadLeasePrimaryClaim(tx)` (the fork's `server/storage/schema/lease.go` at etcd `102a12b5d8`;
-names only, a trust-boundary contract: `Proof/go_etcd_io/etcd/server/v3/storage/schema/ReadLeasePrimaryClaim.lean`).
-Lease timing S5 stage B (#90, 2026-12-06); `EtcdServer.loadLeaseClaim`'s call. Lean-first.
+translated with its body, proved in `Proof/go_etcd_io/etcd/server/v3/storage/schema/ReadLeasePrimaryClaim.lean`
+over `UnsafeReadLeasePrimaryClaim`'s spec; a trust-boundary axiom 2026-12-06, names only, until 2026-12-07: ledger
+2026-12-07). Lease timing S5 stage B (#90); `EtcdServer.loadLeaseClaim`'s call. Lean-first.
 
 The Go (etcd fork):
     func ReadLeasePrimaryClaim(tx backend.ReadTx) (index uint64, member uint64, ok bool) {
@@ -14,7 +15,7 @@ The Go (etcd fork):
       return binary.BigEndian.Uint64(vs[0][:8]), binary.BigEndian.Uint64(vs[0][8:]), true
     }
 It decodes only a 16-byte value, so it cannot panic on what it reads; it reads under the read lock, as
-`DetectSchemaVersion` does (`metaReadTxAny`).
+`DetectSchemaVersion` does (`metaReadTxAny`, whose locked reader reads the claim key by `claimRangeSpec`).
 -/
 module
 
@@ -37,7 +38,8 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.schema.Assumptions]
 
 /-- `schema.ReadLeasePrimaryClaim(rt)` on a `ReadTx` `rt` for the reader's token `RT` (`metaReadTxAny`):
-some claim (index, member) and flag, the token given back (the next slice: the backend's claim record). -/
+some claim (index, member) and flag, the token given back (what the values mean, the backend's claim record, is the
+next slice's). -/
 abbrev schema.ReadLeasePrimaryClaim.spec : Prop :=
   ∀ (rt : GoInterfaceOk) (RT : IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗

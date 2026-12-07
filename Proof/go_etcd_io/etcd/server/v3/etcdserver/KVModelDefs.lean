@@ -194,14 +194,26 @@ def revokePropOk (lm : lease.Mode) (rq : apply.IRRModel) : Prop :=
 theorem revokePropOk_none (rq : apply.IRRModel) : ¬ revokePropOk .none rq := fun h => by
   cases h.1
 
+/-- **A lease-primary claim admitted** (lease timing S5 stage B, ledger 2026-12-07, "the proposal and entry
+predicates admit a `LeasePrimary` request"): a request the apply thread admits as a claim
+(`apply.leasePrimaryKindOk`), at every lease mode: the leader's `leasePrimaryLoop` proposes one whatever the
+cluster's mode. It is no write (`primaryPropOk_nonwrite`): the entry changes no KV state, lease table or auth
+state; the claim it makes is the KV fold's (`claimStep`). -/
+def primaryPropOk (rq : apply.IRRModel) : Prop := apply.leasePrimaryKindOk rq
+
+theorem primaryPropOk_nonCmp (rq : apply.IRRModel) (h : primaryPropOk rq) :
+    apply.dispatchKind rq ≠ .compaction := by
+  rw [h.1]; decide
+
 /-- **A plain entry** (M2's apply side, item 5): a plain request, or a compaction in M2's scope
 (the `cmp` removal's Stage B, 2026-12-06: at any mode; Stage B′: no mode); (the lease-grant stage, B1/B2 commit 3,
 2026-11-02) or, in a cluster that grants leases (`lg`), a grant (`grantPropOk`); (the lease-expiry
 plan's X7) or, in the revocable mode, a revocation (`revokePropOk`). At `lg = false` it means what it
-meant (`plainEntryM_lg_false`). -/
+meant (`plainEntryM_lg_false`) but for a lease-primary claim (`primaryPropOk`, at every mode: lease timing
+S5 stage B, ledger 2026-12-07). -/
 def plainEntryM (lm : lease.Mode) (m : EntryModel) : Prop :=
   m.typ = W32 0 → m.data ≠ [] → ∀ rq, apply.irrDecode m.data = some rq →
-    plainReq rq ∨ compactPropOk rq ∨ grantPropOk lm rq ∨ revokePropOk lm rq
+    plainReq rq ∨ compactPropOk rq ∨ grantPropOk lm rq ∨ revokePropOk lm rq ∨ primaryPropOk rq
 
 /-- **A plain log in the lease mode**: every entry plain in the mode. -/
 def plainLogM (lm : lease.Mode) (A : List EntryModel) : Prop := ∀ m ∈ A, plainEntryM lm m
@@ -209,13 +221,14 @@ def plainLogM (lm : lease.Mode) (A : List EntryModel) : Prop := ∀ m ∈ A, pla
 /-- **In a cluster that grants none, the old reading** (no grant disjunct). -/
 theorem plainEntryM_lg_false (m : EntryModel) (h : plainEntryM .none m) :
     m.typ = W32 0 → m.data ≠ [] → ∀ rq, apply.irrDecode m.data = some rq →
-      plainReq rq ∨ compactPropOk rq := by
+      plainReq rq ∨ compactPropOk rq ∨ primaryPropOk rq := by
   intro ht hd rq hrq
-  rcases h ht hd rq hrq with h | h | h | h
+  rcases h ht hd rq hrq with h | h | h | h | h
   · exact Or.inl h
-  · exact Or.inr h
+  · exact Or.inr (Or.inl h)
   · exact absurd h (grantPropOk_false rq)
   · exact absurd h (revokePropOk_none rq)
+  · exact Or.inr (Or.inr h)
 
 theorem plainEntryM_of (lm : lease.Mode) (m : EntryModel) (h : plainEntry m) : plainEntryM lm m :=
   fun ht hd rq hrq => Or.inl (h ht hd rq hrq)
@@ -828,6 +841,14 @@ theorem compactPropOk_nonwrite (rq : apply.IRRModel) (h : compactPropOk rq) :
   unfold writeKind
   simp
 
+/-- A lease-primary claim is no write. -/
+theorem primaryPropOk_nonwrite (rq : apply.IRRModel) (h : primaryPropOk rq) :
+    ¬ writeKind (apply.dispatchKind rq) := by
+  rw [h.1]
+  unfold writeKind
+  intro h'
+  rcases h' with h' | h' | h' | h' | h' <;> cases h'
+
 /-- **An entry plain in the mode changes no table** (a compaction is no write). -/
 theorem kvTable_plainM (c₀ : w64) (ch : apply.Chain) (lt : LeaseTable)
     (m : EntryModel) (hp : plainEntryM .none m) : kvTable c₀ ch lt m = lt := by
@@ -842,9 +863,10 @@ theorem kvTable_plainM (c₀ : w64) (ch : apply.Chain) (lt : LeaseTable)
         unfold dispatchTable
         split
         · rfl
-        · rcases plainEntryM_lg_false m hp ht hd rq hdec with h | h
+        · rcases plainEntryM_lg_false m hp ht hd rq hdec with h | h | h
           · exact chainTable_plain rq lt h.1 ch
           · exact chainTable_nonwrite rq lt (compactPropOk_nonwrite rq h) ch
+          · exact chainTable_nonwrite rq lt (primaryPropOk_nonwrite rq h) ch
       · rfl
   · rfl
 
@@ -1288,7 +1310,9 @@ theorem kvCrevEntry_pos (c₀ : w64) (ch : apply.Chain) (crev : Int) (m : EntryM
     · rename_i ht hd
       split
       · rename_i rq hrq
-        rcases plainEntryM_lg_false m hm ht hd rq hrq with hp | ⟨⟨-, r, hr, h1⟩, -, -⟩
+        rcases plainEntryM_lg_false m hm ht hd rq hrq with hp | ⟨⟨-, r, hr, h1⟩, -, -⟩ | hp
+        rotate_right
+        · rw [apply.dispatchCrev_nonCmp _ _ _ _ (primaryPropOk_nonCmp rq hp)]; exact hc
         · rw [apply.dispatchCrev_nonCmp _ _ _ _ (plainReq_nonCmp rq hp)]; exact hc
         · unfold apply.dispatchCrev
           split

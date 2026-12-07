@@ -117,14 +117,16 @@ omit [GooseSemantics] [GooseInterp] go_gctx hG sem package_sem in
 theorem kvFold_boot (γk : KVNames) (ps : List w64) (bootLog : List EntryM)
     (hb : srvBootLogOk ps bootLog) : (kvFold γk (bootEntries bootLog)).2 = (γk.log0, []) := by
   obtain ⟨-, -, he⟩ := hb
-  unfold kvFold
-  refine kvRaftOfOn_conf _ _ _ _ (fun m hm => ?_)
-  unfold bootEntries at hm
-  obtain ⟨e, he', rfl⟩ := List.mem_map.1 hm
-  obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem he'
-  have ht : (bootLog[k]).Type' = W32 1 := (he k _ (List.getElem?_eq_getElem hk)).2.2.1
-  show (bootLog[k]).Type' ≠ W32 0
-  rw [ht]; exact w32_one_ne_zero_boot
+  have hP : ∀ m ∈ bootEntries bootLog, m.typ ≠ W32 0 := by
+    intro m hm
+    unfold bootEntries at hm
+    obtain ⟨e, he', rfl⟩ := List.mem_map.1 hm
+    obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem he'
+    have ht : (bootLog[k]).Type' = W32 1 := (he k _ (List.getElem?_eq_getElem hk)).2.2.1
+    show (bootLog[k]).Type' ≠ W32 0
+    rw [ht]; exact w32_one_ne_zero_boot
+  unfold kvFold claimMask
+  exact kvRaftOfOn_conf _ _ _ _ (claimMaskFrom_forall hP (fun m hm => hP m hm))
 
 omit [GooseSemantics] [GooseInterp] go_gctx hG sem package_sem in
 /-- **A bootstrap log's KV model is the start log.** -/

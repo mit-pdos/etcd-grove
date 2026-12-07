@@ -139,11 +139,15 @@ theorem leasehttp.leaseHandler.ServeHTTP.wp_proof [HasExt clockExt]
     (hKIp : PbCodecOk (EtcdPb.pbLeaseIntRespC (GF := GF)))
     (hCtx : http.ReqContext_spec (GF := GF)) :
     leasehttp.leaseHandler.ServeHTTP.spec (GF := GF) (hG := hG) := by
-  intro H a h wi r R γk rd Hhost Hpath Hproto
+  intro X H a h wi r R γk rd Hhost Hpath Hproto
   iintro #Hpkg #Hh #HR Hbody Hw Hhd %hfl Htok
   iunfold leasehttp.leaseHandlerOk at Hh
   icases Hh with ⟨%hv, #Hhv, #Hwc, #Hrf, #Htf⟩
   rw [method_unfold (t := go.GoType.PointerType leaseHandler.ty) (m := go!"ServeHTTP")]
+  -- (2026-12-07) the request's resource comes under a later (what the peer mux can lend): the call's
+  -- first step strips it
+  wp_pure_lc Hlc
+  imod lc_fupd_elim_later (E := ⊤) $$ Hlc Htok with Htok
   wp_pures
   ihave #HR0 := HR
   iunfold http.reqAt at HR

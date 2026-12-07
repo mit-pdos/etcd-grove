@@ -892,8 +892,13 @@ theorem apply.uberApplier.dispatch.wp_kvL [HasExt clockExt]
     rw [if_pos hk] at *
     icases Hrv with ⟨Hrdat, #Hrev⟩
     ihave ⟨Hmp, Hrt⟩ := apply.kvOwnPre_mPre E c _ info log Pre Q Post $$ [$Hkv $Hres]
-    -- (lease timing S5) the claim check: a client's revocation carries no claim (`revokeKindOk`)
-    have hc0 : rq.leaseRevokeClaim = W64 0 := ((apply.rqOk_leaseRevoke _ _ _ hk).1 Hok.1).2.1.2.2.2
+    -- (lease timing S5) the claim check: `LeaseClaimCurrent` asked only of a claimed revocation
+    by_cases hcl : rq.leaseRevokeClaim ≠ W64 0
+    · -- (lease timing S5 stage B, ledger 2026-12-07) a primary's claimed revocation: `dispatch` asks
+      -- `a.leasePrimary.LeaseClaimCurrent(claim)` and skips it unless it is the latest claim (the KV fold's
+      -- `claimMask`); open until the apply thread ties `s.leaseClaimLatest` to `kvClaim` (the next step)
+      sorry
+    have hc0 : rq.leaseRevokeClaim = W64 0 := Classical.byContradiction hcl
     have hd : decide (rq.leaseRevokeClaim = W64 0) = true := decide_eq_true hc0
     simp only [hd, Bool.not_true]
     wp_auto
@@ -970,12 +975,10 @@ theorem apply.uberApplier.dispatch.wp_kvL [HasExt clockExt]
     iexists resp; iframe Hans; ipureintro; rfl
   have zLeaseRevoke : rq.leaseRevoke = none := nLR.1 (by simpa using Hif)
   wp_if_destruct
-  · -- LeasePrimary (lease timing S5: not admitted, `rqOk`)
-    have hl : lLP ≠ null := by simpa using Hif
-    obtain ⟨x, hs⟩ := Option.ne_none_iff_exists'.mp (fun h => hl (nLP.2 h))
-    have hk : dispatchKind rq = .leasePrimary := by simp [dispatchKind, zClusterVersionSet, zClusterMemberAttrSet, zDowngradeInfoSet, zDowngradeVersionTest, zRange, zPut, zDeleteRange, zTxn, zCompaction, zLeaseGrant, zLeaseRevoke, hs]
-    have hok := Hok.1
-    simp only [rqOk, hk] at hok
+  · -- LeasePrimary (lease timing S5 stage B, ledger 2026-12-07: admitted, `leasePrimaryKindOk`):
+    -- `a.leasePrimary.ApplyLeasePrimary(member)`, no KV step, a nil answer; open until the dispatch holds the
+    -- lease-primary applier's contract (`ApplyLeasePrimary`'s spec, in progress) and the apply thread's claim tie
+    sorry
   have zLeasePrimary : rq.leasePrimary = none := nLP.1 (by simpa using Hif)
   wp_if_destruct
   · -- LeaseCheckpoint

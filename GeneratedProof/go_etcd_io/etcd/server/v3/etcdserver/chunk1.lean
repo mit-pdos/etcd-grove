@@ -959,7 +959,7 @@ variable [package_sem' : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 noncomputable instance leaseClaim_typed_pointsto :
     TypedPointsto (GF := GF) go_etcd_io.etcd.server.v3.etcdserver.leaseClaim where
   typedPointstoDef l v dq := iprop(
-    "index" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.leaseClaim go!"index" l) v.index' dq ∗
+    "number" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.leaseClaim go!"number" l) v.number' dq ∗
     "member" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.leaseClaim go!"member" l) v.member' dq ∗
     "_" ∷ True)
   typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
@@ -970,19 +970,19 @@ noncomputable instance leaseClaim_into_val_typed :
     IntoValTypedUnderlying (GF := GF) go_etcd_io.etcd.server.v3.etcdserver.leaseClaim go_etcd_io.etcd.server.v3.etcdserver.leaseClaim.underlying := by
   solve_into_val_typed_struct
 
-noncomputable instance leaseClaim_access_load_index (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.leaseClaim) (dq : DFrac) :
+noncomputable instance leaseClaim_access_load_number (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.leaseClaim) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.leaseClaim go!"index" l) v.index' dq)
-      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.leaseClaim go!"index" l) v.index' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.leaseClaim go!"number" l) v.number' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.leaseClaim go!"number" l) v.number' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance leaseClaim_access_store_index (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.leaseClaim) (index' : w64) :
+noncomputable instance leaseClaim_access_store_number (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.leaseClaim) (number' : w64) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.leaseClaim go!"index" l) v.index' (DFrac.own 1))
-      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.leaseClaim go!"index" l) index' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with index' := index' } : go_etcd_io.etcd.server.v3.etcdserver.leaseClaim) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.leaseClaim go!"number" l) v.number' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.leaseClaim go!"number" l) number' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with number' := number' } : go_etcd_io.etcd.server.v3.etcdserver.leaseClaim) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 

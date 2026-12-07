@@ -29,14 +29,13 @@ variable [GooseExts]
 /-- The auth-on table one entry later is the mode-`on` model's step. -/
 theorem appliedTableM_true_snoc (γr : ReadNames) (A : List EntryModel) (m : EntryModel) :
     appliedTableM true γr (A ++ [m]) =
-      (kvEntryOn γr.kv.c0 γr.kv.ch0
-        (kvRaftOfOn γr.kv.c0 γr.kv.ch0 (srvAuthSt0, γr.kv.log0, []) (γr.raft.pre ++ A)) m).2.2 := by
-  rw [appliedTableM_true]; unfold kvLeases kvFold
-  rw [← List.append_assoc, kvRaftOfOn_snoc]
+      (kvEntryOn γr.kv.c0 γr.kv.ch0 (kvFold γr.kv (γr.raft.pre ++ A))
+        (maskEntry γr.kv.c0 (kvClaim γr.kv (γr.raft.pre ++ A)) m)).2.2 := by
+  rw [appliedTableM_true]; unfold kvLeases kvFold kvClaim claimMask
+  rw [← List.append_assoc, claimMaskFrom_snoc, kvRaftOfOn_snoc]
 
 theorem appliedTableM_true_eq (γr : ReadNames) (A : List EntryModel) :
-    appliedTableM true γr A =
-      (kvRaftOfOn γr.kv.c0 γr.kv.ch0 (srvAuthSt0, γr.kv.log0, []) (γr.raft.pre ++ A)).2.2 := by
+    appliedTableM true γr A = (kvFold γr.kv (γr.raft.pre ++ A)).2.2 := by
   rw [appliedTableM_true]; rfl
 
 /-- **An entry that neither grants nor revokes keeps the auth-on table.** -/
@@ -45,8 +44,8 @@ theorem appliedTableM_true_nonLease (γr : ReadNames) (A : List EntryModel) (m :
     (hdec : apply.irrDecode m.data = some rq) (hg : apply.dispatchKind rq ≠ .leaseGrant)
     (hr : apply.dispatchKind rq ≠ .leaseRevoke) :
     appliedTableM true γr (A ++ [m]) = appliedTableM true γr A := by
-  rw [appliedTableM_true_snoc, appliedTableM_true_eq]
-  generalize kvRaftOfOn γr.kv.c0 γr.kv.ch0 (srvAuthSt0, γr.kv.log0, []) (γr.raft.pre ++ A) = S
+  rw [appliedTableM_true_snoc, appliedTableM_true_eq, maskEntry_of_not (not_revokeSkipped_of_dec hdec hr)]
+  generalize kvFold γr.kv (γr.raft.pre ++ A) = S
   rcases kvEntryOn_table_eq_or γr.kv.c0 γr.kv.ch0 S m with h | h
   · exact h
   · rw [h]; unfold kvTable; rw [if_pos ht, if_neg hd]
@@ -59,8 +58,9 @@ theorem appliedTableM_true_nonLease (γr : ReadNames) (A : List EntryModel) (m :
 theorem appliedTableM_true_nodata (γr : ReadNames) (A : List EntryModel) (m : EntryModel)
     (ht : m.typ = W32 0) (hd : m.data = []) :
     appliedTableM true γr (A ++ [m]) = appliedTableM true γr A := by
-  rw [appliedTableM_true_snoc, appliedTableM_true_eq]
-  generalize kvRaftOfOn γr.kv.c0 γr.kv.ch0 (srvAuthSt0, γr.kv.log0, []) (γr.raft.pre ++ A) = S
+  rw [appliedTableM_true_snoc, appliedTableM_true_eq,
+    maskEntry_of_not (not_revokeSkipped_of_nonwrite (Or.inl hd))]
+  generalize kvFold γr.kv (γr.raft.pre ++ A) = S
   rcases kvEntryOn_table_eq_or γr.kv.c0 γr.kv.ch0 S m with h | h
   · exact h
   · rw [h]; simp [kvTable, ht, hd]
@@ -283,7 +283,7 @@ theorem revokeOn_after (c₀ : w64) (st : auth.AuthState) (lt : LeaseTable) (x x
       (st, x'.log, lt') = kvEntryOn c₀ x.chain (st, x.log, lt) m ∧
       ((o = .rejected .auth ∧ lt' = lt) ∨ (∃ l ns, o = .applied l ns ∧ lt' = backendTable rq lt)) := by
   cases out with
-  | skipped => exact absurd hstep.1 (by rw [hr.2.2.1]; decide)
+  | skipped => exact absurd hstep.1 (by rw [hr.2.2]; decide)
   | rejected => exact absurd hstep.1 (by rw [hr.2.1]; decide)
   | dispatched o b =>
     obtain ⟨-, hdisp, hlog, hchn, -⟩ := hstep
@@ -617,7 +617,7 @@ theorem applyResultIs_notNoSpace_revokeOn (rq : apply.IRRModel) (x x' : apply.Ap
         structFieldRef go_etcd_io.etcd.server.v3.etcdserver.apply.Result go!"Err" ar ↦□ err ∗
         notNoSpaceErr err) := by
   have hr' := hr
-  obtain ⟨hk, hna, hns, -⟩ := hr
+  obtain ⟨hk, hna, hns⟩ := hr
   iintro #Hv #Hli H
   cases out with
   | skipped => exact absurd hs.1 (by rw [hns]; decide)

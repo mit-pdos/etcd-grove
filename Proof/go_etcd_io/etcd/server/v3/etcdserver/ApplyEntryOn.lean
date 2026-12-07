@@ -246,9 +246,9 @@ theorem kv_entry_post_on (γr : ReadNames) (A : List EntryModel)
       kvAppliedOn γr.raft γr.kv (A ++ [m]) x' st (kvLeases γr.kv (A ++ [m])) := by
   rw [← hx]
   iintro Ha
-  ihave %Heq : ⌜(st, x'.log, lt') = kvRaftOfOn γr.kv.c0 γr.kv.ch0 (srvAuthSt0, γr.kv.log0, []) (A ++ [m])⌝ $$ [Ha]
+  ihave %Heq : ⌜(st, x'.log, lt') = kvFold γr.kv (A ++ [m])⌝ $$ [Ha]
   · iunfold kvAppliedLOn at Ha; icases Ha with ⟨-, -, -, %h⟩; ipureintro; exact h
-  have hl : kvLeases γr.kv (A ++ [m]) = lt' := by unfold kvLeases kvFold; rw [← Heq]
+  have hl : kvLeases γr.kv (A ++ [m]) = lt' := by unfold kvLeases; rw [← Heq]
   rw [hl]
   iunfold kvAppliedOn
   iframe Ha

@@ -155,7 +155,7 @@ theorem srvKVCoreM_st (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (σ : KV
     ipureintro
     refine ⟨kvModel γr.kv Lf, kvLeases γr.kv Lf, Hag.symm, fun _ => ?_⟩
     rw [kvModel_offM _ Lf Hok'.1]
-    exact (kvRaftOf_restorable _ _ _ Lf Hok'.1 Hok'.2.2.2.2.1.2).1
+    exact (kvRaftOf_restorable _ _ _ _ (plainLogM_claimMask _ Hok'.1) Hok'.2.2.2.2.1.2).1
   · rw [srvKVCoreM_true]
     iintro #Hinvs Hc
     icases Hinvs with ⟨#HkI, -⟩

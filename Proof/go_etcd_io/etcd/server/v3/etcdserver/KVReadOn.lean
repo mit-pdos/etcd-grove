@@ -79,7 +79,19 @@ theorem kvInvOn_commit_granted (γk : KVNames) (L : List EntryModel)
   iintro Hσ Hc
   iunfold etcdKV at Hc
   ihave %Hag := ghostVar_agree γk.st _ _ _ _ $$ Hσ Hc
-  have hst := kvModelOn_snoc_granted γk L e rq hch h0 ht hd hdec hidx hna hg
+  have hg' : apply.authKVKind (apply.dispatchKind rq) = true →
+      kvGrantedL (kvFold γk L).1 (mvcc.leaseItemsOf (mvcc.stateAfter (kvModel γk L))) rq := by
+    have hf : (kvFold γk L).1 = (kvRaftOfOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) L).1 := by
+      unfold kvFold claimMask; exact kvRaftOfOn_claimMaskFrom_fst _ _ _ _ _ _ rfl
+    rw [hf]; exact hg
+  have hst : kvStateOf (kvModel γk (L ++ [e])) (kvLeases γk (L ++ [e])) =
+      kvReqStep rq (kvStateOf (kvModel γk L) (kvLeases γk L)) := by
+    by_cases hs : revokeSkipped γk.c0 (kvClaim γk L) e
+    · -- (lease timing S5 stage B, ledger 2026-12-07) a claimed revocation a later claim superseded: the
+      -- apply skips it and the model too, but `kvApplied` still states the entry's step; open until the
+      -- apply thread ties `s.leaseClaimLatest` to `kvClaim` (as the dispatch's claimed-revoke branch)
+      sorry
+    exact kvModelOn_snoc_granted γk L e rq hch h0 ht hd hdec hidx hna hg' hs
   imod ghostVar_update_halves (kvReqStep rq σ) γk.st _ _ $$ Hσ Hc with ⟨Hσ, Hc⟩
   imodintro
   isplitr

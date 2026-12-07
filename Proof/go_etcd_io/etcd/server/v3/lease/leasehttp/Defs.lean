@@ -13,10 +13,11 @@ handler (`server/lease/leasehttp/http.go:48-165`), mounted by etcd's peer mux at
   `s.ApplyWaitCommit` (`EtcdServer.ApplyWaitCommit.spec`).
 * `waitBcast_receive`: a receive from `waitch()`'s channel returns.
 * (lease timing S5, 2026-12-06: the fix moved the lessor calls into the server, and the handler keeps two
-  functions instead of the lessor) `renewFnOk rf`, `ttlFnOk tf` (persistent): what the handler asks of its
-  `renew` and `timeToLive` functions, etcd's `s.leaseRenewAsPrimary` and `s.leaseTimeToLiveAsPrimary`;
-  `handlerErrOk err`, the errors they may return.
-* `leaseHandlerOk h` (persistent): `h` is `NewHandler`'s result over such functions (until S5
+  functions instead of the lessor) `renewFnOk X rf`, `ttlFnOk X tf` (persistent): what the handler asks of its
+  `renew` and `timeToLive` functions, etcd's `s.leaseRenewAsPrimary` and `s.leaseTimeToLiveAsPrimary`, which it
+  lends the request's resource `X` (2026-12-07, ledger: a parameter, was `levelTok 0`; etcd's is the level-0
+  token and a reader slot of the read loop's lock); `handlerErrOk err`, the errors they may return.
+* `leaseHandlerOk X h` (persistent): `h` is `NewHandler`'s result over such functions (until S5
   `leaseHandlerOk h γl`, over the lessor of `γl`).
 -/
 module
@@ -98,47 +99,49 @@ instance handlerErrOk_persistent (err : GoInterface) : Persistent (handlerErrOk 
 /-- **The handler's `renew` function** (persistent; lease timing S5, 2026-12-06): what etcd's
 `s.leaseRenewAsPrimary` must give. Called, any number of times and concurrently, at the context of a
 request the server handed the handler (`http.srvReqCtx`, `r.Context()`) and some lease id, with the
-request's level-0 token (`levelTok 0`, the lessor's level), it returns some TTL and an error, with the
-token back and the error one the handler can classify and print (`handlerErrOk`). Nothing is asked of
+request's resource `X` the handler lends it (2026-12-07, ledger: was `levelTok 0`; etcd's server needs the
+level-0 token and a reader slot of its read loop's lock), it returns some TTL and an error, with `X`
+back and the error one the handler can classify and print (`handlerErrOk`). Nothing is asked of
 the TTL: the handler encodes whatever it is. -/
-def renewFnOk (rf : GoFunc) : IProp GF :=
+def renewFnOk (X : IProp GF) (rf : GoFunc) : IProp GF :=
   iprop(□ ∀ (ctx : GoInterfaceOk) (id : w64),
-    {{ http.srvReqCtx ctx ∗ levelTok 0 }}
+    {{ http.srvReqCtx ctx ∗ X }}
       (App (App (Val #rf) (Val #(GoInterface.ok ctx))) (Val #id))
-    {{ (ttl : w64) (err : GoInterface), RET (PairV #ttl #err); levelTok 0 ∗ handlerErrOk err }})
+    {{ (ttl : w64) (err : GoInterface), RET (PairV #ttl #err); X ∗ handlerErrOk err }})
 
-instance renewFnOk_persistent (rf : GoFunc) : Persistent (renewFnOk (GF := GF) rf) := by
+instance renewFnOk_persistent (X : IProp GF) (rf : GoFunc) : Persistent (renewFnOk (GF := GF) X rf) := by
   unfold renewFnOk; infer_instance
 
 /-- **The handler's `timeToLive` function** (persistent; lease timing S5, 2026-12-06): what etcd's
 `s.leaseTimeToLiveAsPrimary` must give. Called at a server request's context (`http.srvReqCtx`) with the
-request's level-0 token and a `*pb.LeaseTimeToLiveRequest` the handler built (`req ↦ v`, owned, which it
-keeps), it returns the token and either no error and a response frozen at a value `c`
+request's resource `X` (2026-12-07, ledger: was `levelTok 0`) and a `*pb.LeaseTimeToLiveRequest` the
+handler built (`req ↦ v`, owned, which it keeps), it returns `X` and either no error and a response frozen at a value `c`
 (`leaseTTLRespRoC`: what `proto.Marshal` reads of the handler's
 `&leasepb.LeaseInternalResponse{LeaseTimeToLiveResponse: resp}`) with its header set (what
 `leaseTTLBodyOk` asks) and whose `LeaseInternalResponse` encoding is below `proto.Marshal`'s `2^48`
 bytes, or a non-`nil` error the handler can classify and print (`handlerErrOk`). -/
-def ttlFnOk (tf : GoFunc) : IProp GF :=
+def ttlFnOk (X : IProp GF) (tf : GoFunc) : IProp GF :=
   iprop(□ ∀ (ctx : GoInterfaceOk) (req : Loc)
       (v : go_etcd_io.etcd.api.v3.etcdserverpb.LeaseTimeToLiveRequest),
-    {{ http.srvReqCtx ctx ∗ levelTok 0 ∗ req ↦ v }}
+    {{ http.srvReqCtx ctx ∗ X ∗ req ↦ v }}
       (App (App (Val #tf) (Val #(GoInterface.ok ctx))) (Val #req))
-    {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗
+    {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); X ∗
         ((⌜err = GoInterface.nil⌝ ∗ ∃ c : EtcdPb.LeaseTTLRespC, EtcdPb.leaseTTLRespRoC resp c ∗
             ⌜(∃ hd, c.header = some hd) ∧ EtcdPb.leaseIntRespSize ⟨some c, []⟩ < 2 ^ 48⌝) ∨
           (⌜err ≠ GoInterface.nil⌝ ∗ handlerErrOk err)) }})
 
-instance ttlFnOk_persistent (tf : GoFunc) : Persistent (ttlFnOk (GF := GF) tf) := by
+instance ttlFnOk_persistent (X : IProp GF) (tf : GoFunc) : Persistent (ttlFnOk (GF := GF) X tf) := by
   unfold ttlFnOk; infer_instance
 
 /-- **`h` is the lease handler over `waitch`, `renew` and `timeToLive` functions keeping `waitchOk`,
 `renewFnOk` and `ttlFnOk`** (persistent; lease timing S5, 2026-12-06: until then over the lessor of
 `γl`). -/
-def leaseHandlerOk (h : Loc) : IProp GF :=
+def leaseHandlerOk (X : IProp GF) (h : Loc) : IProp GF :=
   iprop(∃ hv : go_etcd_io.etcd.server.v3.lease.leasehttp.leaseHandler, h ↦□ hv ∗
-    waitchOk hv.waitch' ∗ renewFnOk hv.renew' ∗ ttlFnOk hv.timeToLive')
+    waitchOk hv.waitch' ∗ renewFnOk X hv.renew' ∗ ttlFnOk X hv.timeToLive')
 
-instance leaseHandlerOk_persistent (h : Loc) : Persistent (leaseHandlerOk (GF := GF) h) := by
+instance leaseHandlerOk_persistent (X : IProp GF) (h : Loc) :
+    Persistent (leaseHandlerOk (GF := GF) X h) := by
   unfold leaseHandlerOk; infer_instance
 
 open Iris.ProofMode in

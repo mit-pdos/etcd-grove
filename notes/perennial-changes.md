@@ -27,6 +27,15 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
   `math.bits.Div64.interim_wp_proof` (`Proof/math/bits/Div64Interim.lean`).
 - **Proposed.** A `Div64` spec in Perennial beside `Mul64`'s, proved over the translation (the long
   division by 32-bit digits).
+- **What the proof needs** (checked 2026-12-07, lease-s5b). The translation is complete: `Div64.impl` is Knuth's
+  algorithm D in base 2^32. It panics on `y == 0` and `y <= hi` (the precondition excludes both), normalizes by
+  `s = LeadingZeros64(y)` (64 − `Len64`, which has a spec, `Perennial/Proof/math/bits/Len64.lean`), and takes two
+  digit steps (`q1`, `q0`). Each step is a `for` loop that corrects the estimate (`q ≥ 2^32 || q·yn0 > 2^32·rhat
+  + un0`: `q--`, `rhat += yn1`, break once `rhat ≥ 2^32`). The proof needs a `LeadingZeros64` spec, a loop invariant
+  for each correction loop (at most two iterations, with the estimate bounded below by the true digit and above by
+  it plus 2), and the 128-bit arithmetic of the normalization and the remainder's shift back. All of it is pure
+  `uint64` reasoning (`word`/`bv_decide` per step). It is a Perennial proof of its own, beside `Mul64`'s, and was
+  out of reach in the lease-timing slice, so the interim axiom stays.
 - **Status.** Open; to be proposed on a branch off Perennial's `lean`.
 
 ### `time.Time.Add`'s spec says nothing of the monotonic reading (2026-12-06, #90 S5 stage B)

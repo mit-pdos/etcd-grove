@@ -68,7 +68,7 @@ theorem appliedTableM_true (γr : ReadNames) (A : List EntryModel) :
 them. -/
 theorem appliedTableM_eq_model (γr : ReadNames) (A : List EntryModel) (h : γr.raft.pre = []) :
     (appliedTableM true γr A).ids =
-      (kvRaftOfOn γr.kv.c0 γr.kv.ch0 (srvAuthSt0, γr.kv.log0, []) A).2.2.ids := by
+      (kvRaftOfOn γr.kv.c0 γr.kv.ch0 (srvAuthSt0, γr.kv.log0, []) (claimMask γr.kv.c0 A)).2.2.ids := by
   rw [appliedTableM_true, h, List.nil_append]; rfl
 
 /-- **`kvModelM` merged into `kvModel`** (the no-mode plan's N2, 2026-11-29): the KV model of the
@@ -79,20 +79,20 @@ definition's body, inlined, is `kvModel` in both modes: -/
 theorem kvModelM_merged (on : Bool) (γk : KVNames) (L : List EntryModel) :
     (match on with
       | false => kvModel γk L
-      | true => (kvRaftOfOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) L).2.1) = kvModel γk L := by
+      | true => (kvRaftOfOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) (claimMask γk.c0 L)).2.1) = kvModel γk L := by
   cases on <;> rfl
 
 /-- The old `kvModelM false γk L` (`kvModel γk L`) is `kvModel γk L`. -/
 theorem kvModelM_merged_false (γk : KVNames) (L : List EntryModel) :
     (match false with
       | false => kvModel γk L
-      | true => (kvRaftOfOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) L).2.1) = kvModel γk L := rfl
+      | true => (kvRaftOfOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) (claimMask γk.c0 L)).2.1) = kvModel γk L := rfl
 
 /-- The old `kvModelM true γk L` (`kvModelOn γk srvAuthSt0 L`) is `kvModel γk L`. -/
 theorem kvModelM_merged_true (γk : KVNames) (L : List EntryModel) :
     (match true with
       | false => kvModel γk L
-      | true => (kvRaftOfOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) L).2.1) = kvModel γk L := rfl
+      | true => (kvRaftOfOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) (claimMask γk.c0 L)).2.1) = kvModel γk L := rfl
 
 /-- **The models an image of a committed prefix `A` is of, in the mode `on`** (T10 step 3;
 `srvImgModel`'s twin, what `dbImageOn`/`imageRestAtOn` are of): the mode-`on` KV model, its compaction
@@ -151,8 +151,8 @@ theorem appliedTableM_cc (on : Bool) (γr : ReadNames) (A : List EntryModel) (m 
   cases on
   · simp only [appliedTableM_false]; exact appliedTable_cc γr A m ht
   · simp only [appliedTableM_true]
-    unfold kvLeases kvFold
-    rw [← List.append_assoc, kvRaftOfOn_snoc]
+    unfold kvLeases
+    rw [← List.append_assoc, kvFold_snoc _ _ _ (claimStep_of_noop (Or.inr ht)).2]
     unfold kvEntryOn
     rw [if_neg (fun h => ht h.1)]
     unfold kvTable; rw [if_neg ht]

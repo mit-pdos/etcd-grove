@@ -26,6 +26,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__AddMember
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__AppliedIndex
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__ApplyLeasePrimary
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__ApplyWait
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__ApplyWaitCommit
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__AuthDisable
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__AuthEnable
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__AuthInfoFromCtx
@@ -56,6 +57,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__Leader
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__LeaderChanged
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__LeaseClaimCurrent
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__LeaseGrant
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__LeaseHandler
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__LeaseLeases
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__LeaseRenew
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__LeaseRevoke
@@ -395,6 +397,7 @@ public import Proof.go_etcd_io.etcd.pkg.v3.idutil.lowbit
 public import Proof.io.MultiReader
 public import Proof.io.Pipe
 public import Proof.io.PipeWriter__CloseWithError
+public import Proof.io.ReadAllScratch
 public import Proof.go_etcd_io.etcd.pkg.v3.ioutil.NewLimitedBufferReader
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.isPriorityRequest
 public import Proof.encoding.json.MarshalConfStatePtr
@@ -426,6 +429,7 @@ public import Proof.go_etcd_io.etcd.server.v3.lease.Lease__forever
 public import Proof.go_etcd_io.etcd.server.v3.lease.Lease__getRemainingTTL
 public import Proof.go_etcd_io.etcd.server.v3.lease.Lease__persistTo
 public import Proof.go_etcd_io.etcd.server.v3.lease.Lease__refresh
+public import Proof.go_etcd_io.etcd.server.v3.lease.Lease__refreshKeepLater
 public import Proof.go_etcd_io.etcd.server.v3.lease.NewLease
 public import Proof.go_etcd_io.etcd.server.v3.lease.NewLessor
 public import Proof.go_etcd_io.etcd.server.v3.lease.greaterOrEqual
@@ -466,6 +470,7 @@ public import Proof.go_etcd_io.etcd.server.v3.lease.leasehttp.ClientDo
 public import Proof.go_etcd_io.etcd.server.v3.lease.leasehttp.NewHandler
 public import Proof.go_etcd_io.etcd.server.v3.lease.leasehttp.RenewHTTP
 public import Proof.go_etcd_io.etcd.server.v3.lease.leasehttp.TimeToLiveHTTP
+public import Proof.go_etcd_io.etcd.server.v3.lease.leasehttp.leaseHandler__ServeHTTP
 public import Proof.go_etcd_io.etcd.server.v3.lease.leasehttp.readResponse
 public import Proof.go_etcd_io.etcd.server.v3.lease.leasepb.Lease__PbModelAppend
 public import Proof.go_etcd_io.etcd.server.v3.lease.leasepb.Lease__PbModelDecode
@@ -705,11 +710,13 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.schema.UnsafeCreateLeaseBu
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.UnsafeDeleteLease
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.UnsafeDetectSchemaVersion
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.UnsafeReadConsistentIndex
+public import Proof.go_etcd_io.etcd.server.v3.storage.schema.UnsafeReadLeasePrimaryClaim
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.UnsafeReadMembers
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.UnsafeReadStorageVersion
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.UnsafeUpdateConsistentIndex
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.UnsafeUpdateConsistentIndexForce
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.UnsafeUpdateConsistentIndexRaftTerm
+public import Proof.go_etcd_io.etcd.server.v3.storage.schema.UnsafeUpdateLeasePrimaryClaim
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.Validate
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.alarmBackend__CreateAlarmBucket
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.alarmBackend__ForceCommit
@@ -927,6 +934,10 @@ public import Proof.time.AddMonoInterim
 public import Proof.go_etcd_io.etcd.server.v3.lease.LeasesNoExpiryUntil
 public import Perennial.Proof.math.bits.Link
 public import Proof.math.bits.Div64Interim
+public import Perennial.Proof.errors.Link
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbLeaseKeepAliveRequestCodecOkLinked
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbLeaseKeepAliveResponseCodecOkLinked
+public import Proof.net.http.ReqContext
 public import Proof.go_etcd_io.etcd.server.v3.lease.leasepb.PbLeaseInternalRequestCodecOkLinked
 public import Proof.go_etcd_io.etcd.server.v3.lease.leasepb.PbLeaseInternalResponseCodecOkLinked
 public import Proof.go_etcd_io.raft.v3.PbEntryCodecOkLinked
@@ -1064,9 +1075,13 @@ theorem membership.Member.wp_JSONModelMarshal :
     membership.Member.JSONModelMarshal.spec (GF := GF) (hG := hG) :=
   membership.Member.JSONModelMarshal.wp_proof membership.wp_jenc_Member
 
-theorem consistentIndex.wp_ConsistentApplyingIndex :
-    consistentIndex.ConsistentApplyingIndex.spec (GF := GF) (hG := hG) :=
-  consistentIndex.ConsistentApplyingIndex.wp_proof
+theorem schema.wp_UnsafeReadLeasePrimaryClaim :
+    schema.UnsafeReadLeasePrimaryClaim.spec (GF := GF) (hG := hG) :=
+  schema.UnsafeReadLeasePrimaryClaim.wp_proof binary.bigEndian.wp_Uint64
+
+theorem schema.wp_UnsafeUpdateLeasePrimaryClaim :
+    schema.UnsafeUpdateLeasePrimaryClaim.spec (GF := GF) (hG := hG) :=
+  schema.UnsafeUpdateLeasePrimaryClaim.wp_proof binary.bigEndian.wp_PutUint64
 
 theorem EtcdServer.wp_MemberID :
     EtcdServer.MemberID.spec (GF := GF) (hG := hG) :=
@@ -1268,54 +1283,6 @@ theorem LeaseGrantRequest.wp_GetTTL :
     LeaseGrantRequest.GetTTL.spec (GF := GF) (hG := hG) :=
   LeaseGrantRequest.GetTTL.wp_proof
 
-theorem lease.lessor.wp_unsafeLeases :
-    lease.lessor.unsafeLeases.spec (GF := GF) (hG := hG) :=
-  lease.lessor.unsafeLeases.wp_proof
-
-theorem lease.leasesByExpiry.wp_Len :
-    lease.leasesByExpiry.Len.spec (GF := GF) (hG := hG) :=
-  lease.leasesByExpiry.Len.wp_proof
-
-theorem lease.Lease.wp_Remaining [HasExt clockExt] :
-    lease.Lease.Remaining.spec (GF := GF) (hG := hG) :=
-  lease.Lease.Remaining.wp_proof time.Time.wp_IsZero _root_.Perennial.EtcdGrove.time.Until.wp_atomic _root_.Perennial.EtcdGrove.lease.leasesNoExpiryUntil.wp_proof _root_.Perennial.Clock.interim_readingDrift_law
-
-theorem lease.leasesByExpiry.wp_Less [HasExt clockExt] :
-    lease.leasesByExpiry.Less.spec (GF := GF) (hG := hG) :=
-  lease.leasesByExpiry.Less.wp_proof lease.Lease.wp_Remaining
-
-theorem lease.leasesByExpiry.wp_Swap :
-    lease.leasesByExpiry.Swap.spec (GF := GF) (hG := hG) :=
-  lease.leasesByExpiry.Swap.wp_proof
-
-theorem lease.lessor.wp_Leases [HasExt clockExt] :
-    lease.lessor.Leases.spec (GF := GF) (hG := hG) :=
-  lease.lessor.Leases.wp_proof lease.lessor.wp_unsafeLeases EtcdGrove.sort.«Sort».wp_anyLess lease.leasesByExpiry.wp_Len lease.leasesByExpiry.wp_Less lease.leasesByExpiry.wp_Swap
-
-theorem lease.Lease.wp_Keys :
-    lease.Lease.Keys.spec (GF := GF) (hG := hG) :=
-  lease.Lease.Keys.wp_proof
-
-theorem zap.Logger.wp_Debug [HasExt clockExt] :
-    zap.Logger.Debug.spec (GF := GF) (hG := hG) :=
-  zap.Logger.Debug.wp_proof zap.Logger.wp_check zapcore.CheckedEntry.wp_Write
-
-theorem zap.wp_Uint64 :
-    zap.Uint64.spec (GF := GF) (hG := hG) :=
-  zap.Uint64.wp_proof
-
-theorem membership.Member.wp_CloneVals :
-    membership.Member.Clone.specVals (GF := GF) (hG := hG) :=
-  membership.Member.Clone.wp_proofVals
-
-theorem membership.RaftCluster.wp_Member :
-    membership.RaftCluster.Member.spec (GF := GF) (hG := hG) :=
-  membership.RaftCluster.Member.wp_proof membership.Member.wp_CloneVals
-
-theorem lease.lessor.wp_Lookup :
-    lease.lessor.Lookup.spec (GF := GF) (hG := hG) :=
-  lease.lessor.Lookup.wp_proof
-
 theorem config.ServerConfig.wp_LeaseLocalAckWindow :
     config.ServerConfig.LeaseLocalAckWindow.spec (GF := GF) (hG := hG) :=
   config.ServerConfig.LeaseLocalAckWindow.wp_proof config.ServerConfig.wp_LeasePromoteExtensionOrDefault _root_.Perennial.math.bits.wp_Mul64 _root_.Perennial.EtcdGrove.math.bits.Div64.interim_wp_proof
@@ -1324,13 +1291,17 @@ theorem lease.lessor.wp_isPrimary :
     lease.lessor.isPrimary.spec (GF := GF) (hG := hG) :=
   lease.lessor.isPrimary.wp_proof
 
+theorem lease.Lease.wp_Remaining [HasExt clockExt] :
+    lease.Lease.Remaining.spec (GF := GF) (hG := hG) :=
+  lease.Lease.Remaining.wp_proof time.Time.wp_IsZero _root_.Perennial.EtcdGrove.time.Until.wp_atomic _root_.Perennial.EtcdGrove.lease.leasesNoExpiryUntil.wp_proof _root_.Perennial.Clock.interim_readingDrift_law
+
 theorem lease.Lease.wp_getRemainingTTL :
     lease.Lease.getRemainingTTL.spec (GF := GF) (hG := hG) :=
   lease.Lease.getRemainingTTL.wp_proof
 
-theorem lease.Lease.wp_refresh [HasExt clockExt] :
-    lease.Lease.refresh.spec (GF := GF) (hG := hG) :=
-  lease.Lease.refresh.wp_proof lease.Lease.wp_getRemainingTTL _root_.Perennial.EtcdGrove.time.Now.wp_atomic _root_.Perennial.EtcdGrove.time.Time.Add.interim_mono_wp_proof
+theorem lease.Lease.wp_refreshKeepLater [HasExt clockExt] :
+    lease.Lease.refreshKeepLater.spec (GF := GF) (hG := hG) :=
+  lease.Lease.refreshKeepLater.wp_proof lease.Lease.wp_getRemainingTTL _root_.Perennial.EtcdGrove.time.Now.wp_atomic _root_.Perennial.EtcdGrove.time.Time.Add.interim_mono_wp_proof _root_.Perennial.time.Time.wp_After
 
 theorem lease.LeaseQueue.wp_Len :
     lease.LeaseQueue.Len.spec (GF := GF) (hG := hG) :=
@@ -1371,6 +1342,62 @@ theorem lease.LeaseExpiredNotifier.wp_RegisterOrUpdate :
 theorem errors.wp_Is :
     errors.Is.spec (GF := GF) (hG := hG) :=
   errors.Is.wp_proof
+
+theorem lease.lessor.wp_Lookup :
+    lease.lessor.Lookup.spec (GF := GF) (hG := hG) :=
+  lease.lessor.Lookup.wp_proof
+
+theorem lease.Lease.wp_TTL :
+    lease.Lease.TTL.spec (GF := GF) (hG := hG) :=
+  lease.Lease.TTL.wp_proof
+
+theorem lease.Lease.wp_Keys :
+    lease.Lease.Keys.spec (GF := GF) (hG := hG) :=
+  lease.Lease.Keys.wp_proof
+
+theorem lease.Lease.wp_Demoted :
+    lease.Lease.Demoted.spec (GF := GF) (hG := hG) :=
+  lease.Lease.Demoted.wp_proof
+
+theorem proto.wp_UnmarshalPb :
+    proto.UnmarshalPb.spec (GF := GF) (hG := hG) :=
+  proto.UnmarshalPb.wp_proof
+
+theorem lease.lessor.wp_unsafeLeases :
+    lease.lessor.unsafeLeases.spec (GF := GF) (hG := hG) :=
+  lease.lessor.unsafeLeases.wp_proof
+
+theorem lease.leasesByExpiry.wp_Len :
+    lease.leasesByExpiry.Len.spec (GF := GF) (hG := hG) :=
+  lease.leasesByExpiry.Len.wp_proof
+
+theorem lease.leasesByExpiry.wp_Less [HasExt clockExt] :
+    lease.leasesByExpiry.Less.spec (GF := GF) (hG := hG) :=
+  lease.leasesByExpiry.Less.wp_proof lease.Lease.wp_Remaining
+
+theorem lease.leasesByExpiry.wp_Swap :
+    lease.leasesByExpiry.Swap.spec (GF := GF) (hG := hG) :=
+  lease.leasesByExpiry.Swap.wp_proof
+
+theorem lease.lessor.wp_Leases [HasExt clockExt] :
+    lease.lessor.Leases.spec (GF := GF) (hG := hG) :=
+  lease.lessor.Leases.wp_proof lease.lessor.wp_unsafeLeases EtcdGrove.sort.«Sort».wp_anyLess lease.leasesByExpiry.wp_Len lease.leasesByExpiry.wp_Less lease.leasesByExpiry.wp_Swap
+
+theorem zap.Logger.wp_Debug [HasExt clockExt] :
+    zap.Logger.Debug.spec (GF := GF) (hG := hG) :=
+  zap.Logger.Debug.wp_proof zap.Logger.wp_check zapcore.CheckedEntry.wp_Write
+
+theorem zap.wp_Uint64 :
+    zap.Uint64.spec (GF := GF) (hG := hG) :=
+  zap.Uint64.wp_proof
+
+theorem membership.Member.wp_CloneVals :
+    membership.Member.Clone.specVals (GF := GF) (hG := hG) :=
+  membership.Member.Clone.wp_proofVals
+
+theorem membership.RaftCluster.wp_Member :
+    membership.RaftCluster.Member.spec (GF := GF) (hG := hG) :=
+  membership.RaftCluster.Member.wp_proof membership.Member.wp_CloneVals
 
 theorem LeaseRevokeRequest.wp_GetID :
     LeaseRevokeRequest.GetID.spec (GF := GF) (hG := hG) :=
@@ -1439,10 +1466,6 @@ theorem semver.Version.wp_LessThan :
 theorem types.ID.wp_String_ptr :
     types.ID.String_ptr.spec (GF := GF) (hG := hG) :=
   types.ID.String_ptr.wp_proof types.ID.wp_String
-
-theorem proto.wp_UnmarshalPb :
-    proto.UnmarshalPb.spec (GF := GF) (hG := hG) :=
-  proto.UnmarshalPb.wp_proof
 
 theorem context.wp_TODO :
     context.TODO.spec (GF := GF) (hG := hG) :=
@@ -1648,6 +1671,10 @@ theorem schema.wp_MustUnsafeGetAllLeases [HasExt clockExt] :
     schema.MustUnsafeGetAllLeases.spec (GF := GF) (hG := hG) :=
   schema.MustUnsafeGetAllLeases.wp_proof backend.batchTxBuffered.wp_UnsafeForEach proto.wp_UnmarshalLease
 
+theorem consistentIndex.wp_ConsistentApplyingIndex :
+    consistentIndex.ConsistentApplyingIndex.spec (GF := GF) (hG := hG) :=
+  consistentIndex.ConsistentApplyingIndex.wp_proof
+
 theorem consistentIndex.wp_UnsafeConsistentIndex :
     consistentIndex.UnsafeConsistentIndex.spec (GF := GF) (hG := hG) :=
   consistentIndex.UnsafeConsistentIndex.wp_proof consistentIndex.wp_SetConsistentIndex schema.wp_UnsafeReadConsistentIndex
@@ -1752,6 +1779,10 @@ theorem lease.lessor.wp_SetRangeDeleter :
     lease.lessor.SetRangeDeleter.spec (GF := GF) (hG := hG) :=
   lease.lessor.SetRangeDeleter.wp_proof
 
+theorem lease.Lease.wp_refresh [HasExt clockExt] :
+    lease.Lease.refresh.spec (GF := GF) (hG := hG) :=
+  lease.Lease.refresh.wp_proof lease.Lease.wp_getRemainingTTL _root_.Perennial.EtcdGrove.time.Now.wp_atomic _root_.Perennial.EtcdGrove.time.Time.Add.interim_mono_wp_proof
+
 theorem lease.Lease.wp_forever :
     lease.Lease.forever.spec (GF := GF) (hG := hG) :=
   lease.Lease.forever.wp_proof
@@ -1807,10 +1838,6 @@ theorem lease.wp_greaterOrEqual :
 theorem lease.lessor.wp_shouldPersistCheckpoints :
     lease.lessor.shouldPersistCheckpoints.spec (GF := GF) (hG := hG) :=
   lease.lessor.shouldPersistCheckpoints.wp_proof lease.wp_greaterOrEqual
-
-theorem lease.Lease.wp_TTL :
-    lease.Lease.TTL.spec (GF := GF) (hG := hG) :=
-  lease.Lease.TTL.wp_proof
 
 theorem sort.StringSlice.wp_Sort :
     sort.StringSlice.Sort.spec (GF := GF) (hG := hG) :=
@@ -1939,10 +1966,6 @@ theorem TxnRequest.wp_GetFailure :
 theorem bcrypt.wp_GenerateFromPassword :
     bcrypt.GenerateFromPassword.spec (GF := GF) (hG := hG) :=
   bcrypt.GenerateFromPassword.wp_proof
-
-theorem lease.Lease.wp_Demoted :
-    lease.Lease.Demoted.spec (GF := GF) (hG := hG) :=
-  lease.Lease.Demoted.wp_proof
 
 theorem auth.authStore.wp_WithRoot :
     auth.authStore.WithRoot.spec (GF := GF) (hG := hG) :=
@@ -2583,13 +2606,21 @@ theorem EtcdServer.wp_leaseDemote :
     EtcdServer.leaseDemote.spec (GF := GF) (hG := hG) :=
   EtcdServer.leaseDemote.wp_proof
 
-theorem EtcdServer.wp_ApplyLeasePrimary :
+theorem EtcdServer.wp_ApplyLeasePrimary [HasExt clockExt] :
     EtcdServer.ApplyLeasePrimary.spec (GF := GF) (hG := hG) :=
-  EtcdServer.ApplyLeasePrimary.wp_proof consistentIndex.wp_ConsistentApplyingIndex EtcdServer.wp_Backend backend.backend.wp_BatchTx EtcdServer.wp_MemberID EtcdServer.wp_leasePromote EtcdServer.wp_leaseDemote
+  EtcdServer.ApplyLeasePrimary.wp_proof EtcdServer.wp_Backend backend.backend.wp_BatchTx backend.batchTxBuffered.wp_LockInsideApply schema.wp_UnsafeReadLeasePrimaryClaim backend.batchTxBuffered.wp_UnsafeRange schema.wp_UnsafeUpdateLeasePrimaryClaim backend.batchTxBuffered.wp_UnsafePut backend.batchTxBuffered.wp_Unlock schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket EtcdServer.wp_MemberID EtcdServer.wp_leasePromote EtcdServer.wp_leaseDemote
 
 theorem EtcdServer.wp_ApplyWait :
     EtcdServer.ApplyWait.spec (GF := GF) (hG := hG) :=
   EtcdServer.ApplyWait.wp_proof
+
+theorem EtcdServer.wp_getCommittedIndex :
+    EtcdServer.getCommittedIndex.spec (GF := GF) (hG := hG) :=
+  EtcdServer.getCommittedIndex.wp_proof
+
+theorem EtcdServer.wp_ApplyWaitCommit :
+    EtcdServer.ApplyWaitCommit.spec (GF := GF) (hG := hG) :=
+  EtcdServer.ApplyWaitCommit.wp_proof EtcdServer.wp_getCommittedIndex
 
 theorem EtcdServer.wp_AuthDisable :
     EtcdServer.AuthDisable.spec (GF := GF) (hG := hG) :=
@@ -2618,10 +2649,6 @@ theorem EtcdServer.wp_Cluster :
 theorem EtcdServer.wp_ClusterVersion :
     EtcdServer.ClusterVersion.spec (GF := GF) (hG := hG) :=
   EtcdServer.ClusterVersion.wp_proof
-
-theorem EtcdServer.wp_getCommittedIndex :
-    EtcdServer.getCommittedIndex.spec (GF := GF) (hG := hG) :=
-  EtcdServer.getCommittedIndex.wp_proof
 
 theorem EtcdServer.wp_CommittedIndex :
     EtcdServer.CommittedIndex.spec (GF := GF) (hG := hG) :=
@@ -2787,6 +2814,46 @@ theorem EtcdServer.wp_LeaseGrant [HasExt clockExt] :
     EtcdServer.LeaseGrant.spec (GF := GF) (hG := hG) :=
   EtcdServer.LeaseGrant.wp_proof idutil.Generator.wp_Next EtcdServer.wp_requireAuthInfoC EtcdServer.wp_raftRequest LeaseGrantRequest.wp_GetTTL traceutil.Tracer.wp_Start trace.wp_WithAttributes «attribute».wp_Int64
 
+theorem leasehttp.wp_NewHandler :
+    leasehttp.NewHandler.spec (GF := GF) (hG := hG) :=
+  leasehttp.NewHandler.wp_proof
+
+theorem EtcdServer.wp_leaseFreshRead [HasExt clockExt] :
+    EtcdServer.leaseFreshRead.spec (GF := GF) (hG := hG) :=
+  EtcdServer.leaseFreshRead.wp_proof config.ServerConfig.wp_ReqTimeout
+
+theorem EtcdServer.wp_waitLeaseAckWindow [HasExt clockExt] :
+    EtcdServer.waitLeaseAckWindow.spec (GF := GF) (hG := hG) :=
+  EtcdServer.waitLeaseAckWindow.wp_proof config.ServerConfig.wp_ReqTimeout config.ServerConfig.wp_LeaseLocalAckWindow
+
+theorem lease.lessor.wp_Renew [HasExt clockExt] :
+    lease.lessor.Renew.spec (GF := GF) (hG := hG) :=
+  lease.lessor.Renew.wp_proof lease.lessor.wp_isPrimary lease.Lease.wp_Remaining lease.Lease.wp_refreshKeepLater lease.LeaseExpiredNotifier.wp_RegisterOrUpdate
+
+theorem EtcdServer.wp_leaseRenewAsPrimary [HasExt clockExt] :
+    EtcdServer.leaseRenewAsPrimary.spec (GF := GF) (hG := hG) :=
+  EtcdServer.leaseRenewAsPrimary.wp_proof EtcdServer.wp_leaseFreshRead EtcdServer.wp_waitLeaseAckWindow lease.lessor.wp_Renew errors.wp_Is
+
+theorem EtcdServer.wp_waitAppliedIndex [HasExt clockExt] :
+    EtcdServer.waitAppliedIndex.spec (GF := GF) (hG := hG) :=
+  EtcdServer.waitAppliedIndex.wp_proof EtcdServer.wp_getCommittedIndex
+
+theorem EtcdServer.wp_leaseTimeToLiveAsPrimary [HasExt clockExt] :
+    EtcdServer.leaseTimeToLiveAsPrimary.spec (GF := GF) (hG := hG) :=
+  EtcdServer.leaseTimeToLiveAsPrimary.wp_proof EtcdServer.wp_waitAppliedIndex EtcdServer.wp_leaseFreshRead EtcdServer.wp_waitLeaseAckWindow lease.lessor.wp_Lookup lease.Lease.wp_Remaining time.Duration.wp_Seconds lease.Lease.wp_TTL lease.Lease.wp_Keys lease.Lease.wp_Demoted
+
+theorem io.wp_ReadAllScratch :
+    io.ReadAllScratch.spec (GF := GF) (hG := hG) :=
+  io.ReadAllScratch.wp_proof
+
+theorem leasehttp.leaseHandler.wp_ServeHTTP [HasExt clockExt] :
+    leasehttp.leaseHandler.ServeHTTP.spec (GF := GF) (hG := hG) :=
+  leasehttp.leaseHandler.ServeHTTP.wp_proof http.RespHeader_ok http.HeaderSet_ok http.Error_ok http.respWrite_ok http.bodyRead_ok http.MaxBytesReader_ok http.ReqBodyClose_ok io.wp_ReadAllScratch _root_.Perennial.errors.wp_AsType errors.wp_Is proto.wp_UnmarshalPb proto.wp_MarshalPb pbLeaseKeepAliveReqC_codecOk_linked pbLeaseKeepAliveRespC_codecOk_linked pbLeaseIntReqC_codecOk_linked pbLeaseIntRespC_codecOk_linked http.ReqContext_ok
+
+theorem EtcdServer.wp_LeaseHandler [HasExt clockExt] :
+    EtcdServer.LeaseHandler.spec (GF := GF) (hG := hG) :=
+  EtcdServer.LeaseHandler.wp_proof leasehttp.wp_NewHandler EtcdServer.wp_ApplyWaitCommit EtcdServer.wp_leaseRenewAsPrimary EtcdServer.wp_leaseTimeToLiveAsPrimary leasehttp.leaseHandler.wp_ServeHTTP
+
 theorem EtcdServer.wp_checkLeaseLeases :
     EtcdServer.checkLeaseLeases.spec (GF := GF) (hG := hG) :=
   EtcdServer.checkLeaseLeases.wp_proof EtcdServer.wp_AuthInfoFromCtx EtcdServer.wp_AuthStore lease.Lease.wp_Keys
@@ -2823,10 +2890,6 @@ theorem EtcdServer.wp_ensureLeadership [HasExt clockExt] :
     EtcdServer.ensureLeadership.spec (GF := GF) (hG := hG) :=
   EtcdServer.ensureLeadership.wp_proof EtcdServer.wp_Logger EtcdServer.wp_isActive raftNode.wp_getLatestTickTs zap.wp_Time zap.Logger.wp_Debug config.ServerConfig.wp_ReqTimeout EtcdServer.wp_raftStatus EtcdServer.wp_MemberID zap.wp_Error zap.wp_Uint64 zap.Logger.wp_Warn
 
-theorem EtcdServer.wp_waitAppliedIndex [HasExt clockExt] :
-    EtcdServer.waitAppliedIndex.spec (GF := GF) (hG := hG) :=
-  EtcdServer.waitAppliedIndex.wp_proof EtcdServer.wp_getCommittedIndex
-
 theorem EtcdServer.wp_waitLeader [HasExt clockExt] :
     EtcdServer.waitLeader.spec (GF := GF) (hG := hG) :=
   EtcdServer.waitLeader.wp_proof EtcdServer.wp_Leader membership.RaftCluster.wp_Member
@@ -2834,22 +2897,6 @@ theorem EtcdServer.wp_waitLeader [HasExt clockExt] :
 theorem EtcdServer.wp_checkLeaseRenew :
     EtcdServer.checkLeaseRenew.spec (GF := GF) (hG := hG) :=
   EtcdServer.checkLeaseRenew.wp_proof EtcdServer.wp_AuthInfoFromCtx EtcdServer.wp_AuthStore lease.lessor.wp_Lookup lease.Lease.wp_Keys
-
-theorem EtcdServer.wp_leaseFreshRead [HasExt clockExt] :
-    EtcdServer.leaseFreshRead.spec (GF := GF) (hG := hG) :=
-  EtcdServer.leaseFreshRead.wp_proof config.ServerConfig.wp_ReqTimeout
-
-theorem EtcdServer.wp_waitLeaseAckWindow [HasExt clockExt] :
-    EtcdServer.waitLeaseAckWindow.spec (GF := GF) (hG := hG) :=
-  EtcdServer.waitLeaseAckWindow.wp_proof config.ServerConfig.wp_ReqTimeout config.ServerConfig.wp_LeaseLocalAckWindow
-
-theorem lease.lessor.wp_Renew [HasExt clockExt] :
-    lease.lessor.Renew.spec (GF := GF) (hG := hG) :=
-  lease.lessor.Renew.wp_proof lease.lessor.wp_isPrimary lease.Lease.wp_Remaining lease.Lease.wp_refresh lease.LeaseExpiredNotifier.wp_RegisterOrUpdate
-
-theorem EtcdServer.wp_leaseRenewAsPrimary [HasExt clockExt] :
-    EtcdServer.leaseRenewAsPrimary.spec (GF := GF) (hG := hG) :=
-  EtcdServer.leaseRenewAsPrimary.wp_proof EtcdServer.wp_leaseFreshRead EtcdServer.wp_waitLeaseAckWindow lease.lessor.wp_Renew errors.wp_Is
 
 theorem leasehttp.wp_RenewHTTP :
     leasehttp.RenewHTTP.spec (GF := GF) (hG := hG) :=
@@ -3293,7 +3340,7 @@ theorem storage.BackendHooks.wp_OnPreCommitUnsafe [HasExt clockExt] [HasExt refl
 
 theorem schema.wp_ReadLeasePrimaryClaim :
     schema.ReadLeasePrimaryClaim.spec (GF := GF) (hG := hG) :=
-  schema.ReadLeasePrimaryClaim.wp_proof
+  schema.ReadLeasePrimaryClaim.wp_proof schema.wp_UnsafeReadLeasePrimaryClaim
 
 theorem EtcdServer.wp_loadLeaseClaim :
     EtcdServer.loadLeaseClaim.spec (GF := GF) (hG := hG) :=
@@ -3894,10 +3941,6 @@ theorem EtcdServer.wp_UserRevokeRole :
 theorem EtcdServer.wp_Watchable :
     EtcdServer.Watchable.spec (GF := GF) (hG := hG) :=
   EtcdServer.Watchable.wp_proof EtcdServer.wp_KV
-
-theorem EtcdServer.wp_leaseTimeToLiveAsPrimary [HasExt clockExt] :
-    EtcdServer.leaseTimeToLiveAsPrimary.spec (GF := GF) (hG := hG) :=
-  EtcdServer.leaseTimeToLiveAsPrimary.wp_proof EtcdServer.wp_waitAppliedIndex EtcdServer.wp_leaseFreshRead EtcdServer.wp_waitLeaseAckWindow lease.lessor.wp_Lookup lease.Lease.wp_Remaining time.Duration.wp_Seconds lease.Lease.wp_TTL lease.Lease.wp_Keys lease.Lease.wp_Demoted
 
 theorem EtcdServer.wp_requireAuthInfo :
     EtcdServer.requireAuthInfo.spec (GF := GF) (hG := hG) :=
@@ -4518,10 +4561,6 @@ theorem lease.wp_NewLessor [HasExt clockExt] :
 theorem leasehttp.wp_ClientDo :
     leasehttp.ClientDo.spec (GF := GF) (hG := hG) :=
   leasehttp.ClientDo.wp_proof
-
-theorem leasehttp.wp_NewHandler :
-    leasehttp.NewHandler.spec (GF := GF) (hG := hG) :=
-  leasehttp.NewHandler.wp_proof
 
 theorem leasehttp.wp_readResponse :
     leasehttp.readResponse.spec (GF := GF) (hG := hG) :=

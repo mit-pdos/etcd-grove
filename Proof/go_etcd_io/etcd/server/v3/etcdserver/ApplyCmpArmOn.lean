@@ -42,7 +42,9 @@ log without it. -/
 theorem kvFold_snoc_cmp (γk : KVNames) (L : List EntryModel) (m : EntryModel)
     (rq : apply.IRRModel) (hdec : apply.irrDecode m.data = some rq) (hc : compactPropOk rq) :
     kvFold γk (L ++ [m]) = kvFold γk L := by
-  rw [kvFold_snoc]; exact kvEntryOn_cmp _ _ _ m rq hdec hc
+  rw [kvFold_snoc γk L m (not_revokeSkipped_of_nonwrite (Or.inr (Or.inr fun rq' hd => by
+    rw [hdec] at hd; cases hd; exact compactPropOk_nonwrite rq hc)))]
+  exact kvEntryOn_cmp _ _ _ m rq hdec hc
 
 theorem kvModel_snoc_cmp (γk : KVNames) (L : List EntryModel) (m : EntryModel)
     (rq : apply.IRRModel) (hdec : apply.irrDecode m.data = some rq) (hc : compactPropOk rq) :

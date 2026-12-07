@@ -31,7 +31,7 @@ translate = ["!*",
   # swapped in through `demoteOuter`; the sort of `leasesByExpiry` with the level-0 token)
   "lessor.Promote",
   "lessor.clearScheduledLeasesCheckpoints", "lessor.clearLeaseExpiredNotifier",
-  "NewLease", "Lease.persistTo", "Lease.TTL", "Lease.getRemainingTTL", "Lease.refresh",
+  "NewLease", "Lease.persistTo", "Lease.TTL", "Lease.getRemainingTTL", "Lease.refresh", "Lease.refreshKeepLater",
   "Lease.forever", "Lease.Keys",
   "lessor.Leases", "lessor.unsafeLeases", "leasesByExpiry", "leasesByExpiry.Len",
   "leasesByExpiry.Less", "leasesByExpiry.Swap", "Lease.Remaining",

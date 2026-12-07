@@ -85,7 +85,8 @@ theorem kvRunOn_nil_at (γr : ReadNames) (ai₀ c₀ : w64) (x : apply.ApplyKV) 
   unfold kvRunOn kvRunAtOn kvAppliedOn kvAppliedLOn
   iintro ⟨⟨%st, ⟨#HL, Hhi, #Hc, %hs⟩, %hch⟩, %h⟩
   have hst : st = srvAuthSt0 := by
-    rw [kvRaftOfOn_nil] at hs
+    have h0 : kvFold γr.kv [] = (srvAuthSt0, γr.kv.log0, []) := rfl
+    rw [h0] at hs
     exact (Prod.mk.inj hs).1
   subst hst
   iframe HL Hhi Hc

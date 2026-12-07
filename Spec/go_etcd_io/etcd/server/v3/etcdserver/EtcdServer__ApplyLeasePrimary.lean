@@ -1,8 +1,9 @@
 /-
-`s.ApplyLeasePrimary(member)` (`apply.LeasePrimaryApplier`): the claim of the entry being applied
-(`ConsistentApplyingIndex`) persisted in the backend under the batch transaction, `leaseClaimLatest`
-set, and the lessor promoted (own claim) or demoted.
-(lease timing S5 stage B, #90, 2026-12-06; the fork's `lease_primary.go` at etcd `102a12b5d8`; the
+`s.ApplyLeasePrimary(member)` (`apply.LeasePrimaryApplier`): under the batch transaction's lock, the
+previous claim read (`schema.UnsafeReadLeasePrimaryClaim`, any bytes) and the next claim, its number plus one,
+persisted in the backend; `leaseClaimLatest` set, and the lessor promoted (own claim) or demoted. (2026-12-07,
+ledger 2026-12-07) Its pre holds the batch lock's contract and tokens, as `applyConfChange`'s.
+(lease timing S5 stage B, #90, 2026-12-06; the fork's `lease_primary.go` at etcd `7da211ad` (lease-fix3); the
 first slice, safety: ledger 2026-12-06 "the fix's lease-primary functions"). Lean-first; vocabulary
 `InvLeasePrimary.lean`.
 -/
@@ -33,18 +34,24 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- **`s.ApplyLeasePrimary(member)`**, the apply thread (`isServer`, its view of the server, which holds the
-claim fields), at the consistent index's applying pair `(a, t)` (`ciApplying`, whose `a` is the entry's
-index), with the wake-up channel (`srvLeaseConfInv`), a reader slot of `bemu` (`s.Backend()`) and the
-thread's token (the lessor's `Promote`): it returns them. No admitted entry reaches it yet (`apply.rqOk`
-admits no `LeasePrimary` request, ledger 2026-12-06); its backend write is the KV model's (the claim
-record in the meta bucket, which the backend's model does not have: the proof's one `sorry`). -/
+claim fields and its backend's contract, `srvBeHooked`), with the wake-up channel (`srvLeaseConfInv`), a reader slot
+of `bemu` (`s.Backend()`) with the apply thread's share of the current backend's ghost variable `E.γbe` at `d`'s key
+(which ties `s.Backend()`'s backend to `d`) and the thread's token (the lessor's `Promote`); and (ledger 2026-12-07)
+what its write under the batch lock takes, as `applyConfChange`'s: the environment's backend `d` (`E.BkTie`), its
+frozen post-lock hook, a write-back token and the reader token of `d`, and the critical-section contract at `d`'s
+batch-lock invariant. It takes the lock (`Post`), reads the previous claim's number `prev` and puts the claim
+`(prev + 1, member)` into `Meta` (`schema.UnsafeUpdateLeasePrimaryClaim`) and unlocks; it returns the slot, the
+share, the token and the reader token. -/
 abbrev EtcdServer.ApplyLeasePrimary.spec : Prop :=
   ∀ (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames)
-    (γr : ReadNames) (a t member : w64),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ isServer s γ ci TM E ρ γr ∗ srvLeaseConfInv s ∗ ciApplying ci a t ∗
-      srvBemuReaderAt s E.γbe E.γlv ∗ threadTok }}
+    (γr : ReadNames) (member : w64) (d : mvcc.KBReal) (dq : DFrac) (Pre Q Post : IProp GF),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ isServer s γ ci TM E ρ γr ∗
+      srvLeaseConfInv s ∗ srvBemuReaderAt s E.γbe E.γlv ∗ threadTok ∗
+      E.BkTie d ∗ dghostVar E.γbe dq (bkKey d) ∗ backend.plHookRO d.γB E.f ∗ apply.bkWT d ∗ apply.bkRT d ∗
+      srvApi.csContractA (E.Pk d) E.f Pre Q Post }}
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"ApplyLeasePrimary")) (Val #member))
-  {{ RET #(); ciApplying ci a t ∗ srvBemuReaderAt s E.γbe E.γlv ∗ threadTok }}
+  {{ RET #(); Post ∗ srvBemuReaderAt s E.γbe E.γlv ∗ threadTok ∗ dghostVar E.γbe dq (bkKey d) ∗
+      apply.bkRT d }}
 
 end spec
 

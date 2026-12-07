@@ -4327,60 +4327,71 @@ noncomputable def EtcdServer.LinearizableReadNotify.impl [GooseExts] [GoGlobalCo
     lessor's primacy for member (apply.LeasePrimaryApplier). It runs in the apply
     loop, on every member, for the entries above the consistent index.
 
-    go: lease_primary.go:77:22 -/
+    go: lease_primary.go:79:22 -/
 noncomputable def EtcdServer.ApplyLeasePrimary.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "member"
   (Seq (App (Val exceptionDo)
   (Let "s" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType EtcdServer.ty)))) (Var "s"))
   (Let "member" (App (Val (GoInstruction (GoAlloc go.uint64))) (Var "member"))
-  (Let "__p" (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.cindex.ConsistentIndexer.ty go!"ConsistentApplyingIndex"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.cindex.ConsistentIndexer.ty))) (App (Val (GoInstruction (StructFieldRef EtcdServer.ty go!"consistIndex"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (Var "s"))))) (Val #()))
-  (Let "$ret0" (Fst (Var "__p"))
-  (Let "$ret1" (Snd (Var "__p"))
-  (Let "$r0" (Var "$ret0")
-  (Let "$r1" (Var "$ret1")
-  (Let "index" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.Backend.ty go!"BatchTx"))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"Backend"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (Var "s"))) (Val #()))) (Val #()))
   (Let "tx" (App (Val (GoInstruction (GoAlloc _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.BatchTx.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.BatchTx.ty))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (Convert _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.BatchTx.ty _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.UnsafeReader.ty))) (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.BatchTx.ty))) (Var "tx")))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_etcd_io.etcd.server.v3.storage.schema.UnsafeReadLeasePrimaryClaim []))) (Val #())) (Var "$a0")))
+  (Let "$ret0" (Fst (Fst (Var "__p")))
+  (Let "$ret1" (Snd (Fst (Var "__p")))
+  (Let "$ret2" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "$r2" (Var "$ret2")
+  (Let "prev" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoOp GoPlus go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "prev")) (Val #(W64 1))))
+  (Let "number" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "member")) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"MemberID"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (Var "s"))) (Val #())))))
   (App (Val doExecute)
-  (Let "$a0" (App (Val (GoInstruction (GoLoad go.uint64))) (Var "index"))
+  (Let "$a0" (App (Val (GoInstruction (GoLoad go.uint64))) (Var "number"))
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"leasePromote"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (Var "s"))) (Var "$a0"))))
   (App (Val doExecute)
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"leaseDemote"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (Var "s"))) (Val #()))))))
   (App (Val doExecute)
-  (Let "$a0" (App (Val (GoInstruction (GoAlloc leaseClaim.ty))) (Let "$v0" (App (Val (GoInstruction (GoLoad go.uint64))) (Var "index"))
+  (Let "$a0" (App (Val (GoInstruction (GoAlloc leaseClaim.ty))) (Let "$v0" (App (Val (GoInstruction (GoLoad go.uint64))) (Var "number"))
   (Let "$v1" (App (Val (GoInstruction (GoLoad go.uint64))) (Var "member"))
-  (App (Val (GoInstruction (CompositeLiteral leaseClaim.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"index")) (ElementExpression go.uint64 (Var "$v0"))), (KeyedElement (some (KeyField go!"member")) (ElementExpression go.uint64 (Var "$v1")))])))))
+  (App (Val (GoInstruction (CompositeLiteral leaseClaim.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"number")) (ElementExpression go.uint64 (Var "$v0"))), (KeyedElement (some (KeyField go!"member")) (ElementExpression go.uint64 (Var "$v1")))])))))
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (_root_.Perennial.sync.atomic.Pointer.ty leaseClaim.ty)) go!"Store"))) (App (Val (GoInstruction (StructFieldRef EtcdServer.ty go!"leaseClaimLatest"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (Var "s")))) (Var "$a0")))))))
   (App (Val doExecute)
   (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.BatchTx.ty go!"Unlock"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.BatchTx.ty))) (Var "tx"))) (Val #()))))))
   (App (Val doExecute)
   (Let "$a0" (App (Val (GoInstruction (Convert _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.BatchTx.ty _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.UnsafeReadWriter.ty))) (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.BatchTx.ty))) (Var "tx")))
-  (Let "$a1" (App (Val (GoInstruction (GoLoad go.uint64))) (Var "index"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.uint64))) (Var "number"))
   (Let "$a2" (App (Val (GoInstruction (GoLoad go.uint64))) (Var "member"))
   (App (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_etcd_io.etcd.server.v3.storage.schema.UnsafeUpdateLeasePrimaryClaim []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")))))))))
   (App (Val doExecute)
-  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.BatchTx.ty go!"LockInsideApply"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.BatchTx.ty))) (Var "tx"))) (Val #()))))))
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "number") (Var "$r0")))))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.BatchTx.ty))) (Pair (Var "tx") (Var "$r0")))))))))
+  (Var "$r2")))))
   (App (Val doExecute)
   (Var "$r1")))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "index") (Var "$r0"))))))))))))))
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "prev") (Var "$r0")))))))))))))))
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.BatchTx.ty go!"LockInsideApply"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.BatchTx.ty))) (Var "tx"))) (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.BatchTx.ty))) (Pair (Var "tx") (Var "$r0"))))))))))
   (Val #()))))
 
 /-- LeaseClaimCurrent reports whether claim is the latest applied claim
     (apply.LeasePrimaryApplier).
 
-    go: lease_primary.go:93:22 -/
+    go: lease_primary.go:96:22 -/
 noncomputable def EtcdServer.LeaseClaimCurrent.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "claim"
@@ -4391,7 +4402,7 @@ noncomputable def EtcdServer.LeaseClaimCurrent.impl [GooseExts] [GoGlobalContext
   (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (_root_.Perennial.sync.atomic.Pointer.ty leaseClaim.ty)) go!"Load"))) (App (Val (GoInstruction (StructFieldRef EtcdServer.ty go!"leaseClaimLatest"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (Var "s")))) (Val #()))
   (Let "c" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType leaseClaim.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType leaseClaim.ty)))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType leaseClaim.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType leaseClaim.ty)))) (Var "c")) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType leaseClaim.ty)))) (Val UntypedNil))))) (App (Val (GoInstruction (GoOp GoEquals go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef leaseClaim.ty go!"index"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType leaseClaim.ty)))) (Var "c")))) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "claim")))) (Val #false))
+  (Let "$r0" (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType leaseClaim.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType leaseClaim.ty)))) (Var "c")) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType leaseClaim.ty)))) (Val UntypedNil))))) (App (Val (GoInstruction (GoOp GoEquals go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef leaseClaim.ty go!"number"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType leaseClaim.ty)))) (Var "c")))) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "claim")))) (Val #false))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
@@ -4405,7 +4416,7 @@ noncomputable def EtcdServer.LeaseClaimCurrent.impl [GooseExts] [GoGlobalContext
     and after a snapshot replaces the backend), and demotes the lessor unless
     that claim is the one that promoted it.
 
-    go: lease_primary.go:101:22 -/
+    go: lease_primary.go:104:22 -/
 noncomputable def EtcdServer.loadLeaseClaim.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "be"
@@ -4422,7 +4433,7 @@ noncomputable def EtcdServer.loadLeaseClaim.impl [GooseExts] [GoGlobalContext] :
   (Let "$r2" (Var "$ret2")
   (Let "ok" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
   (Let "member" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
-  (Let "index" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
+  (Let "number" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -4430,7 +4441,7 @@ noncomputable def EtcdServer.loadLeaseClaim.impl [GooseExts] [GoGlobalContext] :
   (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.atomic.Uint64.ty) go!"Load"))) (App (Val (GoInstruction (StructFieldRef EtcdServer.ty go!"leaseClaimMine"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (Var "s")))) (Val #()))
   (Let "mine" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
-  (If (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "mine")) (Val #(W64 0))))) (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoLoad go.bool))) (Var "ok"))) (Val #true) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "index")) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "mine")))))) (Val #false))
+  (If (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "mine")) (Val #(W64 0))))) (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoLoad go.bool))) (Var "ok"))) (Val #true) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "number")) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "mine")))))) (Val #false))
   (App (Val doExecute)
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"leaseDemote"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (Var "s"))) (Val #())))
   (App (Val doExecute)
@@ -4439,9 +4450,9 @@ noncomputable def EtcdServer.loadLeaseClaim.impl [GooseExts] [GoGlobalContext] :
   (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "mine") (Var "$r0")))))))))
   (If (App (Val (GoInstruction (GoLoad go.bool))) (Var "ok"))
   (App (Val doExecute)
-  (Let "$a0" (App (Val (GoInstruction (GoAlloc leaseClaim.ty))) (Let "$v0" (App (Val (GoInstruction (GoLoad go.uint64))) (Var "index"))
+  (Let "$a0" (App (Val (GoInstruction (GoAlloc leaseClaim.ty))) (Let "$v0" (App (Val (GoInstruction (GoLoad go.uint64))) (Var "number"))
   (Let "$v1" (App (Val (GoInstruction (GoLoad go.uint64))) (Var "member"))
-  (App (Val (GoInstruction (CompositeLiteral leaseClaim.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"index")) (ElementExpression go.uint64 (Var "$v0"))), (KeyedElement (some (KeyField go!"member")) (ElementExpression go.uint64 (Var "$v1")))])))))
+  (App (Val (GoInstruction (CompositeLiteral leaseClaim.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"number")) (ElementExpression go.uint64 (Var "$v0"))), (KeyedElement (some (KeyField go!"member")) (ElementExpression go.uint64 (Var "$v1")))])))))
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (_root_.Perennial.sync.atomic.Pointer.ty leaseClaim.ty)) go!"Store"))) (App (Val (GoInstruction (StructFieldRef EtcdServer.ty go!"leaseClaimLatest"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (Var "s")))) (Var "$a0"))))
   (App (Val doExecute)
   (Let "$a0" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType leaseClaim.ty)))) (Val UntypedNil))
@@ -4451,18 +4462,18 @@ noncomputable def EtcdServer.loadLeaseClaim.impl [GooseExts] [GoGlobalContext] :
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "member") (Var "$r1")))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "index") (Var "$r0"))))))))))))))))))
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "number") (Var "$r0"))))))))))))))))))
   (Val #()))))
 
-/-- leasePromote promotes the lessor under this member's claim index.
+/-- leasePromote promotes the lessor under this member's claim number.
 
-    go: lease_primary.go:114:22 -/
+    go: lease_primary.go:117:22 -/
 noncomputable def EtcdServer.leasePromote.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
-  (Lam "index"
+  (Lam "number"
   (Seq (App (Val exceptionDo)
   (Let "s" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType EtcdServer.ty)))) (Var "s"))
-  (Let "index" (App (Val (GoInstruction (GoAlloc go.uint64))) (Var "index"))
+  (Let "number" (App (Val (GoInstruction (GoAlloc go.uint64))) (Var "number"))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -4472,7 +4483,7 @@ noncomputable def EtcdServer.leasePromote.impl [GooseExts] [GoGlobalContext] : v
   (App (Val doExecute)
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Unlock"))) (App (Val (GoInstruction (StructFieldRef EtcdServer.ty go!"leasePrimaryMu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (Var "s")))) (Val #()))))))
   (App (Val doExecute)
-  (Let "$a0" (App (Val (GoInstruction (GoLoad go.uint64))) (Var "index"))
+  (Let "$a0" (App (Val (GoInstruction (GoLoad go.uint64))) (Var "number"))
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.atomic.Uint64.ty) go!"Store"))) (App (Val (GoInstruction (StructFieldRef EtcdServer.ty go!"leaseClaimMine"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (Var "s")))) (Var "$a0")))))))
   (App (Val doExecute)
   (Let "$a0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.config.ServerConfig.ty) go!"LeasePromoteExtensionOrDefault"))) (App (Val (GoInstruction (StructFieldRef EtcdServer.ty go!"Cfg"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (Var "s")))) (Val #()))
@@ -4483,7 +4494,7 @@ noncomputable def EtcdServer.leasePromote.impl [GooseExts] [GoGlobalContext] : v
 
 /-- leaseDemote demotes the lessor.
 
-    go: lease_primary.go:123:22 -/
+    go: lease_primary.go:126:22 -/
 noncomputable def EtcdServer.leaseDemote.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam BAnon
@@ -4511,7 +4522,7 @@ noncomputable def EtcdServer.leaseDemote.impl [GooseExts] [GoGlobalContext] : va
 
 /-- kickLeasePrimary wakes leasePrimaryLoop.
 
-    go: lease_primary.go:134:22 -/
+    go: lease_primary.go:137:22 -/
 noncomputable def EtcdServer.kickLeasePrimary.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam BAnon
@@ -4534,7 +4545,7 @@ noncomputable def EtcdServer.kickLeasePrimary.impl [GooseExts] [GoGlobalContext]
     primary confirms its claim; a leader whose lessor is not primary claims the
     primacy.
 
-    go: lease_primary.go:147:22 -/
+    go: lease_primary.go:150:22 -/
 noncomputable def EtcdServer.leasePrimaryLoop.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam BAnon
@@ -4594,7 +4605,7 @@ noncomputable def EtcdServer.leasePrimaryLoop.impl [GooseExts] [GoGlobalContext]
 
 /-- claimLeasePrimary proposes a claim of the lessor's primacy for this member.
 
-    go: lease_primary.go:168:22 -/
+    go: lease_primary.go:171:22 -/
 noncomputable def EtcdServer.claimLeasePrimary.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam BAnon
@@ -4652,7 +4663,7 @@ noncomputable def EtcdServer.claimLeasePrimary.impl [GooseExts] [GoGlobalContext
 
 /-- confirmLeaseClaim confirms the claim claim (leaseConfirmation).
 
-    go: lease_primary.go:180:22 -/
+    go: lease_primary.go:183:22 -/
 noncomputable def EtcdServer.confirmLeaseClaim.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "claim"
@@ -4700,7 +4711,7 @@ noncomputable def EtcdServer.confirmLeaseClaim.impl [GooseExts] [GoGlobalContext
 /-- leaseFreshRead reads the clock, then makes a linearizable read (whose
     ReadIndex request is sent after the call), and returns the reading.
 
-    go: lease_primary.go:193:22 -/
+    go: lease_primary.go:196:22 -/
 noncomputable def EtcdServer.leaseFreshRead.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "ctx"
@@ -4754,7 +4765,7 @@ noncomputable def EtcdServer.leaseFreshRead.impl [GooseExts] [GoGlobalContext] :
     is at most δ old (by the monotonic clock) and claim is still this member's,
     waiting for newer confirmations (up to ReqTimeout, or ctx).
 
-    go: lease_primary.go:203:22 -/
+    go: lease_primary.go:206:22 -/
 noncomputable def EtcdServer.waitLeaseAckWindow.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "ctx"
@@ -4859,7 +4870,7 @@ noncomputable def EtcdServer.waitLeaseAckWindow.impl [GooseExts] [GoGlobalContex
     which the lessor is primary (waitLeaseAckWindow, checked after the refresh).
     A "not found" is answered only after a fresh linearizable read.
 
-    go: lease_primary.go:235:22 -/
+    go: lease_primary.go:238:22 -/
 noncomputable def EtcdServer.leaseRenewAsPrimary.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "ctx"
@@ -5000,7 +5011,7 @@ noncomputable def EtcdServer.leaseRenewAsPrimary.impl [GooseExts] [GoGlobalConte
     (checked after the lookup), a not-found one only after a fresh
     linearizable read, and the lookup after it.
 
-    go: lease_primary.go:261:22 -/
+    go: lease_primary.go:264:22 -/
 noncomputable def EtcdServer.leaseTimeToLiveAsPrimary.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "ctx"
@@ -5182,7 +5193,7 @@ noncomputable def EtcdServer.leaseTimeToLiveAsPrimary.impl [GooseExts] [GoGlobal
     the log. The claim is read before the lease: a lessor promoted again after
     the read has a later claim, which skips this revocation.
 
-    go: lease_primary.go:308:22 -/
+    go: lease_primary.go:311:22 -/
 noncomputable def EtcdServer.revokeExpiredLease.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "ctx"
@@ -18174,14 +18185,14 @@ noncomputable instance equals_unfold_hashKVHandler [GooseExts] [GoGlobalContext]
 
 structure leaseClaim [GooseExts] where
   mk ::
-  index' : w64
+  number' : w64
   member' : w64
 
 noncomputable instance leaseClaim.zero_val [GooseExts] : ZeroVal leaseClaim :=
   ⟨leaseClaim.mk zeroValDef zeroValDef⟩
 
 @[reducible] noncomputable def leaseClaim.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
-  [(go.field_decl.FieldDecl go!"index" go.uint64),
+  [(go.field_decl.FieldDecl go!"number" go.uint64),
 (go.field_decl.FieldDecl go!"member" go.uint64)]
 
 @[irreducible] noncomputable def leaseClaim.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=

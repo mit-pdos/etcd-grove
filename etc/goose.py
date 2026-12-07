@@ -613,7 +613,11 @@ PROJECTS = [
         # claim and is skipped at apply unless the claim is the latest, and renewals and found
         # `TimeToLive`s are answered only within `LeaseLocalAckWindow` of a confirmed linearizable read
         # (`server/etcdserver/lease_primary.go`; the S4 issues, branch `lease-s4/2026-12-06`).
-        rev="102a12b5d8d9254e9b6a024a56790e6e87203e1a",
+        # Then (lease timing S5 stage B, 2026-12-07, coordinator-E #90 7469179336, 7469810955) f8de9a71d, branch
+        # `lease-fix3/2026-12-07` (on 102a12b5d8): while primary, `Renew` keeps the later of its expiry and
+        # `now + TTL` (`Lease.refreshKeepLater`, so a renewal never drops `Promote`'s extension), and a claim is
+        # numbered by the `LeasePrimary` entries applied (the backend's claim plus one), not by raft's index.
+        rev="f8de9a71d41e613ca37224f17813a47add41aae7",
         # grpc-go v1.84.0 (etcd's go.mod) from its model, models/grpc (the same API; its transport
         # and connection management replaced: models/README.md, "The grpc model"), so that grpc's
         # specs can be proved over the model's bodies (notes/phase7-plan.md, S0)

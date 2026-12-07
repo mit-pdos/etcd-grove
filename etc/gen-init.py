@@ -2493,7 +2493,8 @@ SPECIAL['go_etcd_io.etcd.server.v3.storage.schema'] = dict(
 the auth bucket's two key names and the auth backend's `authEnabled`/`authDisabled` values
 (`auth.go`; the auth plan's S1, 2026-10-23), the lessor's `Lease` bucket (leases T3,
 2026-10-25), the membership's `Members`, `MembersRemoved` and `Cluster` buckets (prove-ps2-members,
-2026-11-22) and the alarm store's `Alarm` bucket (prove-ps2-v3alarm, 2026-11-24). Its initializer allocates and sets those translated variables (with the buckets'
+2026-11-22), the alarm store's `Alarm` bucket (prove-ps2-v3alarm, 2026-11-24) and the lease-primary claim's key
+name (lease timing S5 stage B, 2026-12-07). Its initializer allocates and sets those translated variables (with the buckets'
 names), initializes its imports and runs its other variables' initializers, all translated
 (prove-initleft, 2026-11-21: `schemaChanges`, a map literal keyed by `version`'s versions, and the
 interface assertions; until then the trust-boundary axiom `opaqueInitsOk`), and its `init` function
@@ -2558,7 +2559,10 @@ etcd-grove#32; until 2026-11-23 the trust-boundary axiom `initFuncsOk` said it r
                              # (keepfix (c), 2026-11-28) the raft-term key's name, in the fact
                              + ['wp_apply wp_string_to_bytes go!"consistentIndexRaftTerm" as %srtk ⟨Hsrtk, -⟩',
                                 'try wp_auto']
-                             + [l for n in ['leasePrimaryClaim', '']
+                             # (lease timing S5 stage B, 2026-12-07) the lease-primary claim's key name, in the fact
+                             + ['wp_apply wp_string_to_bytes go!"leasePrimaryClaim" as %slpc ⟨Hslpc, -⟩',
+                                'try wp_auto']
+                             + [l for n in ['']
                                 for l in (f'wp_apply wp_string_to_bytes go!"{n}" as %_ ⟨-, -⟩', 'try wp_auto')],
         # (prove-initleft, 2026-11-21) `schemaChanges`, a map literal keyed by `version.V3_6`, `V3_7`,
         # `V3_8` (read-only by `version`'s fact; `semver.Version` a safe map key, `MapKey.lean`), whose
@@ -2609,9 +2613,11 @@ etcd-grove#32; until 2026-11-23 the trust-boundary axiom `initFuncsOk` said it r
             '· iexists _, _; iframe HschemaChanges Hmsc; iapply schemaChangesOk_three; iframe Hss1 Hss2 Hss3',
             # (recover-b5 B10, 2026-12-04) the cluster version's and the downgrade record's key names
             'ipersist Hscv', 'ipersist HClusterClusterVersionKeyName', 'ipersist Hsdg',
-            'ipersist HClusterDowngradeKeyName']
+            'ipersist HClusterDowngradeKeyName',
+            # (lease timing S5 stage B, 2026-12-07) the lease-primary claim's key name
+            'ipersist Hslpc', 'ipersist HMetaLeasePrimaryClaimName']
            + FIN_PRE[:6] + ['imodintro',
-            'unfold schemaInit bucketIs metaName ciKeyBytes termKeyBytes raftTermKeyBytes keyName authName authUsersName authRolesName leaseName svKeyBytes',
+            'unfold schemaInit bucketIs metaName ciKeyBytes termKeyBytes raftTermKeyBytes keyName authName authUsersName authRolesName leaseName svKeyBytes leasePrimaryClaimKeyBytes',
             'iframe #', 'repeat (first | (isplitl []; · (ipureintro; rfl)) | (ipureintro; rfl))'],
 )
 

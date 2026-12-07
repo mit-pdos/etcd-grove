@@ -368,7 +368,8 @@ def dispatchAnswer (rq : IRRModel) (log : mvcc.Log) (skip : Bool) (resp err : Go
   | .leaseRevoke => iprop(∃ r : Loc,
       ⌜resp = interface.mkOk (go.GoType.PointerType etcdserverpb.LeaseRevokeResponse.ty) #r⌝ ∗
       revokeOutcomeIs r err o)
-  | .clusterVersionSet | .clusterMemberAttrSet | .downgradeInfoSet | .downgradeVersionTest =>
+  | .clusterVersionSet | .clusterMemberAttrSet | .downgradeInfoSet | .downgradeVersionTest
+  | .leasePrimary =>
       iprop(⌜resp = GoInterface.nil ∧ err = GoInterface.nil⌝)
   | .authEnable => iprop(∃ r : Loc, ⌜resp =
       interface.mkOk (go.GoType.PointerType etcdserverpb.AuthEnableResponse.ty) #r ∧

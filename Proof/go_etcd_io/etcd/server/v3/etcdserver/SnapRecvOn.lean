@@ -140,17 +140,15 @@ theorem restoreLogOk_kvRaftOfOn [GooseExts] (c₀ : w64) (ch : apply.Chain) (st 
 
 /-- The mode-on model at a prefix is a prefix of the model at the log. -/
 theorem kvModelOn_prefix [GooseExts] (γk : KVNames) {A A' : List EntryModel}
-    (h : A <+: A') : kvModel γk A <+: kvModel γk A' := by
-  obtain ⟨t, rfl⟩ := h
-  unfold kvModel kvFold
-  rw [kvRaftOfOn_append]
-  exact kvRaftOfOn_extends _ _ _ t
+    (h : A <+: A') : kvModel γk A <+: kvModel γk A' :=
+  kvModel_prefix γk A A' h
 
 /-- The restored log's tail of a mode-on model from `[[], []]`. -/
 theorem kvModelOn_split [GooseExts] (γk : KVNames) (A : List EntryModel)
     (h : γk.log0 = [[], []]) :
     [[], []] ++ (kvModel γk A).drop 2 = kvModel γk A := by
-  have hp : γk.log0 <+: kvModel γk A := kvRaftOfOn_extends γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) A
+  have hp : γk.log0 <+: kvModel γk A :=
+    kvRaftOfOn_extends γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) (claimMask γk.c0 A)
   rw [h] at hp
   obtain ⟨t, ht⟩ := hp
   rw [← ht]
@@ -551,9 +549,9 @@ theorem snapRecv_imageOn (γ : SrvRaft) (γr : ReadNames) (E : apply.AEnv GF) (i
       kvRaftOfOn γr.kv.c0 γr.kv.ch0 (srvAuthSt0, γr.kv.log0, []) B := by
     intro B; rw [h0', h1', h2', hc0, hch, hlog0]
   have hk : ∀ B, kvModel γk' B = kvModel γr.kv B := by
-    intro B; unfold kvModel kvFold; rw [hR]
+    intro B; unfold kvModel kvFold; rw [hR, h0', hc0]
   have hsa : ∀ B, kvAuth γk' B = kvAuth γr.kv B := by
-    intro B; unfold kvAuth kvFold; rw [hR]
+    intro B; unfold kvAuth kvFold; rw [hR, h0', hc0]
   have hcr : ∀ B, crevOf γk' B = crevOf γr.kv B := by
     intro B; simp only [crevOf, h0', h1', hc0, hch]
   iunfold dbImageOn at Hdb
@@ -608,7 +606,7 @@ theorem snapRecv_imageOn (γ : SrvRaft) (γr : ReadNames) (E : apply.AEnv GF) (i
     obtain ⟨f, hf, hb⟩ := hrest
     simp only [List.nil_append] at hf hb
     have hT : kvLeases γk' A' = appliedTableM true γr A' := by
-      rw [appliedTableM_true, hpre0]; unfold kvLeases kvFold; simp only [List.nil_append]; rw [hR]
+      rw [appliedTableM_true, hpre0]; unfold kvLeases kvFold; simp only [List.nil_append]; rw [hR, h0', hc0]
     rw [hT] at hf hb
     refine ⟨f, hf, fun n hn hna => ?_⟩
     rw [hb n hn hna, hpre0, hrr, hc0, h0', List.nil_append]
@@ -618,8 +616,8 @@ theorem snapRecv_imageOn (γ : SrvRaft) (γr : ReadNames) (E : apply.AEnv GF) (i
   have hl0 : mvcc.LogNoLease ([[], []] : mvcc.Log) := by
     intro cs hcs c hc; simp only [List.mem_cons, List.not_mem_nil, _root_.or_false] at hcs
     rcases hcs with rfl | rfl <;> simp at hc
-  have hlive : keysLeasesLive (kvRaftOfOn γr.kv.c0 γr.kv.ch0 (srvAuthSt0, γr.kv.log0, []) A') := by
-    rw [hlog0]; exact keysLeasesLive_kvRaftOfOn _ _ _ A' hl0
+  have hlive : keysLeasesLive (kvFold γr.kv A') := by
+    unfold kvFold; rw [hlog0]; exact keysLeasesLive_kvRaftOfOn _ _ _ _ hl0
   imodintro
   isplitl [Hhi]
   · iunfold kvAppliedOn
@@ -673,9 +671,8 @@ theorem kv_cert_jumpOn (γ : ServerRaftNames) (γk : KVNames) (E : CoPset)
   iintro #Hinv Ha #Hlb
   iunfold kvAppliedLOn at Ha
   icases Ha with ⟨#HA, Hhi, #Hc, %Hl⟩
-  have hs2 : s.2.1 = kvModel γk A := by unfold kvModel kvFold; rw [Hl]
-  have hq : (kvAuth γk A', kvModel γk A', kvLeases γk A') =
-      kvRaftOfOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) A' :=
+  have hs2 : s.2.1 = kvModel γk A := by unfold kvModel; rw [Hl]
+  have hq : (kvAuth γk A', kvModel γk A', kvLeases γk A') = kvFold γk A' :=
     rfl
   rw [hs2]
   have hpre : kvModel γk A <+: kvModel γk A' := kvModelOn_prefix γk hA

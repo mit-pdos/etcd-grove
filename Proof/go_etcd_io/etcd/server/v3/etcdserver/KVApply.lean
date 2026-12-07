@@ -239,11 +239,12 @@ theorem batchStep_crev (c₀ : w64) (lm : lease.Mode) (m : EntryModel) (x x' : a
       rw [hdec]
       have hok : apply.dispatchKind rq = .compaction → compactPropOk rq := by
         intro hk
-        rcases hm ht hd rq hdec with hp | hc | hg | hr
+        rcases hm ht hd rq hdec with hp | hc | hg | hr | hl
         · exact absurd hk (plainReq_nonCmp rq hp)
         · exact hc
         · rw [hg.2.1] at hk; cases hk
         · rw [hr.2.1] at hk; cases hk
+        · exact absurd hk (primaryPropOk_nonCmp rq hl)
       cases out with
       | dispatched o skip => exact hst.2.2.2.2
       | skipped =>
@@ -286,8 +287,13 @@ theorem kv_applied_step (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryMod
   · iunfold kvAppliedL at Ha; icases Ha with ⟨-, -, -, %h⟩; ipureintro; exact h
   have hplA : plainLogM γr.kv.lm A := fun m' hm' => Hpl m' (List.mem_append_left _ hm')
   have hl' : kvEntry γr.kv.c0 x.chain (kvLeases γr.kv A) x.log m = kvModel γr.kv (A ++ [m]) := by
+    by_cases hs : revokeSkipped γr.kv.c0 (kvClaim γr.kv A) m
+    · -- (lease timing S5 stage B, ledger 2026-12-07) a claimed revocation a later claim superseded: the
+      -- apply skips it and the model too, but `kvApplied` still states the entry's step; open until the
+      -- apply thread ties `s.leaseClaimLatest` to `kvClaim` (as the dispatch's claimed-revoke branch)
+      sorry
     rw [Hch, Hl, kvModel_offM γr.kv A hplA, kvLeases_offM γr.kv A hplA, kvModel_offM γr.kv _ Hpl,
-      kvRaftOf_snoc]
+      claimMask_snoc_of γr.kv A m hs, kvRaftOf_snoc]
   imod kv_cert_step γr.raft γr.kv ⊤ (fun _ _ => CoPset.mem_full) A m x.log _ hl'
     (kvEntry_grow γr.kv.c0 x.chain _ x.log m) hlen $$ HcI Ha Hlb with Ha
   imodintro
@@ -296,7 +302,7 @@ theorem kv_applied_step (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryMod
   refine ⟨Hlg ▸ Hpl m (by simp), Hch, ?_, Hcr, ?_⟩
   · rw [Hch, Hch0]; rfl
   · rw [Hl, kvModel_offM γr.kv A hplA]
-    exact (kvRaftOf_restorable γr.kv.c0 γr.kv.ch0 γr.kv.log0 A hplA Hl0).1
+    exact (kvRaftOf_restorable γr.kv.c0 γr.kv.ch0 γr.kv.log0 _ (plainLogM_claimMask _ hplA) Hl0).1
 
 /-- The apply thread's KV log is the model of its applied raft log (unit W-M3: for the result's
 tie, `entryWit`). -/

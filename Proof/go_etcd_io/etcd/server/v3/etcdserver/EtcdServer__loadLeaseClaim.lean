@@ -1,7 +1,7 @@
 /-
 Proof of `Spec/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__loadLeaseClaim.lean` (lease timing S5
 stage B, #90, 2026-12-06; the first slice, safety): the backend's claim record
-(`schema.ReadLeasePrimaryClaim`, a trust-boundary spec over `metaReadTxAny`), stored into
+(`schema.ReadLeasePrimaryClaim`, over `metaReadTxAny`), stored into
 `leaseClaimLatest` as a fresh read-only `leaseClaim` (or nil), then `leaseDemote` when this member's
 claim is not the record's. Lean-first.
 -/

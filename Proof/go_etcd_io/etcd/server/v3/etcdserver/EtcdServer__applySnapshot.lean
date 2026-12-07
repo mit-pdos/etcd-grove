@@ -336,8 +336,9 @@ theorem EtcdServer.applySnapshot.wp_proof_snapM
         · unfold appliedTable
           rw [hpre0, List.nil_append, kvTableOf_plainOn _ _ A' (hlm0 ▸ Hpl)]; rfl
         · rw [hon, appliedTableM_true, hpre0, List.nil_append, kvLeasesOn_none _ A' (hlm0 ▸ Hpl)]; rfl
-        · unfold kvModel kvFold
-          exact (kvRaftOfOn_restorable _ _ (srvAuthSt0, γr.kv.log0, []) A' (hlm0 ▸ Hpl) Hl0).1
+        · unfold kvModel kvFold claimMask
+          exact (kvRaftOfOn_restorable _ _ (srvAuthSt0, γr.kv.log0, []) _
+            (claimMaskFrom_forall (hlm0 ▸ Hpl) (fun _ _ _ hd => absurd rfl hd)) Hl0).1
       · have ekv : srvKVInvsM (GF := GF) E.authOn s E γr = srvKVInvs E γr := by
           rw [show E.authOn = false by simpa using hon]; rfl
         ihave #HkO : srvKVInvs E γr $$ []

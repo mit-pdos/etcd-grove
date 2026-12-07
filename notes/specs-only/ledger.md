@@ -8,6 +8,154 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-07: the proposal and entry predicates admit a `LeasePrimary` request (`primaryPropOk`, at every lease mode, result trivial, no client's update), and `revokeExpiredLease`'s spec takes the revocable mode and auth off, so that its claimed revocation is `reqPropOk`'s revocation form (lease timing S5 stage B, the two `raftRequest` `sorry`s)
+
+- **Spec.** New `primaryPropOk rq := apply.leasePrimaryKindOk rq` (`KVModelDefs.lean`). `plainEntryM lm m`
+  (`KVModelDefs.lean`) gains the disjunct `primaryPropOk rq`; `plainEntryOn lm m` (`KVAuthModel.lean`) gains it in
+  its first group; `reqPropOk γk rq Qr` (`InvRequest.lean`) gains a fourth form `⌜primaryPropOk rq ∧ rqShape γk.lm rq ∧
+  Qr = True⌝`; `reqPropOkOn` (`ProposeOn.lean`) its first form, the non-write one, `plainReq rq` → `plainReq rq ∨
+  primaryPropOk rq`; `plainOrCmpG lm rq` (`ApplyCmpArm.lean`) gains `primaryPropOk rq`. `reqPropOkW` unchanged.
+  `EtcdServer.revokeExpiredLease.spec` gains `⌜srvRevokesLeases E ρ ∧ E.authOn = false⌝`, what its one caller
+  (`revokeExpiredLeases.spec`) has. SpecPlan has no lease-primary claim: no edit.
+- **Defect.** `claimLeasePrimary` proposes `{LeasePrimary: …}` at every lease mode and auth mode (the leader's
+  `leasePrimaryLoop`, `lease_primary.go:150-168`), and `revokeExpiredLease` a claimed `LeaseRevoke` with no client
+  waiting on it; no form of `reqPropOkM` admitted the first (`rqOk .leasePrimary` is admitted since the entry below,
+  but no proposal form named it), and the second needs the revocable mode, which its spec did not state.
+- **Evidence.** The two `sorry`s at `raftRequest` (`EtcdServer__claimLeasePrimary.lean:67`,
+  `EtcdServer__revokeExpiredLease.lean:119`); the fork's `lease_primary.go` at `7da211ad`.
+- **Change (before → after).** As above. A `LeasePrimary` request is no write (`writeKind`), so the entry changes no
+  KV state, lease table or auth state (`kvEntryOn_nonwrite`); the claim it makes is `claimStep`'s (the entry below).
+  The revocation form is `reqPropOk`'s third (`revokePropOk`: revocable mode, any claim), unchanged.
+- **Decision.** Pending (the parent's review of this fork's report).
+
+## 2026-12-07: the KV fold tracks the lease-primary claim: a claimed revocation that a later claim superseded, and a `LeasePrimary` entry, change nothing; `apply.rqOk` admits both (one `Serve_dist` change set with the scw-proof track's three, coordinator-E #90 7469105213; lease timing S5 stage B, item 1)
+
+- **Spec.** `kvFold` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/InvRequest.lean`), hence `kvModel`, `kvLeases`,
+  `kvAuth`, `kvModelSt` and what `Serve_dist`'s service table states through them (`etcdSvc` → `etcdPutSpecV` →
+  `putStOkV` → `kvRevLb` → `kvRevLbZ` → `kvModel` → `kvFold` → `kvRaftOfOn` → `kvEntryOn` → `kvEntry`/`kvTable` →
+  `dispatchLog`/`dispatchTable`); `apply.revokeKindOk` and `apply.rqOk`'s `leasePrimary` arm
+  (`Proof/.../etcdserver/apply/Chain.lean`). New: `claimStep`, `revokeSkipped`, `claimMask`, `claimAfter`
+  (`KVAuthModelDefs.lean`), `kvClaim`. Unchanged: `KVState`, `kvOpStep`, `kvOpAu1`, `OnState`, `kvEntryOn`,
+  `kvEntry`, `kvTable`, `dispatchLog`, `dispatchTable`. SpecPlan has no lease-primary claim (the fix postdates it):
+  no edit.
+- **Defect.** The fork's apply (`apply/uber_applier.go:153-164` at `102a12b5d8`): a `LeaseRevoke` whose
+  `LeaseRevokeClaim` is not `0` and not the latest applied claim (`LeaseClaimCurrent`) is skipped on every member
+  (`ErrNotPrimary`); a `LeasePrimary` entry sets the latest claim to its index (`ApplyLeasePrimary`). Both only above
+  the consistent index (`shouldApplyV3`), before the auth layer. The fold applied every revocation and had no claim,
+  so it disagreed with the code on a superseded claimed revocation; the interim restriction (ledger 2026-12-06,
+  "the server's KV model admits only claim-0 revocations and no `LeasePrimary` entry") kept such entries out of the
+  log, which left `raftRequest` of `revokeExpiredLease`'s and `claimLeasePrimary`'s proposals unprovable (their
+  `sorry`s).
+- **Evidence.** The code above; `EtcdServer.revokeExpiredLease`/`claimLeasePrimary`'s proofs (the two `sorry`s at
+  `raftRequest`). `Serve_dist` reaches the fold (the chain above), so coordinator-E took it as part of one change set
+  (#90 7469105213) with the scw-proof track's three (`lease-scw-proof/2026-12-06`'s ledger: Grant's promise, the
+  leased Txn, the auth-off Revoke entry).
+- **Change (before → after).** `kvFold γk L := kvRaftOfOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) L` →
+  `… (claimMask γk.c0 L)`: `claimMask` walks `L` with the latest claim (from `0`; a normal entry above `c₀` that
+  decodes to a `LeasePrimary` request sets it to the entry's index, `claimStep`) and replaces each entry that
+  `revokeSkipped` (a normal entry above `c₀` decoding to a `LeaseRevoke` whose claim is neither `0` nor the latest)
+  by the same entry with no data, on which `kvEntryOn` changes nothing (`kvEntryOn_nodata`). `kvClaim γk L` is the
+  latest claim after `L`. A `LeasePrimary` entry already changed nothing in `kvEntryOn` (`dispatchLog`'s non-store
+  kind, `dispatchTable`'s other kinds). `revokeKindOk` drops `rq.leaseRevokeClaim = 0`; `rqOk .leasePrimary` becomes
+  `leasePrimaryKindOk rq` (dispatched to `LeasePrimary`, no admin and no side-effect-free field set, as
+  `claimLeasePrimary` proposes `{LeasePrimary: …}` alone). **On every log whose revocations all carry claim 0** (every
+  log until now: the interim `rqOk`) the fold is today's: `claimMask_claim0`, `kvFold_claim0`. What the change does
+  not decide: the apply thread's tie of `s.leaseClaimLatest` to `kvClaim` (the dispatch's two arms, the next step).
+- **Decision.** Approved: coordinator-E, #90 7469105213 (the representation, a masked log rather than an `OnState`
+  field, is this entry's: it leaves `OnState`, `kvEntryOn` and every lemma over `kvRaftOfOn` unchanged).
+- **Finding (2026-12-07, while repairing the fold's users): a claim by raft index is not a function of the log
+  the fold reads. Pending a decision.** The KV invariant's log is the server's log of *requested* entries, "each at
+  the index it would have without the fillers" (`SrvRaftLog.lean`'s header; `srvRLog`, `srvIdxOkW`: consecutive after
+  `ai0`), while the fork's `dispatch` compares a revocation's `LeaseRevokeClaim` with the *raft* index
+  `ApplyLeasePrimary` stored (`ConsistentApplyingIndex`, fillers counted). So `claimStep`'s `m.index` is the wrong
+  number on that log, and `kvModel_eqv` (`KVLemmas.lean`: two logs with the same `opsOf`, indices and fillers
+  ignored, have one model; used by `kvCert_reqLb`, `ApplyCmpArm`, `KVApply`, `KVApplyOn`, `LessorFollows`,
+  `ProposeOn`, `KVAuthModel`, ...) is false for the claim-aware fold: moving a filler moves the `LeasePrimary`
+  entry's index and with it which claimed revocations are current. Before this change no model fact read an index
+  above `c0` (`kvRaftOfOn_ops`). Options: (A) a claim that is not an index: in the fork, `ApplyLeasePrimary` stores a
+  claim the log's ops determine (the number of `LeasePrimary` entries applied, persisted with it, or an id carried
+  in the entry's data), and the revocation carries that; the fold stays over the requested log and `kvModel_eqv`
+  holds (a Go change on `lease-fix3`; its tests rerun). (B) the requested log keeps raft's indices (`srvIdxOkW`
+  increasing, not consecutive): the server's log layer (`srvPropAu_api`, `srv_eqv_prefix`, ...) reworked. (C) the
+  fold takes the `LeasePrimary` entries' raft indices as a ghost argument (a persistent map, k-th claim ↦ its raft
+  index, which the server's log invariant records as raft commits them): every `kvFold` user gains it. (A) is the
+  smallest for the proof and keeps the claim's meaning (latest claim wins); it changes the Go fix.
+- **Decision on the finding: (A)**, coordinator-E #90 7469810955. Fork `lease-fix3/2026-12-07` `f8de9a71d`
+  (after the renewal fix `8604c13`): `ApplyLeasePrimary` reads the backend's claim number in the apply's batch
+  transaction and stores it plus one (`leasePrimaryClaim` holds the count and the member); tests
+  `TestLeaseClaimNumberIgnoresEmptyEntries` (two members, empty entries at different places, one claim
+  numbering; fails at `8604c13`), `TestLeasePrimaryNoDoublePromotion` and `TestLeaseRevokeStaleClaimSkipped`
+  (claims 1, 2); `TestLeaseClaimReplayIdempotent` (a replayed `LeasePrimary` entry, on a running member and after a restart, is not numbered again: the apply path applies it only above the consistent index, saved in the same commit). The fold: `claimStep` makes `c + 1` the claim; the start claim is `0`, an empty start backend's,
+  as every `KVNames` is built (`c0 = 0`, `log0 = [[], []]`; a restart keeps the cluster's names), so `KVNames`
+  gains no field. `kvModel_eqv` holds again: above `c0` the mask reads only an entry's type and data, a masked
+  entry is a filler, so the mask commutes with `opsOf` (`opsOf_claimMaskFrom`, `KVLemmas.lean`).
+
+## 2026-12-07: `EtcdServer.LeaseHandler.spec` cannot be proved against the fix's handler: its route need (`levelTok 0`) has no read-loop reader slot for the server's `leaseRenewAsPrimary`/`leaseTimeToLiveAsPrimary`, and it lacks `isServerReqM`; leasehttp's handler functions become generic in the per-request resource (`renewFnOk X`, `ttlFnOk X`, `leaseHandlerOk X`), lent under a later (lease timing S5 stage B, #90; branch `lease-s5b/2026-12-06`)
+
+- **Spec.** `EtcdServer.LeaseHandler.spec` (`Spec/.../etcdserver/EtcdServer__LeaseHandler.lean`);
+  `leasehttp.NewHandler.spec`, `leasehttp.leaseHandler.ServeHTTP.spec` and the definitions `leasehttp.renewFnOk`,
+  `ttlFnOk`, `leaseHandlerOk` (`Proof/.../lease/leasehttp/Defs.lean`). SpecPlan names none of them: no edit.
+- **Defect.** At the fix's pin `LeaseHandler` passes `s.leaseRenewAsPrimary` and `s.leaseTimeToLiveAsPrimary` to
+  `NewHandler`; both read-lock the read loop's lock (`leaseFreshRead`'s `LinearizableReadNotify`: their specs take
+  `srvReadReader s γr`), and the time-to-live one waits for the applied index (`isServerReqM`). `renewFnOk`/`ttlFnOk`
+  lent the functions only the request's `levelTok 0`, which the lessor's pool borrow (`lessorRdPool`, level 0)
+  already uses, so no reader slot could be borrowed per call (the gRPC run pool `srvRunPool` is at level 3); and
+  `LeaseHandler.spec` took `isServerReadM on`, not the proposer's view.
+- **Evidence.** `EtcdServer.leaseRenewAsPrimary.spec`, `leaseTimeToLiveAsPrimary.spec` (pre: `srvReadReader s γr`,
+  `levelTok lease.lessorLvl`, `isServerReqM E.authOn`); the peer mux lends the downgrade route its reader slot from
+  `srvRunPool` with level 3, under a later (`etcdhttp.peerLend_dgL`).
+- **Change (before → after).** `renewFnOk rf`, `ttlFnOk tf`, `leaseHandlerOk h` → `renewFnOk X rf`, `ttlFnOk X tf`,
+  `leaseHandlerOk X h`: the functions take and give back `X` where they took `levelTok 0`; `NewHandler.spec` is
+  `∀ X wc rf tf`; `ServeHTTP.spec` is `∀ X`, takes `▷ X` (was `levelTok 0`) and gives back `X` (its first step strips
+  the later). `LeaseHandler.spec`: binders `s E ρ γr γl` (the `on` binder goes: its views are at `E.authOn`), pre
+  `isPkgInit ∗ srvLessorRd s γl ∗ lessorRdPool γl ∗ isServerReadM E.authOn s E γr ∗ isServerReqM E.authOn s E ρ`
+  (new: `isServerReqM`), routes handled at the need `▷ (levelTok 0 ∗ srvReadReader s γr)` (was `levelTok 0`), which
+  the peer mux can lend from levels 0 and 3 of the goroutine's token (as `peerLend_lease` and `peerLend_dgL`
+  together). A stronger premise and a larger route need; the dist line's `NewPeerHandler_dist` proof adapts.
+- **Remaining in the proof** (`sorry`s, each commented): `r.Context()` is a context (`http.srvReqCtx` has no law:
+  `leaseCtx false` needs `context.isContext`, a named axiom of net/http's server context to add), and the
+  time-to-live answer's `LeaseInternalResponse` size bound `< 2^48` (the old handler's `Keys: true` `sorry`, moved
+  here: the response's keys are unbounded in the model).
+- **Decision.** Proposed (lease-s5b), for the caller's review.
+
+## 2026-12-07: `EtcdServer.ApplyLeasePrimary.spec` cannot be proved over the backend: it holds no batch-lock contract, write-back token or open share, and `s.Backend()`'s post does not say which backend it returns; its pre takes them, `EtcdServer.Backend.spec` gains the backend key's agreement, `schema.UnsafeUpdateLeasePrimaryClaim` is translated and specified; at the fork's `7da211ad` (lease-fix3) the claim is the previous one plus one, read under the lock, and `ciApplying` leaves the spec (lease timing S5 stage B, #90)
+
+- **Spec.** `EtcdServer.ApplyLeasePrimary.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__ApplyLeasePrimary.lean`);
+  `EtcdServer.Backend.spec` (`…/etcdserver/EtcdServer__Backend.lean`); new `schema.UnsafeUpdateLeasePrimaryClaim.spec`
+  (`Spec/go_etcd_io/etcd/server/v3/storage/schema/UnsafeUpdateLeasePrimaryClaim.lean`); `schema`'s package fact
+  `schemaInit` (`etcdserver/Base.lean`) gains the key name `MetaLeasePrimaryClaimName` (`leasePrimaryClaim`). SpecPlan
+  has no `ApplyLeasePrimary` (the fix postdates it) and its `EtcdServer.Backend` is over opaque predicates: no edit.
+- **Defect.** `ApplyLeasePrimary` takes the batch lock inside apply (`tx.LockInsideApply()`, which runs the consistent
+  index's post-lock hook on the batch lock's invariant), puts the claim into `Meta` and unlocks (one write-back); at
+  `7da211ad` it first reads the previous claim under the same lock (`schema.UnsafeReadLeasePrimaryClaim`) and puts
+  its number plus one, and no longer calls `ConsistentApplyingIndex`. Its
+  pre held only `ciApplying ci a t`, a reader slot of `s.bemu` and the thread token: no critical-section contract (the
+  hook's triple on `E.Pk`), no write-back token (`apply.bkWT`), no open share (`apply.bkRT`), no frozen post-lock hook
+  (`backend.plHookRO`): the three statements were `sorry`s. And `s.Backend()`'s post gives some backend `d` with
+  `srvBeRO d`, not the apply thread's (`E.BkTie`'s), so no write contract of the apply thread's backend applies to it.
+  `ciApplying` was also held beside the hook's `Pre`, which (the hook's `hookSpec`) holds it: a caller could not meet
+  both.
+- **Evidence.** The fork's `lease_primary.go:79-94` at `7da211ad` (`ApplyLeasePrimary`) and `schema/lease.go:108`
+  (`UnsafeUpdateLeasePrimaryClaim`: 16 bytes `number ++ member`, big-endian, `tx.UnsafePut(Meta,
+  MetaLeasePrimaryClaimName, bs)`); `backend.batchTxBuffered.{LockInsideApply,UnsafePut,Unlock}.spec`; the proof's
+  `sorry`s (`Proof/.../etcdserver/EtcdServer__ApplyLeasePrimary.lean`, before this entry). The precedent:
+  `EtcdServer.applyConfChange.spec`'s `v3` arm (the same batch-lock contract, tokens and `ciApplying` lens).
+- **Change (before → after).** `ApplyLeasePrimary`: pre `… ∗ ciApplying ci a t ∗ srvBemuReaderAt s E.γbe E.γlv ∗
+  threadTok` → `… ∗ srvBemuReaderAt s E.γbe E.γlv ∗ threadTok ∗ E.BkTie d ∗ dghostVar E.γbe dq (bkKey d) ∗
+  backend.plHookRO d.γB E.f ∗ apply.bkWT d ∗ apply.bkRT d ∗ srvApi.csContractA (E.Pk d) E.f Pre Q Post` (`d`, `dq`,
+  `Pre`, `Q`, `Post` new binders; `a`, `t` and `ciApplying` gone with the call at `7da211ad`; the apply thread's
+  quarter of `E.γbe`, `srvBeOwn`'s, ties `s.Backend()` to `d`); post `ciApplying ci a t ∗ srvBemuReaderAt … ∗
+  threadTok` → `Post ∗ srvBemuReaderAt … ∗ threadTok ∗ dghostVar E.γbe dq (bkKey d) ∗ apply.bkRT d` (the lock is
+  always taken: `Post`, never `Pre`). `Backend`: a new binder `K : Option (DFrac × (BNames × Loc))`, pre `… ∗
+  K.elim True (fun p => dghostVar γbe p.1 p.2)` given back, post `… ∗ ⌜∀ p, K = some p → p.2 = bkKey d⌝` (the
+  callers without a share pass `none`: unchanged). `UnsafeUpdateLeasePrimaryClaim(tx, number, member)`: given the
+  put triple of `tx` on `Meta` at the key `leasePrimaryClaim` of the 16 bytes `u64Be number ++ u64Be member` from `R`
+  to `Q`, it runs it (`{{ R }} … {{ Q }}`): what the backend gives, nothing more. Translated with its body
+  (`schema.toml`). The read uses `schema.UnsafeReadLeasePrimaryClaim.spec` (its `claimRangeSpec` met by the batch
+  transaction holding the lock, `ApplyLeasePrimary.bt_claimRange` in the proof).
+- **Decision.** Taken (lease timing S5 stage B: no caller links `ApplyLeasePrimary` yet, `apply.rqOk` admitting no
+  `LeasePrimary` entry; the dispatch arm, when admitted, holds these as `applyConfChange`'s caller does).
+
 ## 2026-12-06: `lease.Lease.refresh.spec` returns the anchor but does not relate the new expiry to it; its post gains the expiry's monotonic value (lease timing S5 stage B, §11 "Not done in stage A", item 2 of stage B's plan)
 
 - **Spec.** `lease.Lease.refresh.spec` (`Spec/go_etcd_io/etcd/server/v3/lease/Lease__refresh.lean`). SpecPlan: no
@@ -23672,3 +23820,25 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   reasons in `etc/ufwrite-allow.txt`. Result today: no violation; `RangeRequest`'s and `InternalRaftRequest`'s
   `PbModelMergeFrom`/`PbModelDecodeField` are seen and accepted for owning the whole struct (`rangeReqDecSt`/`irrDecSt`:
   `l ↦ v`), as sentinels. F1 stays latent, now guarded. Step 2 (own every level's `unknownFields`) is open.
+
+## 2026-12-07 — `metaReadTxAny` gains the lease-primary claim key's raw read (`claimRangeSpec`), so that `schema.ReadLeasePrimaryClaim` is proved, not a trust-boundary axiom (lease timing S5 stage B, #90)
+
+- **Spec.** `metaReadTxAny rt RT` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/InvCindexAny.lean`), the reader contract of
+  `schema.DetectSchemaVersion.spec`, `schema.ReadLeasePrimaryClaim.spec` and `EtcdServer.loadLeaseClaim.spec`; new
+  `schema.UnsafeReadLeasePrimaryClaim.spec`.
+- **Defect.** `schema.ReadLeasePrimaryClaim.spec` (an axiom, the function names-only) is stated over `metaReadTxAny`,
+  whose locked reader only reads the consistent index's two keys and `storageVersion`: nothing in it covers
+  `UnsafeRange(Meta, MetaLeasePrimaryClaimName, nil, 0)`, so the spec is unprovable from its own precondition once the
+  function's body is translated.
+- **Evidence.** The fork's `lease.go` (`102a12b5d8`): `UnsafeReadLeasePrimaryClaim` reads the claim key with limit 0 and
+  decodes `vs[0]` only when it is 16 bytes. The real backend gives that read (`rt_claimRange`, as `rt_svRange`: any value,
+  readable under the reader's token), so `bk_metaReadTxAny` still holds with the added clause, and its statement and
+  `bk_metaReadTxAnyX`'s are textually unchanged (callers `NewServer`, `NewServerR`, `SnapApplyWalk` untouched).
+- **Proposed change.** `metaReadTxAny`'s `RLock` post gains `□ claimRangeSpec rt Tok` (after `svRangeSpec`):
+  `UnsafeRange` of `Meta` on a key holding `leasePrimaryClaimKeyBytes`, limit 0, holding `Tok`, returns values as `svValsA` (none,
+  or a first one of any bytes readable under `Tok`). `metaReadTx_any` (view-based `metaReadTx` ⇒ `metaReadTxAny`, used
+  by no proof) is deleted: `metaReadTx` has no claim clause. New `schema.UnsafeReadLeasePrimaryClaim.spec`: with `□
+  claimRangeSpec r Tok ∗ Tok`, returns some `(index, member, ok)` and `Tok`. `schema.ReadLeasePrimaryClaim.spec`'s text
+  is unchanged (its post still says nothing of the values: the claim record's meaning is the next slice's). Needs the
+  claim key's name in `schemaInit` (the ApplyLeasePrimary change's last conjunct).
+- **Decision.** Applied (lease-s5b, 2026-12-07; the coordinator's task: prove the read like its sibling meta reads).

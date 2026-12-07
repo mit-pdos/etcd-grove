@@ -704,31 +704,34 @@ theorem kvLeasesOn_nil (γk : KVNames) : kvLeases γk [] = [] := rfl
 log at `none` grants no lease. -/
 theorem kvLeasesOn_none (γk : KVNames) (L : List EntryModel)
     (h : plainLogOn .none L) : kvLeases γk L = [] := by
-  unfold kvLeases kvFold; rw [kvRaftOfOn_table_none _ _ _ L h]
+  unfold kvLeases kvFold
+  rw [kvRaftOfOn_table_none _ _ _ _ (claimMaskFrom_forall h (fun _ _ _ hd => absurd rfl hd))]
 
 /-- A log of no normal entries (the bootstrap log's configuration changes) has the empty table. -/
 theorem kvLeasesOn_conf (γk : KVNames) (A : List EntryModel)
     (h : ∀ m ∈ A, m.typ ≠ W32 0) : kvLeases γk A = [] := by
-  unfold kvLeases kvFold; rw [kvRaftOfOn_conf _ _ _ A h]
+  unfold kvLeases kvFold
+  rw [kvRaftOfOn_conf _ _ _ _ (claimMaskFrom_forall (P := fun m => m.typ ≠ W32 0) h (fun m hm => h m hm))]
 
 /-! **The auth-on model's names merged into the fold's** (the no-mode plan's N3, milestone 1,
 2026-11-29; `notes/nomode-n3.md`). `kvModel γk st₀`, `kvLeases γk st₀`, `kvAuth γk st₀`
 (`ProposeOn`) and `kvModelSt γk st₀` were the fold from the start auth state `st₀`, always `srvAuthSt0`;
 the start state is dropped and the names are `kvModel`, `kvLeases`, `kvAuth` and `kvModelSt`. Each old
-body at `srvAuthSt0` is the new definition, by `rfl`: -/
+body at `srvAuthSt0` is the new definition, by `rfl` (since lease timing S5 stage B, over the entries the
+fold sees, `claimMask`): -/
 
 theorem kvModelOn_merged (γk : KVNames) (L : List EntryModel) :
-    (kvRaftOfOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) L).2.1 = kvModel γk L := rfl
+    (kvRaftOfOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) (claimMask γk.c0 L)).2.1 = kvModel γk L := rfl
 
 theorem kvLeasesOn_merged (γk : KVNames) (L : List EntryModel) :
-    (kvRaftOfOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) L).2.2 = kvLeases γk L := rfl
+    (kvRaftOfOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) (claimMask γk.c0 L)).2.2 = kvLeases γk L := rfl
 
 theorem srvAuthAtLog_merged (γk : KVNames) (L : List EntryModel) :
-    (kvRaftOfOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) L).1 = kvAuth γk L := rfl
+    (kvRaftOfOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) (claimMask γk.c0 L)).1 = kvAuth γk L := rfl
 
 theorem kvStOn_merged (γk : KVNames) (L : List EntryModel) :
-    kvStateOf (kvRaftOfOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) L).2.1
-      (kvRaftOfOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) L).2.2 = kvModelSt γk L := rfl
+    kvStateOf (kvRaftOfOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) (claimMask γk.c0 L)).2.1
+      (kvRaftOfOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) (claimMask γk.c0 L)).2.2 = kvModelSt γk L := rfl
 
 /-- **The workload facts of the committed log in the mode `on`** (`kvWork` with `logShapeOn`). -/
 def kvWorkOn (cfg : SrvRaft) (γk : KVNames) (L : List EntryModel) : IProp GF :=

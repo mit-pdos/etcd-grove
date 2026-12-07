@@ -39,7 +39,7 @@ twelve admin kinds with a frozen reply. The grant's reply is `grantRes`'s, `Auth
 `adminDone`'s. -/
 def warnKind : ReqKind → Bool
   | .put | .deleteRange | .range | .txn | .compaction | .leaseRevoke
-  | .clusterVersionSet | .clusterMemberAttrSet | .downgradeInfoSet | .downgradeVersionTest
+  | .clusterVersionSet | .clusterMemberAttrSet | .downgradeInfoSet | .downgradeVersionTest | .leasePrimary
   | .authEnable | .authDisable | .authStatus | .authUserAdd | .authUserDelete | .authUserChangePassword
   | .authUserGrantRole | .authUserRevokeRole | .authRoleAdd | .authRoleGrantPermission
   | .authRoleRevokePermission | .authRoleDelete => true
@@ -218,7 +218,7 @@ theorem warnLend_ans (hW : warnLend.law (GF := GF) (hG := hG)) (E : AEnv GF) (rq
   cases hd : dispatchKind rq <;> simp only [hd, warnKind, reduceCtorEq, Bool.false_eq_true] at hk <;>
     simp only [revokeAnsR, dispatchResult, dispatchAnswer, hd, reduceCtorEq, false_and, true_and,
       _root_.or_true, eq_self_iff_true, ↓reduceIte, ne_eq, hn, not_false_eq_true]
-  case clusterVersionSet | clusterMemberAttrSet | downgradeInfoSet | downgradeVersionTest =>
+  case clusterVersionSet | clusterMemberAttrSet | downgradeInfoSet | downgradeVersionTest | leasePrimary =>
     refine warnLent_persA _ _ _ ?_
     iintro ⟨#Har, -, -, %v', #Hv', %Hans, -⟩
     ihave %e := typedPointsto_agree_wand _ _ _ _ _ $$ Har Hv'

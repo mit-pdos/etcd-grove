@@ -107,14 +107,24 @@ theorem kvRaftOfOn_table_mono (c0 : w64) (ch : apply.Chain) :
           · have := h.1; unfold apply.adminKindOk at this; rw [hk] at this; exact this
           · rw [h.1.1] at hk; cases hk
 
-/-- `appliedTableM` across a suffix: the off table's fold, or the mode-`on` model's from the
-prefix's state. -/
+/-- **The masked suffix grants only what the suffix grants** (a masked entry has no data). -/
+theorem srvGrantLog_claimMask {c₀ c : w64} {B : List EntryModel} {u : w64}
+    (h : u ∈ srvGrantLog (claimMaskFrom c₀ c B)) : u ∈ srvGrantLog B := by
+  unfold srvGrantLog logRevGrantIds at *
+  obtain ⟨m, hm, hx⟩ := List.mem_filterMap.1 h
+  rw [List.mem_filter] at hm
+  rcases mem_claimMaskFrom hm.1 with hm' | ⟨m', -, rfl⟩
+  · exact List.mem_filterMap.2 ⟨m, List.mem_filter.2 ⟨hm', hm.2⟩, hx⟩
+  · simp at hm
+
+/-- `appliedTableM` across a suffix: the mode-`on` model's from the prefix's state, over the suffix
+as the fold sees it (lease timing S5 stage B: masked from the prefix's claim). -/
 theorem appliedTableM_true_append (γr : ReadNames) (A B : List EntryModel) :
     appliedTableM true γr (A ++ B) =
-      (kvRaftOfOn γr.kv.c0 γr.kv.ch0
-        (kvRaftOfOn γr.kv.c0 γr.kv.ch0 (srvAuthSt0, γr.kv.log0, []) (γr.raft.pre ++ A)) B).2.2 := by
-  rw [appliedTableM_true]; unfold kvLeases kvFold
-  rw [← List.append_assoc, kvRaftOfOn_append]
+      (kvRaftOfOn γr.kv.c0 γr.kv.ch0 (kvFold γr.kv (γr.raft.pre ++ A))
+        (claimMaskFrom γr.kv.c0 (kvClaim γr.kv (γr.raft.pre ++ A)) B)).2.2 := by
+  rw [appliedTableM_true]; unfold kvLeases kvFold kvClaim claimMask
+  rw [← List.append_assoc, claimMaskFrom_append, kvRaftOfOn_append]
 
 theorem appliedTableM_nodup (on : Bool) (γr : ReadNames) (A : List EntryModel) :
     (appliedTableM on γr A).ids.Nodup := by
@@ -130,9 +140,10 @@ theorem appliedTableM_ids_granted (on : Bool) (γr : ReadNames) (hpre : γr.raft
   · rw [appliedTableM_false] at hu; exact appliedTable_ids_granted γr hpre A' u hu
   · rw [appliedTableM_true, hpre, List.nil_append] at hu
     obtain ⟨q, hq, rfl⟩ := List.mem_map.1 hu
-    rcases kvRaftOfOn_table_mem _ _ A' _ q hq with h | h
+    unfold kvLeases kvFold claimMask at hq
+    rcases kvRaftOfOn_table_mem _ _ _ _ q hq with h | h
     · cases h
-    · exact h
+    · exact srvGrantLog_claimMask h
 
 /-- **The monotone mode, at either auth mode**: the mode's plain log (`plainLogM` off, `plainLogOn`
 on) keeps every lease of the applied table in the snapshot's. -/
@@ -148,7 +159,8 @@ theorem appliedTableM_mono_mem (on : Bool) (γr : ReadNames) {A A' : List EntryM
     intro p hp
     rw [appliedTableM_true_append]
     rw [appliedTableM_true] at hp
-    exact kvRaftOfOn_table_mono _ _ B _ (fun e he => hpl' e (List.mem_append_right _ he)) p hp
+    exact kvRaftOfOn_table_mono _ _ _ _ (claimMaskFrom_forall
+      (fun e he => hpl' e (List.mem_append_right _ he)) (fun _ _ _ hd => absurd rfl hd)) p hp
 
 theorem appliedTableM_mono_sub (on : Bool) (γr : ReadNames) {A A' : List EntryModel}
     (hpre : A <+: A')
@@ -166,9 +178,10 @@ theorem appliedTableM_rev_mem (on : Bool) (γr : ReadNames) {A A' : List EntryMo
   · simp only [appliedTableM_false] at hq ⊢; exact appliedTable_rev_mem γr hpre hnd q hu hq
   · obtain ⟨B, rfl⟩ := hpre
     rw [appliedTableM_true_append] at hq
-    rcases kvRaftOfOn_table_mem _ _ B _ q hq with h | h
+    rcases kvRaftOfOn_table_mem _ _ _ _ q hq with h | h
     · rw [appliedTableM_true]; exact h
-    · exfalso
+    · replace h := srvGrantLog_claimMask h
+      exfalso
       have he : srvGrantLog (A ++ B) = srvGrantLog A ++ srvGrantLog B := by
         unfold srvGrantLog logRevGrantIds; rw [List.filter_append, List.filterMap_append]
       rw [he] at hnd

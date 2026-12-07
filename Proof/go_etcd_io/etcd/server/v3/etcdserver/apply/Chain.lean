@@ -354,14 +354,19 @@ def grantKindOk (rq : IRRModel) : Prop :=
 
 /-- **A lease revocation the apply thread admits** (the lease-expiry plan's X7, 2026-11-04): a
 request dispatched to `LeaseRevoke`, with no admin and no side-effect-free field set (the server
-proposes `{LeaseRevoke: r}` alone, `v3_server.go`'s `LeaseRevoke`). (Lease timing S5, 2026-12-06,
-interim) Its `LeaseRevokeClaim` `0`: a client's revocation (`EtcdServer.LeaseRevoke` sets none), which
-`dispatch` applies whatever the latest lease-primary claim; a primary's claimed revocation
-(`revokeExpiredLease`) is skipped or applied by the claim, which the KV model does not track yet
-(`notes/specs-only/ledger.md`, 2026-12-06). -/
+proposes `{LeaseRevoke: r}` alone, `v3_server.go`'s `LeaseRevoke`). Any `LeaseRevokeClaim` (lease timing S5
+stage B, ledger 2026-12-07; from 2026-12-06 to then, `0` only): a client's carries none, a primary's expiry
+revocation (`revokeExpiredLease`) its claim, which `dispatch` skips unless it is the latest (the KV fold's
+`claimMask`). -/
 def revokeKindOk (rq : IRRModel) : Prop :=
-  dispatchKind rq = .leaseRevoke ∧ needAdminPermission rq = false ∧ noSideEffect rq = false ∧
-    rq.leaseRevokeClaim = W64 0
+  dispatchKind rq = .leaseRevoke ∧ needAdminPermission rq = false ∧ noSideEffect rq = false
+
+/-- **A lease-primary claim the apply thread admits** (lease timing S5 stage B, ledger 2026-12-07): a request
+dispatched to `LeasePrimary`, with no admin and no side-effect-free field set (`claimLeasePrimary` proposes
+`{LeasePrimary: …}` alone). It changes no KV state (`kvEntryOn`); it makes its index the latest claim
+(`claimStep`). -/
+def leasePrimaryKindOk (rq : IRRModel) : Prop :=
+  dispatchKind rq = .leasePrimary ∧ needAdminPermission rq = false ∧ noSideEffect rq = false
 
 /-- **The per-request premise** of `rq` at the sole writer's log `log`, by what `dispatch` does
 with it: the txn package's for a KV request (`TxnPre` for a transaction); a lease checkpoint
@@ -399,7 +404,7 @@ def rqOk [GooseExts] (lm : lease.Mode) (log : mvcc.Log) (rq : IRRModel) : Prop :
   | .leaseRevoke => match lm with
     | .revocable => revokeKindOk rq ∧ putOk log ∧ (mvcc.stateAfter log).length ≤ 2 ^ 62
     | _ => False
-  | .leasePrimary => False
+  | .leasePrimary => leasePrimaryKindOk rq
   | .leaseCheckpoint => False
   | .clusterVersionSet => ∀ v, rq.clusterVersionSet = some v → semverValid v ∧ semverAtMostServer v
   | .downgradeInfoSet => False

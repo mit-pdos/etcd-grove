@@ -99,8 +99,8 @@ theorem merged_imageOn (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → I
     ipureintro; exact Hch'
   ihave #HA' : srvRLogLb (GF := GF) ⟨γr.raft.raft, [], W64 0⟩ A $$ []
   · rw [← hraft]; iexact HA
-  have hxl : x.log = kvModel γr.kv A := by unfold kvModel kvFold; rw [← Hl]
-  have hsa : sa = kvAuth γr.kv A := by unfold kvAuth kvFold; rw [← Hl]
+  have hxl : x.log = kvModel γr.kv A := by unfold kvModel; rw [← Hl]
+  have hsa : sa = kvAuth γr.kv A := by unfold kvAuth; rw [← Hl]
   iintro !>
   simp only [srvNet]
   rw [hao, srvImageM_on]

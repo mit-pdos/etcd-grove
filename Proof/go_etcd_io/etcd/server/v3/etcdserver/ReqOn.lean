@@ -179,8 +179,8 @@ def entryWitOn (M : auth.AuthMode) (ρ : ReqNames) (rq : apply.IRRModel) (lb : m
     srvRLogLb ρ.raft L ∗ idClaimAny ρ.ids id e.data γf ∗
     ⌜L[m]? = some e ∧ e.typ = W32 0 ∧ apply.irrDecode e.data = some rq ∧
       apply.irrId rq = some id ∧
-      kvRaftOfOn ρ.kv.c0 ρ.kv.ch0 (srvAuthSt0, ρ.kv.log0, []) (L.take m) = (st, lb, lt)⌝ ∗
-    authPubAt M (kvRaftOfOn ρ.kv.c0 ρ.kv.ch0 (srvAuthSt0, ρ.kv.log0, []) (L.take (m + 1))).1)
+      kvFold ρ.kv (L.take m) = (st, lb, lt)⌝ ∗
+    authPubAt M (kvFold ρ.kv (L.take (m + 1))).1)
 
 instance entryWitOn_persistent (M : auth.AuthMode) (ρ : ReqNames) (rq : apply.IRRModel)
     (lb : mvcc.Log) (st : auth.AuthState) (lt : LeaseTable) :
@@ -216,7 +216,7 @@ def modelOutM (on : Bool) (γk : KVNames) (rq : apply.IRRModel) (L : List EntryM
     (lb : mvcc.Log) (out : apply.ApplyOut) : Prop :=
   match on with
   | false => kvModel γk L = lb
-  | true => ∃ st lt, kvRaftOfOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) L = (st, lb, lt) ∧
+  | true => ∃ st lt, kvFold γk L = (st, lb, lt) ∧
       authTie st lb lt rq out
 
 /-- **An admin result's tie as the proposer reports it, in the auth mode `on`** (E3x): `True` off;
@@ -227,7 +227,7 @@ def adminTieM (on : Bool) (γk : KVNames) (rq : apply.IRRModel) (L : List EntryM
   match on with
   | false => iprop(True)
   | true =>
-    let st := (kvRaftOfOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) L).1
+    let st := (kvFold γk L).1
     adminTieAr ar rq st (adminNext rq st) out
 
 instance adminTieM_persistent (on : Bool) (γk : KVNames) (rq : apply.IRRModel)
@@ -243,7 +243,7 @@ def adminDoneM (on : Bool) (γk : KVNames) (rq : apply.IRRModel) (L : List Entry
   match on with
   | false => True
   | true =>
-    let st := (kvRaftOfOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) L).1
+    let st := (kvFold γk L).1
     apply.needAdminPermission rq = true → adminStepOk rq st (adminNext rq st)
 
 /-- **The applied result as the proposer reports it, in the auth mode `on`** (the success post of
@@ -1057,7 +1057,7 @@ theorem grantedAt_of_dispatched (γk : KVNames) (rq : apply.IRRModel) (L : List 
     (h : modelOutM true γk rq L lb (.dispatched o skip)) :
     grantedAt γk rq L := by
   obtain ⟨st, lt, hst, htie⟩ := h
-  have hlb : kvModel γk L = lb := by unfold kvModel kvFold; rw [hst]
+  have hlb : kvModel γk L = lb := by unfold kvModel; rw [hst]
   have hg : kvGrantedL st (mvcc.leaseItemsOf (mvcc.stateAfter lb)) rq :=
     Classical.byContradiction fun hn => hne ((htie hkv o skip rfl).1.2 hn)
   unfold grantedAt; rw [hst, hlb]; exact hg
@@ -1206,7 +1206,7 @@ theorem grantedRes_applied (γk : KVNames) (rq : apply.IRRModel) (γc : GName)
         kvRes γc Q (kvStateOf lb (kvLeases γk L)) := by
   have hga := grantedAt_of_applied γk rq L lb log' skip hkv h
   obtain ⟨st, lt, hst, -⟩ := h
-  have hlb : kvModel γk L = lb := by unfold kvModel kvFold; rw [hst]
+  have hlb : kvModel γk L = lb := by unfold kvModel; rw [hst]
   unfold grantedRes
   rw [hlb]
   iintro (⟨%Hg, H⟩ | %Hn)
@@ -1219,8 +1219,8 @@ theorem modelOutM_true_table (γk : KVNames) (rq : apply.IRRModel) (L : List Ent
     (lb : mvcc.Log) (out : apply.ApplyOut) (h : modelOutM true γk rq L lb out) :
     authTie (kvAuth γk L) lb (kvLeases γk L) rq out := by
   obtain ⟨st, lt, hst, htie⟩ := h
-  have h1 : kvAuth γk L = st := by unfold kvAuth kvFold; rw [hst]
-  have h2 : kvLeases γk L = lt := by unfold kvLeases kvFold; rw [hst]
+  have h1 : kvAuth γk L = st := by unfold kvAuth; rw [hst]
+  have h2 : kvLeases γk L = lt := by unfold kvLeases; rw [hst]
   rw [h1, h2]; exact htie
 
 

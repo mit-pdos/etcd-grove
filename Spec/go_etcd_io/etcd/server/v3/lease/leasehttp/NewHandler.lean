@@ -24,14 +24,15 @@ variable [sem : go.Semantics]
 
 /-- `NewHandler(waitch, renew, timeToLive)` of a `waitch` keeping `waitchOk`, a `renew` keeping
 `renewFnOk` and a `timeToLive` keeping `ttlFnOk`: a `*leaseHandler` `h`, as an `http.Handler`, keeping
-`leaseHandlerOk`. -/
+`leaseHandlerOk`, all three over the per-request resource `X` the handler lends its functions
+(2026-12-07, ledger: a parameter, was `levelTok 0`). -/
 abbrev leasehttp.NewHandler.spec : Prop :=
-  ∀ (wc rf tf : GoFunc),
-  {{ leasehttp.waitchOk (GF := GF) wc ∗ leasehttp.renewFnOk rf ∗ leasehttp.ttlFnOk tf }}
+  ∀ (X : IProp GF) (wc rf tf : GoFunc),
+  {{ leasehttp.waitchOk (GF := GF) wc ∗ leasehttp.renewFnOk X rf ∗ leasehttp.ttlFnOk X tf }}
     (App (App (App (Val (@! go_etcd_io.etcd.server.v3.lease.leasehttp.NewHandler))
       (Val #wc)) (Val #rf)) (Val #tf))
   {{ (h : Loc), RET #(interface.mkOk (go.GoType.PointerType leaseHandler.ty) #h : GoInterface);
-      leasehttp.leaseHandlerOk h }}
+      leasehttp.leaseHandlerOk X h }}
 
 end spec
 

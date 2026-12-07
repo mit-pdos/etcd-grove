@@ -252,7 +252,7 @@ theorem wp_initialize'_res [HasExt clockExt] [HasExt reflectExt]
   try wp_auto
   wp_apply wp_string_to_bytes go!"consistentIndexRaftTerm" as %srtk ⟨Hsrtk, -⟩
   try wp_auto
-  wp_apply wp_string_to_bytes go!"leasePrimaryClaim" as %_ ⟨-, -⟩
+  wp_apply wp_string_to_bytes go!"leasePrimaryClaim" as %slpc ⟨Hslpc, -⟩
   try wp_auto
   wp_apply wp_string_to_bytes go!"" as %_ ⟨-, -⟩
   try wp_auto
@@ -379,6 +379,8 @@ theorem wp_initialize'_res [HasExt clockExt] [HasExt reflectExt]
   ipersist HClusterClusterVersionKeyName
   ipersist Hsdg
   ipersist HClusterDowngradeKeyName
+  ipersist Hslpc
+  ipersist HMetaLeasePrimaryClaimName
   iframe Hown
   imodintro
   isplitr
@@ -386,7 +388,7 @@ theorem wp_initialize'_res [HasExt clockExt] [HasExt reflectExt]
     exact isPanic_intoVal _
   is_pkg_init_finish
   imodintro
-  unfold schemaInit bucketIs metaName ciKeyBytes termKeyBytes raftTermKeyBytes keyName authName authUsersName authRolesName leaseName svKeyBytes
+  unfold schemaInit bucketIs metaName ciKeyBytes termKeyBytes raftTermKeyBytes keyName authName authUsersName authRolesName leaseName svKeyBytes leasePrimaryClaimKeyBytes
   iframe #
   repeat (first | (isplitl []; · (ipureintro; rfl)) | (ipureintro; rfl))
 

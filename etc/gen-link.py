@@ -816,6 +816,12 @@ for _m in ["--server"]:
 # (S5 stage B, 2026-12-06) `math/bits.Mul64` (Perennial's, an `=` callee) and the interim `Div64` axiom,
 # which `ServerConfig.LeaseLocalAckWindow` takes (`notes/perennial-changes.md`)
 EXTRA_IMPORTS["--server"] += ["Perennial.Proof.math.bits.Link", "Proof.math.bits.Div64Interim"]
+# (S5 stage B, 2026-12-07) the peer lease handler's `ServeHTTP`'s `=` callees: Perennial's `errors.AsType`,
+# `LeaseKeepAliveRequest`'s and `LeaseKeepAliveResponse`'s proved `PbCodecOk`, net/http's `Request.Context`
+EXTRA_IMPORTS["--server"] += ["Perennial.Proof.errors.Link",
+                              "Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbLeaseKeepAliveRequestCodecOkLinked",
+                              "Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbLeaseKeepAliveResponseCodecOkLinked",
+                              "Proof.net.http.ReqContext"]
 # (T5(b), 2026-12-05) `LeaseInternalRequest`'s and `LeaseInternalResponse`'s proved `PbCodecOk` (`TimeToLiveHTTP`'s)
 EXTRA_IMPORTS["--server"] += ["Proof.go_etcd_io.etcd.server.v3.lease.leasepb.PbLeaseInternalRequestCodecOkLinked",
                               "Proof.go_etcd_io.etcd.server.v3.lease.leasepb.PbLeaseInternalResponseCodecOkLinked"]

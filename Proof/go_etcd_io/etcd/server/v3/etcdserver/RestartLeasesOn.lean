@@ -55,7 +55,7 @@ from a start log that attaches no key to a lease. -/
 theorem kvFold_keysLeasesLive (γk : KVNames) (L : List EntryModel) (h0 : mvcc.LogNoLease γk.log0) :
     keysLeasesLive (kvFold γk L) := by
   unfold kvFold
-  exact keysLeasesLive_kvRaftOfOn _ _ _ L h0
+  exact keysLeasesLive_kvRaftOfOn _ _ _ _ h0
 
 end pure
 
