@@ -50,8 +50,8 @@ theorem Serve_dist.kvWriteC2_law_holds : Serve_dist.kvWriteC2.law (GF := GF) := 
   have K := client.etcd_kvRunOksM (GF := GF) p q s E ρ γr none cid mid n il im iu
     (fun h => by rw [hau] at h; cases h) HL (fun h => by rw [hau] at h; cases h)
   rw [hau] at K
-  ihave #Hwl : kvWlIsM (GF := GF) true ρ.kv none $$ []
-  · iapply (kvWlIsM_on_none (GF := GF) rfl ρ.kv)
+  ihave #Hwl := kvWlIsM_on_none (GF := GF) hau ρ.kv
+  rw [hau]
   ihave ⟨#H1, -, #H3, #H4, -⟩ := K $$ []
   · iframe #
     ipureintro; exact Hany
