@@ -87,7 +87,7 @@ theorem DB.beginTx.wp_proof (wp_meta : DB.meta.spec (GF := GF) (hG := hG))
   ihave #Hpool : threadPool.isThreadPoolL (poolN K.N) K.B.lvl K.B.pool (rdPair K.B K.db K.sp) $$ []
   · unfold BC.full isBoltP; icases Hfull with ⟨-, -, $, -⟩
   ihave #Hshot : opnShot K.B $$ []
-  · unfold BC.full isBoltP; icases Hfull with ⟨-, -, -, $⟩
+  · unfold BC.full isBoltP; icases Hfull with ⟨-, -, -, $, -⟩
   ihave #Hcore' : isBoltCoreP K.B K.N K.db K.p K.sp K.t0 $$ []
   · unfold BC.core; iexact Hcore
   unfold isBoltCoreP

@@ -42,8 +42,11 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 
 /-- **The file is synced** (`boltWr γ 1 true`'s meaning, `DB.Close` at `caller true`): no cut
-pending, no dirty range. -/
-def wSynced (w : WDb) : Prop := w.m.cut = none ∧ w.m.dhi ≤ w.m.dlo
+pending, no dirty range, the crash sizes settled at the size (what a successful `DB.Sync` leaves,
+`fileHoldsMDurC`'s facts). -/
+def wSynced (w : WDb) : Prop :=
+  w.m.cut = none ∧ w.m.dhi ≤ w.m.dlo ∧ w.m.lo = w.m.size ∧ w.m.hi = w.m.size ∧
+    ∃ l, w.m.xs = some l ∧ ∀ x ∈ l, x = w.m.size
 
 /-- **The live writer `tx` holds the share `q`** (`txWr`'s body): its registration says so. -/
 def txWrDef (tx : Loc) (B : BNs) (q : Qp) : IProp GF :=
@@ -496,6 +499,46 @@ theorem wr_unpend (hE : ↑(wrN N) ⊆ E) (q : Qp) (k n : Nat) (w : WDb) (v : w6
   · unfold wrClosed
     icases Hcl with ⟨-, -, -, %y, Hq'⟩
     iexfalso; iapply wr_wq_excl B $$ [Hq Hq']; iframe
+
+/-- **`DB.Close` takes the idle side** (after `rwlock.Lock`, the database open; its token from
+`rwR`): idle to closed, the token, half of the closer token and the slot's half of `db.rwtx`
+deposited; with the whole right unsynced-or-synced (`caller true`), the side is synced. -/
+theorem wr_close (hE : ↑(wrN N) ⊆ E) (s : Bool) :
+    inv (wrN N) (wrSlot (GF := GF) B db p sp t0) ∗ ghostVar B.wtk 1 () ∗
+      ghostVar B.clo (1 : Qp).half () ∗ (⌜s = false⌝ ∨ boltWrDef B 1 s) ⊢
+    |={E}=> ∃ w : WDb, ▷ wdbOwn B db p sp t0 w ∗ ⌜wdbOK w ∧ (s = true → wSynced w)⌝ := by
+  iintro ⟨#Hinv, Htk, Hclo, Hor⟩
+  imod inv_acc hE $$ Hinv with ⟨Hi, Hclose⟩
+  unfold wrSlot
+  icases Hi with ⟨%n, >Ha, Hs⟩
+  icases Hs with (Hid | >Hpd | >Hhd | >Hcl)
+  · unfold wrIdle
+    imod later_exists_except0 $$ Hid with ⟨%w, Hid⟩
+    icases Hid with ⟨Hw, >Hrw, >Hq, >%Hok⟩
+    ihave %hsy : ⌜s = true → wSynced w⌝ $$ [Ha Hor]
+    · icases Hor with (%hs | Hwr)
+      · ipureintro; intro h; rw [hs] at h; cases h
+      · unfold boltWrDef
+        icases Hwr with ⟨%k, Hf, %hk⟩
+        icombine Ha Hf gives %h
+        have hnk := agree h
+        ipureintro; intro h1; exact Hok.2 (by rw [hnk]; exact hk h1)
+    imod Hclose $$ [Ha Htk Hclo Hrw Hq] with -
+    · inext; iexists n; iframe Ha; iright; iright; iright
+      unfold wrClosed; iframe
+    imodintro
+    iexists w
+    iframe
+    ipureintro; exact ⟨Hok.1, hsy⟩
+  · unfold wrPend
+    icases Hpd with ⟨%q', %k', -, -, Htk', -⟩
+    iexfalso; iapply wr_tok_excl B $$ [Htk Htk']; iframe
+  · unfold wrHeld
+    icases Hhd with ⟨%tx, %r, %q', %k', %y, -, -, -, Htk', -⟩
+    iexfalso; iapply wr_tok_excl B $$ [Htk Htk']; iframe
+  · unfold wrClosed
+    icases Hcl with ⟨Htk', -⟩
+    iexfalso; iapply wr_tok_excl B $$ [Htk Htk']; iframe
 
 /-- **The writer right's names at `Open`** (`openNames`): the count at `1` with its whole fragment
 (`Open` gives `boltWr γ 1 false`), the token, `wq` whole. -/

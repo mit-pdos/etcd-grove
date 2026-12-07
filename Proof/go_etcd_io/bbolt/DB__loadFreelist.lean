@@ -229,7 +229,7 @@ theorem DB.loadFreelist.wp_proof_open
         (fun s => bytesAt (xs.map Prod.fst) (4096 * s) 4096)
         FLPg.empty interface.nil rfl hok' hfx.1 hfx.2 hhwmM ⟨htx1, htx2⟩ hN hdb B $$
         [Hfix Hnames Hml Hmm Hsl Hop Hfli Hrop Hwa Hrw Hfile Hpath Hdsz Hmf Hosm Hfo Hfd Hps Hmo1 HSo
-          HWo Hq1 Hq2 HSc HWc] with ⟨#Hcore, Hw, Hst, Hcls, Hsp, #Hpool, Hopn, Hclo⟩
+          HWo Hq1 Hq2 HSc HWc] with ⟨#Hcore, Hw, Hst, Hcls, Hsp, #Hpool, Hopn, Hclo, Hwro, Hrwh⟩
       · iframe Hpkg Hos Hrcm Hmode Hfix Hnames Hml Hmm Hsl Hop Hfli Hrop Hwa Hrw Hfile Hpath Hdsz Hmf Hosm Hfo Hfd Hps
         iframe
       ihave Hcore' := Hcore
@@ -439,7 +439,7 @@ theorem DB.loadFreelist.wp_proof_open
     imod open_core_fl N db sp f fd p C b L m (fun s => bytesAt (xs.map Prod.fst) (4096 * s) 4096)
       (FLPg.ofInit (flIds pg)) fli rfl hok' hfx.1 hfx.2 hhwmM ⟨htx1, htx2⟩ hN hdb B $$
       [Hfix Hnames Hml Hmm Hsl Hop Hfli Hrop Hwa Hrw Hfile Hpath Hdsz Hmf Hosm Hfo Hfd Hps Hmo1 HSo
-        HWo Hq1 Hq2 HSc HWc] with ⟨#Hcore, Hw, Hst, Hcls, Hsp, #Hpool, Hopn, Hclo⟩
+        HWo Hq1 Hq2 HSc HWc] with ⟨#Hcore, Hw, Hst, Hcls, Hsp, #Hpool, Hopn, Hclo, Hwro, Hrwh⟩
     · iframe Hpkg Hos Hrcm Hmode Hfix Hnames Hml Hmm Hsl Hop Hfli Hrop Hwa Hrw Hfile Hpath Hdsz Hmf Hosm Hfo Hfd Hps
       iframe
     have hwok : wdbOK (lfW C b L m xs f fd (FLPg.ofInit (flIds pg)) fli) := by

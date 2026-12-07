@@ -228,7 +228,7 @@ private theorem DB.Close.wp_proofQ (Q : GoInterface → Prop) (hQ : Q interface.
   wp_start as ⟨#Hdb, Hclo⟩
   iunfold boltCloser at Hclo
   unfold isBolt isBoltDef isBoltP
-  icases Hdb with ⟨%p, %sp, %t0, #Hcore, #Hrw, -⟩
+  icases Hdb with ⟨%p, %sp, %t0, #Hcore, #Hrw, -, -, #Hslot⟩
   icases isBoltCoreP_bfile _ _ _ _ _ _ $$ Hcore with ⟨#Hci, %hnsp⟩
   unfold isBoltCoreP
   icases Hcore with ⟨-, #Ht0a, %Ht0, #Hpkg, #Hos, #Hfix, #Hml, #Hmm, -, #Hpi, -⟩
@@ -243,6 +243,19 @@ private theorem DB.Close.wp_proofQ (Q : GoInterface → Prop) (hQ : Q interface.
   wp_apply wp_with_defer as %defer defer
   try wp_auto
   wp_apply sync.Mutex.wp_Lock $$ [$Hsync $Hrw] as ⟨Hrwl, HW⟩
+  iunfold rwR at HW
+  icases HW with (⟨Htk, Hcls⟩ | Hclo')
+  rotate_left
+  · -- closed already: excluded by the caller's closer token (`closedR` holds half of it)
+    iunfold closedR at Hclo'
+    icases Hclo' with ⟨-, Hclo2, -⟩
+    iexfalso; iapply wr_clo_excl $$ [Hclo2 Hclo]; iframe
+  -- open: the writer side idle, out of the writer slot (R4-A), the slot closed
+  ihave ⟨Hclo, Hclo2⟩ := (ghostVar_split_half (bnsOf γ.gs γ.lvl).clo 1 ()).1 $$ Hclo
+  imod wr_close (bnsOf γ.gs γ.lvl) γ.ns db p sp t0 ⊤ CoPset.subseteq_top false $$ [Hslot Htk Hclo2]
+    with ⟨%w, Hwo, %Hwok⟩
+  · iframe; iframe #; ileft; ipureintro; rfl
+  obtain ⟨Hwok, -⟩ := Hwok
   try wp_auto
   wp_apply sync.Mutex.wp_Lock $$ [$Hsync $Hml] as ⟨Hlk, HR⟩
   try wp_auto
@@ -251,18 +264,6 @@ private theorem DB.Close.wp_proofQ (Q : GoInterface → Prop) (hQ : Q interface.
   iunfold metaR at HR
   icases HR with ⟨%C, %F, %cl, %fli, %wa, Hcur', Hst', Hcls', Hop', Hfl', Hwa', Hmlk, Hfa,
     Hrof, #Hrcm, #Hsyn, %Hok, %HF⟩
-  iunfold rwR at HW
-  icases HW with (⟨%w, Hwo, %Hwok, Hcls⟩ | Hclo')
-  rotate_left
-  · -- closed already: excluded by the caller's closer token (`closedR` holds the deposited one)
-    iunfold closedR at Hclo'
-    icases Hclo' with ⟨-, Hclo2, -⟩
-    icombine Hclo Hclo2 gives %h
-    exfalso
-    have h1 := h.1
-    rw [Qp.le_iff, Qp.val_add, Qp.val_one] at h1
-    grind
-  -- open: the writer side idle
   icombine Hcls Hcls' gives % ⟨_, hcl⟩
   subst hcl
   obtain ⟨hmo, htree, htx1, -⟩ := Hok rfl
@@ -376,9 +377,9 @@ private theorem DB.Close.wp_proofQ (Q : GoInterface → Prop) (hQ : Q interface.
   wp_apply sync.RWMutex.wp_Unlock_guard $$ [$Hsync $Hmml Hpmap Hmf1 Hptok Hpf]
   · iunfold Pm; iexists none; iframe
   try wp_auto
-  imod store_close _ γ.ns p ⊤ CoPset.subseteq_top w.C w.fl $$ [Hpi Hcur Hgfl Hgwv Hcls Hcls' Hgmap]
+  imod store_close (bnsOf γ.gs γ.lvl) γ.ns p ⊤ CoPset.subseteq_top w.C w.fl $$ [Hpi Hcur Hgfl Hgwv Hcls Hcls' Hgmap]
     with ⟨%bs, Hcur, Hgfl, Hgwv, Hcls, Hcls', Hgmap, -, -, -⟩
-  · iframe; iframe #
+  · iframe Hcls Hcls'; iframe; iframe #
   icases pt_split _ _ $$ Hop with ⟨Hop, Hop'⟩
   icases pt_split _ _ $$ Hfli with ⟨Hfli, Hfl'⟩
   icases pt_split _ _ $$ Hwa with ⟨Hwa, Hwa'⟩

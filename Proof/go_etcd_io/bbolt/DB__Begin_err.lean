@@ -44,18 +44,18 @@ failed `Begin` with `%v`; and (maintainer 12, item 6) `tx = nil` on an error (`b
 `beginRWTx` return `nil, err`; `Open` calls `tx.Commit()` only if `tx != nil`). The read post's synced mark is
 `syncedB` (B9), which `DB.Begin.spec` seals as `boltSynced`. -/
 abbrev DB.Begin_err.spec : Prop :=
-  ∀ (nc : Bool) (db : Loc) (γ : BoltName) (w : Bool) (Q : Data × Nat → IProp GF),
+  ∀ (nc : Bool) (db : Loc) (γ : BoltName) (w : Bool) (Q : Data × Nat → IProp GF) (q : Qp) (s : Bool),
   {{ isBolt (GF := GF) db γ ∗
-      (if w then emp else iprop(levelTok γ.lvl ∗
+      (if w then boltWr γ q s else iprop(levelTok γ.lvl ∗
         ncAUd nc (fun Q' => iprop(AU <{ ∃∃ (q : Qp) (D : Data) (ν : Nat), boltStateV γ q D ν }> @ ⊤ \ ↑γ.ns, ∅
           <{ boltStateV γ q D ν, COMM Q' (D, ν) }>)) Q)) }}
     (App (Val (db @!! go.GoType.PointerType DB.ty @!! go!"Begin")) (Val #w))
   {{ (tx : Loc) (err : GoInterface), RET (PairV #tx #err);
       (⌜err = GoInterface.nil⌝ ∗ txDB tx γ db ∗ ∃ D : Data,
-        (if w then boltTx tx γ 1 (TxView.wr D)
+        (if w then iprop(boltTx tx γ 1 (TxView.wr D) ∗ txWr tx γ q)
          else iprop(boltTx tx γ 1 (TxView.ro D) ∗ ∃ ν, Q (D, ν) ∗ syncedB (bnsOf γ.gs γ.lvl) ν))) ∨
       (⌜err ≠ GoInterface.nil ∧ tx = null⌝ ∗ fmtErrorOk err ∗
-        (if w then emp else iprop(levelTok γ.lvl ∗
+        (if w then boltWr γ q s else iprop(levelTok γ.lvl ∗
           ncAUd nc (fun Q' => iprop(AU <{ ∃∃ (q : Qp) (D : Data) (ν : Nat), boltStateV γ q D ν }> @ ⊤ \ ↑γ.ns, ∅
             <{ boltStateV γ q D ν, COMM Q' (D, ν) }>)) Q))) }}
 
@@ -159,7 +159,7 @@ private theorem logArgOk_bool [go.bool ↓u go.bool] (R : IProp GF) (v : w8) (b 
 theorem DB.Begin_err.wp_proof (wp_beginTx : DB.beginTx.spec (GF := GF) (hG := hG))
     (wp_beginRWTx : DB.beginRWTx.spec (GF := GF) (hG := hG)) :
     DB.Begin_err.spec (GF := GF) (hG := hG) := by
-  intro nc db γ w Q
+  intro nc db γ w Q q s
   wp_start as ⟨#Hdb, Hpre⟩
   ihave #Hdb' : isBoltDef (bnsOf γ.gs γ.lvl) γ.ns db $$ []
   · unfold isBolt; iexact Hdb
@@ -187,7 +187,7 @@ theorem DB.Begin_err.wp_proof (wp_beginTx : DB.beginTx.spec (GF := GF) (hG := hG
   · unfold BC.full; iexact HbP
   ihave #Hep : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt.errors $$ []
   · iPkgInit
-  unfold boltStateV txDB boltTx
+  unfold boltStateV txDB boltTx boltWr txWr
   cases bl
   · -- the logger is `discardLogger`: no logging
     wp_auto
@@ -222,16 +222,16 @@ theorem DB.Begin_err.wp_proof (wp_beginTx : DB.beginTx.spec (GF := GF) (hG := hG
         try iexact Hfe
     · simp only [↓reduceIte]
       try wp_auto
-      wp_apply wp_beginRWTx ⟨bnsOf γ.gs γ.lvl, γ.ns, db, p, sp, t0⟩ $$ [] as %tx %err Hpost
-      · iframe #
+      wp_apply wp_beginRWTx ⟨bnsOf γ.gs γ.lvl, γ.ns, db, p, sp, t0⟩ q s $$ [Hpre] as %tx %err Hpost
+      · iframe #; iframe
       try wp_auto
       iapply HΦ
-      icases Hpost with (⟨%He, #Hd, %D, Ht⟩ | ⟨%Htx, #Herr⟩)
+      icases Hpost with (⟨%He, #Hd, #Hw, %D, Ht⟩ | ⟨%Htx, #Herr, Hpre⟩)
       · ileft
         isplitr
         · ipureintro; exact He
         iframe Hd
-        iexists D; iexact Ht
+        iexists D; iframe; iframe Hw
       · iright
         ihave #Hfe := beginErr_fmtErrorOk err $$ [Hep Herr]
         · iframe #
@@ -333,10 +333,10 @@ theorem DB.Begin_err.wp_proof (wp_beginTx : DB.beginTx.spec (GF := GF) (hG := hG
         try iexact Hfe
     · simp only [↓reduceIte]
       try wp_auto
-      wp_apply wp_beginRWTx ⟨bnsOf γ.gs γ.lvl, γ.ns, db, p, sp, t0⟩ $$ [] as %tx %err Hpost
-      · iframe #
+      wp_apply wp_beginRWTx ⟨bnsOf γ.gs γ.lvl, γ.ns, db, p, sp, t0⟩ q s $$ [Hpre] as %tx %err Hpost
+      · iframe #; iframe
       try wp_auto
-      icases Hpost with (⟨%He, #Hd, %D, Ht⟩ | ⟨%Htx, #Herr⟩)
+      icases Hpost with (⟨%He, #Hd, #Hw, %D, Ht⟩ | ⟨%Htx, #Herr, Hpre⟩)
       · -- success: the debug line
         subst He
         wp_auto
@@ -358,7 +358,7 @@ theorem DB.Begin_err.wp_proof (wp_beginTx : DB.beginTx.spec (GF := GF) (hG := hG
         isplitr
         · ipureintro; rfl
         iframe Hd
-        iexists D; iexact Ht
+        iexists D; iframe; iframe Hw
       · -- an error: the error line
         ihave #Hfe := beginErr_fmtErrorOk err $$ [Hep Herr]
         · iframe #
