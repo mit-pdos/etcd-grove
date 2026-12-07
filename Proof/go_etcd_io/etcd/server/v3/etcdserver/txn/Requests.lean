@@ -442,6 +442,10 @@ instance requestOpsIs0_persistent (ps : List Loc) (ops : List TxnOp) :
   | nil => cases ps <;> unfold requestOpsIs0 <;> infer_instance
   | cons op ops ih => cases ps <;> unfold requestOpsIs0 <;> infer_instance
 
+instance txnFieldsIs0_persistent (r : Loc) (cs : List CmpModel) (ts es : List TxnOp) :
+    Persistent (txnFieldsIs0 (GF := GF) r cs ts es) := by
+  unfold txnFieldsIs0; infer_instance
+
 /-- **`txnRequestIs` without the wire fact** (`requestOpIs0`'s; kvscw P5). -/
 def txnRequestIs0 (rt : Loc) (t : TxnModel) : IProp GF :=
   iprop(⌜rt ≠ null⌝ ∗ txnFieldsIs0 rt t.cmps t.thenOps t.elseOps)
