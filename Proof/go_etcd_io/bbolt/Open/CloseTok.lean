@@ -376,7 +376,7 @@ private theorem DB.Close.wp_proofQ (Q : GoInterface → Prop) (hQ : Q interface.
   wp_apply sync.RWMutex.wp_Unlock_guard $$ [$Hsync $Hmml Hpmap Hmf1 Hptok Hpf]
   · iunfold Pm; iexists none; iframe
   try wp_auto
-  imod store_close (bnsOf γ.gs γ.lvl) γ.ns p ⊤ CoPset.subseteq_top w.C w.fl $$ [Hpi Hcur Hgfl Hgwv Hcls Hcls' Hgmap]
+  imod store_close (bnsOf γ.gs γ.lvl) γ.ns p ⊤ CoPset.subseteq_top w.C w.fl $$ [Hpi Hcur Hgfl Hgwv Hcls Hcls' Hgmap Hclo4]
     with ⟨%bs, Hcur, Hgfl, Hgwv, Hcls, Hcls', Hgmap, -, -, -⟩
   · iframe Hcls Hcls'; iframe; iframe #
   icases pt_split _ _ $$ Hop with ⟨Hop, Hop'⟩
