@@ -697,7 +697,7 @@ theorem respOpRoC_get_flat (km vm N : Nat) (s0 : List EtcdKv) (rv : w64) (s : Li
     ihave %Hf := kvsRoC_kvsIs_kv ps1 rc.kvs kvs $$ Hks HK
     ipureintro
     intro hu
-    obtain ⟨hl, hin⟩ := hsel kvs Hk
+    obtain ⟨hl, hin⟩ := hsel kvs Hk.1
     simp only [EtcdPb.respOpUfNil] at hu
     simp only [EtcdPb.respOpFlatIn]
     refine ⟨hu.1, hu.2.1, by rw [Hf.length_eq]; exact hl, ?_⟩

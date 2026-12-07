@@ -22,7 +22,7 @@ func toRange(k string) model.RangeOptions { return model.RangeOptions{Start: k} 
 
 func toOp(op TOp) model.EtcdOperation {
 	switch op.Kind {
-	case TGet:
+	case TRange:
 		return model.EtcdOperation{Type: model.RangeOperation, Range: toRange(op.Key)}
 	case TPut:
 		return model.EtcdOperation{Type: model.PutOperation,
@@ -50,11 +50,9 @@ func toCond(c Cmp) model.EtcdCondition {
 
 func toRequest(in Input) model.EtcdRequest {
 	switch in.Kind {
-	case KGet:
-		return model.EtcdRequest{Type: model.Range, Range: &model.RangeRequest{RangeOptions: toRange(in.Key)}}
-	case KList:
+	case KRange:
 		return model.EtcdRequest{Type: model.Range,
-			Range: &model.RangeRequest{RangeOptions: model.RangeOptions{Start: listFrom, End: listTo}}}
+			Range: &model.RangeRequest{RangeOptions: model.RangeOptions{Start: in.Key, End: in.End}}}
 	case KPut:
 		return model.EtcdRequest{Type: model.Txn, Txn: &model.TxnRequest{
 			OperationsOnSuccess: toOps([]TOp{{Kind: TPut, Key: in.Key, Val: in.Val}})}}
@@ -63,11 +61,11 @@ func toRequest(in Input) model.EtcdRequest {
 			OperationsOnSuccess: toOps([]TOp{{Kind: TDel, Key: in.Key}})}}
 	default:
 		conds := []model.EtcdCondition{}
-		for _, c := range cmpsOf(in) {
+		for _, c := range in.Cmps {
 			conds = append(conds, toCond(c))
 		}
 		return model.EtcdRequest{Type: model.Txn, Txn: &model.TxnRequest{Conditions: conds,
-			OperationsOnSuccess: toOps(thenOf(in)), OperationsOnFailure: toOps(elseOf(in))}}
+			OperationsOnSuccess: toOps(in.Then), OperationsOnFailure: toOps(in.Else)}}
 	}
 }
 
@@ -76,49 +74,39 @@ func toKV(k string, r VR) model.KeyValue {
 		ModRevision: r.Mod, Version: r.Ver}}
 }
 
+// toRangeResp is a range's reply, robustness's.
+func toRangeResp(kvs []KV, count int64) model.RangeResponse {
+	rr := model.RangeResponse{KVs: []model.KeyValue{}, Count: count}
+	for _, kv := range kvs {
+		rr.KVs = append(rr.KVs, toKV(kv.Key, kv.R))
+	}
+	return rr
+}
+
 func toResponse(in Input, out Output) model.MaybeEtcdResponse {
 	if out.Err {
 		return model.MaybeEtcdResponse{Error: "error"}
 	}
 	resp := model.EtcdResponse{Revision: out.Rev}
 	switch in.Kind {
-	case KGet:
-		rr := model.RangeResponse{KVs: []model.KeyValue{}}
-		if out.Found {
-			rr.KVs = append(rr.KVs, toKV(in.Key, out.R))
-			rr.Count = 1
-		}
-		resp.Range = &rr
-	case KList:
-		rr := model.RangeResponse{KVs: []model.KeyValue{}}
-		for _, kv := range kvsOf(out) {
-			rr.KVs = append(rr.KVs, toKV(kv.Key, kv.R))
-		}
-		rr.Count = int64(out.NKVs)
+	case KRange:
+		rr := toRangeResp(out.KVs, out.Count)
 		resp.Range = &rr
 	case KPut:
 		resp.Txn = &model.TxnResponse{Results: []model.EtcdOperationResult{{}}}
 	case KDel:
 		resp.Txn = &model.TxnResponse{Results: []model.EtcdOperationResult{{Deleted: out.N}}}
 	default:
-		ops := elseOf(in)
+		ops := in.Else
 		if out.Ok {
-			ops = thenOf(in)
+			ops = in.Then
 		}
 		results := []model.EtcdOperationResult{}
-		for i, r := range resOf(out) {
-			key := ""
-			if i < len(ops) {
-				key = ops[i].Key
-			}
+		_ = ops
+		for _, r := range out.Res {
 			switch r.Kind {
-			case TGet:
-				rr := model.RangeResponse{KVs: []model.KeyValue{}}
-				if r.Found {
-					rr.KVs = append(rr.KVs, toKV(key, r.R))
-					rr.Count = 1
-				}
-				results = append(results, model.EtcdOperationResult{RangeResponse: rr})
+			case TRange:
+				results = append(results, model.EtcdOperationResult{RangeResponse: toRangeResp(r.KVs, r.Count)})
 			case TPut:
 				results = append(results, model.EtcdOperationResult{})
 			default:
@@ -130,20 +118,38 @@ func toResponse(in Input, out Output) model.MaybeEtcdResponse {
 	return model.MaybeEtcdResponse{EtcdResponse: resp}
 }
 
-// genInput is Gen without value comparisons (robustness cannot express them).
+// diffKeys are the differential test's keys (robustness's model is given them).
+func diffKeys() []string { return []string{"k0", "k1", "k2"} }
+
+// genInput is an operation robustness can express (the old workload's): a range of one key or of
+// every key, a put or a delete of one key, or a transaction of one to three ranges of one key,
+// puts and deletes of distinct keys,
+// with at most one comparison of a version or mod revision for equality.
 func genInput(rng *rand.Rand) Input {
-	for {
-		in := genFrom(rng.Uint64())
-		ok := true
-		for _, c := range cmpsOf(in) {
-			if c.Kind == CValue {
-				ok = false
-			}
-		}
-		if ok {
-			return in
-		}
+	keys := diffKeys()
+	k := keys[rng.Intn(3)]
+	v := []string{"a", "b", "c", "d"}[rng.Intn(4)]
+	switch rng.Intn(5) {
+	case 0:
+		return Input{Kind: KRange, Key: k}
+	case 1:
+		return Input{Kind: KRange, Key: listFrom, End: listTo}
+	case 2:
+		return Input{Kind: KPut, Key: k, Val: v}
+	case 3:
+		return Input{Kind: KDel, Key: k}
 	}
+	ki := rng.Intn(3)
+	in := Input{Kind: KTxn}
+	n := 1 + rng.Intn(3)
+	for i := 0; i < n; i++ {
+		in.Then = append(in.Then, TOp{Kind: rng.Intn(3), Key: keys[(ki+i)%3], Val: v})
+	}
+	if rng.Intn(2) == 0 {
+		in.Cmps = []Cmp{{Kind: CVersion + rng.Intn(2), Key: k, Num: int64(rng.Intn(4))}}
+		in.Else = []TOp{{Kind: TRange, Key: k}}
+	}
+	return in
 }
 
 // corrupt changes one field of a successful output.
@@ -152,19 +158,19 @@ func corrupt(rng *rand.Rand, in Input, out Output) Output {
 	case 0:
 		out.Rev += int64(rng.Intn(3)) - 1
 	case 1:
-		out.Found = !out.Found
-		out.R.Ver++
+		out.Count = 1 - out.Count
 	case 2:
 		out.N = 1 - out.N
 		out.Ok = !out.Ok
 	default:
-		if out.NKVs > 0 {
-			out = withKVs(out, kvsOf(out)[1:])
+		if len(out.KVs) > 0 {
+			out.KVs = out.KVs[1:]
 		}
-		if out.NRes > 0 && out.Res0.Kind == TGet {
-			out.Res0.Found = !out.Res0.Found
+		if len(out.Res) > 0 && out.Res[0].Kind == TRange {
+			res := append([]TRes{}, out.Res...)
+			res[0].Count = 1 - res[0].Count
+			out.Res = res
 		}
-		out.R.Mod++
 	}
 	return out
 }
@@ -215,7 +221,7 @@ func randomHistory(rng *rand.Rand, c, n int) ([]porcupine.Operation, []porcupine
 
 func TestDifferential(t *testing.T) {
 	rng := rand.New(rand.NewSource(1))
-	robust := model.NonDeterministicModel(workloadKeys())
+	robust := model.NonDeterministicModel(diffKeys())
 	agreeOk, agreeBad := 0, 0
 	for iter := 0; iter < 20000; iter++ {
 		ours, theirs := randomHistory(rng, 3, 2+rng.Intn(9))

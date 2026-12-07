@@ -23,11 +23,12 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.api.v3.etcdserverpb.Assumptions]
 
-/-- `op.GetRequestPut()` of a `*pb.RequestOp` denoting `op` (`txn.requestOpIs`): its put request if
+/-- `op.GetRequestPut()` of a `*pb.RequestOp` denoting `op` (`txn.requestOpIs0`: no wire fact; the quota's
+`Cost` reads a request before `checkTxnRequest` has, kvscw P5): its put request if
 it is a put, else `nil`. -/
 abbrev RequestOp.GetRequestPut.spec : Prop :=
   ∀ (p : Loc) (op : TxnOp),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗ txn.requestOpIs p op }}
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗ txn.requestOpIs0 p op }}
     (App (Val (p @!! go.GoType.PointerType etcdserverpb.RequestOp.ty @!! go!"GetRequestPut"))
       (Val #()))
   {{ (r : Loc), RET #r;

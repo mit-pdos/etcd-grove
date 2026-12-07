@@ -135,7 +135,7 @@ need) its run, which for a read-only transaction changes nothing (`txn.srvOps_ge
 theorem backendStep_exists_txn (rq : IRRModel) (log : mvcc.Log) (t : TxnModel) (ho : rq.txn = some t)
     (hk : dispatchKind rq = .txn) : ∃ oc, backendStep rq log oc := by
   unfold backendStep; rw [hk]
-  by_cases hc : txn.txnPlain t → ¬ txn.PathsIgnOk (mvcc.stateAfter log)
+  by_cases hc : txn.txnPlainK t → ¬ txn.PathsIgnOk (mvcc.stateAfter log)
       (t.branch (txn.txnOk (mvcc.stateAfter log) t))
   · exact ⟨_, t, ho, Or.inl ⟨rfl, hc⟩⟩
   have hp : txn.PathsIgnOk (mvcc.stateAfter log) (t.branch (txn.txnOk (mvcc.stateAfter log) t)) :=

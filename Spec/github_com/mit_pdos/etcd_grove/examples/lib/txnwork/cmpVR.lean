@@ -1,7 +1,6 @@
 /- Lean-first (no Rocq counterpart).
 
-`cmpVR(a, b)` (linkvtxn.go): -1, 0 or 1 as `a` is below, equal to or above `b` in `cmpVRO`'s order
-(field by field).
+`cmpVR(a, b)` (txnwork.go): -1, 0 or 1 as `a` is below, equal to or above `b` (field by field (now with `Create`)).
 -/
 module
 
@@ -16,7 +15,6 @@ namespace EtcdGrove
 namespace etcd_txnlin
 
 open Iris Iris.BI github_com.mit_pdos.etcd_grove.examples.lib.txnwork
-
 
 section spec
 variable [GooseExts] [GooseSemantics] [GooseInterp]

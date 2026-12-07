@@ -1,7 +1,7 @@
 /-
 Lean-first (no Rocq counterpart).
 
-The proof of `vrOf`: the value's bytes copied to a string, the composite literal.
+The proof of `vrOf`: the key-value's fields.
 -/
 module
 
@@ -10,6 +10,7 @@ public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.vrOf
 @[expose] public section
 
 set_option linter.iris.style.nameCheck false
+set_option linter.unusedSectionVars false
 
 noncomputable section
 
@@ -28,13 +29,17 @@ variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Assumptions]
 
 theorem vrOf.wp_proof : vrOf.spec (GF := GF) (hG := hG) := by
-  intro sl b dq mod ver
-  wp_start as Hs
-  wp_auto
-  wp_apply wp_bytes_to_string sl b dq $$ [Hs] as Hs
-  · iexact Hs
+  intro p v
+  wp_start as #Hkv
+  iunfold txn.kvIs at Hkv
+  icases Hkv with ⟨%kSl, %vSl, #HkF, #HkS, #HcF, #HmF, #HvF, #HvalF, #HvS, -, -⟩
+  (try wp_auto)
+  wp_apply wp_bytes_to_string vSl v.value DFrac.discard $$ [HvS] as -
+  · iframe #
+  (try wp_auto)
+  simp only [kvOfE]
   iapply HΦ
-  iexact Hs
+  ipureintro; trivial
 
 end proof
 

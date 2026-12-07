@@ -1,7 +1,6 @@
 /- Lean-first (no Rocq counterpart).
 
-`cmpConfig(a, b)` (linkvtxn.go): -1, 0 or 1 as the configuration `a` holds contents below, equal
-to or above `b`'s in `cmpCfgO`'s order (the store, then the pending inputs).
+`cmpConfig(a, b)` (txnwork.go): `cmpCfgO`.
 -/
 module
 
@@ -16,7 +15,6 @@ namespace EtcdGrove
 namespace etcd_txnlin
 
 open Iris Iris.BI github_com.mit_pdos.etcd_grove.examples.lib.txnwork
-
 
 section spec
 variable [GooseExts] [GooseSemantics] [GooseInterp]

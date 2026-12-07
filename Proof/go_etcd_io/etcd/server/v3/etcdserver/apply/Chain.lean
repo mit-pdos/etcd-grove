@@ -226,7 +226,7 @@ def backendStep (rq : IRRModel) (log : mvcc.Log) (o : Outcome) : Prop :=
   | .range => o = .applied log false
   | .txn => ∃ t, rq.txn = some t ∧
       ((o = .rejected .backend ∧
-          (txn.txnPlain t → ¬ txn.PathsIgnOk (mvcc.stateAfter log)
+          (txn.txnPlainK t → ¬ txn.PathsIgnOk (mvcc.stateAfter log)
             (t.branch (txn.txnOk (mvcc.stateAfter log) t)))) ∨
        (o = .applied (mvcc.commitLog log
            (txn.srvRunTxn (W64 (log.length : Int)) (mvcc.stateAfter log) t).2.1) false ∧
@@ -381,13 +381,17 @@ transaction arm's `TxnPreA` bounds the log's changes: `dispatch` cannot derive i
 receipt `⧖ (logCh log)` bounds it only under a bound on `receiptBound GF`, which no premise of
 `dispatch` or `Apply` states); the server derives it at its small log (`srvApplyKV_small`). (Auth-lease S4 item 7b step 6) The transaction
 arm also has the transaction's keys distinct (`txn.txnKeysNodup`, the gRPC layer's checks: `txnPermit`), which the
-applier turns into the lessor window's premise (`txn.winOps_txn_of_nodup`). -/
+applier turns into the lessor window's premise (`txn.winOps_txn_of_nodup`). (kvscw P5, #84, 2026-12-06) And its puts
+name the lease `0` under `IgnoreLease` (`txn.TxnModelW.wireOk` of the wire transaction: `checkPutRequest`'s, which the
+gRPC layer ran on every proposed request; the bytes of the entry do not say it, so the proposers' obligation carries
+it here), so the applied request denotes its model (`optReqIs_txnW`) and `checkTxn` skips a kept lease's lookup. -/
 def rqOk [GooseExts] (lm : lease.Mode) (log : mvcc.Log) (rq : IRRModel) : Prop :=
   match dispatchKind rq with
   | .put => putOk log ∧ ∀ o, rq.put = some o → o.key.length ≤ etcdKeyMax ∧ o.val.length ≤ etcdKeyMax
   | .deleteRange => ∀ o, rq.deleteRange = some o → delOk log o
   | .range => ∀ o, rq.range = some o → rangeOk log o
-  | .txn => ∀ t, rq.txn = some t → txn.TxnPreA log t ∧ putOk log ∧ txn.txnKeysNodup t ∧ t.putsLe etcdKeyMax
+  | .txn => (∀ t, rq.txn = some t → txn.TxnPreA log t ∧ putOk log ∧ txn.txnKeysNodup t ∧ t.putsLe etcdKeyMax) ∧
+      ∀ tw, rq.txnW = some tw → tw.wireOk
   | .leaseGrant => match lm with
     | .none => False
     | _ => grantKindOk rq

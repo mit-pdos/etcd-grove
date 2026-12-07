@@ -29,18 +29,19 @@ variable {St I O : Type} [Pos.Countable I] [Pos.Countable O]
 
 /-- See the file header. -/
 abbrev Check.spec : Prop :=
-  ∀ {J : Type} [DecidableEq J] [Pos.Countable J] (R : RBase GF St J I O) (S : ModelSpec GF (EtcdGrove.linkv.PSet St J)) (γ : PendNames)
+  ∀ {J : Type} [DecidableEq J] [Pos.Countable J] (R : RBase GF St J I O)
+    (F : LinFam GF (EtcdGrove.linkv.PSet St J)) (dec : I → EtcdGrove.linkv.Ans O → F.D) (γ : PendNames)
     (m : Model) (addrs : GoSlice) (addrL : List GoString) (cd : remote.Codec) (gen : GoFunc)
     (ops d : w64),
   (↑pendN : CoPset) ⊆ ⊤ \ R.Eop → (↑lintestN : CoPset) ⊆ ⊤ \ (R.Eop ∪ ↑pendN) →
-  PendDec R S → (∀ o o', R.encOut (R.ov o) = R.encOut (R.ov o') → o = o') →
+  PendDec R F dec → (∀ o o', R.encOut o = R.encOut o' → o = o') →
   (∀ st, Timeless (R.sysState st)) → receiptBound GF ≤ 2 ^ 63 →
   sint.Z addrs.len < 2 ^ 31 → 0 ≤ sint.Z ops → sint.Z addrs.len * sint.Z ops < 2 ^ 60 →
   ∀ nb : Nat, sint.nat ops * readTries ≤ nb →
-  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.remote ∗ context.isClosedchanInit ∗ isModel S m ∗
-      genSpec gen (fun x => iprop(∃ i, ⌜x = R.iv i⌝)) ∗ addrs ↦*□ addrL ∗
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.remote ∗ context.isClosedchanInit ∗
+      (□ ∀ L, isModel (F.S L) m) ∗ genSpec gen (fun x => iprop(∃ i, R.ivAt x i)) ∗ addrs ↦*□ addrL ∗
       ([∗list] a ∈ addrL, remoteAddr (Gg := hG.goose_globalGS) R a) ∗ mapCtx (Gg := hG.goose_globalGS) (I := I) ∗ codecOk R cd ∗
-      pendCtx (Gg := hG.goose_globalGS) R S γ ∗ pendLib (Gg := hG.goose_globalGS) S γ S.M.init ∗
+      pendCtx (Gg := hG.goose_globalGS) R F γ ∗ pendLib (Gg := hG.goose_globalGS) F γ F.M.init ∗
       [∗list] a ∈ addrL, budUnits (Gg := hG.goose_globalGS) a nb }}
     (App (App (App (App (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.remote.Check)) (Val #m)) (Val #addrs)) (Val #cd))
       (Val #gen)) (Val #ops)) (Val #d))

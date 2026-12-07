@@ -651,7 +651,8 @@ theorem Client.wp_proof [LogSpecs GF]
   isplit
   · -- the operation
     iapply opMaybe_svcOp
-    unfold opMaybe
+    iapply opMaybe_ofValues
+    unfold opMaybeV
     iintro %sys %i %Ψ
     iintro !> %Φr ⟨%Hsys, Hupd, -⟩ HΦr
     subst Hsys
@@ -837,13 +838,17 @@ theorem Orch.wp_proof
     have h0 : 0 ≤ sint.Z addrs.len := by word
     have := Int.mul_le_mul_of_nonneg_left hops h0
     omega
-  wp_apply wp_Check (kvR γ) kvS γp m addrs craq_dist.DeployCfg.cfgD.serveAddrs cd g (W64 1 + x) d
-    pendN_craq lintestN_craq (kvS_pendDec γ) (kvR_encOut_inj γ) (fun st => kvR_timeless γ st) hrb
+  ihave #Hm' := EtcdGrove.lintest.isModel_const kvS m $$ Hm
+  wp_apply wp_Check (kvR γ) (EtcdGrove.lintest.LinFam.const kvS) (kvR.vals γ).dec γp m addrs
+    craq_dist.DeployCfg.cfgD.serveAddrs cd g (W64 1 + x) d
+    pendN_craq lintestN_craq (PendDecV.toF (kvS_pendDec γ)) (kvR_encOut_inj γ) (fun st => kvR_timeless γ st) hrb
     hlen' (by word) hmul
     18 (by simp only [readTries]; word) $$ [Hlib Hbud]
   · iframe #
     iframe Hlib Hbud
-    rw [show (kvR (Gg := hG.goose_globalGS) γ).iv = ivK from rfl]
+    iapply (show EtcdGrove.lintest.genSpec (GF := GF) g (fun i => iprop(∃ x : KIn, ⌜i = ivK x⌝)) ⊢
+        EtcdGrove.lintest.genSpec (GF := GF) g
+          (fun x => iprop(∃ i, (kvR (Gg := hG.goose_globalGS) γ).ivAt x i)) from .rfl)
     iexact Hg
   iapply HΦ
   itrivial

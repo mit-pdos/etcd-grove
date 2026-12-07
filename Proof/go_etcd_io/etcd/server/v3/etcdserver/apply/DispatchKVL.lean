@@ -553,8 +553,7 @@ theorem apply.uberApplier.dispatch.wp_kvL
   ihave %nPu := apply.optReqIs_null _ _ _ (apply.putIs_nn lPu) $$ HPu
   ihave %nDe := apply.optReqIs_null _ _ _ (apply.deleteIs_nn lDe) $$ HDe
   ihave #HTxW := HTx
-  ihave #HTx := apply.optReqIs_txnW lTx rq $$ HTx
-  ihave %nTx := apply.optReqIs_null _ _ _ (apply.txnIs_nn lTx) $$ HTx
+  ihave %nTx := apply.optReqIs_txnW_null lTx rq $$ HTx
   ihave %nCo := apply.optReqIs_null _ _ _ (apply.compactionIs_nn lCo) $$ HCo
   ihave %nLG := apply.optReqIs_null _ _ _ (apply.leaseGrantIs_nn lLG) $$ HLG
   ihave %nLR := apply.optReqIs_null _ _ _ (apply.leaseRevokeIs_nn lLR) $$ HLR
@@ -816,10 +815,12 @@ theorem apply.uberApplier.dispatch.wp_kvL
   · -- Txn
     have hl : lTx ≠ null := by simpa using Hif
     obtain ⟨x, hs⟩ := Option.ne_none_iff_exists'.mp (fun h => hl (nTx.2 h))
-    ihave #HR := apply.optReqIs_some _ _ _ _ hs $$ HTx
     have hk : dispatchKind rq = .txn := by simp [dispatchKind, zClusterVersionSet, zClusterMemberAttrSet, zDowngradeInfoSet, zDowngradeVersionTest, zRange, zPut, zDeleteRange, hs]
     have hok := Hok.1
     simp only [rqOk, hk] at hok
+    obtain ⟨hok, hz⟩ := hok
+    ihave #HTx := apply.optReqIs_txnW lTx rq hz $$ HTx
+    ihave #HR := apply.optReqIs_some _ _ _ _ hs $$ HTx
     obtain ⟨tw, htw⟩ : ∃ tw, rq.txnW = some tw := by
       have h := hs; rw [← apply.IRRModel.txnW_map] at h
       cases h' : rq.txnW with

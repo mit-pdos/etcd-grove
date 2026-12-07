@@ -1,11 +1,11 @@
 /- Lean-first (no Rocq counterpart).
 
-`vrOf(value, mod, ver)` (etcd_txnlin.go): the `VR` of a key-value's value (copied to a string), mod
-revision and version.
+`vrOf(kv)` (txnwork.go): the `VR` of a reply's key-value `kv` (`kvOfE`'s).
 -/
 module
 
-public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Defs
+public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.ClientOps
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.Requests
 
 @[expose] public section
 
@@ -26,12 +26,10 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Assu
 
 /-- See the file header. -/
 abbrev vrOf.spec : Prop :=
-  ∀ (sl : GoSlice) (b : GoString) (dq : DFrac) (mod ver : w64),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.txnwork ∗
-      sl ↦*{dq} b }}
-    (App (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.txnwork.vrOf)) (Val #sl))
-      (Val #mod)) (Val #ver))
-  {{ RET #(⟨b, mod, ver⟩ : VR); sl ↦*{dq} b }}
+  ∀ (p : Loc) (v : EtcdKv),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.txnwork ∗ txn.kvIs p v }}
+    (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.txnwork.vrOf)) (Val #p))
+  {{ RET #(kvOfE v).R'; True }}
 
 end spec
 

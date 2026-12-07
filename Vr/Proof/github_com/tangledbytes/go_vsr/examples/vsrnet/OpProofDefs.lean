@@ -59,10 +59,10 @@ abbrev Op.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) kpkg ∗ sysRes γ c sys n ∗
       slotUpd (Gg := hG.goose_globalGS) (kvR γ.gn) i Φ }}
     (App (App (Val (@! github_com.tangledbytes.go_vsr.examples.vsrnet.Op)) (Val #sys))
-      (Val #((kvR (GF := GF) (Gg := hG.goose_globalGS) γ.gn).iv i)))
+      (Val #((kvR.vals (GF := GF) (Gg := hG.goose_globalGS) γ.gn).iv i)))
   {{ (v : GoInterface), RET #v; ∃ n', ⌜n ≤ n' ∧ n' ≤ n + 1⌝ ∗ sysRes γ c sys n' ∗
-      ((∃ o, ⌜v = (kvR (GF := GF) (Gg := hG.goose_globalGS) γ.gn).ov o⌝ ∗ Φ o) ∨
-        ⌜v = (kvR (GF := GF) (Gg := hG.goose_globalGS) γ.gn).unk i⌝) }}
+      ((∃ o, ⌜v = (kvR.vals (GF := GF) (Gg := hG.goose_globalGS) γ.gn).ov o⌝ ∗ Φ o) ∨
+        ⌜v = (kvR.vals (GF := GF) (Gg := hG.goose_globalGS) γ.gn).unk i⌝) }}
 
 end proof
 
