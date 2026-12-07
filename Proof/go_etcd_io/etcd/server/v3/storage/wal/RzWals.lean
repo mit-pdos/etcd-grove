@@ -59,7 +59,7 @@ theorem crashOkW_tailA {C : WalCodec} {Mr : WalMarshal} {d : WalDur} {lay : WalL
   obtain ⟨alt, halt, hA⟩ := hok
   have hpre : ∀ lay0, alt = some lay0 → lay0.segs <+: pre := by
     intro lay0 h
-    obtain ⟨-, -, -, -, hp, hlt⟩ := halt lay0 h
+    obtain ⟨-, -, -, -, hp, hlt, -⟩ := halt lay0 h
     rw [hs] at hp hlt
     obtain ⟨t, ht⟩ := hp
     cases t with
@@ -71,9 +71,9 @@ theorem crashOkW_tailA {C : WalCodec} {Mr : WalMarshal} {d : WalDur} {lay : WalL
         List.dropLast_append_of_ne_nil (List.cons_ne_nil g0 []), List.dropLast_singleton,
         List.append_nil] at this
   refine ⟨alt, fun lay0 h => ?_, hstep alt ?_ hA⟩
-  · obtain ⟨h1, h2, h3, h4, -, -⟩ := halt lay0 h
+  · obtain ⟨h1, h2, h3, h4, -, -, h5⟩ := halt lay0 h
     have hp := hpre lay0 h
-    refine ⟨h1, h2, h3, h4, hp.trans (List.prefix_append _ _), ?_⟩
+    refine ⟨h1, h2, h3, h4, hp.trans (List.prefix_append _ _), ?_, h5⟩
     have := hp.length_le; simp [tailLay]; omega
   · intro la h g' hg' he
     have hg'p : g' ∈ pre := (hpre la h).subset hg'

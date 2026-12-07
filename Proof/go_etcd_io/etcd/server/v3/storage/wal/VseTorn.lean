@@ -205,6 +205,209 @@ theorem vseOut_torn {U : WalUnmarshal} {M : WalMarshal} (hU : U.Ok M) (md : List
   unfold vseOut vseColl vseHs
   simp only [List.foldl_append, hpc, hph, hc, hh]
 
+/-! ## An empty state record of the target (the premise fix, TORN-6) -/
+
+/-- **An empty state record**: a state record whose state is empty (`Save` of entries while the running state was
+empty writes one, `opDs`, `normOp`). The reader takes it as its last state (`vseHsStep`); `walLastHS` ignores it. -/
+def EmptySt (U : WalUnmarshal) (td : w64 × List w8) : Prop :=
+  td.1 = stateType ∧ ∃ h, U.decState td.2 = some h ∧ hsEmptyP h
+
+/-- **A record of `normOp p o'`, classified**: neutral, the one record of a `TornOp` that is `normOp p o'` up to its
+entries, or an empty state record, written only when the state it was written after, `p`, is empty. -/
+theorem vseRec_of_normOp {U : WalUnmarshal} {M : WalMarshal} (hU : U.Ok M) {td : w64 × List w8}
+    {p : HardStateM} {o' : WalOp} (hm : td ∈ opDs M (normOp p o')) :
+    VseNeutral td ∨ (∃ o, TornOp o ∧ walOpVse o = walOpVse (normOp p o') ∧ opDs M o = [td]) ∨
+      (EmptySt U td ∧ hsEmptyP p) := by
+  by_cases hE : EmptySt U td
+  · right; right
+    refine ⟨hE, ?_⟩
+    obtain ⟨ht, h, hd, he⟩ := hE
+    cases o' with
+    | save h0 es =>
+      by_cases hc : es ≠ [] ∧ hsEmptyP h0
+      · simp only [normOp, if_pos hc] at hm
+        simp only [opDs, List.mem_append, List.mem_map] at hm
+        rcases hm with ⟨e, -, rfl⟩ | hm
+        · simp [entryType, stateType] at ht
+        · split at hm
+          · simp at hm
+          · simp only [List.mem_singleton] at hm
+            subst hm
+            rw [hU.state p] at hd
+            cases hd; exact he
+      · simp only [normOp, if_neg hc] at hm
+        simp only [opDs, List.mem_append, List.mem_map] at hm
+        rcases hm with ⟨e, -, rfl⟩ | hm
+        · simp [entryType, stateType] at ht
+        · split at hm
+          · simp at hm
+          · rename_i hn
+            simp only [List.mem_singleton] at hm
+            subst hm
+            rw [hU.state h0] at hd
+            cases hd
+            exfalso
+            exact hn ⟨Classical.byContradiction fun hes => hc ⟨hes, he⟩, he⟩
+    | snap m al =>
+      simp only [normOp, opDs, List.mem_singleton] at hm
+      subst hm; simp [snapshotType, stateType] at ht
+    | drop h0 =>
+      simp only [normOp, opDs, List.mem_singleton] at hm
+      subst hm; simp [snapDropType, stateType] at ht
+  · rcases vseRec_of_recOfOp hU hm (fun ht h hd he => hE ⟨ht, h, hd, he⟩) with h | h
+    · exact .inl h
+    · exact .inr (.inl h)
+
+/-- A state record moves the reader's state to its own, whatever the state before (given it decodes). -/
+theorem vseHsStep_state (U : WalUnmarshal) (h h' : HardStateM) {td : w64 × List w8} (ht : td.1 = stateType)
+    (hd : U.decState td.2 = some h') : vseHsStep U h td = h' := by
+  simp [vseHsStep, ht, hd]
+
+theorem vseHsStep_nonstate (U : WalUnmarshal) (h : HardStateM) {td : w64 × List w8} (ht : td.1 ≠ stateType) :
+    vseHsStep U h td = h := by
+  simp [vseHsStep, ht]
+
+theorem vseCollStep_state (U : WalUnmarshal) (A : List (w64 × w64)) {td : w64 × List w8} (ht : td.1 = stateType) :
+    vseCollStep U A td = A := by
+  have h1 : td.1 ≠ snapshotType := by rw [ht]; simp [stateType, snapshotType]
+  have h2 : td.1 ≠ snapDropType := by rw [ht]; simp [stateType, snapDropType]
+  simp [vseCollStep, h1, h2]
+
+theorem vseColl_filter_nonstate (U : WalUnmarshal) :
+    ∀ (R : List (w64 × List w8)) (A : List (w64 × w64)),
+      (R.filter (fun td => decide (td.1 ≠ stateType))).foldl (vseCollStep U) A = R.foldl (vseCollStep U) A
+  | [], _ => rfl
+  | td :: R, A => by
+    by_cases ht : td.1 = stateType
+    · rw [List.filter_cons_of_neg (by simp [ht]), List.foldl_cons, vseCollStep_state U A ht]
+      exact vseColl_filter_nonstate U R A
+    · rw [List.filter_cons_of_pos (by simp [ht]), List.foldl_cons, List.foldl_cons]
+      exact vseColl_filter_nonstate U R _
+
+theorem vseHs_nonstate (U : WalUnmarshal) :
+    ∀ (R : List (w64 × List w8)) (h : HardStateM), (∀ td ∈ R, td.1 ≠ stateType) → R.foldl (vseHsStep U) h = h
+  | [], _, _ => rfl
+  | td :: R, h, hR => by
+    rw [List.foldl_cons, vseHsStep_nonstate U h (hR td List.mem_cons_self)]
+    exact vseHs_nonstate U R h (fun t ht => hR t (List.mem_cons_of_mem _ ht))
+
+/-- **The records past the head without their empty state records**: the same collected snapshots, and the same
+last commit from any start that is empty when one of them is there (the reader's last state is an empty
+one, or the last non-empty one). -/
+theorem vseRest_dropEmpty {U : WalUnmarshal} {M : WalMarshal} (hU : U.Ok M) (Q : WalOp → Prop) :
+    ∀ (rest : List (w64 × List w8)),
+      (∀ td ∈ rest, VseNeutral td ∨ (∃ o, TornOp o ∧ Q o ∧ opDs M o = [td]) ∨ EmptySt U td) →
+      ∃ rest' : List (w64 × List w8), (∀ td ∈ rest', VseNeutral td ∨ ∃ o, TornOp o ∧ Q o ∧ opDs M o = [td]) ∧
+        (∀ A, rest.foldl (vseCollStep U) A = rest'.foldl (vseCollStep U) A) ∧
+        (∀ h, ((∃ td ∈ rest, EmptySt U td) → hsEmptyP h) →
+          (rest.foldl (vseHsStep U) h).Commit' = (rest'.foldl (vseHsStep U) h).Commit') := by
+  intro rest
+  obtain ⟨R, rfl⟩ : ∃ R, rest = R.reverse := ⟨rest.reverse, by simp⟩
+  induction R with
+  | nil => intro _; exact ⟨[], by simp, fun _ => rfl, fun _ _ => rfl⟩
+  | cons td R ih =>
+    intro hr
+    rw [List.reverse_cons] at hr ⊢
+    generalize R.reverse = L at ih hr ⊢
+    have hrL : ∀ t ∈ L, VseNeutral t ∨ (∃ o, TornOp o ∧ Q o ∧ opDs M o = [t]) ∨ EmptySt U t :=
+      fun t ht => hr t (List.mem_append_left _ ht)
+    rcases hr td (List.mem_append_right _ List.mem_cons_self) with hn | ⟨o, ho, hq, hd⟩ | hE
+    · obtain ⟨L', hL', hc, hh⟩ := ih hrL
+      refine ⟨L' ++ [td], ?_, fun A => ?_, fun h hh0 => ?_⟩
+      · intro t ht
+        rcases List.mem_append.1 ht with ht | ht
+        · exact hL' t ht
+        · rw [List.mem_singleton.1 ht]; exact .inl hn
+      · rw [List.foldl_append, List.foldl_append, hc A]
+      · rw [List.foldl_append, List.foldl_append]
+        simp only [List.foldl_cons, List.foldl_nil, vseHsStep_neutral U _ hn]
+        refine hh h (fun ⟨t, ht, he⟩ => hh0 ⟨t, List.mem_append_left _ ht, he⟩)
+    · obtain ⟨L', hL', hc, hh⟩ := ih hrL
+      refine ⟨L' ++ [td], ?_, fun A => ?_, fun h hh0 => ?_⟩
+      · intro t ht
+        rcases List.mem_append.1 ht with ht | ht
+        · exact hL' t ht
+        · rw [List.mem_singleton.1 ht]; exact .inr ⟨o, ho, hq, hd⟩
+      · rw [List.foldl_append, List.foldl_append, hc A]
+      · rw [List.foldl_append, List.foldl_append]
+        simp only [List.foldl_cons, List.foldl_nil]
+        by_cases ht : td.1 = stateType
+        · -- the state record of a `TornOp`: the reader's state is its own, whatever the start
+          obtain ⟨h', hd'⟩ : ∃ h', U.decState td.2 = some h' := by
+            cases o with
+            | save hs es =>
+              obtain ⟨rfl, hne⟩ := ho
+              simp only [opDs, List.map_nil, List.nil_append] at hd
+              split at hd
+              · simp at hd
+              · simp only [List.cons.injEq, and_true] at hd
+                subst hd; exact ⟨hs, hU.state hs⟩
+            | snap m al =>
+              simp only [opDs, List.cons.injEq, and_true] at hd
+              subst hd; simp [snapshotType, stateType] at ht
+            | drop hs =>
+              simp only [opDs, List.cons.injEq, and_true] at hd
+              subst hd; simp [snapDropType, stateType] at ht
+          rw [vseHsStep_state U _ h' ht hd', vseHsStep_state U _ h' ht hd']
+        · rw [vseHsStep_nonstate U _ ht, vseHsStep_nonstate U _ ht]
+          refine hh h (fun ⟨t, ht', he⟩ => hh0 ⟨t, List.mem_append_left _ ht', he⟩)
+    · -- an empty state record: the reader's last state is empty, as it is with no state record at all
+      refine ⟨L.filter (fun t => decide (t.1 ≠ stateType)), ?_, fun A => ?_, fun h hh0 => ?_⟩
+      · intro t ht
+        obtain ⟨htL, hts⟩ := List.mem_filter.1 ht
+        rcases hrL t htL with h1 | h1 | ⟨h1, -⟩
+        · exact .inl h1
+        · exact .inr h1
+        · exact absurd h1 (of_decide_eq_true hts)
+      · rw [List.foldl_append, vseColl_filter_nonstate U L A]
+        simp only [List.foldl_cons, List.foldl_nil, vseCollStep_state U _ hE.1]
+      · have he : hsEmptyP h := hh0 ⟨td, List.mem_append_right _ List.mem_cons_self, hE⟩
+        obtain ⟨h', hd', he'⟩ := hE.2
+        rw [List.foldl_append]
+        simp only [List.foldl_cons, List.foldl_nil, vseHsStep_state U _ h' hE.1 hd']
+        rw [vseHs_nonstate U _ h (fun t ht => of_decide_eq_true (List.mem_filter.1 ht).2)]
+        rw [he'.2.2, he.2.2]
+
+/-- **`validSnapshotEntries`' fold on a torn tail, with empty state records** (`vseOut_torn` generalized): the
+records past the head may also be empty state records, when the history's last state is empty (`hE`: such a
+record is written only after an empty running state, `vseRec_of_normOp`, and the history is a prefix of what it
+was written after). -/
+theorem vseOut_tornE {U : WalUnmarshal} {M : WalMarshal} (hU : U.Ok M) (md : List w8) (Ss : List WalHist)
+    (p : Nat) (hp : p < Ss.length) (hk : 0 < p → (Ss.take p).flatten ≠ [])
+    (hNo : normH Ss.flatten = Ss.flatten) (es : List EntryM) (rest : List (w64 × List w8))
+    (Q : WalOp → Prop)
+    (hr : ∀ td ∈ rest, VseNeutral td ∨ (∃ o, TornOp o ∧ Q o ∧ opDs M o = [td]) ∨ EmptySt U td)
+    (hE : (∃ td ∈ rest, EmptySt U td) → hsEmptyP (walLastHS Ss.flatten)) :
+    ∃ os : WalHist, (∀ o ∈ os, TornOp o ∧ Q o) ∧
+      vseOut U ((segsDs M md (decide (p = 0)) (Ss.take p).flatten (Ss.drop p)).flatten ++
+        es.map (fun e => (entryType, M.encEntry e)) ++ rest) =
+        walValidSnaps (Ss.flatten ++ os) (Ss.take p).flatten.length := by
+  obtain ⟨rest', hr', hc, hh⟩ := vseRest_dropEmpty hU Q rest hr
+  obtain ⟨os, hos, heq⟩ := vseOut_torn hU md Ss p hp hk hNo es rest' Q hr'
+  refine ⟨os, hos, ?_⟩
+  rw [← heq]
+  have hne : Ss.drop p ≠ [] := by
+    intro h; have := congrArg List.length h; simp at this; omega
+  have hI : Ss.flatten = (Ss.take p).flatten ++ (Ss.drop p).flatten := by
+    rw [← List.flatten_append, List.take_append_drop]
+  have hhs : vseHs U hsZero (segsDs M md (decide (p = 0)) (Ss.take p).flatten (Ss.drop p)).flatten =
+      walLastHS Ss.flatten := by
+    rw [vseHs_segsDs hU md _ _ _ hsZero _ _ (normFrom_suffix_fix (by rw [← hI]; exact hNo)), if_neg hne, ← hI]
+    · intro h0
+      have hp0 : p = 0 := of_decide_eq_true h0
+      subst hp0; rfl
+    · intro _; exact phsNext_zero _
+  have hph : ∀ h, (es.map (fun e => (entryType, M.encEntry e))).foldl (vseHsStep U) h = h := by
+    intro h
+    apply vseHs_nonstate
+    intro td htd
+    obtain ⟨e, -, rfl⟩ := List.mem_map.1 htd
+    simp [entryType, stateType]
+  generalize hX : (segsDs M md (decide (p = 0)) (Ss.take p).flatten (Ss.drop p)).flatten = X at hhs ⊢
+  unfold vseOut vseColl vseHs at *
+  simp only [List.foldl_append, hph, hc]
+  rw [hh _ (fun h => by rw [hhs]; exact hE h)]
+
 end pure
 
 end WalFs

@@ -711,7 +711,7 @@ theorem crashOkW_tailW {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {d : WalDur}
   obtain ⟨alt, halt, hA⟩ := hok
   have hpre : ∀ lay0, alt = some lay0 → lay0.segs <+: pre := by
     intro lay0 h
-    obtain ⟨-, -, -, -, hp, hlt⟩ := halt lay0 h
+    obtain ⟨-, -, -, -, hp, hlt, -⟩ := halt lay0 h
     rw [hs] at hp hlt
     obtain ⟨t, ht⟩ := hp
     cases t with
@@ -726,9 +726,9 @@ theorem crashOkW_tailW {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {d : WalDur}
     rw [hs] at hnd; simpa [tailLay, hino] using hnd
   refine ⟨alt, fun lay0 h => ?_, crashOkA_tailAny hC habs habs' hZ hB hnd' hs rfl hino rfl rfl rfl rfl rfl
     hzf0 hzf ?_ hA⟩
-  · obtain ⟨h1, h2, h3, h4, -, -⟩ := halt lay0 h
+  · obtain ⟨h1, h2, h3, h4, -, -, h5⟩ := halt lay0 h
     have hp := hpre lay0 h
-    refine ⟨h1, h2, h3, h4, hp.trans (List.prefix_append _ _), ?_⟩
+    refine ⟨h1, h2, h3, h4, hp.trans (List.prefix_append _ _), ?_, h5⟩
     have := hp.length_le; simp [tailLay]; omega
   · intro la h g' hg' he
     have hg'p : g' ∈ pre := (hpre la h).subset hg'

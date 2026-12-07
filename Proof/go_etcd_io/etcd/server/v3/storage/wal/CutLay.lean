@@ -337,7 +337,7 @@ directory, its segments a strict prefix. -/
 theorem altOk_cut (C : WalCodec) (Mr : WalMarshal) (d : WalDur) (lay : WalLay) (ents : Ents)
     (b : Nat) (g : SegG) (wr : Nat) (habs : WalAbsD C Mr d lay ents) :
     AltOk C Mr d (cutLay lay b g wr) lay :=
-  ⟨⟨ents, habs⟩, rfl, rfl, rfl, ⟨[g], rfl⟩, by simp [cutLay]⟩
+  ⟨⟨ents, habs⟩, rfl, rfl, rfl, ⟨[g], rfl⟩, by simp [cutLay], rfl⟩
 
 end cutlay
 

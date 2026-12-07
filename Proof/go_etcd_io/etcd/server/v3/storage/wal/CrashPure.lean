@@ -204,6 +204,7 @@ theorem crashTo_start (C : WalCodec) (Mr : WalMarshal) (d : WalDur) (lay : WalLa
       (∀ g ∈ lay'.segs, g.ino ∈ lay.segs.map (·.ino) ∧
         ∃ f, fo g.ino = some f ∧ g.om = initMeta f ∧ g.bs = f.contents.map durB) ∧
       lay'.j = lay.j ∧ (∀ g ∈ lay'.segs, ∃ g1 ∈ lay.segs, g1.name = g.name ∧ g1.ino = g.ino) ∧
+      lay'.pre = crashPre C Mr d lay ∧
       (d.H = [] → TailZeros lay →
         (∀ g, lay.segs.getLast? = some g →
           FileCrashedR g.om [(0, DFrac.own (1 : Qp).half, g.bs)] (fo g.ino)) →
@@ -270,7 +271,7 @@ theorem crashTo_start (C : WalCodec) (Mr : WalMarshal) (d : WalDur) (lay : WalLa
   have hpreS : S <+: f0.contents := hpre0
   have hSlen : S.length ≤ f0.contents.length := hpreS.length_le
   refine ⟨d', crashLay fo lay q S.length (crashTgtR C Mr d lay I) (crashPre C Mr d lay), ⟨Or.inr ⟨I, segStart lay.cuts (lay.first + q), walImgS_walImg himg,
-    hpur, rfl⟩, himg⟩, rfl, rfl, hent, ?abs, ?fit, rfl, rfl, rfl, ?lastbs, ?sub, ?inos, rfl, ?names, ?tz⟩
+    hpur, rfl⟩, himg⟩, rfl, rfl, hent, ?abs, ?fit, rfl, rfl, rfl, ?lastbs, ?sub, ?inos, rfl, ?names, rfl, ?tz⟩
   case abs =>
     constructor
     · -- names
@@ -612,7 +613,8 @@ def CrashGood (C : WalCodec) (Mr : WalMarshal) (jr : Ino) (s : AbsDiskState)
     ∀ lay, Ls !! dir = some lay → lay'.j = lay.j ∧ lay'.pg = [] ∧
       ∀ g ∈ lay'.segs, ∃ g1 ∈ lay.pg ++ lay.segs, g1.name = g.name ∧ g1.ino = g.ino) ∧
   (∀ d' lay', o = some (d', lay') → ∀ lay, Ls !! dir = some lay → d.H = [] → TailZeros lay →
-    TailZeros lay')
+    TailZeros lay') ∧
+  (∀ d' lay', o = some (d', lay') → ∀ lay, Ls !! dir = some lay → lay'.pre = lay.pre ∨ lay'.pre = d.H)
 
 theorem crashGood_exists (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino)
     (s : AbsDiskState) (Ls : GMap GoString WalLay) (cl : List Claim) (n : Nat) (m' : Tree)
@@ -636,34 +638,45 @@ theorem crashGood_exists (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino)
     (fun g hg hin => (hf g hg).2.1 (named_of_mem_walInos hin)) hw1G
   -- the layout whose `CrashTo` the crash gives: the full one, or the one before a pending cut's rename
   -- (with an empty history, the full one: there is one segment, no strict prefix to fall back to)
-  obtain ⟨lay0, ents0, habs0, hjr0, hnm0, hj0, hpre, hct0, htz0⟩ : ∃ lay0 ents0,
+  obtain ⟨lay0, ents0, habs0, hjr0, hnm0, hj0, hpre, hct0, htz0, hpr0⟩ : ∃ lay0 ents0,
       WalAbsD C Mr (walFullD d lay.pg lay) lay0 ents0 ∧
       lay0.jr = lay.jr ∧ lay0.nm = lay.nm ∧ lay0.j = lay.j ∧ lay0.segs <+: (unpurge lay.pg lay).segs ∧
       CrashTo C Mr (walFullD d lay.pg lay) lay0 m' (fun i => st'.fs.files !! i) ∧
-      (d.H = [] → TailZeros lay → TailZeros lay0) := by
+      (d.H = [] → TailZeros lay → TailZeros lay0) ∧ lay0.pre = lay.pre := by
     rcases hct with h | ⟨l0, hl0, h⟩
-    · exact ⟨unpurge lay.pg lay, _, habs, rfl, rfl, rfl, List.prefix_refl _, h, fun _ hZ => hZ⟩
+    · exact ⟨unpurge lay.pg lay, _, habs, rfl, rfl, rfl, List.prefix_refl _, h, fun _ hZ => hZ, rfl⟩
     · obtain ⟨⟨e0, ha0⟩, h1, h2, hj', h3⟩ := halt l0 hl0
-      refine ⟨l0, e0, ha0, h1, h2, hj', h3.1, h, fun hH _ => absurd h3.2 ?_⟩
+      refine ⟨l0, e0, ha0, h1, h2, hj', h3.1, h, fun hH _ => absurd h3.2.1 ?_, h3.2.2⟩
       have := (ha0.segs_of_nil hH).2.1
       have := (habs.segs_of_nil hH).2.1
       omega
   rcases crashTo_start C Mr (walFullD d lay.pg lay) lay0 _ m' (fun i => st'.fs.files !! i) habs0
     (fun g hg => (hf g (hpre.subset hg)).2.1) hct0 with ⟨hn, he⟩ | ⟨d', lay', hc, hjr', hnm', he, hrest⟩
   · refine ⟨none, ⟨Or.inl ⟨hn, rfl⟩, fun _ h => by cases h⟩, fun _ => ⟨nm, hin, ?_⟩,
-      fun _ _ h => (by cases h), fun _ _ h => (by cases h)⟩
+      fun _ _ h => (by cases h), fun _ _ h => (by cases h), fun _ _ h => (by cases h)⟩
     rw [← hjr, ← hnm, ← hjr0, ← hnm0]; exact he
   · refine ⟨some (d', { lay' with pg := [] }), ⟨hc.1, fun d1 h1 => by cases h1; exact hc.2⟩,
-      fun h => (by cases h), fun d1 l1 h => ?_, fun d1 l1 h lay1 hl1 hH hZ => ?tz⟩
+      fun h => (by cases h), fun d1 l1 h => ?_, fun d1 l1 h lay1 hl1 hH hZ => ?tz,
+      fun d1 l1 h lay1 hl1 => ?pre⟩
     case tz =>
       simp only [Option.some.injEq, Prod.mk.injEq] at h
       obtain ⟨rfl, rfl⟩ := h
       rw [hLs] at hl1; cases hl1
-      exact hrest.2.2.2.2.2.2.2.2.2.2 hH (htz0 hH hZ)
+      exact hrest.2.2.2.2.2.2.2.2.2.2.2 hH (htz0 hH hZ)
         (fun g hg => (hf g (hpre.subset (List.mem_of_getLast? hg))).1)
+    case pre =>
+      simp only [Option.some.injEq, Prod.mk.injEq] at h
+      obtain ⟨rfl, rfl⟩ := h
+      rw [hLs] at hl1; cases hl1
+      show lay'.pre = lay.pre ∨ lay'.pre = d.H
+      rw [hrest.2.2.2.2.2.2.2.2.2.2.1]
+      unfold crashPre
+      split
+      · exact Or.inl hpr0
+      · exact Or.inr rfl
     simp only [Option.some.injEq, Prod.mk.injEq] at h
     obtain ⟨rfl, rfl⟩ := h
-    obtain ⟨ha, hfit, h1, h2, h3, h4, hsub, h5, hj6, h6, -⟩ := hrest
+    obtain ⟨ha, hfit, h1, h2, h3, h4, hsub, h5, hj6, h6, -, -⟩ := hrest
     refine ⟨nm, hin, by rw [← hjr, ← hjr0, ← hjr'], by rw [← hnm, ← hnm0, ← hnm'],
       by rw [← hjr, ← hnm, ← hjr0, ← hnm0]; exact he, ha.setPg [], hfit,
       h1, h2, h3, h4, ⟨lay, hLs, hsub.trans (hpre.sublist.map _)⟩, fun g hg => ?_, fun lay1 hl1 => ?_⟩
@@ -748,8 +761,10 @@ theorem walCrash_pure (C : WalCodec) (_hC : C.Ok) (Mr : WalMarshal) (R : Roots) 
       (∀ dir lay, Ls' !! dir = some lay → ∀ g ∈ lay.segs, g.ino ∈ (segsAll Ls).map (·.ino) ∧
         ∃ f, st'.fs.files !! g.ino = some f ∧ g.om = initMeta f ∧ g.bs = f.contents.map durB) ∧
       (∀ dir lay', Ls' !! dir = some lay' → ∃ lay, Ls !! dir = some lay ∧ lay'.j = lay.j) ∧
+      (∀ dir d lay lay', s.wal !! dir = some d → Ls !! dir = some lay → Ls' !! dir = some lay' →
+        d.H = [] → TailZeros lay → TailZeros lay') ∧
       ∀ dir d lay lay', s.wal !! dir = some d → Ls !! dir = some lay → Ls' !! dir = some lay' →
-        d.H = [] → TailZeros lay → TailZeros lay' := by
+        lay'.pre = lay.pre ∨ lay'.pre = d.H := by
   classical
   let G := CrashGood C Mr jr s Ls m' st'
   let F : GoString → WalDur → Option (WalDur × WalLay) := fun dir d =>
@@ -798,13 +813,19 @@ theorem walCrash_pure (C : WalCodec) (_hC : C.Ok) (Mr : WalMarshal) (R : Roots) 
         simp only [Option.map_some, Option.some.injEq] at h
         exact ⟨d, p.1, rfl, by rw [hFd, ← h]⟩
   refine ⟨s', Ls', ⟨⟨rfl, rfl, fun dir d hd => ?_, fun dir hd => ?_⟩, fun dir d d' hd hd' => ?_⟩, rfl, ?_, ⟨?_, ?_, ?_, ?_, ?_, ?_⟩, ?_, ?_,
-    fun dir lay' h => ?_, ?tzc⟩
+    fun dir lay' h => ?_, ?tzc, ?prec⟩
   case tzc =>
     -- F-Z across the crash, for a WAL with an empty history
     intro dir d lay lay' hd hLs hLs' hH hZ
     obtain ⟨d0, d', hd0, hFd⟩ := hsomeL dir lay' hLs'
     rw [hd] at hd0; cases hd0
-    exact (hF dir d hd).2.2.2 d' lay' hFd lay hLs hH hZ
+    exact (hF dir d hd).2.2.2.1 d' lay' hFd lay hLs hH hZ
+  case prec =>
+    -- (TORN step 6) the next generation's pre-crash history: the layout's, or the history
+    intro dir d lay lay' hd hLs hLs'
+    obtain ⟨d0, d', hd0, hFd⟩ := hsomeL dir lay' hLs'
+    rw [hd] at hd0; cases hd0
+    exact (hF dir d hd).2.2.2.2 d' lay' hFd lay hLs
   rotate_right
   · -- each new layout's directory is an old layout's
     obtain ⟨d, d', hd, hFd⟩ := hsomeL dir lay' h
