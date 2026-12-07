@@ -25195,3 +25195,39 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
 - **Decision.** (a): coordinator-E #84 7469955283. Implemented on `hf0e-s3c/2026-12-07` (`2ee8177e9c`): `dbLeft`'s middle arm
   `bbolt.fileInitC i`; bbolt `initImgC` with `fileInitC_iff`, `initImgC_crash`; `DbKeep.dbGoodI blank m f` gains the arm
   `initImgC m f.contents` (internal). `nomention dbLeft` (all roots): only `bootstrap.wp_proof_dist`.
+## 2026-12-07: `v3rpc.leaseTTLOut` and `client.etcdLeaseTTLSpecMdW` drop the server's verdict on the returned keys, so `LeaseTimeToLive` has no auth-on entry a server meets (#84 part 2, TTL)
+
+- **Spec.** `v3rpc.LeaseServer.LeaseTimeToLive.spec`'s outcome `v3rpc.leaseTTLOut` (`v3rpc/InvLeaseRead.lean`) and the
+  in-process spec `client.etcdLeaseTTLSpecMdW` (`client/v3/LeaseSpecs.lean`), which the member's handler
+  (`etcdLeaseTTLHandlerOkMd`, `client/v3/LeaseReadServed.lean`) registers.
+- **Defect.** `EtcdServer.LeaseTimeToLive.spec`'s success arm, when `Keys` is asked, gives the second check of
+  `checkLeaseTimeToLiveKeys` over exactly the keys it returns: `leaseCheckFrom (srvTLSId s) E tok n (fun info => [∗list] k ∈
+  ks, auth.permVerdictFrom E.authMode n info k [] .read nil)`. `leaseTTLOut` keeps the keys' ownership and drops it, and
+  `etcdLeaseTTLSpecMdW` has no conjunct over `r.keys`. (So does `v3rpc.ttlAns`, the server's answer as `LeaseServer`'s
+  proof reads it: `ServerLeaseRead.lean` drops the check, "(F7 fork) … which `ttlAns` does not state".) The client's cross-machine axiom `Lease_TimeToLiveOn_dist` claims it
+  (its `kss` conjunct), so an auth-on entry built from today's `MdW` is too weak for the client side, and the entry stays
+  `etcdSvcRest`'s (the entry below).
+- **Evidence.** `Spec/.../etcdserver/EtcdServer__LeaseTimeToLive.lean` (the post's `w.Keys'` conjunct);
+  `Spec/.../examples/etcd/dist/LeaseTimeToLiveOnDist.lean` (the post's `leaseCheckD … [∗list] k ∈ kss, …`).
+- **Proposed change.** (T1) `leaseTTLOut`'s keys conjunct gains `(if v.Keys' then leaseCheckFrom (srvTLSId s) E tok n
+  (fun info => [∗list] k ∈ ks, auth.permVerdictFrom E.authMode n info k [] .read GoInterface.nil) else True)`, as the
+  server's post has it (the handler's own `ErrLeaseNotFound` reply has `ks = []`), and so does `ttlAns`'s
+  success arm (its keys conjunct becomes the server's post's, which `ServerLeaseRead` then passes on). (T2) `etcdLeaseTTLSpecMdW`'s reply
+  continuation gains `(if req.2 then leaseCheckFrom T E (auth.mdTokenOf md) n (fun info => [∗list] k ∈ r.keys,
+  auth.permVerdictFrom E.authMode n info k [] .read GoInterface.nil) else True) -∗`. Both claim more and are proved; their
+  reach is a `nomention` with polarity.
+- **Decision.** OK: coordinator-E #84 7469519748 (T1–T3 and the order; `nomention` with polarity, fresh review with a Go check of `checkLeaseTimeToLiveKeys`).
+
+## 2026-12-07: `etcdSvcOn`'s `LeaseTimeToLive` entry is the lawless axiom `etcdSvcRest`'s (#84 part 2, TTL)
+
+- **Spec.** `etcd_dist.etcdSvcOn` (`Proof/.../examples/etcd/dist/S2Interim.lean`) and the axiom `etcd_dist.etcdSvcRest`.
+- **Defect.** An auth-on view's `/etcdserverpb.Lease/LeaseTimeToLive` entry is `etcdSvcRest Γ mid`'s, an axiom with no
+  law, until the reply's keys were decided (#84 7441759406). Since #81 (b) (2026-12-05) `LeaseTTLRespM.keys` and
+  `leaseTTLRespTree` carry them (K-a2; grpc lead 14, #81 7469468993: nothing in flight), so the axiom is no longer needed.
+- **Proposed change.** (T3) A heap-free entry `authon.etcdLeaseTTLSpecVOn Γ mid` (`dist/SvcOnDefs.lean`): T2 at the view's
+  names (`.on (Γ.au mid)`, the lessor `Γ.ls mid`, `leaseCheckV`), without the TTL row's `R` (not heap-free; the client
+  axiom claims nothing of TTL). Its `_M` lemma (member side, under `memberWV`) and `_D` lemma (to `Lease_TimeToLiveOn_dist`'s
+  post), as AO2's for `LeaseLeases`. `etcdSvcOn`'s row becomes `some (.unary ⟨leaseTTLReqWire, leaseTTLRespWire,
+  authon.etcdLeaseTTLSpecVOn Γ mid, false⟩)`, and the axiom `etcdSvcRest` is deleted (−1). `Serve_dist` then claims the new
+  entry: a fresh non-author review with a Go check of the keys verdict.
+- **Decision.** OK: coordinator-E #84 7469519748 (T1–T3 and the order; `nomention` with polarity, fresh review with a Go check of `checkLeaseTimeToLiveKeys`).
