@@ -143,13 +143,12 @@ theorem walInvBody_pendStop (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : I
     HDK, %HAt, Hnms, %Hbd⟩
   unfold walTailsRes
   icases Htl with ⟨%T, HTa, %HTo, %HTi, HTm, HL⟩
-  ihave Hk : walTailKeyL (W := W) dir γ (some (k, true)) $$ [Hk]
+  icases walLentTokB_openT $$ Hk with ⟨%t0, Hk⟩
+  ihave Hk : walTailKeyL (W := W) dir γ (some (k, true, t0)) $$ [Hk]
   · rw [walTailKeyL_some]; iexact Hk
-  icases walTailKeyL_lookup T Ls dir γ (some (k, true)) $$ HTa HL Hk with ⟨%HTk, HTa, HL, Hk⟩
+  icases walTailKeyL_lookup T Ls dir γ (some (k, true, t0)) $$ HTa HL Hk with ⟨%HTk, HTa, HL, Hk⟩
   ihave Hk : walPendTok (W := W) dir γ k $$ [Hk]
-  · rw [show walPendTok (W := W) dir γ k = walTailKeyL (W := W) dir γ (some (k, true)) from
-      (walTailKeyL_some dir γ k true).symm]
-    iexact Hk
+  · rw [walTailKeyL_some]; iapply walLentTokT_forget $$ Hk
   obtain ⟨HT, hlent, -⟩ := HTk
   icases (BigSepM.bigSepM_lookup_acc (Φ := fun (dir : GoString) (γ : GName) =>
     iprop(∃ (d : WalDur) (lay : WalLay) (g : SegG),
@@ -182,7 +181,7 @@ theorem walInvBody_pendStop (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : I
   subst hbb
   have hex : SegExact g0 := ⟨by rw [hlo, hmet.1], by rw [hhi, hmet.1]⟩
   have hTL := (habs.last g0 hg).1 hex
-  obtain ⟨-, la, hla, hlk, hZR⟩ := hlent k true rfl
+  obtain ⟨-, la, hla, hlk, hZR⟩ := hlent k true t0 rfl
   rw [hl] at hla; cases hla
   simp only at hlk
   have hZR : TailZeros lay ∨ RepOld lay := hZR rfl
@@ -302,7 +301,6 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.ZeroToEnd.wp_specWalTail (Mr : Wa
       (fun d h1 h2 => by rw [hS, ← h1, ← h2]; rfl) hnt
     $$ Hinv Hnc Hk Hv Hm Hb with ⟨⟨%t, %hkP, Hk⟩, Hnc, Hv, Hm, Hb⟩
   obtain ⟨hk, hPS⟩ := hkP
-  ihave Hk := walLentTokT_forget (W := W) _ _ _ _ _ $$ Hk
   iframe Hnc
   imodintro
   iapply Fs.wp_osMeta_size _ _ rfl i _ m $$ Hm
@@ -311,23 +309,23 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.ZeroToEnd.wp_specWalTail (Mr : Wa
   have hT : (W64 (o0 : Int)).toNat = o0 := by word
   have hI : 0 ≤ (W64 (o0 : Int)).toInt := by word
   icases (osBytes_takeDrop i _ bs o0 (by omega)).1 $$ Hb with ⟨Hbt, Hbd⟩
-  ihave #Hts : os.truncSup (growTie (W := W) dir γ k H md cuts o0 i) i (W64 (o0 : Int)).toNat
+  ihave #Hts : os.truncSup (growTie (W := W) dir γ k t H md cuts o0 i) i (W64 (o0 : Int)).toNat
       (fun m => LoWr m o0) $$ []
   · rw [hT]; unfold growTie
-    iapply walTail_truncSup Mr R jr r dir γ (some (k, false)) H md cuts o0 i
-      hS (fun _ h => by cases h) $$ Hinv
-  ihave #Hgs : os.truncSup (growTie (W := W) dir γ k H md cuts o0 i) i m.size
+    iapply walTail_truncSup Mr R jr r dir γ (some (k, false, t)) H md cuts o0 i
+      hS (fun _ _ h => by cases h) $$ Hinv
+  ihave #Hgs : os.truncSup (growTie (W := W) dir γ k t H md cuts o0 i) i m.size
       (fun m' => m'.lo ≤ o0 ∧ m'.size ≤ m.size) $$ []
-  · iapply walTail_truncSupG Mr R jr r dir γ k H md cuts o0 i m.size (by omega) hS $$ Hinv
-  ihave #Hfs : fallocSup (growTie (W := W) dir γ k H md cuts o0 i) i m.size
+  · iapply walTail_truncSupG Mr R jr r dir γ k t H md cuts o0 i m.size (by omega) hS $$ Hinv
+  ihave #Hfs : fallocSup (growTie (W := W) dir γ k t H md cuts o0 i) i m.size
       (fun m' => m'.lo ≤ o0 ∧ m'.size ≤ m.size) $$ []
-  · iapply walTail_fallocSup Mr R jr r dir γ k H md cuts o0 i m.size (by omega) hS $$ Hinv
-  ihave HK : growTie (W := W) dir γ k H md cuts o0 i $$ [Hk Hv]
+  · iapply walTail_fallocSup Mr R jr r dir γ k t H md cuts o0 i m.size (by omega) hS $$ Hinv
+  ihave HK : growTie (W := W) dir γ k t H md cuts o0 i $$ [Hk Hv]
   · unfold growTie; rw [walTailKeyL_some]; iframe
   ihave Hbd : osBytes i (W64 (o0 : Int)).toNat (DFrac.own (1 : Qp).half) (bs.drop o0) $$ [Hbd]
   · iapply (osBytes_off_eq hT.symm) $$ Hbd
   wp_apply wp_zte f fd name (DFrac.own 1) (DFrac.own 1) ⟨i, rd, true, lo, lk⟩ m (W64 (o0 : Int)) (bs.drop o0)
-      (growTie (W := W) dir γ k H md cuts o0 i) (fun m => LoWr m o0)
+      (growTie (W := W) dir γ k t H md cuts o0 i) (fun m => LoWr m o0)
       (fun m' => m'.lo ≤ o0 ∧ m'.size ≤ m.size)
       hfd rfl hmaps hI (by rw [hT]; omega) hmx' (by rw [List.length_drop, hT]; omega) hlw
       (fun m' h h' => ⟨.inr (by rw [hT] at h; omega), by rw [hT] at h; omega, h'⟩)
@@ -352,7 +350,7 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.ZeroToEnd.wp_specWalTail (Mr : Wa
     isplitl [Hfd Hlkt]
     · iexists rd, lo, lk; iframe
     isplitl [Hk]
-    · rw [← walTailKeyL_some]; iexact Hk
+    · rw [walTailKeyL_some]; iapply walLentTokT_forget $$ Hk
     iexists m', bs.take o0 ++ zs.map (fun c => ((0 : w8), c))
     iframe Hm'
     isplitl [Hbt Hz]
@@ -390,14 +388,9 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.ZeroToEnd.wp_specWalTail (Mr : Wa
     · iexists rd, lo, lk; iframe
     isplitl [Hoff]
     · iexists o'; iexact Hoff
-    ihave Hk : walLentTokB (W := W) dir γ k false $$ [Hk]
+    ihave Hk : walLentTokT (W := W) dir γ k false t $$ [Hk]
     · rw [← walTailKeyL_some]; iexact Hk
-    icases walLentTokB_openT $$ Hk with ⟨%t', Hk⟩
-    -- TORN WIP: the lent token's target is the one `walInv_pendStop` read (its fragment unchanged across
-    -- `ZeroToEnd`'s steps), but `growTie`'s `walTailKeyL` hides it (`notes/torn-wal.md`)
-    have ht' : t' = t := sorry -- TORN WIP
-    subst ht'
-    iexists t'
+    iexists t
     iframe Hk
     iexists m', bs.take o0 ++ ys
     iframe Hm'

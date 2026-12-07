@@ -231,47 +231,47 @@ theorem tailPend_iff_repOld {lay : WalLay} : TailPend lay ↔ RepOld lay := Iff.
 (`none`); F-Z or `TailPend` lent (`some (k, false)`: by the key's holder, or a pending tail whose reader
 stopped at `wr`, `walLentRes_pendStop`; `wal-tc17`, finding B); `TailZ0` registered, not yet zeroed
 (`some (k, true)`), with F-Z or `RepOld` (the lent registry's, `LentOk`). -/
-def TailZK : Option (Nat × Bool) → WalLay → Prop
-  | some (_, true), lay => TailZ0 lay ∧ (TailZeros lay ∨ RepOld lay)
-  | some (_, false), lay => TailZeros lay ∨ TailPend lay
+def TailZK : Option (Nat × Bool × List WalEnc.WalRec) → WalLay → Prop
+  | some (_, true, _), lay => TailZ0 lay ∧ (TailZeros lay ∨ RepOld lay)
+  | some (_, false, _), lay => TailZeros lay ∨ TailPend lay
   | none, lay => TailZeros lay
 
-theorem TailZK.zeros {ok : Option (Nat × Bool)} {lay : WalLay} (hok : ∀ k p, ok ≠ some (k, p))
+theorem TailZK.zeros {ok : Option (Nat × Bool × List WalEnc.WalRec)} {lay : WalLay} (hok : ∀ k p t, ok ≠ some (k, p, t))
     (h : TailZK ok lay) : TailZeros lay := by
-  rcases ok with _ | ⟨k, p⟩
+  rcases ok with _ | ⟨k, p, t⟩
   · exact h
-  · exact absurd rfl (hok k p)
+  · exact absurd rfl (hok k p t)
 
 /-- F-Z or `TailPend`, unless registered, not yet zeroed. -/
-theorem TailZK.zp {ok : Option (Nat × Bool)} {lay : WalLay} (hok : ∀ k, ok ≠ some (k, true))
+theorem TailZK.zp {ok : Option (Nat × Bool × List WalEnc.WalRec)} {lay : WalLay} (hok : ∀ k t, ok ≠ some (k, true, t))
     (h : TailZK ok lay) : TailZeros lay ∨ TailPend lay := by
-  rcases ok with _ | ⟨k, _ | _⟩
+  rcases ok with _ | ⟨k, _ | _, t⟩
   · exact Or.inl h
   · exact h
-  · exact absurd rfl (hok k)
+  · exact absurd rfl (hok k t)
 
 /-- **What a step of a tail registered, not yet zeroed, keeps** (the lent registry's `LentOk`; the W7-W12
 log, thirteenth session): F-Z or `RepOld`; for a lent one (kind `false`), F-Z or `TailPend` (which is
 `RepOld`, P6 item 2: a lent tail's step must keep it, as a registered one's); nothing for the key. -/
-def TailRK : Option (Nat × Bool) → WalLay → Prop
-  | some (_, true), lay => TailZeros lay ∨ RepOld lay
-  | some (_, false), lay => TailZeros lay ∨ TailPend lay
+def TailRK : Option (Nat × Bool × List WalEnc.WalRec) → WalLay → Prop
+  | some (_, true, _), lay => TailZeros lay ∨ RepOld lay
+  | some (_, false, _), lay => TailZeros lay ∨ TailPend lay
   | none, _ => True
 
-theorem TailZK.rk {ok : Option (Nat × Bool)} {lay : WalLay} (h : TailZK ok lay) : TailRK ok lay := by
-  rcases ok with _ | ⟨k, _ | _⟩
+theorem TailZK.rk {ok : Option (Nat × Bool × List WalEnc.WalRec)} {lay : WalLay} (h : TailZK ok lay) : TailRK ok lay := by
+  rcases ok with _ | ⟨k, _ | _, t⟩
   · trivial
   · exact h
   · exact h.2
 
-theorem TailRK.of_ne {ok : Option (Nat × Bool)} {lay : WalLay} (h : ∀ k p, ok ≠ some (k, p)) :
+theorem TailRK.of_ne {ok : Option (Nat × Bool × List WalEnc.WalRec)} {lay : WalLay} (h : ∀ k p t, ok ≠ some (k, p, t)) :
     TailRK ok lay := by
-  rcases ok with _ | ⟨k, p⟩
+  rcases ok with _ | ⟨k, p, t⟩
   · trivial
-  · exact absurd rfl (h k p)
+  · exact absurd rfl (h k p t)
 
-theorem TailZK.z0 {ok : Option (Nat × Bool)} {lay : WalLay} (h : TailZK ok lay) : TailZ0 lay := by
-  rcases ok with _ | ⟨k, _ | _⟩
+theorem TailZK.z0 {ok : Option (Nat × Bool × List WalEnc.WalRec)} {lay : WalLay} (h : TailZK ok lay) : TailZ0 lay := by
+  rcases ok with _ | ⟨k, _ | _, t⟩
   · exact Or.inl h
   · exact h.elim Or.inl TailZ0.of_pend
   · exact h.1
@@ -1805,18 +1805,18 @@ theorem walLentRes_lookup (T : GMap GoString GName) (Ls : GMap GoString WalLay) 
 tail is lent, not registered, not yet zeroed, so `LentOk` asks nothing of `RepOld`), as a wand for the
 layout chosen later (`walInvBody_tailW`'s continuation). -/
 theorem walLentRes_insert_sameL (T : GMap GoString GName) (Ls : GMap GoString WalLay) (dir : GoString)
-    (γ : GName) (k : Nat) (lay : WalLay) (hl : Ls !! dir = some lay) :
-    ⊢ walLentTokB (W := W) dir γ k false -∗ walLentRes (W := W) T Ls tt -∗
-      walLentTokB (W := W) dir γ k false ∗
+    (γ : GName) (k : Nat) (t : List WalEnc.WalRec) (lay : WalLay) (hl : Ls !! dir = some lay) :
+    ⊢ walLentTokT (W := W) dir γ k false t -∗ walLentRes (W := W) T Ls tt -∗
+      walLentTokT (W := W) dir γ k false t ∗
         ∀ lay' : WalLay, ⌜lay'.old.length = lay.old.length ∧ (TailZeros lay → TailZeros lay') ∧
           (TailPend lay → TailZeros lay' ∨ TailPend lay') ∧ (T !! dir = none → TailZ0 lay → TailZ0 lay') ∧
           lay'.tgt = lay.tgt⌝ -∗
           walLentRes (W := W) T (<[dir := lay']> Ls) tt := by
   unfold walLentRes
   iintro Hl ⟨%M, Ha, %HZ, %HI, Htr, Hm⟩
-  icases walLentTokB_open $$ Hl with ⟨%b, %t, Hl⟩
+  icases walLentTokT_open $$ Hl with ⟨%b, Hl⟩
   icases walLentTok_lookup M dir γ k false b t $$ Ha Hl with %hM
-  ihave Hl := walLentTokB_close (W := W) _ _ _ _ b t $$ Hl
+  ihave Hl := walLentTokT_close (W := W) _ _ _ _ b t $$ Hl
   iframe Hl
   iintro %lay' %hp
   obtain ⟨ho, hz, hp, hz0, ht⟩ := hp
@@ -2101,16 +2101,14 @@ theorem walLentRes_tt_lent (dir : GoString) (γ : GName) (k : Nat) (hT : T !! di
 /-- **The torn directories' predicate changed at a registered directory lent with kind `true`, by its raw
 token** (`Repair`'s truncate, `walInvBody_tailW`): the directory is torn only if the bit `b` is set
 (`TornReg`; design §34.2 item 2). -/
-theorem walLentRes_tt_lentB (dir : GoString) (γ : GName) (k : Nat) (b : Bool) (hT : T !! dir ≠ none)
+theorem walLentRes_tt_lentB (dir : GoString) (γ : GName) (k : Nat) (b : Bool) (t : List WalEnc.WalRec) (hT : T !! dir ≠ none)
     (tt' : Bool → GoString → Prop) (h : ∀ d, d ≠ dir → tt true d → tt' true d)
     (hd : b = true → tt true dir → tt' true dir) (hc : ∀ d, tt false d → tt' false d := by intro d h; exact h) :
-    ⊢ walLentTokBB (W := W) dir γ k true b -∗ walLentRes (W := W) T Ls tt -∗
-      walLentTokBB (W := W) dir γ k true b ∗ walLentRes (W := W) T Ls tt' := by
+    ⊢ walLentTokBT (W := W) dir γ k true b t -∗ walLentRes (W := W) T Ls tt -∗
+      walLentTokBT (W := W) dir γ k true b t ∗ walLentRes (W := W) T Ls tt' := by
   unfold walLentRes
   iintro Hl ⟨%M, Ha, %HZ, %HI, Htr, Hm⟩
-  icases walLentTokBB_open $$ Hl with ⟨%t, Hl⟩
   icases walLentTok_lookup M dir γ k true b t $$ Ha Hl with %hM
-  ihave Hl := walLentTokBB_close (W := W) _ _ _ _ b t $$ Hl
   iframe Hl
   iexists M
   iframe Ha Hm

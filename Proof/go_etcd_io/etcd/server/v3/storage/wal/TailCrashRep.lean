@@ -1428,7 +1428,7 @@ the W7-W12 log, thirteenth session): F-Z by the key; F-Z or `RepOld` (= `TailPen
 truncate's zeros lie past the stream). -/
 theorem rzStart_pureK {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {R : Roots} {jr : Ino}
     {s : AbsDiskState} {Ls : GMap GoString WalLay} {cl : List Claim} {n : Nat} {dir : GoString}
-    {d : WalDur} {lay : WalLay} {pre : List SegG} {g0 : SegG} {k : Nat} {ok : Option (Nat × Bool)}
+    {d : WalDur} {lay : WalLay} {pre : List SegG} {g0 : SegG} {k : Nat} {ok : Option (Nat × Bool × List WalEnc.WalRec)}
     (hW : WalsOk C Mr R jr s Ls cl n) (hd : s.wal !! dir = some d) (hl : Ls !! dir = some lay)
     (hs : lay.segs = pre ++ [g0]) (habs : ∃ ents, WalAbsD C Mr d lay ents)
     (hcut : g0.om.cut = none) (hZ : TailZK ok lay)
@@ -1457,7 +1457,7 @@ theorem rzStart_pureK {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {R : Roots} {
       obtain ⟨-, -, -, hwb, -⟩ := habs.lastWin g0 (by rw [hs]; simp)
       obtain ⟨hXl, hXc⟩ := segBytesX_rzSeg (tg := lay.wr) hk (by omega) hsz.symm (by omega) htcz.1
       exact Or.inr (repOld_rzCands hs rfl hR hXl hXc)
-  rcases ok with _ | ⟨kk, _ | _⟩
+  rcases ok with _ | ⟨kk, _ | _, tx⟩
   · exact ⟨(rzStart_pure hC hW hd hl hs habs hcut hZ hB hk htcz hlo (Nat.le_of_eq hS)).1,
       (rzStart_pure hC hW hd hl hs habs hcut hZ hB hk htcz hlo (Nat.le_of_eq hS)).2, trivial⟩
   · exact hRK hS (hZ : TailZeros lay ∨ TailPend lay)
