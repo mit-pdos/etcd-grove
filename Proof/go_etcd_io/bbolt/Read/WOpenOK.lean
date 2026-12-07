@@ -314,6 +314,35 @@ theorem leaf_live (p : w64) (hI : posI X B p) (ws : List WEntry)
     obtain ⟨i, -, rfl⟩ := List.mem_map.1 hw
     unfold pageW; split <;> simp
 
+/-- Every value of a leaf of a searchable bucket is the ledger's (R6: given its name clause). -/
+theorem leaf_srcAt (g : GName) (hg : loansAt g X.t.bs) (p : w64) (hI : posI X B p)
+    (ws : List WEntry) (hL : ltree X bl p = some (true, ws)) (w : WEntry) (hw : w ∈ ws) :
+    srcAt g w.vs := by
+  rcases hI with ⟨l, rn, hres, hrn⟩ | ⟨h0, hrn, rfl⟩ | ⟨hi, ht, hnm, -, -⟩
+  · rw [ltree_node X bl B p l rn hB hres hrn] at hL
+    simp only [Option.some.injEq, Prod.mk.injEq] at hL
+    obtain ⟨-, rfl⟩ := hL
+    exact hg bl B l rn hB hrn w hw
+  · have hres : resolve B (W64 0) = none := by simp [resolve, h0, hrn]
+    have hwp : wpageAt X.v B (W64 0) = some (B.bv.page', B.ipg) := by simp [wpageAt, h0]
+    rw [ltree_page X bl B _ _ _ hB hres hwp] at hL
+    simp only [Option.some.injEq, Prod.mk.injEq] at hL
+    obtain ⟨-, rfl⟩ := hL
+    unfold pageWs at hw
+    obtain ⟨i, -, rfl⟩ := List.mem_map.1 hw
+    unfold pageW; split <;> simp [srcAt]
+  · have hres : resolve B p = none := by
+      rw [resolve_tree B p hi]
+      have := hnm p.toNat (by obtain ⟨pg, hpg, -⟩ := treeWF_page ht; exact treeHas.root _ pg hpg)
+      rwa [LR.w64_toNat_eq] at this
+    obtain ⟨-, pg, hpg, hwp, -⟩ := posOK_tree_page X B p hi ht hnm
+    rw [ltree_page X bl B _ _ _ hB hres hwp] at hL
+    simp only [Option.some.injEq, Prod.mk.injEq] at hL
+    obtain ⟨-, rfl⟩ := hL
+    unfold pageWs at hw
+    obtain ⟨i, -, rfl⟩ := List.mem_map.1 hw
+    unfold pageW; split <;> simp [srcAt]
+
 /-- A live source stays live as `seek` returns it (`leafSrc`). -/
 theorem leafSrc_live (s : Src) (hs : s ≠ Src.stale) : leafSrc X bl s ≠ Src.stale := by
   have hc := bktC X bl B hB hb
@@ -321,6 +350,24 @@ theorem leafSrc_live (s : Src) (hs : s ≠ Src.stale) : leafSrc X bl s ≠ Src.s
   split
   · rename_i h
     rcases (hc.1 h.1 h.2).2.1 with ⟨e, -⟩ | ⟨e, -⟩ <;> rw [e] <;> intro h' <;> cases h'
+  · exact hs
+
+/-- A key's leaf source is live (R6: keys are never lent). -/
+theorem leafSrc_live' (s : Src) (hs : s.live) : (leafSrc X bl s).live := by
+  have hc := bktC X bl B hB hb
+  unfold leafSrc; rw [hB]; simp only
+  split
+  · rename_i h
+    rcases (hc.1 h.1 h.2).2.1 with ⟨e, -⟩ | ⟨e, -⟩ <;> rw [e] <;> simp [Src.live]
+  · exact hs
+
+/-- A value's leaf source keeps the ledger's name clause. -/
+theorem leafSrc_srcAt (g : GName) (s : Src) (hs : srcAt g s) : srcAt g (leafSrc X bl s) := by
+  have hc := bktC X bl B hB hb
+  unfold leafSrc; rw [hB]; simp only
+  split
+  · rename_i h
+    rcases (hc.1 h.1 h.2).2.1 with ⟨e, -⟩ | ⟨e, -⟩ <;> rw [e] <;> simp [srcAt]
   · exact hs
 
 /-- The leaf at the end of a logical stack. -/

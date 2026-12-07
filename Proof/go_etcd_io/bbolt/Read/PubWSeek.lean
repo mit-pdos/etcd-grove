@@ -172,6 +172,9 @@ theorem Cursor.Seek.wp_writerW [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
         (E ++ [e]) (hlt_iff.2 hlt)
       refine h.trans ?_
       rw [← hents, hli, List.getElem?_map, hw]; rfl
+    icases wtxWQ_loansAt _ _ _ _ _ _ $$ Hw with ⟨Hw, %Hla⟩
+    have hlg := WOpen.leafSrc_srcAt X b C hC hloc r.n.loan _
+      (WOpen.leaf_srcAt X b C hC hloc r.n.loan Hla pl hI ws hL w hwm')
     ihave #Hkv : wEntKV S.isRoot X.v (wEs X S) (seekIdx (wEs X S) kb) k vl w.flags r.n.loan $$ []
     · unfold wEntKV; rw [hget]
       cases hS : S.isRoot
@@ -180,16 +183,17 @@ theorem Cursor.Seek.wp_writerW [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
         isplitr
         · ipureintro; exact ⟨Hkn, hfl⟩
         isplitl
-        · iapply WKVs.srcOwn_ent X.v k _ w.key (WOpen.leafSrc_live X b C hC hloc _ hlks) $$ Hks
-        · iapply WKVs.srcOwn_ent X.v vl _ w.value (WOpen.leafSrc_live X b C hC hloc _ hlvs) $$ Hvs
+        · iapply WKVs.srcOwn_ent X.v k _ w.key (WOpen.leafSrc_live' X b C hC hloc _ hlks) $$ Hks
+        · iapply WKVs.srcOwn_entV r.n.loan X.v vl _ w.value (WOpen.leafSrc_live X b C hC hloc _ hlvs) hlg $$ Hvs
       · simp only [Bool.cond_true]
         rw [hS] at hfl
         isplitr
         · ipureintro; exact ⟨Hkn, hfl⟩
         isplitl
-        · iapply WKVs.srcOwn_ent X.v k _ w.key (WOpen.leafSrc_live X b C hC hloc _ hlks) $$ Hks
+        · iapply WKVs.srcOwn_ent X.v k _ w.key (WOpen.leafSrc_live' X b C hC hloc _ hlks) $$ Hks
         · ipureintro; trivial
-    ihave #Hca := wEntKV_curAt S.isRoot γ tx r X (wEs X S) (seekIdx (wEs X S) kb) k vl w.flags $$ [Hkv]
+    icases wtxWQ_rw' _ _ _ _ _ _ $$ Hw with ⟨Hw, %Hrwr⟩
+    ihave #Hca := wEntKV_curAt S.isRoot γ tx r X (wEs X S) (seekIdx (wEs X S) kb) k vl w.flags Hrwr $$ [Hkv]
     · iframe #
     wp_auto
     rw [decide_eq_false Hkn]
@@ -237,7 +241,8 @@ theorem Cursor.Seek.wp_writerW [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
       as %k2 %vl2 %fl2 ⟨%stk3, %els3, %nl3, Hw, Hc, Hs, Hcap, #Hown3, %Hpost, #Hkv2⟩
     · iframe; iframe #
     rw [hto] at Hpost ⊢
-    ihave #Hca := wEntKV_curAt S.isRoot γ tx r X (wEs X S) (seekIdx (wEs X S) kb) k2 vl2 fl2 $$ [Hkv2]
+    icases wtxWQ_rw' _ _ _ _ _ _ $$ Hw with ⟨Hw, %Hrwr⟩
+    ihave #Hca := wEntKV_curAt S.isRoot γ tx r X (wEs X S) (seekIdx (wEs X S) kb) k2 vl2 fl2 Hrwr $$ [Hkv2]
     · iframe #
     have hcp : wCurAt S.isRoot nl3 X.v (wEs X S) b rt C.ipg els3
         (some (seekIdx (wEs X S) kb)) := by

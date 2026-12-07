@@ -208,7 +208,7 @@ theorem Bucket.Bucket_w.wp_proof
       have hwm : w ∈ ws := List.mem_of_getElem? hw
       obtain ⟨hlk, hlv⟩ := WOpen.leaf_live X bl B hB hloc p hI ws hL w hwm
       icases wtxW_keyR_src_acc K tx r m X name kr nb k _ w.key
-        (WOpen.leafSrc_live X bl B hB hloc _ hlk) $$ [Hw Hn] with ⟨%d1, %d2, Hnm, Hkk, Hback⟩
+        (WOpen.leafSrc_live' X bl B hB hloc _ hlk) $$ [Hw Hn] with ⟨%d1, %d2, Hnm, Hkk, Hback⟩
       · iframe; iframe #
       wp_apply hEq name k d1 d2 nb w.key $$ [Hnm Hkk] as ⟨Hnm, Hkk⟩
       · iframe
@@ -253,7 +253,8 @@ theorem Bucket.Bucket_w.wp_proof
           icases wtxW_heapOK' K tx r m X $$ Hw with ⟨Hw, %Hok⟩
           have htxB : B.bv.tx' = tx := (Hok.2.2.1 bl B hB).1
           wp_auto
-          wp_apply hopen K tx r m X bl B vl w.vs w.value hB hwr hlv h16 hinl $$ [Hw]
+          wp_apply hopen K tx r m X bl B vl w.vs w.value hB hwr
+            (by rcases hvs' with h | h <;> rw [h] <;> simp [Src.live]) h16 hinl $$ [Hw]
             as %c ⟨%C, Hw, Hco, Hfill, %Hcr⟩
           · iframe; iframe #
           obtain ⟨hcn, hrec⟩ := Hcr

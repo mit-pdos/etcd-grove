@@ -304,12 +304,31 @@ theorem wrCur_open (B : BNs) (N : Namespace) (tx c : Loc) (q : Qp) (T : TxView)
   iframe #
   ipureintro; exact Hpos'
 
+/-- A writer's registration is writable. -/
+theorem wtxWQ_rw' (K : BC) (tx : Loc) (r : TxReg) (m : Bool) (q : Qp) (X : WX) :
+    wtxWQ (GF := GF) K tx r m q X ⊢ wtxWQ K tx r m q X ∗ ⌜r.rw = true⌝ := by
+  unfold wtxWQ wtxCoreQ
+  iintro ⟨⟨Hpkg, Hcore, %Hr, Hrest⟩, Hcells, Hmap⟩
+  iframe
+  isplitr
+  · ipureintro; exact Hr
+  ipureintro; exact Hr.2.1
+
+/-- A writer's records' loans are its ledger's. -/
+theorem wtxWQ_loansAt (K : BC) (tx : Loc) (r : TxReg) (m : Bool) (q : Qp) (X : WX) :
+    wtxWQ (GF := GF) K tx r m q X ⊢ wtxWQ K tx r m q X ∗ ⌜loansAt r.n.loan X.t.bs⌝ := by
+  unfold wtxWQ wtxCoreQ
+  iintro ⟨⟨Hpkg, Hcore, Hr, Hreg, Hh, Hfills, Hbk, Hnl, Hdb, Hview, Hst, Hln⟩, Hcells, Hmap⟩
+  icases loanL_loansAt r.n.loan q X.t.bs $$ Hln with ⟨%h, Hln⟩
+  iframe
+  ipureintro; exact h
+
 /-- **A writer cursor move's result as the public `curAt`**: the entry at `i` with its bytes'
 sources (persistent bytes, or the writer's view) is `curAt`'s, the value Go's (`nil` when the flags
 are a bucket's: a root cursor's entries, whose values are empty). -/
 theorem wEntKV_curAt (md : Bool) (γ : BoltName) (tx : Loc) (r : TxReg) (X : WX) (es : List BoltEnt)
-    (i : Nat) (k vl : GoSlice) (fl : w32) :
-    ⌜r.rw = true⌝ ∗ reg tx (bnsOf γ.gs γ.lvl) r ∗ viewOf r X.v ∗
+    (i : Nat) (k vl : GoSlice) (fl : w32) (hrw : r.rw = true) :
+    reg tx (bnsOf γ.gs γ.lvl) r ∗ viewOf r X.v ∗
       wEntKV (GF := GF) md X.v es i k vl fl r.n.loan ⊢
       curAt tx γ es i k (if fl &&& W32 1 = W32 0 then vl else slice.nil) := by
   unfold curAt wEntKV txBytes txBytesDef
@@ -318,7 +337,7 @@ theorem wEntKV_curAt (md : Bool) (γ : BoltName) (tx : Loc) (r : TxReg) (X : WX)
     simp only
     cases md
     · simp only [Bool.cond_false]
-      iintro ⟨%hrw, #Hreg, #Hvo, ⟨%Hk, #Hks, #Hvs⟩⟩
+      iintro ⟨#Hreg, #Hvo, ⟨%Hk, #Hks, #Hvs⟩⟩
       have h0 : fl &&& W32 1 = W32 0 := by
         have := Hk.2; unfold isBktFlag at this; exact Classical.not_not.1 this
       rw [if_pos h0]
@@ -333,7 +352,7 @@ theorem wEntKV_curAt (md : Bool) (γ : BoltName) (tx : Loc) (r : TxReg) (X : WX)
         · iright; ileft; iexists r, X.v; iframe #; ipureintro; exact H
         · iright; iright; iexists r, j, dv; iframe #; ipureintro; exact hrw
     · simp only [Bool.cond_true]
-      iintro ⟨%hrw, #Hreg, #Hvo, ⟨%Hk, #Hks, %Hv⟩⟩
+      iintro ⟨#Hreg, #Hvo, ⟨%Hk, #Hks, %Hv⟩⟩
       have h1 : ¬ fl &&& W32 1 = W32 0 := Hk.2
       rw [if_neg h1, Hv]
       isplitr
@@ -345,7 +364,7 @@ theorem wEntKV_curAt (md : Bool) (γ : BoltName) (tx : Loc) (r : TxReg) (X : WX)
       · ileft; iapply (ownSlice_nil (V := w8) (GF := GF) DFrac.discard)
   | none =>
     simp only
-    iintro ⟨-, -, -, %Hn⟩
+    iintro ⟨-, -, %Hn⟩
     obtain ⟨h1, h2, h3⟩ := Hn
     rw [if_pos (by rw [h3]; rfl)]
     ipureintro; exact ⟨h1, h2⟩
