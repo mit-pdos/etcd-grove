@@ -70,8 +70,7 @@ theorem cacheNote.wp_proof (wp_Sprintf : fmt.Sprintf.spec (GF := GF) (hG := hG))
       · (try wp_auto)
         rw [hy]
         (try wp_auto)
-        cases hF : y.Found'
-        all_goals (try simp only [Bool.false_eq_true, ↓reduceIte])
+        wp_if_destruct
         all_goals (try wp_auto)
         all_goals (
           ihave HJ : (∃ (k : Nat) (pv : Operation) (nov' : w64),

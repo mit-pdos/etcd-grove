@@ -70,7 +70,8 @@ theorem Server.wp_proof
   isplit
   · -- the operation
     iapply opMaybe_svcOp
-    unfold opMaybe
+    iapply opMaybe_ofValues
+    unfold opMaybeV
     iintro %sys %i %Φ
     iintro !> %Φr ⟨Htok, HL, -⟩ HΦr
     ihave HL : lin (Gg := hG.goose_globalGS) (cR γs) i Φ $$ [HL]
@@ -89,13 +90,13 @@ theorem Server.wp_proof
       unfold syncInv
       iinv Hsync' with >Hi Hclose
       icases Hi with ⟨%n, Hg, Hcs⟩
-      ihave HL := lin_linF (Gg := hG.goose_globalGS) (cR γs) i Φ $$ HL
-      unfold linF
+      ihave HL := lin_linFD (Gg := hG.goose_globalGS) (cR γs) i Φ $$ HL
+      unfold linFD
       have hE : (cR (GF := GF) γs).Eop = ↑syncN := rfl
       rw [hE]
       imod HL with ⟨%st, Hst, Hk⟩
       have hs0 : (cR (GF := GF) γs).sysState st ⊢ ghostVar γs (1 : Qp).half st := by
-        simp only [cR]; exact .rfl
+        exact .rfl
       ihave Hst := hs0 $$ Hst
       ihave %Heq := ghostVar_agree γs n (1 : Qp).half st (1 : Qp).half $$ Hg Hst
       subst Heq

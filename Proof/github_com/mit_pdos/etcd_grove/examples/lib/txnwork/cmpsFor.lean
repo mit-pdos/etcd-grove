@@ -1,18 +1,17 @@
 /-
 Lean-first (no Rocq counterpart).
 
-The proof of `cmpsFor`: `cmpsOf`, then the loop appends `cmpOf` of each comparison; its
-invariant, the comparisons so far modelled by the decoded prefix.
+The proof of `cmpsFor`: `cmpOf` of each comparison, appended in order.
 -/
 module
 
 public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.cmpsFor
 public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.cmpOf
-public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.cmpsOf
 
 @[expose] public section
 
 set_option linter.iris.style.nameCheck false
+set_option linter.unusedSectionVars false
 
 noncomputable section
 
@@ -30,28 +29,24 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Assumptions]
 
-theorem cmpsFor.wp_proof (wp_cmpsOf : cmpsOf.spec (GF := GF) (hG := hG))
-    (wp_cmpOf : cmpOf.spec (GF := GF) (hG := hG)) :
+theorem cmpsFor.wp_proof (wp_cmpOf : cmpOf.spec (GF := GF) (hG := hG)) :
     cmpsFor.spec (GF := GF) (hG := hG) := by
-  intro x cs hcs hn
-  wp_start
+  intro sl cs
+  wp_start as #Hcs
   iapply wp_fupd
+  ihave %Hl := ownSlice_len $$ Hcs
   wp_auto
-  wp_apply wp_slice_make3 (V := go_etcd_io.etcd.client.v3.Cmp) (W64 0) x.NCmps' ⟨by word, hn⟩
+  wp_apply wp_slice_make3 (V := go_etcd_io.etcd.client.v3.Cmp) (W64 0) sl.len ⟨by word, by word⟩
     as %o0 ⟨Ho, Hocap, -⟩
   rw [List.replicate_zero]
   (try wp_auto)
-  wp_apply wp_cmpsOf x as %sl ⟨Hcs, -⟩
-  ihave %Hl := ownSlice_len $$ Hcs
-  have hml : cs.length = (cmpsOfL x).length := decAll_length _ _ _ hcs
-  (try wp_auto)
   ihave HI : (∃ (j : w64) (c1 : Cmp) (os : GoSlice) (vs : List go_etcd_io.etcd.client.v3.Cmp),
-      "i" ∷ i_ptr ↦ j ∗ "c" ∷ c_ptr ↦ c1 ∗ "cmps" ∷ cmps_ptr ↦ os ∗ "Hos" ∷ os ↦* vs ∗
+      "i" ∷ i_ptr ↦ j ∗ "c" ∷ c_ptr ↦ c1 ∗ "out" ∷ out_ptr ↦ os ∗ "Hos" ∷ os ↦* vs ∗
       "Hoscap" ∷ ownSliceCap go_etcd_io.etcd.client.v3.Cmp os (DFrac.own 1) ∗
       "#Hel" ∷ □ (∀ (k : Nat) (v : go_etcd_io.etcd.client.v3.Cmp) (o : CmpModel), ⌜vs[k]? = some v⌝ -∗
-        ⌜((cs.take (sint.nat j)).map linkv.cmpOf)[k]? = some o⌝ -∗ cmpAt v o) ∗
+        ⌜((cs.take (sint.nat j)).map cmpM)[k]? = some o⌝ -∗ cmpAt v o) ∗
       "%Hj" ∷ ⌜0 ≤ sint.Z j ∧ sint.Z j ≤ sint.Z sl.len ∧ vs.length = sint.nat j⌝ : IProp GF)
-    $$ [i c cmps Ho Hocap]
+    $$ [i c out Ho Hocap]
   · iexists W64 0, _, o0, []
     iframe
     isplitl
@@ -63,13 +58,12 @@ theorem cmpsFor.wp_proof (wp_cmpsOf : cmpsOf.spec (GF := GF) (hG := hG))
   by_cases Hif : sint.Z j < sint.Z sl.len
   · (try simp only [decide_eq_true Hif]); wp_pures; cleanup_bool_decide
     (try wp_auto); cleanup_bool_decide
-    list_elem (cmpsOfL x) (sint.nat j) as c
+    list_elem cs (sint.nat j) as c
     rw [if_pos (show 0 ≤ sint.Z j ∧ sint.Z j < sint.Z sl.len from ⟨Hj.1, Hif⟩)]
-    wp_apply wp_load_slice_index sl (sint.Z j) (cmpsOfL x) (DFrac.own 1) c Hj.1 $$ [Hcs] as Hcs
-    · iframe; ipureintro; exact Hc_lookup
-    obtain ⟨m, hm, hmj⟩ := decAll_getElem decCmp (cmpsOfL x) cs hcs (sint.nat j) c Hc_lookup
+    wp_apply wp_load_slice_index sl (sint.Z j) cs DFrac.discard c Hj.1 $$ [Hcs] as -
+    · iframe #; ipureintro; exact Hc_lookup
     (try wp_auto)
-    wp_apply wp_cmpOf c m hm $$ [] as %v #Hv
+    wp_apply wp_cmpOf c $$ [] as %v #Hv
     · iframe #
     wp_apply wp_slice_literal (l := [v])
     isplitr
@@ -83,13 +77,13 @@ theorem cmpsFor.wp_proof (wp_cmpsOf : cmpsOf.spec (GF := GF) (hG := hG))
     isplitl
     · imodintro
       iintro %k %v' %o %Hv' %Ho
-      have Htk : (cs.take (sint.nat (j + W64 1))).map linkv.cmpOf =
-          (cs.take (sint.nat j)).map linkv.cmpOf ++ [linkv.cmpOf m] := by
-        rw [show sint.nat (j + W64 1) = sint.nat j + 1 by word, List.take_add_one, hmj]
+      have Htk : (cs.take (sint.nat (j + W64 1))).map cmpM =
+          (cs.take (sint.nat j)).map cmpM ++ [cmpM c] := by
+        rw [show sint.nat (j + W64 1) = sint.nat j + 1 by word, List.take_add_one, Hc_lookup]
         simp
       rw [Htk] at Ho
-      have hjm : sint.nat j < cs.length := by rw [hml, Hl.1]; word
-      have hlt : ((cs.take (sint.nat j)).map linkv.cmpOf).length = vs.length := by
+      have hjm : sint.nat j < cs.length := by rw [Hl.1]; word
+      have hlt : ((cs.take (sint.nat j)).map cmpM).length = vs.length := by
         rw [List.length_map, List.length_take, Nat.min_eq_left (Nat.le_of_lt hjm), Hj.2.2]
       by_cases hk : k < vs.length
       · rw [List.getElem?_append_left hk] at Hv'
@@ -110,8 +104,8 @@ theorem cmpsFor.wp_proof (wp_cmpsOf : cmpsOf.spec (GF := GF) (hG := hG))
       word
   · (try simp only [decide_eq_false Hif, Bool.false_eq_true, ↓reduceIte]); wp_pures
     cleanup_bool_decide; (try wp_auto); cleanup_bool_decide
-    have hall : cs.take (sint.nat j) = cs := List.take_of_length_le (by rw [hml, Hl.1]; word)
-    have hall' : cs.map linkv.cmpOf = (cs.take (sint.nat j)).map linkv.cmpOf := by rw [hall]
+    have hall : cs.take (sint.nat j) = cs := List.take_of_length_le (by rw [Hl.1]; word)
+    have hall' : cs.map cmpM = (cs.take (sint.nat j)).map cmpM := by rw [hall]
     rw [hall']
     ipersist Hos
     imodintro
@@ -120,7 +114,7 @@ theorem cmpsFor.wp_proof (wp_cmpsOf : cmpsOf.spec (GF := GF) (hG := hG))
     iexists vs
     iframe Hos
     isplitr
-    · ipureintro; rw [List.length_map, hall, hml, Hl.1, Hj.2.2]; word
+    · ipureintro; rw [List.length_map, hall, Hl.1, Hj.2.2]; word
     iexact Hel
 
 end proof

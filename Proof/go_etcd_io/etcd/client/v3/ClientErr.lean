@@ -144,5 +144,28 @@ theorem errPtrOk_of_cell (err : GoInterface) :
 
 end closeErr
 
+section etcdErr
+open Iris Iris.BI
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {hlc : Iris.HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+variable [package_sem : go_etcd_io.etcd.api.v3.v3rpc.rpctypes.Assumptions]
+
+/-- `EtcdError` is not an interface type (`errors.AsTypeTyped` of an `EtcdError` value). (Moved
+from `rpctypes/Error.lean`, kvscw-tw20, 2026-12-06, for `sortNamesOk_of_init`.) -/
+theorem rpctypes_etcdError_asTypeTyped (x : go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError) :
+    errors.AsTypeTyped go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError
+      go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty
+      ⟨go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty, #x⟩ := by
+  unfold errors.AsTypeTyped
+  have hu : underlying go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty =
+      go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.underlying := go.is_underlying
+  rw [hu]
+  simp only [go.isInterfaceType]
+  exact fun _ => ⟨x, rfl⟩
+
+end etcdErr
+
 end EtcdGrove
 end Perennial

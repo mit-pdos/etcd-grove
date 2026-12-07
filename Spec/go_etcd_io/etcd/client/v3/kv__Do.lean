@@ -47,7 +47,8 @@ that is a range, a put or a delete (`doRunOk`): the request `op.toRangeRequest()
 or `DeleteRange`, with the client's call options; `doOut` with the reply's fields as functions of
 the state the update fired at (`rangeStOk`, `putStOk`, `delStOk`: since 2026-12-06 the put not refused
 there). A failed put of a client that sends a write once (`dup = false`; kvscw, #84, 2026-12-06), unless the
-error is the context's (`ctxErrIs`), has a description, and at key-not-found's (`ErrKeyNotFound`, the
+error is the context's (`ctxErrIs`), has a description, never a transaction's refusal's (duplicate-key's,
+too-many-operations'; kvscw, 2026-12-06), and at key-not-found's (`ErrKeyNotFound`, the
 apply's refusal of a flagged put of a missing key) the update fired at a state where the put is
 refused (`putRefusedAt`). The request fits a gRPC message (`opSizeOk`; 2026-10-30, `grpcInvokerOk`).
 (FIT (A) step 2, #81, S-4) `isKvW kv γ wl dup`: members registered at the workload `wl` (`isKv` at `none`, `isKv_W`).
@@ -64,6 +65,7 @@ abbrev kv.Do.spec : Prop :=
   {{ (r : go_etcd_io.etcd.client.v3.OpResponse) (err : GoInterface), RET (PairV #r #err); levelTok 0 ∗ ((go_etcd_io.etcd.cache.v3.ctxErrIs err ∨
         (⌜op_m.t = W64 2 ∧ dup = false ∧ err ≠ GoInterface.nil⌝ -∗
           ∃ d : GoString, go_etcd_io.etcd.cache.v3.descIs err d ∗
+            ⌜d ≠ go_etcd_io.etcd.cache.v3.dupKeyDesc ∧ d ≠ go_etcd_io.etcd.cache.v3.tooManyOpsDesc⌝ ∗
             (⌜d = go_etcd_io.etcd.cache.v3.keyNotFoundDesc⌝ -∗
               ∃ σ : KVState, Q σ ∗ ⌜putRefusedAt (putWireOf op_m) σ⌝))) ∗
       doOut op_m (putStOk γ (putWireOf op_m) Q) (rangeStOk (rangeWireOf op_m) Q)

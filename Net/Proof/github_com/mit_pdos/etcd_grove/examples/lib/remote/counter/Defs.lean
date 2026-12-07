@@ -81,7 +81,7 @@ section base
 variable [GooseExts] [GoGlobalContext] {GF : BundledGFunctors} [AllG GF]
 
 /-- **The far side's store** (see the file header), over the counter's ghost variable `γ`. -/
-def cR (γ : GName) : RBase GF w64 Bool Bool w64 where
+def cR.vals (γ : GName) : RVals GF w64 Bool Bool w64 where
   B := cB
   sysState n := ghostVar γ (1 : Qp).half n
   Eop := ↑syncN
@@ -95,8 +95,11 @@ def cR (γ : GName) : RBase GF w64 Bool Bool w64 where
   encOut_len v := by
     unfold encOutV; split <;> simp [encOutB, u64Le_length]
 
+/-- The store, its values fixed (the `⌜x = iv i⌝` instance). -/
+abbrev cR (γ : GName) : RBase GF w64 Bool Bool w64 := (cR.vals γ).toR
+
 instance cR_timeless (γ : GName) (n : w64) : Timeless ((cR (GF := GF) γ).sysState n) := by
-  unfold cR; simp only; infer_instance
+  unfold cR cR.vals; simp only; infer_instance
 
 end base
 
@@ -148,9 +151,8 @@ theorem encOutV_outV (u : Bool) (n : w64) : encOutV (outV u n) = encOutB u n := 
 /-- Distinct outputs have distinct bytes (`Run`'s premise: node 0 tells a read's answer by its
 bytes). -/
 theorem cR_encOut_inj (γ : GName) {GF : BundledGFunctors} [AllG GF] (o o' : w64)
-    (h : (cR (GF := GF) γ).encOut ((cR (GF := GF) γ).ov o) =
-      (cR (GF := GF) γ).encOut ((cR (GF := GF) γ).ov o')) : o = o' := by
-  simp only [cR, encOutV_outV, encOutB] at h
+    (h : (cR (GF := GF) γ).encOut o = (cR (GF := GF) γ).encOut o') : o = o' := by
+  simp only [cR, cR.vals, RVals.toR, RWire.ofValues, encOutV_outV, encOutB] at h
   exact u64Le_inj (List.cons.inj h).2
 
 end inj

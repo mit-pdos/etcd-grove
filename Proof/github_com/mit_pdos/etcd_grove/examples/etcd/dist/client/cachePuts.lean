@@ -99,7 +99,7 @@ theorem cachePuts.wp_proof : cachePuts.spec (GF := GF) (hG := hG) := by
         · rw [List.mem_singleton] at ho'
           subst ho'
           rw [hx] at hx'
-          have := boxIn_inj (sem := sem) (package_sem := inferInstance) hx'
+          have := boxIn_inj (GF := GF) (sem := sem) (package_sem := inferInstance) _ _ hx'
           subst this
           simp [pairOf]
       have hB' : ∀ p ∈ tried ++ [({ Key' := x.Key', Val' := x.Val' } : wkv)], ∃ o' ∈ hs.take (j + 1),

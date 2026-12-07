@@ -163,7 +163,7 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalCon
 variable {GF : BundledGFunctors} [Gg : GooseGlobalGS HasLC.hasLC GF]
 
 /-- **The far side's store**: Rabia's key-value map (see the file header). -/
-def kvR (γ : Names) : RBase GF KSt KIn KIn KOut where
+def kvR.vals (γ : Names) : RVals GF KSt KIn KIn KOut where
   B := kvB
   sysState σ := kvState γ.rab σ
   Eop := rabiaE
@@ -180,8 +180,11 @@ def kvR (γ : Names) : RBase GF KSt KIn KIn KOut where
   encIn_len i := encInB_len i
   encOut_len v := encOutV_len v
 
+/-- The store, its values fixed (the `⌜x = iv i⌝` instance). -/
+abbrev kvR (γ : Names) : RBase GF KSt KIn KIn KOut := (kvR.vals γ).toR
+
 instance kvR_timeless (γ : Names) (σ : KSt) : Timeless ((kvR (GF := GF) γ).sysState σ) := by
-  unfold kvR kvState kvHalf; simp only; infer_instance
+  unfold kvR kvR.vals kvState kvHalf; simp only; infer_instance
 
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
@@ -189,9 +192,9 @@ attribute [local instance] GooseGlobalGS.gooseInvGS
 bounded output). -/
 theorem lin_opAU [NetProtoGS] [RemoteGS] (γ : Names) (i : KIn) (Φ : KOut → IProp GF) :
     lin (Gg := Gg) (kvR γ) i Φ ⊢ opAU (G := Gg) γ.rab i.1 (fun _ _ o => Φ (clampO o)) := by
-  refine (lin_linF (kvR γ) i Φ).trans ?_
-  unfold linF opAU
-  simp only [kvR]
+  refine (lin_linFD (kvR γ) i Φ).trans ?_
+  unfold linFD opAU
+  simp only [kvR, kvR.vals]
   iintro Hlin
   have hE : (⊤ \ rabiaE : CoPset) = cliE := rfl
   rw [hE]

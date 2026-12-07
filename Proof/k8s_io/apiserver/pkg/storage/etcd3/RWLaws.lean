@@ -173,6 +173,8 @@ theorem rwInv_readAuG (γk : KVNames) (γc γt γp : GName) (c : StoreCfg GF Obj
     (W : IProp GF) [Timeless W] (Φ : KVState → IProp GF) (R m : w64) :
     rwInv γc γt γp c key hand W Φ ∗ dghostVar γp DFrac.discard (some (R, m)) ∗
       rwHandAu γk c step W Φ ⊢ kvReadAu γk (rdQ γc γp c key hand R m) := by
+  -- `icases` on the invariant's `▷ ∃ σ, …` needs an inhabitant of `KVState` (`intoExists_later`)
+  haveI : Inhabited KVState := ⟨{ compacted := 0, base := ∅, changes := [] }⟩
   have h : rwInv γc γt γp c key hand W Φ ∗ dghostVar γp DFrac.discard (some (R, m)) ∗
       rwHandAu γk c step W Φ ⊢
       AU <{ ∃∃ (σ : KVState), etcdKV γk σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅

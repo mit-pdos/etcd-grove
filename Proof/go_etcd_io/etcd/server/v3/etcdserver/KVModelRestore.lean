@@ -34,9 +34,10 @@ def chNoLease (c : mvcc.Change) : Prop :=
   ∀ (k v : GoString) (l : w64), c = .put k v l → l = W64 0
 
 mutual
-/-- **A plain operation's changes put no lease**, on a lease-free state (`srvOp`, `srvOps`). -/
+/-- **A plain operation's changes put no lease**, on a lease-free state (`srvOp`, `srvOps`; kvscw P5: a
+kept lease is the key's, `0` on a lease-free state). -/
 theorem srvOps_noLease (s0 : List EtcdKv) (r : w64) :
-    ∀ (ops : List TxnOp) (s : List EtcdKv), txn.opsPlain ops → mvcc.LeaseZero s →
+    ∀ (ops : List TxnOp) (s : List EtcdKv), txn.opsPlainK ops → mvcc.LeaseZero s →
       ∀ c ∈ (txn.srvOps s0 r s ops).1, chNoLease c
   | [], s, _, _ => by simp [txn.srvOps_nil]
   | op :: ops, s, hp, hs => by
@@ -53,22 +54,34 @@ theorem srvOps_noLease (s0 : List EtcdKv) (r : w64) :
 
 /-- One plain operation's changes put no lease (`srvOps_noLease`). -/
 theorem srvOp_noLease (s0 : List EtcdKv) (r : w64) :
-    ∀ (op : TxnOp) (s : List EtcdKv), txn.opPlain op → mvcc.LeaseZero s →
+    ∀ (op : TxnOp) (s : List EtcdKv), txn.opPlainK op → mvcc.LeaseZero s →
       ∀ c ∈ (txn.srvOp s0 r s op).1, chNoLease c
   | .get o, s, _, _ => by simp [txn.srvOp]
   | .put k v l, s, hp, _ => by
-    simp only [txn.opPlain] at hp
+    simp only [txn.opPlainK] at hp
     subst hp
     simp only [txn.srvOp, List.mem_singleton]
     rintro c rfl k' v' l' h
     cases h; rfl
-  | .putKeep k v, s, hp, _ => by simp [txn.opPlain] at hp
-  | .putIgnVal k l, s, hp, _ => by
-    simp only [txn.opPlain] at hp
-    subst hp
+  | .putKeep k v, s, _, hs => by
     simp only [txn.srvOp, List.mem_singleton]
     rintro c rfl k' v' l' h
-    cases h; rfl
+    cases h
+    cases hf : mvcc.findKey k s with
+    | none => rfl
+    | some kv => exact hs kv (mvcc.findKey_mem hf)
+  | .putIgnVal k l, s, hp, hs => by
+    simp only [txn.opPlainK] at hp
+    rcases hp with hp | hp <;> subst hp
+    · simp only [txn.srvOp, List.mem_singleton]
+      rintro c rfl k' v' l' h
+      cases h; rfl
+    · simp only [txn.srvOp, List.mem_singleton]
+      rintro c rfl k' v' l' h
+      cases h
+      cases hf : mvcc.findKey k s with
+      | none => rfl
+      | some kv => exact hs kv (mvcc.findKey_mem hf)
   | .delete o, s, _, _ => by
     simp only [txn.srvOp]
     intro c hc k v l h
@@ -136,12 +149,12 @@ theorem backendLog_growsOk (lt : LeaseTable) (rq : apply.IRRModel) (log : mvcc.L
   · rename_i hk
     unfold plainCover at hp
     rw [hk] at hp
-    obtain ⟨-, -, hpl⟩ := hp
+    obtain ⟨-, -, hpl, -⟩ := hp
     split
     · rename_i t ht
       split
       · apply growsOk_commitLog
-        exact srvOps_noLease _ _ _ _ (txn.txnPlain_branch t _ (hpl t ht)) hs
+        exact srvOps_noLease _ _ _ _ (txn.txnPlainK_branch t _ (hpl t ht)) hs
       · exact growsOk_refl _
     · exact growsOk_refl _
   · rename_i hk
