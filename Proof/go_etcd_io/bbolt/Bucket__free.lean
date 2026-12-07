@@ -363,7 +363,8 @@ theorem Bucket.free.wp_proof (hpn : Bucket.pageNode_w.spec (GF := GF) (hG := hG)
     [HIB Htx Hbks Hpage Hroot Hnodes Hib Hnm Hbm Hpo]
   · simp only [objOwn]; iframe
   ihave Hst := stl_setBkt_ns r m 1 ((X.setBkt bl { B with ns := ns' }).setBkt bl
-    ({ B with ns := ns', ib := { B.ib with root' := W64 0 } } : BRec)) (Write.setBkt_lookup X bl _) _ rfl rfl $$ Hst
+    ({ B with ns := ns', ib := { B.ib with root' := W64 0 } } : BRec)) (Write.setBkt_lookup X bl _)
+    ({ B with ns := ns', ib := { B.ib with root' := W64 0 } } : BRec) rfl rfl $$ Hst
   ihave Hw := Hwback $$ %_ [] Hh Hv Hst
   · ipureintro; exact ⟨rfl, rfl, rfl⟩
   iapply HΦ

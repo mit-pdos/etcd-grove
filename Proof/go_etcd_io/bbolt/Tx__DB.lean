@@ -59,7 +59,7 @@ private theorem boltTxDef_db_acc [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (
     isplitr
     · ipureintro; exact Hc
     iframe Hh Hf Hvc Hst Hbk Hnl Hdb Hm Hvo
-    ipureintro; exact Hok
+    iframe Hln; ipureintro; exact Hok
   · iintro ⟨%db', Hr, #Hb'⟩
     unfold rdTx rtxFrac
     icases Hr with ⟨%db, %p, %sp, %t0, %r, %c, %v, %mv, %k, %Hc, #Hreg, #Hcore, Hv, Hex,

@@ -420,7 +420,10 @@ theorem DB.beginRWTx.wp_proof (wp_meta : DB.meta.spec (GF := GF) (hG := hG))
   isplitl [Hla]
   · unfold loanL loanAuth
     isplitr
-    · ipureintro; exact loansAt_wx0 _ _ _ _ _ _ _
+    · ipureintro
+      exact loansAt_wx0 _ (txRoot (GF := GF) «$r0_ptr») (tx0 «$r0_ptr» bm nm ibp m pm slice.nil (W64 0))
+        (initMeta true (metaOf (w.C.slot w.C.txid))) (initRoot «$r0_ptr» bm nm ibp)
+        (metaOf (w.C.slot w.C.txid)).root' (View.ofC b w.C)
     iexists ∅
     iframe Hla
     iapply BigSepM.bigSepM_empty.2; iempintro

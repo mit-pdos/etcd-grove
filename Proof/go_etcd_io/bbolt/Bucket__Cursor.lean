@@ -57,7 +57,7 @@ theorem Bucket.Cursor.wp_proof (hcur : ∀ [ExtSemantics fsExt] [FsSemOk] [HasEx
     iapply HΦ
     unfold statsTok
     simp only [ite_true]
-    isplitl [Hv Hex Hh0 Hf Hvc Hst Hbk Hnl Hdb Hmf]
+    isplitl [Hv Hex Hh0 Hf Hvc Hst Hbk Hnl Hdb Hmf Hln]
     · iexists db, p, sp, t0, r, c, X
       unfold reg
       iframe; iframe #

@@ -57,7 +57,7 @@ private theorem boltTx_db_nn [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (tx :
     isplitr
     · ipureintro; exact Hc
     iframe Hh Hf Hvc Hst Hbk Hnl Hdb Hm Hvo
-    ipureintro; exact Hok
+    iframe Hln; ipureintro; exact Hok
   · iintro ⟨%db', Hr, #Hb'⟩
     ihave Hr := (rdTx_rdTxK _ _ tx .loan q T).1 $$ Hr
     icases Hr with ⟨%K, %v, %HK, Hk⟩

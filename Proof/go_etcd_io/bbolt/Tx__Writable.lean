@@ -56,7 +56,7 @@ theorem Tx.Writable.wp_proof : Tx.Writable.spec (GF := GF) (hG := hG) := by
     · ipureintro; exact Hc
     try rw [hw]
     iframe Hfl Hvc Hst Hha Hnl Hdb Hmf Hvw Hwr Hf Hh
-    ipureintro; exact ⟨Hho, Hok⟩
+    iframe Hln; ipureintro; exact ⟨Hho, Hok⟩
   · rename_i hrw
     have hf : T.rw = false := by simpa using hrw
     icases Ht with ⟨%db', Hr, #Hb'⟩
