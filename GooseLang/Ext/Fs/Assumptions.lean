@@ -247,7 +247,18 @@ write and search), which the program's own calls cannot undo: the trusted models
 `O_CREAT` open whose `perm` lacks owner read or write and on a `mkdir` whose mode lacks owner read, write
 or search (`models/os/model.go`'s `modelCreatePerm`, `models/syscall/model.go`'s `Mkdir`; etcd-grove#88,
 2026-12-06), and no translated code can `chmod` (`examples/osfs/semantics/meta_perm_owner.go`: measured as
-a non-root user, such modes give `EACCES` on the later `open` or walk).
+a non-root user, such modes give `EACCES` on the later `open` or walk). The process umask has no owner
+bits (`umask & 0o700 = 0`), so the modes the models allow keep the owner's access (measured as a contrast:
+`TestPermOwnerUmask`); no translated code can change the umask (`syscall.Umask`, `unix.Umask` are names
+only: `Code/syscall/chunk0.lean`, `Code/golang_org/x/sys/unix/chunk0.lean`; Perennial's own `syscall`
+translation too). No covered directory has a default ACL whose `user::` entry lacks rwx (under a default
+ACL the kernel ignores the umask and masks the mode with the ACL's entries: a `0o600` create or `0o700`
+`mkdir` below one with `user::r-x` gives `0o400` or `0o500`; measured as a contrast: `TestPermOwnerDefaultACL`;
+a directory the program makes inherits its parent's default ACL, so this holds of it too); like the umask,
+initial state: no translated code can set an ACL (`syscall.Setxattr`, `syscall.Removexattr`,
+`unix.Setxattr`, `unix.Lsetxattr`, `unix.Fsetxattr` and the raw `syscall.Syscall`/`Syscall6`/`RawSyscall`
+are names only: `Code/syscall/chunk0.lean`, `Code/golang_org/x/sys/unix/chunk0.lean`; Perennial's own
+`syscall` translation too, `Perennial/Code/syscall/chunk0.lean`).
 **Fds and locks** (configuration C's environment too; 2026-11-19, the user's decisions on the attack's
 findings F2' and F1'): at every `open` and `openat` (`os.RemoveAll` holding one fd per directory level,
 this bounds the depth of the trees it removes) the process holds fewer fds than its `RLIMIT_NOFILE` soft limit

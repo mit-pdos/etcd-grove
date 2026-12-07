@@ -93,7 +93,23 @@ import (
 //     stuck on a create whose perm lacks owner rw or a mkdir whose mode
 //     lacks owner rwx (etcd-grove#88, 2026-12-06; meta_perm_owner.go:
 //     measured as nobody, such modes give EACCES on the later open or
-//     walk).
+//     walk). The process umask has no owner bits (umask & 0o700 = 0), so
+//     the modes the models allow keep the owner's access (measured as a
+//     contrast in meta_perm_owner_test.go, TestPermOwnerUmask); no
+//     translated code can change the umask (syscall.Umask, unix.Umask are
+//     names only: Code/syscall/chunk0.lean,
+//     Code/golang_org/x/sys/unix/chunk0.lean; Perennial's syscall too).
+//     No covered directory has a default ACL whose user:: entry lacks rwx
+//     (under a default ACL the kernel ignores the umask and masks the mode
+//     with the ACL's entries, so a 0o600 create or 0o700 mkdir below one
+//     with user::r-x gives 0o400 or 0o500; measured as a contrast in
+//     meta_perm_owner_test.go, TestPermOwnerDefaultACL; a directory the
+//     program makes inherits its parent's default ACL, so this holds of it
+//     too); no translated code can set an ACL (syscall.Setxattr,
+//     syscall.Removexattr, unix.Setxattr, unix.Lsetxattr, unix.Fsetxattr
+//     and the raw syscall.Syscall/Syscall6/RawSyscall are names only:
+//     Code/syscall/chunk0.lean, Code/golang_org/x/sys/unix/chunk0.lean;
+//     Perennial's syscall too, Perennial/Code/syscall/chunk0.lean).
 //
 // Outside C (xfs, data=journal, 1-2 KiB blocks, other kernels): not
 // described until tested on their own.
