@@ -220,14 +220,26 @@ structure SrvKN (GF : BundledGFunctors) where
   γm : GName
   /-- the data directory's root inode (the snapshot directory's spine starts there) -/
   jd : Ino
-  /-- (hF0e, #84 7467838421 T3) one-shot: `wal.Create` succeeded (`dghostVar γc (own 1) false` while the first
-  start's row has `blank = false`, `dghostVar γc DFrac.discard true` from the update that flips `blank`) -/
+  /-- (hF0e, #84 7467838421 T3; Q3 7469581521) one-shot: `wal.Create` succeeded (`dghostVar γc (own 1) none` while the
+  first start's row has `blank = false`, `dghostVar γc DFrac.discard (some (srvOpenKey k))` from the update that flips
+  `blank`: it records the witness's open-fixed key) -/
   γc : GName
   /-- (hF0e, T3) one-shot: the first start's backend holds an image in both of its data (shot after
   `restoreAlarms`' commit, before `NewServer` returns); a restart's allocation makes it shot -/
   γi : GName
 
 end kn
+
+/-- (hF0e Q3, #84 7469581521) The type of a witness's open-fixed key. -/
+abbrev SrvOpenKeyT : Type := (Loc × (GName × GName × Nat) × List w8 × GName) × w64 × Ino × Ino × Ino
+
+section openKey
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext] {GF : BundledGFunctors}
+/-- (hF0e Q3, #84 7469581521) **What the backend's open and `wal.Create` fix of the witness `k`**: the WAL handle's key
+(`walHKey`, as `srvHdlShot`'s), the cluster id, the backend file, the snapshot directory and the data directory's root
+inode. `γc`'s shot records it, so that the arm ties the slot's witness to its post's. -/
+def srvOpenKey (k : SrvKN GF) : SrvOpenKeyT := (walHKey k.h, k.cid, k.i0, k.J, k.jd)
+end openKey
 
 section keepDefs
 variable [GooseExts] [GooseSemantics] [GooseInterp]
@@ -338,15 +350,15 @@ def srvKeepAt (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GName) (Sr : Raft
         (if e then ∃ k : SrvKN GF, ⌜srvKNOk γ id dd k ∧ kr (.first n s e) k ∧ k.h = h⌝ ∗
             osSpineDur k.jd [go!"member", go!"snap"] k.J ∗ Kb k ∗
             -- (hF0e, #84 7467838421 T2) the tie of the WAL row's `blank` to `wal.Create`'s one-shot
-            ((⌜blank = false⌝ ∗ dghostVar k.γc (DFrac.own 1) false) ∨
-             (⌜blank = true⌝ ∗ dghostVar k.γc DFrac.discard true))
+            ((⌜blank = false⌝ ∗ dghostVar k.γc (DFrac.own 1) (none : Option SrvOpenKeyT)) ∨
+             (⌜blank = true⌝ ∗ dghostVar k.γc DFrac.discard (some (srvOpenKey k))))
          else True)))
   | .restart true o => iprop(∃ k : SrvKN GF, ⌜srvKNOk γ id dd k ∧ kr (.restart true o) k⌝ ∗
       (srvDurKeep k.γ id k.νk k.h ∗ srvWalKeep k.h) ∗
       srvSnapKeepK k dd ∗
       osSpineDur k.jd [go!"member", go!"snap"] k.J ∗ (if o then Kb k else Kbc k) ∗
       -- (hF0e, #84 7467838421 T2) a restart's witness: both one-shots shot
-      dghostVar k.γi DFrac.discard true ∗ dghostVar k.γc DFrac.discard true)
+      dghostVar k.γi DFrac.discard true ∗ dghostVar k.γc DFrac.discard (some (srvOpenKey k)))
   -- (P4-5, P4-6: decided by etcd-grove-03) before `newRaftNode`, only what the image gives directly: raft's state
   -- `Sr` with the vacancy's crash token and the snapshot directory's keep, at the member's snapshot names `γd'` and
   -- a removal counter `γm` that the key holds of (`srvKeyAt`: every witness with the writer `ρo`, the counter `γm`
@@ -365,7 +377,7 @@ def srvKeepAt (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GName) (Sr : Raft
       srvDurKeep k.γ id k.νk k.h ∗ srvWalKeep k.h ∗ srvSnapKeepK k dd ∗
       osSpineDur k.jd [go!"member", go!"snap"] k.J ∗ Kbc k ∗
       -- (hF0e, #84 7467838421 T2) both one-shots shot
-      dghostVar k.γi DFrac.discard true ∗ dghostVar k.γc DFrac.discard true)
+      dghostVar k.γi DFrac.discard true ∗ dghostVar k.γc DFrac.discard (some (srvOpenKey k)))
 
 
 def srvKeepN : Namespace := nroot.@"srvKeep"
