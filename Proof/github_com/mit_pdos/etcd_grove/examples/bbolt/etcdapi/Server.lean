@@ -264,10 +264,10 @@ theorem Server.wp_proof
     iapply HΦ
     itrivial
   subst hoe
-  ihave Hgot : iprop(bbolt.boltState γ (1 : Qp).half (stEnd evs) ∗ bbolt.boltCloser γ ∗ bbolt.boltSyncs γ ∗
-      srvCell sn (1 : Qp).half (.opening γ i)) $$ [Hgot]
+  ihave Hgot : iprop(bbolt.boltState γ (1 : Qp).half (stEnd evs) ∗ bbolt.boltCloser γ ∗
+      bbolt.boltWr γ 1 false ∗ bbolt.boltSyncs γ ∗ srvCell sn (1 : Qp).half (.opening γ i)) $$ [Hgot]
   · simp only [bbolt.openGot]; iexact Hgot
-  icases Hgot with ⟨Hst, Hcl, #Hsy, Hcell⟩
+  icases Hgot with ⟨Hst, Hcl, Hwr, #Hsy, Hcell⟩
   ihave Hco : crOut sn.dir dbName h (DFrac.own (1 : Qp).half) oc $$ [Hco]
   · simp only [bbolt.openOut]; iexact Hco
   icases opened_claim sn.dir h oc i _ hci $$ [$Hco $HnC $Hdur] with ⟨%h', Hdbn, #HnC', %hcur⟩
@@ -275,7 +275,7 @@ theorem Server.wp_proof
   unfold ncfupd
   iintro Hnc
   ihave Hop := hOpened g sn γ i (stEnd evs) h' ht hlvl hcur
-    $$ [$Hsrv $Hcell $Hdbn $HnC' $Htm $Htdc $Hino $Hst $Hcl $Hsy]
+    $$ [$Hsrv $Hcell $Hdbn $HnC' $Htm $Htdc $Hino $Hst $Hcl $Hsy $Hwr]
   imod Hop $$ Hnc with ⟨Hnc, %c, %hc, Hcell⟩
   imodintro
   iframe Hnc
