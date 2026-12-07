@@ -10,6 +10,7 @@ module
 
 public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.watchableStore__moveVictims
 public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.watcher__send
+public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.WatchBatchCap
 public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.watcherGroup__add
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.MoveVictimsLemmas
 
@@ -272,10 +273,12 @@ theorem mvcc.watchableStore.moveVictims.wp_proof
       icases Hf0 with ⟨%Hwnn, %ks, %es', #Hk, #Hks, #He, #Hes, #Hsr', #Hid, #Hfcs⟩
       wp_auto
       simp only at Hlen Hvnn
-      obtain ⟨hsr, hlo, hmore, hevs⟩ : sint.Z r.startRev ≤ (γw.lo : Int) ∧ (γw.lo : Int) ≤ sint.Z stw.minRev ∧
+      obtain ⟨hsr, hlo, hmore, hevs, hcapb⟩ : sint.Z r.startRev ≤ (γw.lo : Int) ∧
+          (γw.lo : Int) ≤ sint.Z stw.minRev ∧
           (b.moreRev ≠ W64 0 → b.moreRev = stw.minRev) ∧
-          ∀ ev ∈ b.evs, (γw.lo : Int) ≤ sint.Z ev.kv.modRev ∧ sint.Z ev.kv.modRev < sint.Z stw.minRev :=
-        ⟨Hp.1, Hp.2.1, Hp.2.2.1, Hp.2.2.2⟩
+          (∀ ev ∈ b.evs, (γw.lo : Int) ≤ sint.Z ev.kv.modRev ∧ sint.Z ev.kv.modRev < sint.Z stw.minRev) ∧
+          (mvcc.api.evRevs b.evs).length ≤ mvcc.api.watchBatchMax :=
+        ⟨Hp.1, Hp.2.1, Hp.2.2.1, Hp.2.2.2.1, Hp.2.2.2.2⟩
       have hrev : sint.Z (stw.minRev - W64 1) = sint.Z stw.minRev - 1 := by
         have : (0 : Int) ≤ γw.lo := by omega
         word
@@ -334,7 +337,7 @@ theorem mvcc.watchableStore.moveVictims.wp_proof
         isplitr
         · ileft; ipureintro; rfl
         ipureintro
-        refine ⟨Hlen, rfl, fun _ => rfl, ?_, ?_⟩
+        refine ⟨Hlen, rfl, fun _ => rfl, ?_, ?_, hcapb⟩
         · intro ev hev; have := (hevs ev hev).2; simp only; rw [hrev]; omega
         · intro _ ev hev; have := (hevs ev hev).1; omega
       icases (mvcc.mv_covAuth key γw r fcs evsw b.evs (sint.nat stw.minRev)).2 $$ HevK with HevK
@@ -425,7 +428,7 @@ theorem mvcc.watchableStore.moveVictims.wp_proof
           simp only [List.append_nil]
           iframe Hm Hf Hc Hfo Hev Hl Hwf
           isplitr
-          · ipureintro; exact ⟨hsr, hlo, hmore, fun ev hev => by simp at hev⟩
+          · ipureintro; exact ⟨hsr, hlo, hmore, fun ev hev => by simp at hev, by simp [mvcc.api.evRevs]⟩
           iunfold mvcc.watcherOwn
           iframe
         ipureintro

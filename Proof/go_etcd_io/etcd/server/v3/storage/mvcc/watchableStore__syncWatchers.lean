@@ -9,6 +9,7 @@ public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.watcherGroup__choose
 public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.rangeEvents
 public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.newWatcherBatch
 public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.watcher__send
+public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.WatchBatchCap
 public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.watcherGroup__add
 public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.watcherGroup__delete
 public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.watchableStore__addVictim
@@ -878,7 +879,10 @@ theorem mvcc.watchableStore.syncWatchers.wp_proof
               (fun h => by simp [mvcc.SyncDst.isVictim] at h))
             (fun h => by cases h), ?_⟩
       cases self <;> rfl
-    · rw [hsome, GMap.lookup_fmap] at hbk
+    · have hBcap : (mvcc.api.evRevs B.evs).length ≤ mvcc.api.watchBatchMax :=
+        mvcc.sw_memberBatch_cap C HCwf.1 HCwf.2.1 HCwf.2.2 W' P (sint.nat minRev) r' st B
+          (by rw [hevm]; exact hsome)
+      rw [hsome, GMap.lookup_fmap] at hbk
       obtain ⟨ebp, hPBk⟩ : ∃ ebp, PB !! key = some (ebp, B) := by
         cases h : PB !! key with
         | none => rw [h] at hbk; cases hbk
@@ -942,7 +946,7 @@ theorem mvcc.watchableStore.syncWatchers.wp_proof
           isplitr
           · ileft; ipureintro; rfl
           ipureintro
-          refine ⟨Heplen, rfl, fun _ => rfl, fun ev hev => ?_, fun _ ev hev => ?_⟩
+          refine ⟨Heplen, rfl, fun _ => rfl, fun ev hev => ?_, fun _ ev hev => ?_, hBcap⟩
           · have := hmodB ev hev; rw [hcur]; omega
           · have := hmodB ev hev
             have : (sint.nat st.minRev : Int) = sint.Z st.minRev := by
@@ -973,7 +977,7 @@ theorem mvcc.watchableStore.syncWatchers.wp_proof
                 have := hmodB ev hev
                 have : (sint.nat st.minRev : Int) = sint.Z st.minRev := by
                   show ((sint.Z st.minRev).toNat : Int) = _; omega
-                rw [hst'm]; omega⟩, hBne⟩
+                rw [hst'm]; omega, hBcap⟩, hBne⟩
             $$ [Hmeta Hfx Hch Hfo Ha Hlv Hwf']
           · rw [← hst']; iframe; iframe #
           ihave Hwo : mvcc.watcherOwn key st' $$ [HminRev Hvict Hcomp Hrest0 Hchf]
@@ -1113,7 +1117,7 @@ theorem mvcc.watchableStore.syncWatchers.wp_proof
           isplitr
           · ileft; ipureintro; rfl
           ipureintro
-          refine ⟨Heplen, rfl, fun _ => rfl, fun ev hev => ?_, fun _ ev hev => ?_⟩
+          refine ⟨Heplen, rfl, fun _ => rfl, fun ev hev => ?_, fun _ ev hev => ?_, hBcap⟩
           · have := hmodB ev hev; rw [hcur]; omega
           · have := hmodB ev hev
             have : (sint.nat st.minRev : Int) = sint.Z st.minRev := by
@@ -1144,7 +1148,7 @@ theorem mvcc.watchableStore.syncWatchers.wp_proof
                 have := hmodB ev hev
                 have : (sint.nat st.minRev : Int) = sint.Z st.minRev := by
                   show ((sint.Z st.minRev).toNat : Int) = _; omega
-                rw [hst'm]; omega⟩, hBne⟩
+                rw [hst'm]; omega, hBcap⟩, hBne⟩
             $$ [Hmeta Hfx Hch Hfo Ha Hlv Hwf']
           · rw [← hst']; iframe; iframe #
           ihave Hwo : mvcc.watcherOwn key st' $$ [HminRev Hvict Hcomp Hrest0 Hchf]
