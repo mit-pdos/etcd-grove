@@ -62,14 +62,28 @@ theorem leaseGrant.wp_proof
   wp_apply (client.wp_WithTimeout_bg hWT wp_ErrAny hAs _) $$ []
     as %ctx %cd %cancel ⟨#Hcancel, #Hctx, #Hce, -⟩
   (try wp_auto)
-  wp_apply (wp_Grant_dist cl lp ep V Γ mid ctx cd ttl hlm hauth hinj) $$ [$Hlt] as %resp %err ⟨Hlt, Hres⟩
+  ihave #HlcL := leaseClientAtL_of_one cl lp ep V Γ mid $$ Hlc
+  wp_apply (wp_Grant_dist cl lp [ep] V Γ (· = mid) ctx cd ttl hlm hauth hinj) $$ [$Hlt]
+    as %resp %err ⟨Hlt, Hres⟩
   · iframe #
   (try wp_auto)
   wp_apply Hcancel
   (try wp_auto)
   iapply HΦ
   iframe Hlt
-  iexact Hres
+  icases Hres with (⟨%He, %m, #Hid, #Httl, %hm, %mid', %hmid, Hg⟩ | %He)
+  · subst hmid
+    ileft
+    isplitl []
+    · ipureintro
+      exact He
+    iexists m
+    iframe Hid Httl Hg
+    ipureintro
+    exact hm
+  · iright
+    ipureintro
+    exact He
 
 set_option maxHeartbeats 800000 in
 theorem leaseGrant.wp_proofMono
