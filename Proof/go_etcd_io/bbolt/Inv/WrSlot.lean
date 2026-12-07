@@ -41,12 +41,20 @@ variable [ExtSemantics fsExt] [FsSemOk] [hos : HasExt fsExt]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 
-/-- **The file is synced** (`boltWr γ 1 true`'s meaning, `DB.Close` at `caller true`): no cut
-pending, no dirty range, the crash sizes settled at the size (what a successful `DB.Sync` leaves,
-`fileHoldsMDurC`'s facts). -/
-def wSynced (w : WDb) : Prop :=
-  w.m.cut = none ∧ w.m.dhi ≤ w.m.dlo ∧ w.m.lo = w.m.size ∧ w.m.hi = w.m.size ∧
-    ∃ l, w.m.xs = some l ∧ ∀ x ∈ l, x = w.m.size
+/-- **An `OsMeta` synced**: no cut pending, no dirty range, the crash sizes settled at the size
+(`fileHoldsMDurC`'s facts; what `OsMeta.synced` gives with no cut). -/
+def mSyn (m : OsMeta) : Prop :=
+  m.cut = none ∧ m.dhi ≤ m.dlo ∧ m.lo = m.size ∧ m.hi = m.size ∧
+    ∃ l, m.xs = some l ∧ ∀ x ∈ l, x = m.size
+
+theorem mSyn_synced (m : OsMeta) (h : m.cut = none) : mSyn m.synced := by
+  unfold mSyn OsMeta.synced
+  refine ⟨h, Nat.le_refl _, rfl, rfl, [m.size], rfl, ?_⟩
+  intro x hx; simp at hx; exact hx
+
+/-- **The file is synced** (`boltWr γ 1 true`'s meaning, `DB.Close` at `caller true`): what a
+successful `DB.Sync` leaves. -/
+def wSynced (w : WDb) : Prop := mSyn w.m
 
 /-- **The live writer `tx` holds the share `q`** (`txWr`'s body): its registration says so. -/
 def txWrDef (tx : Loc) (B : BNs) (q : Qp) : IProp GF :=

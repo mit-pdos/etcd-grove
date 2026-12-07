@@ -28,6 +28,8 @@ public import Proof.go_etcd_io.bbolt.Open.Congr
 public import Proof.go_etcd_io.bbolt.Open.CloseFlx
 public import Proof.go_etcd_io.bbolt.Inv.PmFile
 public import Proof.go_etcd_io.bbolt.Inv.AuMask
+public import GooseLang.Ext.Fs.ClearCut
+public import Proof.os.OpenFileTruncLemmas
 import all Spec.go_etcd_io.bbolt.Api
 import all Spec.go_etcd_io.bbolt.ApiCrash
 
@@ -114,7 +116,8 @@ private theorem close_meta (p : BFile) (w : WDb) (m0 : OsMeta) (hmm : m0.maps = 
     (hok : wdbOK w) (hj : w.junk = none) :
     closeMapBack (GF := GF) p w.C [] m0 w.ms ∗ closeKeep (GF := GF) p w.C [] m0 w.ms ⊢
     ∃ m : OsMeta, bMeta p w.C [] m ∗ ⌜m.maps = ∅ ∧ m.size = m0.size⌝ ∗
-      ⌜m.lo = m0.lo ∧ m.hi = m0.hi⌝ := by
+      ⌜m.lo = m0.lo ∧ m.hi = m0.hi ∧ m.cut = m0.cut ∧ m.dlo = m0.dlo ∧ m.dhi = m0.dhi ∧
+        m.xs = m0.xs⌝ := by
   rcases hms : w.ms with _ | ⟨b, l⟩
   · simp only [closeMapBack, closeKeep]
     iintro ⟨-, Hm⟩
@@ -127,7 +130,7 @@ private theorem close_meta (p : BFile) (w : WDb) (m0 : OsMeta) (hmm : m0.maps = 
       rcases hok.2.1 hms with h | ⟨jb, jl, hj', -⟩
       · exact h
       · rw [hj] at hj'; cases hj'
-    · ipureintro; exact ⟨rfl, rfl⟩
+    · ipureintro; exact ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
   · simp only [closeMapBack, closeKeep]
     iintro ⟨Hm, -⟩
     iexists _
@@ -137,7 +140,30 @@ private theorem close_meta (p : BFile) (w : WDb) (m0 : OsMeta) (hmm : m0.maps = 
       refine ⟨?_, rfl⟩
       show GMap.delete b m0.maps = ∅
       rw [hmm, hok.1 b l hms]; exact GMap.delete_singleton _ _
-    · ipureintro; exact ⟨rfl, rfl⟩
+    · ipureintro; exact ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
+
+/-- **Every byte durable, when the file is synced** (R4-A, `DB.Close` at `caller true` outside crash
+mode): with `c` (the file plain, no cut, no dirty range) the bytes `xs` are all durable
+(`wp_osBytesDur`, a ghost step before the next program step). -/
+private theorem wp_bytesDurIf (e : Expr) (Φ : val → IProp GF) (h : toVal e = none) (p : BFile)
+    (C : CommitSt) (L : List (Nat × Nat)) (m : OsMeta) (xs : List ByteG) (c : Prop)
+    (hc : c → p.cs = none ∧ m.cut = none ∧ m.dhi ≤ m.dlo) :
+    bMeta (GF := GF) p C L m ∗ bBytes p 0 (DFrac.own 1) xs ∗
+      (⌜c → ∀ y ∈ xs, y = durB y.1⌝ -∗ bMeta p C L m -∗ bBytes p 0 (DFrac.own 1) xs -∗
+        WP e {{ Φ }}) ⊢ WP e {{ Φ }} := by
+  iintro ⟨Hm, Hb, Hk⟩
+  by_cases hcc : c
+  · obtain ⟨h1, h2, h3⟩ := hc hcc
+    rw [bMeta_none h1]
+    ihave Hb := (bBytes_none h1 0 _ xs).1 $$ Hb
+    iapply wp_osBytesDur e Φ h p.ino _ m 0 _ xs h2 h3
+    iframe Hm Hb
+    iintro %hd Hm Hb
+    ihave Hb := (bBytes_none h1 0 _ xs).2 $$ Hb
+    ispecialize Hk $$ %(fun _ => hd) Hm Hb
+    iexact Hk
+  · ispecialize Hk $$ %(fun h => absurd h hcc) Hm Hb
+    iexact Hk
 
 /-! ### The commit point (W5) -/
 
@@ -156,25 +182,26 @@ def closeOut (i : Ino) (D : Data) : Bool → IProp GF
 /-- **`Close`'s commit point, without the crash token** (W5): at `⊤`, opening into the database's
 namespace, the committed data's other half (at `Dn`), the registration if `dur`, and, given `Dn = D`
 and the file (`closeOut`), back to `⊤` with `Q`. -/
-def closeCommit0 (γ : BoltName) (i : Ino) (D : Data) (Q : IProp GF) : IProp GF :=
+def closeCommit0 (γ : BoltName) (i : Ino) (D : Data) (Q : IProp GF) (s : Bool := false) : IProp GF :=
   iprop(|={⊤, closeMask γ.ns}=> ∃ (dur : Bool) (Dn : Data), boltState γ (1 : Qp).half Dn ∗
-    closeEv (bnsOf γ.gs γ.lvl) dur ∗ (⌜Dn = D⌝ ∗ closeOut i D dur ={closeMask γ.ns, ⊤}=∗ Q))
+    closeEv (bnsOf γ.gs γ.lvl) dur ∗ (⌜Dn = D⌝ ∗ closeOut i D (dur || s) ={closeMask γ.ns, ⊤}=∗ Q))
 
 /-- **`Close`'s commit point** (W5; K-9): given the generation's `notCrashed`, `closeCommit0` giving
 it back with `Q` (a crash-aware update, `ncAU`, opens with it). -/
-def closeCommit (γ : BoltName) (i : Ino) (D : Data) (Q : IProp GF) : IProp GF :=
-  iprop(notCrashed -∗ closeCommit0 γ i D iprop(notCrashed ∗ Q))
+def closeCommit (γ : BoltName) (i : Ino) (D : Data) (Q : IProp GF) (s : Bool := false) : IProp GF :=
+  iprop(notCrashed -∗ closeCommit0 γ i D iprop(notCrashed ∗ Q) s)
 
-/-- `DB.Close.spec`'s commit point at `caller`: the closer's other half, the file as `fileHoldsM`. -/
-theorem closeCommit_plain (γ : BoltName) (i : Ino) (D : Data) :
-    boltState (GF := GF) γ (1 : Qp).half D ⊢ closeCommit γ i D (fileHoldsM i D) := by
+/-- `DB.Close.spec`'s commit point at `caller s`: the closer's other half, the file as `fileHoldsM`, or
+(`s`, the whole writer right synced, R4-A) as `fileHoldsMDurC`. -/
+theorem closeCommit_plain (γ : BoltName) (i : Ino) (D : Data) (s : Bool) :
+    boltState (GF := GF) γ (1 : Qp).half D ⊢ closeCommit γ i D (closeOut i D s) s := by
   unfold closeCommit closeCommit0
   iintro Hs Hnc
   imod (fupd_mask_subseteq (PROP := IProp GF) (E1 := ⊤) (E2 := closeMask γ.ns)
     CoPset.subseteq_top) with Hcl
   imodintro
   iexists false, D
-  simp only [closeEv, closeOut]
+  simp only [closeEv, Bool.false_or]
   isplitl [Hs]
   · iexact Hs
   isplitr
@@ -215,7 +242,7 @@ private theorem closeCommit0_au (γ : BoltName) (i : Ino) (D : Data) (Q : IProp 
   icases Hrec with ⟨>Hs, >Hev⟩
   imodintro
   iexists true, Dn
-  simp only [closeEv, closeOut]
+  simp only [closeEv, closeOut, Bool.or_false]
   isplitl [Hs]
   · iexact Hs
   isplitl [Hev]
@@ -258,12 +285,12 @@ private theorem DB.Close.wp_core
     (hOwned : DB.close.spec_owned (GF := GF) (hG := hG))
     (hOwnedM : DB.close.spec_ownedNoErrM (GF := GF) (hG := hG))
     (hSyncR : fdatasync.spec (GF := GF) (hG := hG))
-    (db : Loc) (γ : BoltName) (i : Ino) (D : Data) (Q : IProp GF) :
+    (db : Loc) (γ : BoltName) (i : Ino) (D : Data) (Q : IProp GF) (s : Bool) :
     {{ isBolt (GF := GF) db γ ∗ boltIno γ i ∗ boltState γ (1 : Qp).half D ∗ boltCloser γ ∗
-        closeCommit γ i D Q }}
+        closeCommit γ i D Q s ∗ (⌜s = false⌝ ∨ boltWrDef (bnsOf γ.gs γ.lvl) 1 s) }}
       (App (Val (db @!! go.GoType.PointerType DB.ty @!! go!"Close")) (Val #()))
     {{ (err : GoInterface), RET #err; (⌜err = GoInterface.nil⌝ ∗ Q) ∨ ⌜¬ FsNoErr⌝ }} := by
-  wp_start as ⟨#Hdb, #Hino, Hst, Hclo, Hcc⟩
+  wp_start as ⟨#Hdb, #Hino, Hst, Hclo, Hcc, Hwr⟩
   iunfold boltCloser at Hclo
   unfold isBolt isBoltDef isBoltP
   icases Hdb with ⟨%p, %sp, %t0, #Hcore, #Hrw, -, -, #Hslot⟩
@@ -303,10 +330,10 @@ private theorem DB.Close.wp_core
     iexfalso; iapply wr_clo_excl $$ [Hclo2 Hclo]; iframe
   -- open: the writer side idle, out of the writer slot (R4-A), the slot closed
   ihave ⟨Hclo, Hclo2⟩ := (ghostVar_split_half (bnsOf γ.gs γ.lvl).clo 1 ()).1 $$ Hclo
-  imod wr_close (bnsOf γ.gs γ.lvl) γ.ns db p sp t0 ⊤ CoPset.subseteq_top false $$ [Hslot Htk Hclo2]
+  imod wr_close (bnsOf γ.gs γ.lvl) γ.ns db p sp t0 ⊤ CoPset.subseteq_top s $$ [Hslot Htk Hclo2 Hwr]
     with ⟨%w, Hwo, %Hwok⟩
-  · iframe; iframe #; ileft; ipureintro; rfl
-  obtain ⟨Hwok, -⟩ := Hwok
+  · iframe; iframe #
+  obtain ⟨Hwok, hsw⟩ := Hwok
   try wp_auto
   wp_apply sync.Mutex.wp_Lock $$ [$Hsync $Hml] as ⟨Hlk, HR⟩
   try wp_auto
@@ -359,13 +386,43 @@ private theorem DB.Close.wp_core
       fileOwn w.f w.fd p.path (DFrac.own 1) ∗ osFd w.fd (DFrac.own 1) (dbFd p.ino) ∗
       bMeta p w.C [] m' ∗
       ⌜m'.size = w.m.size ∧ m'.maps = w.m.maps ∧ (e ≠ interface.nil → ¬ FsNoErr) ∧
-        (FsNoErr → p.cs ≠ none → m'.lo = m'.size ∧ m'.hi = m'.size)⌝)
+        (FsNoErr → p.cs ≠ none → m'.lo = m'.size ∧ m'.hi = m'.size) ∧
+        (e = interface.nil → s = true → p.cs = none → mSyn m')⌝)
     at next with [err db Hop Hfile Hfo Hfd Hosm]
     as ⟨%e, %m', err, db, Hop, Hfile, Hfo, Hfd, Hosm, %hsyn⟩
   · try wp_auto
     cases nos
     · -- `NoSync` false: the sync
       try wp_auto
+      by_cases hsp : s = true ∧ p.cs = none
+      · -- R4-A, `caller true` outside crash mode: the file synced (`wSynced`), so the sync is of the
+        -- empty run from 0 (`fdatasync.wp_S`), which keeps it synced, with no cut
+        have hws := hsw hsp.1
+        have hcov : w.m.Covers 0 ([] : List ByteG).length := by
+          intro b _ h1 h2; have := hws.2.1; omega
+        ihave Hosm : osMeta p.ino (DFrac.own 1) w.m $$ [Hosm]
+        · rw [← bMeta_none hsp.2 w.C [] w.m]; iexact Hosm
+        wp_apply fdatasync.wp_S hSyncR db w.f w.fd p p.ino w.m [] (DFrac.own 1) (DFrac.own 1) hcov
+          $$ [Hfile Hfo Hfd Hosm] as %serr ⟨Hfile, Hfo, Hfd, Hsr⟩
+        · iframe; iframe #; iapply osBytes_nil
+        try wp_auto
+        icases Hsr with (⟨%he, Hosm, -⟩ | ⟨%he, -, Hosm, -⟩)
+        · subst he
+          wp_join_done
+          iexists _, w.m.synced
+          iframe
+          isplitl [Hosm]
+          · rw [bMeta_none hsp.2 w.C [] w.m.synced]; iexact Hosm
+          ipureintro
+          exact ⟨rfl, rfl, fun h => absurd rfl h, fun _ h => absurd hsp.2 h,
+            fun _ _ _ => mSyn_synced w.m hws.1⟩
+        · wp_join_done
+          iexists _, w.m
+          iframe
+          isplitl [Hosm]
+          · rw [bMeta_none hsp.2 w.C [] w.m]; iexact Hosm
+          ipureintro
+          exact ⟨rfl, rfl, fun _ => he.2, fun h => absurd h he.2, fun h => absurd h he.1⟩
       wp_apply fdatasync.wp_R hSyncR db w.f w.fd p w.C [] w.m [] (fun _ => []) (DFrac.own 1) (DFrac.own 1) hnsp
           (fun _ => ⟨List.nodup_nil, (fun s hs => by cases hs), (fun r hr => by cases hr)⟩)
         $$ [Hfile Hfo Hfd Hosm] as %serr ⟨Hfile, Hfo, Hfd, -, Hsr⟩
@@ -378,20 +435,22 @@ private theorem DB.Close.wp_core
         iexists _, m2
         iframe
         ipureintro
-        exact ⟨hm2.1, hm2.2.1, fun h => absurd rfl h, fun _ => hm2.2.2⟩
+        exact ⟨hm2.1, hm2.2.1, fun h => absurd rfl h, fun _ => hm2.2.2,
+          fun _ h1 h2 => absurd ⟨h1, h2⟩ hsp⟩
       · wp_join_done
         iexists _, w.m
         iframe
         ipureintro
-        exact ⟨rfl, rfl, fun _ => he.2, fun h => absurd h he.2⟩
+        exact ⟨rfl, rfl, fun _ => he.2, fun h => absurd h he.2, fun h => absurd h he.1⟩
     · -- `NoSync` true: no sync (so not crash mode)
       try wp_auto
       wp_join_done
       iexists _, w.m
       iframe
       ipureintro
-      exact ⟨rfl, rfl, fun h => absurd rfl h, fun _ hc => absurd (hnsc hc) (by decide)⟩
-  obtain ⟨hms', hmm', hse, hlh⟩ := hsyn
+      exact ⟨rfl, rfl, fun h => absurd rfl h, fun _ hc => absurd (hnsc hc) (by decide),
+        fun _ h1 _ => hsw h1⟩
+  obtain ⟨hms', hmm', hse, hlh, hmsy⟩ := hsyn
   have hL : ∀ b l, w.ms = some (b, l) → 8192 ≤ l := by
     intro b l h
     have h1 := Hwok.2.2.2.2.2.2.2.2.1 b l h
@@ -578,6 +637,16 @@ private theorem DB.Close.wp_core
   -- the commit point (W5): the file out of its mode (in crash mode the crash invariant closed with the
   -- two halves of `bq`), the closer's commit point given the file
   have hxl : xs.length = m.size := by rw [hm.2]; exact hxs.2
+  -- R4-A (`caller true` outside crash mode): the file synced, every byte durable
+  have hmS : s = true → p.cs = none → mSyn m := fun h1 h2 => by
+    obtain ⟨c1, c2, c3, c4, l, c5, c6⟩ := hmsy rfl h1 h2
+    refine ⟨by rw [hmlh.2.2.1]; exact c1, by rw [hmlh.2.2.2.2.1, hmlh.2.2.2.1]; exact c2,
+      by rw [hmlh.1, hm0.2]; exact c3, by rw [hmlh.2.1, hm0.2]; exact c4, l,
+      by rw [hmlh.2.2.2.2.2]; exact c5, fun x hx => by rw [hm0.2]; exact c6 x hx⟩
+  iapply wp_bytesDurIf _ _ rfl p w.C [] m xs (s = true ∧ p.cs = none)
+    (fun h => ⟨h.2, (hmS h.1 h.2).1, (hmS h.1 h.2).2.1⟩)
+  iframe Hm Hxs
+  iintro %hxdur Hm Hxs
   ihave HQ : (|NC={⊤}=> Q) $$ [Hcc Hm Hxs Hbq Hs1]
   · iintro Hnc
     unfold closeCommit closeCommit0
@@ -590,8 +659,8 @@ private theorem DB.Close.wp_core
     · iframe
     imod bfile_out_dur _ _ _ _ p w.C [] m xs hxl (closeMask γ.ns) (crash_sub_closeMask γ.ns)
       $$ Hmode Hm Hxs Hbq with ⟨Hm, Hxs, %hdur⟩
-    ihave Hout : closeOut (GF := GF) p.ino (treeData w.C) dur $$ [Hm Hxs Hev]
-    · cases dur
+    ihave Hout : closeOut (GF := GF) p.ino (treeData w.C) (dur || s) $$ [Hm Hxs Hev]
+    · cases hds : (dur || s)
       · -- the plain file
         simp only [closeOut]
         unfold fileHoldsM fileHoldsMDef
@@ -605,32 +674,44 @@ private theorem DB.Close.wp_core
         · ipureintro; rw [hm.2]; exact hszw.1
         rw [hxs.1]
         iapply fileRcpt_intro _ w.C himg hmo $$ Hrcm
-      · -- crash mode (the registration): every byte durable, the size's crash bounds the size
-        simp only [closeOut, closeEv]
-        icases Hev with ⟨%g, #Hreg⟩
-        ihave #Hreg' := bMode_cnReg _ _ _ _ $$ Hmode
-        ihave %hreg := cnReg_agree (bnsOf γ.gs γ.lvl) (some g) (p.cs.map CsN.cg) $$ [Hreg Hreg']
-        · iframe #
-        have hcs : p.cs ≠ none := by
-          intro h; simp [h] at hreg
-        obtain ⟨hd, hcut, l, hxl', hxls⟩ := hdur hcs
-        have hxd : (xs.map Prod.fst).map durB = xs := by
-          rw [List.map_map]
-          conv => rhs; rw [← List.map_id xs]
-          apply List.map_congr_left
-          intro x hx
-          obtain ⟨k, hk, rfl⟩ := List.mem_iff_getElem.1 hx
-          exact (hd k xs[k] (List.getElem?_eq_getElem hk) (fun r hr => by cases hr)).symm
-        obtain ⟨hlo, hhi⟩ := hlh hne hcs
+      · -- every byte durable, the size's crash bounds the size: in crash mode (the registration, or
+        -- `caller true`) from the crash invariant, outside it (`caller true`) from the synced file
+        ihave %hev : ⌜dur = true → p.cs ≠ none⌝ $$ [Hev]
+        · cases dur
+          · ipureintro; intro h; cases h
+          · simp only [closeEv]
+            icases Hev with ⟨%g, #Hreg⟩
+            ihave #Hreg' := bMode_cnReg _ _ _ _ $$ Hmode
+            ihave %hreg := cnReg_agree (bnsOf γ.gs γ.lvl) (some g) (p.cs.map CsN.cg) $$ [Hreg Hreg']
+            · iframe #
+            ipureintro; intro _ h; simp [h] at hreg
+        have hF : (∀ y ∈ xs, y = durB y.1) ∧ m.cut = none ∧
+            (∃ l, m.xs = some l ∧ ∀ x ∈ l, x = m.size) ∧ m.lo = m.size ∧ m.hi = m.size := by
+          by_cases hcs : p.cs = none
+          · have hs : s = true := by
+              cases dur with
+              | false => simpa using hds
+              | true => exact absurd hcs (hev rfl)
+            obtain ⟨c1, -, c3, c4, c5⟩ := hmS hs hcs
+            exact ⟨hxdur ⟨hs, hcs⟩, c1, c5, c3, c4⟩
+          · obtain ⟨hd, hcut, l, hxl', hxls⟩ := hdur hcs
+            obtain ⟨hlo, hhi⟩ := hlh hne hcs
+            refine ⟨fun y hy => ?_, hcut, ⟨l, hxl', hxls⟩, by rw [hmlh.1, hlo, hm0.2],
+              by rw [hmlh.2.1, hhi, hm0.2]⟩
+            obtain ⟨k, hk, rfl⟩ := List.mem_iff_getElem.1 hy
+            exact hd k xs[k] (List.getElem?_eq_getElem hk) (fun r hr => by cases hr)
+        obtain ⟨hd, hcut, ⟨l, hxl', hxls⟩, hlo, hhi⟩ := hF
+        have hxd : (xs.map Prod.fst).map durB = xs := (durB_map_fst hd).symm
         have hlen : (xs.map Prod.fst).length = w.m.size := by rw [List.length_map]; exact hxs.2
+        simp only [closeOut]
         unfold fileHoldsMDurC
         iexists m, xs.map Prod.fst
         rw [hxd]
         iframe Hm Hxs
         isplitr
         · ipureintro
-          refine ⟨hm.1, by rw [hm.2, hlen], by rw [hmlh.1, hlo, hms', hlen],
-            by rw [hmlh.2, hhi, hms', hlen],
+          refine ⟨hm.1, by rw [hm.2, hlen], by rw [hlo, hm.2, hlen],
+            by rw [hhi, hm.2, hlen],
             by rw [hlen]; have := hroot.1; have := hroot.2; omega, hcut, ⟨l, hxl', fun x hx => by
               rw [hxls x hx, hm.2, hlen]⟩, ?_, ?_⟩
           · unfold boltImage
@@ -676,28 +757,33 @@ theorem DB.Close.wp_proof
     DB.Close.spec (GF := GF) (hG := hG) := by
   intro _ _ _ hd db γ i D
   cases hd with
-  | caller =>
+  | caller sd =>
     simp only [closeHold, closeGot, closeErr]
-    iintro %Φ ⟨#Hdb, #Hino, Hclo, Hst⟩ HΦ
+    iintro %Φ ⟨#Hdb, #Hino, Hclo, Hst, Hwr⟩ HΦ
     have hsplit : boltState (GF := GF) γ 1 D ⊣⊢
         boltState γ (1 : Qp).half D ∗ boltState γ (1 : Qp).half D := by
       have h := (boltState_fractional (GF := GF) γ D).fractional (1 : Qp).half (1 : Qp).half
       rw [Qp.half_add_half] at h
       exact h
     icases hsplit.1 $$ Hst with ⟨Hst, Hst2⟩
-    ihave Hcc := closeCommit_plain γ i D $$ Hst2
-    iapply DB.Close.wp_core hOwned hOwnedM hSyncR db γ i D (fileHoldsM i D) $$ [Hdb Hino Hst Hclo Hcc]
+    ihave Hcc := closeCommit_plain γ i D sd $$ Hst2
+    ihave Hwr : (⌜sd = false⌝ ∨ boltWrDef (bnsOf γ.gs γ.lvl) 1 sd) $$ [Hwr]
+    · cases sd
+      · ileft; ipureintro; rfl
+      · iright; simp only [↓reduceIte]; unfold boltWr; iexact Hwr
+    iapply DB.Close.wp_core hOwned hOwnedM hSyncR db γ i D (closeOut i D sd) sd
+      $$ [Hdb Hino Hst Hclo Hcc Hwr]
     · iframe; iframe #
     inext
     iintro %err Hpost
     iapply HΦ
-    iexact Hpost
+    cases sd <;> (simp only [closeOut, Bool.false_eq_true, ↓reduceIte]; iexact Hpost)
   | inv nc Q =>
     simp only [closeHold, closeGot, closeErr]
     iintro %Φ ⟨#Hdb, #Hino, Hclo, Hst, Hau⟩ HΦ
     ihave Hcc := closeCommit_au nc γ i D Q $$ Hau
-    iapply DB.Close.wp_core hOwned hOwnedM hSyncR db γ i D Q $$ [Hdb Hino Hst Hclo Hcc]
-    · iframe; iframe #
+    iapply DB.Close.wp_core hOwned hOwnedM hSyncR db γ i D Q false $$ [Hdb Hino Hst Hclo Hcc]
+    · iframe; iframe #; ileft; ipureintro; rfl
     inext
     iintro %err Hpost
     iapply HΦ
