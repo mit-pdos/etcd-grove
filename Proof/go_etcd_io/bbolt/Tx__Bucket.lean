@@ -56,7 +56,7 @@ theorem txName_keyR [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (B : BNs) (tx 
     (r : TxReg) (v : View) (byTx : Bool) (name : GoSlice) (n : GoString) (dq : DFrac) :
     reg (GF := GF) tx B r ∗ viewOf r v ∗
       (if byTx then txBytesDef B tx name n else name ↦*{dq} n) ⊢
-      ∃ kr, keyR v name kr n ∗
+      ∃ kr, ⌜kr.at r.n.loan ∧ (r.rw = false → kr.plain)⌝ ∗ keyR v name kr n ∗
         (keyR v name kr n -∗ if byTx then txBytesDef B tx name n else name ↦*{dq} n) := by
   cases byTx
   · simp only [Bool.false_eq_true, ↓reduceIte]
@@ -64,6 +64,8 @@ theorem txName_keyR [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (B : BNs) (tx 
     iexists KeyR.heap dq
     unfold keyR
     iframe Hn
+    isplitr
+    · ipureintro; exact ⟨trivial, fun _ => trivial⟩
     iintro H
     iexact H
   · simp only [↓reduceIte]
@@ -74,6 +76,8 @@ theorem txName_keyR [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (B : BNs) (tx 
     icases Hs with (#Hs | ⟨%r', %v', #Hreg', #Hvo', %Hin⟩ | ⟨%r', %i, %dv, #Hreg', %Hrw', #Hl⟩)
     · iexists KeyR.heap DFrac.discard
       unfold keyR
+      isplitr
+      · ipureintro; exact ⟨trivial, fun _ => trivial⟩
       isplitr
       · iexact Hs
       iintro -
@@ -89,11 +93,27 @@ theorem txName_keyR [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (B : BNs) (tx 
       iexists KeyR.view
       unfold keyR
       isplitr
+      · ipureintro; exact ⟨trivial, fun _ => trivial⟩
+      isplitr
       · ipureintro; rw [Hvv]; exact Hin
       iintro -
       iexact Hs0
-    · -- R6 BLOCKER (lead decision): a lent value as the name (`KeyR` has no loan case)
-      sorry
+    · iunfold reg at Hreg Hreg'
+      icases Hreg with ⟨#Hreg, -⟩
+      icases Hreg' with ⟨#Hreg', -⟩
+      icombine Hreg Hreg' gives %hr
+      obtain ⟨-, hrr⟩ := hr
+      subst hrr
+      iexists KeyR.loan r.n.loan i dv
+      unfold keyR
+      isplitr
+      · ipureintro
+        refine ⟨rfl, fun h => ?_⟩
+        rw [h] at Hrw'; cases Hrw'
+      isplitr
+      · iexact Hl
+      iintro -
+      iexact Hs0
 
 theorem Tx.Bucket.wp_reader [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (hmint : RdHandleMint (GF := GF))
     (hBr : Bucket.Bucket_r.spec (GF := GF) (hG := hG))
@@ -120,13 +140,13 @@ theorem Tx.Bucket.wp_reader [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (hmint
   icases rdTxK_cur_acc _ tx .loan q T v $$ Hk with ⟨%r, #Hcore, #Hreg, #Hvo, %Hro, Hst, Hkb⟩
   ihave Hname := txName_keyR (bnsOf γ.gs γ.lvl) tx r v byTx name n dq $$ [Hname]
   · iframe Hname; iframe #
-  icases Hname with ⟨%kr, Hkey, Hnb⟩
+  icases Hname with ⟨%kr, %hkr, Hkey, Hnb⟩
   ihave Hk := Hkb $$ Hst
   icases rdTxK_root_split _ tx .loan q T v $$ Hk with ⟨%ibp, %pp, Hk, Hrb, Hback⟩
   wp_auto
   rw [show tx.[Tx, go!"root"] = txRoot (GF := GF) tx from rfl]
   wp_apply hBr _ tx .loan q.half T v (txRoot (GF := GF) tx) (DFrac.own q.half) (rootVal v) ibp pp
-    name kr n (Or.inl rfl) $$ [Hk Hrb Hkey] as %c ⟨Hk, Hrb, Hkey, Hres⟩
+    name kr n (Or.inl rfl) (hkr.2 Hro) $$ [Hk Hrb Hkey] as %c ⟨Hk, Hrb, Hkey, Hres⟩
   · iframe
   ihave Hk := Hback $$ Hk Hrb
   ihave Hname := Hnb $$ Hkey
@@ -199,7 +219,7 @@ theorem Tx.Bucket.wp_writer [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
   · rw [← wtxWQ_one]; iexact Hw
   ihave Hname := txName_keyR (bnsOf γ.gs γ.lvl) tx r X.v byTx name n dq $$ [Hname]
   · iframe Hname; rw [← hKB]; iframe #
-  icases Hname with ⟨%kr, Hkey, Hnb⟩
+  icases Hname with ⟨%kr, %hkr, Hkey, Hnb⟩
   obtain ⟨R, hR⟩ : ∃ R, X.t.bs !! X.rl = some R := Option.isSome_iff_exists.1 hok.1.2.2.2.2.1
   have hloc := PubW.bktLocalOK_of_wOK X hok X.rl R hR
   have hpm := PubW.pmFresh_of_wOK X hok
@@ -210,7 +230,7 @@ theorem Tx.Bucket.wp_writer [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
   wp_auto
   rw [show tx.[Tx, go!"root"] = txRoot (GF := GF) tx from rfl, ← hrl]
   iapply wp_fupd
-  wp_apply hBw K tx r true X X.rl R name n kr (T.gen n) hR hloc hpm hwrt hhg $$
+  wp_apply hBw K tx r true X X.rl R name n kr (T.gen n) hR hloc hpm hwrt hhg hkr.1 $$
     [Hw Hkey] as %b ⟨%X', Hw, Hkey, Hcf, %Hpost⟩
   · iframe
   ihave Hname := Hnb $$ Hkey

@@ -42,8 +42,8 @@ theorem node.del.specS (hDel : node.del.spec (GF := GF) (hG := hG))
               true))) ∗
       viewCells qv v }} := by
   iintro %Φ ⟨#Hpk, Ho, Hv, Hk⟩ HΦ
-  icases srcOwn_keyR v key ks kb hks $$ Hk with ⟨%kr, Hk⟩
-  iapply hDel v n bl r qv key kb kr hc hs hl hb $$ [Ho Hv Hk]
+  icases srcOwn_keyR v key ks kb hks $$ Hk with ⟨%kr, %hkp, Hk⟩
+  iapply hDel v n bl r qv key kb kr hc hs hl hb hkp $$ [Ho Hv Hk]
   · iframe; iframe #
   inext
   iintro ⟨Hd, Hv, -⟩

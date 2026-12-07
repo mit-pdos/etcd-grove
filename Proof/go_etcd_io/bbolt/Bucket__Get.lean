@@ -86,7 +86,7 @@ theorem Bucket.Get.wp_reader [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (hagr
   ihave Hk := Hkb $$ Hst
   try wp_auto
   wp_apply hseek _ tx .loan q T v b DFrac.discard bv ibp pp c stk [] key (KeyR.heap dk) kb hok.1
-    hok.2.1 $$ [Hk Hc Hs Hcap Hkey]
+    hok.2.1 (KeyR.plain_heap _) $$ [Hk Hc Hs Hcap Hkey]
     as %k %vl %fl ⟨%stk', %els', %e, %pid, %pg, Hk, -, Hc, Hs, Hcap, Hkey, %Hr, Hkv⟩
   · iframe; iframe #; unfold rBktP keyR; iframe; iframe #
   obtain ⟨hrt, hpa, hfl, hidx⟩ := Hr
@@ -243,7 +243,7 @@ theorem Bucket.Get.wp_writer [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
   · iframe; iframe #
   ihave Hw := Hwb $$ Hst'
   try wp_auto
-  wp_apply hseek K tx r true q X b cu stk [] key kb (KeyR.heap dk) hloc hpm $$
+  wp_apply hseek K tx r true q X b cu stk [] key kb (KeyR.heap dk) hloc hpm (KeyR.at_heap _ _) $$
     [Hw Hc Hs Hcap Hkey] as %k %vl %fl ⟨%stk', %els, %pids, Hw, Hc, Hs, Hcap, Hkey, %Hrt, Hkv⟩
   · iframe; unfold keyR; iframe
   obtain ⟨Hp, Hr⟩ := Hrt
@@ -295,7 +295,7 @@ theorem Bucket.Get.wp_writer [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
       icases wtxWQ_loansAt _ _ _ _ _ _ $$ Hw with ⟨Hw, %Hla⟩
       icases wtxWQ_rw' _ _ _ _ _ _ $$ Hw with ⟨Hw, %Hrwr⟩
       icases wtxWQ_keyR_src_acc K tx r true q X key (KeyR.heap dk) kb k _ w.key
-        (WOpen.leafSrc_live' X b B hB hloc _ hlks) $$ [Hw Hkey] with ⟨%d1, %d2, Hnm, Hkk, Hback⟩
+        (WOpen.leafSrc_live' X b B hB hloc _ hlks) (KeyR.at_heap _ _) $$ [Hw Hkey] with ⟨%d1, %d2, Hnm, Hkk, Hback⟩
       · iframe; iframe #
       wp_apply hEq key k d1 d2 kb w.key $$ [Hnm Hkk] as ⟨Hnm, Hkk⟩
       · iframe

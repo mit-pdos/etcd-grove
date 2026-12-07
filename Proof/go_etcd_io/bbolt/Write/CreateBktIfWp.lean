@@ -313,7 +313,7 @@ theorem Bucket.CreateBucketIfNotExists.wp_root
   try wp_auto
   have hloc := PubW.bktLocalOK_of_wOK X hok X.rl R hR
   have hpm := PubW.pmFresh_of_wOK X hok
-  wp_apply hSeek K tx r true X X.rl cur stk [] nk n (KeyR.heap DFrac.discard) hloc hpm
+  wp_apply hSeek K tx r true X X.rl cur stk [] nk n (KeyR.heap DFrac.discard) hloc hpm (KeyR.at_heap _ _)
     $$ [Hw Hcu Hs Hscap] as %k %vl %fl ⟨%stk', %els, %pids, Hw, Hcu, Hs, Hscap, -, %Hrt, Hkv⟩
   · iframe; unfold keyR; iexact Hnk
   obtain ⟨Hp, Hr⟩ := Hrt
@@ -647,7 +647,7 @@ theorem Bucket.CreateBucketIfNotExists.wp_root
   have hhg4 : ∀ c', R4.bm !! n = some c' → X4.handles !! c' = some (n, T.gen n) :=
     fun c' h => hgens4.2.1 n c' (by unfold bktLoc; rw [hrl4, hR4]; exact h)
   wp_apply hBw K tx r true X4 X.rl R4 nk n (KeyR.heap DFrac.discard) (T.gen n) hR4 hloc4 hpm4 hwrt4
-    hhg4 $$ [Hw] as %b ⟨%X', Hw, -, Hcf, %Hpost⟩
+    hhg4 (KeyR.at_heap _ _) $$ [Hw] as %b ⟨%X', Hw, -, Hcf, %Hpost⟩
   · unfold keyR; iframe; iexact Hnk
   have hin4 : (wtxData X4) !! n = some ∅ := by rw [hd4]; exact GMap.lookup_insert _ _ _
   rcases Hpost with ⟨-, -, hnone⟩ | ⟨hbn, hcase, hok'⟩

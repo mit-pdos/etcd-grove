@@ -167,9 +167,9 @@ handle `(name, g)`, whose registry fragment is minted persistent (maintainer R's
 theorem wtxW_bktOpen (K : BC) (tx : Loc) (r : TxReg) (m : Bool) (X : WX) (bl : Loc) (B : BRec)
     (hB : X.t.bs !! bl = some B) (hlB : bl ∈ X.liveB) :
     wtxW (GF := GF) K tx r m X ⊢ bl.[Bucket, go!"buckets"] ↦ B.bv.buckets' ∗
-      B.bv.buckets' ↦$ B.bm ∗ viewCells wq X.v ∗
+      B.bv.buckets' ↦$ B.bm ∗ srcRes r.n.loan wq 1 X.v ∗
       ∀ (name : GoString) (c : Loc) (C : BRec) (g : Nat),
-        bl.[Bucket, go!"buckets"] ↦ B.bv.buckets' -∗ viewCells wq X.v -∗
+        bl.[Bucket, go!"buckets"] ↦ B.bv.buckets' -∗ srcRes r.n.loan wq 1 X.v -∗
         B.bv.buckets' ↦$ (B.bm.insert name c) -∗ objOwn X.v c (DFrac.own 1) true (.bkt C) -∗
         (∃ f : w64, ⌜¬ float64IsNaN f⌝ ∗ c.[Bucket, go!"FillPercent"] ↦ f) -∗
         ⌜X.t.bobjs !! c = none ∧ X.handles !! c = none ∧ C.bv.tx' = tx ∧ C.ns = ∅ ∧
@@ -178,14 +178,21 @@ theorem wtxW_bktOpen (K : BC) (tx : Loc) (r : TxReg) (m : Bool) (X : WX) (bl : L
           c ↪[r.n.bk]□ (name, g)) := by
   unfold wtxW wtxCore
   iintro ⟨⟨Hpkg, Hcore, %Hr, Hreg, Hh, Hfills, Hbk, Hnl, Hdb, Hview, Hst, Hln⟩, Hcells, Hmap⟩
-  icases loanL_loansAt r.n.loan 1 X.t.bs $$ Hln with ⟨%Hla, Hln⟩
+  iunfold loanL at Hln
+  icases Hln with ⟨%Hla, Ha⟩
   icases wtxHeap_heapOK tx (DFrac.own 1) X $$ Hh with %Hok
   have htxB : B.bv.tx' = tx := (Hok.2.2.1 bl B hB).1
   icases wtxHeap_bkt_acc tx (DFrac.own 1) X bl B hB hlB $$ Hh with ⟨Hb, Hback⟩
   isimp only [objOwn] at Hb
   icases Hb with ⟨H1, H2, H3, H4, H5, H6, H7, H8, H9, H10⟩
-  iframe H3 H9 Hcells
+  iframe H3 H9
+  isplitl [Hcells Ha]
+  · iunfold srcRes; iframe
   iintro %name %c %C %g H3 Hcells H9 Hc ⟨%f, %Hnan, Hfp⟩ %Hfr
+  iunfold srcRes at Hcells
+  icases Hcells with ⟨Hcells, Ha⟩
+  ihave Hln : loanL (GF := GF) r.n.loan 1 X.t.bs $$ [Ha]
+  · iunfold loanL; iframe; ipureintro; exact Hla
   obtain ⟨hbo, hhd, htx, hns, hnn⟩ := Hfr
   ihave Hh := Hback $$ %({ B with bm := B.bm.insert name c }) %(Hok.2.2.1 bl B hB) [H1 H2 H3 H4 H5 H6 H7 H8 H9 H10]
   · isimp only [objOwn]; iframe

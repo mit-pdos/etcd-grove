@@ -99,7 +99,7 @@ theorem Cursor.Seek.wp_writerW [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
   wp_apply hA
   try wp_auto
   ihave Hw := Hwdb $$ Hbtx Hdb
-  wp_apply hseek K tx r true q X b c stk els key kb (KeyR.heap dk) hloc hpm
+  wp_apply hseek K tx r true q X b c stk els key kb (KeyR.heap dk) hloc hpm (KeyR.at_heap _ _)
     $$ [Hw Hc Hs Hcap Hkey]
     as %k %vl %fl ⟨%stk', %els', %pids, Hw, Hc, Hs, Hcap, Hkey, %Hr, Hkv⟩
   · iframe; unfold keyR; iframe

@@ -252,7 +252,7 @@ theorem _root_.Perennial.EtcdGrove.bbolt.Bucket.spill.wp_proof (hNS : node.spill
       imod ownSlice_persist ksl _ _ $$ Hksl with #Hksl
       have HlocR : bktLocalOK X2 X.rl := HI2.rootOK.1
       wp_apply hSeek K tx r m X2 X.rl cur stk [] ksl key (KeyR.heap DFrac.discard) HlocR
-        (pmFresh_of_spG HI2.G) $$ [Hw Hcu Hs Hscap]
+        (pmFresh_of_spG HI2.G) (KeyR.at_heap _ _) $$ [Hw Hcu Hs Hscap]
         as %k %vl %fl ⟨%stk', %els, %pids, Hw, Hcu, Hs, Hscap, Hkey, %Hrt, Hkv⟩
       · iframe; unfold keyR; iexact Hksl
       obtain ⟨Hp, Hr⟩ := Hrt
@@ -436,7 +436,7 @@ theorem _root_.Perennial.EtcdGrove.bbolt.Bucket.spill.wp_proof (hNS : node.spill
           imod ownSlice_persist ksl _ _ $$ Hksl with #Hksl
           have HlocR : bktLocalOK X2 X.rl := HI2.rootOK.1
           wp_apply hSeek K tx r m X2 X.rl cur stk [] ksl key (KeyR.heap DFrac.discard) HlocR
-            (pmFresh_of_spG HI2.G) $$ [Hw Hcu Hs Hscap]
+            (pmFresh_of_spG HI2.G) (KeyR.at_heap _ _) $$ [Hw Hcu Hs Hscap]
             as %k %vl %fl ⟨%stk', %els, %pids, Hw, Hcu, Hs, Hscap, Hkey, %Hrt, Hkv⟩
           · iframe; unfold keyR; iexact Hksl
           obtain ⟨Hp, Hr⟩ := Hrt
