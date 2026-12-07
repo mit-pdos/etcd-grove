@@ -107,6 +107,21 @@ private theorem dfg_fits_ent (D : Data) (hf : dataFits D) (n : GoString) (m : Bk
     exact (mem_sortedEnts m e).1 (List.mem_of_getElem? he)
   exact (hf n m hm).2.2 e.1 e.2 hmem
 
+private theorem dfg_lookup_snoc (pre : List (GoString × List BoltEnt)) (n : GoString) (l : List BoltEnt) :
+    stateOfA (pre ++ [(n, l)]) !! n = some (bktOfA l) := by
+  rw [dfg_stateOfA_snoc]; exact GMap.lookup_insert _ _ _
+
+private theorem dfg_cur_put (pre : List (GoString × List BoltEnt)) (n : GoString) (l : List BoltEnt)
+    (e : BoltEnt) :
+    GMap.insert n (GMap.insert e.1 e.2 (bktOfA l)) (stateOfA (pre ++ [(n, l)])) =
+      stateOfA (pre ++ [(n, l ++ [e])]) := by
+  rw [dfg_stateOfA_snoc, dfg_stateOfA_snoc, dfg_bktOfA_snoc]
+  exact GMap.insert_insert _ _ _ _
+
+private theorem dfg_cur_create (pre : List (GoString × List BoltEnt)) (n : GoString) :
+    GMap.insert n (∅ : BktData) (stateOfA pre) = stateOfA (pre ++ [(n, [])]) := by
+  rw [dfg_stateOfA_snoc]; rfl
+
 /-- The read update of a holder of a share of the committed data: it reads its own share. -/
 theorem defrag_readAU [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] (γ : bbolt.BoltName) (q : Qp) (D : Data) (ν : Nat) :
     bbolt.boltStateV (GF := GF) γ q D ν ⊢
@@ -355,6 +370,47 @@ theorem defragdb.wp_proof
     icases Hcj with ⟨%Hnn, #Hek, #Hev⟩
     rw [_root_.decide_eq_false Hnn]
     simp only [Bool.not_false, ↓reduceIte, decide_true]
+    try wp_auto
+    -- the `j`-th bucket of the dump
+    have hlt : j < (bbolt.rootCurEnts Dr).length := (List.getElem?_eq_some_iff.1 he).1
+    obtain ⟨pd, hpd⟩ : ∃ pd, (dumpA Dr)[j]? = some pd :=
+      ⟨_, List.getElem?_eq_getElem (by rw [← hlen]; exact hlt)⟩
+    have hepd : e.1 = pd.1 := by
+      have h2 := he
+      rw [dfg_rootCurEnts_dumpA, List.getElem?_map, hpd] at h2
+      simp only [Option.map_some, Option.some.injEq] at h2
+      rw [← h2]
+    obtain ⟨m, hm, hpm⟩ := dfg_dumpA_get Dr j pd hpd
+    rw [← hepd] at hm
+    have hnone := dfg_take_lookup_none Dr j pd hpd
+    rw [← hepd] at hnone
+    have hfn := hfits e.1 m hm
+    have hB := hBucket tx γo (1 : Qp).half (bbolt.TxView.ro Dr) ck e.1 (DFrac.own 1) true
+    simp only [↓reduceIte] at hB
+    wp_apply hB $$ [$Htx $Hek] as %b ⟨Htx, -, Hb⟩
+    · ipureintro; intro h; cases h
+    icases Hb with (⟨%Hnone, -⟩ | ⟨⟨%-, %Hbnn⟩, #Hb⟩)
+    · exfalso
+      rw [Hnone] at hm; cases hm
+    try wp_auto
+    rw [_root_.decide_eq_false Hbnn]
+    try wp_auto
+    obtain ⟨hrw, hbase, hcur⟩ := HTt
+    icases bbolt.txBytes_acc tx γo _ _ ck e.1 $$ [Hek Htx] with ⟨%dq, Hck, Hckw⟩
+    · iframe Hek Htx
+    wp_apply hCreate ttx γt Tt ck e.1 dq $$ [$Htt $Hck] as %tb %cerr ⟨Hck, Hc⟩
+    · ipureintro; exact ⟨hrw, hfn.2.1⟩
+    ihave Htx := Hckw $$ Hck
+    have h0 : e.1.length ≠ 0 := by have := hfn.1; omega
+    have hl0 : Tt.cur.lookup e.1 = none := by rw [hcur]; exact hnone
+    isimp only [h0, hl0, ↓reduceIte] at Hc
+    icases Hc with ⟨%Hce, #Htb, Htt⟩
+    subst Hce
+    try wp_auto
+    icases bbolt.boltTx_fill ttx tb γt (Tt.setBkt e.1 ∅) e.1 _ hrw $$ [Htt Htb] with ⟨%f, Hf, Hfw⟩
+    · iframe Htt Htb
+    try wp_auto
+    ispecialize Hfw $$ %_ %(by decide : ¬ bbolt.float64IsNaN (W64 4606281698874543309)) Hf
     try wp_auto
     sorry
 
