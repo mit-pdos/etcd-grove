@@ -830,7 +830,7 @@ theorem rebal_loeb
       have hidx := wsIdx_at rp.ws i wi hncp.2.2.2.1 hwi
       rw [hwk] at hfound hidx
       simp only [rblClear] at hfound hidx
-      have hks : rn.ksrc ≠ Src.stale := (hn1.2.2.2.2.2.2.2.2.2.2.1.resolve_left hkey).2
+      have hks : rn.ksrc.live := (hn1.2.2.2.2.2.2.2.2.2.2.1.resolve_left hkey).2
       ihave %Hbase := wtxW_base_pos K tx r m _ $$ Hw
       -- open the node, its parent and the bucket
       icases (wtxW_split K tx r m _).1 $$ Hw with ⟨Hc, Hcells, Hmap⟩
@@ -1096,7 +1096,7 @@ theorem rebal_loeb
         exact this (fun h => hpln (Option.some.inj h).symm)
       have hpp : rp.nv.parent' ≠ rn.nv.parent' := Hok1.2.2.2.1 bl _ _ rp hb1 hrp1
       have hplive : rn.nv.parent' ∈ X.live := (hI1.2.1 bl _ hb1).2.2.2.2 _ rp hrp1
-      have hks : rn.ksrc ≠ Src.stale := (hn1.2.2.2.2.2.2.2.2.2.2.1.resolve_left hkey).2
+      have hks : rn.ksrc.live := (hn1.2.2.2.2.2.2.2.2.2.2.1.resolve_left hkey).2
       have hidx := wsIdx_at rp.ws i wi hncp.2.2.2.1 hwi
       rw [hwk] at hidx
       simp only [rblClear] at hidx

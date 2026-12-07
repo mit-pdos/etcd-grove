@@ -288,7 +288,7 @@ theorem txs_register (tx : Loc) (r : TxReg) (s : TxStats) :
     ihave Hm := (later_mono (BigSepM.bigSepM_lookup_acc (Φ := fun tx r => txEntry (GF := GF) B p sp t0 tx r) hlk).1) $$ Hm
     icases Hm with ⟨He, -⟩
     unfold txEntry
-    icases He with (⟨>Hdb', -⟩ | ⟨-, -, >Hst'⟩)
+    icases He with (⟨>Hdb', -⟩ | ⟨-, -, >Hst', -⟩)
     · ihave %h := locPt_valid2_i _ _ _ _ _ $$ [Hdb Hdb']
       · iframe Hdb Hdb'
       exfalso

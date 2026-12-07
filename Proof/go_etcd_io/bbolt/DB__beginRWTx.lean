@@ -336,7 +336,7 @@ theorem DB.beginRWTx.wp_proof (wp_meta : DB.meta.spec (GF := GF) (hG := hG))
     (TxX.wr (wx0 (txRoot (GF := GF) «$r0_ptr») (tx0 «$r0_ptr» bm nm ibp m pm slice.nil (W64 0))
       (initMeta true (metaOf (w.C.slot w.C.txid))) (initRoot «$r0_ptr» bm nm ibp)
       (metaOf (w.C.slot w.C.txid)).root' (View.ofC b w.C))) (View.ofC b w.C) hbn
-    with ⟨%n, Hv, Hex, Hbka, Hnla, Hdone, Hpga, Hpgt, #Hvw, #Hvn, Hvwo⟩
+    with ⟨%n, Hv, Hex, Hbka, Hnla, Hdone, Hpga, Hpgt, #Hvw, #Hvn, Hvwo, Hla⟩
   ihave Hbka := hdlAuth_of_empty (GF := GF) (⟨K.db, n, true, .loan⟩ : TxReg) $$ Hbka
   ihave Hnla := nlAuth_of_empty (GF := GF) (⟨K.db, n, true, .loan⟩ : TxReg) $$ Hnla
   ihave ⟨Hv1, Hv2⟩ := (ghostVar_split_half n.v 1 _).1 $$ Hv
@@ -417,6 +417,13 @@ theorem DB.beginRWTx.wp_proof (wp_meta : DB.meta.spec (GF := GF) (hG := hG))
   · unfold fills; simp; try iempintro
   isplitl [Hmfb]
   · iexists l; simp only [View.ofC]; iframe Hmfb; ipureintro; exact hpgb
+  isplitl [Hla]
+  · unfold loanL loanAuth
+    isplitr
+    · ipureintro; exact loansAt_wx0 _ _ _ _ _ _ _
+    iexists ∅
+    iframe Hla
+    iapply BigSepM.bigSepM_empty.2; iempintro
   isplitl []
   · unfold viewW viewOf viewBase; iframe #
   ipureintro

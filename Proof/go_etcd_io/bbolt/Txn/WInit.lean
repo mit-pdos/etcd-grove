@@ -69,6 +69,13 @@ theorem wx0_bs_some (rl : Loc) (t : Tx) (mv : Meta) (bv : go_etcd_io.bbolt.Bucke
   · cases h; rename_i h; exact ⟨h.symm, rfl⟩
   · cases h
 
+/-- **The initial records have no loan** (no node). -/
+theorem loansAt_wx0 (g : GName) (rl : Loc) (t : Tx) (mv : Meta) (bv : go_etcd_io.bbolt.Bucket)
+    (ib : InBucket) (v : View) : loansAt g (wx0 rl t mv bv ib v) := by
+  intro bl B l rn hB hn
+  obtain ⟨-, rfl⟩ := wx0_bs_some rl t mv bv ib v bl B hB
+  simp [brec0] at hn
+
 /-- **The initial records are well-formed.** -/
 theorem wOK_wx0 (C : CommitSt) (b rl : Loc) (t : Tx) (mv : Meta) (bv : go_etcd_io.bbolt.Bucket)
     (ib : InBucket) (htree : treeOK C) (hi : Init0 C t mv bv ib) :

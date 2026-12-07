@@ -63,11 +63,10 @@ def srcAt (g : GName) : Src → Prop
 section loans
 variable [GooseExts]
 
-/-- **Every loan source of the records `X` is one of the ledger `g`'s** (its buckets' nodes' keys
-and entries). -/
+/-- **Every loan source of the records `X` is one of the ledger `g`'s** (its buckets' nodes'
+entries' values; keys are never lent, `Src.live`). -/
 def loansAt (g : GName) (X : WX) : Prop :=
-  ∀ bl B l rn, X.t.bs !! bl = some B → B.ns !! l = some rn →
-    srcAt g rn.ksrc ∧ ∀ w ∈ rn.ws, srcAt g w.ks ∧ srcAt g w.vs
+  ∀ bl B l rn, X.t.bs !! bl = some B → B.ns !! l = some rn → ∀ w ∈ rn.ws, srcAt g w.vs
 
 theorem srcAt_ne_loan (g : GName) (s : Src) (h : ∀ γ i, s ≠ .loan γ i) : srcAt g s := by
   cases s <;> simp_all [srcAt]

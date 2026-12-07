@@ -117,6 +117,7 @@ theorem srcOwn_rebase (v v' : View) (s : GoSlice) (src : Src) (bs : List w8) (h 
   | view => exact absurd rfl h
   | own dq => exact .rfl
   | stale => exact .rfl
+  | loan γ i => exact .rfl
 
 /-- A kept slice not in the view, on any view, its source kept. -/
 theorem srcOwn_keep (v v' : View) (s : GoSlice) (src : Src) (bs : List w8) (h : src ≠ .view) :
@@ -125,6 +126,7 @@ theorem srcOwn_keep (v v' : View) (s : GoSlice) (src : Src) (bs : List w8) (h : 
   | view => exact absurd rfl h
   | own dq => exact .rfl
   | stale => exact .rfl
+  | loan γ i => exact .rfl
 
 theorem pageOwn_rebase (v v' : View) (B : BRec) :
     pageOwn (GF := GF) v B ⊢ pageOwn v' B.unview := by

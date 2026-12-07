@@ -236,7 +236,7 @@ theorem mg_rkey (X : WX) (fl : FLPg) (bl : Loc) (dfc : Option Loc) (B : BRec) (p
     (hwl : rp.ws[k]? = some wl) (hwr : rp.ws[k + 1]? = some wr)
     (hll : B.nm !! wl.pgid = some ll) (hlr : B.nm !! wr.pgid = some lr)
     (hrl : B.ns !! ll = some rl) (hrr : B.ns !! lr = some rr) :
-    rr.nv.key' ≠ slice.nil ∧ rr.ksrc ≠ Src.stale ∧ wsIdx rp.ws rr.key = k + 1 ∧
+    rr.nv.key' ≠ slice.nil ∧ rr.ksrc.live ∧ wsIdx rp.ws rr.key = k + 1 ∧
       wsFound rp.ws rr.key ∧ wsDelAt rp.ws rr.key = rp.ws.eraseIdx (k + 1) := by
   have hrb := (hI.2.1 bl B hb).1
   rw [if_pos rfl] at hrb
@@ -252,7 +252,7 @@ theorem mg_rkey (X : WX) (fl : FLPg) (bl : Loc) (dfc : Option Loc) (B : BRec) (p
   subst hi
   have hncp := hc.2.2.2.2.2.2.2.1 pl rp hrp
   have hn1 := hc.2.2.2.2.2.2.2.1 lr rr hrr
-  have hks : rr.ksrc ≠ Src.stale := (hn1.2.2.2.2.2.2.2.2.2.2.1.resolve_left hkey).2
+  have hks : rr.ksrc.live := (hn1.2.2.2.2.2.2.2.2.2.2.1.resolve_left hkey).2
   have hfound := wsDelAt_at rp.ws (k + 1) wi hncp.2.2.2.1 hwi
   have hidx := wsIdx_at rp.ws (k + 1) wi hncp.2.2.2.1 hwi
   rw [hwk] at hfound hidx
