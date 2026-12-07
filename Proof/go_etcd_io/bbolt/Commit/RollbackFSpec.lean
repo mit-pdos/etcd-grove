@@ -36,7 +36,7 @@ abbrev Tx.rollback_f.spec : Prop :=
   rbOK X ws w → (fr = true → ws.2.2.1 = false) →
   {{ wtxEnd' (GF := GF) fr K tx r X ws w }}
     (App (Val (tx @!! go.GoType.PointerType Tx.ty @!! go!"rollback")) (Val #()))
-  {{ RET #(); txDoneDef tx }}
+  {{ RET #(); txDoneDef tx ∗ ∃ q : Qp, txWrDef tx K.B q ∗ boltWrDef K.B q false }}
 
 end spec
 
