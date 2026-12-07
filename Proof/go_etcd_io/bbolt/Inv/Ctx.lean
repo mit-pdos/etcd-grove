@@ -143,6 +143,52 @@ def wtxCoreQ (K : BC) (tx : Loc) (r : TxReg) (m : Bool) (q : Qp) (X : WX) : IPro
     tx.[Tx, go!"db"] ↦{DFrac.own (txDbQ q)} r.db ∗ viewBase r X.v ∗ statsTok r m q ∗
     loanL r.n.loan q X.t.bs)
 
+/-! ### The loan ledger's name clause kept (R6) -/
+
+/-- Every value source of a node's entries is the ledger `g`'s. -/
+def srcsAt (g : GName) (ws : List WEntry) : Prop := ∀ w ∈ ws, srcAt g w.vs
+
+theorem loansAt_node {g : GName} {bs : GMap Loc BRec} (h : loansAt g bs) {bl : Loc} {B : BRec}
+    {l : Loc} {rn : NRec} (hB : bs !! bl = some B) (hr : B.ns !! l = some rn) : srcsAt g rn.ws :=
+  h bl B l rn hB hr
+
+/-- A bucket's record whose nodes' loans are the ledger's. -/
+theorem loansAt_setBkt {g : GName} {X : WX} (h : loansAt g X.t.bs) (bl : Loc) (B' : BRec)
+    (hB : ∀ l rn, B'.ns !! l = some rn → srcsAt g rn.ws) : loansAt g (X.setBkt bl B').t.bs := by
+  intro bl' B l rn hB' hr
+  simp only [WX.setBkt] at hB'
+  by_cases he : bl = bl'
+  · subst he; rw [GMap.lookup_insert] at hB'; cases hB'; exact hB l rn hr
+  · rw [GMap.lookup_insert_ne _ _ he] at hB'; exact h bl' B l rn hB' hr
+
+/-- A node's record whose loans are the ledger's. -/
+theorem loansAt_setNode {g : GName} {X : WX} (h : loansAt g X.t.bs) (bl l : Loc) (rn : NRec)
+    (hr : srcsAt g rn.ws) : loansAt g (X.setNode bl l rn).t.bs := by
+  unfold WX.setNode
+  split
+  · exact h
+  · rename_i B hB
+    refine loansAt_setBkt h bl _ fun l' rn' hl' => ?_
+    by_cases he : l = l'
+    · subst he; rw [GMap.lookup_insert] at hl'; cases hl'; exact hr
+    · rw [GMap.lookup_insert_ne _ _ he] at hl'; exact h bl B l' rn' hB hl'
+
+/-- The statistics' token and the ledger, its name clause moved to new buckets. -/
+theorem stl_congr (r : TxReg) (m : Bool) (q : Qp) (bs bs' : GMap Loc BRec)
+    (h : loansAt r.n.loan bs') :
+    statsTok (GF := GF) r m q ∗ loanL r.n.loan q bs ⊢ statsTok r m q ∗ loanL r.n.loan q bs' := by
+  iintro ⟨Hs, Hl⟩
+  iframe Hs
+  iapply loanL_congr r.n.loan q bs bs' h $$ Hl
+
+/-- The ledger's name clause, out of the statistics' token and the ledger. -/
+theorem stl_loansAt (r : TxReg) (m : Bool) (q : Qp) (bs : GMap Loc BRec) :
+    statsTok (GF := GF) r m q ∗ loanL r.n.loan q bs ⊢ ⌜loansAt r.n.loan bs⌝ := by
+  iintro ⟨-, Hl⟩
+  unfold loanL
+  icases Hl with ⟨%h, -⟩
+  ipureintro; exact h
+
 /-- **The writer's working state at fraction `q`** (U6w, "Writer reads at a fraction" of
 `notes/bbolt-proof-plan.md`): `wtxW` with `wtxCoreQ` at `q`, the view's cells at `q · wq` and the
 mapping fields at `q · ¼`; what the writer's read-only internal specs run over (a fraction of a
