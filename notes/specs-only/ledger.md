@@ -58,6 +58,21 @@ One entry per defect, newest first, in this format:
 A change that needs the user's approval (a spec's statement at the client boundary, new
 client-visible ghost state, a trust-boundary spec) says so in **Decision** and waits for it.
 
+## 2026-12-08: leaseTiming's `MaxTTL` bound narrowed from 10⁹ to etcd's capped `MaxLeaseTTL` (946080000 s) in `Workload.goBoundsOk` and `typed.Workload.BoundsOk` (lease timing #90, the `lease-fix12` TTL cap; branch `lease-ttlcap/2026-12-08`) — dropped
+
+- **Spec.** `Workload.goBoundsOk` (`Proof/.../examples/etcd/dist/deployment/Defs.lean`, the Go `boundsOk`'s
+  mirror) and `typed.Workload.BoundsOk`'s leaseTiming arm (`Proof/.../examples/etcd/dist/DeploymentDefs.lean`,
+  vocabulary of `etcd_robust`'s statement).
+- **Defect (proposed).** The fork's `lease-fix12` (`b4fcf0f`) caps `lease.MaxLeaseTTL` at 946080000 s (30 × 365 d);
+  `deployment.MaxTTLBound` (10⁹) is above the cap.
+- **Proposed change.** `≤ 1000000000` / `m ≤ 10 ^ 9` → `≤ 946080000`, with Go's `MaxTTLBound = 946_080_000`
+  (applied in `6d88218f49`, reverted).
+- **Decision.** Dropped by Upamanyu's ruling (#90 7523129542): `WellFormed` stays as permissive as possible;
+  10⁹ s (about 32 years) is inside Go's monotonic window, which is what the bound is for, and a configured TTL in
+  (946080000, 10⁹] is clamped by `clampTTL`, which reads the server's constant. Both specs and `MaxTTLBound` are
+  unchanged from `lean` (only `MaxTTLBound`'s comment says so). The drivers' grants take `lease.MaxLeaseTTL`
+  (approved, Go only, no spec change at this pin).
+
 ## 2026-12-08: `txn.Commit.spec` gains a leased writing arm, for a client whose endpoints register `Txn` at the wide view spec (`client.isKvL`, dist-only): an auth-off client can commit a transaction with leased puts at the revocable lease mode (lease timing #90, step 2 of the Grant ripple track, after (c); leasetiming's law (a))
 
 - **Spec.** `Spec/go_etcd_io/etcd/client/v3/txn__Commit.lean`, `txn.Commit.spec` (and its docstring); it now imports
@@ -135,6 +150,10 @@ client-visible ghost state, a trust-boundary spec) says so in **Decision** and w
 - **Left.** A client-facing leased `txn.Commit` (its `isKvL`-style registration at `etcdTxnSpecVL`, leasetiming's law
   (a)) is the next step, not this one.
 - **Decision.** approved (plan), the coordinator, 2026-12-08 ("(c) as well"; the plan in the entry "first part").
+- **Axiom review (coordinator-E, #90 7511145239, group A).** Also moved by this entry, and sound: `etcdLeaseSvc`'s
+  `kvLeaseRight` ask is in the precondition only, and the member-side reply predicates weaken to `lm = .none → lt = []`
+  (posts of the member, so the weakening is safe). `Watch_dist` and `RequestProgress_dist` hold the table in their
+  precondition only; the 15 `authd.*` have `Γ.auth = true` (`etcdSvc = etcdSvcOn`), where the changed branch is dead.
 
 ## 2026-12-08: real auth-off leased transactions, second part: the auth-off log and its proposals admit leased puts and transactions at `.revocable` (`plainReq` → `plainReqL`), `txnPermit` admits a leased transaction there, and a revocation's certificate deletes its keys (lease timing #90, step 2 of the Grant ripple track; the plan of the entry below)
 
@@ -1160,6 +1179,11 @@ client-visible ghost state, a trust-boundary spec) says so in **Decision** and w
 - **Change (before → after).** As above.
 - **Decision.** approved, #90 7475305595/7475910208 (the deposited-update design) and the coordinator's decisions of
   2026-12-07/08 (`kvDepInv` replacing the share clause; the leased arm's interim `sorry`).
+- **Axiom review (coordinator-E, #90 7511145239, group B): a meaning growth.** `Watch_dist`'s claim in auth-off
+  lease-granting clusters was vacuous before this change and is live now. The reviewer judges it
+  true: `claimMask` skips exactly the revocations the fork's apply skips. Every other axiom the change moves holds
+  `kvInv` in its precondition only, or left of `wgsGuard`'s wand; `bootstrap.wp_proofRestart` moves through the image
+  premise's `claimMask`, `IRRModel` and the `Hck`/`okCl` row only.
 
 ## 2026-12-07: the auth-off lease permits carry the client's update (a grant's with its lease's deposited revocation at `.revocable`), and the off successes the client's result; `reqPropOk`'s lease form split into a client's grant or revocation and the server's expiry revocation; the KV-level expiry vocabulary (lease timing #90, the deposited-update design's Grant ripple, server half; `specCanon` change set, the deposited-update item)
 
@@ -1963,6 +1987,26 @@ client-visible ghost state, a trust-boundary spec) says so in **Decision** and w
 - **Decision.** Applied (the task of `lease-s3rev/2026-12-07` after S2's `clock-hist`, #90;
   `notes/lease-timing-s5.md` §15). The restriction as an implication in the post (not a premise of the specs, nor a
   binder of the Links) is open for the coordinator's review.
+- **Clock-generic soundness** (2026-12-08, coordinator-E's option (a), #90 7510625687). The specs and axioms over
+  the clock are generic over its semantics, and sound for every semantics satisfying S2's constraint `ClockSemOk`
+  (Perennial `GooseLang/Ext/Clock/Specs.lean:102`: every step is a `ClockStep` or a stall, and a `now` step always
+  exists); `ClockStepSat R` (`Specs.lean:126`) is Perennial's generic "every reading of the semantics in use satisfies
+  `R`" and names no modified semantics. The 21 trust-base axioms whose statements mention `ClockStepSat`
+  (`EtcdServer.leaseTimeToLive`, `EtcdServer.rangeStream`, `etcd_dist.{NewPeerHandler,Serve,Watch,RequestProgress}_dist`
+  and the 15 `etcd_dist.authd.*` `wp_proof`s), checked on the built tree (a Lean walk of each statement's
+  definitions, 2026-12-08): none binds `[ExtSemantics clockExt]` or `ClockSemOk` itself (their clock-relevant
+  binders are `[GooseSemantics]`, and `[HasExt netExt]` for the dist ones); each reaches the clock only through
+  `lease.leaseMeta` → `lease.leaseAnchor` (`Proof/go_etcd_io/etcd/server/v3/lease/InvLessor.lean:1182`), which
+  binds the semantics as `∃ (S : ExtSemantics clockExt), ∃ (_ : ClockSemOk S), ∃ hX, anchorAt a`, then Perennial's
+  `Clock.bootReading` (where `ClockStepSat` occurs, quantified over every `R`). So every one carries `ClockSemOk` with
+  its semantics; none is generic without it. The top-level statement fixes the real semantics: `etcd_robust.spec`
+  and `etcd_robust_nocrash.spec` (`Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/TopLevelRobustness.lean:114`,
+  `etcdNetExtsReal` as a local instance) run `clock_semantics`
+  (`Proof/github_com/mit_pdos/etcd_grove/examples/lib/etcdstart/NetExts.lean:65-66`; `ClockSemOk` by Perennial's
+  `clock_semantics_ok`, `Specs.lean:112`). They are stated today under `etcdEnvAssumption` (`:150`, `:182`); the
+  clock's environment assumption joins it as `etcdClockEnvAssumption := etcdEnvAssumption.and Clock.EnvAssumption`
+  (`Proof/github_com/mit_pdos/etcd_grove/examples/lib/etcdstart/ClockEnv.lean:29`), which the lease-timing statement
+  takes when S5 lands; no statement names `Clock.EnvAssumption` yet.
 
 ## 2026-12-07: the clock specs and the lease's anchor name S2's per-boot reading history (`machineReadingAt`), which S2's minimal state removed; real time becomes `Nat` (S5, S2's revision, #90)
 
@@ -28611,6 +28655,22 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
     (`leaseExp_borrow`).
 - **Decision.** Approved by lease-timing (the handoff's design); lessor-internal. No spec above the lessor changes
   (`revokeExpiredLease.spec`, `Renew.spec`, `Promote.spec`, `Leases`' callers, `LeaseHandler` as before).
+- **Specs changed, exactly** (`git diff e810a94e90 9a4404f155 -- Spec/`, five files, all in the lease package):
+  `lease.lessor.Expired.spec` (`lessor__Expired.lean`: `levelTok leaseLvl` → `lessorLoan γl`, pre and post);
+  `lease.Lease.Remaining.spec` (`Lease__Remaining.lean`) and `lease.Lease.expired.spec` (`Lease__expired.lean`):
+  any `T` with `leaseSlotRight γl T` in place of `levelTok leaseLvl`, pre and post; `lease.NewLessor.spec`/`.specAt`
+  (`NewLessor.lean`) and `lease.newLessor.spec`/`.specAt` (`newLessor.lean`): the post gains `lease.lessorPoolAuth γl`.
+  Nothing above the lessor changes.
+- **Axiom review** (coordinator-E, #90 7510394429): passed; the 24 moved fingerprints OK'd (the 20 of this change,
+  fix8's four). Its corrections: the list above; `lessorRdInv`'s pool invariant is at `∃ R` while `lessorRdPool`'s
+  is at `lessorRdOf γl`, harmless because the body's counter `ownTokAuth` (full fraction) is exclusive, allocated
+  once (`lessorRdInv`'s docstring); and the Perennial lemmas the borrow and the counting use (at the pin `8386854bd`):
+  `ownTokAuth_S`, `ownTokAuth_delete_S`, `ownTokAuth_alloc` (`Perennial/Proof/TokSet.lean:109`, `:113`, `:90`), the
+  instance `ownTokAuth_toks_combine_gives_as` (`TokSet.lean:53`, `ownTokAuth γ n ∗ ownToks γ m` gives `m ≤ n`),
+  `levelToks_add`, `levelToks_lt`, `levelToks_add_one_lt` (`Perennial/GooseLang/Threads.lean:275`, `:300`, `:317`).
+  `lessorPoolBody` mirrors `threadPool.poolInvL 0` (`Perennial/Proof/ThreadPool.lean:330`) conjunct for conjunct,
+  but for the bound `threadBound ≤ b + m + 1`, guarded by the stock flag (`lessorPoolBody`'s docstring); `leaseExpBody`
+  is `poolInvL leaseLvl`'s with the deposited loans `c` added (its old body at `c = 0`).
 
 ## 2026-12-08: fix8's promote branch: a second write-back token for `ApplyLeasePrimary`, from the entry's unused admin tokens (`apply.lpWT`) (lease-timing, #90 7509175776)
 
@@ -28667,3 +28727,83 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   stage B's floor, which will read `addDurationSatZ`/`ttlDurationZ` (the exact sum while it stays below `MaxInt64`).
 - **Decision.** Coded on the coordinator's instruction (the fix10-11-12 pin bump, #90). This is the smallest change:
   only the sum's term changes.
+## 2026-12-08: `http.reqAt` carries `srvHanded r`, so the request-context axioms hold only of a server-handed request (lease-timing, #90 D.1, coordinator-E 7511145239)
+- **Spec.** `http.reqAt` (`Proof/net/http/Boundary.lean`), the premise of `http.ReqContext_ok` (`ReqContext.lean`) and
+  `http.ReqContext_isContext_interim` (`ReqContextInterim.lean`).
+- **Defect.** `reqAt` was persistent field points-tos only, which a request the program allocates (a struct
+  literal; any future spec giving a `WithContext`/`Clone` result's fields, or a `(*Server).Serve` with context hooks)
+  could give. Of such a request `Context()` is `Background()` or a context the program chose, so
+  `ReqContext_isContext_interim` (and `srvReqCtx`, which then held of `Background()`) would be false of it.
+- **Evidence.** go1.27.3 `net/http/request.go:357-362` (`Context` returns `r.ctx` or `Background()`),
+  `server.go:1089-1090` (the server sets `r.ctx` on every request it reads).
+- **Change (as made).** New trusted opaque `http.srvHandedRaw (r : Loc)`, `http.srvHanded r := □ srvHandedRaw r`
+  (persistent, no law). `reqAt r R rd`: `… ∗ reqF "Body" r ↦□ rd ∗ ⌜rd ≠ nil⌝` → `… ∗ reqF "Body" r ↦□ rd ∗
+  ⌜rd ≠ nil⌝ ∗ srvHanded r`. No spec produces `srvHanded` but the serve boundary, through `reqAt` in the handler's
+  precondition (`handlerOk`, `handlerFor`: `Serve_ok`, `mux_handlerOk_ok`); every other spec only consumes
+  `reqAt`. The texts of `handlerOk`, `handlerFor` and the two context axioms are unchanged; their docstrings say it.
+  `srvReqCtx` keeps its name, narrowed by the fix (only the server's context of a request it read), still law-free.
+  Nine handler proofs that destructure `reqAt` drop the new conjunct.
+- **Axioms.** Deep fingerprints move for every axiom reaching `reqAt`: `http.Serve_ok`, `http.mux_handlerOk_ok`,
+  `http.ReqContext_ok`, `http.ReqContext_isContext_interim`, and those reaching `handlerOk`/`handlerFor`:
+  `etc/tcb-report.py --check` lists them. New opaque `http.srvHandedRaw`.
+- **Decision.** Made for coordinator-E's review (D.1); the token is in `reqAt` rather than a new wand argument of
+  `handlerOk`/`handlerFor` because the deep fingerprint moves are the same and the ~25 handler-proof sites that
+  introduce or pass `reqAt` stay as they are.
+## 2026-12-08: the auth-off `modelOutM` keeps the apply's `authTie` (lease-timing, #90; OK coordinator-E #90 7510790394)
+
+- **Spec.** `EtcdServer.raftRequest.spec`'s post names `appliedOkM`/`appliedErrM`, whose `resultIsM` names
+  `modelOutM` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/ReqOn.lean`); also
+  `processInternalRaftRequestOnce.spec`'s (`resPostM`).
+- **Defect.** `modelOutM false γk rq L lb out := kvModel γk L = lb` drops the tie the apply thread's result carries
+  in both modes (`resultΨM = resultΨOn`: `authTie st lb lt rq out` with `kvFold γk L = (st, lb, lt)`). The auth-off
+  `EtcdServer.Txn` proof could not get a leased transaction's lease exactness (`txnLeaseLive_of_tie`), a marked
+  `sorry` (KV-DEP, kvswitch's off leased apply).
+- **Evidence.** `EtcdServer.processInternalRaftRequestOnce.wp_proof`'s off arm already destructures `resultΨOn` with
+  its `authTie` and threw it away; `raftRequest.wp_proof` relays it.
+- **Change (as made).** `modelOutM`: `| false => kvModel γk L = lb` →
+  `| false => ∃ st lt, kvFold γk L = (st, lb, lt) ∧ authTie st lb lt rq out` (the `true` arm's). New lemmas
+  `modelOutM_kvModel` (the old arm, in both modes) and `modelOutM_true_of`. Callers that read `kvModel` from it
+  (Put, DeleteRange, Txn) use `modelOutM_kvModel`. A stronger post of proved specs; nothing weakens.
+- **Decision.** OK coordinator-E (#90 7510790394).
+
+## 2026-12-08: `checkTxn`/`Txn`'s error post says when the error is key-not-found's (lease-timing, #90; OK coordinator-E #90 7510790394)
+
+- **Spec.** `txn.checkTxn.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/txn/checkTxn.lean`), `txn.Txn.specSole`
+  (`…/txn/Txn.lean`); the defs `apply.txnOutcomeIs` (`apply/Chain.lean`, its `.rejected` arm), `txnRefusedRes`,
+  `txnKn_of_appliedErrM` (`ReqOn.lean`), `v3rpc.txnErrDesc` (`api/v3rpc/ServerKVOn.lean`).
+- **Defect.** Nothing below the gRPC handler says which check produced a writing transaction's error: `checkTxn`'s error
+  post is `checkErrIs err` (either error); `apply.backendStep`'s rejection gives `¬ PathsIgnOk` only under
+  `txnPlainK →`; `txnRefusedRes`/`txnErrDesc` are guarded by `txnPlainK`. So `client.etcd_txnHandlerM` could not show
+  that a leased transaction refused with `ErrKeyNotFound` was refused at a state where its update is refused (a marked
+  `sorry`). The port's comment claiming a leased transaction is never refused at key-not-found was false: `txnNoKeep`
+  admits `putIgnVal k (some l)` (`IgnoreValue` with a lease), which `checkAndGetPrevKV` refuses with `ErrKeyNotFound`
+  when `k` is missing.
+- **Evidence.** `server/etcdserver/txn/txn.go`: `checkRequestPut`'s previous-key check (IgnoreValue/IgnoreLease) at the
+  read view is `checkTxn`'s only `ErrKeyNotFound`; `checkRange` returns mvcc's errors only, `checkLease`
+  `lease.ErrLeaseNotFound`.
+- **Change (as made).**
+  - `checkTxn.spec`, `Txn.specSole`: error post `… ∗ txn.checkErrIs err ∗ …` →
+    `… ∗ txn.checkErrIs err ∗ (txn.errVarIs ErrKeyNotFound err -∗ ⌜¬ txn.PathsIgnOk s0 (t.branch (txn.txnOk s0 t))⌝) ∗ …`
+    (`s0` the read view, `mvcc.stateAfter σ.log` / `mvcc.stateAfter log`).
+  - New (`txn/InvTxn.lean`): `txn.checkErrIsAt s0 t err := checkErrIs err ∗ □ (errVarIs ErrKeyNotFound err -∗ ⌜¬ …⌝)`
+    (persistent: `txnOutcomeIs` is), with the error variables' apartness from the packages' message cells
+    (`txn.knfWand_pers`).
+  - `apply.txnOutcomeIs (.rejected k)`: `rejErrIs txn.checkErrIs k err` →
+    `rejErrIs (txn.checkErrIsAt (mvcc.stateAfter log) t) k err`.
+  - `txnKn_of_appliedErrM`: `txnPlainK tw.toModel → ¬ PathsIgnOk …` → `¬ PathsIgnOk …`.
+  - `txnRefusedRes`, `txnErrDesc`: guard `⌜txn.txnPlainK t⌝` → `⌜txn.txnPlainK t ∨ txn.txnPlainL t⌝`.
+  - The leased refusal arm is kept and made exact, not dropped.
+- **Decision.** OK coordinator-E (#90 7510790394).
+
+## 2026-12-08: `apply.irrUfNoHdrIs` gains `LeasePrimary`'s `unknownFields` (lease-timing, #90; coordinator-E #90 7511145239, group C)
+
+- **Spec.** `Proof/.../etcdserver/apply/InvRequest.lean`, `irrUfNoHdrIs` (named by `proto.MarshalIRR`'s trust-boundary
+  spec through `irrMarshalExtraIs`).
+- **Defect.** Its docstring says it holds every sub-message's `unknownFields`; the lease-primary claim's
+  (`*pb.LeasePrimaryRequest`, added with the claim) had no row, so a concurrent writer of that cell was not excluded.
+- **Change (before → after).** One row added after `LeaseCheckpoint`: `irrField p "LeasePrimary" (fun l => optReqIs l
+  rq.leasePrimary (fun l _ => ufRoIs etcdserverpb.LeasePrimaryRequest l))`.
+- **Who loses what.** `MarshalIRR`'s precondition asks for one more read-only cell (a stronger premise, safe for the
+  axiom). Producers: `claimLeasePrimary` (allocates the message, `unknownFields` nil), the decoded request
+  (`irrUfNoHdrIs_of_ufRo`, from `irrUfRo`'s row), and the other proposers, whose `LeasePrimary` is nil.
+- **Decision.** requested by coordinator-E (#90 7511145239).

@@ -1,14 +1,15 @@
 /-
-**Interim** (etcd-grove#90, S5 stage B): `time.Time.Add.monoSpec` as an axiom. What it assumes beyond
-Perennial's current model of `Time.Add` (which returns any `Time`): Go's `Add` (`time/time.go`, go1.27.3)
-keeps a monotonic reading only as `t.ext + int64(d)` when that does not wrap, and never sets the flag
-(`addSec` and `stripMono` only clear it). Provable over Perennial's translation (`Time.Add`, `addSec`,
-`stripMono`: bit reasoning on `wall`); the general fix is a stronger `time.Time.Add.spec` in Perennial,
-`notes/perennial-changes.md` (2026-12-06).
+`time.Time.Add` keeps a monotonic reading only as `t.ext + d` (etcd-grove#90, S5 stage B): proved over
+Perennial's translation (`Time.Add`'s body, Perennial's specs of `nsec`, `addSec` and `stripMono`, whose
+`addSec` sets no flag and `stripMono` clears it: `time.Time.hasMono_stripMonoOf`). The proof follows
+Perennial's `time.Time.Add.wp_proof` (`Perennial/Proof/time/Time__Add.lean`, pin `8386854bd`), with the
+other direction of the flag. An axiom until 2026-12-08 (the name kept: `Lease.refresh`'s links use it);
+Perennial's own `time.Time.Add.spec` could state it (`notes/perennial-changes.md`, 2026-12-06).
 -/
 module
 
 public import Spec.time.Time__AddMono
+public import Perennial.Proof.time.Link
 
 @[expose] public section
 
@@ -17,7 +18,7 @@ noncomputable section
 namespace Perennial
 namespace EtcdGrove
 
-open Iris
+open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
@@ -26,8 +27,68 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : time.Assumptions]
 
-/-- Interim, replaced by a proof of the stronger `Time.Add` spec in Perennial. -/
-axiom time.Time.Add.interim_mono_wp_proof : time.Time.Add.monoSpec (GF := GF) (hG := hG)
+set_option maxHeartbeats 1600000 in
+/-- `time.Time.Add.monoSpec`, proved (it was an interim axiom). -/
+theorem time.Time.Add.interim_mono_wp_proof : time.Time.Add.monoSpec (GF := GF) (hG := hG) := by
+  intro t d
+  wp_start
+  wp_auto
+  wp_apply time.Time.wp_nsec $$ [$t] as t
+  have hns := time.Time.nsecOf_range t
+  have hsr := time.srem_second_bound d
+  wp_if_destruct
+  · have hn : 0 ≤ sint.Z (t.nsecOf + W32 (sint.Z (BitVec.srem d (W64 1000000000))) - W32 1000000000) ∧ sint.Z (t.nsecOf + W32 (sint.Z (BitVec.srem d (W64 1000000000))) - W32 1000000000) < 2 ^ 30 := by word
+    wp_apply time.Time.wp_addSec $$ [$t] as %tv' ⟨t, %Ha1, -⟩
+    rw [time.Time.hasMono_setNsec t _ hn.1 hn.2] at Ha1
+    simp only at Ha1
+    repeat' (first | wp_if_destruct | wp_apply time.Time.wp_stripMono $$ [$t] as t)
+    all_goals
+      iapply HΦ; ipureintro
+      intro h
+      first
+      | (rw [time.Time.hasMono_stripMonoOf] at h; cases h)
+      | (simp only [time.Time.hasMono, Hif, ne_eq, not_true_eq_false, decide_false,
+          Bool.false_eq_true] at h; done)
+      | (have h' : tv'.hasMono = true := h
+         obtain ⟨hm, he⟩ := Ha1 h'
+         refine ⟨hm, ?_⟩
+         show tv'.ext' + d = t.ext' + d
+         rw [he])
+  · wp_if_destruct
+    · have hn : 0 ≤ sint.Z (t.nsecOf + W32 (sint.Z (BitVec.srem d (W64 1000000000))) + W32 1000000000) ∧ sint.Z (t.nsecOf + W32 (sint.Z (BitVec.srem d (W64 1000000000))) + W32 1000000000) < 2 ^ 30 := by word
+      wp_apply time.Time.wp_addSec $$ [$t] as %tv' ⟨t, %Ha1, -⟩
+      rw [time.Time.hasMono_setNsec t _ hn.1 hn.2] at Ha1
+      simp only at Ha1
+      repeat' (first | wp_if_destruct | wp_apply time.Time.wp_stripMono $$ [$t] as t)
+      all_goals
+        iapply HΦ; ipureintro
+        intro h
+        first
+        | (rw [time.Time.hasMono_stripMonoOf] at h; cases h)
+        | (simp only [time.Time.hasMono, Hif, ne_eq, not_true_eq_false, decide_false,
+            Bool.false_eq_true] at h; done)
+        | (have h' : tv'.hasMono = true := h
+           obtain ⟨hm, he⟩ := Ha1 h'
+           refine ⟨hm, ?_⟩
+           show tv'.ext' + d = t.ext' + d
+           rw [he])
+    · have hn : 0 ≤ sint.Z (t.nsecOf + W32 (sint.Z (BitVec.srem d (W64 1000000000)))) ∧ sint.Z (t.nsecOf + W32 (sint.Z (BitVec.srem d (W64 1000000000)))) < 2 ^ 30 := by word
+      wp_apply time.Time.wp_addSec $$ [$t] as %tv' ⟨t, %Ha1, -⟩
+      rw [time.Time.hasMono_setNsec t _ hn.1 hn.2] at Ha1
+      simp only at Ha1
+      repeat' (first | wp_if_destruct | wp_apply time.Time.wp_stripMono $$ [$t] as t)
+      all_goals
+        iapply HΦ; ipureintro
+        intro h
+        first
+        | (rw [time.Time.hasMono_stripMonoOf] at h; cases h)
+        | (simp only [time.Time.hasMono, Hif, ne_eq, not_true_eq_false, decide_false,
+            Bool.false_eq_true] at h; done)
+        | (have h' : tv'.hasMono = true := h
+           obtain ⟨hm, he⟩ := Ha1 h'
+           refine ⟨hm, ?_⟩
+           show tv'.ext' + d = t.ext' + d
+           rw [he])
 
 end proof
 

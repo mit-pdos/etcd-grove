@@ -1231,7 +1231,7 @@ theorem getIsPkgInit_wf : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove
   have h237 : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
-    exact ⟨h12, h18, h11, h232, h228, h48, h120, h233, h229, h234, h235, h236, True.intro⟩
+    exact ⟨h12, h18, h11, h232, h228, h48, h120, h206, h233, h229, h234, h235, h236, True.intro⟩
   have h238 : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.txnwork (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
@@ -1247,7 +1247,7 @@ theorem getIsPkgInit_wf : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove
   have h241 : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
-    exact ⟨h12, h11, h48, h105, h120, h230, h229, h71, h67, h10, h231, h237, h18, h232, h239, h233, h236, h22, h228, h109, h240, h234, h235, h238, True.intro⟩
+    exact ⟨h12, h11, h48, h105, h120, h230, h229, h71, h206, h67, h10, h231, h237, h18, h232, h239, h233, h236, h22, h228, h109, h240, h234, h235, h238, True.intro⟩
   exact h241
 
 end table

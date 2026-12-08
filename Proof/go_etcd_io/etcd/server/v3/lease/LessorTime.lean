@@ -313,7 +313,8 @@ theorem rate_ge (S k t : Nat) (ht : 0 < t) (hk : t ≤ k) : S ≤ S * k / t := b
   exact Nat.mul_le_mul_left S hk
 
 /-- One more lease in the window raises the rate term by at least one when the target is at most a second
-(case 2's `lo + hi ≤ A_l − A_p` under (c), `lo = 0`, `hi = 1`; `lessorCfg`'s `leaseRevokeRate ≤ 10^9`). -/
+(case 2's `lo + hi ≤ A_l − A_p` under (c), `lo = 0`, `hi = 1`; `target = 750`, `lessorCfg`'s rate 1000). The lemmas stay general in `t`:
+fixing it does not simplify them. -/
 theorem rate_step (S k t : Nat) (ht : 0 < t) (hts : t ≤ S) : S * k / t + 1 ≤ S * (k + 1) / t := by
   have h1 : S * k / t + 1 = (S * k + t) / t := (Nat.add_div_right _ ht).symm
   rw [h1]

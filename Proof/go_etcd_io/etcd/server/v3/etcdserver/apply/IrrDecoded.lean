@@ -1014,11 +1014,11 @@ theorem irrUfNoHdrIs_of_ufRo (l : Loc) (c : IrrC) (hr : irrRepr c) :
       irrUfNoHdrIs l (irrOfC c) ∗
         irrField l go!"Header" (fun q => optReqIs q (irrOfC c).header (fun q _ => ufRoIs etcdserverpb.RequestHeader q)) := by
   unfold irrUfRo irrUfField irrUfNoHdrIs presentIs
-  dsimp only [irrWHeader_C, irrWRange_C, irrWPut_C, irrWDeleteRange_C, irrWTxn_C, irrWCompaction_C, irrWLeaseGrant_C, irrWLeaseRevoke_C, irrWAlarm_C, irrWLeaseCheckpoint_C, irrWAuthEnable_C, irrWAuthDisable_C, irrWAuthStatus_C, irrWAuthenticate_C, irrWAuthUserAdd_C, irrWAuthUserDelete_C, irrWAuthUserGet_C, irrWAuthUserChangePassword_C, irrWAuthUserGrantRole_C, irrWAuthUserRevokeRole_C, irrWAuthUserList_C, irrWAuthRoleList_C, irrWAuthRoleAdd_C, irrWAuthRoleDelete_C, irrWAuthRoleGet_C, irrWAuthRoleGrantPermission_C, irrWAuthRoleRevokePermission_C, irrWClusterVersionSet_C, irrWClusterMemberAttrSet_C, irrWDowngradeInfoSet_C, irrWDowngradeVersionTest_C]
-  iintro ⟨Hown, ⟨%qH, #HqH, VH⟩, ⟨%qR, #HqR, VR⟩, ⟨%qP, #HqP, VP⟩, ⟨%qD, #HqD, VD⟩, ⟨%qT, #HqT, VT⟩, ⟨%qC, #HqC, VC⟩, ⟨%qLG, #HqLG, VLG⟩, ⟨%qLR, #HqLR, VLR⟩, ⟨%qA, #HqA, VA⟩, ⟨%qLC, #HqLC, VLC⟩, -, -, -, -, ⟨%qAu, #HqAu, VAu⟩, ⟨%qUA, #HqUA, VUA⟩, ⟨%qUD, #HqUD, VUD⟩, ⟨%qUG, #HqUG, VUG⟩, ⟨%qUC, #HqUC, VUC⟩, ⟨%qUGR, #HqUGR, VUGR⟩, ⟨%qURR, #HqURR, VURR⟩, -, -, ⟨%qRA, #HqRA, VRA⟩, ⟨%qRD, #HqRD, VRD⟩, ⟨%qRG, #HqRG, VRG⟩, ⟨%qGP, #HqGP, VGP⟩, ⟨%qRP, #HqRP, VRP⟩, ⟨%qCV, #HqCV, VCV⟩, ⟨%qMA, #HqMA, VMA⟩, ⟨%qDI, #HqDI, VDI⟩, ⟨%qV, #HqV, VV⟩⟩ ⟨%qd, #Hqd, %Hpd⟩
+  dsimp only [irrWHeader_C, irrWRange_C, irrWPut_C, irrWDeleteRange_C, irrWTxn_C, irrWCompaction_C, irrWLeaseGrant_C, irrWLeaseRevoke_C, irrWAlarm_C, irrWLeaseCheckpoint_C, irrWLeasePrimary_C, irrWAuthEnable_C, irrWAuthDisable_C, irrWAuthStatus_C, irrWAuthenticate_C, irrWAuthUserAdd_C, irrWAuthUserDelete_C, irrWAuthUserGet_C, irrWAuthUserChangePassword_C, irrWAuthUserGrantRole_C, irrWAuthUserRevokeRole_C, irrWAuthUserList_C, irrWAuthRoleList_C, irrWAuthRoleAdd_C, irrWAuthRoleDelete_C, irrWAuthRoleGet_C, irrWAuthRoleGrantPermission_C, irrWAuthRoleRevokePermission_C, irrWClusterVersionSet_C, irrWClusterMemberAttrSet_C, irrWDowngradeInfoSet_C, irrWDowngradeVersionTest_C]
+  iintro ⟨Hown, ⟨%qH, #HqH, VH⟩, ⟨%qR, #HqR, VR⟩, ⟨%qP, #HqP, VP⟩, ⟨%qD, #HqD, VD⟩, ⟨%qT, #HqT, VT⟩, ⟨%qC, #HqC, VC⟩, ⟨%qLG, #HqLG, VLG⟩, ⟨%qLR, #HqLR, VLR⟩, ⟨%qA, #HqA, VA⟩, ⟨%qLC, #HqLC, VLC⟩, ⟨%qLP, #HqLP, VLP⟩, -, -, -, ⟨%qAu, #HqAu, VAu⟩, ⟨%qUA, #HqUA, VUA⟩, ⟨%qUD, #HqUD, VUD⟩, ⟨%qUG, #HqUG, VUG⟩, ⟨%qUC, #HqUC, VUC⟩, ⟨%qUGR, #HqUGR, VUGR⟩, ⟨%qURR, #HqURR, VURR⟩, -, -, ⟨%qRA, #HqRA, VRA⟩, ⟨%qRD, #HqRD, VRD⟩, ⟨%qRG, #HqRG, VRG⟩, ⟨%qGP, #HqGP, VGP⟩, ⟨%qRP, #HqRP, VRP⟩, ⟨%qCV, #HqCV, VCV⟩, ⟨%qMA, #HqMA, VMA⟩, ⟨%qDI, #HqDI, VDI⟩, ⟨%qV, #HqV, VV⟩⟩ ⟨%qd, #Hqd, %Hpd⟩
   ihave %Hag := typedPointsto_agree_wand _ _ _ _ _ $$ HqV Hqd
   subst Hag
-  isplitl [Hown VR VP VD VT VC VLG VLR VA VLC VAu VUA VUD VUG VUC VUGR VURR VRA VRD VRG VGP VRP VCV VMA VDI VV]
+  isplitl [Hown VR VP VD VT VC VLG VLR VA VLC VLP VAu VUA VUD VUG VUC VUGR VURR VRA VRD VRG VGP VRP VCV VMA VDI VV]
   · isplitl [Hown]
     · ihave R := ufRoIs_intro etcdserverpb.InternalRaftRequest l c.uf $$ Hown; iexact R
     isplitl [VR]
@@ -1039,6 +1039,8 @@ theorem irrUfNoHdrIs_of_ufRo (l : Loc) (c : IrrC) (hr : irrRepr c) :
     · iexists qA; iframe HqA; ihave R := optUfRo_pbReq etcdserverpb.AlarmRequest AlarmReqC.uf qA c.alarm (o' := (irrOfC c).alarm) (by simp only [irrOfC]; cases c.alarm <;> rfl) $$ VA; iexact R
     isplitl [VLC]
     · iexists qLC; iframe HqLC; ihave R := optUfRo_exReq (fun q (x : LeaseCheckpointReqC) => leaseCheckpointReqUfRo q x) qLC c.leaseCheckpoint (o' := (irrOfC c).leaseCheckpoint) (by simp only [irrOfC]; cases c.leaseCheckpoint <;> rfl) $$ VLC; iexact R
+    isplitl [VLP]
+    · iexists qLP; iframe HqLP; ihave R := optUfRo_pbReq etcdserverpb.LeasePrimaryRequest LeasePrimaryReqC.uf qLP c.leasePrimary (o' := (irrOfC c).leasePrimary) (by simp only [irrOfC]; cases c.leasePrimary <;> rfl) $$ VLP; iexact R
     isplitl [VAu]
     · iexists qAu; iframe HqAu; ihave R := optUfRo_pbReq etcdserverpb.InternalAuthenticateRequest InternalAuthReqC.uf qAu c.authenticate (o' := (irrOfC c).authenticate) (by simp only [irrOfC]; cases c.authenticate <;> rfl) $$ VAu; iexact R
     isplitl [VUA]

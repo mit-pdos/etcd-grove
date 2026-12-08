@@ -220,13 +220,15 @@ theorem resultΨM_true (E : apply.AEnv GF) (ρ : ReqNames) (rq : apply.IRRModel)
     resultΨM (GF := GF) E ρ rq F = resultΨOn E ρ rq F := rfl
 
 /-- **What the proposer learns of the model at the entry its result is of**, the outcome `out` met
-at the log `lb` after the committed prefix `L`: off, `lb` the mode-off model of `L`; on, `(st, lb)`
-the mode-`on` model of `L` and the auth layer's verdict the model's grant at `st`, the outcome
-lease-exact at the model's table `lt` (`authTie`). -/
+at the log `lb` after the committed prefix `L`, in both modes: `(st, lb, lt)` the model of `L` and the
+auth layer's verdict the model's grant at `st`, the outcome lease-exact at the model's table `lt`
+(`authTie`). (2026-12-08, #90 7510790394: the mode-off arm was `kvModel γk L = lb` alone, which
+dropped the tie the apply thread's result carries in both modes, `resultΨM = resultΨOn`.) -/
 def modelOutM (on : Bool) (γk : KVNames) (rq : apply.IRRModel) (L : List EntryModel)
     (lb : mvcc.Log) (out : apply.ApplyOut) : Prop :=
   match on with
-  | false => kvModel γk L = lb
+  | false => ∃ st lt, kvFold γk L = (st, lb, lt) ∧
+      authTie st lb lt rq out
   | true => ∃ st lt, kvFold γk L = (st, lb, lt) ∧
       authTie st lb lt rq out
 
@@ -644,10 +646,12 @@ instance infoBoundM_persistent (on : Bool) (s : Loc) (E : apply.AEnv GF) (tok : 
 -- (`putRefusedAt`, `txnRefusedAt`: in `KVRefused.lean`.)
 
 /-- **What a transaction's apply error says of its update** (kvscw P3, #84, 2026-12-05): of a
-plain transaction (keep-lease puts admitted, `txn.txnPlainK`: kvscw P5), if the error is `etcdserver/errors.ErrKeyNotFound`'s, the client's update fired at
-a state where the transaction is refused (`txnRefusedAt`), with its result `Q` there. -/
+plain transaction (keep-lease puts admitted, `txn.txnPlainK`: kvscw P5) or (#90, 2026-12-08) a leased one
+(`txnPlainL`: its `putIgnVal k (some l)` is refused at a missing key too), if the error is
+`etcdserver/errors.ErrKeyNotFound`'s, the client's update fired at a state where the transaction is
+refused (`txnRefusedAt`), with its result `Q` there. -/
 def txnRefusedRes (t : TxnModel) (Q : KVState → IProp GF) (err : GoInterface) : IProp GF :=
-  iprop(⌜txn.txnPlainK t⌝ →
+  iprop(⌜txn.txnPlainK t ∨ txnPlainL t⌝ →
     txn.errVarIs go_etcd_io.etcd.server.v3.etcdserver.errors.ErrKeyNotFound err -∗
       ∃ σ : KVState, Q σ ∗ ⌜txnRefusedAt t σ⌝)
 
@@ -1328,11 +1332,19 @@ theorem grantedRes_applied (γk : KVNames) (rq : apply.IRRModel) (γc : GName)
     ipureintro; exact Hg.2
   · exact absurd hga Hn
 
-/-- The table `modelOutM true` names is the model's (`kvLeases`). -/
-theorem modelOutM_true_table (γk : KVNames) (rq : apply.IRRModel) (L : List EntryModel)
-    (lb : mvcc.Log) (out : apply.ApplyOut) (h : modelOutM true γk rq L lb out) :
+/-- `modelOutM` gives the model's log at `L` (`kvModel`), in both modes. -/
+theorem modelOutM_kvModel (on : Bool) (γk : KVNames) (rq : apply.IRRModel) (L : List EntryModel)
+    (lb : mvcc.Log) (out : apply.ApplyOut) (h : modelOutM on γk rq L lb out) : kvModel γk L = lb := by
+  cases on <;>
+  · obtain ⟨st, lt, hst, -⟩ := h
+    unfold kvModel; rw [hst]
+
+/-- The table `modelOutM` names is the model's (`kvLeases`), in both modes (#90, 2026-12-08). -/
+theorem modelOutM_true_table {on : Bool} (γk : KVNames) (rq : apply.IRRModel) (L : List EntryModel)
+    (lb : mvcc.Log) (out : apply.ApplyOut) (h : modelOutM on γk rq L lb out) :
     authTie (kvAuth γk L) lb (kvLeases γk L) rq out := by
-  obtain ⟨st, lt, hst, htie⟩ := h
+  obtain ⟨st, lt, hst, htie⟩ : ∃ st lt, kvFold γk L = (st, lb, lt) ∧ authTie st lb lt rq out := by
+    cases on <;> exact h
   have h1 : kvAuth γk L = st := by unfold kvAuth; rw [hst]
   have h2 : kvLeases γk L = lt := by unfold kvLeases; rw [hst]
   rw [h1, h2]; exact htie
@@ -1980,9 +1992,10 @@ theorem txnQhOn_disp (γk : KVNames) (tw : txn.TxnModelW) (γc : GName) (Q : KVS
 open Iris.ProofMode in
 /-- **A transaction applied with `ErrKeyNotFound`'s error** (kvscw P3, #84; `putKn_of_appliedErrM`'s):
 the backend rejected it (the corrupt and capped appliers' errors, the auth package's and the quota's
-`ErrNoSpace` are other errors: their message cells), so, plain, its taken branch has a flagged put of a key
-missing at the log the entry met (`backendStep`), whose model at the committed prefix `L` the proposer learnt
-(`modelOutM`), with the proposal's result `Q' L`. -/
+`ErrNoSpace` are other errors: their message cells), so its taken branch has a flagged put of a key
+missing at the log the entry met (the rejection's `txn.checkErrIsAt`, #90 2026-12-08: of every transaction,
+leased too; it was the backend step's, of a plain one), whose model at the committed prefix `L` the proposer
+learnt (`modelOutM`), with the proposal's result `Q' L`. -/
 theorem txnKn_of_appliedErrM (on : Bool) (E : apply.AEnv GF) (ρ : ReqNames) (tw : txn.TxnModelW)
     (hm : apply.HeaderModel) (F : mvcc.Log) (err : GoInterface) (Q' : List EntryModel → IProp GF)
     (kn : GoInterface) (hk : err = kn) :
@@ -1993,8 +2006,8 @@ theorem txnKn_of_appliedErrM (on : Bool) (E : apply.AEnv GF) (ρ : ReqNames) (tw
       ∃ (L : List EntryModel) (lb : mvcc.Log) (skip : Bool), □ Q' L ∗
         ⌜modelOutM on ρ.kv (apply.withHeader (irrTxn tw) hm) L lb
             (.dispatched (.rejected .backend) skip) ∧
-          (txn.txnPlainK tw.toModel → ¬ txn.PathsIgnOk (mvcc.stateAfter lb)
-            (tw.toModel.branch (txn.txnOk (mvcc.stateAfter lb) tw.toModel)))⌝ := by
+          ¬ txn.PathsIgnOk (mvcc.stateAfter lb)
+            (tw.toModel.branch (txn.txnOk (mvcc.stateAfter lb) tw.toModel))⌝ := by
   iintro #Pa #Pe #Hkn H
   subst hk
   ihave #CK := errKeyNotFound_cell $$ Pe
@@ -2079,13 +2092,22 @@ theorem txnKn_of_appliedErrM (on : Bool) (E : apply.AEnv GF) (ρ : ReqNames) (tw
       obtain ⟨t'', hop, hb⟩ := hb
       simp [apply.withHeader] at hop
       subst hop
+      -- (#90) the rejection's key-not-found fact (`checkErrIsAt`), of every transaction
+      simp only [apply.rejErrIs]
+      iunfold txn.checkErrIsAt at Hrj
+      icases Hrj with ⟨-, #Hrk⟩
+      ihave %Hnp := Hrk $$ []
+      · iunfold EtcdGrove.errVarCell at CK
+        icases CK with ⟨%xk, #HK, -⟩
+        icombine Hkn HK gives %h
+        iunfold txn.errVarIs
+        iexists _
+        iframe HK
+        ipureintro; exact h
       iexists L, y.log, skip
       iframe HQ
       ipureintro
-      refine ⟨Hmo, ?_⟩
-      rcases hb with ⟨-, h⟩ | ⟨h, -⟩
-      · exact h
-      · cases h
+      exact ⟨Hmo, Hnp⟩
   · simp only [apply.txnAnswerIs, apply.txnOutcomeIs, apply.noSpaceErrIs]
     icases Hpo with ⟨⟨-, Hns⟩, -⟩
     cases ns
@@ -2121,7 +2143,7 @@ theorem txnRefusedRes_intro (on : Bool) (E : apply.AEnv GF) (ρ : ReqNames) (tw 
   icases CK with ⟨%xk, #HK, -⟩
   by_cases hk : err = interface.mkOk
       (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #xk
-  · by_cases hl : txn.txnPlainK tw.toModel
+  · by_cases hl : txn.txnPlainK tw.toModel ∨ txnPlainL tw.toModel
     · ihave Hp := persistent_entails_left
         (P := iprop(isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗
           isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.errors ∗
@@ -2132,8 +2154,8 @@ theorem txnRefusedRes_intro (on : Bool) (E : apply.AEnv GF) (ρ : ReqNames) (tw 
         (Q := iprop(∃ (L : List EntryModel) (lb : mvcc.Log) (skip : Bool), □ Q' L ∗
           ⌜modelOutM on ρ.kv (apply.withHeader (irrTxn tw) hm) L lb
               (.dispatched (.rejected .backend) skip) ∧
-            (txn.txnPlainK tw.toModel → ¬ txn.PathsIgnOk (mvcc.stateAfter lb)
-              (tw.toModel.branch (txn.txnOk (mvcc.stateAfter lb) tw.toModel)))⌝))
+            ¬ txn.PathsIgnOk (mvcc.stateAfter lb)
+              (tw.toModel.branch (txn.txnOk (mvcc.stateAfter lb) tw.toModel))⌝))
         (by
           iintro ⟨#Pa, #Pe, #Hkn, H⟩
           iapply txnKn_of_appliedErrM on E ρ tw hm F err Q' _ hk $$ Pa Pe Hkn H) $$ [H]
@@ -2152,7 +2174,7 @@ theorem txnRefusedRes_intro (on : Bool) (E : apply.AEnv GF) (ρ : ReqNames) (tw 
       iframe HQ'
       ipureintro
       refine ⟨hro, ?_⟩
-      rw [kvStateOf_kvs]; exact hnp hl
+      rw [kvStateOf_kvs]; exact hnp
     · ihave H := appliedErr_of_M _ _ _ _ _ _ (by first | rfl | simp [apply.withHeader, irrPut, irrTxn, apply.irrEmpty]) $$ H
       imodintro
       iframe H

@@ -342,6 +342,8 @@ theorem txnOutcomeIs_errIs (log : mvcc.Log) (t : TxnModel) (skip : Bool) (resp :
   · icases H with ⟨-, H⟩
     iapply rejErrIs_errIs _ k err ?_ $$ Hv H
     iintro #Hv H
+    iunfold txn.checkErrIsAt at H
+    icases H with ⟨H, -⟩
     iunfold txn.checkErrIs at H
     icases Hv with ⟨-, -, #HK, #HL, #HF, #HCp, -⟩
     icases H with (H | H | H | H)

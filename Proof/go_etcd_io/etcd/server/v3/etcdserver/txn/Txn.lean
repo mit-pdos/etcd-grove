@@ -168,7 +168,7 @@ theorem txn.Txn_sole
     rw [List.append_nil]; iexact Hsl
   icases Hu with (Hf | Hu)
   · iexfalso; iexact Hf
-  icases Hres with (⟨%Hok, #Hleases⟩ | ⟨%Herr, ⟨#Hce, -⟩⟩)
+  icases Hres with (⟨%Hok, #Hleases⟩ | ⟨%Herr, ⟨#Hce, Hkn, -⟩⟩)
   rotate_left
   · -- a check failed: the read transaction ended, nothing written
     obtain ⟨Hne, rfl, Hnp⟩ := Herr
@@ -185,7 +185,7 @@ theorem txn.Txn_sole
       isplitl []
       · ipureintro; exact ⟨rfl, Hreachr⟩
       ileft
-      iframe Hce HPre Hu HQr
+      iframe Hce Hkn HPre Hu HQr
       isplitr
       · ipureintro; exact ⟨rfl, rfl, Hne, Hnp⟩
       iexists trace, false
@@ -424,7 +424,7 @@ theorem txn.Txn_read
     isplitl []
     · ileft; ipureintro; rfl
     rw [List.append_nil]; iexact Hsl
-  icases Hres with (⟨%Hok, #Hleases⟩ | ⟨%Herr, ⟨-, #Hce'⟩⟩)
+  icases Hres with (⟨%Hok, #Hleases⟩ | ⟨%Herr, ⟨-, -, #Hce'⟩⟩)
   rotate_left
   · -- a check failed: the read transaction ended
     obtain ⟨Hne, rfl, Hnp⟩ := Herr

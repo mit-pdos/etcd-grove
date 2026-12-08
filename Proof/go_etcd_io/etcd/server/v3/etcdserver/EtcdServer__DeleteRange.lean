@@ -187,8 +187,8 @@ theorem EtcdServer.DeleteRange.wp_proof
     · subst Herr
       iunfold appliedOkM at Hok
       icases Hok with ⟨%x, %x', %o, %skip, %Hstep0, Hans, #Hcert, HMint, #Hwit, Hcok, -, Hrcpt, %Hwf, -⟩
-      obtain ⟨Hstep, Hfl, -, HLlb, -⟩ := Hstep0
-      have HLlb : kvModel ρ.kv Lq = x.log := HLlb
+      obtain ⟨Hstep, Hfl, -, HLmo, -⟩ := Hstep0
+      have HLlb : kvModel ρ.kv Lq = x.log := modelOutM_kvModel false _ _ _ _ _ HLmo
       have Hk : apply.dispatchKind rq' = .deleteRange := by
         rw [Hwire]; simp [apply.dispatchKind, apply.withHeader, irrDeleteRange, apply.irrEmpty]
       have Hfl' := Hfl rfl (by unfold apply.isFloorKind; rw [Hk])

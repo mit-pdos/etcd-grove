@@ -645,7 +645,8 @@ theorem optReqIs_sep {α : Type} (l : Loc) (o : Option α) (P Q : Loc → α →
 /-- **Every level's `unknownFields` of the request `p` holding `rq`, but its header's, read-only** (F1's fix, 2026-12-06,
 coordinator-E #84 7460644362, option A; `notes/specs-only/ledger.md`): the request's own (`ufRoIs`), and for each
 set sub-request its own and its nested messages' (the transaction's every level, `EtcdPb.txnReqUfRo`; a lease
-checkpoint's checkpoints, `EtcdPb.leaseCheckpointReqUfRo`; a member's attributes, `memberAttrUfIs`; a user addition's
+checkpoint's checkpoints, `EtcdPb.leaseCheckpointReqUfRo`; a lease-primary claim's own, since 2026-12-08, coordinator-E #90
+7511145239; a member's attributes, `memberAttrUfIs`; a user addition's
 options and a permission grant's permission are their requests' predicates', `auth.userOptsAt`, `auth.ownPermW`), and
 `DowngradeVersionTest`'s (`presentUfIs`); the five presence-only sub-messages' are `irrNoHdrIs`'s already. What `proto.Marshal`
 reads (and copies) of every reachable message beyond its exported fields; with it no spec writing a lone
@@ -663,6 +664,8 @@ def irrUfNoHdrIs (p : Loc) (rq : IRRModel) : IProp GF :=
     irrField p go!"Alarm" (fun l => optReqIs l rq.alarm (fun l _ => ufRoIs etcdserverpb.AlarmRequest l)) ∗
     irrField p go!"LeaseCheckpoint" (fun l => optReqIs l rq.leaseCheckpoint
       (fun l _ => ∃ x, EtcdPb.leaseCheckpointReqUfRo l x)) ∗
+    irrField p go!"LeasePrimary" (fun l => optReqIs l rq.leasePrimary
+      (fun l _ => ufRoIs etcdserverpb.LeasePrimaryRequest l)) ∗
     irrField p go!"Authenticate" (fun l => optReqIs l rq.authenticate
       (fun l _ => ufRoIs etcdserverpb.InternalAuthenticateRequest l)) ∗
     irrField p go!"AuthUserAdd" (fun l => optReqIs l rq.authUserAdd

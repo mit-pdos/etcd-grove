@@ -64,7 +64,9 @@ const MaxDurable = 256
 // MaxTTLBound bounds the leaseTiming workload's MaxTTL (seconds): its lease promises are minted only
 // for expiries that carry a monotonic reading, and an expiry more than about 131 years ahead has
 // none (Go's time.Time drops its monotonic reading when Add overflows the wall encoding's 33 bits
-// of seconds, about 2^33 s from 1885).
+// of seconds, about 2^33 s from 1885). 10^9 s (about 32 years) stays inside that window. It may
+// exceed etcd's lease.MaxLeaseTTL (946080000 s, 30 years, since lease-fix12, etcd-grove#90): the
+// workload clamps a larger MaxTTL to the server's constant (leasetiming's clampTTL).
 const MaxTTLBound = 1_000_000_000
 
 // AuthPrincipals is the auth workload's client machines: one per principal, len(authwork.Principals())

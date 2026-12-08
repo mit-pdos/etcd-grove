@@ -661,7 +661,17 @@ def lessorPoolN : Namespace := nroot .@ "lessor_pool"
 reader slots, `lessorRdOf`): `threadPool.poolInvL`'s at level 0 (`b` copies lent, counted by
 `ownTokAuth γp b`, their borrowers' level-0 tokens held; `m` copies left), made before the slots are
 there (`NewLessor`) and stocked once (`lessorRdPool_make`): stocked, `threadBound GF ≤ b + m + 1` and the
-flag `γs` at `true` for good; not yet, half of `γs` at `false` (the other half `lessorPoolAuth`'s). -/
+flag `γs` at `true` for good; not yet, half of `γs` at `false` (the other half `lessorPoolAuth`'s).
+
+It mirrors Perennial's `threadPool.poolInvL 0` (`Perennial/Proof/ThreadPool.lean:330` at the pin `8386854bd`)
+conjunct for conjunct, but for the bound `⌜threadBound GF ≤ b + m + 1⌝`, which is guarded by the stock flag
+(the unstocked disjunct lives only between `NewLessor` and `lessorRdPool_make`). The borrow and the counting use
+Perennial's lemmas, as `threadPool`'s own proofs do: `ownTokAuth_S`/`ownTokAuth_delete_S`/`ownTokAuth_alloc`
+(`Perennial/Proof/TokSet.lean:109`/`113`/`90`) for the loans' count, the `CombineSepGives` instance
+`ownTokAuth_toks_combine_gives_as` (`TokSet.lean:53`: `ownTokAuth γ n ∗ ownToks γ m` gives `m ≤ n`) to bound
+deposited loans by it, and `levelToks_add`/`levelToks_lt`/`levelToks_add_one_lt`
+(`Perennial/GooseLang/Threads.lean:275`/`300`/`317`) to count level-0 tokens below `threadBound`
+(`lessorRdPool_borrowLoan`, `leaseExp_borrow`). -/
 def lessorPoolBody (γp γs : GName) (R : IProp GF) : IProp GF :=
   iprop(∃ (b m : Nat), ownTokAuth γp b ∗ levelToks 0 b ∗ ([∗list] _x ∈ List.replicate m (), R) ∗
     ((⌜threadBound GF ≤ b + m + 1⌝ ∗ dghostVar γs DFrac.discard true) ∨
@@ -670,7 +680,13 @@ def lessorPoolBody (γp γs : GName) (R : IProp GF) : IProp GF :=
 /-- **The lessor `γl`'s reader-side invariant** (persistent); (lease-timing, 2026-12-08) and its reader
 pool's invariant (`lessorPoolBody`, its copies' predicate left open: `lessorRdOf` is defined from the
 lessor's lock's, which names this), whose level-0 tokens a lease's expiry pool counts with its own
-(`leaseExp_borrow`). -/
+(`leaseExp_borrow`).
+
+The pool's invariant is here at some `R` (`∃ R`), while `lessorRdPool`'s and `lessorPoolAuth`'s is at
+`lessorRdOf γl`. Harmless: both bodies hold the pool's whole counter `ownTokAuth (lrnPool γr) b` (full fraction,
+exclusive), allocated once by `NewLessor`, so at most one invariant at `lessorPoolN` with that name can be
+allocated and the two are the same; and the proofs that open it through `lessorRdInv` (`leaseExp_borrow`) only
+count its loans and level-0 tokens, never take or give an `R`. -/
 def lessorRdInv (γl : GName) : IProp GF :=
   iprop(∃ γr : LessorRdNames, lessorPinR γl γr ∗ inv lessorRdN (lessorRdBody γr) ∗
     ∃ R : IProp GF, inv lessorPoolN (lessorPoolBody (lrnPool γr) (lrnStock γr) R))
