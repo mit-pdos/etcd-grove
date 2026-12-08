@@ -101,30 +101,46 @@ proof lands; `Spec/sort/` unchanged):
   `siftDown.gapSpec` (with a base `T`: heap within `t − T` but for the root, `siftDownGap.lean`),
   `heapSort.gapSpec` (`heapSortGap.lean`): proved.
 
-## Next, in order
+## Done: the whole proof (2026-12-08)
 
-Design approved by coordinator-E (2026-12-08). Done since: the composition lemmas
-(`NearOrder.lean`: `nearW_undone_swapsOn` (i), `nearW_undone_done` and `nearW_undone_split` (ii),
-`nearW_undone_mono`; `U`'s ranges consed at the front), `partitionEqual.gapSpec`
-(`partitionEqualGap.lean`, with `gpeq`), and the pivot helpers: `choosePivot`, `median`,
-`medianAdjacent`, `order2`'s `anyLessSpec`s return `R l` unchanged, so they are used as they are
-through `sorterGap_any` (`withClk R clk t`: the clock comes back at some `t' ≥ t`).
+Design approved by coordinator-E (2026-12-08). `sort.«Sort».wp_gapLess : sort.«Sort».gapLessSpec`
+(`Proof/sort/SortGapLessLinked.lean`) is proved; its axioms are Lean's three (`propext`,
+`Classical.choice`, `Quot.sound`).
 
-4. `partialInsertionSort` with the global spec (design above; approved): pure lemmas first (the
-   crossing step: after `Swap(a, a-1)` with the prefix's insertion at `a`, `nearOn [a, i)` from the
-   global pairs `(a-1, q)`), then the Iris proof from `partialInsertionSortAnyLess.lean`.
-5. `pdqsort`'s loop (Löb induction as `pdqsortAnyLess.lean`, `anyHide` for the hypothesis), then
-   `Sort`, then the generalized spec in `Spec/sort/SortAnyLess.lean` (`notes/sort-gapless.md` §3),
-   `none` through `sorterGap_any`-free `anyLessSpec`.
+- **The spec**: `Spec/sort/SortGapLess.lean`, `notes/sort-gapless.md` §3's text (`sort.GapLess`,
+  `sorterGapSpec`, `sortGapStart`, `sortGapOut`, `gapLessSpecAt`, `gapLessSpec`) with
+  `anyLessSpec_eq_none` by `rfl`. A file of its own beside `SortAnyLess.lean` (which is unchanged),
+  so `anyLessSpec`'s callers neither change nor rebuild; it imports the pure `NearOrder.lean` for
+  `sortGap.nearSorted`. `sorterGapSpec x R (some g)` is `sorterGap x R g.clk g.key` by `rfl`.
+- **The proofs**: `Proof/sort/SortGapLess.lean` (`none`: `anyLessSpec`; `some g`: `pdqsort` from
+  `undoneW [(0, n)]`, `nearW_undone_whole`, to `undoneW []`, `nearSorted_of_undone_nil`),
+  `pdqsortGap.lean` (the loop's invariant: `[a, b)` one unsorted range, `U` the others,
+  `UDisjoint U ∧ USep a b U`; per step `pdq_range`, `pdq_done`, `pdq_split`, `nearW_undone_peq`,
+  `nearW_undone_done`), `partialInsertionSortGap.lean` (global, `pisG`; `pis_swap_init`, `pis_cross`),
+  `partitionEqualGap.lean` (`gpeq`), and the helpers above. The pivot helpers (`choosePivot`,
+  `median`, `medianAdjacent`, `order2`) are used through their `anyLessSpec`s and `sorterGap_any`
+  (`withClk R clk t`, made at the current cursor before each call).
+- **`partitionEqual`'s step** sums three stretches of the clock, not two stored relations: the
+  global pair `(a-1, q)` within `t − T0`, `Less(a-1, pivot)`'s false answer within `tv − t`, and
+  `partitionEqual`'s within `t1 − tv`: `[a, mid)` is done within `t1 − T0`.
+- **The helper specs** (`<f>.gapSpec`, `<f>.rangeSpec`) stay defs in `Proof/sort/GapSpecs.lean`
+  (their vocabulary, `SwapsOn`, `heapOn`, `undoneW`, is the proof's); only `Sort`'s is a `Spec/`.
+
+## Next
+
+- Callers can move from `sort.«Sort».wp_anyLess` to `wp_gapLess` (at `none` it is the same
+  triple); the lease's `leasesByExpiry` at `some g` for the pile-up floor.
+- Not done: an `etc/tcb-collections` file for `wp_gapLess`, and a `Results.lean` for the sort
+  package (today's result sits in `SortGapLessLinked.lean`).
 
 ## Handoff
 
-Build: `vmlake build Proof.sort.partitionEqualGap Proof.sort.heapSortGap Proof.sort.partitionGap Proof.sort.insertionSortGap
-Proof.sort.reverseRangeRange Proof.sort.breakPatternsRange` (green at the last commit). Pure files
-check standalone (`lean Proof/sort/NearOrder.lean`); the Iris ones with `etc/lean-check.py` after
-`vmlake --fetch build` of the `*AnyLess` modules (PATH needs `~/.elan/bin`). Notes from the proofs:
+Build: `vmlake build Proof.sort.SortGapLessLinked` (everything above; green at the last commit). Pure
+files check standalone (`lean Proof/sort/NearOrder.lean`); the Iris ones with `etc/lean-check.py`
+after a VM build of their imports (PATH needs `~/.elan/bin`). Notes from the proofs:
 in a `macro`, `$$ [$Hs …]` is an antiquotation: frame `Hs` in the side goal (`· iframe; iexact Hs`);
 `false = true → …` closes by `fun h => by simp at h`; a loop's `Hif` may come as `#(decide P) =
-#true`: `simp at Hif` gives `P`; `lean-check` reports a spurious `(kernel) application type
-mismatch` on omega's auxiliary proofs (STATUS, "`etc/lean-check.py`: a spurious kernel error"): the
-VM build is the check.
+#true`: `simp at Hif` gives `P`; a `by` term split across lines inside `⟨…⟩` does not parse: name
+it with a `have` first; `iframe` instantiates an existential it can frame (no `iexists` before it);
+`lean-check` reports a spurious `(kernel) application type mismatch` on omega's auxiliary proofs
+(STATUS, "`etc/lean-check.py`: a spurious kernel error"): the VM build is the check.
