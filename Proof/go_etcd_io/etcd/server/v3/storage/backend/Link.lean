@@ -220,7 +220,7 @@ theorem zap.internal.pool.Pool.wp_Get :
     EtcdGrove.zap.internal.pool.Pool.Get.spec (GF := GF) (hG := hG) :=
   EtcdGrove.zap.internal.pool.Pool.Get.wp_proof
 
-theorem zap.Logger.wp_Panic [HasExt clockExt] :
+theorem zap.Logger.wp_Panic [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.zap.Logger.Panic.spec (GF := GF) (hG := hG) :=
   EtcdGrove.zap.Logger.Panic.wp_proof zap.internal.pool.Pool.wp_Get
 
@@ -232,19 +232,19 @@ theorem os.wp_Exit :
     EtcdGrove.os.Exit.spec (GF := GF) (hG := hG) :=
   EtcdGrove.os.Exit.wp_proof syscall.wp_Exit
 
-theorem zap.Logger.wp_Fatal [HasExt clockExt] :
+theorem zap.Logger.wp_Fatal [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.zap.Logger.Fatal.spec (GF := GF) (hG := hG) :=
   EtcdGrove.zap.Logger.Fatal.wp_proof zap.internal.pool.Pool.wp_Get os.wp_Exit
 
-theorem backend.wp_unsafeBegin [HasExt clockExt] :
+theorem backend.wp_unsafeBegin [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.backend.backend.unsafeBegin.spec (GF := GF) (hG := hG) :=
   EtcdGrove.backend.backend.unsafeBegin.wp_proof bbolt.DB.wp_Begin zap.wp_Error zap.Logger.wp_Fatal
 
-theorem backend.wp_begin [HasExt clockExt] :
+theorem backend.wp_begin [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.backend.backend.begin.spec (GF := GF) (hG := hG) :=
   EtcdGrove.backend.backend.begin.wp_proof backend.wp_unsafeBegin bbolt.Tx.wp_Size bbolt.Tx.wp_DB bbolt.DB.wp_Stats bbolt.DB.wp_Info
 
-theorem wp_newBatchTxBuffered [HasExt clockExt] :
+theorem wp_newBatchTxBuffered [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.backend.newBatchTxBuffered.spec (GF := GF) (hG := hG) :=
   EtcdGrove.backend.newBatchTxBuffered.wp_proof backend.wp_begin
 
@@ -276,11 +276,11 @@ theorem time.Duration.wp_Seconds :
     EtcdGrove.time.Duration.Seconds.spec (GF := GF) (hG := hG) :=
   EtcdGrove.time.Duration.Seconds.wp_proof
 
-theorem batchTx.wp_commit [HasExt clockExt] :
+theorem batchTx.wp_commit [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.backend.batchTx.commit.spec (GF := GF) (hG := hG) :=
   EtcdGrove.backend.batchTx.commit.wp_proof bbolt.Tx.wp_Commit bbolt.Tx.wp_Stats time.Duration.wp_Seconds zap.wp_Error zap.Logger.wp_Fatal backend.wp_begin
 
-theorem batchTxBuffered.wp_unsafeCommit [HasExt clockExt] :
+theorem batchTxBuffered.wp_unsafeCommit [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.backend.batchTxBuffered.unsafeCommit.spec (GF := GF) (hG := hG) :=
   EtcdGrove.backend.batchTxBuffered.unsafeCommit.wp_proof bbolt.Tx.wp_Rollback readTx.wp_reset batchTx.wp_commit backend.wp_begin
 
@@ -288,7 +288,7 @@ theorem readTx.wp_Unlock :
     EtcdGrove.backend.readTx.Unlock.spec (GF := GF) (hG := hG) :=
   EtcdGrove.backend.readTx.Unlock.wp_proof
 
-theorem batchTxBuffered.wp_commit [HasExt clockExt] :
+theorem batchTxBuffered.wp_commit [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.backend.batchTxBuffered.commit.spec (GF := GF) (hG := hG) :=
   EtcdGrove.backend.batchTxBuffered.commit.wp_proof readTx.wp_Lock batchTxBuffered.wp_unsafeCommit readTx.wp_Unlock
 
@@ -296,7 +296,7 @@ theorem batchTx.wp_Unlock :
     EtcdGrove.backend.batchTx.Unlock.spec (GF := GF) (hG := hG) :=
   EtcdGrove.backend.batchTx.Unlock.wp_proof
 
-theorem batchTxBuffered.wp_CommitAndStop [HasExt clockExt] :
+theorem batchTxBuffered.wp_CommitAndStop [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.backend.batchTxBuffered.CommitAndStop.spec (GF := GF) (hG := hG) :=
   EtcdGrove.backend.batchTxBuffered.CommitAndStop.wp_proof batchTx.wp_lock batchTxBuffered.wp_commit batchTx.wp_Unlock
 
@@ -324,11 +324,11 @@ theorem backend.wp_ConcurrentReadTx :
     EtcdGrove.backend.backend.ConcurrentReadTx.spec (GF := GF) (hG := hG) :=
   EtcdGrove.backend.backend.ConcurrentReadTx.wp_proof txReadBuffer.wp_unsafeCopy
 
-theorem batchTxBuffered.wp_Commit [HasExt clockExt] :
+theorem batchTxBuffered.wp_Commit [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.backend.batchTxBuffered.Commit.spec (GF := GF) (hG := hG) :=
   EtcdGrove.backend.batchTxBuffered.Commit.wp_proof batchTx.wp_lock batchTxBuffered.wp_commit batchTx.wp_Unlock
 
-theorem backend.wp_ForceCommit [HasExt clockExt] :
+theorem backend.wp_ForceCommit [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.backend.backend.ForceCommit.spec (GF := GF) (hG := hG) :=
   EtcdGrove.backend.backend.ForceCommit.wp_proof batchTxBuffered.wp_Commit
 
@@ -400,11 +400,11 @@ theorem txWriteBuffer.wp_writeback :
     EtcdGrove.backend.txWriteBuffer.writeback.spec (GF := GF) (hG := hG) :=
   EtcdGrove.backend.txWriteBuffer.writeback.wp_proof bucketBuffer.wp_dedupe bucketBuffer.wp_merge txWriteBuffer.wp_reset
 
-theorem batchTxBuffered.wp_Unlock [HasExt clockExt] :
+theorem batchTxBuffered.wp_Unlock [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.backend.batchTxBuffered.Unlock.spec (GF := GF) (hG := hG) :=
   EtcdGrove.backend.batchTxBuffered.Unlock.wp_proof readTx.wp_Lock txWriteBuffer.wp_writeback readTx.wp_Unlock batchTxBuffered.wp_commit batchTx.wp_Unlock
 
-theorem backend.wp_SetTxPostLockInsideApplyHook [HasExt clockExt] :
+theorem backend.wp_SetTxPostLockInsideApplyHook [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.backend.backend.SetTxPostLockInsideApplyHook.spec (GF := GF) (hG := hG) :=
   EtcdGrove.backend.backend.SetTxPostLockInsideApplyHook.wp_proof batchTx.wp_lock batchTxBuffered.wp_Unlock
 
@@ -416,7 +416,7 @@ theorem backend.wp_SizeInUse :
     EtcdGrove.backend.backend.SizeInUse.spec (GF := GF) (hG := hG) :=
   EtcdGrove.backend.backend.SizeInUse.wp_proof
 
-theorem batchTxBuffered.wp_CommitCnt [HasExt clockExt] :
+theorem batchTxBuffered.wp_CommitCnt [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.backend.batchTxBuffered.Commit.specCnt (GF := GF) (hG := hG) :=
   EtcdGrove.backend.batchTxBuffered.Commit.wp_proofCnt batchTx.wp_lock batchTxBuffered.wp_commit batchTx.wp_Unlock
 
@@ -512,11 +512,11 @@ theorem zap.wp_Stringer :
     EtcdGrove.zap.Stringer.spec (GF := GF) (hG := hG) :=
   EtcdGrove.zap.Stringer.wp_proof
 
-theorem batchTx.wp_UnsafeCreateBucket [HasExt clockExt] :
+theorem batchTx.wp_UnsafeCreateBucket [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.backend.batchTx.UnsafeCreateBucket.spec (GF := GF) (hG := hG) :=
   EtcdGrove.backend.batchTx.UnsafeCreateBucket.wp_proof bbolt.Tx.wp_CreateBucketIfNotExists zap.wp_Stringer zap.wp_Error zap.Logger.wp_Fatal
 
-theorem batchTxBuffered.wp_UnsafeCreateBucket [HasExt clockExt] :
+theorem batchTxBuffered.wp_UnsafeCreateBucket [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.backend.batchTxBuffered.UnsafeCreateBucket.spec (GF := GF) (hG := hG) :=
   EtcdGrove.backend.batchTxBuffered.UnsafeCreateBucket.wp_proof batchTx.wp_UnsafeCreateBucket
 
@@ -524,19 +524,19 @@ theorem zap.wp_Stack :
     EtcdGrove.zap.Stack.spec (GF := GF) (hG := hG) :=
   EtcdGrove.zap.Stack.wp_proof
 
-theorem batchTx.wp_UnsafeDelete [HasExt clockExt] :
+theorem batchTx.wp_UnsafeDelete [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.backend.batchTx.UnsafeDelete.spec (GF := GF) (hG := hG) :=
   EtcdGrove.backend.batchTx.UnsafeDelete.wp_proof bbolt.Tx.wp_Bucket zap.wp_Stringer zap.wp_Stack zap.Logger.wp_Fatal bbolt.Bucket.wp_Delete zap.wp_Error
 
-theorem batchTxBuffered.wp_UnsafeDelete [HasExt clockExt] :
+theorem batchTxBuffered.wp_UnsafeDelete [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.backend.batchTxBuffered.UnsafeDelete.spec (GF := GF) (hG := hG) :=
   EtcdGrove.backend.batchTxBuffered.UnsafeDelete.wp_proof batchTx.wp_UnsafeDelete
 
-theorem batchTx.wp_UnsafeDeleteBucket [HasExt clockExt] :
+theorem batchTx.wp_UnsafeDeleteBucket [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.backend.batchTx.UnsafeDeleteBucket.spec (GF := GF) (hG := hG) :=
   EtcdGrove.backend.batchTx.UnsafeDeleteBucket.wp_proof bbolt.Tx.wp_DeleteBucket zap.wp_Stringer zap.wp_Error zap.Logger.wp_Fatal
 
-theorem batchTxBuffered.wp_UnsafeDeleteBucket [HasExt clockExt] :
+theorem batchTxBuffered.wp_UnsafeDeleteBucket [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.backend.batchTxBuffered.UnsafeDeleteBucket.spec (GF := GF) (hG := hG) :=
   EtcdGrove.backend.batchTxBuffered.UnsafeDeleteBucket.wp_proof batchTx.wp_UnsafeDeleteBucket
 
@@ -548,11 +548,11 @@ theorem batchTxBuffered.wp_UnsafeForEach :
     EtcdGrove.backend.batchTxBuffered.UnsafeForEach.spec (GF := GF) (hG := hG) :=
   EtcdGrove.backend.batchTxBuffered.UnsafeForEach.wp_proof batchTx.wp_UnsafeForEach
 
-theorem batchTx.wp_unsafePut [HasExt clockExt] :
+theorem batchTx.wp_unsafePut [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.backend.batchTx.unsafePut.spec (GF := GF) (hG := hG) :=
   EtcdGrove.backend.batchTx.unsafePut.wp_proof bbolt.Tx.wp_Bucket zap.wp_Stringer zap.wp_Stack zap.Logger.wp_Fatal bbolt.Bucket.wp_Put zap.wp_Error
 
-theorem batchTx.wp_UnsafePut [HasExt clockExt] :
+theorem batchTx.wp_UnsafePut [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.backend.batchTx.UnsafePut.spec (GF := GF) (hG := hG) :=
   EtcdGrove.backend.batchTx.UnsafePut.wp_proof batchTx.wp_unsafePut
 
@@ -568,19 +568,19 @@ theorem txWriteBuffer.wp_put :
     EtcdGrove.backend.txWriteBuffer.put.spec (GF := GF) (hG := hG) :=
   EtcdGrove.backend.txWriteBuffer.put.wp_proof txWriteBuffer.wp_putInternal
 
-theorem batchTxBuffered.wp_UnsafePut [HasExt clockExt] :
+theorem batchTxBuffered.wp_UnsafePut [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.backend.batchTxBuffered.UnsafePut.spec (GF := GF) (hG := hG) :=
   EtcdGrove.backend.batchTxBuffered.UnsafePut.wp_proof batchTx.wp_UnsafePut txWriteBuffer.wp_put
 
-theorem batchTx.wp_UnsafeRange [HasExt clockExt] :
+theorem batchTx.wp_UnsafeRange [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.backend.batchTx.UnsafeRange.spec (GF := GF) (hG := hG) :=
   EtcdGrove.backend.batchTx.UnsafeRange.wp_proof bbolt.Tx.wp_Bucket zap.wp_Stringer zap.wp_Stack zap.Logger.wp_Fatal bbolt.Bucket.wp_Cursor wp_unsafeRange
 
-theorem batchTxBuffered.wp_UnsafeRange [HasExt clockExt] :
+theorem batchTxBuffered.wp_UnsafeRange [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.backend.batchTxBuffered.UnsafeRange.spec (GF := GF) (hG := hG) :=
   EtcdGrove.backend.batchTxBuffered.UnsafeRange.wp_proof batchTx.wp_UnsafeRange
 
-theorem batchTx.wp_UnsafeSeqPut [HasExt clockExt] :
+theorem batchTx.wp_UnsafeSeqPut [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.backend.batchTx.UnsafeSeqPut.spec (GF := GF) (hG := hG) :=
   EtcdGrove.backend.batchTx.UnsafeSeqPut.wp_proof batchTx.wp_unsafePut
 
@@ -592,7 +592,7 @@ theorem txWriteBuffer.wp_putSeq :
     EtcdGrove.backend.txWriteBuffer.putSeq.spec (GF := GF) (hG := hG) :=
   EtcdGrove.backend.txWriteBuffer.putSeq.wp_proof verify.wp_Verify txWriteBuffer.wp_putInternal
 
-theorem batchTxBuffered.wp_UnsafeSeqPut [HasExt clockExt] :
+theorem batchTxBuffered.wp_UnsafeSeqPut [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.backend.batchTxBuffered.UnsafeSeqPut.spec (GF := GF) (hG := hG) :=
   EtcdGrove.backend.batchTxBuffered.UnsafeSeqPut.wp_proof batchTx.wp_UnsafeSeqPut txWriteBuffer.wp_putSeq
 
@@ -647,15 +647,15 @@ theorem wp_DefaultBackendConfig :
     EtcdGrove.backend.DefaultBackendConfig.spec (GF := GF) (hG := hG) :=
   EtcdGrove.backend.DefaultBackendConfig.wp_proof
 
-theorem backend.wp_run [HasExt clockExt] :
+theorem backend.wp_run [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.backend.backend.run.spec (GF := GF) (hG := hG) :=
   EtcdGrove.backend.backend.run.wp_proof batchTx.wp_safePending batchTx.wp_lock batchTxBuffered.wp_commit batchTx.wp_Unlock batchTxBuffered.wp_CommitAndStop
 
-theorem wp_newBackend [HasExt clockExt] :
+theorem wp_newBackend [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.backend.newBackend.spec (GF := GF) (hG := hG) :=
   EtcdGrove.backend.newBackend.wp_proof wp_newBoltLoggerZap BackendConfig.wp_mmapSize zap.wp_NewNop zap.wp_String zap.wp_Error zap.Logger.wp_Panic wp_newBatchTxBuffered backend.wp_run bbolt.wp_Open
 
-theorem wp_New [HasExt clockExt] :
+theorem wp_New [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.backend.New.spec (GF := GF) (hG := hG) :=
   EtcdGrove.backend.New.wp_proof wp_newBackend
 
@@ -663,7 +663,7 @@ theorem backend.wp_Close :
     EtcdGrove.backend.backend.Close.spec (GF := GF) (hG := hG) :=
   EtcdGrove.backend.backend.Close.wp_proof bbolt.DB.wp_Close
 
-theorem backend.wp_Snapshot [HasExt clockExt] :
+theorem backend.wp_Snapshot [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.backend.backend.Snapshot.spec (GF := GF) (hG := hG) :=
   EtcdGrove.backend.backend.Snapshot.wp_proof batchTxBuffered.wp_CommitCnt bbolt.DB.wp_Begin zap.wp_Error zap.Logger.wp_Fatal bbolt.Tx.wp_Size _root_.Perennial.time.wp_Now _root_.Perennial.time.wp_NewTicker _root_.Perennial.time.Ticker.wp_Stop _root_.Perennial.time.wp_Since zap.wp_Duration zap.wp_Int64 go_humanize.wp_Bytes zap.wp_String zap.Logger.wp_Warn time.Duration.wp_Seconds
 

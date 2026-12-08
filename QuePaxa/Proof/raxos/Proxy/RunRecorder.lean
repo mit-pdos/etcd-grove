@@ -35,7 +35,7 @@ variable [ha : hyp.AtoiSpec GF]
 
 attribute [local instance] HeapGS.goose_globalGS
 
-theorem wp_handleRecorderResponse [HasExt clockExt]
+theorem wp_handleRecorderResponse [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     (wp_uet : updateEpochTime_spec (GF := GF) (hG := hG)) :
     handleRecorderResponse_spec (GF := GF) (hG := hG) := by
   intro γ cf k pr γq m

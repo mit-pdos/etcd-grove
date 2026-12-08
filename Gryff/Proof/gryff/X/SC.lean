@@ -73,7 +73,7 @@ theorem SCF_idx {s xs S idx} (h : SCF s xs S idx) (hS : S.Nodup) :
 
 section
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext] [Perennial.gryff.GryffCfg]
-variable [HasExt clockExt]
+variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [π : NetProtoGS] [sem : go.Semantics]
 variable {k : Fin model.nR} {ρ : Repl2Names} {r h : Loc} {p : ProphId}
 
@@ -125,7 +125,7 @@ macro "close_st" : tactic => `(tactic| (
 
 set_option maxHeartbeats 8000000 in
 /-- `strongconnect(v, index)` (generic `GF`, internal: with `SCF`). -/
-theorem wp_sc [HasExt clockExt] (L : ExecLaws (GF := GF) k ρ r h p) (gR mtx ex : Loc) (t : List Ev) (xs : XS)
+theorem wp_sc [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (L : ExecLaws (GF := GF) k ρ r h p) (gR mtx ex : Loc) (t : List Ev) (xs : XS)
     (S : List Node) (idx : Nat) (G : List Node) (vn : Node) (v idxp : Loc) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗ L.isExecG gR mtx ex ∗
         sync.ownMutex mtx ∗ L.LA t xs ∗ execPrivG ρ h xs S ∗ idxp ↦ W64 (idx : Int) ∗

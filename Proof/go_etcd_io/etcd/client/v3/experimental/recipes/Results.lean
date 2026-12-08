@@ -93,7 +93,7 @@ theorem barrier_wait_release [HasExt reflectExt] : Barrier.Wait.spec (GF := GF) 
 theorem queue_NewQueue : NewQueue.spec (GF := GF) (hG := hG) := wp_NewQueue
 
 /-- `q.Enqueue(val)` (`Spec/go_etcd_io/etcd/client/v3/experimental/recipes/Queue__Enqueue.lean`). -/
-theorem queue_Enqueue [HasExt clockExt] : Queue.Enqueue.spec (GF := GF) (hG := hG) := Queue.wp_Enqueue
+theorem queue_Enqueue [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : Queue.Enqueue.spec (GF := GF) (hG := hG) := Queue.wp_Enqueue
 
 /-- `q.Dequeue()` (`Spec/go_etcd_io/etcd/client/v3/experimental/recipes/Queue__Dequeue.lean`). -/
 theorem queue_Dequeue [HasExt reflectExt] : Queue.Dequeue.spec (GF := GF) (hG := hG) := Queue.wp_Dequeue
@@ -275,10 +275,10 @@ variable [package_sem : go_etcd_io.etcd.client.v3.experimental.recipes.Assumptio
 theorem rwmutex_NewRWMutex : NewRWMutex.spec (GF := GF) (hG := hG) := wp_NewRWMutex
 
 /-- `rwm.RLock()` (`Spec/go_etcd_io/etcd/client/v3/experimental/recipes/RWMutex__RLock.lean`). -/
-theorem rwmutex_RLock [HasExt clockExt] [HasExt reflectExt] : RWMutex.RLock.spec (GF := GF) (hG := hG) := RWMutex.wp_RLock
+theorem rwmutex_RLock [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : RWMutex.RLock.spec (GF := GF) (hG := hG) := RWMutex.wp_RLock
 
 /-- `rwm.Lock()` (`Spec/go_etcd_io/etcd/client/v3/experimental/recipes/RWMutex__Lock.lean`). -/
-theorem rwmutex_Lock [HasExt clockExt] [HasExt reflectExt] : RWMutex.Lock.spec (GF := GF) (hG := hG) := RWMutex.wp_Lock
+theorem rwmutex_Lock [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : RWMutex.Lock.spec (GF := GF) (hG := hG) := RWMutex.wp_Lock
 
 /-- `rwm.RUnlock()` (`Spec/go_etcd_io/etcd/client/v3/experimental/recipes/RWMutex__RUnlock.lean`). -/
 theorem rwmutex_RUnlock : RWMutex.RUnlock.spec (GF := GF) (hG := hG) := RWMutex.wp_RUnlock
@@ -328,7 +328,7 @@ theorem double_barrier_NewDoubleBarrier : NewDoubleBarrier.spec (GF := GF) (hG :
   wp_NewDoubleBarrier
 
 /-- `b.Enter()` (`Spec/go_etcd_io/etcd/client/v3/experimental/recipes/DoubleBarrier__Enter.lean`). -/
-theorem double_barrier_Enter [HasExt clockExt] [HasExt reflectExt] : DoubleBarrier.Enter.spec (GF := GF) (hG := hG) :=
+theorem double_barrier_Enter [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : DoubleBarrier.Enter.spec (GF := GF) (hG := hG) :=
   DoubleBarrier.wp_Enter
 
 /-- `b.Leave()` (`Spec/go_etcd_io/etcd/client/v3/experimental/recipes/DoubleBarrier__Leave.lean`). -/

@@ -45,7 +45,7 @@ variable [_root_.Perennial.errors.Assumptions]
 
 namespace go_etcd_io.etcd.server.v3.storage.schema.snapshotmeta
 
-theorem wp_initialize'_res [HasExt clockExt] [HasExt reflectExt]
+theorem wp_initialize'_res [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
     (hfips : _root_.Perennial.crypto.fips140.godebugFips140 = go!"" ∨ _root_.Perennial.crypto.fips140.godebugFips140 = go!"off")
     (get_is_pkg_init : GoString → IProp GF)
     (Hinit : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.server.v3.storage.schema.snapshotmeta get_is_pkg_init) :
@@ -88,7 +88,7 @@ theorem wp_initialize'_res [HasExt clockExt] [HasExt reflectExt]
 
 /-- Perennial's form with the rights to register the closure's metric names (decision D16),
 from `wp_initialize'_res`. -/
-theorem wp_initialize' [HasExt clockExt] [HasExt reflectExt]
+theorem wp_initialize' [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
     (hfips : _root_.Perennial.crypto.fips140.godebugFips140 = go!"" ∨ _root_.Perennial.crypto.fips140.godebugFips140 = go!"off")
     (get_is_pkg_init : GoString → IProp GF)
     (Hinit : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.server.v3.storage.schema.snapshotmeta get_is_pkg_init) :

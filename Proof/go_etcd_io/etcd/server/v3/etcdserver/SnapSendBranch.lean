@@ -737,11 +737,12 @@ theorem mergedCreate_window_replay
   ihave Hws : srvApi.wStQ (GF := GF) E.γs E.stq x.log x.crev $$ [Hws1 Hws2]
   · iunfold srvApi.wStQ; iframe Hws1 Hws2
   iunfold srvBeOwn at Hbo
-  icases Hbo with ⟨%d, %hd, Hbe, Hg, #HbRO, HbPl, Hrt, Hlv, #Hsh⟩
+  icases Hbo with ⟨%d, %hd, Hbe, Hg, #HbRO, HbPl, Hrt, Hlv, #Hsh, HrQ⟩
   have hdB : d = B' := srvBkTie_inj d B' (hd.symm.trans hBT)
   subst B'
-  -- (B3, d6 §13.12.1) the window takes the whole share: the share invariant's half, lent for the token
-  imod srvShare_lend hj E.γ d E.γl (E.Pk d) $$ Hsh HmB Htk with HmB
+  -- (B3, d6 §13.12.1) the window takes the whole share: the share invariant's quarter, lent for the token, and
+  -- (d6 step a2) the row's quarter
+  imod srvShare_lend hj E.γ d E.γl (E.Pk d) $$ Hsh HmB HrQ Htk with HmB
   iunfold apply.bkRT at Hrt
   icases Hrt with ⟨Hrdt, Hopn⟩
   -- the lent buckets (#7-on: the auth buckets, with auth on)
@@ -880,7 +881,7 @@ theorem mergedCreate_window_replay
     iframe Hmr HmB Hopn Ht1 Hrdt HY Hrb Hws
   · iintro %D ⟨Hmr, Hopn, Hrdt, ⟨HY, Hrb⟩, HmB⟩ ⟨Hws, #Hmi, %Hra'⟩ Hbe
     -- (B3) the half back to the share invariant, the lend token back
-    imod srvShare_return hPers hx E.γ d E.γl (E.Pk d) $$ Hsh HmB with ⟨HmB, Htk⟩
+    imod srvShare_return hPers hx E.γ d E.γl (E.Pk d) $$ Hsh HmB with ⟨HmB, HrQ, Htk⟩
     icases Hrb with ⟨Hrc, Hrn, Hpa⟩
     imod Hlb $$ Hpa with HRA
     imod unfreeze γ st $$ Hinv HY with Hst
@@ -889,7 +890,7 @@ theorem mergedCreate_window_replay
     iframe Hst Hab Hca Hmi
     isplitl [Hmr]
     · iunfold apply.applyTok; iframe Hmr
-    isplitl [Hua Hub Hop Hcr Hws Hakv HmB Htk Hrdt Hopn Hra Hw Hbe Hg HbPl Hlv]
+    isplitl [Hua Hub Hop Hcr Hws Hakv HmB Htk Hrdt Hopn Hra Hw Hbe Hg HbPl Hlv HrQ]
     · iunfold srvApplyKVCore
       isplitl [Hua]
       · iexact Hua
@@ -907,14 +908,14 @@ theorem mergedCreate_window_replay
         iframe Hop
         iunfold srvApi.crOwn
         iexact Hcr
-      isplitl [Hbe Hg HbPl Hrdt Hopn Hlv]
+      isplitl [Hbe Hg HbPl Hrdt Hopn Hlv HrQ]
       · iunfold srvBeOwn
         iexists d
         iframe Hbe Hg HbRO HbPl
         isplitr
         · ipureintro; exact hd
         iunfold apply.bkRT
-        iframe Hrdt Hopn Hlv Hsh
+        iframe Hrdt Hopn Hlv Hsh HrQ
       isplitl [Hra]
       · iexact Hra
       iexact Hw

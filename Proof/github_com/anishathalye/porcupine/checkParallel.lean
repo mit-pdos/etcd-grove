@@ -36,7 +36,7 @@ variable [package_sem : github_com.anishathalye.porcupine.Assumptions]
 
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 4000000 in
-theorem checkParallel.wp_proof [HasExt clockExt]
+theorem checkParallel.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     (wp_checkSingle : checkSingle.spec (GF := GF) (hG := hG)) :
     checkParallel.spec (GF := GF) (hG := hG) := by
   intro σ S m hsl sls hs cp dur Hlen Hn

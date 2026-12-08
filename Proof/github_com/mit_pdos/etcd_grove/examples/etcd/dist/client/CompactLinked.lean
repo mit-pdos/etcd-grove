@@ -56,13 +56,13 @@ variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 variable [raft_sem : go_etcd_io.raft.v3.Assumptions]
 
 /-- **compact's `checkCompactRev`, linked.** -/
-theorem wp_checkCompactRev [HasExt clockExt] [HasExt reflectExt] : checkCompactRev.spec (GF := GF) (hG := hG) :=
+theorem wp_checkCompactRev [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : checkCompactRev.spec (GF := GF) (hG := hG) :=
   checkCompactRev.wp_proof context.wp_Background context.WithTimeoutBackground.wp_proof
     context.WithTimeoutBackgroundMd.wp_proof context.wp_ErrAny WithRev.wp_proof Watch_dist.wp_proof
     etcdstart.wp_CompactRev client.v3.kv.wp_Get
 
 /-- **compact's orchestrator, linked.** -/
-theorem wp_RunCompact [HasExt clockExt] [HasExt reflectExt] : RunCompact.spec (GF := GF) (hG := hG) :=
+theorem wp_RunCompact [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : RunCompact.spec (GF := GF) (hG := hG) :=
   RunCompact.wp_proof (newClient.wp_proof zap.NewNop.wp_proof etcdstart.wp_NewClients)
     checked.wp_proof ended.wp_proof wp_checkCompactRev EtcdGrove.strconv.Itoa.wp_proof
     context.wp_Background context.WithTimeoutBackground.wp_proof context.wp_ErrAny

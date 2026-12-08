@@ -28,7 +28,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics] [log.Assumptions] [examples.craqnet.Assumptions] [store.Assumptions] [store.kv.Assumptions] [transport.Assumptions] [transport.netrpc.Assumptions] [node.Assumptions] [coordinator.Assumptions] [LogSpecs GF]
 variable [net.rpc.Assumptions] [π : NetProtoGS]
 
-theorem wp_AddNode [HasExt clockExt] (cfg : Cfg GF) (c : Loc) (a : GoString) (ha : a ∈ cfg.chain) :
+theorem wp_AddNode [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (cfg : Cfg GF) (c : Loc) (a : GoString) (ha : a ∈ cfg.chain) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.despreston.go_craq.coordinator ∗
         isCoord cfg c ∗ joinTicket cfg.γ a }}
       (App (Val (c @!! go.GoType.PointerType coordinator.Coordinator.ty @!! go!"AddNode")) (Val #a))
@@ -62,7 +62,7 @@ theorem wp_AddNode [HasExt clockExt] (cfg : Cfg GF) (c : Loc) (a : GoString) (ha
     iright; iexact Herr'
 
 /-- The coordinator is its service (`isCoordSvc`), from the protocol's `assign` and `collect`. -/
-theorem coordinator.coord_svc [HasExt clockExt] (Hassign : assign.spec (GF := GF)) (Hcollect : collect.spec (GF := GF)) :
+theorem coordinator.coord_svc [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (Hassign : assign.spec (GF := GF)) (Hcollect : collect.spec (GF := GF)) :
     coordinator.coord_svc.spec (GF := GF) (hG := hG) := by
   intro cfg c
   iintro ⟨#Hpkg, #Hc⟩

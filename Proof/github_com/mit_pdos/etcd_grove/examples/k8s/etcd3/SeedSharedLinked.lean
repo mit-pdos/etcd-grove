@@ -37,7 +37,7 @@ variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [cache_sem : go_etcd_io.etcd.cache.v3.Assumptions]
 variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
-theorem wp_SeedShared [HasExt clockExt] [HasExt reflectExt] : SeedShared.spec (GF := GF) (hG := hG) := fun {_} =>
+theorem wp_SeedShared [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : SeedShared.spec (GF := GF) (hG := hG) := fun {_} =>
   SeedShared.wp_proof wp_splitKey wp_storeKey wp_encodeV0 wp_setItem client.v3.kv.wp_Put
 
 end linked

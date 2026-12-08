@@ -34,7 +34,7 @@ variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.etcd.restartN.Assumptions]
 
 /-- **`Main(k)` does not panic** (`MainLinked.lean`'s `etcd_restartN.wp_Main`), for every `k ≤ 1000`. -/
-theorem restartN_Main [HasExt clockExt] [HasExt reflectExt] :
+theorem restartN_Main [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     etcd_restartN.Main.spec (GF := GF) (hG := hG) :=
   etcd_restartN.wp_Main
 

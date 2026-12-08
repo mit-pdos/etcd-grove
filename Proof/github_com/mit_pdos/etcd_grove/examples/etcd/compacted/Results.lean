@@ -45,7 +45,7 @@ variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.etcd.compacted.Assumptions]
 
 /-- **`Main` does not panic** (`MainLinked.lean`'s `etcd_compacted.wp_Main`). -/
-theorem putgetc_Main [HasExt clockExt] [HasExt reflectExt] :
+theorem putgetc_Main [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     etcd_compacted.Main.spec (GF := GF) (hG := hG) :=
   etcd_compacted.wp_Main
 

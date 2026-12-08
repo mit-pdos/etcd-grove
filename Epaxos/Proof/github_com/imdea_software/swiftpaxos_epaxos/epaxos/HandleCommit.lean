@@ -47,7 +47,7 @@ structure CommitWf (i : Nat) (σ : RState) (m : Commit) : Prop where
 set_option maxHeartbeats 4000000 in
 set_option pp.deepTerms true in
 set_option pp.deepTerms.threshold 1000 in
-theorem wp_handleCommit [HasExt clockExt] (hP : dlog.Logger.Printf.spec (GF := GF)) (hS : CmdStringSpec (GF := GF)) (γ : EpNames) (i : Nat) (r : Loc) (σ : RState) (c : Loc) (m : Commit)
+theorem wp_handleCommit [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (hP : dlog.Logger.Printf.spec (GF := GF)) (hS : CmdStringSpec (GF := GF)) (γ : EpNames) (i : Nat) (r : Loc) (σ : RState) (c : Loc) (m : Commit)
     (rr : Loc) (L : List GoString) (p : FwPtrs) (Rext : IProp GF)
     (hw : CommitWf i σ m) :
     {{ pkgInit_epaxos (GF := GF) ∗ efld r go!"Replica" ↦□ rr ∗ isReplicaFw γ rr i L p Rext ∗

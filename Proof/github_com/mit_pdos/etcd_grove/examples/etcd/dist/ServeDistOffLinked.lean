@@ -38,7 +38,7 @@ variable [v3rpc_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions
 
 /-- **`Serve_dist.specOff`, given the KV entries' no-refusal interface** (see the file header; etcd's unary
 interceptor's, the (ii) lead's S9, comes with `grpcUpMAt`). -/
-theorem Serve_dist.specOff_of_kvNR [HasExt clockExt]
+theorem Serve_dist.specOff_of_kvNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     [github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Assumptions]
     [go_etcd_io.etcd.client.v3.Assumptions] [_root_.Perennial.net.Assumptions]
     (h_kvNR : Serve_dist.kvNR.law (GF := GF) (hG := hG)) :

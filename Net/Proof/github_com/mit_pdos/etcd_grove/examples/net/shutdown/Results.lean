@@ -88,7 +88,7 @@ variable [GoGlobalContext] {GF : BundledGFunctors}
 
 /-- The command's program, from a spec of its `main` with precondition `P` (and the command's
 package initialized), over the command's package table. -/
-theorem wp_boot [HasExt clockExt] [hG : HeapGS .hasLC GF] [sem : go.Semantics] [package_sem : cmd.node.Assumptions]
+theorem wp_boot [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [hG : HeapGS .hasLC GF] [sem : go.Semantics] [package_sem : cmd.node.Assumptions]
     (P : IProp GF)
     (Hf : {{ isPkgInit (PROP := IProp GF)
             pkg_id.github_com.mit_pdos.etcd_grove.examples.net.shutdown.cmd.node ∗ P }}

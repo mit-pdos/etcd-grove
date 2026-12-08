@@ -51,7 +51,7 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.etcd.restartN.As
 
 /-- **restartN's `Main(k)` does not panic** (`Spec/github_com/mit_pdos/etcd_grove/examples/etcd/restartN/Main.lean`),
 over its callees' linked results. -/
-theorem etcd_restartN.wp_Main [HasExt clockExt] [HasExt reflectExt] :
+theorem etcd_restartN.wp_Main [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     etcd_restartN.Main.spec (GF := GF) (hG := hG) :=
   etcd_restartN.Main.wp_proof zap.NewNop.wp_proof
     (etcd_restartN.Run.wp_proof etcdstart.wp_Members

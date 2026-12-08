@@ -43,7 +43,7 @@ variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.etcd.leaseexpiry.Assumptions]
 
 /-- **`Main` does not panic** (`MainLinked.lean`'s `etcd_leaseexpiry.wp_Main`). -/
-theorem leaseexpiry_Main [HasExt clockExt] [HasExt reflectExt] :
+theorem leaseexpiry_Main [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     etcd_leaseexpiry.Main.spec (GF := GF) (hG := hG) :=
   etcd_leaseexpiry.wp_Main
 

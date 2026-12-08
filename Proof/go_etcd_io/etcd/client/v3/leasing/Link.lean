@@ -543,11 +543,11 @@ theorem leaseCache.wp_Delete :
     EtcdGrove.leasing.leaseCache.Delete.spec (GF := GF) (hG := hG) :=
   EtcdGrove.leasing.leaseCache.Delete.wp_proof leaseCache.wp_delete
 
-theorem leaseCache.wp_Evict [HasExt clockExt] :
+theorem leaseCache.wp_Evict [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.leasing.leaseCache.Evict.spec (GF := GF) (hG := hG) :=
   EtcdGrove.leasing.leaseCache.Evict.wp_proof
 
-theorem leaseCache.wp_EvictRange [HasExt clockExt] :
+theorem leaseCache.wp_EvictRange [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.leasing.leaseCache.EvictRange.spec (GF := GF) (hG := hG) :=
   EtcdGrove.leasing.leaseCache.EvictRange.wp_proof wp_inRange
 
@@ -571,7 +571,7 @@ theorem leaseCache.wp_LockWriteOps :
     EtcdGrove.leasing.leaseCache.LockWriteOps.spec (GF := GF) (hG := hG) :=
   EtcdGrove.leasing.leaseCache.LockWriteOps.wp_proof leaseCache.wp_Lock leaseCache.wp_LockRange v3.Op.wp_IsGet v3.Op.wp_KeyBytes v3.Op.wp_RangeBytes
 
-theorem leaseCache.wp_MayAcquire [HasExt clockExt] :
+theorem leaseCache.wp_MayAcquire [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.leasing.leaseCache.MayAcquire.spec (GF := GF) (hG := hG) :=
   EtcdGrove.leasing.leaseCache.MayAcquire.wp_proof
 
@@ -587,7 +587,7 @@ theorem leaseCache.wp_Update :
     EtcdGrove.leasing.leaseCache.Update.spec (GF := GF) (hG := hG) :=
   EtcdGrove.leasing.leaseCache.Update.wp_proof
 
-theorem leaseCache.wp_clearOldRevokes [HasExt clockExt] :
+theorem leaseCache.wp_clearOldRevokes [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.leasing.leaseCache.clearOldRevokes.spec (GF := GF) (hG := hG) :=
   EtcdGrove.leasing.leaseCache.clearOldRevokes.wp_proof
 
@@ -635,23 +635,23 @@ theorem leasingKV.wp_revokeRange :
     EtcdGrove.leasing.leasingKV.revokeRange.spec (GF := GF) (hG := hG) :=
   EtcdGrove.leasing.leasingKV.revokeRange.wp_proof v3.wp_WithRange leasingKV.wp_revokeLeaseKvs
 
-theorem leasingKV.wp_deleteRangeRPC [HasExt clockExt] :
+theorem leasingKV.wp_deleteRangeRPC [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.leasing.leasingKV.deleteRangeRPC.spec (GF := GF) (hG := hG) :=
   EtcdGrove.leasing.leasingKV.deleteRangeRPC.wp_proof v3.wp_CreateRevision v3.Cmp.wp_WithRange v3.wp_Compare v3.wp_WithRange v3.wp_WithKeysOnly v3.wp_OpGet v3.wp_OpDelete leaseCache.wp_EvictRange ResponseOp.wp_GetResponseRange leaseCache.wp_Delete ResponseOp.wp_GetResponseDeleteRange
 
-theorem leasingKV.wp_deleteRange [HasExt clockExt] :
+theorem leasingKV.wp_deleteRange [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.leasing.leasingKV.deleteRange.spec (GF := GF) (hG := hG) :=
   EtcdGrove.leasing.leasingKV.deleteRange.wp_proof v3.Op.wp_KeyBytes v3.Op.wp_RangeBytes leasingKV.wp_revokeRange leaseCache.wp_LockRange leasingKV.wp_deleteRangeRPC wp_closeAll
 
-theorem leasingKV.wp_tryModifyOp [HasExt clockExt] :
+theorem leasingKV.wp_tryModifyOp [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.leasing.leasingKV.tryModifyOp.spec (GF := GF) (hG := hG) :=
   EtcdGrove.leasing.leasingKV.tryModifyOp.wp_proof v3.Op.wp_KeyBytes leaseCache.wp_Lock v3.wp_CreateRevision v3.wp_Compare leaseCache.wp_Evict
 
-theorem leasingKV.wp_delete [HasExt clockExt] :
+theorem leasingKV.wp_delete [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.leasing.leasingKV.delete.spec (GF := GF) (hG := hG) :=
   EtcdGrove.leasing.leasingKV.delete.wp_proof leasingKV.wp_waitSession v3.Op.wp_RangeBytes leasingKV.wp_deleteRange v3.Op.wp_KeyBytes leasingKV.wp_tryModifyOp leasingKV.wp_revoke leaseCache.wp_Evict ResponseOp.wp_GetResponseDeleteRange leaseCache.wp_Delete
 
-theorem leasingKV.wp_Delete [HasExt clockExt] :
+theorem leasingKV.wp_Delete [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.leasing.leasingKV.Delete.spec (GF := GF) (hG := hG) :=
   EtcdGrove.leasing.leasingKV.Delete.wp_proof v3.wp_OpDelete leasingKV.wp_delete
 
@@ -663,19 +663,19 @@ theorem leasingKV.wp_acquire [HasExt reflectExt] :
     EtcdGrove.leasing.leasingKV.acquire.spec (GF := GF) (hG := hG) :=
   EtcdGrove.leasing.leasingKV.acquire.wp_proof leasingKV.wp_waitSession v3.wp_LeaseValue v3.wp_CreateRevision v3.wp_Compare leasingKV.wp_leaseID v3.wp_WithLease v3.wp_OpPut v3.wp_OpGet ResponseOp.wp_GetResponseRange status.wp_FromError
 
-theorem leasingKV.wp_rescind [HasExt clockExt] :
+theorem leasingKV.wp_rescind [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.leasing.leasingKV.rescind.spec (GF := GF) (hG := hG) :=
   EtcdGrove.leasing.leasingKV.rescind.wp_proof leaseCache.wp_Evict v3.wp_CreateRevision v3.wp_Compare v3.wp_OpDelete
 
-theorem leasingKV.wp_monitorLease [HasExt clockExt] :
+theorem leasingKV.wp_monitorLease [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.leasing.leasingKV.monitorLease.spec (GF := GF) (hG := hG) :=
   EtcdGrove.leasing.leasingKV.monitorLease.wp_proof leasingKV.wp_leaseID v3.wp_WithRev leasingKV.wp_rescind
 
-theorem leasingKV.wp_get [HasExt clockExt] [HasExt reflectExt] :
+theorem leasingKV.wp_get [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.leasing.leasingKV.get.spec (GF := GF) (hG := hG) :=
   EtcdGrove.leasing.leasingKV.get.wp_proof v3.OpResponse.wp_Get leasingKV.wp_readySession leaseCache.wp_Get v3.Op.wp_IsSerializable v3.Op.wp_KeyBytes leaseCache.wp_MayAcquire v3.wp_OpGet leasingKV.wp_acquire ResponseOp.wp_GetResponseRange leaseCache.wp_Add leasingKV.wp_monitorLease
 
-theorem leasingKV.wp_put [HasExt clockExt] :
+theorem leasingKV.wp_put [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.leasing.leasingKV.put.spec (GF := GF) (hG := hG) :=
   EtcdGrove.leasing.leasingKV.put.wp_proof leasingKV.wp_waitSession leasingKV.wp_tryModifyOp v3.Op.wp_KeyBytes leasingKV.wp_revoke v3.Op.wp_ValueBytes leaseCache.wp_Update ResponseOp.wp_GetResponsePut
 
@@ -723,19 +723,19 @@ theorem txnLeasing.wp_revokeFallback :
     EtcdGrove.leasing.txnLeasing.revokeFallback.spec (GF := GF) (hG := hG) :=
   EtcdGrove.leasing.txnLeasing.revokeFallback.wp_proof ResponseOp.wp_GetResponseRange leasingKV.wp_revokeLeaseKvs
 
-theorem txnLeasing.wp_serverTxn [HasExt clockExt] :
+theorem txnLeasing.wp_serverTxn [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.leasing.txnLeasing.serverTxn.spec (GF := GF) (hG := hG) :=
   EtcdGrove.leasing.txnLeasing.serverTxn.wp_proof leasingKV.wp_waitSession wp_gatherOps v3.wp_OpTxn txnLeasing.wp_fallback leaseCache.wp_LockWriteOps wp_closeAll txnLeasing.wp_guard v3.Cmp.wp_KeyBytes leaseCache.wp_Evict txnLeasing.wp_commitToCache ResponseOp.wp_GetResponseTxn txnLeasing.wp_revokeFallback
 
-theorem txnLeasing.wp_Commit [HasExt clockExt] :
+theorem txnLeasing.wp_Commit [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.leasing.txnLeasing.Commit.spec (GF := GF) (hG := hG) :=
   EtcdGrove.leasing.txnLeasing.Commit.wp_proof txnLeasing.wp_eval txnLeasing.wp_serverTxn
 
-theorem leasingKV.wp_Do [HasExt clockExt] [HasExt reflectExt] :
+theorem leasingKV.wp_Do [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.leasing.leasingKV.Do.spec (GF := GF) (hG := hG) :=
   EtcdGrove.leasing.leasingKV.Do.wp_proof v3.Op.wp_IsGet leasingKV.wp_get v3.GetResponse.wp_OpResponse v3.Op.wp_IsPut leasingKV.wp_put v3.PutResponse.wp_OpResponse v3.Op.wp_IsDelete leasingKV.wp_delete v3.DeleteResponse.wp_OpResponse v3.Op.wp_IsTxn v3.Op.wp_Txn leasingKV.wp_Txn txnLeasing.wp_If txnLeasing.wp_Then txnLeasing.wp_Else txnLeasing.wp_Commit v3.TxnResponse.wp_OpResponse
 
-theorem leasingKV.wp_Get [HasExt clockExt] [HasExt reflectExt] :
+theorem leasingKV.wp_Get [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.leasing.leasingKV.Get.spec (GF := GF) (hG := hG) :=
   EtcdGrove.leasing.leasingKV.Get.wp_proof v3.wp_OpGet leasingKV.wp_get
 
@@ -743,7 +743,7 @@ theorem leasingKV.wp_GetStream :
     EtcdGrove.leasing.leasingKV.GetStream.spec (GF := GF) (hG := hG) :=
   EtcdGrove.leasing.leasingKV.GetStream.wp_proof status.wp_Error
 
-theorem leasingKV.wp_Put [HasExt clockExt] :
+theorem leasingKV.wp_Put [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.leasing.leasingKV.Put.spec (GF := GF) (hG := hG) :=
   EtcdGrove.leasing.leasingKV.Put.wp_proof v3.wp_OpPut leasingKV.wp_put
 
@@ -751,7 +751,7 @@ theorem leasingKV.wp_monitorSession :
     EtcdGrove.leasing.leasingKV.monitorSession.spec (GF := GF) (hG := hG) :=
   EtcdGrove.leasing.leasingKV.monitorSession.wp_proof concurrency.wp_NewSession concurrency.Session.wp_Done
 
-theorem wp_NewKV [HasExt clockExt] :
+theorem wp_NewKV [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.leasing.NewKV.spec (GF := GF) (hG := hG) :=
   EtcdGrove.leasing.NewKV.wp_proof v3.Client.wp_Ctx leasingKV.wp_monitorSession leaseCache.wp_clearOldRevokes leasingKV.wp_Close leasingKV.wp_waitSession
 

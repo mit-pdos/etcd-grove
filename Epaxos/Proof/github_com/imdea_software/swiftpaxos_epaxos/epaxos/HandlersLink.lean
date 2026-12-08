@@ -206,7 +206,7 @@ theorem ownPrepareReply_nn (l : Loc) (m : PrepareReply) :
 
 /-! ### The run loop's form -/
 
-theorem handlePrepareReply_spec [HasExt clockExt] (hS : replica.Replica.SendMsg.spec (GF := GF))
+theorem handlePrepareReply_spec [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (hS : replica.Replica.SendMsg.spec (GF := GF))
     (hSQ : replica.Replica.SlowQuorumSize.spec (GF := GF)) (hNoop : state.NOOP.spec (GF := GF)) :
     HandlerSpec (GF := GF) .prepareReply go!"handlePrepareReply" := by
   intro γ i r rr L p Rext ord σ l m fr n hpre hk _ _ hpo
@@ -222,7 +222,7 @@ theorem handlePrepareReply_spec [HasExt clockExt] (hS : replica.Replica.SendMsg.
     $$ [$Hctx' $Hrep $Hm $Hf $Houts] as Hpost
   unfold repDone at *; iapply HΦ $$ Hpost
 
-theorem handlePreAccept_spec [HasExt clockExt] (hS : replica.Replica.SendMsg.spec (GF := GF)) (hP : dlog.Logger.Printf.spec (GF := GF)) :
+theorem handlePreAccept_spec [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (hS : replica.Replica.SendMsg.spec (GF := GF)) (hP : dlog.Logger.Printf.spec (GF := GF)) :
     HandlerSpec (GF := GF) .preAccept go!"handlePreAccept" := by
   intro γ i r rr L p Rext ord σ l m fr n hpre hk _ hne hpo
   rcases m with x | x | x | x | x | x | x | x | x | x | x <;> simp [Msg.kind] at hk
@@ -261,7 +261,7 @@ theorem recWf_of_pre {i : Nat} {σ : RState} {ord : List w32} {x : InstId}
   simp only [toN, zz] at this hx ⊢
   omega
 
-theorem recover_spec [HasExt clockExt] (hS : replica.Replica.SendMsg.spec (GF := GF)) (hP : dlog.Logger.Printf.spec (GF := GF)) :
+theorem recover_spec [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (hS : replica.Replica.SendMsg.spec (GF := GF)) (hP : dlog.Logger.Printf.spec (GF := GF)) :
     RecoverSpec (GF := GF) := by
   intro γ i r rr L p Rext ord σ x hpre hq hx hpo
   iintro %Φ ⟨#Hctx, Hrep, Hf, Houts⟩ HΦ
@@ -272,7 +272,7 @@ theorem recover_spec [HasExt clockExt] (hS : replica.Replica.SendMsg.spec (GF :=
     $$ [$Hctx' $Hrep $Hf $Houts] as Hpost
   unfold repDone at *; iapply HΦ $$ Hpost
 
-theorem handlePrepare_spec [HasExt clockExt] (hS : replica.Replica.SendMsg.spec (GF := GF)) :
+theorem handlePrepare_spec [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (hS : replica.Replica.SendMsg.spec (GF := GF)) :
     HandlerSpec (GF := GF) .prepare go!"handlePrepare" := by
   intro γ i r rr L p Rext ord σ l m fr n hpre hk _ hne hpo
   rcases m with x | x | x | x | x | x | x | x | x | x | x <;> simp [Msg.kind] at hk
@@ -284,7 +284,7 @@ theorem handlePrepare_spec [HasExt clockExt] (hS : replica.Replica.SendMsg.spec 
     $$ [$Hctx' $Hrep $Hm $Hf $Houts] as Hpost
   unfold repDone at *; iapply HΦ $$ Hpost
 
-theorem handleAccept_spec [HasExt clockExt] (hS : replica.Replica.SendMsg.spec (GF := GF)) :
+theorem handleAccept_spec [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (hS : replica.Replica.SendMsg.spec (GF := GF)) :
     HandlerSpec (GF := GF) .accept go!"handleAccept" := by
   intro γ i r rr L p Rext ord σ l m fr n hpre hk _ hne hpo
   rcases m with x | x | x | x | x | x | x | x | x | x | x <;> simp [Msg.kind] at hk
@@ -371,7 +371,7 @@ theorem arWf_of_pre {fr i n : Nat} {x : AcceptReply} {σ : RState} {ord : List w
   exact ⟨w, lb, repWf_of_pre h hpo, ⟨hid.1, hid.2.1⟩, ⟨hid.2.2.1, hid.2.2.2⟩,
     by rw [← hσ]; exact hw, hlb, hord, houts⟩
 
-theorem handlePreAcceptReply_spec [HasExt clockExt] (hS : replica.Replica.SendMsg.spec (GF := GF)) :
+theorem handlePreAcceptReply_spec [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (hS : replica.Replica.SendMsg.spec (GF := GF)) :
     HandlerSpec (GF := GF) .preAcceptReply go!"handlePreAcceptReply" := by
   intro γ i r rr L p Rext ord σ l m fr n hpre hk _ _ hpo
   rcases m with x | x | x | x | x | x | x | x | x | x | x <;> simp [Msg.kind] at hk
@@ -385,7 +385,7 @@ theorem handlePreAcceptReply_spec [HasExt clockExt] (hS : replica.Replica.SendMs
     $$ [$Hctx' $Hrep $Hm $Hf $Houts] as Hpost
   unfold repDone at *; iapply HΦ $$ Hpost
 
-theorem handleAcceptReply_spec [HasExt clockExt] (hS : replica.Replica.SendMsg.spec (GF := GF)) :
+theorem handleAcceptReply_spec [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (hS : replica.Replica.SendMsg.spec (GF := GF)) :
     HandlerSpec (GF := GF) .acceptReply go!"handleAcceptReply" := by
   intro γ i r rr L p Rext ord σ l m fr n hpre hk _ _ hpo
   rcases m with x | x | x | x | x | x | x | x | x | x | x <;> simp [Msg.kind] at hk
@@ -400,7 +400,7 @@ theorem handleAcceptReply_spec [HasExt clockExt] (hS : replica.Replica.SendMsg.s
   unfold repDone at *; iapply HΦ $$ Hpost
 
 /-- The handlers' specs in the run loop's form. -/
-theorem handlerSpecs_of [HasExt clockExt] (hS : replica.Replica.SendMsg.spec (GF := GF))
+theorem handlerSpecs_of [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (hS : replica.Replica.SendMsg.spec (GF := GF))
     (hSQ : replica.Replica.SlowQuorumSize.spec (GF := GF)) (hNoop : state.NOOP.spec (GF := GF))
     (hP : dlog.Logger.Printf.spec (GF := GF)) (hprop : ProposeSpec (GF := GF)) : HandlerSpecs (GF := GF) where
   prepare := handlePrepare_spec hS

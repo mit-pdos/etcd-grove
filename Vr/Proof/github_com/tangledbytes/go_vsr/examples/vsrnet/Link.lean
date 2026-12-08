@@ -155,13 +155,13 @@ theorem vsrTypeMethods : examples.vsrnet.TypeMethods (GF := GF) (hG := hG) :=
 theorem vsrCodecOk (j : JsonHyps (GF := GF) (hG := hG)) : examples.vsrnet.codecOk (GF := GF) (hG := hG) :=
   j.codecOk vsrRegisteredCodecOk vsrScanOk vsrTypeMethods
 
-theorem wp_Orch [HasExt clockExt] : Orch.spec (GF := GF) (hG := hG) :=
+theorem wp_Orch [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : Orch.spec (GF := GF) (hG := hG) :=
   Orch.wp_proof EtcdGrove.remote.wp_Check wp_WellFormed
     (Configure.wp_proof net.Dial.wp_proof net.Conn.Write.wp_proof net.Conn.Close.wp_proof
       net.Conn.Read.wp_proof)
     Model.wp_proof Codec.wp_proof Gen.wp_proof
 
-theorem wp_Server [HasExt clockExt] (j : JsonHyps (GF := GF) (hG := hG)) :
+theorem wp_Server [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (j : JsonHyps (GF := GF) (hG := hG)) :
     Server.spec (GF := GF) (hG := hG) :=
   Server.wp_proof wp_WellFormed
     (waitConf.wp_proof net.Listen.wp_proof net.Listener.Accept.wp_proof net.Conn.Write.wp_proof
@@ -181,7 +181,7 @@ theorem wp_Server [HasExt clockExt] (j : JsonHyps (GF := GF) (hG := hG)) :
       (replicaID.wp_proof pkg.ipv4port.IPv4Port.FromHostPort.wp pkg.ipv4port.ByLess.sorter.wp
         pkg.ipv4port.IPv4Port.String_ptr.wp))
 
-theorem wp_Client [HasExt clockExt] (j : JsonHyps (GF := GF) (hG := hG)) :
+theorem wp_Client [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (j : JsonHyps (GF := GF) (hG := hG)) :
     Client.spec (GF := GF) (hG := hG) :=
   Client.wp_proof (vsrCodecOk j)
     (Op.wp_proof

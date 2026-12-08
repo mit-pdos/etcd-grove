@@ -46,7 +46,7 @@ variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- **Every check of mvcc's full tester passes** (`Link.lean`'s `mvccfull.wp_Main`; see the file
 header). -/
-theorem mvccfull_Main [HasExt clockExt] :
+theorem mvccfull_Main [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     mvccfull.Main.spec (GF := GF) (hG := hG) :=
   mvccfull.wp_Main
 

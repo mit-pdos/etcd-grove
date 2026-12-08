@@ -314,7 +314,7 @@ theorem wp_putBufioReader [bufio.Assumptions]
 /-- `c.close()` of a connection whose buffered reader and writer are raw (nothing read past what
 was consumed, nothing written through the writer): both back in their pools, the connection
 closed. -/
-theorem wp_conn_close [HasExt clockExt] [bufio.Assumptions]
+theorem wp_conn_close [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [bufio.Assumptions]
     (wp_Close : net.Conn.Close.spec (GF := GF) (hG := hG))
     (wp_RReset : EtcdGrove.bufio.Reader.Reset.spec (GF := GF) (hG := hG))
     (wp_WReset : EtcdGrove.bufio.Writer.Reset.spec (GF := GF) (hG := hG))

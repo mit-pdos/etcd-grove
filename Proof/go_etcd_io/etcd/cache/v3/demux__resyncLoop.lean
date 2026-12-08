@@ -23,7 +23,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.cache.v3.Assumptions]
 
-theorem demux.resyncLoop.wp_proof [HasExt clockExt]
+theorem demux.resyncLoop.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     (wp_resyncLaggingWatchers : demux.resyncLaggingWatchers.spec (GF := GF) (hG := hG))
     (wp_notify : notifier.notify.spec (GF := GF) (hG := hG)) :
     demux.resyncLoop.spec (GF := GF) (hG := hG) := by
