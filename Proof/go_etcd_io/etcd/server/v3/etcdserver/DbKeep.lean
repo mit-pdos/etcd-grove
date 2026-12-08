@@ -229,11 +229,10 @@ theorem dbKeepF_take (L : GooseLocalGS GF) (js : Ino) (hs : NamesH) (n : Nat) (b
   icases Ht with ⟨Hm2, Hb2⟩
   ihave Hm := (osMeta_halves (L := L) i m).2 $$ [Hm1 Hm2]
   · iframe Hm1 Hm2
-  ihave Hb := (idleBytes_whole (L := L) i (durSt m bs) rfl (Nat.le_refl _)).2 $$ [Hb1 Hb2]
+  ihave Hb := (idleBytes_whole (L := L) i ⟨m, bs.map durB, 0, 0, .idle⟩ rfl (Nat.le_refl _)).2 $$ [Hb1 Hb2]
   · iframe Hb1 Hb2
-  dsimp only [durSt] at Hb
   unfold dbLeftK
-  icases Hid with (%hI | ⟨%D, %hm, #Hrc, %hD⟩)
+  icases Hid with (%hI | ⟨%D, %hm, Hrc, %hD⟩)
   · ileft
     iapply (bbolt.fileInitC_iff (hG := ⟨G, L⟩) i).2
     iexists m, bs; iframe Hm Hb; ipureintro; exact hI
@@ -242,7 +241,7 @@ theorem dbKeepF_take (L : GooseLocalGS GF) (js : Ino) (hs : NamesH) (n : Nat) (b
     rcases hD with ⟨hpos, hcut, hxs, hD⟩ | hbl
     · ileft
       unfold bbolt.fileHoldsMDurC
-      isplitl [Hm Hb]
+      isplitl [Hm Hb Hrc]
       · iexists m, bs; iframe Hm Hb Hrc
         ipureintro; exact ⟨hmaps, hsz, hlo, hhi, hpos, hcut, hxs, himg, hlen⟩
       ipureintro; exact hD
