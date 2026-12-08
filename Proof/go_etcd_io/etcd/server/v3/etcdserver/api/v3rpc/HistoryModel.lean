@@ -348,6 +348,8 @@ def etcdModelOfHistory (γ : ServerRaftNames) (γk : KVNames) : EtcdModel GF whe
   etcdStep_compose := histStep_compose γ γk
   etcdStep_restrict := histStep_restrict γ γk
   etcdStep_delete_present := histStep_delete_present γ γk
+  etcdRevokeOk := fun _ => iprop(False)
+  etcdRevokeOk_persistent := fun _ => by infer_instance
 
 theorem etcdModelOfHistory_etcdState (γ : ServerRaftNames) (γk : KVNames) :
     (etcdModelOfHistory (GF := GF) γ γk).etcdState = histEtcdState γ γk := rfl

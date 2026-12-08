@@ -25,6 +25,41 @@ One entry per defect, newest first, in this format:
 A change that needs the user's approval (a spec's statement at the client boundary, new
 client-visible ghost state, a trust-boundary spec) says so in **Decision** and waits for it.
 
+## 2026-12-08: `isEtcdLease`'s `Revoke` carries the caller's permit -- the in-process served chain gave the server every revocation's update (`∀ id, kvOpAu ρ.kv (.leaseRevoke id) True`), an unguarded revoke (lease timing #90, decision 1 of the guarded right, coordinator-E 7503495038)
+
+- **Spec.** `EtcdModel` (`Proof/go_etcd_io/etcd/cache/v3/EtcdModel.lean`, a new field), `isEtcdLease`
+  (`cache/v3/InvEtcdTxn.lean`), `etcdLeaseRevokeSpecW` (`client/v3/InvLease.lean`), the six in-process served results
+  (`client/v3/Results.lean`), and **one `Spec/` statement**: `Session.Close.spec`
+  (`Spec/go_etcd_io/etcd/client/v3/concurrency/Session__Close.lean`), `isEtcdLease`'s one `Revoke` caller. No `SpecPlan/` text.
+- **Defect.** The entry below's served chain took `∀ id, kvOpAu ρ.kv (.leaseRevoke id) (fun _ => True)` as a premise: the
+  same unguarded revoke the guarded right removed, handed to the server by whoever builds the served lease client.
+  `etcdLeaseRevokeSpec`, what `isEtcdLease`'s `Revoke` is proved against, asked the caller for nothing.
+- **Change (before → after).**
+  - `EtcdModel` gains `etcdRevokeOk : w64 → IProp GF` and `etcdRevokeOk_persistent` (the caller's permit to revoke `id`;
+    persistent: the request may be resent). At `etcdModelOfServer E γr on`: `∃ Q, □ kvAu1 γr.kv (kvOpStep (.leaseRevoke
+    id)) Q` (the caller's own update, any result: the off arm of `client_lease_revoke_on`'s `□ (⌜E.authOn = false⌝ → kvAu1
+    ρ.kv (kvOpStep (.leaseRevoke id)) Q)` and `revoke.law`'s `□ kvAu1 Γ.kv …`, `Q` hidden since `isEtcdLease`'s post is
+    over the abstract model); law `etcdModelOfServer_etcdRevokeOk` (`⊣⊢`, `rfl`). At `etcdModelOfHistory`,
+    `etcdModelOfKV`, `EtcdModel.none`, `wenvFalseModel` (no lease vocabulary, no revoke proved): `False`.
+  - `isEtcdLease`'s `Revoke`: before pre `levelTok 0 ∗ context.isContext ctx cs ∗ metadata.outgoingCtxOkC ctx`, after
+    `… ∗ □ etcdRevokeOk id` (post unchanged).
+  - `etcdLeaseRevokeSpecW`: before `fun _ Φ => ∀ m, etcdReached m.hdr.revision -∗ Φ m`, after `fun id Φ => etcdRevokeOk id
+    ∗ ∀ m, etcdReached m.hdr.revision -∗ Φ m`.
+  - `Session.Close.spec` (Spec/): before pre `isPkgInit … ∗ levelTok 0 ∗ isSession s γ client id`, after `… ∗ □
+    etcdRevokeOk id` (post unchanged). Closing a session revokes its lease, deleting the keys attached to it, so the
+    caller authorizes it. No proof calls `Session.Close` (only `concurrency/Link.lean` restates it).
+  - `etcd_leaseRevokeHandlerOk`: before premise `… ∗ raftLessorM E.authOn s E ρ S ∗ (∀ id, kvOpAu ρ.kv (.leaseRevoke id)
+    (fun _ => True))`, after `… ∗ raftLessorM E.authOn s E ρ S` (the off permit is the request's own `kvAu1 … Q`, out of
+    the spec). `etcd_leaseMethodsOk`, `etcd_lease_served`, `etcd_kv_lease_served`, `client_lessor_isEtcdLease_served`,
+    `client_new_isEtcdLeaseClient_served`: before `… kvLeaseRight ρ.kv ∗ (∀ id, kvOpAu ρ.kv (.leaseRevoke id) (fun _ =>
+    True)) ∗ …`, after `… kvLeaseRight ρ.kv ∗ …`; posts unchanged. All but `etcd_kv_lease_served` (which had it) gain the
+    pure premise `hρ : ρ.rd = γr` (the model's permit is at `γr.kv`, the server's update at `ρ.kv`; every user of the
+    model at `γr` has a server at `ρ.rd = γr`).
+- **Who loses what.** The server: nothing it may fire without the request's permit. `isEtcdLease`'s callers (one,
+  `Session.Close`) give the permit; `Session.Close.spec`'s pre is stronger (no client-facing post changes).
+  `lessor.Revoke`'s proof (`isEtcdLease_of_lessor`) forwards the caller's permit into the spec.
+- **Decision.** Accepted (coordinator-E, #90 7503495038, decision 1); applied on `lease-kvright/2026-12-08`.
+
 ## 2026-12-08: the guarded lease right -- `kvLeaseRight`'s revoke half was an unguarded persistent right to revoke any lease; it becomes, at the revocable mode only, a persistent deposit per lease told the expiry evidence; a client's own `LeaseRevoke` carries its own update (lease timing #90; the spec review of `677ee85360`, coordinator-E 7501935792, 7502723837; `specCanon` change set, the deposited-update item)
 
 - **Spec.** `kvLeaseRight` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/LeaseReqOn.lean`), the off permits' laws there, and the
@@ -123,7 +158,7 @@ client-visible ghost state, a trust-boundary spec) says so in **Decision** and w
     `clk`. Not changed here.
   - So: the guarded right makes the invariant maintainable (the server's deposit cannot delete `k/own` without handing the
     evidence to the client's update), and line 289 follows once the promise vocabularies are tied.
-- **Decision.** Pending: the coordinator's fresh review (7501935792 asked for it). Open for the coordinator: (1) the served
+- **Decision.** Pending: the coordinator's fresh review (7501935792 asked for it). (1) decided 2026-12-08 (entry above): converge. Open for the coordinator: (1) the served
   chain's separate revocation premise vs. converging `isEtcdLease`'s `Revoke` on a per-request update; (2) the promise
   vocabulary ties of (iii).
 

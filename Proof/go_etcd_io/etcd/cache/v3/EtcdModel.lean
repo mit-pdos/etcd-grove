@@ -173,17 +173,24 @@ class EtcdModel (GF : BundledGFunctors) where
     EtcdStep r0 r1 pfx cs ∗ etcdState a pfx s ⊢
       ⌜∀ (i : Nat) (c : EtcdEv), cs[i]? = some c → c.typ = W32 1 →
         ∃ v ∈ applyEvsState s (cs.take i), v.key = c.kv.key⌝
+  /-- **The caller's permit to revoke lease `id`** (#90, ledger 2026-12-08, the guarded right, decision 1): what a
+  client hands etcd with a `LeaseRevoke` of `id` (`isEtcdLease`'s `Revoke`), its own update of etcd's state by the
+  revocation, which deletes the keys attached to `id` (the server's model: `∃ Q, □ kvAu1 γk (kvOpStep (.leaseRevoke
+  id)) Q`, `etcdModelOfServer`; `False` in the models that say nothing of leases). Persistent: the client may send the
+  request more than once. -/
+  etcdRevokeOk : w64 → IProp GF
+  etcdRevokeOk_persistent : ∀ (id : w64), Persistent (etcdRevokeOk id)
 
 export EtcdModel (etcdState etcdState_agree etcdState_revs etcdState_keys etcdState_vals
   etcdState_create_persist
   etcdState_modrev_det etcdState_modrev_persist etcdReachedAt etcdReachedAt_timeless etcdReadAt
   etcdReadAt_persistent etcdReadAt_timeless etcdRevToken
   etcdRevToken_excl EtcdStep EtcdStep_persistent EtcdStep_timeless etcdStep_transfer etcdStep_restrict
-  etcdStep_compose etcdStep_delete_present)
+  etcdStep_compose etcdStep_delete_present etcdRevokeOk etcdRevokeOk_persistent)
 
 attribute [instance] EtcdModel.etcdReachedAt_timeless EtcdModel.etcdReadAt_persistent
   EtcdModel.etcdReadAt_timeless EtcdModel.EtcdStep_persistent
-  EtcdModel.EtcdStep_timeless
+  EtcdModel.EtcdStep_timeless EtcdModel.etcdRevokeOk_persistent
 
 end EtcdGrove
 end Perennial
