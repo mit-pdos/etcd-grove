@@ -113,7 +113,7 @@ theorem boundsOk.wp_proof :
     have hiff : Workload.goBoundsOk ⟨W64 11, cl, op, mt, wr⟩ ↔
         (0 ≤ sint.Z cl ∧ sint.Z cl < 2 ^ 30 ∧ 0 ≤ sint.Z wr ∧ sint.Z wr < 2 ^ 30 ∧ 0 ≤ sint.Z op ∧
           (cl + wr = W64 0 ∨ sint.Z op ≤ sint.Z (BitVec.sdiv (W64 (2 ^ 60 - 1)) (cl + wr))) ∧
-          sint.Z mt ≤ 1000000000) := by
+          sint.Z mt ≤ 946080000) := by
       unfold Workload.goBoundsOk; dsimp only
       rw [if_neg (by decide), if_neg (by decide), if_neg (by decide), if_pos rfl]
       have hB : sint.Z (W64 (2 ^ 60 - 1)) = 2 ^ 60 - 1 := by word
@@ -140,12 +140,12 @@ theorem boundsOk.wp_proof :
         decide (0 ≤ sint.Z cl ∧ sint.Z cl < 2 ^ 30 ∧ 0 ≤ sint.Z wr ∧ sint.Z wr < 2 ^ 30 ∧
           0 ≤ sint.Z op ∧
           (cl + wr = W64 0 ∨ sint.Z op ≤ sint.Z (BitVec.sdiv (W64 (2 ^ 60 - 1)) (cl + wr))) ∧
-          sint.Z mt ≤ 1000000000) from
+          sint.Z mt ≤ 946080000) from
         decide_eq_decide.2 hiff]
     generalize hd : decide (0 ≤ sint.Z cl ∧ sint.Z cl < 2 ^ 30 ∧ 0 ≤ sint.Z wr ∧
           sint.Z wr < 2 ^ 30 ∧ 0 ≤ sint.Z op ∧
           (cl + wr = W64 0 ∨ sint.Z op ≤ sint.Z (BitVec.sdiv (W64 (2 ^ 60 - 1)) (cl + wr))) ∧
-          sint.Z mt ≤ 1000000000) = d
+          sint.Z mt ≤ 946080000) = d
     clear hiff
     wp_start
     wp_auto

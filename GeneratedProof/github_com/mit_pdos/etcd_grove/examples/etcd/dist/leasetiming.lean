@@ -11,6 +11,7 @@ public import GeneratedProof.github_com.mit_pdos.etcd_grove.examples.lib.lintest
 public import GeneratedProof.github_com.mit_pdos.etcd_grove.examples.lib.lintest.perclient
 public import Net.GeneratedProof.github_com.mit_pdos.etcd_grove.examples.lib.remote
 public import GeneratedProof.go_etcd_io.etcd.client.v3
+public import GeneratedProof.go_etcd_io.etcd.server.v3.lease
 public import GeneratedProof.go_uber_org.zap
 public import Perennial.GeneratedProof.strconv
 public import Perennial.GeneratedProof.time

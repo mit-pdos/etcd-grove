@@ -21,6 +21,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.lintest.Init
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.lintest.perclient.Init
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.remote.Init
 public import Proof.go_etcd_io.etcd.client.v3.Init
+public import Proof.go_etcd_io.etcd.server.v3.lease.Init
 public import Proof.go_uber_org.zap.Init
 public import Proof.github_com.prometheus.client_golang.prometheus.Registry
 public import Proof.runtime.PkgInitRes

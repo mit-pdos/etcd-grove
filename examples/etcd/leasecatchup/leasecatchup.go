@@ -8,8 +8,8 @@
 // bucket). Main panics if member 3, once it lists the last filler (it has caught up), does not list
 // the lease granted through it; the theorem to prove is that it does not, under the deployment
 // premise that no lease granted in the run expires before the run ends (the TTL is etcd's
-// MaxLeaseTTL, about 285 years, so that the premise holds however long the process runs, also when
-// examples/etcd/all runs this example beside unbounded workloads).
+// lease.MaxLeaseTTL, 30 years since lease-fix12, so that the premise holds however long a run
+// goes, also when examples/etcd/all runs this example beside unbounded workloads).
 //
 // Each client is of one member (etcdstart.NewClients of that member's bridge), not of the cluster:
 // a member's listing reads only its own lessor (LeaseLeases), and a grant's spec is per member.
@@ -29,6 +29,7 @@ import (
 	"go.uber.org/zap"
 
 	clientv3 "go.etcd.io/etcd/client/v3"
+	"go.etcd.io/etcd/server/v3/lease"
 
 	"github.com/mit-pdos/etcd-grove/examples/lib/cluster3"
 	"github.com/mit-pdos/etcd-grove/examples/lib/etcdstart"
@@ -57,10 +58,11 @@ const (
 )
 
 // The TTL every lease is granted with, in seconds: etcd's lease.MaxLeaseTTL, the largest Grant
-// accepts (lessor.go refuses only a TTL above it), so that no lease of the run ever expires, however
-// long the process runs (examples/etcd/all's etcd_safe composes this example with workloads of any
-// length, under the one process-wide premise lease.leasesNoExpiry).
-const grantTTL = 9000000000
+// accepts (lessor.go refuses only a TTL above it; 30 years since lease-fix12, etcd-grove#90), so
+// that no lease of the run ever expires, however long a run goes (examples/etcd/all's etcd_safe
+// composes this example with workloads of any length, under the one process-wide premise
+// lease.leasesNoExpiry).
+const grantTTL = lease.MaxLeaseTTL
 
 // The number of filler grants made while member 3 is cut off (see the test for why it suffices).
 const fillers = 20
