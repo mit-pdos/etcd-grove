@@ -75,7 +75,7 @@ instance sorterAnySpec_persistent {E : Type} (x : GoInterfaceOk) (R : List E →
 /-- The sorter. `none`: `sorterAnySpec` (`Less` answers anything). `some g`: `Len`, `Swap` as
 there, and `Less(i, j)` on `a`, `b`, given `g.clk t`, reads the clock at `t ≤ u ≤ v`, returns
 `g.clk v`, and is right when true, wrong by at most `v − u` when false. -/
-def sorterGapSpec {E : Type} (x : GoInterfaceOk) (R : List E → IProp GF) :
+@[reducible] def sorterGapSpec {E : Type} (x : GoInterfaceOk) (R : List E → IProp GF) :
     Option (sort.GapLess GF E) → IProp GF
   | none => sorterAnySpec x R
   | some g => iprop(
@@ -93,13 +93,13 @@ def sorterGapSpec {E : Type} (x : GoInterfaceOk) (R : List E → IProp GF) :
           {{ RET #(); R ((l.set (sint.nat i) b).set (sint.nat j) a) }}))
 
 /-- What the caller gives at the start: the length bound, and with the premise the clock at `T0`. -/
-def sortGapStart {E : Type} : Option (sort.GapLess GF E) → List E → IProp GF
+@[reducible] def sortGapStart {E : Type} : Option (sort.GapLess GF E) → List E → IProp GF
   | none, l => iprop(⌜l.length ≤ 2 ^ 62⌝)
   | some g, l => iprop(⌜l.length ≤ 2 ^ 62⌝ ∗ g.clk g.T0)
 
 /-- What it gets back: a permutation, and with the premise the clock at `T1 ≥ T0` and the output
 near-sorted within `T1 − T0`. -/
-def sortGapOut {E : Type} : Option (sort.GapLess GF E) → List E → List E → IProp GF
+@[reducible] def sortGapOut {E : Type} : Option (sort.GapLess GF E) → List E → List E → IProp GF
   | none, l, l' => iprop(⌜l.Perm l'⌝)
   | some g, l, l' => iprop(⌜l.Perm l'⌝ ∗
       ∃ T1 : Int, g.clk T1 ∗ ⌜g.T0 ≤ T1 ∧ sortGap.nearSorted g.key (T1 - g.T0) l'⌝)
