@@ -15,6 +15,21 @@ closes the `KV-DEP: §10` `sorry` of `EtcdServer.revokeExpiredLease.wp_proof` wi
 without an interim axiom. `renewMint.law` becomes a lemma that `leaseRenewAsPrimary.wp_proof` proves.
 
 **Revisions.**
+- r11 (2026-12-08, step 4 session "s4lease, r9 (ii)'s check"; **a finding, for review: (ii)'s locality lemma is
+  false**). The check holds: under S3 an in-class lease (`ttl ≤ 946080000`, `0 ≤ D ≤ promoteDMax = 7·10^16` ns) keeps
+  its monotonic reading through the first loop's refresh (`LessorTime.lean`'s `inclass_keeps_mono`, the arithmetic;
+  wiring it into `Lease.refresh.spec` needs `time.Now.atomicSpec` to pass on the reading's wall seconds and S3's facts
+  of them, and `Add`'s keep direction: ledger). But "out-of-class leases are covered by the locality lemma wherever
+  the sort puts them" fails: a lease without a monotonic reading, after the base in the sorted order but reading below
+  it in the loop (its `Remaining()` is the wall clock's), piled, widens the window by `bw − rem_p`, and the next
+  in-class lease of the window gets a delay that much below its floor (`pile_locality_counterexample`: `delay_l =
+  −4.997 s`). Kind (1) no-mono leases (wall past 2157) have `rem_p > 1.016·10^18 ns`, above every in-class lease, so
+  "monotonic first" with their wall-clock facts would do; kind (2) (`ext + d` wrapping, `ttl > 4.6·10^9 s`, a
+  first-loop wall clock before 2011) can read anything, and no order or key covers them. So the per-lease floor needs
+  a lessor-wide condition, or a lower bound on the wall clock in S3. Options (a)-(c) in the ledger's entry; Go side:
+  `nonissues/etcd-lease-promote-nomono-window.md`. Stopped there (the session's instruction: a genuine gap, stop and
+  report; it is not Perennial's: the facts Perennial lacks, kind (1)'s wall clock, would not suffice). Nothing of
+  item 2 (the loop invariant) is built; `pileWin` and its lemmas stand for whichever option.
 - r10 (2026-12-08, step 4 session "s4lease, the merge and `Remaining`"; r9 ruled by coordinator-E #84 7533559945:
   **(ii)**, the floor for the class `ttl ≤ 946080000` with `D` bounded, plus a locality lemma in its ledger entry (a
   misordered out-of-class lease does not break another lease's floor); to check first whether "monotonic first" can

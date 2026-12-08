@@ -690,6 +690,53 @@ theorem rate_step (S k t : Nat) (ht : 0 < t) (hts : t ≤ S) : S * k / t + 1 ≤
   rw [Nat.mul_add, Nat.mul_one]
   omega
 
+/-! ### r9 (ii)'s check (#90, coordinator-E #84 7533559945; `notes/lease-stage-b.md` r11)
+
+**An in-class lease keeps its monotonic reading.** `Promote`'s first-loop refresh is `Now().Add(d)` with `d =
+addDurationSat(D, ttlDuration(ttl))`. Go's `Add` keeps the reading when its `addSec` keeps the packed wall seconds in
+33 bits (`0 ≤ wallSec + dsec ≤ 2^33 − 1`, `dsec` the seconds of `d` plus a carry of at most one) and `ext + d` does
+not wrap. Under S3 the reading's wall clock is before 2125 (`Clock.wallLimitSec`, `4891363200`, so its packed seconds
+since 1885 are below `4891363200 + 2682288000`) and `0 ≤ ext < 2^62` (`leaseAnchor_mono_lt`); with the TTL at most
+`946080000` s (fix12's cap) and `0 ≤ D ≤ promoteDMax`, all three hold. -/
+
+/-- The bound on `Promote`'s extension `D` under which an in-class lease keeps its monotonic reading: `7·10^16` ns
+(about 810 days; the margin left by 2125 + 30 years below Go's window end, 2157-03-16, is `70203391` s). -/
+def promoteDMax : Int := 70000000000000000
+
+/-- **r9 (ii)'s check, its arithmetic**: an in-class lease's refresh (`0 ≤ ttl ≤ 946080000`, `0 ≤ D ≤ promoteDMax`)
+from an S3 reading (packed wall seconds `wsec` in `[0, wallLimitSec + 2682288000)`, `0 ≤ ext < 2^62`) meets Go's
+conditions for `Add` to keep the monotonic reading, with the nanoseconds' carry. -/
+theorem inclass_keeps_mono {wsec ext D ttl : Int} (hw0 : 0 ≤ wsec) (hw : wsec < 4891363200 + 2682288000)
+    (he0 : 0 ≤ ext) (he : ext < 2 ^ 62) (hD0 : 0 ≤ D) (hD : D ≤ promoteDMax) (ht0 : 0 ≤ ttl)
+    (ht : ttl ≤ 946080000) :
+    addDurationSatZ D (ttlDurationZ ttl) = D + ttl * 1000000000 ∧
+    0 ≤ wsec + addDurationSatZ D (ttlDurationZ ttl) / 1000000000 ∧
+    wsec + addDurationSatZ D (ttlDurationZ ttl) / 1000000000 + 1 ≤ 2 ^ 33 - 1 ∧
+    ext + addDurationSatZ D (ttlDurationZ ttl) < 2 ^ 63 := by
+  have hT : ttlDurationZ ttl = ttl * 1000000000 := by
+    simp only [ttlDurationZ, clampI64, maxI64, minI64]; omega
+  have hS : addDurationSatZ D (ttlDurationZ ttl) = D + ttl * 1000000000 := by
+    rw [hT]
+    have h1 := addDurationSatZ_cases D (ttl * 1000000000)
+    simp only [promoteDMax, maxI64, minI64] at *
+    omega
+  rw [hS]
+  simp only [promoteDMax] at hD
+  omega
+
+/-- **The locality lemma of r9 (ii) is false** (`notes/lease-stage-b.md` r11): a lease `p` without a monotonic
+reading (its `Remaining()` the wall clock's: arbitrary in the model, and after a wall-clock step in Go), placed by the
+sort after the window's base `b` but read 5 s below it, piled past the target (`750`, rate 1000), widens the window to
+`bw + delay_p`; the next lease `l`, in-class, read 6 s above the base and so within the window, gets a delay of about
+−5 s, below the floor's `s − t_l` (minus the time since the epoch's start). Values: `bw = 10 s`, `rem_p = 5 s`,
+`rem_l = 16 s`, the window's count 750 before `p`. -/
+theorem pile_locality_counterexample :
+    (5000000000 : Int) < 10000000000 ∧
+      (16000000000 : Int) ≤ 10000000000 + promoteDelayZ 751 750 (5000000000 - 10000000000) ∧
+      promoteDelayZ 752 750 (16000000000 - 10000000000) < -4000000000 := by
+  simp only [promoteDelayZ, maxI64]
+  decide
+
 -- `promoteDelay`'s value and its two-sided bound: `SatArith.lean` (`promoteDelayZ`, `pd_bounds`, at the combined pin;
 -- until the merge a draft `promoteDelayZ q g rnz` here, over the floored rate term).
 

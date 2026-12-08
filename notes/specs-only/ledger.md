@@ -29374,3 +29374,44 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
     S ≥ 0`, it is the plain difference).
 - **Axioms.** No axiom's statement changes. `Remaining.spec`'s text does, so the deep fingerprints that reach it move.
 - **Decision.** coordinator-E #84 7532176176 (Q1: one name); #84 7533559945 (r9's ruling: `Remaining`'s exact value).
+
+## 2026-12-08: r9 (ii)'s floor class and its locality lemma: the check holds, the locality lemma is false (lease-timing, #90, stage B step 4; ruling #84 7533559945)
+
+- **Spec.** None changed. The proposed one: L1 (`epochFloor`, `LessorTime.lean`) for `Promote`'s `.promote` entries
+  holds of the class `0 ≤ ttl ≤ 946080000` with `0 ≤ D ≤ promoteDMax` (`7·10^16` ns), and the locality lemma ("an
+  out-of-class lease, misordered, does not break another lease's floor") makes the restriction per lease.
+- **The check (r9's first point): holds.** Under S3 (`xS3`: every reading's wall clock is before 2125, `0 < mono <
+  2^62`), an in-class lease's first-loop refresh `Now().Add(addDurationSat(D, ttl·10^9))` keeps its monotonic
+  reading: Go's `addSec` keeps the packed wall seconds (`< 4891363200 + 2682288000`, plus at most `946080000 +
+  70000000 + 1` s, below `2^33 − 1`), and `ext + d < 2^62 + 1.02·10^18 < 2^63` does not wrap. `LessorTime.lean`'s
+  `inclass_keeps_mono` is the arithmetic. Not yet in a spec: it needs `time.Now.atomicSpec` (and `runtimeNow`'s,
+  `now`'s) to say the returned `Time` carries the reading with `wallSec = sec + 2682288000`, and S3's facts of `sec`
+  (the read update's `ReadingCond`, which `readAU`'s `Q τ mono` does not pass on); then `Add`'s keep direction
+  (Perennial's `time.Time.Add.spec` has it as `addMonoOk`, with a one-second margin at the window's start; our
+  `monoSpec` does not) and `Lease.refresh.spec`'s post `xS3 → inClass D ttl → e'.hasMono`.
+- **Defect: the locality lemma is false.** In the pile-up loop (`ls:573-593`), a lease `p` without a monotonic
+  reading (its `Remaining()` is `expiry.Sub(Now())` on the wall clock: in the model arbitrary in Go's window and
+  before 2125 at each reading; in Go, after a wall-clock step) that the sort placed after the window's base `b` but
+  that reads below it (`rem_p < bw`) is piled with `delay_p = A_p − (rem_p − bw) > A_p`, which widens the window to
+  `nw = bw + delay_p`. The next lease `l`, in-class, with `rem_l ≤ nw`, gets `delay_l = A_l − (rem_l − bw)`, as low
+  as `A_l − A_p + (rem_p − bw)`: below the floor's `s − t_l` once `bw − rem_p` exceeds a few milliseconds. Numbers
+  (`LessorTime.lean`'s `pile_locality_counterexample`, by `decide`): target 750, `bw = 10 s`, `rem_p = 5 s` (the
+  window's 751st), `rem_l = 16 s` (752nd): `nw = 16.0013 s`, `delay_l = −4.997 s`, so `l`'s expiry is set about 5 s
+  below `t_l + D + ttl_l`, under its handed-over promise.
+- **Which out-of-class leases do it.** An expiry without a monotonic reading comes from (1) `addSec` leaving Go's
+  window (wall past 2157-03-16): then `rem_p` (wall) is above `2157-03-16 − 2125 ≈ 1.016·10^18` ns, above every
+  in-class `rem ≤ D + 9.4608·10^17` once `D ≤ promoteDMax`, so a consistent "monotonic first" order exists, provable
+  from the translations of `Until`/`Sub`/`addSec` (wall-clock facts Perennial's specs do not state); or (2) `ext + d`
+  wrapping (`d > 2^63 − 1 − ext`, `ext < 2^62`, so `ttl > 4.6·10^9` s) with the wall still in the window (a first-loop
+  wall clock before 2011): its `rem_p` can be anything down to below zero, so no order puts it consistently after the
+  in-class leases, and the counterexample applies. In Go, (2) needs decades of process uptime or a TTL above
+  `MaxLeaseTTL`; (1) a wall-clock step larger than the TTLs' difference. `nonissues/etcd-lease-promote-nomono-window.md`.
+- **Proposed change (for the coordinator).** (a) The floor conditioned lessor-wide: every lease of the map at
+  `Promote` in the class (or none of kind (2): `ttl·10^9 + D < 2^62`), so that every key is monotonic (or "monotonic
+  first" with kind (1)'s wall-clock facts); the server discharges it from the persisted TTLs (r9's (i), judged too
+  costly). (b) A lower bound on the wall clock in S3 (readings from 2012 on make kind (2) impossible: `2^33 − 1 − 2^62/10^9` s after 1885 is in January 2011: `now₁ + 4.6·10^9 s`
+  leaves the window first), plus kind (1)'s wall-clock facts from the translations, then `wp_gapLess` with the
+  two-class key ("monotonic first"). (c) The floor only for a `Promote` whose leases all keep a monotonic reading after
+  the first loop (the proof knows each `hasMono`), no floor otherwise: using it at the server needs (a)'s invariant.
+- **Axioms.** None.
+- **Decision.** Pending (coordinator-E). Nothing is built on the locality lemma.
