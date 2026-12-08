@@ -74,6 +74,8 @@ One entry per defect, newest first, in this format:
 - **Strengthens** a proved spec's post (and takes a persistent token callers have: `walNoSaveF0`'s, `Unsaved.spec`'s
   `cl`). No axiom mentions `Discard.spec` (§5).
 - **Decision.** F2 (coordinator-E #84 7533402654 (a)). Alternative F2' (a `walNoSaveF0` arm without `walCleanI`) not taken.
+  The added pre `walCleanI dir ic`: OK (coordinator-E #84 7533990164). Built at `c156c81032` (full build green,
+  `--check`: the approved 37 and the `http.urlHostOk` opaque's removal), merged into H7.
 
 ## 2026-12-08: hNS H7 composition: F3, `[backend.FsNoErrAll]` on `bootstrap.firstK.law`, N7 (decided, coordinator-E #84 7533402654 (a))
 

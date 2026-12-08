@@ -37,7 +37,8 @@ caller found it unsaved with `Unsaved` and removed the backend first: `bootstrap
 Two updates, since the client's view changes twice (ledger 2026-11-25, "wal.DiscardUnsaved" and "wal.Discard"):
 * `AU₁`, at the rename's commit: the WAL at `dir`, incarnation `ic`, becomes **unnamed** at incarnation
   `ic + 1` (between the rename and the fsync a crash may keep it or lose it, so every `walNamed dir ic` is
-  retired);
+  retired); given `walCleanI dir ic` (the caller's, persistent), its commit gives `walCleanI dir (ic + 1)`, the
+  layout unchanged by the rename (hNS H7, N8 rev. 8, F2; ledger "hNS H7 N8 rev. 8 (F2)");
 * `AU₂`, at the parent's fsync: no WAL at `dir`, incarnation `ic + 2` (a re-`Create`'s facts are of a new
   incarnation). Crash-aware (hNS H7, N8 rev. 7, coordinator-E #84 7505836826 item 7): built given the generation's
   `notCrashed`, which its commit gives back, as `Exist`'s and `Unsaved`'s, since it commits at a ghost step after the
@@ -59,9 +60,9 @@ abbrev wal.Discard.spec (Mr : WalMarshal) : Prop :=
   FsNoErrOn (fun p => p = dir ∨ p = dir ++ go!".tmp" ∨ p = r) ∧ PathFits (dir ++ go!".tmp") ∧ PathFits dir →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ zapLoggerOk lg ∗
       WalFs.walAreaOk walCodec Mr R jr r ∗ WalFs.dirDurable r ∗ osPathS R r (DFrac.own qp) jr ∗
-      walAreaRes jr ∗ osCallPerm (callKey R r) 1 ∗ WalFs.walUnlockedTok ∗
+      walAreaRes jr ∗ osCallPerm (callKey R r) 1 ∗ WalFs.walUnlockedTok ∗ WalFs.walCleanI dir ic ∗
       AU <{ ∃∃ d : WalDur, WalFs.walDiskAtI dir ic d }> @ walAuMask, ∅
-        <{ WalFs.walDiskAtI dir (ic + 1) { d with named := false }, COMM Q₁ d }> ∗
+        <{ WalFs.walDiskAtI dir (ic + 1) { d with named := false }, COMM WalFs.walCleanI dir (ic + 1) -∗ Q₁ d }> ∗
       (notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗ AU <{ ∃∃ d : WalDur, WalFs.walDiskAtI dir (ic + 1) d }> @ walAuMask, ∅
         <{ WalFs.walAbsentI dir (ic + 2), COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Q₂ }>) }}
     (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.Discard)) (Val #lg)) (Val #dir))
@@ -69,7 +70,7 @@ abbrev wal.Discard.spec (Mr : WalMarshal) : Prop :=
       osPathS R r (DFrac.own qp) jr ∗ osCallPerm (callKey R r) 1 ∗
       ((⌜err ≠ interface.nil⌝ ∗ walAreaRes jr ∗ WalFs.walUnlockedTok ∗
           AU <{ ∃∃ d : WalDur, WalFs.walDiskAtI dir ic d }> @ walAuMask, ∅
-            <{ WalFs.walDiskAtI dir (ic + 1) { d with named := false }, COMM Q₁ d }> ∗
+            <{ WalFs.walDiskAtI dir (ic + 1) { d with named := false }, COMM WalFs.walCleanI dir (ic + 1) -∗ Q₁ d }> ∗
           (notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗ AU <{ ∃∃ d : WalDur, WalFs.walDiskAtI dir (ic + 1) d }> @ walAuMask, ∅
             <{ WalFs.walAbsentI dir (ic + 2), COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Q₂ }>)) ∨
         ((∃ d : WalDur, Q₁ d) ∗

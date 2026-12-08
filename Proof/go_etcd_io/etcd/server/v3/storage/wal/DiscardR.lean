@@ -262,10 +262,10 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [ExtSemantics fsExt] [FsSemO
   [GoGlobalContext] [go.BasicIntoValInj]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF] [W : WalGS GF]
 
-/-- The client's first update (`wal.Discard.spec`'s `AU₁`). -/
+/-- The client's first update (`wal.Discard.spec`'s `AU₁`; its commit given `walCleanI dir (ic + 1)`, hNS H7 F2). -/
 abbrev discAU₁ (dir : GoString) (ic : Nat) (Q₁ : WalDur → IProp GF) : IProp GF :=
   iprop(AU <{ ∃∃ d : WalDur, walDiskAtI (W := W) dir ic d }> @ walAuMask, ∅
-    <{ walDiskAtI (W := W) dir (ic + 1) { d with named := false }, COMM Q₁ d }>)
+    <{ walDiskAtI (W := W) dir (ic + 1) { d with named := false }, COMM walCleanI (W := W) dir (ic + 1) -∗ Q₁ d }>)
 
 /-- What the rename's update holds: the pin and the client's first update. -/
 def discP (dir : GoString) (N : NameSet) (h : NamesH) (jr : Ino) (ic : Nat) (Q₁ : WalDur → IProp GF) :
@@ -280,18 +280,20 @@ def discQ (dir : GoString) (N : NameSet) (h : NamesH) (jr J : Ino) (ic : Nat) (Q
   | some _ => iprop(walUnlockedTokX (W := W) ∗ (∃ d, Q₁ d) ∗ walDirKey (W := W) dir (ic + 1) J walTmps)
 
 /-- **R: `Discard`'s rename's update** (see the file header). The claim `(jr, N, h)` pinned
-(`walCleanPin`), holding `nm` (the WAL's directory `J`) and `tmp` (nothing). -/
+(`walCleanPin`), holding `nm` (the WAL's directory `J`) and `tmp` (nothing). Given `walCleanI dir ic`, the layout
+(unchanged by the rename) is zeroed (`walTailsRes_cleanLook`), so the bumped incarnation is minted clean
+(`walTailsRes_mintClean`) for `AU₁`'s commit (hNS H7, N8 rev. 8, F2). -/
 theorem discAU (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString)
     (dir nm tmp : GoString) (N : NameSet) (h : NamesH) (J : Ino) (lb ic : Nat)
     (Q₁ : WalDur → IProp GF)
     (hin : InArea r dir nm) (hne : nm ≠ tmp) (hnmN : N.Mem nm) (htN : N.Mem tmp)
     (hJ : h.cur !! nm = some (.dir J)) (ht0 : h.cur !! tmp = none) (hlb : h.next ≤ lb)
     (htmp : ¬ walNameOk tmp) (htS : AreaSlot tmp) :
-    ⊢ walInv (W := W) C Mr R jr r -∗ discP (W := W) dir N h jr ic Q₁ -∗
+    ⊢ walInv (W := W) C Mr R jr r -∗ walCleanI (W := W) dir ic -∗ discP (W := W) dir N h jr ic Q₁ -∗
       osAUnc (osNames jr N (DFrac.own (1 : Qp).half) h)
         (renDirOut jr J N nm tmp h (DFrac.own (1 : Qp).half) lb) (discQ (W := W) dir N h jr J ic Q₁) := by
   classical
-  iintro #Hinv HP
+  iintro #Hinv #Hcln HP
   iapply osAUnc_coiter _ _ _ (discP (W := W) dir N h jr ic Q₁) $$ [] HP
   iintro !> HP
   unfold osAUncPre
@@ -404,6 +406,9 @@ theorem discAU (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoSt
       iintro Hab0
       unfold walDiskAtI walDirIsI
       icases Hab0 with ⟨%M, %I1, HM, HI1, %HMd, %hI1⟩
+      -- `walCleanI dir ic`: the layout is zeroed (F2)
+      icases walTailsRes_cleanLook C Mr s Ls F dir I1 $$ Htl [] HI1 with ⟨%hcz, Htl, HI1⟩
+      · rw [hI1]; iexact Hcln
       iunfold walGhost at Hg
       icases Hg with ⟨%I, Hg⟩
       -- the five shares of the incarnations
@@ -422,6 +427,12 @@ theorem discAU (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoSt
       ihave Hdk := Hdk $$ %(<[dir := incOf I dir + 1]> I) %(GMap.delete dir K) %(keys_bump I K dir) HI3
       icases Hdk with ⟨Hdk, Htl⟩
       ihave Htl := walTailsResP_weak (W := W) C Mr _ _ _ _ $$ Htl
+      -- the bumped incarnation minted clean (F2)
+      have hk : incOf (<[dir := incOf I dir + 1]> I) dir = ic + 1 := by rw [incOf_bump]; simp [hI1]
+      imod walTailsRes_mintClean C Mr s Ls F dir (<[dir := incOf I dir + 1]> I) hcz $$ Htl HI1
+        with ⟨Htl, #Hcln1, HI1⟩
+      ihave #Hcln1' : walCleanI (W := W) dir (ic + 1) $$ []
+      · rw [← hk]; iexact Hcln1
       ihave Hpk := Hpk $$ %(<[dir := incOf I dir + 1]> I) HI4
       -- the WAL's directory key at the new incarnation (its layout's directory, `J`)
       obtain ⟨lay, nm', -, hl, hin0, -, hnm', -⟩ := Hok.1 dir ds hsd
@@ -536,8 +547,7 @@ theorem discAU (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoSt
       · iapply Hu $$ %(<[dir := incOf I dir + 1]> I) [HI2] Hu4 Htf
         unfold walIncQ; iexact HI2
       isplitl [HQ]
-      · iexists d0; iexact HQ
-      have hk : incOf (<[dir := incOf I dir + 1]> I) dir = ic + 1 := by rw [incOf_bump]; simp [hI1]
+      · iexists d0; iapply HQ; iexact Hcln1'
       rw [← hlj, ← hk]
       iexact Hkey
 
