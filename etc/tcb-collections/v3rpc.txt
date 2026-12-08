@@ -22,54 +22,54 @@
 # (`grpc.serve`, `grpcServerAt`, `grpcServes`, `grpcServes_persistent`; `etcd_kv_served`'s, in the
 # client's collection).
 roots ^Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/(Link|Results)\.lean$
-axiom EtcdServer.leaseTimeToLive.wp_proof
-axiom EtcdServer.rangeStream.wp_proof
-axiom NewLoggableTxnRequest.wp_proof
-axiom RangeRequest.String.wp_proof
-axiom bcrypt.GenerateFromPassword.wp_proof
-axiom context.WithValue.wp_proof
-axiom context.madeCancelCtx_of_isCancelCtx
-axiom go_humanize.Bytes.wp_proof
-axiom grpcProtoCodec
-axiom grpc_prometheus.NewServerMetrics.wp_proof
-axiom grpc_prometheus.ServerMetrics.InitializeMetrics.wp_proof
-axiom grpc_prometheus.ServerMetrics.StreamServerInterceptor.wp_proof
-axiom grpc_prometheus.ServerMetrics.UnaryServerInterceptor.wp_proof
-axiom leasehttp.RenewHTTP.wp_proof
-axiom otelgrpc.NewServerHandler.wp_proof
-axiom pbAuthEnableRequestT_reg
-axiom pbAuthEnableResponseT_reg
-axiom pbAuthRoleAddRequestT_reg
-axiom pbAuthRoleAddResponseT_reg
-axiom pbAuthRoleGrantPermissionRequestT_reg
-axiom pbAuthRoleGrantPermissionResponseT_reg
-axiom pbAuthUserAddRequestT_reg
-axiom pbAuthUserAddResponseT_reg
-axiom pbAuthUserGrantRoleRequestT_reg
-axiom pbAuthUserGrantRoleResponseT_reg
-axiom promSrvMetrics
-axiom promSrvMetrics_persistent
-axiom prometheus.CounterVec.WithLabelValues.wp_proof
-axiom prometheus.HistogramVec.WithLabelValues.wp_proof
-axiom proto.EqualStatus.wp_proof
-axiom proto.Marshal.wp_proof
-axiom proto.MarshalIRR.wp_proof
-axiom proto.Size.wp_proof
-axiom proto.Unmarshal.wp_proof
-axiom rand.Int63n.wp_proof
-axiom reflect.DeepEqual.wp_proof_pgidSet
-axiom sort.SliceIsSorted.wp_proof
-axiom storage.NewBackendQuota.wp_proof
-axiom strings.ToLower.wp_proof
-axiom traceutil.Tracer.Start.wp_proof
-axiom types.NewURLs.wp_proof
-axiom v3rpc.codec_proto
-axiom v3rpc.ctxCauseOk_cancellable
-axiom v3rpc.logUnaryRequestStats.wp_proof
-axiom v3rpc.pbWatchRequestT_reg
-axiom v3rpc.pbWatchResponseT_reg
-axiom v3rpc.wp_WithTimeout_weak
-axiom zap.Stack.wp_proof
+axiom EtcdServer.leaseTimeToLive.wp_proof 17694975661396335409
+axiom EtcdServer.rangeStream.wp_proof 5767229510064186754
+axiom NewLoggableTxnRequest.wp_proof 1201769159134114412
+axiom RangeRequest.String.wp_proof 15727603253489671439
+axiom bcrypt.GenerateFromPassword.wp_proof 4675913998538948066
+axiom context.WithValue.wp_proof 865170243002757492
+axiom context.madeCancelCtx_of_isCancelCtx 17230023184515509569
+axiom go_humanize.Bytes.wp_proof 5174267218919380716
+axiom grpcProtoCodec 1948882166173581643
+axiom grpc_prometheus.NewServerMetrics.wp_proof 5424820718737507320
+axiom grpc_prometheus.ServerMetrics.InitializeMetrics.wp_proof 7695791646860324951
+axiom grpc_prometheus.ServerMetrics.StreamServerInterceptor.wp_proof 6893685729019181625
+axiom grpc_prometheus.ServerMetrics.UnaryServerInterceptor.wp_proof 5497891545843043188
+axiom leasehttp.RenewHTTP.wp_proof 3866042491299053896
+axiom otelgrpc.NewServerHandler.wp_proof 12294537403457025830
+axiom pbAuthEnableRequestT_reg 18254108638417366620
+axiom pbAuthEnableResponseT_reg 4983875074202730118
+axiom pbAuthRoleAddRequestT_reg 5954347870821922381
+axiom pbAuthRoleAddResponseT_reg 17571664750417702587
+axiom pbAuthRoleGrantPermissionRequestT_reg 1567933145877670216
+axiom pbAuthRoleGrantPermissionResponseT_reg 7708366655192574352
+axiom pbAuthUserAddRequestT_reg 14200507430320893651
+axiom pbAuthUserAddResponseT_reg 8951984426879697063
+axiom pbAuthUserGrantRoleRequestT_reg 6214732152211084374
+axiom pbAuthUserGrantRoleResponseT_reg 18184350332055900280
+axiom promSrvMetrics 2843698648085656926
+axiom promSrvMetrics_persistent 15443303341733992410
+axiom prometheus.CounterVec.WithLabelValues.wp_proof 5520084598908844104
+axiom prometheus.HistogramVec.WithLabelValues.wp_proof 4453989894501357151
+axiom proto.EqualStatus.wp_proof 13050271545544816380
+axiom proto.Marshal.wp_proof 11943625347204492859
+axiom proto.MarshalIRR.wp_proof 6584748158189608795
+axiom proto.Size.wp_proof 10188431579492722002
+axiom proto.Unmarshal.wp_proof 12680913170551356688
+axiom rand.Int63n.wp_proof 14958030310779888868
+axiom reflect.DeepEqual.wp_proof_pgidSet 10492863583461222264
+axiom sort.SliceIsSorted.wp_proof 1585193538584399230
+axiom storage.NewBackendQuota.wp_proof 5469340388807864459
+axiom strings.ToLower.wp_proof 424835582755464723
+axiom traceutil.Tracer.Start.wp_proof 5924908082852279470
+axiom types.NewURLs.wp_proof 10849717518414640690
+axiom v3rpc.codec_proto 716981669918860093
+axiom v3rpc.ctxCauseOk_cancellable 14765417591160664352
+axiom v3rpc.logUnaryRequestStats.wp_proof 16204459135651046823
+axiom v3rpc.pbWatchRequestT_reg 12495482254657286662
+axiom v3rpc.pbWatchResponseT_reg 15854247770125511315
+axiom v3rpc.wp_WithTimeout_weak 2721853395391009421
+axiom zap.Stack.wp_proof 2196566073518390809
 opaque apply.backendUnderQuota
 opaque context.madeCancelCtxRaw
 opaque grpcCliPI

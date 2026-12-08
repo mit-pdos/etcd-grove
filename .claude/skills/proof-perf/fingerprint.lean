@@ -39,7 +39,8 @@ def kindOf : ConstantInfo → String
   | .ctorInfo _ => "ctor" | .recInfo _ => "rec"
 
 /-- A constant's meaning: its kind, universe parameters, type, and body if it is a
-definition; an inductive's constructors. -/
+definition; an inductive's constructors. `etc/tcb-report.lean` has a copy (an axiom's
+fingerprint in the trust-base baselines); `etc/tcb-report.py --selftest` checks they agree. -/
 def meaningHash (ci : ConstantInfo) : UInt64 :=
   let h := mixHash (hash (kindOf ci)) (mixHash (hash ci.levelParams) ci.type.hash)
   match ci with

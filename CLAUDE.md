@@ -448,8 +448,11 @@ terms of. Run it when you need the report; don't commit its output (`-o` writes 
 file), which goes stale as the proof changes. It never builds, nor does
 `etc/verified-code.py`: both exit, asking for `lake build`, when `lake build
 --no-build` finds the root modules out of date. `etc/tcb-report.py --check` exits 1 if
-this repository's axioms, `sorry`s or trusted `opaque`s differ from `etc/tcb-baseline.txt` (`axiom X`,
+this repository's axioms, `sorry`s or trusted `opaque`s differ from `etc/tcb-baseline.txt` (`axiom X FP`,
 `sorry X`, `opaque X` lines); when you add or remove one on purpose, rerun with `--check --update`.
+`FP` is the axiom's statement fingerprint (the perf runs' `meaningHash` of its elaborated type, section
+variables and instance arguments included), so `--check` also fails, naming the axiom, when an axiom's
+statement changes; `--check --update` records an approved change (the same in the collections).
 
 A trusted `opaque` is not an axiom, but a statement or an axiom about one means only what its
 reader takes it to be, so it is trust as a definition is (until its stage defines it or proves the

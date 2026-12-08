@@ -9,30 +9,30 @@
 # `axiom X`/`sorry X`: the baseline, written by --check --update. (2026-11-10: no baseline yet,
 # the build of record not up to date when the collection was added.)
 roots ^Proof/github_com/mit_pdos/etcd_grove/examples/mvccfull/(Link|Results)\.lean$
-axiom Perennial.go_etcd_io.etcd.client.v3.initFuncsOk
-axiom Perennial.google_golang_org.grpc.grpclog.initFuncsOk
-axiom Perennial.google_golang_org.grpc.internal.binarylog.opaqueInitsOk
-axiom Perennial.runtime.GOARCH_amd64
-axiom Perennial.runtime.GOOS_linux
-axiom Perennial.runtime.initFuncsOk
-axiom backend.newBoltLoggerZap.wp_proof
-axiom go_humanize.Bytes.wp_proof
-axiom lease.Lease.expired.wp_proof
-axiom os.Getpagesize.wp_proof
-axiom prometheus.NewCounter.wp_proof
-axiom prometheus.NewGauge.wp_proof
-axiom prometheus.NewGaugeFunc.wp_proof
-axiom prometheus.NewGaugeVec.wp_proof
-axiom prometheus.NewHistogram.wp_proof
-axiom proto.EqualStatus.wp_proof
-axiom proto.Marshal.wp_proof
-axiom proto.Unmarshal.wp_proof
-axiom rand.Float64.wp_proof
-axiom reflect.DeepEqual.wp_proof_pgidSet
-axiom semver.NewVersion.wp_proof
-axiom sort.SliceIsSorted.wp_proof
-axiom strings.ToLower.wp_proof
-axiom zap.Stack.wp_proof
+axiom Perennial.go_etcd_io.etcd.client.v3.initFuncsOk 11692739545085482174
+axiom Perennial.google_golang_org.grpc.grpclog.initFuncsOk 3753303797552436735
+axiom Perennial.google_golang_org.grpc.internal.binarylog.opaqueInitsOk 12395894607150307473
+axiom Perennial.runtime.GOARCH_amd64 1624057934880356984
+axiom Perennial.runtime.GOOS_linux 5763342594774475423
+axiom Perennial.runtime.initFuncsOk 5493470526647007695
+axiom backend.newBoltLoggerZap.wp_proof 6623719510644795779
+axiom go_humanize.Bytes.wp_proof 5174267218919380716
+axiom lease.Lease.expired.wp_proof 13413416870167340956
+axiom os.Getpagesize.wp_proof 16023462178193296281
+axiom prometheus.NewCounter.wp_proof 14585007385898984392
+axiom prometheus.NewGauge.wp_proof 12221582202495922335
+axiom prometheus.NewGaugeFunc.wp_proof 14385299226227161511
+axiom prometheus.NewGaugeVec.wp_proof 16984564996827703051
+axiom prometheus.NewHistogram.wp_proof 599953759007395426
+axiom proto.EqualStatus.wp_proof 13050271545544816380
+axiom proto.Marshal.wp_proof 11943625347204492859
+axiom proto.Unmarshal.wp_proof 12680913170551356688
+axiom rand.Float64.wp_proof 3689850111167842253
+axiom reflect.DeepEqual.wp_proof_pgidSet 10492863583461222264
+axiom semver.NewVersion.wp_proof 9160147763119876328
+axiom sort.SliceIsSorted.wp_proof 1585193538584399230
+axiom strings.ToLower.wp_proof 424835582755464723
+axiom zap.Stack.wp_proof 2196566073518390809
 opaque lease.leasesNoExpiry
 opaque mvcc.kvEncode
 opaque mvcc.viewFk

@@ -11,7 +11,7 @@
 # `axiom X`/`sorry X`: the baseline, written by --check --update. (2026-11-20: written by hand from
 # `#print axioms Perennial.EtcdGrove.k8s_authz.k8s_authz_robust`, not yet by --check --update.)
 roots ^Proof/github_com/mit_pdos/etcd_grove/examples/k8s/authz/(Results|TopLevelRobustness)\.lean$
-axiom Perennial.net.http.initFuncsOk
-axiom rand.Int63n.wp_proof
-axiom validation.IsDNS1123Subdomain.wp_proof
-axiom validation.IsDomainPrefixedKey.wp_proof
+axiom Perennial.net.http.initFuncsOk 5329972498021393963
+axiom rand.Int63n.wp_proof 14958030310779888868
+axiom validation.IsDNS1123Subdomain.wp_proof 12935088007150508904
+axiom validation.IsDomainPrefixedKey.wp_proof 14118799562506248029

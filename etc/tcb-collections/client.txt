@@ -9,70 +9,70 @@
 # `roots PATTERN`: regular expressions selecting roots (etc/tcb-report.py --help);
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^Proof/go_etcd_io/etcd/client/v3/(Link|Results)\.lean$
-axiom Client.Close.wp_proof
-axiom NewLoggableTxnRequest.wp_proof
-axiom RangeRequest.String.wp_proof
-axiom WithRequireLeader.wp_proof
-axiom addrClaim
-axiom context.WithCancelValCtx.wp_proof
-axiom context.WithValue.wp_proof
-axiom go_humanize.Bytes.wp_proof
-axiom grpc.ClientConn.Invoke.wp_proof
-axiom grpc.ClientConn.NewStream.wp_proof
-axiom grpc.WithKeepaliveParams.wp_proof
-axiom grpcProtoCodec
-axiom grpcSrvAtLis
-axiom pbAuthEnableRequestT_reg
-axiom pbAuthEnableResponseT_reg
-axiom pbAuthRoleAddRequestT_reg
-axiom pbAuthRoleAddResponseT_reg
-axiom pbAuthRoleGrantPermissionRequestT_reg
-axiom pbAuthRoleGrantPermissionResponseT_reg
-axiom pbAuthUserAddRequestT_reg
-axiom pbAuthUserAddResponseT_reg
-axiom pbAuthUserGrantRoleRequestT_reg
-axiom pbAuthUserGrantRoleResponseT_reg
-axiom pbAuthenticateRequestT_reg
-axiom pbAuthenticateResponseT_reg
-axiom pbCompactionRequestT_reg
-axiom pbCompactionResponseT_reg
-axiom pbDeleteRangeRequestT_reg
-axiom pbDeleteRangeResponseT_reg
-axiom pbLeaseGrantRequestT_reg
-axiom pbLeaseGrantResponseT_reg
-axiom pbLeaseKeepAliveRequestT_reg
-axiom pbLeaseKeepAliveResponseT_reg
-axiom pbLeaseLeasesRequestT_reg
-axiom pbLeaseLeasesResponseT_reg
-axiom pbLeaseRevokeRequestT_reg
-axiom pbLeaseRevokeResponseT_reg
-axiom pbLeaseTimeToLiveRequestT_reg
-axiom pbLeaseTimeToLiveResponseT_reg
-axiom pbPutRequestT_reg
-axiom pbPutResponseT_reg
-axiom pbRangeRequestT_reg
-axiom pbRangeResponseT_reg
-axiom pbTxnRequestT_reg
-axiom pbTxnResponseT_reg
-axiom promSrvMetrics
-axiom prometheus.HistogramVec.WithLabelValues.wp_proof
-axiom proto.EqualStatus.wp_proof
-axiom proto.Marshal.wp_proof
-axiom proto.MarshalIRR.wp_proof
-axiom proto.Size.wp_proof
-axiom proto.Unmarshal.wp_proof
-axiom rand.Float64.wp_proof
-axiom reflect.DeepEqual.wp_proof_pgidSet
-axiom sort.SliceIsSorted.wp_proof
-axiom storage.NewBackendQuota.wp_proof
-axiom streamKeyFromCtx.wp_proof
-axiom strings.SplitN.wp_proof
-axiom strings.ToLower.wp_proof
-axiom traceutil.Tracer.Start.wp_proof
-axiom v3rpc.pbWatchRequestT_reg
-axiom v3rpc.pbWatchResponseT_reg
-axiom withVersion.wp_proof
-axiom zap.Stack.wp_proof
+axiom Client.Close.wp_proof 2796071179342533991
+axiom NewLoggableTxnRequest.wp_proof 1201769159134114412
+axiom RangeRequest.String.wp_proof 15727603253489671439
+axiom WithRequireLeader.wp_proof 4321417324144437738
+axiom addrClaim 10927574006359712379
+axiom context.WithCancelValCtx.wp_proof 3695396806065306149
+axiom context.WithValue.wp_proof 865170243002757492
+axiom go_humanize.Bytes.wp_proof 5174267218919380716
+axiom grpc.ClientConn.Invoke.wp_proof 2911546632050148976
+axiom grpc.ClientConn.NewStream.wp_proof 6976918323945430569
+axiom grpc.WithKeepaliveParams.wp_proof 9934315450473503927
+axiom grpcProtoCodec 1948882166173581643
+axiom grpcSrvAtLis 8220174180799119823
+axiom pbAuthEnableRequestT_reg 18254108638417366620
+axiom pbAuthEnableResponseT_reg 4983875074202730118
+axiom pbAuthRoleAddRequestT_reg 5954347870821922381
+axiom pbAuthRoleAddResponseT_reg 17571664750417702587
+axiom pbAuthRoleGrantPermissionRequestT_reg 1567933145877670216
+axiom pbAuthRoleGrantPermissionResponseT_reg 7708366655192574352
+axiom pbAuthUserAddRequestT_reg 14200507430320893651
+axiom pbAuthUserAddResponseT_reg 8951984426879697063
+axiom pbAuthUserGrantRoleRequestT_reg 6214732152211084374
+axiom pbAuthUserGrantRoleResponseT_reg 18184350332055900280
+axiom pbAuthenticateRequestT_reg 2983997306753002479
+axiom pbAuthenticateResponseT_reg 2359817949171639732
+axiom pbCompactionRequestT_reg 6336242505399786433
+axiom pbCompactionResponseT_reg 7492702647763035689
+axiom pbDeleteRangeRequestT_reg 15836267492753530356
+axiom pbDeleteRangeResponseT_reg 3078026163193635342
+axiom pbLeaseGrantRequestT_reg 3750690160853349402
+axiom pbLeaseGrantResponseT_reg 7145867083620485461
+axiom pbLeaseKeepAliveRequestT_reg 11439062574435934379
+axiom pbLeaseKeepAliveResponseT_reg 13758646678060705286
+axiom pbLeaseLeasesRequestT_reg 17713028549376182969
+axiom pbLeaseLeasesResponseT_reg 5709068040168565379
+axiom pbLeaseRevokeRequestT_reg 1957156588134098336
+axiom pbLeaseRevokeResponseT_reg 13530845103605418142
+axiom pbLeaseTimeToLiveRequestT_reg 8734533762908796509
+axiom pbLeaseTimeToLiveResponseT_reg 16881430063477559361
+axiom pbPutRequestT_reg 5871450532447574864
+axiom pbPutResponseT_reg 16325460808457630688
+axiom pbRangeRequestT_reg 14287188383581143179
+axiom pbRangeResponseT_reg 5009038542074318042
+axiom pbTxnRequestT_reg 6085919104630759512
+axiom pbTxnResponseT_reg 8431487234970358861
+axiom promSrvMetrics 2843698648085656926
+axiom prometheus.HistogramVec.WithLabelValues.wp_proof 4453989894501357151
+axiom proto.EqualStatus.wp_proof 13050271545544816380
+axiom proto.Marshal.wp_proof 11943625347204492859
+axiom proto.MarshalIRR.wp_proof 6584748158189608795
+axiom proto.Size.wp_proof 10188431579492722002
+axiom proto.Unmarshal.wp_proof 12680913170551356688
+axiom rand.Float64.wp_proof 3689850111167842253
+axiom reflect.DeepEqual.wp_proof_pgidSet 10492863583461222264
+axiom sort.SliceIsSorted.wp_proof 1585193538584399230
+axiom storage.NewBackendQuota.wp_proof 5469340388807864459
+axiom streamKeyFromCtx.wp_proof 12668107459667550574
+axiom strings.SplitN.wp_proof 4829657090478164057
+axiom strings.ToLower.wp_proof 424835582755464723
+axiom traceutil.Tracer.Start.wp_proof 5924908082852279470
+axiom v3rpc.pbWatchRequestT_reg 12495482254657286662
+axiom v3rpc.pbWatchResponseT_reg 15854247770125511315
+axiom withVersion.wp_proof 13140974210460678855
+axiom zap.Stack.wp_proof 2196566073518390809
 opaque apply.backendUnderQuota
 opaque grpcCliPI
 opaque grpcRepModelOf

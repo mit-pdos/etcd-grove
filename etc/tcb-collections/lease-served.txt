@@ -12,41 +12,41 @@
 # `roots PATTERN`: regular expressions selecting roots (etc/tcb-report.py --help);
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots \bclient\.(etcd_lease_served|etcd_kv_lease_served|client_lessor_isEtcdLease_served|client_new_isEtcdLeaseClient_served)$
-axiom NewLoggableTxnRequest.wp_proof
-axiom RangeRequest.String.wp_proof
-axiom context.WithValue.wp_proof
-axiom go_humanize.Bytes.wp_proof
-axiom grpc.ClientConn.Invoke.wp_proof
-axiom grpc.ClientConn.NewStream.wp_proof
-axiom pbCompactionRequestT_reg
-axiom pbCompactionResponseT_reg
-axiom pbDeleteRangeRequestT_reg
-axiom pbDeleteRangeResponseT_reg
-axiom pbLeaseGrantRequestT_reg
-axiom pbLeaseGrantResponseT_reg
-axiom pbLeaseKeepAliveRequestT_reg
-axiom pbLeaseKeepAliveResponseT_reg
-axiom pbLeaseRevokeRequestT_reg
-axiom pbLeaseRevokeResponseT_reg
-axiom pbPutRequestT_reg
-axiom pbPutResponseT_reg
-axiom pbRangeRequestT_reg
-axiom pbRangeResponseT_reg
-axiom pbTxnRequestT_reg
-axiom pbTxnResponseT_reg
-axiom promSrvMetrics
-axiom prometheus.HistogramVec.WithLabelValues.wp_proof
-axiom proto.EqualStatus.wp_proof
-axiom proto.Marshal.wp_proof
-axiom proto.MarshalIRR.wp_proof
-axiom proto.Size.wp_proof
-axiom proto.Unmarshal.wp_proof
-axiom reflect.DeepEqual.wp_proof_pgidSet
-axiom sort.SliceIsSorted.wp_proof
-axiom storage.NewBackendQuota.wp_proof
-axiom strings.ToLower.wp_proof
-axiom traceutil.Tracer.Start.wp_proof
-axiom zap.Stack.wp_proof
+axiom NewLoggableTxnRequest.wp_proof 1201769159134114412
+axiom RangeRequest.String.wp_proof 15727603253489671439
+axiom context.WithValue.wp_proof 865170243002757492
+axiom go_humanize.Bytes.wp_proof 5174267218919380716
+axiom grpc.ClientConn.Invoke.wp_proof 2911546632050148976
+axiom grpc.ClientConn.NewStream.wp_proof 6976918323945430569
+axiom pbCompactionRequestT_reg 6336242505399786433
+axiom pbCompactionResponseT_reg 7492702647763035689
+axiom pbDeleteRangeRequestT_reg 15836267492753530356
+axiom pbDeleteRangeResponseT_reg 3078026163193635342
+axiom pbLeaseGrantRequestT_reg 3750690160853349402
+axiom pbLeaseGrantResponseT_reg 7145867083620485461
+axiom pbLeaseKeepAliveRequestT_reg 11439062574435934379
+axiom pbLeaseKeepAliveResponseT_reg 13758646678060705286
+axiom pbLeaseRevokeRequestT_reg 1957156588134098336
+axiom pbLeaseRevokeResponseT_reg 13530845103605418142
+axiom pbPutRequestT_reg 5871450532447574864
+axiom pbPutResponseT_reg 16325460808457630688
+axiom pbRangeRequestT_reg 14287188383581143179
+axiom pbRangeResponseT_reg 5009038542074318042
+axiom pbTxnRequestT_reg 6085919104630759512
+axiom pbTxnResponseT_reg 8431487234970358861
+axiom promSrvMetrics 2843698648085656926
+axiom prometheus.HistogramVec.WithLabelValues.wp_proof 4453989894501357151
+axiom proto.EqualStatus.wp_proof 13050271545544816380
+axiom proto.Marshal.wp_proof 11943625347204492859
+axiom proto.MarshalIRR.wp_proof 6584748158189608795
+axiom proto.Size.wp_proof 10188431579492722002
+axiom proto.Unmarshal.wp_proof 12680913170551356688
+axiom reflect.DeepEqual.wp_proof_pgidSet 10492863583461222264
+axiom sort.SliceIsSorted.wp_proof 1585193538584399230
+axiom storage.NewBackendQuota.wp_proof 5469340388807864459
+axiom strings.ToLower.wp_proof 424835582755464723
+axiom traceutil.Tracer.Start.wp_proof 5924908082852279470
+axiom zap.Stack.wp_proof 2196566073518390809
 opaque apply.backendUnderQuota
 opaque grpcCliPI
 opaque grpcRepModelOf

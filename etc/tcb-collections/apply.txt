@@ -6,21 +6,21 @@
 # `roots PATTERN`: regular expressions selecting roots (etc/tcb-report.py --help);
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^Proof/go_etcd_io/etcd/server/v3/etcdserver/apply/(Link|Results)\.lean$
-axiom context.WithValue.wp_proof
-axiom go_humanize.Bytes.wp_proof
-axiom prometheus.GaugeVec.WithLabelValues.wp_proof
-axiom prometheus.HistogramVec.WithLabelValues.wp_proof
-axiom proto.Marshal.wp_proof
-axiom proto.Size.wp_proof
-axiom proto.Unmarshal.wp_proof
-axiom reflect.DeepEqual.wp_proof_pgidSet
-axiom semver.NewVersion.wp_proof
-axiom sort.SliceIsSorted.wp_proof
-axiom storage.NewBackendQuota.wp_proof
-axiom strings.ToLower.wp_proof
-axiom txn.WarnOfExpensiveRequest.wp_proof
-axiom txn.WarnOfFailedRequest.wp_proof
-axiom zap.Stack.wp_proof
+axiom context.WithValue.wp_proof 865170243002757492
+axiom go_humanize.Bytes.wp_proof 5174267218919380716
+axiom prometheus.GaugeVec.WithLabelValues.wp_proof 5665103456580477535
+axiom prometheus.HistogramVec.WithLabelValues.wp_proof 4453989894501357151
+axiom proto.Marshal.wp_proof 11943625347204492859
+axiom proto.Size.wp_proof 10188431579492722002
+axiom proto.Unmarshal.wp_proof 12680913170551356688
+axiom reflect.DeepEqual.wp_proof_pgidSet 10492863583461222264
+axiom semver.NewVersion.wp_proof 9160147763119876328
+axiom sort.SliceIsSorted.wp_proof 1585193538584399230
+axiom storage.NewBackendQuota.wp_proof 5469340388807864459
+axiom strings.ToLower.wp_proof 424835582755464723
+axiom txn.WarnOfExpensiveRequest.wp_proof 7406939710514619689
+axiom txn.WarnOfFailedRequest.wp_proof 10311264344364483697
+axiom zap.Stack.wp_proof 2196566073518390809
 opaque apply.backendUnderQuota
 opaque mvcc.kvEncode
 opaque mvcc.viewFk
