@@ -503,6 +503,28 @@ One entry per defect, newest first, in this format:
   `d/b` through the spine and a fraction of the `.only [b]` claim (`osPathS_child`), as before.
 - **Decision:** (e) accepted, coordinator-E #84 7533402654: rev. 5's name set N was never proved; generalize in place if a caller needs it.
 
+## 2026-12-08: hNS H7 N2-os item 5 rev. 9: `touchOk` admits no directory at `.touch`; `osNamesLend`'s step cannot carry a create
+
+- **Spec:** `touchOk` (`Proof/os/NamesLend.lean`), the steps `osNamesLend J N r (touchOk J) Ld` lends to the merged
+  `fileutil.IsDirWriteable.spec` (N2-os item 5, rev. 3-5).
+- **Defect 1 (too permissive):** `touchOk J h ent c` admits any `c` that agrees with `h.cur` off `.touch`, a directory
+  at `.touch` included. The WAL invariant, the lender `specWal`'s callers need, forbids a directory at any non-WAL
+  name of the WAL directory (`walOthers`: `tmpEnt (some (.dir _)) = False`), so it cannot lend such a step, and
+  `IsDirWriteable` never makes one (it writes and removes a file).
+- **Before:** `fun h ent c => (∀ s b, (ent s).op.Writes J b → b = go!".touch") ∧ ∀ b, b ≠ go!".touch" → c !! b = h.cur !! b`.
+- **After:** the same `∧ ∀ J', c !! go!".touch" ≠ some (.dir J')`.
+- **Decision:** (b), coordinator-E #84 7533990164.
+- **Defect 2 (found writing the proof, open):** `osNamesLend`'s step fixes the entry and the names before the step
+  (`∀ h ent c, … osAUnc (osNames j N (own r) h) (claimOut j N (own r) h ent c) …`, outcome `Option (Nat × Nat)`).
+  The probe's create, `os.WriteFile.specEmptySncN`, takes `osAUnc (osNames j N (own r) h) (crOutN j N b h (own r)) Q`,
+  whose outcome `Option (Nat × Nat × Ino)` carries the inode the step chooses (`crEnt j b i s`,
+  `<[b := .file i]> h.cur`): no `ent`, `c` fixed beforehand describes it, so the lender cannot be applied to the
+  create (the remove, `rmFileOutN`, is a `claimOut` with `logOut` beside it, and fits).
+- **Proposed change (defect 2):** quantify the lent step over its outcome, as `walTmp_osAUnc` does:
+  `□ ∀ (A : Type) (h : NamesH) (β : A → IProp GF) (hn : A → NamesH), ⌜∀ o, Ok h (hn o)⌝ -∗
+  (∀ o, β o -∗ osNames j N (own r) (hn o) ∗ β' o) -∗ Ld h -∗ osAUnc (osNames j N (own r) h) β (fun o => Ld (hn o) ∗ β' o)`
+  (`Ok` then a relation of histories), or a second clause for a create. **Decision:** pending (reported to the H7 lead).
+
 ## 2026-12-08: hNS H7 N2 B2: the slot's `.first` row keys `jd`/`jm` split at one name while `bootstrap` runs, merged back before it returns (proposed, after coordinator-E #84 7506347044 B; awaiting etcd-grove-03)
 
 - **Specs/defs:** `SrvKeep.lean` (etcd-grove-03's): `DataSub`, `dataHs`, `dataLeftP`/`dataLeftH`, `dataSubClaims`,
