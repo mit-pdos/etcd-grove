@@ -99,7 +99,7 @@ theorem txn.DeleteRange.wp_proof
   icases Hout with (⟨%Herr, Htx, #Hresp, Hhdr, #Hrt, Hown⟩ | ⟨%Hne, Htx, Hown⟩)
   · -- deleted: the deferred `End` commits (if something was deleted)
     (try wp_auto)
-    ihave Hcommit := Hcommit $$ %true
+    ihave Hcommit := Hcommit $$ %true %(fun h => absurd h Bool.noConfusion)
     have hdp : txn.delPend o σ₀ true = txn.delChanges (mvcc.stateAfter σ₀.log) o := rfl
     rw [hdp]
     -- the lessor's window witness for the items after the deletes (item 7b F2)
@@ -126,7 +126,7 @@ theorem txn.DeleteRange.wp_proof
     ipureintro; exact Herr
   · -- the range read's context error: nothing written
     (try wp_auto)
-    ihave Hcommit := Hcommit $$ %false
+    ihave Hcommit := Hcommit $$ %false %(fun _ => Hne.2.2.2)
     have hdp : txn.delPend o σ₀ false = [] := rfl
     rw [hdp]
     iunfold EtcdGrove.lease.winWitOk at Hwit

@@ -75,7 +75,7 @@ theorem apply.applierV3backend.DeleteRange.wp_proof
   iunfold srvApi.csContractA at Hcs
   icases Hcs with ⟨HPre, Htr, Hupd⟩
   -- the delete's updates (either outcome of its range read)
-  ihave Hau : txn.delAUW E.γ E.win o (mvcc.leaseItemsOf (mvcc.stateAfter log)) (E.Pk B) Q
+  ihave Hau : txn.delAUW E.γ E.win true o (mvcc.leaseItemsOf (mvcc.stateAfter log)) (E.Pk B) Q
       (fun σ ok => iprop((⌜σ = srvApi.stAt log c⌝ ∗
         srvApi.wStQ E.γs E.stq (mvcc.commitLog log (txn.delPend o σ ok)) c ∗ E.Wt E.win) ∗ Post))
       $$ [Hw HWt Hupd]
@@ -85,7 +85,7 @@ theorem apply.applierV3backend.DeleteRange.wp_proof
     iintro Hw
     isplitr
     · ipureintro; rfl
-    iintro %ok #Hwit HQ
+    iintro %ok %Hok #Hwit HQ
     ihave #Hwit' : Perennial.EtcdGrove.lease.winWit (mvcc.api.mvccLeases E.γ) E.win (mvcc.leaseItemsOf (mvcc.stateAfter
         (mvcc.commitLog log (txn.delPend o (srvApi.stAt log c) ok)))) $$ [Hwit]
     · rw [← txn.pendItems_commitLog]; simp only [srvApi.stAt] at *; iexact Hwit
