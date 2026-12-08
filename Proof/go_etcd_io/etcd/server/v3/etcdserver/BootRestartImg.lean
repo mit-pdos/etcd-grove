@@ -47,7 +47,7 @@ theorem imageRestAt_present {γk : KVNames} {bootLog : List EntryM} {i : w64} {L
     (h0 : ((restBoot bootLog).bk.lookup n).isSome) : D.lookup n ≠ none := by
   obtain ⟨f, -, hf⟩ := imageRestAt_rest h
   rw [hf n hn hna]
-  have := restLeasesWith_present f (kvLeases γk (claimMask γk.c0 L)).ids (restModel γk.c0 bootLog L) n
+  have := restLeasesWith_present f (kvLeases γk L).ids (restModel γk.c0 bootLog L) n
     (restModel_present γk.c0 bootLog L n h0)
   intro hc; rw [hc] at this; simp at this
 

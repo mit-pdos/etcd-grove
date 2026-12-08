@@ -128,7 +128,7 @@ theorem appliedTableM_ids_granted (γr : ReadNames) (hpre : γr.raft.pre = [])
   rw [appliedTableM_true, hpre, List.nil_append] at hu
   obtain ⟨q, hq, rfl⟩ := List.mem_map.1 hu
   unfold kvLeases kvFold claimMask at hq
-    rcases kvRaftOfOn_table_mem _ _ _ _ q hq with h | h
+  rcases kvRaftOfOn_table_mem _ _ _ _ q hq with h | h
   · cases h
   · exact srvGrantLog_claimMask h
 
@@ -163,7 +163,7 @@ theorem appliedTableM_rev_mem (γr : ReadNames) {A A' : List EntryModel}
   rcases kvRaftOfOn_table_mem _ _ _ _ q hq with h | h
   · rw [appliedTableM_true]; exact h
   · replace h := srvGrantLog_claimMask h
-      exfalso
+    exfalso
     have he : srvGrantLog (A ++ B) = srvGrantLog A ++ srvGrantLog B := by
       unfold srvGrantLog logRevGrantIds; rw [List.filter_append, List.filterMap_append]
     rw [he] at hnd

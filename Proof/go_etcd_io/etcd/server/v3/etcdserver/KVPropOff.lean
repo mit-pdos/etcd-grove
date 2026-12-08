@@ -228,7 +228,9 @@ theorem kv_prop_auW_off (γ : ServerRaftNames) (γk : KVNames) (d : List w8) (rq
         omega
       have hst : kvStateOf (kvModel γk (L ++ [e])) (kvLeases γk (L ++ [e])) = kvOpStep op σ := by
         rw [kvModelOn_snoc_granted γk L e rq Hok.2.2.2.2.1 Hok.2.2.2.2.2.1.1 het hdata
-          (by rw [hed]; exact hdec) hidxe hna (fun _ => grantedAt_of_noAE γk rq L hnae), Hag]
+          (by rw [hed]; exact hdec) hidxe hna (fun _ => grantedAt_of_noAE γk rq L hnae)
+          (not_revokeSkipped_of_dec (by rw [hed]; exact hdec)
+            (fun h => by rcases hplain.2 with h' | h' | h' | h' | h' <;> rw [h'] at h <;> cases h)), Hag]
         unfold kvReqStep; rw [hop]
       ihave #Hw' := kvWorkOn_snoc_pin γ.raft γk L e (hsh e het hed hshape)
         (fun h => absurd het h) (entryPutsOk_of_data e d rq hed hdec hk) (attrEntryOk_of _ e d rq hed hdec ha)
@@ -307,7 +309,9 @@ theorem kv_prop_auW_off (γ : ServerRaftNames) (γk : KVNames) (d : List w8) (rq
         omega
       have hst : kvStateOf (kvModel γk (L ++ [e])) (kvLeases γk (L ++ [e])) = kvOpStep op σ := by
         rw [kvModelOn_snoc_granted γk L e rq Hok.2.2.2.2.1 Hok.2.2.2.2.2.1.1 het hdata
-          (by rw [hed]; exact hdec) hidxe hna (fun _ => grantedAt_of_noAE γk rq L hnae), Hag]
+          (by rw [hed]; exact hdec) hidxe hna (fun _ => grantedAt_of_noAE γk rq L hnae)
+          (not_revokeSkipped_of_dec (by rw [hed]; exact hdec)
+            (fun h => by rcases hplain.2 with h' | h' | h' | h' | h' <;> rw [h'] at h <;> cases h)), Hag]
         unfold kvReqStep; rw [hop]
       ihave #Hw' := kvWorkOn_snoc_pin γ.raft γk L e (hsh e het hed hshape)
         (fun h => absurd het h) (entryPutsOk_of_data e d rq hed hdec hk) (attrEntryOk_of _ e d rq hed hdec ha)
@@ -547,7 +551,7 @@ theorem reqPropOk_qinvOn (γ : ServerRaftNames) (γk : KVNames) (rq : apply.IRRM
   iframe Hok
   iintro #Hinv
   have h : (fun L => Q (kvModel γk L)) = (fun L => (fun (x : OnState) (_ : List auth.AuthState) => Q x.2.1)
-      (kvRaftOfOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) L) (admStates γk L)) := rfl
+      (kvFold γk L) (admStates γk L)) := rfl
   rw [h]
   iapply kvOn_qinv γ γk (fun x _ => Q x.2.1) $$ Hinv
 

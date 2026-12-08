@@ -95,7 +95,8 @@ theorem RunSized.wp_proof
   · iframe
     iframe #
     isplitr
-    · unfold perclient.applySpecId
+    · iapply perclient.applySpecId_const
+      unfold perclient.applySpecId
       iintro %id %x
       imodintro
       iintro %Φ' ⟨%Hid, #Hx, Htt, HP⟩ HAU
