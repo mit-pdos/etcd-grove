@@ -5980,6 +5980,15 @@ added (`/shared/tmp/coord-03/fp-B1-after.txt`; table in the ledger entry).
   `getTxPostLockInsideApplyHook.spec` takes `isServerCI … TRow.triv (srvLink γr γw)` (a Spec text, not in the ledger's final
   texts yet); `srvLatePub` is not defined yet.
 - **Next:** E's ruling on Finding 9; then the unit as listed in 13.14.4, with the ruled fix in step 5.
+- **WIP after E's ruling (#84 7525801468; branch `d6-r2-wip/2026-12-08`, not green).** Built and checked file by file
+  (`lean-check`): Finding 9's fix in the link (`SrvLink`, `WinTieLink`, `WinTieChan`), the hook's contract and proof at the link,
+  `isServer`/`isServerM`/`isServerC` with `srvLink` and `srvLatePub`, `srvEnvOk … γr γw` (⅛, `srvNxT`), `srvBeOwn(Lent) … γw`,
+  the channel threaded through the applier rows (ledger "Layer C threading texts"), the freeze path over the link; about 40
+  of the 61 affected modules check. Not done: `EtcdServer__applyEntryNormal` (`bkToks_srv` and `hook_pre`: the server's close,
+  step 5, at `srvChan`; it needs the hook's `Pre`/`Q` to carry `unbumpWit`/`lendHalf`, and the `pend = []` / no-commit closes need
+  the identity row from (α)'s outcome or from `hook_pre`), the rest of the apply path, gap (ii) in `SnapApplyWalk`, part 1 in
+  `NewServer`/`NewServerR` (publication; `envAus_tie` → `envAus_tie_link`), `Results`, `EtcdServer__applyConfChange`'s Spec text.
+  Progress file: `/shared/tmp/coord-03/b2c-progress.md`.
 
 **13.14.4 Round (B), step B2, layer C: step 1 (`srvLateFresh`) built; steps 2-7 not started (2026-12-08, branch
 `d6-r2/2026-12-08` @ `fab906436d`; ledger 2026-12-08 "d6 round (B) B2", "Layer C step 1 texts"). (superseded as START HERE by 13.14.5.)**

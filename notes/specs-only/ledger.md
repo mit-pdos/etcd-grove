@@ -26470,3 +26470,25 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   - `SrvLink.lean`: new `srvLatePub (γw : GName) (γr : ReadNames) (E : apply.AEnv GF) : IProp GF :=
     iprop(∃ nm : SrvLate, latePub γw nm ∗ ⌜nm.γs = E.γs ∧ nm.γk = γr.kv ∧ nm.pre = γr.raft.pre ∧ nm.ai0 = γr.raft.ai0⌝)`
     (persistent); new `unbumpWit (γw : GName) : IProp GF := iprop(∃ nm : SrvLate, latePub γw nm ∗ token nm.γu)`.
+- **Layer C threading texts (WIP on `d6-r2-wip/2026-12-08`, 2026-12-08; beyond the texts above).** The server's channel
+  `srvChan γ ρ.lw` must reach every predicate that names the applier's channel, and the late slot `ρ.lw` every one that
+  holds `srvBeOwn`. Before → after (Spec files marked *):
+  - `srvApplyKV s E γw x` / `srvApplyKVOn` / `srvApplyKVM` / `srvApplyKVCore … x ua` / `srvApplyKVC C s E γw x st` → the same
+    with `(γA : ApplyNames) (lw : GName)` after `γw`; inside, `apply.KChan.triv` → `srvApi.srvChan γA lw`, `srvBeOwn s E` →
+    `srvBeOwn s E lw`. *Spec uses (`EtcdServer__snapshot`, `…snapshotIfNeededAndCompactRaftLog`, `…apply`, `…applyEntries`,
+    `…applySnapshot`): `srvApplyKVM s E ρ.wait x sa` → `srvApplyKVM s E ρ.wait γ ρ.lw x sa` (likewise `srvApplyKVCore`, with
+    `γ ρ.lw`).
+  - `srvApplyKVW E ua x` → `srvApplyKVW E Ch ua x` (the channel a parameter; the server's at `srvChan γA lw`).
+  - `srvUberBase s ua E` → `srvUberBase s ua E Ch`; `srvUberOn s`'s `∀ E γa ua` → `∀ E γa ua Ch`; `kvAuthM s E ua st`,
+    `acRes C s E ua st`, `snapAuthRowM M s E ua …` → with `Ch` after `E`; `adminEntryOn.spec`'s binders gain `(Ch)` after `E`.
+  - `applyBuilt`, `applyBuiltNA`, `applyBuiltNAOn`, `applyBuiltNAM`, `applyBuiltOn`, `applyBuiltC`, `applyBuiltR`,
+    `srvRestartAtR`, `srvBuiltRestartR` gain a last `(lw : GName)` (the server's `ρ.lw` at their users); `srvUberRowM s E x₀`
+    → `srvUberRowM s E x₀ γA lw`; `srvFieldsBuilt(NA) … au v` → `… au γr0 lw v` (their `srvEnvOk … γr0 lw`, `hookSpec … lw`).
+  - `isServerM`, `isServerC`: the same change as `isServer` (`isServerCI … TRow.triv (srvLink γr.raft.raft ρ.lw) ∗
+    srvLatePub ρ.lw γr E`); every server-side `isServerCI s γ' ci γr.raft.raft.cl` (the start's, build's and snapshot's rows,
+    `SnapApply*`) at `TRow.triv (srvLink γr.raft.raft ρ.lw)`, and their `hookSpec … #g` at `ρ.lw`.
+  - Internal lemmas generalized in place over the link: `writes_doneR` (`hL : R ∗ consLk s ⊢ |==> R' ∗ consLk s'`, `R'` in the
+    post), `wp_ci_hookSet` (`R`), `wp_ci_unsafeGet` (`Lk`, `lkMoveK`), `unfreeze`, `ci_hook_freeze_run`, `ci_saveFreeze`,
+    `commitReq_freeze`, `commitReqD_freeze` (`Lk`); `lkStep_srvLink_doneBumped`/`_closeId`/`_relink` as `R`/`R'` steps (Finding 9);
+    `tie_push` share-generic (`{q}`), `kvOwn_push`/`applyKV_push`/`srvApplyKVW_push` at `E.stq = ⅛`; `srv_be_swap`'s post gains
+    `lendHalf lw false ∗ unbumpWit lw`.
