@@ -5899,9 +5899,51 @@ premise changes; every caller is still at `TLink.triv`.
 - **A Lean pitfall met:** an auto-param default `by exact lkMoveK_triv γ` resolves `γ` in the caller's context (in
   `NewServer` a `SrvRaft`), so the defaults are written `lkMoveK_triv _`, `lkStep_triv _ _ _ _`.
 
+**13.14 Round (B), step B1 (P1 + (b) + (α) at `KChan.triv`): STOPPED before Lean on two design gaps (2026-12-08, branch
+`d6-r2/2026-12-08` @ `42d68bfb08`, (S) + (C) + round 2; coordinator-E's rulings: P1 a `KChan` argument of `envAus`, the KV close
+`csContractK`/`cPreK`, Finding 5 (α); ledger 2026-12-08 "d6 Finding 4 closure", Findings 6 and 7). START HERE.** No Lean changed.
+The merged head builds (full build green, 75003 jobs) and `--check` passes (311/0/63, no fingerprint moved:
+`/shared/tmp/coord-03/fp-B1-before.txt`). Reading the four KV appliers against the ruled text found two places where it cannot
+be proved as the plan assumed, for a reason other than volume, so (per the brief) no threading was started:
+- **Finding 6: `LeaseRevoke` builds its end update before the hook.** The plan has every KV applier take `Ch.I x` from the
+  hook's output `Q` (through `csContractK`) and feed it to `envAus`'s end builder. `Put`, `DeleteRange` and `Txn` can: since (S)
+  they call the builder inside txn's `Q -∗ commitAU …` (`iintro … HQ`, then `HauE`). `applierV3backend.LeaseRevoke` cannot: the
+  apply side's lessor contract `revokeClause` (`apply/Contracts.lean`, inside `isApplyLessor`, so inside `backendOptsOk`) still
+  has the pre-(S) shape, `csContractA (Pk B) f Pre Q Post` and the live-lease update `auBegin γ σ₀ (winWit … -∗ auEnd γ σ₀ dels
+  Y)`, so the applier builds the end (and calls `HauE`) before the call, with no `Q` in hand, and a general `Ch` gives it no
+  `Ch.I x` there. (S) reordered `lease.lessor.Revoke.spec` (`Pre ∗ hookRun …`, payload `winWit … -∗ Q -∗ auEnd … (|={⊤}=> P ∗
+  Y)`), and `revokeClause_of_lessorInv` weakens that back to the old shape. Options: **(R-a)** `revokeClause` in (S)'s shape,
+  the lessor spec's own (text in the ledger, Finding 6): the derivation becomes a pass-through, the applier gets `Q` inside the
+  payload, as `Put`. `revokeClause`/`isApplyLessor` are reached by the four §13.7 axioms only (scan below), so no further
+  fingerprint moves; but it is axiom-reached text outside the ruled change. **(R-b)** keep `revokeClause`, revoke without the
+  channel: then `revokePre` must carry an end builder that needs no `Ch.I`, which the server cannot give at `stq` ⅛
+  (`au_end_tie_link` needs the apply thread's half at `pending = true`, only in `Q`): not viable past `KChan.triv`.
+  Recommended: (R-a).
+- **Finding 7: (α) is false at `DeleteRange`'s context-error commit.** `txn.delAUW` quantifies the commit over `ok : Bool`;
+  `ok = false` (the `PrevKv` range read's context error) commits nothing. At that commit `applierV3backend.DeleteRange` must give
+  `∃ oc, chainStep backendStep .backend rq log oc ∧ oc.logAfter log = log`, but `backendStep`'s delete case is exactly
+  `.applied (commitLog log (delChanges …))` (the apply thread's context is never done), which differs where the range has keys.
+  The context error is refuted only by txn's post (`nd = false` in its error arm), after the commit, where the close has already
+  run. Options: **(D1)** `delAUW` takes the never-done flag `nd` and the commit argument `⌜ok = false → nd = false⌝` (txn's
+  `DeleteRange` proof has it there: its error arm's `nd = false`; text in the ledger, Finding 7). `txn.delAUW` and
+  `txn.DeleteRange.spec` are reached by no axiom (scan below): no fingerprint moves, but it is a Spec file outside the binders
+  and the KV close. **(D2)** weaken (α) to `⌜pend ≠ [] ∨ ∃ oc, …⌝`-style facts: the server then cannot close an empty
+  context-error commit (Finding 5's problem again). Recommended: (D1).
+- **Reach scans** (scratch collections, uncommitted; after the full build): `apply.revokeClause`, `apply.isApplyLessor`,
+  `apply.mPre`, `apply.revokePre`, `apply.cmpTriple`: the four §13.7 axioms only; `txn.delAUW`, `txn.DeleteRange.spec`: none.
+- **Also found (for the implementation, not gaps).** `mPre` is also `cmpTriple`'s (Compaction, a Spec file) and `AuthSteps`'
+  precondition: changing it to `csContractK` changes Compaction's Spec text. The ledger text below keeps `mPre` and gives the
+  two KV users of it (`deletePre`, `revokePre`) a new `mPreK` (`mPre` with `csContractK`); `mPreAt` (only `putPre`/`txnPre`)
+  changes in place. (α) needs `c rq log` in the close, so `csContractK`/`cPreK`/`mPreAt`/`mPreK`/`kvOwnPre` take `rq` (and
+  `kvOwnPre` `c`), and each wrapper layer converts the close (`chainStep B c ⊆ chainStep B (.auth on c)`, `.quota c` equal,
+  `.capped`/`.corrupt` where they pass to the inner applier). `Ch` explicit after `E` everywhere (no default: a positional
+  argument after an `optParam` would land in it).
+- **Next.** E's ruling on Findings 6 and 7; then B1 as ruled (with `revokeClause` and `delAUW` per the ruling), the green full
+  build and the fingerprint table.
+
 **13.12.13 Round 2: the bump witness and the link's end step built; the rest is one green step, which waits on
 Finding 5 (2026-12-08, branch `d6-r2/2026-12-08`: (S) `9ad93f682a` with the notes `d6eea6f2e0`; coordinator-E #84
-round 2; ledger 2026-12-08 "d6 a5 P1 (envAus argument)" and "d6 Finding 4 closure"). START HERE.** Built: the
+round 2; ledger 2026-12-08 "d6 a5 P1 (envAus argument)" and "d6 Finding 4 closure"). (superseded as START HERE by 13.14.)** Built: the
 Finding 4 closure's (a) and a5 part 2's end step, both internal. Not built: P1's threading, the KV close (b), `stq` ⅛,
 gap (ii) and part 1, for the reasons below. No axiom's fingerprint moved (311/0/63).
 - **Built** (commits `8adfcea2c0`, `7a6378068b`; `SrvLink.lean`, new `WinTieLink.lean`; reached by no axiom):
@@ -6105,7 +6147,7 @@ in `bkImg`"). (superseded as START HERE by 13.12.13.)** No Lean changed: a draft
 coordinator-E #84, sizing `/shared/tmp/coord-03/d6-S-sizing.md` §1; ledger 2026-12-08 "d6 (S)"). (superseded as START HERE by 13.12.12.)** Built,
 **13.13 Cut (C): the lease's `pf` floor interface (step 4b) (2026-12-08, branch `d6-C/2026-12-08` on (S) `9ad93f682a`;
 coordinator-E #84 7518699000; comparison `/shared/tmp/coord-03/d6-r2-cuts.md` §3, plan `d6-2b-3b4-plan.md` §3 step 4b;
-ledger 2026-12-08 "d6 (C)"). START HERE.** Built (full build green), 0 fingerprints moved, no `sorry`, no new open law;
+ledger 2026-12-08 "d6 (C)"). (superseded as START HERE by 13.14.)** Built (full build green), 0 fingerprints moved, no `sorry`, no new open law;
 no Spec file changed. What landed:
 - **Names.** `SrvKN.γq` (the stored index's floor; authority = 4a′'s `metaTMR` `Q`, not done) and `SrvKN.γpf` (the
   persisted-index floor, the lease's `pf_m`); `srvKPayEq` fixes both; `SrvRowsB.γq`/`γpf` (the restart rows allocate

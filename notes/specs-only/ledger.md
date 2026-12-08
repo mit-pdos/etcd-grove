@@ -26102,11 +26102,55 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   - **(α')** the end builder takes the outcome fact instead, through the channel (the server's `x` names `c`, `rq` and
     the entry's prefix `A ++ [m]`), and an empty commit relinks the link to `A ++ [m]` and mints the witness too, so
     every KV close is `doneBumped` and the KV close is (b) as written. More text in `envAus` (the same four axioms).
+- **(b) with (α), as it would be built (round (B), B1; 2026-12-08, not built: Findings 6 and 7 below stopped it).**
+  `apply/Chain.lean` (beside `chainStep`; `KChan` as in the entry "d6 a5 P1 (envAus argument)"):
+  ```
+  def csContractK (Ch : KChan GF) (c : Chain) (rq : IRRModel) (log : mvcc.Log) (P : IProp GF) (f : GoFunc)
+      (Pre Q Post : IProp GF) : IProp GF :=
+    iprop(Pre ∗ mvcc.api.hookRun P f Pre Q ∗
+      (Q -∗ ∃ x : Ch.X, Ch.I x ∗ ((Ch.I x ∨ ∃ pend, Ch.O pend x ∗
+        ⌜∃ oc, chainStep backendStep c rq log oc ∧ oc.logAfter log = mvcc.commitLog log pend⌝) ={⊤}=∗ P ∗ Post)))
+  def cPreK (v3 : Bool) (Ch : KChan GF) (c : Chain) (rq : IRRModel) (log : mvcc.Log) (P : IProp GF) (f : GoFunc)
+      (Pre Q Post : IProp GF) : IProp GF :=
+    if v3 then csContractK Ch c rq log P f Pre Q Post else Pre
+  ```
+  - `kvOwnPre (v3) (E) (log) (Pre Q Post)` → `kvOwnPre (v3) (E) (Ch) (c) (rq) (log) (Pre Q Post)`, its
+    `cPre v3 (E.Pk B) E.f Pre Q Post` → `cPreK v3 Ch c rq log (E.Pk B) E.f Pre Q Post`.
+  - `mPreAt E c a info log T Pre Q Post` → `mPreAt E Ch c a info rq log T Pre Q Post`, its `csContractA (E.Pk B) E.f Pre Q Post`
+    → `csContractK Ch c rq log (E.Pk B) E.f Pre Q Post` (users: `putPre`, `txnPre`).
+  - `mPre` unchanged (it is also `cmpTriple`'s, a Spec file's, and `AuthSteps`'); new `mPreK E Ch c a info rq log Pre Q Post`,
+    `mPre`'s text with `csContractK Ch c rq log (E.Pk B) E.f Pre Q Post`, in `deletePre` and `revokePre` in place of
+    `mPre E c a info log Pre Q Post`.
+  - `putPre`, `deletePre`, `txnPre`, `revokePre`, `applierTriples`, `applierSpec`, `backendOptsOk`, `backendIs`, `applierFor`,
+    `uberOwn`, `applyKV` take `Ch` after `E` (no default); the Spec files' text changes by the binder and `Ch` passed.
+- **Finding 6 (round (B)): `LeaseRevoke` builds its end update before the hook.** `revokeClause` (`apply/Contracts.lean`, in
+  `isApplyLessor`, so in `backendOptsOk`) kept the pre-(S) shape when (S) reordered `lease.lessor.Revoke.spec`, and
+  `revokeClause_of_lessorInv` weakens the reordered lessor spec back to it. So `applierV3backend.LeaseRevoke` builds the end
+  update before calling `Revoke`, without the hook's `Q`, and so without `Ch.I x` for a general `Ch`. Reach: `revokeClause` and
+  `isApplyLessor` only in the four §13.7 axioms (scratch scan 2026-12-08). Options: **(R-a)** (recommended) `revokeClause` in
+  the lessor spec's (S) shape. Before → after:
+  - quantifier `∀ (id) (σ₀) (L) (rs) (q) (B) (Pre Q Post Y : IProp GF) (w)` → `∀ (id) (σ₀) (L) (rs) (q) (B) (Pre Q Y : IProp GF) (w)`;
+  - precondition `… hookIs B f ∗ BT B ∗ csContractA (Pk B) f Pre Q Post ∗ …` → `… hookIs B f ∗ BT B ∗ Pre ∗
+    mvcc.api.hookRun (Pk B) f Pre Q ∗ …`;
+  - the live update `auBegin γ σ₀ iprop(lease.winWit (mvccLeases γ) w (…) -∗ auEnd γ σ₀ (mvcc.leaseDels …) Y)` →
+    `auBegin γ σ₀ iprop(lease.winWit (mvccLeases γ) w (…) -∗ Q -∗ auEnd γ σ₀ (mvcc.leaseDels …) iprop(|={⊤}=> Pk B ∗ Y))`;
+  - the live arm's `⌜id ∈ L ∧ err = GoInterface.nil⌝ ∗ Y ∗ Post ∗ …` → `⌜id ∈ L ∧ err = GoInterface.nil⌝ ∗ Y ∗ …`;
+  - the rest unchanged. **(R-b)** keep it and revoke without the channel: the server's end builder at `stq` ⅛ needs `Ch.I x`,
+    so not viable past `KChan.triv`.
+- **Finding 7 (round (B)): (α) is false at `DeleteRange`'s context-error commit.** `txn.delAUW` gives the commit for every
+  `ok : Bool`; at `ok = false` (nothing committed) the applier must give `∃ oc, chainStep backendStep .backend rq log oc ∧
+  oc.logAfter log = log`, false where the range has keys (`backendStep`'s delete is `.applied (commitLog log (delChanges …))`);
+  the context error is refuted only by txn's post (`nd = false`), after the close. Reach: `txn.delAUW`, `txn.DeleteRange.spec`:
+  no axiom. Options: **(D1)** (recommended) `txn/ApiVocab.lean`: `txn.delAUW (γ) (w) (o) (I) (P Q) (R)` → `txn.delAUW (γ) (w)
+  (nd : Bool) (o) (I) (P Q) (R)`, its `∀ ok : Bool, lease.winWit … -∗ Q -∗ txn.commitAU …` → `∀ ok : Bool, ⌜ok = false → nd =
+  false⌝ -∗ lease.winWit … -∗ Q -∗ txn.commitAU …`; `txn.DeleteRange.spec`'s `txn.delAUW γ w o I P Q R` → `txn.delAUW γ w nd o I
+  P Q R` (`txn.delAU` likewise); txn's proof gives the fact from its error arm. **(D2)** a weaker (α) that leaves the empty
+  context-error commit unclosed at the server: Finding 5 again.
 - **Spec files.** (a) changed none. (b) adds the binder `Ch` to the apply Spec files (previous entry), no other text.
 - **Decision.** coordinator-E #84, round 2: (a) and (b). Status (2026-12-08, `d6-r2/2026-12-08` @ `7a6378068b`): (a)
   built and green; (b), P1's threading, `stq` ⅛, part 1 and gap (ii) not built: they are one green step (§13.12.13),
   whose closes need E's ruling on Finding 5. Fingerprints unchanged (311/0/63; `/shared/tmp/coord-03/fp-r2-before.txt`,
-  `fp-r2-after.txt`).
+  `fp-r2-after.txt`). Round (B) (2026-12-08, `42d68bfb08`): E ruled (α); B1 (P1 + (b) + (α) at `KChan.triv`) stopped before Lean on Findings 6 and 7 (`notes/etcd-dist-d6.md` §13.14); fingerprints unchanged (`/shared/tmp/coord-03/fp-B1-before.txt`).
 ## 2026-12-08 — d6 (C): the lease's `pf` floor interface (4b) (branch `d6-C/2026-12-08`; coordinator-E #84 7518699000)
 
 - **Spec.** No Spec file. Lean-first definitions of dist/crash and etcdserver: `SrvKN` (`SrvKeep.lean`), `srvKPayEq`
