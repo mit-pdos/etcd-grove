@@ -173,6 +173,69 @@ theorem nearW_cross_swapAdj {f : E → Int} {d : Int} {a b : Nat} {l l' : List E
     nearW f (fun p q => p < a ∧ a ≤ q ∧ q < b) d l' :=
   nearW_swapAdj hsw hlt (fun p _ => by omega) (fun q _ => by omega) h
 
+/-! ## Undone blocks: `pdqsort`'s global invariant
+
+`undoneW U p q`: no interval of `U` (the ranges not yet sorted: `[lo, hi)` pairs, pairwise
+disjoint) holds both positions. `nearW f (undoneW U) d L` is `pdqsort`'s invariant: every pair
+but those inside one unsorted range is within `d`. **Any** swap of a strictly inverted adjacent
+pair keeps it (`nearW_undone_swapAdj`), inside a range, across a range's boundary, or in the sorted
+part: so `partialInsertionSort`'s shift loop may cross below its range (`notes/sort-gap-proof.md`). -/
+
+/-- No interval of `U` holds both `p` and `q`. -/
+def undoneW (U : List (Nat × Nat)) (p q : Nat) : Prop :=
+  ∀ I ∈ U, ¬ (I.1 ≤ p ∧ q < I.2)
+
+/-- The intervals of `U` are pairwise disjoint. -/
+def UDisjoint (U : List (Nat × Nat)) : Prop :=
+  ∀ I ∈ U, ∀ J ∈ U, ∀ k, I.1 ≤ k → k < I.2 → J.1 ≤ k → k < J.2 → I = J
+
+/-- **The swap lemma for undone blocks.** -/
+theorem nearW_undone_swapAdj {f : E → Int} {U : List (Nat × Nat)} {d : Int} {l l' : List E}
+    {k : Nat} {x y : E} (hU : UDisjoint U) (hsw : IsSwapAdj l l' k x y) (hlt : f y < f x)
+    (hd : 0 ≤ d) (h : nearW f (undoneW U) d l) : nearW f (undoneW U) d l' := by
+  by_cases hin : ∃ I ∈ U, I.1 ≤ k ∧ k + 1 < I.2
+  · obtain ⟨I, hI, hI1, hI2⟩ := hin
+    refine nearW_swapAdj hsw hlt (fun p hp => ⟨fun hw J hJ hc => ?_, fun hw J hJ hc => ?_⟩)
+      (fun q hq => ⟨fun hw J hJ hc => ?_, fun hw J hJ hc => ?_⟩) h
+    · exact hw J hJ ⟨hc.1, by omega⟩
+    · have := hU I hI J hJ k hI1 (by omega) (by omega) (by omega)
+      subst this
+      exact hw I hI ⟨hc.1, hI2⟩
+    · have := hU I hI J hJ (k + 1) (by omega) hI2 (by omega) (by omega)
+      subst this
+      exact hw I hI ⟨hI1, hc.2⟩
+    · exact hw J hJ ⟨by omega, hc.2⟩
+  · have hno : ∀ p q, p ≤ k → k + 1 ≤ q → undoneW U p q := by
+      intro p q hp hq J hJ hc
+      exact hin ⟨J, hJ, by omega, by omega⟩
+    obtain ⟨hx, hy, hx', hy', hrest⟩ := hsw
+    intro p q a b hpq hw ha hb
+    by_cases hpk : p = k
+    · subst hpk
+      rw [hx'] at ha; cases ha
+      by_cases hqk : q = p + 1
+      · subst hqk; rw [hy'] at hb; cases hb; omega
+      · rw [hrest q (by omega) hqk] at hb
+        have := h p q x b (by omega) (hno p q (by omega) (by omega)) hx hb
+        omega
+    by_cases hpk1 : p = k + 1
+    · subst hpk1
+      rw [hy'] at ha; cases ha
+      rw [hrest q (by omega) (by omega)] at hb
+      exact h k q x b (by omega) (hno k q (by omega) (by omega)) hx hb
+    rw [hrest p hpk hpk1] at ha
+    by_cases hqk : q = k
+    · subst hqk
+      rw [hx'] at hb; cases hb
+      exact h p (q + 1) a y (by omega) (hno p (q + 1) (by omega) (by omega)) ha hy
+    by_cases hqk1 : q = k + 1
+    · subst hqk1
+      rw [hy'] at hb; cases hb
+      have := h p (k + 1) a y (by omega) (hno p (k + 1) (by omega) (by omega)) ha hy
+      omega
+    rw [hrest q hqk hqk1] at hb
+    exact h p q a b hpq hw ha hb
+
 /-! ## `insertionSort`'s inner loop
 
 `for j := i; j > a && data.Less(j, j-1); j-- { data.Swap(j, j-1) }`, inserting `z` (at `j`) into
