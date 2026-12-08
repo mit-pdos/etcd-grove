@@ -327,6 +327,51 @@ theorem CohEx.ins {V : Hist} {Γn : GMap (Ino × NameSet) NamesH} {j : Ino} {U :
       exact hc.udir b0 (hNU b0 hb0)
     · exact hc.dirs _ _ _ hl1
 
+/-- (hNS H7, N2 B2) A claim's history restricted to names `M` gives each name of `M` the entry it had
+after a crash keeping `K`. -/
+theorem NamesH.valAfter_restrict (h : NamesH) (j : Ino) (M : NameSet) (K : Nat → Prop) (b : GoString)
+    (hb : M.Mem b) : (h.restrict j M).valAfter j K b = h.valAfter j K b := by
+  classical
+  have hf : (h.ents.filter (fun xe => decide (∃ b, M.Mem b ∧ xe.2.1.op.Writes j b))).filter
+        (fun xe => decide (K xe.1 ∧ xe.2.1.op.Writes j b)) =
+      h.ents.filter (fun xe => decide (K xe.1 ∧ xe.2.1.op.Writes j b)) := by
+    rw [List.filter_filter]
+    apply List.filter_congr
+    intro xe _
+    by_cases hk : K xe.1 ∧ xe.2.1.op.Writes j b
+    · simp only [hk, decide_true, Bool.true_and]
+      exact decide_eq_true ⟨b, hb, hk.2⟩
+    · simp [hk]
+  unfold NamesH.valAfter NamesH.restrict
+  simp only [List.filter_map]
+  have hc : (fun xe : Nat × LogEntry × Ents => decide (K xe.1 ∧ xe.2.1.op.Writes j b)) ∘
+      (fun xe : Nat × LogEntry × Ents => (xe.1, xe.2.1, restrictN M xe.2.2)) =
+      (fun xe => decide (K xe.1 ∧ xe.2.1.op.Writes j b)) := rfl
+  rw [hc, hf, List.getLast?_map]
+  cases (h.ents.filter (fun xe => decide (K xe.1 ∧ xe.2.1.op.Writes j b))).getLast? with
+  | none => exact restrictN_lookup M h.boot b hb
+  | some xe => exact restrictN_lookup M xe.2.2 b hb
+
+/-- (hNS H7, N2 B2) Every entry of a restricted history is, by index and entry, one of the history's. -/
+theorem NamesH.restrict_ents_idx {h : NamesH} {j : Ino} {M : NameSet} {xe : Nat × LogEntry × Ents}
+    (hx : xe ∈ (h.restrict j M).ents) : ∃ E, (xe.1, xe.2.1, E) ∈ h.ents := by
+  unfold NamesH.restrict at hx
+  obtain ⟨xe', hm, rfl⟩ := List.mem_map.1 hx
+  exact ⟨xe'.2.2, (List.mem_filter.1 hm).1⟩
+
+/-- Every entry of a claim's history writes one of its names. -/
+theorem namesOf_ents_writes (V : Hist) (j : Ino) (N : NameSet) :
+    ∀ xe ∈ (namesOf V j N).ents, ∃ b, N.Mem b ∧ xe.2.1.op.Writes j b := by
+  classical
+  intro xe hx
+  rw [namesOf_ents] at hx
+  obtain ⟨y, hy, rfl⟩ := List.mem_map.1 hx
+  have hy2 := (List.mem_filter.1 hy).2
+  simp only [decide_eq_true_eq] at hy2
+  obtain ⟨e, he, hw⟩ := hy2
+  simp only [he, Option.getD_some]
+  exact hw
+
 /-! ## The laws -/
 
 section laws
@@ -482,6 +527,27 @@ theorem osNames_merge' (R : Roots) (j : Ino) (N N' N'' : NameSet) (h h' : NamesH
   refine ⟨?_, ?_, namesOf_next_union Vs j N N' N'' hN⟩
   · rw [namesOf_restrict Vs j N'' N (fun b hb => (hN b).2 (Or.inl hb)), namesOf_restrict_self]
   · rw [namesOf_restrict Vs j N'' N' (fun b hb => (hN b).2 (Or.inr hb)), namesOf_restrict_self]
+
+/-- (hNS H7, N2 B2) A claim's history is its own restriction, and every entry of it writes one of
+its names. -/
+theorem osNames_hist' (R : Roots) (j : Ino) (N : NameSet) (dq : DFrac) (h : NamesH)
+    (hE : ↑osShN ⊆ E) :
+    osSharedInv (L := L) R -∗ osNames (L := L) j N dq h ={E}=∗
+      osNames (L := L) j N dq h ∗
+        ⌜h.restrict j N = h ∧ ∀ xe ∈ h.ents, ∃ b, N.Mem b ∧ xe.2.1.op.Writes j b⌝ := by
+  unfold osSharedInv
+  iintro #Hsi H
+  imod inv_acc hE $$ Hsi with ⟨Hi, Hclose⟩
+  icases Hi with >Hi
+  icases Hi with ⟨%Vs, %Γn, Hs, HAn, %hcoh, Halen, HAlog⟩
+  icases osNames_auth L hcoh.2 _ _ _ _ $$ HAn H with %hh
+  imod Hclose $$ [Hs HAn Halen HAlog] with -
+  · inext; iexists Vs, Γn; iframe; ipureintro; exact hcoh
+  imodintro
+  iframe H
+  ipureintro
+  subst hh
+  exact ⟨namesOf_restrict_self Vs j N, namesOf_ents_writes Vs j N⟩
 
 theorem osNames_rekey' (R : Roots) (j : Ino) (N N' : NameSet) (h : NamesH) (hN : N.Same N')
     (hE : ↑osShN ⊆ E) :
