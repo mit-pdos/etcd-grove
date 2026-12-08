@@ -45,13 +45,18 @@ This note adds the ghost state that proves them. Go line numbers are at the fork
 - So the proof works on exact integers, with no float error term: `q − gap ≤ delay ≤ q − gap + 1`. The floor's
   lemmas (`LessorTime.lean`) take the two sides as hypotheses (`lo`, `hi`; under (c) `lo = 0`, `hi = 1`),
   which keeps them agnostic of B1's form, and need `1e9·e/t`'s step of the rate term: `S ≤ A` past the target
-  (`rate_ge`) and `lo + hi ≤ A_l − A_p` (`rate_step`, which needs `t ≤ 10^9`).
+  (`rate_ge`) and `lo + hi ≤ A_l − A_p` (`rate_step`, which needs `t ≤ 10^9`; here `t = 750`).
 - Nothing about rounding is in `Promote.spec`'s pre [M4]: under (c) there is no such fact; it is arithmetic
   inside `Promote.wp_proof`.
-- The configuration the floor needs is pinned in `lessorCfg` [M5]: `2 ≤ leaseRevokeRate ≤ 10^9` (etcd always
-  uses 1000, `srv:358`, `ls:227-229`), so `1 ≤ target ≤ 7.5·10^8`; and `promoteDelay`'s range needs
-  `expires ≤ 9.22·10^9`: `Promote.spec`'s `receiptBound GF ≤ 2^62` becomes `≤ 2^33` (the lease map's size;
-  to check against the adequacy's constant).
+- The rate is pinned in `lessorCfg` [M5; coordinator-E 7511900390]: `leaseRevokeRate = 1000`, so `target =
+  750`. This is fixed by the code, not assumed: etcd's only `NewLessor` call (`srv:358`) passes a `LessorConfig`
+  without the field, and `newLessor` takes `defaultLeaseRevokeRate = 1000` for 0 (`ls:227-229`).
+- `promoteDelay`'s range at `target = 750` needs `expires/750 ≤ 9.22·10^9`, i.e. fewer than about `6.9·10^12`
+  leases: `Promote.spec`'s `receiptBound GF ≤ 2^62` becomes `≤ 2^42` (the lease map's size is below
+  `receiptBound`, `preceipt_lt`). **This does not fit the adequacy's constant** (§6, point 7): etcd-dist fixes
+  `receiptBound ≤ etcdSteps = 2^48` (`examples/etcd/dist/TopLevelDefs.lean:319`), and the server's proofs
+  instantiate `ReceiptBoundLe GF (2^48)` (`NewServer.lean:1012`, `etcdserver/Results.lean:655`, `:727`).
+  Pending a ruling.
 - The fork change goes in `etc/goose.py`'s fork list, with the pile-up row re-run (§5).
 
 **The size** is above (top of the note). **Specs above the lease package that change** (they need
@@ -214,7 +219,9 @@ obligation [L3].
 `ttl`. The history is per id, not per `*Lease` (Recover makes new objects). **`lessorRdInv`** gains
 `inv lessorTimeN (lessorTimeInv γl)` through `LessorRdNames`.
 
-**`lessorCfg`** [M5] gains `⌜2 ≤ sint.Z rr ≤ 10^9⌝` (in place of `0 < sint.Z rr`).
+**`lessorCfg`** [M5] gains `⌜sint.Z rr = 1000⌝` (in place of `0 < sint.Z rr`); its docstring says the rate is
+fixed by the code (`srv:358` passes none, `ls:227-229` defaults it to 1000), not by an assumption. (Changed in
+step 4's one fingerprint round, not before.)
 
 **L1, leases without a monotonic reading** [review L1]. `Time.Add` strips the monotonic reading on overflow
 (`ttl` near `MaxLeaseTTL`, 9·10^18 ns, plus a monotonic value above about 2.2·10^17 ns): such a lease's
@@ -369,7 +376,7 @@ fact about rounding [M4]:
 ```
 before:  ∀ lp γl d, {{ … ∗ levelTok lessorLvl ∗ ⌜threadBound⌝ ∗ ⌜receiptBound GF ≤ 2^62⌝ }} … {{ levelTok lessorLvl }}
 after:   ∀ lp γl d (ε n : Nat) (L : List w64) (PQ : Nat → w64 → IProp GF),
-         {{ … ∗ levelTok lessorLvl ∗ ⌜threadBound⌝ ∗ ⌜receiptBound GF ≤ 2^33⌝ ∗ ⌜ε < n⌝ ∗
+         {{ … ∗ levelTok lessorLvl ∗ ⌜threadBound⌝ ∗ ⌜receiptBound GF ≤ 2^42⌝ ∗ ⌜ε < n⌝ ∗
             epochHalf γl ε ∗ leaseLiveList γl L ∗ ([∗list] id ∈ L, □ lessorWp γl id n) ∗ □ lessorW γl L n ∗
             Clock.readAU clockMinReading PQ }} …
          {{ levelTok lessorLvl ∗ epochHalf γl n ∗ leaseLiveList γl L ∗
@@ -383,7 +390,8 @@ after:   ∀ lp γl d (ε n : Nat) (L : List w64) (PQ : Nat → w64 → IProp GF
 - `PQ` runs at the first lease's `refresh` clock read (`ls:529`). The server creates `promoRecK` there.
 - `Promote` appends one `.promote` entry per lease, its final expiry, before it releases the lock (the pile-up
   loop's intermediate values are seen by nobody). L1 by §2.2's floor.
-- `receiptBound GF ≤ 2^33`: `promoteDelay`'s range (`expires ≤ 9.22·10^9` with `target ≥ 1`, §0).
+- `receiptBound GF ≤ 2^42`: `promoteDelay`'s range at `target = 750` (§0; it does not fit etcd-dist's `2^48`,
+  §6 point 7).
 
 **`lessor.Demote.spec`:**
 
@@ -468,7 +476,7 @@ That is `notes/sort-gapless.md` §2, in Lean.
 - **case 1** (`nextWindow = base + 1s`, `k > target`): `A ≥ 1e9` (`rate_ge`), so `delay ≥ 0` and
   `t + delay ≥ s` (`pile_floor_case1`, `lo = 0`);
 - **case 2** (`nextWindow = base + delay_p`, `ls:567`): needs the **upper** bound on `delay_p` (`hi = 1`) and
-  `A_l − A_p ≥ 1` (`rate_step`: `target ≤ 10^9`, from `lessorCfg` [M5]); with `t ≥ u_p`, `T1 ≤ τ_b`, `s ≤ T0` and
+  `A_l − A_p ≥ 1` (`rate_step`: `target = 750 ≤ 10^9`, from `lessorCfg` [M5]); with `t ≥ u_p`, `T1 ≤ τ_b`, `s ≤ T0` and
   near-sortedness `e_b − e_p ≤ T1 − T0` (`b` precedes `p` in `l'`): `t + delay_l ≥ s` (`pile_floor_case2`);
 - `rem − base` does not overflow: both are of monotonic expiries below `2^62 + ttl` and `rem ≤ nextWindow`.
 
@@ -485,7 +493,7 @@ never pile-refreshed before it is read.
 | Spec / def | Change |
 |---|---|
 | `lessorOk` (`InvApplier.lean:711`) | the `Promote`, `Demote`, `Grant`, `Revoke`, `Recover`, `Checkpoint` triples take §2.1's new pre/posts at the lessor's names; it adds `lessorTimePins γl W Wp Wg` at the server's `W Wp Wg` |
-| `lessorCfg` (`InvLessor.lean:1550`) | `2 ≤ rr ≤ 10^9` [M5] |
+| `lessorCfg` (`InvLessor.lean:1550`) | `rr = 1000`, fixed by the code (`srv:358`, `ls:227-229`) [M5] |
 | `EtcdServer.leaseRenewAsPrimary.spec` | `+ (oτ0 : Option Nat) ∗ realTimeLbO oτ0 ∗ inv promiseN (promiseInvK γk) ∗ inv promoN (promoInvK γk)`; success `+ ∀ τ0, ⌜oτ0 = some τ0⌝ -∗ ∃ e, validUntilUnderK γk id e (promiseUntil τ0 ttl)` |
 | `EtcdServer.waitLeaseAckWindow.spec` | `+ realTimeLbO oτ0`; nil arm `+ ∃ τc, stampOkK γk claim τc ∗ (∀ τ0, ⌜oτ0 = some τ0⌝ -∗ ⌜τ0 ≤ τc + D/(1+ρ)⌝)`, with δ from `bootCfgOk` |
 | `EtcdServer.leaseFreshRead.spec` | post `+ ∃ τc i S, monoListIdxOwn γk.lt.rg i (τc, S) ∗ Clock.bootReading (t.mono, τc) ∗ (⌜err = nil⌝ -∗ ∀ c ∈ S, ∃ P, record c's prefix P ∗ P ⊑ the served applied prefix)` (§6, adopted: over the committed log the records store) |
@@ -663,8 +671,16 @@ Open:
    `Remaining` (near-order with mixed keys: to check against `sort-gapless.md`), or a clock-model bound that
    excludes it (a trust change: the user's ruling). Decided at `Promote`'s floor step.
 6. **B1 = (c)**: Upamanyu's confirmation (the coordinator's assumption here); the fork's `25bfbf4` is the pin.
-7. **`receiptBound ≤ 2^33`** in `Promote.spec` (§0): to check against the adequacy's constant; the alternative is
-   to pin `rr = 1000` exactly, which allows `2^42`.
+7. **`receiptBound ≤ 2^42`** in `Promote.spec` (coordinator-E 7511900390, with `rr = 1000`): **it does not fit.**
+   The cap is etcd-dist's step bound `etcdSteps = 2^48` (`examples/etcd/dist/TopLevelDefs.lean:319`, from
+   three lifetime counters: `idutil`'s 48-bit suffix, mvcc's changes, auth's fuel), through which the server's
+   proofs hold only `ReceiptBoundLe GF (2^48)` (`NewServer.lean:1012`, `NewServerR.lean:1132`,
+   `etcdserver/Results.lean:655`, `:727`). Between `6.9·10^12` and `2^48 ≈ 2.8·10^14` leases, `promoteDelay`'s
+   `Second·(e/t)` overflows and the floor is unprovable. Options: (i) lower `etcdSteps` to `2^42` (every etcd
+   statement then covers shorter executions); (ii) a lease-count bound where the count is owned (the lessor's
+   map, or `kvGrantIds`: a grant budget of `2^42` taken from the step receipts, which the grant pays for); (iii)
+   the fork's `promoteDelay` saturating (or the pile-up skipped) past the range, a Go change. Recommended: (ii),
+   which shrinks nothing.
 
 ## 7. Drafted ledger entries (one per lease-package spec; to be added to `notes/specs-only/ledger.md` with the code)
 
@@ -679,7 +695,7 @@ Spec / Defect / Change / Who loses what / Decision.
     pre's `realTimeLbO none` is `True`.
 - **`lessor.Promote.spec`: the epoch, the first reading's update, the payload.**
   - Defect: no epoch, no floor, no record. The handover bound (iii) and L1 are unprovable.
-  - Change: §2.1, and the `wp_gapLess` sort (§2.2); `receiptBound ≤ 2^33`.
+  - Change: §2.1, and the `wp_gapLess` sort (§2.2); `receiptBound ≤ 2^42` (or §6 point 7's replacement).
   - Who loses: the caller supplies the epoch half, `n > ε`, `W`/`Wp` of its prefix and `n`'s owner
     (`leasePromote`, the apply thread).
 - **`lessor.Demote.spec`: `epochEnded`.**
@@ -700,7 +716,8 @@ Spec / Defect / Change / Who loses what / Decision.
   - Defect: the seal and the sort's `Less` premise need the monotonic reading.
   - Change: §2.1, §2.2.
 - **`NewLessor.spec`: the time names, the saved predicates, `epochEnded γl 0`.** Change: §2.1.
-- **`lessorCfg`: `2 ≤ leaseRevokeRate ≤ 10^9`** [M5]. Who loses: nobody etcd builds (it uses 1000).
+- **`lessorCfg`: `leaseRevokeRate = 1000`** [M5]. Who loses: nobody etcd builds (`srv:358` sets no rate,
+  `ls:227-229` defaults it to 1000).
 - **B1 = (c):** a fork entry, `Promote`'s `rateDelay` as `promoteDelay` in integers (lease-fix10, `25bfbf4`),
   with the table's pile-up row re-run.
 
