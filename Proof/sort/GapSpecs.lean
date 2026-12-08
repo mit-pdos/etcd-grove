@@ -121,6 +121,21 @@ abbrev sort.partialInsertionSort.gapSpec : Prop :=
         nearW key (undoneW ((sint.nat a, sint.nat b) :: U)) (t1 - T0) l' ∧
         (bl = true → nearOn key (t1 - T0) (sint.nat a) (sint.nat b) l')⌝ }}
 
+/-- `pdqsort(data, a, b, limit)` with a clock-reading `Less`, **global**: from the invariant with
+`[a, b)` one of the unsorted ranges (`(a, b) :: U`, `U`'s ranges disjoint and apart from it), the
+invariant at `t1` with `[a, b)` sorted (`U` left). -/
+abbrev sort.pdqsort.gapSpec : Prop :=
+  ∀ (E : Type) (x : GoInterfaceOk) (R : List E → IProp GF) (clk : Int → IProp GF)
+    (key : E → Int) (l : List E) (a b limit : w64) (U : List (Nat × Nat)) (t0 T0 : Int),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.sort ∗ sorterGap x R clk key ∗ R l ∗ clk t0 ∗
+      ⌜0 ≤ sint.Z a ∧ sint.Z a ≤ sint.Z b ∧ sint.Z b ≤ l.length ∧ l.length ≤ 2 ^ 62 ∧
+        T0 ≤ t0 ∧ UDisjoint U ∧ USep (sint.nat a) (sint.nat b) U ∧
+        nearW key (undoneW ((sint.nat a, sint.nat b) :: U)) (t0 - T0) l⌝ }}
+    (App (App (App (App (Val (@! sort.pdqsort)) (Val #(GoInterface.ok x))) (Val #a)) (Val #b))
+      (Val #limit))
+  {{ (l' : List E) (t1 : Int), RET #(); R l' ∗ clk t1 ∗
+      ⌜t0 ≤ t1 ∧ l.Perm l' ∧ nearW key (undoneW U) (t1 - T0) l'⌝ }}
+
 /-- `siftDown(data, lo, hi, first)` with a clock-reading `Less`: from a heap within `t0 − T` on
 `[lo, hi)` (offsets from `first`) but for the root `lo`, a heap within `t1 − T` (`T`: the caller's
 base, `≤ t0`), permuting `[first+lo, first+hi)`. -/

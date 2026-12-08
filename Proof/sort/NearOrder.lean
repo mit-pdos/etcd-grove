@@ -763,6 +763,107 @@ theorem nearOn_swap_outside {f : E → Int} {D : Int} {a c k : Nat} {L L' : List
   rw [hrest q (by omega) (by omega)] at hv
   exact h p q u v hpq hw hu hv
 
+/-! ## `pdqsort`'s loop: the current range apart from `U` -/
+
+/-- No range of `U` meets `[a, b)`. -/
+def USep (a b : Nat) (U : List (Nat × Nat)) : Prop :=
+  ∀ J ∈ U, ∀ k, a ≤ k → k < b → J.1 ≤ k → k < J.2 → False
+
+theorem UDisjoint_cons {a b : Nat} {U : List (Nat × Nat)} (hU : UDisjoint U) (hs : USep a b U) :
+    UDisjoint ((a, b) :: U) := by
+  intro I hI J hJ k h1 h2 h3 h4
+  rcases List.mem_cons.mp hI with rfl | hI <;> rcases List.mem_cons.mp hJ with rfl | hJ
+  · rfl
+  · exact (hs J hJ k h1 h2 h3 h4).elim
+  · exact (hs I hI k h3 h4 h1 h2).elim
+  · exact hU I hI J hJ k h1 h2 h3 h4
+
+theorem USep_sub {a b a' b' : Nat} {U : List (Nat × Nat)} (hs : USep a b U) (ha : a ≤ a')
+    (hb : b' ≤ b) : USep a' b' U :=
+  fun J hJ k h1 h2 h3 h4 => hs J hJ k (by omega) (by omega) h3 h4
+
+theorem USep_cons {a b c d : Nat} {U : List (Nat × Nat)} (hs : USep a b U) (hcd : b ≤ c ∨ d ≤ a) :
+    USep a b ((c, d) :: U) := by
+  intro J hJ k h1 h2 h3 h4
+  rcases List.mem_cons.mp hJ with rfl | hJ
+  · simp at h3 h4; omega
+  · exact hs J hJ k h1 h2 h3 h4
+
+theorem nearW_undone_comm {f : E → Int} {I J : Nat × Nat} {U : List (Nat × Nat)} {d : Int}
+    {l : List E} (h : nearW f (undoneW (I :: J :: U)) d l) :
+    nearW f (undoneW (J :: I :: U)) d l :=
+  nearW_mono h (fun _ _ _ hw K hK => hw K (by
+    rcases List.mem_cons.mp hK with rfl | hK
+    · simp
+    rcases List.mem_cons.mp hK with rfl | hK
+    · simp
+    · simp [hK])) (Int.le_refl _)
+
+/-- `pdqsort`'s `partitionEqual` step: `Less(a-1, pivot)` answered `false` (`P` within `g` below
+`w = L[a-1]`), then `partitionEqual` (`[a, mid)` within `e` above `P`, `[mid, b)` above it):
+`[a, mid)` is done. The pairs inside it go through `w`, which the global invariant puts within
+`D` below all of `[a, b)`: `D + g + e`, the slack of disjoint stretches of the clock. -/
+theorem nearW_undone_peq {f : E → Int} {U : List (Nat × Nat)} {D g e : Int} {a b mid : Nat}
+    {L L' : List E} {w P : E} (hU : UDisjoint U) (hs : USep (a + 1) b U) (hD : 0 ≤ D)
+    (hg : 0 ≤ g) (he : 0 ≤ e)
+    (h : nearW f (undoneW ((a + 1, b) :: U)) D L) (hw : L[a]? = some w)
+    (hPw : f P ≤ f w + g) (hsw : SwapsOn (a + 1) b L L')
+    (_hm1 : a + 1 ≤ mid) (_hm2 : mid ≤ b)
+    (hle : ∀ q z, a + 1 ≤ q → q < mid → L'[q]? = some z → f z ≤ f P + e)
+    (hgt : ∀ q z, mid ≤ q → q < b → L'[q]? = some z → f P < f z) :
+    nearW f (undoneW ((mid, b) :: U)) (D + g + e) L' := by
+  have hU' := UDisjoint_cons hU hs
+  have h' : nearW f (undoneW ((a + 1, b) :: U)) (D + g + e) L' :=
+    nearW_undone_swapsOn hU' (by simp) hsw (nearW_undone_mono h (by omega))
+  have hlow : ∀ q z, a + 1 ≤ q → q < b → L'[q]? = some z → f w ≤ f z + D := by
+    refine hsw.forall (P := fun z => f w ≤ f z + D) (fun q z h1 h2 hz => ?_)
+    refine h a q w z (by omega) ?_ hw hz
+    intro I hI hc
+    rcases List.mem_cons.mp hI with rfl | hI
+    · simp at hc; omega
+    · exact hs I hI q h1 h2 (by omega) hc.2
+  intro p q x y hpq hW hx hy
+  by_cases hin : a + 1 ≤ p ∧ q < b
+  · by_cases hpm : p < mid
+    · have h1 := hle p x hin.1 hpm hx
+      by_cases hqm : q < mid
+      · have h2 := hlow q y (by omega) hin.2 hy
+        omega
+      · have h2 := hgt q y (by omega) hin.2 hy
+        omega
+    · exact absurd ⟨by omega, hin.2⟩ (hW (mid, b) (by simp))
+  · refine h' p q x y hpq ?_ hx hy
+    intro I hI
+    rcases List.mem_cons.mp hI with rfl | hI
+    · exact hin
+    · exact hW I (by simp [hI])
+
+/-- An order-free helper on the current range, the clock from `t` to `t1`. -/
+theorem pdq_range {f : E → Int} {U : List (Nat × Nat)} {a b : Nat} {L L' : List E}
+    {T0 t t1 : Int} (hU : UDisjoint U) (hs : USep a b U)
+    (h : nearW f (undoneW ((a, b) :: U)) (t - T0) L) (hsw : SwapsOn a b L L') (ht : t ≤ t1) :
+    nearW f (undoneW ((a, b) :: U)) (t1 - T0) L' :=
+  nearW_undone_swapsOn (UDisjoint_cons hU hs) (by simp) hsw (nearW_undone_mono h (by omega))
+
+/-- `insertionSort` or `heapSort` on the current range: it is done. -/
+theorem pdq_done {f : E → Int} {U : List (Nat × Nat)} {a b : Nat} {L L' : List E}
+    {T0 t t1 : Int} (hU : UDisjoint U) (hs : USep a b U) (hT : T0 ≤ t)
+    (h : nearW f (undoneW ((a, b) :: U)) (t - T0) L) (hsw : SwapsOn a b L L') (ht : t ≤ t1)
+    (hn : nearOn f (t1 - t) a b L') : nearW f (undoneW U) (t1 - T0) L' :=
+  nearW_undone_done (pdq_range hU hs h hsw ht) (nearOn_mono hn (Nat.le_refl _) (Nat.le_refl _)
+    (by omega))
+
+/-- `partition` on the current range: it splits around the pivot. -/
+theorem pdq_split {f : E → Int} {U : List (Nat × Nat)} {a b mid : Nat} {L L' : List E} {P : E}
+    {T0 t t1 : Int} (hU : UDisjoint U) (hs : USep a b U) (hT : T0 ≤ t)
+    (h : nearW f (undoneW ((a, b) :: U)) (t - T0) L) (hsw : SwapsOn a b L L') (ht : t ≤ t1)
+    (hm1 : a ≤ mid) (hm2 : mid < b) (hP : L'[mid]? = some P)
+    (hlt : ∀ q z, a ≤ q → q < mid → L'[q]? = some z → f z < f P)
+    (hge : ∀ q z, mid < q → q < b → L'[q]? = some z → f P ≤ f z + (t1 - t)) :
+    nearW f (undoneW ((a, mid) :: (mid + 1, b) :: U)) (t1 - T0) L' :=
+  nearW_undone_split (by omega) (pdq_range hU hs h hsw ht) hm1 hm2 hP hlt
+    (fun q z h1 h2 hz => by have := hge q z h1 h2 hz; omega)
+
 /-- `partialInsertionSort`'s global state at clock `t`: permuted inside `[0, b)`, `pdqsort`'s
 invariant within `t − T0`. -/
 def pisG (f : E → Int) (U : List (Nat × Nat)) (a b : Nat) (l : List E) (T0 t0 t : Int)
