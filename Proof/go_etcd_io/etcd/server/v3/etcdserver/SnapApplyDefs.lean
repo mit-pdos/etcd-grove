@@ -66,6 +66,7 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames}
 
 theorem kbP_mk (d : mvcc.KBReal) (a : backend.BNames) (b : Loc) (g : GName) :
     ({ d with γB := a, be := b, gx := g, cm := false } : mvcc.KBReal).P = d.P := rfl
@@ -167,7 +168,7 @@ theorem srvKVInvsM_winTie (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
 /-- **An applier's options' builders** (`apply.envAus`, `backendOptsOk`'s): what the new applier's
 options need of the store, which the old applier's give (R4, 2026-11-07). -/
 theorem applierFor_envAus (ua : GoInterface) (E : apply.AEnv GF) :
-    apply.applierFor ua E apply.KChan.triv ⊢ apply.envAus E apply.KChan.triv := by
+    apply.applierFor ua E (srvApi.srvChan γA lw) ⊢ apply.envAus E Ch := by
   iintro #H
   iunfold apply.applierFor at H
   icases H with ⟨%p, %opts, -, #H⟩
@@ -258,7 +259,7 @@ def snapWalkPost (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci : Loc) (E :
     (∃ rd : GoFunc, lease.rdOwn (mvccLeases E.γ) rd ∗ mvcc.api.mvccDeleter rd E.γ) ∗
     -- (R4, 2026-11-07) the store's builders, the old applier's (`applierFor_envAus`), for the new
     -- applier's options
-    apply.envAus E apply.KChan.triv ∗
+    apply.envAus E Ch ∗
     apply.bkRT d' ∗
     -- (2026-11-02, the backend-auth-split stage) the cluster's buckets idle, the others a part (the
     -- lease-expiry plan's S2–S4: the image's lease bucket kept; P6.2: the part by the auth mode)
@@ -284,8 +285,8 @@ def snapWalkPost (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci : Loc) (E :
     backend.bPath d'.γB.db bp ∗ backend.bFile d'.γB bp ∗ alarmBeOn al d'.be ∗
     -- (2026-11-01, J8a) the old KV's reader resource of the auth store (`NewUberApplier` takes none)
     E.RD ∗
-    (∀ E1 : apply.AEnv GF, apply.backendOptsOk E1 apply.KChan.triv opts' -∗
-      apply.uberIs E1 apply.KChan.triv up' opts' ∗ apply.uberOwn E1 apply.KChan.triv up' (apply.alarmChain E1.authOn false false)) ∗
+    (∀ E1 : apply.AEnv GF, apply.backendOptsOk E1 Ch opts' -∗
+      apply.uberIs E1 Ch up' opts' ∗ apply.uberOwn E1 Ch up' (apply.alarmChain E1.authOn false false)) ∗
     srvUberApplyAddr s ↦ (interface.mkOk apply.uberApplier.ty.PointerType #up' : GoInterface) ∗
     -- what is left of the old applier's: (P6.2, 2026-11-03) the auth row by the mode
     -- (`snapAuthRowM`: on, the new backend's at the image's state; until then the old one's
@@ -293,7 +294,7 @@ def snapWalkPost (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci : Loc) (E :
     revAuth E x.log ∗
     snapAuthRowM E.authMode s E ua ast γr A' d'
       (batchLockInv (γ.withPh (futPhys π0 d'.γB)) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P)) g ∗
-    RD0 ∗ apply.uberOwn E apply.KChan.triv up x.chain)
+    RD0 ∗ apply.uberOwn E Ch up x.chain)
     -- (the mvcc merge) `lean`'s post also held the watchable store's own closer's parts (`wsk`'s
     -- `stopc`, `mvcc.stopCloser`, `mvcc.wsWaiter`, from `restorePre_of_apply`): over the API the
     -- store's close right is `mvccOpen E.γ` above.
@@ -321,7 +322,7 @@ def srvSnapAppliedG (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci : Loc)
     epDiskSnapAddr ep ↦ sv.Metadata'.Index' ∗ epMemSnapAddr ep ↦ sv.Metadata'.Index' ∗
     epConfState ep cs' ∗ csOptA cs' DFrac.discard sv.Metadata'.ConfState' ∗
     applyThread γ' st' ∗ applyBackend γ' ci b' ∗ srvLgReader s ∗ srvBemuReaderAt s E.γbe E.γlv ∗
-    srvApplyKVM s E' ρ.wait x' (kvAuth γr.kv A') ∗ srvRestM E' γr A' ∗
+    srvApplyKVM s E' ρ.wait γ ρ.lw x' (kvAuth γr.kv A') ∗ srvRestM E' γr A' ∗
     -- (the mvcc merge) `lean`'s `srvKVCloserW s E'` was here: over the API the close right is the
     -- apply thread's `mvccOpen` (`srvApplyKVM`'s `cmpOwn`)
     srvStopChans γr.raft.raft.cl γ' d' ∗ backend.bOpen d'.γB (srvOpenQ E'.authMode) ∗

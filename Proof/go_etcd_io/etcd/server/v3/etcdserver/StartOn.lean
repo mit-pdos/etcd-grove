@@ -40,6 +40,7 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames}
 
 /-- **The apply thread's KV ghost state in the mode `on`** at the applied raft log `A` (`kvRun`'s,
 over `kvAppliedOn` from `srvAuthSt0`, at the auth state `st` the model reaches). -/
@@ -58,9 +59,9 @@ def applyBuiltOn (s : Loc) (γ : ApplyNames) (ci : Loc) (b : GoInterface) (E : a
     ciApplying ci a t ∗
     -- (keepfix (c)) the apply thread's mirror of the raft term field: 0 on a first start (`applyBuiltNAOn`'s)
     ciRaftTerm γ.ci (W64 0) ∗
-    srvLgReader s ∗ srvBemuReaderAt s E.γbe E.γlv ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvBeOwn s E ∗
-    (∃ ua : GoInterface, srvUberApplyAddr s ↦ ua ∗ srvUberBase s ua E ∗ apply.applierFor ua E apply.KChan.triv ∗
-      srvApplyKVW E ua x₀) ∗
+    srvLgReader s ∗ srvBemuReaderAt s E.γbe E.γlv ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvBeOwn s E lw ∗
+    (∃ ua : GoInterface, srvUberApplyAddr s ↦ ua ∗ srvUberBase s ua E ∗ apply.applierFor ua E (srvApi.srvChan γA lw) ∗
+      srvApplyKVW E Ch ua x₀) ∗
     revAuth E x₀.log ∗ srvAuthApplyResB s E srvAuthSt0 ∗
     -- (2026-11-04, the lease-expiry plan's step 2) the lessor's range deleter (`srvApplyKVOn`'s)
     (∃ rd : GoFunc, lease.rdOwn (mvcc.api.mvccLeases E.γ) rd ∗ mvcc.api.mvccDeleter rd E.γ) ∗
@@ -177,6 +178,7 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames}
 
 /-- **At the empty applied log the mode-off `kvRun` gives the mode-`on` one**: both models start
 at the start's log, the mode-`on` one at the auth state `srvAuthSt0`. -/

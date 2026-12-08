@@ -78,6 +78,7 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames}
 
 /-- **`isServer`'s fields but `w`** (persistent): `srvFieldsAt` without `s.w` (which `start` sets). -/
 def srvFieldsBuilt (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM : MetaCI → IProp GF)
@@ -235,8 +236,8 @@ def applyBuilt (s : Loc) (γ : ApplyNames) (ci : Loc) (b : GoInterface) (E : app
     ciApplying ci a t ∗
     -- (keepfix (c)) the apply thread's mirror of the raft term field: 0 on a first start (`applyBuiltNA`'s)
     ciRaftTerm γ.ci (W64 0) ∗
-    srvLgReader s ∗ srvBemuReaderAt s E.γbe E.γlv ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvBeOwn s E ∗
-    (∃ ua : GoInterface, srvUberApplyAddr s ↦ ua ∗ apply.applierFor ua E apply.KChan.triv ∗ srvApplyKVW E ua x₀) ∗
+    srvLgReader s ∗ srvBemuReaderAt s E.γbe E.γlv ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvBeOwn s E lw ∗
+    (∃ ua : GoInterface, srvUberApplyAddr s ↦ ua ∗ apply.applierFor ua E (srvApi.srvChan γA lw) ∗ srvApplyKVW E Ch ua x₀) ∗
     revAuth E x₀.log ∗ srvAuthApplyRes s E ∗
     -- (2026-11-04, the lease-expiry plan's step 2) the lessor's range deleter (`srvApplyKV`'s)
     (∃ rd : GoFunc, lease.rdOwn (mvcc.api.mvccLeases E.γ) rd ∗ mvcc.api.mvccDeleter rd E.γ) ∗
@@ -408,6 +409,7 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames}
 
 /-- **The readiness invariant, allocated pending** (auth-schema-fix S1 option A): a fresh cell,
 the invariant's half at `0`, the other half returned (`NewServer` hands it to `start`). -/

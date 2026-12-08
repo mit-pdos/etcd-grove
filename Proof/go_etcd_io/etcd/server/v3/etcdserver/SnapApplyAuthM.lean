@@ -117,6 +117,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames}
 
 /-- **The auth part of the apply thread's applier row, by the mode** (`srvApplyKVM`'s): off, the
 auth resource (`srvAuthApplyRes`); on, the base applier's auth layer (`srvUberBase`) and the auth
@@ -128,9 +129,9 @@ def kvAuthM (s : Loc) (E : apply.AEnv GF) (ua : GoInterface) (st : auth.AuthStat
 /-- **The applier row with its auth part named** (both directions). -/
 theorem srvApplyKVM_open (s : Loc) (E : apply.AEnv GF) (γw : GName)
     (x : apply.ApplyKV) (st : auth.AuthState) :
-    srvApplyKVM (GF := GF) s E γw x st ⊣⊢
-      iprop(∃ ua : GoInterface, srvUberApplyAddr s ↦ ua ∗ apply.applierFor ua E apply.KChan.triv ∗
-        srvApplyKVW E ua x ∗ srvBeOwn s E ∗ revAuth E x.log ∗ kvAuthM s E ua st ∗
+    srvApplyKVM (GF := GF) s E γw γA lw x st ⊣⊢
+      iprop(∃ ua : GoInterface, srvUberApplyAddr s ↦ ua ∗ apply.applierFor ua E (srvApi.srvChan γA lw) ∗
+        srvApplyKVW E Ch ua x ∗ srvBeOwn s E lw ∗ revAuth E x.log ∗ kvAuthM s E ua st ∗
         (∃ (w : GoInterface) (RD : IProp GF), srvWAddr s ↦□ w ∗
           waitOk w RD (fun ot id => waitRegdOpt γw id ot) (fun ot id => waitGoneOpt γw id ot) ∗ RD) ∗
         (∃ rd : GoFunc, lease.rdOwn (mvcc.api.mvccLeases E.γ) rd ∗ mvcc.api.mvccDeleter rd E.γ)) := by
@@ -173,6 +174,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames}
 
 /-- **The kept buckets are the cluster's and the rest resource's part** (`restSet`). -/
 theorem rbOwnIn_keep_split (M : auth.AuthMode) (γB : backend.BNames)

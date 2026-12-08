@@ -33,6 +33,7 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames}
 
 
 set_option maxRecDepth 100000 in
@@ -188,7 +189,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
        storage.isBackendHooks hk
          ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.cindex.consistentIndex.ty, #ci⟩ lgh ∗
        applyThread γ st ∗ applyBackend γ ci b ∗
-       srvApplyKVM s E ρ.wait x (kvAuth γr.kv A) ∗ E.RO r0 ∗
+       srvApplyKVM s E ρ.wait γ ρ.lw x (kvAuth γr.kv A) ∗ E.RO r0 ∗
        apply.ltHalf E L0 ∗ apply.everOwn E U ∗
        -- (in the monotone mode, every id of `U` live: `ever_live_modeM`)
        □ (⌜mono = true → ∀ u ∈ U, u ∈ L0⌝ -∗
@@ -504,7 +505,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   imod (haveI := HwOkF.1; haveI := HwOkF.2.1;
     srvApi.applyKV_free E _ (fun h => absurd h hns) wn ua x) $$ [HwTie HaKV] with HaKV
   · iframe HwTie HaKV
-  ihave HaKV : apply.applyKV E apply.KChan.triv ua x $$ [HaKV]
+  ihave HaKV : apply.applyKV E Ch ua x $$ [HaKV]
   · iExactEq HaKV; rw [hEw]
   iunfold apply.applyKV at HaKV
   icases HaKV with ⟨%up, %Hup, HuOwn, HkvOwn, HcO⟩
@@ -1224,8 +1225,8 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
     $$ [HbeA HnAl] as %ua' ⟨HbeA, HnAl, %up', %opts', %Hua', %Hopts', Hube⟩
   · iframe #; iframe HbeA HnAl
   ihave HnAl := alarmEmpty_beOn al d'.be $$ HnAl
-  ihave Hube : iprop(∀ E1 : apply.AEnv GF, apply.backendOptsOk E1 apply.KChan.triv opts' -∗
-      apply.uberIs E1 apply.KChan.triv up' opts' ∗ apply.uberOwn E1 apply.KChan.triv up' (apply.alarmChain E1.authOn false false))
+  ihave Hube : iprop(∀ E1 : apply.AEnv GF, apply.backendOptsOk E1 Ch opts' -∗
+      apply.uberIs E1 Ch up' opts' ∗ apply.uberOwn E1 Ch up' (apply.alarmChain E1.authOn false false))
       $$ [Hube]
   · iintro %E1 Hbo
     icases Hube $$ %E1 Hbo with ⟨Hu, %ns, %cr, %hz, Ho⟩

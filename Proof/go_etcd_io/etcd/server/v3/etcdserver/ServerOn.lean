@@ -58,6 +58,7 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames}
 
 /-- **The server's `E.C` in the auth mode `on`** (`srvC` with the mode's shapes). -/
 def srvCM (ρ : ReqNames) (E : apply.AEnv GF) (ai₀ c₀ : w64) (x₀ : apply.ApplyKV)
@@ -127,7 +128,7 @@ def applyBuiltNAOn (s : Loc) (γ : ApplyNames) (ci : Loc) (b : GoInterface) (E :
     -- (keepfix (c), R3) the apply thread's mirror of the raft term field: 0 on a first start
     ciRaftTerm γ.ci (W64 0) ∗
     srvLgReader s ∗ srvBemuReaderAt s E.γbe E.γlv ∗ mvcc.api.mvccReaders E.γ 1 ∗
-    srvBeOwn s E ∗ revAuth E x₀.log ∗ srvAuthApplyResB s E srvAuthSt0 ∗
+    srvBeOwn s E lw ∗ revAuth E x₀.log ∗ srvAuthApplyResB s E srvAuthSt0 ∗
     -- (2026-11-04, the lease-expiry plan's step 2) the lessor's range deleter (`mvcc.New`'s; the
     -- merge of `lean`, 2026-11-06: `lease.rdAt` restated over the API's deleter)
     (∃ rd : GoFunc, lease.rdOwn (mvcc.api.mvccLeases E.γ) rd ∗ mvcc.api.mvccDeleter rd E.γ) ∗
@@ -144,7 +145,7 @@ def applyBuiltNAM (s : Loc) (γ : ApplyNames) (ci : Loc) (b : GoInterface)
 (by definition), with the base applier's auth layer (`srvUberBase`) at `true`. -/
 def srvUberRowM (s : Loc) (E : apply.AEnv GF) (x₀ : apply.ApplyKV) : IProp GF :=
   iprop(∃ ua : GoInterface, srvUberApplyAddr s ↦ ua ∗ srvUberBase s ua E ∗
-      apply.applierFor ua E apply.KChan.triv ∗ srvApplyKVW E ua x₀)
+      apply.applierFor ua E (srvApi.srvChan γA lw) ∗ srvApplyKVW E Ch ua x₀)
 
 /-- **The built part in the auth mode `on`** (`srvBuilt` with `srvReqBuiltM`, `srvKVInvsU` and
 `srvCM`; the other rows `srvBuilt`'s). -/
@@ -238,12 +239,13 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
+variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames}
 
 /-- **`applyBuiltNAM` from the mode-`on` row** (E3c): the mode-`on` row is the mode-off one with
 the auth resource at its latest state, which the mode-off row forgets (`srvAuthApplyResAt_of_B`, `srvAuthApplyRes_of_At`). -/
 theorem srvUberRowM_of_On (s : Loc) (E : apply.AEnv GF) (x₀ : apply.ApplyKV) :
-    (∃ ua : GoInterface, srvUberApplyAddr s ↦ ua ∗ srvUberBase s ua E ∗ apply.applierFor ua E apply.KChan.triv ∗
-      srvApplyKVW E ua x₀) ⊢ srvUberRowM (GF := GF) s E x₀ := by
+    (∃ ua : GoInterface, srvUberApplyAddr s ↦ ua ∗ srvUberBase s ua E ∗ apply.applierFor ua E (srvApi.srvChan γA lw) ∗
+      srvApplyKVW E Ch ua x₀) ⊢ srvUberRowM (GF := GF) s E x₀ := by
   unfold srvUberRowM
   iintro H; iexact H
 
@@ -261,6 +263,7 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames}
 
 /-- **The indices' invariants at index `0`, the applied index's in the auth mode `on`**
 (`srvIndices_alloc` with `srvAppliedInvM`, E3k): the start log is the mode's model of the empty

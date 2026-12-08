@@ -58,6 +58,7 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames}
 
 -- The tactic macros come before the proofs: a `macro` command waits for every proof above it
 -- in the file (it compiles its expansion), so one placed between two proofs serializes them.
@@ -351,7 +352,7 @@ theorem EtcdServer.apply.wp_proofOn
       "Hst" ∷ applyThread γ st' ∗ "Hbe" ∷ applyBackend γ ci b ∗ "Happ" ∷ ciApplying ci a' t' ∗
       "Hrtm" ∷ ciRaftTerm γ.ci rt ∗
       "Hcs" ∷ epConfState ep csl ∗ "#Hcv" ∷ epCsAt ρ.raft Γ csl ∗ "Hlr" ∷ srvLgReader s ∗ "Hgr" ∷ srvGoRes s ∗ "Hrdk" ∷ mvcc.api.mvccReaders E.γ 1 ∗ "Hfs" ∷ srvFS s ∗
-      "HKV" ∷ srvApplyKVOn s E ρ.wait xj saj ∗
+      "HKV" ∷ srvApplyKVOn s E ρ.wait γ ρ.lw xj saj ∗
       "HtokR" ∷ srvTokRights E (ciEff γ st'.k) ∗
       "Hao" ∷ srvAppliedOwn γr aw ∗
       "#Hlog" ∷ appliedLogAt γr aw xj.log ∗
@@ -374,7 +375,7 @@ theorem EtcdServer.apply.wp_proofOn
           epConfState ep csl ∗ epCsAt ρ.raft (ghostOf rp (A ++ ms)) csl ∗ srvLgReader s ∗
           srvGoRes s ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvAppliedOwn γr g' ∗
           srvWTTaken γp.cnt (w + ms.length) ∗
-          (∃ (x' : apply.ApplyKV) (sa' : auth.AuthState), srvApplyKVOn s E ρ.wait x' sa' ∗
+          (∃ (x' : apply.ApplyKV) (sa' : auth.AuthState), srvApplyKVOn s E ρ.wait γ ρ.lw x' sa' ∗
             ⌜entriesStep (ciEff γ st.k) ms x x'⌝ ∗ appliedLogAt γr g' x'.log ∗
             kvAppliedOn γr.raft γr.kv (ghostOf rp (A ++ ms)) x' sa'
               (kvLeases γr.kv (ghostOf rp (A ++ ms))) ∗
@@ -1141,7 +1142,7 @@ theorem EtcdServer.apply.wp_proofOn
             rw [restReplay_memKeys]; exact Hmc k hk
           have hx1 : x1 = xj := entryStep_false_eq m xj x1 out1 Hstep1
           have hS : entryStep m false xj xj out1 := hx1 ▸ Hstep1
-          ihave HKV : srvApplyKVOn s E ρ.wait xj saj $$ [HKV]
+          ihave HKV : srvApplyKVOn s E ρ.wait γ ρ.lw xj saj $$ [HKV]
           · rw [← hx1]; iexact HKV
           have hb1 : batchStep (ciEff γ st.k) m xj xj := by
             unfold batchStep; rw [ite_eq_left h0]

@@ -95,6 +95,7 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames}
 
 /-- **`applySnapshot`'s post from its walk** (S8d): the server's view, the applier, the KV's
 resources and the rest buckets at the snapshot's backend. The names `γ'`, `TM'`, `E'`, `st'` are

@@ -38,6 +38,7 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames}
 
 /-- **The KV names' ties to the environment with auth off** (`srvKVInvsOff`'s): the compaction mode
 and retention, and the lease-granting mode, the environment's. Nothing with auth on, where they
@@ -58,10 +59,11 @@ def kvRunM (γr : ReadNames) (ai₀ c₀ : w64) (A : List EntryModel) (x : apply
 
 /-- **The apply thread's applier state** at `x` and the model's auth state `st` (`srvApplyKV`
 off, `srvApplyKVOn` on: `srvApplyKVM`'s, with the auth part the component's). -/
-def srvApplyKVC (C : AuthC) (s : Loc) (E : apply.AEnv GF) (γw : GName) (x : apply.ApplyKV)
-    (st : auth.AuthState) : IProp GF :=
-  iprop(∃ ua : GoInterface, srvUberApplyAddr s ↦ ua ∗ apply.applierFor ua E apply.KChan.triv ∗ srvApplyKVW E ua x ∗
-    srvBeOwn s E ∗ revAuth E x.log ∗ acRes C s E ua st ∗
+def srvApplyKVC (C : AuthC) (s : Loc) (E : apply.AEnv GF) (γw : GName) γA lw (γA : ApplyNames) (lw : GName)
+    (x : apply.ApplyKV) (st : auth.AuthState) : IProp GF :=
+  iprop(∃ ua : GoInterface, srvUberApplyAddr s ↦ ua ∗ apply.applierFor ua E (srvApi.srvChan γA lw) ∗
+    srvApplyKVW E (srvApi.srvChan γA lw) ua x ∗
+    srvBeOwn s E lw ∗ revAuth E x.log ∗ acRes C s E ua st ∗
     (∃ (w : GoInterface) (RD : IProp GF), srvWAddr s ↦□ w ∗
       waitOk w RD (fun ot id => waitRegdOpt γw id ot) (fun ot id => waitGoneOpt γw id ot) ∗ RD) ∗
     -- (the lease-expiry merge) the lessor's range deleter (`srvApplyKV`'s, `srvApplyKVOn`'s)
@@ -122,9 +124,9 @@ def applyBuiltC (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc) (b : GoInterf
     ciApplying ci a t ∗
     -- (keepfix (c)) the apply thread's mirror of the raft term field: 0 on a first start (`applyBuilt`'s)
     ciRaftTerm γ.ci (W64 0) ∗
-    srvLgReader s ∗ srvBemuReaderAt s E.γbe E.γlv ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvBeOwn s E ∗
+    srvLgReader s ∗ srvBemuReaderAt s E.γbe E.γlv ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvBeOwn s E lw ∗
     (∃ ua : GoInterface, srvUberApplyAddr s ↦ ua ∗ acRes C s E ua srvAuthSt0 ∗
-      apply.applierFor ua E apply.KChan.triv ∗ srvApplyKVW E ua x₀) ∗
+      apply.applierFor ua E (srvApi.srvChan γA lw) ∗ srvApplyKVW E Ch ua x₀) ∗
     revAuth E x₀.log ∗
     -- (the lease-expiry merge) the lessor's range deleter (`applyBuilt`'s, `applyBuiltOn`'s)
     (∃ rd : GoFunc, lease.rdOwn (mvcc.api.mvccLeases E.γ) rd ∗ mvcc.api.mvccDeleter rd E.γ) ∗
@@ -170,9 +172,9 @@ def applyBuiltR (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc) (b : GoInterf
     -- its certificate); (T3, 2026-11-28) not `0` when the restored raft term `rt₀` is not
     (∃ rt : w64, ciRaftTerm γ.ci rt ∗ ⌜rt₀ ≠ W64 0 → rt ≠ W64 0⌝) ∗
     srvLgReader s ∗ srvBemuReaderAt s E.γbe E.γlv ∗
-    mvcc.api.mvccReaders E.γ 1 ∗ srvBeOwn s E ∗
+    mvcc.api.mvccReaders E.γ 1 ∗ srvBeOwn s E lw ∗
     (∃ ua : GoInterface, srvUberApplyAddr s ↦ ua ∗ acRes C s E ua sa₀ ∗
-      apply.applierFor ua E apply.KChan.triv ∗ srvApplyKVW E ua x₀) ∗
+      apply.applierFor ua E (srvApi.srvChan γA lw) ∗ srvApplyKVW E Ch ua x₀) ∗
     revAuth E x₀.log ∗
     (∃ rd : GoFunc, lease.rdOwn (mvcc.api.mvccLeases E.γ) rd ∗ mvcc.api.mvccDeleter rd E.γ) ∗
     srvAppliedOwn γr g₀ ∗ appliedLogAt γr g₀ x₀.log ∗ kvRunM γr ai₀ c₀ A₀ x₀ sa₀ ∗
@@ -328,7 +330,7 @@ def srvRestartAtR (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc) (b : GoInte
     applyBackend γ ci b ∗ ciApplying ci a t ∗
     (∃ rt : w64, ciRaftTerm γ.ci rt ∗ ⌜rt₀ ≠ W64 0 → rt ≠ W64 0⌝) ∗
     srvLgReader s ∗ srvBemuReaderAt s E.γbe E.γlv ∗
-    srvWgReader s ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvApplyKVC C s E γw x₀ sa₀ ∗
+    srvWgReader s ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvApplyKVC C s E γw γA lw x₀ sa₀ ∗
     srvAppliedOwn γr g₀ ∗ appliedLogAt γr g₀ x₀.log ∗ kvRunM γr ai₀ c₀ A₀ x₀ sa₀ ∗
     srvRestM E γr A₀ ∗ srvApRes s γr A₀ ∗ srvForceSnapAddr s ↦ f ∗ acTok C (ciEff γ st₀.k) ∗
     -- (restart S6, CP2 route (C), 2026-11-13) at the ghost index `g₀` (until then Go's `ai`)
@@ -439,6 +441,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames}
 
 /-! ### Bridges to today's rows (stage 3 deletes today's rows, then these) -/
 
@@ -454,7 +457,7 @@ theorem kvRunM_nil_on (γr : ReadNames) (ai₀ c₀ : w64) (x : apply.ApplyKV) :
 
 theorem srvApplyKVM_C (C : AuthC) (s : Loc) (E : apply.AEnv GF) (γw : GName) (x : apply.ApplyKV)
     (st : auth.AuthState) :
-    srvApplyKVM (GF := GF) s E γw x st ⊣⊢ srvApplyKVC C s E γw x st := by
+    srvApplyKVM (GF := GF) s E γw γA lw x st ⊣⊢ srvApplyKVC C s E γw γA lw x st := by
   refine (srvApplyKVM_open s E γw x st).trans ?_
   unfold srvApplyKVC
   exact exists_congr fun ua => sep_congr .rfl <| sep_congr .rfl <| sep_congr .rfl <| sep_congr .rfl <|
@@ -769,9 +772,9 @@ theorem readCompose_C (C : AuthC) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames
 `srvApplyKVOn_coreA` on). -/
 theorem srvApplyKVC_coreA (C : AuthC) (s : Loc) (E : apply.AEnv GF) (γw : GName) (x : apply.ApplyKV)
     (st : auth.AuthState) :
-    srvApplyKVC (GF := GF) C s E γw x st ⊢
-      ∃ ua, srvApplyKVCore s E γw x ua ∗ acRes C s E ua st ∗
-        (srvApplyKVCore s E γw x ua -∗ acRes C s E ua st -∗ srvApplyKVC C s E γw x st) := by
+    srvApplyKVC (GF := GF) C s E γw γA lw x st ⊢
+      ∃ ua, srvApplyKVCore s E γw γA lw x ua ∗ acRes C s E ua st ∗
+        (srvApplyKVCore s E γw γA lw x ua -∗ acRes C s E ua st -∗ srvApplyKVC C s E γw γA lw x st) := by
   iintro H
   iunfold srvApplyKVC at H
   icases H with ⟨%ua, Hua, #Hap, Hkv, Hbo, Hra, Har, Hw, Hrd⟩

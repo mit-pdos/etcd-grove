@@ -25,6 +25,7 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames}
 
 /-- **Step 2: `isServer` at the snapshot's names** `γ' = snapγ γ π0 d'.γB`, `TM' = metaTM d'.γB P`,
 `E' = snapE …` (persistent, from the old view and the walk's `HCI'` and hook). (Strict M1,

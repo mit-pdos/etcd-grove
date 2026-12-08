@@ -29,20 +29,21 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
+variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames}
 
 /-- **The applier row's part shared by both auth modes** at the uber-applier `ua` (`srvApplyKV`'s
 without the auth store's apply-side resource). -/
-def srvApplyKVCore (s : Loc) (E : apply.AEnv GF) (γw : GName) (x : apply.ApplyKV)
+def srvApplyKVCore (s : Loc) (E : apply.AEnv GF) (γw : GName) γA lw (γA : ApplyNames) (lw : GName) (x : apply.ApplyKV)
     (ua : GoInterface) : IProp GF :=
-  iprop(srvUberApplyAddr s ↦ ua ∗ apply.applierFor ua E apply.KChan.triv ∗ srvApplyKVW E ua x ∗ srvBeOwn s E ∗
+  iprop(srvUberApplyAddr s ↦ ua ∗ apply.applierFor ua E (srvApi.srvChan γA lw) ∗ srvApplyKVW E (srvApi.srvChan γA lw) ua x ∗ srvBeOwn s E lw ∗
     revAuth E x.log ∗
     ∃ (w : GoInterface) (RD : IProp GF), srvWAddr s ↦□ w ∗
       waitOk w RD (fun ot id => waitRegdOpt γw id ot) (fun ot id => waitGoneOpt γw id ot) ∗ RD)
 
 /-- The mode-off row lends its shared part. -/
 theorem srvApplyKV_core (s : Loc) (E : apply.AEnv GF) (γw : GName) (x : apply.ApplyKV) :
-    srvApplyKV (GF := GF) s E γw x ⊢
-      ∃ ua, srvApplyKVCore s E γw x ua ∗ (srvApplyKVCore s E γw x ua -∗ srvApplyKV s E γw x) := by
+    srvApplyKV (GF := GF) s E γw γA lw x ⊢
+      ∃ ua, srvApplyKVCore s E γw γA lw x ua ∗ (srvApplyKVCore s E γw γA lw x ua -∗ srvApplyKV s E γw γA lw x) := by
   iintro H
   iunfold srvApplyKV at H
   icases H with ⟨%ua, Hua, #Hap, Hkv, Hbo, Hra, Har, Hw, Hrd⟩
@@ -90,9 +91,9 @@ the environment's tie (lent with it), and a write-back token of it from the budg
 writer's fragment and reader token, `txn.kvWriter`'s, and mvcc's `storeWT`.) -/
 theorem srvApplyKVCore_commit [go_etcd_io.etcd.server.v3.etcdserver.Assumptions] (s : Loc) (E : apply.AEnv GF) (γw : GName) (x : apply.ApplyKV)
     (ua : GoInterface) (γp : WTNames) :
-    ⊢ srvWTPool (GF := GF) E γp -∗ ⧗ 1 -∗ £ 1 -∗ srvApplyKVCore s E γw x ua ={⊤}=∗
+    ⊢ srvWTPool (GF := GF) E γp -∗ ⧗ 1 -∗ £ 1 -∗ srvApplyKVCore s E γw γA lw x ua ={⊤}=∗
       ∃ B : mvcc.KBReal, mvcc.api.mvccBackend E.γ (1 : Qp).half B (E.Pk B) ∗ E.BkTie B ∗ srvWT E ∗
-      (mvcc.api.mvccBackend E.γ (1 : Qp).half B (E.Pk B) -∗ E.BkTie B -∗ srvApplyKVCore s E γw x ua) := by
+      (mvcc.api.mvccBackend E.γ (1 : Qp).half B (E.Pk B) -∗ E.BkTie B -∗ srvApplyKVCore s E γw γA lw x ua) := by
   iintro #Hp Hr Hlc Hc
   iunfold srvApplyKVCore at Hc
   icases Hc with ⟨Hua, #Hap, Hkv, Hbo, Hra, Hw⟩
@@ -109,7 +110,7 @@ theorem srvApplyKVCore_commit [go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
   iexists B
   iframe Hmb Hwt Htie
   iintro Hmb Htie
-  ihave Hkv : srvApplyKVW E ua x $$ [Huo Hsw Hmb Htk Htie Hll Hrd Hcmp]
+  ihave Hkv : srvApplyKVW E Ch ua x $$ [Huo Hsw Hmb Htk Htie Hll Hrd Hcmp]
   · iunfold srvApplyKVW
     iexists wn
     isplitr
