@@ -1437,8 +1437,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
         · subst hout
           iapply applyResultIs_notNoSpace_skip rq x.log ar sk hk $$ Hev HRes
         icases HnS with ⟨HRes, #Hnn⟩
-        ihave HAu : authnArM true E ar rq out $$ []
-        · iapply (authnArM_of_ne true E ar rq out (by rw [hk]; decide))
+        ihave HAu := authnArM_of_ne (GF := GF) true E ar rq out (by rw [hk]; decide)
         ihave HGA0 := grantArM_not_grantW E ar rq out (by rw [hk]; decide)
         ihave HVA0 := revokeArM_of_resW E ar rq out $$ HVr
         -- `tail_on` at the kept state (`x' = x`, the auth state `sa`, the table `kvLeases γr.kv A`)
@@ -2142,8 +2141,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
         · iapply isPkgInit_access $$ Plea
         ihave ⟨HGr, HRes, #Hnn⟩ := applyResultIs_notNoSpace_primary E rq x x' ar out hl Hstep0.1
           $$ Hev HlI HGr HRes
-        ihave HAu : authnArM true E ar rq out $$ []
-        · iapply (authnArM_of_ne true E ar rq out (by rw [hl.1]; decide))
+        ihave HAu := authnArM_of_ne (GF := GF) true E ar rq out (by rw [hl.1]; decide)
         ihave HGA0 := grantArM_of_resW E ar rq out $$ HGr
         ihave HVA0 := revokeArM_of_resW E ar rq out $$ HVr
         tail_on sa (kvTable γr.kv.c0 x.chain (kvLeases γr.kv A) m)

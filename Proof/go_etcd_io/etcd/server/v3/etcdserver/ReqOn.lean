@@ -1920,9 +1920,11 @@ theorem kvAu1G_lg (γ : ServerRaftNames) (γk : KVNames) (hau : γk.au = false) 
 /-- **Off, `txnPermitM` gives `txnPermit`, beside the KV invariant** (the `Serve_dist`-cone change 1
 (a), 2026-12-07): a plain transaction's by `txnPermit_of_false`; a leased one (at `γk.lm = .revocable`)
 is refuted, its client's update showing `γk.lg = false` (`kvAu1G_lg`), so `γk.lm = .none`. -/
-theorem txnPermit_of_falseI (γ : ServerRaftNames) (γk : KVNames) (hau : γk.au = false) (Gb : apply.HeaderModel → IProp GF)
+theorem txnPermit_of_falseI (γ : ServerRaftNames) (γk : KVNames) (on : Bool) (hau : γk.au = on) (hoff : on = false)
+    (Gb : apply.HeaderModel → IProp GF)
     (t : TxnModel) (Q : KVState → IProp GF) (E : CoPset) (hE : ⊤ \ ↑srvRaftN ⊆ E) :
-    ⊢ kvInv (GF := GF) γ γk -∗ txnPermitM false γ γk Gb t Q ={E}=∗ txnPermit γk t Q := by
+    ⊢ kvInv (GF := GF) γ γk -∗ txnPermitM on γ γk Gb t Q ={E}=∗ txnPermit γk t Q := by
+  subst hoff
   iintro #Hinv H
   ihave %Ht : iprop(⌜txn.txnPlain t ∨ (false = false ∧ txn.txnPlainK t) ∨
       (γk.lm = .revocable ∧ txnPlainL t)⌝) $$ [H]

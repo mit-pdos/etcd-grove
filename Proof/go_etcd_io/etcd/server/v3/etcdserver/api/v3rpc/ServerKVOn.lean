@@ -116,9 +116,6 @@ def kvLeaseOkML (on : Bool) (lm : lease.Mode) : KVReq → Prop
   | .txn _ _ _ => lm = .revocable
   | _ => on = true ∧ lm = .revocable
 
-theorem kvLeaseOkML_true (lm : lease.Mode) (q : KVReq) : kvLeaseOkML true lm q ↔ lm = .revocable := by
-  cases q <;> simp [kvLeaseOkML]
-
 /-- **What a request must be, in the auth mode `on` and the lease mode `lm`** (auth-lease S4 item 5):
 `kvDepPreM`'s, leases admitted at the revocable lease mode (`kvDepPreL`): a put's with auth on, a
 transaction's in either mode (`kvLeaseOkML`, since the `Serve_dist`-cone change 1 (a), 2026-12-07). -/
@@ -133,7 +130,7 @@ theorem kvDepPreML_of_M (on : Bool) (lm : lease.Mode) (wl : Option KVWl) (d : KV
 
 theorem kvDepPreML_of_on (lm : lease.Mode) (wl : Option KVWl) (d : KVDep GF) (q : KVReq)
     (h : kvDepPreOn lm d q) (hw : kvReqInWO wl q) : kvDepPreML true lm wl d q :=
-  ⟨kvDepPreL_mono _ _ _ _ (fun h => h.elim) (fun h' => (kvLeaseOkML_true lm q).2 h') d q h, hw⟩
+  ⟨kvDepPreL_mono _ _ _ _ (fun h => h.elim) (fun h' => by cases q <;> simp [kvLeaseOkML, h']) d q h, hw⟩
 
 /-- **A successful `Range` of `o` with auth on** (`rangeAnsOkM` with auth on). -/
 abbrev rangeAnsOkOn (E : apply.AEnv GF) (γr : ReadNames) (c : w64) (F : mvcc.Log) (o : OpFull)
