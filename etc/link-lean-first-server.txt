@@ -687,6 +687,11 @@ EtcdServer__DowngradeEnabledHandler: EtcdServer__Logger downgradeEnabledHandler_
 version_jenc_Versions: =_root_.Perennial.models_lab.jsoncodec.AppendString.wp =_root_.Perennial.models_lab.jsoncodec.AppendRaw.wp
 Versions__JSONModelMarshalPtr: version_jenc_Versions
 json_MarshalVersionsPtr: =_root_.Perennial.encoding.json.Marshal.wp Versions__JSONModelMarshalPtr
+# (cluster-writers, 2026-12-08) the server's version.DowngradeInfo's jsongen codec and json.Marshal(downgrade),
+# for schema's MustSaveDowngradeToBackend (the Versions precedent)
+version_jenc_DowngradeInfo: =_root_.Perennial.models_lab.jsoncodec.AppendString.wp =_root_.Perennial.models_lab.jsoncodec.AppendRaw.wp =_root_.Perennial.models_lab.jsoncodec.AppendBool.wp
+DowngradeInfo__JSONModelMarshalPtr: version_jenc_DowngradeInfo
+json_MarshalDowngradeInfoPtr: =_root_.Perennial.encoding.json.Marshal.wp DowngradeInfo__JSONModelMarshalPtr
 etcdhttp_allowMethod: =http.RespHeader_ok =http.HeaderSet_ok =http.Error_ok
 etcdhttp_serveVersion: =http.RespHeader_ok =http.HeaderSet_ok =http.respWrite_ok etcdhttp_allowMethod json_MarshalVersionsPtr
 # (#85, 2026-12-04) etcdserverpb.HashKVResponse's jsongen codec and json.Marshal(resp) (the hashKV
@@ -1016,6 +1021,13 @@ RaftCluster__IsLocalMemberLearner:
 RaftCluster__IsMemberExist:
 # (prove-ps2-bootstage1, 2026-11-23, #34 stage 1) the cluster's version, under the lock's version slot
 RaftCluster__Version: v3_MustParse Version__String
+# (cluster-writers, 2026-12-08) the cluster's remaining writers (apply.isClusterRest's rows) and the schema
+# savers they call through the server's backend
+RaftCluster__UpdateAttributes:
+RaftCluster__SetDowngradeInfo:
+RaftCluster__SetVersion: types_ID__String_ptr zap_Logger__Info zap_String v3_MustParse Version__String version_Cluster version_MustDetectDowngrade prometheus_GaugeVec__With Notifier__Notify
+schema_membershipBackend__MustSaveClusterVersionToBackend: Version__String backend__BatchTx batchTxBuffered__LockInsideApply batchTxBuffered__UnsafePut batchTxBuffered__Unlock schema_bucket__ID schema_bucket__Name schema_bucket__IsSafeRangeBucket
+schema_membershipBackend__MustSaveDowngradeToBackend: json_MarshalDowngradeInfoPtr backend__BatchTx batchTxBuffered__LockInsideApply batchTxBuffered__UnsafePut batchTxBuffered__Unlock schema_bucket__ID schema_bucket__Name schema_bucket__IsSafeRangeBucket
 EtcdServer__IsLearner: RaftCluster__IsLocalMemberLearner
 EtcdServer__IsMemberExist: RaftCluster__IsMemberExist
 EtcdServer__ReportUnreachable:
