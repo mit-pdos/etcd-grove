@@ -365,6 +365,7 @@ theorem io.wp_copyGeneric (wp_WriteAt : os.File.WriteAt.specLong (GF := GF) (hG 
     iframe
     ipureintro; omega
   · -- an errno: the copy ends with its error
+    obtain ⟨hk0, -⟩ := hk0
     subst hk0 hpe
     rw [decide_eq_false (show ¬ sint.Z (W64 0) < sint.Z (W64 ((0 : Nat) : Int)) by decide)]
     repeat (first | wp_if_destruct | wp_auto)

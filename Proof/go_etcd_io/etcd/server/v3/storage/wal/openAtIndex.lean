@@ -269,10 +269,10 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.openAtIndex.wp_proof (Mr : WalMars
     rw [List.length_map] at hfl hll
     have hEnv' : ⊢ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal -∗
         ∃ (IoE : GoInterface → Prop) (eof ueof : GoInterface), decEnv IoE eof ueof ∗
-          ⌜(∀ pe : Loc, IoE (interface.mkOk (go.GoType.PointerType io.fs.PathError.ty) #pe)) ∧
-            ¬ IoE GoInterface.nil⌝ := hEnv
+          ⌜(¬ FsNoErrIno → ∀ pe : Loc, IoE (interface.mkOk (go.GoType.PointerType io.fs.PathError.ty) #pe)) ∧
+            ¬ IoE GoInterface.nil ∧ (∀ e, IoE e → ¬ FsNoErrIno)⌝ := hEnv
     ihave ⟨%IoE, %eof, %ueof, #Hde, %hIo⟩ := hEnv' $$ Hpkg
-    obtain ⟨hIo, hIoN⟩ := hIo
+    obtain ⟨hIo, hIoN, -⟩ := hIo
     ihave #Hde' := Hde
     iunfold decEnv at Hde'
     icases Hde' with ⟨-, -, -, -, #Hbufio, #Heof, -, -, #Hcrc, -, -⟩

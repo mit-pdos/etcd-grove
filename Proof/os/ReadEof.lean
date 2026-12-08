@@ -13,6 +13,7 @@ public import Proof.os.Off
 public import Proof.os.ErrorOk
 public import Proof.os.ErrnoPathErr
 public import Proof.os.ForLoeb
+public import GooseLang.Ext.Fs.NoErrSpecsOpen
 
 @[expose] public section
 
@@ -64,6 +65,37 @@ theorem os.osBytes_mid (i : Ino) (dq : DFrac) (bs : List ByteG) (o n : Nat) :
     iintro -
     iexact H
 
+/-- `pread` (`wp_osPRead`) with its errno witnessed: 0 when the file system does not fail on any file
+(`FsNoErrIno`, `wp_osPReadNE`; hNS H7 N1-e). -/
+theorem os.wp_osPReadW (fd off n : w64) (dq dqm dqb : DFrac) (d : OsFd) (m : OsMeta)
+    (xs : List (ByteG)) (hrd : d.readable = true) (hoff : 0 ≤ off.toInt)
+    (hlen : xs.length = min n.toNat (m.size - off.toNat)) (Φ : val → IProp GF) :
+    ⊢ osInv (GF := GF) -∗ osFd (GF := GF) fd dq d -∗ osMeta (GF := GF) d.ino dqm (m) -∗
+      osBytes (GF := GF) d.ino off.toNat dqb xs -∗
+      (∀ r : List w8, ∀ e : w64,
+        ⌜∃ k ≤ xs.length, r = (xs.map Prod.fst).take k ∧ (e = 0 → 0 < k ∨ xs = [])⌝ -∗
+        ⌜e ≠ 0 → ¬ FsNoErrIno⌝ -∗
+        osFd (GF := GF) fd dq d -∗ osMeta (GF := GF) d.ino dqm (m) -∗
+        osBytes (GF := GF) d.ino off.toNat dqb xs -∗ Φ (PairV (#r) (#e))) -∗
+      WP (ExternalOp fsExt.name "PRead" (Val (PairV (#fd) (PairV (#off) (#n))))) @ ⊤
+        {{ Φ }} := by
+  iintro #Hinv Hfd Hm Hbs HΦ
+  by_cases hne : FsNoErrIno
+  · obtain ⟨Sio, hi, h1, -, -⟩ := hne
+    haveI := h1
+    iapply wp_osPReadNE hi fd off n dq dqm dqb d m xs CoPset.subseteq_top hrd hoff hlen _
+      $$ Hinv Hfd Hm Hbs
+    iintro %r %hr Hfd Hm Hbs
+    iapply HΦ $$ %r %(0 : w64) [] [] Hfd Hm Hbs
+    · ipureintro; obtain ⟨k, hk, hr, hne⟩ := hr; exact ⟨k, hk, hr, fun _ => hne⟩
+    · ipureintro; exact fun h => absurd rfl h
+  · iapply wp_osPRead fd off n dq dqm dqb d m xs CoPset.subseteq_top hrd hoff hlen _
+      $$ Hinv Hfd Hm Hbs
+    iintro %r %e %hr Hfd Hm Hbs
+    iapply HΦ $$ %r %e [] [] Hfd Hm Hbs
+    · ipureintro; exact hr
+    · ipureintro; exact fun _ => hne
+
 set_option hygiene false in
 /-- The rest of `Read` once the `pread` length `N` is known (`hNl`; `hd` rewrites the length's
 test as the case split did). -/
@@ -73,9 +105,9 @@ local macro "read_rest " N:term:max hd:term:max : tactic => `(tactic| (
   ihave ⟨Hmid, Hback⟩ := os.osBytes_mid d.ino dqb bs o.toNat Nn $$ Hbs
   try wp_auto
   wp_stub os.fsPRead.impl
-  wp_apply wp_osPRead fd o ($N) dq dqm dqb d m ((bs.drop o.toNat).take Nn)
-    CoPset.subseteq_top hrd h0 (by rw [hNn]; simp only [List.length_take, List.length_drop]; omega)
-    $$ Hinv Hosfd Hm Hmid as %r %e %hre Hosfd Hm Hmid
+  wp_apply os.wp_osPReadW fd o ($N) dq dqm dqb d m ((bs.drop o.toNat).take Nn)
+    hrd h0 (by rw [hNn]; simp only [List.length_take, List.length_drop]; omega)
+    $$ Hinv Hosfd Hm Hmid as %r %e %hre %hew Hosfd Hm Hmid
   ihave Hbs := Hback $$ Hmid
   by_cases he4 : e = W64 4
   · rw [decide_eq_true he4]
@@ -111,7 +143,7 @@ local macro "read_rest " N:term:max hd:term:max : tactic => `(tactic| (
     · rw [show o + W64 (0 : Nat) = o by simp]; iexists inner; iframe Ho; iassumption
     iright; iright
     isplitr
-    · ipureintro; first | rfl | trivial
+    · ipureintro; exact ⟨by first | rfl | trivial, hew he0⟩
     iexists pe; iframe Hok
     isplitr
     · ipureintro; first | rfl | trivial
@@ -199,7 +231,8 @@ local macro "read_rest " N:term:max hd:term:max : tactic => `(tactic| (
 file: `|bs| = size`), any fractions, the read ending below `2^62`: it delivers the `k` bytes from
 `o` on (`k ≤ len(b)`, `o + k ≤ size`) into the front of `b`, moving the offset by `k`; with `nil`,
 `k > 0` unless `b` is empty; `0, io.EOF` only at or past the end of the file; or `0` and a
-`*PathError` of a nonzero errno (`os.errnoPathErr`). -/
+`*PathError` of a nonzero errno (`os.errnoPathErr`), which witnesses that the file system can fail on an
+inode (`¬ FsNoErrIno`, hNS H7 N1-e). -/
 theorem os.File.Read.wp_eof (f : Loc) (fd : w64) (name : GoString) (dqf : DFrac) (sl : GoSlice)
     (vs : List w8) (o : w64) (dq dqm dqb : DFrac) (d : OsFd) (m : OsMeta) (bs : List ByteG)
     (eof : GoInterface)
@@ -216,7 +249,7 @@ theorem os.File.Read.wp_eof (f : Loc) (fd : w64) (name : GoString) (dqf : DFrac)
           sl ↦* (((bs.map Prod.fst).drop o.toNat).take k ++ vs.drop k) ∗ os.ownOff f (o + W64 k) ∗
           (⌜err = interface.nil ∧ (0 < k ∨ vs = [])⌝ ∨
            ⌜k = 0 ∧ vs ≠ [] ∧ bs.length ≤ o.toNat ∧ err = eof⌝ ∨
-           (⌜k = 0⌝ ∗ ∃ pe : Loc,
+           (⌜k = 0 ∧ ¬ FsNoErrIno⌝ ∗ ∃ pe : Loc,
               ⌜err = interface.mkOk (go.GoType.PointerType io.fs.PathError.ty) #pe⌝ ∗
               fmtErrorOk err ∗ ∃ e : w64, ⌜e ≠ 0⌝ ∗ os.errnoPathErr err e)) }} := by
   unfold os.ownFile os.ownOff

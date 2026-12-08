@@ -126,7 +126,7 @@ theorem wal.segmentContainsSnapshot.wp_proof
   icases Hcl with ⟨%hcl, #Hcl⟩
   ihave #Hosp := wal_osInit $$ Hpkg
   ihave ⟨%IoE, %eof, %ueof, #Hde, %hIo⟩ := hEnv $$ Hpkg
-  obtain ⟨hIo, hIoN⟩ := hIo
+  obtain ⟨hIo, hIoN, -⟩ := hIo
   ihave #Hde' := Hde
   iunfold decEnv at Hde'
   icases Hde' with ⟨-, -, -, -, #Hbufio, #Heof, #Hueof, -, #Hcrc, -, -⟩

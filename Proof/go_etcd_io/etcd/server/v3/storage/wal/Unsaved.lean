@@ -316,7 +316,7 @@ theorem wal.Unsaved.wp_proof
     rw [List.drop_zero] at *
     rw [List.length_map] at hfl hll
     ihave ⟨%IoE, %eof, %ueof, #Hde, %hIo⟩ := hEnv $$ Hpkg
-    obtain ⟨hIo, hIoN⟩ := hIo
+    obtain ⟨hIo, hIoN, -⟩ := hIo
     ihave #Hde' := Hde
     iunfold decEnv at Hde'
     icases Hde' with ⟨-, -, -, -, #Hbufio, #Heof, #Hueof, -, #Hcrc, -, -⟩

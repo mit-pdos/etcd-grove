@@ -8,6 +8,30 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-08: hNS H7 N1-e: the decoder's I/O errors carry `¬ FsNoErrIno` (`IoE`), from `os.File.Stat.spec` and `os.File.Read.wp_eof` (decided, coordinator-E #84 7506347044 A)
+
+- **Spec.** (1) `os.File.Stat.spec` (`Spec/os/File__Stat.lean`): error arm `¬ FsNoErr` → `¬ FsNoErrIno`. (2)
+  `os.File.Read.wp_eof` (`Proof/os/ReadEof.lean`, the stream lemma under `fileutil`'s reader): its `*PathError` arm
+  gains `⌜¬ FsNoErrIno⌝`. (3) The decoder's environment: `WalDecEnvSupply`'s `IoE` (`DecEnvSupply.lean`) is the
+  `*PathError`s **and** `¬ FsNoErrIno`, and the reader lemmas' premise `hIo` (`ReadBridge.walDecFile_ok`,
+  `walPathErr_ans`, `OpenFiles.walDecFiles_mk`) becomes `¬ FsNoErrIno → ∀ pe, IoE (*PathError pe)`. `DecDefs`
+  (`decRdErr`, `decFile`, `decPost`) is unchanged: only the supplier's choice of `IoE` moves.
+- **Defect.** `wal.Unsaved.spec`'s option-1 conjunct (entries "N1 rev. 6", "N1 rev. 7") must refute the decoder's I/O
+  exit under `FsNoErrOn (dir ∨ under dir)`; an `IoE` error carried no witness, and `Stat`'s `¬ FsNoErr` is too weak
+  (`FsNoErrOn Ps` does not give `FsNoErr`). Reads and `fstat` are inode calls: their witness is `¬ FsNoErrIno`, which
+  `FsNoErrOn Ps` refutes for every `Ps` (`FsNoErrOn.mono`).
+- **Evidence.** The prims already give it: `wp_osFstatNE`, `wp_osPReadNE` (`GooseLang/Ext/Fs/NoErrSpecsOpen.lean`,
+  under `NoIoErr` with every inode covered, which is `FsNoErrIno`'s witness set). `Stat.spec`'s proof already splits on
+  `FsNoErr`; it splits on `FsNoErrIno` instead.
+- **Change.** As above; both are strengthenings (`¬ FsNoErrIno → ¬ FsNoErr`): every caller of `Stat.spec` keeps what
+  it used (`¬ FsNoErr` from `¬ FsNoErrIno` by `FsNoErr.on`: bbolt's `Open`, `Open/PageSize`, `Mmap/FileSize`; the
+  others discard it); `wp_eof`'s other user `io/CopyGeneric` discards it; the users of `WalDecEnvSupply`
+  (`openAtIndex`, `Repair`, `Unsaved`, `segmentContainsSnapshot`, `validSnapshotEntriesPinned`) take the new
+  pure part (`(¬ FsNoErrIno → ∀ pe, IoE (*PathError pe)) ∧ ¬ IoE nil ∧ ∀ e, IoE e → ¬ FsNoErrIno`), whose last
+  conjunct is what `wal.Unsaved`'s option-1 conjunct will use.
+- **Decision.** Option (a), in place, proved specs only, no axiom review (coordinator-E #84 7506347044 A; relayed by the
+  H7 lead).
+
 ## 2026-12-08: hNS H7 N3 rev. 5: the slot's `db` conjunct is `dbDurOk js hs n blank` (`dbWritesBelow ∨ (blank = true ∧ dbUnlinksAbove)`) (proposed, after coordinator-E #84 7505085606; awaiting OK)
 
 - **Spec.** H7's Q-D item 3, on `dataDbRow`'s `false` arm (`SrvKeep.lean:197-200`).

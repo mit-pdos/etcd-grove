@@ -711,7 +711,7 @@ private theorem Open.wp_proofG [sync.Assumptions] [ExtSemantics fsExt] [FsSemOk]
   icases Hfi with (⟨%fs, %Hfi, Hfs⟩ | %Hfi)
   rotate_left
   · obtain ⟨Herr, rfl, hfs⟩ := Hfi
-    have hk : Ek := hFs hfs
+    have hk : Ek := hFs (fun h => hfs h.on)
     cases serr with
     | nil => exact absurd rfl Herr
     | ok ei =>
@@ -1658,7 +1658,7 @@ private theorem Open.wp_proofGC [sync.Assumptions] [ExtSemantics fsExt] [FsSemOk
   rw [← fileOwn_eq]
   icases Hfi with (⟨%fs, %Hfi, Hfs⟩ | %Hfi)
   rotate_left
-  · exact absurd hfs Hfi.2.2
+  · exact absurd hfs.on Hfi.2.2
   obtain ⟨rfl, rfl⟩ := Hfi
   try wp_auto
   wp_apply hSize fs (W64 m.size) $$ [Hfs] as Hfs

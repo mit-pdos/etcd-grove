@@ -427,7 +427,7 @@ theorem DB.getPageSizeFromSecondMeta.wp_proof_own
       iframe
       iright
       iframe Hek
-      ipureintro; exact ⟨hne, Hpt, hfs⟩
+      ipureintro; exact ⟨hne, Hpt, fun h => hfs h.on⟩
 
 /-- **`ErrInvalid` is an `errors.New` error** (`*errorString`): what `getPageSize`'s
 `err != ErrInvalid` needs to tell a read's `*PathError` from it. bbolt's `errors` package facts say

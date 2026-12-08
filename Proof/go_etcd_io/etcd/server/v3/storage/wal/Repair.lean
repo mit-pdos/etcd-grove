@@ -237,7 +237,7 @@ theorem wal.Repair.wp_proof (Mr : WalMarshal)
   imod Hrl2 with #Hrl
   try wp_auto
   ihave ⟨%IoE, %eof, %ueof, #Hde, %hIo⟩ := hEnv $$ Hpkg
-  obtain ⟨hIo, hIoN⟩ := hIo
+  obtain ⟨hIo, hIoN, -⟩ := hIo
   ihave #Hde' := Hde
   iunfold decEnv at Hde'
   icases Hde' with ⟨-, -, -, -, #Hbufio, #Heof, #Hueof, #Heok, #Hcrc, -, -⟩

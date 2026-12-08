@@ -4,7 +4,8 @@
 state `walFileS f fd name fl g` (`ReadDefs.lean`: the file, the fd, its offset, the program's halves
 of the segment `g`'s `OsMeta` and bytes), satisfies the decoder's file contract `decFile`
 (`DecDefs.lean`) for the segment's bytes, given:
-* the errors `IoE` the decoder may see hold of every `*PathError` (`Read`'s and `Stat`'s errors), and
+* the errors `IoE` the decoder may see hold of every `*PathError` (`Read`'s and `Stat`'s errors) once
+  the file system can fail on an inode (`¬ FsNoErrIno`, which both calls witness: hNS H7 N1-e), and
   not of `io.EOF`; each such error comes with `errors.Is(_, io.EOF)`'s answer (`decRdE`, `decAns`) and
   `errors.Is(_, io.ErrUnexpectedEOF)`'s, `false` (`ioUeof`, `walPathErr_ueof`),
   from `errors.IsPathErrnoEof.spec` (a hypothesis, `Spec/errors/IsPathErrnoEof.lean`), and
@@ -61,8 +62,8 @@ theorem os.ownFileStat_persist (fs : Loc) (sz : w64) :
 `err == io.EOF`'s answer when `IoE` holds of the `*PathError`s and not of `io.EOF`. -/
 theorem walPathErr_ans (wp_IsEof : errors.IsPathErrnoEof.spec (GF := GF) (hG := hG))
     (IoE : GoInterface → Prop)
-    (hIo : ∀ pe : Loc, IoE (interface.mkOk (go.GoType.PointerType io.fs.PathError.ty) #pe))
-    (err eof : GoInterface) (hIoEof : ¬ IoE eof) (e : w64) (he : e ≠ 0) :
+    (hIo : ¬ FsNoErrIno → ∀ pe : Loc, IoE (interface.mkOk (go.GoType.PointerType io.fs.PathError.ty) #pe))
+    (hw : ¬ FsNoErrIno) (err eof : GoInterface) (hIoEof : ¬ IoE eof) (e : w64) (he : e ≠ 0) :
     isPkgInit (PROP := IProp GF) pkg_id.os ∗ globalAddr _root_.Perennial.io.EOF ↦□ eof ∗
       os.errnoPathErr (GF := GF) err e ⊢ isEofAns err eof := by
   iintro ⟨#Hos, #Heof, #Hep⟩
@@ -74,7 +75,7 @@ theorem walPathErr_ans (wp_IsEof : errors.IsPathErrnoEof.spec (GF := GF) (hG := 
   iunfold os.errnoPathErr at Hep2
   icases Hep2 with ⟨%pe, %op, %path, %hpe, -⟩
   have hne : err ≠ eof := by
-    intro h; exact hIoEof (h ▸ hpe ▸ hIo pe)
+    intro h; exact hIoEof (h ▸ hpe ▸ hIo hw pe)
   unfold isEofAns
   imodintro
   imodintro
@@ -130,7 +131,8 @@ theorem walDecFile_ok
     (wp_Name : os.fileStat.Name.spec (GF := GF) (hG := hG))
     (wp_IsEof : errors.IsPathErrnoEof.spec (GF := GF) (hG := hG))
     (wp_Term : errors.IsPathErrnoTerm.spec (GF := GF) (hG := hG))
-    (IoE : GoInterface → Prop) (hIo : ∀ pe : Loc, IoE (interface.mkOk (go.GoType.PointerType io.fs.PathError.ty) #pe))
+    (IoE : GoInterface → Prop)
+    (hIo : ¬ FsNoErrIno → ∀ pe : Loc, IoE (interface.mkOk (go.GoType.PointerType io.fs.PathError.ty) #pe))
     (eof : GoInterface) (hIoEof : ¬ IoE eof) (rl f : Loc) (fd : w64) (name : GoString) (fl : OsFd) (g : SegG)
     (hfd : 0 ≤ fd.toInt) (hino : fl.ino = g.ino) (hrd : fl.readable = true)
     (hsz : g.om.size = g.bs.length) (hlen : g.bs.length + 2 ^ 12 < 2 ^ 62) :
@@ -179,9 +181,9 @@ theorem walDecFile_ok
     have hpure : sint.Z (W64 (k : Int)) = (k : Int) := by
       simp only [sint.Z]; rw [BitVec.toInt_eq_toNat_cond]; simp only [BitVec.toNat_ofInt]; split <;> omega
     ihave ⟨%Hc, #Hans⟩ : ⌜err = GoInterface.nil ∨ (k = 0 ∧ g.bs.length ≤ r.length ∧ err = eof) ∨
-        (∃ pe : Loc, err = interface.mkOk (go.GoType.PointerType io.fs.PathError.ty) #pe)⌝ ∗
+        (∃ pe : Loc, err = interface.mkOk (go.GoType.PointerType io.fs.PathError.ty) #pe ∧ ¬ FsNoErrIno)⌝ ∗
         (⌜err = GoInterface.nil⌝ ∨ (isEofAns err eof ∗ ioUeof IoE err)) $$ [Hcase]
-    · icases Hcase with (%h | %h | ⟨-, %pe, %hpe, -, %e, %he, #Hep⟩)
+    · icases Hcase with (%h | %h | ⟨%hkw, %pe, %hpe, -, %e, %he, #Hep⟩)
       · isplitl []
         · ipureintro; exact .inl h.1
         ileft; ipureintro; exact h.1
@@ -190,10 +192,10 @@ theorem walDecFile_ok
         iright; rw [h.2.2.2]; iframe Heofa
         iunfold ioUeof; ileft; ipureintro; exact .inr hIoEof
       · isplitl []
-        · ipureintro; exact .inr (.inr ⟨pe, hpe⟩)
+        · ipureintro; exact .inr (.inr ⟨pe, hpe, hkw.2⟩)
         iright
         isplitl []
-        · iapply walPathErr_ans wp_IsEof IoE hIo err eof hIoEof e he
+        · iapply walPathErr_ans wp_IsEof IoE hIo hkw.2 err eof hIoEof e he
           iframe Hos Heof Hep
         iunfold ioUeof; iright
         iapply walPathErr_ueof wp_IsEof wp_Term err e he
@@ -218,7 +220,7 @@ theorem walDecFile_ok
         icases HE with ⟨%xe, #HE, -⟩
         icombine Heof HE gives %heq
         ipureintro
-        rcases Hc with h | ⟨-, -, rfl⟩ | ⟨pe, rfl⟩
+        rcases Hc with h | ⟨-, -, rfl⟩ | ⟨pe, rfl, -⟩
         · rw [h]; exact _root_.Perennial.io.ptrTyped_nil
         · rw [heq]; intro ii T h _; cases h; exact ⟨xe, rfl⟩
         · intro ii T h _; cases h; exact ⟨pe, rfl⟩
@@ -229,14 +231,14 @@ theorem walDecFile_ok
       iunfold decRdE
       isplitl []
       · ipureintro
-        rcases Hc with h | ⟨rfl, hle, rfl⟩ | ⟨pe, rfl⟩
+        rcases Hc with h | ⟨rfl, hle, rfl⟩ | ⟨pe, rfl, hw⟩
         · exact absurd h hne
         · left
           refine ⟨?_, rfl⟩
           simp only [List.take_zero, List.append_nil]
           exact Hpre.eq_of_length (by simp only [List.length_map]; omega)
         · right
-          exact hIo pe
+          exact hIo hw pe
       icases Hans with (%h | #Ha)
       · exact absurd h hne
       · iexact Ha
@@ -304,7 +306,7 @@ theorem walDecFile_ok
         wp_apply wp_Name $$ Hfs as %s -
         iapply HΦ'
         ipureintro; trivial
-    · obtain ⟨hne, rfl, -⟩ := Herr
+    · obtain ⟨hne, rfl, hw⟩ := Herr
       icases Hep with (%h | ⟨%e, %he, #Hep⟩)
       · exact absurd h hne
       ihave #Hep2 := Hep
@@ -313,11 +315,11 @@ theorem walDecFile_ok
       isplitr
       · ipureintro
         intro _
-        rw [hpe]; exact hIo pe
+        rw [hpe]; exact hIo hw pe
       isplitl []
       · iunfold decAns
         iright
-        iapply walPathErr_ans wp_IsEof IoE hIo err eof hIoEof e he
+        iapply walPathErr_ans wp_IsEof IoE hIo hw err eof hIoEof e he
         iframe Hos Heof Hep
       isplitl []
       · iunfold ioUeof; iright

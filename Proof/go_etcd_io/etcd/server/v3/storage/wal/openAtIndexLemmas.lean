@@ -103,12 +103,14 @@ so the hypothesis is true of Go. **Not provable from the packages' facts**: `err
 `io` fact, the part's `walpb` fact) keeps no trace of the allocation, so nothing says `io.EOF`,
 `io.ErrUnexpectedEOF` and `walpb.ErrCRCMismatch` are three different errors (`eof ≠ ueof`, and
 `errors.Is(ErrCRCMismatch, io.EOF)` false); the general fix is a Perennial change (`newVar` keeping the
-`errorString`'s field, `notes/perennial-changes.md`). -/
+`errorString`'s field, `notes/perennial-changes.md`). Since hNS H7 N1-e (2026-12-08) an I/O error
+witnesses that the file system can fail on an inode (`¬ FsNoErrIno`, which `os.File.Read`'s and `Stat`'s
+errors carry): `IoE` holds of the `*PathError`s once it fails, and only then. -/
 abbrev WalDecEnvSupply : Prop :=
   ⊢ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal -∗
     ∃ (IoE : GoInterface → Prop) (eof ueof : GoInterface), decEnv IoE eof ueof ∗
-      ⌜(∀ pe : Loc, IoE (interface.mkOk (go.GoType.PointerType io.fs.PathError.ty) #pe)) ∧
-        ¬ IoE GoInterface.nil⌝
+      ⌜(¬ FsNoErrIno → ∀ pe : Loc, IoE (interface.mkOk (go.GoType.PointerType io.fs.PathError.ty) #pe)) ∧
+        ¬ IoE GoInterface.nil ∧ (∀ e, IoE e → ¬ FsNoErrIno)⌝
 
 /-- **The sanity check of `WalDecEnvSupply`'s pure part**: by `io`'s initialization `io.EOF` holds an
 `*errorString` (`errors.newVar`), so it is no `*PathError`, and `IoE` the `*PathError`s meets both

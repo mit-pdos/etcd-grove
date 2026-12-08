@@ -145,7 +145,7 @@ theorem DB.fileSize.wp_proof (hStat : os.File.Stat.spec (GF := GF) (hG := hG))
       iframe
       iright
       isplitr
-      · ipureintro; exact ⟨(fun h => nomatch h), errPtrTyped_of_ptr _ Hptr0, Or.inl hfs⟩
+      · ipureintro; exact ⟨(fun h => nomatch h), errPtrTyped_of_ptr _ Hptr0, Or.inl (fun h => hfs h.on)⟩
       · iapply errorf_fmtErrorOk
         isplitl
         · iexact HeS0

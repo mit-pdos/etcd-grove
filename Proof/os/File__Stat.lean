@@ -176,14 +176,14 @@ private theorem os.File.Stat.wp_NE : os.File.Stat.tripleNE (GF := GF) (hG := hG)
   iexists _
   iassumption
 
-/-- **`os.File.Stat.spec`**: by cases on `FsNoErr`, the error-free triple (`FsNoErr`'s set of inodes, its
-step premises) or the triple without the witness, whose error arm then has `¬ FsNoErr`. -/
+/-- **`os.File.Stat.spec`**: by cases on `FsNoErrIno`, the error-free triple (`FsNoErrIno`'s set of inodes, its
+step premises) or the triple without the witness, whose error arm then has `¬ FsNoErrIno`. -/
 theorem os.File.Stat.wp_proof : os.File.Stat.spec (GF := GF) (hG := hG) := by
   have hS := os.File.Stat.wp_old (GF := GF) (hG := hG)
   have hNE := os.File.Stat.wp_NE (GF := GF) (hG := hG)
   intro f fd name dqf dq dqm d m
   iintro %Φ Hpre HΦ
-  by_cases hne : FsNoErr
+  by_cases hne : FsNoErrIno
   · obtain ⟨Sio, hSio, hs1, hs2, hsp⟩ := hne
     haveI := hs1
     iapply hNE Sio hSio f fd name dqf dq dqm d m $$ Hpre

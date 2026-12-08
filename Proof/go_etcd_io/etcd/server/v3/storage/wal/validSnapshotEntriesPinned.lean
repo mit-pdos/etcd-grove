@@ -151,7 +151,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.validSnapshotEntries.wp_proofPinne
   rw [List.drop_zero] at *
   rw [List.length_map] at hfl hll
   ihave ⟨%IoE, %eof, %ueof, #Hde, %hIo⟩ := hEnv $$ Hpkg
-  obtain ⟨hIo, hIoN⟩ := hIo
+  obtain ⟨hIo, hIoN, -⟩ := hIo
   ihave #Hde' := Hde
   iunfold decEnv at Hde'
   icases Hde' with ⟨-, -, -, -, #Hbufio, #Heof, #Hueof, -, #Hcrc, -, -⟩

@@ -81,7 +81,8 @@ theorem walDecFiles_mk
     (wp_Name : os.fileStat.Name.spec (GF := GF) (hG := hG))
     (wp_IsEof : errors.IsPathErrnoEof.spec (GF := GF) (hG := hG))
     (wp_Term : errors.IsPathErrnoTerm.spec (GF := GF) (hG := hG))
-    (IoE : GoInterface → Prop) (hIo : ∀ pe : Loc, IoE (interface.mkOk (go.GoType.PointerType io.fs.PathError.ty) #pe))
+    (IoE : GoInterface → Prop)
+    (hIo : ¬ FsNoErrIno → ∀ pe : Loc, IoE (interface.mkOk (go.GoType.PointerType io.fs.PathError.ty) #pe))
     (eof : GoInterface) (hIoEof : ¬ IoE eof) (write : Bool) (dir : GoString) :
     ∀ (gs : List SegG) (frs : List GoInterfaceOk) (lfs : List Loc),
     frs.length = gs.length → lfs.length = gs.length →
