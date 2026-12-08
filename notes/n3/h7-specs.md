@@ -1,39 +1,62 @@
-# hNS H7: the callee spec texts (N1, N2, N2-os, N3, N6, N8) and T3 — revision 2, for coordinator-E's delta review
+# hNS H7: the callee spec texts (N1, N2, N2-os, N3, N6, N8) and T3 — revision 3, for coordinator-E's delta review
 
 H7 lead (zeldovich-proving-3, N3), 2026-12-08. Branch `nomode-n3-h7/2026-12-08` (worktree
-`/shared/etcd-grove-wt/nomode-n3-h7`). T1 and T2 are on the branch (`0764fa03c0`), and T3 is in Lean on it
-(§T3). Revision 2 answers coordinator-E's review (#84 7503842210). N8 is unchanged (OK as written). N1, N2, N2-os, N3
-and N6 are revised; the deltas are listed at the head of each section. None of N1-N8 is in Lean yet. Each text has
-its ledger entry on the branch (`notes/specs-only/ledger.md`, 2026-12-08, "hNS H7 N…"). Go =
-`.lake/go-src/etcd.proph/server/`.
+`/shared/etcd-grove-wt/nomode-n3-h7`).
+- T1 and T2 are on the branch (`0764fa03c0`). T3 is in Lean on it (`1f29e19d6e`, §T3).
+- Revision 3 answers coordinator-E's delta review of rev. 2 (#84 7504372591), and rev. 2 answered #84 7503842210.
+- Sound as of rev. 2: N2's merge and its two corollaries, N8, and N2-os items 1, 2 and 4.
+- Each section lists its rev. 3 deltas first, then rev. 2's.
+- None of N1-N8 is in Lean yet. Each text has its ledger entries on the branch (`notes/specs-only/ledger.md`,
+  2026-12-08, "hNS H7 …"; rev. 3's are marked "rev. 3").
 
-Summary of revision 2:
-- **N3:** both arms are now under `FsNoErrOn`: `err = nil ∨ ¬ FsNoErrOn`, and the commit only when `FsNoErrOn` holds.
-  The absent arm's durability comes from the claim's history (no entry of this generation writes `db`).
-- **N2:** `specExisting` is folded into one `TouchDirAll.spec` that cases on where `d` is (`TouchAt`: an absent name
-  of a parent, or an existing directory). The error arm has its `.touch` resource back (`WalFs.tmpEnt`).
-- **N2-os:** the chain is corrected: `wp_osMkdirS` at any `N` → `Mkdir.specS`/`specSnc` at `N` with `mkNew` in the
-  update → `MkdirAll.specS` crash-aware at `N` → `Stat`'s absent case at `N` → `IsDirWriteable.specFile` at `N`
-  (lent). Each item has a before/after and an estimate.
-- **N6:** the layer-1 `wal.Create.spec` changes are stated (`i` inside the update, crash-aware updates, `walCleanI`
-  minted at the commit, an update at `pdir.Close`), so that `specSrv` stays a corollary of it. The Q-D obligation
-  gains the crash between the success update and `Create`'s return.
-- **`bootstrapSnapshot.spec`:** exact Lean for two modes, `.restart` and `.lent`; the old `.fresh` is an instance of
-  `.lent` (`bootstrapSnapshot.spec_fresh`, a corollary).
-- **N1:** `cl` is dropped. The post gains a persistent wand on `walCleanI`. The proof plan now covers the tail of an
-  interrupted first `Save`.
+Go = `.lake/go-src/etcd.proph/server/`.
+
+Summary of revision 3:
+- **N6:**
+  - `walCreateEnd` quantifies over `i` and the handle `w` (`Q2 : Nat → Loc → IProp GF`), with the lower bounds
+    known then. So the `specSrv` lift can choose `h.w = w`.
+  - The rename update is any `U` that yields `walCreateU`, and the error before the rename hands `U` back. So
+    `spec_plain` is exactly the old statement, and the exported `wal.Create.specFresh` does not change.
+- **`bootstrapSnapshot` `.lent`:** `js`'s claim is at `(1 : Qp).half` in `bootSnapPre` and in the post, matching its
+  lender. The member spine is at `own qm`.
+- **N1:**
+  - The wand covers only a WAL no `Save` touched. The torn-tail plan is dropped, and step 3 cites W1's no-collision
+    clause.
+  - The torn first `Save` goes to the composition (N6's Q-D item 4: `uerr ≠ nil` keeps the WAL; check that
+    `ReadAll` makes it an error exit or a repair, not a panic).
+  - F5's note is widened to `(false, err)` with no I/O error: a byte-granular tear inside one sector.
+- **N3:**
+  - New callee changes, with ledger entries: `os.Remove.specAbsentS` and `specFileSncNFmt` expose the errno
+    (`os.errnoPathErr`, `ENOENT` under `FsNoErrAt`).
+  - The Q-D conjunct becomes `dbNoWrites ∨ dbWritesBelow n`.
+  - Wording: the `mkdir` is in `jm`'s claim.
+- **N2/N2-os:**
+  - `.absent`'s spine is at `own qd`, a premise.
+  - Item 5 merges `IsDirWriteable.spec` and `specFile` into one spec that cases on `tmpEnt`, lent at `(J, N)`, with
+    two corollaries.
 
 ---
 
-## N1. `wal.Unsaved.spec` (`Spec/go_etcd_io/etcd/server/v3/storage/wal/Unsaved.lean`), generalized in place (rev. 2)
+## N1. `wal.Unsaved.spec` (`Spec/go_etcd_io/etcd/server/v3/storage/wal/Unsaved.lean`), generalized in place (rev. 3)
 
-Deltas: `cl` dropped; a persistent wand on `walCleanI` in the post (no caller changes); the proof plan covers the
-interrupted first `Save`.
+Rev. 3 deltas (coordinator-E #84 7504372591):
+- The wand is true but covers only a WAL no `Save` has touched. After an interrupted first `Save` there is no
+  `walCleanI`: `Save` commits `H ++ [save]` before encoding (`WAL__Save.lean:103,126`), and `walCrashCl`
+  (`Crash.lean:76-79`) mints `walCleanI` only for a pre-crash history of `[]`.
+  - "(perhaps with an interrupted first `Save`'s tail)" is dropped from the docstring.
+  - The proof plan's torn-tail steps are gone.
+- The torn first `Save` is the composition's (N6's Q-D item 4). `Unsaved` may answer `(false, err)` there with no
+  I/O error, so F5 is wider than "outside `NoIoErr`" (F5's note, below).
+- Step 3 cites W1's no-collision clause. `isTornEntry` runs only after an Unmarshal failure or a CRC mismatch, with one
+  reader left (`decoder.go:129,149,174`).
+
+Rev. 2 deltas: `cl` dropped; a persistent wand on `walCleanI` in the post (no caller changes).
 
 Go (`server/storage/wal/unsaved.go:36-94`, the fork): `Unsaved` reads the first segment (`0-0`) to the end. It
-returns `false` at a state or `SnapDrop` record, a snapshot record above 0, or a record after entry records; an
-error at a CRC mismatch, an unknown type, or a decode error other than `io.EOF`/`io.ErrUnexpectedEOF`; `(true, nil)`
-otherwise.
+returns:
+- `false` at a state or `SnapDrop` record, a snapshot record above 0, or a record after entry records;
+- an error at a CRC mismatch, an unknown type, or a decode error other than `io.EOF`/`io.ErrUnexpectedEOF`;
+- `(true, nil)` otherwise.
 
 Before (post): `… ∃ o : Option WalDur, Q o ∗ ⌜b = true → err = GoInterface.nil ∧ ∃ d, o = some d ∧ walBlank (d.H.map WalOpG.toM)⌝`.
 
@@ -43,8 +66,8 @@ After (pre and binders unchanged; post):
       osPathS R r (DFrac.own qp) jr ∗ walAreaRes jr ∗ osCallPerm (callKey R r) 1 ∗ WalFs.walUnlockedTok ∗
       ∃ o : Option WalDur, Q o ∗
       ⌜b = true → err = GoInterface.nil ∧ ∃ d : WalDur, o = some d ∧ walBlank (d.H.map WalOpG.toM)⌝ ∗
-      -- (hNS H7, N1; F5) a WAL `Create` wrote and nothing saved to (perhaps with an interrupted first `Save`'s
-      -- tail), at a clean incarnation: `(true, nil)`, unless the file system failed on the directory
+      -- (hNS H7, N1; F5) a WAL `Create` wrote and no `Save` touched, at a clean incarnation: `(true, nil)`, unless
+      -- the file system failed on the directory
       □ (WalFs.walCleanI dir ic -∗
           ⌜(∃ d : WalDur, o = some d ∧ d.H = [] ∧ d.cut = 0 ∧ d.pur = 0) →
             (b = true ∧ err = GoInterface.nil) ∨ ¬ FsNoErrOn (fun p => p = dir ∨ IsUnder dir p)⌝) }}
@@ -57,36 +80,38 @@ After (pre and binders unchanged; post):
 
 **Proof plan** (in the WAL package, over `Unsaved.lean`'s decode loop, `VsLoop`). The wand is proved at the return
 from what the loop learned. Under `FsNoErrOn` no read fails, so the loop ends at one of the returns:
-1. **The records the reader can meet.** `d.H = []`, `d.cut = 0` and `d.pur = 0` mean one segment, `0-0`, laid out
-   by `Create`: the CRC record, the metadata record and the index-0 snapshot record (`walDurFresh`'s layout, `WalLay`
-   at `H = []`).
-2. **What lies past them** is described by `walPreH dir H0` (the history whose records the old tail may hold past
-   the current one, `WalLay.pre`). There are two cases.
-   - **No crash since `Create`:** zeros, the preallocated segment. The reader decodes a zero length word, so
-     `io.EOF`.
-   - **A crashed first `Save`:** the tail holds a prefix of `H0`'s encoding past `H = []`, sector-mixed with zeros.
-     The pre-image is `Create`'s zero preallocation, and the file layer writes whole sectors (W1's crash image).
-3. **The mixed tail never decodes as a CRC mismatch, or as a record that answers `false`.** Take each frame the reader
-   meets in it.
-   - **A frame whose sectors all survived** is a frame the encoder wrote: its CRC chains, so no `ErrCRCMismatch`.
-     Its record is one of `H0`'s first `Save`: entry records, then one state record. If the state record survived
-     whole, the reader's history would hold that `Save`, so `d.H ≠ []`, a contradiction (W1's `walRead` of the crash
-     image is `d.H`). So only entry records survive whole, which no record follows, and the loop never answers
-     `false` on them.
-   - **A frame with a zero sector** is torn: `isTornEntry` (one reader, a sector of the frame all zeros) makes
-     `Decode` return `io.ErrUnexpectedEOF`, which `Unsaved` accepts.
-   - **A frame of length 0** is `io.EOF`.
-   - **A `Type`-0 frame** would make the incarnation torn (`walTornI dir ic`), which `walCleanI dir ic` refutes
-     (`walCleanI_not_torn`). This is the one use of the wand's premise.
+1. **Which incarnation it is.** `walCleanI dir ic` exists only for an incarnation whose pre-crash history was `[]`
+   (`walCrashCl`) or that `Create` just made (N6's rename commit). With `d.H = []`, `d.cut = 0` and `d.pur = 0`
+   there is one segment, `0-0`.
+2. **What it holds.** The three records `Create` wrote and synced before its rename (the CRC record, the metadata
+   record and the index-0 snapshot record: `walDurFresh`'s layout, `WalLay` at `H = []`), then the preallocated
+   zeros. No `Save` wrote past them: a `Save` would have committed `H ++ [save]` first, and there would be no
+   `walCleanI`.
+3. **The reader meets the three records, then the end.**
+   - Each record is a frame the encoder wrote and the sync made durable. Its CRC chains (`decoder.LastCRC`/
+     `UpdateCRC`), so there is no `ErrCRCMismatch`. Its type is CRC, metadata or snapshot at index 0, so `Unsaved`
+     answers no `false`.
+   - Past them the bytes are zeros. The next length word is 0, so `io.EOF`.
+   - **W1's no-collision clause** (`Proof/.../storage/wal/W1.lean`, `acceptsFiles` and the evidence paragraph on
+     torn data) rules out the reader accepting any frame in the crash image beyond those three. The image's bytes
+     past them are as of the sync, and the sync's are zeros. So no frame is accepted there, and no torn frame is
+     met. `isTornEntry` (`decoder.go:129,149,174`) is never reached: it runs only after an Unmarshal failure or a
+     CRC mismatch.
+   - So the loop returns `(true, nil)`.
+   - Pure core: a lemma over W1's crash image and `walRead` at `H = []`, from `walCleanI`'s image (`walDurFresh`,
+     synced) to "the decoder yields the three records, then `io.EOF`". Estimate 150-300 lines, plus the converse of
+     `unsaved_blank` (about 200). Rev. 2's 300-600 for the torn tail is gone.
 
-   The pure core is a lemma over W1's crash image and `walRead`: every frame past `Create`'s three records, in a
-   crash image of `H0` over zeros whose `walRead` is `[]`, is a whole entry record, a torn frame or the end. It is
-   the hardest piece, by analogy with TORN step 1's tail lemmas. Estimate: 300-600 lines plus the converse of
-   `unsaved_blank` (about 200).
+## N2. The lent probes: `osNamesLend`, one `TouchDirAll.spec`, one `IsDirWriteable.spec`, `bootstrapSnapshot.spec` (rev. 3)
 
-## N2. The lent probes: `osNamesLend`, one `TouchDirAll.spec`, `bootstrapSnapshot.spec` (rev. 2)
+Rev. 3 deltas (coordinator-E #84 7504372591):
+- `.absent`'s spine is at `own` (`MkdirAll.specS` needs `own qd`): a premise of `TouchDirAll.spec`, and `.lent`'s
+  member spine is at `own qm`.
+- N2-os item 5 merges `IsDirWriteable.spec` and `specFile` into one spec that cases on `tmpEnt`.
+- `bootstrapSnapshot`'s `.lent`: `js`'s claim is at `(1 : Qp).half` in `bootSnapPre` and in the post (the `js`
+  lender, `osNamesLendMk`'s second conjunct, is fixed at ½).
 
-Deltas:
+Rev. 2 deltas:
 - `specExisting` is folded into `TouchDirAll.spec`, one pre that cases on `TouchAt`.
 - The absent case's error arm has the `.touch` resource back: `tmpSubQ`, with `WalFs.tmpEnt`.
 - The chain below is corrected (N2-os).
@@ -167,7 +192,8 @@ abbrev fileutil.TouchDirAll.spec : Prop :=
     (h : NamesH) (Ld : NamesH → IProp GF) (LdJ : Ino → NamesH → IProp GF),
   d.length < 2 ^ 60 → q + r = 1 →
   (match t with
-   | .absent _ parent name => d = child parent name ∧ NameOk name ∧ N.Mem name ∧ h.cur !! name = none
+   | .absent _ parent name => d = child parent name ∧ NameOk name ∧ N.Mem name ∧ h.cur !! name = none ∧
+       ∃ qd, dq = DFrac.own qd                -- rev. 3: `MkdirAll.specS`'s spine is at `own qd`
    | .dir _ => N.Mem go!".touch") →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil ∗
       zapLoggerOk (GF := GF) lg ∗ osInv ∗ osSharedInv R ∗ osAboveInv ∗
@@ -253,38 +279,62 @@ In order:
 4. **`os.Stat`'s absent case (`os.Stat.wp_absentS`, `TouchDirAll.lean:73`) at `N`.** It already takes `N` and any
    fraction (`.only [name]` is the caller's choice). No spec change: `TouchDirAll`'s climb calls it at `(jp, N)`,
    code's `q`.
-5. **`fileutil.IsDirWriteable.specFile` at `(J, N)`, lent.**
-   - Before: `osNames J (.only [.touch]) (own 1) hJ`.
-   - After: code's `q` of `(J, N)`, `.touch ∈ N`, and `osNamesLend J N r (touchOk J) Ld`; post at `Ld hJ'`.
-   - Proof: the WAL's lent probe (`IsDirWriteable.specWal`, proved over `os.WriteFile.specEmptySncN` and
-     `os.Remove.specFileSncNFmt`, 2026-12-04) already has this shape over the WAL invariant's lender. Here the lender
-     is `osNamesLend`.
-   - The old statement is the instance `N := .only [.touch]` (`IsDirWriteable.specFile_own`).
-   - Estimate: 150-250 lines (the `specWal` proof's steps at a generic lender).
+5. **`fileutil.IsDirWriteable.spec`: one spec, `specFile` folded in, at `(J, N)`, lent** (rev. 3).
+   - Before: two specs, both at `osNames J (.only [.touch]) (own 1) hJ`.
+     - `IsDirWriteable.spec` (`Spec/.../fileutil/IsDirWriteable.lean:37`): `.touch` absent. Both `TouchDirAll` proofs
+       use it.
+     - `specFile` (`IsDirWriteableFile.lean:33`): `.touch` a file `i`, with `trFile i False`.
+   - After: one spec, which cases on `WalFs.tmpEnt` (`none`: emp; a file `i`: `trFile i False`):
+     ```lean
+     abbrev go_etcd_io.etcd.client.pkg.v3.fileutil.IsDirWriteable.spec : Prop :=
+       ∀ (dir : GoString) (R : Roots) (J : Ino) (dq : DFrac) (N : NameSet) (q r qc : Qp) (hJ : NamesH)
+         (Ld : NamesH → IProp GF),
+       dir.length < 2 ^ 60 → N.Mem go!".touch" → q + r = 1 →
+       {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil ∗ osInv (GF := GF) ∗
+           osSharedInv R ∗ osPathS R dir dq J ∗ osCallPerm (callKey R dir) qc ∗
+           osNames J N (DFrac.own q) hJ ∗ Ld hJ ∗ osNamesLend J N r (touchOk J) Ld ∗
+           WalFs.tmpEnt (hJ.cur !! go!".touch") }}
+         (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.IsDirWriteable)) (Val #dir))
+       {{ (err : GoInterface), RET #err; fmtErrorOkOrNil err ∗ osPathS R dir dq J ∗ osCallPerm (callKey R dir) qc ∗
+           ∃ hJ', osNames J N (DFrac.own q) hJ' ∗ Ld hJ' ∗ WalFs.tmpEnt (hJ'.cur !! go!".touch") ∗
+             ⌜(err = interface.nil → hJ'.cur !! go!".touch" = none) ∧
+               ∀ b, b ≠ go!".touch" → hJ'.cur !! b = hJ.cur !! b⌝ }}
+     ```
+   - The old two are corollaries, `IsDirWriteable.spec_own` and `specFile_own`: `N := .only [.touch]`, `q = r = ½`,
+     with the lender owning the other half. `tmpEnt` at `none`/`some (.file i)` is their pre. The post's
+     `tmpEnt` is their disjunction. Their users (`bootstrapWalDirWriteable`, `BootRestartParts`,
+     `RestartWalProbeLent`, `bootstrapClusterWithWAL`, the WAL's `BrokenAu`) take the corollaries unchanged.
+   - The WAL's `IsDirWriteable.specWal` (the WAL invariant as lender, 2026-12-04) is to become an instance too: its
+     lender is a `walTmp_osAUnc` step on `(J, .only [.touch])` that admits only `.touch`'s steps, which is
+     `osNamesLend`'s shape. Checked when the proof is written. If it does not fit, it stays and is listed in
+     `etc/api/<pkg>-layout.txt`'s known violations with why.
+   - Proof: `IsDirWriteable.lean` and `IsDirWriteableFile.lean` merge over `os.WriteFile.specEmptySncN` and
+     `os.Remove.specFileSncNFmt`, which are already lent at `N`, as `specWal` does. Estimate: 200-300 lines.
 
-Total for N2 with N2-os: about 1.1-1.9k lines, the largest piece of H7 after N4.
+Total for N2 with N2-os: about 1.15-1.95k lines, the largest piece of H7 after N4.
 
 ### `bootstrapSnapshot.spec` (`Spec/.../etcdserver/bootstrapSnapshot.lean`), generalized in place: `.restart` and `.lent`
 
 ```lean
 /-- (hNS H7, N2, 2026-12-08) `bootstrapSnapshot`'s modes: a restart (the snapshot directory's handle at `γd img Rm`),
 or a first start that holds code's fraction `q` of the member directory `jm`'s claim at history `hm` and, when `snap`
-is already a directory `js` (`sn = some (js, hs)`), of its claim at `hs`; the rest lent (`Ld`, `LdJ`). The old first
+is already a directory `js` (`sn = some (js, hs)`), half of its claim at `hs` (rev. 3: `js`'s lender lends ½); the rest lent (`Ld`, `LdJ`). The old first
 start (`fresh = true`) is `.lent` with the lender owning the other halves (`bootstrapSnapshot.spec_fresh`). -/
 inductive BootSnapMode (GF : BundledGFunctors)
   | restart (γd : GName) (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF)
-  | lent (R : Fs.Roots) (jm : Fs.Ino) (dqm : DFrac) (hm : Fs.NamesH) (sn : Option (Fs.Ino × Fs.NamesH))
+  | lent (R : Fs.Roots) (jm : Fs.Ino) (qm : Qp) (hm : Fs.NamesH) (sn : Option (Fs.Ino × Fs.NamesH))
       (q r : Qp) (Ld : Fs.NamesH → IProp GF) (LdJ : Fs.Ino → Fs.NamesH → IProp GF)
 
 /-- The snapshot directory before the call: absent, or the directory `js` of a first start's leftovers (only `.touch`
-and `db`, `db` nothing or a file), code's fraction of its claim with the lender's state and the probe file. -/
-def bootSnapPre (q : Qp) (hm : Fs.NamesH) (LdJ : Fs.Ino → Fs.NamesH → IProp GF) :
+and `db`, `db` nothing or a file), code's half of its claim (the `js` lender of `osNamesLendMk` lends the other half)
+with the lender's state and the probe file. -/
+def bootSnapPre (hm : Fs.NamesH) (LdJ : Fs.Ino → Fs.NamesH → IProp GF) :
     Option (Fs.Ino × Fs.NamesH) → IProp GF
   | none => iprop(⌜hm.cur !! go!"snap" = none⌝)
   | some (js, hs) => iprop(⌜hm.cur !! go!"snap" = some (.dir js) ∧
         (∀ b, (hs.cur !! b).isSome → b ∈ [go!".touch", go!"db"]) ∧
         (hs.cur !! go!"db" = none ∨ ∃ i, hs.cur !! go!"db" = some (.file i))⌝ ∗
-      Fs.osNames js (.except []) (DFrac.own q) hs ∗ LdJ js hs ∗ WalFs.tmpEnt (hs.cur !! go!".touch"))
+      Fs.osNames js (.except []) (DFrac.own (1 : Qp).half) hs ∗ LdJ js hs ∗ WalFs.tmpEnt (hs.cur !! go!".touch"))
 
 /-- `db` in the snapshot directory after the call: as it was (`sn`), absent in a new one. -/
 def bootSnapDb (hs : Fs.NamesH) : Option (Fs.Ino × Fs.NamesH) → Prop
@@ -301,30 +351,30 @@ abbrev bootstrapSnapshot.spec : Prop :=
        | .restart γd img Rm =>
           (snapDirPre (config.snapDirOf cfg.DataDir') γd img Rm ∨
             snapDirInvH (config.snapDirOf cfg.DataDir') γd img Rm) ∗ backend.onFs Fs.osAboveInv
-       | .lent R jm dqm hm sn q r Ld LdJ =>
+       | .lent R jm qm hm sn q r Ld LdJ =>
           backend.onFs iprop(⌜q + r = 1 ∧
               (∀ b, (hm.cur !! b).isSome → b ∈ [go!".touch", go!"snap"]) ∧ hm.cur !! go!".touch" = none⌝ ∗
             Fs.osInv ∗ Fs.osSharedInv R ∗ Fs.osAboveInv ∗
-            Fs.osPathS R (path.joinModel [cfg.DataDir', go!"member"]) dqm jm ∗
+            Fs.osPathS R (path.joinModel [cfg.DataDir', go!"member"]) (DFrac.own qm) jm ∗
             Fs.osCallPerm (Fs.callKey R (path.joinModel [cfg.DataDir', go!"member"])) 1 ∗
             Fs.osNames jm (.except []) (DFrac.own q) hm ∗ Ld hm ∗
-            osNamesLendMk jm (.except []) r go!"snap" Ld LdJ ∗ bootSnapPre q hm LdJ sn)) }}
+            osNamesLendMk jm (.except []) r go!"snap" Ld LdJ ∗ bootSnapPre hm LdJ sn)) }}
     (App (Val (@! bootstrapSnapshot)) (Val #cfg))
   {{ (ss : Loc), RET #ss;
       snap.isSnapshotter ss (config.snapDirOf cfg.DataDir') ∗
       (match m with
        | .restart γd img Rm => snapDirInvH (config.snapDirOf cfg.DataDir') γd img Rm
-       | .lent R jm dqm hm sn q r Ld LdJ =>
+       | .lent R jm qm hm sn q r Ld LdJ =>
           backend.onFs iprop(∃ (hm' : Fs.NamesH) (js : Fs.Ino) (hs : Fs.NamesH) (n : Nat),
             ⌜hm'.cur !! go!"snap" = some (.dir js) ∧ (∀ b, b ≠ go!"snap" → hm'.cur !! b = hm.cur !! b) ∧
               (∀ p, sn = some p → js = p.1) ∧ hm'.next ≤ n ∧
               hs.cur !! go!".touch" = none ∧ (∀ b, (hs.cur !! b).isSome → b ∈ [go!".touch", go!"db"]) ∧
               bootSnapDb hs sn⌝ ∗
             Fs.osInv ∗ Fs.osSharedInv R ∗ Fs.osAboveInv ∗
-            Fs.osPathS R (path.joinModel [cfg.DataDir', go!"member"]) dqm jm ∗
+            Fs.osPathS R (path.joinModel [cfg.DataDir', go!"member"]) (DFrac.own qm) jm ∗
             Fs.osCallPerm (Fs.callKey R (path.joinModel [cfg.DataDir', go!"member"])) 1 ∗
             Fs.osNames jm (.except []) (DFrac.own q) hm' ∗ Ld hm' ∗
-            Fs.osNames js (.except []) (DFrac.own q) hs ∗ LdJ js hs ∗ Fs.osCommitLb n)) }}
+            Fs.osNames js (.except []) (DFrac.own (1 : Qp).half) hs ∗ LdJ js hs ∗ Fs.osCommitLb n)) }}
 ```
 - `osCommitLb n` with `hm'.next ≤ n`: `snap`'s entry in `jm` is committed (`TouchDirAll`'s parent sync), so every
   crash finds `snap`, which the slot's `dataLeftH` needs once `db` may be in it.
@@ -341,9 +391,16 @@ abbrev bootstrapSnapshot.spec : Prop :=
   (the restart `.touch` claims). These are the same splits the current proof does inside. The spec has two modes and
   no third.
 
-## N3. `removeBackendDurably.spec` (new: `Spec/go_etcd_io/etcd/server/v3/etcdserver/removeBackendDurably.lean`) (rev. 2)
+## N3. `removeBackendDurably.spec` (new: `Spec/go_etcd_io/etcd/server/v3/etcdserver/removeBackendDurably.lean`) (rev. 3)
 
-Deltas:
+Rev. 3 deltas (coordinator-E #84 7504372591):
+- The two `os.Remove` callee changes are listed, with ledger entries. Without the errno, "nil under `FsNoErrOn`"
+  cannot be derived, because `errors.IsPathErrnoNotExist.spec` needs `os.errnoPathErr err e`.
+- The Q-D conjunct is now `dbNoWrites ∨` db's last write below the row's commit bound `n`. The rev. 2 form was false
+  right after a present-arm unlink.
+- Wording: the `mkdir` is logged in `jm`'s claim.
+
+Rev. 2 deltas:
 - Both arms are now under `FsNoErrOn`, which fixes the two cases E found false.
   - **Absent `db`, errno `EIO`:** Go returns the error. Rev. 1 said `err = nil`.
   - **Present `db`, a failed unlink reporting `ENOENT`:** Go returns `nil` with `db` still there. Rev. 1 demanded
@@ -393,6 +450,8 @@ abbrev removeBackendDurably.spec : Prop :=
   - The present case is `os.Remove.specFileSncNFmt`. Under `FsNoErrOn` the unlink is done (`o = some _`). Without
     it the outcome is `rmFileOutN`'s at any errno, and `errors.Is(…, ErrNotExist)` may map a failure to `nil`. The
     post allows that (`¬ FsNoErrOn`, no commit).
+  - `errors.Is(err, os.ErrNotExist)` is `errors.IsPathErrnoNotExist.spec`, on the errno both `os.Remove` specs give
+    after their rev. 3 changes (below).
   - Then `fileutil.OpenDir`, `Fsync` (its commit bound: under `FsNoErrOn` it succeeds and gives `osCommitLb n` past
     the unlink's index), `Close` and `zap`. The wand is proved after the `Fsync`, case by case on its result.
 - **Where the durability comes from.**
@@ -403,18 +462,62 @@ abbrev removeBackendDurably.spec : Prop :=
     (`∀ xe ∈ hs.ents, ¬ xe.2.1.op.Writes js db`) and `hs.cur !! db = none`, every crash image lacks `db`:
     `hs.valAfter js K db = hs.cur !! db = none` for every `K` (a pure lemma, `valAfter_of_noWrites`, in `TreeShared`'s
     vocabulary).
-  - So the flip's absent case needs the slot's row to carry `dbNoWrites js hs` while `blank = true` and `db` is
-    absent. It is true at the first start: `snap` is new (its claim's first entry is the `mkdir`), or a leftover in
-    which nothing of this generation wrote `db` (no backend opened yet). This is an **obligation on H7's slot rows
-    (Q-D, item 3 below)**, not on N3: `dataKeepF`'s `js` row gains the conjunct `⌜hs.cur !! db = none → dbNoWrites js
-    hs⌝`.
+  - So the flip needs the slot's row, whenever `db` is absent, to carry `dbNoWrites js hs` or "`db`'s last write is
+    below the row's commit bound `n`". Both give every crash image without `db`. Rev. 2 had `dbNoWrites` alone,
+    which is false right after a present-arm unlink.
+    - **True at the first start:** `snap` is new (the `mkdir` that made it is logged in `jm`'s claim, and `js`'s
+      claim starts empty: `hJ.cur = ∅`), or a leftover in which nothing of this generation wrote `db` (no backend
+      opened yet). Either way, `dbNoWrites`.
+    - **Kept by N3's present arm:** under `FsNoErrOn`, the unlink is below `n` (`osCommitLb n`). Outside it, the row
+      keeps `blank = true`, and the flip is not taken.
+    - This is an **obligation on H7's slot rows (Q-D, item 3 below)**, not on N3. `dataKeepF`'s `js` row gains:
+      ```lean
+      ⌜hs.cur !! go!"db" = none → dbNoWrites js hs ∨ dbWritesBelow js hs n⌝
+      -- dbNoWrites js hs := ∀ xe ∈ hs.ents, ¬ xe.2.1.op.Writes js go!"db"
+      -- dbWritesBelow js hs n := ∀ xe ∈ hs.ents, xe.2.1.op.Writes js go!"db" → xe.1 < n
+      ```
 - The lender is the slot: the half of `(js, .except [])` (`dataSubRow false`), with the `db` row carried to the new
   history. `dbTie` holds across the unlink: a crash that keeps the entry finds no `db`; one that drops it finds the
   old file, whose state the row keeps.
 
-## N6. `wal.Create.specSrv`, and the layer-1 `wal.Create.spec` changes it needs (rev. 2)
+### N3's callee changes (rev. 3): `os.Remove`'s errno, in two proved os specs
+1. **`os.Remove.specAbsentS`** (`Spec/os/RemoveAbsentS.lean:45-52`).
+   - Before (post): `⌜err ≠ interface.nil⌝ ∗ fmtErrorOkOrNil err ∗ osPathS R d dq j ∗ osCallPerm (callKey R d) qc ∗
+     osNames j N dqn h`.
+   - After (post): the same, plus `∃ e : w64, ⌜e ≠ 0⌝ ∗ os.errnoPathErr err e ∗ ⌜FsNoErrAt (child d b) → e =
+     Fs.ENOENT⌝`.
+   - Why it is true: `os.Remove` (`file_unix.go`) returns `&PathError{Op: "remove", Path: name, Err: e}` with the
+     `unlink`'s errno (or `rmdir`'s, the same when `rmdir` fails with `ENOTDIR`, else its own). The file extension's
+     failure gives `ENOENT` on an absent name unless the path is not `FsNoErrAt` (`NoIoErr`'s `PathErrno`,
+     `RemoveAbsentS.lean:12-14`).
+   - Proof: `Proof/os/RemoveAbsentS.lean` (184 lines). The model's `PathError` is already built there (`fmtErrorOk`
+     is derived from it), so this is exposing it plus the `FsNoErrAt` case of the extension's `unlink` step.
+     Estimate: 40-80 lines.
+   - Users: `RemoveAll`, `RemoveAllAbsentN`, the bbolt etcdapi's `server__snapshot`, `SnapLemmas`, `server__defrag`,
+     the WAL's `Create` and `Link`. They drop the new conjunct.
+2. **`os.Remove.specFileSncNFmt`** (`Spec/os/RemoveN.lean:56`).
+   - Before (post): `fmtErrorOkOrNil err ∗ … ∗ ∃ o, ⌜(err = nil → o.isSome) ∧ (FsNoErrAt (child d b) → err = nil)⌝ ∗
+     Q o ∗ rmFileOutN …`.
+   - After (post): the same, plus `(⌜err = interface.nil⌝ ∨ ∃ e : w64, ⌜e ≠ 0⌝ ∗ os.errnoPathErr err e)`.
+   - Why: the same `PathError`. A failed unlink of a present file may report any errno, `ENOENT` included, so
+     `removeBackendDurably` returns `nil` with `db` still there. The post allows that outside `FsNoErrOn`.
+   - Proof: `Proof/os/RemoveN.lean` (55 lines, over `specFileSncN`) and `specFileSncN`'s proof, which builds the
+     `PathError`. Estimate: 40-80 lines.
+   - Users: `IsDirWriteableWal`, the WAL `Link`. They drop the new conjunct.
 
-Deltas:
+## N6. `wal.Create.specSrv`, and the layer-1 `wal.Create.spec` changes it needs (rev. 3)
+
+Rev. 3 deltas (coordinator-E #84 7504372591):
+- `walCreateEnd` quantifies over the handle `w` as well as `i`, with `Q2 : Nat → Loc → IProp GF`, and hands the
+  persistent lower bounds known then (`walNamed`, `walLenLb w dir i 0`, `walSyncedLb dir i 0`). So `specSrv`'s lift
+  can choose `h` with `h.w = w`. `walOpenWFI P Mr w dir i` is indexed by `w`, `dir` and `i` only, so nothing else of
+  `γ` is hidden from the update.
+- The rename update is given as any `U` with `□ (U -∗ walCreateU …)`, and error arm 2 (before the rename) hands `U`
+  back. So `spec_plain` is exactly the old statement (`U` the plain AU), and the exported `wal.Create.specFresh`
+  (`Link.lean:2652`) is unchanged.
+- Wording: `spec_plain` is stated as `Q1 i'` carrying `⌜i' = i⌝`.
+
+Rev. 2 deltas:
 - The four layer-1 changes are stated. `specSrv` stays a future corollary of layer 1 (L5, #15) and not an
   independent second spec.
 - The success update is at `pdir.Close`'s success, the last step that can fail (`wal.go:279-283`).
@@ -433,24 +536,24 @@ After:
 ```lean
 abbrev wal.Create.spec (P : WalPbIn GF) (Mr : WalMarshal) : Prop :=
   ∀ (lg : Loc) (R : Roots) (jr : Ino) (r dir nm : GoString) (mp : GoSlice) (md : List w8) (qp : Qp)
-    (Q1 : Nat → IProp GF) (Q2 : Nat → IProp GF) (Pv : Option WalDur → Prop),
+    (U : IProp GF) (Q1 : Nat → IProp GF) (Q2 : Nat → Loc → IProp GF) (Pv : Option WalDur → Prop),
   InArea r dir nm → NameOk nm → dir.length < 2 ^ 59 → cleanAbsPath r → mp ≠ slice.nil →
   md.length < 2 ^ 41 → md ≠ [] → WalMarshalCreateOk Mr →
   FsNoErrOn (fun p => p = dir ∨ p = dir ++ go!".tmp" ∨ p = r) ∧ PathFits (dir ++ go!".tmp") ∧ PathFits dir →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ zapLoggerOk lg ∗
       mp ↦*□ md ∗ WalFs.walAreaOk walCodec Mr R jr r ∗ WalFs.dirDurable r ∗ osPathS R r (DFrac.own qp) jr ∗
       walAreaRes jr ∗ osCallPerm (callKey R r) 1 ∗ WalFs.walUnlockedTok ∗
-      walCreateU dir md Pv Q1 ∗ walCreateEnd dir md Q1 Q2 }}
+      U ∗ □ (U -∗ walCreateU dir md Pv Q1) ∗ walCreateEnd dir md Q1 Q2 }}
     (App (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.Create)) (Val #lg)) (Val #dir))
       (Val #mp))
   {{ (w : Loc) (err : GoInterface), RET (PairV #w #err);
       osPathS R r (DFrac.own qp) jr ∗ walAreaRes jr ∗
-      ((⌜err = interface.nil⌝ ∗ ∃ i, Q2 i ∗ walOpenWFI P Mr w dir i ∗ WalFs.walNamed dir i ∗
+      ((⌜err = interface.nil⌝ ∗ ∃ i, Q2 i w ∗ walOpenWFI P Mr w dir i ∗ WalFs.walNamed dir i ∗
           WalFs.walLenLb w dir i 0 ∗ WalFs.walSyncedLb dir i 0 ∗ WalFs.walPurgeW w dir ∗
           osCallPerm (callKey R r) (1 : Qp).half ∗ WalFs.walCleanI dir i) ∨
-        -- before the rename: both updates back
+        -- before the rename: the rename update back as given (`U`), and the end update
         (⌜err ≠ interface.nil⌝ ∗ osCallPerm (callKey R r) 1 ∗ WalFs.walUnlockedTok ∗
-          walCreateU dir md Pv Q1 ∗ walCreateEnd dir md Q1 Q2) ∨
+          U ∗ walCreateEnd dir md Q1 Q2) ∨
         -- after the rename, `Close` failed or not reached: the end update back, unused
         (⌜err ≠ interface.nil⌝ ∗ ∃ i, Q1 i ∗ walCreateEnd dir md Q1 Q2 ∗
           osCallPerm (callKey R r) (1 : Qp).half ∗ WalFs.walCleanI dir i)) }}
@@ -463,24 +566,35 @@ def walCreateU (dir : GoString) (md : List w8) (Pv : Option WalDur → Prop) (Q1
   iprop(notCrashed -∗ AU <{ ∃∃ (i : Nat) (o : Option WalDur), WalFs.walDirIsI dir i o ∗ ⌜Pv o⌝ }> @ walAuMask, ∅
     <{ WalFs.walDiskAtI dir i (walDurFresh md) ∗ WalFs.walCleanI dir i, COMM notCrashed ∗ Q1 i }>)
 
-/-- `Create`'s last step that can fail, `pdir.Close`'s success (`wal.go:279-283`), crash-aware: the fresh WAL, named
-(the parent's `Fsync`), unchanged; the client's commit point. -/
-def walCreateEnd (dir : GoString) (md : List w8) (Q1 Q2 : Nat → IProp GF) : IProp GF :=
-  iprop(∀ i : Nat, Q1 i -∗ WalFs.walNamed dir i -∗ notCrashed -∗
+/-- `Create`'s last step that can fail, `pdir.Close`'s success (`wal.go:279-283`), crash-aware: the fresh WAL of the
+handle `w`, named (the parent's `Fsync`), unchanged; the client's commit point, which may name `w`. -/
+def walCreateEnd (dir : GoString) (md : List w8) (Q1 : Nat → IProp GF) (Q2 : Nat → Loc → IProp GF) : IProp GF :=
+  iprop(∀ (i : Nat) (w : Loc), Q1 i -∗ WalFs.walNamed dir i -∗ WalFs.walLenLb w dir i 0 -∗
+    WalFs.walSyncedLb dir i 0 -∗ notCrashed -∗
     AU <{ WalFs.walDiskAtI dir i (walDurFresh md) }> @ walAuMask, ∅
-      <{ WalFs.walDiskAtI dir i (walDurFresh md), COMM notCrashed ∗ Q2 i }>)
+      <{ WalFs.walDiskAtI dir i (walDurFresh md), COMM notCrashed ∗ Q2 i w }>)
 ```
 - **What changes, item by item** (E's list):
   1. `i` moves inside the rename update (`∃∃ i`): the slot, not code, knows the incarnation.
   2. Both updates are crash-aware (`notCrashed -∗ AU … COMM notCrashed ∗ …`, as N8's).
   3. `walCleanI dir i` is minted at the rename's commit, not only in the posts (it is persistent, so the posts keep
      it).
-  4. A second update, `walCreateEnd`, at `pdir.Close`'s success. If `Close` fails, the deferred `cleanupWAL` runs, and
-     the error post hands the update back unused.
-- **Old statement:** `wal.Create.spec_plain` is a corollary, at `Q1 _ := Q` and `Q2 := Q1`. The `i` is fixed by the caller's `walDirIsI dir i` (an AU of a fixed `i` instantiates
-  the `∃∃ i`, with `Q1 i'` carrying `⌜i' = i⌝`), and `walCreateEnd` is introduced as the identity update (it hands
-  `Q1 i` back as `Q2 i`). Its users are unchanged: `WalAreaFresh`'s `wal.Create.specFresh` proof,
-  `walfs`'s `wp_Create`, the WAL `Link`.
+  4. A second update, `walCreateEnd`, at `pdir.Close`'s success, over `i` and the handle `w` (rev. 3). If `Close`
+     fails, the deferred `cleanupWAL` runs, and the error post hands the update back unused.
+  5. (rev. 3) The rename update is any `U` that yields `walCreateU`, handed back as given before the rename.
+- **Old statement:** `wal.Create.spec_plain` (the current `wal.Create.spec`, with its `(Q : IProp GF) (i : Nat)` and
+  plain AU) is a corollary, exactly.
+  - `U` is the plain AU.
+  - `Q1 i'` carries `⌜i' = i⌝` with `Q`: `Q1 i' := ⌜i' = i⌝ ∗ Q`.
+  - `□ (U -∗ walCreateU dir md Pv Q1)` is proved once. Given `notCrashed`, the plain AU of the fixed `i` is the
+    `∃∃ i'` AU at `i' = i`. The commit's extra `walCleanI` is dropped, `⌜i = i⌝ ∗ Q` is returned, and `notCrashed`
+    is passed through.
+  - `walCreateEnd` is introduced as the identity update, `Q2 i' _ := Q1 i'`.
+  - Error arm 2 returns `U`, the plain AU, as the old statement did. Arm 3's `Q1 i'` gives `Q` and `i' = i`.
+  - So the exported `wal.Create.specFresh` (`Spec/.../wal/CreateFresh.lean:40`, `Link.lean:2652`, proved from
+    `wal.Create.spec` in `Proof/.../wal/CreateFresh.lean:30`) keeps its statement. Its proof takes `spec_plain`
+    instead. Its users and the other users of the old statement (`walfs`'s `wp_Create`, the WAL `Link`) are
+    unchanged.
 - **Proof** (`Proof/.../storage/wal/Create*.lean`):
   - The rename's step already runs the AU inside the WAL invariant (`walTmp_osAUnc`). It now runs it crash-aware and
     mints `walCleanI` there; today the proof mints it right after, from the same step's resources.
@@ -493,6 +607,9 @@ def walCreateEnd (dir : GoString) (md : List w8) (Q1 Q2 : Nat → IProp GF) : IP
 Unchanged from rev. 1 but for the success update's place. It is now layer 1's `walCreateEnd`, lifted: given `Q1 i`
 and `walNamed`, `walDiskAtI dir i (walDurFresh md)` becomes `walHistH h [] true` at `pdir.Close`'s success. The lift
 (L5, #15) builds `h`'s history ghost at that step (`walHistH` is `walDiskAtI` with the ghost and `walNamed`).
+(rev. 3) The lift instantiates the update below at the `h` it builds from layer 1's `i` and `w` (`h.w = w`,
+`h.γ.inc = i`). `walCreateEnd`'s `∀ w` and its lower bounds make that possible, and layer 1's `Q2 i w` is
+`specSrv`'s `Q2 h` at that `h`.
 
 Before:
 ```lean
@@ -556,10 +673,30 @@ abbrev wal.Create.specSrv : Prop :=
    after the rename with the parent synced. The slot's `.first` crash rule must therefore accept the second arm with
    no handle in code, and it does not depend on `w`. The `.first`-phase crash lemma (`srvKeepInv_crash`) gets that
    case.
-3. **N3's absent arm:** `dataKeepF`'s `js` row carries `⌜hs.cur !! db = none → dbNoWrites js hs⌝`. It is
-   established where `snap` is made or found (`bootstrapSnapshot`'s `.lent` post: a new `snap` has only the `mkdir`
-   in its history; a leftover's `db` is unwritten in this generation, as no backend is open), and kept by every row
-   step until the backend's open.
+3. **N3's `db` durability:** `dataKeepF`'s `js` row carries `⌜hs.cur !! db = none → dbNoWrites js hs ∨
+   dbWritesBelow js hs n⌝` (rev. 3: the second disjunct, true right after N3's committed unlink). It is established
+   where `snap` is made or found. A new `snap`'s `mkdir` is logged in `jm`'s claim, and `js`'s claim starts empty. A
+   leftover's `db` is unwritten in this generation, as no backend is open. Every row step keeps it until the
+   backend's open, and N3's present arm moves it to the second disjunct under `FsNoErrOn`.
+4. **(rev. 3) `Unsaved` after a torn first `Save`** (coordinator-E #84 7504372591, item 3).
+   - After a crash inside the first `Save`, the next start has no `walCleanI`: `Save` committed `H ++ [save]` before
+     encoding (`WAL__Save.lean:103,126`), and `walCrashCl` (`Crash.lean:76-79`) mints it only for a pre-crash `[]`.
+     So N1's wand says nothing there, and `Unsaved` may answer `(true, nil)`, `(false, nil)` or `(false, err)` with
+     no I/O error (N1, "the torn first `Save`").
+   - The composition handles all three:
+     - **`(true, nil)`:** the discard branch, as at a clean incarnation. N3 and N8 do not need `walCleanI`.
+     - **`(false, nil)` and `(false, err)`:** `bootstrap.go:89-100`. `uerr ≠ nil` only logs; both keep the WAL and
+       run the restart branch (`haveWAL` stays `true`).
+   - The restart branch runs on that WAL through the existing restart contract (`wal.bootOkL`, `ReadAll`).
+     - The torn record `Unsaved` stopped at is the last frame of the only segment. `ReadAll`'s decoder meets the
+       same bytes: an Unmarshal error or `Type` 0, through `decoder.go:128-131` and `ReadAll`'s
+       `default: … "unexpected block type"`.
+     - The plan to check: `ReadAll` either repairs it as a torn tail (`ErrUnexpectedEOF` → `Repair`), or returns
+       the error, which `bootstrapWALFromSnapshot`/`openWALFromSnapshot` turn into `bootstrap`'s error exit. It
+       must not reach a `Must*`/`lg.Fatal`/panic.
+   - This is the first item of the composition's restart-after-torn-`Save` case, checked against `ReadAll`'s spec
+     (its error posts) before the composition is written. If `ReadAll` can reach a panic there, it is an
+     `issues/`-level finding and is recorded at once.
 
 ## N8. `wal.Discard.spec` (`Spec/.../storage/wal/Discard.lean`): the two updates crash-aware, in place
 
@@ -644,17 +781,34 @@ deep fingerprint covers `bootOkK`'s whole body, so it moves. `bootstrap.wp_proof
 
 ---
 
-## F5's fork caveat (to go in `notes/`, with N1's entry)
+## F5's fork caveat (to go in `notes/`, with N1's entry) (rev. 3: widened, coordinator-E #84 7504372591)
 
 `bootstrap.go:89-91` (the fork's `Unsaved` fix): on an `Unsaved` error, Go logs a warning and **keeps** the WAL
-(`haveWAL` stays `true`), and the restart branch runs on a blank WAL. That is the upstream behaviour the fix removes,
-reached again under a transient read error. Outside `NoIoErr` (theorem A's file system excludes it):
-- **No acknowledged write is lost by this member.** A blank WAL means no `Save` completed, and before its first
-  `Save` the member sent nothing (`bootstrap.go:79-88`'s comment, checked in `notes/etcd-crash-b4.md` §1).
-- **Its restart may fail.** If the backend applied the boot entries before the crash (`notes/etcd-dist-d6.md`'s finding
-  (1)), the restart starts raft with the backend's consistent index as `Applied` above an empty log's commit. raft's
-  `appliedTo` would then panic (code reading, not tested).
-- With consistent index 0, it restarts with an empty log and the backend's `ConfState` (the pre-fix behaviour).
+(`haveWAL` stays `true`), and the restart branch runs on it. This is the upstream behaviour the fix removes, reached
+again in two cases:
 
-So it is a liveness or panic risk, not a data loss, as far as code reading shows. Recorded as a note on the fork
-patch, not an `issues/` entry (E's instruction).
+1. **A transient read error.** This is outside `NoIoErr`, which theorem A's file system excludes.
+2. **(rev. 3) A torn first `Save`, with no I/O error.** `Unsaved` can answer `(false, err)` in the file model.
+   - **Torn `Type`, an Unmarshal error.** The frame's `Type` field (bytes 8-9, which W1 leaves out of its claim,
+     `W1Bytes`) is torn while its data survives. The result is an Unmarshal error that `isTornEntry` does not rescue
+     (`decoder.go:128-131`: no sector of the frame is all zeros).
+   - **"unexpected block type 0"** (`unsaved.go:84`).
+   - Both need a byte-granular tear inside one sector. The model allows it (W1 says nothing of those bytes). A real
+     disk with atomic sector writes does not: a sector that was not written stays all zeros, which `isTornEntry`
+     finds and turns into `io.ErrUnexpectedEOF`, which `Unsaved` accepts.
+   - So this case is a gap between the model and sector-atomic hardware, not a reachable bug. There is nothing for
+     `issues/`.
+   - The composition still handles it, as the model allows it (N6's Q-D item 4).
+
+In both cases (as far as code reading shows):
+- **No acknowledged write is lost by this member.** A WAL with no completed `Save` means the member sent nothing
+  before the crash (`bootstrap.go:79-88`'s comment, checked in `notes/etcd-crash-b4.md` §1).
+- **Its restart may fail.** If the backend applied the boot entries before the crash (`notes/etcd-dist-d6.md`'s finding
+  (1)), the restart starts raft with the backend's consistent index as `Applied`, above an empty log's commit. raft's
+  `appliedTo` would then panic (code reading, not tested). With consistent index 0, it restarts with an empty log and
+  the backend's `ConfState` (the pre-fix behaviour).
+- After a torn first `Save`, `ReadAll` meets the same torn record first. Whether that is an error exit, a repair or
+  the case above is what N6's Q-D item 4 checks.
+
+So it is a liveness or panic risk, not a data loss. It is recorded as a note on the fork patch, not as an `issues/`
+entry (E's instruction).

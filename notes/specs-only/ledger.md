@@ -8,6 +8,121 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-08: hNS H7 N1 rev. 3: `wal.Unsaved.spec`'s wand covers only a WAL no `Save` touched; the torn first `Save` goes to the composition (proposed, after coordinator-E #84 7504372591; awaiting OK)
+
+- **Spec.** `Spec/go_etcd_io/etcd/server/v3/storage/wal/Unsaved.lean`. The statement is unchanged from rev. 2.
+- **Defect (rev. 2's text).** The docstring and the proof plan claimed the wand covers an interrupted first `Save`.
+  There is no `walCleanI` then: `Save` commits `H ++ [save]` before encoding (`WAL__Save.lean:103,126`), and
+  `walCrashCl` (`Crash.lean:76-79`) mints it only for `[]`.
+- **Evidence.** Coordinator-E's review, item 3. `decoder.go:128-131,149,174` and `unsaved.go:84`: after a torn first
+  `Save`, the model allows `(false, err)` with no I/O error (a torn `Type`, which W1 exempts at bytes 8-9).
+- **Change.**
+  - Docstring: "(perhaps with an interrupted first `Save`'s tail)" is dropped.
+  - Proof plan: steps 2-3 now cover only the synced `Create` image, then zeros, citing W1's no-collision clause.
+    Estimate 150-300 lines (was 300-600).
+  - New composition item (N6's Q-D item 4): `uerr ≠ nil` keeps the WAL. Check that `ReadAll` makes it an error exit
+    or a repair, not a panic.
+  - F5's note is widened: a byte-granular tear inside one sector, allowed by the model but not by sector-atomic
+    disks. Nothing for `issues/`.
+- **Decision.** Pending coordinator-E's delta review.
+
+## 2026-12-08: hNS H7 N2 rev. 3: `TouchDirAll.spec`'s `.absent` spine at `own`; `bootstrapSnapshot.spec`'s `.lent` with `js` at ½ (proposed, after coordinator-E #84 7504372591; awaiting OK)
+
+- **Spec.** `Spec/.../fileutil/TouchDirAll.lean`, `Spec/.../etcdserver/bootstrapSnapshot.lean` (rev. 2's texts).
+- **Defect.**
+  - `.absent` took the spine at any `dq`, but `MkdirAll.specS` needs `own qd` (`Spec/os/MkdirAll.lean:47`).
+  - `.lent`'s `js` claim was at code's free `q`, but `js`'s lender (`osNamesLendMk`'s second conjunct) is fixed at ½.
+    So the spec was unprovable at `q = ¾`.
+- **Evidence.** Coordinator-E's review, items 2 and 5.
+- **Change (rev. 2 → rev. 3).**
+  - `TouchDirAll.spec`: the `.absent` premise gains `∃ qd, dq = DFrac.own qd`.
+  - `BootSnapMode.lent`'s `(dqm : DFrac)` → `(qm : Qp)`, its spine at `own qm`.
+  - `bootSnapPre q hm LdJ sn` → `bootSnapPre hm LdJ sn`, with `js` at `(1 : Qp).half`; the post's `js` claim
+    `own q` → `own (1 : Qp).half`.
+  - `spec_fresh` is unchanged (`q = ½` there).
+- **Decision.** Pending coordinator-E's delta review.
+
+## 2026-12-08: hNS H7 N2-os item 5 rev. 3: one `fileutil.IsDirWriteable.spec`, `specFile` folded in, lent at `(J, N)` (proposed, after coordinator-E #84 7504372591; awaiting OK)
+
+- **Spec.** `Spec/go_etcd_io/etcd/client/pkg/v3/fileutil/IsDirWriteable.lean` (`IsDirWriteable.spec`), with
+  `IsDirWriteableFile.lean`'s `specFile` folded in and deleted. SpecPlan: nothing.
+- **Defect.** Two proved specs of one function. Rev. 2 lent only `specFile`, but both `TouchDirAll` proofs use
+  `spec` (`.touch` absent).
+- **Evidence.** Coordinator-E's review, item 5; `IsDirWriteable.lean:37`, `IsDirWriteableFile.lean:33`.
+- **Change (before → after).**
+  - Before: two specs at `osNames J (.only [.touch]) (own 1) hJ`. `spec` has `.touch` absent; `specFile` has a file
+    `i` with `trFile i False`.
+  - After: one spec at code's `q` of `(J, N)` (`N ∋ .touch`), with `Ld hJ ∗ osNamesLend J N r (touchOk J) Ld ∗
+    WalFs.tmpEnt (hJ.cur !! .touch)`. The post has `tmpEnt` of the new `.touch`, `err = nil →` it is absent, and no
+    other name changes. Exact text in `notes/n3/h7-specs.md`, N2-os item 5.
+  - The old two are the corollaries `spec_own` and `specFile_own`. Their users (`bootstrapWalDirWriteable`,
+    `BootRestartParts`, `RestartWalProbeLent`, `bootstrapClusterWithWAL`, the WAL's `BrokenAu`) are unchanged.
+  - `specWal` is to become an instance, or stays with a layout-violation entry.
+  - Estimate 200-300 lines.
+- **Decision.** Pending coordinator-E's delta review.
+
+## 2026-12-08: hNS H7 N3 rev. 3: `os.Remove.specAbsentS` gives the errno (proposed, after coordinator-E #84 7504372591; awaiting OK)
+
+- **Spec.** `Spec/os/RemoveAbsentS.lean:45-52`, proved (`Proof/os/RemoveAbsentS.lean`). SpecPlan: `SpecPlan/Spec/os/`
+  states `Remove` over opaque predicates. Nothing.
+- **Defect.** The post says only `err ≠ nil` and `fmtErrorOkOrNil err`. `removeBackendDurably`'s
+  `errors.Is(err, os.ErrNotExist)` (`errors.IsPathErrnoNotExist.spec`) needs `os.errnoPathErr err e`, and "nil under
+  `FsNoErrOn`" needs `e = ENOENT` there.
+- **Evidence.** Coordinator-E's review, item 4. `RemoveAbsentS.lean:10-14` (the errno left open; `NoIoErr`'s
+  `PathErrno` gives `ENOENT`).
+- **Change (before → after).**
+  - Post: `⌜err ≠ nil⌝ ∗ fmtErrorOkOrNil err ∗ …` → the same `∗ ∃ e : w64, ⌜e ≠ 0⌝ ∗ os.errnoPathErr err e ∗
+    ⌜FsNoErrAt (child d b) → e = Fs.ENOENT⌝`.
+  - Users (`RemoveAll`, `RemoveAllAbsentN`, bbolt etcdapi's `server__snapshot`/`SnapLemmas`/`server__defrag`, the
+    WAL's `Create`/`Link`) drop the conjunct.
+  - Reproof estimate: 40-80 lines.
+- **Decision.** Pending coordinator-E's delta review.
+
+## 2026-12-08: hNS H7 N3 rev. 3: `os.Remove.specFileSncNFmt` gives the errno (proposed, after coordinator-E #84 7504372591; awaiting OK)
+
+- **Spec.** `Spec/os/RemoveN.lean:56`, proved (`Proof/os/RemoveN.lean`, over `RemoveParts.lean`'s
+  `os.Remove.wp_fileSncNFmt`). SpecPlan: nothing.
+- **Defect.** `removeBackendDurably` calls `errors.Is(err, os.ErrNotExist)` on a failed unlink of the present `db`,
+  which needs `os.errnoPathErr err e`. The post has only `fmtErrorOkOrNil`.
+- **Evidence.** Coordinator-E's review, item 4; `bootstrap.go:290-294`.
+- **Change (before → after).**
+  - Post: `fmtErrorOkOrNil err ∗ … ∗ ∃ o, …` → the same `∗ (⌜err = nil⌝ ∨ ∃ e : w64, ⌜e ≠ 0⌝ ∗ os.errnoPathErr err
+    e)`.
+  - Users (`IsDirWriteableWal`, the WAL `Link`) drop the conjunct.
+  - Reproof estimate: 40-80 lines.
+- **Decision.** Pending coordinator-E's delta review.
+
+## 2026-12-08: hNS H7 N3 rev. 3: the slot's `db` durability conjunct; callee changes listed (proposed, after coordinator-E #84 7504372591; awaiting OK)
+
+- **Spec.** `notes/n3/h7-specs.md` §N3 (its statement is unchanged from rev. 2) and H7's Q-D item 3 (on
+  `dataKeepF`'s `js` row).
+- **Defect.** Rev. 2's conjunct `⌜hs.cur !! db = none → dbNoWrites js hs⌝` is false right after N3's present-arm
+  unlink. The two `os.Remove` changes it needs were unlisted.
+- **Evidence.** Coordinator-E's review, item 4.
+- **Change.**
+  - The conjunct becomes `⌜hs.cur !! db = none → dbNoWrites js hs ∨ dbWritesBelow js hs n⌝`, where
+    `dbWritesBelow js hs n := ∀ xe ∈ hs.ents, xe.2.1.op.Writes js db → xe.1 < n`.
+  - The two `os.Remove` entries above.
+  - Wording: the `mkdir` of `snap` is logged in `jm`'s claim.
+- **Decision.** Pending coordinator-E's delta review.
+
+## 2026-12-08: hNS H7 N6 rev. 3: `walCreateEnd` over the handle `w`; the rename update as any `U`, handed back unchanged (proposed, after coordinator-E #84 7504372591; awaiting OK)
+
+- **Spec.** `Spec/.../storage/wal/Create.lean` (layer 1) and `storage/wal/CreateU.lean` (rev. 2's texts).
+- **Defect.**
+  - `walCreateEnd` handed only `i`, so `specSrv`'s lift could not choose `h.w = w`.
+  - Error arm 2 returned `walCreateU`, so `spec_plain` was not the old statement (its arm returns the plain AU), and
+    the exported `wal.Create.specFresh` (`Link.lean:2652`) would have changed.
+- **Evidence.** Coordinator-E's review, item 1.
+- **Change (rev. 2 → rev. 3).**
+  - `(Q2 : Nat → IProp GF)` → `(Q2 : Nat → Loc → IProp GF)`.
+  - `walCreateEnd`: `∀ i, Q1 i -∗ walNamed dir i -∗ …` → `∀ i w, Q1 i -∗ walNamed dir i -∗ walLenLb w dir i 0 -∗
+    walSyncedLb dir i 0 -∗ … COMM notCrashed ∗ Q2 i w`; the success post `Q2 i w`.
+  - The pre's `walCreateU dir md Pv Q1` → `U ∗ □ (U -∗ walCreateU dir md Pv Q1)`; error arm 2 returns `U`.
+  - `spec_plain`, at `U :=` the plain AU and `Q1 i' := ⌜i' = i⌝ ∗ Q`, is exactly the old statement. So
+    `wal.Create.specFresh` is unchanged.
+- **Decision.** Pending coordinator-E's delta review.
+
 ## 2026-12-08: hNS H7 N1: `wal.Unsaved.spec`'s post gains a persistent wand on `walCleanI` (the F5 case; proposed, rev. 2 after coordinator-E #84 7503842210; awaiting OK)
 
 - **Spec.** `Spec/go_etcd_io/etcd/server/v3/storage/wal/Unsaved.lean`, generalized in place.
