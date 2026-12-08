@@ -128,7 +128,7 @@ theorem EtcdServer.applySnapshot.wp_proof_snapM
     -- claim ghost (at the backend's log's claim), lent to the walk's `loadLeaseClaim`
     iunfold srvRestRpM at HRS
     icases HRS with ⟨HRS, Hclh⟩
-    iunfold apply.claimHalf at Hclh
+    ihave Hclh := (apply.claimHalf_split _ _).1 $$ Hclh
     -- (claim tie step 4) the old backend's claim-key half goes with it
     icases Hclh with ⟨Hclh, -⟩
     ihave %hon := isServerM_isOn s γ ci TM E ρ γr $$ Hsrv

@@ -25,6 +25,28 @@ One entry per defect, newest first, in this format:
 A change that needs the user's approval (a spec's statement at the client boundary, new
 client-visible ghost state, a trust-boundary spec) says so in **Decision** and waits for it.
 
+## 2026-12-08: `EtcdServer.ApplyLeasePrimary.spec` (and `apply.claimHalf`): the apply thread's `γck` share ½ → ⅜ + the parked ⅛ (`claimPark`) (lease timing stage B, step 4; branch `lease-s4lease/2026-12-08`)
+
+- **Spec.** `EtcdServer.ApplyLeasePrimary.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__ApplyLeasePrimary.lean`)
+  and the apply thread's resource `apply.claimHalf` (`Proof/.../etcdserver/apply/InvUber.lean`), which `uberApplier.Apply`/
+  `dispatch` and the `LeasePrimaryApplier`'s contract (`apply.lpOk`) carry; no `SpecPlan/` counterpart names `γck`.
+- **Defect.** None in what the spec says: the backend's claim-key ghost `γck` was split ½ (the batch lock's, `metaTMR`) +
+  ½ (the apply thread's). Round 2's (B) needs a third share for its product `TLink` (`srvLink`), which updates the claim
+  key's ghost with the claim's commit (`ixLinkAt_claimBump`, etcd-grove-03), while `ApplyLeasePrimary`'s write still
+  needs the whole of it.
+- **Evidence.** Coordinator-E, #84 7518699000 item 2 and #84 7519754546 (item 6 of the step-4 brief).
+- **Change (as made).** `claimHalf E c` holds `dghostVar E.γck (DFrac.own (3/8)) c` (was ½) and a separate conjunct
+  `claimPark E c := dghostVar E.γck (DFrac.own (1/8)) c`, a new definition: the ⅛ parked with the apply thread until
+  (B)'s `TLink` moves it into `srvLink`. `ApplyLeasePrimary.spec`'s pre and post name the ⅜ and `claimPark E c` apart
+  (was ½), and its write updates `γck` with ⅜ + ⅛ + the lock's ½. `claimHalf_split` folds and unfolds `claimHalf` at
+  the old ½ (`⅜ + ⅛ = ½`), so the sites that lend the apply thread's share to a snapshot or the stop's observation
+  (`SnapSendBranch`, `StopShutdown`, `applySnapshot`) and the boot's folds (`NewServer`, `NewServerR`,
+  `SnapApplyPost`) take the ½ as before: the five allocations (`bootstrapBackend.lean`, `SnapApplyWalk.lean`) split
+  ½ + ½ and the apply thread's ½ is split ⅜ + ⅛ where it becomes `claimHalf`. Every other spec names `claimHalf`
+  only, so carries the ⅛ with it.
+- **Who loses what.** Nobody: `claimHalf`'s holders hold the same ½ of `γck`, in two named parts.
+- **Decision.** Coordinator-E, #84 7519754546 (accepted; ledger entry first).
+
 ## 2026-12-08: `lease.Lease.expired.spec` and `lease.Lease.Remaining.spec`: the bound form of a positive result (lease timing stage B, step 4's lease half, milestone 2; branch `lease-s4lease/2026-12-08`)
 
 - **Spec.** `lease.Lease.expired.spec` (`Spec/go_etcd_io/etcd/server/v3/lease/Lease__expired.lean`) and

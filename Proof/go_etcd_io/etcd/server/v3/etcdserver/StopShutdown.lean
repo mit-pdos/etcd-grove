@@ -688,7 +688,7 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   iunfold srvRestRpM at HRs
   icases HRs with ⟨HRs, Hclh⟩
   -- (claim tie step 4, A3) the apply thread's half of the backend's claim ghost, for the stop's observation
-  iunfold apply.claimHalf at Hclh
+  ihave Hclh := (apply.claimHalf_split _ _).1 $$ Hclh
   icases Hclh with ⟨-, Hck, -⟩
   ihave Hck : dghostVar (GF := GF) B.γ.ph.ck (DFrac.own (1 : Qp).half) (srvClaimM C.γr G) $$ [Hck]
   · rw [← hγck]; iexact Hck

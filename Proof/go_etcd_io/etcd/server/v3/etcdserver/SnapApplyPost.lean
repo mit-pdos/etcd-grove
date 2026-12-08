@@ -277,7 +277,7 @@ theorem srvSnapApplied_of_walk [bkSem : go_etcd_io.etcd.server.v3.storage.backen
       ci d' g d'.γB al ast lp cl d'.be γL) γr A' $$ [HRest Hclh HckN HokN]
   · iunfold srvRestM
     iframe HRest
-    iunfold apply.claimHalf
+    iapply (apply.claimHalf_split _ _).2
     isplitl [Hclh]
     · iExactEq Hclh
       rfl

@@ -44,22 +44,25 @@ contract at `d`'s batch-lock invariant. It takes the lock (`Post`), reads the pr
 the claim key's tie) and puts the claim `(prev + 1, member)` into `Meta` (`schema.UnsafeUpdateLeasePrimaryClaim`),
 unlocks and makes `leaseClaimLatest` the claim `c + 1`, the half with it; it returns the slot, the share, the token
 and the reader token. (G1(a) part 2, ledger 2026-12-08) The put of the claim key, an open-value key of the backend,
-takes the client's half of its flag (`E.γok`, the backend's `okOwn`) and gives it back (raised). -/
+takes the client's half of its flag (`E.γok`, the backend's `okOwn`) and gives it back (raised). (Lease timing stage
+B step 4, #84 7519754546, ledger 2026-12-08) The apply thread's share of `γck` is `⅜` and the parked `⅛`
+(`apply.claimPark`), named apart: the write updates `γck` with both and the batch lock's `½`. -/
 abbrev EtcdServer.ApplyLeasePrimary.spec : Prop :=
   ∀ (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (E : apply.AEnv GF) (member : w64) (d : mvcc.KBReal)
     (dq : DFrac) (c : w64) (Pre Q Post : IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ srvBeHooked s γ ci cl E ∗
       ⌜E.f ≠ func.nil⌝ ∗ srvLeaseFacts s E.γcl E.lg ∗
       dghostVar E.γcl (DFrac.own (1 : Qp).half) c ∗
-      -- (claim tie step 4, ledger 2026-12-08) the apply thread's half of the backend's claim-key ghost
-      dghostVar E.γck (DFrac.own (1 : Qp).half) c ∗
+      -- (claim tie step 4, ledger 2026-12-08) the apply thread's share of the backend's claim-key ghost: (lease
+      -- timing stage B step 4, ledger 2026-12-08) its `⅜` and the parked `⅛`, until (B)'s `TLink` takes the latter
+      dghostVar E.γck (DFrac.own apply.claimFrac38) c ∗ apply.claimPark E c ∗
       -- (G1(a) part 2, ledger 2026-12-08) the apply thread's half of the backend's open-value keys' flag
       (∃ n : Nat, monoNatAuthOwn E.γok (1 : Qp).half n) ∗ srvBemuReaderAt s E.γbe E.γlv ∗ threadTok ∗
       E.BkTie d ∗ dghostVar E.γbe dq (bkKey d) ∗ backend.plHookRO d.γB E.f ∗ apply.bkWT d ∗ apply.bkWT d ∗ apply.bkRT d ∗
       srvApi.csContractA (E.Pk d) E.f Pre Q Post }}
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"ApplyLeasePrimary")) (Val #member))
   {{ RET #(); Post ∗ dghostVar E.γcl (DFrac.own (1 : Qp).half) (c + W64 1) ∗
-      dghostVar E.γck (DFrac.own (1 : Qp).half) (c + W64 1) ∗ (∃ n : Nat, monoNatAuthOwn E.γok (1 : Qp).half n) ∗
+      dghostVar E.γck (DFrac.own apply.claimFrac38) (c + W64 1) ∗ apply.claimPark E (c + W64 1) ∗ (∃ n : Nat, monoNatAuthOwn E.γok (1 : Qp).half n) ∗
       srvBemuReaderAt s E.γbe E.γlv ∗
       threadTok ∗ dghostVar E.γbe dq (bkKey d) ∗ apply.bkRT d }}
 

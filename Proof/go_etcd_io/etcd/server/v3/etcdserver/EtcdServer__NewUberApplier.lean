@@ -59,7 +59,7 @@ theorem srv_lpOk
     ihave #Hlf' := Hlf
     iunfold srvLeaseFacts at Hlf'
     icases Hlf' with ⟨%l, %id, %lon, #Hci, -⟩
-    iunfold apply.claimHalf at Hch
+    ihave Hch := (apply.claimHalf_split _ _).1 $$ Hch
     icases Hch with ⟨Hch, Hck, Hok⟩
     iapply (hLCC s E.γcl claim (some cl')) $$ [Hch] [HΦ' Htie Hbr Htt Hkey Hck Hok]
     · iframe Hpkg Hci; iunfold claimHalfOpt; iexact Hch
@@ -69,7 +69,7 @@ theorem srv_lpOk
     isplitr
     · ipureintro; exact Hb
     isplitl [Hch Hck Hok]
-    · iunfold apply.claimHalf; iunfold claimHalfOpt at Hch; iframe Hch Hck Hok
+    · iapply (apply.claimHalf_split _ _).2; iunfold claimHalfOpt at Hch; iframe Hch Hck Hok
     iunfold apply.lrOwn
     iexists B
     iframe Htie
@@ -90,19 +90,19 @@ theorem srv_lpOk
     ihave #Hhk' : backend.plHookRO (GF := GF) B0.γB E.f $$ [Hhk]
     · rw [← mvcc.api.etcdStorage_hookIs]; iexact Hhk
     iunfold apply.claimHalf at Hch
-    icases Hch with ⟨Hch, Hck, Hok⟩
+    icases Hch with ⟨Hch, Hck, Hpk, Hok⟩
     iapply (hALP s γ ci cl E member B0 (DFrac.own (1 : Qp).half.half) cl' Pre Q Post)
-      $$ [Hch Hck Hok Hbr Htt Hkey Hwt Hwt2 Hrt Hcs] [HΦ']
-    · iframe Hpkg Hbh Hlf Hch Hck Hok Hbr Htt Hkey Hhk' Hwt Hwt2 Hrt Hcs
+      $$ [Hch Hck Hpk Hok Hbr Htt Hkey Hwt Hwt2 Hrt Hcs] [HΦ']
+    · iframe Hpkg Hbh Hlf Hch Hck Hpk Hok Hbr Htt Hkey Hhk' Hwt Hwt2 Hrt Hcs
       isplitr
       · ipureintro; exact hfnn
       first | (rw [hTie]; iunfold srvBkTie; ipureintro; rfl) | (iunfold srvBkTie; ipureintro; rfl)
     inext
-    iintro ⟨HPost, Hch, Hck, Hok, Hbr, Htt, Hkey, Hrt⟩
+    iintro ⟨HPost, Hch, Hck, Hpk, Hok, Hbr, Htt, Hkey, Hrt⟩
     iapply HΦ'
     iframe HPost Hrt
-    isplitl [Hch Hck Hok]
-    · iunfold apply.claimHalf; iframe Hch Hck Hok
+    isplitl [Hch Hck Hpk Hok]
+    · iunfold apply.claimHalf; iframe Hch Hck Hpk Hok
     isplitl [Hbr Htt Hkey]
     · iunfold apply.lrOwn
       iexists B0

@@ -3026,7 +3026,7 @@ theorem NewServer.wp_proofRG
       iunfold srvRestM
       isplitr [HclA Hck HokO]
       rotate_left
-      · iunfold apply.claimHalf
+      · iapply (apply.claimHalf_split _ _).2
         isplitl [HclA]
         · iExactEq HclA
           first | rfl | simp [srvClaimM, hpre]

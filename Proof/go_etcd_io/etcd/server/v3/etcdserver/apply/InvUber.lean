@@ -448,17 +448,65 @@ instance baseAuth_persistent (E : AEnv GF) (opts : ApplierOptions) (a : GoInterf
     Persistent (baseAuth E opts a) := by
   unfold baseAuth; infer_instance
 
+/-- `⅜`: the apply thread's share of the backend's claim-key ghost `γck` (lease timing stage B step 4, #84
+7519754546; `claimHalf`). -/
+def claimFrac38 : Qp := ⟨3 / 8, by grind⟩
+
+/-- **The parked `⅛` of the backend's claim-key ghost** `E.γck` at the claim `c` (lease timing stage B step 4,
+#84 7519754546, ledger 2026-12-08): the five allocations' apply-thread `½` is split `⅜ + ⅛` where it becomes
+`claimHalf`, and this `⅛` rides with the apply thread (a conjunct of `claimHalf`) until round 2's (B) product
+`TLink` moves it into `srvLink`, where `ixLinkAt_claimBump` (etcd-grove-03) takes it; until then
+`ApplyLeasePrimary`'s write updates `γck` with `⅜ + ⅛` and the batch lock's `½`. -/
+def claimPark (E : AEnv GF) (c : w64) : IProp GF := dghostVar E.γck (DFrac.own (1 : Qp).half.half.half) c
+
 /-- (Lease timing S5 stage B, the claim tie's ghost, ledger 2026-12-07) **The apply thread's half of the latest
 applied lease-primary claim** `c` (`E.γcl`; the other half the server's claim invariant's); (claim tie step 4) the
 apply thread's half of the backend's claim-key ghost (`E.γck`); (G1(a) part 2, ledger 2026-12-08) the client's half
 of the backend's open-value keys' flag, at some value (`E.γok`, the backend's `okOwn`): what the claim key's put
-takes and gives back raised. -/
+takes and gives back raised. (Lease timing stage B step 4, #84 7519754546, ledger 2026-12-08) The `γck` share is
+`⅜` (`claimFrac38`) and the parked `⅛` (`claimPark`), a separate conjunct; `claimHalf_split` reads them as the
+old `½`. -/
 def claimHalf (E : AEnv GF) (c : w64) : IProp GF :=
-  iprop(dghostVar E.γcl (DFrac.own (1 : Qp).half) c ∗ dghostVar E.γck (DFrac.own (1 : Qp).half) c ∗
-    ∃ n : Nat, monoNatAuthOwn E.γok (1 : Qp).half n)
+  iprop(dghostVar E.γcl (DFrac.own (1 : Qp).half) c ∗ dghostVar E.γck (DFrac.own claimFrac38) c ∗
+    claimPark E c ∗ ∃ n : Nat, monoNatAuthOwn E.γok (1 : Qp).half n)
 
 instance claimHalf_timeless (E : AEnv GF) (c : w64) : Timeless (claimHalf E c) := by
-  unfold claimHalf; infer_instance
+  unfold claimHalf claimPark; infer_instance
+
+/-- `⅜ + ⅛ = ½`. -/
+theorem claimFrac_sum : claimFrac38 + (1 : Qp).half.half.half = (1 : Qp).half := by
+  apply Subtype.ext
+  show (3 / 8 : Rat) + ((1 : Rat) / 2 / 2 / 2) = 1 / 2
+  grind
+
+/-- **The `⅜` and the parked `⅛` are the apply thread's old `½` of `γck`** (`ApplyLeasePrimary`'s write joins
+them with the batch lock's `½`). -/
+theorem claimPark_join (E : AEnv GF) (c : w64) :
+    dghostVar E.γck (DFrac.own claimFrac38) c ∗ claimPark E c ⊣⊢
+      dghostVar (GF := GF) E.γck (DFrac.own (1 : Qp).half) c := by
+  unfold claimPark
+  constructor
+  · iintro ⟨Hck, Hpk⟩
+    icombine Hck Hpk as Hck
+    rw [claimFrac_sum]
+    iexact Hck
+  · iintro Hck
+    iapply dghostVar_split (GF := GF) E.γck c (DFrac.own claimFrac38) (DFrac.own (1 : Qp).half.half.half)
+    rw [DFrac.op_own, claimFrac_sum]; iexact Hck
+
+/-- **`claimHalf` at the old `½` of `γck`**: the `⅜` and the parked `⅛` together. -/
+theorem claimHalf_split (E : AEnv GF) (c : w64) :
+    claimHalf E c ⊣⊢ dghostVar E.γcl (DFrac.own (1 : Qp).half) c ∗
+      dghostVar E.γck (DFrac.own (1 : Qp).half) c ∗ ∃ n : Nat, monoNatAuthOwn E.γok (1 : Qp).half n := by
+  unfold claimHalf
+  constructor
+  · iintro ⟨Hcl, Hck, Hpk, Hok⟩
+    ihave Hck := (claimPark_join E c).1 $$ [Hck Hpk]
+    · iframe Hck Hpk
+    iframe Hcl Hck Hok
+  · iintro ⟨Hcl, Hck, Hok⟩
+    ihave ⟨Hck, Hpk⟩ := (claimPark_join E c).2 $$ Hck
+    iframe Hcl Hck Hpk Hok
 
 /-- (the claim tie's ghost) **What the `LeasePrimaryApplier`'s methods borrow beside the claim**: the environment's
 lease-primary resource `E.LR` at a backend the tie names (the server's: its reader slot of `s.bemu`, a thread token,

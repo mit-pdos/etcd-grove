@@ -2780,7 +2780,7 @@ theorem NewServer.wp_proofGAtA_keeps
         iunfold srvRest
         isplitr [HclA Hck HokO]
         rotate_left
-        · iunfold apply.claimHalf
+        · iapply (apply.claimHalf_split _ _).2
           -- (claim tie step 4) and the backend's claim-key ghost's half, at no claim (`bootOk`'s `Hck`)
           isplitl [HclA]
           · iExactEq HclA

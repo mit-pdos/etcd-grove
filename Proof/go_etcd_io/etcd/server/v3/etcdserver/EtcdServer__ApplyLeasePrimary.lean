@@ -133,7 +133,7 @@ theorem EtcdServer.ApplyLeasePrimary.wp_proof
     (hFC : backend.backend.ForceCommit.spec (GF := GF) (hG := hG)) :
     EtcdServer.ApplyLeasePrimary.spec (GF := GF) (hG := hG) := by
   intro s γ ci cl E member d dq c Pre Q Post
-  wp_start as ⟨#Hbh, %hfnn, #Hlf, Hch, Hck, ⟨%nok, Hok⟩, Hbr, Htt, Htie, Hkey, #Hhk, Hwt, Hwt2, Hrt, Hcs⟩
+  wp_start as ⟨#Hbh, %hfnn, #Hlf, Hch, Hck, Hpk, ⟨%nok, Hok⟩, Hbr, Htt, Htie, Hkey, #Hhk, Hwt, Hwt2, Hrt, Hcs⟩
   iunfold srvLeaseFacts at Hlf
   icases Hlf with ⟨%l, %id, %lon, #Hci, #Hcf, #Hl, #Hlok, #Hmid, #Hlead⟩
   -- the server's backend contract (`srvBeHooked`): `d` is the environment's backend
@@ -208,6 +208,9 @@ theorem EtcdServer.ApplyLeasePrimary.wp_proof
   iunfold batchLockInv at HPk'
   icases HPk' with ⟨%mm, Hmt, HTM, Hpend, #HregF, #Htm⟩
   icases metaTMR_agree cl γ.ph d.γB hKeys d.be st mm $$ [$Hlk $HTM] with ⟨Hlk, Hhk, %Hmm, HLck, #Hrk, -⟩
+  -- (lease timing stage B step 4) the `⅜` and the parked `⅛`, the apply thread's `½`
+  ihave Hck := (apply.claimPark_join E c).1 $$ [Hck Hpk]
+  · iframe Hck Hpk
   ihave Hck : dghostVar (GF := GF) γ.ph.ck (DFrac.own (1 : Qp).half) c $$ [Hck]
   · rw [← hγck]; iexact Hck
   have hfk : ¬ backend.fkKey mvcc.metaBI.name go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes := by
@@ -293,6 +296,7 @@ theorem EtcdServer.ApplyLeasePrimary.wp_proof
     rw [backend.dget_put, if_pos ⟨rfl, rfl⟩, claimNum_enc]
   ihave Hck : dghostVar (GF := GF) E.γck (DFrac.own (1 : Qp).half) (prev + W64 1) $$ [Hck]
   · rw [hγck]; iexact Hck
+  ihave ⟨Hck, Hpk⟩ := (apply.claimPark_join E (prev + W64 1)).2 $$ Hck
   -- the batch lock's resource back, at `st1` (the claim key put: the meta keys and the raft-term key kept)
   ihave HPk' : E.Pk d $$ [Hmt Hpend Hhk HLck]
   · rw [hPkd]

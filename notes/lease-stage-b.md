@@ -355,6 +355,15 @@ The ghost:
   `consInv` (`ixLinkOk` relating it to `kvClaim` of the linked prefix; `idRow` with `kvClaim A = kvClaim
   A.dropLast`, about 100-200 lines). This design's `srvClaimLoad_tie` and the numbering of a replayed claim
   (`claimNum D + …` matching `kvClaim`) rest on it (the alternative, the open rest-bucket law, is E's call);
+  - **(B)'s hand-off, the parked eighth (done, 2026-12-08, #84 7519754546, ledger 2026-12-08):** the apply thread's
+    `½` of `γck` is now `⅜` (`apply.claimFrac38`) plus `apply.claimPark E c := dghostVar E.γck (DFrac.own ⅛) c`,
+    a separate conjunct of `apply.claimHalf` (`apply/InvUber.lean`); `EtcdServer.ApplyLeasePrimary.spec` names the
+    `⅜` and `claimPark` apart and its write updates `γck` with `⅜ + ⅛ +` the batch lock's `½`
+    (`apply.claimPark_join`). (B)'s `TLink` moves `claimPark` into `srvLink` (`consInv`), where
+    `ixLinkAt_claimBump` takes it; `ApplyLeasePrimary`'s proof then fetches it from there. The allocations
+    (`bootstrapBackend.lean`, `SnapApplyWalk.lean`) still split `½ + ½`; the apply thread's `½` is split where it
+    becomes `claimHalf` (`apply.claimHalf_split`), so moving the eighth out touches `claimHalf`, `claimHalf_split`
+    and `ApplyLeasePrimary` only;
 - **the spend**: `leasePromote(c)` updates the token to `c ↪[eo]□ some γl` *before* calling `Promote` [M2] and
   passes it into `Promote`'s `□ W γl L c`. The persistent entry is unique (an owned and a persisted entry of one
   key are exclusive), so `c ↦ γl` names one lessor of one boot of one member: the (S) case's "same `γl` by `eo`"
