@@ -341,6 +341,67 @@ theorem srvBeOwn_poolL (s : Loc) (E : apply.AEnv GF) :
   ipureintro; exact Hd
 
 
+/-- (d6 round (B) B2, gap (ii)) **`srvLink_lend` with the unbumped witness in place of `s.pending = false`**: the apply
+thread's γu token (`unbumpWit`, given back) refutes the link's bumped arm, so the link holds the bump witness's token,
+which goes into `lentOut`. What the snapshot's swap takes (`applySnapshot` does not know the state's `pending`). -/
+theorem srvLink_lendU (γ0 : ApplyNames) (γ : SrvRaft) (γw : GName) (s s' : ApplyState)
+    (hps' : s'.pending = false) :
+    lendHalf (GF := GF) γw false ∗ unbumpWit γw ∗ consLk γ0 (srvLink γ γw) s ⊢
+      |==> (unbumpWit γw ∗ consLk γ0 (srvLink γ γw) s' ∗ ∃ (nm : SrvLate) (v : mvcc.Log × Option (List mvcc.Change)),
+        ghostVar nm.γs.st (1 : Qp).half.half.half v ∗ lentOut γw nm (uint.nat s.p)) := by
+  iintro ⟨Hh, Hu, HL⟩
+  iunfold lendHalf at Hh
+  icases Hh with ⟨%nm, #Hp, Hh⟩
+  iunfold unbumpWit at Hu
+  icases Hu with ⟨%nmu, #Hpu, Hu⟩
+  iunfold consLk at HL
+  icases HL with (HB | ⟨#He, HI⟩)
+  · iexfalso; iapply srvLink_B_pub γ γw nm $$ [$Hp $HB]
+  rw [srvLink_IL] at *
+  icases HI with ⟨%nm', #Hp', HL⟩
+  iunfold latePub at Hp Hp' Hpu
+  icombine Hp Hp' gives %Hn
+  obtain ⟨-, Hn⟩ := Hn
+  have Hn' := Option.some_inj.mp Hn
+  subst nm'
+  icombine Hp Hpu gives %Hnu
+  obtain ⟨-, Hnu⟩ := Hnu
+  have Hnu' := Option.some_inj.mp Hnu
+  subst nmu
+  icases HL with (⟨HL, Hf⟩ | HL)
+  rotate_left
+  · iunfold lentAt at HL
+    icases HL with ⟨-, Ht⟩
+    iexfalso
+    icombine Hh Ht gives %Hc
+    obtain ⟨-, Hc⟩ := Hc
+    exact absurd Hc (by decide)
+  iunfold ixLinkAt at HL
+  icases HL with ⟨%pd, %A, Hm, #Hlb, Hc, %Hok, #Hr, Hb⟩
+  icases Hb with (⟨%Hb, Hu'⟩ | ⟨-, Hb⟩)
+  · iexfalso; iapply (token_exclusive (GF := GF) nm.γu) $$ Hu Hu'
+  imod ghostVar_update_halves true nm.γlend false false $$ Hh Hf with ⟨Hh, Hf⟩
+  imodintro
+  isplitl [Hu]
+  · iunfold unbumpWit; iexists nm; iunfold latePub; iframe Hp Hu
+  isplitl [Hf]
+  · iunfold consLk
+    iright
+    iframe He
+    rw [srvLink_IL]
+    iexists nm
+    iunfold latePub
+    iframe Hp
+    iright
+    iunfold lentAt
+    iframe Hf
+    ipureintro; exact hps'
+  iexists nm, (kvModel nm.γk A, pd)
+  iframe Hm
+  iunfold lentOut
+  iunfold latePub
+  iframe Hp Hc Hb Hh
+
 end proof
 
 end EtcdGrove

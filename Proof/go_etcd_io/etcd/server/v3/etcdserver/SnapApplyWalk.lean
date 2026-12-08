@@ -343,7 +343,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   ihave #HpairI : iprop(⌜π0.m0.1 = W64 0⌝ ∨ □ srvCIPair γr.raft.raft.cl π0.m0.1 π0.m0.2) $$ []
   · iright; iexact HcpI
   ihave Hcreate := snap_create (Rw := TRow.triv) γr.raft.raft.cl γ π0 d.P D (mvcc.api.mvccW gx') hmeta rfl hP.2.2.1
-    $$ HmetaB HpairI Hinv Hpd0 Hmt0a HlateW []
+    (srvLink γr.raft.raft ρ.lw) $$ HmetaB HpairI Hinv Hpd0 Hmt0a HlateW []
   · iintro %_; itrivial
   ihave #Hspkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage $$ []
   · iPkgInit
