@@ -499,7 +499,7 @@ One entry per defect, newest first, in this format:
   mkOutN j (.only [b]) b h (DFrac.own q) o` (no `mkNew`). `os.Mkdir.specS`/`specSnc` (item 2) are at `N` as approved.
 - **Evidence:** the H7 n2os helper (branch `nomode-n3-h7-n2os/2026-12-08`); `MkdirAll`'s failed-`Mkdir` arm lstats
   `d/b` through the spine and a fraction of the `.only [b]` claim (`osPathS_child`), as before.
-- **Decision:** the lead's narrowing, reported to coordinator-E.
+- **Decision:** (e) accepted, coordinator-E #84 7533402654: rev. 5's name set N was never proved; generalize in place if a caller needs it.
 
 ## 2026-12-08: hNS H7 N2 B2: the slot's `.first` row keys `jd`/`jm` split at one name while `bootstrap` runs, merged back before it returns (proposed, after coordinator-E #84 7506347044 B; awaiting etcd-grove-03)
 
