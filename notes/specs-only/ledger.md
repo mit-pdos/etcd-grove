@@ -504,6 +504,40 @@ One entry per defect, newest first, in this format:
   statement, with `existFree.law` as a hypothesis.
 - **Decision.** OK as part of N4 (coordinator-E #84 7505824086 item 5); Lean after etcd-grove-03's answer on T4.
 
+## 2026-12-08: hNS H7 N4 T4 rev. 2: the first start's opened `db` arm `dbOpenF`, law (O4) `srvOpenLeftLaw`, `bkRecTok`, the key's `γo` (decided by etcd-grove-03, #84 7515997593; coordinator-E's sign-off pending)
+
+- **Texts:** etcd-grove-03's, verbatim in `notes/coord03/t4-slot-answer.md` (from `3e7b103abd`, read at `nomode-n3-h7`
+  `7a1fc0dc`), §2. In summary:
+  - `storage/backend/InvNew.lean`, beside `bkRecAt`: `bkRecTok i0 D KB γt := ∃ IC Out gic gout P W Pk, bkRecAt i0 D KB IC
+    Out gic gout γt P W Pk ∗ token γt` (the backend's mode hidden; only `KB` and the token visible), and
+    `bkRecTok_crash` (from `bkRecAt_crash`).
+  - `etcdserver/SrvKeep.lean`: `srvOpenLeftLaw KB γc := □ ∀ L' i Dl Dn D', ⌜D' = Dl ∨ D' = Dn⌝ -∗ KB Dl Dn -∗
+    dghostVar γc (own 1) none -∗ fileHoldsMDurCI i D' -∗ dbLeft i false` ((O4), taking the `γc` token: `dbCrash` gives
+    `D' ∈ {Dl, Dn}`, and only a pending `γc` refutes `srvKBF`'s other branches, `srvKBF_tie_dbLeft`);
+    `dbOpenF js hs n γc γo := ∃ i0 D KB, ⌜theFs ∧ pendNamed i0 (hs.valAfter js K db) …⌝ ∗ bkRecTok i0 D KB γo ∗ £ 1 ∗ £ 1
+    ∗ dghostVar γc (own 1) none ∗ srvOpenLeftLaw KB γc` (no `db` claim: the name stays under the slot's `.except []`
+    half until the flip); `dataDbRow`'s `false, some (js, hs)` arm `dbKeepF … ∨ (⌜blank = false⌝ ∗ dbOpenF js hs n γc
+    γo)`; `dataDbRow`/`dataKeepF` gain `(γc γo : GName)`; `srvKeepAt .first false` binds `∃ γc γo` pinned by the key;
+    `srvFirstPend` at `k.γc k.γo`.
+  - The key: a new field `SrvKN.γo`, allocated by dist with the slot (`MemberSlotAlloc`); `srvKeyF` gains `k.γo = γo`,
+    `srvKPayEq` gains `k.γo = kp.γo`.
+  - `bootstrapContractK` (`FirstContractK.lean`): the pre gains `srvOpenLeftLaw KB kp.γc` beside (O3), the pure premise
+    gains `γt = kp.γo`; `token γt` (entry "N4: `bootstrapContractK`'s pre holds `token γt`") stays, allocated at slot time.
+  - The crash case: a new `dbOpenF_crash` (sibling of `dbKeepF_crash`), an update needing `crashed`; `DataLeftCrash`'s
+    data-row lemma and its use in `MemberFirstFT` become updates (template `keepBF_crash_left`).
+- **Defect corrected (against "N4 T4" rev. 1):** (1) `∃ γt` in the row gave the flip a fresh name (blocking); (2) (O4)
+  as written was unprovable by dist; (3) the row named the backend's mode; `bkPreImage D` dropped (unused).
+- **Credits:** the row's `£ 2` from the composition's own steps, framed into the commit update; the closed-arm fallback
+  only if that fails (it costs every allocation `£ 2`).
+- **Pitfalls** (etcd-grove-03, §3, to follow): `token γt` code → row → `Kb k`, never twice; `γc` own 1 pre → row → tie →
+  shot at `Create`; `srvDbName`'s ½ only from the flip (no `bkNameFQ` in `dbOpenF`); the slot's `js` ½ lent through
+  the update, never beside the row; an error after the commit point leaves the row `dbOpenF` (the deferred `Close`
+  covered by `bkRecAt_crash`'s `dbFileDurC` arm).
+- **Reach:** no axiom file names these; `FirstContractK` is reached by no axiom; the open laws `hBK`, `hNSF` are. To run
+  on the build: `etc/tcb-report.py --check` and a `nomention` for `dbOpenF srvOpenLeftLaw bkRecTok dataDbRow dataKeepF
+  SrvKN srvKeyF`; confirm `bkRecTok` moves no `bootstrap` hash beyond `notes/n3/h7-moved-axioms.md`'s; rerun after nits.
+- **Decision.** Decided by etcd-grove-03 (the slot's owner), #84 7515997593; coordinator-E's sign-off pending.
+
 ## 2026-12-08: hNS H7 N4 T4: the first start's `db` row after the open's commit point (`dbOpenF`), the leftover law (O4) (decided in part, coordinator-E #84 7505824086; slot owners)
 - **Spec.** `dataDbRow false` (`SrvKeep.lean:197`); `bootstrapContractK`'s pre (O4).
 - **Defect.** The `e` flip cannot be at bbolt's commit. (O1) needs `cmtInvKc` (allocated after `Open` returns) and
@@ -512,7 +546,7 @@ One entry per defect, newest first, in this format:
 - **Change.** `dataDbRow false … := dbKeepF … ∨ dbOpenF js hs n`: `bkRecAt`, `token γt`, `£ 2`, the name pending at
   `i0`, a pre-image's data, and `dbLeftLaw KB`. The flip is a ghost lemma after `OpenBackend`. (O4) is in
   `bootstrapContractK`'s pre, discharged by dist as `srvKBF_tie_dbLeft`.
-- **Decision.** OK in principle, pending etcd-grove-03 (the slot's owner) on #84; confirm (O4) reaches no axiom or list the moved hashes (coordinator-E #84 7505824086 item 5 (b)).
+- **Decision.** OK in principle, pending etcd-grove-03 (the slot's owner) on #84; confirm (O4) reaches no axiom or list the moved hashes (coordinator-E #84 7505824086 item 5 (b)). Superseded in its text by the entry "hNS H7 N4 T4 rev. 2" (etcd-grove-03's corrected texts, #84 7515997593).
 
 ## 2026-12-08: hNS H7 N4: `bootstrappedBackend.Close.spec` at the backend's mode tag (decided in part, coordinator-E #84 7505824086)
 - **Spec.** `SE/bootstrappedBackend__Close.lean`.
