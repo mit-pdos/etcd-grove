@@ -110,78 +110,6 @@ end pure
 section pure2
 variable [GooseExts]
 
-/-- **A leased transaction in the auth-on log** (auth-lease S3a): plain but for its puts' leases (its gets
-at revision `0`, no `IgnoreLease`, `IgnoreValue` as a plain one's, a put's lease free): `txn.txnLeased`. -/
-def txnPlainL (t : TxnModel) : Prop := txn.txnLeased t
-
-theorem txnPlainL_of_plain (t : TxnModel) (h : txn.txnPlain t) : txnPlainL t :=
-  txn.txnLeased_of_plain t h
-
-/-- A leased transaction of the auth-on log is one of the txn specs' (`txn.txnLeased`). -/
-theorem txnLeased_of_txnPlainL (t : TxnModel) (h : txnPlainL t) : txn.txnLeased t := h
-
-/-- **A request of the auth-on log at the lease mode `lm`** (auth-lease S3a): a plain request
-(`plainReq`), or, at the revocable mode, a put with any lease or a transaction plain but for its puts'
-leases (`txnPlainL`), as `plainCover` otherwise (no side-effect-free field, no admin field). -/
-def plainReqL (lm : lease.Mode) (rq : apply.IRRModel) : Prop :=
-  plainReq rq ∨ (lm = .revocable ∧ apply.noSideEffect rq = false ∧
-    apply.needAdminPermission rq = false ∧
-    (apply.dispatchKind rq = .put ∨
-      (apply.dispatchKind rq = .txn ∧ ∀ t, rq.txn = some t → txnPlainL t)))
-
-/-- At the lease mode `none` a request of the auth-on log is a plain one. -/
-theorem plainReqL_none (rq : apply.IRRModel) : plainReqL .none rq ↔ plainReq rq := by
-  unfold plainReqL
-  constructor
-  · rintro (h | ⟨h, -⟩)
-    · exact h
-    · cases h
-  · exact Or.inl
-
-theorem plainReqL_of_plainReq (lm : lease.Mode) (rq : apply.IRRModel) (h : plainReq rq) :
-    plainReqL lm rq := Or.inl h
-
-/-- (auth-lease S3a2 §4) **What the apply arms read of a request of the auth-on log**: no side-effect-free
-field, no admin field, a kind the proposers send (`putgetKind`); a plain request's or a leased one's. -/
-theorem plainReqL_facts (lm : lease.Mode) (rq : apply.IRRModel) (h : plainReqL lm rq) :
-    apply.noSideEffect rq = false ∧ apply.needAdminPermission rq = false ∧
-      putgetKind (apply.dispatchKind rq) := by
-  rcases h with ⟨hc, hk⟩ | ⟨-, hns, hna, hk | ⟨hk, -⟩⟩
-  · refine ⟨?_, ?_, hk⟩ <;> unfold plainCover at hc <;>
-      rcases hk with hk | hk | hk | hk | hk <;> rw [hk] at hc <;> simp only at hc <;>
-      first | exact hc.1 | exact hc.2.1 | exact hc.2
-  · exact ⟨hns, hna, Or.inl hk⟩
-  · exact ⟨hns, hna, Or.inr (Or.inr (Or.inl hk))⟩
-
-/-- A request of the auth-on log is covered (`kvCover`). -/
-theorem kvCover_of_plainReqL (lm : lease.Mode) (rq : apply.IRRModel) (h : plainReqL lm rq) : kvCover rq := by
-  rcases h with ⟨hc, -⟩ | ⟨-, hns, hna, hk | ⟨hk, -⟩⟩
-  · exact kvCover_of_plainCover rq hc
-  · unfold kvCover; rw [hk]; exact ⟨hns, hna⟩
-  · unfold kvCover; rw [hk]; exact ⟨hns, hna⟩
-
-/-- A request of the auth-on log is no compaction. -/
-theorem plainReqL_nonCmp (lm : lease.Mode) (rq : apply.IRRModel) (h : plainReqL lm rq) :
-    apply.dispatchKind rq ≠ .compaction := by
-  have hk := (plainReqL_facts lm rq h).2.2
-  unfold putgetKind at hk
-  rcases hk with hk | hk | hk | hk | hk <;> rw [hk] <;> decide
-
-/-- A request of the auth-on log is plain, or a put or a transaction (a KV kind). -/
-theorem plainReqL_cases (lm : lease.Mode) (rq : apply.IRRModel) (h : plainReqL lm rq) :
-    plainReq rq ∨ (apply.dispatchKind rq = .put ∨ apply.dispatchKind rq = .txn) := by
-  rcases h with h | ⟨-, -, -, hk | ⟨hk, -⟩⟩
-  · exact Or.inl h
-  · exact Or.inr (Or.inl hk)
-  · exact Or.inr (Or.inr hk)
-
-/-- The widest lease mode admits every request of the auth-on log. -/
-theorem plainReqL_revocable (lm : lease.Mode) (rq : apply.IRRModel) (h : plainReqL lm rq) :
-    plainReqL .revocable rq := by
-  rcases h with h | ⟨-, h⟩
-  · exact Or.inl h
-  · exact Or.inr ⟨rfl, h⟩
-
 /-- **An entry of the mode-`on` log at the lease mode `lm`** (auth-lease S3a): a normal entry with data
 decodes to a request of the auth-on log (`plainReqL lm`; N1b-1: no shape of its checks, N1b-4: no
 condition on its range ends, Go's verdict being exact for every request), or to a grant
@@ -525,6 +453,12 @@ theorem keysLeasesLive_kvRaftOfOn (c₀ : w64) (ch : apply.Chain) (log₀ : mvcc
     keysLeasesLive (kvRaftOfOn c₀ ch (srvAuthSt0, log₀, []) A) :=
   keysLeasesLive_of_liveSt _ (liveSt_kvRaftOfOn c₀ ch A _
     (fun kv hkv => Or.inl (mvcc.stateAfter_leaseZero log₀ h kv hkv)))
+
+/-- (#90 step 2, ledger 2026-12-08) **The KV model's keys are attached to its table's leases** (`liveSt`), from a
+start log that attaches none: for a revocation's certificate (`chainStep_revokeL`). -/
+theorem kvModel_liveSt (γk : KVNames) (L : List EntryModel) (h0 : mvcc.LogNoLease γk.log0) :
+    ∀ kv ∈ mvcc.stateAfter (kvModel γk L), kv.lease = W64 0 ∨ kv.lease ∈ (kvLeases γk L).ids :=
+  liveSt_kvRaftOfOn _ _ _ _ (fun kv hkv => Or.inl (mvcc.stateAfter_leaseZero γk.log0 h0 kv hkv))
 
 /-- At the lease mode `none`, a request of `plainEntryOn`'s disjuncts other than a compaction is what it
 was (no lease request). -/

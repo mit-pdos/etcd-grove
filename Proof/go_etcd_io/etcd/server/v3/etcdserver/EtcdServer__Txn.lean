@@ -1070,7 +1070,11 @@ theorem EtcdServer.Txn.wp_proof
           iframe HQ; ipureintro
           refine ⟨Hlt0, fun _ => ?_⟩
           rw [ht']
-          exact txnPathsLeaseOk_of_plain _ _ _ _ Htp.1
+          rcases Htp.1 with hp | -
+          · exact txnPathsLeaseOk_of_plain _ _ _ _ hp
+          · -- (#90 step 2, ledger 2026-12-08) a leased transaction's executed path names live leases: the off
+            -- apply's lease exactness (the auth-on arm's `txnLeaseLive_of_tie`), which the off arm lacks
+            sorry -- KV-DEP: off leased apply (off uberKVC / guarded certificate)
         ipureintro
         refine ⟨trivial, Hwire, Ht', ?_, Hstep, Hfl' log' false rfl, Hskip⟩
         have := Hwire

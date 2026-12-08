@@ -820,8 +820,8 @@ theorem EtcdServer.applyEntryNormal.wp_proofOff
     iunfold srvFieldsAt at Hfv
     icases Hfv with ⟨#Hlg, #Hlgnn, #Hw, #Hwok, %HE, %HEo, #Hhook, #Hlv, #Hlok, #Hfc, #Has, #Hcl, #Hrc, #Hq,
       #Hlgmu, #Hmid, #Hlead, #Het, #Htm, #Hnot, #Halm⟩
-    have Hpl : ∀ rq, m.data ≠ [] → apply.irrDecode m.data = some rq → plainOrCmpG E.lm rq :=
-      fun rq hd hdec => plainOrCmpG_of_entryM _ m Hpe Htyp hd rq hdec
+    have Hpl : ∀ rq, m.data ≠ [] → apply.irrDecode m.data = some rq → plainOrCmpG E.lm rq ∨ kvCover rq :=
+      fun rq hd hdec => plainOrCmpG_of_entryML _ m Hpe Htyp hd rq hdec
     ihave ⟨%Hnn, %d, #Hfd, #Hds⟩ := entryAt_fields _ _ $$ He
     ihave %Hdlen := ownSlice_len _ _ _ $$ Hds
     ihave #Papp : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply $$ []
@@ -883,7 +883,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOff
         have hin := ((Hat Htyp hdata rq hdec) hk) a ha'
         have hin' : a.memberID ∈ γr.raft.raft.cfg := by rw [← Hrd]; exact hin
         exact Hmem _ hin'
-      ihave ⟨Hrv, Hrdb⟩ := revokeOwn_take E rq (Or.inl (Hpl rq hdata hdec)) $$ [Hrdat]
+      ihave ⟨Hrv, Hrdb⟩ := revokeOwn_take E rq (Hpl rq hdata hdec) $$ [Hrdat]
       · iframe Hrdat HGI
       -- (strict M1) the tie's backend's tokens: the write-back token from the budget, the apply
       -- thread's reader token (`srvBeOwn`'s), given back by `bkRTOf_srv`
@@ -923,7 +923,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOff
       -- the rest buckets back, with the attribute write
       rw [(idsA_false rq out _).1, (idsA_false rq out U).2]
       icases HRS with ⟨%t, -, HRS⟩
-      rw [restOutA_false E.lm rq x x' out _ t _ (Or.inl (Hpl rq hdata hdec)) Hstep,
+      rw [restOutA_false E.lm rq x x' out _ t _ (Hpl rq hdata hdec) Hstep,
         apply.restLeasesWith_comm (apply.restAfter rq false) (apply.restAfter_restGrantT rq false),
         ← restEntryV2_req m rq r Htyp hdata hdec]
       ihave HRS : srvRestRp E γr A₀ (restEntryV2 m r) $$ [HRS HLt HEv]
@@ -985,13 +985,22 @@ theorem EtcdServer.applyEntryNormal.wp_proofOff
   imod srvApplyKV_writer hPers hReach s E γr ρ.wait x $$ Hkvi HKV with ⟨HKV, #Hcx, -, -, %Hwf⟩
   obtain ⟨_, -, Hlx⟩ := Hwf
   icases kvApplied_log γr.raft γr.kv A x $$ Hka with ⟨Hka, %Hxl⟩
-  imod kv_applied_step E γr A m x (kvEntry_len _ _ _ x m Hok Hlx) $$ Hkvi Hka HAm with ⟨%Hpe, Hka⟩
-  obtain ⟨Hpe, Hxch, Hoff, Hxcr, Hnl⟩ := Hpe
+  -- (#90 step 2, ledger 2026-12-08) a claimed revocation the claim supersedes: the off arm's certificate
+  -- (`certPreV`, every chain outcome) does not hold for its deletions, which the fold masks
+  by_cases Hns : revokeSkipped γr.kv.c0 (kvClaim γr.kv A) m ∨ revokeSkipped γr.kv.c0 (srvClaimM false γr A) m
+  · sorry -- KV-DEP: off leased apply (off uberKVC / guarded certificate)
+  imod kv_applied_step_ns E γr A m x (kvEntry_len _ _ _ x m Hok Hlx) (fun h => Hns (Or.inl h))
+    $$ Hkvi Hka HAm with ⟨%Hpe, Hka⟩
+  obtain ⟨Hpe, Hxch, Hoff, Hxcr⟩ := Hpe
   -- the start's chain (D19k: no NOSPACE outcome there)
   ihave #Hkvi'' := Hkvi
   iunfold srvKVInvs at Hkvi''
   icases Hkvi'' with ⟨#HkI, -, #HrI, -⟩
   imod kv_log_plain γr.raft γr.kv (A ++ [m]) $$ HkI HrI HAm with %Hpc0
+  -- (#90 step 2) the applied log's keys are attached to its table's leases (the KV fold's)
+  imod kv_log0_noLease γr.raft γr.kv $$ HkI with %Hl0
+  have Hnl : ∀ kv ∈ mvcc.stateAfter x.log, kv.lease = W64 0 ∨ kv.lease ∈ (kvLeases γr.kv A).ids := by
+    rw [Hxl]; exact kvModel_liveSt γr.kv A Hl0
   have Hch0 := Hpc0.2
   have HnaA : noAuthEnable γr.kv.c0 A :=
     noAuthEnable_of_plainLogM _ A (fun m' hm' => Hpc0.1 m' (List.mem_append_left _ hm'))
@@ -1005,8 +1014,6 @@ theorem EtcdServer.applyEntryNormal.wp_proofOff
     #Hlgmu, #Hmid, #Hlead, #Het, #Htm, #Hnot, #Halm⟩
   -- (M2's apply side, 2026-10-31) the entry: a covered request (D22: its rest buckets' effect is
   -- `dispatch`'s), or, in the cluster's compaction mode, a compaction in M2's scope
-  have Hpl : ∀ rq, m.data ≠ [] → apply.irrDecode m.data = some rq → plainOrCmpG E.lm rq :=
-    fun rq hd hdec => plainOrCmpG_of_entryM _ m Hpe Htyp hd rq hdec
   -- a compaction's facts (`cmpAdmit`): its claim from the KV invariant's (`kv_entry_claim`, S3-3),
   -- the store compacting in the server's mode (`srvEnvOk`), the KV names' mode the server's
   imod kv_entry_claim γr.raft γr.kv A m $$ HkI HrI HAm with %Hcl
@@ -1091,6 +1098,13 @@ theorem EtcdServer.applyEntryNormal.wp_proofOff
         have h3 : sint.Z d.len = 0 := by omega
         word
       obtain ⟨rq, hdec, ⟨id0, hid⟩, hrq, hdk⟩ := Hok.resolve_left hdata
+      -- (#90 step 2, ledger 2026-12-08) a leased put or transaction at the revocable mode: its outcome is the
+      -- lessor's, which the off arm's certificate (`certPreV`) does not cover
+      by_cases HplR : plainOrCmpG E.lm rq
+      rotate_left
+      · sorry -- KV-DEP: off leased apply (off uberKVC / guarded certificate)
+      have Hpl : ∀ rq', m.data ≠ [] → apply.irrDecode m.data = some rq' → plainOrCmpG E.lm rq' :=
+        fun rq' _ hdec' => by rw [hdec] at hdec'; cases hdec'; exact HplR
       iunfold srvApplyKV at HKV
       icases HKV with ⟨%ua, Hua, #Happl, HKV, Hbo, HRA, HAR, ⟨%w', %RD, #Hw', #Hwok', HRD⟩, Hrdat⟩
       icombine Hw Hw' gives %Hweq
@@ -1232,7 +1246,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOff
           (fun s0 T0 h => by obtain ⟨s1, hs1⟩ := Hwn.2 hlg; rw [hs1] at h; cases h; rfl)
           (fun oc hb _ => by
             rw [backendStep_kvEntryM γr.kv.c0 (kvLeases γr.kv A) E.lm m x.log rq oc Hpe Htyp hdata hdec
-              HkA.2.symm Hnl (kvLeases_ne0_of γr.kv A HnaA) hb, Hxch.trans Hch0])
+              HkA.2.symm Hnl (kvLeases_ne0_of γr.kv A HnaA) (Hpl rq hdata hdec) hb, Hxch.trans Hch0])
       wp_apply Apply_specRec_win hA fv.lg e m ua fv.w true E wn
         iprop(applyThread γ st ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗
           ⌜st.pending = false ∧ m.index = st.p + 1 ∧ uint.Z st.p < uint.Z m.index ∧
@@ -1299,7 +1313,8 @@ theorem EtcdServer.applyEntryNormal.wp_proofOff
       have hes : entryStep (srvClaimM false γr A) m true x x' out := by
         unfold entryStep; rw [ite_eq_right hdata]; exact ⟨rq, id0, hdec, hid, Hstep⟩
       obtain ⟨hc', hl'⟩ := batchStep_plainMG γr.kv.c0 (kvLeases γr.kv A) _ m x x' Hpe Hoff Hnl
-        (kvLeases_ne0_of γr.kv A HnaA)
+        (kvLeases_ne0_of γr.kv A HnaA) (fun rq' _ hd' hdec' => Hpl rq' hd' hdec')
+        (fun rq' hdec' hsk => Hns (Or.inr ((claimSkips_iff_revokeSkipped Htyp hdata hdec' rfl).mp hsk)))
         (batchStep_of_entryStep γr.kv.c0 m true x x' out Htyp HkA.2 hes)
       ihave ⟨Hka, #HkL⟩ := kvApplied_next γr A m x x' m.index hiA hl' (hc'.trans Hxch)
         (crevOf_batchStep γr.kv A m x x' Hpe

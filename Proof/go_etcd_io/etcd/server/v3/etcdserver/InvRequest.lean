@@ -1807,9 +1807,12 @@ def deletePermit (γk : KVNames) (op : OpFull) (Q : KVState → IProp GF) : IPro
 gets at revision `0`, its puts with no lease and no `IgnoreLease`; until N1b-4 also no range end
 `[0]`), and its client's update; since D19c (2026-10-18) its shape (`txn.txnShape`: the apply's premise but for
 its size clauses, which the gRPC layer's checks give, `v3rpc.txnShape_of_check`). Since
-2026-10-20 (linkv-txn stage A) the update is fired at most once (`kvOpAu1`, as a put's). -/
+2026-10-20 (linkv-txn stage A) the update is fired at most once (`kvOpAu1`, as a put's). (#90 step 2,
+ledger 2026-12-08) At the revocable lease mode also plain but for its puts' leases (`txnPlainL`), as
+`txnPermitM`'s. -/
 def txnPermit (γk : KVNames) (t : TxnModel) (Q : KVState → IProp GF) : IProp GF :=
-  iprop(⌜txn.txnPlain t ∧ txn.txnShape t ∧ txn.txnKeysNodup t⌝ ∗ kvOpAu1 γk (.txn t) Q)
+  iprop(⌜(txn.txnPlain t ∨ (γk.lm = .revocable ∧ txnPlainL t)) ∧ txn.txnShape t ∧ txn.txnKeysNodup t⌝ ∗
+    kvOpAu1 γk (.txn t) Q)
 
 /-- **What a proposal of `rq` needs** (2026-10-14, unit T1; 2026-10-15, unit T2: every plain
 write), with the result `Qr` its update gives: a plain request with no KV write (no put, no
@@ -1817,18 +1820,19 @@ delete, no transaction: `Qr` trivial); or a plain request of the KV operation `o
 with its client's update (`Qr L` the client's `□ Q` at the state of `L`'s model). Since D19c
 (2026-10-18) either of a good shape (`rqShape`: the apply's premise at every log but for its size
 clauses). (Until N1b-4 also no range end `[0]`.) Since D19q (2026-10-18) plain (`plainReq`). (M2's apply side, item 6: the
-write forms, `reqPropOk`'s first disjunct.) -/
+write forms, `reqPropOk`'s first disjunct.) (#90 step 2, ledger 2026-12-08) A KV write's forms a request of the
+auth-on log at the lease mode (`plainReqL γk.lm`): at the revocable mode a leased put or transaction too. -/
 def reqPropOkW (γk : KVNames) (rq : apply.IRRModel) (Qr : List EntryModel → IProp GF) :
     IProp GF :=
   iprop((⌜plainReq rq ∧ ¬ writeKind (apply.dispatchKind rq) ∧ rqShape γk.lm rq ∧
       Qr = fun _ => iprop(True)⌝) ∨
-    (∃ (op : KVOp) (Q : KVState → IProp GF), ⌜plainReq rq ∧ reqKVOp rq = some op ∧
+    (∃ (op : KVOp) (Q : KVState → IProp GF), ⌜plainReqL γk.lm rq ∧ reqKVOp rq = some op ∧
         rqShape γk.lm rq ∧ Qr = fun L => iprop(□ Q (kvModelSt γk L))⌝ ∗
       -- (FIT (A) step 2, #81) the cluster's workload, the request within it
       (∃ wl, kvWlIs γk wl ∗ ⌜reqInWO wl rq⌝) ∗ kvOpAu γk op Q) ∨
     -- (2026-10-19, D21 M6) its client's update fired at most once, the result left at the
     -- token `γc` (`kvRes`)
-    (∃ (op : KVOp) (Q : KVState → IProp GF) (γc : GName), ⌜plainReq rq ∧
+    (∃ (op : KVOp) (Q : KVState → IProp GF) (γc : GName), ⌜plainReqL γk.lm rq ∧
         reqKVOp rq = some op ∧ rqShape γk.lm rq ∧
         Qr = fun L => kvRes γc Q (kvModelSt γk L)⌝ ∗
       (∃ wl, kvWlIs γk wl ∗ ⌜reqInWO wl rq⌝) ∗ kvOpAu1 γk op Q))

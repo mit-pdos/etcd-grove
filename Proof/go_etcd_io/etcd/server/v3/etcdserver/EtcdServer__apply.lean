@@ -76,12 +76,13 @@ local macro "cc_kv_applied" : tactic => `(tactic| (
     have hcc0 : kvEntry γr.kv.c0 xj.chain (kvLeases γr.kv (A ++ ms.take (sint.nat j))) xj.log m =
         xj.log :=
       kvEntry_nonwrite _ _ _ _ m (Or.inr (Or.inl (by rw [h1]; decide)))
-    imod kv_applied_step E γr (A ++ ms.take (sint.nat j)) m xj (by rw [hcc0]; exact Hlxj)
+    imod kv_applied_step_ns E γr (A ++ ms.take (sint.nat j)) m xj (by rw [hcc0]; exact Hlxj)
+      (fun h => absurd h.1 (by rw [h1]; decide))
       $$ Hkvi Hka HlbJ with ⟨%Hpe, Hka⟩
     ihave ⟨Hka, #HkL⟩ := kvApplied_next γr (A ++ ms.take (sint.nat j)) m xj xj m.index hiA
       hcc0.symm Hpe.2.1
       (crevOf_batchStep γr.kv _ m xj xj (cl := W64 0) Hpe.1
-        (by unfold batchStep; rw [if_neg (by rw [h1]; decide)]) Hpe.2.1 Hpe.2.2.2.1) $$ Hka
+        (by unfold batchStep; rw [if_neg (by rw [h1]; decide)]) Hpe.2.1 Hpe.2.2.2) $$ Hka
     imod applied_predeposit s E γr aw m.index xj.log xj.log (by omega) (List.prefix_refl _)
       $$ Hainv Hao Hlog HkL with Hpre
     wp_apply (hSet1 s E γr aw m.index xj.log) $$ [Hpre] as ⟨Hao, -, #Hlog'⟩

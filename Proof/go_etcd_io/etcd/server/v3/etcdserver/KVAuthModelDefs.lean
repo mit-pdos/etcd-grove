@@ -969,7 +969,7 @@ theorem noAuthEnable_of_plainLogM (c₀ : w64) {lm : lease.Mode} (A : List Entry
     (h : plainLogM lm A) : noAuthEnable c₀ A := by
   intro m hm rq ht hd hdec _ hk
   rcases h m hm ht hd rq hdec with hp | hc | ⟨-, hg⟩ | ⟨-, hr⟩ | hl
-  · have h2 := hp.2; rw [hk] at h2; simp [putgetKind] at h2
+  · have h2 := (plainReqL_facts lm rq hp).2.2; rw [hk] at h2; simp [putgetKind] at h2
   · have h2 := hc.1.1; rw [hk] at h2; cases h2
   · have h2 := hg.1; rw [hk] at h2; cases h2
   · have h2 := hr.1; rw [hk] at h2; cases h2

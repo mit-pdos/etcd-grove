@@ -25,6 +25,57 @@ One entry per defect, newest first, in this format:
 A change that needs the user's approval (a spec's statement at the client boundary, new
 client-visible ghost state, a trust-boundary spec) says so in **Decision** and waits for it.
 
+## 2026-12-08: real auth-off leased transactions, second part: the auth-off log and its proposals admit leased puts and transactions at `.revocable` (`plainReq` → `plainReqL`), `txnPermit` admits a leased transaction there, and a revocation's certificate deletes its keys (lease timing #90, step 2 of the Grant ripple track; the plan of the entry below)
+
+- **Spec.** Proof-side only (no `Spec/` file, no client-facing post changes; `txnPermit` is the client's permit
+  and widens). In `Proof/go_etcd_io/etcd/server/v3/etcdserver/`:
+  - `KVModelDefs.plainEntryM lm m`'s first disjunct, before `plainReq rq`, after `plainReqL lm rq` (moved here from
+    `KVAuthModel` with `txnPlainL` and its lemmas; new `plainReqL_of_ne : lm ≠ .revocable → plainReqL lm rq →
+    plainReq rq`).
+  - `InvRequest.reqPropOkW`'s forms 2 and 3 (a put/delete/txn with or without an id), before `plainReq rq`, after
+    `plainReqL γk.lm rq`.
+  - `InvRequest.txnPermit γ γk t Q`, before `⌜txn.txnPlain t ∧ txn.txnShape t ∧ txn.txnKeysNodup t⌝ ∗ …`, after
+    `⌜(txn.txnPlain t ∨ (γk.lm = .revocable ∧ txnPlainL t)) ∧ txn.txnShape t ∧ txn.txnKeysNodup t⌝ ∗ …` (weaker
+    premise for the client: no `lm` precondition beyond `txnPermitM`'s own).
+  - `ReqOn.txnPermit_of_false`, before `(hp : txn.txnPlain t) → …`, after no `hp` (`txnPermitM`'s two arms both
+    give the permit); `txnPermit_of_falseI` loses its `sorry -- KV-DEP: server core`.
+  - `KVLemmas.kvInv_facts_snoc`, before `(hpl : plainEntry e)`, after `(hpl : plainEntryM γk.lm e) (hcm :
+    cmpEntryOk γk L e)`.
+  - `KVApply.kv_applied_step`'s post, before `⌜plainEntryM E.lm m ∧ x.chain = ch0 ∧ kvExact ∧ x.crev = crevOf A ∧
+    mvcc.LogNoLease x.log⌝ ∗ kvAppliedL … (kvEntry … m)`, after `⌜plainEntryM E.lm m ∧ x.chain = ch0 ∧ kvExact ∧
+    x.crev = crevOf A⌝ ∗ kvAppliedL … (kvEntry … (maskEntry c0 (kvClaim A) m))` (the superseded claimed revocation
+    masked, as the auth-on `kv_applied_step_on`); new `kv_applied_step_ns` (`¬ revokeSkipped`) with the unmasked
+    post.
+  - `ApplyCmpArm`: `plainOrCmpG_of_entryM`'s conclusion, before `plainOrCmpG lm rq`, after `plainOrCmpG lm rq ∨
+    (plainReqL lm rq ∧ ¬ plainReq rq)` (new `plainOrCmpG_of_entryML : … ∨ kvCover rq`); `batchStep_plainMG`,
+    `backendStep_kvEntryM`, `kv_certPre_G`, before `(hz : mvcc.LogNoLease log)`, after `(hlive : ∀ kv ∈
+    mvcc.stateAfter log, kv.lease = W64 0 ∨ kv.lease ∈ lt.ids)` (a revocation deletes its live lease's keys:
+    `chainStep_revokeL`, `applyStep_revokeL`), plus `(hpq : plainOrCmpG lm rq)` (`batchStep_plainMG` also `hcs`,
+    no claim skip).
+  - `KVModelRestore.kvEntry_growsOk`, `kvRaftSt_restorable`, `kvRaftOf_restorable`, `restoreLogOk_kvRaftOf`: new
+    premise `(hlm : lm ≠ .revocable)` (lease-free only off the revocable mode); `LessorFollows.srvKVCoreM_st`
+    already states its `LogNoLease` only at `lm = .none`.
+  - New `KVAuthModel.kvModel_liveSt` (the model's keys on its table's leases, from a lease-free start).
+- **Defect.** The auth-off log was lease-free by construction, so the off servers could not admit a leased
+  transaction (`txnPermit_of_falseI`'s sorry).
+- **Evidence.** `etcd`'s auth-off apply puts a leased key exactly as the auth-on one (`applierV3backend.Put`
+  attaches the lease, `LeaseRevoke` deletes its keys); the on arm's model (`plainReqL`, `kvFold`) already
+  describes it.
+- **Left (labelled sorries).** `EtcdServer__applyEntryNormal.wp_proofOff`, the v3 arm: a leased put/Txn
+  (`¬ plainOrCmpG`) and a claimed revocation the claim supersedes, `sorry -- KV-DEP: off leased apply (off
+  uberKVC / guarded certificate)`: the off arm applies through `Apply_specRec_win`, whose certificate
+  `certPreV` covers every chain outcome, which a lessor-dependent outcome does not meet; the on arm uses
+  `uberApplier.Apply.kvSpecL` (`uberKVC`, guarded by `¬claimSkips` and lease-exactness). Closing it needs either
+  (A) `uberApplier.Apply.spec`/`dispatch.spec` to take the guarded certificate, or (B) an off `uberKVC` built in
+  the server's kit (`srvUberBase`, `NewServer`: stage B step 4's files). The same label in
+  `EtcdServer__Txn.wp_proof`'s off arm: a committed leased transaction's executed path names live leases
+  (`txnAppliedOk`'s `PathsLeaseOk`; the on arm's `txnLeaseLive_of_tie`), which needs the off apply's lease
+  exactness. `NewServerR`'s off restart at
+  `.revocable`: `sorry -- KV-DEP: off leased restart (after s5b merge)`.
+- **Who loses what.** Nobody: every changed premise is weaker for its callers, every post the same or masked as
+  the model already is.
+- **Decision.** approved (plan), the coordinator, 2026-12-08; the (A)/(B) choice pending.
+
 ## 2026-12-08: real auth-off leased transactions (option (a) in full, plus (c)); first part: `EtcdServer.applySnapshot.spec`'s premise `hnl` takes the "keys' leases live" form in both auth modes, in place of `LogNoLease` with auth off (lease timing #90, step 2 of the Grant ripple track; supersedes `lease-clockgen`'s `etcdTxnSpecW` strengthening)
 
 - **Spec.** (1, this part) `Spec/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__applySnapshot.lean`, `applySnapshot`'s

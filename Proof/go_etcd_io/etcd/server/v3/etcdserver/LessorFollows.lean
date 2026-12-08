@@ -153,9 +153,11 @@ theorem srvKVCoreM_st (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (σ : KV
     iunfold etcdKV
     iframe Hc
     ipureintro
-    refine ⟨kvModel γr.kv Lf, kvLeases γr.kv Lf, Hag.symm, fun _ => ?_⟩
+    refine ⟨kvModel γr.kv Lf, kvLeases γr.kv Lf, Hag.symm, fun hn => ?_⟩
+    -- (#90 step 2, ledger 2026-12-08) the auth-off log is lease-free only off the revocable mode
     rw [kvModel_offM _ Lf Hok'.1]
-    exact (kvRaftOf_restorable _ _ _ _ (plainLogM_claimMask _ Hok'.1) Hok'.2.2.2.2.1.2).1
+    exact (kvRaftOf_restorable _ _ _ _ (plainLogM_claimMask _ Hok'.1) (by rw [hn]; decide)
+      Hok'.2.2.2.2.1.2).1
   · rw [srvKVCoreM_true]
     iintro #Hinvs Hc
     icases Hinvs with ⟨#HkI, -⟩

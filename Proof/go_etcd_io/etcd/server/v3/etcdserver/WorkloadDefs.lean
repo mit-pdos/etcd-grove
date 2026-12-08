@@ -428,5 +428,17 @@ theorem rqShape_of_txn [GooseExts] (rq : apply.IRRModel) (h : plainCover rq)
   intro t ht'
   exact ⟨txn.TxnPre_of log t (ht t ht') (hs t ht').1, (hs t ht').1.1, hn t ht', (hs t ht').2⟩
 
+/-- A transaction's shape at any lease mode, from its transaction's (`txn.TxnPre_of` needs only
+`txnShape`). -/
+theorem rqShape_txnL [GooseExts] (lm : lease.Mode) (rq : apply.IRRModel) (hk : apply.dispatchKind rq = .txn)
+    (ht : ∀ t, rq.txn = some t → txn.txnShape t) (hn : ∀ t, rq.txn = some t → txn.txnKeysNodup t) :
+    rqShape lm rq := by
+  refine ⟨fun on => ⟨by rw [hk]; decide, by rw [hk]; intro h; cases h⟩, fun log hs => ?_⟩
+  unfold rqSmall at hs
+  unfold apply.rqOk
+  rw [hk] at hs ⊢
+  intro t ht'
+  exact ⟨txn.TxnPre_of log t (ht t ht') (hs t ht').1, (hs t ht').1.1, hn t ht', (hs t ht').2⟩
+
 end EtcdGrove
 end Perennial

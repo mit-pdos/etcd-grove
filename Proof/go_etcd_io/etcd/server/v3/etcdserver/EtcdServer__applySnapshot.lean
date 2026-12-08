@@ -348,7 +348,7 @@ theorem EtcdServer.applySnapshot.wp_proof_snapM
         refine ⟨h1, by rw [hoff, appliedTableM_false]; exact h1, ?_⟩
         -- (#90, ledger 2026-12-08) at the lease mode `none` the auth-off log is plain, so lease-free
         rw [kvModel_offM _ A' Hpl']
-        exact (kvRaftOf_restorable _ _ _ _ (plainLogM_claimMask _ Hpl') Hl0).1
+        exact (kvRaftOf_restorable _ _ _ _ (plainLogM_claimMask _ Hpl') (by decide) Hl0).1
     imod Hnil with %Hnil3
     obtain ⟨hTnil, hTnilM, hnl⟩ := Hnil3
     have hleaseI : imageLeasesAt γr d.P D A' := by

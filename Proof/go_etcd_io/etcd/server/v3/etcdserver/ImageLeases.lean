@@ -250,7 +250,7 @@ theorem kvTableOf_mono (c0 : w64) (ch : apply.Chain) :
       · rw [hb]; exact List.mem_append_left _ hp
       · exfalso
         rcases hpl m List.mem_cons_self ht hd rq hdec with h | h | h | h | h
-        · have := h.2; rw [hk] at this; simp [putgetKind] at this
+        · have := (plainReqL_facts _ rq h).2.2; rw [hk] at this; simp [putgetKind] at this
         · rw [h.1.1] at hk; cases hk
         · rw [h.2.1] at hk; cases hk
         · cases h.1
