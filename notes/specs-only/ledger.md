@@ -8,6 +8,22 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-08: hNS H7 N1-d: `openWALFiles.spec`'s read-mode error arm names the failed open's witness (decided, coordinator-E #84 7506347044 A)
+
+- **Spec.** `go_etcd_io.etcd.server.v3.storage.wal.openWALFiles.spec`
+  (`Spec/go_etcd_io/etcd/server/v3/storage/wal/openWALFiles.lean`), its error arm's read-mode disjunct.
+- **Defect.** `wal.Unsaved.spec`'s option-1 conjunct (entries "N1 rev. 6", "N1 rev. 7") must refute every
+  `(false, err)` return under `FsNoErrOn (dir ∨ under dir)`; `openWALFiles`' read-mode error (`errIsTerm` only) said
+  nothing of why the open failed.
+- **Evidence.** The read-mode open is `os.OpenFile.wp_fileS` (`Proof/os/NsS.lean`), whose error arm already carries
+  `¬ (FsNoErrOn (· = child d b) ∧ PathFits (child d b))` (over `wp_osOpenFileSW`); the proof discarded it. No `os`
+  spec changes: `os.OpenFile.specCreateS` (`Spec/os/OpenFileS.lean`) is not on this path (it is the `O_CREATE`
+  open; the read-mode open of an existing file is `wp_fileS`), so the change the relay named there is not needed.
+- **Change.** `⌜write = true⌝ ∨ errIsTerm err` → `⌜write = true⌝ ∨ (errIsTerm err ∗ ⌜∃ b ∈ names.drop k, ¬ (FsNoErrOn
+  (· = child d b) ∧ PathFits (child d b))⌝)`: a strengthening; callers that destructure the disjunct drop the new
+  conjunct. Write mode (`fileutil.TryLockFile`) is unchanged: `Unsaved` opens in read mode only.
+- **Decision.** Option (a), in place, a proved spec (coordinator-E #84 7506347044 A; relayed by the H7 lead).
+
 ## 2026-12-08: hNS H7 N1-e: the decoder's I/O errors carry `¬ FsNoErrIno` (`IoE`), from `os.File.Stat.spec` and `os.File.Read.wp_eof` (decided, coordinator-E #84 7506347044 A)
 
 - **Spec.** (1) `os.File.Stat.spec` (`Spec/os/File__Stat.lean`): error arm `¬ FsNoErr` → `¬ FsNoErrIno`. (2)

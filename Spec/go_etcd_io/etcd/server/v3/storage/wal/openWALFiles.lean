@@ -8,7 +8,8 @@ is at most 255 bytes: `filepath.Join`'s bound, and `closeAll`'s message bound, `
 paths the closer closes; since 2026-11-24, `< 2^60` before): on success the readers, the
 locks (nil in read mode) and each file opened (`walOpenedFile`, fd whole, offset 0); on an error an
 error `fmt.Errorf` may wrap, in read mode one on which `errors.Is` returns for every pointer target
-(`errIsTerm`; 2026-11-14, `wal-vsnap4`: `ValidSnapshotEntries`' retry test). On success also the closer (`wal.walCloser`, `CloseDefs.lean`; since
+(`errIsTerm`; 2026-11-14, `wal-vsnap4`: `ValidSnapshotEntries`' retry test) and the witness of the open that
+failed (`os.OpenFile`'s: the file system can fail on that path, or the path does not fit; hNS H7 N1-d). On success also the closer (`wal.walCloser`, `CloseDefs.lean`; since
 2026-11-14, `wal-vsnap2`, ledger "`openWALFiles.spec` ... the closer not specified"): not nil, and its
 call closes each reader's file given back closable (`wal.walClosable`); write mode drops it. Lean-first; proved
 (`Proof/go_etcd_io/etcd/server/v3/storage/wal/openWALFiles.lean`).
@@ -64,7 +65,8 @@ abbrev go_etcd_io.etcd.server.v3.storage.wal.openWALFiles.spec : Prop :=
             i (frs.getD m ⟨go.GoType.PointerType go.string, #()⟩) (lfs.getD m null)) ∗
           wal.walCloser write frs lfs cl) ∨
        ∃ e : GoInterfaceOk, ⌜err = GoInterface.ok e⌝ ∗ errOk e ∗
-         (⌜write = true⌝ ∨ errIsTerm (GoInterface.ok e))) }}
+         (⌜write = true⌝ ∨ errIsTerm (GoInterface.ok e) ∗
+           ⌜∃ b ∈ names.drop (sint.nat k), ¬ (FsNoErrOn (· = child d b) ∧ PathFits (child d b))⌝)) }}
 
 end spec
 

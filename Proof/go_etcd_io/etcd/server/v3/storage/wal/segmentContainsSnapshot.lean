@@ -111,7 +111,7 @@ theorem wal.segmentContainsSnapshot.wp_proof
     | succ m => simp [hzero] at hb
   · iframe; iframe #
   icases Hopened with (⟨%frs, %lfs, ⟨%he, %hfl, %hll⟩, Hrsl, -, -, -, Hfiles, Hcl⟩ |
-    ⟨%ei, %he, -, (%hw | #Hterm)⟩)
+    ⟨%ei, %he, -, (%hw | ⟨#Hterm, -⟩)⟩)
   rotate_left
   · cases hw
   · subst he

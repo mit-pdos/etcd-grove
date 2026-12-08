@@ -132,7 +132,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.validSnapshotEntries.wp_proofPinne
   rotate_left
   · -- `openWALFiles` failed
     subst herr
-    icases Hte with (%hf | #Ht)
+    icases Hte with (%hf | ⟨#Ht, -⟩)
     · cases hf
     (try wp_auto)
     iapply HΦ
