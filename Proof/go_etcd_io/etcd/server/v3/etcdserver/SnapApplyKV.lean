@@ -57,7 +57,7 @@ theorem snap_applyKV {γL : GName} (s : Loc) (γ : ApplyNames) (ci : Loc) (E : a
       E.Wt none ∗
       mvcc.api.mvccOpen E.γ ∗
       mvcc.api.mvccBackend E.γ (1 : Qp).half d' (batchLockInv (snapγ γ π0 d'.γB) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB P)) ∗
-      token γL ∗ inv shareN (srvShare E.γ d' γL) ∗
+      token γL ∗ inv shareN (srvShare E.γ d' γL) ∗ srvShareQ E.γ d' ∗
       backend.plHookRO d'.γB g ∗
       lease.leaseOwn (mvcc.api.mvccLeases E.γ) L (mvcc.leaseItemsOf (mvcc.stateAfter (kvModel γr.kv A'))) ∗
       lease.lessorRdOf (mvcc.api.mvccLeases E.γ) ∗
@@ -75,7 +75,7 @@ theorem snap_applyKV {γL : GName} (s : Loc) (γ : ApplyNames) (ci : Loc) (E : a
       ⌜x'.log = kvModel γr.kv A' ∧ x'.chain = apply.alarmChain E.authOn false false ∧
         x'.crev = crevOf γr.kv A'⌝ ∗
       srvApplyKVM s (snapE E (snapγ γ π0 d'.γB) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB P) ci d' g d'.γB al ast lp cl d'.be γL) ρ.wait x' st := by
-  iintro ⟨#Hub, Huo, Hua, HwSt, HcrO, HWtn, HmO, HmB, HtkL, #HshL, #Hhk, Hlo, Hlr, Hrv, HLt, Hrdat, HRD, Hbe, Hγbe, #Hro,
+  iintro ⟨#Hub, Huo, Hua, HwSt, HcrO, HWtn, HmO, HmB, HtkL, #HshL, HrQL, #Hhk, Hlo, Hlr, Hrv, HLt, Hrdat, HRD, Hbe, Hγbe, #Hro,
     Hpl, Hrt, Hlv, Hra, Hauar, #Hw, #Hwok, HRD0⟩
   ihave #Hlk := leasesKnown_of_items (GF := GF) L _ hnl
   imodintro
@@ -128,11 +128,11 @@ theorem snap_applyKV {γL : GName} (s : Loc) (γ : ApplyNames) (ci : Loc) (E : a
     iunfold apply.cmpOwn
     simp only [snapE_γs, snapE_γ]
     iframe HmO HcrO
-  isplitl [Hbe Hγbe Hpl Hrt Hlv]
+  isplitl [Hbe Hγbe Hpl Hrt Hlv HrQL]
   · iunfold srvBeOwn
     iexists d'
     simp only [snapE_γbe, snapE_γlv, snapE_BkTie, snapE_γ, snapE_γl]
-    iframe Hbe Hγbe Hro Hpl Hrt Hlv HshL
+    iframe Hbe Hγbe Hro Hpl Hrt Hlv HshL HrQL
   isplitl [Hra]
   · rw [revAuth_snapE]
     iunfold revAuth at Hra
