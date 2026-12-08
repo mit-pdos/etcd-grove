@@ -24443,3 +24443,23 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
     `specCanon`/`memberUpOnL`/`srvPeerServeOk`/`srvKVInvsM` ← … ← `uberKVC` ← `claimHalf` (`ServeDist*.lean`,
     `NewServerDist.lean`, `NewPeerHandlerDist.lean`, `TopLevelRobustness.lean`): the member contract's internal
     resources, as ruled; no post of a cone spec states more of the client.
+- **Step 4, A2b: the boot path crosses the bootstrap axioms (2026-12-08, stopped before any code edit; decision
+  needed).** The apply thread's half of `π.ck` is allocated where the batch lock's half is, at the backend's open
+  (`bootstrapBackend`: `snap_create` of `π0`), and `NewServer`/`NewServerR` can only receive it through
+  `bootstrap`'s post, `bootOk` (`InvBoot.lean:312`) / `bootOkR` (`InvRestart.lean`), the posts of the axioms
+  `bootstrap.wp_proof_dist`, `wp_proofOne`, `wp_proofRestart`, `wp_proofUnserved`. Neither is in the approved list.
+  - The approved `metaTMR` row already changes those four axioms' statements: their posts carry
+    `batchLockInv γA (metaTMR …)` (`bootOk`'s `Hnew` and `#HmetaSnap`, `bootOkR`'s likewise), so with the row each
+    axiom also claims the batch lock's half of a fresh `dghostVar γA.ph.ck` at the claim of the lock's data. The
+    step-4 cone listing above names `srvBuiltG`/`specCanon`, not these axioms.
+  - The proposed carrier (before → after): `bootOk`: (no row) → `"Hck" ∷ dghostVar γA.ph.ck ½ (claimNum (dget D
+    Meta claimKey))` (`D` its existential data; at a fresh boot `Meta` is empty, so `0`); `bootOkR`: the same at its
+    `D`; `bootBackendRows`/`bootBackendRowsR(At)` and their producers (`bootstrapBackend`, `bootstrap.wp_proof`, the
+    restart branch) carry it. Sound for an axiom (a ghost name the post allocates, the lock's half at the value of
+    the open's data), no Go evidence changes, but it is a stronger trusted claim of four axioms
+    (`etc/tcb-baseline.txt` is name-only, so no gate sees it).
+  - Alternatives considered: the half inside `applyThread` or `consInv` (also in those posts, and not approved
+    either); a share of `γcl` (rejected by ruling (1)); allocating `π.ck` after `bootstrap` (impossible: the lock's
+    half must exist from the open, the lock invariant is fixed at `OpenBackend`).
+  - **Decision.** open: coordinator (approve the `bootOk`/`bootOkR` row and the `metaTMR` row's effect on the four
+    bootstrap axioms, or name another carrier).
