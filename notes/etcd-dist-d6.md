@@ -5964,8 +5964,39 @@ added (`/shared/tmp/coord-03/fp-B1-after.txt`; table in the ledger entry).
 - **Left.** E's review of the four moves (with (R-a)) and `--check --update` on approval; then (B)'s next steps: the server's
   channel `srvChan` in place of `KChan.triv` (`au_end_tie_link` through `envAus_tie`), `stq` ⅛, part 1 and gap (ii).
 
+**13.14.6 Round (B), step B2, layer C: gap (ii), the snapshot path, `run` and `start` built; part 1 left (2026-12-08,
+branch `d6-r2-wip/2026-12-08`; ledger 2026-12-08 "d6 round (B) B2", Findings 12 and 13, "threading correction", "part 1
+threading"). START HERE.** Not green yet: part 1 (`NewServer`, `NewServerR`), `Results`, the full build and the checks are left.
+- **Finding 12 (decided, E #84 7533705744).** The restore's relink moves the link's counter from the old `st.p` to the
+  snapshot's index, which `applySnapshot.specSnapM` did not bound; premise `hp : uint.Z st.p ≤ uint.Z idx`. Its claimed
+  discharge in `ApplyAllSnap` was wrong (`loopOk` is in the batch spec only): the correction adds `uint.Z st.p ≤ uint.Z g` to
+  `applyAll.specSnapM` (discharged in `run_job_snapC` from `loopOk`). **Applied, pending E.**
+- **Finding 13 (proposed, applied pending E).** The relink at `eff = p = idx` needs the image's log to end at `idx`:
+  `hiA : uint.Z idx = uint.Z γr.raft.ai0 + |A'|` on `applySnapshot.specSnapM` (`ApplyAllSnap` has it as `Hif.len`). Without it
+  the premises admit `A' = A` with `ai < idx`, where no committed prefix ending at `idx` has the mirror's model.
+- **The γ vs γ′ risk, settled.** `srvChan γA lw` holds `applyThread γA`, whose `curOwn` is at `γA.ph`; after the swap the
+  protocol is at `γ'.ph`, so a channel at the old `γ` can never close again. The posts of `applyAll.spec`/`specSnapM` and
+  `srvSnapAppliedG` take the applier at `γ'`; `run`'s `applyResR`/`applyResStopR`/`RunOn`/`InvRunRes` at `B.γ`. The snapshot
+  walk builds the new applier at `srvChan γ'`; its builders `envAus` at `γ'` come from `envAus_tie_link` (`applySnapshot` takes
+  the reachable law; `etc/link-lean-first-server.txt` updated).
+- **Gap (ii) as built.** `SnapApplyWalk`: the swap at the link (`wp_ci_swapRL`, lending with `srvLink_lendU` and the thread's
+  lend halves out of `srvBeOwnLent`), the restore at the apply thread's eighth plus the lent one (`au_restore_tie_link`), the
+  relink inside the invariant at the swap's state (`snap_relink` over `srvLink_relink_restore`), the lend halves back into
+  `srvBeOwnLent` before `srv_be_swap`; `snapWalkPost` carries `lendHalf`/`unbumpWit`; `snap_applyKV` takes them, at `stq = ⅛`,
+  the old applier's auth row at any channel.
+- **Part 1 threading begun.** The construction premises (`isServerBuilt`, `isServerBuiltOn`, `srvBuiltRC`, `srvBuilt`,
+  `srvBuiltG`) carry `srvLatePub ρ.lw γr E`; `start` builds `isServerC` with it.
+- **Checked** (`lean-check --fast -a`, no errors): everything up to and including `SnapApplyWalk`, `SnapApplyKV`,
+  `SnapApplyPost`, `applySnapshot`, `ApplyAllSnap`, `applyAll`, `run`, `start`, the five construction modules, `BuildGap`,
+  `AppliedOn`, `ServerOnK`, `DataDir`, `NewServerOneProof`.
+- **Left (in order).** Part 1 in `NewServer` (bootstrap at `srvLink γ ρ.lw` with half the fresh slot; `isServerCI` at the link;
+  the publication at `A = []` once the mirror's names exist, a lemma `srvLink_publish`; the `AEnv` literals' `stq` ⅛ and
+  `NxT := srvNxT`; `envAus_tie_link`) and `NewServerR` (the publication at the restart's prefix; check whether the restart
+  state has `eff < p`, which needs identity rows); `Results`; the full build; the checks and the fingerprint table; E's rulings
+  on Finding 12's correction and Finding 13. Exact plan: `/shared/tmp/coord-03/b2c-progress.md`, "State at stop (part 1)".
+
 **13.14.5 Round (B), step B2, layer C steps 2-7: STOPPED on Finding 9 before any Lean edit (2026-12-08, branch
-`d6-r2-wip/2026-12-08` off `d6-r2/2026-12-08` @ `bc533c5237`; ledger "d6 round (B) B2", "Finding 9"). START HERE.**
+`d6-r2-wip/2026-12-08` off `d6-r2/2026-12-08` @ `bc533c5237`; ledger "d6 round (B) B2", "Finding 9"). (superseded as START HERE by 13.14.6.)**
 - **Finding 9: the close of an empty commit, or of an entry with no commit, cannot be proved with `srvChan` as ruled.**
   `lkStep_srvLink_closeId`'s pure `hnb` (the link not in its pending disjunct) is false at every close (`writes_doneR`
   runs at `pending = true`, where `ixLinkOk` admits `e = p + 1`). No resource can stand in for it: the bump
