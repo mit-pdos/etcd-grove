@@ -15,6 +15,39 @@ closes the `KV-DEP: §10` `sorry` of `EtcdServer.revokeExpiredLease.wp_proof` wi
 without an interim axiom. `renewMint.law` becomes a lemma that `leaseRenewAsPrimary.wp_proof` proves.
 
 **Revisions.**
+- r7 (2026-12-08, step 4 session "s4lease, the swap", **a proposal, for review**): **the swap of `lessorTimeMuT`
+  into `lessorMu` cannot carry a named hypothesis.** `lessorMu` is the write lock's invariant: every method's
+  `wp_proof` restores it, so a hypothesis of `Promote`'s or `Renew`'s tie step (`hPromoteTie`, `hv`'s case (ii))
+  becomes a premise of that `wp_proof`, which the server's `Link` can pass only as a proved law. So the swap lands
+  only once every writer keeps the tie outright. Two writers cannot yet:
+  (1) **`Renew` of a record without a monotonic reading, while primary** (`hv` (ii)). Such a record comes from
+  `Promote`'s saturated or overflowed `Add` (wall past Go's window end, 5907646592 s, or `MaxInt64`'s ≈ 2262); a
+  `Renew` replaces it only if `now + ttl` is after it by wall, and `now`'s wall is below `wallLimitSec` (4891363200)
+  only under `ClockStepSat ReadingCond` (S3: `ReadingCond` holds of the readings only under it, as `mono < 2^62`,
+  `leaseAnchor_mono_lt`). Without S3 the replace case is reachable in the model and its entry (`m < 2^62 ≤` the last
+  entry's) breaks (mono). The exact form of the gap: in `lessorTimeMuT_renew`'s situation with `¬ xvMono v`,
+  `refreshKeepLater`'s result `w` is `v` (or its entry is not appended). **Proposed:** the tie holds under S3, `xS3 →
+  xTie …`, with `xS3 := ∀ (S : ExtSemantics clockExt) [ClockSemOk] [HasExt clockExt], ClockStepSat ReadingCond`
+  (`HasExt.sem_eq` pins `S` to the program's clock, so in a proof's context `xS3 ↔ ClockStepSat ReadingCond`); each
+  writer splits on `xS3` (classically): without it the tie is vacuous and nothing is appended; with it, the
+  no-monotonic arm records the wall bound and `Renew`'s replace case is refuted. Every use of the tie downstream is
+  S3-conditional already (`Remaining`/`expired`'s posts, `grantMint`/`renewMint`'s `m`), so the mints' posts take the
+  same `ClockStepSat ReadingCond → …` form. S3 enters only through `ReadingCond` (ruling 7522595641).
+  (2) **`Promote`'s `.promote` entries** (`hPromoteTie`). The append needs the payload `□ lessorWp γl id (ε+1)` per
+  lease (not in today's `Promote.spec`; §2.1's pre has it) and a floor at the epoch's start (`xhist_append_core`'s
+  floor obligation is `∀ τs D`, impossible for a segment's first `.promote` entry; it must read the epoch's `Es`
+  entry, item 4); and the histories need an epoch bound (`∀ x ∈ h, x.ep ≤ ε`, kept by the bump and every append), so
+  the bumped epoch has no entry. The exact form of the gap: after the loops, `lessorTimeMu`'s state at `ε+1` with
+  every live lease's final record and anchor (`leaseMeta`) ⊢ `lessorTimeMuT γl M c 1` (`c` the new `demotec`).
+  **Options:** (P1) thread §2.1's `Promote` pre and item 4's floor before the swap; (P2) an interim fourth arm,
+  `xvMono v ∧ pr ∧ entriesIn h ε = []` ("`Promote`'s entry not yet appended"), which `Promote` establishes (with the
+  epoch bound) and `Renew` leaves by appending the epoch's first `.renew` entry (growth, floor and seal are vacuous
+  for it), removed by item 4. Under (P2) `Expired`'s seal (item 3) cannot be minted for such a lease.
+  (3) `hv` (i), a `forever` record while primary: the tie's `forever` arm gets `¬ pr` at lock release; `Demote`'s
+  loop (which writes `forever` while primary) needs a loose form over the keys done (`wp_map_for_range`'s
+  `keys.take i`), and `Recover` §2.1's `epochEnded` (its spec and `Demote`'s post, §2.1, ledger entries; the server's
+  `applySnapshot` passes `Demote`'s `epochEnded` to `Recover`). Done this session: `lessorTimeMuT_fractional` (with
+  `xTtlTie_agree`, `primTie_fractional`), the swap's one prerequisite independent of the arms.
 - r6 (2026-12-08, step 4 session "s4lease, the seal freeze"): **the seal freeze; `Recover` never meets a primary
   lessor.** (a) §1.2's seals: a mint must hold a reader's share of `le.mu`, so that none appears while `Renew` holds
   the write lock between its re-check (`ls:484`) and its append. `LessorTimeNames.fz` is a ghost variable
