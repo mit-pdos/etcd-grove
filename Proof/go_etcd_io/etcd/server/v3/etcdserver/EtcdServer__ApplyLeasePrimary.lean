@@ -143,7 +143,7 @@ theorem EtcdServer.ApplyLeasePrimary.wp_proof
   subst Hll
   -- the server's backend contract (`srvBeHooked`): `d` is the environment's backend
   iunfold srvBeHooked at Hbh
-  icases Hbh with ⟨%B, %bh, %lgh, %gx, %HBp, -, -, -, #HBe⟩
+  icases Hbh with ⟨%B, %bh, %lgh, %gx, %HBp, -, -, -, #HBe, -⟩
   ihave %HdB : ⌜d = B⌝ $$ [Htie]
   · rw [HBp.1]; iunfold srvBkTie at Htie; iexact Htie
   subst HdB
