@@ -1502,7 +1502,7 @@ auth plan's E3k, `UberOn.lean`), every callee linked: over the server's store at
 theorem server_uber_kvl (s : Loc) (ua : GoInterface) (E : EtcdGrove.apply.AEnv GF)
     (L : List auth.AuthState → IProp GF) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗
-      srvUberBase s ua E (srvApi.srvChan γA lw) ∗ srvStoreLatest s E L ⊢
+      srvUberBase s ua E Ch ∗ srvStoreLatest s E L ⊢
       EtcdGrove.apply.uberKVL ua E Ch (.quota .backend) L :=
   srv_uberKVL apply_range_latest apply_delete_range_latest apply_put_latest apply_txn_latest
     apply_lease_revoke_latest s ua E L
@@ -1514,7 +1514,7 @@ field holds (at any backend's names `γc`) (until auth-lease S3c also the lessor
 theorem server_uber_kvl_on (s : Loc) (ua : GoInterface) (E : EtcdGrove.apply.AEnv GF)
     (γa : auth.AuthNames) (hM : E.authMode = .on γa) (γc : auth.AuthBkNames) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗
-      srvUberBase s ua E (srvApi.srvChan γA lw) ⊢
+      srvUberBase s ua E Ch ⊢
       ∃ stl : Loc, srvAuthStoreAddr s ↦□ auth.authIface stl ∗
         EtcdGrove.apply.uberKVL ua E Ch (.quota .backend) (auth.latestResC stl (.on γa) γc) :=
   srv_uberKVL_on apply_range_latest apply_delete_range_latest apply_put_latest apply_txn_latest
