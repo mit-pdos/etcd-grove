@@ -1,6 +1,6 @@
 ---
 upstream: none
-checked: 2026-11-30
+checked: 2026-12-08
 links:
 blocks-proof: yes
 ---
@@ -39,8 +39,9 @@ yes: it blocks `hNSC`'s crashed restart (not theorem A as stated). The restart's
 (`Proof/go_etcd_io/etcd/server/v3/etcdserver/OpenWalDefs.lean:165-182`) needs `□ (walTornI a.dir i -∗ False)`, and
 the only source of it is `walCleanI`, which a crash mints only for a WAL with the empty history (`H = []`). After a
 torn `Save`/`SaveSnapshot` of a non-empty history nothing gives it, and WT-1 ends in a `Logger.Panic`, which `Robust`
-does not allow. W1 exempts bytes 8-9 on purpose (`W1.lean:205`, landed: `W1Bytes`), and theorem A's crash filter
-`etcdCQ` does not take `SectorWhole`, so neither excludes the case. (H7's first start is unaffected: its `.first`
+does not allow. It is a tear the per-byte model of theorem A allows: `SectorWhole`, which would exclude it, is not
+assumed (theorem A's crash filter `etcdCQ` does not take it), and is known false on configuration C; W1 exempts
+bytes 8-9 on purpose (`W1.lean:205`, landed: `W1Bytes`). So nothing excludes the case. (H7's first start is unaffected: its `.first`
 phase writes no WAL, so its incarnation is clean, `walCleanI_not_torn`.)
 
 The restart path needs the case excluded. Route: `tornLaw`'s server half (owner etcd-grove-03), a Go test first; a

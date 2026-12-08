@@ -1305,9 +1305,11 @@ removed, ..., adequacy coverage" below.
 - **WT-1: a torn `Type` byte in a segment's last frame ⇒ `Logger.Panic` at restart; route open** (owner
   etcd-grove-03, the d6 crash track; coordinator-E's ruling #84 7505085606, 7505264193, 7505370795; etcd-grove-03
   7505349194; recorded by H7).
-  - The model admits the tear: W1 exempts bytes 8-9 on purpose (`W1Bytes`, `W1.lean:205`), and theorem A's crash
-    filter `etcdCQ` does not take `SectorWhole`. It was reproduced on configuration C as a `Logger.Panic` ("failed
-    to recover v3 backend from snapshot", exit 2: `notes/axiom-review/b4-walcrash/results.md:26,59`;
+  - It is a tear the per-byte model of theorem A allows: `SectorWhole`, which would exclude it, is not assumed (theorem
+    A's crash filter `etcdCQ` does not take it), and is known false on configuration C; W1 exempts bytes 8-9 on
+    purpose (`W1Bytes`, `W1.lean:205`). It was reproduced on configuration C with the byte set by hand
+    (`notes/axiom-review/b4-walcrash/results.md:26`) as a `Logger.Panic` ("failed to recover v3 backend from
+    snapshot", exit 2: `results.md:26,59`;
     `examples/osfs/semantics/doc.go:187-191`).
   - It blocks `hNSC`'s crashed restart, not theorem A as stated: `walFilesR` (`OpenWalDefs.lean:165-182`) needs
     `□ (walTornI a.dir i -∗ False)`, whose only source, `walCleanI`, exists only at `H = []`.

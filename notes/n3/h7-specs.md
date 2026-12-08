@@ -978,7 +978,8 @@ again in two cases:
      (`decoder.go:128-131`: no sector of the frame is all zeros).
    - **"unexpected block type 0"** (`unsaved.go:84`).
    - Both need a tear inside one sector: bytes 8-9 lie in one aligned 8-byte word, since frames are 8-byte aligned.
-     The file model allows it, and so does configuration C: `GooseLang/Ext/Fs/Assumptions.lean` records that one
+     It is a tear the per-byte model of theorem A allows (`SectorWhole`, which would exclude it, is not
+     assumed, and is known false on configuration C): `GooseLang/Ext/Fs/Assumptions.lean` records that one
      `pwrite` can reach disk torn mid-sector there (mechanisms A and B). Rev. 3's claim that sector-atomic disks
      never give it is dropped.
    - The record of the case is `nonissues/etcd-wal-torn-tail-mid-sector.md` (and, for the torn `Type` byte,
