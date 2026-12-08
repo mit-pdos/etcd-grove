@@ -182,6 +182,40 @@ theorem xhistInvs_mono_del (γl : GName) (Es : GMap Nat (Rat × Int × Int)) (H 
     ipureintro
     exact hPQ k h hne Hp)
 
+/-- (Lease stage B step 4, #90 r7 (P1); `notes/lease-stage-b.md` §2.2) **The epoch `ε`'s start, if the caller has
+it** (persistent): `none` says nothing, `some (τs, ms, D)` is `epochStart γl ε τs ms D`. What an append reads the
+epoch's floor at (`xhist_append_core`): a writer with no start (`Grant`, `Renew`) proves the floor at every start; a
+segment's first `.promote` entry (`Promote`) only at its epoch's own. -/
+def epochStartO (γl : GName) (ε : Nat) : Option (Rat × Int × Int) → IProp GF
+  | none => iprop(True)
+  | some S => epochStart γl ε S.1 S.2.1 S.2.2
+
+instance epochStartO_persistent (γl : GName) (ε : Nat) (oS : Option (Rat × Int × Int)) :
+    Persistent (epochStartO (GF := GF) γl ε oS) := by
+  cases oS <;> unfold epochStartO <;> infer_instance
+
+/-- The caller's start of `ε`, if any, is the time invariant's (`Es`). -/
+theorem epochStartO_agree (γl : GName) (γt : LessorTimeNames) (ε : Nat) (oS : Option (Rat × Int × Int))
+    (Es : GMap Nat (Rat × Int × Int)) :
+    lessorPinT (GF := GF) γl γt ∗ ghostMapAuth γt.es 1 Es ∗ epochStartO γl ε oS ⊢
+      ghostMapAuth γt.es 1 Es ∗
+        ⌜∀ (τs : Rat) (ms D : Int), Es.lookup ε = some (τs, ms, D) → oS = none ∨ oS = some (τs, ms, D)⌝ := by
+  iintro ⟨#Hp, Ha, #Ho⟩
+  cases oS with
+  | none =>
+    iframe Ha; ipureintro; intro _ _ _ _; exact .inl rfl
+  | some S =>
+    unfold epochStartO epochStart
+    icases Ho with ⟨%γt', #Hp', #He⟩
+    ihave %E := lessorPinT_agree γl γt γt' $$ [$Hp $Hp']
+    subst E
+    ihave %Hl := ghost_map_lookup $$ Ha He
+    iframe Ha
+    ipureintro
+    intro τs ms D h
+    rw [Hl] at h
+    exact .inr ((rfl : some S = some (S.1, S.2.1, S.2.2)).trans h)
+
 /-- **The append core** (of `lessorTimeMuT`'s writers, `LessorTimeTie.lean`): under the time invariant, with the
 half `H` of the histories' names' authority, the lease `id`'s history name `γh` and the other half of its authority,
 at `h1`, and `le.mu`'s half of the freeze at `f0`, the entry `x` is appended, and the freeze is lifted (`none`). What
@@ -190,23 +224,29 @@ the caller gives from `h1`'s own facts (`Hx`, which reads them and gives them ba
 entry's anchor, `keepAnchor`). A seal of `x`'s segment (only for an entry that is not a grant, ruling 2 of #90
 7522595641) is refuted: by the freeze (`f0 = some id`, `Renew`: `x` of the epoch of `h1`'s last entry, whose segment
 the frozen invariant keeps unsealed, `fzOk`), or, unfrozen, by the caller (`Hns`, from the seal: the last entry of
-`h1` in its epoch, the clock past it, `leasesNoExpiry` false). -/
+`h1` in its epoch, the clock past it, `leasesNoExpiry` false). (#90 r7 (P1)) The floor is asked at the epoch's start
+the invariant records (`Es`), read through the caller's `epochStartO γl x.ep oS`: with `oS = none` at every start
+(`Grant`, `Renew`), with `oS = some S` only at `S` (a segment's first `.promote` entry, which meets `S`'s floor and
+no other; until then `∀ τs D`, which such an entry cannot meet). -/
 theorem xhist_append_core (γl : GName) (γt : LessorTimeNames) (H : GMap w64 GName) (id : w64) (γh : GName)
     (h1 : List XEntry) (x : XEntry) (E : CoPset) (hE : ↑lessorTimeN ⊆ E) (hid : H.lookup id = some γh)
     (f0 : Option w64)
-    (hfz : f0 = none ∨ (f0 = some id ∧ (x.kind ≠ .grant → ∃ y, h1.getLast? = some y ∧ y.ep = x.ep))) :
+    (hfz : f0 = none ∨ (f0 = some id ∧ (x.kind ≠ .grant → ∃ y, h1.getLast? = some y ∧ y.ep = x.ep)))
+    (oS : Option (Rat × Int × Int)) :
     lessorRdInv (GF := GF) γl ∗ lessorPinT γl γt ∗ ghostMapAuth γt.xh (1 : Qp).half H ∗
       monoListAuthOwn γh (1 : Qp).half h1 ∗ dghostVar γt.fz (DFrac.own (1 : Qp).half) f0 ∗
+      epochStartO γl x.ep oS ∗
       (([∗list] y ∈ h1, ⌜entryOk y⌝ ∗ xAnchor y.a ∗ xPayload γl id y) -∗
         ([∗list] y ∈ h1, ⌜entryOk y⌝ ∗ xAnchor y.a ∗ xPayload γl id y) ∗ xAnchor x.a ∗ xPayload γl id x ∗
         ⌜entryOk x ∧ (x.kind ≠ .grant → ∀ y, lastInEpoch h1 x.ep = some y → y.E ≤ x.E) ∧
-          ∀ (τs : Rat) (D : Int), epochFloor h1 x.ep τs D → epochFloor (h1 ++ [x]) x.ep τs D⌝) ∗
+          ∀ (τs : Rat) (ms D : Int), (oS = none ∨ oS = some (τs, ms, D)) →
+            epochFloor h1 x.ep τs D → epochFloor (h1 ++ [x]) x.ep τs D⌝) ∗
       (⌜f0 = none⌝ -∗ ∀ sx : XEntry, ⌜x.kind ≠ .grant⌝ -∗ ⌜lastInEpoch h1 x.ep = some sx⌝ -∗
         ⌜¬ leasesNoExpiry⌝ -∗ xClockPast sx.m -∗ False) ⊢
       |={E}=> ghostMapAuth γt.xh (1 : Qp).half H ∗ monoListAuthOwn γh (1 : Qp).half (h1 ++ [x]) ∗
         monoListLbOwn γh (h1 ++ [x]) ∗ dghostVar γt.fz (DFrac.own (1 : Qp).half) (none : Option w64) := by
   unfold lessorRdInv
-  iintro ⟨⟨%γr, #HpR, -, -, #Hti⟩, #Hp, Hxh, Hm, Hfz, Hx, Hns⟩
+  iintro ⟨⟨%γr, #HpR, -, -, #Hti⟩, #Hp, Hxh, Hm, Hfz, #HoS, Hx, Hns⟩
   ihave %Eγ := lessorPinR_T γl γr γt $$ [$HpR $Hp]
   subst Eγ
   iinv Hti with Hb Hclose
@@ -218,6 +258,7 @@ theorem xhist_append_core (γl : GName) (γt : LessorTimeNames) (H : GMap w64 GN
   subst EH
   ihave %Ef := dghostVar_agree (GF := GF) (lrnTime γr).fz f0 _ f _ $$ Hfz Hfz'
   subst Ef
+  icases epochStartO_agree γl (lrnTime γr) x.ep oS Es $$ [$Hp $Hes $HoS] with ⟨Hes, %HoSE⟩
   ihave Hbs := (BigSepM.bigSepM_later (PROP := IProp GF)).1 $$ Hbs
   icases (BigSepM.bigSepM_delete hid).1 $$ Hbs with ⟨Hb, Hbs⟩
   icases Hb with ⟨%h, >Hi, Hok, >%Hslf⟩
@@ -281,7 +322,7 @@ theorem xhist_append_core (γl : GName) (γt : LessorTimeNames) (H : GMap w64 GN
         · ipureintro
           refine ⟨epochMono_snoc h1 x Hmono hgrow, fun ε' τs ms D hEs => ?_⟩
           by_cases hε : x.ep = ε'
-          · subst hε; exact hfloor τs D (Hfl x.ep τs ms D hEs)
+          · subst hε; exact hfloor τs ms D (HoSE τs ms D hEs) (Hfl x.ep τs ms D hEs)
           · exact epochFloor_snoc h1 x ε' τs D (Hfl ε' τs ms D hEs) (fun h' => absurd h' hε)
         iapply (BigSepL.bigSepL_snoc (PROP := IProp GF)).2
         iframe Hl

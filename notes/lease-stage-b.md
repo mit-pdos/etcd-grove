@@ -15,6 +15,22 @@ closes the `KV-DEP: §10` `sorry` of `EtcdServer.revokeExpiredLease.wp_proof` wi
 without an interim axiom. `renewMint.law` becomes a lemma that `leaseRenewAsPrimary.wp_proof` proves.
 
 **Revisions.**
+- r8 (2026-12-08, step 4 session "s4lease, (P1)"; coordinator-E #84 7532176176: **(P1) confirmed, (P2) rejected**;
+  Q1 yes: the tie is `xS3 → xTie …` with `xS3` the very definition `Remaining.spec`'s hypothesis uses, moved to a
+  defs module and `Remaining.spec` restated over it, ledger lines before the mints' posts change; Q3 yes: `Recover.spec`
+  takes `epochEnded` (threaded from `applySnapshot` after `leaseDemote`) and `Demote`'s post gives every record
+  `forever` and the epoch ended, both in place, ledger first). Done under (P1): `Promote.spec` takes the `.promote`
+  entries' payload `□ (∀ id, Wp γl id (ε + 1))` (§2.1, stated of every id while the server's `Wp` is trivial; ledger);
+  `xhist_append_core`'s floor obligation reads the epoch's start (`epochStartO γl x.ep oS`, agreed with the time
+  invariant's `Es`: a `.promote` entry meets only its own epoch's start's floor; `Grant`/`Renew` pass `none`); the
+  floor's arithmetic for `Promote`'s entries (`LessorTime.lean`: `promote_sat_ge`, `promote_entry_floor`,
+  `promoteDelayZ_bounds`, the window invariant `pileWin` with `pile_floor`, `pile_next`, `pileWin_count`, `pile_gap`).
+  **`Recover` is not a segment start** (recorded at the coordinator's request; r6 (b)): the fork calls `Recover` only
+  at `server.go:1126` (`applySnapshot`), right after `s.leaseDemote()` (`:1124`, lease-fix7's comment `:1116-1123`), on
+  the apply goroutine (`applyAll` → `applySnapshot`), which is the only promoter (`ApplyLeasePrimary` →
+  `leasePromote`, `lease_primary.go:99`); `newLessor`'s `initAndRecover` runs before any promotion. So a `Recover`
+  never meets a primary lessor, `Recover.spec`'s `epochEnded` gives `dc = nil`, and no `.recover` entry or segment
+  start is needed (one would break L1 for promoted leases: its first entry is only `≥ τ_now + t/(1+ρ)`).
 - r7 (2026-12-08, step 4 session "s4lease, the swap", **a proposal, for review**): **the swap of `lessorTimeMuT`
   into `lessorMu` cannot carry a named hypothesis.** `lessorMu` is the write lock's invariant: every method's
   `wp_proof` restores it, so a hypothesis of `Promote`'s or `Renew`'s tie step (`hPromoteTie`, `hv`'s case (ii))

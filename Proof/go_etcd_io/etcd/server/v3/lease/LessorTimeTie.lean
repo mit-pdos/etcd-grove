@@ -865,9 +865,11 @@ theorem lessorTimeMuT_grant (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (id :
     with ⟨Hb, Hhs⟩
   iunfold xhistMu at Hb
   icases Hb with ⟨-, %h1, Hm, -⟩
-  imod (xhist_append_core γl γt H id γh h1 (grantEntry ε (a.mono, a.τ) m (sint.Z tw)) E hE hid none (Or.inl rfl))
+  imod (xhist_append_core γl γt H id γh h1 (grantEntry ε (a.mono, a.τ) m (sint.Z tw)) E hE hid none (Or.inl rfl) none)
     $$ [$Hri $Hp $Hxh $Hm $Hfz] with ⟨Hxh, Hm, #Hlb, Hfz⟩
-  · isplitl []
+  · isplitr
+    · simp only [epochStartO]; itrivial
+    isplitl []
     · iintro Hl
       isplitl [Hl]
       · iexact Hl
@@ -875,7 +877,9 @@ theorem lessorTimeMuT_grant (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (id :
       · iexact Hax
       isplitr
       · rw [xPayload_grant γl id (grantEntry ε (a.mono, a.τ) m (sint.Z tw)) rfl]; iexact Hwg
-      ipureintro; exact grant_ok h1 ε (a.mono, a.τ) m (sint.Z tw)
+      ipureintro
+      have g := grant_ok h1 ε (a.mono, a.τ) m (sint.Z tw)
+      exact ⟨g.1, g.2.1, fun τs _ D _ => g.2.2 τs D⟩
     iintro %_ %sx %hk
     exact (hk rfl).elim
   imod (ghost_map_insert (GF := GF) (γ := γt.xe) id w hX) $$ HX with ⟨HX, Hx⟩
@@ -1124,9 +1128,11 @@ theorem lessorTimeMuT_renew (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (id :
   · exact absurd hv hnm
   -- `y`: the history's last entry, of `ε`, at `v`'s monotonic value, with the lease's TTL
   imod (xhist_append_core γl γt H id γh h1 (renewEntry ε y (a.mono, a.τ) m (sint.Z tw)) E hE hid (some id)
-      (Or.inr ⟨rfl, fun _ => ⟨y, hy, hyep⟩⟩))
+      (Or.inr ⟨rfl, fun _ => ⟨y, hy, hyep⟩⟩) none)
     $$ [$Hri $Hp $Hxh $Hm $Hfz] with ⟨Hxh, Hm, #Hlb, Hfz⟩
-  · isplitl []
+  · isplitr
+    · simp only [epochStartO]; itrivial
+    isplitl []
     · iintro Hl
       icases (BigSepL.bigSepL_mem_acc (Φ := fun y => iprop(⌜entryOk y⌝ ∗ xAnchor (GF := GF) y.a ∗
           xPayload γl id y)) (List.mem_of_getLast? hy)) $$ Hl with ⟨⟨%hyE, #Hya, #Hyp⟩, Hacc⟩
@@ -1144,7 +1150,8 @@ theorem lessorTimeMuT_renew (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (id :
       isplitr
       · rw [xPayload_renew γl id (renewEntry ε y (a.mono, a.τ) m (sint.Z tw)) rfl]; itrivial
       ipureintro
-      exact renew_ok hy hyep hyt hyE (by omega)
+      have g := renew_ok (a := (a.mono, a.τ)) (m := m) (t := sint.Z tw) hy hyep hyt hyE (by omega)
+      exact ⟨g.1, g.2.1, fun τs _ D _ => g.2.2 τs D⟩
     iintro %hf
     cases hf
   imod (ghost_map_update (GF := GF) (γ := γt.xe) w) $$ HX Hx with ⟨HX, Hx⟩

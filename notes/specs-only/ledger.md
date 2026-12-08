@@ -29119,3 +29119,22 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   stay at `10^9` (Upamanyu's ruling): a configured TTL in (946080000, 10⁹] is clamped by `clampTTL`.
 - **Decision.** Coded at the pin bump on the coordinator's instruction (#90). No statement of a top-level result
   changes text; `etcd_robust`'s programs and their specs do.
+
+## 2026-12-08: `lessor.Promote.spec` takes the `.promote` entries' payload `□ (∀ id, Wp γl id (ε + 1))` (lease-timing, #90 r7 option (P1), coordinator-E #84 7532176176)
+
+- **Spec.** `lease.lessor.Promote.spec` (`Spec/go_etcd_io/etcd/server/v3/lease/lessor__Promote.lean`).
+- **Defect.** Stage B's `Promote` appends one `.promote` entry per lease of its map, at the new epoch `ε + 1`, before
+  it releases the lock (`notes/lease-stage-b.md` §2.1, §5's `Promote` rows); the time invariant keeps each entry's
+  payload (`xPayload`: `Wp γl id x.ep` for a `.promote` entry). The spec took no payload, so the append (r7's
+  `hPromoteTie`) could not be made.
+- **Evidence.** `notes/lease-stage-b.md` r7 (2), §2.1 (`Promote`'s pre: `[∗list] id ∈ L, □ lessorWp γl id n`).
+- **Change (as made).** pre `… ∗ ⌜receiptBound GF ≤ 2 ^ 62⌝` → `… ∗ ⌜receiptBound GF ≤ 2 ^ 62⌝ ∗ □ (∀ id : w64,
+  lessorWp γl id (ε + 1))`. Stated of every id: the server's `Wp` is trivial (`srvWPins`, ruling 1), and the lessor's
+  live list is not available to `leasePromote` (§2.1's `leaseLiveList γl L` does not exist yet). §2.1's form
+  (`leaseLiveList γl L ∗ [∗list] id ∈ L, □ Wp γl id n`) replaces it when the server's `Wp` gets content (a later
+  entry). The one caller, `lessorOk_of_lessorInv` (`etcdserver/LessorOk.lean`), derives it from `lessorEpoch`'s pins
+  (`srvWPins_wp`, as `srvWPins_wg`); `lessorOk`'s `Promote` triple is unchanged. The proof takes it and does not use
+  it yet (the append is the swap's, r7).
+- **Axioms.** No axiom's statement text changes; `Promote.spec`'s does, so the deep fingerprints that reach it move
+  (M6's packet).
+- **Decision.** Coordinator-E #84 7532176176: (P1), in place.

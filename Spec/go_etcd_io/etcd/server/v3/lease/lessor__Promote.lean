@@ -53,12 +53,16 @@ threads, and `receiptBound GF ≤ 2^62` (the sort takes at most `2^62` elements;
 smaller than the receipts' bound). Until then the axiom took neither.
 (Lease stage B, #90 ruling 1 (a), ledger 2026-12-08) It takes the apply thread's half of the lessor's epoch
 (`epochHalf γl ε`) and gives it back at `ε + 1`: a promotion starts a fresh epoch (`lessorTimeMu_bump`, under the
-write lock), in which its `.promote` history entries go. Ghost state only. -/
+write lock), in which its `.promote` history entries go. Ghost state only.
+(Lease stage B step 4, #90 r7 option (P1), coordinator-E #84 7532176176, ledger 2026-12-08) And the payload of
+those entries (`notes/lease-stage-b.md` §2.1): `Wp γl id (ε + 1)` of every lease it extends, persistent. Stated of
+every id (`∀ id`), as the server's `Wp` is trivial (`srvWPins`); §2.1's live-list form (`leaseLiveList γl L ∗
+[∗list] id ∈ L, □ Wp γl id n`) replaces it when the server's `Wp` gets content. -/
 abbrev lease.lessor.Promote.spec : Prop :=
   ∀ (lp : Loc) (γl : GName) (d : _root_.Perennial.time.Duration) (ε : Nat),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease ∗ lessorInv lp γl ∗
       lessorCfg lp ∗ levelTok lessorLvl ∗ epochHalf γl ε ∗ ⌜threadBound GF ≤ 2 ^ 30 - 1⌝ ∗
-      ⌜receiptBound GF ≤ 2 ^ 62⌝ }}
+      ⌜receiptBound GF ≤ 2 ^ 62⌝ ∗ □ (∀ id : w64, lessorWp γl id (ε + 1)) }}
     (App (Val (lp @!! go.GoType.PointerType lessor.ty @!! go!"Promote")) (Val #d))
   {{ RET #(); levelTok lessorLvl ∗ epochHalf γl (ε + 1) }}
 

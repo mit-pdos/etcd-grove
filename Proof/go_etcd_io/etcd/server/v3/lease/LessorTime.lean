@@ -490,6 +490,165 @@ theorem renewNoWrap {ext mono s ttl : w64} (heq : ext = mono - s + W64 (ttlDurat
   rw [hw]
   word
 
+/-! ### `Promote`'s entries meet the floor (#90 r7 (P1), `notes/lease-stage-b.md` §2.2) -/
+
+/-- **`addDurationSat`'s three outcomes**: saturated at `MaxInt64`, exact, or clamped at `MinInt64`. -/
+theorem addDurationSatZ_cases (a b : Int) :
+    (addDurationSatZ a b = maxI64 ∧ (a = maxI64 ∨ b = maxI64 ∨ maxI64 ≤ a + b)) ∨
+    (addDurationSatZ a b = a + b ∧ minI64 ≤ a + b ∧ a + b ≤ maxI64) ∨
+    (addDurationSatZ a b = minI64 ∧ a + b < minI64) := by
+  unfold addDurationSatZ clampI64
+  by_cases h : a = maxI64 ∨ b = maxI64
+  · rw [if_pos h]; exact .inl ⟨rfl, by omega⟩
+  · rw [if_neg h]; simp only [maxI64, minI64] at *; omega
+
+/-- **The saturated refresh is not below the floor** (lease-fix10, `notes/lease-fix10-int-delay.md`): a lease refreshed
+at the reading `t` by `addDurationSat(delay, D)` (`Promote`'s pile-up, `ls:589`), the refresh adding the TTL's
+`TT = ttlDuration(ttl)` saturated (`addDurationSatZ`, `Lease.refresh.spec`), with `delay` either saturated
+(`promoteDelay`'s `math.MaxInt64`) or at least `s − t` (`pile_floor_case1`/`_case2`: the window's floor), reaches at
+least `s + D + TT`, as integers. Its premise `D + TT ≤ MaxInt64` is the first loop's refresh not saturating.
+Saturation only makes the expiry later (`addDurationSatZ_cases`: saturated, exact, or clamped below, which the floor
+excludes). -/
+theorem promote_sat_ge {s t delay D TT : Int} (hD : 0 ≤ D) (hT : 0 ≤ TT) (hDT : D + TT ≤ maxI64)
+    (hst : s ≤ t) (hd : delay = maxI64 ∨ s ≤ t + delay) :
+    s + D + TT ≤ t + addDurationSatZ (addDurationSatZ delay D) TT := by
+  have h1 := addDurationSatZ_cases delay D
+  generalize addDurationSatZ delay D = x at h1 ⊢
+  have h2 := addDurationSatZ_cases x TT
+  generalize addDurationSatZ x TT = y at h2 ⊢
+  simp only [maxI64, minI64] at *
+  omega
+
+/-- `Promote`'s first loop (`refresh(extend)`, `ls:552`) is the pile-up's form at `delay = 0`. -/
+theorem addDurationSatZ_zero_left {D : Int} (hD : 0 ≤ D) (hDm : D ≤ maxI64) :
+    addDurationSatZ (addDurationSatZ 0 D) = addDurationSatZ D := by
+  have : addDurationSatZ 0 D = D := by
+    have h1 := addDurationSatZ_cases 0 D
+    simp only [maxI64, minI64] at *
+    omega
+  rw [this]
+
+/-- **A `.promote` entry meets L1's floor** (`floorOk`, `notes/lease-stage-b.md` §2.2; the real-time form by
+`reachBound_floor`): its anchor `x.a` (the refresh's reading) within the drift bound of the epoch's start `s`
+(`epochStart`'s `(ms, τs)`), its bound its anchor's (`entryOk`), its monotonic value the anchor's plus the refresh's
+saturated sum (`Lease.refresh.spec`: `ext' + s = mono + addDurationSatZ d (ttlDuration ttl)`, with `d =
+addDurationSat(delay, D)`; the first loop: `addDurationSatZ_zero_left`), `D ≥ 0`, the TTL non-negative, the premise
+`D + ttl·10^9 ≤ MaxInt64` (so `ttlDuration ttl = ttl·10^9`), the readings ordered, and `delay`
+saturated or at least `s − t` (the window's floor, `pile_floor_case1`/`_case2`). The readings need no bound:
+saturation only makes the expiry later. -/
+theorem promote_entry_floor {s : w64 × Nat} {D delay : Int} {x : XEntry}
+    (hd : driftOk s x.a) (hok : entryOk x)
+    (hm : x.m = sint.Z x.a.1 + addDurationSatZ (addDurationSatZ delay D) (ttlDurationZ x.t))
+    (hD : 0 ≤ D) (ht0 : 0 ≤ x.t) (hDT : D + x.t * 1000000000 ≤ maxI64)
+    (hst : sint.Z s.1 ≤ sint.Z x.a.1) (hdel : delay = maxI64 ∨ sint.Z s.1 ≤ sint.Z x.a.1 + delay) :
+    floorOk (s.2 : Rat) D x := by
+  have hTT : ttlDurationZ x.t = x.t * 1000000000 := by
+    simp only [ttlDurationZ, clampI64, maxI64, minI64] at *
+    omega
+  have hge := promote_sat_ge (s := sint.Z s.1) (t := sint.Z x.a.1) (delay := delay) (D := D)
+    (TT := x.t * 1000000000) hD (by omega) hDT hst hdel
+  rw [hTT] at hm
+  unfold floorOk
+  rw [hok]
+  have := reachBound_floor (D := D) (T := x.t * 1000000000) (x := x.m) hd (by rw [hm]; omega)
+  exact this
+
+/-- **The premise `D + ttl·10^9 ≤ MaxInt64` from fix12's cap**: a TTL at most `MaxLeaseTTL` (946080000 s) and `D` at
+most `MaxInt64 − 946080000·10^9` (about 8.28·10^18 ns, 262 years; etcd-dist's `LeasePromoteExtension = 0` gives the
+default `D = 10^9`, `config.leaseD`). -/
+theorem promote_DT_cap {D t : Int} (hD : D ≤ 9223372036854775807 - 946080000 * 1000000000)
+    (ht : t ≤ 946080000) : D + t * 1000000000 ≤ maxI64 := by
+  unfold maxI64; omega
+
+/-! ### `Promote`'s pile-up window (the loop invariant's arithmetic; #90 r7 (P1), §2.2) -/
+
+/-- Truncated division by a positive divisor is the floor or one above it. -/
+theorem tdiv_bounds_pos (N t : Int) (ht : 0 < t) : N / t ≤ N.tdiv t ∧ N.tdiv t ≤ N / t + 1 := by
+  rw [Int.tdiv_eq_ediv, Int.sign_eq_one_of_pos ht]
+  split <;> omega
+
+theorem sub_mul_ediv_pos (a g t : Int) (ht : 0 < t) : (a - g * t) / t = a / t - g := by
+  rw [Int.sub_eq_add_neg, ← Int.neg_mul, Int.add_mul_ediv_right _ _ (by omega)]; omega
+
+/-- **`promoteDelay`'s two-sided bound** (B1 = (c), `notes/lease-fix10-int-delay.md`; `lo = 0`, `hi = 1` of
+`pile_floor_case1`/`_case2`): saturated by the rate (`e / t` past `MaxInt64 / 10^9`, 6.9·10^12 leases at the default
+rate), or at most `A − g + 1` (`A = ⌊10^9·e/t⌋`) and either clamped at `MaxInt64` or at least `A − g`. -/
+theorem promoteDelayZ_bounds (e t g : Int) (ht : 1 ≤ t) :
+    (maxI64 / 1000000000 < e / t ∧ promoteDelayZ e t g = maxI64) ∨
+    (e / t ≤ maxI64 / 1000000000 ∧ promoteDelayZ e t g ≤ 1000000000 * e / t - g + 1 ∧
+      (promoteDelayZ e t g = maxI64 ∨ 1000000000 * e / t - g ≤ promoteDelayZ e t g)) := by
+  unfold promoteDelayZ
+  by_cases h : e / t > maxI64 / 1000000000
+  · rw [if_pos h]; exact .inl ⟨h, rfl⟩
+  · rw [if_neg h]
+    refine .inr ⟨by omega, ?_⟩
+    have hb := tdiv_bounds_pos (1000000000 * e - g * t) t (by omega)
+    rw [sub_mul_ediv_pos _ _ _ (by omega)] at hb
+    omega
+
+/-- `rate_ge` over `Int`: a window past its target has a rate term of at least a second. -/
+theorem rate_ge_Z {k t : Int} (ht : 1 ≤ t) (hk : t ≤ k) : 1000000000 ≤ 1000000000 * k / t :=
+  Int.le_ediv_of_mul_le (by omega) (Int.mul_le_mul_of_nonneg_left hk (by omega))
+
+/-- `rate_step` over `Int`: one more lease adds at least a nanosecond (`t ≤ 10^9`). -/
+theorem rate_step_Z {k t : Int} (ht : 1 ≤ t) (hts : t ≤ 1000000000) :
+    1000000000 * k / t + 1 ≤ 1000000000 * (k + 1) / t := by
+  have h1 : 1000000000 * k / t + 1 = (1000000000 * k + 1 * t) / t := by
+    rw [Int.add_mul_ediv_right _ _ (by omega)]
+  rw [h1]
+  exact Int.ediv_le_ediv (by omega) (by omega)
+
+theorem rate_mono_Z {k k' t : Int} (ht : 1 ≤ t) (hk : k ≤ k') :
+    1000000000 * k / t ≤ 1000000000 * k' / t :=
+  Int.ediv_le_ediv (by omega) (by omega)
+
+/-- **The pile-up window's invariant** (`Promote`'s second loop, `ls:573-593`; `notes/sort-gapless.md` §1), at the
+epoch start's reading `s` and a clock reading `τ` already taken: the window `[bw, nw]` is a fresh one (`nw ≤ bw + 1s`),
+or set by the previous piled lease `p` (`nw = bw + delay_p`, at most `A(ex) + 1 − (s − τ)`, `p`'s gap at least `s −
+τ`, `pile_gap`), or the count is past saturation (every later delay of the window is `MaxInt64`). -/
+def pileWin (s τ bw nw ex tgt : Int) : Prop :=
+  nw ≤ bw + 1000000000 ∨ nw - bw ≤ 1000000000 * ex / tgt + 1 - (s - τ) ∨ maxI64 / 1000000000 < ex / tgt
+
+/-- **A piled lease's delay meets the floor** (the window's case 1 and case 2 at once, `pile_floor_case1`/`_case2`):
+a lease of the window (`rem ≤ nw`) past its target (`tgt ≤ ex + 1`), refreshed at `t` after the window's reading
+`τ`, gets a delay that is saturated or at least `s − t`: `promote_entry_floor`'s `hdel`. -/
+theorem pile_floor {s τ t bw nw ex tgt rem : Int}
+    (htg : 1 ≤ tgt) (htgS : tgt ≤ 1000000000) (hpile : tgt ≤ ex + 1)
+    (hw : pileWin s τ bw nw ex tgt) (hrem : rem ≤ nw) (hτt : τ ≤ t) (hst : s ≤ t) :
+    promoteDelayZ (ex + 1) tgt (rem - bw) = maxI64 ∨ s ≤ t + promoteDelayZ (ex + 1) tgt (rem - bw) := by
+  have hge := rate_ge_Z htg hpile
+  have hst' := rate_step_Z (k := ex) htg htgS
+  have hm : ex / tgt ≤ (ex + 1) / tgt := Int.ediv_le_ediv (by omega) (by omega)
+  rcases promoteDelayZ_bounds (ex + 1) tgt (rem - bw) htg with ⟨-, h⟩ | ⟨hn, -, h | h⟩
+  · exact .inl h
+  · exact .inl h
+  · right
+    unfold pileWin at hw
+    omega
+
+/-- After a piled lease `l` (its gap at least `s − τ_l`, `pile_gap`), the window is `l`'s (`nextWindow = baseWindow +
+delay`, `ls:588`), at `l`'s reading. -/
+theorem pile_next {s τl bw ex tgt rem : Int} (htg : 1 ≤ tgt)
+    (hgap : s - τl ≤ rem - bw) :
+    pileWin s τl bw (bw + promoteDelayZ (ex + 1) tgt (rem - bw)) (ex + 1) tgt := by
+  rcases promoteDelayZ_bounds (ex + 1) tgt (rem - bw) htg with ⟨h, -⟩ | ⟨-, h, -⟩
+  · exact .inr (.inr h)
+  · exact .inr (.inl (by omega))
+
+/-- A lease within the window's target keeps the invariant (at a later reading). -/
+theorem pileWin_count {s τ τ' bw nw ex tgt : Int} (htg : 1 ≤ tgt) (hτ : τ ≤ τ')
+    (hw : pileWin s τ bw nw ex tgt) : pileWin s τ' bw nw (ex + 1) tgt := by
+  have hm := rate_mono_Z (k := ex) (k' := ex + 1) htg (by omega)
+  have hm' : ex / tgt ≤ (ex + 1) / tgt := Int.ediv_le_ediv (by omega) (by omega)
+  unfold pileWin at *
+  omega
+
+/-- **A lease's gap to the base** (`remaining − baseWindow`, the base `b` before `l` in the sort's order): with
+`Remaining`'s values `rem_x = e_x − τ_x`, the sort's near-order (`e_b ≤ e_l + (T1 − T0)`, `wp_gapLess`), the base
+read after the sort (`T1 ≤ τ_b`) and the sort after the epoch start (`s ≤ T0`), at least `s − τ_l`. -/
+theorem pile_gap {s T0 T1 τb τl eb el : Int} (hnear : eb ≤ el + (T1 - T0)) (hT1 : T1 ≤ τb) (hs : s ≤ T0) :
+    s - τl ≤ (el - τl) - (eb - τb) := by omega
+
 /-! ### `Promote`'s pile-up rate term (B1 = (c), the integer form) -/
 
 /-- **The split form of the rate term** (review 7511526405, Q4: `Duration(k/target)*Second +
