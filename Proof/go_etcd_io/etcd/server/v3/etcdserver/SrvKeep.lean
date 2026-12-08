@@ -252,6 +252,12 @@ structure SrvKN (GF : BundledGFunctors) where
   /-- (hF0e, T3) one-shot: the first start's backend holds an image in both of its data (shot after
   `restoreAlarms`' commit, before `NewServer` returns); a restart's allocation makes it shot -/
   γi : GName
+  /-- (d6 (C), 2026-12-08; coordinator-E #84 7518699000) the stored index's floor: the payload `srvKB` holds its lower
+  bounds at both data; its authority is the batch lock's (`metaTMR`'s `Q`, 4a′) -/
+  γq : GName
+  /-- (d6 (C)) the persisted-index floor `pf` (the lease's `pf_m`, `notes/lease-stage-b.md`): its authority is the
+  payload's (`srvKB`, at most both data's index), raised at each sync (`srvOutK`) -/
+  γpf : GName
 
 end kn
 
