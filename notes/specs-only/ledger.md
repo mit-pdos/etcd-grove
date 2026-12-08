@@ -181,6 +181,264 @@ client-visible ghost state, a trust-boundary spec) says so in **Decision** and w
     below an old primary's renewal promise (`now_old + TTL`), and the bound fails. **If lease checkpoints are ever
     enabled, this bound, and with it (iii), must be revisited.**
   - Still open: (a)'s placement question (a callee law from the Link, or carried with the proposal).
+- **Revision 2 2026-12-08 (reviews 7505116616, points 1-4, and 7505636660, the table; fixes OK'd in 7505636660,
+  7505970979, 7506250191).** Supersedes revision 1 above where they differ: the promise is minted at the
+  acknowledgement, (ii) rests on one lemma over every writer of `expiry`, (iii) on a per-promotion invariant, and the
+  law gets its separation-logic form. Go line numbers are at the fork's `lease-fix9/2026-12-08` (`84bbc6b`), which the
+  verification is to pin.
+  - **The table is the closure argument.** Writing it row by row found five races in our fork's lease fix, each
+    shown by a Go test that fails before its fix and passes after it, each fixed with coordinator-E's OK and written
+    up in a note beside `lease-fix5-race.md`:
+    - `lease-fix5` (`a854f53`): `revokeExpiredLease` read the expiry outside `le.mu`;
+    - `lease-fix6` (`ba17ead`): a restore loaded the claim after `Recover`;
+    - `lease-fix7` (`a78cf07`): a restore under the member's own claim kept the lessor primary;
+    - `lease-fix8` (`9761295`): a claim replayed after a crash promoted the member a second time;
+    - `lease-fix9` (`84bbc6b`): a `Demote` between `Renew`'s two sections dropped `Promote`'s extension.
+
+    Every row below is closed with a citation, and none is open. **Any later change to `lease_primary.go` or
+    `lessor.go` (or `lease.go`) re-runs the table row by row**: a row whose citation moved or whose argument changed
+    is re-checked against the new code before anything is built on it.
+  - **The ack-minting rule.** A renewal's promise `(e, X)` of L is minted when `waitLeaseAckWindow(ctx, claim)`
+    returns nil (`lease_primary.go:235-236`), called from `leaseRenewAsPrimary` (`:270`), with:
+    - `X = promiseUntil τ0 t` (`LeaseValidUntil.lean:32`), where τ0 is the client's send time and t the TTL `Renew`
+      returned;
+    - the tag `e` = the lessor's promotion epoch read by `Renew`'s refresh (`lessor.go:483`) under `le.mu`.
+
+    No promise is minted at the refresh: a refreshed but unacknowledged renewal promises nobody anything (review
+    7505116616, point 2's ruling). A grant's promise is unchanged from revision 1 (`grantPromise.law`): it is minted at
+    the grant's apply, tagged `kvClaim γk P_grant`. A `TimeToLive` answer mints no promise: the client laws that mint
+    are `grantPromise.law` and `keepAliveOnce.law` (`ClientLaws.lean:88`, `:126`).
+
+    What the acknowledgement adds to the refresh:
+    - `:256` and `:228` both read `claim`. Each claim is stored in `leaseClaimMine` at most once across all boots (the
+      monotonicity row). So no store to `leaseClaimMine` falls between the two reads: no `leaseDemote` (store of 0 at
+      `:143`), and no completed `leasePromote` (store at `:132`).
+    - `conf.claim == claim` and `time.Since(conf.at) ≤ δ` (`:235`). `conf` was stored by `confirmLeaseClaim`
+      (`:195-204`) after a linearizable read that found `claim` the latest applied claim (`:197`). So every later
+      claim commits after `conf.at`. This is (iii)'s handover premise.
+  - **The promotion epoch** is a ghost value of the lessor, set by `Promote(n)` (`lessor.go:521-573`) to the claim
+    number n that `leasePromote(n)` (`lease_primary.go:129-135`) passes in as a ghost argument, in the same `le.mu`
+    section that makes `demotec` a new channel (`lessor.go:525`). `Demote` (`:575-591`) leaves the epoch and sets
+    `demotec = nil` (`:587-590`). So `demotec` names the epoch: a non-nil `demotec` belongs to exactly one
+    `Promote`.
+  - **The witness.** For a promise minted from a refresh R with epoch e, let `P_R` be the member's applied prefix
+    whose entries' effects on the lessor precede R in `le.mu` order, leaving out a trailing claim entry still being
+    applied. The apply thread is inside at most one entry, and a claim entry acts on the lessor only through its
+    `Promote` or `Demote`. Then:
+    - **`kvClaim γk P_R = e`.** `Renew`'s second section refreshes only if `le.demotec` is still the channel its
+      first section captured (`lessor.go:409`, `:454-457`, `lease-fix9`), and the first section saw it non-nil
+      (`:403`). That channel is `Promote(e)`'s, so no `Promote` or `Demote` ran between `Promote(e)` and R. A claim
+      applied after `Promote(e)` acts on the lessor only by a `Demote` (another member's claim, `lease_primary.go:101`)
+      or a `Promote` (its own, `:99`). So every claim entry after e in `P_R`'s order is the trailing one, which is
+      left out. And e's own entry is in `P_R`: it set `leaseClaimLatest` (`:88`) before `Promote(e)`.
+    - **`L ∈ (kvLeases γk P_R).ids`.** L is in `leaseMap` at R (`lessor.go:459-463`, under the lock). The map holds the
+      live leases of `P_R`: `Grant` adds (`:316`), `Revoke` deletes (`:360`), `Recover` replaces (`:647`), all on the
+      apply thread.
+    - **`P_R` is a committed prefix**, applied, so `monoListLbOwn γk.rlog P_R` holds, the bound `kvRevLbZ` uses
+      (`InvRequest.lean:1854-1855`).
+
+    No "L stays in the map from t1 to t2" fact is needed: the prefix is read at the refresh itself.
+  - **The Demote/`Promote(c5)`/Demote case** (review 7505116616, point 3): `Renew` passes its first section
+    (`lessor.go:402-419`) under epoch e1 and captures `demotec`. Then `Demote`, `Promote(c5)` and `Demote` run between
+    `:419` and `:447`. At `:454`, `le.demotec` is nil (or a later `Promote`'s channel), not the captured one, so `Renew`
+    returns `ErrNotPrimary` with no refresh. Independently, the acknowledgement fails: the first `Demote`'s store of 0
+    (`lease_primary.go:143`) falls between `:256` and `:228`. Its `Demote` is after `:419`, so its critical section
+    under `leasePrimaryMu` is after any `leasePromote` whose store `:256` read. Nothing is minted.
+  - **The law, final text.** `promiseClaim.law γk : Prop` (an `abbrev`, defs tier):
+    `⊢ □ ∀ L c' X, validUntilUnderK γk L c' X -∗ ∃ P, monoListLbOwn γk.rlog P ∗ ⌜kvClaim γk P = c' ∧ L ∈ (kvLeases γk P).ids⌝`.
+    - **Names.** `kvClaim` (`InvRequest.lean:388`), `kvLeases` (`:411`), `LeaseTable.ids` (`KVModelDefs.lean:317`)
+      and `monoListLbOwn γk.rlog` (`:1855`) exist. **`validUntilUnderK` is new**, to be defined with the claim-tagged
+      `γk.lp` lists of the design above (`validUntilUnderK γk id c X := ∃ γl ps, id ↪[γk.lp]□ γl ∗ monoListLbOwn γl ps
+      ∗ ⌜(c, X) ∈ ps⌝`), with `validUntilK` (`:1373`) restated as `∃ c, validUntilUnderK`.
+    - **Witnesses.** For a renewal, P is `P_R`. For a grant, P is `P_grant`: when the granting lessor is primary,
+      its epoch is the claim of the last claim entry applied before the grant, since claims apply in log order and a
+      later one would have demoted or promoted it again. Either way the tag is `kvClaim γk P_grant`, and L is live
+      there.
+    - **Status.** It stays a named open hypothesis until S5 stage B's lessor ghost proves it (Decision 1). (a)'s
+      placement question is unchanged.
+  - **Lemma (L1), the floor.** Let τ₀ be the time of a `le.mu` section of member M's lessor. Every write that
+    gives L a finite expiry on M at or after τ₀ gives one `≥ τ₀ + TTL` on M's clock. TTL is L's `ttl`, fixed at the
+    grant (`:306-308`) and read back unchanged by `Recover` (`:858-860`, the same `minLeaseTTL`). Per writer:
+    - `Grant`'s `refresh(0)` (`:311`): `now + TTL`, with now ≥ τ₀;
+    - `Renew`'s `refreshKeepLater` (`:483`, `lease.go:98-105`): the max of the old expiry and `now + TTL`;
+    - `Promote`'s first loop (`:529`): `s_l + D + TTL`;
+    - `Promote`'s pile-up `refresh(delay + extend)` (`:568`): at least `s_l + D + TTL` by the pile-up bound below. Its
+      `Promote` holds `le.mu` throughout, so either it starts after τ₀ (s_l ≥ τ₀) or it ends before τ₀;
+    - `forever` (`Grant` `:313`, `Demote` `:581`, `Recover`'s `:867`): not finite;
+    - `Checkpoint` (`:372-388`): no `expiry` write (`:378` writes `remainingTTL`).
+
+    Each finite write uses `getRemainingTTL() = TTL` (`lease.go:76-81`) because `remainingTTL = 0` (point 4). The
+    lease objects `Recover` makes start `forever`, so the lemma speaks of the map entry for L, not of one `*Lease`.
+  - **(ii), via L1.** The revoke goroutine on P reads `claim = c` (`lease_primary.go:350`), then `Expired(L) = true`
+    at t_r (`:354`, `lessor.go:498-503`: L in the map, expiry `e_r ≤ t_r` finite, under `RLock`). Claim: every
+    promise of L tagged `≤ c` and made from a refresh on P is `≤ t_r`.
+    - **Epoch at t_r is ≥ c.** `:350` read c, which `leasePromote(c)` stored (`:132`) after `Promote(c)` (`:131`), and
+      epochs increase (the monotonicity row).
+    - **A refresh R before t_r.** `e_r` is set by a write at or after R, so `e_r ≥ τ_R + TTL` by L1. The promise
+      satisfies `X ≤ τ_R + TTL` in real time: τ0 precedes R, and `promiseUntil` divides the TTL by `1 + ρ`. So
+      `X ≤ e_r ≤ t_r`.
+    - **A refresh after t_r.** Let R' be the first refresh after t_r.
+      - If a `Promote` ran between t_r and R', R''s epoch is that `Promote`'s number, which is greater than the epoch
+        at t_r, so `> c`.
+      - Otherwise, if a `Demote` ran between them, `demotec` changed. R''s `Renew` either captured the old channel
+        (refused at `:454`) or found `isPrimary()` false (`:403`).
+      - Otherwise, nothing moved L's expiry between t_r and R': `Grant` refuses an existing id (`:302`); `Recover`
+        runs only on a demoted lessor (the restore row); there are no other refreshes before R'; and `Checkpoint`
+        writes no expiry. So R''s re-check at `:470` sees L expired (time only grows), and `Renew` blocks at
+        `:472-479`. That is a contradiction.
+    - **Grant promises tagged `≤ c`.** L1 with τ₀ = P's apply of the grant, which is after the grant committed and so
+      after τ0. Every finite expiry of L on P is `≥ τ0 + TTL ≥ X`, so `X ≤ e_r ≤ t_r`.
+    - **Promises tagged exactly c** are all made on P: an epoch c exists only on the member that c names
+      (`ApplyLeasePrimary`, `lease_primary.go:89-101`), and only once (`lease-fix8`).
+  - **(iii), the handover.** A renewal promise `(c', X)` with `c' < c`, acknowledged on member M under claim `claim`
+    (`c' ≥ claim`, `:256`; c' itself when no `Promote` intervenes).
+    - **The premise.** The acknowledgement's confirmation was read at `conf.at = a` before a linearizable read that
+      found `claim` the latest applied claim (`:197`). c, later than `claim`, therefore commits after a, and P's
+      `Promote(c)` runs at some s after a. The acknowledgement comes at most δ after a on M's clock. So
+      `X ≤ a + (δ + TTL)` in real time, under the drift allowance, which is `≤ s + (D + TTL)/(1 + ρ)` with
+      `δ = D·(1−ρ)/(1+ρ)` (`config.go:355-369`; `bootCfgOk`'s handover slack, ledger 2026-12-06).
+    - **L was in P's map at `Promote(c)`.** The witness `P_w` of `(c', X)` has `kvClaim = c' < c`, so it precedes c's
+      entry (`kvClaim` is monotone along the prefixes of one log). L is in P's map at t_r, so L is live at P's
+      applied prefix. L is never granted again ((b)), so it was live through c's entry, hence in P's map at
+      `Promote(c)`.
+    - **The invariant.** For L in P's map at `Promote(c)`:
+      after `Promote(c)` at s, while c is latest, no finite expiry of L on P is below s+D+TTL
+      (on P's clock). Why:
+      - `Promote`'s first loop sets `s_l + D + TTL` with `s_l ≥ s` (`lessor.go:529`), and the pile-up never goes
+        lower (below).
+      - While the epoch is c, the only later writes are `refreshKeepLater`, which never lowers a finite expiry, and
+        `Demote`'s `forever`. Since `lease-fix9`, `refreshKeepLater` runs only under the `demotec` its `Renew` first
+        saw (`:454`), so never on a `forever` lease within one primacy.
+      - After a `Demote` (`updateLeadership`, `server.go:787-791`, or the restore's demote, `server.go:1124`), L stays
+        `forever` until a `Promote(n)`, n > c, which sets at least `s_n + D + TTL > s + D + TTL`. So the bound holds
+        past c's tenure too.
+      - `Recover` runs only after the restore's demote; `Grant` cannot re-add L.
+    - **Conclusion.** `e_r ≤ t_r` with `e_r ≥ s + D + TTL` gives `X ≤ t_r` in real time.
+    - **Grant promises tagged `< c`** are covered by L1, as in (ii).
+    - So `promisesPastUpTo γk L c` holds at t_r. With `promiseClaim.law`, the commit step `expiryEvK_of_commit` then
+      excludes `c' > c` exactly as in revision 1.
+  - **The pile-up bound** (`Promote`, `lessor.go:535-572`; review 7505116616, point 4; coordinator-E 7505636660, B;
+    the argument of `lease-fix7`'s note).
+    - **When it runs.** With `len(leaseMap) ≥ leaseRevokeRate` (`:535`), `Promote` sorts by `Remaining()` (`:542`,
+      `lease.go:150`). The comparator reads two expiries at two instants, so a pause can misorder the sort. A `Less`
+      call errs only for expiries within its read gap. The gaps of distinct calls are disjoint sub-intervals of the
+      sort, so a misorder is at most the sort's duration `T1 − T0`.
+    - **The bound.** A lease l refreshed at `:568` at time t (its reading τ_l at `:551`) gets `t + delay + D + TTL`.
+      That is `≥ s_l + D + TTL` iff `delay ≥ −(t − s_l)`:
+      - If its window's `nextWindow` is `base + 1s` (`:545`, `:554`), `remaining ≤ nextWindow` gives `delay > 0`.
+      - Otherwise `nextWindow` was set at `:567` by an earlier lease p of the window, and
+        `delay ≥ 1/target + (e_p − e_b) − (τ_p − τ_b)`, where b is the window's base lease with reading τ_b (`:544`
+        or `:553`) and target is `targetExpiresPerSecond` (`:549`).
+    - **Why a misorder can't break it.** s_l is read before the sort and τ_b after it, so `τ_b − s_l > T1 − T0`, and
+      `τ_p ≤ τ_l ≤ t`. The bound fails only if `e_b − e_p > 1/target + (T1 − T0)`, a misorder larger than the sort's
+      duration, which cannot happen. A pause that causes a misorder lies between s_l and τ_b and adds the same amount
+      to the allowed slack; pauses in the second loop are the τ terms.
+    - **So** `delay` can be negative, but the expiry `:568` sets is never below `s_l + D + TTL`. Nothing goes in
+      `issues/`: upstream's `Promote` has the same code and the same argument, with `extend` for D.
+  - **Point 4: `remainingTTL = 0` throughout**, a fact of the member program, as `cp = nil` is.
+    - **Where `remainingTTL` is written.** `Checkpoint` (`lessor.go:378`) and `initAndRecover` (`:869`, from the
+      persisted lease). `persistTo` (`lease.go:55-61`) persists `l.remainingTTL`, so the persisted value stays 0
+      while `Checkpoint` never runs.
+    - **`Checkpoint`'s only caller** is the applier's `LeaseCheckpoint` (`apply/backend.go:99-107`), for a
+      `LeaseCheckpoint` entry (`apply/uber_applier.go:165-167`).
+    - **Who proposes such an entry.** Only the checkpointer closure (`server.go:408-419`), installed by
+      `SetCheckpointer` only under `features.LeaseCheckpoint`, which defaults to off (`features/etcd_features.go:104`).
+      The member builds its gate with `features.NewDefaultServerFeatureGate` (`examples/etcd/dist/server/server.go:131`).
+    - **`le.cp` is called only behind `cp != nil`:** `Renew`'s `clearRemainingTTL` (`lessor.go:417`, `:441-445`) and
+      `checkpointScheduledLeases`, whose `cps` comes from `findDueScheduledCheckpoints`, nil when `cp == nil`
+      (`:814-815`, `:720`).
+    - **No other source.** A client cannot send an `InternalRaftRequest`: only the server's own `raftRequest` builds
+      one. Every member runs the same program, and the log starts empty (`NewCluster: true`, `server.go:111-134` of the
+      member).
+    - **If lease checkpoints are ever enabled,** L1, (iii) and the pile-up bound must be revisited.
+  - **The table** (lines at `84bbc6b`; `lp` = `server/etcdserver/lease_primary.go`, `ls` = `server/lease/lessor.go`,
+    `srv` = `server/etcdserver/server.go`).
+    1. **Writers of `expiry`.** Each row answers whether the write can lead, after an `Expired`-true reading at t_r
+       under claim c, to an acknowledged promise tagged `≤ c` with `X > t_r`.
+
+       | Writer | Location | Closed by |
+       |---|---|---|
+       | `refresh(0)` in `Grant` (primary) | `ls:311` | A new id: `:302`; (b). L1: `≥ τ + TTL`. A promise tagged `≤ c` from it is `≤ e_r`, by (ii). |
+       | `forever` in `Grant` (not primary) | `ls:313` | Not finite; a new id. |
+       | `refreshKeepLater` in `Renew` | `ls:483`, `lease.go:98-105` | (ii): the `demotec` re-check `:454` (`lease-fix9`), the expiry re-check `:470`, under the same `le.mu` as `Expired` (`:498-503`, `lease-fix5`). |
+       | `refresh(extend)`, `Promote`'s first loop | `ls:529` | A new epoch, greater than the epoch at t_r (`≥ c`). One promotion per claim across boots (`lease-fix8`, `lp:98`). (iii)'s invariant. |
+       | `refresh(delay+extend)`, pile-up | `ls:568` | `≥ s_l + D + TTL` (the pile-up bound); the sort at `:542` is covered by it. |
+       | `forever` in `Demote` | `ls:581` | Not finite. Afterwards only a `Promote` (`> c`) makes L finite: `:454` refuses a `Renew` from before the `Demote`, and `:403` refuses one after. No ack: `lp:143` before `lp:144`. |
+       | `forever` in `Recover` | `ls:647`, `:867` | Restore: demote first, `srv:1124` (`lease-fix7`). Boot: `newLessor` (`srv:358-363`) has `demotec = nil`. |
+       | `Checkpoint` / `remainingTTL` | `ls:372-388` | No `expiry` write (`:378`); never applied (point 4). |
+
+    2. **Readers of primacy (`isPrimary`/`demotec`) and of `leaseClaimMine`.**
+
+       | Reader | Location | Relies on |
+       |---|---|---|
+       | `Renew` | `ls:403`, `:409`, `:454`, `:429`/`:475` | `demotec` names one epoch (`:525`, `:587-590`); a `Demote` closes it, so a blocked `Renew` returns `ErrNotPrimary`. |
+       | `Grant` | `ls:310`, `:322` | On the apply thread, under `le.mu`: primary iff the last applied claim promoted it (the witness's `P_grant`). |
+       | `Checkpoint`, `checkpointScheduledLeases` | `ls:382`, `:714` | Only schedule or propose checkpoints: inert with `cp = nil` (`:795`, `:814`). |
+       | lessor `revokeExpiredLeases` | `ls:688` | A hint only: G re-reads the claim and `Expired` (`lp:350`, `:354`). |
+       | `revokeExpiredLease` | `lp:350`, `:354`, `:359` | The tag is the claim read before the locked reading; (ii) and (iii). |
+       | `leaseRenewAsPrimary` | `lp:256`, `:270` | The ack's claim; ack-minting. |
+       | `waitLeaseAckWindow` | `lp:228`, `:235` | `leaseClaimMine` stores once per claim; confirmation premise `:197`. |
+       | `leaseTimeToLiveAsPrimary` | `lp:298`, `:335` | Mints no promise (only `grantPromise`/`keepAliveOnce` mint); its answer waits for the ack window. |
+       | `leasePrimaryLoop`, `confirmLeaseClaim` | `lp:172`, `:197` | A confirmation of c only if c is still latest and still mine after the read. |
+       | `loadLeaseClaim` | `lp:123` | Only demotes. |
+       | leasehttp handlers | `leasehttp/http.go:95`, `:128` | Through `srv:661`: the two `*AsPrimary` rows. |
+       | `LeaseRenew`, `leaseTimeToLive` | `v3_server.go:529`, `:639` | The same; forwarding (`:552-557`) only relays the primary's answer. |
+
+    3. **Writers of `leaseClaimMine`, `demotec` and the epoch.**
+
+       | Writer | Location | Order |
+       |---|---|---|
+       | `leasePromote(n)` | `lp:129-135` | Under `leasePrimaryMu`: `Promote` (epoch := n, new `demotec`, `ls:525`) then `Store(n)`. Reached only from `ApplyLeasePrimary` after `ForceCommit` (`lp:98-99`). |
+       | `leaseDemote` | `lp:138-146` | Under `leasePrimaryMu`: `Store(0)` then `Demote` (`demotec = nil`). Reached from `ApplyLeasePrimary` (`lp:101`), `loadLeaseClaim` (`lp:124`), `updateLeadership` (`srv:791`) and `applySnapshot` (`srv:1124`). |
+       | `loadLeaseClaim` | `lp:116-126` | Sets `leaseClaimLatest`; demotes only. |
+       | `Recover` | `ls:641-650` | Touches neither `demotec` nor the epoch; runs demoted. |
+
+       **Monotone.** The numbers passed to `leasePromote` strictly increase across all boots:
+       - a claim is the persisted count plus 1 (`lp:84-85`), and claims are applied in log order;
+       - a claim promotes at most once, because `ForceCommit` (`lp:98`) makes the count and a consistent index of at
+         least its entry durable first;
+       - the persisted index never decreases: the hook raises it only (`srv:2515-2521`), a snapshot's database is at
+         least the snapshot's index (`srv:1241-1249`), and boot opens it only when it is ahead;
+       - every later apply of the entry is v2-only (`srv:1975-1980`, `apply/uber_applier.go:130-132`).
+
+       **Premise: fsync is honoured.** `bootCfgOk`'s conjunct `UnsafeNoFsync' = false` (`InvBoot.lean`, ledger
+       2026-11-25); the member's `ServerConfig` (`examples/etcd/dist/server/server.go:111-134`) never sets it. So
+       the nonzero values of `leaseClaimMine` only increase, and each is stored once.
+
+    4. **The paths.** Each row answers whether a promise under a superseded or revoke-pending claim can be
+       acknowledged on that path.
+
+       | Path | Location | Can such a promise be acknowledged? |
+       |---|---|---|
+       | Boot | `srv:358-363`, `:405` | No. `newLessor` starts demoted, `forever`; `loadLeaseClaim` with `leaseClaimMine = 0` neither promotes nor demotes. A replayed claim above the persisted index was never promoted before (`lease-fix8`), so its promotion is the first under it. |
+       | Snapshot restore | `srv:1124-1126` | No. Demote, then load the claim, then `Recover` (`lease-fix6`, `lease-fix7`). An in-flight `Renew` is refused at `ls:454`/`:403`, its ack fails at `lp:228`. Nothing can promote in between: the apply thread runs `applySnapshot`. |
+       | Leadership change | `srv:787-809` | No. A `Demote` when not leader (idempotent with the others: all under `leasePrimaryMu` and `le.mu`); the kick makes a new leader claim (`lp:176-178`, `:183-192`). |
+       | Applying a `LeasePrimary` entry | `lp:81-103`, `apply/uber_applier.go:162-164` | No. `leaseClaimLatest` first (`:88`), then own: `ForceCommit`, `leasePromote`; other: `leaseDemote`. |
+       | Applying `LeaseRevoke` | `apply/uber_applier.go:153-161`, `ls:331-370` | Tagged: applied only if its claim is latest (revision 1's (c)). A client's own revocation is untagged; the workload drops the lease from its checks first (`notes/lease-timing-s5.md`, the client `Revoke` row). |
+       | Applying `LeaseGrant` | `apply/uber_applier.go:150-152`, `apply/backend.go:83-92` | `Grant`: a new id, the grant promise. |
+       | Member removal or stop | `srv:1272-1273`, `:837-851`, `:970` | No. Stop closes `stopC`: a blocked `Renew` returns `ErrNotPrimary` (`ls:431`, `:477`), the ack returns `ErrStopped` (`lp:244-245`). Until then a removed member is a primary like any other, bounded by its confirmations; its tagged revocations are gated. |
+
+    5. **Deletions from `leaseMap`.** `Revoke` (`ls:360`, after the keys' deletion; `revokec` closes at return,
+       `:340`) and `Recover`'s replacement (`ls:647`). Both run on the apply thread, so they never interleave with each
+       other or with a `Grant`, and the map is the live set of the applied prefix (the witness). There is no other
+       `delete(le.leaseMap`.
+  - **The Lean obligations** this places on the specs and the lessor ghost (S5 stage B):
+    - `applySnapshot`'s order: `leaseDemote` → `loadLeaseClaim` → `Recover` (`srv:1124-1126`); `Recover` is specified
+      on a demoted lessor.
+    - `ApplyLeasePrimary`: `ForceCommit` (`lp:98`) before `leasePromote` (`lp:99`), with the post that the claim's
+      count and the consistent index are durable. This gives a ghost record of promoted claims, each at most once
+      across boots, under `bootCfgOk`'s `UnsafeNoFsync' = false`.
+    - `leaseDemote`'s store of 0 before `Demote` (`lp:143-144`), and `leasePromote`'s `Promote` before its store
+      (`lp:131-132`), both under `leasePrimaryMu`. `leaseClaimMine`'s ghost history is: each nonzero value stored once.
+    - The epoch ghost set in `Promote` under `le.mu`, with `demotec` (`ls:525`), and left by `Demote`.
+    - `Renew`'s `demotec` re-check in its second section (`ls:454`): the refresh's token carries the epoch, τ_R and the
+      witness `P_R`.
+    - Ack-minting at `waitLeaseAckWindow`'s nil return (`lp:235-236`), consuming the refresh's token carried through
+      `leaseRenewAsPrimary` (`lp:260-273`).
+    - L1 and (iii)'s invariant as invariants of the lessor ghost (one clause per writer row of the table); the map as
+      the live set of `P_R`.
+    - `revokeExpiredLease` builds `promisesPastUpTo γk L c` from `lp:350` and `:354` with L1 and (iii)'s invariant;
+      this replaces the one `KV-DEP: §10` sorry's content (revision 1).
 
 ## 2026-12-08: the client's promise vocabulary is the KV level's, per id -- `validUntil Γ L g X` and `validUntilK Γ.kv L X` were two unrelated ghost names for one promise, so leasetiming's line 289 could not use the expiry evidence (lease timing #90, review 7503765041 item 3, decision (2) with conditions)
 
