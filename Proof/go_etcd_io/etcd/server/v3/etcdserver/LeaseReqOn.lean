@@ -126,6 +126,56 @@ theorem leaseRevokePermitM_false_ripple (γ : ServerRaftNames) (γk : KVNames) (
     (id : w64) (Q : KVState → IProp GF) : ⊢ leaseRevokePermitM (GF := GF) false γ γk Gb id Q := by
   sorry -- KV-DEP: Grant ripple
 
+/-- **An auth-off client's right to grant and revoke leases** (#90, ledger 2026-12-08): persistent updates of
+every grant and every revocation, at no result. What a client holding the KV half (in its invariant) gives the
+off lease permits (`leaseGrantPermitM_false_of_right`, `leaseRevokePermitM_false_of_right`), and a grant's
+deposited revocation with it (`kvOpAu_depositAU`); persistent, since grpc may retry a request. -/
+def kvLeaseRight (γk : KVNames) : IProp GF :=
+  iprop((∀ id : w64, ∀ ttl : w64, kvOpAu γk (.leaseGrant id ttl) (fun _ => iprop(True))) ∗
+    ∀ id : w64, kvOpAu γk (.leaseRevoke id) (fun _ => iprop(True)))
+
+instance kvLeaseRight_persistent (γk : KVNames) : Persistent (kvLeaseRight (GF := GF) γk) := by
+  unfold kvLeaseRight; infer_instance
+
+/-- A persistent update fires once, its result persistent (`kvOpAu_one`). -/
+theorem kvOpAu_kvAu1 (γk : KVNames) (op : KVOp) (Q : KVState → IProp GF) :
+    kvOpAu (GF := GF) γk op Q ⊢ kvAu1 γk (kvOpStep op) (fun σ => iprop(□ Q σ)) :=
+  kvOpAu_one γk op Q
+
+/-- **A persistent revocation update is the lease's deposit** (`depositAU`, its evidence dropped). -/
+theorem kvOpAu_depositAU (γk : KVNames) (id : w64) (Q : KVState → IProp GF) :
+    kvOpAu (GF := GF) γk (.leaseRevoke id) Q ⊢ depositAU γk id := by
+  unfold depositAU
+  iintro H
+  iexists (fun σ => iprop(□ Q σ))
+  iapply kvAu1_G
+  iapply kvOpAu_kvAu1 $$ H
+
+/-- **The off grant permit, from the client's lease right** (at no result). -/
+theorem leaseGrantPermitM_false_of_right (γ : ServerRaftNames) (γk : KVNames)
+    (Gb : apply.HeaderModel → IProp GF) (ttl : w64) :
+    kvLeaseRight (GF := GF) γk ⊢ leaseGrantPermitM false γ γk Gb ttl (fun _ _ => iprop(□ True)) := by
+  unfold kvLeaseRight
+  iintro ⟨#Hg, #Hr⟩
+  iapply (leaseGrantPermitM_false (GF := GF) γ γk Gb ttl (fun _ _ => iprop(□ True))).2
+  iintro %id
+  isplitl []
+  · iapply kvOpAu_kvAu1
+    iapply Hg
+  · iintro -
+    iapply kvOpAu_depositAU _ _ (fun _ => iprop(True))
+    iapply Hr
+
+/-- **The off revocation permit, from the client's lease right** (at no result). -/
+theorem leaseRevokePermitM_false_of_right (γ : ServerRaftNames) (γk : KVNames)
+    (Gb : apply.HeaderModel → IProp GF) (id : w64) :
+    kvLeaseRight (GF := GF) γk ⊢ leaseRevokePermitM false γ γk Gb id (fun _ => iprop(□ True)) := by
+  unfold kvLeaseRight
+  iintro ⟨-, #Hr⟩
+  iapply (leaseRevokePermitM_false (GF := GF) γ γk Gb id (fun _ => iprop(□ True))).2
+  iapply kvOpAu_kvAu1
+  iapply Hr
+
 theorem leaseGrantPermitM_true (γ : ServerRaftNames) (γk : KVNames) (Gb : apply.HeaderModel → IProp GF)
     (ttl : w64) (Q : w64 → KVState → IProp GF) :
     leaseGrantPermitM (GF := GF) true γ γk Gb ttl Q ⊣⊢ ∀ id : w64, ∃ L₀ : List EntryModel,

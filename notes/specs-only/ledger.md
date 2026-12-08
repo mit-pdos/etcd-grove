@@ -8,6 +8,31 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-08: the auth-mode-generic client lease results take, with auth off, the client's lease right `kvLeaseRight` (lease timing #90, the deposited-update design's Grant ripple, client half, first part: the generic "On" results; `specCanon` change set, the deposited-update item)
+
+- **Spec.** (1, new, `LeaseReqOn.lean`) `kvLeaseRight γk := (∀ id ttl, kvOpAu γk (.leaseGrant id ttl) (fun _ => True)) ∗
+  ∀ id, kvOpAu γk (.leaseRevoke id) (fun _ => True)` (persistent: grpc may retry), with `kvOpAu_kvAu1`,
+  `kvOpAu_depositAU` (a persistent revocation update is the lease's deposit), `leaseGrantPermitM_false_of_right`,
+  `leaseRevokePermitM_false_of_right` (the off permits at no result).
+  (2, the generic results; each gains one precondition conjunct, nothing else changes)
+  - `client.client_lease_grant_on` (`client/v3/ResultsOn.lean`): before `{{ … ∗ □ (∀ id, clientOpAuOn T E ρ conn om
+    (.leaseGrant id ttl) (Q id)) }}`, after `{{ … ∗ □ (∀ id, clientOpAuOn …) ∗ □ (⌜E.authOn = false⌝ → kvLeaseRight ρ.kv) }}`.
+  - `client.client_lease_revoke_on`: before `{{ … ∗ □ clientOpAuOn T E ρ conn om (.leaseRevoke id) Q }}`, after the same
+    `∗ □ (⌜E.authOn = false⌝ → kvLeaseRight ρ.kv)`.
+  - authlease's `grant_attempt_refuted`, `revoke_attempt`, `revoke_attempt_refuted` (`authlease/LeaseAttempts.lean`): the
+    same conjunct appended to the entailment's left side.
+  With auth off the proofs choose the result `True` (`leaseGrantResT false`/`leaseRevokeResT false` are `True`), so
+  the posts are unchanged.
+- **Defect.** Their off branch took the permit from `leaseGrantPermitM_false_ripple`/`leaseRevokePermitM_false_ripple`
+  (`sorry`): the client's `clientOpAuOn` is a `kvAu1G` told the auth-on write grant, which an auth-off commit cannot give.
+- **Who loses what.** No auth-on caller: the conjunct is vacuous from `E.authOn = true` (`grantPut`, `foreign`, `run`
+  have it). An auth-off caller now owes the right, which a client holding the KV half gives. `noAuth.spec` does not
+  state `E.authOn = true` (the authlease cluster is auth-on throughout, but the spec quantifies over every `E`):
+  its proof takes the conjunct from `sorry -- KV-DEP: Grant ripple` (a checkpoint), pending the coordinator.
+- **Cone.** No definition changed but the new `kvLeaseRight`; no Spec file changed (`LeaseGrantOnDist`/
+  `LeaseRevokeOnDist` name `client_lease_grant_on` in a docstring only). Not in a `Serve_dist` statement.
+- **Decision.** approved, the coordinator's 2026-12-08 (option A).
+
 ## 2026-12-08: the KV invariant holds the leases' deposited revocations (`kvDepInv`) in place of the share invariant; the server's expiry revocation hands its commit a credit and the expiry evidence; `kvCongr` reads the new names (lease timing #90, the deposited-update design's server core; `specCanon` change set, the deposited-update item)
 
 - **Spec.** (1, the invariant, `InvRequest.lean`) `kvInv γ γk`'s second conjunct, before

@@ -1303,6 +1303,9 @@ theorem run.wp_proof [HasExt clockExt] [HasExt reflectExt]
   wp_apply (client.wp_WithTimeout_bgMd wp_WithTimeout wp_ErrAny hAs _)
     as %rctx %rcd %rcancel ⟨#Hrcancel, #Hrctx, #Hrce, -, #Hrout, -⟩
   (try wp_auto)
+  -- (#90, ledger 2026-12-08) the off lease right, vacuous: auth is on
+  ihave #Hvac : iprop(□ (⌜wu.E.authOn = false⌝ → kvLeaseRight ({ xu.2.ρ with wait := wu.γw }).kv)) $$ []
+  · iintro !> %h; rw [hon₂] at h; cases h
   wp_apply (client.client_lease_revoke_on ulp uconn xu.1.Client' (srvTLSId su) wu.E { xu.2.ρ with wait := wu.γw } rctx none rcd
       i₂ lu (revoked γc)) $$ [$Hlt] as %rresp %rerr ⟨Hlt, Hrv⟩
   · iframe #

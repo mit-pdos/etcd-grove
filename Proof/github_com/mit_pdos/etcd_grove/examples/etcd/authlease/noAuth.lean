@@ -65,6 +65,9 @@ theorem noAuth.wp_proof
   ihave #Hout : metadata.outMD ci (akOut who) $$ []
   · unfold akOut; iexact Hout0
   (try wp_auto)
+  -- (#90, ledger 2026-12-08) the off lease right: `noAuth.spec` does not say auth is on (reported; checkpoint)
+  ihave #Hvac : iprop(□ (⌜E.authOn = false⌝ → kvLeaseRight ρ.kv)) $$ []
+  · sorry -- KV-DEP: Grant ripple
   wp_apply (wp_Grant lp conn [addr] (etcdLeaseGrantSpecOn (srvTLSId s) E ρ (mvcc.api.mvccLeases E.γ)) (fun _ => iprop(|={⊤}=> False))
       ci (akOut who) cd grantTTLv) $$ [$Hlt] as %r %err ⟨Hlt, Hr⟩
   · iframe #
