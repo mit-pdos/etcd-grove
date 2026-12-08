@@ -540,7 +540,7 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
                       Retention' := (configOf d m cl).Retention', SnapCount' := (configOf d m cl).SnapCount',
                       CatchUp' := (configOf d m cl).CatchUp', Auth' := false } lg cluster pu cu
                     (interface.mkOk go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty.PointerType #fgp) = cfgv at wpNS2 ⊢
-            iapply wpNS2 $$ [Htok Hnb Hids Hwtok Hidx Hcokm Hrev Hnk Hreg Hwa Hva Hph Hlh Hls Hγa Hγc Hγi]
+            iapply wpNS2 $$ [Htok Hnb Hids Hwtok Hidx Hcokm Hrev Hnk Hreg Hwa Hva Hph Hlh Hls Hγa Hγc Hγi Hγo]
             · iunfold bootPremiseDistK at Hbp
               subst hcfgv
               -- (P4-30) framed one by one (a bare `iframe` on this context does not finish); the bundles by their
