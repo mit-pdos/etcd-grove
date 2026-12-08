@@ -47,7 +47,9 @@ theorem lease.Lease.Remaining.wp_proof
   · iPkgInit
   ihave #Htime : isPkgInit (PROP := IProp GF) pkg_id.time $$ []
   · iPkgInit
-  ihave ⟨⟨%s0, #Hs0⟩, -, -, -⟩ := _root_.Perennial.time.isInit_access $$ Htime
+  -- `startNano` (`v + 1 = nanoOf mono` for a reading `mono`), hence non-negative (Perennial `61b3c582c`)
+  ihave ⟨%s0, %mono0, #Hs0, -, %Hs0eq⟩ := _root_.Perennial.time.isPkgInit_startNano $$ Htime
+  have hs0 : 0 ≤ sint.Z s0 := _root_.Perennial.time.nanoOf_pred_nonneg Hs0eq
   iapply fupd_wp
   imod leaseExp_borrow γl γe γd (sync.ownRWMutex (lsF go!"expiryMu" l) (leaseExpiry l)) T hT
     $$ [$Hpe $Htt] with ⟨Hslot, Hloan⟩
@@ -133,9 +135,12 @@ theorem lease.Lease.Remaining.wp_proof
           icombine Hs Ha gives %Heq
           ipureintro; intro a' h; cases h; exact Heq
       ihave #Hlbd : remainingLb e r d $$ []
-      · iunfold remainingLb; iright; iexists s; iframe Hs; ipureintro
-        intro hp hm hs
-        exact until_pos_lt (Hd hm) hp hs (by omega)
+      · iunfold remainingLb; iright; iexists s; iframe Hs
+        icombine Hs Hs0 gives %Hss
+        ipureintro
+        intro hp hm
+        subst Hss
+        exact until_pos_lt (Hd hm) hp hs0 (by omega)
       iapply wp_fupd
       wp_apply (sync.RWMutex.wp_RUnlock (lsF go!"expiryMu" l) (leaseExpiry l)) $$ [$Hlk He] as Hslot
       · inext; iunfold leaseExpiry; iexists e; iexact He

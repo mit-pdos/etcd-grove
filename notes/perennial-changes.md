@@ -2874,6 +2874,18 @@ non-empty separator that is no infix of a field and does not overlap them) in Pe
 
 ## Landed
 
+### `time`: `startNano` is non-negative (2026-12-08, #90 stage B step 4; landed `61b3c582c`)
+
+- **Limitation.** `time`'s package invariant gave only `∃ v, startNano ↦□ v`: nothing said `startNano ≥ 0` (Go's is
+  `runtimeNano() − 1` with a positive reading), which `Lease.expired`'s bound form needs (`until_pos_lt`: a positive
+  `Until` puts an earlier clock bound below `ext + startNano` only without wrap-around).
+- **Workaround here (gone).** The hypothesis `0 ≤ startNano` of `until_pos_lt`, carried in `remainingLb`/
+  `notExpiredLb` and the seals (coordinator-E #84 7517943460: no axiom).
+- **Change.** Perennial `61b3c582c` (with `8bb9ad577`): `time.isInit` gains `∃ v mono, startNano ↦□ v ∗
+  machineClockLbAny mono ∗ ⌜v + 1 = nanoOf mono⌝`; `time.isPkgInit_startNano` gives `machineClockLb mono` with the
+  clock's instances, `time.nanoOf_pred_nonneg` gives `0 ≤ sint.Z v`. Pinned on `lease-s4lease/2026-12-08`;
+  `Lease.Remaining`'s proof discharges the hypothesis with the two.
+
 ### reflect: specs of `Value.Cap`, `Value.Grow`, `MakeSlice` (2026-12-04, json-model)
 
 - **Limitation.** The element dispatch's slice route calls `Value.Cap`, `Value.Grow` and `MakeSlice(t, 0, 0)`,

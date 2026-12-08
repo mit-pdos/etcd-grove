@@ -858,7 +858,7 @@ the authorities of the histories' names `H` (each history's other half `le.mu`'s
 epochs' ends `Ee` and starts `Es`; each history's facts (`xhistOk`); each seal the last entry of its epoch in its
 lease's history, which the clock has passed. (Milestone 2a) A seal also records what minting it took and what
 `Renew`'s re-check refutes it with: the premise `leasesNoExpiry` is false (an `Expired` reading found the lease
-past), `startNano ≥ 0` (the hypothesis of `until_pos_lt`), and its entry's monotonic value below `2^62` (a
+past), and its entry's monotonic value below `2^62` (a
 no-mono entry, `m ≥ 2^62`, is never sealed). -/
 def lessorTimeInv (γl : GName) (γt : LessorTimeNames) : IProp GF :=
   iprop(∃ (H : GMap w64 GName) (Sl : GMap (w64 × Nat) XEntry) (Ee : GMap Nat Unit)
@@ -866,7 +866,6 @@ def lessorTimeInv (γl : GName) (γt : LessorTimeNames) : IProp GF :=
     ghostMapAuth γt.xh 1 H ∗ ghostMapAuth γt.sl 1 Sl ∗ ghostMapAuth γt.ee 1 Ee ∗ ghostMapAuth γt.es 1 Es ∗
     ([∗map] id ↦ γh ∈ H, ∃ h : List XEntry, monoListAuthOwn γh (1 : Qp).half h ∗ xhistOk γl id h Es) ∗
     ([∗map] k ↦ x ∈ Sl, xClockPast x.m ∗ ⌜¬ leasesNoExpiry ∧ x.m < 2 ^ 62⌝ ∗
-      (∃ s : w64, globalAddr _root_.Perennial.time.startNano ↦□ s ∗ ⌜0 ≤ sint.Z s⌝) ∗
       ∃ (γh : GName) (h : List XEntry), ⌜H.lookup k.1 = some γh⌝ ∗
       monoListLbOwn γh h ∗ ⌜lastInEpoch h k.2 = some x⌝))
 

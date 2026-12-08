@@ -79,8 +79,8 @@ theorem subMonoOf_pos {t u : w64} (h : 0 < sint.Z (time.subMonoOf t u)) : sint.Z
 
 /-- **A positive `Until` of a monotonic expiry** (the bound form of `Lease.expired`'s false arm, lease timing
 stage B): the clock's reading `mono` (at least `r`) less `startNano` `s` is below the expiry's `ext`, so `r` is
-below the expiry's monotonic value `ext + s`, if `s ≥ 0` (Go's `startNano` is `runtimeNano() − 1`; no fact of
-Perennial's time model gives it, so it is a hypothesis). -/
+below the expiry's monotonic value `ext + s`, if `s ≥ 0` (Go's `startNano` is `runtimeNano() − 1`; Perennial's
+`time.isPkgInit_startNano` with `time.nanoOf_pred_nonneg` give it, since `61b3c582c`). -/
 theorem until_pos_lt {ext mono s r d : w64} (hd : d = time.subMonoOf ext (time.nanoOf mono - s))
     (hpos : 0 < sint.Z d) (hs : 0 ≤ sint.Z s) (hr : sint.Z r ≤ sint.Z mono) :
     sint.Z r < sint.Z ext + sint.Z s := by
@@ -141,11 +141,12 @@ def remainingOf [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (e : _roo
 
 /-- **What a positive `Remaining()` says of an earlier bound `r` of the clock** (lease timing stage B, the
 bound form): the deployment premise `leasesNoExpiry` holds (`Remaining` then reads no clock), or, for `time`'s
-`startNano` `s`, if `d > 0`, the expiry `e` has a monotonic reading and `s ≥ 0`, then `r` is below `e`'s
+`startNano` `s` (non-negative: Perennial's `time.nanoOf_pred_nonneg` over `time.isPkgInit_startNano`), if
+`d > 0` and the expiry `e` has a monotonic reading, then `r` is below `e`'s
 monotonic value `e.ext + s` (`until_pos_lt`). -/
 def remainingLb (e : _root_.Perennial.time.Time) (r d : w64) : IProp GF :=
   iprop(⌜leasesNoExpiry⌝ ∨ ∃ s : w64, globalAddr _root_.Perennial.time.startNano ↦□ s ∗
-    ⌜0 < sint.Z d → e.hasMono = true → 0 ≤ sint.Z s → sint.Z r < sint.Z e.ext' + sint.Z s⌝)
+    ⌜0 < sint.Z d → e.hasMono = true → sint.Z r < sint.Z e.ext' + sint.Z s⌝)
 
 instance remainingLb_persistent (e : _root_.Perennial.time.Time) (r d : w64) :
     Persistent (remainingLb (GF := GF) e r d) := by
@@ -155,7 +156,7 @@ instance remainingLb_persistent (e : _root_.Perennial.time.Time) (r d : w64) :
 lease timing stage B): `remainingLb` at a positive result. -/
 def notExpiredLb (e : _root_.Perennial.time.Time) (r : w64) : IProp GF :=
   iprop(⌜leasesNoExpiry⌝ ∨ ∃ s : w64, globalAddr _root_.Perennial.time.startNano ↦□ s ∗
-    ⌜e.hasMono = true → 0 ≤ sint.Z s → sint.Z r < sint.Z e.ext' + sint.Z s⌝)
+    ⌜e.hasMono = true → sint.Z r < sint.Z e.ext' + sint.Z s⌝)
 
 instance notExpiredLb_persistent (e : _root_.Perennial.time.Time) (r : w64) :
     Persistent (notExpiredLb (GF := GF) e r) := by

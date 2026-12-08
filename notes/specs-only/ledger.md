@@ -47,6 +47,9 @@ client-visible ghost state, a trust-boundary spec) says so in **Decision** and w
   drop the new post (`findExpiredLeases`, `Expired` until its seal, `Promote`, `leasesByExpiry.Less`,
   `leaseTimeToLiveAsPrimary`, `Renew` until milestone 2's re-check).
 - **Decision.** Coordinator-E, #84 7517943460 (item 2: "OK, ledger entry first").
+- **Amended (the same day, Perennial pin `61b3c582c`).** The hypothesis `0 ≤ s` is discharged: `time.isInit` records
+  `startNano + 1` as a reading of the clock (`time.isPkgInit_startNano`, `time.nanoOf_pred_nonneg`), so
+  `remainingLb`/`notExpiredLb` drop the premise (`⌜e.hasMono → r < e.ext + s⌝`) and the seals no longer record it.
 
 ## 2026-12-08: `lease.NewLessor.spec`/`specAt` (and `newLessor`'s): the lessor's time ghost, the saved predicates `W`/`Wp`/`Wg`, `epochHalf γl 0` and `epochEnded γl 0` (lease timing stage B, step 4's lease half, `notes/lease-stage-b.md` §2.1; branch `lease-s4lease/2026-12-08`)
 

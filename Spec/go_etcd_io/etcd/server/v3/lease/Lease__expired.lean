@@ -39,7 +39,7 @@ as `Remaining.spec`) compared with `0`. If the result is `true`:
   the clock's step restriction; `notes/lease-timing-s5.md` §15).
 If the result is `false` (lease timing stage B, 2026-12-08: the bound form, for `Renew`'s re-check and the
 seal): for a bound `r` of the clock the caller holds (`machineClockLb r`), `notExpiredLb e r` (`r` is below the
-expiry's monotonic value `e.ext + startNano`, if it has one and `startNano ≥ 0`; or the premise `leasesNoExpiry`).
+expiry's monotonic value `e.ext + startNano`, if it has one; or the premise `leasesNoExpiry`).
 
 Proved (`Proof/go_etcd_io/etcd/server/v3/lease/Lease__expired.lean`) over `Remaining.spec`; until
 S5 stage A an axiom, whose clock content `time.Until.atomicSpec` now gives
