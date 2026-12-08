@@ -971,19 +971,22 @@ structure WalAbsD (C : WalCodec) (Mr : WalMarshal) (d : WalDur) (lay : WalLay) (
   /-- (TORN) While nothing is appended this generation, the old tail's target comes from the pre-crash
   history (`TgtPre`). -/
   tgtPre : NoAppend C Mr d lay → TgtPre Mr d lay
+  /-- The first segment, while not purged, is `Create`'s: named with index 0 (`walName(0, 0)`, `wal.go:159`;
+  `cut` appends at `k ≥ 1`, a purge raises `first`; hNS H7 N1 Gap 1, what `Unsaved`'s `index != 0` test reads). -/
+  nameZero : lay.first = 0 → ∀ g, lay.segs[0]? = some g → ∃ sq, g.name = walFileName sq 0
 
 /-- `WalAbsD` does not read the removed segments (`pg`). -/
 theorem WalAbsD.setPg {C : WalCodec} {Mr : WalMarshal} {d : WalDur} {lay : WalLay} {ents : Ents}
     (h : WalAbsD C Mr d lay ents) (x : List SegG) : WalAbsD C Mr d { lay with pg := x } ents :=
   ⟨h.names, h.cuts, h.nameBound, h.cut, h.metas, h.intact, h.last, h.synced, h.lastSynced, h.fit,
-    h.tailStop, h.nonempty, h.cutPos, h.seqName, h.tgtPre⟩
+    h.tailStop, h.nonempty, h.cutPos, h.seqName, h.tgtPre, h.nameZero⟩
 
 /-- `WalAbsD` reads the read position only through `cut`. -/
 theorem WalAbsD.setCut {C : WalCodec} {Mr : WalMarshal} {d : WalDur} {lay : WalLay} {ents : Ents}
     (h : WalAbsD C Mr d lay ents) {c : Nat} (hc : c = segStart lay.cuts lay.first)
     (hp : 0 < lay.first → c ≤ d.pur) : WalAbsD C Mr { d with cut := c } lay ents :=
   ⟨h.names, h.cuts, h.nameBound, ⟨hc, hp⟩, h.metas, h.intact, h.last, h.synced, h.lastSynced, h.fit,
-    h.tailStop, h.nonempty, h.cutPos, h.seqName, h.tgtPre⟩
+    h.tailStop, h.nonempty, h.cutPos, h.seqName, h.tgtPre, h.nameZero⟩
 
 /-- **The last segment's facts, no resize window open on it.** -/
 theorem WalAbsD.lastEx {C : WalCodec} {Mr : WalMarshal} {d : WalDur} {lay : WalLay} {ents : Ents}

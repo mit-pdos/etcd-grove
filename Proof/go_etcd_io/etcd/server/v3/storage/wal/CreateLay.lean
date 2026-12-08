@@ -74,7 +74,10 @@ theorem createLay_abs (Mr : WalMarshal) (md : List w8) (hMr : WalMarshalCreateOk
   refine
     { names := ?_, cuts := ?_, nameBound := ?_, cut := ?_, metas := ?_, intact := ?_,
       last := ?_, synced := ?_, lastSynced := ?_, fit := ?_, tailStop := ?_, nonempty := ?_,
-      cutPos := ?_, seqName := ?_, tgtPre := fun _ y hy => by simp [createLay] at hy }
+      cutPos := ?_, seqName := ?_, tgtPre := fun _ y hy => by simp [createLay] at hy,
+      nameZero := fun _ g' hk => by
+        simp only [createLay, List.getElem?_cons_zero, Option.some.injEq] at hk
+        subst hk; exact ⟨0, hname⟩ }
   rotate_right
   · intro k g' hk
     simp only [createLay] at hk ⊢

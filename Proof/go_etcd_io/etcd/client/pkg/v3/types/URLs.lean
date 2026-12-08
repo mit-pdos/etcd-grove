@@ -31,6 +31,18 @@ instance (h : GoString) : Decidable (types.plainHostPort h) :=
 /-- `types.plainHostPort` is `http.urlHostOk` (the same grammar; hNS H7 N5). -/
 theorem types.plainHostPort_urlHostOk (h : GoString) : types.plainHostPort h ↔ http.urlHostOk h := Iff.rfl
 
+/-- **The redefinition kept the accepted strings** (hNS H7 N5, coordinator-E #84 7508272217): the former body of
+`types.plainHostPort` (before 2026-12-08, its own text over the former `types.hostByte` and `types.digitByte`, both
+inlined here verbatim) holds exactly when `http.urlHostOk` does. -/
+theorem types.plainHostPort_former (h : GoString) :
+    (let i := h.idxOf (58 : w8)
+     0 < i ∧ i + 1 < h.length ∧
+       (∀ c ∈ h.take i,
+         (48 ≤ c.toNat ∧ c.toNat ≤ 57) ∨ (65 ≤ c.toNat ∧ c.toNat ≤ 90) ∨ (97 ≤ c.toNat ∧ c.toNat ≤ 122) ∨
+           c.toNat = 46 ∨ c.toNat = 45) ∧
+       (∀ c ∈ h.drop (i + 1), 48 ≤ c.toNat ∧ c.toNat ≤ 57)) ↔ http.urlHostOk h :=
+  Iff.rfl
+
 /-- **A plain peer URL string**: `http://host:port`. -/
 def types.plainPeerURL (s : GoString) : Prop :=
   go!"http://".isPrefixOf s = true ∧ types.plainHostPort (s.drop 7)
