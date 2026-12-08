@@ -2,8 +2,9 @@
 `math/bits.Div64(hi, lo, y)` (go1.27.3 `math/bits/bits.go`): "Div64 returns the quotient and remainder of
 (hi, lo) divided by y: quo = (hi, lo)/y, rem = (hi, lo)%y with the dividend bits' upper half in parameter
 hi and the lower half in parameter lo. Div64 panics for y == 0 (division by zero) or y <= hi (quotient
-overflow)." Perennial has no spec of it (it translates its body); interim, `Proof/math/bits/Div64Interim.lean`
-(etcd-grove#90, S5 stage B: `ServerConfig.LeaseLocalAckWindow`). Lean-first.
+overflow)." Perennial has no spec of it (it translates its body); proved here over that body,
+`Proof/math/bits/Div64.lean` (etcd-grove#90, S5 stage B: `ServerConfig.LeaseLocalAckWindow`; an interim axiom
+until 2026-12-07). Lean-first.
 -/
 module
 

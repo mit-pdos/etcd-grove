@@ -6,7 +6,9 @@ what leasehttp's handler asks of its functions (`leasehttp.renewFnOk`, `ttlFnOk`
 * `leasehttp.handlerErrOk_of_leaseErrVar`, `leasehttp.handlerErrOk_of_applyErrIs`: the functions' errors (the
   lessor's leaf errors, an `applyErrIs` error) are ones the handler classifies and prints.
 * `leasehttp.hdrOwn_freeze`, `leasehttp.keysOwn_freeze`, `leasehttp.ttlPrimaryResp_freeze`: the time-to-live
-  response `leaseTimeToLiveAsPrimary` builds (owned), frozen at a value with its header set.
+  response `leaseTimeToLiveAsPrimary` builds (owned), frozen at a value with its header set, and (since
+  `lease-fix4`, 2026-12-07: empty unknown fields, keys within `ttlKeysSmall`) its internal response's encoding
+  below `proto.Marshal`'s `2 ^ 48` (`leasehttp.intRespK_size`).
 -/
 module
 
@@ -14,6 +16,7 @@ public import Proof.go_etcd_io.etcd.server.v3.lease.leasehttp.Defs
 public import Proof.go_etcd_io.etcd.server.v3.lease.Base
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.Base
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbOwnFreeze
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.TtlKeys
 
 @[expose] public section
 
@@ -150,29 +153,93 @@ theorem leasehttp.keysOwn_freeze (E : CoPset) : ∀ kbs : List GoSlice,
     · iexact Hk
     iexact Hks
 
+/-- **Owned key slices of known bytes, frozen** (`EtcdPb.keysFz`). -/
+theorem leasehttp.keysOwn2_freeze (E : CoPset) : ∀ (kbs : List GoSlice) (kss : List (List w8)),
+    ([∗list] kb;k ∈ kbs;kss, kb ↦* k : IProp GF) ⊢ |={E}=> EtcdPb.keysFz kbs kss
+  | [], [] => by
+    iintro -
+    imodintro
+    unfold EtcdPb.keysFz
+    iapply (BigSepL2.bigSepL2_nil (PROP := IProp GF)).2
+    iempintro
+  | [], _ :: _ => by
+    iintro H
+    ihave %h := BigSepL2.bigSepL2_length $$ H
+    simp at h
+  | _ :: _, [] => by
+    iintro H
+    ihave %h := BigSepL2.bigSepL2_length $$ H
+    simp at h
+  | kb :: kbs, k :: ks => by
+    iintro H
+    icases (BigSepL2.bigSepL2_cons (PROP := IProp GF)).1 $$ H with ⟨Hk, Hr⟩
+    imod ownSlice_persist _ _ _ $$ Hk with #Hk
+    imod leasehttp.keysOwn2_freeze E kbs ks $$ Hr with #Hks
+    imodintro
+    unfold EtcdPb.keysFz
+    iapply (BigSepL2.bigSepL2_cons (PROP := IProp GF)).2
+    isplitl
+    · iexact Hk
+    iexact Hks
+
+/-- **The internal response of a time-to-live answer with keys within `ttlKeysSmall`**: below
+`proto.Marshal`'s `2 ^ 48` (a header of five varints and no unknown fields, three varints, the keys). -/
+theorem leasehttp.intRespK_size (hd : EtcdPb.HdrC) (i x t : w64) (kss : List (List w8))
+    (hu : hd.uf = []) (hk : ttlKeysSmall kss) :
+    EtcdPb.leaseIntRespSize ⟨some ⟨some hd, i, x, t, kss, []⟩, []⟩ < 2 ^ 48 := by
+  have hv : ∀ y : w64, EtcdPb.varSize y ≤ 11 := fun y => by
+    unfold EtcdPb.varSize
+    split
+    · omega
+    · have h1 : uint.nat y < 2 ^ 64 := by unfold uint.nat; word
+      have := varintSize_le_of_lt128 9 (uint.nat y) (Nat.lt_of_lt_of_le h1 (by decide))
+      omega
+  have hb := ttlKeys_bytesRepSize_le kss hk
+  unfold ttlKeysSmall at hk
+  have hh : EtcdPb.hdrSize hd ≤ 55 := by
+    unfold EtcdPb.hdrSize
+    rw [hu, List.length_nil]
+    have := hv hd.clusterId; have := hv hd.memberId; have := hv hd.revision
+    have := hv hd.raftTerm; have := hv hd.leaderId
+    omega
+  have h1 : varintSize (EtcdPb.hdrSize hd) ≤ 0 + 1 :=
+    varintSize_le_of_lt128 0 _ (by rw [show (128 : Nat) ^ (0 + 1) = 128 from rfl]; omega)
+  have hA : EtcdPb.leaseTTLRespSize ⟨some hd, i, x, t, kss, []⟩ ≤ 2 ^ 40 + 100 := by
+    unfold EtcdPb.leaseTTLRespSize
+    simp only [Option.map_some, EtcdPb.optLenSize, List.length_nil, Nat.add_zero]
+    have := hv i; have := hv x; have := hv t
+    omega
+  have hA' : varintSize (EtcdPb.leaseTTLRespSize ⟨some hd, i, x, t, kss, []⟩) ≤ 5 + 1 :=
+    varintSize_le_of_lt128 5 _ (by rw [show (128 : Nat) ^ (5 + 1) = 4398046511104 from rfl]; omega)
+  unfold EtcdPb.leaseIntRespSize
+  simp only [Option.map_some, EtcdPb.optLenSize, List.length_nil, Nat.add_zero]
+  omega
+
 /-- `EtcdPb.leaseTTLRespOwnC_freeze` at the predicates' own names. -/
 theorem leasehttp.ttlOwnC_freeze (l : Loc) (c : EtcdPb.LeaseTTLRespC) (E : CoPset) :
     EtcdPb.leaseTTLRespOwnC (GF := GF) l c ⊢ |={E}=> EtcdPb.leaseTTLRespRoC l c :=
   EtcdPb.leaseTTLRespOwnC_freeze l c E
 
-/-- **`leaseTimeToLiveAsPrimary`'s response, frozen** (its success post: the response owned, its header
-owned with valid unknown fields, its keys owned): a frozen `LeaseTimeToLiveResponse` with its header set. -/
+/-- **`leaseTimeToLiveAsPrimary`'s response, frozen** (its success post: the response owned with no unknown
+fields, its header owned with none, its keys owned within `ttlKeysSmall`): a frozen `LeaseTimeToLiveResponse`
+with its header set, whose internal response encodes below `proto.Marshal`'s `2 ^ 48`. -/
 theorem leasehttp.ttlPrimaryResp_freeze (resp : Loc)
     (x : go_etcd_io.etcd.api.v3.etcdserverpb.LeaseTimeToLiveResponse) (E : CoPset) :
     (resp ↦ x ∗
       (∃ hv : go_etcd_io.etcd.api.v3.etcdserverpb.ResponseHeader, x.Header' ↦ hv ∗
-        ∃ uh : List w8, hv.unknownFields' ↦* uh ∗ ⌜ufWire EtcdPb.respHeaderSchema uh⌝) ∗
-      (∃ u : List w8, x.unknownFields' ↦* u ∗ ⌜ufWire EtcdPb.leaseTTLRespSchema u⌝) ∗
-      (∃ kbs : List GoSlice, x.Keys' ↦* kbs ∗
-        [∗list] kb ∈ kbs, ∃ k : List w8, kb ↦* k ∗ ⌜sint.Z kb.len < 2 ^ 63 - 1⌝) : IProp GF) ⊢
-      |={E}=> ∃ c : EtcdPb.LeaseTTLRespC, EtcdPb.leaseTTLRespRoC resp c ∗ ⌜∃ hd, c.header = some hd⌝ := by
-  iintro ⟨Hl, ⟨%hv, Hh, %uh, Huh, %Hhu⟩, ⟨%u, Hu, %Hu⟩, ⟨%kbs, Hkbs, Hks⟩⟩
-  imod leasehttp.hdrOwn_freeze x.Header' hv uh Hhu E $$ [Hh Huh] with #Hhr
+        hv.unknownFields' ↦* ([] : List w8)) ∗
+      x.unknownFields' ↦* ([] : List w8) ∗
+      (∃ (kbs : List GoSlice) (kss : List (List w8)), x.Keys' ↦* kbs ∗
+        ([∗list] kb;k ∈ kbs;kss, kb ↦* k) ∗ ⌜ttlKeysSmall kss⌝) : IProp GF) ⊢
+      |={E}=> ∃ c : EtcdPb.LeaseTTLRespC, EtcdPb.leaseTTLRespRoC resp c ∗
+        ⌜(∃ hd, c.header = some hd) ∧ EtcdPb.leaseIntRespSize ⟨some c, []⟩ < 2 ^ 48⌝ := by
+  iintro ⟨Hl, ⟨%hv, Hh, Huh⟩, Hu, ⟨%kbs, %kss, Hkbs, Hks, %Hsm⟩⟩
+  imod leasehttp.hdrOwn_freeze x.Header' hv [] (ufWire_nil _) E $$ [Hh Huh] with #Hhr
   · iframe
-  imod leasehttp.keysOwn_freeze E kbs $$ Hks with ⟨%ks, #Hkz⟩
+  imod leasehttp.keysOwn2_freeze E kbs kss $$ Hks with #Hkz
   ihave Ho := EtcdPb.leaseTTLRespOwnC_intro resp x
-    (some ⟨hv.ClusterId', hv.MemberId', hv.Revision', hv.RaftTerm', hv.LeaderId', uh⟩) kbs ks
-    (DFrac.own 1) (DFrac.own 1) u Hu $$ [Hl Hkbs Hu]
+    (some ⟨hv.ClusterId', hv.MemberId', hv.Revision', hv.RaftTerm', hv.LeaderId', []⟩) kbs kss
+    (DFrac.own 1) (DFrac.own 1) [] (ufWire_nil _) $$ [Hl Hkbs Hu]
   · iframe Hl Hkbs Hu Hkz
     simp only [EtcdPb.optHdr]
     iexact Hhr
@@ -181,7 +248,7 @@ theorem leasehttp.ttlPrimaryResp_freeze (resp : Loc)
   iexists _
   iframe Hro
   ipureintro
-  exact ⟨_, rfl⟩
+  exact ⟨⟨_, rfl⟩, leasehttp.intRespK_size _ _ _ _ _ rfl Hsm⟩
 
 end defs
 

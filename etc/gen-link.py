@@ -813,9 +813,9 @@ EXTRA_IMPORTS["--server"] += ["Proof.bytes.BufferLinked"]
 for _m in ["--server"]:
     EXTRA_IMPORTS.setdefault(_m, []).extend(["Proof.time.ClockAtomicLinked", "Proof.time.AddMonoInterim",
                                               "Proof.go_etcd_io.etcd.server.v3.lease.LeasesNoExpiryUntil"])
-# (S5 stage B, 2026-12-06) `math/bits.Mul64` (Perennial's, an `=` callee) and the interim `Div64` axiom,
-# which `ServerConfig.LeaseLocalAckWindow` takes (`notes/perennial-changes.md`)
-EXTRA_IMPORTS["--server"] += ["Perennial.Proof.math.bits.Link", "Proof.math.bits.Div64Interim"]
+# (S5 stage B, 2026-12-06) `math/bits.Mul64` (Perennial's, an `=` callee) and `Div64` (proved here, 2026-12-07:
+# until then an interim axiom), which `ServerConfig.LeaseLocalAckWindow` takes (`notes/perennial-changes.md`)
+EXTRA_IMPORTS["--server"] += ["Perennial.Proof.math.bits.Link", "Proof.math.bits.Div64Linked"]
 # (S5 stage B, 2026-12-07) the peer lease handler's `ServeHTTP`'s `=` callees: Perennial's `errors.AsType`,
 # `LeaseKeepAliveRequest`'s and `LeaseKeepAliveResponse`'s proved `PbCodecOk`, net/http's `Request.Context`
 EXTRA_IMPORTS["--server"] += ["Perennial.Proof.errors.Link",

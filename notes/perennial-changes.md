@@ -24,7 +24,11 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
   `bits.Mul64` and `bits.Div64`.
 - **Workaround here.** `math.bits.Div64.spec` (`Spec/math/bits/Div64.lean`: at `hi < y`, the quotient and
   remainder of `hi·2^64 + lo` by `y`, Go's documented behaviour), assumed by the named interim axiom
-  `math.bits.Div64.interim_wp_proof` (`Proof/math/bits/Div64Interim.lean`).
+  `math.bits.Div64.interim_wp_proof` until 2026-12-07; since then **proved here** over Perennial's translation
+  (`Proof/math/bits/Div64.lean`, with `LeadingZeros64`'s spec and proof over Perennial's `Len64`,
+  `Spec/math/bits/LeadingZeros64.lean`, `Proof/math/bits/LeadingZeros64.lean`; linked in
+  `Proof/math/bits/Div64Linked.lean`). No axiom remains; the proofs can move to Perennial as they are (they use
+  only Lean core and Perennial).
 - **Proposed.** A `Div64` spec in Perennial beside `Mul64`'s, proved over the translation (the long
   division by 32-bit digits).
 - **What the proof needs** (checked 2026-12-07, lease-s5b). The translation is complete: `Div64.impl` is Knuth's
@@ -34,9 +38,11 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
   + un0`: `q--`, `rhat += yn1`, break once `rhat ≥ 2^32`). The proof needs a `LeadingZeros64` spec, a loop invariant
   for each correction loop (at most two iterations, with the estimate bounded below by the true digit and above by
   it plus 2), and the 128-bit arithmetic of the normalization and the remainder's shift back. All of it is pure
-  `uint64` reasoning (`word`/`bv_decide` per step). It is a Perennial proof of its own, beside `Mul64`'s, and was
-  out of reach in the lease-timing slice, so the interim axiom stays.
-- **Status.** Open; to be proposed on a branch off Perennial's `lean`.
+  `uint64` reasoning (`word`/`bv_decide` per step). (2026-12-07, lease-local) Done here as described: no
+  termination argument is needed (WP is partial), and the break case needs only `q̂ ≤ 2^32` after a correction
+  (the estimate is at most `2^32 + 1`).
+- **Status.** Open as a Perennial change only (moving the two specs and proofs beside `Mul64`'s, on a branch off
+  Perennial's `lean`); nothing here depends on it.
 
 ### `time.Time.Add`'s spec says nothing of the monotonic reading (2026-12-06, #90 S5 stage B)
 

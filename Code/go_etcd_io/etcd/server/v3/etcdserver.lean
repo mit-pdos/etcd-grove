@@ -83,6 +83,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   getClusterFromRemotePeers_unfold : FuncUnfold getClusterFromRemotePeers [] getClusterFromRemotePeers.impl
   getRemotePeerURLs_unfold : FuncUnfold getRemotePeerURLs [] getRemotePeerURLs.impl
   newCorruptionChecker_unfold : FuncUnfold newCorruptionChecker [] newCorruptionChecker.impl
+  leaseTTLKeyFits_unfold : FuncUnfold leaseTTLKeyFits [] leaseTTLKeyFits.impl
   monitorFileDescriptor_unfold : FuncUnfold monitorFileDescriptor [] monitorFileDescriptor.impl
   «init.1_unfold» : FuncUnfold init.«1» [] init.«1».impl
   newRaftNode_unfold : FuncUnfold newRaftNode [] newRaftNode.impl
@@ -240,6 +241,7 @@ attribute [instance] Assumptions.serverVersionAdapter_instance
   Assumptions.getClusterFromRemotePeers_unfold
   Assumptions.getRemotePeerURLs_unfold
   Assumptions.newCorruptionChecker_unfold
+  Assumptions.leaseTTLKeyFits_unfold
   Assumptions.monitorFileDescriptor_unfold
   Assumptions.«init.1_unfold»
   Assumptions.newRaftNode_unfold
