@@ -697,6 +697,36 @@ theorem srvLink_open (γ0 : ApplyNames) (γ : SrvRaft) (γw : GName) (nm : SrvLa
     iexists nm
     iframe Hp Hix'
 
+/-- (d6 round 2, part 2) **The published link inside the protocol invariant, at the apply thread's state**: with the
+late slot published at `nm` and the apply thread's half of the protocol's state at `s`, the invariant's link is
+`ixLinkAt γ nm s` (the invariant is not frozen: the thread's half refutes that), with the way back. What the tie's
+builders (`au_end_tie_link`) open the invariant with. -/
+theorem consInv_srvLink_at (γ0 : ApplyNames) (Rw : TRow GF) (γ : SrvRaft) (γw : GName) (nm : SrvLate)
+    (s : ApplyState) :
+    latePub (GF := GF) γw nm ∗ consInv γ0 Rw (srvLink γ γw) ∗ ghostVar γ0.st (1 : Qp).half s ⊢
+      ghostVar γ0.st (1 : Qp).half s ∗ ixLinkAt γ nm s ∗ (ixLinkAt γ nm s -∗ consInv γ0 Rw (srvLink γ γw)) := by
+  iintro ⟨#Hp, Hi, Hst⟩
+  iunfold consInv at Hi
+  icases Hi with ⟨%π, %l, %s0, %mi, %w, Hc, Hi, Hr, #Hir, HL⟩
+  icases Hi with (Hi | Hfz)
+  rotate_left
+  · iexfalso; iapply frozen_thread_false $$ [$Hfz $Hst]
+  iunfold consInvAt at Hi
+  icases Hi with ⟨Hk, Hs, Hrest⟩
+  icombine Hst Hs gives %Heq
+  obtain ⟨_, rfl⟩ := Heq
+  ihave ⟨Hix, Hback⟩ := srvLink_open γ0 γ γw nm s $$ [$Hp $HL]
+  iframe Hst Hix
+  iintro Hix
+  iunfold consInv
+  iexists π, l, s, mi, w
+  iframe Hc Hr Hir
+  isplitl [Hk Hs Hrest]
+  · ileft
+    iunfold consInvAt
+    iframe Hk Hs Hrest
+  iapply Hback $$ Hix
+
 /-- (d6 §13.12.5, option A) **The server's entry target witness** (`AEnv.NxT`'s instance): a committed prefix `At`
 with the KV model `l` whose predecessor is applied (the protocol's `p` is at least `ai0 + |At| - 1`, the counter's
 lower bound): so `At` is the applied prefix and one entry more, the one the commit belongs to. -/
@@ -712,6 +742,50 @@ instance srvNxT_persistent (γ : SrvRaft) (γw : GName) (l : mvcc.Log) :
 instance srvNxT_timeless (γ : SrvRaft) (γw : GName) (l : mvcc.Log) :
     Timeless (srvNxT (GF := GF) γ γw l) := by
   unfold srvNxT; infer_instance
+
+/-- (d6 round 2, part 2) **The link at a write's commit step** (`au_end_tie_link`): with the entry in flight (`hpd`), the
+link's eighth of the mirror is at some `x`; once `x`'s log is the store's `l`, the eighth goes to the committed log
+`commitLog l pend`. An empty commit leaves the log (`ixLinkAt_pend`); a non-empty one is a bump, to the entry's target
+(`srvNxT`, `ixLinkAt_bump`), and hands out the bump witness. -/
+theorem ixLinkAt_commit (γ : SrvRaft) (γw : GName) (nm : SrvLate) (s : ApplyState) (pend : List mvcc.Change)
+    (l : mvcc.Log) (hpd : s.pending = true) :
+    latePub (GF := GF) γw nm ∗ ixLinkAt γ nm s ∗ □ (⌜pend ≠ []⌝ -∗ srvNxT γ γw (mvcc.commitLog l pend)) ⊢
+      ∃ x : mvcc.Log × Option (List mvcc.Change), ghostVar nm.γs.st (1 : Qp).half.half.half x ∗
+        (⌜x.1 = l⌝ -∗ ghostVar nm.γs.st (1 : Qp).half.half.half (mvcc.commitLog l pend, (none : Option (List mvcc.Change))) -∗
+          ixLinkAt γ nm s ∗ (⌜pend = []⌝ ∨ bumpWit γw)) := by
+  iintro ⟨#Hp, Hix, #Hnt⟩
+  by_cases hpe : pend = []
+  · subst hpe
+    icases ixLinkAt_pend γ nm s $$ Hix with ⟨%x, Hl, Hlb⟩
+    iexists x
+    iframe Hl
+    iintro %hx Hl
+    have hcl : mvcc.commitLog l ([] : List mvcc.Change) = x.1 := by
+      rw [hx]; unfold mvcc.commitLog; simp
+    rw [hcl]
+    ihave Hix := Hlb $$ %none Hl
+    iframe Hix
+    ileft; ipureintro; rfl
+  · ihave Hn := Hnt $$ %hpe
+    iunfold srvNxT at Hn
+    icases Hn with ⟨%nm', %At, #Hp', #HAt, #HltP, %Hmod⟩
+    iunfold latePub at Hp Hp'
+    icombine Hp Hp' gives %Hn
+    obtain ⟨-, Hn⟩ := Hn
+    have Hn' := Option.some_inj.mp Hn
+    subst nm'
+    icases ixLinkAt_bump γ nm s At pend hpd hpe $$ [$Hix $HAt $HltP] with ⟨%x, Hl, Hlb⟩
+    iexists x
+    iframe Hl
+    iintro %hx Hl
+    rw [← Hmod]
+    ihave ⟨Hix, Ht⟩ := Hlb $$ %(by rw [Hmod, hx]) %none Hl
+    iframe Hix
+    iright
+    iunfold bumpWit
+    iexists nm
+    iunfold latePub
+    iframe Hp Ht
 
 end defs
 
