@@ -1,10 +1,11 @@
 # Lease timing, stage B: the lessor ghost, the promises' authority, and the floor (design, for review)
 
-**Size: about 6,300 lines (±800), above the 5k mark** (§8; re-review 2 put it at 6,200-6,700; r3 drops the lease budget).
+**Size: about 6,150 lines (±800) on this side, above the 5k mark** (§8; r3 dropped the lease budget, r4 the
+token's moves; etcd-grove-03's `pf` side, about 150-250, and their claim row, 100-200, are theirs).
 
 **Held (re-review 2, #90 7512245450):** step 4 onward waits for the fork's combined pin with the saturating sum
-(N2, decided: B1 = (c) with saturation, Upamanyu #90 7512315263), `promoteDelay`'s own saturation (§0), the token
-home's crash invariant (N1, to settle with etcd-grove-03), and the rulings on N4's open sources (§1.2, §6 point 5).
+(N2, decided: B1 = (c) with saturation, Upamanyu #90 7512315263), `promoteDelay`'s own saturation (§0), etcd-grove-03's `pf` floor and claim row (N1, r4), and fix12's TTL cap (N4),
+pinned only after Upamanyu rules on the driver edits (#90 7513643486).
 This is r3 (below). The server side above the lease package is most of the size: the promote token and its
 crash homes (H2, N1), `remainingTTL = 0` (H4), the epoch owner in `W` (M2), the lessor's clauses (M3), `τ0` on
 the renew path.
@@ -15,8 +16,11 @@ without an interim axiom. `renewMint.law` becomes a lemma that `leaseRenewAsPrim
 
 **Revisions.**
 - r1 (`d1c64b5e46`), r1.1 (`ddf38d23e8`: no `pile` kind; the `KVNames.clk`/`lp` tie).
+- r4: N1 on etcd-grove-03's formulation (#84 7515748836): the tokens stay in the cluster invariant, a spent claim
+  records `monoNatLbOwn pf_m j` over a per-member persisted-index floor in `srvKB`; r3's homes and moves dropped.
+  N4 is fix12's TTL cap (#90 7512523125, 7512815445).
 - r3: re-review 2 (`/shared/tmp/stage-b-review2-2026-12-08.md`, #90 7512245450), its findings tagged `[N1]`…`[N5]`,
-  `[M-b]`, `[M-c]`, `[L-a]`…`[L-c]`: the token's durable and volatile homes (N1); the refresh's overflow and its
+  `[M-b]`, `[M-c]`, `[L-a]`…`[L-c]`: the token's durable and volatile homes (N1; superseded by r4); the refresh's overflow and its
   decision, B1 = (c) with a saturating sum (N2, N3, Upamanyu #90 7512315263; the lease budget dropped); leases
   without a monotonic reading (N4); the combined fork pin (N5).
 - r2: the spec review of r1 (`/shared/tmp/stage-b-review-2026-12-08.md`, #90 7511526405), each
@@ -291,9 +295,16 @@ years), and N2's wrap. Such a lease's `Remaining` falls back to the wall clock (
 - **"Never `Expired`"** holds only for the `addSec` strip: the wall expiry is past 2157 and the wall reading below
   2125. It fails for the monotonic-overflow strip (`ttl > 146` years from a wall reading before 1979, which the
   model allows: the wall expiry is then before 2125). N2's wrap is gone with the saturation (§0), and a saturated
-  expiry is in the `addSec` class. **The monotonic-overflow strip is still open**: such a lease's `Expired` follows
-  the wall clock, which the model does not tie to real time. It needs a wall-clock lower bound of 1979 in the clock
-  model (a trust change; real wall clocks are past 2026) or a TTL cap of 146 years: the user's ruling.
+  expiry is in the `addSec` class. The monotonic-overflow strip (such a lease's `Expired` follows the wall clock,
+  which the model does not tie to real time) is **closed by fix12's TTL cap** (r4; `lease-fix12` @ `b4fcf0f`, OK'd
+  as a fork change, #90 7512815445): `Grant` refuses a TTL above about 30 years through `ErrLeaseTTLTooLarge`, the
+  cap derived from S3's `wallLimitSec` (wall below 2125) and Go's window (2157), so every grant's and renewal's
+  expiry keeps its monotonic reading (`nonissues/` records the defect at upstream `f061acd09`: the reading stripped
+  at TTL 130.3 y, `expiry.Sub(now)` losing the wall step). Pinned only after Upamanyu rules on the driver edits
+  (#90 7513643486). (A 1979 wall lower bound is false at boot on a machine whose clock starts at the epoch; not
+  used.) **What stays in this class:** a pile-up delay of more than about 2.2 years can still push a capped
+  lease's wall expiry past 2157 and strip its reading; such an expiry is in the `addSec` class (never `Expired` in
+  the wall window), recorded with `m ≥ 2^62`, and enters the sort as a no-mono lease (§6 point 5).
 - **The sort's key** is §6 point 5 (open, and not a corner: the class is reachable).
 
 ### 1.3 Server-level ghost (package `etcdserver`, defs tier)
@@ -315,35 +326,41 @@ with the consistent index (`ForceCommit`, `lp:98`) before `leasePromote` (`lp:99
 entries above the persisted consistent index, so a claim promotes its member at most once, across restarts.
 The ghost:
 - **the token** `promoTok γk c := c ↪[γk.lt.eo] (DfracOwn 1) none`, minted by `kvInv`'s commit step for a claim
-  entry (its number `c = kvClaim` of the prefix it ends, its member `m`), and given to member `m`'s durable
-  invariant;
-- **its two homes** [N1] (r2 said `ForceCommit` is the step that persists the claim, which is false: the claim's
-  write and the consistent-index hook are in the batch transaction from `tx.Unlock()`, `lp:87`, the hook
-  `srv:2515-2521`, and any later commit persists them):
-  - **durable** (survives a crash): `[∗ committed claim entries naming m at index i > ci_m] promoTok γk c`, with
-    `ci_m` the backend's **persisted** consistent index;
-  - **volatile** (lost at a crash): `[∗ claim entries naming m at index i ≤ ci_m, applied to the backend, not yet
-    spent] promoTok γk c`;
-  - **every step that raises the persisted `ci_m` moves tokens from the durable home to the volatile one**: the
-    backend's background commit every `batchInterval` (`be:466-482`), `batchTxBuffered.Unlock` at `batchLimit`
-    or with deletes pending (`batch_tx.go:328-345`), `ForceCommit` (`lp:98`), the graceful stop's
-    `CommitAndStop`, and `applySnapshot`'s backend swap. Their specs (or the backend's crash-mode payload,
-    `bSynced`, `backend__ForceCommit.lean:30-36`) carry the move;
-  - `ForceCommit`'s post gives the persisted `ci_m ≥ i`, so the apply thread takes `i`'s token from the volatile
-    home there. A crash before the persist leaves the token durable (the entry is replayed); a crash after it
-    loses the volatile token (the entry is never applied again). A snapshot covering the member's own unapplied
-    claim drops that token, never promoted (`loadLeaseClaim` only demotes, `lp:116-126`). Another member cannot
-    promote (the token is minted for the named member; the others demote, `lp:100-101`), and a replay cannot
-    spend a token twice (it is exclusive);
-  - **where this crash invariant lives: to settle with etcd-grove-03** (the restart proof's owner;
-    `bootstrap.wp_proofRestart`, `InvRestart.lean`'s `srvDiskImage`);
+  entry (its number `c = kvClaim` of the prefix it ends, its member `m`, its log index `j`). [N1, r4: etcd-grove-03's
+  formulation, #84 7515748836, accepted by coordinator-E.] The tokens **stay in the cluster invariant** until
+  spent; there is no per-member durable or volatile home and no move at any commit (r3's two homes and five moves
+  are dropped);
+- **the spent record**: the invariant records, for a spent claim `c` (member `m`, index `j`),
+  `monoNatLbOwn pf_m j`, where **`pf_m`** is member `m`'s **persisted-index floor**, a monoNat under a name stable
+  across boots. Its authority lives in the backend's crash payload `srvKB`, beside `γf`, with `pf ≤ metaIdxOf Dl ∧
+  pf ≤ metaIdxOf Dn` (the pattern of `γf`, `BackendKeep.lean:84-90`);
+- **raising the floor**: at `kbSyncI` the sync's output is `monoNatLbOwn pf_m (metaIdxOf Dn)`. `ForceCommit`'s
+  `bSynced` (`lp:98`) hands the apply thread that bound, and `leasePromote` spends the token with it (`j ≤
+  metaIdxOf Dn`: the claim's write and the consistent-index hook are in the transaction `ForceCommit` commits).
+  The other commits (the background timer commit, `be:466-482`; `Unlock` at `batchLimit`, `batch_tx.go:328-345`;
+  `CommitAndStop`) need not raise it: a lagging floor is safe. `applySnapshot`'s swap starts the new payload at
+  `pf ≤` the snapshot's index;
+- **at restart**: `srvKB` at `(D, D)` gives `pf_m ≤ metaIdxOf D = i`, and raft's replay applies only entries
+  `j > i`; a spent claim at `j` would give `monoNatLbOwn pf_m j` with `j > i ≥ pf_m`, which `monoNatLbOwn_valid`
+  refutes. So a replayed claim's token is unspent, still in the invariant. A claim at `j ≤ i` is never applied
+  again, and its token, if unspent, is never spent. Another member cannot promote (the token is minted for the
+  named member; the others demote, `lp:100-101`), and a token is exclusive, so it is spent once;
+- **what etcd-grove-03 provides** (their side, about 150-250 lines, riding on their plan's step 4b, which waits on
+  b4r-wire; neither gates this branch's landing): the `pf` authority in `srvKB`/`srvKBWF`; the sync's output at
+  `kbSyncI` (`bSynced`); a monotone conjunct `metaIdxOf Dn ≤ metaIdxOf S` in `IC` (from the `γ.mt` mirror and
+  `mi ≤ k`; theirs to trace); carrying `pf` through `applySnapshot`'s swap and the restart;
+- **the claim row** (03's dependency, pending coordinator-E's ruling): `ForceCommit` fits 03's owned-`Hk` mint as
+  is, but their certificate's meta row holds only the consistent index and the term, so `claimNum (dget D Meta
+  claimKey) = kvClaim (pre ++ A)` is not certified today. 03 extends `srvLink` with an eighth of the claim ghost in
+  `consInv` (`ixLinkOk` relating it to `kvClaim` of the linked prefix; `idRow` with `kvClaim A = kvClaim
+  A.dropLast`, about 100-200 lines). This design's `srvClaimLoad_tie` and the numbering of a replayed claim
+  (`claimNum D + …` matching `kvClaim`) rest on it (the alternative, the open rest-bucket law, is E's call);
 - **the spend**: `leasePromote(c)` updates the token to `c ↪[eo]□ some γl` *before* calling `Promote` [M2] and
   passes it into `Promote`'s `□ W γl L c`. The persistent entry is unique (an owned and a persisted entry of one
   key are exclusive), so `c ↦ γl` names one lessor of one boot of one member: the (S) case's "same `γl` by `eo`"
   and `stampOkK_rec` rest on it;
-- the size is in §8 (about 350 lines: the mint at commit, the durable invariant through `bootstrap`'s restart,
-  `ForceCommit`'s spec, the apply thread). The crash invariant's home is to locate with the restart's owner: the
-  persisted consistent index is what `bootstrap.wp_proofRestart` reads.
+- the size is in §8 (on this side: the mint at commit, the spent record, the apply thread's spend with
+  `ForceCommit`'s bound, the restart's refutation; the `pf` authority is 03's).
 
 **The promotion records' invariant** `promoInvK γk`:
 
@@ -569,7 +586,9 @@ That is `notes/sort-gapless.md` §2, in Lean.
   saturates to a later expiry (§0, N2), so the floor over `ℤ` bounds the saturated one too; `promoteDelay` must
   saturate as well (or the lease count be below `6.9·10^12`); `rem − base` and `nextWindow` are harmless (§0).
 
-Both give `t + delay_l + D + TTL ≥ s + D + TTL`, in monotonic nanoseconds. The real-time form for L1 is
+Both give `t + delay_l + D + TTL ≥ s + D + TTL`, in monotonic nanoseconds. The floor's premise `D + TTL·10^9 ≤
+MaxInt64` (the first loop's refresh not saturating) is discharged from fix12's cap (`TTL ≤` about 30 years,
+`≈ 9.5·10^17` ns) and etcd-dist's `LeasePromoteExtension = 0` (`D = 10^9`, §6 point 3), r4. The real-time form for L1 is
 `x.E = reachBound (t_mono, τ_t) (t_mono + delay + D + TTL) ≥ τs + (D + TTL)/(1+ρ)` (`reachBound_floor`): it holds
 because `delay ≥ −(t_mono − s)` and the drift law between the epoch start's reading and the anchor
 (`Clock.readingDrift`, pairwise in one boot, conditional on `ClockStepSat ReadingCond`, `ReadingDrift.lean:96-98`).
@@ -590,11 +609,12 @@ never pile-refreshed before it is read.
 | `srvLeaseClaimInv` | `+ m ≠ 0 → epochLb γl m ∗ m ↪[γk.lt.eo]□ some γl`; `+` the latest claim pointer as `kvClaim` of an applied-prefix lower bound |
 | `EtcdServer.leasePromote.spec` | `+ epochHalf γl ε ∗ ⌜ε < index⌝ ∗ promoTok γk index ∗` the applied prefix ending at `index`'s entry `∗ inv promoN …`; post `epochHalf γl index ∗ index ↪[γk.lt.eo]□ some γl` [H2, M2] |
 | `EtcdServer.ApplyLeasePrimary.spec` | the apply thread's epoch tie threaded; `ForceCommit`'s step takes the token from the durable invariant [H2] |
-| `ForceCommit`'s spec / the restart's crash invariant | the promote tokens above the persisted consistent index [H2] |
+| `ForceCommit`'s `bSynced` / `srvKB` (etcd-grove-03's side) | `monoNatLbOwn pf_m (metaIdxOf Dn)` out of `kbSyncI`; the `pf` authority in `srvKB` [N1, r4] |
+| `srvLink`'s claim eighth in `consInv` (etcd-grove-03's side; E's ruling) | `ixLinkOk` and `idRow` with `kvClaim`: the claim row certified, for `srvClaimLoad_tie` and a replayed claim's number [N1, r4] |
 | `NewServer`/the starts | allocate `lt`'s maps, `promoInvK`, `promiseInvK` (with `lp`), tie `clk` to the clock's `timeName`; `epochEnded γl 0` into the apply thread's tie |
 | `KVNames` | one field `lt : LeaseTimeNames` |
 | `kvInv`'s grant commit arm | mints the grant stamp `id ↪[γk.lt.gs]□ τ0`, registers `(τ0, dom R)` in `promoInvK`, mints the grant promise (`grantMint`, §3) |
-| `kvInv`'s claim commit arm | mints `promoTok γk c` for the named member's durable invariant [H2] |
+| `kvInv`'s claim commit arm | mints `promoTok γk c` into the cluster invariant; a spent claim's record `monoNatLbOwn pf_m j` [H2, N1] |
 | the lease bucket's image (`ImageLeases.lean`) | records hold `rem = 0` [H4] |
 | apply's `Checkpoint` caller | discharges `rem = 0` (unreachable: no `LeaseCheckpoint` admitted) [H4] |
 | apply's `Grant`/`Revoke`/`Recover` callers, `applySnapshot`, `updateLeadership` | pass the epoch half and `W`/`Wg` obligations; `applySnapshot` threads `epochHalf` through `leaseDemote` and `Recover` |
@@ -769,10 +789,13 @@ Open:
    an early wall reading) the answers depend on the two clocks' readings and can change between calls, so pdqsort
    can place two large monotonic leases in either order, and case 2 fails for them (`b` before `p` with `e_b ≫ e_p`:
    `delay_l ≈ 1 + rem_p − base`, negative by decades). The design must not rely on a key for those. Options:
-   - **a TTL cap** of about 30 years (the fork or the deployment's checked configuration; a behaviour change,
-     the user's ruling): no no-mono and no large monotonic leases (a 30-year TTL from a wall reading below 2125
-     stays below 2157); the key is `ext' + s` for all, and it also closes N4's monotonic-overflow strip.
-     Recommended;
+   - **the TTL cap** (fix12, r4; pinned after Upamanyu's ruling): no large monotonic leases (a 30-year TTL from a
+     wall reading below 2125 stays below 2157), so every monotonic lease's remaining time is below `W ≈ 1.0·10^18`
+     ns and its comparisons with a no-mono lease are consistent ("mono first"). The no-mono leases that remain are
+     the pile-up's (a delay over about 2.2 years, N4) and the saturated ones; the key is `ext' + s` for the
+     monotonic leases and the near-order is stated over them, the no-mono ones after them all. The remaining
+     work: `wp_gapLess`'s generalization to that two-class order (the floor's case 2 then needs `b`, `p` monotonic,
+     or `p` no-mono with `rem_p ≥ W ≥ rem_b`, which gives `e_b ≤ e_p` directly);
    - **without a cap:** generalize `wp_gapLess` to "near-sorted among the elements whose comparisons are
      consistent" (here the monotonic leases of remaining time below `W = 1.0·10^18` ns, each before every
      no-mono lease), and state the floor's case 2 only for a window whose base and previous lease are in that
@@ -928,10 +951,10 @@ New axioms: none. The 44 `pbXT_reg`-like axioms (no reach) do not move.
 | **r2:** M2/M3, `eo` in `W`, the primacy entry, the expiry tie | 250 |
 | **r2:** `τ0` threaded (`LeaseRenew`, `leasehttp`) | 300 |
 | **r2:** M5, `lessorCfg`'s rate and its producers | 50 |
-| **r3:** N1, the token's volatile home and the commit steps' moves (background commit, `Unlock`, `ForceCommit`, `CommitAndStop`, `applySnapshot`) | 200 |
+| **r4:** N1 on 03's formulation: the spent record and the restart's refutation on this side (03's `pf` authority, sync output, `IC` conjunct and claim row are theirs, not counted) | 50 |
 | **r3:** N2/N3, the saturating sum's and `promoteDelay`'s saturation in the floor (`promoteDelay`'s spec, the refresh spec's saturated arm) | 150 |
 | **r3:** N4, no-mono entries (`m ≥ 2^62`), the expiry tie's third arm; without a cap, the generalized `wp_gapLess` | 100-300 |
-| **Total** | **about 6,300 (±800)** |
+| **Total** | **about 6,150 (±800)** |
 
 The lease package itself is about 2,500; the server side about 3,200.
 
@@ -946,8 +969,8 @@ The lease package itself is about 2,500; the server side about 3,200.
    fingerprint until used.
 4. **Coordinator-E's OK on §2.3**, then, in one series [M6]:
    - `KVNames.lt`, the `clk`/`lp` tie, the starts' allocation;
-   - the promote token (H2, N1): the claim arm, the durable and volatile homes, the commit steps' moves
-     (`ForceCommit`, the background commit, `Unlock` at `batchLimit`, `CommitAndStop`, `applySnapshot`), and
+   - the promote token (H2, N1): the claim arm, the spent record over 03's `pf_m` (after their step 4b and the
+     `srvLink` claim eighth), `leasePromote`'s spend with `ForceCommit`'s bound, and
      `srvLeaseClaimInv`'s `epochLb`/`eo` [M-c: `Promote`'s `W` and `Renew`'s/`Expired`'s `epochLb` need them
      before the lessor specs' callers are reproved];
    - the lessor's invariants (`lessorMu`, `lessorRdInv`, `leaseMeta`'s `rem = 0`, `lessorCfg`), `NewLessor` with
