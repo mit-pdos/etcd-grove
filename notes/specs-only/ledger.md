@@ -26515,11 +26515,51 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   - **Alternative (F10-a):** a KV-only contract with no left disjunct (KV writers always commit, even with `pend = []`), and the
     rejection path giving `Ch.O [] x` with the rejected outcome. More text: `csContractK` splits in two, and `mPre`/`kvOwnPre`
     choose between them.
-  - **Risk for the ruling (partly checked):** the server's step from (α)'s `oc.logAfter (kvModel A) = kvModel A` to
-    `kvModel (A ++ [m]) = kvModel A` needs every outcome of `chainStep backendStep c rq` at the entry to give the model's log.
-    For a plain entry the bridge needs nothing more (`ApplyCmpArm.backendStep_kvEntryM`, `KVModel.backendStep_plain`). For a
-    leased put or txn (`kvCover`) the only bridge (`winTgt_of_log`'s use in `applyEntryNormal`, `kvOutL_of_pass`) is for
-    lease-exact outcomes (`leaseExactL L rq log oc`), and (α)'s fact does not have that. So (α)'s fact (both disjuncts, under
-    either F10 option) probably needs `∧ leaseExactL L rq log oc` at the window's `L`, or a bridge without it. This also bears on
-    (α) as ruled for the `pend = []` close, not only on F10.
-  - **Decision.** Pending: coordinator-E.
+  - **Settled, read-only (2026-12-08, the coordinator's three questions; no Lean edit, from the definitions' text).**
+    1. **No bridge without lease-exactness, and the risk is real.** `apply.backendStep` (`apply/Chain.lean:215`) lets a put with
+       `op.leaseID ≠ 0` be `.rejected .backend` whatever the lease, and a non-plain (leased) txn be `.rejected .backend` whatever
+       the state; `Outcome.logAfter (.rejected _) log = log`. So `∃ oc, chainStep backendStep c rq log oc ∧ oc.logAfter log = log`
+       holds for **every** leased put or txn, including one the model applies (a live lease). The only bridge to the model,
+       `KVOutcomeOn.backendLog_of_step` (and `outcomeOn_of_kvOutLL` over it), takes `plainCover rq ∨ leaseExactL lt.ids rq log oc`.
+       **It can be derived where the appliers commit or reject:** `applierV3backend__Put` already proves `leaseExactL T rq log oc`
+       for each of its outcomes at putPre's live set `T` (lines ~101, 205, 235, 282: the `certPreT`/`certPreW` instances at the
+       commit and rejection points, with the lease check `decide (o.leaseID = 0 ∨ o.leaseID ∈ L)` in scope); `applierV3backend__Txn`
+       does the same through its `certPreT`. The dispatch relates the method's `Lm` to the caller's `T` when `E.lg = true`
+       (`mPreAt_ltHalf`, `kvOwnAt_ltHalf`; `DispatchKVL.lean` ~758-777), and the server has `E.lg = true → T = (kvLeases γr.kv A).ids`
+       (`hTids`) and, at `E.lg = false`, `plainCover` (`plainReqL .none`, `applyEntryNormal` ~1858). So a stronger (α) fact is
+       provable by the appliers. It adds text, though, because `csContractK` names no live set today.
+    2. **The `pend = []` close (α as ruled) is not provable today for leased puts and txns** (in a lease-granting cluster), for
+       the reason in 1: at a live lease the model applies the put, and the backend's `.rejected .backend` meets (α)'s fact. Plain
+       entries and `E.lg = false` are fine (`backendStep_plain`, `backendStep_kvEntryM`). B1's (α) text is therefore already
+       insufficient for the empty-commit close, and the lease-exactness addition belongs in the same ask. With `leaseExactL`, a
+       live-lease put is rejected only if `needsPrev ∧ key missing` (the model's identity too); applied, its log is
+       `log ++ [[change]] ≠ commitLog log []`, which refutes `pend = []`.
+    3. **Exact texts (F10-b with lease-exactness), before → after.**
+       - `apply/Chain.lean`, new (beside `chainStep`):
+         `def closeOk (c : Chain) (rq : IRRModel) (log : mvcc.Log) (lg : Bool) (T : List w64) (l : mvcc.Log) : Prop :=
+            ∃ oc, chainStep backendStep c rq log oc ∧ (lg = true → leaseExactL T rq log oc) ∧ oc.logAfter log = l`.
+       - `csContractK (Ch) (c) (rq) (log) (P) (f) (Pre Q Post)` → `csContractK (Ch) (c) (rq) (log) (lg : Bool) (T : List w64) (P) (f)
+         (Pre Q Post)`; its close `(Ch.I x ∨ ∃ pend, Ch.O pend x ∗ ⌜∃ oc, chainStep backendStep c rq log oc ∧ oc.logAfter log =
+         mvcc.commitLog log pend⌝) ={⊤}=∗ P ∗ Post` → `((Ch.I x ∗ ⌜closeOk c rq log lg T log⌝) ∨ ∃ pend, Ch.O pend x ∗
+         ⌜closeOk c rq log lg T (mvcc.commitLog log pend)⌝) ={⊤}=∗ P ∗ Post`.
+       - `cPreK v3 Ch c rq log P f Pre Q Post` → `cPreK v3 Ch c rq log lg T P f Pre Q Post` (passed to `csContractK`).
+       - `mPreAt E Ch c a info rq log T …`: `csContractK Ch c rq log (E.Pk B) …` → `csContractK Ch c rq log true T (E.Pk B) …` (the
+         method's own live set, unconditional: what Put and Txn already prove).
+       - `mPreK` (`deletePre`, `revokePre`): `csContractK Ch c rq log (E.Pk B) …` → `csContractK Ch c rq log false [] (E.Pk B) …`
+         (`leaseExactL` is `True` for a delete or a revocation, so nothing is lost; `mPreK_iff_at` gains the premise "not a put
+         or txn", which its users have).
+       - `kvOwnPre (v3) (E) (Ch) (c) (rq) (log) (Pre Q Post)` → `kvOwnPre (v3) (E) (Ch) (c) (rq) (log) (T : List w64) (Pre Q Post)`,
+         `cPreK v3 Ch c rq log (E.Pk B) …` → `cPreK v3 Ch c rq log E.lg T (E.Pk B) …` (the caller's live set, the one its `ltHalf E T`
+         names; the users of `kvOwnPre` pass it).
+       - Internal: `apply.bkToks` (`ApplyRec.lean`) gains `T`, close as `csContractK`'s at `E.lg T`; `csContractK_to_A` gains
+         `(hkeep : closeOk c rq log lg T log)` (rejections: the rejected outcome, lease-exact by `leaseExactL_rejected` for a layer
+         above the backend; compaction, grant and the component writers: `backendStep_keep` and `leaseExactL_other`); the chain-step
+         lemmas (`csContractK` at `.auth`/`.quota`/`.capped`/`.corrupt`) carry `lg T`.
+       - **Reach** (deep fingerprints, `.lake/tcb.json` at `fab906436d`, the B1 texts): `csContractK`, `cPreK`, `kvOwnPre`, `mPreAt`,
+         `mPreK` (and `leasesLive`) are reached by exactly the four §13.7 axioms, `EtcdServer.leaseTimeToLive.wp_proof`,
+         `EtcdServer.rangeStream.wp_proof`, `etcd_dist.NewPeerHandler_dist.wp_proof`, `etcd_dist.Serve_dist.wp_proof`; `apply.bkToks`
+         by none. (`leaseExactL` itself, unchanged, also reaches `monitorClusterVersions`, `monitorStorageVersion` and `etcd_noRefusal`.)
+         No new axiom reach beyond (α)'s.
+       - Without the lease part (F10-b alone: `closeOk` without `lg`/`T`), the `Ch.I x` close and the `pend = []` close stay
+         unprovable for leased puts and txns, so F10-b alone does not suffice.
+  - **Decision.** Pending: coordinator-E (F10-b with lease-exactness, which also amends (α) as ruled for `pend = []`).

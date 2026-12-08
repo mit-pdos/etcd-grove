@@ -5994,7 +5994,14 @@ added (`/shared/tmp/coord-03/fp-B1-after.txt`; table in the ledger entry).
   write closes that way (`apply/WriteLemmas.lean`'s `mPreRest_of_at`, through `csContractK_to_A`), and the left disjunct carries
   no outcome, so the server cannot prove that row. Proposed (F10-b): the left disjunct carries (α)'s outcome fact at the log
   kept, and `csContractK_to_A` takes it as a premise. That changes `csContractK`, the ruled (α) text, so this waits on
-  coordinator-E. A related risk: leased KV writes (`kvCover`) bridge outcome to model only for lease-exact outcomes.
+  coordinator-E.
+- **Finding 10 settled, read-only (2026-12-08; ledger "Finding 10", "Settled").** The lease risk is real. `backendStep` allows
+  `.rejected .backend` for every leased put and txn, so (α)'s fact holds vacuously for them, and the only bridge to the model
+  (`backendLog_of_step`) needs `leaseExactL`. So the `pend = []` close of (α) as ruled is not provable either, for leased
+  puts and txns in a lease-granting cluster. The appliers already prove `leaseExactL T` at their commit and reject points
+  (Put's and Txn's `certPreT`), and the dispatch maps it to the caller's `T` under `E.lg`. The fix proposed to E is F10-b with
+  lease-exactness: new `closeOk c rq log lg T l`; `csContractK`/`cPreK` gain `lg T`; `mPreAt` passes `true T`, `mPreK` `false []`,
+  `kvOwnPre` gains `T` and passes `E.lg T`. Reach: the four §13.7 axioms (deep fingerprints).
 - **Next:** E's ruling on Finding 10; then `bkToks_srv` (generalize its `v3` input to `bkToks`' close at any `Ch`) and
   `hook_pre`: `Pre`/`Q`/`Post` carry `lendHalf lw false ∗ unbumpWit lw` (from `srvBeOwn`); `x := {st with k := m.index,
   pending := true}`; the close is `writes_doneR` with `doneBumped` (`pend ≠ []`: `bumpWit`) or `closeId` (the identity row
