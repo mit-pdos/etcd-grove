@@ -8,6 +8,19 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-08: authlease's `noAuth.spec` states that auth is on (`E.authOn = true →`), as `grantPut.spec`/`foreign.spec` do (lease timing #90, the Grant ripple's client half; closes `noAuth`'s `KV-DEP: Grant ripple` checkpoint)
+
+- **Spec.** `Spec/github_com/mit_pdos/etcd_grove/examples/etcd/authlease/noAuth.lean`, `noAuth.spec`: before
+  `… who = go!"anon" ∨ who = go!"bad" → errors.AsTarget … → {{ … }} noAuth cli who id {{ … }}`, after
+  `… who = go!"anon" ∨ who = go!"bad" → E.authOn = true → errors.AsTarget … → {{ … }} noAuth cli who id {{ … }}`
+  (the triple unchanged).
+- **Defect.** `noAuth`'s attempts now owe `□ (⌜E.authOn = false⌝ → kvLeaseRight ρ.kv)` (option A, the entry below),
+  which a spec quantifying over every `E` cannot give; `noAuth` is the token-less client of an auth-on cluster.
+- **Who loses what.** Its one caller, `authlease/run.lean`, has the fact at both calls (`hon₁`, `hon₂`). No top-level
+  statement changes (`etcd_authlease`'s `MainLinked` takes `noAuth.spec` through `run.lean`). dist's own
+  `client/noAuth.spec` (`RunAuthLease`) is a different declaration, unchanged.
+- **Decision.** approved, the coordinator's 2026-12-08.
+
 ## 2026-12-08: the auth-mode-generic client lease results take, with auth off, the client's lease right `kvLeaseRight` (lease timing #90, the deposited-update design's Grant ripple, client half, first part: the generic "On" results; `specCanon` change set, the deposited-update item)
 
 - **Spec.** (1, new, `LeaseReqOn.lean`) `kvLeaseRight γk := (∀ id ttl, kvOpAu γk (.leaseGrant id ttl) (fun _ => True)) ∗

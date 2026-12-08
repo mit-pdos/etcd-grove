@@ -39,6 +39,8 @@ abbrev noAuth.spec : Prop :=
     (cli : Loc) (who addr : GoString) (id : w64) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
     (γa : auth.AuthNames) (n ml : Nat) (Qg : w64 → KVState → IProp GF) (Qr : KVState → IProp GF),
   who = go!"anon" ∨ who = go!"bad" →
+  -- (#90, ledger 2026-12-08) an auth-on cluster's token-less client
+  E.authOn = true →
   errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.authlease ∗ levelTok 0 ∗ (clientTokAt cli [addr] (akTokP γa who) ∗ etcdstart.etcdLeaseServedOn addr s E ρ ∗
       auth.authPubLbM E.authMode n ∗ lease.lessorLb (mvcc.api.mvccLeases E.γ) ml ∗
