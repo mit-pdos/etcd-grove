@@ -57,7 +57,8 @@ theorem walAbsD_purge {C : WalCodec} {Mr : WalMarshal} {d : WalDur} {lay : WalLa
   refine
     { names := ⟨?_, ?_⟩, cuts := ⟨h.cuts.1, h.cuts.2.1, ?_⟩, nameBound := ?_, cut := ⟨rfl, ?_⟩,
       metas := ?_, intact := ?_, last := ?_, synced := h.synced, lastSynced := h.lastSynced,
-      fit := h.fit, tailStop := h.tailStop, nonempty := ?_, cutPos := h.cutPos, seqName := ?_, tgtPre := h.tgtPre }
+      fit := h.fit, tailStop := h.tailStop, nonempty := ?_, cutPos := h.cutPos, seqName := ?_, tgtPre := h.tgtPre,
+      nameZero := fun hf => absurd hf (by simp [purgeLay]) }
   · rw [hn, htail, hgs]; rfl
   · have := h.names.2; rw [hgs] at this; rw [htail]; exact (List.pairwise_cons.1 this).2
   · have := h.cuts.2.2; rw [hgs] at this; simp only [List.length_cons] at this

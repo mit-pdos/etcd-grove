@@ -439,6 +439,20 @@ theorem crashTo_start (C : WalCodec) (Mr : WalMarshal) (d : WalDur) (lay : WalLa
         refine ⟨hnI, o, ?_, hr⟩
         rw [← hY, walNzH_append, List.drop_left]
         exact ho
+    · -- the first segment's name (`nameZero`): `q = 0`, the first segment kept
+      intro hf g hk
+      have hf' : lay.first + q = 0 := by simpa [crashLay] using hf
+      have hk' : (crashLay fo lay q S.length (crashTgtR C Mr d lay I) (crashPre C Mr d lay)).segs[0]? = ((lay.segs.drop q)[0]?).map (newSeg fo) := by
+        simp [crashLay]
+      rw [hk', List.getElem?_drop, Nat.add_zero] at hk
+      cases hg1 : lay.segs[q]? with
+      | none => rw [hg1] at hk; cases hk
+      | some g1 =>
+        rw [hg1] at hk
+        simp only [Option.map_some, Option.some.injEq] at hk
+        subst hk
+        obtain ⟨sq, hn⟩ := habs.nameZero (by omega) g1 (by rw [show q = 0 by omega] at hg1; exact hg1)
+        exact ⟨sq, by rw [newSeg_name, hn]⟩
   case fit =>
     have hp := (segs_pre C Mr d.metadata (P := histN I) (Q := histN d.H)
       (le_segStart_length hsorted) htI hpI).1
@@ -940,7 +954,7 @@ theorem walAbsD_raise {C : WalCodec} {Mr : WalMarshal} {d : WalDur} {lay : WalLa
     WalAbsD C Mr { d with m := max d.m d.H.length } lay ents := by
   rw [Nat.max_eq_right h.synced.1]
   refine ⟨h.names, h.cuts, h.nameBound, h.cut, h.metas, h.intact, h.last, ⟨Nat.le_refl _, ?_⟩,
-    Nat.le_trans h.lastSynced h.synced.1, h.fit, h.tailStop, h.nonempty, h.cutPos, h.seqName, h.tgtPre⟩
+    Nat.le_trans h.lastSynced h.synced.1, h.fit, h.tailStop, h.nonempty, h.cutPos, h.seqName, h.tgtPre, h.nameZero⟩
   show (recFrames C ((segRecs C Mr { d with H := d.H.take d.H.length } lay.cuts).getD lay.cuts.length [])).length
     ≤ lay.so
   rw [List.take_length, hso]

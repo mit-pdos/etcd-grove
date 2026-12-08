@@ -126,7 +126,10 @@ theorem cutLay_abs (C : WalCodec) (Mr : WalMarshal) (d : WalDur) (lay : WalLay) 
   refine
     { names := ?_, cuts := ?_, nameBound := ?_, cut := ?_, metas := ?_, intact := ?_,
       last := ?_, synced := ?_, lastSynced := ?_, fit := ?_, tailStop := ?_, nonempty := ?_,
-      cutPos := ?_, seqName := ?_, tgtPre := fun _ y hy => by simp [cutLay] at hy }
+      cutPos := ?_, seqName := ?_, tgtPre := fun _ y hy => by simp [cutLay] at hy,
+      nameZero := fun hf g' hk => habs.nameZero hf g' (by
+        simp only [cutLay] at hk
+        rwa [List.getElem?_append_left (List.length_pos_iff.2 habs.nonempty)] at hk) }
   · simp only [cutLay, List.map_append, List.map_cons, List.map_nil]
     refine ⟨by rw [hents, habs.names.1], List.pairwise_append.2 ⟨habs.names.2, by simp, ?_⟩⟩
     intro a ha b hb
