@@ -227,7 +227,15 @@ Their evidence lives in `examples/premisefix/http*` and `examples/axiomcx/`, and
 - **The claim, per host `h` of the grammar and path `p` starting with `/`:**
   - `http.NewRequest("GET", urlOf h p)` returns no error, with `URL.Host = Host = h` and `URL.Path = p`. Here
     `urlOf h p` is `url.URL{Scheme: "http", Host: h, Path: p}.String()`.
-  - The same holds for the literal string `"http://" + h + p` that `Client.Get` parses.
+  - The same holds for the literal string `"http://" + h + p` that `Client.Get` parses, and `h` is the `Host` header
+    the server receives (`TestWire`, a real `Client.Get` against a local `httptest` server).
+- **What the grammar does not claim: which listener `h` reaches** (correction after coordinator-E's review, #84
+  7507725931 C; this section first said that `Get` "dials h", as if a grammar host named one listener). Two grammar
+  hosts can reach one listener: `127.0.0.1:0PORT` and `LocalHost:PORT` both reach `127.0.0.1:PORT` (measured by the
+  review and by `TestWire`). What keeps such an alias from answering with another address's protocol is
+  `ClientGet_spec`'s premise `httpProtoAt a`: its only producer, `addr_set_proto`, spends `addrUnset a`, which comes
+  only from `addrs_start`, under the canonical `Net.addrOk` (`a.b.c.d:p`). An alias has no `addrUnset`, hence no
+  `httpProtoAt`, and the triple cannot be applied at it. `ClientGet_ok`'s and `NewRequest_ok`'s docstrings say so.
 - **The Lean names.** `http.urlHostOk` and `http.urlHostByte` (§7.2), consumed by `NewRequest_spec` (`http.NewRequest_ok`)
   and `ClientGet_spec` (`http.ClientGet_ok`).
 - **Measured**, with `GOTOOLCHAIN=go1.27.3 go test` on linux/amd64 (`etc/goose.py`'s `GO_TOOLCHAIN`):
@@ -236,6 +244,8 @@ Their evidence lives in `examples/premisefix/http*` and `examples/axiomcx/`, and
     `Path = p`.
   - `TestGrammarRandom`: 200000 random grammar strings (host 1 to 30 bytes, port 1 to 9 digits), all kept.
   - `TestEdges`: the boundary cases below.
+  - `TestWire`: `Client.Get` of `"http://" + h + p` for `h` in `127.0.0.1:PORT`, `127.0.0.1:0PORT`, `localhost:PORT`,
+    `LocalHost:PORT` reaches the one `httptest` server, which sees `Host = h` and `URL.Path = p`.
 
 | `h` | grammar | Go (`NewRequest` of both strings, path `/members`) |
 |---|---|---|
@@ -252,7 +262,7 @@ Their evidence lives in `examples/premisefix/http*` and `examples/axiomcx/`, and
 not claimed, even where Go would keep them (IPv6 literals, no port, an empty hostname). The deployment needs only
 `a.b.c.d:p`, which `Net.addrOk` gives and which is inside the grammar (`etcd_dist.addrOk_plainHostPort`).
 
-### 7.2 The definition (Lean text, not built), replacing `Boundary.lean:405-409`
+### 7.2 The definition (built 2026-12-08, the text below; `types.plainHostPort` is now `def … := http.urlHostOk h`), replacing `Boundary.lean:405-409`
 
 ```lean
 /-- A byte of a host `url.Parse` keeps (`urlHostOk`): a letter, a digit, `.` or `-`. -/

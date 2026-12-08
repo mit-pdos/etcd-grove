@@ -15,27 +15,33 @@ noncomputable section
 namespace Perennial
 namespace EtcdGrove
 
-/-- A host byte: a letter, a digit, `.` or `-`. -/
-def types.hostByte (c : w8) : Prop :=
-  (48 ≤ c.toNat ∧ c.toNat ≤ 57) ∨ (65 ≤ c.toNat ∧ c.toNat ≤ 90) ∨ (97 ≤ c.toNat ∧ c.toNat ≤ 122) ∨
-    c.toNat = 46 ∨ c.toNat = 45
-
-instance (c : w8) : Decidable (types.hostByte c) := by unfold types.hostByte; infer_instance
-
 /-- A digit. -/
 def types.digitByte (c : w8) : Prop := 48 ≤ c.toNat ∧ c.toNat ≤ 57
 
 instance (c : w8) : Decidable (types.digitByte c) := by unfold types.digitByte; infer_instance
 
-/-- **`host:port`**: a non-empty host of host bytes, one `:`, a non-empty port of digits (what
-`net.SplitHostPort` accepts, without IPv6 brackets). -/
-def types.plainHostPort (h : GoString) : Prop :=
-  let i := h.idxOf (58 : w8)
-  0 < i ∧ i + 1 < h.length ∧ (∀ c ∈ h.take i, types.hostByte c) ∧
-    (∀ c ∈ h.drop (i + 1), types.digitByte c)
+/-- **`host:port`**: a non-empty host of host bytes (`http.urlHostByte`: letters, digits, `.`, `-`), one `:`, a
+non-empty port of digits (what `net.SplitHostPort` accepts, without IPv6 brackets). The one grammar: it is
+`http.urlHostOk`, the hosts `NewRequest` keeps (hNS H7 N5, #84 7507725931 C). -/
+def types.plainHostPort (h : GoString) : Prop := http.urlHostOk h
 
-instance (h : GoString) : Decidable (types.plainHostPort h) := by
-  unfold types.plainHostPort; infer_instance
+instance (h : GoString) : Decidable (types.plainHostPort h) :=
+  inferInstanceAs (Decidable (http.urlHostOk h))
+
+/-- `types.plainHostPort` is `http.urlHostOk` (the same grammar; hNS H7 N5). -/
+theorem types.plainHostPort_urlHostOk (h : GoString) : types.plainHostPort h ↔ http.urlHostOk h := Iff.rfl
+
+/-- **The redefinition kept the accepted strings** (hNS H7 N5, coordinator-E #84 7508272217): the former body of
+`types.plainHostPort` (before 2026-12-08, its own text over the former `types.hostByte` and `types.digitByte`, both
+inlined here verbatim) holds exactly when `http.urlHostOk` does. -/
+theorem types.plainHostPort_former (h : GoString) :
+    (let i := h.idxOf (58 : w8)
+     0 < i ∧ i + 1 < h.length ∧
+       (∀ c ∈ h.take i,
+         (48 ≤ c.toNat ∧ c.toNat ≤ 57) ∨ (65 ≤ c.toNat ∧ c.toNat ≤ 90) ∨ (97 ≤ c.toNat ∧ c.toNat ≤ 122) ∨
+           c.toNat = 46 ∨ c.toNat = 45) ∧
+       (∀ c ∈ h.drop (i + 1), 48 ≤ c.toNat ∧ c.toNat ≤ 57)) ↔ http.urlHostOk h :=
+  Iff.rfl
 
 /-- **A plain peer URL string**: `http://host:port`. -/
 def types.plainPeerURL (s : GoString) : Prop :=
@@ -60,8 +66,8 @@ example : types.plainPeerURL go!"http://127.0.0.1:2380" := by decide
 
 /-- A byte of a plain `host:port` is a host byte, `:` or a digit (2026-10-27, D22 J-T, W8). -/
 theorem types.plainHostPort_mem (h : GoString) (hp : types.plainHostPort h) (c : w8)
-    (hc : c ∈ h) : types.hostByte c ∨ c = 58 ∨ types.digitByte c := by
-  unfold types.plainHostPort at hp
+    (hc : c ∈ h) : http.urlHostByte c ∨ c = 58 ∨ types.digitByte c := by
+  unfold types.plainHostPort http.urlHostOk at hp
   generalize hi : h.idxOf 58 = i at hp
   obtain ⟨h0, h1, ht, hd⟩ := hp
   obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hc
@@ -83,7 +89,7 @@ theorem types.plainHostPort_noEscape (h : GoString) (hp : types.plainHostPort h)
     h ≠ [] ∧ ∀ c ∈ h, http.hostByteNoEscape c := by
   refine ⟨fun e => by subst e; exact absurd hp.2.1 (by simp), fun c hc => ?_⟩
   rcases types.plainHostPort_mem h hp c hc with hb | rfl | hd
-  · unfold types.hostByte at hb; unfold http.hostByteNoEscape; omega
+  · unfold http.urlHostByte at hb; unfold http.hostByteNoEscape; omega
   · unfold http.hostByteNoEscape; right; right; right; right; right; rfl
   · unfold types.digitByte at hd; unfold http.hostByteNoEscape; omega
 
@@ -100,7 +106,7 @@ theorem types.plainPeerURL_noComma (s : GoString) (hp : types.plainPeerURL s) :
   rcases List.mem_append.1 hc with h | h
   · revert h; decide
   · rcases types.plainHostPort_mem _ hhp 44 h with hb | hb | hb
-    · unfold types.hostByte at hb; revert hb; decide
+    · unfold http.urlHostByte at hb; revert hb; decide
     · revert hb; decide
     · unfold types.digitByte at hb; revert hb; decide
 
