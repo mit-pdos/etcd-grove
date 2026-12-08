@@ -35,7 +35,8 @@ Summary of revision 5:
 - **W1 docstring:** the replacement text is in the ledger entry.
 - **WT-1 notes:**
   - `nonissues/etcd-wal-torn-type-byte-unbootable.md` is corrected: `Logger.Panic`, not "exits". The indexes are
-    regenerated.
+    regenerated. (Superseded 2026-12-08: etcd-grove-03's Go test, #84 7505444725, found `Logger.Fatal`, exit 1, and
+    no `Panic`; the nonissue now says so, coordinator-E 7505465117.)
   - The STATUS open item is added.
 
 Summary of revision 4 (for the record):
@@ -46,8 +47,9 @@ Summary of revision 4 (for the record):
   - (i) In H7's scope no WAL write happens before `bootstrap` returns. The first `Save`/`SaveSnapshot` is in the
     served phase, so the incarnation is clean, and `walCleanI_not_torn` excludes `walTornI`: WT-1's own exclusion,
     reused.
-  - (ii) Elsewhere the end is `openWALFromSnapshot`'s `Logger.Fatal` (an exit), except WT-1's `Logger.Panic`, which
-    the served phase's never-torn wand must exclude. That is recorded for its owner.
+  - (ii) Elsewhere the end is `openWALFromSnapshot`'s `Logger.Fatal` (an exit), WT-1 included (Go test, #84
+    7505444725); the restart proof must show the crashed case reaches it, not `recoverSnapshot`'s `Panic`. That is
+    recorded for its owner.
   - (iii) "First `Save`" is widened to "first `Save`/`SaveSnapshot`", out of H7's scope.
   - Rev. 3's "last frame" claim is dropped.
 - **F5:** the hardware claim is dropped (configuration C can tear mid-sector), and the nonissues are cited. The W1
@@ -864,19 +866,21 @@ abbrev wal.Create.specSrv : Prop :=
          the existing proof uses (`walFilesRC_walFilesR`, `BootLeft.lean:119,139`). This reuses it, with no new fact.
        - A crash inside the first `Save`/`SaveSnapshot` is after `.first`, so outside H7's scope: (ii).
      - N1's wand then answers `(true, nil)` at H7's restart, and the restart takes the discard branch.
-   - **(ii) Outside a clean incarnation the end is `lg.Fatal`, except WT-1, which is an open item.** This is the
+   - **(ii) Outside a clean incarnation the end is `lg.Fatal`, WT-1 included; its proof is an open item.** This is the
      restart after a torn `Save`/`SaveSnapshot` of a WAL with saved history, outside H7's `.first` phase.
      - If `Unsaved` errs or answers `false`, the WAL is kept, and the restart branch runs `openWALFromSnapshot`.
      - On a torn `Type`, `ReadAll`'s `default` arm returns "unexpected block type" (`wal.go:758`).
        `openWALFromSnapshot` calls `Logger.Fatal` on any `ReadAll` error but `ErrUnexpectedEOF`
        (`bootstrap.go:842-843`). That is an exit, which `Robust` allows (`AngelicExit`), not a panic.
-     - WT-1 (`examples/osfs/semantics/doc.go:187-191`, `notes/axiom-review/b4-walcrash/results.md:26,59`) ends in a
-       `Logger.Panic` before that: `ValidSnapshotEntries` reads past the torn record to a snapshot record above 0, and
-       `RecoverSnapshotBackend` fails.
+     - WT-1 ends there too: etcd-grove-03's Go test (#84 7505444725; fork `94728676f`, upstream `f061acd09`) found
+       `Logger.Fatal` from `openWALFromSnapshot`, exit 1, in every restart, including one where `ValidSnapshotEntries`
+       reads past the torn record to a later snapshot record; `recoverSnapshot`'s `Logger.Panic` (`bootstrap.go:535`)
+       never fired. The earlier `Panic` (`notes/axiom-review/b4-walcrash/results.md:26,59`) is under reconciliation
+       by etcd-grove-03, unresolved.
      - Nothing in the proof gives the never-torn wand there: W1 exempts bytes 8-9, and a crash with `H ≠ []` mints no
-       `walCleanI`. That is the open item in `notes/STATUS.md`, "WT-1: a torn `Type` byte in a segment's last frame ⇒
-       `Logger.Panic` at restart; route open" (owner etcd-grove-03; route: `tornLaw`'s server half, a Go test first,
-       then a fork fix for coordinator-E's OK if it panics; `blocks-proof: yes`, for `hNSC`'s crashed restart). H7 states no obligation for it.
+       `walCleanI`. So the crashed case must be shown to reach the `Fatal`: the open item in `notes/STATUS.md`, "WT-1"
+       (owner etcd-grove-03; route: `tornLaw`'s server half; `blocks-proof: yes`, for `hNSC`'s crashed restart). H7
+       states no obligation for it.
    - **(iii) "First `Save`" is widened to "first `Save`/`SaveSnapshot`"** (a joining member's first WAL operation can be
      `SaveSnapshot`). A crash inside either is outside H7's scope, by (i), and is under (ii)'s open item.
    - Rev. 3's "the last frame of the only segment" is dropped: a frame with a torn `Type` still passes the CRC, so
@@ -987,8 +991,8 @@ again in two cases:
      is nothing for `issues/`.
    - It is outside H7's scope: the first WAL write belongs to the first image, whose commit ends the slot's `.first`
      phase (N6's Q-D item 4 (i)). It is the open STATUS item "WT-1" (owner etcd-grove-03).
-   - Where it is reached, the end is `lg.Fatal` (an exit `Robust` allows), except WT-1's `Logger.Panic`, which the
-     restart proof excludes by the never-torn wand (N6's Q-D item 4 (ii)).
+   - Where it is reached, the end is `lg.Fatal` (an exit `Robust` allows), WT-1 included (Go test, #84 7505444725);
+     the restart proof must show it (N6's Q-D item 4 (ii)).
 
 In both cases (as far as code reading shows):
 - **No acknowledged write is lost by this member.** A WAL with no completed `Save` means the member sent nothing
@@ -998,8 +1002,7 @@ In both cases (as far as code reading shows):
   `appliedTo` would then panic (code reading, not tested). With consistent index 0, it restarts with an empty log and
   the backend's `ConfState` (the pre-fix behaviour).
 - After a torn first `Save`/`SaveSnapshot`, `openWALFromSnapshot` calls `Logger.Fatal` on `ReadAll`'s "unexpected
-  block type" (`bootstrap.go:842-843`), an exit, unless WT-1's snapshot-recovery panic comes first (N6's Q-D item 4
-  (ii)).
+  block type" (`bootstrap.go:842-843`), an exit (WT-1's Go test, #84 7505444725; N6's Q-D item 4 (ii)).
 
 **A W1 docstring to fix (rev. 4, coordinator-E #84 7504721482 item 3).**
 - `Proof/go_etcd_io/etcd/server/v3/storage/wal/W1.lean:50-52` describes the torn-`Type` case as "a frame spanning a
