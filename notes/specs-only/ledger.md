@@ -8,6 +8,47 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-08: hNS H7 T3: `bootOkK`'s crash-mode data rows at the keep slot's keys (`dataHalfK`) (direction agreed: coordinator-E #84 7503642509, etcd-grove-03 7503647909; exact text in `notes/n3/h7-specs.md` §T3, pending coordinator-E's OK)
+
+- **Spec.** `bootOkK`'s crash-mode (`t = some _`) rows `Hsdo`, `Hsfree`, `HrDirs`
+  (`Proof/go_etcd_io/etcd/server/v3/etcdserver/InvBoot.lean`), the post of `bootstrapContractK` (`FirstContractK.lean`)
+  and so of theorem A's open law `bootstrap.firstK.law` (`hBK`); the new definition `dataHalfK` (same file). SpecPlan:
+  nothing.
+- **Defect.** The shared mode's invariant makes a directory's claims disjoint and covering its names (`NamesCoh`,
+  `GooseLang/Ext/Fs/TreeShared.lean:12`); a claim is keyed `(Ino, NameSet)`, and only `osNames_split`/`_merge` (whole
+  claims) re-key. At `bootstrap`'s success the slot holds `dataKeepF h dd true true`: `osNames jd (.except []) ½`,
+  `osNames jm (.except []) ½`, `osNames js (.except [db]) ½`. H3's crash rows gave code `srvRestartDirsQ dd ½`
+  (`(jd, .only [.touch])`, `(jm, .only [.touch])`), `snapDirOwnQ … ½` (`(js, .except snapDirNames)`), `snapFreeAllQ … ½`
+  (`(js, .only [snap name i])`): keys overlapping the slot's on the same directories, so the success post was
+  unsatisfiable beside the live slot and `bootstrapContractK` unprovable (H3's open Q8; found writing H7's callee specs,
+  `notes/n3/h7-specs.md` §T3).
+- **Evidence.** The disjointness above; the keys from `dataKeepF`/`dataSubRow` (`SrvKeep.lean`) and the three Q forms
+  (`InvBoot.lean`, `api/snap/Defs.lean`, `api/rafthttp/Net.lean`).
+- **Change (before → after).** `Hsdo` at `some _`: `snap.snapDirOwnQ (snap.snapDBPath …) (1 : Qp).half` → `True`;
+  `Hsfree` at `some _`: `snapFreeAllQ (snap.snapDBPath …) (1 : Qp).half` → `True`; `HrDirs` at `some _`:
+  `srvRestartDirsQ cfg.DataDir' (1 : Qp).half` → `dataHalfK cfg.DataDir'`, new: code's halves at the slot's keys
+  (`(jd, .except [])`, `(jm, .except [])`, `(js, .except [db])`), the root's spine and call permission, the file
+  system's invariants, and the pure facts H5's split needs (`member` → `jm`, `snap` → `js`; each directory only its
+  `.touch`, naming nothing, and its child; `snap` only `.touch` and `db`). The fine-grained rows move to H5, after the
+  join with the slot's halves (H4 draft's `dataKeepF_join`), where the whole claims are split. `bootOkK … none`
+  (`bootOk`) unchanged (`rfl` examples in `FirstContractK.lean` re-checked).
+- **Trust base.** No axiom's meaning changes: the four boot axioms that state `bootOk` instantiate `t := none`. Their
+  deep fingerprints cover `bootOkK`'s whole body, so they move (`etc/tcb-report.py --check`, NOT updated):
+  - `bootstrap.wp_proofOne`: 10784110933042678611 → 16622670992682038933;
+  - `bootstrap.wp_proof_dist`: 3555044729874584963 → 13915039719521139865;
+  - `bootstrap.wp_proofUnserved`: 11416474617985732576 → 12909296776862915334.
+
+  No other axiom moves (3 `CHANGED` lines in all). `bootstrap.wp_proofRestart` (10179259843022269713) reaches no
+  `bootOkK` and stays. No axiom or `sorry` is added or removed. Build on the VM: `BUILD 0`, `CHECK 1` from these three
+  only. Log: `/shared/tmp/zeldovich-coordinator/nomode-n3/logs/h7/t3-full.log`.
+  `nomention` scan: `etc/tcb-collections/h7-t3-bootOkK.txt` (`nomention dataHalfK`, `bootOkK`, the three Q forms):
+  - mentions found: the same three axioms, each reaching `bootOkK` and `dataHalfK`, and nothing else;
+  - no axiom mentions `srvRestartDirsQ`, `snapDirOwnQ` or `snapFreeAllQ`;
+  - all three mention them only through `bootOkK … none`, which never unfolds to the `some _` rows (`t := none`).
+- **Decision.** Direction agreed by coordinator-E #84 7503642509 and etcd-grove-03 7503647909; the exact text and the
+  fingerprint moves await coordinator-E (etcd-grove-03 suggests folding them into #90's joint review of the four
+  `bootstrap` posts).
+
 ## 2026-12-08: hNS H7 T2: the slot's claim on the name `db` (`bkImage.srvDbName`) at half, `memberBackendF.law`'s claim at some fraction (Q4; decided, OK coordinator-E #84 7503227451 after etcd-grove-03's 7503184417)
 
 - **Spec.** `bkImage.srvDbName` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/SrvKeep.lean`), which both backend keeps

@@ -302,39 +302,75 @@ WAL `Link`); each wraps its AUs as `fun _ => AU` (an AU given the token it ignor
 
 ---
 
-## T3 (blocker for the composition): `bootOkK`'s crash-mode data rows contradict the slot's `dataKeepF`
+## T3: `bootOkK`'s crash-mode data rows at the keep slot's keys (exact text; agreed in direction by coordinator-E #84 7503642509 and etcd-grove-03 7503647909; in Lean on `nomode-n3-h7/2026-12-08`)
 
-**Finding.** The os invariant: "the claims of a directory are disjoint and cover its names" (`NamesCoh`,
-`GooseLang/Ext/Fs/TreeShared.lean:12`). A claim is keyed by `(Ino, NameSet)`; only `osNames_split`/`_merge` change the
-keys, and both need the whole claim. At `bootstrap`'s success the slot is at `.first false false true` with
-`dataKeepF h dd true true`. That row holds `osNames jd (.except []) ½ hd` and `osNames jm (.except []) ½ hm`, and from
-the `e` flip `osNames js (.except [db]) ½ hs`. But `bootOkK … (some _)` gives code:
-- `HrDirs` = `srvRestartDirsQ dd ½`: `osNames jd (.only [.touch]) ½` and `osNames jm (.only [.touch]) ½`;
-- `Hsdo` = `snapDirOwnQ … ½`: `osNames js (.except snapDirNames) ½`;
-- `Hsfree` = `snapFreeAllQ … ½`: `osNames js (.only [snap name i]) ½` for each `i`.
+**Finding.** The os invariant makes a directory's claims disjoint and covering its names (`NamesCoh`,
+`GooseLang/Ext/Fs/TreeShared.lean:12`). A claim is keyed by `(Ino, NameSet)`, and only `osNames_split`/`_merge`,
+both at the whole claim, change the keys. When `bootstrap` returns, the slot is at `.first false false true` with
+`dataKeepF h dd true true`, which holds these halves:
+- `osNames jd (.except []) ½ hd`;
+- `osNames jm (.except []) ½ hm`;
+- `osNames js (.except [db]) ½ hs` (`dataSubRow true`).
 
-These keys overlap the slot's on the same directories, so the success post and the live slot are jointly
-unsatisfiable. `bootstrapContractK` cannot be proved as written. (`Hpath`, `(js, .only [db]) ½`, is fine with T2:
-the `e` flip splits `(js, .except [])` at the whole claim into `.only [db]`, half to `srvDbName` and half to code, and
-`.except [db]`, half to the slot and half to code.) This is H3's Q8 ("is that the intended slot design?"). H4's draft
-moved its join (`dataKeepF_join`) to H5, but the contradiction is already at `bootstrap`'s return.
+H3's `bootOkK … (some _)` gave code `srvRestartDirsQ dd ½` (keys `(jd, .only [.touch])` and `(jm, .only [.touch])`),
+`snapDirOwnQ … ½` (`(js, .except snapDirNames)`) and `snapFreeAllQ … ½` (each `(js, .only [snap name i])`). These
+overlap the slot's keys on the same directories, so `bootstrapContractK`'s success post was unsatisfiable beside the
+live slot. (`Hpath`, `(js, .only [db])`, is consistent with T2: the `e` flip splits `(js, .except [])` at the whole
+claim.)
 
-**Proposed fix (T3, a change to H3's text; E and etcd-grove-03 decide).** `bootOkK`'s three crash-mode rows become
-one: code's halves at the slot's keys.
+**Change (`Proof/go_etcd_io/etcd/server/v3/etcdserver/InvBoot.lean`).** A new definition after `srvRestartDirs_Q`:
 ```lean
+def dataHalfK (dd : GoString) : IProp GF :=
+  backend.onFs iprop(∃ (R : Fs.Roots) (dq : DFrac) (qc : Qp) (jd jm js : Fs.Ino) (hd hm hs : Fs.NamesH),
+    ⌜dd.length < 2 ^ 60 ∧
+      hd.cur !! go!"member" = some (.dir jm) ∧ hd.cur !! go!".touch" = none ∧
+      (∀ b, (hd.cur !! b).isSome → b ∈ [go!".touch", go!"member"]) ∧
+      hm.cur !! go!"snap" = some (.dir js) ∧ hm.cur !! go!".touch" = none ∧
+      (∀ b, (hm.cur !! b).isSome → b ∈ [go!".touch", go!"snap"]) ∧
+      hs.cur !! go!".touch" = none ∧ (∀ b, (hs.cur !! b).isSome → b ∈ [go!".touch", go!"db"])⌝ ∗
+    Fs.osInv ∗ Fs.osSharedInv R ∗ Fs.osAboveInv ∗ Fs.osPathS R dd dq jd ∗ Fs.osCallPerm (Fs.callKey R dd) qc ∗
+    Fs.osNames jd (.except []) (DFrac.own (1 : Qp).half) hd ∗
+    Fs.osNames jm (.except []) (DFrac.own (1 : Qp).half) hm ∗
+    Fs.osNames js (.except [go!"db"]) (DFrac.own (1 : Qp).half) hs)
+```
+`bootOkK`'s three crash-mode rows:
+```lean
+    "Hsdo" ∷ (match t with
+      | none => snap.snapDirOwn (snap.snapDBPath (config.snapDirOf cfg.DataDir'))
+      | some _ => iprop(True)) ∗                                   -- was: snap.snapDirOwnQ … (1 : Qp).half
+    "Hsfree" ∷ (match t with
+      | none => snapFreeAll (snap.snapDBPath (config.snapDirOf cfg.DataDir'))
+      | some _ => iprop(True)) ∗                                   -- was: snapFreeAllQ … (1 : Qp).half
     "HrDirs" ∷ (match t with
       | none => srvRestartDirs cfg.DataDir'
-      | some _ => dataHalfK cfg.DataDir')   -- `Hsdo`, `Hsfree` at `some _`: `True`
+      | some _ => dataHalfK cfg.DataDir'))                          -- was: srvRestartDirsQ cfg.DataDir' (1 : Qp).half
 ```
-with `dataHalfK dd := ∃ jd hd jm hm js hs, osNames jd (.except []) ½ hd ∗ osNames jm (.except []) ½ hm ∗
-osNames js (.except [db]) ½ hs ∗ (spines and call permissions as in srvRestartDirsQ) ∗ ⌜hd.cur !! member = some (.dir jm)
-∧ hm.cur !! snap = some (.dir js) ∧ snap's names only .touch, db⌝`. H5, where `srvSnapKeepK` is built, joins the
-halves with the slot's, splits at the whole claims, and only then gives code `srvRestartDirsQ`, `snapDirOwnQ` and
-`snapFreeAllQ` (and the slot its parts). This is the join H4's draft already assigns to H5. `bootOkK … none` is
-unchanged, so `rfl` holds at the four axioms' instances (`FirstContractK.lean`'s examples).
+- The pure part names only what H5's split needs: `member` → `jm`, `snap` → `js`; each directory holds only its
+  `.touch` probe (naming nothing, the probes done) and its child, and `snap` holds only `.touch` and `db`.
+- The root's spine and call permission are included. No path below the root is included: a child's path holds
+  fractions of the parent's claims, which are all accounted for here and in the slot.
+- `srvRestartDirsQ`, `snapDirOwnQ` and `snapFreeAllQ` stay defined. They move to **H5**: after the join of these
+  halves with the slot's (H4 draft's `dataKeepF_join`), the whole claims are split and code gets them there.
+- `bootOkK … none` (`bootOk`) is unchanged: the four `rfl` examples in `FirstContractK.lean` still check. No proof
+  produced or consumed `bootOkK … (some _)` before H7.
 
-With T3, N2's lent forms return code's fractions at the `.except []` keys unchanged (as drafted above), and nothing
-in `bootstrap` splits a claim except the `e` flip. Without it, the composition cannot be written.
+**Trust base.** The axioms that state `bootOk` (`bootstrap.wp_proof_dist`, `wp_proofOne`, `wp_proofUnserved`,
+`wp_proofRestart`) reach `bootOkK`'s whole body, the `some _` arm included. So their deep fingerprints move, but not
+their meaning: they instantiate `t := none`. `etc/tcb-report.py --check` without `--update` lists the moves, and the
+baseline is not updated (coordinator-E's call; etcd-grove-03 proposes folding T3 into #90's joint review of the four
+posts). The `nomention` scan is `etc/tcb-collections/h7-t3-bootOkK.txt`.
+
+**Fingerprints (`etc/tcb-report.py --check`, baseline NOT updated; `CHECK 1` from exactly these three):**
+- `bootstrap.wp_proofOne`: 10784110933042678611 → 16622670992682038933;
+- `bootstrap.wp_proof_dist`: 3555044729874584963 → 13915039719521139865;
+- `bootstrap.wp_proofUnserved`: 11416474617985732576 → 12909296776862915334.
+
+Their meaning is unchanged: each states `bootOk`, which is `bootOkK … none`, and `none`'s rows are untouched. The
+deep fingerprint covers `bootOkK`'s whole body, so it moves. `bootstrap.wp_proofRestart` does not move. The
+`nomention` scan (`etc/tcb-collections/h7-t3-bootOkK.txt`) finds the same three axioms, through `bootOkK` and
+`dataHalfK`, and no axiom mentions the old `Q` forms. The baseline update waits for coordinator-E's OK.
+
+---
 
 ## F5's fork caveat (to go in `notes/`, with N1's entry)
 

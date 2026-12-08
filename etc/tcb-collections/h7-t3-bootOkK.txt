@@ -1,0 +1,13 @@
+# hNS H7 T3 (2026-12-08, coordinator-E #84 7503642509): the axioms whose statements reach `bootOkK`'s crash-mode rows,
+# definitions unfolded (`nomention`; etc/tcb-report.py --help). `dataHalfK` is new in `bootOkK`'s `some _` arm, in place
+# of `srvRestartDirsQ`/`snapDirOwnQ`/`snapFreeAllQ`; the boot axioms instantiate `t := none`, so their meaning is
+# unchanged (`rfl`, FirstContractK.lean's examples), but `nomention` unfolds the whole match.
+# `axioms ^$`: no axiom/sorry/opaque entries, only the criterion's.
+#   etc/tcb-report.py --collection etc/tcb-collections/h7-t3-bootOkK.txt
+roots .
+axioms ^$
+nomention dataHalfK
+nomention bootOkK
+nomention srvRestartDirsQ
+nomention snapDirOwnQ
+nomention snapFreeAllQ
