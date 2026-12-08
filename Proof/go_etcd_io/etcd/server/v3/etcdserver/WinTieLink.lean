@@ -117,7 +117,7 @@ theorem au_end_tie_link (Hp : persistent.law (GF := GF)) (kv : GoInterface) (γ 
     -- the link's eighth, in the protocol invariant
     iinv HiA with HA HcA
     imod HA with HA
-    icases consInv_srvLink_at γA Rw γr γw nm sA $$ [$Hpub $HA $Hst1] with ⟨Hst1, Hix, HbA⟩
+    icases consInv_srvLink_at γA Rw γr γw nm sA hpd $$ [$Hpub $HA $Hst1] with ⟨Hst1, Hix, HbA⟩
     icases ixLinkAt_pend γr nm sA $$ Hix with ⟨%x, Hl, Hlb⟩
     ihave %Hagl := ghostVar_agree nm.γs.st _ _ _ _ $$ Hw1 Hl
     subst x
@@ -188,7 +188,7 @@ theorem au_end_tie_link (Hp : persistent.law (GF := GF)) (kv : GoInterface) (γ 
       -- the link's eighth to the committed log: a bump for a non-empty commit
       iinv HiA with HA HcA
       imod HA with HA
-      icases consInv_srvLink_at γA Rw γr γw nm sA $$ [$Hpub $HA $Hst1] with ⟨Hst1, Hix, HbA⟩
+      icases consInv_srvLink_at γA Rw γr γw nm sA hpd $$ [$Hpub $HA $Hst1] with ⟨Hst1, Hix, HbA⟩
       icases ixLinkAt_commit γr γw nm sA pend log hpd $$ [$Hpub $Hix $Hnt] with ⟨%x, Hl, Hlb⟩
       ihave %Hagl := ghostVar_agree nm.γs.st _ _ _ _ $$ Hw1 Hl
       subst x
@@ -225,6 +225,69 @@ theorem au_end_tie_link (Hp : persistent.law (GF := GF)) (kv : GoInterface) (γ 
       iunfold winTok
       iunfold applyThread
       iframe Hw1 Hw2 Hwt Hst1 Hcu Hbw
+
+/-- **A restore update's payload, weakened.** -/
+theorem auRestore_wand (γ : MvccName) (σ' : MvccState) (Q Q' : MvccState → IProp GF) :
+    auRestore γ σ' Q ⊢ (∀ σ, Q σ -∗ Q' σ) -∗ auRestore γ σ' Q' := by
+  iintro Hau Hw
+  iunfold auRestore at Hau
+  iunfold auRestore
+  iauintro
+  ihave Hacc := aupd_aacc $$ Hau
+  unfold atomic_acc
+  imod Hacc with Hacc
+  isimp only [texist_cons, texist_nil, Std.Tele.app, ULift.down] at Hacc
+  icases Hacc with ⟨%x, Hx, Hcl⟩
+  imodintro
+  isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
+  iexists x
+  iframe Hx
+  isplit
+  · iintro Hx
+    icases Hcl with ⟨Hab, -⟩
+    imod Hab $$ Hx with Hau
+    imodintro
+    iframe Hau Hw
+  · iintro Hx
+    icases Hcl with ⟨-, Hco⟩
+    isimp only [tforall_cons, tforall_nil, Std.Tele.app, ULift.down] at Hco
+    imod Hco $$ Hx with HQ
+    imodintro
+    iapply Hw $$ HQ
+
+/-- (d6 round (B) B2, gap (ii) in Go's order) **A restore at the server, with the link's lent eighth** (`KV.Restore`, after
+the swap lent the link, `srvLink_lend`): `au_restore_tie` at the apply thread's eighth and the lent one, joined into the
+quarter it takes; the post splits them again, both at the restored log. The link is re-formed from the lent eighth after
+the call (`srvLink_relink_restore`). -/
+theorem au_restore_tie_link (Hp : persistent.law (GF := GF)) (kv : GoInterface) (γ : MvccName)
+    (γs : KVSNames) (Fr : Prop) (γl : GName) (γt : WTNames) (log log' : mvcc.Log) (c c' : Int)
+    (v : mvcc.Log × Option (List mvcc.Change)) (hl : log <+: log') (hc : c ≤ c') :
+    kvStoreInvG (GF := GF) kv γ Nx Cp γs ⊢ winTieInv Nx Fr γl γs γt -∗
+      wStQ γs (1 : Qp).half.half.half log c -∗ ghostVar γs.st (1 : Qp).half.half.half v -∗ crOwn γs c -∗
+      winTok γt none -∗ Nx log' -∗ Cp c' -∗
+        auRestore γ (stAt log' c') (fun σ => iprop(⌜σ = stAt log c⌝ ∗
+          wStQ γs (1 : Qp).half.half.half log' c' ∗
+          ghostVar γs.st (1 : Qp).half.half.half (log', (none : Option (List mvcc.Change))) ∗
+          crOwn γs c' ∗ winTok γt none)) := by
+  haveI := fun σ => Hp.2.2.2.2.2.1 γ σ
+  haveI := kvStoreInvG_persistent Hp kv γ Nx Cp γs
+  iintro #Hk #Ht Hw Hl Hc Hwt #Hnx #Hcp
+  iunfold wStQ at Hw
+  icases Hw with ⟨Hw1, Hw2⟩
+  ihave %Hag := ghostVar_agree γs.st _ _ _ _ $$ Hw1 Hl
+  subst Hag
+  ihave Hq := (ghostVar_split_half γs.st (1 : Qp).half.half (log, (none : Option (List mvcc.Change)))).2 $$ [Hw1 Hl]
+  · iframe
+  ihave HAU := au_restore_tie Nx Cp Hp kv γ γs Fr γl γt log log' c c' hl hc $$ Hk Ht [Hq Hw2] Hc Hwt Hnx Hcp
+  · iunfold wStQ; iframe
+  iapply (auRestore_wand γ (stAt log' c')) $$ HAU
+  iintro %σ ⟨%Hσ, Hw, Hc, Hwt⟩
+  iunfold wStQ at Hw
+  icases Hw with ⟨Hq, Hw2⟩
+  ihave ⟨Hw1, Hl⟩ := (ghostVar_split_half γs.st (1 : Qp).half.half _).1 $$ Hq
+  iunfold wStQ
+  iframe Hw1 Hw2 Hl Hc Hwt
+  ipureintro; exact Hσ
 
 end laws
 

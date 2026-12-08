@@ -117,10 +117,15 @@ structure SrvLate where
   prefix ends at most at `s.p` (not bumped); the KV bump hands it out (`ixLinkAt_bump`), the entry's close after the
   bump takes it back (`lkStep_srvLink_doneBumped`), so that close is ordered after the bump -/
   γb : GName
+  /-- (d6 round (B) B2, Finding 8b) the lend flag: half beside `ixLinkAt` in the live part (at `false`) or in its lent arm
+  (at `true`, `lentAt`), half with the apply thread (`lendHalf`, in `srvBeOwn` between entries); the snapshot's swap flips it
+  to `true` (`srvLink_lend`), the restore back (`srvLink_relink_restore`), so the post-lock hook's step, with the thread's half
+  at `false`, refutes the lent arm (`lkStepR_srvLink_hook`) -/
+  γlend : GName
 
 instance srvLate_countable : Pos.Countable SrvLate :=
-  countableOfLeftInverse (fun x => (x.γs, x.γk, x.pre, x.ai0, x.γp, x.γb))
-    (fun t => ⟨t.1, t.2.1, t.2.2.1, t.2.2.2.1, t.2.2.2.2.1, t.2.2.2.2.2⟩) (fun x => by cases x; rfl)
+  countableOfLeftInverse (fun x => (x.γs, x.γk, x.pre, x.ai0, x.γp, x.γb, x.γlend))
+    (fun t => ⟨t.1, t.2.1, t.2.2.1, t.2.2.2.1, t.2.2.2.2.1, t.2.2.2.2.2.1, t.2.2.2.2.2.2⟩) (fun x => by cases x; rfl)
 
 end count
 
@@ -270,16 +275,43 @@ instance ixLinkAt_timeless (γ : SrvRaft) (nm : SrvLate) (s : ApplyState) :
     Timeless (ixLinkAt (GF := GF) γ nm s) := by
   unfold ixLinkAt; infer_instance
 
+/-- (d6 round (B) B2, gap (ii) in Go's order) **The link's lent arm**: between the snapshot's swap (`ci.SetBackend`,
+`srvLink_lend`) and its `KV.Restore` (`srvLink_relink_restore`) the link's contents are with the apply thread; the lend flag's
+half at `true`, and nothing in flight. -/
+def lentAt (nm : SrvLate) (s : ApplyState) : IProp GF :=
+  iprop(⌜s.pending = false⌝ ∗ ghostVar nm.γlend (1 : Qp).half true)
+
+instance lentAt_timeless (nm : SrvLate) (s : ApplyState) : Timeless (lentAt (GF := GF) nm s) := by
+  unfold lentAt; infer_instance
+
+/-- (d6 round (B) B2, Finding 8b) **The apply thread's half of the lend flag** (in `srvBeOwn` at `false` between entries). -/
+def lendHalf (γw : GName) (b : Bool) : IProp GF :=
+  iprop(∃ nm : SrvLate, latePub γw nm ∗ ghostVar nm.γlend (1 : Qp).half b)
+
+instance lendHalf_timeless (γw : GName) (b : Bool) : Timeless (lendHalf (GF := GF) γw b) := by
+  unfold lendHalf; infer_instance
+
 /-- (B2, d6 §13.10.4 with the boot part of §13.10.7) **The server's link**: the boot part is half of the late
-slot `γw` at `none`, the live part the slot published at some names with the mirror linked at them. -/
+slot `γw` at `none`, the live part the slot published at some names with the mirror linked at them (and the lend flag's
+half at `false`), or (d6 round (B) B2) lent (`lentAt`). -/
 def srvLink (γ : SrvRaft) (γw : GName) : TLink GF :=
   ⟨dghostVar γw (DFrac.own (1 : Qp).half) (none : Option SrvLate),
-   fun s => iprop(∃ nm : SrvLate, latePub γw nm ∗ ixLinkAt γ nm s),
+   fun s => iprop(∃ nm : SrvLate, latePub γw nm ∗
+     ((ixLinkAt γ nm s ∗ ghostVar nm.γlend (1 : Qp).half false) ∨ lentAt nm s)),
    by infer_instance,
    fun _ => by infer_instance⟩
 
 theorem srvLink_IL (γ : SrvRaft) (γw : GName) (s : ApplyState) :
-    (srvLink (GF := GF) γ γw).IL s = iprop(∃ nm : SrvLate, latePub γw nm ∗ ixLinkAt γ nm s) := rfl
+    (srvLink (GF := GF) γ γw).IL s = iprop(∃ nm : SrvLate, latePub γw nm ∗
+      ((ixLinkAt γ nm s ∗ ghostVar nm.γlend (1 : Qp).half false) ∨ lentAt nm s)) := rfl
+
+/-- The lent arm stays along a step that keeps nothing in flight. -/
+theorem lentAt_mono (nm : SrvLate) (s s' : ApplyState) (hpd : s.pending = false → s'.pending = false) :
+    lentAt (GF := GF) nm s ⊢ lentAt nm s' := by
+  unfold lentAt
+  iintro ⟨%h, H⟩
+  iframe H
+  ipureintro; exact hpd h
 
 /-! ### The link's moves -/
 
@@ -287,13 +319,20 @@ theorem srvLink_IL (γ : SrvRaft) (γw : GName) (s : ApplyState) :
 `(eff, p]` is inside the old one (the identity rows). -/
 theorem srvLink_IL_mono (γ : SrvRaft) (γw : GName) (s s' : ApplyState) (hp : s'.p = s.p)
     (h : ∀ e : Int, ixLinkOk s e → ixLinkOk s' e)
-    (hr : ∀ j : Int, uint.Z s'.eff < j ∧ j ≤ uint.Z s'.p → uint.Z s.eff < j ∧ j ≤ uint.Z s.p) :
+    (hr : ∀ j : Int, uint.Z s'.eff < j ∧ j ≤ uint.Z s'.p → uint.Z s.eff < j ∧ j ≤ uint.Z s.p)
+    (hpd : s.pending = false → s'.pending = false) :
     (srvLink (GF := GF) γ γw).IL s ⊢ (srvLink γ γw).IL s' := by
   rw [srvLink_IL, srvLink_IL]
-  unfold ixLinkAt
-  iintro ⟨%nm, #Hp, %pd, %A, Hm, #Hlb, Hc, %Hok, #Hr, Hb⟩
+  iintro ⟨%nm, #Hp, HL⟩
   iexists nm
   iframe Hp
+  icases HL with (⟨HL, Hf⟩ | HL)
+  rotate_left
+  · iright; iapply lentAt_mono nm s s' hpd $$ HL
+  ileft
+  iframe Hf
+  unfold ixLinkAt
+  icases HL with ⟨%pd, %A, Hm, #Hlb, Hc, %Hok, #Hr, Hb⟩
   iexists pd, A
   rw [hp]
   iframe Hm Hlb Hc
@@ -308,18 +347,15 @@ theorem srvLink_IL_mono (γ : SrvRaft) (γw : GName) (s s' : ApplyState) (hp : s
 /-- (d6 §13.12.5) The live part moves along any step that does not decrease the applied index, keeps the link's
 pure part and whose range `(eff, p]` is inside the old one: the counter of `s.p` moves with it. A prefix past the old
 `p` stays past the new one (`hb`: the bump witness is not needed). -/
-theorem srvLink_IL_step (γ : SrvRaft) (γw : GName) (s s' : ApplyState) (hp : uint.nat s.p ≤ uint.nat s'.p)
+theorem ixLinkAt_step (γ : SrvRaft) (nm : SrvLate) (s s' : ApplyState) (hp : uint.nat s.p ≤ uint.nat s'.p)
     (h : ∀ e : Int, ixLinkOk s e → ixLinkOk s' e)
     (hr : ∀ j : Int, uint.Z s'.eff < j ∧ j ≤ uint.Z s'.p → uint.Z s.eff < j ∧ j ≤ uint.Z s.p)
     (hb : ∀ e : Int, ixLinkOk s e → uint.Z s.p < e → uint.Z s'.p < e) :
-    (srvLink (GF := GF) γ γw).IL s ⊢ |==> (srvLink γ γw).IL s' := by
-  rw [srvLink_IL, srvLink_IL]
+    ixLinkAt (GF := GF) γ nm s ⊢ |==> ixLinkAt γ nm s' := by
   unfold ixLinkAt
-  iintro ⟨%nm, #Hp, %pd, %A, Hm, #Hlb, Hc, %Hok, #Hr, Hb⟩
+  iintro ⟨%pd, %A, Hm, #Hlb, Hc, %Hok, #Hr, Hb⟩
   imod mono_nat_own_update (uint.nat s'.p) hp $$ Hc with ⟨Hc, -⟩
   imodintro
-  iexists nm
-  iframe Hp
   iexists pd, A
   iframe Hm Hlb Hc
   isplitr
@@ -332,38 +368,92 @@ theorem srvLink_IL_step (γ : SrvRaft) (γw : GName) (s s' : ApplyState) (hp : u
   · ileft; ipureintro; exact hb _ Hok Hb
   · iright; iexact Hb
 
+theorem srvLink_IL_step (γ : SrvRaft) (γw : GName) (s s' : ApplyState) (hp : uint.nat s.p ≤ uint.nat s'.p)
+    (h : ∀ e : Int, ixLinkOk s e → ixLinkOk s' e)
+    (hr : ∀ j : Int, uint.Z s'.eff < j ∧ j ≤ uint.Z s'.p → uint.Z s.eff < j ∧ j ≤ uint.Z s.p)
+    (hb : ∀ e : Int, ixLinkOk s e → uint.Z s.p < e → uint.Z s'.p < e)
+    (hpd : s.pending = false → s'.pending = false) :
+    (srvLink (GF := GF) γ γw).IL s ⊢ |==> (srvLink γ γw).IL s' := by
+  rw [srvLink_IL, srvLink_IL]
+  iintro ⟨%nm, #Hp, HL⟩
+  icases HL with (⟨HL, Hf⟩ | HL)
+  rotate_left
+  · imodintro; iexists nm; iframe Hp; iright; iapply lentAt_mono nm s s' hpd $$ HL
+  imod ixLinkAt_step γ nm s s' hp h hr hb $$ HL with HL
+  imodintro
+  iexists nm
+  iframe Hp
+  ileft
+  iframe HL Hf
+
 /-- A step that does not decrease the applied index, keeps the link's pure part and stays inside the range
 `(eff, p]`, and keeps a prefix past `p` past it, keeps the link. -/
 theorem lkStep_srvLink (γ0 : ApplyNames) (γ : SrvRaft) (γw : GName) (R : IProp GF) (s s' : ApplyState)
     (hp : uint.nat s.p ≤ uint.nat s'.p) (h : ∀ e : Int, ixLinkOk s e → ixLinkOk s' e)
     (hr : ∀ j : Int, uint.Z s'.eff < j ∧ j ≤ uint.Z s'.p → uint.Z s.eff < j ∧ j ≤ uint.Z s.p)
-    (hb : ∀ e : Int, ixLinkOk s e → uint.Z s.p < e → uint.Z s'.p < e) :
+    (hb : ∀ e : Int, ixLinkOk s e → uint.Z s.p < e → uint.Z s'.p < e)
+    (hpd : s.pending = false → s'.pending = false) :
     lkStep γ0 (srvLink (GF := GF) γ γw) R s s' :=
   lkStep_of_IL γ0 _ R s s' (by
     iintro ⟨-, HI⟩
-    iapply srvLink_IL_step γ γw s s' hp h hr hb
+    iapply srvLink_IL_step γ γw s s' hp h hr hb hpd
     iexact HI)
 
 /-- (d6 §13.10.7's open item) **The server's link moves with the consistent index alone**: its live part does
 not read `k`. What `wp_ci_get` and the slow path's store (`ci_load_store_au`) take at runtime. -/
 theorem lkMoveK_srvLink (γ0 : ApplyNames) (γ : SrvRaft) (γw : GName) :
     lkMoveK γ0 (srvLink (GF := GF) γ γw) iprop(True) :=
-  lkMoveK_of_IL γ0 _ (fun s _ => srvLink_IL_mono γ γw s _ rfl (fun _ h => h) (fun _ h => h))
+  lkMoveK_of_IL γ0 _ (fun s _ => srvLink_IL_mono γ γw s _ rfl (fun _ h => h) (fun _ h => h) (fun h => h))
 
 /-- **The post-lock hook keeps the link** (`hook_set_au`: `k := i`, the writes pending): with nothing in
-flight the prefix's end is in `[eff, p]`, and the hook moves neither. -/
-theorem lkStep_srvLink_hook (γ0 : ApplyNames) (γ : SrvRaft) (γw : GName) (s : ApplyState) (i : w64) :
-    lkStep γ0 (srvLink (GF := GF) γ γw) iprop(True) s { s with k := i, pending := true } :=
-  lkStep_srvLink γ0 γ γw _ s _ (Nat.le_refl _) (fun e h => by
+flight the prefix's end is in `[eff, p]`, and the hook moves neither. (d6 round (B) B2, Finding 8b) The apply thread's half
+of the lend flag at `false` refutes the lent arm, and is given back. -/
+theorem lkStepR_srvLink_hook (γ0 : ApplyNames) (γ : SrvRaft) (γw : GName) (s : ApplyState) (i : w64) :
+    lendHalf (GF := GF) γw false ∗ consLk γ0 (srvLink γ γw) s ⊢
+      |==> (lendHalf γw false ∗ consLk γ0 (srvLink γ γw) { s with k := i, pending := true }) := by
+  iintro ⟨Hh, HL⟩
+  iunfold consLk at HL
+  iunfold consLk
+  icases HL with (HB | ⟨He, HI⟩)
+  · iframe Hh; imodintro; ileft; iexact HB
+  rw [srvLink_IL, srvLink_IL]
+  iunfold lendHalf at Hh
+  icases Hh with ⟨%nm', #Hp', Hh⟩
+  icases HI with ⟨%nm, #Hp, HL⟩
+  iunfold latePub at Hp Hp'
+  icombine Hp Hp' gives %Hn
+  obtain ⟨-, Hn⟩ := Hn
+  have Hn' := Option.some_inj.mp Hn
+  subst nm'
+  icases HL with (⟨HL, Hf⟩ | HL)
+  rotate_left
+  · iunfold lentAt at HL
+    icases HL with ⟨-, Ht⟩
+    iexfalso
+    icombine Hh Ht gives %Hc
+    obtain ⟨-, Hc⟩ := Hc
+    exact absurd Hc (by decide)
+  imod (ixLinkAt_step γ nm s { s with k := i, pending := true } (Nat.le_refl _) (fun e h => by
     unfold ixLinkOk at h ⊢
     rcases h with h | ⟨_, h⟩
     · exact Or.inl h
-    · exact Or.inr ⟨rfl, h⟩) (fun _ h => h) (fun _ _ h => h)
+    · exact Or.inr ⟨rfl, h⟩) (fun _ h => h) (fun _ _ h => h)) $$ HL with HL
+  imodintro
+  isplitl [Hh]
+  · iunfold lendHalf; iexists nm; iunfold latePub; iframe Hp Hh
+  iright
+  iframe He
+  try rw [srvLink_IL]
+  iexists nm
+  iunfold latePub
+  iframe Hp
+  ileft
+  iframe HL Hf
 
 /-- **The deferred advance keeps the link** (`ci_advance_au`: `k := i` alone). -/
 theorem lkStep_srvLink_advance (γ0 : ApplyNames) (γ : SrvRaft) (γw : GName) (s : ApplyState) (i : w64) :
     lkStep γ0 (srvLink (GF := GF) γ γw) iprop(True) s { s with k := i } :=
-  lkStep_srvLink γ0 γ γw _ s _ (Nat.le_refl _) (fun _ h => h) (fun _ h => h) (fun _ _ h => h)
+  lkStep_srvLink γ0 γ γw _ s _ (Nat.le_refl _) (fun _ h => h) (fun _ h => h) (fun _ _ h => h) (fun h => h)
 
 /-- (d6 round 2, the Finding 4 closure (a)) **The bump witness**: the published link's token, which the link holds while
 its prefix ends at most at `p` and the KV bump hands out (`ixLinkAt_bump`). What the entry's close after the bump takes
@@ -385,11 +475,14 @@ theorem lkStep_srvLink_doneBumped (γ0 : ApplyNames) (γ : SrvRaft) (γw : GName
   lkStep_of_IL γ0 _ _ s _ (by
     rw [srvLink_IL, srvLink_IL]
     unfold ixLinkAt bumpWit latePub
-    iintro ⟨⟨%nm', #Hp', Ht⟩, %nm, #Hp, %pd, %A, Hm, #Hlb, Hc, %Hok, #Hr, Hb⟩
+    iintro ⟨⟨%nm', #Hp', Ht⟩, %nm, #Hp, HL⟩
     icombine Hp Hp' gives %Hn
     obtain ⟨-, Hn⟩ := Hn
     have Hn' := Option.some_inj.mp Hn
     subst nm'
+    icases HL with (⟨⟨%pd, %A, Hm, #Hlb, Hc, %Hok, #Hr, Hb⟩, Hf⟩ | HL)
+    rotate_left
+    · imodintro; iexists nm; iframe Hp; iright; iapply lentAt_mono nm s _ (fun _ => rfl) $$ HL
     icases Hb with (%Hb | Hb)
     rotate_left
     · iexfalso
@@ -400,6 +493,8 @@ theorem lkStep_srvLink_doneBumped (γ0 : ApplyNames) (γ : SrvRaft) (γw : GName
     imodintro
     iexists nm
     iframe Hp
+    ileft
+    iframe Hf
     iexists pd, A
     iframe Hm Hlb Hc
     isplitr
@@ -422,6 +517,7 @@ link is not in its pending disjunct (`hnb`), so it holds the witness. -/
 theorem lkStep_srvLink_relink (γ0 : ApplyNames) (γ : SrvRaft) (γw : GName) (R : IProp GF)
     (s s' : ApplyState) (hp : uint.nat s.p ≤ uint.nat s'.p)
     (hnb : ∀ e : Int, ixLinkOk s e → e ≤ uint.Z s.p)
+    (hpd : s'.pending = false)
     (h : ∀ (nm : SrvLate) (A : List EntryModel),
       R ∗ latePub γw nm ∗ srvRLogLb (lateRN γ nm) A ∗ idRows γ nm (uint.Z s.eff) (uint.Z s.p) ∗
         ⌜ixLinkOk s (uint.Z nm.ai0 + A.length)⌝ ⊢
@@ -431,7 +527,10 @@ theorem lkStep_srvLink_relink (γ0 : ApplyNames) (γ : SrvRaft) (γw : GName) (R
   lkStep_of_IL γ0 _ R s s' (by
     rw [srvLink_IL, srvLink_IL]
     unfold ixLinkAt
-    iintro ⟨HR, %nm, #Hp, %pd, %A, Hm, #Hlb, Hc, %Hok, #Hr, Hb⟩
+    iintro ⟨HR, %nm, #Hp, HL⟩
+    icases HL with (⟨⟨%pd, %A, Hm, #Hlb, Hc, %Hok, #Hr, Hb⟩, Hf⟩ | HL)
+    rotate_left
+    · imodintro; iexists nm; iframe Hp; iright; iapply lentAt_mono nm s _ (fun _ => hpd) $$ HL
     icases Hb with (%Hb | Hb)
     · exfalso; have := hnb _ Hok; omega
     icases h nm A $$ [$HR $Hp $Hlb $Hr] with ⟨%A', #Hlb', #Hr', %Heq, %Hok'⟩
@@ -440,6 +539,8 @@ theorem lkStep_srvLink_relink (γ0 : ApplyNames) (γ : SrvRaft) (γw : GName) (R
     imodintro
     iexists nm
     iframe Hp
+    ileft
+    iframe Hf
     iexists pd, A'
     rw [Heq]
     iframe Hm Hlb' Hc Hr'
@@ -460,7 +561,10 @@ theorem lkStep_srvLink_skipId (γ0 : ApplyNames) (γ : SrvRaft) (γw : GName) (R
   lkStep_of_IL γ0 _ R s _ (by
     rw [srvLink_IL, srvLink_IL]
     unfold ixLinkAt
-    iintro ⟨HR, %nm, #Hp, %pd, %A, Hm, #Hlb, Hc, %Hok, #Hr, Hb⟩
+    iintro ⟨HR, %nm, #Hp, HL⟩
+    icases HL with (⟨⟨%pd, %A, Hm, #Hlb, Hc, %Hok, #Hr, Hb⟩, Hf⟩ | HL)
+    rotate_left
+    · imodintro; iexists nm; iframe Hp; iright; iapply lentAt_mono nm s { s with p := i } (fun h => h) $$ HL
     have hle : uint.Z s.eff ≤ uint.Z nm.ai0 + A.length ∧ uint.Z nm.ai0 + A.length ≤ uint.Z s.p := by
       unfold ixLinkOk at Hok
       rcases Hok with Hok | ⟨Hpd, _⟩
@@ -473,6 +577,8 @@ theorem lkStep_srvLink_skipId (γ0 : ApplyNames) (γ : SrvRaft) (γw : GName) (R
     imodintro
     iexists nm
     iframe Hp
+    ileft
+    iframe Hf
     iexists pd, A
     iframe Hm Hlb Hc
     isplitr
@@ -495,7 +601,7 @@ theorem lkStep_srvLink_closeId (γ0 : ApplyNames) (γ : SrvRaft) (γw : GName) (
       ∃ Ak : List EntryModel, srvRLogLb (lateRN γ nm) Ak ∗ idRow γ nm (uint.Z s.k) ∗
         ⌜uint.Z nm.ai0 + Ak.length = uint.Z s.k⌝) :
     lkStep γ0 (srvLink (GF := GF) γ γw) R s { k := s.k, p := s.k, eff := s.k, pending := false } :=
-  lkStep_srvLink_relink γ0 γ γw R s _ (by dsimp only; word) hnb (fun nm A => by
+  lkStep_srvLink_relink γ0 γ γw R s _ (by dsimp only; word) hnb rfl (fun nm A => by
     iintro ⟨HR, #Hp, #Hlb, #Hr, %Hok⟩
     icases h nm $$ [$HR $Hp] with ⟨%Ak, #Hlk, #Hik, %Hend⟩
     have he := hnb _ Hok
@@ -628,33 +734,41 @@ theorem ixLinkAt_bump (γ : SrvRaft) (nm : SrvLate) (s : ApplyState) (At : List 
 
 /-! ### Publication and reading the published link -/
 
+/-- The boot part of the server's link. -/
+theorem srvLink_B (γ : SrvRaft) (γw : GName) :
+    (srvLink (GF := GF) γ γw).B = dghostVar γw (DFrac.own (1 : Qp).half) (none : Option SrvLate) := rfl
+
 /-- (d6 §13.10.4's publication) **The server publishes the late slot**, holding the other half of it at
 `none`: the link, which is in its boot part (the published part is refuted by that half), goes to its live part
-at the names `nm`, given the boot's end and the mirror linked at the protocol's state `s`; the server keeps the
-slot published. In `NewServer`, inside `consInv` (`applyN`), before the apply thread starts. -/
+at the names `nm`, given the boot's end and the mirror linked at the protocol's state `s` (with the lend flag's half
+at `false`, d6 round (B) B2); the server keeps the slot published. In `NewServer`, inside `consInv` (`applyN`), before
+the apply thread starts. -/
 theorem srvLink_publish (E : CoPset) (γ0 : ApplyNames) (γ : SrvRaft) (γw : GName) (nm : SrvLate) (s : ApplyState) :
     dghostVar (GF := GF) γw (DFrac.own (1 : Qp).half) (none : Option SrvLate) ∗
-      consLk γ0 (srvLink γ γw) s ∗ bootEnded γ0 ∗ ixLinkAt γ nm s ⊢
+      consLk γ0 (srvLink γ γw) s ∗ bootEnded γ0 ∗ ixLinkAt γ nm s ∗ ghostVar nm.γlend (1 : Qp).half false ⊢
       |={E}=> consLk γ0 (srvLink γ γw) s ∗ latePub γw nm := by
-  show dghostVar (GF := GF) γw (DFrac.own (1 : Qp).half) (none : Option SrvLate) ∗
-      (dghostVar γw (DFrac.own (1 : Qp).half) (none : Option SrvLate) ∨
-        (bootEnded γ0 ∗ ∃ nm' : SrvLate, dghostVar γw DFrac.discard (some nm') ∗ ixLinkAt γ nm' s)) ∗
-      bootEnded γ0 ∗ ixLinkAt γ nm s ⊢
-      |={E}=> (dghostVar γw (DFrac.own (1 : Qp).half) (none : Option SrvLate) ∨
-        (bootEnded γ0 ∗ ∃ nm' : SrvLate, dghostVar γw DFrac.discard (some nm') ∗ ixLinkAt γ nm' s)) ∗
-        dghostVar γw DFrac.discard (some nm)
-  iintro ⟨Hw, HL, #He, Hix⟩
-  icases HL with (HB | ⟨-, %nm', Hp, -⟩)
-  · imod dghostVar_update_halves (some nm) γw none none $$ Hw HB with ⟨Hw, -⟩
+  iintro ⟨Hw, HL, #He, Hix, Hf⟩
+  iunfold consLk at HL
+  iunfold consLk
+  icases HL with (HB | ⟨-, HI⟩)
+  · rw [srvLink_B] at *
+    imod dghostVar_update_halves (some nm) γw none none $$ Hw HB with ⟨Hw, -⟩
     imod dghostVar_persist γw _ _ $$ Hw with #Hw
     imodintro
+    iunfold latePub
     iframe Hw
     iright
     iframe He
-    try iexists nm
-    try iframe Hw
-    iexact Hix
+    rw [srvLink_IL]
+    iexists nm
+    iunfold latePub
+    iframe Hw
+    ileft
+    iframe Hix Hf
   · iexfalso
+    try rw [srvLink_IL] at *
+    icases HI with ⟨%nm', Hp, -⟩
+    iunfold latePub at Hp
     icombine Hw Hp gives %Hc
     obtain ⟨-, h⟩ := Hc
     exact absurd h (by simp)
@@ -662,47 +776,48 @@ theorem srvLink_publish (E : CoPset) (γ0 : ApplyNames) (γ : SrvRaft) (γw : GN
 /-- **The published slot refutes the link's boot part.** -/
 theorem srvLink_B_pub (γ : SrvRaft) (γw : GName) (nm : SrvLate) :
     latePub (GF := GF) γw nm ∗ (srvLink γ γw).B ⊢ iprop(False) := by
-  show dghostVar (GF := GF) γw DFrac.discard (some nm) ∗
-      dghostVar γw (DFrac.own (1 : Qp).half) (none : Option SrvLate) ⊢ iprop(False)
+  rw [srvLink_B]
+  unfold latePub
   iintro ⟨Hp, HB⟩
   icombine Hp HB gives %Hc
   obtain ⟨-, h⟩ := Hc
   exact absurd h (by simp)
 
 /-- (d6 §13.10.4's law, step 4) **Reading the published link**: with the slot published at `nm`, the link at
-the state `s` is its live part at `nm`, the mirror linked at `s`; the way back takes the mirror linked at any
+the state `s` is its live part at `nm` (linked at `s`, or lent: d6 round (B) B2); the way back takes either at any
 state. -/
 theorem srvLink_open (γ0 : ApplyNames) (γ : SrvRaft) (γw : GName) (nm : SrvLate) (s : ApplyState) :
     latePub (GF := GF) γw nm ∗ consLk γ0 (srvLink γ γw) s ⊢
-      ixLinkAt γ nm s ∗ ∀ s' : ApplyState, ixLinkAt γ nm s' -∗ consLk γ0 (srvLink γ γw) s' := by
-  show dghostVar (GF := GF) γw DFrac.discard (some nm) ∗
-      (dghostVar γw (DFrac.own (1 : Qp).half) (none : Option SrvLate) ∨
-        (bootEnded γ0 ∗ ∃ nm' : SrvLate, dghostVar γw DFrac.discard (some nm') ∗ ixLinkAt γ nm' s)) ⊢
-      ixLinkAt γ nm s ∗ ∀ s' : ApplyState, ixLinkAt γ nm s' -∗
-        (dghostVar γw (DFrac.own (1 : Qp).half) (none : Option SrvLate) ∨
-          (bootEnded γ0 ∗ ∃ nm' : SrvLate, dghostVar γw DFrac.discard (some nm') ∗ ixLinkAt γ nm' s'))
+      ((ixLinkAt γ nm s ∗ ghostVar nm.γlend (1 : Qp).half false) ∨ lentAt nm s) ∗
+      ∀ s' : ApplyState, ((ixLinkAt γ nm s' ∗ ghostVar nm.γlend (1 : Qp).half false) ∨ lentAt nm s') -∗
+        consLk γ0 (srvLink γ γw) s' := by
   iintro ⟨#Hp, HL⟩
-  icases HL with (HB | ⟨#He, %nm', #Hp', Hix⟩)
+  iunfold consLk at HL
+  icases HL with (HB | ⟨#He, HI⟩)
   · iexfalso
-    icombine Hp HB gives %Hc
-    obtain ⟨-, h⟩ := Hc
-    exact absurd h (by simp)
-  · icombine Hp Hp' gives %Hc
-    obtain ⟨-, h⟩ := Hc
-    cases h
-    iframe Hix
-    iintro %s' Hix'
-    iright
-    iframe He
-    iexists nm
-    iframe Hp Hix'
+    iapply srvLink_B_pub γ γw nm $$ [$Hp $HB]
+  try rw [srvLink_IL] at *
+  icases HI with ⟨%nm', #Hp', Hix⟩
+  iunfold latePub at Hp Hp'
+  icombine Hp Hp' gives %Hc
+  obtain ⟨-, h⟩ := Hc
+  cases h
+  iframe Hix
+  iintro %s' Hix'
+  iunfold consLk
+  iright
+  iframe He
+  rw [srvLink_IL]
+  iexists nm
+  iunfold latePub
+  iframe Hp Hix'
 
 /-- (d6 round 2, part 2) **The published link inside the protocol invariant, at the apply thread's state**: with the
 late slot published at `nm` and the apply thread's half of the protocol's state at `s`, the invariant's link is
-`ixLinkAt γ nm s` (the invariant is not frozen: the thread's half refutes that), with the way back. What the tie's
-builders (`au_end_tie_link`) open the invariant with. -/
+`ixLinkAt γ nm s` (the invariant is not frozen: the thread's half refutes that; (d6 round (B) B2) not lent: an entry is in
+flight, `hpd`), with the way back. What the tie's builders (`au_end_tie_link`) open the invariant with. -/
 theorem consInv_srvLink_at (γ0 : ApplyNames) (Rw : TRow GF) (γ : SrvRaft) (γw : GName) (nm : SrvLate)
-    (s : ApplyState) :
+    (s : ApplyState) (hpd : s.pending = true) :
     latePub (GF := GF) γw nm ∗ consInv γ0 Rw (srvLink γ γw) ∗ ghostVar γ0.st (1 : Qp).half s ⊢
       ghostVar γ0.st (1 : Qp).half s ∗ ixLinkAt γ nm s ∗ (ixLinkAt γ nm s -∗ consInv γ0 Rw (srvLink γ γw)) := by
   iintro ⟨#Hp, Hi, Hst⟩
@@ -716,6 +831,11 @@ theorem consInv_srvLink_at (γ0 : ApplyNames) (Rw : TRow GF) (γ : SrvRaft) (γw
   icombine Hst Hs gives %Heq
   obtain ⟨_, rfl⟩ := Heq
   ihave ⟨Hix, Hback⟩ := srvLink_open γ0 γ γw nm s $$ [$Hp $HL]
+  icases Hix with (⟨Hix, Hf⟩ | Hlent)
+  rotate_left
+  · iunfold lentAt at Hlent
+    icases Hlent with ⟨%h, -⟩
+    exfalso; rw [hpd] at h; exact absurd h (by decide)
   iframe Hst Hix
   iintro Hix
   iunfold consInv
@@ -725,7 +845,136 @@ theorem consInv_srvLink_at (γ0 : ApplyNames) (Rw : TRow GF) (γ : SrvRaft) (γw
   · ileft
     iunfold consInvAt
     iframe Hk Hs Hrest
-  iapply Hback $$ Hix
+  iapply Hback $$ [Hix Hf]
+  ileft
+  iframe Hix Hf
+
+/-! ### Gap (ii) in Go's order: the snapshot's swap lends the link, its restore re-forms it (d6 round (B) B2) -/
+
+/-- (d6 round (B) B2, gap (ii)) **What the snapshot's swap lends to the apply thread** besides the mirror's eighth: the
+counter's authority at the old applied index `n`, the bump token (the link was not pending) and the lend flag's half at
+`true`. -/
+def lentOut (γw : GName) (nm : SrvLate) (n : Nat) : IProp GF :=
+  iprop(latePub γw nm ∗ monoNatAuthOwn nm.γp 1 n ∗ token nm.γb ∗ ghostVar nm.γlend (1 : Qp).half true)
+
+/-- (d6 round (B) B2, gap (ii)) **The snapshot's swap lends the link** (`ci_swap_auG`'s wand, at `ci.SetBackend`): with
+the apply thread's half of the lend flag at `false` and nothing in flight, the link at the old state `s` (published, not
+lent) gives the apply thread its contents (the mirror's eighth at some value, and `lentOut`), and the link at the new state
+`s'` is its lent arm. -/
+theorem srvLink_lend (γ0 : ApplyNames) (γ : SrvRaft) (γw : GName) (s s' : ApplyState)
+    (hps : s.pending = false) (hps' : s'.pending = false) :
+    lendHalf (GF := GF) γw false ∗ consLk γ0 (srvLink γ γw) s ⊢
+      |==> (consLk γ0 (srvLink γ γw) s' ∗ ∃ (nm : SrvLate) (v : mvcc.Log × Option (List mvcc.Change)),
+        ghostVar nm.γs.st (1 : Qp).half.half.half v ∗ lentOut γw nm (uint.nat s.p)) := by
+  iintro ⟨Hh, HL⟩
+  iunfold lendHalf at Hh
+  icases Hh with ⟨%nm, #Hp, Hh⟩
+  iunfold consLk at HL
+  icases HL with (HB | ⟨#He, HI⟩)
+  · iexfalso; iapply srvLink_B_pub γ γw nm $$ [$Hp $HB]
+  rw [srvLink_IL] at *
+  icases HI with ⟨%nm', #Hp', HL⟩
+  iunfold latePub at Hp Hp'
+  icombine Hp Hp' gives %Hn
+  obtain ⟨-, Hn⟩ := Hn
+  have Hn' := Option.some_inj.mp Hn
+  subst nm'
+  icases HL with (⟨HL, Hf⟩ | HL)
+  rotate_left
+  · iunfold lentAt at HL
+    icases HL with ⟨-, Ht⟩
+    iexfalso
+    icombine Hh Ht gives %Hc
+    obtain ⟨-, Hc⟩ := Hc
+    exact absurd Hc (by decide)
+  iunfold ixLinkAt at HL
+  icases HL with ⟨%pd, %A, Hm, #Hlb, Hc, %Hok, #Hr, Hb⟩
+  icases Hb with (%Hb | Hb)
+  · exfalso
+    unfold ixLinkOk at Hok
+    rcases Hok with Hok | ⟨Hpd, _⟩
+    · omega
+    · rw [hps] at Hpd; exact absurd Hpd (by decide)
+  imod ghostVar_update_halves true nm.γlend false false $$ Hh Hf with ⟨Hh, Hf⟩
+  imodintro
+  isplitl [Hf]
+  · iunfold consLk
+    iright
+    iframe He
+    rw [srvLink_IL]
+    iexists nm
+    iunfold latePub
+    iframe Hp
+    iright
+    iunfold lentAt
+    iframe Hf
+    ipureintro; exact hps'
+  iexists nm, (kvModel nm.γk A, pd)
+  iframe Hm
+  iunfold lentOut
+  iunfold latePub
+  iframe Hp Hc Hb Hh
+
+/-- (d6 round (B) B2, gap (ii)) **The snapshot's restore re-forms the link** (`au_restore_tie_link`, at `KV.Restore`): with
+what the swap lent, the mirror's eighth at the KV model of a committed prefix `A'` ending in the protocol's `[eff, p]`
+(`hok`; `eff = p` after the swap: no identity row), the counter moved from the old applied index `n ≤ p` (`applySnapshot`'s
+`p ≤ idx`), the link goes from its lent arm back to `ixLinkAt` at the current state `s1`, and the apply thread's half of the
+lend flag comes back at `false`. -/
+theorem srvLink_relink_restore (γ0 : ApplyNames) (γ : SrvRaft) (γw : GName) (nm : SrvLate) (n : Nat) (s1 : ApplyState)
+    (A' : List EntryModel) (pd : Option (List mvcc.Change))
+    (hn : n ≤ uint.nat s1.p) (hok : ixLinkOk s1 (uint.Z nm.ai0 + A'.length)) (he : s1.eff = s1.p) :
+    lentOut (GF := GF) γw nm n ∗ ghostVar nm.γs.st (1 : Qp).half.half.half (kvModel nm.γk A', pd) ∗
+      srvRLogLb (lateRN γ nm) A' ∗ consLk γ0 (srvLink γ γw) s1 ⊢
+      |==> (consLk γ0 (srvLink γ γw) s1 ∗ lendHalf γw false) := by
+  iintro ⟨Ho, Hm, #Hlb, HL⟩
+  iunfold lentOut at Ho
+  icases Ho with ⟨#Hp, Hc, Hb, Hh⟩
+  iunfold consLk at HL
+  icases HL with (HB | ⟨#He, HI⟩)
+  · iexfalso; iapply srvLink_B_pub γ γw nm $$ [$Hp $HB]
+  rw [srvLink_IL] at *
+  icases HI with ⟨%nm', #Hp', HL⟩
+  iunfold latePub at Hp Hp'
+  icombine Hp Hp' gives %Hn
+  obtain ⟨-, Hn⟩ := Hn
+  have Hn' := Option.some_inj.mp Hn
+  subst nm'
+  icases HL with (⟨-, Hf⟩ | HL)
+  · iexfalso
+    icombine Hh Hf gives %Hc
+    obtain ⟨-, Hc⟩ := Hc
+    exact absurd Hc (by decide)
+  iunfold lentAt at HL
+  icases HL with ⟨-, Hf⟩
+  imod ghostVar_update_halves false nm.γlend true true $$ Hh Hf with ⟨Hh, Hf⟩
+  imod mono_nat_own_update (uint.nat s1.p) hn $$ Hc with ⟨Hc, -⟩
+  imodintro
+  isplitl [Hm Hc Hb Hf]
+  · iunfold consLk
+    iright
+    iframe He
+    rw [srvLink_IL]
+    iexists nm
+    iunfold latePub
+    iframe Hp
+    ileft
+    iframe Hf
+    iunfold ixLinkAt
+    iexists pd, A'
+    iframe Hm Hlb Hc
+    isplitr
+    · ipureintro; exact hok
+    isplitr [Hb]
+    · unfold idRows
+      imodintro
+      iintro %j %hj
+      exfalso; rw [he] at hj; omega
+    iright
+    iexact Hb
+  iunfold lendHalf
+  iexists nm
+  iunfold latePub
+  iframe Hp Hh
 
 /-- (d6 §13.12.5, option A) **The server's entry target witness** (`AEnv.NxT`'s instance): a committed prefix `At`
 with the KV model `l` whose predecessor is applied (the protocol's `p` is at least `ai0 + |At| - 1`, the counter's
