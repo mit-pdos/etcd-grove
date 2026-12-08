@@ -857,7 +857,8 @@ def lessorTimeN : Namespace := nroot .@ "lessor_time"
 half the authority of the histories' names `H` and half of each history (the other halves `le.mu`'s,
 `lessorTimeMu`; milestone 2e), the authorities of the seals `Sl`, of the
 epochs' ends `Ee` and starts `Es`; each history's facts (`xhistOk`); each seal the last entry of its epoch in its
-lease's history, which the clock has passed. (Milestone 2a) A seal also records what minting it took and what
+lease's (current) history, which the clock has passed (milestone 2e: stated in the history's own clause, so that
+an append to a sealed epoch must refute the seal; until then over a lower bound of the history, which did not). (Milestone 2a) A seal also records what minting it took and what
 `Renew`'s re-check refutes it with: the premise `leasesNoExpiry` is false (an `Expired` reading found the lease
 past), and its entry's monotonic value below `2^62` (a
 no-mono entry, `m ≥ 2^62`, is never sealed). -/
@@ -866,10 +867,10 @@ def lessorTimeInv (γl : GName) (γt : LessorTimeNames) : IProp GF :=
       (Es : GMap Nat (Rat × Int × Int)),
     ghostMapAuth γt.xh (1 : Qp).half H ∗ ghostMapAuth γt.sl 1 Sl ∗ ghostMapAuth γt.ee 1 Ee ∗
     ghostMapAuth γt.es 1 Es ∗
-    ([∗map] id ↦ γh ∈ H, ∃ h : List XEntry, monoListAuthOwn γh (1 : Qp).half h ∗ xhistOk γl id h Es) ∗
-    ([∗map] k ↦ x ∈ Sl, xClockPast x.m ∗ ⌜¬ leasesNoExpiry ∧ x.m < 2 ^ 62⌝ ∗
-      ∃ (γh : GName) (h : List XEntry), ⌜H.lookup k.1 = some γh⌝ ∗
-      monoListLbOwn γh h ∗ ⌜lastInEpoch h k.2 = some x⌝))
+    ([∗map] id ↦ γh ∈ H, ∃ h : List XEntry, monoListAuthOwn γh (1 : Qp).half h ∗ xhistOk γl id h Es ∗
+      ⌜∀ (ε : Nat) (x : XEntry), Sl.lookup (id, ε) = some x → lastInEpoch h ε = some x⌝) ∗
+    ⌜∀ (k : w64 × Nat) (x : XEntry), Sl.lookup k = some x → (H.lookup k.1).isSome⌝ ∗
+    ([∗map] _k ↦ x ∈ Sl, xClockPast x.m ∗ ⌜¬ leasesNoExpiry ∧ x.m < 2 ^ 62⌝))
 
 /-- The words of an expiry the time ghost records (`xe`): its wall and monotonic words, what `IsZero`, `hasMono`
 and `ext'` read (milestone 2d). -/
@@ -883,9 +884,10 @@ def xexpFrag (γl : GName) (id : w64) (q : Qp) (v : w64 × w64) : IProp GF :=
 
 /-- **`le.mu`'s share `q` of an expiry history** `γh` (milestone 2e): the share `q/2` of its authority (the
 time invariant holds the other half, so an append needs the write lock and the invariant), at a history with
-the property `φ` (the expiry tie's, per lease). -/
-def xhistMu (φ : List XEntry → Prop) (γh : GName) (q : Qp) : IProp GF :=
-  iprop(∃ h : List XEntry, monoListAuthOwn γh q.half h ∗ ⌜φ h⌝)
+the property `φ` (the expiry tie's, per lease); with the history's name's element `id ↪[γx]□ γh` of the names'
+map `γx`. -/
+def xhistMu (γx : GName) (φ : List XEntry → Prop) (id : w64) (γh : GName) (q : Qp) : IProp GF :=
+  iprop(id ↪[γx]□ γh ∗ ∃ h : List XEntry, monoListAuthOwn γh q.half h ∗ ⌜φ h⌝)
 
 /-- **`le.mu`'s share `q` of the lessor's time ghost** (lease timing stage B), at the lease map `M` and
 `demotec`'s value `dc`: the share `q/2` of the epoch (the apply thread holds the other half, `epochHalf`);
@@ -899,7 +901,7 @@ def lessorTimeMu (γl : GName) (M : GMap w64 Loc) (_dc : GoChan) (q : Qp) : IPro
     lessorPinT γl γt ∗
     monoNatAuthOwn γt.ep q.half ε ∗ ghostMapAuth γt.xe q X ∗
     ⌜∀ id : w64, (X.lookup id).isSome = (M.lookup id).isSome⌝ ∗
-    ghostMapAuth γt.xh q.half H ∗ [∗map] _id ↦ γh ∈ H, xhistMu (fun _ => True) γh q)
+    ghostMapAuth γt.xh q.half H ∗ [∗map] id ↦ γh ∈ H, xhistMu γt.xh (fun _ => True) id γh q)
 
 /-- **The lessor `γl`'s reader-side invariant** (persistent); (lease-timing, 2026-12-08) and its reader
 pool's invariant (`lessorPoolBody`, its copies' predicate left open: `lessorRdOf` is defined from the

@@ -196,6 +196,8 @@ theorem newLessor_alloc_at (γl : GName) (lp lm im np : Loc) (h : GoSlice) (hx :
     iframe Hxh Hsl Hee Hes
     isplitr
     · iapply (BigSepM.bigSepM_empty (PROP := IProp GF)).2; itrivial
+    isplitr
+    · ipureintro; intro k x hk; simp at hk
     iapply (BigSepM.bigSepM_empty (PROP := IProp GF)).2; itrivial
   ihave #HpinT : lessorPinT (GF := GF) γl ⟨γep, γxh, γsl, γee, γes, γwv, γxe⟩ $$ []
   · iunfold lessorPinT; iexists γr; iframe HpinR; ipureintro; exact Hγt

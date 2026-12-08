@@ -250,22 +250,23 @@ instance demoteTie_fractional (γl : GName) (dc : GoChan) : Fractional (fun q =>
       iframe
 
 /-- `le.mu`'s share of an expiry history (milestone 2e): the shares agree on the history. -/
-instance xhistMu_fractional (φ : List XEntry → Prop) (γh : GName) :
-    Fractional (fun q => xhistMu (GF := GF) φ γh q) where
+instance xhistMu_fractional (γx : GName) (φ : List XEntry → Prop) (id : w64) (γh : GName) :
+    Fractional (fun q => xhistMu (GF := GF) γx φ id γh q) where
   fractional q1 q2 := by
     unfold xhistMu
     have hf := fun (h : List XEntry) =>
       (monoListAuthOwn_fractional (GF := GF) γh h).fractional q1.half q2.half
     refine ⟨?_, ?_⟩
-    · iintro ⟨%h, Ha, %Hφ⟩
+    · iintro ⟨#He, %h, Ha, %Hφ⟩
       rw [Qp_half_add]
       icases (hf h).1 $$ Ha with ⟨Ha1, Ha2⟩
       isplitl [Ha1]
-      · iexists h; iframe Ha1; ipureintro; exact Hφ
-      · iexists h; iframe Ha2; ipureintro; exact Hφ
-    · iintro ⟨⟨%h, Ha1, %Hφ⟩, ⟨%h', Ha2, -⟩⟩
+      · iframe He; iexists h; iframe Ha1; ipureintro; exact Hφ
+      · iframe He; iexists h; iframe Ha2; ipureintro; exact Hφ
+    · iintro ⟨⟨#He, %h, Ha1, %Hφ⟩, ⟨-, %h', Ha2, -⟩⟩
       icases monoListAuthOwn_agree_k γh q1.half q2.half h h' $$ [$Ha1 $Ha2] with ⟨%E, Ha1, Ha2⟩
       subst E
+      iframe He
       iexists h
       rw [Qp_half_add]
       isplitl [Ha1 Ha2]
@@ -284,15 +285,15 @@ instance lessorTimeMu_fractional (γl : GName) (M : GMap w64 Loc) (dc : GoChan) 
       (ghostMapAuth_fractional (GF := GF) γ X).fractional q1 q2
     have hh := fun (γ : GName) (H : GMap w64 GName) =>
       (ghostMapAuth_fractional (GF := GF) γ H).fractional q1.half q2.half
-    have hm := fun (H : GMap w64 GName) => (fractional_bigSepM (PROP := IProp GF) (m := H)
-      (Ψ := fun _ γh q => xhistMu (GF := GF) (fun _ => True) γh q)).fractional q1 q2
+    have hm := fun (γx : GName) (H : GMap w64 GName) => (fractional_bigSepM (PROP := IProp GF) (m := H)
+      (Ψ := fun id γh q => xhistMu (GF := GF) γx (fun _ => True) id γh q)).fractional q1 q2
     refine ⟨?_, ?_⟩
     · iintro ⟨%γt, %ε, %X, %H, #Hp, Ha, HX, %HXM, Hxh, Hhs⟩
       rw [Qp_half_add]
       icases (hf γt.ep ε).1 $$ Ha with ⟨Ha1, Ha2⟩
       icases (hx γt.xe X).1 $$ HX with ⟨HX1, HX2⟩
       icases (hh γt.xh H).1 $$ Hxh with ⟨Hxh1, Hxh2⟩
-      icases (hm H).1 $$ Hhs with ⟨Hhs1, Hhs2⟩
+      icases (hm γt.xh H).1 $$ Hhs with ⟨Hhs1, Hhs2⟩
       isplitl [Ha1 HX1 Hxh1 Hhs1]
       · iexists γt, ε, X, H; iframe Hp Ha1 HX1 Hxh1 Hhs1; ipureintro; exact HXM
       · iexists γt, ε, X, H; iframe Hp Ha2 HX2 Hxh2 Hhs2; ipureintro; exact HXM
@@ -318,7 +319,7 @@ instance lessorTimeMu_fractional (γl : GName) (M : GMap w64 Loc) (dc : GoChan) 
       isplitl [Hxh1 Hxh2]
       · rw [Qp_half_add]
         iapply (hh γt.xh H).2; iframe
-      iapply (hm H).2; iframe
+      iapply (hm γt.xh H).2; iframe
 
 /-- The lessor's apply-side fields. -/
 instance lessorExtra_fractional (lp : Loc) (γl : GName) (M : GMap w64 Loc) :
