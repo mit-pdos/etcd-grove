@@ -356,8 +356,9 @@ variable {GF : BundledGFunctors} [Gg : GooseGlobalGS .hasLC GF]
 
 /-- **etcd's KV methods at the KV names `γk`** (heap-free): `Put`, `Range`, `DeleteRange`, `Txn` and
 `Compact` at their messages' wire parts and the view specs `client.etcdPutSpecV γk`, ... (the specs
-naming no member, which the client's `isKv` registers), each flagged as never refusing (`nr`); no other
-method. -/
+naming no member, which the client's `isKv` registers; `Txn`'s the wider `client.etcdTxnSpecVLW`, which also
+admits a leased transaction at the revocable lease mode, #90 step 2 (c), 2026-12-08), each flagged as never
+refusing (`nr`); no other method. -/
 def etcdKvSvcW (γk : KVNames) (wl : Option KVWl) : GrpcSvc GF := fun name =>
   if name = go!"/etcdserverpb.KV/Put" then
     some (.unary ⟨client.putReqWire, client.putRespWire, client.etcdPutSpecVW γk wl, true⟩)
@@ -366,14 +367,14 @@ def etcdKvSvcW (γk : KVNames) (wl : Option KVWl) : GrpcSvc GF := fun name =>
   else if name = go!"/etcdserverpb.KV/DeleteRange" then
     some (.unary ⟨client.delReqWire, client.delRespWire, client.etcdDeleteSpecVW γk wl, true⟩)
   else if name = go!"/etcdserverpb.KV/Txn" then
-    some (.unary ⟨client.txnReqWire, client.txnRespWire, client.etcdTxnSpecVW γk wl, true⟩)
+    some (.unary ⟨client.txnReqWire, client.txnRespWire, client.etcdTxnSpecVLW γk wl, true⟩)
   else if name = go!"/etcdserverpb.KV/Compact" then
     some (.unary ⟨client.compactReqWire, client.compactRespWire, client.etcdCompactSpecV γk, true⟩)
   else none
 
 /-- **`etcdKvSvcW` at no workload restriction** (FIT (A) step 2, #81): the table every caller before FIT (A)
-names; its `Put` and `Txn` entries' specs differ from `etcdPutSpecV`/`etcdTxnSpecV` only by
-`⌜KVOp.inWO none _⌝`, which holds (`KVOp.inWO_none`). -/
+names; its `Put` entry's spec differs from `etcdPutSpecV` only by `⌜KVOp.inWO none _⌝`, which holds
+(`KVOp.inWO_none`), its `Txn` entry's is wider than `etcdTxnSpecV` (`client.etcdTxnSpecVLW_none`). -/
 def etcdKvSvc (γk : KVNames) : GrpcSvc GF := etcdKvSvcW γk none
 
 /-- **etcd's `Watch` stream at an auth-on view**: `/etcdserverpb.Watch/Watch` at the watch messages' wire parts,
@@ -522,7 +523,7 @@ theorem etcdKvSvc_delete (γk : KVNames) :
 
 theorem etcdKvSvc_txn (γk : KVNames) :
     etcdKvSvc (GF := GF) γk go!"/etcdserverpb.KV/Txn" =
-      some (.unary ⟨client.txnReqWire, client.txnRespWire, client.etcdTxnSpecVW γk none, true⟩) := by
+      some (.unary ⟨client.txnReqWire, client.txnRespWire, client.etcdTxnSpecVLW γk none, true⟩) := by
   unfold etcdKvSvc etcdKvSvcW
   rw [if_neg (by decide), if_neg (by decide), if_neg (by decide), if_pos rfl]
 

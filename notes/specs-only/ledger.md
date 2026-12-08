@@ -25,6 +25,41 @@ One entry per defect, newest first, in this format:
 A change that needs the user's approval (a spec's statement at the client boundary, new
 client-visible ghost state, a trust-boundary spec) says so in **Decision** and waits for it.
 
+## 2026-12-08: real auth-off leased transactions, third part (option (c)): the dist view's `Txn` entry admits a leased transaction at the revocable lease mode, and `Serve_dist.kvNR.law` ties the member's KV names to the view's by `kvCongr` (lease timing #90, step 2 of the Grant ripple track; the plan of the entry "first part" below)
+
+- **Spec.** The dist view (`Proof/.../examples/etcd/dist/S2Interim.lean`, what `Spec/.../dist/ServeDist.lean`'s
+  `Serve_dist.spec` names through `etcdSvc`), the law `Serve_dist.kvNR.law` (`dist/ServeOffLaws.lean`) and the
+  docstring of `Spec/.../dist/ServeDist.lean` (one sentence; the statement's text is unchanged).
+  - New view specs (`client/v3/KVServiceV.lean`): `txnUpdKVL γ t Q` (`txnUpdKV` whose writing arm is
+    `⌜txn.txnReadonly t = false ∧ (txn.txnPlain t ∨ (γ.lm = .revocable ∧ txn.txnLeased t))⌝ ∗ kvOpAu1 γ (.txn t) Q`,
+    in place of `⌜txn.txnReadonly t = false ∧ txn.txnPlain t⌝ ∗ …`), `etcdTxnSpecVL γk` (`etcdTxnSpecV γk` with
+    `txnUpdKVL`), `etcdTxnSpecVLW γk wl` (`etcdTxnSpecVW` over `etcdTxnSpecVL`). The narrow ones stay (the in-process
+    `kvRegsV`/`isKv`, whose members are tied by `kvSame`, which omits `lm`): `etcdTxnSpecV_VL`, `etcdTxnSpecVW_VLW`
+    (the narrow spec's caller meets the wide one's).
+  - `etcdKvSvcW γk wl`'s `Txn` entry, before `client.etcdTxnSpecVW γk wl`, after `client.etcdTxnSpecVLW γk wl`
+    (`etcdKvSvc_txn` likewise, at `none`).
+  - `Serve_dist.kvNR.law`'s premise, before `kvSame γr.kv γk`, after `kvCongr γr.kv γk`; its `Txn` conclusion,
+    before `grpcRunNRMd … (client.etcdTxnSpecVW γk wl)`, after `grpcRunNRMd … (client.etcdTxnSpecVLW γk wl)`.
+  - Proof side: `kvEnts_served`'s `Txn` premise likewise; `servesOff_law_holds` passes its `kvCongr` (`hk`) to the
+    law; `KVClientDist.kvRegsV_of_addr` narrows the entry through `etcdTxnSpecV_VL`. New `etcdTxnSpecVL_plain`
+    and `etcdTxnSpecVL_M` (both `KVServiceV.lean`): at `kvCongr γr.kv γk`, the wide view spec's caller
+    meets the member's auth-off `etcdTxnSpecW`/`etcdTxnSpecM false` (whose leased arm is at the member's `lm`, equal
+    by `kvCongr`), the route by which the law will be proved (as `etcd_kvRunOksV` for the narrow one).
+- **Defect.** The dist `Txn` entry was the in-process view spec, plain only, so no dist client could send a leased
+  transaction to an auth-off member, though the member's spec (`etcdTxnSpecMW`, step 2 part 2) accepts one at
+  `.revocable`. The law's `kvSame` cannot carry `lm` down to the member (adding `lm` to `kvSame` would weaken the
+  exported results whose premises name it: `k8s/compactor/check.lean`, `apiserver.lean`, `NewShared.lean`, `NewOwn.lean`).
+- **Evidence.** `etcdTxnSpecVL_M` (proved): `kvCongr` gives the member's lease mode, the rest as `etcdTxnSpecV_M`.
+  The dist path already has `kvCongr ρ.rd.kv Γ.kv` (`servesOff.law`'s `hk`).
+- **Who loses what.** No exported result weakens. The law takes a stronger tie (`kvCongr` implies `kvSame`) and gives
+  a wider spec; its only caller has the tie. `Serve_dist.wp_proof` (an axiom) claims more of an auth-off member: its
+  `Txn` handler serves a leased transaction at `.revocable` (etcd's `Txn` does: `applierV3backend.Txn` attaches the
+  leases; a missing lease is an error reply, which the spec's `□ ∀ d, Ψe d` covers). Dist clients' `isKv` facts are
+  unchanged (the narrow registrations, by `etcdTxnSpecV_VL`).
+- **Left.** A client-facing leased `txn.Commit` (its `isKvL`-style registration at `etcdTxnSpecVL`, leasetiming's law
+  (a)) is the next step, not this one.
+- **Decision.** approved (plan), the coordinator, 2026-12-08 ("(c) as well"; the plan in the entry "first part").
+
 ## 2026-12-08: real auth-off leased transactions, second part: the auth-off log and its proposals admit leased puts and transactions at `.revocable` (`plainReq` → `plainReqL`), `txnPermit` admits a leased transaction there, and a revocation's certificate deletes its keys (lease timing #90, step 2 of the Grant ripple track; the plan of the entry below)
 
 - **Spec.** Proof-side only (no `Spec/` file, no client-facing post changes; `txnPermit` is the client's permit

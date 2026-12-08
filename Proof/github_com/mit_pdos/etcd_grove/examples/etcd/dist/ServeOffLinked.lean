@@ -170,7 +170,7 @@ theorem kvEnts_served (γk : KVNames) (wl : Option KVWl) (q : Loc) (il im iu : G
           (@! go_etcd_io.etcd.api.v3.etcdserverpb._KV_Txn_Handler)
           (interface.mkOk (go.GoType.PointerType
             go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty) #q) [il, im, iu]
-          (client.etcdTxnSpecVW (GF := GF) γk wl) ∗
+          (client.etcdTxnSpecVLW (GF := GF) γk wl) ∗
         grpcRunNRMd (Req := pbCompactionRequest) (Rep := pbCompactionResponse)
           (@! go_etcd_io.etcd.api.v3.etcdserverpb._KV_Compact_Handler)
           (interface.mkOk (go.GoType.PointerType
@@ -219,7 +219,7 @@ theorem kvEnts_served (γk : KVNames) (wl : Option KVWl) (q : Loc) (il im iu : G
           go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty) #q) ∈ regs :=
       Hkv _ (by simp [v3rpc.kvRegs])
     refine .trans ?_ (unaryNREnt_served [il, im, iu] sics regs sregs _ _ _ pbTxnRequestT pbTxnResponseT
-      pbTxnRequest pbTxnResponse (client.etcdTxnSpecVW (GF := GF) γk wl) rfl rfl pbTxnRequestT_reg pbTxnResponseT_reg hm hnd)
+      pbTxnRequest pbTxnResponse (client.etcdTxnSpecVLW (GF := GF) γk wl) rfl rfl pbTxnRequestT_reg pbTxnResponseT_reg hm hnd)
     iintro #⟨-, -, -, #H4, -⟩
     iexact H4
   split at he
@@ -696,9 +696,6 @@ theorem Serve_dist.servesOff_law_holds [HasExt clockExt] [HasExt netExt] [HasExt
   have hM : E.authMode = .off := by
     unfold apply.AEnv.authOn at hoff
     first | exact E.authOff (by assumption) | exact E.authOff (by simp_all [apply.AEnv.authOn])
-  have hks : kvSame ρ.rd.kv Γ.kv := by
-    obtain ⟨h1, h2, h3, h4, -, -, h7, h8, -, -, -, -⟩ := hk
-    exact ⟨h1, h2, h3, h4, h7, h8⟩
   have hlm : ρ.rd.kv.lm = Γ.kv.lm := hk.2.2.2.2.2.2.2.2.1
   iintro ⟨#Pv3, #Psrv, -, #Hpin, #HreqM, #HrdM, #HaLb, #Hrp, #Hrev, #Hsf, #Hlr, #Hcca, -, Hpc, Hup⟩
   iunfold etcdstart.grpcUpMAt at Hup
@@ -725,7 +722,7 @@ theorem Serve_dist.servesOff_law_holds [HasExt clockExt] [HasExt netExt] [HasExt
   ihave #Hkva := client.kvServerAt_of_is p s C.A cid mid' C.n $$ Hkvs
   ihave #HpinM : kvWlIsM E.authOn ρ.kv wl $$ []
   · rw [hoff, kvWlIsM_false]; iexact Hpin
-  ihave #Hkvr := h_kvNR p q s E ρ ρ.rd wl cid mid' C.n il im iu Γ.kv hoff rfl hks Hrb62 HL $$ []
+  ihave #Hkvr := h_kvNR p q s E ρ ρ.rd wl cid mid' C.n il im iu Γ.kv hoff rfl hk Hrb62 HL $$ []
   · iframe #
     isplitr
     · ipureintro; rw [hM]; intro h; cases h

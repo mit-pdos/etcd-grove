@@ -54,7 +54,8 @@ auth-on member's entries are the `etcd*SpecOn` handlers at `T := False` (no TLS 
 false in `deployment`'s configuration).
 
 **With auth off the table's KV entries are defined** (stage B′, 2026-11-28, `S2Interim.lean`'s `etcdSvc`: the
-view specs `etcd*SpecV Γ.kv`, flagged `nr`). Serving them claims, of a real auth-off member, that its KV
+view specs `etcd*SpecV Γ.kv`, flagged `nr`; `Txn`'s `etcdTxnSpecVLW`, which also admits, at the revocable lease
+mode, a transaction whose puts carry leases, as etcd's `Txn` serves it: #90 step 2 (c), 2026-12-08). Serving them claims, of a real auth-off member, that its KV
 handlers through etcd's unary chain meet the view specs and never return a refusal (`grpcRunNRMd`): the auth
 store stays disabled (no proof can call the Auth service of an auth-off view: it has no entry, since #84 part 2
 W (c), 2026-12-05; until then its entries were `etcdSvcRest`'s, with no law),
