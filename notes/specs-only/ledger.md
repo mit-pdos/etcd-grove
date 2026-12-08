@@ -28680,3 +28680,26 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   `EtcdServer.leaseTimeToLive`/`rangeStream` axioms move; their statements' text does not.
 - **Decision.** Coded ahead of review on the coordinator's instruction (#90 7509175776); revert if review asks for
   another shape.
+
+## 2026-12-08: `http.reqAt` carries `srvHanded r`, so the request-context axioms hold only of a server-handed request (lease-timing, #90 D.1, coordinator-E 7511145239)
+- **Spec.** `http.reqAt` (`Proof/net/http/Boundary.lean`), the premise of `http.ReqContext_ok` (`ReqContext.lean`) and
+  `http.ReqContext_isContext_interim` (`ReqContextInterim.lean`).
+- **Defect.** `reqAt` was persistent field points-tos only, which a request the program allocates (a struct
+  literal; any future spec giving a `WithContext`/`Clone` result's fields, or a `(*Server).Serve` with context hooks)
+  could give. Of such a request `Context()` is `Background()` or a context the program chose, so
+  `ReqContext_isContext_interim` (and `srvReqCtx`, which then held of `Background()`) would be false of it.
+- **Evidence.** go1.27.3 `net/http/request.go:357-362` (`Context` returns `r.ctx` or `Background()`),
+  `server.go:1089-1090` (the server sets `r.ctx` on every request it reads).
+- **Change (as made).** New trusted opaque `http.srvHandedRaw (r : Loc)`, `http.srvHanded r := □ srvHandedRaw r`
+  (persistent, no law). `reqAt r R rd`: `… ∗ reqF "Body" r ↦□ rd ∗ ⌜rd ≠ nil⌝` → `… ∗ reqF "Body" r ↦□ rd ∗
+  ⌜rd ≠ nil⌝ ∗ srvHanded r`. No spec produces `srvHanded` but the serve boundary, through `reqAt` in the handler's
+  precondition (`handlerOk`, `handlerFor`: `Serve_ok`, `mux_handlerOk_ok`); every other spec only consumes
+  `reqAt`. The texts of `handlerOk`, `handlerFor` and the two context axioms are unchanged; their docstrings say it.
+  `srvReqCtx` keeps its name, narrowed by the fix (only the server's context of a request it read), still law-free.
+  Nine handler proofs that destructure `reqAt` drop the new conjunct.
+- **Axioms.** Deep fingerprints move for every axiom reaching `reqAt`: `http.Serve_ok`, `http.mux_handlerOk_ok`,
+  `http.ReqContext_ok`, `http.ReqContext_isContext_interim`, and those reaching `handlerOk`/`handlerFor`:
+  `etc/tcb-report.py --check` lists them. New opaque `http.srvHandedRaw`.
+- **Decision.** Made for coordinator-E's review (D.1); the token is in `reqAt` rather than a new wand argument of
+  `handlerOk`/`handlerFor` because the deep fingerprint moves are the same and the ~25 handler-proof sites that
+  introduce or pass `reqAt` stay as they are.
