@@ -24462,4 +24462,58 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
     either); a share of `γcl` (rejected by ruling (1)); allocating `π.ck` after `bootstrap` (impossible: the lock's
     half must exist from the open, the lock invariant is fixed at `OpenBackend`).
   - **Decision.** open: coordinator (approve the `bootOk`/`bootOkR` row and the `metaTMR` row's effect on the four
-    bootstrap axioms, or name another carrier).
+    bootstrap axioms, or name another carrier). Coordinator-E (#90 7500616135): OK in principle, with conditions;
+    (a) open: whether the lock's half rides in `d6-4ac`'s `metaTMR` parameter `Q` (etcd-grove-03), no fixed row
+    until then.
+  - **(b) The obligation for whoever proves `bootstrap` (#84's track)**, also in the four axioms' docstrings
+    (`bootstrapDist`, `bootstrapOne`, `bootstrapRestart`, `bootstrapUnserved`): the post's `Hck` row is a fresh
+    `γA.ph.ck` allocated at `OpenBackend`, its halves at the claim in `D`'s `Meta` (`claimNum (dget D Meta
+    leasePrimaryClaimKeyBytes)`).
+  - **Evidence for (a): `d6-4ac`'s `Q` does not fit; a sibling parameter does** (`origin/d6-4ac/2026-12-07`,
+    `CindexBackend.lean:346`). Its `Q : w64 → IProp` sits outside `metaTMR`'s `∃ S` and is applied to the stored
+    index, `Q m.1`; the hooks move it up along the index (`metaTMR_after_save`'s `hQ : □ ∀ a b, a ≤ b → Q a ==∗ Q
+    b`). The claim row must name the lock's data: `dghostVar π.ck ½ (claimNum (dget S Meta claimKey))`, and
+    `ApplyLeasePrimary` changes the claim key under the lock while `m.1` stays (the save that moves `m.1` comes at
+    the commit, later): no `Q m.1` can say `claimNum (dget S …) = c`, and `srvClaimKey_tie` needs exactly that.
+    `Q := fun _ => ∃ c, dghostVar π.ck ½ c` would carry the ghost but lose the tie. A sibling parameter inside the
+    `∃ S` does fit: `Qc : Option GoString → IProp GF` (default `True`), the row `Qc (dget S Meta
+    leasePrimaryClaimKeyBytes)`. The hooks keep it with no mover (their puts are the index, term and raft-term
+    keys; `hookTM` records the claim key unchanged), `metaTMR_agree` returns `Qc (dget st.S …)`, and the server
+    instantiates `Qc := fun v => dghostVar π.ck ½ (claimNum v)` in its `E.Pk`/`srvBeHooked` (and `bootOk`'s
+    `Hnew` then carries the half as that instance: the axioms' posts change the same way as with a fixed row).
+    A fully general `Qs : Data → IProp` would instead need a mover over the hooks' puts; the key-indexed form
+    needs none.
+  - **A3, ready to code (design; nothing edited).** `dbImage` records the image log's claim, the senders show it
+    from their backend's row, the restart and snapshot loads read it through a reader tied to the data.
+    - `dbImage γ γk i D`'s pure conjunct (before → after): `uint.Z i = … ∧ imageRestAt … (γ.pre ++ A) D ∧
+      imageStOk …` → `… ∧ claimNum (dget D Meta claimKey) = kvClaim γk (γ.pre ++ A)` (the same log form as
+      `imageRestAt`; `kvClaim` reads only `γk.c0`, so `dbImage_kv_congr` keeps holding).
+    - `mergedImgM M lg γr ai A log crev D` (`SnapSendBranch.lean:470`): + `⌜claimNum (dget D Meta claimKey) =
+      srvClaimM M.isOn γr A⌝`. Its producer `snapObsAR` (`:166`, the sender's snapshot in the window) takes the
+      apply thread's ck half (`claimHalf`'s second conjunct; the caller holds `srvRestRpM`, which holds `claimHalf E
+      (srvClaimM on γr A)`, `KVModelM.lean:246`) with `E.γck = γA.ph.ck` (`srvBeHooked`), agrees it with
+      `metaTMR`'s half at `S` (the snapshot's hook data `d = hkData P S`, the claim key a hook key since A2a, so
+      `dget d … = dget S …`) and gives the equation, the half back. Its callers (`:611`, `:740`, `:919`,
+      `StopImage`, `StopShutdown`) lend the half from `srvRestRpM`.
+    - `dbImage`'s producers: `SnapSendBranch.lean:1047` (auth off there: `srvClaimM false γr A = kvClaim γr.kv
+      (γr.raft.pre ++ A)` by `rfl`); the fresh start's image (`i = 0`, `A = []`, `Meta` empty: `claimNum none = 0 =
+      kvClaim γk γ.pre` by the boot log's entries being configuration changes, `claimAfter` over non-normal entries
+      the identity, as `srvClaimM_snoc_noop`); `KVStoreApi.lean:286` (`dbImageA`). Consumers that destructure the
+      pure conjunct (`NewServerR.lean:497`, `SnapRecvFacts.lean:478`, `ApplyAllSnapLemmas.lean:138`,
+      `InvImage.lean:215`) gain one component.
+    - `EtcdServer.loadLeaseClaim.spec` (before → after): `ReadTx`'s post `metaReadTxAny rt RT` → `metaReadTxAny rt
+      RT ∗ □ claimRangeSpecV rt RT (dget D Meta claimKey)`, and the premise `claimNum (dget D Meta claimKey) =
+      srvClaimM on γr A₀` added (in place of the `metaIs D m`/`m.1 = ai0 + |A₀|` pair, which only served the tie).
+      The reader: a value form of `rt_claimRange` (`MetaReadAnyBackend.lean:181`), `rt_claimRangeV`, at the read
+      view's data (`vOf d.P rv`, the open's `D` at `NewServerR` and at `applySnapshot`'s new backend, before any
+      write); its proof is `bt_claimRangeV`'s over `readTx.UnsafeRange`.
+    - `srvClaimLoad_tie` (before → after): any `rt` with `metaReadTxAny` → with `□ claimRangeSpecV rt RT v` and
+      `claimNum v = c`, `ReadLeasePrimaryClaim` returns `claimOf index ok = c`: proved from the code (the reader's
+      lock triples of `metaReadTxAny`, then `UnsafeReadLeasePrimaryClaim_val`), no longer from `hR`.
+    - The callers' premise: `NewServer` (`D` empty: `0 = srvClaimM on γr []`, `srvClaimM_nil` and the boot log);
+      `NewServerR` and `applySnapshot` from `dbImage` (the image log `A` and `A₀` both prefixes of the committed log
+      of the same length, so equal; `on` true: `kvClaim γk (γ.pre ++ A) = kvClaim γk A` by the boot log, or `γ.pre
+      = []` where `srvRaftLogInv_fresh` gives it). These replace the interim `-- claim tie A3 (dbImage records the
+      claim)` `sorry`s (A2b's).
+    - Cone: `dbImage` (`srvNet ← srvImageM ← srvImage ← dbImage`, approved) and `mergedImgM` (internal to the send
+      branch); `loadLeaseClaim.spec` in no dist Spec file (to confirm with `defcone.py` when coding).

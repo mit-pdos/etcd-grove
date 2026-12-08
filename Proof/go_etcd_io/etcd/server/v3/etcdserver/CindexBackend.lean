@@ -79,6 +79,21 @@ def metaRaftTermOf (D : Data) : Option (w64 × w64) :=
   | some v => if v.length = 16 then some (beToU64 (v.take 8), beToU64 (v.drop 8)) else none
   | none => none
 
+/-- (claim tie step 4, ledger 2026-12-08; moved here from `ClaimKeyTie.lean` so that the batch lock's resource can
+name it) **The claim number of the claim key's stored bytes** (`UnsafeReadLeasePrimaryClaim`'s decoding): the first 8
+bytes big-endian of a 16-byte value, else `0` (no value, or not 16 bytes: `ok` false). -/
+def claimNum : Option GoString → w64
+  | some bs => if bs.length = 16 then beToU64 (bs.take 8) else W64 0
+  | none => W64 0
+
+/-- The claim `UnsafeUpdateLeasePrimaryClaim` writes decodes to its number. -/
+theorem claimNum_enc (n m : w64) : claimNum (some (u64Be n ++ u64Be m)) = n := by
+  have h1 : (u64Be n ++ u64Be m).length = 16 := by simp [u64Be_length]
+  have h2 : (u64Be n ++ u64Be m).take 8 = u64Be n := by
+    rw [List.take_append_of_le_length (by simp [u64Be_length])]
+    exact List.take_of_length_le (by simp [u64Be_length])
+  simp only [claimNum, h1, ↓reduceIte, h2, beToU64_u64Be]
+
 /-- bbolt's data holds the meta keys `m`. -/
 def metaIs (S : Data) (m : MetaCI) : Prop :=
   dget S schema.metaName schema.ciKeyBytes = encMeta m.1 ∧

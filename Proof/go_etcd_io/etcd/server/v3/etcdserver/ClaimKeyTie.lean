@@ -37,19 +37,7 @@ open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3.etcdserver
 
 /-! ## The claim key's bytes, read (claim tie step 4, slice A1; ledger 2026-12-08, "Step 4, before → after") -/
 
-/-- **The claim number of the claim key's stored bytes** (`UnsafeReadLeasePrimaryClaim`'s decoding): the first 8
-bytes big-endian of a 16-byte value, else `0` (no value, or not 16 bytes: `ok` false). -/
-def claimNum : Option GoString → w64
-  | some bs => if bs.length = 16 then beToU64 (bs.take 8) else W64 0
-  | none => W64 0
-
-/-- The claim `UnsafeUpdateLeasePrimaryClaim` writes decodes to its number. -/
-theorem claimNum_enc (n m : w64) : claimNum (some (u64Be n ++ u64Be m)) = n := by
-  have h1 : (u64Be n ++ u64Be m).length = 16 := by simp [u64Be_length]
-  have h2 : (u64Be n ++ u64Be m).take 8 = u64Be n := by
-    rw [List.take_append_of_le_length (by simp [u64Be_length])]
-    exact List.take_of_length_le (by simp [u64Be_length])
-  simp only [claimNum, h1, ↓reduceIte, h2, beToU64_u64Be]
+-- `claimNum`, `claimNum_enc`: in `CindexBackend.lean` (the batch lock's resource names them).
 
 /-- A put of the claim key keeps the meta keys. -/
 theorem metaIs_put_claim {S : backend.Data} {m : MetaCI} {v : GoString} (h : metaIs S m) :
@@ -172,7 +160,7 @@ theorem bt_claimRangeV [go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
     · iexact Hl
 
 /-- **`UnsafeReadLeasePrimaryClaim` at the stored bytes `v`** (the value form of its spec): the claim it returns
-(`claimOf index ok`) is `claimNum v`. -/
+(`claimOf index ok`) is `claimNum v`, and so is the index (the named results start at `0`). -/
 theorem UnsafeReadLeasePrimaryClaim_val (hU : binary.bigEndian.Uint64.spec (GF := GF) (hG := hG)) :
     ∀ (r : GoInterfaceOk) (Tok : IProp GF) (v : Option GoString),
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
@@ -180,7 +168,7 @@ theorem UnsafeReadLeasePrimaryClaim_val (hU : binary.bigEndian.Uint64.spec (GF :
       (App (Val (@! go_etcd_io.etcd.server.v3.storage.schema.UnsafeReadLeasePrimaryClaim))
         (Val #(GoInterface.ok r)))
     {{ (index member : w64) (ok : Bool), RET (PairV (PairV #index #member) #ok);
-        ⌜claimOf index ok = claimNum v⌝ ∗ Tok }} := by
+        ⌜index = claimNum v ∧ claimOf index ok = claimNum v⌝ ∗ Tok }} := by
   intro r Tok v
   wp_start as ⟨#Hcl, HT⟩
   ihave Hsi : (go_etcd_io.etcd.server.v3.storage.schema.schemaInit : IProp GF) $$ []
@@ -203,7 +191,7 @@ theorem UnsafeReadLeasePrimaryClaim_val (hU : binary.bigEndian.Uint64.spec (GF :
     ihave %Hlen := ownSlice_len _ _ _ $$ Hss
     have hl : vs.len = W64 0 := by simp only [List.length_nil] at Hlen; word
     wp_if_destruct
-    · iapply HΦ; iframe HT; ipureintro; rfl
+    · iapply HΦ; iframe HT; ipureintro; exact ⟨rfl, rfl⟩
     · exact absurd hl Hif
   · subst h hv
     ihave %Hlen := ownSlice_len _ _ _ $$ Hss
@@ -268,7 +256,7 @@ theorem UnsafeReadLeasePrimaryClaim_val (hU : binary.bigEndian.Uint64.spec (GF :
       iframe HT
       ipureintro
       have hsub : subslice 0 8 bs0 = bs0.take 8 := by simp [subslice]
-      simp only [claimOf, claimNum, hbl, ↓reduceIte, hsub]
+      simp only [claimOf, claimNum, hbl, ↓reduceIte, hsub, and_self]
     · -- `len(vs[0]) != 16`: no claim
       (try wp_auto)
       iapply HΦ
@@ -279,7 +267,7 @@ theorem UnsafeReadLeasePrimaryClaim_val (hU : binary.bigEndian.Uint64.spec (GF :
         have h1 := Hsl0.1
         rw [h] at h1
         word
-      simp only [claimOf, claimNum, hne, ↓reduceIte, Bool.false_eq_true]
+      simp only [claimOf, claimNum, hne, ↓reduceIte, Bool.false_eq_true, and_self]
 
 end claimvalp
 
