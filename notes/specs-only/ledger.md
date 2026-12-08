@@ -58,6 +58,35 @@ One entry per defect, newest first, in this format:
 A change that needs the user's approval (a spec's statement at the client boundary, new
 client-visible ghost state, a trust-boundary spec) says so in **Decision** and waits for it.
 
+## 2026-12-08: `sort.«Sort».gapLessSpec` -- a `true` answer of `Less` is right only up to ties (`key a ≤ key b`, was `<`), so the lessor's two-class `Remaining()` comparison (leases with and without a monotonic reading) is an instance (lease timing #90, stage B §6 point 5, N4)
+
+- **Spec.** `sort.«Sort».gapLessSpec` (`Spec/sort/SortAnyLess.lean`, `sorterGapSpec`'s `some g` arm), proved
+  `sort.«Sort».wp_gapLess`; no `SpecPlan/` counterpart (`sort` is outside the plan).
+- **Defect / need.** Too strong a premise for `Promote`'s pile-up sort (`lessor.go:541-542`, `leasesByExpiry.Less`
+  = `le[i].Remaining() < le[j].Remaining()`). `Remaining()` is `time.Until(expiry)`; `Sub` and `Until` (go1.27.3
+  `time.go:1198-1212, 1237-1243`) subtract monotonic readings only when both times carry one, else the wall clocks.
+  A lease whose expiry kept its reading (class M) answers `e − u` on the monotonic clock: the spec's premise
+  with `key = e`. A lease whose expiry lost it (class N: the wall seconds past Go's window, 2157, `addSec`
+  `time.go:192-203`; the pile-up's or a saturated expiry, `notes/lease-stage-b.md` N4) answers its wall expiry
+  minus a wall reading below 2125, at least `W ≈ 1.0·10^18` ns, and under fix12's TTL cap every class-M remaining
+  time is below `W`. So: `Less(M, N) = true`, `Less(N, M) = false`, both always; `Less(N, N)` is arbitrary (two wall
+  readings, the wall clock may step). No `Int` key makes `true → key a < key b` hold for `Less(N, N)`.
+- **Evidence.** The case analysis above; `notes/lease-stage-b.md` §6 point 5.
+- **Proposed change.** In `sorterGapSpec x R (some g)`, `(r = true → g.key a < g.key b)` →
+  `(r = true → g.key a ≤ g.key b)`; everything else unchanged (`sortGapStart`, `sortGapOut`, `none`). The lease
+  takes `key l := e_l` for class M and one constant `K` above every class-M key plus the clock's range for class N.
+  Then `Less(N, N)` is `true → K ≤ K`, `false → K ≤ K + (v − u)`; `Less(M, N) = true` gives `e ≤ K`; `Less(N, M) = false`
+  gives `e ≤ K + (v − u)`; and the output's `nearSorted key (T1 − T0)` says the class-M leases are near-sorted
+  within `T1 − T0` and every class-N lease comes after every class-M one (an N before an M would give
+  `K ≤ e + (T1 − T0)`). The old statement stays as an instance: `sort.«Sort».gapLessStrictSpec` (the `<` text),
+  from `gapLessSpec` by `sort.«Sort».gapLessStrictSpec_of` (a `<` answer is a `≤` one). The proof
+  (`Proof/sort/*Gap*.lean`, `NearOrder`, `HeapNear`) carries `≤` where it carried a `true` answer's `<`: every
+  bound it derives is `f x ≤ f y + d` with `d ≥ 0`, which a non-strict step keeps. `anyLessSpec` (`none`) and its
+  callers are untouched.
+- **Decision.** Accepted: coordinator-E, #90 7515839447 ("generalize `wp_gapLess` in place, one canonical spec, the
+  current `gapLessSpec` an instance, `#print axioms` Lean-core only, `sort-gap` at baseline"); the form (`≤`) is
+  this entry's.
+
 ## 2026-12-08: `txn.Commit.spec` gains a leased writing arm, for a client whose endpoints register `Txn` at the wide view spec (`client.isKvL`, dist-only): an auth-off client can commit a transaction with leased puts at the revocable lease mode (lease timing #90, step 2 of the Grant ripple track, after (c); leasetiming's law (a))
 
 - **Spec.** `Spec/go_etcd_io/etcd/client/v3/txn__Commit.lean`, `txn.Commit.spec` (and its docstring); it now imports
