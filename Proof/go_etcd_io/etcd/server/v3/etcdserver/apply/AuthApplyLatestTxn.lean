@@ -344,13 +344,13 @@ refused, or the inner chain's outcome with the transaction's checked permissions
 granted. (Strict M1, 2026-11-06: as
 `Put.specL`, the thread's token in and back, the floor `kvLogLb`.) -/
 abbrev apply.authApplierV3.Txn.specL : Prop :=
-  ∀ (E : apply.AEnv GF) (c : apply.Chain) (inner : GoInterface) (p r : Loc) (skip : Bool)
+  ∀ (E : apply.AEnv GF) (Ch : apply.KChan GF) (c : apply.Chain) (inner : GoInterface) (p r : Loc) (skip : Bool)
     (rq : IRRModel) (t : TxnModel) (tw : txn.TxnModelW) (log F : mvcc.Log) (Pre Q Post : IProp GF)
     (info : go_etcd_io.etcd.server.v3.auth.AuthInfo)
     (Lr : List auth.AuthState → IProp GF) (hs : List auth.AuthState),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗
-      apply.authIs E p inner ∗ apply.authIsL E p Lr ∗ apply.applierSpec E c inner ∗
-      apply.txnPreW E (.auth E.authOn c) (interface.mkOk (go.GoType.PointerType authApplierV3.ty) #p) info r rq t log Pre Q Post
+      apply.authIs E p inner ∗ apply.authIsL E p Lr ∗ apply.applierSpec E Ch c inner ∗
+      apply.txnPreW E Ch (.auth E.authOn c) (interface.mkOk (go.GoType.PointerType authApplierV3.ty) #p) info r rq t log Pre Q Post
         (apply.txnOutLL E.authMode hs (auth.authInfoM info) c rq log tw
           (mvcc.leaseItemsOf (mvcc.stateAfter log))) ∗
       txn.txnRequestIsW r tw ∗ ⌜rq.txnW = some tw⌝ ∗
@@ -1003,7 +1003,7 @@ theorem apply.CheckTxnAuth.wp_latest
 theorem apply.authApplierV3.Txn.wp_latest
     (hTxn : apply.CheckTxnAuth.specL (GF := GF) (hG := hG)) :
     apply.authApplierV3.Txn.specL (GF := GF) (hG := hG) := by
-  intro E c inner p r skip rq t tw log F Pre Q Post info Lr hs
+  intro E Ch c inner p r skip rq t tw log F Pre Q Post info Lr hs
   wp_start as ⟨#Hauth, #HauthL, #Hinner, Hpre, #Hrw, %Htw, #HF, HL, Htt⟩
   iunfold apply.authIs at Hauth
   icases Hauth with ⟨#Happ, -, ⟨%le, #Hlef, #Hle⟩, -⟩
@@ -1013,8 +1013,9 @@ theorem apply.authApplierV3.Txn.wp_latest
   icases HauthL with ⟨%st, #Hasf, #Hst⟩
   iunfold apply.txnPreW at Hpre
   icases Hpre with ⟨%Hk, #Hr, %Lw, %Hwn, #Hcp, Hm⟩
-  icases apply.mPreAt_split_chain _ _ _ _ _ _ _ _ _ $$ Hm with ⟨Hm, Hres⟩
-  ihave ⟨Hard, Hu, Hkv⟩ := apply.mPreRestAt_lend E log Lw Pre Q Post $$ Hm
+  icases apply.mPreAt_split_chain _ _ _ _ _ _ _ _ _ _ _ $$ Hm with ⟨Hm, Hres⟩
+  ihave Hm := apply.mPreRestAt_auth _ _ _ _ _ _ _ _ _ _ $$ Hm
+  ihave ⟨Hard, Hu, Hkv⟩ := apply.mPreRestAt_lend E Ch _ _ log Lw Pre Q Post $$ Hm
   ihave ⟨Hinfo, Hres⟩ := apply.chainRes_auth_out c p inner info $$ Happ Hres
   ihave #Hin := Hinner
   iunfold apply.applierSpec at Hin
@@ -1039,7 +1040,7 @@ theorem apply.authApplierV3.Txn.wp_latest
     isplitl
     rotate_left
     · iapply apply.traceRes_null
-    ihave Hkv := apply.mPreRest_of_at _ _ _ _ _ _ $$ Hkv
+    ihave Hkv := apply.mPreRest_of_at _ _ _ _ _ _ _ _ _ $$ Hkv
     icases apply.mPreRest_reject_cs _ _ _ _ _ $$ Hkv with ⟨Hkv, %B, Hcs⟩
     iapply apply.auth_reject_kvPostFL E E.authOn c p (.ok bi) info rq log F _ _ Pre Q Post _ hk
       (Or.inl (by cases h : E.authOn <;> first | rfl | cases Hoff h))

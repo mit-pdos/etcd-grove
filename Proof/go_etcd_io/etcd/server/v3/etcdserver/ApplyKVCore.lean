@@ -34,7 +34,7 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 without the auth store's apply-side resource). -/
 def srvApplyKVCore (s : Loc) (E : apply.AEnv GF) (γw : GName) (x : apply.ApplyKV)
     (ua : GoInterface) : IProp GF :=
-  iprop(srvUberApplyAddr s ↦ ua ∗ apply.applierFor ua E ∗ srvApplyKVW E ua x ∗ srvBeOwn s E ∗
+  iprop(srvUberApplyAddr s ↦ ua ∗ apply.applierFor ua E apply.KChan.triv ∗ srvApplyKVW E ua x ∗ srvBeOwn s E ∗
     revAuth E x.log ∗
     ∃ (w : GoInterface) (RD : IProp GF), srvWAddr s ↦□ w ∗
       waitOk w RD (fun ot id => waitRegdOpt γw id ot) (fun ot id => waitGoneOpt γw id ot) ∗ RD)

@@ -84,13 +84,13 @@ lessor's `Revoke` (the contract's clause), then a response with `newHeader()`'s 
 theorem apply.applierV3backend.LeaseRevoke.wp_proof
     (hHdr : apply.applierV3backend.newHeader.spec (GF := GF) (hG := hG)) :
     apply.applierV3backend.LeaseRevoke.spec (GF := GF) (hG := hG) := by
-  intro E p r rq id log T rs Pre Q Post info
+  intro E Ch p r rq id log T rs Pre Q Post info
   -- the proof over the API (`revokeClause`, `envAus`) with `lean`'s revoke-open (`revokeRes`'s
   -- revocable lessor and half of the live set `T`, the post by the outcome, X6's answer)
   wp_start as ⟨#Hb, Htt, Hpre⟩
   iunfold apply.revokePre at Hpre
   icases Hpre with ⟨%Hrq, #Hcp, #Hr, Hpre, Hrr, %Hwt⟩
-  iunfold apply.mPre at Hpre
+  iunfold apply.mPreK at Hpre
   icases Hpre with ⟨⟨%c, Hw⟩, Hlive, Hard, Hres, %B, Hbk, Htk, #Hhk, Htie, Hcs⟩
   iunfold apply.revokeRes at Hrr
   icases Hrr with ⟨Hrdat, #Hrev, HltT, HRO, %Hlm⟩
@@ -121,7 +121,7 @@ theorem apply.applierV3backend.LeaseRevoke.wp_proof
   imod Hfacts $$ %log %c Hw with ⟨Hw, -, -, -, %Hreach⟩
   -- ((R-a), 2026-12-08) the contract's hook for `Revoke`; its closing wand runs inside the end update, on the hook's
   -- `Q`, after the commit, with `Post` beside the writer's half
-  iunfold srvApi.csContractA at Hcs
+  iunfold apply.csContractK at Hcs
   icases Hcs with ⟨HPre, Htr, Hupd⟩
   -- the revocation's update, for a live lease only: the deleter's begin, its payload the end of
   -- the lease's deletions; otherwise the writer's half kept
@@ -141,15 +141,16 @@ theorem apply.applierV3backend.LeaseRevoke.wp_proof
         iintro Hw
         rw [show (srvApi.stAt log c).log = log from rfl]
         iintro #Hwit HQ
-        ihave He := HauE $$ %log %c %_ %E.win Hw HWt Hnx [HnxT]
+        icases Hupd $$ HQ with ⟨%x, Hx, Hcl⟩
+        ihave He := HauE $$ %log %c %_ %E.win %x Hw HWt Hx Hnx [HnxT]
           %(fun _ => apply.revokeWinTgt E.win rq id log L Hwt Hrq.1 Hrq.2.1) Hwit
         · iintro -; iexact HnxT
         iapply srvApi.auEnd_wand $$ He
-        iintro HY
-        imod Hupd $$ HQ with ⟨HP, HPost⟩
+        iintro ⟨Hw, HWt, Ho⟩
+        imod apply.csCloseK_commit x _ ⟨_, by unfold apply.chainStep; exact hstep, rfl⟩ $$ Hcl Ho
+          with ⟨HP, HPost⟩
         imodintro
-        iframe HP HPost
-        iexact HY
+        iframe HP HPost Hw HWt
       itrivial
     · simp only [hid, decide_false, Bool.false_eq_true, ↓reduceIte]
       isplitr
@@ -196,7 +197,7 @@ theorem apply.applierV3backend.LeaseRevoke.wp_proof
         simpa using this)
     (try wp_auto)
     iapply wp_fupd
-    wp_apply (hHdr E p log c) $$ [$Hb $Htt $Hw]
+    wp_apply (hHdr E Ch p log c) $$ [$Hb $Htt $Hw]
       as %h ⟨Htt, Hw, %Hh, Hhf, Hrv, Hnxh, Hlbh, %Hlen, #Hhpb⟩
     icases (typedPointsto_not_null_dup _ _ _) $$ «$r0» with ⟨Hr0, %Hnn⟩
     iStructNamed Hr0
@@ -284,7 +285,7 @@ theorem apply.applierV3backend.LeaseRevoke.wp_proof
     icases Hw with ⟨Hw, HWt⟩
     (try wp_auto)
     iapply wp_fupd
-    wp_apply (hHdr E p (apply.revokeLog log id) c) $$ [$Hb $Htt $Hw]
+    wp_apply (hHdr E Ch p (apply.revokeLog log id) c) $$ [$Hb $Htt $Hw]
       as %h ⟨Htt, Hw, %Hh, Hhf, Hrv, Hnxh, Hlbh, %Hlen, #Hhpb⟩
     icases (typedPointsto_not_null_dup _ _ _) $$ «$r0» with ⟨Hr0, %Hnn⟩
     iStructNamed Hr0

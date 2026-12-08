@@ -50,16 +50,16 @@ theorem apply.NewUberApplier.wp_proof
   iexists «$r0_ptr»
   isplitr
   · ipureintro; rfl
-  iintro %E #Hopts
-  ihave #Hb : apply.applierSpecW E (apply.baseChain E.authOn) base $$ []
+  iintro %E %Ch #Hopts
+  ihave #Hb : apply.applierSpecW E Ch (apply.baseChain E.authOn) base $$ []
   · iunfold apply.applierSpecW
     iintro !> %w
     ihave #Ho := apply.backendOptsOk_win E w opts $$ Hopts
-    ihave #Hx := Hbase $$ %{ E with win := w } Ho
+    ihave #Hx := Hbase $$ %{ E with win := w } %Ch Ho
     ihave #Hy := apply.applierSpec_congr (E := { E with win := w })
       (c := apply.baseChain ({ E with win := w } : apply.AEnv GF).authOn) (c' := apply.baseChain E.authOn) base rfl $$ Hx
     iexact Hy
-  ihave #HbA := HbAuth $$ %E Hopts
+  ihave #HbA := HbAuth $$ %E %Ch Hopts
   isplitr
   · iunfold apply.uberIs
     iframe #
@@ -78,7 +78,7 @@ theorem apply.NewUberApplier.wp_proof
     ihave #Hbw := apply.applierSpec_congr (E := { E with win := w })
       (c := apply.baseChain E.authOn)
       (c' := apply.baseChain ({ E with win := w } : apply.AEnv GF).authOn) base rfl $$ Hbw0
-    ihave #Hx := Hchain $$ %{ E with win := w } Hbw
+    ihave #Hx := Hchain $$ %{ E with win := w } %Ch Hbw
     ihave #Hy := apply.applierSpec_congr (E := { E with win := w })
       (c := apply.alarmChain ({ E with win := w } : apply.AEnv GF).authOn ns cr)
       (c' := apply.alarmChain E.authOn ns cr) a' rfl $$ Hx

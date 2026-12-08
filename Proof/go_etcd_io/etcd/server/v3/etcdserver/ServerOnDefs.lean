@@ -210,7 +210,7 @@ store's invariant), its range check at a reader's lower bound (`authStoreLbM`, E
 context's principal). -/
 def srvUberBase (s : Loc) (ua : GoInterface) (E : apply.AEnv GF) : IProp GF :=
   iprop(∃ au le : GoInterface, srvAuthStoreAddr s ↦□ au ∗ srvLessorAddr s ↦□ le ∗
-    apply.uberBaseAuth ua E au le ∗ authStoreLbM E.authMode au E.RD ∗
+    apply.uberBaseAuth ua E apply.KChan.triv au le ∗ authStoreLbM E.authMode au E.RD ∗
     ∃ stl : Loc, ⌜au = auth.authIface stl⌝ ∗ authPublishM E.authMode stl ∗
       authStoreLatestM E.authMode au E.RD stl ∗
       □ (⌜E.authMode.isOn = true⌝ → auth.tpReady E.authMode -∗ isReqAuthBound au E.RD E.authMode))
@@ -233,13 +233,13 @@ def srvUberOn (s : Loc) : IProp GF :=
   iprop(□ ∀ (E : apply.AEnv GF) (γa : auth.AuthNames) (ua : GoInterface), ⌜E.authMode = .on γa⌝ →
     srvUberBase s ua E -∗
     (∀ γc : auth.AuthBkNames, ∃ stl : Loc, srvAuthStoreAddr s ↦□ auth.authIface stl ∗
-        apply.uberKVC ua E (.quota .backend) (auth.latestResC stl (.on γa) γc)) ∗
+        apply.uberKVC ua E apply.KChan.triv (.quota .backend) (auth.latestResC stl (.on γa) γc)) ∗
     (∀ (stl bel : Loc) (T : auth.AuthBkNames) (Pk Wb : IProp GF), ⌜E.Pk = fun _ => Pk⌝ -∗
         □ (apply.bkWTFor E -∗ Wb) -∗
         srvAuthStoreAddr s ↦□ auth.authIface stl -∗
         apply.isAuthStepsX (auth.authIface stl) Pk E.f (.on γa) (auth.tieRes stl (.on γa))
           (adminW stl bel (.on γa) Pk E.f (auth.authWTok T) Wb) Wb E.RD -∗
-        apply.uberAdmC ua E (adminWC stl bel γa Pk E.f T Wb)
+        apply.uberAdmC ua E apply.KChan.triv (adminWC stl bel γa Pk E.f T Wb)
           (fun γa' h => iprop(auth.authOwnFu γa' h ∗ auth.tieRes stl (.on γa) h))
           (auth.latestResC stl (.on γa) T)))
 
@@ -294,7 +294,7 @@ theorem srvUberOn_kv (s : Loc) (E : apply.AEnv GF) (γa : auth.AuthNames) (ua : 
     (hM : E.authMode = .on γa) (γc : auth.AuthBkNames) :
     srvUberOn (GF := GF) s ∗ srvUberBase s ua E ⊢
       ∃ stl : Loc, srvAuthStoreAddr s ↦□ auth.authIface stl ∗
-        apply.uberKVC ua E (.quota .backend) (auth.latestResC stl (.on γa) γc) := by
+        apply.uberKVC ua E apply.KChan.triv (.quota .backend) (auth.latestResC stl (.on γa) γc) := by
   iintro ⟨#H, #Hb⟩
   iunfold srvUberOn at H
   ihave ⟨#Hkv, -⟩ := H $$ %E %γa %ua %hM Hb
@@ -309,7 +309,7 @@ theorem srvUberOn_adm (s : Loc) (E : apply.AEnv GF) (γa : auth.AuthNames) (ua :
       □ (apply.bkWTFor E -∗ Wb) ∗
       apply.isAuthStepsX (auth.authIface stl) Pk E.f (.on γa) (auth.tieRes stl (.on γa))
         (adminW stl bel (.on γa) Pk E.f (auth.authWTok T) Wb) Wb E.RD ⊢
-      apply.uberAdmC ua E (adminWC stl bel γa Pk E.f T Wb)
+      apply.uberAdmC ua E apply.KChan.triv (adminWC stl bel γa Pk E.f T Wb)
         (fun γa' h => iprop(auth.authOwnFu γa' h ∗ auth.tieRes stl (.on γa) h))
         (auth.latestResC stl (.on γa) T) := by
   iintro ⟨#H, #Hb, #Hf, #Hc, #Hsteps⟩

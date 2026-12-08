@@ -35,7 +35,7 @@ theorem apply.applierV3backend.Range.wp_proof
     (hTODO : context.TODO.spec (GF := GF) (hG := hG))
     (hRange : txn.Range.spec (GF := GF) (hG := hG)) :
     apply.applierV3backend.Range.spec (GF := GF) (hG := hG) := by
-  intro E p r rq o log info
+  intro E Ch p r rq o log info
   wp_start as ⟨#Hb, Htt, Hpre⟩
   iunfold apply.applyTok at Htt
   icases Htt with Hmr

@@ -199,14 +199,14 @@ state and a rejected one's refused there. (Strict M1, 2026-11-06: as `adminSpec`
 the thread's token in place of `kvOwn ∗ cPre v3 E.P E.f …`, the token and a reader token of the
 backend back.) -/
 abbrev apply.uberApplier.Apply.adminSpecL : Prop :=
-  ∀ (E : apply.AEnv GF) (p : Loc) (opts : go_etcd_io.etcd.server.v3.etcdserver.apply.ApplierOptions)
+  ∀ (E : apply.AEnv GF) (Ch : apply.KChan GF) (p : Loc) (opts : go_etcd_io.etcd.server.v3.etcdserver.apply.ApplierOptions)
     (x : apply.ApplyKV) (r : Loc) (rq : apply.IRRModel) (skip v3 : Bool)
     (Pre Q Post : IProp GF) (W : IProp GF) (γa : auth.AuthNames) (hs : List auth.AuthState)
     (Own : auth.AuthNames → List auth.AuthState → IProp GF) (L : List auth.AuthState → IProp GF),
   (∀ h, Own γa h ∗ W ⊢ L h ∗ (L h -∗ Own γa h ∗ W)) →
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗ apply.uberIs E p opts ∗
-      apply.irrWrapperFullIs r rq skip ∗ apply.uberOwn E p x.chain ∗
-      apply.kvOwnPre v3 E x.log Pre Q Post ∗ apply.applyTok E ∗
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗ apply.uberIs E Ch p opts ∗
+      apply.irrWrapperFullIs r rq skip ∗ apply.uberOwn E Ch p x.chain ∗
+      apply.kvOwnPre v3 E Ch x.chain rq x.log Pre Q Post ∗ apply.applyTok E ∗
       (∃ base : GoInterface, structFieldRef uberApplier go!"applyV3base" p ↦□ base ∗
         apply.applierAdmin E (apply.baseChain E.authOn) base W Own ∗
         apply.applierAdmL E (apply.baseChain E.authOn) base L) ∗
@@ -217,7 +217,7 @@ abbrev apply.uberApplier.Apply.adminSpecL : Prop :=
     (App (App (Val (p @!! go.GoType.PointerType uberApplier.ty @!! go!"Apply")) (Val #r)) (Val #v3))
   {{ (ar : Loc), RET #ar; apply.applyTok E ∗ apply.bkRTOf E ∗
     ∃ (x' : apply.ApplyKV) (out : apply.ApplyOut) (k : Prop),
-      apply.uberOwn E p x'.chain ∗ apply.kvOwn E x'.log ∗ apply.cPost v3 Pre Post k ∗
+      apply.uberOwn E Ch p x'.chain ∗ apply.kvOwn E x'.log ∗ apply.cPost v3 Pre Post k ∗
       ⌜apply.applyStep rq v3 x x' out ∧ (out = .rejected ∨ ∃ o, out = .dispatched o skip)⌝ ∗
       ⌜(out = .rejected → apply.needAdminPermission rq = true ∧ apply.adminRejL E.authMode hs rq) ∧
         (∀ o, out = .dispatched o skip → apply.adminPassL E.authMode hs rq)⌝ ∗
@@ -511,7 +511,7 @@ theorem apply.applierAdmL_cur (E : apply.AEnv GF) (p : Loc) (a : GoInterface)
 theorem apply.uberApplier.Apply.wp_adminL
     (hD : apply.uberApplier.dispatch.adminSpec (GF := GF) (hG := hG)) :
     apply.uberApplier.Apply.adminSpecL (GF := GF) (hG := hG) := by
-  intro E p opts x r rq skip v3 Pre Q Post W γa hs Own L hsplit
+  intro E Ch p opts x r rq skip v3 Pre Q Post W γa hs Own L hsplit
   wp_start as ⟨#Hu, #Hw, Hown, Hkv, Htt, #Hbase, %Hok, %Hskip, %Hch, Ho, Hrc, Hwb, HW, Hx⟩
   -- the chain's `Apply` takes the applier's view of the request (`irrWrapperIs`); `dispatch` the full one (`Hw`)
   ihave #Hww := apply.irrWrapperFullIs_weak _ _ _ $$ Hw
@@ -545,7 +545,7 @@ theorem apply.uberApplier.Apply.wp_adminL
   wp_apply HApply $$ %r %rq %skip %v3
       %(methods (go.GoType.PointerType uberApplier.ty) go!"dispatch" #p)
       %(iprop(structFieldRef uberApplier go!"applyV3" p ↦ (GoInterface.ok ai) ∗
-        apply.kvOwnPre v3 E x.log Pre Q Post ∗ apply.applyTok E ∗ (L hs -∗ Own γa hs ∗ W) ∗ ⧗ 1 ∗ apply.adminWTs E ∗ (if v3 then apply.adminExtraG E γa rq hs Pre else iprop(True))))
+        apply.kvOwnPre v3 E Ch x.chain rq x.log Pre Q Post ∗ apply.applyTok E ∗ (L hs -∗ Own γa hs ∗ W) ∗ ⧗ 1 ∗ apply.adminWTs E ∗ (if v3 then apply.adminExtraG E γa rq hs Pre else iprop(True))))
       %(fun ar => iprop(apply.applyTok E ∗ apply.bkRTOf E ∗
         structFieldRef uberApplier go!"applyV3" p ↦ (GoInterface.ok ai) ∗
         ∃ (o : apply.Outcome) (k : Prop), apply.kvOwn E (o.logAfter x.log) ∗ apply.cPost v3 Pre Post k ∗
@@ -567,7 +567,7 @@ theorem apply.uberApplier.Apply.wp_adminL
         · iexact Hx
         iunfold apply.adminExtraG at Hx'
         iapply Hx'; ipureintro; exact Hpass
-    iapply (hD E p opts x.chain (.ok ai) r rq skip v3 x.log Pre Q Post (apply.principalOf rq) W γa hs Own)
+    iapply (hD E Ch p opts x.chain (.ok ai) r rq skip v3 x.log Pre Q Post (apply.principalOf rq) W γa hs Own)
       $$ [Hres Ha Hkv Htt Ho Hrc Hwb HW Hx]
     · iframe #
       iframe Hres Ha Hkv Htt Ho Hrc Hwb HW Hx
@@ -598,7 +598,7 @@ theorem apply.uberApplier.Apply.wp_adminL
     icases Hrej with ⟨%Harn, %v, Hv, %Hvf, #HeA⟩
     ihave #HeI := authApplyErrIs_apply _ $$ HeA
     ipersist Hv
-    ihave ⟨Hkv, Hrt, HPre⟩ := apply.kvOwnPre_kvOwn v3 E x.log Pre Q Post $$ Hkv
+    ihave ⟨Hkv, Hrt, HPre⟩ := apply.kvOwnPre_kvOwn v3 E _ _ _ x.log Pre Q Post $$ Hkv
     imodintro
     iapply HΦ
     iframe Htt Hrt

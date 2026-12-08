@@ -30,7 +30,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.apply.Assumptions]
 theorem apply.applierV3backend.AuthStatus.wp_proof
     (hHdr : apply.applierV3backend.newHeader.spec (GF := GF) (hG := hG)) :
     apply.applierV3backend.AuthStatus.spec (GF := GF) (hG := hG) := by
-  intro E p log
+  intro E Ch p log
   wp_start as ⟨#Hb, Htt, Hkv⟩
   ihave #Hb' := Hb
   iunfold apply.backendIs at Hb'
@@ -47,7 +47,7 @@ theorem apply.applierV3backend.AuthStatus.wp_proof
   wp_apply HEn $$ [$Hard] as %en ⟨Hard, -⟩
   wp_apply HRev as %rev -
   iapply wp_fupd
-  wp_apply (hHdr E p log cr) $$ [$Hpkg $Hb $Htt $Hsw] as %h ⟨Htt, Hsw, %Hhn, Hhf, Hrev, -, -, -, #Hhpb⟩
+  wp_apply (hHdr E Ch p log cr) $$ [$Hpkg $Hb $Htt $Hsw] as %h ⟨Htt, Hsw, %Hhn, Hhf, Hrev, -, -, -, #Hhpb⟩
   irename «$r0» => Hl
   generalize «$r0_ptr» = l at *
   ihave %Hlnn := typedPointsto_not_null _ _ _ $$ Hl

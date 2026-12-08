@@ -39,7 +39,7 @@ theorem apply.applierV3backend.Put.wp_proof
     (hTODO : context.TODO.spec (GF := GF) (hG := hG))
     (hPut : txn.Put.spec (GF := GF) (hG := hG)) :
     apply.applierV3backend.Put.spec (GF := GF) (hG := hG) := by
-  intro E p r rq o log F Pre Q Post info
+  intro E Ch p r rq o log F Pre Q Post info
   wp_start as ⟨#Hb, Hpre, #HF, Htt⟩
   iunfold apply.applyTok at Htt
   icases Htt with Hmr
@@ -66,8 +66,9 @@ theorem apply.applierV3backend.Put.wp_proof
   have hlen : log.length + 4 ≤ 2 ^ 63 := Hrq.2.2.1
   have h2 : 2 ≤ log.length := txn.reach_len (srvApi.stAt log c) Hreach.1
   ihave #Hlok := apply.leaseOk_ignore L (mvcc.stateAfter log) o $$ Hknown
-  -- ((S)) the hook for txn's `csA`; the closing wand runs on the commit's result, with `Post` in `R`
-  iunfold srvApi.csContractA at Hcs
+  -- ((S)) the hook for txn's `csA`; the closing wand runs on the commit's result, with `Post` in `R`; (d6 round (B) B1)
+  -- the KV writer's close hands out the channel's input for the end builder and takes its output with the outcome (α)
+  iunfold apply.csContractK at Hcs
   icases Hcs with ⟨HPre, Htr, Hupd⟩
   -- the put's updates (only for a live lease; else the writer's half kept)
   ihave Hif : iprop((if decide (o.leaseID = W64 0 ∨ o.leaseID ∈ L) then
@@ -128,11 +129,16 @@ theorem apply.applierV3backend.Put.wp_proof
       · rw [← txn.pendItems_commitLog]; simp only [srvApi.stAt] at *; iexact Hwit
       iapply apply.commitAU_of_auEnd
       icases Hnx with ⟨Hnx, HnxT⟩
-      ihave He := HauE $$ %log %c %_ %E.win Hw HWt Hnx HnxT
+      icases Hupd $$ HQ with ⟨%x, Hx, Hcl⟩
+      ihave He := HauE $$ %log %c %_ %E.win %x Hw HWt Hx Hnx HnxT
         %(fun _ => apply.putWinTgt E.win rq o log c L Hwt Hrq.1 Hrq.2.1 hl) Hwit'
       iapply srvApi.auEnd_wand $$ He
-      iintro HY
-      imod Hupd $$ HQ with ⟨HP, HPost⟩
+      iintro ⟨Hw, HWt, Ho⟩
+      ihave HY : iprop(srvApi.wStQ E.γs E.stq (mvcc.commitLog log (txn.putPend o (srvApi.stAt log c))) c ∗
+        E.Wt E.win) $$ [Hw HWt]
+      · iframe Hw HWt
+      imod apply.csCloseK_commit x _ (apply.putPend_outcome rq o log c Hrq.1 Hrq.2.1) $$ Hcl Ho
+        with ⟨HP, HPost⟩
       imodintro
       isplitl [HP]
       · iexact HP

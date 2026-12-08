@@ -31,14 +31,14 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
 /-- `revokePre` with the certificates of the outcomes `X` admits (`certPreW`, as `putPreW`). -/
-def apply.revokePreW (E : apply.AEnv GF) (c : apply.Chain) (a : GoInterface)
+def apply.revokePreW (E : apply.AEnv GF) (Ch : apply.KChan GF) (c : apply.Chain) (a : GoInterface)
     (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (r : Loc) (rq : IRRModel) (id : w64)
     (log : mvcc.Log) (T : List w64) (rs : apply.RestM) (Pre Q Post : IProp GF)
     (X : apply.Outcome → Prop) : IProp GF :=
   iprop(⌜rq.leaseRevoke = some id ∧ dispatchKind rq = .leaseRevoke ∧ apply.putOk log ∧
       (mvcc.stateAfter log).length ≤ 2 ^ 62⌝ ∗
     apply.certPreW E c rq log X ∗
-    apply.leaseRevokeIs r id ∗ apply.mPre E c a info log Pre Q Post ∗ apply.revokeRes E T rs ∗
+    apply.leaseRevokeIs r id ∗ apply.mPreK E Ch c a info rq log Pre Q Post ∗ apply.revokeRes E T rs ∗
     ⌜(∃ oc, X oc ∧ oc ≠ .rejected .auth) → apply.winTgt E.win rq log T⌝)
 
 end defs
@@ -54,13 +54,13 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.apply.Assumptions]
 the latest state for the lease at the owner's item map of the log's state (`authOutLL … [] I [id]`), the
 certificates asked only of the outcomes that verdict admits (`revokePreW`). -/
 abbrev apply.authApplierV3.LeaseRevoke.specL : Prop :=
-  ∀ (E : apply.AEnv GF) (c : apply.Chain) (inner : GoInterface) (p r : Loc) (rq : IRRModel) (id : w64)
+  ∀ (E : apply.AEnv GF) (Ch : apply.KChan GF) (c : apply.Chain) (inner : GoInterface) (p r : Loc) (rq : IRRModel) (id : w64)
     (log : mvcc.Log) (T : List w64) (rs : apply.RestM) (Pre Q Post : IProp GF)
     (info : go_etcd_io.etcd.server.v3.auth.AuthInfo)
     (L : List auth.AuthState → IProp GF) (hs : List auth.AuthState),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗
-      apply.authIs E p inner ∗ apply.authIsL E p L ∗ apply.applierSpec E c inner ∗ apply.applyTok E ∗
-      apply.revokePreW E (.auth E.authOn c) (interface.mkOk (go.GoType.PointerType authApplierV3.ty) #p)
+      apply.authIs E p inner ∗ apply.authIsL E p L ∗ apply.applierSpec E Ch c inner ∗ apply.applyTok E ∗
+      apply.revokePreW E Ch (.auth E.authOn c) (interface.mkOk (go.GoType.PointerType authApplierV3.ty) #p)
         info r rq id log T rs Pre Q Post
         (apply.authOutLL E.authMode hs (auth.authInfoM info) c rq log []
           (mvcc.leaseItemsOf (mvcc.stateAfter log)) [id]) ∗
@@ -119,7 +119,7 @@ theorem apply.auth_pass_kvPostFL_nil (E : apply.AEnv GF) (on : Bool) (c : apply.
 theorem apply.authApplierV3.LeaseRevoke.wp_latest
     (hLP : apply.checkLeasePuts.specL (GF := GF) (hG := hG)) :
     apply.authApplierV3.LeaseRevoke.specL (GF := GF) (hG := hG) := by
-  intro E c inner p r rq id log T rs Pre Q Post info L hs
+  intro E Ch c inner p r rq id log T rs Pre Q Post info L hs
   wp_start as ⟨#Hauth, #HauthL, #Hinner, Htt, Hpre, HL⟩
   iunfold apply.authIs at Hauth
   icases Hauth with ⟨#Happ, -, ⟨%le, #Hlef, #Hle⟩, -⟩
@@ -129,8 +129,9 @@ theorem apply.authApplierV3.LeaseRevoke.wp_latest
   icases HauthL with ⟨%st, #Hasf, #Hst⟩
   iunfold apply.revokePreW at Hpre
   icases Hpre with ⟨%Hk, #Hcp, #Hr, Hm, Hrr, %Hwt⟩
-  icases apply.mPre_split_chain _ _ _ _ _ _ _ _ $$ Hm with ⟨Hm, Hres⟩
-  ihave ⟨Hard, %Lw, Hu, Hkv⟩ := apply.mPreRest_lend E log Pre Q Post $$ Hm
+  icases apply.mPreK_split_chain _ _ _ _ _ _ _ _ _ _ $$ Hm with ⟨Hm, Hres⟩
+  ihave Hm := apply.mPreRestK_auth _ _ _ _ _ _ _ _ _ $$ Hm
+  ihave ⟨Hard, %Lw, Hu, Hkv⟩ := apply.mPreRestK_lend E Ch _ _ log Pre Q Post $$ Hm
   ihave ⟨Hinfo, Hres⟩ := apply.chainRes_auth_out c p inner info $$ Happ Hres
   ihave #Hr' := Hr
   iunfold apply.leaseRevokeIs at Hr'
@@ -146,6 +147,7 @@ theorem apply.authApplierV3.LeaseRevoke.wp_latest
     wp_auto
     iapply HΦ
     iframe Htt HL
+    ihave Hkv := apply.mPreRestK_to_A _ _ _ _ _ _ _ _ $$ Hkv
     icases apply.mPreRest_reject_cs _ _ _ _ _ $$ Hkv with ⟨Hkv, %B, Hcs⟩
     iapply apply.auth_reject_kvPostFL E E.authOn c p inner info rq log [] _ _ Pre Q Post _ hk
       (Or.inl (by cases h : E.authOn <;> first | rfl | cases Hoff h))
@@ -189,7 +191,7 @@ theorem apply.authApplierV3.LeaseRevoke.wp_latest
     isplitr
     · ipureintro; exact Hk
     isplitl
-    · iapply apply.mPre_of_rest
+    · iapply apply.mPreK_of_rest
       iframe
     ipureintro; exact Hwt (apply.pass_exists c rq log _ (apply.backendStep_exists_revoke rq log id Hk.1 Hk.2.1) Hpass)
   iapply HΦ

@@ -29,7 +29,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.apply.Assumptions]
 
 theorem apply.applierV3Corrupt.DeleteRange.wp_proof :
     apply.applierV3Corrupt.DeleteRange.spec (GF := GF) (hG := hG) := by
-  intro E c inner p r rq o log F Pre Q Post info
+  intro E Ch c inner p r rq o log F Pre Q Post info
   wp_start as ⟨-, Hpre, #HF, Htt⟩
   ihave Hai : (go_etcd_io.etcd.server.v3.etcdserver.apply.applyInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hpkg
@@ -37,7 +37,8 @@ theorem apply.applierV3Corrupt.DeleteRange.wp_proof :
   icases applyErrVars_corrupt $$ Hev with ⟨%eC, #HeC, #HeI⟩
   iunfold apply.deletePre at Hpre
   icases Hpre with ⟨%Hk, -, -, Hm, -⟩
-  icases apply.mPre_split_chain _ _ _ _ _ _ _ _ $$ Hm with ⟨Hm, Hres⟩
+  icases apply.mPreK_split_chain _ _ _ _ _ _ _ _ _ _ $$ Hm with ⟨Hm, Hres⟩
+  ihave Hm := apply.mPreRestK_to_A _ _ _ _ _ _ _ _ $$ Hm
   icases apply.mPreRest_reject _ _ _ _ _ $$ Hm with ⟨Hkv, HPre⟩
   ihave Hkv := apply.kvOwn_rejected E log rq .corrupt (by decide) $$ Hkv
   wp_auto

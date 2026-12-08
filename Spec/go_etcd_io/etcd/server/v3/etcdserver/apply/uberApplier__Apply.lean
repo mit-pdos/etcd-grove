@@ -45,11 +45,11 @@ In a cluster that grants leases, the lessor window's target for the request (`wi
 (without it nothing reaches the backend). (T10 step 2) Its no-lock outcome changed nothing the server's
 models track (`applyNoEff`). -/
 abbrev apply.uberApplier.Apply.spec : Prop :=
-  ∀ (E : AEnv GF) (p : Loc) (opts : ApplierOptions) (x : apply.ApplyKV) (r : Loc)
+  ∀ (E : AEnv GF) (Ch : apply.KChan GF) (p : Loc) (opts : ApplierOptions) (x : apply.ApplyKV) (r : Loc)
     (rq : IRRModel) (skip v3 : Bool) (F : mvcc.Log) (Pre Q Post : IProp GF) (rs : apply.RestM)
     (T U : List w64),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗ apply.uberIs E p opts ∗
-      apply.irrWrapperFullIs r rq skip ∗ apply.uberOwn E p x.chain ∗ apply.kvOwnPre v3 E x.log Pre Q Post ∗
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗ apply.uberIs E Ch p opts ∗
+      apply.irrWrapperFullIs r rq skip ∗ apply.uberOwn E Ch p x.chain ∗ apply.kvOwnPre v3 E Ch x.chain rq x.log Pre Q Post ∗
       apply.certPreV v3 E x.chain rq x.log ∗
       ⌜apply.rqOk E.lm x.log rq ∧ apply.dispatchOk E.authOn rq ∧
         (v3 = true → apply.cmpAdmit x.log rq)⌝ ∗
@@ -62,7 +62,7 @@ abbrev apply.uberApplier.Apply.spec : Prop :=
       apply.cmpOwn E x.crev }}
     (App (App (Val (p @!! go.GoType.PointerType uberApplier.ty @!! go!"Apply")) (Val #r)) (Val #v3))
   {{ (ar : Loc), RET #ar; apply.applyTok E ∗ apply.bkRTOf E ∗ E.FS ∗ ∃ (x' : apply.ApplyKV) (out : apply.ApplyOut),
-      apply.uberOwn E p x'.chain ∗ apply.kvOwn E x'.log ∗
+      apply.uberOwn E Ch p x'.chain ∗ apply.kvOwn E x'.log ∗
       apply.cPost v3 Pre Post (apply.applyNoEff rq v3 x x' T rs out) ∗
       apply.ltHalf E (apply.revokeIdsA rq v3 out (apply.grantIdsA rq v3 out T)) ∗
       apply.everOwn E (apply.grantIdsA rq v3 out U) ∗ apply.revokeOwn E rq ∗

@@ -48,16 +48,16 @@ theorem apply.newApplierV3.wp_proof
     iframe Hpaf Hpqf Hpbo
     ipureintro; rfl
   isplitr
-  · iintro !> %E #Hopts
+  · iintro !> %E %Ch #Hopts
     ihave #Hok := Hopts
     iunfold apply.backendOptsOk at Hok
     icases Hok with ⟨-, -, -, -, #Hle, #Has, -⟩
     ihave #Hb' := Hb $$ %E Hopts
-    ihave #Hq' := Hq $$ %E %.backend Hb'
+    ihave #Hq' := Hq $$ %E %Ch %.backend Hb'
     simp only [apply.baseChain]
-    iapply Hp $$ %E %(.quota .backend) Has Hle Hq'
+    iapply Hp $$ %E %Ch %(.quota .backend) Has Hle Hq'
   -- (E3k) the auth layer
-  iintro !> %E #Hopts
+  iintro !> %E %Ch #Hopts
   ihave #Hok := Hopts
   iunfold apply.backendOptsOk at Hok
   icases Hok with ⟨-, -, -, -, #Hle, #Has, -⟩
@@ -71,8 +71,8 @@ theorem apply.newApplierV3.wp_proof
   iunfold apply.applierSpecW
   iintro !> %w
   ihave #Hopts' := apply.backendOptsOk_win E w opts $$ Hopts
-  ihave #Hb' := Hb $$ %{ E with win := w } Hopts'
-  iapply Hq $$ %{ E with win := w } %.backend Hb'
+  ihave #Hb' := Hb $$ %{ E with win := w } %Ch Hopts'
+  iapply Hq $$ %{ E with win := w } %Ch %.backend Hb'
 
 end proof
 

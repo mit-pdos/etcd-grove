@@ -676,7 +676,7 @@ theorem srv_uberAuthStepsL_at
       srvUberBase s ua E ∗ srvAuthStoreAddr s ↦□ auth.authIface stl ∗ □ (apply.bkWTFor E -∗ Wb) ∗
       apply.isAuthStepsX (auth.authIface stl) Pk E.f (.on γa) (auth.tieRes stl (.on γa))
         (adminW stl bel (.on γa) Pk E.f (auth.authWTok T) Wb) Wb E.RD ⊢
-      apply.uberAuthStepsL ua E (adminWC stl bel γa Pk E.f T Wb)
+      apply.uberAuthStepsL ua E apply.KChan.triv (adminWC stl bel γa Pk E.f T Wb)
         (fun γa' h => iprop(auth.authOwnFu γa' h ∗ auth.tieRes stl (.on γa) h))
         (auth.latestResC stl (.on γa) T) := by
   iintro ⟨#Hpkg, #Hb, #Hf, #Hc, #Hsteps⟩
@@ -880,7 +880,7 @@ theorem srvApplyKVOn_ua_rt_pool (s : Loc) (E : apply.AEnv GF) (γw : GName) (x :
     (st : auth.AuthState) :
     srvApplyKVOn (GF := GF) s E γw x st ⊢ ∃ (ua : GoInterface) (d : mvcc.KBReal),
       ⌜E.BkTie = srvBkTie d⌝ ∗
-      srvUberApplyAddr s ↦ ua ∗ apply.applierFor ua E ∗ apply.bkRT d ∗
+      srvUberApplyAddr s ↦ ua ∗ apply.applierFor ua E apply.KChan.triv ∗ apply.bkRT d ∗
       backend.bkRPool d.γB d.P d.be ∗ srvBeRO d ∗
       (srvUberApplyAddr s ↦ ua -∗ apply.bkRT d -∗ backend.bkRPool d.γB d.P d.be -∗
         srvApplyKVOn s E γw x st) := by
@@ -916,7 +916,7 @@ theorem srvApplyKVOn_ua_rt (s : Loc) (E : apply.AEnv GF) (γw : GName) (x : appl
     (st : auth.AuthState) :
     srvApplyKVOn (GF := GF) s E γw x st ⊢ ∃ (ua : GoInterface) (d : mvcc.KBReal),
       ⌜E.BkTie = srvBkTie d⌝ ∗
-      srvUberApplyAddr s ↦ ua ∗ apply.applierFor ua E ∗ apply.bkRT d ∗
+      srvUberApplyAddr s ↦ ua ∗ apply.applierFor ua E apply.KChan.triv ∗ apply.bkRT d ∗
       (srvUberApplyAddr s ↦ ua -∗ apply.bkRT d -∗ srvApplyKVOn s E γw x st) := by
   iintro H
   icases srvApplyKVOn_ua_rt_pool s E γw x st $$ H with ⟨%ua, %d, %Hd, Hua, #Hap, Hrt, Hpl, -, Hk⟩

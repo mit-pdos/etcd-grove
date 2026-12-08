@@ -51,14 +51,14 @@ In a cluster that grants leases, the lessor window's target for the request (`wi
 (without it nothing reaches the backend) (T10 step 2) Its no-lock outcome (`cPost`'s `Pre` disjunct) changed nothing the
 server's models track (`dispatchNoEff`). -/
 abbrev apply.uberApplier.dispatch.spec : Prop :=
-  ∀ (E : AEnv GF) (p : Loc) (opts : ApplierOptions) (c : apply.Chain) (a : GoInterface)
+  ∀ (E : AEnv GF) (Ch : apply.KChan GF) (p : Loc) (opts : ApplierOptions) (c : apply.Chain) (a : GoInterface)
     (r : Loc) (rq : IRRModel) (skip v3 : Bool) (log F : mvcc.Log) (Pre Q Post : IProp GF)
     (rs : apply.RestM) (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (crev : Int) (T : List w64)
     (U : List w64),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗ apply.uberIs E p opts ∗
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗ apply.uberIs E Ch p opts ∗
       apply.irrWrapperFullIs r rq skip ∗ apply.chainRes c a info ∗
-      structFieldRef uberApplier go!"applyV3" p ↦ a ∗ apply.applierSpec E c a ∗
-      apply.kvOwnPre v3 E log Pre Q Post ∗ apply.certPreV v3 E c rq log ∗
+      structFieldRef uberApplier go!"applyV3" p ↦ a ∗ apply.applierSpec E Ch c a ∗
+      apply.kvOwnPre v3 E Ch c rq log Pre Q Post ∗ apply.certPreV v3 E c rq log ∗
       ⌜apply.rqOk E.lm log rq ∧ apply.dispatchOk E.authOn rq ∧
         (v3 = true → apply.cmpAdmit log rq)⌝ ∗
       ⌜(E.lg = true → v3 = true → apply.winTgt E.win rq log T) ∧ (E.lg = false → E.win = none)⌝ ∗
@@ -72,7 +72,7 @@ abbrev apply.uberApplier.dispatch.spec : Prop :=
   {{ (ar : Loc), RET #ar; apply.applyTok E ∗ apply.bkRTOf E ∗ apply.chainResAny c a ∗ E.FS ∗
       apply.cmpOwn E (apply.dispatchCrev c rq v3 crev) ∗
       ∃ (a' : GoInterface) (c' : apply.Chain) (o : apply.Outcome),
-        structFieldRef uberApplier go!"applyV3" p ↦ a' ∗ apply.applierSpec E c' a' ∗
+        structFieldRef uberApplier go!"applyV3" p ↦ a' ∗ apply.applierSpec E Ch c' a' ∗
         apply.kvOwn E (o.logAfter log) ∗
         apply.ltHalf E (apply.revokeIds rq v3 o (apply.grantIds rq v3 o T)) ∗
         apply.everOwn E (apply.grantIds rq v3 o U) ∗ apply.revokeOwn E rq ∗

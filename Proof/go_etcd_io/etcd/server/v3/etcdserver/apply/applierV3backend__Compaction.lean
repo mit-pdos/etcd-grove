@@ -51,7 +51,7 @@ theorem apply.applierV3backend.Compaction.wp_proof
     (hEnsure : traceutil.EnsureTrace.spec (GF := GF) (hG := hG))
     (hsh : mvcc.api.shapes.law (GF := GF) (hG := hG)) :
     apply.applierV3backend.Compaction.spec (GF := GF) (hG := hG) := by
-  intro E p cr rev log crev Pre Q Post info
+  intro E Ch p cr rev log crev Pre Q Post info
   wp_start as ⟨#Hb, #Hcr, %Hadm, HCp, Htt, Hpre, Hc⟩
   iunfold apply.applyTok at Htt
   icases Htt with Hmr

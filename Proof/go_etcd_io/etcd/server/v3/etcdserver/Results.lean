@@ -1407,7 +1407,7 @@ the real store) through the five `SetUp` admin requests. -/
 theorem apply_admin_backendX [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (E : EtcdGrove.apply.AEnv GF) (X : List auth.AuthState → IProp GF)
     (W : IProp GF) (p : Loc) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗
-      EtcdGrove.apply.backendIs E p ∗ EtcdGrove.apply.backendAuthStepsX E p X W ⊢
+      EtcdGrove.apply.backendIs E apply.KChan.triv p ∗ EtcdGrove.apply.backendAuthStepsX E p X W ⊢
       EtcdGrove.apply.applierAdmin E .backend
         (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.apply.applierV3backend.ty) #p) W
         (fun γa h => iprop(auth.authOwnFu γa h ∗ X h)) :=
@@ -1481,8 +1481,8 @@ theorem apply_applier_kv_latest (E : EtcdGrove.apply.AEnv GF) (ci : EtcdGrove.ap
     (inner : GoInterface) (p : Loc) (L : List auth.AuthState → IProp GF) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗
       EtcdGrove.apply.authIs E p inner ∗ EtcdGrove.apply.authIsL E p L ∗
-      EtcdGrove.apply.applierSpec E ci inner ⊢
-      EtcdGrove.apply.applierKVL E (.auth E.authOn ci) ci
+      EtcdGrove.apply.applierSpec E apply.KChan.triv ci inner ⊢
+      EtcdGrove.apply.applierKVL E apply.KChan.triv (.auth E.authOn ci) ci
         (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.apply.authApplierV3.ty) #p) L :=
   EtcdGrove.apply.applierKVL_auth apply_range_latest apply_delete_range_latest apply_put_latest
     apply_txn_latest apply_lease_revoke_latest E ci inner p L
@@ -1494,7 +1494,7 @@ theorem server_uber_kvl (s : Loc) (ua : GoInterface) (E : EtcdGrove.apply.AEnv G
     (L : List auth.AuthState → IProp GF) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗
       srvUberBase s ua E ∗ srvStoreLatest s E L ⊢
-      EtcdGrove.apply.uberKVL ua E (.quota .backend) L :=
+      EtcdGrove.apply.uberKVL ua E apply.KChan.triv (.quota .backend) L :=
   srv_uberKVL apply_range_latest apply_delete_range_latest apply_put_latest apply_txn_latest
     apply_lease_revoke_latest s ua E L
 
@@ -1507,7 +1507,7 @@ theorem server_uber_kvl_on (s : Loc) (ua : GoInterface) (E : EtcdGrove.apply.AEn
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗
       srvUberBase s ua E ⊢
       ∃ stl : Loc, srvAuthStoreAddr s ↦□ auth.authIface stl ∗
-        EtcdGrove.apply.uberKVL ua E (.quota .backend) (auth.latestResC stl (.on γa) γc) :=
+        EtcdGrove.apply.uberKVL ua E apply.KChan.triv (.quota .backend) (auth.latestResC stl (.on γa) γc) :=
   srv_uberKVL_on apply_range_latest apply_delete_range_latest apply_put_latest apply_txn_latest
     apply_lease_revoke_latest s ua E γa hM γc
 
@@ -1522,7 +1522,7 @@ theorem server_uber_auth_steps_on [ExtSemantics clockExt] [ClockSemOk] [HasExt c
       srvAuthApplyResB s E st ∗ ∃ (stl bel : Loc) (γc : auth.AuthBkNames) (Pk Wb : IProp GF),
         ⌜E.Pk = fun _ => Pk⌝ ∗
         srvAuthStoreAddr s ↦□ auth.authIface stl ∗
-        EtcdGrove.apply.uberAuthStepsL ua E (adminWC stl bel γa Pk E.f γc Wb)
+        EtcdGrove.apply.uberAuthStepsL ua E apply.KChan.triv (adminWC stl bel γa Pk E.f γc Wb)
           (fun γa' h => iprop(auth.authOwnFu γa' h ∗ auth.tieRes stl (.on γa) h))
           (auth.latestResC stl (.on γa) γc) :=
   srv_uberAuthStepsL_on apply_UserAdd_fuelX apply_RoleAdd_fuelX apply_UserGrantRole_fuelX

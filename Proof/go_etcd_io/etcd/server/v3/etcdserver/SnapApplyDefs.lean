@@ -167,7 +167,7 @@ theorem srvKVInvsM_winTie (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
 /-- **An applier's options' builders** (`apply.envAus`, `backendOptsOk`'s): what the new applier's
 options need of the store, which the old applier's give (R4, 2026-11-07). -/
 theorem applierFor_envAus (ua : GoInterface) (E : apply.AEnv GF) :
-    apply.applierFor ua E ⊢ apply.envAus E := by
+    apply.applierFor ua E apply.KChan.triv ⊢ apply.envAus E apply.KChan.triv := by
   iintro #H
   iunfold apply.applierFor at H
   icases H with ⟨%p, %opts, -, #H⟩
@@ -258,7 +258,7 @@ def snapWalkPost (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci : Loc) (E :
     (∃ rd : GoFunc, lease.rdOwn (mvccLeases E.γ) rd ∗ mvcc.api.mvccDeleter rd E.γ) ∗
     -- (R4, 2026-11-07) the store's builders, the old applier's (`applierFor_envAus`), for the new
     -- applier's options
-    apply.envAus E ∗
+    apply.envAus E apply.KChan.triv ∗
     apply.bkRT d' ∗
     -- (2026-11-02, the backend-auth-split stage) the cluster's buckets idle, the others a part (the
     -- lease-expiry plan's S2–S4: the image's lease bucket kept; P6.2: the part by the auth mode)
@@ -284,8 +284,8 @@ def snapWalkPost (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci : Loc) (E :
     backend.bPath d'.γB.db bp ∗ backend.bFile d'.γB bp ∗ alarmBeOn al d'.be ∗
     -- (2026-11-01, J8a) the old KV's reader resource of the auth store (`NewUberApplier` takes none)
     E.RD ∗
-    (∀ E1 : apply.AEnv GF, apply.backendOptsOk E1 opts' -∗
-      apply.uberIs E1 up' opts' ∗ apply.uberOwn E1 up' (apply.alarmChain E1.authOn false false)) ∗
+    (∀ E1 : apply.AEnv GF, apply.backendOptsOk E1 apply.KChan.triv opts' -∗
+      apply.uberIs E1 apply.KChan.triv up' opts' ∗ apply.uberOwn E1 apply.KChan.triv up' (apply.alarmChain E1.authOn false false)) ∗
     srvUberApplyAddr s ↦ (interface.mkOk apply.uberApplier.ty.PointerType #up' : GoInterface) ∗
     -- what is left of the old applier's: (P6.2, 2026-11-03) the auth row by the mode
     -- (`snapAuthRowM`: on, the new backend's at the image's state; until then the old one's
@@ -293,7 +293,7 @@ def snapWalkPost (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci : Loc) (E :
     revAuth E x.log ∗
     snapAuthRowM E.authMode s E ua ast γr A' d'
       (batchLockInv (γ.withPh (futPhys π0 d'.γB)) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P)) g ∗
-    RD0 ∗ apply.uberOwn E up x.chain)
+    RD0 ∗ apply.uberOwn E apply.KChan.triv up x.chain)
     -- (the mvcc merge) `lean`'s post also held the watchable store's own closer's parts (`wsk`'s
     -- `stopc`, `mvcc.stopCloser`, `mvcc.wsWaiter`, from `restorePre_of_apply`): over the API the
     -- store's close right is `mvccOpen E.γ` above.

@@ -8,7 +8,7 @@ counterpart); the protocol is `InvApply.lean`, the hook `InvServer.lean`.
 What the protocol needs of them is their contract (`Spec/.../apply/Apply.lean`,
 `Spec/.../EtcdServer__applyConfChange.lean`): an entry's writes happen in one critical section
 of the batch lock, which runs the post-lock hook first, or not at all. Since the apply package's
-unit 3 (2026-10-12) the applier is the apply package's (`apply.applierFor ua E`, a definition,
+unit 3 (2026-10-12) the applier is the apply package's (`apply.applierFor ua E apply.KChan.triv`, a definition,
 `apply/InvUber.lean`; `apply.Apply` proved): its environment `E` (the store, its ghost names,
 the batch lock's invariant `E.P` and hook `E.f`) is a parameter of `isServer`, whose fields pin
 `E.P = batchLockInv γ TM` and `E.f` the server's hook. The apply thread owns the applier's KV
@@ -997,7 +997,7 @@ def srvBeOwnLent (s : Loc) (E : apply.AEnv GF) : IProp GF :=
 package's `applyKV` at a copy of `E` with the window `w` the apply thread holds open between entries (the server's base
 `E` has none, `srvEnvOk`), none in a cluster that grants no lease (the applier's `E.lg = false → E.win = none`). -/
 def srvApplyKVW (E : apply.AEnv GF) (ua : GoInterface) (x : apply.ApplyKV) : IProp GF :=
-  iprop(∃ w : Option lease.LWin, ⌜E.lg = false → w = none⌝ ∗ apply.applyKV { E with win := w } ua x)
+  iprop(∃ w : Option lease.LWin, ⌜E.lg = false → w = none⌝ ∗ apply.applyKV { E with win := w } apply.KChan.triv ua x)
 
 /-- **The apply thread's applier state** at `x` (not persistent): the server's `uberApply`, owned
 (D22 receiver epochs, S7a, 2026-10-23: the apply thread is its only reader and writer,
@@ -1012,7 +1012,7 @@ which an admin request's application takes; `True` with auth off), and (2026-11-
 plan's step 2) the lessor's range deleter as its owner holds it (`lease.rdAt`: `NewServer` has it
 from `mvcc.New`; the snapshot's `Recover` replaces it; Part X's revocations borrow it). -/
 def srvApplyKV (s : Loc) (E : apply.AEnv GF) (γw : GName) (x : apply.ApplyKV) : IProp GF :=
-  iprop(∃ ua : GoInterface, srvUberApplyAddr s ↦ ua ∗ apply.applierFor ua E ∗
+  iprop(∃ ua : GoInterface, srvUberApplyAddr s ↦ ua ∗ apply.applierFor ua E apply.KChan.triv ∗
     srvApplyKVW E ua x ∗ srvBeOwn s E ∗ revAuth E x.log ∗ srvAuthApplyRes s E ∗
     (∃ (w : GoInterface) (RD : IProp GF), srvWAddr s ↦□ w ∗
       waitOk w RD (fun ot id => waitRegdOpt γw id ot) (fun ot id => waitGoneOpt γw id ot) ∗ RD) ∗
@@ -1178,7 +1178,7 @@ theorem isWait_waitOk (w : GoInterface) (γi : IdNames) (γw : GName)
 
 /-- The apply thread's chain is in the environment's auth mode (2026-10-14, unit T1). -/
 theorem applyKV_authOn (E : apply.AEnv GF) (ua : GoInterface) (x : apply.ApplyKV) :
-    apply.applyKV E ua x ⊢ apply.applyKV E ua x ∗ ⌜x.chain.authOn = E.authOn⌝ := by
+    apply.applyKV E apply.KChan.triv ua x ⊢ apply.applyKV E apply.KChan.triv ua x ∗ ⌜x.chain.authOn = E.authOn⌝ := by
   iintro H
   ihave %Hc : iprop(⌜x.chain.authOn = E.authOn⌝) $$ [H]
   · iunfold apply.applyKV at H
@@ -1242,7 +1242,7 @@ theorem srvApplyKVW_authOn (E : apply.AEnv GF) (ua : GoInterface) (x : apply.App
 /-- **The applier state at no window** is the apply thread's (`srvApplyKVW` at `w = none`, for an environment with
 none, as the server's). -/
 theorem srvApplyKVW_of_none (E : apply.AEnv GF) (ua : GoInterface) (x : apply.ApplyKV) (hw : E.win = none) :
-    apply.applyKV E ua x ⊢ srvApplyKVW E ua x := by
+    apply.applyKV E apply.KChan.triv ua x ⊢ srvApplyKVW E ua x := by
   iintro H
   iunfold srvApplyKVW
   iexists none
@@ -1257,8 +1257,8 @@ kept in the closing wand). -/
 theorem srvApplyKVW_open (E : apply.AEnv GF) (ua : GoInterface) (x : apply.ApplyKV) :
     srvApplyKVW E ua x ⊢ ∃ (p : Loc) (c : Int),
       ⌜ua = interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.apply.uberApplier.ty) #p⌝ ∗
-      apply.uberOwn E p x.chain ∗ srvApi.wStQ E.γs E.stq x.log c ∗ apply.kvBk E ∗ apply.cmpOwn E x.crev ∗
-      (∀ c' : Int, apply.uberOwn E p x.chain -∗ srvApi.wStQ E.γs E.stq x.log c' -∗ apply.kvBk E -∗
+      apply.uberOwn E apply.KChan.triv p x.chain ∗ srvApi.wStQ E.γs E.stq x.log c ∗ apply.kvBk E ∗ apply.cmpOwn E x.crev ∗
+      (∀ c' : Int, apply.uberOwn E apply.KChan.triv p x.chain -∗ srvApi.wStQ E.γs E.stq x.log c' -∗ apply.kvBk E -∗
         apply.cmpOwn E x.crev -∗ srvApplyKVW E ua x) := by
   iintro H
   iunfold srvApplyKVW at H
@@ -1354,7 +1354,7 @@ theorem srvApplyKV_writer [package_sem : go_etcd_io.etcd.server.v3.storage.mvcc.
 
 /-- The apply thread's `s.uberApply` and its applier, lent (D22 receiver epochs, S7a). -/
 theorem srvApplyKV_ua (s : Loc) (E : apply.AEnv GF) (γw : GName) (x : apply.ApplyKV) :
-    srvApplyKV s E γw x ⊢ ∃ ua : GoInterface, srvUberApplyAddr s ↦ ua ∗ apply.applierFor ua E ∗
+    srvApplyKV s E γw x ⊢ ∃ ua : GoInterface, srvUberApplyAddr s ↦ ua ∗ apply.applierFor ua E apply.KChan.triv ∗
       (srvUberApplyAddr s ↦ ua -∗ srvApplyKV s E γw x) := by
   iintro H
   iunfold srvApplyKV at H

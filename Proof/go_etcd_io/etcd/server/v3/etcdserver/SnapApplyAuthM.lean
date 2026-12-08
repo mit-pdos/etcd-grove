@@ -129,7 +129,7 @@ def kvAuthM (s : Loc) (E : apply.AEnv GF) (ua : GoInterface) (st : auth.AuthStat
 theorem srvApplyKVM_open (s : Loc) (E : apply.AEnv GF) (γw : GName)
     (x : apply.ApplyKV) (st : auth.AuthState) :
     srvApplyKVM (GF := GF) s E γw x st ⊣⊢
-      iprop(∃ ua : GoInterface, srvUberApplyAddr s ↦ ua ∗ apply.applierFor ua E ∗
+      iprop(∃ ua : GoInterface, srvUberApplyAddr s ↦ ua ∗ apply.applierFor ua E apply.KChan.triv ∗
         srvApplyKVW E ua x ∗ srvBeOwn s E ∗ revAuth E x.log ∗ kvAuthM s E ua st ∗
         (∃ (w : GoInterface) (RD : IProp GF), srvWAddr s ↦□ w ∗
           waitOk w RD (fun ot id => waitRegdOpt γw id ot) (fun ot id => waitGoneOpt γw id ot) ∗ RD) ∗

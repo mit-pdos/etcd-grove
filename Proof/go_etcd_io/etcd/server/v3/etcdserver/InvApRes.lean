@@ -517,7 +517,7 @@ writer's `writerOwn`.) -/
 theorem srvApplyKV_ua_rt_pool (s : Loc) (E : apply.AEnv GF) (γw : GName) (x : apply.ApplyKV) :
     srvApplyKV (GF := GF) s E γw x ⊢ ∃ (ua : GoInterface) (d : mvcc.KBReal),
       ⌜E.BkTie = srvBkTie d⌝ ∗
-      srvUberApplyAddr s ↦ ua ∗ apply.applierFor ua E ∗ apply.bkRT d ∗
+      srvUberApplyAddr s ↦ ua ∗ apply.applierFor ua E apply.KChan.triv ∗ apply.bkRT d ∗
       backend.bkRPool d.γB d.P d.be ∗ srvBeRO d ∗
       (srvUberApplyAddr s ↦ ua -∗ apply.bkRT d -∗ backend.bkRPool d.γB d.P d.be -∗
         srvApplyKV s E γw x) := by
@@ -550,7 +550,7 @@ member writes, whose restated contracts take it in place of `mvcc.hookOk`): the 
 `hookIs` of the tie's backend (`kvBk`), kept. -/
 theorem applyKV_hookRO (E : apply.AEnv GF) (ua : GoInterface) (x : apply.ApplyKV)
     (d : mvcc.KBReal) (hd : E.BkTie = srvBkTie d) :
-    apply.applyKV (GF := GF) E ua x ⊢ apply.applyKV E ua x ∗ backend.plHookRO d.γB E.f := by
+    apply.applyKV (GF := GF) E apply.KChan.triv ua x ⊢ apply.applyKV E apply.KChan.triv ua x ∗ backend.plHookRO d.γB E.f := by
   iintro Hkv
   iunfold apply.applyKV at Hkv
   icases Hkv with ⟨%p, %Hpe, Huo, Hko, Hcmp⟩
@@ -614,7 +614,7 @@ which takes the token in `kvOwnPre` and gives it back as `apply.bkRTOf E`, `bkRT
 theorem srvApplyKV_ua_rt (s : Loc) (E : apply.AEnv GF) (γw : GName) (x : apply.ApplyKV) :
     srvApplyKV (GF := GF) s E γw x ⊢ ∃ (ua : GoInterface) (d : mvcc.KBReal),
       ⌜E.BkTie = srvBkTie d⌝ ∗
-      srvUberApplyAddr s ↦ ua ∗ apply.applierFor ua E ∗ apply.bkRT d ∗
+      srvUberApplyAddr s ↦ ua ∗ apply.applierFor ua E apply.KChan.triv ∗ apply.bkRT d ∗
       (srvUberApplyAddr s ↦ ua -∗ apply.bkRT d -∗ srvApplyKV s E γw x) := by
   iintro H
   icases srvApplyKV_ua_rt_pool s E γw x $$ H with ⟨%ua, %d, %Hd, Hua, #Hap, Hrt, Hpl, -, Hk⟩

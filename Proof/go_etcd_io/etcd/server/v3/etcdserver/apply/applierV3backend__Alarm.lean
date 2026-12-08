@@ -36,7 +36,7 @@ theorem apply.applierV3backend.Alarm.wp_proof
     (hAT : etcdserverpb.AlarmType.String.spec (GF := GF) (hG := hG))
     (hWLV : prometheus.GaugeVec.WithLabelValues.spec (GF := GF) (hG := hG)) :
     apply.applierV3backend.Alarm.spec (GF := GF) (hG := hG) := by
-  intro E p r log Pre Q Post info
+  intro E Ch p r log Pre Q Post info
   wp_start as ⟨#Hb, ⟨⟨%am, #Hr⟩, HRW⟩, Hpre⟩
   ihave Hai : (applyInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hpkg

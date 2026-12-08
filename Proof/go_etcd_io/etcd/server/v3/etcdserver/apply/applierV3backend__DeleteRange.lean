@@ -38,13 +38,13 @@ theorem apply.applierV3backend.DeleteRange.wp_proof
     (hTODO : context.TODO.spec (GF := GF) (hG := hG))
     (hDel : txn.DeleteRange.spec (GF := GF) (hG := hG)) :
     apply.applierV3backend.DeleteRange.spec (GF := GF) (hG := hG) := by
-  intro E p r rq o log F Pre Q Post info
+  intro E Ch p r rq o log F Pre Q Post info
   wp_start as ⟨#Hb, Hpre, #HF, Htt⟩
   iunfold apply.applyTok at Htt
   icases Htt with Hmr
   iunfold apply.deletePre at Hpre
   icases Hpre with ⟨%Hrq, #Hcp, #Hr, Hpre, %Tw, %Hwt⟩
-  iunfold apply.mPre at Hpre
+  iunfold apply.mPreK at Hpre
   icases Hpre with ⟨⟨%c, Hw⟩, Hlive, Hard, Hres, %B, Hbk, Htk, Hhk, Htie, Hcs⟩
   iunfold apply.leasesLive at Hlive
   icases Hlive with ⟨%L, #Hknown, Hu, HltL, HWt⟩
@@ -71,8 +71,9 @@ theorem apply.applierV3backend.DeleteRange.wp_proof
   have hstep : apply.backendStep rq log
       (.applied (mvcc.commitLog log (txn.delChanges (mvcc.stateAfter log) o)) false) := by
     unfold apply.backendStep; rw [hk]; exact ⟨o, hdel, rfl⟩
-  -- ((S)) the hook for txn's `csA`; the closing wand runs on the commit's result, with `Post` in `R`
-  iunfold srvApi.csContractA at Hcs
+  -- ((S)) the hook for txn's `csA`; the closing wand runs on the commit's result, with `Post` in `R`; (d6 round (B) B1)
+  -- the KV writer's close: the channel's input to the end builder, its output and the outcome (α) back
+  iunfold apply.csContractK at Hcs
   icases Hcs with ⟨HPre, Htr, Hupd⟩
   -- the delete's updates (either outcome of its range read)
   ihave Hau : txn.delAUW E.γ E.win true o (mvcc.leaseItemsOf (mvcc.stateAfter log)) (E.Pk B) Q
@@ -91,31 +92,22 @@ theorem apply.applierV3backend.DeleteRange.wp_proof
     · rw [← txn.pendItems_commitLog]; simp only [srvApi.stAt] at *; iexact Hwit
     iapply apply.commitAU_of_auEnd
     cases ok
-    · simp only [txn.delPend, Bool.false_eq_true, ↓reduceIte]
-      ihave Hnx : E.Nx (mvcc.commitLog log []) $$ []
-      · unfold mvcc.commitLog; simp only [↓reduceIte]; iexact Hnx0
-      ihave He := HauE $$ %log %c %_ %E.win Hw HWt Hnx [] %(fun h => absurd rfl h) Hwit'
-      · iintro %h; exact absurd rfl h
-      iapply srvApi.auEnd_wand $$ He
-      iintro HY
-      imod Hupd $$ HQ with ⟨HP, HPost⟩
-      imodintro
-      isplitl [HP]
-      · iexact HP
-      isplitr [HPost]
-      · isplitr
-        · ipureintro; first | rfl | trivial
-        iexact HY
-      iexact HPost
+    · -- ((D1)) the context error's empty commit: not at the apply thread's context (`nd = true`)
+      exact absurd (Hok rfl) (by decide)
     · simp only [txn.delPend, ↓reduceIte, srvApi.stAt]
       ihave Hnx := apply.certPre_backend_applied E rq log _ false hstep $$ Hcp
       icases Hnx with ⟨Hnx, HnxT⟩
-      ihave He := HauE $$ %log %c %_ %E.win Hw HWt Hnx [HnxT]
+      icases Hupd $$ HQ with ⟨%x, Hx, Hcl⟩
+      ihave He := HauE $$ %log %c %_ %E.win %x Hw HWt Hx Hnx [HnxT]
         %(fun _ => apply.delWinTgt E.win rq o log Tw Hwt hdel hk) Hwit'
       · iintro -; iexact HnxT
       iapply srvApi.auEnd_wand $$ He
-      iintro HY
-      imod Hupd $$ HQ with ⟨HP, HPost⟩
+      iintro ⟨Hw, HWt, Ho⟩
+      ihave HY : iprop(srvApi.wStQ E.γs E.stq (mvcc.commitLog log (txn.delChanges (mvcc.stateAfter log) o)) c ∗
+        E.Wt E.win) $$ [Hw HWt]
+      · iframe Hw HWt
+      imod apply.csCloseK_commit x _ ⟨_, by unfold apply.chainStep; exact hstep, rfl⟩ $$ Hcl Ho
+        with ⟨HP, HPost⟩
       imodintro
       isplitl [HP]
       · iexact HP

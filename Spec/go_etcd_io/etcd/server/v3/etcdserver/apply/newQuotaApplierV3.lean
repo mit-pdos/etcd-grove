@@ -39,8 +39,8 @@ abbrev apply.newQuotaApplierV3.spec : Prop :=
       -- (the auth plan's E2m) its shape: a quota applier over `app`, read-only
       (∃ p : Loc, ⌜a = interface.mkOk (go.GoType.PointerType quotaApplierV3.ty) #p⌝ ∗
         structFieldRef quotaApplierV3 go!"applierV3" p ↦□ app) ∗
-      □ (∀ (E : AEnv GF) (c : apply.Chain), apply.applierSpec E c app -∗
-        apply.applierSpec E (.quota c) a) }}
+      □ (∀ (E : AEnv GF) (Ch : apply.KChan GF) (c : apply.Chain), apply.applierSpec E Ch c app -∗
+        apply.applierSpec E Ch (.quota c) a) }}
 
 end spec
 

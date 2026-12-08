@@ -28,15 +28,16 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.apply.Assumptions]
 
 theorem apply.authApplierV3.DeleteRange.wp_proof :
     apply.authApplierV3.DeleteRange.spec (GF := GF) (hG := hG) := by
-  intro E c inner p r rq o log F Pre Q Post info
+  intro E Ch c inner p r rq o log F Pre Q Post info
   wp_start as ⟨#Hauth, #Hinner, Hpre, #HF, Htt⟩
   iunfold apply.authIs at Hauth
   icases Hauth with ⟨#Happ, ⟨%st, #Hasf, #Hst⟩, -, -⟩
   iunfold apply.deletePre at Hpre
   icases Hpre with ⟨%Hk, #Hcp, #Hr, Hm, %Tw, %Hwt⟩
   ihave #Hcp := apply.certPre_auth E E.authOn c rq log $$ Hcp
-  icases apply.mPre_split_chain _ _ _ _ _ _ _ _ $$ Hm with ⟨Hm, Hres⟩
-  ihave ⟨Hard, Hkv⟩ := apply.mPreRest_rd E log Pre Q Post $$ Hm
+  icases apply.mPreK_split_chain _ _ _ _ _ _ _ _ _ _ $$ Hm with ⟨Hm, Hres⟩
+  ihave Hm := apply.mPreRestK_auth _ _ _ _ _ _ _ _ _ $$ Hm
+  ihave ⟨Hard, Hkv⟩ := apply.mPreRestK_rd E Ch _ _ log Pre Q Post $$ Hm
   ihave ⟨Hinfo, Hres⟩ := apply.chainRes_auth_out c p inner info $$ Happ Hres
   ihave #Hst' := Hst
   iunfold apply.isAuthStore at Hst'
@@ -71,6 +72,7 @@ theorem apply.authApplierV3.DeleteRange.wp_proof :
     isplitl
     rotate_left
     · iapply apply.traceRes_null
+    ihave Hkv := apply.mPreRestK_to_A _ _ _ _ _ _ _ _ $$ Hkv
     icases apply.mPreRest_reject_cs _ _ _ _ _ $$ Hkv with ⟨Hkv, %B, Hcs⟩
     iapply apply.auth_reject_kvPostF E E.authOn c p (.ok bi) info rq log F _ _ Pre Q Post hk (Or.inl (by cases h : E.authOn <;> first | rfl | cases Hoff h)) $$ Happ [] Hkv Hinfo
       Hres Hcs
@@ -97,7 +99,7 @@ theorem apply.authApplierV3.DeleteRange.wp_proof :
       isplitr
       · ipureintro; exact Hk
       isplitl
-      · iapply apply.mPre_of_rest
+      · iapply apply.mPreK_of_rest
         iframe
       iexists Tw; ipureintro; exact Hwt
     iapply HΦ
@@ -109,7 +111,7 @@ theorem apply.authApplierV3.DeleteRange.wp_proof :
     · iapply apply.reqLeaseClass_noLease; simp [Hk.2.1]
     iapply apply.auth_pass_kvPostF E E.authOn c p (.ok bi) info info' rq log F _ Pre Post $$ Happ Hpost Hinfo Hrc Hrl
   wp_auto
-  ihave ⟨Hard, Hkv⟩ := apply.mPreRest_rd E log Pre Q Post $$ Hkv
+  ihave ⟨Hard, Hkv⟩ := apply.mPreRestK_rd E Ch _ _ log Pre Q Post $$ Hkv
   wp_apply HRange $$ %_ %info %(DFrac.own 1) %ksl %esl %k %e %DFrac.discard %DFrac.discard [Hinfo Hard]
     as %err ⟨Hinfo, -, -, Hard, #HeI, %Hoff, #Hpr⟩
   · iframe; iframe #; try (ipureintro; exact Hkb)
@@ -122,6 +124,7 @@ theorem apply.authApplierV3.DeleteRange.wp_proof :
     isplitl
     rotate_left
     · iapply apply.traceRes_null
+    ihave Hkv := apply.mPreRestK_to_A _ _ _ _ _ _ _ _ $$ Hkv
     icases apply.mPreRest_reject_cs _ _ _ _ _ $$ Hkv with ⟨Hkv, %B, Hcs⟩
     iapply apply.auth_reject_kvPostF E E.authOn c p (.ok bi) info rq log F _ _ Pre Q Post hk (Or.inl (by cases h : E.authOn <;> first | rfl | cases Hoff h)) $$ Happ [] Hkv Hinfo
       Hres Hcs
@@ -146,7 +149,7 @@ theorem apply.authApplierV3.DeleteRange.wp_proof :
     isplitr
     · ipureintro; exact Hk
     isplitl
-    · iapply apply.mPre_of_rest
+    · iapply apply.mPreK_of_rest
       iframe
     iexists Tw; ipureintro; exact Hwt
   iapply HΦ

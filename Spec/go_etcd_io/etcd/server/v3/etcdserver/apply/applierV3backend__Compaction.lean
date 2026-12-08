@@ -35,10 +35,10 @@ instance of the chain's `Compaction` triple. (Strict M1, 2026-11-05: the draft's
 `applierV3backend.Compaction.specA`, with `1 ≤ rev` in `cmpAdmitRev`, decided by the coordinator.) (T10 step 2) Without the lock (`ErrCompacted`, `rev` at most `crev`)
 the compacted revision is unchanged. -/
 abbrev apply.applierV3backend.Compaction.spec : Prop :=
-  ∀ (E : AEnv GF) (p cr : Loc) (rev : w64) (log : mvcc.Log) (crev : Int) (Pre Q Post : IProp GF)
+  ∀ (E : AEnv GF) (Ch : apply.KChan GF) (p cr : Loc) (rev : w64) (log : mvcc.Log) (crev : Int) (Pre Q Post : IProp GF)
     (info : go_etcd_io.etcd.server.v3.auth.AuthInfo),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗
-      apply.backendIs E p ∗ apply.compactionIs cr rev ∗ ⌜apply.cmpAdmitRev log rev⌝ ∗
+      apply.backendIs E Ch p ∗ apply.compactionIs cr rev ∗ ⌜apply.cmpAdmitRev log rev⌝ ∗
       E.Cp (sint.Z rev) ∗ apply.applyTok E ∗
       apply.mPre E .backend (interface.mkOk (go.GoType.PointerType applierV3backend.ty) #p) info log
         Pre Q Post ∗ apply.cmpOwn E crev }}

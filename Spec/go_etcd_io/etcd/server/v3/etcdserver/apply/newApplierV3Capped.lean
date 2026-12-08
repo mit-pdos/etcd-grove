@@ -34,8 +34,8 @@ abbrev apply.newApplierV3Capped.spec : Prop :=
   {{ (a : GoInterface), RET #a;
       (∃ pc : Loc, ⌜a = interface.mkOk (go.GoType.PointerType applierV3Capped.ty) #pc⌝ ∗
         apply.cappedIs pc base) ∗
-      □ (∀ (E : AEnv GF) (c : apply.Chain), apply.applierSpec E c base -∗
-        apply.applierSpec E (.capped c) a) }}
+      □ (∀ (E : AEnv GF) (Ch : apply.KChan GF) (c : apply.Chain), apply.applierSpec E Ch c base -∗
+        apply.applierSpec E Ch (.capped c) a) }}
 
 end spec
 

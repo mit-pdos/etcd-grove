@@ -75,7 +75,7 @@ theorem srv_uberKVL
     (s : Loc) (ua : GoInterface) (E : apply.AEnv GF) (L : List auth.AuthState → IProp GF) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗
       srvUberBase s ua E ∗ srvStoreLatest s E L ⊢
-      apply.uberKVL ua E (.quota .backend) L := by
+      apply.uberKVL ua E apply.KChan.triv (.quota .backend) L := by
   iintro ⟨#Hpkg, #Hb, #Hst⟩
   iunfold srvUberBase at Hb
   icases Hb with ⟨%au, %le, #Hauf, #Hlef, #Hub, -⟩
@@ -102,7 +102,7 @@ theorem srv_uberKVL_on
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗
       srvUberBase s ua E ⊢
       ∃ stl : Loc, srvAuthStoreAddr s ↦□ auth.authIface stl ∗
-        apply.uberKVL ua E (.quota .backend) (auth.latestResC stl (.on γa) γc) := by
+        apply.uberKVL ua E apply.KChan.triv (.quota .backend) (auth.latestResC stl (.on γa) γc) := by
   iintro ⟨#Hpkg, #Hb⟩
   iunfold srvUberBase at Hb
   icases Hb with ⟨%au, %le, #Hauf, #Hlef, #Hub, #HLb, %stl, %Hau, #HPub, #HL, #HbB⟩
@@ -159,7 +159,7 @@ theorem srv_uberAuthStepsL_on
       srvAuthApplyResB s E st ∗ ∃ (stl bel : Loc) (γc : auth.AuthBkNames) (Pk Wb : IProp GF),
         ⌜E.Pk = fun _ => Pk⌝ ∗
         srvAuthStoreAddr s ↦□ auth.authIface stl ∗
-        apply.uberAuthStepsL ua E (adminWC stl bel γa Pk E.f γc Wb)
+        apply.uberAuthStepsL ua E apply.KChan.triv (adminWC stl bel γa Pk E.f γc Wb)
           (fun γa' h => iprop(auth.authOwnFu γa' h ∗ auth.tieRes stl (.on γa) h))
           (auth.latestResC stl (.on γa) γc) := by
   iintro ⟨#Hpkg, #Hb, HR⟩

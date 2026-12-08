@@ -48,15 +48,15 @@ variable [sem : go.Semantics]
 /-- **The `UberApplier` `ua` with its base applier's KV triples at the latest state** (the auth
 plan's E2y; persistent): `applierFor`'s and the base applier's `applierKVL` for the resource
 family `L` (of the auth applier, `applierKVL_auth`). -/
-def apply.uberKVL (ua : GoInterface) (E : apply.AEnv GF) (ci : apply.Chain)
+def apply.uberKVL (ua : GoInterface) (E : apply.AEnv GF) (Ch : apply.KChan GF) (ci : apply.Chain)
     (L : List auth.AuthState → IProp GF) : IProp GF :=
   iprop(∃ (p : Loc) (opts : go_etcd_io.etcd.server.v3.etcdserver.apply.ApplierOptions),
-    ⌜ua = interface.mkOk (go.GoType.PointerType uberApplier.ty) #p⌝ ∗ apply.uberIs E p opts ∗
+    ⌜ua = interface.mkOk (go.GoType.PointerType uberApplier.ty) #p⌝ ∗ apply.uberIs E Ch p opts ∗
     ∃ base : GoInterface, structFieldRef uberApplier go!"applyV3base" p ↦□ base ∗
-      apply.applierKVL E (apply.baseChain E.authOn) ci base L)
+      apply.applierKVL E Ch (apply.baseChain E.authOn) ci base L)
 
-instance apply.uberKVL_persistent (ua : GoInterface) (E : apply.AEnv GF) (ci : apply.Chain)
-    (L : List auth.AuthState → IProp GF) : Persistent (apply.uberKVL ua E ci L) := by
+instance apply.uberKVL_persistent (ua : GoInterface) (E : apply.AEnv GF) (Ch : apply.KChan GF) (ci : apply.Chain)
+    (L : List auth.AuthState → IProp GF) : Persistent (apply.uberKVL ua E Ch ci L) := by
   unfold apply.uberKVL; infer_instance
 
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.apply.Assumptions]
@@ -66,12 +66,12 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.apply.Assumptions]
 `uberApplier.Apply.kvSpecL`'s triple at the base chain's KV triples `ci` and the latest-state
 family `L` (what `uberKVL` gives with that triple, `uberKVC_of`). In the method form
 `apply.Apply.spec` calls it in. (Strict M1, 2026-11-06: at `Apply.kvSpecL`'s restated resources.) -/
-def apply.uberKVC (ua : GoInterface) (E : apply.AEnv GF) (ci : apply.Chain)
+def apply.uberKVC (ua : GoInterface) (E : apply.AEnv GF) (Ch : apply.KChan GF) (ci : apply.Chain)
     (L : List auth.AuthState → IProp GF) : IProp GF :=
   iprop(∃ p : Loc, ⌜ua = interface.mkOk (go.GoType.PointerType uberApplier.ty) #p⌝ ∗
     □ ∀ (x : apply.ApplyKV) (r : Loc) (rq : apply.IRRModel) (skip v3 : Bool) (F : mvcc.Log)
       (Pre Q Post : IProp GF) (rs : apply.RestM) (hs : List auth.AuthState) (T : List w64),
-    {{ apply.irrWrapperFullIs r rq skip ∗ apply.uberOwn E p x.chain ∗ apply.kvOwnPre v3 E x.log Pre Q Post ∗
+    {{ apply.irrWrapperFullIs r rq skip ∗ apply.uberOwn E Ch p x.chain ∗ apply.kvOwnPre v3 E Ch x.chain rq x.log Pre Q Post ∗
         apply.certPreVW v3 E x.chain rq x.log
           (apply.kvOutLT E.authMode E.lg hs (auth.authInfoM (apply.principalOf rq)) ci rq x.log T) ∗
         ⌜apply.rqOk E.lm x.log rq ∧ apply.dispatchOk E.authOn rq⌝ ∗
@@ -84,7 +84,7 @@ def apply.uberKVC (ua : GoInterface) (E : apply.AEnv GF) (ci : apply.Chain)
       (App (App (Val (p @!! go.GoType.PointerType uberApplier.ty @!! go!"Apply")) (Val #r)) (Val #v3))
     {{ (ar : Loc), RET #ar; apply.applyTok E ∗ apply.bkRTOf E ∗ E.FS ∗ apply.revokeOwn E rq ∗
       ∃ (x' : apply.ApplyKV) (out : apply.ApplyOut),
-        apply.uberOwn E p x'.chain ∗ apply.kvOwn E x'.log ∗
+        apply.uberOwn E Ch p x'.chain ∗ apply.kvOwn E x'.log ∗
         apply.cPost v3 Pre Post (apply.applyNoEff rq v3 x x' T rs out) ∗
         apply.ltHalf E (apply.revokeIdsA rq v3 out T) ∗
         E.RO (apply.revokeRestA T rq v3 out (apply.restOut rq v3 out rs)) ∗ apply.revokeAnsRA E rq out ar ∗
@@ -96,8 +96,8 @@ def apply.uberKVC (ua : GoInterface) (E : apply.AEnv GF) (ci : apply.Chain)
           apply.kvOutL E.authMode hs (auth.authInfoM (apply.principalOf rq)) ci rq x.log o⌝ ∗
         ⌜∀ o b, out = .dispatched o b → v3 = true → E.lg = true → apply.leaseExactL T rq x.log o⌝ }})
 
-instance apply.uberKVC_persistent (ua : GoInterface) (E : apply.AEnv GF) (ci : apply.Chain)
-    (L : List auth.AuthState → IProp GF) : Persistent (apply.uberKVC ua E ci L) := by
+instance apply.uberKVC_persistent (ua : GoInterface) (E : apply.AEnv GF) (Ch : apply.KChan GF) (ci : apply.Chain)
+    (L : List auth.AuthState → IProp GF) : Persistent (apply.uberKVC ua E Ch ci L) := by
   unfold apply.uberKVC; infer_instance
 
 /-- **`apply.Apply(lg, e, ua, w, shouldApplyV3)` on a KV entry with no alarm set, the verdict at
@@ -110,14 +110,14 @@ resources as `uberApplier.Apply.spec` takes them, `kvOwnPre` with the contract a
 in place of the hook's triple, `Pre`, `applyKV` and `storeWT`; the floor `kvLogLb`; the thread's
 token in and back with a reader token of the backend.) -/
 abbrev apply.Apply.kvSpecL : Prop :=
-  ∀ (lg e : Loc) (m : EntryModel) (ua w : GoInterface) (v3 : Bool) (E : apply.AEnv GF)
+  ∀ (lg e : Loc) (m : EntryModel) (ua w : GoInterface) (v3 : Bool) (E : apply.AEnv GF) (Ch : apply.KChan GF)
     (Pre Q Post : IProp GF) (x : apply.ApplyKV) (rq : apply.IRRModel) (id : w64) (RD : IProp GF)
     (K G : Option GName → w64 → IProp GF) (ot : Option GName) (F : mvcc.Log) (rs : apply.RestM)
     (ci : apply.Chain) (L : List auth.AuthState → IProp GF) (hs : List auth.AuthState) (T : List w64),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗
-      apply.uberKVC ua E ci L ∗ waitOk w RD K G ∗ RD ∗ K ot id ∗ zapLoggerOk lg ∗ entryAt e m ∗
+      apply.uberKVC ua E Ch ci L ∗ waitOk w RD K G ∗ RD ∗ K ot id ∗ zapLoggerOk lg ∗ entryAt e m ∗
       (∃ p : Loc, ⌜ua = interface.mkOk (go.GoType.PointerType uberApplier.ty) #p⌝ ∗
-        apply.uberOwn E p x.chain ∗ apply.kvOwnPre v3 E x.log Pre Q Post ∗ apply.cmpOwn E x.crev) ∗
+        apply.uberOwn E Ch p x.chain ∗ apply.kvOwnPre v3 E Ch x.chain rq x.log Pre Q Post ∗ apply.cmpOwn E x.crev) ∗
       apply.certPreVW v3 E x.chain rq x.log
         (apply.kvOutLT E.authMode E.lg hs (auth.authInfoM (apply.principalOf rq)) ci rq x.log T) ∗
       ⌜apply.irrDecode m.data = some rq ∧ apply.irrId rq = some id ∧ apply.rqOk E.lm x.log rq ∧
@@ -133,7 +133,7 @@ abbrev apply.Apply.kvSpecL : Prop :=
       RD ∗ E.FS ∗ apply.revokeOwn E rq ∗
       apply.resultErrOk ar ∗ apply.resTrace ar ∗
       ⌜id' = id⌝ ∗
-      ∃ (x' : apply.ApplyKV) (out : apply.ApplyOut), apply.applyKV E ua x' ∗
+      ∃ (x' : apply.ApplyKV) (out : apply.ApplyOut), apply.applyKV E Ch ua x' ∗
         apply.cPost v3 Pre Post (apply.applyNoEff rq v3 x x' T rs out) ∗
         apply.ltHalf E (apply.revokeIdsA rq v3 out T) ∗
         E.RO (apply.revokeRestA T rq v3 out (apply.restOut rq v3 out rs)) ∗ apply.revokeAnsRA E rq out ar ∗
@@ -156,9 +156,9 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.apply.Assumptions]
 
 /-- **`uberKVL` gives `uberKVC`** with the uber-applier's `kvSpecL`. -/
 theorem apply.uberKVC_of (hUA : apply.uberApplier.Apply.kvSpecL (GF := GF) (hG := hG))
-    (ua : GoInterface) (E : apply.AEnv GF) (ci : apply.Chain) (L : List auth.AuthState → IProp GF) :
+    (ua : GoInterface) (E : apply.AEnv GF) {Ch : apply.KChan GF} (ci : apply.Chain) (L : List auth.AuthState → IProp GF) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗
-      apply.uberKVL ua E ci L ⊢ apply.uberKVC ua E ci L := by
+      apply.uberKVL ua E Ch ci L ⊢ apply.uberKVC ua E Ch ci L := by
   iintro ⟨#Hpkg, #H⟩
   iunfold apply.uberKVL at H
   icases H with ⟨%p, %opts, %Hua, #Hu, %base, #Hb, #Hbk⟩
@@ -168,7 +168,7 @@ theorem apply.uberKVC_of (hUA : apply.uberApplier.Apply.kvSpecL (GF := GF) (hG :
   · ipureintro; exact Hua
   iintro !> %x %r %rq %skip %v3 %F %Pre %Q %Post %rs %hs %T
   wp_start_folded as ⟨#Hwr, Hown, Hkv, Hcp, %Hp1, %Hpw, %Hp2, HF, Htt, HFS, HSp, HRO, HLt, Hrv, HL, %Hx⟩
-  wp_apply (hUA E p opts x r rq skip v3 F Pre Q Post rs ci L hs T)
+  wp_apply (hUA E Ch p opts x r rq skip v3 F Pre Q Post rs ci L hs T)
       $$ [Hown Hkv Hcp HF Htt HFS HSp HRO HLt Hrv HL] as %ar HQ
   · iframe # Hown Hkv Hcp HF Htt HFS HSp HRO HLt Hrv HL
     isplitr
@@ -183,7 +183,7 @@ theorem apply.uberKVC_of (hUA : apply.uberApplier.Apply.kvSpecL (GF := GF) (hG :
 /-- **`Apply.kvSpecL` from `Apply.spec`**: the method contract is `uberKVC`'s. -/
 theorem apply.Apply.wp_kvL (hA : apply.Apply.spec (GF := GF) (hG := hG)) :
     apply.Apply.kvSpecL (GF := GF) (hG := hG) := by
-  intro lg e m ua w v3 E Pre Q Post x rq id RD K G ot F rs ci L hh T
+  intro lg e m ua w v3 E Ch Pre Q Post x rq id RD K G ot F rs ci L hh T
   wp_start_folded as ⟨#Hfor, #Hwok, HRD, HK, #Hlg, #He, Hkv, #Hcp, %Hprem, %Hwin, #HF, Htt, HFS, HSp, HRO, HLt, Hrv, HL, %Hx⟩
   obtain ⟨Hdec, Hid, Hrq, Hdk⟩ := Hprem
   iunfold apply.uberKVC at Hfor
@@ -193,12 +193,12 @@ theorem apply.Apply.wp_kvL (hA : apply.Apply.spec (GF := GF) (hG := hG)) :
   have := apply.mkOk_ptr_inj _ _ _ Hua'
   subst this
   wp_apply (hA lg e m (interface.mkOk (go.GoType.PointerType uberApplier.ty) #p) w v3 rq id RD K G ot
-      iprop(apply.uberOwn E p x.chain ∗ apply.kvOwnPre v3 E x.log Pre Q Post ∗ apply.applyTok E ∗ E.FS ∗
+      iprop(apply.uberOwn E Ch p x.chain ∗ apply.kvOwnPre v3 E Ch x.chain rq x.log Pre Q Post ∗ apply.applyTok E ∗ E.FS ∗
         (if v3 then apply.ciSplit E Pre else iprop(True)) ∗ E.RO rs ∗ apply.ltHalf E T ∗
         apply.revokeOwn E rq ∗ L hh)
       (fun sk ar => iprop(apply.applyTok E ∗ apply.bkRTOf E ∗ E.FS ∗ apply.revokeOwn E rq ∗
         ∃ (x' : apply.ApplyKV) (out : apply.ApplyOut),
-        apply.uberOwn E p x'.chain ∗ apply.kvOwn E x'.log ∗
+        apply.uberOwn E Ch p x'.chain ∗ apply.kvOwn E x'.log ∗
         apply.cPost v3 Pre Post (apply.applyNoEff rq v3 x x' T rs out) ∗
         apply.ltHalf E (apply.revokeIdsA rq v3 out T) ∗
         E.RO (apply.revokeRestA T rq v3 out (apply.restOut rq v3 out rs)) ∗ apply.revokeAnsRA E rq out ar ∗
@@ -253,7 +253,7 @@ theorem apply.Apply.wp_kvL (hA : apply.Apply.spec (GF := GF) (hG := hG)) :
     · iright; iexact HG
   · obtain ⟨Har, hns⟩ := Hnil
     subst Har
-    ihave ⟨Hkv, Hrt, HPre⟩ := apply.kvOwnPre_kvOwn v3 E x.log Pre Q Post $$ Hkv
+    ihave ⟨Hkv, Hrt, HPre⟩ := apply.kvOwnPre_kvOwn v3 E _ _ _ x.log Pre Q Post $$ Hkv
     iapply HΦ
     iframe Htt Hrt HRD HFS Hrv
     isplitr

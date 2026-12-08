@@ -504,7 +504,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   imod (haveI := HwOkF.1; haveI := HwOkF.2.1;
     srvApi.applyKV_free E _ (fun h => absurd h hns) wn ua x) $$ [HwTie HaKV] with HaKV
   · iframe HwTie HaKV
-  ihave HaKV : apply.applyKV E ua x $$ [HaKV]
+  ihave HaKV : apply.applyKV E apply.KChan.triv ua x $$ [HaKV]
   · iExactEq HaKV; rw [hEw]
   iunfold apply.applyKV at HaKV
   icases HaKV with ⟨%up, %Hup, HuOwn, HkvOwn, HcO⟩
@@ -1224,8 +1224,8 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
     $$ [HbeA HnAl] as %ua' ⟨HbeA, HnAl, %up', %opts', %Hua', %Hopts', Hube⟩
   · iframe #; iframe HbeA HnAl
   ihave HnAl := alarmEmpty_beOn al d'.be $$ HnAl
-  ihave Hube : iprop(∀ E1 : apply.AEnv GF, apply.backendOptsOk E1 opts' -∗
-      apply.uberIs E1 up' opts' ∗ apply.uberOwn E1 up' (apply.alarmChain E1.authOn false false))
+  ihave Hube : iprop(∀ E1 : apply.AEnv GF, apply.backendOptsOk E1 apply.KChan.triv opts' -∗
+      apply.uberIs E1 apply.KChan.triv up' opts' ∗ apply.uberOwn E1 apply.KChan.triv up' (apply.alarmChain E1.authOn false false))
       $$ [Hube]
   · iintro %E1 Hbo
     icases Hube $$ %E1 Hbo with ⟨Hu, %ns, %cr, %hz, Ho⟩

@@ -121,7 +121,7 @@ abbrev EtcdServer.applyConfChange.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       (if v3 then iprop(
         srvLgAddr s ↦□ lg ∗ zapLoggerOk lg ∗ srvLgReader s ∗
-        srvCIAddr s ↦□ ciIface ci ∗ srvUberApplyAddr s ↦ ua ∗ apply.applierFor ua E ∗
+        srvCIAddr s ↦□ ciIface ci ∗ srvUberApplyAddr s ↦ ua ∗ apply.applierFor ua E apply.KChan.triv ∗
         srvRaftNode s γs ∗ srvClusterAddr s ↦□ cl ∗ E.RO rs ∗
         membership.rcLgAddr cl ↦□ lgc ∗ zapLoggerOk lgc ∗ membership.rcCidAddr cl ↦□ cid ∗
         dvCCPre s γs dv v ds ∗

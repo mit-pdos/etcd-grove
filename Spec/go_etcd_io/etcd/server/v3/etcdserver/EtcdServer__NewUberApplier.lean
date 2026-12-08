@@ -58,9 +58,9 @@ abbrev EtcdServer.NewUberApplier.spec : Prop :=
         opts.WarningApplyDuration' = wad ∧
         opts.RaftStatus' = interface.mkOk (go.GoType.PointerType EtcdServer.ty) #s ∧
         opts.SnapshotServer' = interface.mkOk (go.GoType.PointerType EtcdServer.ty) #s⌝ ∗
-      ∀ E : apply.AEnv GF, apply.backendOptsOk E opts -∗
-        apply.uberIs E p opts ∗ ∃ ns cr : Bool, ⌜z = true → ns = false ∧ cr = false⌝ ∗
-          apply.uberOwn E p (apply.alarmChain E.authOn ns cr) }}
+      ∀ (E : apply.AEnv GF) (Ch : apply.KChan GF), apply.backendOptsOk E Ch opts -∗
+        apply.uberIs E Ch p opts ∗ ∃ ns cr : Bool, ⌜z = true → ns = false ∧ cr = false⌝ ∗
+          apply.uberOwn E Ch p (apply.alarmChain E.authOn ns cr) }}
 
 end spec
 
