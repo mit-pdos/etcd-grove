@@ -10,8 +10,10 @@ After the `mkdir` took effect and returned `EINTR`, the retry finds the name tak
 fraction keeps it so) and fails: the error is non-nil, the outcome the logged one.
 
 * `os.Mkdir.specS`: `d/b` is free. Outcome `some (x, s, J)`: the `mkdir` of the new directory `J`
-  logged at `x` by a call begun at `s`; the caller also gets the new directory's claim on all its
-  names (whole, empty, `hJ.next = x + 1`). `none`: no effect, and the error non-nil.
+  logged at `x` by a call begun at `s`; the update's commit also gets the new directory's claim on all
+  its names (whole, empty, `hJ.next = x + 1`: `mkNew`), so a lender of the claim takes its share at the
+  step. `none`: no effect, and the error non-nil. The claim is on any names `N` holding `b`, its names
+  after at `N` (`mkOutN`; hNS H7, N2-os item 2).
 
 Proved in `Proof/os/Mkdir.lean`. Lean-first (no Rocq counterpart).
 -/
@@ -63,29 +65,29 @@ def mkNew : Option (Nat × Nat × Ino) → IProp GF
 
 /-- See the file header. -/
 abbrev os.Mkdir.specS : Prop :=
-  ∀ (d b : GoString) (perm : w32) (R : Roots) (j : Ino) (dq : DFrac) (h : NamesH) (q r : Qp)
+  ∀ (d b : GoString) (perm : w32) (R : Roots) (j : Ino) (N : NameSet) (dq : DFrac) (h : NamesH) (q r : Qp)
     (Q : Option (Nat × Nat × Ino) → IProp GF),
-  NameOk b → h.cur !! b = none → q + r = 1 → perm &&& W32 0o700 = W32 0o700 →
+  NameOk b → N.Mem b → h.cur !! b = none → q + r = 1 → perm &&& W32 0o700 = W32 0o700 →
   {{ isPkgInit (PROP := IProp GF) pkg_id.os ∗ osInv (GF := GF) ∗ osSharedInv R ∗ osPathS R d dq j ∗ osCallPerm (callKey R d) 1 ∗
-      osNames j (.only [b]) (DFrac.own q) h ∗
-      osAU (osNames j (.only [b]) (DFrac.own r) h) (mkOut j b h (DFrac.own r)) Q }}
+      osNames j N (DFrac.own q) h ∗
+      osAU (osNames j N (DFrac.own r) h) (fun o => iprop(mkOutN j N b h (DFrac.own r) o ∗ mkNew o)) Q }}
     (App (App (Val (@! os.Mkdir)) (Val #(child d b))) (Val #perm))
   {{ (err : GoInterface), RET #err; fmtErrorOkOrNil err ∗ osPathS R d dq j ∗ osCallPerm (callKey R d) 1 ∗
-      ∃ o, ⌜err = interface.nil → o.isSome⌝ ∗ Q o ∗ mkOut j b h (DFrac.own q) o ∗ mkNew o }}
+      ∃ o, ⌜err = interface.nil → o.isSome⌝ ∗ Q o ∗ mkOutN j N b h (DFrac.own q) o }}
 
 /-- `specS` with `osAUnc` (`Proof/os/SharedAu.lean`): its opening gets the generation's
 `notCrashed`, so a client can open an invariant with a crash branch (the WAL's `walInv`) at it; it
 gives `specS` (`osAU_osAUnc`). -/
 abbrev os.Mkdir.specSnc : Prop :=
-  ∀ (d b : GoString) (perm : w32) (R : Roots) (j : Ino) (dq : DFrac) (h : NamesH) (q r : Qp)
+  ∀ (d b : GoString) (perm : w32) (R : Roots) (j : Ino) (N : NameSet) (dq : DFrac) (h : NamesH) (q r : Qp)
     (Q : Option (Nat × Nat × Ino) → IProp GF),
-  NameOk b → h.cur !! b = none → q + r = 1 → perm &&& W32 0o700 = W32 0o700 →
+  NameOk b → N.Mem b → h.cur !! b = none → q + r = 1 → perm &&& W32 0o700 = W32 0o700 →
   {{ isPkgInit (PROP := IProp GF) pkg_id.os ∗ osInv (GF := GF) ∗ osSharedInv R ∗ osPathS R d dq j ∗ osCallPerm (callKey R d) 1 ∗
-      osNames j (.only [b]) (DFrac.own q) h ∗
-      osAUnc (osNames j (.only [b]) (DFrac.own r) h) (mkOut j b h (DFrac.own r)) Q }}
+      osNames j N (DFrac.own q) h ∗
+      osAUnc (osNames j N (DFrac.own r) h) (fun o => iprop(mkOutN j N b h (DFrac.own r) o ∗ mkNew o)) Q }}
     (App (App (Val (@! os.Mkdir)) (Val #(child d b))) (Val #perm))
   {{ (err : GoInterface), RET #err; fmtErrorOkOrNil err ∗ osPathS R d dq j ∗ osCallPerm (callKey R d) 1 ∗
-      ∃ o, ⌜err = interface.nil → o.isSome⌝ ∗ Q o ∗ mkOut j b h (DFrac.own q) o ∗ mkNew o }}
+      ∃ o, ⌜err = interface.nil → o.isSome⌝ ∗ Q o ∗ mkOutN j N b h (DFrac.own q) o }}
 
 end spec
 

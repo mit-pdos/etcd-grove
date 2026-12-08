@@ -714,7 +714,7 @@ theorem wp_mkAny (R : Roots) (d b : GoString) (j : Ino) (dq : DFrac) (h : NamesH
       $$ Hos Hsi Hperm Hlb as %t %s0 %hs Hk Hls
     iclear Hls
     icases HSt with (Hn | ⟨%h1, %J, %hJ, Hn, %hJ1, HJ⟩)
-    · wp_apply +noauto wp_osMkdirS R d b j dq h t s0 hb hcb CoPset.subseteq_top CoPset.subseteq_top
+    · wp_apply +noauto wp_osMkdirS R d b j (.only [b]) dq h t s0 hb hbN hcb CoPset.subseteq_top CoPset.subseteq_top
         $$ Hos Hsi Hp Hn Hk as %e Hperm Hp Hres
       iapply HΦ'
       icases Hres with (⟨%he, Hn⟩ | ⟨%x, %J, -, Hn, %hJ, HJ, %hJ'⟩)
@@ -731,8 +731,8 @@ theorem wp_mkAny (R : Roots) (d b : GoString) (j : Ino) (dq : DFrac) (h : NamesH
           iexists h
           iframe Hn
           ileft; ipureintro; exact ⟨rfl, he⟩
-      · have hd : (h.log x (⟨.mkdir j b J, s0⟩ : LogEntry) (<[b := .dir J]> h.cur)).cur !! b =
-            some (.dir J) := by simp only [NamesH.log]; rw [GMap.lookup_insert]
+      · have hd : (h.log x (⟨.mkdir j b J, s0⟩ : LogEntry) (restrictN (.only [b]) (<[b := .dir J]> h.cur))).cur !! b =
+            some (.dir J) := by simp only [NamesH.log]; rw [restrictN_lookup _ _ _ hbN, GMap.lookup_insert]
         by_cases he4 : e = W64 4
         · ileft
           isplitr

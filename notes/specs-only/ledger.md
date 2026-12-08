@@ -388,6 +388,21 @@ One entry per defect, newest first, in this format:
   - F5 cites `nonissues/etcd-wal-torn-tail-mid-sector.md` and `etcd-wal-torn-type-byte-unbootable.md`.
 - **Decision.** Pending coordinator-E's delta review.
 
+## 2026-12-08: hNS H7 N2-os item 3 rev. 9: `MkdirAll.specS` crash-aware at `.only [b]`, not at `N`
+
+- **Spec:** `os.MkdirAll.specS` (`Spec/os/MkdirAll.lean`), N2-os item 3 as approved in rev. 5 ("crash-aware and at `N`").
+- **Defect (scope):** under option (b) (#84 7505824086 item 2), `TouchDirAll.spec`'s `.absent` arm is only at
+  `N = .only [name]`, so `MkdirAll`'s only caller (`TouchDirAll`, via `CreateDirAll`) calls it at `.only [b]`. The
+  N-claim child `Lstat` (rev. 6's "either option" fixes) is needed only by a caller at `N ≠ .only [b]`; there is none.
+- **Before (rev. 5 text):** `osAUnc (osNames j N (own r) h) (fun o => mkOutN j N b h (own r) o ∗ mkNew o) Q`, `N.Mem b`,
+  no `mkNew` in the post.
+- **After:** `osNames j (.only [b]) (DFrac.own q) h ∗ osAUnc (osNames j (.only [b]) (DFrac.own r) h) (fun o =>
+  mkOutN j (.only [b]) b h (DFrac.own r) o ∗ mkNew o) Q` in the pre; the post `∃ o, ⌜err = nil → o.isSome⌝ ∗ Q o ∗
+  mkOutN j (.only [b]) b h (DFrac.own q) o` (no `mkNew`). `os.Mkdir.specS`/`specSnc` (item 2) are at `N` as approved.
+- **Evidence:** the H7 n2os helper (branch `nomode-n3-h7-n2os/2026-12-08`); `MkdirAll`'s failed-`Mkdir` arm lstats
+  `d/b` through the spine and a fraction of the `.only [b]` claim (`osPathS_child`), as before.
+- **Decision:** the lead's narrowing, reported to coordinator-E.
+
 ## 2026-12-08: hNS H7 N2 B2: the slot's `.first` row keys `jd`/`jm` split at one name while `bootstrap` runs, merged back before it returns (proposed, after coordinator-E #84 7506347044 B; awaiting etcd-grove-03)
 
 - **Specs/defs:** `SrvKeep.lean` (etcd-grove-03's): `DataSub`, `dataHs`, `dataLeftP`/`dataLeftH`, `dataSubClaims`,
