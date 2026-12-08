@@ -317,11 +317,22 @@ theorem fileutil.TouchDirAll.wp_proof
         simp only [NamesH.restrict]
         rw [restrictN_lookup _ _ _ (by simp [NameSet.Mem]), hJc.1]
         simp
-      wp_apply wp_IsDirWriteable (child (joinPath (joinPath [] rcs) cs) name) R J (DFrac.own ε) _ 1 hlen hTn
-        $$ [Hpc Hperm Ht]
-      · rw [hkn]; iframe; isplitl [] <;> iassumption
+      icases (osNames_join J (.only [go!".touch"]) _ _ _ (Qp.half_add_half 1)).2 $$ Ht with ⟨Htq, Htr⟩
+      ihave #HL := osNamesLend_own (GF := GF) J (.only [go!".touch"]) (1 : Qp).half (touchOk J)
+      ihave Hte : WalFs.tmpEnt (GF := GF) ((hJ.restrict J (.only [go!".touch"])).cur !! go!".touch") $$ []
+      · rw [hTn]; unfold WalFs.tmpEnt; iempintro
+      wp_apply wp_IsDirWriteable (child (joinPath (joinPath [] rcs) cs) name) R J (DFrac.own ε)
+          (.only [go!".touch"]) (1 : Qp).half (1 : Qp).half 1 _
+          (fun h' => osNames J (.only [go!".touch"]) (DFrac.own (1 : Qp).half) h') hlen (by simp [NameSet.Mem])
+          (Qp.half_add_half 1)
+        $$ [Hpc Hperm Htq Htr Hte]
+      · rw [hkn]; iframe; iframe #
       rw [hkn]
-      iintro %err ⟨#Hfe, Hpc, Hperm, %hT, HT, Hd, %hTn⟩
+      iintro %err ⟨#Hfe, Hpc, Hperm, %hT, HTq, HTr, Hd, %hTn2⟩
+      have hTn := hTn2.1
+      ihave HT := (osNames_join J (.only [go!".touch"]) _ _ hT (Qp.half_add_half 1)).1 $$ [HTq HTr]
+      · iframe
+      ihave Hd := tmpEnt_touchDisj _ $$ Hd
       icases touchOut_tmpEnt _ $$ Hd with ⟨%hTd, Hd⟩
       icases os.osPathS_unchild R _ name jp J ε a' hname $$ [Hpc Hpa] with ⟨%h'', Hp, Hne, %-⟩
       · iframe

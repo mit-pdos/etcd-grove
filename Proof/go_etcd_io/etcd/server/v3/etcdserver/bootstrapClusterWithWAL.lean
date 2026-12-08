@@ -82,9 +82,21 @@ theorem bootstrapClusterWithWAL.wp_proof
   -- `fileutil.IsDirWriteable(cfg.MemberDir())`
   wp_apply (hMD cfg_ptr DFrac.discard cfg.DataDir' hdl) as #HDD
   · iframe DataDirF
-  wp_apply (@hIDW Sx okx hasx (path.joinModel [cfg.DataDir', go!"member"]) R J dq hJ qc hlen hnone)
-    $$ [Hpath Hperm Hn] as %err ⟨#Hfe, Hpath, Hperm, %hJ', Hn, -, %Hok⟩
-  · iframe Hpath Hperm Hn; iframe #
+  icases (Fs.osNames_join J (.only [go!".touch"]) _ _ hJ (Qp.half_add_half 1)).2 $$ Hn
+    with ⟨Hq, Hr⟩
+  ihave #HL := osNamesLend_own (GF := GF) (hG := hG) J (.only [go!".touch"]) (1 : Qp).half (touchOk J)
+  ihave Hte : WalFs.tmpEnt (GF := GF) (hJ.cur !! go!".touch") $$ []
+  · rw [hnone]; unfold WalFs.tmpEnt; iempintro
+  wp_apply (@hIDW Sx okx hasx (path.joinModel [cfg.DataDir', go!"member"]) R J dq (.only [go!".touch"])
+      (1 : Qp).half (1 : Qp).half qc hJ
+      (fun h' => Fs.osNames J (.only [go!".touch"]) (DFrac.own (1 : Qp).half) h') hlen
+      (by simp [Fs.NameSet.Mem]) (Qp.half_add_half 1))
+    $$ [Hpath Hperm Hq Hr Hte] as %err ⟨#Hfe, Hpath, Hperm, %hJ', Hq, Hr, -, %Hok2⟩
+  · iframe Hpath Hperm Hq Hr Hte; iframe #
+  have Hok := Hok2.1
+  ihave Hn := (Fs.osNames_join J (.only [go!".touch"]) _ _ hJ' (Qp.half_add_half 1)).1
+    $$ [Hq Hr]
+  · iframe
   rcases err with ei | _
   · -- `return nil, fmt.Errorf("cannot write to member directory: %w", err)`
     try wp_auto
