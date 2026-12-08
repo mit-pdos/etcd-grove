@@ -40,6 +40,9 @@ translate = ["!*",
   # (lease-fix5, 2026-12-08, #90) `Expired`, with its body: the expiry check `revokeExpiredLease` makes
   # under the lessor's read lock (notes/lease-fix5-race.md)
   "lessor.Expired",
+  # (lease-fix10-11, 2026-12-08, #90) the integer, saturating arithmetic of `Promote`'s pile-up delay and
+  # of `refresh`'s expiry (notes/lease-fix10-int-delay.md), with their bodies: proved
+  "promoteDelay", "addDurationSat", "ttlDuration",
   "LeaseQueue.Len", "LeaseQueue.Less", "LeaseQueue.Swap", "LeaseQueue.Push", "LeaseQueue.Pop",
   "newLeaseExpiredNotifier", "LeaseExpiredNotifier.RegisterOrUpdate",
   # (prove-ps2-newlessor3, 2026-11-21) the constructor and the expiry loop, with their bodies:

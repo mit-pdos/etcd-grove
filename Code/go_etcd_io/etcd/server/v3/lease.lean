@@ -119,7 +119,7 @@ attribute [irreducible] FakeTxnDelete.ty
   #(W64 0)
 
 @[reducible] noncomputable def MaxLeaseTTL [GooseExts] [GoGlobalContext] : val :=
-  #(9000000000 : Int)
+  #(946080000 : Int)
 
 noncomputable def forever [GooseExts] [GoGlobalContext] : GoString :=
   go!"go.etcd.io/etcd/server/v3/lease.forever"
@@ -166,6 +166,12 @@ noncomputable def leaseTotalTTLs [GooseExts] [GoGlobalContext] : GoString :=
 noncomputable def NewLease [GooseExts] [GoGlobalContext] : GoString :=
   go!"go.etcd.io/etcd/server/v3/lease.NewLease"
 
+noncomputable def addDurationSat [GooseExts] [GoGlobalContext] : GoString :=
+  go!"go.etcd.io/etcd/server/v3/lease.addDurationSat"
+
+noncomputable def ttlDuration [GooseExts] [GoGlobalContext] : GoString :=
+  go!"go.etcd.io/etcd/server/v3/lease.ttlDuration"
+
 noncomputable def newLeaseExpiredNotifier [GooseExts] [GoGlobalContext] : GoString :=
   go!"go.etcd.io/etcd/server/v3/lease.newLeaseExpiredNotifier"
 
@@ -177,6 +183,9 @@ noncomputable def newLessor [GooseExts] [GoGlobalContext] : GoString :=
 
 noncomputable def greaterOrEqual [GooseExts] [GoGlobalContext] : GoString :=
   go!"go.etcd.io/etcd/server/v3/lease.greaterOrEqual"
+
+noncomputable def promoteDelay [GooseExts] [GoGlobalContext] : GoString :=
+  go!"go.etcd.io/etcd/server/v3/lease.promoteDelay"
 
 noncomputable def init.«0» [GooseExts] [GoGlobalContext] : GoString :=
   go!"go.etcd.io/etcd/server/v3/lease.init.0"
@@ -297,9 +306,11 @@ noncomputable def Lease.getRemainingTTL.impl [GooseExts] [GoGlobalContext] : val
   (Val #()))))))
   (App (Val (GoInstruction (GoLoad go.int64))) (Var "$res0"))))))
 
-/-- refresh refreshes the expiry of the lease.
+/-- refresh refreshes the expiry of the lease, to now + extend + the remaining
+    TTL, the sum saturated at the int64 bounds instead of wrapping (a wrapped
+    expiry is in the past, and the lease is revoked at once).
 
-    go: lease.go:84:17 -/
+    go: lease.go:86:17 -/
 noncomputable def Lease.refresh.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "l"
   (Lam "extend"
@@ -307,7 +318,10 @@ noncomputable def Lease.refresh.impl [GooseExts] [GoGlobalContext] : val :=
   (Lam "$defer"
   (Let "l" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Lease.ty)))) (Var "l"))
   (Let "extend" (App (Val (GoInstruction (GoAlloc _root_.Perennial.time.Duration.ty))) (Var "extend"))
-  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoOp GoPlus _root_.Perennial.time.Duration.ty))) (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "extend")) (App (Val (GoInstruction (GoOp GoMul _root_.Perennial.time.Duration.ty))) (Pair (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Lease.ty) go!"getRemainingTTL"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Lease.ty)))) (Var "l"))) (Val #())) (Val #(W64 1000000000))))))
+  (Let "$r0" (Let "$a0" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "extend"))
+  (Let "$a1" (Let "$a0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Lease.ty) go!"getRemainingTTL"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Lease.ty)))) (Var "l"))) (Val #()))
+  (App (App (Val (GoInstruction (FuncResolve ttlDuration []))) (Val #())) (Var "$a0")))
+  (App (App (App (Val (GoInstruction (FuncResolve addDurationSat []))) (Val #())) (Var "$a0")) (Var "$a1"))))
   (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.time.Time.ty go!"Add"))) (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.time.Now []))) (Val #())) (Val #()))) (Var "$a0")))
   (Let "newExpiry" (App (Val (GoInstruction (GoAlloc _root_.Perennial.time.Time.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.time.Time.ty))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -336,14 +350,15 @@ noncomputable def Lease.refresh.impl [GooseExts] [GoGlobalContext] : val :=
     (no Demote since), where no lease has the "forever" zero expiry of a
     non-primary (and a zero expiry is replaced: every now + TTL is after it).
 
-    go: lease.go:98:17 -/
+    go: lease.go:100:17 -/
 noncomputable def Lease.refreshKeepLater.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "l"
   (Lam BAnon
   (Seq (App (Val wrapDefer)
   (Lam "$defer"
   (Let "l" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Lease.ty)))) (Var "l"))
-  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoOp GoMul _root_.Perennial.time.Duration.ty))) (Pair (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Lease.ty) go!"getRemainingTTL"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Lease.ty)))) (Var "l"))) (Val #())) (Val #(W64 1000000000))))
+  (Let "$r0" (Let "$a0" (Let "$a0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Lease.ty) go!"getRemainingTTL"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Lease.ty)))) (Var "l"))) (Val #()))
+  (App (App (Val (GoInstruction (FuncResolve ttlDuration []))) (Val #())) (Var "$a0")))
   (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.time.Time.ty go!"Add"))) (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.time.Now []))) (Val #())) (Val #()))) (Var "$a0")))
   (Let "newExpiry" (App (Val (GoInstruction (GoAlloc _root_.Perennial.time.Time.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.time.Time.ty))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -368,9 +383,97 @@ noncomputable def Lease.refreshKeepLater.impl [GooseExts] [GoGlobalContext] : va
   (App (Val (GoInstruction (GoStore _root_.Perennial.time.Time.ty))) (Pair (Var "newExpiry") (Var "$r0"))))))))))
   (Val #()))))
 
+/-- addDurationSat returns a + b, saturated at the int64 bounds instead of
+    wrapping. math.MaxInt64 absorbs (it stands for a saturated duration, so the
+    sum is never earlier than the exact one).
+
+    go: lease.go:112:6 -/
+noncomputable def addDurationSat.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "a"
+  (Lam "b"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.time.Duration.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.time.Duration.ty))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "b" (App (Val (GoInstruction (GoAlloc _root_.Perennial.time.Duration.ty))) (Var "b"))
+  (Let "a" (App (Val (GoInstruction (GoAlloc _root_.Perennial.time.Duration.ty))) (Var "a"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoOp GoPlus _root_.Perennial.time.Duration.ty))) (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "a")) (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "b"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.time.Duration.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (If (App (Val (GoInstruction (GoOp GoLt _root_.Perennial.time.Duration.ty))) (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "b")) (Val #(W64 0)))) (App (Val (GoInstruction (GoOp GoLt _root_.Perennial.time.Duration.ty))) (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "a")) (App (Val (GoInstruction (GoOp GoSub _root_.Perennial.time.Duration.ty))) (Pair (Val #(W64 (-9223372036854775808))) (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "b")))))) (Val #false)))
+  (Let "$r0" (Val #(W64 (-9223372036854775808)))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.time.Duration.ty))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (If (App (Val (GoInstruction (GoOp GoGt _root_.Perennial.time.Duration.ty))) (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "b")) (Val #(W64 0)))) (App (Val (GoInstruction (GoOp GoGt _root_.Perennial.time.Duration.ty))) (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "a")) (App (Val (GoInstruction (GoOp GoSub _root_.Perennial.time.Duration.ty))) (Pair (Val #(W64 9223372036854775807)) (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "b")))))) (Val #false)))
+  (Let "$r0" (Val #(W64 9223372036854775807))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.time.Duration.ty))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (If (App (Val (GoInstruction (GoOp GoEquals _root_.Perennial.time.Duration.ty))) (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "a")) (Val #(W64 9223372036854775807)))) (Val #true) (App (Val (GoInstruction (GoOp GoEquals _root_.Perennial.time.Duration.ty))) (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "b")) (Val #(W64 9223372036854775807))))))
+  (Let "$r0" (Val #(W64 9223372036854775807))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.time.Duration.ty))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #())))))))
+  (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "$res0"))))))
+
+/-- ttlDuration returns ttl seconds as a Duration, saturated at the int64 bounds
+    instead of wrapping (a TTL is at most MaxLeaseTTL, but a checkpointed
+    remaining TTL is not checked).
+
+    go: lease.go:128:6 -/
+noncomputable def ttlDuration.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "ttl"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.time.Duration.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.time.Duration.ty))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "ttl" (App (Val (GoInstruction (GoAlloc go.int64))) (Var "ttl"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoOp GoMul _root_.Perennial.time.Duration.ty))) (Pair (App (Val (GoInstruction (GoLoad go.int64))) (Var "ttl")) (Val #(W64 1000000000))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.time.Duration.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoLt go.int64))) (Pair (App (Val (GoInstruction (GoLoad go.int64))) (Var "ttl")) (App (Val (GoInstruction (GoOp GoDiv go.int64))) (Pair (Val #(W64 (-9223372036854775808))) (Val #(W64 1000000000)))))))
+  (Let "$r0" (Val #(W64 (-9223372036854775808)))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.time.Duration.ty))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoGt go.int64))) (Pair (App (Val (GoInstruction (GoLoad go.int64))) (Var "ttl")) (App (Val (GoInstruction (GoOp GoDiv go.int64))) (Pair (Val #(W64 9223372036854775807)) (Val #(W64 1000000000)))))))
+  (Let "$r0" (Val #(W64 9223372036854775807))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.time.Duration.ty))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "$res0")))))
+
 /-- forever sets the expiry of lease to be forever.
 
-    go: lease.go:108:17 -/
+    go: lease.go:139:17 -/
 noncomputable def Lease.forever.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "l"
   (Lam BAnon
@@ -394,7 +497,7 @@ noncomputable def Lease.forever.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- Demoted returns true if the lease's expiry has been reset to forever.
 
-    go: lease.go:115:17 -/
+    go: lease.go:146:17 -/
 noncomputable def Lease.Demoted.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "l"
   (Lam BAnon
@@ -422,7 +525,7 @@ noncomputable def Lease.Demoted.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- Keys returns all the keys attached to the lease.
 
-    go: lease.go:122:17 -/
+    go: lease.go:153:17 -/
 noncomputable def Lease.Keys.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "l"
   (Lam BAnon
@@ -466,7 +569,7 @@ noncomputable def Lease.Keys.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- Remaining returns the remaining time of the lease.
 
-    go: lease.go:133:17 -/
+    go: lease.go:164:17 -/
 noncomputable def Lease.Remaining.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "l"
   (Lam BAnon
@@ -503,7 +606,7 @@ noncomputable def Lease.Remaining.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"RLock"))) (App (Val (GoInstruction (StructFieldRef Lease.ty go!"expiryMu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Lease.ty)))) (Var "l")))) (Val #())))))))
   (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "$res0"))))))
 
-/-- go: lease.go:149:26 -/
+/-- go: lease.go:180:26 -/
 noncomputable def leasesByExpiry.Len.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "le"
   (Lam BAnon
@@ -519,7 +622,7 @@ noncomputable def leasesByExpiry.Len.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad go.int))) (Var "$res0"))))))
 
-/-- go: lease.go:150:26 -/
+/-- go: lease.go:181:26 -/
 noncomputable def leasesByExpiry.Less.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "le"
   (Lam "i"
@@ -537,7 +640,7 @@ noncomputable def leasesByExpiry.Less.impl [GooseExts] [GoGlobalContext] : val :
   (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0")))))))
 
-/-- go: lease.go:151:26 -/
+/-- go: lease.go:182:26 -/
 noncomputable def leasesByExpiry.Swap.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "le"
   (Lam "i"
@@ -841,7 +944,7 @@ noncomputable def LeaseExpiredNotifier.Len.impl [GooseExts] [GoGlobalContext] : 
   (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad go.int))) (Var "$res0"))))))
 
-/-- go: lessor.go:213:6 -/
+/-- go: lessor.go:227:6 -/
 noncomputable def NewLessor.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "lg"
   (Lam "b"
@@ -865,7 +968,7 @@ noncomputable def NewLessor.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore Lessor.ty))) (Pair (Var "$res0") (Var "$r0")))))))))))
   (App (Val (GoInstruction (GoLoad Lessor.ty))) (Var "$res0"))))))))
 
-/-- go: lessor.go:217:6 -/
+/-- go: lessor.go:231:6 -/
 noncomputable def newLessor.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "lg"
   (Lam "b"
@@ -963,7 +1066,7 @@ noncomputable def newLessor.impl [GooseExts] [GoGlobalContext] : val :=
     a raft follow is the primary between the raft leader demotion and lessor demotion.
     Usually this should not be a problem. Lease should not be that sensitive to timing.
 
-    go: lessor.go:268:19 -/
+    go: lessor.go:282:19 -/
 noncomputable def lessor.isPrimary.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "le"
   (Lam BAnon
@@ -978,7 +1081,7 @@ noncomputable def lessor.isPrimary.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0"))))))
 
-/-- go: lessor.go:272:19 -/
+/-- go: lessor.go:286:19 -/
 noncomputable def lessor.SetRangeDeleter.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "le"
   (Lam "rd"
@@ -1001,7 +1104,7 @@ noncomputable def lessor.SetRangeDeleter.impl [GooseExts] [GoGlobalContext] : va
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef lessor.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType lessor.ty)))) (Var "le")))) (Val #()))))))))
   (Val #()))))
 
-/-- go: lessor.go:286:19 -/
+/-- go: lessor.go:300:19 -/
 noncomputable def lessor.Grant.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "le"
   (Lam "id"
@@ -1143,7 +1246,7 @@ noncomputable def lessor.Grant.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #())))))))))
   (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Lease.ty)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1")))))))))
 
-/-- go: lessor.go:331:19 -/
+/-- go: lessor.go:345:19 -/
 noncomputable def lessor.Revoke.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "le"
   (Lam "id"
@@ -1258,7 +1361,7 @@ noncomputable def lessor.Revoke.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef lessor.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType lessor.ty)))) (Var "le")))) (Val #()))))))))
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0"))))))
 
-/-- go: lessor.go:372:19 -/
+/-- go: lessor.go:386:19 -/
 noncomputable def lessor.Checkpoint.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "le"
   (Lam "id"
@@ -1321,7 +1424,7 @@ noncomputable def lessor.Checkpoint.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef lessor.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType lessor.ty)))) (Var "le")))) (Val #())))))))))
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0")))))))
 
-/-- go: lessor.go:390:19 -/
+/-- go: lessor.go:404:19 -/
 noncomputable def lessor.shouldPersistCheckpoints.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "le"
   (Lam BAnon
@@ -1343,7 +1446,7 @@ noncomputable def lessor.shouldPersistCheckpoints.impl [GooseExts] [GoGlobalCont
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.github_com.Masterminds.semver.v3.Version.ty)))) (Pair (Var "cv") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0"))))))
 
-/-- go: lessor.go:395:6 -/
+/-- go: lessor.go:409:6 -/
 noncomputable def greaterOrEqual.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "first"
   (Lam "second"
@@ -1364,7 +1467,7 @@ noncomputable def greaterOrEqual.impl [GooseExts] [GoGlobalContext] : val :=
 /-- Renew renews an existing lease. If the given lease does not exist or
     has expired, an error will be returned.
 
-    go: lessor.go:401:19 -/
+    go: lessor.go:415:19 -/
 noncomputable def lessor.Renew.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "le"
   (Lam "id"
@@ -1611,7 +1714,7 @@ noncomputable def lessor.Renew.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"RLock"))) (App (Val (GoInstruction (StructFieldRef lessor.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType lessor.ty)))) (Var "le")))) (Val #())))))))
   (Pair (App (Val (GoInstruction (GoLoad go.int64))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1"))))))))
 
-/-- go: lessor.go:492:19 -/
+/-- go: lessor.go:506:19 -/
 noncomputable def lessor.Lookup.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "le"
   (Lam "id"
@@ -1638,7 +1741,7 @@ noncomputable def lessor.Lookup.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"RLock"))) (App (Val (GoInstruction (StructFieldRef lessor.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType lessor.ty)))) (Var "le")))) (Val #()))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Lease.ty)))) (Var "$res0"))))))
 
-/-- go: lessor.go:498:19 -/
+/-- go: lessor.go:512:19 -/
 noncomputable def lessor.Expired.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "le"
   (Lam "id"
@@ -1670,7 +1773,7 @@ noncomputable def lessor.Expired.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"RLock"))) (App (Val (GoInstruction (StructFieldRef lessor.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType lessor.ty)))) (Var "le")))) (Val #()))))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0"))))))
 
-/-- go: lessor.go:505:19 -/
+/-- go: lessor.go:519:19 -/
 noncomputable def lessor.unsafeLeases.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "le"
   (Lam BAnon
@@ -1709,7 +1812,7 @@ noncomputable def lessor.unsafeLeases.impl [GooseExts] [GoGlobalContext] : val :
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType (go.GoType.PointerType Lease.ty))))) (Pair (Var "leases") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType Lease.ty))))) (Var "$res0"))))))
 
-/-- go: lessor.go:513:19 -/
+/-- go: lessor.go:527:19 -/
 noncomputable def lessor.Leases.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "le"
   (Lam BAnon
@@ -1739,7 +1842,7 @@ noncomputable def lessor.Leases.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"RLock"))) (App (Val (GoInstruction (StructFieldRef lessor.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType lessor.ty)))) (Var "le")))) (Val #()))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType Lease.ty))))) (Var "$res0"))))))
 
-/-- go: lessor.go:521:19 -/
+/-- go: lessor.go:535:19 -/
 noncomputable def lessor.Promote.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "le"
   (Lam "extend"
@@ -1783,11 +1886,10 @@ noncomputable def lessor.Promote.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (GoOp GoMul go.float64))) (Pair (Val #(W64 4741671816366391296)) (App (Val (GoInstruction (GoOp GoDiv go.float64))) (Pair (App (Val (GoInstruction (Convert go.int go.float64))) (App (Val (GoInstruction (GoLoad go.int))) (Var "expires"))) (App (Val (GoInstruction (Convert go.int go.float64))) (App (Val (GoInstruction (GoLoad go.int))) (Var "targetExpiresPerSecond")))))))
-  (Let "rateDelay" (App (Val (GoInstruction (GoAlloc go.float64))) (App (Val (GoInstruction (GoZeroVal go.float64))) (Val #())))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (Convert go.float64 _root_.Perennial.time.Duration.ty))) (App (Val (GoInstruction (GoLoad go.float64))) (Var "rateDelay")))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.int))) (Var "expires"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.int))) (Var "targetExpiresPerSecond"))
+  (Let "$a2" (App (Val (GoInstruction (GoOp GoSub _root_.Perennial.time.Duration.ty))) (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "remaining")) (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "baseWindow"))))
+  (App (App (App (App (Val (GoInstruction (FuncResolve promoteDelay []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")))))
   (Let "delay" (App (Val (GoInstruction (GoAlloc _root_.Perennial.time.Duration.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.time.Duration.ty))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (GoOp GoPlus _root_.Perennial.time.Duration.ty))) (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "baseWindow")) (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "delay"))))
@@ -1808,16 +1910,14 @@ noncomputable def lessor.Promote.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType LeaseWithTime.ty)))) (Pair (Var "item") (Var "$r0")))))))))
   (App (Val doExecute)
-  (Let "$a0" (App (Val (GoInstruction (GoOp GoPlus _root_.Perennial.time.Duration.ty))) (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "delay")) (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "extend"))))
+  (Let "$a0" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "delay"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "extend"))
+  (App (App (App (Val (GoInstruction (FuncResolve addDurationSat []))) (Val #())) (Var "$a0")) (Var "$a1"))))
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Lease.ty) go!"refresh"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Lease.ty)))) (Var "l"))) (Var "$a0")))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore _root_.Perennial.time.Duration.ty))) (Pair (Var "nextWindow") (Var "$r0"))))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore _root_.Perennial.time.Duration.ty))) (Pair (Var "delay") (Var "$r0")))))))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.float64))) (Pair (Var "rateDelay") (App (Val (GoInstruction (GoOp GoSub go.float64))) (Pair (App (Val (GoInstruction (GoLoad go.float64))) (Var "rateDelay")) (App (Val (GoInstruction (Convert _root_.Perennial.time.Duration.ty go.float64))) (App (Val (GoInstruction (GoOp GoSub _root_.Perennial.time.Duration.ty))) (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "remaining")) (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "baseWindow")))))))))))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.float64))) (Pair (Var "rateDelay") (Var "$r0")))))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoLe go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "expires")) (App (Val (GoInstruction (GoLoad go.int))) (Var "targetExpiresPerSecond")))))
   (App (Val doContinue) (Val #()))
   (App (Val doExecute)
@@ -1912,7 +2012,127 @@ noncomputable def lessor.Promote.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef lessor.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType lessor.ty)))) (Var "le")))) (Val #()))))))))
   (Val #()))))
 
-/-- go: lessor.go:584:19 -/
+/-- promoteDelay returns time.Second*expires/target - gap, truncated toward
+    zero: the value of the float64 expression
+
+    	time.Duration(float64(time.Second)*(float64(expires)/float64(target)) - float64(gap))
+
+    computed exactly in integers (the float form rounds: it is within 1ns of this
+    value where time.Second*expires/target and |gap| are at most 2^50ns, 13
+    days, as at the default revoke rate with fewer than 8*10^8 leases). Where the
+    value exceeds the int64 range, it saturates upward to math.MaxInt64 instead
+    of wrapping (it is never below the int64 range: gap <= math.MaxInt64), so a
+    delay is never earlier than the exact one; it also returns math.MaxInt64,
+    later than the exact value, whenever expires/target exceeds
+    math.MaxInt64/time.Second (6.9*10^12 leases at the default rate). It assumes
+    expires >= 0 and target <= 9223372036; a target below 1 (a revoke rate of 1
+    or less, where the float form divides by zero) is taken as 1.
+
+    go: lessor.go:611:6 -/
+noncomputable def promoteDelay.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "expires"
+  (Lam "target"
+  (Lam "gap"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.time.Duration.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.time.Duration.ty))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "gap" (App (Val (GoInstruction (GoAlloc _root_.Perennial.time.Duration.ty))) (Var "gap"))
+  (Let "target" (App (Val (GoInstruction (GoAlloc go.int))) (Var "target"))
+  (Let "expires" (App (Val (GoInstruction (GoAlloc go.int))) (Var "expires"))
+  (Let "$r0" (Val #(W64 1000000000))
+  (Let "sec" (App (Val (GoInstruction (GoAlloc go.int64))) (App (Val (GoInstruction (GoZeroVal go.int64))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (Convert go.int go.int64))) (App (Val (GoInstruction (GoLoad go.int))) (Var "expires")))
+  (Let "e" (App (Val (GoInstruction (GoAlloc go.int64))) (App (Val (GoInstruction (GoZeroVal go.int64))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (Convert go.int go.int64))) (App (Val (GoInstruction (GoLoad go.int))) (Var "target")))
+  (Let "t" (App (Val (GoInstruction (GoAlloc go.int64))) (App (Val (GoInstruction (GoZeroVal go.int64))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "gap"))
+  (Let "g" (App (Val (GoInstruction (GoAlloc go.int64))) (App (Val (GoInstruction (GoZeroVal go.int64))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoOp GoMul go.int64))) (Pair (App (Val (GoInstruction (GoLoad go.int64))) (Var "sec")) (App (Val (GoInstruction (GoOp GoDiv go.int64))) (Pair (App (Val (GoInstruction (GoLoad go.int64))) (Var "e")) (App (Val (GoInstruction (GoLoad go.int64))) (Var "t"))))))
+  (Let "hi" (App (Val (GoInstruction (GoAlloc go.int64))) (App (Val (GoInstruction (GoZeroVal go.int64))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoOp GoDiv go.int64))) (Pair (App (Val (GoInstruction (GoOp GoMul go.int64))) (Pair (App (Val (GoInstruction (GoLoad go.int64))) (Var "sec")) (App (Val (GoInstruction (GoOp GoRemainder go.int64))) (Pair (App (Val (GoInstruction (GoLoad go.int64))) (Var "e")) (App (Val (GoInstruction (GoLoad go.int64))) (Var "t")))))) (App (Val (GoInstruction (GoLoad go.int64))) (Var "t"))))
+  (Let "lo" (App (Val (GoInstruction (GoAlloc go.int64))) (App (Val (GoInstruction (GoZeroVal go.int64))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoOp GoRemainder go.int64))) (Pair (App (Val (GoInstruction (GoOp GoMul go.int64))) (Pair (App (Val (GoInstruction (GoLoad go.int64))) (Var "sec")) (App (Val (GoInstruction (GoOp GoRemainder go.int64))) (Pair (App (Val (GoInstruction (GoLoad go.int64))) (Var "e")) (App (Val (GoInstruction (GoLoad go.int64))) (Var "t")))))) (App (Val (GoInstruction (GoLoad go.int64))) (Var "t"))))
+  (Let "r" (App (Val (GoInstruction (GoAlloc go.int64))) (App (Val (GoInstruction (GoZeroVal go.int64))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoOp GoSub go.int64))) (Pair (App (Val (GoInstruction (GoLoad go.int64))) (Var "hi")) (App (Val (GoInstruction (GoLoad go.int64))) (Var "g"))))
+  (Let "d" (App (Val (GoInstruction (GoAlloc go.int64))) (App (Val (GoInstruction (GoZeroVal go.int64))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.int64))) (Var "d"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.time.Duration.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (If (App (Val (GoInstruction (GoOp GoLt go.int64))) (Pair (App (Val (GoInstruction (GoLoad go.int64))) (Var "d")) (Val #(W64 0)))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int64))) (Pair (App (Val (GoInstruction (GoLoad go.int64))) (Var "r")) (Val #(W64 0))))) (Val #false)))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int64))) (Pair (Var "d") (App (Val (GoInstruction (GoOp GoPlus go.int64))) (Pair (App (Val (GoInstruction (GoLoad go.int64))) (Var "d")) (Val #(W64 1)))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int64))) (Pair (Var "d") (App (Val (GoInstruction (GoOp GoPlus go.int64))) (Pair (App (Val (GoInstruction (GoLoad go.int64))) (Var "d")) (App (Val (GoInstruction (GoLoad go.int64))) (Var "lo"))))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoGt go.int64))) (Pair (App (Val (GoInstruction (GoLoad go.int64))) (Var "d")) (App (Val (GoInstruction (GoOp GoSub go.int64))) (Pair (Val #(W64 9223372036854775807)) (App (Val (GoInstruction (GoLoad go.int64))) (Var "lo")))))))
+  (Let "$r0" (Val #(W64 9223372036854775807))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.time.Duration.ty))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int64))) (Pair (Var "d") (Var "$r0")))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (If (App (Val (GoInstruction (GoOp GoLt go.int64))) (Pair (App (Val (GoInstruction (GoLoad go.int64))) (Var "g")) (Val #(W64 0)))) (App (Val (GoInstruction (GoOp GoGt go.int64))) (Pair (App (Val (GoInstruction (GoLoad go.int64))) (Var "hi")) (App (Val (GoInstruction (GoOp GoPlus go.int64))) (Pair (Val #(W64 9223372036854775807)) (App (Val (GoInstruction (GoLoad go.int64))) (Var "g")))))) (Val #false)))
+  (Let "$r0" (Val #(W64 9223372036854775807))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.time.Duration.ty))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int64))) (Pair (Var "r") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int64))) (Pair (Var "lo") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int64))) (Pair (Var "hi") (Var "$r0")))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoGt go.int64))) (Pair (App (Val (GoInstruction (GoOp GoDiv go.int64))) (Pair (App (Val (GoInstruction (GoLoad go.int64))) (Var "e")) (App (Val (GoInstruction (GoLoad go.int64))) (Var "t")))) (App (Val (GoInstruction (GoOp GoDiv go.int64))) (Pair (Val #(W64 9223372036854775807)) (App (Val (GoInstruction (GoLoad go.int64))) (Var "sec")))))))
+  (Let "$r0" (Val #(W64 9223372036854775807))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.time.Duration.ty))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoLt go.int64))) (Pair (App (Val (GoInstruction (GoLoad go.int64))) (Var "t")) (Val #(W64 1)))))
+  (Let "$r0" (Val #(W64 1))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int64))) (Pair (Var "t") (Var "$r0")))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int64))) (Pair (Var "g") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int64))) (Pair (Var "t") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int64))) (Pair (Var "e") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int64))) (Pair (Var "sec") (Var "$r0")))))))))))
+  (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "$res0")))))))
+
+/-- go: lessor.go:642:19 -/
 noncomputable def lessor.Demote.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "le"
   (Lam BAnon
@@ -1965,7 +2185,7 @@ noncomputable def lessor.Demote.impl [GooseExts] [GoGlobalContext] : val :=
     expires, the attached items will be automatically removed.
     If the given lease does not exist, an error will be returned.
 
-    go: lessor.go:605:19 -/
+    go: lessor.go:663:19 -/
 noncomputable def lessor.Attach.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "le"
   (Lam "id"
@@ -2034,7 +2254,7 @@ noncomputable def lessor.Attach.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef lessor.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType lessor.ty)))) (Var "le")))) (Val #())))))))))
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0")))))))
 
-/-- go: lessor.go:623:19 -/
+/-- go: lessor.go:681:19 -/
 noncomputable def lessor.GetLease.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "le"
   (Lam "item"
@@ -2064,7 +2284,7 @@ noncomputable def lessor.GetLease.impl [GooseExts] [GoGlobalContext] : val :=
 /-- Detach detaches items from the lease with given ID.
     If the given lease does not exist, an error will be returned.
 
-    go: lessor.go:632:19 -/
+    go: lessor.go:690:19 -/
 noncomputable def lessor.Detach.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "le"
   (Lam "id"
@@ -2135,7 +2355,7 @@ noncomputable def lessor.Detach.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef lessor.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType lessor.ty)))) (Var "le")))) (Val #())))))))))
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0")))))))
 
-/-- go: lessor.go:650:19 -/
+/-- go: lessor.go:708:19 -/
 noncomputable def lessor.Recover.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "le"
   (Lam "b"
@@ -2175,7 +2395,7 @@ noncomputable def lessor.Recover.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef lessor.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType lessor.ty)))) (Var "le")))) (Val #())))))))))
   (Val #())))))
 
-/-- go: lessor.go:661:19 -/
+/-- go: lessor.go:719:19 -/
 noncomputable def lessor.ExpiredLeasesC.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "le"
   (Lam BAnon
@@ -2190,7 +2410,7 @@ noncomputable def lessor.ExpiredLeasesC.impl [GooseExts] [GoGlobalContext] : val
   (App (Val (GoInstruction (GoStore (go.GoType.ChannelType go.ChanDir.recvonly (go.GoType.SliceType (go.GoType.PointerType Lease.ty)))))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.ChannelType go.ChanDir.recvonly (go.GoType.SliceType (go.GoType.PointerType Lease.ty)))))) (Var "$res0"))))))
 
-/-- go: lessor.go:665:19 -/
+/-- go: lessor.go:723:19 -/
 noncomputable def lessor.Stop.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "le"
   (Lam BAnon
@@ -2204,7 +2424,7 @@ noncomputable def lessor.Stop.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val (GoInstruction (FuncResolve go.close [(go.GoType.ChannelType go.ChanDir.sendrecv (go.GoType.StructType []))]))) (Val #())) (Var "$a0")))))))
   (Val #()))))
 
-/-- go: lessor.go:670:19 -/
+/-- go: lessor.go:728:19 -/
 noncomputable def lessor.runLoop.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "le"
   (Lam BAnon
@@ -2255,7 +2475,7 @@ noncomputable def lessor.runLoop.impl [GooseExts] [GoGlobalContext] : val :=
 /-- revokeExpiredLeases finds all leases past their expiry and sends them to expired channel for
     to be revoked.
 
-    go: lessor.go:690:19 -/
+    go: lessor.go:748:19 -/
 noncomputable def lessor.revokeExpiredLeases.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "le"
   (Lam BAnon
@@ -2299,7 +2519,7 @@ noncomputable def lessor.revokeExpiredLeases.impl [GooseExts] [GoGlobalContext] 
 /-- checkpointScheduledLeases finds all scheduled lease checkpoints that are due and
     submits them to the checkpointer to persist them to the consensus log.
 
-    go: lessor.go:717:19 -/
+    go: lessor.go:775:19 -/
 noncomputable def lessor.checkpointScheduledLeases.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "le"
   (Lam BAnon
@@ -2356,7 +2576,7 @@ noncomputable def lessor.checkpointScheduledLeases.impl [GooseExts] [GoGlobalCon
   (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "i") (Var "$r0")))))))))
   (Val #()))))
 
-/-- go: lessor.go:739:19 -/
+/-- go: lessor.go:797:19 -/
 noncomputable def lessor.clearScheduledLeasesCheckpoints.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "le"
   (Lam BAnon
@@ -2367,7 +2587,7 @@ noncomputable def lessor.clearScheduledLeasesCheckpoints.impl [GooseExts] [GoGlo
   (App (Val (GoInstruction (GoStore LeaseQueue.ty))) (Pair (App (Val (GoInstruction (StructFieldRef lessor.ty go!"leaseCheckpointHeap"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType lessor.ty)))) (Var "le"))) (Var "$r0")))))))
   (Val #()))))
 
-/-- go: lessor.go:743:19 -/
+/-- go: lessor.go:801:19 -/
 noncomputable def lessor.clearLeaseExpiredNotifier.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "le"
   (Lam BAnon
@@ -2382,7 +2602,7 @@ noncomputable def lessor.clearLeaseExpiredNotifier.impl [GooseExts] [GoGlobalCon
     It pops only when expiry item exists.
     "next" is true, to indicate that it may exist in next attempt.
 
-    go: lessor.go:750:19 -/
+    go: lessor.go:808:19 -/
 noncomputable def lessor.expireExists.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "le"
   (Lam BAnon
@@ -2476,7 +2696,7 @@ noncomputable def lessor.expireExists.impl [GooseExts] [GoGlobalContext] : val :
 /-- findExpiredLeases loops leases in the leaseMap until reaching expired limit
     and returns the expired leases that needed to be revoked.
 
-    go: lessor.go:778:19 -/
+    go: lessor.go:836:19 -/
 noncomputable def lessor.findExpiredLeases.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "le"
   (Lam "limit"
@@ -2540,7 +2760,7 @@ noncomputable def lessor.findExpiredLeases.impl [GooseExts] [GoGlobalContext] : 
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType (go.GoType.PointerType Lease.ty))))) (Pair (Var "leases") (Var "$r0"))))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType Lease.ty))))) (Var "$res0"))))))
 
-/-- go: lessor.go:803:19 -/
+/-- go: lessor.go:861:19 -/
 noncomputable def lessor.scheduleCheckpointIfNeeded.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "le"
   (Lam "lease"
@@ -2579,7 +2799,7 @@ noncomputable def lessor.scheduleCheckpointIfNeeded.impl [GooseExts] [GoGlobalCo
   (Val #())))))))
   (Val #()))))
 
-/-- go: lessor.go:822:19 -/
+/-- go: lessor.go:880:19 -/
 noncomputable def lessor.findDueScheduledCheckpoints.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "le"
   (Lam "checkpointLimit"
@@ -2695,7 +2915,7 @@ noncomputable def lessor.findDueScheduledCheckpoints.impl [GooseExts] [GoGlobalC
   (Val #())))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.LeaseCheckpoint.ty))))) (Var "$res0"))))))
 
-/-- go: lessor.go:858:19 -/
+/-- go: lessor.go:916:19 -/
 noncomputable def lessor.initAndRecover.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "le"
   (Lam BAnon
@@ -3698,10 +3918,13 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   FakeLessor_instance : FakeLessor.TypeAssumptions
   FakeTxnDelete_instance : FakeTxnDelete.TypeAssumptions
   NewLease_unfold : FuncUnfold NewLease [] NewLease.impl
+  addDurationSat_unfold : FuncUnfold addDurationSat [] addDurationSat.impl
+  ttlDuration_unfold : FuncUnfold ttlDuration [] ttlDuration.impl
   newLeaseExpiredNotifier_unfold : FuncUnfold newLeaseExpiredNotifier [] newLeaseExpiredNotifier.impl
   NewLessor_unfold : FuncUnfold NewLessor [] NewLessor.impl
   newLessor_unfold : FuncUnfold newLessor [] newLessor.impl
   greaterOrEqual_unfold : FuncUnfold greaterOrEqual [] greaterOrEqual.impl
+  promoteDelay_unfold : FuncUnfold promoteDelay [] promoteDelay.impl
   «init.0_unfold» : FuncUnfold init.«0» [] init.«0».impl
   import_math_Assumption : _root_.Perennial.math.Assumptions
   import_sync_Assumption : _root_.Perennial.sync.Assumptions
@@ -3736,10 +3959,13 @@ attribute [instance] Assumptions.Lease_instance
   Assumptions.FakeLessor_instance
   Assumptions.FakeTxnDelete_instance
   Assumptions.NewLease_unfold
+  Assumptions.addDurationSat_unfold
+  Assumptions.ttlDuration_unfold
   Assumptions.newLeaseExpiredNotifier_unfold
   Assumptions.NewLessor_unfold
   Assumptions.newLessor_unfold
   Assumptions.greaterOrEqual_unfold
+  Assumptions.promoteDelay_unfold
   Assumptions.«init.0_unfold»
   Assumptions.import_math_Assumption
   Assumptions.import_sync_Assumption

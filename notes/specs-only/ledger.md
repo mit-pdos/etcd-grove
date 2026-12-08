@@ -28644,3 +28644,26 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   `EtcdServer.leaseTimeToLive`/`rangeStream` axioms move; their statements' text does not.
 - **Decision.** Coded ahead of review on the coordinator's instruction (#90 7509175776); revert if review asks for
   another shape.
+
+## 2026-12-08: `Lease.refresh.spec`/`Lease.refreshKeepLater.spec` state lease-fix10's saturating sum, not the wrapping one (lease-timing, #90 7512660036; pin `lease-fix10-11-12`)
+- **Spec.** `lease.Lease.refresh.spec`, `lease.Lease.refreshKeepLater.spec` (`Spec/go_etcd_io/etcd/server/v3/lease/`).
+- **Defect.** Since lease-fix10 (pinned in `lease-fix10-11-12`, `e1c6e849a`), `refresh(extend)` sets the expiry to
+  `Now().Add(addDurationSat(extend, ttlDuration(getRemainingTTL())))` and `refreshKeepLater` to
+  `Now().Add(ttlDuration(getRemainingTTL()))`: the sum saturates at the `int64` bounds (`math.MaxInt64` absorbing)
+  where the old code wrapped. The posts stated the wrapping `w64` sum `d + rem * W64 1000000000` (resp.
+  `rem * W64 1000000000`), which the code no longer computes once a partial sum leaves the `int64` range.
+- **Evidence.** `server/lease/lease.go:86-136` at `e1c6e849a`; `notes/lease-fix10-int-delay.md`.
+- **Change (as made).**
+  - `refresh.spec`'s post: `e'.ext' = a.mono - a.s + (d + rem * W64 1000000000)` →
+    `e'.ext' = a.mono - a.s + W64 (addDurationSatZ (sint.Z d) (ttlDurationZ (sint.Z rem)))`, with
+    `rem = if 0 < sint.Z r then r else t` as before.
+  - `refreshKeepLater.spec`'s post: `n.ext' = a.mono - a.s + rem * W64 1000000000` →
+    `n.ext' = a.mono - a.s + W64 (ttlDurationZ (sint.Z rem))`.
+  - The callees' new specs: `addDurationSat.spec`, `ttlDuration.spec`, `promoteDelay.spec`, with the values
+    `addDurationSatZ`, `ttlDurationZ`, `promoteDelayZ` (`Proof/go_etcd_io/etcd/server/v3/lease/SatArith.lean`).
+    `promoteDelay`'s exact value is under `0 ≤ e` and `1 ≤ t ≤ 9223372036` (`Promote`'s `t` is 750); outside that
+    range the spec promises only that it does not panic.
+- **Users.** No proof reads the posts' sums (`Promote`, `Grant` and `Renew` drop them). The `ext'` equations are for
+  stage B's floor, which will read `addDurationSatZ`/`ttlDurationZ` (the exact sum while it stays below `MaxInt64`).
+- **Decision.** Coded on the coordinator's instruction (the fix10-11-12 pin bump, #90). This is the smallest change:
+  only the sum's term changes.

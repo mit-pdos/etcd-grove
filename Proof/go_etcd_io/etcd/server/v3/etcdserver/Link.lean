@@ -431,6 +431,7 @@ public import Proof.go_etcd_io.etcd.server.v3.lease.Lease__refresh
 public import Proof.go_etcd_io.etcd.server.v3.lease.Lease__refreshKeepLater
 public import Proof.go_etcd_io.etcd.server.v3.lease.NewLease
 public import Proof.go_etcd_io.etcd.server.v3.lease.NewLessor
+public import Proof.go_etcd_io.etcd.server.v3.lease.addDurationSat
 public import Proof.go_etcd_io.etcd.server.v3.lease.greaterOrEqual
 public import Proof.go_etcd_io.etcd.server.v3.lease.leasesByExpiry__Len
 public import Proof.go_etcd_io.etcd.server.v3.lease.leasesByExpiry__Less
@@ -466,6 +467,8 @@ public import Proof.go_etcd_io.etcd.server.v3.lease.lessor__shouldPersistCheckpo
 public import Proof.go_etcd_io.etcd.server.v3.lease.lessor__unsafeLeases
 public import Proof.go_etcd_io.etcd.server.v3.lease.newLeaseExpiredNotifier
 public import Proof.go_etcd_io.etcd.server.v3.lease.newLessor
+public import Proof.go_etcd_io.etcd.server.v3.lease.promoteDelay
+public import Proof.go_etcd_io.etcd.server.v3.lease.ttlDuration
 public import Proof.go_etcd_io.etcd.server.v3.lease.leasehttp.ClientDo
 public import Proof.go_etcd_io.etcd.server.v3.lease.leasehttp.NewHandler
 public import Proof.go_etcd_io.etcd.server.v3.lease.leasehttp.RenewHTTP
@@ -1300,9 +1303,13 @@ theorem lease.Lease.wp_getRemainingTTL :
     lease.Lease.getRemainingTTL.spec (GF := GF) (hG := hG) :=
   lease.Lease.getRemainingTTL.wp_proof
 
+theorem lease.wp_ttlDuration :
+    lease.ttlDuration.spec (GF := GF) (hG := hG) :=
+  lease.ttlDuration.wp_proof
+
 theorem lease.Lease.wp_refreshKeepLater [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     lease.Lease.refreshKeepLater.spec (GF := GF) (hG := hG) :=
-  lease.Lease.refreshKeepLater.wp_proof lease.Lease.wp_getRemainingTTL _root_.Perennial.EtcdGrove.time.Now.wp_atomic _root_.Perennial.EtcdGrove.time.Time.Add.interim_mono_wp_proof _root_.Perennial.time.Time.wp_After
+  lease.Lease.refreshKeepLater.wp_proof lease.Lease.wp_getRemainingTTL lease.wp_ttlDuration _root_.Perennial.EtcdGrove.time.Now.wp_atomic _root_.Perennial.EtcdGrove.time.Time.Add.interim_mono_wp_proof _root_.Perennial.time.Time.wp_After
 
 theorem lease.LeaseQueue.wp_Len :
     lease.LeaseQueue.Len.spec (GF := GF) (hG := hG) :=
@@ -1780,9 +1787,13 @@ theorem lease.lessor.wp_SetRangeDeleter :
     lease.lessor.SetRangeDeleter.spec (GF := GF) (hG := hG) :=
   lease.lessor.SetRangeDeleter.wp_proof
 
+theorem lease.wp_addDurationSat :
+    lease.addDurationSat.spec (GF := GF) (hG := hG) :=
+  lease.addDurationSat.wp_proof
+
 theorem lease.Lease.wp_refresh [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     lease.Lease.refresh.spec (GF := GF) (hG := hG) :=
-  lease.Lease.refresh.wp_proof lease.Lease.wp_getRemainingTTL _root_.Perennial.EtcdGrove.time.Now.wp_atomic _root_.Perennial.EtcdGrove.time.Time.Add.interim_mono_wp_proof
+  lease.Lease.refresh.wp_proof lease.Lease.wp_getRemainingTTL lease.wp_ttlDuration lease.wp_addDurationSat _root_.Perennial.EtcdGrove.time.Now.wp_atomic _root_.Perennial.EtcdGrove.time.Time.Add.interim_mono_wp_proof
 
 theorem lease.Lease.wp_forever :
     lease.Lease.forever.spec (GF := GF) (hG := hG) :=
@@ -2335,6 +2346,10 @@ theorem lease.lessor.wp_clearScheduledLeasesCheckpoints :
 theorem lease.lessor.wp_clearLeaseExpiredNotifier :
     lease.lessor.clearLeaseExpiredNotifier.spec (GF := GF) (hG := hG) :=
   lease.lessor.clearLeaseExpiredNotifier.wp_proof lease.wp_newLeaseExpiredNotifier
+
+theorem lease.wp_promoteDelay :
+    lease.promoteDelay.spec (GF := GF) (hG := hG) :=
+  lease.promoteDelay.wp_proof
 
 theorem math.wp_Ceil :
     math.Ceil.spec (GF := GF) (hG := hG) :=
@@ -4143,7 +4158,7 @@ theorem clockwork.realClock.wp_Now [ExtSemantics clockExt] [ClockSemOk] [HasExt 
     clockwork.realClock.Now.spec (GF := GF) (hG := hG) :=
   clockwork.realClock.Now.wp_proof _root_.Perennial.time.wp_Now
 
-theorem clockwork.realClock.wp_After [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+theorem clockwork.realClock.wp_After :
     clockwork.realClock.After.spec (GF := GF) (hG := hG) :=
   clockwork.realClock.After.wp_proof _root_.Perennial.time.wp_After
 
@@ -4373,7 +4388,7 @@ theorem lease.lessor.wp_ExpiredLeasesC :
 
 theorem lease.lessor.wp_Promote [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     lease.lessor.Promote.spec (GF := GF) (hG := hG) :=
-  lease.lessor.Promote.wp_proof lease.lessor.wp_unsafeLeases EtcdGrove.sort.«Sort».wp_anyLess lease.leasesByExpiry.wp_Len lease.leasesByExpiry.wp_Less lease.leasesByExpiry.wp_Swap lease.Lease.wp_Remaining lease.Lease.wp_refresh lease.LeaseExpiredNotifier.wp_RegisterOrUpdate lease.lessor.wp_scheduleCheckpointIfNeeded
+  lease.lessor.Promote.wp_proof lease.lessor.wp_unsafeLeases EtcdGrove.sort.«Sort».wp_anyLess lease.leasesByExpiry.wp_Len lease.leasesByExpiry.wp_Less lease.leasesByExpiry.wp_Swap lease.Lease.wp_Remaining lease.Lease.wp_refresh lease.wp_promoteDelay lease.wp_addDurationSat lease.LeaseExpiredNotifier.wp_RegisterOrUpdate lease.lessor.wp_scheduleCheckpointIfNeeded
 
 theorem leasehttp.wp_ClientDo :
     leasehttp.ClientDo.spec (GF := GF) (hG := hG) :=

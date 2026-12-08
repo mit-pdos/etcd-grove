@@ -9,10 +9,11 @@ channel never closed); every lease of the map
 refreshed, registered with the expiry notifier (a fresh item) and its checkpoint scheduled
 (`leaseMeta`); then, with `leaseRevokeRate` or more leases, `unsafeLeases`, the sort of
 `leasesByExpiry` (`sorter_byExpiry`, with the level-0 token), and a pass over the sorted leases:
-`Remaining()` of each (the token again), and for each lease past the window's target the float
-arithmetic (Perennial's uninterpreted `FloatOps`) and the float-to-`Duration` conversion (any
-value), and the same refresh, registration and scheduling, through the lease's `leaseMeta` in the
-lock's map (each lease of the slice is in the map).
+`Remaining()` of each (the token again), and for each lease past the window's target the delay
+`promoteDelay` (lease-fix10, 2026-12-08: in integers, where upstream's float arithmetic was
+Perennial's uninterpreted `FloatOps` and its conversion any value) and `addDurationSat(delay, extend)`,
+and the same refresh, registration and scheduling, through the lease's `leaseMeta` in the lock's map
+(each lease of the slice is in the map).
 -/
 module
 
@@ -21,6 +22,8 @@ public import Spec.go_etcd_io.etcd.server.v3.lease.lessor__unsafeLeases
 public import Spec.go_etcd_io.etcd.server.v3.lease.lessor__scheduleCheckpointIfNeeded
 public import Spec.go_etcd_io.etcd.server.v3.lease.Lease__Remaining
 public import Spec.go_etcd_io.etcd.server.v3.lease.Lease__refresh
+public import Spec.go_etcd_io.etcd.server.v3.lease.promoteDelay
+public import Spec.go_etcd_io.etcd.server.v3.lease.addDurationSat
 public import Spec.go_etcd_io.etcd.server.v3.lease.LeaseExpiredNotifier__RegisterOrUpdate
 public import Proof.go_etcd_io.etcd.server.v3.lease.SortByExpiry
 public import Proof.go_etcd_io.etcd.server.v3.lease.NotifCell
@@ -71,6 +74,8 @@ theorem lease.lessor.Promote.wp_proof
     (hSwap : lease.leasesByExpiry.Swap.spec (GF := GF) (hG := hG))
     (hRem : lease.Lease.Remaining.spec (GF := GF) (hG := hG))
     (hRefresh : lease.Lease.refresh.spec (GF := GF) (hG := hG))
+    (hPD : lease.promoteDelay.spec (GF := GF) (hG := hG))
+    (hADS : lease.addDurationSat.spec (GF := GF) (hG := hG))
     (hReg : lease.LeaseExpiredNotifier.RegisterOrUpdate.spec (GF := GF) (hG := hG))
     (hSched : lease.lessor.scheduleCheckpointIfNeeded.spec (GF := GF) (hG := hG)) :
     lease.lessor.Promote.spec (GF := GF) (hG := hG) := by
@@ -310,15 +315,11 @@ theorem lease.lessor.Promote.wp_proof
         iframe
         ipureintro; word
       (try wp_auto)
-      -- piled up: `delay` (IEEE 754 float steps), a float converted to a `Duration` (any value),
-      -- then the same refresh
-      wp_apply wp_float64_div as %_ -
+      -- piled up: `delay := promoteDelay(expires, target, remaining - baseWindow)` (lease-fix10: in
+      -- integers), then the same refresh, by `addDurationSat(delay, extend)`
+      wp_apply hPD as %dl -
       (try wp_auto)
-      wp_apply wp_float64_mul as %_ -
-      (try wp_auto)
-      wp_apply wp_float64_sub as %_ -
-      (try wp_auto)
-      wp_apply wp_ArbitraryInt as %x -
+      wp_apply hADS as %da -
       (try wp_auto)
       have hM : M.lookup a.2 = some a.1 := (Hpairs' a.2 a.1).1 (List.mem_of_getElem? Ha)
       icases (BigSepM.bigSepM_lookup_acc (Φ := fun i x => leaseMeta (GF := GF) i x 1) hM).1 $$ Hmeta

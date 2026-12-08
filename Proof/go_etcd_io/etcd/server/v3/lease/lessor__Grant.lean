@@ -100,15 +100,15 @@ theorem lease.lessor.Grant.wp_proof
     isplitr
     · ipureintro
       refine ⟨fun h => (by cases h), Or.inr (Or.inl ?_)⟩
-      have h9 : sint.Z (W64 9000000000) = 9000000000 := by decide
+      have h9 : sint.Z (W64 946080000) = 946080000 := by decide
       rw [h9] at Hif; exact Hif
     iunfold lessorErrIs
     iexists ErrLeaseTTLTooLarge, etl
     iframe Hetl
     ipureintro; exact ⟨Or.inr (Or.inr rfl), rfl⟩
   (try wp_auto)
-  have httl : sint.Z ttl ≤ 9000000000 := by
-    have h9 : sint.Z (W64 9000000000) = 9000000000 := by decide
+  have httl : sint.Z ttl ≤ 946080000 := by
+    have h9 : sint.Z (W64 946080000) = 946080000 := by decide
     have := Hif; rw [h9] at this; omega
   have hid0 : id ≠ W64 0 := by assumption
   wp_apply hNew as %l ⟨%Hlnn, HID, Httl, Hrem, HexMu, Hexp, Hmu0, ⟨%sm, HiS, Hsm⟩, ⟨%rc, Hrc, Hrcl⟩⟩

@@ -60,6 +60,7 @@ public import Proof.go_etcd_io.etcd.server.v3.lease.Lease__persistTo
 public import Proof.go_etcd_io.etcd.server.v3.lease.Lease__refresh
 public import Proof.go_etcd_io.etcd.server.v3.lease.NewLease
 public import Proof.go_etcd_io.etcd.server.v3.lease.NewLessor
+public import Proof.go_etcd_io.etcd.server.v3.lease.addDurationSat
 public import Proof.go_etcd_io.etcd.server.v3.lease.leasesByExpiry__Len
 public import Proof.go_etcd_io.etcd.server.v3.lease.leasesByExpiry__Less
 public import Proof.go_etcd_io.etcd.server.v3.lease.leasesByExpiry__Swap
@@ -85,6 +86,7 @@ public import Proof.go_etcd_io.etcd.server.v3.lease.lessor__scheduleCheckpointIf
 public import Proof.go_etcd_io.etcd.server.v3.lease.lessor__unsafeLeases
 public import Proof.go_etcd_io.etcd.server.v3.lease.newLeaseExpiredNotifier
 public import Proof.go_etcd_io.etcd.server.v3.lease.newLessor
+public import Proof.go_etcd_io.etcd.server.v3.lease.ttlDuration
 public import Proof.go_etcd_io.etcd.server.v3.lease.leasepb.Lease__PbModelAppend
 public import Proof.go_etcd_io.etcd.server.v3.lease.leasepb.Lease__PbModelDecode
 public import Proof.go_etcd_io.etcd.server.v3.lease.leasepb.Lease__PbModelDecodeField
@@ -513,9 +515,17 @@ theorem lease.Lease.wp_getRemainingTTL :
     EtcdGrove.lease.Lease.getRemainingTTL.spec (GF := GF) (hG := hG) :=
   EtcdGrove.lease.Lease.getRemainingTTL.wp_proof
 
+theorem lease.wp_ttlDuration :
+    EtcdGrove.lease.ttlDuration.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.lease.ttlDuration.wp_proof
+
+theorem lease.wp_addDurationSat :
+    EtcdGrove.lease.addDurationSat.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.lease.addDurationSat.wp_proof
+
 theorem lease.Lease.wp_refresh [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.lease.Lease.refresh.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.lease.Lease.refresh.wp_proof lease.Lease.wp_getRemainingTTL _root_.Perennial.EtcdGrove.time.Now.wp_atomic _root_.Perennial.EtcdGrove.time.Time.Add.interim_mono_wp_proof
+  EtcdGrove.lease.Lease.refresh.wp_proof lease.Lease.wp_getRemainingTTL lease.wp_ttlDuration lease.wp_addDurationSat _root_.Perennial.EtcdGrove.time.Now.wp_atomic _root_.Perennial.EtcdGrove.time.Time.Add.interim_mono_wp_proof
 
 theorem lease.Lease.wp_forever :
     EtcdGrove.lease.Lease.forever.spec (GF := GF) (hG := hG) :=
