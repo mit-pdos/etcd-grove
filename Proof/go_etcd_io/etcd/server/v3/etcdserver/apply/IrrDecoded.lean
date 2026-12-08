@@ -1292,10 +1292,6 @@ theorem irrDecSt_is (l : Loc) (c : IrrC) (hr : irrRepr c) (hu : irrUfValid c) (E
   isplitr
   · iexists fCompaction; iframe Compaction; iexact DCompactionP
   isplitr
-  · iexact LeaseRevokeClaim
-  isplitr
-  · iexists fLeasePrimary; iframe LeasePrimary; iexact DLeasePrimary
-  isplitr
   · iexists fAuthEnable; iframe AuthEnable; iexact DAuthEnable
   isplitr
   · iexists fAuthDisable; iframe AuthDisable; iexact DAuthDisable
