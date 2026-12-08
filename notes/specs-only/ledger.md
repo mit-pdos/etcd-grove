@@ -25746,3 +25746,9 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   - **The handler.** `client.etcd_authenticateHandlerOkMdP` is the handler at `client.etcdAuthenticateSpecPMd`, whose continuation is also given `⌜auth.tokIdxPos t⌝`; it has the same text as `authon.etcdAuthenticateSpecLMd`. `etcd_authenticateHandlerOkMd` is now derived from it (`etcdAuthenticateSpecWMd_P`).
   - **The law.** `Serve_dist.authnPos_law_holds` (`AuthOnKVLawsLinked.lean`) proves `Serve_dist.authnPos.law`.
   - **The rename.** `tokIdxPos` moved from `Proof/go_etcd_io/etcd/server/v3/etcdserver/TokLog.lean` to `Proof/go_etcd_io/etcd/server/v3/auth/Tokens.lean`, with its text unchanged. Its users name it `auth.tokIdxPos`, including the trusted table `SvcOnDefs.lean` (three sites).
+  - **Open: `WithRoot`** (review `notes/axiom-review/authnpos.md` F1, 2026-12-08). `authnCtx`'s `1 ≤ idx` puts the
+    provider's `assign` contract out of reach for `authStore.WithRoot`, which calls `assign` at index 0
+    (`store.go:1188`). Nothing breaks today, because `WithRoot` is proved only in its auth-off branch. N3's milestone 4
+    and M2 will need it. The review's proposed fix: `authnCtx` takes its index as a parameter without the bound, and
+    `assign`'s success post becomes `⌜1 ≤ idx → tokIdxPos t⌝`. Nothing above `Authenticate.specX` changes, since it
+    already carries `1 ≤ x`. That decision is M2's or N3's.
