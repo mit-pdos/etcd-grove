@@ -1,12 +1,12 @@
 /-
-Proof of `Spec/go_etcd_io/etcd/server/v3/etcdserver/isMemberBootstrappedNet.lean` (#85 imb leg P4, 2026-12-04):
+Proof of `Spec/go_etcd_io/etcd/server/v3/etcdserver/isMemberBootstrapped.lean` (#85 imb leg P4, 2026-12-04):
 over `getRemotePeerURLs` (each URL a remote member's peer URL, `remotePeerURLsOf_mem`), `getClusterFromRemotePeers`
 (linked since 2026-12-04), the owned cluster's `MemberByName` and the remote cluster's owned `Member`.
 Lean-first.
 -/
 module
 
-public import Spec.go_etcd_io.etcd.server.v3.etcdserver.isMemberBootstrappedNet
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.isMemberBootstrapped
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.getRemotePeerURLs
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster__MemberByName
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster__MemberOwned
@@ -30,12 +30,12 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 set_option maxHeartbeats 1000000 in
-theorem isMemberBootstrapped.wp_proofNet
+theorem isMemberBootstrapped.wp_proof
     (hRemote : getRemotePeerURLs.spec (GF := GF) (hG := hG))
     (hGCRP : getClusterFromRemotePeers.spec (GF := GF) (hG := hG))
     (hMBN : membership.RaftCluster.MemberByName.spec (GF := GF) (hG := hG))
     (hMember : membership.RaftCluster.Member.specOwned (GF := GF) (hG := hG)) :
-    isMemberBootstrapped.specNet (GF := GF) (hG := hG) := by
+    isMemberBootstrapped.spec (GF := GF) (hG := hG) := by
   intro lg cl name H prt ti tmo q ms mem huniq hname Hprt Hti Hsz Hbound Hurl
   obtain ⟨k, mm, hk, hkn⟩ := hname
   wp_start as ⟨#Hlg, #HRT, #Hprotos, Hmu, Hmem⟩

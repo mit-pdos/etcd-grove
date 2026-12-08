@@ -1,6 +1,7 @@
 /-
 **`bootstrap.spec` implies its one-member restriction** (2026-11-24; `Spec/.../etcdserver/bootstrapOne.lean`):
-`bootstrap.specOne` is `bootstrap.spec` under two more premises, so it is no stronger, and the interim
+`bootstrap.specOne` is `bootstrap.spec` under two more premises (which make `bootstrap.spec`'s `bootNetOk` hold: hNS H7,
+N5), so it is no stronger, and the interim
 axiom `bootstrap.wp_proofOne` retires into `bootstrap.specOne_of_spec` of #34's linked result. A defs
 module (it imports the two specs only). Lean-first.
 -/
@@ -28,8 +29,21 @@ variable [MemStorReg GF]
 /-- **`bootstrap.spec` gives `bootstrap.specOne`**: the latter is the former under two more premises. -/
 theorem bootstrap.specOne_of_spec (h : bootstrap.spec (GF := GF) (hG := hG)) :
     bootstrap.specOne (GF := GF) (hG := hG) := by
-  intro i1 i2 cfg U γ N Lk Ir _ _
-  exact @h i1 i2 cfg U γ N Lk Ir
+  intro i1 i2 cfg U γ N Lk Ir hone _ hnf hidr hune hU hfips hiok hvs hbl hmem
+  -- (hNS H7, N5, 2026-12-08) `bootstrap.spec`'s `bootNetOk`: no other member
+  have hlone : ∀ k, (U.initMap !! k).isSome → k = cfg.Name' := by
+    obtain ⟨sl, hsl⟩ := hone
+    intro k hk
+    rw [hsl] at hk
+    rcases (GMap.lookup_insert_is_Some _ _ _ _).1 hk with h1 | ⟨-, h2⟩
+    · exact h1.symm
+    · simp at h2
+  iintro %Φ Hpre HΦ
+  ihave #Hnet := bootNetOk_lone' (GF := GF) cfg U hlone
+  iapply (@h i1 i2 cfg U γ N Lk Ir hnf hidr hune hU hfips hiok hvs hbl hmem) $$ [Hpre] HΦ
+  icases Hpre with ⟨H1, H2, H3, H4, H5, H6, H7, H8, H9, H10, H11⟩
+  iframe H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11
+  iexact Hnet
 
 end weaken
 

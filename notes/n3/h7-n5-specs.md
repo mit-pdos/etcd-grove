@@ -159,3 +159,54 @@ Importers to rebuild (for the VM check, after the edit): `etc/importers.py --use
   `bootstrap.firstK.law`'s premises).
 - **Decision.** Pending (H7 lead / coordinator-E).
 ```
+
+## 6. `http.urlHostOk`'s source (proposal, after coordinator-E #84 7505824086 item 4 (ii); not built on)
+
+**What the trusted opaque means in Go.** `opaque urlHostOk (host : GoString) : Prop` (`Proof/net/http/Boundary.lean:409`)
+is "`host` is the `Host` of a URL that `url.Parse` returned". It appears as a premise of the trusted net/http triples
+`NewRequest_spec` (`:1490`: `http.NewRequest(meth, urlOf host path, body)` returns no error, because Go's `NewRequest`
+re-parses the URL string, and the string of a parsed URL's host and a `/`-path parses) and `ClientGet_spec` (`:1075`:
+`Client.Get("http://" ++ a ++ path)` sends to the address `a`: `NewRequest` parses the string and the request's `Host`
+is `a`, so `httpProtoAt a` is the right protocol). It also appears in `TimeToLiveHTTP.spec`'s premise, in rafthttp's
+`urlPlain` (`Sender.lean:30-33`), and in `types.parsedPeerURL` (`types/URLs.lean:51-55`). Being opaque, no proof can
+establish it: the only source in the trust base is the post of the axiom `types.NewURLs.wp_proof` (each URL is the
+parse of a plain `http://host:port` string, `parsedPeerURL`, with `urlHostOk` of its host). That is how rafthttp's
+peers get it (`TransportAdd`: etcd parses the member's URL strings with `types.NewURLs`). The Go failure it excludes:
+`NewRequest` fails on a host such as `"a b"`, `"a:b:c"` or `"a/b"` (the docstring's Go test). A host with `@` or `/`
+would also parse to a different `Host`, so a request would go to an address other than `a`.
+
+**Where the first start needs it.** `isMemberBootstrapped` → `getClusterFromRemotePeers` → `cc.Get(u + "/members")`
+for every other member's peer URL `u = URL.String()` of `cfg.InitialPeerURLsMap`. No Go code parses those URLs on the
+way: `bootstrap` takes the `types.URLsMap` as it is. In etcd's own binary the map was parsed earlier
+(`types.NewURLsMap` → `NewURLs` → `url.Parse`, etcdmain's flag parsing). In `etcd_safe`'s deployment it is a struct
+literal, `types.URLs{{Scheme: "http", Host: p.Addr}}` (`examples/etcd/dist/server/server.go:104-106`), whose addresses
+`deployment.WellFormed` validated first (`MainDeploymentLogger`, `server.go:93-97`: `AddrOk`, Lean `Net.addrOk`).
+
+**Proposal, in order of preference.**
+
+1. **From the proved validation, through a definition (preferred).** The Go that validates the peer addresses is
+   `deployment.WellFormed` / `AddrOk` (proved; `Net.addrOk a = true` of every member's peer address,
+   `DeploymentDefs.lean:248`, which `MemberCrashBoot.lean` already uses as `Hd.addrs`). The proved
+   `etcd_dist.addrOk_plainHostPort` (`dist/AddrPlain.lean:160`) gives `types.plainHostPort a`. The missing link is
+   `plainHostPort a → urlHostOk a`. Make it a definition instead of an opaque: `urlHostOk h` := a decidable grammar of
+   hosts that Go's `url.Parse("http://" ++ h ++ path)` accepts with `Host = h` and `Path = path`, for plain paths. The
+   grammar is non-empty `hostByteNoEscape` bytes (`Boundary.lean:1943`), at most one `:`, and digits after it, i.e.
+   `types.plainHostPort` or a superset of it. Then `addrOk → urlHostOk` is a proved lemma, and the composition gets
+   `bootNetOk`'s pure part from `WellFormed`'s proved post (through `bootstrap.firstK.law` gaining the premise `∀ k, ∀ u
+   ∈ U.initURLs k, http.urlHostOk u.Host'`, an open law, not an axiom; `MemberCrashBoot` discharges it from
+   `Hd.addrs`).
+   - **Cost.** The text of every axiom mentioning `urlHostOk` changes, and their hashes move. Those are `NewRequest_spec`
+     and `ClientGet_spec` (as `ok` laws) and `types.NewURLs.wp_proof` (and `TimeToLiveHTTP.spec`, a spec, not an axiom). For the two
+     premises it is a widening: the axioms now claim more, namely that every host of the grammar parses as itself. So
+     it needs a Go example with evidence, in the style of `examples/premisefix/httppath`: `url.Parse` and `NewRequest`
+     on boundary hosts of the grammar (`1.2.3.4:1`, `a-b.c:65535`, a host without a port), measured on the pinned
+     toolchain (go1.27.3). It also needs an `axiom`-skill review of the two triples. The `NewURLs` post becomes
+     checkable (`parsedPeerURL` of a plain string gives the grammar).
+2. **Fallback: keep the opaque and add one trusted lemma**, `urlHostOk_of_plainHostPort : types.plainHostPort h →
+   urlHostOk h`, with the same Go example. This adds an axiom where (1) adds none, so it is second.
+3. **Not** a premise of a top-level statement, and not taken from `types.NewURLs`' post. No Go code on the
+   deployment's path calls `NewURLs`, so its axiom cannot be invoked there.
+
+An initial-state fact of the configuration (the brief's second option) is not needed for the deployment: (1) gets it
+from the program's own proved check (`WellFormed` runs before `bootstrap`). It would be the route for a deployment that
+builds its configuration without validating it.
