@@ -210,3 +210,101 @@ literal, `types.URLs{{Scheme: "http", Host: p.Addr}}` (`examples/etcd/dist/serve
 An initial-state fact of the configuration (the brief's second option) is not needed for the deployment: (1) gets it
 from the program's own proved check (`WellFormed` runs before `bootstrap`). It would be the route for a deployment that
 builds its configuration without validating it.
+
+## 7. `urlHostOk` as a grammar: the Go evidence, the definition, the axioms that move (preference 1, coordinator-E #84 7506347044 C; not built)
+
+**Whose opaque.** `urlHostOk` is this repository's own, not Perennial's: `opaque urlHostOk` in `Proof/net/http/Boundary.lean:409`. The axioms
+that take it are in `Proof/net/http/Axioms.lean`, so the route stays in this repository and no Perennial change is
+needed.
+
+### 7.1 The Go example (`examples/premisefix/httphost/httphost_test.go`)
+
+This is the net/http model's evidence directory. The trusted `net/http` triples are not an extension with an `Impl`.
+Their evidence lives in `examples/premisefix/http*` and `examples/axiomcx/`, and `etc/gates.sh`'s `sec_premisefix` runs it.
+
+- **The decision.** `urlHostOk h` is the grammar `types.plainHostPort`: a non-empty host of letters, digits, `.` and
+  `-`, one `:`, and a non-empty run of digits.
+- **The claim, per host `h` of the grammar and path `p` starting with `/`:**
+  - `http.NewRequest("GET", urlOf h p)` returns no error, with `URL.Host = Host = h` and `URL.Path = p`. Here
+    `urlOf h p` is `url.URL{Scheme: "http", Host: h, Path: p}.String()`.
+  - The same holds for the literal string `"http://" + h + p` that `Client.Get` parses.
+- **The Lean names.** `http.urlHostOk` and `http.urlHostByte` (§7.2), consumed by `NewRequest_spec` (`http.NewRequest_ok`)
+  and `ClientGet_spec` (`http.ClientGet_ok`).
+- **Measured**, with `GOTOOLCHAIN=go1.27.3 go test` on linux/amd64 (`etc/goose.py`'s `GO_TOOLCHAIN`):
+  - `TestGrammarExhaustive`: every grammar string over the alphabet `aZ0.-9`, hosts of length 1 to 4, seven ports
+    (`0`, `1`, `00`, `80`, `65535`, `65536`, `999`), five paths. All 54390 (host, path) pairs kept `Host = h` and
+    `Path = p`.
+  - `TestGrammarRandom`: 200000 random grammar strings (host 1 to 30 bytes, port 1 to 9 digits), all kept.
+  - `TestEdges`: the boundary cases below.
+
+| `h` | grammar | Go (`NewRequest` of both strings, path `/members`) |
+|---|---|---|
+| `127.0.0.1:2380`, `a:0`, `a:65535`, `a:65536`, `-:1`, `..:1` | **in** | Host kept. `url.Parse` checks only that the port is digits. A port the dialer refuses is a dial error, which `ClientGet_spec`'s error case allows. |
+| `[::1]:80` (IPv6 brackets) | out | Host kept. The grammar excludes it (`[` is not a host byte): not claimed, though true in Go. |
+| `a` (no port) | out | Host kept; excluded, not claimed. |
+| `:80` (empty hostname), `` (empty host) | out | Host kept. The empty host fails later, in `Client.Do`: "no Host in request URL". |
+| `a:` (empty port) | out | `NewRequest` drops the empty port: Host `a` ≠ `a:` |
+| `a b:1`, `a/b:1`, `u@a:1`, `a?b:1`, `a#b:1` | out | `NewRequest(urlOf)`: "invalid URL escape" (`String` escapes the byte in the host) |
+| `a:b:c` | out | "invalid port" |
+| `a%41:1` | out | the literal string fails: "invalid URL escape" |
+
+**The grammar is exact for what it claims.** Every string in it keeps its host, in both strings. Hosts outside it are
+not claimed, even where Go would keep them (IPv6 literals, no port, an empty hostname). The deployment needs only
+`a.b.c.d:p`, which `Net.addrOk` gives and which is inside the grammar (`etcd_dist.addrOk_plainHostPort`).
+
+### 7.2 The definition (Lean text, not built), replacing `Boundary.lean:405-409`
+
+```lean
+/-- A byte of a host `url.Parse` keeps (`urlHostOk`): a letter, a digit, `.` or `-`. -/
+def urlHostByte (c : w8) : Prop :=
+  (48 ≤ c.toNat ∧ c.toNat ≤ 57) ∨ (65 ≤ c.toNat ∧ c.toNat ≤ 90) ∨ (97 ≤ c.toNat ∧ c.toNat ≤ 122) ∨
+    c.toNat = 46 ∨ c.toNat = 45
+
+instance (c : w8) : Decidable (urlHostByte c) := by unfold urlHostByte; infer_instance
+
+/-- **A host `url.Parse` keeps** (pure, decidable; 2026-10-23, stage 4e, opaque until hNS H7 N5, 2026-12-08, the
+ledger's entry "hNS H7 N5", coordinator-E #84 7506347044 C): `host:port`, a non-empty host of `urlHostByte`s, one
+`:`, a non-empty port of digits. For such a host and a path `p` starting with `/`, `NewRequest` of `urlOf host p`
+and of `"http://" ++ host ++ p` returns no error, with `Host = host` and `Path = p`
+(`examples/premisefix/httphost`, measured, Go 1.27.3), which `NewRequest_spec` and `ClientGet_spec` take. Not
+claimed: IPv6 literals, a host with no port, an empty host or port, any other byte (`"a b"`, `"a:b:c"`, `"a/b"`,
+`"u@a:1"` fail or parse to another host). -/
+def urlHostOk (host : GoString) : Prop :=
+  let i := host.idxOf (58 : w8)
+  0 < i ∧ i + 1 < host.length ∧ (∀ c ∈ host.take i, urlHostByte c) ∧
+    (∀ c ∈ host.drop (i + 1), 48 ≤ c.toNat ∧ c.toNat ≤ 57)
+
+instance (host : GoString) : Decidable (urlHostOk host) := by unfold urlHostOk; infer_instance
+```
+
+And in `types/URLs.lean` (which imports `Boundary`):
+
+```lean
+/-- `types.plainHostPort` is `http.urlHostOk` (the same grammar). -/
+theorem types.plainHostPort_urlHostOk (h : GoString) : types.plainHostPort h ↔ http.urlHostOk h := Iff.rfl
+```
+
+(If `Iff.rfl` does not go through definitionally, the proof is `unfold`s of the two byte predicates.) The composition
+then has `Net.addrOk a = true → http.urlHostOk a` from `etcd_dist.addrOk_plainHostPort`, and the first-start law's new
+premise is discharged from `Hd.addrs`.
+
+### 7.3 The axioms that mention `urlHostOk`, and their fingerprints
+
+The list is complete, per `etc/tcb-report.py` with a scratch collection `roots .` / `nomention urlHostOk`, run on the
+VM against this branch's build (2026-12-08; the scratch file is not committed). It finds 5 axioms. Each fingerprint
+moves, because the opaque becomes a definition, and every definition its statement reaches is fingerprinted.
+
+| axiom | file | baseline fingerprint (`etc/tcb-baseline.txt`) | where `urlHostOk` occurs | what the move claims |
+|---|---|---|---|---|
+| `http.NewRequest_ok` | `Proof/net/http/Axioms.lean:147` | 4353193181945161566 | premise `urlHostOk host` | more: every grammar host is now a possible input (measured, §7.1) |
+| `http.ClientGet_ok` | `Proof/net/http/Axioms.lean:152` | 13601320828094871223 | premise `urlHostOk a` | more: every grammar host (measured, §7.1) |
+| `types.NewURLs.wp_proof` | `Proof/go_etcd_io/etcd/client/pkg/v3/types/NewURLs.lean:29` | 7871495194403947367 | post, `parsedPeerURL`'s `urlHostOk u.Host'` | nothing new: the same post's `s = "http://" ++ u.Host'` with `types.plainPeerURL s` already implies the grammar |
+| `etcd_dist.NewPeerHandler_dist.wp_proof` | `Proof/.../examples/etcd/dist/NewPeerHandlerDist.lean:61` | 3599459752192904282 | inside rafthttp's `peerURL`/`urlPlain` (`Sender.lean:30-37`), the transport's picker URLs, which the statement reaches through the server's state | the picker's hosts are in the grammar; true of every URL rafthttp has (`types.NewURLs`' post, `TransportAdd.lean:41`) |
+| `etcd_dist.Serve_dist.wp_proof` | `Proof/.../examples/etcd/dist/ServeDist.lean:120` | 18092375743758645478 | the same | the same |
+
+None of the five statements' text changes; only their fingerprints move, through the definition. `etc/tcb-collections/*.txt`
+lists the same axioms with the same fingerprints, in the collections that reach them: `etcd-dist`, `putget-dist`,
+`k8s-dist`, `etcd-all-single-process`, `k8s-all-single-process`, `server`, `v3rpc`, `grpc`, `snapshot`. Each moved
+hash goes into the land request for coordinator-E's delta check, the two premise widenings with §7.1 as evidence. No
+`TopLevelRobustness` statement mentions `urlHostOk` directly; whether one reaches it through a definition is to be
+checked with the same scratch collection, roots `TopLevelRobustness`, before the Lean change.
