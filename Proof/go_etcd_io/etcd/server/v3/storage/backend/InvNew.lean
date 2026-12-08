@@ -277,6 +277,24 @@ theorem bkRecAt_crash (i0 : Fs.Ino) (D : Data) (KB : Data → Data → IProp GF)
   · iexfalso
     iapply token_exclusive γt $$ Htok Ht
 
+/-- (hNS H7, N4 T4 rev. 2, etcd-grove-03 #84 7515997593; ledger "hNS H7 N4 T4 rev. 2") **The crash-mode open's record
+and its crashed side's token**, the mode's other names hidden (only the payload `KB` and the token's name `γt`
+visible): what the first start's opened `db` row (`dbOpenF`) keeps from the open's commit point to the backend's move. -/
+def bkRecTok (i0 : Fs.Ino) (D : Data) (KB : Data → Data → IProp GF) (γt : GName) : IProp GF :=
+  iprop(∃ (IC : Data → Data → IProp GF) (Out : Data → IProp GF) (gic gout : GName) (P : BParams)
+      (W Pk : BNames → IProp GF), bkRecAt i0 D KB IC Out gic gout γt P W Pk ∗ token γt)
+
+/-- (hNS H7, N4 T4 rev. 2) **`bkRecTok`'s crash law** (`bkRecAt_crash`'s): bbolt's crash record with the payload, or
+the durable file the crash-mode `Close` left with the payload. -/
+theorem bkRecTok_crash (i0 : Fs.Ino) (D : Data) (KB : Data → Data → IProp GF) (γt : GName) :
+    bkRecTok i0 D KB γt ∗ crashed ∗ £ 1 ∗ £ 1 ⊢
+      |={⊤}=> ((∃ (γd : DBNames) (Dl Dn : Data), dbCrashKeep γd i0 Dl Dn ∗ KB Dl Dn) ∨
+        (∃ Dl Dn : Data, dbFileDurC i0 Dn ∗ KB Dl Dn)) := by
+  unfold bkRecTok
+  iintro ⟨⟨%IC, %Out, %gic, %gout, %P, %W, %Pk, #Hr, Htok⟩, #Hcr, Hlc1, Hlc2⟩
+  iapply bkRecAt_crash i0 D KB IC Out gic gout γt P W Pk
+  iframe Hr Htok Hcr Hlc1 Hlc2
+
 /-- (T1, B4-R R4 point 3, gap 1, decided by etcd-grove-03 #50 7438529639, 2026-12-05) **The take**: after the
 crash-mode `Close` (its witness `recClosed γ`), the holder of the crashed side's token takes the durable file `Close`
 left and the payload out of the commit invariant, leaving the token in the taken arm (`bStopped γ ∗ recClosed γ ∗
