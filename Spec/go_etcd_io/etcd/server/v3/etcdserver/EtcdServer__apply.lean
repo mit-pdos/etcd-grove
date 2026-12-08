@@ -95,7 +95,8 @@ abbrev EtcdServer.apply.specAt (P : auth.AuthMode → Prop) : Prop :=
     (rp : RestartPt) (A : List EntryModel) (γp : WTNames) (dv : Option NodeH) (w : Nat) (g : w64)
     (sa : auth.AuthState) (rt : w64),
   P E.authMode → receiptBound GF ≤ 2 ^ 48 →
-  ms ≠ [] → entriesFrom f0 ms → loopOk γ st (f0 - 1) → logShapeM E.lm ms →
+  ms ≠ [] → entriesFrom f0 ms → loopOk γ st (f0 - 1) →
+  uint.Z (f0 - 1) ≤ uint.Z (ciEff γ st.k) → logShapeM E.lm ms →
   logPutsOk ms →
   dvOk ρ.raft γr.kv.c0 dv (ciEff γ st.k) (g + 1) ms →
   -- (keepfix (c) step 1) the apply thread's mirror of the raft term field (given back), not 0: the batch
