@@ -68,14 +68,14 @@ theorem snap_applyKV {γL : GName} (s : Loc) (γ : ApplyNames) (ci : Loc) (E : a
       dghostVar E.γbe (DFrac.own (1 : Qp).half.half) (bkKey d') ∗
       srvBeRO d' ∗ backend.bkRPool d'.γB d'.P d'.be ∗ apply.bkRT d' ∗ dghostVar E.γlv (DFrac.own 1) false ∗
       revAuth E x.log ∗
-      kvAuthM s (snapE E (snapγ γ π0 d'.γB) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB P) ci d' g d'.γB al ast lp cl d'.be γL) (interface.mkOk apply.uberApplier.ty.PointerType #up' : GoInterface) st ∗
+      kvAuthM s (snapE E (snapγ γ π0 d'.γB) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB P) ci d' g d'.γB al ast lp cl d'.be γL) (srvApi.srvChan γA lw) (interface.mkOk apply.uberApplier.ty.PointerType #up' : GoInterface) st ∗
       srvWAddr s ↦□ w0 ∗
       waitOk w0 RD0 (fun ot id => waitRegdOpt ρ.wait id ot) (fun ot id => waitGoneOpt ρ.wait id ot) ∗
       RD0 ⊢
     |={⊤}=> ∃ x' : apply.ApplyKV,
       ⌜x'.log = kvModel γr.kv A' ∧ x'.chain = apply.alarmChain E.authOn false false ∧
         x'.crev = crevOf γr.kv A'⌝ ∗
-      srvApplyKVM s (snapE E (snapγ γ π0 d'.γB) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB P) ci d' g d'.γB al ast lp cl d'.be γL) ρ.wait x' st := by
+      srvApplyKVM s (snapE E (snapγ γ π0 d'.γB) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB P) ci d' g d'.γB al ast lp cl d'.be γL) ρ.wait γA lw x' st := by
   iintro ⟨#Hub, Huo, Hua, HwSt, HcrO, HWtn, HmO, HmB, HtkL, #HshL, HrQL, #Hhk, Hlo, Hlr, Hrv, HLt, Hrdat, HRD, Hbe, Hγbe, #Hro,
     Hpl, Hrt, Hlv, Hra, Hauar, #Hw, #Hwok, HRD0⟩
   ihave #Hlk := leasesKnown_of_items (GF := GF) L _ hnl
@@ -166,6 +166,7 @@ theorem kvAuthM_snap {γL : GName} (s : Loc) (γ : ApplyNames) (ci : Loc) (E : a
       srvAuthStoreAddr s ↦□ auth.authIface ast ∗ srvLessorAddr s ↦□ lease.lessorIface lp ∗
       snapAuthRowM E.authMode s E (srvApi.srvChan γA lw) ua ast γr A' d' (batchLockInv (snapγ γ π0 d'.γB) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB P)) g ⊢
     kvAuthM s (snapE E (snapγ γ π0 d'.γB) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB P) ci d' g d'.γB al ast lp cl d'.be γL)
+      (srvApi.srvChan γA lw)
       (interface.mkOk apply.uberApplier.ty.PointerType #up' : GoInterface)
       (kvAuth γr.kv A') := by
   iintro ⟨#Hub, #Hauf, #Hlef, Hrow⟩

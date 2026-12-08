@@ -205,7 +205,8 @@ theorem EtcdServer.snapshot.wp_proof
       -- `verifyConsistentIndexIsLatest(snap, s.consistIndex.ConsistentIndex())`
       wp_bind (App (Val (ci @!! go.GoType.PointerType consistentIndex.ty @!! go!"ConsistentIndex"))
         (Val #()))
-      iapply (wp_ci_get (Rw := TRow.triv) hCI _ γ ci b rt st Hloop.1) $$ [Hst Hbe Hrtm]
+      iapply (wp_ci_get (Rw := TRow.triv) hCI _ γ ci b rt st Hloop.1 (srvLink γr.raft.raft ρ.lw)
+        (lkMoveK_srvLink γ γr.raft.raft ρ.lw)) $$ [Hst Hbe Hrtm]
       · iframe #; iframe Hst Hbe Hrtm
         iapply ciLoadSup_get; iexact Hsup
       iintro ⟨Hst, Hbe, Hrtm⟩
@@ -347,7 +348,8 @@ theorem EtcdServer.snapshot.wp_proof
       -- `verifyConsistentIndexIsLatest(snap, s.consistIndex.ConsistentIndex())`
       wp_bind (App (Val (ci @!! go.GoType.PointerType consistentIndex.ty @!! go!"ConsistentIndex"))
         (Val #()))
-      iapply (wp_ci_get (Rw := TRow.triv) hCI _ γ ci b rt st Hloop.1) $$ [Hst Hbe Hrtm]
+      iapply (wp_ci_get (Rw := TRow.triv) hCI _ γ ci b rt st Hloop.1 (srvLink γr.raft.raft ρ.lw)
+        (lkMoveK_srvLink γ γr.raft.raft ρ.lw)) $$ [Hst Hbe Hrtm]
       · iframe #; iframe Hst Hbe Hrtm
         iapply ciLoadSup_get; iexact Hsup
       iintro ⟨Hst, Hbe, Hrtm⟩

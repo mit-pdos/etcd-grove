@@ -449,7 +449,7 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   ihave %hon : ⌜C.E.authMode.isOn = true⌝ $$ [Hsrv0]
   · iunfold isServerC at Hsrv0
     icases Hsrv0 with ⟨-, -, -, -, -, -, -, %h⟩
-    ipureintro; exact h
+    ipureintro; exact h.2
   cases K with
   | off =>
     exfalso
@@ -471,7 +471,7 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   ihave #HsrvI := (isServerM_C (AuthC.on γa) C.s B.γ C.ci B.TM B.E C.ρ C.γr).2 $$ Hsrv
   ihave #Hsrv' := Hsrv
   iunfold isServerC at Hsrv'
-  icases Hsrv' with ⟨%hρ, #HCI, ⟨%vf, #Hf⟩, -⟩
+  icases Hsrv' with ⟨%hρ, #HCI, -, ⟨%vf, #Hf⟩, -⟩
   have hau : C.γr.kv.au = false := by rw [← hρ]; exact hoff
   -- (R2d'a swap batch 4) the ghost log `G` (`ghostOf rp A`, the ghost index `ai` at it): inside the
   -- window the backend's `A₀` (both committed, of one length), past it Go's; the rest buckets at an
@@ -511,7 +511,7 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   -- the store invariant, the raft log's, the KV's and the auth store's tie (`srvKVInvs`')
   ihave #HsrvI' := HsrvI
   iunfold isServerM at HsrvI'
-  icases HsrvI' with ⟨-, -, -, Hat, -, -⟩
+  icases HsrvI' with ⟨-, -, -, -, Hat, -, -⟩
   iunfold srvAtomicsM at Hat
   icases Hat with ⟨-, -, Hki⟩
   ihave #Hkis := srvKVInvsM_true C.s B.E C.γr $$ Hki
@@ -567,7 +567,7 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   ihave Hws : srvApi.wStQ B.E.γs B.E.stq x.log x.crev $$ [Hws1 Hws2]
   · iunfold srvApi.wStQ; iframe Hws1 Hws2
   iunfold srvBeOwn at Hbo
-  icases Hbo with ⟨%d3, %hd3, Hbe, Hg, -, HbPl, Hrt, Hlv, #Hsh, HrQ⟩
+  icases Hbo with ⟨%d3, %hd3, Hbe, Hg, -, HbPl, Hrt, Hlv, #Hsh, HrQ, -, -⟩
   have hd3' : d3 = d := srvBkTie_inj d3 d (hd3.symm.trans hBT)
   subst d3
   -- (B3, d6 §13.12.1) the stop takes the whole share: the share invariant's half, lent for good
@@ -660,7 +660,7 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   icases HCI with ⟨-, #Hci, #Hinv, -⟩
   ihave #Hreq := commitReq_freeze (Rw := TRow.triv) hOn hSave hPut hUR hID hName hSafe C.γr.raft.raft.cl B.γ C.ci
     d.γB d.P
-    (mvcc.api.mvccW d.gx) d.be bh lgh hcK hhP st hp.1.1
+    (mvcc.api.mvccW d.gx) d.be bh lgh hcK hhP st hp.1.1 (srvLink C.γr.raft.raft C.ρ.lw)
     $$ [Hspkg Hbpkg Hschpkg Hcipkg Hbhk Hnh HB Hci Htp Hinv]
   · iframe #
   -- the KV at the store's handle
