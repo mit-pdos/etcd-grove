@@ -1,8 +1,11 @@
 # `sort.Sort` with a clock-reading `Less`: what `Promote` needs, and the plan to prove it (#90)
 
-For Upamanyu's approval (coordinator-E, #90 7507124252, 2026-12-08). There is no axiom: the property is to be
-proved over the translation of Go's `sort.Sort` (pdqsort), as the one generalized `sort.Sort` spec. Until it is,
-the lease proof's pile-up floor rests on a named open hypothesis in its `Link`, never an axiom or a `sorry`.
+Written for Upamanyu (coordinator-E, #90 7507124252, 2026-12-08; no approval needed, #90 7507606374). There is
+no axiom: the property is to be proved over the translation of Go's `sort.Sort` (pdqsort), as the one generalized
+`sort.Sort` spec. Until it is, the lease proof's pile-up floor rests, on the lease branches, on a named open
+hypothesis in its `Link`, never an axiom or a `sorry`. Whether the lease results ever *land* in that conditional
+form is Upamanyu's decision, taken only once everything but the sort proof is done (#90 7507205933); until then no
+land request uses it.
 Code citations are to the etcd fork `upamanyus/etcd` at `84bbc6b` (`server/lease/`); upstream's `Promote`
 (`lessor.go:480-531` at `ea8b59433`) has the same code.
 
@@ -241,4 +244,5 @@ evidence's instrumented copy (`pdqcopy_test.go`), aimed at the failing case. If 
 the floor's inequality (§1) is not proved, the nonissue flips to `blocks-proof: yes`, and it becomes an
 `issues/` question about upstream's `Promote`: whether a misorder larger than `T1 − T0` brings a lease's
 expiry below `s + D + TTL` on real Go (a Go test at upstream `ea8b59433`), for Upamanyu to report. Until
-either outcome, the lease results stay conditional on the named open hypothesis.
+either outcome, the lease results stay conditional on the named open hypothesis on the lease branches; landing
+them in that form is Upamanyu's decision (#90 7507205933).
