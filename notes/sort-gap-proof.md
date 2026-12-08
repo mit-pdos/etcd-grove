@@ -104,15 +104,18 @@ proof lands; `Spec/sort/` unchanged):
 ## Done: the whole proof (2026-12-08)
 
 Design approved by coordinator-E (2026-12-08). `sort.«Sort».wp_gapLess : sort.«Sort».gapLessSpec`
-(`Proof/sort/SortGapLessLinked.lean`) is proved; its axioms are Lean's three (`propext`,
+(`Proof/sort/SortAnyLessLinked.lean`; restated in `Proof/sort/Results.lean`, collection
+`etc/tcb-collections/sort-gap.txt`) is proved; its axioms are Lean's three (`propext`,
 `Classical.choice`, `Quot.sound`).
 
-- **The spec**: `Spec/sort/SortGapLess.lean`, `notes/sort-gapless.md` §3's text (`sort.GapLess`,
-  `sorterGapSpec`, `sortGapStart`, `sortGapOut`, `gapLessSpecAt`, `gapLessSpec`) with
-  `anyLessSpec_eq_none` by `rfl`. A file of its own beside `SortAnyLess.lean` (which is unchanged),
-  so `anyLessSpec`'s callers neither change nor rebuild; it imports the pure `NearOrder.lean` for
-  `sortGap.nearSorted`. `sorterGapSpec x R (some g)` is `sorterGap x R g.clk g.key` by `rfl`.
-- **The proofs**: `Proof/sort/SortGapLess.lean` (`none`: `anyLessSpec`; `some g`: `pdqsort` from
+- **The spec, one, in place** (coordinator-E, #90 7506927603 point 1): `Spec/sort/SortAnyLess.lean`
+  holds `notes/sort-gapless.md` §3's text (`sort.GapLess`, `sorterGapSpec`, `sortGapStart`,
+  `sortGapOut`, `gapLessSpecAt`, `gapLessSpec`), and `anyLessSpec` is *defined* as its `none`
+  instance (`∀ E x R l, gapLessSpecAt E x R l none`). One linked statement: `wp_anyLess` is
+  `wp_gapLess … none`. It imports the pure `NearOrder.lean` for `sortGap.nearSorted`.
+  `sorterGapSpec x R (some g)` is `sorterGap x R g.clk g.key` by `rfl`. The callers of
+  `anyLessSpec` (lessor's `Leases`/`Promote`, bbolt's `Tx.write`) build unchanged.
+- **The proofs**: `Proof/sort/SortGapLess.lean` (`none`: `wp_proofAnyLess`; `some g`: `pdqsort` from
   `undoneW [(0, n)]`, `nearW_undone_whole`, to `undoneW []`, `nearSorted_of_undone_nil`),
   `pdqsortGap.lean` (the loop's invariant: `[a, b)` one unsorted range, `U` the others,
   `UDisjoint U ∧ USep a b U`; per step `pdq_range`, `pdq_done`, `pdq_split`, `nearW_undone_peq`,
@@ -128,14 +131,11 @@ Design approved by coordinator-E (2026-12-08). `sort.«Sort».wp_gapLess : sort.
 
 ## Next
 
-- Callers can move from `sort.«Sort».wp_anyLess` to `wp_gapLess` (at `none` it is the same
-  triple); the lease's `leasesByExpiry` at `some g` for the pile-up floor.
-- Not done: an `etc/tcb-collections` file for `wp_gapLess`, and a `Results.lean` for the sort
-  package (today's result sits in `SortGapLessLinked.lean`).
+- The lease's `leasesByExpiry` can use `wp_gapLess` at `some g` for the pile-up floor.
 
 ## Handoff
 
-Build: `vmlake build Proof.sort.SortGapLessLinked` (everything above; green at the last commit). Pure
+Build: `vmlake build Proof.sort.Results` (everything above; green at the last commit). Pure
 files check standalone (`lean Proof/sort/NearOrder.lean`); the Iris ones with `etc/lean-check.py`
 after a VM build of their imports (PATH needs `~/.elan/bin`). Notes from the proofs:
 in a `macro`, `$$ [$Hs …]` is an antiquotation: frame `Hs` in the side goal (`· iframe; iexact Hs`);

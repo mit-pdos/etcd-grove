@@ -1,0 +1,10 @@
+# #90: `sort.Sort`'s one spec, `sort.«Sort».gapLessSpec` (Spec/sort/SortAnyLess.lean): a permutation
+# for any `Less` (`none`), and near-sorted within `T1 − T0` under a clock-reading `Less` (`some g`);
+# the near-order proof is notes/sort-gap-proof.md. "Proved without assumptions" is this baseline
+# empty: no axiom, `sorry` or opaque of this repository under the result.
+#
+#   etc/tcb-report.py --collection etc/tcb-collections/sort-gap.txt [--check [--update]]
+#
+# `roots PATTERN`: regular expressions selecting roots (etc/tcb-report.py --help);
+# `axiom X`/`sorry X`/`opaque X`: the baseline, written by --check --update.
+roots ^Proof/sort/Results\.lean$
