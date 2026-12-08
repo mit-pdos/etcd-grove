@@ -199,7 +199,7 @@ One entry per defect, newest first, in this format:
   slot's law must accept).
 - **Evidence:** the H7 n2os helper's step-0 check (no Lean edited; branch `nomode-n3-h7-n2os/2026-12-08` at
   `2b75e70e3f`).
-- **Decision:** pending (coordinator-E; etcd-grove-03 for the slot row; T3 is frozen, so a `dataHalfK` change needs
+- **Decision:** B2: `bootstrap` merges the pair claims back to `(j, .except [])` before returning (a ghost step on name claims, no physical change), so T3's `dataHalfK` and the three hashes stay as reviewed; the claim law the merge uses is named in the B2 entry (a vocabulary lemma if `NamesGhost` lacks it, never an axiom). B1 only if etcd-grove-03 says the pairs must outlive `bootstrap`; the Lean changing `dataKeepF`/`dataSubClaims` waits for etcd-grove-03's answer on #84 (coordinator-E #84 7506347044 B).
   coordinator-E's explicit OK).
 
 ## 2026-12-08: hNS H7 N1 rev. 7: option 1's error arms: three callee error arms carry no `¬FsNoErr` witness (proposed, found at the proof; awaiting coordinator-E's OK)
@@ -222,7 +222,7 @@ One entry per defect, newest first, in this format:
   own helper; (b) a weaker disjunct (`¬FsNoErr ∨ err is an I/O error`), which theorem A cannot refute unless I/O
   errors are tied to `FsNoErr`: (a) in disguise; (c) prove now only the pin variant and the pure core (`TailZeros`,
   `lay.first = 0`, the decode lemma to `io.EOF`), the error arms later, leaving N1 (and so `hBK`) open.
-- **Decision:** pending.
+- **Decision:** (a), in place, one ledger entry per callee spec (N1-b to N1-e); a callee that is a trust-boundary axiom stops first for coordinator-E's `axiom` review (its before/after posted), the proved ones need none; (c)'s pieces continue first (coordinator-E #84 7506347044 A).
 
 ## 2026-12-08: hNS H7 N5: `bootstrapNewClusterNoWAL.spec`/`bootstrapCluster.spec` take `transport.peerRtOk prt ∗ bootNetOk H cfg U` in place of `http.roundTripperOk H prt`; `isMemberBootstrapped.spec` deleted, `specNet` the one spec (decided, coordinator-E #84 7505824086 item 4)
 
@@ -241,7 +241,7 @@ One entry per defect, newest first, in this format:
   deleted, `specNet` renamed `spec`. The plain `bootstrap.wp_proof` needs `bootNetOk` from `bootstrap.spec`: option (A)
   or (B) of §4, decided with this entry. Open for the composition: `http.urlHostOk` of the peers' hosts (not in
   `bootstrap.firstK.law`'s premises).
-- **Decision.** (i) option (A): `bootstrap.spec`'s pre gains `∃ H, bootNetOk H cfg U`, supplied at `etcdstart/BootBridge.lean:183,221`; if a `bootstrap.*` axiom's text changes (a weakening), its moved hashes go in the land request for coordinator-E's delta check; if it reaches a `TopLevelRobustness` statement, stop. (ii) `http.urlHostOk`'s source: proposed separately (a proved spec of the Go that parses or validates the URL first, else an initial-state fact of the configuration, never a top-level premise), with what the trusted opaque (`Proof/net/http/Boundary.lean:409`) means in Go, sent before it is built on. The false `isMemberBootstrapped.spec` is retired first among N5's steps (STATUS line until then). Coordinator-E #84 7505824086, item 4.
+- **Decision.** (i) option (A): `bootstrap.spec`'s pre gains `∃ H, bootNetOk H cfg U`, supplied at `etcdstart/BootBridge.lean:183,221`; if a `bootstrap.*` axiom's text changes (a weakening), its moved hashes go in the land request for coordinator-E's delta check; if it reaches a `TopLevelRobustness` statement, stop. (ii) `http.urlHostOk`'s source: proposed separately (a proved spec of the Go that parses or validates the URL first, else an initial-state fact of the configuration, never a top-level premise), with what the trusted opaque (`Proof/net/http/Boundary.lean:409`) means in Go, sent before it is built on. The false `isMemberBootstrapped.spec` is retired first among N5's steps (STATUS line until then). Coordinator-E #84 7505824086, item 4. (ii) decided: preference 1, `urlHostOk` a definition (a host grammar `url.Parse` keeps unchanged, at least `plainHostPort`), `addrOk → urlHostOk` proved; before the Lean that depends on it, a Go example in the `net/http` model's semantics examples measured on go1.27.3 (IPv6 brackets, ports 0 and 65535, empty host) and the before/after with moved hashes of every axiom mentioning `urlHostOk`, for coordinator-E's `axiom` review; preference 2 only if the grammar cannot be made exact (#84 7506347044 C).
 
 ## 2026-12-08: hNS H7 N4: the crash-mode backend open names or creates its file: `BModeF`, `newFileM`/`New`/`OpenBackend` at the open's inode (decided in part, coordinator-E #84 7505824086)
 - **Spec.** `backend.New.spec`, `backend.newBackend.spec`, `storage.OpenBackend.spec`, and their vocabulary
