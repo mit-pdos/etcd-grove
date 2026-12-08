@@ -8,6 +8,104 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-08: hNS H7 (d) + F1: theorem A's `hNSF` changes through `NewServer.spec`'s `srvMemberDir`: T4, N2 B2, and the WAL row's lent arm (decided, coordinator-E #84 7533402654, etcd-grove-03 #84 7533420741)
+
+- **Specs/defs.** `NewServer.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/NewServer.lean:617`, `"Hdir" ∷ srvMemberDir …`),
+  through `srvMemberDir`'s `(gen, fresh)` case (`MemberDir.lean:158-171`) and `srvKeepInv`/`srvKeepAt` (`SrvKeep.lean`).
+  Theorem A (`etcdBootCOff_holds`, `EtcdBootCOff.lean:73`; `clusterStartDCC`, `ClusterStartCC.lean:132`) takes
+  `hNSF : NewServer.arm.law (.gen … kr KbL KbcL) (.fresh ctxs)`, so its statement changes with them.
+- **Defect.** coordinator-E's no-sign-off condition for T4/N2 B2 (#84 7516066221: the key and the rows in no exported
+  statement) was already false at lean: `NewServer.spec`'s pre reaches `srvKeyF`, `SrvKN` and the rows through
+  `srvMemberDir`. So every T4, N2 B2 and F1 text moves theorem A's statement. No statement-preserving route exists:
+  `kr` is fixed in `srvMemberDir` before `srvKeepFirst_alloc`, so `γo` cannot be allocated inside the slot and
+  still be pinned by the key (`notes/n3/h7-stops-2026-12-08.md` (d)).
+- **`hNSF` before** (`srvMemberDir`'s `(gen, fresh)`):
+  `∃ (γd γc γi : GName) (a : WalA GF) (sd : w64 → IProp GF) (x : CrashNames), ⌜kr = srvKeyF ρ γ γc γi a sd x ∧
+  γ.snapLoc id = some γd⌝ ∗ dghostVar γc (own 1) none ∗ dghostVar γi (own 1) false ∗ (areas) ∗ nodeVacantA … ∗
+  srvKeepInv … kr γph γt L ∗ srvKeepPh γph ½ (.first false false false) ∗ nodeBoot … ∗ memStorRegAuth ∅`.
+- **`hNSF` after.** The same, but:
+  1. **`γo` and its `token`:** `∃ (γd γc γi γo : GName) …, ⌜kr = srvKeyF ρ γ γc γi γo a sd x ∧ …⌝ ∗ token γo ∗ …`.
+     `SrvKN` gains the field `γo`, and `srvKeyF` the conjunct pinning it (T4 rev. 2, etcd-grove-03 #84 7515997593).
+  2. **The `srvKeepAt` pin:** `srvKeepAt .first false`'s data row is `∃ γc γo, ⌜∀ k ph, kr ph k → k.γc = γc ∧ k.γo =
+     γo⌝ ∗ dataKeepF h dd blank e γc γo` (03's text).
+  3. **`dbOpenF`:** `dataDbRow e ms n blank γc γo`'s `(false, some (_, _, some (js, hs)))` case is `dbKeepF js hs n blank
+     ∨ (⌜blank = false⌝ ∗ dbOpenF js hs n γc γo)` (T4 rev. 2; `srvOpenLeftLaw` concluding `dbLeftK … false`, entry
+     "N4 (c2)" below).
+  4. **`DataSub` as `DirCl`:** the member directory's claims are `DirCl` (`whole h | split x h1 h2`), and the data
+     directory's in `dataKeepF` likewise; `dataHs`, `dataLeftP`, `dataLeftH` and `dataSubClaims` are over `DirCl` (N2 B2,
+     etcd-grove-03 #84 7516156641).
+  5. **(F1) the WAL row's lent arm:** `walNoSaveR h blank e := dirDurable h.r ∗ if e && blank then walNoSaveF1 h blank
+     else (walNoSaveF0 h blank ∨ ∃ γl, walLentF h γl)`, where `walLentF h γl := cinv_own γl ½ ∗ cinv walLentN γl (∃ i o,
+     walDirIsI h.dir i o ∗ ⌜∀ d, o = some d → walNoSaveD d⌝ ∗ (⌜o = none⌝ ∨ walCleanI h.dir i))`. Code holds the other
+     half across `Discard`'s first update and `Create`'s rename (both plain); the lend ends inside a slot open at the
+     next crash-aware step. A crash opens the cinv with the row's half (`memberFirst_walCrash_lent`).
+- **Direction.** Mixed. Pieces 1 and 2 add to `NewServer`'s pre (`hNSF` weaker, theorem A stronger); 3, 4 and 5 add
+  disjuncts (`hNSF` stronger); `dbGoodI`'s narrowing (N4 (d)/(c2)) is stronger. `hNSF` is `NewServer`'s canonical
+  spec, changed in place and discharged where `NewServer` is proved (coordinator-E).
+- **Evidence (the scan, `notes/n3/h7-stops-2026-12-08.md` §5; logs `logs/h7/scan/`).**
+  - No `TopLevelRobustness` statement reaches `SrvKN`, `srvKeyF`, `srvKeepAt`/`srvKeepInv`, `srvMemberDir`, `dataKeepF`,
+    `dataDbRow`, `DataSub`, `dataSubClaims`, `dbGoodI`, `dbLeftK` or `walNoSave*`.
+  - No axiom mentions any of them.
+  - So no axiom fingerprint moves through these names (the replacement condition).
+- **n4b's deviations from the approved T4 text** (etcd-grove-03 #84 7533420741: OK):
+  1. `go.Semantics`/`backend.Assumptions` instance binders at the row's generation `L` (`dbStep_false`,
+     `dataLeft0_crash`).
+  2. `dbStep_false` is an update at ⊤ with `crashed` beside the row and bbolt's crash premise `hA1`, passed through
+     `memberAreas_crashLeft` and `memberFirstCrashF0_law_holds`. **Condition:** `hA1` is discharged inside
+     `EtcdBootCOff`'s proof from the semantics theorem A runs at, not left open. Discharging line: (to be filled in
+     with the line of `EtcdBootCOff.lean` that passes it, `(fun _ _ h => h.1)`, when built).
+  3. The `srvKeepAt` pin (piece 2).
+  4. `srvKeepFirst_alloc` takes `γc`, `γo`; its `hkr` pins them.
+- **Decision.** Accepted as a reviewed change of theorem A's statement through `hNSF` (coordinator-E #84 7533402654
+  (d), (a) F1; etcd-grove-03 #84 7533420741). The no-sign-off condition is withdrawn; the replacement condition is that
+  no axiom fingerprint and no `TopLevelRobustness` statement moves through these names.
+
+## 2026-12-08: hNS H7 N8 rev. 8 (F2): `wal.Discard.spec`'s first update gives `walCleanI dir (ic+1)` (decided, coordinator-E #84 7533402654 (a))
+
+- **Spec.** `wal.Discard.spec` (`Spec/go_etcd_io/etcd/server/v3/storage/wal/Discard.lean:55-79`), `AU₁`.
+- **Defect.** After `AU₁` the WAL at `dir` is at incarnation `ic+1`, unnamed, and nothing gives `walCleanI dir (ic+1)`:
+  the spec gives none, and `walTornAuth_bump` (`Ghost.lean:1927`) takes `dir` out of the clean set. The slot's WAL row
+  (`walNoSaveF0`) and the next generation's `walAreaUnnamedK` (`BootLeft.lean:214`) need it for a present WAL, so a
+  crash between `AU₁` and `AU₂` has no row to land in (`notes/n3/h7-composition-plan.md` §0.1 item 2).
+- **Before.** `AU <{ ∃∃ d, walDiskAtI dir ic d }> @ walAuMask, ∅ <{ walDiskAtI dir (ic+1) {d with named := false}, COMM Q₁ d }>`.
+- **After.** The pre also has `walCleanI dir ic` (persistent), and `AU₁`'s commit gives `walCleanI dir (ic+1)`:
+  `… <{ walDiskAtI dir (ic+1) {d with named := false}, COMM walCleanI dir (ic+1) -∗ Q₁ d }>`. Proved through
+  `walTornAuth_mint` (`Ghost.lean:2128`), as `Create` does (`Inv.lean:1338-1346`).
+- **Strengthens** a proved spec's post (and takes a persistent token callers have: `walNoSaveF0`'s, `Unsaved.spec`'s
+  `cl`). No axiom mentions `Discard.spec` (§5).
+- **Decision.** F2 (coordinator-E #84 7533402654 (a)). Alternative F2' (a `walNoSaveF0` arm without `walCleanI`) not taken.
+
+## 2026-12-08: hNS H7 composition: F3, `[backend.FsNoErrAll]` on `bootstrap.firstK.law`, N7 (decided, coordinator-E #84 7533402654 (a))
+
+- **F3.** `bootstrap` flips the row's `blank` to `false` right after `removeBackendDurably`'s success (its `dbDurOk`
+  first disjunct: `db` durably gone), before `Discard`, not at `Discard`'s `AU₂` as N8 rev. 7 had it. A lemma only
+  (`srvKeepFirst_blankOff`); no definition changes (`dbStOk false none = True`, `DbKeep.lean:48-50`).
+- **`[backend.FsNoErrAll]`.** `bootstrap.firstK.law` (`dist/BootFirstK.lean:46`) takes the class at the slot's
+  extension `X`. It says no file-system step returns an I/O or map/lock error on any inode or path
+  (`InvBbolt.lean:143`). Why: `Unsaved`, `removeBackendDurably` and `Discard` need `FsNoErrOn` of paths `WalA`'s `Sio`
+  does not cover (`r`, the backend path, `member/snap`); `fsNoErrAt_of_all` (`RootClaim.lean:236`) gives it.
+  `hBK` becomes weaker (theorem A stronger). **Condition (coordinator-E):** theorem A's proof discharges it, from
+  `etcdFsNoErr` (`examples/lib/etcdstart/FsExts.lean:162`) / dist's crash context `c.ne`
+  (`CrashImageKRFHolds.lean:474`), and it is not a further open hypothesis. Discharging line: (to be filled in when
+  built). The class is unchanged; it goes on no axiom (33 axioms already mention it, fingerprints unmoved).
+- **N7.** `bootstrappedCluster.Finalize.spec` generalized in place to the backend's tag `tg` (today's callers at
+  `tg := none`), with `bootNewPostIn` (`BootFinalizeR.lean:80`) re-indexed. `newPostKM` unchanged (T3 frozen).
+- **Decision.** As above (coordinator-E #84 7533402654 (a)).
+
+## 2026-12-08: hNS H7 N4 (b1), (c2) and N2-os (e): decisions (coordinator-E #84 7533402654, etcd-grove-03 #84 7533420741)
+
+- **(b1)** "N4 rev. 2 `newFileM`'s closing wand" (n4 branch, `bf8f0ad48b`): accepted. The wand quantifies the post's
+  outcome under `crIno`: `∀ x oc, ⌜crIno b h oc x.2⌝ -∗ Qc x -∗ osCrOutO j N b h qo oc -∗ (match oc with | some (y,_,_)
+  => osCommitted y | none => emp) -∗ Qo (oc, x.2)`. (b2), a change to `bbolt.Open.spec`, not taken.
+- **(c2)** `dbLeftK`'s file case split by `blank`: `dbLeftK i blank := fileInitC i ∨ ∃ D, (fileHoldsMDurC i D ∗ ⌜D =
+  ∅ ∨ D = meta-only⌝) ∨ (⌜blank = true⌝ ∗ fileHoldsMDur i D)`, `dbGoodI` likewise; `dbLeft` unchanged. Why: `Open`'s
+  `openFileC` needs `fileHoldsMDurCI`, and (c1) (the whole case `C`) breaks at `memberBackendF.law`'s prover
+  (`BackendKeep:430`). `srvOpenLeftLaw`/`dbOpenF_crash` conclude `dbLeftK … false` (etcd-grove-03: confirmed).
+  **Condition (etcd-grove-03):** if (c2) makes either law need a new premise (such as `blank = false`), stop before
+  the edit.
+- **(e)** N2-os item 3 rev. 9: `os.MkdirAll.specS` crash-aware at `.only [b]`. Rev. 5's name set `N` **was never
+  proved**; generalize in place if a caller ever needs it. (Entry "N2-os item 3 rev. 9", n2os branch.)
+
 ## 2026-12-08: hNS H7 N1 option 1 built: `wal.Unsaved.spec` takes `cl : Bool` and its token, `Fs.DirFits dir`, and answers `(true, nil)` on a fresh WAL unless the file system failed under `dir` (decided: entries "N1 rev. 6" (#84 7505824086 item 1), "N1 Unsaved bound" (#84 7507725931 item 3), N1-b..e)
 
 - **Spec.** `wal.Unsaved.spec` (`Spec/go_etcd_io/etcd/server/v3/storage/wal/Unsaved.lean`): binder `cl : Bool` after
