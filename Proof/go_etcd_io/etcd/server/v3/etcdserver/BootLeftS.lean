@@ -79,7 +79,7 @@ theorem dbLeftK_left (i : Fs.Ino) (blank : Bool) : dbLeftK (GF := GF) i blank �
   iintro (H | ⟨%D, (⟨H, %hD⟩ | ⟨%hb, H⟩)⟩)
   · iright; ileft; iexact H
   · iright; iright; iexists D
-    ihave H := bbolt.fileHoldsMDurC_dur i D $$ H
+    ihave H := bbolt.fileHoldsMDurC_dur (GF := GF) (hG := hG) i D $$ H
     iframe H; ipureintro; exact Or.inr hD
   · iright; iright; iexists D; iframe H; ipureintro; exact Or.inl hb
 
