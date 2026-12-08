@@ -536,7 +536,7 @@ One entry per defect, newest first, in this format:
 - **Reach:** no axiom file names these; `FirstContractK` is reached by no axiom; the open laws `hBK`, `hNSF` are. To run
   on the build: `etc/tcb-report.py --check` and a `nomention` for `dbOpenF srvOpenLeftLaw bkRecTok dataDbRow dataKeepF
   SrvKN srvKeyF`; confirm `bkRecTok` moves no `bootstrap` hash beyond `notes/n3/h7-moved-axioms.md`'s; rerun after nits.
-- **Decision.** Decided by etcd-grove-03 (the slot's owner), #84 7515997593; coordinator-E's sign-off pending.
+- **Decision.** Decided by etcd-grove-03 (the slot's owner), #84 7515997593. Coordinator-E: no sign-off needed, on the condition that `etc/tcb-report.py --check` and the collections move no axiom fingerprint beyond the approved 37 (`notes/n3/h7-moved-axioms.md`) and that `SrvKN`, `srvKeyF` and `bootstrapContractK` appear in no exported result's statement (#84 7516066221); otherwise stop and send the list for an `axiom` review.
 
 ## 2026-12-08: hNS H7 N4 T4: the first start's `db` row after the open's commit point (`dbOpenF`), the leftover law (O4) (decided in part, coordinator-E #84 7505824086; slot owners)
 - **Spec.** `dataDbRow false` (`SrvKeep.lean:197`); `bootstrapContractK`'s pre (O4).
