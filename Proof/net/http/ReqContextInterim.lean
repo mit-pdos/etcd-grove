@@ -36,7 +36,9 @@ instance srvReqCtxOk_persistent (ctx : GoInterfaceOk) : Persistent (srvReqCtxOk 
   unfold srvReqCtxOk; infer_instance
 
 /-- **`r.Context()` of a request the server handed a handler is a context** (`ReqContext_spec`'s step, its
-post `srvReqCtxOk`). -/
+post `srvReqCtxOk`). Only of a server-handed request: `reqAt` carries `srvHanded r`, which only the serve
+boundary gives a handler (#90 D.1, 2026-12-08); never of a request the program allocated, whose context
+(`Background()`, a `WithContext` argument) the program chose. -/
 def ReqContextCtx_spec : Prop :=
   ∀ (r : Loc) (R : HReq) (rd : GoInterface),
     ⊢ {{ reqAt (GF := GF) r R rd }}
@@ -50,7 +52,8 @@ is set by `conn.readRequest` (`server.go:1089`: `ctx, cancelCtx := context.WithC
 child of the connection's context, itself a cancel child of value contexts over the server's `BaseContext`
 (`context.Background()` by default, `server.go:3427-3440`, `3472`): every one a context of the standard
 library, which Perennial's `context` model covers (`isContext`: `Deadline`, `Done`, `Err`, `Value` at
-`&cancelCtxKey`). -/
+`&cancelCtxKey`). Of a request the program allocated it would not be (a `WithContext` of the program's own
+context), hence `reqAt`'s `srvHanded r` (#90 D.1). -/
 axiom ReqContext_isContext_interim : ReqContextCtx_spec (GF := GF)
 
 end defs

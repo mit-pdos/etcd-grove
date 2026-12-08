@@ -1086,13 +1086,30 @@ def ClientGet_spec (H : HttpNet GF) : Prop :=
 
 /-! ### The server's side -/
 
+/-- `srvHanded`'s fact, raw (opaque). -/
+opaque srvHandedRaw (r : Loc) : IProp GF
+
+/-- **The request at `r` is one net/http's server handed a handler** (persistent; trusted, opaque, no law;
+#90 D.1, 2026-12-08, `notes/specs-only/ledger.md`): made only by the serve boundary, `reqAt`'s last
+conjunct, which only a handler's invocation is given (`handlerOk`, `handlerFor`: `Serve_ok`,
+`mux_handlerOk_ok`); no spec gives it of a request the program allocates (`NewRequest`, a struct
+literal, `WithContext`, `Clone`). It is what makes the axioms on a server request's own state
+(`ReqContext_ok`, `ReqContext_isContext_interim`: its context is the server's, `server.go:1089`) false
+of no request the program could build. -/
+def srvHanded (r : Loc) : IProp GF := iprop(□ srvHandedRaw r)
+
+instance srvHanded_persistent (r : Loc) : Persistent (srvHanded (GF := GF) r) := by
+  unfold srvHanded; infer_instance
+
 /-- **A received request** at `r` (persistent field facts): its `Method`, `URL` (a `*url.URL` whose
 `Path` is `R.path`), `Header` (`hdrAt` of headers that are `R.hdr`'s at every key but the ones Go's
 client sets itself, values trimmed: `reqHdrView`; http-boundary-fix, independent review,
 2026-11-14: until then `R.hdr` itself, false of `Accept-Encoding`, `User-Agent`, `Content-Length`
 and of padded values, `examples/premisefix/httpreqhdr`), `RemoteAddr` (some ASCII string: the server
 writes the peer's `ip:port`) and `Body` (the reader `rd`, never `nil`: the server sets `NoBody`
-for an empty one). -/
+for an empty one). (#90 D.1, 2026-12-08) And handed to a handler by the server (`srvHanded r`), so that
+no program can build it for a request of its own (until then it was field facts only, which a request the
+program allocates could give). -/
 def reqAt (r : Loc) (R : HReq) (rd : GoInterface) : IProp GF :=
   iprop(reqF go!"Method" r ↦□ R.meth ∗
     (∃ u : Loc, reqF go!"URL" r ↦□ u ∗
@@ -1100,7 +1117,7 @@ def reqAt (r : Loc) (R : HReq) (rd : GoInterface) : IProp GF :=
     (∃ (hm : Loc) (hs : List (GoString × GoString)), reqF go!"Header" r ↦□ hm ∗ hdrAt hm hs ∗
       ⌜reqHdrView R.hdr hs⌝) ∗
     (∃ ra : GoString, reqF go!"RemoteAddr" r ↦□ ra ∗ ⌜asciiStr ra⌝) ∗
-    reqF go!"Body" r ↦□ rd ∗ ⌜rd ≠ GoInterface.nil⌝)
+    reqF go!"Body" r ↦□ rd ∗ ⌜rd ≠ GoInterface.nil⌝ ∗ srvHanded r)
 
 instance reqAt_persistent (r : Loc) (R : HReq) (rd : GoInterface) :
     Persistent (reqAt (GF := GF) r R rd) := by
