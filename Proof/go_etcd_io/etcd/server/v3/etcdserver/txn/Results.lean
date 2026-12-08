@@ -15,7 +15,8 @@ transaction finds; the sole writer's resources over mvcc's internals (`soleWrite
 `deleteRange_soleWriter`, `range_soleWriter`, `count_result`). `txn_readonly_no_revision` and
 `txn_check_error_no_write` are now part of `Txn.specSole` itself (`txnReadonly t = true →
 txnChs log t = []`; the error disjunct gives `Pre` and the caller's `Qr` back, nothing committed).
-The post-lock hook is the API's critical-section contract `txn.csA P f Pre Q Post` with the store's
+The post-lock hook is the API's critical-section contract `txn.csA P f Pre Q` (its `Q` given to the commit,
+`txnBeginAU … P Q`: (S), 2026-12-08) with the store's
 backend at the hook `f` (`txn.kvBackend γ q B P f`).
 -/
 module
@@ -202,10 +203,10 @@ the nested verdicts are stable (`OpsStable`): one of `checkTxn`'s errors, nothin
 changes `txnChs log t` committed, whose state is `runTxn`'s, the response that of `runTxn`'s
 verdict and results, its header revision `writeRev log (txnChs log t)`, nothing for a read-only
 request. Under the critical-section contract: `Pre` and the read update's `Qr` back on an error or
-a read-only request, else `Post` and the write updates' `Qw`. -/
+a read-only request, else the write updates' `Qw`. -/
 theorem txn_runTxn [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (lg rt : Loc)
     (shared : Bool) (kv le : GoInterface) (skip : Bool) (γ : MvccName) (log : mvcc.Log)
-    (t : TxnModel) (q : Qp) (B : MvccStorage) (P Pre Q Post : IProp GF) (f : GoFunc)
+    (t : TxnModel) (q : Qp) (B : MvccStorage) (P Pre Q : IProp GF) (f : GoFunc)
     (L : List w64) (ot : Option Loc) (te : Bool) (Qr Qw : MvccState → IProp GF)
     (hst : OpsStable (mvcc.stateAfter log) (W64 (log.length : Int)) (mvcc.stateAfter log)
       (t.branch (txnOk (mvcc.stateAfter log) t))) :
@@ -216,12 +217,12 @@ theorem txn_runTxn [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (ctx :
         zapLoggerOrNil lg ∗ leasesKnown L (mvcc.stateAfter log) ∗
         lease.lessorUser (mvccLeases γ) L (mvcc.leaseItemsOf (mvcc.stateAfter log)) ∗
         ⌜TxnPreA log t ∧ t.putsLe etcdKeyMax⌝ ∗
-        csA P f Pre Q Post ∗
+        csA P f Pre Q ∗
         readAU γ (fun σ => iprop(⌜σ.log = log⌝ ∗ Qr σ)) ∗
         (if txnReadonly t then iprop(True)
          else iprop(∀ σ : MvccState,
            ⌜PathsIgnOk (mvcc.stateAfter log) (t.branch (txnOk (mvcc.stateAfter log) t))⌝ -∗
-           Qr σ -∗ txnBeginAU γ log t Qw)) }}
+           Qr σ -∗ txnBeginAU γ log t P Q Qw)) }}
       (App (App (App (App (App (App (App (Val (@! txn.Txn)) (Val #(GoInterface.ok ctx)))
         (Val #lg)) (Val #rt)) (Val #shared)) (Val #kv)) (Val #le)) (Val #skip))
     {{ (resp trace : Loc) (err : GoInterface), RET (PairV (PairV #resp #trace) #err);
@@ -240,12 +241,12 @@ theorem txn_runTxn [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (ctx :
           lease.lessorUser (mvccLeases γ) L
             (mvcc.leaseItemsOf (runTxn (W64 (log.length : Int)) (mvcc.stateAfter log) t).2.1) ∗
           (if txnReadonly t then iprop(Pre ∗ Qr σr)
-           else iprop(Post ∗ ∃ σw : MvccState, ⌜σw.log = log⌝ ∗ Qw σw)))) }} := by
+           else iprop(∃ σw : MvccState, ⌜σw.log = log⌝ ∗ Qw σw)))) }} := by
   wp_start_folded as ⟨H1, H2, H3, H4, H5, H6, H7, H8, H9, H10, H11, H12, H13, H14, H15, H16⟩
   ihave H16 := wand_weaken_told (txnReadonly t) _
     (PathsLeaseOk (mvcc.stateAfter log) L (t.branch (txnOk (mvcc.stateAfter log) t)))
-    (fun σ => iprop(Qr σ -∗ txnBeginAU γ log t Qw)) $$ H16
-  iapply (wp_Txn.1 ctx cd lg rt shared kv le skip γ log t q B P Pre Q Post f L ot te Qr Qw none)
+    (fun σ => iprop(Qr σ -∗ txnBeginAU γ log t P Q Qw)) $$ H16
+  iapply (wp_Txn.1 ctx cd lg rt shared kv le skip γ log t q B P Pre Q f L ot te Qr Qw none)
     $$ [H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H13 H14 H15 H16]
   · iframe Hpkg H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H13 H14 H15 H16
   inext

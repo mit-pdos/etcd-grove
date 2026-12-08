@@ -272,16 +272,15 @@ theorem mvcc.storeTxnWrite.End.spec_R (h : mvcc.storeTxnWrite.End.spec (GF := GF
   icases (mvcc.hookIs_split γ P f).1 $$ Hhk with ⟨#Hhk, Hfrag⟩
   iunfold mvcc.hookOk at Hhk
   icases Hhk with ⟨#HhP, -⟩
-  iapply (h trace tw s γ ilog pend chs ps sealed P crev iprop(True) false Y G R iprop(True)) $$ %Φ
+  iapply (h trace tw s γ ilog pend chs ps sealed P crev iprop(True) false Y G R R) $$ %Φ
     [Htw HP Hok Hq HG Hcb]
   · iframe Hpkg Htw HhP Hok Hq HG HFG Hcb
-    -- ((O5)) the trivial update
+    -- ((O5), (S)) the update that gives the step's `R` back
+    iintro HR
     imodintro
-    isplitl [HP]
-    · iexact HP
-    · itrivial
+    iframe HP HR
   inext
-  iintro ⟨Hr, -, Hc, Hq, HG, HR, -⟩
+  iintro ⟨Hr, -, Hc, Hq, HG, HR⟩
   iapply HΦ
   iframe Hc Hq Hfrag HG HR
   iapply mvcc.storeReader_of $$ Hr
@@ -329,8 +328,8 @@ theorem mvcc.metricsTxnWrite.End.spec_R
   intro trace mw s γ kind crev Y G R
   iintro %Φ ⟨#Hpkg, Htx, Hpre, Hx⟩ HΦ
   -- (M4, track B) the internal `End` takes the invariant's name alone; the fragment kept here
-  icases mvcc.txnEndPre_H γ kind $$ Hpre with ⟨Hpre, Hfrag⟩
-  iapply (h trace mw s γ kind crev iprop(True) Y G R _ iprop(True)) $$ %Φ [Htx Hpre Hx]
+  icases mvcc.txnEndPre_H γ kind R $$ Hpre with ⟨Hpre, Hfrag⟩
+  iapply (h trace mw s γ kind crev iprop(True) Y G R _ R) $$ %Φ [Htx Hpre Hx]
   · iframe Hpkg Htx Hpre Hx
   inext
   iintro ⟨Hr, -, Hpost, Htrc, Hxp⟩

@@ -969,8 +969,13 @@ the epoch's batch-lock invariant `E.Pk B` that one, which the window's commit re
 observation name); (2026-11-29, the meta-read fix) the protocol's physical names carry `B`'s
 open token's names, so that `B`'s `Close` takes the meta reader's open share back
 (`applyMeta_share`). Made where the backend is:
-`NewServer` (`bootOk`'s), `applySnapshot` (`OpenSnapshotBackend`'s). -/
-def srvBeHooked (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (E : apply.AEnv GF) : IProp GF :=
+`NewServer` (`bootOk`'s), `applySnapshot` (`OpenSnapshotBackend`'s). (d6 (C), 2026-12-08; coordinator-E #84
+7518699000) And the handle that turns the backend's sync output into the caller's `Pf` (`bSynced B.γB D -∗ ▷ Pf D`): the
+lease's step 4 instantiates `Pf D := monoNatLbOwn pf_m (idx D)` (the persisted-index floor, `notes/lease-stage-b.md`),
+from the crash mode's output (`KeepB`'s `srvOutK`, `srvRecMode`'s) in the crash arms and from a plain-mode invariant
+in the plain ones; every server today states it at the default `True`. -/
+def srvBeHooked (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (E : apply.AEnv GF)
+    (Pf : backend.Data → IProp GF := fun _ => iprop(True)) : IProp GF :=
   iprop(∃ (B : mvcc.KBReal) (bh lgh : Loc) (gx : GName),
     ⌜E.BkTie = srvBkTie B ∧ ciKeys B.P ∧ storage.hooksParams B.P ∧
       E.Pk B = batchLockInv γ (metaTMR cl γ.ph B.γB B.P) ∧
@@ -984,16 +989,19 @@ def srvBeHooked (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (E : apply
       ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.cindex.consistentIndex.ty, #ci⟩
       lgh ∗
     backend.hooksAt B.be (storage.hooksIface bh) ∗
-    backend.isBackend B.γB B.P (mvccW gx) (batchLockInv γ (metaTMR cl γ.ph B.γB B.P)) B.be)
+    backend.isBackend B.γB B.P (mvccW gx) (batchLockInv γ (metaTMR cl γ.ph B.γB B.P)) B.be ∗
+    □ (∀ D : backend.Data, backend.bSynced B.γB D -∗ ▷ Pf D))
 
-instance srvBeHooked_persistent (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (E : apply.AEnv GF) :
-    Persistent (srvBeHooked (GF := GF) s γ ci cl E) := by
+instance srvBeHooked_persistent (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (E : apply.AEnv GF)
+    (Pf : backend.Data → IProp GF) :
+    Persistent (srvBeHooked (GF := GF) s γ ci cl E Pf) := by
   unfold srvBeHooked; infer_instance
 
 /-- **The current backend's open-token names are the protocol's** (2026-11-29, the meta-read fix):
 what a `Close` of the backend needs to take the meta reader's share back (`applyMeta_share`). -/
-theorem srvBeHooked_names (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (E : apply.AEnv GF) :
-    srvBeHooked (GF := GF) s γ ci cl E ⊢ ∃ B : mvcc.KBReal,
+theorem srvBeHooked_names (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (E : apply.AEnv GF)
+    (Pf : backend.Data → IProp GF := fun _ => iprop(True)) :
+    srvBeHooked (GF := GF) s γ ci cl E Pf ⊢ ∃ B : mvcc.KBReal,
       ⌜E.BkTie = srvBkTie B ∧ γ.ph.bopn = B.γB.opn ∧ γ.ph.bcls = B.γB.cls⌝ := by
   iintro #H
   iunfold srvBeHooked at H
@@ -1022,7 +1030,8 @@ rest buckets' resource is the backend's tracked buckets and `s.cluster`'s in-mem
 `applySnapshot` rebuilds, is no longer here, read-only for good: it is the apply thread's,
 `srvApplyKV`.) -/
 def srvFieldsAt (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM : MetaCI → IProp GF)
-    (E : apply.AEnv GF) (ρ : ReqNames) (v : SrvFields) : IProp GF :=
+    (E : apply.AEnv GF) (ρ : ReqNames) (v : SrvFields) (Pf : backend.Data → IProp GF := fun _ => iprop(True)) :
+    IProp GF :=
   iprop(srvLgAddr s ↦□ v.lg ∗ zapLoggerOk v.lg ∗
       srvWAddr s ↦□ v.w ∗ waitInv v.w ρ E ∗
       ⌜E.Pk = (fun _ => batchLockInv γ TM) ∧ v.hook = #E.f ∧ E.f ≠ func.nil⌝ ∗ ⌜srvEnvOk s γ ci E v.cluster⌝ ∗
@@ -1034,13 +1043,13 @@ def srvFieldsAt (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM : Meta
       srvLgMuAddr s ↦□ v.lgMu ∗ srvMemberIDAddr s ↦□ v.memberID ∗ srvLeadInv s ∗
       cfgElectionTicksAddr (srvCfgAddr s) ↦□ v.electionTicks ∗
       cfgTickMsAddr (srvCfgAddr s) ↦□ v.tickMs ∗
-      isNotifier v.firstCommit ∗ isAlarmStore v.alarmStore ∗ srvBeHooked s γ ci cl E ∗
+      isNotifier v.firstCommit ∗ isAlarmStore v.alarmStore ∗ srvBeHooked s γ ci cl E Pf ∗
       -- (lease timing S5 stage B, 2026-12-06) the claim fields (`InvLeasePrimary.lean`)
       srvLeaseClaimInv s E.γcl)
 
 instance srvFieldsAt_persistent (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM : MetaCI → IProp GF)
-    (E : apply.AEnv GF) (ρ : ReqNames) (v : SrvFields) :
-    Persistent (srvFieldsAt s γ ci cl TM E ρ v) := by
+    (E : apply.AEnv GF) (ρ : ReqNames) (v : SrvFields) (Pf : backend.Data → IProp GF) :
+    Persistent (srvFieldsAt s γ ci cl TM E ρ v Pf) := by
   unfold srvFieldsAt; infer_instance
 
 /-- **The server's id generator** (persistent; the vertical slice's unit V2): the apply thread
@@ -1058,18 +1067,20 @@ protocol, `isServerCI`), the fields `applyEntryNormal` and `apply` read (the app
 environment `E`), and the atomics (the applied index's at the read names `γr`: unit 4b); the
 request path's read names are `γr` (`ρ.rd`, 2026-10-14, unit C2a: the results the apply thread
 hands the wait carry a witness at them, `resultIsW`); the server's raft node (`srvRaftNode`, whose
-`ApplyConfChange` `applyConfChange` calls; audit phase B3, 2026-10-18). -/
+`ApplyConfChange` `applyConfChange` calls; audit phase B3, 2026-10-18). (d6 (C), 2026-12-08) At the backend's
+sync handle `Pf` (`srvBeHooked`'s; default `True`). -/
 def isServer (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
-    (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) : IProp GF :=
-  iprop(⌜ρ.rd = γr⌝ ∗ isServerCI s γ ci γr.raft.raft.cl ∗ (∃ v : SrvFields, srvFieldsAt s γ ci γr.raft.raft.cl TM E ρ v) ∗
+    (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (Pf : backend.Data → IProp GF := fun _ => iprop(True)) :
+    IProp GF :=
+  iprop(⌜ρ.rd = γr⌝ ∗ isServerCI s γ ci γr.raft.raft.cl ∗ (∃ v : SrvFields, srvFieldsAt s γ ci γr.raft.raft.cl TM E ρ v Pf) ∗
     srvAtomics s E γr ∗ srvGenAt s E ρ ∗ srvRaftNode s ρ.raft ∗
     -- (the backend-auth-split stage, 2026-11-02) the thread bound within the backend's pool of
     -- readers (`NewServer`'s premise), for the pool of each backend the apply thread opens
     ⌜threadBound GF ≤ backend.rdPoolN⌝)
 
 instance isServer_persistent (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
-    (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) :
-    Persistent (isServer s γ ci TM E ρ γr) := by
+    (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (Pf : backend.Data → IProp GF) :
+    Persistent (isServer s γ ci TM E ρ γr Pf) := by
   unfold isServer; infer_instance
 
 /-- **The server's thread bound is within the backend's pool of readers** (2026-11-02, the

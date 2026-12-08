@@ -193,14 +193,39 @@ theorem revokeClause_of_lessorInv (hRv : lease.lessor.Revoke.spec (GF := GF) (hG
     ⟨Hmr, ⟨%rd, Hro, #Hdel⟩, #Hrev, Hbk, #Hhook, HBT, Hcs, %Hpure, Hau, Hown, %Hwd, Hrvk, #HK, HRO⟩ HΦ
   iunfold revokeLens at Hlens
   icases Hlens $$ %B %rs HBT HRO with ⟨HBT, Hrb, %hlp, Hbe, Hcl⟩
-  iapply (hRv lp γ id rd q B (Pk B) f σ₀ L rs.bk Pre Q Post Y w) $$
-    [Hmr Hro Hbk Hcs Hau Hown Hrvk Hrb Hbe]
-  · iframe Hmr Hro Hbk Hcs Hau Hown Hrvk Hrb Hbe Hpkg Hmpkg Hinv Hrev Hdel Hhook
+  -- ((S), 2026-12-08) the hook for `Revoke`; the contract's closing wand runs on the commit's result,
+  -- inside the end update, with `Post` beside `Y`
+  iunfold srvApi.csContractA at Hcs
+  icases Hcs with ⟨HPre, Htr, Hupd⟩
+  ihave Hau : iprop(if decide (id ∈ L) then
+      srvApi.auBegin γ σ₀ iprop(lease.winWit (mvccLeases γ) w (mvcc.leaseItemsOf (mvcc.stateAfter
+          (mvcc.commitLog σ₀.log (mvcc.leaseDels (mvcc.stateAfter σ₀.log) id)))) -∗
+        Q -∗ srvApi.auEnd γ σ₀ (mvcc.leaseDels (mvcc.stateAfter σ₀.log) id) iprop(|={⊤}=> Pk B ∗ (Y ∗ Post)))
+      else iprop(True)) $$ [Hau Hupd]
+  · by_cases hid : id ∈ L
+    · simp only [hid, decide_true, ↓reduceIte]
+      iapply (srvApi.auBegin_wand γ σ₀) $$ Hau
+      iintro HX Hwit HQ
+      iapply srvApi.auEnd_wand $$ [HX Hwit]
+      · iapply HX $$ Hwit
+      iintro HY
+      imod Hupd $$ HQ with ⟨HP, HPost⟩
+      imodintro
+      isplitl [HP]
+      · iexact HP
+      isplitl [HY]
+      · iexact HY
+      iexact HPost
+    · simp only [hid, decide_false, Bool.false_eq_true, ↓reduceIte]
+      itrivial
+  iapply (hRv lp γ id rd q B (Pk B) f σ₀ L rs.bk Pre Q iprop(Y ∗ Post) w) $$
+    [Hmr Hro Hbk HPre Htr Hau Hown Hrvk Hrb Hbe]
+  · iframe Hmr Hro Hbk HPre Htr Hau Hown Hrvk Hrb Hbe Hpkg Hmpkg Hinv Hrev Hdel Hhook
     ipureintro; exact ⟨Hpure, hlp, Hwd⟩
   iintro !> %err ⟨Hmr, Hro, Hbk, Hbe, Hcase⟩
   icases Hcase with
     (⟨%Hnin, ⟨%e, #He, %Herr⟩, HPre, Hown, Hrvk, Hrb⟩ |
-     ⟨%Hok, HY, HPost, Hown, Hrvk, Hrb⟩)
+     ⟨%Hok, ⟨HY, HPost⟩, Hown, Hrvk, Hrb⟩)
   · -- not live: nothing changed
     ihave %hD := leaseDels_notLive L σ₀.log id Hnin $$ HK
     iapply HΦ

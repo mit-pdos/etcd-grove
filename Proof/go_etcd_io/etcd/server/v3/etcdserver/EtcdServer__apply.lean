@@ -774,7 +774,7 @@ theorem EtcdServer.apply.wp_proofOn
         ihave #HbhB : srvBeHooked s γ ci γr.raft.raft.cl E $$ []
         · icases Halm with ⟨-, #Hbh, -⟩; iexact Hbh
         iunfold srvBeHooked at HbhB
-        icases HbhB with ⟨%Bh, %bhh, %lghh, %gxh, %Hbhp, -, -, -, #HisBh⟩
+        icases HbhB with ⟨%Bh, %bhh, %lghh, %gxh, %Hbhp, -, -, -, #HisBh, -⟩
         obtain ⟨HtieB, -, -, HPkB, -⟩ := Hbhp
         have hBh : Bh = dB := (srvBkTie_inj dB Bh (hkbB.symm.trans HtieB)).symm
         subst Bh

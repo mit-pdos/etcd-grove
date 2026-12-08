@@ -48,9 +48,9 @@ theorem lease.lessor.Revoke.wp_proof
     (hisB : mvcc.api.mvccBackend_isBackend.law (GF := GF) (hG := hG))
     (hLD : mvcc.api.mvccTxn_leaseDelete.law (GF := GF) (hG := hG)) :
     lease.lessor.Revoke.spec (GF := GF) (hG := hG) := by
-  intro lp γ id rd q B P f σ₀ L r Pre Q Post Y w
+  intro lp γ id rd q B P f σ₀ L r Pre Q Y w
   dsimp only
-  wp_start as ⟨#Hinv, #Hrev, Hrdr, Hro, Hrd, Hbk, #Hhook, Hcs, %Hlen, Hau, Hown, Hrvk, Hrb, %Hlpar,
+  wp_start as ⟨#Hinv, #Hrev, Hrdr, Hro, Hrd, Hbk, #Hhook, HPre, Htr, %Hlen, Hau, Hown, Hrvk, Hrb, %Hlpar,
     Hbeon, %Hwd⟩
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
@@ -93,8 +93,6 @@ theorem lease.lessor.Revoke.wp_proof
     iapply HΦ
     iframe Hrdr Hro Hbk Hbeon
     ileft
-    iunfold srvApi.csContractA at Hcs
-    icases Hcs with ⟨HPre, -, -⟩
     iframe HPre Hrb Hrvk
     isplitr
     · ipureintro; exact hnot
@@ -155,20 +153,18 @@ theorem lease.lessor.Revoke.wp_proof
     simp only [Hrdnn, decide_false]
     (try wp_auto)
     -- `txn := le.rd()`: the watchable store's write transaction, the hook run on `Pre`
-    iunfold srvApi.csContractA at Hcs
-    icases Hcs with ⟨HPre, Htr, Hupd⟩
     -- the caller's begin update: a live lease's
     ihave Hau : srvApi.auBegin γ σ₀
         iprop(winWit (mvccLeases γ) w (mvcc.leaseItemsOf (mvcc.stateAfter (mvcc.commitLog σ₀.log
           (mvcc.leaseDels (mvcc.stateAfter σ₀.log) id)))) -∗
-          srvApi.auEnd γ σ₀ (mvcc.leaseDels (mvcc.stateAfter σ₀.log) id) Y) $$ [Hau]
+          Q -∗ srvApi.auEnd γ σ₀ (mvcc.leaseDels (mvcc.stateAfter σ₀.log) id) iprop(|={⊤}=> P ∗ Y)) $$ [Hau]
     · simp only [hidL, decide_true, ↓reduceIte]; iexact Hau
     iunfold srvApi.auBegin at Hau
     wp_apply Hrdt $$ %q %B %P %Pre %Q %f
         %(fun σ => iprop(⌜σ = σ₀⌝ ∗
           (winWit (mvccLeases γ) w (mvcc.leaseItemsOf (mvcc.stateAfter (mvcc.commitLog σ₀.log
             (mvcc.leaseDels (mvcc.stateAfter σ₀.log) id)))) -∗
-          srvApi.auEnd γ σ₀ (mvcc.leaseDels (mvcc.stateAfter σ₀.log) id) Y)))
+          Q -∗ srvApi.auEnd γ σ₀ (mvcc.leaseDels (mvcc.stateAfter σ₀.log) id) iprop(|={⊤}=> P ∗ Y))))
         [$Hrdr $Hbk $Hhook $HPre $Htr $Hau] as %tw ⟨Hbk, ⟨%trace, %σ, Htx, %Hσ, Hend⟩, HQ⟩
     subst σ
     (try wp_auto)
@@ -405,14 +401,14 @@ theorem lease.lessor.Revoke.wp_proof
             backend.rbPart B.γB (· = mvcc.leaseName) (mvcc.rbDel r mvcc.leaseName (u64Le id).reverse) ∗
             (∀ (Q' Z' : IProp GF) (Ψ : val → IProp GF),
               isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc ∗
-                  mvccBackend γ q B P ∗ (|={⊤}=> P ∗ Z') ∗
+                  mvccBackend γ q B P ∗ (Q' -∗ |={⊤}=> P ∗ Z') ∗
                   AU <{ ∃∃ (σ1 : MvccState), mvccState γ σ1 }> @ ⊤ \ ↑mvccN, ∅
                     <{ ⌜σ1 = σ₀⌝ ∗ mvccState γ (σ1.notify (ks'.map mvcc.Change.del)) ∗
                         ⧖ (mvcc.logCh (σ1.log ++ [ks'.map mvcc.Change.del])), COMM
                         AU <{ ∃∃ (σ2 : MvccState), mvccState γ σ2 }> @ ⊤ \ ↑mvccN, ∅
                           <{ ⌜σ2 = σ₀.notify (ks'.map mvcc.Change.del)⌝ ∗
                               mvccState γ σ2.commitPending, COMM Q' }> }> -∗
-                ▷ (mvccReaders γ 1 ∗ mvccBackend γ q B P ∗ Q' ∗ Z' -∗ Ψ #()) -∗
+                ▷ (mvccReaders γ 1 ∗ mvccBackend γ q B P ∗ Z' -∗ Ψ #()) -∗
                 WP (App (Val #(methods tyX go!"End" vX)) (Val #())) {{ Ψ }})))
         $$ [$«$a1» $Htx $Hbk $Hrb] as ⟨-, Hbk, Hrb, HEnd⟩
       · iframe HLeaseG
@@ -423,22 +419,18 @@ theorem lease.lessor.Revoke.wp_proof
         iintro Hbk - Hrb HEnd
         iapply HΦ'
         iframe
-      -- `txn.End()`: the deletes committed at the caller's end update, the batch lock's
-      -- invariant from the hook's `Q`
-      imod Hupd $$ HQ with ⟨HP, HPost⟩
+      -- `txn.End()`: the deletes committed at the caller's end update, which takes the hook's `Q`
+      -- and gives the batch lock's invariant back ((S))
       ihave #Hmpkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc $$ []
       · iPkgInit
-      ihave Hend := Hend $$ [Hwit]
+      ihave Hend := Hend $$ [Hwit] HQ
       · rw [hD, ← txn.pendItems_commitLog]; iexact Hwit
       rw [hD]
       iunfold srvApi.auEnd at Hend
-      -- ((O5)) the batch lock's invariant as the trivial update (`Z := True`)
-      ihave HP : iprop(|={⊤}=> P ∗ True) $$ [HP]
-      · imodintro
-        isplitl [HP]
-        · iexact HP
-        · itrivial
-      wp_apply HEnd $$ %Y %(iprop(True)) [$Hmpkg $Hbk $HP $Hend] as ⟨Hrdr, Hbk, HY, -⟩
+      -- ((O5), (S)) the batch lock's invariant from the commit's result: the identity update
+      ihave HP : iprop((|={⊤}=> P ∗ Y) -∗ |={⊤}=> P ∗ Y) $$ []
+      · iintro H; iexact H
+      wp_apply HEnd $$ %(iprop(|={⊤}=> P ∗ Y)) %Y [$Hmpkg $Hbk $HP $Hend] as ⟨Hrdr, Hbk, HY⟩
       -- `leaseRevoked.Inc()`
       iunfold counterSpec at Hcrvs
       icases Hcrvs with #Hcrvs
@@ -533,7 +525,7 @@ theorem lease.lessor.Revoke.wp_proof
       iright
       isplitr
       · ipureintro; exact ⟨hidL, rfl⟩
-      iframe HY HPost Hrb
+      iframe HY Hrb
       rw [txn.stateAfter_commitLog]
       isplitl [Hfr Him4 HI4 Hcm Ho HSo Hwo]
       · iunfold leaseOwnW; iframe Hfr

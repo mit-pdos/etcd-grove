@@ -34,7 +34,8 @@ local notation "pkgInit" => isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.
 lease, which it knows from `L`: so none is left unused); else one write
 transaction, begun at the state `σ₀` of the caller's update (`putAU`), its `ErrKeyNotFound` (no
 change) or its put committed (`putPend o σ₀`) by the caller's two updates, the hook run once under
-the batch lock (`Post`). The caller's pin, if any, is in its `R`. The logger nil or a zap logger (`EnsureTrace`'s;
+the batch lock, its `Q` given to the commit, after which the lock's invariant `P` comes back with `R σ₀` (`putAUW`;
+(S), 2026-12-08: the hook, the commit, then `End`'s `Unlock`, as Go orders them). The caller's pin, if any, is in its `R`. The logger nil or a zap logger (`EnsureTrace`'s;
 premise fixes 6).
 
 (Strict M1, 2026-11-05: restated over mvcc's API as `notes/mvcc-api-clients/TxnSpecs.lean`
@@ -43,7 +44,7 @@ lessor window `w`, the put moving the items toward its target, `putItemsOf`, the
 2026-12-05, ledger of that date: and the reply's runtime cells, `txn.putRespRt`.) -/
 abbrev txn.Put.spec : Prop :=
   ∀ (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (lg : Loc) (le kv : GoInterface)
-    (γ : MvccName) (p : Loc) (o : OpFull) (q : Qp) (B : MvccStorage) (P Pre Q Post : IProp GF)
+    (γ : MvccName) (p : Loc) (o : OpFull) (q : Qp) (B : MvccStorage) (P Pre Q : IProp GF)
     (f : GoFunc) (L : List w64) (I : GMap go_etcd_io.etcd.server.v3.lease.LeaseItem w64)
     (ot : Option Loc) (te : Bool) (R : MvccState → IProp GF) (w : Option lease.LWin),
   {{ pkgInit ∗ mvcc.api.isMvcc kv γ ∗ mvcc.api.mvccReaders γ 1 ∗
@@ -51,8 +52,8 @@ abbrev txn.Put.spec : Prop :=
       lease.lessorUserW (mvccLeases γ) L I w ∗
       txn.putRequestIs p o ∗ mvcc.txnCtx ctx cd ∗
       traceutil.ctxTraceIs ctx ot ∗ traceutil.ownTraceOpt ot te ∗ zapLoggerOrNil lg ∗
-      txn.kvBackend γ q B P f ∗ txn.csA P f Pre Q Post ∗
-      (if decide (o.leaseID = W64 0 ∨ o.leaseID ∈ L) then txn.putAUW γ w o L I R
+      txn.kvBackend γ q B P f ∗ txn.csA P f Pre Q ∗
+      (if decide (o.leaseID = W64 0 ∨ o.leaseID ∈ L) then txn.putAUW γ w o L I P Q R
        else iprop(True)) ∗
       ⌜o.key.length ≤ etcdKeyMax ∧ o.val.length ≤ etcdKeyMax⌝ }}
     (App (App (App (App (App (Val (@! txn.Put)) (Val #(GoInterface.ok ctx))) (Val #lg)) (Val #le))
@@ -63,7 +64,7 @@ abbrev txn.Put.spec : Prop :=
       ((⌜o.leaseID ≠ W64 0 ∧ o.leaseID ∉ L ∧ resp = null⌝ ∗
           txn.errVarIs go_etcd_io.etcd.server.v3.lease.ErrLeaseNotFound err ∗ Pre ∗
           lease.lessorUserW (mvccLeases γ) L I w) ∨
-       ∃ σ₀ : MvccState, ⌜txn.Reach σ₀ ∧ σ₀.pending = none⌝ ∗ Post ∗ R σ₀ ∗
+       ∃ σ₀ : MvccState, ⌜txn.Reach σ₀ ∧ σ₀.pending = none⌝ ∗ R σ₀ ∗
         ((⌜txn.needsPrev o = true ∧ mvcc.findKey o.key (mvcc.stateAfter σ₀.log) = none ∧
               resp = null⌝ ∗
             txn.errVarIs go_etcd_io.etcd.server.v3.etcdserver.errors.ErrKeyNotFound err ∗

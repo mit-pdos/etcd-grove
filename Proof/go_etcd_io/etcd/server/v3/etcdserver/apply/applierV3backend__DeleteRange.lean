@@ -71,17 +71,21 @@ theorem apply.applierV3backend.DeleteRange.wp_proof
   have hstep : apply.backendStep rq log
       (.applied (mvcc.commitLog log (txn.delChanges (mvcc.stateAfter log) o)) false) := by
     unfold apply.backendStep; rw [hk]; exact ⟨o, hdel, rfl⟩
+  -- ((S)) the hook for txn's `csA`; the closing wand runs on the commit's result, with `Post` in `R`
+  iunfold srvApi.csContractA at Hcs
+  icases Hcs with ⟨HPre, Htr, Hupd⟩
   -- the delete's updates (either outcome of its range read)
-  ihave Hau : txn.delAUW E.γ E.win o (mvcc.leaseItemsOf (mvcc.stateAfter log))
-      (fun σ ok => iprop(⌜σ = srvApi.stAt log c⌝ ∗
-        srvApi.wStQ E.γs E.stq (mvcc.commitLog log (txn.delPend o σ ok)) c ∗ E.Wt E.win)) $$ [Hw HWt]
+  ihave Hau : txn.delAUW E.γ E.win o (mvcc.leaseItemsOf (mvcc.stateAfter log)) (E.Pk B) Q
+      (fun σ ok => iprop((⌜σ = srvApi.stAt log c⌝ ∗
+        srvApi.wStQ E.γs E.stq (mvcc.commitLog log (txn.delPend o σ ok)) c ∗ E.Wt E.win) ∗ Post))
+      $$ [Hw HWt Hupd]
   · unfold txn.delAUW
     iapply (apply.beginAU_of_auBegin E.γ (srvApi.stAt log c))
     iapply HauB $$ %log %c %_ Hw
     iintro Hw
     isplitr
     · ipureintro; rfl
-    iintro %ok #Hwit
+    iintro %ok #Hwit HQ
     ihave #Hwit' : Perennial.EtcdGrove.lease.winWit (mvcc.api.mvccLeases E.γ) E.win (mvcc.leaseItemsOf (mvcc.stateAfter
         (mvcc.commitLog log (txn.delPend o (srvApi.stAt log c) ok)))) $$ [Hwit]
     · rw [← txn.pendItems_commitLog]; simp only [srvApi.stAt] at *; iexact Hwit
@@ -92,34 +96,46 @@ theorem apply.applierV3backend.DeleteRange.wp_proof
       · unfold mvcc.commitLog; simp only [↓reduceIte]; iexact Hnx0
       ihave He := HauE $$ %log %c %_ %E.win Hw HWt Hnx [] %(fun h => absurd rfl h) Hwit'
       · iintro %h; exact absurd rfl h
-      iapply apply.auEnd_wand $$ He
+      iapply srvApi.auEnd_wand $$ He
       iintro HY
-      isplitr
-      · ipureintro; first | rfl | trivial
-      iexact HY
+      imod Hupd $$ HQ with ⟨HP, HPost⟩
+      imodintro
+      isplitl [HP]
+      · iexact HP
+      isplitr [HPost]
+      · isplitr
+        · ipureintro; first | rfl | trivial
+        iexact HY
+      iexact HPost
     · simp only [txn.delPend, ↓reduceIte, srvApi.stAt]
       ihave Hnx := apply.certPre_backend_applied E rq log _ false hstep $$ Hcp
       icases Hnx with ⟨Hnx, HnxT⟩
       ihave He := HauE $$ %log %c %_ %E.win Hw HWt Hnx [HnxT]
         %(fun _ => apply.delWinTgt E.win rq o log Tw Hwt hdel hk) Hwit'
       · iintro -; iexact HnxT
-      iapply apply.auEnd_wand $$ He
+      iapply srvApi.auEnd_wand $$ He
       iintro HY
-      isplitr
-      · ipureintro; first | rfl | trivial
-      iexact HY
+      imod Hupd $$ HQ with ⟨HP, HPost⟩
+      imodintro
+      isplitl [HP]
+      · iexact HP
+      isplitr [HPost]
+      · isplitr
+        · ipureintro; first | rfl | trivial
+        iexact HY
+      iexact HPost
   ihave Hkb : txn.kvBackend E.γ (1 : Qp).half B (E.Pk B) E.f $$ [Hbk Hhk]
   · iunfold txn.kvBackend; iframe Hbk Hhk
-  ihave Hcs : txn.csA (E.Pk B) E.f Pre Q Post $$ [Hcs]
-  · iunfold srvApi.csContractA at Hcs; iunfold txn.csA; iexact Hcs
+  ihave Hcs : txn.csA (E.Pk B) E.f Pre Q $$ [HPre Htr]
+  · iunfold txn.csA; iframe HPre Htr
   iStructNamed Hopts
   wp_auto
   wp_apply hTODO
   ihave #HlgN := zapLoggerOk_orNil _ $$ Hlg
   wp_apply (hDel todoCtxVal mvcc.neverCd true opts.Logger' opts.KV' E.γ r o (1 : Qp).half B (E.Pk B)
-      Pre Q Post E.f none false L (mvcc.leaseItemsOf (mvcc.stateAfter log)) _ E.win)
+      Pre Q E.f none false L (mvcc.leaseItemsOf (mvcc.stateAfter log)) _ E.win)
       $$ [$Hkv $Hmr $Hr $Hown $Hwit $HlgN $Hkb $Hcs $Hau]
-    as %resp %trace %err ⟨Hmr, Hkb, %Htrn, HPost, ⟨%te', Htrc⟩, -, %σ₀, -, Hout⟩
+    as %resp %trace %err ⟨Hmr, Hkb, %Htrn, ⟨%te', Htrc⟩, -, %σ₀, -, Hout⟩
   · isplitl []
     · ipureintro; exact apply.delWinDrops E.win rq o log Tw Hwt hdel hk
     isplitr
@@ -138,7 +154,7 @@ theorem apply.applierV3backend.DeleteRange.wp_proof
   rotate_left
   · iunfold apply.traceRes; iright; iexists te'; iexact Htrc
   iapply apply.kvPostF_backend
-  icases Hout with (⟨%Herr, ⟨%Hσ, Hw⟩, #Hresp, Hhdr, #Hrt, Hown⟩ | ⟨%Hnd, -⟩)
+  icases Hout with (⟨%Herr, ⟨⟨%Hσ, Hw⟩, HPost⟩, #Hresp, Hhdr, #Hrt, Hown⟩ | ⟨%Hnd, -⟩)
   · -- the delete committed
     subst Hσ
     simp only [txn.delPend, ↓reduceIte, srvApi.stAt] at *

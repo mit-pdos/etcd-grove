@@ -2475,7 +2475,11 @@ theorem NewServer.wp_proofGAtA_keeps
     iframe Hbh0 HhkAt beHooks
     isplitr
     · ipureintro; exact ⟨rfl, Hci0, HhP, rfl, HγB.1, HγB.2, rfl, rfl⟩
-    iExactEq HB; rfl
+    isplitl
+    · iExactEq HB; rfl
+    · iintro !> %D -
+      inext
+      itrivial
   -- (auth-schema-fix S1 option A) the right to fire the readiness, at the mode's auth names
   ihave Htpp' : srvTpPend s M $$ [Htpp]
   · icases HM with %HM0

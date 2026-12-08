@@ -41,13 +41,13 @@ theorem txn.Put.wp_proof
     (hCheck : txn.checkAndGetPrevKV.spec (GF := GF) (hG := hG))
     (hput : txn.put.spec (GF := GF) (hG := hG)) :
     txn.Put.spec (GF := GF) (hG := hG) := by
-  intro ctx cd lg le kv γ p o q B P Pre Q Post f L I ot te R wn
+  intro ctx cd lg le kv γ p o q B P Pre Q f L I ot te R wn
   haveI := hpers.1 kv γ
   wp_start as ⟨#Hkv, Hrd, #Hle, Hu, #Hp, #Hctx, #Hct, Hto, #Hlg, Hbk, Hcs, Hau, %Hob⟩
   iunfold txn.kvBackend at Hbk
   icases Hbk with ⟨Hbk, #Hhook⟩
   iunfold txn.csA at Hcs
-  icases Hcs with ⟨Hpre, Htr, Hupd⟩
+  icases Hcs with ⟨Hpre, Htr⟩
   ihave #Htu : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.pkg.v3.traceutil $$ []
   · iPkgInit
   ihave #Hpr : isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.proto $$ []
@@ -122,8 +122,6 @@ theorem txn.Put.wp_proof
   obtain ⟨Hitems, Hwin⟩ := Hitems
   icases txn.mvccTxn_shape hsh t γ trace (.write σ₀ []) $$ Htx with ⟨%Hsht, Htx⟩
   obtain ⟨tty, tv, rfl, -, -, -, -, -, -, hEndC⟩ := Hsht
-  -- the caller's update (the writes are the model's): the lock's invariant back for `End`
-  imod Hupd $$ HQ with ⟨HP, HPost⟩
   (try wp_auto)
   -- `checkAndGetPrevKV(trace, txnWrite, p)`
   wp_apply (hCheck _ γ trace false (.write σ₀ []) p o) $$ [$Htx $Htrc $Hp]
@@ -151,11 +149,11 @@ theorem txn.Put.wp_proof
     icases Hu with ⟨Hown, Hrdo, Hrvk⟩
     imod Hwit $$ Hown with ⟨Hown, #Hw⟩
     rw [← Hitems]
-    ihave Hcommit := Hcommit $$ Hw
+    ihave Hcommit := Hcommit $$ Hw HQ
     rw [Hitems]
     ihave Hu : EtcdGrove.lease.lessorUserW (mvcc.api.mvccLeases γ) L I wn $$ [Hown Hrdo Hrvk]
     · iunfold EtcdGrove.lease.lessorUserW; iframe Hown Hrdo Hrvk
-    wp_apply (txn.end_write hEndC γ trace σ₀ _ q B P (R σ₀)) $$ [$Htx $Hbk $HP $Hcommit]
+    wp_apply (txn.end_write hEndC γ trace σ₀ _ q B P (R σ₀)) $$ [$Htx $Hbk $Hcommit]
       as ⟨Hrd, Hbk, HR⟩
     (try wp_auto)
     iapply HΦ
@@ -172,7 +170,7 @@ theorem txn.Put.wp_proof
     iexists σ₀
     isplitl []
     · ipureintro; exact Hreach0
-    iframe HPost HR
+    iframe HR
     ileft
     iframe He Hu
     ipureintro; exact ⟨Hn.1, Hn.2.1, rfl⟩
@@ -221,8 +219,8 @@ theorem txn.Put.wp_proof
   icases Hle' with ⟨-, %li, -, -, #Hwit⟩
   iunfold EtcdGrove.lease.winWitOk at Hwit
   imod Hwit $$ Hown with ⟨Hown, #Hw⟩
-  ihave Hcommit := Hcommit $$ Hw
-  wp_apply (txn.end_write hEndC γ trace σ₀ _ q B P (R σ₀)) $$ [$Htx $Hbk $HP $Hcommit] as ⟨Hrd, Hbk, HR⟩
+  ihave Hcommit := Hcommit $$ Hw HQ
+  wp_apply (txn.end_write hEndC γ trace σ₀ _ q B P (R σ₀)) $$ [$Htx $Hbk $Hcommit] as ⟨Hrd, Hbk, HR⟩
   (try wp_auto)
   iapply HΦ
   ihave Hbk : txn.kvBackend γ q B P f $$ [Hbk]
@@ -238,7 +236,7 @@ theorem txn.Put.wp_proof
   iexists σ₀
   isplitl []
   · ipureintro; exact Hreach0
-  iframe HPost HR
+  iframe HR
   iright
   iframe Hresp Hhdr Hrt Hlok2
   isplitl []
