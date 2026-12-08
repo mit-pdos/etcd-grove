@@ -162,11 +162,14 @@ open go_etcd_io.raft.v3 go_etcd_io.etcd.server.v3.etcdserver
 
 /-- **The image rows T10 owes T7** (the former `memberCrash.memberImageRows` restated): the image facts
 (`bkImg`), the backend file holding `D` under its name, and the snapshot counter's authority with B2's
-row. -/
+row. (d6 (C), 2026-12-08; coordinator-E #84 7518699000) And the persisted-index floor's authority at most the
+image's index (`pf ≤ idx D`, the lease's restart premise, `notes/lease-stage-b.md`: from the payload `srvKB` at
+`(D, D)`). -/
 def memberImageRowsR (k : SrvKN GF) (dd : GoString) (σ : StorContents) (i : w64)
     (A : List EntryModel) (D : backend.Data) (m : Membership) : IProp GF :=
   iprop(bkImg k.γ k.ρo i A D m ∗ backend.fileHolds (config.backendPathOf dd) D ∗
-    (∃ c : Nat, snapRowB2 k.γ dd σ i k.γd c ∗ monoNatAuthOwn k.γm 1 c))
+    (∃ c : Nat, snapRowB2 k.γ dd σ i k.γd c ∗ monoNatAuthOwn k.γm 1 c) ∗
+    (∃ pf : Nat, monoNatAuthOwn k.γpf 1 pf ∗ ⌜pf ≤ uint.nat i⌝))
 
 end rows
 
@@ -259,7 +262,7 @@ theorem crashImage_ofR (k : SrvKN GF) (id : w64) (dd : GoString) (r' : GName) (S
       snapRowB2 ({ k.γ with reg := r' } : SrvRaft) dd σ i k.γd c := fun _ => .rfl
   unfold memberCrash.memberDurOut memberImageRowsR bkImg srvCrashImageAt wal.crashImageR
   rw [hρ]
-  iintro ⟨⟨HrS, Hvac, %hp, Hsc, -, Hl⟩, ⟨⟨#HA, %hi, Hmv, #Hconf, Hcw⟩, Hfh, %c, Hrow, Hauth⟩, Hwf, Hdg,
+  iintro ⟨⟨HrS, Hvac, %hp, Hsc, -, Hl⟩, ⟨⟨#HA, %hi, Hmv, #Hconf, Hcw⟩, Hfh, ⟨%c, Hrow, Hauth⟩, -⟩, Hwf, Hdg,
     Hinv, Hpre, Hreg⟩
   obtain ⟨hS, hb, hag, hrf⟩ := hp
   obtain ⟨hi1, hi2, hi3, hi4⟩ := hi

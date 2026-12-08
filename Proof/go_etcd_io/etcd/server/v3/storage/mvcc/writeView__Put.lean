@@ -87,7 +87,7 @@ theorem mvcc.writeView.Put.wp_proof
     iframe HG HFG Hcb
   simp only [mvcc.txnEndPost, mvcc.txnEndXPost, mvcc.commitLog, List.cons_ne_self, ↓reduceIte]
   icases Hcert with ⟨Hcert, -, -⟩
-  icases HX with ⟨HG, HR, -⟩
+  icases HX with ⟨HG, HR⟩
   iapply HΦ
   iframe Hrd HPost HG HR
   iexists ilog

@@ -65,8 +65,8 @@ theorem RangeRequest.PbModelDecodeField.wp_proof
   repeat' wp_if_destruct
   all_goals first
     | -- a `bytes` field: the bytes, copied (nil if empty)
-      (have hN' : N = 1 ∨ N = 2 := by word
-       have hT' : T = 2 := by word
+      (have hN' : N = 1 ∨ N = 2 := by simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8, hw9, hw10, hw11, hw12, hw13] at hN; omega
+       have hT' : T = 2 := by simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8, hw9, hw10, hw11, hw12, hw13] at hT; omega
        subst hT'
        rw [rangeReqStep_len c N hN']
        wp_apply wp_ConsumeBytes $$ [$Hb] as %s %n %ok Hr
@@ -109,8 +109,8 @@ theorem RangeRequest.PbModelDecodeField.wp_proof
          iframe
          ipureintro; exact Hs)
     | -- a varint field
-      (have hN' : N = 3 ∨ N = 4 ∨ N = 5 ∨ N = 6 ∨ N = 7 ∨ N = 8 ∨ N = 9 ∨ N = 10 ∨ N = 11 ∨ N = 12 ∨ N = 13 := by word
-       have hT' : T = 0 := by word
+      (have hN' : N = 3 ∨ N = 4 ∨ N = 5 ∨ N = 6 ∨ N = 7 ∨ N = 8 ∨ N = 9 ∨ N = 10 ∨ N = 11 ∨ N = 12 ∨ N = 13 := by simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8, hw9, hw10, hw11, hw12, hw13] at hN; omega
+       have hT' : T = 0 := by simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8, hw9, hw10, hw11, hw12, hw13] at hT; omega
        subst hT'
        rw [rangeReqStep_var c N hN']
        wp_apply wp_ConsumeVarint $$ [$Hb] as %x %n %ok ⟨Hb, %Hr⟩

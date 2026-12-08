@@ -119,7 +119,7 @@ theorem memberFirstCrashF0e_law_holds (C : etcd_dist.MemberCl)
   subst hkh
   -- the WAL area's file-system instance is the program's (`HasExt`'s `sem_eq`)
   obtain ⟨γk, ρo, ⟨⟨ext, semOk, has, W, Sio, sat, satL, cov, satM, R, jr, rt, dir, fits, covP⟩, inj, w, γw, md, γh⟩,
-    νk, cid, γb, ki0, Dl, Dn, J, γd', γm, jd, γc, γi⟩ := k
+    νk, cid, γb, ki0, Dl, Dn, J, γd', γm, jd, γc, γi, γq, γpf⟩ := k
   have hS : Sf = ext := Hf.sem_eq.symm.trans has.sem_eq
   subst hS
   -- the old generation's tree: the roots, the crashed tree well formed, the snapshot directory's spine
@@ -136,7 +136,7 @@ theorem memberFirstCrashF0e_law_holds (C : etcd_dist.MemberCl)
   icases HKb with ⟨-, HKB⟩
   imod hBF0 ⟨fl, lc', nh, gs, th, cr⟩ ⟨fl', lc', nh', gs', th', cr'⟩ V'
     ⟨γk, ρo, ⟨⟨Sf, semOk, has, W, Sio, sat, satL, cov, satM, R, jr, rt, dir, fits, covP⟩, inj, w, γw, md, γh⟩,
-      νk, cid, γb, ki0, Dl, Dn, J, γd', γm, jd, γc, γi⟩ Q blank hA1 $$ HKB [Htie] Hcr Hrest
+      νk, cid, γb, ki0, Dl, Dn, J, γd', γm, jd, γc, γi, γq, γpf⟩ Q blank hA1 $$ HKB [Htie] Hcr Hrest
     with ⟨%i0, %hdb, Hrest, Hdbl⟩
   · iunfold srvCreateTie; iexact Htie
   have hDw : ∀ i ∈ [i0], ¬ WalFs.InAreaDir V'.now jr i := by

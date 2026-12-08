@@ -1,0 +1,267 @@
+# H7's composition: `bootstrap.wp_proofFirstK : bootstrap.specFirstK` (plan, 2026-12-08)
+
+Status: **plan only**, written read-only against `nomode-n3-h7/2026-12-08` at `bfa79afde8`. Nothing was built or
+checked with Lean; every file:line below was read at that head. It covers: the proof of `bootstrap`'s first start in
+crash mode against `bootstrapContractK` (`FirstContractK.lean`), its Link entry, and the dist lemma that gives
+`bootstrap.firstK.law` (theorem A's `hBK`). It relies on the decided texts N1-N8, B2, T3 and T4 rev. 2
+(`notes/n3/h7-specs.md`, `h7-n4-specs.md`, `coord03/t4-slot-answer.md`, ledger "hNS H7 …").
+
+**Read §0 first. Obligation (i) fails for `Discard`'s rename as the slot stands.**
+
+## 0. Findings that block or change the plan
+
+### 0.1 Obligation (i): the rename steps and the slot's crash law. FAILS for `Discard`, holds for `Create` up to the lend.
+
+The slot's crash law is generic: `srvKeepInv_crash` (`SrvKeep.lean:560-579`) returns `£2 ∗ ▷ srvKeepAt … ph` for some
+`ph`. For `.first`, the WAL row is the else branch at `:431-434`, which is `walNoSaveR` (`:113-114`):
+`if e && blank then walNoSaveF1 else walNoSaveF0`. The crash consumer is `memberFirst_walCrash`
+(`WalNoSaveCrash.lean:53-135`).
+
+1. **No lent arm (Discard and Create both).** `walNoSaveF0` (`SrvKeep.lean:73-76`) holds the *exclusive* fragment
+   `walDirIsI dir i o`. `memberFirst_walCrash` consumes that fragment (`WalNoSaveCrash.lean:53-62`). The fragment
+   therefore sits in the row, and code needs it to commit `Discard`'s AU₁ and `Create`'s rename AU.
+   - Both AUs are **plain**. `osAUnc`'s accessor (`Proof/os/SharedAu.lean:133-136`) consumes `notCrashed` before the
+     step, which is why N8 and N6 decided AU₁ and the rename AU plain.
+   - So code cannot open the slot at the commit. `srvKeepInv_acc` (`SrvKeep.lean:583-600`) needs `notCrashed`.
+   - The fragment must therefore be *lent* out of the row across the step. But the row has no lent form, and a fragment
+     held by code is lost at a crash.
+   - `srvFilesLent` (`InvCrashImage.lean:499`) is a lend for the restart slot, not for this row.
+2. **No clean token after `Discard`'s AU₁.**
+   - After AU₁ the WAL is at incarnation `ic+1`, unnamed (`Spec/.../wal/Discard.lean:55-79`).
+   - `walNoSaveF0` requires `walCleanI dir i` whenever `o` is present. The next generation needs it too:
+     `walAreaUnnamedK` (`BootLeft.lean:214`) and `walAreaUnnamedA_intro` (`WalNoSaveCrash.lean:230`).
+   - Nothing mints `walCleanI dir (ic+1)`. `Discard`'s spec gives none, and `walTornAuth_bump` (`Ghost.lean:1927`)
+     drops `dir` from the clean set `Cc`.
+   - Without a fix, a crash between AU₁ and AU₂ has no row to land in.
+3. **`Create`'s rename is admitted, up to the lend.** At `blank = false`, `walNoSaveF0`'s arms are:
+   - `o = none`;
+   - the unnamed `ExistFalseOk` WAL, at `blank = true` with `walNamed`. That arm is unreachable once we flip `blank`
+     early, which is fine because arm 3 covers it;
+   - arm 3, `blank = false`, which admits any `o` that has `walCleanI`.
+
+   The rename AU's post gives `walDiskAtI fresh ∗ walCleanI` (`CreateSrv.lean`). Both namings therefore fit arm 3,
+   once code can commit at all (item 1).
+
+**Proposed fix (needs etcd-grove-03, the slot's owner, and a ledger entry before any edit):**
+
+- **(F1) A lent arm for the WAL row.**
+  - Change `walNoSaveR`'s `F0` case to `walNoSaveF0 … ∨ walLentF γl`. In `walLentF γl`, the row holds
+    `cinv_own γl ½` and `cinv walLentN γl (∃ i o, walDirIsI dir i o ∗ walNoSaveD-facts ∗ (walCleanI dir i if o present))`.
+    Code holds the other `cinv_own γl ½`.
+  - Code's plain AU opens the cinv with its own half and does not need `notCrashed`.
+  - At a crash, `memberFirst_walCrash_lent` opens the cinv with the row's half. It takes the fragment and applies the
+    same keep-lemmas `memberFirst_walCrash` uses (`walDiskAt_crash_*`, `walAbsent_crash_keep`, `Crash.lean:1290-1414`,
+    `DiscardCrash.lean:62`, all of which return the old fragment), then closes it. The keep-lemmas are what make this
+    work.
+  - The lend ends (cinv cancelled, both halves together) at the next crash-aware step, inside a slot open:
+    `Discard`'s AU₂, or `Create`'s end AU.
+- **(F2) `Discard`'s AU₁ mints the clean token for `ic+1`.**
+  - Given `walCleanI dir ic`, AU₁'s post adds `walCleanI dir (ic+1)`. The source is `walTornAuth_mint` (`Ghost.lean:2128`)
+    in `Inv.lean:1338-1346`, as `Create` does.
+  - This is a WAL-package change to `Discard`'s spec (an N8 revision): ledger entry first, then the `interface/` diff.
+  - Alternative, if F2 is refused: AU₂ is crash-aware, so the row could take the unnamed WAL at `ic+1` without a clean
+    token, through a new `walNoSaveF0` arm (`o.isSome ∧ d.named = false ∧ d.H = []`, no `walCleanI`). That arm would
+    need a new crash lemma and a new `walAreaUnnamedK` variant without `walCleanI`, and it touches `BootLeft.lean`.
+    F2 is smaller.
+- **(F3) Flip `blank` to `false` *before* `Discard`, not at AU₂ (this differs from N8's text).**
+  - Do it right after `removeBackendDurably` (N3), whose `dbDurOk` first disjunct says `db` is durably gone.
+  - Then both namings sit in `walNoSaveF0`'s `blank = false` arm 3 throughout `Discard` and `Create`, and the row's
+    `blank` stays `false` until `Create`'s end AU flips it to `true` (Q-D 1).
+  - Check with etcd-grove-03: `dataKeepF`/`dbKeepF … blank` must accept `blank = false` with `db` gone
+    (`dbStOk false none = True`, `DbKeep.lean:48-50`, so yes for the `db` row).
+
+### 0.2 `FsNoErrOn` has no source in `bootstrapContractK`
+
+N1 (`Unsaved`'s fourth conjunct, `Spec/.../wal/Unsaved.lean:70-71`), N3 (`removeBackendDurably`, to refute
+"`err = nil` with `db` still there") and `Discard` (premise on `dir`, `dir.tmp`, `r`) each need `FsNoErrOn` of the paths
+they touch.
+
+- `WalA`'s `Sio` (`WalRecs.lean:138-157`) covers all inodes, `a.dir` and `dir`'s children. It does not cover `r`, the
+  backend path or `member/snap`.
+- `walAreaOk` (`CreateDefs.lean:119`) has no `Sio` facts either.
+
+**Fix (cheap):** give `specFirstK` the binder `[backend.FsNoErrAll]` (`InvBbolt.lean:143`).
+- `fsNoErrAt_of_all` (`Proof/runtime/RootClaim.lean:236`) then gives `FsNoErrAt` of any fitting path, as
+  `bootstrapBackendExistNamed.lean:49` does.
+- The `Fs.DirFits cfg.DataDir'` of `bootCfgFresh` (`InvBoot.lean` ~705) gives the fits for `dd`, `member`, `member/wal`
+  and `member/snap/db`. A small pure lemma is needed for the children, possibly already in `BootFsLaws`.
+- Dist discharges the binder from `etcdFsExts_sat` (`examples/lib/etcdstart/FsExts.lean`, already used for
+  `FsNoErrAll` by `CrashImageKRFHolds.lean`).
+- This is an instance binder on a spec, so it strengthens what dist must give (MEMORY: "generic binders strengthen
+  axioms" applies to axioms; here the binder is on a proved spec and adds no axiom). Still, name it in the ledger entry.
+- Without it, the `¬ FsNoErrOn` branch of N3's success arm leaves `db` possibly present, and the `blank` flip (F3) is
+  impossible.
+
+### 0.3 N7 is still needed
+
+`bootstrappedCluster.Finalize`'s spec is at tag `none` only: `newPostK` = `newPostKM … none` (`InvNew.lean:170/185`),
+and `bootNewPostIn` (`BootFinalizeR.lean:80`) hard-codes `isStopChansM … none`. The crash-mode backend is opened at the
+tag `t = some …` (T4), so Finalize must be generalized to `tg`: `Finalize.specM tg`. Its proof is a re-index of the
+existing one. `bootstrapRaft` takes no backend and needs no tag.
+
+### 0.4 Q-D (obligation (ii)): satisfiable with the plan below
+
+- **Q-D 1, the `γc` tie across the blank flip.** At `Create`'s end AU (crash-aware), the composition opens the slot. It:
+  - cancels the WAL lend (F1);
+  - replaces `walNoSaveF0` by `walNoSaveF1` at the new handle `h'` (same `toWalA`);
+  - flips `blank` to `true`;
+  - shoots `γc` (`own 1 none ↦ discard (some (srvOpenKey k'))`, with `k' := {k with h := h', …}`) and moves `Kb` to
+    `k'` by (O2) `srvRehandleKbLaw` (`FirstContractK.lean:107-109`);
+  - keeps the persistent shot for the post.
+
+  The tie at `SrvKeep.lean:440-444` (`if e`: `own 1 none` at `blank = false`, the shot at `blank = true`) holds on both
+  sides, because `e = true` already (the e flip after `bootstrapBackend`).
+- **Q-D 2, a crash after the end AU and before `Create` returns.** The row is `walNoSaveF1` at `e ∧ blank`.
+  `memberFirst_walCrash` covers it (`WalNoSaveCrash.lean:123-135`, `walHistH_crash_blank_clean`), and it is the same
+  state as at `bootstrap`'s return.
+- **Q-D 3.** `dbDurOk` is as in N3. Its first disjunct is what F3 uses.
+- **Q-D 4.** Scope `.first` only. `bootstrap.specFirstK` fixes `haveWAL = false`, so the `:135-147` branch is refuted by
+  `wal.Exist`'s post plus `walAreaFreshK`/`bootResLeftK`.
+
+## 1. The statement
+
+`Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrapFirstK.lean` (spec tier):
+
+```lean
+abbrev bootstrap.specFirstK : Prop :=
+  ∀ [backend.FsNoErrAll]  -- §0.2
+    (cfg …) (X L γph γt kr KbL KbcL …),
+  bootstrapContractK-premises (O1-O3, srvOpenLeftLaw (T4 O4)) →
+  {{ isPkgInit etcdserver ∗ ∃ H, bootNetOk H cfg U ∗ bootstrapContractK.pre … }}
+    bootstrap #cfg
+  {{ … bootstrapContractK.post … }}
+```
+
+The statement follows the pattern of `bootstrap.specCrashContract` (`bootstrapRestartBranch.lean` ~405): for all
+deployment names, `isPkgInit ⊢ contract`.
+
+`bootstrapContractK` must first take T4 rev. 2's additions, which are **not yet in Lean**: `token γt` in the pre,
+`srvOpenLeftLaw` (O4), `γt = kp.γo`. This is a prerequisite edit of `FirstContractK.lean:142-189`. The network premise is
+N5's `∃ H, bootNetOk H cfg U` (`BootNet.lean:38`).
+
+## 2. Per step
+
+Notation:
+- **Mode**: `P` means plain, `C` means crash-aware (the callee's AU commits with `notCrashed`).
+- **Row**: the slot row touched. `SrvKeepPh` is `.first node snap be` (`SrvKeep.lean:357`); `blank` is the row's existential, not a phase field (§4 R2/R3).
+- **Ghost**: the ghost steps.
+- **Left**: the three leftover cases of `wal.bootResLeftK` (`KeepSlotRows.lean:72-76`): (A) fresh, no WAL; (B) a blank
+  named WAL; (C) an unnamed blank WAL.
+
+The starting phase is `.first false false false`.
+
+| # | Go (bootstrap.go) | callee spec, mode | row | ghost | (A)/(B)/(C) | post / error |
+|---|---|---|---|---|---|---|
+| 1 | `:63` `TouchDirAll(DataDir)` | `bootFsTouch…` as in `Proof/.../bootstrap.lean` (open hyp `h_etcdserver_bootFsTouchMember` at `Link.lean:4525`), P | none: `dataKeepF`'s claims are on `.except` keys and the touch uses `.only [.touch]` | **B2 DirCl split**: `osNames_splitAt jd` (h7-specs N2 rev. 8, lemma (a)): code's `½ .except []` → `.only [.touch]` ⊎ `.except [.touch]`, merged back after (lemma (b)) | same in all three | err `:64` → error post with `∃ph` = `.first false false false`, code's halves merged back (lemma (b)), `fmt.ErrorfWrap` as in the plain proof |
+| 2 | `:67` `TouchDirAll(MemberDir)` | same, P | none | DirCl split/merge on `jm` | same | err `:68` → as 1 |
+| 3 | `:70` `bootstrapSnapshot` | `bootstrapSnapshot.spec` in its `.lent` form (h7-specs N2-os; open hyp `h_etcdserver_bootstrapSnapshot`), P; `Fatal` on `TouchDirAll` error (`:242-282`), so no error return | `dataKeepF`'s snapshot-directory claim lent by DirCl (lemma (c)) | DirCl split on `js` | same | ok: `snap` dir present, durable spine (`osSpineDur`, `InvCrashImage.lean:66`) |
+| 4 | `:71` `NewRoundTripper` | `rafthttp.NewRoundTripper` spec (N5: from `bootNetOk H`), P | none | none | same | err `:72-73` → error post at `.first false false false` |
+| 5 | `:76` `wal.Exist` | `wal.Exist.spec` (`Exist.lean:55`), AU is C (`notCrashed -∗ AU`) | **open/close** the slot (needs `notCrashed`), read `walDirIsI dir ic o` in `walNoSaveF0`, commit unchanged | `au_frameR` (`Exist.lean:73`) | (A) `o = none` → `b = false` by `FsNoErrAt dir` (§0.2) · (B) named blank, `b` arbitrary · (C) `ExistFalseOk` | `haveWAL := b`; `b = true` only in (B) |
+| 6 | `:89` `wal.Unsaved` (only if `haveWAL`) | `wal.Unsaved.spec` (`Unsaved.lean:51`) with `cl := true` and the row's `walCleanI` (persistent: copy), C | open/close, unchanged | — | (B) only: N1 gives `(true, nil)` (empty history, clean) | `:90-91` `uerr` → warn, keep (`haveWAL` stays, `b = true` by N1 forces the Discard branch) |
+| 7 | `:93` `removeBackendDurably` | N3 spec (`Spec/.../removeBackendDurably.lean`), P (its renames/removes are on `db`, lent by `dbKeepF_take`, h7-n4-specs) | `dbKeepF` lend (T4: `dbOpenF` not yet) | — | (B) only | err `:94` → error post (`∃ph`, `.first false false false`), `dbKeepF` back. ok: `dbDurOk` first disjunct (needs §0.2) → **F3: open slot, `blank := false`** (phase stays `.first false false false`; `blank` is the row's existential, §4 R2) |
+| 8 | `:96` `wal.Discard` | N8 (`Discard.lean:55-79`, + F2), AU₁ **P**, AU₂ **C** | **F1 lend** of the WAL row before AU₁ (slot open: `walNoSaveF0 ↦ walLentF`); AU₁ inside the cinv; AU₂ inside a slot open: cancel the lend, row `walNoSaveF0` at `walAbsentI (ic+2)` (`o = none`, arm 1) | F2: `walCleanI (ic+1)` at AU₁ | (B) only | err `:97` → error post; the lend must be closable at every error point: AU₁ done or not, AU₂ done or not (the cinv holds either) — `walLentF_close` lemma below |
+| 9 | `:99` `haveWAL = false` | — | — | — | (B) joins (A)/(C): `walNoSaveF0` at `o = none` or `ExistFalseOk` | — |
+| 10 | `:102` `bootstrapBackend` | first arm (h7-n4-specs: BModeF, `Fx/mf/D0/Qc0/Qo0/xb`, `newFileM`), at tag `t` (T4), C at its open commit | `dbKeepF` → `dbOpenF` (T4 rev. 2: token `γt` code→row→`Kb`; `γc own 1` pre→row(`dbOpenF`)→tie) | **e flip**: `srvKeepFirst_flipE` (`E/SrvKeepFlipE.lean`, h7-n4-specs): `.first false false false ↦ .first false false true` (`be`), `dbKeepF_take`; `srvDbName ½` from the flip only | all | err `:104` (`err ≠ nil ∧ xb`) → error post with the row at `dbOpenF` (Validate's error leaves it at `.first false false false`, t4-slot-answer pitfall) |
+| 11 | `:121` `bootstrapCluster` | as in the plain proof, P | none | — | all | err `:123-124` → `backend.Close` **crash-mode at tag `t`** (h7-n4-specs), error post at `.first false false true` |
+| 12 | `:128` `bootstrapStorage` → `:231-240` `bootstrapNewWAL` → `wal.Create` | N6 layer 2 `wal.Create.specSrv` (`CreateSrv.lean`; open Link hyp `h_wal_Create_Srv`); rename AU **P**, end AU **C** | **F1 lend** before the rename AU; `walAreaFreshAK` assembled from the lent row + area pieces (lemma `walAreaFreshAK_of_left` below); rename AU inside the cinv (arm 3, `walCleanI` from the AU's post); **end AU inside a slot open**: cancel the lend, `walNoSaveF0 ↦ walNoSaveF1` at `h'`, `blank := true`, **γc shot**, `Kb` by (O2) — Q-D 1 | γc shot; phase stays `.first false false true` | all | `bootstrapNewWAL` has no error return (it `Fatal`s); a crash after the end AU: Q-D 2 |
+| 13 | `:130` `Finalize` | **N7** `Finalize.specM t`, P | none | — | all | err `:131-132` → `Close` at `t`, error post at `.first false false true`, `γc` shot (the error post's `∃ph` admits it) |
+| 14 | `:150` `bootstrapRaft` | as in the plain proof (no tag), P | none | — | all | — |
+| 15 | `:151-157` return | — | phase `.first false false true` (R2/R3) | — | — | `bootOkK … (some k.i0) (hw := some h')` (`InvBoot.lean:365`): `Hwal` at the tag, `Hsdo/Hsfree True`, `HrDirs` = `dataHalfK` (T3, `InvBoot.lean:143`) assembled from the DirCl halves; `cmtInvKc`; `γc` shot |
+
+Every error post (`FirstContractK.lean:142-189`) is `∃ ph, srvKeepPh γph ½ ph ∗ …`. The composition only has to return
+its phase half, plus `dataHalfK`-free resources (the error post drops the data halves into the row). A **`walLentF`
+outstanding at an error return is not allowed**: steps 8 and 12 must cancel the lend before every return. `Discard` and
+`Create` have no early return between their AU₁/rename and AU₂/end except `Discard`'s error after AU₁, which needs
+`walLentF_cancel_any` (below).
+
+## 3. Missing lemmas (statements in outline)
+
+Defs tier unless marked.
+
+1. `walLentF` and `walNoSaveR'` (the row with F1's arm), in `E/WalRowLend.lean`, and the matching edit of
+   `SrvKeep.lean:113-114`. **Slot-owner change.**
+2. `memberFirst_walCrash_lent`, the crash law of the lent arm. Statement as `memberFirst_walCrash`
+   (`WalNoSaveCrash.lean:53`), from `walLentF γl` (the row's half) instead of `walNoSaveF`. Same conclusion. Proof: open
+   the cinv, apply the keep-lemmas, close. Then thread it through `srvKeepInv_crash`'s consumers
+   (`memberWalArea_left :325`, `walRowLeft :266`). Estimate 300-500 lines.
+3. `walRow_lend` (open the slot at `notCrashed`, needs `£`):
+   `srvKeepInv … -∗ srvKeepPh γph ½ (.first e false d) -∗ notCrashed ={⊤}=∗ ∃ γl, cinv_own γl ½ ∗ walLentInv γl ∗ notCrashed ∗ srvKeepPh …`
+   It also gives `walLentInv`'s content to code's plain AU through the cinv.
+4. `walLentF_cancel`: the slot open at a crash-aware commit, with code's `cinv_own γl ½`. It gives back
+   `∃ i o, walDirIsI dir i o ∗ walCleanI…` for the AU and closes the row at the AU's post. There are two instances:
+   - Discard's AU₂ (row back to `walNoSaveF0` at `walAbsentI`);
+   - Create's end (row to `walNoSaveF1`, Q-D 1).
+5. `walLentF_cancel_any`, for error returns: the same, closing the row at whatever the cinv holds (`walNoSaveF0` at
+   `blank = false`, arm 3).
+6. (F2) `wal.Discard.spec` AU₁ revised: `walCleanI dir ic ∗ AU₁ … COMM walCleanI dir (ic+1) -∗ Q₁`, and its proof's
+   commit through `walTornAuth_mint`. WAL package (`Proof/.../storage/wal/Discard*.lean`), proof tier, 100-200 lines,
+   plus the `interface/` diff.
+7. `srvKeepFirst_blankOff` (F3): inside the slot at `.first false false false`, the row's `blank := false` at `dbDurOk`'s first disjunct, with
+   `dataKeepF`/`dbKeepF` at `blank := false`. Needs `dbKeepF`'s `blank` monotonicity in the false direction, true by
+   `dbGoodI` (`DbKeep.lean:41`), because `blank = false` admits only more shapes only when `db` is absent. (`blank` is the row's existential, not the phase: §4 R2.)
+8. `srvKeepFirst_createEnd` (Q-D 1): the combined update of step 12's end AU. It goes from
+   `walLentF γl ∗ cinv_own γl ½ ∗ dghostVar γc (own 1) none ∗ srvKeepPh ½ (.first false false true) ∗ (O2)` to
+   `walNoSaveF1 h' ∗ dghostVar γc discard (some (srvOpenKey k')) ∗ srvKeepPh ½ (.first false false true)`. It is the
+   crash-aware AU's commit. 150-250 lines.
+9. `walAreaFreshAK_of_left`: `walAreaFreshK` (`KeepSlotRows.lean:43`) pieces plus `walLentInv` give `walAreaFreshAK`
+   (`specSrv`'s pre), with `callKey R dir = callKey R r`. 80-150 lines.
+10. DirCl split/merge glue: `osNames_splitAt`/`osNames_mergeAt` per directory, packaged as
+    `dataHalves_split`/`dataHalves_merge` producing T3's `dataHalfK` at the end. 100-200 lines (h7-specs N2 rev. 8
+    lemmas (a)-(c), if not landed yet).
+11. **N7** `bootstrappedCluster.Finalize.specM (tg)` and `bootNewPostInM tg`: re-index the proof. 60-120 lines.
+12. The T4 rev. 2 text in `FirstContractK.lean` (`token γt`, (O4) `srvOpenLeftLaw`, `γt = kp.γo`). Spec edit, ~30 lines.
+
+## 4. Risks and open points
+
+- **R1 (high): F1 is a change to the keep slot's row.** It is owned by etcd-grove-03 and decided texts reference it
+  (T4 rev. 2, G7 (A)). Every consumer of `walNoSaveR` must accept the new arm: `memberFirst_walCrash`,
+  `srvKeepFirst_lendN` (`SrvKeepFlip.lean:44`, which reads `walNoSaveF1` at `e ∧ blank`; it is unaffected if the lend
+  is cancelled by then), and the alloc. Do not start the composition before F1 and F2 are decided.
+- **R2/R3 (settled by reading `SrvKeep.lean:357, 424-445`):** the phase is `.first node snap be`; `e` is `be`, and
+  `blank` is *not* in the phase: it is existential inside the row (`∃ h blank, … walNoSaveR h blank e ∗ dataKeepF h dd
+  blank e ∗ …`). So the phases are: start `.first false false false`, after the e flip (step 10) `.first false false
+  true` (= the post's, and `srvKeepFirst_lendN`'s pre), unchanged by `Create`'s end (only the row's `blank` and `γc`
+  move). In the table read "phase `.first true …`" as `.first false false true`. `blank` is free while `e = false` (the
+  `if e` tie is `True`), so (B) starts at `blank = true` and F3 is a row-internal re-choice; at the e flip the tie needs
+  `blank = false ∗ γc own 1`, which F3 has already arranged — F3 is therefore *required* before step 10 anyway.
+- **R4: the error post after the e flip.** The row holds `dbOpenF` and the backend is at tag `t`. `Close` in crash mode
+  at `t` (h7-n4-specs) must return the row to a state the error post's `∃ph` and theorem A's restart accept.
+- **R5: `FsNoErrAll` binder (§0.2).** It is cheap, but it is a new premise on the spec theorem A consumes, so it needs a
+  ledger line. Dist has it (`etcdFsExts_sat`).
+- **R6: open Link hypotheses.** `h_wal_Create_Srv` (N6 layer 2), `h_etcdserver_bootstrapSnapshot` (N2) and N3 may stay
+  open (coordinator Q-L). `wp_bootstrapFirstK` is then conditional, like `wp_bootstrap` (`Link.lean:4525`). The dist
+  lemma inherits them as hypotheses until they close.
+- **R7: proof size.** The plain `bootstrap` proof is 339 lines. The crash-mode one adds slot opens at 5 points, two
+  lends and the flips, and its error arms multiply by the phase reached. Split the proof into helper triples per segment
+  (steps 1-4, 5-9, 10-11, 12-15) as defs-tier lemmas over the callees' specs, so `lean-check --split` keeps edits cheap.
+
+## 5. Modules and tiers
+
+| module | tier | content | est. lines |
+|---|---|---|---|
+| `Spec/.../etcdserver/bootstrapFirstK.lean` | spec | `bootstrap.specFirstK` | 60 |
+| `Proof/.../etcdserver/FirstContractK.lean` (edit) | defs | T4 rev. 2 additions | +30 |
+| `Proof/.../etcdserver/E/WalRowLend.lean` | defs | `walLentF`, lemmas 3-5, 8 | 400-600 |
+| `Proof/.../etcdserver/SrvKeep.lean` (edit, slot owner) | defs | F1 arm in `walNoSaveR` | +20 |
+| `Proof/.../etcdserver/WalNoSaveCrash.lean` (edit) | defs | lemma 2 | 300-500 |
+| `Proof/.../etcdserver/E/SrvKeepFlipE.lean` | defs | e flip (h7-n4-specs) + lemma 7 | ~400 |
+| `Proof/.../etcdserver/E/BootFirstKParts.lean` | defs | lemmas 9, 10; segment helpers (R7) | 400-700 |
+| `Proof/.../storage/wal/Discard*.lean` + spec | proof/spec | F2 | 100-200 |
+| `Spec/.../bootstrappedCluster__Finalize.lean` + proof | spec/proof | N7 | 60-120 |
+| `Proof/.../etcdserver/E/bootstrapFirstK.lean` | proof | `bootstrap.wp_proofFirstK` | 1000-1500 |
+| `etc/link-lean-first-server.txt` + `Link.lean` (generated) | linking | `etcdserver_bootstrap+FirstK: etcdserver_bootstrapSnapshot+Lent wal_Create+Srv bootstrappedCluster_Finalize+M …` (next to `+CrashContract`, ~:1265), regenerate with `etc/gen-link.py --server` | 5 + generated |
+| `Proof/.../examples/etcd/dist/BootFirstKLinked.lean` | linking | `bootstrap_firstK_law_holds : bootstrap.firstK.law` from `wp_bootstrapFirstK` + `bootNetOk` from `bootRTOk` (`raftHttpNet_membersOk` + `urlHostOk`) + `FsNoErrAll`; fed into `bootPremiseDistK_of_firstK` (`BootFirstK.lean:100`) and to the `hBK` hypotheses (`ClusterStartCC.lean:146-148`, `MemberCrashBoot.lean:200-205`, `EtcdBootCOff.lean:106-122`) | 100-200 |
+
+Total: about 3-4.5k lines, including the slot and WAL changes. The composition alone is about 1.5-2k.
+
+Order:
+1. Ledger entries (F1, F2, F3, §0.2) and sign-off from etcd-grove-03 and the coordinator.
+2. T4 text, then N7, then F2.
+3. F1 with lemma 2.
+4. The flips (e, blank, createEnd).
+5. The segment helpers.
+6. The composition, the Link, the dist lemma.
+7. `etc/tier-check.py --check`, `etc/api-check.py` (raft API untouched), `etc/gen-interface.py` for the changed specs.
+
+Note that no module passes `wp_bootstrapCrashContract` into dist yet either. The `hCrashC` analogue is the same
+missing linking step, and `BootFirstKLinked.lean` can host both.

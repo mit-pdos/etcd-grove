@@ -77,8 +77,8 @@ theorem WatchResponse.PbModelDecodeField.wp_proof
   repeat' wp_if_destruct
   all_goals first
     | -- `Header`: the bytes decoded into the sub-message (allocated empty if nil)
-      (have hN' : N = 1 := by word
-       have hT' : T = 2 := by word
+      (have hN' : N = 1 := by simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw11] at hN; omega
+       have hT' : T = 2 := by simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw11] at hT; omega
        subst hN' hT'
        try simp only [hw1, hw2]
        rw [watchRespStep_len c 1 (Or.inl rfl)]
@@ -201,8 +201,8 @@ theorem WatchResponse.PbModelDecodeField.wp_proof
              iframe
              try (ipureintro; first | exact Hd | simp_all))
     | -- `WatchId`, `Created`, `Canceled`, `CompactRevision` or `Fragment`: the varint
-      (have hN' : N = 2 ∨ N = 3 ∨ N = 4 ∨ N = 5 ∨ N = 7 := by word
-       have hT' : T = 0 := by word
+      (have hN' : N = 2 ∨ N = 3 ∨ N = 4 ∨ N = 5 ∨ N = 7 := by simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw11] at hN; omega
+       have hT' : T = 0 := by simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw11] at hT; omega
        subst hT'
        try simp only [hw0]
        rw [watchRespStep_var c N hN']
@@ -247,8 +247,8 @@ theorem WatchResponse.PbModelDecodeField.wp_proof
                   | (simp only [hxv] at Hd ⊢; simp_all)
                   | simp_all))
     | -- `CancelReason`: the bytes, checked for UTF-8, copied into the string
-      (have hN' : N = 6 := by word
-       have hT' : T = 2 := by word
+      (have hN' : N = 6 := by simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw11] at hN; omega
+       have hT' : T = 2 := by simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw11] at hT; omega
        subst hN' hT'
        try simp only [hw6, hw2]
        rw [watchRespStep_len c 6 (Or.inr (Or.inl rfl))]
@@ -303,8 +303,8 @@ theorem WatchResponse.PbModelDecodeField.wp_proof
            iframe
            try (ipureintro; first | rfl | simp_all))
     | -- `Events`: a new element, decoded from the bytes alone, appended
-      (have hN' : N = 11 := by word
-       have hT' : T = 2 := by word
+      (have hN' : N = 11 := by simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw11] at hN; omega
+       have hT' : T = 2 := by simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw11] at hT; omega
        subst hN' hT'
        try simp only [hw11, hw2]
        rw [watchRespStep_len c 11 (Or.inr (Or.inr rfl))]

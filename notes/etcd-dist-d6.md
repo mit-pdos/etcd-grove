@@ -5899,9 +5899,155 @@ premise changes; every caller is still at `TLink.triv`.
 - **A Lean pitfall met:** an auto-param default `by exact lkMoveK_triv γ` resolves `γ` in the caller's context (in
   `NewServer` a `SrvRaft`), so the defaults are written `lkMoveK_triv _`, `lkStep_triv _ _ _ _`.
 
+**13.13 Cut (C): the lease's `pf` floor interface (step 4b) (2026-12-08, branch `d6-C/2026-12-08` on (S) `9ad93f682a`;
+coordinator-E #84 7518699000; comparison `/shared/tmp/coord-03/d6-r2-cuts.md` §3, plan `d6-2b-3b4-plan.md` §3 step 4b;
+ledger 2026-12-08 "d6 (C)"). START HERE.** Built (full build green), 0 fingerprints moved, no `sorry`, no new open law;
+no Spec file changed. What landed:
+- **Names.** `SrvKN.γq` (the stored index's floor; authority = 4a′'s `metaTMR` `Q`, not done) and `SrvKN.γpf` (the
+  persisted-index floor, the lease's `pf_m`); `srvKPayEq` fixes both; `SrvRowsB.γq`/`γpf` (the restart rows allocate
+  them fresh in `srvRowsInit_ofImage`: `γq` at the image's index, its lower bound kept; `γpf` at 0).
+- **`srvKB`** gains `γq`'s lower bounds at both data and `γpf`'s authority `pf ≤ idx Dl ∧ pf ≤ idx Dn` (γf's pattern).
+  New `srvOutK k D := monoNatLbOwn k.γpf (idx D)`, `srvICK k Dn S` (image, `idx Dn ≤ idx S`, `γq` lower bound at `S`),
+  proved `srvKB_step : kbStepI (srvKB k) (srvICK k)`, `srvKB_sync : kbSyncI (srvKB k) (srvOutK k)`,
+  `srvKBF_sync` (the boot window at index 0). `KeepB` fixes its mode's output to `srvOutK k` (was existential).
+- **Restart's `pf ≤ idx D`:** `memberImageRowsR` (T10's output, `memberBackend_phase2` from `srvKB` at `(D, D)`) carries
+  `∃ pf, monoNatAuthOwn k.γpf 1 pf ∗ ⌜pf ≤ i⌝`. `crashImage_ofR` drops it: `srvCrashImageAt(K)` (reached by no axiom,
+  but `srvMemberDir`'s crashed case, so `NewServer.arm.law`'s text) does not carry it yet.
+- **`srvKBWF`** (restart rows) gains `γq`'s lower bounds (both data in the live arm, and `D0`) and `γpf`'s authority
+  with **no bound**: the `.recover` rename (`srvBkRow_renameStep`, not a commit) moves the payload to the snapshot's
+  `Ds`, and nothing relates the old committed index to `Ds`'s; `srvKBWF_top`'s abort wand likewise cannot re-bound it.
+  So the rows' backends give `bSynced → pf` (sync output) but not the restart bound; a crash in the restart window
+  reads `srvKBW` (no `pf`). The rename now takes `monoNatLbOwn B.γq (idx Ds)` from code (`srvRenStepLent`,
+  `srvRecLent`, `srvRsbRecPreK`, `srvRecBundleK`, `srvRecLawK`: used by no proof yet), and moves by the new
+  `srvKBWF_move`, not the step law. `srvKBC` carries the floors; `srvKBWF_open` takes `bkPayload ∗ srvKBC`;
+  `srvKBW_split` one direction; `srvKB_of_W` deleted (unused).
+- **`srvICF γ ρo γr γq D0 Dn S`** relational (`idx Dn ≤ idx S`, `γq` lower bound at `S`); `srvKBWF_step` at it,
+  `srvKBWF_sync` at `Out D := monoNatLbOwn γpf (idx D)`; `srvRecMode` at both.
+- **`isServer` conjunct:** `srvBeHooked … (Pf := fun _ => True)` gains `□ ∀ D, bSynced B.γB D -∗ ▷ Pf D`; `srvFieldsAt`,
+  `srvFieldsAtM`, `isServer`, `isServerM` take the same defaulted `Pf`. Every construction (`NewServer`, `NewServerR`,
+  `SnapApplyIsServer`) is at the default. A non-default instance needs the NewServer and applySnapshot specs (Spec files)
+  to state `isServer(M)` at `Pf := srvOutK k`: not done (no Spec change); the lease's step 4 owns that.
+- **Not done:** 4a′ (no `γq` authority anywhere: the floor half of `kbIcLaw` stays unproved; not needed for green);
+  `srvKBF`'s step law (the boot window's certificate); carrying `pf` through the crash image.
+- **Open laws whose text grew:** `hBK` (via `srvKPayEq`), `hNSF`, `hNSC`, `hR`, `hF0e` (via `KeepB`/`KeepBc`'s `srvKB`
+  and `KeepB`'s fixed output); before/after in the ledger entry.
+- **Checks:** see the STATUS entry of 2026-12-08 "d6 (C)".
+
+**13.12.11 Step (S): txn's and mvcc's write specs ordered: hook, commit, `End` (2026-12-08, branch `d6-a5b/2026-12-08`;
+coordinator-E #84, sizing `/shared/tmp/coord-03/d6-S-sizing.md` §1; ledger 2026-12-08 "d6 (S)"). (superseded as START
+HERE by 13.13.)** Built,
+as §1 states it, no deviation in the specs' text:
+- **mvcc.** `Txn.End.contract`'s write arm takes `(Q -∗ |={⊤}=> P ∗ Z)`, its post drops `Q`; `mvccTxn_leaseDelete.law`
+  the same; internally `txnEndPreH γ kind R Zu` (write arm `R -∗ |={⊤}=> P ∗ Zu`), `txnEndXPost kind G Zu` (its `R`
+  parameter dropped: the step's result is the update's), `metricsTxnWrite.End.spec`, `storeTxnWrite.End.spec`,
+  `watchableStoreTxnWrite.End.spec` (the update applied to the step's `R`; at the watchable store the inner update
+  carries the lock's slot `wsSlot` through: `R' := wsSlot ∗ R`, `Zu' := wsSlot ∗ Zu`). The readers' corollaries
+  (`spec_R`) instantiate `Zu := R` with the update `fun R => P ∗ R`, so `End.specR`'s text is unchanged.
+- **txn.** `csA P f Pre Q := Pre ∗ hookRun P f Pre Q`; `putAUW`/`delAUW`/`txnBeginAUW … P Q …` with the commit a wand
+  from `Q` ending in `|={⊤}=> P ∗ R`; `Put`/`Txn.specSole`/`DeleteRange` lose `Post`; `txn.end_write` takes
+  `commitAU … (|={⊤}=> P ∗ R)` (no `P`), the update the identity; the exported `txn_runTxn` restated.
+- **lease.** `lessor.Revoke.spec`: `Pre ∗ hookRun P f Pre Q` for `csContractA`, payload
+  `winWit … -∗ Q -∗ auEnd … (|={⊤}=> P ∗ Y)`, no `Post`.
+- **Unchanged:** `mvccDeleter`, `srvApi.csContractA`, the apply package's contracts (`revokeClause` included) and
+  appliers' specs. The appliers (`applierV3backend__{Put,Txn,DeleteRange}`) split `csContractA` into txn's `csA` and its
+  closing wand, which they run inside the commit's payload, `Post` folded into txn's `R` as `(…) ∗ Post`;
+  `revokeClause_of_lessorInv` (`LessorDerive.lean`) does the same with `Y ∗ Post` through `srvApi.auBegin_wand`.
+  `auEnd_wand` moved from `apply/KVBuild.lean` to `lease/MvccShapes.lean` as `srvApi.auEnd_wand` (beside
+  `auBegin_wand`), for `LessorDerive`, which cannot import `KVBuild`. mvccfull's `endCb_txnEnd` keeps the commit's
+  result as `Z`; `runner.apply`'s `Revoke` call carries `hookPost` in `Y`.
+- **Checks:** see the STATUS entry of 2026-12-08 "d6 step (S)" (full build, `tcb-report.py --check`, the three d6
+  collections, tier, gen-init, bounds).
+- **What (S) does not do** (sizing §3): the server's close still cannot know the bump happened. Next: P1 (the half at
+  `pending = true` now reaches the commit's payload through `Q`), and a bump witness in the commit's post with a KV
+  close that takes it (sizing §3 (a), (b)).
+
+**13.12.10 Step a5, P1: the channel cannot carry `pending = true` (2026-12-08, branch `d6-a5b/2026-12-08`, `lean`
+merged at `d5ae352473`; coordinator-E #84, P1). (superseded as START HERE by 13.12.11.)** Not built, and no ledger before/after of definitions:
+the channel E ruled (an `AEnv` field the end builder of `envAus` takes and gives back, carrying the apply thread's
+`applyThread` half at `pending = true`) cannot be fed, for two reasons that are both about *when* resources reach the
+commit's atomic update, not about which carrier holds them. No Lean changed; the main baseline is untouched.
+- **Finding 3: everything the end builder gets is captured before the hook.** The end builder is applied inside
+  the commit update the applier hands to txn, and txn's specs take that update as a *precondition of the call*,
+  beside the critical-section contract: `txn.Put.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/txn/Put.lean`:
+  `txn.csA P f Pre Q Post ∗ txn.putAUW γ w o L I R`), `Txn` (`txnBeginAUW`), `DeleteRange` (`delAUW`), the lessor's
+  deleter (`mvccDeleter`: `hookRun … ∗ AU …`). In the appliers the end builder (`HauE`) runs in the begin update's
+  continuation, over resources the applier holds at the call (`applierV3backend__Put.lean:126-130`,
+  `applierV3backend__Txn.lean:105-118`: `Hw`, `HWt`, `Hnx`, `HnxT`); the only thing the continuation receives later is
+  the lessor's `winWit`. The hook's output `Q` (where the apply thread's half at `pending = true` is, after
+  `hook_set_au`) goes to txn's `csA` wand, never to the commit update. So at the server a channel field can hold only
+  what the apply thread has *before* the hook: its half at `pending = false`, which the hook itself needs
+  (`hookSpec`'s pre, `ghostVar_update_halves` in `hook_set_au`), or a token. And no resource captured before the hook
+  can refute the pre-hook state at the bump: that state really exists while the commit update exists, so it is
+  consistent with everything owned then. The bump must therefore *accept* the pre-hook state (`pending = false`,
+  `p = i - 1`, link moved to `i = p + 1`), which `ixLinkOk` forbids. This holds for every carrier (P1's field,
+  `E.Wt`, `winTieBody`), so P1 does not help over P2 here.
+- **Finding 4: the close is not ordered after the bump either.** `Txn.End.contract`'s write arm (`Spec/.../mvcc/Api.lean`,
+  (O5)) takes the caller's update `|={⊤}=> P ∗ Z` as a resource of its own, independent of the commit update's
+  `Q`; "after the bump" is the docstring's, not the triple's. The server's close (`writes_done`, in
+  `EtcdServer__applyEntryNormal.lean`'s `hook_pre`, txn's `csA` wand) must then be valid at a state where the bump
+  has not happened, and for a KV write it is not (`lkStep_srvLink_doneBumped` needs the link in its pending
+  disjunct; at `eff = p = i` the unbumped link ends at `i - 1 < eff`). 13.1's use of (O5) (refuting the gap at
+  *other* committers by `token γ.pend`) is unaffected; a5's close relies on the order and cannot.
+- **What would work (for E).** (S) Order the three steps in the specs: the commit update built from the hook's
+  output (txn's write specs: the commit part of `putAUW`/`txnBeginAUW`/`delAUW` a wand from `Q`, or `csA`'s `Q`
+  passed to it), and `End`'s update taking the commit's post (`Q -∗ |={⊤}=> P ∗ Z`); Spec changes in txn and mvcc
+  (proved functions, but in the meaning of the axioms that reach `Txn.End.contract`/txn's specs: a review like (O5)'s).
+  Then P1's field carries the half at `pending = true` as ruled. (W) Keep the specs and widen the link: `ixLinkOk`
+  admits the two unordered states (bumped before the hook: `¬pending ∧ e = p + 1`; closed before the bump:
+  `e = p - 1` with a debt), and `kbIcLaw` at `certK_get` excludes them at quiescence by tokens the apply thread holds
+  there (e.g. P1's field as a token the commit update takes and returns: once the applier has it back, no commit is
+  in flight). (W) is P2 plus a debt state; its exclusion argument is not worked out.
+- **Checks** (at `d5ae352473`, `lean` merged, no Lean edit): full build exit 0 (74971 jobs); `etc/tcb-report.py --check` exit 0,
+  `trust base matches etc/tcb-baseline.txt (311 axioms, 0 sorries, 63 opaques)` (output and the 311 `axiom NAME FP` lines:
+  `/shared/tmp/coord-03/fp-a5-before.txt`; no after: nothing built); collections `d6-a5-link`, `d6-4a-metaTMR` (8 mentions),
+  `d6-a2-srvShare` exit 0; tier ok (191), gen-init ok (333), bounds ok (379).
+- **Next.** E's ruling between (S) and (W) (or another order mechanism); `stq` ⅛, part 2 with gap (ii) and part 1 wait on it.
+
+**13.12.9 Step a5 after E's (a): `stq` ⅛ is not green alone, and the bump cannot see `pending` (2026-12-08, branch
+`d6-a5b/2026-12-08` on `d6-a5/2026-12-08` `36ce9c5572`; coordinator-E #84 (a); ledger 2026-12-08 "d6 a5: `stq` ¼ → ⅛").
+(superseded as START HERE by 13.12.10.)** Built: the ledger entry (step 0), the collection `etc/tcb-collections/d6-a5-link.txt`, and the link's
+two moves at a KV write (`SrvLink.lean`: `ixLinkAt_pend`, `ixLinkAt_bump`), used by nothing yet. Not built: steps 1-3,
+for the two findings below.
+- **Finding 1: step 1 cannot be green alone.** `envAus_tie` (`WinTieApply.lean`) builds `envAus`' end builder from
+  `au_end_tie`, which updates `γs.st` (notify: its pending component; commit: its log) and so must hold all of it: the
+  store invariant's ½ (`kvStoreInvG`), the tie's ¼ (`winTieBody`) and the end builder's `wStQ E.γs E.stq`. At `stq = ⅛`
+  that is ⅞; the missing eighth is the link's, in `consInv … (srvLink γ γw)`, so step 1 is step 2. The same for
+  `au_restore_tie` (`SnapApplyWalk.lean:730`). A throwaway home for the eighth (an invariant `∃ x, ghostVar γs.st ⅛ x`
+  passed to both builders) would need threading to `SnapApplyWalk` through `isServerCI`'s 25 construction sites:
+  step 3's plumbing, done twice; not done.
+- **Finding 2: the bump cannot show `pending = true`.** The commit step of a non-empty write must move the link's
+  prefix to the entry's target `At` (`srvNxT`), ending at `p + 1`, the pending disjunct of `ixLinkOk`, which needs
+  `s.pending = true`. `ixLinkAt_bump` proves the move given `pending = true` (the target ends past the linked prefix
+  because its model is longer; past `p` by `idRows_agree`; at most at `p + 1` by `srvNxT`'s counter bound; and the
+  link cannot already be in its pending disjunct). But `envAus`' end builder (`apply/Chain.lean:1036`) receives only
+  `wStQ E.γs E.stq log c`, `E.Wt w`, `E.Nx …`, `E.NxT …` (persistent: from the certificate, made before the applier,
+  so before the hook that sets `pending`), the items premise and `winWit`; the apply thread's `applyThread` half is in
+  none of them, and the bump owns nothing exclusive to "after the hook" from which `pending = false` could be refuted
+  (the flag's token `token γ.pend` sits in `batchLockInv`, held by mvcc's write transaction, which `auEnd` does not
+  pass on). Every carrier is axiom-reached: `envAus`/`AEnv` (a new argument or field), `E.Wt`'s pin to `winTok γt`
+  (`winTieRes`), `winTieBody`. (A write with no changes, `pend = []`, leaves the log: `ixLinkAt_pend` moves the
+  eighth with no `pending` needed.)
+- **Options for E.** (P1) A channel in reached text: `envAus`' end builder takes a server-chosen resource the applier
+  passes through and gets back (e.g. a new `AEnv` field `Fl : IProp GF := True`, at the server the apply thread's
+  `applyThread γA s` with `s.pending = true`, or a "hooked" token the hook hands out), the appliers' specs carrying it
+  as they carry `E.Wt`; this moves the deep fingerprints of the four §13.7 axioms (`apply.AEnv`, `apply.envAus` in
+  their meaning) and needs a review like B3's. (P2) Drop `pending = true` from `ixLinkOk`'s second disjunct (internal,
+  steps 1-3 then go through); the owned-`Hk` route loses its exclusion ("the committer's `token γ.pend` rules out a
+  bump"): a stale bumped link with nothing in flight is no longer excluded, so `kbIcLaw` at `certK_get` would need
+  another argument. (P3) Have the hook record the entry's target in the link and the certificate read it: not
+  possible, the certificate is made before the hook.
+- **Checks** (at `36ce9c5572` and after the new lemmas): full build exit 0 (74969 jobs); `etc/tcb-report.py --check`
+  (deep fingerprints) exit 0, `trust base matches etc/tcb-baseline.txt (311 axioms, 0 sorries, 63 opaques)`;
+  collections `d6-4a-metaTMR`, `d6-a2-srvShare`, `d6-a5-link` exit 0 (the last: no `mention` line, no axiom reaches
+  `srvLink`, `ixLinkAt`, `ixLinkOk`, `idRow`, `idRows`, `latePub`, `lkStep`, `au_end_tie`, `au_restore_tie`,
+  `envAus_tie`, `isServerCI`); tier ok (191), gen-init ok (333), bounds ok (379).
+- **Next.** E's ruling between P1 and P2; then steps 1-2 together (`stq` ⅛ at the eight places of the ledger entry;
+  `au_end_tie`/`au_restore_tie` open `consInv` and use `ixLinkAt_pend`/`ixLinkAt_bump`; `ci_swap`, `Close`), then
+  step 3.
+
 **13.12.8 Step a5, part 3: the link's identity rows (gap (i)); parts 1-2 stop at axiom-reached text (2026-12-08,
 branch `d6-a5/2026-12-08` off `lean` `d584b606e2`; route `/shared/tmp/coord-03/d6-owned-hk.md`, ledger 2026-12-08 "d6 a5").
-START HERE.** Coordinator-E (#84, 2026-12-08) approved a5's proof-only parts: (1) the server allocates `srvLink` and
+(superseded as START HERE by 13.12.9.)** Coordinator-E (#84, 2026-12-08) approved a5's proof-only parts: (1) the server allocates `srvLink` and
 `isServerCI` holds `consInv … srvLink`; (2) `au_end_tie` moves the link's eighth, so a KV bump needs `pending = true`;
 (3) gap (i)'s identity rows. Built: (3). Not built: (1), (2), for the reason below.
 - **Part 3, built** (`SrvLink.lean` only; no user yet, every caller at `TLink.triv`). `idRow γ nm j` (persistent,

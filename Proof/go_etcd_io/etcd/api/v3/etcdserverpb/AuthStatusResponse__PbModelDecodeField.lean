@@ -68,8 +68,8 @@ theorem AuthStatusResponse.PbModelDecodeField.wp_proof
   repeat' wp_if_destruct
   all_goals first
     | -- `Header`: the bytes decoded into the sub-message (allocated empty if nil)
-      (have hN' : N = 1 := by word
-       have hT' : T = 2 := by word
+      (have hN' : N = 1 := by simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6] at hN; omega
+       have hT' : T = 2 := by simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6] at hT; omega
        subst hN' hT'
        try simp only [hw1, hw2]
        rw [authStatusRespStep_len c 1 rfl]
@@ -192,8 +192,8 @@ theorem AuthStatusResponse.PbModelDecodeField.wp_proof
              iframe
              try (ipureintro; first | exact Hd | simp_all))
     | -- `Enabled` or `AuthRevision`: the varint
-      (have hN' : N = 2 ∨ N = 3 := by word
-       have hT' : T = 0 := by word
+      (have hN' : N = 2 ∨ N = 3 := by simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6] at hN; omega
+       have hT' : T = 0 := by simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6] at hT; omega
        subst hT'
        try simp only [hw0]
        rw [authStatusRespStep_var c N hN']

@@ -60,8 +60,12 @@ theorem snap_isServer {γL : GName} (on : Bool) (s : Loc) (γ : ApplyNames) (ci 
   · iunfold srvBeHooked
     iexists d', hk, lgh, d'.gx
     iframe HbhF Hbh HhkAt HB
-    ipureintro
-    exact ⟨rfl, hcK, hhP, rfl, rfl, rfl⟩
+    isplitr
+    · ipureintro
+      exact ⟨rfl, hcK, hhP, rfl, rfl, rfl⟩
+    · iintro !> %D -
+      inext
+      itrivial
   icombine Hcl Hclv gives %Heq
   subst Heq
   have hok : srvEnvOk s (snapγ γ π0 d'.γB) ci
