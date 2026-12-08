@@ -308,3 +308,31 @@ lists the same axioms with the same fingerprints, in the collections that reach 
 hash goes into the land request for coordinator-E's delta check, the two premise widenings with §7.1 as evidence. No
 `TopLevelRobustness` statement mentions `urlHostOk` directly; whether one reaches it through a definition is to be
 checked with the same scratch collection, roots `TopLevelRobustness`, before the Lean change.
+
+### 7.4 TopLevelRobustness scan (2026-12-08, before any `urlHostOk` Lean; the lead's request)
+
+Run on the VM against this branch after merging `bed78b9e54`, with a full `lake build` first (exit 0). The scratch
+files were not committed.
+
+- **Trust bases.** I ran `TCB_CACHE= etc/tcb-report.py` with a scratch collection: `roots TopLevelRobustness` and
+  `nomention urlHostOk`. 205 of the 10315 roots match, and none reaches a `sorry`. The opaque `http.urlHostOk`
+  (`Boundary.lean:405`) is **reached by 13** of the 205.
+  - **Axioms reaching it: 4.** All four are in §7.3's list, with the fingerprints given there:
+    - `etcd_dist.NewPeerHandler_dist.wp_proof` 3599459752192904282;
+    - `etcd_dist.Serve_dist.wp_proof` 18092375743758645478;
+    - `http.NewRequest_ok` 4353193181945161566;
+    - `types.NewURLs.wp_proof` 7871495194403947367.
+  - **§7.3's fifth, `http.ClientGet_ok` (13601320828094871223), is in no TopLevelRobustness root's trust base.** It
+    is reached only through `getClusterFromRemotePeers`, i.e. the server `Link`'s `wp_isMemberBootstrapped` →
+    `wp_bootstrapNewClusterNoWAL` → `wp_bootstrap`, which no top-level result links yet. Its fingerprint still moves
+    with the definition (it is in `etc/tcb-baseline.txt`), but no top-level statement's trust base changes through it
+    until H7 links the first start.
+- **Statements.** For each TopLevelRobustness statement definition I walked, in Lean, the constants its type and body
+  reach: definitions' bodies, inductives' constructors, and opaques' and axioms' types, without entering an axiom. There
+  is one scratch script per part (Main and the 14 parts), importing that part's `Spec/**/TopLevelRobustness` modules.
+  - All 56 `.spec` definitions of the 49 `TopLevelRobustness` files are clean: no path from any of them to `urlHostOk`.
+    Their closures hold 2,385 to 61,734 constants, and the only axioms in them are Lean's core ones, `Classical.choice` and the like.
+  - The positive control, `http.NewRequest_spec`, was found: `NewRequest_spec → urlHostOk`.
+- **So** no TopLevelRobustness statement mentions `urlHostOk`, directly or through a definition it unfolds to. Thirteen
+  roots reach it only through the four axioms they rest on. The definition of §7.2 changes no top-level statement. It
+  moves the fingerprints of the five axioms of §7.3, four of them inside top-level trust bases.
