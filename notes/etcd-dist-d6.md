@@ -5899,8 +5899,59 @@ premise changes; every caller is still at `TLink.triv`.
 - **A Lean pitfall met:** an auto-param default `by exact lkMoveK_triv γ` resolves `γ` in the caller's context (in
   `NewServer` a `SrvRaft`), so the defaults are written `lkMoveK_triv _`, `lkStep_triv _ _ _ _`.
 
+**13.12.8 Step a5, part 3: the link's identity rows (gap (i)); parts 1-2 stop at axiom-reached text (2026-12-08,
+branch `d6-a5/2026-12-08` off `lean` `d584b606e2`; route `/shared/tmp/coord-03/d6-owned-hk.md`, ledger 2026-12-08 "d6 a5").
+START HERE.** Coordinator-E (#84, 2026-12-08) approved a5's proof-only parts: (1) the server allocates `srvLink` and
+`isServerCI` holds `consInv … srvLink`; (2) `au_end_tie` moves the link's eighth, so a KV bump needs `pending = true`;
+(3) gap (i)'s identity rows. Built: (3). Not built: (1), (2), for the reason below.
+- **Part 3, built** (`SrvLink.lean` only; no user yet, every caller at `TLink.triv`). `idRow γ nm j` (persistent,
+  timeless): every committed prefix ending at `j` has the KV model of the one shorter; `idRows γ nm eff p` the rows of
+  `(eff, p]`, a new conjunct of `ixLinkAt γ nm s` at `(s.eff, s.p]`. Lemmas: `idRows_sub`, `idRows_snoc`,
+  `idRows_take`, **`idRows_agree`** (two committed prefixes ending in `[eff, p]` have one KV model: the law's "from
+  the link's end to `mi`"), **`ixLinkAt_model`** (not in the pending disjunct, the link's eighth is at the KV model of
+  any committed prefix ending in `[eff, p]`, with a way back). Movers: `hr` (range inclusion) on `srvLink_IL_mono`/
+  `_step`/`lkStep_srvLink`; `lkStep_srvLink_skip` removed (a skip without an identity fact cannot keep the rows);
+  `lkStep_srvLink_skipId` takes `hi : i = p + 1` and `R ⊢ idRow γ nm i` at the published names (the applier's per-entry
+  fact, the natural shape) and keeps the prefix, so `ixLinkOk`'s first disjunct need not be tightened to `e = p`
+  (13.12.7's last item is moot); `_relink` threads the rows; new `lkStep_srvLink_closeId`, the non-bumped close
+  (`hnb`: not in the pending disjunct; `R` gives a committed prefix ending at `k = p + 1` and the row of `k`).
+  `InvApply.lean`'s `skip_doneR` docstring still says the skip "re-links" (left, to spare its importers a rebuild).
+- **Why parts 1-2 stop.** (1) cannot be green without (2): once `isServerCI` is at `srvLink` and the link is
+  published, the close `writes_doneR` of a KV entry needs `lkStep_srvLink_doneBumped`, i.e. the link in its pending
+  disjunct, which only the bump in `au_end_tie` can put it in (an unpublished link held forever would make (1)
+  vacuous). (2) needs the link's eighth of `γs.st` (`ixLinkAt`'s `ghostVar nm.γs.st ⅛`), which the bump must update
+  with all the others; today the fractions are the store invariant's ½, the tie's ¼ (`winTieBody`) and the apply
+  thread's ¼ (`wStQ E.γs E.stq`, `E.stq = ¼`), so the eighth must come out of one of the last two, and both are
+  axiom-reached:
+  - **(a) `stq` ⅛** (the plan's route). Before/after: `InvApplier.lean:744` `srvEnvOk`'s `E.stq = (1 : Qp).half.half`
+    → `(1 : Qp).half.half.half`; the server's `AEnv` literals `stq := (1 : Qp).half.half` → `.half.half.half`
+    (`NewServerR.lean:1857`, `NewServer.lean:1737` and their restatements); the hypotheses `hq : E.stq = ¼` of
+    `WinTieApply.lean:58/104/145`, `SnapApplyKV.lean:52`, `SnapApplyWalk.lean:710`, `EtcdServer__applyEntryNormal.lean:620`.
+    Reach (scan below): `apply.AEnv.stq` and `wStQ` in `EtcdServer.leaseTimeToLive.wp_proof`, `EtcdServer.rangeStream.wp_proof`,
+    `etcd_dist.NewPeerHandler_dist.wp_proof`, `etcd_dist.Serve_dist.wp_proof` (they quantify over `E`: the field's
+    value, not their text; `srvEnvOk` itself reached by none, 13.12.7). Out of this step's scope (E: the frontend half).
+  - **(b) the tie's quarter split** (`WinTie.lean:399`, `winTieBody`'s `ghostVar γs.st (1 : Qp).half.half (log, p)` →
+    `(1 : Qp).half.half.half`, the freed eighth to the link at publication). Reach: `winTieBody` and `winTieInv` are
+    in the same four axioms' meaning, so this changes their deep fingerprints (`--check` would fail). Not an option
+    without a ledger entry either.
+  - Either way, `au_restore_tie` (`WinTie.lean:652`, the restore also moves `γs.st`) then needs the link's eighth too
+    (gap (ii)), and `au_end_tie` must take `inv applyN (consInv γA Rw (srvLink γ γw))`, the apply thread's
+    `applyThread` half at `pending = true` and the entry's target (`srvNxT`, option (A)) to move the link to its
+    pending disjunct. `au_end_tie`, `envAus_tie` and `au_restore_tie` themselves are reached by no axiom.
+- **Reach** (fresh, no `--reuse`, scratch collection `roots .`, `axioms ^$`, `nomention` of `srvLink`, `ixLinkAt`,
+  `ixLinkOk`, `idRow`, `idRows`, `latePub`, `SrvLate`, `lkStep`, `lkStep_srvLink_skipId`, `lkStep_srvLink_closeId`,
+  `ixLinkAt_model`, `consInv`, `TLink`, `isServerCI`, `winTieInv`, `winTieBody`, `au_end_tie`, `au_restore_tie`,
+  `apply.AEnv.stq`, `wStQ`, `kvStoreInvG`, `envAus_tie`; not committed), the same 45 pairs before and after:
+  `consInv`, `TLink` in the four `bootstrap.wp_proof*`; `winTieInv`, `winTieBody`, `apply.AEnv.stq`, `wStQ`,
+  `kvStoreInvG` in the four of §13.7; `kvStoreInvG` also in `RequestProgress_dist`, `Watch_dist` and the 15
+  `authd.*_dist`. **None** for every link name (old and new), `isServerCI`, `au_end_tie`, `au_restore_tie`, `envAus_tie`.
+- **Next.** E's decision between (a) and (b) (a ledger entry naming the four axioms); then (2) with gap (ii), then (1)
+  (`NewServer`/`NewServerRAt` allocate `γw`, pass `srvLink γ γw`, publish before `start`; `isServerCI … (Lk := srvLink
+  γ γw)` at every construction; the apply loop's steps: hook, `skipId` with the applier's `idRow`, advance,
+  `doneBumped`/`closeId` at `writes_done`).
+
 **13.12.7 Option (A) green, and `lkStep` an update (2026-12-06, branch `imgrow12` off `imgrow11-wip/2026-12-06`
-`0545fb8605` with `imgrow9/2026-12-06` `241c7ccbf5` merged). START HERE.**
+`0545fb8605` with `imgrow9/2026-12-06` `241c7ccbf5` merged). (superseded as START HERE by 13.12.8.)**
 - **Option (A) green** (13.12.6's WIP, unchanged: its three projection fixes and `ApplyEntryOn.lean`'s `omit package_sem
   in` were all it needed): full VM build exit 0 (74285 jobs); `etc/tcb-report.py --check` exit 0 (312 axioms, 0
   `sorry`s, 63 opaques: the baseline); `etc/axiom-tok-check.py --check` exit 0 (303 Prop axioms: 255 pass, 48 by an

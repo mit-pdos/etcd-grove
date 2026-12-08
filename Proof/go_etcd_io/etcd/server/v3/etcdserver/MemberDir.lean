@@ -157,12 +157,15 @@ def srvMemberDir (κ : SrvCustody GF) (γ : SrvRaft) (ρ : ReqNames) (id : w64) 
         srvCrashImageAt γ w.ρo id dd w.S w.σ w.i w.A w.D w.mb w.M)
   | .gen X L γph γt kr KbL KbcL, .fresh ctxs =>
       letI := X.ext; letI := X.semOk; letI := X.has
-      iprop(∃ γd γc γi : GName, ⌜kr = srvKeyF ρ γc γi ∧ γ.snapLoc id = some γd⌝ ∗
+      -- (hNS H4, 2026-12-07) the key also pins raft's names, the WAL area `a` and the snapshot hook `sd`;
+      -- (hNS H4 (4b), 2026-12-08; G7 (A)) and raft's arm `x`, the vacancy's
+      iprop(∃ (γd γc γi : GName) (a : WalA GF) (sd : w64 → IProp GF) (x : CrashNames),
+        ⌜kr = srvKeyF ρ γ γc γi a sd x ∧ γ.snapLoc id = some γd⌝ ∗
         -- (hNS H3, 2026-12-07) T3's one-shots, pending, their names the key's (allocated with the slot)
         dghostVar γc (DFrac.own 1) (none : Option SrvOpenKeyT) ∗ dghostVar γi (DFrac.own 1) false ∗
         ((walAreaFreshK (srvWalDirOf dd) ∗ dataAreaLeftK dd false) ∨
          (walAreaBlankK (srvWalDirOf dd) ∗ dataAreaLeftK dd true) ∨
-         (walAreaUnnamedK (srvWalDirOf dd) ∗ dataAreaLeftK dd false)) ∗ (∃ x, nodeVacantA γ.cl id x) ∗
+         (walAreaUnnamedK (srvWalDirOf dd) ∗ dataAreaLeftK dd false)) ∗ nodeVacantA γ.cl id x ∗
         srvKeepInv (lctx := hG.goose_localGS.goose_go_local_context) γ id dd γd RaftState.init (KbL L) (KbcL L)
           kr γph γt L ∗
         srvKeepPh γph (1 : Qp).half (.first false false false) ∗

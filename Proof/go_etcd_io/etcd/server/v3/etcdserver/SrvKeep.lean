@@ -69,6 +69,18 @@ server's metadata, sized (`walDiskAt_crash_blank_keep` keeps all four: an image 
 def walNoSaveD (d : WalDur) : Prop :=
   d.H = [] ∧ d.cut = 0 ∧ (∃ id cid : w64, d.metadata = walMetaEnc id cid) ∧ d.sized = true ∧ d.pur = 0
 
+/-- (hNS H4 (4b), 2026-12-08; Q-D) `walNoSaveF`'s first arm: the directory's disk fragment. -/
+def walNoSaveF0 (h : WalH GF) (blank : Bool) : IProp GF := letI := h.ext; letI := h.semOk; letI := h.has
+  iprop(∃ (i : Nat) (o : Option WalDur), WalFs.walDirIsI (W := h.W) h.dir i o ∗ ⌜∀ d, o = some d → walNoSaveD d⌝ ∗
+    (⌜o = none⌝ ∨ WalFs.walCleanI (W := h.W) h.dir i) ∗ (⌜o = none ∧ blank = false⌝ ∨
+    (⌜o.isSome ∧ blank = true⌝ ∗ WalFs.walNamed (W := h.W) h.dir i) ∨ ⌜blank = false⌝))
+
+/-- (hNS H4 (4b), 2026-12-08; Q-D, etcd-grove-03 #84 7471796484) `walNoSaveF`'s second arm: the opened WAL `h` at
+`Create`'s history `[]`. -/
+def walNoSaveF1 (h : WalH GF) (blank : Bool) : IProp GF := letI := h.ext; letI := h.semOk; letI := h.has
+  iprop(walHistH h [] true ∗ WalFs.walCleanI (W := h.W) h.dir h.γ.inc ∗
+    ⌜blank = true ∧ ∃ id cid : w64, h.md = walMetaEnc id cid⌝)
+
 /-- (B4 S4, 2026-12-04, `notes/etcd-crash-b4.md` §6, route 3) **No save yet in the WAL directory `h.dir`** (a first
 start's slot row before `newRaftNode`): the directory's disk fragment at some incarnation, holding no WAL or a blank
 one (`walBlank`: `Create`'s records, nothing a `Save` wrote), before `wal.Create` and while `Discard` runs; or the
@@ -90,15 +102,28 @@ WAL area only beside `dataLeft _ false`, as `memberAreasLeft` pairs them. (B4 S2
 (`dirDurable_crash_keep`) for the next generation's area. (`hNT`, WT-1's route (1), 2026-12-05, etcd-grove-03 #50
 7436806235) A WAL in the directory has its incarnation recorded clean (`walCleanI`: `wal.Create.spec`'s post, and
 across a crash `walDiskAt_crash_clean_named_keep`), so that the crash law finds the never-torn wand at the new
-generation (`memberFirst_walCrash`). -/
-def walNoSaveF (h : WalH GF) (blank : Bool) : IProp GF :=
-  letI := h.ext; letI := h.semOk; letI := h.has
-  iprop(WalFs.dirDurable (W := h.W) h.r ∗ ((∃ (i : Nat) (o : Option WalDur), WalFs.walDirIsI (W := h.W) h.dir i o ∗
-      ⌜∀ d, o = some d → walNoSaveD d⌝ ∗ (⌜o = none⌝ ∨ WalFs.walCleanI (W := h.W) h.dir i) ∗
-      (⌜o = none ∧ blank = false⌝ ∨ (⌜o.isSome ∧ blank = true⌝ ∗ WalFs.walNamed (W := h.W) h.dir i) ∨
-        ⌜blank = false⌝)) ∨
-    (walHistH h [] true ∗ WalFs.walCleanI (W := h.W) h.dir h.γ.inc ∗
-      ⌜blank = true ∧ ∃ id cid : w64, h.md = walMetaEnc id cid⌝)))
+generation (`memberFirst_walCrash`). (hNS H4 (4b), 2026-12-08) The two arms
+are `walNoSaveF0`, `walNoSaveF1`, each with the old arm's text; the meaning is unchanged. -/
+def walNoSaveF (h : WalH GF) (blank : Bool) : IProp GF := letI := h.ext; letI := h.semOk; letI := h.has
+  iprop(WalFs.dirDurable (W := h.W) h.r ∗ (walNoSaveF0 h blank ∨ walNoSaveF1 h blank))
+
+/-- (hNS H4 (4b), 2026-12-08; Q-D) **The slot row's form of `walNoSaveF`** (`srvKeepAt`'s `.first false`): the opened
+arm `walNoSaveF1` at `e ∧ blank` (put there by `bootstrapContractK`'s `blank` flip at `wal.Create`'s success; the
+row's `γc` tie makes it the only possible arm there), else `walNoSaveF0`. -/
+def walNoSaveR (h : WalH GF) (blank e : Bool) : IProp GF := letI := h.ext; letI := h.semOk; letI := h.has
+  iprop(WalFs.dirDurable (W := h.W) h.r ∗ if e && blank then walNoSaveF1 h blank else walNoSaveF0 h blank)
+
+theorem walNoSaveR_F (h : WalH GF) (blank e : Bool) : walNoSaveR h blank e ⊢ walNoSaveF h blank := by
+  unfold walNoSaveR walNoSaveF
+  cases (e && blank)
+  · simp only [Bool.false_eq_true, ite_false]
+    iintro ⟨#Hd, H⟩
+    iframe Hd
+    ileft; iexact H
+  · simp only [ite_true]
+    iintro ⟨#Hd, H⟩
+    iframe Hd
+    iright; iexact H
 
 /-- (B4 S9, 2026-12-04, `notes/etcd-crash-b4.md` §7 option (b)) **The data directory's claims below the directory
 `jd`**: the member directory `jm`'s claim and, below it, the snapshot directory `js`'s, each once the first start made
@@ -239,6 +264,7 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext] 
 (`walHKey`, as `srvHdlShot`'s), the cluster id, the backend file, the snapshot directory and the data directory's root
 inode. `γc`'s shot records it, so that the arm ties the slot's witness to its post's. -/
 def srvOpenKey (k : SrvKN GF) : SrvOpenKeyT := (walHKey k.h, k.cid, k.i0, k.J, k.jd)
+
 end openKey
 
 section keepCtx
@@ -265,6 +291,30 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 open go_etcd_io.raft.v3 go_etcd_io.etcd.server.v3.etcdserver
 
+/-- (hNS H4, 2026-12-07, F3) **Two witnesses with one open key over one WAL area have the same WAL, cluster id,
+backend file, snapshot and data directories** (`walH_eq_of_key`: the area is what no ghost variable can record, the
+key `srvKeyF` pins it). -/
+theorem srvKN_eq_of_openKey {k k' : SrvKN GF} (hk : srvOpenKey k = srvOpenKey k')
+    (ha : k.h.toWalA = k'.h.toWalA) :
+    k.h = k'.h ∧ k.cid = k'.cid ∧ k.i0 = k'.i0 ∧ k.J = k'.J ∧ k.jd = k'.jd := by
+  simp only [srvOpenKey, Prod.mk.injEq] at hk
+  obtain ⟨hh, hc, hi, hJ, hjd⟩ := hk
+  exact ⟨walH_eq_of_key ha hh, hc, hi, hJ, hjd⟩
+
+/-- (hNS H4) `γc`'s shots agree. -/
+theorem srvOpenShot_agree (γc : GName) (x y : SrvOpenKeyT) :
+    dghostVar (GF := GF) γc DFrac.discard (some x) ∗ dghostVar γc DFrac.discard (some y) ⊢ ⌜x = y⌝ := by
+  iintro ⟨H1, H2⟩
+  ihave %Hv := dghostVar_agree γc (some x) DFrac.discard (some y) DFrac.discard $$ H1 H2
+  ipureintro; exact Option.some.inj Hv
+
+/-- (hNS H4) `γc` pending is not shot. -/
+theorem srvOpenPending_shot (γc : GName) (y : SrvOpenKeyT) :
+    dghostVar (GF := GF) γc (DFrac.own 1) (none : Option SrvOpenKeyT) ∗ dghostVar γc DFrac.discard (some y) ⊢
+      False := by
+  iintro ⟨H1, H2⟩
+  ihave %Hv := dghostVar_valid_2 γc (none : Option SrvOpenKeyT) (DFrac.own 1) (some y) DFrac.discard $$ H1 H2
+  exfalso; exact absurd Hv.2 (by simp)
 /-- The snapshot directory's invariant's parameters in the member's image (`srvCrashImageAt`'s row). -/
 abbrev srvSnapKeepK (k : SrvKN GF) (dd : GoString) : IProp GF :=
   snapDirKeep (config.snapDirOf dd) k.γd (srvImageM k.γ)
@@ -330,8 +380,13 @@ abbrev SrvKeepKey (GF : BundledGFunctors) := SrvKeepPh → SrvKN GF → Prop
 
 /-- **A first start's key**: the pieces are this run's (`k.ρo = ρ`), (hNS H3, 2026-12-07; etcd-grove-03 #84 7469658628)
 with T3's one-shots the names `γc`, `γi` allocated with the slot (pending; `srvMemberDir (gen, fresh)` carries them),
-so that the arm's and the slot's one-shots are the same. -/
-def srvKeyF (ρ : ReqNames) (γc γi : GName) : SrvKeepKey GF := fun _ k => k.ρo = ρ ∧ k.γc = γc ∧ k.γi = γi
+so that the arm's and the slot's one-shots are the same. (hNS H4, 2026-12-07; Q-D, etcd-grove-03 #84 7471796484) And
+raft's names `γ` (the registry included: `srvDurKeep k.γ` reads it, `srvKNOk` leaves it free), the WAL area `a` (what
+no ghost variable can record: `srvKN_eq_of_openKey` needs it beside `γc`'s shot) and raft's snapshot hook `sd` (the
+one `newRaftNode` allocates the durability at): dist fixes all three at the slot's allocation, so that the gen arm
+names the slot's witness after `bootstrap` (F3). -/
+def srvKeyF (ρ : ReqNames) (γ : SrvRaft) (γc γi : GName) (a : WalA GF) (sd : w64 → IProp GF) (x : CrashNames) :
+    SrvKeepKey GF := fun _ k => k.ρo = ρ ∧ k.γ = γ ∧ k.γc = γc ∧ k.γi = γi ∧ k.h.toWalA = a ∧ k.νk.sd = sd ∧ k.νk.x = x
 
 /-- **A restart's key**: the names the boot allocated from the image: the removal counter `γm` and the image's
 writer `ρo`. While the backend is closed and not yet opened (`.restart _ false`), its file is at the image's data
@@ -374,9 +429,13 @@ def srvKeepAt (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GName) (Sr : Raft
         -- keep, allocated at `γi`'s shot), or not yet and no `Save` yet (`srvFirstPend`; S3b, #84 7471648132)
         ((dghostVar k.γi DFrac.discard true ∗ srvSnapKeepK k dd) ∨ srvFirstPend k γd dd))
       else iprop(∃ (h : WalH GF) (blank : Bool), ⌜h.dir = srvWalDirOf dd ∧ WalFs.InArea h.r h.dir go!"wal" ∧
-          cleanAbsPath h.r ∧ h.Sio.path h.dir ∧ (h.r, h.jr) ∈ h.R⌝ ∗ srvWalKeep h ∗ walNoSaveF h blank ∗
+          cleanAbsPath h.r ∧ h.Sio.path h.dir ∧ (h.r, h.jr) ∈ h.R ∧
+          -- (hNS H4, 2026-12-07; Q-D) the key's witnesses are over this row's WAL area (`srvKeyF`'s `a`)
+          ∀ (k : SrvKN GF) (ph : SrvKeepPh), kr ph k → k.h.toWalA = h.toWalA⌝ ∗ srvWalKeep h ∗ walNoSaveR h blank e ∗
         dataKeepF h dd blank e ∗
-        raftState γ.cl id RaftState.init ∗ (∃ x, nodeCrashTok γ.cl id x) ∗
+        -- (hNS H4 (4b), 2026-12-08; G7 (A)) the key's witnesses are at this row's arm `x`
+        raftState γ.cl id RaftState.init ∗
+        (∃ x, nodeCrashTok γ.cl id x ∗ ⌜∀ (k : SrvKN GF) (ph : SrvKeepPh), kr ph k → k.νk.x = x⌝) ∗
         ghostMapAuth γd 1 (∅ : GMap w64 Unit) ∗
         (if e then ∃ k : SrvKN GF, ⌜srvKNOk γ id dd k ∧ kr (.first n s e) k ∧ k.h = h⌝ ∗
             osSpineDur k.jd [go!"member", go!"snap"] k.J ∗ Kb k ∗

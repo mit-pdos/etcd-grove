@@ -204,14 +204,14 @@ then `wal_bootResLeftD_splitK`, from the fresh areas `wal.bootRes`; B4 S10: from
 with the data row): `wal.bootResLeftD0 cfg` is the law's `wal.bootResLeftK cfg` (the same rows, the data directory at
 the WAL area's instances with half of each claim, but the area's crash token) and the slot's rows: the area's keep
 `srvWalKeep h` (`walInv` and `osSharedInv` out of the persistent `walAreaOk`, and the crash token), at an open-WAL
-witness `h` over the area whose other names are arbitrary, the no-save row (`walNoSaveF h blank`) and the data row
+witness `h` over the area whose other names are arbitrary, the no-save row (`walNoSaveR h blank false`: `walNoSaveF0`) and the data row
 (`dataKeepF h dd blank`: the other halves, at the bound `0`), `blank` false in case (A), true in case (B) (B4 S17: the
 row's WAL named, `walNamed`), false in case (C) (B4 S17: the row's unnamed arm, `walAreaUnnamedK`). -/
 theorem wal_bootResLeftD_splitK (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (E : CoPset) :
     wal.bootResLeftD0 (GF := GF) cfg ⊢ |={E}=>
       wal.bootResLeftK cfg ∗
         ∃ (h : WalH GF) (blank : Bool), ⌜h.dir = srvWalDirOf cfg.DataDir' ∧ WalFs.InArea h.r h.dir go!"wal" ∧
-          cleanAbsPath h.r ∧ h.Sio.path h.dir ∧ (h.r, h.jr) ∈ h.R⌝ ∗ srvWalKeep h ∗ walNoSaveF h blank ∗
+          cleanAbsPath h.r ∧ h.Sio.path h.dir ∧ (h.r, h.jr) ∈ h.R⌝ ∗ srvWalKeep h ∗ walNoSaveR h blank false ∗
           dataKeepF h cfg.DataDir' blank false := by
   iintro Hb
   iunfold wal.bootResLeftD0 at Hb
@@ -255,10 +255,11 @@ theorem wal_bootResLeftD_splitK (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
       isplitl [Hab]
       · -- (B4 S4) the slot's no-save row: the area's `walAbsent`, at its incarnation
         letI := a.W
-        iunfold walNoSaveF
+        iunfold walNoSaveR
         isplitr
         · iexact Hdur
-        ileft
+        simp only [Bool.false_and, Bool.false_eq_true, ite_false]
+        iunfold walNoSaveF0
         iunfold WalFs.walAbsent at Hab
         iunfold WalFs.walDirIs at Hab
         icases Hab with ⟨%M, %I, HM, HI, %hM⟩
@@ -319,10 +320,11 @@ theorem wal_bootResLeftD_splitK (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
       isplitl [Hwd]
       · -- (B4 S4) the slot's no-save row: the blank WAL's disk fragment (`Create`'s history: blank)
         letI := a.W
-        iunfold walNoSaveF
+        iunfold walNoSaveR
         isplitr
         · iexact Hdur
-        ileft
+        simp only [Bool.false_and, Bool.false_eq_true, ite_false]
+        iunfold walNoSaveF0
         iexists wi, some wd
         isplitl [Hwd]
         · iunfold WalFs.walDiskAtI at Hwd; iexact Hwd
@@ -388,10 +390,11 @@ theorem wal_bootResLeftD_splitK (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
       isplitl [Hwd]
       · -- the slot's no-save row, its unnamed arm: the blank WAL's disk fragment at `blank = false`
         letI := a.W
-        iunfold walNoSaveF
+        iunfold walNoSaveR
         isplitr
         · iexact Hdur
-        ileft
+        simp only [Bool.false_and, Bool.false_eq_true, ite_false]
+        iunfold walNoSaveF0
         iexists wi, some wd
         isplitl [Hwd]
         · iunfold WalFs.walDiskAtI at Hwd; iexact Hwd
@@ -420,32 +423,37 @@ slot over a first start's leftovers (B4 S3), raft's initial durable state and va
 WAL's `wal.bootResLeftK`, the armed vacancy `nodeVacantA`), the slot at `.first false false false` with half of its
 phase, and the slot's crash token (the crash handler's: `memberKeepS_of_srvKeepInv`). -/
 theorem srvKeepFirst_alloc (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft) (id : w64)
-    (γd : GName) (Kb Kbc : SrvKN GF → IProp GF) (kr : SrvKeepKey GF) (E : CoPset) :
+    (γd : GName) (Kb Kbc : SrvKN GF → IProp GF) (kr : WalA GF → CrashNames → SrvKeepKey GF)
+    (hkr : ∀ a x ph k, kr a x ph k → k.h.toWalA = a ∧ k.νk.x = x) (E : CoPset) :
     £ 2 ∗ wal.bootResLeftD0 (GF := GF) cfg ∗ raftState γ.cl id RaftState.init ∗ nodeVacant γ.cl id ∗
       ghostMapAuth γd 1 (∅ : GMap w64 Unit) ⊢ |={E}=>
-      wal.bootResLeftK cfg ∗ (∃ x, nodeVacantA γ.cl id x) ∗
-      ∃ γph γt, srvKeepInv (lctx := hG.goose_localGS.goose_go_local_context) γ id cfg.DataDir' γd RaftState.init Kb Kbc kr γph γt
-          hG.goose_localGS ∗
+      wal.bootResLeftK cfg ∗
+      -- (hNS H4, 2026-12-07) the key at the leftovers' WAL area `a` (`srvKeyF`'s), which the row records; (hNS H4 (4b),
+      -- 2026-12-08; G7 (A)) and at the vacancy's arm `x`, which the row's crash token records
+      ∃ (x : CrashNames) (γph γt : GName) (a : WalA GF), nodeVacantA γ.cl id x ∗
+        srvKeepInv (lctx := hG.goose_localGS.goose_go_local_context) γ id cfg.DataDir' γd
+          RaftState.init Kb Kbc (kr a x) γph γt hG.goose_localGS ∗
         srvKeepPh γph (1 : Qp).half (.first false false false) ∗ token (GF := GF) γt := by
   iintro ⟨Hlc, Hb, Hrs, Hv, Hm⟩
   imod wal_bootResLeftD_splitK (GF := GF) cfg E $$ Hb with ⟨Hb, %h, %blank, %hdir, Hwk, Hns, Hdk⟩
   imod nodeVacant_arm γ.cl id E $$ Hv with ⟨%x, Hva, Hct⟩
-  imod srvKeepInv_alloc (lctx := hG.goose_localGS.goose_go_local_context) γ id cfg.DataDir' γd RaftState.init Kb Kbc kr
-    hG.goose_localGS (.first false false false) E $$ Hlc [Hwk Hns Hdk Hrs Hct Hm] with ⟨%γph, %γt, Hinv, Hph, Htk⟩
+  imod srvKeepInv_alloc (lctx := hG.goose_localGS.goose_go_local_context) γ id cfg.DataDir' γd RaftState.init Kb Kbc
+    (kr h.toWalA x) hG.goose_localGS (.first false false false) E $$ Hlc [Hwk Hns Hdk Hrs Hct Hm]
+    with ⟨%γph, %γt, Hinv, Hph, Htk⟩
   · simp only [srvKeepAt, Bool.false_eq_true, ite_false]
     isplitr
     · ipureintro; simp
     iexists h, blank
     iframe Hwk Hns Hdk Hrs Hm
     isplitr
-    · ipureintro; exact hdir
-    iexists x; iexact Hct
+    · ipureintro
+      obtain ⟨h1, h2, h3, h4, h5⟩ := hdir
+      exact ⟨h1, h2, h3, h4, h5, fun k ph hk => (hkr _ _ ph k hk).1⟩
+    iexists x; iframe Hct; ipureintro; exact fun k ph hk => (hkr _ _ ph k hk).2
   imodintro
   iframe Hb
-  isplitl [Hva]
-  · iexists x; iexact Hva
-  iexists γph, γt
-  iframe Hinv Hph Htk
+  iexists x, γph, γt, h.toWalA
+  iframe Hva Hinv Hph Htk
 
 /-- **A restart's slot** (P4-5; P4-6: what the image gives directly): with four later credits (two for the slot's
 invariant, two for the closed backend's row, B4R-10), raft's state `S`, the

@@ -971,6 +971,22 @@ theorem nodeCrash (γ : Cluster) (N : Namespace) (id : w64) (x : CrashNames) (E 
   icases Hci with ⟨%HNs, -⟩
   iapply ApiImpl.nodeCrash_impl γ N id x E HE HNs $$ Hc Htok
 
+variable [CrashGS GF] in
+/-- (hNS H4, 2026-12-07) **A vacancy's arm is its crash token's** while the generation runs (beside
+`nodeCrash`): a client holding the vacancy of arm `x` (`srvMemberDir`'s) and a crash token of `id` (a
+keep slot's row) has `x' = x`. Without `notCrashed` it is false: a crash (`nodeCrash`) and a re-arm
+(`nodeVacant_arm`) give a vacancy at a fresh arm beside the old token. -/
+theorem nodeVacantA_crashTok_agree (γ : Cluster) (N : Namespace) (id : w64) (x x' : CrashNames)
+    (E : CoPset) (HE : ↑N ⊆ E) :
+    ⊢ isCluster (GF := GF) γ N -∗ notCrashed -∗ nodeVacantA γ id x -∗ nodeCrashTok γ id x' ={E}=∗
+      notCrashed ∗ nodeVacantA γ id x ∗ nodeCrashTok γ id x' ∗ ⌜x = x'⌝ := by
+  unfold isCluster nodeVacantA nodeCrashTok ApiImpl.isClusterU
+  haveI := ApiImpl.clusterInv_persistent (GF := GF) γ N
+  iintro ⟨-, #Hci, -⟩ Hnc Hv Htok
+  unfold ApiImpl.clusterInv
+  icases Hci with ⟨%HNs, -⟩
+  iapply ApiImpl.nodeVacantA_crashTok_agree_impl γ N id x x' E HE HNs $$ Hnc Hv Htok
+
 end api
 
 
@@ -1557,6 +1573,22 @@ theorem restartAu_nc (γ : Cluster) (N : Namespace) (id : w64) (σ : StorContent
     iprop(notCrashed -∗
       AU <{ ∃∃ (S : RaftState), ▷ raftState γ id S ∗ ⌜StorageHolds S σ⌝ }> @ ⊤ \ ↑N, ∅
         <{ raftState γ id S, COMM notCrashed ∗ Q S }>) := by
+  iintro HAU Hnc
+  iapply aupd_wand_post
+  iframe HAU
+  isimp only [tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
+  iintro %_ HQ
+  iframe
+
+/-- (hNS H4, 2026-12-07; ledger of that date) **A plain start update is one with the crash token**:
+`StartNode`'s update is given the generation's `notCrashed` and gives it back (as `RestartNode`'s,
+`restartAu_nc`); a client that does not need it passes it through. -/
+theorem StartNode.au_nc (γ : Cluster) (N : Namespace) (id : w64) (Q : IProp GF) :
+    iprop(AU <{ ∃∃ (S : RaftState), ▷ raftState γ id S ∗ ⌜S = RaftState.init⌝ }> @ ⊤ \ ↑N, ∅
+      <{ raftState γ id S, COMM Q }>) ⊢
+    iprop(notCrashed -∗
+      AU <{ ∃∃ (S : RaftState), ▷ raftState γ id S ∗ ⌜S = RaftState.init⌝ }> @ ⊤ \ ↑N, ∅
+        <{ raftState γ id S, COMM notCrashed ∗ Q }>) := by
   iintro HAU Hnc
   iapply aupd_wand_post
   iframe HAU

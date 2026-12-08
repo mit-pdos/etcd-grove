@@ -204,6 +204,89 @@ theorem isRaftNode_of_rnParts (E : RNEnv GF) (γ : RNNames GF) (a : Loc) (rv : r
     iexists rv.raftNodeConfig'.initialReplayTerms'
     iframe Hreplay Hseed
 
+/-- (hNS H4, 2026-12-07) **The loop's token at a first start, but for the WAL view** (`rnToks_of_start`'s inputs to
+`rnLoopTok γ []` other than the loop's view `rnWalViewK γ.walK rnViewK0`, which a lent first start parks in the keep
+slot's row until the first image is committed: etcd-grove-03's fragment, #84 7468444054), with the names' first-start
+facts: `NodeStartSpec`'s post at a lent start (`rnStartOwn`). -/
+def rnLoopTokPreK (γ : RNNames GF) : IProp GF :=
+  letI := srvStor (GF := GF) γ.node
+  iprop(⌜γ.pre = [] ∧ γ.a0 = [] ∧ γ.t0 = W64 0 ∧ γ.commit0 = 0 ∧ γ.snap0 = 0 ∧
+      srvCfgOk γ.node.cfg [] ⟨0, Membership.simple γ.node.cfg⟩⌝ ∗
+    nodeDriver γ.nl γ.node.cl srvClusterN (NodeDriverState.init (memStorIface γ.ms) γ.key) ∗
+    nodeConfig γ.nl γ.node.cl srvClusterN ⟨0, Membership.simple γ.node.cfg⟩ ∗
+    nodeRunning γ.nl γ.node.cl srvClusterN (1 : Qp).half ∗
+    sspscProducer γ.ap ([] : List toApply) ∗ monoListAuthOwn γ.cum 1 [([] : List EntryModel)])
+
+/-- (hNS H4, 2026-12-07) **The loop's token at a first start from its parts and the loop's view** (`rnToks_of_start`'s
+loop half; a lent first start applies it once the view leaves the keep slot's row). -/
+theorem rnLoopTok_of_preK (γ : RNNames GF) :
+    rnLoopTokPreK γ ∗ rnWalViewK γ.walK (walView0, none) ⊢ rnLoopTok γ [] := by
+  letI := srvStor (GF := GF) γ.node
+  iintro ⟨Hpre, Hwv⟩
+  iunfold rnLoopTokPreK at Hpre
+  icases Hpre with ⟨%Hf, Hdrv, Hcfg, Hrun, Hprod, Hcum⟩
+  obtain ⟨hpre, ha, ht, hc0, hs0, hcfg⟩ := Hf
+  -- (S1) the log handed out (none) committed, from the driver's delivered log
+  ihave ⟨Hdrv, #Hdl⟩ := nodeDriver_deliveredLogLb γ.nl γ.node.cl srvClusterN _ $$ Hdrv
+  ihave #HcL0 : isCommittedLogLb γ.node.cl (srvLE γ.srv []) $$ []
+  · have h : srvLE γ.srv [] = (NodeDriverState.init (memStorIface γ.ms) γ.key).delivered := by
+      simp [srvLE, NodeDriverState.init, RNNames.srv, hpre]
+    rw [h]; iapply deliveredLogLb_committed $$ Hdl
+  iunfold rnLoopTok
+  isplitr
+  · ipureintro; rw [hs0]; exact Nat.zero_le _
+  iexists hsZero
+  isplitl; rotate_left
+  · ipureintro; rw [ht]
+  iunfold rnLoopTokP
+  iexists [], [[]], RaftState.init, W64 0
+  isplitl [Hdrv Hcfg]
+  · iunfold rnDrv
+    have h : rnDrvSt γ [] hsZero RaftState.init (W64 0) =
+        NodeDriverState.init (memStorIface γ.ms) γ.key := by
+      simp [rnDrvSt, NodeDriverState.init, srvLE, RNNames.srv, hpre]
+    rw [h]
+    iframe Hdrv
+    iapply ((rnView_first γ ha).1 ⟨ht, hc0, hs0⟩ []).2
+    unfold srvCfgView
+    iexists ⟨0, Membership.simple γ.node.cfg⟩
+    iframe Hcfg
+    ipureintro
+    simp only [RNNames.srv, hpre, List.append_nil]
+    exact hcfg
+  isplitr
+  · ipureintro; intro h; cases h
+  isplitl [Hwv]
+  · iunfold rnWalView
+    have h0 : (⟨RaftState.init, hsZero, none, srvLE γ.srv []⟩ : WalView) = walView0 := by
+      simp [srvLE, RNNames.srv, hpre, walView0]
+    rw [h0]
+    iexact Hwv
+  iframe Hrun Hprod Hcum
+  isplitr
+  · ipureintro; exact ⟨rfl, rfl⟩
+  isplitr
+  · ipureintro
+    exact ⟨W64 0, by rw [hpre]; rfl, fun n m h => by simp at h⟩
+  isplitr
+  · iunfold srvFrozenTerms
+    iapply (BigSepL.bigSepL_nil (PROP := IProp GF)).2
+    itrivial
+  -- (S1) the loop's fact at a first start: `commit0 = 0`
+  isplitr
+  · ipureintro; rw [hc0]; exact Nat.zero_le _
+  iexact HcL0
+
+/-- (hNS H4, 2026-12-07) **The apply side's token at a first start** (`rnToks_of_start`'s apply half). -/
+theorem rnApplyTok_of_start (γ : RNNames GF) :
+    sspscConsumer γ.ap ([] : List toApply) ∗ monoListIdxOwn γ.cum 0 ([] : List EntryModel) ⊢
+      rnApplyTok γ [] := by
+  iintro ⟨Hcons, Hcum0⟩
+  iunfold rnApplyTok
+  iexists []
+  iframe Hcons
+  iexact Hcum0
+
 /-- **The loop's and the apply side's tokens at the start** (`rnLoopTok γ []`, `rnApplyTok γ
 []`): from the node API's driver at its start (`NodeDriverState.init`: nothing delivered, with
 `γ.pre = []`), its view of the configuration at index `0` (`StartNode`'s; 2026-10-30, the repair:
@@ -227,61 +310,14 @@ theorem rnToks_of_start (γ : RNNames GF) (hpre : γ.pre = []) (ha : γ.a0 = [])
       rnLoopTok γ [] ∗ rnApplyTok γ [] := by
   letI := srvStor (GF := GF) γ.node
   iintro ⟨⟨Hdrv, Hcfg⟩, Hrun, Hprod, Hcons, Hcum, Hcum0, Hwv⟩
-  -- (S1) the log handed out (none) committed, from the driver's delivered log
-  ihave ⟨Hdrv, #Hdl⟩ := nodeDriver_deliveredLogLb γ.nl γ.node.cl srvClusterN _ $$ Hdrv
-  ihave #HcL0 : isCommittedLogLb γ.node.cl (srvLE γ.srv []) $$ []
-  · have h : srvLE γ.srv [] = (NodeDriverState.init (memStorIface γ.ms) γ.key).delivered := by
-      simp [srvLE, NodeDriverState.init, RNNames.srv, hpre]
-    rw [h]; iapply deliveredLogLb_committed $$ Hdl
   isplitl [Hdrv Hcfg Hrun Hprod Hcum Hwv]
-  · iunfold rnLoopTok
-    isplitr
-    · ipureintro; rw [hs0]; exact Nat.zero_le _
-    iexists hsZero
-    isplitl; rotate_left
-    · ipureintro; rw [ht]
-    iunfold rnLoopTokP
-    iexists [], [[]], RaftState.init, W64 0
-    isplitl [Hdrv Hcfg]
-    · iunfold rnDrv
-      have h : rnDrvSt γ [] hsZero RaftState.init (W64 0) =
-          NodeDriverState.init (memStorIface γ.ms) γ.key := by
-        simp [rnDrvSt, NodeDriverState.init, srvLE, RNNames.srv, hpre]
-      rw [h]
-      iframe Hdrv
-      iapply ((rnView_first γ ha).1 ⟨ht, hc0, hs0⟩ []).2
-      unfold srvCfgView
-      iexists ⟨0, Membership.simple γ.node.cfg⟩
-      iframe Hcfg
-      ipureintro
-      simp only [RNNames.srv, hpre, List.append_nil]
-      exact hcfg
-    isplitr
-    · ipureintro; intro h; cases h
-    isplitl [Hwv]
-    · iunfold rnWalView
-      have h0 : (⟨RaftState.init, hsZero, none, srvLE γ.srv []⟩ : WalView) = walView0 := by
-        simp [srvLE, RNNames.srv, hpre, walView0]
-      rw [h0]
-      iexact Hwv
-    iframe Hrun Hprod Hcum
-    isplitr
-    · ipureintro; exact ⟨rfl, rfl⟩
-    isplitr
-    · ipureintro
-      exact ⟨W64 0, by rw [hpre]; rfl, fun n m h => by simp at h⟩
-    isplitr
-    · iunfold srvFrozenTerms
-      iapply (BigSepL.bigSepL_nil (PROP := IProp GF)).2
-      itrivial
-    -- (S1) the loop's fact at a first start: `commit0 = 0`
-    isplitr
-    · ipureintro; rw [hc0]; exact Nat.zero_le _
-    iexact HcL0
-  · iunfold rnApplyTok
-    iexists []
-    iframe Hcons
-    iexact Hcum0
+  · iapply rnLoopTok_of_preK γ
+    iframe Hwv
+    iunfold rnLoopTokPreK
+    iframe Hdrv Hcfg Hrun Hprod Hcum
+    ipureintro; exact ⟨hpre, ha, ht, hc0, hs0, hcfg⟩
+  · iapply rnApplyTok_of_start γ
+    iframe Hcons Hcum0
 
 /-- (restart S3 item 8, 2026-11-11; Q34 (a)) **The loop's and the apply side's tokens at a restart**
 (`rnLoopTok γ P`, `rnApplyTok γ P`), beside `rnToks_of_start`: from the node API's driver as
@@ -731,6 +767,23 @@ theorem srvMem_restartStorage
   · iapply memStorLog_of ms γs (σ.b + 1) (DFrac.own 1) σ.ents $$ Hreg Hents
   iapply memStorEnd_of ms γs (σ.last + 1) $$ Hreg Hend
 
+/-- (hNS H4, 2026-12-07) **This node's id and durable state at a first start** (`NodeStartSpec`'s `Hboot`, beside the
+boot token): the caller's own (`none`: the durable state at `RaftState.init`, the id vacant), or, at a lent first
+start (`some l`), the id's vacancy armed at `l.x` by the caller, the durable state lent (`rnBootWal`'s
+`rnFreshLendK`). -/
+def rnStartVac (γr : SrvRaft) (id : w64) : Option (RNLend GF) → IProp GF
+  | none => iprop(raftState γr.cl id RaftState.init ∗ nodeVacant γr.cl id)
+  | some l => iprop(nodeVacantA γr.cl id l.x)
+
+/-- (hNS H4, 2026-12-07) **What a first start gives the caller of the loop's token and the WAL durability's
+tokens** (`NodeStartSpec`'s post): the caller's own (`none`: the loop's token `rnLoopTok γ []`, the stop's token, and
+(CS-5) the durability's and raft's arm's crash tokens); at a lent first start (`some l`) the loop's token but for its
+WAL view (`rnLoopTokPreK`: the view, the stop's and the crash tokens went to the lender, `rnFreshLendK`'s `Qa`), and the
+lend's closing `Qa γ.walK` (hNS H4 (4b): `Qr` went to the lend's second part), the durability's arm the caller's `l.x`. -/
+def rnStartOwn (γ : RNNames GF) : Option (RNLend GF) → IProp GF
+  | none => iprop(rnLoopTok γ [] ∗ token γ.wal.stop ∗ token γ.walK.tk ∗ nodeCrashTok γ.node.cl γ.id γ.walK.x)
+  | some l => iprop(rnLoopTokPreK γ ∗ ⌜γ.walK.x = l.x⌝ ∗ l.Qa γ.walK)
+
 /-- **The composition's statement** (see the file header; 2026-10-27: over the node API, for the
 server's raft names `γr` and the cluster's storage model `srvStor γr`): for the receiver `b` and the
 config `cv` and the peers of the boot configuration (`rnStartCfg`):
@@ -744,7 +797,9 @@ abbrev NodeStartSpec : Prop :=
     (hw : WalH GF)
     (pv : List Peer) (ps : List w64) (ctxs : List (List w8)) (issued : GName)
     -- (d6 (3b) step 2) the WAL durability's snapshot hook and the server's own-snapshot evidence
-    (sdK sdO : w64 → IProp GF),
+    (sdK sdO : w64 → IProp GF)
+    -- (hNS H4, 2026-12-07) a first start's lend (`bootstrappedRaft.newRaftNode.spec`'s): `none` for the solo server
+    (ln : Option (RNLend GF)),
     letI : MemStorReg GF := ⟨γr.reg⟩
     letI := srvStor (GF := GF) γr
     {{ "#Hpkg" ∷ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
@@ -785,8 +840,9 @@ abbrev NodeStartSpec : Prop :=
         -- unified `cluster_alloc` with the bootstrap log), with (2026-11-01, durability layer 4)
         -- its vacant id and its durable state at `RaftState.init` (2026-11-05: until then also the
         -- server's raft invariant `srvRaftLogInv E.γr.raft`, which the installer's `rnEnvOk` holds)
-        "Hboot" ∷ (nodeBoot γr.cl srvClusterN ps ctxs cv.ID' ∗ raftState γr.cl cv.ID' RaftState.init ∗
-          nodeVacant γr.cl cv.ID') ∗
+        -- (hNS H4, 2026-12-07: until then `raftState … ∗ nodeVacant …`) at a lent first start the vacancy armed
+        -- (`rnStartVac`)
+        "Hboot" ∷ (nodeBoot γr.cl srvClusterN ps ctxs cv.ID' ∗ rnStartVac γr cv.ID' ln) ∗
         -- the names-only contracts
         -- (premises to axioms, 2026-11-24: `rnLoggerZapOk`, `rnTimeoutDetectorOk` gone, now `newRaftNode`'s callees' trust-boundary specs)
         "#Hrs" ∷ rnRaftStatusOk ∗
@@ -795,8 +851,9 @@ abbrev NodeStartSpec : Prop :=
         "#Hssi" ∷ snap.isSnapshotter ss sd ∗
         -- (P5, 2026-11-25: until then the WAL's durability `rnDurInv` allocated by the caller,
         -- `wal.bootOk_start`) the open WAL's empty history (`wal.bootOk_startK`): the crash-aware
-        -- durability is allocated in `bootstrappedRaft.newRaftNode`, once the node is started
-        "Hwrec" ∷ walHistH hw [] true }}
+        -- durability is allocated in `bootstrappedRaft.newRaftNode`, once the node is started; (hNS H4, 2026-12-07:
+        -- until then `walHistH hw [] true`, `rnBootWal`'s at `none`) at a lent first start, the lend
+        "Hwrec" ∷ rnBootWal γr cv.ID' hw sdK ln .fresh }}
       (App (App (App (Val (b @!! go.GoType.PointerType bootstrappedRaft.ty @!! go!"newRaftNode"))
         (Val #ss)) (Val #wal)) (Val #cl))
     {{ (r : Loc), RET #r;
@@ -820,7 +877,8 @@ abbrev NodeStartSpec : Prop :=
           -- `isServerBuilt`'s rows but `isRaftNode`; (2026-10-30, the repair) the apply side's
           -- half of the node's running token (`StartNode`'s `nodeRunning 1`, the other half in
           -- `rnLoopTok`)
-          rnLoopTok γw [] ∗ rnApplyTok γw [] ∗ (letI := srvStor (GF := GF) γw.node; nodeRunning γw.nl γw.node.cl srvClusterN (1 : Qp).half) ∗
+          -- (hNS H4, 2026-12-07) the loop's token in `rnStartOwn`, below
+          rnApplyTok γw [] ∗ (letI := srvStor (GF := GF) γw.node; nodeRunning γw.nl γw.node.cl srvClusterN (1 : Qp).half) ∗
           -- the installer: `isRaftNode` and `rnWorkerStartTok` at the address `a` the struct is copied
           -- to, once its `transport` is set to `tr`, with the server's own: `rnEnvOk` for the
           -- wrapper's names, the committed index's invariant of the server `s` and the read
@@ -846,11 +904,12 @@ abbrev NodeStartSpec : Prop :=
           memStorMeta bv.storage' γs (HardStateM.mk (W64 0) (W64 0) (W64 0)) ∗
           -- (2026-11-04, R2b-3d) the claim on the loop's stop escrow, kept for the server's stop
           rnStopClaim γw ∗
-          -- (P5) the crash-aware durability and the stop's and the apply thread's WAL tokens
-          rnDurInvK γw.node γw.id γw.walK γw.wal.h ∗ token γw.wal.stop ∗ token γw.wal.app ∗
-          -- (CS-5, 2026-12-02) the first start's crash tokens (`rnBootKeep` at `fresh`): the durability's
-          -- and raft's arm's
-          token γw.walK.tk ∗ nodeCrashTok γw.node.cl γw.id γw.walK.x }}
+          -- (P5) the crash-aware durability and the apply thread's WAL token
+          rnDurInvK γw.node γw.id γw.walK γw.wal.h ∗ token γw.wal.app ∗
+          -- (hNS H4, 2026-12-07: until then `rnLoopTok γw []` above, and here the stop's token and (CS-5,
+          -- 2026-12-02) the first start's crash tokens, `rnBootKeep` at `fresh`) the loop's token and those tokens,
+          -- or at a lent first start the loop's token but for its view and the lend's closings (`rnStartOwn`)
+          rnStartOwn γw ln }}
 
 
 /-- (restart S3 item 8, D5, 2026-11-11) **The composition's statement at a restart** (beside
