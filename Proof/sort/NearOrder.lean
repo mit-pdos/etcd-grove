@@ -366,6 +366,92 @@ theorem SwapsOn.nearW_cross {f : E → Int} {d : Int} {a b : Nat} {l l' : List E
       obtain ⟨p', h1, h2, h3⟩ := h.mem (by omega) (by omega) hx
       exact hl p' q x y (by omega) (hWr p p' q hqb (by omega) (by omega) h1 h2 hw) h3 hy
 
+/-! ## `partition`'s loop
+
+The pivot `P` at `a`; `[a+1, i)` strictly below it (`true` answers of `Less(i, a)`), `(j, b)` at
+least `key P − D` (`false` answers of `Less(j, a)`, `D` the slack of the calls so far). -/
+
+/-- `partition`'s invariant. -/
+def gpart (key : E → Int) (P : E) (D : Int) (a b i j : Nat) (L : List E) : Prop :=
+  L[a]? = some P ∧
+  (∀ q z, a + 1 ≤ q → q < i → L[q]? = some z → key z < key P) ∧
+  (∀ q z, j < q → q < b → L[q]? = some z → key P ≤ key z + D)
+
+theorem gpart_mono {key : E → Int} {P : E} {D D' : Int} {a b i j : Nat} {L : List E}
+    (hD : D ≤ D') (h : gpart key P D a b i j L) : gpart key P D' a b i j L :=
+  ⟨h.1, h.2.1, fun q z h1 h2 hz => by have := h.2.2 q z h1 h2 hz; omega⟩
+
+theorem gpart_adv_i {key : E → Int} {P z : E} {D : Int} {a b i j : Nat} {L : List E}
+    (h : gpart key P D a b i j L) (hz : L[i]? = some z) (hlt : key z < key P) :
+    gpart key P D a b (i + 1) j L := by
+  refine ⟨h.1, fun q w h1 h2 hw => ?_, h.2.2⟩
+  by_cases hq : q = i
+  · subst hq; rw [hz] at hw; cases hw; exact hlt
+  · exact h.2.1 q w h1 (by omega) hw
+
+theorem gpart_adv_j {key : E → Int} {P z : E} {D : Int} {a b i j : Nat} {L : List E}
+    (h : gpart key P D a b i (j + 1) L) (hz : L[j+1]? = some z) (hle : key P ≤ key z + D) :
+    gpart key P D a b i j L := by
+  refine ⟨h.1, h.2.1, fun q w h1 h2 hw => ?_⟩
+  by_cases hq : q = j + 1
+  · subst hq; rw [hz] at hw; cases hw; exact hle
+  · exact h.2.2 q w (by omega) h2 hw
+
+/-- `Swap(i, j); i++; j--` (`j = j' + 1`), the first loop stopped at `xi` (`key P ≤ key xi + D`),
+the second at `xj` (`key xj < key P`). -/
+theorem gpart_swap {key : E → Int} {P xi xj : E} {D : Int} {a b i j' : Nat} {L : List E}
+    (h : gpart key P D a b i (j' + 1) L) (hai : a + 1 ≤ i) (hij : i ≤ j' + 1)
+    (hxi : L[i]? = some xi) (hxj : L[j'+1]? = some xj) (hPi : key P ≤ key xi + D)
+    (hjP : key xj < key P) : gpart key P D a b (i + 1) j' ((L.set i xj).set (j'+1) xi) := by
+  have hj := lt_length_of_some hxj
+  refine ⟨?_, fun q w h1 h2 hw => ?_, fun q w h1 h2 hw => ?_⟩
+  · rw [List.getElem?_set_ne (by omega), List.getElem?_set_ne (by omega)]; exact h.1
+  · by_cases hq : q = j' + 1
+    · subst hq
+      rw [List.getElem?_set_self (by simp; omega)] at hw; cases hw
+      have hii : i = j' + 1 := by omega
+      subst hii
+      rw [hxi] at hxj; cases hxj; exact hjP
+    rw [List.getElem?_set_ne (Ne.symm hq)] at hw
+    by_cases hqi : q = i
+    · subst hqi
+      rw [List.getElem?_set_self (by omega)] at hw; cases hw; exact hjP
+    rw [List.getElem?_set_ne (Ne.symm hqi)] at hw
+    exact h.2.1 q w h1 (by omega) hw
+  · by_cases hq : q = j' + 1
+    · subst hq
+      rw [List.getElem?_set_self (by simp; omega)] at hw; cases hw; exact hPi
+    rw [List.getElem?_set_ne (Ne.symm hq)] at hw
+    by_cases hqi : q = i
+    · subst hqi
+      rw [List.getElem?_set_self (by omega)] at hw; cases hw
+      have hii : q = j' + 1 := by omega
+      exact absurd hii hq
+    rw [List.getElem?_set_ne (Ne.symm hqi)] at hw
+    exact h.2.2 q w (by omega) h2 hw
+
+/-- `Swap(j, a); return j`: the pivot at `j`, `[a, j)` strictly below it, `(j, b)` within `D`
+above. -/
+theorem gpart_finish {key : E → Int} {P xj : E} {D : Int} {a b i j : Nat} {L : List E}
+    (h : gpart key P D a b i j L) (haj : a ≤ j) (hji : j < i) (hxj : L[j]? = some xj) :
+    ((L.set j P).set a xj)[j]? = some P ∧
+    (∀ q z, a ≤ q → q < j → ((L.set j P).set a xj)[q]? = some z → key z < key P) ∧
+    (∀ q z, j < q → q < b → ((L.set j P).set a xj)[q]? = some z → key P ≤ key z + D) := by
+  have hj := lt_length_of_some hxj
+  have hP := h.1
+  refine ⟨?_, fun q z h1 h2 hz => ?_, fun q z h1 h2 hz => ?_⟩
+  · by_cases hja : j = a
+    · subst hja; rw [List.getElem?_set_self (by simp; omega)]; rw [hP] at hxj; exact hxj.symm
+    rw [List.getElem?_set_ne (Ne.symm hja) , List.getElem?_set_self (by omega)]
+  · by_cases hqa : q = a
+    · subst hqa
+      rw [List.getElem?_set_self (by simp; omega)] at hz; cases hz
+      exact h.2.1 j _ (by omega) hji hxj
+    rw [List.getElem?_set_ne (Ne.symm hqa), List.getElem?_set_ne (by omega)] at hz
+    exact h.2.1 q z (by omega) (by omega) hz
+  · rw [List.getElem?_set_ne (by omega), List.getElem?_set_ne (by omega)] at hz
+    exact h.2.2 q z h1 h2 hz
+
 /-! ## Slack accounting -/
 
 /-- Sequential calls' clock intervals `[u, v]`, in order, inside `[T0, T1]`: `T0 ≤ u₁ ≤ v₁ ≤ u₂ ≤ …

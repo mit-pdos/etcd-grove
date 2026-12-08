@@ -62,6 +62,27 @@ abbrev sort.insertionSort.gapSpec : Prop :=
       ⌜t0 ≤ t1 ∧ SwapsOn (sint.nat a) (sint.nat b) l l' ∧
         nearOn key (t1 - t0) (sint.nat a) (sint.nat b) l'⌝ }}
 
+/-- `partition(data, a, b, pivot)` with a clock-reading `Less`: `[a, b)` permuted, the pivot
+`P = l[pivot]` at the returned `mid`, `[a, mid)` strictly below it, `(mid, b)` within the slack of
+its calls above it. -/
+abbrev sort.partition.gapSpec : Prop :=
+  ∀ (E : Type) (x : GoInterfaceOk) (R : List E → IProp GF) (clk : Int → IProp GF)
+    (key : E → Int) (l : List E) (a b pivot : w64) (t0 : Int),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.sort ∗ sorterGap x R clk key ∗ R l ∗ clk t0 ∗
+      ⌜0 ≤ sint.Z a ∧ sint.Z a < sint.Z b ∧ sint.Z b ≤ l.length ∧ l.length ≤ 2 ^ 62 ∧
+        sint.Z a ≤ sint.Z pivot ∧ sint.Z pivot < sint.Z b⌝ }}
+    (App (App (App (App (Val (@! sort.partition)) (Val #(GoInterface.ok x))) (Val #a)) (Val #b))
+      (Val #pivot))
+  {{ (l' : List E) (bl : Bool) (r : w64) (t1 : Int), RET (PairV #r #bl);
+      R l' ∗ clk t1 ∗
+      ⌜t0 ≤ t1 ∧ SwapsOn (sint.nat a) (sint.nat b) l l' ∧
+        sint.Z a ≤ sint.Z r ∧ sint.Z r < sint.Z b ∧
+        ∀ P, l[sint.nat pivot]? = some P →
+          l'[sint.nat r]? = some P ∧
+          (∀ q z, sint.nat a ≤ q → q < sint.nat r → l'[q]? = some z → key z < key P) ∧
+          (∀ q z, sint.nat r < q → q < sint.nat b → l'[q]? = some z →
+            key P ≤ key z + (t1 - t0))⌝ }}
+
 end spec
 
 end EtcdGrove
