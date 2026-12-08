@@ -53,4 +53,14 @@ allow-mention etcd_dist.Serve_dist.wp_proof validUntil
 # consumed by Revoke's, so `Serve_dist` alone may mention it.
 nomention revokeTok
 allow-mention etcd_dist.Serve_dist.wp_proof revokeTok
+# The clock's stall semantics stays internal to the proof (Upamanyu's condition approving S3, #90 7510106289):
+# no axiom of the trust base may mention S2's restricted semantics or its step restriction.
+nomention clockSemStall
+nomention ClockStallStep
+nomention ClockStepSat
+# (2026-12-08, first check, not --update'd: open) `ClockStepSat` is mentioned, through the definitions their
+# statements unfold, by 23 axioms: `EtcdServer.leaseTimeToLive.wp_proof`, `EtcdServer.rangeStream.wp_proof` and the
+# dist `NewPeerHandler`/`Serve`/`Watch`/`RequestProgress`/15 `authd.*` axioms, through the lease specs' posts
+# `⌜ClockStepSat Clock.ReadingCond → …⌝` (`Lease.expired`, `lessor.Expired`, `Lease.Remaining`). `clockSemStall`
+# and `ClockStallStep`: no mention.
 # Baseline: written by the first `--check --update` on a built tree (no build on this branch yet).

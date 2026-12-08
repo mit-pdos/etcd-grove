@@ -68,15 +68,16 @@ reading's wall clock is earlier (`ReadingOk`), so that the lease cache's deadlin
 later, keeps its monotonic reading. -/
 def wallLimitSec : Int := 4891363200
 
-/-- **S3's condition on a reading** `x = (sec, nsec, mono, real)` (the wall clock, the monotonic value, its real
+/-- **S3's condition on a reading** `(sec, nsec, mono, real)` (the wall clock, the monotonic value, its real
 time in whole nanoseconds), after the boot's previous reading `prev` (monotonic value and real time; `none` for
-the boot's first): `x` is within the drift bound of `prev` (`driftOk`, ρ = 10%); its monotonic value is in
-`(0, 2^62)` nanoseconds (the machine's uptime, `CLOCK_MONOTONIC`); and its wall clock's seconds are in Go's window
-(`time.wallMonoWindow`) and before 2125 (`wallLimitSec`), so that `time.Now` keeps the monotonic reading, and so
-does `Time.Add` of the lease cache's deadline. In the form of S2's restrictions (`ClockStepSat`, `clockSemStall`). -/
-def ReadingCond (prev : Option (w64 × Nat)) (x : ClockRead) : Prop :=
-  (∀ p, prev = some p → driftOk p (x.2.2.1, x.2.2.2)) ∧
-  0 < sint.Z x.2.2.1 ∧ sint.Z x.2.2.1 < 2 ^ 62 ∧ time.wallMonoWindow x.1 ∧ sint.Z x.1 < wallLimitSec
+the boot's first): `(mono, real)` is within the drift bound of `prev` (`driftOk`, ρ = 10%); `mono` is in
+`(0, 2^62)` nanoseconds (the machine's uptime, `CLOCK_MONOTONIC`); and the wall clock's seconds `sec` are in Go's
+window (`time.wallMonoWindow`) and before 2125 (`wallLimitSec`), so that `time.Now` keeps the monotonic reading,
+and so does `Time.Add` of the lease cache's deadline. In the form of S2's restrictions (`ClockStepSat`, `clockSemStall`). -/
+def ReadingCond (prev : Option (w64 × Nat)) : ClockRead → Prop
+  | (sec, _nsec, mono, real) =>
+    (∀ p, prev = some p → driftOk p (mono, real)) ∧
+    0 < sint.Z mono ∧ sint.Z mono < 2 ^ 62 ∧ time.wallMonoWindow sec ∧ sint.Z sec < wallLimitSec
 
 /-- **A reading step is allowed**: from the machine's clock state `s` to `s'`, with the result `e'`: the reading
 `(sec, nsec, mono)` that `e'` returns, at the real time `real` that `s'` records with it (`s'.last`), satisfies
@@ -100,6 +101,13 @@ def EnvAssumption [ElemExt clockExt] : Assumption :=
   ⟨extReading, fun _ _ => True⟩
 
 end env
+
+/-- `ReadingCond` is the form S3 was approved in (2026-12-07, #90 7510106289), with the reading's components as
+projections. -/
+theorem readingCond_eq : ∀ (prev : Option (w64 × Nat)) (x : ClockRead), ReadingCond prev x ↔
+    ((∀ p, prev = some p → driftOk p (x.2.2.1, x.2.2.2)) ∧
+      0 < sint.Z x.2.2.1 ∧ sint.Z x.2.2.1 < 2 ^ 62 ∧ time.wallMonoWindow x.1 ∧ sint.Z x.1 < wallLimitSec)
+  | _, (_, _, _, _) => Iff.rfl
 
 end Clock
 

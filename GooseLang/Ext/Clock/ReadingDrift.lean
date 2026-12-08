@@ -37,7 +37,7 @@ theorem histOk_of_chain : ∀ {p : Option (w64 × Nat)} {l : List ClockRead},
   | _, [], _ => trivial
   | _, [_], _ => trivial
   | _, x :: y :: t, ⟨_, hy, ht⟩ =>
-    ⟨hy.1 x.key rfl, histOk_of_chain (p := some x.key) (l := y :: t) ⟨hy, ht⟩⟩
+    ⟨((readingCond_eq _ _).1 hy).1 x.key rfl, histOk_of_chain (p := some x.key) (l := y :: t) ⟨hy, ht⟩⟩
 
 /-- The last reading of a nonempty history is one of its readings. -/
 theorem key_mem_of_last {l : List ClockRead} {x : w64 × Nat}
@@ -73,7 +73,7 @@ theorem pairOk_of_hists {p : Option (w64 × Nat)} {l1 l2 : List ClockRead} {x y 
 /-- **A reading S3 allows has a positive monotonic value, below `2^62`.** -/
 theorem readingCond_mono {p : Option (w64 × Nat)} {x : ClockRead} (h : ReadingCond p x) :
     0 < sint.Z x.2.2.1 ∧ sint.Z x.2.2.1 < 2 ^ 62 :=
-  ⟨h.2.1, h.2.2.1⟩
+  ⟨((readingCond_eq _ _).1 h).2.1, ((readingCond_eq _ _).1 h).2.2.1⟩
 
 /-- **At a read** (`readAU`'s fact `R prev (sec, nsec, mono, τ')` for every restriction of the semantics), under S3's
 restriction, the monotonic value is positive and below `2^62`. -/
