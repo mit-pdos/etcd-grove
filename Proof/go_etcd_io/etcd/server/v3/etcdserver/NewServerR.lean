@@ -324,8 +324,8 @@ theorem NewServer.wp_proofRG
   rw [Hρo] at Himp
   ihave #HA0 : srvRLogLb ⟨γ, [], W64 0⟩ A₀ $$ []
   · rw [← Hρo]; iexact HA
-  obtain ⟨Hiz, Himg, Hist⟩ := Himp
-  simp only [List.nil_append] at Himg
+  obtain ⟨Hiz, Himg, Hist, Hclm⟩ := Himp
+  simp only [List.nil_append] at Himg Hclm
   have HiA : uint.nat i₀ = A₀.length := by simp at Hiz; word
   icases wal.stopImage_readFacts _ _ _ _ $$ Hwsi with ⟨Hwsi, %Hwrf⟩
   icases wal.stopImage_elim _ _ _ _ $$ Hwsi with ⟨%Hsw, #Hcert, ⟨%l', #Hl', %Hl'b, %Hag⟩⟩
@@ -442,9 +442,8 @@ theorem NewServer.wp_proofRG
       iexists i₀, A₀, D₀, mb₀, ct₀, u₀
       iframe HA0 Hmvi Hpair Hconf Hγt HMc Hb Hsdo
       ipureintro
-      refine ⟨Hsb, Hsw.2, Hbl, HiA, Himg, Hist, Hcsm, Hct, Hpurl, Or.inl rfl, ?_⟩
-      -- the stopped image's claim: `srvDiskImageAt` does not record it yet (G2(a), asked of the user)
-      sorry -- claim tie A3 G2 (stop image)
+      -- (claim tie A3 G2(a)) the stopped image's claim, `srvDiskImageAt`'s
+      exact ⟨Hsb, Hsw.2, Hbl, HiA, Himg, Hist, Hcsm, Hct, Hpurl, Or.inl rfl, Hclm⟩
     · -- the second case: the WAL's snapshot `j = σ.b` above the backend's index, its `.snap.db` saved
       icases Hrow with ⟨%j, %Hj, #Hsv, Hcf⟩
       -- the snapshot's file, sealed with the counter at `j + 1` (`storage.snapHeld`; AR-7: never opened

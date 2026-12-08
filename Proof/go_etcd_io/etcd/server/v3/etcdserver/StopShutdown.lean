@@ -777,7 +777,9 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   · ipureintro; exact ⟨rfl, hc0'⟩
   isplitr
   · ipureintro
-    exact ⟨by rw [hk0.2]; exact h1, himg⟩
+    -- (claim tie A3 G2(a)) the stored claim, `stop_obs`'s (auth off: `srvClaimM` the log's through the prefix)
+    refine ⟨by rw [hk0.2]; exact h1, himg.1, himg.2, ?_⟩
+    rw [hobs.2.2.2, hBon]; rfl
   isplitr
   · iexists u'; iexact Him'
   isplitr
