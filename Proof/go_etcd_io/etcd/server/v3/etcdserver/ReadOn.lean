@@ -628,7 +628,7 @@ theorem srvKVCoreM_fire (on : Bool)
       rw [← hA, (kvModel_eqv γr.raft γr.kv A A' hA' Hok'.2.2.1).1]
       exact kvModel_prefix _ A' Lf hA'L
     -- the update, fired at the committed state
-    imod kvShare_open γr.kv ⊤ (fun _ _ => CoPset.mem_full) $$ HkISh with ⟨Hso, Hsb⟩
+    imod (fupd_mask_subseteq (kvN_diff_main ⊤)) with Hsb
     imod (fupd_mask_subseteq Hsub) with Hback
     ihave Hacc := aupd_aacc $$ Hau
     unfold atomic_acc
@@ -646,7 +646,7 @@ theorem srvKVCoreM_fire (on : Bool)
       · iexact Hc2
       · ipureintro; rw [← Hag]; exact kvRoom_model γr.kv Lf Hok'.2.2.2.2.2.2.2.2
     imod Hback with -
-    imod Hsb $$ Hso with -
+    imod Hsb with -
     imod Hclose $$ [HLf Hσ' HG] with -
     · inext; iexists Lf; iframe HLf Hσ' Hw HG; ipureintro; exact Hok'
     imodintro

@@ -8,6 +8,46 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-08: the KV invariant holds the leases' deposited revocations (`kvDepInv`) in place of the share invariant; the server's expiry revocation hands its commit a credit and the expiry evidence; `kvCongr` reads the new names (lease timing #90, the deposited-update design's server core; `specCanon` change set, the deposited-update item)
+
+- **Spec.** (1, the invariant, `InvRequest.lean`) `kvInv γ γk`'s second conjunct, before
+  `□ (⌜γk.lg = true⌝ → kvShareInv γk)` (the clients' half of the KV state in a share invariant at `kvN .@ "share"`),
+  after `kvDepInv γk := inv kvDepN (∃ D, ghostVar γk.dep ½ D ∗ [∗list] id ∈ D, depositAU γk id)` at
+  `kvDepN := kvN .@ "dep"` (the leases' deposited revocations); and its log slot `kvGrantIds γk L`, after
+  `kvGrantDep γk L := kvGrantIds γk L ∗ ghostVar γk.dep ½ (depIds γk (kvModelSt γk L))`, where `depIds γk σ` is the live
+  lease ids of `σ` at `.revocable` and `[]` otherwise: the deposits are exactly the live revocable leases'. The clients'
+  half of the state is no longer in an invariant in a granting cluster: the start owns it (it drops it until the starts
+  stage hands it to the clients). `kvShareInv`, `kvShareOwn`, `kvShN`, `kvShare_open`, `kvSt_client_lg` and `kvAu1G_lg`
+  are deleted.
+  (2, the names) New `KVNames.dep : GName` (default `0`); `kvCongr γk γk'`, before the eleven equalities and the prefix
+  condition, after those and `γk.dep = γk'.dep ∧ γk.lp = γk'.lp ∧ γk.rt = γk'.rt ∧ γk.clk = γk'.clk` (a restarted member
+  reuses the cluster's deposits and promise names).
+  (3, the proposal) `reqPropOkL`'s expiry form, before `⌜revokePropOk ∧ claim ≠ 0 ∧ rqShape ∧ Qr = True⌝`, after the same
+  `∗ £ 1 ∗ expiryEvK γk id` for the revoked `id` (`revokeEvOwn`): what the commit needs to fire the lease's deposit (its
+  `▷`, and the update's `G`). `revokeExpiredLease` supplies the credit from its own step (`wp_auto_lc 2`) and the
+  evidence by `sorry -- KV-DEP: §10 expiry evidence` (the clock reading `Remaining() ≤ 0` against the promises is §10's).
+  (4, interim) `txnPermit_of_falseI`'s leased arm (a leased Txn with auth off at `.revocable`), until now refuted by the
+  share (`kvAu1G_lg`), is `sorry -- KV-DEP: server core` until the track's leased auth-off Txns (option (a) plus (c),
+  the coordinator's 2026-12-08) replace it; it goes before the branch lands.
+- **Defect.** The share invariant made every client update at a granting cluster unfireable, so the auth-off lease and
+  leased-Txn results were vacuous there (`kvSt_client_lg`); the deposited-update design (#90 7474529967, 7475305595)
+  keeps the clients' half with the clients and the expiry's update in the invariant.
+- **Evidence.** The spike `lease-deposit-spike/2026-12-07` (the revoke arm firing a deposit with a credit and `G`);
+  `kvOpStep`'s lease arms (a grant that succeeds adds its id, a revocation of a live id removes it, a write keeps the
+  table, `KVState.commit_leases`); a skipped revocation keeps the fold (`kvFold_snoc_mask`).
+- **The commit arms.** A client's grant fires its update and, at `.revocable` when the grant succeeds, puts its deposit
+  in `D`; a client's revocation of a live id fires its update and drops `D[id]`; the server's expiry revocation, skipped
+  or of a dead id, keeps the state; of a live id it takes `D[id]` out, strips its `▷` with the credit and fires it with
+  `G`. Every other entry keeps `D` (`depIds` unchanged).
+- **Cone.** `defcone.py kvInv`: `kvInv` is named by the member and client facts of `examples/etcd/dist` (`srvKVInvs`,
+  `kvInvM`, `srvReqFieldsAt`, `compactShare`; `ServeDistCanonical`, `NewServerDist`, `MainReady`, the dist workloads'
+  client entries) as an opaque invariant: those statements are unchanged in text, and what changes is the invariant
+  they name, as the design requires. `kvCongr` is `specCanon`'s (`ServeDistCanonical.lean`). `reqPropOk`: 3
+  definitions, none in a `Serve_dist` statement.
+- **Change (before → after).** As above.
+- **Decision.** approved, #90 7475305595/7475910208 (the deposited-update design) and the coordinator's decisions of
+  2026-12-07/08 (`kvDepInv` replacing the share clause; the leased arm's interim `sorry`).
+
 ## 2026-12-07: the auth-off lease permits carry the client's update (a grant's with its lease's deposited revocation at `.revocable`), and the off successes the client's result; `reqPropOk`'s lease form split into a client's grant or revocation and the server's expiry revocation; the KV-level expiry vocabulary (lease timing #90, the deposited-update design's Grant ripple, server half; `specCanon` change set, the deposited-update item)
 
 - **Spec.** (1, the permits, `LeaseReqOn.lean`) `leaseGrantPermitM false γ γk Gb ttl Q`, before `True`, after

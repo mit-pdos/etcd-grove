@@ -207,13 +207,13 @@ def restartReqNames (ρ : ReqNames) (cursor applied committed notifier logs pend
   let ids : IdNames := ⟨ρ.ids.issued, ρ.ids.cnt, slot, ρ.ids.pfx, ρ.ids.wn, inc, ρ.ids.fs, ipend, ρ.ids.gen⟩
   let kv : KVNames := ⟨ρ.rd.kv.st, ρ.rd.kv.c0, ρ.rd.kv.ch0, ρ.rd.kv.log0, cok, hi, ids, ρ.rd.kv.hist,
     ρ.rd.kv.rlog, ρ.rd.kv.cret, ρ.rd.kv.lm, ρ.rd.kv.gps, ρ.rd.kv.wlg,
-    ρ.rd.kv.lp, ρ.rd.kv.rt, ρ.rd.kv.clk⟩
+    ρ.rd.kv.lp, ρ.rd.kv.rt, ρ.rd.kv.clk, ρ.rd.kv.dep⟩
   ⟨ρ.wait, ⟨cursor, applied, committed, notifier, logs, pend, ρ.rd.raft, kv⟩⟩
 
 theorem restartReqNames_restartNames (ρ : ReqNames)
     (cursor applied committed notifier logs pend cok hi slot ipend : GName) (inc : Nat) :
     restartNames ρ (restartReqNames ρ cursor applied committed notifier logs pend cok hi slot ipend inc) :=
-  ⟨rfl, ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, Iff.rfl⟩, rfl, rfl⟩
+  ⟨rfl, ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, Iff.rfl, rfl, rfl, rfl, rfl⟩, rfl, rfl⟩
 
 open Iris.ProofMode in
 /-- **A restarted incarnation's names, allocated** (restart S7.4): from the cluster's persistent

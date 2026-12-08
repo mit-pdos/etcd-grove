@@ -1257,12 +1257,15 @@ theorem kv_entry_grantFresh (γ : ServerRaftNames) (γk : KVNames)
   icases Hi with ⟨%L, HL, Hσ, %Hok, #Hw, HG⟩
   imod srvRLog_lb γ (⊤ \ ↑kvMainN) srvRaftN_kvMainN
     L (A ++ [m]) $$ Hr HL HB with ⟨HL, %Hp⟩
+  iunfold kvGrantDep at HG
+  icases HG with ⟨HG, HD⟩
   iunfold kvGrantIds at HG
   icases HG with ⟨%U, %HU, HUs⟩
-  imod Hclose $$ [HL Hσ HUs] with -
+  imod Hclose $$ [HL Hσ HUs HD] with -
   · inext; iexists L; iframe HL Hσ Hw
     isplitr
     · ipureintro; exact Hok
+    iunfold kvGrantDep; iframe HD
     iunfold kvGrantIds; iexists U; iframe HUs; ipureintro; exact HU
   imodintro
   ipureintro
@@ -1286,12 +1289,15 @@ theorem kv_grantLog_nodup (γ : ServerRaftNames) (γk : KVNames) (A : List Entry
   icases Hi with ⟨%L, HL, Hσ, %Hok, #Hw, HG⟩
   imod srvRLog_lb γ (⊤ \ ↑kvMainN) srvRaftN_kvMainN
     L A $$ Hr HL HB with ⟨HL, %Hp⟩
+  iunfold kvGrantDep at HG
+  icases HG with ⟨HG, HD⟩
   iunfold kvGrantIds at HG
   icases HG with ⟨%U, %HU, HUs⟩
-  imod Hclose $$ [HL Hσ HUs] with -
+  imod Hclose $$ [HL Hσ HUs HD] with -
   · inext; iexists L; iframe HL Hσ Hw
     isplitr
     · ipureintro; exact Hok
+    iunfold kvGrantDep; iframe HD
     iunfold kvGrantIds; iexists U; iframe HUs; ipureintro; exact HU
   imodintro
   ipureintro

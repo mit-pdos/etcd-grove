@@ -53,7 +53,8 @@ theorem EtcdServer.revokeExpiredLease.wp_proof [HasExt clockExt]
   icases Hlok with ⟨%li, %Hli, -, -, -, %lp, %γl, %Hlp', #Hinv, #Hpool, %Hbound⟩
   subst Hli Hlp'
   -- a later credit, for the reader slot's borrow below
-  wp_auto_lc 1
+  -- (#90, ledger 2026-12-08) and one for the expiry revocation's commit, which fires the lease's deposit
+  wp_auto_lc 2
   -- `claim := s.leaseClaimMine.Load()`
   wp_apply (srvClaimMine_wp_load s) $$ [] as %claim -
   · iframe #
@@ -190,11 +191,22 @@ theorem EtcdServer.revokeExpiredLease.wp_proof [HasExt clockExt]
   ihave #HF : srvApi.kvLogLb E.γs [] $$ []
   · iunfold srvApi.kvLogLb; iexact HF0
   imod Hid with Hc
+  -- (#90, ledger 2026-12-08) what the commit needs to fire the lease's deposit: the second credit and the
+  -- expiry evidence (§10: real time past the lease's promises, from `Remaining() ≤ 0`'s clock reading)
+  have hx : rqExpiryId rq = some lid := by
+    unfold rqExpiryId
+    rw [if_pos (show apply.dispatchKind rq = .leaseRevoke ∧ rq.leaseRevokeClaim ≠ W64 0 from ⟨Hk, Hclaim0⟩)]
+    rfl
+  ihave #HGe : expiryEvK ρ.kv lid $$ []
+  · sorry -- KV-DEP: §10 expiry evidence
+  ihave Hev : revokeEvOwn ρ.kv rq $$ [Hlc2]
+  · iapply (revokeEvOwn_some ρ.kv rq lid hx).2
+    iframe Hlc2 HGe
   wp_apply hRR ctx cd tok «$a1_ptr» rq (fun _ _ => iprop(True)) [] rfl
       (apply.irrDepthOk_of_txnW_none rfl)
-      $$ [Hltr HRD Hc Hctx Hlib Htk Hspan Hst Header] as %resp %err ⟨Hltr, HRD, Hres⟩
+      $$ [Hltr HRD Hc Hctx Hlib Htk Hspan Hst Header Hev] as %resp %err ⟨Hltr, HRD, Hres⟩
   · iframe # Hltr HRD Hc Hctx Hlib Htk Hspan Hst
-    isplitr
+    isplitl [Hev]
     · rw [hoff]
       iunfold reqPropOkM
       try dsimp only
@@ -207,6 +219,7 @@ theorem EtcdServer.revokeExpiredLease.wp_proof [HasExt clockExt]
         iright; iright; ileft
         iunfold reqPropOkL
         iright
+        iframe Hev
         ipureintro; exact ⟨⟨hlm, Hrk⟩, Hclaim0, Hshape, rfl⟩
       ipureintro; rfl
     iexists _; iexact Header

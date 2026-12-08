@@ -1412,7 +1412,7 @@ leases, with auth off too since the `Serve_dist`-cone change 1 (a), 2026-12-07),
 (`⌜on = true⌝ → …`) the update's grant under
 the caller's binding `Gb` (`writeGrantG`) told at the log `L₀` the caller saw. Off, it is
 `txnPermit` (`txnPermitM_false`; back, `txnPermit_of_falseI`, beside the KV invariant: off, a leased
-transaction's update refutes the revocable mode, `kvAu1G_lg`); on, `txnPermitOn` (`txnPermitM_true`). -/
+transaction open until #90's leased auth-off transactions); on, `txnPermitOn` (`txnPermitM_true`). -/
 def txnPermitM (on : Bool) (γ : ServerRaftNames) (γk : KVNames) (Gb : apply.HeaderModel → IProp GF)
     (t : TxnModel) (Q : KVState → IProp GF) : IProp GF :=
   iprop(⌜(txn.txnPlain t ∨ (γk.lm = .revocable ∧ txnPlainL t)) ∧
@@ -1454,8 +1454,9 @@ theorem txnPermit_of_false (γ : ServerRaftNames) (γk : KVNames) (Gb : apply.He
   iapply hG $$ Hau
 
 /-- **Off, `txnPermitM` gives `txnPermit`, beside the KV invariant** (the `Serve_dist`-cone change 1
-(a), 2026-12-07): a plain transaction's by `txnPermit_of_false`; a leased one (at `γk.lm = .revocable`)
-is refuted, its client's update showing `γk.lg = false` (`kvAu1G_lg`), so `γk.lm = .none`. -/
+(a), 2026-12-07): a plain transaction's by `txnPermit_of_false`; a leased one (at `γk.lm = .revocable`), refuted
+until #90's server core by the share invariant, is open (`sorry`, ledger 2026-12-08) until the track's leased
+auth-off transactions. -/
 theorem txnPermit_of_falseI (γ : ServerRaftNames) (γk : KVNames) (Gb : apply.HeaderModel → IProp GF)
     (t : TxnModel) (Q : KVState → IProp GF) (E : CoPset) (hE : ⊤ \ ↑srvRaftN ⊆ E) :
     ⊢ kvInv (GF := GF) γ γk -∗ txnPermitM false γ γk Gb t Q ={E}=∗ txnPermit γk t Q := by
@@ -1467,11 +1468,9 @@ theorem txnPermit_of_falseI (γ : ServerRaftNames) (γk : KVNames) (Gb : apply.H
   rcases Ht with hp | ⟨hlm, -⟩
   · imodintro
     iapply txnPermit_of_false γ γk Gb t Q hp $$ H
-  · iunfold txnPermitM at H
-    icases H with ⟨-, %L₀, -, Hau⟩
-    imod kvAu1G_lg γ γk _ _ _ E hE $$ Hinv Hau with ⟨-, %hlg⟩
-    rw [KVNames.lm_of_lg_false hlg] at hlm
-    cases hlm
+  · -- (#90, ledger 2026-12-08) the share invariant that refuted it is gone; leased auth-off transactions are this
+    -- track's (option (a) plus (c))
+    sorry -- KV-DEP: server core
 
 /-- The KV invariant, from a server seen as a proposer with auth off. -/
 theorem isServerReq_kvInv (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
