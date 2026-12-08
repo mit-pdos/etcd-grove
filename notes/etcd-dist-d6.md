@@ -5899,9 +5899,75 @@ premise changes; every caller is still at `TLink.triv`.
 - **A Lean pitfall met:** an auto-param default `by exact lkMoveK_triv γ` resolves `γ` in the caller's context (in
   `NewServer` a `SrvRaft`), so the defaults are written `lkMoveK_triv _`, `lkStep_triv _ _ _ _`.
 
+**13.12.13 Round 2: the bump witness and the link's end step built; the rest is one green step, which waits on
+Finding 5 (2026-12-08, branch `d6-r2/2026-12-08`: (S) `9ad93f682a` with the notes `d6eea6f2e0`; coordinator-E #84
+round 2; ledger 2026-12-08 "d6 a5 P1 (envAus argument)" and "d6 Finding 4 closure"). START HERE.** Built: the
+Finding 4 closure's (a) and a5 part 2's end step, both internal. Not built: P1's threading, the KV close (b), `stq` ⅛,
+gap (ii) and part 1, for the reasons below. No axiom's fingerprint moved (311/0/63).
+- **Built** (commits `8adfcea2c0`, `7a6378068b`; `SrvLink.lean`, new `WinTieLink.lean`; reached by no axiom):
+  - **The bump witness** (Finding 4 closure (a)). `SrvLate.γb`; `ixLinkAt` holds `token nm.γb` while its prefix ends at
+    most at `p`; `ixLinkAt_bump` hands it out; `bumpWit γw := ∃ nm, latePub γw nm ∗ token nm.γb`;
+    `lkStep_srvLink_doneBumped` takes `bumpWit γw` as its `R` in place of the pure premise "the link is in its pending
+    disjunct" (Finding 4: nothing could give it). `skipId`, `closeId`/`relink` keep the token; `srvLink_IL_step` and
+    `lkStep_srvLink` take `hb` (a prefix past `p` stays past it).
+  - **The end step with the link** (a5 part 2). `au_end_tie_link`: `au_end_tie` at the apply thread's `wStQ γs ⅛`,
+    taking `inv applyN (consInv γA Rw (srvLink γr γw))`, `latePub γw nm` (`nm.γs = γs`), `□ (⌜pend ≠ []⌝ -∗ srvNxT …)` and
+    `applyThread γA sA` at `sA.pending = true` (P1's channel input); both steps open the protocol invariant
+    (`consInv_srvLink_at`, mask `applyN_tieMask`) and move the link's eighth with the store's ½, the tie's ¼ and the
+    thread's ⅛ (the notify step with `ixLinkAt_pend`, the commit step with `ixLinkAt_commit`, a bump for a non-empty
+    commit); the post gives `applyThread γA sA ∗ (⌜pend = []⌝ ∨ bumpWit γw)` (P1's channel output). Used by nothing
+    yet. So what E ruled for the channel carries enough: the bump goes through at `stq` ⅛.
+- **Why the rest is one step.** `stq` ⅛ at the server makes `envAus_tie`'s end builder `au_end_tie_link`, which needs
+  the server's link in `consInv` (part 1). With the link in `consInv`, every step of the apply loop must move it:
+  `hook_set_au` (`lkStep_srvLink_hook`, done), `skip_doneR` (`skipId`, its identity row from the applier's outcome,
+  which the server has after the call: `kvPost`'s `⌜oc.logAfter log = log⌝`), `ci_advance_au` (`advance`, done), and
+  `writes_doneR` at every entry that took the batch lock: the KV writes' closes (`doneBumped` with the witness, which
+  needs P1's threading and the KV close (b)), the empty writes' and non-KV writers' closes (`closeId`), and the
+  snapshot path (gap (ii)). Nothing of this is green alone; P1's threading and (b) could be built first at
+  `KChan.triv` (the server's appliers at the trivial channel), but (b)'s text depends on Finding 5.
+- **Finding 5: the close of a write with no changes.** Such a write (a Put of a missing key with `IgnoreValue`, a
+  DeleteRange that deletes nothing, a Txn whose branch changes nothing, a revocation of a lease with no keys) takes the
+  batch lock, so the hook runs and the close runs (`applierV3backend__Put.lean`, "the key missing: nothing written",
+  returns `Post`). Its close must be `closeId`, whose `R` is the entry's identity row. The server can compute
+  `kvModel (A ++ [m])` at `hook_pre`; where it equals `kvModel A` it has the row, but where it differs it must refute
+  the empty commit, and only the commit's outcome does that, which the applier knows (`chainStep backendStep c rq log oc`
+  with `oc.logAfter log = commitLog log pend`) and nothing on the commit path carries: the channel's output says only
+  `pend = []`; for an empty commit `srvNxT`'s certificate is met by the applied prefix itself (its end is bounded only
+  above, by `p + 1`); the close runs inside the commit, before the applier returns. Options (ledger "d6 Finding 4
+  closure"): **(α)** the KV close also takes the applier's outcome fact (text in the KV close only; each KV applier
+  proves it at its commit, where it already cases on the outcome: `putPend_cases`), or **(α')** the end builder takes it
+  through the channel and an empty commit relinks the link and mints the witness too, so every KV close is
+  `doneBumped` (more text in `envAus`). Recommended: (α). The non-KV writers' closes (auth, lease grant and checkpoint,
+  alarm, membership, compaction) need `closeId` too, with an identity the server proves purely at `hook_pre` (their
+  requests leave `kvModel`'s log), in either option.
+- **Gap (ii) has no design yet.** `applySnapshot` restores the store (`au_restore_tie`, which updates all of `γs.st`, so
+  at `stq` ⅛ it needs the link's eighth) before `ci.SetBackend` (`ci_swap_auG`, which moves the protocol to the
+  snapshot's state `s'`). In between the mirror is at the snapshot's model while the protocol's state is the old `s`,
+  so the link's eighth cannot stay in `ixLinkAt γ nm s` (its prefix would end past `p + 1`). A design: a lent arm in the
+  server link's live part (internal: `IL s := ∃ nm, latePub γw nm ∗ (ixLinkAt γ nm s ∨ lent)`), the restore taking the
+  eighth out (`au_restore_tie_link`), the apply thread carrying it with the snapshot's committed prefix to
+  `ci_swap_auG`, whose `consLk γ Lk s'` it re-forms at `s'`; the old backend's commits in the window (its `Close`, a
+  timer commit) and the image law at `certK_get` must then exclude the lent arm (the apply thread's window over
+  `applySnapshot`). For E with Finding 5.
+- **P1's threading, sized.** `envAus E Ch` reaches the appliers only through `backendOptsOk`/`backendIs`/
+  `applierTriples`/`applierSpec`/`applierFor`/`uberOwn`/`applyKV`/`kvOwnPre`, which all take `Ch`: 67 files mention
+  `backendIs`, 57 `applierSpec`; 30 apply Spec files name `apply.backendIs E p` and gain a binder `Ch` (no other text).
+- **Reach** (fresh scan, `/shared/tmp/coord-03/r2-reach-chain.txt`): `apply.envAus`, `backendOptsOk`, `applierTriples`,
+  `putPre`, `mPreAt`, `kvOwnPre`, `kvPostF` are reached by the four §13.7 axioms only; `apply.cPre` also by the four
+  `bootstrap.wp_proof*`, `srvApi.csContractA` also by those and `auth.NewAuthStore.wp_proof`. So the KV close goes in
+  `kvOwnPre`/`mPre`/`mPreAt` (`cPreK`, `csContractK`), not in `cPre`, and P1 with (b) moves the four §13.7 axioms only;
+  `consInv`/`TLink` stay as they are unless gap (ii)'s design changes `ci_swap_auG`'s link argument.
+- **Checks** (at the head, after the full build): see the STATUS entry of 2026-12-08 "d6 round 2".
+- **Next.** E's ruling on Finding 5 ((α) or (α')) and on gap (ii)'s design. Then, in order: P1's threading and (b) at
+  `KChan.triv` (green, the four §13.7 fingerprints move); the server's channel `srvChan`, `stq` ⅛ (`envAus_tie` from
+  `au_end_tie_link`), part 1 (`NewServer`/`NewServerRAt` allocate `γw` and `γb`, pass `srvLink γ γw` to `bootstrap`,
+  publish before `start`, `isServerCI … (Lk := srvLink γ γw)` at its 25 constructions), the apply loop's link steps
+  (`doneBumped`/`closeId` in `hook_pre`'s close, `skipId` in `tail_on`'s skip), gap (ii); one full build, then
+  `--check` and the table of moved fingerprints.
+
 **13.12.12 The `srvLink` claim extension (task A), the `pf` floor's monotone fact (task B), `gen-link --server` (task C)
 (2026-12-08, branch `d6-a5b/2026-12-08`; coordinator-E's ruling, `/shared/tmp/coord-03/post-leaseans.md` "the claim row
-in `bkImg`"). START HERE.** No Lean changed: a draft and a trace.
+in `bkImg`"). (superseded as START HERE by 13.12.13.)** No Lean changed: a draft and a trace.
 
 - **C. No difference.** `etc/gen-link.py --server` reproduces the server's `Link.lean` exactly when `PERENNIAL_DIR` names
   the pinned Perennial (`/shared/perennial-8386854bd`). This worktree's `.lake/packages` has no `perennial`, so without

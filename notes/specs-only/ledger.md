@@ -25815,30 +25815,62 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   link in its pending disjunct, which nothing the end builder receives (`apply.envAus`, axiom-reached) can show
   (d6 §13.12.9). The edits wait for coordinator-E's ruling on that channel.
 
-## 2026-12-08 — d6 a5 P1: the apply thread's ghost channel in `envAus` (branch `d6-a5b/2026-12-08`; coordinator-E #84, P1)
+- **Status (round 2, 2026-12-08, `d6-r2/2026-12-08`): still not applied.** The end builder it needs is built
+  (`au_end_tie_link`, `WinTieLink.lean`: `au_end_tie` at `wStQ γs ⅛` with the link's eighth), but `stq` ⅛ at the server
+  is one green step with P1's threading, the KV close, part 1 and gap (ii) (`envAus_tie` must then take the server's
+  link, which part 1 allocates), and that step's closes wait on E's ruling on Finding 5 (entry "d6 Finding 4 closure").
 
-- **Spec (proposed by the ruling).** Untrusted text in the meaning of four §13.7 axioms (`EtcdServer.leaseTimeToLive.wp_proof`,
-  `EtcdServer.rangeStream.wp_proof`, `etcd_dist.NewPeerHandler_dist.wp_proof`, `etcd_dist.Serve_dist.wp_proof`): a new
-  `apply.AEnv` field (`Fl : IProp GF := True`), taken by `envAus`' end builder beside `E.Wt w` and returned in its post
-  (`auEnd … iprop(wStQ … ∗ E.Wt w ∗ E.Fl)`), the appliers carrying it to the end builder as they carry `E.Wt`; at the
-  server the apply thread's `applyThread` half at `pending = true`, elsewhere `True`. The axioms quantify over `E`, so
-  no claim about Go changes; their deep fingerprints would move (`apply.AEnv`, `apply.envAus`).
-- **Defect it was to fix.** The bump in `au_end_tie` must put the server's link in its pending disjunct, which needs
-  `pending = true` (d6 §13.12.9, finding 2).
-- **Evidence against it** (d6 §13.12.10, findings 3 and 4). (3) The end builder runs inside the commit update the
-  applier passes to txn **as a precondition of the call** (`txn.Put.spec`: `txn.csA … ∗ txn.putAUW …`; likewise
-  `txnBeginAUW`, `delAUW`, `mvccDeleter`), over resources the applier holds at the call
-  (`applierV3backend__Put.lean:126-130`, `applierV3backend__Txn.lean:105-118`); the hook's output `Q`, where the half at
-  `pending = true` is, goes only to `csA`'s wand. So a channel can carry only what the apply thread holds before the
-  hook, and no such resource can refute the pre-hook state at the bump. (4) `Txn.End.contract`'s update
-  `|={⊤}=> P ∗ Z` is independent of the commit's `Q`, so the server's close (`writes_done`) is not ordered after the bump
-  in the logic either.
-- **Change.** None. No definition edited; the main baseline untouched (fingerprints before: `/shared/tmp/coord-03/fp-a5-before.txt`;
-  no after, nothing built).
-- **Decision.** Back to coordinator-E: (S) order the steps in txn's write specs and `Txn.End.contract` (commit update from
-  the hook's output; `End`'s update from the commit's post), then P1 as ruled; or (W) widen `ixLinkOk` to the two
-  unordered states and exclude them at quiescence by a token (P2 plus a debt state).
-- **`stq` ⅛ (the entry above)** stays not built: it lands with part 2, which this blocks.
+## 2026-12-08 — d6 a5 P1 (envAus argument): the apply thread's ghost channel through a write's commit (round 2, branch `d6-r2/2026-12-08`; coordinator-E #84: P1 as an `envAus` argument, not an `AEnv` field)
+
+- **Spec (round 2's text; not built).** Untrusted text in the meaning of the four §13.7 axioms only
+  (`EtcdServer.leaseTimeToLive.wp_proof`, `EtcdServer.rangeStream.wp_proof`, `etcd_dist.NewPeerHandler_dist.wp_proof`,
+  `etcd_dist.Serve_dist.wp_proof`): a fresh scan (`/shared/tmp/coord-03/r2-reach-chain.txt`) finds `apply.envAus`,
+  `apply.backendOptsOk`, `apply.applierTriples`, `apply.putPre`, `apply.mPreAt`, `apply.kvOwnPre`, `apply.kvPostF`
+  reached by these four and by no other axiom. Before → after, `apply/Chain.lean`:
+  - new, beside `AEnv`:
+    ```
+    /-- the apply thread's ghost channel through a write's commit: what the end builder of `envAus` takes from the
+    commit's caller (`I x`) and gives back after the commit of `pend` (`O pend x`) -/
+    structure KChan (GF : BundledGFunctors) where
+      X : Type
+      I : X → IProp GF
+      O : List mvcc.Change → X → IProp GF
+    abbrev KChan.triv : KChan GF := ⟨Unit, fun _ => iprop(True), fun _ _ => iprop(True)⟩
+    ```
+  - `def envAus (E : AEnv GF) : IProp GF` → `def envAus (E : AEnv GF) (Ch : KChan GF := KChan.triv) : IProp GF`, its
+    third conjunct (the end builder):
+    - before: `□ (∀ log c pend (w : Option lease.LWin), wStQ E.γs E.stq log c -∗ E.Wt w -∗ E.Nx (mvcc.commitLog log pend)
+      -∗ (⌜pend ≠ []⌝ -∗ E.NxT (mvcc.commitLog log pend)) -∗ ⌜pend ≠ [] → …⌝ -∗ lease.winWit (mvccLeases E.γ) w … -∗
+      auEnd E.γ (stAt log c) pend iprop(wStQ E.γs E.stq (mvcc.commitLog log pend) c ∗ E.Wt w))`;
+    - after: `□ (∀ log c pend (w : Option lease.LWin) (x : Ch.X), wStQ E.γs E.stq log c -∗ E.Wt w -∗ Ch.I x -∗
+      E.Nx (mvcc.commitLog log pend) -∗ (⌜pend ≠ []⌝ -∗ E.NxT (mvcc.commitLog log pend)) -∗ ⌜pend ≠ [] → …⌝ -∗
+      lease.winWit (mvccLeases E.γ) w … -∗ auEnd E.γ (stAt log c) pend
+      iprop(wStQ E.γs E.stq (mvcc.commitLog log pend) c ∗ E.Wt w ∗ Ch.O pend x))`;
+    - the other five conjuncts unchanged.
+  - The channel reaches the appliers through the definitions holding `envAus`: `backendOptsOk E opts` →
+    `backendOptsOk E Ch opts`, and with it `backendIs`, `applierTriples`, `applierSpec`, `applierFor`, `uberOwn`,
+    `applyKV`, `kvOwnPre` and the KV methods' preconditions (`mPre`, `mPreAt`, `putPre`, `txnPre`, `deletePre`, the
+    revoke's) take `Ch` (default `KChan.triv`); the KV close of the entry "d6 Finding 4 closure" reads it. 30 Spec files
+    of `Spec/.../etcdserver/apply/` name `apply.backendIs E p` (67 files mention `backendIs`, 57 `applierSpec`): their
+    specs quantify `Ch` (the server instantiates it), a binder added to each, no other text.
+  - The server's channel (beside `srvEnvOk`, reached by no axiom): `srvChan γA γw : KChan GF :=
+    ⟨ApplyState, fun s => iprop(applyThread γA s ∗ ⌜s.pending = true⌝), fun pend s => iprop(applyThread γA s ∗
+    (⌜pend = []⌝ ∨ bumpWit γw))⟩`; its end builder is `au_end_tie_link` (built), through `envAus_tie`, which then takes
+    `inv applyN (consInv γA Rw (srvLink γ γw))`, `latePub γw nm` with `nm.γs = E.γs`, and `E.NxT = srvNxT γ γw`.
+- **Defect.** The bump in `au_end_tie` must put the server's link in its pending disjunct, which needs `pending = true`
+  (d6 §13.12.9, finding 2). Since (S) the commit update is built from the hook's output `Q` (§13.12.11), so a channel
+  fed from `Q` reaches the end builder: the first P1 (below) is no longer blocked by findings 3 and 4.
+- **Evidence (round 2).** `au_end_tie_link` (`WinTieLink.lean`, built) is the end builder at `stq` ⅛ with the link's
+  eighth, given the channel's input `applyThread γA s` at `pending = true` and giving its output: what the channel
+  carries is enough for the bump.
+- **Change.** Not built (§13.12.13). Every KV applier's use of the channel goes through the KV close of the next entry,
+  whose text Finding 5 there leaves open; building the threading before E's ruling on it would be redone.
+- **Decision.** coordinator-E #84, round 2: P1 as an `envAus` argument. Status (2026-12-08, `d6-r2/2026-12-08`): the
+  server's end builder built (`au_end_tie_link`, used by nothing); the text above not applied; fingerprints unchanged.
+- **History.** The first P1 (2026-12-08, `d6-a5b`): an `AEnv` field `Fl : IProp GF := True`, which moves 24 axioms'
+  fingerprints (sizing `/shared/tmp/coord-03/d6-S-sizing.md` §2), blocked before (S) by findings 3 and 4 (§13.12.10:
+  everything the end builder gets is captured before the hook; `End`'s update was not ordered after the commit). No
+  definition was edited then (fingerprints `/shared/tmp/coord-03/fp-a5-before.txt`).
 ## 2026-12-08: hNS H4 (4b): the first start's key and `.first false` row pin raft's arm `x` (G7, option (A)); the row holds `walNoSaveF`'s opened arm at `e ∧ blank` (Q-D: `walNoSaveF0`/`walNoSaveF1`)
 
 - **Spec.** `srvKeyF`, `walNoSaveF` (split into new `walNoSaveF0`/`walNoSaveF1`, new row form `walNoSaveR`) and
@@ -26011,3 +26043,67 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   `Link.lean` `wp_Put`/`wp_Txn`/`wp_DeleteRange`, and `lease.lessor.wp_Revoke` in mvccfull's and the server's
   `Link.lean`. No `Link`/`Results` text changed but `txn/Results.lean`.
 - **Decision.** coordinator-E #84, 2026-12-08 (implement (S) as sized).
+
+## 2026-12-08 — d6 Finding 4 closure: the bump witness in the commit's post, and a KV close that takes it (round 2, branch `d6-r2/2026-12-08`; coordinator-E #84)
+
+- **(a) The bump witness: built, internal.** `SrvLink.lean` and the new `WinTieLink.lean`, reached by no axiom
+  (collection `d6-a5-link`). Before → after:
+  - `SrvLate`: new field `γb : GName` (its `Pos.Countable` encoding gains it).
+  - `ixLinkAt γ nm s`: before `∃ pd A, ghostVar nm.γs.st ⅛ (kvModel nm.γk A, pd) ∗ srvRLogLb … A ∗
+    monoNatAuthOwn nm.γp 1 (uint.nat s.p) ∗ ⌜ixLinkOk s (uint.Z nm.ai0 + A.length)⌝ ∗ idRows γ nm (uint.Z s.eff) (uint.Z s.p)`;
+    after the same `∗ (⌜uint.Z s.p < uint.Z nm.ai0 + A.length⌝ ∨ token nm.γb)`: the link holds the token while its
+    prefix ends at most at `p`.
+  - New `bumpWit γw : IProp GF := ∃ nm, latePub γw nm ∗ token nm.γb` (timeless).
+  - `ixLinkAt_bump`'s wand: `… -∗ ixLinkAt γ nm s` → `… -∗ ixLinkAt γ nm s ∗ token nm.γb` (the bump hands it out).
+  - `lkStep_srvLink_doneBumped`: before `(hk : uint.Z s.k = uint.Z s.p + 1) (hb : ∀ e, ixLinkOk s e → e = uint.Z s.p + 1) :
+    lkStep γ0 (srvLink γ γw) iprop(True) s {k := s.k, p := s.k, eff := s.k, pending := false}`; after
+    `(hk : …) : lkStep γ0 (srvLink γ γw) (bumpWit γw) s {…}`: the witness refutes the token in the link, so the link is
+    past `p` (the pure `hb`, which nothing could give, is gone).
+  - `srvLink_IL_step`, `lkStep_srvLink` take `hb : ∀ e, ixLinkOk s e → uint.Z s.p < e → uint.Z s'.p < e`;
+    `lkStep_srvLink_relink` takes `hnb : ∀ e, ixLinkOk s e → e ≤ uint.Z s.p` (its one user, `closeId`, has it).
+  - New: `ixLinkAt_commit` (the link at a write's commit step: an empty commit leaves the log, a non-empty one bumps
+    to `srvNxT`'s target and hands out the witness), `consInv_srvLink_at` (the link inside `consInv` at the apply
+    thread's state), `applyN_tieMask`, `au_end_tie_link` (the end step at `stq` ⅛; the commit step mints the witness
+    while it holds the link's eighth).
+- **(b) The KV close: proposed text, not built.** `apply/Chain.lean`; reached by the four §13.7 axioms only, so it
+  goes in `kvOwnPre`/`mPre`/`mPreAt`, not in `cPre`/`csContractA` (which the four `bootstrap.wp_proof*` and
+  `auth.NewAuthStore.wp_proof` also reach):
+  ```
+  def csContractK (Ch : KChan GF) (P : IProp GF) (f : GoFunc) (Pre Q Post : IProp GF) : IProp GF :=
+    iprop(Pre ∗ mvcc.api.hookRun P f Pre Q ∗
+      (Q -∗ ∃ x : Ch.X, Ch.I x ∗ ((Ch.I x ∨ ∃ pend, Ch.O pend x) ={⊤}=∗ P ∗ Post)))
+  def cPreK (v3 : Bool) (Ch : KChan GF) (P : IProp GF) (f : GoFunc) (Pre Q Post : IProp GF) : IProp GF :=
+    if v3 then csContractK Ch P f Pre Q Post else Pre
+  ```
+  `kvOwnPre`'s `cPre v3 (E.Pk B) E.f Pre Q Post` → `cPreK v3 Ch (E.Pk B) E.f Pre Q Post`; `mPre`'s and `mPreAt`'s
+  `csContractA (E.Pk B) E.f Pre Q Post` → `csContractK Ch (E.Pk B) E.f Pre Q Post`. A component writer (auth, alarm,
+  the lessor's grant and checkpoint, the cluster) gets `csContractA` back by feeding `Ch.I x` to the close; a KV
+  applier feeds `Ch.I x` to the end builder and its `Ch.O pend x` to the close. At the server the close is
+  `writes_doneR` with `lkStep_srvLink_doneBumped` (the witness) or `lkStep_srvLink_closeId` (no change).
+- **Finding 5 (round 2): (a) and (b) do not prove the close of a write with no changes.** The server's close for such
+  a write (Put of a missing key with `IgnoreValue`, a DeleteRange that deletes nothing, a Txn whose branch changes
+  nothing, a revocation of a lease with no keys: each takes the batch lock, so the hook runs and the close runs on
+  `Post`, as in `applierV3backend__Put.lean`'s "the key missing: nothing written" case) must be
+  `lkStep_srvLink_closeId`, whose `R` is the identity row of the entry `k` (every committed prefix ending at `k` has the
+  model of the one shorter). Whether the entry `m` is a KV identity depends on the state: the server can compute
+  `kvModel (A ++ [m])` at `hook_pre`, but where it differs from `kvModel A` it must refute an empty commit, and where
+  it is equal it needs nothing; the refutation needs the commit's outcome, which only the applier knows (it proves
+  `chainStep backendStep c rq log oc` for the outcome it returns, with `oc.logAfter log = commitLog log pend`). Nothing
+  on the commit path carries it: the channel's output says only whether `pend = []`; the certificate's `srvNxT` for an
+  empty commit is met by the applied prefix itself (its end is only bounded above, by `p + 1`); the close runs inside
+  the commit, before the applier returns. (Non-KV writer entries, auth, lease grant and checkpoint, alarm, membership,
+  compaction, need `closeId` too, with an identity the server can prove purely at `hook_pre`: their requests leave
+  `kvModel`'s log.) Options:
+  - **(α)** the KV close also takes the applier's outcome: its last wand
+    `(Ch.I x ∨ ∃ pend, Ch.O pend x ∗ ⌜∃ oc, chainStep backendStep c rq log oc ∧ oc.logAfter log = mvcc.commitLog log pend⌝)
+    ={⊤}=∗ P ∗ Post` (`csContractK Ch c rq log …`, the method's `c rq log`); the server's close then has
+    `kvModel (A ++ [m]) = oc.logAfter (kvModel A)`: with the witness `doneBumped`, with `pend = []` the identity and
+    `closeId`. Text in the KV close only (the four §13.7 axioms); each KV applier proves the outcome fact at its commit.
+  - **(α')** the end builder takes the outcome fact instead, through the channel (the server's `x` names `c`, `rq` and
+    the entry's prefix `A ++ [m]`), and an empty commit relinks the link to `A ++ [m]` and mints the witness too, so
+    every KV close is `doneBumped` and the KV close is (b) as written. More text in `envAus` (the same four axioms).
+- **Spec files.** (a) changed none. (b) adds the binder `Ch` to the apply Spec files (previous entry), no other text.
+- **Decision.** coordinator-E #84, round 2: (a) and (b). Status (2026-12-08, `d6-r2/2026-12-08` @ `7a6378068b`): (a)
+  built and green; (b), P1's threading, `stq` ⅛, part 1 and gap (ii) not built: they are one green step (§13.12.13),
+  whose closes need E's ruling on Finding 5. Fingerprints unchanged (311/0/63; `/shared/tmp/coord-03/fp-r2-before.txt`,
+  `fp-r2-after.txt`).
