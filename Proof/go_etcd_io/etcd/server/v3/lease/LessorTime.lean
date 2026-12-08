@@ -5,7 +5,10 @@ step 2 of its order of work). Lean-first (no Rocq counterpart). No users yet: th
 
 - **Expiry histories.** A lease's finite expiry writes, each an `XEntry` tagged with the lessor's promotion
   epoch (`ep`), its kind (`Promote`'s, `Grant`'s, `Renew`'s), the expiry's monotonic value `m`, its real-time
-  lower bound `E` (`realExpiry`), the anchor's real time `τa` and the TTL `t` (seconds). `Promote` records one
+  lower bound `E`, the anchor reading `a` (a reading of the boot) with `E = reachBound a m` (review 7511526405,
+  H1: in `Renew`'s keep case the anchor is whichever of the old and the new reading gives the larger bound of the
+  same deadline, `keepAnchor`, so `E` is the max of both: a lower bound valid against every later reading of the
+  boot, by `reachBound_le`), and the TTL `t` (seconds). `Promote` records one
   entry per lease, its final expiry, when it releases the lock (the pile-up loop's intermediate values are seen
   by nobody), so within an epoch the entries only grow (`epochMono`).
 - **The seal's algebra**: with `epochMono`, every entry of an epoch is at most its last one
@@ -14,7 +17,9 @@ step 2 of its order of work). Lean-first (no Rocq counterpart). No users yet: th
   epoch's start `τs + (D + t)/(1+ρ)`; kept by appends (`epochFloor_snoc`).
 - **The floor's arithmetic**: from the monotonic clock to real time (`reachBound_floor`, by the drift bound);
   `Promote`'s pile-up refresh never below `s` (`pile_floor_case1`, `pile_floor_case2`, with the near-order
-  `e_b − e_p ≤ T1 − T0` of `sort.«Sort».wp_gapLess` and `delay` within `r` of its exact value, (B1));
+  `e_b − e_p ≤ T1 − T0` of `sort.«Sort».wp_gapLess` and B1's two-sided bound on `delay` as hypotheses, `lo`
+  below and `hi` above, `lo = 0`, `hi = 1` under (c), the integer form: `promoteDelayZ_bounds`, `rate_split`, `rate_ge`, `rate_step`);
+  an entry's bound, its anchor's (`entryOk`, `keepAnchor`, `promise_le_reach`, `reachBound_later_ge`);
   the handover (`late_le_floor`) and the acknowledgement's bound (`ack_promise_le`).
 -/
 module
@@ -42,14 +47,15 @@ inductive XKind
   deriving DecidableEq
 
 /-- **One finite expiry write** of a lease: the lessor's epoch `ep` (a claim number), the kind, the expiry's
-monotonic value `m` (nanoseconds, the expiry's `ext + s`), its real-time lower bound `E`, the anchor reading's
-real time `τa`, the lease's TTL `t` (seconds). -/
+monotonic value `m` (nanoseconds, the expiry's `ext + s`), its real-time lower bound `E` (the invariant keeps
+`E = reachBound a m`, `entryOk`), the anchor reading `a` (a reading of the boot), the lease's TTL `t`
+(seconds). -/
 structure XEntry where
   ep : Nat
   kind : XKind
   m : Int
   E : Rat
-  τa : Nat
+  a : w64 × Nat
   t : Int
   deriving DecidableEq
 
@@ -217,22 +223,115 @@ theorem reachBound_floor {s a : w64 × Nat} {D T x : Int} (hd : driftOk s a)
   grind
 
 /-- **The pile-up floor, case 1** (`notes/sort-gapless.md` §1): the window's `nextWindow` is the base's
-remaining time plus one second `S`. `delay` is within `r` of its exact value `A − (rem − base)` (B1), and
-`A ≥ S + r` (more than `target` leases in the window). Then the refresh at `t ≥ s` is not below `s`. -/
-theorem pile_floor_case1 {s t delay A rem base S r : Int} (hts : s ≤ t)
-    (hd : A - (rem - base) - r ≤ delay) (hw : rem ≤ base + S) (hA : S + r ≤ A) : s ≤ t + delay := by
+remaining time plus one second `S`. `delay` is at least its value `A − (rem − base)` less `lo` (B1's lower
+half, a hypothesis: under (c), the integer form, `A` is the floored rate term and `lo = 0`, `promoteDelayZ_bounds`),
+and `A ≥ S + lo` (at least `target` leases in the window: `rate_ge`). Then the refresh at `t ≥ s` is not below
+`s`. -/
+theorem pile_floor_case1 {s t delay A rem base S lo : Int} (hts : s ≤ t)
+    (hd : A - (rem - base) - lo ≤ delay) (hw : rem ≤ base + S) (hA : S + lo ≤ A) : s ≤ t + delay := by
   omega
 
-/-- **The pile-up floor, case 2**: `nextWindow = base + delay_p`, set by the previous lease `p` of the window.
-With `delay_l`, `delay_p` within `r` of their exact values (`A_l`, `A_p` the rate terms, `2r ≤ A_l − A_p`),
-the readings `rem_x = e_x − τ_x`, `p` read before `l` is refreshed (`τ_p ≤ t`), the base read after the sort
-(`T1 ≤ τ_b`), the sort after `s` (`s ≤ T0`), and the sort's near-order (`b` before `p`: `e_b ≤ e_p + (T1 −
-T0)`), the refresh of `l` at `t` is not below `s`. -/
-theorem pile_floor_case2 {s t T0 T1 τb τp eb ep delayL delayP AL AP remL : Int} {r : Int}
-    (hdl : AL - (remL - (eb - τb)) - r ≤ delayL) (hdp : delayP ≤ AP - ((ep - τp) - (eb - τb)) + r)
-    (hw : remL ≤ (eb - τb) + delayP) (hA : 2 * r ≤ AL - AP)
+/-- **The pile-up floor, case 2**: `nextWindow = base + delay_p` (`ls:567`), set by the previous lease `p` of
+the window, so the bound is two-sided (review 7511526405, H3): `delay_l` at least its value less `lo`, `delay_p`
+at most its value plus `hi` (hypotheses; under (c) `lo = 0`, `hi = 1`, `promoteDelayZ_bounds`), with `A_l`, `A_p` the rate terms and
+`lo + hi ≤ A_l − A_p` (`rate_step` under (c)); the readings `rem_x = e_x − τ_x`, `p` read before `l` is
+refreshed (`τ_p ≤ t`), the base read after the sort (`T1 ≤ τ_b`), the sort after `s` (`s ≤ T0`), and the
+sort's near-order (`b` before `p`: `e_b ≤ e_p + (T1 − T0)`). Then the refresh of `l` at `t` is not below
+`s`. -/
+theorem pile_floor_case2 {s t T0 T1 τb τp eb ep delayL delayP AL AP remL : Int} {lo hi : Int}
+    (hdl : AL - (remL - (eb - τb)) - lo ≤ delayL) (hdp : delayP ≤ AP - ((ep - τp) - (eb - τb)) + hi)
+    (hw : remL ≤ (eb - τb) + delayP) (hA : lo + hi ≤ AL - AP)
     (hpt : τp ≤ t) (hT1 : T1 ≤ τb) (hT0 : s ≤ T0) (hnear : eb ≤ ep + (T1 - T0)) : s ≤ t + delayL := by
   omega
+
+/-! ### An entry's bound (H1) -/
+
+/-- **An entry's bound is its anchor's**: `E` is the real time at which the anchor reading says the clock
+reaches `m`. With the anchor a reading of the boot, `E ≤ τ_y` for every later reading `y` with `v_y ≥ m`
+(`reachBound_le`, under the drift bound). -/
+def entryOk (x : XEntry) : Prop := x.E = reachBound x.a x.m
+
+/-- **The keep case's anchor** (`refreshKeepLater` keeps the old expiry `m`): the old anchor `o` or the new
+reading `a`, whichever gives the larger bound of the same deadline `m`. -/
+def keepAnchor (o a : w64 × Nat) (m : Int) : w64 × Nat :=
+  if reachBound o m ≤ reachBound a m then a else o
+
+theorem keepAnchor_ge_old (o a : w64 × Nat) (m : Int) :
+    reachBound o m ≤ reachBound (keepAnchor o a m) m := by
+  unfold keepAnchor; split <;> grind
+
+theorem keepAnchor_ge_new (o a : w64 × Nat) (m : Int) :
+    reachBound a m ≤ reachBound (keepAnchor o a m) m := by
+  unfold keepAnchor; split <;> grind
+
+/-- **A promise below a reading's bound**: the client's send time `τ0` before the reading `a`, and the
+deadline `m` at least `a`'s monotonic value plus the TTL `T` (nanoseconds). `Renew`'s post in both cases (the
+new expiry `m = v_a + T`, or the kept one `m ≥ v_a + T`, with `keepAnchor_ge_new`). -/
+theorem promise_le_reach {a : w64 × Nat} {τ0 : Rat} {T m : Int} (h0 : τ0 ≤ (a.2 : Rat))
+    (hm : sint.Z a.1 + T ≤ m) : τ0 + (T : Rat) / (1 + rho) ≤ reachBound a m := by
+  unfold reachBound
+  have hT : (T : Rat) ≤ ((m - sint.Z a.1 : Int) : Rat) := by
+    have : T ≤ m - sint.Z a.1 := by omega
+    exact_mod_cast this
+  unfold rho
+  grind
+
+/-- **The new-value case keeps the epoch's entries growing**: a later reading `a` (within the drift bound of
+the old anchor `o`) of a later deadline gives a bound at least the old one (the upper drift bound). -/
+theorem reachBound_later_ge {o a : w64 × Nat} {m m' : Int} (hd : driftOk o a) (hm : m ≤ m') :
+    reachBound o m ≤ reachBound a m' := by
+  unfold reachBound
+  unfold driftOk at hd
+  obtain ⟨-, hr⟩ := hd
+  have h1 : ((m - sint.Z o.1 : Int) : Rat) ≤
+      ((m' - sint.Z a.1 : Int) : Rat) + ((sint.Z a.1 - sint.Z o.1 : Int) : Rat) := by
+    have : m - sint.Z o.1 ≤ (m' - sint.Z a.1) + (sint.Z a.1 - sint.Z o.1) := by omega
+    exact_mod_cast this
+  unfold rho at hr ⊢
+  grind
+
+/-! ### `Promote`'s pile-up rate term (B1 = (c), the integer form) -/
+
+/-- **The split form of the rate term** (review 7511526405, Q4: `Duration(k/target)*Second +
+Second*Duration(k%target)/Duration(target)`, which does not overflow where `Second*k` would) is the floor of
+`S·k/target`. -/
+theorem rate_split (S k t : Nat) (ht : 0 < t) : k / t * S + S * (k % t) / t = S * k / t := by
+  have hk : S * k = S * (k % t) + t * (S * (k / t)) := by
+    have h := Nat.div_add_mod k t
+    calc S * k = S * (t * (k / t) + k % t) := by rw [h]
+      _ = S * (k % t) + t * (S * (k / t)) := by
+        rw [Nat.mul_add, Nat.add_comm, Nat.mul_left_comm]
+  rw [hk, Nat.add_mul_div_left _ _ ht, Nat.mul_comm (k / t) S, Nat.add_comm]
+
+/-- More leases in the window, a larger rate term (case 2's `A_l − A_p ≥ 0`, with an exact `delay`: `r = 0`). -/
+theorem rate_mono (S k k' t : Nat) (hk : k ≤ k') : S * k / t ≤ S * k' / t :=
+  Nat.div_le_div_right (Nat.mul_le_mul_left S hk)
+
+/-- Past the window's target, the rate term is at least one second (case 1's `A ≥ S`, with `r = 0`). -/
+theorem rate_ge (S k t : Nat) (ht : 0 < t) (hk : t ≤ k) : S ≤ S * k / t := by
+  rw [Nat.le_div_iff_mul_le ht]
+  exact Nat.mul_le_mul_left S hk
+
+/-- One more lease in the window raises the rate term by at least one when the target is at most a second
+(case 2's `lo + hi ≤ A_l − A_p` under (c), `lo = 0`, `hi = 1`; `lessorCfg`'s `leaseRevokeRate ≤ 10^9`). -/
+theorem rate_step (S k t : Nat) (ht : 0 < t) (hts : t ≤ S) : S * k / t + 1 ≤ S * (k + 1) / t := by
+  have h1 : S * k / t + 1 = (S * k + t) / t := (Nat.add_div_right _ ht).symm
+  rw [h1]
+  apply Nat.div_le_div_right
+  rw [Nat.mul_add, Nat.mul_one]
+  omega
+
+/-- `promoteDelay`'s value (fork `lease-fix10`, `25bfbf4`, `lessor.go:586-602`), over the floored rate term
+`q = ⌊1e9·e/t⌋`, the remainder's being nonzero `rnz` and the gap `g`: `q − g`, plus one when it is negative and
+the exact value is not an integer (truncation toward zero). -/
+def promoteDelayZ (q g : Int) (rnz : Bool) : Int :=
+  if q - g < 0 ∧ rnz = true then q - g + 1 else q - g
+
+/-- **B1 = (c)'s two-sided bound**: `promoteDelay` is the value `q − g` or one above it (`lo = 0`, `hi = 1` of
+`pile_floor_case1`/`pile_floor_case2`). -/
+theorem promoteDelayZ_bounds (q g : Int) (rnz : Bool) :
+    q - g ≤ promoteDelayZ q g rnz ∧ promoteDelayZ q g rnz ≤ q - g + 1 := by
+  unfold promoteDelayZ; split <;> omega
 
 /-! ### The handover and the acknowledgement -/
 
