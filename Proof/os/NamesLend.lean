@@ -1,7 +1,7 @@
 /-
 **Lent claims** (hNS H7, N2; `notes/n3/h7-specs.md` §N2, "Vocabulary"): a fraction `r` of a claim `(j, N)` held by
 a lender (a crash invariant, or the caller itself) and lent to a call at each of its steps, as an `osAUnc` the lender
-gives for every step it admits. `osNamesLend` lends the steps of a probe (`touchOk`: only `.touch` written);
+gives for every step it admits. `osNamesLend` lends the steps of a probe (`touchOk`: only `.touch` written, never a directory), of any outcome;
 `osNamesLendMk` lends a `mkdir` of `b` and then the probe in the new directory, whose claim's halves the lender and
 the caller share (`mkHalf`). A caller that owns the whole claim lends the other fraction to itself
 (`osNamesLend_own`, `osNamesLendMk_own`). Defs tier. Lean-first.
@@ -25,23 +25,24 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [ExtSemantics Fs.fsExt] [Fs.
 variable [go_gctx : GoGlobalContext] [go.BasicIntoValInj]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 
-/-- The claim `(j, N)`'s history after an entry's outcome (`claimOut`'s). -/
-def namesOut (h : NamesH) (ent : Nat → LogEntry) (c : Ents) : Option (Nat × Nat) → NamesH
-  | none => h
-  | some (x, s) => h.log x (ent s) c
-
-/-- (hNS H7, N2) **The fraction `r` of the claim `(j, N)`, lent by `Ld`**: for every step whose entry `ent` (names `c`)
-`Ok` admits, it gives the fraction at the step, given the generation's `notCrashed` (`osAUnc`), and takes the claim
-back at the outcome, its state then at the new history. Owning the fraction is lending it (`osNamesLend_own`). -/
-def osNamesLend (j : Ino) (N : NameSet) (r : Qp) (Ok : NamesH → (Nat → LogEntry) → Ents → Prop)
+/-- (hNS H7, N2; (g), coordinator-E #84 7534089729) **The fraction `r` of the claim `(j, N)`, lent by `Ld`**: for every
+step, of outcomes `A`, whose outcome `o` gives the claim back at a history `hn o` with a rest `β' o` (`β o ⊢
+osNames j N (own r) (hn o) ∗ β' o`) and `Ok` admits (`Ok h (hn o)`), it gives the fraction at the step, given the
+generation's `notCrashed` (`osAUnc`), and takes the claim back at the outcome, its state then at `hn o`; the rest is
+the caller's. The step's entry and names may depend on its outcome (a create's inode: `crOutN`), as
+`walTmp_osAUnc`'s. Owning the fraction is lending it (`osNamesLend_own`). -/
+def osNamesLend (j : Ino) (N : NameSet) (r : Qp) (Ok : NamesH → NamesH → Prop)
     (Ld : NamesH → IProp GF) : IProp GF :=
-  iprop(□ ∀ (h : NamesH) (ent : Nat → LogEntry) (c : Ents), ⌜Ok h ent c⌝ -∗ Ld h -∗
-    osAUnc (osNames j N (DFrac.own r) h) (claimOut j N (DFrac.own r) h ent c)
-      (fun o => Ld (namesOut h ent c o)))
+  iprop(□ ∀ (A : Type) (h : NamesH) (β β' : A → IProp GF) (hn : A → NamesH),
+    ⌜∀ o, Ok h (hn o)⌝ -∗ ⌜∀ o, β o ⊢ iprop(osNames j N (DFrac.own r) (hn o) ∗ β' o)⌝ -∗ Ld h -∗
+    osAUnc (osNames j N (DFrac.own r) h) β (fun o => iprop(Ld (hn o) ∗ β' o)))
 
-/-- The probe's steps on `J`: they write only `.touch`. -/
-def touchOk (J : Ino) : NamesH → (Nat → LogEntry) → Ents → Prop :=
-  fun h ent c => (∀ s b, (ent s).op.Writes J b → b = go!".touch") ∧ ∀ b, b ≠ go!".touch" → c !! b = h.cur !! b
+/-- (hNS H7, N2-os item 5 rev. 9, (b), coordinator-E #84 7533990164) **The probe's steps on `J`**, from the history
+`h` to `h'`: the entries logged write only `.touch`, the names off `.touch` are unchanged, and `.touch` holds no
+directory (the WAL invariant forbids one, `tmpEnt (some (.dir _))`; `IsDirWriteable` writes and removes a file). -/
+def touchOk (J : Ino) : NamesH → NamesH → Prop :=
+  fun h h' => (∃ es, h'.ents = h.ents ++ es ∧ ∀ xe ∈ es, ∀ b, xe.2.1.op.Writes J b → b = go!".touch") ∧
+    (∀ b, b ≠ go!".touch" → h'.cur !! b = h.cur !! b) ∧ ∀ J', h'.cur !! go!".touch" ≠ some (.dir J')
 
 /-- The claim `(j, N)`'s history after a `mkdir` of `J` at `b` (`mkOutN`'s). -/
 def mkNames (j : Ino) (b : GoString) (h : NamesH) : Option (Nat × Nat × Ino) → NamesH
@@ -65,7 +66,7 @@ def osNamesLendMk (j : Ino) (N : NameSet) (r : Qp) (b : GoString) (Ld : NamesH �
     □ ∀ J : Ino, osNamesLend J (.except []) (1 : Qp).half (touchOk J) (LdJ J))
 
 instance osNamesLend_persistent (j : Ino) (N : NameSet) (r : Qp)
-    (Ok : NamesH → (Nat → LogEntry) → Ents → Prop) (Ld : NamesH → IProp GF) :
+    (Ok : NamesH → NamesH → Prop) (Ld : NamesH → IProp GF) :
     Persistent (osNamesLend j N r Ok Ld) := by
   unfold osNamesLend; infer_instance
 
@@ -94,18 +95,12 @@ theorem osAUnc_of {A : Type} (α : IProp GF) (β Q : A → IProp GF) (φ : Prop)
     imodintro
     iapply (hβ hφ o) $$ Hβ
 
-/-- A lent claim's outcome is the claim at the new history. -/
-theorem claimOut_namesOut (j : Ino) (N : NameSet) (dq : DFrac) (h : NamesH) (ent : Nat → LogEntry) (c : Ents)
-    (o : Option (Nat × Nat)) :
-    claimOut (GF := GF) j N dq h ent c o ⊢ osNames j N dq (namesOut h ent c o) := by
-  rcases o with _ | ⟨x, s⟩ <;> exact .rfl
-
 /-- (hNS H7, N2) **A caller lends its own fraction**: the lender's state is the fraction itself. -/
-theorem osNamesLend_own (j : Ino) (N : NameSet) (r : Qp) (Ok : NamesH → (Nat → LogEntry) → Ents → Prop) :
+theorem osNamesLend_own (j : Ino) (N : NameSet) (r : Qp) (Ok : NamesH → NamesH → Prop) :
     ⊢ osNamesLend (GF := GF) j N r Ok (fun h' => osNames j N (DFrac.own r) h') := by
   unfold osNamesLend
-  iintro !> %h %ent %c %- H
-  iapply (osAUnc_of _ _ _ True osAuMask (fun _ o => claimOut_namesOut j N _ h ent c o)) $$ %trivial H
+  iintro !> %A %h %β %β' %hn %- %hsplit H
+  iapply (osAUnc_of _ _ _ True osAuMask (fun _ o => hsplit o)) $$ %trivial H
 
 /-- The names of a claim stay its names when one of them is set. -/
 theorem restrictN_insert_self {N : NameSet} {c : Ents} {b : GoString} (v : Node) (hc : restrictN N c = c)

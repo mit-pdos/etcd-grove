@@ -358,25 +358,23 @@ The slot's `.first` row holds half of each data-directory claim, keyed `(jd, .ex
 needs the whole claim, so the callee takes code's fraction `q` and a lender for the rest `r`. The lender opens the
 slot at the step (crash-aware, `osAUnc`), admits only the probe's steps, and takes the claim back at the outcome.
 
-### Vocabulary (defs tier, new `Proof/os/NamesLend.lean`; unchanged from rev. 1 but `osNamesLendMk`, now exact)
+### Vocabulary (defs tier, new `Proof/os/NamesLend.lean`; unchanged from rev. 1 but `osNamesLendMk`, now exact; rev. 9: `osNamesLend` outcome-quantified, (g) coordinator-E #84 7534089729, and `touchOk` a relation of histories with no directory at `.touch`, (b) #84 7533990164; `namesOut` deleted)
 ```lean
-/-- The claim `(j, N)`'s history after an entry's outcome (`claimOut`'s). -/
-def namesOut (h : NamesH) (ent : Nat → LogEntry) (c : Ents) : Option (Nat × Nat) → NamesH
-  | none => h
-  | some (x, s) => h.log x (ent s) c
-
-/-- (hNS H7, N2) **The fraction `r` of the claim `(j, N)`, lent by `Ld`**: for every step whose entry `ent` (names `c`)
-`Ok` admits, it gives the fraction at the step, given the generation's `notCrashed` (`osAUnc`), and takes the claim
-back at the outcome, its state then at the new history. Owning the fraction is lending it (`osNamesLend_own`). -/
-def osNamesLend (j : Ino) (N : NameSet) (r : Qp) (Ok : NamesH → (Nat → LogEntry) → Ents → Prop)
+/-- (hNS H7, N2; (g)) **The fraction `r` of the claim `(j, N)`, lent by `Ld`**: for every step, of outcomes `A`,
+whose outcome `o` gives the claim back at a history `hn o` with a rest `β' o` and `Ok` admits, it gives the fraction at
+the step (`osAUnc`) and takes the claim back at the outcome; the rest is the caller's. The step's entry and names may
+depend on its outcome (a create's inode, `crOutN`), as `walTmp_osAUnc`'s. -/
+def osNamesLend (j : Ino) (N : NameSet) (r : Qp) (Ok : NamesH → NamesH → Prop)
     (Ld : NamesH → IProp GF) : IProp GF :=
-  iprop(□ ∀ (h : NamesH) (ent : Nat → LogEntry) (c : Ents), ⌜Ok h ent c⌝ -∗ Ld h -∗
-    osAUnc (osNames j N (DFrac.own r) h) (claimOut j N (DFrac.own r) h ent c)
-      (fun o => Ld (namesOut h ent c o)))
+  iprop(□ ∀ (A : Type) (h : NamesH) (β β' : A → IProp GF) (hn : A → NamesH),
+    ⌜∀ o, Ok h (hn o)⌝ -∗ ⌜∀ o, β o ⊢ iprop(osNames j N (DFrac.own r) (hn o) ∗ β' o)⌝ -∗ Ld h -∗
+    osAUnc (osNames j N (DFrac.own r) h) β (fun o => iprop(Ld (hn o) ∗ β' o)))
 
-/-- The probe's steps on `J`: they write only `.touch`. -/
-def touchOk (J : Ino) : NamesH → (Nat → LogEntry) → Ents → Prop :=
-  fun h ent c => (∀ s b, (ent s).op.Writes J b → b = go!".touch") ∧ ∀ b, b ≠ go!".touch" → c !! b = h.cur !! b
+/-- (rev. 9, (b)) The probe's steps on `J`, from `h` to `h'`: the entries logged write only `.touch`, the names off
+`.touch` are unchanged, and `.touch` holds no directory. -/
+def touchOk (J : Ino) : NamesH → NamesH → Prop :=
+  fun h h' => (∃ es, h'.ents = h.ents ++ es ∧ ∀ xe ∈ es, ∀ b, xe.2.1.op.Writes J b → b = go!".touch") ∧
+    (∀ b, b ≠ go!".touch" → h'.cur !! b = h.cur !! b) ∧ ∀ J', h'.cur !! go!".touch" ≠ some (.dir J')
 
 /-- The claim `(j, N)`'s history after a `mkdir` of `J` at `b` (`mkOut`'s). -/
 def mkNames (j : Ino) (b : GoString) (h : NamesH) : Option (Nat × Nat × Ino) → NamesH

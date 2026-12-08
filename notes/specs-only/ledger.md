@@ -523,7 +523,8 @@ One entry per defect, newest first, in this format:
 - **Proposed change (defect 2):** quantify the lent step over its outcome, as `walTmp_osAUnc` does:
   `□ ∀ (A : Type) (h : NamesH) (β : A → IProp GF) (hn : A → NamesH), ⌜∀ o, Ok h (hn o)⌝ -∗
   (∀ o, β o -∗ osNames j N (own r) (hn o) ∗ β' o) -∗ Ld h -∗ osAUnc (osNames j N (own r) h) β (fun o => Ld (hn o) ∗ β' o)`
-  (`Ok` then a relation of histories), or a second clause for a create. **Decision:** pending (reported to the H7 lead).
+  (`Ok` then a relation of histories), or a second clause for a create.
+- **Decision (defect 2):** (g) outcome-quantified osNamesLend, coordinator-E #84 7534089729.
 
 ## 2026-12-08: hNS H7 N2 B2: the slot's `.first` row keys `jd`/`jm` split at one name while `bootstrap` runs, merged back before it returns (proposed, after coordinator-E #84 7506347044 B; awaiting etcd-grove-03)
 
