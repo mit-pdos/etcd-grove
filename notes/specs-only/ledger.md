@@ -180,6 +180,35 @@ One entry per defect, newest first, in this format:
   - F5 cites `nonissues/etcd-wal-torn-tail-mid-sector.md` and `etcd-wal-torn-type-byte-unbootable.md`.
 - **Decision.** Pending coordinator-E's delta review.
 
+## 2026-12-08: hNS H7 N1 rev. 6: the wand cannot be built at `Unsaved`'s return; take the token in the pre (proposed, found at the proof; awaiting coordinator-E's OK)
+
+- **Spec:** `wal.Unsaved.spec` (`Spec/go_etcd_io/etcd/server/v3/storage/wal/Unsaved.lean`), N1 as approved in rev. 5
+  (#84 7505383888).
+- **Defect:** the post's `□ (walCleanI dir ic -∗ ⌜…⌝)` is built when the WAL invariant is closed again, from what the
+  pin learned (`walInv_openAll`, `VsePin.lean`; `walInvBody_pinIdle`, `RepairPin.lean`). At the pin, the torn map's key
+  `(dir, ic)` (`walTornAuth`'s `Tm`, `Ghost.lean:1029`) is `false` (then `walTailsRes_cleanLook`, `Inv.lean:2352`,
+  gives `cleanZ`: provable), `true` (then `walCleanI_not_torn` makes the wand trivial), or **absent**. In the absent
+  case nothing persistent can be had: the invariant does not stop a later mint of `walCleanI dir ic`
+  (`walTailsRes_mintClean`, at `CreateAu.lean:484`, needs only `cleanZ` then), so the wand gets nothing to rule it
+  out. The absent case is reachable: a crash tearing the first `Save` leaves `H = []` with no key at the new
+  incarnation (`walCrashCl` mints only for a pre-crash `H = []`), and `Unsaved` may answer `(false, err)` there. In Go
+  the later mint cannot happen (`Create` needs `dir` empty; a discard moves to a new incarnation; `walDirKey`'s `γdk`
+  key is permanent), but no invariant clause ties `γdk`'s keys to the torn map.
+- **Evidence:** the H7 n1 helper's analysis (no Lean edited; branch `nomode-n3-h7-n1/2026-12-08` at `068aa2c0a1`).
+- **Proposed change (option 1, recommended):** the token in the pre, not a wand in the post (close to rev. 1): a
+  binder `cl : Bool`, the pre gains `if cl then WalFs.walCleanI dir ic else emp` (persistent, so it is not consumed),
+  and the post's added conjunct is
+  `⌜cl = true → (∃ d : WalDur, o = some d ∧ d.H = [] ∧ d.cut = 0 ∧ d.pur = 0) → (b = true ∧ err = GoInterface.nil) ∨ ¬ FsNoErrOn (fun p => p = dir ∨ IsUnder dir p)⌝`.
+  At the pin the token gives `TailZeros` of the pinned layout through `walTailsRes_cleanLook` (a variant of
+  `walInvBody_pinAll`/`walInv_openAll` taking the optional token). Callers pass `cl := false` (their text unchanged
+  but the binder), H7's composition `cl := true` (its slot carries `walCleanI` in `.first`, `srvFirstPend`).
+  Option 2 (not recommended): make the torn map decide `(dir, inc)` whenever a WAL is present, or tie `γdk` to `γtz`;
+  it changes `walTornAuth`/`walTornRes`/`WalGS` and likely moves axiom fingerprints.
+- **Also needed, either way:** a decode lemma that zeros after `Create`'s three synced records make the decoder
+  return `io.EOF`, not a CRC or unmarshal error (`vse_exit_streams` only says the reader stopped); none found in
+  `VseAttemptLemmas`, `TailTorn`, `UnsavedDefs`; `ReadAll`'s zero-to-end path may be reusable.
+- **Decision:** pending.
+
 ## 2026-12-08: hNS H7 N1 rev. 3: `wal.Unsaved.spec`'s wand covers only a WAL no `Save` touched; the torn first `Save` goes to the composition (proposed, after coordinator-E #84 7504372591; awaiting OK)
 
 - **Spec.** `Spec/go_etcd_io/etcd/server/v3/storage/wal/Unsaved.lean`. The statement is unchanged from rev. 2.
