@@ -41,15 +41,15 @@ variable [Sf : ExtSemantics fsExt] [Of : FsSemOk] [Hf : HasExt fsExt]
 variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
-/-- (hF0e S3c) **A settled file under the payload, beside the tie, is `dbLeft`'s**: at `blank = true` any data; at
+/-- (hF0e S3c) **A settled file under the payload, beside the tie, is `dbLeftK`'s** (hNS H7, N4 (d)): at `blank = true` any data; at
 `blank = false` the tie's own `γc` (`own 1`, `none`) refutes `srvKBF`'s `γc`-shot branches, leaving `bkPreImage`, the
 empty data or the meta bucket alone. -/
 theorem srvKBF_tie_dbLeft (L L' : GooseLocalGS GF) (k : SrvKN GF) (blank : Bool) (D : Data) (i : Ino) :
     ⊢ (letI : HeapGS HasLC.hasLC GF := ⟨G, etcd_dist.atCtx L⟩; srvKBF k D D) -∗ srvCreateTie k blank -∗
-      bbolt.fileHoldsMDur (hG := ⟨G, etcd_dist.atCtx L'⟩) i D -∗ dbLeft (hG := ⟨G, etcd_dist.atCtx L'⟩) i blank := by
+      bbolt.fileHoldsMDur (hG := ⟨G, etcd_dist.atCtx L'⟩) i D -∗ dbLeftK (hG := ⟨G, etcd_dist.atCtx L'⟩) i blank := by
   iintro HK Ht Hf
-  unfold dbLeft
-  iright; iright
+  unfold dbLeftK
+  iright
   iexists D
   iframe Hf
   cases blank
@@ -68,8 +68,8 @@ theorem srvKBF_tie_dbLeft (L L' : GooseLocalGS GF) (k : SrvKN GF) (blank : Bool)
 
 /-- (hNS H7, N4 T4 rev. 2, 2026-12-08; etcd-grove-03 #84 7515997593, §2's last part) **The law (O4) at the payload
 `srvKBF kp`** (`bootstrapContractK`'s `srvOpenLeftLaw`, dist's discharge): at any new generation, a crash's file under
-the payload at one of its data, with `γc` pending, is `dbLeft … false`: `srvKBF_at`, then `init`'s leftover
-(`fileInitC`) to `dbLeft`'s second arm and the settled file (`fileHoldsMDurC_dur`) to its third, where the pending `γc`
+the payload at one of its data, with `γc` pending, is `dbLeftK … false`: `srvKBF_at`, then `init`'s leftover
+(`fileInitC`) to `dbLeftK`'s first arm and the settled file (`fileHoldsMDurC_dur`) to its second, where the pending `γc`
 refutes `srvKBF`'s `γc`-shot branches (`srvKBF_tie_dbLeft`'s argument at `blank = false`). -/
 theorem srvKBF_openLeftLaw (L : GooseLocalGS GF) (kp : SrvKN GF) :
     ⊢ srvOpenLeftLaw (hG := ⟨G, etcd_dist.atCtx L⟩) (srvKBF (hG := ⟨G, etcd_dist.atCtx L⟩) kp) kp.γc := by
@@ -79,8 +79,8 @@ theorem srvKBF_openLeftLaw (L : GooseLocalGS GF) (kp : SrvKN GF) :
   unfold bbolt.fileHoldsMDurCI
   icases Hf with (Hf | ⟨-, Hi⟩)
   · ihave Hf := bbolt.fileHoldsMDurC_dur (hG := ⟨G, L'⟩) i D' $$ Hf
-    unfold dbLeft
-    iright; iright
+    unfold dbLeftK
+    iright
     iexists D'
     iframe Hf
     unfold srvKBF
@@ -90,7 +90,7 @@ theorem srvKBF_openLeftLaw (L : GooseLocalGS GF) (kp : SrvKN GF) :
     · ipureintro; right; exact hp.1
     · ihave %he := dghostVar_agree kp.γc _ _ _ _ $$ Hc Hk
       cases he
-  · unfold dbLeft; iright; ileft; iexact Hi
+  · unfold dbLeftK; ileft; iexact Hi
 
 /-- (hF0e S3c, 2026-12-06) **The open backend keep at `srvKBF`, crashed beside the tie**: `KeepB`'s body at the
 payload `srvKBF` (the commit invariant opened with `crashed` and closed on its crashed side, as in
@@ -107,7 +107,7 @@ theorem keepBF_crash_left (L L' : GooseLocalGS GF) (V' : Hist) (k : SrvKN GF) (Q
       crashRest Q (gooseOsGS (L := etcd_dist.atCtx L)) (gooseOsGS (L := etcd_dist.atCtx L')) [] false V' ={⊤}=∗
       ∃ i0 : Ino, ⌜V'.now.entry k.J go!"db" = some (.file i0)⌝ ∗
         crashRest Q (gooseOsGS (L := etcd_dist.atCtx L)) (gooseOsGS (L := etcd_dist.atCtx L')) [i0] false V' ∗
-        (bbolt.fileInitC (hG := ⟨G, etcd_dist.atCtx L'⟩) i0 ∨ dbLeft (hG := ⟨G, etcd_dist.atCtx L'⟩) i0 blank) := by
+        (bbolt.fileInitC (hG := ⟨G, etcd_dist.atCtx L'⟩) i0 ∨ dbLeftK (hG := ⟨G, etcd_dist.atCtx L'⟩) i0 blank) := by
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, etcd_dist.atCtx L⟩
   iintro Hk Ht #Hcr Hrest
   icases Hk with ⟨%γ, %P, %W, %Pk, %IC, %Out, %gic, %gout, %γt, %hγ, #Hinv, Htok, Hlc, Hdn⟩
@@ -198,7 +198,7 @@ theorem memberBackendF0_law_bodyF :
   iframe Hr
   isplitr; · ipureintro; exact hi
   icases Hd with (Hi | Hd)
-  · unfold dbLeft; iright; ileft; iexact Hi
+  · unfold dbLeftK; ileft; iexact Hi
   · iexact Hd
 
 end f0i

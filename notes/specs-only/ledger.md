@@ -493,6 +493,32 @@ One entry per defect, newest first, in this format:
 - **Evidence.** F-N4-1. `os.Remove.specFileSncN` is already at `(J, N)`.
 - **Change.** The binder `N`, the premise `N.Mem b`, and `.only [b]` → `N` throughout. Callers take `N := .only [b]`.
 - **Decision.** (a) option A, in place; this counts as #88's OK (coordinator-E coordinates #88): #84 7505824086 item 5, #88.
+- **Done (H7-n4, 2026-12-08).** `crOut`/`osCrOwn`/`osCrOutO` take `(N : NameSet)` after the directory
+  (`crOut j N b h dq`); `os.OpenFile.specCreateS(nc)` take `N` after `j` and the premise `N.Mem b` after `NameOk b`;
+  proved over `wp_osOpenCreateSN(E)` (`GooseLang/Ext/Fs/TreeSharedCreateN.lean`'s `wp_osOpenCreateSNQ`, generic in
+  the failure's errno; `NoErrSpecsOpenFile.lean`'s `wp_osOpenCreateSNE` at `N`). In bbolt the name set is the holder's
+  own field, `OpenHold.inv Nb qo r Q` (`openPrem`'s `.inv` adds `Nb.Mem b`), so `openHold`/`openOut`/`Open.spec` keep
+  their binders and the caller holder (`.caller`) stays at `.only [b]`. Every other caller at `N := .only [b]`.
+
+## 2026-12-08: hNS H7 N4 rev. 2: `newFileM`'s closing wand takes `Open`'s post outcome, not the commit's (proposed, found at the proof by H7-n4; Decision: pending)
+
+- **Spec.** `newFileM`'s crash arm (`B/InvNew.lean`, text of `notes/n3/h7-n4-specs.md` §1.2, entry "hNS H7 N4: the
+  crash-mode backend open names or creates its file").
+- **Defect.** The closing wand `∀ x, Qc x -∗ osCrOutO j N b h qo x.1 -∗ (match x.1 with | some (y, _, _) =>
+  osCommitted y | none => emp) -∗ Qo x` needs the post's outcome to be the commit's. Over `bbolt.Open.spec` it is not
+  provable.
+- **Evidence.** `Open.spec`'s holder `.inv` hands the commit's outcome `x = (γ, oc', i)` only to the update's commit
+  (`openHold`'s `Φ`: `crIno b h oc' i ∗ crOut j Nb b h r oc'`); its `Q γ i` is keyed on the inode; the post's outcome
+  `oc` (`openOut`'s `osCrOutO`, `openDur`'s `osCommitted`) is tied to `oc'` only by `crIno b h oc i`. At `qo = none`
+  they coincide (`osCrOutO none (some _) = False`). At `qo = some q` with the name absent (the first start's create)
+  the spec allows `oc = some (x, s, i)` and `oc' = some (x', s', i)` with `x ≠ x'`; no lemma makes a create's log index
+  unique. (They are equal in bbolt's proof; its spec does not say so.)
+- **Proposed change.** The wand quantifies the post's outcome, tied by the inode:
+  `∀ x oc, ⌜crIno b h oc x.2⌝ -∗ Qc x -∗ osCrOutO j N b h qo oc -∗ (match oc with | some (y, _, _) => osCommitted y |
+  none => emp) -∗ Qo (oc, x.2)`; `newOutM`'s `∃ oc, Qo (oc, i0)` unchanged. A caller needing `oc = x.1` equates them
+  from its two shares of the claim (`osNames_agree`). Alternative: `Open.spec`'s `Q` sees the outcome (`Q γ oc i` in
+  `openGot`), a second change to `Open.spec`.
+- **Decision.** Pending (H7 lead to coordinator-E).
 
 ## 2026-12-08: hNS H7 N4: `bootstrapBackend.spec`'s first-start arm in any open mode (decided in part, coordinator-E #84 7505824086)
 - **Spec.** `bootstrapBackend.spec`, arm `haveWAL = false`; `bootBackendRows` (the path row a defaulted parameter `Hp`).
@@ -564,6 +590,10 @@ One entry per defect, newest first, in this format:
 
 - OK provided `dbLeft` is unchanged; the fingerprint check must show `bootstrap.wp_proof_dist`'s hash does not move
   beyond T3's approved value (13915039719521139865); if it moves further, stop. Text: `notes/n3/h7-n4-specs.md` §5.
+- **Done in part (H7-n4, 2026-12-08): the narrowing.** `dbLeftK` (`BootLeftS.lean`: `dbLeft` without its first arm,
+  `dbLeftK_left`), `snapLeft0` in `memberLeft0`; `dbGoodI` without the `initLeft` arm; `dbKeepF_alloc` from `dbLeftK`,
+  `dbKeepF_crash`, `dbLeftAt`/`DbStep`, `memberBackendF0.law`, `srvKBF_tie_dbLeft` to `dbLeftK`. `dbLeft` unchanged.
+  `dbKeepF_take` to come.
 
 ## 2026-12-08: hNS H7 N6/N8 rev. 7: the rename-step updates of `wal.Create.spec` and `wal.Discard.spec` stay plain; the crash case moves to the composition (decided, coordinator-E #84 7505824086 item 3, 7505836826 item 7)
 

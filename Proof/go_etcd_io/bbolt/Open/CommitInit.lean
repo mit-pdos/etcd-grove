@@ -417,21 +417,21 @@ update commits with the new file's crash record (`open_alloc_init`, from the new
 claim as `crOut` leaves it; at an outcome without a create, it aborts and is dropped. (B4-R (C1′), folded
 2026-12-06) Both updates are `osAUnc`s: each opening of `os.OpenFile`'s passes its token to the caller's
 (`osAUnc_coiter`), at the caller's mask `boltAuMaskC N` inside `osAuMask`. -/
-theorem open_au_create (N : Namespace) (lv : Nat) (path : GoString) (j : Ino) (b : GoString) (h : NamesH)
+theorem open_au_create (N : Namespace) (lv : Nat) (path : GoString) (j : Ino) (Nb : NameSet) (b : GoString) (h : NamesH)
     (r : Qp) (D : Data) (Q : BoltName → Ino → IProp GF) (hfs : FsNoErr) (hn : h.cur !! b = none) :
     ⧖ initC.txid ∗
-      osAUnc iprop(osNames j (.only [b]) (DFrac.own r) h ∗ openFileC h b D)
+      osAUnc iprop(osNames j Nb (DFrac.own r) h ∗ openFileC h b D)
         (fun x : BoltName × Option (Nat × Nat × Ino) × Ino => iprop(⌜x.1.ns = N ∧ crIno b h x.2.1 x.2.2⌝ ∗
-          boltCrashRec x.1 x.2.2 D D ∗ crOut j b h (DFrac.own r) x.2.1))
+          boltCrashRec x.1 x.2.2 D D ∗ crOut j Nb b h (DFrac.own r) x.2.1))
         (fun x => Q x.1 x.2.2) (boltAuMaskC N) ⊢
-    osAUnc (osNames j (.only [b]) (DFrac.own r) h)
-      (fun o => iprop(crOut j b h (DFrac.own r) o ∗ crMeta o)) (openCreated N lv path D Q) := by
+    osAUnc (osNames j Nb (DFrac.own r) h)
+      (fun o => iprop(crOut j Nb b h (DFrac.own r) o ∗ crMeta o)) (openCreated N lv path D Q) := by
   have hf : openFileC (GF := GF) h b D = iprop(⌜D = ∅⌝) := by unfold openFileC; rw [hn]
   rw [hf]
   iintro ⟨#Hrc, Hau⟩
-  iapply osAUnc_coiter _ _ _ iprop(osAUnc iprop(osNames j (.only [b]) (DFrac.own r) h ∗ ⌜D = ∅⌝)
+  iapply osAUnc_coiter _ _ _ iprop(osAUnc iprop(osNames j Nb (DFrac.own r) h ∗ ⌜D = ∅⌝)
       (fun x : BoltName × Option (Nat × Nat × Ino) × Ino => iprop(⌜x.1.ns = N ∧ crIno b h x.2.1 x.2.2⌝ ∗
-        boltCrashRec x.1 x.2.2 D D ∗ crOut j b h (DFrac.own r) x.2.1))
+        boltCrashRec x.1 x.2.2 D D ∗ crOut j Nb b h (DFrac.own r) x.2.1))
       (fun x => Q x.1 x.2.2) (boltAuMaskC N)) $$ [] Hau
   iintro !> Hau
   unfold osAUncPre

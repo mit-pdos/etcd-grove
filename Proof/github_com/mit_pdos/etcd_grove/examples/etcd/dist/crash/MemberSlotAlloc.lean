@@ -59,15 +59,15 @@ theorem touchLeft_touchP (h : Fs.NamesH) :
     · iright; iexists i; iframe Ht; ipureintro; exact hi
     ipureintro; exact .inr ⟨i, hi⟩
 
-/-- `snapLeft`'s name shape (its pure parts), kept. -/
+/-- `snapLeft0`'s name shape (its pure parts), kept. -/
 theorem snapLeft_pure (js : Fs.Ino) (hs : Fs.NamesH)
     (blank : Bool) :
-    snapLeft (GF := GF) js hs blank ⊢ snapLeft js hs blank ∗
+    snapLeft0 (GF := GF) js hs blank ⊢ snapLeft0 js hs blank ∗
       ⌜namesIn hs [go!".touch", go!"db"] ∧ touchP (fun b => hs.cur !! b) ∧
         (hs.cur !! go!"db" = none ∨ ∃ i, hs.cur !! go!"db" = some (.file i)) ∧
         ∀ (b : GoString) (K : Nat → Prop) (J' : Fs.Ino), (Fs.NameSet.except snap.snapDirNames).Mem b →
           hs.valAfter js K b ≠ some (.dir J')⌝ := by
-  unfold snapLeft
+  unfold snapLeft0
   iintro ⟨%hn, Ht, Hdb, %hnd⟩
   icases touchLeft_touchP hs $$ Ht with ⟨Ht, %ht⟩
   icases Hdb with (%h0 | ⟨%i, %hi, Hdl⟩)
@@ -86,11 +86,11 @@ theorem snapLeft_pure (js : Fs.Ino) (hs : Fs.NamesH)
       ipureintro; exact hnd
     ipureintro; exact ⟨hn, ht, .inr ⟨i, hi⟩, hnd⟩
 
-/-- (B4 S14) **`snapLeft` split into the callee's `snapLeftK` and `db`'s file** (for the slot's `db` row). -/
+/-- (B4 S14) **`snapLeft0` split into the callee's `snapLeftK` and `db`'s file** (for the slot's `db` row). -/
 theorem snapLeft_splitDb (js : Fs.Ino) (hs : Fs.NamesH) (blank : Bool) :
-    snapLeft (GF := GF) js hs blank ⊢ snapLeftK js hs ∗
-      (⌜hs.cur !! go!"db" = none⌝ ∨ ∃ i, ⌜hs.cur !! go!"db" = some (.file i)⌝ ∗ dbLeft i blank) := by
-  unfold snapLeft snapLeftK
+    snapLeft0 (GF := GF) js hs blank ⊢ snapLeftK js hs ∗
+      (⌜hs.cur !! go!"db" = none⌝ ∨ ∃ i, ⌜hs.cur !! go!"db" = some (.file i)⌝ ∗ dbLeftK i blank) := by
+  unfold snapLeft0 snapLeftK
   iintro ⟨%hn, Ht, Hdb, %hnd⟩
   icases Hdb with (%h0 | ⟨%i, %hi, Hd⟩)
   · iframe Ht

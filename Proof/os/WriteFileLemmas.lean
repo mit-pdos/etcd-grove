@@ -59,8 +59,8 @@ theorem os.crTr_false (P : Prop) (o : Option (Nat × Nat × Ino)) :
 omit [os.Assumptions] in
 /-- Two halves of a create's outcome on a claim make the whole. -/
 theorem os.crOut_join (j : Ino) (b : GoString) (h : NamesH) (o : Option (Nat × Nat × Ino)) :
-    crOut (GF := GF) j b h (DFrac.own (1 : Qp).half) o ∗ crOut (GF := GF) j b h (DFrac.own (1 : Qp).half) o ⊢
-      crOut (GF := GF) j b h (DFrac.own 1) o := by
+    crOut (GF := GF) j (.only [b]) b h (DFrac.own (1 : Qp).half) o ∗ crOut (GF := GF) j (.only [b]) b h (DFrac.own (1 : Qp).half) o ⊢
+      crOut (GF := GF) j (.only [b]) b h (DFrac.own 1) o := by
   rcases o with _ | ⟨x, s, i⟩
   · dsimp only [crOut]
     iintro ⟨H1, H2⟩

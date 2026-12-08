@@ -122,7 +122,7 @@ variable [lctx : GoLocalContext] [go.BasicIntoValInj] [sem : go.Semantics]
 
 /-- (hNS H7, N4 T4 rev. 2, 2026-12-08; etcd-grove-03 #84 7515997593) **The opened `db` row's crash law** (`dbKeepF_crash`'s
 sibling, an update needing `crashed`): a crash keeping the claim's entries below the bound, whose tree names `db` the
-file `i` (so `i` is the record's inode, by `pendNamed`), leaves `dbLeft i false`: the record's crash law
+file `i` (so `i` is the record's inode, by `pendNamed`), leaves `dbLeftK i false`: the record's crash law
 (`bkRecTok_crash`) gives bbolt's crash record or the durable file `Close` left, with the payload; the crash
 (`backend.dbCrash`, over bbolt's crash premise `hQ`, or `fileHoldsMDurC_crash`) the file at one of the record's data;
 the law (O4) with the row's pending `γc` the leftover. -/
@@ -134,7 +134,7 @@ theorem dbOpenF_crash (Q : OsState → OsState → Prop) (hQ : ∀ st st', Q st 
     (hi : i ∉ Dx) :
     ⊢ crashRest Q (gooseOsGS (L := L)) (gooseOsGS (L := L')) Dx true V' -∗
       dbOpenF (hG := ⟨G, L⟩) js hs n γc γo -∗ crashed (hC := L.goose_crashGS) ={⊤}=∗
-      dbLeft (hG := ⟨G, L'⟩) i false ∗ crashRest Q (gooseOsGS (L := L)) (gooseOsGS (L := L')) (i :: Dx) true V' := by
+      dbLeftK (hG := ⟨G, L'⟩) i false ∗ crashRest Q (gooseOsGS (L := L)) (gooseOsGS (L := L')) (i :: Dx) true V' := by
   iintro Hr Hk #Hcr
   iunfold dbOpenF at Hk
   icases Hk with ⟨%i0, %D, %KB, %hp, Hrec, Hlc1, Hlc2, Hc, Hlaw⟩
@@ -383,10 +383,10 @@ theorem roots_fst_inj {R : List (GoString × Ino)} (h : (R.map (·.1)).Nodup) {a
     · exact ih h.2 ha' hb'
 
 /-- (hF0e S3) **The name `db` of the snapshot directory `js` at the new generation**, over the crashed tree
-(`snapLeft`'s `db` row): absent, or a file left as `dbLeft` says. -/
+(`snapLeft0`'s `db` row): absent, or a file left as `dbLeftK` says (hNS H7, N4 (d)). -/
 def dbLeftAt (L' : GooseLocalGS GF) (V' : Hist) (js : Ino) (blank : Bool) : IProp GF :=
   iprop(⌜V'.now.entry js go!"db" = none⌝ ∨
-    ∃ i, ⌜V'.now.entry js go!"db" = some (.file i)⌝ ∗ dbLeft (hG := ⟨G, L'⟩) i blank)
+    ∃ i, ⌜V'.now.entry js go!"db" = some (.file i)⌝ ∗ dbLeftK (hG := ⟨G, L'⟩) i blank)
 
 /-- (hF0e S3) **The `db` step of the data directory's crash** (`dataLeft0_crashG`'s parameter, at the slot's data row
 `ms`, committed bound `n`, backend flag `e`, over the `db` row `P`): once the crash found the snapshot directory `js`
@@ -566,7 +566,7 @@ theorem dataLeft0_crashG (Q : OsState → OsState → Prop) (L L' : GooseLocalGS
   isplitr [Ht3 Hjs Hdbl]
   · ipureintro; exact ⟨hsnapC, namesOf_nil_settled V' hV2 js _⟩
   iframe Hjs
-  unfold snapLeft
+  unfold snapLeft0
   isplitr [Ht3 Hdbl]
   · ipureintro; exact hnC
   iframe Ht3

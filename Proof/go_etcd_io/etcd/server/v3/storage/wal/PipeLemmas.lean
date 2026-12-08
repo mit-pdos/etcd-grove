@@ -146,8 +146,8 @@ theorem osAUnc_triv {A : Type} (α : IProp GF) (β : A → IProp GF) :
 
 /-- The outcome of a create, split in two halves, joined. -/
 theorem crOut_join (j : Ino) (b : GoString) (h : NamesH) (o : Option (Nat × Nat × Ino)) :
-    crOut (GF := GF) j b h (DFrac.own (1 : Qp).half) o ∗ crOut j b h (DFrac.own (1 : Qp).half) o ⊢
-      crOut j b h (DFrac.own 1) o := by
+    crOut (GF := GF) j (.only [b]) b h (DFrac.own (1 : Qp).half) o ∗ crOut j (.only [b]) b h (DFrac.own (1 : Qp).half) o ⊢
+      crOut j (.only [b]) b h (DFrac.own 1) o := by
   cases o with
   | none =>
     simp only [crOut]
@@ -199,8 +199,8 @@ def crHist (j : Ino) (b : GoString) (h : NamesH) : Option (Nat × Nat × Ino) �
   | some (x, s, i) => h.log x (crEnt j b i s) (<[b := .file i]> h.cur)
 
 theorem crOut_frac (j : Ino) (b : GoString) (h : NamesH) (q1 q2 : Qp) (o : Option (Nat × Nat × Ino)) :
-    crOut (GF := GF) j b h (DFrac.own (q1 + q2)) o ⊣⊢
-      crOut j b h (DFrac.own q1) o ∗ crOut j b h (DFrac.own q2) o := by
+    crOut (GF := GF) j (.only [b]) b h (DFrac.own (q1 + q2)) o ⊣⊢
+      crOut j (.only [b]) b h (DFrac.own q1) o ∗ crOut j (.only [b]) b h (DFrac.own q2) o := by
   cases o with
   | none => simp only [crOut]; exact osNames_frac j _ q1 q2 h
   | some xsi =>
@@ -221,15 +221,15 @@ theorem crOut_frac (j : Ino) (b : GoString) (h : NamesH) (q1 q2 : Qp) (o : Optio
       iapply (osNames_frac j _ q1 q2 _).2 $$ [$H1 $H2]
 
 theorem crOut_joinQ (j : Ino) (b : GoString) (h : NamesH) (o : Option (Nat × Nat × Ino)) :
-    crOut (GF := GF) j b h (DFrac.own (1 : Qp).half.half) o ∗
-      crOut j b h (DFrac.own (1 : Qp).half) o ⊢ crOut j b h (DFrac.own qTmp) o := by
+    crOut (GF := GF) j (.only [b]) b h (DFrac.own (1 : Qp).half.half) o ∗
+      crOut j (.only [b]) b h (DFrac.own (1 : Qp).half) o ⊢ crOut j (.only [b]) b h (DFrac.own qTmp) o := by
   iintro ⟨H1, H2⟩
   iapply (crOut_frac (GF := GF) j b h (1 : Qp).half (1 : Qp).half.half o).2 $$ [$H1 $H2]
 
 theorem crOut_tmpSplit (j : Ino) (b : GoString) (h : NamesH) (o : Option (Nat × Nat × Ino)) :
-    crOut (GF := GF) j b h (DFrac.own (1 : Qp).half) o ⊢
+    crOut (GF := GF) j (.only [b]) b h (DFrac.own (1 : Qp).half) o ⊢
       osNames j (.only [b]) (DFrac.own qTmpI) (crHist j b h o) ∗
-        crOut j b h (DFrac.own (1 : Qp).half.half) o := by
+        crOut j (.only [b]) b h (DFrac.own (1 : Qp).half.half) o := by
   have e := (crOut_frac (GF := GF) j b h (1 : Qp).half.half (1 : Qp).half.half o).1
   rw [Qp.half_add_half] at e
   refine e.trans ?_
@@ -365,7 +365,7 @@ theorem wp_createTmp
     -- the name absent: a create, under the WAL invariant (its half of the claim, `walTmp_osAUnc`)
     let A : Option (Nat × Nat × Ino) → Bool → IProp GF := fun o ok =>
       iprop(walPipeKey (W := W) dir j ∗ osPathS R dir dq j ∗ osCallPerm (callKey R dir) (1 : Qp).half.half ∗
-        crOut j b h (DFrac.own qTmp) o ∗
+        crOut j (.only [b]) b h (DFrac.own qTmp) o ∗
         crTr (ok = true) o ∗ ⌜ok = false → ¬ (FsNoErrOn (· = child dir b) ∧ PathFits (child dir b))⌝)
     have hT : fileutil.OpenTriple
         iprop(isPkgInit (PROP := IProp GF) pkg_id.os ∗ osInv (GF := GF) ∗ osSharedInv R ∗ osPathS R dir dq j ∗ osCallPerm (callKey R dir) (1 : Qp).half.half ∗
@@ -376,11 +376,11 @@ theorem wp_createTmp
       iintro %Ψ ⟨#Hosp, #Hos, #Hsi, Hp, Hperm, Hn, #Hwi, Hkey⟩ HΨ
       icases osNames_quarters j (.only [b]) h $$ Hn with ⟨Hn, Hr⟩
       ihave Hau := walTmp_osAUnc (W := W) (A := Option (Nat × Nat × Ino)) C Mr R jr r dir j b hbt h
-        (crOut j b h) (crHist j b h) (crOut_tmpSplit j b h) (crHist_fo j b h) $$ Hwi [Hr Hkey]
+        (crOut j (.only [b]) b h) (crHist j b h) (crOut_tmpSplit j b h) (crHist_fo j b h) $$ Hwi [Hr Hkey]
       · iunfold walTmpP; iframe Hr Hkey
       iapply wp_open dir b (wal.walOpenFlag true) (W32 384) R j dq h (1 : Qp).half
         (1 : Qp).half (1 : Qp).half.half
-        (fun o => iprop(crOut j b h (DFrac.own (1 : Qp).half.half) o ∗ walPipeKey (W := W) dir j))
+        (fun o => iprop(crOut j (.only [b]) b h (DFrac.own (1 : Qp).half.half) o ∗ walPipeKey (W := W) dir j))
         hfl hcr htr (by decide) hb hcur
         (Qp.half_add_half 1) $$ [$Hosp $Hos $Hsi $Hp $Hperm $Hn $Hau]
       inext

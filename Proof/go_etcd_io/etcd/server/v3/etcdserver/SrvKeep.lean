@@ -227,11 +227,12 @@ variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] in
 /-- (hNS H7, N4 T4 rev. 2, 2026-12-08; etcd-grove-03 #84 7515997593) (O4) **A crash's file under the payload, with
 `γc` pending, is a first start's leftover at `blank = false`**: at any new generation `L'`, the file a crash of the
 open's record leaves (`bbolt.fileHoldsMDurCI`, at one of the record's data `Dl`, `Dn`) with the payload `KB Dl Dn` and
-`γc` pending is `dbLeft … false`. -/
+`γc` pending is `dbLeftK … false` (hNS H7, N4 (d): `dbLeft` without its interrupted-`init` arm, which
+`dbLeftAt` takes). -/
 def srvOpenLeftLaw (KB : Data → Data → IProp GF) (γc : GName) : IProp GF :=
   iprop(□ ∀ (L' : GooseLocalGS GF) (i : Ino) (Dl Dn D' : Data), ⌜D' = Dl ∨ D' = Dn⌝ -∗ KB Dl Dn -∗
     dghostVar γc (DFrac.own 1) (none : Option SrvOpenKeyT) -∗
-    bbolt.fileHoldsMDurCI (hG := ⟨hG.goose_globalGS, L'⟩) i D' -∗ dbLeft (hG := ⟨hG.goose_globalGS, L'⟩) i false)
+    bbolt.fileHoldsMDurCI (hG := ⟨hG.goose_globalGS, L'⟩) i D' -∗ dbLeftK (hG := ⟨hG.goose_globalGS, L'⟩) i false)
 
 variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] in
 /-- (hNS H7, N4 T4 rev. 2, 2026-12-08; etcd-grove-03 #84 7515997593) **The first start's opened `db`, from the

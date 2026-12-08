@@ -43,7 +43,7 @@ open Fs in
 a whole claim on `b` whose entry is the file `i`. -/
 private theorem crOut_file [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] [os.Assumptions] (j : Ino) (b : GoString) (h : NamesH) (dq : DFrac)
     (oc : Option (Nat × Nat × Ino)) (i : Ino) (hi : crIno b h oc i) :
-    crOut (GF := GF) j b h dq oc ⊢ ∃ h' : NamesH, osNames j (.only [b]) dq h' ∗
+    crOut (GF := GF) j (.only [b]) b h dq oc ⊢ ∃ h' : NamesH, osNames j (.only [b]) dq h' ∗
       ⌜h'.cur !! b = some (.file i)⌝ := by
   rcases oc with _ | ⟨x, s, i0⟩
   · simp only [crOut]
@@ -507,7 +507,7 @@ private theorem bbolt.kvGlue_OpenC
     ihave Hau' : osAUnc iprop(osNames j (.only [b]) (DFrac.own 1) hn ∗ bbolt.fileHoldsMDurCI i0 D)
         (fun x : bbolt.BoltName × Option (Nat × Nat × Fs.Ino) × Fs.Ino =>
           iprop(⌜x.1.ns = dbNs (child d b) ∧ crIno b hn x.2.1 x.2.2⌝ ∗ bbolt.boltCrashRec x.1 x.2.2 D D ∗
-            crOut j b hn (DFrac.own 1) x.2.1))
+            crOut j (.only [b]) b hn (DFrac.own 1) x.2.1))
         (fun x => iprop(recInv x.1 i0 D KB gh P W Pk IC Out gic gout γt ∗ Qc))
         (bbolt.boltAuMaskC (dbNs (child d b))) $$ [Hau]
     · iapply osAUnc_coiter _ _ _ _ (bbolt.boltAuMaskC (dbNs (child d b))) $$ [] Hau
@@ -572,11 +572,11 @@ private theorem bbolt.kvGlue_OpenC
         iframe HQc
         unfold recInv
         iexact Hri
-    have h'' := h' (.inv none 1 (fun γ _ => iprop(recInv γ i0 D KB gh P W Pk IC Out gic gout γt ∗ Qc)))
+    have h'' := h' (.inv (.only [b]) none 1 (fun γ _ => iprop(recInv γ i0 D KB gh P W Pk IC Out gic gout γt ∗ Qc)))
       (dbNs (child d b)) 0 R d b dqp j qc hn mode opts dq (o.toBolt false f) D hb hpm
       (by
         dsimp only [bbolt.openPrem, osCrSplit]
-        exact ⟨hne, (fun J hJ => by rw [hcur] at hJ; cases hJ), rfl, i0, hcur⟩)
+        exact ⟨hne, (show (Fs.NameSet.only [b]).Mem b by simp [Fs.NameSet.Mem]), (fun J hJ => by rw [hcur] at hJ; cases hJ), rfl, i0, hcur⟩)
     have hof : bbolt.openFileC (GF := GF) hn b D = bbolt.fileHoldsMDurCI i0 D := by
       unfold bbolt.openFileC; rw [hcur]
     dsimp only [bbolt.openHold, bbolt.openOpts, bbolt.openOut, bbolt.openGot, bbolt.openFits] at h''
