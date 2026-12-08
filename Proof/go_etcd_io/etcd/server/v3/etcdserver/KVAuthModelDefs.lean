@@ -860,6 +860,14 @@ theorem noAuthEnable_claimMask {c₀ c : w64} {A : List EntryModel} (h : noAuthE
       uint.Z c₀ < uint.Z m.index → apply.dispatchKind rq ≠ .authEnable) h
     (fun _ _ _ _ hd => absurd rfl hd)
 
+/-- (Lease timing S5 stage B) `noAdminAbove` holds of the entries the fold sees (`claimMaskFrom`), as
+`noAuthEnable_claimMask`. -/
+theorem noAdminAbove_claimMask {c₀ c : w64} {A : List EntryModel} (h : noAdminAbove c₀ A) :
+    noAdminAbove c₀ (claimMaskFrom c₀ c A) :=
+  claimMaskFrom_forall (P := fun m => ∀ rq, m.typ = W32 0 → m.data ≠ [] → apply.irrDecode m.data = some rq →
+      uint.Z c₀ < uint.Z m.index → adminDispatchKind (apply.dispatchKind rq) = false) h
+    (fun _ _ _ _ hd => absurd rfl hd)
+
 /-- **An admin step other than `AuthEnable` keeps the flag** (`AuthDisable` clears it, which a
 disabled state already has; the other steps write users, roles and the revision). -/
 theorem adminStateR_enabled (rq : apply.IRRModel) (st st' : auth.AuthState)

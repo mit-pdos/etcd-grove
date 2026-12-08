@@ -415,12 +415,12 @@ theorem kvFold_off (γk : KVNames) (L : List EntryModel) (h : noAuthEnable γk.c
   · unfold kvModel kvFold kvRaftOf; rw [h2]
   · unfold kvLeases kvFold; rw [h2]; exact kvRaftSt_snd _ _ _ (γk.log0, [])
 
-/-- (Lease timing S5 stage B) Over the entries the fold sees (`claimMask`). -/
 /-- **With no admin entry above `c0`, the fold's auth state is the start's** (`srvAuthSt0`; the KV
-invariant at the auth setting `false`, no-mode N3 m5a amendment). -/
+invariant at the auth setting `false`, no-mode N3 m5a amendment). (Lease timing S5 stage B) Over the
+entries the fold sees (`claimMask`). -/
 theorem kvAuth_noAdmin (γk : KVNames) (L : List EntryModel) (h : noAdminAbove γk.c0 L) :
     kvAuth γk L = srvAuthSt0 :=
-  kvRaftOfOn_noAdmin γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) L h
+  kvRaftOfOn_noAdmin γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) (claimMask γk.c0 L) (noAdminAbove_claimMask h)
 
 theorem kvModel_off (γk : KVNames) (L : List EntryModel) (h : noAuthEnable γk.c0 L) :
     kvModel γk L = kvRaftOf γk.c0 γk.ch0 γk.log0 (claimMask γk.c0 L) := (kvFold_off γk L h).2.1

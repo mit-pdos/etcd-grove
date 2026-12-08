@@ -7,6 +7,7 @@ module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.MetaReadAnyBackend
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__loadLeaseClaim
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__leaseDemote
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AlarmGet
 public import Proof.go_etcd_io.etcd.server.v3.storage.OpenSnapshotBackendPlain
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapApplyDefs
@@ -54,6 +55,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
     (hLg : EtcdServer.Logger.spec (GF := GF) (hG := hG))
     (hInfo : zap.Logger.Info.spec (GF := GF) (hG := hG))
     (hLLC : EtcdServer.loadLeaseClaim.spec (GF := GF) (hG := hG))
+    (hLD : EtcdServer.leaseDemote.spec (GF := GF) (hG := hG))
     (hRTx : backend.backend.ReadTx.spec (GF := GF) (hG := hG))
     (hrRL : backend.readTx.RLock.spec (GF := GF) (hG := hG))
     (hrRU : backend.readTx.RUnlock.spec (GF := GF) (hG := hG))
@@ -581,7 +583,8 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   iunfold srvApi.kvStoreInvG at HkS'
   icases HkS' with ⟨#HisM, -⟩
   (try wp_auto)
-  -- "restoring lease store", then (lease-fix6) the claim loaded first, then `s.lessor.Recover(newbe, …)`
+  -- "restoring lease store", then (lease-fix7) the demotion, (lease-fix6) the claim loaded, then
+  -- `s.lessor.Recover(newbe, …)`
   wp_apply hInfo $$ []
   · iexact Hlgz
   (try wp_auto)
@@ -609,6 +612,11 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   · first | (rw [← HlvEq]; iexact HlokC) | (rw [HlvEq]; iexact HlokC)
   iclear HlvC
   iclear HlokC
+  -- (lease-fix7, 2026-12-08) `s.leaseDemote()`: every restore demotes the lessor first (its claim `0`), then
+  -- loads the image's claim
+  wp_apply (hLD s E.γcl E.lg E.authMode.isOn (lease.lessorIface lp)) $$ []
+  · iframe HlciC Hlpf HlokL
+  (try wp_auto)
   -- (the claim tie's ghost) the claim loaded is the claim of the image's log `A'` (its stored index, `hmeta`, `hiA`)
   ihave #HokPC : backend.okOpen (GF := GF) d'.γB 0 (backend.okData d'.P D) $$ []
   · rw [hP']; iexact HokP

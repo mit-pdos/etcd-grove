@@ -1015,7 +1015,7 @@ theorem irrUfNoHdrIs_of_ufRo (l : Loc) (c : IrrC) (hr : irrRepr c) :
         irrField l go!"Header" (fun q => optReqIs q (irrOfC c).header (fun q _ => ufRoIs etcdserverpb.RequestHeader q)) := by
   unfold irrUfRo irrUfField irrUfNoHdrIs presentIs
   dsimp only [irrWHeader_C, irrWRange_C, irrWPut_C, irrWDeleteRange_C, irrWTxn_C, irrWCompaction_C, irrWLeaseGrant_C, irrWLeaseRevoke_C, irrWAlarm_C, irrWLeaseCheckpoint_C, irrWAuthEnable_C, irrWAuthDisable_C, irrWAuthStatus_C, irrWAuthenticate_C, irrWAuthUserAdd_C, irrWAuthUserDelete_C, irrWAuthUserGet_C, irrWAuthUserChangePassword_C, irrWAuthUserGrantRole_C, irrWAuthUserRevokeRole_C, irrWAuthUserList_C, irrWAuthRoleList_C, irrWAuthRoleAdd_C, irrWAuthRoleDelete_C, irrWAuthRoleGet_C, irrWAuthRoleGrantPermission_C, irrWAuthRoleRevokePermission_C, irrWClusterVersionSet_C, irrWClusterMemberAttrSet_C, irrWDowngradeInfoSet_C, irrWDowngradeVersionTest_C]
-  iintro ⟨Hown, ⟨%qH, #HqH, VH⟩, ⟨%qR, #HqR, VR⟩, ⟨%qP, #HqP, VP⟩, ⟨%qD, #HqD, VD⟩, ⟨%qT, #HqT, VT⟩, ⟨%qC, #HqC, VC⟩, ⟨%qLG, #HqLG, VLG⟩, ⟨%qLR, #HqLR, VLR⟩, ⟨%qA, #HqA, VA⟩, ⟨%qLC, #HqLC, VLC⟩, -, -, -, ⟨%qAu, #HqAu, VAu⟩, ⟨%qUA, #HqUA, VUA⟩, ⟨%qUD, #HqUD, VUD⟩, ⟨%qUG, #HqUG, VUG⟩, ⟨%qUC, #HqUC, VUC⟩, ⟨%qUGR, #HqUGR, VUGR⟩, ⟨%qURR, #HqURR, VURR⟩, -, -, ⟨%qRA, #HqRA, VRA⟩, ⟨%qRD, #HqRD, VRD⟩, ⟨%qRG, #HqRG, VRG⟩, ⟨%qGP, #HqGP, VGP⟩, ⟨%qRP, #HqRP, VRP⟩, ⟨%qCV, #HqCV, VCV⟩, ⟨%qMA, #HqMA, VMA⟩, ⟨%qDI, #HqDI, VDI⟩, ⟨%qV, #HqV, VV⟩⟩ ⟨%qd, #Hqd, %Hpd⟩
+  iintro ⟨Hown, ⟨%qH, #HqH, VH⟩, ⟨%qR, #HqR, VR⟩, ⟨%qP, #HqP, VP⟩, ⟨%qD, #HqD, VD⟩, ⟨%qT, #HqT, VT⟩, ⟨%qC, #HqC, VC⟩, ⟨%qLG, #HqLG, VLG⟩, ⟨%qLR, #HqLR, VLR⟩, ⟨%qA, #HqA, VA⟩, ⟨%qLC, #HqLC, VLC⟩, -, -, -, -, ⟨%qAu, #HqAu, VAu⟩, ⟨%qUA, #HqUA, VUA⟩, ⟨%qUD, #HqUD, VUD⟩, ⟨%qUG, #HqUG, VUG⟩, ⟨%qUC, #HqUC, VUC⟩, ⟨%qUGR, #HqUGR, VUGR⟩, ⟨%qURR, #HqURR, VURR⟩, -, -, ⟨%qRA, #HqRA, VRA⟩, ⟨%qRD, #HqRD, VRD⟩, ⟨%qRG, #HqRG, VRG⟩, ⟨%qGP, #HqGP, VGP⟩, ⟨%qRP, #HqRP, VRP⟩, ⟨%qCV, #HqCV, VCV⟩, ⟨%qMA, #HqMA, VMA⟩, ⟨%qDI, #HqDI, VDI⟩, ⟨%qV, #HqV, VV⟩⟩ ⟨%qd, #Hqd, %Hpd⟩
   ihave %Hag := typedPointsto_agree_wand _ _ _ _ _ $$ HqV Hqd
   subst Hag
   isplitl [Hown VR VP VD VT VC VLG VLR VA VLC VAu VUA VUD VUG VUC VUGR VURR VRA VRD VRG VGP VRP VCV VMA VDI VV]
@@ -1240,6 +1240,10 @@ theorem irrDecSt_is (l : Loc) (c : IrrC) (hr : irrRepr c) (hu : irrUfValid c) (E
     · iexists fAlarm; iframe Alarm; iexact DAlarm
     isplitr
     · iexists fLeaseCheckpoint; iframe LeaseCheckpoint; iexact DLeaseCheckpoint
+    isplitr
+    · iexact LeaseRevokeClaim
+    isplitr
+    · iexists fLeasePrimary; iframe LeasePrimary; iexact DLeasePrimary
     isplitr
     · iexists fAuthEnable; iframe AuthEnable; iapply presentUfIs_present; iexact DAuthEnable
     isplitr

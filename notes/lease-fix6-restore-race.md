@@ -144,3 +144,4 @@ only their order in the proof changes. `applySnapshot.spec` is unchanged. So is 
 `hnl` (the image's leased keys' leases are among `Recover`'s live set `Lr`), a pure fact about the
 image's history that the order does not touch.
 
+Later: `notes/lease-fix7-restore-own-claim.md` (the pin is lease-fix7, `a78cf07`, which demotes before the claim load).

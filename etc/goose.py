@@ -649,7 +649,14 @@ PROJECTS = [
         # test `TestLeaseSnapshotRestoreKeepsStalePrimary`, kept out of the verified code, is on
         # `lease-fix6-test/2026-12-08` (c84a083, passes) and `lease-fix6-test-before/2026-12-08` (43a653a, fails).
         # notes/lease-fix6-restore-race.md.
-        rev="ba17ead3e9a0295cd68e0254fb755f5c828c3d5b",
+        # Then (2026-12-08, #90 7505636660, approved by coordinator-E) a78cf07ed, branch `lease-fix7/2026-12-08`, on
+        # `lease-fix6`'s ba17ead3e: a restore under the member's own claim revived, `forever`, a lease whose revocation
+        # tagged with that claim was pending, so a renewal was acknowledged and the revocation then applied early;
+        # `applySnapshot` now demotes on every restore (`leaseDemote`, then `loadLeaseClaim`, then `Recover`). The
+        # test `TestLeaseSnapshotRestoreRevivesExpiredLease` (no hooks), kept out of the verified code, is on
+        # `lease-fix7-test/2026-12-08` (60de261, passes) and `lease-fix7-test-before/2026-12-08` (fe79dd4, fails).
+        # notes/lease-fix7-restore-own-claim.md.
+        rev="a78cf07edd121374d230f8867a284dc2d200cae9",
         # grpc-go v1.84.0 (etcd's go.mod) from its model, models/grpc (the same API; its transport
         # and connection management replaced: models/README.md, "The grpc model"), so that grpc's
         # specs can be proved over the model's bodies (notes/phase7-plan.md, S0)

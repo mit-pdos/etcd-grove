@@ -572,3 +572,12 @@ superseded claim, with the recovered leases `forever`, and renew one.
 `notes/lease-fix6-restore-race.md` has the race, its test and the fix; next to it is
 `notes/lease-fix5-race.md` (§16).
 
+## §18. lease-fix7: every snapshot restore demotes the lessor (2026-12-08)
+
+The pin moved again, to `lease-fix7/2026-12-08` (`a78cf07`, on lease-fix6). `applySnapshot` now runs
+`leaseDemote()`, then `loadLeaseClaim(newbe)`, then `lessor.Recover`. Until then a restore under the member's
+own claim revived, `forever`, a lease whose revocation tagged with that claim was still pending.
+`notes/lease-fix7-restore-own-claim.md` has the race, the test and the fix, and why the demotion composes; it
+also has `Promote`'s pile-up bound (no bug). Next to it: `notes/lease-fix5-race.md` (§16) and
+`notes/lease-fix6-restore-race.md` (§17).
+

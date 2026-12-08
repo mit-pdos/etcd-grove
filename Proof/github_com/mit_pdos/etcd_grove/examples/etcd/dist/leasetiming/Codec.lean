@@ -296,7 +296,7 @@ theorem Codec.wp_proof
     iapply HΦ'
     itrivial
   · -- IsUnknown, an unknown output
-    iintro %i %v %Hv !> %Φ' - HΦ'
+    iintro %i %v !> %Φ' %Hv HΦ'
     subst Hv
     wp_auto
     iapply HΦ'

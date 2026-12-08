@@ -88,7 +88,7 @@ theorem RunSized.wp_proof
   ihave %Hal := ownSlice_len _ _ _ $$ Hns
   ihave Hcalls := bigSepL_range_getD' ns _ $$ Hcalls
   rw [Hal.1]
-  wp_apply wp_History LtSt (ltS (GF := GF) (ltKeys pfx nkeys)) _ gen clock
+  wp_apply wp_History LtSt (lintest.LinFam.const (ltS (GF := GF) (ltKeys pfx nkeys))) _ gen clock
     (genOk pfx nkeys caches maxTTL maxWait) (fun _ _ _ => iprop(True)) libState
     (fun c => P (ns.getD c default)) clockVal (W64 0) Eapp ↑(nroot.@"ltClock") nodes.len ops false
     $$ [Hlib Ht0 Hcalls] as %hsl %hs ⟨Hh, -, #Hio, -, -, -, %Hhist⟩
