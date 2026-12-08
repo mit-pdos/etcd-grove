@@ -79,8 +79,15 @@ theorem dbLeftK_left (i : Fs.Ino) (blank : Bool) : dbLeftK (GF := GF) i blank �
   iintro (H | ⟨%D, (⟨H, %hD⟩ | ⟨%hb, H⟩)⟩)
   · iright; ileft; iexact H
   · iright; iright; iexists D
-    ihave H := bbolt.fileHoldsMDurC_dur (GF := GF) (hG := hG) i D $$ H
-    iframe H; ipureintro; exact Or.inr hD
+    -- `bbolt.fileHoldsMDurC_dur`'s steps (its section takes `go.Semantics`, which this one has not)
+    unfold bbolt.fileHoldsMDurC bbolt.fileHoldsMDur
+    icases H with ⟨%m, %bs, Hm, Hb, %h, Hr⟩
+    obtain ⟨h1, h2, h3, h4, -, -, -, h7, h8⟩ := h
+    isplitl [Hm Hb Hr]
+    · iexists m, bs
+      iframe Hm Hb Hr
+      ipureintro; exact ⟨h1, h2, h3, h4, h7, h8⟩
+    ipureintro; exact Or.inr hD
   · iright; iright; iexists D; iframe H; ipureintro; exact Or.inl hb
 
 /-- (hNS H7, N4 (d) rev. 2) **A non-blank leftover is what the crash-mode `Open` takes**: a settled database of the
