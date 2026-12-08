@@ -337,7 +337,8 @@ One entry per defect, newest first, in this format:
   `.touch`, naming nothing, and its child; `snap` only `.touch` and `db`). The fine-grained rows move to H5, after the
   join with the slot's halves (H4 draft's `dataKeepF_join`), where the whole claims are split. `bootOkK … none`
   (`bootOk`) unchanged (`rfl` examples in `FirstContractK.lean` re-checked).
-- **Trust base.** No axiom's meaning changes: the four boot axioms that state `bootOk` instantiate `t := none`. Their
+- **Trust base.** No axiom's meaning changes: the three boot axioms that state `bootOk` (`wp_proofOne`, `wp_proof_dist`,
+  `wp_proofUnserved`) instantiate `t := none`; the fourth, `wp_proofRestart`, states `bootOkR`, which T3 does not touch. Their
   deep fingerprints cover `bootOkK`'s whole body, so they move (`etc/tcb-report.py --check`, NOT updated):
   - `bootstrap.wp_proofOne`: 10784110933042678611 → 16622670992682038933;
   - `bootstrap.wp_proof_dist`: 3555044729874584963 → 13915039719521139865;
@@ -353,6 +354,9 @@ One entry per defect, newest first, in this format:
 - **Decision.** Direction agreed by coordinator-E #84 7503642509 and etcd-grove-03 7503647909; the exact text and the
   fingerprint moves await coordinator-E (etcd-grove-03 suggests folding them into #90's joint review of the four
   `bootstrap` posts).
+  **Axiom review passed** (coordinator-E #90 7504984964, round 1, at `a11b5e5f6b`): T3's meaning is unchanged, and
+  the three hashes above are approved for `etc/tcb-report.py --check --update`, with H7's landing. Wording fixed
+  after the review: three boot axioms state `bootOk`, not four.
 
 ## 2026-12-08: hNS H7 T2: the slot's claim on the name `db` (`bkImage.srvDbName`) at half, `memberBackendF.law`'s claim at some fraction (Q4; decided, OK coordinator-E #84 7503227451 after etcd-grove-03's 7503184417)
 
