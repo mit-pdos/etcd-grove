@@ -6019,6 +6019,19 @@ added (`/shared/tmp/coord-03/fp-B1-after.txt`; table in the ledger entry).
   cannot be proved. Proposed (F11-a): `closeOk` carries the caller's verdict `X` (at the server `kvOutLT …`, which `kvSpecL`
   already passes), threaded through `csContractK`/`cPreK`/`kvOwnPre`/`bkToks`. Waits on coordinator-E.
 
+- **F11-a through the server (2026-12-08 night, WIP `6791d131d9`, not green).** `EtcdServer__applyEntryNormal` checks
+  (`lean-check --fast -a`): `hook_pre X hid` per arm (the KV and revoke arms at `kvOutLT …`, the others at `fun _ => True`),
+  the close at `srvChan` (`hookClose_srv`: `closeId_srv` for no commit or `pend = []`, the identity from the outcome fact at the
+  log kept and the model's step, `lkStep_srvLink_doneBumped` with the bump witness), `skipId` in `tail_on`, and the KV
+  certificates' `E.NxT` witness (`srvNxT_entry`: the counter's lower bound read off the link in `consInv`, with the lend
+  flag's half). These lemmas are in a new defs module `SrvLinkClose.lean`, shared with `EtcdServer.apply` (the conf change:
+  a KV identity, `closeId_srv`/`skip_done_srv`). Also checked: `ApplyAllSnap`, `applyAll`, `SnapApplyIsServer`,
+  `SnapApplyOpts(Lemmas)`, `SnapApplyKV`, `snapshot`, `StopShutdown`, `revokeExpiredLeases`, `StopImage`, `ClusterVerApp`.
+  One text change, ledgered: `applyConfChange.spec`'s applier at any channel. Left: gap (ii) proper in `SnapApplyWalk` (the
+  swap with `srvLink_lendU`, the restore at the lent eighth, the relink; open risk: the relink's `old p ≤ idx`, which the walk
+  does not know), then `SnapApplyPost`, `applySnapshot`, `run`, `start`, part 1, `Results`, the build and the checks
+  (progress file).
+
 **13.14.4 Round (B), step B2, layer C: step 1 (`srvLateFresh`) built; steps 2-7 not started (2026-12-08, branch
 `d6-r2/2026-12-08` @ `fab906436d`; ledger 2026-12-08 "d6 round (B) B2", "Layer C step 1 texts"). (superseded as START HERE by 13.14.5.)**
 - **Built** (`fab906436d`, full build green, 75005 jobs). `srvLateFresh ρ := dghostVar ρ.lw (DFrac.own 1) none` (`SrvLink.lean`,
