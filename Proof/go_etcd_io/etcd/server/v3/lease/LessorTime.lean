@@ -29,6 +29,7 @@ module
 
 public import GooseLang.Ext.Clock.RealTime
 public import Perennial.Std.Countable
+public import Proof.go_etcd_io.etcd.server.v3.lease.SatArith
 
 @[expose] public section
 
@@ -446,17 +447,29 @@ theorem reachBound_later_ge {o a : w64 × Nat} {m m' : Int} (hd : driftOk o a) (
   grind
 
 /-- **`Renew`'s new expiry does not wrap** (`notes/lease-stage-b.md` §2.1, O1's `m ≥ v_a + ttl·10^9`):
-`refreshKeepLater`'s new expiry `ext = mono − s + ttl·10^9` (64-bit words: the reading `mono`, `startNano` `s`,
-the TTL in seconds) is, as an integer, the reading plus the TTL less `s`, so its monotonic value `ext + s` is
-`mono + ttl·10^9`. The one hypothesis that is not a fact of the run, `hcap` (the sum stays below `2^63`), is what
-fork `lease-fix12`'s TTL cap discharges (a TTL of at most about 30 years, `≈ 9.5·10^17` ns, with the reading below
-`2^62`, `EnvFacts.lean`); fix12 is not pinned yet (it waits on the driver ruling, #90 7513643486), so the
-hypothesis stays here, in this one lemma, until it is. -/
-theorem renewNoWrap {ext mono s ttl : w64} (heq : ext = mono - s + ttl * W64 1000000000)
+`refreshKeepLater`'s new expiry, at the combined pin (lease-fix10-11-12), `ext = mono − s + W64 (ttlDurationZ ttl)`
+(64-bit words: the reading `mono`, `startNano` `s`, the TTL in seconds, its duration saturated at the `int64` bounds),
+is, as an integer, the reading plus the TTL less `s`, so its monotonic value `ext + s` is `mono + ttl·10^9`. Its
+hypotheses are facts of the run: the TTL at most fix12's `MaxLeaseTTL` (946080000 s, about 30 years: `Grant`
+refuses a longer one), and the reading below `2^62` (`ReadingCond`: `readingCond_mono`, `read_mono_pos`;
+`GooseLang/Ext/Clock/ReadingDrift.lean`). (Until the pin: the sum's bound `mono + ttl·10^9 < 2^63` was a hypothesis.) -/
+theorem renewNoWrap {ext mono s ttl : w64} (heq : ext = mono - s + W64 (ttlDurationZ (sint.Z ttl)))
     (hs : 0 ≤ sint.Z s) (hsm : sint.Z s ≤ sint.Z mono) (ht : 0 ≤ sint.Z ttl)
-    (hcap : sint.Z mono + sint.Z ttl * 1000000000 < 2 ^ 63) :
+    (hcap : sint.Z ttl ≤ 946080000) (hmono : sint.Z mono < 2 ^ 62) :
     sint.Z ext + sint.Z s = sint.Z mono + sint.Z ttl * 1000000000 := by
+  have hd : ttlDurationZ (sint.Z ttl) = sint.Z ttl * 1000000000 := by
+    unfold ttlDurationZ clampI64 maxI64 minI64; omega
+  have hw : (W64 (ttlDurationZ (sint.Z ttl)) : w64) = ttl * W64 1000000000 := by
+    rw [hd]
+    apply BitVec.eq_of_toInt_eq
+    have h1 := sint_W64_ttlDurationZ (sint.Z ttl)
+    rw [hd] at h1
+    have h1' : (W64 (sint.Z ttl * 1000000000) : w64).toInt = sint.Z ttl * 1000000000 := h1
+    rw [h1']
+    have : sint.Z (ttl * W64 1000000000) = sint.Z ttl * 1000000000 := by word
+    exact this.symm
   subst heq
+  rw [hw]
   word
 
 /-! ### `Promote`'s pile-up rate term (B1 = (c), the integer form) -/
@@ -491,17 +504,8 @@ theorem rate_step (S k t : Nat) (ht : 0 < t) (hts : t ≤ S) : S * k / t + 1 ≤
   rw [Nat.mul_add, Nat.mul_one]
   omega
 
-/-- `promoteDelay`'s value (fork `lease-fix10`, `25bfbf4`, `lessor.go:586-602`), over the floored rate term
-`q = ⌊1e9·e/t⌋`, the remainder's being nonzero `rnz` and the gap `g`: `q − g`, plus one when it is negative and
-the exact value is not an integer (truncation toward zero). -/
-def promoteDelayZ (q g : Int) (rnz : Bool) : Int :=
-  if q - g < 0 ∧ rnz = true then q - g + 1 else q - g
-
-/-- **B1 = (c)'s two-sided bound**: `promoteDelay` is the value `q − g` or one above it (`lo = 0`, `hi = 1` of
-`pile_floor_case1`/`pile_floor_case2`). -/
-theorem promoteDelayZ_bounds (q g : Int) (rnz : Bool) :
-    q - g ≤ promoteDelayZ q g rnz ∧ promoteDelayZ q g rnz ≤ q - g + 1 := by
-  unfold promoteDelayZ; split <;> omega
+-- `promoteDelay`'s value and its two-sided bound: `SatArith.lean` (`promoteDelayZ`, `pd_bounds`, at the combined pin;
+-- until the merge a draft `promoteDelayZ q g rnz` here, over the floored rate term).
 
 /-! ### The handover and the acknowledgement -/
 
