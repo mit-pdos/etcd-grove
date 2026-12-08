@@ -633,7 +633,9 @@ the old channel (`ls:525`), and the fork makes two `Promote`s without a `Demote`
 waiting on the old channel (`ls:429`) hangs until `Stop`. Not part of this design: handled by the fork protocol
 (a failing Go test, then lease-fix11 closing the old channel, with coordinator-E's OK; `issues/` if upstream
 reaches it). If lease-fix11 lands, `Promote`'s proof closes the old channel as `Demote` does, which persists the
-old epoch's `ee` entry: the design accommodates it (`Promote`'s pre then needs nothing more).
+old epoch's `ee` entry: the design accommodates it (`Promote`'s pre then needs nothing more). (Pinned
+2026-12-08, fork `73400ee`: the table's `Renew` and `Promote` rows re-run there, both kept,
+`notes/lease-fix11-demotec.md`.)
 
 ## 6. Design points
 

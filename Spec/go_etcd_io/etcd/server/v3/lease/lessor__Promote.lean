@@ -32,14 +32,18 @@ negative rate with no lease panics; until then the configuration's rate was unco
 checkpoint scheduling logs (`scheduleCheckpointIfNeeded`'s `le.lg.Debug`, under `le.lg != nil`)
 through `lessorCfg`'s logger, nil or a zap logger (`zapLoggerOk`; 2026-11-10, the user's decision
 of 2026-11-07, sweep B3-2: until then unconstrained, and a zero `&zap.Logger{}` panicked here).
-(prove-ps2-lease, 2026-11-21) Its `le.demotec = make(chan struct{})` (`lessor.go:484`, under the write
+(prove-ps2-lease, 2026-11-21) Its `le.demotec = make(chan struct{})` (`lessor.go:534`, under the write
 lock) keeps `demotec`'s ghost state (`lessorExtra`'s `demoteTie`, InvLessor.lean): the fresh channel
 is idle and owned (`chan.wp_make1`); a fresh token `γt` and `onceChanInv` at `.Idle` are
 allocated, and around the store (one atomic step) the invariant `demoteOuter` is opened, the ghost
 variable (half the lock's, held whole under the write lock, half the invariant's) set to the new
-channel, and its token put in; the old channel's token, if a previous `Promote` left one, is
-dropped (no `Demote` in between: that channel is never closed, which only leaves a receiver of it
-blocked). Ghost state only: no Go behavior is assumed for it.
+channel, and its token put in. (lease-fix11, 2026-12-08, fork 73400ee, `notes/lease-fix11-demotec.md`)
+Before it, a set old `demotec` (a previous `Promote` with no `Demote` in between) is closed
+(`lessor.go:531-533`), as `Demote` closes it: its token taken out of `demoteOuter` and put into the
+channel's `onceChanInv` (`demote_close`), so that a `Renew` waiting on it returns `ErrNotPrimary`.
+Until then the old channel's token was dropped and the channel never closed, which left a `Renew`
+waiting on it blocked until a later revocation, `Demote` or `Stop`. Ghost state only: no Go
+behavior is assumed for it, and the precondition and postcondition are unchanged.
 (prove-ps2-promote, 2026-11-21; ledger 2026-11-21, "the lessor's `Promote` lacks the resources its
 sort's `Remaining()` takes") With `leaseRevokeRate` or more leases it sorts them
 (`leasesByExpiry`, whose `Less` calls `Remaining()`) and calls `Remaining()` on each, each a read

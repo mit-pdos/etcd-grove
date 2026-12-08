@@ -672,7 +672,15 @@ PROJECTS = [
         # `TestLeaseDemoteBetweenRenewSectionsKeepsPromoteExtension` (two pause hooks, on the test branches only) is
         # on `lease-fix9-test/2026-12-08` (8cdb0c0, passes) and `lease-fix9-test-before/2026-12-08` (837f881,
         # fails). notes/lease-fix9-demote-renew.md.
-        rev="84bbc6babc55d0b6597950080af2f04fbf6e6fb4",
+        # Then (2026-12-08, #90 7511815187, approved by coordinator-E) 73400ee05, branch `lease-fix11`, on
+        # `lease-fix9`'s 84bbc6bab: a second `Promote` without a `Demote` between (two of this member's claims
+        # applied in a row) replaced `demotec` without closing it, so a `Renew` waiting on an expired lease
+        # stayed blocked until a later revocation, `Demote` or `Stop`; `Promote` now closes a non-nil old
+        # `demotec` before replacing it, and the waiter returns `ErrNotPrimary`. The tests
+        # `TestLessorExpireAndPromoteAgain` and `TestLeasePrimaryTwoClaimsReleaseRenew` (no hooks) are on
+        # `lease-fix11-test` (8ae7de7, passes) and `lease-fix11-test-before` (8fbbe52, fails).
+        # notes/lease-fix11-demotec.md.
+        rev="73400ee059d1e1bb18cf6ad019fee2777eeb482d",
         # grpc-go v1.84.0 (etcd's go.mod) from its model, models/grpc (the same API; its transport
         # and connection management replaced: models/README.md, "The grpc model"), so that grpc's
         # specs can be proved over the model's bodies (notes/phase7-plan.md, S0)

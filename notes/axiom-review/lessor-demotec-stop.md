@@ -35,7 +35,8 @@ seventh, `γr.2.2.2.2.2.2`) at the field's value; `le.mu`'s guard holds the othe
   `demoteChanInv`; around the store (atomic) open `demoteOuter`, set the variable (both halves held) to
   the new channel and put its token in. An old channel's token (two `Promote`s with no `Demote` between them; the claim
   does not depend on whether the server ever does that) is simply dropped: that channel is never
-  closed, which can only leave a receiver of it blocked.
+  closed, which can only leave a receiver of it blocked. (Superseded by lease-fix11, below: that
+  blocked receiver was a real liveness bug, and `Promote` now closes the old channel.)
 - `Renew` (`:404`, read lock): reads `demotec`; with the lock's share of the variable it opens
   `demoteOuter` and copies the persistent `demoteRecv` (isChan and the channel's invariant) out, then
   receives on it after releasing the lock, through `demoteChanInv` (a receive steps the channel's state
@@ -86,3 +87,21 @@ channel's). The rest of the body: every lease refreshed, registered with the not
 `Remaining()` of each sorted lease, which take the level-0 token and the two bounds the spec now has (ledger
 2026-11-21); the float arithmetic steps by Perennial's uninterpreted `FloatOps`, the float-to-`Duration` conversion to
 any value (`wp_ArbitraryInt`).
+
+## lease-fix11 (2026-12-08): `Promote` closes the `demotec` it replaces
+
+The receiver the dropped token "only left blocked" is a real liveness bug (`notes/lease-fix11-demotec.md`,
+#90 7511776890): a `Renew` of an expired lease waits on `revokec`, its saved `demotec` or `stopC`; a second
+`Promote` refreshes the lease (so the revoke loop skips it) and replaced `demotec` without closing it, so the
+`Renew` stayed blocked until a later revocation, `Demote` or `Stop`. The fork's `lease-fix11` (73400ee, pinned
+2026-12-08) closes a non-nil old `demotec` in `Promote` before the `make` (`lessor.go:531-534`), under the write
+lock, as `Demote` does (`:596-598`); the waiter returns `ErrNotPrimary`.
+
+- Proof: `Promote` now closes the old channel with `demote_close` (moved, unchanged, from `lessor__Demote.lean`
+  to `DemoteClose.lean`, so that both proofs use it): the token out of `demoteOuter`, the ghost variable to
+  `nil`, the close puts the token into the channel's `onceChanInv` (a second close is refuted by the two
+  tokens). `promote_swap` then runs at `dc = nil`, so no token is dropped any more.
+- No double close: each channel's close is under the write lock together with the ghost variable's move
+  away from it (by `Promote` or `Demote`), and the token goes into the channel's invariant at the close.
+- `Promote.spec`: the docstring only; precondition and postcondition unchanged. `Renew`'s claim is unchanged
+  (a receive on a closed `demotec` is what it already handled after a `Demote`).
