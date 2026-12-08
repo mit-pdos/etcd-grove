@@ -112,7 +112,7 @@ theorem EtcdServer.applyAll.wp_proofBatch
   have hsz : GMap.size γr.raft.raft.cfg < 2 ^ 61 := by omega
   ihave #Hsrv' := Hsrv
   iunfold isServerM at Hsrv'
-  icases Hsrv' with ⟨%Hρrd, #Hsci, ⟨%sv, #Hfl⟩, -, -, #HrnS, -⟩
+  icases Hsrv' with ⟨%Hρrd, #Hsci, -, ⟨%sv, #Hfl⟩, -, -, #HrnS, -⟩
   iunfold srvFieldsAtM at Hfl
   icases Hfl with ⟨#Hlgf, #Hlgnn, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hmid, -⟩
   ihave #Hsa' := Hsa
@@ -582,7 +582,7 @@ theorem EtcdServer.applyAll.wp_proofBatch
                 $$ HlbB
               imod mergedCreate_window hsh hPers hReach hImg hj hx hSnap hOn hSave hPut hUR hID hName hSafe
                   s γ ci TM E ρ γr b st'' ai' a' t' (A ++ unapplied ai ms) x' ρ.wait γp ua kv Hst''.1 srvTermPos_of_cluster_holds tk
-                  (acBkts C) (acImg C sa') (acRes C s E (srvApi.srvChan γA lw) ua sa') (acBkts_rest C)
+                  (acBkts C) (acImg C sa') (acRes C s E (srvApi.srvChan γ ρ.lw) ua sa') (acBkts_rest C)
                 $$ [Hst Hbe Happ HKVc HRS Hr1 Hl1 HthT HL]
                 with ⟨%be, %dq, %RC, %RC', %RS, %RS', %Qd, Hkc, HRC, Hbeo, Hbs, HRCS, Hback⟩
               · iframe Hpkg Hsrv Hkvf Hkvi HW Hr1 Hl1 HthT Hst Hbe Happ HKVc HRS HL Hpair
@@ -692,7 +692,7 @@ theorem EtcdServer.applyAll.wp_proofBatch
                 $$ HlbDisk
               imod mergedCreate_window_replay hsh hPers hReach hImg hj hx hSnap hOn hSave hPut hUR hID hName hSafe
                   s γ ci TM E ρ γr b st'' ai' a' t' rp.A₀ x' ρ.wait γp ua kv _
-                  (restReplay_bk γr rp _) Hst''.1 srvTermPos_of_cluster_holds tk (acBkts C) (acImg C sa') (acRes C s E (srvApi.srvChan γA lw) ua sa') (acBkts_rest C)
+                  (restReplay_bk γr rp _) Hst''.1 srvTermPos_of_cluster_holds tk (acBkts C) (acImg C sa') (acRes C s E (srvApi.srvChan γ ρ.lw) ua sa') (acBkts_rest C)
                 $$ [Hst Hbe Happ HKVc HRS Hr1 Hl1 HthT HL]
                 with ⟨%be, %dq, %RC, %RC', %RS, %RS', %Qd, Hkc, HRC, Hbeo, Hbs, HRCS, Hback⟩
               · iframe Hpkg Hsrv Hkvf Hkvi HW Hr1 Hl1 HthT Hst Hbe Happ HKVc HRS HL Hpair
