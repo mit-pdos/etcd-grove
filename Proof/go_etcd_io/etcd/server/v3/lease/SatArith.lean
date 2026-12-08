@@ -164,6 +164,12 @@ theorem pd_bounds (e tv : w64) (he : 0 ≤ sint.Z e) (hT : 0 < sint.Z tv) (hTK :
   have := Int.mul_lt_mul_of_pos_left hRT (by decide : (0:Int) < 1000000000)
   rw [hm, hR]; omega
 
+/-- `ttlDurationZ` is in the `int64` range. -/
+theorem sint_W64_ttlDurationZ (r : Int) : sint.Z (W64 (ttlDurationZ r)) = ttlDurationZ r := by
+  simp only [sint.Z, W64, BitVec.toInt_ofInt]
+  unfold ttlDurationZ clampI64 maxI64 minI64
+  rw [Int.bmod_eq_of_le] <;> omega
+
 end lease
 end EtcdGrove
 end Perennial

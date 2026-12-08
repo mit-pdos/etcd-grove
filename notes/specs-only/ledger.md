@@ -28807,3 +28807,20 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   axiom). Producers: `claimLeasePrimary` (allocates the message, `unknownFields` nil), the decoded request
   (`irrUfNoHdrIs_of_ufRo`, from `irrUfRo`'s row), and the other proposers, whose `LeasePrimary` is nil.
 - **Decision.** requested by coordinator-E (#90 7511145239).
+
+## 2026-12-08: `MaxLeaseTTL` is 946080000 at the pin `lease-fix10-11-12`: `lessor.Grant.spec`, the KV model's `maxLeaseTTL` and the drivers' specs follow (lease-timing, #90 7523129542)
+- **Spec.** `lease.lessor.Grant.spec`; the KV model's `maxLeaseTTL` (`etcdserver/KVModelDefs.lean`) and `apply`'s
+  `RestLease` grant condition; SpecPlan's `maxLeaseTTL` (`SpecPlan/Spec/go_etcd_io/etcd/api/v3/Model.lean`); the
+  drivers' specs, which since `lease-ttlcap` grant `lease.MaxLeaseTTL` (goose folds the constant): `dist/client`'s
+  `ownLease`, `noAuth`, `grantPut`; `dist/leasetiming`'s `clampTTL`, `Attempt`, `guaranteed`; and the definitions
+  `RunDefs`, `RunLaw`'s `ltWait`, `AuthLeaseEnv.grantTTLv`, `leasecatchup.grantTTL`.
+- **Defect.** lease-fix12 (`b4fcf0f`, in the pin `e1c6e849a`) sets `MaxLeaseTTL` to 946080000 s (30 years, so that
+  every expiry keeps its monotonic reading). `Grant` refuses a larger TTL with `ErrLeaseTTLTooLarge`, and the
+  drivers' grants are now 946080000. The specs said 9000000000.
+- **Evidence.** `server/lease/lessor.go:39-54` at `e1c6e849a`; the regenerated translations of `authlease`,
+  `leasecatchup` and `dist` (`#(946080000 : Int)`); `notes/lease-fix12-ttl-cap.md`.
+- **Change (as made).** Every `9000000000` that stands for `MaxLeaseTTL` → `946080000`, mechanically (the packet
+  `lease-ttlcap` §2 said so: "they become `946080000` then"). `deployment.MaxTTLBound` and `typed.Workload.BoundsOk`
+  stay at `10^9` (Upamanyu's ruling): a configured TTL in (946080000, 10⁹] is clamped by `clampTTL`.
+- **Decision.** Coded at the pin bump on the coordinator's instruction (#90). No statement of a top-level result
+  changes text; `etcd_robust`'s programs and their specs do.

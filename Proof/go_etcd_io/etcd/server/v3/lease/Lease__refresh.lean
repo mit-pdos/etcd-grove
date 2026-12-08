@@ -88,7 +88,7 @@ theorem lease.Lease.refresh.wp_proof
   ipureintro
   intro h
   obtain ⟨h1, h2⟩ := Hadd h
-  rw [h2, Hmono h1]
+  rw [h2, Hmono h1, sint_W64_ttlDurationZ]
 
 end proof
 

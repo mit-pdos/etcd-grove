@@ -39,7 +39,7 @@ namespace github_com.mit_pdos.etcd_grove.examples.etcd.authlease
   #(go!"authlease-1787")
 
 @[reducible] noncomputable def grantTTL [GooseExts] [GoGlobalContext] : val :=
-  #(9000000000 : Int)
+  #(946080000 : Int)
 
 @[reducible] noncomputable def rootPw [GooseExts] [GoGlobalContext] : val :=
   #(go!"root-pw")

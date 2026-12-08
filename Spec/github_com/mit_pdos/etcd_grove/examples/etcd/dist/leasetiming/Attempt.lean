@@ -31,7 +31,7 @@ abbrev Attempt.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming }}
     (App (Val (@! github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming.Attempt)) (Val #m))
   {{ (d : w64), RET #d;
-      ⌜sint.Z d = max 1 (min (sint.Z m) 9000000000) * 1000000000 + 15000000000⌝ }}
+      ⌜sint.Z d = max 1 (min (sint.Z m) 946080000) * 1000000000 + 15000000000⌝ }}
 
 end spec
 

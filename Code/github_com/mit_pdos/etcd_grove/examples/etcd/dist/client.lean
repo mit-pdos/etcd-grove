@@ -60,7 +60,7 @@ attribute [irreducible] Result.ty
   #(go!"v-pw")
 
 @[reducible] noncomputable def maxLeaseTTL [GooseExts] [GoGlobalContext] : val :=
-  #(9000000000 : Int)
+  #(946080000 : Int)
 
 @[reducible] noncomputable def badToken [GooseExts] [GoGlobalContext] : val :=
   #(go!"badtoken")

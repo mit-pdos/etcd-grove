@@ -70,7 +70,7 @@ attribute [irreducible] Counts.ty
   #(3 : Int)
 
 @[reducible] noncomputable def MaxLeaseTTL [GooseExts] [GoGlobalContext] : val :=
-  #(9000000000 : Int)
+  #(946080000 : Int)
 
 @[reducible] noncomputable def rhoPpm [GooseExts] [GoGlobalContext] : val :=
   #(100000 : Int)

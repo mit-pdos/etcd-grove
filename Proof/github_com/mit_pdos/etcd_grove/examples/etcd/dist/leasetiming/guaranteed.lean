@@ -44,7 +44,7 @@ theorem guaranteed.wp_proof (wp_Add : time.Time.Add.spec (GF := GF) (hG := hG)) 
   · iapply HΦ
     ipureintro
     refine ⟨⟨(fun h => nomatch h), (fun h => ?_)⟩, fun _ => rfl⟩
-    have : sint.Z (W64 9000000000) = 9000000000 := by decide
+    have : sint.Z (W64 946080000) = 946080000 := by decide
     omega
   wp_apply time.Time.wp_ptr_Add_of wp_Add $$ [$t0] as %d t0
   iapply HΦ
@@ -52,7 +52,7 @@ theorem guaranteed.wp_proof (wp_Add : time.Time.Add.spec (GF := GF) (hG := hG)) 
   refine ⟨⟨(fun _ => ⟨?_, ?_⟩), (fun _ => rfl)⟩, (fun h => nomatch h)⟩
   · have : sint.Z (W64 0) = 0 := by decide
     omega
-  · have : sint.Z (W64 9000000000) = 9000000000 := by decide
+  · have : sint.Z (W64 946080000) = 946080000 := by decide
     omega
 
 end proof

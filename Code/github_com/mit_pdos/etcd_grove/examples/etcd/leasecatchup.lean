@@ -61,7 +61,7 @@ namespace github_com.mit_pdos.etcd_grove.examples.etcd.leasecatchup
   #(W64 1)
 
 @[reducible] noncomputable def grantTTL [GooseExts] [GoGlobalContext] : val :=
-  #(9000000000 : Int)
+  #(946080000 : Int)
 
 @[reducible] noncomputable def fillers [GooseExts] [GoGlobalContext] : val :=
   #(20 : Int)

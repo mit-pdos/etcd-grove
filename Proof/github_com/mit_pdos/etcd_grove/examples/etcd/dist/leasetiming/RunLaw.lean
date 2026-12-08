@@ -50,10 +50,10 @@ def ltKeys (pfx : GoString) (nkeys : w64) : List GoString :=
 
 /-- `Attempt(maxTTL)`'s deadline (`Attempt.spec`). -/
 def ltDeadline (maxTTL d : w64) : Prop :=
-  sint.Z d = max 1 (min (sint.Z maxTTL) 9000000000) * 1000000000 + 15000000000
+  sint.Z d = max 1 (min (sint.Z maxTTL) 946080000) * 1000000000 + 15000000000
 
 /-- `RunPrefix`'s idle bound, `clampTTL(maxTTL)` seconds in nanoseconds. -/
-def ltWait (maxTTL : w64) : w64 := W64 (max 1 (min (sint.Z maxTTL) 9000000000) * 1000000000)
+def ltWait (maxTTL : w64) : w64 := W64 (max 1 (min (sint.Z maxTTL) 946080000) * 1000000000)
 
 end pure
 

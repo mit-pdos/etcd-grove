@@ -45,7 +45,7 @@ theorem clusterCfg_ok : cluster3.cfgOk clusterCfg := by
 
 /-- The TTL every lease is granted with (`grantTTL`, seconds: etcd's `MaxLeaseTTL`, so that no lease of
 the run expires however long the process runs, `lease.leasesNoExpiry`). -/
-abbrev grantTTL : w64 := W64 9000000000
+abbrev grantTTL : w64 := W64 946080000
 
 end pure
 

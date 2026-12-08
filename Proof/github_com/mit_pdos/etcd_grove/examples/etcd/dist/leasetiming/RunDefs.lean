@@ -38,7 +38,7 @@ def genIn (pfx : GoString) (nkeys caches maxTTL maxWait c : w64) (x : Input) : P
   kindOk (decide (sint.Z c < sint.Z caches)) x.Kind' ∧
   (∃ i : w64, 0 ≤ sint.Z i ∧ sint.Z i < max 1 (sint.Z nkeys) ∧
     x.Key' = pfx ++ go!"k" ++ fmtInt i (W64 10)) ∧
-  1 ≤ sint.Z x.TTL' ∧ sint.Z x.TTL' ≤ max 1 (min (sint.Z maxTTL) 9000000000) ∧
+  1 ≤ sint.Z x.TTL' ∧ sint.Z x.TTL' ≤ max 1 (min (sint.Z maxTTL) 946080000) ∧
   0 ≤ sint.Z x.Wait' ∧ sint.Z x.Wait' ≤ max 0 (sint.Z maxWait)
 
 end pure

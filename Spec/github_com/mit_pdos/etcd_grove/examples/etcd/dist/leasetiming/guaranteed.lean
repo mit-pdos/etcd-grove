@@ -35,7 +35,7 @@ abbrev guaranteed.spec : Prop :=
     (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming.guaranteed)) (Val #t0))
       (Val #ttl))
   {{ (d : time.Time) (ok : Bool), RET (PairV #d #ok);
-      ⌜(ok = true ↔ 0 < sint.Z ttl ∧ sint.Z ttl ≤ 9000000000) ∧ (ok = false → d = t0)⌝ }}
+      ⌜(ok = true ↔ 0 < sint.Z ttl ∧ sint.Z ttl ≤ 946080000) ∧ (ok = false → d = t0)⌝ }}
 
 end spec
 
