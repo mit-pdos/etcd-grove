@@ -180,6 +180,32 @@ One entry per defect, newest first, in this format:
   - F5 cites `nonissues/etcd-wal-torn-tail-mid-sector.md` and `etcd-wal-torn-type-byte-unbootable.md`.
 - **Decision.** Pending coordinator-E's delta review.
 
+## 2026-12-08: hNS H7 N2 rev. 6: no spine runs under a lent `(j, N)` claim, so `TouchDirAll`'s `.absent` case and `bootstrapSnapshot`'s `.lent` mode are unprovable as approved (proposed, found at the proof; awaiting coordinator-E's OK)
+
+- **Spec:** N2 as approved in rev. 5 (#84 7505383888): `fileutil.TouchDirAll.spec`'s `.absent` case at `N ≠ .only [name]`
+  (bootstrap's `.absent jm member "snap"` at `.except []`), `bootstrapSnapshot.spec`'s `.lent` mode (and the
+  `sn = some (js, …)` arm), and `.lent`'s pre `osPathS R …/member (own qm) jm` while the slot holds half of
+  `(jd, .except [])`.
+- **Defect:** a spine is made only of `.only [c]` claims (`osSpine`, `GooseLang/Ext/Fs/TreeSharedRes.lean:155-158`;
+  `osPathS_child`, `TreeShared.lean:174`). While any fraction of `(jp, N)` with `N.Mem name`, `N ≠ .only [name]` is held,
+  no `(jp, .only [name])` claim exists (`NamesCoh.disj`, `NamesGhost.lean:182-185`), and splitting needs the whole
+  claim (`osNames_split`), which the lent design leaves the caller only `q` of. So no spine to `parent/name` exists.
+  Go's `TouchDirAll` calls `IsDirWriteable(dir)` after `MkdirAll`, whose spec (item 5) takes a spine to `dir`; the
+  current `bootstrapSnapshot` proof gets it by splitting the whole `(jm, .except [])` (`bootstrapSnapshot.lean:300,353`).
+- **Evidence:** the H7 n2os helper's analysis (no Lean edited; branch `nomode-n3-h7-n2os/2026-12-08` at `068aa2c0a1`).
+- **Options:** (a) the file extension's spine steps through any claim containing the component
+  (`∃ N h J, ⌜N.Mem c⌝ ∗ osNames j N dq h ∗ ⌜h.cur !! c = some (.dir J)⌝ ∗ …`), with `osPathS_child`,
+  `os.osPathS_unchild`, `osSpine_walk`, `pathS_of` reproved: this repository's `GooseLang/Ext/Fs` (no Perennial change),
+  but large and beyond the 1.15-1.95k estimate; whether any axiom's fingerprint reaches `osSpine` must be checked
+  first. (b) restrict `.absent` to `N = .only [name]` and redesign `.lent` so the slot's half is split before the
+  lend (the caller holds the whole `(jm, .except [])` at the probe, the slot an `.only`/`.except` pair).
+- **Smaller fixes found (either option):** `osNamesLendMk_own` takes `N.Mem b` and `Ld h' := osNames j N (own r) h' ∗
+  ⌜restrictN N h'.cur = h'.cur⌝`, with a new lemma `osSharedInv R -∗ osNames j N dq h ={E}=∗ … ∗ ⌜restrictN N h.cur =
+  h.cur⌝` (from `NamesCoh.hist`), because `osAUnc`'s commit runs at mask `∅` and cannot open `osSharedInv`
+  (`osAuMask`, `Proof/os/SharedAu.lean:35`); `MkdirAll.specS` at `N` needs an N-claim `Lstat` of a child directory
+  (like `os.model.wp_stat_fileAnySW`, `Proof/os/StatNE.lean:133`, ~100 lines).
+- **Decision:** pending.
+
 ## 2026-12-08: hNS H7 N1 rev. 6: the wand cannot be built at `Unsaved`'s return; take the token in the pre (proposed, found at the proof; awaiting coordinator-E's OK)
 
 - **Spec:** `wal.Unsaved.spec` (`Spec/go_etcd_io/etcd/server/v3/storage/wal/Unsaved.lean`), N1 as approved in rev. 5
