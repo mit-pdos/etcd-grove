@@ -646,7 +646,7 @@ theorem srvMemberBoot_allocK (γ : SrvRaft) (cnt : GName) (γk : KVNames) (id : 
           kvCongr ρ.rd.kv γk ∧
           -- (no-mode N3 m5a) the deployment's auth setting the cluster's
           ρ.rd.kv.au = γk.au⌝ ∗
-        kvInv ⟨γ, [], W64 0⟩ ρ.rd.kv ∗ srvReadNamesFreshNK ρ.rd ∗
+        kvInv ⟨γ, [], W64 0⟩ ρ.rd.kv ∗ srvReadNamesFreshNK ρ.rd ∗ srvLateFresh ρ ∗
         idutil.idMember ρ.ids x (idPfxOf (W16 (uint.Z id))) srvFloorFacts := by
   unfold idNoZero
   iintro #Hkv #Hcl #Hpi #Hkf #H0 Hp Hwt
@@ -659,11 +659,12 @@ theorem srvMemberBoot_allocK (γ : SrvRaft) (cnt : GName) (γk : KVNames) (id : 
   imod ghost_map_alloc_empty (GF := GF) (K := w64) (V := mvcc.Log) with ⟨%γl, Hl⟩
   imod ghostVar_alloc (GF := GF) false with ⟨%γp, Hpd⟩
   imod ghostVar_alloc (GF := GF) γk.log0.length with ⟨%γhi, Hhi⟩
+  imod dghostVar_alloc (GF := GF) (none : Option SrvLate) with ⟨%γlw, Hlw⟩
   imodintro
   iexists ⟨0, ⟨cursor, γa, γc, γn, γl, γp, ⟨γ, [], W64 0⟩,
     ⟨γk.st, γk.c0, γk.ch0, γk.log0, cok, γhi,
       ⟨γk.ids.issued, cnt, γsl, idPfxOf (W16 (uint.Z id)), γk.ids.wn, n, γk.ids.fs, γpd, γk.ids.gen⟩, γk.hist, γk.rlog,
-      γk.cret, γk.lm, γk.gps, γk.wlg, γk.au⟩⟩, 0⟩
+      γk.cret, γk.lm, γk.gps, γk.wlg, γk.au⟩⟩, γlw⟩
   isplitr
   · ipureintro
     exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl,
@@ -682,6 +683,9 @@ theorem srvMemberBoot_allocK (γ : SrvRaft) (cnt : GName) (γk : KVNames) (id : 
     iframe Hcursor Ha Hc Hl Hpd Hhi
     iexists _
     iexact Hn
+  isplitl [Hlw]
+  · iunfold srvLateFresh
+    iexact Hlw
   iapply (idutil.idMember_intro (GF := GF)
     (⟨γk.ids.issued, cnt, γsl, idPfxOf (W16 (uint.Z id)), γk.ids.wn, n, γk.ids.fs, γpd, γk.ids.gen⟩ : IdNames)
     x (idPfxOf (W16 (uint.Z id))) srvFloorFacts rfl)
@@ -717,7 +721,7 @@ theorem srvMemberBoot_alloc (γ : SrvRaft) (cnt : GName) (γk : KVNames) (id : w
           ρ.ids.pfx = idPfxOf (W16 (uint.Z id)) ∧ ρ.rd.kv.rlog = γk.rlog ∧
           ρ.rd.kv.cret = γk.cret ∧ ρ.rd.kv.lm = γk.lm ∧ ρ.ids.wn = γk.ids.wn ∧ ρ.ids.fs = γk.ids.fs ∧ ρ.ids.inc = 0 ∧
           ρ.ids.gen = γk.ids.gen ∧ kvCongr ρ.rd.kv γk ∧ ρ.rd.kv.au = γk.au⌝ ∗
-        kvInv ⟨γ, [], W64 0⟩ ρ.rd.kv ∗ srvReadNamesFreshNK ρ.rd ∗
+        kvInv ⟨γ, [], W64 0⟩ ρ.rd.kv ∗ srvReadNamesFreshNK ρ.rd ∗ srvLateFresh ρ ∗
         idutil.idMember ρ.ids x (idPfxOf (W16 (uint.Z id))) srvFloorFacts :=
   srvMemberBoot_allocK γ cnt γk id cok x 0 hpfx hpo
 

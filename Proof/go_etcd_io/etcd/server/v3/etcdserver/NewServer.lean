@@ -414,6 +414,7 @@ theorem NewServer.wp_proofGAtA_keeps
         "Hcok" ∷ ghostMapAuth ρ.rd.kv.cok 1 (∅ : GMap w64 mvcc.Log) ∗
         "Hrev" ∷ ghostMapAuth E₀.γrev 1 (∅ : GMap w64 Unit) ∗
         "Hrd" ∷ srvReadNamesFreshNK ρ.rd ∗
+        "Hlw" ∷ srvLateFresh ρ ∗
         "#Hkvinv" ∷ kvInv ρ.rd.raft ρ.rd.kv ∗
         "#Hnet" ∷ netHttpOk γn id ∗ "%Hγn" ∷ ⌜γn.N = srvNet γ ∧ γn.dir = dir⌝ ∗
         "%Hsloc" ∷ ⌜γ.snapLoc id = some γd⌝ ∗ "Hsdir" ∷ ghostMapAuth γd 1 (∅ : GMap w64 Unit) ∗

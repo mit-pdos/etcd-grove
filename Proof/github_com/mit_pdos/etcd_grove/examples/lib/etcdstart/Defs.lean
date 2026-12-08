@@ -310,7 +310,7 @@ def memberBoot (γ : SrvRaft) (ctxs : List (List w8))
     srvApi.newServerStoreFreshA E₀.γs ∗
     ghostMapAuth ρ.rd.kv.cok 1 (∅ : GMap w64 mvcc.Log) ∗
     ghostMapAuth E₀.γrev 1 (∅ : GMap w64 Unit) ∗
-    srvReadNamesFreshNK ρ.rd ∗ kvInv ρ.rd.raft ρ.rd.kv ∗
+    srvReadNamesFreshNK ρ.rd ∗ srvLateFresh ρ ∗ kvInv ρ.rd.raft ρ.rd.kv ∗
     -- (2026-10-27, the server port) the member's storage registry, empty, at the names' (`SrvRaft.reg`;
     -- until then `newServer` allocated it): a member's `bootstrap` joins its own
     ghostMapAuth γ.reg 1 (∅ : GMap Loc MemStorNamesRec) ∗
@@ -615,7 +615,7 @@ def memberBootOn (γ : SrvRaft) (ctxs : List (List w8))
     srvApi.newServerStoreFreshA E₀.γs ∗
     ghostMapAuth ρ.rd.kv.cok 1 (∅ : GMap w64 mvcc.Log) ∗
     ghostMapAuth E₀.γrev 1 (∅ : GMap w64 Unit) ∗
-    srvReadNamesFreshNK ρ.rd ∗ kvInv ρ.rd.raft ρ.rd.kv ∗
+    srvReadNamesFreshNK ρ.rd ∗ srvLateFresh ρ ∗ kvInv ρ.rd.raft ρ.rd.kv ∗
     ghostMapAuth γ.reg 1 (∅ : GMap Loc MemStorNamesRec) ∗
     ∃ γd : GName, ⌜γ.snapLoc id = some γd⌝ ∗ ghostMapAuth γd 1 (∅ : GMap w64 Unit))
 

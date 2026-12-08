@@ -26411,3 +26411,19 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   §13.7 ones are named against no earlier run, and their changed definitions are B1's list plus `ReqNames`). Collections
   `d6-4a-metaTMR`, `d6-C-pf`, `d6-a2-srvShare`, `d6-a5-link` match; tier ok (191), gen-init ok (333), bounds ok (379), `gen-link
   --server` no difference.
+- **Layer C step 1 texts (2026-12-08, before the Lean edits; beyond the final texts above, which give `srvLateFresh`, its
+  allocation in `srvMemberBoot_allocK`'s post and `NewServer`'s/`NewServerR`'s `"Hlw"`).** Before → after:
+  - Every `NewServer` triple that takes `"Hrd" ∷ srvReadNamesFreshNK ρ.rd` gains `"Hlw" ∷ srvLateFresh ρ ∗` right after it:
+    `NewServer.specG`, `specGAt`, `specGAtA` (`Spec/.../NewServer.lean`), `specR` (`NewServerR.lean`), `specC`
+    (`NewServerCrash.lean`), `specG_dist` (`dist/NewServerDist.lean`), and the Proof-dir `specRAt` (`NewServerRAt.lean`) and
+    `wp_proofGAtA_keeps`' statement. Same reason as `specR`: the late slot is one of "the names chosen before the call, fresh".
+  - `MemberDir.kvMember ρ E₀` (the one spec's KV bundle, defs): `… ∗ kvInv ρ.rd.raft ρ.rd.kv ∗ kvFresh ρ.rd E₀` →
+    `… ∗ kvInv ρ.rd.raft ρ.rd.kv ∗ kvFresh ρ.rd E₀ ∗ srvLateFresh ρ` (`kvMember_elim`/`kvMember_intro` likewise).
+  - The callers' bundles (Proof-dir defs, `etcdstart`): `memberBoot`, `memberBootOn` (`Defs.lean`) and `memberRestartBoot`
+    (`Restart.lean`): `srvReadNamesFreshNK ρ.rd ∗ kvInv ρ.rd.raft ρ.rd.kv ∗ …` → `srvReadNamesFreshNK ρ.rd ∗ srvLateFresh ρ ∗
+    kvInv ρ.rd.raft ρ.rd.kv ∗ …`.
+  - The allocations' posts: `srvMemberBoot_allocK`, `srvMemberBoot_alloc`, `srvMemberBootOn_alloc` (and its wrapper in
+    `Results.lean`): `srvReadNamesFreshNK ρ.rd ∗ …` gains `srvLateFresh ρ` beside it (the slot allocated there, in place of
+    layer B's placeholder `0`).
+  - `etcdstart.restartReqNames ρ cursor … ipend inc` takes the new slot: `restartReqNames ρ lw cursor … ipend inc`, field
+    `lw` (was `ρ.lw`: the stopped incarnation's slot is published); `memberRestartFacts_alloc` allocates it.

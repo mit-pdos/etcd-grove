@@ -147,6 +147,14 @@ instance latePub_persistent (γw : GName) (nm : SrvLate) : Persistent (latePub (
 instance latePub_timeless (γw : GName) (nm : SrvLate) : Timeless (latePub (GF := GF) γw nm) := by
   unfold latePub; infer_instance
 
+/-- (d6 round (B) B2, coordinator-E (F)) **The server's late slot, fresh**: the whole slot `ρ.lw` at `none`, allocated with
+the member's names (`srvMemberBoot_allocK`, a restart's `restartReqNames`), one of the names `NewServer` takes fresh: it
+splits it, half to `bootstrap` as its link's boot part (`srvLink`'s `B`), half kept until it publishes the late names. -/
+def srvLateFresh (ρ : ReqNames) : IProp GF := dghostVar ρ.lw (DFrac.own 1) (none : Option SrvLate)
+
+instance srvLateFresh_timeless (ρ : ReqNames) : Timeless (srvLateFresh (GF := GF) ρ) := by
+  unfold srvLateFresh; infer_instance
+
 /-- The raft log's names at the late slot's (the committed prefixes' `srvRLogLb`). -/
 abbrev lateRN (γ : SrvRaft) (nm : SrvLate) : ServerRaftNames := ⟨γ, nm.pre, nm.ai0⟩
 

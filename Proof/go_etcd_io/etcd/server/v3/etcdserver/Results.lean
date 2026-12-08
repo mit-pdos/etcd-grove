@@ -2171,7 +2171,7 @@ theorem server_member_alloc_on (γ : SrvRaft) (cnt : GName) (γk : KVNames) (id 
           -- (no-mode N3 m5a) the deployment's auth setting the cluster's
           ρ.rd.kv.au = γk.au⌝ ∗
         kvInv ⟨γ, [], W64 0⟩ ρ.rd.kv ∗ idShare ρ.ids ∗
-        srvReadNamesFreshNK ρ.rd ∗ idWaitTok ρ.ids :=
+        srvReadNamesFreshNK ρ.rd ∗ srvLateFresh ρ ∗ idWaitTok ρ.ids :=
   srvMemberBootOn_alloc γ cnt γk id cok hpfx hpo
 
 /-- **`start`'s construction premise in the auth mode, from `NewServer.specM`'s built part**

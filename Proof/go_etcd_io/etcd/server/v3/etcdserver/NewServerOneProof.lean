@@ -65,8 +65,11 @@ theorem kvMember_elim (ρ : ReqNames) (E₀ : apply.AEnv GF) :
         E₀.Nx = srvApi.kvNx ρ.rd⌝ ∗
       kvInv ρ.rd.raft ρ.rd.kv ∗ srvApi.newServerStoreFreshA E₀.γs ∗
       ghostMapAuth ρ.rd.kv.cok 1 (∅ : GMap w64 mvcc.Log) ∗ ghostMapAuth E₀.γrev 1 (∅ : GMap w64 Unit) ∗
-      srvReadNamesFreshNK ρ.rd := by
-  unfold MemberDir.kvMember MemberDir.kvFresh; exact .rfl
+      srvReadNamesFreshNK ρ.rd ∗ srvLateFresh (GF := GF) ρ := by
+  unfold MemberDir.kvMember MemberDir.kvFresh
+  iintro ⟨%h, #Hinv, ⟨Hkvs, Hcok, Hrev, Hrd⟩, Hlw⟩
+  iframe Hinv Hkvs Hcok Hrev Hrd Hlw
+  ipureintro; exact h
 
 theorem srvDirErr_solo : ⊢ srvDirErr (GF := GF) .solo := by
   unfold srvDirErr; exact .rfl
@@ -141,7 +144,7 @@ theorem NewServer.wp_proof_stopped (hR : NewServer.specRAt (GF := GF) (hG := hG)
   obtain ⟨HrN, Hnsm⟩ := hd
   icases srvReqIds_elim ρ E₀ id $$ Hids with
     ⟨%Hpfx, #Hidc, #Hpfxi, #Hidk, #HNZ0, Hids, Hwtok, #Hpmint, #Hrdctx⟩
-  icases kvMember_elim ρ E₀ $$ Hkv with ⟨%hkv, #Hkvinv, Hkvs, Hcok, Hrev, Hrd⟩
+  icases kvMember_elim ρ E₀ $$ Hkv with ⟨%hkv, #Hkvinv, Hkvs, Hcok, Hrev, Hrd, Hlw⟩
   obtain ⟨Hc0, Hch0, Hlog0, HNx0⟩ := hkv
   ihave Hlslot := lease.lessorFresh_elim γl $$ Hlease
   ihave Hγa := (MemberDir.namesFresh_true_iff_srv γa).1 $$ Hauth
@@ -314,7 +317,7 @@ theorem NewServer.wp_proof_fresh (hF : NewServer.specGAtA (GF := GF) (hG := hG))
   icases snap.dirFresh_elim (γ.snapLoc id) $$ Hsd with ⟨%γd, %Hsloc, Hsdir⟩
   icases srvReqIds_elim ρ E₀ id $$ Hids with
     ⟨%Hpfx, #Hidc, #Hpfxi, #Hidk, #HNZ0, Hids, Hwtok, #Hpmint, #Hrdctx⟩
-  icases kvMember_elim ρ E₀ $$ Hkv with ⟨%hkv, #Hkvinv, Hkvs, Hcok, Hrev, Hrd⟩
+  icases kvMember_elim ρ E₀ $$ Hkv with ⟨%hkv, #Hkvinv, Hkvs, Hcok, Hrev, Hrd, Hlw⟩
   obtain ⟨Hc0, Hch0, Hlog0, HNx0⟩ := hkv
   ihave Hlslot := lease.lessorFresh_elim γl $$ Hlease
   ihave Hγa := (MemberDir.namesFresh_true_iff_srv γa).1 $$ Hauth
