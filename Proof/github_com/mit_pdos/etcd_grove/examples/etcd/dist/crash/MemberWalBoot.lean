@@ -98,7 +98,7 @@ theorem walDir_callKey (R : Fs.Roots) (r dir : GoString) (jr : Fs.Ino) (hR : Fs.
 /-- (B4 S20) **The slot's WAL row does not depend on the generation's local state**. -/
 theorem walNoSaveF_gen (L L' : GooseLocalGS GF) (h : WalH GF) (blank : Bool) :
     walNoSaveF (hG := ⟨G, L⟩) h blank = walNoSaveF (hG := ⟨G, L'⟩) h blank := by
-  unfold walNoSaveF
+  unfold walNoSaveF walNoSaveF0 walNoSaveF1
   rw [walHistH_genEq (G := G) L L' h [] true]
 
 /-- (B4 S20, 2026-12-04) **The WAL area at a first start's crash, in `wal.bootResLeftD`'s three-case form**:

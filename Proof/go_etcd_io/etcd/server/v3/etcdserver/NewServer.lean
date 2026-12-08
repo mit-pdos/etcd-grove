@@ -595,9 +595,8 @@ theorem NewServer.wp_proofGAtA_keeps
   -- (rafthttp stage 6d) the raft loop's key to the transport's `Send` (`srvTrKey`), its name
   -- allocated now: the raft node's environment is built before the transport
   imod (srvSendKey_alloc (GF := GF)) with ⟨%γk, Hk⟩
-  ihave Hnboot' : iprop(nodeBoot γ.cl srvClusterN ps ctxs cv.ID' ∗
-      raftState γ.cl cv.ID' RaftState.init ∗ nodeVacant γ.cl cv.ID') $$ [Hnboot]
-  · rw [← Hrvs, Hrid]; iexact Hnboot
+  ihave Hnboot' : iprop(nodeBoot γ.cl srvClusterN ps ctxs cv.ID' ∗ rnStartVac γ cv.ID' none) $$ [Hnboot]
+  · rw [← Hrvs, Hrid]; simp only [rnStartVac]; iexact Hnboot
   -- (2026-11-09, Q8 stage 0) the cluster untraced (`srvClusterOk`'s)
   ihave %HtrC : ⌜Cluster.trace γ.cl = none⌝ $$ []
   · ihave #Hsrl' := Hsrl
@@ -609,11 +608,14 @@ theorem NewServer.wp_proofGAtA_keeps
   -- (d6 (3b) step 2) the received snapshot's hook at the trivial `sdK` (`NodeStartSpec`'s premise)
   ihave #Hsdr0 : □ (∀ j : w64, (∀ γd : GName, ⌜γ.snapLoc cv.ID' = some γd⌝ -∗ snapSaved γd j) -∗ iprop(True)) $$ []
   · iintro !> %j -; itrivial
+  -- (hNS H4) the solo start's WAL history (`rnBootWal` at `none`)
+  ihave Hwrec : rnBootWal γ cv.ID' hw (fun _ => iprop(True)) none .fresh $$ [Hwrec]
+  · simp only [rnBootWal]; iexact Hwrec
   wp_apply (hNS γ (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk) (srvTrStopK γk)) bs.raft'
     bs.ss' bw.w' bc.cl' (config.snapDirOf cfg.DataDir') (DFrac.own 1) bv cv lok γs hw pv ps ctxs ρ.ids.issued
-    (fun _ => iprop(True)) (fun _ => iprop(True)))
+    (fun _ => iprop(True)) (fun _ => iprop(True)) none)
     $$ [Hbv Hc Hfresh Hmsmeta Hend Hpeers Hnboot' Hwrec]
-    as %r ⟨%γrn, %rvr, %Hrnames, #Hsws, Hrd1, Hrd2, Hr, Hrtm, #HstepI, #Hsfresh, Hloop, Happly, Hrunh, Hinst, Hbv, -, #Hminv, Hmsmeta, Hrsc, #Hdur, Hwstop, Hwapp, Hwtk, Hnct⟩
+    as %r ⟨%γrn, %rvr, %Hrnames, #Hsws, Hrd1, Hrd2, Hr, Hrtm, #HstepI, #Hsfresh, Happly, Hrunh, Hinst, Hbv, -, #Hminv, Hmsmeta, Hrsc, #Hdur, Hwapp, Hown⟩
   · iframe Hbv Hc Hfresh Hmsmeta Hend Hpeers Hnboot' Hwrec
     iframe #
     -- the pure premises: `bootOk`'s `Hraft` (`rnStartCfg`, its peers' facts), the heartbeat
@@ -622,6 +624,9 @@ theorem NewServer.wp_proofGAtA_keeps
     exact ⟨⟨Hrcfg, by rw [Hrhb]; exact raftNode.bootCfg_heartbeat cfg Hrnc, Hrnodup, Hr0,
       Hrpslen, Hrvs, by rw [Hhw], by omega, HtrC⟩, Hγsz⟩
   clear Hrcfg
+  -- (hNS H4) the solo start's loop token, stop and crash tokens (`rnStartOwn` at `none`)
+  iunfold rnStartOwn at Hown
+  icases Hown with ⟨Hloop, Hwstop, Hwtk, Hnct⟩
   (try wp_auto)
   -- the configuration, field by field from here on
   iStructNamed cfg

@@ -110,8 +110,10 @@ theorem memberFirstCrashF0e_law_holds (C : etcd_dist.MemberCl)
   iunfold memberKeepF0e at Hk
   icases Hk with ⟨#Hcf, Hlc2, %r, %γd, %Sr, %kr, %s, %hkr, #Hids, Hk⟩
   simp only [srvKeepAt, Bool.false_eq_true, ↓reduceIte]
-  icases Hk with ⟨-, %h, %blank, %hp, Hwk, Hrow, Hdk, Hrs, ⟨%x, Htok⟩, Hγd, ⟨%k, %hk, #Hsp, HKb, Htie⟩⟩
-  obtain ⟨hdir, hin, hcl, hsio, hr⟩ := hp
+  icases Hk with ⟨-, %h, %blank, %hp, Hwk, Hrow, Hdk, Hrs, ⟨%x, Htok, -⟩, Hγd, ⟨%k, %hk, #Hsp, HKb, Htie⟩⟩
+  -- (hNS H4 (4b)) the row's form of the WAL row
+  ihave Hrow := walNoSaveR_F h blank _ $$ Hrow
+  obtain ⟨hdir, hin, hcl, hsio, hr, -⟩ := hp
   obtain ⟨hkOk, -, hkh⟩ := hk
   have hkjd : (cfg.DataDir', k.jd) ∈ h.R := hkh ▸ hkOk.2.2.2.2.2.1
   subst hkh
