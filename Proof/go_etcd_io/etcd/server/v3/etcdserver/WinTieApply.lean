@@ -107,7 +107,7 @@ theorem cmpOwn_win (E : apply.AEnv GF) (w w' : Option LWin) (c : Int) :
 /-- **An entry's window at the apply thread** (F4, per entry; `tie_push`): the apply thread's KV resources at the
 window `w` move to a new window `(s, T)`, `T` the items of a committed model log `Lt` extending the store's log. -/
 theorem kvOwn_push (Hp : persistent.law (GF := GF)) (Hr : mvccState_reachable.law (GF := GF))
-    (E : apply.AEnv GF) (Fr : Prop) (hq : E.stq = (1 : Qp).half.half)
+    (E : apply.AEnv GF) (Fr : Prop) (hq : E.stq = (1 : Qp).half.half.half)
     [hNxP : ∀ l, Persistent (E.Nx l)] [hNxT : ∀ l, Timeless (E.Nx l)]
     [hCpP : ∀ c, Persistent (E.Cp c)] [hCpT : ∀ c, Timeless (E.Cp c)]
     (w : Option LWin) (log Lt : mvcc.Log) (hlt : log <+: Lt) :
@@ -148,7 +148,7 @@ theorem kvOwn_push (Hp : persistent.law (GF := GF)) (Hr : mvccState_reachable.la
 
 /-- **An entry's window, the applier state** (`kvOwn_push` under `applyKV`). -/
 theorem applyKV_push (Hp : persistent.law (GF := GF)) (Hr : mvccState_reachable.law (GF := GF))
-    (E : apply.AEnv GF) (Fr : Prop) (hq : E.stq = (1 : Qp).half.half)
+    (E : apply.AEnv GF) (Fr : Prop) (hq : E.stq = (1 : Qp).half.half.half)
     [hNxP : ∀ l, Persistent (E.Nx l)] [hNxT : ∀ l, Timeless (E.Nx l)]
     [hCpP : ∀ c, Persistent (E.Cp c)] [hCpT : ∀ c, Timeless (E.Cp c)]
     (w : Option LWin) (ua : GoInterface) (x : apply.ApplyKV) (Lt : mvcc.Log) (hlt : x.log <+: Lt) :

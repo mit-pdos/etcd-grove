@@ -607,7 +607,7 @@ theorem applyKV_writer [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumpt
 /-- The applier state at a window the server's environment allows (`srvApplyKVW`). -/
 theorem srvApplyKVW_of (E : apply.AEnv GF) (wn : Option lease.LWin) (ua : GoInterface) (x : apply.ApplyKV)
     (h : E.lg = false → wn = none) :
-    apply.applyKV { E with win := wn } Ch ua x ⊢ srvApplyKVW E (srvApi.srvChan γA lw) ua x := by
+    apply.applyKV { E with win := wn } Ch ua x ⊢ srvApplyKVW E Ch ua x := by
   iintro H
   iunfold srvApplyKVW
   iexists wn
@@ -618,10 +618,10 @@ theorem srvApplyKVW_of (E : apply.AEnv GF) (wn : Option lease.LWin) (ua : GoInte
 of the entry, its target the items of the committed model log `Lt` after it (`srvApi.applyKV_push`); otherwise the
 state as it is (no window). -/
 theorem srvApplyKVW_push (Hp : mvcc.api.persistent.law (GF := GF)) (Hr : mvcc.api.mvccState_reachable.law (GF := GF))
-    (E : apply.AEnv GF) (Fr : Prop) (hq : E.stq = (1 : Qp).half.half) (hw : envWitOk E)
+    (E : apply.AEnv GF) (Fr : Prop) (hq : E.stq = (1 : Qp).half.half.half) (hw : envWitOk E)
     (ua : GoInterface) (x : apply.ApplyKV) (Lt : mvcc.Log) (hlt : x.log <+: Lt) :
     □ srvApi.kvStoreInvG (GF := GF) E.kv E.γ E.Nx E.Cp E.γs ∗ srvApi.winTieRes E Fr ∗
-      (⌜E.lg = true⌝ → □ E.Nx Lt) ∗ srvApplyKVW E (srvApi.srvChan γA lw) ua x ={⊤}=∗
+      (⌜E.lg = true⌝ → □ E.Nx Lt) ∗ srvApplyKVW E Ch ua x ={⊤}=∗
       ∃ wn : Option lease.LWin, ⌜(E.lg = false → wn = none) ∧
         (E.lg = true → ∃ s, wn = some (s, srvApi.itemsOfLog Lt))⌝ ∗ apply.applyKV { E with win := wn } Ch ua x := by
   obtain ⟨h1, h2, h3, h4⟩ := hw
