@@ -25957,3 +25957,57 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   These are read by `bootstrappedRaft.newRaftNode.spec` and by `NodeStartSpec` (the statement of
   `raftNode_of_StartNode.law` and of the exported `server_raft_node_start`), at `ln = some l` only. At `ln = none`,
   the solo and restart callers, nothing changes. No axiom reaches them (the collection scans them too).
+
+## 2026-12-08 — d6 (S): txn/mvcc write specs ordered: hook, commit, End (branch `d6-a5b/2026-12-08`; coordinator-E #84)
+
+- **Spec.** `txn.csA`, `txn.putAUW`/`putAU`, `txn.delAUW`/`delAU`, `txn.txnBeginAUW`/`txnBeginAU`
+  (`Proof/.../etcdserver/txn/ApiVocab.lean`); `txn.Put.spec`, `txn.Txn.specSole`, `txn.DeleteRange.spec`
+  (`Spec/.../etcdserver/txn/{Put,Txn,DeleteRange}.lean`); `lease.lessor.Revoke.spec` (`Spec/.../lease/lessor__Revoke.lean`);
+  `mvcc.api.Txn.End.contract` (`Spec/.../storage/mvcc/Api.lean`); `mvcc.api.mvccTxn_leaseDelete.law`
+  (`Spec/.../storage/mvcc/EtcdBackend.lean`, proved); the internal `mvcc.txnEndPreH`, `mvcc.txnEndXPost`
+  (`Proof/.../mvcc/Api/TxnSteps.lean`), `mvcc.metricsTxnWrite.End.spec`, `mvcc.storeTxnWrite.End.spec`,
+  `mvcc.watchableStoreTxnWrite.End.spec`. Unchanged: `mvccDeleter`, `srvApi.csContractA` (and the apply package's
+  `revokeClause` over it), `KV.Put`/`KV.DeleteRange`/`KV.Compact`/`KV.Restore` contracts. SpecPlan's counterparts:
+  not edited (they state the old order; to converge when the plan is next revised).
+- **Defect.** The specs leave the order of the hook, the commit and `End`'s `Unlock` open, so they claim less than Go
+  does: txn's write specs take the commit update as a precondition beside the critical section's closing wand
+  `Q ={⊤}=∗ P ∗ Post`, and `Txn.End.contract` takes the caller's update `|={⊤}=> P ∗ Z` independently of the commit's
+  `Q`. In Go the hook runs under the batch lock before the commit, and `End`'s `Unlock` after it
+  (`storeTxnWrite__End.lean` fires the step `Hcb` at :76/:209 before the update at :102/:233).
+- **Evidence.** `notes/etcd-dist-d6.md` §13.12.10, findings 3 (everything the end builder gets is captured before the
+  hook) and 4 (the server's close is not ordered after the bump). Sizing `/shared/tmp/coord-03/d6-S-sizing.md` §1.
+- **Change (before → after)** (§1's text):
+  - `txn.csA P f Pre Q Post := Pre ∗ hookRun P f Pre Q ∗ (Q ={⊤}=∗ P ∗ Post)` →
+    `txn.csA P f Pre Q := Pre ∗ hookRun P f Pre Q`.
+  - `putAUW γ w o L I R` → `putAUW γ w o L I P Q R`; its last conjunct
+    `winWit … -∗ commitAU γ σ₀ (putPend o σ₀) (R σ₀)` → `winWit … -∗ Q -∗ commitAU γ σ₀ (putPend o σ₀) (|={⊤}=> P ∗ R σ₀)`.
+    `delAUW γ w o I R` → `delAUW γ w o I P Q R`: `∀ ok, winWit … -∗ Q -∗ commitAU γ σ₀ (delPend o σ₀ ok) (|={⊤}=> P ∗ R σ₀ ok)`.
+    `txnBeginAUW γ w log t Qw` → `txnBeginAUW γ w log t P Q Qw`: `winWit … -∗ Q -∗ commitAU γ σ (txnChs log t) (|={⊤}=> P ∗ Qw σ)`.
+    The abbrevs `putAU`/`delAU`/`txnBeginAU` follow.
+  - `txn.Put.spec`, `txn.Txn.specSole`, `txn.DeleteRange.spec`: the binder `Post` removed; `csA P f Pre Q Post` →
+    `csA P f Pre Q`; the AUW calls take `P Q`; posts: Put `Post ∗ R σ₀` → `R σ₀`; Txn `Post ∗ ∃ σw, …` → `∃ σw, …`;
+    DeleteRange's `Post ∗` dropped.
+  - `lease.lessor.Revoke.spec`: the binder `Post` removed; `csContractA P f Pre Q Post` → `Pre ∗ mvcc.api.hookRun P f Pre Q`;
+    the begin update's payload `winWit … -∗ auEnd γ σ₀ dels Y` → `winWit … -∗ Q -∗ auEnd γ σ₀ dels (|={⊤}=> P ∗ Y)`; the
+    live arm's `Y ∗ Post ∗ …` → `Y ∗ …`.
+  - `Txn.End.contract`'s write arm `mvccBackend γ q B P ∗ (|={⊤}=> P ∗ Z) ∗ AU …` →
+    `mvccBackend γ q B P ∗ (Q -∗ |={⊤}=> P ∗ Z) ∗ AU …`; its post `mvccBackend γ q B P ∗ Q ∗ Z` → `mvccBackend γ q B P ∗ Z`.
+  - `mvccTxn_leaseDelete.law`: `(|={⊤}=> Pk ∗ Z)` → `(Q -∗ |={⊤}=> Pk ∗ Z)`; `… ∗ Q ∗ Z -∗ Ψ #()` → `… ∗ Z -∗ Ψ #()`.
+  - Internal: `txnEndPreH γ kind (Zu := True)` → `txnEndPreH γ kind (R := True) (Zu := True)`, write arm
+    `∃ P, hookP γ P ∗ (R -∗ |={⊤}=> P ∗ Zu) ∗ …`; `txnEndXPost kind G R (Zu := True)` → `txnEndXPost kind G (Zu := True)`,
+    write arm `G ∗ R ∗ Zu` → `G ∗ Zu`; `metricsTxnWrite.End.spec`'s pre `txnEndPreH γ kind Zu` → `txnEndPreH γ kind R Zu`,
+    post `txnEndXPost kind G R Zu` → `txnEndXPost kind G Zu`; `storeTxnWrite.End.spec` and
+    `watchableStoreTxnWrite.End.spec`: `(|={⊤}=> P ∗ Zu)` → `(R -∗ |={⊤}=> P ∗ Zu)`, post `G ∗ R ∗ Zu` → `G ∗ Zu`.
+  - The new forms are more general for clients: the old update `U` is `fun q => U ∗ q` with `Z := Q ∗ Z₀`; txn
+    instantiates `Q := |={⊤}=> P ∗ R σ₀`, the update the identity, `Z := R σ₀` (`txn.end_write`). The appliers fold
+    `csContractA`'s `Post` into txn's `R` (`(… ) ∗ Post`) and run its closing wand inside the commit's payload; the
+    apply package's `revokeClause_of_lessorInv` does the same with `Y ∗ Post`.
+- **Exported statements whose text changed:** `txn_runTxn` (`Proof/.../etcdserver/txn/Results.lean`: the binder `Post` gone, `csA P f Pre Q`,
+  `txnBeginAU γ log t P Q Qw`, the write arm `∃ σw, …` without `Post`). Statements unchanged in text, changed through
+  the definitions above: `mvcc_metricsTxnWrite_End_frozen` (`mvcc/Results.lean`: `metricsTxnWrite.End.specR`, its post's
+  `txnEndXPost kind G R` now `G ∗ R`, was `G ∗ R ∗ True`), mvcc's `Link.lean` `wp_End`s of `metricsTxnWrite`,
+  `storeTxnWrite`, `watchableStoreTxnWrite`, `ApiResults.lean`'s `mvccApi_metricsTxnWrite_End_wp_api`,
+  `mvccApi_watchableStoreTxnWrite_End_wp_api` (`Txn.End.contract`), `mvccApi_mvccTxn_leaseDelete_law_holds`, txn's
+  `Link.lean` `wp_Put`/`wp_Txn`/`wp_DeleteRange`, and `lease.lessor.wp_Revoke` in mvccfull's and the server's
+  `Link.lean`. No `Link`/`Results` text changed but `txn/Results.lean`.
+- **Decision.** coordinator-E #84, 2026-12-08 (implement (S) as sized).

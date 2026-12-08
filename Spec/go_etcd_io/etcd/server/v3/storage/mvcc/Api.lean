@@ -822,14 +822,15 @@ the caller's updates at the state it began at (`σ₀`), with the batch lock's i
 notify step gives the update the receipt of the history it makes (`⧖ (logCh ..)`, round 16: what the
 caller's model of the history needs, client/v3's `kvLogOk`, at the step that makes it; `Put`,
 `DeleteRange` and `Restore` too). ((O5), 2026-12-05, d6 §13.2) The batch lock's invariant `P` comes from the caller's
-update `|={⊤}=> P ∗ Z`, which `End` runs after the caller's step(s) (in the change case, after the bump) and before
-the batch transaction's `Unlock`; its `Z` is the caller's again. -/
+update `Q -∗ |={⊤}=> P ∗ Z`, which `End` runs after the caller's step(s) (in the change case, after the bump) and before
+the batch transaction's `Unlock`; the update takes the commit's `Q` ((S), 2026-12-08: so the update runs on the
+commit's result, in the spec as in Go), and its `Z` is the caller's again. -/
 abbrev Txn.End.contract (ty : go.GoType) (v : val) : Prop :=
   ∀ (γ : MvccName) (trace : Loc) (k : MTxn) (q : Qp) (B : MvccStorage) (P Q Z : IProp GF),
   {{ pkgInit ∗ mvccTxn (interface.mkOk ty v) γ trace k ∗
       match k with
       | .read _ => iprop(True)
-      | .write σ₀ pend => iprop(mvccBackend γ q B P ∗ (|={⊤}=> P ∗ Z) ∗
+      | .write σ₀ pend => iprop(mvccBackend γ q B P ∗ (Q -∗ |={⊤}=> P ∗ Z) ∗
           AU <{ ∃∃ (σ : MvccState), mvccState γ σ }> @ ⊤ \ ↑mvccN, ∅
             <{ ⌜σ = σ₀⌝ ∗ mvccState γ (σ.notify pend) ∗ ⧖ (logCh (σ.log ++ [pend])), COMM
                 AU <{ ∃∃ (σ' : MvccState), mvccState γ σ' }> @ ⊤ \ ↑mvccN, ∅
@@ -838,7 +839,7 @@ abbrev Txn.End.contract (ty : go.GoType) (v : val) : Prop :=
   {{ RET #(); mvccReaders γ 1 ∗
       match k with
       | .read _ => iprop(True)
-      | .write _ _ => iprop(mvccBackend γ q B P ∗ Q ∗ Z) }}
+      | .write _ _ => iprop(mvccBackend γ q B P ∗ Z) }}
 
 /-! ### `WatchStream` -/
 

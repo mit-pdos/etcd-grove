@@ -37,17 +37,18 @@ trace part any `Tr` (`isWatchTxnWriteT`, given back: the API's transaction holds
 lock's invariant by the store's name of it alone (`hookP`, as the plain `End`), no writer's
 fragment back, the reader back as `storeReaderC`; and the step at the writer slot's compaction
 revision (`wsEndCbY`: `slotYc`, the transaction's), so that the API's step can tell the state it
-fires at is the one the transaction began at. -/
+fires at is the one the transaction began at. ((S), 2026-12-08) The caller's update `R -∗ |={⊤}=> P ∗ Zu` takes
+the step's `R`, as the plain `End`'s. -/
 abbrev mvcc.watchableStoreTxnWrite.End.spec : Prop :=
   ∀ (trace : Loc) (tw s st : Loc) (γ : mvcc.WsNames) (ilog : mvcc.Log) (pend : List mvcc.Change)
     (puts deletes putSize : w64) (P : IProp GF) (crev : Int) (ld : Bool) (G R Tr Zu : IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc ∗
       mvcc.isWatchTxnWriteT tw s st γ trace ilog pend puts deletes putSize crev ld Tr ∗
-      mvcc.hookP γ.st P ∗ (|={⊤}=> P ∗ Zu) ∗ mvcc.certOkNext γ.st ilog pend ∗
+      mvcc.hookP γ.st P ∗ (R -∗ |={⊤}=> P ∗ Zu) ∗ mvcc.certOkNext γ.st ilog pend ∗
       G ∗ □ (mvcc.slotF γ.st ∗ G -∗ False) ∗ mvcc.wsEndCbY γ ilog pend crev R }}
     (App (Val (tw @!! go.GoType.PointerType watchableStoreTxnWrite.ty @!! go!"End")) (Val #()))
   {{ RET #(); mvcc.storeReaderC st γ.st ∗ mvcc.idxCert γ.st.idx (mvcc.commitLog ilog pend) ∗
-      Tr ∗ G ∗ R ∗ Zu }}
+      Tr ∗ G ∗ Zu }}
 
 end spec
 

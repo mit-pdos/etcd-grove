@@ -5899,8 +5899,35 @@ premise changes; every caller is still at `TLink.triv`.
 - **A Lean pitfall met:** an auto-param default `by exact lkMoveK_triv γ` resolves `γ` in the caller's context (in
   `NewServer` a `SrvRaft`), so the defaults are written `lkMoveK_triv _`, `lkStep_triv _ _ _ _`.
 
+**13.12.11 Step (S): txn's and mvcc's write specs ordered: hook, commit, `End` (2026-12-08, branch `d6-a5b/2026-12-08`;
+coordinator-E #84, sizing `/shared/tmp/coord-03/d6-S-sizing.md` §1; ledger 2026-12-08 "d6 (S)"). START HERE.** Built,
+as §1 states it, no deviation in the specs' text:
+- **mvcc.** `Txn.End.contract`'s write arm takes `(Q -∗ |={⊤}=> P ∗ Z)`, its post drops `Q`; `mvccTxn_leaseDelete.law`
+  the same; internally `txnEndPreH γ kind R Zu` (write arm `R -∗ |={⊤}=> P ∗ Zu`), `txnEndXPost kind G Zu` (its `R`
+  parameter dropped: the step's result is the update's), `metricsTxnWrite.End.spec`, `storeTxnWrite.End.spec`,
+  `watchableStoreTxnWrite.End.spec` (the update applied to the step's `R`; at the watchable store the inner update
+  carries the lock's slot `wsSlot` through: `R' := wsSlot ∗ R`, `Zu' := wsSlot ∗ Zu`). The readers' corollaries
+  (`spec_R`) instantiate `Zu := R` with the update `fun R => P ∗ R`, so `End.specR`'s text is unchanged.
+- **txn.** `csA P f Pre Q := Pre ∗ hookRun P f Pre Q`; `putAUW`/`delAUW`/`txnBeginAUW … P Q …` with the commit a wand
+  from `Q` ending in `|={⊤}=> P ∗ R`; `Put`/`Txn.specSole`/`DeleteRange` lose `Post`; `txn.end_write` takes
+  `commitAU … (|={⊤}=> P ∗ R)` (no `P`), the update the identity; the exported `txn_runTxn` restated.
+- **lease.** `lessor.Revoke.spec`: `Pre ∗ hookRun P f Pre Q` for `csContractA`, payload
+  `winWit … -∗ Q -∗ auEnd … (|={⊤}=> P ∗ Y)`, no `Post`.
+- **Unchanged:** `mvccDeleter`, `srvApi.csContractA`, the apply package's contracts (`revokeClause` included) and
+  appliers' specs. The appliers (`applierV3backend__{Put,Txn,DeleteRange}`) split `csContractA` into txn's `csA` and its
+  closing wand, which they run inside the commit's payload, `Post` folded into txn's `R` as `(…) ∗ Post`;
+  `revokeClause_of_lessorInv` (`LessorDerive.lean`) does the same with `Y ∗ Post` through `srvApi.auBegin_wand`.
+  `auEnd_wand` moved from `apply/KVBuild.lean` to `lease/MvccShapes.lean` as `srvApi.auEnd_wand` (beside
+  `auBegin_wand`), for `LessorDerive`, which cannot import `KVBuild`. mvccfull's `endCb_txnEnd` keeps the commit's
+  result as `Z`; `runner.apply`'s `Revoke` call carries `hookPost` in `Y`.
+- **Checks:** see the STATUS entry of 2026-12-08 "d6 step (S)" (full build, `tcb-report.py --check`, the three d6
+  collections, tier, gen-init, bounds).
+- **What (S) does not do** (sizing §3): the server's close still cannot know the bump happened. Next: P1 (the half at
+  `pending = true` now reaches the commit's payload through `Q`), and a bump witness in the commit's post with a KV
+  close that takes it (sizing §3 (a), (b)).
+
 **13.12.10 Step a5, P1: the channel cannot carry `pending = true` (2026-12-08, branch `d6-a5b/2026-12-08`, `lean`
-merged at `d5ae352473`; coordinator-E #84, P1). START HERE.** Not built, and no ledger before/after of definitions:
+merged at `d5ae352473`; coordinator-E #84, P1). (superseded as START HERE by 13.12.11.)** Not built, and no ledger before/after of definitions:
 the channel E ruled (an `AEnv` field the end builder of `envAus` takes and gives back, carrying the apply thread's
 `applyThread` half at `pending = true`) cannot be fed, for two reasons that are both about *when* resources reach the
 commit's atomic update, not about which carrier holds them. No Lean changed; the main baseline is untouched.
