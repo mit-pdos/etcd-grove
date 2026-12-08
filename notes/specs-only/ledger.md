@@ -26567,3 +26567,20 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
     backendStep c rq log oc ∧ (lg = true → leaseExactL T rq log oc) ∧ oc.logAfter log = l` on both arms of the close;
     `csContractK`/`cPreK` gain `lg T`; `mPreAt` passes `true T`, `mPreK` `false []`, `kvOwnPre` `E.lg T` (and `bkToks` gains `T`).
     Supersedes (α)'s close in those definitions; (F10-a) rejected.
+- **Finding 10 implementation texts (2026-12-08, `d6-r2-wip/2026-12-08`; beyond the decided text above).** Before → after:
+  - `apply/Chain.lean`: new `closeOk` (the decided text); `kvOwnPre (v3) (E) (Ch) (c) (rq) (log) (Pre Q Post)` →
+    `kvOwnPre (v3) (E) (Ch) (c) (rq) (log) (T : List w64) (Pre Q Post)`.
+  - *`Spec/.../apply/uberApplier__Apply.lean`, `uberApplier__dispatch.lean`: `apply.kvOwnPre v3 E Ch x.chain rq x.log Pre Q
+    Post` → `… x.log T Pre Q Post` (resp. `kvOwnPre v3 E Ch c rq log T Pre Q Post`), the `T` both already bind (`ltHalf E T`).
+  - `apply/ApplyRec.lean`: `apply.bkToks (v3) (E) (Ch) (c) (rq) (log) (Pre Q Post)` → `… (log) (T : List w64) (Pre Q Post)`,
+    its close at `closeOk c rq log E.lg T`; `apply.Apply.specRec`'s `bkToks v3 E Ch x.chain rq x.log Pre Q Post` → `… x.log T …`.
+  - The admin triples gain a binder `(T : List w64)` (last) for their `kvOwnPre`: `apply.uberApplier.dispatch.adminSpec`,
+    `apply.uberApplier.Apply.adminSpec`, `apply.uberApplier.Apply.adminSpecL`, `apply.Apply.adminSpec`, `apply.Apply.adminSpecL`,
+    `apply.uberAdmC`'s inner triple; `adminEntryOn.spec` gains `(TL : List w64)` after `hs` (`T` names its auth backend there).
+  - Internal (WriteLemmas): `mPreRestAt` at `true T`, `mPreRestK` at `false []`; new `mPreKL` (`mPreK`'s text at `lg T`), what
+    `kvOwnPre_mPreK` now gives (a put or txn reaches `mPreAt` through `mPreKL_at_ltHalf`, a delete or revocation `mPreK`
+    through `mPreKL_mPreK`); `mPreRest_of_at`/`mPreRestK_to_A`/`kvOwnPre_mPre(V,W)`/`cPreK_to_cPre`/`csContractK_to_A` take
+    the outcome fact at the log kept (`hkeep`).
+  - Proof change, no text: the auth appliers and the capped `Txn` keep the KV writer's contract at the outer chain until
+    their check passes (they used to pass it to the inner chain first), so a rejection closes with the layer's own rejected
+    outcome (`closeOk_rejected`); a passing request moves it inward then.

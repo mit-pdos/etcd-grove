@@ -6007,6 +6007,12 @@ added (`/shared/tmp/coord-03/fp-B1-after.txt`; table in the ledger entry).
   pending := true}`; the close is `writes_doneR` with `doneBumped` (`pend ≠ []`: `bumpWit`) or `closeId` (the identity row
   from the outcome fact). Then `skipId` in `tail_on`, and the rest as listed in the progress file.
 
+- **Finding 10 decided (E #84 7530884605) and built through the apply package (2026-12-08, WIP commits `9609899dec`,
+  `bf5c52e9dc` and the next; not green).** The apply package and `AdminEntryOn` check with `lean-check --fast -a`; the texts
+  beyond the decided ones are in the ledger ("Finding 10 implementation texts"). `EtcdServer__applyEntryNormal`: `bkToks_srv`
+  now takes `bkToks`' close at any channel and the wrappers carry `T`/`TL`; `hook_pre` and the closes are not done. The plan
+  for them, the ~10 hook literal sites and the bridge lemma still needed, are in the progress file.
+
 **13.14.4 Round (B), step B2, layer C: step 1 (`srvLateFresh`) built; steps 2-7 not started (2026-12-08, branch
 `d6-r2/2026-12-08` @ `fab906436d`; ledger 2026-12-08 "d6 round (B) B2", "Layer C step 1 texts"). (superseded as START HERE by 13.14.5.)**
 - **Built** (`fab906436d`, full build green, 75005 jobs). `srvLateFresh ρ := dghostVar ρ.lw (DFrac.own 1) none` (`SrvLink.lean`,
