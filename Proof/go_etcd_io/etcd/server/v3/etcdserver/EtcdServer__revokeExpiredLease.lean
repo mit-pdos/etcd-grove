@@ -1,16 +1,17 @@
 /-
 Proof of `Spec/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__revokeExpiredLease.lean` (lease timing S5
 stage B, #90, 2026-12-06; the first slice, safety): the own claim's `Load` (`ErrNotPrimary` at 0), the
-lessor's `Lookup(lid)` and the lease's `Remaining()`, through the real lessor `lessorOk` exposes (its
-reader pool's slot and the lease's, at a thread token's level 0), then the tagged revocation's
+lessor's `Expired(lid)` (lease-fix5, 2026-12-08: until then `Lookup(lid)` and the lease's `Remaining()`
+outside the lock), through the real lessor `lessorOk` exposes (its reader pool's slot, at a thread
+token's level 0; the lease's token `Expired` also takes is the `sorry` below, `notes/lease-fix5-race.md`,
+"Levels"), then the tagged revocation's
 `raftRequest`, through `reqPropOk`'s revocation form (`revokePropOk`, which admits any claim: ledger
 2026-12-07). Lean-first.
 -/
 module
 
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__revokeExpiredLease
-public import Spec.go_etcd_io.etcd.server.v3.lease.lessor__Lookup
-public import Spec.go_etcd_io.etcd.server.v3.lease.Lease__Remaining
+public import Spec.go_etcd_io.etcd.server.v3.lease.lessor__Expired
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__raftRequest
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ModeSpecs
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ProposerLemmas
@@ -39,8 +40,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 set_option maxHeartbeats 1600000 in
 theorem EtcdServer.revokeExpiredLease.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
-    (hLk : lease.lessor.Lookup.spec (GF := GF) (hG := hG))
-    (hRem : lease.Lease.Remaining.spec (GF := GF) (hG := hG))
+    (hExp : lease.lessor.Expired.spec (GF := GF) (hG := hG))
     (hRR0 : EtcdServer.raftRequest.spec (GF := GF) (hG := hG)) :
     EtcdServer.revokeExpiredLease.spec (GF := GF) (hG := hG) := by
   intro s E ρ lg on l ctx cd tok lid
@@ -66,9 +66,9 @@ theorem EtcdServer.revokeExpiredLease.wp_proof [ExtSemantics clockExt] [ClockSem
     iright
     iframe HNPe
     ipureintro; intro h; cases h
-  -- `if l := s.lessor.Lookup(lease.LeaseID(lid)); l == nil || l.Remaining() > 0 { return nil }`:
-  -- a reader of the lessor at a lower bound `m`, its slot borrowed from the pool with the thread's
-  -- level 0 (`levelTok 0`, the spec's) for the call, the borrow's later stripped by the credit
+  -- `if !s.lessor.Expired(lease.LeaseID(lid)) { return nil }` (lease-fix5): a reader of the lessor at
+  -- a lower bound `m`, its slot borrowed from the pool with the thread's level 0 (`levelTok 0`, the
+  -- spec's) for the call, the borrow's later stripped by the credit
   irename Htok => H0
   ihave #Hinv' := Hinv
   iunfold lease.lessorInv at Hinv'
@@ -84,38 +84,24 @@ theorem EtcdServer.revokeExpiredLease.wp_proof [ExtSemantics clockExt] [ClockSem
   icases Hrdo with ⟨%lp', #Hpin', Hrd⟩
   ihave %Heq := lease.lessorPin_agree γl lp lp' $$ [$Hpin $Hpin']
   subst Heq
+  -- the lease's reader token `Expired` takes beside the lessor's slot: the thread's one level-0 token
+  -- is lent to the lessor's pool, and the lease's pool is at the same level (`leaseLvl = lessorLvl = 0`):
+  -- the open level question (`notes/lease-fix5-race.md`, "Levels")
+  ihave HlT : (levelTok lease.leaseLvl : IProp GF) $$ []
+  · sorry
   (try wp_auto)
-  wp_apply (hLk lp γl lid m none none) $$ [$Hrd] as %le ⟨Hrd, Hl, -⟩
+  wp_apply (hExp lp γl lid m) $$ [$Hrd $HlT] as %ex ⟨Hrd, -, -, -⟩
   · iframe Hinv Hmlb
-    rw [show lease.lookupViewW (GF := GF) γl none none = iprop(True) from rfl]; itrivial
+    ipureintro; exact Hbound
   -- the slot back, for the level token
   iapply fupd_wp
   imod Hback $$ [Hrd] with H0
   · iunfold lease.lessorRdOf; iexists lp; iframe Hpin Hrd
   imodintro
-  icases Hl with (⟨%Hnull, -⟩ | ⟨#Hlo, -⟩)
-  · -- no lease: `return nil`
-    subst Hnull
-    (try wp_auto)
-    iapply HΦ
-    irename H0 => Htok
-    iframe Hltr HRD Htok
-    ileft; ipureintro; rfl
-  ihave #Hlo' := Hlo
-  iunfold lease.isLeaseObj at Hlo'
-  icases Hlo' with ⟨%Hnn, -, -, -⟩
-  simp only [Hnn, decide_false]
-  (try wp_auto)
-  -- `l.Remaining()`, the lease's reader slot at the same level
-  wp_apply (hRem γl le none none) $$ [$H0] as %d ⟨H0, -, -⟩
-  · iframe #
-    isplitr
-    · ipureintro; exact Hbound
-    isplitl <;> (simp only [lease.expiryFrag, lease.leaseAnchor]; itrivial)
   irename H0 => Htok
   (try wp_auto)
   wp_if_destruct
-  · -- `Remaining() > 0`: not expired, `return nil`
+  · -- not expired: `return nil`
     (try wp_auto)
     iapply HΦ
     iframe Hltr HRD Htok

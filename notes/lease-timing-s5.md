@@ -487,3 +487,14 @@ The lesson, for interim axioms generally: **an interim axiom must be a spec of a
 or an atomic update at a call), never a bare entailment about ghost state.** A ghost-only law is true only of
 the ghost state the real invariants maintain, and quantified over every `HeapGS` it asserts it of every ghost
 state a proof can build. Before writing one, ask what stops a proof from allocating ghost state that violates it.
+
+## §14. lease-fix5: the revoke goroutine's expiry reading under the lessor's lock (2026-12-08)
+
+The pin moved to `lease-fix5/2026-12-08` (`a854f53`). Since lease-fix2 to lease-fix4,
+`revokeExpiredLease` read `Remaining()` without the lessor's lock, between `Renew`'s locked check
+and its refresh. It now asks `Lessor.Expired(id)`, under the lock. Step (ii) of the design rests on
+that locked reading.
+
+`notes/lease-fix5-race.md` has:
+- the race, its test (out of the verified code), and the fix;
+- the Lean side: `Expired`'s spec, and the open level question that the two `sorry`s mark.

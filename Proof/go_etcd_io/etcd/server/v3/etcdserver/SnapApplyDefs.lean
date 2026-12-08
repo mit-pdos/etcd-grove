@@ -217,16 +217,16 @@ def snapWalkPost (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci : Loc) (E :
       opts'.SnapshotServer' = interface.mkOk EtcdServer.ty.PointerType #s⌝ ∗
     -- the snapshot's backend and what reads and writes it (persistent)
     backend.isBackend d'.γB d'.P (mvcc.api.mvccW d'.gx)
-      (batchLockInv (γ.withPh (futPhys π0 d'.γB)) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P)) d'.be ∗
+      (batchLockInv (γ.withPh (futPhys π0 d'.γB)) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d'.P)) d'.be ∗
     -- (2026-11-02, branch `snap-window`) its hooks the server's `s.beHooks` (`OpenSnapshotBackend`'s)
     backend.hooksAt d'.be (storage.hooksIface hk) ∗ structFieldRef EtcdServer go!"beHooks" s ↦□ hk ∗
     backend.isStopChans d'.γB d'.P (mvcc.api.mvccW d'.gx)
-      (batchLockInv (γ.withPh (futPhys π0 d'.γB)) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P)) d'.be ∗
+      (batchLockInv (γ.withPh (futPhys π0 d'.γB)) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d'.P)) d'.be ∗
     mvcc.keySized d'.γB d'.P d'.be ∗
-    backend.hooksOk d.P (fun _ => mvcc.api.mvccW d'.gx)
-      (fun γB => batchLockInv (γ.withPh (futPhys π0 γB)) (metaTMR γr.raft.raft.cl (futPhys π0 γB) γB d.P)) (storage.hooksIface hk) ∗
+    backend.hooksOk d'.P (fun _ => mvcc.api.mvccW d'.gx)
+      (fun γB => batchLockInv (γ.withPh (futPhys π0 γB)) (metaTMR γr.raft.raft.cl (futPhys π0 γB) γB d'.P)) (storage.hooksIface hk) ∗
     isServerCI s (γ.withPh (futPhys π0 d'.γB)) ci γr.raft.raft.cl ∗
-    hookSpec (γ.withPh (futPhys π0 d'.γB)) ci γr.raft.raft.cl (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P) #g ∗
+    hookSpec (γ.withPh (futPhys π0 d'.γB)) ci γr.raft.raft.cl (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d'.P) #g ∗
     monoListIdxOwn γ.fut jf (futPhys π0 d'.γB, γcf) ∗ applyRegd (γ.withPh (futPhys π0 d'.γB)) ∗
     srvBeRO d' ∗
     srvWAddr s ↦□ w0 ∗ srvLgAddr s ↦□ lg ∗
@@ -273,7 +273,7 @@ def snapWalkPost (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci : Loc) (E :
     -- (strict M1) the store, restored: its open token, its backend's whole share, the apply thread's
     -- halves at the image's committed log (the mvcc merge: its model, `kvModel`)
     mvcc.api.mvccOpen E.γ ∗
-    mvcc.api.mvccBackend E.γ 1 d' (batchLockInv (γ.withPh (futPhys π0 d'.γB)) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P)) ∗
+    mvcc.api.mvccBackend E.γ 1 d' (batchLockInv (γ.withPh (futPhys π0 d'.γB)) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d'.P)) ∗
     srvApi.wStQ E.γs E.stq (kvModel γr.kv A') (crevOf γr.kv A') ∗ srvApi.crOwn E.γs (crevOf γr.kv A') ∗
     -- (item 7b F4) the apply thread's window token at no window (the walk freed it)
     E.Wt none ∗
@@ -293,7 +293,7 @@ def snapWalkPost (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci : Loc) (E :
     -- `srvAuthApplyRes`, and the old backend's buckets, which nothing used)
     revAuth E x.log ∗
     snapAuthRowM E.authMode s E ua ast γr A' d'
-      (batchLockInv (γ.withPh (futPhys π0 d'.γB)) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P)) g ∗
+      (batchLockInv (γ.withPh (futPhys π0 d'.γB)) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d'.P)) g ∗
     -- (claim tie step 4, ledger 2026-12-08) the apply thread's half of the new backend's claim ghost, at the image's
     -- claim
     dghostVar π0.ck (DFrac.own (1 : Qp).half) (claimOfP d.P D) ∗

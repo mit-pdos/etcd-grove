@@ -37,6 +37,9 @@ translate = ["!*",
   "leasesByExpiry.Less", "leasesByExpiry.Swap", "Lease.Remaining",
   # (#85, 2026-12-04) `Demoted`, with its body: the peer lease handler's (`leasehttp`) time-to-live answer
   "Lease.Demoted",
+  # (lease-fix5, 2026-12-08, #90) `Expired`, with its body: the expiry check `revokeExpiredLease` makes
+  # under the lessor's read lock (notes/lease-fix5-race.md)
+  "lessor.Expired",
   "LeaseQueue.Len", "LeaseQueue.Less", "LeaseQueue.Swap", "LeaseQueue.Push", "LeaseQueue.Pop",
   "newLeaseExpiredNotifier", "LeaseExpiredNotifier.RegisterOrUpdate",
   # (prove-ps2-newlessor3, 2026-11-21) the constructor and the expiry loop, with their bodies:

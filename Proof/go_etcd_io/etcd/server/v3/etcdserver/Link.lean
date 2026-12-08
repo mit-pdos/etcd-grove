@@ -439,6 +439,7 @@ public import Proof.go_etcd_io.etcd.server.v3.lease.lessor__Attach
 public import Proof.go_etcd_io.etcd.server.v3.lease.lessor__Checkpoint
 public import Proof.go_etcd_io.etcd.server.v3.lease.lessor__Demote
 public import Proof.go_etcd_io.etcd.server.v3.lease.lessor__Detach
+public import Proof.go_etcd_io.etcd.server.v3.lease.lessor__Expired
 public import Proof.go_etcd_io.etcd.server.v3.lease.lessor__ExpiredLeasesC
 public import Proof.go_etcd_io.etcd.server.v3.lease.lessor__GetLease
 public import Proof.go_etcd_io.etcd.server.v3.lease.lessor__Grant
@@ -1970,6 +1971,10 @@ theorem TxnRequest.wp_GetFailure :
 theorem bcrypt.wp_GenerateFromPassword :
     bcrypt.GenerateFromPassword.spec (GF := GF) (hG := hG) :=
   bcrypt.GenerateFromPassword.wp_proof
+
+theorem lease.lessor.wp_Expired [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+    lease.lessor.Expired.spec (GF := GF) (hG := hG) :=
+  lease.lessor.Expired.wp_proof
 
 theorem auth.authStore.wp_WithRoot :
     auth.authStore.WithRoot.spec (GF := GF) (hG := hG) :=
@@ -3956,7 +3961,7 @@ theorem EtcdServer.wp_restoreAlarms [ExtSemantics clockExt] [ClockSemOk] [HasExt
 
 theorem EtcdServer.wp_revokeExpiredLease [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdServer.revokeExpiredLease.spec (GF := GF) (hG := hG) :=
-  EtcdServer.revokeExpiredLease.wp_proof lease.lessor.wp_Lookup lease.Lease.wp_Remaining EtcdServer.wp_raftRequest
+  EtcdServer.revokeExpiredLease.wp_proof lease.lessor.wp_Expired EtcdServer.wp_raftRequest
 
 theorem EtcdServer.wp_revokeExpiredLeases [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdServer.revokeExpiredLeases.spec (GF := GF) (hG := hG) :=

@@ -403,7 +403,7 @@ EtcdServer__leaseDemote:
 EtcdServer__leasePromote: config_ServerConfig__LeasePromoteExtensionOrDefault EtcdServer__kickLeasePrimary
 EtcdServer__leaseRenewAsPrimary: EtcdServer__leaseFreshRead EtcdServer__waitLeaseAckWindow lease_lessor__Renew errors_Is
 EtcdServer__leaseTimeToLiveAsPrimary: EtcdServer__waitAppliedIndex EtcdServer__leaseFreshRead EtcdServer__waitLeaseAckWindow lease_lessor__Lookup lease_Lease__Remaining time_Duration__Seconds lease_Lease__TTL lease_Lease__Keys lease_Lease__Demoted leaseTTLKeyFits
-EtcdServer__revokeExpiredLease: lease_lessor__Lookup lease_Lease__Remaining EtcdServer__raftRequest
+EtcdServer__revokeExpiredLease: lease_lessor__Expired EtcdServer__raftRequest
 EtcdServer__leaseFreshRead: config_ServerConfig__ReqTimeout
 leaseTTLKeyFits:
 EtcdServer__confirmLeaseClaim: EtcdServer__leaseFreshRead EtcdServer__LeaseClaimCurrent
@@ -499,6 +499,8 @@ EtcdServer__LeaseTimeToLive: EtcdServer__requireAuthInfo+C EtcdServer__checkLeas
 # and the forwarding, `leasehttp.RenewHTTP`. (prove-ps2-renew, 2026-11-21) `Renew` proved over the
 # real code: its `select`'s receives on close-once channels, the refresh under the write lock.
 lease_lessor__Renew: lease_lessor__isPrimary lease_Lease__Remaining lease_Lease__refreshKeepLater lease_LeaseExpiredNotifier__RegisterOrUpdate
+# (lease-fix5, 2026-12-08) the expiry check under the lessor's read lock, revokeExpiredLease's
+lease_lessor__Expired:
 EtcdServer__raftStatus:
 EtcdServer__isActive: raftNode__getLatestTickTs
 EtcdServer__ensureLeadership: EtcdServer__Logger EtcdServer__isActive raftNode__getLatestTickTs zap_Time zap_Logger__Debug config_ServerConfig__ReqTimeout EtcdServer__raftStatus EtcdServer__MemberID zap_Error zap_Uint64 zap_Logger__Warn

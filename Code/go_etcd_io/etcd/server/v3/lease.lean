@@ -841,7 +841,7 @@ noncomputable def LeaseExpiredNotifier.Len.impl [GooseExts] [GoGlobalContext] : 
   (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad go.int))) (Var "$res0"))))))
 
-/-- go: lessor.go:208:6 -/
+/-- go: lessor.go:213:6 -/
 noncomputable def NewLessor.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "lg"
   (Lam "b"
@@ -865,7 +865,7 @@ noncomputable def NewLessor.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore Lessor.ty))) (Pair (Var "$res0") (Var "$r0")))))))))))
   (App (Val (GoInstruction (GoLoad Lessor.ty))) (Var "$res0"))))))))
 
-/-- go: lessor.go:212:6 -/
+/-- go: lessor.go:217:6 -/
 noncomputable def newLessor.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "lg"
   (Lam "b"
@@ -963,7 +963,7 @@ noncomputable def newLessor.impl [GooseExts] [GoGlobalContext] : val :=
     a raft follow is the primary between the raft leader demotion and lessor demotion.
     Usually this should not be a problem. Lease should not be that sensitive to timing.
 
-    go: lessor.go:263:19 -/
+    go: lessor.go:268:19 -/
 noncomputable def lessor.isPrimary.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "le"
   (Lam BAnon
@@ -978,7 +978,7 @@ noncomputable def lessor.isPrimary.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0"))))))
 
-/-- go: lessor.go:267:19 -/
+/-- go: lessor.go:272:19 -/
 noncomputable def lessor.SetRangeDeleter.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "le"
   (Lam "rd"
@@ -1001,7 +1001,7 @@ noncomputable def lessor.SetRangeDeleter.impl [GooseExts] [GoGlobalContext] : va
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef lessor.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType lessor.ty)))) (Var "le")))) (Val #()))))))))
   (Val #()))))
 
-/-- go: lessor.go:281:19 -/
+/-- go: lessor.go:286:19 -/
 noncomputable def lessor.Grant.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "le"
   (Lam "id"
@@ -1143,7 +1143,7 @@ noncomputable def lessor.Grant.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #())))))))))
   (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Lease.ty)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1")))))))))
 
-/-- go: lessor.go:326:19 -/
+/-- go: lessor.go:331:19 -/
 noncomputable def lessor.Revoke.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "le"
   (Lam "id"
@@ -1258,7 +1258,7 @@ noncomputable def lessor.Revoke.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef lessor.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType lessor.ty)))) (Var "le")))) (Val #()))))))))
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0"))))))
 
-/-- go: lessor.go:367:19 -/
+/-- go: lessor.go:372:19 -/
 noncomputable def lessor.Checkpoint.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "le"
   (Lam "id"
@@ -1321,7 +1321,7 @@ noncomputable def lessor.Checkpoint.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef lessor.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType lessor.ty)))) (Var "le")))) (Val #())))))))))
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0")))))))
 
-/-- go: lessor.go:385:19 -/
+/-- go: lessor.go:390:19 -/
 noncomputable def lessor.shouldPersistCheckpoints.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "le"
   (Lam BAnon
@@ -1343,7 +1343,7 @@ noncomputable def lessor.shouldPersistCheckpoints.impl [GooseExts] [GoGlobalCont
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.github_com.Masterminds.semver.v3.Version.ty)))) (Pair (Var "cv") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0"))))))
 
-/-- go: lessor.go:390:6 -/
+/-- go: lessor.go:395:6 -/
 noncomputable def greaterOrEqual.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "first"
   (Lam "second"
@@ -1364,7 +1364,7 @@ noncomputable def greaterOrEqual.impl [GooseExts] [GoGlobalContext] : val :=
 /-- Renew renews an existing lease. If the given lease does not exist or
     has expired, an error will be returned.
 
-    go: lessor.go:396:19 -/
+    go: lessor.go:401:19 -/
 noncomputable def lessor.Renew.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "le"
   (Lam "id"
@@ -1594,7 +1594,7 @@ noncomputable def lessor.Renew.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"RLock"))) (App (Val (GoInstruction (StructFieldRef lessor.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType lessor.ty)))) (Var "le")))) (Val #())))))))
   (Pair (App (Val (GoInstruction (GoLoad go.int64))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1"))))))))
 
-/-- go: lessor.go:477:19 -/
+/-- go: lessor.go:482:19 -/
 noncomputable def lessor.Lookup.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "le"
   (Lam "id"
@@ -1621,7 +1621,39 @@ noncomputable def lessor.Lookup.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"RLock"))) (App (Val (GoInstruction (StructFieldRef lessor.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType lessor.ty)))) (Var "le")))) (Val #()))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Lease.ty)))) (Var "$res0"))))))
 
-/-- go: lessor.go:483:19 -/
+/-- go: lessor.go:488:19 -/
+noncomputable def lessor.Expired.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "le"
+  (Lam "id"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (Seq (App (Val wrapDefer)
+  (Lam "$defer"
+  (Let "le" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType lessor.ty)))) (Var "le"))
+  (Let "id" (App (Val (GoInstruction (GoAlloc LeaseID.ty))) (Var "id"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (App (Val (map.lookup1 LeaseID.ty (go.GoType.PointerType Lease.ty))) (App (Val (GoInstruction (GoLoad (go.GoType.MapType LeaseID.ty (go.GoType.PointerType Lease.ty))))) (App (Val (GoInstruction (StructFieldRef lessor.ty go!"leaseMap"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType lessor.ty)))) (Var "le"))))) (App (Val (GoInstruction (GoLoad LeaseID.ty))) (Var "id")))
+  (Let "l" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Lease.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType Lease.ty)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType Lease.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Lease.ty)))) (Var "l")) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType Lease.ty)))) (Val UntypedNil))))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Lease.ty) go!"expired"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Lease.ty)))) (Var "l"))) (Val #())) (Val #false))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType Lease.ty)))) (Pair (Var "l") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (Let "$f" (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"RUnlock"))) (App (Val (GoInstruction (StructFieldRef lessor.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType lessor.ty)))) (Var "le"))))
+  (App (Val (GoInstruction (GoStore deferType))) (Pair (Var "$defer") (Let "$oldf" (App (Val (GoInstruction (GoLoad deferType))) (Var "$defer"))
+  (Lam BAnon
+  (Seq (App (Var "$f") (Val #()))
+  (App (Var "$oldf") (Val #()))))))))))))
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"RLock"))) (App (Val (GoInstruction (StructFieldRef lessor.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType lessor.ty)))) (Var "le")))) (Val #()))))))))
+  (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0"))))))
+
+/-- go: lessor.go:495:19 -/
 noncomputable def lessor.unsafeLeases.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "le"
   (Lam BAnon
@@ -1660,7 +1692,7 @@ noncomputable def lessor.unsafeLeases.impl [GooseExts] [GoGlobalContext] : val :
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType (go.GoType.PointerType Lease.ty))))) (Pair (Var "leases") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType Lease.ty))))) (Var "$res0"))))))
 
-/-- go: lessor.go:491:19 -/
+/-- go: lessor.go:503:19 -/
 noncomputable def lessor.Leases.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "le"
   (Lam BAnon
@@ -1690,7 +1722,7 @@ noncomputable def lessor.Leases.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"RLock"))) (App (Val (GoInstruction (StructFieldRef lessor.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType lessor.ty)))) (Var "le")))) (Val #()))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType Lease.ty))))) (Var "$res0"))))))
 
-/-- go: lessor.go:499:19 -/
+/-- go: lessor.go:511:19 -/
 noncomputable def lessor.Promote.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "le"
   (Lam "extend"
@@ -1856,7 +1888,7 @@ noncomputable def lessor.Promote.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef lessor.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType lessor.ty)))) (Var "le")))) (Val #()))))))))
   (Val #()))))
 
-/-- go: lessor.go:553:19 -/
+/-- go: lessor.go:565:19 -/
 noncomputable def lessor.Demote.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "le"
   (Lam BAnon
@@ -1909,7 +1941,7 @@ noncomputable def lessor.Demote.impl [GooseExts] [GoGlobalContext] : val :=
     expires, the attached items will be automatically removed.
     If the given lease does not exist, an error will be returned.
 
-    go: lessor.go:574:19 -/
+    go: lessor.go:586:19 -/
 noncomputable def lessor.Attach.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "le"
   (Lam "id"
@@ -1978,7 +2010,7 @@ noncomputable def lessor.Attach.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef lessor.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType lessor.ty)))) (Var "le")))) (Val #())))))))))
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0")))))))
 
-/-- go: lessor.go:592:19 -/
+/-- go: lessor.go:604:19 -/
 noncomputable def lessor.GetLease.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "le"
   (Lam "item"
@@ -2008,7 +2040,7 @@ noncomputable def lessor.GetLease.impl [GooseExts] [GoGlobalContext] : val :=
 /-- Detach detaches items from the lease with given ID.
     If the given lease does not exist, an error will be returned.
 
-    go: lessor.go:601:19 -/
+    go: lessor.go:613:19 -/
 noncomputable def lessor.Detach.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "le"
   (Lam "id"
@@ -2079,7 +2111,7 @@ noncomputable def lessor.Detach.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef lessor.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType lessor.ty)))) (Var "le")))) (Val #())))))))))
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0")))))))
 
-/-- go: lessor.go:619:19 -/
+/-- go: lessor.go:631:19 -/
 noncomputable def lessor.Recover.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "le"
   (Lam "b"
@@ -2119,7 +2151,7 @@ noncomputable def lessor.Recover.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef lessor.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType lessor.ty)))) (Var "le")))) (Val #())))))))))
   (Val #())))))
 
-/-- go: lessor.go:630:19 -/
+/-- go: lessor.go:642:19 -/
 noncomputable def lessor.ExpiredLeasesC.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "le"
   (Lam BAnon
@@ -2134,7 +2166,7 @@ noncomputable def lessor.ExpiredLeasesC.impl [GooseExts] [GoGlobalContext] : val
   (App (Val (GoInstruction (GoStore (go.GoType.ChannelType go.ChanDir.recvonly (go.GoType.SliceType (go.GoType.PointerType Lease.ty)))))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.ChannelType go.ChanDir.recvonly (go.GoType.SliceType (go.GoType.PointerType Lease.ty)))))) (Var "$res0"))))))
 
-/-- go: lessor.go:634:19 -/
+/-- go: lessor.go:646:19 -/
 noncomputable def lessor.Stop.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "le"
   (Lam BAnon
@@ -2148,7 +2180,7 @@ noncomputable def lessor.Stop.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val (GoInstruction (FuncResolve go.close [(go.GoType.ChannelType go.ChanDir.sendrecv (go.GoType.StructType []))]))) (Val #())) (Var "$a0")))))))
   (Val #()))))
 
-/-- go: lessor.go:639:19 -/
+/-- go: lessor.go:651:19 -/
 noncomputable def lessor.runLoop.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "le"
   (Lam BAnon
@@ -2199,7 +2231,7 @@ noncomputable def lessor.runLoop.impl [GooseExts] [GoGlobalContext] : val :=
 /-- revokeExpiredLeases finds all leases past their expiry and sends them to expired channel for
     to be revoked.
 
-    go: lessor.go:659:19 -/
+    go: lessor.go:671:19 -/
 noncomputable def lessor.revokeExpiredLeases.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "le"
   (Lam BAnon
@@ -2243,7 +2275,7 @@ noncomputable def lessor.revokeExpiredLeases.impl [GooseExts] [GoGlobalContext] 
 /-- checkpointScheduledLeases finds all scheduled lease checkpoints that are due and
     submits them to the checkpointer to persist them to the consensus log.
 
-    go: lessor.go:686:19 -/
+    go: lessor.go:698:19 -/
 noncomputable def lessor.checkpointScheduledLeases.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "le"
   (Lam BAnon
@@ -2300,7 +2332,7 @@ noncomputable def lessor.checkpointScheduledLeases.impl [GooseExts] [GoGlobalCon
   (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "i") (Var "$r0")))))))))
   (Val #()))))
 
-/-- go: lessor.go:708:19 -/
+/-- go: lessor.go:720:19 -/
 noncomputable def lessor.clearScheduledLeasesCheckpoints.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "le"
   (Lam BAnon
@@ -2311,7 +2343,7 @@ noncomputable def lessor.clearScheduledLeasesCheckpoints.impl [GooseExts] [GoGlo
   (App (Val (GoInstruction (GoStore LeaseQueue.ty))) (Pair (App (Val (GoInstruction (StructFieldRef lessor.ty go!"leaseCheckpointHeap"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType lessor.ty)))) (Var "le"))) (Var "$r0")))))))
   (Val #()))))
 
-/-- go: lessor.go:712:19 -/
+/-- go: lessor.go:724:19 -/
 noncomputable def lessor.clearLeaseExpiredNotifier.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "le"
   (Lam BAnon
@@ -2326,7 +2358,7 @@ noncomputable def lessor.clearLeaseExpiredNotifier.impl [GooseExts] [GoGlobalCon
     It pops only when expiry item exists.
     "next" is true, to indicate that it may exist in next attempt.
 
-    go: lessor.go:719:19 -/
+    go: lessor.go:731:19 -/
 noncomputable def lessor.expireExists.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "le"
   (Lam BAnon
@@ -2420,7 +2452,7 @@ noncomputable def lessor.expireExists.impl [GooseExts] [GoGlobalContext] : val :
 /-- findExpiredLeases loops leases in the leaseMap until reaching expired limit
     and returns the expired leases that needed to be revoked.
 
-    go: lessor.go:747:19 -/
+    go: lessor.go:759:19 -/
 noncomputable def lessor.findExpiredLeases.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "le"
   (Lam "limit"
@@ -2484,7 +2516,7 @@ noncomputable def lessor.findExpiredLeases.impl [GooseExts] [GoGlobalContext] : 
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType (go.GoType.PointerType Lease.ty))))) (Pair (Var "leases") (Var "$r0"))))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType Lease.ty))))) (Var "$res0"))))))
 
-/-- go: lessor.go:772:19 -/
+/-- go: lessor.go:784:19 -/
 noncomputable def lessor.scheduleCheckpointIfNeeded.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "le"
   (Lam "lease"
@@ -2523,7 +2555,7 @@ noncomputable def lessor.scheduleCheckpointIfNeeded.impl [GooseExts] [GoGlobalCo
   (Val #())))))))
   (Val #()))))
 
-/-- go: lessor.go:791:19 -/
+/-- go: lessor.go:803:19 -/
 noncomputable def lessor.findDueScheduledCheckpoints.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "le"
   (Lam "checkpointLimit"
@@ -2639,7 +2671,7 @@ noncomputable def lessor.findDueScheduledCheckpoints.impl [GooseExts] [GoGlobalC
   (Val #())))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.LeaseCheckpoint.ty))))) (Var "$res0"))))))
 
-/-- go: lessor.go:827:19 -/
+/-- go: lessor.go:839:19 -/
 noncomputable def lessor.initAndRecover.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "le"
   (Lam BAnon
@@ -3269,11 +3301,11 @@ attribute [instance] Checkpointer.TypeAssumptions.underlying
 abbrev Lessor [GooseExts] : Type := GoInterface
 
 @[reducible] noncomputable def Lessor.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
-  (go.GoType.InterfaceType [(go.InterfaceElem.MethodElem go!"Attach" (go.signature.Signature [LeaseID.ty, (go.GoType.SliceType LeaseItem.ty)] false [go.error])), (go.InterfaceElem.MethodElem go!"Checkpoint" (go.signature.Signature [LeaseID.ty, go.int64] false [go.error])), (go.InterfaceElem.MethodElem go!"Demote" (go.signature.Signature [] false [])), (go.InterfaceElem.MethodElem go!"Detach" (go.signature.Signature [LeaseID.ty, (go.GoType.SliceType LeaseItem.ty)] false [go.error])), (go.InterfaceElem.MethodElem go!"ExpiredLeasesC" (go.signature.Signature [] false [(go.GoType.ChannelType go.ChanDir.recvonly (go.GoType.SliceType (go.GoType.PointerType Lease.ty)))])), (go.InterfaceElem.MethodElem go!"GetLease" (go.signature.Signature [LeaseItem.ty] false [LeaseID.ty])), (go.InterfaceElem.MethodElem go!"Grant" (go.signature.Signature [LeaseID.ty, go.int64] false [(go.GoType.PointerType Lease.ty), go.error])), (go.InterfaceElem.MethodElem go!"Leases" (go.signature.Signature [] false [(go.GoType.SliceType (go.GoType.PointerType Lease.ty))])), (go.InterfaceElem.MethodElem go!"Lookup" (go.signature.Signature [LeaseID.ty] false [(go.GoType.PointerType Lease.ty)])), (go.InterfaceElem.MethodElem go!"Promote" (go.signature.Signature [_root_.Perennial.time.Duration.ty] false [])), (go.InterfaceElem.MethodElem go!"Recover" (go.signature.Signature [_root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.Backend.ty, RangeDeleter.ty] false [])), (go.InterfaceElem.MethodElem go!"Renew" (go.signature.Signature [LeaseID.ty] false [go.int64, go.error])), (go.InterfaceElem.MethodElem go!"Revoke" (go.signature.Signature [LeaseID.ty] false [go.error])), (go.InterfaceElem.MethodElem go!"SetCheckpointer" (go.signature.Signature [Checkpointer.ty] false [])), (go.InterfaceElem.MethodElem go!"SetRangeDeleter" (go.signature.Signature [RangeDeleter.ty] false [])), (go.InterfaceElem.MethodElem go!"Stop" (go.signature.Signature [] false []))])
+  (go.GoType.InterfaceType [(go.InterfaceElem.MethodElem go!"Attach" (go.signature.Signature [LeaseID.ty, (go.GoType.SliceType LeaseItem.ty)] false [go.error])), (go.InterfaceElem.MethodElem go!"Checkpoint" (go.signature.Signature [LeaseID.ty, go.int64] false [go.error])), (go.InterfaceElem.MethodElem go!"Demote" (go.signature.Signature [] false [])), (go.InterfaceElem.MethodElem go!"Detach" (go.signature.Signature [LeaseID.ty, (go.GoType.SliceType LeaseItem.ty)] false [go.error])), (go.InterfaceElem.MethodElem go!"Expired" (go.signature.Signature [LeaseID.ty] false [go.bool])), (go.InterfaceElem.MethodElem go!"ExpiredLeasesC" (go.signature.Signature [] false [(go.GoType.ChannelType go.ChanDir.recvonly (go.GoType.SliceType (go.GoType.PointerType Lease.ty)))])), (go.InterfaceElem.MethodElem go!"GetLease" (go.signature.Signature [LeaseItem.ty] false [LeaseID.ty])), (go.InterfaceElem.MethodElem go!"Grant" (go.signature.Signature [LeaseID.ty, go.int64] false [(go.GoType.PointerType Lease.ty), go.error])), (go.InterfaceElem.MethodElem go!"Leases" (go.signature.Signature [] false [(go.GoType.SliceType (go.GoType.PointerType Lease.ty))])), (go.InterfaceElem.MethodElem go!"Lookup" (go.signature.Signature [LeaseID.ty] false [(go.GoType.PointerType Lease.ty)])), (go.InterfaceElem.MethodElem go!"Promote" (go.signature.Signature [_root_.Perennial.time.Duration.ty] false [])), (go.InterfaceElem.MethodElem go!"Recover" (go.signature.Signature [_root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.Backend.ty, RangeDeleter.ty] false [])), (go.InterfaceElem.MethodElem go!"Renew" (go.signature.Signature [LeaseID.ty] false [go.int64, go.error])), (go.InterfaceElem.MethodElem go!"Revoke" (go.signature.Signature [LeaseID.ty] false [go.error])), (go.InterfaceElem.MethodElem go!"SetCheckpointer" (go.signature.Signature [Checkpointer.ty] false [])), (go.InterfaceElem.MethodElem go!"SetRangeDeleter" (go.signature.Signature [RangeDeleter.ty] false [])), (go.InterfaceElem.MethodElem go!"Stop" (go.signature.Signature [] false []))])
 
 class Lessor.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   underlying : go.UnderlyingDirectedEq Lessor.ty Lessor.underlying
-  method_set : go.MethodSetIs Lessor.ty [(go!"Attach", (some (go.signature.Signature [LeaseID.ty, (go.GoType.SliceType LeaseItem.ty)] false [go.error]))), (go!"Checkpoint", (some (go.signature.Signature [LeaseID.ty, go.int64] false [go.error]))), (go!"Demote", (some (go.signature.Signature [] false []))), (go!"Detach", (some (go.signature.Signature [LeaseID.ty, (go.GoType.SliceType LeaseItem.ty)] false [go.error]))), (go!"ExpiredLeasesC", (some (go.signature.Signature [] false [(go.GoType.ChannelType go.ChanDir.recvonly (go.GoType.SliceType (go.GoType.PointerType Lease.ty)))]))), (go!"GetLease", (some (go.signature.Signature [LeaseItem.ty] false [LeaseID.ty]))), (go!"Grant", (some (go.signature.Signature [LeaseID.ty, go.int64] false [(go.GoType.PointerType Lease.ty), go.error]))), (go!"Leases", (some (go.signature.Signature [] false [(go.GoType.SliceType (go.GoType.PointerType Lease.ty))]))), (go!"Lookup", (some (go.signature.Signature [LeaseID.ty] false [(go.GoType.PointerType Lease.ty)]))), (go!"Promote", (some (go.signature.Signature [_root_.Perennial.time.Duration.ty] false []))), (go!"Recover", (some (go.signature.Signature [_root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.Backend.ty, RangeDeleter.ty] false []))), (go!"Renew", (some (go.signature.Signature [LeaseID.ty] false [go.int64, go.error]))), (go!"Revoke", (some (go.signature.Signature [LeaseID.ty] false [go.error]))), (go!"SetCheckpointer", (some (go.signature.Signature [Checkpointer.ty] false []))), (go!"SetRangeDeleter", (some (go.signature.Signature [RangeDeleter.ty] false []))), (go!"Stop", (some (go.signature.Signature [] false [])))]
+  method_set : go.MethodSetIs Lessor.ty [(go!"Attach", (some (go.signature.Signature [LeaseID.ty, (go.GoType.SliceType LeaseItem.ty)] false [go.error]))), (go!"Checkpoint", (some (go.signature.Signature [LeaseID.ty, go.int64] false [go.error]))), (go!"Demote", (some (go.signature.Signature [] false []))), (go!"Detach", (some (go.signature.Signature [LeaseID.ty, (go.GoType.SliceType LeaseItem.ty)] false [go.error]))), (go!"Expired", (some (go.signature.Signature [LeaseID.ty] false [go.bool]))), (go!"ExpiredLeasesC", (some (go.signature.Signature [] false [(go.GoType.ChannelType go.ChanDir.recvonly (go.GoType.SliceType (go.GoType.PointerType Lease.ty)))]))), (go!"GetLease", (some (go.signature.Signature [LeaseItem.ty] false [LeaseID.ty]))), (go!"Grant", (some (go.signature.Signature [LeaseID.ty, go.int64] false [(go.GoType.PointerType Lease.ty), go.error]))), (go!"Leases", (some (go.signature.Signature [] false [(go.GoType.SliceType (go.GoType.PointerType Lease.ty))]))), (go!"Lookup", (some (go.signature.Signature [LeaseID.ty] false [(go.GoType.PointerType Lease.ty)]))), (go!"Promote", (some (go.signature.Signature [_root_.Perennial.time.Duration.ty] false []))), (go!"Recover", (some (go.signature.Signature [_root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.Backend.ty, RangeDeleter.ty] false []))), (go!"Renew", (some (go.signature.Signature [LeaseID.ty] false [go.int64, go.error]))), (go!"Revoke", (some (go.signature.Signature [LeaseID.ty] false [go.error]))), (go!"SetCheckpointer", (some (go.signature.Signature [Checkpointer.ty] false []))), (go!"SetRangeDeleter", (some (go.signature.Signature [RangeDeleter.ty] false []))), (go!"Stop", (some (go.signature.Signature [] false [])))]
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType Lessor.ty) []
 
 attribute [instance] Lessor.TypeAssumptions.underlying
@@ -3392,11 +3424,12 @@ class lessor.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoS
   get_cluster : ∀ (x : lessor), go.IsGoStepPureDetTagged under (StructFieldGet lessor.underlying go!"cluster") #x (Val #(x.cluster'))
   set_cluster : ∀ (x : lessor) (y : cluster), go.IsGoStepPureDetTagged under (StructFieldSet lessor.underlying go!"cluster") (PairV #x #y) (Val #(({ x with cluster' := y } : lessor)))
   method_set : go.MethodSetIs lessor.ty []
-  ptr_method_set : go.MethodSetIs (go.GoType.PointerType lessor.ty) [(go!"Attach", (some (go.signature.Signature [LeaseID.ty, (go.GoType.SliceType LeaseItem.ty)] false [go.error]))), (go!"Checkpoint", (some (go.signature.Signature [LeaseID.ty, go.int64] false [go.error]))), (go!"Demote", (some (go.signature.Signature [] false []))), (go!"Detach", (some (go.signature.Signature [LeaseID.ty, (go.GoType.SliceType LeaseItem.ty)] false [go.error]))), (go!"ExpiredLeasesC", (some (go.signature.Signature [] false [(go.GoType.ChannelType go.ChanDir.recvonly (go.GoType.SliceType (go.GoType.PointerType Lease.ty)))]))), (go!"GetLease", (some (go.signature.Signature [LeaseItem.ty] false [LeaseID.ty]))), (go!"Grant", (some (go.signature.Signature [LeaseID.ty, go.int64] false [(go.GoType.PointerType Lease.ty), go.error]))), (go!"Leases", (some (go.signature.Signature [] false [(go.GoType.SliceType (go.GoType.PointerType Lease.ty))]))), (go!"Lookup", (some (go.signature.Signature [LeaseID.ty] false [(go.GoType.PointerType Lease.ty)]))), (go!"Promote", (some (go.signature.Signature [_root_.Perennial.time.Duration.ty] false []))), (go!"Recover", (some (go.signature.Signature [_root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.Backend.ty, RangeDeleter.ty] false []))), (go!"Renew", (some (go.signature.Signature [LeaseID.ty] false [go.int64, go.error]))), (go!"Revoke", (some (go.signature.Signature [LeaseID.ty] false [go.error]))), (go!"SetCheckpointer", (some (go.signature.Signature [Checkpointer.ty] false []))), (go!"SetRangeDeleter", (some (go.signature.Signature [RangeDeleter.ty] false []))), (go!"Stop", (some (go.signature.Signature [] false []))), (go!"go.etcd.io/etcd/server/v3/lease.checkpointScheduledLeases", (some (go.signature.Signature [] false []))), (go!"go.etcd.io/etcd/server/v3/lease.clearLeaseExpiredNotifier", (some (go.signature.Signature [] false []))), (go!"go.etcd.io/etcd/server/v3/lease.clearScheduledLeasesCheckpoints", (some (go.signature.Signature [] false []))), (go!"go.etcd.io/etcd/server/v3/lease.expireExists", (some (go.signature.Signature [] false [(go.GoType.PointerType Lease.ty), go.bool]))), (go!"go.etcd.io/etcd/server/v3/lease.findDueScheduledCheckpoints", (some (go.signature.Signature [go.int] false [(go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.LeaseCheckpoint.ty))]))), (go!"go.etcd.io/etcd/server/v3/lease.findExpiredLeases", (some (go.signature.Signature [go.int] false [(go.GoType.SliceType (go.GoType.PointerType Lease.ty))]))), (go!"go.etcd.io/etcd/server/v3/lease.initAndRecover", (some (go.signature.Signature [] false []))), (go!"go.etcd.io/etcd/server/v3/lease.isPrimary", (some (go.signature.Signature [] false [go.bool]))), (go!"go.etcd.io/etcd/server/v3/lease.revokeExpiredLeases", (some (go.signature.Signature [] false []))), (go!"go.etcd.io/etcd/server/v3/lease.runLoop", (some (go.signature.Signature [] false []))), (go!"go.etcd.io/etcd/server/v3/lease.scheduleCheckpointIfNeeded", (some (go.signature.Signature [(go.GoType.PointerType Lease.ty)] false []))), (go!"go.etcd.io/etcd/server/v3/lease.shouldPersistCheckpoints", (some (go.signature.Signature [] false [go.bool]))), (go!"go.etcd.io/etcd/server/v3/lease.unsafeLeases", (some (go.signature.Signature [] false [(go.GoType.SliceType (go.GoType.PointerType Lease.ty))])))]
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType lessor.ty) [(go!"Attach", (some (go.signature.Signature [LeaseID.ty, (go.GoType.SliceType LeaseItem.ty)] false [go.error]))), (go!"Checkpoint", (some (go.signature.Signature [LeaseID.ty, go.int64] false [go.error]))), (go!"Demote", (some (go.signature.Signature [] false []))), (go!"Detach", (some (go.signature.Signature [LeaseID.ty, (go.GoType.SliceType LeaseItem.ty)] false [go.error]))), (go!"Expired", (some (go.signature.Signature [LeaseID.ty] false [go.bool]))), (go!"ExpiredLeasesC", (some (go.signature.Signature [] false [(go.GoType.ChannelType go.ChanDir.recvonly (go.GoType.SliceType (go.GoType.PointerType Lease.ty)))]))), (go!"GetLease", (some (go.signature.Signature [LeaseItem.ty] false [LeaseID.ty]))), (go!"Grant", (some (go.signature.Signature [LeaseID.ty, go.int64] false [(go.GoType.PointerType Lease.ty), go.error]))), (go!"Leases", (some (go.signature.Signature [] false [(go.GoType.SliceType (go.GoType.PointerType Lease.ty))]))), (go!"Lookup", (some (go.signature.Signature [LeaseID.ty] false [(go.GoType.PointerType Lease.ty)]))), (go!"Promote", (some (go.signature.Signature [_root_.Perennial.time.Duration.ty] false []))), (go!"Recover", (some (go.signature.Signature [_root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.Backend.ty, RangeDeleter.ty] false []))), (go!"Renew", (some (go.signature.Signature [LeaseID.ty] false [go.int64, go.error]))), (go!"Revoke", (some (go.signature.Signature [LeaseID.ty] false [go.error]))), (go!"SetCheckpointer", (some (go.signature.Signature [Checkpointer.ty] false []))), (go!"SetRangeDeleter", (some (go.signature.Signature [RangeDeleter.ty] false []))), (go!"Stop", (some (go.signature.Signature [] false []))), (go!"go.etcd.io/etcd/server/v3/lease.checkpointScheduledLeases", (some (go.signature.Signature [] false []))), (go!"go.etcd.io/etcd/server/v3/lease.clearLeaseExpiredNotifier", (some (go.signature.Signature [] false []))), (go!"go.etcd.io/etcd/server/v3/lease.clearScheduledLeasesCheckpoints", (some (go.signature.Signature [] false []))), (go!"go.etcd.io/etcd/server/v3/lease.expireExists", (some (go.signature.Signature [] false [(go.GoType.PointerType Lease.ty), go.bool]))), (go!"go.etcd.io/etcd/server/v3/lease.findDueScheduledCheckpoints", (some (go.signature.Signature [go.int] false [(go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.LeaseCheckpoint.ty))]))), (go!"go.etcd.io/etcd/server/v3/lease.findExpiredLeases", (some (go.signature.Signature [go.int] false [(go.GoType.SliceType (go.GoType.PointerType Lease.ty))]))), (go!"go.etcd.io/etcd/server/v3/lease.initAndRecover", (some (go.signature.Signature [] false []))), (go!"go.etcd.io/etcd/server/v3/lease.isPrimary", (some (go.signature.Signature [] false [go.bool]))), (go!"go.etcd.io/etcd/server/v3/lease.revokeExpiredLeases", (some (go.signature.Signature [] false []))), (go!"go.etcd.io/etcd/server/v3/lease.runLoop", (some (go.signature.Signature [] false []))), (go!"go.etcd.io/etcd/server/v3/lease.scheduleCheckpointIfNeeded", (some (go.signature.Signature [(go.GoType.PointerType Lease.ty)] false []))), (go!"go.etcd.io/etcd/server/v3/lease.shouldPersistCheckpoints", (some (go.signature.Signature [] false [go.bool]))), (go!"go.etcd.io/etcd/server/v3/lease.unsafeLeases", (some (go.signature.Signature [] false [(go.GoType.SliceType (go.GoType.PointerType Lease.ty))])))]
   ptr_Attach_unfold : MethodUnfold (go.GoType.PointerType lessor.ty) go!"Attach" lessor.Attach.impl
   ptr_Checkpoint_unfold : MethodUnfold (go.GoType.PointerType lessor.ty) go!"Checkpoint" lessor.Checkpoint.impl
   ptr_Demote_unfold : MethodUnfold (go.GoType.PointerType lessor.ty) go!"Demote" lessor.Demote.impl
   ptr_Detach_unfold : MethodUnfold (go.GoType.PointerType lessor.ty) go!"Detach" lessor.Detach.impl
+  ptr_Expired_unfold : MethodUnfold (go.GoType.PointerType lessor.ty) go!"Expired" lessor.Expired.impl
   ptr_ExpiredLeasesC_unfold : MethodUnfold (go.GoType.PointerType lessor.ty) go!"ExpiredLeasesC" lessor.ExpiredLeasesC.impl
   ptr_GetLease_unfold : MethodUnfold (go.GoType.PointerType lessor.ty) go!"GetLease" lessor.GetLease.impl
   ptr_Grant_unfold : MethodUnfold (go.GoType.PointerType lessor.ty) go!"Grant" lessor.Grant.impl
@@ -3468,6 +3501,7 @@ attribute [instance] lessor.TypeAssumptions.type_repr
   lessor.TypeAssumptions.ptr_Checkpoint_unfold
   lessor.TypeAssumptions.ptr_Demote_unfold
   lessor.TypeAssumptions.ptr_Detach_unfold
+  lessor.TypeAssumptions.ptr_Expired_unfold
   lessor.TypeAssumptions.ptr_ExpiredLeasesC_unfold
   lessor.TypeAssumptions.ptr_GetLease_unfold
   lessor.TypeAssumptions.ptr_Grant_unfold
@@ -3578,7 +3612,7 @@ class FakeLessor.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] 
   get_LeaseSet : ∀ (x : FakeLessor), go.IsGoStepPureDetTagged under (StructFieldGet FakeLessor.underlying go!"LeaseSet") #x (Val #(x.LeaseSet'))
   set_LeaseSet : ∀ (x : FakeLessor) (y : GoMap), go.IsGoStepPureDetTagged under (StructFieldSet FakeLessor.underlying go!"LeaseSet") (PairV #x #y) (Val #(({ x with LeaseSet' := y } : FakeLessor)))
   method_set : go.MethodSetIs FakeLessor.ty []
-  ptr_method_set : go.MethodSetIs (go.GoType.PointerType FakeLessor.ty) [(go!"Attach", (some (go.signature.Signature [LeaseID.ty, (go.GoType.SliceType LeaseItem.ty)] false [go.error]))), (go!"Checkpoint", (some (go.signature.Signature [LeaseID.ty, go.int64] false [go.error]))), (go!"Demote", (some (go.signature.Signature [] false []))), (go!"Detach", (some (go.signature.Signature [LeaseID.ty, (go.GoType.SliceType LeaseItem.ty)] false [go.error]))), (go!"ExpiredLeasesC", (some (go.signature.Signature [] false [(go.GoType.ChannelType go.ChanDir.recvonly (go.GoType.SliceType (go.GoType.PointerType Lease.ty)))]))), (go!"GetLease", (some (go.signature.Signature [LeaseItem.ty] false [LeaseID.ty]))), (go!"Grant", (some (go.signature.Signature [LeaseID.ty, go.int64] false [(go.GoType.PointerType Lease.ty), go.error]))), (go!"Leases", (some (go.signature.Signature [] false [(go.GoType.SliceType (go.GoType.PointerType Lease.ty))]))), (go!"Lookup", (some (go.signature.Signature [LeaseID.ty] false [(go.GoType.PointerType Lease.ty)]))), (go!"Promote", (some (go.signature.Signature [_root_.Perennial.time.Duration.ty] false []))), (go!"Recover", (some (go.signature.Signature [_root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.Backend.ty, RangeDeleter.ty] false []))), (go!"Renew", (some (go.signature.Signature [LeaseID.ty] false [go.int64, go.error]))), (go!"Revoke", (some (go.signature.Signature [LeaseID.ty] false [go.error]))), (go!"SetCheckpointer", (some (go.signature.Signature [Checkpointer.ty] false []))), (go!"SetRangeDeleter", (some (go.signature.Signature [RangeDeleter.ty] false []))), (go!"Stop", (some (go.signature.Signature [] false [])))]
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType FakeLessor.ty) [(go!"Attach", (some (go.signature.Signature [LeaseID.ty, (go.GoType.SliceType LeaseItem.ty)] false [go.error]))), (go!"Checkpoint", (some (go.signature.Signature [LeaseID.ty, go.int64] false [go.error]))), (go!"Demote", (some (go.signature.Signature [] false []))), (go!"Detach", (some (go.signature.Signature [LeaseID.ty, (go.GoType.SliceType LeaseItem.ty)] false [go.error]))), (go!"Expired", (some (go.signature.Signature [LeaseID.ty] false [go.bool]))), (go!"ExpiredLeasesC", (some (go.signature.Signature [] false [(go.GoType.ChannelType go.ChanDir.recvonly (go.GoType.SliceType (go.GoType.PointerType Lease.ty)))]))), (go!"GetLease", (some (go.signature.Signature [LeaseItem.ty] false [LeaseID.ty]))), (go!"Grant", (some (go.signature.Signature [LeaseID.ty, go.int64] false [(go.GoType.PointerType Lease.ty), go.error]))), (go!"Leases", (some (go.signature.Signature [] false [(go.GoType.SliceType (go.GoType.PointerType Lease.ty))]))), (go!"Lookup", (some (go.signature.Signature [LeaseID.ty] false [(go.GoType.PointerType Lease.ty)]))), (go!"Promote", (some (go.signature.Signature [_root_.Perennial.time.Duration.ty] false []))), (go!"Recover", (some (go.signature.Signature [_root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.Backend.ty, RangeDeleter.ty] false []))), (go!"Renew", (some (go.signature.Signature [LeaseID.ty] false [go.int64, go.error]))), (go!"Revoke", (some (go.signature.Signature [LeaseID.ty] false [go.error]))), (go!"SetCheckpointer", (some (go.signature.Signature [Checkpointer.ty] false []))), (go!"SetRangeDeleter", (some (go.signature.Signature [RangeDeleter.ty] false []))), (go!"Stop", (some (go.signature.Signature [] false [])))]
 
 attribute [instance] FakeLessor.TypeAssumptions.type_repr
   FakeLessor.TypeAssumptions.underlying

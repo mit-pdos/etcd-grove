@@ -634,7 +634,15 @@ PROJECTS = [
         # Residual case: embed's read fails and bootstrap's succeeds, and that one start fails once.
         # issues/etcd-restart-before-first-save-no-voters.md (the upstream bug the fix closes).
         # No package translated here imports `embed`: no translation changes.
-        rev="94728676f83bf2f2a1415239930bb49befc3f84a",
+        # Then (lease timing S5 stage B, 2026-12-08, #90 7504639140, approved by coordinator-E) a854f5373, branch
+        # `lease-fix5/2026-12-08`: 554fc6d on `lease-fix4`'s 5735cd0eb, with 94728676f (F5, above) merged in.
+        # `revokeExpiredLease` read the lease's `Remaining()` without the lessor's lock, between `Renew`'s
+        # locked expiry check and its refresh, so it could revoke a lease `Renew` had just found live; it now
+        # asks `Lessor.Expired(id)` (new in the interface and its implementations: the lease looked up and
+        # `expired()` read under `le.mu`'s read lock). The test `TestLeaseRevokeExpiredRacesRenew`, kept out of
+        # the verified code, is on `lease-fix5-test/2026-12-08` (6ece95c, passes) and
+        # `lease-fix5-test-before/2026-12-08` (aac8328, fails). notes/lease-fix5-race.md.
+        rev="a854f537379dbafeaf683a9375548f6707d77769",
         # grpc-go v1.84.0 (etcd's go.mod) from its model, models/grpc (the same API; its transport
         # and connection management replaced: models/README.md, "The grpc model"), so that grpc's
         # specs can be proved over the model's bodies (notes/phase7-plan.md, S0)
