@@ -402,6 +402,84 @@ theorem srvLink_lendU (γ0 : ApplyNames) (γ : SrvRaft) (γw : GName) (s s' : Ap
   iunfold latePub
   iframe Hp Hc Hb Hh
 
+/-- The identity rows read only the late slot's KV names, log start and raft names: two slots agreeing on those have the
+same rows. -/
+theorem idRows_congr (γ : SrvRaft) (nm nm' : SrvLate) (eff p : Int) (hk : nm'.γk = nm.γk) (hpre : nm'.pre = nm.pre)
+    (hai : nm'.ai0 = nm.ai0) : idRows (GF := GF) γ nm' eff p = idRows γ nm eff p := by
+  unfold idRows idRow lateRN; rw [hk, hpre, hai]
+
+/-- (d6 round (B) B2, part 1) **The server publishes its late slot** (`NewServer`, `NewServerR`, before the apply thread
+starts): with the protocol invariant at the server's link, the slot's other half at `none`, the apply thread's half at `s`
+(so the invariant is at `s`, not frozen), the boot ended, the mirror's eighth at the KV model of a committed prefix `A` whose
+end is in `[s.eff, s.p]`, with the identity rows of `(s.eff, s.p]`, the late names `nm0`'s KV, log and mirror names are
+published, with fresh counter, bump, lend and unbumped names: the link goes to its live part at them, and the apply thread
+gets its lend half at `false` and the unbumped witness. -/
+theorem srvLink_publish_at (γA : ApplyNames) (Rw : TRow GF) (γ : SrvRaft) (γw : GName) (nm0 : SrvLate)
+    (s : ApplyState) (A : List EntryModel) (pd : Option (List mvcc.Change))
+    (hA : uint.Z s.eff ≤ uint.Z nm0.ai0 + A.length ∧ uint.Z nm0.ai0 + A.length ≤ uint.Z s.p) :
+    inv applyN (consInv (GF := GF) γA Rw (srvLink γ γw)) ∗
+      dghostVar γw (DFrac.own (1 : Qp).half) (none : Option SrvLate) ∗ applyThread γA s ∗ bootEnded γA ∗
+      ghostVar nm0.γs.st (1 : Qp).half.half.half (kvModel nm0.γk A, pd) ∗ srvRLogLb (lateRN γ nm0) A ∗
+      idRows γ nm0 (uint.Z s.eff) (uint.Z s.p) ⊢
+      |={⊤}=> ∃ nm : SrvLate, latePub γw nm ∗
+        ⌜nm.γs = nm0.γs ∧ nm.γk = nm0.γk ∧ nm.pre = nm0.pre ∧ nm.ai0 = nm0.ai0⌝ ∗
+        lendHalf γw false ∗ unbumpWit γw ∗ applyThread γA s := by
+  iintro ⟨#Hinv, Hw, Hst, #He, Hm, #Hlb, #Hr⟩
+  imod (mono_nat_own_alloc (GF := GF) (uint.nat s.p)) with ⟨%γp, Hc, -⟩
+  imod (token_alloc (GF := GF)) with ⟨%γb, Hb⟩
+  imod (token_alloc (GF := GF)) with ⟨%γu, Hu⟩
+  imod (ghostVar_alloc (GF := GF) false) with ⟨%γl, Hl⟩
+  ihave ⟨Hl1, Hl2⟩ := (ghostVar_split_half γl (1 : Qp) false).1 $$ Hl
+  let nm : SrvLate := ⟨nm0.γs, nm0.γk, nm0.pre, nm0.ai0, γp, γb, γl, γu⟩
+  have hR : idRows (GF := GF) γ nm (uint.Z s.eff) (uint.Z s.p) = idRows γ nm0 (uint.Z s.eff) (uint.Z s.p) :=
+    idRows_congr γ nm0 nm _ _ rfl rfl rfl
+  iinv Hinv with Hi Hclose
+  imod Hi with Hi
+  iunfold applyThread at Hst
+  icases Hst with ⟨Hst, Hcu⟩
+  icases consInv_open (Lk := srvLink γ γw) γA $$ [$Hi $Hcu] with
+    ⟨Hcu, Hci, %l, %s0, %mi, %w, Hi, Hrst, #Hir, HL⟩
+  icases Hi with (Hi | Hfz)
+  rotate_left
+  · iexfalso; iapply frozen_thread_false $$ [$Hfz $Hst]
+  iunfold consInvAt at Hi
+  icases Hi with ⟨Hk, Hs, Hrest⟩
+  icombine Hst Hs gives %Heq
+  obtain ⟨_, rfl⟩ := Heq
+  ihave Hix : ixLinkAt (GF := GF) γ nm s $$ [Hm Hc Hb]
+  · iunfold ixLinkAt
+    iexists pd, A
+    iframe Hm Hlb Hc
+    isplitr
+    · ipureintro; left; exact hA
+    isplitr
+    · rw [hR]; iexact Hr
+    iright
+    iframe Hb
+    ipureintro; exact hA.2
+  imod (srvLink_publish _ γA γ γw nm s) $$ [$Hw $HL $He $Hix $Hl1] with ⟨HL, #Hp⟩
+  imod Hclose $$ [Hci Hrst HL Hk Hs Hrest] with -
+  · inext
+    iapply consInv_close (Lk := srvLink γ γw) γA l s s mi w (Int.le_refl _) s.eff s.p ⟨rfl, rfl⟩
+    iframe Hci Hrst Hir HL
+    ileft
+    iunfold consInvAt
+    isplitl [Hk]
+    · iexact Hk
+    isplitl [Hs]
+    · iexact Hs
+    iexact Hrest
+  imodintro
+  iexists nm
+  iframe Hp
+  isplitr
+  · ipureintro; exact ⟨rfl, rfl, rfl, rfl⟩
+  isplitl [Hl2]
+  · iunfold lendHalf; iexists nm; iframe Hp Hl2
+  isplitl [Hu]
+  · iunfold unbumpWit; iexists nm; iframe Hp Hu
+  iunfold applyThread; iframe Hst Hcu
+
 end proof
 
 end EtcdGrove
