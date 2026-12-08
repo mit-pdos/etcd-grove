@@ -105,17 +105,17 @@ theorem wp_mkClient [ρ : RemoteGS] : mkClient.spec (GF := GF) :=
     EtcdGrove.dsvrabia.wp_ClientTCP_Connect
 
 /-- **The orchestrator** (`Orch(d)`), linked. -/
-theorem wp_Orch [HasExt clockExt] [ρ : RemoteGS] : Orch.spec (GF := GF) (hG := hG) :=
+theorem wp_Orch [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [ρ : RemoteGS] : Orch.spec (GF := GF) (hG := hG) :=
   Orch.wp_proof wp_WellFormed choose.wp_proof wp_Configure Model.wp_proof serveAddrs.wp_proof
     Codec.wp_proof gens.wp_proof EtcdGrove.remote.wp_Check attempt.wp_proof
 
 /-- **Client machine `c`** (`Client(d, c)`), linked. -/
-theorem wp_Client [HasExt clockExt] [ρ : RemoteGS] : Client.spec (GF := GF) (hG := hG) :=
+theorem wp_Client [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [ρ : RemoteGS] : Client.spec (GF := GF) (hG := hG) :=
   Client.wp_proof wp_WellFormed Codec.wp_proof EtcdGrove.remote.wp_ServeClient wp_waitConf
     wp_mkClient Op.wp_proof attempt.wp_proof
 
 /-- **Server machine `i`** (`Server(d, i)`), linked. -/
-theorem wp_Server [HasExt clockExt] [github_com.rs.zerolog.Hyps GF] [os.signal.NoSignals os.signal.quietSigs GF] :
+theorem wp_Server [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [github_com.rs.zerolog.Hyps GF] [os.signal.NoSignals os.signal.quietSigs GF] :
     Server.spec (GF := GF) (hG := hG) :=
   Server.wp_proof wp_WellFormed EtcdGrove.dsvrabia.wp_ServerInit EtcdGrove.dsvrabia.wp_Prologue
     EtcdGrove.dsvrabia.wp_ServerMain wp_configure netAddrs.wp_proof wp_waitConf

@@ -54,7 +54,7 @@ theorem usm_slotDec_short (γ : QNames) (i : Nat) (ids : List GoString) :
   iintro #Hinv H
   iapply (slotDec_short γ ⊤ CoPset.subseteq_top i ids) $$ Hinv H
 
-theorem wp_updateStateMachine [HasExt clockExt] (γ : QNames) (γs : GName) (cf : QConf) (pr cb bm ebm : Loc) (sendResponse : Bool)
+theorem wp_updateStateMachine [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (γ : QNames) (γs : GName) (cf : QConf) (pr cb bm ebm : Loc) (sendResponse : Bool)
     (rl : GoSlice) (slots : List Slot) (L : List (Option (List GoString))) (c : w64)
     (D : List (List GoString)) (Bm : GMap GoString Batch) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗ usmShared γ γs pr cb bm ebm ∗

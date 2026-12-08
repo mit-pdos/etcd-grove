@@ -103,7 +103,7 @@ end pure
 
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp]
-variable [HasExt clockExt]
+variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
@@ -517,7 +517,7 @@ local macro "join_ar" : tactic => `(tactic| (
 set_option linter.unusedVariables false in
 set_option maxHeartbeats 10000000 in
 /-- **`dispatch` on a KV request, the verdict at the latest state** (see the file header). -/
-theorem apply.uberApplier.dispatch.wp_kvL [HasExt clockExt]
+theorem apply.uberApplier.dispatch.wp_kvL [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     (hIs : errors.Is.spec (GF := GF) (hG := hG))
     (hASO : txn.ApplySecObserve.spec (GF := GF) (hG := hG))
     (hWER : txn.WarnOfExpensiveRequest.spec (GF := GF) (hG := hG))

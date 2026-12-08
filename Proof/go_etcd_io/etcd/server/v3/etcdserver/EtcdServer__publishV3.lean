@@ -117,7 +117,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
-theorem EtcdServer.publishV3.wp_proof [HasExt clockExt]
+theorem EtcdServer.publishV3.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     (hMID : EtcdServer.MemberID.spec (GF := GF) (hG := hG))
     (hLg : EtcdServer.Logger.spec (GF := GF) (hG := hG))
     (hRR : EtcdServer.raftRequest.spec (GF := GF) (hG := hG))

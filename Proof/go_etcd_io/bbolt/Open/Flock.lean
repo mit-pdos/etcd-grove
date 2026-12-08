@@ -64,7 +64,7 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.bbolt.Assumptions]
 
-theorem flock.wp_proof [HasExt clockExt] [syscall.Assumptions]
+theorem flock.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [syscall.Assumptions]
     (hFd : os.File.Fd.spec (GF := GF) (hG := hG))
     (hFlock : syscall.Flock.spec (GF := GF) (hG := hG))
     (hNow : time.Now.spec (GF := GF) (hG := hG))

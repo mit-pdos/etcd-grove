@@ -252,7 +252,7 @@ theorem hraftnet.rpctransport.Conn.wp_get : _root_.Perennial.github_com.hashicor
 theorem hraftnet.rpctransport.Conn.wp_drop : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.rpctransport.Conn.drop.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.rpctransport.Conn.drop.wp_proof _root_.Perennial.sync.Mutex.wp_Lock _root_.Perennial.sync.Mutex.wp_Unlock _root_.Perennial.net.rpc.Client.Close.wp
 
-theorem hraftnet.rpctransport.Conn.wp_Call [HasExt clockExt] : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.rpctransport.Conn.Call.spec (GF := GF) (hG := hG) :=
+theorem hraftnet.rpctransport.Conn.wp_Call [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.rpctransport.Conn.Call.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.rpctransport.Conn.Call.wp_proof hraftnet.rpctransport.Conn.wp_get hraftnet.rpctransport.Conn.wp_drop _root_.Perennial.net.rpc.Client.Go.wp _root_.Perennial.time.wp_After
 
 end link
@@ -265,10 +265,10 @@ variable [sem : go.Semantics]
 variable [package_sem : github_com.hashicorp.raft.examples.hraftnet.Assumptions]
 variable [π : NetProtoGS] [rsem : github_com.hashicorp.raft.Assumptions]
 
-theorem hraftnet.wp_adminTarget [HasExt clockExt] : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.adminTarget.spec (GF := GF) (hG := hG) :=
+theorem hraftnet.wp_adminTarget [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.adminTarget.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.adminTarget.wp_proof hraftnet.wp_rnd hraftnet.wp_serverID hraftnet.wp_apiTimeout hraftnet.rpctransport.Conn.wp_Call
 
-theorem hraftnet.wp_AdminTarget [HasExt clockExt] : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.AdminTarget.spec (GF := GF) (hG := hG) :=
+theorem hraftnet.wp_AdminTarget [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.AdminTarget.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.AdminTarget.wp_proof hraftnet.wp_adminTarget
 
 end link
@@ -317,7 +317,7 @@ variable [hRB : ReceiptBoundLe GF (2 ^ 62)]
 variable [rpcsem : github_com.hashicorp.raft.examples.hraftnet.rpctransport.Assumptions]
 variable [net.rpc.Assumptions] [net.Assumptions]
 
-theorem hraftnet.Sys.wp_try [HasExt clockExt] : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Sys.try.spec (GF := GF) (hG := hG) :=
+theorem hraftnet.Sys.wp_try [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Sys.try.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Sys.try.wp_proof hraftnet.rpctransport.Conn.wp_Call hraftnet.wp_apiTimeout
 
 end link
@@ -348,7 +348,7 @@ variable [hRB : ReceiptBoundLe GF (2 ^ 62)]
 variable [rpcsem : github_com.hashicorp.raft.examples.hraftnet.rpctransport.Assumptions]
 variable [net.rpc.Assumptions] [net.Assumptions]
 
-theorem hraftnet.Sys.wp_op [HasExt clockExt] : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Sys.op.spec (GF := GF) (hG := hG) :=
+theorem hraftnet.Sys.wp_op [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Sys.op.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Sys.op.wp_proof hraftnet.Sys.wp_try hraftnet.wp_command
 
 end link
@@ -430,7 +430,7 @@ variable [net.rpc.Assumptions] [net.Assumptions]
 variable [rmsem : github_com.mit_pdos.etcd_grove.examples.lib.remote.Assumptions]
 variable [NaInvG GF]
 
-theorem hraftnet.wp_client [HasExt clockExt] : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.client.spec (GF := GF) (hG := hG) :=
+theorem hraftnet.wp_client [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.client.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.client.wp_proof hraftnet.Sys.wp_op hraftnet.wp_serverConns hraftnet.wp_attempt hraftnet.wp_rnd hraftnet.wp_Register hraftnet.wp_Codec _root_.Perennial.EtcdGrove.remote.wp_ServeClient
 
 end link
@@ -445,7 +445,7 @@ variable [π : Net.NetProtoGS] [ρ : RemoteGS] [rsem : github_com.hashicorp.raft
 variable [hRB : ReceiptBoundLe GF (2 ^ 62)]
 variable [NaInvG GF]
 
-theorem hraftnet.wp_Client [HasExt clockExt] : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Client.spec (GF := GF) (hG := hG) :=
+theorem hraftnet.wp_Client [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Client.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Client.wp_proof hraftnet.wp_WellFormed hraftnet.wp_client
 
 end link
@@ -527,7 +527,7 @@ variable [π : NetProtoGS] [rsem : github_com.hashicorp.raft.Assumptions]
 theorem hraftnet.wp_adminMethods : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.adminMethods.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.adminMethods.wp_proof
 
-theorem hraftnet.wp_admin [HasExt clockExt] : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.admin.spec (GF := GF) (hG := hG) :=
+theorem hraftnet.wp_admin [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.admin.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.admin.wp_proof hraftnet.wp_serverConns hraftnet.wp_adminMethods hraftnet.wp_rnd hraftnet.wp_adminTarget hraftnet.wp_serverID hraftnet.wp_serverAddr hraftnet.wp_apiTimeout hraftnet.rpctransport.Conn.wp_Call
 
 theorem hraftnet.wp_chooseOps : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.chooseOps.spec (GF := GF) (hG := hG) :=
@@ -557,7 +557,7 @@ variable [π : NetProtoGS] [rsem : github_com.hashicorp.raft.Assumptions]
 variable [ρ : RemoteGS]
 variable [NaInvG GF]
 
-theorem hraftnet.wp_remoteCheck [HasExt clockExt] : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.remoteCheck.spec (GF := GF) (hG := hG) :=
+theorem hraftnet.wp_remoteCheck [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.remoteCheck.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.remoteCheck.wp_proof _root_.Perennial.EtcdGrove.remote.wp_Check hraftnet.wp_Model hraftnet.wp_Codec hraftnet.wp_newGen hraftnet.wp_attempt
 
 end link
@@ -572,7 +572,7 @@ variable [π : NetProtoGS] [rsem : github_com.hashicorp.raft.Assumptions]
 variable [ρ : RemoteGS] [hRB : ReceiptBoundLe GF (2 ^ 62)]
 variable [NaInvG GF]
 
-theorem hraftnet.wp_Orch [HasExt clockExt] : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Orch.spec (GF := GF) (hG := hG) :=
+theorem hraftnet.wp_Orch [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Orch.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Orch.wp_proof hraftnet.wp_WellFormed hraftnet.wp_chooseN0 hraftnet.wp_configure hraftnet.wp_Register hraftnet.wp_admin hraftnet.wp_chooseOps hraftnet.wp_remoteCheck
 
 end link
@@ -602,7 +602,7 @@ variable [π : NetProtoGS] [rsem : github_com.hashicorp.raft.Assumptions]
 variable [ρ : github_com.mit_pdos.etcd_grove.examples.lib.remote.RemoteGS]
 variable [NaInvG GF]
 
-theorem hraftnet.wp_RemoteCheck [HasExt clockExt] : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.RemoteCheck.spec (GF := GF) (hG := hG) :=
+theorem hraftnet.wp_RemoteCheck [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.RemoteCheck.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.RemoteCheck.wp_proof hraftnet.wp_remoteCheck
 
 end link
@@ -720,7 +720,7 @@ theorem hraftnet.rpctransport.Transport.wp_DecodePeer : _root_.Perennial.github_
 theorem hraftnet.rpctransport.Transport.wp_SetHeartbeatHandler : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.rpctransport.Transport.SetHeartbeatHandler.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.rpctransport.Transport.SetHeartbeatHandler.wp_proof _root_.Perennial.sync.Mutex.wp_Lock _root_.Perennial.sync.Mutex.wp_Unlock
 
-theorem hraftnet.rpctransport.Transport.wp_send [HasExt clockExt] : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.rpctransport.Transport.send.spec (GF := GF) (hG := hG) :=
+theorem hraftnet.rpctransport.Transport.wp_send [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.rpctransport.Transport.send.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.rpctransport.Transport.send.wp_proof hraftnet.rpctransport.Conn.wp_Call
 
 end link
@@ -766,7 +766,7 @@ variable [sem : go.Semantics]
 variable [package_sem : github_com.hashicorp.raft.examples.hraftnet.rpctransport.Assumptions]
 variable [π : Net.NetProtoGS] [net.rpc.Assumptions] [net.Assumptions]
 
-theorem hraftnet.rpctransport.Transport.wp_AppendEntries [HasExt clockExt] : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.rpctransport.Transport.AppendEntries.spec (GF := GF) (hG := hG) :=
+theorem hraftnet.rpctransport.Transport.wp_AppendEntries [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.rpctransport.Transport.AppendEntries.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.rpctransport.Transport.AppendEntries.wp_proof hraftnet.rpctransport.Transport.wp_send hraftnet.rpctransport.wp_toAppendReq hraftnet.rpctransport.wp_fromAppendResp hraftnet.rpctransport.wp_AppendReqBound
 
 theorem hraftnet.rpctransport.appendFuture.wp_Request : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.rpctransport.appendFuture.Request.spec (GF := GF) (hG := hG) :=
@@ -778,21 +778,21 @@ theorem hraftnet.rpctransport.appendFuture.wp_Response : _root_.Perennial.github
 theorem hraftnet.rpctransport.appendFuture.wp_Start : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.rpctransport.appendFuture.Start.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.rpctransport.appendFuture.Start.wp_proof
 
-theorem hraftnet.rpctransport.pipeline.wp_run [HasExt clockExt] : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.rpctransport.pipeline.run.spec (GF := GF) (hG := hG) :=
+theorem hraftnet.rpctransport.pipeline.wp_run [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.rpctransport.pipeline.run.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.rpctransport.pipeline.run.wp_proof hraftnet.rpctransport.Transport.wp_AppendEntries hraftnet.rpctransport.appendFuture.wp_Request hraftnet.rpctransport.appendFuture.wp_Response hraftnet.rpctransport.appendFuture.wp_Start
 
 end link
 
 section link
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt]
-variable [HasExt clockExt]
+variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : github_com.hashicorp.raft.examples.hraftnet.rpctransport.Assumptions]
 variable [π : Net.NetProtoGS] [net.rpc.Assumptions] [net.Assumptions]
 
-theorem hraftnet.rpctransport.pipeline.wp_AppendEntries [HasExt clockExt] : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.rpctransport.pipeline.AppendEntries.spec (GF := GF) (hG := hG) :=
+theorem hraftnet.rpctransport.pipeline.wp_AppendEntries [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.rpctransport.pipeline.AppendEntries.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.rpctransport.pipeline.AppendEntries.wp_proof _root_.Perennial.sync.Mutex.wp_Lock _root_.Perennial.sync.Mutex.wp_Unlock _root_.Perennial.time.wp_Now
 
 end link
@@ -811,7 +811,7 @@ theorem hraftnet.rpctransport.pipeline.wp_Consumer : _root_.Perennial.github_com
 theorem hraftnet.rpctransport.pipeline.wp_Close : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.rpctransport.pipeline.Close.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.rpctransport.pipeline.Close.wp_proof _root_.Perennial.sync.Mutex.wp_Lock _root_.Perennial.sync.Mutex.wp_Unlock
 
-theorem hraftnet.rpctransport.Transport.wp_AppendEntriesPipeline [HasExt clockExt] : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.rpctransport.Transport.AppendEntriesPipeline.spec (GF := GF) (hG := hG) :=
+theorem hraftnet.rpctransport.Transport.wp_AppendEntriesPipeline [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.rpctransport.Transport.AppendEntriesPipeline.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.rpctransport.Transport.AppendEntriesPipeline.wp_proof hraftnet.rpctransport.pipeline.wp_run hraftnet.rpctransport.pipeline.wp_AppendEntries hraftnet.rpctransport.pipeline.wp_Consumer hraftnet.rpctransport.pipeline.wp_Close
 
 end link
@@ -842,7 +842,7 @@ variable [sem : go.Semantics]
 variable [package_sem : github_com.hashicorp.raft.examples.hraftnet.rpctransport.Assumptions]
 variable [π : Net.NetProtoGS] [net.rpc.Assumptions] [net.Assumptions]
 
-theorem hraftnet.rpctransport.Transport.wp_RequestVote [HasExt clockExt] : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.rpctransport.Transport.RequestVote.spec (GF := GF) (hG := hG) :=
+theorem hraftnet.rpctransport.Transport.wp_RequestVote [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.rpctransport.Transport.RequestVote.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.rpctransport.Transport.RequestVote.wp_proof hraftnet.rpctransport.Transport.wp_send hraftnet.rpctransport.wp_toVoteReq hraftnet.rpctransport.wp_fromVoteResp hraftnet.rpctransport.wp_VoteReqBound
 
 end link
@@ -873,7 +873,7 @@ variable [sem : go.Semantics]
 variable [package_sem : github_com.hashicorp.raft.examples.hraftnet.rpctransport.Assumptions]
 variable [π : Net.NetProtoGS] [net.rpc.Assumptions] [net.Assumptions]
 
-theorem hraftnet.rpctransport.Transport.wp_RequestPreVote [HasExt clockExt] : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.rpctransport.Transport.RequestPreVote.spec (GF := GF) (hG := hG) :=
+theorem hraftnet.rpctransport.Transport.wp_RequestPreVote [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.rpctransport.Transport.RequestPreVote.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.rpctransport.Transport.RequestPreVote.wp_proof hraftnet.rpctransport.Transport.wp_send hraftnet.rpctransport.wp_toPreVoteReq hraftnet.rpctransport.wp_fromPreVoteResp hraftnet.rpctransport.wp_PreVoteReqBound
 
 end link
@@ -904,7 +904,7 @@ variable [sem : go.Semantics]
 variable [package_sem : github_com.hashicorp.raft.examples.hraftnet.rpctransport.Assumptions]
 variable [π : Net.NetProtoGS] [net.rpc.Assumptions] [net.Assumptions]
 
-theorem hraftnet.rpctransport.Transport.wp_InstallSnapshot [HasExt clockExt] : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.rpctransport.Transport.InstallSnapshot.spec (GF := GF) (hG := hG) :=
+theorem hraftnet.rpctransport.Transport.wp_InstallSnapshot [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.rpctransport.Transport.InstallSnapshot.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.rpctransport.Transport.InstallSnapshot.wp_proof hraftnet.rpctransport.Transport.wp_send hraftnet.rpctransport.wp_toSnapReq hraftnet.rpctransport.wp_fromSnapResp hraftnet.rpctransport.wp_SnapReqBound _root_.Perennial.EtcdGrove.snapstore.wp_ReadAll
 
 end link
@@ -929,7 +929,7 @@ variable [sem : go.Semantics]
 variable [package_sem : github_com.hashicorp.raft.examples.hraftnet.rpctransport.Assumptions]
 variable [π : Net.NetProtoGS] [net.rpc.Assumptions] [net.Assumptions]
 
-theorem hraftnet.rpctransport.Transport.wp_TimeoutNow [HasExt clockExt] : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.rpctransport.Transport.TimeoutNow.spec (GF := GF) (hG := hG) :=
+theorem hraftnet.rpctransport.Transport.wp_TimeoutNow [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.rpctransport.Transport.TimeoutNow.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.rpctransport.Transport.TimeoutNow.wp_proof hraftnet.rpctransport.Transport.wp_send hraftnet.rpctransport.wp_toHeader hraftnet.rpctransport.wp_fromHeader hraftnet.rpctransport.wp_TimeoutReqBound
 
 end link
@@ -1062,34 +1062,34 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : github_com.hashicorp.raft.examples.hraftnet.service.Assumptions]
 
-theorem hraftnet.service.wp_waitFuture [HasExt clockExt] : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.service.waitFuture.spec (GF := GF) (hG := hG) :=
+theorem hraftnet.service.wp_waitFuture [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.service.waitFuture.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.service.waitFuture.wp_proof _root_.Perennial.time.wp_After
 
-theorem hraftnet.service.API.wp_Apply [HasExt clockExt] : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.service.API.Apply.spec (GF := GF) (hG := hG) :=
+theorem hraftnet.service.API.wp_Apply [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.service.API.Apply.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.service.API.Apply.wp_proof _root_.Perennial.EtcdGrove.raft.Raft.wp_Apply hraftnet.service.wp_waitFuture _root_.Perennial.EtcdGrove.raft.deferError.wp_Error _root_.Perennial.EtcdGrove.raft.errorFuture.wp_Error _root_.Perennial.EtcdGrove.raft.logFuture.wp_Response
 
-theorem hraftnet.service.API.wp_done [HasExt clockExt] : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.service.API.done.spec (GF := GF) (hG := hG) :=
+theorem hraftnet.service.API.wp_done [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.service.API.done.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.service.API.done.wp_proof hraftnet.service.wp_waitFuture _root_.Perennial.EtcdGrove.raft.deferError.wp_Error _root_.Perennial.EtcdGrove.raft.errorFuture.wp_Error
 
-theorem hraftnet.service.API.wp_AddVoter [HasExt clockExt] : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.service.API.AddVoter.spec (GF := GF) (hG := hG) :=
+theorem hraftnet.service.API.wp_AddVoter [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.service.API.AddVoter.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.service.API.AddVoter.wp_proof _root_.Perennial.EtcdGrove.raft.Raft.wp_AddVoter hraftnet.service.API.wp_done
 
-theorem hraftnet.service.API.wp_AddNonvoter [HasExt clockExt] : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.service.API.AddNonvoter.spec (GF := GF) (hG := hG) :=
+theorem hraftnet.service.API.wp_AddNonvoter [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.service.API.AddNonvoter.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.service.API.AddNonvoter.wp_proof _root_.Perennial.EtcdGrove.raft.Raft.wp_AddNonvoter hraftnet.service.API.wp_done
 
-theorem hraftnet.service.API.wp_DemoteVoter [HasExt clockExt] : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.service.API.DemoteVoter.spec (GF := GF) (hG := hG) :=
+theorem hraftnet.service.API.wp_DemoteVoter [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.service.API.DemoteVoter.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.service.API.DemoteVoter.wp_proof _root_.Perennial.EtcdGrove.raft.Raft.wp_DemoteVoter hraftnet.service.API.wp_done
 
-theorem hraftnet.service.API.wp_RemoveServer [HasExt clockExt] : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.service.API.RemoveServer.spec (GF := GF) (hG := hG) :=
+theorem hraftnet.service.API.wp_RemoveServer [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.service.API.RemoveServer.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.service.API.RemoveServer.wp_proof _root_.Perennial.EtcdGrove.raft.Raft.wp_RemoveServer hraftnet.service.API.wp_done
 
-theorem hraftnet.service.API.wp_LeadershipTransfer [HasExt clockExt] : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.service.API.LeadershipTransfer.spec (GF := GF) (hG := hG) :=
+theorem hraftnet.service.API.wp_LeadershipTransfer [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.service.API.LeadershipTransfer.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.service.API.LeadershipTransfer.wp_proof _root_.Perennial.EtcdGrove.raft.Raft.wp_LeadershipTransfer _root_.Perennial.EtcdGrove.raft.Raft.wp_LeadershipTransferToServer hraftnet.service.API.wp_done
 
-theorem hraftnet.service.API.wp_Snapshot [HasExt clockExt] : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.service.API.Snapshot.spec (GF := GF) (hG := hG) :=
+theorem hraftnet.service.API.wp_Snapshot [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.service.API.Snapshot.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.service.API.Snapshot.wp_proof _root_.Perennial.EtcdGrove.raft.Raft.wp_Snapshot hraftnet.service.API.wp_done
 
-theorem hraftnet.service.API.wp_Status [HasExt clockExt] : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.service.API.Status.spec (GF := GF) (hG := hG) :=
+theorem hraftnet.service.API.wp_Status [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.service.API.Status.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.service.API.Status.wp_proof _root_.Perennial.EtcdGrove.raft.Raft.wp_State _root_.Perennial.EtcdGrove.raft.Raft.wp_LeaderWithID _root_.Perennial.EtcdGrove.raft.Raft.wp_GetConfiguration hraftnet.service.wp_waitFuture _root_.Perennial.EtcdGrove.raft.deferError.wp_Error _root_.Perennial.EtcdGrove.raft.configurationsFuture.wp_Configuration
 
 theorem hraftnet.service.Store.wp_read : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.service.Store.read.spec (GF := GF) (hG := hG) :=
@@ -1105,7 +1105,7 @@ variable [sem : go.Semantics]
 variable [package_sem : github_com.hashicorp.raft.examples.hraftnet.service.Assumptions]
 variable [hRB : ReceiptBoundLe GF (2 ^ 62)]
 
-theorem hraftnet.service.API.wp_Read [HasExt clockExt] : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.service.API.Read.spec (GF := GF) (hG := hG) :=
+theorem hraftnet.service.API.wp_Read [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.service.API.Read.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.service.API.Read.wp_proof _root_.Perennial.EtcdGrove.raft.Raft.wp_Barrier _root_.Perennial.EtcdGrove.raft.Raft.wp_VerifyLeader _root_.Perennial.EtcdGrove.raft.Raft.wp_CurrentTerm hraftnet.service.wp_waitFuture _root_.Perennial.EtcdGrove.raft.deferError.wp_Error _root_.Perennial.EtcdGrove.raft.errorFuture.wp_Error hraftnet.service.Store.wp_read _root_.Perennial.sync.Mutex.wp_Lock _root_.Perennial.sync.Mutex.wp_Unlock
 
 end link
@@ -1122,10 +1122,10 @@ variable [net.rpc.Assumptions] [rpcpkg : github_com.hashicorp.raft.examples.hraf
 variable [hRB : ReceiptBoundLe GF (2 ^ 62)]
 variable [htb : ThreadBoundLe GF (2 ^ 28)]
 
-theorem hraftnet.wp_server [HasExt clockExt] : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.server.spec (GF := GF) (hG := hG) :=
+theorem hraftnet.wp_server [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.server.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.server.wp_proof hraftnet.wp_awaitConf hraftnet.wp_Register hraftnet.wp_raftConfig _root_.Perennial.EtcdGrove.raft.wp_ValidateConfig _root_.Perennial.EtcdGrove.raft.wp_NewInmemStore _root_.Perennial.EtcdGrove.snapstore.wp_New hraftnet.wp_serverAddr hraftnet.wp_peers hraftnet.rpctransport.wp_New _root_.Perennial.net.rpc.NewServer.wp_owned _root_.Perennial.net.rpc.Server.Register.wp_fresh hraftnet.rpctransport.Transport.wp_Receiver _root_.Perennial.EtcdGrove.raft.wp_BootstrapCluster hraftnet.wp_bootConfiguration hraftnet.service.wp_NewStore _root_.Perennial.EtcdGrove.raft.wp_NewRaft hraftnet.service.wp_New hraftnet.wp_listen _root_.Perennial.net.rpc.Server.Accept.wp _root_.Perennial.EtcdGrove.raft.InmemStore.wp_GetUint64 _root_.Perennial.EtcdGrove.raft.InmemStore.wp_SetUint64 _root_.Perennial.EtcdGrove.raft.InmemStore.wp_Get _root_.Perennial.EtcdGrove.raft.InmemStore.wp_Set _root_.Perennial.EtcdGrove.raft.InmemStore.wp_LastIndex _root_.Perennial.EtcdGrove.raft.InmemStore.wp_FirstIndex _root_.Perennial.EtcdGrove.raft.InmemStore.wp_GetLog _root_.Perennial.EtcdGrove.raft.InmemStore.wp_StoreLogs _root_.Perennial.EtcdGrove.raft.InmemStore.wp_StoreLog _root_.Perennial.EtcdGrove.raft.InmemStore.wp_DeleteRange hraftnet.service.Store.wp_Apply hraftnet.service.Store.wp_Snapshot hraftnet.service.Store.wp_Restore hraftnet.service.snapshot.wp_Persist hraftnet.service.snapshot.wp_Release hraftnet.service.Store.wp_StoreConfiguration hraftnet.rpctransport.Transport.wp_Consumer hraftnet.rpctransport.Transport.wp_LocalAddr hraftnet.rpctransport.Transport.wp_EncodePeer hraftnet.rpctransport.Transport.wp_DecodePeer hraftnet.rpctransport.Transport.wp_SetHeartbeatHandler hraftnet.rpctransport.Transport.wp_AppendEntriesPipeline hraftnet.rpctransport.Transport.wp_AppendEntries hraftnet.rpctransport.Transport.wp_RequestVote hraftnet.rpctransport.Transport.wp_RequestPreVote hraftnet.rpctransport.Transport.wp_InstallSnapshot hraftnet.rpctransport.Transport.wp_TimeoutNow hraftnet.rpctransport.RaftRPC.wp_AppendEntries hraftnet.rpctransport.RaftRPC.wp_InstallSnapshot hraftnet.rpctransport.RaftRPC.wp_RequestPreVote hraftnet.rpctransport.RaftRPC.wp_RequestVote hraftnet.rpctransport.RaftRPC.wp_TimeoutNow hraftnet.service.API.wp_Apply hraftnet.service.API.wp_AddVoter hraftnet.service.API.wp_AddNonvoter hraftnet.service.API.wp_DemoteVoter hraftnet.service.API.wp_RemoveServer hraftnet.service.API.wp_LeadershipTransfer hraftnet.service.API.wp_Snapshot hraftnet.service.API.wp_Status hraftnet.service.API.wp_Read
 
-theorem hraftnet.wp_Server [HasExt clockExt] : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Server.spec (GF := GF) (hG := hG) :=
+theorem hraftnet.wp_Server [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Server.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Server.wp_proof hraftnet.wp_WellFormed hraftnet.wp_server
 
 end link
@@ -1634,10 +1634,10 @@ variable [net.rpc.Assumptions] [rpcpkg : github_com.hashicorp.raft.examples.hraf
 variable [hRB : ReceiptBoundLe GF (2 ^ 62)]
 variable [htb : ThreadBoundLe GF (2 ^ 28)]
 
-theorem hraftnet.rserver.wp_serverR [HasExt clockExt] : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.rserver.serverR.spec (GF := GF) (hG := hG) :=
+theorem hraftnet.rserver.wp_serverR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.rserver.serverR.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.rserver.serverR.wp_proof hraftnet.rserver.wp_awaitConfDurable hraftnet.wp_Register hraftnet.rserver.wp_raftConfig hraftnet.rserver.wp_rnd hraftnet.rserver.wp_readN0 hraftnet.rserver.wp_n0File _root_.Perennial.EtcdGrove.durable.github_com.mit_pdos.etcd_grove.examples.lib.durable.wp_Write _root_.Perennial.EtcdGrove.raft.wp_ValidateConfig hraftnet.rserver.wp_serverAddr hraftnet.rserver.wp_peers hraftnet.rpctransport.wp_New _root_.Perennial.net.rpc.NewServer.wp_owned _root_.Perennial.net.rpc.Server.Register.wp_fresh hraftnet.rpctransport.Transport.wp_Receiver hraftnet.disk.wp_Open hraftnet.disk.wp_OpenSnaps hraftnet.disk.wp_Fresh hraftnet.disk.wp_FreshSnaps _root_.Perennial.EtcdGrove.raft.wp_BootstrapCluster hraftnet.rserver.wp_bootConfiguration hraftnet.service.wp_NewStore _root_.Perennial.EtcdGrove.raft.wp_NewRaft hraftnet.service.wp_New hraftnet.rserver.wp_listen _root_.Perennial.net.rpc.Server.Accept.wp hraftnet.disk.Disk.wp_LastIndex hraftnet.disk.Disk.wp_FirstIndex hraftnet.disk.Disk.wp_GetLog hraftnet.disk.Disk.wp_StoreLogs hraftnet.disk.Disk.wp_StoreLog hraftnet.disk.Disk.wp_DeleteRange hraftnet.disk.Disk.wp_StageCommitIndex hraftnet.disk.Disk.wp_GetCommitIndex hraftnet.disk.Disk.wp_GetUint64 hraftnet.disk.Disk.wp_SetUint64 hraftnet.disk.Disk.wp_Get hraftnet.disk.Disk.wp_Set hraftnet.disk.Snaps.wp_Create hraftnet.disk.Snaps.wp_List hraftnet.disk.Snaps.wp_Open hraftnet.disk.Sink.wp_Write hraftnet.disk.Sink.wp_Close hraftnet.disk.Sink.wp_Cancel hraftnet.disk.Sink.wp_ID hraftnet.service.Store.wp_Apply hraftnet.service.Store.wp_Snapshot hraftnet.service.Store.wp_Restore hraftnet.service.snapshot.wp_Persist hraftnet.service.snapshot.wp_Release hraftnet.service.Store.wp_StoreConfiguration hraftnet.rpctransport.Transport.wp_Consumer hraftnet.rpctransport.Transport.wp_LocalAddr hraftnet.rpctransport.Transport.wp_EncodePeer hraftnet.rpctransport.Transport.wp_DecodePeer hraftnet.rpctransport.Transport.wp_SetHeartbeatHandler hraftnet.rpctransport.Transport.wp_AppendEntriesPipeline hraftnet.rpctransport.Transport.wp_AppendEntries hraftnet.rpctransport.Transport.wp_RequestVote hraftnet.rpctransport.Transport.wp_RequestPreVote hraftnet.rpctransport.Transport.wp_InstallSnapshot hraftnet.rpctransport.Transport.wp_TimeoutNow hraftnet.rpctransport.RaftRPC.wp_AppendEntries hraftnet.rpctransport.RaftRPC.wp_InstallSnapshot hraftnet.rpctransport.RaftRPC.wp_RequestPreVote hraftnet.rpctransport.RaftRPC.wp_RequestVote hraftnet.rpctransport.RaftRPC.wp_TimeoutNow hraftnet.service.API.wp_Apply hraftnet.service.API.wp_AddVoter hraftnet.service.API.wp_AddNonvoter hraftnet.service.API.wp_DemoteVoter hraftnet.service.API.wp_RemoveServer hraftnet.service.API.wp_LeadershipTransfer hraftnet.service.API.wp_Snapshot hraftnet.service.API.wp_Status hraftnet.service.API.wp_Read
 
-theorem hraftnet.rserver.wp_ServerR [HasExt clockExt] : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.rserver.ServerR.spec (GF := GF) (hG := hG) :=
+theorem hraftnet.rserver.wp_ServerR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.rserver.ServerR.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.rserver.ServerR.wp_proof hraftnet.wp_WellFormed hraftnet.rserver.wp_serverR
 
 end link

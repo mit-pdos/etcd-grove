@@ -65,7 +65,7 @@ variable [dist_client_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.cl
 theorem wp_AwaitAccept : etcd_dist_client.AwaitAccept.spec (GF := GF) (hG := hG) :=
   etcd_dist_client.AwaitAccept.wp_proof net.DialTimeout.wp_proof net.Conn.Close.wp_proof time.Sleep.wp_proof
 
-theorem wp_RunStore [HasExt clockExt] [HasExt reflectExt] :
+theorem wp_RunStore [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     RunStore.spec (GF := GF) (hG := hG) :=
   RunStore.wp_proof (k8s_etcd3.SetFeatures.wp_proof k8s_etcd3.wp_noStreaming k8s_etcd3.wp_watchList)
     k8s_etcd3.zap.wp_NewNop etcdstart.wp_NewClients client.v3.Client.wp_Close k8s_etcd3.wp_SeedShared wp_AwaitAccept

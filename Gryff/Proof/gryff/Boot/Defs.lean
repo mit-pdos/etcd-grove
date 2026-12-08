@@ -256,7 +256,7 @@ theorem wp_http_own (hT : threadBound GF ≤ 2 ^ 30) (S0 S : List GoString)
 open Perennial.gryff in
 /-- net/rpc's first initialization (`net.rpc.wp_init_first`, given `NewServer`'s spec with an owned
 registry) in a table `gEx S0 g` with `S0 = net/rpc :: S`. -/
-theorem wp_rpc_own [HasExt clockExt] [HasExt reflectExt] (wp_NewServer : net.rpc.NewServer.spec_owned (GF := GF) (hG := hG)) (S0 S : List GoString) (hS : S0 = pkg_id.net.rpc :: S) (g : GoString → IProp GF)
+theorem wp_rpc_own [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (wp_NewServer : net.rpc.NewServer.spec_owned (GF := GF) (hG := hG)) (S0 S : List GoString) (hS : S0 = pkg_id.net.rpc :: S) (g : GoString → IProp GF)
     (hwf : GetIsPkgInitProp pkg_id.net.rpc (gEx S g)) :
     {{ ownInitializing (gEx S0 g) }} (App (Val net.rpc.initialize') (Val #()))
     {{ RET #(); ownInitializing (gEx S g) ∗ isPkgInit (PROP := IProp GF) pkg_id.net.rpc ∗

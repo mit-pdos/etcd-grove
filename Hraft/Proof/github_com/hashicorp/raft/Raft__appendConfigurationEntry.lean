@@ -34,7 +34,7 @@ variable [hRB : ReceiptBoundLe GF (2 ^ 62)]
 
 open github_com.hashicorp.raft github_com.hashicorp.raft.gprot github_com.hashicorp.raft.proto
 
-theorem github_com.hashicorp.raft.Raft.appendConfigurationEntry.wp_proof [HasExt clockExt]
+theorem github_com.hashicorp.raft.Raft.appendConfigurationEntry.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     (wp_nextConfiguration : github_com.hashicorp.raft.nextConfiguration.spec (GF := GF) (hG := hG))
     (wp_EncodeConfiguration : github_com.hashicorp.raft.EncodeConfiguration.spec (GF := GF) (hG := hG))
     (wp_getCurrentTerm : github_com.hashicorp.raft.raftState.getCurrentTerm.spec (GF := GF) (hG := hG))

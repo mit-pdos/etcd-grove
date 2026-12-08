@@ -102,10 +102,10 @@ theorem leaseCache_Update : leaseCache.Update.spec (GF := GF) (hG := hG) := leas
 theorem leaseCache_Delete : leaseCache.Delete.spec (GF := GF) (hG := hG) := leaseCache.wp_Delete
 
 /-- `lc.Evict(key)` (`Spec/go_etcd_io/etcd/client/v3/leasing/leaseCache__Evict.lean`). -/
-theorem leaseCache_Evict [HasExt clockExt] : leaseCache.Evict.spec (GF := GF) (hG := hG) := leaseCache.wp_Evict
+theorem leaseCache_Evict [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : leaseCache.Evict.spec (GF := GF) (hG := hG) := leaseCache.wp_Evict
 
 /-- `lc.EvictRange(key, end)` (`Spec/go_etcd_io/etcd/client/v3/leasing/leaseCache__EvictRange.lean`). -/
-theorem leaseCache_EvictRange [HasExt clockExt] : leaseCache.EvictRange.spec (GF := GF) (hG := hG) :=
+theorem leaseCache_EvictRange [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : leaseCache.EvictRange.spec (GF := GF) (hG := hG) :=
   leaseCache.wp_EvictRange
 
 /-- `lc.Lock(key)` (`Spec/go_etcd_io/etcd/client/v3/leasing/leaseCache__Lock.lean`). -/
@@ -119,7 +119,7 @@ theorem leaseCache_LockWriteOps : leaseCache.LockWriteOps.spec (GF := GF) (hG :=
 theorem leaseCache_Rev : leaseCache.Rev.spec (GF := GF) (hG := hG) := leaseCache.wp_Rev
 
 /-- `lc.clearOldRevokes(ctx)` (`Spec/go_etcd_io/etcd/client/v3/leasing/leaseCache__clearOldRevokes.lean`). -/
-theorem leaseCache_clearOldRevokes [HasExt clockExt] : leaseCache.clearOldRevokes.spec (GF := GF) (hG := hG) :=
+theorem leaseCache_clearOldRevokes [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : leaseCache.clearOldRevokes.spec (GF := GF) (hG := hG) :=
   leaseCache.wp_clearOldRevokes
 
 /-! ## Units 3 and 4: the leasing KV -/
@@ -128,35 +128,35 @@ theorem leaseCache_clearOldRevokes [HasExt clockExt] : leaseCache.clearOldRevoke
 client's answer (linearizable unless serializable), the cache's (`getCached`: an entry with its
 facts), an acquisition's (`getAcquired`: etcd's record at a revision `≥ lo`), or a failed
 acquisition's (`getNotAcquired`: etcd's answer to `OpGet(key)`, the options ignored, a finding). -/
-theorem leasing_get [HasExt clockExt] [HasExt reflectExt] : leasingKV.Get.spec (GF := GF) (hG := hG) :=
+theorem leasing_get [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : leasingKV.Get.spec (GF := GF) (hG := hG) :=
   leasingKV.wp_Get
 
 /-- **Theorem 2 and 3 for puts**: `lkv.Put(ctx, key, val, opts...)` returns an error or the put
 committed at a revision `r ≥ lo` on etcd's state at `r - 1` (`putCommitted`), with the cache's
 step (`LeaseEntry.update` of the key's entry). -/
-theorem leasing_put [HasExt clockExt] : leasingKV.Put.spec (GF := GF) (hG := hG) :=
+theorem leasing_put [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : leasingKV.Put.spec (GF := GF) (hG := hG) :=
   leasingKV.wp_Put
 
 /-- **Theorem 2 for deletes**: `lkv.Delete(ctx, key, opts...)` returns an error or the delete of
 the range committed at a revision `r ≥ lo` (`deleteCommitted`). -/
-theorem leasing_delete [HasExt clockExt] : leasingKV.Delete.spec (GF := GF) (hG := hG) :=
+theorem leasing_delete [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : leasingKV.Delete.spec (GF := GF) (hG := hG) :=
   leasingKV.wp_Delete
 
 /-- **Theorems 2 and 4 for transactions**: `txn.Commit()` returns the cache's evaluation
 (`evalResult`: `leaseEvalCmps` of the cached entries, the cached gets' answers, at the cache's
 header) or the client's answer for the user's transaction (`txnCommitResult`). -/
-theorem leasing_Txn_Commit [HasExt clockExt] : txnLeasing.Commit.spec (GF := GF) (hG := hG) :=
+theorem leasing_Txn_Commit [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : txnLeasing.Commit.spec (GF := GF) (hG := hG) :=
   txnLeasing.wp_Commit
 
 /-- `lkv.Do(ctx, op)`, by the operation's kind. -/
-theorem leasing_Do [HasExt clockExt] [HasExt reflectExt] : leasingKV.Do.spec (GF := GF) (hG := hG) :=
+theorem leasing_Do [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : leasingKV.Do.spec (GF := GF) (hG := hG) :=
   leasingKV.wp_Do
 
 /-- **Unit 5, the leasing KV's constructor**: `NewKV(cl, pfx, opts...)` returns the `KV` interface
 value of a leasing KV (`isLeasingKV`) with every reader slot of its cache, the whole "open"
 token, the close function's spec (`leasingCloseFn`) and `waitSession`'s error (`newKVResult`);
 the session monitor and `clearOldRevokes` running. -/
-theorem leasing_NewKV [HasExt clockExt] : NewKV.spec (GF := GF) (hG := hG) := wp_NewKV
+theorem leasing_NewKV [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : NewKV.spec (GF := GF) (hG := hG) := wp_NewKV
 
 /-- `lkv.Close()` (`Spec/go_etcd_io/etcd/client/v3/leasing/leasingKV__Close.lean`). -/
 theorem leasing_Close : leasingKV.Close.spec (GF := GF) (hG := hG) := leasingKV.wp_Close
@@ -167,7 +167,7 @@ theorem leasing_waitRescind : leasingKV.waitRescind.spec (GF := GF) (hG := hG) :
   leasingKV.wp_waitRescind
 
 /-- The lease monitor (`get`'s goroutine) and the session monitor (`NewKV`'s) return. -/
-theorem leasing_monitorLease [HasExt clockExt] : leasingKV.monitorLease.spec (GF := GF) (hG := hG) :=
+theorem leasing_monitorLease [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : leasingKV.monitorLease.spec (GF := GF) (hG := hG) :=
   leasingKV.wp_monitorLease
 
 theorem leasing_monitorSession : leasingKV.monitorSession.spec (GF := GF) (hG := hG) :=

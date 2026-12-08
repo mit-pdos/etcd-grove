@@ -60,7 +60,7 @@ variable [NaInvG GF]
 
 /-- **`Main(k, clients, ops, sched)` does not panic, for every schedule** (`MainLinked.lean`'s
 `etcd_txnlinfaultsN.wp_Main`). -/
-theorem txnlinfaultsN_Main [HasExt clockExt] [HasExt reflectExt] :
+theorem txnlinfaultsN_Main [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     etcd_txnlinfaultsN.Main.spec (GF := GF) (hG := hG) :=
   etcd_txnlinfaultsN.wp_Main
 

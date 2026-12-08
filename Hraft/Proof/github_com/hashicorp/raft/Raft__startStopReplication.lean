@@ -33,7 +33,7 @@ open proto gprot
 
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp]
-variable [HasExt clockExt]
+variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
@@ -128,7 +128,7 @@ variable [htb : ThreadBoundLe GF (2 ^ 28)]
 open github_com.hashicorp.raft proto gprot
 
 set_option maxHeartbeats 4000000 in
-theorem github_com.hashicorp.raft.Raft.startStopReplication.wp_proof [HasExt clockExt]
+theorem github_com.hashicorp.raft.Raft.startStopReplication.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     (wp_getLastIndex : github_com.hashicorp.raft.raftState.getLastIndex.spec (GF := GF) (hG := hG))
     (wp_getCurrentTerm : github_com.hashicorp.raft.raftState.getCurrentTerm.spec (GF := GF) (hG := hG))
     (wp_goFunc : github_com.hashicorp.raft.raftState.goFunc.spec (GF := GF) (hG := hG))

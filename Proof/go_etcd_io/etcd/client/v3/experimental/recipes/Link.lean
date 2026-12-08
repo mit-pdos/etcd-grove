@@ -318,11 +318,11 @@ theorem wp_newEphemeralKV :
     EtcdGrove.recipes.newEphemeralKV.spec (GF := GF) (hG := hG) :=
   EtcdGrove.recipes.newEphemeralKV.wp_proof concurrency.Session.wp_Client concurrency.Session.wp_Lease wp_newKV
 
-theorem wp_newUniqueEphemeralKV [HasExt clockExt] :
+theorem wp_newUniqueEphemeralKV [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.recipes.newUniqueEphemeralKV.spec (GF := GF) (hG := hG) :=
   EtcdGrove.recipes.newUniqueEphemeralKV.wp_proof wp_newEphemeralKV
 
-theorem wp_newUniqueEphemeralKey [HasExt clockExt] :
+theorem wp_newUniqueEphemeralKey [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.recipes.newUniqueEphemeralKey.spec (GF := GF) (hG := hG) :=
   EtcdGrove.recipes.newUniqueEphemeralKey.wp_proof wp_newUniqueEphemeralKV
 
@@ -334,7 +334,7 @@ theorem RemoteKV.wp_Revision :
     EtcdGrove.recipes.RemoteKV.Revision.spec (GF := GF) (hG := hG) :=
   EtcdGrove.recipes.RemoteKV.Revision.wp_proof
 
-theorem DoubleBarrier.wp_Enter [HasExt clockExt] [HasExt reflectExt] :
+theorem DoubleBarrier.wp_Enter [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.recipes.DoubleBarrier.Enter.spec (GF := GF) (hG := hG) :=
   EtcdGrove.recipes.DoubleBarrier.Enter.wp_proof concurrency.Session.wp_Client DoubleBarrier.wp_enteredClients wp_newUniqueEphemeralKey RemoteKV.wp_Delete RemoteKV.wp_Revision wp_WaitEvents
 
@@ -394,11 +394,11 @@ theorem Queue.wp_Dequeue [HasExt reflectExt] :
     EtcdGrove.recipes.Queue.Dequeue.spec (GF := GF) (hG := hG) :=
   EtcdGrove.recipes.Queue.Dequeue.wp_proof v3.wp_WithFirstRev wp_claimFirstKey wp_WaitPrefixEvents wp_deleteRevKey
 
-theorem wp_newUniqueKV [HasExt clockExt] :
+theorem wp_newUniqueKV [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.recipes.newUniqueKV.spec (GF := GF) (hG := hG) :=
   EtcdGrove.recipes.newUniqueKV.wp_proof wp_putNewKV
 
-theorem Queue.wp_Enqueue [HasExt clockExt] :
+theorem Queue.wp_Enqueue [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.recipes.Queue.Enqueue.spec (GF := GF) (hG := hG) :=
   EtcdGrove.recipes.Queue.Enqueue.wp_proof wp_newUniqueKV
 
@@ -406,11 +406,11 @@ theorem RWMutex.wp_waitOnLastRev [HasExt reflectExt] :
     EtcdGrove.recipes.RWMutex.waitOnLastRev.spec (GF := GF) (hG := hG) :=
   EtcdGrove.recipes.RWMutex.waitOnLastRev.wp_proof concurrency.Session.wp_Client v3.wp_WithLastRev RemoteKV.wp_Revision v3.wp_WithMaxModRev wp_WaitEvents
 
-theorem RWMutex.wp_Lock [HasExt clockExt] [HasExt reflectExt] :
+theorem RWMutex.wp_Lock [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.recipes.RWMutex.Lock.spec (GF := GF) (hG := hG) :=
   EtcdGrove.recipes.RWMutex.Lock.wp_proof wp_newUniqueEphemeralKey RWMutex.wp_waitOnLastRev
 
-theorem RWMutex.wp_RLock [HasExt clockExt] [HasExt reflectExt] :
+theorem RWMutex.wp_RLock [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.recipes.RWMutex.RLock.spec (GF := GF) (hG := hG) :=
   EtcdGrove.recipes.RWMutex.RLock.wp_proof wp_newUniqueEphemeralKey RWMutex.wp_waitOnLastRev
 

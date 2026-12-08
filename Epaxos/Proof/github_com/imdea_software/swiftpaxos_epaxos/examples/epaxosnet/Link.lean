@@ -146,7 +146,7 @@ theorem wp_replicaRcv (γ : EpNames) (i : Nat) : replicaRcv.spec (isReplica (GF 
 /-- `RpcHttpHyp` holds: `Net/`'s specs of the net/rpc-over-HTTP calls, from `Net/`'s proofs
 (`HandleHTTP` over net/http's `Handle`, and net/http's `Serve`: `Handle.wp` and `Serve.wp_rpc`,
 proved; `Serve` over the interim context axioms). -/
-theorem netRpcHttpHyp [HasExt clockExt] [HasExt reflectExt] : RpcHttpHyp GF :=
+theorem netRpcHttpHyp [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : RpcHttpHyp GF :=
   ⟨net.rpc.DialHTTP.wp,
     net.rpc.HandleHTTP.wp_proof
       (net.rpc.Server.HandleHTTP.wp_proof net.http.Handle.wp net.rpc.Server.ServeHTTP.wp),
@@ -159,12 +159,12 @@ theorem wp_register : register.spec (GF := GF) (hG := hG) :=
   register.wp_proof wp_registerCall net.rpc.Client.Close.wp
 
 /-- The master's machine. -/
-theorem wp_Master [HasExt clockExt] : Master.spec (GF := GF) (hG := hG) :=
+theorem wp_Master [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : Master.spec (GF := GF) (hG := hG) :=
   Master.wp_proof wp_WellFormed wp_port net.rpc.SetCodec.wp wp_nodeConfig master.wp_New
     (fun γ W => master.wp_Run wp_btlCall wp_pingCall γ W (wp_masterRcv γ))
 
 /-- Every replica's machine. -/
-theorem wp_Replica [HasExt clockExt] : Replica.spec (GF := GF) (hG := hG) :=
+theorem wp_Replica [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : Replica.spec (GF := GF) (hG := hG) :=
   Replica.wp_proof isReplica wp_WellFormed net.rpc.SetCodec.wp wp_nodeConfig host.wp_proof wp_port
     wp_RPCAddr wp_register wp_New wp_replicaRcv net.Listen.wp_proof
 
@@ -185,12 +185,12 @@ theorem wp_Op : examples.epaxosnet.Op.spec (GF := GF) (hG := hG) :=
 variable [ρ : RemoteGS]
 
 /-- Every client machine. -/
-theorem wp_Client [HasExt clockExt] : Client.spec (GF := GF) (hG := hG) :=
+theorem wp_Client [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : Client.spec (GF := GF) (hG := hG) :=
   Client.wp_proof wp_WellFormed wp_Op Codec.wp_proof time.wp_Sleep time.wp_Now time.wp_Since
     EtcdGrove.remote.wp_ServeClient
 
 /-- The orchestrator. -/
-theorem wp_Orch [HasExt clockExt] : Orch.spec (GF := GF) (hG := hG) :=
+theorem wp_Orch [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : Orch.spec (GF := GF) (hG := hG) :=
   Orch.wp_proof wp_WellFormed Model.wp_proof Codec.wp_proof
     (Gen.wp_proof github_com.goose_lang.primitive.wp_RandomUint64) EtcdGrove.remote.wp_Check
 

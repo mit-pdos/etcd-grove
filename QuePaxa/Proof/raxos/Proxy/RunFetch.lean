@@ -34,7 +34,7 @@ instance rf_batchesP_persistent (γ : QNames) (vs : List raxos.proto.client.Clie
     (bs : List Batch) : Persistent (batchesP (GF := GF) γ vs bs) := by
   unfold batchesP; infer_instance
 
-theorem wp_handleFetchResponse [HasExt clockExt] : handleFetchResponse_spec (GF := GF) (hG := hG) := by
+theorem wp_handleFetchResponse [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : handleFetchResponse_spec (GF := GF) (hG := hG) := by
   intro γ cf k pr γq m
   wp_start as ⟨#Hsh, Hown, Hm⟩
   iunfold fetchRespP at Hm

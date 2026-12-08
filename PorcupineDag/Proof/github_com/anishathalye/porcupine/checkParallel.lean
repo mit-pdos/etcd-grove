@@ -49,7 +49,7 @@ def partP {σ : Type} (S : ModelSpec GF σ) (hs : List (List (Theory.Op OpV)))
 
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 4000000 in
-theorem checkParallel.wp_proof [HasExt clockExt]
+theorem checkParallel.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     (wp_checkSingle : checkSingle.spec (GF := GF) (hG := hG)) :
     checkParallel.spec (GF := GF) (hG := hG) := by
   intro σ S m c hsl sls hs css esl cp dur Hlen Hclen Hn

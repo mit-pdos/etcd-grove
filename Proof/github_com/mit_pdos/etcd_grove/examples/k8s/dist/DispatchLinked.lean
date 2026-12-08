@@ -73,21 +73,21 @@ theorem wp_WellFormedK : WellFormed.spec (GF := GF) (hG := hG) :=
     _root_.Perennial.EtcdGrove.fmt.ErrorfStrs.wp_proof
 
 /-- etcd-dist's `AwaitCluster`, linked. -/
-theorem wp_AwaitCluster [HasExt clockExt] : etcd_dist_client.AwaitCluster.spec (GF := GF) (hG := hG) :=
+theorem wp_AwaitCluster [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : etcd_dist_client.AwaitCluster.spec (GF := GF) (hG := hG) :=
   etcd_dist_client.AwaitCluster.wp_proof
     (etcd_dist_client.newClient.wp_proof zap.NewNop.wp_proof etcdstart.wp_NewClients)
     context.WithTimeoutBackground.wp_proof context.ErrAny.wp_proof client.v3.kv.wp_Get
     client.v3.Client.wp_Close time.Sleep.wp_proof
 
 /-- **An orchestrator machine's entry point, linked** (at its share `cO`). -/
-theorem wp_Orchestrator [HasExt clockExt] : Orchestrator.spec (GF := GF) (hG := hG) (cO (hG := hG)) :=
+theorem wp_Orchestrator [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : Orchestrator.spec (GF := GF) (hG := hG) (cO (hG := hG)) :=
   Orchestrator.wp_proof _
     (MainDeployment.wp_proof _ wp_WellFormedK etcd_dist.Deployment.wp_Endpoints ended.wp_proof
       (MainReady.wp_proof _ (AddrCount.wp_proof storeClients.wp_proof NodeCount.wp_proof)
         storeClients.wp_proof ended.wp_proof wp_AwaitCluster wp_RunStore wp_RunCompactor))
 
 /-- **A client machine's entry point, linked** (at its shares `sN`, `cN`). -/
-theorem wp_NodeDeployment [HasExt clockExt] : NodeDeployment.spec (GF := GF) (hG := hG) (sN (hG := hG)) (cN (hG := hG)) :=
+theorem wp_NodeDeployment [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : NodeDeployment.spec (GF := GF) (hG := hG) (sN (hG := hG)) (cN (hG := hG)) :=
   NodeDeployment.wp_proof _ _ wp_WellFormedK etcd_dist.Deployment.wp_Endpoints
     (k8s_dist.Deployment.Node.wp_proof NodeCount.wp_proof)
     (NodeMain.wp_proof _ _ NodeCount.wp_proof (AddrCount.wp_proof storeClients.wp_proof NodeCount.wp_proof)

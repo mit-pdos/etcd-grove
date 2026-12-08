@@ -433,21 +433,21 @@ theorem AntHarness.node.wp_tickB2 [StorageModel GF] [AntHarness.AntStor GF] :
     AntHarness.node.tick.specB2 (GF := GF) (hG := hG) :=
   AntHarness.node.tick.wp_proofB2 (RawNode.Tick.wp_apiProof raft.wp_tickElection raft.wp_tickHeartbeat) AntHarness.node.wp_inputB2 rawNode_wf rawNode_term_tc rawNode_raise_tc rnBudget_persistent rnBudget_spend AntHarness.view_update
 
-theorem AntHarness.Cluster.wp_runB2 [HasExt clockExt] [AntHarness.AntStor GF] :
+theorem AntHarness.Cluster.wp_runB2 [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [AntHarness.AntStor GF] :
     letI : StorageModel GF := AntHarness.antStorageModelNC
     AntHarness.Cluster.run.specB2 (GF := GF) (hG := hG) := by
   letI : StorageModel GF := AntHarness.antStorageModelNC
   exact (AntHarness.Cluster.run.wp_proofB2 _root_.Perennial.time.wp_NewTicker _root_.Perennial.time.Ticker.wp_Stop _root_.Perennial.sync.WaitGroup.wp_Done _root_.Perennial.sync.Mutex.wp_Lock _root_.Perennial.sync.Mutex.wp_Unlock AntHarness.node.wp_startB2 AntHarness.node.wp_tickB2 AntHarness.Cluster.wp_handleB2 AntHarness.view_update rawNode_vacate_holds raftState_open_rn rnTermLB_le :
       AntHarness.Cluster.run.specB2 (GF := GF) (hG := hG))
 
-theorem AntHarness.Cluster.wp_restart [HasExt clockExt] [AntHarness.AntStor GF] :
+theorem AntHarness.Cluster.wp_restart [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [AntHarness.AntStor GF] :
     letI : StorageModel GF := AntHarness.antStorageModelNC
     AntHarness.Cluster.restart.spec (GF := GF) (hG := hG) := by
   letI : StorageModel GF := AntHarness.antStorageModelNC
   exact (AntHarness.Cluster.restart.wp_proof _root_.Perennial.sync.Mutex.wp_Lock _root_.Perennial.sync.Mutex.wp_Unlock _root_.Perennial.sync.WaitGroup.wp_Add AntHarness.Cluster.wp_runB2 :
       AntHarness.Cluster.restart.spec (GF := GF) (hG := hG))
 
-theorem AntHarness.Cluster.wp_restarter [HasExt clockExt] [AntHarness.AntStor GF] :
+theorem AntHarness.Cluster.wp_restarter [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [AntHarness.AntStor GF] :
     letI : StorageModel GF := AntHarness.antStorageModelNC
     AntHarness.Cluster.restarter.spec (GF := GF) (hG := hG) := by
   letI : StorageModel GF := AntHarness.antStorageModelNC
@@ -478,11 +478,11 @@ theorem AntHarness.wp_MainScope [StorageModel GF] :
     AntHarness.MainScope.spec (GF := GF) (hG := hG) :=
   AntHarness.MainScope.wp_proof
 
-theorem AntHarness.wp_RunClusterB2 [HasExt clockExt] [StorageModel GF] :
+theorem AntHarness.wp_RunClusterB2 [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [StorageModel GF] :
     AntHarness.RunCluster.specB2 (GF := GF) (hG := hG) :=
   AntHarness.RunCluster.wp_proofB2 AntHarness.wp_Name (fun [AntHarness.AntStor GF] => letI : StorageModel GF := AntHarness.antStorageModelNC; AntHarness.Cluster.wp_runB2) (fun [AntHarness.AntStor GF] => letI : StorageModel GF := AntHarness.antStorageModelNC; AntHarness.Cluster.wp_spawnB2) (fun [AntHarness.AntStor GF] => letI : StorageModel GF := AntHarness.antStorageModelNC; AntHarness.Cluster.wp_proposerB2) (fun [AntHarness.AntStor GF] => letI : StorageModel GF := AntHarness.antStorageModelNC; AntHarness.Cluster.wp_campaignerB2) (fun [AntHarness.AntStor GF] => letI : StorageModel GF := AntHarness.antStorageModelNC; AntHarness.Cluster.wp_readerB2) (fun [AntHarness.AntStor GF] => letI : StorageModel GF := AntHarness.antStorageModelNC; AntHarness.Cluster.wp_transfererB2) (fun [AntHarness.AntStor GF] => letI : StorageModel GF := AntHarness.antStorageModelNC; AntHarness.Cluster.wp_restarter) _root_.Perennial.time.wp_Sleep _root_.Perennial.sync.WaitGroup.wp_Add _root_.Perennial.sync.WaitGroup.wp_Wait
 
-theorem AntHarness.wp_MainB2 [HasExt clockExt] [StorageModel GF] :
+theorem AntHarness.wp_MainB2 [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [StorageModel GF] :
     AntHarness.Main.specB2 (GF := GF) (hG := hG) :=
   AntHarness.Main.wp_proofB2 AntHarness.wp_DefaultConfig AntHarness.wp_MainScope AntHarness.wp_DrawMode AntHarness.wp_RunClusterB2 AntHarness.Cluster.wp_CheckConfig AntHarness.Cluster.wp_Events AntCheck.wp_Run
 

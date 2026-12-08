@@ -30,7 +30,7 @@ variable [GooseExts]
 
 section heap
 variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
-variable [HasExt clockExt]
+variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [go.Semantics]
 variable [EpCfg]
 variable [epaxos.Assumptions] [HasExt netExt] [π : NetProtoGS]
@@ -50,7 +50,7 @@ structure ARWf (i : Nat) (σ : RState) (ord : List w32) (m : AcceptReply) (w : I
 
 set_option maxHeartbeats 4000000 in
 /-- **`handleAcceptReply(areply)`**. -/
-theorem wp_handleAcceptReply [HasExt clockExt] (hS : replica.Replica.SendMsg.spec (GF := GF))
+theorem wp_handleAcceptReply [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (hS : replica.Replica.SendMsg.spec (GF := GF))
     (γ : EpNames) (i : Nat) (r rr : Loc) (L : List GoString) (p : FwPtrs) (Rext : IProp GF)
     (ord : List w32) (σ : RState) (l : Loc) (m : AcceptReply) (w : InstRec) (lb : LbRec)
     (hw : ARWf i σ ord m w lb) :

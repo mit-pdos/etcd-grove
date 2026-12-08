@@ -68,7 +68,7 @@ theorem tc_peers_succ [GooseExts] (k : w64) (h1 : 1 ≤ sint.Z k) (h2 : sint.Z k
 
 section logger
 variable [GooseExts] [GooseSemantics] [GooseInterp]
-variable [HasExt clockExt]
+variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
@@ -416,7 +416,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.raft.tracecheck.Assumptions]
 
-theorem RunConcurrent.wp_proof [HasExt clockExt]
+theorem RunConcurrent.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     (wp_StartNode : ∀ [StorageModel GF], StartNode.tracedSpec (GF := GF))
     (wp_app : ∀ [MemStorReg GF], Cluster.app.spec (GF := GF) (hG := hG))
     (wp_TraceEvent : SyncRecorder.TraceEvent.spec (GF := GF) (hG := hG))

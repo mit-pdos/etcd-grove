@@ -50,7 +50,7 @@ variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 real `*kv` and etcd's server returns a queue whose `Enqueue` meets its spec, and whose `Dequeue`'s
 `(v, nil)` (each lent the caller's level-0 thread token, decision 1b) is an item `it` with the value `v`, taken by this call in the server's terms
 (`queueTaken`), at a revision at least the caller's `lo`, in order (`dequeueOrder`). -/
-theorem queue_vertical [HasExt clockExt] [HasExt reflectExt] (cl : Loc) (w : GoInterfaceOk) (api : Loc) (γ : client.KMNames) [client.KMWritable γ]
+theorem queue_vertical [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (cl : Loc) (w : GoInterfaceOk) (api : Loc) (γ : client.KMNames) [client.KMWritable γ]
     (kp : GoString) (hkp : kp ≠ []) (hkpl : kp.length ≤ 2 ^ 27)
     (hAs : errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3.experimental.recipes ∗

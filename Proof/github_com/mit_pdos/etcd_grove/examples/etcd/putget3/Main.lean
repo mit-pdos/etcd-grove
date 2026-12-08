@@ -116,7 +116,7 @@ theorem dir3_dirsOk (id₁ id₂ id₃ : w64) (ps : List w64) (ctxs : List (List
     · simp_all
 
 set_option maxHeartbeats 1000000 in
-theorem Main.wp_proof [HasExt clockExt] [HasExt reflectExt]
+theorem Main.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
     (wp_NewNop : zap.NewNop.spec (GF := GF) (hG := hG))
     (wp_StartMember : etcdstart.StartMember.spec (GF := GF) (hG := hG))
     (wp_Serve : etcdstart.Serve.spec (GF := GF) (hG := hG))

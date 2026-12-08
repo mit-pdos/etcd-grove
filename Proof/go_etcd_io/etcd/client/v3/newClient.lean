@@ -47,7 +47,7 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 
-theorem newClient.wp_proof [HasExt clockExt]
+theorem newClient.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     (wp_TODO : context.TODO.spec (GF := GF) (hG := hG))
     (wp_WithCancelTodo : context.WithCancelTodo.spec (GF := GF) (hG := hG))
     (wp_resolverNew : resolver.New.spec (GF := GF) (hG := hG))
