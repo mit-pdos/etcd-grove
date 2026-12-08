@@ -26661,3 +26661,10 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   no capped layer. Proposed change: when the certificate is extended to a NOSPACE-alarmed server, the model's capped step
   rejects a txn that costs (the model needs `Cost`'s value, or `chainStep`'s capped txn arm stays nondeterministic and the
   model follows the outcome). Decision: deferred to that extension (coordinator, 2026-12-08).
+
+- **2026-12-08, B2 layer C, threading (`d6-r2-wip/2026-12-08`): `applyConfChange.spec`'s applier at any channel.** Spec
+  `EtcdServer__applyConfChange.lean`: `apply.applierFor ua E apply.KChan.triv` → `apply.applierFor ua E Ch`, with a new binder
+  `(Ch : apply.KChan GF)` after `E`. Evidence: its caller `EtcdServer.apply`'s conf-change arm holds the server's applier at
+  `srvApi.srvChan γ ρ.lw` (B1's P1, the server's channel since layer C); the proof never reads the applier (`#Happ`, unused).
+  Weaker in no premise a caller must meet; mechanical threading of P1's `Ch`, as the other server texts in "Layer C steps 2-7
+  texts". Decision: threading under the B2 texts (no new content).

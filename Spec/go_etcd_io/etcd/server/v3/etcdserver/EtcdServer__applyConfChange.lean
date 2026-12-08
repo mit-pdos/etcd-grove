@@ -88,7 +88,7 @@ memory (`E.RO rs` back, `ccRest false` being the identity), and keeps `ep.confSt
 transport's peers; it takes none of the `v3` case's resources but those. -/
 abbrev EtcdServer.applyConfChange.spec : Prop :=
   ∀ (s cc ep : Loc) (m : ConfChangeM) (cs : Loc) (v3 : Bool) (ci : Loc) (ua : GoInterface)
-    (E : apply.AEnv GF) (γs : ServerRaftNames) (Pre Q Post Adv : IProp GF) (i t : w64)
+    (E : apply.AEnv GF) (Ch : apply.KChan GF) (γs : ServerRaftNames) (Pre Q Post Adv : IProp GF) (i t : w64)
     (γB : backend.BNames) (cl : Loc) (rs : apply.RestM) (d : mvcc.KBReal) (al st lp : Loc)
     (dv : Option NodeH) (ds : List LogEntry) (v : ConfigView) (k : Nat)
     (m' : Membership) (e : LogEntry)
@@ -121,7 +121,7 @@ abbrev EtcdServer.applyConfChange.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       (if v3 then iprop(
         srvLgAddr s ↦□ lg ∗ zapLoggerOk lg ∗ srvLgReader s ∗
-        srvCIAddr s ↦□ ciIface ci ∗ srvUberApplyAddr s ↦ ua ∗ apply.applierFor ua E apply.KChan.triv ∗
+        srvCIAddr s ↦□ ciIface ci ∗ srvUberApplyAddr s ↦ ua ∗ apply.applierFor ua E Ch ∗
         srvRaftNode s γs ∗ srvClusterAddr s ↦□ cl ∗ E.RO rs ∗
         membership.rcLgAddr cl ↦□ lgc ∗ zapLoggerOk lgc ∗ membership.rcCidAddr cl ↦□ cid ∗
         dvCCPre s γs dv v ds ∗
