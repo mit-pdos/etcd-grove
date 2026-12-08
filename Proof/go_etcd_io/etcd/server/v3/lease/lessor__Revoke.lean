@@ -373,10 +373,12 @@ theorem lease.lessor.Revoke.wp_proof
       imod lessor_live_revoke _ lp L (C4.delete id) id $$ [$Ha $Hg $Hfr] with ⟨Ha, Hg, Hfr⟩
       iunfold lessorExtra at Hx
       icases Hx with ⟨%dc, %np, %h, %hx, %bl, Hdc, Hnp, Hnot, Hh, Hhq, Hcp, Hmeta, Hbl, Hdt, #Hstr, Htm⟩
-      icases (BigSepM.bigSepM_delete (Φ := fun i x => leaseMeta (GF := GF) i x 1) HM2l).1 $$ Hmeta
+      icases (BigSepM.bigSepM_delete (Φ := fun i x => leaseMeta (GF := GF) (mvccLeases γ) i x 1) HM2l).1 $$ Hmeta
         with ⟨Hml, Hmeta⟩
       iunfold leaseMeta at Hml
-      icases Hml with ⟨#HID, -, -, -, -, -⟩
+      icases Hml with ⟨#HID, -, -, -, ⟨%e, %oa, -, -, Hxe⟩, -⟩
+      -- (milestone 2d) the lease's record goes with it
+      imod (lessorTimeMu_delete (GF := GF) _ C4 dc id (xv e)) $$ [$Htm $Hxe] with Htm
       iunfold lessorBeOn at Hbeon
       icombine Hbl Hbeon gives %Hbb
       subst Hbb
@@ -513,8 +515,7 @@ theorem lease.lessor.Revoke.wp_proof
             with ⟨-, #H⟩
           iexact H
         isplitl [Hdc Hnp Hnot Hh Hhq Hcp Hmeta Hbl Hdt Htm]
-        · ihave Htm := lessorTimeMu_irr (GF := GF) _ C4 (C4.delete id) dc dc 1 $$ Htm
-          iunfold lessorExtra
+        · iunfold lessorExtra
           iexists dc, np, h, hx, _
           iframe; iframe Hstr
         iexists γr, _; iframe Hpr Hhl

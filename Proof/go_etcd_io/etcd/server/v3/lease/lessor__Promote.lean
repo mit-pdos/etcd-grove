@@ -88,6 +88,8 @@ theorem lease.lessor.Promote.wp_proof
   icases HR with ⟨%lm, %im, %M, %I, %rd0, %L, Hlm, HM, Him, HI, Hrdf, Ha, Hg, %HL, #Hsz, #Hls, Hx, Hhist⟩
   iunfold lessorExtra at Hx
   icases Hx with ⟨%dc, %np, %h, %hx, %bl, Hdc, Hnp, Hnot, Hh, Hhq, Hcp, Hmeta, Hbl, Hdt, #Hstr, Htm⟩
+  -- (milestone 2d) the time share at `nil` (it does not depend on `demotec` yet): the loops below name it
+  ihave Htm := lessorTimeMu_dc (GF := GF) γl M dc chan.nil 1 $$ Htm
   imod (notif_wopen lp γl np ⊤ (fun _ _ => CoPset.mem_full)) $$ [$Hnp $Hnot] with ⟨Hnp, Hnot, Hntk⟩
   (try wp_auto)
   -- (lease-fix11) the old `demotec`, if set, closed (`demote_close`), as `Demote` does: the variable
@@ -123,13 +125,14 @@ theorem lease.lessor.Promote.wp_proof
     wp_bind (App (App (Val (map.forRange _ _)) _) _)
     iapply wp_map_for_range (K := w64) (V := Loc) (fun (_keys : List w64) (_p : Int) =>
         iprop(∃ x : Loc, "l" ∷ l_ptr ↦ x ∗
-          "Hmeta" ∷ ([∗map] id ↦ l ∈ M, leaseMeta (GF := GF) id l 1) ∗
+          "Hmeta" ∷ ([∗map] id ↦ l ∈ M, leaseMeta (GF := GF) γl id l 1) ∗
+          "Htm" ∷ lessorTimeMu (GF := GF) γl M chan.nil 1 ∗
           "Hnp" ∷ lF go!"leaseExpiredNotifier" lp ↦ np ∗ "Hnot" ∷ notifierAt np 1 ∗
           "Hcp" ∷ lF go!"cp" lp ↦ func.nil ∗
           "Hh" ∷ (∃ (h' : GoSlice) (hx' : List (Loc × w64)), lF go!"leaseCheckpointHeap" lp ↦ h' ∗
             queueAt h' hx' 1))) $$ HM
     iintro %keys -
-    isplitl [l Hmeta Hnp Hnot Hcp Hh Hhq]
+    isplitl [l Hmeta Htm Hnp Hnot Hcp Hh Hhq]
     · iexists _; iframe; iexists h, hx; iframe
     isplitr
     · imodintro
@@ -137,13 +140,15 @@ theorem lease.lessor.Promote.wp_proof
       iNamed HP
       icases Hh with ⟨%h1, %hx1, Hh, Hhq⟩
       wp_auto
-      icases (BigSepM.bigSepM_lookup_acc (Φ := fun i x => leaseMeta (GF := GF) i x 1) Ho).1 $$ Hmeta
+      icases (BigSepM.bigSepM_lookup_acc (Φ := fun i x => leaseMeta (GF := GF) γl i x 1) Ho).1 $$ Hmeta
         with ⟨Hml, Hmeta⟩
       iunfold leaseMeta at Hml
-      icases Hml with ⟨#HID, ⟨%t, #Httl⟩, #Hrc, ⟨%r, Hrem⟩, ⟨%e, %oa0, Hexp, -⟩, #HexG⟩
+      icases Hml with ⟨#HID, ⟨%t, #Httl⟩, #Hrc, ⟨%r, Hrem⟩, ⟨%e, %oa0, Hexp, -, Hxe⟩, #HexG⟩
       wp_apply (hRefresh o d r t (DFrac.own 1) DFrac.discard e (fun _ _ => iprop(True))) $$
         [$Hpkg $Hrem $Httl $Hexp $HexG] as ⟨Hrem, -, %e', %ra, Hexp, #Hra, -⟩
       · iapply Clock.readAU_true
+      -- (milestone 2d) the lessor's record of the expiry follows it
+      imod (lessorTimeMu_update (GF := GF) γl _ _ k (xv e) (xv e')) $$ [$Htm $Hxe] with ⟨Htm, Hxe⟩
       (try wp_auto)
       iStructNamed «$r0»
       ipersist id
@@ -168,7 +173,7 @@ theorem lease.lessor.Promote.wp_proof
       · iexists t; iexact Httl
       isplitl [Hrem]
       · iexists r; iexact Hrem
-      iexists e', (some ra); iframe Hexp; iexact Hra
+      iexists e', (some ra); iframe Hexp Hxe; iexact Hra
     iintro HP HM
     iNamed HP
     icases Hh with ⟨%h1, %hx1, Hh, Hhq⟩
@@ -187,7 +192,7 @@ theorem lease.lessor.Promote.wp_proof
           Hmeta Hbl Hgv Hhist Htm]
       · iframe #
         inext
-        ihave Htm := lessorTimeMu_irr (GF := GF) γl M M _ c 1 $$ Htm
+        ihave Htm := lessorTimeMu_dc (GF := GF) γl M _ c 1 $$ Htm
         iunfold lessorMu
         iexists lm, im, M, I, rd0, L
         iframe
@@ -324,14 +329,16 @@ theorem lease.lessor.Promote.wp_proof
       wp_apply wp_ArbitraryInt as %x -
       (try wp_auto)
       have hM : M.lookup a.2 = some a.1 := (Hpairs' a.2 a.1).1 (List.mem_of_getElem? Ha)
-      icases (BigSepM.bigSepM_lookup_acc (Φ := fun i x => leaseMeta (GF := GF) i x 1) hM).1 $$ Hmeta
+      icases (BigSepM.bigSepM_lookup_acc (Φ := fun i x => leaseMeta (GF := GF) γl i x 1) hM).1 $$ Hmeta
         with ⟨Hml, Hmeta⟩
       iunfold leaseMeta at Hml
-      icases Hml with ⟨#HID, ⟨%t, #Httl⟩, #Hrc, ⟨%r, Hrem⟩, ⟨%e, %oa0, Hexp, -⟩, #HexG⟩
+      icases Hml with ⟨#HID, ⟨%t, #Httl⟩, #Hrc, ⟨%r, Hrem⟩, ⟨%e, %oa0, Hexp, -, Hxe⟩, #HexG⟩
       icases Hh with ⟨%h2, %hx2, Hh, Hhq⟩
       wp_apply (hRefresh a.1 _ r t (DFrac.own 1) DFrac.discard e (fun _ _ => iprop(True))) $$
         [$Hpkg $Hrem $Httl $Hexp $HexG] as ⟨Hrem, -, %e', %ra, Hexp, #Hra, -⟩
       · iapply Clock.readAU_true
+      -- (milestone 2d) the lessor's record of the expiry follows it
+      imod (lessorTimeMu_update (GF := GF) γl _ _ a.2 (xv e) (xv e')) $$ [$Htm $Hxe] with ⟨Htm, Hxe⟩
       (try wp_auto)
       iStructNamed «$r0»
       ipersist id
@@ -343,14 +350,14 @@ theorem lease.lessor.Promote.wp_proof
       wp_apply (hSched lp a.1 func.nil h2 hx2 a.2 r t (DFrac.own 1) (DFrac.own 1) DFrac.discard) $$
         [$Hpkg $Hcfg $Hcp $Hh $Hhq $HID $Hrem $Httl] as ⟨Hcp, Hh, Hrem, -⟩
       (try wp_auto)
-      ihave Hmeta := Hmeta $$ [Hrem Hexp]
+      ihave Hmeta := Hmeta $$ [Hrem Hexp Hxe]
       · iunfold leaseMeta
         iframe HID Hrc HexG
         isplitr
         · iexists t; iexact Httl
         isplitl [Hrem]
         · iexists r; iexact Hrem
-        iexists e', (some ra); iframe Hexp; iexact Hra
+        iexists e', (some ra); iframe Hexp Hxe; iexact Hra
       wp_for_post
       iframe
       iexists n + W64 1, bw, _, ex + W64 1, a.1
@@ -364,7 +371,7 @@ theorem lease.lessor.Promote.wp_proof
           Hmeta Hbl Hgv Hhist Htm]
       · iframe #
         inext
-        ihave Htm := lessorTimeMu_irr (GF := GF) γl M M _ c 1 $$ Htm
+        ihave Htm := lessorTimeMu_dc (GF := GF) γl M _ c 1 $$ Htm
         iunfold lessorMu
         iexists lm, im, M, I, rd0, L
         iframe

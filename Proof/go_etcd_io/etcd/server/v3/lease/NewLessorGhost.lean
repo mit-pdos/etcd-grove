@@ -173,7 +173,7 @@ theorem recover_locks (γl : GName) (γr : LessorRdNames) (mt : w64) (x : w64 ×
   isplitr
   · iunfold isLeaseObj; iframe HmuG Hrd HexG Hpo Hpe; ipureintro; exact Hlnn
   isplitl [Hrem Hexp]
-  · iunfold leaseMeta
+  · iunfold leaseMeta0
     iframe HID HexG
     isplitr
     · iexists _; iexact Httl

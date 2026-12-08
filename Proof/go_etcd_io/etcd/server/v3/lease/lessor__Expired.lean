@@ -83,9 +83,9 @@ theorem lease.lessor.Expired.wp_proof
     -- the lock's share of the lease's metadata, lent to `expired()`
     iunfold lessorExtra at Hx
     icases Hx with ⟨%dc, %np, %h, %hx, %b, Hdc, Hnp, Hns, Hh, Hq, Hcp, Hmetas, Hb, Hdt, Hstr⟩
-    icases (BigSepM.bigSepM_lookup_acc (Φ := fun i x => leaseMeta (GF := GF) i x _) hM).1 $$ Hmetas
+    icases (BigSepM.bigSepM_lookup_acc (Φ := fun i x => leaseMeta (GF := GF) γl i x _) hM).1 $$ Hmetas
       with ⟨Hml, Hmetas⟩
-    icases (leaseMeta_at id l _).1 $$ Hml with ⟨%e, %oa, Hml⟩
+    icases (leaseMeta_at γl id l _).1 $$ Hml with ⟨%e, %oa, Hml, Hxe⟩
     (try wp_auto)
     (try wp_if_destruct)
     all_goals (try wp_auto)
@@ -98,8 +98,8 @@ theorem lease.lessor.Expired.wp_proof
         as %ex ⟨Hml, Hloan, %Hex, Hreal⟩
       · ipureintro; exact Hbound
       (try wp_auto)
-      ihave Hml := (leaseMeta_at id l _).2 $$ [Hml]
-      · iexists e, oa; iexact Hml
+      ihave Hml := (leaseMeta_at γl id l _).2 $$ [Hml Hxe]
+      · iexists e, oa; iframe Hml Hxe
       ihave Hmetas := Hmetas $$ Hml
       wp_apply sync.RWMutex.wp_RUnlock $$ [$Hlk Hlm HM Him HI Hrdf Ha Hg Hdc Hnp Hns Hh Hq Hcp Hmetas Hb
           Hdt Hstr Hhl] as Hrd
@@ -132,8 +132,8 @@ theorem lease.lessor.Expired.wp_proof
       iframe Hτ
       ipureintro; exact Hτn
     all_goals
-      ihave Hml := (leaseMeta_at id l _).2 $$ [Hml]
-      · iexists e, oa; iexact Hml
+      ihave Hml := (leaseMeta_at γl id l _).2 $$ [Hml Hxe]
+      · iexists e, oa; iframe Hml Hxe
       ihave Hmetas := Hmetas $$ Hml
       wp_apply sync.RWMutex.wp_RUnlock $$ [$Hlk Hlm HM Him HI Hrdf Ha Hg Hdc Hnp Hns Hh Hq Hcp Hmetas Hb
           Hdt Hstr Hhl] as Hrd

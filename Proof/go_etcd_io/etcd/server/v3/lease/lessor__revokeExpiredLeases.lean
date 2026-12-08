@@ -96,7 +96,7 @@ theorem lease.lessor.revokeExpiredLeases.wp_proof
   iapply fupd_wp
   imod (notif_rclose lp γl np ⊤ (fun _ _ => CoPset.mem_full)) $$ [$Hn $Hnp2 $Hntk] with ⟨Hns, Htok⟩
   imodintro
-  icases lease.leaseMeta_ids M _ $$ Hmeta with ⟨Hmeta, #Hids⟩
+  icases lease.leaseMeta_ids _ M _ $$ Hmeta with ⟨Hmeta, #Hids⟩
   ihave Hpay := expired_slice γl GA L' M ps HL Hps.2 $$ [$Hguard $Hgr $Hls $Hids]
   (try wp_auto)
   wp_apply sync.RWMutex.wp_RUnlock $$ [$Hlk Hlm HM Him HI Hrdf Hga Hgc Hg Hnp Hns Hh Hhq Hcp Hmeta Hbl Hdt Htm

@@ -142,7 +142,7 @@ theorem lease.lessor.Renew.wp_proof
     iunfold isLeaseObj at Hlo'
     icases Hlo' with ⟨%Hnn, -⟩
     -- the lease's `revokec`, from its `leaseMeta` (persistent)
-    icases (BigSepM.bigSepM_lookup_acc (Φ := fun i x => leaseMeta (GF := GF) i x _) hM).1 $$ Hmeta
+    icases (BigSepM.bigSepM_lookup_acc (Φ := fun i x => leaseMeta (GF := GF) γl i x _) hM).1 $$ Hmeta
       with ⟨Hml, Hmeta⟩
     iunfold leaseMeta at Hml
     icases Hml with ⟨#HID, #Httl, #Hrc, Hrem, Hexp, #HexG⟩
@@ -321,7 +321,7 @@ theorem lease.lessor.Renew.wp_proof
       (try wp_auto)
       wp_if_destruct
       · -- expired under the lock: unlock, then wait for the revocation, the demotion or the stop
-        icases (BigSepM.bigSepM_lookup_acc (Φ := fun i x => leaseMeta (GF := GF) i x 1) hM').1 $$ Hmeta
+        icases (BigSepM.bigSepM_lookup_acc (Φ := fun i x => leaseMeta (GF := GF) γl i x 1) hM').1 $$ Hmeta
           with ⟨Hml, Hmeta⟩
         iunfold leaseMeta at Hml
         icases Hml with ⟨#HID2, #Httl2, #Hrc2, Hrem2, Hexp2, #HexG2⟩
@@ -398,14 +398,17 @@ theorem lease.lessor.Renew.wp_proof
           iexists enp; iframe Henp; (try (ipureintro; rfl))
         iapply BigAndL.bigAndL_nil.2
         itrivial
-      icases (BigSepM.bigSepM_lookup_acc (Φ := fun i x => leaseMeta (GF := GF) i x 1) hM').1 $$ Hmeta
+      icases (BigSepM.bigSepM_lookup_acc (Φ := fun i x => leaseMeta (GF := GF) γl i x 1) hM').1 $$ Hmeta
         with ⟨Hml, Hmeta⟩
       iunfold leaseMeta at Hml
-      icases Hml with ⟨#HID, ⟨%t, #Httl⟩, #Hrc, ⟨%r, Hrem⟩, ⟨%e, %oa0, Hexp, #Hoa0⟩, #HexG⟩
+      icases Hml with ⟨#HID, ⟨%t, #Httl⟩, #Hrc, ⟨%r, Hrem⟩, ⟨%e, %oa0, Hexp, #Hoa0, Hxe⟩, #HexG⟩
       (try wp_auto)
       wp_apply (hRefresh l' r t (DFrac.own 1) DFrac.discard e (fun _ _ => iprop(True))) $$
         [$Hpkg $Hrem $Httl $Hexp $HexG] as ⟨Hrem, -, %ne, %ra, Hexp, #Hra, -⟩
       · iapply Clock.readAU_true
+      -- (milestone 2d) the lessor's record of the expiry follows it
+      imod (lessorTimeMu_update (GF := GF) γl _ _ id (xv e)
+        (xv (if _root_.Perennial.time.Time.after ne e then ne else e))) $$ [$Htm $Hxe] with ⟨Htm, Hxe⟩
       (try wp_auto)
       iStructNamed «$r0»
       ipersist id
@@ -414,7 +417,7 @@ theorem lease.lessor.Renew.wp_proof
       wp_apply (hReg np «$r0_ptr» _ (W64 0) Mn) $$ [$Hpkg $Hnot id time index] as Hnot
       · ileft; iunfold lwtAt; iframe; iframe #
       (try wp_auto)
-      ihave Hmeta := Hmeta $$ [Hrem Hexp]
+      ihave Hmeta := Hmeta $$ [Hrem Hexp Hxe]
       · iunfold leaseMeta
         iframe HID HexG Hrc
         isplitr
@@ -423,8 +426,8 @@ theorem lease.lessor.Renew.wp_proof
         · iexists r; iexact Hrem
         -- the later of the two: the new reading's anchor, or the kept expiry's
         by_cases hlater : _root_.Perennial.time.Time.after ne e = true
-        · rw [if_pos hlater]; iexists ne, (some ra); iframe Hexp; iexact Hra
-        · rw [if_neg hlater]; iexists e, oa0; iframe Hexp; iexact Hoa0
+        · rw [if_pos hlater]; iexists ne, (some ra); iframe Hexp Hxe; iexact Hra
+        · rw [if_neg hlater]; iexists e, oa0; iframe Hexp Hxe; iexact Hoa0
       imod (notif_wclose lp γl np ⊤ (fun _ _ => CoPset.mem_full)) $$ [$Hnp $Hnot $Hntk] with ⟨Hnp, Hnot⟩
       wp_apply sync.RWMutex.wp_Unlock_guard $$ [$Hlk Hlm HM Him HI Hrdf Ha Hg Hdc Hnp Hnot Hh Hhq Hcp
           Hmeta Hbl Hdt Htm Hhist]

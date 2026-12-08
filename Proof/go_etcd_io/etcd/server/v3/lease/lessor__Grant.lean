@@ -252,7 +252,9 @@ theorem lease.lessor.Grant.wp_proof
         $$ [$Hpkg $Hcfg $Hcp $Hh $Hhq $HID $Hrem $Httl] as ⟨Hcp, ⟨%h', %hx', Hh, Hhq⟩, Hrem, -⟩
       wp_join_done
     (try wp_auto)
-    ihave Hml : leaseMeta id l 1 $$ [Hrem Hexp]
+    -- (milestone 2d) the new lease's expiry recorded
+    imod (lessorTimeMu_insert (GF := GF) γl M dc id l (xv e) hM) $$ Htm with ⟨Htm, Hxe⟩
+    ihave Hml : leaseMeta γl id l 1 $$ [Hrem Hexp Hxe]
     · iunfold leaseMeta
       iframe HID HexG
       isplitr
@@ -261,13 +263,12 @@ theorem lease.lessor.Grant.wp_proof
       · iexists rc; iframe Hrc Hrr
       isplitl [Hrem]
       · iexists _; iexact Hrem
-      iexists _, oa; iframe Hexp Hanc
-    ihave Hmeta := (BigSepM.bigSepM_insert (Φ := fun i x => leaseMeta (GF := GF) i x 1) hM).2
+      iexists _, oa; iframe Hexp Hanc Hxe
+    ihave Hmeta := (BigSepM.bigSepM_insert (Φ := fun i x => leaseMeta (GF := GF) γl i x 1) hM).2
       $$ [$Hml $Hmeta]
     ihave #Hls' := (BigSepM.bigSepM_insert (Φ := fun _ x => isLeaseObj (GF := GF) γl x) hM).2
       $$ [$Hlo $Hls]
     imod (notif_wclose lp γl np ⊤ (fun _ _ => CoPset.mem_full)) $$ [$Hnp $Hnot $Hntk] with ⟨Hnp, Hnot⟩
-    ihave Htm := lessorTimeMu_irr (GF := GF) γl M (<[id := l]> M) dc dc 1 $$ Htm
     ihave Hx : lessorExtra lp γl (<[id := l]> M) 1 $$ [Hdc Hnp Hnot Hh Hhq Hcp Hmeta Hbl Hdt Htm]
     · iunfold lessorExtra; iexists dc, np, h', hx', b; iframe; iframe Hstr
     wp_apply sync.RWMutex.wp_Unlock_guard $$ [$Hlk Hlm HM Him HI Hrdf Ha Hg Hx Hhist]

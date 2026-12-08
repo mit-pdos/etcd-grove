@@ -52,7 +52,7 @@ theorem lease.lessor.Recover.wp_proof
   ihave %Hag := leaseFrag_agree γl _ _ _ _ $$ [$Hown $Hg]
   subst Hag
   iunfold lessorExtra at Hx
-  icases Hx with ⟨%dc, %np, %h, %hx, %bl, Hdc, Hnp, Hnot, Hh, Hhq, Hcp, -, Hbl, Hdt, #Hstr, Htm⟩
+  icases Hx with ⟨%dc, %np, %h, %hx, %bl, Hdc, Hnp, Hnot, Hh, Hhq, Hcp, Hmold, Hbl, Hdt, #Hstr, Htm⟩
   imod (notif_wopen lp γl np ⊤ (fun _ _ => CoPset.mem_full)) $$ [$Hnp $Hnot] with ⟨Hnp, Hnot, Hntk⟩
   iunfold leaseClosers at Hcls
   icases Hcls with ⟨%lp', %γga, %γcl, %C, %im0, #Hp, %HC, Him0, HI0, -, -, Hcs, Hch⟩
@@ -138,7 +138,8 @@ theorem lease.lessor.Recover.wp_proof
   icases ptsto_halves_split _ _ $$ Hb with ⟨Hb, Hbl⟩
   icases ptsto_halves_split _ _ $$ Hrdw with ⟨Hrdw, Hrdf⟩
   imod (notif_wclose lp γl np ⊤ (fun _ _ => CoPset.mem_full)) $$ [$Hnp $Hnot $Hntk] with ⟨Hnp, Hnot⟩
-  ihave Htm := lessorTimeMu_irr (GF := GF) γl _ (recMap (recs.zip ls)) dc dc 1 $$ Htm
+  -- (milestone 2d) the old leases' expiry records go, the recovered leases' are made
+  imod (lessorTimeMu_recover (GF := GF) γl _ (recMap (recs.zip ls)) dc) $$ [$Htm $Hmold $Hmetas] with ⟨Htm, Hmetas⟩
   ihave Hx : lessorExtra lp γl (recMap (recs.zip ls)) 1 $$ [Hdc Hnp Hnot Hh Hhq Hcp Hmetas Hbl Hdt Htm]
   · iunfold lessorExtra; iexists dc, np, h', hx', _; iframe; iframe Hstr
   wp_apply sync.RWMutex.wp_Unlock_guard $$ [$Hlk Hlm HM' Himw HI' Hrdf Ha Hg Hx Hhist]

@@ -79,7 +79,7 @@ theorem lease.lessor.Checkpoint.wp_proof
   | some l =>
     simp only [Option.getD_some, Option.isSome_some, decide_true]
     (try wp_auto)
-    icases (BigSepM.bigSepM_lookup_acc (Φ := fun i x => leaseMeta (GF := GF) i x 1) hM).1 $$ Hmeta
+    icases (BigSepM.bigSepM_lookup_acc (Φ := fun i x => leaseMeta (GF := GF) γl i x 1) hM).1 $$ Hmeta
       with ⟨Hml, Hmeta⟩
     iunfold leaseMeta at Hml
     icases Hml with ⟨#HID, ⟨%t, #Httl⟩, #Hrc, ⟨%r, Hrem⟩, Hexp, #HexG⟩

@@ -90,9 +90,9 @@ theorem lease.sorter_byExpiry
   ipureintro; exact hp.symm.trans Hp
 
 /-- The `ID` facts of the lock's `leaseMeta`s (persistent). -/
-theorem lease.leaseMeta_ids (M : GMap w64 Loc) (q : Qp) :
-    ([∗map] id ↦ l ∈ M, leaseMeta (GF := GF) id l q) ⊢
-      ([∗map] id ↦ l ∈ M, leaseMeta id l q) ∗ [∗map] id ↦ l ∈ M, lsF go!"ID" l ↦□ id := by
+theorem lease.leaseMeta_ids (γl : GName) (M : GMap w64 Loc) (q : Qp) :
+    ([∗map] id ↦ l ∈ M, leaseMeta (GF := GF) γl id l q) ⊢
+      ([∗map] id ↦ l ∈ M, leaseMeta γl id l q) ∗ [∗map] id ↦ l ∈ M, lsF go!"ID" l ↦□ id := by
   rw [← BigSepM.bigSepM_sep_eq]
   apply BigSepM.bigSepM_mono
   intro k v _

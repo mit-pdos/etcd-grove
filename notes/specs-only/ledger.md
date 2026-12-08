@@ -25,6 +25,28 @@ One entry per defect, newest first, in this format:
 A change that needs the user's approval (a spec's statement at the client boundary, new
 client-visible ghost state, a trust-boundary spec) says so in **Decision** and waits for it.
 
+## 2026-12-08: the lease package's `leaseMeta` and `lessorTimeMu` (and `lessor.findExpiredLeases.spec`): the per-lease expiry record (lease timing stage B, step 4's lease half, milestone 2d; branch `lease-s4lease/2026-12-08`)
+
+- **Spec.** No statement's text changes but `lease.lessor.findExpiredLeases.spec` (`Spec/.../lease/lessor__findExpiredLeases.lean`),
+  whose `[∗map] … leaseMeta id l q` is now `leaseMeta γl id l q`; the meaning of every lessor spec naming `lessorInv`/
+  `lessorMu` (through `lessorExtra`) changes with the definitions. No `SpecPlan/` counterpart.
+- **Defect.** `lessorTimeMu γl M dc q` could not see a lease's expiry (`leaseMeta`'s `expiry ↦{q/2} e`), so the expiry tie
+  of `notes/lease-stage-b.md` §1.2 (M3.3: the current expiry is the history's last entry of the epoch, `forever`, or
+  no-mono) could not be stated, and `lessorTimeMu_irr` let writers change the map without reasoning.
+- **Evidence.** `notes/lease-stage-b.md` §1.2, "the expiry tie"; the previous session's options (a)–(c), decision (c)
+  relayed with the step-4 brief (a ghost map id ↦ expiry, the authority in `lessorTimeMu`, the element in `leaseMeta`).
+- **Change (as made).** `LessorTimeNames` gains `xe`; `xexpFrag γl id q v := id ↪[γt.xe]{#q} v` (pinned names);
+  `leaseMeta γl id l q` (was `leaseMeta id l q`) holds, beside its expiry `e`, `xexpFrag γl id q (xv e)` (`xv e` the
+  `(wall, ext)` words); `leaseMeta0` is the old predicate (what the recovery constructs before the records are made).
+  `lessorTimeMu γl M dc q` holds the share `q` of `xe`'s authority at `X` with `X`'s ids `M`'s. `lessorTimeMu_irr` is
+  replaced by `lessorTimeMu_insert` (`Grant`), `_delete` (`Revoke`), `_update` (`Renew`, `Promote`'s two writes,
+  `Demote`), `_recover` (`Recover`: the old records dropped, the new made), `_alloc` (`NewLessor`), and `_dc`
+  (`demotec` changes; it goes with the primacy tie). `leaseMeta_at` gives the element beside `leaseMetaAt`, which is
+  unchanged (so `Lease.expired.spec` is). The expiry tie itself (the histories' halves, the arms) is the next step.
+- **Who loses what.** Nobody: callers of the lessor's specs see the same pre/posts; `findExpiredLeases`'s caller
+  (`revokeExpiredLeases`) passes the lock's `leaseMeta`s as before.
+- **Decision.** Coordinator-E, the step-4 brief (decision 1: the ghost map); this entry before the edit's commit.
+
 ## 2026-12-08: `EtcdServer.ApplyLeasePrimary.spec` (and `apply.claimHalf`): the apply thread's `γck` share ½ → ⅜ + the parked ⅛ (`claimPark`) (lease timing stage B, step 4; branch `lease-s4lease/2026-12-08`)
 
 - **Spec.** `EtcdServer.ApplyLeasePrimary.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__ApplyLeasePrimary.lean`)

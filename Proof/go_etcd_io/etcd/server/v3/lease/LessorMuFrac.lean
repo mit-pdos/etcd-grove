@@ -167,28 +167,51 @@ theorem queueAt_agree (s : GoSlice) (xs ys : List (Loc × w64)) (q1 q2 : Qp) :
   iframe
   ipureintro; exact Hxy
 
+/-- A share of a lease's recorded expiry (milestone 2d). -/
+instance xexpFrag_fractional (γl : GName) (id : w64) (v : w64 × w64) :
+    Fractional (fun q => xexpFrag (GF := GF) γl id q v) where
+  fractional q1 q2 := by
+    unfold xexpFrag
+    refine ⟨?_, ?_⟩
+    · iintro ⟨%γt, #Hp, Hx⟩
+      icases ((ghostMapElem_fractional (GF := GF) id γt.xe v).fractional q1 q2).1 $$ Hx with ⟨Hx1, Hx2⟩
+      isplitl [Hx1]
+      · iexists γt; iframe Hp Hx1
+      · iexists γt; iframe Hp Hx2
+    · iintro ⟨⟨%γt, #Hp, Hx1⟩, ⟨%γt', #Hp', Hx2⟩⟩
+      ihave %E := lessorPinT_agree γl γt γt' $$ [$Hp $Hp']
+      subst E
+      iexists γt
+      iframe Hp
+      iapply ((ghostMapElem_fractional (GF := GF) id γt.xe v).fractional q1 q2).2; iframe
+
 /-- A lease's state under `le.mu`. -/
-instance leaseMeta_fractional (id : w64) (l : Loc) : Fractional (fun q => leaseMeta (GF := GF) id l q) where
+instance leaseMeta_fractional (γl : GName) (id : w64) (l : Loc) :
+    Fractional (fun q => leaseMeta (GF := GF) γl id l q) where
   fractional q1 q2 := by
     unfold leaseMeta
     refine ⟨?_, ?_⟩
-    · iintro ⟨#Hid, #Ht, #Hc, ⟨%r, Hr⟩, ⟨%e, %oa, He, #Ha⟩, #Hg⟩
+    · iintro ⟨#Hid, #Ht, #Hc, ⟨%r, Hr⟩, ⟨%e, %oa, He, #Ha, Hx⟩, #Hg⟩
       icases (pt_frac _ r q1 q2).1 $$ Hr with ⟨Hr1, Hr2⟩
       icases (pt_frac_half _ e q1 q2).1 $$ He with ⟨He1, He2⟩
-      isplitl [Hr1 He1]
+      icases ((xexpFrag_fractional γl id (xv e)).fractional q1 q2).1 $$ Hx with ⟨Hx1, Hx2⟩
+      isplitl [Hr1 He1 Hx1]
       · iframe Hid Ht Hc Hg; isplitl [Hr1]; · iexists r; iexact Hr1
-        iexists e, oa; iframe He1 Ha
+        iexists e, oa; iframe He1 Ha Hx1
       · iframe Hid Ht Hc Hg; isplitl [Hr2]; · iexists r; iexact Hr2
-        iexists e, oa; iframe He2 Ha
-    · iintro ⟨⟨#Hid, #Ht, #Hc, ⟨%r1, Hr1⟩, ⟨%e1, %oa1, He1, #Ha1⟩, #Hg⟩,
-        ⟨-, -, -, ⟨%r2, Hr2⟩, ⟨%e2, %oa2, He2, -⟩, -⟩⟩
+        iexists e, oa; iframe He2 Ha Hx2
+    · iintro ⟨⟨#Hid, #Ht, #Hc, ⟨%r1, Hr1⟩, ⟨%e1, %oa1, He1, #Ha1, Hx1⟩, #Hg⟩,
+        ⟨-, -, -, ⟨%r2, Hr2⟩, ⟨%e2, %oa2, He2, -, Hx2⟩, -⟩⟩
       icombine Hr1 Hr2 gives %Hr
       icombine He1 He2 gives %He
       subst Hr He
       iframe Hid Ht Hc Hg
       isplitl [Hr1 Hr2]
       · iexists r1; iapply (pt_frac _ r1 q1 q2).2; iframe
-      iexists e1, oa1; iframe Ha1; iapply (pt_frac_half _ e1 q1 q2).2; iframe
+      iexists e1, oa1; iframe Ha1
+      isplitl [He1 He2]
+      · iapply (pt_frac_half _ e1 q1 q2).2; iframe
+      iapply ((xexpFrag_fractional γl id (xv e1)).fractional q1 q2).2; iframe
 
 /-- `le.mu`'s share of the expiry notifier's cell. -/
 instance notifShare_fractional (lp : Loc) (γl : GName) : Fractional (fun q => notifShare (GF := GF) lp γl q) where
@@ -226,29 +249,39 @@ instance demoteTie_fractional (γl : GName) (dc : GoChan) : Fractional (fun q =>
       iapply ((ghostVar_half_fractional (GF := GF) _ dc).fractional q1 q2).2
       iframe
 
-/-- `le.mu`'s share of the time ghost (lease timing stage B). -/
+/-- `le.mu`'s share of the time ghost (lease timing stage B): the epoch's share and (milestone 2d) the expiry map's
+authority, at agreeing values. -/
 instance lessorTimeMu_fractional (γl : GName) (M : GMap w64 Loc) (dc : GoChan) :
     Fractional (fun q => lessorTimeMu (GF := GF) γl M dc q) where
   fractional q1 q2 := by
     unfold lessorTimeMu
     have hf := fun (γ : GName) (n : Nat) =>
       (monoNatAuthOwn_fractional (GF := GF) γ n).fractional q1.half q2.half
+    have hx := fun (γ : GName) (X : GMap w64 (w64 × w64)) =>
+      (ghostMapAuth_fractional (GF := GF) γ X).fractional q1 q2
     refine ⟨?_, ?_⟩
-    · iintro ⟨%γt, %ε, #Hp, Ha⟩
+    · iintro ⟨%γt, %ε, %X, #Hp, Ha, HX, %HXM⟩
       rw [Qp_half_add]
       icases (hf γt.ep ε).1 $$ Ha with ⟨Ha1, Ha2⟩
-      isplitl [Ha1]
-      · iexists γt, ε; iframe Hp Ha1
-      · iexists γt, ε; iframe Hp Ha2
-    · iintro ⟨⟨%γt, %ε, #Hp, Ha1⟩, ⟨%γt', %ε', #Hp', Ha2⟩⟩
+      icases (hx γt.xe X).1 $$ HX with ⟨HX1, HX2⟩
+      isplitl [Ha1 HX1]
+      · iexists γt, ε, X; iframe Hp Ha1 HX1; ipureintro; exact HXM
+      · iexists γt, ε, X; iframe Hp Ha2 HX2; ipureintro; exact HXM
+    · iintro ⟨⟨%γt, %ε, %X, #Hp, Ha1, HX1, %HXM⟩, ⟨%γt', %ε', %X', #Hp', Ha2, HX2, -⟩⟩
       ihave %E := lessorPinT_agree γl γt γt' $$ [$Hp $Hp']
       subst E
       ihave %E2 := monoNatAuthOwn_agree γt.ep q1.half q2.half ε ε' $$ Ha1 Ha2
       obtain ⟨-, rfl⟩ := E2
-      iexists γt, ε
+      icases ghostMapAuth_agree_k γt.xe q1 q2 X X' $$ [$HX1 $HX2] with ⟨%E3, HX1, HX2⟩
+      subst E3
+      iexists γt, ε, X
       iframe Hp
-      rw [Qp_half_add]
-      iapply (hf γt.ep ε).2; iframe
+      isplitl [Ha1 Ha2]
+      · rw [Qp_half_add]
+        iapply (hf γt.ep ε).2; iframe
+      isplitl [HX1 HX2]
+      · iapply (hx γt.xe X).2; iframe
+      ipureintro; exact HXM
 
 /-- The lessor's apply-side fields. -/
 instance lessorExtra_fractional (lp : Loc) (γl : GName) (M : GMap w64 Loc) :
@@ -256,7 +289,7 @@ instance lessorExtra_fractional (lp : Loc) (γl : GName) (M : GMap w64 Loc) :
   fractional q1 q2 := by
     unfold lessorExtra
     have hm := (fractional_bigSepM (PROP := IProp GF) (m := M)
-      (Ψ := fun id l q => leaseMeta (GF := GF) id l q)).fractional q1 q2
+      (Ψ := fun id l q => leaseMeta (GF := GF) γl id l q)).fractional q1 q2
     refine ⟨?_, ?_⟩
     · iintro ⟨%dc, %np, %h, %hx, %b, Hdc, Hnp, Hns, Hh, Hq, Hcp, Hm, Hb, Hdt, #Hs, Htm⟩
       icases (pt_frac _ dc q1 q2).1 $$ Hdc with ⟨Hdc1, Hdc2⟩

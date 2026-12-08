@@ -60,19 +60,23 @@ theorem lease.lessor.Demote.wp_proof
   wp_bind (App (App (Val (map.forRange _ _)) _) _)
   iapply wp_map_for_range (K := w64) (V := Loc) (fun (_keys : List w64) (_p : Int) =>
       iprop(∃ x : Loc, "l" ∷ l_ptr ↦ x ∗
-        "Hmeta" ∷ [∗map] id ↦ l ∈ M, leaseMeta (GF := GF) id l 1)) $$ HM
+        "Hmeta" ∷ ([∗map] id ↦ l ∈ M, leaseMeta (GF := GF) γl id l 1) ∗
+        "Htm" ∷ lessorTimeMu (GF := GF) γl M dc 1)) $$ HM
   iintro %keys -
-  isplitl [l Hmeta]
+  isplitl [l Hmeta Htm]
   · iexists _; iframe
   isplitr
   · imodintro
     iintro %p %k %o ⟨-, %Ho⟩ HP
     iNamed HP
     wp_auto
-    icases (BigSepM.bigSepM_lookup_acc (Φ := fun i x => leaseMeta (GF := GF) i x 1) Ho).1 $$ Hmeta
+    icases (BigSepM.bigSepM_lookup_acc (Φ := fun i x => leaseMeta (GF := GF) γl i x 1) Ho).1 $$ Hmeta
       with ⟨Hml, Hmeta⟩
     iunfold leaseMeta at Hml
-    icases Hml with ⟨#HID, #Httl, #Hrc, Hrem, ⟨%e, %oa0, Hexp, -⟩, #HexG⟩
+    icases Hml with ⟨#HID, #Httl, #Hrc, Hrem, ⟨%e, %oa0, Hexp, -, Hxe⟩, #HexG⟩
+    -- (milestone 2d) the lessor's record of the expiry follows it (to `forever`'s zero)
+    imod (lessorTimeMu_update (GF := GF) γl M dc k (xv e) (xv (zero_val _root_.Perennial.time.Time)))
+      $$ [$Htm $Hxe] with ⟨Htm, Hxe⟩
     wp_apply (hForever o e) $$ [$Hexp $HexG] as Hexp
     (try wp_auto)
     unfold forMapPostcondition
@@ -87,7 +91,8 @@ theorem lease.lessor.Demote.wp_proof
     iexists _, none
     isplitl [Hexp]
     · iexact Hexp
-    · iapply leaseAnchor_none_intro
+    iframe Hxe
+    iapply leaseAnchor_none_intro
   iintro HP HM
   iNamed HP
   wp_auto
@@ -106,7 +111,7 @@ theorem lease.lessor.Demote.wp_proof
         Hmeta Hbl Hgv Hhist Htm]
     · iframe #
       inext
-      ihave Htm := lessorTimeMu_irr (GF := GF) γl M M _ chan.nil 1 $$ Htm
+      ihave Htm := lessorTimeMu_dc (GF := GF) γl M _ chan.nil 1 $$ Htm
       iunfold lessorMu
       iexists lm, im, M, I, rd0, L
       iframe
@@ -131,7 +136,7 @@ theorem lease.lessor.Demote.wp_proof
         Hmeta Hbl Hgv Hhist Htm]
     · iframe #
       inext
-      ihave Htm := lessorTimeMu_irr (GF := GF) γl M M _ chan.nil 1 $$ Htm
+      ihave Htm := lessorTimeMu_dc (GF := GF) γl M _ chan.nil 1 $$ Htm
       iunfold lessorMu
       iexists lm, im, M, I, rd0, L
       iframe

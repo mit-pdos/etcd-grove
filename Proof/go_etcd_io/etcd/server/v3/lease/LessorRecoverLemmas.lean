@@ -164,7 +164,7 @@ theorem recMap_bigSepM (Φ : w64 → Loc → IProp GF) :
 lease (`isLeaseObj`), its state under `le.mu` (`leaseMeta`, at the whole fraction), and the owner's:
 its half of the empty item set, a reader slot of its lock, its `revokec` with the right to close it. -/
 def recCore (γl : GName) (id : w64) (l : Loc) : IProp GF :=
-  iprop(isLeaseObj γl l ∗ leaseMeta id l 1 ∗
+  iprop(isLeaseObj γl l ∗ leaseMeta0 id l 1 ∗
     leaseItemsOwn l ∅ id ∗ sync.ownRWMutex (lsF go!"mu" l) (leaseItems γl l) ∗
     (∃ c : GoChan, lsF go!"revokec" l ↦□ c ∗ revokeCloser c))
 
@@ -265,7 +265,7 @@ theorem recover_one (γl : GName) (γr : LessorRdNames) (hs : List LSnap)
   isplitr
   · iunfold isLeaseObj; iframe HmuG Hrd HexG Hpo Hpe; ipureintro; exact Hlnn
   isplitl [Hrem Hexp]
-  · iunfold leaseMeta
+  · iunfold leaseMeta0
     iframe HID HexG
     isplitr
     · iexists _; iexact Httl
@@ -677,7 +677,7 @@ theorem closers_recover (γl : GName) (lp lp' : Loc) (L : List w64) (M C : GMap 
       (∃ (γr : LessorRdNames) (hs : List LSnap), lessorPinR γl γr ∗
         monoListAuthOwn γr.1 (1 : Qp).half.half hs ∗ ⌜∃ T, hs.getLast? = some (recMap xs, ∅, T)⌝) ∗
       ([∗map] _id ↦ l ∈ recMap xs, isLeaseObj γl l) ∗
-      ([∗map] id ↦ l ∈ recMap xs, leaseMeta id l 1) ∗
+      ([∗map] id ↦ l ∈ recMap xs, leaseMeta0 id l 1) ∗
       (⌜xs = []⌝ ∨ leaseEver γl (U ++ xs.map (·.1.1))) ∗
       □ ([∗list] id ∈ xs.map (·.1.1), leaseReqIs γl id (rq id)) ∗
       ∃ i : Nat, lessorAt γl i (recSnap mt xs) := by
@@ -817,7 +817,7 @@ theorem closers_recover (γl : GName) (lp lp' : Loc) (L : List w64) (M C : GMap 
   ihave Hall : iprop([∗map] id ↦ l ∈ recMap xs, iprop(closerAt (GF := GF) γl γcl ∅ id l ∗
       ((ghostMapElem γcl id (DFrac.own (1 : Qp).half) l ∗
         ∃ c : GoChan, lsF go!"revokec" l ↦□ c ∗ revokeCloser c) ∗
-      (isLeaseObj γl l ∗ leaseMeta id l 1)))) $$ [Hall]
+      (isLeaseObj γl l ∗ leaseMeta0 id l 1)))) $$ [Hall]
   · iapply BigSepM.bigSepM_impl $$ Hall
     iintro !> %k %v %_ ⟨Hc, He1, He2⟩
     iunfold recCore at Hc
@@ -828,15 +828,15 @@ theorem closers_recover (γl : GName) (lp lp' : Loc) (L : List w64) (M C : GMap 
   ihave ⟨Hcls, Hall⟩ : iprop(([∗map] id ↦ l ∈ recMap xs, closerAt (GF := GF) γl γcl ∅ id l) ∗
       [∗map] id ↦ l ∈ recMap xs, iprop((ghostMapElem (GF := GF) γcl id (DFrac.own (1 : Qp).half) l ∗
         ∃ c : GoChan, lsF go!"revokec" l ↦□ c ∗ revokeCloser c) ∗
-      (isLeaseObj γl l ∗ leaseMeta id l 1))) $$ [Hall]
+      (isLeaseObj γl l ∗ leaseMeta0 id l 1))) $$ [Hall]
   · rw [← BigSepM.bigSepM_sep_eq]; iexact Hall
   ihave ⟨Hrv, Hall⟩ : iprop(([∗map] id ↦ l ∈ recMap xs,
       iprop(ghostMapElem (GF := GF) γcl id (DFrac.own (1 : Qp).half) l ∗
         ∃ c : GoChan, lsF go!"revokec" l ↦□ c ∗ revokeCloser c)) ∗
-      [∗map] id ↦ l ∈ recMap xs, iprop(isLeaseObj (GF := GF) γl l ∗ leaseMeta id l 1)) $$ [Hall]
+      [∗map] id ↦ l ∈ recMap xs, iprop(isLeaseObj (GF := GF) γl l ∗ leaseMeta0 id l 1)) $$ [Hall]
   · rw [← BigSepM.bigSepM_sep_eq]; iexact Hall
   ihave ⟨Hlos, Hmetas⟩ : iprop(([∗map] _id ↦ l ∈ recMap xs, isLeaseObj (GF := GF) γl l) ∗
-      [∗map] id ↦ l ∈ recMap xs, leaseMeta (GF := GF) id l 1) $$ [Hall]
+      [∗map] id ↦ l ∈ recMap xs, leaseMeta0 (GF := GF) id l 1) $$ [Hall]
   · rw [← BigSepM.bigSepM_sep_eq]; iexact Hall
   imodintro
   iframe Ha Hg1 Hlos Hmetas HUo HrqOut
