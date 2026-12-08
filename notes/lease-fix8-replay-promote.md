@@ -189,6 +189,15 @@ index's own guarantee.
 **Pending.** coordinator-E's approval of this fix (#90 7505970979) is conditional on etcd-grove-03 confirming that the
 forced commit fits the owned-`Hk` model (#84 7505997773); not yet confirmed.
 
+**The proof (2026-12-08, pin at `lease-fix9` `84bbc6b`).** `ApplyLeasePrimary`'s own-claim branch is a marked `sorry`:
+`backend.ForceCommit.spec` takes the backend's write token (`wbTok γ`) with `isBackend`, `bOpen` and a
+`commitReqD`, and the write token `ApplyLeasePrimary.spec` gives (`apply.bkWT d`) is consumed by `tx.Unlock()` before
+the forced commit. The spec change it needs, not made (it waits for approval): before, the precondition holds one
+`apply.bkWT d`; after, two (`apply.bkWT d ∗ apply.bkWT d`, the second for `ForceCommit`, given back in the post or
+consumed), with the same in `apply.lpOk`'s `ApplyLeasePrimary` triple (`apply/InvUber.lean`), which reaches the uber
+applier's dispatcher. `isBackend` comes from `srvBeRO d`, `bOpen` lent from `bkRT`'s, `commitReqD` at `X = True` by
+its left disjunct. The demote branch is proved.
+
 ## Upstream
 
 Upstream etcd (`/home/ubuntu/etcd`, `ea8b59433`) has no claims, so no claim numbers and no claim-tagged revocations.

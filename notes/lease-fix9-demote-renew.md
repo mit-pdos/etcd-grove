@@ -170,6 +170,12 @@ sections) without the "L stays in the map" witness: the refresh is refused.
   between, and a `Renew` in between sees L expired (or, after a Demote, is now refused). Safe.
 - `Grant`, `Checkpoint`, `Promote`, `Demote`, `Recover`: one section each.
 
+## The proof (2026-12-08, pin `84bbc6b`)
+
+`lessor.Renew`'s proof gets the new branch: after the second section's `Lock`, it compares the `demotec` read there with
+the one the first section read; on a change it closes the lessor's lock invariant as the not-found branch does and
+returns `ErrNotPrimary`, which `Renew.spec` already allows. `Renew.spec` is unchanged; no `sorry`.
+
 ## Known limitations (liveness only)
 
 Two rows of the sweep are not races of this class and are left as they are; neither can revoke a lease early or

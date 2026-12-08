@@ -246,8 +246,34 @@ theorem lease.lessor.Renew.wp_proof
     icases HR with ⟨%lm, %im, %M, %I, %rd0, %L, Hlm, HM, Him, HI, Hrdf, Ha, Hg, %HL, #Hsz, #Hls, Hx,
       Hhist⟩
     iunfold lessorExtra at Hx
-    icases Hx with ⟨%dc, %np, %h, %hx, %bl, Hdc, Hnp, Hnot, Hh, Hhq, Hcp, Hmeta, Hbl, Hdt, #Hstr'⟩
+    icases Hx with ⟨%dc2, %np, %h, %hx, %bl, Hdc, Hnp, Hnot, Hh, Hhq, Hcp, Hmeta, Hbl, Hdt, #Hstr'⟩
     imod (notif_wopen lp γl np ⊤ (fun _ _ => CoPset.mem_full)) $$ [$Hnp $Hnot] with ⟨Hnp, Hnot, Hntk⟩
+    (try wp_auto)
+    -- (lease-fix9, 2026-12-08) `if le.demotec != demotec`: a `Demote` (and any `Promote` after it) since the
+    -- first section replaced the channel; the renewal is refused (`ErrNotPrimary`), the lock given back
+    by_cases hdd : dc2 = dc
+    rotate_left
+    · simp only [hdd, decide_false, Bool.not_false]
+      (try wp_auto)
+      imod (notif_wclose lp γl np ⊤ (fun _ _ => CoPset.mem_full)) $$ [$Hnp $Hnot $Hntk] with ⟨Hnp, Hnot⟩
+      wp_apply sync.RWMutex.wp_Unlock_guard $$ [$Hlk Hlm HM Him HI Hrdf Ha Hg Hdc Hnp Hnot Hh Hhq Hcp
+          Hmeta Hbl Hdt Hhist]
+      · iframe #
+        inext
+        iunfold lessorMu
+        iexists lm, im, M, I, rd0, L
+        iframe Hlm HM Him HI Hrdf Ha Hg Hhist
+        isplitr
+        · ipureintro; exact HL
+        iframe Hsz Hls
+        iunfold lessorExtra; iexists dc2, np, h, hx, bl; iframe; iframe Hstr'
+      (try wp_auto)
+      iapply HΦ
+      iframe Htt
+      iright; ileft
+      iexists enp; iframe Henp; (try (ipureintro; rfl))
+    subst dc2
+    simp only [eq_self, decide_true, Bool.not_true]
     (try wp_auto)
     wp_apply (wp_map_lookup1 LeaseID.ty (go.GoType.PointerType Lease.ty) lm M id) $$ HM as HM
     cases hM' : M.lookup id with

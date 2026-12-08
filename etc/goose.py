@@ -656,7 +656,23 @@ PROJECTS = [
         # test `TestLeaseSnapshotRestoreRevivesExpiredLease` (no hooks), kept out of the verified code, is on
         # `lease-fix7-test/2026-12-08` (60de261, passes) and `lease-fix7-test-before/2026-12-08` (fe79dd4, fails).
         # notes/lease-fix7-restore-own-claim.md.
-        rev="a78cf07edd121374d230f8867a284dc2d200cae9",
+        # Then (2026-12-08, #90 7505970979, approved by coordinator-E) 97612959c, branch `lease-fix8/2026-12-08`, on
+        # `lease-fix7`'s a78cf07ed: a restart that replayed the member's own claim, whose backend commit a crash had
+        # lost, promoted the lessor again under the same number, reviving a lease whose revocation tagged with that
+        # number was pending; `ApplyLeasePrimary` now runs `s.Backend().ForceCommit()` before promoting under a claim
+        # naming this member, so a claim promotes a member at most once across boots. The test
+        # `TestLeaseClaimReplayAfterCrashDoesNotPromoteAgain` (no hooks), kept out of the verified code, is on
+        # `lease-fix8-test/2026-12-08` (a68fabf, passes) and `lease-fix8-test-before/2026-12-08` (d6754e1, fails).
+        # notes/lease-fix8-replay-promote.md.
+        # Then (2026-12-08, #90 7506250191, approved by coordinator-E) 84bbc6bab, branch `lease-fix9/2026-12-08`, on
+        # `lease-fix8`'s 97612959c: a `Demote` between `Renew`'s two lock sections let the renewal refresh a
+        # `forever` lease to now+TTL, dropping `Promote`'s extension, so a stale revoke goroutine revoked it under the
+        # still-latest claim before the previous primary's promise; `Renew`'s second section now refuses
+        # (`ErrNotPrimary`) if `demotec` changed since its first. The test
+        # `TestLeaseDemoteBetweenRenewSectionsKeepsPromoteExtension` (two pause hooks, on the test branches only) is
+        # on `lease-fix9-test/2026-12-08` (8cdb0c0, passes) and `lease-fix9-test-before/2026-12-08` (837f881,
+        # fails). notes/lease-fix9-demote-renew.md.
+        rev="84bbc6babc55d0b6597950080af2f04fbf6e6fb4",
         # grpc-go v1.84.0 (etcd's go.mod) from its model, models/grpc (the same API; its transport
         # and connection management replaced: models/README.md, "The grpc model"), so that grpc's
         # specs can be proved over the model's bodies (notes/phase7-plan.md, S0)

@@ -4331,9 +4331,11 @@ noncomputable def EtcdServer.LinearizableReadNotify.impl [GooseExts] [GoGlobalCo
 
 /-- ApplyLeasePrimary applies the claim, made by the entry being applied, of the
     lessor's primacy for member (apply.LeasePrimaryApplier). It runs in the apply
-    loop, on every member, for the entries above the consistent index.
+    loop, on every member, for the entries above the consistent index. A claim of
+    this member's own is committed to the backend before it promotes the lessor,
+    so a claim promotes this member at most once, across restarts.
 
-    go: lease_primary.go:79:22 -/
+    go: lease_primary.go:81:22 -/
 noncomputable def EtcdServer.ApplyLeasePrimary.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "member"
@@ -4363,9 +4365,12 @@ noncomputable def EtcdServer.ApplyLeasePrimary.impl [GooseExts] [GoGlobalContext
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "member")) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"MemberID"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (Var "s"))) (Val #())))))
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doExecute)
   (Let "$a0" (App (Val (GoInstruction (GoLoad go.uint64))) (Var "number"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"leasePromote"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (Var "s"))) (Var "$a0"))))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"leasePromote"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (Var "s"))) (Var "$a0"))))))
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.Backend.ty go!"ForceCommit"))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"Backend"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (Var "s"))) (Val #()))) (Val #()))))
   (App (Val doExecute)
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"leaseDemote"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (Var "s"))) (Val #()))))))
   (App (Val doExecute)
@@ -4397,7 +4402,7 @@ noncomputable def EtcdServer.ApplyLeasePrimary.impl [GooseExts] [GoGlobalContext
 /-- LeaseClaimCurrent reports whether claim is the latest applied claim
     (apply.LeasePrimaryApplier).
 
-    go: lease_primary.go:96:22 -/
+    go: lease_primary.go:107:22 -/
 noncomputable def EtcdServer.LeaseClaimCurrent.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "claim"
@@ -4423,7 +4428,7 @@ noncomputable def EtcdServer.LeaseClaimCurrent.impl [GooseExts] [GoGlobalContext
     lessor and before it recovers from be), and demotes the lessor unless that
     claim is the one that promoted it.
 
-    go: lease_primary.go:105:22 -/
+    go: lease_primary.go:116:22 -/
 noncomputable def EtcdServer.loadLeaseClaim.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "be"
@@ -4474,7 +4479,7 @@ noncomputable def EtcdServer.loadLeaseClaim.impl [GooseExts] [GoGlobalContext] :
 
 /-- leasePromote promotes the lessor under this member's claim number.
 
-    go: lease_primary.go:118:22 -/
+    go: lease_primary.go:129:22 -/
 noncomputable def EtcdServer.leasePromote.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "number"
@@ -4501,7 +4506,7 @@ noncomputable def EtcdServer.leasePromote.impl [GooseExts] [GoGlobalContext] : v
 
 /-- leaseDemote demotes the lessor.
 
-    go: lease_primary.go:127:22 -/
+    go: lease_primary.go:138:22 -/
 noncomputable def EtcdServer.leaseDemote.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam BAnon
@@ -4529,7 +4534,7 @@ noncomputable def EtcdServer.leaseDemote.impl [GooseExts] [GoGlobalContext] : va
 
 /-- kickLeasePrimary wakes leasePrimaryLoop.
 
-    go: lease_primary.go:138:22 -/
+    go: lease_primary.go:149:22 -/
 noncomputable def EtcdServer.kickLeasePrimary.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam BAnon
@@ -4552,7 +4557,7 @@ noncomputable def EtcdServer.kickLeasePrimary.impl [GooseExts] [GoGlobalContext]
     primary confirms its claim; a leader whose lessor is not primary claims the
     primacy.
 
-    go: lease_primary.go:151:22 -/
+    go: lease_primary.go:162:22 -/
 noncomputable def EtcdServer.leasePrimaryLoop.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam BAnon
@@ -4612,7 +4617,7 @@ noncomputable def EtcdServer.leasePrimaryLoop.impl [GooseExts] [GoGlobalContext]
 
 /-- claimLeasePrimary proposes a claim of the lessor's primacy for this member.
 
-    go: lease_primary.go:172:22 -/
+    go: lease_primary.go:183:22 -/
 noncomputable def EtcdServer.claimLeasePrimary.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam BAnon
@@ -4670,7 +4675,7 @@ noncomputable def EtcdServer.claimLeasePrimary.impl [GooseExts] [GoGlobalContext
 
 /-- confirmLeaseClaim confirms the claim claim (leaseConfirmation).
 
-    go: lease_primary.go:184:22 -/
+    go: lease_primary.go:195:22 -/
 noncomputable def EtcdServer.confirmLeaseClaim.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "claim"
@@ -4722,7 +4727,7 @@ noncomputable def EtcdServer.confirmLeaseClaim.impl [GooseExts] [GoGlobalContext
     a renewal's or a TimeToLive's not-found re-check no longer cuts that read
     short (the goroutine waits at most ReqTimeout); the answer is the same.
 
-    go: lease_primary.go:202:22 -/
+    go: lease_primary.go:213:22 -/
 noncomputable def EtcdServer.leaseFreshRead.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam BAnon
@@ -4775,7 +4780,7 @@ noncomputable def EtcdServer.leaseFreshRead.impl [GooseExts] [GoGlobalContext] :
     is at most δ old (by the monotonic clock) and claim is still this member's,
     waiting for newer confirmations (up to ReqTimeout, or ctx).
 
-    go: lease_primary.go:212:22 -/
+    go: lease_primary.go:223:22 -/
 noncomputable def EtcdServer.waitLeaseAckWindow.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "ctx"
@@ -4880,7 +4885,7 @@ noncomputable def EtcdServer.waitLeaseAckWindow.impl [GooseExts] [GoGlobalContex
     which the lessor is primary (waitLeaseAckWindow, checked after the refresh).
     A "not found" is answered only after a fresh linearizable read.
 
-    go: lease_primary.go:244:22 -/
+    go: lease_primary.go:255:22 -/
 noncomputable def EtcdServer.leaseRenewAsPrimary.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "ctx"
@@ -5019,7 +5024,7 @@ noncomputable def EtcdServer.leaseRenewAsPrimary.impl [GooseExts] [GoGlobalConte
     most leaseTTLKeysMaxBytes): whether n+l+16 is at most leaseTTLKeysMaxBytes,
     computed without overflow.
 
-    go: lease_primary.go:274:6 -/
+    go: lease_primary.go:285:6 -/
 noncomputable def leaseTTLKeyFits.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "n"
   (Lam "l"
@@ -5041,7 +5046,7 @@ noncomputable def leaseTTLKeyFits.impl [GooseExts] [GoGlobalContext] : val :=
     (checked after the lookup), a not-found one only after a fresh
     linearizable read, and the lookup after it.
 
-    go: lease_primary.go:283:22 -/
+    go: lease_primary.go:294:22 -/
 noncomputable def EtcdServer.leaseTimeToLiveAsPrimary.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "ctx"
@@ -5251,7 +5256,7 @@ noncomputable def EtcdServer.leaseTimeToLiveAsPrimary.impl [GooseExts] [GoGlobal
     renewal that refreshes after this reading saw the lease expired too, and
     waits for the revocation instead of being acknowledged.
 
-    go: lease_primary.go:338:22 -/
+    go: lease_primary.go:349:22 -/
 noncomputable def EtcdServer.revokeExpiredLease.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "ctx"

@@ -332,19 +332,19 @@ theorem EtcdServer.ApplyLeasePrimary.wp_proof
   wp_apply (hM s id) $$ []
   · iframe #
   (try wp_auto)
-  wp_if_destruct <;> first
-    | (wp_apply (hP s E.γcl E.lg lon l (prev + W64 1)) $$ [Htt] as Htt
-       · iframe #; iframe Htt
-       (try wp_auto)
-       iapply HΦ
-       iframe
-       iunfold apply.bkRT; iframe)
-    | (wp_apply (hD s E.γcl E.lg lon l) $$ []
-       · iframe #
-       (try wp_auto)
-       iapply HΦ
-       iframe
-       iunfold apply.bkRT; iframe)
+  wp_if_destruct
+  · -- (lease-fix8, 2026-12-08) a claim of this member's own: `s.Backend().ForceCommit()`, then
+    -- `s.leasePromote(number)`. NOT PROVED: `backend.ForceCommit.spec` takes the backend's write token
+    -- (`wbTok`), which `tx.Unlock()` above consumed (`apply.bkWT d`, the one this spec gives); the proof needs
+    -- the spec change reported on #90 (a second `apply.bkWT d` in this spec's precondition and in `apply.lpOk`'s
+    -- triple, `apply/InvUber.lean`), not made pending its approval.
+    sorry
+  · wp_apply (hD s E.γcl E.lg lon l) $$ []
+    · iframe #
+    (try wp_auto)
+    iapply HΦ
+    iframe
+    iunfold apply.bkRT; iframe
 
 end proof
 
