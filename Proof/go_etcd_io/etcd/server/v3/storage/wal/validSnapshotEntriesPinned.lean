@@ -90,7 +90,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.validSnapshotEntries.wp_proofPinne
   wp_apply wp_names lg dir R lay.j (DFrac.own qd) 1 (.except X) (DFrac.own (1 : Qp).half) hj
     $$ [Hpd Hperm Hj] as %rn %err ⟨Hpd, Hperm, Hj, Hnm⟩
   · iframe; iframe #
-  icases Hnm with (⟨%ws, ⟨%herr, %hout⟩, Hws⟩ | ⟨%e, %herr, #He, #Ht⟩)
+  icases Hnm with (⟨%ws, ⟨%herr, %hout⟩, Hws⟩ | ⟨%e, %herr, #He, #Ht, -⟩)
   rotate_left
   · -- `readWALNames` failed
     subst herr

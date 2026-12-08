@@ -58,4 +58,4 @@ together). Approval: #84 7507725931 item 2, `axiom` review passed #84 7507805415
 | `snap.Snapshotter.SaveDBFrom.wp_proof` | 10898940954875257931 | 8614128688119559688 |
 | `transport.NewTimeoutTransport.wp_proof` | 15643159601675183211 | 14892602460902598400 |
 
-Not moved (checked): N3, N8, N6, N5 step 1 (option (A)), N1 (c), N1-e, N1-d, `Unsaved`'s `DirFits` premise.
+Not moved (checked): N3, N8, N6, N5 step 1 (option (A)), N1 (c), N1-e, N1-d, `Unsaved`'s `DirFits` premise, N1-c (`readWALNames.spec`), N1 option 1 (`wal.Unsaved.spec`: on top of H7 `e28dc509b4` the 30 N1-b axioms outside Gap 1 have N1-b's values exactly, and nothing outside the 35 moves; Gap 1's five with Gap 1, N1-b and T3 together: `wp_proofOne` 15449148500963309592, `wp_proofRestart` 5600185912031152808, `wp_proofUnserved` 58027111581161715, `wp_proof_dist` 10038642075184550756, `Serve_dist` 2356885247843454527).

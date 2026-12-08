@@ -56,7 +56,10 @@ abbrev go_etcd_io.etcd.server.v3.storage.wal.readWALNames.spec : Prop :=
   {{ (r : GoSlice) (err : GoInterface), RET (PairV #r #err); osPathS R d dq j ∗ osCallPerm (callKey R d) qc ∗
       osNames j N dqn h ∗
       ((∃ ws : List GoString, ⌜err = interface.nil ∧ WalNamesOut N h ws⌝ ∗ r ↦* ws) ∨
-       ∃ e : GoInterfaceOk, ⌜err = GoInterface.ok e⌝ ∗ errOk e ∗ errIsTerm (GoInterface.ok e)) }}
+       ∃ e : GoInterfaceOk, ⌜err = GoInterface.ok e⌝ ∗ errOk e ∗ errIsTerm (GoInterface.ok e) ∗
+        -- (hNS H7 N1-c) why: `ReadDir` failed on `d` (its witness), or no name of the directory parses
+        ⌜¬ (FsNoErrOn (· = d) ∧ PathFits d ∧ FsNoErrIno) ∨
+          ∀ b, N.Mem b → (h.cur !! b).isSome → ¬ walNameParses b⌝) }}
 
 end spec
 

@@ -185,9 +185,10 @@ theorem wal.Unsaved.wp_filesLent
   ihave Hau := walRowAt_auNc Nk Wt RowsT RowsP a iw o hNk hrow $$ Hlent Hw
   wp_apply (hUn lg a.R a.jr a.r a.dir go!"wal" qp
       (fun x => iprop(⌜x ≠ none⌝ ∗ (⌜∃ d : WalDur, x = some d ∧ ¬ WalFs.walBlank (d.H.map WalOpG.toM)⌝ ∗ Wt o)))
-      iw hia hnm hca hpf)
-    $$ [Hpath Hres Hcp Htok Hau] as %b %err ⟨Hpath, Hres, Hcp, Htok, %x, ⟨-, %hx, Hw⟩, %hb⟩
+      iw false hia hnm hca a.fits)
+    $$ [Hpath Hres Hcp Htok Hau] as %b %err ⟨Hpath, Hres, Hcp, Htok, %x, ⟨-, %hx, Hw⟩, %hb, -⟩
   · iframe; iframe #
+    simp only [Bool.false_eq_true, ↓reduceIte]; iempintro
   ihave ⟨Hcp1, Hcp2⟩ := hs.1 $$ Hcp
   ihave Hcp1 := Fs.osCallPerm_congr _ hkw.symm $$ Hcp1
   iapply HΦ

@@ -11,9 +11,8 @@ exact, its stream written (`TailIdle`'s first two parts), its image is `Create`'
 three records then the end, `io.EOF`, or, when the zeros are fewer than a length word, a short length word,
 `io.ErrUnexpectedEOF` (`fresh_decode`); and those records are ones `Unsaved` accepts (`fresh_unsAcc`).
 
-Not here: the first segment's name index (`Unsaved` also returns `false` on a nonzero index): `WalAbsD`'s
-`nameBound` bounds it only from below, so nothing in the invariant says `Create`'s `0` (see the report of
-this piece).
+The first segment's name index (`Unsaved` also returns `false` on a nonzero index) is `WalAbsD.nameZero`'s
+(Gap 1); the decode loop's facts (no failed `Unmarshal`, the records' types) are `UnsavedFreshDec`'s.
 -/
 module
 
