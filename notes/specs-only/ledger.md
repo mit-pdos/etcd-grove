@@ -25,6 +25,151 @@ One entry per defect, newest first, in this format:
 A change that needs the user's approval (a spec's statement at the client boundary, new
 client-visible ghost state, a trust-boundary spec) says so in **Decision** and waits for it.
 
+## 2026-12-08: the expiry evidence is made in two halves -- `revokeExpiredLease` cannot mint `expiryEvK` at proposal (a later claim's renewal makes it false); the proposal carries `promisesPastUpTo γk L c`, and the claim-aware commit finishes it (lease timing #90, review 7503765041 item 1; form chosen in 7503781861, OK in coordinator-E 7503833582; design only, no code yet)
+
+- **Spec.** `reqPropOkL`'s expiry form and `revokeEvOwn` (`InvRequest.lean`), `EtcdServer.revokeExpiredLease`'s proof
+  (`EtcdServer__revokeExpiredLease.lean:201`, `sorry -- KV-DEP: §10 expiry evidence`), the auth-off KV invariant's commit
+  arm of a claimed revocation (`kvInv_commit_*`, where the deposit `D[L]` is fired), and the promise names `KVNames.lp`
+  (`validUntilK`). No `Spec/` or `SpecPlan/` statement: `revokeExpiredLease.spec`'s pre/post do not mention the evidence.
+- **Defect.** (Review 7503765041, 1.) `expiryEvK γk L` (`□ ∀ X, validUntilK γk L X -∗ realTimeLbK γk X`) covers every
+  promise L will ever have, but is minted at proposal and carried persistently to the commit. In the fork at
+  `f8de9a71d`: P1 proposes L's revocation under claim c1 (`lease_primary.go:311-323`); P2's claim c2 is applied first, so
+  the revocation is skipped (`uber_applier.go:155`); P2's `Promote` extends L and a `KeepAliveOnce` through P2 is
+  answered with a promise τ0+t (`lessor.go:468`, `refreshKeepLater`); P1's evidence then gives `realTimeLbK (τ0+t)`,
+  false at that time. So the sorry at line 201 is unprovable as stated.
+- **Change (design; exact definitions).**
+  - The promises record their claim. `γk.lp`'s lists hold pairs: `validUntilUnderK γk id c X := ∃ γl ps, id ↪[γk.lp]□ γl
+    ∗ monoListLbOwn γl ps ∗ ⌜(c, X) ∈ ps⌝` (`ps : List (w64 × Rat)`), and `validUntilK γk id X := ∃ c, validUntilUnderK γk
+    id c X` (its meaning, "some promise of id is X", unchanged; `validUntil`'s definition below follows it).
+  - `promisesPastUpTo γk L c := □ ∀ (c' : w64) (X : Rat), ⌜uint.Z c' ≤ uint.Z c⌝ -∗ validUntilUnderK γk L c' X -∗
+    realTimeLbK γk X` (persistent): every promise of L made under a claim `≤ c` is past.
+  - `promiseClaim.law γk : Prop` (an `abbrev`, defs tier), **§10's recording law**: `⊢ □ ∀ L c' X, validUntilUnderK γk L c'
+    X -∗ ⌜c'` is a committed claim, and at the log prefix where `c'` applies `L` is a live revocable lease (granted and
+    not revoked)`⌝`. In words: a promise is made only by the lessor primary under `c'` (it has applied `c'`: `ApplyLeasePrimary`,
+    `lease_primary.go:79-92`, then `Promote`) with L in its table (`Renew` finds it, `lessor.go:405-409`, `443-448`).
+  - At proposal, `revokeExpiredLease` (claim `c := s.leaseClaimMine.Load()`, read first, `lease_primary.go:312`) builds
+    `promisesPastUpTo γk L c` from its reading `l.Remaining() ≤ 0` (line 316) and: (i) promises under `c` are each `≤`
+    the lessor's expiry of L, which only grows (`refreshKeepLater`, `lessor.go:468`); (ii) no promise under `c` is
+    made after the reading: `Renew` checks `l.expired()` before and again under `le.mu` (`lessor.go:415-428`, `455-463`)
+    and blocks until `revokec` or `demotec`, and only a refresh moves an expiry (the comment at `lessor.go:449-454`; a
+    refresh under a new claim is `Promote`, a later claim); (iii) promises under a claim `c' < c`, including those
+    acknowledged after `c` was applied (within δ of an earlier confirmation, `waitLeaseAckWindow`, `lease_primary.go:206-236`),
+    are `≤` the expiry `Promote` under `c` gave L (the handover slack, `bootCfgOk`, ledger 2026-12-06), `≤` L's expiry at
+    the reading. (iii) also needs the lessor's promotion record of §10 (S5 stage B, item 3).
+  - `reqPropOkL`'s expiry form (a claimed revocation, `rqExpiryId rq = some L`, claim `c = rq.leaseRevokeClaim ≠ 0`)
+    carries `£ 1 ∗ promisesPastUpTo γk L c` in place of `£ 1 ∗ expiryEvK γk L` (`revokeEvOwn`'s `some` arm).
+  - At commit (the auth-off `kvInv`'s arm for a claimed revocation at the log prefix `L₀`): when the step is not skipped
+    (`¬ claimSkips cl rq true`, i.e. `c = kvClaim γk L₀`, see (c)), lemma `expiryEvK_of_commit (hpc : promiseClaim.law
+    γk) : kvClaim γk L₀ = c → kvGrantIds γk L₀ ∗ promisesPastUpTo γk L c ⊢ expiryEvK γk L`: a promise `(c', X)` with `c' ≤
+    c` is past by the proposal's half; one with `c' > c` is impossible: `c'` is committed after `L₀` (claims are numbered
+    in log order, `kvClaim`, and `c` is the last at `L₀`), and at its prefix L is revoked (this entry) and never granted
+    again ((b)), contradicting `promiseClaim.law`. Then the deposit `D[L]` fires with `expiryEvK γk L`. A skipped
+    revocation (`claimSkips`, `.rejected .notPrimary`, an identity step) fires nothing and mints nothing: in the review's
+    scenario P1's revocation at c1 is skipped at c2.
+- **(a) "A promise is made only under the current claim" is a proved law of §10's promise ghost**, `promiseClaim.law`,
+  not an axiom. It is delivered by S5 stage B's lessor ghost (`notes/lease-timing-s5.md`, "Stage B's plan", items 1-4:
+  the lessor's ghost map with its promises, minted in `refresh`'s read at a grant and at a renewal's acknowledgement,
+  `lessor.Renew.wp_proof`, `leaseRenewAsPrimary.wp_proof`, `Lessor.Grant`, `ApplyLeasePrimary.wp_proof`/`Promote` for the
+  promotion record), proved as an invariant of `γk.lp`'s authority. **After the server landing.** Until then the commit
+  arm's combination lands as `expiryEvK_of_commit` with `promiseClaim.law γk` a named hypothesis (no `sorry`), and its
+  caller in the KV invariant's commit proof takes the law as a hypothesis too, up to the proof that holds the existing
+  `KV-DEP: §10` checkpoint: the one `sorry` at `revokeExpiredLease.lean:201` becomes "`promisesPastUpTo γk L c` from the
+  reading" and is the only place §10 is still owed. **Decision needed** (coordinator): whether the law, until §10, is
+  passed down from the Link as a callee law (`=promiseClaim_law_holds`, whose proof would be a second `KV-DEP: §10`
+  sorry in the linking module) or is carried with the proposal (`reqPropOkL`'s expiry form adds `□ promiseClaimAt γk L`,
+  the law at L, from the same line-201 sorry, so the sorry count stays one). Proposed: the latter.
+- **(b) From "past up to `c`" to every future promise: per id, "a revoked id is never granted again".** At `.revocable`
+  every grant id of the cluster's whole log is distinct (`kvGrantIds`: the log's grant ids are generated ids masked,
+  `U.Nodup` with each `u`'s claim right owned, of the prefixes `gps`, distinct after the mask, `kvPfxOk`;
+  `GrantFresh.lean:247`), and the request's own id is `0` there (`EtcdServer.LeaseGrant.spec`'s `ρ.rd.kv.lm = .revocable →
+  id0 = 0`), so L is granted once. With item 3's decision (the entry below: the client vocabulary is per id, `validUntil
+  Γ L g X := validUntilK Γ.kv L X`) `expiryEvK` stays per id; no per-grant restatement. Freshness across restarts: the
+  entry below.
+- **(c) The claim comparison is Go's.** `uber_applier.go:153-161` at `f8de9a71d`:
+  ```go
+  	case r.LeaseRevoke != nil:
+  		op = "LeaseRevoke"
+  		if r.LeaseRevokeClaim != 0 && !a.leasePrimary.LeaseClaimCurrent(r.LeaseRevokeClaim) {
+  			// A revocation of an expired lease, made by a lessor primary under a
+  			// claim that a later claim has superseded: skipped on every member.
+  			ar.Err = lease.ErrNotPrimary
+  		} else {
+  			ar.Resp, ar.Err = a.applyV3.LeaseRevoke(r.LeaseRevoke)
+  		}
+  ```
+  and `lease_primary.go:96-99`:
+  ```go
+  func (s *EtcdServer) LeaseClaimCurrent(claim uint64) bool {
+  	c := s.leaseClaimLatest.Load()
+  	return c != nil && c.number == claim
+  }
+  ```
+  `claimSkips cl rq v3 := v3 = true ∧ dispatchKind rq = .leaseRevoke ∧ rq.leaseRevokeClaim ≠ 0 ∧ rq.leaseRevokeClaim ≠
+  cl` (`apply/InvUber.lean:83`), `applyStepCl cl … := if claimSkips … then (.rejected .notPrimary, x' = x) else applyStep
+  …`: the same test, equality with the latest applied claim, `cl = 0` standing for `leaseClaimLatest = nil` (claim
+  numbers start at 1, `ApplyLeasePrimary`'s `number := prev + 1`, `lease_primary.go:83`); `v3 = true` is the
+  `shouldApplyV3` return before the `switch` (line 130-132). The same claim source: `leaseClaimLatest` is set only by
+  `ApplyLeasePrimary` (the entries applied in log order) and `loadLeaseClaim` from the backend at boot and after a
+  snapshot (`lease_primary.go:104-115`), i.e. the latest `LeasePrimary` entry at the applied prefix, which is `kvClaim γk
+  L₀` (`InvRequest.lean:388`, the fold of the `LeasePrimary` entries from `c0`; the apply thread's `cl` is tied to it,
+  ledger 2026-12-07 "the apply thread's lease table is masked").
+- **Who loses what.** Nothing client-facing: `expiryEvK` and `depositAU` keep their statements; the server's proposal
+  carries a weaker fact, the commit arm gains the step that finishes it.
+- **Decision.** Form OK (coordinator-E 7503833582). The (a) placement question above is open; code after its answer.
+
+## 2026-12-08: the client's promise vocabulary is the KV level's, per id -- `validUntil Γ L g X` and `validUntilK Γ.kv L X` were two unrelated ghost names for one promise, so leasetiming's line 289 could not use the expiry evidence (lease timing #90, review 7503765041 item 3, decision (2) with conditions)
+
+- **Spec.** `validUntil` (`Proof/.../examples/etcd/dist/LeaseValidUntil.lean`), the laws `grantPromise.law`,
+  `keepAliveOnce.law` (`dist/leasetiming/ClientLaws.lean`), `DistView.lp` (now unused by `validUntil`), and `KVNames.clk`
+  at the cluster starts. No `Spec/` or `SpecPlan/` statement (the laws are defs-tier abstracts no proof uses yet).
+- **Defect.** (The guarded-right entry's (iii), last step.) The laws' success posts give `validUntil Γ m.id g X` (dist
+  names `Γ.lp L g`, per grant) while the server's evidence `expiryEvK Γ.kv L` speaks of `validUntilK Γ.kv L X` (per id, at
+  `Γ.kv.lp`) and `realTimeLbK Γ.kv X` (at `Γ.kv.clk`): nothing ties them.
+- **Change (before → after).**
+  - **Per grant vs per id, settled once: per id.** `validUntil Γ L g X`: before `∃ ts, monoListLbOwn (Γ.lp L g) ts ∗ ⌜X ∈
+    ts⌝` (over the clock's `AllG`); after `validUntilK Γ.kv L X` by definition (`g` unused), so both laws' success posts
+    give `validUntilK Γ.kv L (promiseUntil τ0 t)` (`grantPromise.law` under `oτ = some τ0`, `keepAliveOnce.law` for the
+    renewed grant): `validUntil_eq_K` (`rfl`). Why one is enough: at `.revocable` (every law takes `Γ.kv.lm =
+    .revocable`) an id is granted at most once in the cluster's history (the freshness below), so a grant is its id; the
+    grant ordinal `g` (always `0` there) stays only in `revokeTok Γ L g`, which is unchanged. The laws' re-grant cases
+    (`keepAliveOnce.law`'s `g' ≠ g`) are kept in the text and are unreachable.
+  - **`Γ.kv.clk` is the clock's time name by definition** (not a law): the cluster starts allocate the KV names with
+    `clk := (gooseClockGlobalGS (G := Gg)).timeName`, so `realTimeLbK Γ.kv X` unfolds to the clock's `realTimeLb X`.
+    The plan: `srvClusterBoot_allocGW` and `srvClusterBootOn_allocG` take `(clk : GName := 0)` (today `γk00`'s `clk` is
+    the literal `0`, `NewServerAlloc.lean:346`) and post `γk.clk = clk`; `clusterAllocN` forwards it and posts it;
+    `ClusterOk` gains `c.γk.clk = clk` (default `0`); the dist start (`clusterStartD`, which has the clock extension)
+    passes the time name; a lemma `realTimeLbK_of_clk : γk.clk = (gooseClockGlobalGS).timeName → realTimeLbK γk X ⊣⊢
+    realTimeLb X` (`rfl` up to the `AllG` instance). Not applied yet: it changes the pure post of the twelve modules that
+    call the allocation (each destructures it), and no proof reads the tie until leasetiming's line 289 is proved.
+- **Freshness of `kvGrantIds` across restarts (checked).** The log's revocable grant ids are `u &&& leaseIdMask` for
+  `u` issued by a member's `idutil.Generator` (`grantIdOwn`: `idPfx u = γk.ids.pfx` and `u`'s claim right
+  `idUnclaimed`), and `kvGrantIds` keeps `U.Nodup` over the whole log, across restarts: the log, the KV invariant and
+  the ids' cluster invariant (`idClusterInv`) are the cluster's, a restart re-establishes the prefix's invariant at the
+  new incarnation (`idPfxInv_crash`, `pkg/v3/idutil/PfxCrash.lean`), and the issue record keeps every id ever issued as
+  an earlier incarnation's (`idIssueCrash`). Distinct members: distinct masked prefixes (`kvPfxOk`, the deployment
+  condition of `issues/etcd-lease-id-mask-member-prefix.md`). One member across its restarts: **the trusted issue record
+  `idIssueExt`'s `assume`** (`GooseLang/Ext/IdIssue/Impl.lean`): the wall clock does not step back across a restart and
+  each generator issued at most 256 ids per millisecond since its start (`nonissues/etcd-request-id-restart-reuse.md`).
+  So no gap in the proof; the assumption is the request ids' one, and for lease ids its failure would mean a revoked
+  lease's id granted again (now noted in that nonissue). Client-chosen ids are excluded at `.revocable`
+  (`LeaseGrant.spec`'s `id0 = 0`; clientv3's `Grant` sends `0`).
+- **Who loses what.** Nothing: the laws' posts are stronger to their users (no proof uses them yet) and their eventual
+  server proofs give the KV promise, which they record anyway. `DistView.lp` is no longer read.
+- **Decision.** Decision (2) with its conditions (coordinator-E 7503765041); `validUntil` and the laws applied on
+  `lease-kvright/2026-12-08`; the `clk` definition is the open part (above): before the leasetiming proof of line 289,
+  or now if the coordinator wants it in this change set.
+
+## 2026-12-08: the clients' KV-half invariant renamed `kvHalfInv` (`kvHalfN`, `kvHalfInv_alloc(G)`, `_st`, `_persistent`, `kvHalfN_mask`; namespace `"kv_half"`), and `kvOpAu_of_inv`'s docstring says never in a server-side proof (review 7503765041 item 5; no statement change)
+
+- `LeaseReqOn.lean`'s `kvClientN`/`kvClientInv`/`kvClientInv_alloc(G)` had the names, and the namespace string
+  `"kv_client"`, of client/v3's `InvServerKV.lean:281-297` (different bodies). Renamed, with their eleven uses; the entries
+  below keep the old names as they were written.
+- **Auth-on (recorded, review item "Auth-on").** When S5 lifts `lease.leasesNoExpiry` (auth-on leases expire), the auth-on
+  grant permit (`leaseGrantPermitM true`, `reqPropOkOn`'s grant form) gains the deposit (`grantDepOwn`), authlease's
+  client-facing grant specs (`grantPut.spec`, the `client_lease_grant_on` arm with auth on) gain the client's deposit
+  (`kvRevokeDep`), and `kvInvOn` gains `kvDepInv`, as the auth-off side (the guarded-right entry's (i)); also in
+  `notes/lease-timing-s5.md`, "Stage B's plan", item 5.
+
 ## 2026-12-08: `isEtcdLease`'s `Revoke` carries the caller's permit -- the in-process served chain gave the server every revocation's update (`∀ id, kvOpAu ρ.kv (.leaseRevoke id) True`), an unguarded revoke (lease timing #90, decision 1 of the guarded right, coordinator-E 7503495038)
 
 - **Spec.** `EtcdModel` (`Proof/go_etcd_io/etcd/cache/v3/EtcdModel.lean`, a new field), `isEtcdLease`

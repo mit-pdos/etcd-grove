@@ -27,7 +27,7 @@ collide, `issues/etcd-lease-id-mask-member-prefix.md`; checked per configuration
 leases. Both premises are gated by the mode, so that no closed theorem at the mode `none` or `mono`
 gains a premise. The success is `clusterUp … lm`: in a mode that grants leases every member
 registers the lease specs in place of the KV ones; the client's `etcdKV` is returned in every mode (#90, ledger
-2026-12-08: a granting cluster's workload puts it in the clients' invariant `kvClientInv`).
+2026-12-08: a granting cluster's workload puts it in the clients' invariant `kvHalfInv`).
 -/
 module
 

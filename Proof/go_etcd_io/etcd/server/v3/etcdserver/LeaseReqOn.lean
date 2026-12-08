@@ -163,47 +163,49 @@ def leaseRightPre {Q R : Type} (γk : KVNames) (S : Q → (R → IProp GF) → I
     Q → (R → IProp GF) → IProp GF :=
   fun q Φ => iprop(kvLeaseRight γk ∗ S q Φ)
 
-/-- The namespace of the clients' KV-half invariant (`kvClientInv`), outside raft's commit and the KV invariant's:
+/-- The namespace of the clients' KV-half invariant (`kvHalfInv`), outside raft's commit and the KV invariant's:
 a client's atomic update, at `(⊤ \ ↑srvRaftN) \ ↑kvN`, opens it. -/
-def kvClientN : Namespace := nroot .@ "kv_client"
+def kvHalfN : Namespace := nroot .@ "kv_half"
 
 omit raftAsm in
-theorem kvClientN_mask : (↑kvClientN : CoPset) ⊆ (⊤ \ ↑srvRaftN) \ ↑kvN :=
+theorem kvHalfN_mask : (↑kvHalfN : CoPset) ⊆ (⊤ \ ↑srvRaftN) \ ↑kvN :=
   Perennial.mask_ndot_ne2 nroot _ _ _ (by decide) (by decide)
 
 /-- **The clients' KV half in an invariant** (#90, ledger 2026-12-08, step 3): what a workload of a granting cluster
 does with the start's `etcdKV` (no workload reads the KV state there, the user's (C)), so that every client's update
 fires on it (`kvOpAu_of_inv`), the lease right among them (`kvLeaseRight_of_inv`). -/
-def kvClientInv (γk : KVNames) : IProp GF := inv kvClientN iprop(∃ σ : KVState, etcdKV γk σ)
+def kvHalfInv (γk : KVNames) : IProp GF := inv kvHalfN iprop(∃ σ : KVState, etcdKV γk σ)
 
-instance kvClientInv_persistent (γk : KVNames) : Persistent (kvClientInv (GF := GF) γk) := by
-  unfold kvClientInv; infer_instance
+instance kvHalfInv_persistent (γk : KVNames) : Persistent (kvHalfInv (GF := GF) γk) := by
+  unfold kvHalfInv; infer_instance
 
 omit raftAsm in
-/-- `kvClientInv_alloc` over `GooseGlobalGS` (the dist start's instance). -/
-theorem kvClientInv_allocG (γk : KVNames) (σ : KVState) (E : CoPset) :
-    etcdKV (GF := GF) γk σ ={E}=∗ kvClientInv γk := by
+/-- `kvHalfInv_alloc` over `GooseGlobalGS` (the dist start's instance). -/
+theorem kvHalfInv_allocG (γk : KVNames) (σ : KVState) (E : CoPset) :
+    etcdKV (GF := GF) γk σ ={E}=∗ kvHalfInv γk := by
   iintro Hk
-  iunfold kvClientInv
-  iapply inv_alloc kvClientN E
+  iunfold kvHalfInv
+  iapply inv_alloc kvHalfN E
   inext
   iexists σ
   iexact Hk
 
 omit raftAsm in
-/-- **Every client update at no result fires on the clients' invariant.** -/
+/-- **Every client update at no result fires on the clients' invariant.**
+Never in a server-side proof: it gives any update, the unguarded revocation included, so only a workload's
+own proof (which put its KV half in `kvHalfInv`) may use it (#90 review 7503765041, item 5). -/
 theorem kvOpAu_of_inv (γk : KVNames) (op : KVOp) :
-    kvClientInv (GF := GF) γk ⊢ kvOpAu γk op (fun _ => iprop(True)) := by
-  have Hm := kvClientN_mask
+    kvHalfInv (GF := GF) γk ⊢ kvOpAu γk op (fun _ => iprop(True)) := by
+  have Hm := kvHalfN_mask
   iintro #Hinv
   unfold kvOpAu kvAu
   imodintro
-  iunfold kvClientInv at Hinv
+  iunfold kvHalfInv at Hinv
   iauintro
   unfold atomic_acc
   iinv Hinv with >Hi Hclose
   icases Hi with ⟨%σ, Hσ⟩
-  iapply fupd_mask_intro (show (∅ : CoPset) ⊆ ((⊤ \ ↑srvRaftN) \ ↑kvN) \ ↑kvClientN from
+  iapply fupd_mask_intro (show (∅ : CoPset) ⊆ ((⊤ \ ↑srvRaftN) \ ↑kvN) \ ↑kvHalfN from
     Std.LawfulSet.empty_subset)
   iintro Hclose2
   isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
@@ -227,7 +229,7 @@ theorem kvOpAu_of_inv (γk : KVNames) (op : KVOp) :
 omit raftAsm in
 /-- **The clients' invariant gives the lease right** (#90, step 3): its deposits ignore the evidence they are told
 (a workload of a granting cluster keeps no lease fact in it). -/
-theorem kvLeaseRight_of_inv (γk : KVNames) : kvClientInv (GF := GF) γk ⊢ kvLeaseRight γk := by
+theorem kvLeaseRight_of_inv (γk : KVNames) : kvHalfInv (GF := GF) γk ⊢ kvLeaseRight γk := by
   iintro #Hinv
   iunfold kvLeaseRight
   isplit
@@ -242,9 +244,9 @@ theorem kvLeaseRight_of_inv (γk : KVNames) : kvClientInv (GF := GF) γk ⊢ kvL
 omit raftAsm in
 /-- **The clients' invariant is the same at names with the same state variable** (`kvSame`'s first conjunct: the
 members of one cluster). -/
-theorem kvClientInv_st {γk γk' : KVNames} (h : γk.st = γk'.st) :
-    kvClientInv (GF := GF) γk = kvClientInv γk' := by
-  simp only [kvClientInv, etcdKV, h]
+theorem kvHalfInv_st {γk γk' : KVNames} (h : γk.st = γk'.st) :
+    kvHalfInv (GF := GF) γk = kvHalfInv γk' := by
+  simp only [kvHalfInv, etcdKV, h]
 
 end defsHF
 
@@ -256,13 +258,13 @@ variable [sem : go.Semantics]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 
 omit raftAsm in
-/-- Allocate the clients' KV-half invariant (`kvClientInv`) from the start's `etcdKV` (stated over
+/-- Allocate the clients' KV-half invariant (`kvHalfInv`) from the start's `etcdKV` (stated over
 `HeapGS`, the callers' instance, so their `imod` eliminates the update). -/
-theorem kvClientInv_alloc (γk : KVNames) (σ : KVState) (E : CoPset) :
-    etcdKV (GF := GF) γk σ ={E}=∗ kvClientInv γk := by
+theorem kvHalfInv_alloc (γk : KVNames) (σ : KVState) (E : CoPset) :
+    etcdKV (GF := GF) γk σ ={E}=∗ kvHalfInv γk := by
   iintro Hk
-  iunfold kvClientInv
-  iapply inv_alloc kvClientN E
+  iunfold kvHalfInv
+  iapply inv_alloc kvHalfN E
   inext
   iexists σ
   iexact Hk

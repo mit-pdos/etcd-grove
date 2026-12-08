@@ -24,7 +24,7 @@ default. In the mode `none` a member registers etcd's KV calls at its client add
 gives the client's `etcdKV` (#90, step 3: in every mode); in a mode that grants leases it registers instead the lease reads
 (`client.etcdLeaseReadAt`) and the lease mode's grant and listing (`etcdstart.etcdLeaseServedAt`, as
 lease-grant's `kv_lease_served` does: the KV calls make no claim in a cluster that grants leases, whose
-client's `etcdKV` goes to the clients' invariant `kvClientInv`). At `.none` every definition below is
+client's `etcdKV` goes to the clients' invariant `kvHalfInv`). At `.none` every definition below is
 its text before lease-mono3 (the `_none` laws after each: `clusterAt_none` and `clusterUp_none` by
 `rfl`, `memberServed_none` and `memberAt_none` by `etcdKVAt`'s law `etcdKVAt_eq` and the `∗`s'
 associativity); in the monotone mode a member of the started cluster gives its bridge's grant and
@@ -394,7 +394,7 @@ def clusterAt (cfg : github_com.mit_pdos.etcd_grove.examples.lib.cluster3.Config
     bridge.ownBridge br₁ cfg.Client1' false ∗ bridge.ownBridge br₂ cfg.Client2' false ∗
     bridge.ownBridge br₃ cfg.Client3' false ∗
     -- (#90, ledger 2026-12-08, step 3) the client's `etcdKV`, in every lease mode (until then in the
-    -- mode `none` only); a granting cluster's workload puts it in the clients' invariant (`kvClientInv`)
+    -- mode `none` only); a granting cluster's workload puts it in the clients' invariant (`kvHalfInv`)
     etcdKV ρ₁.rd.kv (kvModelSt ρ₁.rd.kv (bootEntries bootLog)) ∗
     ⌜kvSame ρ₂.rd.kv ρ₁.rd.kv ∧ kvSame ρ₃.rd.kv ρ₁.rd.kv ∧
       ρ₁.rd.kv.cret = 0⌝)

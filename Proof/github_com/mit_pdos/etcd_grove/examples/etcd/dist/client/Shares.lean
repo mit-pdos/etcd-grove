@@ -194,7 +194,7 @@ def leaseShare (P : DistView → Prop) (eps : List GoString) : IProp GF :=
 
 /-- **A granting lease workload's share** (kinds 8, 9; #90, ledger 2026-12-08): `leaseShare`'s, with the client's
 lease right at the view's KV names (`kvLeaseRight`, the auth-off grant's: what the start's clients' invariant
-`kvClientInv` gives). -/
+`kvHalfInv` gives). -/
 def leaseGrantShare (P : DistView → Prop) (eps : List GoString) : IProp GF :=
   iprop(∃ Γ : DistView, ⌜Γ.auth = false ∧ P Γ⌝ ∗ kvLeaseRight Γ.kv ∗
     [∗list] a ∈ eps, leaseMember (Gg := Gg) Γ a)

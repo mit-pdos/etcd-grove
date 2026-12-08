@@ -154,7 +154,7 @@ server's log of requested entries at the cluster's bootstrap log (`srvLogInv_all
 until then the client's half of raft's committed log), each a conf change of id `0` that
 `applyConfChange` takes (`hcc`), and the KV state's variable at the bootstrap log's model, the
 invariant and the clients' `etcdKV` (#90, ledger 2026-12-08, step 3: in every lease mode; in a cluster that
-grants leases the workload puts it in the clients' invariant, `kvClientInv`, whose updates give the lease right), and (#90) the deposits' variable `γk.dep` at no id, half in the
+grants leases the workload puts it in the clients' invariant, `kvHalfInv`, whose updates give the lease right), and (#90) the deposits' variable `γk.dep` at no id, half in the
 deposits' invariant `kvDepInv` (no deposit: the bootstrap log grants no lease). (2026-11-05, H-rr1) The start log and the bootstrap log at most `2 ^ 61` long (`hsm`:
 the invariant's size facts, `kvLogSmall`). -/
 theorem kvInv_alloc_boot (γs : ServerRaftNames) (γk : KVNames) (ps : List w64) (E : CoPset)

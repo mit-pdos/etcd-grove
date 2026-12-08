@@ -23,10 +23,13 @@ it by id) is the docstrings' of `keepAliveOnce.law` and `revoke.law`.
 Not here (stopped, #90: with auth off at `.revocable` no client KV update is satisfiable today): the leased
 `txn.Commit` (law (a)) and the `own/k` law (law (e)).
 
-`validUntil`, `promiseUntil`, `revokeTok` (`LeaseValidUntil.lean`) stay abstract: the workload's proofs use only
-their names and `revokeTok_exclusive`.
+`validUntil Γ L g X` is, by definition, the KV level's `validUntilK Γ.kv L X` (2026-12-08, review 7503765041 item 3;
+ledger "the client's promise vocabulary is the KV level's, per id"): so `grantPromise.law`'s and `keepAliveOnce.law`'s
+success posts give `validUntilK Γ.kv L (promiseUntil τ0 t)`, the promise the server's expiry evidence `expiryEvK Γ.kv L`
+is about (`validUntil_eq_K`), and the `g` of `validUntil` indexes nothing (at `.revocable` an id is granted once:
+`kvGrantIds`). `promiseUntil`, `revokeTok` (`LeaseValidUntil.lean`) stay as they were.
 
-Defs tier (no proof).
+Defs tier (no proof but `validUntil_eq_K`, a `rfl`).
 -/
 module
 
@@ -71,6 +74,11 @@ its success arm when the id's live grant is a later one. -/
 def grantEnded (Γ : DistView) (L : w64) (g : Nat) : IProp GF :=
   iprop(revokeTok Γ L g -∗ □ ∀ X : Rat, validUntil Γ L g X -∗ realTimeLb X)
 
+/-- **The client's promise is the KV level's** (by definition): what the laws' success posts give is the promise
+`expiryEvK Γ.kv L` speaks of. -/
+theorem validUntil_eq_K (Γ : DistView) (L : w64) (g : Nat) (X : Rat) :
+    validUntil (GF := GF) Γ L g X = validUntilK Γ.kv L X := rfl
+
 /-- **(b) `(*lessor).Grant(ctx, ttl)` with the promise and the minted revoke right** (`Lease_GrantLive_dist.spec`
 extended per the ledger's change (3) and decision 1). The caller chooses `oτ`: at `some τ0` it holds `realTimeLb τ0`
 (it read its clock before sending), and the reply's lease is promised until `promiseUntil τ0 m.ttl`; at `none` the
@@ -87,7 +95,7 @@ abbrev grantPromise.law : Prop :=
       leaseClientAtL cl lp eps V Γ M ∗ ctxOk ctx cd ∗ ctxErrClient ctx cd ∗ realTimeLbO oτ ∗
       -- (#90, ledger 2026-12-08) the client's lease right at the view's KV names (`Lease_GrantLive_dist`'s): grants,
       -- and revocations only when told the expiry evidence (the guarded right); the workload builds it from its own
-      -- invariant over the KV half, not from `kvClientInv` (ledger 2026-12-08, "the guarded right", (iii))
+      -- invariant over the KV half, not from `kvHalfInv` (ledger 2026-12-08, "the guarded right", (iii))
       kvLeaseRight Γ.kv }}
     (App (App (Val (lp @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.lessor.ty @!! go!"Grant"))
       (Val #(GoInterface.ok ctx))) (Val #ttl))
@@ -108,7 +116,9 @@ any grant `g` of it the caller names (its own). So: a reply of TTL `t > 0`, no e
 promised until `promiseUntil τ0 t`, which is `g` or else `g` has ended (`grantEnded`: the reply renewed a later grant
 of the id, possible only if the id was granted again after `g` expired); or a reply of TTL `t ≤ 0` with an error, and
 grant `g` has ended (no grant of the id is live, so none of `g`'s promises outlives it unless a client revoked `g`, which
-the holder of its right excludes); or an error and no reply. The wand consumes the right, as the ledger's text; the
+the holder of its right excludes); or an error and no reply. The success arm's promise is `validUntilK Γ.kv L
+(promiseUntil τ0 t)` (`validUntil`'s definition): `renew` extends the cache's deadline from it (`leasetiming.go:336`),
+and the owner's later `Put` (line 289) checks against that later deadline. The wand consumes the right, as the ledger's text; the
 workload drops ownership there anyway. (The success arm's `g' ≠ g` case is the re-grant hazard: the workload's
 `renew` then believes it still owns its key under a grant another client holds; its proof needs the case excluded,
 `notes/lease-timing-scw-proof.md`, "Per-grant rights".) -/

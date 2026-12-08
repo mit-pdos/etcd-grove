@@ -12,7 +12,7 @@ In order (§27.2): the cluster (`clusterStartDC` at `lmOf d` and `cretOf d`), th
 (`membersAt`, every member's `leaseMember`, `leaseMembers_of`; the cluster's KV invariant, `kvInv_of_clusterFacts`),
 then by the deployment's class (`class_authOff`):
 - E, Ls: the lease workloads' shares only (`lease_arm`); (#90) in Ls the KV half in the clients' invariant
-  (`kvClientInv`), the granting workloads' lease right;
+  (`kvHalfInv`), the granting workloads' lease right;
 - S, kv: M1's `kv_start` over `kvSys_boot` (the store `kvR` at the boot state); the client machines' `kvNodePre`;
 - S, watch: `watch_start` (the KV half whole, `σ₀.changes = [[]]` at the boot state, `bootSt_facts`; the
   writers' slot map with one call each, `mapCtx_alloc`, every client machine's address set to the writer service);
@@ -648,7 +648,7 @@ theorem etcd_start_stable (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth 
   · -- Ls: the lease workloads; (#90, ledger 2026-12-08) the client's KV half in the clients' invariant, whose
     -- updates are the granting workloads' lease right
     have hnl : d.nodeList = [] := nodeList_nil hn0
-    imod (kvClientInv_allocG c.γk _ ⊤) $$ Hetcd with #Hci
+    imod (kvHalfInv_allocG c.γk _ ⊤) $$ Hetcd with #Hci
     ihave #HKR : kvLeaseRight c.view.kv $$ []
     · rw [show c.view.kv = c.γk from rfl]
       iapply kvLeaseRight_of_inv; iexact Hci
