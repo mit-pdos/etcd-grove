@@ -25677,3 +25677,31 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   "names `walLastHS (pre.take i)`" that is all the fold uses; an empty state record read past the head then means the
   history's last state is empty, and `vseOut_tornE` (`W/VseTorn.lean`) drops the state operations (the reader's last
   state is then empty too, or the last non-empty one). `notes/torn-wal.md`, "TORN-6".
+
+## 2026-12-08 — d6 a5: the image law's `Hk` is owned and minted at each commit, and the server's link keeps identity rows for skipped entries (branch `d6-a5/2026-12-08`; route `/shared/tmp/coord-03/d6-owned-hk.md`, plan `d6-2b-3b4-plan.md` §3 a5)
+
+- **Spec.** Untrusted, server-internal: the link `srvLink`'s live part `ixLinkAt` (`etcdserver/SrvLink.lean`). Before:
+  `∃ pd A, ghostVar nm.γs.st ⅛ (kvModel nm.γk A, pd) ∗ srvRLogLb ⟨γ, nm.pre, nm.ai0⟩ A ∗ monoNatAuthOwn nm.γp 1 (uint.nat
+  s.p) ∗ ⌜ixLinkOk s (uint.Z nm.ai0 + A.length)⌝`. After: the same `∗ idRows γ nm (uint.Z s.eff) (uint.Z s.p)`, where
+  `idRows γ nm eff p := □ ∀ j, ⌜eff < j ∧ j ≤ p⌝ -∗ idRow γ nm j` and `idRow γ nm j := □ ∀ A, srvRLogLb (lateRN γ nm) A
+  -∗ ⌜ai0 + |A| = j⌝ -∗ ⌜kvModel nm.γk A = kvModel nm.γk A.dropLast⌝` (the committed entry at `j` is a KV identity). The
+  movers: `srvLink_IL_mono`/`_step`/`lkStep_srvLink` take `hr` (the new range `(eff', p']` inside the old);
+  `lkStep_srvLink_skip` (a skip with no identity fact) is removed; `lkStep_srvLink_skipId` now takes `hi : i = p + 1`
+  and `h : ∀ nm, R ∗ latePub γw nm ⊢ idRow γ nm i` (was: `R` re-links to a prefix ending at `i`) and keeps the prefix;
+  `lkStep_srvLink_relink`'s `h` takes and gives the rows; new `lkStep_srvLink_closeId` (the non-bumped close),
+  `idRows_agree`, `ixLinkAt_model`. No axiom, `Spec/` or SpecPlan text; no user of these names yet (every caller is at
+  `TLink.triv`).
+- **Defect.** Gap (i) of the owned-`Hk` route: the image law at `certK_get` gets the store's log from the link (the
+  prefix's end `e ∈ [eff, p]`) and the stored index `mi` from the save (`mi ∈ [eff, p]`), so it needs the KV model to be
+  the same on every committed prefix ending in `[eff, p]`; `ixLinkOk` alone does not give it (13.12's item 2, which Q3's
+  option (a) answered only for the close, by re-linking at each skip).
+- **Evidence.** `skip_doneR` moves `p` and not `eff`; between two closes the entries in `(eff, p]` are skipped entries,
+  whose KV step is the identity by the applier's contract, but nothing recorded it per index.
+- **Change.** As above: each skip leaves a persistent identity row, so the agreement is a lemma (`idRows_agree`) and
+  the close needs only its own entry's row (`lkStep_srvLink_closeId`).
+- **Decision (the route).** The certificate's `Hk` is an owned token minted at each commit (`commit_save_au`) and
+  consumed by `kbIcLaw` at `certK_get`, with the server's link (a5) excluding a KV bump while the committer holds
+  `token γ.pend`; chosen over certifying the backend's image at restart, because nothing on disk records how the
+  backend's bytes relate to the raft prefix, so the relation must be minted at each commit. Coordinator-E #84,
+  2026-12-08 (parts 1-3 of a5, proof-only; the frontend half, the movers' `lkStep` at axiom-reached text and `stq` ⅛,
+  waits on its own entry). Part 3 (the rows) built here; parts 1-2 not, see d6 §13.12.8.
