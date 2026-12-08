@@ -147,8 +147,8 @@ theorem respOpField_step
   wp_auto
   repeat' wp_if_destruct
   all_goals first
-    | (have hN' : N = 2 := by word
-       have hT' : T = 2 := by word
+    | (have hN' : N = 2 := by simp only [hw0, hw1, hw2, hw3, hw4] at hN; omega
+       have hT' : T = 2 := by simp only [hw0, hw1, hw2, hw3, hw4] at hT; omega
        subst hN' hT'
        try simp only [hw2, hw2]
        rw [respOpStep_len d ⟨o, u⟩ 2 (by decide)]
@@ -397,8 +397,8 @@ theorem respOpField_step
              try simp only
              iframe
       )
-    | (have hN' : N = 3 := by word
-       have hT' : T = 2 := by word
+    | (have hN' : N = 3 := by simp only [hw0, hw1, hw2, hw3, hw4] at hN; omega
+       have hT' : T = 2 := by simp only [hw0, hw1, hw2, hw3, hw4] at hT; omega
        subst hN' hT'
        try simp only [hw3, hw2]
        rw [respOpStep_len d ⟨o, u⟩ 3 (by decide)]
@@ -647,8 +647,8 @@ theorem respOpField_step
              try simp only
              iframe
       )
-    | (have hN' : N = 4 := by word
-       have hT' : T = 2 := by word
+    | (have hN' : N = 4 := by simp only [hw0, hw1, hw2, hw3, hw4] at hN; omega
+       have hT' : T = 2 := by simp only [hw0, hw1, hw2, hw3, hw4] at hT; omega
        subst hN' hT'
        try simp only [hw4, hw2]
        rw [respOpStep_len d ⟨o, u⟩ 4 (by decide)]
@@ -892,8 +892,8 @@ theorem respOpField_step
              try simp only
              iframe
       )
-    | (have hN' : N = 1 := by word
-       have hT' : T = 2 := by word
+    | (have hN' : N = 1 := by simp only [hw0, hw1, hw2, hw3, hw4] at hN; omega
+       have hT' : T = 2 := by simp only [hw0, hw1, hw2, hw3, hw4] at hT; omega
        subst hN' hT'
        try simp only [hw1, hw2]
        rw [respOpStep_len d ⟨o, u⟩ 1 (by decide)]
@@ -1226,8 +1226,8 @@ theorem txnRespField_step
   repeat' wp_if_destruct
   all_goals first
     | -- `Header`: the bytes decoded into the sub-message (allocated empty if nil)
-      (have hN' : N = 1 := by word
-       have hT' : T = 2 := by word
+      (have hN' : N = 1 := by simp only [hw0, hw1, hw2, hw3] at hN; omega
+       have hT' : T = 2 := by simp only [hw0, hw1, hw2, hw3] at hT; omega
        subst hN' hT'
        try simp only [hw1, hw2]
        rw [txnRespStep_len d (.mk th ts trs tu) 1 (Or.inl rfl)]
@@ -1384,8 +1384,8 @@ theorem txnRespField_step
              iframe
              try (ipureintro; first | exact Hs | simp_all))
     | -- `Succeeded`: the varint
-      (have hN' : N = 2 := by word
-       have hT' : T = 0 := by word
+      (have hN' : N = 2 := by simp only [hw0, hw1, hw2, hw3] at hN; omega
+       have hT' : T = 0 := by simp only [hw0, hw1, hw2, hw3] at hT; omega
        subst hN' hT'
        try simp only [hw2, hw0]
        rw [txnRespStep_var d (.mk th ts trs tu) bs]
@@ -1429,8 +1429,8 @@ theorem txnRespField_step
                 | simp_all
                 | (by_cases hx0 : xv = 0 <;> simp_all)))
     | -- `Responses`: a new element, decoded from the bytes alone, appended
-      (have hN' : N = 3 := by word
-       have hT' : T = 2 := by word
+      (have hN' : N = 3 := by simp only [hw0, hw1, hw2, hw3] at hN; omega
+       have hT' : T = 2 := by simp only [hw0, hw1, hw2, hw3] at hT; omega
        subst hN' hT'
        try simp only [hw3, hw2]
        rw [txnRespStep_len d (.mk th ts trs tu) 3 (Or.inr rfl)]

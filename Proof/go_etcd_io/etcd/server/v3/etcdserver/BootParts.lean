@@ -462,12 +462,21 @@ def bootBackendData (γA : ApplyNames) (d : mvcc.KBReal) (D : backend.Data) : Pr
 `newPostK` at the apply protocol `γA`'s batch lock, the store's late registration, and `bootLeft N`),
 over the data `D`. -/
 def bootBackendNew (cl : Cluster) (N : Nat) (γA : ApplyNames) (d : mvcc.KBReal) (D : backend.Data)
-    (Ir : backend.BNames → IProp GF := fun _ => iprop(True)) : IProp GF :=
+    (Ir : backend.BNames → IProp GF := fun _ => iprop(True))
+    (Q : backend.BNames → w64 → IProp GF := fun _ _ => iprop(True)) : IProp GF :=
   iprop(backend.newPostK d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
-    (fun γB => batchLockInv γA (metaTMR cl γA.ph γB d.P (Ir γB))) (bootLeft N) d.be D ∗
+    (fun γB => batchLockInv γA (metaTMR cl γA.ph γB d.P (Ir γB) (Q γB))) (bootLeft N) d.be D ∗
     -- (claim tie step 4, ledger 2026-12-08) the apply thread's half of the backend's claim ghost, at `D`'s claim
     dghostVar γA.ph.ck (DFrac.own (1 : Qp).half)
       (claimOfP d.P D))
+
+/-- (d6 4a′) **The caller's index-indexed row `Q` moves up along the stored index**, at every backend's names: what
+the server's hooks need to keep `metaTMR … (Q γB)` across a save (`ci_hookFnSpec`'s `hQ`). The default
+`fun _ _ => True`'s is `bootQMono_true`. -/
+def bootQMono (Q : backend.BNames → w64 → IProp GF) : Prop :=
+  ∀ γB : backend.BNames, ⊢ iprop(□ ∀ (a b : w64), ⌜uint.Z a ≤ uint.Z b⌝ -∗ Q γB a ==∗ Q γB b)
+
+theorem bootQMono_true : bootQMono (GF := GF) (fun _ _ => iprop(True)) := fun _ => metaTMR_Q_true
 
 /-- **The rows of `bootOk` that `bootstrapBackend` makes, but `Hnew`** (`bootstrap.go:259-309`):
 `Hci HisCI HbtEnd Hcons Hbh Hthr Happ Hown Hrt HmetaB HγB HmetaSnap Hbe HhkAt Hlate Hpath Hbfile`, verbatim (keepfix (c): at
@@ -495,8 +504,8 @@ def bootBackendRows (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bk : 
         ⌜ciKeys P ∧ metaIs D π.m0 ∧ metaRaftTermOf D = π.rk0 ∧ π.bwb = γB.wb ∧ π.bopn = γB.opn⌝ -∗
         backend.hkOwn γB (backend.hkData P D) -∗ backend.bFresh γB -∗
         backend.hkOwn γB (backend.hkData P D) ∗ backend.bFresh γB ∗
-        ∀ (Ir' : IProp GF) (W : IProp GF) (b : Loc),
-          backend.isBackend γB P W (batchLockInv (γA.withPh π) (metaTMR cl π γB P Ir')) b -∗ metaSlot γB P b -∗
+        ∀ (Ir' : IProp GF) (Q' : w64 → IProp GF) (W : IProp GF) (b : Loc),
+          backend.isBackend γB P W (batchLockInv (γA.withPh π) (metaTMR cl π γB P Ir' Q')) b -∗ metaSlot γB P b -∗
           applyMetaAt (γA.withPh π) γB P b (interface.mkOk (go.GoType.PointerType
             go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b)) ∗
     "%Hbe" ∷ ⌜bk.be' = interface.mkOk

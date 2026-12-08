@@ -45,7 +45,8 @@ backend's close right (`γB.cls`, which the futures' deposit does not name); (J8
 the meta reads of the new backend at those names (`applySnapshot.specSnapM`'s premise at its fresh
 keys and payment rights, `snap_create`). -/
 def snapOpenK (cl : Cluster) (γA : ApplyNames) (π0 : ApplyPhys) (P : backend.BParams) (D : backend.Data)
-    (Ir : backend.BNames → IProp GF := fun _ => iprop(True)) (γB : backend.BNames) : IProp GF :=
+    (Ir : backend.BNames → IProp GF := fun _ => iprop(True))
+    (Q : backend.BNames → w64 → IProp GF := fun _ _ => iprop(True)) (γB : backend.BNames) : IProp GF :=
   iprop(ghostVar γB.cls 1 () ∗
     -- (claim tie step 4, ledger 2026-12-08) the apply thread's half of the backend's claim ghost, at the claim of
     -- the opened data `D`
@@ -53,7 +54,7 @@ def snapOpenK (cl : Cluster) (γA : ApplyNames) (π0 : ApplyPhys) (P : backend.B
       (claimOfP P D) ∗
     (∀ (W : IProp GF) (b : Loc),
       backend.isBackend γB P W
-        (batchLockInv (γA.withPh (futPhys π0 γB)) (metaTMR cl (futPhys π0 γB) γB P (Ir γB))) b -∗
+        (batchLockInv (γA.withPh (futPhys π0 γB)) (metaTMR cl (futPhys π0 γB) γB P (Ir γB) (Q γB))) b -∗
       metaSlot γB P b -∗
       applyMetaAt (γA.withPh (futPhys π0 γB)) γB P b (interface.mkOk (go.GoType.PointerType
         go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b)) ∗
@@ -68,13 +69,14 @@ payment rights before they go, the new backend's meta reads. -/
 theorem snap_create (cl : Cluster) (γA : ApplyNames) (π0 : ApplyPhys) (P : backend.BParams)
     (D : backend.Data) (W : IProp GF) (hm : metaIs D π0.m0) (hr : metaRaftTermOf D = π0.rk0)
     (hP : ciKeys P) (Lk : TLink GF := TLink.triv)
-    (Ir : backend.BNames → IProp GF := fun _ => iprop(True)) :
+    (Ir : backend.BNames → IProp GF := fun _ => iprop(True))
+    (Q : backend.BNames → w64 → IProp GF := fun _ _ => iprop(True)) :
     □ (∀ (π : ApplyPhys) (γB : backend.BNames) (P : backend.BParams) (D : backend.Data),
       ⌜ciKeys P ∧ metaIs D π.m0 ∧ metaRaftTermOf D = π.rk0 ∧ π.bwb = γB.wb ∧ π.bopn = γB.opn⌝ -∗
       backend.hkOwn γB (backend.hkData P D) -∗ backend.bFresh γB -∗
       backend.hkOwn γB (backend.hkData P D) ∗ backend.bFresh γB ∗
-      ∀ (Ir' : IProp GF) (W : IProp GF) (b : Loc),
-        backend.isBackend γB P W (batchLockInv (γA.withPh π) (metaTMR cl π γB P Ir')) b -∗ metaSlot γB P b -∗
+      ∀ (Ir' : IProp GF) (Q' : w64 → IProp GF) (W : IProp GF) (b : Loc),
+        backend.isBackend γB P W (batchLockInv (γA.withPh π) (metaTMR cl π γB P Ir' Q')) b -∗ metaSlot γB P b -∗
         applyMetaAt (γA.withPh π) γB P b (interface.mkOk (go.GoType.PointerType
           go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b)) ⊢
     -- (keepfix (c), S5) the image's stored pair committed, or its index 0
@@ -85,24 +87,27 @@ theorem snap_create (cl : Cluster) (γA : ApplyNames) (π0 : ApplyPhys) (P : bac
       W -∗
       -- (d6 §13.10, D2) the caller's row, at the backend's names: the batch lock's resource carries it
       (∀ γB : backend.BNames, Ir γB) -∗
+      -- (d6 4a′) the caller's index-indexed row at the image's stored index, at the backend's names
+      (∀ γB : backend.BNames, Q γB π0.m0.1) -∗
       ∀ γB : backend.BNames, backend.hkOwn γB (backend.hkData P D) ∗ backend.bFresh γB ={⊤}=∗
-        W ∗ batchLockInv (γA.withPh (futPhys π0 γB)) (metaTMR cl (futPhys π0 γB) γB P (Ir γB)) ∗
-        snapOpenK cl γA π0 P D Ir γB := by
-  iintro #HmS #Hpr #Hinv Hpend Hmt Hck HW HIr %γB ⟨Hk, Hfr⟩
+        W ∗ batchLockInv (γA.withPh (futPhys π0 γB)) (metaTMR cl (futPhys π0 γB) γB P (Ir γB) (Q γB)) ∗
+        snapOpenK cl γA π0 P D Ir Q γB := by
+  iintro #HmS #Hpr #Hinv Hpend Hmt Hck HW HIr HQ %γB ⟨Hk, Hfr⟩
   icases ck_halves π0.ck _ $$ Hck with ⟨Hck1, Hck2⟩
   ispecialize HIr $$ %γB
+  ispecialize HQ $$ %γB
   have hc : ciKeys P ∧ metaIs D (futPhys π0 γB).m0 ∧ metaRaftTermOf D = (futPhys π0 γB).rk0 ∧
       (futPhys π0 γB).bwb = γB.wb ∧ (futPhys π0 γB).bopn = γB.opn := ⟨hP, hm, hr, rfl, rfl⟩
   icases HmS $$ %(futPhys π0 γB) %γB %P %D %hc Hk Hfr with ⟨Hk, Hfr, HmB⟩
-  ispecialize HmB $$ %(Ir γB)
-  ihave HTM : metaTMR (GF := GF) cl (futPhys π0 γB) γB P (Ir γB) (m := π0.m0) $$ [Hk HIr Hck1]
+  ispecialize HmB $$ %(Ir γB) %(Q γB)
+  ihave HTM : metaTMR (GF := GF) cl (futPhys π0 γB) γB P (Ir γB) (Q γB) (m := π0.m0) $$ [Hk HIr HQ Hck1]
   · iunfold metaTMR
-    iframe HIr
+    iframe HIr HQ
     iexists D; iframe Hk Hck1
     isplitr; · ipureintro; exact hm
     isplitr; · iexact Hpr
     ileft; ipureintro; exact ⟨rfl, hr⟩
-  imod ci_announce (Lk := Lk) γA (futPhys π0 γB) γB (metaTMR cl (futPhys π0 γB) γB P (Ir γB)) π0.m0 rfl rfl rfl
+  imod ci_announce (Lk := Lk) γA (futPhys π0 γB) γB (metaTMR cl (futPhys π0 γB) γB P (Ir γB) (Q γB)) π0.m0 rfl rfl rfl
     $$ Hinv Hfr Hpend Hmt HTM with ⟨Hbl, Hcls, %j, %γc, Htc, #Hidx⟩
   imodintro
   iframe HW Hbl
@@ -126,8 +131,8 @@ theorem boot_create (cl : Cluster) (γA : ApplyNames) (γB : backend.BNames) (P 
       ⌜ciKeys P ∧ metaIs D π.m0 ∧ metaRaftTermOf D = π.rk0 ∧ π.bwb = γB.wb ∧ π.bopn = γB.opn⌝ -∗
       backend.hkOwn γB (backend.hkData P D) -∗ backend.bFresh γB -∗
       backend.hkOwn γB (backend.hkData P D) ∗ backend.bFresh γB ∗
-      ∀ (Ir' : IProp GF) (W : IProp GF) (b : Loc),
-        backend.isBackend γB P W (batchLockInv (γA.withPh π) (metaTMR cl π γB P Ir')) b -∗ metaSlot γB P b -∗
+      ∀ (Ir' : IProp GF) (Q' : w64 → IProp GF) (W : IProp GF) (b : Loc),
+        backend.isBackend γB P W (batchLockInv (γA.withPh π) (metaTMR cl π γB P Ir' Q')) b -∗ metaSlot γB P b -∗
         applyMetaAt (γA.withPh π) γB P b (interface.mkOk (go.GoType.PointerType
           go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b)) ⊢
     (⌜γA.m0.1 = W64 0⌝ ∨ □ srvCIPair cl γA.m0.1 γA.m0.2) -∗
@@ -144,7 +149,7 @@ theorem boot_create (cl : Cluster) (γA : ApplyNames) (γB : backend.BNames) (P 
   have hc : ciKeys P ∧ metaIs D γA.ph.m0 ∧ metaRaftTermOf D = γA.ph.rk0 ∧ γA.ph.bwb = γB.wb ∧
       γA.ph.bopn = γB.opn := ⟨hP, hm, hr, hwb, hopn⟩
   icases HmS $$ %γA.ph %γB %P %D %hc Hk Hfr with ⟨Hk, Hfr, HmB⟩
-  ispecialize HmB $$ %(iprop(True) : IProp GF)
+  ispecialize HmB $$ %(iprop(True) : IProp GF) %(fun _ => (iprop(True) : IProp GF))
   iframe Hfr HmB
   iunfold batchLockInv
   iexists γA.m0

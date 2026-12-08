@@ -62,8 +62,8 @@ theorem Member.PbModelDecodeField.wp_proof
   repeat' wp_if_destruct
   all_goals first
     | -- `Name`: the bytes, checked for UTF-8, copied into the string
-      (have hN' : N = 2 := by word
-       have hT' : T = 2 := by word
+      (have hN' : N = 2 := by simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6] at hN; omega
+       have hT' : T = 2 := by simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6] at hT; omega
        subst hN' hT'
        try simp only [hw2]
        rw [memberStep_len c 2 (by omega)]
@@ -118,8 +118,8 @@ theorem Member.PbModelDecodeField.wp_proof
            iframe
            try (ipureintro; first | exact ⟨Hd.1, rfl, Hd.2.2⟩ | simp_all))
     | -- `PeerURLs`: the bytes, checked for UTF-8, made a string, appended
-      (have hN' : N = 3 := by word
-       have hT' : T = 2 := by word
+      (have hN' : N = 3 := by simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6] at hN; omega
+       have hT' : T = 2 := by simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6] at hT; omega
        subst hN' hT'
        try simp only [hw2, hw3]
        rw [memberStep_len c 3 (by omega)]
@@ -181,8 +181,8 @@ theorem Member.PbModelDecodeField.wp_proof
            iframe
            try (ipureintro; first | exact Hd | simp_all))
     | -- `ClientURLs`: the bytes, checked for UTF-8, made a string, appended
-      (have hN' : N = 4 := by word
-       have hT' : T = 2 := by word
+      (have hN' : N = 4 := by simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6] at hN; omega
+       have hT' : T = 2 := by simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6] at hT; omega
        subst hN' hT'
        try simp only [hw2, hw4]
        rw [memberStep_len c 4 (by omega)]
@@ -244,8 +244,8 @@ theorem Member.PbModelDecodeField.wp_proof
            iframe
            try (ipureintro; first | exact Hd | simp_all))
     | -- `ID` or `IsLearner`: the varint
-      (have hN' : N = 1 ∨ N = 5 := by word
-       have hT' : T = 0 := by word
+      (have hN' : N = 1 ∨ N = 5 := by simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6] at hN; omega
+       have hT' : T = 0 := by simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6] at hT; omega
        subst hT'
        try simp only [hw0]
        rw [memberStep_var c N hN']

@@ -28861,3 +28861,83 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   axiom). Producers: `claimLeasePrimary` (allocates the message, `unknownFields` nil), the decoded request
   (`irrUfNoHdrIs_of_ufRo`, from `irrUfRo`'s row), and the other proposers, whose `LeasePrimary` is nil.
 - **Decision.** requested by coordinator-E (#90 7511145239).
+## 2026-12-08: d6 4a′: `Q` threaded through the boot records (branch `d6-4ap/2026-12-08`; text `/shared/tmp/coord-03/d6-4a-text.md` §1c and the two additions of `post-4ap.md`)
+
+- **Spec.** Untrusted, server-internal, generalized in place (no variant): the boot records `bootOkK` (`InvBoot.lean`),
+  `bootOkRK` (`InvRestart.lean`); the boot backend's posts `bootBackendNew` (`BootParts.lean`), `bootBackendNewM`; the
+  open's certificate law `bootIcLaw` (`Spec/.../bootstrapBackendRestartAt.lean`); the first start's crash contract
+  `bootstrapContractK` (`FirstContractK.lean`); the snapshot open's step `snapOpenK`/`snap_create` (`SnapApplyOpen.lean`);
+  `bootstrapBackend`'s specs `spec`, `spec_fresh`, `specRestartAt`, `specRestartAtM`; `recoverSnapshot`'s `recSnapPre`,
+  `recSnapPreM`, `specAt`, `specAtM`; and the meta-reads clause of a backend the apply thread opens (`HmetaSnap`: in
+  `bootOkK`, `bootOkRK`, `bootBackendRows`, `bootBackendRowsRX`, `srvMetaSnap`, `applySnapshot.specSnapM`,
+  `applyAll.specSnapM`, `snap_create`'s and `boot_create`'s premises, the open Link law `bootstrapBackend.metaSnap.law`,
+  and its copies in `BootRestartR`, `BootBackendR`, `SnapApplyWalk`). New: `bootQMono` (`BootParts.lean`, the row's
+  mover at every backend's names) with `bootQMono_true`, and `bootIcLaw_eqQ` (`bootstrapBackend.lean`). No axiom's own
+  statement text changes: the four `bootstrap.wp_proof*` state `bootOk`/`bootOkR`, which stay `bootOkK … none Rw Lk Ir` /
+  `bootOkRK … none Rw Lk Ir` (`rfl`); their deep fingerprints move because `bootOkK`'s and `bootOkRK`'s bodies change.
+- **Defect.** 4b's floor law reads an authority, carried in the batch-lock resource as `metaTMR … Ir (Q γB)` (4a), that
+  the boot records, the boot backend's opens and the snapshot open fixed at `Q := True`, so a backend `bootstrap`,
+  `recoverSnapshot` or `applySnapshot` opens could not carry it (d6 4a text §1c; "4b will hit two places").
+- **Evidence.** The texts above; 4a's `metaTMR` (lean `6a58dcb268`).
+- **Change (before → after).** Every new parameter defaults to `fun _ _ => iprop(True)`, and every caller is at it.
+  - `bootOkK`/`bootOkRK`: `… (Ir …) (hw : Option (WalH GF) := none) : IProp GF` → `… (hw …) (Q : backend.BNames → w64 →
+    IProp GF := fun _ _ => iprop(True)) : IProp GF`; `Hnew`'s `(metaTMR γ.cl γA.ph γB d.P (Ir γB))` → `(… (Ir γB) (Q γB))`
+    (two sites in `bootOkK`, one in `bootOkRK`); `HmetaSnap`'s `∀ (Ir' : IProp GF) (W : IProp GF) (b : Loc),
+    backend.isBackend γB P W (batchLockInv (γA.withPh π) (metaTMR γ.cl π γB P Ir')) b -∗ …` → `∀ (Ir' : IProp GF)
+    (Q' : w64 → IProp GF) (W : IProp GF) (b : Loc), backend.isBackend γB P W (batchLockInv (γA.withPh π) (metaTMR γ.cl π
+    γB P Ir' Q')) b -∗ …` (the same in every copy listed above).
+  - `bootBackendNew`, `bootBackendNewM`: gain `(Q : backend.BNames → w64 → IProp GF := fun _ _ => iprop(True))` after
+    `Ir`; `(metaTMR cl γA.ph γB d.P (Ir γB))` → `(… (Ir γB) (Q γB))`. `bootBackendNew_M` takes `Q`, still `rfl`.
+  - `bootIcLaw cl P md` → `bootIcLaw cl P md (Q : BNames → w64 → IProp GF := fun _ _ => iprop(True))` (a parameter, not
+    a `∀`); its `(metaTMR cl (futPhys π γB) γB P (Ir' γB))` → `(… (Ir' γB) (Q γB))`.
+  - `bootstrapContractK`: `□ ∀ (Lk) (Ir) (γd) …` → `□ ∀ (Lk) (Ir) (Q : backend.BNames → w64 → IProp GF) (γd) …`; after
+    the slot premise, `⌜bootQMono Q⌝ -∗`; `bootIcLaw … (srvFirstMd …)` → `bootIcLaw … (srvFirstMd …) Q`; pre `Lk.B ∗ (∀ γB,
+    Ir γB)` → `Lk.B ∗ (∀ γB, Ir γB) ∗ (∀ γB, Q γB (W64 0))` (a first start's index); post `bootOkK … (hw := some h)` →
+    `bootOkK … (hw := some h) (Q := Q)`.
+  - `snapOpenK cl γA π0 P Ir γB` → `snapOpenK cl γA π0 P Ir Q γB` (its meta-read clause at `(Ir γB) (Q γB)`);
+    `snap_create` gains `Q` and the premise `(∀ γB, Q γB π0.m0.1) -∗` after `(∀ γB, Ir γB) -∗`, its batch-lock resource
+    and `snapOpenK` at `Q`.
+  - `bootstrapBackend.spec`, `spec_fresh`, `specRestartAt`, `specRestartAtM`: binder `(Q : backend.BNames → w64 → IProp
+    GF)` after `Ir`; pure premise `bootQMono Q →` (after `dbOpensOk`, resp. after the torn / `fracRest` premise); the row
+    at the surviving backend's stored index: first start `(∀ γB, Q γB (W64 0))` (beside `fileFree`), restart `(∀ γB, Q γB
+    (if uint.Z m0.1 < uint.Z σ.base.index' then ms.1 else m0.1))` (the opened backend's `m0.1`, or the recovered one's
+    `ms.1`: decidable before the call); posts `bootBackendNew … (Ir := Ir)` → `… (Ir := Ir) (Q := Q)`, `bootBackendNewM
+    … (Ir := Ir)` → `… (Ir := Ir) (Q := Q)`, `specRestartAtM`'s `openOutM … (metaTMR cl γA.ph γB d.P (Ir γB))` → `(…
+    (Ir γB) (Q γB))`. `specRestartAtM`'s certificate laws, each at its open's row: `bootIcLaw … md0` → `bootIcLaw … md0
+    (if uint.Z m0.1 < uint.Z σ.base.index' then fun _ _ => iprop(True) else Q)`, `bootIcLaw … (bmJ j Dj is)` →
+    `bootIcLaw … (bmJ j Dj is) (if j = σ.base.index' then Q else fun _ _ => iprop(True))` (the recovery opens at the
+    files' base index, a revival above it, with `Q` trivial). The proof splits `Q` as `Ir0`/`IrN` (`Q0`, `QN`).
+  - `recSnapPre`/`recSnapPreM` gain `(Qm : BNames → w64 → IProp GF := fun _ _ => iprop(True))` after `Ir` (named `Qm`:
+    `specAtM` already binds `Q`), at `metaTMR … (Ir γB) (Qm γB)` and `snapOpenK … Ir Qm`; `specAt`/`specAtM` bind `Qm`
+    after `Ir`, their recovery posts at `(Ir γB) (Qm γB)`.
+  - `hooksOk_server_fut` (`BuildLemmas.lean`) gains `Q` and its mover `hQ` (defaults), passed to `ci_saveSpec`.
+- **Why the meaning does not change.** At the default `Q = fun _ _ => True`, `metaTMR … Ir Q m` is `… ∗ Ir ∗ True`
+  (4a), so `bootOk := bootOkK … none Rw Lk Ir` and `bootOkR` (what the axioms state) differ from before only by
+  `∗ True`; every axiom-reached caller is at the default. The `HmetaSnap` clause's new `∀ Q'` strengthens a premise
+  whose content (what `ReadTx` reads of the hook's keys) does not depend on the lock resource's row, exactly as its
+  `∀ Ir'` already did; its providers are `bootstrapBackend.metaSnap.law` (an open `?` Link law, not an axiom; argument
+  unchanged) through `metaSnap.rows`, and its users specialize it at the default (`boot_create`) or at the opened row.
+  Why `metaSnap.law`'s eventual proof is uniform in `Q'` (coordinator-E #84 7520590578): the law reads the snapshot
+  database's hook keys through its own `ReadTx`, before any lock resource is built, and only produces the row
+  `metaTMR … (Ir' γB) (Q' γB)` by framing the caller-supplied `Ir' γB ∗ Q' γB m0.1` into it, so `Q'` is carried
+  through untouched exactly as `Ir'` is.
+- **Not threaded (left for 4b, with why).** `srvBeHooked` (inside `isServer`, reached by no axiom) keeps `E.Pk B =
+  batchLockInv γ (metaTMR cl γ.ph B.γB B.P)`: threading a non-default `Q` through it needs `isServer`/`srvFieldsAt` to
+  carry it, which no caller uses until 4b. `srvRecMode` needs no text change here: the snapshot open's `Q` reaches it
+  through `bootIcLaw … (bmJ …) Q` in `specRestartAtM`, and `bootstrapCrashContractK` stays at the default `Q` (as at
+  the default `Ir`). `applySnapshot.specSnapM`'s own snapshot open stays at the default `Q` (its `HmetaSnap` premise
+  takes every `Q'`, so 4b can open at its row).
+- **Fingerprints** (`etc/tcb-report.py --check` at the head, `/shared/tmp/coord-03/fp-4ap-before.txt`, and after,
+  `/shared/tmp/coord-03/fp-4ap-after.txt`; not `--update`d, for lease-timing's M6 round): exactly the four `bootstrap.wp_proof*`
+  move, nothing else (no other axiom, `sorry` or opaque).
+
+  | axiom | before | after | changed definitions named |
+  |---|---|---|---|
+  | `bootstrap.wp_proofOne` | 10784110933042678611 | 6115699590696129088 | `bootOk`, `bootOkK` |
+  | `bootstrap.wp_proofRestart` | 10179259843022269713 | 5538127585878684337 | `bootOkR`, `bootOkRK` |
+  | `bootstrap.wp_proofUnserved` | 11416474617985732576 | 14467655470417182251 | `bootOk`, `bootOkK` |
+  | `bootstrap.wp_proof_dist` | 3555044729874584963 | 18042196635206621752 | `bootOk`, `bootOkK` |
+
+  Collections: `d6-4a-metaTMR` matches (its 8 `mention` lines the same set; `bootIcLaw`, `bootBackendNewM`,
+  `bootstrapContractK`, `srvBeHooked` still reached by no axiom), `d6-a2-srvShare` matches.
+- **Decision.** Coordinator-E #84 7518699000 point 3 (4a′ into M6's fingerprint round; one joint axiom review).

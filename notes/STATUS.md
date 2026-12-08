@@ -6590,6 +6590,33 @@ own), so that the server's rebuild waits for the build or vice versa; or have `l
 a running `lake build` in the worktree and refuse (or only elaborate against the `.olean`s as
 they are, reporting the stale imports instead of rebuilding them).
 
+## Build performance (2026-12-08, branch `perf/2026-12-08`)
+
+Off lean `903467386c`. The protobuf field-dispatch proofs (`*__PbModelDecodeField`, 119 modules, 1381s of CPU in the
+base cold build) split on every `if num == K && typ == T` and try each field's alternative in turn (`all_goals first
+| ...`), each guarded by `have hN' : N = K ∨ ... := by word`. Most guards fail, and a failing `word` costs about 0.4s
+(its preprocessing walks the whole context, the file's 14-65 `hw` facts included): the profile of `Compare`'s proof put
+23s of its 65s of tactic time in failed alternatives. In 94 of them (all but raft's, whose `RaftTla/` copies are outside
+`Proof/`, and `InternalRaftRequest`'s, under the lease work) and in `RequestOp`/`ResponseOp__PbModelDecode`, the guards
+(`hN'`, `hT'`, the inner `have e : N = K`) are now `by simp only [hw…] at hN; omega`: the `hw` facts turn
+`hN : uint.nat (W64 K) = N` into `K = N` (and fail at once where `num` is not a literal), and `omega` closes or fails at
+once; the rest of each proof is unchanged (`/shared/tmp/perf-2026-12-08/guard.py` made the
+edit).
+
+Cold timed builds on the VM (`etc/timed-build.py`, 64 jobs, artifact cache off, every package cleaned), base then
+branch: wall 35m21s -> 33m44s, CPU 21h45m -> 20h36m, but the modules this branch does not touch took 4.9% less CPU in
+the second build (21.47h -> 20.41h: the VM's load), so those numbers measure the VM; the 96 modules 1046s -> 726s of CPU
+(`Compare` 88.6 -> 43.6s, `StatusResponse` 98.0 -> 53.0s, `RangeRequest` 46.3 -> 33.1s, `WatchCreateRequest` 39.4 ->
+27.5s, `WatchResponse` 36.9 -> 23.8s, `RequestOp__PbModelDecode` 59.5 -> 41.9s, `ResponseOp__PbModelDecode` 49.3 ->
+37.6s). Fingerprint identical (322 axioms, 138255 definitions, 8849 roots).
+
+The critical path (15m39s with unlimited cores) is 14m compiling and 21m Lake idle; its compiles over 30s are
+Perennial's `unicode.Orbit` (5m06s) and `NewServerR` (2m43s, under active development). Profiled, not changed:
+antithesis `State__OnDisk` (148s; no failing alternatives: 17s `instantiateMVars`, 13s kernel, 5s sharing, 4s the
+unused-variables linter, the rest spread over its 2350-line proof: a split into lemmas is the remedy). Left: raft's
+`ConfState__PbModelDecodeField` (52s, and its `RaftTla/` copy), `InternalRaftRequest__PbModelDecodeField` (192s, same
+pattern), `StatusResponse__PbModelAppend`'s `hkv` guards.
+
 ## Build performance (2026-12-07, branch `perf/2026-12-07`)
 
 Off lean `9ceeefeb83`. Three etcdserverpb proofs that re-proved the rest of the function on every field's
